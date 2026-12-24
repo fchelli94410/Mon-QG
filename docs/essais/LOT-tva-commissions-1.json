@@ -1,0 +1,101 @@
+{
+ "lot": "tva-commissions-1",
+ "code": "6ee3b95af6221ca396ec5f34c6e3d05d6394de6d",
+ "cas": [
+  {
+   "cas": "Séjour Abritel à deux lignes « Payé » et une ligne sans n° d'opération ni type, commission, frais et taxes à zéro, montant à régler « Inconnu », dont les revenus répètent ceux d'une ligne payée",
+   "conforme": true,
+   "resultat": "Vrais rapports de paiement Abritel 2024 et 2025 rejoués (hors dépôt) : le séjour de décembre 2024 était « à prouver » avant le lot, il n'y est plus ; rapport officiel de taxe reconstitué d'après les lignes payées, le vrai n'étant pas sur cette machine"
+  },
+  {
+   "cas": "La même ligne en double dans deux rapports de paiement du même bien, ou deux fois dans un seul rapport",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-commissions-1.test.js, essai « ligne de fidélité qui répète une ligne payée » : ligne en double dans un rapport et dans deux rapports, séjour prouvé"
+  },
+  {
+   "cas": "Séjour annulé : une ligne « Remboursé », une ligne « Payé » et deux lignes de fidélité",
+   "conforme": true,
+   "resultat": "Vrai séjour annulé de décembre 2025 rejoué (une ligne remboursée, une payée, deux de fidélité) : reste à prouver ; les deux autres séjours remboursés de 2025 aussi"
+  },
+  {
+   "cas": "Ligne sans n° d'opération qui n'a pas cette forme exacte : revenus différents des lignes payées, taxe, commission ou frais non nuls, type écrit, montant à régler lu, autres dates, autre propriété ou autre devise",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-commissions-1.test.js, essai « toute autre ligne inconnue » : dix-huit formes, une seule différence à chaque fois, toutes à prouver"
+  },
+  {
+   "cas": "Ligne de fidélité seule, sans aucune ligne payée du même séjour",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-commissions-1.test.js, même essai : fidélité seule, « sans ce séjour » au rapport de paiement"
+  },
+  {
+   "cas": "Facture Booking du mois sans TVA facturée : mention d'autoliquidation imprimée, commission et frais de transaction (ou de service de paiement) dont la somme égale le montant total dû",
+   "conforme": true,
+   "resultat": "Les 7 vraies factures Booking de 2025 (juin à décembre, hors dépôt) lues par le lecteur : mention, pays, commission et frais lus sur les 7 ; 7 écritures équilibrées, total égal au centime au calcul fait à la main facture par facture"
+  },
+  {
+   "cas": "Facture de décembre émise en janvier suivant",
+   "conforme": true,
+   "resultat": "Vraie facture de décembre 2025 émise en janvier 2026 : écriture au 31 décembre 2025"
+  },
+  {
+   "cas": "Même document deux fois dans le jeu, ou deux documents pour un même bien et un même mois",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-commissions-1.test.js, essai « même document deux fois, deux factures du même mois » : une seule écriture, l'autre écartée ou à prouver"
+  },
+  {
+   "cas": "Commission nulle, négative ou illisible, période illisible ou d'un autre exercice",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-commissions-1.test.js, même essai : avoir, montant absent, autre exercice écartés avec leur raison ; facture à zéro sans écriture ni réserve"
+  },
+  {
+   "cas": "Bien en conciergerie dont la commission Booking est lue au récapitulatif des versements, sans facture rangée pour ce mois (d'autres mois peuvent en avoir une)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-commissions-1.test.js, essai « commission lue au récapitulatif sans facture » : dite par bien et par mois, mois facturé pas repris. Les vrais récapitulatifs de la conciergerie ne sont lisibles qu'en base : à revoir au contrôle en ligne"
+  },
+  {
+   "cas": "Ligne en compte 445 dans le journal qui ne vient pas d'une facture de plateforme étrangère, ou d'un autre montant, ou en 4456 ou 4457",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-commissions-1.test.js, essai « contrôle : tout autre compte de TVA » : 4456, 4457 et 4452 d'une autre origine comptés, paiement de la dette admis ; le montant est celui de la facture par construction"
+  },
+  {
+   "cas": "Bien assujetti prouvé à la TVA",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-commissions-1.test.js, essai « bien : statut » : assujetti prouvé écarté avec sa raison, « à prouver » et franchise écrits"
+  },
+  {
+   "cas": "« Valider sans justificatif » sur une ligne de banque qui paie une taxe de séjour, ou séjour de recette sans papier",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-2.test.js, ligne « VIR TAXE DE SEJOUR » : refusée (nature contraire) ; recette refusée : tests/sans-justificatif-1.test.js, essai « recette, loyer, virement interne »"
+  },
+  {
+   "cas": "Date de reprise de la TVA dans le nouveau code écrite au 1er septembre 2026",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-commissions-1.test.js, essai « vraie configuration » : 01/01/2027 aux deux endroits, ancienne date absente"
+  },
+  {
+   "cas": "Facture de plateforme qui porte une TVA, ou sans mention d'autoliquidation, ou dont les lignes ne font pas le total dû (ligne inconnue, solde antérieur)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-commissions-1.test.js, essai « mention absente, émetteur en France » : quatre formes, aucune TVA, facture toujours lue dans le jeu"
+  },
+  {
+   "cas": "Facture rangée par l'ancien lecteur, qui ne lisait pas la mention d'autoliquidation",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-commissions-1.test.js, essai « jeu absent, d'une ancienne version » : jeu booking-v1 refusé, rien d'écrit"
+  },
+  {
+   "cas": "Frais d'Airbnb et d'Abritel, factures non rangées",
+   "conforme": true,
+   "resultat": "Passage sur les 7 vraies factures : familles airbnb et abritel « TVA des frais de cette plateforme non jugée : facture à lire »"
+  },
+  {
+   "cas": "Taux, compte ou liste des factures absents ou invalides dans config/taxe-tva.json",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-commissions-1.test.js, même essai que l'ancienne version : douze réglages invalides, erreur dite, aucune écriture ; au robot : journal rendu, code tva-commissions-en-erreur"
+  },
+  {
+   "cas": "Séjour Abritel de l'année d'avant, à cheval, dont l'export des paiements de l'année ne porte aucune ligne",
+   "conforme": true,
+   "resultat": "Vrai séjour à cheval de décembre 2024 à janvier 2025 rejoué sans aucune ligne d'export : prouvé"
+  }
+ ]
+}

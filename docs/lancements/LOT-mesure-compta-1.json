@@ -1,0 +1,153 @@
+{
+ "lot": "mesure-compta-1",
+ "demande": [
+  "« chaque robot mesure ce qu’il transfère » (coordinateur, 23/12 23 h 23 UTC), première moitié seulement, pour les quatre robots compta (Classement, Journal de banque, Comptes intermédiaires, Archive). L’arrêt avant le plafond (lot arret-compta-1) a reçu deux avis « non » avant code : découpé ; il viendra après, avec les vrais nombres. Le fil sécurité demande aussi ce nombre (24/12 0 h 24 UTC) avant tout passage à la main."
+ ],
+ "existant": "Les quatre robots parlent à l’appli par une seule fonction, appliUneFois() de compta/preuves/charger.mjs, vers /api/compta (les demandes de lien OneDrive y passent aussi). Rien ne compte ce qui passe. compta/garde/garde.mjs (autre robot, à la main) appelle /api/compta de son côté : hors de ce lot.",
+ "methode": "Trois façons : a) compter la taille du texte reçu : faux, les réponses sont compressées ; b) compteurs des hébergeurs : le lendemain, tous usages mêlés ; c) RETENU : la mesure de Node sur les octets du réseau (PerformanceObserver « resource », encodedBodySize). Essayé le 24/12 sur un vrai serveur : 400 lectures sur 400 justes, quatre appels ensemble justes, réponse coupée = octets arrivés ; à condition de lire après un tour d’attente PUIS observer.takeRecords(). Un module commun api/_octets.js : un observateur posé une fois au chargement, un total par hôte, plus 1 ko par requête pour les en-têtes ; lire() attend un tour, vide takeRecords et rend le total. SERVEUR : api/compta.js, une fois le jeton GitHub accepté, relève le total de l’hôte de la base au début et à la fin de la demande et met la différence dans l’en-tête x-qg-base-octets, sous la forme « octets;requêtes vues » (enveloppe autour de la fonction : elle retient la réponse, attend la mesure, puis répond ; aucun en-tête si l’adresse de la base manque) ; demandes en même temps = comptées l’une chez l’autre, donc trop, jamais trop peu. ROBOT : appliUneFois ajoute ce nombre et les octets reçus de l’appli ; corps envoyé compté aussi. Réponse sans l’en-tête (504, coupure, appli plus ancienne) : comptée à part, « N appels non mesurés côté base », jamais 0 en silence. Le total est cumulé après chaque appel ; la sortie du programme ne fait qu’imprimer : « transfert par l’appli : hébergement X Mo, base Y Mo, Z appels, dont N sans mesure de la base, P sans lecture de la base vue, Q interrompus ». Un travail annulé ou hors délai n’a pas de sortie propre : une ligne partielle tous les 200 appels. Pas mesuré, écrit : un corps de réponse jamais lu, les en-têtes (1 ko estimé), les autres usages de l’appli. Aucun arrêt, aucun plafond, aucun fichier de robot changé, aucun robot rallumé : une mesure ratée ne change jamais le résultat du robot.",
+ "preuve_de_fin": "Essais avec une fausse base et la vraie fonction api/compta.js derrière un vrai serveur HTTP. En vrai : la ligne « transfert » dans le journal du premier passage que le coordinateur lancera.",
+ "cas_reels": [
+  {
+   "cas": "Classement du 23/12 : toutes les clés de sa mémoire relues, trois lectures en même temps",
+   "attendu": "octets des deux côtés, égaux à ceux du réseau (base : parfois plus, jamais moins)",
+   "piege": false
+  },
+  {
+   "cas": "Journal de banque : trois programmes à la suite",
+   "attendu": "une ligne « transfert » par programme",
+   "piege": false
+  },
+  {
+   "cas": "Comptes intermédiaires et Archive",
+   "attendu": "même fonction, même ligne ; quatre appels ensemble côté Archive : quatre tailles côté robot",
+   "piege": false
+  },
+  {
+   "cas": "une seule lecture de la base puis réponse aussitôt",
+   "attendu": "en-tête juste, jamais 0",
+   "piege": true
+  },
+  {
+   "cas": "dernier appel avant la sortie du programme",
+   "attendu": "compté dans la ligne",
+   "piege": true
+  },
+  {
+   "cas": "serveur chaud, plus de 250 lectures avant",
+   "attendu": "en-tête juste, pas de liste pleine",
+   "piege": true
+  },
+  {
+   "cas": "réponse compressée, non compressée, vide",
+   "attendu": "octets du réseau",
+   "piege": true
+  },
+  {
+   "cas": "504, coupure ou délai, puis reprises",
+   "attendu": "octets arrivés comptés, appel « non mesuré côté base » à chaque fois",
+   "piege": true
+  },
+  {
+   "cas": "appli plus ancienne, sans l’en-tête, ou en-tête illisible",
+   "attendu": "« non mesurés » = nombre d’appels, le robot continue comme avant",
+   "piege": true
+  },
+  {
+   "cas": "demande de lien OneDrive (op=pdf&lien=1)",
+   "attendu": "comptée",
+   "piege": true
+  },
+  {
+   "cas": "fichier pris sur OneDrive, jeton demandé à GitHub",
+   "attendu": "pas comptés : autres hôtes",
+   "piege": true
+  },
+  {
+   "cas": "programme qui sort en erreur ou par process.exit",
+   "attendu": "la ligne est écrite quand même",
+   "piege": true
+  },
+  {
+   "cas": "programme qui n’appelle jamais l’appli (essais, imports)",
+   "attendu": "aucune ligne",
+   "piege": true
+  },
+  {
+   "cas": "demande sans jeton sur /api/compta",
+   "attendu": "401 comme avant, sans l’en-tête",
+   "piege": true
+  },
+  {
+   "cas": "réponse en erreur de l’appli (400, 403, 500) après le jeton",
+   "attendu": "en-tête présent",
+   "piege": true
+  },
+  {
+   "cas": "mesure absente ou en panne (adresse de la base absente)",
+   "attendu": "réponse de l’appli inchangée",
+   "piege": true
+  },
+  {
+   "cas": "appels à la base réussis mais aucune entrée de mesure (hébergeur qui ne les donne pas)",
+   "attendu": "« sans lecture de la base vue » compte ces appels : jamais un 0 qui a l’air juste",
+   "piege": true
+  },
+  {
+   "cas": "process.exit avec des appels en vol (Archive, quatre ensemble)",
+   "attendu": "« interrompus » les compte",
+   "piege": true
+  },
+  {
+   "cas": "travail GitHub annulé ou hors délai",
+   "attendu": "la dernière ligne partielle reste au journal",
+   "piege": true
+  },
+  {
+   "cas": "écriture dans la base (201 vide, 409)",
+   "attendu": "requête vue, octets d’en-têtes comptés",
+   "piege": true
+  },
+  {
+   "cas": "exception dans la fonction ou réponse impossible à écrire",
+   "attendu": "même erreur qu’avant, jamais une réponse à moitié",
+   "piege": true
+  },
+  {
+   "cas": "journal public lu par tout le monde",
+   "attendu": "nombres et phrase fixe, aucune adresse ni clé",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "en-tête illisible = appel non mesuré, dit",
+  "service_sature": "reprises comptées une à une",
+  "donnee_absente": "en-tête absent = appel non mesuré, dit"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant aeed6ac5525407452 (sonnet, lecture seule)",
+  "verdict": "pro",
+  "avis": "Le lot plus large arret-compta-1 a reçu deux avis « non » (agents ad7f4d1d079c5795b et aa925cee442202874 : mesure lue trop tôt, réponse sans en-tête comptée 0, arrêt avalé) : découpé. Ce lot : « pro », 0 GRAVE. MOYEN pris : octets et requêtes dans l’en-tête, zéro silencieux dit, cumul après chaque appel, appels interrompus, lignes partielles, enveloppe autour de la fonction. Six cas ajoutés."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "mesure essayée le 24/12 (400 sur 400) ; journaux des passages 51344334828 et 51441987389 lus"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "origin/recette lue le 24/12 à 0 h 50 UTC : aucun lot en attente sur charger.mjs ni api/compta.js ; à relire avant l’envoi"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune table, aucun secret, aucune permission ; un nombre d’octets de plus après le contrôle du jeton"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "mesure seulement : aucun appel refusé, aucun résultat changé"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot"
+  }
+ }
+}

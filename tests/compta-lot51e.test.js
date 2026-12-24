@@ -17,6 +17,22 @@ const CHOIX = lire('config/decisions-compta.json').choix, ENTITES = lire('config
 const SANS_TEST = ['correction-erreur-comptable', 'correction-erreur-fiscale', 'part-charges-tantiemes'];
 // choix découpés en parties (lot 51h-journal) : tout ce que chacun prouve, et les phrases sans code ou qui ne sont pas une règle de calcul. En retirer ou en déplacer une = relecture de ce fichier
 const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[], hors_regle: string[] }>} */ ({
+  'lmnp-plateforme-recu-exploitant': {
+    essais: [
+      'le 467 de la plateforme est crédité et le 108 débité du montant du reçu',
+      'écriture à la date du reçu, pas à celle du versement imprimé',
+      'deux reçus du même montant le même jour : deux écritures acceptées par le journal',
+      'un centime d\'écart avec le versement imprimé : pas écrit',
+      'les lignes non reliées du relevé sont comptées et la famille est incomplète',
+      'présent en banque dans le délai : aucune écriture PayPal, même si un autre doute existe',
+      'relevé incomplet : écrit, jamais « reliée »',
+      'versement différent de la somme de ses lignes : écrit, « à prouver »',
+      'aucun compte de charge ni de produit dans l\'écriture',
+      'virement classé hors de la plateforme : le 467 n\'est crédité qu\'une fois'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
   'lmnp-grand-livre': {
     essais: [
       'aucune ligne d\'une écriture ne manque au grand livre',
@@ -629,14 +645,16 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'admise seulement avec la facture rangée',
       'taux × commission hors taxe, au centime',
       'une facture ne justifie qu\'une ligne',
+      'écrite au journal, taux × total dû hors taxe de la facture, au centime',
+      'écrite seulement si la facture porte la mention d\'autoliquidation',
+      'débit du compte des commissions, aucune TVA déductible',
       'bureaux : statut écrit à part',
       'la liste des règles d\'autoliquidation est vide dans le réglage'
     ],
     sans_code: [
       'recettes de l\'année précédente au plus égales à 85 000 € et de l\'année à 93 500 €, dont autres services au plus 37 500 € et 41 250 € (année civile, hors taxe ; par prudence toutes les recettes du loueur sont additionnées, même exonérées), aucune option ;',
       'Un chiffre lu seulement dans les comptes du cabinet ne prouve rien.',
-      'En franchise ou en exonération : aucune TVA collectée (4457) ni déduite (4456).',
-      'non déductible, elle s\'ajoute à la charge.'
+      'En franchise ou en exonération : aucune TVA collectée (4457) ni déduite (4456).'
     ],
     hors_regle: []
   },

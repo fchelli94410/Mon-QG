@@ -15,12 +15,15 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { aPart } from './calcul-a-part.mjs';
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Seules adresses ouvertes ; api/tri-horloge.js est privée sur Vercel, elle n'existe pas ici. */
+// robots compta : calculs d'un bloc, dans un programme à part, pour que « / » réponde toujours (contrôle de santé de l'hébergeur)
+const compta = aPart();
 /** @type {Record<string, () => Promise<any>>} */
 const FONCTIONS = {
-  compta: () => import('../api/compta.js'), home: () => import('../api/home.js'), journal: () => import('../api/journal.js'),
+  compta: async () => compta, home: () => import('../api/home.js'), journal: () => import('../api/journal.js'),
   login: () => import('../api/login.js'), mcp: () => import('../api/mcp.js'),
   'auth/login': () => import('../api/auth/login.js'), 'auth/callback': () => import('../api/auth/callback.js')
 };
@@ -59,9 +62,9 @@ function parametres(q) {
 }
 
 /**
- * @param {{ racine?: string, enteteVisiteur?: string, charger?: (route: string) => Promise<{ default: Function }>, journal?: (t: string) => void }} [o]
+ * @param {{ racine?: string, enteteVisiteur?: string, charger?: (route: string) => Promise<{ default: Function }>, journal?: (t: string) => void, version?: string }} [o] version : commit servi, donné par l'hébergeur (contrôle après publication, scripts/secours.mjs)
  */
-export function creerServeur({ racine = RACINE, enteteVisiteur = '', charger, journal = console.error } = {}) {
+export function creerServeur({ racine = RACINE, enteteVisiteur = '', charger, journal = console.error, version = '' } = {}) {
   const reglages = JSON.parse(readFileSync(path.join(racine, 'vercel.json'), 'utf8'));
   const reecritures = reglages.rewrites.map((/** @type {any} */ r) => ({ re: motif(r.source), vers: new URL(r.destination, 'http://x') }));
   const entetes = reglages.headers.map((/** @type {any} */ h) => ({ re: motif(h.source), l: h.headers }));
@@ -92,6 +95,7 @@ export function creerServeur({ racine = RACINE, enteteVisiteur = '', charger, jo
   const serveur = http.createServer(async (/** @type {any} */ req, /** @type {any} */ res) => {
     let route = '';
     try {
+      if (/^[0-9a-f]{40}$/.test(version)) res.setHeader('X-Version', version);
       let u, chemin;
       try { u = new URL(req.url || '/', 'http://x'); chemin = decodeURIComponent(u.pathname); } catch { throw new Refus(400); }
       for (const { re, l } of entetes) if (re.test(chemin)) for (const { key, value } of l) res.setHeader(key, value);
@@ -144,7 +148,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   const nom = (/** @type {any} */ e) => String((e && e.name) || 'inconnue').replace(/\W/g, '').slice(0, 40);
   process.on('unhandledRejection', (e) => console.error(`travail en arrière-plan raté : ${nom(e)}`));
   process.on('uncaughtException', (e) => { console.error(`arrêt : ${nom(e)}`); process.exit(1); }); // sans détail ; l'hébergeur relance
-  const s = creerServeur({ enteteVisiteur: process.env.ENTETE_VISITEUR || '' });
+  const s = creerServeur({ enteteVisiteur: process.env.ENTETE_VISITEUR || '', version: process.env.RENDER_GIT_COMMIT || '' });
   s.listen(port, hote, () => console.log(`Mon QG prêt : port ${/** @type {any} */ (s.address()).port}`));
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { s.close(() => process.exit(0)); setTimeout(() => process.exit(0), 10e3).unref(); });
 }

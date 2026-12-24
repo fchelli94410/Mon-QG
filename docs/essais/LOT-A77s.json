@@ -1,0 +1,91 @@
+{
+ "lot": "A77s",
+ "code": "920c34df2e9b1f43a1919520e1ef4a2ec970f06f",
+ "cas": [
+  {
+   "cas": "Vrai cas 2025 : séjour Airbnb Courbevoie du 30/12 au 01/01 (2 nuits en 2025), versement lu le 01/01/2026, déjà au 418 « à prouver » ; banque CA du 02/01/2026, libellé « Airbnb Payments », même montant au centime.",
+   "conforme": true,
+   "resultat": "Reproduit avec des données inventées (tests/compta-lotA77s.test.js, 1er test) : versement « Payout » seul daté du 01/01, ligne de banque N+1 du 02/01 au même montant, libellé Airbnb : séjour « prouve », id de la ligne cité, cause nulle, lignes de l'OD du module « prouve » ; module toujours « a-prouver ». Vrai contrôle sur la base 2025 après mise en ligne (controle_en_ligne)."
+  },
+  {
+   "cas": "Séjour payé dans un versement groupé (vrai : versement Airbnb du 05/01/2026 qui regroupe deux réservations) alors qu'un autre versement seul, au montant du séjour, arrive dans le délai (vrai : deux versements Airbnb seuls au même montant fin janvier 2026).",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77s.test.js, test « versement groupé » : ligne au montant du séjour seule = raison gardée ; ligne au montant du versement groupé = prouvé avec cette ligne."
+  },
+  {
+   "cas": "Annulation, remboursement ou autre ligne du même code hors séjour, de tout signe, dans un versement après le 31/12.",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77s.test.js, test « ligne du même code hors séjour » : ajustement de −3000 et de +3000 (inventés) : raison gardée, cause « ajustement du séjour après le 31/12 »."
+  },
+  {
+   "cas": "Même ligne de banque candidate pour un séjour au 418 et pour un versement « en transit ».",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77s.test.js, test « en transit » (3e cas) : une seule ligne pour un séjour au 418 et un versement en transit : le séjour la prend, le transit reste « a-prouver »."
+  },
+  {
+   "cas": "Banque N+1 non lue (panne, ou lecteur absent : suivantes = null).",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77s.test.js, test « banque N+1 non lue » : suivantes null ou absent : statut, raison et cause d'avant ; fin-lmnp.js passe null quand la lecture tombe en panne (suivantesEnPanne)."
+  },
+  {
+   "cas": "Banque N+1 lue mais aucune ligne au même montant dans le délai.",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77s.test.js, même test : ligne d'un autre libellé seule = raison gardée et cause « non trouvé dans la banque lue jusqu’au 31/03/2026 » (date de la dernière ligne, inventée) ; banque vide = cause « aucune ligne lue » ; total toujours complet."
+  },
+  {
+   "cas": "Libellé d'une autre plateforme ou d'un autre payeur au même montant (vrai : Abritel versé par « PayPal … VRBO » le 02/01/2026 ; le motif de config est « abritel »).",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77s.test.js, test « autre libellé » : libellé « PAYPAL VRBO » non relié pour Airbnb ; test Abritel : même libellé non relié (motif « abritel »), libellé Abritel relié."
+  },
+  {
+   "cas": "Deux versements au même montant dans le délai (vrai en janvier 2026 : deux versements Airbnb au même montant, à trois jours d'écart).",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77s.test.js, test « deux versements au même montant » : la ligne va au versement le plus ancien, l'autre séjour garde sa raison."
+  },
+  {
+   "cas": "Ligne de banque datée avant le versement de la plateforme, ou après versement + apresJours.",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77s.test.js, test « autre libellé, un centime… » : ligne du 31/12 (avant le versement) et du 07/01 (après +5 jours) non reliées ; ligne du 06/01 (dernier jour du délai) reliée."
+  },
+  {
+   "cas": "Montant de banque différent d'un centime (frais).",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77s.test.js, même test : un centime de moins ou de plus = non relié."
+  },
+  {
+   "cas": "Ligne de banque N+1 en double (deux relevés qui se chevauchent : même compte, date et montant).",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77s.test.js, test « deux lignes identiques » : même compte, date et montant = raison gardée, cause « relevés qui se chevauchent » ; même date et montant sur un autre compte = relié à la première."
+  },
+  {
+   "cas": "Versement parti avant le 31/12 et pas vu en banque N (en transit), vu en banque N+1 au même montant.",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77s.test.js, test « en transit » : versement du 29/12 absent de la banque N, lu le 02/01 en banque N+1 = transit « prouve » avec la ligne, total 0, aucune cause « en transit » ; banque N+1 vide = « a-prouver » et cause gardée ; relevés N non prouvés complets = comportement d'avant. Vrai 2025 : aucun versement en transit (cas à zéro)."
+  },
+  {
+   "cas": "Produit constaté d'avance (487) : séjour à cheval versé avant le 31/12 avec des nuits en N+1.",
+   "conforme": true,
+   "resultat": "Inchangé : code de la cause 487 non touché ; test A24b « versé avant, nuits après le 31/12 : cause 487 » vert. Aucune écriture 487."
+  },
+  {
+   "cas": "Booking : versements non lus séjour par séjour (vrai : trois versements Booking de janvier 2026 non reliés).",
+   "conforme": true,
+   "resultat": "LUES reste ['airbnb', 'abritel'] : aucun séjour Booking ni ligne Booking cherchée ; causes Booking d'avant inchangées (tests A24b verts) ; le motif de libellé de chaque plateforme exclut les lignes Booking."
+  },
+  {
+   "cas": "Versement du gérant en janvier (vrai : Baltard, compte rendu du 20/01/2026).",
+   "conforme": true,
+   "resultat": "Hors du lot : sejours-a-recevoir.js ne lit pas les comptes rendus des gérants (hors_perimetre inchangé)."
+  },
+  {
+   "cas": "Robot lancé pour une autre année (an = 2024).",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77s.test.js, test « autre année (2030) » : versement du 01/01/2031 relié à une ligne du 02/01/2031 ; aucune année écrite dans le code."
+  },
+  {
+   "cas": "Ordre de l'export faux : une réservation rangée sous le mauvais « Payout ».",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77s.test.js, test « somme des lignes ≠ verse » : « verse » différent de la somme des nets, ou absent = raison gardée."
+  }
+ ]
+}
