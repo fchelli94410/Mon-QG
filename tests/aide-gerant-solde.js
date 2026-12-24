@@ -9,7 +9,7 @@ export const BIENS = [{ id: 'lehavre', nom: 'Le Havre', type: 'bien' }];
 export const mois = (/** @type {number} */ k) => `${AN}-${String(k).padStart(2, '0')}`;
 const NOMS = ['Jan', 'Fév', 'Mars', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
 const REGLES = { credit: 'poulet-credit', debit: 'poulet-debit' };
-export const LOYER = 61370, HON = 3069, TVA = 614; // inventé : 5 % de 61 370 = 3 068,5 ; 20 % de 3 069 = 613,8
+export const LOYER = 61370, HON = 3069, TVA = 614; // honoraires 5 % (demi-centime vers le haut), TVA 20 % ; inventé
 /** solde versé en entier au début de ces mois-là ; acompte au milieu de ces mois-là ; grosse dépense en juillet, avance du propriétaire en novembre */
 const SOLDES = [1, 4, 7], ACOMPTES = { 2: 30000, 3: 45000, 5: 20000, 6: 34710 }; // inventé
 

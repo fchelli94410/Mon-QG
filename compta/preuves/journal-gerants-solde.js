@@ -15,7 +15,7 @@ const entier = (/** @type {any} */ n) => Number.isSafeInteger(n) && n > 0;
 const signe = (/** @type {any} */ l) => (l.sens === 'credit' ? l.montant : -l.montant);
 const jours = (/** @type {string} */ a, /** @type {string} */ b) => (Date.parse(b) - Date.parse(a)) / 864e5;
 const ligneDe = (/** @type {any} */ u) => String((u || {}).id).replace(/#\d+$/, ''), cleBanque = (/** @type {any} */ l) => (l ? `${l.compte}|${l.releve}|${l.rang}` : '');
-/** nombre imprimé (« 1 234,5 ») en centièmes, ou null @param {string} t */
+/** nombre imprimé (« 612,5 ») en centièmes, ou null @param {string} t */
 const centiemes = (t) => { const m = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(t.replace(/[\s\u00a0\u202f]/g, '')); return m ? Number(m[1]) * 100 + Number((m[2] || '').padEnd(2, '0')) : null; };
 const ENTIER = 100 * 100; // cent pour cent, en centièmes de pour cent
 /** part d'un montant, taux en centièmes de pour cent, au centime le plus proche (demi-centime vers le haut) */
