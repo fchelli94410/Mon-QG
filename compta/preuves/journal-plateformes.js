@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 import { memeBien } from '../../api/_meme_bien.js';
 import { VERSION_AIRBNB } from '../faits/airbnb.js';
 import { VERSION_ABRITEL } from '../faits/abritel.js';
-import { lecteurFacture } from '../faits/factures.js';
+import { versionsMemesMontants } from '../faits/factures.js';
 import { dateLongue } from './pieces.js';
 import { dateOk } from './ligne-fec.js';
 import { VERSION_TAXE_TVA } from '../faits/taxe-tva.js';
@@ -19,7 +19,7 @@ import { CONFIG_VERSEMENTS, paiementsAbritel, paiementsBooking } from './verseme
 
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources, DEVISE = SOURCES.find((/** @type {any} */ s) => s.id === 'abritel').devise, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
-export const VERSION_PLATEFORMES = 'journal-plateformes-4';
+export const VERSION_PLATEFORMES = 'journal-plateformes-5';
 export const NON_CALCULEES = ['honoraires d\'une conciergerie à facture annuelle', 'TVA à autoliquider sur les commissions', 'partage par nuits des séjours à cheval sur deux exercices'];
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures (son empreinte va dans les sources du journal) */
@@ -33,11 +33,11 @@ const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
 export const finDeMois = (/** @type {any} */ p) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(String(p)) ? new Date(Date.UTC(Number(p.slice(0, 4)), Number(p.slice(5)), 0)).toISOString().slice(0, 10) : null);
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** les trois plateformes : plateforme du jeu « nuits », version du lecteur, lignes ramenées à une même forme */
+/** les trois plateformes : plateforme du jeu « nuits », versions du lecteur aux mêmes montants, lignes ramenées à une même forme */
 const PLATEFORMES = [
-  { id: 'airbnb', pf: 'airbnb', version: () => VERSION_AIRBNB, ligne: (/** @type {any} */ l) => ({ cle: l.fait, date: l.date, bien: l.bien, code: l.reservation, brut: l.brut, frais: l.frais, type: l.type }) },
-  { id: 'abritel', pf: 'abritel', version: () => VERSION_ABRITEL, ligne: (/** @type {any} */ l) => ({ cle: l.fait, date: l.date, bien: l.bien, code: l.reservation, brut: l.brut, frais: l.frais, paiement: l.paiement }) },
-  { id: 'booking-saint-maurice', pf: 'booking', facture: true, version: () => /** @type {any} */ (lecteurFacture('booking')).version, ligne: (/** @type {any} */ l) => ({ cle: l.doc, date: finDeMois(l.periode), periode: l.periode, bien: l.bien, code: null, brut: objet(l.montants) ? l.montants.ventes : null, frais: objet(l.montants) ? l.montants.commission : null }) }
+  { id: 'airbnb', pf: 'airbnb', versions: () => [VERSION_AIRBNB], ligne: (/** @type {any} */ l) => ({ cle: l.fait, date: l.date, bien: l.bien, code: l.reservation, brut: l.brut, frais: l.frais, type: l.type }) },
+  { id: 'abritel', pf: 'abritel', versions: () => [VERSION_ABRITEL], ligne: (/** @type {any} */ l) => ({ cle: l.fait, date: l.date, bien: l.bien, code: l.reservation, brut: l.brut, frais: l.frais, paiement: l.paiement }) },
+  { id: 'booking-saint-maurice', pf: 'booking', facture: true, versions: () => versionsMemesMontants('booking'), ligne: (/** @type {any} */ l) => ({ cle: l.doc, date: finDeMois(l.periode), periode: l.periode, bien: l.bien, code: null, brut: objet(l.montants) ? l.montants.ventes : null, frais: objet(l.montants) ? l.montants.commission : null }) }
 ];
 
 /** séjours distincts du jeu « nuits » (listés dans chaque mois qu'ils touchent) @param {any} v */
@@ -108,7 +108,7 @@ function famille(p, e, connus) {
   if (jeu === null || jeu === undefined) return fermer('absente', 'jeu de faits absent');
   const v = jeu.valeur;
   if (!objet(v) || !Array.isArray(v.lignes) || !v.lignes.every(objet) || !Array.isArray(v.a_prouver)) return fermer('refusee', 'jeu de faits illisible');
-  if (v.version_code !== p.version()) return fermer('refusee', 'jeu de faits d\'une autre version que le lecteur');
+  if (!p.versions().includes(v.version_code)) return fermer('refusee', 'jeu de faits d\'une autre version que le lecteur');
   const refus = refusFamille(p, e, jeu);
   if (refus) return fermer('refusee', refus);
 
