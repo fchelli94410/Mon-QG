@@ -696,6 +696,7 @@
   "compta/preuves/journal-validable.js": "moteur",
   "compta/preuves/cloture-exercice.js": "moteur",
   "compta/preuves/journal-corrections.js": "moteur",
+  "compta/preuves/journal-fige-lmnp.js": "moteur",
   "compta/preuves/journal-fige.js": "moteur",
   "compta/preuves/releves.js": "moteur",
   "compta/preuves/relier.js": "moteur",
