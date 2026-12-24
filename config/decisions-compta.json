@@ -628,15 +628,15 @@
     {
       "id": "societe-reprise-charges-avance",
       "date": "2026-12-24",
-      "choix": "Au 1er janvier de l'exercice, les charges constatées d'avance de l'exercice précédent d'une société (compte 486) sont reprises en sens inverse : comptes de charge d'origine au débit, 486 au crédit, mêmes comptes et mêmes montants que l'écriture de clôture, journal des opérations diverses. L'écriture d'origine est lue dans le grand livre de l'exercice précédent que l'ouverture cite : écritures du dernier jour, hors journal d'ouverture, équilibrées, qui débitent le 486 et dont toutes les autres lignes sont des crédits de classe 6. Elle n'est reprise que si aucune ligne de ce jour n'est illisible, si le 486 n'est pas crédité ce jour-là et si la somme de ces écritures égale au centime le solde d'ouverture du compte ; sinon rien n'est écrit, le 486 reste ouvert et les charges de l'exercice sont dites incomplètes. La reprise reste « à prouver » : la nature et la période payées d'avance ne sont pas lues sur un papier ; la part fournie après la fin de l'exercice devrait rester au 486, et un trop-versé remboursable serait une créance, pas une charge d'avance. Aucun texte lu n'impose la date du 1er janvier (l'article sur le fonctionnement du compte 486 n'a pas été lu) : c'est un moyen technique, la charge de l'exercice entier est la même.",
+      "choix": "Au 1er janvier de l'exercice, les charges constatées d'avance de l'exercice précédent d'une société (compte 486) sont reprises en sens inverse : comptes de charge d'origine au débit, 486 au crédit, mêmes comptes et mêmes montants que l'écriture de clôture, journal des opérations diverses. L'écriture d'origine est lue dans le grand livre de l'exercice précédent que l'ouverture cite ou, quand aucune ouverture n'est rangée, dans le fichier des écritures comptables (FEC) de l'exercice précédent, une écriture y étant un journal et un numéro d'écriture : écritures du dernier jour, hors journal d'ouverture, équilibrées, qui débitent le 486 et dont toutes les autres lignes sont des crédits de classe 6. Elle n'est reprise que si aucune ligne de ce jour n'est illisible, si le 486 n'est pas crédité ce jour-là et si la somme de ces écritures égale au centime le solde d'ouverture du compte (sans ouverture rangée, ce solde est celui de clôture du même FEC : le contrôle vérifie la cohérence du fichier, pas une seconde pièce) ; sinon rien n'est écrit, le 486 reste ouvert et les charges de l'exercice sont dites incomplètes. La reprise reste « à prouver » : la nature et la période payées d'avance ne sont pas lues sur un papier ; la part fournie après la fin de l'exercice devrait rester au 486, et un trop-versé remboursable serait une créance, pas une charge d'avance. Aucun texte lu n'impose la date du 1er janvier (l'article sur le fonctionnement du compte 486 n'a pas été lu) : c'est un moyen technique, la charge de l'exercice entier est la même.",
       "source": "PCG (règlement ANC n° 2014-03), version consolidée au 1er janvier 2026, art. 211-8 (définition des charges constatées d'avance) ; art. 112-3 (charges et produits de l'exercice, sans tenir compte de la date de paiement ou d'encaissement) ; article de fonctionnement du compte 486 non lu",
       "date_texte": "2026-01-01",
       "passage": "(art. 211-8) « Les charges constatées d'avance sont des actifs qui correspondent à des achats de biens ou de services dont la fourniture ou la prestation interviendra ultérieurement »",
-      "premiere_annee": "2026",
+      "premiere_annee": "2025",
       "verdict": "pro",
-      "relecteur": "agent a074bad1c3751dca6 (expert-comptable)",
-      "rapport": "docs/lots/LOT-cca-ouverture-1-regle.md",
-      "auteur": "fil Claude « Auditer ce qui est déjà fait »"
+      "relecteur": "agent aca61c17cbf67b056 (expert-comptable)",
+      "rapport": "docs/lots/LOT-FCI-72c-regle.md",
+      "auteur": "fil Claude « Vérifier FCI 2025 » (règle d'origine : fil « Auditer ce qui est déjà fait »)"
     }
   ]
 }
