@@ -36,6 +36,24 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     sans_code: [],
     hors_regle: []
   },
+  'lmnp-gerant-virement-rapproche': {
+    essais: [
+      'un mois payé relie son virement et la part des autres lots',
+      'un mois que son virement ne paie pas, ou un récapitulatif faux, laisse virement et part à prouver',
+      'un virement rendu, même en janvier suivant, laisse le mois à prouver',
+      'des soldes qui ne se suivent pas laissent virement et part à prouver',
+      'un lot hors de la liste fermée laisse le mois à prouver',
+      'page ou ligne du total inconnue : virement et part à prouver',
+      'une ligne de banque découpée, en double ou avec une autre raison n\'est jamais reliée, ni sa part',
+      'une part sans son virement, ou l\'inverse, n\'est jamais reliée',
+      'deux virements égaux au même total ne sont jamais reliés',
+      'montants, comptes, dates et soldes identiques avec et sans la règle',
+      'une ligne du compte rendu à réserve reste à prouver, son virement est relié',
+      'un doute sur l\'année laisse tous les virements à prouver'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
   'lmnp-lettrage-conciergerie': {
     essais: [
       'une facture reliée de la conciergerie et sa ligne de banque ont la même lettre',

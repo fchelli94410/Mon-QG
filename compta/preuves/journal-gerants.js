@@ -22,7 +22,7 @@ const req = createRequire(import.meta.url);
 const CFG = req('../../config/journal-gerants.json'), SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles;
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
-export const VERSION_JOURNAL_GERANTS = 'journal-gerants-8';
+export const VERSION_JOURNAL_GERANTS = 'journal-gerants-9';
 export const JEUX_GERANTS = Object.freeze(Object.keys(CFG.gerants));
 /** jeux à lire : comptes rendus, puis récapitulatifs des virements (lot A77k) */
 export const JEUX_LUS_GERANTS = Object.freeze([...JEUX_GERANTS, ...JEUX_GERANTS.flatMap((id) => (CFG.gerants[id].recapitulatif ? [CFG.gerants[id].recapitulatif.jeu] : []))]);
@@ -275,7 +275,13 @@ function famille(id, e) {
   if (g.autres_lots !== false) {
     // part des autres lots (lot A77k) : écrite mois par mois ; solde attendu seulement si les 12 mois sont rapprochés et si le lot n'a rien d'ouvert au 1er janvier
     const p = g.recapitulatif ? partsAutresLots({ an, id, recapitulatif: g.recapitulatif, jeu: (e.jeux || {})[g.recapitulatif.jeu] || null, compte: e.comptes[id], exploitant: String(e.exploitant || ''), journal: PG.code, journalLib: PG.lib, virements: bq.gerant.filter((/** @type {any} */ u) => !pris.has(u)), douteux: bq.douteux, fins: s.fins, imprimes: s.virements, bien: nomDuBien(biens, f.biens[0]), textes: e.textes }) : null;
-    if (p) { od.push(...p.od); f.autres_lots = p.resume; statuer(aStatuer, moisPayes({ an, jeu: v, parMois, soldes: s, resume: p.resume, payes: p.payes, gerant: bq.gerant, douteux: bq.douteux, classement: e.classement, banque: e.banque, motif: motifDe(id), delai: CFG.delai_banque_jours, fenetre: g.recapitulatif.delai_jours }), parMois, an, partPrivee); }
+    if (p) {
+      od.push(...p.od); f.autres_lots = p.resume;
+      const paye = moisPayes({ an, jeu: v, parMois, soldes: s, resume: p.resume, payes: p.payes, gerant: bq.gerant, douteux: bq.douteux, classement: e.classement, banque: e.banque, motif: motifDe(id), delai: CFG.delai_banque_jours, fenetre: g.recapitulatif.delai_jours });
+      statuer(aStatuer, paye, parMois, an, partPrivee);
+      // lot A77vg : virements des mois payés, page et ligne du récapitulatif connues ; dits « reliés » plus tard, sur le journal (virements-gerants.js)
+      f.virements_payes = p.payes.filter((x) => x.ref && x.ref.page && x.ref.ligne && !paye(x.periode)).map((x) => ({ ligne: String(x.virement.id), compte: e.comptes[id], part: x.part }));
+    }
     const janvier = s.virements.filter((l) => l.periode === `${an}-01` && anneeDe(libelle(l)) === String(an - 1)), solde = !s.debut || somme(janvier, signe) === -s.debut;
     const repris = !Array.isArray(e.ouvertures) || e.ouvertures.some((/** @type {any} */ o) => o && String(o.compte) === e.comptes[id] && (o.debit || 0) !== (o.credit || 0));
     if (!p || !p.complet) f.causes.push('part des lots hors location meublée dans les virements du gérant, à sortir vers le compte de l\'exploitant');

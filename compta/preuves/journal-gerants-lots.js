@@ -9,7 +9,7 @@ import { DOCUMENT_INCONNU, causesDe } from './causes.js';
 import { finDeMois } from './journal-plateformes.js';
 import { pieceDite, placeDuFait } from './piece-ecriture.js';
 
-const PART = 'part des lots hors location meublée, lue sur le récapitulatif du gérant';
+export const PART = 'part des lots hors location meublée, lue sur le récapitulatif du gérant';
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const signe = (/** @type {any} */ l) => (l.sens === 'credit' ? l.montant : -l.montant);
 const somme = (/** @type {any[]} */ l) => l.reduce((s, x) => s + signe(x), 0);
@@ -45,7 +45,7 @@ function lireMois(periode, ls, r, douteux, fins) {
  * @param {{ an: number, id: string, recapitulatif: { lot: string, lots_hors_lmnp: string[], delai_jours: number }, jeu: { cle: string, valeur: any } | null, compte: string, exploitant: string, journal: string, journalLib: string, virements: any[], douteux: any[],
  *   fins: Map<string, number>, imprimes: any[], bien: string, textes?: Record<string, any> | null }} e
  *   virements : lignes de banque classées au gérant, acomptes du propriétaire retirés ; douteux : lignes du gérant pas encore classées, candidates mais jamais rapprochées ; fins : solde de fin imprimé du lot par mois ; imprimes : virements imprimés sur les comptes rendus du lot ; bien : son nom ; textes : texte gardé par empreinte du PDF
- * @returns {{ od: any[], resume: any, montant: number, complet: boolean, payes: { periode: string, lot: number, virement: any }[] }} payes : mois rapprochés d'un virement unique (lot A26j-4) ; montant : part sortie du 467 ; complet : 12 mois rapprochés, chaîne des papiers égale
+ * @returns {{ od: any[], resume: any, montant: number, complet: boolean, payes: { periode: string, lot: number, virement: any, ref: any, part: string | null }[] }} payes : mois rapprochés d'un virement unique (lot A26j-4), référence du total et écriture de sa part (lot A77vg) ; montant : part sortie du 467 ; complet : 12 mois rapprochés, chaîne des papiers égale
  */
 export function partsAutresLots(e) {
   const r = e.recapitulatif, motif = !/^\d+$/.test(String(e.exploitant || '')) ? 'compte de l\'exploitant absent de la configuration' : refusJeu(e.jeu);
@@ -62,12 +62,13 @@ export function partsAutresLots(e) {
     const us = [...e.virements, ...e.douteux].filter((u) => convient(m, u)), u = us.length === 1 && mois.filter((x) => convient(x, us[0])).length === 1 ? us[0] : null;
     const raison = m.raison || (!us.length ? 'aucun virement égal en banque dans la fenêtre du mois' : !u ? 'plusieurs virements ou récapitulatifs possibles' : e.douteux.includes(u) || u.journal_ok !== true ? 'virement à prouver dans le classement' : null);
     if (raison) { resume.restes.push({ periode: m.periode, montant: m.total, raison }); continue; }
-    m.virement = u; resume.rapproches += 1;
-    const part = /** @type {number} */ (m.total) - /** @type {number} */ (m.lot);
+    // référence du total cherchée même sans part à écrire (lot A77vg) : sans elle, le virement n'est jamais dit relié
+    const ref = m.ligne ? placeDuFait(m.ligne.fait, m.ligne.montant, v.docs, e.textes) : null, part = /** @type {number} */ (m.total) - /** @type {number} */ (m.lot);
+    m.virement = u; m.ref = ref; m.part = part ? `gerant-lots|${e.an}|${u.id}` : null; resume.rapproches += 1;
     if (!part) continue;
-    const ref = m.ligne ? placeDuFait(m.ligne.fait, m.ligne.montant, v.docs, e.textes) : null, raisons = [PART, ...(ref ? [] : [DOCUMENT_INCONNU])];
+    const raisons = [PART, ...(ref ? [] : [DOCUMENT_INCONNU])];
     const jambe = (/** @type {string} */ compte, /** @type {number} */ s) => ({ compte, debit: Math.max(s, 0), credit: Math.max(-s, 0), statut: 'a-prouver', raison: raisons.join(' ; '), causes: causesDe(raisons, u.id) });
-    od.push({ journal: e.journal, journalLib: e.journalLib, date: u.date, piece: pieceDite(ref, 'Récapitulatif du gérant', m.periode, e.bien), piece_ref: ref, source: `gerant-lots|${e.an}|${u.id}`, lib: `Virement du gérant ${m.periode} : part des lots hors location meublée`, statut: 'a-prouver', lignes: [jambe(e.compte, part), jambe(e.exploitant, -part)] });
+    od.push({ journal: e.journal, journalLib: e.journalLib, date: u.date, piece: pieceDite(ref, 'Récapitulatif du gérant', m.periode, e.bien), piece_ref: ref, source: m.part, lib: `Virement du gérant ${m.periode} : part des lots hors location meublée`, statut: 'a-prouver', lignes: [jambe(e.compte, part), jambe(e.exploitant, -part)] });
     resume.ecrites += 1; resume.montant += part;
   }
   const pris = new Set(mois.map((/** @type {any} */ m) => m.virement).filter(Boolean));
@@ -79,6 +80,6 @@ export function partsAutresLots(e) {
     else if (m.lot === null || -somme(e.imprimes.filter((x) => x.periode === suivant.periode)) !== m.lot) resume.chaine.push(m.periode);
   }
   const suivis = mois.length === 12 && mois.every((m, i) => m.periode === `${e.an}-${String(i + 1).padStart(2, '0')}`);
-  const payes = mois.filter((/** @type {any} */ m) => m.virement).map((/** @type {any} */ m) => ({ periode: m.periode, lot: m.lot, virement: m.virement }));
+  const payes = mois.filter((/** @type {any} */ m) => m.virement).map((/** @type {any} */ m) => ({ periode: m.periode, lot: m.lot, virement: m.virement, ref: m.ref, part: m.part }));
   return { od, resume, payes, montant: resume.montant, complet: suivis && !resume.restes.length && !resume.chaine.length && resume.rapproches === 12 };
 }
