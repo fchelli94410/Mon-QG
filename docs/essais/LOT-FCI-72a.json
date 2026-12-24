@@ -1,16 +1,16 @@
 {
  "lot": "FCI-72a",
- "code": "b0af3f842531d30b604046c75377502156093eb5",
+ "code": "43036cd7d608d8eac1bed8b5579da5a7ebb5d0c1",
  "cas": [
   {
    "cas": "FCI 2025, n° A : deux versions lues, même client, même date, même référence, TTC différents ; un seul encaissement cite « Fact A », du même client, égal au centime au TTC de l'une des versions.",
    "conforme": true,
-   "resultat": "Essai sur les vraies données (valeurs relues en base, script hors dépôt) : la ligne qui cite le n° est reliée à la seule version de même TTC ; avant le lot : « n° en double ». Journal : tests/fci-72a-version-payee.test.js 72a-1 et 72a-6 (VE au TTC lu, TVA virée à l'encaissement, autre version « version non retenue » + statut TVA collectée)"
+   "resultat": "Essai sur les vraies données (valeurs relues en base, script hors dépôt) : la ligne qui cite le n° est reliée à la seule version de même TTC ; avant le lot : « n° en double ». Journal : tests/fci-72a-version-payee.test.js 72a-1 et 72a-6 (VE au TTC lu, TVA virée à l'encaissement, autre version « version non retenue » + statut TVA collectée) ; lettrage de la vente et de l'encaissement vérifié (72a-6) ; champ raisons rendu par ventesControlees et ventesDuJeu (72a-10, en échec sans le code)"
   },
   {
    "cas": "FCI 2025, n° B : deux documents de clients différents portent ce n° (un client X à une date, un client Y à une autre) ; le document Y a aussi deux jumeaux identiques de n° différents C et D (« doublon possible », même vente ; le n° D est mal lu par l'OCR). Un seul encaissement de Y cite « Fact B », égal au TTC du document Y.",
    "conforme": true,
-   "resultat": "Essai sur les vraies données : la ligne du client Y qui cite B est reliée au document Y de n° B ; le document X de n° B reste « encaissement sans n° » (lot 72b) ; aucune créance nouvelle. Tests 72a-3 (deux clients, jumeau cité seul) et 72a-7 (journal : une seule VE, jumeaux « même vente que la facture B payée, comptée une fois », X garde sa raison)"
+   "resultat": "Essai sur les vraies données : la ligne du client Y qui cite B est reliée au document Y de n° B ; le document X de n° B reste « encaissement sans n° » (lot 72b) ; aucune créance nouvelle. Tests 72a-3 (n° et dates inventés) (deux clients, jumeau cité seul) et 72a-7 (journal : une seule VE, jumeaux « même vente que la facture B payée, comptée une fois », X garde sa raison)"
   },
   {
    "cas": "n° porté par deux versions du même client, deux encaissements citant ce n°, chacun égal au TTC d'une version différente.",
@@ -65,7 +65,7 @@
   {
    "cas": "Dépôt public : aucune valeur réelle.",
    "conforme": true,
-   "resultat": "Tests et fiches sans nom, n°, montant ni référence réels (contrôle des nombres fait avant l'envoi)"
+   "resultat": "Tests, fiches et essais sans nom, montant, référence ni date réels (n° et dates de 72a-3 remplacés après relecture) ; contrôle des nombres fait avant l'envoi"
   }
  ],
  "pannes": {
@@ -82,5 +82,5 @@
    "resultat": "tests 72a-8 (ligne non reliée ou somme différente : rien écrit, raison d'avant)"
   }
  },
- "tests": "npm test complet sur b0af3f84 : 10 176 tests, 1 échec lent sous charge (ecarts-constates-ecran, relancé seul : 35/35) ; tests du lot 9/9 ; fichiers ventes 668 tests 0 échec ; eslint et tsc à 0"
+ "tests": "npm test complet sur b0af3f84 : 10 176 tests, 1 échec lent sous charge (ecarts-constates-ecran, relancé seul : 35/35) ; tests du lot 9/9 ; fichiers ventes 668 tests 0 échec ; eslint et tsc à 0 ; après relecture : tests du lot 10/10, fichiers ventes 33/33"
 }
