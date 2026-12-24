@@ -1,0 +1,91 @@
+{
+ "lot": "A77rb",
+ "code": "a925492c04b008c47665aac6de150579bf957c5f",
+ "cas": [
+  {
+   "cas": "Somme reprise (montant négatif, sans commission) dans l'exercice, séjour fini plusieurs exercices avant, rien à l'ouverture",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « somme reprise pour… » réussi : une écriture à la date de paiement : 706 du bien au débit, 467 Abritel au crédit ; « à prouver », raison dite"
+  },
+  {
+   "cas": "Somme versée (positive, avec commission) dans l'exercice, séjour fini avant l'exercice précédent",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « somme versée pour… » réussi : une écriture : 467 net et 622 au débit, 706 brut au crédit ; « à prouver », même raison"
+  },
+  {
+   "cas": "Une somme reprise et une somme versée le même jour, dans le même versement qu'un séjour de l'exercice",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « reprise et versement le même jour… » réussi : trois écritures, jamais compensées ; la preuve du séjour de l'exercice ne change pas ; le 467 est soldé par le crédit"
+  },
+  {
+   "cas": "Séjour fini dans l'exercice précédent, somme positive ou négative",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « séjour fini dans… » réussi : ligne écartée et dite comme aujourd'hui, « séjour entièrement de l'exercice précédent »"
+  },
+  {
+   "cas": "Bornes : départ le 1er janvier de l'exercice, le 2 janvier précédent, le 1er janvier précédent",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « séjour fini dans… » réussi : les deux premiers : écartés comme aujourd'hui ; le 1er janvier de l'exercice précédent : séjour ancien, ses nuits sont toutes d'avant"
+  },
+  {
+   "cas": "Solde à l'ouverture sur un compte 411, 418, 419, 467 ou 468, même d'un autre intermédiaire",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « à-nouveaux avec… » réussi : ligne écartée : la somme est peut-être déjà au bilan d'ouverture"
+  },
+  {
+   "cas": "À-nouveaux absents ou non lus",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « à-nouveaux avec… » réussi : ligne écartée, raison dite ; jamais supposé qu'il n'y a rien"
+  },
+  {
+   "cas": "Dates absentes ou illisibles, arrivée après le départ, ou dates contradictoires dans le jeu « nuits »",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « dates absentes… » réussi : jamais une régularisation : règle d'aujourd'hui, ou ligne écartée"
+  },
+  {
+   "cas": "Séjour qui commence avant l'exercice et finit dedans",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « séjour à cheval… » réussi : règle d'aujourd'hui, inchangée"
+  },
+  {
+   "cas": "Somme reprise avec commission rendue (brut et frais négatifs)",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « somme versée pour… » réussi : 706 au débit, 622 au crédit, 467 au crédit pour le net"
+  },
+  {
+   "cas": "Raisons et totaux d'une régularisation",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « raisons et totaux… » réussi : ni « nuits d'un autre exercice comprises » ni ajout au brut à cheval ; famille incomplète"
+  },
+  {
+   "cas": "Régularisation dont le versement est payé en banque au centime",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « reprise et versement le même jour… » réussi : reste « à prouver » : le motif n'est pas lu"
+  },
+  {
+   "cas": "Autre refus déjà connu sur la ligne (montant illisible, brut moins frais différent du paiement, bien sans compte de loyer, fait en double)",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « les refus déjà connus… » réussi : le refus d'aujourd'hui l'emporte : pas d'écriture"
+  },
+  {
+   "cas": "Même réservation reprise puis reversée, deux lignes",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « même réservation… » réussi : chaque ligne a sa propre écriture et sa propre source"
+  },
+  {
+   "cas": "Airbnb ou Booking, séjour d'un exercice d'avant",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « Airbnb, séjour ancien… » réussi : inchangé : ligne écartée et dite"
+  },
+  {
+   "cas": "Lettrage provisoire et somme due d'Abritel",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « reprise et versement le même jour… » réussi : le versement qui contient ces lignes peut recevoir sa lettre, ses lignes étant au journal ; la somme due ne lit pas le journal"
+  },
+  {
+   "cas": "Autre exercice, autre personne",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77rb.test.js, test « autre exercice, autre personne… » réussi : l'année vient du paramètre, les comptes et les biens de la configuration"
+  }
+ ]
+}
