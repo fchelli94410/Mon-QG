@@ -19,7 +19,8 @@ import { paiementsAirbnb, recusPaypal } from './versements-airbnb.js';
 import { CONFIG_VERSEMENTS, paiementsAbritel, paiementsBooking } from './versements-abritel-booking.js';
 
 const req = createRequire(import.meta.url);
-const SOURCES = req('../../config/intermediaires.json').sources, DEVISE = SOURCES.find((/** @type {any} */ s) => s.id === 'abritel').devise, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
+const SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
+export const DEVISE = SOURCES.find((/** @type {any} */ s) => s.id === 'abritel').devise;
 export const VERSION_PLATEFORMES = 'journal-plateformes-8';
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;

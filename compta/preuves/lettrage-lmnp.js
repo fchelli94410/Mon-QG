@@ -1,21 +1,26 @@
-// Lot A77lg (24/12/2026, étape 77) : lettrage provisoire des comptes 467 des plateformes qui paient séjour par séjour (Airbnb, Abritel).
-// Règle : config/decisions-compta.json › lmnp-lettrage-plateformes. Fonction pure, montants en centimes.
+// Lots A77lg et A77lk (24/12/2026, étape 77) : lettrage provisoire des comptes 467 des plateformes (Airbnb, Abritel ; Booking, par facture du mois).
+// Règles : config/decisions-compta.json › lmnp-lettrage-plateformes et lmnp-lettrage-booking. Fonction pure, montants en centimes.
 //  - un groupe se forme par les documents (versement imprimé, crédit ou reçu qui le paie), jamais parce qu'une somme tombe juste ;
 //  - lettre posée si le paiement est établi (même preuve que les lignes du journal), si toutes les lignes sont au journal sur ce compte et si
 //    leur somme est nulle ; sinon la ligne reste sans lettre, avec sa raison ;
 //  - exercice en brouillon : lettre provisoire, sans date, refaite à chaque calcul ; rien n'est relu du calcul d'avant ;
 //  - rangé à côté du journal, par la source de chaque ligne : aucune écriture, aucun solde, aucun statut ne change ;
-//  - Booking, gérants, conciergerie : pas encore lettrés, dit.
-// Cas : docs/lancements/LOT-A77lg.json.
+//  - Booking : un séjour compris dans une facture et écrit aussi à part = pas de lettre ; gérants, conciergerie : pas encore lettrés, dit.
+// Cas : docs/lancements/LOT-A77lg.json et LOT-A77lk.json.
+import { createRequire } from 'node:module';
 import { VERSION_ABRITEL } from '../faits/abritel.js';
 import { VERSION_AIRBNB } from '../faits/airbnb.js';
-import { motifDe } from './journal-plateformes.js';
+import { versionsMemesMontants } from '../faits/factures.js';
+import { DEVISE, motifDe } from './journal-plateformes.js';
 import { BANQUE_INCOMPLETE } from './somme-due-plateformes.js';
-import { groupesAbritel } from './versements-abritel-booking.js';
+import { groupesAbritel, groupesBooking } from './versements-abritel-booking.js';
 import { groupesAirbnb } from './versements-airbnb.js';
 
-export const VERSION_LETTRAGE = 'lettrage-lmnp-1';
-const LETTRABLES = /** @type {Record<string, string>} */ ({ airbnb: VERSION_AIRBNB, abritel: VERSION_ABRITEL });
+export const VERSION_LETTRAGE = 'lettrage-lmnp-2';
+const req = createRequire(import.meta.url);
+/** jeux de factures Booking (réglage de la taxe de séjour) */
+const BOOKING = /** @type {string[]} */ (req('../../config/taxe-tva.json').taxeSejour.plateformes.booking.jeux);
+const LETTRABLES = /** @type {Record<string, () => string[]>} */ ({ airbnb: () => [VERSION_AIRBNB], abritel: () => [VERSION_ABRITEL], ...Object.fromEntries(BOOKING.map((id) => [id, () => versionsMemesMontants('booking')])) });
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 const NOTE = 'exercice en brouillon : lettres refaites à chaque calcul, sans date ; lettre définitive et date posées à la validation';
 const PAS_ENCORE = 'pas encore lettré', SANS_VERSEMENT = 'aucun versement imprimé en face';
@@ -35,9 +40,14 @@ function groupesDe(id, e) {
   if (!Object.hasOwn(LETTRABLES, id)) return non(PAS_ENCORE);
   if (!jeu) return non('aucun document lu');
   if (!jeu.valeur || !Array.isArray(jeu.valeur.lignes) || !Array.isArray(jeu.valeur.a_prouver)) return non('export illisible');
-  if (jeu.valeur.version_code !== LETTRABLES[id]) return non('export lu par une autre version du lecteur');
+  if (!LETTRABLES[id]().includes(jeu.valeur.version_code)) return non('export lu par une autre version du lecteur');
   if (!Array.isArray(e.journal.raisons) || !Array.isArray(e.classement) || !Array.isArray(e.banque) || e.journal.raisons.some((/** @type {any} */ r) => BANQUE_INCOMPLETE.includes(r.code))) return non('banque de l\'exercice incomplète ou non contrôlée');
   const commun = { an: e.an, jeu, classement: e.classement, banque: e.banque, motif: motifDe(id) };
+  if (BOOKING.includes(id)) {
+    if (!Array.isArray(e.versementsBooking)) return non('récapitulatifs de versements non lus');
+    const factures = jeu.valeur.lignes.map((/** @type {any} */ l) => ({ doc: String(l.doc), bien: l.bien, periode: l.periode, ventes: (l.montants || {}).ventes, commission: (l.montants || {}).commission }));
+    return { raison: null, groupes: groupesBooking({ an: e.an, factures, pieces: e.versementsBooking, devise: DEVISE, classement: e.classement, banque: e.banque, motif: commun.motif }) };
+  }
   return id === 'airbnb' ? groupesAirbnb({ ...commun, principal: e.airbnbPrincipal, autres: e.airbnbAutres, paypal: e.paypal }) : groupesAbritel(commun);
 }
 
@@ -56,6 +66,9 @@ function duCompte(compte, familles, e) {
     const loyers = g.lignes.flatMap((/** @type {string} */ c) => trouver([`plateforme|${an}|${c}`, `autre-profil|${an}|${c}`], 'ligne du versement absente du journal sur ce compte'));
     const paiements = [...g.credits.flatMap((/** @type {string} */ c) => trouver([c.replace(/#\d+$/, '')], 'paiement absent du journal sur ce compte')), ...g.recus.flatMap((/** @type {string} */ r) => trouver([`plateforme-paypal|${an}|${r}`], 'paiement absent du journal sur ce compte'))];
     const sources = [...loyers, ...paiements], siennes = sources.flatMap((s) => parSource.get(s));
+    // séjour déjà compris dans la facture du mois, écrit aussi à part : l'un des deux est de trop
+    const doubles = (g.sejours || []).map((/** @type {string} */ c) => `autre-profil|${an}|${c}`).filter((/** @type {string} */ s) => parSource.has(s)), DOUBLE = 'séjour écrit deux fois : dans la facture du mois et à part';
+    if (doubles.length) { manque.unshift(DOUBLE); dire(doubles, DOUBLE); }
     const raison = g.raison || manque[0] || (new Set(sources).size !== sources.length || siennes.length !== sources.length ? 'ligne en double au journal' : !loyers.length || !paiements.length ? 'versement ou paiement sans ligne au journal' : siennes.reduce((t, l) => t + l.montant, 0) !== 0 ? 'somme du versement et de son paiement différente de zéro' : null);
     const groupe = { date: g.date, sources, raison, ordre: siennes.map((l) => l.repere).sort(parTexte).join(' ') };
     prets.push(groupe);
@@ -80,7 +93,7 @@ function duCompte(compte, familles, e) {
 
 /**
  * Groupes lettrés de chaque compte d'intermédiaire mouvementé, et ses lignes sans lettre ; jamais une exception.
- * @param {{ an: number, journal: any, comptes: Record<string, string> | null | undefined, jeux: Record<string, { cle: string, valeur: any } | null>, airbnbPrincipal: [string, any][] | null, airbnbAutres: [string, any][][] | null, paypal: any, classement: any[], banque: any[] }} e
+ * @param {{ an: number, journal: any, comptes: Record<string, string> | null | undefined, jeux: Record<string, { cle: string, valeur: any } | null>, airbnbPrincipal: [string, any][] | null, airbnbAutres: [string, any][][] | null, paypal: any, versementsBooking?: any[] | null, classement: any[], banque: any[] }} e
  *   journal : résultat de journalLmnp ; comptes : famille → compte 467 ; les autres champs : mêmes entrées que journal-plateformes.js › ecrituresPlateformes
  * @returns {{ version: string, statut: 'provisoire', note: string, erreur?: string, comptes: any[] }}
  */
