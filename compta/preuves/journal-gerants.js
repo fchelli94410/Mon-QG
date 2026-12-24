@@ -3,6 +3,7 @@
 //  - lignes d'un jeu « gerant » recopiées, jamais recalculées ; montant signé = crédit − débit du compte rendu (+ : dû au propriétaire) ;
 //  - le loyer n'est écrit que si sa nature est lue : lignes « détail » placées avant leur total, ou lignes « pour mémoire » du mois, au centime ;
 //  - nature non lue, travaux, double compte non exclu : rien d'écrit, ligne listée dans « ecartees » avec sa raison ;
+//  - dépense sans nature dans son libellé : écrite seulement par un lien rangé, achat au bilan ou facture reliée (lot A26j-11, journal-gerants-pieces.js) ;
 //  - gérant à récapitulatif : lignes d'un mois payé en banque au centime « reliée » (lot A26j-4, journal-gerants-mois.js) ;
 //  - chaque ligne de recette ou de dépense finit dans une seule case : écrite, partagée, compensée, déjà au 467 ou écartée.
 import { createRequire } from 'node:module';
@@ -10,6 +11,7 @@ import { memeBien } from '../../api/_meme_bien.js';
 import { VERSION_GERANT } from '../faits/gerant.js';
 import { CONFIG_CAUSES, DOCUMENT_INCONNU, causesDe } from './causes.js';
 import { partsAutresLots } from './journal-gerants-lots.js';
+import { RESERVE_REFACTURE, depensesReliees, refacturations } from './journal-gerants-pieces.js';
 import { doutesCharge, doutesLoyer, moisPayes } from './journal-gerants-mois.js';
 import { compteLoyer, finDeMois, motifDe } from './journal-plateformes.js';
 import { net } from './joindre.js';
@@ -20,7 +22,7 @@ const req = createRequire(import.meta.url);
 const CFG = req('../../config/journal-gerants.json'), SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles;
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
-export const VERSION_JOURNAL_GERANTS = 'journal-gerants-7';
+export const VERSION_JOURNAL_GERANTS = 'journal-gerants-8';
 export const JEUX_GERANTS = Object.freeze(Object.keys(CFG.gerants));
 /** jeux à lire : comptes rendus, puis récapitulatifs des virements (lot A77k) */
 export const JEUX_LUS_GERANTS = Object.freeze([...JEUX_GERANTS, ...JEUX_GERANTS.flatMap((id) => (CFG.gerants[id].recapitulatif ? [CFG.gerants[id].recapitulatif.jeu] : []))]);
@@ -37,7 +39,7 @@ const COMPTE = Object.fromEntries(Object.entries(CFG.compte).map(([k, v]) => [k,
 const NATURES = CFG.natures.map((/** @type {any} */ n) => ({ ...n, motif: n.motif && re(n.motif), exclus: n.exclus && re(n.exclus) }));
 const IGNORES = new Set([...CFG.appel.syndics, ...CFG.appel.mots]);
 
-const LOYER_ECRIT = 'loyer', TVA_ECRITE = 'TVA sur honoraires';
+const LOYER_ECRIT = 'loyer', REFACTURE = 'charge refacturée au locataire', TVA_ECRITE = 'TVA sur honoraires';
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -77,7 +79,8 @@ function banqueDe(id, e) {
   // compte et bien d'un débit : ceux du classement, sinon ceux de sa règle (le compte d'une ligne reliée à une pièce est choisi plus tard)
   const parRegle = new Map(REGLES.map((/** @type {any} */ r) => [r.id, { ...r.categorie, ...((r.categorie || {}).lmnp || {}) }]));
   const debits = us.filter((/** @type {any} */ u) => u.montant < 0).map((/** @type {any} */ u) => ({ compte: String(u.pcg || (parRegle.get(u.regle) || {}).compte || ''), bien: u.bien || (parRegle.get(u.regle) || {}).bien || null }));
-  return { debits, gerant: us.filter((/** @type {any} */ u) => u.type === 'intermediaire' && u.statut === 'classee' && regles.has(u.regle)), douteux: us.filter((/** @type {any} */ u) => u.statut !== 'classee' && regles.has(u.regle)), charges: us.filter((/** @type {any} */ u) => u.montant < 0 && (/^6/.test(String(u.pcg)) || liees.has(String(u.id)))) };
+  const lus = us.map((/** @type {any} */ u) => ({ montant: u.montant, date: u.date, compte: String(u.pcg || (parRegle.get(u.regle) || {}).compte || ''), bien: u.bien || (parRegle.get(u.regle) || {}).bien || null }));
+  return { debits, lus, gerant: us.filter((/** @type {any} */ u) => u.type === 'intermediaire' && u.statut === 'classee' && regles.has(u.regle)), douteux: us.filter((/** @type {any} */ u) => u.statut !== 'classee' && regles.has(u.regle)), charges: us.filter((/** @type {any} */ u) => u.montant < 0 && (/^6/.test(String(u.pcg)) || liees.has(String(u.id)))) };
 }
 
 /** écritures de fin d'année lues en entier : sans elles, une charge déjà en dette serait écrite deux fois (lot GER-1 ; même arrêt que journal-conciergerie.js)
@@ -171,7 +174,7 @@ function famille(id, e) {
   const partPrivee = !(source && source.lotCopro) && (!Array.isArray(e.biensQuotePart) || e.biensQuotePart.some((/** @type {any} */ b) => memeBien(b, bien)));
   const cle = (/** @type {any} */ l) => (typeof l.fait === 'string' && l.fait && vus.get(l.fait) === 1);
 
-  const lister = (/** @type {any} */ l, /** @type {string} */ raison, m = entier(l.montant) ? (l.sens === 'debit' ? -l.montant : l.montant) : null) => { f.net_ecarte += m || 0; ecartees.push({ famille: id, source: String(l.fait || '?'), periode: l.periode ?? null, montant: m, raison, causes: causesDe([raison], l.fait) }); };
+  const lister = (/** @type {any} */ l, /** @type {string} */ raison, m = entier(l.montant) ? (l.sens === 'debit' ? -l.montant : l.montant) : null) => { f.net_ecarte += m || 0; ecartees.push({ famille: id, source: String(l.fait || '?'), periode: l.periode ?? null, montant: m, raison, causes: causesDe([raison], l.fait) }); return ecartees[ecartees.length - 1]; };
   const ecarter = (/** @type {any} */ l, /** @type {string} */ raison) => { f.ecartees += 1; lister(l, raison); };
   const ecrire = (/** @type {any} */ l, /** @type {string} */ contre, /** @type {number} */ m, /** @type {string} */ quoi, /** @type {(string | undefined)[]} */ reserves) => {
     const ref = placeDuFait(l.fait, l.montant, v.docs, e.textes), raisons = ['compte rendu du gérant, virement à rapprocher de la banque', ...reserves, partPrivee ? 'part privée à répartir' : '', ref ? '' : DOCUMENT_INCONNU].filter(Boolean);
@@ -196,9 +199,17 @@ function famille(id, e) {
     if (!lus.length || !lus.every((d) => entier(d.montant) && cle(d)) || somme(lus, (d) => d.montant) !== m) return ecarter(l, 'nature du loyer non lue : aucun détail, ou somme des détails différente du total');
     if (bons.length !== lus.length && (!partage || !bons.length)) return ecarter(l, 'nature d\'un détail non lue : dépôt de garantie, indemnité ou frais refacturés possibles');
     const s = somme(bons, (d) => d.montant);
-    if (bons.length === lus.length) f.ecrites += 1; else { f.partagees += 1; for (const d of lus) if (!bons.includes(d)) lister({ ...d, sens: 'credit' }, 'détail d\'un total écrit en partie, nature non lue : dépôt de garantie, indemnité ou frais refacturés possibles'); }
+    if (bons.length === lus.length) f.ecrites += 1; else { f.partagees += 1; for (const d of lus) if (!bons.includes(d)) laisses.push({ d, e: lister({ ...d, sens: 'credit' }, 'détail d\'un total écrit en partie, nature non lue : dépôt de garantie, indemnité ou frais refacturés possibles') }); }
     if (s) ecrire(l, compte, s, LOYER_ECRIT, ['provisions et charges refacturées comprises']);
   };
+
+  // lot A26j-11 : lignes écrites par un lien (achat au bilan, facture reliée) ; double compte cherché contre tout débit de banque et toute écriture de fin d'année au 2 ou au 6
+  /** @type {{ d: any, e: any }[]} */ const laisses = [];
+  /** @type {{ montant: number, jour: string }[]} */ const chargesReliees = [];
+  const finsLarges = new Set(/** @type {any[]} */ (e.od).flatMap((o) => o.lignes).filter((/** @type {any} */ y) => /^(2|6[0-5])/.test(String(y.compte)) && y.debit > 0).map((/** @type {any} */ y) => y.debit));
+  const reliees = depensesReliees({ an, id, cle: jeu.cle, bien, lignes: v.lignes, liens: e.liens, pieces: e.pieces, acquisitions: e.acquisitions, jourDe, libelle,
+    ecartee: (l) => !finDeMois(l.periode) || !l.periode.startsWith(`${an}-`) || TRAVAUX.test(libelle(l)) || !!natureDe(libelle(l)),
+    double: (montant, l) => finsLarges.has(montant) || bq.lus.some((/** @type {any} */ u) => u.montant === -montant && memeOuNonLu(u.bien) && jours(u.date, jourDe(l)) <= CFG.delai_banque_jours) });
 
   for (const [periode, ls] of [...parMois].sort(([a], [b]) => parTexte(a, b))) {
     /** @type {any[]} */ let details = [];
@@ -240,7 +251,9 @@ function famille(id, e) {
         continue;
       }
       const tva = n ? null : tvaDe(t, Math.abs(m), precedente), nature = n || tva;
-      if (!nature) { ecarter(l, TRAVAUX.test(t) ? 'travaux : charge ou immobilisation, part courante possible' : TVA.test(t) ? 'TVA sans honoraires écrits juste avant' : 'nature à lire sur la facture'); continue; }
+      const lien = nature ? null : reliees.get(String(l.fait));
+      if (lien && !lien.raison) { f.ecrites += 1; if (lien.charge) chargesReliees.push({ montant: -m, jour: jourDe(l) }); ecrire(l, lien.compte, m, lien.quoi, [lien.reserve]); continue; }
+      if (!nature) { ecarter(l, lien ? lien.raison : TRAVAUX.test(t) ? 'travaux : charge ou immobilisation, part courante possible' : TVA.test(t) ? 'TVA sans honoraires écrits juste avant' : 'nature à lire sur la facture'); continue; }
       const double = bq.charges.some((/** @type {any} */ u) => Math.abs(u.montant) === Math.abs(m) && memeOuNonLu(u.bien) && jours(u.date, jourDe(l)) <= CFG.delai_banque_jours) || fins.includes(Math.abs(m));
       if (double) { ecarter(l, 'charge du même montant en banque ou en fin d\'année : double compte non exclu'); continue; }
       f.ecrites += 1; if (n) avant = { nature: n, montant: Math.abs(m), libelle: t };
@@ -248,6 +261,10 @@ function famille(id, e) {
     }
     if (details.length) incomplet('détails sans total imprimé');
   }
+
+  // refacturation d'une charge écrite plus haut : produit à part, son détail quitte la liste (lot A26j-11)
+  const refacture = compte ? refacturations({ lignes: v.lignes, details: laisses.map((x) => x.d), charges: chargesReliees, bien, ouvertures: e.ouvertures, comptesBanque: bq.lus.filter((/** @type {any} */ u) => memeOuNonLu(u.bien)).map((/** @type {any} */ u) => u.compte), libelle, finDe: finDeMois }) : new Set();
+  for (const x of laisses) if (refacture.has(x.d)) { ecartees.splice(ecartees.indexOf(x.e), 1); f.net_ecarte -= x.d.montant; ecrire({ ...x.d, sens: 'credit' }, /** @type {string} */ (compte), x.d.montant, REFACTURE, [RESERVE_REFACTURE]); }
 
   const s = soldesImprimes(parMois, an), ouverte = (/** @type {any} */ o, /** @type {RegExp} */ r) => o && r.test(String(o.compte)) && (o.debit || 0) !== (o.credit || 0);
   for (const l of s.inconnues) ecartees.push({ famille: id, source: String(l.fait || '?'), periode: l.periode, montant: signe(l), raison: 'ligne de compte de libellé inconnu : à lire, jamais écrite', causes: causesDe(['ligne de compte de libellé inconnu : à lire, jamais écrite'], l.fait) });
@@ -291,8 +308,9 @@ function famille(id, e) {
 /**
  * Écritures des comptes rendus des gérants ; jamais une exception ({ od: [], erreur }).
  * @param {{ an: number, comptes: Record<string, string>, biensConnus: any[] | null, biensQuotePart: string[] | null, jeux: Record<string, { cle: string, valeur: any } | null>, od: any[] | null, classement: any[], banque: any[],
- *   lignesAvecPiece: string[] | null, ouvertures: any[] | null, exploitant?: string, textes?: Record<string, any> | null }} e
+ *   lignesAvecPiece: string[] | null, ouvertures: any[] | null, exploitant?: string, textes?: Record<string, any> | null, liens?: any, pieces?: any, acquisitions?: any }} e
  *   comptes : config/journal-entites.json › lmnp.intermediaires ; exploitant : son compte 108 ; od : écritures de fin d'année gardées (null = non lues : gérants refusés, lot GER-1) ; lignesAvecPiece : lignes de banque reliées à une pièce (null = non lues) ;
+ *   liens, pieces, acquisitions : liens rangés, pièces reliées à un gérant, achats de l'exercice de la liasse (lot A26j-11 ; absents = rien d'écrit par un lien) ;
  *   textes : texte gardé de chaque compte rendu, par empreinte du PDF (absent = page et ligne non dites)
  * @returns {{ version: string, od: any[], familles: any[], ecartees: any[], erreur?: string }}
  */

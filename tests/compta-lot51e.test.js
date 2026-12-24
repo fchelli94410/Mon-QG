@@ -920,7 +920,13 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'pièces reliées non lues : famille refusée',
       'ligne présente deux fois : aucune des deux n\'est écrite',
       'ligne non contrôlée par les soldes imprimés : pas écrite',
-      'l\'en-tête d\'une écriture de compte rendu du gérant n\'est jamais « prouvé » (le statut de ses jambes n\'est comparé par aucun essai cité)'
+      'l\'en-tête d\'une écriture de compte rendu du gérant n\'est jamais « prouvé » (le statut de ses jambes n\'est comparé par aucun essai cité)',
+      'une réparation reliée à sa facture est écrite en charge, pas une rénovation',
+      'une facture au montant non vérifié ne fait écrire aucune charge',
+      'achat payé en deux lignes : aucune n\'est écrite si leur somme diffère',
+      'une ligne portée par un achat au bilan n\'est jamais en charge',
+      'refacturation refusée si un dépôt ou une créance est ouvert',
+      'refacturation : jamais le produit sans la charge'
     ],
     sans_code: [
       'Bien loué meublé par un gérant qui encaisse les loyers pour le compte du propriétaire (mandat ; ne vaut pas pour un exploitant qui prend le bien à bail) :',
