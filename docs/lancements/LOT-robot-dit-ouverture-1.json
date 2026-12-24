@@ -1,0 +1,139 @@
+{
+ "lot": "robot-dit-ouverture-1",
+ "demande": [
+  "Remarque moyenne de la relecture de cca-ouverture-1 : pour un exercice en cours, le robot dit combien de comptes 486 de l'ouverture ne sont pas repris ; aujourd'hui la cause n'est que dans les statuts rangés en base",
+  "Remarque faible de la même relecture : une ouverture qui cite un jeu de plusieurs grands livres ne donne aucun détail tiré du grand livre (486 et 408), même règle que les autres lecteurs (grandsLivresEnDoute)",
+  "Essai manquant : ligne d'ouverture du 486 à zéro avec un tiers"
+ ],
+ "existant": "api/_compta_journal_entite.js › reponseProvisoire (nombres du journal provisoire), rangerJournalEntite (r.statuts, statut « 486 d'ouverture » posé par compta/faits/journal-entite.js), glCite (grand livre cité) ; compta/faits/pieces-entite.js › grandsLivresEnDoute (lot VR-1), déjà importé dans le fichier ; compta/preuves/pieces-entite.mjs › journalProvisoire (ligne publique du robot, nombres seuls)",
+ "preuve_de_fin": "Tests sur données inventées, suite complète à 0 échec. En ligne : la ligne du robot d'un passage 2026 dit « 0 compte 486 non repris » pour FCI et Chelsy, et le nombre concorde avec les statuts en base",
+ "cas_reels": [
+  {
+   "cas": "FCI 2026, 486 repris",
+   "attendu": "Code de sortie inchangé, 0 compte 486 non repris ajouté à la ligne",
+   "piege": true
+  },
+  {
+   "cas": "Un ou plusieurs 486 non repris",
+   "attendu": "Le robot dit le nombre, sans numéro de compte, montant ni cause ; la sortie reste celle des contrôles, pas d'alarme de plus : la reprise est déjà « à prouver » et la cause est en base",
+   "piege": true
+  },
+  {
+   "cas": "Chelsy 2026, pas de 486",
+   "attendu": "0 dit",
+   "piege": true
+  },
+  {
+   "cas": "Appli plus ancienne que le robot : nombre absent de la réponse",
+   "attendu": "Dit « 486 : nombre non rendu », jamais 0 ; le passage reste jugé comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Nombre présent mais illisible (texte, négatif, à virgule)",
+   "attendu": "Réponse illisible, rouge, comme les autres nombres",
+   "piege": true
+  },
+  {
+   "cas": "Journal déjà rangé, relancé",
+   "attendu": "Même nombre dit",
+   "piege": true
+  },
+  {
+   "cas": "Le même statut sur deux comptes 486",
+   "attendu": "Deux comptes comptés ; un statut du 408 ou d'un autre sujet jamais compté",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture qui cite un jeu de deux grands livres, les deux documents et leurs lignes présents en base",
+   "attendu": "Aucun détail tiré du grand livre : e408 et e486 à null ; le jeu est lu, ni ses documents ni leurs lignes ; la clé citée reste dans sources.gl_ouverture. 486 réglé : non repris et compté, cause en base (« absent, incomplet ou en double »). 408 : un détail sûr venu de l'ouverture ou du FEC de N-1 reste utilisé ; sinon non soldé, cause en base",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture qui cite un jeu d'un seul grand livre",
+   "attendu": "Rien ne change : même clé de journal qu'avant, 408 et 486",
+   "piege": true
+  },
+  {
+   "cas": "Exercice jugé (2025), journal définitif",
+   "attendu": "Réponse, ligne du robot et contenu inchangés",
+   "piege": true
+  },
+  {
+   "cas": "Calcul seul (reprisesCca, journalEntite) : ligne d'ouverture du 486 à zéro avec un tiers, et une autre à montant sans tiers",
+   "attendu": "Reprise écrite, comme aujourd'hui, 0 compte non repris",
+   "piege": true
+  },
+  {
+   "cas": "Même ouverture lue en base",
+   "attendu": "Refusée comme aujourd'hui (ouverture-illisible), aucun journal rangé, aucun nombre dit",
+   "piege": true
+  },
+  {
+   "cas": "Nombre présent mais null",
+   "attendu": "Réponse illisible, rouge ; seul un champ vraiment absent donne « 486 : nombre non rendu »",
+   "piege": true
+  },
+  {
+   "cas": "Le nombre est ajouté à la réponse seulement",
+   "attendu": "Il n'entre pas dans le contenu rangé : même clé de journal provisoire qu'avant le lot, « déjà rangé » au passage suivant, VERSION_JOURNAL inchangée",
+   "piege": true
+  },
+  {
+   "cas": "reponseProvisoire appelée sans les statuts (ils sont dans r.statuts, pas dans r.journal)",
+   "attendu": "Champ absent, jamais 0",
+   "piege": true
+  },
+  {
+   "cas": "Lignes de banque pas encore classées, et passage depuis la base",
+   "attendu": "Le nombre est dit aussi : il ne dépend ni du classement ni du type de passage",
+   "piege": true
+  },
+  {
+   "cas": "486 à l'ouverture dans une société sans réglage od.cca",
+   "attendu": "Compté non repris (cause « compte sans réglage »), jamais 0",
+   "piege": true
+  },
+  {
+   "cas": "Deux lignes d'ouverture du même compte 486, non repris",
+   "attendu": "1 compte compté, pas 2",
+   "piege": true
+  },
+  {
+   "cas": "Exercice 2026 devenu à juger, ouverture citant deux grands livres",
+   "attendu": "Même règle au journal définitif : aucun détail tiré du grand livre. La réponse et la ligne du robot du définitif ne changent pas de forme. 2025 inchangé (ouverture prise au FEC, glCite pas appelée)",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Nombre illisible : réponse illisible, rouge",
+  "service_sature": "Inchangé : une réponse perdue ou une base muette suit les règles actuelles du passage",
+  "donnee_absente": "Nombre absent (appli plus ancienne) : dit comme non rendu"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ad64a9b80feba1a64 (développeur et expert-comptable)",
+  "verdict": "pro",
+  "avis": "Premier avis « non » : deux attendus faux (ligne à zéro refusée par la lecture de l'ouverture ; détail du 408 qui peut venir de l'ouverture ou du FEC) et sept cas oubliés ; « avec ces points recopiés, pro ». Tous recopiés avant le code. Son conseil sur la cause, inexacte avec deux grands livres présents, est suivi dans le texte de la cause."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot cca-ouverture-1 en recette (c9264570) le 24/12/2026"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Le fil « Vérifier FCI 2025 » travaille sur ventesDuJournal puis sur le lecteur des factures : pas ces fonctions"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée nouvelle : statuts et jeux déjà rangés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Journal public : un nombre seul, ni compte ni montant ; robot et appli de versions différentes : nombre absent dit comme tel"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : la ligne du robot redevient celle d'avant, aucun chiffre rangé ne change"
+  }
+ }
+}
