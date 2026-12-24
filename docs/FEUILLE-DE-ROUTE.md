@@ -72,7 +72,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : chaque compte de régularisation de l'appli = FEC cabinet au centime ou écart avec cause ; pièce trouvée ou « à prouver ».
 25. ✅ Saint-Maurice : part privée. Prévu : 23/12. Réel : 22/12.
    - Fini quand : « à prouver » tant que les nuits Booking 2025 manquent (aucune clé déduite de nuits incomplètes) ; 33 % du cabinet affiché en comparaison seulement.
-26. ⬜ Loyers (218), charges (242), impôts (244, CFE et taxe foncière par avis et par commune), intérêts (294), 230 et 262 : recalculés depuis A2, A3, A4. Prévu : 23/12.
+26. ✅ Loyers (218), charges (242), impôts (244, CFE et taxe foncière par avis et par commune), intérêts (294), 230 et 262 : recalculés depuis A2, A3, A4. Prévu : 23/12. Réel : 24/12.
    - Fini quand : chaque case = somme des lignes prouvées ; chaque avis CFE/TF 2025 lu = débit bancaire au centime ; reste listé avec la raison.
 27. ✅ Case 195 (dettes à plus d'un an) : anomalie du cabinet (plus grand que le total des dettes). Prévu : 23/12. Réel : 23/12.
    - Fini quand : = capital restant dû à plus d'un an des tableaux de prêt au centime ; écart avec le cabinet listé.

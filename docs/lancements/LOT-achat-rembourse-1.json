@@ -1,0 +1,233 @@
+{
+ "lot": "achat-rembourse-1",
+ "demande": [
+  "Lignes « à prouver » de la location meublée 2025 qui ont déjà papier et paiement : achat payé par carte puis remboursé en entier par le même marchand : relier l'achat et son remboursement, solde nul, ni charge ni produit"
+ ],
+ "existant": "Le juge des pièces (compta/preuves/verdicts.js) rend déjà « annule » pour un achat et son remboursement : même compte, montant opposé, même marchand (mots du libellé), chacun seule contrepartie de l'autre, mais seulement à 10 jours au plus et si l'achat n'est relié à aucune pièce. Le classement (compta/faits/classement-verdicts.js) met alors les deux lignes « annulee » et le journal (journal-lmnp.js) écrit « Opération annulée » au compte d'attente dans les deux sens, reliées, solde nul. Un délai de remboursement plus long existe déjà, choisi et relu : config/journal-entites.json › lmnp.comptes_pieces.delai_remboursement_jours ; il sert à mettre en doute une charge, pas à relier les deux lignes.",
+ "preuve_de_fin": "Tests verts, relecture indépendante ; après mise en ligne et recalcul de 2025 : les couples payés par carte vus en base le 24/12 : six annulés des deux côtés, soldés entre eux au compte d'attente ; un septième dont l'achat est personnel : son remboursement devient personnel avec lui et quitte le compte d'attente ; aucune charge n'apparaît du fait de ces lignes ; les couples déjà annulés avant le lot sont identiques. Restent à prouver, voulu : deux couples d'un compte dont le relevé ne garde pas le mode de paiement",
+ "methode": "Règle comptable nouvelle lmnp-achat-rembourse, limitée aux ACHATS PAR CARTE : « Achat payé par carte, puis remboursé en entier par le même marchand sur le même compte (montant au centime, même marchand au libellé, 0 à 90 jours entre les deux, à la date d'achat si elle est lue, sinon à la date de la ligne, délai de prudence interne ; chacun seule contrepartie possible de l'autre) : ce n'est pas une charge effective ; ni charge ni produit, même si l'achat a sa facture ; les deux lignes restent au compte d'attente, où elles se soldent. Au moindre doute, les deux restent à prouver : jamais un prélèvement, un virement, un chèque, un service de paiement qui cache le vendeur, un compte dont le relevé ne dit pas le mode de paiement, un remboursement partiel. Limites connues : un retour du même montant venu d'une autre commande, ou d'un achat de l'exercice d'avant, ne se distingue pas. » Source déjà lue : BOI-BIC-CHG-10, « correspondre à une charge effective ». Code : premier passage (10 jours) inchangé. Les deux lignes de chaque couple qu'il forme (contrepartie non jugée comprise) sont retirées, ensemble figé avant le deuxième passage. Deuxième passage, dans verdicts.js : débit reconnu payé par carte (mot « carte » au libellé, ou date d'achat valide, pas après la date de la ligne) et crédit reconnu de même ; l'un « pièce attendue », l'autre « pièce attendue » ou personnel ; une ligne classée charge, recette, prêt ou interne n'entre jamais, son verdict ne change pas ; aucune ligne d'une règle liée à un contrat ; ni virement, ni prélèvement (mots du libellé), ni libellé portant un mot de config › sans_justificatif.beneficiaire_inconnu.mots ; compte hors comptes_sans_mode. Dates comparées : date d'achat si lue, sinon date de la ligne, des deux côtés. Contreparties possibles : toutes les lignes lisibles encore libres du même compte, même marchand, montant opposé, dans le délai, reliées ou non, par carte ou non, quel que soit leur classement : plus d'une = rien. Achat relié : seulement à des pièces de la location ; remboursement relié à une pièce : rien. Verdict « annule » avec contrepartie ; l'achat garde les clés de ses pièces (la facture reste vue comme payée : aucune dette, aucune deuxième écriture), la raison les cite. Délai et listes viennent de la configuration existante, passés par api/_compta_base.js ; absents ou faux : deuxième passage coupé. Version du juge verdicts-6 : recalcul nécessaire après la mise en ligne, d'ici là tout reste en repli prudent, comme à chaque version",
+ "pannes": {
+  "reponse_illisible": "Montant ou date illisible : ligne jamais contrepartie, verdict « à prouver » comme aujourd'hui ; délai absent ou illisible dans la configuration : deuxième passage coupé, règle à 10 jours seule",
+  "service_sature": "Fonction pure, aucune lecture ajoutée ; base muette : verdicts non recalculés, comme aujourd'hui",
+  "donnee_absente": "Compte non lu, libellé sans marchand, liens absents : aucune annulation nouvelle"
+ },
+ "cas_reels": [
+  {
+   "cas": "Achat relié à sa facture, remboursé en entier quelques jours après par le même marchand",
+   "attendu": "les deux lignes « annule », l'une vers l'autre ; la raison cite la facture",
+   "piege": false
+  },
+  {
+   "cas": "Achat par carte sans facture remboursé après treize, vingt-huit ou trente jours",
+   "attendu": "les deux « annule »",
+   "piege": false
+  },
+  {
+   "cas": "Achat relié remboursé après une cinquantaine de jours, seul de ce montant chez ce marchand",
+   "attendu": "les deux « annule »",
+   "piege": true
+  },
+  {
+   "cas": "Achat de carte à débit différé : date d'achat bien avant la date de débit",
+   "attendu": "délai compté depuis la date d'achat ; au-delà du délai : rien",
+   "piege": true
+  },
+  {
+   "cas": "Deux achats du même montant chez le même marchand, un seul remboursement, dont un à dix jours au plus",
+   "attendu": "premier passage inchangé : l'achat à dix jours au plus est annulé ; l'autre reste à prouver, jamais annulé par le même crédit",
+   "piege": true
+  },
+  {
+   "cas": "Deux achats du même montant chez le même marchand, tous deux au-delà de dix jours, un seul remboursement",
+   "attendu": "rien d'annulé : lequel est rendu n'est pas prouvé",
+   "piege": true
+  },
+  {
+   "cas": "Un achat, deux remboursements du même montant",
+   "attendu": "rien d'annulé",
+   "piege": true
+  },
+  {
+   "cas": "Achat non relié à dix jours au plus, et autre achat du même montant relié à une facture",
+   "attendu": "résultat du premier passage inchangé : défaut d'avant ce lot, écrit comme limite et traité dans un lot suivant (le corriger changerait des couples)",
+   "piege": true
+  },
+  {
+   "cas": "Remboursement partiel, ou montant différent d'un centime",
+   "attendu": "rien d'annulé",
+   "piege": true
+  },
+  {
+   "cas": "Remboursement d'un autre marchand au même montant, ou marchand au libellé un peu différent",
+   "attendu": "rien d'annulé",
+   "piege": true
+  },
+  {
+   "cas": "Remboursement sur un autre compte de banque",
+   "attendu": "rien d'annulé",
+   "piege": true
+  },
+  {
+   "cas": "Remboursement avant l'achat",
+   "attendu": "rien d'annulé",
+   "piege": true
+  },
+  {
+   "cas": "Virement entre personnes, aller puis retour du même montant",
+   "attendu": "jamais annulé",
+   "piege": true
+  },
+  {
+   "cas": "Achat relié à une pièce d'une autre entité, ou à des pièces de deux domaines",
+   "attendu": "verdict actuel gardé",
+   "piege": true
+  },
+  {
+   "cas": "Remboursement relié à un avoir",
+   "attendu": "verdict actuel gardé pour les deux lignes",
+   "piege": true
+  },
+  {
+   "cas": "Achat classé personnel par sa règle, remboursé après plus de dix jours",
+   "attendu": "le remboursement est « annule » vers lui ; le classement le met personnel avec lui",
+   "piege": true
+  },
+  {
+   "cas": "Achat relié classé charge de la location par une règle à compte fixe, puis remboursé après 20 jours",
+   "attendu": "verdict de l'achat inchangé (« reliee »), le remboursement reste à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Achat d'une année, remboursement de l'année suivante",
+   "attendu": "hors des lignes de l'exercice : l'achat garde son verdict ; rien d'annulé",
+   "piege": true
+  },
+  {
+   "cas": "Achat relié à deux factures, remboursé en entier",
+   "attendu": "les deux « annule » ; la raison cite les deux factures",
+   "piege": true
+  },
+  {
+   "cas": "Appel de charges, assurance ou abonnement prélevé, puis crédit du même montant du même organisme dans les 90 jours",
+   "attendu": "rien d'annulé par le deuxième passage : ce n'est pas un achat par carte",
+   "piege": true
+  },
+  {
+   "cas": "Remboursement imprimé sur le même relevé de carte différée mais daté avant l'achat",
+   "attendu": "rien d'annulé",
+   "piege": true
+  },
+  {
+   "cas": "Deux paiements par un intermédiaire (PayPal) à des vendeurs différents, même montant",
+   "attendu": "rien d'annulé",
+   "piege": true
+  },
+  {
+   "cas": "Compte dont le relevé ne garde pas le mode de paiement",
+   "attendu": "deuxième passage jamais appliqué ; règle à dix jours seule",
+   "piege": true
+  },
+  {
+   "cas": "Retour d'un article d'une grosse commande, au même montant qu'une autre petite commande reliée",
+   "attendu": "cas non détectable : limite écrite dans le choix comptable",
+   "piege": true
+  },
+  {
+   "cas": "Contrepartie du premier passage classée personnelle (non jugée), et second achat du même montant au-delà de dix jours",
+   "attendu": "le remboursement déjà pris ne sert pas deux fois ; le second achat garde son verdict",
+   "piege": true
+  },
+  {
+   "cas": "Remboursement en janvier d'un achat de l'année d'avant, et achat du même montant chez le même marchand début janvier, avant ce crédit",
+   "attendu": "limite écrite : l'achat de l'année d'avant n'est pas dans les lignes",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'un achat annulé",
+   "attendu": "toujours comptée comme consommée par une ligne de banque : aucune dette 401 ni seconde charge écrite depuis cette pièce",
+   "piege": true
+  },
+  {
+   "cas": "Banque rangée mais liens ou verdicts non recalculés après la montée de version",
+   "attendu": "verdicts dits périmés, tout en repli, jusqu'au recalcul",
+   "piege": true
+  },
+  {
+   "cas": "Prélèvement dont le libellé porte le mot carte, puis crédit « carte » du même montant du même organisme dans les 90 jours",
+   "attendu": "rien d'annulé par le deuxième passage",
+   "piege": true
+  },
+  {
+   "cas": "Couple annulé par le deuxième passage, et autre achat du même marchand ou du même montant jusque-là retenu pour remboursement possible",
+   "attendu": "le remboursement rattaché ne met plus en doute l'autre achat ; l'autre achat n'est jamais annulé par ce même crédit",
+   "piege": true
+  },
+  {
+   "cas": "Dépense sans justificatif déjà validée par l'utilisateur sur un achat qui devient annulé",
+   "attendu": "décision refusée (« sans-objet »), dite, aucune charge écrite",
+   "piege": true
+  },
+  {
+   "cas": "Meuble ou appareil facturé, payé par carte puis remboursé en entier",
+   "attendu": "les deux « annule » ; aucune immobilisation ni dotation écrite",
+   "piege": true
+  },
+  {
+   "cas": "Date d'achat illisible ou postérieure à la date de la ligne, libellé sans le mot carte",
+   "attendu": "ligne non reconnue comme payée par carte, rien d'annulé",
+   "piege": true
+  },
+  {
+   "cas": "Achat et remboursement du même marchand, tous deux classés personnels à dix jours au plus, et achat « pièce attendue » du même montant chez ce marchand",
+   "attendu": "rien d'annulé pour ce troisième achat : le crédit a deux contreparties possibles",
+   "piege": true
+  },
+  {
+   "cas": "Couples déjà annulés avant le lot",
+   "attendu": "inchangés, un à un",
+   "piege": true
+  },
+  {
+   "cas": "Ordre des lignes changé, autre exercice, autre personne",
+   "attendu": "mêmes verdicts ; aucun nom de marchand dans le code",
+   "piege": true
+  },
+  {
+   "cas": "Délai absent ou faux dans la configuration",
+   "attendu": "règle à dix jours seule, aucune erreur",
+   "piege": true
+  },
+  {
+   "cas": "Journal après recalcul",
+   "attendu": "« Opération annulée » des deux côtés du compte d'attente, somme nulle, aucune charge ni produit",
+   "piege": true
+  }
+ ],
+ "avis_avant_code": {
+  "relecteur": "agent indépendant ac60d9d8d75c0e8e1",
+  "verdict": "pro",
+  "avis": "Premier avis (agent a2770e72995bea4ac) : non, la règle visait tous les débits. Deuxième avis sur la fiche refaite : règle pro, fiche pro. Suivi avant code : prélèvements écartés par leurs mots ; date d'achat valide exigée ; preuve de fin corrigée pour l'achat personnel ; effet sur les autres achats dit ; délai de 90 jours dit de prudence interne ; six cas ajoutés"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Juge des pièces et classement en ligne ; cas de 2025 lus en base le 24/12, lecture seule"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/verdicts.js : aucun autre fil ne le modifie (réponses reçues le 24/12 des fils « Prouver les recettes et la TVA LMNP » et « Vérifier Chelsy 2025 »)"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lignes de banque de 2025 lues : chaque crédit d'un marchand a été mis en face de tous les débits du même montant sur le même compte, sur 90 jours"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Annuler à tort une vraie charge : limité aux achats par carte, même marchand, montant au centime, même compte, seule contrepartie des deux côtés ; deux limites écrites dans la règle ; effet d'une erreur : une charge en moins ; un crédit rattaché à tort ne ferait plus douter d'un autre achat du même marchand, d'où l'exigence d'une seule contrepartie"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : les lignes redeviennent à justifier au calcul suivant"
+  }
+ }
+}
