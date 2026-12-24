@@ -1,0 +1,101 @@
+{
+  "lot": "A77t",
+  "code": "0c93c0ca4b8009c16f3fde229e7682f6a9fb4571",
+  "cas": [
+    {
+      "cas": "Bénéfice de N-1 (vrai cas 2025 : à-nouveaux avec une seule ligne de la classe 12, le 120000 au crédit, calculé depuis le FEC 2024).",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « bénéfice » : OD journal OD, 2031-01-01, pièce AFF2030, source affectation|2031, débit 120000 / crédit 108000, lignes « a-prouver » ; tests/compta-lotA77d.test.js (« A77t : bénéfice de N-1 … ») : sur une base inventée, OD au journal et 120 soldé. Vrai 2025 : à-nouveaux avec une seule ligne de la classe 12 (120000 au crédit), vérifiés en base ; OD attendue au contrôle en ligne."
+    },
+    {
+      "cas": "Perte de N-1 (forme vue au FEC 2024 du cabinet : perte 2023 affectée au 108 ; FEC 2023 pas prouvé rangé en base, sinon c'est le cas « FEC de N-1 absent »).",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « perte » : débit 108000 / crédit 129000. Vrai : FEC 2023 pas prouvé rangé en base, donc en vrai ce serait le cas « FEC de N-1 absent » (aucune OD)."
+    },
+    {
+      "cas": "Résultat nul (aucune ligne marquée, aucune autre ligne de la classe 12 dans les à-nouveaux).",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « résultat nul … » : à-nouveaux sans ligne de la classe 12 = aucune OD, aucun code."
+    },
+    {
+      "cas": "FEC de N-1 absent ou illisible (ouvertures nulles).",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js même test : ouvertures null, undefined ou [] = aucune OD, aucun code ; la raison fec-precedent-absent/illisible reste celle d'avant (aNouveaux inchangé)."
+    },
+    {
+      "cas": "Compte de l'exploitant absent de la configuration.",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « compte de l’exploitant absent » : undefined, null, '', '1O8', nombre = aucune OD, code affectation-sans-destination ; jamais 119 (aucun 119 dans le module)."
+    },
+    {
+      "cas": "Résultat de N-1 nul, mais un 120 ou un 129 ancien repris tel quel du bilan de N-1 (jamais affecté) : aucune ligne marquée, une ligne de la classe 12 (2e refus, GRAVE).",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « vieux 120 ou 129 » : [120 ancien seul] et [129 ancien seul] = aucune OD, affectation-a-prouver ; aNouveauxDuFec ne marque pas un 120 repris du bilan (1er test)."
+    },
+    {
+      "cas": "Ligne marquée ET autre ligne de la classe 12 (120, 129, 11x non : seulement ^12) dans les à-nouveaux.",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js même test : ligne marquée + 120 ancien, + 129 ancien, + 120100 = aucune OD, affectation-a-prouver."
+    },
+    {
+      "cas": "Report à nouveau (11x) présent dans les à-nouveaux.",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « résultat nul … report à nouveau » : 110000 + ligne marquée = OD écrite, aucun code."
+    },
+    {
+      "cas": "Ligne marquée avec un compte auxiliaire, un montant non entier, ou les deux sens remplis.",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « forme inattendue » : auxiliaire, 38.5, deux sens remplis = aucune OD, affectation-a-prouver."
+    },
+    {
+      "cas": "Statut de l'OD : le résultat vient du FEC du cabinet (à-nouveau repris, jamais prouvé).",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « bénéfice » : chaque ligne « a-prouver » avec la raison RAISON_AFFECTATION ; le module ne lit jamais un statut « prouvé » des à-nouveaux."
+    },
+    {
+      "cas": "Journal recalculé sans changement.",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « bénéfice » : deux appels donnent la même OD (deepEqual) ; source unique affectation|AAAA (le journal refuse une source en double)."
+    },
+    {
+      "cas": "Robot lancé pour une année sans activité l'an d'avant (première année).",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « résultat nul … première année » : ouvertures null = aucune OD."
+    },
+    {
+      "cas": "Code de journal OD ou compte 108 changé dans la configuration (autre utilisateur).",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « perte … config » : journal ODX et exploitant 101300 repris tels quels."
+    },
+    {
+      "cas": "À-nouveaux écartés en entier par le journal (un à-nouveau porte un compte de banque 512, un 58, un 471 ou un autre compte réservé : journal-lmnp.js écrit alors « ouvertures: [] »).",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « à-nouveaux écartés » : sans écriture ouverture-AAAA = second calcul sans l'OD et code affectation-sans-a-nouveaux ; avec = un seul calcul ; tests/compta-lotA77d.test.js (« A77t : bénéfice de N-1 … ») : à-nouveau sur le compte de banque suivi 512910 = pas d'OD, code dit dans la réponse."
+    },
+    {
+      "cas": "Ligne marquée au sens inverse (120000 au débit ou 129000 au crédit), ou marque sur un compte hors 120000/129000.",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « forme inattendue » : 120000 au débit, 129000 au crédit, 120100 marqué, montant 0 ou négatif = aucune OD, affectation-a-prouver."
+    },
+    {
+      "cas": "Où le code est dit.",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « chaque code d’affectation est dans la liste fermée » ; codes ajoutés à la liste « plus » de api/_compta_journal_lmnp.js ; tests/compta-lotA77d.test.js (« A77t : bénéfice de N-1 … ») lit affectation-sans-a-nouveaux dans r.raisons (réponse du robot) ; tests/sans-justificatif-3.test.js range les 3 codes du côté « totaux sûrs » (ils ne touchent ni charges ni attente)."
+    },
+    {
+      "cas": "À-nouveaux venus d'un autre chemin : sociétés (compta/faits/journal-entite.js l.145 recopie la ligne entière, marque comprise ; compta/preuves/a-nouveaux.js l.128 ; ouverture-entite.js et ouverture-suivante.js ne gardent que des champs nommés) ou ancien jeu rangé avant ce lot (sans marque).",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « la marque ne passe pas dans le journal » : construireJournal ne recopie pas resultat_n1 (journal-entite.js passe par le même construireJournal) ; odAffectation n'est appelé que par api/_compta_journal_lmnp.js ; ancien jeu sans marque avec un 12x = affectation-a-prouver (test « vieux 120 »)."
+    },
+    {
+      "cas": "Deux lignes marquées (faits mal formés).",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « vieux 120 … deux lignes marquées » : aucune OD, affectation-a-prouver."
+    },
+    {
+      "cas": "Second calcul du journal (à-nouveaux écartés) : durée.",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77t.test.js « second calcul mesuré » : deux calculs d'un journal de deux mille écritures inventées sous 2 s."
+    }
+  ]
+}

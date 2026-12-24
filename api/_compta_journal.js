@@ -24,14 +24,26 @@ const chemin = (/** @type {string} */ c) => c.split('/').map(encodeURIComponent)
 
 export const compteSuivi = (/** @type {string} */ id) => SUIVIS.comptes.find((c) => c.id === id) || null;
 
+/** @typedef {{ nom: string, id: string, modifie?: string, fichier?: string, taille?: number, quickXor?: string }} FichierListe */
+/** dossier d'un fichier, sans la racine du disque @param {any} x fiche OneDrive */
+const parentDe = (x) => decodeURIComponent(String(x.parentReference && x.parentReference.path || '')).replace(/^\/drive\/root:\/?/, '');
+/** ce que OneDrive annonce d'un fichier ; {} s'il en manque une partie (chemin illisible compris) : la liste, elle, reste entière @param {any} x */
+function annonce(x) {
+  const quickXor = x.file.hashes && x.file.hashes.quickXorHash;
+  let parent = '';
+  try { parent = parentDe(x).replace(/^\/drives\/[^/]+\/root:\/?/, ''); } catch { /* chemin mal encodé */ }
+  return parent && Number.isInteger(x.size) && typeof quickXor === 'string' && quickXor ? { fichier: `${parent}/${x.name}`, taille: x.size, quickXor } : {};
+}
+
 /**
  * Lot C3-2-a0 : fichiers (nom + id OneDrive) d'un dossier, et s'il a été trouvé : introuvable (404) n'est pas vide.
  * Réponse anormale (sans liste, illisible, page suivante perdue) = erreur, jamais une liste vide ou coupée.
- * @param {string} at @param {string} dossier @returns {Promise<{ trouve: boolean, fichiers: { nom: string, id: string, modifie?: string }[] }>}
+ * Lot memoire-journal-1 : chemin réel, taille et empreinte quickXorHash annoncés par OneDrive, quand ils y sont tous (compta/preuves/memoire-journal.js).
+ * @param {string} at @param {string} dossier @returns {Promise<{ trouve: boolean, fichiers: FichierListe[] }>}
  */
 export async function lireDossier(at, dossier) {
-  const debut = `${GRAPH}/root:/${chemin(dossier)}:/children?$select=name,id,file,lastModifiedDateTime&$top=200`;
-  /** @type {{ nom: string, id: string, modifie?: string }[]} */ const fichiers = [];
+  const debut = `${GRAPH}/root:/${chemin(dossier)}:/children?$select=name,id,file,lastModifiedDateTime,size,parentReference&$top=200`;
+  /** @type {FichierListe[]} */ const fichiers = [];
   for (let url = debut; url;) {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${at}` } });
     if (r.status === 404 && url === debut) return { trouve: false, fichiers };
@@ -39,7 +51,7 @@ export async function lireDossier(at, dossier) {
     // texte fixe : le message d'un JSON illisible cite la réponse (noms de fichiers), et le journal des robots est public
     const j = await r.json().catch(() => null);
     if (!j || !Array.isArray(j.value)) throw new Error('OneDrive : réponse illisible (liste d\'un dossier)');
-    for (const x of j.value) if (x.file) fichiers.push({ nom: x.name, id: x.id, ...(x.lastModifiedDateTime ? { modifie: x.lastModifiedDateTime } : {}) }); // lot base 2 : date de modification (lu une fois)
+    for (const x of j.value) if (x.file) fichiers.push({ nom: x.name, id: x.id, ...(x.lastModifiedDateTime ? { modifie: x.lastModifiedDateTime } : {}), ...annonce(x) }); // lot base 2 : date de modification (lu une fois)
     url = j['@odata.nextLink'] || '';
   }
   return { trouve: true, fichiers };
@@ -117,7 +129,7 @@ export async function telechargerReleve(/** @type {string} */ at, /** @type {str
   const m = await fetch(urlFiche(itemId, lien, 'name,parentReference'), { headers: { Authorization: `Bearer ${at}` } });
   if (!m.ok) throw new Error(`OneDrive ${m.status} (relevé)`);
   const meta = await m.json();
-  const parent = decodeURIComponent(String(meta.parentReference && meta.parentReference.path || '')).replace(/^\/drive\/root:\/?/, '');
+  const parent = parentDe(meta);
   // lot FCI-31c-2a : unNiveau = le dossier ou UN de ses sous-dossiers directs (segment non vide, ni « . » ni « .. »)
   const baseDoc = dossier !== null ? `${c.racine || SUIVIS.racine}/${dossier}` : '';
   const sous = dossier !== null && unNiveau && parent.startsWith(`${baseDoc}/`) ? parent.slice(baseDoc.length + 1) : null;

@@ -185,10 +185,10 @@ test('accès et réglages : robot « Journal de banque » seul, avant la demande
   assert.match(y, /cancel-in-progress: false/);
   assert.match(y, /^ {8}if: inputs\.depuis_la_base == 'oui'\n {8}env:\n {10}MONQG_URL: https:\/\/[a-z.-]+ /m);
   assert.equal((y.match(/MONQG_URL:/g) || []).length, 2);
-  // toute étape après l'année est soit celle « depuis la base », soit sautée par elle
+  // toute étape après l'année est soit celle « depuis la base », soit sautée par elle, soit attachée au jugement, lui-même sauté
   const etapes = y.slice(y.indexOf('GITHUB_OUTPUT')).split(/\n {6}- /).slice(1);
-  assert.equal(etapes.length, 6);
-  for (const x of etapes) assert.match(x, /if: .*inputs\.depuis_la_base (!=|==) 'oui'/);
+  assert.equal(etapes.length, 8);
+  for (const x of etapes) assert.match(x, /if: .*(inputs\.depuis_la_base (!=|==) 'oui'|steps\.juger\.outputs\.memoire == 'oui')/);
   // chaque calcul répond sans jeton ; aucun ne lit OneDrive
   const b = await apresComplet(avecInventaire); await demander(avecInventaire, b);
   const j = await rangerJournalEntite(AN, avecInventaire, { faits: b.faits, base: async () => [], maintenant: SOIR });
