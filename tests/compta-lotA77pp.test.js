@@ -115,11 +115,15 @@ test('famille refusée, export principal ou autre profil non lu, compte de l\'ex
   for (const exploitant of [undefined, null, '', '108?']) rien(R({ x: { exploitant } }), /exploitant absent/);
 });
 
-test('dépense sans justificatif du même montant qu\'un reçu : gardée « à trancher », jamais une charge en double', () => {
-  const l = { compte: 'A', releve: 'r1', rang: 1, date: '2031-07-01', montant: -8500, libelle: 'ARTISAN' }, cfg = { ...LMNP, comptes: { A: '512910' }, journaux: { A: { code: 'BA', lib: 'A' } } }; // inventé
-  const j = (od) => journalLmnp({ an: AN, banque: [l], classement: [], cfgClassement: { prets: [], quotesParts: {}, regles: [] }, cfg, verdicts: {}, releves: [], od: [], odPlateformes: od, biensQuotePart: [], tableaux: [], lus: {}, ouvertures: [] });
-  const od = R().od, avec = j(od), sans = j(od.filter((o) => !o.source.startsWith('plateforme-paypal|'))), charges = (x) => Object.entries(x.balance).filter(([c]) => /^(6|7|471)/.test(c)).map(([c, b]) => [c, b.solde]);
-  assert.deepEqual(charges(avec), charges(sans)); assert.equal(avec.balance[cfg.attente].solde, 8500); // inventé
+test('dépense sans justificatif tranchée par l\'utilisateur, du même montant qu\'un reçu : gardée « à trancher », jamais une charge en double', () => {
+  const l = { compte: 'A', releve: 'r1', rang: 1, date: '2031-07-01', montant: -8500, libelle: 'ARTISAN' }, cfg = { ...LMNP, comptes: { A: '512910' }, journaux: { A: { code: 'BA', lib: 'A' } } }, id = 'A|r1|1#0'; // inventé
+  const u = { id, compte: 'A', date: l.date, date_achat: null, montant: l.montant, regle: 'piece', type: 'piece', pcg: null, bien: null, statut: 'piece-attendue', raison: 'pièce attendue : aucune', journal_ok: true, pieces: [] };
+  const decision = { compte: 'A', date: l.date, date_achat: null, montant: l.montant, libelle: 'ARTISAN', choix: 'compter', bien: 'b1', nature: 'fournitures', annee_charge: AN, le: '2032-01-02T10:00:00.000Z' };
+  const j = (odPlateformes) => journalLmnp({ an: AN, banque: [l], classement: [u], cfgClassement: { prets: [], quotesParts: {}, regles: [{ id: 'piece', sens: 'debit', categorie: { type: 'piece' } }] }, cfg, verdicts: { ok: true, sha: 'x', parLigne: new Map([[id, [{ ligne: id, verdict: 'a-prouver', raison: 'aucune pièce', pieces: [] }]]]) }, releves: [],
+    od: [], odPlateformes, biensConnus: [{ id: 'b1', nom: N1, type: 'bien' }], biensQuotePart: [], pieces: [], tableaux: [], lus: {}, ouvertures: [{ compte: '213000', debit: 5000, credit: 0 }, { compte: X, debit: 0, credit: 5000 }], decisions: { [id]: decision }, libelles: { [id]: 'ARTISAN' } }); // inventé
+  const od = R().od, avec = j(od), sans = j(od.filter((o) => !o.source.startsWith('plateforme-paypal|')));
+  assert.equal(sans.balance['606300'].solde, 8500); assert.deepEqual(sans.sans_justificatif.refusees, []); // inventé
+  assert.deepEqual(avec.sans_justificatif.refusees, [{ ligne: id, code: 'deja-en-charge-possible' }]); assert.equal(avec.balance[cfg.attente].solde, 8500); assert.equal(avec.balance['606300'], undefined); // inventé
 });
 
 test('compte 626200 : intitulé général, sans nom de bien ; numéro et classement inchangés', () => {
