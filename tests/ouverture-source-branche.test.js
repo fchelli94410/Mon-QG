@@ -84,6 +84,11 @@ test('ouverture pas refaite, opération illisible, règles ou comptes différent
   }
 });
 
+test('compte fermé avant l\'exercice, sans relevé : absent de la rubrique, ne bloque pas', async () => {
+  const m = await monde({ comptes: [...COMPTES, { id: 'z', banque: 'SG', debut: null, fin: '2024-06-30' }] }), r = await m.lancer(), [v] = await m.trio();
+  assert.equal(r.ok, true); assert.equal(v.ouverture_banque.ok, true); assert.deepEqual(v.ouverture_banque.comptes.map((c) => [c.banque, c.etat]), [['CA', 'bonne']]); assert.deepEqual(siens(v), []);
+});
+
 test('ancien journal sans la rubrique : champ absent, jamais prouvé', async () => {
   const m = await monde(); await m.lancer(); const [v] = await m.trio(); delete v.ouverture_banque;
   assert.ok(siens(v).includes('.ouverture_banque.ok'));
@@ -100,8 +105,9 @@ test('jeu des relevés de N ou de N-1 changé pendant le calcul : rien d\'écrit
 test('le module reçoit le jeu du journal, lu une seule fois avant l\'écriture', async () => {
   const m = await monde(), vus = []; const vrai = m.faits.jeuActif;
   const espion = Object.assign(Object.create(m.faits), { jeuActif: (n, a) => { if (n === 'releves') vus.push(a); return vrai(n, a); } });
-  await m.lancer({ faits: espion }); await m.lancer({ faits: espion }); // second passage : rien à écrire, donc aucune relecture
-  assert.deepEqual(vus.slice(-2).sort(), [AN - 1, AN]);
+  let avantEcriture = null; // lectures du premier passage, relevées à la porte d'écriture : les relectures de contrôle viennent après
+  assert.equal((await m.lancer({ faits: espion, porte: async () => { avantEcriture ??= [...vus]; } })).ok, true); assert.deepEqual([...(avantEcriture || [])].sort(), [AN - 1, AN]);
+  vus.length = 0; assert.equal((await m.lancer({ faits: espion })).deja, true); assert.deepEqual([...vus].sort(), [AN - 1, AN]); // second passage : rien à écrire, donc aucune relecture
 });
 
 test('lecture ratée ou réponse illisible du module : rien d\'écrit, l\'ancien journal reste', async () => {
