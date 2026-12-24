@@ -60,7 +60,7 @@ const CASE_DOTATIONS = (REGLES_CASES.find((/** @type {any} */ r) => r.p.some((/*
 const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || [];
 /** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */
 const JEUX_LUS_PLATEFORMES = [...JEUX_PLATEFORMES, 'nuits', 'paypal', 'taxe-tva', 'paypal-banque'];
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-35'; // lot A77ls : virements lettrés des plateformes dits reliés (35) ; lot A26j-11 : liens, factures et achats du gérant (33) ; lot ouverture-lmnp-2 : marque du résultat de la clé (31) ; lot A77n3 : journal PG des intermédiaires (30) ; lot ouverture-lmnp-1 : à-nouveaux de la clé d'ouverture à partir de la première année réglée (29) ; lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28) ; lot tva-plateformes-1 : TVA des frais des plateformes jugée d'après leurs factures (32)
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-36'; // lot A77lc : factures réglées de la conciergerie passées au lettrage (36) ; lot A77ls : virements lettrés des plateformes dits reliés (35) ; lot A26j-11 : liens, factures et achats du gérant (33) ; lot ouverture-lmnp-2 : marque du résultat de la clé (31) ; lot A77n3 : journal PG des intermédiaires (30) ; lot ouverture-lmnp-1 : à-nouveaux de la clé d'ouverture à partir de la première année réglée (29) ; lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28) ; lot tva-plateformes-1 : TVA des frais des plateformes jugée d'après leurs factures (32)
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
@@ -305,7 +305,7 @@ async function ranger(an, d) {
   // lot A77-b11 : immobilisations lues sur un premier journal (à-nouveaux et banque tels qu'écrits), puis dotations sans immobilisation écartées
   const j0 = journal(fin.od).j;
   if (!j0.erreur) { fin = finAnnee(liasse, an, biens, M.ecrituresFinAnnee, { ...deFin, immobilisations: immobilisationsDuJournal({ journal: j0, acquisitions: fl0 && fl0.acquisitions, an }) }); sources.fin_sha = sha([fin.od, fin.codes, fin.resultat && fin.resultat.extournes]); }
-  const lettrer = (/** @type {any} */ jx) => lettrageLmnp({ an, journal: jx, comptes: cfg.intermediaires, jeux: pf.jeux, airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, versementsBooking: ap.pieces, classement: jeu.lignes, banque: lignes });
+  const lettrer = (/** @type {any} */ jx) => lettrageLmnp({ an, journal: jx, comptes: cfg.intermediaires, jeux: pf.jeux, airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, versementsBooking: ap.pieces, conciergerie: con.familles, classement: jeu.lignes, banque: lignes });
   // lot A77ls : virements dont le lettrage prouve le document, lus sur ce premier journal ; le journal rendu doit donner les mêmes, sinon il est refait sans eux
   const lettres = j0.erreur ? [] : virementsLettres(lettrer(j0), j0);
   let rendu = j0.erreur ? { j: j0, codes: [] } : journal(fin.od, lettres);

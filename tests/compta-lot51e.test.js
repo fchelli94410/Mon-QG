@@ -36,6 +36,25 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     sans_code: [],
     hors_regle: []
   },
+  'lmnp-lettrage-conciergerie': {
+    essais: [
+      'une facture reliée de la conciergerie et sa ligne de banque ont la même lettre',
+      'une facture payée deux fois n\'est jamais lettrée',
+      'deux factures du même montant ne sont jamais lettrées',
+      'un paiement hors du délai n\'est jamais lettré',
+      'un paiement d\'un autre montant n\'est jamais lettré',
+      'une facture encore à prouver, ou au paiement peut-être rendu, n\'est jamais lettrée',
+      'une somme différente de zéro entre la facture et son paiement empêche la lettre',
+      'une facture prise par deux groupes reste sans lettre',
+      'le paiement d\'une facture absente du compte reste sans lettre, avec sa raison',
+      'le lettrage de la conciergerie est provisoire et sans date de lettrage',
+      'les écritures et les entrées ne sont pas modifiées par le lettrage de la conciergerie',
+      'la ligne de banque lettrée avec une facture reliée est à dire reliée',
+      'l\'achat imprimé sur une facture lettrée reste à prouver'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
   'lmnp-lettrage-plateformes': {
     essais: [
       'un versement et le crédit qui le paie ont la même lettre',
