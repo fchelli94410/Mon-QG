@@ -125,6 +125,11 @@ export default async function handler(req, res) {
       const { rangerRecherche } = await import('./_compta_recherche.js');
       return send(res, 200, await rangerRecherche(await corps(req)));
     }
+    // lot recalcul-base : trois ops sans OneDrive, donc avant la demande de jeton (robot « Classement », vérifié par opAutorisee)
+    if (op === 'recalculbase' && req.method === 'POST') return send(res, 200, await (await import('./_compta_recalcul.js')).recalculerBase(await corps(req)));
+    if (op === 'taxefaits' && req.method === 'POST' && u.get('base') === '1') return send(res, 200, await (await import('./_compta_faits_taxe.js')).rangerTaxeTva(Number(u.get('an')), { base: true }));
+    // lot A77d : journal en partie double LMNP et comparaison au FEC du cabinet (robot « Classement », api/_compta_acces.js) ; codes et nombres seulement
+    if (op === 'journallmnp' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_lmnp.js')).rangerJournalLmnp(Number(u.get('an'))));
     const { jetonServeur } = await import('./_tri.js');
     if (op === 'archive') {
       // lot 74a-archive : copies de sécurité des pièces notées (robot vérifié par opAutorisee) ; codes et nombres, ou un lien temporaire
@@ -185,8 +190,6 @@ export default async function handler(req, res) {
     }
     // lot C1 : journal en partie double d'une entité (jeu journal-<e>) et comparaison au grand livre ; comptes seulement
     if (op === 'journalentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_entite.js')).rangerJournalEntite(Number(u.get('an')), String(u.get('entite') || '')));
-    // lot A77d : journal en partie double LMNP et comparaison au FEC du cabinet (robot « Classement », api/_compta_acces.js) ; codes et nombres seulement
-    if (op === 'journallmnp' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_lmnp.js')).rangerJournalLmnp(Number(u.get('an'))));
     // étape 66 : ouverture LMNP de l'année suivante = bilan déposé (robot « Classement », api/_compta_acces.js)
     if (op === 'ouverturelmnp' && req.method === 'POST') return send(res, 200, await (await import('./_compta_ouverture_lmnp.js')).rangerOuvertureLmnp(Number(u.get('an')), await corps(req)));
     if (op === 'formefec' && req.method === 'POST') return send(res, 200, await (await import('./_compta_fec_forme.js')).rangerFormeFec(Number(u.get('an')), String(u.get('entite') || ''))); // étape 71
