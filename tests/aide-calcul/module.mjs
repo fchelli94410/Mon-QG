@@ -1,9 +1,10 @@
-// Module d'essai de tests/calcul-a-part.test.js : une fausse route, chargée dans le programme de calcul.
+// Programme de calcul d'essai de tests/calcul-a-part.test.js : une fausse route.
 import { avecMesure } from '../../api/_octets.js';
+import { servir } from '../../scripts/calcul-a-part.mjs';
 
 const pause = (/** @type {number} */ ms) => new Promise((ok) => setTimeout(ok, ms));
 /** @param {any} req @param {any} res */
-export default async function (req, res) {
+async function route(req, res) {
   const quoi = new URL(req.url, 'http://x').searchParams.get('op');
   const rendre = (/** @type {any} */ x) => { res.statusCode = 200; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.setHeader('x-essai', 'été'.length); res.end(JSON.stringify(x)); };
   if (quoi === 'bloc') { const fin = Date.now() + Number(req.query.ms); while (Date.now() < fin); return rendre({ fini: true }); }
@@ -21,3 +22,5 @@ export default async function (req, res) {
   if (quoi === 'erreur') throw new TypeError('NOM SECRET');
   if (quoi === 'env') return rendre({ v: process.env.VERCEL, tz: new Date(2025, 0, 1).getTimezoneOffset() });
 }
+
+servir(async () => ({ default: route }));

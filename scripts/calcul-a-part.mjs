@@ -1,6 +1,6 @@
 // Calcul de l'appli de secours dans un programme à part (lot calcul-a-part, 24/12/2026). Un calcul d'un bloc des robots compta arrêtait
-// aussi les pages : l'hébergeur, sans réponse de « / » en 5 s, relançait l'appli et la réponse était perdue. Ce module fait tourner UNE
-// route dans un second programme Node, ouvert à la première demande et gardé ; le serveur reste libre. Même fichier des deux côtés.
+// aussi les pages : l'hébergeur, sans réponse de « / » en 5 s, relançait l'appli et la réponse était perdue. La route api/compta.js tourne
+// donc dans un second programme Node, ouvert à la première demande et gardé ; le serveur reste libre. Même fichier des deux côtés.
 // Pas un fil (worker_threads) : essayé le 24/12, à court de mémoire pendant un ménage de Node, il arrête tout le serveur avec lui.
 import { fork } from 'node:child_process';
 import os from 'node:os';
@@ -9,20 +9,20 @@ import { fileURLToPath } from 'node:url';
 /** Plafond des objets JavaScript du programme de calcul (pas de ses tampons) : dépassé, il s'arrête seul. Hébergeur : 512 Mo en tout. */
 export const MEMOIRE_MO = 320;
 const DUREE_MAX = 300e3, MUET_MAX = 60e3; // réponse 504 du serveur, puis temps laissé au calcul pour montrer qu'il vit
-const ICI = fileURLToPath(import.meta.url), ROLE = '--calcul-a-part';
+const ICI = fileURLToPath(import.meta.url);
 
 /**
- * @param {string} module adresse (URL) du module dont la fonction par défaut répond (req, res)
+ * @param {string} [programme] fichier du programme de calcul (celui-ci ; les essais donnent le leur, qui appelle servir)
  * @param {{ memoireMo?: number, dureeMs?: number, muetMs?: number }} [o]
- * @returns {{ default: (req: any, res: any) => Promise<void> }} même forme que le module
+ * @returns {{ default: (req: any, res: any) => Promise<void> }} même forme que la route
  */
-export function aPart(module, { memoireMo = MEMOIRE_MO, dureeMs = DUREE_MAX, muetMs = MUET_MAX } = {}) {
+export function aPart(programme = ICI, { memoireMo = MEMOIRE_MO, dureeMs = DUREE_MAX, muetMs = MUET_MAX } = {}) {
   /** @type {{ p: import('node:child_process').ChildProcess, attentes: Map<number, { ok: (r: any) => void, non: (e: Error) => void }> } | null} */ let calcul = null;
   let numero = 0;
 
   function ouvrir() {
     // réglages du serveur recopiés à l'ouverture (process.env) ; sérialisation « advanced » : octets gardés tels quels
-    const attentes = new Map(), p = fork(ICI, [ROLE, module], { execArgv: [`--max-old-space-size=${memoireMo}`], serialization: 'advanced' });
+    const attentes = new Map(), p = fork(programme, [], { execArgv: [`--max-old-space-size=${memoireMo}`], serialization: 'advanced' });
     const c = { p, attentes }, tuer = () => void p.kill('SIGKILL');
     process.once('exit', tuer); // jamais un calcul orphelin
     // un programme fini ne reçoit plus rien ; ses demandes en route échouent, la suivante en ouvre un autre
@@ -55,8 +55,9 @@ export function aPart(module, { memoireMo = MEMOIRE_MO, dureeMs = DUREE_MAX, mue
   } };
 }
 
-if (process.send && process.argv[2] === ROLE && process.argv[1] === ICI) {
-  const module = process.argv[3], rendre = (/** @type {any} */ m) => { if (process.connected) process.send?.(m); };
+/** Côté calcul : répond aux demandes du serveur avec la route donnée. @param {() => Promise<{ default: (req: any, res: any) => any }>} route */
+export function servir(route) {
+  const rendre = (/** @type {any} */ m) => { if (process.connected) process.send?.(m); };
   try { os.setPriority(10); } catch { /* sans effet sur le résultat : les pages passent seulement moins vite devant */ }
   process.on('disconnect', () => process.exit(0)); // serveur parti
   // un travail lancé après la réponse qui échoue n'arrête pas le calcul (comme dans le serveur) ; jamais le message, il peut contenir un nom
@@ -70,9 +71,11 @@ if (process.send && process.argv[2] === ROLE && process.argv[1] === ICI) {
       /** @type {[string, any][]} */ const entetes = [];
       const r = await new Promise((ok, non) => {
         const res = { statusCode: 200, headersSent: false, setHeader(/** @type {string} */ k, /** @type {any} */ v) { entetes.push([k, v]); }, end(/** @type {any} */ texte) { res.headersSent = true; ok({ etat: res.statusCode, texte }); } };
-        import(module).then((x) => x.default({ ...d, body: corps }, res)).then(() => { if (!res.headersSent) non(new Error('sans réponse')); }, non);
+        route().then((x) => x.default({ ...d, body: corps }, res)).then(() => { if (!res.headersSent) non(new Error('sans réponse')); }, non);
       });
       rendre({ n: m.n, ...r, entetes });
     } catch (e) { rendre({ n: m.n, erreur: nom(e) }); }
   });
 }
+
+if (process.send && process.argv[1] === ICI) servir(() => import('../api/compta.js'));

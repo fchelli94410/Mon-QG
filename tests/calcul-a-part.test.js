@@ -12,14 +12,14 @@ import { effetSecours } from '../scripts/secours.mjs';
 import { passageDepuisLaBase } from '../compta/preuves/classement-base.mjs';
 import { rangerJournalLmnp } from '../api/_compta_journal_lmnp.js';
 
-const RACINE = new URL('..', import.meta.url).pathname, MODULE = new URL('./aide-calcul/module.mjs', import.meta.url).href;
+const RACINE = new URL('..', import.meta.url).pathname, PROGRAMME = RACINE + 'tests/aide-calcul/module.mjs';
 /** @param {number} port @param {string} chemin @param {any} [o] @returns {Promise<{ code: number, h: any, t: Buffer, ms: number }>} */
 const demander = (port, chemin, { method = 'POST', corps = '{}', type = 'application/json' } = {}) => new Promise((ok, non) => {
   const d = Date.now(), r = http.request({ port, path: chemin, method, headers: { 'content-type': type }, agent: false, timeout: 20e3 }, (res) => { const l = []; res.on('data', (c) => l.push(c)); res.on('end', () => ok({ code: res.statusCode, h: res.headers, t: Buffer.concat(l), ms: Date.now() - d })); });
   r.on('timeout', () => r.destroy(new Error('pas de réponse'))); r.on('error', non); r.end(method === 'GET' ? undefined : corps);
 });
 /** @param {(port: number, journal: string[]) => Promise<void>} suite @param {any} [o] @param {any} [module] */
-async function avec(suite, o = {}, module = aPart(MODULE, o)) {
+async function avec(suite, o = {}, module = aPart(PROGRAMME, o)) {
   const journal = [], s = creerServeur({ racine: RACINE, charger: async () => module, journal: (t) => journal.push(t) });
   await new Promise((ok) => s.listen(0, '127.0.0.1', () => ok(null)));
   try { await suite(/** @type {any} */ (s.address()).port, journal); } finally { s.closeAllConnections(); await new Promise((ok) => s.close(ok)); }
@@ -50,7 +50,7 @@ test('demandes en même temps : chacune sa réponse ; grosse réponse, accents e
 
 test('la vraie route : même état, mêmes en-têtes, même texte que sans le programme à part', async () => {
   const relever = async (/** @type {any} */ module) => { /** @type {any[]} */ const l = []; await avec(async (port) => { for (const q of ['intrus', 'journallmnp&an=2025']) { const r = await demander(port, op(q)); const { date, ...h } = r.h; l.push([r.code, h, r.t.toString('utf8')]); } }, {}, module); return l; };
-  const a = await relever(aPart(new URL('../api/compta.js', import.meta.url).href)), b = await relever({ default: compta });
+  const a = await relever(aPart()), b = await relever({ default: compta });
   assert.deepEqual(a, b); assert.equal(a[0][0], 401);
 });
 
@@ -91,7 +91,7 @@ test('vrai serveur : la route compta ouvre un programme à part ; arrêté par l
     const enfants = () => readdirSync('/proc').filter((x) => /^\d+$/.test(x) && pere(x) === p.pid);
     assert.equal((await demander(port, '/', { method: 'GET' })).code, 200); assert.equal(enfants().length, 0, 'ouvert à la première demande seulement');
     assert.equal((await demander(port, op('journallmnp&an=2025'))).code, 401);
-    const [e, ...plus] = enfants(); assert.ok(e); assert.deepEqual(plus, []); assert.match(readFileSync(`/proc/${e}/cmdline`, 'utf8'), /calcul-a-part\.mjs.*api\/compta\.js/);
+    const [e, ...plus] = enfants(); assert.ok(e); assert.deepEqual(plus, []); assert.match(readFileSync(`/proc/${e}/cmdline`, 'utf8'), /scripts\/calcul-a-part\.mjs/);
     process.kill(Number(e), 'SIGSTOP'); // calcul d'un bloc : il ne répond plus à rien
     const d = Date.now(); p.kill('SIGTERM');
     assert.equal(await new Promise((ok) => p.on('exit', ok)), 0); assert.ok(Date.now() - d < 5000);
