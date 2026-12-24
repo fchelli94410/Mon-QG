@@ -185,8 +185,8 @@ async function base() {
 test('robot : jeux et faits lus en base et passés au module, écritures au journal, séjours retirés de la famille principale, clés dans les sources', async () => {
   const b = await base(); let vu, vuP; const ecriture = { journal: 'OD', date: '2031-05-15', piece: 'HA1', source: 'autre-profil|2031|x', lib: 'x', statut: 'reliee', lignes: [{ compte: KA, debit: 700, credit: 0, statut: 'reliee' }, { compte: C1, debit: 0, credit: 700, statut: 'reliee' }] }; // inventé
   const modules = { ecrituresAutreProfil: (e) => { vu = e; return { od: [ecriture], familles: [], ecartees: [], ecrits: ['booking|B1'] }; }, ecrituresPlateformes: (e) => { vuP = e; return { od: [], familles: [], ecartees: [] }; } };
-  const r = await b.lancer({ modules }), j = await b.lu(); assert.equal(r.ok, true, JSON.stringify(r)); assert.deepEqual(vu.pieces.map((p) => [p.sorte, p.faits.length]), [['airbnb-autre-profil', 2], ['versements-booking', 2]]); assert.equal(vu.airbnbPrincipal.length, 2); assert.equal(vu.taxeTva.cle, b.kT); assert.equal(vu.od, null);
-  assert.deepEqual(vuP.ecritsAilleurs, ['booking|B1']); assert.deepEqual([vuP.airbnbPrincipal.length, vuP.airbnbAutres.map((x) => x.length), vuP.taxeTva.cle, vuP.paypal], [2, [2], b.kT, null]); // lot A26j-2
+  const r = await b.lancer({ modules }), j = await b.lu(); assert.equal(r.ok, true, JSON.stringify(r)); assert.deepEqual(vu.pieces.map((p) => [p.sorte, p.faits.length]), [['airbnb-autre-profil', 2], ['versements-booking', 2], ['versements-booking', 2]]); assert.deepEqual(vuP.versementsBooking, vu.pieces); assert.equal(vu.airbnbPrincipal.length, 2); assert.equal(vu.taxeTva.cle, b.kT); assert.equal(vu.od, null);
+  assert.deepEqual(vuP.ecritsAilleurs, ['booking|B1']); assert.deepEqual([vuP.airbnbPrincipal.length, vuP.airbnbAutres.map((x) => x.length), vuP.taxeTva.cle, vuP.paypal], [2, [2], b.kT, null]); // lots A26j-2 et A26j-3 (récapitulatifs Booking de tous les biens)
   assert.equal(j.journal.balance[C1].solde, -700); assert.equal(j.journal.balance[C1].statut, 'prouve'); assert.ok(j.sources.autre_profil.includes(b.kT)); assert.deepEqual([j.autre_profil.od, j.autre_profil.ecrits], [1, 1]); // inventé
   assert.equal((await b.lancer({ modules })).deja, true); assert.doesNotMatch(JSON.stringify(r), /HA1|B1|b1/);
 });
@@ -194,6 +194,7 @@ test('robot : jeux et faits lus en base et passés au module, écritures au jour
 test('robot : liasse absente = familles refusées et dites ; jeu changé pendant le passage ou base muette : rien d\'écrit', async () => {
   const b = await base(), r = await b.lancer(); assert.equal(r.ok, true); assert.ok(r.raisons.some((x) => x.code === 'autre-profil-refusees' && x.nombre === 2)); assert.equal((await b.lu()).autre_profil.od, 0);
   const c = await base(); assert.equal((await c.lancer({ porte: async () => { await c.jeu('taxe-tva', { ...c.taxe, neuf: 1 }, '2026-01-03'); } })).code, 'entrees-changees'); assert.equal(await c.lu(), null);
+  const p = await base(); assert.equal((await p.lancer({ porte: async () => { await p.jeu('paypal', { neuf: 1 }, '2026-01-03'); } })).code, 'entrees-changees'); assert.equal(await p.lu(), null); // lot A26j-3
   const d = await base(), vrai = d.faits.jeuActif; d.faits.jeuActif = async (id, an) => { if (id === 'taxe-tva') throw new Error('saturé'); return vrai(id, an); }; assert.equal((await d.lancer()).code, 'lecture-ratee'); assert.equal(await d.lu(), null);
 });
 

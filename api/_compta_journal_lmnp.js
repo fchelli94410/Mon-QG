@@ -43,7 +43,7 @@ const JOURNAL = req('../config/journal-entites.json').lmnp;
 const REGLES_CASES = req('../config/liasse_is.json').resultat;
 /** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */
 const JEUX_LUS_PLATEFORMES = [...JEUX_PLATEFORMES, 'nuits', 'paypal', 'taxe-tva'];
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-14';
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-15';
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
@@ -132,14 +132,14 @@ async function lirePlateformes(faits, an) {
   return { jeux, faits: new Map([...cles.filter((k) => deja.has(k)).map((k) => /** @type {[string, any]} */ ([k, deja.get(k)])), ...autres]), principal: principal.length ? principal : null, cles: lus.map((j) => (j ? j.cle : null)) };
 }
 
-/** jeu « taxe-tva », jeux qu'il a lus et faits des pièces des biens d'un autre profil (lot arles-brut-1) ; une lecture ratée lève
+/** jeu « taxe-tva », jeux qu'il a lus, faits des pièces des biens d'un autre profil (lot arles-brut-1) et des récapitulatifs Booking de tous les biens ; une lecture ratée lève
  * @param {any} faits @param {number} an @param {any} config configTaxeTva() */
 async function lireAutreProfil(faits, an, config) {
-  const autres = config.taxe.autresProfils || [], ids = autres.length ? ['taxe-tva', 'nuits', ...jeuxAutreProfil(config.taxe)] : [];
+  const autres = config.taxe.autresProfils || [], ids = autres.length ? ['taxe-tva', 'nuits', ...jeuxAutreProfil(config.taxe)] : ['taxe-tva'];
   const lus = await Promise.all(ids.map((id) => faits.jeuActif(id, an))), jeux = Object.fromEntries(ids.map((id, i) => [id, lus[i]])), v = jeux['taxe-tva'] && jeux['taxe-tva'].valeur;
-  const siennes = ((v && v.entrees && v.entrees.pieces) || []).filter((/** @type {any} */ p) => autres.some((/** @type {any} */ x) => memeBien(p.bien, x.bien) && ['versements-booking', x.releve].includes(p.sorte)));
+  const siennes = ((v && v.entrees && v.entrees.pieces) || []).filter((/** @type {any} */ p) => p.sorte === 'versements-booking' || autres.some((/** @type {any} */ x) => memeBien(p.bien, x.bien) && p.sorte === x.releve));
   const pieces = await Promise.all(siennes.map(async (/** @type {any} */ p) => ({ ...p, faits: p.doc ? await faits.faitsDuDoc(LECTEUR_TAXE.typeDe(p.sorte), p.doc, { max: 50000 }) : [] })));
-  return { ids, jeux, pieces, exports: exportsAutresProfils(autres, pieces), cles: lus.map((j) => (j ? j.cle : null)) };
+  return { ids, jeux, pieces, exports: exportsAutresProfils(an, autres, pieces), cles: lus.map((j) => (j ? j.cle : null)) };
 }
 
 /** champs d'une pièce qui décident du compte, et eux seuls (leur empreinte est dans « sources ») */
@@ -212,7 +212,7 @@ async function ranger(an, d) {
   const aut = M.ecrituresAutreProfil({ an, comptes: cfg.intermediaires || {}, biensConnus, config: cfgTaxe, taxeTva: ap.jeux['taxe-tva'] || null, jeux: ap.jeux, pieces: ap.pieces, airbnbPrincipal: pf.principal, liasseFraiche: liasse.fr.ok, sejoursARecevoir: recevoir, od: fin.od, classement: jeu && jeu.lignes, piecesDebits: relues.debits });
   const plat = M.ecrituresPlateformes({ an, comptes: cfg.intermediaires || {}, biensConnus, jeux: pf.jeux, nuits: pf.jeux.nuits, faits: pf.faits, liasseFraiche: liasse.fr.ok, sejoursARecevoir: recevoir,
     od: fin.od, classement: jeu && jeu.lignes, banque: lignes, piecesDebits: relues.debits, ouvertures: ouv.ouvertures, ecritsAilleurs: aut.ecrits,
-    airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, taxeTva: pf.jeux['taxe-tva'] });
+    airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, taxeTva: pf.jeux['taxe-tva'], versementsBooking: ap.pieces });
   // comptes rendus des gérants (lot A77j)
   const cles_gerants = jg.map((j) => (j ? j.cle : null)), ger = M.ecrituresGerants({ an, comptes: cfg.intermediaires || {}, exploitant: cfg.exploitant, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_LUS_GERANTS.map((id, i) => [id, jg[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, lignesAvecPiece: lignesAvecPiece(jeu, verdicts), ouvertures: ouv.ouvertures });
   // factures mensuelles de la conciergerie (lot A77L)

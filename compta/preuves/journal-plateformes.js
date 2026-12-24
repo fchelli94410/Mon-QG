@@ -3,8 +3,8 @@
 // faits (airbnb, abritel, booking) ; seul le net du 467 est calculé (brut − frais). Fonctions pures, montants en centimes.
 //  - date = celle de la source (tenue du journal) ; le partage d'un séjour par nuits n'est pas fait ici : réserve, famille incomplète ;
 //  - double compte avec le 418 (sejours-a-recevoir.js) : jeux de même origine exigés, le séjour déjà au 418 n'est pas repris ;
-//  - Airbnb (lot A26j-2) : une ligne est prouvée si son versement entier est payé, en banque ou sur PayPal (versements-airbnb.js), si la taxe
-//    de séjour du bien est reversée par la plateforme (jeu « taxe-tva ») et si aucune autre raison ne reste ; Abritel et Booking : à prouver ;
+//  - une ligne est prouvée si son versement entier est payé (versements-airbnb.js, versements-abritel-booking.js), si la taxe de séjour du bien
+//    est reversée par la plateforme (jeu « taxe-tva ») et si aucune autre raison ne reste ; facture Booking : loyer et commission jugés à part ;
 //  - rien n'est deviné : une ligne non écrite est dans « ecartees » avec sa raison ; un séjour connu sans écriture dans « produit_manquant ».
 import { createRequire } from 'node:module';
 import { memeBien } from '../../api/_meme_bien.js';
@@ -15,17 +15,18 @@ import { dateLongue } from './pieces.js';
 import { dateOk } from './ligne-fec.js';
 import { VERSION_TAXE_TVA } from '../faits/taxe-tva.js';
 import { paiementsAirbnb } from './versements-airbnb.js';
+import { CONFIG_VERSEMENTS, paiementsAbritel, paiementsBooking } from './versements-abritel-booking.js';
 
 const req = createRequire(import.meta.url);
-const SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
-export const VERSION_PLATEFORMES = 'journal-plateformes-3';
+const SOURCES = req('../../config/intermediaires.json').sources, DEVISE = SOURCES.find((/** @type {any} */ s) => s.id === 'abritel').devise, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
+export const VERSION_PLATEFORMES = 'journal-plateformes-4';
 export const NON_CALCULEES = ['honoraires d\'une conciergerie à facture annuelle', 'TVA à autoliquider sur les commissions', 'partage par nuits des séjours à cheval sur deux exercices'];
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures (son empreinte va dans les sources du journal) */
 export const JEUX_PLATEFORMES = Object.freeze(['airbnb', 'abritel', 'booking-saint-maurice']);
 /** @type {any} */ const COMMISSION = PLAN.charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions');
 
-export const CONFIG_PLATEFORMES = [SOURCES.filter((/** @type {any} */ s) => JEUX_PLATEFORMES.includes(s.id)), JEUX_PLATEFORMES.map((id) => reglesDe(id).map((/** @type {any} */ r) => r.libelle)), PLAN.recettes, COMMISSION, REG.journal_od];
+export const CONFIG_PLATEFORMES = [SOURCES.filter((/** @type {any} */ s) => JEUX_PLATEFORMES.includes(s.id)), JEUX_PLATEFORMES.map((id) => reglesDe(id).map((/** @type {any} */ r) => r.libelle)), PLAN.recettes, COMMISSION, REG.journal_od, CONFIG_VERSEMENTS];
 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
@@ -61,12 +62,17 @@ export function compteLoyer(bien, biens) {
 export const motifDe = (id) => { const s = SOURCES.find((/** @type {any} */ x) => x.id === id); return new RegExp([s.banque.libelle, ...reglesDe(id).map((/** @type {any} */ r) => r.libelle)].join('|'), 'i'); };
 
 /** la taxe de séjour de ce bien est reversée par la plateforme : jugé une seule fois, par le jeu « taxe-tva » calculé sur ce même export
- * @param {any} taxe jeu actif @param {any} jeu jeu de la plateforme @param {any} p @param {any} bien */
-function taxeParPlateforme(taxe, jeu, p, bien) {
+ * et ce même jeu ne dit pas la taxe lue, ou peut-être comprise, dans le brut de la ligne (facture : d'un séjour du bien)
+ * @param {any} taxe jeu actif @param {any} jeu jeu de la plateforme @param {any} p @param {any} l ligne */
+function taxeParPlateforme(taxe, jeu, p, l) {
   const v = taxe && taxe.valeur;
-  if (!objet(v) || v.version_code !== VERSION_TAXE_TVA || !Array.isArray(v.taxe_sejour) || (v.cles_jeux || {})[p.id] !== jeu.cle) return false;
-  const couple = v.taxe_sejour.filter((/** @type {any} */ x) => x && x.plateforme === p.pf && memeBien(x.bien, bien));
-  return couple.length === 1 && couple[0].statut === 'plateforme';
+  if (!objet(v) || v.version_code !== VERSION_TAXE_TVA || !Array.isArray(v.taxe_sejour) || !Array.isArray(v.a_prouver_706) || !Array.isArray(v.taxe_dans_706) || (v.cles_jeux || {})[p.id] !== jeu.cle) return false;
+  const couple = v.taxe_sejour.filter((/** @type {any} */ x) => x && x.plateforme === p.pf && memeBien(x.bien, l.bien));
+  if (couple.length !== 1 || couple[0].statut !== 'plateforme') return false;
+  const siens = (/** @type {any[]} */ xs) => xs.filter((x) => x && (!x.plateforme || x.plateforme === p.pf) && (!x.bien || memeBien(x.bien, l.bien)));
+  // sans fait : la raison commence par le numéro du séjour visé, sinon elle vise le bien entier
+  const vise = (/** @type {any} */ x) => { if (p.facture) return true; if (x.fait) return x.fait === l.cle; const n = /^(\S+) : /.exec(String(x.raison || '')); return !n || n[1] === String(l.code); };
+  return !siens(v.taxe_dans_706).length && !siens(v.a_prouver_706).some(vise);
 }
 
 /** pourquoi la famille entière ne peut pas être écrite sans risque de double compte, ou null @param {any} p @param {any} e @param {any} jeu */
@@ -94,7 +100,7 @@ function refusFamille(p, e, jeu) {
 /** @param {any} p @param {any} e @param {any[]} connus */
 function famille(p, e, connus) {
   const { an } = e, fin = `${an}-12-31`, debut = `${an}-01-01`, lendemain = `${an + 1}-01-01`, jeu = (e.jeux || {})[p.id];
-  /** @type {any} */ const f = { famille: p.id, etat: 'complete', raisons: [], lignes: 0, brut: 0, ecrites: 0, brut_ecrit: 0, ecartees: 0, brut_ecarte: 0, brut_a_cheval: 0, ...(p.id === 'airbnb' ? { prouvees: 0, brut_prouve: 0 } : {}), produit_manquant: [], biens: [] };
+  /** @type {any} */ const f = { famille: p.id, etat: 'complete', raisons: [], lignes: 0, brut: 0, ecrites: 0, brut_ecrit: 0, ecartees: 0, brut_ecarte: 0, brut_a_cheval: 0, prouvees: 0, brut_prouve: 0, produit_manquant: [], biens: [] };
   /** @type {any[]} */ const od = [], ecartees = [];
   const fermer = (/** @type {string} */ etat, /** @type {string} */ raison) => ({ f: { ...f, etat, raisons: [raison] }, od: [], ecartees: [] });
   const incomplet = (/** @type {string} */ r) => { f.etat = 'incomplete'; if (!f.raisons.includes(r)) f.raisons.push(r); };
@@ -114,8 +120,9 @@ function famille(p, e, connus) {
   const nuits = SOURCES.find((/** @type {any} */ s) => s.id === p.id).nuits, estSejour = (/** @type {any} */ l) => p.id !== 'airbnb' || nuits.sejour.includes(l.type);
   const docs = p.facture ? v.docs : [], debits = new Set((e.piecesDebits || []).map((/** @type {any} */ x) => String(x.cle).split('#')[0]));
   /** @type {any[]} */ const ecrits = [];
-  const paiements = p.id === 'airbnb' ? paiementsAirbnb({ an, jeu, principal: e.airbnbPrincipal, autres: e.airbnbAutres, paypal: e.paypal, classement: e.classement, banque: e.banque, motif: motifDe(p.id) }) : null;
-  const taxeReversee = (/** @type {any} */ bien) => p.id === 'airbnb' && taxeParPlateforme(e.taxeTva, jeu, p, bien);
+  const commun = { an, jeu, classement: e.classement, banque: e.banque, motif: motifDe(p.id) };
+  const paiements = p.id === 'airbnb' ? paiementsAirbnb({ ...commun, principal: e.airbnbPrincipal, autres: e.airbnbAutres, paypal: e.paypal }) : p.id === 'abritel' ? paiementsAbritel({ ...commun, faits }) : null;
+  const facture = p.facture ? paiementsBooking({ ...commun, pieces: e.versementsBooking, devise: DEVISE }) : null, taxeReversee = (/** @type {any} */ l) => taxeParPlateforme(e.taxeTva, jeu, p, l);
 
   for (const l of lignes) {
     f.lignes += 1; if (entier(l.brut)) f.brut += l.brut;
@@ -132,25 +139,28 @@ function famille(p, e, connus) {
               : depart && depart <= debut ? 'séjour entièrement de l\'exercice précédent' : arrivee && arrivee > fin ? 'séjour entièrement de l\'exercice suivant' : null;
     if (non) { f.ecartees += 1; if (entier(l.brut)) f.brut_ecarte += l.brut; ecartees.push({ famille: p.id, source: String(l.cle || '?'), montant: entier(l.brut) ? l.brut : null, raison: non }); if (!/^(séjour déjà au 418|brut et frais nuls)/.test(non)) incomplet('lignes écartées : voir la liste'); continue; }
 
-    const paiement = paiements && paiements(l.cle);
-    const reserves = paiement && !paiement.raison ? [] : [`relevé de la plateforme, versement à rapprocher de la banque${paiement ? ` : ${paiement.raison}` : ''}`];
+    const paiement = paiements ? paiements(l.cle) : /** @type {any} */ (facture)(l), taxeLue = taxeReversee(l);
+    /** @type {string[]} */ const reserves = paiement.raison ? [`relevé de la plateforme, versement à rapprocher de la banque : ${paiement.raison}`] : [];
     const doute = (/** @type {string} */ r) => { reserves.push(r); incomplet(r); };
     if (p.facture) {
-      reserves.push('somme retenue par la plateforme non prouvée égale à la commission', 'taxe non lue sur la facture');
-      if (connus.some((s) => s.plateforme === p.pf && memeBien(s.bien, l.bien) && s.arrivee < debut && s.depart > debut && s.depart.slice(0, 7) === l.periode)) { doute('nuits d\'un autre exercice comprises'); f.brut_a_cheval += l.brut; }
+      if (paiement.raison) reserves.push('somme retenue par la plateforme non prouvée égale à la commission');
+      if (paiement.raison || !taxeLue) reserves.push('taxe non lue sur la facture');
+      if (paiement.cheval || connus.some((s) => s.plateforme === p.pf && memeBien(s.bien, l.bien) && s.arrivee < debut && s.depart > debut && s.depart.slice(0, 7) === l.periode)) { doute('nuits d\'un autre exercice comprises'); f.brut_a_cheval += l.brut; }
     } else {
       if (!connu) doute('séjour annulé ou dates du séjour non lues dans le jeu « nuits »');
       else if (connu.douteux) doute('dates du séjour contradictoires dans le jeu « nuits »');
       if ((arrivee && arrivee < debut) || (depart && depart > lendemain)) { doute('nuits d\'un autre exercice comprises'); f.brut_a_cheval += l.brut; }
-      if (paiement) paiement.doutes.forEach(doute);
-      if (champs.taxe_illisible || (!taxeReversee(l.bien) && String(champs.colonnes_taxe || '').split(',').some((k) => k && champs[k]))) doute('taxe de séjour peut-être comprise dans le brut');
+      paiement.doutes.forEach(doute);
+      if (champs.taxe_illisible || (!taxeLue && (p.id === 'abritel' || String(champs.colonnes_taxe || '').split(',').some((k) => k && champs[k])))) doute('taxe de séjour peut-être comprise dans le brut');
       if (p.id === 'airbnb' && !entier(champs.montant_ligne)) doute('net calculé, montant de la ligne non imprimé');
       if (p.id === 'airbnb' && !estSejour(l) && l.brut > 0) doute('nature non lue : loyer ou indemnité');
     }
-    const x = { statut: reserves.length ? 'a-prouver' : 'reliee', raison: reserves.join(' ; ') || null }, jambe = (/** @type {string} */ c, /** @type {number} */ m) => ({ compte: c, debit: Math.max(m, 0), credit: Math.max(-m, 0), ...x });
-    od.push({ journal: REG.journal_od, date: l.date, piece: String(l.code || l.cle), source: `plateforme|${an}|${l.cle}`, lib: `Loyer et commission ${p.pf}${p.facture ? ` ${l.periode}` : ''}`, statut: x.statut,
-      lignes: [jambe(e.comptes[p.id], l.brut - (frais || 0)), jambe(String(COMMISSION.compte), frais || 0), jambe(/** @type {string} */ (compte), -l.brut)].filter((y) => y.debit || y.credit) });
-    f.ecrites += 1; f.brut_ecrit += l.brut; if (!reserves.length) { f.prouvees += 1; f.brut_prouve += l.brut; } if (estSejour(l) && (p.facture || l.brut > 0)) ecrits.push(l);
+    // loyer prouvé, commission non : seuls la commission et le net du compte intermédiaire restent à prouver
+    const ecart = !reserves.length && paiement.commission ? paiement.commission : null, statutDe = (/** @type {string[]} */ r) => ({ statut: r.length ? 'a-prouver' : 'reliee', raison: r.join(' ; ') || null });
+    const loyer = statutDe(reserves), reste = ecart ? statutDe([ecart]) : loyer, jambe = (/** @type {string} */ c, /** @type {number} */ m, x = reste) => ({ compte: c, debit: Math.max(m, 0), credit: Math.max(-m, 0), ...x });
+    od.push({ journal: REG.journal_od, date: l.date, piece: String(l.code || l.cle), source: `plateforme|${an}|${l.cle}`, lib: `Loyer et commission ${p.pf}${p.facture ? ` ${l.periode}` : ''}`, statut: reste.statut,
+      lignes: [jambe(e.comptes[p.id], l.brut - (frais || 0)), jambe(String(COMMISSION.compte), frais || 0), jambe(/** @type {string} */ (compte), -l.brut, loyer)].filter((y) => y.debit || y.credit) });
+    f.ecrites += 1; f.brut_ecrit += l.brut; if (!reserves.length) { f.brut_prouve += l.brut; if (!ecart) f.prouvees += 1; } if (estSejour(l) && (p.facture || l.brut > 0)) ecrits.push(l);
   }
 
   // séjours connus ayant des nuits dans l'exercice et portés par aucune écriture
@@ -175,11 +185,12 @@ function famille(p, e, connus) {
  * Écritures de loyers et commissions des plateformes ; jamais une exception ({ od: [], erreur }).
  * @param {{ an: number, comptes: Record<string, string>, biensConnus: any[] | null, jeux: Record<string, { cle: string, valeur: any } | null>, nuits: { cle: string, valeur: any } | null, faits: Map<string, any>,
  *   liasseFraiche: boolean, sejoursARecevoir: any, od: any[] | null, classement: any[], banque: any[], piecesDebits: { cle: string, vendeur: any }[] | null, ouvertures: any[] | null, ecritsAilleurs?: string[],
- *   airbnbPrincipal?: [string, any][] | null, airbnbAutres?: [string, any][][] | null, paypal?: { cle: string, valeur: any } | null, taxeTva?: { cle: string, valeur: any } | null }} e
+ *   airbnbPrincipal?: [string, any][] | null, airbnbAutres?: [string, any][][] | null, paypal?: { cle: string, valeur: any } | null, taxeTva?: { cle: string, valeur: any } | null, versementsBooking?: any[] | null }} e
  *   comptes : config/journal-entites.json › lmnp.intermediaires ; faits : clé → fait des lignes airbnb et abritel ; sejoursARecevoir : fin_lmnp.sejours_a_recevoir ; od : écritures de
  *   fin d'année gardées ; classement, banque : jeu « classement » et lignes de banque ; piecesDebits : pièces reliées à un débit de l'exercice (null = non lues) ; ouvertures : à-nouveaux ;
  *   ecritsAilleurs : séjours « plateforme|numéro » écrits par journal-autre-profil.js ;
- *   airbnbPrincipal : tous les faits de l'export du jeu « airbnb » ; airbnbAutres : ceux de l'export de chaque autre profil déclaré (null = non lus) ; paypal, taxeTva : jeux actifs
+ *   airbnbPrincipal : tous les faits de l'export du jeu « airbnb » ; airbnbAutres : ceux de l'export de chaque autre profil déclaré (null = non lus) ; paypal, taxeTva : jeux actifs ;
+ *   versementsBooking : récapitulatifs de versements Booking du jeu « taxe-tva », tous biens, avec leurs faits
  * @returns {{ version: string, od: any[], familles: any[], ecartees: any[], non_calculees: string[], erreur?: string }}
  */
 export function ecrituresPlateformes(e) {

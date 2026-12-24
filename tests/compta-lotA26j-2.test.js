@@ -29,7 +29,7 @@ function E({ air = [P1], banque = [B1], autres = [], paypal = null, taxe = {}, d
   const sejours = lus.filter(([, v]) => v.champs.type === 'Réservation').map(([, v]) => ({ plateforme: 'airbnb', code: v.reference, arrivee: v.champs.debut, depart: v.champs.fin, douteux: douteux.includes(v.reference) }));
   return { an: AN, comptes: LMNP.intermediaires, biensConnus: [{ id: 'b1', nom: N1, type: 'bien' }, { id: 'b2', nom: N2, type: 'bien' }], liasseFraiche: true, sejoursARecevoir: { an: AN, sejours: [], causes: [] }, od: [], piecesDebits: [], ouvertures: [],
     jeux: { airbnb: { cle: 'jA', valeur: { version_code: VERSION_AIRBNB, lignes, a_prouver: [] } }, abritel: null, [BK]: null }, nuits: { cle: 'jN', valeur: { entrees: { airbnb: 'jA', abritel: [] }, biens: [{ bien: 'b1', mois: [{ reservations: sejours }] }] } }, faits: new Map(principal),
-    classement: banque, banque: [], airbnbPrincipal: principal, airbnbAutres: autres, paypal, taxeTva: { cle: 'jT', valeur: { version_code: VERSION_TAXE_TVA, cles_jeux: { airbnb: 'jA' }, taxe_sejour: [{ bien: 'b1', plateforme: 'airbnb', statut: 'plateforme' }], ...taxe } }, ...x };
+    classement: banque, banque: [], airbnbPrincipal: principal, airbnbAutres: autres, paypal, taxeTva: { cle: 'jT', valeur: { version_code: VERSION_TAXE_TVA, a_prouver_706: [], taxe_dans_706: [], cles_jeux: { airbnb: 'jA' }, taxe_sejour: [{ bien: 'b1', plateforme: 'airbnb', statut: 'plateforme' }], ...taxe } }, ...x };
 }
 const R = (o) => { const r = ecrituresPlateformes(E(o)); assert.equal(r.erreur, undefined); return r; };
 const de = (r, code) => { const l = r.od.filter((o) => o.piece === code); assert.equal(l.length, 1, code); assert.equal(new Set([l[0].statut, ...l[0].lignes.map((y) => y.statut)]).size, 1); return l[0]; };
@@ -84,9 +84,9 @@ test('autre profil : son versement du même montant compte ; déclaré et non lu
 });
 
 test('exports des autres profils : le plus récent de chacun ; absent, illisible, vide ou deux du même jour : null', () => {
-  const autres = [{ bien: 'b2', releve: 'rel' }], p = (doc, j, x = {}) => ({ sorte: 'rel', bien: 'b2', doc, jour: j, illisible: null, faits: [[doc, {}]], ...x });
-  assert.deepEqual(exportsAutresProfils(autres, [p('d1', '2032-01-01'), p('d2', '2032-02-01'), p('d3', '2032-03-01', { sorte: 'autre' })]), [[['d2', {}]]]); assert.deepEqual(exportsAutresProfils([], []), []); assert.equal(exportsAutresProfils(autres, [p('d1', '2032-01-01'), p('d1', '2032-01-01')]).length, 1);
-  for (const l of [[], [p('d1', '2032-01-01', { illisible: 'x' })], [p('d1', '2032-01-01', { faits: [] })], [p('d1', '2032-01-01'), p('d2', '2032-01-01')]]) assert.equal(exportsAutresProfils(autres, l), null);
+  const autres = [{ bien: 'b2', releve: 'rel' }], p = (doc, j, x = {}) => ({ sorte: 'rel', bien: 'b2', doc, jour: j, illisible: null, faits: FX(doc), ...x }), FX = (doc) => [[doc, { date: '2031-05-16', champs: { type: 'Réservation', debut: '2031-05-12' } }]]; // lot A26j-3 : export à lire assez tard
+  assert.deepEqual(exportsAutresProfils(AN, autres, [p('d1', '2032-01-20'), p('d2', '2032-02-01'), p('d3', '2032-03-01', { sorte: 'autre' })]), [FX('d2')]); assert.deepEqual(exportsAutresProfils(AN, [], []), []); assert.equal(exportsAutresProfils(AN, autres, [p('d1', '2032-01-20'), p('d1', '2032-01-20')]).length, 1);
+  for (const l of [[], [p('d1', '2032-01-20', { illisible: 'x' })], [p('d1', '2032-01-20', { faits: [] })], [p('d1', '2032-01-20'), p('d2', '2032-01-20')]]) assert.equal(exportsAutresProfils(AN, autres, l), null);
 });
 
 test('payé après la clôture ou versement d\'un autre exercice : à prouver', () => {
@@ -133,12 +133,12 @@ test('signe ou dates inattendus, résolution positive, ligne en double, montant 
   non(R({ air: [PAY('2031-05-16', [[...S1, { montant_ligne: null }]])] }), 'H1', /illisible.*non imprimé/);
 });
 
-test('Abritel et Booking : texte et statut d\'avant', () => {
+test('Abritel et Booking : sans dates ni récapitulatif lus : à prouver, avec la raison', () => {
   const l = { fait: 'b', bien: 'b2', date: '2031-04-02', reservation: 'RB', brut: 8000, frais: 800, paiement: 7200 }, e = E(); // inventé
   e.jeux.abritel = { cle: 'jB', valeur: { version_code: VERSION_ABRITEL, lignes: [l], a_prouver: [] } }; e.nuits.valeur.entrees.abritel = ['jB']; e.nuits.valeur.biens.push({ bien: 'b2', mois: [{ reservations: [{ plateforme: 'abritel', code: 'RB', arrivee: '2031-04-01', depart: '2031-04-04' }] }] }); e.faits.set('b', { champs: { colonnes_taxe: 'impots_retenus', impots_retenus: 90 } });
   e.jeux[BK] = { cle: 'jK', valeur: { version_code: lecteurFacture('booking').version, lignes: [{ doc: 'd1', bien: 'b1', periode: '2031-12', montants: { ventes: 20000, commission: 3000 } }], a_prouver: [], docs: [{ id: 'i1', doc: 'd1' }] } }; e.classement.push(CR('2031-04-02', 7200, { regle: 'abritel' })); // inventé
-  const r = ecrituresPlateformes(e); assert.equal(raison(r, 'RB'), 'relevé de la plateforme, versement à rapprocher de la banque ; taxe de séjour peut-être comprise dans le brut'); assert.equal(raison(r, 'd1'), 'relevé de la plateforme, versement à rapprocher de la banque ; somme retenue par la plateforme non prouvée égale à la commission ; taxe non lue sur la facture');
-  assert.equal(statut(r, 'H1'), 'reliee'); assert.equal(Object.hasOwn(fam(r, 'abritel'), 'prouvees'), false);
+  const r = ecrituresPlateformes(e); non(r, 'RB', /^relevé de la plateforme, versement à rapprocher de la banque : .*nature non lue.*taxe de séjour peut-être comprise dans le brut$/); assert.equal(raison(r, 'd1'), 'relevé de la plateforme, versement à rapprocher de la banque : aucun récapitulatif de versements lu pour ce bien ; somme retenue par la plateforme non prouvée égale à la commission ; taxe non lue sur la facture'); // lot A26j-3
+  assert.equal(statut(r, 'H1'), 'reliee'); for (const f of ['abritel', BK]) assert.deepEqual([fam(r, f).prouvees, fam(r, f).brut_prouve], [0, 0]);
 });
 
 test('mêmes entrées dans un autre ordre : même résultat', () => {

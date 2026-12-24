@@ -603,6 +603,8 @@
   "compta/preuves/journal-gerants-lots.js": "moteur",
   "compta/preuves/cases-lmnp.js": "moteur",
   "compta/preuves/versements-airbnb.js": "moteur",
+  "compta/preuves/versements-banque.js": "moteur",
+  "compta/preuves/versements-abritel-booking.js": "moteur",
   "compta/preuves/journal-gerants.js": "moteur",
   "compta/preuves/journal-autre-profil.js": "moteur",
   "compta/preuves/journal-plateformes.js": "moteur",
