@@ -1,7 +1,7 @@
 {
  "lot": "ouverture-societes-1",
  "auteur": "session_01VeuriofYbFimHqnJd1QM86",
- "relecteur": "agents a58c379f894c23e7f, afc7a03bed01c192a, ad2be561687116856, a201a7e65c748695a, abd382185c6239573 et a2a4d342553961b7f (après un refus de l'agent ae8b906701d9b38f4)",
+ "relecteur": "agents a58c379f894c23e7f, afc7a03bed01c192a, ad2be561687116856, a201a7e65c748695a, abd382185c6239573, a2a4d342553961b7f et a2be6922db70c51c4 (après un refus de l'agent ae8b906701d9b38f4)",
  "verdict": "pro",
  "graves": 0,
  "refus": [
@@ -180,7 +180,7 @@
   "controle_en_ligne": "Présence dans main ; les jeux « journal » 2025 des deux sociétés gardent la même empreinte au passage suivant du robot « Journal de banque » ; aucun écran ne change"
  },
  "base": "34daa2026776c0eaf02c0f782b2219f669742b9a",
- "relu": "f276cf25f6caf65f04dcee71f509d5d7c1c83ebc",
+ "relu": "0e9ef896743ba1f182d805f29dc4cf6978381e0a",
  "rapport": "docs/lots/LOT-ouverture-societes-1-relecture.md",
- "rapport_sha256": "d99f03a183470238dd75b5db23ccb4c4d5a43aec411044614a9b71bca9d29172"
+ "rapport_sha256": "02027572a5e1b9c34ed36f5b377058b89337dc91973d691dd2014734844e7fc5"
 }

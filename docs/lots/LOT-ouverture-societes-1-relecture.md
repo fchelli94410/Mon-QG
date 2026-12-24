@@ -1,9 +1,9 @@
 Verdict : pro
 
 Base : 34daa2026776c0eaf02c0f782b2219f669742b9a
-Relu : f276cf25f6caf65f04dcee71f509d5d7c1c83ebc
+Relu : 0e9ef896743ba1f182d805f29dc4cf6978381e0a
 
-Sept relectures par des agents neufs, aucun n'est l'auteur. Montants cités : inventés.
+Huit relectures par des agents neufs, aucun n'est l'auteur. Montants cités : inventés.
 
 ## 1. Premier relecteur : « non » (un grave)
 - G1 : une facture de l'an dernier n'est pas écrite (408 sans fournisseur) ; un paiement du même montant était relié à une autre facture de l'exercice, « prouvé » à tort. Corrigé : `reglementAmbigu` (compta/faits/ouverture-journal.js), avec son test.
@@ -44,3 +44,7 @@ Non refait par les relecteurs : la suite entière et l'essai sur les vraies ouve
 - Union des champs juste, empreinte juste, code du journal des sociétés inchangé depuis la relecture précédente.
 - Un journal 2026 ouvert par la clé, inventé, n'est jamais dit validable ; 2025 inchangé.
 - Faible : le statut de l'ouverture n'est pas lui-même une condition de validation, seules ses lignes « à prouver » bloquent. Lot 66d.
+
+## Réunion avec FCI-71a (date de pièce), jusqu'à 0e9ef896743ba1f182d805f29dc4cf6978381e0a : « pro », 0 grave
+- Les deux lignes en conflit sont gardées, rien d'autre. Exercice 2025 : même contenu que la recette. Ouverture 2026 : aucune date de pièce posée sur les à-nouveaux, l'extourne ou le 408.
+- Moyen, hors de ce lot : config/forme-journaux.json ne connaît pas encore la date de pièce des écritures des sociétés. À faire dans un lot de la forme des journaux.
