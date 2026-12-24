@@ -2,13 +2,13 @@
   "lot": "booking-relecture-2",
   "objet": "Factures Booking relues depuis leur texte en base, sans OneDrive, pour écrire la TVA sur commissions",
   "auteur": "fil Prouver les recettes et la TVA LMNP",
-  "relecteur": "agents a5068d819f6c1526b, a5563a8d436b5dee3 et a49cae6e3958272c3",
+  "relecteur": "agents a5068d819f6c1526b, a5563a8d436b5dee3, a49cae6e3958272c3 et a7b445a09bfee3c05",
   "verdict": "pro",
   "graves": 0,
   "base": "6e9d6a25f26df0789939218d31608957a7595559",
-  "relu": "ef2a8c21bafc88089e00daafce542544beb3c90e",
+  "relu": "3dfbc62951a1c9e4d06d56be9dcd023e17d13dc0",
   "rapport": "docs/lots/LOT-booking-relecture-2-relecture.md",
-  "rapport_sha256": "b742742e24bb4c65294612b434ec01acca3389de1fa71d357e68bfb0cf191d7c",
+  "rapport_sha256": "c0c6917330a954eb8ec075ab374edcad909727cfff92ba67e14fd4d57fdbcc95",
   "refus": [],
   "regles_comptables": "aucune : aucun choix comptable changé, seule la relecture des mêmes factures change",
   "fin": {
@@ -86,7 +86,7 @@
       "service_sature": "tests/compta-lot-booking-relecture-2.test.js, « robot » : opération en panne = écart dit, la suite passe avec l'ancien jeu ; taxe en panne = journal en place gardé",
       "donnee_absente": "tests/compta-lot-booking-relecture-2.test.js, « texte absent, coupé » et jeu absent dans « version inconnue »"
     },
-    "tests": "Avant la correction de relecture : 221 fichiers touchés ou voisins, 2726 essais réussis, 0 échec, 24 sautés ; après : fichiers touchés par la correction, 399 réussis, 0 échec, puis 63 réussis sur les deux derniers fichiers. Types et style : 0 erreur. Suite complète : par la recette.",
+    "tests": "Avant la correction de relecture : 221 fichiers touchés ou voisins, 2726 essais réussis, 0 échec, 24 sautés ; après : fichiers touchés par la correction, 399 réussis, 0 échec, puis 63 réussis sur les deux derniers fichiers ; après réunion avec le lot calcul-a-part : 44 puis 777 réussis, 0 échec. Types et style : 0 erreur. Suite complète : par la recette.",
     "retour_arriere": "git revert du lot ; l'ancien jeu reste en base et le journal accepte les deux lectures (lot booking-relecture-1).",
     "controle_en_ligne": "Au premier Classement depuis la base après la mise en ligne : « factures relues depuis la base : relues », même nombre d'écritures et mêmes totaux Booking, une écriture de TVA par facture, rien en 4456 ni 4457, statuts des loyers comparés à ceux d'avant."
   }
