@@ -64,7 +64,7 @@ const seule = (l) => (uniq(l).length === 1 ? l[0] : null);
 
 const TVA_FR = String.raw`FR${ESP}?\d\d${ESP}?\d{3}${ESP}?\d{3}${ESP}?\d{3}(?!\d)`; // ni IBAN (suite plus longue), ni identifiant de prélèvement
 // autre n° de TVA de l'Union (ou du Royaume-Uni) : préfixe du pays puis 7 chiffres au moins ; cherché seulement sur une ligne qui dit « TVA »
-const TVA_UE = /(?<![A-Za-z0-9])(?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|GB|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI) ?[A-Z]?\d(?: ?\d){6,}/;
+const TVA_UE = /(?<![A-Za-z0-9])(?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|GB|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI) ?[A-Z]?\d(?:[ .]?\d){6,}/;
 const compact = (/** @type {string} */ s) => s.replace(/[\s\u00a0\u202f]/g, '');
 const cleTvaJuste = (/** @type {string} */ n) => (12 + 3 * (Number(n.slice(4)) % 97)) % 97 === Number(n.slice(2, 4));
 
@@ -85,13 +85,21 @@ const MENTIONS = [
   { sorte: 'debits', re: /TVA (?:acquitt[ée]e )?(?:d['’]apr[èe]s|sur) les d[ée]bits|Option pour le paiement de la taxe d['’]apr[èe]s les d[ée]bits/gi }
 ];
 // une forme connue niée (« pas d'option… », « … : non ») dit le contraire de ses mots : inconnue, jamais devinée
-const NIE_AVANT = /(?:\bpas (?:d['’]|de |la )?|\bsans |\bsauf |\bnon |\bni |\baucune )$/i, NIE_APRES = /^\s*:?\s*(?:non|sauf)\b/i;
+const NIE_AVANT = /(?:\bpas (?:d['’]|de |la )?|\bsans |\bsauf |\bnon |\bni |\baucune )$/i;
+// niée plus loin dans la MÊME phrase : « nous n'avons pas exercé l'option… », « absence d'option… », « renonciation à… », « option non exercée »
+const NIE_PHRASE = /\bn(?:e |['’])[^.;]*\b(?:pas|plus|jamais)\b|\b(?:absence|renon[cç]|refus|r[ée]vo[cq]|d[ée]non[cç]|abandon)/i;
+const NIE_APRES = /^[\s:()[\]–—-]*(?:non|sauf|n[ée]ant)\b|\b(?:non|pas) (?:exerc|opt|retenu|applic)|\b(?:renon[cç]|r[ée]vo[cq]|abandon)/i;
+// début d'une phrase : après « . » ou « ; », ou majuscule en tête de ligne ou de colonne (« … pas d'escompte » finit souvent sans point)
+const DEBUT_PHRASE = /(?<=[.;])\s+(?=[A-ZÀ-Þ])|\s*\n\s*(?=[A-ZÀ-Þ])| {3,}(?=[A-ZÀ-Þ])/;
 function lireMention(/** @type {string} */ t) {
-  const plat = t.replace(/\s+/g, ' ');
+  const phrases = t.split(DEBUT_PHRASE).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x), plat = phrases.join(' ');
+  /** @type {number[]} */ const debuts = []; let n = 0;
+  for (const x of phrases) { debuts.push(n); n += x.length + 1; }
   let reste = plat, nie = false; /** @type {string[]} */ const sortes = [], textes = [];
   for (const { sorte, re } of MENTIONS) for (const m of plat.matchAll(re)) {
-    const i = /** @type {number} */ (m.index);
-    if (NIE_AVANT.test(plat.slice(Math.max(0, i - 12), i)) || NIE_APRES.test(plat.slice(i + m[0].length))) nie = true;
+    const i = /** @type {number} */ (m.index), fin = i + m[0].length;
+    const avant = plat.slice(Math.max(...debuts.filter((x) => x <= i)), i), apres = plat.slice(fin, Math.min(plat.length, ...debuts.filter((x) => x >= fin)));
+    if (NIE_AVANT.test(plat.slice(Math.max(0, i - 12), i)) || NIE_PHRASE.test(avant) || NIE_APRES.test(apres)) nie = true;
     sortes.push(sorte); textes.push(m[0]); reste = reste.replace(m[0], ' ');
   }
   const inconnue = nie || /\bencaissements?\b|\bd[ée]bits\b|\b(?:TVA|taxe)\b[^.]{0,40}\bd[ée]bit\b/i.test(reste), s = uniq(sortes);
@@ -112,7 +120,8 @@ function lignesTableau(L) {
   if (!m) return null;
   const qte = centimes(m[1]), prix = centimes(m[2]), ht = centimes(m[4]);
   if (Math.round((qte * prix) / 100) !== ht) return null;
-  if (bloc.some((l) => /\S\S/.test(l.slice(col - 1, col + 1)))) return null; // texte à cheval sur la colonne : jamais un libellé coupé
+  // texte à cheval sur la colonne, même quand la coupe tombe sur une espace : jamais un libellé coupé
+  if (bloc.some((l) => [...l.matchAll(/\S+(?:\s\S+)*/g)].some((c) => c.index < col && c.index + c[0].length > col))) return null;
   const libelle = bloc.map((l) => (l === chiffrees[0] ? l.slice(0, m.index) : l).slice(col).trim()).filter((x) => x).join(' ').replace(/\s+/g, ' ');
   return libelle ? { lignes: [{ libelle, ht, au: null }], taux: Math.round(Number(m[3].replace(',', '.')) * 100) } : null;
 }
@@ -147,11 +156,18 @@ function lignesHonoraires(t, L) {
   return { formes, lignes: formes && !colonnes && !refus && propres ? f.lignes.map((l) => ({ libelle: l.libelle, ht: l.ht, au: l.cloture })) : null };
 }
 /** titre d'avoir : « Avoir… » en tête de ligne ou de colonne, « AVOIR », note d'avoir ou de crédit ; jamais le verbe d'une phrase @param {string} t */
-const titreAvoir = (t) => /^\s*Avoir\b|\s{2,}Avoir\b|\bAVOIR\b/m.test(t) || /(?:note|facture) d['’]avoir|notes? de cr[ée]dit|credit note/i.test(t);
-/** net à payer (ou avoir) = TTC partout où il est imprimé, aucun acompte chiffré @param {string} t @param {string[]} L @param {number | null} ttc */
+const titreAvoir = (t) => /(?:^\s*|\s{2,})Avoirs?\b(?! (?:une?|des|[ée]t[ée]|acc[èe]s|droit|recours|lieu)\b)|\bAVOIRS?\b/m.test(t) || /(?:note|facture) d['’]avoir|notes? de cr[ée]dit|credit note/i.test(t);
+/** net à payer (ou avoir) = TTC partout où il est imprimé, aucun acompte chiffré ; une étiquette sans valeur sur sa ligne est un doute, sauf la
+ * case « Acompte » (vide sur le modèle) et « Avoir » (titre) @param {string} t @param {string[]} L @param {number | null} ttc */
 function netJuste(t, L, ttc) {
-  const nets = suites(L, /\b(?:Net|Reste|Solde|Total)\s+[àa]\s+(?:payer|r[ée]gler)\b|(?:^|\s{2,})[AÀ] (?:payer|r[ée]gler)\b|\bMontant (?:total )?d[ûu](?=[\s:])|\s{2,}Avoir\b(?!\s+sur)/i).filter((s) => s);
-  const verses = suites(L, /\bAcomptes?\b|\bD[ée]j[àa] (?:r[ée]gl|pay|vers)[ée]s?/i).some((s) => /[1-9]/.test(s) && /\d[.,]\d/.test(s));
+  const nets = [...suites(L, /\b(?:Net|Reste|Solde|Total)\s+[àa]\s+(?:payer|r[ée]gler)\b|(?:^|\s{2,})[AÀ] (?:payer|r[ée]gler)\b|\bMontant (?:total )?d[ûu](?=[\s:]|$)/i),
+    ...suites(L, /(?:^|\s{2,})(?:(?:Reste|RESTE|Solde|SOLDE) (?:d[ûu]|D[ÛU])|(?:Montant|MONTANT) (?:[àa]|[ÀA]) (?:payer|r[ée]gler|PAYER|R[ÉE]GLER))(?=[\s:]|$)/),
+    ...suites(L, /\s{2,}Avoir\b(?!\s+sur)/i).filter((s) => s)];
+  // en tête de ligne ou de colonne : tout nombre qui suit compte (montant sans décimales, date), sauf un pourcentage ; ailleurs, un montant seulement
+  const chiffre = (/** @type {string} */ s) => /[1-9]/.test(s.replace(/\d+(?:[.,]\d+)?\s*%/g, ''));
+  const verses = suites(L, /\bAcomptes?\b|\bAvances?\b|\bD[ée]j[àa] (?:r[ée]gl|pay|vers)[ée]s?/i).some((s) => chiffre(s) && /\d[.,]\d/.test(s))
+    || suites(L, /(?:^|\s{2,})(?:Acomptes?|ACOMPTES?)(?=[\s:]|$)/).some(chiffre)
+    || suites(L, /(?:^|\s{2,})(?:Avances?(?: vers[ée]es?)?|AVANCES?(?: VERS[ÉE]ES?)?|D[ée]j[àa] (?:r[ée]gl|pay|vers)[ée]s?|D[ÉE]J[ÀA] (?:R[ÉE]GL|PAY|VERS)[ÉE]S?)(?=[\s:]|$)/).some((s) => !s || chiffre(s));
   const net = (/** @type {string} */ s) => { const m = new RegExp(`^(${MT})\\s*(?:€|EUR)?\\s*$`).exec(s); return m ? centimes(m[1]) : null; };
   return !verses && nets.every((s) => net(s) === ttc) && !/facture (?:d['’]acompte|de solde)/i.test(t);
 }
@@ -172,7 +188,8 @@ const vide = () => ({ modele: /** @type {string | null} */ (null), etiquette: /*
  *   (« 20 », « 5.5 »…), texte lu sur un scan
  */
 export function lireFactureRecue(texte, o = {}) {
-  const t = String(texte || '').normalize('NFC'), L = t.split(/\r?\n|\f/), R = RAISONS_RECUES;
+  // suites de plus de 400 espaces ou de 50 lignes vides raccourcies : jamais vues sur une facture, elles rendraient les recherches très lentes
+  const t = String(texte || '').normalize('NFC').replace(/[^\S\n\f]{400,}/g, ' '.repeat(400)).replace(/\n(?:[^\S\n\f]*\n){50,}/g, '\n\n'), L = t.split(/\r?\n|\f/), R = RAISONS_RECUES;
   /** @type {string[]} */ const aProuver = [];
   const siren = String(o.siren || '').replace(/\D/g, '');
   if (siren.length !== 9) throw new Error('facture reçue : SIREN de la société absent');
@@ -239,7 +256,7 @@ export function lireFactureRecue(texte, o = {}) {
   if (!netJuste(t, L, lu.ttc)) aProuver.push(R.net);
 
   if (/rectificative|annule et remplace|duplicata|pro[- ]?forma|\bdevis\b|bon de commande/i.test(t)) aProuver.push(R.autre);
-  if (/[$£¥]|\b(?:USD|GBP|CHF|CAD|JPY|AUD|yens?|dollars?|livres? sterling|francs? suisses?)\b/i.test(t)) aProuver.push(R.devise);
+  if (/[$£¥]|\b(?:USD|GBP|CHF|CAD|JPY|AUD|yens?|dollars?|livres? sterling|francs? suisses?|SEK|DKK|NOK|couronnes?)\b/i.test(t)) aProuver.push(R.devise);
   const m = lireMention(t);
   lu.mention = m.sorte; lu.mentionImprimee = m.imprimee;
   if (!m.sure) aProuver.push(R.mention);

@@ -270,7 +270,7 @@ test('achats-17 : SIREN absent de la fiche de la société : rien lu, rien écri
   const re = new RegExp(E.motif);
   for (const n of ['2025-06-30 - Facture AB250001 - FCI.pdf', '2025-09-05 - Facture 00100001 - copie 2 - FCI.pdf', 'X Facture N° 00100001 05_09_2025.pdf', '2026-09-05 - Facture Exemple 00100001.pdf', 'Avoir 00100009.pdf']) assert.ok(re.test(n), n);
   for (const n of ['Facture.pdf', 'Relance 00100001.pdf', 'Facture 00100001.docx', 'Facture 12.pdf']) assert.ok(!re.test(n), n);
-  assert.equal(LECTEURS['facture-recue'].version, 'facture-recue-v1');
+  assert.equal(LECTEURS['facture-recue'].version, 'facture-recue-v2');
 });
 
 test('achats-18 : contrôles que seul un cas étroit montre', () => {
@@ -300,4 +300,34 @@ test('achats-19 : remarques de la relecture : chaque passage sans raison devient
   seul(honoraires({ fin: ['TVA intracommunautaire : BE0000000000'] }), R.fournisseur);
   ok(tableau({ plus: [`SIRET client : ${SOC}00011`] })); refus(tableau({ plus: ['SIRET client : 40000000600011'] }), R.destinataire);
   for (const x of ['Montants en CAD', '¥ 100']) seul(honoraires({ fin: [x] }), R.devise);
+});
+
+// ---------- lot achats-fci-lecture-2 ----------
+test('achats-20 : mention sur la TVA niée, même loin ou coupée par un retour à la ligne ; phrase sans rapport sans effet', () => {
+  const D = 'option pour le paiement de la taxe d\'après les débits';
+  for (const x of [`Nous n'avons pas exercé l'${D}`, `Nous n'avons pas exercé\n      l'${D}`, `Absence d'${D}`, `Renonciation à l'${D}`, `La société a renoncé à l'${D}`, 'TVA sur les débits (non)', 'TVA sur les débits : option non exercée', 'TVA sur les débits - non']) assert.equal(seul(honoraires({ mention: x }), R.mention).mention, 'inconnue', x);
+  for (const x of ['Pas d\'escompte. TVA sur les encaissements', 'Nous ne pratiquons pas d\'escompte\nTVA sur les encaissements', 'Nous ne pratiquons pas d\'escompte        TVA sur les encaissements', 'TVA sur les encaissements\nAucun escompte. Non soumis à retenue']) assert.equal(ok(honoraires({ mention: x })).mention, 'encaissements', x);
+});
+
+test('achats-21 : libellé à cheval sur sa colonne, coupe sur une lettre ou sur une espace ; colonne Article remplie', () => {
+  const chiffres = 'Prestation       Période : Juin 2025                         2,00         Jours             100,00               20               200,00'; // inventé
+  for (const n of [1, 2, 4, 8, 9, 11, 12]) seul(tableau({ lignes: ['                 Mission de conseil jour'.slice(n), chiffres] }), R.lignes);
+  seul(tableau({ lignes: ['Prestation longue Mission de conseil', chiffres] }), R.lignes);
+  assert.equal(ok(tableau({ lignes: ['Prestation       Mission de conseil', chiffres] })).lignes[0].libelle, 'Mission de conseil Période : Juin 2025');
+});
+
+test('achats-22 : net à payer : autres étiquettes, valeur absente, règlement sans décimales ; phrases sans effet', () => {
+  for (const x of ['Reste dû', 'Solde dû', 'SOLDE DÛ', 'Montant à payer', 'Montant à régler :']) { seul(honoraires({ fin: [`      ${x}        100,00 €`] }), R.net); ok(honoraires({ fin: [`      ${x}        120,00 €`] })); } // inventé
+  for (const x of ['Reste dû', 'Net à payer', 'Montant dû', 'Montant à payer', 'Déjà réglé', 'Avance versée']) seul(honoraires({ fin: [`      ${x}`, '                     120,00 €'] }), R.net); // inventé
+  for (const x of ['Avance versée        20 €', 'Déjà réglé        120 €', 'Déjà réglé le 05/09/2025', 'Acompte      20 €', 'Avance du 01/09 : 20,00 €']) seul(honoraires({ fin: [`      ${x}`] }), R.net); // inventé
+  for (const x of ['Acompte de 30 % à la commande', 'Tout solde dû porte intérêt au taux légal', 'Tout acompte versé reste acquis après 8 jours', 'Avoir un compte à jour facilite le règlement']) ok(honoraires({ fin: [x] }));
+});
+
+test('achats-23 : avoirs au pluriel, n° étranger à points, couronnes, longues suites d\'espaces', () => {
+  assert.equal(refus(honoraires({ titre: 'Avoirs' }), R.avoir).etiquette, 'avoir');
+  seul(honoraires({ fin: ['TVA : BE 0000.000.000'] }), R.fournisseur);
+  for (const x of ['Montants en SEK', '100 DKK', 'Couronnes']) seul(honoraires({ fin: [x] }), R.devise);
+  const t0 = Date.now(), blanc = ' '.repeat(60000);
+  ok(honoraires({ fin: [`${blanc}x`, ...Array(20000).fill(''), 'x', `x${blanc}x`] })); lire(tableau({ plus: [`${blanc}x`] }));
+  assert.ok(Date.now() - t0 < 1000, `${Date.now() - t0} ms`);
 });
