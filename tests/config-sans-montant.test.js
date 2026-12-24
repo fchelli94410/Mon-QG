@@ -118,6 +118,9 @@ const PERMIS = {
   'transfert.json': {
     'supabase.limite_mo': [TRANSFERT, 5000], 'supabase.sauvegarde.complete_mo': [TRANSFERT, 110], 'supabase.sauvegarde.jour_mo': [TRANSFERT, 155], 'supabase.sauvegarde.cycle_mo': [TRANSFERT, 1800],
   },
+  'tableau-pro.json': { // nombres de cases d'un imprimé, comparés à la mesure de nuit par tests/compta-lotA51d.test.js
+    'compteur.baisses.0.de': ['nombre de cases du compteur', 202], 'compteur.baisses.0.a': ['nombre de cases du compteur', 201],
+  },
 };
 
 const E = '[ \\u00a0\\u2009\\u202f]', NOMBRE = `\\d{1,3}(?:(?:${E}|[.'’])\\d{3})+(?!\\d)(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?`;
