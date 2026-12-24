@@ -80,6 +80,8 @@ export async function preparerSociete(b, d = {}) {
   if (!faitsFec.length || faitsFec.length !== fec.valeur.lignes) return refus('jeu-partiel', [mot(attendus[1])]);
   const lus = await Promise.all((gl.valeur.docs || []).map(async (/** @type {string} */ c) => { const v = docsGl.get(c); return { faits: v ? (await faits.faitsDuDoc('gl', c)).filter((/** @type {[string, any]} */ [, y]) => y.texte_sha === v.texte_sha) : [] }; }));
   if (!lus.length || lus.some((x) => !x.faits.length)) return refus('jeu-partiel', [mot(attendus[2])]);
+  // mêmes refus que le passage complet (charger.mjs, rangerGrandLivre) : un seul grand livre, avec des comptes et des écritures lus
+  if ((reglesDe(E) || {}).inventaire && (lus.length !== 1 || !Object.keys(gl.valeur.totaux || {}).length || !(gl.valeur.ecritures || {}).lues)) return refus('grand-livre-douteux', [mot(attendus[2])]);
   // tout est contrôlé : premières écritures
   const inventaire = await (d.inventaire || rangerInventaireEntite)(an, E, { faits, lus, gl: gl.valeur, maintenant: d.maintenant });
   if (inventaire && !inventaire.ok) return { ...refus('inventaire-en-erreur'), inventaire };

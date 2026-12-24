@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash, createSign, generateKeyPairSync } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { cleFin, cleJeu, creerFaits, stockageMemoire } from '../api/_faits.js';
 import { codeRefuse, jeuxAttendus, preparerSociete } from '../api/_compta_societe_base.js';
 import { passageSociete, refusDeLancer } from '../compta/preuves/societe-base.mjs';
@@ -12,6 +13,9 @@ import { journalEntite } from '../compta/preuves/pieces-entite.mjs';
 import { rangerPiecesEntite } from '../api/_compta_faits_entite.js';
 import { rangerFec } from '../api/_compta_faits_fec.js';
 import { rangerJournalEntite } from '../api/_compta_journal_entite.js';
+import { rangerOuvertureEntite } from '../api/_compta_ouverture_entite.js';
+import { rangerFormeFec } from '../api/_compta_fec_forme.js';
+import { rangerLiasseEntite } from '../api/_compta_liasse_entite.js';
 import { configReleves, rangerClassementEntite } from '../api/_compta_faits_releves.js';
 import { comptesDe } from '../api/_compta_journal.js';
 import { REGLES_JEU_RELEVES, VERSION_RELEVES } from '../compta/faits/releves.js';
@@ -106,8 +110,30 @@ test('refus au début, sans rien écrire : code, sauvegarde, société, jeu abse
   const g = await apresComplet(E), gl = /** @type {any} */ (await g.faits.jeuActif(`gl-${e}`, AN)).valeur;
   await g.poser(`gl-${e}`, AN, { ...gl, docs: [...gl.docs, gl.docs[0].replace(/^doc:[0-9a-f]{64}/, `doc:${'b'.repeat(64)}`)] }, SOIR);
   await refuse(g, 'jeu-partiel');
+  // même jeu douteux que celui qui rend le passage complet rouge : deux grands livres, aucun compte, aucune écriture lue
+  for (const change of [(/** @type {any} */ v) => ({ docs: [v.docs[0], v.docs[0]] }), () => ({ totaux: {} }), (/** @type {any} */ v) => ({ ecritures: { ...v.ecritures, lues: 0 } })]) {
+    const x = await apresComplet(E), v = /** @type {any} */ (await x.faits.jeuActif(`gl-${e}`, AN)).valeur;
+    await x.poser(`gl-${e}`, AN, { ...v, ...change(v) }, SOIR); await refuse(x, 'grand-livre-douteux');
+  }
+  await refuse(await apresComplet(E, { [`releves-${e}`]: { regles_jeu: 'anciennes règles' } }), 'comptes-changes');
   // inventaire en erreur : le classement n'est pas refait
   await refuse(b, 'inventaire-en-erreur', { inventaire: async () => ({ ok: false, erreurs: ['x'] }) });
+});
+
+test('chaque jeu lu par les vrais calculs est contrôlé au départ : liste comparée aux lectures, pas à elle-même', async () => {
+  for (const E of SOCIETES) {
+    const e = E.toLowerCase(), b = await apresComplet(E); /** @type {Set<string>} */ const lus = new Set();
+    const espion = { ...b.options.faits, jeuActif: (/** @type {string} */ nom, /** @type {number} */ an) => { lus.add(`${nom} ${an}`); return b.faits.jeuActif(nom, an); } };
+    const d = { faits: espion, base: async () => [], maintenant: SOIR };
+    assert.ok((await preparerSociete({ an: AN, entite: E, code: CODE }, { ...b.options, faits: espion })).ok, E);
+    for (const f of [rangerOuvertureEntite, rangerJournalEntite, rangerFormeFec, rangerLiasseEntite]) await f(AN, E, d).catch(() => null);
+    for (const x of [`classement-${e}`, `releves-${e}`, `gl-${e}`, `liasse-${e}`, `journal-${e}`]) assert.ok(lus.has(`${x} ${AN}`), `${x} : lecture vue`);
+    const attendus = new Set(jeuxAttendus(E, AN).map((x) => `${x.nom} ${x.an}`)), regle = JOURNAL.pieces[E] || {};
+    const produits = [`classement-${e}`, `inventaire-${e}`, `journal-${e}`, `journal-banque-${e}`, `fec-forme-${e}`, `liasse-appli-${e}`, `ouverture-${e}`]; // refaits par ce passage
+    const presenceSeule = `fec-${e} ${AN}`; // l'ouverture regarde s'il est rangé, jamais son contenu
+    const libres = [...lus].filter((x) => !attendus.has(x) && x !== presenceSeule && !produits.some((p) => x.startsWith(p + ' ')) && !(/^(dat|fac|not|sci|jur|liasse)-/.test(x) && !regle[x.split('-')[0]]));
+    assert.deepEqual(libres, [], `${E} : lu sans être contrôlé`);
+  }
 });
 
 const OUV = { ok: true, code: 'grand-livre-absent' };
@@ -170,6 +196,9 @@ test('robot : lancements refusés en clair', () => {
   const d = { annees: { jugees: [2029], limite: '05-31' }, jour: '2030-01-10' }, o = { an: 2029, entite: SANS_INV, charger: 'non', date: '' };
   assert.equal(refusDeLancer(o, d), null);
   for (const [plus, mot] of /** @type {[any, RegExp][]} */ ([[{ entite: '' }, /société obligatoire/], [{ entite: 'LMNP' }, /Classement/], [{ entite: 'INCONNUE' }, /sans journal réglé/], [{ charger: 'oui' }, /charger/], [{ date: '2030-02-01' }, /jour simulé/], [{ an: 2030 }, /pas encore à juger/], [{ an: NaN }, /année illisible/]])) assert.match(String(refusDeLancer({ ...o, ...plus }, d)), mot);
+  // le refus est bien branché : le robot lancé pour de vrai s'arrête rouge, sans rien appeler
+  const r = spawnSync(process.execPath, ['compta/preuves/societe-base.mjs', `--an=${AN}`, '--entite=LMNP'], { cwd: new URL('../', import.meta.url).pathname, encoding: 'utf8', env: { ...process.env, MONQG_URL: '', ACTIONS_ID_TOKEN_REQUEST_URL: '' } });
+  assert.equal(r.status, 1); assert.match(r.stdout, /^::error::passage depuis la base refusé : société obligatoire/);
 });
 
 test('accès et réglages : robot « Journal de banque » seul, avant la demande de jeton OneDrive, empreinte différente refusée, étapes OneDrive sautées', async () => {

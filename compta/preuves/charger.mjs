@@ -38,8 +38,8 @@ async function jeton(/** @type {AbortSignal | undefined} */ signal) {
 }
 /** lot onedrive-direct : fichiers pris sur OneDrive pendant ce passage, bilan (nombres seulement) écrit à la fin */
 /** @type {ReturnType<typeof nouveauCompte> | null} */ let fichiers = null;
-/** @param {string} q @param {any} [corps] */
-export async function appli(q, corps) {
+/** @param {string} q @param {any} [corps] @param {boolean} [seul] true = l'appelant redemande lui-même, jamais deux relances l'une dans l'autre */
+export async function appli(q, corps, seul = false) {
   // retour en arrière : VOIE_FICHIERS=appli (variable du dépôt) = contenu servi par l'appli, comme avant
   if (!corps && opDirecte(q) && process.env.VOIE_FICHIERS !== 'appli') {
     if (!fichiers) { const c = fichiers = nouveauCompte(); process.once('exit', () => console.log(bilanFichiers(c))); }
@@ -49,7 +49,7 @@ export async function appli(q, corps) {
   const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|scansrobot|cacherobot|fecfaits|plateformefaits|paypalfaits|gerantfaits|relevefaits|documentsfaits|archive|ouverturelmnp|formefec|ouvertureentite|recalculbase|facturesbase|taxefaits|avisfaits|journallmnp)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14) ; cacherobot : lecture ou rangement de la mémoire du robot, rejouable ; scansrobot : idem
   for (let essai = 1; ; essai++) {
     try { return await appliUneFois(q, corps); } catch (e) {
-      if (!relancable || essai >= 3) throw e;
+      if (seul === true || !relancable || essai >= 3) throw e;
       await new Promise((ok) => setTimeout(ok, essai * 3000));
     }
   }
