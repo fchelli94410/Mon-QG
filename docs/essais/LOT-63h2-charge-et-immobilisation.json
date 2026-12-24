@@ -1,0 +1,116 @@
+{
+  "lot": "63h2-charge-et-immobilisation",
+  "code": "15105d95bedbd4eb8cb8e57957b75980ed1446a4",
+  "cas": [
+    {
+      "cas": "Vrai cas : un appareil inscrit en immobilisation, et aussi en charge dans le compte rendu du gérant (écriture à plusieurs lignes)",
+      "conforme": true,
+      "resultat": "Vraies lignes du cabinet, hors dépôt : admise, « à prouver » faute de pièce ; données inventées : admise, chiffres identiques"
+    },
+    {
+      "cas": "Même vrai cas, l'appli tient l'immobilisation : c'est la charge qui est en trop",
+      "conforme": true,
+      "resultat": "Vraies lignes, hors dépôt : admise, la charge et le 108 de l'autre écriture cités"
+    },
+    {
+      "cas": "Vrai cas : trois immobilisations, et une seule charge groupée du même total dans le compte rendu du gérant",
+      "conforme": true,
+      "resultat": "Vraies lignes, hors dépôt : admise dans les deux sens ; données inventées : idem"
+    },
+    {
+      "cas": "Cinq vrais cas : facture en charge, et de nouveau en charge à l'intérieur d'une ligne groupée plus grande",
+      "conforme": true,
+      "resultat": "Vraies lignes, hors dépôt : les cinq refusés par le nouveau type et par « double »"
+    },
+    {
+      "cas": "Vrai doublon : deux fois la même charge",
+      "conforme": true,
+      "resultat": "Vraies lignes, hors dépôt : admis par « double », refusé par le nouveau type"
+    },
+    {
+      "cas": "Charge et immobilisation du même achat dans le journal de l'appli seule",
+      "conforme": true,
+      "resultat": "Données inventées : lignes de l'appli citées ou jumelles, refusées avec leur raison"
+    },
+    {
+      "cas": "Cause validée, puis l'appli inscrit elle aussi l'achat en charge et en immobilisation",
+      "conforme": true,
+      "resultat": "Données inventées : à revoir, « charge et immobilisation dans l'appli » ; un autre achat du même montant inscrit des deux côtés ne la déclenche pas"
+    },
+    {
+      "cas": "Le cabinet passe l'achat en charge puis le reclasse en immobilisation par une écriture d'opérations diverses",
+      "conforme": true,
+      "resultat": "Données inventées : jumelle annulée, ou contrepartie apparue si c'est la ligne citée, l'opération diverse directe comprise"
+    },
+    {
+      "cas": "Achat charge et immobilisation chez le cabinet, proposé « double »",
+      "conforme": true,
+      "resultat": "Vraies lignes et données inventées : refusé, même raison qu'avant"
+    },
+    {
+      "cas": "Un centime d'écart entre les deux inscriptions ; trois immobilisations dont une oubliée",
+      "conforme": true,
+      "resultat": "Données inventées : refusé, totaux différents, dans les deux cas"
+    },
+    {
+      "cas": "Deux charges contre deux immobilisations du même total",
+      "conforme": true,
+      "resultat": "Données inventées : refusé, une ligne contre une ou plusieurs"
+    },
+    {
+      "cas": "Une même immobilisation donnée comme jumelle de deux charges différentes",
+      "conforme": true,
+      "resultat": "Données inventées : les deux causes refusées, leurs lignes restent sans cause"
+    },
+    {
+      "cas": "Deux causes croisées : la charge citée avec l'immobilisation pour jumelle, et l'inverse",
+      "conforme": true,
+      "resultat": "Données inventées : les deux causes refusées, les deux inscriptions restent visibles"
+    },
+    {
+      "cas": "Jumelle inconnue, absente, citée deux fois, égale à une ligne citée, au 108, au crédit (avoir), en amortissement (28) ou en 68",
+      "conforme": true,
+      "resultat": "Données inventées : chaque forme refusée avec sa raison, sans exception"
+    },
+    {
+      "cas": "Ligne 108 prise dans une écriture étrangère, ou au débit",
+      "conforme": true,
+      "resultat": "Données inventées : 108 étranger refusé, 108 au débit refusé"
+    },
+    {
+      "cas": "Deux achats du même montant à plusieurs mois d'écart ; à la limite exacte du délai",
+      "conforme": true,
+      "resultat": "Données inventées : 45 jours admis, 46 refusés, avant et après"
+    },
+    {
+      "cas": "Champ jumelles posé sur un autre type de cause, ou d'une autre forme qu'une liste",
+      "conforme": true,
+      "resultat": "Données inventées : refusé dans la comparaison ; proposition illisible, comptée"
+    },
+    {
+      "cas": "Cause validée, puis la jumelle change, disparaît ou est annulée par le cabinet",
+      "conforme": true,
+      "resultat": "Données inventées : ligne changée, ligne absente ou jumelle annulée : la cause entière est à revoir"
+    },
+    {
+      "cas": "Cause validée, puis l'appli inscrit la ligne citée (elle n'est plus en trop)",
+      "conforme": true,
+      "resultat": "Données inventées : à revoir, « contrepartie apparue »"
+    },
+    {
+      "cas": "Deux propositions qui partagent une jumelle, ou dont l'une cite la jumelle de l'autre",
+      "conforme": true,
+      "resultat": "Données inventées : 409 ligne-deja-citee pour les quatre ordres essayés, rien d'écrit"
+    },
+    {
+      "cas": "Causes déjà validées avant ce lot, sans le champ",
+      "conforme": true,
+      "resultat": "Données inventées : les essais de 63h passent sans changement ; sortie sans champ de plus"
+    },
+    {
+      "cas": "Chiffres avant et après une cause admise",
+      "conforme": true,
+      "resultat": "Données inventées : écart de chaque compte et résultats identiques avant et après"
+    }
+  ]
+}

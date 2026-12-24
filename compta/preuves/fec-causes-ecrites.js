@@ -9,7 +9,7 @@ import { dateOk, lireLigneFec } from './ligne-fec.js';
 
 export const VERSION_PROPOSEES = 'fec-causes-proposees-1', VERSION_ECRITES = 'fec-causes-ecrites-1', LOT_MAX = 60;
 /** ce qu'une personne peut trancher ; les autres types de comparerFec se calculent */
-const TYPES = ['oubli', 'double', 'mauvaise-annee', 'charge-ou-immobilisation', 'classement'];
+const TYPES = ['oubli', 'double', 'mauvaise-annee', 'charge-ou-immobilisation', 'charge-et-immobilisation', 'classement'];
 /** « calcul| » est réservé aux causes calculées */
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/, CLE = /^(appli|cabinet):./;
 /** comptes d'attente : le compte final est inconnu, un manque de l'appli ne s'explique pas */
@@ -27,8 +27,12 @@ const uniques = (/** @type {any[]} */ l) => new Set(l).size === l.length;
 const montantsOk = (/** @type {any} */ l) => [l.debit, l.credit].every((m) => Number.isSafeInteger(m) && m >= 0) && (l.debit === 0) !== (l.credit === 0);
 const ligneLisible = (/** @type {any} */ l) => objet(l) && typeof l.cle === 'string' && CLE.test(l.cle) && typeof l.compte === 'string' && /^\d{3,}$/.test(l.compte) && dateOk(l.date) && montantsOk(l)
   && !(l.cle.startsWith('appli:') && ATTENTE.test(l.compte));
+/** lignes du cabinet qui portent l'autre inscription du même achat : pour ce seul type @param {any} c */
+const jumellesLisibles = (c) => (c.type !== 'charge-et-immobilisation' ? c.jumelles === undefined : Array.isArray(c.jumelles) && c.jumelles.length > 0 && c.jumelles.every((/** @type {any} */ l) => ligneLisible(l) && l.cle.startsWith('cabinet:')) && uniques([...c.lignes, ...c.jumelles].map((/** @type {any} */ l) => l.cle)));
+/** lignes citées et jumelles @param {any} c @returns {any[]} */
+const nommees = (c) => [...c.lignes, ...(c.jumelles || [])];
 const causeLisible = (/** @type {any} */ c) => objet(c) && idLisible(c.id) && TYPES.includes(c.type) && motifEcrit(c.motif) && [c.piece, c.bien].every((x) => x === null || texte(x))
-  && Array.isArray(c.lignes) && c.lignes.length > 0 && c.lignes.every(ligneLisible) && uniques(c.lignes.map((/** @type {any} */ l) => l.cle));
+  && Array.isArray(c.lignes) && c.lignes.length > 0 && c.lignes.every(ligneLisible) && uniques(c.lignes.map((/** @type {any} */ l) => l.cle)) && jumellesLisibles(c);
 /** toute la proposition compte : un mot changé demande un nouveau regard @param {any} c */
 export const empreinteCause = (c) => sha256(trie(c));
 
@@ -91,9 +95,9 @@ export function appliquerCauses({ demande, proposees, ecrites, an, le }) {
     if (cause && empreinteCause(cause) !== empreinte) return non('proposition-changee');
     if (cause ? avant && avant.empreinte === empreinte : !avant) continue;
     if (trie(etat(avant)) !== trie(vu)) return non('choix-change');
-    const { [id]: _avant, ...autres } = causes, citees = new Set(Object.values(autres).flatMap((c) => c.cause.lignes.map((/** @type {any} */ l) => l.cle)));
+    const { [id]: _avant, ...autres } = causes, citees = new Set(Object.values(autres).flatMap((c) => nommees(c.cause).map((/** @type {any} */ l) => l.cle)));
     // comparerFec refuserait les deux causes
-    if (cause && cause.lignes.some((/** @type {any} */ l) => citees.has(l.cle))) return non('ligne-deja-citee');
+    if (cause && nommees(cause).some((/** @type {any} */ l) => citees.has(l.cle))) return non('ligne-deja-citee');
     const apres = cause ? { empreinte, le, auteur: 'utilisateur', cause } : null;
     causes = apres ? { ...autres, [id]: apres } : autres; entrees.push({ le, id, avant, apres });
   }
@@ -140,12 +144,15 @@ function compteur(lignes) {
     // en bilan ou en résultat, toute ligne inverse annule ; ailleurs, seulement celle d'une écriture contre-passée en entier (sinon c'est un paiement)
     if (GESTION.test(l.compte) || passees.has(l.ecriture)) plus(annule, k(cote, l.compte, l.credit, l.debit));
   }
-  return { comptesCabinet, enTrop: (/** @type {string} */ cote, /** @type {string} */ compte, /** @type {number} */ d, /** @type {number} */ c) => (n.get(k(cote, compte, d, c)) || 0) - (annule.get(k(cote, compte, d, c)) || 0) - (n.get(k(cote === 'appli' ? 'cabinet' : 'appli', compte, d, c)) || 0) };
+  const reste = (/** @type {string} */ cote, /** @type {string} */ compte, /** @type {number} */ d, /** @type {number} */ c) => (n.get(k(cote, compte, d, c)) || 0) - (annule.get(k(cote, compte, d, c)) || 0);
+  return { comptesCabinet, reste, enTrop: (/** @type {string} */ cote, /** @type {string} */ compte, /** @type {number} */ d, /** @type {number} */ c) => reste(cote, compte, d, c) - (n.get(k(cote === 'appli' ? 'cabinet' : 'appli', compte, d, c)) || 0) };
 }
 
 /**
  * Causes validées à donner à comparerFec(), sur les lignes du moment. Une cause est entière ou rien : une ligne absente, changée, ou qui n'est
  * plus en trop de son côté (contrepartie apparue, écriture contre-passée, achat « oublié » inscrit dans un autre compte) = à revoir.
+ * Charge et immobilisation : une jumelle annulée ne laisse qu'une inscription, et les deux inscriptions dans l'appli (mêmes comptes) sont son erreur : à revoir.
+ * Cette erreur n'est dite que si la ligne citée n'est plus en trop : un autre achat du même montant, seul chez le cabinet, la cacherait.
  * Limite : une contre-passation ou un achat inscrits en plusieurs lignes, ou dans une ligne groupée, ne se voient pas ici.
  * @param {any} ecrites @param {number} an @param {ReturnType<typeof lignesActuelles>} actuelles
  * @returns {{ ok: boolean, code: string | null, causes: any[], a_revoir: { id: string, raison: string }[] }}
@@ -154,10 +161,10 @@ export function causesPourComparaison(ecrites, an, actuelles) {
   const e = lireEcrites(ecrites, an), non = (/** @type {string} */ code) => ({ ok: false, code, causes: [], a_revoir: [] });
   if (!e.ok) return non('ecrites-illisibles');
   if (!actuelles.ok) return non(actuelles.code);
-  const { lignes } = actuelles, { enTrop, comptesCabinet } = compteur(lignes), cote = (/** @type {any} */ l) => l.cle.split(':', 1)[0];
+  const { lignes } = actuelles, { enTrop, reste, comptesCabinet } = compteur(lignes), cote = (/** @type {any} */ l) => l.cle.split(':', 1)[0];
   const cleTrop = (/** @type {any} */ l) => trie([cote(l), l.compte, l.debit, l.credit]), comparees = (/** @type {any} */ c) => c.lignes.filter((/** @type {any} */ l) => !EXPLOITANT.test(l.compte));
   const lues = Object.values(e.causes).map(({ cause }) => {
-    const vues = cause.lignes.map((/** @type {any} */ l) => [l, lignes.get(l.cle)]);
+    const vues = nommees(cause).map((/** @type {any} */ l) => [l, lignes.get(l.cle)]);
     const raison = vues.some(([, v]) => !v) ? 'ligne absente' : vues.some(([l, v]) => l.compte !== v.compte || l.date !== v.date || l.debit !== v.debit || l.credit !== v.credit) ? 'ligne changée' : null;
     return { cause, raison };
   });
@@ -165,7 +172,12 @@ export function causesPourComparaison(ecrites, an, actuelles) {
   for (const { cause } of lues.filter((x) => !x.raison)) for (const l of comparees(cause)) citees.set(cleTrop(l), (citees.get(cleTrop(l)) || 0) + 1);
   const ailleurs = (/** @type {any} */ l) => GESTION.test(l.compte) && [...comptesCabinet].some((c) => c !== l.compte && AILLEURS.test(c) && enTrop('cabinet', c, l.debit, l.credit) > 0);
   const apparue = (/** @type {any} */ c) => comparees(c).some((/** @type {any} */ l) => enTrop(cote(l), l.compte, l.debit, l.credit) < (citees.get(cleTrop(l)) || 0) || (c.type === 'oubli' && ailleurs(l)));
-  const triees = lues.map((x) => ({ ...x, raison: x.raison || (apparue(x.cause) ? 'contrepartie apparue' : null) }));
+  /** @type {Map<string, number>} */ const parJumelle = new Map();
+  for (const { cause } of lues.filter((x) => !x.raison)) for (const l of cause.jumelles || []) parJumelle.set(cleTrop(l), (parJumelle.get(cleTrop(l)) || 0) + 1);
+  const annulee = (/** @type {any} */ c) => (c.jumelles || []).some((/** @type {any} */ l) => reste('cabinet', l.compte, l.debit, l.credit) < (parJumelle.get(cleTrop(l)) || 0));
+  const chezNous = (/** @type {any} */ c) => !!c.jumelles && [...comparees(c), ...c.jumelles].every((/** @type {any} */ l) => reste('appli', l.compte, l.debit, l.credit) > 0);
+  const motif = (/** @type {any} */ c) => (annulee(c) ? 'jumelle annulée' : !apparue(c) ? null : chezNous(c) ? 'charge et immobilisation dans l’appli' : 'contrepartie apparue');
+  const triees = lues.map((x) => ({ ...x, raison: x.raison || motif(x.cause) }));
   return { ok: true, code: null, a_revoir: triees.flatMap(({ cause, raison }) => (raison ? [{ id: cause.id, raison }] : [])),
-    causes: triees.filter((x) => !x.raison).map(({ cause: c }) => ({ id: c.id, type: c.type, motif: c.motif, piece: c.piece, bien: c.bien, lignes: c.lignes.map((/** @type {any} */ l) => l.cle) })) };
+    causes: triees.filter((x) => !x.raison).map(({ cause: c }) => ({ id: c.id, type: c.type, motif: c.motif, piece: c.piece, bien: c.bien, lignes: c.lignes.map((/** @type {any} */ l) => l.cle), ...(c.jumelles ? { jumelles: c.jumelles.map((/** @type {any} */ l) => l.cle) } : {}) })) };
 }
