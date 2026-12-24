@@ -16,3 +16,8 @@ Lot élargi à la fusion de recette (TVA sur les commissions, ouvertures lues), 
 ## Ajout : essais refaits après la fusion de recette (relu jusqu'à 872fb3befc32cbf89c2b586e237fdc4968d66fba)
 
 Relecteur neuf a674058aa1975f2a4, verdict « pro ». Depuis c9426326229bc77e31ce7f7f688c2b7eb95f93f6, un seul commit propre au lot : il remplace, dans la fiche des essais, la version essayée par celle de la fusion. Aucun code changé. Affirmation contrôlée sur une copie exacte de cette version : 14 essais réussis, 0 échec ; sur les vraies dates, 9 mois reliés, janvier, juillet et décembre à prouver.
+
+## Ajout : deuxième fusion de recette (relu jusqu'à 9602549becd7c0ae9845bcb324205e6d99222780)
+
+Relecteur neuf ac5904469845fea4f, verdict « pro », aucun grave, aucun moyen. Fusion 19a395474b0fe94f906582af037e5c82dd90b10d refaite automatiquement : elle ne diffère que par les deux conflits réglés à la main (version du branchement 21, plan : les deux côtés gardés). Reçus PayPal, conciergerie et abonnements transmis une seule fois et tous dans la signature du calcul. Essais des lots réunis : 102 réussis, 0 échec, 0 sauté ; 9 mois reliés sur les vraies dates.
+Faible gardé : un reçu PayPal du même montant que l'abonnement laisserait celui-ci à prouver (prudent).
