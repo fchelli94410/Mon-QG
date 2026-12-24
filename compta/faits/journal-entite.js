@@ -44,6 +44,8 @@ const moinsMois = (/** @type {string} */ d, /** @type {number} */ n) => { const 
  *   pvSci?: { cle: string, valeur: any }[], entite?: string, maintenant?: Date }} e lot chelsy-qp-ag : faits « pv-sci » lus par clé exacte, entité, date de calcul
  */
 const FICHE_IA = 'fiche de la pièce remplie par IA (montant, date, exercice) : non relue par un lecteur par programme';
+// lot FCI-71i : date de pièce posée seulement si elle est une vraie date du calendrier (AAAA-MM-JJ)
+const vraieDate = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
 
 /**
  * Lot FCI-B3-78a-2b-1 (plan /mnt/project-files/refaire-zero/fci/plan-B3-78a2b.md v3-v4 ; PCG 221-1 → 213-8, frais en charges sur option ;
@@ -160,7 +162,7 @@ export function journalEntite(e) {
   // courus du DAT au 31/12 : montant imprimé par la banque (jeu dat-<e>)
   if (C.courus_dat) {
     const c = e.dat && e.dat.courus;
-    if (c && c.au === `${an}-12-31`) od.push({ journal: 'OD', date: `${an}-12-31`, piece: 'DAT-COURUS', lib: 'Intérêts courus du DAT (imprimés)', source: 'courus-dat', statut: 'prouve', lignes: [{ compte: C.courus_dat, debit: c.montant, credit: 0 }, { compte: C.produit_interets, debit: 0, credit: c.montant }] });
+    if (c && c.au === `${an}-12-31`) od.push({ journal: 'OD', date: `${an}-12-31`, piece: 'DAT-COURUS', lib: 'Intérêts courus du DAT (imprimés)', pieceDate: c.au, source: 'courus-dat', statut: 'prouve', lignes: [{ compte: C.courus_dat, debit: c.montant, credit: 0 }, { compte: C.produit_interets, debit: 0, credit: c.montant }] });
     else statuts.push({ quoi: 'intérêts courus du DAT', statut: 'a-prouver', raison: 'courus au 31/12 non imprimés sur un relevé rangé', comptes: [C.courus_dat, C.produit_interets] });
   }
   // lot C2-2c5 : intérêts courus non échus au 31/12 IMPRIMÉS sur le relevé annuel contrôlé du compte rémunéré (entrée de documents
@@ -168,7 +170,7 @@ export function journalEntite(e) {
   // est déduite de la ligne d'intérêts de N+1 (ci-dessous, « à prouver »)
   const ep = e.epargne || null;
   const icneLu = !!(C.interets_suivants && C.interets_suivants.annuel && ep && ep.doc && Number.isInteger(ep.icne) && ep.icne >= 0 && ep.icneAu === `${an}-12-31`);
-  if (icneLu && ep && ep.icne > 0) od.push({ journal: 'OD', date: `${an}-12-31`, piece: 'EPARGNE-ICNE', lib: 'Intérêts courus du compte rémunéré (imprimés sur le relevé annuel)', source: 'courus-n1-epargne', statut: 'prouve', lignes: [{ compte: C.courus_compte, debit: ep.icne, credit: 0 }, { compte: C.produit_interets, debit: 0, credit: ep.icne }] });
+  if (icneLu && ep && ep.icne > 0) od.push({ journal: 'OD', date: `${an}-12-31`, piece: 'EPARGNE-ICNE', lib: 'Intérêts courus du compte rémunéré (imprimés sur le relevé annuel)', pieceDate: ep.icneAu, source: 'courus-n1-epargne', statut: 'prouve', lignes: [{ compte: C.courus_compte, debit: ep.icne, credit: 0 }, { compte: C.produit_interets, debit: 0, credit: ep.icne }] });
   // intérêts payés en N+1 pour une période imprimée (« trimestre » + date de valeur imprimée en tête du libellé)
   if (C.interets_suivants && !icneLu) {
     const R = new RegExp(C.interets_suivants.libelle, 'i');
@@ -239,7 +241,16 @@ export function journalEntite(e) {
     }
     // les fiches des pièces sont remplies par une IA (montant, exercice, fournisseur) : écritures passées, « à prouver » tant
     // qu'un lecteur par programme ne les a pas relus
-    od.push(...(parProgramme ? r.od : r.od.map((x) => ({ ...x, statut: 'a-prouver', raison: FICHE_IA }))));
+    // lot FCI-71i : date de pièce = date de la facture lue par programme (jeu « fac-<e> »), rangée par source exacte à la création ;
+    // facture non parvenue (écrite au 31/12) : date de sa facture de N+1 ; 408 soldé : date de la plus récente facture (od-fin.js › regles408) ;
+    // fiches remplies par IA : aucune date ; un identifiant de facture porté deux fois : aucune date (jamais une date au hasard)
+    /** @type {Map<string, string>} */ const datesFac = new Map();
+    if (parProgramme) {
+      const n = new Map(); for (const f of factures) n.set(f.id, (n.get(f.id) || 0) + 1);
+      for (const f of factures) if (n.get(f.id) === 1 && vraieDate(f.date)) datesFac.set(`fnp-${f.id}`, f.date);
+      for (const x of r.od) if (String(x.source).startsWith('408-') && vraieDate(x.date)) datesFac.set(String(x.source), x.date);
+    }
+    od.push(...(parProgramme ? r.od.map((x) => (datesFac.has(String(x.source)) ? { ...x, pieceDate: datesFac.get(String(x.source)) } : x)) : r.od.map((x) => ({ ...x, statut: 'a-prouver', raison: FICHE_IA }))));
     for (const s of r.statuts) statuts.push({ quoi: `408 ${s.cle}`, statut: parProgramme ? s.statut : 'a-prouver', raison: s.statut === 'prouve' && !parProgramme ? FICHE_IA : s.raison, cas: s.cas, comptes: [C.fnp.compte, C.fnp.charge, C.fnp.fournisseur] });
   }
   // don : fiche du reçu lu ; paiement de banque (même montant) en N ou N+1
@@ -260,7 +271,8 @@ export function journalEntite(e) {
     // lot chelsy-qp-ag : option rattachement « decision-ag » (PV de l'AG de la SCI lu, fait « pv-sci ») ; statut d'une SCI = comptes de son sens
     const r = quotesPartsLues({ an, comptes: { produit: C.sci.produit, charge: C.sci.charge }, sci: C.sci.liste.map((/** @type {any} */ s) => ({ id: s.id, compte_courant: s.compte_courant, siren: s.siren, statuts: s.statuts, pv: s.pv })), jeu: e.sci || null,
       rattachement: C.sci.rattachement || null, pvSci: e.pvSci || [], entite: String(e.entite || ''), fecN1: fecSur ? e.fec : null, ...(fecSur || !e.fec.length ? {} : { fecEcarte: 'FEC N-1 différent de l\'ouverture rangée : doublon non exclu' }), alternatives: cfg.alternatives || {}, raisonCompte: cfg.comptes_a_prouver || {}, maintenant: e.maintenant || new Date() });
-    od.push(...r.od);
+    // lot FCI-71i : date de pièce = date de décision du PV de l'AG (lu à deux, citation contrôlée sur le texte du PDF), date de l'écriture
+    od.push(...r.od.map((x) => (/^qp-/.test(String(x.source)) && vraieDate(x.date) ? { ...x, pieceDate: x.date } : x)));
     for (const s of r.statuts) statuts.push({ quoi: `quote-part SCI ${s.sci}`, statut: s.statut, raison: s.raison, comptes: s.comptes });
   }
   // notaire (lot Chelsy-37e) : lignes de banque de la règle reliées au relevé de compte du notaire lu (jeu « not-<e> »)
@@ -298,7 +310,9 @@ export function journalEntite(e) {
     for (const o of ouv) solde[o.compte] = (solde[o.compte] || 0) + o.debit - o.credit;
     const lu = affectationN1({ an, cfg: C.affectation, jur: e.jur || null, ouverture: solde });
     const r = lue ? affectationSurOuverture(lu, e.jur && e.jur.pv_affectation) : lu;
-    od.push(...r.od); statuts.push(r.statut);
+    // lot FCI-71i : date de pièce = date de l'AG lue par programme sur le PV (jeu « jur-<e> »)
+    const dateAg = e.jur && e.jur.pv_affectation && vraieDate(e.jur.pv_affectation.date_ag) ? e.jur.pv_affectation.date_ag : null;
+    od.push(...r.od.map((x) => (x.source === 'affectation-n1' && dateAg && x.date === dateAg ? { ...x, pieceDate: dateAg } : x))); statuts.push(r.statut);
     // lot FCI-B3-AFF2 : la pièce d'affectation du cabinet n'est qu'une comparaison : sans statut si ses jambes (compte, débit, crédit)
     // sont exactement celles de l'écriture de l'appli prouvée par le PV ; sinon « à prouver » avec la raison (jamais d'écriture du cabinet)
     const cle = (/** @type {any} */ l) => `${l.compte}|${l.debit}|${l.credit}`;
@@ -549,13 +563,13 @@ function fraisNotaire(N, rel, toutes, recus, prises, fecN1, an, od, statuts, com
     /** @type {any[]} */ const l = [{ compte: String(N.correction), debit: sAnt, credit: 0, preuve: preuve(ant), statut: 'prouve', raison: 'frais imputés avant l\'exercice, absents du FEC N-1 (vu par compte du notaire, libellé et montants exacts ; un frais passé en 401/408 ou par fraction n\'y serait pas vu ; nature non contrôlée, montant borné par le solde imprimé)' }];
     if (sTiers) l.push({ compte: String(N.compte_associe), debit: 0, credit: sTiers, preuve: preuve(tiers), statut: 'a-prouver', raison: 'versement au notaire par un tiers pour le compte de l\'entité : banque du tiers non lue' });
     if (sAnt - sTiers) l.push({ compte: String(N.compte), debit: 0, credit: sAnt - sTiers, statut: 'prouve' });
-    od.push({ journal: 'OD', date: dernier.date, piece: 'NOTAIRE-CORR', lib: `Correction d'erreur : frais du notaire imputés avant ${an}`, source: 'notaire-correction', statut: 'prouve', lignes: l });
+    od.push({ journal: 'OD', date: dernier.date, piece: 'NOTAIRE-CORR', lib: `Correction d'erreur : frais du notaire imputés avant ${an}`, pieceDate: dernier.date, source: 'notaire-correction', statut: 'prouve', lignes: l });
   }
   const ecrire = (/** @type {any[]} */ l, /** @type {string} */ piece, /** @type {string} */ source, /** @type {string} */ lib) => {
     if (!l.length) return;
     /** @type {Record<string, any[]>} */ const g = {};
     for (const x of l) (g[x.compte] ||= []).push(x);
-    od.push({ journal: 'OD', date: dernier.date, piece, lib, source, statut: 'prouve',
+    od.push({ journal: 'OD', date: dernier.date, pieceDate: dernier.date, piece, lib, source, statut: 'prouve',
       lignes: [...Object.keys(g).sort().map((c) => ({ compte: c, debit: somme(g[c], 'debit'), credit: 0, preuve: preuve(g[c]), statut: 'prouve', raison: LIMITE })), { compte: String(N.compte), debit: 0, credit: somme(l, 'debit'), statut: 'prouve' }] });
   };
   ecrire(courants, 'NOTAIRE-FRAIS', 'notaire-frais', 'Frais du notaire de l\'exercice');
@@ -688,7 +702,7 @@ function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lig
         // convention écrite : cumul arrondi au centime (moitié vers le haut), aucune source officielle propre au prorata d'un acompte
         const m = Math.floor((cumul * f.tva) / f.ttc + 0.5) - vire;
         vire += m;
-        if (m > 0) od.push({ journal: V.journal_tva, date: l.date, piece: f.numero, lib: `TVA exigible à l'encaissement, facture ${f.numero}`, source: `tva-enc-${f.numero}-${l.id}`, statut: 'prouve',
+        if (m > 0) od.push({ journal: V.journal_tva, date: l.date, ...(vraieDate(f.date) ? { pieceDate: f.date } : {}), piece: f.numero, lib: `TVA exigible à l'encaissement, facture ${f.numero}`, source: `tva-enc-${f.numero}-${l.id}`, statut: 'prouve',
           lignes: [{ compte: String(V.tva_attente), debit: m, credit: 0, statut: 'prouve', preuve: `${f.cle} ${l.id} ; prorata cumulé arrondi au centime` }, { compte: String(V.tva_collectee), debit: 0, credit: m, statut: 'prouve', preuve: `${f.cle} ${l.id} ; prorata cumulé arrondi au centime` }] });
       }
       if (total < f.ttc) tvaS(`TVA collectée : facture ${f.numero} non soldée par des lignes reliées (reste dû ${f.ttc - total} centimes) : créance au 31/12 ou paiement non relié, à prouver`);
