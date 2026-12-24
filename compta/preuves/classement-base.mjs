@@ -43,7 +43,9 @@ export async function passageDepuisLaBase(an, d = {}) {
   const rf = await appel(`op=facturesbase&an=${an}`, {}).catch(() => ({ ok: false }));
   if (!rf.ok) bloquants++;
   for (const x of rf.sources || [{ source: 'factures', code: 'lecture-ratee' }]) dire(`${rf.ok ? '' : 'ÉCART '}factures relues depuis la base : ${x.source} ${x.code}${x.factures ? `, ${x.factures} facture(s)` : ''}${x.ecartees ? `, ${x.ecartees} sans texte sûr` : ''}`);
-  const mt = messageTaxeTva(await appel(`op=taxefaits&base=1&an=${an}`, {}).catch((/** @type {any} */ e) => ({ ok: false, erreur: e.message })), sansChiffre);
+  const rt = await appel(`op=taxefaits&base=1&an=${an}`, {}).catch((/** @type {any} */ e) => ({ ok: false, erreur: e.message })), mt = messageTaxeTva(rt, sansChiffre);
+  // taxe pas rangée = elle peut viser l'ancien jeu de factures : un journal refait maintenant perdrait des écritures ; celui en place reste
+  if (!rt || !rt.ok) { dire(mt.texte); dire('journal LMNP : pas refait, celui en place reste'); return bloquants + 1; }
   if (mt.ecart) bloquants++;
   dire(mt.texte);
   const ml = messageJournalLmnp(await appel(`op=journallmnp&an=${an}`, {}).catch(() => ({ ok: false, code: 'lecture-ratee' })));

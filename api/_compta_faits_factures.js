@@ -107,7 +107,8 @@ const fondDuJeu = (v) => {
  * Lot booking-relecture-2 : un jeu rangé par une ancienne version DÉCLARÉE du lecteur (mêmes montants, versionsMemesMontants) est relu
  * par la version courante depuis les textes gardés en base (texte-piece:<sha>), sans OneDrive ; op « facturesbase » du robot
  * « Classement ». Tout ou rien : au moindre texte manquant ou à la moindre différence avec l'ancien jeu, rien n'est écrit et
- * l'ancien jeu reste actif. Réponse en codes et en nombres seulement (journal public).
+ * l'ancien jeu reste actif. Course résiduelle : un autre robot qui range un jeu entre la dernière lecture et l'écriture ; les deux jeux
+ * ont alors été contrôlés, le dernier rangé sert, l'autre reste en base. Réponse en codes et en nombres seulement (journal public).
  * @param {number} an @param {{ faits?: ReturnType<typeof creerFaits>, depot?: any, sources?: any[], maintenant?: Date }} [d]
  * @returns {Promise<{ ok: boolean, sources: { source: string, code: string, factures?: number, ecartees?: number }[] }>}
  */

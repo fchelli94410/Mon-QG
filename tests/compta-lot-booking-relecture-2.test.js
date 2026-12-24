@@ -103,14 +103,17 @@ test('OneDrive revenu : le robot habituel reconnaît les factures déjà lues ; 
 
 test('robot : relecture avant la taxe puis le journal ; refusée ou en panne = écart dit, et la suite passe', async () => {
   const bon = { ok: true, lignes: 100, pieces: 1, reliees: 1, sans_lien: 0, sans_regle: 0, exceptions: 0, releves_lus_le: '2025-12-20T10:00:00.000Z', classement: { ecrites: 0, deja: true, lignes: 100, a_prouver: 0, sans_classement: 0 } };
-  const passer = async (/** @type {any} */ rf) => { /** @type {string[]} */ const ops = [], dits = [];
-    const n = await passageDepuisLaBase(AN, { cfg: { regles: [] }, code: 'c', dire: (t) => dits.push(t), appel: async (q) => { ops.push(q.split('&')[0]); if (q === 'op=recalculbase') return bon; if (q.startsWith('op=facturesbase')) { if (!rf) throw new Error('panne'); return rf; } return { ok: true, couples: 1 }; } });
+  const passer = async (/** @type {any} */ rf, /** @type {any} */ taxe = { ok: true, couples: 1 }) => { /** @type {string[]} */ const ops = [], dits = [];
+    const n = await passageDepuisLaBase(AN, { cfg: { regles: [] }, code: 'c', dire: (t) => dits.push(t), appel: async (q) => { ops.push(q.split('&')[0]); if (q === 'op=recalculbase') return bon; if (q.startsWith('op=facturesbase')) { if (!rf) throw new Error('panne'); return rf; } if (q.startsWith('op=taxefaits')) { if (!taxe) throw new Error('panne'); return taxe; } return { ok: true }; } });
     return { n, ops, texte: dits.join('\n') }; };
   const a = await passer({ ok: true, sources: [{ source: ID, code: 'relues', factures: 2 }] }), suite = ['op=recalculbase', 'op=facturesbase', 'op=taxefaits', 'op=journallmnp'];
   assert.deepEqual(a.ops, suite); assert.match(a.texte, /factures relues depuis la base : booking-saint-maurice relues, 2 facture/);
   for (const [rf, dit] of /** @type {[any, RegExp][]} */ ([[{ ok: false, sources: [{ source: ID, code: 'texte-manquant', factures: 2, ecartees: 1 }] }, /ÉCART .*texte-manquant, 2 facture\(s\), 1 sans texte sûr/], [null, /ÉCART .*lecture-ratee/]])) {
     const b = await passer(rf); assert.deepEqual(b.ops, suite); assert.equal(b.n, a.n + 1); assert.match(b.texte, dit);
   }
+  // relecture du lot : factures relues puis taxe pas rangée = la taxe vise l'ancien jeu ; le journal en place reste, rien de perdu
+  for (const t of [null, { ok: false, erreur: 'x' }]) { const c = await passer({ ok: true, sources: [{ source: ID, code: 'relues', factures: 2 }] }, t); assert.deepEqual(c.ops, suite.slice(0, 3)); assert.ok(c.n >= 1); assert.match(c.texte, /journal LMNP : pas refait, celui en place reste/); }
+  const robot = readFileSync(new URL('../compta/preuves/charger.mjs', import.meta.url), 'utf8'); for (const op of ['facturesbase', 'taxefaits']) assert.match(robot, new RegExp(`const relancable = [^\\n]*\\b${op}\\b`));
   const route = readFileSync(new URL('../api/compta.js', import.meta.url), 'utf8'), i = route.indexOf("op === 'facturesbase'");
   assert.ok(i > 0 && i < route.indexOf('jetonServeur('), 'avant la demande de jeton OneDrive');
 });
