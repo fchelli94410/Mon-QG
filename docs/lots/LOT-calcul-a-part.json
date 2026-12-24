@@ -1,13 +1,13 @@
 {
  "lot": "calcul-a-part",
  "auteur": "Claude (fil Contrôler la sécurité des données)",
- "relecteur": "agents indépendants adc36b8b7a4e127fa et a58cd6aa86ca2152e",
+ "relecteur": "agents indépendants adc36b8b7a4e127fa, a58cd6aa86ca2152e et aa7b6bfe3d017d735",
  "verdict": "pro",
  "graves": 0,
  "base": "a19eb6325e10a498030ba81298a4ef3673c6c45d",
- "relu": "b8d5c9547f45a5382201930e9531e1bf959ecd30",
+ "relu": "eeac1cd93562248def039c83cb94b7c8ca19773f",
  "rapport": "docs/lots/LOT-calcul-a-part-relecture.md",
- "rapport_sha256": "f71986d9377633ab2322b894981d72911e7e3a8c681b81d3413083645a83a5d7",
+ "rapport_sha256": "6a993bc05973f2c06f175b61c5eea481518bc6b684f3f53fcd3087d354af53cd",
  "refus": [],
  "regles_comptables": "aucune : aucun calcul ne change, seulement le programme où il tourne et la nouvelle demande quand la réponse se perd",
  "fin": {
