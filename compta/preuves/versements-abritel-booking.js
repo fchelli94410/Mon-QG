@@ -1,0 +1,99 @@
+// Lot A26j-3 (24/12/2026, étape 26) : paiement prouvé des loyers et commissions Abritel et Booking. Fonctions pures, montants en centimes.
+//  - Abritel : les lignes d'un même bien payées le même jour font un seul versement, lignes écartées du journal comprises ; une ligne à prouver
+//    dans le jeu, ou une somme reprise sans séjour connu, laisse toutes les lignes à prouver ;
+//  - Booking : la facture du mois est prouvée par les récapitulatifs de versements du même bien : séjours partis dans le mois, ventes hors taxe
+//    égales au centime, chaque versement payé en entier par un seul crédit de ce bien ; la commission est jugée à part, au centime aussi.
+// Limite : une somme reprise par la plateforme et payée un exercice suivant n'est pas vue (documents de l'exercice seulement).
+// Cas : docs/lancements/LOT-A26j-3.json.
+import { createRequire } from 'node:module';
+import { memeBien } from '../../api/_meme_bien.js';
+import { lignesVersements, versementsDe } from '../faits/taxe-releves.js';
+import { dateLongue } from './pieces.js';
+import { dateOk } from './ligne-fec.js';
+import { creditsDe, jugePaiements, rejetsDe, reglesCredits } from './versements-banque.js';
+
+const req = createRequire(import.meta.url);
+const ABRITEL = req('../../config/intermediaires.json').sources.find((/** @type {any} */ s) => s.id === 'abritel'), BOOKING = req('../../config/taxe-tva.json').taxeSejour.plateformes.booking;
+/** part de la configuration qui décide de ces preuves (son empreinte va dans les sources du journal) */
+export const CONFIG_VERSEMENTS = [ABRITEL.banque, ABRITEL.nuits, BOOKING];
+const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
+/** crédits qui peuvent payer ce bien ; sans bien lu, le crédit compte mais ne prouve rien @param {any[]} credits @param {any} bien */
+const pourBien = (credits, bien) => credits.filter((c) => !c.bien || memeBien(c.bien, bien)).map((c) => ({ ...c, sur: c.sur && !!c.bien }));
+
+/**
+ * Preuve du paiement de chaque ligne du jeu « abritel ».
+ * @param {{ an: number, jeu: { valeur: any }, faits: Map<string, any>, classement: any[], banque: any[], motif: RegExp }} e faits : clé → fait des lignes
+ * @returns {(cle: string) => { raison: string | null, doutes: string[] }} raison = pourquoi le paiement n'est pas prouvé ; doutes = raisons propres à la ligne
+ */
+export function paiementsAbritel({ an, jeu, faits, classement, banque, motif }) {
+  const brutes = jeu.valeur.lignes, credits = creditsDe(classement, reglesCredits('abritel')), rejets = rejetsDe(banque, motif);
+  /** @type {any[]} */ const versements = [];
+  const lignes = brutes.map((/** @type {any} */ l) => {
+    let v = versements.find((x) => x.date === l.date && memeBien(x.bien, l.bien));
+    if (!v) { v = { cle: `${l.bien}|${l.date}`, bien: l.bien, date: l.date, montant: 0, somme: 0, vide: false, illisible: false }; versements.push(v); }
+    if (entier(l.paiement)) { v.montant += l.paiement; v.somme += l.paiement; } else v.illisible = true;
+    const c = (faits.get(l.fait) || {}).champs || {};
+    return { cle: l.fait, code: l.reservation, brut: l.brut, frais: l.frais, paiement: l.paiement, statut: c.statut, arrivee: dateLongue(c.arrivee), depart: dateLongue(c.depart), versement: v, reprise: !(l.paiement > 0) || l.brut < 0 };
+  });
+  const payes = lignes.filter((/** @type {any} */ l) => !l.reprise), codes = new Set(payes.map((/** @type {any} */ l) => l.code).filter(Boolean)), reprises = lignes.filter((/** @type {any} */ l) => l.reprise);
+  const visees = new Set(reprises.map((/** @type {any} */ l) => l.code));
+  // séjour repris fini avant l'exercice : il ne touche aucun loyer de l'exercice
+  const perdue = reprises.some((/** @type {any} */ l) => !codes.has(l.code) && !(l.code && dateOk(l.depart) && l.depart <= `${an}-01-01`));
+  const incomplet = jeu.valeur.a_prouver.length ? 'lignes à prouver dans le jeu : somme de chaque versement non sûre' : null;
+  const par = new Map(versements.map((v) => [v, jugePaiements({ an, tous: versements.filter((x) => memeBien(x.bien, v.bien)), credits: pourBien(credits, v.bien), rejets, delai: ABRITEL.banque.apresJours, avantNonLus: true })]));
+  return (cle) => {
+    const l = lignes.find((/** @type {any} */ x) => x.cle === cle);
+    if (!l) return { raison: 'ligne absente de l\'export lu', doutes: [] };
+    const juge = /** @type {(v: any) => string | null} */ (par.get(l.versement)), doutes = [];
+    if (ABRITEL.nuits.statuts[l.statut] !== 'ok') doutes.push('nature non lue : réservation annulée payée ou statut inconnu');
+    if (!(l.brut > 0) || l.frais < 0 || !(l.depart > l.arrivee)) doutes.push('signe du montant ou dates du séjour inattendus');
+    if (lignes.some((/** @type {any} */ x) => x !== l && x.code === l.code && x.brut === l.brut && x.arrivee === l.arrivee)) doutes.push('même réservation et même montant sur deux lignes');
+    if (!l.reprise && visees.has(l.code)) doutes.push('somme reprise ensuite par la plateforme sur ce séjour');
+    else if (!l.reprise && perdue) doutes.push('somme reprise par la plateforme, séjour visé non lu');
+    return { raison: incomplet || juge(l.versement), doutes };
+  };
+}
+
+/** récapitulatifs Booking, même forme que les autres plateformes : un versement = un identifiant de paiement
+ * @param {any[]} lus @param {any} cfg config/taxe-tva.json › taxeSejour.plateformes.booking @param {any} devise */
+export function versementsBooking(lus, cfg, devise) {
+  /** @type {Map<string, any>} */ const par = new Map();
+  const lignes = lus.map((x) => {
+    const v = par.get(x.versement) || { cle: x.versement, date: x.date, montant: 0, somme: 0, vide: false, illisible: false }; par.set(x.versement, v);
+    if (entier(x.net)) { v.montant += x.net; v.somme += x.net; } else v.illisible = true;
+    if (v.date !== x.date || !x.versement) v.illisible = true;
+    const a = cfg.attendu, doutes = [];
+    if (a.type !== x.type || a.statut !== x.statut || a.statut_paiement !== x.statut_paiement || x.devise !== devise) doutes.push('type, statut, paiement ou devise hors de la liste');
+    if (x.commission > 0 || x.frais > 0 || !(x.depart > x.arrivee)) doutes.push('signe de la commission ou dates du séjour inattendus');
+    if (x.taxe === 0) doutes.push('taxe de séjour imprimée à zéro');
+    const non = !entier(x.taxe) || x.taxe > 0 ? 'taxe de séjour absente, illisible ou positive : loyer non calculable' : lus.filter((y) => y.reference === x.reference).length > 1 ? 'même numéro de réservation sur deux lignes de versement' : null;
+    return { cle: x.cle, code: x.reference, debut: x.arrivee, fin: x.depart, brut: x.montant + x.taxe, frais: -(x.commission + x.frais), net: x.net, date: x.date, versement: v, doutes, non };
+  });
+  return { versements: [...par.values()], lignes };
+}
+
+/**
+ * Preuve du paiement d'une facture Booking du mois.
+ * @param {{ an: number, pieces?: any[] | null, devise: any, classement: any[], banque: any[], motif: RegExp }} e pieces : récapitulatifs du jeu « taxe-tva » de tous les biens, avec leurs faits ; null = non lus
+ * @returns {(f: { bien: any, periode: string, brut: number, frais: number }) => { raison: string | null, commission: string | null, cheval: boolean }}
+ *   raison = pourquoi rien n'est prouvé ; commission = pourquoi la commission et le net ne le sont pas ; cheval = nuits d'un autre exercice
+ */
+export function paiementsBooking({ an, pieces, devise, classement, banque, motif }) {
+  const toutes = (pieces || []).filter((p) => p && p.sorte === 'versements-booking'), rejets = rejetsDe(banque, motif), credits = creditsDe(classement, BOOKING.reglesBanque), debut = `${an}-01-01`;
+  return (f) => {
+    const non = (/** @type {string} */ raison, cheval = false) => ({ raison, commission: null, cheval });
+    const siennes = versementsDe({ pieces: toutes }, f.bien);
+    if (!siennes.length) return non('aucun récapitulatif de versements lu pour ce bien');
+    if (siennes.some((/** @type {any} */ p) => p.illisible || !Array.isArray(p.faits) || !p.faits.length)) return non('récapitulatif de versements illisible ou vide');
+    const lus = lignesVersements(siennes), k = versementsBooking(lus, BOOKING, devise), autres = new Set(lignesVersements(toutes.filter((p) => !memeBien(p.bien, f.bien) && Array.isArray(p.faits))).map((/** @type {any} */ x) => x.reference));
+    if (k.lignes.some((l) => !dateOk(l.debut) || !dateOk(l.fin))) return non('dates d\'un séjour illisibles dans un récapitulatif');
+    const mois = k.lignes.filter((l) => l.fin.slice(0, 7) === f.periode), cheval = mois.some((l) => l.debut < debut && l.fin > debut);
+    if (!mois.length) return non('aucun séjour parti dans le mois sur les récapitulatifs');
+    const doute = mois.flatMap((l) => [l.non, ...l.doutes, l.code ? null : 'séjour sans numéro de réservation', autres.has(l.code) ? 'même réservation sous deux biens' : null, [l.brut, l.frais, l.net].every(entier) && l.brut - l.frais === l.net ? null : 'net imprimé différent de brut moins commission', l.brut > 0 ? null : 'montant du séjour nul ou négatif']).find(Boolean);
+    if (doute) return non(`séjour du mois : ${doute}`, cheval);
+    if (mois.reduce((t, l) => t + l.brut, 0) !== f.brut) return non('ventes de la facture différentes de la somme des séjours partis dans le mois', cheval);
+    const juge = jugePaiements({ an, tous: k.versements, credits: pourBien(credits, f.bien), rejets, delai: BOOKING.delaiBanque, avantNonLus: true }), impaye = mois.map((l) => juge(l.versement)).find(Boolean);
+    if (impaye) return non(impaye, cheval);
+    return { raison: null, commission: mois.reduce((t, l) => t + l.frais, 0) === f.frais ? null : 'commission de la facture différente de celle retenue sur les versements du mois', cheval };
+  };
+}

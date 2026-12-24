@@ -1,0 +1,118 @@
+{
+ "lot": "A77gm",
+ "demande": [
+  "Étape 77, c10 : grand livre de la location meublée produit depuis le journal de l'appli : par compte, ses écritures et le solde après chaque ligne",
+  "Étape 77, c11 : textes officiels cités dans le journal des choix comptables (code de commerce R123-173 à R123-175, CGI art. 53 A et 54, annexe III art. 38 quater)"
+ ],
+ "existant": "compta/faits/journal.js rend écritures et balance, rangées sous base-journal-lmnp:<an> ; aucun grand livre n'en est tiré. api/_lmnp_pieces.js › grandLivre est l'ancien chemin (registre abandonné, lignes non triées, pas de contrôle avec la balance, aucun statut) : laissé tel quel. api/_compta_cases_lmnp.js : règle « à jour » (versions du code, choix de l'utilisateur) reprise. Libellés des comptes : config/plan-comptable-lmnp.json et config/journal-entites.json › lmnp. Lot A77gl arrêté le 24/12 après deux refus sur un seul point (dire si une écriture a une vraie pièce) : ce point sort de ce lot, il revient au journal (étape 77, c5) ; le reste du code, sans remarque grave, est repris",
+ "preuve_de_fin": "Tests verts, relecture indépendante ; essai sur le vrai journal 2025 gardé en base, lecture seule : autant de lignes que de jambes d'écritures, chaque compte égal à la balance au centime, total débit = total crédit ; après mise en ligne et recalcul du journal, même contrôle sur /api/home?op=grand-livre-lmnp&an=2025",
+ "cas_reels": [
+  {
+   "cas": "Journal rangé, à jour : à-nouveaux, banque, écritures de fin d'année, clôture des comptes suivis",
+   "attendu": "un bloc par compte, comptes triés par numéro ; dans un compte, lignes triées par date puis par numéro d'écriture, à-nouveaux d'abord ; solde après chaque ligne ; dernier solde = solde de la balance",
+   "piege": false
+  },
+  {
+   "cas": "Plusieurs écritures le même jour dans des journaux différents ; au 1er janvier, une ouverture de compte suivi dont le code de journal passe avant celui des à-nouveaux",
+   "attendu": "ordre fixe et toujours le même : à-nouveaux, puis code de journal, puis numéro ; l'ordre reçu ne change rien",
+   "piege": true
+  },
+  {
+   "cas": "Une écriture touche deux fois le même compte (partage d'une échéance, deux tiers)",
+   "attendu": "deux lignes, jamais fondues en une seule ; chacune garde son tiers",
+   "piege": true
+  },
+  {
+   "cas": "Compte dont le solde revient à zéro (compte d'attente, virement interne, 512 après clôture)",
+   "attendu": "présent dans le grand livre, avec toutes ses lignes et son solde final à zéro",
+   "piege": true
+  },
+  {
+   "cas": "Ligne à prouver, avec sa raison",
+   "attendu": "statut et raison gardés sur la ligne ; le compte et le grand livre disent combien de lignes sont à prouver ; jamais présentées comme prouvées",
+   "piege": true
+  },
+  {
+   "cas": "Journal en brouillon avec des réserves ouvertes (relevé manquant, solde différent, compte d'attente non soldé, plateforme ou gérant incomplet, à-nouveaux absents)",
+   "attendu": "rendu avec « brouillon », la date du calcul, toutes les réserves (celles du journal et celles ajoutées en le rangeant) et « complet : non » tant qu'il en reste une ; jamais « validé » ni « définitif »",
+   "piege": true
+  },
+  {
+   "cas": "Écritures et balance rangées qui ne disent pas la même chose (un centime d'écart, un compte en trop ou en moins, un montant qui n'est pas un entier, une écriture déséquilibrée, une date hors de l'année, un numéro en double)",
+   "attendu": "refus « grand-livre-different » ou « journal-illisible », aucun compte ni montant rendu",
+   "piege": true
+  },
+  {
+   "cas": "Compte sans intitulé propre dans les réglages (471000, 512010, 164120)",
+   "attendu": "intitulé du compte du plan comptable général le plus proche (471, 512, 164) ; aucun intitulé connu : case vide et compte listé, jamais un intitulé inventé",
+   "piege": true
+  },
+  {
+   "cas": "Référence d'une écriture : numéro de facture, ligne du relevé, mais aussi code interne que le journal met quand il n'y a pas de pièce (échéance de prêt, passage d'un compte suivi, séjour à recevoir, intérêts courus)",
+   "attendu": "rendue telle que le journal la donne, dans une colonne « Référence » ; nulle part, ni sur la ligne ni en tête, il n'est dit que c'est une pièce, qu'une pièce existe ou combien il en manque ; la limite est écrite en tête de l'export et dans la réponse ; l'origine de la ligne dit seulement « à-nouveau », « ligne de relevé » ou « écriture de l'appli », jamais « facture » ni « pièce »",
+   "piege": true
+  },
+  {
+   "cas": "Classement, verdicts des pièces, libellés de banque, relevés, liasse, choix de l'utilisateur, réglages ou code changés depuis le calcul du journal",
+   "attendu": "« a-recalculer », aucun montant : mêmes comparaisons que l'écran des dépenses sans justificatif, plus les relevés et la liasse ; une donnée qu'aucune de ces comparaisons ne voit : la date du calcul est toujours écrite, jamais les mots « à jour »",
+   "piege": true
+  },
+  {
+   "cas": "Écritures refusées par le moteur (déséquilibrées, hors exercice)",
+   "attendu": "absentes du grand livre, mais leur nombre est dit",
+   "piege": true
+  },
+  {
+   "cas": "Export pour un tableur : libellé avec point-virgule, guillemet, retour à la ligne, ou commençant par = + - @",
+   "attendu": "une ligne du tableur par ligne du grand livre, colonnes jamais décalées, aucun calcul lancé par un libellé, montants avec virgule ; en tête : brouillon, date du calcul, réserves, nombre de lignes à prouver et d'écritures refusées ; statut et raison sur chaque ligne",
+   "piege": true
+  },
+  {
+   "cas": "Année absente, illisible, en double ou sans journal",
+   "attendu": "refus clair, jamais l'année en cours à la place ni une liste vide",
+   "piege": true
+  },
+  {
+   "cas": "Personne non connectée, ou session de lecture seule du robot d'écran",
+   "attendu": "refusé comme les autres listes de dépenses ; aucune écriture possible par cette adresse",
+   "piege": true
+  },
+  {
+   "cas": "Liste des réserves absente ou illisible, dans le journal ou à côté",
+   "attendu": "« journal-illisible » : jamais remplacée par une liste vide qui ferait croire que tout est complet",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Journal rangé sans écritures, sans balance, d'une autre année ou de forme inattendue : « journal-illisible », aucun montant rendu",
+  "service_sature": "Base muette ou lecture ratée : 503 « La base ne répond pas », jamais un grand livre vide",
+  "donnee_absente": "Journal jamais calculé : « pas-calcule » ; journal en erreur : « journal-en-erreur » ; en cours de réécriture, ou une de ses sources changée depuis le calcul : « a-recalculer » ; aucun montant dans ces cas"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a2f4df5aaa42caab6",
+  "verdict": "pro",
+  "avis": "« pro » sur cette fiche. Un autre relecteur (a266e89c52c24c18d) avait dit « non » sur la version d'avant, pour deux manques ajoutés depuis : journal périmé par ses sources, origine qui parlait de facture. À suivre au code : date de liasse lue avec les cases sous le même calcul ; statut « prouvé » ou « à prouver » seulement ; raisons du journal recopiées telles quelles ; écritures refusées comptées dans la liste entière ; limites écrites : à-nouveaux, plateformes, gérants, conciergerie et pièces non comparés"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Le journal LMNP est en ligne et rangé (étape 77, lots A77a à A77v) ; ce lot le lit sans le changer"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Deux modules neufs (jamais mis en ligne) et un fichier de réglages neuf ; une ligne dans api/home.js ; les fils LMNP et FCI sont prévenus le 24/12, le fil FCI confirme n'avoir rien commencé ; journal-lmnp.js, journal-fin-annee.js et journal-gerants.js non touchés"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Forme du journal 2025 lue en base le 24/12, en lecture seule : écritures et balance présentes, champs connus"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Un second calcul du même chiffre : interdit, chaque total est comparé à la balance du journal et refusé au moindre écart. Volume : lu seulement à la demande, jamais rangé en base. Prendre une référence pour une pièce : le mot « pièce » n'est jamais employé pour elle"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : rien n'est écrit en base, aucun écran ni calcul ne dépend de lui"
+  }
+ }
+}

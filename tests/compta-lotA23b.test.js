@@ -86,11 +86,11 @@ test('A23b : crédits sans lien : comptés en réserve, jamais une raison du pai
   assert.ok(par(calc(o), 'f1').raisons.includes('remboursement-possible'), 'reste une raison de l\'achat');
 });
 
-test('A23b : relevés prouvés complets jusqu\'au 31/12 exigés, la suite dite en réserve ; comptes rendus du bien en réserve', () => {
+test('A23b : relevés prouvés complets jusqu\'au 31/12 exigés, la suite dite en réserve ; comptes rendus (lot A23c : date globale, bloquante)', () => {
   enBanque({ relevesCompletsJusquau: '2025-12-31' });
   for (const d of ['2025-12-30', null, 'illisible']) bloque({ relevesCompletsJusquau: d }, 'releves-incomplets', String(d));
-  assert.ok(codes(enBanque({ comptesRendusCompletsJusquau: null })).includes('comptes-rendus-du-bien-incomplets'));
-  assert.ok(!codes(enBanque({ comptesRendusCompletsJusquau: undefined, sansGerant: true })).includes('comptes-rendus-du-bien-incomplets'));
+  bloque({ comptesRendusCompletsJusquau: null }, 'comptes-rendus-incomplets', 'lot A23c : comptes rendus de tous les gérants exigés, plus une réserve');
+  assert.deepEqual(codes(enBanque({ comptesRendusCompletsJusquau: undefined, sansGerant: true })), ['apres-le-31-12-non-prouve']);
 });
 
 test('A23b : payé par un gérant : total séparé, réserve, comptes rendus de ce gérant exigés', () => {
@@ -102,15 +102,16 @@ test('A23b : payé par un gérant : total séparé, réserve, comptes rendus de 
   assert.ok(par(acquisitionsLmnp({ ...unG, lignesGerant: [{ ...gf('k1', P1.montant), controlee: false }] }), 'f1').verdict_paiement.raisons.includes('paiement-gerant-non-controle'));
 });
 
-test('A23b : comptes rendus lus source par source (preuves) : seul le gérant concerné compte', () => {
+test('A23b (lot A23c) : comptes rendus jugés sur la date GLOBALE, jamais par gérant payeur ni par bien', () => {
   const o = { net: (/** @type {any} */ x) => String(x ?? ''), dateOk: (/** @type {any} */ d) => /^\d{4}-\d\d-\d\d$/.test(d), ecartJ: () => 0, commence: () => false, montantLu: (/** @type {any} */ x) => x, motsVendeur: () => [], vendeurColleDans: () => false, motsDoublePassage: () => [], bienPiece: () => 'by' };
   const c = { an: 2025, cfg: CFG, F: { exercice: [] }, B: { idDe: (/** @type {any} */ x) => x, developpe: String }, BANQUES: new Set([SUIVI]), pieceDe: new Map([['p1', P1]]), ligneDe: new Map([['L1', L1]]), lignes: [L1], lignesGerant: [], pieces: [], illisible: false,
-    relevesJusquau: '2025-12-31', crJusquau: null, crDetail: { par_source: { g: '2025-12-31', h: null }, par_bien: { by: 'sources', bx: 'sources', bz: 'sans-gerant' } }, declarations: { by: { sources: ['g'] }, bx: { sources: ['g', 'h'] } }, o };
-  const a = (/** @type {any} */ x) => ({ source: 'fec', montant: P1.montant, terrain: false, piece: 'p1', bien: 'by', raisons: [], ...x });
-  const parG = (/** @type {string} */ gerant) => paiementAchat(a({ paiement: { lignes: [], gerant, faits: [] } }), c).statut;
-  assert.deepEqual([parG('g'), parG('h'), parG('toString')], ['prouve-gerant', 'a-prouver', 'a-prouver']);
-  const manque = (/** @type {string} */ bien) => codes(paiementAchat(a({ bien, paiement: { lignes: ['L1'], gerant: null } }), c)).includes('comptes-rendus-du-bien-incomplets');
-  assert.deepEqual([manque('by'), manque('bx'), manque('bz'), manque('inconnu')], [false, true, false, true]);
+    relevesJusquau: '2025-12-31', crJusquau: null, o };
+  const a = (/** @type {any} */ x) => ({ source: 'fec', montant: P1.montant, terrain: false, piece: 'p1', bien: 'by', raisons: [], fenetre: { debut: null, fin: null, raison: null }, ...x });
+  const parG = (/** @type {any} */ cc) => /** @type {any} */ (paiementAchat(a({ paiement: { lignes: [], gerant: 'g', faits: [] } }), cc)).statut;
+  const enB = (/** @type {any} */ cc) => /** @type {any} */ (paiementAchat(a({ paiement: { lignes: ['L1'], gerant: null } }), cc)).statut;
+  assert.deepEqual([parG(c), enB(c)], ['a-prouver', 'a-prouver'], 'date globale nulle : un gérant incomplet bloque tout paiement');
+  assert.deepEqual([parG({ ...c, crJusquau: '2025-12-31' }), enB({ ...c, crJusquau: '2025-12-31' })], ['prouve-gerant', 'prouve-banque']);
+  assert.deepEqual([parG({ ...c, sansGerant: true }), enB({ ...c, crJusquau: '2025-11-30' })], ['prouve-gerant', 'a-prouver']);
 });
 
 test('A23b : raisons existantes du paiement gardées ; compte non suivi', () => {

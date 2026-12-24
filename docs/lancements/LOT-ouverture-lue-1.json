@@ -1,0 +1,131 @@
+{
+ "lot": "ouverture-lue-1",
+ "demande": [
+  "Étape 66, lot 66a : un seul lecteur des ouvertures déjà rangées en base (location meublée et sociétés), dans de nouveaux fichiers seulement (coordinateur, 24/12/2026)",
+  "À partir de 2026, année écrite en config, l'ouverture rangée est obligatoire et seule source : absente, elle arrête la lecture ; 2025 et avant gardent le FEC, même si une ouverture 2025 existe un jour",
+  "Ouverture en erreur, retouchée, d'une autre année, d'une autre société, illisible, déséquilibrée ou au statut « écart » : aucune ligne rendue, code dit",
+  "Lignes rendues au format du moteur du journal, jamais « prouvées » : elles sont reprises du cabinet",
+  "Ce lot ne branche rien : aucun journal ne lit encore ce lecteur, aucun chiffre de 2025 ne change (lots 66b et 66c ensuite)"
+ ],
+ "existant": "compta/faits/journal.js › aNouveauxDuFec refait l'ouverture depuis le FEC de l'an dernier et pose « prouve » ; aucun code ne lit base-ouverture:2026, base-ouverture-fci:2026 ni base-ouverture-chelsy:2026 (cherché avec grep dans api, compta, scripts, public). Réutilisés : les formats et empreintes de api/_compta_ouverture_lmnp.js et api/_compta_ouverture_entite.js (fonctions non exportées, recopiées ici et liées par un test qui fait écrire les deux vrais programmes puis relit), la table « reprise » de config/journal-entites.json, construireJournal",
+ "preuve_de_fin": "tests/ouverture-lue.test.js : tous les cas et toutes les pannes ci-dessous ; les deux vrais programmes d'écriture rangent une ouverture inventée que le lecteur accepte ; essai hors dépôt sur les trois vraies ouvertures 2026, lecture seule : mêmes lignes et mêmes totaux au centime ; npm test à 0 échec",
+ "cas_reels": [
+  {
+   "cas": "Location meublée 2026 : ouverture égale au bilan déposé, aucun compte de banque, prêts, compte de l'exploitant, perte au 129 et charge à payer 408",
+   "attendu": "Toutes les lignes rendues, mêmes comptes, tiers et montants au centime ; statut de ligne « a-prouver », raison « repris du bilan déposé » ; l'absence de banque n'est pas une erreur",
+   "piege": false
+  },
+  {
+   "cas": "Chelsy 2026 : le cabinet numérote le dépôt à terme et les intérêts courus autrement que l'appli (table « reprise »)",
+   "attendu": "Comptes traduits par la table, montants, tiers et nombre de lignes inchangés ; deux lignes arrivant sur le même compte restent deux lignes",
+   "piege": true
+  },
+  {
+   "cas": "FCI 2026 : ouverture équilibrée mais « repris-incomplet » (cases de la plaquette illisibles)",
+   "attendu": "Lignes rendues, toutes « a-prouver », raison qui dit que la comparaison au bilan est incomplète ; l'équilibre ne suffit pas",
+   "piege": true
+  },
+  {
+   "cas": "Société dont l'ouverture est « repris-egal » : égale à la plaquette du cabinet, dépôt du bilan non prouvé",
+   "attendu": "Lignes « a-prouver », raison qui dit que le dépôt n'est pas prouvé ; jamais « prouve » ni « déposé »",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture « non-controle » d'une société : plaquette absente ou pas lue",
+   "attendu": "Lignes rendues « a-prouver », raison qui dit qu'aucune comparaison n'est faite",
+   "piege": true
+  },
+  {
+   "cas": "Année 2025 demandée, et une ouverture 2025 existe en base",
+   "attendu": "Réponse « source : fec », la base n'est même pas lue ; le journal 2025 garde sa source",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture 2026 absente alors que le FEC 2025 existe",
+   "attendu": "Code « ouverture-absente », aucune ligne, jamais un retour silencieux au FEC",
+   "piege": true
+  },
+  {
+   "cas": "Montant, année, société ou statut changé à la main dans la clé, sans refaire l'empreinte",
+   "attendu": "Code « ouverture-retouchee », aucune ligne. Location meublée : l'année n'est pas dans son empreinte, elle est donc contrôlée à part, contre les dates des lignes",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture juste mais rangée sous la clé d'une autre année ou d'une autre société",
+   "attendu": "Codes « ouverture-autre-annee » et « ouverture-autre-societe », aucune ligne",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture au statut « ecart » : elle diffère du bilan déposé ou de la plaquette",
+   "attendu": "Code « ouverture-ecart », aucune ligne",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture recalculée plus tard avec une nouvelle plaquette",
+   "attendu": "Le lecteur suit la nouvelle ouverture et rend sa nouvelle empreinte « calcul », que le journal gardera comme source",
+   "piege": true
+  },
+  {
+   "cas": "Résultat au 120 ou 129 et ancien résultat sur le même compte : deux lignes de même compte",
+   "attendu": "Les deux lignes sont gardées, sans les additionner ni affecter le résultat",
+   "piege": true
+  },
+  {
+   "cas": "Location meublée au statut « a-prouver » (dépôt non prouvé, bilan remplacé, case illisible)",
+   "attendu": "Lignes « a-prouver », raison reprenant les codes « raisons » de la clé, jamais « repris du bilan déposé »",
+   "piege": true
+  },
+  {
+   "cas": "Location meublée : sa clé ne porte pas de société, et son empreinte n'inclut ni l'année ni l'exercice clos",
+   "attendu": "Société reconnue par la version du programme qui a écrit (« ouverture.version ») ; année ou exercice clos changé : « ouverture-autre-annee ». Ordre des contrôles : format, empreinte, année, société, erreur, statut, lignes",
+   "piege": true
+  },
+  {
+   "cas": "Société sans ouverture prévue en config, et table « reprise » illisible ou réglages du journal absents",
+   "attendu": "« societe-inconnue », jamais « ouverture-absente » ; « reglage-illisible », jamais des comptes non traduits. FCI n'a pas de table « reprise » : c'est normal",
+   "piege": true
+  },
+  {
+   "cas": "Tiers de l'ouverture (fournisseurs, clients) passés au moteur du journal",
+   "attendu": "« tiers » devient « aux », « auxLib » reste vide car la clé ne porte pas le nom ; essayé avec construireJournal : une seule écriture d'à-nouveaux, tous les tiers gardés",
+   "piege": true
+  },
+  {
+   "cas": "Ce que la clé dit à part : raisons, faits dits, ligne de résultat de l'exercice",
+   "attendu": "« raisons » et « dits » rendus à l'appelant, « resultat_exercice » gardé sur sa ligne : rien n'est perdu en silence",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Valeur vide, tronquée ou d'un autre format, ligne sans compte de bilan, montant décimal, négatif, ou au débit et au crédit à la fois, date différente du 1er janvier, liste vide, ligne à zéro des deux côtés, nombre de lignes différent de « compteurs.lignes », statut inconnu, totaux différents des lignes : un code d'arrêt et aucune ligne, jamais une ouverture partielle",
+  "service_sature": "La base refuse ou ne répond pas : code « lecture-ratee », différent de « ouverture-absente » ; l'appelant garde son ancien résultat. Aucune exception ne sort du lecteur",
+  "donnee_absente": "Ouverture absente : code « ouverture-absente » à partir de l'année écrite en config ; ouverture rangée en erreur par son programme : code « ouverture-en-erreur » avec la cause d'origine ; année de départ absente de la config : code « reglage-illisible » ; année demandée non entière : « annee-illisible » ; jamais « source : fec » par défaut"
+ },
+ "avis_avant_code": {
+  "relecteur": "acb53413a902dd907",
+  "verdict": "pro",
+  "avis": "Aucun grave. Cinq remarques moyennes et trois faibles, toutes intégrées avant le code : statut « a-prouver » de la location meublée, année ou réglage illisible sans retour au FEC, liste vide et lignes à zéro, société reconnue par la version, société inconnue et table « reprise », tiers, faits dits à part, limites."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots ouverture-2026-1 et ouverture-entites-2026-1 en ligne et contrôlés le 23/12/2026 : les trois ouvertures 2026 sont en base, relues par clé exacte le 24/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Nouveaux fichiers seulement : compta/preuves/ouverture-lue.js, config/ouverture-lue.json, tests/ouverture-lue.test.js ; plus une ligne chacun dans config/inventaire.json, docs/INDEX-FICHIERS.md et docs/PLAN-RECONSTRUCTION.md. Aucun fichier du journal LMNP, de fin d'année ni des gérants"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Formats lus dans le code des deux programmes d'écriture et sur les trois vraies clés le 24/12/2026 : champs, dates, comptes à six chiffres, statuts"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Rien n'est branché : aucun écran, robot ni journal ne change. Risque principal : l'empreinte recopiée s'écarte un jour de celle qui écrit ; un test fait écrire les vrais programmes puis relit, il échouerait. Limite dite : le lecteur ne voit pas si le grand livre a changé depuis ; c'est le robot qui refait la clé. Autres limites : une clé changée avec son empreinte refaite n'est pas détectée ; « egal-depose » veut dire égal à l'euro par case, les centimes viennent du FEC"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : nouveaux fichiers sans lecteur, aucune donnée en base, rien à refaire"
+  }
+ }
+}

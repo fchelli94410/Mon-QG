@@ -2,8 +2,9 @@
 // au 31/12 et que la plateforme a versés après. Séjours pris dans le jeu « nuits » (seul lecteur des séjours : compta/faits/nuits.js) ;
 // dates et montants des versements pris dans les faits « airbnb » et « abritel » des mêmes documents. Partage par nuits, arrondi,
 // comparaison au FEC et contrôle : regularisation.js, jamais refaits ici. Rien n'est deviné : séjour sans versement lu, versé en
-// plusieurs fois, contradictoire ou absent d'une source = cause écrite, total dit incomplet. Tout montant reste « à prouver » : le
-// versement de l'année suivante n'est pas contrôlé en banque dans ce lot. Aucune part privée : le loyer d'un séjour est un produit entier.
+// plusieurs fois, contradictoire ou absent d'une source = cause écrite, total dit incomplet. Lot A77s (étape 77, b9) : un versement
+// daté après le 31/12 est cherché dans la banque de l'année suivante (versement entier qui contient le séjour, jamais le montant du seul
+// séjour) : retrouvé = séjour « prouve » avec la ligne citée ; sinon « à prouver ». Contrôle seul, aucune écriture nouvelle. Aucune part privée : le loyer d'un séjour est un produit entier.
 import { createRequire } from 'node:module';
 import { regularisationLmnp, controlerRegularisation } from './regularisation.js';
 import { dateLongue } from './pieces.js';
@@ -18,7 +19,7 @@ const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').regularisation;
 const SOURCES = req('../../config/intermediaires.json').sources;
 const COMPTE = '418', LUES = ['airbnb', 'abritel'], LONG_SEJOUR = 28;
-export const VERSION_SEJOURS_A_RECEVOIR = 'sejours-a-recevoir-1';
+export const VERSION_SEJOURS_A_RECEVOIR = 'sejours-a-recevoir-2';
 const entier = (/** @type {any} */ n) => (Number.isSafeInteger(n) ? n : null);
 const plus = (/** @type {string} */ d, /** @type {number} */ n) => { let x = d; for (let i = 0; i < n; i += 1) x = jourSuivant(x); return x; };
 const fr = (/** @type {string} */ d) => d.split('-').reverse().join('/');
@@ -80,14 +81,43 @@ function versementsRecents(pf, docs, src, fin) {
   return out.filter((x) => recent(x.date) && x.montant !== 0);
 }
 
+/** versements entiers datés après le 31/12, avec la somme des nets de leurs lignes (null si une ligne n'est pas lue) : Abritel = la ligne
+ * de paiement elle-même ; Airbnb = chaque « Payout » et les réservations imprimées sous lui @param {string} pf @param {[string, any][][]} docs
+ * @param {any[]} lus lignes de lignesDe @param {string} fin */
+function versementsApres(pf, docs, lus, fin) {
+  const apres = (/** @type {any} */ d) => dateOk(d) && d > fin;
+  if (pf === 'abritel') return lus.filter((x) => apres(x.date)).map((x) => ({ plateforme: pf, date: x.date, montant: x.net, codes: [x.code], somme: x.net }));
+  const parCle = new Map(lus.map((l) => [l.cle, l]));
+  /** @type {any[]} */ const out = [];
+  for (const faits of docs) {
+    /** @type {any} */ let cours = null;
+    for (const [k, v] of parPosition(faits)) {
+      if (v.champs.type === PAYOUT) { cours = { plateforme: pf, date: v.date, montant: entier(v.champs.verse), codes: [], nets: [] }; out.push(cours); continue; }
+      if (cours) { const l = parCle.get(k); cours.codes.push(v.reference); cours.nets.push(l ? l.net : null); }
+    }
+  }
+  return out.filter((x) => apres(x.date)).map(({ nets, ...x }) => ({ ...x, somme: nets.every((n) => n !== null) ? nets.reduce((t, n) => t + n, 0) : null }));
+}
+
+/** ligne de banque d'un versement : même montant au centime, libellé de la config, entre le versement et versement + apresJours, jamais
+ * déjà prise ; deux lignes identiques (même compte, date, montant : relevés qui se chevauchent) = « ambigu » @param {any} v @param {any} s source
+ * @param {any[]} banque @param {Set<any>} prises @param {(l: any) => boolean} quand */
+function ligneDe(v, s, banque, prises, quand) {
+  const motif = new RegExp(s.banque.libelle, 'i'), max = plus(v.date, s.banque.apresJours), comptes = Array.isArray(s.banque.comptes) ? s.banque.comptes : null;
+  const k = banque.filter((l) => l && !prises.has(l) && l.montant === v.montant && dateOk(l.date) && l.date >= v.date && l.date <= max && quand(l)
+    && (!comptes || comptes.includes(l.compte)) && motif.test(String(l.libelle || ''))).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+  if (!k.length) return null;
+  return k.some((l) => l !== k[0] && l.compte === k[0].compte && l.date === k[0].date) ? 'ambigu' : k[0];
+}
+
 /**
  * Produits à recevoir au 31/12, séjour par séjour, comparés au FEC. total_lu : somme des montants calculés (tous « à prouver »), null si
  * rien n'est lu et que les sources sont incomplètes ; complet : false dès qu'une cause peut cacher un montant ; en_transit : versements
- * partis avant le 31/12 et pas lus en banque, hors du total ; od : écritures de clôture seules, sans l'extourne d'ouverture.
+ * partis avant le 31/12 et pas lus en banque, hors du total (« prouve » s'ils sont lus dans la banque de l'année suivante) ; od : écritures de clôture seules, sans l'extourne d'ouverture.
  * @param {{ an: number, fec: any[] | null, journauxOuverture: string[], nuits: any, faits: Record<string, [string, any][][]> | null, lignes: any[] | null,
- *   banqueComplete: boolean, sources?: any[] }} e
+ *   banqueComplete: boolean, suivantes?: any[] | null, sources?: any[] }} e suivantes : banque des premiers mois de l'année suivante (null = non lue)
  */
-export function sejoursARecevoir({ an, fec, journauxOuverture, nuits, faits, lignes, banqueComplete, sources = SOURCES }) {
+export function sejoursARecevoir({ an, fec, journauxOuverture, nuits, faits, lignes, banqueComplete, suivantes = null, sources = SOURCES }) {
   const fin = `${an}-12-31`, lendemain = `${an + 1}-01-01`;
   /** @type {any[]} */ const causes = [];
   /** @param {string} cause @param {any} [x] @param {boolean} [incomplet] un montant peut manquer au total */
@@ -128,8 +158,25 @@ export function sejoursARecevoir({ an, fec, journauxOuverture, nuits, faits, lig
     dire(l.sejour ? 'versement après le 31/12 d’une réservation absente des séjours de l’exercice (annulée, ancienne ou non reconnue)' : 'régularisation versée après le 31/12 sur une réservation de l’exercice', { plateforme: pf, bien: s ? s.bien : null, codes: [l.code], montant: l.net });
   }
 
+  // lot A77s : séjours versés après le 31/12, versement entier cherché dans la banque de l'année suivante, par date de versement
+  const prises = new Set(), lue = Array.isArray(suivantes) ? suivantes : null, apres = (/** @type {any} */ l) => l.date > fin;
+  const jusqua = lue ? lue.map((l) => (l && dateOk(l.date) ? l.date : '')).reduce((m, d) => (d > m ? d : m), '') : '';
+  /** @type {Map<any, any>} */ const relies = new Map();
+  const vApres = Object.fromEntries(LUES.map((pf) => [pf, versementsApres(pf, (faits && faits[pf]) || [], lus[pf], fin)]));
+  if (lue) for (const s of [...sejours].sort((x, y) => (x.verse_le < y.verse_le ? -1 : x.verse_le > y.verse_le ? 1 : 0))) {
+    const qui = { plateforme: s.plateforme, bien: s.bien, codes: [s.code], montant: s.net };
+    const vs = vApres[s.plateforme].filter((v) => v.codes.includes(s.code)), v = vs[0];
+    if (lus[s.plateforme].some((l) => l.code === s.code && !l.sejour && l.net !== 0 && (!dateOk(l.date) || l.date > fin))) { dire('ajustement du séjour après le 31/12 : versement non pris pour preuve', qui, false); continue; }
+    if (vs.length !== 1 || v.date !== s.verse_le || !Number.isSafeInteger(v.montant) || v.montant <= 0 || v.somme !== v.montant) { dire('versement après le 31/12 illisible (montant versé différent de la somme de ses lignes, ou versement non retrouvé) : non contrôlé en banque', qui, false); continue; }
+    let k = relies.get(v);
+    if (k === undefined) { k = ligneDe(v, src[s.plateforme], lue, prises, apres); relies.set(v, k); if (k && k !== 'ambigu') prises.add(k); }
+    if (k === 'ambigu') { dire('deux lignes de banque identiques pour un versement après le 31/12 (relevés qui se chevauchent) : non relié', qui, false); continue; }
+    if (!k) { dire(jusqua ? `versement après le 31/12 non trouvé dans la banque lue jusqu’au ${fr(jusqua)}` : 'versement après le 31/12 non contrôlé : aucune ligne lue dans la banque de l’année suivante', qui, false); continue; }
+    s.raisons = []; s.banque = k.id;
+  }
+
   // versements partis avant le 31/12 : crédit du versement entier cherché en banque, chaque ligne ne servant qu'une fois
-  const prises = new Set(), versements = LUES.flatMap((pf) => versementsRecents(pf, (faits && faits[pf]) || [], src[pf], fin)).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+  const versements = LUES.flatMap((pf) => versementsRecents(pf, (faits && faits[pf]) || [], src[pf], fin)).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
   /** @type {any[]} */ const en_transit = [];
   for (const v of versements) {
     const s = src[v.plateforme], qui = { plateforme: v.plateforme, codes: v.codes, montant: v.montant, verse_le: v.date };
@@ -138,7 +185,9 @@ export function sejoursARecevoir({ an, fec, journauxOuverture, nuits, faits, lig
     const k = (lignes || []).filter((l) => !prises.has(l) && l.montant === v.montant && l.date >= v.date && l.date <= max && l.date <= fin && motif.test(String(l.libelle || ''))).sort((x, y) => (x.date < y.date ? -1 : 1))[0];
     if (k) { prises.add(k); continue; }
     if (banqueComplete !== true) { dire('versement de fin d’année non contrôlé en banque (relevés non prouvés complets)', qui, false); continue; }
-    en_transit.push({ ...qui, statut: 'a-prouver' });
+    const t = lue ? ligneDe(v, s, lue, prises, apres) : null;
+    if (t && t !== 'ambigu') { prises.add(t); en_transit.push({ ...qui, statut: 'prouve', banque: t.id }); continue; } // lot A77s : en transit, lu dans la banque suivante
+    en_transit.push({ ...qui, statut: 'a-prouver', banque: null });
     dire('versement parti avant le 31/12 et pas lu en banque à cette date : en transit ou versé sur un autre compte, hors du total', qui, false);
   }
 
@@ -177,9 +226,9 @@ export function sejoursARecevoir({ an, fec, journauxOuverture, nuits, faits, lig
   const c = r.comptes.find((x) => x.compte === COMPTE);
   if (!c || c.elements.length !== sejours.length) throw new Error('séjour à recevoir sans montant calculé');
   const recevoir = sejours.map((s) => {
-    const { montant, produit, commission, nuits_passees, nuits_total, raisons } = c.elements.find((/** @type {any} */ y) => y.cle === s.cle);
-    return { plateforme: s.plateforme, bien: s.bien, code: s.code, arrivee: s.debut, depart: s.fin, verse_le: s.verse_le, fait: s.fait, net: s.net, brut: s.brut, nuits_passees, nuits_total, montant, produit, commission, statut: 'a-prouver',
-      cause: raisons.map((/** @type {string} */ k) => CFG.raisons[k]).join(' ; ') };
+    const { montant, produit, commission, nuits_passees, nuits_total, raisons, statut } = c.elements.find((/** @type {any} */ y) => y.cle === s.cle);
+    return { plateforme: s.plateforme, bien: s.bien, code: s.code, arrivee: s.debut, depart: s.fin, verse_le: s.verse_le, fait: s.fait, net: s.net, brut: s.brut, nuits_passees, nuits_total, montant, produit, commission, statut, banque: s.banque || null,
+      cause: raisons.length ? raisons.map((/** @type {string} */ k) => CFG.raisons[k]).join(' ; ') : null };
   });
   const total_lu = recevoir.length || complet ? recevoir.reduce((t, x) => t + x.montant, 0) : null;
   const fecKo = ['fec-absent', 'fec-illisible', 'fec-vide', 'entree-illisible'].some((k) => r.raisons.includes(k)), fecLu = fecKo ? null : c.fec;
