@@ -8,6 +8,7 @@ import { creerFaits, stockageQgEtat, cleJeu, cleFin } from './_faits.js';
 import { rest, comptesDe } from './_compta_journal.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 import { grandsLivresEnDoute } from '../compta/faits/pieces-entite.js';
+import { raisonInventaireEcarte } from './_compta_faits_inventaire.js';
 import { QUOI_CCA } from '../compta/faits/cca-ouverture.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
 import { journalDe, VERSION_JOURNAL } from '../compta/faits/journal.js';
@@ -61,7 +62,8 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const e = E.toLowerCase();
   const [cl, rl, fe, gl, dat, fac, not, sci, inv, jur] = await Promise.all([faits.jeuActif(`classement-${e}`, an), d.controle ? faits.jeuActif(`releves-${e}`, an).catch(jeuPerdu) : faits.jeuActif(`releves-${e}`, an), faits.jeuActif(`fec-${e}`, an - 1), faits.jeuActif(`gl-${e}`, an), faits.jeuActif(`dat-${e}`, an), faits.jeuActif(`fac-${e}`, an), faits.jeuActif(`not-${e}`, an), faits.jeuActif(`sci-${e}`, an), faits.jeuActif(`inventaire-${e}`, an), faits.jeuActif(`jur-${e}`, an)]); // lot C2-AFF : + jur
   // lot VR-1 : plusieurs grands livres différents = comme s'il n'y en avait aucun, et l'inventaire tiré d'un grand livre n'est pas repris
-  const doute = grandsLivresEnDoute(gl && gl.valeur), glSur = doute ? null : gl, invSur = doute ? null : inv;
+  const doute = grandsLivresEnDoute(gl && gl.valeur), glSur = doute ? null : gl;
+  const ecarte = inv && !doute ? raisonInventaireEcarte(inv.valeur, gl && gl.valeur) : null, invSur = doute || ecarte ? null : inv; // lot VR-1d
   const vu = d.controle ? await d.controle(an, E, { releves: rl, classement: cl }) : null; // lot provisoire-depuis-base-2 : sur les jeux lus ici, avant tout calcul
   if (vu && !vu.ok) return vu;
   const fec = fe && fe.valeur && fe.valeur.doc ? (await faits.faitsDuDoc('fec', fe.valeur.doc)).map(([, v]) => v) : [];
@@ -86,6 +88,8 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const clesPv = cfg.od && cfg.od.sci && cfg.od.sci.rattachement ? (cfg.od.sci.liste || []).flatMap((/** @type {any} */ s) => (s.pv && Array.isArray(s.pv[String(an - 1)]) ? s.pv[String(an - 1)] : []).map((/** @type {any} */ p) => p && p.sha256)).filter((/** @type {any} */ h) => typeof h === 'string' && /^[0-9a-f]{64}$/.test(h)).map((/** @type {string} */ h) => `enregistre:${e}:${an - 1}:pv-sci:${h}`) : [];
   const pvSci = clesPv.length ? [...(await faits.lire(clesPv))].map(([cle, valeur]) => ({ cle, valeur })) : [];
   const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: glSur && glSur.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: invSur && invSur.valeur, ventes, jur: jur && jur.valeur, assureurs, ecrituresGl, ouverture, gl408: cite ? cite.e408 : undefined, gl486: cite ? cite.e486 : undefined }); // lot FCI-B3-78a-2a-1
+  // lot VR-1d : le calcul dit « absent » ; un inventaire rangé mais écarté dit sa vraie raison, dans le même point
+  const statutsLus = ecarte ? r.statuts.map((/** @type {any} */ s) => (s.quoi === 'écritures d\'inventaire' ? { ...s, raison: ecarte } : s)) : r.statuts;
   const j = r.journal, c = r.comparaison;
   if (d.provisoire && !ouvertureEcrite(j, ouverture.lignes)) return { ok: false, code: 'a-nouveaux-differents', refusees: j.controles.refusees.length, erreur: 'écriture d’à-nouveaux différente de l’ouverture lue' };
   const contenu = {
@@ -94,7 +98,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
     sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, ...(ouverture ? { ouverture: { cle: ouverture.cle, calcul: ouverture.calcul, statut: ouverture.statut, raisons: ouverture.raisons, dits: ouverture.dits } } : {}), gl: gl ? gl.cle : null, ...(cite ? { gl_ouverture: cite.cle } : {}), dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, inventaire: invSur ? invSur.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, suivants: suivants.length },
     ecritures: ecrituresRangees(j.ecritures),
     preuves_lignes: true, // lot e48-calc : preuve de chaque ligne gardée (preuve pièce + banque de chaque case, compta/preuves/preuve-case.js) ; absent = ancien rangement
-    balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: doute ? [...r.statuts, { quoi: 'grand livre du cabinet', statut: 'a-prouver', raison: doute, comptes: [] }] : r.statuts, comparaison: d.provisoire ? null : c
+    balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: doute ? [...statutsLus, { quoi: 'grand livre du cabinet', statut: 'a-prouver', raison: doute, comptes: [] }] : statutsLus, comparaison: d.provisoire ? null : c
   };
   const mot = d.provisoire ? `journal-provisoire-${e}` : `journal-${e}`; // provisoire : jeu à part, aucun lecteur du journal ne le trouve
   const jeu = /** @type {[string, any]} */ ([cleJeu(mot, an, contenu), contenu]);
@@ -102,7 +106,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
     const actif = await faits.jeuActif(mot, an);
     const deja = !!actif && actif.cle === jeu[0];
     const ecrites = deja ? 0 : (await faits.ajouter([jeu, [cleFin(mot, an, d.maintenant || new Date()), { jeu: jeu[0], version_code: VERSION_JOURNAL, ecritures: j.ecritures.length }]])).ecrites;
-    return { deja, ecrites, ...reponseProvisoire(j, cfg, !!(cl && cl.valeur), r.statuts), ...(vu ? { releves: vu.releves } : {}), ms: Date.now() - t0 };
+    return { deja, ecrites, ...reponseProvisoire(j, cfg, !!(cl && cl.valeur), statutsLus), ...(vu ? { releves: vu.releves } : {}), ms: Date.now() - t0 };
   }
   // lot journal-fige-1 : fiche relue juste avant l'écriture (une validation a pu arriver pendant le calcul)
   const gel2 = await gelEntite(faits, E, an, d.maintenant || new Date(), jeu, cfg);
