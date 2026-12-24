@@ -1,0 +1,133 @@
+{
+ "lot": "essais-branche",
+ "demande": [
+  "Le contrôle de branche joue toute la suite d'essais sans clé, à chaque envoi d'une branche de fil, avant la file commune",
+  "Aucun essai sauté en silence : le robot dit lesquels il n'a pas pu jouer, et pourquoi"
+ ],
+ "existant": "valeurs-branche.yml (essai 52b, avec la clé) et inventaire-branche.yml (« action 67 », sans clé, moins de trente secondes) : gardés tels quels, réponse rapide. recette.yml joue « npm test » avec la clé et les écrans à part. tests.yml joue « npm test » à la main, coupé à dix minutes. scripts/tests-ecran.mjs › juger lit déjà une sortie TAP mais refuse tout essai sauté : ici les sautés sont permis et nommés.",
+ "preuve_de_fin": "Après la publication : l'envoi d'une branche claude/ joue la même commande que la recette, vert ou rouge juste, durée lue, et la liste des essais non joués avec leur raison est à la fin du journal",
+ "cas_reels": [
+  {
+   "cas": "Une branche de fil complète est envoyée",
+   "attendu": "Robot vert ; à la fin du journal : nombre réussis, nombre non joués, leurs noms rangés par raison",
+   "piege": false
+  },
+  {
+   "cas": "Un essai casse, comme IND2 ou forme-journaux dans la nuit du 24/12",
+   "attendu": "Robot rouge, le nom de chaque essai en échec est à la fin du journal",
+   "piege": false
+  },
+  {
+   "cas": "Un contrôle avant ou après les essais casse : syntaxe, eslint, tsc, ou un des programmes tests/*.mjs",
+   "attendu": "Robot rouge ; le journal dit si les essais ont été joués ou pas du tout",
+   "piege": true
+  },
+  {
+   "cas": "Essai sauté faute de clé, de navigateur ou d'un outil absent",
+   "attendu": "Vert, mais nommé avec sa raison ; le robot ne promet pas que la recette les joue tous : un outil absent (xls2csv) l'est aussi en recette, et 52b-0 n'est joué que par valeurs-branche",
+   "piege": false
+  },
+  {
+   "cas": "Essai sauté sans raison écrite, ou marqué « à faire »",
+   "attendu": "Nommé sous « sans raison écrite » ou « à faire », avec un avertissement visible ; « not ok … # TODO » n'est pas compté comme un échec, comme pour node",
+   "piege": true
+  },
+  {
+   "cas": "Sous GitHub (CI=true) sans la clé, les essais aux vraies données s'arrêtent en erreur au lieu de se sauter",
+   "attendu": "Le robot pose QG_SANS_DONNEES_REELLES='1', comme maintenance.yml : ils sont sautés avec leur raison ; vu le 24/12 sur les fichiers concernés, 0 échec",
+   "piege": true
+  },
+  {
+   "cas": "Recherche sautée sans SKIP : programmes tests/lmnp.mjs et tests/perso.mjs qui écrivent « sautés » et finissent bien, essais réussis qui disent en simple remarque « recherche sautée », « non cherchés » ou « non faite »",
+   "attendu": "Ces lignes sont recopiées à part dans le bilan : « dit non fait dans un essai réussi »",
+   "piege": true
+  },
+  {
+   "cas": "Essais annulés (délai, processus arrêté)",
+   "attendu": "Rouge, comptés à part des échecs",
+   "piege": true
+  },
+  {
+   "cas": "Nom ou raison d'essai contenant un dièse échappé, un pour cent ou un début de commande GitHub (« :: »)",
+   "attendu": "Affiché sans devenir une commande du journal : jamais en début de ligne, avertissement échappé",
+   "piege": true
+  },
+  {
+   "cas": "Nombre d'essais sautés annoncé par node différent du nombre de noms trouvés ; une suite « describe » sautée porte aussi SKIP sans entrer dans ce nombre",
+   "attendu": "Seuls les essais (type 'test', sous-essais compris) sont comparés au nombre annoncé ; écart : rouge, la liste ne serait pas complète ; une suite sautée est nommée sans fausser le compte",
+   "piege": true
+  },
+  {
+   "cas": "Vert trompeur : sortie coupée, aucun essai joué, résumé absent, échec caché par un tuyau",
+   "attendu": "Rouge dans chaque cas, prouvé en jouant le script du robot",
+   "piege": true
+  },
+  {
+   "cas": "Fichier d'essais qui ne contient aucun essai joué",
+   "attendu": "Rouge avec le nom du fichier",
+   "piege": true
+  },
+  {
+   "cas": "La branche change les essais, le robot ou un programme",
+   "attendu": "C'est le code de la branche qui est joué, sans clé ni secret, lecture seule, jeton du dépôt pas gardé, scripts d'installation pas lancés ; la relecture du lot et la recette décident",
+   "piege": true
+  },
+  {
+   "cas": "Copie du dépôt faite par un inconnu, ou sa demande de fusion",
+   "attendu": "Aucun départ : seul un envoi sur une branche claude/ de ce dépôt lance le robot",
+   "piege": true
+  },
+  {
+   "cas": "Deux envois de suite sur la même branche",
+   "attendu": "Le premier est arrêté, seul le dernier compte ; les deux autres contrôles de branche ont leur propre file",
+   "piege": false
+  },
+  {
+   "cas": "Dix fils envoient en même temps que la recette",
+   "attendu": "Vingt robots à la fois chez GitHub gratuit. Les deux contrôles rapides durent moins de trente secondes, celui-ci environ six minutes : dix fils ensemble = dix places tenues, la recette en prend deux. Au-delà, un robot attend son tour, la recette aussi ; un nouvel envoi arrête le précédent de la branche",
+   "piege": true
+  },
+  {
+   "cas": "Essais d'écran, qui demandent un navigateur",
+   "attendu": "Pas joués ici, nommés comme les autres ; la recette les joue en même temps que ses essais",
+   "piege": false
+  },
+  {
+   "cas": "Une branche partie avant ce lot n'a pas le fichier de robot",
+   "attendu": "Aucun passage : absent ne veut pas dire vert ; la marche à suivre dit de fusionner main d'abord",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Sortie de node coupée ou sans son résumé : robot rouge, « résultat illisible », jamais compté comme réussi",
+  "service_sature": "Installation en panne ou GitHub lent : robot rouge ou absent, coupé après vingt-cinq minutes comme la recette ; la recette décide seule",
+  "donnee_absente": "Clé absente : essais nommés comme non joués, grâce à QG_SANS_DONNEES_REELLES ; package.json ou bibliothèques en désaccord : npm ci refuse, robot rouge"
+ },
+ "avis_avant_code": {
+  "relecteur": "agents indépendants a465edc1ba7b194bd puis a64b1d8e58799285a",
+  "verdict": "pro",
+  "avis": "Premier avis non : essais en erreur sous GitHub sans clé, sauts muets hors de la sortie des essais, suites sautées hors compte, « à faire » pris pour un échec, limite de vingt robots, deux faits faux. Tout repris. Second avis pro ; à tenir au code : bilan lancé même après un échec, dernier résumé lu, noms à toute profondeur, annulés reconnus, remarque ajoutée dans 72e-4 et 72e-5 qui réduisent leur contrôle sans le dire."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots valeurs-branche et inventaire-avant-file en ligne, vus verts sur de vraies branches le 24/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Nouveau robot, nouveau programme et nouvel essai ; recette.yml pas touché ; listes communes fusionnées juste avant l'envoi"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée ni clé ; essais aux vraies données rejoués le 24/12 avec CI=true et QG_SANS_DONNEES_REELLES='1' : 388 réussis, 192 sautés, 0 échec ; réglages privés inventés par tests/syntaxe.sh"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "0 € : docs.github.com, robots ordinaires gratuits pour un dépôt public ; vingt à la fois au plus ; environ six minutes par envoi (recette du 24/12) ; à recompter si le dépôt devient privé"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; la recette garde les mêmes essais"
+  }
+ }
+}

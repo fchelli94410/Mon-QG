@@ -154,6 +154,8 @@ test('journal : aucune part refusée, débit = crédit, produits et charges inch
   const vs = virements(), banque = vs.map((u, i) => ({ compte: 'BRED', releve: 'r', rang: i + 1, date: u.date, montant: u.montant, libelle: 'VIR IMMO BALTARD' })), e = E({ e: { banque } }), base = { an: AN, banque, classement: vs, cfgClassement: req('../config/classement.json'), cfg: LMNP, od: [], ouvertures: [], biensConnus: BIENS, biensQuotePart: [], pieces: [] };
   const od = ecrituresGerants(e).od, avec = journalLmnp({ ...base, odPlateformes: od }), sans = journalLmnp({ ...base, odPlateformes: od.filter((x) => !x.source.startsWith('gerant-lots|')) });
   assert.equal(avec.erreur, undefined); assert.equal(avec.controles.equilibre, true); assert.ok(!avec.raisons.some((x) => x.code === 'ecritures-refusees')); assert.equal(avec.ecritures.length, sans.ecritures.length + 12);
+  const PG = LMNP.journal_intermediaires; assert.ok(od.length > 12); for (const o of od) assert.deepEqual([o.journal, o.journalLib], [PG.code, PG.lib], o.source); // lot A77n : gérant et parts des lots au journal PG
+  assert.deepEqual(avec.listes.refusees, []); for (const x of avec.ecritures.filter((y) => od.some((o) => o.source === y.source))) assert.deepEqual([x.journal, x.journalLib], [PG.code, PG.lib]);
   const solde = (j, c) => (j.balance[c] ? j.balance[c].solde : 0), part = vs.reduce((s, u) => s + u.montant, 0) - 12 * LOT; assert.equal(solde(avec, K), 0); assert.equal(solde(sans, K), -part); assert.equal(solde(avec, X), solde(sans, X) - part);
   for (const c of Object.keys(avec.balance)) if (c !== K && c !== X) assert.equal(solde(avec, c), solde(sans, c), c);
 });
