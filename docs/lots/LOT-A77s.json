@@ -1,0 +1,133 @@
+{
+ "lot": "A77s",
+ "objet": "Étape 77 b9 : versements des plateformes après le 31/12 contrôlés dans la banque de l'année suivante (séjours au 418 et en transit), sans écriture",
+ "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+ "relecteur": "agent a22d2ca2ea788c5a7",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "9db283effa3540117685ef152648ac50de2d3eba",
+ "relu": "c4714ae1ab3ae32d515dc8baf181075c6f6338cc",
+ "rapport": "docs/lots/LOT-A77s-relecture.md",
+ "rapport_sha256": "2cc2b91146967ca44f624085bf2f38b0ad31cde20ff904b92f83d72cda6f3e99",
+ "regles_comptables": "aucune : contrôle en banque sans écriture ni changement de règle (418 et transit déjà calculés par le lot A24b)",
+ "refus": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Ordre du coordinateur (24/12, 1 h 35 UTC) : b9 de l'étape 77, « produits constatés d'avance et versements des plateformes en transit au 31/12 » ; sortir d'abord par programme, sur le journal 2025 en base, la liste de tous les séjours à cheval et versements reçus en janvier 2026, cas à zéro compris, et la donner à l'expert avec la fiche.",
+    "fait": true,
+    "preuve": "Cas sortis par programme de la base (jeu nuits 2025, faits airbnb et abritel, compta_lignes janvier 2026) : /mnt/project-files/refaire-zero/preparation/a77-b9-a7-cas.md (hors dépôt) ; résumés sans montant dans la fiche ; donnés aux deux experts avant le code."
+   },
+   {
+    "demande": "Coordinateur (24/12, 1 h 42 UTC) : « b9 : oui, fiche seule, contrôle sans écriture ».",
+    "fait": true,
+    "preuve": "Aucune écriture nouvelle : seul le statut d'un séjour (et de l'élément du 418) passe à « prouve » avec la ligne de banque citée ; journal-fin-annee.js non touché."
+   },
+   {
+    "demande": "Ordre du 24/12 0 h 36 UTC : ne pas toucher journal-lmnp.js, journal-fin-annee.js, journal-gerants.js ; essayer tous les cas réels avant la relecture ; papier manquant = « à prouver ».",
+    "fait": true,
+    "preuve": "journal-lmnp.js, journal-fin-annee.js, journal-gerants.js non touchés (git diff base..relu) ; essais faits avant la relecture (docs/essais/LOT-A77s.json) ; papier manquant = raison gardée."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Vrai cas 2025 : séjour Airbnb Courbevoie du 30/12 au 01/01 (2 nuits en 2025), versement lu le 01/01/2026, déjà au 418 « à prouver » ; banque CA du 02/01/2026, libellé « Airbnb Payments », même montant au centime.",
+    "fait": true,
+    "preuve": "Reproduit avec des données inventées (tests/compta-lotA77s.test.js, 1er test) : versement « Payout » seul daté du 01/01, ligne de banque N+1 du 02/01 au même montant, libellé Airbnb : séjour « prouve », id de la ligne cité, cause nulle, lignes de l'OD du module « prouve » ; module toujours « a-prouver ». Vrai contrôle sur la base 2025 après mise en ligne (controle_en_ligne)."
+   },
+   {
+    "cas": "Séjour payé dans un versement groupé (vrai : versement Airbnb du 05/01/2026 qui regroupe deux réservations) alors qu'un autre versement seul, au montant du séjour, arrive dans le délai (vrai : deux versements Airbnb seuls au même montant fin janvier 2026).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77s.test.js, test « versement groupé » : ligne au montant du séjour seule = raison gardée ; ligne au montant du versement groupé = prouvé avec cette ligne."
+   },
+   {
+    "cas": "Annulation, remboursement ou autre ligne du même code hors séjour, de tout signe, dans un versement après le 31/12.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77s.test.js, test « ligne du même code hors séjour » : ajustement de −3000 et de +3000 (inventés) : raison gardée, cause « ajustement du séjour après le 31/12 »."
+   },
+   {
+    "cas": "Même ligne de banque candidate pour un séjour au 418 et pour un versement « en transit ».",
+    "fait": true,
+    "preuve": "tests/compta-lotA77s.test.js, test « en transit » (3e cas) : une seule ligne pour un séjour au 418 et un versement en transit : le séjour la prend, le transit reste « a-prouver »."
+   },
+   {
+    "cas": "Banque N+1 non lue (panne, ou lecteur absent : suivantes = null).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77s.test.js, test « banque N+1 non lue » : suivantes null ou absent : statut, raison et cause d'avant ; fin-lmnp.js passe null quand la lecture tombe en panne (suivantesEnPanne)."
+   },
+   {
+    "cas": "Banque N+1 lue mais aucune ligne au même montant dans le délai.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77s.test.js, même test : ligne d'un autre libellé seule = raison gardée et cause « non trouvé dans la banque lue jusqu’au 31/03/2026 » (date de la dernière ligne, inventée) ; banque vide = cause « aucune ligne lue » ; total toujours complet."
+   },
+   {
+    "cas": "Libellé d'une autre plateforme ou d'un autre payeur au même montant (vrai : Abritel versé par « PayPal … VRBO » le 02/01/2026 ; le motif de config est « abritel »).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77s.test.js, test « autre libellé » : libellé « PAYPAL VRBO » non relié pour Airbnb ; test Abritel : même libellé non relié (motif « abritel »), libellé Abritel relié."
+   },
+   {
+    "cas": "Deux versements au même montant dans le délai (vrai en janvier 2026 : deux versements Airbnb au même montant, à trois jours d'écart).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77s.test.js, test « deux versements au même montant » : la ligne va au versement le plus ancien, l'autre séjour garde sa raison."
+   },
+   {
+    "cas": "Ligne de banque datée avant le versement de la plateforme, ou après versement + apresJours.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77s.test.js, test « autre libellé, un centime… » : ligne du 31/12 (avant le versement) et du 07/01 (après +5 jours) non reliées ; ligne du 06/01 (dernier jour du délai) reliée."
+   },
+   {
+    "cas": "Montant de banque différent d'un centime (frais).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77s.test.js, même test : un centime de moins ou de plus = non relié."
+   },
+   {
+    "cas": "Ligne de banque N+1 en double (deux relevés qui se chevauchent : même compte, date et montant).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77s.test.js, test « deux lignes identiques » : même compte, date et montant = raison gardée, cause « relevés qui se chevauchent » ; même date et montant sur un autre compte = relié à la première."
+   },
+   {
+    "cas": "Versement parti avant le 31/12 et pas vu en banque N (en transit), vu en banque N+1 au même montant.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77s.test.js, test « en transit » : versement du 29/12 absent de la banque N, lu le 02/01 en banque N+1 = transit « prouve » avec la ligne, total 0, aucune cause « en transit » ; banque N+1 vide = « a-prouver » et cause gardée ; relevés N non prouvés complets = comportement d'avant. Vrai 2025 : aucun versement en transit (cas à zéro)."
+   },
+   {
+    "cas": "Produit constaté d'avance (487) : séjour à cheval versé avant le 31/12 avec des nuits en N+1.",
+    "fait": true,
+    "preuve": "Inchangé : code de la cause 487 non touché ; test A24b « versé avant, nuits après le 31/12 : cause 487 » vert. Aucune écriture 487."
+   },
+   {
+    "cas": "Booking : versements non lus séjour par séjour (vrai : trois versements Booking de janvier 2026 non reliés).",
+    "fait": true,
+    "preuve": "LUES reste ['airbnb', 'abritel'] : aucun séjour Booking ni ligne Booking cherchée ; causes Booking d'avant inchangées (tests A24b verts) ; le motif de libellé de chaque plateforme exclut les lignes Booking."
+   },
+   {
+    "cas": "Versement du gérant en janvier (vrai : Baltard, compte rendu du 20/01/2026).",
+    "fait": true,
+    "preuve": "Hors du lot : sejours-a-recevoir.js ne lit pas les comptes rendus des gérants (hors_perimetre inchangé)."
+   },
+   {
+    "cas": "Robot lancé pour une autre année (an = 2024).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77s.test.js, test « autre année (2030) » : versement du 01/01/2031 relié à une ligne du 02/01/2031 ; aucune année écrite dans le code."
+   },
+   {
+    "cas": "Ordre de l'export faux : une réservation rangée sous le mauvais « Payout ».",
+    "fait": true,
+    "preuve": "tests/compta-lotA77s.test.js, test « somme des lignes ≠ verse » : « verse » différent de la somme des nets, ou absent = raison gardée."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Banque N+1 illisible : fin-lmnp.js met déjà « banque de l'année suivante non lue » ; les séjours gardent leur raison (cas 2).",
+   "service_sature": "Base lente ou refusée pendant la lecture de la banque N+1 : même chose, rien affirmé, raison gardée.",
+   "donnee_absente": "Banque N+1 absente ou sans la ligne : raison gardée, cause dite (cas 2 et 3)."
+  },
+  "reserves": [
+   "MOYEN reporté : séjours versés après le 31/12 cherchés avant les versements en transit plus anciens (la fiche dit « par date ») ; sans effet sur 2025 (aucun versement en transit).",
+   "FAIBLE reportés : même jour et même montant pour une ligne ; doublon sur deux comptes non signalé ; test « ordre de l'export faux » ; pas de test du passage de « suivantes » par fin-lmnp.js.",
+   "L'écriture du 418 dans le journal reste « à prouver » tant que le module entier l'est (causes Booking ouvertes)."
+  ],
+  "tests": "tests/compta-lotA77s.test.js : 10 tests verts (rouges avant le code) ; suite complète TZ=Europe/Paris node --test : 8 751 tests, les seuls échecs venaient de modules non installés dans le dossier de travail (relancés : 818 réussis) et d'un test A5a5c corrigé (exception pour l'appel sejoursARecevoirSur) ; eslint et tsc sans erreur.",
+  "retour_arriere": "git revert des commits de code du lot : le 418 reprend la raison « versement-suivant-non-controle » au prochain calcul ; rien n'est écrit dans la base à la main.",
+  "controle_en_ligne": "Après la mise en ligne, sans rien modifier : lire en base le résultat de la fin d'année LMNP 2025 (fin_lmnp.sejours_a_recevoir, version sejours-a-recevoir-2) au prochain passage du robot : le séjour Airbnb du 30/12 au 01/01 doit être « prouve » avec l'id de la ligne CA du 02/01/2026 ; sinon dire la cause."
+ }
+}
