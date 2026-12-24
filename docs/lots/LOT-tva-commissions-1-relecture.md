@@ -1,8 +1,22 @@
 Verdict : pro
 
-Relecteur : agent a4b425a4d16a56217
+Relecteurs : agent a45bca527df0dd7b0 (dernière relecture, juste dessous), agent a4b425a4d16a56217 (la suite)
 Base : ad5089ce08944534ba7d422aa4b8402589524072
-Relu : 219fdea42c025a6517a9729ed3b23e801d7ff2f1
+Relu : 96ff77b20eb3ab4c14654c68f41df72f284cfb28
+
+## Dernière relecture : réunion avec les lots A26j-2, A26j-3 et A26j-4 (219fdea42c025a6517a9729ed3b23e801d7ff2f1 à 96ff77b20eb3ab4c14654c68f41df72f284cfb28)
+
+Verdict : pro. 0 GRAVE, 0 MOYEN, 3 FAIBLE (agent a45bca527df0dd7b0).
+
+- 9ce9b545 : identique à la fusion automatique. 165343c3 : seul écart, les marqueurs de conflit retirés de docs/PLAN-RECONSTRUCTION.md, les deux textes gardés. 2ea3f50d : seul écart, api/_compta_journal_lmnp.js ; les changements des deux côtés y sont tous, clés comparées dans le même ordre (l. 248-249).
+- Lots ensemble : booking-v2 garde les ventes et la commission lues par les versements ; la recherche des commissions sans facture couvre maintenant les récapitulatifs de tous les biens, sans rien écrire ; la ligne de fidélité n'entre que dans la preuve de taxe.
+- 6ee3b95a : corrige le FAIBLE 1 ci-dessous. Réglage absent, mal formé ou hors sujet : erreur dite, aucune écriture.
+- FAIBLE 1. journal-tva-commissions.js:34 : `tva.comptes` réduit au seul compte de dette serait accepté et le contrôle ne verrait plus les autres comptes de TVA. Réglage actuel non concerné.
+- FAIBLE 2. journal-plateformes.js:26 : dit encore la TVA sur commissions non calculée.
+- FAIBLE 3. journal-tva-commissions.js:87 : bien attendu sans récapitulatif, ancien FAIBLE 2.
+- Lancé : essais touchés et voisins, 610 réussis, 0 échec, 0 sauté ; types et style, rien ; sept pannes posées, toutes vues par des essais. Limites : suite complète non lancée, base et ligne non vues.
+
+## Relecture précédente (jusqu'à 219fdea42c025a6517a9729ed3b23e801d7ff2f1)
 
 0 GRAVE, 0 MOYEN, 6 FAIBLE. Relecture centrée sur la fusion cd9b441d et les corrections 8de54a0c, avec le module entier et son branchement.
 

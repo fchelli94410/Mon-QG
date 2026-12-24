@@ -2,13 +2,13 @@
   "lot": "tva-commissions-1",
   "objet": "Location meublée : TVA due sur les commissions Booking écrite au journal, séjour Abritel de décembre 2024 reconnu, date de seuil corrigée",
   "auteur": "fil Prouver les recettes et la TVA LMNP",
-  "relecteur": "agents a566bd7db2cc41237 et a4b425a4d16a56217",
+  "relecteur": "agents a566bd7db2cc41237, a4b425a4d16a56217 et a45bca527df0dd7b0",
   "verdict": "pro",
   "graves": 0,
   "base": "ad5089ce08944534ba7d422aa4b8402589524072",
-  "relu": "219fdea42c025a6517a9729ed3b23e801d7ff2f1",
+  "relu": "96ff77b20eb3ab4c14654c68f41df72f284cfb28",
   "rapport": "docs/lots/LOT-tva-commissions-1-relecture.md",
-  "rapport_sha256": "df4ee518407ec5666ab5518cf607d1ddd4f1a940bc69413e1762098ce30c6eef",
+  "rapport_sha256": "3d78f2c4562cab595e1ac4aa5cc80255f77b35bb04f19c00576434495352fbcf",
   "refus": [],
   "regles_comptables": [
     "lmnp-tva-franchise-en-base"
@@ -132,7 +132,7 @@
       {
         "cas": "Taux, compte ou liste des factures absents ou invalides dans config/taxe-tva.json",
         "fait": true,
-        "preuve": "tests/compta-lot-tva-commissions-1.test.js, même essai que l'ancienne version : neuf réglages invalides, erreur dite, aucune écriture ; au robot : journal rendu, code tva-commissions-en-erreur"
+        "preuve": "tests/compta-lot-tva-commissions-1.test.js, même essai que l'ancienne version : douze réglages invalides, erreur dite, aucune écriture ; au robot : journal rendu, code tva-commissions-en-erreur"
       },
       {
         "cas": "Séjour Abritel de l'année d'avant, à cheval, dont l'export des paiements de l'année ne porte aucune ligne",
@@ -145,7 +145,7 @@
       "service_sature": "Lecture ratée : chemin existant inchangé (code lecture-ratee, le passage s'arrête, l'ancien journal reste) ; relu, pas d'essai nouveau dans ce lot",
       "donnee_absente": "tests/compta-lot-tva-commissions-1.test.js, même essai pour le jeu absent, et « robot : jeu de factures changé pendant le passage = entrees-changees ; réglages invalides = dit, journal rendu sans cette TVA »"
     },
-    "tests": "Essais des fichiers touchés sur la version relue : 124 réussis, 0 échec ; types et style : 0 erreur. Suite complète sur la version relue arrêtée par la limite de temps du poste : 8274 essais réussis, 0 échec jusque-là, donc PAS terminée ; la recette la rejoue en entier. Restes faibles dits au rapport : six, aucun ne change un chiffre de 2025.",
+    "tests": "Essais des fichiers touchés et voisins : 741 lancés, 739 réussis, 2 sautés, 0 échec ; types et style : 0 erreur. Suite complète, sur la version d'avant la dernière réunion, arrêtée par la limite de temps du poste : 8274 essais réussis, 0 échec jusque-là, donc PAS terminée ; la recette la rejoue en entier. Restes faibles dits au rapport : aucun ne change un chiffre de 2025.",
     "retour_arriere": "git revert du lot ; aucune donnée modifiée, les jeux et le journal sont recalculés au passage suivant.",
     "controle_en_ligne": "Pas encore possible : appli coupée. Dès son retour, dans cet ordre : robot « Comptes intermédiaires » (relit les factures Booking avec le nouveau lecteur), puis « Classement ». Regarder au journal : une écriture de TVA par facture rangée, total égal au calcul gardé hors du dépôt, aucune ligne en 4456 ni 4457, séjour Abritel de décembre 2024 sorti de la liste à prouver. Tant que le premier robot n'est pas passé, la famille Booking est dite refusée et ses lignes ne sont pas écrites."
   }
