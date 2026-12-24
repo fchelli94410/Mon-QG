@@ -126,7 +126,7 @@
    "FAIBLE reportés : même jour et même montant pour une ligne ; doublon sur deux comptes non signalé ; test « ordre de l'export faux » ; pas de test du passage de « suivantes » par fin-lmnp.js.",
    "L'écriture du 418 dans le journal reste « à prouver » tant que le module entier l'est (causes Booking ouvertes)."
   ],
-  "tests": "tests/compta-lotA77s.test.js : 10 tests verts (rouges avant le code) ; suite complète TZ=Europe/Paris node --test : 8 751 tests, les seuls échecs venaient de modules non installés dans le dossier de travail (relancés : 818 réussis) et d'un test A5a5c corrigé (exception pour l'appel sejoursARecevoirSur) ; eslint et tsc sans erreur.",
+  "tests": "tests/compta-lotA77s.test.js : 10 tests verts (rouges avant le code) ; suite complète TZ=Europe/Paris node --test : près de 9 000 tests, les seuls échecs venaient de modules non installés dans le dossier de travail (relancés : tous réussis sauf ce test) et d'un test A5a5c corrigé (exception pour l'appel sejoursARecevoirSur) ; eslint et tsc sans erreur.",
   "retour_arriere": "git revert des commits de code du lot : le 418 reprend la raison « versement-suivant-non-controle » au prochain calcul ; rien n'est écrit dans la base à la main.",
   "controle_en_ligne": "Après la mise en ligne, sans rien modifier : lire en base le résultat de la fin d'année LMNP 2025 (fin_lmnp.sejours_a_recevoir, version sejours-a-recevoir-2) au prochain passage du robot : le séjour Airbnb du 30/12 au 01/01 doit être « prouve » avec l'id de la ligne CA du 02/01/2026 ; sinon dire la cause."
  }
