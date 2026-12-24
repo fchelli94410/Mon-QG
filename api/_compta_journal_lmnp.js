@@ -56,7 +56,7 @@ const CASE_DOTATIONS = (REGLES_CASES.find((/** @type {any} */ r) => r.p.some((/*
 const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || [];
 /** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */
 const JEUX_LUS_PLATEFORMES = [...JEUX_PLATEFORMES, 'nuits', 'paypal', 'taxe-tva'];
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-28'; // lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28)
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-29'; // lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28) ; lot tva-plateformes-1 : TVA des frais des plateformes jugée d'après leurs factures (29)
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
@@ -256,7 +256,8 @@ async function ranger(an, d) {
   // factures des biens sans jeu (lot tva-factures-texte-2) : noms filtrés par la base, puis le texte des seules factures de la plateforme
   const shasTva = new Set(); if (typeof depot.etatNoms === 'function') for (const mot of nomsFactures(cfgTaxe.tva)) for (const x of await depot.etatNoms(CLE_TEXTE, mot)) if (nomDeFacture(x.nom, mot)) shasTva.add(String(x.cle).slice(CLE_TEXTE.length));
   const textesTva = Object.entries(await textesDe([...shasTva].sort())).map(([x, texte]) => ({ sha: x, texte }));
-  const cles_tva = jt.map((j) => (j ? j.cle : null)), tvaC = M.ecrituresTvaCommissions({ an, tva: cfgTaxe.tva, jeux: Object.fromEntries(idsTva.map((id, i) => [id, jt[i]])), versements: ap.pieces, textes: textesTva, loueur: NOM_COMPLET, attendus: (cfgTaxe.taxe.autresProfils || []).length > 0 });
+  const profils = cfgTaxe.taxe.autresProfils || [], ex = ap.exports, profilsLus = profils.length && !ex ? null : profils.map((/** @type {any} */ x, /** @type {number} */ i) => ({ bien: x.bien, annonce: x.annonce, faits: ex ? ex[i] : [] })), cles_tva = jt.map((j) => (j ? j.cle : null)), tvaC = M.ecrituresTvaCommissions({ an, tva: cfgTaxe.tva, jeux: Object.fromEntries(idsTva.map((id, i) => [id, jt[i]])), versements: ap.pieces, textes: textesTva, loueur: NOM_COMPLET, attendus: profils.length > 0,
+    nuits: pf.jeux.nuits, reservations: pf.jeux, autresProfils: profilsLus });
   const codesDe = (/** @type {string} */ quoi, /** @type {any} */ r) => { const nb = (/** @type {string[]} */ etats) => r.familles.filter((/** @type {any} */ x) => etats.includes(x.etat)).length, refusees = nb(['refusee']), incompletes = nb(['incomplete', 'absente']);
     return [...(r.erreur ? [{ code: `${quoi}-en-erreur` }] : []), ...(refusees ? [{ code: `${quoi}-refusees`, nombre: refusees }] : []), ...(incompletes ? [{ code: `${quoi}-incompletes`, nombre: incompletes }] : [])]; };
   const codesPlat = [...codesDe('plateformes', plat), ...codesDe('autre-profil', aut), ...codesDe('gerants', ger), ...codesDe('conciergerie', con), ...codesDe('tva-commissions', tvaC)];
