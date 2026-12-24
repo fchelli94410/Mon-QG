@@ -1,0 +1,138 @@
+{
+  "lot": "ouverture-lue-1",
+  "objet": "Lecteur unique des ouvertures rangées en base (location meublée et sociétés), non branché",
+  "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+  "relecteur": "ab2fbc73684ac1196",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "8a0f08988aaf667df350a81ed2909e220cb707af",
+  "relu": "f13a93138f05024b49ae04aa950f7a15277ef10a",
+  "rapport": "docs/lots/LOT-ouverture-lue-1-relecture.md",
+  "rapport_sha256": "0df6f2ca57943811e6c1bf62d09b9ea4ab8e611a64812c73c3ca77fe4b55e886",
+  "regles_comptables": "aucune : lecture seule de l'ouverture déjà calculée (PCG art. 112-2), aucun montant, compte ni statut du journal actuel ne change",
+  "refus": [],
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 66, lot 66a : un seul lecteur des ouvertures déjà rangées en base (location meublée et sociétés), dans de nouveaux fichiers seulement (coordinateur, 24/12/2026)",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « location meublée, égale au bilan déposé » et « vrais programmes d'écriture » ; trois nouveaux fichiers, aucun fichier de journal touché"
+      },
+      {
+        "demande": "À partir de 2026, année écrite en config, l'ouverture rangée est obligatoire et seule source : absente, elle arrête la lecture ; 2025 et avant gardent le FEC, même si une ouverture 2025 existe un jour",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « réglages réels », « absente » et « avant la première année » : base pas lue avant 2026, arrêt sans FEC ensuite"
+      },
+      {
+        "demande": "Ouverture en erreur, retouchée, d'une autre année, d'une autre société, illisible, déséquilibrée ou au statut « écart » : aucune ligne rendue, code dit",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « retouchée », « autre année », « autre société », « statut ecart », « rangée en erreur », « illisible », « déséquilibrée »"
+      },
+      {
+        "demande": "Lignes rendues au format du moteur du journal, jamais « prouvées » : elles sont reprises du cabinet",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « sociétés » et « moteur du journal » : statut « a-prouver » sur chaque ligne"
+      },
+      {
+        "demande": "Ce lot ne branche rien : aucun journal ne lit encore ce lecteur, aucun chiffre de 2025 ne change (lots 66b et 66c ensuite)",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : aucun import du lecteur hors de son test (relecture)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Location meublée 2026 : ouverture égale au bilan déposé, aucun compte de banque, prêts, compte de l'exploitant, perte au 129 et charge à payer 408",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « location meublée, égale au bilan déposé »"
+      },
+      {
+        "cas": "Chelsy 2026 : le cabinet numérote le dépôt à terme et les intérêts courus autrement que l'appli (table « reprise »)",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « table « reprise » »"
+      },
+      {
+        "cas": "FCI 2026 : ouverture équilibrée mais « repris-incomplet » (cases de la plaquette illisibles)",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « sociétés : repris-incomplet »"
+      },
+      {
+        "cas": "Société dont l'ouverture est « repris-egal » : égale à la plaquette du cabinet, dépôt du bilan non prouvé",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « sociétés : repris-egal »"
+      },
+      {
+        "cas": "Ouverture « non-controle » d'une société : plaquette absente ou pas lue",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « sociétés : non-controle »"
+      },
+      {
+        "cas": "Année 2025 demandée, et une ouverture 2025 existe en base",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « avant la première année »"
+      },
+      {
+        "cas": "Ouverture 2026 absente alors que le FEC 2025 existe",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « absente »"
+      },
+      {
+        "cas": "Montant, année, société ou statut changé à la main dans la clé, sans refaire l'empreinte",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « retouchée à la main »"
+      },
+      {
+        "cas": "Ouverture juste mais rangée sous la clé d'une autre année ou d'une autre société",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « autre année, autre société »"
+      },
+      {
+        "cas": "Ouverture au statut « ecart » : elle diffère du bilan déposé ou de la plaquette",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « statut « ecart » »"
+      },
+      {
+        "cas": "Ouverture recalculée plus tard avec une nouvelle plaquette",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « recalculée »"
+      },
+      {
+        "cas": "Résultat au 120 ou 129 et ancien résultat sur le même compte : deux lignes de même compte",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « résultat et ancien résultat »"
+      },
+      {
+        "cas": "Location meublée au statut « a-prouver » (dépôt non prouvé, bilan remplacé, case illisible)",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « location meublée « a-prouver » »"
+      },
+      {
+        "cas": "Location meublée : sa clé ne porte pas de société, et son empreinte n'inclut ni l'année ni l'exercice clos",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « autre année ; autre société »"
+      },
+      {
+        "cas": "Société sans ouverture prévue en config, et table « reprise » illisible ou réglages du journal absents",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « année, réglage, société »"
+      },
+      {
+        "cas": "Tiers de l'ouverture (fournisseurs, clients) passés au moteur du journal",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « moteur du journal »"
+      },
+      {
+        "cas": "Ce que la clé dit à part : raisons, faits dits, ligne de résultat de l'exercice",
+        "fait": true,
+        "preuve": "tests/ouverture-lue.test.js : « résultat et ancien résultat ; moteur du journal »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/ouverture-lue.test.js : « illisible » et « déséquilibrée »",
+      "service_sature": "tests/ouverture-lue.test.js : « absente ; lecture ratée : autre code, aucune exception »",
+      "donnee_absente": "tests/ouverture-lue.test.js : « absente », « rangée en erreur », « année, réglage, société »"
+    },
+    "tests": "tests/ouverture-lue.test.js : 19 réussis, 0 échec, vus en échec avant le code ; suite entière sur fd34485d : environ 9 000 réussis, 1 échec (réglage inconnu de l'inventaire des nombres), corrigé, ce fichier relancé : 35 réussis, 0 échec ; suites relances, nuit, lmnp, gestion, perso, zip, pointage à 0 ; tsc et eslint 0 erreur sur la version fusionnée",
+    "retour_arriere": "git revert du lot : nouveaux fichiers qu'aucun code ne lit, aucune donnée en base",
+    "controle_en_ligne": "Pas encore fait. Reste ouvert, dit par le relecteur : le lecteur n'a pas lu les trois vraies clés (extraction refusée sur ce poste) ; leurs lignes sont contrôlées dans la base, toutes lisibles et équilibrées. Lecture complète au premier branchement, 66b puis 66c, avant tout journal 2026"
+  }
+}
