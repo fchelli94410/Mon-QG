@@ -64,7 +64,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const vu = d.controle ? await d.controle(an, E, { releves: rl, classement: cl }) : null; // lot provisoire-depuis-base-2 : sur les jeux lus ici, avant tout calcul
   if (vu && !vu.ok) return vu;
   const fec = fe && fe.valeur && fe.valeur.doc ? (await faits.faitsDuDoc('fec', fe.valeur.doc)).map(([, v]) => v) : [];
-  const gl408 = ouverture ? await gl408De(an, e, cfg, ouverture, faits) : null; // lot detail-408-ouverture-1
+  const cite = ouverture ? await glCite(an, e, cfg, ouverture, faits) : null; // lots detail-408-ouverture-1 et cca-ouverture-1
   // lignes de banque du 1er trimestre de N+1 (paiements d'après le 31/12) des comptes de l'entité, version du lecteur en vigueur
   const v = encodeURIComponent(VERSION_LECTEUR), comptes = comptesDe(E).map((c) => c.id);
   const suivants = comptes.length ? ((await base(`compta_lignes?version_lecteur=eq.${v}&compte=in.(${comptes.join(',')})&date_op=gte.${an + 1}-01-01&date_op=lte.${an + 1}-03-31&select=id,compte,date_op,montant,libelle&order=id&limit=1000`)) || [])
@@ -84,13 +84,13 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   // lot chelsy-qp-ag : faits « pv-sci » des PV listés en config (od.sci.liste[].pv[N-1]), lus par clé EXACTE (jamais un balayage)
   const clesPv = cfg.od && cfg.od.sci && cfg.od.sci.rattachement ? (cfg.od.sci.liste || []).flatMap((/** @type {any} */ s) => (s.pv && Array.isArray(s.pv[String(an - 1)]) ? s.pv[String(an - 1)] : []).map((/** @type {any} */ p) => p && p.sha256)).filter((/** @type {any} */ h) => typeof h === 'string' && /^[0-9a-f]{64}$/.test(h)).map((/** @type {string} */ h) => `enregistre:${e}:${an - 1}:pv-sci:${h}`) : [];
   const pvSci = clesPv.length ? [...(await faits.lire(clesPv))].map(([cle, valeur]) => ({ cle, valeur })) : [];
-  const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: glSur && glSur.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: invSur && invSur.valeur, ventes, jur: jur && jur.valeur, assureurs, ecrituresGl, ouverture, gl408: gl408 ? gl408.ecritures : undefined }); // lot FCI-B3-78a-2a-1
+  const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: glSur && glSur.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: invSur && invSur.valeur, ventes, jur: jur && jur.valeur, assureurs, ecrituresGl, ouverture, gl408: cite ? cite.e408 : undefined, gl486: cite ? cite.e486 : undefined }); // lot FCI-B3-78a-2a-1
   const j = r.journal, c = r.comparaison;
   if (d.provisoire && !ouvertureEcrite(j, ouverture.lignes)) return { ok: false, code: 'a-nouveaux-differents', refusees: j.controles.refusees.length, erreur: 'écriture d’à-nouveaux différente de l’ouverture lue' };
   const contenu = {
     regle: `journal en partie double de l'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = ${ouverture ? 'ouverture rangée en base' : 'clôture du FEC de N-1'}, OD de fin d'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)`,
     version_code: VERSION_JOURNAL, entite: E, ...(d.provisoire ? { provisoire: true } : {}),
-    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, ...(ouverture ? { ouverture: { cle: ouverture.cle, calcul: ouverture.calcul, statut: ouverture.statut, raisons: ouverture.raisons, dits: ouverture.dits } } : {}), gl: gl ? gl.cle : null, ...(gl408 ? { gl_ouverture: gl408.cle } : {}), dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, inventaire: invSur ? invSur.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, suivants: suivants.length },
+    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, ...(ouverture ? { ouverture: { cle: ouverture.cle, calcul: ouverture.calcul, statut: ouverture.statut, raisons: ouverture.raisons, dits: ouverture.dits } } : {}), gl: gl ? gl.cle : null, ...(cite ? { gl_ouverture: cite.cle } : {}), dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, inventaire: invSur ? invSur.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, suivants: suivants.length },
     ecritures: ecrituresRangees(j.ecritures),
     preuves_lignes: true, // lot e48-calc : preuve de chaque ligne gardée (preuve pièce + banque de chaque case, compta/preuves/preuve-case.js) ; absent = ancien rangement
     balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: doute ? [...r.statuts, { quoi: 'grand livre du cabinet', statut: 'a-prouver', raison: doute, comptes: [] }] : r.statuts, comparaison: d.provisoire ? null : c
@@ -159,26 +159,30 @@ async function gelEntite(faits, E, an, maintenant, jeu, cfg, apres = false) {
 /**
  * Lot detail-408-ouverture-1 : écritures du 408 du grand livre de N-1 cité par l'ouverture rangée (jeu lu par sa clé exacte, jamais le plus
  * récent), refus de lecture compris. null = pas lu : société sans réglage de 408, aucun 408 à l'ouverture, clé absente ou d'un autre exercice.
- * ecritures null = jeu ou document absent, ou écriture d'un autre texte : aucun détail plutôt qu'une liste partielle.
+ * Lot cca-ouverture-1 : même lecture pour un 486 réglé. e408 : écritures du 408 ; e486 : toutes les lignes, la pièce entière d'un 486 est
+ * nécessaire ; absents sans objet ; null = jeu ou document absent, ou ligne d'un autre texte : aucun détail plutôt qu'une liste partielle.
  * @param {number} an @param {string} e @param {any} cfg @param {any} ouverture @param {any} faits
+ * @returns {Promise<{ cle: string, e408?: any[] | null, e486?: any[] | null } | null>}
  */
-async function gl408De(an, e, cfg, ouverture, faits) {
-  const cle = ouverture.gl;
-  if (!(cfg.od && cfg.od.fnp) || !ouverture.lignes.some((/** @type {any} */ l) => l.compte.startsWith('408')) || !new RegExp(`^jeu:gl-${e}:${an - 1}:[0-9a-f]{64}$`).test(String(cle))) return null;
-  const rien = { cle, ecritures: null }, jeu = (await faits.lire([cle])).get(cle), docs = jeu && Array.isArray(jeu.docs) && jeu.docs.length ? jeu.docs : null;
-  if (!docs) return rien;
-  const lus = await faits.lire(docs), reprise = cfg.reprise || {}, /** @type {any[]} */ ecritures = [];
+async function glCite(an, e, cfg, ouverture, faits) {
+  const cle = ouverture.gl, od = cfg.od || {}, a = (/** @type {(c: string) => boolean} */ f) => ouverture.lignes.some((/** @type {any} */ l) => f(l.compte));
+  const v408 = !!od.fnp && a((c) => c.startsWith('408')), v486 = a((c) => c.startsWith('486') && (od.cca || []).includes(c));
+  if (!(v408 || v486) || !new RegExp(`^jeu:gl-${e}:${an - 1}:[0-9a-f]{64}$`).test(String(cle))) return null;
+  const rend = (/** @type {any[] | null} */ q, /** @type {any[] | null} */ t) => ({ cle, ...(v408 ? { e408: q } : {}), ...(v486 ? { e486: t } : {}) });
+  const jeu = (await faits.lire([cle])).get(cle), docs = jeu && Array.isArray(jeu.docs) && jeu.docs.length ? jeu.docs : null;
+  if (!docs) return rend(null, null);
+  const lus = await faits.lire(docs), reprise = cfg.reprise || {}, /** @type {any[]} */ lignes = [];
   for (const doc of docs) {
     const dv = lus.get(doc);
-    if (!dv) return rien;
+    if (!dv) return rend(null, null);
     for (const [, v] of await faits.faitsDuDoc('gl', doc)) {
-      const c = v.champs, compte = String(v.reference || '');
-      if (!c || c.etiquette !== 'ecriture' || (compte && !compte.startsWith('408') && !String(reprise[compte] || '').startsWith('408'))) continue; // refus sans compte lu : peut-être un 408
-      if (v.texte_sha !== dv.texte_sha) return rien;
-      ecritures.push({ compte, date: v.date || null, debit: c.debit, credit: c.credit, libelle: v.libelle_imprime || null, refus: !!c.refus });
+      const c = v.champs;
+      if (c && c.etiquette === 'ecriture') lignes.push({ autre: v.texte_sha !== dv.texte_sha, l: { compte: String(v.reference || ''), date: v.date || null, debit: c.debit, credit: c.credit, libelle: v.libelle_imprime || null, piece: c.piece || null, journal: c.journal || null, refus: !!c.refus } });
     }
   }
-  return { cle, ecritures };
+  const garder = (/** @type {any[]} */ t) => (t.some((x) => x.autre) ? null : t.map((x) => x.l));
+  // refus sans compte lu : peut-être un 408
+  return rend(garder(lignes.filter(({ l }) => !l.compte || l.compte.startsWith('408') || String(reprise[l.compte] || '').startsWith('408'))), garder(lignes));
 }
 
 /** l'unique écriture d'à-nouveaux est l'ouverture lue, ligne par ligne @param {any} j @param {any[]} lignes */
