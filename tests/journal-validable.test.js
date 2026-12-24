@@ -59,8 +59,14 @@ test('journal entièrement juste, exercice fini, dit à jour : validable, sans r
   assert.ok(!JSON.stringify(meuble().plateformes.restes).includes('egal'), 'forme du vrai code : jamais « egal » pour une plateforme');
 });
 
+// lot chelsy-arretes : plus aucune entité réelle sans l'option ; le cas reste testé sur une copie des réglages sans elle
+const SA = copie(REGLAGES); delete SA.journaux.entites.CHELSY.arretes;
 test('société sans arrêtés réglés : relevés non contrôlés un par un, une seule raison ; ventes pas demandées', () => {
-  const v = societe('CHELSY'), C = { entite: 'CHELSY' }; delete v.controles.ventes;
+  const S = (/** @type {any} */ journal, /** @type {any} */ plus = {}) => jugerJournal({ entite: 'FCI', an: 2031, jour: APRES, a_jour: true, journal, ...plus }, SA);
+  const v = juste('societe', { ...attenduDe('CHELSY', 2031, SA.journaux) }), C = { entite: 'CHELSY' };
+  v.ecritures = [ecriture([ligne('512001', 700), ligne('706000', 0, 700)])]; // inventé
+  v.balance = { 512001: vide(), 706000: vide() }; // inventé
+  v.controles.soldes_banque = soldes(SA.journaux.entites.CHELSY); delete v.controles.ventes;
   for (const x of [undefined, null, {}, [], { total: 0 }]) { v.controles.arretes = x; assert.deepEqual(dit(S(v, C)).filter((y) => /non contrôlés/.test(y)), ['.controles.arretes=relevés de l\'exercice non contrôlés un par un(1)'], JSON.stringify(x)); }
   delete v.controles.arretes; assert.equal(S(v, C).raisons.length, 1); assert.equal(S(v, C).raisons[0].permanent, true);
   v.controles.arretes = { total: 3 }; assert.ok(dit(S(v, C)).includes('.controles.arretes.egaux=absent(1)'), 'arrêtés à moitié rangés : jugés en entier');

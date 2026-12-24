@@ -1,0 +1,82 @@
+{
+  "lot": "ouverture-lmnp-2",
+  "demande": [
+    "Coordinateur (24/12 7 h 03 Paris) : le 129 de la clé d'ouverture doit dire qu'il est le résultat 2025, avec sa source, pour que l'affectation 2026 s'écrive (règle de a11 et a12 de l'étape 77, déjà « pro »)."
+  ],
+  "existant": "Cherché dans le dépôt et en base le 24/12 (lecture seule). compta/preuves/ouverture-suivante.js › lignesOuverture (lot ouverture-2026-1) tire les lignes de la clé base-ouverture:N+1 de compta/faits/journal.js › aNouveauxDuFec, qui marque déjà « resultat_n1 » la ligne 120000 ou 129000 calculée sur les classes 6 et 7 du FEC de N ; lignesOuverture ne garde que compte, tiers, débit, crédit, date : la marque est perdue. Le programme des sociétés (compta/preuves/ouverture-entite.js:60) marque déjà « resultat_exercice: true » les lignes de résultat ; compta/preuves/ouverture-lue.js:69 recopie cette marque. api/_compta_journal_lmnp.js › aNouveaux (lot ouverture-lmnp-1) recopie les lignes champ par champ sans la marque ; compta/preuves/affectation.js › odAffectation (lot A77t, règle affectation-resultat-exploitant-individuel, déjà « pro ») écrit l'affectation sur la seule ligne marquée resultat_n1, sinon « affectation-a-prouver ». La clé est écrite par le robot Classement (compta/preuves/classement.mjs, op=ouverturelmnp, exercice 2025). En base : base-ouverture:2026, 129000 au débit sans marque ; cases du bilan déposé comparées à l'euro, case 136 (résultat) « egal-euro » ; dits vide.",
+  "preuve_de_fin": "1) Tests (données inventées) : ouverture-suivante marque « resultat_exercice: true » la seule ligne venue du résultat des classes 6 et 7 du FEC de N (perte = 129000 au débit, bénéfice = 120000 au crédit), jamais un 12 ancien repris du bilan (deux lignes 129000 possibles : une seule marquée) ; résultat nul = aucune ligne marquée ; controlerOuverture compare aussi la marque (une marque perdue ou mal placée = clé refusée, ouverture-retouchee) ; version suivante d'ouverture-suivante (empreinte de la clé changée : le robot la récrit) ; journal LMNP : une ligne de la clé marquée resultat_exercice devient resultat_n1 pour odAffectation, d'où l'affectation du 1er janvier (débit 108000, crédit 129000 pour une perte), « à prouver » ; clé sans marque (ancienne clé) = aucune affectation, affectation-a-prouver ; marque sur une ligne non 120000/129000, avec tiers, ou deux marques = affectation-a-prouver. 2) Essais avant relecture, dont la vraie clé recopiée hors dépôt passée au nouveau programme (marque sur le seul 129000). 3) npm test des fichiers touchés à 0 échec, relecture « pro ». 4) En ligne, lecture seule : après le passage du robot Classement LMNP 2025 (fil sécurité), base-ouverture:2026 porte resultat_exercice sur le seul 129000, mêmes 41 lignes et mêmes montants ; journal 2026 : attend le jeu « classement » 2026 (contrôle dit non fait sinon).",
+  "cas_reels": [
+    {
+      "cas": "LMNP 2025 : perte, 129000 au débit dans la clé, case 136 du bilan déposé égale à l'euro, 108000 non viré, aucun 12 ancien (dits vide)",
+      "attendu": "clé : le seul 129000 porte resultat_exercice ; journal 2026 : affectation du 1er janvier débit 108000 / crédit 129000 du même montant, « à prouver », raison du lot A77t ; 129 soldé, 108 diminué ; aucune autre ligne changée",
+      "piege": false
+    },
+    {
+      "cas": "Bénéfice de N (essai inventé)",
+      "attendu": "120000 au crédit marqué ; affectation débit 120000 / crédit 108000",
+      "piege": true
+    },
+    {
+      "cas": "FEC de N avec un 129 ancien non affecté ET le résultat de N (dit resultat-anterieur-non-affecte ; essai inventé)",
+      "attendu": "deux lignes 129000 (ou 129000 et 120000) : seule celle du résultat de N marquée ; journal : affectation-a-prouver (un autre 12 présent), rien d'écrit, jamais deux résultats sommés",
+      "piege": true
+    },
+    {
+      "cas": "Résultat de N nul (essai inventé)",
+      "attendu": "aucune ligne de résultat, aucune marque, aucune affectation ; aucun code s'il n'y a aucun autre 12, sinon affectation-a-prouver",
+      "piege": true
+    },
+    {
+      "cas": "Clé ancienne déjà en base, sans marque (cas actuel tant que le robot n'est pas repassé)",
+      "attendu": "journal : aucune affectation, affectation-a-prouver, comme avant ce lot ; aucune déduction depuis le compte 129",
+      "piege": true
+    },
+    {
+      "cas": "Clé retouchée à la main : marque posée sur un 164, sur une ligne avec tiers, ou sur deux lignes (essais inventés)",
+      "attendu": "marque sur un autre compte que la clé ne le permet pas : empreinte fausse = ouverture-retouchee (arrêt, lot ouverture-lmnp-1) ; empreinte refaite : odAffectation refuse (affectation-a-prouver), rien d'écrit ; limite dite : une marque posée à la main sur un ancien 129 seule ligne 12, avec l'empreinte refaite, serait acceptée par le journal (limite connue d'ouverture-lue.js) ; le robot récrit la clé au passage suivant et controlerOuverture la refuse à l'écriture",
+      "piege": true
+    },
+    {
+      "cas": "Exercice 2025 (avant la première année réglée)",
+      "attendu": "journal 2025 identique : à-nouveaux du FEC de 2024 et affectation comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "FEC de N déjà soldé (classes 6 et 7 virées au 120 ou au 129 dans le FEC ; essai inventé)",
+      "attendu": "aucune ligne marquée (aucun résultat des classes 6 et 7) ; journal : 12 présent sans marque = affectation-a-prouver, rien d'écrit",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "marque autre que true, sur une ligne illisible, ou clé illisible : lireOuverture ne recopie que resultat_exercice === true ; ligne illisible = arrêt existant ouverture-illisible ; jamais une affectation sur une marque douteuse (odAffectation refuse)",
+    "service_sature": "sans objet : aucun appel nouveau ; base muette = lecture-ratee existante, rien d'écrit",
+    "donnee_absente": "FEC de N absent ou illisible : pas de clé (arrêts existants du programme d'ouverture) ; clé sans marque : aucune affectation, affectation-a-prouver"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant a646a56b5d2fd791a",
+    "verdict": "pro",
+    "avis": "Verdict : pro. Source de la marque lue, pas déduite : aNouveauxDuFec crée la ligne de résultat à partir des seules classes 6 et 7 du FEC de N et la marque lui-même ; lignesOuverture doit seulement la recopier, jamais la reposer d'après le compte 120 ou 129 ; le journal la traduit en resultat_n1. Ne pas exiger l'égalité à la case 136 pour marquer : la marque dit quelle ligne est le résultat, pas que son montant est prouvé ; un écart de case bloque déjà la clé. Aucun GRAVE, aucun MOYEN. FAIBLE intégrés : controlerOuverture compare aussi la marque ; cas du FEC déjà soldé ajouté ; cas « résultat nul » précisé ; limite de la clé retouchée avec empreinte refaite dite."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "ouverture-lmnp-1 en recette (52f36047, base de cette branche) ; règle affectation-resultat-exploitant-individuel déjà « pro » (lot A77t, en ligne) ; base-ouverture:2026 en base"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/preuves/ouverture-suivante.js (aucune branche ne le touche, regardé le 24/12), api/_compta_journal_lmnp.js (mon lot précédent, en recette), tests. Aucun fichier de journal-lmnp.js."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "base-ouverture:2026 lue en lecture seule le 24/12 (comptes, statut, cases, dits) ; exploitant 108000 lu dans config/journal-entites.json"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "la clé change d'empreinte : le robot Classement la récrit (contrôle bloquant des lignes inchangé) ; le journal 2026 suit la nouvelle clé (cas 23 de ouverture-lmnp-1) ; 2025 inchangé (chemin FEC) ; aucun montant ne change dans la clé"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code ; repassage du robot Classement LMNP 2025 (clé sans marque)"
+    }
+  }
+}
