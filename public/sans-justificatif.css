@@ -51,6 +51,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #1A
 .duo .b{flex:1 1 auto;width:auto}
 .liens{display:flex;flex-wrap:wrap;justify-content:center;column-gap:20px}
 .lien{min-height:44px;color:#4B5160;text-decoration:underline;text-underline-offset:3px}
+.o.entier b,.o.entier small{white-space:normal;overflow:visible;text-overflow:clip;-webkit-line-clamp:none}
 .ann{min-height:56px;background:#1A1C21;color:#fff;border-radius:16px;line-height:1.25;padding:4px 6px 4px 18px;display:flex;align-items:center;justify-content:space-between;font-weight:600;flex:none}
 .ann div{min-width:0}
 .ann span,.ann em{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

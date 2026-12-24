@@ -33,7 +33,7 @@ const COMPTA = (/** @type {URL} */ u) => {
   return s ? { annee: 2031, entite: s } : {};
 };
 const LISTE_PAPIERS = { papiers: [], banque: null };
-const SANS_JUSTIFICATIF = { an: 2031, a_jour: true, code: null, limites: [], reserves: [], depenses: [], decisions: [], charges: { prouve: 0, sans_justificatif: 0, a_prouver: 0, total: 0 }, attente: null, biens: [], natures: [] };
+const SANS_JUSTIFICATIF = { an: 2031, a_jour: true, code: null, limites: [], reserves: [], depenses: [], decisions: [], charges: { prouve: 0, sans_justificatif: 0, a_prouver: 0, total: 0 }, attente: null, biens: [], natures: [], papiers_attendus: [] };
 /** adresse ouverte (grand : sur ordinateur ; l'accueil ne montre ses vrais écrans à un navigateur piloté qu'avec tel=1 ou pc8=1), texte visible quand la réponse normale est là, réponses de l'API (null = le cœur en mémoire) */
 const CAS = {
   'public/index.html': { url: '/jour?tel=1', grand: '/jour?pc8=1', pret: 'Appeler le plombier' },
