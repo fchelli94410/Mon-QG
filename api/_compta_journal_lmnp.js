@@ -37,7 +37,8 @@ import { lettrageLmnp, VERSION_LETTRAGE } from '../compta/preuves/lettrage-lmnp.
 import { CONFIG_GERANTS, JEUX_LUS_GERANTS, VERSION_JOURNAL_GERANTS, ecrituresGerants, empreintesGerants } from '../compta/preuves/journal-gerants.js';
 import { CONFIG_CONCIERGERIE, JEUX_CONCIERGERIE, VERSION_CONCIERGERIE, ecrituresConciergerie, empreintesConciergerie, piecesConciergerie } from '../compta/preuves/journal-conciergerie.js';
 import { CONFIG_AUTRE_PROFIL, VERSION_AUTRE_PROFIL, ecrituresAutreProfil, exportsAutresProfils, jeuxAutreProfil } from '../compta/preuves/journal-autre-profil.js';
-import { CONFIG_TVA_COMMISSIONS, VERSION_TVA_COMMISSIONS, ecrituresTvaCommissions, jeuxTvaCommissions, tvaInattendue } from '../compta/preuves/journal-tva-commissions.js';
+import { CONFIG_TVA_COMMISSIONS, VERSION_TVA_COMMISSIONS, ecrituresTvaCommissions, jeuxTvaCommissions, nomDeFacture, nomsFactures, tvaInattendue } from '../compta/preuves/journal-tva-commissions.js';
+import { NOM_COMPLET } from './_config.js';
 import { memeBien } from './_meme_bien.js';
 import { configTaxeTva, LECTEUR_TAXE } from './_compta_faits_taxe.js';
 import { casesDuJournal, VERSION_CASES_LMNP } from '../compta/preuves/cases-lmnp.js';
@@ -52,7 +53,7 @@ const REGLES_CASES = req('../config/liasse_is.json').resultat;
 const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || [];
 /** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */
 const JEUX_LUS_PLATEFORMES = [...JEUX_PLATEFORMES, 'nuits', 'paypal', 'taxe-tva'];
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-27'; // lot A77t : affectation du résultat de N-1 ; lot A77g1 : extournes d'ouverture ; lot A77lg : lettrage provisoire d'Airbnb et d'Abritel
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-27'; // lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
@@ -247,7 +248,10 @@ async function ranger(an, d) {
   // factures mensuelles de la conciergerie (lot A77L)
   const cles_conciergerie = jc.map((j) => (j ? j.cle : null)), con = M.ecrituresConciergerie({ an, comptes: cfg.intermediaires || {}, comptesPieces: cfg.comptes_pieces, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_CONCIERGERIE.map((id, i) => [id, jc[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, pieces: relues.conciergerie, piecesReliees: reliees, ouvertures: ouv.ouvertures, textes: relues.textes });
   // TVA due sur les commissions des plateformes étrangères (lot tva-commissions-1)
-  const cles_tva = jt.map((j) => (j ? j.cle : null)), tvaC = M.ecrituresTvaCommissions({ an, tva: cfgTaxe.tva, jeux: Object.fromEntries(idsTva.map((id, i) => [id, jt[i]])), versements: ap.pieces, attendus: (cfgTaxe.taxe.autresProfils || []).length > 0 });
+  // factures des biens sans jeu (lot tva-factures-texte-2) : noms filtrés par la base, puis le texte des seules factures de la plateforme
+  const shasTva = new Set(); if (typeof depot.etatNoms === 'function') for (const mot of nomsFactures(cfgTaxe.tva)) for (const x of await depot.etatNoms(CLE_TEXTE, mot)) if (nomDeFacture(x.nom, mot)) shasTva.add(String(x.cle).slice(CLE_TEXTE.length));
+  const textesTva = Object.entries(await textesDe([...shasTva].sort())).map(([x, texte]) => ({ sha: x, texte }));
+  const cles_tva = jt.map((j) => (j ? j.cle : null)), tvaC = M.ecrituresTvaCommissions({ an, tva: cfgTaxe.tva, jeux: Object.fromEntries(idsTva.map((id, i) => [id, jt[i]])), versements: ap.pieces, textes: textesTva, loueur: NOM_COMPLET, attendus: (cfgTaxe.taxe.autresProfils || []).length > 0 });
   const codesDe = (/** @type {string} */ quoi, /** @type {any} */ r) => { const nb = (/** @type {string[]} */ etats) => r.familles.filter((/** @type {any} */ x) => etats.includes(x.etat)).length, refusees = nb(['refusee']), incompletes = nb(['incomplete', 'absente']);
     return [...(r.erreur ? [{ code: `${quoi}-en-erreur` }] : []), ...(refusees ? [{ code: `${quoi}-refusees`, nombre: refusees }] : []), ...(incompletes ? [{ code: `${quoi}-incompletes`, nombre: incompletes }] : [])]; };
   const codesPlat = [...codesDe('plateformes', plat), ...codesDe('autre-profil', aut), ...codesDe('gerants', ger), ...codesDe('conciergerie', con), ...codesDe('tva-commissions', tvaC)];
