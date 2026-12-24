@@ -11,7 +11,7 @@ import { dateOk } from './ligne-fec.js';
 
 const req = createRequire(import.meta.url);
 const P = req('../../config/journal-gerants.json').depenses_pieces, CP = req('../../config/journal-entites.json').lmnp.comptes_pieces, IMMO = req('../../config/plan-comptable-lmnp.json').immobilisations;
-const EXCLUS = new RegExp(P.exclus), NATURES = P.natures.map((/** @type {any} */ n) => ({ ...n, motif: new RegExp(n.motif) })), REFACTURE = new RegExp(P.refacturation.motif), DEPOT = new RegExp(P.refacturation.depot);
+const EXCLUS = new RegExp(P.exclus), NATURES = P.natures.map((/** @type {any} */ n) => ({ ...n, motif: new RegExp(n.motif), exclus: n.exclus && new RegExp(n.exclus) })), REFACTURE = new RegExp(P.refacturation.motif), DEPOT = new RegExp(P.refacturation.depot);
 export const RESERVE_ACHAT = 'achat repris de la liasse : agencement ou mobilier, charge ou immobilisation à confirmer';
 export const RESERVE_CHARGE = 'charge jugée sur la facture reliée : charge ou immobilisation à confirmer';
 export const RESERVE_REFACTURE = 'refacturation au locataire égale à une charge écrite : motif à lire sur le décompte du locataire';
@@ -34,7 +34,7 @@ const compteDuBien = (/** @type {any} */ a) => Object.values(IMMO).filter(objet)
 /** pièce reliée utilisable pour cette ligne : { nature } ou null @param {any} p @param {any} l @param {string} t @param {any} e */
 function natureSurPiece(p, l, t, e) {
   const dit = ` ${net(p.remarque)} `, nature = NATURES.filter((/** @type {any} */ n) => n.motif.test(t) && n.themes.includes(p.theme));
-  if (nature.length !== 1 || EXCLUS.test(t) || !P.types.includes(p.type) || p.domaine !== 'lmnp') return null;
+  if (nature.length !== 1 || EXCLUS.test(t) || (nature[0].exclus && nature[0].exclus.test(`${t} ${net(p.remarque)}`)) || !P.types.includes(p.type) || p.domaine !== 'lmnp') return null;
   if ([...CP.doutes, 'avoir', 'devis', 'remboursement'].some((/** @type {string} */ m) => dit.includes(` ${net(m)} `))) return null;
   if (p.montant !== l.montant || p.montant_verifie !== true || p.montant_ocr === true || p.montant > CP.plafond_consommable || (p.devise && p.devise !== 'EUR')) return null;
   if (EXCLUS.test(net(p.remarque))) return null; // équipement ou rénovation nommés sur la facture seulement
@@ -96,9 +96,9 @@ export function depensesReliees(e) {
 export function refacturations(e) {
   const ouvert = (/** @type {any} */ o) => !objet(o) || (/^(165|411)/.test(String(o.compte)) && (o.debit || 0) !== (o.credit || 0) && (!o.bien || memeBien(o.bien, e.bien)));
   if (!Array.isArray(e.ouvertures) || e.ouvertures.some(ouvert) || e.comptesBanque.some((c) => /^(165|411)/.test(c)) || e.lignes.some((l) => DEPOT.test(e.libelle(l)))) return new Set();
-  const details = compter(e.lignes.filter((l) => l.sens === 'detail').map((l) => l.montant)), charges = compter(e.charges.map((c) => c.montant));
+  const details = compter(e.lignes.filter((l) => l.sens === 'detail').map((l) => l.montant)), charges = compter(e.charges.map((c) => c.montant)), depenses = compter(e.lignes.filter((l) => l.classe === 'depense').map((l) => l.montant));
   return new Set(e.details.filter((d) => {
-    if (!REFACTURE.test(e.libelle(d)) || !entier(d.montant) || d.montant <= 0 || details.get(d.montant) !== 1 || charges.get(d.montant) !== 1) return false;
+    if (!REFACTURE.test(e.libelle(d)) || !entier(d.montant) || d.montant <= 0 || details.get(d.montant) !== 1 || charges.get(d.montant) !== 1 || depenses.get(d.montant) !== 1) return false; // une autre dépense du même montant, même listée : laquelle est refacturée ?
     const c = /** @type {any} */ (e.charges.find((x) => x.montant === d.montant)), n = jours(c.jour, e.finDe(d.periode));
     return n >= 0 && n <= P.refacturation.delai_jours;
   }));

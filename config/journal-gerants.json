@@ -22,11 +22,11 @@
   "types": ["facture", "ticket"],
   "delai_facture_jours": 60,
   "natures": [
-   { "id": "réparation d'un appareil", "motif": "\\b(reparation|depannage)\\b", "themes": ["travaux"], "compte": "615200" },
+   { "id": "réparation d'un appareil", "motif": "\\b(reparation|depannage)\\b", "exclus": "rempla|remplct|pose|install|achat", "themes": ["travaux"], "compte": "615200" },
    { "id": "serrurerie", "motif": "\\bserrures?\\b", "themes": ["travaux"], "compte": "615200" },
    { "id": "petit linge et protection de literie", "motif": "\\b(couettes?|protege matelas|oreillers?|draps?)\\b", "themes": ["equipement"], "compte": "606300", "au_bilan_sauf_charge": true }
   ],
-  "exclus": "chauffe eau|ballon|chaudiere|douche|baignoire|cuisine|plaque|fenetre|volet|porte|parquet|carrelage|peinture|tableau electrique|sommier|canape|meuble|renov|refect|amenag|installation|equipement|fourniture|\\bneufs?\\b|sinistre|devis|acompte|solde|avoir|rembours|garantie|caution",
+  "exclus": "chauffe eau|cumulus|radiateur|climatis|pompe a chaleur|ballon|chaudiere|douche|baignoire|cuisine|plaque|fenetre|volet|porte|parquet|carrelage|peinture|tableau electrique|sommier|canape|meuble|renov|refect|amenag|installation|equipement|fourniture|\\bneufs?\\b|sinistre|devis|acompte|solde|avoir|rembours|garantie|caution",
   "refacturation": { "motif": "^(entretien( divers)?|nettoyage|menage|reparations?)$", "delai_jours": 92, "depot": "\\bdepots?\\b|\\bcautions?\\b" }
  },
  "tva": "^(?:tva|t v a)(?: \\d+)* sur (.+)$",

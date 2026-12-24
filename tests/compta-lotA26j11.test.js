@@ -68,7 +68,7 @@ test('lien douteux : règle avec OCR ou acompte, deux lignes, deux pièces, autr
 });
 
 test('libellé et facture en désaccord, ou équipement nommé (chauffe-eau, chaudière, douche, cuisine), rénovation, travaux : listée', () => {
-  for (const lib of ['Zorglub - Chauffe eau', 'Réparation chauffe eau', 'Réparation chaudière', 'Réparation douche', 'Réparation cuisine', 'Réparation et rénovation', 'Zorglub - Reprise de la plomberie', 'ERP', 'Zorglub - DPE location', 'Zorglub - Nettoyage suite départ']) rien(rep({}, {}, {}, lib));
+  for (const lib of ['Zorglub - Chauffe eau', 'Réparation chauffe eau', 'Réparation chaudière', 'Réparation douche', 'Réparation cuisine', 'Dépannage remplacement cumulus', 'Dépannage radiateur', 'Réparation et pose climatisation', 'Dépannage et remplacement serpentin', 'Réparation et rénovation', 'Zorglub - Reprise de la plomberie', 'ERP', 'Zorglub - DPE location', 'Zorglub - Nettoyage suite départ']) rien(rep({}, {}, {}, lib));
   for (const lib of ['Appel de fonds travaux toiture', 'Honoraires travaux', 'Réparation travaux']) rien(rep({}, {}, {}, lib), TRAVAUX);
 });
 
@@ -109,6 +109,7 @@ test('achat au bilan : tout ou rien (ligne absente, non contrôlée, somme diff�
   for (const a of [{ montant: 3701 }, { paiement: { gerant: D, faits: ['q1', 'q9'], lignes: [] } }, { compte: '218499' }, { compte: M21 }, { compte: '606300' }, { bien: 'montevrain' }, { date: `${AN - 1}-07-20` }, { plan: charge }, { paiement: { gerant: D, faits: ['q1', 'q2'], lignes: ['BA|r|1#0'] } }, { paiement: { gerant: M, faits: ['q1', 'q2'], lignes: [] } }]) { const r = deux(a); assert.deepEqual(r.od, []); assert.deepEqual(raisons(r), [LUE, LUE]); }
   assert.deepEqual(deux({}, {}, { 7: [dep('q1', 1300, 'Acompte facture zorglub'), dep('q2', 2400, 'Solde facture zorglub', { controlee: false })] }).od, []);
   assert.deepEqual(raisons(deux({}, {}, { 7: [dep('q1', 1300, 'Acompte travaux'), dep('q2', 2400, 'Solde facture zorglub')] })), [TRAVAUX, LUE]);
+  const tva = R({ 7: [dep('h1', 5000, 'Honoraires de gestion'), dep('q1', 1300, 'TVA sur Honoraires de gestion'), dep('q2', 2400, 'Solde facture zorglub')] }, { acquisitions: acq([achat(['q1', 'q2'], 3700)]) }); assert.deepEqual(tva.od.map((o) => o.lignes[1].compte), ['622620', C21, C21]);
   assert.deepEqual(deux({}, { acquisitions: acq([achat(['q1', 'q2'], 3700), achat(['q2'], 2400)]) }).od, []);
 });
 
@@ -144,6 +145,9 @@ test('jamais le produit sans la charge : charge listée, en double, ou libellé 
   seul(R(mois9(2100), {}), 1); seul(R(mois9(2100, 'Nettoyage'), literie({ classement: [banque(2100)] })), 1);
   for (const lib of ['Dépôt de garantie', 'Caution', 'Indemnité', 'Entretien et dépôt', 'Remise']) seul(R(mois9(2100, lib), literie()), 1);
   seul(R(mois9(2101), literie()), 1);
+  const deuxDep = mois9(2100, 'Nettoyage'); deuxDep[8] = [dep('m1', 2100, 'Zorglub - Nettoyage suite départ')]; seul(R(deuxDep, literie()), 1); // autre dépense du même montant, listée
+  const deuxCh = mois9(2100); deuxCh[8] = [dep('g2', 2100, COUETTE)]; const x = literie(); x.lies = [...x.lies, lien('p2#1', 'g2')]; x.pieces.push(piece('p2#1', 2100, { theme: 'equipement' })); x.acquisitions.acquisitions.push(achat('g2', 2100, { piece: 'p2#1', plan: charge })); const r = R(deuxCh, x); assert.equal(r.od.filter((o) => /petit linge/.test(o.lib)).length, 2, 'deux charges égales'); seul(r, 1);
+  seul(R(mois9(-2100), literie()), 1); // détail négatif
 });
 
 test('refacturation refusée : dépôt (165) ou créance (411) ouverts, à-nouveaux non lus, dépôt nommé au compte rendu, deux détails égaux, plus de 92 jours, avant la charge', () => {

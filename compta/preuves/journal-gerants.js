@@ -251,9 +251,9 @@ function famille(id, e) {
         continue;
       }
       const tva = n ? null : tvaDe(t, Math.abs(m), precedente), nature = n || tva;
-      const lien = nature ? null : reliees.get(String(l.fait));
+      const lien = n ? null : reliees.get(String(l.fait));
       if (lien && !lien.raison) { f.ecrites += 1; if (lien.charge) chargesReliees.push({ montant: -m, jour: jourDe(l) }); ecrire(l, lien.compte, m, lien.quoi, [lien.reserve]); continue; }
-      if (!nature) { ecarter(l, lien ? lien.raison : TRAVAUX.test(t) ? 'travaux : charge ou immobilisation, part courante possible' : TVA.test(t) ? 'TVA sans honoraires écrits juste avant' : 'nature à lire sur la facture'); continue; }
+      if (!nature || lien) { ecarter(l, lien ? lien.raison : TRAVAUX.test(t) ? 'travaux : charge ou immobilisation, part courante possible' : TVA.test(t) ? 'TVA sans honoraires écrits juste avant' : 'nature à lire sur la facture'); continue; }
       const double = bq.charges.some((/** @type {any} */ u) => Math.abs(u.montant) === Math.abs(m) && memeOuNonLu(u.bien) && jours(u.date, jourDe(l)) <= CFG.delai_banque_jours) || fins.includes(Math.abs(m));
       if (double) { ecarter(l, 'charge du même montant en banque ou en fin d\'année : double compte non exclu'); continue; }
       f.ecrites += 1; if (n) avant = { nature: n, montant: Math.abs(m), libelle: t };
