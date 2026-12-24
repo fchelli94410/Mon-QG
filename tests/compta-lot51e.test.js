@@ -941,12 +941,26 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'paiement de la conciergerie déjà classé en charge : famille refusée',
       'deux factures pour le même mois : aucune écrite',
       'deux copies du même document notées différemment : la raison dit « notées différemment »',
-      'une écriture de facture n\'est jamais « prouvée »'
+      'détail imprimé absent ou illisible : la facture n\'est jamais reliée',
+      'lignes dont la somme n\'est pas le total de la facture : tout reste à prouver',
+      'mois imprimé différent du mois du fichier : tout reste à prouver',
+      'aucun mois imprimé et facture émise loin de la fin du mois nommé : tout reste à prouver',
+      'facture sans paiement unique en banque : jamais reliée',
+      'paiement suivi d\'un crédit du même montant (rendu) : tout reste à prouver',
+      'libellé voisin d\'un service, hors de la liste fermée : cette ligne reste à prouver',
+      'ménage et débours en une seule unité (débours isolé) : cette ligne reste à prouver',
+      'ménage et débours en un autre nombre d\'unités que la buanderie : cette ligne reste à prouver',
+      'achat imprimé sur la facture : au 622, à prouver pour son montant',
+      'autre mois ou autre année nommés sur une ligne : tout reste à prouver',
+      'autre bien nommé sur une ligne : tout reste à prouver',
+      'titres différents d\'une facture à l\'autre (autre client possible) : tout reste à prouver',
+      'somme reçue de la conciergerie : aucune facture reliée',
+      'dette d\'ouverture du même montant : paiement ambigu, tout reste à prouver'
     ],
     sans_code: [
-      'Tout au 622 est provisoire : ménage, fournitures, travaux, achats à immobiliser et sommes avancées ou reversées restent à sortir après lecture du détail.',
       'Au bilan, une facture non payée se présente en dettes fournisseurs (401) ; un autre reste créditeur du 467 se présente en 468.',
-      'Si le contenu de la facture est noté avoir, caution, travaux ou achat à immobiliser, ou si l\'absence de double compte ne peut pas être vérifiée, rien n\'est écrit et la facture est listée.'
+      'Si la pièce de la facture est notée avoir, caution, travaux ou achat à immobiliser, ou si l\'absence de double compte ne peut pas être vérifiée, rien n\'est écrit et la facture est listée.',
+      'Un avoir ou un remboursement postérieur à la clôture n\'est pas vu : à contrôler avant l\'arrêté des comptes, il diminuerait la charge.'
     ],
     hors_regle: [
       'Pour cette seule famille, cette règle l\'emporte sur « sans paiement trouvé : jamais écrite ».'
