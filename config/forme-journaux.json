@@ -1,0 +1,1324 @@
+{
+ "_source": "Lot forme-journaux-1 (action 77, 24/12/2026) : chaque champ rangé des journaux et ce qu'il doit valoir pour valider ; tableau des signaux écrit par un expert et corrigé par un second. B = empêche de valider, N = n'empêche pas. Lu par compta/preuves/forme-journaux.js ; programme : scripts/forme-journaux.mjs. « * » : clé qui est un compte, un tiers ou un texte.",
+ "version": "forme-journaux-1",
+ "journaux": {
+  "lmnp": {
+   "dictionnaires": [
+    ".sources",
+    ".journal.balance",
+    ".journal.compteurs.pieces_reliees.attente",
+    ".journal.compteurs.pieces_reliees.comptes",
+    ".journal.sans_justificatif.attente.autre.raisons"
+   ],
+   "exigences": {
+    ".erreur": {
+     "valeurs": {
+      "annee-illisible": "B",
+      "lecture-ratee": "B",
+      "entrees-changees": "B",
+      "ecriture-refusee": "B",
+      "ecriture-ratee": "B",
+      "banque-absente": "B",
+      "banque-illisible": "B",
+      "classement-absent": "B",
+      "classement-perime": "B",
+      "releves-absents": "B",
+      "releves-illisibles": "B",
+      "decisions-illisibles": "B",
+      "journal-en-erreur": "B"
+     },
+     "facultatif": true,
+     "pourquoi": "arrêt du calcul : rien de juste n'est rangé"
+    },
+    ".an": {
+     "attendu": "an"
+    },
+    ".calcul": {
+     "plein": true,
+     "pourquoi": "identifiant du calcul, le même pour les deux clés"
+    },
+    ".raisons": {
+     "liste": true
+    },
+    ".raisons[].code": {
+     "valeurs": {
+      "liasse-absente": "B",
+      "liasse-perimee": "B",
+      "fin-annee-en-erreur": "B",
+      "fin-annee-incomplete": "B",
+      "fec-en-erreur": "B",
+      "fec-precedent-absent": "B",
+      "fec-precedent-illisible": "B",
+      "gerants-solde-inattendu": "B",
+      "conciergerie-solde-inattendu": "B",
+      "tva-inattendue": "B",
+      "plateformes-en-erreur": "B",
+      "plateformes-refusees": "B",
+      "plateformes-incompletes": "B",
+      "autre-profil-en-erreur": "B",
+      "autre-profil-refusees": "B",
+      "autre-profil-incompletes": "B",
+      "gerants-en-erreur": "B",
+      "gerants-refusees": "B",
+      "gerants-incompletes": "B",
+      "conciergerie-en-erreur": "B",
+      "conciergerie-refusees": "B",
+      "conciergerie-incompletes": "B",
+      "tva-commissions-en-erreur": "B",
+      "tva-commissions-refusees": "B",
+      "tva-commissions-incompletes": "B",
+      "fec-absent": "N"
+     }
+    },
+    ".journal": {
+     "plein": true
+    },
+    ".journal.an": {
+     "attendu": "an"
+    },
+    ".journal.erreur": {
+     "absent": true
+    },
+    ".journal.empreinte": {
+     "plein": true,
+     "pourquoi": "empreinte des écritures, reprise par la validation"
+    },
+    ".journal.statut": {
+     "valeurs": {
+      "brouillon": "N",
+      "valide": "N"
+     },
+     "pourquoi": "« brouillon » est l'état avant la validation"
+    },
+    ".journal.raisons": {
+     "liste": true
+    },
+    ".journal.raisons[].code": {
+     "valeurs": {
+      "a-nouveaux-non-fournis": "B",
+      "achats-de-decembre-non-lus": "B",
+      "attente-incoherente": "B",
+      "attente-non-soldee": "B",
+      "aucune-ligne-de-banque": "B",
+      "banque-non-controlee": "B",
+      "capital-restant-du-different": "B",
+      "carte-non-soldee": "B",
+      "charges-incoherentes": "B",
+      "classement-en-double": "B",
+      "classement-en-trop": "B",
+      "classement-non-fourni": "B",
+      "decisions-refusees": "B",
+      "detail-de-carte-illisible": "B",
+      "dettes-ou-creances-ouvertes": "B",
+      "echeances-de-pret-incompletes": "B",
+      "ecritures-de-fin-d-annee-non-fournies": "B",
+      "ecritures-refusees": "B",
+      "lignes-a-prouver": "B",
+      "lignes-en-double": "B",
+      "lignes-illisibles": "B",
+      "moteur-faux": "B",
+      "operations-hors-comptes-suivis-non-lues": "B",
+      "releve-manquant-ou-en-double": "B",
+      "solde-fourni-different-du-releve": "B",
+      "virements-non-soldes": "B",
+      "sans-justificatif": "N",
+      "validation-dans-un-autre-lot": "N"
+     },
+     "permanent": true,
+     "pourquoi": "achats-de-decembre-non-lus et operations-hors-comptes-suivis-non-lues : toujours émises tant qu'aucun code ne reçoit la preuve"
+    },
+    ".journal.ecritures": {
+     "plein": true
+    },
+    ".journal.ecritures[].origine": {
+     "valeurs": {
+      "banque": "N",
+      "od": "N",
+      "ouverture": "N"
+     }
+    },
+    ".journal.ecritures[].lignes": {
+     "plein": true
+    },
+    ".journal.ecritures[].lignes[].statut": {
+     "valeurs": {
+      "prouve": "N",
+      "reliee": "N",
+      "a-prouver": "N"
+     },
+     "pourquoi": "compte rendu : jugé par lignes-a-prouver et sans-justificatif"
+    },
+    ".journal.balance": {
+     "plein": true
+    },
+    ".journal.balance.*.statut": {
+     "valeurs": {
+      "prouve": "N",
+      "a-prouver": "N"
+     },
+     "pourquoi": "compte rendu : jugé par lignes-a-prouver et sans-justificatif"
+    },
+    ".journal.controles.ok": {
+     "egale": true
+    },
+    ".journal.controles.equilibre": {
+     "egale": true
+    },
+    ".journal.controles.total_debit": {
+     "comme": ".journal.controles.total_credit"
+    },
+    ".journal.controles.lignes_banque.ecritures": {
+     "comme": ".journal.controles.lignes_banque.attendu"
+    },
+    ".journal.controles.lignes_banque.recues": {
+     "comme": ".journal.controles.lignes_banque.attendu"
+    },
+    ".journal.controles.virement_interne_solde": {
+     "egale": 0
+    },
+    ".journal.controles.refusees": {
+     "vide": true
+    },
+    ".journal.controles_banque.soldes": {
+     "nombre": "comptes",
+     "pourquoi": "un solde du 31/12 par compte suivi"
+    },
+    ".journal.controles_banque.soldes[].egal": {
+     "egale": true
+    },
+    ".journal.controles_banque.releves": {
+     "plein": true
+    },
+    ".journal.controles_banque.releves[].etat": {
+     "valeurs": {
+      "juste": "N",
+      "à cheval": "N",
+      "hors exercice": "N",
+      "faux": "B",
+      "en double": "B",
+      "non fourni": "B"
+     },
+     "pourquoi": "« à cheval » : contrôlé par le solde du 31/12"
+    },
+    ".journal.controles_banque.ruptures": {
+     "vide": true
+    },
+    ".journal.controles_banque.ecarts": {
+     "vide": true
+    },
+    ".journal.compteurs.cloture": {
+     "egale": true
+    },
+    ".journal.listes.illisibles": {
+     "vide": true
+    },
+    ".journal.listes.doubles": {
+     "vide": true
+    },
+    ".journal.listes.details_illisibles": {
+     "vide": true
+    },
+    ".journal.listes.classement_en_trop": {
+     "vide": true
+    },
+    ".journal.listes.refusees": {
+     "vide": true
+    },
+    ".journal.listes.dettes_ouvertes": {
+     "vide": true
+    },
+    ".journal.prets": {
+     "liste": true
+    },
+    ".journal.prets[].complet": {
+     "egale": true
+    },
+    ".journal.prets[].etat": {
+     "valeurs": {
+      "partage": "N",
+      "incomplet": "B",
+      "a-prouver": "B"
+     }
+    },
+    ".journal.prets[].ecart_restant_du": {
+     "egale": 0,
+     "pourquoi": "absent : restant dû non comparé"
+    },
+    ".journal.sans_justificatif.attente": {
+     "plein": true,
+     "pourquoi": "null : détail du compte d'attente différent de son solde"
+    },
+    ".journal.sans_justificatif.charges": {
+     "plein": true,
+     "pourquoi": "null : détail des charges différent du total"
+    },
+    ".journal.sans_justificatif.refusees": {
+     "vide": true
+    },
+    ".fin_annee": {
+     "plein": true
+    },
+    ".fin_annee.erreur": {
+     "absent": true
+    },
+    ".fin_annee.an": {
+     "attendu": "an"
+    },
+    ".fin_annee.od": {
+     "entier": true,
+     "pourquoi": "null : écritures de fin d'année non fournies"
+    },
+    ".fin_annee.familles": {
+     "plein": true
+    },
+    ".fin_annee.familles[].etat": {
+     "valeurs": {
+      "complete": "N",
+      "incomplete": "B",
+      "refusee": "B",
+      "absente": "B"
+     },
+     "permanent": true,
+     "pourquoi": "rubrique sans écriture ni « néant » prouvé (C. com. L123-13, L123-14) ; dettes et charges d'avance : toujours incomplètes tant qu'aucun code ne reçoit la preuve"
+    },
+    ".fin_annee.non_calculees": {
+     "vide": true,
+     "permanent": true,
+     "pourquoi": "rubrique sans écriture ni « néant » prouvé (C. com. L123-13, L123-14) ; liste fixe du code"
+    },
+    ".plateformes.non_calculees": {
+     "vide": true,
+     "permanent": true,
+     "pourquoi": "rubrique sans écriture ni « néant » prouvé (C. com. L123-13, L123-14) ; liste fixe du code"
+    },
+    ".plateformes.restes": {
+     "liste": true
+    },
+    ".plateformes.restes[].egal": {
+     "egale": true,
+     "permanent": true,
+     "pourquoi": "absent : aucune somme due lue ne prouve ce solde ; jamais calculé pour les plateformes (exigence d7)"
+    },
+    ".plateformes.restes[].imprime": {
+     "facultatif": true,
+     "a_trancher": true,
+     "pourquoi": "le solde imprimé par le gérant n'est comparé nulle part (exigence d6 rouverte) ; null : rien d'imprimé, ne bloque pas"
+    },
+    ".ouverture": {
+     "plein": true
+    },
+    ".ouverture.code": {
+     "egale": null
+    },
+    ".ouverture.jeu": {
+     "plein": true,
+     "pourquoi": "à-nouveaux repris du FEC de l'exercice précédent"
+    },
+    ".ouverture.controle.statut": {
+     "valeurs": {
+      "lu-cabinet": "N",
+      "egal-euro": "B",
+      "a-prouver": "B",
+      "ecart": "B"
+     },
+     "pourquoi": "« lu-cabinet » : égal au centime au FEC de l'exercice précédent, ce que demande PCG 112-2 ; aucune valeur plus forte n'existe"
+    },
+    ".ouverture.controle.compteurs.ecarts": {
+     "egale": 0
+    },
+    ".ouverture.controle.compteurs.cases_ecarts": {
+     "egale": 0
+    },
+    ".plateformes": {
+     "plein": true
+    },
+    ".plateformes.erreur": {
+     "absent": true
+    },
+    ".plateformes.od": {
+     "entier": true
+    },
+    ".plateformes.familles": {
+     "plein": true
+    },
+    ".plateformes.familles[].etat": {
+     "valeurs": {
+      "complete": "N",
+      "incomplete": "B",
+      "refusee": "B",
+      "absente": "B"
+     },
+     "pourquoi": "rubrique sans écriture ni « néant » prouvé (C. com. L123-13, L123-14)"
+    },
+    ".autre_profil": {
+     "plein": true
+    },
+    ".autre_profil.erreur": {
+     "absent": true
+    },
+    ".autre_profil.od": {
+     "entier": true
+    },
+    ".autre_profil.familles": {
+     "liste": true,
+     "pourquoi": "liste vide permise : aucune rubrique de cette sorte"
+    },
+    ".autre_profil.familles[].etat": {
+     "valeurs": {
+      "complete": "N",
+      "incomplete": "B",
+      "refusee": "B",
+      "absente": "B"
+     },
+     "pourquoi": "rubrique sans écriture ni « néant » prouvé (C. com. L123-13, L123-14)"
+    },
+    ".gerants": {
+     "plein": true
+    },
+    ".gerants.erreur": {
+     "absent": true
+    },
+    ".gerants.od": {
+     "entier": true
+    },
+    ".gerants.familles": {
+     "plein": true
+    },
+    ".gerants.familles[].etat": {
+     "valeurs": {
+      "complete": "N",
+      "incomplete": "B",
+      "refusee": "B",
+      "absente": "B"
+     },
+     "pourquoi": "rubrique sans écriture ni « néant » prouvé (C. com. L123-13, L123-14)"
+    },
+    ".conciergerie": {
+     "plein": true
+    },
+    ".conciergerie.erreur": {
+     "absent": true
+    },
+    ".conciergerie.od": {
+     "entier": true
+    },
+    ".conciergerie.familles": {
+     "plein": true
+    },
+    ".conciergerie.familles[].etat": {
+     "valeurs": {
+      "complete": "N",
+      "incomplete": "B",
+      "refusee": "B",
+      "absente": "B"
+     },
+     "pourquoi": "rubrique sans écriture ni « néant » prouvé (C. com. L123-13, L123-14)"
+    },
+    ".tva_commissions": {
+     "plein": true
+    },
+    ".tva_commissions.erreur": {
+     "absent": true
+    },
+    ".tva_commissions.od": {
+     "entier": true
+    },
+    ".tva_commissions.familles": {
+     "liste": true,
+     "pourquoi": "liste vide permise : aucune rubrique de cette sorte"
+    },
+    ".tva_commissions.familles[].etat": {
+     "valeurs": {
+      "complete": "N",
+      "incomplete": "B",
+      "refusee": "B",
+      "absente": "B"
+     },
+     "pourquoi": "rubrique sans écriture ni « néant » prouvé (C. com. L123-13, L123-14)"
+    },
+    ".conciergerie.familles[].paiements_sans_facture": {
+     "vide": true,
+     "pourquoi": "un paiement sans facture peut être une charge non écrite"
+    }
+   },
+   "donnees": [
+    ".autre_profil.ecartees",
+    ".autre_profil.ecartees[]",
+    ".autre_profil.ecartees[].famille",
+    ".autre_profil.ecartees[].montant",
+    ".autre_profil.ecartees[].raison",
+    ".autre_profil.ecartees[].source",
+    ".autre_profil.ecrits",
+    ".autre_profil.familles[]",
+    ".autre_profil.familles[].biens",
+    ".autre_profil.familles[].biens[]",
+    ".autre_profil.familles[].brut",
+    ".autre_profil.familles[].brut_a_cheval",
+    ".autre_profil.familles[].brut_ecarte",
+    ".autre_profil.familles[].brut_ecrit",
+    ".autre_profil.familles[].brut_prouve",
+    ".autre_profil.familles[].ecartees",
+    ".autre_profil.familles[].ecrites",
+    ".autre_profil.familles[].famille",
+    ".autre_profil.familles[].lignes",
+    ".autre_profil.familles[].produit_manquant",
+    ".autre_profil.familles[].produit_manquant[]",
+    ".autre_profil.familles[].produit_manquant[].arrivee",
+    ".autre_profil.familles[].produit_manquant[].bien",
+    ".autre_profil.familles[].produit_manquant[].code",
+    ".autre_profil.familles[].produit_manquant[].depart",
+    ".autre_profil.familles[].produit_manquant[].douteux",
+    ".autre_profil.familles[].produit_manquant[].plateforme",
+    ".autre_profil.familles[].prouvees",
+    ".autre_profil.familles[].raisons",
+    ".autre_profil.familles[].raisons[]",
+    ".autre_profil.version",
+    ".conciergerie.ecartees",
+    ".conciergerie.ecartees[]",
+    ".conciergerie.ecartees[].famille",
+    ".conciergerie.ecartees[].montant",
+    ".conciergerie.ecartees[].periode",
+    ".conciergerie.ecartees[].raison",
+    ".conciergerie.ecartees[].source",
+    ".conciergerie.familles[]",
+    ".conciergerie.familles[].attendu",
+    ".conciergerie.familles[].biens",
+    ".conciergerie.familles[].biens[]",
+    ".conciergerie.familles[].causes",
+    ".conciergerie.familles[].causes[]",
+    ".conciergerie.familles[].conciergerie",
+    ".conciergerie.familles[].deja_au_401",
+    ".conciergerie.familles[].ecartees",
+    ".conciergerie.familles[].ecrites",
+    ".conciergerie.familles[].factures_sans_paiement",
+    ".conciergerie.familles[].factures_sans_paiement[]",
+    ".conciergerie.familles[].factures_sans_paiement[].montant",
+    ".conciergerie.familles[].factures_sans_paiement[].periode",
+    ".conciergerie.familles[].factures_sans_paiement[].source",
+    ".conciergerie.familles[].famille",
+    ".conciergerie.familles[].lignes",
+    ".conciergerie.familles[].paiements",
+    ".conciergerie.familles[].paiements_sans_facture[]",
+    ".conciergerie.familles[].paiements_sans_facture[].date",
+    ".conciergerie.familles[].paiements_sans_facture[].ligne",
+    ".conciergerie.familles[].paiements_sans_facture[].montant",
+    ".conciergerie.familles[].raisons",
+    ".conciergerie.familles[].raisons[]",
+    ".conciergerie.familles[].ttc",
+    ".conciergerie.familles[].ttc_ecarte",
+    ".conciergerie.familles[].ttc_ecrit",
+    ".conciergerie.version",
+    ".detail",
+    ".fin_annee.ecartees",
+    ".fin_annee.ecartees[]",
+    ".fin_annee.ecartees[].famille",
+    ".fin_annee.ecartees[].montant",
+    ".fin_annee.ecartees[].raison",
+    ".fin_annee.ecartees[].source",
+    ".fin_annee.extournes",
+    ".fin_annee.extournes[]",
+    ".fin_annee.extournes[].date",
+    ".fin_annee.extournes[].journal",
+    ".fin_annee.extournes[].lib",
+    ".fin_annee.extournes[].lignes",
+    ".fin_annee.extournes[].lignes[]",
+    ".fin_annee.extournes[].lignes[].compte",
+    ".fin_annee.extournes[].lignes[].credit",
+    ".fin_annee.extournes[].lignes[].debit",
+    ".fin_annee.extournes[].lignes[].raison",
+    ".fin_annee.extournes[].lignes[].statut",
+    ".fin_annee.extournes[].piece",
+    ".fin_annee.extournes[].source",
+    ".fin_annee.extournes[].statut",
+    ".fin_annee.familles[]",
+    ".fin_annee.familles[].ecarte",
+    ".fin_annee.familles[].ecrit",
+    ".fin_annee.familles[].famille",
+    ".fin_annee.familles[].non_comptes",
+    ".fin_annee.familles[].non_comptes[]",
+    ".fin_annee.familles[].non_comptes[].cle",
+    ".fin_annee.familles[].non_comptes[].incomplet",
+    ".fin_annee.familles[].non_comptes[].montant",
+    ".fin_annee.familles[].non_comptes[].raison",
+    ".fin_annee.familles[].raisons",
+    ".fin_annee.familles[].raisons[]",
+    ".fin_annee.familles[].total",
+    ".fin_annee.familles[].zeros",
+    ".fin_annee.non_calculees[]",
+    ".fin_annee.version",
+    ".gerants.ecartees",
+    ".gerants.ecartees[]",
+    ".gerants.ecartees[].famille",
+    ".gerants.ecartees[].montant",
+    ".gerants.ecartees[].periode",
+    ".gerants.ecartees[].raison",
+    ".gerants.ecartees[].source",
+    ".gerants.familles[]",
+    ".gerants.familles[].attendu",
+    ".gerants.familles[].autres_lots",
+    ".gerants.familles[].autres_lots.chaine",
+    ".gerants.familles[].autres_lots.chaine[]",
+    ".gerants.familles[].autres_lots.dernier_sans_suite",
+    ".gerants.familles[].autres_lots.ecrites",
+    ".gerants.familles[].autres_lots.montant",
+    ".gerants.familles[].autres_lots.rapproches",
+    ".gerants.familles[].autres_lots.recapitulatifs",
+    ".gerants.familles[].autres_lots.refus",
+    ".gerants.familles[].autres_lots.restes",
+    ".gerants.familles[].autres_lots.restes[]",
+    ".gerants.familles[].autres_lots.restes[].date",
+    ".gerants.familles[].autres_lots.restes[].montant",
+    ".gerants.familles[].autres_lots.restes[].periode",
+    ".gerants.familles[].autres_lots.restes[].raison",
+    ".gerants.familles[].autres_lots.restes[].source",
+    ".gerants.familles[].autres_lots.virements",
+    ".gerants.familles[].biens",
+    ".gerants.familles[].biens[]",
+    ".gerants.familles[].causes",
+    ".gerants.familles[].causes[]",
+    ".gerants.familles[].compensees",
+    ".gerants.familles[].deja_au_467",
+    ".gerants.familles[].ecartees",
+    ".gerants.familles[].ecrites",
+    ".gerants.familles[].famille",
+    ".gerants.familles[].gerant",
+    ".gerants.familles[].lectures",
+    ".gerants.familles[].lignes",
+    ".gerants.familles[].net",
+    ".gerants.familles[].net_deja",
+    ".gerants.familles[].net_ecarte",
+    ".gerants.familles[].net_ecrit",
+    ".gerants.familles[].partagees",
+    ".gerants.familles[].raisons",
+    ".gerants.familles[].raisons[]",
+    ".gerants.familles[].soldes",
+    ".gerants.familles[].soldes.controle",
+    ".gerants.familles[].soldes.debut",
+    ".gerants.familles[].soldes.ecarts",
+    ".gerants.familles[].soldes.ecarts[]",
+    ".gerants.familles[].soldes.ecarts[].ecart",
+    ".gerants.familles[].soldes.ecarts[].periode",
+    ".gerants.familles[].soldes.fin",
+    ".gerants.familles[].soldes.mois",
+    ".gerants.familles[].virements",
+    ".gerants.familles[].virements.absents_de_la_banque",
+    ".gerants.familles[].virements.non_imprimes",
+    ".gerants.version",
+    ".journal.balance.*",
+    ".journal.balance.*.a_prouver",
+    ".journal.balance.*.credit",
+    ".journal.balance.*.debit",
+    ".journal.balance.*.solde",
+    ".journal.compteurs",
+    ".journal.compteurs.a_prouver",
+    ".journal.compteurs.achats_carte",
+    ".journal.compteurs.ecritures_banque",
+    ".journal.compteurs.imprimees",
+    ".journal.compteurs.pieces_reliees",
+    ".journal.compteurs.pieces_reliees.attente",
+    ".journal.compteurs.pieces_reliees.attente.*",
+    ".journal.compteurs.pieces_reliees.comptes",
+    ".journal.compteurs.pieces_reliees.comptes.*",
+    ".journal.compteurs.pieces_reliees.total",
+    ".journal.compteurs.sans_justificatif",
+    ".journal.controles",
+    ".journal.controles.a_prouver",
+    ".journal.controles.lignes_banque",
+    ".journal.controles.lignes_banque.attendu",
+    ".journal.controles.refusees[]",
+    ".journal.controles.refusees[].raison",
+    ".journal.controles.refusees[].source",
+    ".journal.controles.soldes_banque",
+    ".journal.controles.total_credit",
+    ".journal.controles_banque",
+    ".journal.controles_banque.ecarts[]",
+    ".journal.controles_banque.ecarts[].compte",
+    ".journal.controles_banque.ecarts[].releve",
+    ".journal.controles_banque.releves[]",
+    ".journal.controles_banque.releves[].compte",
+    ".journal.controles_banque.releves[].fin",
+    ".journal.controles_banque.releves[].releve",
+    ".journal.controles_banque.ruptures[]",
+    ".journal.controles_banque.ruptures[].compte",
+    ".journal.controles_banque.ruptures[].raison",
+    ".journal.controles_banque.ruptures[].releve",
+    ".journal.controles_banque.soldes[]",
+    ".journal.controles_banque.soldes[].attendu",
+    ".journal.controles_banque.soldes[].compte",
+    ".journal.controles_banque.soldes[].date",
+    ".journal.controles_banque.soldes[].journal",
+    ".journal.controles_banque.soldes[].num",
+    ".journal.ecritures[]",
+    ".journal.ecritures[].date",
+    ".journal.ecritures[].journal",
+    ".journal.ecritures[].journalLib",
+    ".journal.ecritures[].lib",
+    ".journal.ecritures[].lignes[]",
+    ".journal.ecritures[].lignes[].aux",
+    ".journal.ecritures[].lignes[].auxLib",
+    ".journal.ecritures[].lignes[].compte",
+    ".journal.ecritures[].lignes[].credit",
+    ".journal.ecritures[].lignes[].debit",
+    ".journal.ecritures[].lignes[].lettrage",
+    ".journal.ecritures[].lignes[].preuve",
+    ".journal.ecritures[].lignes[].raison",
+    ".journal.ecritures[].num",
+    ".journal.ecritures[].piece",
+    ".journal.ecritures[].pieceDate",
+    ".journal.ecritures[].source",
+    ".journal.listes",
+    ".journal.listes.classement_en_trop[]",
+    ".journal.listes.details_illisibles[]",
+    ".journal.listes.dettes_ouvertes[]",
+    ".journal.listes.doubles[]",
+    ".journal.listes.illisibles[]",
+    ".journal.listes.illisibles[].ligne",
+    ".journal.listes.illisibles[].raison",
+    ".journal.listes.refusees[]",
+    ".journal.listes.refusees[].raison",
+    ".journal.listes.refusees[].source",
+    ".journal.listes.zeros",
+    ".journal.listes.zeros[]",
+    ".journal.moteur",
+    ".journal.prets[]",
+    ".journal.prets[].assurance",
+    ".journal.prets[].attestation",
+    ".journal.prets[].capital",
+    ".journal.prets[].comparaison",
+    ".journal.prets[].compte",
+    ".journal.prets[].debits_autre_jour",
+    ".journal.prets[].echeances_non_debitees",
+    ".journal.prets[].echeances_non_partagees",
+    ".journal.prets[].echeances_non_partagees[]",
+    ".journal.prets[].echeances_non_partagees[].date",
+    ".journal.prets[].echeances_non_partagees[].raison",
+    ".journal.prets[].echeances_peut_etre_rendues",
+    ".journal.prets[].interets",
+    ".journal.prets[].part_privee",
+    ".journal.prets[].pret",
+    ".journal.prets[].raison",
+    ".journal.prets[].restant_du",
+    ".journal.raisons[]",
+    ".journal.raisons[].nombre",
+    ".journal.sans_justificatif",
+    ".journal.sans_justificatif.attente.annulee",
+    ".journal.sans_justificatif.attente.annulee.nombre",
+    ".journal.sans_justificatif.attente.annulee.total",
+    ".journal.sans_justificatif.attente.autre",
+    ".journal.sans_justificatif.attente.autre.nombre",
+    ".journal.sans_justificatif.attente.autre.raisons",
+    ".journal.sans_justificatif.attente.autre.raisons.*",
+    ".journal.sans_justificatif.attente.autre.total",
+    ".journal.sans_justificatif.attente.examinee",
+    ".journal.sans_justificatif.attente.examinee.nombre",
+    ".journal.sans_justificatif.attente.examinee.total",
+    ".journal.sans_justificatif.charges.a_prouver",
+    ".journal.sans_justificatif.charges.prouve",
+    ".journal.sans_justificatif.charges.sans_justificatif",
+    ".journal.sans_justificatif.charges.total",
+    ".journal.sans_justificatif.comptees",
+    ".journal.sans_justificatif.comptees[]",
+    ".journal.sans_justificatif.comptees[].compte",
+    ".journal.sans_justificatif.comptees[].montant",
+    ".journal.sans_justificatif.comptees[].source",
+    ".journal.sans_justificatif.examinees",
+    ".journal.sans_justificatif.examinees[]",
+    ".journal.sans_justificatif.examinees[].code",
+    ".journal.sans_justificatif.examinees[].ligne",
+    ".journal.sans_justificatif.examinees[].plafond",
+    ".journal.sans_justificatif.examinees[].refus_compter",
+    ".journal.sans_justificatif.examinees[].tranchee",
+    ".journal.sans_justificatif.non_comptees",
+    ".journal.sans_justificatif.non_comptees[]",
+    ".journal.sans_justificatif.non_comptees[].montant",
+    ".journal.sans_justificatif.non_comptees[].source",
+    ".journal.sans_justificatif.refusees[]",
+    ".journal.sans_justificatif.refusees[].code",
+    ".journal.sans_justificatif.refusees[].ligne",
+    ".journal.sans_justificatif.total",
+    ".journal.version",
+    ".maj",
+    ".ouverture.controle",
+    ".ouverture.controle.compteurs",
+    ".ouverture.controle.compteurs.a_prouver",
+    ".ouverture.controle.compteurs.cases",
+    ".ouverture.controle.compteurs.cases_a_prouver",
+    ".ouverture.controle.compteurs.cases_egales",
+    ".ouverture.controle.compteurs.comptes",
+    ".ouverture.controle.compteurs.egaux_centime",
+    ".ouverture.controle.compteurs.egaux_euro",
+    ".ouverture.controle.compteurs.juges_par_case",
+    ".ouverture.controle.compteurs.prouves",
+    ".plateformes.ecartees",
+    ".plateformes.ecartees[]",
+    ".plateformes.ecartees[].famille",
+    ".plateformes.ecartees[].montant",
+    ".plateformes.ecartees[].raison",
+    ".plateformes.ecartees[].source",
+    ".plateformes.familles[]",
+    ".plateformes.familles[].biens",
+    ".plateformes.familles[].biens[]",
+    ".plateformes.familles[].brut",
+    ".plateformes.familles[].brut_a_cheval",
+    ".plateformes.familles[].brut_ecarte",
+    ".plateformes.familles[].brut_ecrit",
+    ".plateformes.familles[].brut_prouve",
+    ".plateformes.familles[].ecartees",
+    ".plateformes.familles[].ecrites",
+    ".plateformes.familles[].famille",
+    ".plateformes.familles[].lignes",
+    ".plateformes.familles[].produit_manquant",
+    ".plateformes.familles[].produit_manquant[]",
+    ".plateformes.familles[].produit_manquant[].arrivee",
+    ".plateformes.familles[].produit_manquant[].bien",
+    ".plateformes.familles[].produit_manquant[].code",
+    ".plateformes.familles[].produit_manquant[].depart",
+    ".plateformes.familles[].produit_manquant[].douteux",
+    ".plateformes.familles[].produit_manquant[].plateforme",
+    ".plateformes.familles[].prouvees",
+    ".plateformes.familles[].raisons",
+    ".plateformes.familles[].raisons[]",
+    ".plateformes.non_calculees[]",
+    ".plateformes.restes[]",
+    ".plateformes.restes[].attendu",
+    ".plateformes.restes[].biens",
+    ".plateformes.restes[].causes",
+    ".plateformes.restes[].causes[]",
+    ".plateformes.restes[].compte",
+    ".plateformes.restes[].famille",
+    ".plateformes.restes[].solde",
+    ".plateformes.version",
+    ".raisons[]",
+    ".raisons[].nombre",
+    ".sources",
+    ".sources.*",
+    ".sources.*[]",
+    ".tva_commissions.ecartees",
+    ".tva_commissions.ecartees[]",
+    ".tva_commissions.ecartees[].famille",
+    ".tva_commissions.ecartees[].montant",
+    ".tva_commissions.ecartees[].raison",
+    ".tva_commissions.ecartees[].source",
+    ".tva_commissions.familles[]",
+    ".tva_commissions.familles[].base",
+    ".tva_commissions.familles[].ecartees",
+    ".tva_commissions.familles[].ecrites",
+    ".tva_commissions.familles[].famille",
+    ".tva_commissions.familles[].lignes",
+    ".tva_commissions.familles[].raisons",
+    ".tva_commissions.familles[].raisons[]",
+    ".tva_commissions.familles[].tva",
+    ".tva_commissions.version"
+   ]
+  },
+  "fec-lmnp": {
+   "dictionnaires": [
+    ".sources"
+   ],
+   "arret": {
+    "champ": ".erreur",
+    "valeurs": [
+     "fec-absent"
+    ],
+    "juges": [
+     ".erreur",
+     ".an",
+     ".calcul"
+    ]
+   },
+   "exigences": {
+    ".erreur": {
+     "valeurs": {
+      "fec-absent": "N",
+      "fec-en-erreur": "B",
+      "comparaison-en-erreur": "B",
+      "annee-illisible": "B",
+      "lecture-ratee": "B",
+      "entrees-changees": "B",
+      "ecriture-refusee": "B",
+      "ecriture-ratee": "B",
+      "banque-absente": "B",
+      "banque-illisible": "B",
+      "classement-absent": "B",
+      "classement-perime": "B",
+      "releves-absents": "B",
+      "releves-illisibles": "B",
+      "decisions-illisibles": "B",
+      "journal-en-erreur": "B"
+     },
+     "facultatif": true,
+     "pourquoi": "FEC du cabinet absent : la comparaison n'est pas un contrôle de l'appli"
+    },
+    ".an": {
+     "attendu": "an"
+    },
+    ".calcul": {
+     "attendu": "calcul",
+     "pourquoi": "le même que celui du journal"
+    },
+    ".comparaison": {
+     "plein": true
+    },
+    ".comparaison.erreur": {
+     "absent": true
+    },
+    ".comparaison.an": {
+     "attendu": "an"
+    },
+    ".comparaison.raisons": {
+     "liste": true
+    },
+    ".comparaison.raisons[].code": {
+     "valeurs": {
+      "journal-brouillon": "N",
+      "raisons-du-journal": "N",
+      "banque-non-controlee": "B",
+      "ecarts-sans-cause": "B",
+      "ecarts-a-prouver": "B",
+      "causes-refusees": "B",
+      "causes-non-calculees": "B",
+      "lignes-a-prouver": "N",
+      "annulations-refusees": "B",
+      "lignes-retirees-a-prouver": "N",
+      "dates-eloignees": "B"
+     },
+     "pourquoi": "miroirs du journal (journal-brouillon, raisons-du-journal, lignes-a-prouver, lignes-retirees-a-prouver) : le journal est jugé directement, une seule fois"
+    },
+    ".comparaison.comptes": {
+     "plein": true
+    },
+    ".comparaison.comptes[].sans_cause.nombre": {
+     "egale": 0
+    },
+    ".comparaison.comptes[].causes[].statut": {
+     "valeurs": {
+      "explique": "N",
+      "a-prouver": "B"
+     },
+     "pourquoi": "« à prouver » : pièce seule ou montant douteux, aucun code fermé ne le dit encore"
+    },
+    ".comparaison.comptes[].etat": {
+     "valeurs": {
+      "egal": "N",
+      "egal-lignes-differentes": "N",
+      "ecart": "N"
+     },
+     "pourquoi": "compte rendu : jugé par sans_cause et causes de chaque compte"
+    },
+    ".comparaison.resultat.passage[].statut": {
+     "valeurs": {
+      "explique": "N",
+      "a-prouver": "B"
+     },
+     "pourquoi": "« à prouver » : pièce seule ou montant douteux, aucun code fermé ne le dit encore"
+    },
+    ".comparaison.resultat.sans_cause": {
+     "egale": 0
+    },
+    ".comparaison.causes_refusees": {
+     "vide": true
+    },
+    ".comparaison.causes_non_calculees": {
+     "liste": true
+    },
+    ".comparaison.causes_non_calculees[].famille": {
+     "valeurs": {
+      "interets-courus": "N",
+      "dotations": "B",
+      "prets": "B",
+      "reste": "B"
+     },
+     "pourquoi": "intérêts courus : dite même sans écart ; un écart reste compté dans sans_cause"
+    },
+    ".comparaison.annulees_refusees": {
+     "vide": true
+    }
+   },
+   "donnees": [
+    ".comparaison.annulees",
+    ".comparaison.annulees[]",
+    ".comparaison.annulees[].ecritures",
+    ".comparaison.annulees[].ecritures[]",
+    ".comparaison.annulees[].jours",
+    ".comparaison.annulees_refusees[]",
+    ".comparaison.annulees_refusees[].ecritures",
+    ".comparaison.annulees_refusees[].ecritures[]",
+    ".comparaison.annulees_refusees[].raison",
+    ".comparaison.causes_calculees",
+    ".comparaison.causes_calculees[]",
+    ".comparaison.causes_calculees[].id",
+    ".comparaison.causes_calculees[].jumelles",
+    ".comparaison.causes_calculees[].jumelles[]",
+    ".comparaison.causes_calculees[].lignes",
+    ".comparaison.causes_calculees[].lignes[]",
+    ".comparaison.causes_calculees[].motif",
+    ".comparaison.causes_calculees[].type",
+    ".comparaison.causes_non_calculees[]",
+    ".comparaison.causes_non_calculees[].compte",
+    ".comparaison.causes_non_calculees[].raison",
+    ".comparaison.causes_refusees[]",
+    ".comparaison.causes_refusees[].id",
+    ".comparaison.causes_refusees[].raison",
+    ".comparaison.choix",
+    ".comparaison.choix.77(a)",
+    ".comparaison.comptes[]",
+    ".comparaison.comptes[].appli",
+    ".comparaison.comptes[].appli.credit",
+    ".comparaison.comptes[].appli.debit",
+    ".comparaison.comptes[].appli.solde",
+    ".comparaison.comptes[].cabinet",
+    ".comparaison.comptes[].cabinet.credit",
+    ".comparaison.comptes[].cabinet.debit",
+    ".comparaison.comptes[].cabinet.solde",
+    ".comparaison.comptes[].causes",
+    ".comparaison.comptes[].causes[]",
+    ".comparaison.comptes[].causes[].credit",
+    ".comparaison.comptes[].causes[].debit",
+    ".comparaison.comptes[].causes[].id",
+    ".comparaison.comptes[].causes[].jumelles",
+    ".comparaison.comptes[].causes[].jumelles[]",
+    ".comparaison.comptes[].causes[].solde",
+    ".comparaison.comptes[].causes[].type",
+    ".comparaison.comptes[].compte",
+    ".comparaison.comptes[].ecart",
+    ".comparaison.comptes[].ecart.credit",
+    ".comparaison.comptes[].ecart.debit",
+    ".comparaison.comptes[].ecart.solde",
+    ".comparaison.comptes[].origines",
+    ".comparaison.comptes[].origines[]",
+    ".comparaison.comptes[].prouve",
+    ".comparaison.comptes[].sans_cause",
+    ".comparaison.comptes[].sans_cause.lignes",
+    ".comparaison.comptes[].sans_cause.lignes[]",
+    ".comparaison.comptes[].sans_cause.solde",
+    ".comparaison.compteurs",
+    ".comparaison.compteurs.a_prouver",
+    ".comparaison.compteurs.carte_soldee",
+    ".comparaison.compteurs.comptes",
+    ".comparaison.compteurs.comptes_de_passage",
+    ".comparaison.compteurs.ecarts",
+    ".comparaison.compteurs.ecritures_retirees",
+    ".comparaison.compteurs.egaux",
+    ".comparaison.compteurs.prouves",
+    ".comparaison.compteurs.sans_cause",
+    ".comparaison.dates_eloignees",
+    ".comparaison.dates_eloignees[]",
+    ".comparaison.dates_eloignees[].appli",
+    ".comparaison.dates_eloignees[].cabinet",
+    ".comparaison.dates_eloignees[].compte",
+    ".comparaison.dates_eloignees[].jours",
+    ".comparaison.fini",
+    ".comparaison.raisons[]",
+    ".comparaison.raisons[].nombre",
+    ".comparaison.resultat",
+    ".comparaison.resultat.appli",
+    ".comparaison.resultat.cabinet",
+    ".comparaison.resultat.passage",
+    ".comparaison.resultat.passage[]",
+    ".comparaison.resultat.passage[].effet",
+    ".comparaison.resultat.passage[].id",
+    ".comparaison.resultat.passage[].type",
+    ".comparaison.resultat.statut",
+    ".comparaison.retirees_a_prouver",
+    ".comparaison.retirees_a_prouver[]",
+    ".comparaison.retirees_a_prouver[].montant",
+    ".comparaison.retirees_a_prouver[].source",
+    ".comparaison.version",
+    ".detail",
+    ".maj",
+    ".sources",
+    ".sources.*",
+    ".sources.*[]"
+   ]
+  },
+  "societe": {
+   "dictionnaires": [
+    ".sources",
+    ".balance",
+    ".auxiliaires",
+    ".auxiliaires.*"
+   ],
+   "exigences": {
+    ".entite": {
+     "attendu": "entite"
+    },
+    ".ecritures": {
+     "plein": true
+    },
+    ".ecritures[].origine": {
+     "valeurs": {
+      "banque": "N",
+      "od": "N",
+      "ouverture": "N",
+      "piece": "N"
+     }
+    },
+    ".ecritures[].lignes": {
+     "plein": true
+    },
+    ".ecritures[].lignes[].statut": {
+     "valeurs": {
+      "prouve": "N",
+      "reliee": "N",
+      "a-prouver": "B",
+      "repris-cabinet": "B"
+     },
+     "pourquoi": "« à prouver » : pièce seule ou montant douteux, aucun code fermé ne le dit encore ; mouvement repris du cabinet : jamais une preuve"
+    },
+    ".balance": {
+     "plein": true
+    },
+    ".balance.*.statut": {
+     "valeurs": {
+      "prouve": "N",
+      "a-prouver": "B"
+     },
+     "pourquoi": "« à prouver » : pièce seule ou montant douteux, aucun code fermé ne le dit encore"
+    },
+    ".statuts": {
+     "liste": true
+    },
+    ".statuts[].statut": {
+     "valeurs": {
+      "prouve": "N",
+      "a-prouver": "B"
+     },
+     "pourquoi": "« à prouver » : pièce seule ou montant douteux, aucun code fermé ne le dit encore"
+    },
+    ".controles.ok": {
+     "egale": true,
+     "pourquoi": "vrai ne suffit pas : chaque contrôle est jugé aussi"
+    },
+    ".controles.equilibre": {
+     "egale": true
+    },
+    ".controles.total_debit": {
+     "comme": ".controles.total_credit"
+    },
+    ".controles.lignes_banque.ecritures": {
+     "comme": ".controles.lignes_banque.attendu"
+    },
+    ".controles.lignes_banque.recues": {
+     "comme": ".controles.lignes_banque.attendu"
+    },
+    ".controles.refusees": {
+     "vide": true
+    },
+    ".controles.a_prouver": {
+     "vide": true,
+     "pourquoi": "« à prouver » : pièce seule ou montant douteux, aucun code fermé ne le dit encore"
+    },
+    ".controles.virement_interne_solde": {
+     "egale": 0
+    },
+    ".controles.soldes_banque": {
+     "nombre": "comptes",
+     "pourquoi": "un solde du 31/12 par compte suivi ; liste vide = rien de contrôlé, alors que « ok » reste vrai"
+    },
+    ".controles.soldes_banque[].egal": {
+     "egale": true
+    },
+    ".controles.soldes_banque[].date": {
+     "attendu": "cloture",
+     "pourquoi": "un solde d'une date plus ancienne ne contrôle pas la clôture"
+    },
+    ".controles.arretes": {
+     "si": "arretes",
+     "plein": true
+    },
+    ".controles.arretes.total": {
+     "si": "arretes",
+     "plein": true
+    },
+    ".controles.arretes.controles": {
+     "si": "arretes",
+     "comme": ".controles.arretes.total"
+    },
+    ".controles.arretes.egaux": {
+     "si": "arretes",
+     "comme": ".controles.arretes.total"
+    },
+    ".controles.arretes.ecarts": {
+     "si": "arretes",
+     "vide": true
+    },
+    ".controles.arretes.non_controles": {
+     "si": "arretes",
+     "vide": true,
+     "pourquoi": "ne met pas « ok » à faux"
+    },
+    ".controles.ventes": {
+     "si": "ventes",
+     "plein": true
+    },
+    ".controles.ventes.lu": {
+     "si": "ventes",
+     "egale": true
+    },
+    ".controles.ventes.ecrites": {
+     "si": "ventes",
+     "comme": ".controles.ventes.exercice",
+     "pourquoi": "chaque facture de l'exercice a son écriture"
+    },
+    ".controles.ventes.a_prouver": {
+     "si": "ventes",
+     "egale": 0
+    },
+    ".controles.ventes.sans_numero_date": {
+     "si": "ventes",
+     "egale": 0
+    },
+    ".comparaison.absent": {
+     "egale": false,
+     "pourquoi": "grand livre du cabinet absent"
+    },
+    ".comparaison.lignes": {
+     "plein": true
+    },
+    ".comparaison.sansCause": {
+     "egale": 0
+    },
+    ".comparaison.lignes[].cause": {
+     "valeurs": {
+      "null": "N",
+      "explique": "N",
+      "solde-egal": "N",
+      "an-solde-nul": "N",
+      "repris-cabinet": "N",
+      "a-prouver": "B",
+      "renvoye-c2": "B"
+     },
+     "pourquoi": "liste fermée ; null = compte égal, ou écart sans cause compté dans sansCause"
+    },
+    ".comparaison.lignes[].statut": {
+     "valeurs": {
+      "prouve": "N",
+      "a-prouver": "B"
+     },
+     "pourquoi": "« à prouver » : pièce seule ou montant douteux, aucun code fermé ne le dit encore"
+    },
+    ".comparaison.resultat_avant_is.cause": {
+     "valeurs": {
+      "ecarts-des-comptes": "N"
+     },
+     "sauf": {
+      "champ": ".comparaison.resultat_avant_is.egal",
+      "egale": true
+     },
+     "pourquoi": "compte rendu : jugé par la cause de chaque compte ; null avec un écart : écart du résultat sans cause"
+    },
+    ".comparaison.resultat_avant_is.egal": {
+     "booleen": true,
+     "pourquoi": "décide si une cause est demandée"
+    },
+    ".comparaison.resultat_avant_is.statut": {
+     "valeurs": {
+      "prouve": "N",
+      "a-prouver": "B"
+     },
+     "pourquoi": "« à prouver » : pièce seule ou montant douteux, aucun code fermé ne le dit encore"
+    },
+    ".preuves_lignes": {
+     "egale": true,
+     "pourquoi": "jeu d'avant la preuve par ligne : à refaire"
+    }
+   },
+   "donnees": [
+    ".auxiliaires",
+    ".auxiliaires.*",
+    ".auxiliaires.*.*",
+    ".auxiliaires.*.*.credit",
+    ".auxiliaires.*.*.debit",
+    ".auxiliaires.*.*.lib",
+    ".auxiliaires.*.*.solde",
+    ".balance.*",
+    ".balance.*.a_prouver",
+    ".balance.*.credit",
+    ".balance.*.debit",
+    ".balance.*.raison",
+    ".balance.*.solde",
+    ".comparaison",
+    ".comparaison.ecarts",
+    ".comparaison.egaux",
+    ".comparaison.lignes[]",
+    ".comparaison.lignes[].appli",
+    ".comparaison.lignes[].appli[]",
+    ".comparaison.lignes[].appli_credit",
+    ".comparaison.lignes[].appli_debit",
+    ".comparaison.lignes[].appli_solde",
+    ".comparaison.lignes[].article",
+    ".comparaison.lignes[].egal",
+    ".comparaison.lignes[].gl",
+    ".comparaison.lignes[].gl_credit",
+    ".comparaison.lignes[].gl_debit",
+    ".comparaison.lignes[].gl_solde",
+    ".comparaison.resultat_avant_is",
+    ".comparaison.resultat_avant_is.appli",
+    ".comparaison.resultat_avant_is.ecarts_comptes",
+    ".comparaison.resultat_avant_is.ecarts_comptes[]",
+    ".comparaison.resultat_avant_is.ecarts_comptes[].cause",
+    ".comparaison.resultat_avant_is.ecarts_comptes[].compte",
+    ".comparaison.resultat_avant_is.ecarts_comptes[].ecart",
+    ".comparaison.resultat_avant_is.gl",
+    ".controles",
+    ".controles.a_prouver[]",
+    ".controles.a_prouver[].compte",
+    ".controles.a_prouver[].montant",
+    ".controles.a_prouver[].num",
+    ".controles.a_prouver[].raison",
+    ".controles.a_prouver[].source",
+    ".controles.arretes.ecarts[]",
+    ".controles.arretes.ecarts[].attendu",
+    ".controles.arretes.ecarts[].compte",
+    ".controles.arretes.ecarts[].date",
+    ".controles.arretes.ecarts[].journal",
+    ".controles.arretes.ecarts[].num",
+    ".controles.arretes.non_controles[]",
+    ".controles.arretes.non_controles[].compte",
+    ".controles.arretes.non_controles[].date",
+    ".controles.arretes.non_controles[].raison",
+    ".controles.lignes_banque",
+    ".controles.lignes_banque.attendu",
+    ".controles.refusees[]",
+    ".controles.refusees[].raison",
+    ".controles.refusees[].source",
+    ".controles.soldes_banque[]",
+    ".controles.soldes_banque[].attendu",
+    ".controles.soldes_banque[].compte",
+    ".controles.soldes_banque[].journal",
+    ".controles.soldes_banque[].num",
+    ".controles.total_credit",
+    ".controles.ventes.copies",
+    ".controles.ventes.documents",
+    ".controles.ventes.exercice",
+    ".controles.ventes.factures",
+    ".controles.ventes.hors_exercice",
+    ".ecritures[]",
+    ".ecritures[].date",
+    ".ecritures[].journal",
+    ".ecritures[].lib",
+    ".ecritures[].lignes[]",
+    ".ecritures[].lignes[].aux",
+    ".ecritures[].lignes[].compte",
+    ".ecritures[].lignes[].credit",
+    ".ecritures[].lignes[].debit",
+    ".ecritures[].lignes[].lettrage",
+    ".ecritures[].lignes[].preuve",
+    ".ecritures[].lignes[].raison",
+    ".ecritures[].num",
+    ".ecritures[].piece",
+    ".ecritures[].source",
+    ".regle",
+    ".sources",
+    ".sources.*",
+    ".statuts[]",
+    ".statuts[].cas",
+    ".statuts[].comptes",
+    ".statuts[].comptes[]",
+    ".statuts[].quoi",
+    ".statuts[].raison",
+    ".version_code"
+   ]
+  }
+ }
+}
