@@ -1,0 +1,81 @@
+{
+ "lot": "calcul-a-part",
+ "code": "4c7173a8b6c8dffeb5df282a2d34b745d8b1cc04",
+ "cas": [
+  {
+   "cas": "Calcul long d'un robot compta en route, l'hébergeur demande « / »",
+   "conforme": true,
+   "resultat": "Mesuré sur le serveur bridé (0,15 processeur, 512 Mo) : « / » en 0,29 s au pire pendant un calcul de 12,7 s qui rend son résultat, 89 Mo pour l'ensemble ; 11,6 s avant le correctif. tests/calcul-a-part.test.js : page servie en moins d'une seconde pendant un bloc de 2,5 s"
+  },
+  {
+   "cas": "Demande compta sans jeton ou avec une opération inconnue",
+   "conforme": true,
+   "resultat": "tests/calcul-a-part.test.js : vraie route api/compta.js, opération inconnue et journallmnp sans jeton : état 401, en-têtes et texte égaux avec et sans le programme à part"
+  },
+  {
+   "cas": "Plusieurs demandes compta en même temps",
+   "conforme": true,
+   "resultat": "tests/calcul-a-part.test.js : quatre demandes de durées différentes, chacune reçoit son corps"
+  },
+  {
+   "cas": "Grosse réponse avec des accents (relevé en base64)",
+   "conforme": true,
+   "resultat": "tests/calcul-a-part.test.js : 2 millions de caractères accentués et trois octets bruts rendus identiques"
+  },
+  {
+   "cas": "Le fil de calcul s'arrête en plein travail",
+   "conforme": true,
+   "resultat": "Le « fil » de la fiche est un second programme Node (voir l'en-tête de scripts/calcul-a-part.mjs). tests/calcul-a-part.test.js : arrêt brutal : 500 « Erreur du serveur. », page servie, demande suivante réussie"
+  },
+  {
+   "cas": "Calcul qui ne finit jamais",
+   "conforme": true,
+   "resultat": "tests/calcul-a-part.test.js : calcul sans fin arrêté après les délais (raccourcis pour l'essai) et remplacé ; demande suspendue : le programme vivant finit une autre demande. Le 504 du serveur à 300 s n'est pas changé et n'a pas été attendu en vrai"
+  },
+  {
+   "cas": "Promesse rejetée en arrière-plan dans le fil",
+   "conforme": true,
+   "resultat": "tests/calcul-a-part.test.js : rejet en arrière-plan noté sans son message, la réponse part"
+  },
+  {
+   "cas": "Fin du journal LMNP : réponse illisible alors que tout est rangé",
+   "conforme": true,
+   "resultat": "tests/calcul-a-part.test.js : réponse 502, 504 ou coupure, puis « déjà rangé » : une attente de 30 s, aucun écart"
+  },
+  {
+   "cas": "Fin du journal LMNP : trois réponses illisibles de suite",
+   "conforme": true,
+   "resultat": "tests/calcul-a-part.test.js : trois réponses illisibles : attentes de 30 et 60 s, un écart « lecture-ratee »"
+  },
+  {
+   "cas": "Fin du journal LMNP : refus lisible de l'appli",
+   "conforme": true,
+   "resultat": "tests/calcul-a-part.test.js : refus avec code et refus sans code : une seule demande, un écart"
+  },
+  {
+   "cas": "Deux demandes journallmnp pour la même année en même temps (réponse perdue en route, premier calcul encore vivant)",
+   "conforme": true,
+   "resultat": "tests/calcul-a-part.test.js : vraie fonction rangerJournalLmnp avec une base coupée : la seconde demande n'ajoute aucune lecture ; autre année calculée à part ; après 301 s, plus attendue"
+  },
+  {
+   "cas": "Le fil de calcul dépasse sa mémoire",
+   "conforme": true,
+   "resultat": "tests/calcul-a-part.test.js : deux débordements (d'un bloc, puis par tranches) : 500, page servie, programme neuf. L'essai par tranches arrêtait tout le serveur avec un fil : d'où le second programme"
+  },
+  {
+   "cas": "L'hébergeur arrête l'appli (SIGTERM) pendant un calcul",
+   "conforme": true,
+   "resultat": "tests/calcul-a-part.test.js : arrêt demandé pendant un calcul sans fin : serveur sorti en moins de 5 s, programme de calcul arrêté avec lui"
+  },
+  {
+   "cas": "Mesure des octets de la base (en-tête du lot mesure-compta-1)",
+   "conforme": true,
+   "resultat": "tests/calcul-a-part.test.js : en-tête x-qg-base-octets reçu avec les octets lus et une requête"
+  },
+  {
+   "cas": "Correctif futur du seul fichier du fil de calcul",
+   "conforme": true,
+   "resultat": "tests/calcul-a-part.test.js : effetSecours vrai pour scripts/calcul-a-part.mjs, faux pour un autre script"
+  }
+ ]
+}
