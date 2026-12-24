@@ -317,13 +317,13 @@
       "id": "lmnp-tva-franchise-en-base",
       "date": "2026-12-22",
       "choix": "TVA des locations meublées de courte durée : statut « franchise en base » par bien, écrit « franchise » seulement si chaque condition a une pièce : recettes de l'année précédente au plus égales à 85 000 € et de l'année à 93 500 €, dont autres services au plus 37 500 € et 41 250 € (année civile, hors taxe ; par prudence toutes les recettes du loueur sont additionnées, même exonérées), aucune option ; sinon « à prouver ». Un chiffre lu seulement dans les comptes du cabinet ne prouve rien. En franchise ou en exonération : aucune TVA collectée (4457) ni déduite (4456). La TVA sur la commission d'une plateforme non établie en France, facturée sans TVA (autoliquidation, compte 4452), reste due même en franchise ou en exonération : taux × commission hors taxe de la facture, au centime ; non déductible, elle s'ajoute à la charge. Loyers de bureaux : statut à part. L'outil ne régularise ni ne déclare rien",
-      "source": "CGI art. 293 B, I (franchise en base), CGI art. 293 E (pas de déduction) et CGI art. 283, 2 (preneur redevable) ; BOI-TVA-DECLA-40-10-10, § 130 et 160, version du 24/05/2023 (la version du 01/07/2026 n'a pas pu être lue) ; BOI-TVA-DECLA-10-10-20, § 130 et 140 ; montants des seuils : service-public.gouv.fr, fiche F21746 ; TVA reprise dans le CIBS depuis le 01/09/2026 (BOI-RES-TVA-000253), articles du CIBS pas lus",
+      "source": "CGI art. 293 B, I (franchise en base), CGI art. 293 E (pas de déduction) et CGI art. 283, 2 (preneur redevable) ; BOI-TVA-DECLA-40-10-10, § 130 et 160, version du 24/05/2023 (la version du 01/07/2026 n'a pas pu être lue) ; BOI-TVA-DECLA-10-10-20, § 130 et 140 ; montants des seuils : service-public.gouv.fr, fiche F21746 ; TVA reprise dans le CIBS au 01/01/2027, report du 01/09/2026 (BOFiP, ACTU-2026-00126 ; ordonnance n° 2026-671), articles du CIBS pas lus",
       "date_texte": "2023-05-24",
       "passage": "Ces seuils s'apprécient sur une année civile et s'entendent hors TVA.",
       "premiere_annee": 2025,
       "verdict": "pro",
-      "relecteur": "agent ad4a21817f020496b",
-      "rapport": "docs/lots/LOT-A-55-56-regles.md",
+      "relecteur": "agent a2c928ec32c4f0699",
+      "rapport": "docs/lots/LOT-tva-commissions-1-regle.md",
       "auteur": "fil Claude « Prouver les impôts LMNP 2025 »"
     },
     {
