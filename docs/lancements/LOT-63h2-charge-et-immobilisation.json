@@ -1,0 +1,156 @@
+{
+  "lot": "63h2-charge-et-immobilisation",
+  "demande": [
+    "Étape 63, suite de 63h : un achat que le cabinet a compté deux fois, une fois en charge et une fois en immobilisation, peut être donné comme cause d'un écart",
+    "Le contrôle « double » n'est pas affaibli : sa règle ne change pas d'un signe. Charge et immobilisation pour la même pièce restent une erreur dans le journal de l'appli : le nouveau type ne cite et ne désigne que des lignes du cabinet",
+    "Une cause ne change aucun chiffre, aucune écriture, aucun statut du juge",
+    "Hors de ce lot : une facture du cabinet comptée une seconde fois à l'intérieur d'une ligne groupée d'un compte rendu de gérant, deux fois en charge (cinq vrais cas) : le contenu de la ligne groupée ne se prouve pas par le fichier du cabinet, il faut d'abord les dépenses du gérant dans le journal (77) ; le branchement dans api/_compta_journal_lmnp.js ; les propositions (63i) ; tout écran"
+  ],
+  "existant": "compta/preuves/fec-comptes.js › refusType() : « double » exige pour chaque ligne une autre ligne du cabinet, de même montant et de même première classe, citée par aucune cause ; « charge-ou-immobilisation » exige une ligne de chaque côté (appli et cabinet). Aucun type n'admet charge et immobilisation toutes deux chez le cabinet : vrais cas essayés hors dépôt, refusés tous les deux. trierCauses() compte déjà les lignes citées. compta/preuves/fec-causes-ecrites.js (63h) range et relit les causes d'une personne : lignes citées contrôlées une à une, « à revoir » si l'une change",
+  "methode": "Nouveau type « charge-et-immobilisation », avec un champ propre à lui : jumelles = lignes du cabinet qui portent l'autre inscription du même achat, nommées une à une par la personne, jamais cherchées.\n1) fec-comptes.js. Admis seulement si : au moins une ligne citée hors 108, jumelles = liste non vide et sans répétition ; lignes citées et jumelles toutes du cabinet ; lignes citées hors 108 toutes au débit et toutes d'une même famille (charge 60 à 65, ou immobilisation 20, 21, 23), jumelles toutes au débit et toutes de l'autre famille ; total des lignes citées hors 108 = total des jumelles, au centime ; une ligne contre une ou plusieurs, jamais plusieurs contre plusieurs ; chaque jumelle connue, différente des autres, citée par aucune cause et jumelle d'aucune autre cause ; lignes 108 citées au crédit et prises dans l'écriture d'une ligne citée ou d'une jumelle ; dates des deux inscriptions à delai_rapprochement_jours au plus (réglage existant). La somme nulle, le motif et la ligne citée une seule fois restent contrôlés comme pour toute cause. Le champ jumelles sur un autre type : refusé. La cause admise rend aussi ses jumelles, pour la relecture. Une ligne nommée comme jumelle n'est pas prise par une cause calculée. Statut inchangé : « expliqué » seulement avec une pièce connue, sinon « à prouver ». La règle « double » et toutes les autres : aucune ligne changée. Version du moteur inchangée : tant qu'aucune cause n'est branchée, le résultat est identique, et changer la version relancerait un calcul pour rien.\n2) fec-causes-ecrites.js. Le type entre dans la liste permise ; jumelles exigées pour lui (même forme que les lignes : cle, compte, date, débit, crédit, « cabinet: » seulement, une au moins, jamais une ligne citée), interdites pour les autres ; elles entrent dans l'empreinte ; valider une cause dont une ligne ou une jumelle est déjà ligne ou jumelle d'une autre cause validée = ligne-deja-citee, rien d'écrit. À la comparaison : jumelle absente ou changée = à revoir comme une ligne ; jumelle annulée par une écriture inverse du cabinet = à revoir, « jumelle annulée » : il ne reste alors qu'une inscription. Annulée se juge ligne à ligne (même compte, montant inverse), en comptant les jumelles identiques, sans regarder l'appli. Ligne citée et jumelles toutes inscrites aussi dans l'appli : à revoir avec sa propre raison, « charge et immobilisation dans l'appli ». Les autres causes sortent sans champ de plus.\nLimites écrites : annulation groupée avec d'autres montants, pas vue ; achat soldé par un tiers (401, 404, 467) au lieu du 108, refusé ; charge groupée que l'appli détaille en plusieurs lignes : la jumelle ne peut pas servir en plus à un regroupement, l'écart reste sans cause ; charge et immobilisation des deux côtés sans aucune cause validée : les comptes sont égaux, cette comparaison ne le voit pas, comme aujourd'hui.",
+  "preuve_de_fin": "Essais rouges avant le code puis verts, chaque refus avec sa panne posée ; essais existants des deux modules inchangés et verts ; vrais cas rejoués hors dépôt : les deux « charge et immobilisation » admis dans les deux sens, les cinq « deux fois en charge » et le vrai doublon refusés par le nouveau type, le vrai doublon toujours admis par « double » ; suite complète à 0 échec. En ligne : rien n'est branché, donc aucun écart ne change ; contrôle = même résultat de comparaison avant et après sur le journal d'essai",
+  "cas_reels": [
+    {
+      "cas": "Vrai cas : un appareil inscrit en immobilisation, et aussi en charge dans le compte rendu du gérant (écriture à plusieurs lignes)",
+      "attendu": "on cite l'immobilisation et son 108, jumelle = la charge : admise, « à prouver » sans pièce",
+      "piege": false
+    },
+    {
+      "cas": "Même vrai cas, l'appli tient l'immobilisation : c'est la charge qui est en trop",
+      "attendu": "on cite la charge et le 108 de l'écriture de l'immobilisation, jumelle = l'immobilisation : admise",
+      "piege": true
+    },
+    {
+      "cas": "Vrai cas : trois immobilisations, et une seule charge groupée du même total dans le compte rendu du gérant",
+      "attendu": "admise dans les deux sens : la charge citée avec trois jumelles, ou les trois immobilisations citées avec une jumelle",
+      "piege": true
+    },
+    {
+      "cas": "Cinq vrais cas : facture en charge, et de nouveau en charge à l'intérieur d'une ligne groupée plus grande",
+      "attendu": "refusés par le nouveau type (même famille, total différent) et toujours par « double » : jamais présentés comme expliqués",
+      "piege": true
+    },
+    {
+      "cas": "Vrai doublon : deux fois la même charge",
+      "attendu": "toujours admis par « double », comme avant ; refusé par le nouveau type",
+      "piege": true
+    },
+    {
+      "cas": "Charge et immobilisation du même achat dans le journal de l'appli seule",
+      "attendu": "refusé : une ligne de l'appli n'est jamais citée ni jumelle ; l'erreur reste visible sans cause",
+      "piege": true
+    },
+    {
+      "cas": "Cause validée, puis l'appli inscrit elle aussi l'achat en charge et en immobilisation",
+      "attendu": "à revoir, « charge et immobilisation dans l'appli » : le doublon de l'appli est dit, pas seulement une contrepartie apparue",
+      "piege": true
+    },
+    {
+      "cas": "Le cabinet passe l'achat en charge puis le reclasse en immobilisation par une écriture d'opérations diverses",
+      "attendu": "une seule inscription reste : validée, la cause est à revoir (jumelle annulée, ou contrepartie apparue si c'est la ligne citée)",
+      "piege": true
+    },
+    {
+      "cas": "Achat charge et immobilisation chez le cabinet, proposé « double »",
+      "attendu": "refusé comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Un centime d'écart entre les deux inscriptions ; trois immobilisations dont une oubliée",
+      "attendu": "refusé : totaux différents",
+      "piege": true
+    },
+    {
+      "cas": "Deux charges contre deux immobilisations du même total",
+      "attendu": "refusé : on ne sait plus laquelle double laquelle",
+      "piege": true
+    },
+    {
+      "cas": "Une même immobilisation donnée comme jumelle de deux charges différentes",
+      "attendu": "les deux causes refusées",
+      "piege": true
+    },
+    {
+      "cas": "Deux causes croisées : la charge citée avec l'immobilisation pour jumelle, et l'inverse",
+      "attendu": "les deux refusées : sinon l'achat disparaît en entier",
+      "piege": true
+    },
+    {
+      "cas": "Jumelle inconnue, absente, citée deux fois, égale à une ligne citée, au 108, au crédit (avoir), en amortissement (28) ou en 68",
+      "attendu": "refusé, raison dite",
+      "piege": true
+    },
+    {
+      "cas": "Ligne 108 prise dans une écriture étrangère, ou au débit",
+      "attendu": "refusé",
+      "piege": true
+    },
+    {
+      "cas": "Deux achats du même montant à plusieurs mois d'écart ; à la limite exacte du délai",
+      "attendu": "refusé au-delà du délai, sur chaque paire ; admis au dernier jour permis",
+      "piege": true
+    },
+    {
+      "cas": "Champ jumelles posé sur un autre type de cause, ou d'une autre forme qu'une liste",
+      "attendu": "refusé dans la comparaison, illisible dans les propositions ; jamais ignoré",
+      "piege": true
+    },
+    {
+      "cas": "Cause validée, puis la jumelle change, disparaît ou est annulée par le cabinet",
+      "attendu": "la cause entière est à revoir, elle n'explique plus rien",
+      "piege": true
+    },
+    {
+      "cas": "Cause validée, puis l'appli inscrit la ligne citée (elle n'est plus en trop)",
+      "attendu": "à revoir, « contrepartie apparue », comme les autres causes",
+      "piege": true
+    },
+    {
+      "cas": "Deux propositions qui partagent une jumelle, ou dont l'une cite la jumelle de l'autre",
+      "attendu": "la seconde validation est refusée, rien n'est écrit",
+      "piege": true
+    },
+    {
+      "cas": "Causes déjà validées avant ce lot, sans le champ",
+      "attendu": "lues comme avant, même empreinte, même sortie",
+      "piege": true
+    },
+    {
+      "cas": "Chiffres avant et après une cause admise",
+      "attendu": "soldes, écarts et résultat identiques au centime",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "jumelles d'une autre forme : proposition illisible et comptée, cause refusée dans la comparaison avec sa raison ; validée illisible : jamais écrasée, aucune cause rendue (63h)",
+    "service_sature": "aucune lecture ni écriture nouvelle : la route de 63h garde ses 503 et ses 5 essais",
+    "donnee_absente": "jumelle absente du fichier du cabinet : cause à revoir, ou refusée « jumelle inconnue » ; aucune cause : résultat identique à aujourd'hui"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "63h (40932045) déjà sur recette, base de ce lot ; comparaison A63a et causes calculées A63d en ligne"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "deux modules et leurs essais ; aucune des 60 branches poussées les plus récentes ne change fec-comptes.js ; le fil qui travaille sur les libellés du même fichier du cabinet a répondu qu'il n'y touche pas"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "lignes réelles lues par requête ciblée et gardées hors du dépôt ; essais avec des valeurs inventées ; aucune écriture en base"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "erreur de l'appli cachée : lignes de l'appli refusées ; double affaibli : règle non touchée, ses essais restent ; achat effacé en entier : causes croisées refusées ; hasard de montants : jumelles nommées, dates proches, validation d'une personne"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; aucune cause n'est rangée en base ni branchée aujourd'hui. Si une cause de ce type est validée plus tard : l'annuler d'abord par la route de 63h, puis le revert, sinon les causes validées deviennent illisibles"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "agent af046a9012cb7fdd9, autre que l'auteur",
+    "verdict": "pro",
+    "avis": "Avis pro, aucun grave : une ligne de l'appli n'est jamais citée ni jumelle, « double » reste intact, aucune combinaison n'efface un achat en entier. Trois remarques moyennes reprises : doublon présent aussi dans l'appli dit avec sa propre raison ; reclassement par opération diverse ajouté aux cas et règle de l'annulation précisée ; ordre du retour arrière écrit. Remarques faibles reprises : jumelles rendues dans la cause admise, jumelle nommée avant les causes calculées, borne du délai essayée, limites écrites."
+  }
+}
