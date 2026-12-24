@@ -20,7 +20,7 @@ const T = (/** @type {string} */ texte, x = {}) => ({ sha: sha(texte), texte: { 
 const L = (/** @type {any} */ o = {}) => ({ reservation: 'HMAAAAAAA1', bien: 'b1', date: '2031-03-16', frais: 1204, type: 'Réservation', ...o }); // inventé
 const jeu = (/** @type {any[]} */ lignes, x = {}) => ({ cle: 'j', valeur: { lignes, a_prouver: [], ...x } });
 /** ligne de l'export de l'autre profil */
-const P = (/** @type {any} */ o = {}) => [`k${o.reference}`, { reference: 'HMBBBBBBB1', date: '2031-04-21', libelle_imprime: 'Loft fictif', ...o, champs: { type: 'Réservation', fin: '2031-04-21', frais_service: 1003, ...(o.champs || {}) } }]; // inventé
+const P = (/** @type {any} */ o = {}) => [`k${o.reference}`, { reference: 'HMBBBBBBB1', date: '2031-04-21', devise: 'EUR', libelle_imprime: 'Loft fictif', ...o, champs: { type: 'Réservation', fin: '2031-04-21', frais_service: 1003, ...(o.champs || {}) } }]; // inventé
 const R = (/** @type {any[]} */ lignes, /** @type {any[]} */ textes, x = {}) => ecrituresTvaCommissions(/** @type {any} */ ({ an: AN, tva: TVA, jeux: {}, versements: [], loueur: 'Zoé Durand', textes, reservations: { airbnb: jeu(lignes), abritel: jeu([]) }, ...x }));
 const fam = (/** @type {any} */ r, f = 'airbnb') => r.familles.find((/** @type {any} */ x) => x.famille === f), dites = (/** @type {any} */ r, f = 'airbnb') => r.ecartees.filter((/** @type {any} */ x) => x.famille === f);
 const jugee = (/** @type {any} */ r) => { assert.equal(r.erreur, undefined); assert.equal(r.od.length, 0); assert.deepEqual(dites(r), []); assert.deepEqual([fam(r).etat, fam(r).raisons], ['complete', []]); };
@@ -30,6 +30,28 @@ test('facture au nom du loueur, TVA française au taux normal, total = frais : j
   jugee(R([L()], [T(A())])); assert.equal(fam(R([L()], [T(A())])).lignes, 1);
   jugee(R([L({ frais: 1000 }), L({ frais: 204, date: '2031-03-20' })], [T(A())])); // inventé
   non(R([L()], [T(B({ vat: 'FR00 123456789' }))]), /n° de TVA du preneur/); non(R([L()], [T(A({ plus: 'N° de TVA : FR00123456789' }))]), /n° de TVA du preneur/); // inventé
+});
+
+// défauts trouvés à la relecture du 24/12/2026
+test('autre profil : ligne sans date de fin lisible, type ou devise inconnus : dite, jamais complète ; versement ou autre année : ignorés', () => {
+  const de = (/** @type {any} */ p) => fam(R([L()], [T(A())], { autresProfils: [{ bien: 'b2', annonce: '^loft', faits: [p] }] })); // inventé
+  for (const [p, re] of /** @type {[any, RegExp][]} */ ([[P({ champs: { fin: null } }), /sans date de fin lisible/], [P({ champs: { type: 'Bizarre' } }), /type de ligne ou devise/], [P({ devise: 'USD' }), /type de ligne ou devise/]])) { const f = de(p); assert.equal(f.etat, 'incomplete'); assert.match(f.raisons.join(), re); }
+  for (const p of [P({ champs: { fin: '2030-12-30' } }), P({ champs: { type: 'Payout', fin: null } })]) assert.equal(de(p).etat, 'complete');
+});
+
+test('donnée abîmée d\'une plateforme ou des séjours : cette famille seule est refusée ou incomplète, les écritures Booking restent', () => {
+  const sain = K(DEUX(), nuits(SEJ), VERS()).r.od, lance = (/** @type {any} */ x) => ecrituresTvaCommissions(/** @type {any} */ ({ an: AN, tva: TVA, jeux: { [ID]: { cle: 'j', valeur: { version_code: V, lignes: DEUX(), a_prouver: [{ doc: null, periode: null, raison: PAR }] } } }, versements: VERS(), nuits: nuits(SEJ), reservations: { airbnb: jeu([]), abritel: jeu([]) }, ...x }));
+  assert.equal(sain.length, 2);
+  for (const [x, f] of /** @type {[any, string][]} */ ([[{ reservations: { airbnb: jeu([null]), abritel: jeu([]) } }, 'airbnb'], [{ autresProfils: [{ bien: 'b2', annonce: 'x', faits: [['k', {}]] }] }, 'airbnb'], [{ nuits: nuits([null]) }, ID]])) { const r = lance(x); assert.equal(r.erreur, undefined); assert.deepEqual(r.od, sain); assert.notEqual(fam(r, f).etat, 'complete'); assert.match(fam(r, f).raisons.join(), /forme inattendue/); }
+});
+
+test('même numéro et même total, TVA ou destinataire différents : deux factures, à trancher dans les deux ordres', () => {
+  for (const autre of [A({ tva: '1,00 €' }), A({ nom: 'Léa Martin' })]) for (const l of [[T(A()), T(autre)], [T(autre), T(A())]]) non(R([L()], l), /plusieurs factures/); // inventé
+});
+
+test('frais qui s\'annulent : dits ; n° de TVA avec tirets : reconnu ; facture hors des exports mal taxée, avoir ou autre destinataire : dite', () => {
+  non(R([L(), L({ frais: -1204 })], []), /s'annulent/); non(R([L()], [T(A({ plus: 'N° FR-00-123456789' }))]), /n° de TVA du preneur/); // inventé
+  for (const o of [{ tva: '0,00 €', total: '10,03 €' }, { pays: 'Irlande' }, { nom: 'Léa Martin' }, { base: '-10,03 €', tva: '-2,01 €', total: '-12,04 €' }]) non(R([L()], [T(A()), T(A({ code: 'HMCCCCCCC1', num: '9', ...o }))]), /pas dans les exports/); // inventé
 });
 
 test('trois présentations lues de la même façon', () => { for (const t of [A({ vat: '1234567X' }), A(), B()]) jugee(R([L()], [T(t)])); });

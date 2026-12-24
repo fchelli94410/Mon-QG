@@ -6,7 +6,7 @@
 // Un doute laisse la famille incomplète. Fonctions pures, montants en centimes. Cas : docs/lancements/LOT-tva-plateformes-1.json.
 import { createRequire } from 'node:module';
 import { MASQUE } from '../../api/_secret.js';
-import { bienDeAnnonce } from '../faits/airbnb.js';
+import { PAYOUT, bienDeAnnonce } from '../faits/airbnb.js';
 
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources;
@@ -35,8 +35,8 @@ const PRESENTATIONS = {
     },
   ],
 };
-/** n° de TVA français imprimé : celui du preneur, l'émetteur étant étranger */
-const TVA_FR = /\bFR ?[0-9A-Z]{2} ?\d{3} ?\d{3} ?\d{3}\b/;
+/** n° de TVA français imprimé, avec ou sans séparateur : celui du preneur, l'émetteur étant étranger */
+const TVA_FR = /\bFR[ .-]?[0-9A-Z]{2}[ .-]?\d{3}[ .-]?\d{3}[ .-]?\d{3}\b/;
 
 /** factures de frais lues parmi les textes gardés @param {any[]} textes @param {string} pf @param {{ nomDeFacture: Function, adresseeAu: Function }} outils @param {any} loueur */
 function facturesDeFrais(textes, pf, outils, loueur) {
@@ -51,12 +51,15 @@ function facturesDeFrais(textes, pf, outils, loueur) {
   return { lues, illisibles };
 }
 
+/** même facture rangée deux fois = tout ce qui est jugé est identique ; un seul élément différent en fait une autre */
+const sansDoublon = (/** @type {any[]} */ l) => [...new Map(l.map((f) => [JSON.stringify([f.id, f.annee, f.base, f.tva, f.total, f.taux, f.pays, f.adressee, f.numeroTva]), f])).values()];
 /** la facture ne porte aucune TVA */
 const sansTva = (/** @type {any} */ f) => f.taux === 0 && f.tva === 0;
 
 /** pourquoi la TVA de cette réservation n'est pas jugée, ou null = facturée par la plateforme @param {any} r réservation @param {any[]} fs ses factures, sans doublon @param {number} taux taux normal, en pour cent */
 function refus(r, fs, taux) {
   if (!entier(r.frais) || r.frais < 0) return 'frais illisibles ou négatifs dans l\'export : TVA à juger à la main';
+  if (r.frais === 0) return 'frais qui s\'annulent dans l\'export : TVA à juger à la main';
   if (!fs.length) return 'facture de frais à fournir : aucune facture rangée pour cette réservation, TVA non jugée';
   if (fs.length > 1) return 'plusieurs factures de frais pour cette réservation : à trancher';
   const [f] = fs, ecart = f.total === r.frais ? '' : ` ; total de la facture différent des frais de l'export, écart de ${Math.abs(f.total - r.frais)} centime(s)`;
@@ -74,18 +77,27 @@ function reservations(lignes, types) {
   /** @type {Map<string, any>} */ const m = new Map();
   for (const l of lignes) {
     if (types && Object.hasOwn(types, String(l.type)) && !types[String(l.type)].frais && l.frais == null) continue; // régularisation : jamais de frais imprimés
-    const k = l.reservation ? String(l.reservation) : `sans numéro ${m.size + 1}`, r = m.get(k) || { reservation: k, bien: String(l.bien ?? '?'), date: String(l.date ?? '?'), frais: 0 };
+    const k = l.reservation ? String(l.reservation) : `sans numéro ${m.size + 1}`, r = m.get(k) || { reservation: k, bien: String(l.bien ?? '?'), date: String(l.date ?? '?'), frais: 0, mouvement: false };
+    if (l.frais !== 0) r.mouvement = true;
     r.frais = entier(l.frais) && r.frais !== null ? r.frais + l.frais : null;
     m.set(k, r);
   }
-  return [...m.values()].filter((r) => r.frais !== 0).sort((a, b) => parTexte(`${a.date}|${a.reservation}`, `${b.date}|${b.reservation}`));
+  return [...m.values()].filter((r) => r.mouvement).sort((a, b) => parTexte(`${a.date}|${a.reservation}`, `${b.date}|${b.reservation}`));
 }
 
-/** lignes de l'export d'un autre profil dont le séjour finit dans l'exercice, ou la raison du refus @param {any} x { bien, annonce, faits } @param {number} an */
-function autreProfil(x, an) {
-  const siennes = (x.faits || []).map((/** @type {[string, any]} */ [, v]) => v).filter((/** @type {any} */ v) => String(v.champs.fin).startsWith(`${an}-`));
-  if (!siennes.every((/** @type {any} */ v) => bienDeAnnonce({ [x.bien]: x.annonce }, v.libelle_imprime) === x.bien)) return { raison: 'export de l\'autre profil : annonce inconnue de la configuration', lignes: [] };
-  return { raison: null, lignes: siennes.map((/** @type {any} */ v) => ({ reservation: v.reference, bien: x.bien, date: v.date, frais: v.champs.frais_service, type: v.champs.type })) };
+/** lignes de l'export d'un autre profil dont le séjour finit dans l'exercice ; une ligne qu'on ne sait pas dater, nommer ou lire rend une raison
+ * @param {any} x { bien, annonce, faits } @param {number} an @param {any} source réglage de la plateforme */
+function autreProfil(x, an, source) {
+  const raisons = /** @type {string[]} */ ([]), lignes = /** @type {any[]} */ ([]);
+  for (const [, v] of x.faits || []) {
+    const c = v.champs;
+    if (c.type === PAYOUT || (/^\d{4}-\d\d-\d\d$/.test(String(c.fin)) && !c.fin.startsWith(`${an}-`))) continue;
+    if (!c.fin) raisons.push('export de l\'autre profil : ligne sans date de fin lisible');
+    else if (!Object.hasOwn(source.types, String(c.type)) || v.devise !== source.devise) raisons.push('export de l\'autre profil : type de ligne ou devise inconnus');
+    else if (bienDeAnnonce({ [x.bien]: x.annonce }, v.libelle_imprime) !== x.bien) raisons.push('export de l\'autre profil : annonce inconnue de la configuration');
+    else lignes.push({ reservation: v.reference, bien: x.bien, date: v.date, frais: c.frais_service, type: c.type });
+  }
+  return { raisons: [...new Set(raisons)], lignes };
 }
 
 /**
@@ -100,16 +112,19 @@ export function fraisPlateforme(pf, e, outils) {
   if (!Array.isArray(v.lignes) || !Array.isArray(v.a_prouver)) { raisons.push('jeu des réservations illisible : TVA des frais non jugée'); return fin('refusee'); }
   if (v.a_prouver.length) raisons.push(`lignes à prouver dans le jeu des réservations : ${v.a_prouver.length}`);
   if (e.autres === null) raisons.push('export de l\'autre profil absent ou illisible : ses frais ne sont pas jugés');
-  const autres = (e.autres || []).map((x) => autreProfil(x, e.an));
-  for (const x of autres) if (x.raison) raisons.push(x.raison);
-  const source = SOURCES.find((/** @type {any} */ s) => s.id === pf), resas = reservations([...v.lignes, ...autres.flatMap((x) => x.lignes)], source && source.types);
+  const source = SOURCES.find((/** @type {any} */ s) => s.id === pf), autres = (e.autres || []).map((x) => autreProfil(x, e.an, source));
+  for (const x of autres) raisons.push(...x.raisons);
+  const resas = reservations([...v.lignes, ...autres.flatMap((x) => x.lignes)], source && source.types);
   const { lues, illisibles } = facturesDeFrais(e.textes, pf, outils, e.loueur), connues = new Set(resas.map((r) => r.reservation));
   for (const r of resas) {
-    const raison = refus(r, [...new Map(lues.filter((f) => f.reservation === r.reservation).map((f) => [`${f.id}|${f.total}`, f])).values()], e.taux);
+    const raison = refus(r, sansDoublon(lues.filter((f) => f.reservation === r.reservation)), e.taux);
     if (raison) non(`${r.bien}|${r.date}|${r.reservation}`, r.frais, raison);
   }
-  // facture d'un séjour d'un autre exercice : sans effet si sa TVA est facturée
-  for (const f of new Map(lues.filter((x) => !connues.has(x.reservation) && sansTva(x) && x.annee === String(e.an)).map((x) => [`${x.id}|${x.total}`, x])).values()) non(`?|${f.annee}|${f.reservation}`, f.total, 'facture sans TVA dont la réservation n\'est pas dans les exports de l\'exercice : à juger à la main');
+  // facture d'une réservation hors des exports : sans effet seulement si sa TVA est bien facturée
+  for (const f of sansDoublon(lues.filter((x) => !connues.has(x.reservation) && x.annee === String(e.an)))) {
+    const raison = f.total > 0 ? refus({ frais: f.total }, [f], e.taux) : 'avoir ou total nul : à trancher';
+    if (raison) non(`?|${f.annee}|${f.reservation}`, f.total, `facture dont la réservation n'est pas dans les exports de l'exercice ; ${raison}`);
+  }
   if (illisibles) non('?', null, `${illisibles} facture(s) de la plateforme rangée(s) mais pas lue(s) : texte incomplet ou présentation inconnue`);
   const aFournir = ecartees.filter((x) => x.raison.startsWith('facture de frais à fournir')).length;
   if (aFournir) raisons.push(`factures de frais à fournir : ${aFournir}, voir la liste`);

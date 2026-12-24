@@ -87,7 +87,7 @@ function famille(g, a, e) {
   // liste des mois attendus absente du jeu : cherchée dans les séjours et les commissions du bien
   const sansListe = (/** @type {any} */ x) => x && !x.doc && !x.periode && /^complétude/.test(String(x.raison)), autres = v.a_prouver.filter((/** @type {any} */ x) => !sansListe(x)).length;
   if (autres) incomplet(`factures à prouver dans le jeu : ${autres}`);
-  if (autres < v.a_prouver.length) { const doute = douteComplet(e, SOURCES.find((/** @type {any} */ s) => s.id === id), lecteur, v.lignes, g.etiquette); if (doute) incomplet(`complétude des factures non prouvée : ${doute}`); }
+  if (autres < v.a_prouver.length) { const doute = douteSur(e, SOURCES.find((/** @type {any} */ s) => s.id === id), lecteur, v.lignes, g.etiquette); if (doute) incomplet(`complétude des factures non prouvée : ${doute}`); }
   return { f, od, ecartees };
 }
 
@@ -107,6 +107,8 @@ function moisRecap(e, bien) {
 
 /** écart admis, en centimes, quand la facture d'un mois dépasse le récapitulatif (arrondi par séjour) : la facture compte */
 const ARRONDI = 5;
+/** une donnée abîmée laisse la complétude à prouver, jamais les écritures perdues @type {typeof douteComplet} */
+const douteSur = (...x) => { try { return douteComplet(...x); } catch { return 'séjours ou récapitulatif de forme inattendue'; } };
 /** pourquoi la liste des factures d'un bien n'est pas prouvée complète, ou null : chaque mois où un séjour finit (jeu « nuits ») ou une commission est
  * versée (récapitulatif) doit avoir sa facture, d'un total égal à la commission du mois @param {any} e @param {any} source @param {string} plateforme @param {any[]} lignes factures @param {string} etiquette */
 function douteComplet(e, source, plateforme, lignes, etiquette) {
@@ -225,7 +227,9 @@ export function ecrituresTvaCommissions(e) {
   try {
     const a = reglages(e.tva), r = a.factures.map((/** @type {any} */ g) => famille(g, a, e));
     const lignes = jeuxTvaCommissions(e.tva).flatMap((id) => { const v = e.jeux && e.jeux[id] && e.jeux[id].valeur; return v && Array.isArray(v.lignes) ? v.lignes : []; }), s = sansFacture(e, lignes, a), sans = s.ecartees;
-    const frais = nonJuges(e.tva).map((pf) => fraisPlateforme(pf, { an: e.an, taux: a.taux, jeu: e.reservations && e.reservations[pf], textes: e.textes || [], loueur: e.loueur, autres: pf === 'airbnb' ? e.autresProfils : undefined }, { nomDeFacture, adresseeAu }));
+    const frais = nonJuges(e.tva).map((pf) => {
+      try { return fraisPlateforme(pf, { an: e.an, taux: a.taux, jeu: e.reservations && e.reservations[pf], textes: e.textes || [], loueur: e.loueur, autres: pf === 'airbnb' ? e.autresProfils : undefined }, { nomDeFacture, adresseeAu }); } catch { return { f: { famille: pf, etat: 'refusee', raisons: ['données de la plateforme de forme inattendue : TVA des frais non jugée'], lignes: 0, ecrites: 0, base: 0, tva: 0, ecartees: 0 }, ecartees: [] }; } // les écritures des autres familles restent
+    });
     const familles = [...r.map((/** @type {any} */ x) => x.f), ...s.famille, ...(sans.length ? [{ famille: 'sans-facture', etat: 'incomplete', raisons: ['commissions sans facture rangée : TVA non écrite'], lignes: sans.length, ecrites: 0, base: 0, tva: 0, ecartees: sans.length }] : []), ...frais.map((x) => x.f)];
     return { version: VERSION_TVA_COMMISSIONS, od: [...r.flatMap((/** @type {any} */ x) => x.od), ...s.od].sort((/** @type {any} */ x, /** @type {any} */ y) => parTexte(x.source, y.source)), familles, ecartees: [...r.flatMap((/** @type {any} */ x) => x.ecartees), ...sans, ...frais.flatMap((x) => x.ecartees)] };
   } catch (x) { return { version: VERSION_TVA_COMMISSIONS, od: [], familles: [], ecartees: [], erreur: String((x && /** @type {any} */ (x).message) || x) }; }
