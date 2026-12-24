@@ -15,7 +15,7 @@
   {"id": "pret-cbv-1", "sens": "les deux", "comptes": "toutes", "effet": {"type": "pret", "pret": "courbevoie-ca-1"}, "exemples": 6, "motif": "b73095029a467019"},
   {"id": "pret-cbv-2", "sens": "les deux", "comptes": "toutes", "effet": {"type": "pret", "pret": "courbevoie-ca-2"}, "exemples": 2, "motif": "d09f6eb85a4f2b38"},
   {"id": "pret-lh", "sens": "les deux", "comptes": "toutes", "effet": {"type": "pret", "pret": "le-havre-lcl"}, "exemples": 1, "motif": "a71f592d3b0aa586"},
-  {"id": "pret-mtv", "sens": "les deux", "comptes": "toutes", "effet": {"type": "pret", "pret": "montevrain-lcl"}, "exemples": 2, "motif": "9a25c0361cd4f3f5"},
+  {"id": "pret-mtv", "sens": "les deux", "comptes": "toutes", "effet": {"type": "pret", "pret": "montevrain-lcl"}, "exemples": 3, "motif": "9e533d3bde81a0e7"},
   {"id": "pret-stm", "sens": "les deux", "comptes": ["BRED"], "effet": {"type": "pret", "pret": "saint-maurice-bred"}, "exemples": 1, "motif": "03cca2c8a6964c79"},
   {"id": "edf-ca", "sens": "debit", "comptes": ["CA"], "effet": {"type": "lmnp", "compte": "606100"}, "exemples": 2, "motif": "66034c12e2ee96b3"},
   {"id": "edf-bred", "sens": "debit", "comptes": ["BRED"], "effet": {"type": "lmnp", "compte": "606100", "bien": "saint-maurice", "quotePart": "saint-maurice"}, "quotePartProuvee": false, "exemples": 1, "motif": "dca974a4a814a06f"},

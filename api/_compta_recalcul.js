@@ -8,6 +8,7 @@ import { empreinteDuCode } from '../compta/preuves/empreinte-code.js';
 import { depotSupabase } from './_pieces.js';
 import { rangerBanque } from './_compta_base.js';
 import { REGLES } from './_compta_faits_classement.js';
+import { rangerPretsDepuisBase } from './_compta_liasse_juge.js';
 
 /** @param {string} code @param {Record<string, any>} [plus] */
 const refus = (code, plus = {}) => ({ ok: false, code, erreur: `recalcul refusé (${code})`, ...plus });
@@ -46,6 +47,7 @@ export async function recalculerBase(b, d = {}) {
   const differentes = essai.lignes.filter((/** @type {any} */ l) => !l.journal_ok).length, nouvelles = essai.lignes_sans_classement.length;
   if (differentes || nouvelles) return refus('journal-change', { differentes, nouvelles });
   const relevesLusLe = base.releves_lus_le || base.maj;
+  const tableaux = await rangerPretsDepuisBase(an, depot); // lot prets-montevrain-1 : avant la liasse et le journal
   const r = await rangerBanque({ an, lignes }, { depot, relevesLusLe, ...(d.porte ? { porte: d.porte } : {}), ...(d.maintenant ? { maintenant: d.maintenant } : {}) });
-  return { ...r, sans_regle: lignes.filter((/** @type {any} */ l) => !l.regle).length, exceptions, releves_lus_le: relevesLusLe };
+  return { ...r, tableaux, sans_regle: lignes.filter((/** @type {any} */ l) => !l.regle).length, exceptions, releves_lus_le: relevesLusLe };
 }

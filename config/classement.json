@@ -298,12 +298,12 @@
   },
   {
    "id": "pret-mtv",
-   "libelle": "PRET IMMOBILIER ECH.*X11AH|RBT ECHE.*X11AH",
+   "libelle": "PRET IMMOBILIER ECH.*(X11AH|DOSSIER NO \\d{10}001001(?!\\w))|RBT ECHE.*X11AH",
    "categorie": {
     "type": "pret",
     "pret": "montevrain-lcl"
    },
-   "source": "Échéance du prêt LCL de Montévrain (studio + F2, un seul prêt ; fin du numéro de dossier)."
+   "source": "Échéance du prêt LCL de Montévrain (studio + F2, un seul prêt ; fin du numéro de dossier ; depuis novembre 2025, fin du numéro du nouveau dossier imprimé sur le tableau du nouveau prêt)."
   },
   {
    "id": "pret-stm",
