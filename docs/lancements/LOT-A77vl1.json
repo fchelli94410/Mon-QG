@@ -1,0 +1,128 @@
+{
+ "lot": "A77vl1",
+ "demande": [
+  "Étape 77 : préparer le lecteur des relevés de livrets sur les vrais relevés, pour prouver plus tard les virements entre un compte suivi et un livret"
+ ],
+ "existant": "compta/preuves/releves.js › lireReleve lit déjà les relevés de livrets SG et CA (essayé hors dépôt sur six vrais relevés : dates, sens, montants et références justes). Seul défaut : lireSG exige deux totaux sur la ligne « TOTAUX DES MOUVEMENTS » ; quand un seul côté a bougé, SG n'en imprime qu'un et jugerReleve répond « totD illisible, totC illisible ». Même cas déjà réglé pour BRED et CA (lireBRED, lireCA : la colonne dit lequel, l'autre vaut 0, marque « seul »), repris par compta/faits/releves.js",
+ "preuve_de_fin": "Tests verts, relecture indépendante, et essai hors dépôt : les six vrais relevés de livrets passent le juge (soldes et totaux au centime) ; les lectures des relevés déjà rangés ne changent pas",
+ "methode": "Dans lireSG seulement : la lecture à deux totaux passe d'abord, inchangée ; seulement si elle échoue, et si la ligne « TOTAUX DES MOUVEMENTS » porte exactement un montant puis rien d'autre, sa colonne (fin du montant comparée à la fin des mots Débit et Crédit du dernier en-tête complet « Date, Valeur, Débit, Crédit » lu avant elle ; loin des deux ou à égale distance : rien n'est choisi) dit s'il est le total des débits ou des crédits ; l'autre total vaut 0. Faits : marque « seul » comme BRED et CA, donc jamais un fait à 0 pour le total non imprimé. En-tête absent : rien n'est choisi, relevé illisible. Le juge garde le dernier mot : ancien solde + crédits - débits = nouveau solde, et sommes des opérations égales aux totaux. Version du lecteur inchangée : un relevé à un seul total était refusé, donc jamais rangé (faits compris : contrôle en base avant l'envoi) ; les autres lectures sont identiques. Ce lot ne suit aucun livret et n'écrit rien au journal : la liste des livrets et le rapprochement viennent dans un lot suivant",
+ "pannes": {
+  "reponse_illisible": "Montant ou colonne illisible : totaux absents, le juge refuse le relevé comme aujourd'hui",
+  "service_sature": "Aucun appel : calcul pur sur un texte déjà lu",
+  "donnee_absente": "Ligne des totaux absente, ou en-tête Débit et Crédit absent : relevé refusé par le juge, jamais un total à 0 inventé"
+ },
+ "cas_reels": [
+  {
+   "cas": "Relevé de livret avec un seul total dans la colonne des débits",
+   "attendu": "total des débits lu, crédits 0, relevé accepté",
+   "piege": false
+  },
+  {
+   "cas": "Relevé de livret avec un seul total dans la colonne des crédits",
+   "attendu": "total des crédits lu, débits 0, relevé accepté",
+   "piege": false
+  },
+  {
+   "cas": "Relevé avec deux totaux",
+   "attendu": "lecture identique à celle d'avant",
+   "piege": false
+  },
+  {
+   "cas": "Un seul total et une opération de l'autre côté dans la liste",
+   "attendu": "refusé : somme différente du total",
+   "piege": true
+  },
+  {
+   "cas": "Un seul total imprimé sous la mauvaise colonne",
+   "attendu": "refusé : soldes incohérents",
+   "piege": true
+  },
+  {
+   "cas": "Un seul total sans en-tête Débit et Crédit",
+   "attendu": "refusé : totaux illisibles",
+   "piege": true
+  },
+  {
+   "cas": "En-tête d'une deuxième page décalé par rapport à la première",
+   "attendu": "la colonne est jugée sur le dernier en-tête lu avant la ligne des totaux",
+   "piege": true
+  },
+  {
+   "cas": "Ligne des totaux sans aucun montant, ou absente",
+   "attendu": "refusé : totaux illisibles",
+   "piege": true
+  },
+  {
+   "cas": "Livret sans aucun mouvement : ligne des totaux absente",
+   "attendu": "refusé comme aujourd'hui, dit illisible",
+   "piege": true
+  },
+  {
+   "cas": "Un seul total suivi d'une ligne qui commence par un montant",
+   "attendu": "le comportement d'avant est gardé (deux montants lus) et le juge refuse",
+   "piege": true
+  },
+  {
+   "cas": "Second montant mal lu ou texte après le premier",
+   "attendu": "refusé : totaux illisibles",
+   "piege": true
+  },
+  {
+   "cas": "Montant loin des deux colonnes, ou à égale distance",
+   "attendu": "refusé : totaux illisibles",
+   "piege": true
+  },
+  {
+   "cas": "Pied de page qui contient les mots Débit et Crédit",
+   "attendu": "jamais pris pour l'en-tête du total",
+   "piege": true
+  },
+  {
+   "cas": "Fins de ligne de Windows",
+   "attendu": "même lecture",
+   "piege": true
+  },
+  {
+   "cas": "Faits du relevé à un seul total",
+   "attendu": "un seul fait de total, aucun fait à 0 pour l'autre, rien à prouver pour lui",
+   "piege": true
+  },
+  {
+   "cas": "Relevé de compte courant déjà rangé (deux totaux)",
+   "attendu": "mêmes opérations, mêmes totaux, même version du lecteur",
+   "piege": false
+  },
+  {
+   "cas": "Autre banque, autre année, autre personne",
+   "attendu": "aucune règle changée hors SG ; aucun nom, montant ni numéro réel dans les essais",
+   "piege": true
+  }
+ ],
+ "avis_avant_code": {
+  "relecteur": "agent abb89c30130cf099e (indépendant)",
+  "verdict": "pro",
+  "avis": "Aucun grave. Intégrés à la fiche : deux totaux lus en premier, un seul montant exigé sur la même ligne ; relevé déjà refusé contrôlé en base ; en-tête complet exigé pour la colonne du total ; marque « seul » tracée explicitement ; montant loin des deux colonnes ou à égale distance refusé ; cas sans mouvement, montant à la ligne suivante, fins de ligne."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots 2A, A26e et releves-2026-1 en ligne ; relevés des livrets rangés dans OneDrive et lus le 24/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/releves.js : dernier changement le 23/12, aucun lot en cours annoncé dessus"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Six vrais relevés lus hors dépôt ; aucune base ni robot nécessaires"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Changer la lecture d'un relevé déjà rangé : seule la ligne à un seul montant prend le nouveau chemin ; total mis du mauvais côté : le juge compare aux soldes imprimés"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; rien n'est écrit en base par ce lot"
+  }
+ }
+}

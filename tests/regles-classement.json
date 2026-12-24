@@ -3,6 +3,7 @@
  "regles": [
   {"id": "interne-poste-annexe", "sens": "les deux", "comptes": "toutes", "effet": {"type": "interne", "jambe": "poste-annexe"}, "exemples": 1, "motif": "e711575b110b3691"},
   {"id": "cleerz", "sens": "debit", "comptes": "toutes", "effet": {"type": "intermediaire", "source": "cleerz-courbevoie"}, "exemples": 3, "motif": "b0c5a51175c08934"},
+  {"id": "cleerz-recu", "sens": "credit", "comptes": "toutes", "effet": {"type": "intermediaire", "source": "cleerz-courbevoie"}, "exemples": 2, "motif": "69f9c838e97e5e78"},
   {"id": "baltard", "sens": "credit", "comptes": "toutes", "effet": {"type": "intermediaire", "source": "baltard-montevrain"}, "exemples": 1, "motif": "d4b8fcfdfa9cd607"},
   {"id": "poulet-credit", "sens": "credit", "comptes": "toutes", "effet": {"type": "intermediaire", "source": "poulet-le-havre"}, "exemples": 2, "motif": "688fa1ed545c6d46"},
   {"id": "poulet-debit", "sens": "debit", "comptes": ["SG"], "effet": {"type": "intermediaire", "source": "poulet-le-havre"}, "exemples": 1, "motif": "3e82c3fbf3cce7b3"},
