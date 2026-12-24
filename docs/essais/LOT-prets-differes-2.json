@@ -1,6 +1,6 @@
 {
   "lot": "prets-differes-2",
-  "code": "4e2656ea1270a927009eb57ed73ad1bcab59cbf4",
+  "code": "dd849cad12d61e4ce036f8aa1a5d2f37130fc1fe",
   "cas": [
     {
       "cas": "Deux prêts CA d'un même bien en pause six mois en 2025 : lignes ECHEANCE DIFFEREE, taux imprimé sur la ligne ; tableau titré « depuis son origine », en-têtes « Frais de gestion 0,0000 % » et « Frais réalisation différés 0 EUR ». Le premier tableau commence par une ligne ECHEANCE (restant = montant imprimé en tête, aucun capital), le second par une ligne REALISATION.",
@@ -55,7 +55,7 @@
     {
       "cas": "Piège origine LCL et années : tableau LCL sans DBL initial ni ligne antérieure imprimant des différés à 0, ou tableau réédité / successif ; hausse non prouvée une année d'avant puis baisse dans l'exercice.",
       "conforme": true,
-      "resultat": "Test inventé : LCL sans DBL ni zéro imprimé avant (1re ligne avec différés) : doute ; la preuve parcourt tout le tableau depuis l'origine (test 2030 puis 2031) ; jamais le 0 par défaut du journal."
+      "resultat": "Test inventé « LCL : 1re ligne lue avec des différés déjà dus » : doute jusqu'au retour à zéro ; la preuve parcourt tout le tableau depuis l'origine (test 2030 puis 2031) ; jamais le 0 par défaut du journal."
     },
     {
       "cas": "Panne : reponse_illisible — Tableau illisible ou ligne non reconnue : lireEcheances refuse déjà le tableau entier ; aucune écriture, rien de levé.",
