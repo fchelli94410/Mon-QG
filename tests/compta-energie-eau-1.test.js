@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { comptePiece, compteDette, contextePieces, erreursComptesPieces } from '../compta/preuves/compte-piece.js';
 import { causeDe } from '../compta/preuves/causes.js';
+import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 
 const CFG = createRequire(import.meta.url)('../config/journal-entites.json').lmnp.comptes_pieces, AN = 2031, ENERGIE_EAU = ['energie', 'eau'];
 const BIENS = [{ id: 'b1', nom: 'Bien Un', type: 'bien' }, { id: 'b2', nom: 'Bien Deux', type: 'bien' }];
@@ -32,6 +33,9 @@ test('échéance, impayé, matériel, travaux, combustible, entretien, dépôt d
   for (const remarque of ['pompe à chaleur', 'poêle', 'kit photovoltaïque', 'panneaux', 'radiateur', 'borne de recharge', 'carburant', 'fioul', 'granulés', 'bois de chauffage', 'ramonage']) attend(un(P({ remarque })), r);
   for (const remarque of ['recherche de fuite', 'vidange de fosse', 'adoucisseur']) attend(un(P({ theme: 'eau', remarque })), r);
   attend(un(P({ vendeur: 'Zorglub Plomberie' })), r);
+  // trous montrés à la relecture : pluriels, synonymes, combustibles stockables, calendrier noté « facture », solde écrit autrement
+  for (const theme of ENERGIE_EAU) for (const remarque of ['échéance 3/10', 'échéance 10 sur 12', 'échéances', 'plan de prélèvements', 'montant mensuel prévisionnel', 'contrat mensualisé', 'solde précédent', 'report de solde', 'arriéré', 'raccord', 'branchements', 'chaudières', 'ballons d\'eau chaude', 'chauffe-eau']) attend(un(P({ theme, remarque })), r);
+  for (const remarque of ['gaz propane', 'gaz butane', 'GPL', 'bûches', 'poêles', 'onduleurs', 'convecteur']) attend(un(P({ remarque })), r);
 });
 
 test('type autre que facture : échéance « autre », appel de fonds, avoir, ticket : attente', () => {
@@ -59,6 +63,16 @@ test('autre exercice, autre entité, bien absent, inconnu ou différent du dossi
 test('facture de décembre payée après la clôture : dette au 606100, mêmes refus', () => {
   const r = compteDette('f#1', 4960, X([P({ date: '2031-12-23' })])); assert.equal(r.compte, '606100'); assert.match(/** @type {any} */ (r).reserves.join(' ; '), /après la clôture non vérifié/);
   attend(compteDette('f#1', 4960, X([P({ date: '2031-12-23', remarque: 'mensualité' })])), /échéance, impayé/); attend(compteDette('f#1', 100, X([P({ date: '2031-12-23' })])), /différent/);
+});
+
+test('règle de classement à compte fixe : elle passe avant la pièce, une seule charge ; sans elle, le compte vient de la pièce', () => {
+  const entite = createRequire(import.meta.url)('../config/journal-entites.json').lmnp, cfg = { ...entite, comptes: { A: '512910' }, journaux: { A: { code: 'BA', lib: 'Banque A' } }, intermediaires: {} };
+  const banque = [{ compte: 'A', releve: 'r1', rang: 1, date: '2031-03-10', montant: -4960, libelle: 'ZORGLUB' }], id = 'A|r1|1#0', p = P(), regles = [{ id: 'fixe', sens: 'debit', categorie: { type: 'lmnp', compte: '606100' } }, { id: 'piece', sens: 'debit', categorie: { type: 'piece' } }];
+  const joue = (o) => journalLmnp({ an: AN, banque, classement: [{ id, compte: 'A', date: '2031-03-10', date_achat: null, montant: -4960, pcg: null, bien: null, raison: null, journal_ok: true, pieces: [], ...o }], cfgClassement: { prets: [], quotesParts: {}, regles }, cfg, ouvertures: [{ compte: '213000', debit: 5000, credit: 0 }, { compte: '108000', debit: 0, credit: 5000 }], biensQuotePart: ['b2'], biensConnus: BIENS, pieces: [p], verdicts: { ok: true, sha: 'x', parLigne: new Map([[id, [{ ligne: id, verdict: 'reliee', montant_ocr: false, pieces: [p.cle], biens: [] }]]]) } });
+  for (const [o, dit] of /** @type {[any, boolean][]} */ ([[{ regle: 'fixe', type: 'lmnp', pcg: '606100', statut: 'classee' }, false], [{ regle: 'piece', type: 'piece', statut: 'piece-reliee', pieces: [p.cle] }, true]])) {
+    const j = joue(o); assert.equal(j.erreur, undefined); const charges = j.ecritures.flatMap((/** @type {any} */ e) => e.lignes).filter((/** @type {any} */ l) => l.compte === '606100');
+    assert.equal(charges.length, 1, JSON.stringify(j.ecritures)); assert.equal(charges[0].debit, 4960); assert.equal(/compte choisi sur la pièce/.test(charges[0].raison || ''), dit);
+  }
 });
 
 test('raisons et réserves : chacune a son code de cause ; aucun nom de fournisseur ni de bien dans la liste ; autres natures inchangées', () => {
