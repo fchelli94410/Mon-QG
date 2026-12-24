@@ -2,7 +2,7 @@
   "lot": "SJ-4",
   "objet": "Sans justificatif : « compter » refusé si le bénéficiaire, le coût final ou la livraison n'est pas établi",
   "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
-  "relecteur": "agents indépendants a4b738532590534b7 puis ac0ec51bd89d75dc1",
+  "relecteur": "agents indépendants a4b738532590534b7 puis ac0ec51bd89d75dc1 ; fusion : ad298ef384383e7fb",
   "verdict": "pro",
   "graves": 0,
   "refus": [],
@@ -17,9 +17,9 @@
     }
   ],
   "base": "dfd1ec94be9828f55976fed37f8280ed282957d3",
-  "relu": "cb2dbf29a2f23a7a55af257ec5c6ac06bea030fd",
+  "relu": "35f888f3ecb6b951e81492333de6fc6bf9d32335",
   "rapport": "docs/lots/LOT-SJ-4-relecture.md",
-  "rapport_sha256": "f85f6f4351269c9beb7f9b8e41ba2bfa245de0dbff79606713d0a05a1e582897",
+  "rapport_sha256": "c7579760196b4fcbcf352f097df2664657a38a060c5b953e51b0e7ab348f7210",
   "fin": {
     "points": [
       {
@@ -165,7 +165,7 @@
       "service_sature": "sans objet : fonctions pures, aucun service appelé",
       "donnee_absente": "libellé absent : refus existant « libelle-absent » ; crédit sans libellé : pas de marchand, contrôle au même montant sur 90 jours gardé"
     },
-    "tests": "npm test complet le 24/12/2026 : 9 914 essais, 9 661 réussis, 0 échec, 253 sautés (clé des vraies données absente sur ce poste). Mots ajoutés à la liste de la fiche : pluriels de virement et de chèque, « mgp ». Libellés inventés d'essais existants précisés, aucune attente changée.",
+    "tests": "npm test complet le 24/12/2026 : 9 914 essais, 9 661 réussis, 0 échec, 253 sautés (clé des vraies données absente sur ce poste). Mots ajoutés à la liste de la fiche : pluriels de virement et de chèque, « mgp ». Libellés inventés d'essais existants précisés, aucune attente changée. Après la fusion de la recette : 3 225 essais de compta et de réglages réussis, 0 échec ; la suite entière est relancée par la recette.",
     "retour_arriere": "git revert du lot : aucune donnée en base changée, le journal se recalcule",
     "controle_en_ligne": "après le recalcul du journal de location 2025, en lecture seule : nombre de refus par motif et par compte ; aucun Amazon, virement à une personne, chèque ou PayPal parmi les dépenses validables ; totaux du journal inchangés"
   }
