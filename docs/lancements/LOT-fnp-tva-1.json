@@ -115,7 +115,7 @@
   },
   {
    "cas": "Jeu des achats absent (jamais rangé), d'une autre version du lecteur, ou incomplet",
-   "attendu": "Absent ou autre version : rien d'écrit, « factures d'achat pas encore lues ». Fichier non envoyé, non lu, ou au nom douteux (champ « incomplet »), dossier introuvable : rien d'écrit, nombre dit. Le champ « complet » n'est pas utilisé (tout avoir le rend faux). Papiers hors motif sans doute et noms à voir : dits, sans bloquer",
+   "attendu": "Absent ou autre version : rien d'écrit, « factures d'achat pas encore lues ». Fichier non envoyé, non lu, ou au nom douteux (champ « incomplet », vrai aussi quand aucun document n'est trouvé) : rien d'écrit, nombre dit. Un des dossiers réglés n'existe pas alors que l'autre a des documents (vrai cas : pas de dossier des achats en 2026, tout est dans celui des frais) : dit, sans bloquer. Le champ « complet » n'est pas utilisé (tout avoir le rend faux). Papiers hors motif sans doute et noms à voir : dits, sans bloquer",
    "piege": true
   },
   {
@@ -212,7 +212,7 @@
  "avis_avant_code": {
   "relecteur": "agent ad252ae0186c5725a (développeur et expert-comptable)",
   "verdict": "pro",
-  "avis": "Premier avis « non », et « pro » avec cinq corrections bloquantes, toutes recopiées dans cette fiche avant le code : correspondance partielle qui compterait une charge deux fois, fournisseur identifié par son n° de TVA, mention de TVA contradictoire, jeu incomplet mieux défini, avoir partiel. Ses compléments non bloquants sont aussi dans les cas."
+  "avis": "Premier avis « non », et « pro » avec cinq corrections bloquantes, toutes recopiées dans cette fiche avant le code : correspondance partielle qui compterait une charge deux fois, fournisseur identifié par son n° de TVA, mention de TVA contradictoire, jeu incomplet mieux défini, avoir partiel. Ses compléments non bloquants sont aussi dans les cas. Fait vu ensuite dans le vrai rangement, avant tout commit de code : le dossier des achats de 2026 n'existe pas ; un dossier absent est donc dit sans bloquer, point à juger par le relecteur du code."
  },
  "controles": {
   "etapes_avant": {
