@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { ecrituresConciergerie, piecesConciergerie, JEUX_CONCIERGERIE } from '../compta/preuves/journal-conciergerie.js';
 import { restesIntermediaires, NON_CALCULEES } from '../compta/preuves/journal-plateformes.js';
 import { codesPublics } from '../compta/preuves/journal-message.js';
+import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 
 const req = createRequire(import.meta.url), CP = req('../config/journal-entites.json').lmnp.comptes_pieces;
 const ID = 'cleerz-courbevoie', C467 = '467010', AN = 2031, REGLE = 'cleerz';
@@ -132,4 +133,11 @@ test('pièces à lire : par identifiant, par empreinte ou au nom de la concierge
   assert.deepEqual(piecesConciergerie(ps, j).map((p) => p.cle), ['f1#2', 'q#1', 'r#1']); assert.deepEqual([...JEUX_CONCIERGERIE], [ID]);
   assert.ok(ecrituresConciergerie(/** @type {any} */ (null)).erreur); assert.ok(!NON_CALCULEES.some((x) => /encaissé/.test(x)));
   const cs = ['conciergerie-en-erreur', 'conciergerie-refusees', 'conciergerie-incompletes', 'conciergerie-solde-inattendu']; assert.deepEqual(codesPublics(cs.map((code) => ({ code }))).map((x) => x.code), cs);
+});
+
+test('lot A77n : factures de la conciergerie au journal PG, reçues par le journal LMNP sans refus', () => {
+  const LMNP = req('../config/journal-entites.json').lmnp, PG = LMNP.journal_intermediaires, { r } = faire(), e = base();
+  assert.ok(r.od.length > 0); for (const o of r.od) assert.deepEqual([o.journal, o.journalLib], [PG.code, PG.lib]);
+  const j = journalLmnp({ an: AN, banque: e.banque, classement: e.classement, cfgClassement: req('../config/classement.json'), cfg: LMNP, od: [], odPlateformes: r.od, ouvertures: [], biensConnus: e.biensConnus, pieces: [] });
+  assert.equal(j.erreur, undefined); assert.deepEqual(j.listes.refusees, []); assert.equal(j.ecritures.filter((x) => x.journal === PG.code && x.journalLib === PG.lib).length, r.od.length);
 });

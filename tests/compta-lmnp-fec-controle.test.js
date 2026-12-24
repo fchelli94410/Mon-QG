@@ -99,7 +99,7 @@ test('cas 18 et 19 : groupe coupé (cases à calcul null, autre calcul, journal 
 });
 
 test('cas 6 : code de journal inconnu de la config : journal-sans-libelle compté, écriture gardée', async () => {
-  const es = ECRITURES(); es.push(E('PG', 1, D('12-31'), [L('627000', 5), L(LM.attente, -5)], 'od'));
+  const es = ECRITURES(); es.push(E('ZQ', 1, D('12-31'), [L('627000', 5), L(LM.attente, -5)], 'od'));
   const r = await lancer(await base({ journal: { ecritures: es } })); assert.equal(r.erreurs['journal-sans-libelle'], 2); assert.equal(r.ecritures, es.length);
 });
 

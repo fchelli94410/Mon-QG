@@ -20,14 +20,16 @@ import { CONFIG_VERSEMENTS, paiementsAbritel, paiementsBooking } from './verseme
 
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources, DEVISE = SOURCES.find((/** @type {any} */ s) => s.id === 'abritel').devise, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
-export const VERSION_PLATEFORMES = 'journal-plateformes-7';
+export const VERSION_PLATEFORMES = 'journal-plateformes-8';
+// lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
+const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
 export const NON_CALCULEES = ['honoraires d\'une conciergerie à facture annuelle', 'TVA des commissions : non jugée pour Airbnb et Abritel, écrite pour Booking seulement avec sa facture', 'partage par nuits des séjours à cheval sur deux exercices'];
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures (son empreinte va dans les sources du journal) */
 export const JEUX_PLATEFORMES = Object.freeze(['airbnb', 'abritel', 'booking-saint-maurice']);
 /** @type {any} */ const COMMISSION = PLAN.charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions');
 
-export const CONFIG_PLATEFORMES = [SOURCES.filter((/** @type {any} */ s) => JEUX_PLATEFORMES.includes(s.id)), JEUX_PLATEFORMES.map((id) => reglesDe(id).map((/** @type {any} */ r) => r.libelle)), PLAN.recettes, COMMISSION, REG.journal_od, CONFIG_VERSEMENTS];
+export const CONFIG_PLATEFORMES = [SOURCES.filter((/** @type {any} */ s) => JEUX_PLATEFORMES.includes(s.id)), JEUX_PLATEFORMES.map((id) => reglesDe(id).map((/** @type {any} */ r) => r.libelle)), PLAN.recettes, COMMISSION, CONFIG_VERSEMENTS, PG.code, PG.lib];
 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
@@ -169,7 +171,7 @@ function famille(p, e, connus) {
     // loyer prouvé, commission non : seuls la commission et le net du compte intermédiaire restent à prouver
     const ecart = !reserves.length && paiement.commission ? paiement.commission : null, statutDe = (/** @type {string[]} */ r) => ({ statut: r.length ? 'a-prouver' : 'reliee', raison: r.join(' ; ') || null });
     const loyer = statutDe(reserves), reste = ecart ? statutDe([ecart]) : loyer, jambe = (/** @type {string} */ c, /** @type {number} */ m, x = reste) => ({ compte: c, debit: Math.max(m, 0), credit: Math.max(-m, 0), ...x });
-    od.push({ journal: REG.journal_od, date: l.date, piece: String(l.code || l.cle), source: `plateforme|${an}|${l.cle}`, lib: `Loyer et commission ${p.pf}${p.facture ? ` ${l.periode}` : ''}`, statut: reste.statut,
+    od.push({ journal: PG.code, journalLib: PG.lib, date: l.date, piece: String(l.code || l.cle), source: `plateforme|${an}|${l.cle}`, lib: `Loyer et commission ${p.pf}${p.facture ? ` ${l.periode}` : ''}`, statut: reste.statut,
       lignes: [jambe(e.comptes[p.id], l.brut - (frais || 0)), jambe(String(COMMISSION.compte), frais || 0), jambe(/** @type {string} */ (compte), -l.brut, loyer)].filter((y) => y.debit || y.credit) });
     f.ecrites += 1; f.brut_ecrit += l.brut; if (!reserves.length) { f.brut_prouve += l.brut; if (!ecart) f.prouvees += 1; } if (estSejour(l) && (p.facture || l.brut > 0)) ecrits.push(l);
   }
@@ -188,7 +190,7 @@ function famille(p, e, connus) {
     for (const x of r.ecartes) ecartees.push({ famille: p.id, ...x });
     for (const x of r.recus) {
       const s = { statut: x.raison ? 'a-prouver' : 'reliee', raison: x.raison };
-      od.push({ journal: REG.journal_od, date: x.date, piece: x.recu, source: `plateforme-paypal|${an}|${x.recu}`, lib: `Versement ${p.pf} reçu sur PayPal, compte de l'exploitant`, statut: s.statut,
+      od.push({ journal: PG.code, journalLib: PG.lib, date: x.date, piece: x.recu, source: `plateforme-paypal|${an}|${x.recu}`, lib: `Versement ${p.pf} reçu sur PayPal, compte de l'exploitant`, statut: s.statut,
         lignes: [{ compte: String(e.exploitant), debit: x.montant, credit: 0, ...s }, { compte: e.comptes[p.id], debit: 0, credit: x.montant, ...s }] });
     }
     f.paypal = { recus: r.recus.length, montant: r.recus.reduce((/** @type {number} */ t, /** @type {any} */ x) => t + x.montant, 0), relies: r.recus.filter((/** @type {any} */ x) => !x.raison).length, ecartes: r.ecartes.length, a_prouver: r.aProuver };

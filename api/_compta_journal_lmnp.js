@@ -21,6 +21,8 @@ import { pretsPourLiasse } from './_compta_liasse_juge.js';
 import { empreinteConfig, VERSION_JEU_CLASSEMENT } from '../compta/faits/classement.js';
 import { verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
 import { aNouveauxDuFec } from '../compta/faits/journal.js';
+import { lireOuverture, REGLAGES as REGLAGES_OUVERTURE, LMNP as ENTITE_LMNP } from '../compta/preuves/ouverture-lue.js';
+import { fecEgalOuverture } from '../compta/faits/ouverture-journal.js';
 import { BIENS_LMNP, QUOTE_PART_A_PROUVER, biensAQuotePart } from '../compta/preuves/config-lmnp.js';
 import { ecrituresFinAnnee, VERSION_FIN_ANNEE } from '../compta/preuves/journal-fin-annee.js';
 import { odAffectation, journalAvecAffectation, VERSION_AFFECTATION } from '../compta/preuves/affectation.js';
@@ -56,7 +58,7 @@ const CASE_DOTATIONS = (REGLES_CASES.find((/** @type {any} */ r) => r.p.some((/*
 const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || [];
 /** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */
 const JEUX_LUS_PLATEFORMES = [...JEUX_PLATEFORMES, 'nuits', 'paypal', 'taxe-tva'];
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-28'; // lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28)
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-30'; // lot ouverture-lmnp-1 : à-nouveaux de la clé d'ouverture à partir de la première année réglée (29) ; lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28) ; lot A77n3 : journal PG des intermédiaires (30)
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
@@ -99,16 +101,34 @@ export function relevesDuJournal(jeu) {
 export const acquisitionsLues = (a, an) => !!a && a.an === an && !a.erreur && vide(a.controle) && vide(a.raisons) && vide(a.gerants_sans_jeu)
   && Array.isArray(a.acquisitions) && a.acquisitions.every((/** @type {any} */ x) => x && x.source !== 'banque');
 
-/** à-nouveaux = clôture du FEC de N-1, faits bruts et complets ; sinon null et la raison (une lecture ratée lève) @param {any} faits @param {number} an */
-async function aNouveaux(faits, an) {
+/** code d'arrêt du journal pour une ouverture lue en erreur : codes de lireOuverture déjà préfixés gardés, les autres préfixés (lot ouverture-lmnp-1) @param {string} e */
+export const arretOuverture = (e) => (String(e).startsWith('ouverture-') ? String(e) : `ouverture-${e}`);
+
+/**
+ * à-nouveaux. Avant la première année réglée (config/ouverture-lue.json) : clôture du FEC de N-1, faits bruts et complets ; sinon null et la raison.
+ * À partir d'elle (lot ouverture-lmnp-1, étape 66b) : lignes de l'ouverture rangée en base, sans retouche ; le FEC de N-1 ne sert plus qu'aux extournes
+ * d'ouverture, et seulement s'il est égal à la clé au centime (compta/faits/ouverture-journal.js › fecEgalOuverture). Une lecture ratée lève.
+ * @param {any} faits @param {number} an @param {any} lue réponse de lireOuverture (source « fec » ou « cle » ; une erreur n'arrive pas ici)
+ */
+async function aNouveaux(faits, an, lue) {
+  const cle = lue && lue.source === 'cle';
+  if (lue && lue.erreur) return { jeu: null, ouvertures: null, faits: null, code: null };
   const jeu = await faits.jeuActif('fec', an - 1);
-  if (!jeu || !jeu.valeur || !jeu.valeur.doc) return { jeu: null, ouvertures: null, faits: null, code: 'fec-precedent-absent' };
-  const fs = await faits.faitsDuDoc('fec', jeu.valeur.doc, { max: 50000 });
-  /** @type {any[] | null} */ let ouvertures = null;
-  if (fs.length && fs.length === jeu.valeur.lignes && fs.every((/** @type {[string, any]} */ [, v]) => v && v.champs && Number.isSafeInteger(v.champs.debit) && Number.isSafeInteger(v.champs.credit))) {
-    try { ouvertures = aNouveauxDuFec(fs.map((/** @type {[string, any]} */ [, v]) => v)); } catch { ouvertures = null; }
+  /** @type {any[] | null} */ let ouvertures = null, fs = null;
+  if (jeu && jeu.valeur && jeu.valeur.doc) {
+    const lus = await faits.faitsDuDoc('fec', jeu.valeur.doc, { max: 50000 });
+    if (lus.length && lus.length === jeu.valeur.lignes && lus.every((/** @type {[string, any]} */ [, v]) => v && v.champs && Number.isSafeInteger(v.champs.debit) && Number.isSafeInteger(v.champs.credit))) {
+      try { ouvertures = aNouveauxDuFec(lus.map((/** @type {[string, any]} */ [, v]) => v)); fs = lus; } catch { ouvertures = null; }
+    }
   }
-  return ouvertures && ouvertures.length ? { jeu: jeu.cle, ouvertures, faits: fs, code: null } : { jeu: jeu.cle, ouvertures: null, faits: null, code: 'fec-precedent-illisible' };
+  if (!cle) {
+    if (!jeu || !jeu.valeur || !jeu.valeur.doc) return { jeu: null, ouvertures: null, faits: null, code: 'fec-precedent-absent' };
+    return ouvertures && ouvertures.length ? { jeu: jeu.cle, ouvertures, faits: fs, code: null } : { jeu: jeu.cle, ouvertures: null, faits: null, code: 'fec-precedent-illisible' };
+  }
+  // ouverture de la clé : lignes recopiées champ par champ (aucune marque de résultat de N-1 : l'affectation n'est jamais déduite)
+  const lignes = lue.lignes.map((/** @type {any} */ l) => ({ compte: l.compte, aux: l.aux, auxLib: l.auxLib, debit: l.debit, credit: l.credit, statut: l.statut, raison: l.raison }));
+  const egal = !!(ouvertures && ouvertures.length && fs && fecEgalOuverture(lignes, fs.map((/** @type {[string, any]} */ [, v]) => v), {}));
+  return { jeu: jeu ? jeu.cle : null, ouvertures: lignes, faits: egal ? fs : null, code: null, cle: lue.cle, calcul: lue.calcul, fecOuverture: egal ? 'egal' : ouvertures && ouvertures.length ? 'different' : 'absent' };
 }
 
 /** pièces déjà prises par une ligne de banque de l'exercice : lignes du classement (parts de carte comprises) et verdicts tranchés ; null si l'un manque
@@ -163,7 +183,7 @@ function finAnnee(/** @type {{ l: any, fr: { ok: boolean, raison?: string } }} *
   if (!fr.ok) return { od: null, resultat: null, codes: [{ code: fr.raison === 'absente' ? 'liasse-absente' : 'liasse-perimee' }] };
   const f = l.fin_lmnp;
   if (!f || f.erreur) return { od: null, resultat: null, codes: [{ code: 'fin-annee-en-erreur' }] };
-  const r = calcul({ an, dotations: f.dotations, interetsCourus: l.interets_courus, sejours: f.sejours_a_recevoir, chargesAvance: f.charges_avance, dettes: f.dettes_cloture, ...dePieces, biensQuotePart, acquisitionsLues: acquisitionsLues(f.acquisitions, an) });
+  const r = calcul({ an, dotations: f.dotations, interetsCourus: l.interets_courus, sejours: f.sejours_a_recevoir, chargesAvance: f.charges_avance, dettes: f.dettes_cloture, sorties: f.sorties, cessions: f.cessions, ...dePieces, biensQuotePart, acquisitionsLues: acquisitionsLues(f.acquisitions, an) });
   if (r.erreur) return { od: null, resultat: r, codes: [{ code: 'fin-annee-en-erreur' }] };
   const n = r.familles.filter((/** @type {any} */ x) => x.etat !== 'complete').length;
   return { od: r.od, resultat: r, codes: n ? [{ code: 'fin-annee-incomplete', nombre: n }] : [] };
@@ -212,13 +232,18 @@ async function ranger(an, d) {
   const idsTva = jeuxTvaCommissions(cfgTaxe.tva);
   /** @type {any} */ let fec = null;
   let fecFaux = false;
-  const [jb, cl, rl, vs, liasse, ouv, jeuFec, pf, jg, jc, ap, jt] = await Promise.all([banque(an), faits.jeuActif('classement', an), faits.jeuActif('releves', an), depot.etatLire(`base-verdicts:${an}`), liasseFraiche(avecFaits, an, () => faits), aNouveaux(faits, an), faits.jeuActif('fec', an), lirePlateformes(faits, an), Promise.all(JEUX_LUS_GERANTS.map((id) => faits.jeuActif(id, an))), Promise.all(JEUX_CONCIERGERIE.map((id) => faits.jeuActif(id, an))), lireAutreProfil(faits, an, cfgTaxe), Promise.all(idsTva.map((id) => faits.jeuActif(id, an))),
+  // lot ouverture-lmnp-1 : dès la première année réglée, l'ouverture rangée en base est la seule source des à-nouveaux ; base muette = lecture ratée (rien d'écrit)
+  const reglagesOuverture = d.premiereAnnee === undefined ? REGLAGES_OUVERTURE : { ...REGLAGES_OUVERTURE, premiereAnnee: d.premiereAnnee };
+  const lireOuv = () => lireOuverture({ an, entite: ENTITE_LMNP, lire: (/** @type {string} */ c) => depot.etatLire(c), reglages: reglagesOuverture });
+  const lue = await lireOuv();
+  if (lue.erreur === 'lecture-ratee') throw new Error('ouverture : lecture ratée');
+  const [jb, cl, rl, vs, liasse, ouv, jeuFec, pf, jg, jc, ap, jt] = await Promise.all([banque(an), faits.jeuActif('classement', an), faits.jeuActif('releves', an), depot.etatLire(`base-verdicts:${an}`), liasseFraiche(avecFaits, an, () => faits), aNouveaux(faits, an, lue), faits.jeuActif('fec', an), lirePlateformes(faits, an), Promise.all(JEUX_LUS_GERANTS.map((id) => faits.jeuActif(id, an))), Promise.all(JEUX_CONCIERGERIE.map((id) => faits.jeuActif(id, an))), lireAutreProfil(faits, an, cfgTaxe), Promise.all(idsTva.map((id) => faits.jeuActif(id, an))),
     lignesFec(avecFaits, an).then((/** @type {any} */ x) => { fec = x; }, (/** @type {any} */ e) => { if (!/^FEC : /.test(String(e && e.message))) throw e; fecFaux = true; })]);
   if (jeuFec && (!fec || !Number.isInteger(jeuFec.valeur.lignes))) { fec = null; fecFaux = true; } // jeu sans document ou sans nombre de lignes : jamais « absent »
   const verdicts = verdictsDuJeu(vs, banqueMaj, liensMaj), lignes = jb && jb.ok && Array.isArray(jb.lignes) ? jb.lignes : null;
   const jeu = cl && cl.valeur, rel = rl ? relevesDuJournal(rl.valeur) : null, biens = biensAPart(cfgClassement.quotesParts), biensConnus = d.biensConnus || BIENS_LMNP;
   const arret = !lignes ? 'banque-illisible' : !lignes.length || !banqueMaj ? 'banque-absente' : !jeu || !Array.isArray(jeu.lignes) ? 'classement-absent'
-    : jeu.version_code !== VERSION_JEU_CLASSEMENT || jeu.config_sha !== empreinteConfig(cfgClassement) || (jeu.verdicts_sha ?? null) !== (verdicts.sha ?? null) ? 'classement-perime' : !rl ? 'releves-absents' : !rel ? 'releves-illisibles' : !lues.ok ? 'decisions-illisibles' : null;
+    : jeu.version_code !== VERSION_JEU_CLASSEMENT || jeu.config_sha !== empreinteConfig(cfgClassement) || (jeu.verdicts_sha ?? null) !== (verdicts.sha ?? null) ? 'classement-perime' : !rl ? 'releves-absents' : !rel ? 'releves-illisibles' : !lues.ok ? 'decisions-illisibles' : lue.erreur ? arretOuverture(lue.erreur) : null;
   // pièces des lignes reliées (lot A77f) et des dettes de clôture (lot A77g), tous domaines : une clé présente deux fois doit se voir ; relues juste avant l'écriture
   const utiles = new Set((jeu && Array.isArray(jeu.lignes) ? jeu.lignes : []).filter((/** @type {any} */ x) => x && x.statut === 'piece-reliee' && Array.isArray(x.pieces)).flatMap((/** @type {any} */ x) => x.pieces.map(String)));
   // factures des abonnements mensuels (lot A26j-6)
@@ -266,7 +291,7 @@ async function ranger(an, d) {
   try { ext = M.extournesOuverture({ an, faits: ouv.ouvertures ? ouv.faits : null, ouvertures: ouv.ouvertures, journauxOuverture: jo }); } catch { ext = null; }
   // réponse illisible ou module en panne : aucune extourne, dettes gardées ouvertes, panne dite dans les causes
   if (!ext || !Array.isArray(ext.od) || !Array.isArray(ext.comptes)) ext = { od: [], comptes: [{ compte: null, aux: null, ouverture: null, extourne: 0, cause: 'extourne-illisible', reglement: null }] };
-  const sources = { ...sourcesComparees({ cl, verdicts, choix: tete0.choix, libelles, cfgClassement, cfg, biensConnus }), releves: rl ? rl.cle : null, fec: fec ? fec.jeu : null, fec_precedent: ouv.jeu, banque_sha: sha(lignes), pieces_sha, fin_sha: sha([fin.od, fin.codes, fin.resultat && fin.resultat.extournes]),
+  const sources = { ...sourcesComparees({ cl, verdicts, choix: tete0.choix, libelles, cfgClassement, cfg, biensConnus }), releves: rl ? rl.cle : null, fec: fec ? fec.jeu : null, fec_precedent: ouv.jeu, ...(ouv.cle ? { ouverture: ouv.cle, ouverture_calcul: ouv.calcul, fec_precedent_ouverture: ouv.fecOuverture } : {}), banque_sha: sha(lignes), pieces_sha, fin_sha: sha([fin.od, fin.codes, fin.resultat && fin.resultat.extournes]),
     prets_sig: liasse.jr ? liasse.jr.sig ?? null : null, plateformes: pf.cles, plateformes_sha: sha(plat), autre_profil: ap.cles, autre_profil_sha: sha(aut), gerants: cles_gerants, gerants_sha: sha(ger), conciergerie: cles_conciergerie, conciergerie_sha: sha(con), tva_commissions: cles_tva, tva_commissions_sha: sha(tvaC), extournes_sha: sha(ext), config_sha: sha([cfgClassement, cfg, prets.tableaux, biens, biensConnus, CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS, CONFIG_CONCIERGERIE, CONFIG_TVA_COMMISSIONS, CONFIG_EXTOURNES, jo]) };
   if (arret || !rel) return finir({ erreur: arret }, { erreur: arret }, { ok: false, code: arret });
 
@@ -294,6 +319,11 @@ async function ranger(an, d) {
       fec: c.erreur ? null : { comptes: c.compteurs.comptes, egaux: c.compteurs.egaux, prouves: c.compteurs.prouves, sans_cause: c.compteurs.sans_cause, raisons: codesPublics(c.raisons) } });
 
   /** mêmes jeux et même liasse qu'au calcul */
+  /** lot ouverture-lmnp-1 : même ouverture lue qu'au calcul (même source, même empreinte), relue juste avant l'écriture */
+  async function ouvertureInchangee() {
+    const l2 = await lireOuv();
+    return (l2.erreur ?? null) === (lue.erreur ?? null) && l2.source === lue.source && (l2.calcul ?? null) === (lue.calcul ?? null);
+  }
   async function plateformesInchangees() {
     const [l, ...js] = await Promise.all([depot.etatLire(`base-liasse:${an}`), ...[...JEUX_LUS_PLATEFORMES, ...JEUX_LUS_GERANTS, ...JEUX_CONCIERGERIE, ...ap.ids, ...idsTva].map((id) => faits.jeuActif(id, an))]);
     return canon([l ? l.maj ?? null : null, js.map((j) => (j ? j.cle : null))]) === canon([liasse.l ? liasse.l.maj ?? null : null, [...pf.cles, ...cles_gerants, ...cles_conciergerie, ...ap.cles, ...cles_tva]]);
@@ -311,7 +341,7 @@ async function ranger(an, d) {
     try { await (d.porte || porteEcriture)(); } catch { return { ok: false, code: 'ecriture-refusee' }; }
     if (deja) try { await depot.etatEcrire(cles[2], cases); return { ...reponse, deja: true }; } catch { return { ok: false, code: 'ecriture-ratee' }; }
     const tete1 = await lireTete();
-    if (canon([tete1.banqueMaj, tete1.liensMaj, tete1.choix]) !== canon([banqueMaj, liensMaj, tete0.choix]) || sha(await lirePieces()) !== pieces_sha || !(await plateformesInchangees())) return { ok: false, code: 'entrees-changees' };
+    if (canon([tete1.banqueMaj, tete1.liensMaj, tete1.choix]) !== canon([banqueMaj, liensMaj, tete0.choix]) || sha(await lirePieces()) !== pieces_sha || !(await plateformesInchangees()) || !(await ouvertureInchangee())) return { ok: false, code: 'entrees-changees' };
     // écriture en plusieurs requêtes possible : la clé des cases dit d'abord « à recalculer » ; coupée ensuite, aucun ancien montant n'est rendu
     try { await depot.etatEcrire(cles[2], { an, maj, calcul: null }); await ecrireGroupe(depot, [[cles[0], { ...tete, ...a }], [cles[1], { ...tete, ...b }], [cles[2], cases]]); if (!pareils(await lireGroupe(depot, cles))) return { ok: false, code: 'ecriture-ratee' }; } catch { return { ok: false, code: 'ecriture-ratee' }; }
     return { ...reponse, deja: false };

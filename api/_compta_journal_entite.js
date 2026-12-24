@@ -12,10 +12,11 @@ import { journalDe, VERSION_JOURNAL } from '../compta/faits/journal.js';
 import { annuelsControles, ventesDuJeu } from './_compta_faits_documents.js';
 import { depotSupabase } from './_pieces.js';
 import { lireOuverture, REGLAGES } from '../compta/preuves/ouverture-lue.js';
+import { aJuger, jourDuPassage } from '../compta/preuves/annee-en-cours.js';
 
 const req = createRequire(import.meta.url);
 /** @type {{ pieces?: Record<string, { racine: string }> }} */
-const JOURNAL = req('../config/journal-entites.json');
+const JOURNAL = req('../config/journal-entites.json'), ANNEES = req('../config/annees-jugees.json');
 
 /**
  * Écritures du jeu « journal-<e> », liste fermée de champs. Lot FCI-71a (étape 71) : date de pièce lue (pieceDate) gardée seulement si
@@ -29,8 +30,9 @@ export function ecrituresRangees(ecritures) {
 
 /**
  * @param {number} an @param {string} entite
- * @param {{ faits?: ReturnType<typeof creerFaits>, base?: (c: string) => Promise<any>, maintenant?: Date, lireCle?: (cle: string) => Promise<any>, premiereAnnee?: any }} [d]
- *   lireCle : lecture d'une clé de qg_etat, null si absente ; premiereAnnee : premier exercice ouvert par la clé (tests)
+ * @param {{ faits?: ReturnType<typeof creerFaits>, base?: (c: string) => Promise<any>, maintenant?: Date, lireCle?: (cle: string) => Promise<any>, premiereAnnee?: any, provisoire?: boolean, calcul?: typeof journalEntite }} [d]
+ *   lireCle : lecture d'une clé de qg_etat, null si absente ; premiereAnnee : premier exercice ouvert par la clé (tests) ;
+ *   provisoire : voir demanderJournalProvisoire
  */
 export async function rangerJournalEntite(an, entite, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
@@ -41,8 +43,9 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const t0 = Date.now();
   // lot ouverture-societes-1 : dès la première année réglée, l'ouverture rangée en base est la seule source des à-nouveaux ; un doute = rien n'est rangé
   const lue = await lireOuverture({ an, entite: E, lire: d.lireCle || ((c) => depotSupabase().etatLire(c)), reglages: d.premiereAnnee === undefined ? REGLAGES : { ...REGLAGES, premiereAnnee: d.premiereAnnee } });
-  if (lue.erreur) return { ok: false, erreur: `ouverture : ${lue.erreur}` };
+  if (lue.erreur) return { ok: false, ...(d.provisoire ? { code: lue.erreur } : {}), erreur: `ouverture : ${lue.erreur}` };
   const ouverture = lue.source === 'cle' ? lue : null;
+  if (d.provisoire && !ouverture) return { ok: false, code: 'avant-premiere-annee', erreur: 'journal provisoire : ouverture prise au FEC avant la première année réglée' };
   const faits = d.faits || creerFaits(stockageQgEtat());
   const base = d.base || rest;
   const e = E.toLowerCase();
@@ -67,21 +70,23 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   // lot chelsy-qp-ag : faits « pv-sci » des PV listés en config (od.sci.liste[].pv[N-1]), lus par clé EXACTE (jamais un balayage)
   const clesPv = cfg.od && cfg.od.sci && cfg.od.sci.rattachement ? (cfg.od.sci.liste || []).flatMap((/** @type {any} */ s) => (s.pv && Array.isArray(s.pv[String(an - 1)]) ? s.pv[String(an - 1)] : []).map((/** @type {any} */ p) => p && p.sha256)).filter((/** @type {any} */ h) => typeof h === 'string' && /^[0-9a-f]{64}$/.test(h)).map((/** @type {string} */ h) => `enregistre:${e}:${an - 1}:pv-sci:${h}`) : [];
   const pvSci = clesPv.length ? [...(await faits.lire(clesPv))].map(([cle, valeur]) => ({ cle, valeur })) : [];
-  const r = journalEntite({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: gl && gl.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: inv && inv.valeur, ventes, jur: jur && jur.valeur, assureurs, ecrituresGl, ouverture }); // lot FCI-B3-78a-2a-1
+  const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: gl && gl.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: inv && inv.valeur, ventes, jur: jur && jur.valeur, assureurs, ecrituresGl, ouverture }); // lot FCI-B3-78a-2a-1
   const j = r.journal, c = r.comparaison;
+  if (d.provisoire && !ouvertureEcrite(j, ouverture.lignes)) return { ok: false, code: 'a-nouveaux-differents', refusees: j.controles.refusees.length, erreur: 'écriture d’à-nouveaux différente de l’ouverture lue' };
   const contenu = {
     regle: `journal en partie double de l'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = ${ouverture ? 'ouverture rangée en base' : 'clôture du FEC de N-1'}, OD de fin d'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)`,
-    version_code: VERSION_JOURNAL, entite: E,
+    version_code: VERSION_JOURNAL, entite: E, ...(d.provisoire ? { provisoire: true } : {}),
     sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, ...(ouverture ? { ouverture: { cle: ouverture.cle, calcul: ouverture.calcul, statut: ouverture.statut, raisons: ouverture.raisons, dits: ouverture.dits } } : {}), gl: gl ? gl.cle : null, dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, inventaire: inv ? inv.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, suivants: suivants.length },
     ecritures: ecrituresRangees(j.ecritures),
     preuves_lignes: true, // lot e48-calc : preuve de chaque ligne gardée (preuve pièce + banque de chaque case, compta/preuves/preuve-case.js) ; absent = ancien rangement
-    balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: r.statuts, comparaison: c
+    balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: r.statuts, comparaison: d.provisoire ? null : c
   };
-  const mot = `journal-${e}`;
+  const mot = d.provisoire ? `journal-provisoire-${e}` : `journal-${e}`; // provisoire : jeu à part, aucun lecteur du journal ne le trouve
   const jeu = /** @type {[string, any]} */ ([cleJeu(mot, an, contenu), contenu]);
   const actif = await faits.jeuActif(mot, an);
   const deja = !!actif && actif.cle === jeu[0];
   const ecrites = deja ? 0 : (await faits.ajouter([jeu, [cleFin(mot, an, d.maintenant || new Date()), { jeu: jeu[0], version_code: VERSION_JOURNAL, ecritures: j.ecritures.length }]])).ecrites;
+  if (d.provisoire) return { deja, ecrites, ...reponseProvisoire(j, cfg, !!(cl && cl.valeur)), ms: Date.now() - t0 };
   return {
     ok: true, deja, ecritures: j.ecritures.length, lignesBanque: j.controles.lignes_banque.ecritures, lignesAttendues: j.controles.lignes_banque.attendu,
     equilibre: j.controles.equilibre, soldes: j.controles.soldes_banque.length, soldesEgaux: j.controles.soldes_banque.filter((s) => s.egal).length,
@@ -93,6 +98,52 @@ export async function rangerJournalEntite(an, entite, d = {}) {
     // (ses jambes sont « à prouver ») comptés mais non bloquants ; le reste des contrôles reste bloquant
     controlesOk: controlesOk(j.controles, c, cfg), ecrites, ms: Date.now() - t0
   };
+}
+
+/** l'unique écriture d'à-nouveaux est l'ouverture lue, ligne par ligne @param {any} j @param {any[]} lignes */
+export function ouvertureEcrite(j, lignes) {
+  const an = j.ecritures.filter((/** @type {any} */ x) => x.origine === 'ouverture'), dit = (/** @type {any[]} */ l) => JSON.stringify(l.map((y) => [y.compte, y.aux || null, y.debit, y.credit]));
+  return an.length === 1 && dit(an[0].lignes) === dit(lignes);
+}
+
+/** @param {any} j journal construit @param {any} cfg @param {boolean} classees lignes de banque classées : sinon ni solde ni arrêté n'est jugé */
+export function reponseProvisoire(j, cfg, classees) {
+  const k = j.controles, de = (/** @type {(x: any) => boolean} */ f) => j.ecritures.filter(f).length, extourne = (/** @type {any} */ x) => String(x.source).startsWith('extourne-');
+  const base = k.equilibre && k.refusees.length === 0 && k.lignes_banque.attendu === k.lignes_banque.ecritures;
+  return { ok: true, provisoire: true, classees, ecritures: j.ecritures.length, extournes: de(extourne), papiers: de((x) => x.origine !== 'ouverture' && x.origine !== 'banque' && !extourne(x)),
+    lignesBanque: k.lignes_banque.ecritures, lignesAttendues: k.lignes_banque.attendu, equilibre: k.equilibre, refusees: k.refusees.length, aProuver: k.a_prouver.length,
+    ...(classees ? { soldes: k.soldes_banque.length, soldesEgaux: k.soldes_banque.filter((/** @type {any} */ s) => s.egal).length, comptesSuivis: Object.keys(cfg.comptes || {}).length,
+      arretesFaux: k.arretes ? k.arretes.ecarts.length : 0, virementsSoldes: k.virement_interne_solde === 0 } : {}),
+    // mêmes contrôles que le journal définitif, sauf la comparaison au grand livre (pas encore reçu)
+    controlesOk: base && (!classees || controlesOk(k, { absent: false, sansCause: 0 }, cfg)) };
+}
+
+/** Exercice à juger au vrai jour (jamais le jour simulé d'un essai). @param {number} an @param {{ jour?: string, annees?: any }} d */
+const juge = (an, d) => aJuger(an, d.jour || jourDuPassage(), d.annees || ANNEES);
+
+/**
+ * op=journalentite : journal définitif, refusé tant que l'exercice n'est pas à juger (lot journal-provisoire-1 : un robot lancé avec un jour
+ * simulé rangerait sinon un vrai journal d'un exercice en cours).
+ * @param {number} an @param {string} entite @param {any} [d]
+ */
+export async function demanderJournal(an, entite, d = {}) {
+  if (Number.isInteger(an) && !juge(an, d)) return { ok: false, code: 'exercice-pas-a-juger', erreur: 'exercice pas encore à juger : journal provisoire seulement' };
+  return rangerJournalEntite(an, entite, d);
+}
+
+/**
+ * op=journalprovisoire (lot journal-provisoire-1, étape 66c) : exercice commencé et pas encore à juger ; même calcul, parti de l'ouverture rangée
+ * en base, rangé à part (« journal-provisoire-<e> »). Opération à part : une appli plus ancienne la refuse, un paramètre serait ignoré.
+ * @param {number} an @param {string} entite @param {any} [d]
+ */
+export async function demanderJournalProvisoire(an, entite, d = {}) {
+  const jour = d.jour || jourDuPassage();
+  if (!Number.isInteger(an) || an < 2000) return { ok: false, code: 'annee-illisible', erreur: 'année illisible' };
+  if (juge(an, d)) return { ok: false, code: 'exercice-a-juger', erreur: 'exercice à juger : journal définitif seulement' };
+  if (an > Number(jour.slice(0, 4))) return { ok: false, code: 'exercice-pas-commence', erreur: 'exercice pas encore commencé' };
+  const r = await rangerJournalEntite(an, entite, { ...d, provisoire: true });
+  // ouverture absente : normal tant que l'exercice d'avant n'est pas à juger, une panne ensuite
+  return r.code === 'ouverture-absente' ? { ...r, attendue: juge(an - 1, d) } : r;
 }
 
 /**
