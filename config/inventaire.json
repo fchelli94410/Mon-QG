@@ -845,6 +845,7 @@
   "scripts/donnees-test.mjs": "outil-recette",
   "scripts/export-compta.mjs": "export-compta",
   "scripts/feuille-de-route.mjs": "outil-recette",
+  "scripts/garde-fou.mjs": "outil-recette",
   "scripts/inventaire.mjs": "outil-recette",
   "scripts/juge-restaure.mjs": "outil-recette",
   "scripts/essai-allegement.mjs": "outil-recette",
