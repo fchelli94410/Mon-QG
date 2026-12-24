@@ -151,7 +151,7 @@
    "service_sature": "tests/fec-causes-ecrites.test.js : « pannes : lecture ratée 503, sauvegarde 423, écriture concurrente recontrôlée puis 503, réponse perdue cherchée dans l’historique »",
    "donnee_absente": "tests/fec-causes-ecrites.test.js : « jumelle changée, absente ou annulée par le cabinet : la cause entière est à revoir » ; tests/compta-lotA63a.test.js : « jumelles : inconnue, répétée, citée, partagée ou croisée : refusée ; champ interdit aux autres types »"
   },
-  "tests": "Suite entière le 24/12/2026 sur 77541624 : 8 913 réussis, 0 échec, 252 sautés dans ce poste (réglages privés ou navigateur absents ; la recette les joue) ; syntaxe et types sans erreur. Pannes posées une à une dans le code : chacune fait échouer un essai",
+  "tests": "Suite entière le 24/12/2026 sur 77541624 : environ 8900 réussis, 0 échec, 252 sautés dans ce poste (réglages privés ou navigateur absents ; la recette les joue) ; syntaxe et types sans erreur. Pannes posées une à une dans le code : chacune fait échouer un essai",
   "retour_arriere": "annuler d'abord toute cause validée de ce type par la route de 63h, puis git revert ; aujourd'hui aucune n'est validée",
   "controle_en_ligne": "rien à voir encore : aucune cause rangée ni branchée ; à contrôler au branchement (après l'étape 77), sans rien écrire"
  }
