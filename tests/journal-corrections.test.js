@@ -201,6 +201,21 @@ test('corrections déjà validées abîmées : refusées', () => {
   rien(P(BASE, R, { corrections: bon }));
 });
 
+test('correction abîmée de la même façon dans ses lignes et dans sa cible : refusée ; montant négatif équilibré accepté comme dans le journal validé', () => {
+  const R = [OUV, e('a', CH2, BQ, 1000), B], bon = P(BASE, R).corrections; // inventé
+  const deux = (f) => { const c = structuredClone(bon); for (const x of [c[1], c[1].correction.cible]) f(x); return c; }, lit = (corrections) => P(BASE, R, { corrections });
+  for (const [nom, f] of Object.entries({
+    'déséquilibre': (x) => { x.lignes[0].debit = 999; }, 'montant en texte': (x) => { x.lignes[0].debit = '1000'; x.lignes[1].credit = '1000'; }, 'montant à virgule': (x) => { x.lignes[0].debit = 10.5; x.lignes[1].credit = 10.5; }, // inventé
+    'montant absent': (x) => { delete x.lignes[0].debit; }, 'liste vide': (x) => { x.lignes = []; }, 'une seule ligne': (x) => { x.lignes = [{ ...x.lignes[0], debit: 0 }]; },
+    'compte absent': (x) => { delete x.lignes[0].compte; }, 'compte vide': (x) => { x.lignes[0].compte = ''; }, 'compte illisible': (x) => { x.lignes[0].compte = 'x'; } })) assert.deepEqual([nom, lit(deux(f)).erreur], [nom, 'corrections-illisibles']);
+  const un = (f) => { const c = structuredClone(bon); f(c); return c; };
+  erreur(lit(un((c) => { c[1].champInconnu = 1; })), 'corrections-illisibles'); erreur(lit(un((c) => { c[1].source = ''; })), 'corrections-illisibles');
+  erreur(lit(un((c) => { c[1].correction.cible.champInconnu = 1; })), 'corrections-illisibles');
+  const neg = lit(deux((x) => { x.lignes[0].debit = -1000; x.lignes[1].credit = -1000; })); // inventé
+  assert.equal(neg.etat, 'propose', JSON.stringify([neg.erreur, neg.blocages])); assert.equal(neg.corrections.length, 2);
+  rien(lit(JSON.parse(JSON.stringify(bon))));
+});
+
 test('recalcul d\'une autre entité, d\'une autre année ou refusé en partie : refusé', () => {
   for (const x of [{ recalcul: val(BASE, 'SOCB') }, { recalcul: val(BASE, 'SOCA', 2030) }, { valide: val(BASE, 'SOCB') }]) erreur(P(BASE, BASE, x), 'autre-journal');
   const r = val(BASE); r.valeur.controles = { refusees: [{ source: 'z' }] }; erreur(P(BASE, BASE, { recalcul: r }), 'recalcul-incomplet');
