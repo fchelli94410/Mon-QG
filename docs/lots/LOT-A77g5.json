@@ -1,0 +1,179 @@
+{
+ "lot": "A77g5",
+ "objet": "Comptes que le journal LMNP ne lit pas : questions, réponses de la seule personne connectée et jugement (étape 77, g5)",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agents indépendants a58975454c87f24a5 (première version) et a4f12c67496c29001 (version finale)",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "91f0727b2415d61c3504e05b9ea65e4d1f17ba6c",
+ "relu": "74e8a2464569991a38533ddd95e621808c8e7312",
+ "rapport": "docs/lots/LOT-A77g5-relecture.md",
+ "rapport_sha256": "7dc2c61a0eddcc62eba0597b63b2978ed89bffb7176d9cb17ebec61584f36c63",
+ "regles_comptables": "aucune : aucun journal ne lit encore ces réponses ; aucun montant, compte, case ni statut ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 77, g5, version 3 : la confirmation par l'exploitant, dans l'appli, qu'il n'y a pas d'autre opération sur les comptes non suivis.",
+    "fait": false,
+    "raison": "La réponse s'enregistre et se juge, mais il n'y a pas encore d'écran : il faut d'abord une maquette validée par l'exploitant. Personne ne peut donc encore confirmer, et le blocage reste.",
+    "preuve": "tests/compta-lotA77g5.test.js, test « trois « non » après la fin de l'exercice, relevé lu : levé, « déclaré par l'exploitant », jamais prouvé »"
+   },
+   {
+    "demande": "Seule la session connectée de l'exploitant peut répondre, jamais un robot ni un agent.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « seule la session connectée répond : vraie route, vraies sessions des robots, jeton »"
+   },
+   {
+    "demande": "Aucun compte déduit, seulement ceux prouvés.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « vraie liste : bien formée, comptes courants tous nommés, aucun compte connu oublié, aucun détail privé » ; chaque compte de config/attestation-hors-suivis.json dit le relevé ou la ligne de banque qui le prouve"
+   },
+   {
+    "demande": "FCI 2025 hors du lot (BRED fermée), avec sa raison écrite.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « entité hors du lot : raison dite, aucune réponse possible » ; raison écrite dans config/attestation-hors-suivis.json › hors_lot"
+   },
+   {
+    "demande": "Sans réponse, ça bloque toujours.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « aucune réponse : bloqué, une raison par question ; deux sur trois : la troisième seulement »"
+   },
+   {
+    "demande": "Le lot reste dans un module à part ; la lecture dans journal-lmnp.js reste à l'autre fil.",
+    "fait": true,
+    "preuve": "compta/preuves/attestation-hors-suivis.js, module à part ; journal-lmnp.js n'est pas dans les fichiers changés du lot"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Trois « non » de la session connectée, répondus après la fin de l'exercice, relevé PayPal lu en entier",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « trois « non » après la fin de l'exercice, relevé lu : levé, « déclaré par l'exploitant », jamais prouvé »"
+   },
+   {
+    "cas": "Aucune réponse rangée (l'état d'aujourd'hui)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « aucune réponse : bloqué, une raison par question ; deux sur trois : la troisième seulement »"
+   },
+   {
+    "cas": "Deux réponses sur trois",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « aucune réponse : bloqué, une raison par question ; deux sur trois : la troisième seulement »"
+   },
+   {
+    "cas": "Un « oui » avec son texte (vrai risque : achat en ligne payé avec le solde PayPal pour un logement)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « « oui » avec son texte : bloque ; texte gardé en base, jamais au journal du serveur »"
+   },
+   {
+    "cas": "Un « oui » sans texte, un choix inconnu, une question inconnue, un champ « par » ou « le » dans le corps, un corps trop long ou illisible",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « corps refusés : rien d'écrit »"
+   },
+   {
+    "cas": "POST sans session, avec l'une des deux sessions lecture seule des robots (qg_lecture, qg_ecran), ou avec un jeton de robot",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « seule la session connectée répond : vraie route, vraies sessions des robots, jeton »"
+   },
+   {
+    "cas": "GET avec l'une des deux sessions lecture seule des robots",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « seule la session connectée répond : vraie route, vraies sessions des robots, jeton »"
+   },
+   {
+    "cas": "Livrets : virements internes entre un livret et le compte courant suivi (vrai cas de l'exercice)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « vraie liste : bien formée, comptes courants tous nommés, aucun compte connu oublié, aucun détail privé »"
+   },
+   {
+    "cas": "Compte bunq dont le relevé annuel entier imprime zéro entré et zéro sorti",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « vue : comptes nommés avec leur preuve, compte sans mouvement montré sans question, année écrite dans le texte »"
+   },
+   {
+    "cas": "PayPal : relevé de l'exercice non lu, d'une autre version du lecteur, lu pour une partie de l'année, ou avec des lignes illisibles",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « PayPal pas lu, autre version, année en partie, ligne illisible : lecture-absente même avec « non » ; versement pas retrouvé = pas un trou »"
+   },
+   {
+    "cas": "Trade Republic : aucun relevé de l'exercice, relevés de l'année suivante seulement",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « vraie liste : bien formée, comptes courants tous nommés, aucun compte connu oublié, aucun détail privé »"
+   },
+   {
+    "cas": "Réponse donnée avant la fin de l'exercice, ou le 31/12 à 23 h 30 à Paris (déjà minuit passé ailleurs), ou le 01/01 à 0 h 30 à Paris (encore le 31 en heure universelle)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « date : avant la fin de l'exercice à Paris = refus, juste après = accepté ; une vieille réponse trop tôt ne lève pas »"
+   },
+   {
+    "cas": "Un compte ajouté, une question reformulée ou une preuve changée après la réponse",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « liste changée après la réponse : bloqué, à redemander ; écran d'avant : 409 »"
+   },
+   {
+    "cas": "La personne répond sur un écran affiché avant un changement de la liste",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « liste changée après la réponse : bloqué, à redemander ; écran d'avant : 409 »"
+   },
+   {
+    "cas": "Réponse « non » puis « oui », puis annulée",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « « non », « oui », annulée : la dernière gagne, l'historique garde tout ; même réponse deux fois = une entrée »"
+   },
+   {
+    "cas": "Même réponse envoyée deux fois",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « « non », « oui », annulée : la dernière gagne, l'historique garde tout ; même réponse deux fois = une entrée »"
+   },
+   {
+    "cas": "Réponse d'une autre entité ou d'un autre exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « valeur d'une autre entité, d'un autre exercice ou illisible : jamais utilisée, jamais écrasée »"
+   },
+   {
+    "cas": "Exercice sans liste (l'année suivante aujourd'hui)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « exercice sans liste, liste mal faite : bloqué, rien à répondre »"
+   },
+   {
+    "cas": "Les deux sociétés, FCI et Chelsy",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « entité hors du lot : raison dite, aucune réponse possible »"
+   },
+   {
+    "cas": "Un compte de config/comptes.json, ou un compte hors suivi déjà connu de config/mesures-2026.json, ni suivi sur tout l'exercice, ni dans la liste, ni d'une autre entité",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « vraie liste : bien formée, comptes courants tous nommés, aucun compte connu oublié, aucun détail privé »"
+   },
+   {
+    "cas": "Vie privée : config, essais et journal du serveur",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « vraie liste : bien formée, comptes courants tous nommés, aucun compte connu oublié, aucun détail privé »"
+   },
+   {
+    "cas": "Liste mal faite : aucune question, pas de question générale, compte oublié de toute question ou présent dans deux",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « exercice sans liste, liste mal faite : bloqué, rien à répondre »"
+   },
+   {
+    "cas": "PayPal : un versement Airbnb de fin d'année cherché et pas retrouvé sur PayPal (vrai cas possible)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « PayPal pas lu, autre version, année en partie, ligne illisible : lecture-absente même avec « non » ; versement pas retrouvé = pas un trou »"
+   },
+   {
+    "cas": "Achat payé avec PayPal mais débité d'un compte courant suivi",
+    "fait": true,
+    "preuve": "tests/compta-lotA77g5.test.js, test « vraie liste : bien formée, comptes courants tous nommés, aucun compte connu oublié, aucun détail privé »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA77g5.test.js, test « valeur d'une autre entité, d'un autre exercice ou illisible : jamais utilisée, jamais écrasée »",
+   "service_sature": "tests/compta-lotA77g5.test.js, test « pannes : base muette = 503, sauvegarde en retard = 423, réponse perdue relue »",
+   "donnee_absente": "tests/compta-lotA77g5.test.js, test « PayPal pas lu, autre version, année en partie, ligne illisible : lecture-absente même avec « non » ; versement pas retrouvé = pas un trou »"
+  },
+  "tests": "essais écrits avant le code ; suite entière relancée avant l'envoi",
+  "retour_arriere": "git revert du lot : rien ne lit la clé rangée, aucune donnée comptable touchée",
+  "controle_en_ligne": "Après la mise en ligne, lecture seule : aucune clé « attestation-hors-suivis » en base, le journal LMNP 2025 garde sa raison « operations-hors-comptes-suivis-non-lues », montants et statuts inchangés ; la route sans session répond 401"
+ }
+}
