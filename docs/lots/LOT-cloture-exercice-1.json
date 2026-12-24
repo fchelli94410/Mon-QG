@@ -6,7 +6,9 @@
  "verdict": "pro",
  "graves": 0,
  "refus": [
-  "Première relecture du code (agent a67c3628fc2990d0a) : une liste de corrections abîmées (élément nul, nombre, objet vide) donnait « ouvert » et ouvrait le verrou. Corrigé : la chaîne est lue par le module des corrections face au journal validé, essais ajoutés."
+  {
+   "raison": "Première relecture du code (agent a67c3628fc2990d0a) : une liste de corrections abîmées (élément nul, nombre, objet vide) donnait « ouvert » et ouvrait le verrou. Corrigé : la chaîne est lue par le module des corrections face au journal validé, essais ajoutés."
+  }
  ],
  "regles_comptables": "aucune : le lot applique la règle 15 de docs/REFERENCE.md et le verrou de l'action 29 ; module pas branché, aucun chiffre ne change",
  "base": "bf914541a6f8670ddbc36bec4442d6c1405d6d11",
