@@ -30,6 +30,15 @@
         { "id": "autre", "lib": "Autre", "compte": null }
       ]
     },
+    "taxes_foncieres": {
+      "note": "Lot foncier-prouve-1 : biens dont l'avis de taxe foncière ne couvre que le local loué, loué ou proposé en meublé toute l'année ; déclaré à la main, par exercice, avec la source lue. Bien ou exercice absent = taxe foncière à prouver. Jamais repris d'une année sur l'autre.",
+      "par_exercice": {
+        "2025": {
+          "arles": {"source": "attestation d'achat du notaire et fiche du bien des impôts : un seul lot ; séjours loués en meublé du premier au dernier jour de 2025", "lu_le": "2026-12-24"},
+          "courbevoie": {"source": "appels du syndic : le local loué et sa cave, qui sert de réserve à la conciergerie du logement (consigne écrite à la conciergerie en 2025) ; séjours en meublé et factures de la conciergerie sur les douze mois de 2025", "lu_le": "2026-12-24"}
+        }
+      }
+    },
     "abonnements": {
       "_source": "Lot A26j-6 (étape 26) : abonnements mensuels dont chaque prélèvement est prouvé par sa facture (compta/preuves/abonnements.js). regles : règle du classement et vendeur imprimé sur la facture ; delai_jours : jours permis entre la facture et le prélèvement ; arrets : mots de la remarque de lecture qui disent autre chose que l'abonnement courant.",
       "regles": [{ "regle": "orange", "vendeur": ["orange"] }],
