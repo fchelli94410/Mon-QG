@@ -1,7 +1,7 @@
 {
  "lot": "cca-ouverture-1",
  "auteur": "session_01VeuriofYbFimHqnJd1QM86",
- "relecteur": "agent acb6adb3647dd58be",
+ "relecteur": "agents acb6adb3647dd58be, a12d12b8860a3d09f et ac4439300227e739c",
  "verdict": "pro",
  "graves": 0,
  "refus": [],
@@ -45,12 +45,12 @@
    {
     "cas": "Pièce dont une autre ligne n'est pas en classe 6 (TVA, fournisseur, banque)",
     "fait": true,
-    "preuve": "docs/essais/LOT-cca-ouverture-1.json : tests/cca-ouverture.test.js, données inventées : ligne de TVA, ligne de fournisseur : rien d'écrit, cause dite."
+    "preuve": "docs/essais/LOT-cca-ouverture-1.json : tests/cca-ouverture.test.js, données inventées : ligne de TVA, de fournisseur, compte de charge mal formé : rien d'écrit, cause dite."
    },
    {
     "cas": "Pièce déséquilibrée ou ligne de charge au débit dans la même pièce",
     "fait": true,
-    "preuve": "docs/essais/LOT-cca-ouverture-1.json : tests/cca-ouverture.test.js, données inventées : pièce déséquilibrée, charge au débit : rien d'écrit, cause dite."
+    "preuve": "docs/essais/LOT-cca-ouverture-1.json : tests/cca-ouverture.test.js, données inventées : pièce déséquilibrée dans un sens ou dans l'autre, charge au débit : rien d'écrit, cause dite."
    },
    {
     "cas": "486 crédité au 31/12 (correction, annulation)",
@@ -165,7 +165,7 @@
    {
     "cas": "Plusieurs lignes d'ouverture sur le même 486",
     "fait": true,
-    "preuve": "docs/essais/LOT-cca-ouverture-1.json : tests/cca-ouverture.test.js, données inventées : deux lignes sans tiers : reprises ensemble ; tiers imprimé : rien, cause dite."
+    "preuve": "docs/essais/LOT-cca-ouverture-1.json : tests/cca-ouverture.test.js, données inventées : deux lignes sans tiers : reprises ensemble ; tiers imprimé, même compensé : rien, cause dite."
    },
    {
     "cas": "486 débité un autre jour que le 31/12 et encore au solde",
@@ -193,12 +193,12 @@
    "service_sature": "tests/cca-ouverture.test.js : lecture du grand livre en panne = erreur, aucun journal rangé",
    "donnee_absente": "tests/cca-ouverture.test.js : grand livre, document ou clé absents = rien d'écrit, 486 ouvert, cause dite"
   },
-  "tests": "Suite complète le 24/12/2026 : 9853 réussis, 253 sautés, 0 échec ; sept suites, eslint et tsc : 0 échec",
+  "tests": "Suite complète le 24/12/2026 sur la fusion relue : 9940 réussis, 253 sautés, 0 échec ; sept suites, eslint et tsc : 0 échec",
   "retour_arriere": "git revert du lot : le 486 reste ouvert comme avant ; le journal provisoire est recalculé au passage suivant",
   "controle_en_ligne": "Passage « Journal de banque » 2026 de FCI, puis lecture en base du jeu journal-provisoire-fci:2026 par sa clé exacte : une écriture dont la source commence par extourne-486-, deux comptes de charge au débit, 486 à zéro, aucun statut « 486 d'ouverture », sources.gl_ouverture présent ; jeux 2025 de FCI et Chelsy inchangés"
  },
  "base": "916ea9a0c9412dabf591871bc9353b47569e746f",
- "relu": "f74a71454dbe8a3f28909a467164468deb18d88d",
+ "relu": "8bbbabd8af3617945d692672b490a0aff38a43fb",
  "rapport": "docs/lots/LOT-cca-ouverture-1-relecture.md",
- "rapport_sha256": "7304898eb6f4c325b5411a9023cd231820229e3c06be853d69d3c763c9f116fe"
+ "rapport_sha256": "b57a0fd2dbd6037d91adad47170a22cb380fb70c86ba18fe81b7a5f76297962c"
 }
