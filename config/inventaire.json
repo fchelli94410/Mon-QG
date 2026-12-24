@@ -643,6 +643,7 @@
   "compta/preuves/lettrage-lmnp.js": "moteur",
   "compta/preuves/somme-due-plateformes.js": "moteur",
   "compta/preuves/versements-abritel-booking.js": "moteur",
+  "compta/preuves/journal-gerants-pieces.js": "moteur",
   "compta/preuves/journal-gerants.js": "moteur",
   "compta/preuves/journal-autre-profil.js": "moteur",
   "compta/preuves/journal-plateformes.js": "moteur",
