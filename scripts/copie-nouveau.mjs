@@ -93,6 +93,14 @@ async function pages(dem, q) {
   }
 }
 
+/** Toutes les clés ; plus courte que le total de la base : lignes effacées pendant la lecture, ou liste tronquée ; le total recompté tranche.
+ * @param {typeof demander} dem */
+async function lister(dem) {
+  const v = await pages(dem, { quoi: 'cles' });
+  if (v.lignes.length < v.total && v.lignes.length < (await dem({ quoi: 'compte', table: TABLE })).total) throw new Doute('liste des clés incomplète');
+  return v;
+}
+
 /** Copie refaite avec l'état et les seules lignes changées ; lève un Doute si une seule ligne n'est pas sûre.
  * @param {typeof demander} dem @param {Etat} etat @param {Map<string, { maj: string, xmin: string | null }>} liste */
 async function parDifferences(dem, etat, liste) {
@@ -109,7 +117,7 @@ async function parDifferences(dem, etat, liste) {
   // écrites pendant la lecture, après la liste
   for (const [k, r] of relues) if (!lignes.has(k)) lignes.set(k, r);
   if (absentes.length) {
-    const encore = new Set((await pages(dem, { quoi: 'cles' })).lignes.map((x) => x.cle));
+    const encore = new Set((await lister(dem)).lignes.map((x) => x.cle));
     if (absentes.some((k) => encore.has(k))) throw new Doute('ligne changée sans date récente');
   }
   return { lignes, relues: relues.size };
@@ -130,7 +138,7 @@ export async function copier(env, { dem = (q) => demander(q, env), prendre = tel
     if (etat && etat.empreinte !== empreinte) { etat = null; raison = 'règles de copie changées'; }
     else if (etat && !(maintenant - etat.complet < AGE_MAX && etat.debut <= maintenant)) { etat = null; raison = 'dernière lecture entière trop ancienne'; }
     else if (!etat) raison ||= 'aucun état gardé';
-    try { vue = await pages(dem, { quoi: 'cles' }); } catch { raison = 'liste des clés refusée'; }
+    try { vue = await lister(dem); } catch (e) { raison = e instanceof Doute ? e.message : 'liste des clés refusée'; }
   }
   const liste = new Map((vue?.lignes || []).map((x) => [String(x.cle), { maj: String(x.maj), xmin: x.xmin === undefined ? null : String(x.xmin) }]));
   if (vue?.lignes.length && vue.lignes[0].xmin === undefined) dire('::warning::qg_etat : numéro d’écriture refusé par la base ; une correction à la main sans date ne sera vue que le dimanche');
@@ -139,8 +147,6 @@ export async function copier(env, { dem = (q) => demander(q, env), prendre = tel
   let total = 0, lues = 0;
   if (!complet && etat && vue) {
     try {
-      // liste plus courte que le total de la base : lignes effacées pendant la lecture, ou liste tronquée ; le total recompté tranche
-      if (liste.size < vue.total && liste.size < (await dem({ quoi: 'compte', table: TABLE })).total) throw new Doute('liste des clés incomplète');
       const d = await parDifferences(dem, etat, liste);
       ({ lignes } = d); total = vue.total; lues = lignes.size;
       dire(`qg_etat : ${d.relues} lignes nouvelles ou changées relues, ${lues - d.relues} reprises de la nuit d’avant`);

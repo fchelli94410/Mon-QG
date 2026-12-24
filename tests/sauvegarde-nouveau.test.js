@@ -128,8 +128,18 @@ test('liste des clés tronquée : jamais une copie courte ; lignes effacées pen
   const m = monde(), un = await nuit(m, null), vrai = m.dem; m.t += J;
   m.dem = async (/** @type {any} */ q) => { const j = await vrai(q); return q.quoi === 'cles' ? { ...j, lignes: j.lignes.slice(0, 500) } : j; };
   const x = await nuit(m, un.piece); assert.ok(x.tout); assert.match(x.dit, /liste des clés incomplète/); assert.equal(texte(x.r), (await entiere(m)).texte);
+  // seconde liste tronquée, demandée parce qu'une ligne changée n'a pas de date récente
+  m.ecrire('fait:02200', { n: 'main' }, null); let listes = 0;
+  m.dem = async (/** @type {any} */ q) => { if (q.quoi === 'cles' && !q.apres) listes++; const j = await vrai(q); return q.quoi === 'cles' && listes === 2 ? { ...j, lignes: j.lignes.slice(0, 500) } : j; };
+  const z = await nuit(m, un.piece); assert.ok(z.tout); assert.match(z.dit, /liste des clés incomplète/); assert.equal(texte(z.r), (await entiere(m)).texte);
+  un.piece = z.piece; m.t += J;
   m.dem = vrai; m.avant = (q, p) => { if (p === 2) m.effacer('fait:02000'); };
   const y = await nuit(m, un.piece); m.avant = () => {}; assert.equal(y.tout, false); assert.deepEqual([y.r.lues, y.r.total], [2299, 2300]); assert.equal(texte(y.r), (await entiere(m)).texte);
+});
+test('date qui recule entre la liste et les différences : lecture entière', async () => {
+  const m = monde(), un = await nuit(m, null); m.t += J; m.ecrire('fait:00003', 1, m.t);
+  m.avant = (q, p) => { if (p === 4) m.ecrire('fait:00003', 2, m.t - H); };
+  const x = await nuit(m, un.piece); m.avant = () => {}; assert.ok(x.tout); assert.match(x.dit, /date qui recule/); assert.equal(texte(x.r), (await entiere(m)).texte);
 });
 test('date dans le futur : ne cache pas les lignes changées ensuite', async () => {
   const m = monde(); m.ecrire('fait:00001', { n: 'futur' }, NUIT1 + 300 * J);
@@ -147,10 +157,11 @@ test('écritures pendant la lecture : ancienne ou nouvelle valeur, jamais un tro
 });
 test('secrets : ligne écartée jamais gardée ; case comptée même sans être relue ; clé masquée retrouvée ; état sans texte brut', async () => {
   const m = monde(30), T = 'Hunter2xyz';
-  m.ecrire('jeton-outlook:refresh_token', { v: T }); m.ecrire('note:1', { t: `Le mot de passe Free est ${T}` }); m.ecrire(`mot de passe : ${T}`, 1);
+  m.ecrire('jeton-outlook:refresh_token', { v: T }); m.ecrire('note:1', { t: `Le mot de passe Free est ${T}` }); m.ecrire(`mot de passe : ${T}`, 1); m.ecrire('note:Code: 4821XY', 1);
   const x = await deux((y) => y.ecrire('fait:00003', 2), {}, m);
   assert.equal(x.tout, false); const p = await entiere(m);
   assert.ok(p.cases.length >= 1); assert.deepEqual([...x.r.lignes.values()].flatMap((f) => f.cases), p.cases);
+  const clef = x.r.lignes.get('note:Code: 4821XY'); assert.ok(clef?.ligne && !JSON.stringify(clef).includes('4821XY'), 'clé masquée : reprise par sa clé brute, une seule ligne');
   assert.ok(!texte(x.r).includes(T)); assert.ok(!x.dit.includes(T));
   assert.ok(!JSON.stringify([...x.r.lignes.values()]).includes(T), 'aucune ligne brute dans l’état');
   assert.ok(!/** @type {Buffer} */ (x.piece).includes('fait:'), 'chiffré');
