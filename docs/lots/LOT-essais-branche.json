@@ -123,5 +123,6 @@
   "tests": "suite complète sans clé 9518 réussis, 0 échec ; essais du lot 7 sur 7 ; suite complète refaite dans la recette",
   "retour_arriere": "git revert du lot",
   "controle_en_ligne": "Premier envoi d'une branche claude/ : durée, vert ou rouge juste, liste des essais pas joués lue à la fin du journal"
- }
+ },
+ "tests_retires": "tests/essais-branche.test.js : aucun essai sauté ni retiré ; les mots « skip: » vus sont dans de petits fichiers inventés, écrits par l'essai pour vérifier que le bilan nomme bien les essais sautés"
 }
