@@ -628,6 +628,7 @@
   "compta/preuves/ouverture-n-1.js": "moteur",
   "compta/preuves/forme-fec.js": "moteur",
   "compta/preuves/ouverture-entite.js": "moteur",
+  "compta/preuves/ouverture-lue.js": "moteur",
   "compta/preuves/ouverture-suivante.js": "moteur",
   "compta/preuves/part-privee.js": "moteur",
   "compta/preuves/pieces-classement.mjs": "moteur",
