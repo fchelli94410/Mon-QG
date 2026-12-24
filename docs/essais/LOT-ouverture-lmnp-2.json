@@ -1,6 +1,6 @@
 {
   "lot": "ouverture-lmnp-2",
-  "code": "d01040dfb73247eabe85a9554e3625bd08f17e9f",
+  "code": "9ff312061e8337853759ecf58500d06a0bac8692",
   "cas": [
     {
       "cas": "LMNP 2025 : perte, 129000 au débit dans la clé, case 136 du bilan déposé égale à l'euro, 108000 non viré, aucun 12 ancien (dits vide)",
@@ -42,5 +42,6 @@
       "conforme": true,
       "resultat": "Test ouverture-suivante : FEC déjà soldé (classes 6 et 7 virées au 129) = aucune ligne marquée ; journal : 12 sans marque = affectation-a-prouver (cas 8 du lot ouverture-lmnp-1)."
     }
-  ]
+  ],
+  "fusion": "Essais refaits après la fusion de la recette c9ea2da4 (A77n3 et A26j-10) : conflit sur VERSION_BRANCHEMENT réglé à la main en base-31 (A77n3 avait pris base-30) ; tests A77g1, A77n, A77d, ouverture-suivante, ouverture-lue, A77t, A26j10, forme-journaux, journal-validable : 140 réussis, 0 échec ; tsc sans erreur. Résultat des 8 cas inchangé."
 }
