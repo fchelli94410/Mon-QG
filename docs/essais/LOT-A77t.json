@@ -1,6 +1,6 @@
 {
  "lot": "A77t",
- "code": "338c0e591e469a4642502f19e9cf7390b6daa383",
+ "code": "321657b022ef8aa568b374f6b2de26385cb21f2c",
  "cas": [
   {
    "cas": "Bénéfice de N-1 (vrai cas 2025 : à-nouveaux avec une seule ligne de la classe 12, le 120000 au crédit, calculé depuis le FEC 2024).",
@@ -95,7 +95,7 @@
   {
    "cas": "Second calcul du journal (à-nouveaux écartés) : durée.",
    "conforme": true,
-   "resultat": "tests/compta-lotA77t.test.js « second calcul mesuré » : deux calculs d'un journal de 2 000 écritures inventées sous 2 s."
+   "resultat": "tests/compta-lotA77t.test.js « second calcul mesuré » : deux calculs d'un journal de deux mille écritures inventées sous 2 s."
   }
  ]
 }
