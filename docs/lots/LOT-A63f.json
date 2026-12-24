@@ -1,0 +1,135 @@
+{
+ "lot": "A63f",
+ "objet": "Comparaison au FEC du cabinet : ventes nettes en une ligne chez le cabinet, cause « brut ou net » ou « regroupement » calculée au centime (étape 63)",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant a6534ab66dea1541a",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "1d22382a646846fa44a7bbe23de48cfee0839825",
+ "relu": "657f967e57cc7d52981eb03304ab71d3ffcdb873",
+ "rapport": "docs/lots/LOT-A63f-relecture.md",
+ "rapport_sha256": "3d4ccd84f4cbe4aee2b73b8fe42653a3d1661ad3c659d3e07a764379042e8af4",
+ "regles_comptables": [
+  "lmnp-loyers-bruts-commissions"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "63f (causes « brut ou net » des plateformes puis de la conciergerie). Rien à deviner : un écart sans cause prouvée reste « sans cause ».",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « conciergerie : une ligne nette du mois au cabinet, ventes brutes et commissions dans l'appli = une cause, lignes citées en entier » ; tests/compta-lotA63f.test.js, test « net différent, même d'un centime ; vente oubliée ou remboursement du mois : aucune cause » ; vraies données : 14 causes au centime"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Conciergerie : une ligne mensuelle nette au cabinet, plusieurs séjours de plusieurs plateformes dans l'appli, vente brute et commission",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « conciergerie : une ligne nette du mois au cabinet, ventes brutes et commissions dans l'appli = une cause, lignes citées en entier »"
+   },
+   {
+    "cas": "Conciergerie annuelle : une seule ligne nette du cabinet pour l'année, un séjour à part déjà rapproché",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « conciergerie annuelle : une ligne pour l'année ; le séjour déjà rapproché n'est pas cité »"
+   },
+   {
+    "cas": "Gérant : loyer et complément du même mois en deux lignes dans l'appli, une seule au cabinet, sans commission dans l'écriture",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « gérant : loyer et complément du mois en deux lignes, une au cabinet, sans commission = regroupement »"
+   },
+   {
+    "cas": "Loyers de deux bureaux au même compte : douze encaissements égaux chacun, une ligne par an et par bureau au cabinet",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « deux loyers au même compte, douze encaissements égaux chacun : une cause par montant, jamais mélangés »"
+   },
+   {
+    "cas": "Mois où le net de l'appli diffère de la ligne du cabinet, même d'un centime (vrais cas : janvier, mars, avril et juin de la conciergerie)",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « net différent, même d'un centime ; vente oubliée ou remboursement du mois : aucune cause »"
+   },
+   {
+    "cas": "Ligne du cabinet passée puis annulée par une ligne contraire du même montant (vrai cas : février de la conciergerie)",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « ligne du cabinet annulée, ou deux lignes du même net possibles : aucune cause ; hors du délai du mois, l'autre ne gêne pas »"
+   },
+   {
+    "cas": "Deux lignes du cabinet du même net dans le délai (vrai cas : avril et mai du gérant)",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « ligne du cabinet annulée, ou deux lignes du même net possibles : aucune cause ; hors du délai du mois, l'autre ne gêne pas »"
+   },
+   {
+    "cas": "Une vente du mois déjà rapprochée d'une autre ligne du cabinet",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « une vente du mois déjà rapprochée ailleurs : le mois n'est plus entier, aucune cause »"
+   },
+   {
+    "cas": "Vente oubliée par le cabinet mêlée au mois (vrai cas : Booking de décembre)",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « net différent, même d'un centime ; vente oubliée ou remboursement du mois : aucune cause »"
+   },
+   {
+    "cas": "Écriture de l'appli avec deux ventes et une commission, ou vente négative (remboursement)",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « deux ventes dans une écriture, avoir de commission, à-nouveau : aucune cause »"
+   },
+   {
+    "cas": "Ligne du cabinet du bon montant mais au compte d'un autre bien, ou datée hors du délai pour un mois",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « ligne du cabinet au compte d'un autre bien, avant la dernière vente ou hors du délai : aucune cause, pour les trois groupes »"
+   },
+   {
+    "cas": "Ligne du cabinet antérieure à la dernière vente du groupe, pour les trois groupes (mois, même montant, année)",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « ligne du cabinet au compte d'un autre bien, avant la dernière vente ou hors du délai : aucune cause, pour les trois groupes »"
+   },
+   {
+    "cas": "Ventes d'un même montant avec commission, ou séjour isolé d'un mois incomplet dont le net tombe sur une ligne du cabinet",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « même montant avec commission, ou séjour isolé d'un mois incomplet : jamais par le groupe « même montant » »"
+   },
+   {
+    "cas": "Remboursement à un voyageur inscrit dans l'appli, absent chez le cabinet (vrais cas : mars et avril de la conciergerie)",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « net différent, même d'un centime ; vente oubliée ou remboursement du mois : aucune cause »"
+   },
+   {
+    "cas": "Commission au crédit (avoir de la plateforme) dans l'écriture d'une vente, ou mois court (février)",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « deux ventes dans une écriture, avoir de commission, à-nouveau : aucune cause » ; mois court : tests/compta-lotA63f.test.js, test « ligne du cabinet au compte d'un autre bien, avant la dernière vente ou hors du délai : aucune cause, pour les trois groupes »"
+   },
+   {
+    "cas": "Un groupe du mois et un groupe de l'année, ou deux groupes, citent une même ligne",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « deux groupes qui se partagent une ligne : aucun ; groupes identiques : une seule cause »"
+   },
+   {
+    "cas": "Séjour sur un compte de loyers sans bien, absent chez le cabinet",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « vente sur un compte absent du cabinet ; aucune vente, aucune commission : aucune cause, aucune erreur »"
+   },
+   {
+    "cas": "Commission de l'appli par hasard déjà rapprochée d'une ligne du cabinet, ou ligne déjà citée par une cause écrite",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « commission déjà rapprochée au cabinet, ligne déjà citée par une cause écrite : cause calculée refusée, et c'est dit »"
+   },
+   {
+    "cas": "Causes de dotations, prêts et intérêts courus ; à-nouveaux",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « deux ventes dans une écriture, avoir de commission, à-nouveau : aucune cause » ; tests/compta-lotA63d.test.js, inchangé"
+   },
+   {
+    "cas": "Compte de loyers qui garde des lignes seules après les causes calculées",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f.test.js, test « vente sur un compte absent du cabinet ; aucune vente, aucune commission : aucune cause, aucune erreur »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA63d.test.js, test « rien à calculer, entrées illisibles ou exception : comparaison rendue, jamais en silence »",
+   "service_sature": "sans objet : calcul pur, aucun service appelé",
+   "donnee_absente": "tests/compta-lotA63f.test.js, test « vente sur un compte absent du cabinet ; aucune vente, aucune commission : aucune cause, aucune erreur »"
+  },
+  "tests": "essais écrits avant le code ; suite entière relancée sur la version réunie avec la recette",
+  "retour_arriere": "git revert du lot puis nouveau calcul : seules les causes calculées changent en base",
+  "controle_en_ligne": "Après un calcul du journal LMNP 2025, lecture seule de base-fec-comptes : version fec-comptes-4, 14 causes « ventes » si le journal n'a pas changé, aucune refusée ; écarts, soldes, comptes égaux et résultats identiques à ceux que donne le journal du même calcul ; le compte de loyers de la conciergerie annuelle sans ligne sans cause"
+ }
+}
