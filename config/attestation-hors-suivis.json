@@ -17,7 +17,7 @@
             { "id": "n26-epargne", "banque": "N26", "nom": "Épargne N26", "registre": null, "preuve": { "nature": "ligne-de-banque", "lu": "virements entre cette épargne et le compte courant, lus sur le compte courant" }, "sans_mouvement": false },
             { "id": "traderepublic", "banque": "Trade Republic", "nom": "Trade Republic", "registre": "traderepublic", "preuve": { "nature": "releve", "lu": "aucun relevé de l'année rangé, seulement ceux de l'année suivante" }, "sans_mouvement": false },
             { "id": "binance", "banque": "Binance", "nom": "Binance", "registre": null, "preuve": { "nature": "releve", "lu": "relevé annuel rangé, pas lu pour la location" }, "sans_mouvement": false },
-            { "id": "paypal", "banque": "PayPal", "nom": "PayPal", "registre": null, "preuve": { "nature": "releve", "lu": "relevé de toute l'année lu : versements Airbnb gardés, autres lignes comptées sans être gardées" }, "sans_mouvement": false },
+            { "id": "paypal", "banque": "PayPal", "nom": "PayPal", "registre": null, "preuve": { "nature": "releve", "lu": "relevé de toute l'année lu : versements Airbnb, virements avec la banque et achats qu'ils paient gardés, autres lignes comptées sans être gardées" }, "sans_mouvement": false },
             { "id": "bunq", "banque": "bunq", "nom": "bunq", "registre": "bunq", "preuve": { "nature": "releve", "lu": "relevé annuel entier : zéro entré, zéro sorti" }, "sans_mouvement": true }
           ],
           "questions": [
