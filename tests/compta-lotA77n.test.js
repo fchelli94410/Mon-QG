@@ -153,3 +153,7 @@ test('plateforme : loyer d\'un séjour daté du 31/12 : journal PG, reçu sans r
   for (const o of r.od) assert.deepEqual([o.journal, o.journalLib], [PG.code, PG.lib]);
   const j = J([R(OD, 'o1'), ...r.od.map((x) => ({ ...x, lignes: x.lignes.map((y) => ({ ...y })) }))]); assert.deepEqual(refus(j), []);
 });
+
+test('journauxLmnp seule : sans journaux de banque, erreur (jamais une liste sans banque)', () => {
+  for (const journaux of [undefined, {}, null]) assert.deepEqual(journauxLmnp({ ...CFG, journaux }), { erreur: 'journaux de banque absents' });
+});

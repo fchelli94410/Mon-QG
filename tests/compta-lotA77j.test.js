@@ -192,8 +192,8 @@ test('réserves de famille : impayés, avances, autres périodes ; à-nouveaux a
 
 test('journal : aucune écriture du gérant refusée, débit = crédit, textes et codes publics à jour', () => {
   const r = R({ 3: [loyer(500), total(500), dep(2130, 'Assurance loyers impayés')] }), j = journalLmnp({ an: AN, banque: [], classement: [], cfgClassement: req('../config/classement.json'), cfg: LMNP, od: [], odPlateformes: r.od, ouvertures: [], biensConnus: BIENS, pieces: [] });
-  assert.equal(j.erreur, undefined); assert.deepEqual(j.raisons.filter((x) => x.code === 'ecritures-refusees'), []);
-  const PG = LMNP.journal_intermediaires; assert.ok(r.od.length > 0); for (const o of r.od) assert.deepEqual([o.journal, o.journalLib], [PG.code, PG.lib]); assert.deepEqual(j.listes.refusees, []); // lot A77n : compte rendu négatif (dépense > loyer) au journal PG assert.equal(j.controles.equilibre, true); assert.equal(j.balance[K].solde, 500 - 2130); assert.equal(j.balance[CD].solde, -500);
+  assert.equal(j.erreur, undefined); assert.deepEqual(j.raisons.filter((x) => x.code === 'ecritures-refusees'), []); assert.equal(j.controles.equilibre, true); assert.equal(j.balance[K].solde, 500 - 2130); assert.equal(j.balance[CD].solde, -500);
+  const PG = LMNP.journal_intermediaires; assert.ok(r.od.length > 0); for (const o of r.od) assert.deepEqual([o.journal, o.journalLib], [PG.code, PG.lib]); assert.deepEqual(j.listes.refusees, []); // lot A77n : compte rendu négatif (dépense > loyer) au journal PG
   assert.ok(!NON_CALCULEES.some((x) => /comptes rendus/.test(x))); for (const c of ['gerants-en-erreur', 'gerants-refusees', 'gerants-incompletes', 'gerants-solde-inattendu']) assert.equal(codesPublics([{ code: c }])[0].code, c);
 });
 

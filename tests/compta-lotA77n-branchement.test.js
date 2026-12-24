@@ -3,19 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { CLES, acquisitionsLues, biensAPart, rangerJournalLmnp, relevesDuJournal } from '../api/_compta_journal_lmnp.js';
-import { casesRangees } from '../api/_compta_cases_lmnp.js';
-import { ARRETS, RAISONS, codesPublics, messageJournalLmnp } from '../compta/preuves/journal-message.js';
-import { opAutorisee } from '../api/_compta_acces.js';
+import { CLES, rangerJournalLmnp } from '../api/_compta_journal_lmnp.js';
 import { creerFaits, stockageMemoire, cleFait, cleDoc, cleJeu, cleFin } from '../api/_faits.js';
 import { depotMemoire } from '../api/_pieces.js';
 import { VERSION_JEU_CLASSEMENT, empreinteConfig } from '../compta/faits/classement.js';
 import { VERSION_VERDICTS } from '../compta/preuves/verdicts.js';
-import { empreinteVerdicts, verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
+import { empreinteVerdicts } from '../compta/faits/classement-verdicts.js';
 import { VERSION_LIASSE } from '../compta/preuves/liasse.js';
 import { signatureFinLmnp } from '../compta/preuves/fin-lmnp.js';
-import { VERSION_GERANT } from '../compta/faits/gerant.js';
-import { VERSION_AIRBNB } from '../compta/faits/airbnb.js';
 
 const req = createRequire(import.meta.url), JOURNAL = req('../config/journal-entites.json').lmnp;
 const AN = 2031, MAJ = '2031-12-31T01:00:00.000Z', S1 = 'a'.repeat(64), S2 = 'b'.repeat(64), S3 = 'c'.repeat(64); // inventé
@@ -55,7 +50,6 @@ async function base(o = {}) {
 const ACQ = { an: AN, controle: [], raisons: [], gerants_sans_jeu: [], acquisitions: [{ source: 'fec' }] };
 const lancer = (b, o = {}) => rangerJournalLmnp(AN, { depot: b.depot, faits: b.faits, banque: async () => ({ ok: true, lignes: BANQUE }), porte: async () => {}, maintenant: () => MAJ, cfgClassement: CFGC, cfg: CFG, ...o });
 const lu = async (b) => Promise.all(CLES(AN).map((c) => b.depot.etatLire(c)));
-const codes = (r) => r.raisons.map((x) => x.code);
 
 
 test('cfg mal formée (code de carte égal à celui d\'une banque) : clés rangées en erreur, réponse journal-en-erreur', async () => {

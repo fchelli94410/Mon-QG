@@ -33,6 +33,7 @@ export function journauxLmnp(cfg) {
   if (Object.hasOwn(c, 'journal_intermediaires') && canon(c.journal_intermediaires) !== canon(PG)) return { erreur: 'journal_intermediaires : une seule source, la config du dépôt' };
   /** @type {[string, any][]} */ const roles = [...Object.values(c.journaux && typeof c.journaux === 'object' ? c.journaux : {}).map((j) => /** @type {[string, any]} */ (['banque', j])),
     ['ouverture', c.ouverture], ['passage', c.passage], ['carte', c.journal_carte], ['prets', c.journal_prets], ['od', { code: JOURNAL_OD, lib: (ENTITES.journaux_communs || {})[JOURNAL_OD] }], ['intermediaires', PG]];
+  if (!roles.some(([role]) => role === 'banque')) return { erreur: 'journaux de banque absents' };
   const liste = [];
   for (const [role, j] of roles) {
     if (!j || typeof j !== 'object' || Array.isArray(j)) return { erreur: `journal ${role} : objet { code, lib } attendu` };
