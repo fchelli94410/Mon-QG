@@ -139,6 +139,7 @@ test('fiche ou copie illisible : erreur avant tout calcul, rien d\'écrit, rien 
   for (const [nom, f] of /** @type {[string, (v: any) => [string, any][]][]} */ ([
     ['null', () => [[FICHE, null]]], ['version', (v) => [v.copie, [FICHE, { ...v.fiche, version: 'x' }]]], ['entité', (v) => [v.copie, [FICHE, { ...v.fiche, entite: 'SOCA' }]]], ['année', (v) => [v.copie, [FICHE, { ...v.fiche, an: 2030 }]]],
     ['clé', (v) => [v.copie, [FICHE, { ...v.fiche, cle: v.fiche.cle.replace('journal-lmnp', 'journal-soca') }]]], ['copie absente', (v) => [[FICHE, v.fiche]]], ['copie changée', (v) => [[v.copie[0], { ...v.copie[1], journal: '{}' }], [FICHE, v.fiche]]],
+    ['copie aux cases changées', (v) => [[v.copie[0], { ...v.copie[1], cases: JSON.stringify({ ...JSON.parse(v.copie[1].cases), zorglub: 1 }) }], [FICHE, v.fiche]]],
     ['copie pas du texte JSON', (v) => { const c = { ...v.copie[1], journal: '{' }, k = cleJeu('journal-lmnp', AN, c); return [[k, c], [FICHE, { ...v.fiche, cle: k }]]; }],
     ['empreinte', (v) => [v.copie, [FICHE, { ...v.fiche, empreinte: 'b'.repeat(64) }]]], ['nombre', (v) => [v.copie, [FICHE, { ...v.fiche, ecritures: 99 }]]]])) {
     const b = await base(); await b.lancer(); const v = validerJournalLmnp(await b.demande()); b.t = structuredClone(await b.trio()); b.ecrites.length = 0;
@@ -154,6 +155,10 @@ test('panne : lecture de la fiche ratée avant ou après l\'écriture, porte fer
   const ecrire = b.depot.etatEcrire; b.depot.etatEcrire = async () => { throw new Error('x'); }; assert.deepEqual(await b.lancer(), { ok: false, code: 'ecriture-ratee', fige: true });
   b.depot.etatEcrire = async () => {}; assert.deepEqual(await b.lancer(), { ok: false, code: 'ecriture-ratee', fige: true }, 'écriture perdue'); b.depot.etatEcrire = ecrire;
   assert.equal((await b.lancer()).code, 'journal-valide-remis'); await intact(b);
+  // remise coupée avant les trois clés : les cases disent « à recalculer », jamais un montant qui semble juste ; le passage suivant remet
+  b.depot.etat.delete(CLES(AN)[0]); let k = 0; b.depot.etatEcrire = async (c, v) => { if (++k > 1) throw new Error('coupée'); return ecrire(c, v); };
+  assert.deepEqual(await b.lancer(), { ok: false, code: 'ecriture-ratee', fige: true }); assert.deepEqual(await b.depot.etatLire(CLES(AN)[2]), { an: AN, maj: MAJ, calcul: null });
+  b.depot.etatEcrire = ecrire; assert.equal((await b.lancer()).code, 'journal-valide-remis'); await intact(b);
   const c = await base(); let n = 0; const l2 = c.s.lire; c.s.lire = async (k) => { if (k.includes(FICHE) && ++n === 3) throw new Error('coupée'); return l2(k); };
   assert.deepEqual(await c.lancer(), { ok: false, code: 'lecture-ratee' }); assert.equal(n, 3); assert.ok(c.ecrites.length > 0);
 });
