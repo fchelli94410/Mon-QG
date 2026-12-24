@@ -139,7 +139,7 @@ function famille(source, e) {
     const p = preuveFacture({ facture: l, paiement: u, lu: lus.get(l.doc) || null, titres, emission: emissionDe(source.faits.lecteur), banque: e.banque, classement: e.classement, delai: e.comptesPieces.delai_remboursement_jours, recus: bq.recus.length, ouvertures: e.ouvertures, autresBiens, reserves: r.reserves.filter((x) => x && !levees.includes(x)) });
     const raison = p ? p.raison : reserves.filter(Boolean).join(' ; '), x = { statut: raison ? 'a-prouver' : 'reliee', raison }, charge = (/** @type {number} */ m, /** @type {any} */ y) => ({ compte: honoraires, debit: m, credit: 0, ...y });
     // facture sûre : services reliés, toute autre ligne à prouver pour son montant ; le paiement couvre le tout
-    const charges = !p || raison || !p.autres ? [charge(ttc || 0, x)] : [...(p.services ? [charge(p.services, x)] : []), charge(p.autres, { statut: 'a-prouver', raison: 'achat ou ligne hors de la liste des services de la conciergerie : nature et compte à juger' })];
+    const charges = !p || raison || !p.autres ? [charge(ttc || 0, x)] : [...(p.services ? [charge(p.services, x)] : []), charge(p.autres, { statut: 'a-prouver', raison: 'achat ou ligne hors de la liste des services de la conciergerie, ou débours isolé : nature et compte à juger' })];
     od.push({ journal: JOURNAL_OD, date: finDeMois(l.periode), piece: `${id} ${l.periode}`, source: `conciergerie|${an}|${l.doc}`, lib: `Facture de la conciergerie ${l.periode}`, statut: charges.every((c) => c.statut === 'reliee') ? 'reliee' : 'a-prouver',
       lignes: [...charges, { compte: e.comptes[id], debit: 0, credit: ttc, ...x }] });
     f.ecrites += 1; f.ttc_ecrit += ttc || 0;

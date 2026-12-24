@@ -12,7 +12,7 @@ const sha = (n) => String(n).repeat(64).slice(0, 64), doc = (n) => `doc:${sha(n)
 const eur = (c) => `${Math.trunc(c / 100)},${String(c % 100).padStart(2, '0')} €`;
 /** une ligne de tableau : libellé, hors taxes, taux (null = « Aucune »), total facultatif */
 const l = (nom, ht, taux = 20, ttc = Math.round(ht * (1 + (taux || 0) / 100))) => ({ nom, ht, taux, ttc });
-const rangee = (x, base = '2 unités') => `  ${x.nom}      ${base}     ${eur(x.ht)}     ${eur(x.ht)}     ${x.taux === null ? 'Aucune' : `${x.taux}%`}     ${eur(x.ttc)}`;
+const rangee = (x, base = '2 unités') => `  ${x.nom}      ${x.base ?? base}     ${eur(x.pu ?? ((x.base ?? base) === '2 unités' ? Math.round(x.ht / 2) : x.ht))}     ${eur(x.ht)}     ${x.taux === null ? 'Aucune' : `${x.taux}%`}     ${eur(x.ttc)}`;
 const ENTETE = '  Services      Base    Montant    Total HT    TVA (%)    Total TTC';
 const recap = (ls, o = {}) => { const ht = ls.reduce((s, x) => s + x.ht, 0), ttc = o.total ?? ls.reduce((s, x) => s + x.ttc, 0); return ['\fDétails TVA          Récapitulatif', `Taux   Montant TVA   Base HT     Total HT   ${eur(ht)}`, `20%    ${eur(1)}   ${eur(1)}    Total TVA   ${eur(o.tva ?? ttc - ht)}`, `             Total TTC   ${eur(ttc)}`]; };
 const COM = l('Prestations de conciergerie', 10000), MEN = l('Ménage et débours', 5000, null), LIN = l('gestion de la buanderie et approvisionnement', 1000), CON = l('Livraison de consommables', 500), SERVICES = [COM, MEN, LIN, CON]; // inventé
@@ -69,6 +69,13 @@ test('liste fermée comparée en entier : libellé voisin ou suite inconnue = li
   // texte au-dessus de la ligne : il peut être le début du libellé de celle du dessous
   assert.deepEqual(faire({ t: ancienne().replace(rangee(MEN), ` Achat lave-linge\n${rangee(MEN)}`) }).ch.map((c) => [c.debit, c.statut]), [[T - MEN.ttc, 'reliee'], [MEN.ttc, 'a-prouver']]);
   assert.deepEqual(faire({ t: ancienne([l('Lampe', 100), l('Vase', 200)]), ttc: 360 }).ch.map((c) => [c.debit, c.statut]), [[360, 'a-prouver']]); // inventé
+});
+
+test('ménage et débours : prouvé seulement au forfait par passage (plusieurs unités au même prix), sinon débours à justifier', () => {
+  assert.equal(faire({ t: ancienne([COM, { ...MEN, base: '4 unité', pu: 1250 }, { ...LIN, base: '4 unités', pu: 250 }, CON]) }).od.statut, 'reliee'); // inventé
+  assert.equal(faire({ t: ancienne([COM, { ...MEN, base: '4 unités', pu: 1250 }, CON]), ttc: T - LIN.ttc }).od.statut, 'reliee'); // inventé, sans buanderie ce mois-là
+  assert.deepEqual(faire({ t: ancienne([COM, { ...MEN, base: '1 unité', pu: 5000 }, CON]), ttc: T - LIN.ttc }).ch.map((c) => [c.debit, c.statut]), [[T - LIN.ttc - MEN.ttc, 'reliee'], [MEN.ttc, 'a-prouver']]); // inventé, sans buanderie
+  for (const x of [{ base: '1 unité', pu: 5000 }, { base: '4 unités', pu: 1251 }, { base: '10 %', pu: 50000 }, { base: '2,5 unités', pu: 2000 }, { base: '4 unités', pu: 1250 }]) assert.deepEqual(faire({ t: ancienne([COM, { ...MEN, ...x }, LIN, CON]) }).ch.map((c) => [c.debit, c.statut]), [[T - MEN.ttc, 'reliee'], [MEN.ttc, 'a-prouver']], x.base); // inventé
 });
 
 test('somme, totaux ou taux qui ne tombent pas juste : facture entière à prouver', () => {

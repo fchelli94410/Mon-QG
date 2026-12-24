@@ -11,11 +11,13 @@ const req = createRequire(import.meta.url);
 export const CONFIG_LIGNES = req('../../config/lignes-conciergerie.json');
 const MOIS = CONFIG_LIGNES.mois, NOM_MOIS = new RegExp(`\\b(${MOIS.join('|')})\\b(?: (\\d{4})\\b)?`, 'g');
 const M = '(\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+,\\d\\d|\\d+,\\d\\d) ?€';
-const RANGEE = new RegExp(`^\\s*(\\S.*?)\\s{2,}\\S.*?\\s{2,}${M}\\s+${M}\\s+(\\d+(?:,\\d+)? ?%|Aucune)\\s+${M}\\s*$`);
+const RANGEE = new RegExp(`^\\s*(\\S.*?)\\s{2,}(\\S.*?)\\s{2,}${M}\\s+${M}\\s+(\\d+(?:,\\d+)? ?%|Aucune)\\s+${M}\\s*$`);
 const mots = (/** @type {any} */ s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const cents = (/** @type {string} */ s) => Number(s.replace(/[^\d]/g, ''));
 const jours = (/** @type {string} */ de, /** @type {string} */ a) => (Date.parse(a) - Date.parse(de)) / 86400000;
 const somme = (/** @type {any[]} */ l, /** @type {string} */ k) => l.reduce((s, x) => s + x[k], 0);
+/** nombre de passages facturés au même prix (au moins deux, unités entières), sinon 0 : un forfait, pas le remboursement d'une dépense avancée */
+const auForfait = (/** @type {string} */ quantite, /** @type {number} */ prix, /** @type {number} */ ht) => { const m = /^(\d+) unités?$/.exec(quantite); return m && Number(m[1]) > 1 && Number(m[1]) * prix === ht ? Number(m[1]) : 0; };
 /** montants imprimés derrière une étiquette, dans tout le texte */
 const totaux = (/** @type {string} */ t, /** @type {string} */ nom) => [...new Set([...t.matchAll(new RegExp(`${nom}\\s+${M}`, 'g'))].map((m) => cents(m[1])))];
 
@@ -52,7 +54,7 @@ export function lireLignes(lecteur, piece) {
     const m = RANGEE.exec(brut);
     if (m) {
       const nom = mots(m[1]); textes.push(nom);
-      avant = { nom, ht: cents(m[3]), taux: m[4] === 'Aucune' ? 0 : Number(m[4].replace(',', '.').replace(/ ?%/, '')), exonere: m[4] === 'Aucune', ttc: cents(m[5]), achat, douteuse: dessus.length > 0, finie: C.services.includes(nom) };
+      avant = { nom, quantite: parseInt(m[2], 10), ht: cents(m[4]), taux: m[5] === 'Aucune' ? 0 : Number(m[5].replace(',', '.').replace(/ ?%/, '')), exonere: m[5] === 'Aucune', ttc: cents(m[6]), passages: auForfait(m[2], cents(m[3]), cents(m[4])), achat, douteuse: dessus.length > 0, finie: C.services.includes(nom) };
       lignes.push(avant); dessus = []; continue;
     }
     if (/[€%]/.test(brut)) { inconnue = 'ligne à montant non reconnue sur la facture'; continue; }
@@ -62,13 +64,15 @@ export function lireLignes(lecteur, piece) {
     if (avant) avant.douteuse = true;
     dessus.push(x);
   }
+  // ligne au forfait : plusieurs passages, autant que la ligne qui l'accompagne quand elle est sur la facture
+  const auxPassages = (/** @type {any} */ x) => { const avec = C.au_forfait[x.nom]; return avec === undefined || (x.passages > 0 && lignes.every((y) => y.nom !== avec || y.quantite === x.quantite)); };
   const ttc = totaux(t, 'Total TTC'), ht = totaux(t, 'Total HT'), tva = totaux(t, 'Total TVA'), total = ttc.length === 1 ? ttc[0] : null;
   const taux = lignes.some((x) => (x.exonere ? x.ttc !== x.ht : !C.taux.includes(x.taux) || Math.abs(x.ht * (1 + x.taux / 100) - x.ttc) > 2));
   const raison = inconnue || (!lignes.length ? 'aucune ligne lue sur la facture' : total === null ? 'total imprimé absent ou en double' : taux ? 'taux de TVA inconnu ou total de ligne qui n\'en suit pas'
     : somme(lignes, 'ttc') !== total ? 'somme des lignes différente du total de la facture' : ht.length !== 1 || tva.length !== 1 || ht[0] + tva[0] !== total ? 'récapitulatif de la facture qui ne tombe pas juste'
       : imprimes.length > 1 || suites.length > 1 ? 'plusieurs mois imprimés sur la facture' : null);
   return { illisible: false, raison, total, mois: imprimes[0] ?? null, titre: suites.length === 1 ? suites[0] : null, textes: [...textes, ...suites], nommes: [...textes, ...suites].flatMap(dates),
-    lignes: lignes.map((x) => ({ libelle: x.nom, ttc: x.ttc, service: C.services.includes(x.nom) && !x.achat && !x.douteuse })) };
+    lignes: lignes.map((x) => ({ libelle: x.nom, ttc: x.ttc, service: C.services.includes(x.nom) && !x.achat && !x.douteuse && auxPassages(x) })) };
 }
 
 /**
