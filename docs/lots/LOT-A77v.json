@@ -1,0 +1,156 @@
+{
+ "lot": "A77v",
+ "objet": "Comparaison d'un journal validé et d'un journal recalculé (étape 77, validation commune, premier morceau ; module pur non branché)",
+ "auteur": "fil Refaire l'appli compta de zéro",
+ "relecteur": "agents a5e70ee471f469e48 (module et test), a9d6a6fff45d54171 (ligne d'inventaire) et a3b6e258d95f9abda (essais), indépendants, lecture seule",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "0c0d73d121511ab5b217b5a5db9fc841435c2924",
+ "relu": "4f7b4333dc76f2d23df745b56f861d76359808e3",
+ "rapport": "docs/lots/LOT-A77v-relecture.md",
+ "rapport_sha256": "29d9000ec4a53bd8ced1e5722edd3aca521a464140a2559692dbb6debd3e12ab",
+ "refus": [],
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json ne change ; le module classe les changements entre deux journaux sans rien écrire ni décider ; la règle comptable de correction après validation (date et journal de l'écriture de correction, gel des numéros, verrou de l'exercice, texte officiel et avis d'expert) est le lot V2.",
+ "changements_methode": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Action 77, validation commune des journaux, premier morceau (ordre du coordinateur du 24/12 à 0 h 59 : « Commence par la validation commune des journaux (valider, geler, écriture de correction), écrite une seule fois pour LMNP, FCI et Chelsy » ; « essaie tous les cas réels de 2025 (journal déjà en base) […] coupe en petits morceaux »). Liste : /mnt/project-files/refaire-zero/preparation/action-77-liste.md, lignes e1 à e5.",
+    "fait": false,
+    "raison": "Les 24 paires réelles (9 Mo) n'ont pas pu passer dans la fonction : accès direct à l'API de la base refusé ; à faire au branchement (V3), où le module lit la base lui-même.",
+    "preuve": "Pas fait en entier : « essaie tous les cas réels de 2025 » demande les 24 paires réelles dans la fonction (preuve_de_fin) ; limite dite par deux relecteurs (MOYEN). Le module n'a tourné que sur une vraie paire Chelsy (montants et textes remplacés par des empreintes) : 61 écritures, 16 identiques, 45 preuve seule, égal à la réplique SQL. Les 24 paires complètes (9 Mo) n'ont pas pu passer dans la fonction : l'accès direct à l'API de la base a été refusé. À la place, en lecture seule : forme des 50 jeux vérifiée en SQL (mêmes clés que la liste fermée du module ; 0 date, journal, source, montant ou compte illisible : aucune erreur attendue) ; réplique SQL du classement sur les 24 paires : Chelsy 1 295 / 114 / 3 / 0 / 9 / 4, FCI 5 769 / 250 / 6 / 0 / 41 / 5 (identiques, preuve, comptable, descriptif, nouvelles, disparues) ; renumérotations seules 18 et 45. Écart avec la référence (Chelsy 1 279 / 130, FCI 5 642 / 377) : 16 et 127 écritures d'une seule paire où seules les clés preuve et lettrage passent d'absentes à null ; la référence avait été mesurée sans la règle « absent = null » de la fiche ; comptable, descriptif, nouvelles et disparues égaux. Reste : faire tourner le module sur les 24 paires au branchement (V3), où il lit la base lui-même."
+   },
+   {
+    "demande": "V1 (ce lot) : un module neuf de fonctions pures, compta/faits/validation.js, commun aux trois entités, qui compare un journal validé et un journal recalculé écriture par écriture (identité = « source ») et classe chaque écriture : identique ; preuve seule (statut, raison, preuve ou lettrage d'une ligne changés : permis après validation) ; descriptif (libellé, pièce, date de pièce, libellé de journal, nom de tiers ou origine changés) ; comptable (journal, date, ou lignes : compte, tiers, débit, crédit, comparées sans tenir compte de leur ordre) ; nouvelle ; disparue. Le numéro (num) n'est jamais comparé. Il rend des listes de sources et des nombres, jamais un montant. Un champ absent vaut null (aux, auxLib, lettrage, preuve, raison, statut, lib, piece, pieceDate, journalLib, origine) ; un objet (preuve) est comparé sans dépendre de l'ordre de ses clés. « Preuve seule » est le seul changement permis après validation ; « descriptif » ne l'est pas (champs du FEC d'un enregistrement définitif, LPF art. A47 A-1) : il est listé à part pour que V2 décide. corrections_requises = nombre de comptables + descriptifs + nouvelles + disparues (tout sauf identique et preuve seule).",
+    "fait": true,
+    "preuve": "compta/faits/validation.js (comparerJournaux, classerEcriture) ; tests/compta-lotA77v.test.js, 19 essais, 19 réussis ; docs/essais/LOT-A77v.json, 22 cas conformes"
+   },
+   {
+    "demande": "Aucune écriture, aucun montant, aucune clé en base ne change : rien n'est branché. La règle comptable (date et journal des corrections, gel du numéro, verrou de l'exercice) est le lot suivant V2, avec son texte officiel et l'avis d'un expert-comptable ; le branchement par entité est V3.",
+    "fait": true,
+    "preuve": "git diff 0c0d73d1..4f7b4333 : deux fichiers neufs non appelés hors du test, une ligne d'inventaire, aucune écriture en base ; tests/compta-lotA77v.test.js"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Même journal recalculé sans changement (cas réel le plus courant : 1 279 Chelsy et 5 642 FCI).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « recalcul sans changement : tout identique »"
+   },
+   {
+    "cas": "Une ligne passe de « à prouver » à « prouvé » avec sa preuve et sa raison retirée (cas réel : 130 Chelsy, 377 FCI).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « preuve, raison et lettrage ajoutés : preuve seule, aucune correction »"
+   },
+   {
+    "cas": "Lettrage ajouté sur une ligne 401 après coup.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « preuve, raison et lettrage ajoutés : preuve seule, aucune correction »"
+   },
+   {
+    "cas": "Montant d'une ligne changé, ou compte de contrepartie changé (cas réel : 3 Chelsy, 6 FCI).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « montant ou compte changé : comptable, champ nommé »"
+   },
+   {
+    "cas": "Date d'écriture changée avec le libellé (cas réel Chelsy : date et libellé changés ensemble).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « date et libellé changés ensemble : comptable, les deux champs nommés »"
+   },
+   {
+    "cas": "Libellé ou référence de pièce seuls changés.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « libellé, pièce, date de pièce, libellé de journal, origine ou nom de tiers seuls : descriptif, compté à corriger »"
+   },
+   {
+    "cas": "Écriture nouvelle (cas réel : 9 Chelsy, 41 FCI) et écriture disparue (4 Chelsy, 5 FCI).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « nouvelle et disparue, jamais appariées par le contenu »"
+   },
+   {
+    "cas": "Ajout d'une écriture datée plus tôt qui renumérote les suivantes (cas réel : 18 Chelsy, 45 FCI renumérotées sans autre changement).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « renumérotation seule : identique »"
+   },
+   {
+    "cas": "Mêmes lignes dans un autre ordre.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « lignes dans un autre ordre : identique ; deux lignes égales puis une seule : comptable »"
+   },
+   {
+    "cas": "Deux lignes identiques (même compte, même montant) dans une écriture, puis une seule.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « lignes dans un autre ordre : identique ; deux lignes égales puis une seule : comptable »"
+   },
+   {
+    "cas": "Changement de journal d'une écriture (ex. OD vers un autre code, cas de A77n à venir).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « changement de journal : comptable »"
+   },
+   {
+    "cas": "Champ inconnu présent dans une écriture ou une ligne (ex. un champ ajouté par un futur lot).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « champ inconnu : erreur, rien de classé »"
+   },
+   {
+    "cas": "Source absente ou en double dans l'un des deux journaux.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « source absente ou en double : erreur »"
+   },
+   {
+    "cas": "Montant non entier ou ligne sans compte.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « pannes : journal absent, illisible, montant manquant jamais lu comme zéro »"
+   },
+   {
+    "cas": "Journal de la LMNP (journalLib, pieceDate, auxLib présents) et journal d'une société (absents) : même fonction.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « journal LMNP contre journal de société (champs facultatifs absents d'un seul côté) : descriptif »"
+   },
+   {
+    "cas": "Champ facultatif absent d'un côté et null de l'autre (jambe banque sans preuve ni lettrage contre jambe rangée avec preuve: null, lettrage: null).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « absent contre null : identique ; clés de preuve dans un autre ordre : identique »"
+   },
+   {
+    "cas": "Objet preuve identique mais clés dans un autre ordre (relu depuis la base).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « absent contre null : identique ; clés de preuve dans un autre ordre : identique »"
+   },
+   {
+    "cas": "Même contenu sous une nouvelle source.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « nouvelle et disparue, jamais appariées par le contenu »"
+   },
+   {
+    "cas": "Même source réattribuée à une autre opération (autre montant, autre date).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « même source réattribuée à une autre opération : comptable »"
+   },
+   {
+    "cas": "Écriture d'à-nouveaux (origine ouverture, une écriture à plusieurs lignes) dont une ligne change.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « à-nouveaux : une ligne changée = comptable »"
+   },
+   {
+    "cas": "Deux lignes de même compte et même montant avec des preuves différentes, réordonnées.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « lignes égales avec preuves différentes, réordonnées : identique »"
+   },
+   {
+    "cas": "Journaux de deux exercices différents (champ an présent des deux côtés et différent ; le contenu rangé des sociétés n'a pas de champ an : l'appelant le passe en paramètre, option an).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77v.test.js, « exercices différents : erreur ; an passé par l'appelant »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA77v.test.js, « pannes : journal absent, illisible, montant manquant jamais lu comme zéro » et « champ inconnu : erreur, rien de classé »",
+   "service_sature": "Sans objet : fonctions pures sur deux journaux passés en paramètre ; aucune lecture réseau ni base.",
+   "donnee_absente": "tests/compta-lotA77v.test.js, « pannes : journal absent, illisible, montant manquant jamais lu comme zéro » (valide-absent, nouveau-absent) et « source absente ou en double : erreur »"
+  },
+  "reste": "V2 : règle comptable de la correction après validation (texte officiel et avis d'expert), dont le sort d'une preuve retirée. V3 : branchement LMNP, FCI, Chelsy avec lecture des 24 paires réelles, nom de tiers des sociétés (journal.auxiliaires), même forme des deux journaux, contrôle de l'exercice par les dates quand le contenu n'a pas de champ an. FAIBLE reportés à V3 : date au bon format mais impossible (mois 13) acceptée ; Number.isSafeInteger au lieu de isInteger ; champs vides quand deux lignes égales échangent leurs preuves ; option null qui plante.",
+  "tests": "TZ=Europe/Paris npm test sur 9c8f5656 : 9 007 tests, 8 751 réussis, 5 échecs : 4 d'environnement connus (polices et image ×3, places-tickets image ×1) et tests/inventaire.test.js (validation.js pas inscrit), corrigé par 4b8dda7f ; après la correction : tests/inventaire.test.js 18/18 et tests/compta-lotA77v.test.js 19/19 ; syntaxe, eslint et tsc sans erreur.",
+  "retour_arriere": "git revert des commits 4b8dda7f et 9c8f5656 (ligne d'inventaire, module et test neufs, non branchés) : rien ne change dans l'appli.",
+  "controle_en_ligne": "Rien à voir en ligne : module non branché, aucune écriture en base ni écran. Contrôle : sur main, compta/faits/validation.js présent et aucun appel depuis api/ ni compta/ (grep comparerJournaux)."
+ }
+}
