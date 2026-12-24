@@ -9,9 +9,11 @@
  "rapport": "docs/lots/LOT-recalcul-base-relecture.md",
  "rapport_sha256": "bbb329fc0136e6b7bf2fe5ca7442d06e396c643a77c6e9d9258ad82f7b9a1aac",
  "refus": [
-  "L'empreinte du code oubliait des modules qui décident d'un chiffre ; quatre cas n'étaient pas prouvés par les essais"
+  {
+   "raison": "L'empreinte du code oubliait des modules qui décident d'un chiffre ; quatre cas n'étaient pas prouvés par les essais"
+  }
  ],
- "regles_comptables": "aucune règle nouvelle : mêmes fonctions de classement, liasse, taxe et journal que le passage complet",
+ "regles_comptables": "aucune : aucune règle ne change, mêmes fonctions de classement, liasse, taxe et journal que le passage complet",
  "fin": {
   "points": [
    {

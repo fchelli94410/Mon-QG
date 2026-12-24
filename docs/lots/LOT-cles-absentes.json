@@ -1,13 +1,13 @@
 {
  "lot": "cles-absentes",
  "auteur": "Claude (fil Contrôler la sécurité des données)",
- "relecteur": "agents indépendants a97bee6e0a4613c37 et aa1700a9d44534f6e",
+ "relecteur": "agents indépendants a97bee6e0a4613c37, aa1700a9d44534f6e et a28c2bba39c95858b",
  "verdict": "pro",
  "graves": 0,
  "base": "0c0d73d121511ab5b217b5a5db9fc841435c2924",
- "relu": "1b5a0a89e1399e43c3cd7c93ef0e8df047095e0b",
+ "relu": "f4c5b72f0b25a7d54ee917b605120df1912be020",
  "rapport": "docs/lots/LOT-cles-absentes-relecture.md",
- "rapport_sha256": "d5ddd1714bec226d0928b3cda3b722b2c75d4c4db65f11676845fc980d9b6400",
+ "rapport_sha256": "d0277f9920c4136cea10f6ad2f9c893ee62b53a6b647b2612ac4c97c5e913f7d",
  "refus": [],
  "fin": {
   "points": [
