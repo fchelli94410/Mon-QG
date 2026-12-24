@@ -1,0 +1,41 @@
+{
+ "lot": "ecrans-lent-1",
+ "code": "16e1cb4a1443408c7cfe8d45d84fff88afe13d34",
+ "cas": [
+  {
+   "cas": "réponses immédiates, comme aujourd’hui",
+   "conforme": true,
+   "resultat": "fichier entier, réponses immédiates : 64 essais joués, 64 réussis, aucun sauté"
+  },
+  {
+   "cas": "réponses en 250 ms puis en 700 ms (machine GitHub chargée)",
+   "conforme": true,
+   "resultat": "fichier entier avec toutes les réponses retardées de 250 ms, puis de 700 ms : 64 réussis sur 64 à chaque fois ; avant le lot, cinq rouges"
+  },
+  {
+   "cas": "lecture muette exprès pendant plus de 20 s",
+   "conforme": true,
+   "resultat": "les essais « serveur muet » d’avant sont gardés tels quels et passent ; ils exigent toujours le bandeau après 20 s"
+  },
+  {
+   "cas": "lecture qui ne finit jamais sans être voulue",
+   "conforme": true,
+   "resultat": "essai permanent : réponse retenue 3 s, attente bornée à 1 s, échec « réponses jamais rendues »"
+  },
+  {
+   "cas": "vrai défaut : une vue quittée compte encore",
+   "conforme": true,
+   "resultat": "panne posée dans une copie (lectures quittées jamais oubliées) : les deux essais « vue quittée » échouent"
+  },
+  {
+   "cas": "fiche préparée en fond, 600 ms après l’affichage, muette",
+   "conforme": true,
+   "resultat": "une demande de fiche muette arrive au serveur, puis aucun bandeau ; panne posée (fiche en fond surveillée) : l’essai échoue sur « préparée en fond »"
+  },
+  {
+   "cas": "page fermée ou rechargée avant la fin d’une réponse, ou avant qu’une réponse muette soit relâchée",
+   "conforme": true,
+   "resultat": "essai permanent : page fermée puis réponse relâchée, compte à zéro ; panne posée (page fermée comptée) : quatre essais échouent"
+  }
+ ]
+}
