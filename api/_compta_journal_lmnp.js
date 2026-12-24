@@ -225,10 +225,12 @@ async function ranger(an, d) {
   const codesPlat = [...codesDe('plateformes', plat), ...codesDe('autre-profil', aut), ...codesDe('gerants', ger), ...codesDe('conciergerie', con)];
   // lot A77g1 : extournes au 1/1 des charges à payer de N-1, tirées des faits du FEC de N-1 déjà lus (une seule lecture)
   /** @type {any} */ let ext;
-  try { ext = M.extournesOuverture({ an, faits: ouv.ouvertures ? ouv.faits : null, ouvertures: ouv.ouvertures, journauxOuverture: JOURNAUX_OUVERTURE }); } catch { ext = null; }
-  if (!ext || !Array.isArray(ext.od) || !Array.isArray(ext.comptes)) ext = { od: [], comptes: [] }; // réponse illisible : aucune extourne, dettes gardées ouvertes
+  const jo = d.journauxOuverture || JOURNAUX_OUVERTURE; // essais : autre liste de journaux d'ouverture
+  try { ext = M.extournesOuverture({ an, faits: ouv.ouvertures ? ouv.faits : null, ouvertures: ouv.ouvertures, journauxOuverture: jo }); } catch { ext = null; }
+  // réponse illisible ou module en panne : aucune extourne, dettes gardées ouvertes, panne dite dans les causes
+  if (!ext || !Array.isArray(ext.od) || !Array.isArray(ext.comptes)) ext = { od: [], comptes: [{ compte: null, aux: null, ouverture: null, extourne: 0, cause: 'extourne-illisible', reglement: null }] };
   const sources = { ...sourcesComparees({ cl, verdicts, choix: tete0.choix, libelles, cfgClassement, cfg, biensConnus }), releves: rl ? rl.cle : null, fec: fec ? fec.jeu : null, fec_precedent: ouv.jeu, banque_sha: sha(lignes), pieces_sha, fin_sha: sha([fin.od, fin.codes, fin.resultat && fin.resultat.extournes]),
-    prets_sig: liasse.jr ? liasse.jr.sig ?? null : null, plateformes: pf.cles, plateformes_sha: sha(plat), autre_profil: ap.cles, autre_profil_sha: sha(aut), gerants: cles_gerants, gerants_sha: sha(ger), conciergerie: cles_conciergerie, conciergerie_sha: sha(con), extournes_sha: sha(ext), config_sha: sha([cfgClassement, cfg, prets.tableaux, biens, biensConnus, CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS, CONFIG_CONCIERGERIE, CONFIG_EXTOURNES, JOURNAUX_OUVERTURE]) };
+    prets_sig: liasse.jr ? liasse.jr.sig ?? null : null, plateformes: pf.cles, plateformes_sha: sha(plat), autre_profil: ap.cles, autre_profil_sha: sha(aut), gerants: cles_gerants, gerants_sha: sha(ger), conciergerie: cles_conciergerie, conciergerie_sha: sha(con), extournes_sha: sha(ext), config_sha: sha([cfgClassement, cfg, prets.tableaux, biens, biensConnus, CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS, CONFIG_CONCIERGERIE, CONFIG_EXTOURNES, jo]) };
   if (arret || !rel) return finir({ erreur: arret }, { erreur: arret }, { ok: false, code: arret });
 
   const j = M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od: fin.od, odPlateformes: [...plat.od, ...aut.od, ...ger.od, ...con.od], odExtournes: ext.od, causesExtournes: ext.comptes.filter((/** @type {any} */ c) => c.cause), biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus, pieces, biensConnus, decisions: lues.ok ? lues.decisions : null, libelles });

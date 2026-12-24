@@ -23,7 +23,8 @@ const CAT = REG.comptes['408'];
 export const CONFIG_EXTOURNES = [CAT, REG.journal_od];
 
 const parTexte = (/** @type {any} */ a, /** @type {any} */ b) => (a < b ? -1 : a > b ? 1 : 0);
-const est408 = (/** @type {string} */ c) => CAT.extourne === true && CAT.sens === 'credit' && CAT.prefixes.some((/** @type {string} */ p) => c.startsWith(p));
+/** compte de la catégorie extournée (préfixes lus dans config/fin-lmnp.json) */
+export const est408 = (/** @type {string} */ c) => CAT.extourne === true && CAT.sens === 'credit' && CAT.prefixes.some((/** @type {string} */ p) => String(c).startsWith(p));
 const cleDe = (/** @type {any} */ l) => `${l.compte}|${l.aux_num || ''}`;
 const position = (/** @type {any} */ k) => { const m = /:o(\d+)(?::|$)/.exec(String(k)); return m ? Number(m[1]) : null; };
 

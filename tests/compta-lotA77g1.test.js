@@ -237,7 +237,22 @@ test('comparaison au FEC N : l\'extourne de l\'appli s\'apparie à celle du cabi
 test('pannes : module qui lève ou répond illisible, FEC N-1 illisible = aucune extourne, dette gardée ouverte', async () => {
   for (const extournesOuverture of [() => { throw new Error('saturé'); }, () => null, () => ({ od: 'x' }), () => ({ od: [], comptes: null })]) {
     const b = await base({ prec: PREC_FNP('622600') }), r = await lancer(b, { modules: { extournesOuverture } }); assert.equal(r.ok, true);
-    const j = await journal(b); assert.deepEqual(j.journal.listes.dettes_ouvertes, ['408100']); assert.deepEqual(j.journal.listes.extournes_ouverture, { ecrites: [], causes: [] });
+    const j = await journal(b); assert.deepEqual(j.journal.listes.dettes_ouvertes, ['408100']); assert.deepEqual(j.journal.listes.extournes_ouverture.ecrites, []); assert.deepEqual(j.journal.listes.extournes_ouverture.causes.map((c) => c.cause), ['extourne-illisible']);
   }
   const c = await base({ prec: PREC_FNP('622600'), nPrec: 99 }), s = await lancer(c); assert.ok(codes(s).includes('fec-precedent-illisible')); assert.deepEqual((await journal(c)).journal.listes.extournes_ouverture.ecrites, []);
+});
+
+test('piège branché (relecture 1, GRAVE) : à-nouveaux refusés par la garde du moteur (déséquilibrés) = aucune extourne, dette 408 gardée ouverte', async () => {
+  const b = await base({ prec: [...PREC_FNP('622600'), F('OD', '9', FIN, '213000', 100)] }), r = await lancer(b), j = await journal(b);
+  assert.ok(j.journal.listes.refusees.some((x) => x.source === `ouverture-${AN}`)); // témoin : la garde du moteur refuse bien les à-nouveaux
+  assert.equal(j.journal.ecritures.filter((x) => String(x.source).startsWith(PREFIXE_EXTOURNE)).length, 0);
+  assert.ok(j.journal.listes.refusees.some((x) => String(x.source).startsWith(PREFIXE_EXTOURNE) && /à-nouveaux non écrits/.test(x.raison)));
+  assert.deepEqual(j.journal.listes.dettes_ouvertes, ['408100']); assert.ok(codes(r).includes('dettes-ou-creances-ouvertes'));
+  assert.equal(j.journal.balance['408100'], undefined);
+});
+
+test('empreinte : la liste des journaux d\'ouverture entre dans config_sha (fiche, cas 2)', async () => {
+  const b = await base({ prec: PREC_FNP('622600') }); await lancer(b); const s1 = (await journal(b)).sources.config_sha;
+  await lancer(b, { journauxOuverture: [...JO, 'ZZ'] }); const s2 = (await journal(b)).sources.config_sha;
+  assert.match(s1, /^[0-9a-f]{64}$/); assert.notEqual(s1, s2);
 });

@@ -15,7 +15,7 @@ import { construireJournal, controlerConfigJournal } from '../faits/journal.js';
 import { partagePrets, SOURCES_PRETS } from './journal-prets.js';
 import { comptePiece, contextePieces, erreursComptesPieces } from './compte-piece.js';
 import { attenteParCause, chargesParStatut, erreursSansJustificatif, jugeDecisions } from './sans-justificatif.js';
-import { PREFIXE_EXTOURNE, REGLEMENT } from './extournes-ouverture.js';
+import { PREFIXE_EXTOURNE, REGLEMENT, est408 } from './extournes-ouverture.js';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const CONFIG = req('../../config/journal-entites.json').lmnp;
@@ -215,7 +215,7 @@ function extournesGardees(liste, { an, ouvertes, ecrits, reserve, refusees }) {
     if (!ok) refusees.push({ source: String(o.source || '?'), raison: ecrits ? 'extourne d\'ouverture mal formée ou en double' : 'à-nouveaux non écrits : extourne d\'ouverture non écrite' });
     return ok;
   });
-  const cle408 = (/** @type {any} */ y) => `${y.compte}|${y.aux || y.auxLib || ''}`, de408 = (/** @type {any} */ o) => o.lignes.filter((/** @type {any} */ y) => /^408/.test(String(y.compte)));
+  const cle408 = (/** @type {any} */ y) => `${y.compte}|${y.aux || y.auxLib || ''}`, de408 = (/** @type {any} */ o) => o.lignes.filter((/** @type {any} */ y) => est408(y.compte));
   // jusqu'à stabilité : une extourne dont un compte 408 ne tombe pas juste au centime n'est pas écrite (jamais une extourne partielle)
   /** @type {Set<string>} */ let soldes = new Set();
   for (;;) {
@@ -257,7 +257,12 @@ function construire(/** @type {any} */ e) {
   for (const o of ouv) { const c = `${o.compte}|${o.aux || o.auxLib || ''}`; soldesAn.set(c, (soldesAn.get(c) || 0) + (o.debit || 0) - (o.credit || 0)); } // par auxiliaire : deux tiers ne se compensent jamais
   for (const o of ouv) if (reserve(o.compte)) refusees.push({ source: `à-nouveau ${o.compte}`, raison: 'compte de passage ou d\'attente dans les à-nouveaux : aucun à-nouveau écrit' });
   // lot A77g1 : extournes d'ouverture (paramètre dédié), gardées seulement si les à-nouveaux sont écrits et l'écriture saine ; elles seules soldent un 408
-  const ext = extournesGardees(e.odExtournes, { an, ouvertes: soldesAn, ecrits: !!ouvertures && !refusees.some((r) => r.source.startsWith('à-nouveau ')), reserve, refusees });
+  // à-nouveaux écrits seulement s'ils passent la garde du moteur (deux lignes au moins, comptes lisibles, centimes entiers, débit = crédit) :
+  // sinon aucune extourne n'est gardée et aucune dette n'est soldée
+  const ouvD = ouv.reduce((t, o) => t + (o.debit || 0), 0), ouvC = ouv.reduce((t, o) => t + (o.credit || 0), 0);
+  const ouvEcrits = !!ouvertures && !refusees.some((r) => r.source.startsWith('à-nouveau ')) && ouv.length >= 2 && Number.isInteger(ouvD) && Number.isInteger(ouvC) && ouvD === ouvC
+    && ouv.every((o) => /^\d{3,}$/.test(String(o.compte)));
+  const ext = extournesGardees(e.odExtournes, { an, ouvertes: soldesAn, ecrits: ouvEcrits, reserve, refusees });
   const dettes = [...new Set([...soldesAn].filter(([c, s]) => estDette(c) && s !== 0 && !ext.soldes.has(c)).map(([c]) => c.split('|')[0]))].sort(parTexte);
   const blocage = !ouvertures ? 'à-nouveaux non fournis : une dette ou créance d\'avant peut être en cause' : dettes.length ? 'dette ou créance des à-nouveaux pas encore soldée' : null;
   // lot A26j-1 : la dette d'un fournisseur (compte 40) ne peut pas porter sur un intérêt lu sur le tableau du prêt et débité au même montant
@@ -365,7 +370,7 @@ function construire(/** @type {any} */ e) {
   return {
     version: VERSION_JOURNAL_LMNP, moteur: fin.version, an, statut: 'brouillon', raisons, ecritures: fin.ecritures, balance: fin.balance, controles: fin.controles,
     controles_banque: { ...chaine, soldes: sb }, prets: restes, sans_justificatif: { ...sans, attente, charges }, empreinte: createHash('sha256').update(canon(fin.ecritures)).digest('hex'),
-    listes: { zeros: tri.zeros.map(cleDe), details_illisibles: zerosFaux, doubles: tri.doubles, illisibles: tri.illisibles, classement_en_trop: enTrop, dettes_ouvertes: dettes, refusees, extournes_ouverture: { ecrites: ext.gardees.map((o) => ({ source: o.source, comptes: [...new Set(o.lignes.filter((/** @type {any} */ y) => /^408/.test(String(y.compte))).map((/** @type {any} */ y) => String(y.compte)))], reglement: REGLEMENT })), causes: Array.isArray(e.causesExtournes) ? e.causesExtournes : [] } },
+    listes: { zeros: tri.zeros.map(cleDe), details_illisibles: zerosFaux, doubles: tri.doubles, illisibles: tri.illisibles, classement_en_trop: enTrop, dettes_ouvertes: dettes, refusees, extournes_ouverture: { ecrites: ext.gardees.map((o) => ({ source: o.source, comptes: [...new Set(o.lignes.filter((/** @type {any} */ y) => est408(y.compte)).map((/** @type {any} */ y) => String(y.compte)))], reglement: REGLEMENT })), causes: Array.isArray(e.causesExtournes) ? e.causesExtournes : [] } },
     compteurs: { imprimees: tri.imprimees, ecritures_banque: lb.ecritures, achats_carte: achats, pieces_reliees: compterPieces(comptage), a_prouver: aProuver, sans_justificatif: choisies, cloture: banqueJuste }
   };
 }
