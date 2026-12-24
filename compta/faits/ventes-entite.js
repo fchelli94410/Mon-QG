@@ -7,6 +7,19 @@
 //   reste dû (TTC − Σ A) égal au centime au montant, et que cette facture n'a qu'une seule ligne B candidate ;
 // - facture contrôlée de l'exercice non soldée par une ligne reliée = liste « reste dû » (créance au 31/12 ou encaissement non relié,
 //   jamais tranché ici) : jamais de perte, d'avoir ni de dépréciation supposés.
+// Lot FCI-72a (fiche docs/lancements/LOT-FCI-72a.json, avis « pro ») : n° imprimé porté par plusieurs factures lues = version payée.
+//   Les lignes qui citent ce n° sont groupées par client imprimé (un seul client des versions en mots entiers, sinon « double ») ;
+//   une version est candidate si le lecteur lui a posé au moins « n° en double » ou « doublon possible » et aucune autre raison
+//   bloquante, si son client est celui du groupe et si elle est datée au plus tard le jour de chaque ligne du groupe ; le groupe est
+//   relié à la seule candidate dont le TTC égale au centime la somme de ses lignes ; zéro ou plusieurs : « double » comme avant.
+//   Le montant vient de la facture lue ; le paiement ne fait que désigner la version.
+
+import { RAISONS_FACTURES } from './facture-emise.js';
+
+/** raisons du lecteur qu'une version payée peut lever (lot FCI-72a) */
+export const RAISONS_VERSION = [RAISONS_FACTURES.double, RAISONS_FACTURES.doublon];
+/** version qu'un paiement peut désigner : au moins une raison de version, aucune autre @param {{ raisons?: string[] }} f */
+export const versionPossible = (f) => Array.isArray(f.raisons) && f.raisons.length > 0 && f.raisons.every((r) => RAISONS_VERSION.includes(r));
 
 export const RAISONS_VENTES = {
   sansNumero: 'vente : encaissement sans n° de facture (aucune facture du client reliée par son n° à ce reste dû)',
@@ -44,7 +57,7 @@ export function numerosImprimes(net) {
 
 /**
  * @param {{ an: number, it: any[], pris: Set<number>, net: (l: string) => string,
- *   ventes: { cle: string, numero: string, date: string | null, client: string | null, ttc: number | null, aProuver: string | null }[] }} e
+ *   ventes: { cle: string, numero: string, date: string | null, client: string | null, ttc: number | null, aProuver: string | null, raisons?: string[] }[] }} e
  * @returns {{ raisons: Map<number, string>, preuves: Map<number, string>, reliees: Set<number>, sansLigne: { cle: string, doc: string, raison: string, restant: number }[] }}
  */
 export function jugerVentes({ an, it, pris, net, ventes }) {
@@ -53,6 +66,7 @@ export function jugerVentes({ an, it, pris, net, ventes }) {
   const v = ventes.map((f) => ({ ...f, mots: mots(f.client || '') }));
   /** @type {Map<string, number[]>} */ const parFacture = new Map();
   /** @type {number[]} */ const sansNumero = [];
+  /** @type {Map<string, number[]>} */ const versions = new Map(); // lot FCI-72a : n° + client → lignes
   // étape A
   for (const [i, x] of it.entries()) {
     if (x.famille !== 12 || !x.annee || pris.has(i)) continue;
@@ -62,12 +76,22 @@ export function jugerVentes({ an, it, pris, net, ventes }) {
     if (nos.length > 1) { raisons.set(i, RAISONS_VENTES.plusieurs); continue; }
     const fs = v.filter((f) => f.numero === nos[0]);
     if (!fs.length) { raisons.set(i, `${RAISONS_VENTES.sansFacture} (n° ${nos[0]})`); continue; }
-    if (fs.length > 1) { raisons.set(i, RAISONS_VENTES.double); continue; }
+    if (fs.length > 1) { // lot FCI-72a : groupe (n°, client imprimé), jugé après toutes les lignes
+      const cl = [...new Set(fs.filter((f) => f.mots && contient(mots(x.libelle), f.mots)).map((f) => f.mots))];
+      if (cl.length !== 1) { raisons.set(i, RAISONS_VENTES.double); continue; }
+      const k = `${nos[0]}\u0000${cl[0]}`; versions.set(k, [...(versions.get(k) || []), i]); continue;
+    }
     const f = fs[0];
     if (f.aProuver) { raisons.set(i, `${RAISONS_VENTES.facture} (${f.aProuver})`); continue; }
     if (!contient(mots(x.libelle), f.mots)) { raisons.set(i, RAISONS_VENTES.client); continue; }
     if (!f.date || f.date > x.date) { raisons.set(i, RAISONS_VENTES.apres); continue; }
     parFacture.set(f.cle, [...(parFacture.get(f.cle) || []), i]);
+  }
+  for (const [k, lignes] of versions) { // lot FCI-72a : version payée d'un n° porté par plusieurs factures
+    const [no, cl] = k.split('\u0000'), somme = lignes.reduce((t, i) => t + it[i].montant, 0);
+    const bons = v.filter((f) => f.numero === no && f.mots === cl && versionPossible(f) && f.date && lignes.every((i) => /** @type {string} */ (f.date) <= it[i].date) && f.ttc === somme);
+    if (bons.length !== 1 || parFacture.has(bons[0].cle)) { for (const i of lignes) raisons.set(i, RAISONS_VENTES.double); continue; }
+    parFacture.set(bons[0].cle, lignes);
   }
   /** @type {Set<number>} */ const reliees = new Set();
   /** @type {Map<string, number>} */ const encaisse = new Map();
