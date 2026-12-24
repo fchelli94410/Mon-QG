@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { journalEntite } from '../compta/faits/journal-entite.js';
 import { annuler, detailGrandLivre, rattacher408, RAISON_AVOIR_AMBIGU, RAISON_AVOIR_ANNULE, RAISON_AVOIR_SEUL, RAISON_NON_RATTACHEE, RAISON_RESTE_408 } from '../compta/faits/rattacher-408.js';
+import { reglementAmbigu } from '../compta/faits/ouverture-journal.js';
 import { empreinteOuverture } from '../compta/preuves/ouverture-lue.js';
 import { VERSION_OUVERTURE_ENTITE } from '../compta/preuves/ouverture-entite.js';
 import { attenduDe, jugerForme } from '../compta/preuves/forme-journaux.js';
@@ -105,7 +106,7 @@ test('détail refusé : fournisseur inconnu, somme différente, débit au 31/12,
 
 test('raison dite : la vraie cause du détail absent', () => {
   const dit = (gl408, l = ouvrir(O('408100', -1500))) => dits(lancer([900, 600], [], { gl408, ouverture: { lignes: l } }), RIEN)[0].raison;
-  assert.match(dit(null), /absent ou incomplet/); assert.match(dit([]), /absent ou incomplet/); assert.match(dit([G(900), G(600, { refus: true })]), /illisible/); assert.match(dit([G(900), G(600, { libelle: 'X' })]), /non reconnu au grand livre/);
+  assert.match(dit(null), /absent ou incomplet/); assert.match(dit([]), /aucune écriture du 408/); assert.match(dit([G(900), G(600, { refus: true })]), /illisible/); assert.match(dit([G(900), G(600, { libelle: 'X' })]), /non reconnu au grand livre/);
   assert.match(dit([G(900)]), /différents du solde/); assert.match(dit([G(900), G(600)], ouvrir(O('408600', -1500))), /autre numéro de compte/); assert.match(dit([G(900), G(600, { debit: null })]), /illisible/);
 });
 
@@ -156,8 +157,29 @@ test('avoir du même montant : facture et avoir pas écrits, la facture refaite 
   // l'avoir d'une facture de l'exercice n'annule pas celle de la clôture d'avant ; sans clôture imprimée, le doute vaut pour les deux
   const C = f('C', '03-02', [500, N]), av = (c) => lancer([900, 600], [f('A', '03-01', [500, N1]), C, f('AV', '03-15', [-500, c])]);
   const n = av(N); assert.deepEqual(S(n), [-900, 600, -1200]); assert.match(dits(n, /^facture AV$/)[0].raison, /avoir citant une clôture/);
+  assert.ok(od(n, 'fac-C')[0].lignes.every((y) => y.statut === 'a-prouver'), 'avoir de N pas écrit : C n\'est plus prouvée');
   const d = av(null); assert.deepEqual(S(d), [-1500, 600, -600]); assert.ok(od(d, 'fac-C')[0].lignes.every((y) => y.statut === 'a-prouver'));
   assert.ok(od(av(N1), 'fac-C')[0].lignes.every((y) => y.statut === 'prouve'), 'clôture d\'avant imprimée : aucun doute sur C');
+});
+
+test('avoir recopiant à l\'inverse une facture mêlée : il l\'annule ; la facture refaite solde la ligne', () => {
+  const A = f('A', '03-01', [500, N1], [500, N]), B = f('B', '04-01', [500, N1], [500, N]);
+  for (const c of [[[-500, N1], [-500, N]], [[-1000, null]], [[-500, N1], [-500, null]]]) {
+    const AV = f('AV', '03-15', ...c); assert.deepEqual(S(lancer([600], [A, AV])), [-600, 0, 0]); assert.deepEqual(S(lancer([600], [A, AV, B])), [0, 600, -1200]);
+  }
+});
+
+test('avoir en attente du même montant qu\'une facture de l\'exercice : elle n\'est plus prouvée ; avoir écrit : elle le reste', () => {
+  const C = f('C', '02-01', [500, N]), AV = f('AV', '05-01', [-500, null]), st = (r) => new Set(od(r, 'fac-C')[0].lignes.map((y) => y.statut));
+  assert.deepEqual(st(lancer([900, 600], [f('A', '03-01', [1000, N1]), C, AV])), new Set(['a-prouver'])); assert.deepEqual(st(lancer([900], [f('A', '03-01', [750, N1]), C, AV])), new Set(['prouve']));
+});
+
+test('avoirs dans tous les ordres ; plus de 10 lignes ; raison de la part de l\'exercice', () => {
+  const x = (id, date, ttc, montant) => ({ id, date, ttc, montant }), F = [x('A', '1', 5, 5), x('B', '2', 5, 5)], V = [x('V', '4', -5, -5), x('U', '3', -5, -5), x('W', '5', -5, -5)];
+  for (const v of [V, [...V].reverse()]) assert.deepEqual(annuler(F, v).avoirs.map((y) => y.id), ['W']);
+  const dix = Array.from({ length: 11 }, () => ({ compte: '401000', aux: 'F', montant: 10 }));
+  assert.equal(reglementAmbigu([], [], '401000', 'F', 105, dix), true); assert.equal(reglementAmbigu([], [], '401000', 'F', 111, dix), false); assert.equal(reglementAmbigu([], [], '401000', 'F', 105, dix.slice(1)), false);
+  const r = lancer([900, 600], [f('A', '03-01', [500, N1], [1000, null])]); assert.ok(od(r, 'fac-A')[0].lignes.every((y) => /prorata/.test(y.raison)));
 });
 
 test('avoir et plusieurs factures du même T.T.C. : même résultat dans tous les ordres ; parts différentes = aucune écrite', () => {

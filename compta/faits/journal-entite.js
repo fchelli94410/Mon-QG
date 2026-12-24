@@ -222,7 +222,7 @@ export function journalEntite(e) {
           lignes: [{ compte: C.fnp.charge, debit: Math.max(reste, 0), credit: Math.max(-reste, 0) }, { compte: C.fnp.fournisseur, aux: C.fnp.aux_factures || null, debit: Math.max(-reste, 0), credit: Math.max(reste, 0), lettrage: f.numero }] }); }; // avoir : sens inversé
         if (ouvert && avoir && fAn === an) { // lot detail-408-ouverture-1 : seul, un avoir diminuerait une charge dont la facture n'est pas écrite
           const autre = f.lignes.some((/** @type {any} */ x) => x.cloture && x.cloture !== `${an - 1}-12-31`);
-          avoirs.push({ fournisseur: C.fnp.aux_factures || null, ttc: f.ttc, date: f.date, id: f.numero, ailleurs: autre, sansCloture: f.lignes.some((/** @type {any} */ x) => !x.cloture), ecrire: (/** @type {boolean} */ manque) => {
+          avoirs.push({ fournisseur: C.fnp.aux_factures || null, ttc: f.ttc, date: f.date, id: f.numero, ailleurs: autre && !citeN1, cite: f.lignes.some((/** @type {any} */ x) => x.cloture), douteux: f.lignes.some((/** @type {any} */ x) => x.cloture !== `${an - 1}-12-31`), ecrire: (/** @type {boolean} */ manque) => {
             if (f.lignes.some((/** @type {any} */ x) => x.cloture)) refuser('avoir citant une clôture'); else if (manque) { pasEcrite(f.numero, RAISON_AVOIR_SEUL); retenir(f.ttc); } else suite(f.ttc, true);
           } });
           continue;
@@ -258,9 +258,11 @@ export function journalEntite(e) {
       const dire = (/** @type {string} */ cle, /** @type {string} */ cas, /** @type {string} */ dit) => statuts.push({ quoi: `408 ${cle}`, statut: 'a-prouver', raison: dit, cas, comptes: comptes408 });
       for (const q of [...new Set([...detail, ...n1, ...avoirs].map((x) => x.fournisseur))].sort()) {
         const du = (/** @type {any[]} */ l) => l.filter((x) => x.fournisseur === q), a = annuler(du(n1), du(avoirs)), cle = `${q}|${an - 1}`;
+        // avoir pas écrit et qui n'imprime pas seulement la clôture d'avant : il peut annuler une facture de l'exercice du même T.T.C.
+        const douter = (/** @type {any} */ x) => { if (x.douteux) for (const y of odFac) if (y.statut === 'prouve' && y.lignes[1].credit === -x.ttc) { y.statut = 'a-prouver'; y.raison = RAISON_AVOIR_ICI; } };
         for (const x of [...a.annules, ...a.ambigus]) {
           pasEcrite(x.id, a.annules.includes(x) ? RAISON_AVOIR_ANNULE : RAISON_AVOIR_AMBIGU); horsJournal.push({ compte: String(C.fnp.fournisseur), aux: q, montant: Math.abs(x.ttc) });
-          if (/** @type {any} */ (x).sansCloture) for (const y of odFac) if (y.statut === 'prouve' && y.lignes[1].credit === -x.ttc) { y.statut = 'a-prouver'; y.raison = RAISON_AVOIR_ICI; }
+          douter(x);
         }
         const sans = bloque || !q; // fournisseur pas réglé : rien n'est rattaché, rien n'est écrit
         const s = sans ? { parts: [], pasEcrites: a.factures.map((x) => x.id), restes: [] } : rattacher408(du(detail), a.factures);
@@ -274,7 +276,8 @@ export function journalEntite(e) {
           dire(cle, p.solde ? '2' : '2-sans-408', p.solde ? raison : `charge non provisionnée ; ${raison}`);
         }
         for (const x of s.restes) { dire(cle, '4', RAISON_RESTE_408); attendues.push({ compte: String(C.fnp.fournisseur), aux: q, montant: x.montant }); }
-        for (const x of a.avoirs) x.ecrire(manqueLu || s.pasEcrites.length + a.annules.length + a.ambigus.length > 0 || (parProgramme && e.fac.a_prouver.length > 0));
+        const attend = manqueLu || s.pasEcrites.length + a.annules.length + a.ambigus.length > 0 || (parProgramme && e.fac.a_prouver.length > 0);
+        for (const x of a.avoirs) { if (attend || x.cite) douter(x); x.ecrire(attend); }
       }
     }
     od.push(...odFac);

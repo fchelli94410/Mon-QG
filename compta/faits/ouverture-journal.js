@@ -63,6 +63,9 @@ export function affectationSurOuverture(r, pv) {
   return { od: r.od.map((x) => ({ ...x, ...non, lignes: x.lignes.map((/** @type {any} */ y) => ({ ...y, ...non })) })), statut: { ...r.statut, ...non } };
 }
 
+/** une facture peut couvrir plusieurs lignes du 408 ; au-delà de 10 lignes, leur total suffit au doute @param {{ montant: number }[]} l @param {number} montant */
+const plusieurs = (l, montant) => (l.length > 10 ? l.reduce((s, x) => s + x.montant, 0) >= montant : groupe(l, montant, 1) !== null);
+
 /**
  * Un paiement (compte, tiers, montant) peut-il régler une autre dette que la facture écrite ? Oui si une facture connue mais non écrite a
  * ce montant, ou si l'ouverture reprise du cabinet garde une dette d'au moins ce montant (une ligne sans tiers vaut pour tous).
@@ -73,5 +76,5 @@ export function affectationSurOuverture(r, pv) {
 export function reglementAmbigu(lignes, horsJournal, compte, aux, montant, attendues = []) {
   const tiers = (/** @type {any} */ x) => x.compte === compte && (!x.aux || !aux || x.aux === aux);
   return horsJournal.some((f) => tiers(f) && f.montant === montant) || lignes.some((l) => tiers(l) && l.credit >= montant) || attendues.some((r) => tiers(r) && r.montant >= montant)
-    || groupe(attendues.filter(tiers).slice(0, 10), montant, 1) !== null; // une facture peut couvrir plusieurs lignes
+    || plusieurs(attendues.filter(tiers), montant);
 }

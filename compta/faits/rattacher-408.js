@@ -7,7 +7,7 @@ export const RAISON_NON_RATTACHEE = 'le montant ne correspond à aucune ligne du
 export const RAISON_AVOIR_ANNULE = 'facture annulée par un avoir du même montant : ni l\'une ni l\'autre n\'est écrite';
 export const RAISON_AVOIR_SEUL = 'avoir pas écrit tant qu\'une facture de la clôture d\'avant ne l\'est pas : seul, il diminuerait la charge à tort';
 export const RAISON_AVOIR_AMBIGU = 'un avoir du même montant peut annuler l\'une ou l\'autre de plusieurs factures différentes : aucune n\'est écrite';
-export const RAISON_AVOIR_ICI = 'un avoir du même montant, sans clôture imprimée, peut annuler cette facture plutôt que celle de l\'exercice d\'avant';
+export const RAISON_AVOIR_ICI = 'un avoir du même montant, pas écrit, peut annuler cette facture';
 export const RAISON_PARTAGE = 'part de l\'exercice calculée au prorata, ou prestation peut-être déjà au 408 d\'ouverture';
 export const RAISON_RESTE_408 = 'facture à venir ou provision à reprendre';
 const MAX = 10; // au-delà, la recherche des sommes serait trop longue : seules les égalités simples servent
@@ -64,7 +64,7 @@ export function rattacher408(lignes, factures) {
 
 /**
  * Avoirs d'un fournisseur : chacun annule une facture du même T.T.C. qui cite la clôture d'avant, la plus ancienne ; plusieurs factures de ce
- * T.T.C. dont la part d'avant diffère : aucune n'est choisie. Un avoir qui imprime une autre clôture (« ailleurs ») est rendu, comme les autres.
+ * T.T.C. dont la part d'avant diffère : aucune n'est choisie. Un avoir qui n'imprime que d'autres clôtures (« ailleurs ») est rendu, comme les autres.
  * @template {{ ttc: number, date: string, id: string, montant?: number, ailleurs?: boolean }} T @param {T[]} factures ttc > 0 @param {T[]} avoirs ttc < 0
  */
 export function annuler(factures, avoirs) {
@@ -102,7 +102,8 @@ export function detailGrandLivre(ecritures, { compte, reprise, an, fournisseurDe
 export function causeSansDetail(ecritures, detail, unSeul) {
   if (!unSeul) return 'autre numéro de compte ou plusieurs comptes 408';
   if (ecritures === undefined) return 'fournisseur non reconnu ou autre numéro de compte';
-  if (!ecritures || !ecritures.length) return 'grand livre cité par l\'ouverture absent ou incomplet en base';
+  if (ecritures && !ecritures.length) return 'aucune écriture du 408 au grand livre cité par l\'ouverture';
+  if (!ecritures) return 'grand livre cité par l\'ouverture absent ou incomplet en base';
   if (!detail) return 'écriture du 408 illisible, au débit le 31/12 ou sous un autre compte au grand livre';
   if (detail.some((x) => !x.fournisseur)) return 'fournisseur non reconnu au grand livre';
   return 'plusieurs tiers à l\'ouverture, ou crédits du 31/12 au grand livre différents du solde';
