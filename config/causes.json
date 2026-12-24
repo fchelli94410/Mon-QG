@@ -1,0 +1,81 @@
+{
+  "_source": "Lot A77cg (étape 77, g4, 24/12/2026) : liste fermée et commune des causes d'un signal « à prouver » des journaux. bloque : vrai = la validation attend. Une ligne ne bloque pas seulement si toutes ses causes sont non bloquantes ; liste vide ou code hors liste = bloque.",
+  "codes": {
+    "piece-seule": {
+      "sens": "compte et montant sûrs, paiement vu en banque, seul le papier manque",
+      "bloque": false
+    },
+    "accepte-sans-piece": {
+      "sens": "dépense comptée sans papier par décision écrite du propriétaire",
+      "bloque": false
+    },
+    "paiement-non-trouve": {
+      "sens": "papier lu, paiement non trouvé ou non unique en banque",
+      "bloque": true
+    },
+    "montant-incertain": {
+      "sens": "montant non lu, lu par OCR seul, ou différent entre deux sources",
+      "bloque": true
+    },
+    "nature-non-lue": {
+      "sens": "on ne sait pas ce que c'est",
+      "bloque": true
+    },
+    "compte-a-confirmer": {
+      "sens": "nature lue, compte choisi par défaut ou par réglage non confirmé",
+      "bloque": true
+    },
+    "charge-ou-immobilisation": {
+      "sens": "travaux, meuble ou dépense au-dessus du plafond",
+      "bloque": true
+    },
+    "detail-a-sortir": {
+      "sens": "un total mélange plusieurs natures",
+      "bloque": true
+    },
+    "periode-a-prouver": {
+      "sens": "exercice douteux, période non lue ou séjour à cheval",
+      "bloque": true
+    },
+    "double-possible": {
+      "sens": "déjà payé, déjà en dette ou déjà écrit ailleurs, pas exclu",
+      "bloque": true
+    },
+    "remboursement-possible": {
+      "sens": "avoir, crédit du même montant ou somme reprise ensuite",
+      "bloque": true
+    },
+    "bien-non-lu": {
+      "sens": "appartement inconnu ou contradictoire",
+      "bloque": true
+    },
+    "part-privee": {
+      "sens": "part privée à retirer",
+      "bloque": true
+    },
+    "autre-regime": {
+      "sens": "lot ou part hors location meublée",
+      "bloque": true
+    },
+    "ouverture-non-soldee": {
+      "sens": "dette ou créance de l'an dernier encore ouverte",
+      "bloque": true
+    },
+    "reprise-cabinet": {
+      "sens": "valeur prise du cabinet, sans nos pièces",
+      "bloque": true
+    },
+    "date-ou-duree-sans-source": {
+      "sens": "mise en service ou durée d'amortissement non prouvée",
+      "bloque": true
+    },
+    "controle-non-fait": {
+      "sens": "donnée absente, périmée ou illisible : le contrôle n'a pas tourné",
+      "bloque": true
+    },
+    "cause-inconnue": {
+      "sens": "raison sans code prévu",
+      "bloque": true
+    }
+  }
+}

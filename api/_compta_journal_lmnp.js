@@ -33,7 +33,7 @@ import { dotationsManquantes } from '../compta/preuves/fec-causes.js';
 import { comparerFec, VERSION_FEC_COMPTES } from '../compta/preuves/fec-comptes.js';
 import { CONFIG_PLATEFORMES, JEUX_PLATEFORMES, VERSION_PLATEFORMES, ecrituresPlateformes, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
 import { avecSommesDues, soldesDifferents } from '../compta/preuves/somme-due-plateformes.js';
-import { CONFIG_GERANTS, JEUX_LUS_GERANTS, VERSION_JOURNAL_GERANTS, ecrituresGerants } from '../compta/preuves/journal-gerants.js';
+import { CONFIG_GERANTS, JEUX_LUS_GERANTS, VERSION_JOURNAL_GERANTS, ecrituresGerants, empreintesGerants } from '../compta/preuves/journal-gerants.js';
 import { CONFIG_CONCIERGERIE, JEUX_CONCIERGERIE, VERSION_CONCIERGERIE, ecrituresConciergerie, empreintesConciergerie, piecesConciergerie } from '../compta/preuves/journal-conciergerie.js';
 import { CONFIG_AUTRE_PROFIL, VERSION_AUTRE_PROFIL, ecrituresAutreProfil, exportsAutresProfils, jeuxAutreProfil } from '../compta/preuves/journal-autre-profil.js';
 import { CONFIG_TVA_COMMISSIONS, VERSION_TVA_COMMISSIONS, ecrituresTvaCommissions, jeuxTvaCommissions, nomDeFacture, nomsFactures, tvaInattendue } from '../compta/preuves/journal-tva-commissions.js';
@@ -225,12 +225,14 @@ async function ranger(an, d) {
   const debits = clesDebits(jeu, verdicts), reliees = piecesReliees(jeu, verdicts), aLire = new Set([...utiles, ...(debits || [])]), aussi = jc.some(Boolean); // pièces de la conciergerie (lot A77L) : celles des documents de ses jeux, à son nom, ou reliées
   // détail imprimé des factures de la conciergerie (lot A26j-5) : texte gardé, par clé exacte ; vide = détail non lu
   const empreintes = empreintesConciergerie(jc), textesDe = async (/** @type {string[]} */ shas) => { const m = shas.length ? await lireGroupe(depot, shas.map((x) => CLE_TEXTE + x)) : new Map(); return Object.fromEntries(shas.map((x) => [x, m.get(CLE_TEXTE + x) ?? null])); };
+  // texte gardé des comptes rendus des gérants (lot A77cg) : page et ligne de chaque pièce
+  const deGerants = empreintesGerants(jg);
   // avis de taxe foncière prouvés par la liasse (lot foncier-prouve-1) : leur texte gardé, tous les avis rangés de l'année et le jugement des immeubles
   const finL = liasse.fr.ok && liasse.l && liasse.l.fin_lmnp ? liasse.l.fin_lmnp : null, fonciers = new Set(avisFonciers(finL && finL.impots));
   const lirePieces = async () => {
     const toutes = aLire.size || aussi ? await piecesDeLAnnee(avecFaits, an) : [], lues = toutes.filter((/** @type {any} */ p) => aLire.has(String(p.cle))), deJeu = aussi ? new Set([...piecesConciergerie(toutes, jc), ...toutes.filter((/** @type {any} */ p) => utiles.has(String(p.cle)) || (reliees || []).includes(String(p.cle)))]) : new Set();
     const deTaxe = [...new Set(lues.filter((/** @type {any} */ p) => fonciers.has(String(p.cle)) && p.empreinte_fichier).map((/** @type {any} */ p) => String(p.empreinte_fichier)))].sort();
-    return { textes: await textesDe(empreintes), textes_avis: await textesDe(deTaxe), avis: avisRanges(toutes), conciergerie: [...deJeu].map(pieceUtile), pieces: lues.filter((/** @type {any} */ p) => utiles.has(String(p.cle))).map(pieceUtile), debits: debits && debits.flatMap((cle) => { const ps = lues.filter((/** @type {any} */ p) => String(p.cle) === cle); return ps.length ? ps.map((/** @type {any} */ p) => ({ cle, vendeur: p.vendeur || p.nom || null })) : [{ cle, vendeur: null }]; }) };
+    return { textes: await textesDe(empreintes), textes_avis: await textesDe(deTaxe), textes_gerants: await textesDe(deGerants), avis: avisRanges(toutes), conciergerie: [...deJeu].map(pieceUtile), pieces: lues.filter((/** @type {any} */ p) => utiles.has(String(p.cle))).map(pieceUtile), debits: debits && debits.flatMap((cle) => { const ps = lues.filter((/** @type {any} */ p) => String(p.cle) === cle); return ps.length ? ps.map((/** @type {any} */ p) => ({ cle, vendeur: p.vendeur || p.nom || null })) : [{ cle, vendeur: null }]; }) };
   };
   const relues = await lirePieces(), { pieces } = relues, pieces_sha = sha(relues);
   const fin = finAnnee(liasse, an, biens, M.ecrituresFinAnnee, { pieces, biensConnus, comptesPieces: cfg.comptes_pieces, piecesReliees: reliees }), prets = pretsPourLiasse(an, liasse.jr);
@@ -241,7 +243,7 @@ async function ranger(an, d) {
     od: fin.od, classement: jeu && jeu.lignes, banque: lignes, piecesDebits: relues.debits, ouvertures: ouv.ouvertures, ecritsAilleurs: aut.ecrits,
     airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, taxeTva: pf.jeux['taxe-tva'], versementsBooking: ap.pieces });
   // comptes rendus des gérants (lot A77j)
-  const cles_gerants = jg.map((j) => (j ? j.cle : null)), ger = M.ecrituresGerants({ an, comptes: cfg.intermediaires || {}, exploitant: cfg.exploitant, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_LUS_GERANTS.map((id, i) => [id, jg[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, lignesAvecPiece: lignesAvecPiece(jeu, verdicts), ouvertures: ouv.ouvertures });
+  const cles_gerants = jg.map((j) => (j ? j.cle : null)), ger = M.ecrituresGerants({ an, comptes: cfg.intermediaires || {}, exploitant: cfg.exploitant, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_LUS_GERANTS.map((id, i) => [id, jg[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, lignesAvecPiece: lignesAvecPiece(jeu, verdicts), ouvertures: ouv.ouvertures, textes: relues.textes_gerants });
   // factures mensuelles de la conciergerie (lot A77L)
   const cles_conciergerie = jc.map((j) => (j ? j.cle : null)), con = M.ecrituresConciergerie({ an, comptes: cfg.intermediaires || {}, comptesPieces: cfg.comptes_pieces, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_CONCIERGERIE.map((id, i) => [id, jc[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, pieces: relues.conciergerie, piecesReliees: reliees, ouvertures: ouv.ouvertures, textes: relues.textes });
   // TVA due sur les commissions des plateformes étrangères (lot tva-commissions-1)
