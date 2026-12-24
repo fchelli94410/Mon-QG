@@ -11,6 +11,7 @@
 import { FIN_LMNP_BRUT } from '../../api/_brut.js';
 import { memeBien } from '../../api/_meme_bien.js';
 import { partCentimes, refusPart } from './quote-part.js';
+import { pieceVerifiee, pieceLueOcr } from './piece-verifiee.js';
 
 const CFG = FIN_LMNP_BRUT.impots_taxes; // parts posées par le jeu privé (lot 72i) ; sans jeu, arrêt à la lecture d'une part
 export const VERSION_IMPOTS = CFG.version;
@@ -76,13 +77,13 @@ export function impotsTaxes({ an, pieces, liens, lignes, fec, journauxOuverture 
     if (!deLAn(p.date)) { if (ls.length) refus('autre-exercice'); continue; } // avis d'une autre année sans débit ici : hors de l'exercice
     if (p.montant < 0) { refus('degrevement'); continue; }
     if (conflits.has(p.cle)) { refus('numero-en-conflit'); continue; }
-    if (p.montant_verifie !== true && p.montant_ocr !== true) { refus('avis-non-verifie'); continue; }
+    if (!pieceVerifiee(p) && !pieceLueOcr(p)) { refus('avis-non-verifie'); continue; }
     if (!ls.length) { refus('sans-debit'); continue; }
     if (ls.some((l) => (porte.get(l.id) || 0) > 1)) { refus('debit-partage'); continue; }
     if (nat.length !== 1 || !nat[0]) { refus('nature-inconnue'); continue; }
     if (nat[0] === 'habitation') { refus('occupant-a-etablir'); continue; }
     if (ls.some((l) => l.montant >= 0) || -somme(ls) !== p.montant) { refus('montant-different', { debite: -somme(ls) }); continue; }
-    const preuve = p.montant_verifie === true ? 'texte' : 'ocr';
+    const preuve = pieceVerifiee(p) ? 'texte' : 'ocr';
     if (nat[0] === 'cfe') { prouvees.push({ ...ligne, montant: p.montant, preuve }); continue; }
     if (!b) { refus('bien-non-identifie'); continue; }
     const cle = Object.keys(cfg.biens_a_part).find((k) => memeBien(k, b.id));

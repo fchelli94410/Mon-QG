@@ -1,0 +1,88 @@
+{
+ "lot": "sejour-compte-bien-1",
+ "objet": "Ranger le séjour à recevoir au 31/12 au compte de son logement, sans effet sur le résultat",
+ "auteur": "fil Mettre la référence compta dans le dépôt",
+ "relecteur": "agent a115d3f79010f06c1 (pro), indépendant, lecture seule",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "regles_comptables": "aucune : le lot applique au séjour à recevoir les comptes déjà choisis pour les autres séjours (lmnp-loyers-bruts-commissions) ; aucun montant ne change",
+ "base": "fa4276dd0cb40e4ea31514d21317fce402d743b2",
+ "relu": "a2568788415867cda6ec3d86b9b42dbe9fff7a1f",
+ "rapport": "docs/lots/LOT-sejour-compte-bien-1-relecture.md",
+ "rapport_sha256": "5d6424e7553d6b2a15cd836b1766fbded6a44c4007327c9dbd6f7bcfcb7795bf",
+ "fin": {
+  "points": [
+   {
+    "demande": "Écart n° 5 des comptes sans cause (coordinateur, 24/12/2026) : le séjour à recevoir au 31/12 est écrit sur les comptes généraux de loyer et de commission ; le ranger au compte de loyer de son logement et au compte des commissions de plateforme, comme les autres séjours. Aucun effet sur le résultat.",
+    "fait": true,
+    "preuve": "compta/preuves/journal-fin-annee.js › rangement ; tests/sejour-compte-bien.test.js ; vrai séjour, hors dépôt : compte du logement et compte des commissions, mêmes montants"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Séjour de fin décembre versé en janvier, bien connu avec un seul compte de loyer.",
+    "fait": true,
+    "preuve": "tests/sejour-compte-bien.test.js, réussi le 24/12 : compte de loyer du bien, compte des commissions, montants et statut inchangés ; même résultat sur le vrai séjour, hors dépôt (statut « à prouver » du module d'origine gardé)"
+   },
+   {
+    "cas": "Deux séjours de deux biens différents.",
+    "fait": true,
+    "preuve": "tests/sejour-compte-bien.test.js, réussi le 24/12 : deux biens, chacun son compte"
+   },
+   {
+    "cas": "Séjour sans commission.",
+    "fait": true,
+    "preuve": "tests/sejour-compte-bien.test.js, réussi le 24/12 : deux lignes seulement"
+   },
+   {
+    "cas": "Bien absent du séjour, inconnu, sans compte de loyer ou avec deux comptes possibles ; liste des biens non fournie.",
+    "fait": true,
+    "preuve": "tests/sejour-compte-bien.test.js, réussi le 24/12 : neuf variantes de bien ou de liste : compte général gardé, « à prouver » avec la raison"
+   },
+   {
+    "cas": "Séjour introuvable ou en double dans la liste du module, ou numéro qui n'est que le début d'un autre.",
+    "fait": true,
+    "preuve": "tests/sejour-compte-bien.test.js, réussi le 24/12 : neuf listes : introuvable, double, numéro voisin, autre plateforme, illisible ; rien de deviné"
+   },
+   {
+    "cas": "Extourne du 1er janvier suivant.",
+    "fait": true,
+    "preuve": "tests/sejour-compte-bien.test.js, réussi le 24/12 : extourne en sens inverse sur les mêmes comptes"
+   },
+   {
+    "cas": "Exercice suivant : séjour fini avant le 31/12 et versé en janvier.",
+    "fait": true,
+    "preuve": "tests/sejour-compte-bien.test.js, réussi le 24/12 : même essai : seule l'extourne listée est vérifiée, le passage de l'an suivant reste hors du lot"
+   },
+   {
+    "cas": "Écriture du module d'origine sur un compte hors liste, sens inversé ou déséquilibrée.",
+    "fait": true,
+    "preuve": "tests/sejour-compte-bien.test.js, réussi le 24/12 : quatre écritures fausses écartées ; vu vert avant et après le code, comportement gardé"
+   },
+   {
+    "cas": "Intérêts courus (1648) dans le même passage.",
+    "fait": true,
+    "preuve": "tests/sejour-compte-bien.test.js, réussi le 24/12 : intérêts courus écrits, comptes inchangés, avec des biens illisibles"
+   },
+   {
+    "cas": "Bien écrit autrement (« bienun », « Bien Un »).",
+    "fait": true,
+    "preuve": "tests/sejour-compte-bien.test.js, réussi le 24/12 : « Bien-Un » reconnu pour « bienun »"
+   },
+   {
+    "cas": "Journal déjà rangé avec l'ancienne version.",
+    "fait": true,
+    "preuve": "tests/sejour-compte-bien.test.js, réussi le 24/12 : version journal-fin-annee-6, comprise dans les versions du journal rangé"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/sejour-compte-bien.test.js : Liste des séjours ou des biens illisible : compte général gardé, « à prouver », jamais une exception.",
+   "service_sature": "tests/sejour-compte-bien.test.js : Sans objet : fonction pure, aucune lecture ni service.",
+   "donnee_absente": "tests/sejour-compte-bien.test.js : Biens connus absents, bien absent ou séjour absent : compte général et raison écrite. Les dotations, intérêts et dettes du même passage restent écrits."
+  },
+  "tests": "suite complète le 24/12/2026 sur a2568788415867cda6ec3d86b9b42dbe9fff7a1f : 9811 réussis, 1 échec sans lien (tests/arret-compta.test.js, course sur machine chargée, corrigée par le lot arret-compta-essai-1), relancé seul trois fois : 0 échec ; types sans erreur, eslint un avertissement",
+  "retour_arriere": "git revert ; le journal est refait au passage suivant",
+  "controle_en_ligne": "à voir après le prochain passage du journal LMNP 2025 : l'écriture du séjour sur le compte de son logement"
+ }
+}
