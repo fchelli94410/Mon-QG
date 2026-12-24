@@ -49,6 +49,22 @@ test('suite qui porte une écriture datée, ou un montant sans date, sans nouvea
   }
 });
 
+test('compte de trois pages : écritures sur la deuxième, troisième vide ; ou compte réimprimé puis suite vide : refusé, jamais en silence', () => {
+  for (const ouvre of [compte('512001', true), compte('512001')]) {
+    const g = lire(...X, PAGE, ouvre, ecr([100, null, 3100]), PAGE, compte('512001', true), classe([9000, 1000, 8000]));
+    assert.deepEqual(vus(g), [['512001', 5000, 2000, 3000]]);
+    assert.deepEqual(raisons(g), ABSENT('512001'));
+  }
+  assert.deepEqual(raisons(lire(...X, PAGE, compte('512001'), PAGE, compte('512001', true), classe([9000, 1000, 8000]))), ABSENT('512001'));
+  assert.deepEqual(raisons(lire(...X, PAGE, compte('512001', true), PAGE, compte('512001', true), classe([9000, 1000, 8000]))), [], 'deux suites vides : total déjà compté');
+});
+
+test('suite avec une ligne datée sans montant : refusée ; « ( Suite ) » lu comme « (Suite) » ; deux totaux de classe : un seul refus', () => {
+  assert.deepEqual(raisons(lire(...X, PAGE, compte('512001', true), '05/01/2025 X1          BR    Operation inventee', classe([9000, 1000, 8000]))), ABSENT('512001'));
+  assert.deepEqual(raisons(lire(...X, PAGE, 'Compte 512001                  BANQUE INVENTEE ( Suite )', classe([9000, 1000, 8000]))), []);
+  assert.deepEqual(raisons(lire(...X.slice(0, 3), classe([9000, 1000, 8000]), classe([100, null, 100]), ...Y)), ABSENT('512001'));
+});
+
 test('total du compte déjà refusé en bas de page, puis suite et total de classe : un seul refus, celui du total', () => {
   const g = lire(...X.slice(0, 3), total([5000, 2000, 1]), PAGE, compte('512001', true), classe([9000, 1000, 8000]));
   assert.deepEqual(vus(g), []);

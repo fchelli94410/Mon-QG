@@ -51,7 +51,7 @@ export function lireGrandLivre(texte) {
   for (const l of lignes) {
     i++;
     const c = /^\s*Compte\s+([0-9A-Z]{2,12})\b\s*(.*)$/.exec(l), classe = /^\s+Total\s+Classe\b/i.test(l);
-    if (c) { courant = { compte: c[1], lib: c[2].trim() }; suiteVide = c[1] === dernier && /\(Suite\)\s*$/i.test(l); }
+    if (c) { suiteVide = (!courant || suiteVide) && c[1] === dernier && /\(\s*Suite\s*\)\s*$/i.test(l); courant = { compte: c[1], lib: c[2].trim() }; }
     else if (classe) {
       if (courant && !suiteVide) refus.push({ position: pos, raison: `total du compte ${courant.compte} absent avant le total de classe` });
       courant = null;
