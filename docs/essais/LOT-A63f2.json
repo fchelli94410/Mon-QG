@@ -1,0 +1,51 @@
+{
+ "lot": "A63f2",
+ "code": "4a6f92949c7cebf4cadfac2c6dc299f37007a19c",
+ "cas": [
+  {
+   "cas": "Ventes restées seules toutes dans un même mois, ligne du cabinet datée après le délai du mois",
+   "conforme": true,
+   "resultat": "Conforme : aucune cause : le groupe de l'année ne remplace pas le mois. Essai : tests/compta-lotA63f2.test.js, test « ventes seules d'un seul mois, ligne du cabinet après le délai : aucune cause ; dans le délai, le mois explique ». Vraie base du 24/12 à 6 h 32 : comparaison identique avant et après (14 causes, mêmes compteurs)."
+  },
+  {
+   "cas": "Mois incomplet : une vente du mois déjà rapprochée ailleurs, l'autre reste seule et son net tombe sur une ligne du cabinet",
+   "conforme": true,
+   "resultat": "Conforme : aucune cause. Essai : tests/compta-lotA63f2.test.js, test « mois incomplet, une vente déjà rapprochée : aucune cause pour l'autre ». Vraie base du 24/12 à 6 h 32 : comparaison identique avant et après (14 causes, mêmes compteurs)."
+  },
+  {
+   "cas": "Encaissements égaux sans commission, tous dans un même mois incomplet ou hors délai, leur somme sur une ligne du cabinet",
+   "conforme": true,
+   "resultat": "Conforme : aucune cause par le groupe « même montant ». Essai : tests/compta-lotA63f2.test.js, test « encaissements égaux d'un seul mois, incomplet ou hors délai : aucune cause ; mois entier dans le délai : gardée ». Vraie base du 24/12 à 6 h 32 : comparaison identique avant et après (14 causes, mêmes compteurs)."
+  },
+  {
+   "cas": "Écriture de l'appli avec une vente 706, un autre produit (708) et une commission commune",
+   "conforme": true,
+   "resultat": "Conforme : aucune cause : on ne sait pas à quoi va la commission. Essai : tests/compta-lotA63f2.test.js, test « vente et autre produit avec une commission commune : aucune cause ; sans commission : gardée ». Vraie base du 24/12 à 6 h 32 : comparaison identique avant et après (14 causes, mêmes compteurs)."
+  },
+  {
+   "cas": "Écriture de l'appli avec une vente 706 et un autre produit (708), sans commission",
+   "conforme": true,
+   "resultat": "Conforme : cause gardée : rien à répartir. Essai : tests/compta-lotA63f2.test.js, test « vente et autre produit avec une commission commune : aucune cause ; sans commission : gardée ». Vraie base du 24/12 à 6 h 32 : comparaison identique avant et après (14 causes, mêmes compteurs)."
+  },
+  {
+   "cas": "Mois entier avec deux ventes du même montant et une troisième : une ligne du cabinet pour les deux ventes égales, une autre pour le mois entier",
+   "conforme": true,
+   "resultat": "Conforme : aucune cause, comme avant : le groupe refusé compte encore pour voir que deux groupes se partagent des lignes. Essai : tests/compta-lotA63f2.test.js, test « deux ventes égales et une troisième dans le mois, deux lignes du cabinet possibles : aucune cause, comme avant ». Vraie base du 24/12 à 6 h 32 : comparaison identique avant et après (14 causes, mêmes compteurs)."
+  },
+  {
+   "cas": "Conciergerie annuelle : ventes seules sur plusieurs mois, une ligne du cabinet",
+   "conforme": true,
+   "resultat": "Conforme : cause gardée, inchangée. Essai : tests/compta-lotA63f2.test.js, test « plusieurs mois : la ligne annuelle et les loyers égaux de l'année restent expliqués ». Vraie base du 24/12 à 6 h 32 : comparaison identique avant et après (14 causes, mêmes compteurs)."
+  },
+  {
+   "cas": "Loyers de deux bureaux, douze encaissements égaux chacun",
+   "conforme": true,
+   "resultat": "Conforme : deux causes gardées, inchangées. Essai : tests/compta-lotA63f2.test.js, test « plusieurs mois : la ligne annuelle et les loyers égaux de l'année restent expliqués ». Vraie base du 24/12 à 6 h 32 : comparaison identique avant et après (14 causes, mêmes compteurs)."
+  },
+  {
+   "cas": "Loyer et complément du même mois, mois entier et dans le délai",
+   "conforme": true,
+   "resultat": "Conforme : cause du mois gardée, inchangée, même quand le groupe refusé de l'année ou du même montant est identique. Essai : tests/compta-lotA63f2.test.js, test « encaissements égaux d'un seul mois, incomplet ou hors délai : aucune cause ; mois entier dans le délai : gardée ». Vraie base du 24/12 à 6 h 32 : comparaison identique avant et après (14 causes, mêmes compteurs)."
+  }
+ ]
+}
