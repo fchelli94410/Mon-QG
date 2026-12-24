@@ -243,6 +243,13 @@ test('le vrai départ : jour plein = rouge et aucun appel ensuite ; 2e page lue 
   for (const muet of ['runs', 'artifacts']) { gh.muet = muet; const x = await debut({ GITHUB_EVENT_NAME: 'schedule' }); assert.equal(x.code, 1); assert.match(x.dit, /total déjà pris illisible/); assert.ok(!existsSync(accord)); }
 });
 
+test('étape « Compter ce passage », son vrai script : contenu chiffré, nom au bon compte, code rouge gardé ; sans accord, rien', async () => {
+  const script = /run: \|\n([\s\S]*?)\n {4}- name: Envoyer/.exec(lire('.github/actions/compte-compta/action.yml'))?.[1] || '', compter = async () => { const T2 = mkdtempSync(path.join(D, 'r-')); const x = await new Promise((ok) => { const c = spawn('bash', ['-eo', 'pipefail', '-c', script], { cwd: RACINE, env: { PATH: process.env.PATH, RUNNER_TEMP: T2, GARDE_COMPTA: accord, GITHUB_OUTPUT: sortie, GITHUB_EVENT_NAME: 'schedule' } }); c.on('close', ok); }); return { code: x, fichiers: existsSync(path.join(T2, 'compte')) ? readdirSync(path.join(T2, 'compte')).sort() : [] }; };
+  assert.deepEqual(await compter(), { code: 0, fichiers: [] }); assert.equal(nom(), '');
+  await debut(); appli.mo = 30; await robot(BOUCLE);
+  assert.deepEqual(await compter(), { code: 1, fichiers: ['LISEZ-MOI.txt', 'compte.cle.enc', 'compte.tgz.enc'] }); assert.equal(nom(), 'transfert-compta-30000000-main-1');
+});
+
 test('passage de nuit sans rien prendre : compté quand même, sa place est rendue aux lancements à la main', async () => {
   await debut({ GITHUB_EVENT_NAME: 'schedule' }); assert.equal((await fin()).code, 0); assert.equal(nom(), 'transfert-compta-0-nuit-1');
   rmSync(accord); rmSync(sortie); await debut(); await fin(); assert.equal(nom(), '');
@@ -264,9 +271,11 @@ test('les quatre robots : garde-fou avant l’année et avant tout appel, compte
   for (const w of ROBOTS) {
     const y = flux(w), d = y.indexOf('garde-fou.mjs debut-compta'), premier = y.search(/run: node compta\//);
     assert.ok(d > 0 && premier > d, w); assert.match(y, / {4}env:\n(?: {6}.*\n)* {6}GARDE_COMPTA: /, w); assert.match(y, /\n {2}actions: read/);
-    assert.match(y, /if: always\(\)\n {8}run: node scripts\/garde-fou\.mjs fin-compta\n {6}- uses: actions\/upload-artifact@v4\n {8}if: always\(\) && steps\.compte\.outputs\.nom != ''/, w);
+assert.match(y, /\n {8}if: always\(\)\n {8}uses: \.\/\.github\/actions\/compte-compta\n$/, w); assert.ok(y.indexOf('actions/checkout@') < d);
     assert.ok(alerte.includes(`'${/^name: (.+)$/m.exec(y)?.[1]}'`), w);
   }
+  const a = lire('.github/actions/compte-compta/action.yml');
+  assert.match(a, /if: always\(\) && steps\.compte\.outputs\.nom != ''\n {6}uses: actions\/upload-artifact@v4/); assert.doesNotMatch(a, /path: .*GARDE_COMPTA/);
   for (const d of ['compta/preuves', 'compta/archive']) for (const f of readdirSync(path.join(RACINE, d)).filter((x) => /\.m?js$/.test(x) && x !== 'charger.mjs')) assert.doesNotMatch(lire(`${d}/${f}`), /\/api\/compta\?|_adresse\.js/, f);
   assert.match(lire('compta/preuves/classement.mjs'), /garderAussiALArret\(surPlace\)/); assert.match(lire('compta/preuves/charger.mjs'), /garderAussiALArret\(memoire\)/);
 });

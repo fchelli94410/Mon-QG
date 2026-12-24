@@ -125,13 +125,5 @@ jobs:
         run: node compta/preuves/annees.mjs --limite --date="$DATE"
       # les octets du passage, dans le nom d'une pièce jointe (nombres seulement) ; lus par le garde-fou des passages suivants
       - name: Compter ce passage
-        id: compte
         if: always()
-        run: node scripts/garde-fou.mjs fin-compta
-      - uses: actions/upload-artifact@v4
-        if: always() && steps.compte.outputs.nom != ''
-        with:
-          name: ${{ steps.compte.outputs.nom }}
-          path: ${{ env.GARDE_COMPTA }}
-          if-no-files-found: error
-          retention-days: 35
+        uses: ./.github/actions/compte-compta

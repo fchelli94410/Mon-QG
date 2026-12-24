@@ -967,6 +967,7 @@
 | `scripts/lire-base.mjs` | Lecture de la base par le robot de sauvegarde, par le relais Supabase : reprise bornée, masquage de api/_garde.js avant toute écriture, octets mesurés |
 | `scripts/copie-nouveau.mjs` | Sauvegarde de nuit : `qg_etat` refaite avec l'état chiffré de la veille et les seules lignes changées ; au moindre doute, lecture entière |
 | `scripts/garde-fou.mjs` | Garde-fou avant les limites gratuites : la sauvegarde ne part pas si elle doit dépasser son plafond Supabase du jour ou du cycle ; octets de chaque passage dans le nom d'une pièce jointe GitHub ; lot arret-compta-2 : place accordée à chaque passage des quatre robots compta |
+| `.github/actions/compte-compta/action.yml` | Lot arret-compta-2 (24/12) : octets d'un passage compta dans le nom d'une pièce jointe, contenu chiffré |
 | `compta/preuves/plafond.js` | Lot arret-compta-2 (24/12) : un robot compta s'arrête avant de dépasser la place de son passage (hébergement ou base) ; attend ses appels en vol, garde sa mémoire sur place, finit rouge |
 | `tests/arret-compta.test.js` | Lot arret-compta-2 (24/12) : preuve de l'arrêt, vrai robot et vraie fonction de l'appli contre un faux GitHub ; cas de docs/lancements/LOT-arret-compta-2.json |
 | `config/transfert.json` | Limites gratuites lues (adresse, date) et plafonds des robots, en Mo |
