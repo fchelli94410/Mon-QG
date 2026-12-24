@@ -107,6 +107,13 @@ for (const nom of ['intermediaires', 'classement']) test(`robot ${nom} en entier
     const r = robot(nom, AN + 1, { ...BASE, ...rep });
     assert.match(r.dit, /ÉCART FEC|error::FEC en faits/); assert.doesNotMatch(r.dit, /pas de cabinet cette année/); assert.equal(r.code, 1);
   }
+  if (nom === 'intermediaires') {
+    assert.match(hors.dit, /ÉCART \S+ : aucune pièce \S+ rangée/, 'source sans pièce : écart gardé');
+    // deuxième année sans cabinet : FEC de l'année d'avant absent = avertissement ; trouvé = écart
+    const deux = (/** @type {any} */ avant) => robot(nom, AN + 2, { ...BASE, [`fecfaits:${AN + 2}`]: ABSENT, [`fecfaits:${AN + 1}`]: avant }).dit;
+    assert.match(deux(ABSENT), new RegExp(`warning::FEC ${AN + 1} absent`)); assert.doesNotMatch(deux(ABSENT), /error::FEC/);
+    assert.match(deux({ ok: false, sans_cabinet: true, erreur: 'FEC trouvé pour une année sans cabinet' }), new RegExp(`error::FEC ${AN + 1} en faits`));
+  }
   const avec = robot(nom, AN, BASE); assert.doesNotMatch(avec.dit, /cabinet/); assert.equal(avec.code, 1);
   if (nom === 'classement') { assert.match(avec.dit, new RegExp(`ÉCART FEC ${AN} absent`)); assert.doesNotMatch(avec.dit, /APPEL fecfaits/); }
 });
