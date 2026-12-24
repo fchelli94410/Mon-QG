@@ -1,0 +1,76 @@
+{
+  "lot": "prets-differes-2",
+  "code": "4e2656ea1270a927009eb57ed73ad1bcab59cbf4",
+  "cas": [
+    {
+      "cas": "Deux prêts CA d'un même bien en pause six mois en 2025 : lignes ECHEANCE DIFFEREE, taux imprimé sur la ligne ; tableau titré « depuis son origine », en-têtes « Frais de gestion 0,0000 % » et « Frais réalisation différés 0 EUR ». Le premier tableau commence par une ligne ECHEANCE (restant = montant imprimé en tête, aucun capital), le second par une ligne REALISATION.",
+      "conforme": true,
+      "resultat": "Vrais tableaux lus en base (lecture seule) : les 12 différés de 2025 des deux prêts tombent exactement sur la formule (restant d'avant hors différés × taux / 1200, demi vers le haut) ; origine : un tableau par REALISATION, l'autre par une 1re ECHEANCE sans capital au restant égal au montant imprimé ; en-têtes de frais nuls. Test inventé « CA : origine par réalisation… » et « journal : doute levé… » verts, montants identiques."
+    },
+    {
+      "cas": "Prêt CA d'un autre bien : tableau commencé par deux lignes REALISATION (restant = montant imprimé), une échéance différée en 2025 puis l'échéance suivante (ECHEANCE, sans différé nouveau) qui la rembourse.",
+      "conforme": true,
+      "resultat": "Vrai tableau : 1re ligne REALISATION puis une 2e (restant = montant imprimé) ; différé de juillet 2025 égal à la formule ; l'échéance d'août rembourse ce différé et laisse au mois des intérêts égaux à la formule ; la pause de 2020 du même tableau, avec sa ligne de report et remboursement, tombe aussi juste et revient à zéro. Test inventé vert."
+    },
+    {
+      "cas": "Prêt LCL : deux échéances à zéro, différés hors restant dû qui montent, colonne frais à 0,00 sur toutes les lignes, taux lu une seule fois sous l'étiquette « Taux d'intérêt : » ; hausse = restant de la ligne d'avant × taux / 1200 ; puis rattrapage qui remet le stock à zéro.",
+      "conforme": true,
+      "resultat": "Vrai tableau : étiquette « Taux d'intérêt : » seule, deux hausses de 2025 égales à la formule sur le restant d'avant, rattrapage d'août dont les intérêts du mois égalent la formule ; une pause de 2020 hors arrondi (la banque tronque) garde le doute jusqu'au retour à zéro imprimé en décembre 2020. Test inventé « LCL : taux de la liste fermée… » vert."
+    },
+    {
+      "cas": "Prêt LCL réédité en cours d'année (taux sous « TAUX DEBITEUR EN COURS : », lignes « MENSUELLE x % » du tableau des périodes égales à ce taux) : différés prouvés, mais attestation d'intérêts de la banque contraire aux tableaux.",
+      "conforme": true,
+      "resultat": "Vrai tableau : « TAUX DEBITEUR EN COURS : » et périodes « MENSUELLE » toutes au même taux ; deux hausses de 2025 égales à la formule, remboursement de septembre juste. La raison d'attestation reste (code inchangé, attestationContraire). À voir en ligne après le passage du journal."
+    },
+    {
+      "cas": "Piège origine : tableau CA dont la première ligne n'est ni une REALISATION (restant = montant réalisé) ni une ECHEANCE au restant égal au montant imprimé en tête sans capital, ou sans le titre « depuis son origine » (tableau réédité, stock né sur un tableau précédent).",
+      "conforme": true,
+      "resultat": "Tests inventés : montant imprimé différent du restant de la 1re ligne, titre absent, montant imprimé deux fois : aucune date prouvée (hausses et baisses)."
+    },
+    {
+      "cas": "Piège formule : ligne différée dont le montant ne tombe pas exactement sur la formule (frais ajoutés, taux changé, demi-centime), taux illisible, ligne sans restant précédent, ou déblocage (REALISATION, DBL) entre deux différés.",
+      "conforme": true,
+      "resultat": "Tests inventés : différé à 1 centime de la formule en 2030 : doute sur la baisse de 2031, levé après retour à zéro ; déblocage pendant des différés dus : doute jusqu'au retour à zéro."
+    },
+    {
+      "cas": "Piège : ligne CA ECHEANCE qui diffère une partie de ses intérêts (différé nouveau non nul) et rembourse en même temps, y compris à net nul.",
+      "conforme": true,
+      "resultat": "Test inventé : détail exposé (différé nouveau et remboursement) ; différé nouveau juste prouvé, faux gardé en doute."
+    },
+    {
+      "cas": "Piège taux : tableau CA sans les deux en-têtes de frais ou avec un frais non nul ; tableau LCL avec deux taux différents, aucun taux sous une étiquette de la liste fermée (« Taux d'intérêt : », « TAUX DEBITEUR EN COURS : »), ligne « MENSUELLE x % » différente, ou seulement TAEG, TEG ou taux de retard.",
+      "conforme": true,
+      "resultat": "Tests inventés : frais de gestion ou de réalisation non nuls, deux taux LCL différents, période MENSUELLE différente, TAEG seul, aucune étiquette : aucune date prouvée."
+    },
+    {
+      "cas": "Piège : tableau LCL avec frais non nuls sur une échéance.",
+      "conforme": true,
+      "resultat": "Code de refus inchangé (journal-prets.js, « frais dans l'échéance ») ; une ligne LCL à frais non nuls n'est jamais prouvée (differesProuves). Tests de prêts existants verts."
+    },
+    {
+      "cas": "Piège : première échéance de l'exercice qui porte aussi un différé (deux raisons) ; écritures echeance-differee reconstruites (non débitées, ou hors restant dû).",
+      "conforme": true,
+      "resultat": "La seule condition changée est « x.varie && !x.sansFrais » : la raison de première échéance et les écritures echeance-differee (lignes 183 et 209) gardent leur source ; 265 tests de prêts verts, dont les tests figés des prêts déjà partagés."
+    },
+    {
+      "cas": "Piège origine LCL et années : tableau LCL sans DBL initial ni ligne antérieure imprimant des différés à 0, ou tableau réédité / successif ; hausse non prouvée une année d'avant puis baisse dans l'exercice.",
+      "conforme": true,
+      "resultat": "Test inventé : LCL sans DBL ni zéro imprimé avant (1re ligne avec différés) : doute ; la preuve parcourt tout le tableau depuis l'origine (test 2030 puis 2031) ; jamais le 0 par défaut du journal."
+    },
+    {
+      "cas": "Panne : reponse_illisible — Tableau illisible ou ligne non reconnue : lireEcheances refuse déjà le tableau entier ; aucune écriture, rien de levé.",
+      "conforme": true,
+      "resultat": "Tableau illisible ou donnée absente : aucune date prouvée, doute gardé (test « autres lecteurs, tableau illisible »)."
+    },
+    {
+      "cas": "Panne : service_sature — sans objet : fonctions pures, aucun appel réseau ; le passage du robot garde ses propres reprises.",
+      "conforme": true,
+      "resultat": "Tableau illisible ou donnée absente : aucune date prouvée, doute gardé (test « autres lecteurs, tableau illisible »)."
+    },
+    {
+      "cas": "Panne : donnee_absente — Taux, restant précédent, titre d'origine, en-tête de frais ou colonne absents : le doute reste (jamais levé par défaut). Hors périmètre, dit : le même doute sur les intérêts courus de fin d'année n'est pas traité ici. Arrondi commun aux lecteurs ca et lcl : taux à 6 décimales, calcul en entiers, demi-centime vers le haut. Les 17 lignes sont un attendu : une ligne qui ne tombe pas juste garde le doute, la règle n'est jamais ajustée pour la faire passer.",
+      "conforme": true,
+      "resultat": "Tableau illisible ou donnée absente : aucune date prouvée, doute gardé (test « autres lecteurs, tableau illisible »)."
+    }
+  ]
+}
