@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { dotationsJours, VERSION_DOTATIONS } from '../compta/preuves/dotations-jours.js';
 import { ecrituresFinAnnee } from '../compta/preuves/journal-fin-annee.js';
+// lot A77-b11 : tous les comptes 21 du plan ouverts à l'à-nouveau (les dotations de ces essais ont leur immobilisation au journal)
+const IMM = (() => { const P = createRequire(import.meta.url)('../config/plan-comptable-lmnp.json'); const cs = Object.values(P.immobilisations).filter((c) => c && typeof c === 'object').flatMap((c) => Object.values(c)).filter((x) => x && x.compte).map((x) => String(x.compte)); return { achatsEcrits: new Map(), ouvertures: new Set(cs), ouverturesLues: true }; })();
 
 const req = createRequire(import.meta.url);
 const CFG = req('../config/fin-lmnp.json').dotations;
@@ -41,7 +43,7 @@ test('A51n-1b : à côté d’un bien sans déclaration, celui-ci reste égal au
 });
 
 test('A51n-1c : aucune écriture proposée au journal de fin d’année pour la ligne sans dotation, écartée avec sa raison', () => {
-  const j = ecrituresFinAnnee({ an: AN, dotations: d([MES({})]), biensQuotePart: [], acquisitionsLues: true });
+  const j = ecrituresFinAnnee({ an: AN, dotations: d([MES({})]), biensQuotePart: [], acquisitionsLues: true, immobilisations: IMM });
   assert.ok(!j.erreur, j.erreur);
   assert.ok(!j.od.some((/** @type {any} */ o) => o.source === `dotation-${AN}-U1`), 'aucune écriture');
   const e = j.ecartees.find((/** @type {any} */ x) => x.source === `dotation-${AN}-U1`);

@@ -12,7 +12,7 @@
 import { genererFEC } from '../../api/_fec.js';
 import { controleConformiteFEC } from '../../api/_fec_conformite.js';
 
-export const VERSION_FORME_FEC = 'forme-fec-4';
+export const VERSION_FORME_FEC = 'forme-fec-5';
 const PROUVES = new Set(['prouve', 'reliee']);
 const NATURES = new Set(['interne', 'echeancier']);
 /** vraie date AAAA-MM-JJ du calendrier @param {any} d */
@@ -94,10 +94,13 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
   let lignes = 0;
   /** @type {Set<string>} */ const numeros = new Set();
   /** @type {Map<string, { n: number, date: string, d: number, c: number }>} */ const suites = new Map();
-  /** @type {Map<string, number>} */ const lettres = new Map();
+  /** @type {Map<string, { s: number, n: number, nonNul: boolean }>} */ const lettres = new Map();
   let hors = false; // une écriture qui n'est pas un à-nouveau est déjà passée
   const completes = ecritures.map((x) => {
     const ls = Array.isArray(x.lignes) ? x.lignes : [], jr = String(x.journal || '');
+    // lot FCI-71d : écriture que genererFEC écrira (mêmes conditions que api/_fec.js : date lisible de l'exercice, débit = crédit entiers)
+    const sd = ls.reduce((t, /** @type {any} */ y) => t + ((y && y.debit) || 0), 0), sc = ls.reduce((t, /** @type {any} */ y) => t + ((y && y.credit) || 0), 0);
+    const ecrite = /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || '')) && Number(String(x.date).slice(0, 4)) === Number(an) && Number.isInteger(sd) && Number.isInteger(sc) && sd === sc;
     lignes += ls.length;
     if (ls.length < 2) plus(erreurs, 'ecriture-sans-lignes');
     if (!String(x.piece || '').trim()) plus(erreurs, 'reference-de-piece-absente', ls.length);
@@ -151,16 +154,19 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
       else if (y.aux && !auxLib) plus(erreurs, 'tiers-sans-nom');
       else if (nt.gl) plus(dits, 'tiers-gl-n');
       if (!y.aux && /^4[01]1/.test(c)) plus(alertes, 'compte-de-tiers-sans-tiers');
+      // lot FCI-71d : le journal rangé n'a pas de date de lettrage ; le brouillard n'écrit aucun code (jamais de DateLet déduite) : chaque
+      // code retiré d'une ligne écrite = alerte ; groupe compte|tiers|code non soldé (somme non nulle, une seule ligne ou tout à zéro) = alerte
       if (y.lettrage) {
-        plus(erreurs, 'lettrage-sans-date'); // le journal rangé n'a pas de date de lettrage
-        const k = `${c}|${y.aux || ''}|${y.lettrage}`; lettres.set(k, (lettres.get(k) || 0) + (y.debit || 0) - (y.credit || 0));
+        if (ecrite && /^\d{3,}$/.test(c)) plus(alertes, 'lettrage-retire-sans-date');
+        const k = `${c}|${y.aux || ''}|${y.lettrage}`, g = lettres.get(k) || { s: 0, n: 0, nonNul: false };
+        g.s += (y.debit || 0) - (y.credit || 0); g.n++; if (y.debit || y.credit) g.nonNul = true; lettres.set(k, g);
       }
       if (!PROUVES.has(y.statut)) plus(dits, 'lignes-a-prouver');
-      return { ...y, compteLib, auxLib };
+      return { ...y, compteLib, auxLib, lettrage: '' };
     }) };
   });
   for (const t of suites.values()) if (t.d !== t.c) plus(erreurs, 'journal-desequilibre');
-  for (const s of lettres.values()) if (s !== 0) plus(erreurs, 'lettrage-desequilibre');
+  for (const g of lettres.values()) if (g.s !== 0 || g.n < 2 || !g.nonNul) plus(alertes, 'lettrage-non-solde');
   // sans FEC d'avant, on ne sait pas s'il y avait des soldes à reprendre : dit comme une erreur, jamais « sans objet »
   if (!ecritures.some((x) => x.origine === 'ouverture')) {
     if (!fecAvant.length) plus(erreurs, 'a-nouveaux-non-verifiables');
@@ -174,7 +180,7 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
   // contrôles communs : seulement leur nom et leur nombre (leurs détails portent comptes et montants)
   // champs vides, lettrage et numérotation : chaque cause est déjà comptée une par une plus haut ; le contrôle commun ne compte à part
   // que s'il voit une faute sans qu'aucune de ces causes n'ait été vue ici
-  const dejaDits = { obligatoires: ['reference-de-piece-absente', 'libelle-ecriture-absent', 'compte-illisible', 'journal-sans-libelle', 'date-piece-non-rangee', 'libelle-a-verifier', 'libelle-ambigu', 'compte-sans-libelle', 'tiers-sans-nom', 'tiers-ambigu'], lettrage: ['lettrage-sans-date'], numerotation: ['numero-rupture', 'numero-illisible', 'date-qui-recule', 'numero-en-double'] };
+  const dejaDits = { obligatoires: ['reference-de-piece-absente', 'libelle-ecriture-absent', 'compte-illisible', 'journal-sans-libelle', 'date-piece-non-rangee', 'libelle-a-verifier', 'libelle-ambigu', 'compte-sans-libelle', 'tiers-sans-nom', 'tiers-ambigu'], numerotation: ['numero-rupture', 'numero-illisible', 'date-qui-recule', 'numero-en-double'] };
   for (const k of c.controles) if (!k.ok && !(/** @type {any} */ (dejaDits)[k.id] || []).some((/** @type {string} */ x) => erreurs[x])) plus(erreurs, `fec-${k.id}`, k.nombre);
   return { statut: Object.keys(erreurs).length ? 'forme-en-erreur' : 'forme-brouillard', transmissible: false, ordre_validation: 'non-verifiable', ecritures: ecritures.length, lignes, erreurs, alertes, dits };
 }
