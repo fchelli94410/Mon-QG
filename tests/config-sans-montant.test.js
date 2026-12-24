@@ -62,7 +62,7 @@ const PERMIS = {
   },
   'journal-entites.json': {
     'entites.FCI.od._a_prouver': [VERSION, 1.2],
-    'lmnp.comptes_pieces._source': [LOI, 500], 'lmnp.comptes_pieces.plafond_consommable': [LOI, 50000],
+    'lmnp.comptes_pieces._source': [LOI, 500], 'lmnp.comptes_pieces.plafond_consommable': [LOI, 50000], 'lmnp.sans_justificatif.remboursement_marchand.delai_jours': [JOURS, 180],
   },
   'lecteurs.json': {
     _source: [FORMAT, 12.5, 45000], 'liasse-entite': [VERSION, 3],
