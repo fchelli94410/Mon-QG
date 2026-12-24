@@ -1,0 +1,31 @@
+{
+ "lot": "A26j-12",
+ "code": "16b5b5355025b64fa7d74a4844b21a6cf3188edf",
+ "cas": [
+  {
+   "cas": "Facture reliée au montant vérifié sur le texte",
+   "conforme": true,
+   "resultat": "Conforme : charge écrite, « à prouver », comme avant. Essai : tests/compta-lotA26j11.test.js, test « facture douteuse : OCR, autre exercice, autre bien, à vérifier, montant différent, devis, plafond, avoir, devise, date trop loin, en double : listée, raison inchangée »"
+  },
+  {
+   "cas": "Facture au montant lu par OCR seulement (montant_verifie faux, montant_ocr vrai)",
+   "conforme": true,
+   "resultat": "Conforme : rien écrit, ligne listée, comme avant. Essai : tests/compta-lotA26j11.test.js, test « facture douteuse : OCR, autre exercice, autre bien, à vérifier, montant différent, devis, plafond, avoir, devise, date trop loin, en double : listée, raison inchangée »"
+  },
+  {
+   "cas": "Facture au montant ni vérifié ni lu par OCR, ou champ absent",
+   "conforme": true,
+   "resultat": "Conforme : rien écrit, ligne listée, comme avant. Essai : tests/compta-lotA26j11.test.js, test « facture douteuse : OCR, autre exercice, autre bien, à vérifier, montant différent, devis, plafond, avoir, devise, date trop loin, en double : listée, raison inchangée »"
+  },
+  {
+   "cas": "Pièce vérifiée qui porterait aussi montant_ocr (aucun programme ne l'écrit)",
+   "conforme": true,
+   "resultat": "Conforme : même réponse que partout : vérifiée ; la règle unique décide, plus une règle à part. Essai : tests/compta-lotA26j11.test.js, test « facture douteuse : OCR, autre exercice, autre bien, à vérifier, montant différent, devis, plafond, avoir, devise, date trop loin, en double : listée, raison inchangée »"
+  },
+  {
+   "cas": "Montant confirmé par l'utilisateur (montant_ocr vrai, ocr_par « utilisateur »), pas vérifié sur le texte",
+   "conforme": true,
+   "resultat": "Conforme : rien écrit, ligne listée, comme avant. Essai : tests/compta-lotA26j11.test.js, test « facture douteuse : OCR, autre exercice, autre bien, à vérifier, montant différent, devis, plafond, avoir, devise, date trop loin, en double : listée, raison inchangée »"
+  }
+ ]
+}
