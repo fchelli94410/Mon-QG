@@ -1,0 +1,101 @@
+{
+ "lot": "FCI-71j",
+ "objet": "FEC brouillard : pièces à relier nommées pour chaque date de pièce non lue ; inventaire interne",
+ "auteur": "Claude, fil « Vérifier FCI 2025 »",
+ "relecteur": "agent indépendant a2eab12951a87c7ec (complément : a25a79578958ba2b1 puis a60f99ae5069ac2a9 ; avis avant code : a6697959288095422)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "7984f2c52e33231c84f53eed1c5c3aa6c1eb6402",
+ "relu": "0cf5161922643b69e1f1dd2f347f0ee9fbc36121",
+ "rapport": "docs/lots/LOT-FCI-71j-relecture.md",
+ "rapport_sha256": "d808cc53a974055e5811015d7696daea79e68ed2c96222412e8db03ad68998ef",
+ "refus": [],
+ "regles_comptables": "aucune : date de pièce et mention de la pièce à relier dans le FEC brouillard seulement ; l'écriture d'inventaire reste au 31/12, aucun montant ni compte changé",
+ "changements_methode": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Ordre du coordinateur, 24/12 5 h 44 UTC, mot pour mot : « Ensuite, les dates de pièce restantes : 37 pour FCI et 30 pour Chelsy. Pour chacune, soit la date est lue sur un papier déjà en base, soit l'appli dit quel papier manque. »",
+    "fait": false,
+    "raison": "Chaque ligne restante a maintenant sa date lue, sa nature interne, ou ce qui manque nommé. Sauf la banque reprise : le papier est nommé (relevé du compte couvrant le jour), mais la recherche par programme du relevé rangé n'est pas faite. Janvier (2 jours, 4 lignes) : relevé rangé, non relié. Février à avril (3 jours, 7 lignes) : absents selon la liste de config, non recherchés par programme. À faire dans un lot suivant.",
+    "preuve": "docs/essais/LOT-FCI-71j.json"
+   },
+   {
+    "demande": "Suite du lot FCI-71i (dates lues ou internes, en recette 7984f2c5) : ce lot fait dire à l'appli, pour chaque écriture restante, quel papier manque ou ce qui manque à sa lecture (1er avis du lot 71i, agent a0a8d0869c1a322a5 : trois cas distincts, détail par écriture, champ ajouté à la liste fermée du jeu).",
+    "fait": true,
+    "preuve": "Suite du lot 71i faite : trois cas devenus deux (releve-non-relie, lecture-ia) plus l'inventaire interne ; détail par écriture (pieces_a_relier) ; champ dans la liste fermée du jeu, de journal.js et de validation.js"
+   },
+   {
+    "demande": "1er avis avant code (agent a2a047e15824984f0, « non », 5 MOYEN) pris dans cette fiche : codes ajoutés à dejaDits ; détail sans compte, source ni tiers ; inventaire = pièce interne datée de la clôture ; validation.js dans le lot ; banque reprise : papier nommé, recherche du document rangé reportée (fait: false partiel).",
+    "fait": true,
+    "preuve": "Les 5 MOYEN du 1er avis sont pris dans la fiche et dans le code : dejaDits, détail sans compte ni tiers ni source, inventaire interne, validation.js, banque reprise en fait false partiel. Voir docs/lots/LOT-FCI-71j-relecture.md"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "FCI, banque reprise du grand livre du cabinet (banque-cabinet-<date>, 5 jours, 11 lignes ; compte bancaire fermé, non suivi par l'appli ; relevé de janvier rangé comme document, février à avril absents).",
+    "fait": false,
+    "raison": "papier nommé, recherche du relevé rangé non faite (voir points)",
+    "preuve": "Base réelle lue (jeux journal-fci et journal-chelsy 2025) + chemin du code : FCI banque-cabinet 5 jours, 11 lignes → pieceManque releve-non-relie, papier « relevé du compte de banque du journal <code> couvrant le <date> : ligne non reliée à un relevé lu (compte non suivi) », sans numéro de compte ni montant ; liste de la forme = pieces_a_relier ; tests/fci-b3-348.test.js 71j-4. Recherche par programme du relevé rangé non faite (fiche de fin : fait false partiel)"
+   },
+   {
+    "cas": "FCI, écritures d'inventaire de l'appli (inv-…, journal OD, 2 écritures, 12 lignes) : ICNE (arrêté imprimé contrôlé au 31/12 en amont, non porté par l'écriture) et intérêts des conventions (rapport rangé).",
+    "fait": true,
+    "preuve": "Base réelle lue (jeux journal-fci et journal-chelsy 2025) + chemin du code : FCI inv- 2 écritures, 12 lignes, journal OD → natures_pieces « interne » de l'entrée FCI ; dit date-piece-interne ; AC ou titres- ou Chelsy : non ; tests/compta-fec-forme.test.js 71j-3"
+   },
+   {
+    "cas": "Chelsy, don (don-<id>, 1 écriture, 2 lignes) : reçu = fiche remplie par IA, statut à prouver.",
+    "fait": true,
+    "preuve": "Base réelle lue (jeux journal-fci et journal-chelsy 2025) + chemin du code : Chelsy don, 2 lignes, fiche IA → pieceManque lecture-ia « reçu fiscal du don (fiche remplie par IA, non relue par programme) » ; tests/chelsy-c1-journal.test.js 71j-6"
+   },
+   {
+    "cas": "408 ou facture non parvenue venus des fiches IA (pas de jeu fac).",
+    "fait": true,
+    "preuve": "tests/chelsy-c1-journal.test.js 71j-6 et tests/detail-408-ouverture.test.js 71j-5 : fnp et 408 venus des fiches IA → lecture-ia, texte fixe sans identifiant de fiche, aucune date"
+   },
+   {
+    "cas": "408 du bloc « if (ouvert) » (ouverture rangée, 2026 et après) et écriture fac-<n°> : aucune en 2025.",
+    "fait": true,
+    "preuve": "tests/detail-408-ouverture.test.js 71j-5 (408 ouvert, facture lue = date de pièce) et tests/chelsy-c1-journal.test.js 71j-6 (fac-<n°> daté de sa facture) ; aucune de ces écritures en 2025 (base relue)"
+   },
+   {
+    "cas": "Écriture d'une famille sans pieceManque ni date (lot futur).",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js 71j-3 : sans pieceManque ni date = date-piece-non-rangee, pas de pieces_a_relier"
+   },
+   {
+    "cas": "pieceManque mal formé (cas inconnu, papier vide).",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js 71j-2 : cas inconnu, papier en espaces, texte, tableau = date-piece-non-rangee + alerte piece-manque-illisible"
+   },
+   {
+    "cas": "Location meublée : journal.js et forme-fec.js communs.",
+    "fait": true,
+    "preuve": "Empreinte avant (7984f2c5) et après : cfgFormeLmnp(2025) 58262f39f8e36252 = 58262f39f8e36252, config.lmnp 615ba2ea214369da = 615ba2ea214369da ; journal.js recopie pieceManque seulement s'il est rempli (tests/fci-b3-348.test.js 71j-4, aucune clé ajoutée aux autres écritures) ; forme sans pieces_a_relier si aucun pieceManque (71j-3) ; forme-fec-8 = version seule"
+   },
+   {
+    "cas": "Dépôt public : forme.manques rangée en base.",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js 71j-1 : pieces_a_relier = { journal, num, cas, papier } exactement ; en-tête d'api/_compta_fec_forme.js mis à jour ; données inventées"
+   },
+   {
+    "cas": "Numéro de facture porté deux fois parmi les factures lues (fac-<n°>, 408 ouvert).",
+    "fait": true,
+    "preuve": "tests/chelsy-c1-journal.test.js 71j-6 : fac-<n°> en double = aucune date ; tests/detail-408-ouverture.test.js 71j-9 : 408 ouvert, même numéro porté par une facture de N-1 et par un avoir ou une facture sans clôture : l'écriture 408 reste et n'a pas de date (test vérifié en échec sur le code d'avant la correction) ; deux factures de même identifiant : aucune date"
+   },
+   {
+    "cas": "Écriture qui porte à la fois une date lue et pieceManque ; pieceManque sur une écriture de banque ou d'à-nouveau.",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js 71j-2 : date lue + pieceManque = date gagne, alerte piece-manque-et-date ; écriture de banque : ignoré"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "pieceManque illisible ou papier en espaces : date-piece-non-rangee + alerte piece-manque-illisible (test 71j-2)",
+   "service_sature": "sans objet : calcul pur sur les jeux déjà lus, aucun service appelé",
+   "donnee_absente": "Écriture sans date ni nature ni pieceManque : date-piece-non-rangee comme avant (test 71j-3)"
+  },
+  "tests": "npm test complet relancé après la fusion de la recette, avant l'envoi ; tests du lot : 0 échec ; tsc et eslint à 0",
+  "retour_arriere": "git revert des commits du lot ; journaux et formes recalculés au passage suivant",
+  "controle_en_ligne": "Après le journal puis la forme 2025, sur la nouvelle clé du jeu : FCI : date-piece-non-rangee 23 → 0, date-piece-releve-non-relie 11 lignes, date-piece-interne en hausse de 12 lignes ; Chelsy : 2 → 0, date-piece-lecture-ia 2 ; pieces_a_relier sans source ni compte ; version forme-fec-8 ; location meublée : contenu de la forme inchangé hors version. Lecture seule."
+ }
+}

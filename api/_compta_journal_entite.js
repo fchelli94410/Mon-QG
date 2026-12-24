@@ -22,11 +22,12 @@ const JOURNAL = req('../config/journal-entites.json'), ANNEES = req('../config/a
 
 /**
  * Écritures du jeu « journal-<e> », liste fermée de champs. Lot FCI-71a (étape 71) : date de pièce lue (pieceDate) gardée seulement si
- * l'écriture la porte, jamais « pieceDate: null » ajouté (contenu et clé des jeux sans date de pièce inchangés). Fonction pure.
+ * l'écriture la porte, jamais « pieceDate: null » ajouté (contenu et clé des jeux sans date de pièce inchangés). Lot FCI-71j : pieceManque
+ * ({ cas, papier }) gardé de même, seulement s'il est rempli. Fonction pure.
  * @param {any[]} ecritures écritures numérotées du journal (compta/faits/journal.js)
  */
 export function ecrituresRangees(ecritures) {
-  return ecritures.map((x) => ({ journal: x.journal, num: x.num, date: x.date, piece: x.piece, lib: x.lib, source: x.source, origine: x.origine, ...(x.pieceDate ? { pieceDate: x.pieceDate } : {}),
+  return ecritures.map((x) => ({ journal: x.journal, num: x.num, date: x.date, piece: x.piece, lib: x.lib, source: x.source, origine: x.origine, ...(x.pieceDate ? { pieceDate: x.pieceDate } : {}), ...(x.pieceManque ? { pieceManque: x.pieceManque } : {}),
     lignes: x.lignes.map((/** @type {any} */ y) => ({ compte: y.compte, aux: y.aux, debit: y.debit, credit: y.credit, statut: y.statut, raison: y.raison, lettrage: y.lettrage || null, preuve: y.preuve || null })) }));
 }
 
