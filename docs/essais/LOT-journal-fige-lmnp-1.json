@@ -1,11 +1,11 @@
 {
  "lot": "journal-fige-lmnp-1",
- "code": "bb6da02939953267eb1b271733d75b40903acea8",
+ "code": "276843eaf282c93e4061fb039df430022b89d9df",
  "cas": [
   {
    "cas": "Aucune fiche de validation (cas de 2025 et 2026 aujourd'hui).",
    "conforme": true,
-   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : réponses et valeurs inchangées, erreur comprise ; 157 essais voisins verts, dont ceux du journal, inchangés"
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : réponses et valeurs inchangées, erreur comprise ; essais voisins du journal verts et inchangés"
   },
   {
    "cas": "Validation : journal rangé, jugé validable, auteur « utilisateur ».",
@@ -95,7 +95,7 @@
   {
    "cas": "Journal validé refusé : grand livre, écran « sans justificatif », cases.",
    "conforme": false,
-   "resultat": "Pas conforme sur un point, vu par le relecteur : après un refus dû à la banque ou au classement, les cases restent dites « à jour » (leurs montants sont ceux du journal validé, donc justes) au lieu de « à recalculer » ; api/_compta_cases_lmnp.js ne compare que la liasse, les versions et les choix. Impossible aujourd’hui, aucune fiche de validation. Repris par le lot du bouton, avec le texte d’écran. Grand livre et écran « sans justificatif » : lus dans le code, aucun essai."
+   "resultat": "Pas conforme sur un point, vu par le relecteur : après un refus sans changement de liasse, de version ni de choix (banque, classement, relevés, pièces, plateformes), les cases restent dites « à jour » (leurs montants sont ceux du journal validé, donc justes) au lieu de « à recalculer » ; api/_compta_cases_lmnp.js ne compare que la liasse, les versions et les choix. Impossible aujourd’hui, aucune fiche de validation. Repris par le lot du bouton, avec le texte d’écran. Grand livre et écran « sans justificatif » : lus dans le code, aucun essai."
   },
   {
    "cas": "Base qui rend les clés d'un objet dans un autre ordre, ou valeurs relues depuis JSON.",
