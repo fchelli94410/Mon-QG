@@ -2,8 +2,9 @@
 // viennent de l'ouverture rangée en base (compta/preuves/ouverture-lue.js) et non du FEC de N-1.
 //  - l'ouverture est reprise du cabinet : rien de ce qu'elle décide n'est « prouvé » ;
 //  - le FEC de N-1 n'aide encore (détail du 408, doublon d'une quote-part) que s'il est celui de l'ouverture, au centime.
-// Fonctions pures. Cas : docs/lancements/LOT-ouverture-societes-1.json. Reste (lot 66d) : solder un 408 sans fournisseur.
+// Fonctions pures. Cas : docs/lancements/LOT-ouverture-societes-1.json. Un 408 sans fournisseur : detailGl et compta/faits/rattacher-408.js.
 import { aNouveauxDuFec } from './journal.js';
+import { groupe } from './rattacher-408.js';
 
 /** @typedef {{ compte: string, aux?: string | null, debit: number, credit: number, raison?: string }} LigneOuverture */
 
@@ -35,15 +36,16 @@ export function fecEgalOuverture(lignes, fec, reprise) {
  * sur le compte de config, et si leur somme est le solde de l'ouverture ; sinon null (rien n'est soldé).
  * @param {LigneOuverture[]} lignes @param {{ id: string, fournisseur: string | null, exercice: number, montant: number }[]} detailFec crédits du 408 au 31/12/N-1
  * @param {{ compte: string, exercice: number, fournisseurDe: (t: any) => string | null }} o
+ * @param {{ id: string, fournisseur: string | null, exercice: number, montant: number }[]} [detailGl] à défaut, crédits lus au grand livre dont vient l'ouverture (lot detail-408-ouverture-1)
  */
-export function quatreCentHuit(lignes, detailFec, { compte, exercice, fournisseurDe }) {
+export function quatreCentHuit(lignes, detailFec, { compte, exercice, fournisseurDe }, detailGl = []) {
   const ls = lignes.filter((l) => l.compte.startsWith('408')), comptes = [...new Set(ls.map((l) => l.compte))];
   if (!ls.length) return { comptes, aux: null, detail: [] };
   const solde = ls.reduce((s, l) => s + l.credit - l.debit, 0);
   const propres = ls.map((l, i) => ({ id: `ouverture-408-${i + 1}`, fournisseur: fournisseurDe(l.aux), exercice, montant: l.credit }));
   const bon = (/** @type {typeof propres} */ d) => d.length > 0 && d.every((x) => x.fournisseur && x.montant > 0) && d.reduce((s, x) => s + x.montant, 0) === solde;
   const unTiers = new Set(ls.map((l) => l.aux || null)).size === 1; // plusieurs tiers à l'ouverture : solder l'un par l'autre serait faux
-  const detail = unTiers && comptes.every((c) => c === compte) ? [propres, detailFec].find(bon) || null : null;
+  const detail = unTiers && comptes.every((c) => c === compte) ? [propres, detailFec, detailGl].find(bon) || null : null;
   return { comptes, aux: ls[0].aux || null, detail };
 }
 
@@ -61,13 +63,18 @@ export function affectationSurOuverture(r, pv) {
   return { od: r.od.map((x) => ({ ...x, ...non, lignes: x.lignes.map((/** @type {any} */ y) => ({ ...y, ...non })) })), statut: { ...r.statut, ...non } };
 }
 
+/** une facture peut couvrir plusieurs lignes du 408 ; au-delà de 10 lignes, leur total suffit au doute @param {{ montant: number }[]} l @param {number} montant */
+const plusieurs = (l, montant) => (l.length > 10 ? l.reduce((s, x) => s + x.montant, 0) >= montant : groupe(l, montant, 1) !== null);
+
 /**
  * Un paiement (compte, tiers, montant) peut-il régler une autre dette que la facture écrite ? Oui si une facture connue mais non écrite a
  * ce montant, ou si l'ouverture reprise du cabinet garde une dette d'au moins ce montant (une ligne sans tiers vaut pour tous).
  * @param {LigneOuverture[]} lignes @param {{ compte: string, aux: string | null, montant: number }[]} horsJournal
  * @param {string} compte @param {string | null} aux @param {number} montant
+ * @param {{ compte: string, aux: string | null, montant: number }[]} [attendues] lignes du 408 pas encore soldées : une facture pas encore lue peut être celle payée
  */
-export function reglementAmbigu(lignes, horsJournal, compte, aux, montant) {
+export function reglementAmbigu(lignes, horsJournal, compte, aux, montant, attendues = []) {
   const tiers = (/** @type {any} */ x) => x.compte === compte && (!x.aux || !aux || x.aux === aux);
-  return horsJournal.some((f) => tiers(f) && f.montant === montant) || lignes.some((l) => tiers(l) && l.credit >= montant);
+  return horsJournal.some((f) => tiers(f) && f.montant === montant) || lignes.some((l) => tiers(l) && l.credit >= montant) || attendues.some((r) => tiers(r) && r.montant >= montant)
+    || plusieurs(attendues.filter(tiers), montant);
 }
