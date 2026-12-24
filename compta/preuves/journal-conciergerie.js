@@ -22,7 +22,7 @@ export const VERSION_CONCIERGERIE = 'journal-conciergerie-4';
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures */
 export const JEUX_CONCIERGERIE = Object.freeze(SOURCES.map((/** @type {any} */ s) => String(s.id)));
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
-export const CONFIG_CONCIERGERIE = [SOURCES, JEUX_CONCIERGERIE.map((id) => reglesDe(id)), PG.code, PG.lib, CONFIG_LIGNES, CONFIG_CAUSES];
+export const CONFIG_CONCIERGERIE = [SOURCES, JEUX_CONCIERGERIE.map((id) => reglesDe(id)), CONFIG_LIGNES, CONFIG_CAUSES, PG.code, PG.lib];
 /** compte d'honoraires de la configuration (nature « conciergerie ») ; un autre compte jugé sur la pièce = facture listée @param {any} b */
 const honorairesDe = (b) => { const c = (b && Array.isArray(b.couples) ? b.couples : []).filter((/** @type {any} */ x) => x && net(x.nature) === 'conciergerie'); return c.length === 1 && /^622\d{3}$/.test(String(c[0].compte)) ? String(c[0].compte) : null; };
 const PAIEMENT = 'facture de la conciergerie, paiement à prouver', ACHAT = 'achat ou ligne hors de la liste des services de la conciergerie, ou débours isolé : nature et compte à juger';
