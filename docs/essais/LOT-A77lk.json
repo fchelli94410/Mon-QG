@@ -1,6 +1,6 @@
 {
   "lot": "A77lk",
-  "code": "7fc5ffce983da6cd1928ef52e59f0ebb8986fc76",
+  "code": "e5b8ffb201d97a0aeb4c8c5098d9d8f7e849ccf8",
   "cas": [
     {
       "cas": "Facture d'un mois, plusieurs séjours, un versement et un crédit par séjour",
@@ -90,7 +90,7 @@
     {
       "cas": "Deux factures du même bien et du même mois",
       "conforme": true,
-      "resultat": "tests/compta-lotA77lk.test.js, test « deux factures du même bien et du même mois : pas de lettre » réussi : pas de lettre"
+      "resultat": "tests/compta-lotA77lk.test.js, test « deux factures du même bien et du même mois : pas de lettre » réussi : pas de lettre ; test « deuxième facture du mois mise en attente par le vrai lecteur : pas de lettre pour ce mois, raison dite ; les autres mois le sont » réussi"
     },
     {
       "cas": "Récapitulatif rangé deux fois (même document), ou deux documents différents au même contenu",
