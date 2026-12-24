@@ -552,6 +552,7 @@
   "compta/faits/taxe-releves.js": "moteur",
   "compta/faits/taxe-tva.js": "moteur",
   "compta/faits/texte-office.js": "moteur",
+  "compta/faits/validation.js": "moteur",
   "compta/faits/valeur-ajoutee.js": "moteur",
   "compta/faits/ventes-entite.js": "moteur",
   "compta/archive/archive.mjs": "moteur",

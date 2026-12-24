@@ -1,0 +1,88 @@
+{
+ "lot": "copie-orga-1",
+ "objet": "Les robots de l'organisation suivent l'appli quand elle change d'adresse (variable MONQG_URL)",
+ "auteur": "Claude, fil organisation",
+ "relecteur": "agent a055fcba4970c5a4b",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "87490a9e235d1272b93b7be1d8e71caff7f770a9",
+ "relu": "62609faaeef3f4bc834431125ace135cc01a8610",
+ "rapport": "docs/lots/LOT-copie-orga-1-relecture.md",
+ "rapport_sha256": "d6215ddce3ae66cf9f07943db293b8871e652bf0e64e378693fa1c1ed516e8c5",
+ "regles_comptables": "aucune : robots de l'organisation seulement, aucun calcul comptable touché",
+ "refus": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Accord de l'utilisateur du 24/12/2026 (« ok ») pour préparer le passage complet de Mon QG sur la copie gratuite, l'appli étant coupée chez Vercel",
+    "fait": false,
+    "raison": "Partie code prête ; il reste les gestes de l'utilisateur : clés chez l'hébergeur, variable du dépôt, adresse chez Microsoft, mise à jour de la copie."
+   },
+   {
+    "demande": "Les robots GitHub de l'organisation (tri des mails et son secours, mémoire et T6, bilan de nuit, surveillance) suivent l'appli quand elle change d'adresse",
+    "fait": true,
+    "preuve": "tests/copie-orga.test.js : étapes des robots jouées avec un faux Mon QG, variable vide puis posée."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Variable MONQG_URL vide ou absente",
+    "fait": true,
+    "preuve": "Étape jouée : aucun appel, rien de posé. Alertes et contrôle après recette partis vers l'adresse officielle, Vercel attendu (gh api appelé)."
+   },
+   {
+    "cas": "Variable posée avec une adresse https simple",
+    "fait": true,
+    "preuve": "Étape jouée : adresse posée pour tout le passage ; alertes directes sans copie du dépôt parties vers cette adresse, aucune vers l'officielle. Aucune adresse en dur restante dans les 8 tâches."
+   },
+   {
+    "cas": "Adresse posée avec une barre finale",
+    "fait": true,
+    "preuve": "Même résultat que sans barre, essayé aussi sur la vraie copie : https://…/api/home, une seule barre."
+   },
+   {
+    "cas": "Adresse posée en http, avec un chemin, un port, une espace ou des identifiants",
+    "fait": true,
+    "preuve": "http, identifiants, chemin, port, espace avant ou après, retour à la ligne : tous ignorés, adresse officielle, aucun appel. T6 lit la valeur déjà vérifiée par la même étape."
+   },
+   {
+    "cas": "Copie endormie au moment du tri des mails",
+    "fait": true,
+    "preuve": "Étape jouée : appel de réveil de 90 s au plus avant le tri ; vraie copie : réponse reçue, code 0. Elle était déjà réveillée, pas essayé sur une copie vraiment endormie."
+   },
+   {
+    "cas": "Copie qui ne se réveille pas, ou répond 502, au moment du tri",
+    "fait": true,
+    "preuve": "Faux curl en échec (comme muette ou 502 avec --fail) : étape du tri en échec, code 1, le tri n'est pas lancé ; l'étape d'alerte suit sa condition habituelle."
+   },
+   {
+    "cas": "Copie endormie au moment du bilan de nuit ou d'une alerte de surveillance",
+    "fait": true,
+    "preuve": "Faux curl en échec : bilan, surveillance, mémoire et secours du tri continuent avec un avertissement, code 0 ; la même étape est placée avant le premier appel."
+   },
+   {
+    "cas": "Recette réussie pendant que la copie sert (elle n'est jamais mise à jour toute seule)",
+    "fait": true,
+    "preuve": "Étape jouée : aucun appel à Vercel, pages de la copie contrôlées, journal « pas attendue, version non vérifiée », jamais « success »."
+   },
+   {
+    "cas": "Pire cas de durée de chaque robot qui reçoit un réveil (tri, bilan, mémoire, surveillance)",
+    "fait": true,
+    "preuve": "Réveil compté dans les 8 tâches : 6 par le nouveau test, démarrage compris ; mémoire 28 min au pire pour 31, contrôle après recette 31 min pour 35, par leurs propres tests (démarrage hors compte, dans la marge)."
+   },
+   {
+    "cas": "Copie endormie au départ de la Mémoire (19 h 07 UTC)",
+    "fait": true,
+    "preuve": "Étape de réveil placée avant le premier appel de la mémoire ; réveil raté : avertissement, code 0, le passage continue."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "scripts/lire-qg.sh inchangé par ce lot, règles gardées par tests/lire-qg.test.js.",
+   "service_sature": "Test « copie qui ne se réveille pas » : tri en échec, autres robots avertis et passage continué.",
+   "donnee_absente": "Test « adresse » : variable vide ou mal écrite = adresse officielle, aucun appel."
+  },
+  "tests": "node --test tests/copie-orga.test.js : 6 sur 6. Suite entière sous Windows (827 fichiers) : 558 échecs, les mêmes sur la base ; recette Linux à passer.",
+  "retour_arriere": "Vider la variable MONQG_URL du dépôt, ou git revert du lot.",
+  "controle_en_ligne": "Prochain passage du tri des mails sur GitHub : étape « Adresse de Mon QG » sans effet tant que la variable est vide."
+ }
+}

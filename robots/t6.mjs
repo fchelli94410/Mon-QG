@@ -151,7 +151,7 @@ export function journalT6(r) {
 }
 
 /** Les 3 tailles ; résultat prêt pour le serveur (comptes seulement). */
-export async function mesurerT6({ BASE = process.env.QG_URL || 'https://mon-qg.vercel.app', lireVue = null } = {}) {
+export async function mesurerT6({ BASE = process.env.QG_SITE || 'https://mon-qg.vercel.app', lireVue = null } = {}) {
   let vue;
   try {
     if (lireVue) vue = await lireVue();
