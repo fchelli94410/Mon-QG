@@ -17,7 +17,7 @@ export const RAISONS = Object.freeze(['liasse-absente', 'liasse-perimee', 'fin-a
   // compta/preuves/journal-conciergerie.js
   'conciergerie-en-erreur', 'conciergerie-refusees', 'conciergerie-incompletes', 'conciergerie-solde-inattendu',
   // compta/preuves/journal-tva-commissions.js
-  'tva-commissions-en-erreur', 'tva-commissions-refusees', 'tva-commissions-incompletes', 'tva-inattendue',
+  'tva-commissions-en-erreur', 'tva-commissions-refusees', 'tva-commissions-incompletes', 'tva-inattendue', 'amortissements-superieurs',
   // compta/preuves/journal-lmnp.js
   'aucune-ligne-de-banque', 'classement-non-fourni', 'moteur-faux', 'banque-non-controlee', 'releve-manquant-ou-en-double', 'solde-fourni-different-du-releve', 'lignes-illisibles', 'lignes-en-double', 'classement-en-trop',
   'classement-en-double', 'detail-de-carte-illisible', 'ecritures-refusees', 'attente-non-soldee', 'virements-non-soldes', 'carte-non-soldee', 'lignes-a-prouver', 'sans-justificatif', 'decisions-refusees', 'attente-incoherente', 'charges-incoherentes', 'echeances-de-pret-incompletes', 'capital-restant-du-different',

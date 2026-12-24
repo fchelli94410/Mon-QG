@@ -1,0 +1,76 @@
+{
+ "lot": "A77-b11",
+ "code": "d453464b8c57f7219792fa1654c77bdf68157f98",
+ "cas": [
+  {
+   "cas": "Saint-Maurice : 5 lignes de dotation de 2025 (213400 ×3, 218140 ×2), aucune ligne 213400/218140 au journal",
+   "conforme": true,
+   "resultat": "Essai « dotations : ligne par ligne… » (tests/compta-lotA77-b11.test.js) : dotation d'un achat de l'exercice non écrit écartée avec montant et raison, aucune OD ; essai « achats non payés par la banque… » : achat sans pièce = « facture absente, achat non écrit ». En base (lecture seule, 24/12) : les 5 achats de Saint-Maurice n'ont pas de pièce ; aucune ligne 213400/218140 au journal. Case 254 : essai « case des dotations… ». Vu en ligne : à faire après le passage du robot."
+  },
+  {
+   "cas": "Montévrain 22/01 et 26/01, Le Havre 22/07 : facture lue de l'exercice, aucun paiement trouvé",
+   "conforme": true,
+   "resultat": "Essai « achats non payés par la banque… » : achat sans paiement = « facture lue, paiement à prouver : achat non écrit », jamais d'OD ; sa dotation écartée (essai « dotations : ligne par ligne… », ligne Z4). La date du nom de fichier n'est lue nulle part."
+  },
+  {
+   "cas": "Courbevoie 05/03 payé par la ligne de banque du 09/04 classée au 218420 (BQ2) ; 14e ligne d'acquisition = cette même ligne",
+   "conforme": true,
+   "resultat": "Essai « achat payé par la banque… » : ligne au journal, au compte de l'achat, débit égal = écrit, dotation écrite (Z3) ; ligne de banque seule (source banque) dédoublonnée (essai « achats non payés… »). En base (lecture seule, 24/12) : l'écriture BQ2 de cette ligne existe une fois et son débit au 218420 égale le montant de l'achat."
+  },
+  {
+   "cas": "Même ligne de banque reclassée ailleurs par une décision (essai inventé)",
+   "conforme": true,
+   "resultat": "Essai « piège : ligne reclassée ailleurs (décision)… » : débit au compte de l'achat nul = « ligne de banque du paiement classée à un autre compte », achat non écrit."
+  },
+  {
+   "cas": "Montévrain 10/03 et Le Havre 29/07 payés par le gérant (faits écartés au journal des gérants)",
+   "conforme": true,
+   "resultat": "Essai « achats non payés par la banque… » : paiement par le gérant = « achat payé par le gérant, non écrit au journal », aucune OD ; journal des gérants non touché."
+  },
+  {
+   "cas": "Le Havre 24/07 : remboursement lié",
+   "conforme": true,
+   "resultat": "Essai « achats non payés par la banque… » : verdict remboursement-lie = « remboursement lié non tranché, achat non écrit »."
+  },
+  {
+   "cas": "Dotations des biens des années passées, 21 aux à-nouveaux (solde débiteur)",
+   "conforme": true,
+   "resultat": "Essai « dotations : ligne par ligne… » : Z1 (début avant l'exercice, à-nouveau débiteur du compte) écrite ; essais A77c, A51n, A77g verts avec tous les comptes ouverts."
+  },
+  {
+   "cas": "Ligne du tableau commencée dans l'exercice sans achat relié (achat nul)",
+   "conforme": true,
+   "resultat": "Essai « dotations : ligne par ligne… » : Z5 (début dans l'exercice, aucun achat) = « achat de l'exercice non relié » ; Z6 (achat inconnu) = « non lu »."
+  },
+  {
+   "cas": "Dotation ancienne sur un 28 dont le 21 n'a pas d'à-nouveau, ou à-nouveaux refusés par le journal (essai inventé)",
+   "conforme": true,
+   "resultat": "Essai « dotations : ligne par ligne… » : Z2 (aucun à-nouveau pour son compte) écartée ; essai « pannes… » : à-nouveaux absents = toutes écartées."
+  },
+  {
+   "cas": "Cumul des amortissements (à-nouveau 28 + dotations) supérieur à l'à-nouveau 21 (essai inventé)",
+   "conforme": true,
+   "resultat": "Essai « journal final : amortissements supérieurs… » : 28 > 21 (et 28 sans 21) = raison ; code « amortissements-superieurs » rangé dans les totaux non sûrs (sans-justificatif-3 vert) et passé en manque à la case 254 (essai « case des dotations… »)."
+  },
+  {
+   "cas": "Toutes les dotations écartées (essai inventé)",
+   "conforme": true,
+   "resultat": "Essai « case des dotations… » : toutes écartées = total null, écart et manques rendus, jamais 0 ; l'écart n'est jamais ajouté au total."
+  },
+  {
+   "cas": "Terrain (211400) de Saint-Maurice",
+   "conforme": true,
+   "resultat": "Aucun code ne crée d'écriture d'achat ni de terrain ; un terrain n'a pas de compte d'amortissement au plan (comportement d'avant gardé)."
+  },
+  {
+   "cas": "Achat payé par banque pour une partie seulement (débit 21 inférieur au montant de l'achat, essai inventé)",
+   "conforme": true,
+   "resultat": "Essai « piège : … paiement partiel » : débit inférieur = « paiement partiel au journal », achat non écrit."
+  },
+  {
+   "cas": "Lignes de paiement d'un achat absentes du journal final (essai inventé)",
+   "conforme": true,
+   "resultat": "Essai « piège : … ligne absente du journal » (et ligne en double) = « ligne de banque du paiement absente du journal »."
+  }
+ ]
+}

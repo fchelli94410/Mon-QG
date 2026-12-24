@@ -14,7 +14,7 @@ import { compteDette, contextePieces } from './compte-piece.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */ const FIN = req('../../config/fin-lmnp.json'), REG = FIN.regularisation;
 /** @type {any} */ const PLAN = req('../../config/plan-comptable-lmnp.json');
-export const VERSION_FIN_ANNEE = 'journal-fin-annee-3'; // lot lmnp-date-piece-1 : date de pièce de la dette 401
+export const VERSION_FIN_ANNEE = 'journal-fin-annee-4'; // lot lmnp-date-piece-1 : date de pièce de la dette 401 (3) ; lot A77-b11 : jamais une dotation sans son immobilisation (4)
 
 const NON_CALCULEES = [
   'part privée des biens à usage mixte', 'factures non parvenues (408)', 'produits constatés d\'avance (487)', 'versements de plateformes en transit', 'créances sur les gérants',
@@ -49,8 +49,26 @@ function fermee(f, r, an) {
   return f.etat !== 'complete';
 }
 
+/**
+ * lot A77-b11 : raison d'écarter une dotation dont l'immobilisation n'est pas au journal, sinon null. imm : { achatsEcrits: Map cle → raison
+ * (null = écrit), ouvertures: Set des comptes 21 à l'à-nouveau débiteur, ouverturesLues: boolean } ; absent = non fourni (tout écarté)
+ * @param {any} l @param {number} an @param {any} imm
+ */
+function sansImmobilisation(l, an, imm) {
+  if (!objet(imm) || !(imm.achatsEcrits instanceof Map) || !(imm.ouvertures instanceof Set)) return 'immobilisations du journal non fournies';
+  const debut = texte(l.debut_retenu) ? l.debut_retenu : texte(l.debut) ? l.debut : null;
+  if (texte(l.achat)) {
+    if (!imm.achatsEcrits.has(l.achat)) return 'immobilisation absente du journal : achat de l\'exercice non lu';
+    const r = imm.achatsEcrits.get(l.achat);
+    return r === null ? null : `immobilisation absente du journal : ${r}`;
+  }
+  if (debut && debut >= `${an}-01-01`) return 'immobilisation absente du journal : achat de l\'exercice non relié';
+  if (imm.ouverturesLues !== true) return 'immobilisation absente du journal : à-nouveaux absents';
+  return imm.ouvertures.has(String(l.compte)) ? null : 'immobilisation absente du journal : à-nouveau absent pour ce compte';
+}
+
 /** dotations : une écriture par ligne du tableau, montant de dotations-jours.js @param {any} e */
-function dotations({ an, dotations: r, biensQuotePart, acquisitionsLues }) {
+function dotations({ an, dotations: r, biensQuotePart, acquisitionsLues, immobilisations }) {
   const f = nouvelle('dotations'), mots = FIN.dotations.raisons;
   if (fermee(f, r, an)) return f;
   if (!Array.isArray(r.raisons) || r.raisons.length) return fermer(f, 'absente', Array.isArray(r.raisons) ? enClair(r.raisons, mots) : ['raisons du tableau non lues']);
@@ -78,6 +96,9 @@ function dotations({ an, dotations: r, biensQuotePart, acquisitionsLues }) {
     if (src === '?') { ecarter(f, src, l.dotation, 'numéro de ligne absent'); continue; }
     const plan = AMORT.get(l.compte);
     if (!plan) { ecarter(f, src, l.dotation, 'compte sans amortissement au plan comptable'); continue; }
+    // lot A77-b11 : jamais de 28 sans son 21 au journal, ligne par ligne (achat de l'exercice écrit, sinon à-nouveau débiteur du même compte)
+    const absente = sansImmobilisation(l, an, immobilisations);
+    if (absente) { ecarter(f, src, l.dotation, absente); continue; }
     if (!Array.isArray(l.raisons)) rs.push('raisons de la dotation non lues');
     if (l.statut === 'egal-cabinet') rs.push('base reprise du cabinet, non prouvée par ses pièces');
     else if (l.statut !== 'prouvee' && !rs.length) rs.push('dotation à prouver selon son calcul');
@@ -238,7 +259,9 @@ function assembler(e) {
 /**
  * Écritures de fin d'année à passer à journalLmnp({ od }), ou { erreur, od: [] } : jamais une exception.
  * @param {{ an: number, dotations?: any, interetsCourus?: any, sejours?: any, chargesAvance?: any, biensQuotePart?: string[] | null, acquisitionsLues?: boolean,
- *   dettes?: any, pieces?: any[] | null, biensConnus?: any[] | null, comptesPieces?: any, piecesReliees?: string[] | null }} e
+ *   dettes?: any, pieces?: any[] | null, biensConnus?: any[] | null, comptesPieces?: any, piecesReliees?: string[] | null, immobilisations?: any }} e
+ *   immobilisations (lot A77-b11) : { achatsEcrits: Map cle d'achat → null (écrit au journal) ou raison, ouvertures: Set des comptes 21 débiteurs à l'à-nouveau, ouverturesLues } ;
+ *   absent = chaque dotation écartée (jamais un 28 sans son 21)
  *   dotations, sejours, chargesAvance : base-liasse › fin_lmnp (dotations, sejours_a_recevoir, charges_avance) ; interetsCourus : base-liasse ›
  *   interets_courus ; biensQuotePart : tous les biens à quote-part non prouvée (id, nom, nom court), avec ceux de quotesParts sans taux de config/classement.json ; acquisitionsLues : true seulement si les achats de l'exercice ont été comparés au tableau ;
  *   dettes : fin_lmnp.dettes_cloture ; pieces : pièces des dettes (piecesDeLAnnee) ; biensConnus : config/lmnp.json ; comptesPieces : config
