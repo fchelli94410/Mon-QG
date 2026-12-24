@@ -1,0 +1,188 @@
+{
+ "lot": "A26j-4",
+ "demande": [
+  "Les cases LMNP doivent se lire sur le journal de l'appli, et un montant sans papier reste « à prouver », hors du total juste. Quatrième morceau : loyers, honoraires et assurances des comptes rendus du gérant qui envoie chaque mois un récapitulatif de ses virements, quand le mois est vraiment versé en banque.",
+  "Consigne 22 : la même règle pour le gérant à un seul lot (plusieurs virements par mois, argent retenu) a été refusée deux fois avant code : mise de côté. Ses lignes restent « à prouver », texte et statut inchangés."
+ ],
+ "existant": "compta/preuves/journal-gerants.js écrit déjà ces lignes, toujours « à prouver » (« virement à rapprocher de la banque ; provisions et charges refacturées comprises »). compta/preuves/journal-gerants-lots.js rapproche déjà, mois par mois et au centime, un seul virement en banque avec le récapitulatif, et la ligne du lot avec le solde de fin de son compte rendu. Ce qui manque : dire à chaque ligne que son mois est payé. Essai du code actuel sur les vraies données (lecture seule) : 12 comptes rendus, soldes tous suivis, 12 virements sur 12 rapprochés, aucun reste, chaîne intacte ; 0 ligne prouvée.",
+ "preuve_de_fin": "Tests écrits avant le code et en échec avant lui. En ligne, sur les vraies données : gérant à récapitulatif, 12 mois payés : 12 loyers, honoraires de gestion, leur TVA et les assurances « reliee » ; appels de copropriété et frais de déclaration de revenus fonciers « a-prouver » (réserve propre). Gérant à un seul lot : tout reste « a-prouver ». Montants, nombre d'écritures, soldes, lignes écartées, comparaison au FEC et liasse inchangés.",
+ "cas_reels": [
+  {
+   "cas": "Solde du mois versé dans le virement du mois, rapproché au centime du récapitulatif et d'un seul crédit de banque ; solde du mois d'avant soldé par un virement imprimé dans ce mois",
+   "attendu": "loyer, honoraires, TVA et assurance du mois reliés, sans raison",
+   "piege": false
+  },
+  {
+   "cas": "Mois au récapitulatif refusé, au lot inconnu, au virement introuvable, en double, pas classé avec certitude ou à un autre montant",
+   "attendu": "ce mois « à prouver », avec la raison qui manque",
+   "piege": true
+  },
+  {
+   "cas": "Virement du gérant en banque sans récapitulatif",
+   "attendu": "aucun mois prouvé",
+   "piege": true
+  },
+  {
+   "cas": "Virement rendu : débit de la banque au nom du gérant, à n'importe quelle date de l'exercice",
+   "attendu": "aucun mois prouvé",
+   "piege": true
+  },
+  {
+   "cas": "Débit du même montant qu'un virement du gérant, après lui et dans les jours de la configuration, sans nom du gérant (« rejet », « retour virement »)",
+   "attendu": "ce mois « à prouver », avec la raison qui manque",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque dont le libellé nomme le gérant, mais classée ailleurs ou pas classée",
+   "attendu": "jamais ignorée : aucun mois prouvé",
+   "piege": true
+  },
+  {
+   "cas": "Solde du mois nul ou débiteur, compensé avec un autre lot",
+   "attendu": "« à prouver », avec la raison qui manque",
+   "piege": true
+  },
+  {
+   "cas": "Solde d'avant pas soldé par un virement imprimé dans le mois, solde imprimé qui ne tombe pas juste, chaîne rompue avec le mois suivant, ligne de compte inconnue",
+   "attendu": "ce mois « à prouver », avec la raison qui manque",
+   "piege": true
+  },
+  {
+   "cas": "Jeu avec un document ou un solde à prouver, un compte rendu absent, un montant hors section, sans sens ou hors colonne",
+   "attendu": "aucun mois prouvé",
+   "piege": true
+  },
+  {
+   "cas": "Décembre versé en décembre, compte rendu suivant pas encore reçu",
+   "attendu": "relié : récapitulatif et banque le prouvent",
+   "piege": true
+  },
+  {
+   "cas": "Décembre versé en janvier suivant ; virement de décembre rendu en janvier (banque de l'exercice seule lue)",
+   "attendu": "versé en janvier : « à prouver », avec la raison qui manque ; rendu en janvier : limite écrite, pas vu",
+   "piege": true
+  },
+  {
+   "cas": "Janvier : le solde de l'année d'avant est soldé par un virement imprimé daté de décembre, hors de la banque lue",
+   "attendu": "janvier peut être prouvé : son propre solde est en banque ; le solde d'avant n'est ni produit ni charge de l'exercice",
+   "piege": true
+  },
+  {
+   "cas": "Loyer « pour mémoire » d'une autre année ou d'un autre mois que le compte rendu (arriéré, avance), mois non lu, ou révision, régularisation, taxe sans mois dans une liste où aucun loyer du mois n'est imprimé",
+   "attendu": "ce loyer « à prouver », avec la raison qui manque",
+   "piege": true
+  },
+  {
+   "cas": "Régularisation de charges, ou taxe d'ordures ménagères (rappel d'une autre année possible), comprise dans un total de loyer",
+   "attendu": "ce total « à prouver », avec la raison qui manque",
+   "piege": true
+  },
+  {
+   "cas": "Loyer ou honoraires au sens inverse (annulation, remise), dans un mois payé",
+   "attendu": "ligne « à prouver », avec la raison qui manque : mois d'origine non lu",
+   "piege": true
+  },
+  {
+   "cas": "Honoraires ou assurance dont le libellé imprime une autre année que l'exercice (une base de calcul dont les premiers chiffres ressemblent à une année n'en est pas une) ; TVA de ces honoraires",
+   "attendu": "« à prouver », avec la raison qui manque",
+   "piege": true
+  },
+  {
+   "cas": "Honoraires d'un mois dont le loyer n'est pas prouvé (arriéré, non lu)",
+   "attendu": "honoraires et TVA « à prouver », avec la raison qui manque",
+   "piege": true
+  },
+  {
+   "cas": "Appel de copropriété, frais de déclaration de revenus fonciers, bien à part privée, dans un mois payé",
+   "attendu": "réserve propre gardée : « à prouver », avec la raison qui manque",
+   "piege": true
+  },
+  {
+   "cas": "Ligne écartée (achat, travaux, nature à lire) dans un mois payé",
+   "attendu": "toujours écartée ; les autres lignes du mois reliées : papier et versement net les prouvent",
+   "piege": true
+  },
+  {
+   "cas": "Gérant à un seul lot, sans récapitulatif",
+   "attendu": "statut et raison inchangés",
+   "piege": false
+  },
+  {
+   "cas": "Statut du compte 467 du gérant",
+   "attendu": "ses écritures de loyers et de charges payés sont reliées ; ses virements en banque gardent leur statut : le solde du 467 n'est pas dit prouvé",
+   "piege": false
+  },
+  {
+   "cas": "Part des autres lots, plateformes, conciergerie ; montants, nombre d'écritures, soldes attendus",
+   "attendu": "inchangés",
+   "piege": false
+  },
+  {
+   "cas": "Même entrée, lignes de banque dans un autre ordre",
+   "attendu": "même résultat",
+   "piege": false
+  },
+  {
+   "cas": "Assurance d'un mois dont le loyer n'est pas prouvé (arriéré, avance, mois non lu)",
+   "attendu": "assurance « à prouver », avec la raison qui manque",
+   "piege": true
+  },
+  {
+   "cas": "Assurance au crédit : indemnité de loyers impayés ou remboursement",
+   "attendu": "ligne « à prouver », avec la raison qui manque : une indemnité serait un produit, sa nature n'est pas lue",
+   "piege": true
+  },
+  {
+   "cas": "Honoraires dont le libellé porte une année à deux chiffres",
+   "attendu": "« à prouver », avec la raison qui manque",
+   "piege": true
+  },
+  {
+   "cas": "Autre lot débiteur retenu sur le virement, lot meublé positif",
+   "attendu": "relié : total du récapitulatif et ligne du lot tous deux prouvés",
+   "piege": false
+  },
+  {
+   "cas": "Acompte du propriétaire versé au gérant (débit)",
+   "attendu": "aucun mois prouvé : Limite écrite, prudente : lu comme un virement rendu",
+   "piege": true
+  },
+  {
+   "cas": "Solde de décembre d'avant viré en janvier, sans récapitulatif de l'exercice",
+   "attendu": "aucun mois prouvé : Limite écrite, prudente : ligne de banque sans récapitulatif",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Jeu ou récapitulatif illisible : famille refusée ou mois à prouver, comme avant.",
+  "service_sature": "Une lecture ratée lève : rien n'est écrit, l'ancien journal reste (« lecture-ratee »). Jeux relus avant l'écriture : changés = « entrees-changees ».",
+  "donnee_absente": "Banque absente ou partielle, récapitulatif ou compte rendu absents : le virement ne se trouve pas, à prouver, jamais zéro ni « prouvé »."
+ },
+ "avis_avant_code": {
+  "relecteur": "Agent relecteur indépendant (24/12/2026, lecture seule, n'a pas écrit la fiche ni le code)",
+  "verdict": "pro",
+  "avis": "Verdict rendu sur la liste réduite au gérant à récapitulatif : « non » pour deux cas d'assurance absents (assurance d'un mois au loyer non prouvé ; assurance au crédit), puis, mot pour mot : « Ces deux cas ajoutés avec cet attendu : pro. » Les deux cas sont ajoutés avec cet attendu, ainsi que ses quatre remarques (année à deux chiffres, autre lot débiteur, acompte du propriétaire, décembre d'avant viré en janvier). Sa dernière remarque : le compte rendu du gérant vaut pièce pour ses honoraires et l'assurance qu'il refacture. Deux avis précédents portaient sur une liste plus large (gérant à un seul lot compris) : refusée deux fois, cette partie est mise de côté."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots A26j-1 à A26j-3 relus « pro » ; jeux des deux gérants, récapitulatif et banque en base."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Branches récentes regardées ; le fil LMNP a dit par écrit ne pas toucher ces fichiers sans prévenir."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lecture seule par clé exacte : lignes des trois jeux de gérants et virements en banque lus pour l'essai ci-dessus."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dire prouvé un mois que le gérant n'a pas versé : solde imprimé versé au centime, chaque virement en banque compté une fois. Montants inchangés, donc soldes inchangés."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le journal est entièrement recalculé au passage suivant, aucune donnée perdue."
+  }
+ }
+}
