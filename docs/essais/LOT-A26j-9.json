@@ -1,0 +1,116 @@
+{
+ "lot": "A26j-9",
+ "code": "0da2889779ff3967198ced34f76a3875b5b54ef3",
+ "cas": [
+  {
+   "cas": "Case à 0 au FEC, rangée lue et vide sur la liasse, aucune règle de compte pour cette colonne (066, 086, 094)",
+   "conforme": true,
+   "resultat": "Conforme en test. Rejoué hors dépôt sur les vraies lignes lues : 066, 086 et 094 vides, phrase neuve. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "Case d'amortissement à 0, rangée lue et vide, alors que le compte de l'immobilisation de la même rangée a une écriture (510, 512, 514)",
+   "conforme": true,
+   "resultat": "Conforme en test. Rejoué hors dépôt sur les vraies lignes lues : 510, 512 et 514 vides, phrase neuve. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "Case à 0 au FEC, mais un code de la rangée porte un montant sur la liasse lue, ou la colonne de l'an dernier en porte un",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "Case à 0 au FEC dont la rangée n'est pas lue en entier sur la liasse (code absent ou illisible)",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "Case du passif à 0 : colonne de l'an dernier non nulle, ou case non lue",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "Comptes touchés, ou FEC incomplet",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "294 : douze écritures d'un prêt avec la même raison et le même statut",
+   "conforme": true,
+   "resultat": "Conforme en test. Rejoué hors dépôt sur les vraies lignes lues : 24 raisons deviennent 2, somme de chaque prêt égale aux écritures du cabinet au centime. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "294 : même prêt, raison ou statut différents ; ou raison identique de deux prêts",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "Raison répétée sans prêt (autres cases : une raison par écriture, avec son écriture et son montant)",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "« prouvé à ce jour … (N raisons) » en tête de 294",
+   "conforme": true,
+   "resultat": "Conforme en test. Rejoué hors dépôt sur les vraies lignes lues : 26 raisons deviennent 4, montants inchangés. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "294 : plus de raisons que celles écrites (liste coupée)",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "Intérêts courus à la clôture calculés, différents du compte 1648 du cabinet",
+   "conforme": true,
+   "resultat": "Conforme en test. Rejoué hors dépôt sur les vraies lignes lues : somme, prêt manquant et total incomplet dits. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "Intérêts courus égaux au cabinet, en erreur, absents, sans aucun prêt lu ; ou case 294 prouvée",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "Mots internes dans une raison (numéro et date de lot, « détail hors dépôt : fichier », fichier .json ou .md entre parenthèses, « config quotesParts › … »)",
+   "conforme": true,
+   "resultat": "Conforme en test. Rejoué hors dépôt sur les vraies lignes lues : phrases des cases 156 et 294 sans mot interne, parenthèses équilibrées. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "Case prouvée, case sans raison, raison absente ou mal formée",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "Toute la liasse",
+   "conforme": true,
+   "resultat": "Conforme en test : entrée jamais modifiée, montants et statuts égaux ; les essais A22b à A22d (montants, statuts, compteurs avant et après) passent. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "294 : prêt sans écart calculé (tableau absent ou illisible, part du bien non prouvée)",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "2033-C : un compte 20 à 28 hors de toute rangée (216, 2816) et une case à 0",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "Rangée où un montant est lu et un autre code illisible",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "510 à 514 : amortissement de terrains",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "Plusieurs défauts à la fois sur une case à 0",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j9.test.js)"
+  },
+  {
+   "cas": "Test existant A22c-6, qui exige l'ancienne phrase « rangée de la liasse déposée »",
+   "conforme": true,
+   "resultat": "Deux attentes de A22c-6 changées (sans page lue, la phrase dit maintenant « pas lue en entier ») (tests/compta-lotA22c.test.js)."
+  }
+ ]
+}
