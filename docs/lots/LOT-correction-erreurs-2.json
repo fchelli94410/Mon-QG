@@ -1,0 +1,149 @@
+{
+ "lot": "correction-erreurs-2",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "agent a554ec6b7eb690f1c",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "regles_comptables": "aucune : aucun calcul dans ce lot",
+ "regles_en_attente": [
+  {
+   "id": "correction-erreur-comptable",
+   "raison": "Règle écrite et jugée « pro », appliquée seulement à partir du lot 64b"
+  }
+ ],
+ "sans_test": "Aucun calcul : le texte du choix est tenu par son empreinte dans tests/regles-choix.json (test bloquant déjà en place)",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 64, lot 64a repris avec une autre méthode (coordinateur, 24/12/2026) : pas de règle générale, un expert neuf écrit la contrepartie de chaque type d'erreur avec le texte officiel, tout type sans contrepartie prouvée reste « à prouver »",
+    "fait": true,
+    "preuve": "Choix réécrit en six cas fermés, contrepartie de chaque cas écrite par un expert et texte final jugé « pro » par un second expert neuf (docs/lots/LOT-correction-erreurs-2-regle.md) ; tout autre cas : « à prouver », sans écriture"
+   },
+   {
+    "demande": "Une seule fiche, bornée aux types dont les deux comptes ont été lus ; les autres types restent à part, sans écriture",
+    "fait": true,
+    "preuve": "Une seule fiche ; 29 écarts prouvés rangés un par un : 17 dans un seul des six cas, 12 sans écriture ; types à prouver nommés dans le texte"
+   },
+   {
+    "demande": "Aucun calcul dans ce lot : aucune écriture créée, aucun chiffre changé ; le programme qui range chaque écart vient avec le lot 64b",
+    "fait": true,
+    "preuve": "git diff du lot : une entrée de configuration, son empreinte et des documents ; aucun fichier de code ; grep du relecteur : aucun code ne lit ce choix"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Même facture comptée deux fois en charge, une seule dépense",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « (1) Même charge comptée deux fois ». Liste réelle : six écarts de ce type, rangement confirmé par l'expert du texte final."
+   },
+   {
+    "cas": "Même achat en charge et en immobilisation, déjà amorti un an",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « l'immobilisation et ses amortissements ne changent pas ». Liste réelle : un écart de ce type, rangement confirmé par l'expert du texte final."
+   },
+   {
+    "cas": "Achat retenu par le gérant sur un loyer, compté en charge puis une deuxième fois en immobilisation",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « immobilisation gardée : débit 108, crédit 772 ». Liste réelle : un écart de ce type, rangement confirmé par l'expert du texte final."
+   },
+   {
+    "cas": "Mensualités d'un prêt en pause comptées comme payées, intérêts repris ensuite plus élevés",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « crédit 164 du capital remboursé selon les comptes ». Liste réelle : un écart de ce type, rangement confirmé par l'expert du texte final."
+   },
+   {
+    "cas": "Appel de charges du premier trimestre suivant, compté dans l'exercice clos, prélevé en janvier",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « la charge est comptée en plus, au compte de sa nature, avec son paiement de l'exercice ». Liste réelle : un écart de ce type, rangement confirmé par l'expert du texte final."
+   },
+   {
+    "cas": "Petite pièce d'entretien ajoutée à la valeur de radiateurs et amortie avec eux",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « le reste au débit 672 ». Liste réelle : un écart de ce type, rangement confirmé par l'expert du texte final."
+   },
+   {
+    "cas": "Taxe payée en entier par l'exploitant, part de la location comptée trop bas",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « débit 672, crédit 108 pour la partie prouvée ». Liste réelle : cinq écarts de ce type, rangement confirmé par l'expert du texte final."
+   },
+   {
+    "cas": "Achat de la location remboursé à l'exploitant par une autre société",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « dépense comptée une seule fois et remboursée par une autre société ». Aucun écart prouvé de ce type à ce jour : lu sur un écart encore « à prouver »."
+   },
+   {
+    "cas": "Assurance payée en 2025 qui couvre aussi 2026",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « charge payée d'avance ». Aucun écart prouvé de ce type à ce jour : lu sur un écart encore « à prouver »."
+   },
+   {
+    "cas": "Intérêts d'un prêt laissé hors du bilan, déduits par le cabinet",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « aucune écriture tant que leur sort comptable n'est pas prouvé ». Liste réelle : un écart de ce type, rangement confirmé par l'expert du texte final."
+   },
+   {
+    "cas": "Deux écarts qui visent la même somme de l'exercice clos",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « une même somme de l'exercice clos n'est corrigée qu'une fois ». Liste réelle : un couple d'écarts (le doublon seul est corrigé) de ce type, rangement confirmé par l'expert du texte final."
+   },
+   {
+    "cas": "Texte du choix changé sans refaire son empreinte ni son verdict",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Vu en vrai : un mot du choix changé dans le fichier, tests/compta-lot51e.test.js en échec (« choix changé »), réussi une fois le texte remis."
+   },
+   {
+    "cas": "Trois factures différentes dans la même ligne groupée du gérant, chacune aussi comptée seule",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « une ligne qui regroupe plusieurs factures peut être corrigée une fois pour chacune ». Liste réelle : trois écarts de ce type, rangement confirmé par l'expert du texte final."
+   },
+   {
+    "cas": "Doublon dont le paiement au fournisseur par le gérant n'est pas vu",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « la pièce et les deux lignes comptées suffisent ». Liste réelle : cinq écarts de ce type, rangement confirmé par l'expert du texte final."
+   },
+   {
+    "cas": "Prêt repris après une pause avec une échéance plus élevée que celle des comptes",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « jamais sur la seule échéance en pause ». Liste réelle : un écart de ce type, rangement confirmé par l'expert du texte final."
+   },
+   {
+    "cas": "Retenue d'une plateforme sans motif écrit",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « retenue d'une plateforme ». Liste réelle : deux écarts de ce type, rangement confirmé par l'expert du texte final."
+   },
+   {
+    "cas": "Achat compté une fois et remboursé par le vendeur",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « ou par le vendeur ». Liste réelle : un écart de ce type, rangement confirmé par l'expert du texte final."
+   },
+   {
+    "cas": "Vente comptée trop haut, ou charge comptée une fois mais trop haut",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « vente oubliée ou comptée trop haut, retenue d'une plateforme, charge comptée une seule fois mais trop haut ». Liste réelle : deux écarts de ce type, rangement confirmé par l'expert du texte final."
+   },
+   {
+    "cas": "Solde de charges de l'exercice clos payé seulement l'année suivante",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « payée par l'exploitant pendant ce même exercice ». Liste réelle : un écart de ce type, rangement confirmé par l'expert du texte final."
+   },
+   {
+    "cas": "Amortissement de l'exercice de correction déjà passé sur la pièce sortie de l'immobilisation",
+    "fait": true,
+    "preuve": "docs/essais/LOT-correction-erreurs-2.json : Phrase présente dans le choix rangé (cherchée par programme) : « l'amortissement de l'exercice de correction est calculé sans elle, sans 672 ni 772 ». Aucun amortissement 2026 n'est encore compté : cas lu sur le texte, pas sur une donnée."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "L'avis d'expert liste les textes lus par extraits et ceux qui ne l'ont pas été ; réserve 1 : contreparties marquées « déductions »",
+   "service_sature": "sans objet : aucun service appelé, un réglage et des documents seulement",
+   "donnee_absente": "Texte du choix : tableau de prêt qui ne s'équilibre pas = aucune écriture ; cas non prévu = « à prouver ». Choix sans passage ni rapport refusé par scripts/controle-lot.mjs"
+  },
+  "tests": "Suite complète le 24/12/2026 en trois parts parallèles : un seul échec sur 4 696 essais (49-1, minuterie d'écran sous charge), relancé seul : réussi ; eslint, tsc et les sept suites .mjs : 0 échec",
+  "retour_arriere": "git revert du lot : l'ancienne phrase revient ; aucun code ne la lit, aucune donnée en base",
+  "controle_en_ligne": "Présence du choix dans main et contrôle du lot vert ; aucun écran ni chiffre ne doit changer, rien à regarder dans l'appli"
+ },
+ "base": "4093204501972148e3b9036b35b2315546d3433f",
+ "relu": "25e742ebef4d7034c169e3140f478d7853b218e5",
+ "rapport": "docs/lots/LOT-correction-erreurs-2-relecture.md",
+ "rapport_sha256": "791af9abc5627ae9f9189693b40061e621867fca4016dda7512372339db47b03"
+}
