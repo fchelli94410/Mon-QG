@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-72b",
+  "code": "ba3f73c960fc9a3b493ec5251d10fb38726cb258",
+  "cas": [
+    { "cas": "version datée d'un n° dont une autre version a une date ambiguë (vrai cas, données en base seulement)", "conforme": true, "resultat": "raison distincte posée au classement et au journal ; la version datée n'est plus listée en créance au 31/12 ; les encaissements déjà reliés sont inchangés (8 reliés, 3 sans n° à prouver, 4 restes dus au lieu de 5)" },
+    { "cas": "n° sans autre version", "conforme": true, "resultat": "inchangé : créance comme avant (test 72b-2)" },
+    { "cas": "version sans date elle-même", "conforme": true, "resultat": "garde sa raison du lecteur, jamais la raison distincte (tests 72b-1, 72b-3)" },
+    { "cas": "encaissement qui cite le n°", "conforme": true, "resultat": "jamais relié à la version datée (hors raisons de version du lot 72a, test 72b-2)" },
+    { "cas": "journal", "conforme": true, "resultat": "rien écrit, statut avec la raison distincte (test 72b-4, tests 78a-3a-9 et ventes-portee-1 mis à jour)" }
+  ],
+  "tests": "node --test tests/fci-72b-sans-date.test.js tests/fci-b3-78a3a.test.js : 16/16 ; tests ventes et factures émises : 0 échec"
+}
