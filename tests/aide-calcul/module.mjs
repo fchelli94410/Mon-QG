@@ -18,6 +18,6 @@ export default async function (req, res) {
   if (quoi === 'tranches') { const l = []; for (;;) { for (let i = 0; i < 1e4; i++) l.push({ i, t: `x${i}` }); await new Promise((ok) => setImmediate(ok)); } }
   if (quoi === 'mesure') return avecMesure(async (_, /** @type {any} */ r) => { await (await fetch(req.body.base)).text(); r.statusCode = 200; r.end('{}'); }, () => req.body.base)(req, res);
   if (quoi === 'rejet') { void Promise.reject(new TypeError('NOM SECRET')); await pause(20); return rendre({ vivant: true }); }
-  if (quoi === 'erreur') throw new Error('NOM SECRET');
+  if (quoi === 'erreur') throw new TypeError('NOM SECRET');
   if (quoi === 'env') return rendre({ v: process.env.VERCEL, tz: new Date(2025, 0, 1).getTimezoneOffset() });
 }

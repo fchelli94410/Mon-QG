@@ -174,8 +174,9 @@ function comptesControles(j, cfg) {
  */
 export async function rangerJournalLmnp(an, d) {
   if (d) return calculer(an, d);
-  // lot calcul-a-part : robot qui redemande après une réponse perdue = le calcul déjà en route, jamais deux à la fois ; suspendu depuis 300 s = plus attendu
-  const deja = enCours.get(an); if (deja && Date.now() - deja.le < 300e3) return deja.p;
+  // lot calcul-a-part : robot qui redemande après une réponse perdue = le calcul déjà en route, jamais deux à la fois. Le serveur répond 504 à 300 s et le robot
+  // redemande jusqu'à 90 s après : il doit encore rejoindre le premier. Au-delà de 600 s, suspendu = plus attendu
+  const deja = enCours.get(an); if (deja && Date.now() - deja.le < 600e3) return deja.p;
   const c = { le: Date.now(), p: calculer(an, {}) }; enCours.set(an, c);
   try { return await c.p; } finally { if (enCours.get(an) === c) enCours.delete(an); }
 }

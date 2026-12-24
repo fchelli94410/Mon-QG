@@ -61,7 +61,7 @@ test('calcul arrêté, à court de mémoire ou route en erreur : 500 sans détai
       assert.equal((await demander(port, '/', { method: 'GET' })).code, 200);
       assert.deepEqual(json(await demander(port, op('attend&ms=1'))), { corps: {} }, q);
     }
-    assert.doesNotMatch(journal.join(), /SECRET/);
+    assert.doesNotMatch(journal.join(), /SECRET/); assert.ok(journal.includes('erreur /api/compta : TypeError'), 'nom de l’erreur gardé');
   }, { memoireMo: 32 });
 });
 
@@ -84,16 +84,19 @@ test('calcul sans fin : programme muet arrêté puis remplacé ; demande suspend
   }, { dureeMs: 100, muetMs: 300 });
 });
 
-test('arrêt demandé par l’hébergeur pendant un calcul : le vrai serveur s’arrête, le calcul ne le retient pas et ne lui survit pas', async () => {
-  const p = spawn(process.execPath, ['--input-type=module', '-e', `import { creerServeur } from ${JSON.stringify(new URL('../scripts/serveur-secours.mjs', import.meta.url).href)}; import { aPart } from ${JSON.stringify(new URL('../scripts/calcul-a-part.mjs', import.meta.url).href)};
-    const m = aPart(${JSON.stringify(MODULE)}), s = creerServeur({ charger: async () => m }); s.listen(0, '127.0.0.1', () => console.log('port ' + s.address().port));
-    process.on('SIGTERM', () => { s.close(() => process.exit(0)); setTimeout(() => process.exit(0), 500).unref(); });`], { stdio: ['ignore', 'pipe', 'inherit'] });
-  const port = await new Promise((ok) => p.stdout.on('data', (t) => { const m = /port (\d+)/.exec(String(t)); if (m) ok(Number(m[1])); }));
-  demander(port, op('sans-fin')).catch(() => {}); await new Promise((ok) => setTimeout(ok, 300));
-  const d = Date.now(); const enfants = readdirSync('/proc').filter((x) => /^\d+$/.test(x) && pere(x) === p.pid); assert.equal(enfants.length, 1);
-  p.kill('SIGTERM');
-  assert.equal(await new Promise((ok) => p.on('exit', ok)), 0); assert.ok(Date.now() - d < 5000);
-  await new Promise((ok) => setTimeout(ok, 200)); assert.equal(pere(enfants[0]), null, 'calcul arrêté avec le serveur');
+test('vrai serveur : la route compta ouvre un programme à part ; arrêté par l’hébergeur, il s’arrête et l’emporte avec lui', async () => {
+  const p = spawn(process.execPath, ['scripts/serveur-secours.mjs'], { cwd: RACINE, env: { PATH: process.env.PATH, PORT: '0', VERCEL_ENV: 'preview' }, stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    const port = await new Promise((ok) => p.stdout.on('data', (t) => { const m = /port (\d+)/.exec(String(t)); if (m) ok(Number(m[1])); }));
+    const enfants = () => readdirSync('/proc').filter((x) => /^\d+$/.test(x) && pere(x) === p.pid);
+    assert.equal((await demander(port, '/', { method: 'GET' })).code, 200); assert.equal(enfants().length, 0, 'ouvert à la première demande seulement');
+    assert.equal((await demander(port, op('journallmnp&an=2025'))).code, 401);
+    const [e, ...plus] = enfants(); assert.ok(e); assert.deepEqual(plus, []); assert.match(readFileSync(`/proc/${e}/cmdline`, 'utf8'), /calcul-a-part\.mjs.*api\/compta\.js/);
+    process.kill(Number(e), 'SIGSTOP'); // calcul d'un bloc : il ne répond plus à rien
+    const d = Date.now(); p.kill('SIGTERM');
+    assert.equal(await new Promise((ok) => p.on('exit', ok)), 0); assert.ok(Date.now() - d < 5000);
+    await new Promise((ok) => setTimeout(ok, 200)); assert.equal(pere(e), null, 'calcul arrêté avec le serveur');
+  } finally { p.kill('SIGKILL'); }
 });
 
 test('octets reçus de la base : comptés dans le programme de calcul, en-tête transmis au robot', async () => {
@@ -103,7 +106,7 @@ test('octets reçus de la base : comptés dans le programme de calcul, en-tête 
 
 test('un correctif du programme de calcul fait avancer le secours', () => { assert.equal(effetSecours('scripts/calcul-a-part.mjs'), true); assert.equal(effetSecours('scripts/controle-lot.mjs'), false); });
 
-test('journal LMNP demandé deux fois pour la même année : un seul calcul ; autre année à part ; suspendu depuis 300 s = plus attendu', async (t) => {
+test('journal LMNP demandé deux fois pour la même année : un seul calcul ; autre année à part ; après un 504 on le rejoint encore ; suspendu depuis 600 s = plus attendu', async (t) => {
   const vrai = globalThis.fetch, env = { ...process.env }; let n = 0; /** @type {(() => void)[]} */ let lacher = [];
   t.after(() => { globalThis.fetch = vrai; process.env = env; });
   process.env.SUPABASE_URL = 'https://exemple.invalid'; process.env.SUPABASE_SERVICE_KEY = 'x'.repeat(40);
@@ -112,9 +115,11 @@ test('journal LMNP demandé deux fois pour la même année : un seul calcul ; au
   const a = rangerJournalLmnp(2025); await tour(); const seul = n; assert.ok(seul > 0, 'la base est demandée');
   const b = rangerJournalLmnp(2025); await tour(); assert.equal(n, seul, 'rien de plus demandé à la base');
   const c = rangerJournalLmnp(2024); await tour(); assert.equal(n, 2 * seul, 'autre année');
-  const heure = Date.now; Date.now = () => heure() + 301e3; let e; try { e = rangerJournalLmnp(2025); } finally { Date.now = heure; } await tour(); assert.equal(n, 3 * seul, 'plus attendu');
+  const heure = Date.now, dans = async (/** @type {number} */ s) => { Date.now = () => heure() + s * 1000; try { return [rangerJournalLmnp(2025)]; } finally { Date.now = heure; } };
+  const [f] = await dans(395); await tour(); assert.equal(n, 2 * seul, 'redemande après un 504 : rejoint le premier');
+  const [e] = await dans(601); await tour(); assert.equal(n, 3 * seul, 'plus attendu');
   const fin = setInterval(() => { for (const f of lacher.splice(0)) f(); }, 5);
-  try { for (const r of await Promise.all([a, b, c, e])) assert.deepEqual(r, { ok: false, code: 'lecture-ratee' }); } finally { clearInterval(fin); }
+  try { for (const r of await Promise.all([a, b, c, e, f])) assert.deepEqual(r, { ok: false, code: 'lecture-ratee' }); } finally { clearInterval(fin); }
   const avant = n; const g = rangerJournalLmnp(2025); await tour(); assert.ok(n > avant, 'calcul fini = le suivant repart'); for (const f of lacher.splice(0)) f(); const h = setInterval(() => { for (const f of lacher.splice(0)) f(); }, 5); await g; clearInterval(h);
 });
 

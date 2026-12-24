@@ -27,7 +27,7 @@ export function aPart(module, { memoireMo = MEMOIRE_MO, dureeMs = DUREE_MAX, mue
     process.once('exit', tuer); // jamais un calcul orphelin
     // un programme fini ne reçoit plus rien ; ses demandes en route échouent, la suivante en ouvre un autre
     const fini = () => { process.off('exit', tuer); if (calcul === c) calcul = null; for (const a of attentes.values()) a.non(new Error('calcul arrêté')); attentes.clear(); };
-    p.on('message', (/** @type {any} */ m) => { const a = attentes.get(m.n); attentes.delete(m.n); if (a) { if (m.erreur) a.non(new Error('calcul en erreur')); else a.ok(m); } });
+    p.on('message', (/** @type {any} */ m) => { const a = attentes.get(m.n); attentes.delete(m.n); if (a) { if (m.erreur) a.non(Object.assign(new Error('calcul en erreur'), { name: m.erreur })); else a.ok(m); } });
     p.on('error', () => { tuer(); fini(); }); p.on('exit', fini); p.on('disconnect', () => { tuer(); fini(); });
     p.unref(); p.channel?.unref(); // ne retient pas l'arrêt du serveur
     return c;
@@ -73,6 +73,6 @@ if (process.send && process.argv[2] === ROLE && process.argv[1] === ICI) {
         import(module).then((x) => x.default({ ...d, body: corps }, res)).then(() => { if (!res.headersSent) non(new Error('sans réponse')); }, non);
       });
       rendre({ n: m.n, ...r, entetes });
-    } catch { rendre({ n: m.n, erreur: true }); }
+    } catch (e) { rendre({ n: m.n, erreur: nom(e) }); }
   });
 }
