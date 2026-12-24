@@ -87,7 +87,7 @@ test('A77t : chaque code d’affectation est dans la liste fermée du robot', ()
   for (const c of CODES_AFFECTATION) assert.ok(RAISONS.includes(c), c);
 });
 
-test('A77t : second calcul mesuré : deux calculs d’un journal de 2 000 écritures inventées sous 2 s', () => {
+test('A77t : second calcul mesuré : deux calculs d’un journal de deux mille écritures inventées sous 2 s', () => {
   const cfg = { ouverture: { code: 'AN', lib: 'AN' }, comptes: {}, journaux: {} };
   const od = Array.from({ length: 2000 }, (_, i) => ({ journal: 'OD', date: '2031-06-01', source: `s${i}`, lignes: [{ compte: '615000', debit: 10, credit: 0 }, { compte: '108000', debit: 0, credit: 10 }] }));
   const t = Date.now();
