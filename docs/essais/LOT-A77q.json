@@ -1,16 +1,16 @@
 {
   "lot": "A77q",
-  "code": "8a440350f45575ac4eb596e657034674ae140e81",
+  "code": "6f6520daf7d9ae5e0cfa1df4cfddb7ed2edb6e19",
   "cas": [
     {
       "cas": "Location meublée en bénéfice l'année d'avant (données inventées) : bilan de clôture avec le résultat au 120.",
       "conforme": true,
-      "resultat": "aNouveaux (api/_ecritures.js) sur une balance inventée en bénéfice, decision { reste: '108000' } : à-nouveaux avec le 120 au crédit, puis écriture d'affectation débit 120 / crédit 108 ; erreurs vides. Conforme au choix. Panne « dest = '119000' » : test « A51m cas 1 » en échec, sans la panne vert."
+      "resultat": "aNouveaux (api/_ecritures.js) sur une balance inventée en bénéfice, decision { reste: '108000' } : à-nouveaux avec le 120 au crédit, puis écriture d'affectation débit 120 / crédit 108 ; erreurs vides. Conforme au choix."
     },
     {
       "cas": "Location meublée en perte l'année d'avant (données inventées) : résultat au 129.",
       "conforme": true,
-      "resultat": "Même essai en perte : à-nouveaux avec le résultat au débit, affectation débit 108 / crédit du compte de résultat ; erreurs vides."
+      "resultat": "Même essai en perte : à-nouveaux avec le résultat au débit, affectation débit 108 / crédit du compte de résultat ; erreurs vides. Panne « dest = '119000' » (api/_ecritures.js) : test « A51m cas 1 » (perte) en échec, vert sans la panne."
     },
     {
       "cas": "Résultat de l'année d'avant nul.",
@@ -24,8 +24,8 @@
     },
     {
       "cas": "Compte de destination de l'affectation absent de la configuration.",
-      "conforme": true,
-      "resultat": "decision {} sans reste, en bénéfice : affectationEcriture = null et l'erreur « compte de destination du reste du bénéfice absent de la décision (reste) : écriture d'affectation non passée, résultat laissé en 120000 »."
+      "conforme": false,
+      "resultat": "En partie seulement. Bénéfice, decision {} : affectationEcriture = null et erreur « compte de destination du reste du bénéfice absent de la décision (reste) … résultat laissé en 120000 » (conforme). Perte, decision {} (essai refait après la 1re relecture) : erreurs vides, affectation débit 119000 / crédit 129000 : la perte part au report à nouveau sans erreur, contraire au choix. Aujourd'hui sans effet en ligne : config/plan-comptable-lmnp.json porte le 108 ; manque écrit dans « non_couvert » de tests/regles-choix.json, à régler avec a11 (code non changé par ce lot, config seulement)."
     },
     {
       "cas": "Report à nouveau (compte 11) présent dans un bilan d'ouverture d'entreprise individuelle.",
@@ -35,7 +35,7 @@
     {
       "cas": "FEC de l'année d'avant absent ou illisible.",
       "conforme": true,
-      "resultat": "api/_compta_journal_lmnp.js › aNouveaux lu : jeu FEC N-1 absent = code « fec-precedent-absent », faits incomplets ou illisibles = « fec-precedent-illisible », ouvertures null ; rien d'inventé."
+      "resultat": "api/_compta_journal_lmnp.js › aNouveaux lu : jeu FEC N-1 absent = code « fec-precedent-absent », faits incomplets ou illisibles = « fec-precedent-illisible », ouvertures null ; rien d'inventé. Pannes de tests/regles-choix.json sur « fec-precedent-absent » et « fec-precedent-illisible » : test A77d en échec avec chacune, vert sans."
     },
     {
       "cas": "Journal de l'étape 77 (journal-lmnp.js) : aucune OD d'affectation aujourd'hui.",
