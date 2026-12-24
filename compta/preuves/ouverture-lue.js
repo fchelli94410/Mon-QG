@@ -4,13 +4,13 @@
 //  - un doute = { erreur } sans aucune ligne ; jamais une exception, une ouverture partielle ni un retour au FEC ;
 //  - lignes au format de journal.js › construireJournal, toujours « a-prouver » : reprises du cabinet, jamais corrigées ici (PCG art. 112-2).
 // Limites : une clé changée avec son empreinte refaite passe ; un grand livre changé depuis ne se voit pas (le robot refait la clé) ;
-// « egal-depose » = égal à l'euro par case, les centimes viennent du FEC du cabinet. Pas encore branché (lots 66b et 66c).
+// « egal-depose » = égal à l'euro par case, les centimes viennent du FEC du cabinet. Branché pour les sociétés (lot ouverture-societes-1) ; location meublée = 66b.
 // Cas : docs/lancements/LOT-ouverture-lue-1.json.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 const req = createRequire(import.meta.url);
-const REGLAGES = { premiereAnnee: req('../../config/ouverture-lue.json').premiere_annee, tiers: req('../../config/ouverture-entites.json').tiers, journaux: req('../../config/journal-entites.json').entites };
+export const REGLAGES = { premiereAnnee: req('../../config/ouverture-lue.json').premiere_annee, tiers: req('../../config/ouverture-entites.json').tiers, journaux: req('../../config/journal-entites.json').entites };
 
 export const LMNP = 'LMNP';
 export const ARRETS_LECTURE = Object.freeze(['annee-illisible', 'reglage-illisible', 'societe-inconnue', 'lecture-ratee', 'ouverture-absente', 'ouverture-illisible', 'ouverture-retouchee', 'ouverture-autre-annee',

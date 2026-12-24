@@ -272,3 +272,12 @@ test('lot champs-journaux-1 : frais du notaire prouvés, versement d\'un tiers :
   const j = jugerForme(v, 'societe', {});
   assert.deepEqual(j.inconnus, []); assert.ok(j.bloquants.some((x) => x.champ === '.ecritures[].lignes[].statut' && x.vu === 'a-prouver'));
 });
+
+test('ouverture lue en base (lot ouverture-societes-1) : le FEC de N-1 prouve l\'absence des frais seulement s\'il est celui de l\'ouverture', () => {
+  const O = (/** @type {number} */ c) => ({ compte: '101300', aux: null, auxLib: null, debit: 0, credit: c, statut: 'a-prouver', raison: 'repris du cabinet (inventé)' });
+  const avec = (/** @type {number} */ c, /** @type {any[]} */ fec) => journalEntite({ an: 2029, cfg: CFG, classement: CL(BANQUE), fec, releves: null, suivants: [], fiches: [], dat: null, gl: null, not: jeuNot([R]), ouverture: { lignes: [O(c)] } });
+  assert.equal(st(avec(100000, FEC)).statut, 'prouve'); // inventé
+  for (const [r, mot] of /** @type {[any, RegExp][]} */ ([[avec(100001, FEC), /différent de l'ouverture lue/], [avec(100000, []), /différent de l'ouverture lue|non rangé/]])) { // inventé
+    assert.equal(st(r).statut, 'a-prouver'); assert.match(st(r).raison, mot); assert.ok(sansOd(r));
+  }
+});
