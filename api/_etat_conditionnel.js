@@ -1,6 +1,6 @@
 // Lot SJ-2d (23/12/2026) : écriture d'une clé de qg_etat seulement si elle n'a pas changé depuis sa lecture. Deux appareils en même
 // temps : le second est prévenu (faux) et recommence sur la valeur relue, rien n'est perdu. Une version pour la base, une en mémoire
-// (tests), branchées dans api/_pieces.js. Appelants : api/_compta_sans_justificatif.js, api/_compta_ecarts.js.
+// (tests), branchées dans api/_pieces.js. Appelants : api/_compta_sans_justificatif.js, api/_ecriture_personne.js.
 import { refuserClesFaits } from './_faits.js';
 
 /** date d'écriture toujours plus récente que celle lue : une même date ne sert jamais deux fois @param {string} [lue] */

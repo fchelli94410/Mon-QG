@@ -12,6 +12,8 @@ import { dateOk, lireLigneFec } from './ligne-fec.js';
 export const VERSION_FEC_COMPTES = 'fec-comptes-3';
 export const CAUSES_FEC = ['oubli', 'double', 'mauvaise-annee', 'charge-ou-immobilisation', 'brut-ou-net', 'cle', 'classement', 'pret', 'arrondi', 'regroupement', 'amortissement', 'a-prouver'];
 const CAPITAUX = '10-11-12', MOTIF_MIN = 15, EURO = 100, CALCUL = 'calcul|';
+/** motif écrit par une personne : trois mots au moins, jamais « divers » @param {any} m */
+export const motifEcrit = (m) => { const t = typeof m === 'string' ? m.trim() : ''; return t.length >= MOTIF_MIN && t.split(/\s+/).length >= 3 && !/^divers/i.test(t); };
 const parTexte = (/** @type {any} */ a, /** @type {any} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 const jours = (/** @type {string} */ a, /** @type {string} */ b) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 864e5;
 const net = (/** @type {any} */ l) => l.debit - l.credit;
@@ -136,7 +138,7 @@ function trierCauses(/** @type {any} */ causes, /** @type {Map<string, any>} */ 
   /** @type {any[]} */ const admises = [], refusees = [];
   for (const k of liste) {
     const lisible = k && typeof k === 'object' && typeof k.id === 'string' && k.id !== '' && Array.isArray(k.lignes), motif = lisible && typeof k.motif === 'string' ? k.motif.trim() : '';
-    let raison = !lisible ? 'cause illisible (id et lignes exigés)' : ids.get(k.id) > 1 ? 'identifiant de cause en double' : !CAUSES_FEC.includes(k.type) ? 'type hors de la liste fermée' : motif.length < MOTIF_MIN || motif.split(/\s+/).length < 3 || /^divers/i.test(motif) ? 'motif écrit exigé'
+    let raison = !lisible ? 'cause illisible (id et lignes exigés)' : ids.get(k.id) > 1 ? 'identifiant de cause en double' : !CAUSES_FEC.includes(k.type) ? 'type hors de la liste fermée' : !motifEcrit(motif) ? 'motif écrit exigé'
       : !k.lignes.length ? 'aucune ligne citée' : k.lignes.some((/** @type {any} */ c) => cites.get(c) > 1) ? 'ligne citée deux fois' : k.lignes.some((/** @type {any} */ c) => !parCle.has(c)) ? 'ligne inconnue ou retirée' : null;
     const ls = raison ? [] : k.lignes.map((/** @type {string} */ c) => parCle.get(c));
     raison = raison || refusType(k, ls, { ...x, cites });
