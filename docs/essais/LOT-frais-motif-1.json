@@ -1,6 +1,6 @@
 {
  "lot": "frais-motif-1",
- "code": "462bb7ab3a2247120cff4a176e606bdc711ce6b3",
+ "code": "8a82871b31883ca7f8ccfdc38a6b7c78e8937ad9",
  "cas": [
   {
    "cas": "Virement instantané au gérant sans motif ; en face, le même jour, une seule ligne du même montant, émise par la société, motif « frais km » et un mois.",
@@ -20,7 +20,7 @@
   {
    "cas": "Motif d'une autre nature (loyer, prêt), « frais » au milieu d'une phrase, ou frais qui ne sont pas une note (« frais de notaire », « frais de dossier », « frais apporteur »).",
    "conforme": true,
-   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : loyer, prêt, notaire, dossier, apporteur, « frais » au milieu : rien ne change"
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : loyer, prêt, notaire, dossier, apporteur, « frais » au milieu, mot non permis après le mois : rien ne change"
   },
   {
    "cas": "Même montant trouvé trois jours avant, viré par le gérant à lui-même avec le motif « frais ».",
@@ -70,7 +70,7 @@
   {
    "cas": "Journal de la société après le changement.",
    "conforme": true,
-   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : contrepartie des notes de frais au journal, banque, résultat et équilibre inchangés"
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : journal construit avec les vrais réglages : contrepartie des notes de frais, banque et résultat inchangés"
   },
   {
    "cas": "Référence seule faite d'un code (« FKM0625 »).",
