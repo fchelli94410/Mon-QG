@@ -402,7 +402,7 @@ test('A77h : pièce Booking reliée à un débit : lue en base et passée au mod
   // vendeur non lu : nom du fichier ; liasse absente : écritures de fin d'année nulles, jamais une liste vide
   const e = await base({ verdicts: [{ ...PIECES[0], pieces: ['f1#1'] }] }); await ranger1(e, 'lmnp', { ...PIECE, vendeur: null }); await lancerP(e, { modules: { ecrituresPlateformes: faux } }); assert.deepEqual(vu.piecesDebits, [{ cle: 'f1#1', vendeur: 'f1.pdf' }]); assert.equal(vu.od, null); assert.equal(vu.liasseFraiche, false);
   // résultat des plateformes dans les sources : changé seul (journal figé), il fait réécrire
-  const s = (await lu(e))[0].sources; assert.match(s.plateformes_sha, /^[0-9a-f]{64}$/); assert.equal(s.plateformes.length, 6); const fige = { journalLmnp: () => ({ erreur: 'fige' }) }, avec = (x) => lancerP(e, { modules: { ...fige, ecrituresPlateformes: () => ({ od: [], familles: [], ecartees: x, non_calculees: [] }) } });
+  const s = (await lu(e))[0].sources; assert.match(s.plateformes_sha, /^[0-9a-f]{64}$/); assert.equal(s.plateformes.length, 7); const fige = { journalLmnp: () => ({ erreur: 'fige' }) }, avec = (x) => lancerP(e, { modules: { ...fige, ecrituresPlateformes: () => ({ od: [], familles: [], ecartees: x, non_calculees: [] }) } });
   await avec([]); assert.equal((await avec([])).deja, true); assert.equal((await avec([1])).deja, false);
 });
 
@@ -554,4 +554,10 @@ test('A77-b11 : achat de l\'exercice non payé = aucune dotation au journal, lis
   assert.deepEqual(j.fin_annee.ecartees.filter((x) => x.famille === 'dotations').map((x) => [x.source, x.montant, x.raison]), [[`dotation-${AN}-Z2`, 50, 'immobilisation absente du journal : facture lue, paiement à prouver : achat non écrit']]);
   assert.deepEqual(cs.cases['254'].ecart_tableau, { montant: 50, raison: 'achats de l\'exercice à prouver : dotations au tableau, absentes du journal' }); assert.equal(cs.cases['254'].total, 100);
   assert.equal(j.sources.fin_sha.length, 64); assert.ok(v.fin.immobilisations.achatsEcrits.get('fait:z2'), 'second passage : immobilisations lues sur le journal');
+});
+
+test('lot PP4 : le jeu « paypal-banque » actif arrive au journal, sa clé est dans les sources ; un nouveau jeu fait recalculer', async () => {
+  const b = await base(), vus = [], modules = { journalLmnp: (e) => { vus.push(e.paypalBanque); return journalLmnp(e); } }; await lancer(b, { modules }); assert.equal(vus.at(-1), null); assert.equal((await lancer(b)).deja, true);
+  const cle = await jeu(b.faits, 'paypal-banque', AN, { version_code: 'x', mouvements: [], a_prouver: [] }), r = await lancer(b, { modules }); assert.deepEqual([r.ok, r.deja], [true, false]);
+  assert.equal(vus.at(-1).cle, cle); assert.ok((await lu(b))[0].sources.plateformes.includes(cle)); assert.equal((await lancer(b)).deja, true);
 });

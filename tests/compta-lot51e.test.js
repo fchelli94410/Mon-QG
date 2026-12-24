@@ -75,7 +75,8 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'relevé incomplet : écrit, jamais « reliée »',
       'versement différent de la somme de ses lignes : écrit, « à prouver »',
       'aucun compte de charge ni de produit dans l\'écriture',
-      'virement classé hors de la plateforme : le 467 n\'est crédité qu\'une fois'
+      'virement classé hors de la plateforme : le 467 n\'est crédité qu\'une fois',
+      'un crédit de banque relié à un retrait PayPal passe au 108, aucun compte de résultat ne bouge'
     ],
     sans_code: [],
     hors_regle: []
