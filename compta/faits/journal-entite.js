@@ -477,6 +477,18 @@ export function controlerBanqueCabinet(j, bc, cfg, statuts, fecRange, ouv = []) 
 }
 
 /**
+ * Lot FCI-71h : comptes créés par la config du notaire (od.notaire : compte_associe, natures[].compte, correction ; jamais le compte du
+ * notaire lui-même ni compte_cabinet, numéro du cabinet). Seul endroit qui connaît cette structure. Config absente ou mal formée : [].
+ * @param {any} cfg @returns {string[]}
+ */
+export function comptesCreesNotaire(cfg) {
+  const N = cfg && typeof cfg === 'object' && cfg.od && typeof cfg.od === 'object' ? cfg.od.notaire : null;
+  if (!N || typeof N !== 'object' || Array.isArray(N)) return [];
+  const natures = Array.isArray(N.natures) ? N.natures.map((/** @type {any} */ x) => (x && typeof x === 'object' ? x.compte : null)) : [];
+  return [...new Set([N.compte_associe, ...natures, N.correction].filter((c) => typeof c === 'string' && /^\d{3,}$/.test(c)))];
+}
+
+/**
  * Notaire : un débit de banque de la règle = la somme des crédits « Reçu de » (motif recu) d'une même date du relevé, de la date du
  * débit à delai_jours après ; un crédit de banque = un débit « restitution » de même montant du relevé, de delai_jours avant à la date
  * du crédit. Ligne reliée : statut « reliee », preuve = clés des faits. Somme gardée par le notaire (versements reliés − restitutions
