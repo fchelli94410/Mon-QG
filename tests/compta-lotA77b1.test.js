@@ -184,3 +184,14 @@ test('cas 6 (suite, relecture) : classement différent des règles ou règle inc
   assert.deepEqual(ecr(j, id(a, 1))[0].lignes[1].biens, ['grandport']);
   assert.deepEqual(ecr(j, id(a, 2))[0].lignes[1].biens, ['b1']);
 });
+
+test('validation commune (après fusion de journal-corrections-2) : biens connu, son changement classé « preuve », jamais comptable', async () => {
+  const { comparerJournaux } = await import('../compta/faits/validation.js');
+  const l = L(1, -1200), faire = (b) => J([l], [C(l, 'sansbien')], { verdicts: V(verdict(l, { biens: [b], pieces: ['p1'] })) }).ecritures;
+  const a = faire('b1'), b = faire('b2');
+  assert.equal(comparerJournaux({ ecritures: a }, { ecritures: a }).erreur, undefined);
+  const r = comparerJournaux({ ecritures: a }, { ecritures: b });
+  assert.equal(r.erreur, undefined);
+  assert.deepEqual(r.preuve, ['A|r1|1']);
+  assert.deepEqual([r.comptable.length, r.descriptif.length], [0, 0]);
+});

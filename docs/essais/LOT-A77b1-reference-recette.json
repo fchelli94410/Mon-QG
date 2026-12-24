@@ -5,6 +5,13 @@
   "tests/compta-lotA77b1.test.js"
  ],
  "fichiers": {
+  "tests/compta-energie-eau-1.test.js": {
+   "appels": 2,
+   "empreintes": [
+    "08cbb397114ff4509c455e286d3ba86706574524327415d72bc46d88b538987f",
+    "11d3e32a77f4229172d036c4daa0e874527627c5a90f15aba3958aa3b202c8e6"
+   ]
+  },
   "tests/compta-lmnp-fec-controle.test.js": {
    "appels": 1,
    "empreintes": [
@@ -1424,6 +1431,13 @@
     "d414f815726e189eea70fa4e8e08b6ea343892d7738a6b2a17591169282de670",
     "e2fc7c761db5ea65a30bd16ca9dce5d6787f8c8e534f89cfa7e574175a486831",
     "f6c1499533d95bfbd334c0d985f5e2758715aac2fee4bda5cbb5854f49a9f4cc"
+   ]
+  },
+  "tests/journal-corrections.test.js": {
+   "appels": 2,
+   "empreintes": [
+    "583c7a5af4c860872f33fe6d5380e67e213cf8faeb4e5f1e107964c7816296d9",
+    "6b2f2fdfe4444adb5c91cb7036222c4002467591cee5047225cdac0895a9d609"
    ]
   },
   "tests/regles-reglages-valeurs.test.js": {
