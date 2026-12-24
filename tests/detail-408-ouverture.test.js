@@ -285,3 +285,10 @@ test('71j-5 : 408 de l\'ouverture rangée : facture lue = date de pièce ; fiche
   assert.ok(od(ia).length > 0);
   for (const x of od(ia)) { assert.ok(!x.pieceDate); assert.equal(x.pieceManque.cas, 'lecture-ia'); assert.equal(x.pieceManque.papier, 'facture du fournisseur (fiche remplie par IA, non relue par programme)'); }
 });
+
+test('71j-9 : 408 de l\'ouverture rangée : un numéro de facture porté deux fois au jeu des factures = aucune date de pièce', () => {
+  const r = lancer([900], [f('A', '03-01', [750, N1]), f('A', '04-01', [-750, N1])]);
+  assert.ok(od(r).every((x) => !x.pieceDate));
+  const d = lancer([900, 600], [f('A', '03-01', [500, N1]), f('A', '09-01', [750, N1])]);
+  assert.ok(od(d).length > 0 && od(d).every((x) => !x.pieceDate), 'deux factures A : aucune date');
+});
