@@ -526,6 +526,7 @@
   "compta/faits/f2031.js": "moteur",
   "compta/faits/f2044.js": "moteur",
   "compta/faits/facture-emise.js": "moteur",
+  "compta/faits/facture-recue.js": "moteur",
   "compta/faits/factures.js": "moteur",
   "compta/faits/fait-enregistre.js": "a-brancher",
   "compta/faits/fait-lu.js": "moteur",
