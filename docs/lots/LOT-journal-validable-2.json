@@ -2,7 +2,7 @@
  "lot": "journal-validable-2",
  "objet": "Juger si un journal rangé est validable et rendre toutes les raisons",
  "auteur": "fil Mettre la référence compta dans le dépôt",
- "relecteur": "agents a57e1f3465447aa36, a8d2e43a718f972fa, a0f80f56004a4ee7e, a648e5fd06435e95d (non, corrigé) a0d99d328b7d750ec et ace87646af9c4e26a (pro), indépendants, lecture seule",
+ "relecteur": "agents a57e1f3465447aa36, a8d2e43a718f972fa, a0f80f56004a4ee7e, a648e5fd06435e95d (non, corrigé) a0d99d328b7d750ec, ace87646af9c4e26a et ab02fbca12c7166b0 (pro), indépendants, lecture seule",
  "verdict": "pro",
  "graves": 0,
  "refus": [
@@ -12,15 +12,15 @@
  ],
  "regles_comptables": "aucune : le jugement lit les contrôles déjà rangés ; aucun chiffre, écriture ni statut changé",
  "base": "11bfa8dfba05321024374aa959169173112be72c",
- "relu": "afd5270c0076d36e45de7fb2594e6a5b475ab269",
+ "relu": "9a346f8360630e5a711887ccfbfdbcc35c41b9db",
  "rapport": "docs/lots/LOT-journal-validable-2-relecture.md",
- "rapport_sha256": "464e044704e56a652bdb24cbe7f30c1887bda7197bd50f7d1430835ac713f3c8",
+ "rapport_sha256": "4fbf3e0a8c4993c5e46e03cb1278401dbd4f2ee5952f89826b79c584125dbc73",
  "fin": {
   "points": [
    {
     "demande": "Action 77, e1 (coordinateur, 24/12/2026, 3 h 08 UTC) : le jugement « validable ou non » d'un journal rangé, dans un module neuf qui ne fait que lire : le journal, sa comparaison au FEC et la fiche « forme ». Il rend oui ou non et la liste des raisons, pour la location meublée, FCI et Chelsy. Il ne touche pas à journal-lmnp.js et ne valide rien en base. Signal ou contrôle absent = bloque.",
     "fait": true,
-    "preuve": "compta/preuves/journal-validable.js ; tests/journal-validable.test.js, 27 essais ; aucun appel de base, git diff : journal-lmnp.js absent"
+    "preuve": "compta/preuves/journal-validable.js ; tests/journal-validable.test.js, 28 essais ; aucun appel de base, git diff : journal-lmnp.js absent"
    },
    {
     "demande": "Reprise e1b (coordinateur, 3 h 19 UTC) : avec les corrections écrites et un relecteur neuf ; au compte 471, chaque ligne est jugée une par une par sa référence, jamais par son montant.",
@@ -30,14 +30,14 @@
    {
     "demande": "Preuve de fin : sur les trois vrais journaux 2025, la liste complète des raisons, sans champ inconnu, et chaque blocage écrit en dur relié au morceau de 77 qui le lève.",
     "fait": true,
-    "preuve": "Vrais journaux du 24/12, lecture seule : 41, 12 et 9 raisons, 0 champ inconnu, 604 chemins identiques par les deux lectures ; réduction éprouvée sur 425 journaux inventés, mêmes réponses ; chaque blocage en dur relié à son morceau, dans le dossier du projet (validation-journaux-2025-raisons.md)"
+    "preuve": "Vrais journaux du 24/12, lecture seule : 44, 12 et 9 raisons, 0 champ inconnu, 604 chemins identiques par les deux lectures ; réduction éprouvée sur 425 journaux inventés, mêmes réponses ; chaque blocage en dur relié à son morceau, dans le dossier du projet (validation-journaux-2025-raisons.md)"
    }
   ],
   "cas": [
    {
     "cas": "Vrai journal LMNP 2025 et sa comparaison au FEC.",
     "fait": true,
-    "preuve": "Vrai journal du 24/12, réduit en lecture seule, sans montant : faux, 41 raisons (dont la liste des extournes, absente car calcul d'avant g1), 0 champ inconnu ; aucune des trois raisons à ne jamais dire. Blocages en dur dits comme tels (tests/journal-validable.test.js)"
+    "preuve": "Vrai journal du 24/12, réduit en lecture seule, sans montant : faux, 44 raisons (dont extournes, lettrage et contrôle des immobilisations, absents car calcul d'avant ces lots), 0 champ inconnu ; aucune des trois raisons à ne jamais dire. Blocages en dur dits comme tels (tests/journal-validable.test.js)"
    },
    {
     "cas": "Vrai journal FCI 2025 : contrôles justes et « ok » vrai, mais ventes, statuts, lignes et compte d'attente ouverts.",
@@ -137,7 +137,7 @@
    {
     "cas": "Champs nouveaux des lots fusionnés depuis (A77se : du, ecart, du_statut, du_raisons, du_attente, du_dit ; familles : paypal ; code plateformes-solde-different ; et ceux de g1 s'il est fusionné avant l'envoi).",
     "fait": true,
-    "preuve": "Liste complétée, empreinte changée ; Essai « vrai code des sommes dues » ; Essai « vrai calcul LMNP » : aucun champ inconnu, partout. Un champ de plus trouvé sur le vrai journal Chelsy (liste de sources) classé donnée. g1 fusionné : ses champs de l'extourne d'ouverture classés, essai « extourne d'ouverture : une cause gardée » ; lettrage d'A77lg classé aussi, essai « lettrage provisoire » (tests/journal-validable.test.js)"
+    "preuve": "Liste complétée, empreinte changée ; Essai « vrai code des sommes dues » ; Essai « vrai calcul LMNP » : aucun champ inconnu, partout. Un champ de plus trouvé sur le vrai journal Chelsy (liste de sources) classé donnée. g1 fusionné : ses champs de l'extourne d'ouverture classés, essai « extourne d'ouverture : une cause gardée » ; lettrage d'A77lg classé aussi, essai « lettrage provisoire » ; contrôle des immobilisations d'A77-b11 exigé, essai « immobilisations : un amortissement plus grand » (tests/journal-validable.test.js)"
    },
    {
     "cas": "a_jour non dit, faux, ou autre chose que vrai.",
@@ -160,7 +160,7 @@
    "service_sature": "aucun service appelé : fonction pure",
    "donnee_absente": "tests/journal-validable.test.js : « contrôles absents, réglages non dits », « à jour : seulement si l'appelant l'a vérifié », « exercice pas fini, ou jour non dit »"
   },
-  "tests": "Suite complète : 9399 réussis, 0 échec ; lecture du code et types : 0 erreur",
+  "tests": "Suite complète : 9419 réussis, 0 échec ; lecture du code et types : 0 erreur",
   "retour_arriere": "git revert ; rien n'est branché ni rangé",
   "controle_en_ligne": "rien à voir en ligne : module pas branché ; déjà essayé sur les trois vrais journaux 2025, en lecture seule"
  }
