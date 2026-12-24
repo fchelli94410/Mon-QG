@@ -633,3 +633,18 @@ test('ouverture-lmnp-1 : chaque erreur de lireOuverture qui arrête le journal a
   for (const e of ARRETS_LECTURE.filter((x) => !['annee-illisible', 'societe-inconnue', 'lecture-ratee'].includes(x))) assert.ok(ARRETS.includes(arretOuverture(e)), e);
   assert.equal(arretOuverture('reglage-illisible'), 'ouverture-reglage-illisible'); assert.equal(arretOuverture('ouverture-absente'), 'ouverture-absente');
 });
+
+test('ouverture-lmnp-1 cas 4 : 408 de la clé, FEC de N-1 égal à la clé = extourne écrite ; FEC illisible = aucune extourne, aucun arrêt', async () => {
+  const prec = [...PREC, F('OD', '2', `${AN - 1}-12-31`, '614000', 60), F('OD', '2', `${AN - 1}-12-31`, '408100', -60)];
+  const cle = cleOuv([LO('213000', 9000, 0), LO('129000', 60, 0), LO('101000', 0, 9000), LO('408100', 0, 60)]);
+  const b = await avecCle(cle, { prec }), r = await lancer(b, DEPUIS), [j] = await lu(b);
+  assert.equal(r.ok, true); assert.equal(j.sources.fec_precedent_ouverture, 'egal');
+  const ext = j.journal.ecritures.filter((e) => String(e.source).startsWith('extourne-ouverture-'));
+  assert.equal(ext.length, 1, 'une extourne'); assert.deepEqual(ext[0].lignes.map((l) => [l.compte, l.debit, l.credit]).sort(), [['408100', 60, 0], ['614000', 0, 60]]);
+  assert.deepEqual(j.journal.listes.extournes_ouverture.causes, []);
+  const b2 = await avecCle(cle, { prec, nPrec: prec.length + 1 }), r2 = await lancer(b2, DEPUIS), [j2] = await lu(b2);
+  assert.equal(r2.ok, true); assert.equal(j2.sources.fec_precedent_ouverture, 'absent');
+  assert.ok(!j2.journal.ecritures.some((e) => String(e.source).startsWith('extourne-ouverture-')));
+  assert.deepEqual(j2.journal.listes.extournes_ouverture.causes.map((x) => [x.compte, x.cause]), [['408100', 'fec-precedent-absent']]);
+  assert.deepEqual(ouvertureDe(j2)[0].lignes.map((l) => l.compte).sort(), ['101000', '129000', '213000', '408100']);
+});
