@@ -1,0 +1,196 @@
+{
+ "lot": "reprise-n1-1",
+ "demande": [
+  "Franck, 24/12/2026 (règle 7 bis de docs/REFERENCE.md, copie au lot suivant) : les soldes de départ de 2025 sont repris des comptes 2024 signés, sans rechercher tous les vieux papiers",
+  "Statut « repris-n-1 » (repris de 2024), affiché et compté à part, jamais dit « prouvé »",
+  "Un solde différent des comptes 2024 signés bloque toujours",
+  "Les lignes de fournisseurs et de clients dont seule la somme est imprimée restent bloquantes tant que leur détail n'est pas égal",
+  "Mêmes conditions pour les deux sociétés"
+ ],
+ "existant": "compta/faits/journal.js › aNouveauxDuFec (à-nouveaux du FEC N-1) ; compta/faits/inventaire-entite.js › liasseN1Entite (case 2033-A de chaque compte, égale ou non à l'euro) ; compta/faits/affectation.js › affectationN1 (PV lu, résultat égal à l'ouverture) ; jeux fec-<société> (libellé de chaque compte) et liasse-<société> de N-1 ; texte rangé de la plaquette. compta/preuves/ouverture-n-1.js et ouverture-entite.js jugent autre chose (2033-C, ouverture 2026) : aucun ne donne un statut par ligne ni ne lit « Détail de l'Actif » ou « Détail du Passif »",
+ "preuve_de_fin": "Un module pur compta/preuves/reprise-n1.js donne, pour chaque ligne d'à-nouveau, « repris-n-1 », « a-prouver » avec sa raison, ou « non-jugee » (banque et placement suivis par relevé) ; chaque cas ci-dessous a son essai, vu rouge avant le code ; un calcul sur les vraies lignes des deux sociétés, hors dépôt, dit combien de lignes sont reprises et pourquoi les autres ne le sont pas. Pas branché : le journal ne change pas dans ce lot. La règle est notée dans config/decisions-compta.json, en attente de son branchement",
+ "cas_reels": [
+  {
+   "cas": "Compte seul dans sa case du bilan (capital, réserve légale, autres réserves, résultat), case égale à l'euro, PV lu et approuvé",
+   "attendu": "Ligne « repris-n-1 », jamais « prouve »",
+   "piege": false
+  },
+  {
+   "cas": "Six participations dans la même case, chacune imprimée sur sa ligne du Détail de l'Actif",
+   "attendu": "Six lignes reprises",
+   "piege": false
+  },
+  {
+   "cas": "Comptes courants d'associés de sens contraires : débiteurs à l'actif, créditeurs au passif, chacun imprimé dans sa section",
+   "attendu": "Chacun comparé à la section de sa case ; repris",
+   "piege": false
+  },
+  {
+   "cas": "Immobilisation et son amortissement : l'amortissement est imprimé entre parenthèses, dans une autre case que le brut",
+   "attendu": "Les deux repris",
+   "piege": false
+  },
+  {
+   "cas": "Report à nouveau débiteur : au passif, montant négatif imprimé entre parenthèses",
+   "attendu": "Repris si sa ligne imprimée est égale, ou, sans ligne de détail, s'il est seul dans sa case",
+   "piege": false
+  },
+  {
+   "cas": "Plusieurs comptes de TVA et de dettes sociales dans la même case, tous imprimés",
+   "attendu": "Repris",
+   "piege": false
+  },
+  {
+   "cas": "Deux fournisseurs (ou deux clients) sous le même compte général : seule la somme est imprimée",
+   "attendu": "Les lignes de ces tiers restent « a-prouver », raison « détail par tiers non imprimé »",
+   "piege": false
+  },
+  {
+   "cas": "Un seul fournisseur sous le compte général, à côté des factures non parvenues dans la même case ; la plaquette écrit « collectif fournisseurs » avec un mot de plus que le FEC",
+   "attendu": "Repris",
+   "piege": false
+  },
+  {
+   "cas": "Comptes de banque et placement suivis par un relevé, dans la même case que les intérêts courus",
+   "attendu": "Les banques sortent « non-jugee » ; les intérêts courus sont repris si leur ligne est égale",
+   "piege": false
+  },
+  {
+   "cas": "Compte renommé entre le cabinet et l'appli (réglage « reprise »)",
+   "attendu": "Comparé sous son compte d'origine ; la ligne du journal reçoit le statut sous son nouveau numéro",
+   "piege": false
+  },
+  {
+   "cas": "Deux comptes du cabinet renommés vers le même compte de l'appli, un seul égal au bilan",
+   "attendu": "La ligne reste « a-prouver » : tous les comptes d'origine doivent être repris",
+   "piege": true
+  },
+  {
+   "cas": "Deux comptes de la même case faux de montants opposés : la case est égale, les lignes ne le sont pas",
+   "attendu": "Les deux restent « a-prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Montant imprimé seulement dans la colonne de l'année d'avant (compte soldé, variation de cent pour cent), égal par hasard au montant attendu",
+   "attendu": "Ligne non trouvée : « a-prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Nombres collés dans le texte : le montant attendu suivi de trois chiffres peut être le début d'un nombre plus grand",
+   "attendu": "Accepté seulement si le nombre plus grand dépasse la case (comptes de même signe), ou si c'est le seul doute de la case et que tous les autres comptes sont trouvés, la case étant égale ; sinon « a-prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Deux comptes au même libellé et au même montant dans la même section, imprimés une seule fois",
+   "attendu": "Aucun des deux n'est repris",
+   "piege": true
+  },
+  {
+   "cas": "Même libellé en participation et en compte courant, montants différents, dans la même section",
+   "attendu": "Chaque compte trouvé par son libellé et son montant",
+   "piege": false
+  },
+  {
+   "cas": "Libellé court qui commence comme un autre (TVA et TVA sur factures)",
+   "attendu": "Le libellé doit être suivi du montant : la ligne de l'autre compte ne compte pas",
+   "piege": true
+  },
+  {
+   "cas": "À-nouveau du journal différent du solde du FEC N-1, ou ligne du journal sans compte au FEC",
+   "attendu": "Cette ligne « a-prouver », raison « différent du FEC de l'exercice précédent »",
+   "piege": true
+  },
+  {
+   "cas": "Compte du FEC N-1 avec un solde, absent des à-nouveaux du journal",
+   "attendu": "Dit à part dans les manques : bloque",
+   "piege": true
+  },
+  {
+   "cas": "Case imprimée au bilan N-1 sans aucun à-nouveau, ou case différente",
+   "attendu": "La case est dite dans les écarts : bloque ; les comptes de cette case restent « a-prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Compte sans case unique, ou case absente, non lue ou non comparée",
+   "attendu": "« a-prouver », avec la raison",
+   "piege": true
+  },
+  {
+   "cas": "Compte seul dans sa case égale, mais ligne du Détail à son libellé avec un autre montant",
+   "attendu": "« a-prouver », le document gagne",
+   "piege": true
+  },
+  {
+   "cas": "Montant attendu suivi d'un chiffre ou d'une virgule collés (attendu quinze, imprimé cent cinquante), ou ligne imprimée qui convient à deux comptes de libellés différents",
+   "attendu": "« a-prouver » : une ligne imprimée ne sert qu'à un seul compte",
+   "piege": true
+  },
+  {
+   "cas": "Montant de moins d'un demi-euro, imprimé zéro ou rien",
+   "attendu": "« a-prouver » : pas de reprise sur un zéro",
+   "piege": true
+  },
+  {
+   "cas": "PV absent, non signé, d'un autre exercice ou au résultat différent",
+   "attendu": "Aucune ligne reprise, raison du PV",
+   "piege": true
+  },
+  {
+   "cas": "Plaquette absente, deux plaquettes, plaquette d'une autre société (cases différentes), page de détail d'un autre exercice, texte coupé ou d'un autre document que la liasse lue",
+   "attendu": "Aucune ligne reprise, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Compte 47 (attente), compte des classes 6 à 9 ; et compte 467 (débiteurs et créditeurs divers), qui n'est pas un compte 47",
+   "attendu": "47 et classes 6 à 9 : jamais repris, « a-prouver » avec leur raison ; 467 : règle commune, repris si sa ligne imprimée est égale",
+   "piege": true
+  },
+  {
+   "cas": "Une pièce lue contredit le solde (compte signalé par l'appelant)",
+   "attendu": "« a-prouver » : le document gagne, avec la raison donnée",
+   "piege": true
+  },
+  {
+   "cas": "Solde N-1 illisible (montant non entier) ou libellé du compte absent du FEC",
+   "attendu": "Ligne « a-prouver », jamais une exception",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture d'un exercice après 2025",
+   "attendu": "Aucune ligne reprise : la décision de Franck porte sur 2025 seulement",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Jeu, texte ou ligne de forme inattendue : aucune ligne reprise, raison dite ; le module ne lève jamais d'exception",
+  "service_sature": "sans objet : module pur, aucune lecture ni écriture ; l'appelant du lot suivant dira une lecture ratée",
+  "donnee_absente": "FEC, PV, plaquette ou texte absent : toutes les lignes restent « a-prouver » avec la raison de ce qui manque"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a4ea68eb5be6e7a06 (expert-comptable et développeur), indépendant, lecture seule",
+  "verdict": "pro",
+  "avis": "Premier avis « non en l'état », corrections courtes, avec cette phrase : si les deux phrases de la règle et les deux ajouts à la fiche sont repris tels quels, les deux verdicts passent à « pro ». Repris tels quels : aucun texte lu ne prévoit de dispense de recherche ; erreur corrigée dans l'exercice où elle est découverte ; case absente, non lue ou non comparée ; compte seul dans sa case avec une ligne imprimée différente. Repris aussi : espaces des montants respectés, chiffre collé refusé, une ligne imprimée pour un seul compte, sortie « non-jugee » des banques, tolérance fermée du libellé collectif. Découpage sain : module pur non branché, aucun chiffre affiché ne change. Au branchement : aucune ligne ne doit garder « prouvé » par défaut."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Accord de Franck du 24/12/2026 à 11 h 40 (règle 7 bis) ; texte de la règle jugé par un expert-comptable avant le code ; comparaison des cases 2033-A déjà en ligne"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Module et essai neufs, plus une entrée de config/decisions-compta.json et les lignes d'inventaire ; journal-entite.js, tenu par le fil des sociétés, n'est pas touché"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "FEC 2024 des deux sociétés, PV et plaquette 2024 de la première en base ; la plaquette de la seconde n'est pas encore rangée : ses lignes resteront « a-prouver » jusqu'au passage"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dire repris un solde faux : évité par quatre égalités (PV, FEC, case, ligne imprimée) et par une lecture qui refuse le doute ; pas branché dans ce lot, aucun chiffre en ligne ne change"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : module non branché, rien écrit en base"
+  }
+ }
+}
