@@ -30,11 +30,11 @@ test('même virement après le débit : doute gardé', () => {
 });
 
 test('libellé qui n\'est pas un virement reçu, mot de retour, d\'échéance ou de prêt : doute gardé, accents et majuscules compris', () => {
-  for (const lib of ['05.06 Remise de chèque', 'AVOIR CARTE', '05.06 Virement émis Untel', 'VIREMENT VERS UNTEL', '05.06 VIREMENT ANNULÉ', 'Virement Rejet prélèvement', 'VIR RETOUR UNTEL', 'Virement Remboursement', 'VIR RBT UNTEL', 'Virement extourne', 'Virement régularisation', 'Virement Échéance 05/06', 'VIR ECH 0042', 'Virement prêt 0042', 'Vir impayé', 'Virement contre-passation', 'Virement restitution']) doute(joue([['2031-06-05', 3000, lib]]));
+  for (const lib of ['05.06 Remise de chèque', 'AVOIR CARTE', '05.06 Virement émis Untel', 'VIREMENT VERS UNTEL', '05.06 VIREMENT ANNULÉ', 'Virement Rejet prélèvement', 'VIR RETOUR UNTEL', 'Virement Remboursement', 'VIR RBT UNTEL', 'Virement extourne', 'Virement régularisation', 'Virement Échéance 05/06', 'VIR ECH 0042', 'Virement prêt 0042', 'Vir impayé', 'Virement contre-passation', 'Virement restitution', 'VIR REJ PAPIER', 'VIREMENT REMB 0042', 'VIREMENT ANN PAPIER', 'Virement refusé', 'VIR PRLV 0042', 'Virement prélèvement', 'VIR RMB UNTEL', 'Virement mensualité', 'Virement crédit immobilier', 'Virement permanent Untel']) doute(joue([['2031-06-05', 3000, lib]]));
 });
 
 test('virement qui nomme la banque du compte débité, ou banque absente du réglage : doute gardé', () => {
-  for (const lib of ['Virement Crédit Agricole', 'VIR CRCAM ILE INVENTEE', '05.06 Virement CA Inventé']) doute(joue([['2031-06-05', 3000, lib]]));
+  for (const lib of ['Virement Crédit Agricole', 'VIR CRCAM ILE INVENTEE', '05.06 Virement CA Inventé', 'VIR C.A. INVENTE']) doute(joue([['2031-06-05', 3000, lib]]));
   doute(joue([['2031-06-05', 3000, VIR]], { ...TIERS, banques: { B: 'x' } }));
 });
 
