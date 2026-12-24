@@ -25,7 +25,6 @@ const ENDROITS = [
   [`${P}abonnements.js`, 'p.montant !== ttc || !pieceVerifiee(p)', 'p.montant !== ttc || p.montant_verifie !== true', 'p', 'montant'],
   [`${P}compte-piece.js`, 'p.montant <= 0 || !pieceVerifiee(p)', 'p.montant <= 0 || p.montant_verifie !== true', 'p', 'montant'],
   [`${P}compte-piece.js`, "!v || v.verdict !== 'reliee' || !verdictVerifie(v)", "!v || v.verdict !== 'reliee' || v.montant_ocr !== false", 'v', 'verdict'],
-  [`${P}liasse.js`, '!vo || !verdictVerifie(vo)', '!vo || vo.montant_ocr !== false', 'vo', 'nul'],
   [`${P}impots-payes.js`, 'p.montant !== x.avis || !pieceVerifiee(p)', 'p.montant !== x.avis || p.montant_verifie !== true', 'p', 'montant'],
   [`${P}impots-taxes.js`, 'if (!pieceVerifiee(p) && !pieceLueOcr(p)) {', 'if (p.montant_verifie !== true && p.montant_ocr !== true) {', 'p'],
   [`${P}impots-taxes.js`, "pieceVerifiee(p) ? 'texte' : 'ocr'", "p.montant_verifie === true ? 'texte' : 'ocr'", 'p'],
@@ -41,14 +40,14 @@ const VOISINS = {
   montant: () => [100, 0, 1.5, undefined].map((m) => [{ ttc: 100, x: { avis: 100 } }, { montant: m }]),
   empreinte: () => ['e', '', undefined].map((e) => [{}, { empreinte_fichier: e }]),
   ps: () => [true, false].map((x) => [{ autre: x }, {}]), verdict: () => ['reliee', 'attendue'].map((v) => [{}, { verdict: v }]),
-  nul: () => [[{}, {}], [{ nul: true }, {}]], groupe: () => [1, 2].map((n) => [{ groupe: { size: n } }, {}]),
+  groupe: () => [1, 2].map((n) => [{ groupe: { size: n } }, {}]),
   paye: () => [true, false].map((x) => [{ paye: x }, {}]), rang: () => [[1], []].map((r) => [{ rangs: r }, { rang: 1 }])
 };
 const FONCTIONS = { pieceVerifiee, pieceLueOcr, verdictVerifie };
 /** valeur d'un bout de condition : « if (…) » et « && !el[ici] » complétés pour être lisibles seuls */
 const valeur = (texte, nom, objet, vars) => {
   const code = texte.replace(/^if (\(.*\)) (commun|\{)$/, '$1').replace(/!el\[ici\]$/, '!el[ici][0]');
-  const tout = { ...FONCTIONS, ...vars, [nom]: vars.nul ? null : objet, ...(texte.includes('ps.some') ? { ps: [objet, { montant_verifie: vars.autre }] } : {}) };
+  const tout = { ...FONCTIONS, ...vars, [nom]: objet, ...(texte.includes('ps.some') ? { ps: [objet, { montant_verifie: vars.autre }] } : {}) };
   return Function(...Object.keys(tout), `return (${code});`)(...Object.values(tout));
 };
 
@@ -85,6 +84,7 @@ const EXCEPTIONS = {
   'compta/preuves/contrat-loyer.js': [["montant_ocr: !(l.origine === 'texte' || vu)", 1, 'écriture : le contrat calcule le sien'], ['montant_ocr: k.montant_ocr', 1, 'verdict tiré du contrat, pas d\'une pièce notée']],
   'compta/preuves/verdicts.js': [['montant_ocr: ps.some((p) => !pieceVerifiee(p))', 1, 'écriture du champ du verdict']],
   'compta/preuves/journal-lmnp.js': [["else if (v.montant_ocr !== false) raisons.push('pièce au montant lu par OCR seulement')", 1, 'À BRANCHER : fichier tenu par d\'autres lots le 24/12, sur verdictVerifie(v)']],
+  'compta/preuves/liasse.js': [['else if (!vo || vo.montant_ocr !== false) ajout(', 1, 'À BRANCHER au prochain changement de la liasse, sur verdictVerifie(vo) : toucher ce fichier change la version du juge et fait relire les liasses pour rien']],
   'compta/preuves/journal-conciergerie.js': [["'montant_verifie'", 1, 'nom de champ : empreinte des pièces lues']],
   'compta/faits/classement-verdicts.js': [["typeof v.montant_ocr !== 'boolean'", 1, 'verdict sans contrôle : raison à part']],
   'api/_compta_journal_lmnp.js': [["'montant_verifie', 'montant_ocr'", 1, 'noms de champs recopiés vers le journal']],
