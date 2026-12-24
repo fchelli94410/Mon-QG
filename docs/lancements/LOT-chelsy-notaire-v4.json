@@ -1,0 +1,180 @@
+{
+ "lot": "chelsy-notaire-v4",
+ "demande": [
+  "Étape 79 (coordinateur, 24/12/2026 1 h 45 UTC : « avance le lot notaire-compte (79) ») : la provision versée au notaire n'est plus une charge en bloc ; chaque frais imputé au compte de l'entité sur le relevé du notaire est passé à sa nature et à son exercice, selon la règle v4 jugée « pro » par un expert-comptable neuf (refaire-zero/chelsy/notaire-v4.md et notaire-v4-avis.md).",
+  "Frais imputés avant l'exercice et absents du FEC de l'exercice précédent : correction d'erreur en 678 (ligne 300), contrepartie compte courant d'associé pour les versements faits par un tiers et 467 pour le reste ; réintégrés à la ligne 330, comme les frais transférés d'un autre dossier.",
+  "Solde du 467 du notaire au 31/12 égal au solde imprimé du dernier relevé (dette), sinon « à prouver » ; borne de l'impôt : réintégration ajoutée, aucune charge nouvelle hors liste blanche."
+ ],
+ "existant": "Vérifié sur 7b718003635b67446c2a9d300a6b294e7dde5b07 (recette du 24/12). compta/faits/journal-entite.js › notaire() relie les lignes de banque au relevé (jeu not-<e>) et passe l'OD NOTAIRE-PROV (provision en charge 635400, jambe « à prouver », lot chelsy-notaire-1). compta/faits/pieces-entite.js › lireReleveNotaire garde date, libellé, débit, crédit de chaque ligne et les soldes imprimés (réutilisé, inchangé). compta/faits/corrections-fiscales.js fait les lignes 330/350 (SCI, don). compta/faits/is-bornes.js fait la borne haute (liste blanche od.is_bornes.charges_admises). config/liasse_is.json range par préfixe : 63 → 244, 61/62 → 242, 67 → 300 (inchangé). Jeu réel not-chelsy:2025 lu par clé exacte : 14 lignes, 1 relevé, solde débiteur imprimé.",
+ "preuve_de_fin": "En ligne, après le robot Journal de banque CHELSY 2025 : journal-chelsy:2025 lu par clé exacte : plus d'OD NOTAIRE-PROV ; charges courantes du notaire environ 170 € (635800, 622700, 622600) ; correction 678 environ 490 € ; 330 notaire environ 640 € ; 467 créditeur environ 60 € = solde du relevé ; compte courant « à prouver » ; impôt « à prouver ». Nouveau test bloquant tests/chelsy-notaire-v4.test.js (données inventées) : chaque cas ci-dessous vert. tests/chelsy37e-notaire.test.js et tests/chelsy-c2-isb-bornes.test.js verts, seules les assertions de l'OD NOTAIRE-PROV changées et nommées dans la fiche de fin. Suite entière 0 échec. En ligne : journal-chelsy:2025 lu par clé exacte après le robot.",
+ "cas_reels": [
+  {
+   "cas": "Relevé réel : débit daté de l'exercice précédent, libellé « Transfert du folio … du <date> - … KBIS … » (frais d'une autre société imputé au compte de l'entité).",
+   "attendu": "Charge de l'exercice précédent : 678 (correction d'erreur), réintégrée en 330 ; statut prouvé (montant lu), contrepartie selon le cas des versements.",
+   "piege": false
+  },
+  {
+   "cas": "Relevé réel : débit daté de l'exercice précédent, promesse de vente (« PUV … Signé le … »), le plus gros frais.",
+   "attendu": "678 au débit, réintégré en 330 ; jamais en charge courante de l'exercice.",
+   "piege": false
+  },
+  {
+   "cas": "Relevé réel : crédit « Reçu de <associé> (CPTE DE <entité>) » daté de l'exercice précédent, sans ligne au FEC de l'exercice précédent.",
+   "attendu": "Payeur tiers reconnu par programme : crédit « Reçu de » qui ne répond pas au motif od.notaire.recu mais répond au motif de config od.notaire.pour_compte (« pour le compte de » l'entité, aucun nom dans le code) ; contrepartie de la correction : crédit du compte courant d'associé de config (od.notaire.compte_associe) du montant de ce versement, ligne « à prouver » (banque de l'associé non lue) ; reste au 467.",
+   "piege": true
+  },
+  {
+   "cas": "Relevé réel : débit de l'exercice « CSI/… » (contribution de sécurité immobilière).",
+   "attendu": "635800 (motif de config), crédit 467, prouvé ; case 244.",
+   "piege": false
+  },
+  {
+   "cas": "Relevé réel : débit de l'exercice « VRT INFOGREFFE COUT … ».",
+   "attendu": "622700, crédit 467, prouvé ; case 242.",
+   "piege": false
+  },
+  {
+   "cas": "Relevé réel : débits de l'exercice « Transfert du folio n°… du <date de l'exercice précédent> - CSI/… » (trois lignes) d'un autre dossier.",
+   "attendu": "Charges de l'exercice (date d'imputation) 635800, et réintégrées en 330 (intérêt de l'entité non prouvé).",
+   "piege": true
+  },
+  {
+   "cas": "Relevé réel : débits de l'exercice « Transfert du folio … - N/VRT NOTE HONO … » (deux lignes) d'un autre dossier.",
+   "attendu": "622600, réintégrés en 330.",
+   "piege": true
+  },
+  {
+   "cas": "Relevé réel : crédits « Reçu de <entité> » (dépôt de garantie et « PARTIE PROV S/FRAIS ») et débit « RESTITUTION DEPOT DE GARANTIE ».",
+   "attendu": "Reliés aux lignes de banque comme avant (467) ; jamais une charge ni une correction.",
+   "piege": false
+  },
+  {
+   "cas": "Relevé réel : solde débiteur imprimé au dernier relevé ; aucun paiement au notaire après ce relevé.",
+   "attendu": "Solde du 467 au 31/12 (crédit) = solde débiteur imprimé : dette, statut prouvé ; contrôle : frais lus = versements + dette.",
+   "piege": false
+  },
+  {
+   "cas": "Journal réel 2025 : l'OD NOTAIRE-PROV (provision en charge 635400) existait.",
+   "attendu": "Plus écrite ; 635400 non mouvementé par le notaire ; écart au grand livre du cabinet sur 635400 et les nouveaux comptes avec leur cause en config (causes), jamais « sans cause ».",
+   "piege": false
+  },
+  {
+   "cas": "Débit de l'exercice dont le libellé ne correspond à aucune nature de config.",
+   "attendu": "Statut « frais du notaire » à prouver avec la raison (libellé sans nature), aucune OD : jamais un compte deviné.",
+   "piege": true
+  },
+  {
+   "cas": "FEC de l'exercice précédent absent, ou avec une ligne au compte du notaire, une ligne au libellé du notaire (motif de config od.notaire.libelle_fec), ou une ligne du compte courant d'associé du montant d'un versement tiers.",
+   "attendu": "Aucune correction d'erreur : frais antérieurs « à prouver » (déjà comptés ou non vérifiable), aucune OD.",
+   "piege": false
+  },
+  {
+   "cas": "Solde du 467 calculé différent du solde imprimé du dernier relevé, ou dernier relevé hors exercice.",
+   "attendu": "Statut « à prouver » avec la raison, aucune OD (jamais une dette inventée).",
+   "piege": false
+  },
+  {
+   "cas": "Débit daté après le 31/12 de l'exercice (relevé de l'année suivante rangé).",
+   "attendu": "Hors exercice : non passé ; le contrôle du solde au 31/12 se fait sur les lignes jusqu'au 31/12 seulement, sinon à prouver.",
+   "piege": true
+  },
+  {
+   "cas": "Plusieurs relevés rangés qui se recouvrent (même ligne imprimée deux fois).",
+   "attendu": "Ligne comptée une fois (même date, libellé, montant dans deux relevés = une ligne) ; sinon à prouver.",
+   "piege": true
+  },
+  {
+   "cas": "Somme gardée nulle (tout restitué) sans frais.",
+   "attendu": "Inchangé : 467 soldé prouvé, aucune OD.",
+   "piege": false
+  },
+  {
+   "cas": "Entité sans réglage notaire (FCI) ou réglage sans liste de natures.",
+   "attendu": "FCI sans réglage notaire : inchangé. Réglage sans liste de natures : « à prouver », raison « natures des frais du notaire non réglées », aucune OD.",
+   "piege": false
+  },
+  {
+   "cas": "corrections-fiscales : OD de correction et frais transférés présents.",
+   "attendu": "Ligne « notaire » en 330 = Σ 678 + Σ frais transférés imputés dans l'exercice (hors 678 : un transfert daté de l'exercice précédent n'est réintégré qu'une fois), raison avec les sources de l'avis (BOI-BIC-CHG-10-30-10 § 80 ; BOI-BIC-CHG-10-20-20 § 10).",
+   "piege": false
+  },
+  {
+   "cas": "Borne de l'impôt avec ces écritures.",
+   "attendu": "Réintégration notaire ajoutée à la borne ; 635800, 622700, 678000 dans la liste blanche ; le crédit à prouver du compte courant d'associé fait refuser la borne (impôt « à prouver », comme dit l'expert).",
+   "piege": false
+  },
+  {
+   "cas": "Liasse 2033-B après le lot (données inventées au même schéma).",
+   "attendu": "244 = 63xx (dont 635800) ; 242 = 62xx ; 300 = 678 ; 330 = lignes connues dont notaire ; aucune autre case changée.",
+   "piege": false
+  },
+  {
+   "cas": "Versement tiers (« Reçu de » hors motif de l'entité) sans motif « pour le compte de » l'entité.",
+   "attendu": "Payeur inconnu : à prouver, aucune OD du notaire (ni correction ni charges de l'exercice).",
+   "piege": true
+  },
+  {
+   "cas": "Versement tiers daté de l'exercice (et non de l'exercice précédent).",
+   "attendu": "Non géré : à prouver, aucune OD.",
+   "piege": false
+  },
+  {
+   "cas": "Versements tiers de l'exercice précédent supérieurs aux frais de l'exercice précédent.",
+   "attendu": "À prouver, aucune OD (jamais un 467 débiteur inventé).",
+   "piege": false
+  },
+  {
+   "cas": "Date des deux OD (correction 678 et frais de l'exercice).",
+   "attendu": "Date du dernier relevé du notaire de l'exercice (dans l'exercice, avis F7 de l'expert) ; jamais une date de l'exercice précédent.",
+   "piege": false
+  },
+  {
+   "cas": "Débit de l'exercice imputé au compte en N mais dont l'acte d'origine est daté de N-1 (« Transfert du folio … du <date N-1> »).",
+   "attendu": "Rattaché à l'exercice par la date d'imputation du relevé (limite écrite dans la raison : choix de l'expert pour ce relevé) et réintégré en 330.",
+   "piege": false
+  },
+  {
+   "cas": "Libellé de débit qui répond à deux natures de config.",
+   "attendu": "À prouver, aucune OD.",
+   "piege": false
+  },
+  {
+   "cas": "Transfert du folio daté de l'exercice précédent (Kbis d'une autre société).",
+   "attendu": "Compté une seule fois en 330 (dans la correction 678), jamais en plus comme frais transféré.",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Relevé refusé par le lecteur (a_prouver non vide) : « à prouver » comme avant ; libellé sans nature : à prouver, aucune OD ; réglage de natures mal formé : à prouver « réglage notaire.natures illisible ».",
+  "service_sature": "Sans objet : fonction pure sur les jeux déjà lus ; lecture et écriture de la base inchangées (robot Journal de banque).",
+  "donnee_absente": "Relevé absent : « relevé de compte du notaire non lu » comme avant ; FEC N-1 absent : pas de correction, à prouver ; solde imprimé absent : à prouver."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent af162ab7040ab3ad5 (relecteur neuf, Claude, rôle lead développeur senior et expert-comptable senior ; auteur de la fiche : fil « Vérifier Chelsy 2025 » ; 1er avis « non » de l agent a0a17b3b6f09c4d3a, ses points repris)",
+  "verdict": "pro",
+  "avis": "Aucun grave. G1, M1, M2, M4, F1, F3 du premier avis réglés. Deux moyens reportés dans la fiche avant le commit : versions dites inchangées partout (jeu rangé par empreinte, VERSION_JOURNAL partagé non augmenté) ; date des OD dans l exercice (cas ajouté). Faibles repris : preuve du FEC 2024 en base, 635400 retiré de la liste blanche, cas de la date d imputation, payeur inconnu = aucune OD."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Règle v4 « pro » (notaire-v4-avis.md, expert neuf, 24/12) après le « non » de la v3 ; lot chelsy-notaire-1 en ligne ; lot lmnp-date-piece-1 en recette (base 7b718003)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Coordinateur 24/12 2 h 44 UTC : aucun fil n'annonce journal-entite.js, corrections-fiscales.js ni la section CHELSY ; decisions-compta.json partagé : choix ajouté à la fin, recette fusionnée juste avant l'envoi. Aucune des 25 branches distantes les plus récentes ne modifie journal-entite.js ni corrections-fiscales.js (git diff, 24/12 ~2 h 50 UTC)."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune lecture nouvelle : FEC 2024 de l'entité en base (fin:fec-chelsy:2024, 140 lignes, lu par clé le 24/12) ; jeux not-<e>, fec-<e> N-1 et classement déjà chargés par api/_compta_journal_entite.js. Essais sur données inventées ; contrôle en ligne par clé exacte."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Version : le jeu journal-<e> est rangé par empreinte de son contenu (api/_compta_journal_entite.js:62) : le robot recalcule sans changer VERSION_JOURNAL (compta/faits/journal.js:25, partagé avec LMNP, gérants, prêts : inchangé) ; liasse-entite.js non modifié (VERSION_LIASSE_ENTITE et VERSION_JUGE_IS inchangés, la liasse suit la clé du journal). Fichiers en plus : config/decisions-compta.json (nouveau choix chelsy-notaire-frais ajouté à la fin, chelsy-notaire-provision retiré : changements_methode), tests/regles-choix.json et tests/compta-lot51e.test.js (essais du choix), config/tableau-pro.json (baisse de compteur s'il y en a une, avec sa raison). 635400 retiré de charges_admises (plus mouvementé par le notaire ; un autre mouvement ferait refuser la borne, prudent). Limite : la date d'imputation du relevé fixe l'exercice des frais (choix de l'expert pour ce relevé), écrite dans la raison. Double charge si l'OD NOTAIRE-PROV reste : retirée (test). Borne de l'impôt fausse si la réintégration manque : ajoutée (test). Nom de l'associé dans le code : motif en config seulement. Comparaison au grand livre : nouveaux comptes avec cause (sinon contrôles rouges)."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; journal et liasse recalculés au passage suivant (jeu rangé par empreinte du contenu, aucune version changée), aucune donnée effacée."
+  }
+ },
+ "hors_lot": "Correction de la déclaration 2024 (décision de Franck, BOI-BIC-BASE-40-10 § 100) ; écart avec le cabinet à dire (règle 17) ; lecture de la banque personnelle de l'associé pour prouver le compte courant."
+}
