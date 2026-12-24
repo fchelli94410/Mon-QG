@@ -1,0 +1,113 @@
+{
+  "lot": "A26j-10",
+  "demande": [
+    "Corriger les 2 prélèvements internet dits « prouvés » à tort (facture de janvier, facture de décembre), avec un essai qui garde la réserve « à cheval » même sans la réserve générale des à-nouveaux",
+    "Chercher si d'autres réserves tombaient avec la réserve générale des à-nouveaux, et les garder : loyers des bureaux (nature de la location), copropriété (fonds de travaux), diagnostic avant vente"
+  ],
+  "existant": "compta/preuves/journal-lmnp.js › contrepartie() : la raison propre d'un abonnement (compta/preuves/abonnements.js, lot A26j-6) n'est lue que si la réserve générale des à-nouveaux est là ; le lot A77g1 a soldé la dette d'ouverture et retiré cette réserve générale : les raisons propres sont tombées avec elle. Mesure sur la base du 24/12 à 6 h 32 (lecture seule) : 43 lignes de banque des classes 2, 6 et 7 dites « reliee ». Les raisons propres de 29 d'entre elles étaient déjà écrites et relues, jamais codées : refaire-zero/preparation/action-26-tableau.md (règles R1 bis, R8, R9 et partie A ter) et docs/lancements/LOT-A26j-6.json › existant. Restent prouvées : 9 prélèvements internet, 2 taxes foncières (lot foncier-prouve-1), 1 achat immobilisé payé.",
+  "preuve_de_fin": "Tests écrits avant le code et en échec avant lui. En ligne, après un calcul : 9 prélèvements internet « reliee », janvier, juillet et décembre à prouver ; 24 loyers des bureaux, 4 appels de copropriété et le diagnostic de février à prouver avec leur raison ; 12 lignes de banque des classes 2, 6 et 7 « reliee » au lieu de 43 ; aucun montant, compte, solde ni nombre d'écritures changé. La version du journal change (VERSION_JOURNAL_LMNP).",
+  "cas_reels": [
+    {
+      "cas": "Facture internet de janvier ou de décembre, à-nouveaux soldés : plus de réserve générale",
+      "attendu": "à prouver, raison « période à cheval sur deux exercices possible »",
+      "piege": true
+    },
+    {
+      "cas": "Facture internet de février à novembre, à-nouveaux soldés",
+      "attendu": "prélèvement relié, sans raison, comme avant",
+      "piege": false
+    },
+    {
+      "cas": "Prélèvement internet avec une autre raison propre (crédit du même montant, deux factures le même mois, remarque douteuse), à-nouveaux soldés",
+      "attendu": "à prouver avec cette raison",
+      "piege": true
+    },
+    {
+      "cas": "Prélèvement internet sans facture reliée ou au montant lu par OCR",
+      "attendu": "raison d'avant mot pour mot, une seule fois",
+      "piege": false
+    },
+    {
+      "cas": "Loyer d'un bureau encaissé et prouvé par son contrat, à-nouveaux soldés",
+      "attendu": "montant et compte inchangés, à prouver : nature de la location, meublée ou nue, qu'aucune pièce lue ne dit",
+      "piege": true
+    },
+    {
+      "cas": "Appel de copropriété d'un bien loué en entier, relié à sa pièce, à-nouveaux soldés",
+      "attendu": "à prouver : fonds de travaux, gros travaux et solde antérieur à sortir",
+      "piege": true
+    },
+    {
+      "cas": "Facture de diagnostic qui dit « avant vente », reliée et payée",
+      "attendu": "à prouver : frais de vente possibles, pas une charge courante de la location",
+      "piege": true
+    },
+    {
+      "cas": "Réserve générale des à-nouveaux encore présente (dette d'ouverture non soldée, ou à-nouveaux non fournis)",
+      "attendu": "les deux raisons sont dites, la générale d'abord ; une facture d'abonnement en règle lève seulement la générale, comme avant",
+      "piege": false
+    },
+    {
+      "cas": "Règle à réserve dont la ligne a déjà une autre raison (part privée, OCR, pas de pièce)",
+      "attendu": "la raison d'avant reste mot pour mot, la réserve de la règle s'ajoute après",
+      "piege": false
+    },
+    {
+      "cas": "Taxe foncière payée et prouvée par son avis, achat immobilisé payé, dotations, prêts, plateformes, gérants",
+      "attendu": "statuts et raisons inchangés",
+      "piege": false
+    },
+    {
+      "cas": "Règle de charge (classe 6) ou de loyer (706) du classement sans réserve écrite, sans abonnement jugé et sans exception motivée",
+      "attendu": "un test échoue et nomme la règle ; il échoue aussi si une réserve ou une exception nomme une règle qui n'existe pas",
+      "piege": true
+    },
+    {
+      "cas": "Remboursement (crédit) classé par une règle à réserve",
+      "attendu": "à prouver aussi, même raison",
+      "piege": true
+    },
+    {
+      "cas": "Autres charges qui ne tiennent aujourd'hui que par une pièce lue par OCR, un bien non lu ou une pièce absente : box d'Arles, électricité, assurances des biens, assurance de prêt, honoraires du cabinet, plombier",
+      "attendu": "une réserve propre est écrite dès maintenant (période non lue, ou nature à confirmer) : quand la pièce sera bien lue, la ligne ne passera pas « prouvée » en silence ; nombre de lignes prouvées inchangé par ce cas",
+      "piege": true
+    },
+    {
+      "cas": "Cotisation foncière des entreprises : impôt de l'année civile, dû et payé dans l'année",
+      "attendu": "exception motivée dans la configuration, aucun statut changé",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Liste des réserves mal formée (pas un objet, texte vide ou absent pour une règle) : la règle est à prouver, « réserve de la règle illisible », jamais prouvée ; le test de la configuration échoue.",
+    "service_sature": "Sans objet : calcul pur, aucun service appelé.",
+    "donnee_absente": "Pièces ou biens non fournis, liste des abonnements absente ou mal formée : l'abonnement n'est pas jugé, sa règle garde sa réserve de secours « abonnement non jugé », jamais prouvée. Liste des réserves absente de la configuration : comportement d'avant, et le test de la configuration échoue avant toute mise en ligne ; verdicts ou à-nouveaux absents : raisons d'avant."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent aff8f4fc0cfbe1cee (après un premier avis « non » de l'agent ad8e2c3ff7042dda3, dont les deux points sont intégrés)",
+    "verdict": "pro",
+    "avis": "Aucun grave ; comptes cohérents, toutes les règles couvertes. Précisions : liste mal formée = à prouver sans arrêter le calcul ; texte du diagnostic au conditionnel ; refuser une règle dans les deux listes ; part de carte jamais jugée = réserve de secours ; étendre le test à la classe 7."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "A26j-6 et A77g1 en ligne ; effet vu en base le 24/12 après le passage de 6 h 32"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "journal-lmnp.js : deux lignes changées ; config/journal-entites.json : un champ ajouté ; branches des autres fils comparées à la recette juste avant l'envoi"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Copie de lecture de base-journal-lmnp 2025 du 24/12 à 6 h 32, hors du dépôt"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Trop de prudence : 31 lignes redeviennent « à prouver », montants et cases inchangés ; seul le total « prouvé » des cases 218 et 242 baisse, ce qui est le but"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis nouveau calcul ; aucune donnée transformée"
+    }
+  }
+}

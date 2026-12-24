@@ -1,0 +1,189 @@
+{
+ "lot": "PP2",
+ "demande": [
+  "Un lecteur PayPal qui range aussi les achats et les virements avec la banque, pas seulement les versements Airbnb",
+  "Ne pas relire un document déjà lu quand rien n'a changé ; les autres dépenses personnelles restent hors de la base"
+ ],
+ "existant": "compta/faits/paypal.js (lot PP1) lit le relevé CSV et ne garde que les versements Airbnb ; les virements avec la banque et les achats y sont seulement comptés (jeu « paypal »). api/_compta_faits_paypal.js télécharge et range. api/_paypal.js › lireCsvPaypal lit les lignes, réutilisé : le fuseau est ajouté à sa sortie, sans autre changement. Le jeu déjà rangé ne contient donc pas ces opérations : une nouvelle lecture du relevé est nécessaire, une seule fois",
+ "preuve_de_fin": "Tests verts, relecture indépendante. Hors base, sur le vrai relevé de l'exercice clos, lu à part : 3 virements vers la banque et 7 depuis la banque rangés, chacun des 7 avec son achat, aucune raison « à prouver ». En base, après le prochain passage complet du robot « Comptes intermédiaires » : jeu « paypal-banque » avec les mêmes nombres, jeu « paypal » aux mêmes versements",
+ "methode": "Un second jeu, « paypal-banque », avec sa propre version de lecteur, écrit dans le même passage et avec le même fichier téléchargé une fois ; la version du jeu « paypal » ne change pas, pour que ses lecteurs (journal, somme due, lettrage, attestation) continuent de l'accepter avant la nouvelle lecture. Module neuf compta/faits/paypal-banque.js, réglages neufs config/paypal-banque.json (types des deux virements, états permis, types de blocage). Pour chaque virement avec la banque : date, montant signé vu du compte PayPal, état, numéro de transaction. Pour un virement venu de la banque : l'achat qu'il paie est la seule ligne nommée, négative et terminée, à la même date, à la même heure et au même fuseau imprimés, hors blocage ; sont gardés son marchand, son type, son montant et sa devise, plus la contre-valeur en euros si la devise n'est pas l'euro (seule ligne de conversion en euros, négative, à la même date, heure et fuseau), et les remboursements : ligne nommée, positive, terminée, d'un type de remboursement de la configuration, au même nom et dans la même devise, postérieure à l'achat. Types de don dans la configuration : aucun fait d'un don, remboursement compris, ne porte le nom. Faits de type « paypal-banque », distincts de ceux du jeu « paypal ». Un fait par ligne imprimée (virement, achat, conversion, remboursement) ; le lien entre elles et les raisons vont dans le jeu, pas dans les faits. États permis : depuis la banque « En attente » ou « Terminé » ; vers la banque « Terminé » ou « En cours de traitement ». Aucune autre ligne n'est gardée. Le retour anticipé « rien n'a changé » est jugé jeu par jeu. Ce lot ne relie rien à la banque et ne touche aucune écriture : le lien avec les lignes de banque est le lot suivant, qui lira aussi le jeu de l'exercice précédent (retrait de fin décembre arrivé en janvier) et laissera « à prouver » tout virement sans ligne de banque en face, jamais une contrepartie déduite",
+ "pannes": {
+  "reponse_illisible": "Fichier vide ou autre format : erreur du lecteur d'aujourd'hui, rien d'écrit, les anciens jeux restent actifs",
+  "service_sature": "OneDrive ou la base refuse : l'opération échoue sans rien écrire, reprise au passage suivant ; les deux jeux sont écrits dans le même envoi, chacun désigné par sa clé de fin",
+  "donnee_absente": "Relevé absent, ou jeu « airbnb » absent : réponse d'aujourd'hui, rien d'écrit. Aucun virement avec la banque dans l'exercice : jeu écrit avec une liste vide"
+ },
+ "cas_reels": [
+  {
+   "cas": "Virement depuis la banque et achat du même montant, même date et même heure imprimées",
+   "attendu": "rangé avec le marchand, le type, le montant et la devise de l'achat",
+   "piege": false
+  },
+  {
+   "cas": "Virement vers la banque (retrait), terminé ou en cours de traitement",
+   "attendu": "rangé, sans achat, sans raison « à prouver »",
+   "piege": false
+  },
+  {
+   "cas": "Achat payé en partie par le solde PayPal : virement plus petit que l'achat",
+   "attendu": "achat trouvé ; les deux montants gardés tels quels, jamais égalisés",
+   "piege": true
+  },
+  {
+   "cas": "Achat marqué « Remboursé » ou « Partiellement remboursé »",
+   "attendu": "il reste trouvé, « à prouver », raison « remboursement possible du marchand »",
+   "piege": true
+  },
+  {
+   "cas": "Virement plus grand que son achat en euros, ou que la contre-valeur lue d'un achat en devise",
+   "attendu": "rangé avec l'achat, « à prouver », raison « virement plus grand que l'achat »",
+   "piege": true
+  },
+  {
+   "cas": "Achat payé par un virement, puis remboursé plus tard par le même marchand, en tout ou en partie",
+   "attendu": "date, montant et devise du remboursement gardés avec l'achat ; achat « à prouver », raison « remboursement possible du marchand » ; deux achats possibles du même marchand : dit sur chacun. Tout autre remboursement reste hors de la base",
+   "piege": true
+  },
+  {
+   "cas": "Remboursement du même marchand avant l'achat, ou dans une autre devise",
+   "attendu": "pas rattaché, pas gardé",
+   "piege": true
+  },
+  {
+   "cas": "Heure absente ou illisible sur le virement",
+   "attendu": "aucun achat choisi : « à prouver », raison « heure du virement illisible »",
+   "piege": true
+  },
+  {
+   "cas": "Deuxième ligne nommée à la même heure, au montant illisible",
+   "attendu": "aucun choix : « à prouver », raison « plusieurs opérations à la même heure »",
+   "piege": true
+  },
+  {
+   "cas": "Don payé par un virement",
+   "attendu": "type, montant et devise gardés, jamais le nom de l'organisme",
+   "piege": true
+  },
+  {
+   "cas": "Achat en devise, avec ses lignes de conversion à la même heure",
+   "attendu": "achat trouvé avec sa devise, son montant imprimé et sa contre-valeur en euros lue sur la ligne de conversion ; conversion absente ou en double : achat gardé, « à prouver », raison « contre-valeur en euros non lue »",
+   "piege": true
+  },
+  {
+   "cas": "Aucun achat à la même heure, ou achat pas terminé",
+   "attendu": "virement rangé, « à prouver », raison « achat payé par ce virement non trouvé »",
+   "piege": true
+  },
+  {
+   "cas": "Deux achats, ou deux virements depuis la banque, à la même date et à la même heure",
+   "attendu": "aucun choix : virements rangés sans achat, « à prouver », raison « plusieurs opérations à la même heure »",
+   "piege": true
+  },
+  {
+   "cas": "Blocage temporaire ou son annulation à la même heure que l'achat",
+   "attendu": "ignoré, l'achat reste trouvé",
+   "piege": true
+  },
+  {
+   "cas": "Remboursement d'un marchand à la même heure qu'un retrait",
+   "attendu": "le retrait est rangé seul ; ni le nom ni le montant du remboursement ne sont gardés, sauf s'il rembourse un achat gardé",
+   "piege": true
+  },
+  {
+   "cas": "État inattendu du virement (refusé, annulé, retourné)",
+   "attendu": "rangé, « à prouver », raison « état du virement non reconnu »",
+   "piege": true
+  },
+  {
+   "cas": "Sens contraire au type (retrait positif, virement depuis la banque négatif) ou montant nul",
+   "attendu": "rangé, « à prouver », raison « sens inattendu »",
+   "piege": true
+  },
+  {
+   "cas": "Virement en devise, avec des frais, ou dont les frais ou le total sont illisibles ou ne tombent pas juste",
+   "attendu": "rangé, « à prouver », raison dite ; jamais zéro par défaut",
+   "piege": true
+  },
+  {
+   "cas": "Même numéro de transaction sur deux virements, ou numéro absent",
+   "attendu": "les virements concernés sont « à prouver », raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Virement dont la date ou le montant est illisible",
+   "attendu": "pas rangé ; compté dans les lignes illisibles, jeu pas « complet », sans recopier la ligne",
+   "piege": true
+  },
+  {
+   "cas": "Relevé partiel, tiré avant la fin de l'exercice, suite des soldes rompue, opération hors de la période du nom",
+   "attendu": "mêmes raisons du relevé que le jeu « paypal », pas celles d'Airbnb, jeu pas « complet » ; les virements lus restent rangés",
+   "piege": true
+  },
+  {
+   "cas": "Virement d'un autre exercice dans un export plus long",
+   "attendu": "pas rangé",
+   "piege": true
+  },
+  {
+   "cas": "Achat, don ou abonnement payé par carte ou par le solde, blocage, conversion ou remboursement sans lien avec un achat gardé",
+   "attendu": "jamais rangés ni nommés, sauf le remboursement d'un achat gardé : ni nom, ni date, ni montant, ni numéro dans la base ou la réponse",
+   "piege": true
+  },
+  {
+   "cas": "Versement Airbnb",
+   "attendu": "reste dans le seul jeu « paypal » ; ses faits et son contenu ne changent pas",
+   "piege": true
+  },
+  {
+   "cas": "Jeu « paypal » déjà à jour, jeu « paypal-banque » jamais rangé",
+   "attendu": "une seule lecture du fichier ; le jeu « paypal » n'est pas réécrit",
+   "piege": true
+  },
+  {
+   "cas": "Rien n'a changé (fichier, réglages, versions)",
+   "attendu": "rien téléchargé, rien écrit",
+   "piege": true
+  },
+  {
+   "cas": "Export Airbnb refait, relevé PayPal inchangé",
+   "attendu": "une lecture comme aujourd'hui ; le jeu « paypal-banque », qui n'en dépend pas, garde la même clé",
+   "piege": true
+  },
+  {
+   "cas": "Libellé de type avec une espace en trop ou une casse différente (vu dans le vrai export)",
+   "attendu": "reconnu, comme les autres libellés du relevé",
+   "piege": true
+  },
+  {
+   "cas": "Autre exercice, autre personne",
+   "attendu": "l'année vient du paramètre, les libellés de la configuration ; aucun nom dans le code",
+   "piege": true
+  }
+ ],
+ "avis_avant_code": {
+  "relecteur": "agent a637de234cc76d20a (sonnet, 2e avis ; le 1er, aac95e62159607f2a, avait dit « non »)",
+  "verdict": "pro",
+  "avis": "1er avis : 1 GRAVE (achat remboursé ensuite) et 7 MOYEN, écrits dans les cas et la méthode. 2e avis : 0 GRAVE ; ses 5 MOYEN (fuseau, types de don, définition du remboursement, achat marqué remboursé, conversion) et ses 4 FAIBLE sont écrits ici, tels qu'il les proposait."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot PP1 en ligne ; relevé de l'exercice clos déjà rangé dans OneDrive"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Branches récentes regardées le 24/12 : aucune ne touche paypal.js, _compta_faits_paypal.js, intermediaires.mjs ni lecteurs.json ; config/attestation-hors-suivis.json vient d'arriver sur la recette, une phrase à remettre juste"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Relevé réel lu le 24/12, en lecture seule, pour vérifier les types, les états et les heures. La lecture par l'appli attend le retour de OneDrive sur l'appli de secours"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Vie privée : le marchand des achats payés par la banque entre en base, base privée, jamais dans le journal public du robot ni dans le dépôt ; toutes les autres lignes restent hors de la base, essai à l'appui ; l'essai PP1 « rien d'écrit » est resserré au virement venu de la banque, qui est maintenant gardé. Aucun chiffre ni écran ne lit ce jeu dans ce lot. La phrase de l'attestation et la note de config/paypal-versements.json, devenues fausses, sont corrigées ; l'attestation se redemande si sa liste change, comme prévu"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le jeu « paypal-banque » reste en base sans lecteur, sans effet"
+  }
+ }
+}

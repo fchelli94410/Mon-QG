@@ -352,12 +352,13 @@ test('72e-3 : api/_brut.js : sa propre copie, au contenu exact des réglages LMN
 const NOMBRES_PUBLICS = {
   'lmnp.json › biens.2.nuitsMax': '120 nuits par an : la loi', 'commun.json › seuilsEcartN1.euros': 'seuil d’alerte rond', 'commun.json › seuilsEcartN1.verifier.euros': 'seuil d’alerte rond',
 };
-test('72e-4 : aucun montant ne reste dans config/lmnp.json et config/commun.json : ni nombre du jeu privé, ni centimes, ni chiffre suivi de € ou EUR', () => {
+test('72e-4 : aucun montant ne reste dans config/lmnp.json et config/commun.json : ni nombre du jeu privé, ni centimes, ni chiffre suivi de € ou EUR', (t) => {
   const nombres = (/** @type {any} */ t) => [...String(t).matchAll(/\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?(?!\d)|\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(/[ \u00a0\u202f]/g, '').replace(',', '.')));
   const feuilles = (/** @type {any} */ v, ou = '') => (v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => /** @type {[string, any][]} */ (feuilles(x, ou ? `${ou}.${k}` : k))) : /** @type {[string, any][]} */ ([[ou, v]]));
   const annee = (/** @type {number} */ x) => Number.isInteger(x) && x >= 1990 && x < 2100, genere = lireJson('api/_prive_genere.json'), vrai = ['lmnp.json', 'commun.json'].every((n) => jeuEmploye(n) === 'vrai');
   const ecrits = (/** @type {string} */ t) => [...t.matchAll(/\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:,\d\d)?(?!\d)|\d+,\d\d(?!\d)|\d+(?=\s*(?:€|EUR\b))|(?<![\w.,/])\d{4,8}(?![\w.,/])/g)].flatMap((m) => nombres(m[0])); // dans une phrase : seulement ce qui est écrit comme un montant
   const prives = new Set((vrai ? ['lmnp.json', 'commun.json'] : []).flatMap((n) => feuilles(genere[n].valeurs)).flatMap(([, v]) => (typeof v === 'number' ? [Math.abs(v)] : typeof v === 'string' ? ecrits(v) : [])).filter((x) => x >= 100 && !annee(x)));
+  if (!vrai) t.diagnostic('72e-4, comparaison au vrai jeu sautée : clé QG_CLE_DONNEES_TEST absente sur ce poste (faite en recette)');
   const vus = [], permis = new Set();
   for (const n of ['lmnp.json', 'commun.json']) for (const [ou, v] of feuilles(lireJson('config/' + n))) {
     if (v === null || /\.re$|^motifs\./.test(ou)) continue; // motif de lecture : ses chiffres sont une syntaxe
@@ -371,13 +372,13 @@ test('72e-4 : aucun montant ne reste dans config/lmnp.json et config/commun.json
   assert.deepEqual([...permis].sort(), Object.keys(NOMBRES_PUBLICS).sort(), 'une exception devenue inutile se retire');
 });
 
-test('72e-5 : l’exemple LMNP tombe juste : dotations, sous-totaux, totaux, cumuls par bien, chaîne des amortissements différés', () => {
+test('72e-5 : l’exemple LMNP tombe juste : dotations, sous-totaux, totaux, cumuls par bien, chaîne des amortissements différés', (t) => {
   const e = lireJson('tests/donnees-inventees/reglages/lmnp.json'), i = e.immobilisations, c2 = (/** @type {number} */ x) => Math.round(x * 100) / 100;
   const somme = (/** @type {any[]} */ l, /** @type {string} */ k) => c2(l.reduce((s, x) => s + x[k], 0));
   if (jeuEmploye('lmnp.json') === 'vrai') {
     const vraies = new Set(lireJson('api/_prive_genere.json')['lmnp.json'].valeurs.immobilisations.lignes.map((/** @type {any} */ x) => x.debut));
     assert.equal(i.lignes.filter((/** @type {any} */ x) => vraies.has(x.debut)).length, 0, 'une vraie date d’achat est dans l’exemple');
-  }
+  } else t.diagnostic('72e-5, comparaison au vrai jeu sautée : clé QG_CLE_DONNEES_TEST absente sur ce poste (faite en recette)');
   for (const x of i.lignes) assert.equal(c2(x.amortFin - x.amortDebut), x.dotation, x.numero);
   for (const [compte, t] of Object.entries(i.sousTotaux)) for (const k of Object.keys(t)) assert.equal(somme(i.lignes.filter((/** @type {any} */ x) => x.compte === compte), k), t[k], `${compte} ${k}`);
   assert.equal(c2(somme(i.lignes, 'valeur') + somme(i.terrains, 'valeur')), i.total.valeur);
