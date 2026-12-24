@@ -1,7 +1,7 @@
 {
  "lot": "chelsy-notaire-v5",
  "auteur": "fil « Vérifier Chelsy 2025 »",
- "relecteur": "agent indépendant aec1e37e3c3ea81a6 (code, 2e relecture, neuf) ; 1re relecture aba0fdf99cbfaa04c « non » corrigée ; avant le code : a63f19d52e1887018 (fiche) ; règle : expert E-notaire-v4b (docs/lots/LOT-chelsy-notaire-v5-expert.md)",
+ "relecteur": "agent indépendant aec1e37e3c3ea81a6 (code, 2e relecture, neuf) ; 1re relecture aba0fdf99cbfaa04c « non » corrigée ; avant le code : a63f19d52e1887018 (fiche) ; règle : expert E-notaire-v4b (docs/lots/LOT-chelsy-notaire-v5-expert.md) ; fusion de la recette : a53e3282b95c344cb",
  "verdict": "pro",
  "graves": 0,
  "refus": [
@@ -15,9 +15,9 @@
   "chelsy-notaire-frais"
  ],
  "base": "78fe8c1a4557eeaddf6e3ac0db542678ed938253",
- "relu": "32be50a755df2c0f86b4bb531e4111f9db2b7760",
+ "relu": "421eccc47022cd56b0894af4def1434d79d1a1eb",
  "rapport": "docs/lots/LOT-chelsy-notaire-v5-relecture.md",
- "rapport_sha256": "73b4abaa5a3f2c39a156f022f25796ce88b52c7651142a3ced9d21e5a19d29de",
+ "rapport_sha256": "c84adf45afb763cb3fdd16408405810f86b6fa667f328d20d490665347e73ac7",
  "fin": {
   "points": [
    {
