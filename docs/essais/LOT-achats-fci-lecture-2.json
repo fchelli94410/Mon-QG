@@ -1,16 +1,16 @@
 {
  "lot": "achats-fci-lecture-2",
- "code": "13f1ea35da2e471d9d319ebb2b1e2fd6b22bcf31",
+ "code": "316710df6c409bd4b2e7f9879622f5651edff4f5",
  "cas": [
   {
    "cas": "Mention de TVA niée autrement : « nous n'avons pas exercé l'option… », « absence d'option… », « renonciation à l'option… », « (non) » ou « option non exercée » derrière la forme",
    "conforme": true,
-   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-20 : huit formes niées, mention « inconnue », à prouver."
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-20 : vingt-six formes niées devant ou derrière, mention « inconnue », à prouver."
   },
   {
    "cas": "Négation coupée par un retour à la ligne avant la forme (« nous n'avons pas exercé / l'option… »)",
    "conforme": true,
-   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-20 : coupure par un retour à la ligne."
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-20 : coupure par un retour à la ligne ou une colonne, forme en minuscule ou en majuscule."
   },
   {
    "cas": "Mention ordinaire précédée d'une phrase sans rapport qui contient « pas », sur la même ligne après un point",
@@ -35,7 +35,7 @@
   {
    "cas": "« Reste dû », « Solde dû », « Montant à payer », « Montant à régler » différents du TTC",
    "conforme": true,
-   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-22 : cinq étiquettes, montant différent."
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-22 : onze étiquettes, montant différent."
   },
   {
    "cas": "Les mêmes, égaux au TTC",
@@ -45,7 +45,7 @@
   {
    "cas": "« Avance versée », « Déjà réglé », « Acompte » suivis d'un nombre sans décimales ou d'une date",
    "conforme": true,
-   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-22 : cinq règlements écrits sans décimales, avec une date, ou au milieu d'une ligne."
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-22 : neuf règlements écrits sans décimales, avec une date, ou au milieu d'une ligne."
   },
   {
    "cas": "« Acompte de 30 % à la commande » dans les conditions",
