@@ -212,7 +212,7 @@ test('une seule clé écrite : liasse, signature, versions et journal intacts ; 
 });
 
 test('test croisé : toute réponse possible acceptée ici est comptée par le juge, toute réponse refusée l\'est aussi', async () => {
-  const ps = [P(1, -3490), P(2, -PLAFOND - 1), P(3, -7100, { regle: IMPOT }), P(4, -5000, { bien: 'Bien Deux' }), P(5, -6000, { verdict: { pieces: ['p'] } }), P(6, -6500, { bien: 'Bien Un' }), P(7, -1234), P(8, 1234, { regle: 'recette', verdict: null, date: '2031-03-20' })], cfgClassement = { ...CFGC, quotesParts: { b1: 1 } };
+  const ps = [P(1, -3490), P(2, -PLAFOND - 1), P(3, -7100, { regle: IMPOT }), P(4, -5000, { bien: 'Bien Deux' }), P(5, -6000, { verdict: { pieces: ['p'] } }), P(6, -6500, { bien: 'Bien Un' }), P(7, -1234), P(8, 1234, { regle: 'recette', verdict: null, date: '2031-03-20', libelle: 'PLOUC 8' })], cfgClassement = { ...CFGC, quotesParts: { b1: 1 } };
   const m = await monde({ lignes: ps, cfgClassement }); let oui = 0, non = 0;
   for (const p of ps.slice(0, 7)) {
     const reponses = [NON(p.rang), ...['b1', 'b2', 'commun', 'b9'].flatMap((bien) => [...TOUTES, 'meuble', 'autre'].flatMap((nature) => [AN, AN - 1].map((annee_charge) => C(p.rang, { bien, nature, annee_charge }))))];

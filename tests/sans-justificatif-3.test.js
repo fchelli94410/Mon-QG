@@ -79,7 +79,7 @@ test('facture d\'une société citée par le juge des pièces : possible, jamais
 });
 
 test('refus : remboursement possible, impôt, logement à part privée, plafond ; aucune nature sans compte', async () => {
-  const v = await (await monde({ lignes: [P(1, -3490), P(2, 3490, { date: '2031-03-20', regle: 'recette', verdict: null }), P(3, -7100, { regle: IMPOT }), P(4, -PLAFOND), P(5, -PLAFOND - 1)] })).vue(), par = (/** @type {number} */ n) => v.depenses.find((/** @type {any} */ x) => x.id === idDe(n));
+  const v = await (await monde({ lignes: [P(1, -3490), P(2, 3490, { date: '2031-03-20', regle: 'recette', verdict: null, libelle: 'PLOUC 2' }), P(3, -7100, { regle: IMPOT }), P(4, -PLAFOND), P(5, -PLAFOND - 1)] })).vue(), par = (/** @type {number} */ n) => v.depenses.find((/** @type {any} */ x) => x.id === idDe(n));
   assert.deepEqual([par(1).code, par(1).natures], ['remboursement-possible', []]); assert.equal(par(2), undefined); assert.deepEqual([par(3).code, par(3).refus_compter, par(3).natures], [null, 'nature-contraire', []]);
   assert.deepEqual(par(4).natures, TOUTES); assert.deepEqual(par(5).natures, SANS_PLAFOND); assert.doesNotMatch(JSON.stringify(v.depenses), /"(meuble|autre)"/);
   // logement de la ligne rendu ; logement à part privée : refus « compter » et jamais proposé
