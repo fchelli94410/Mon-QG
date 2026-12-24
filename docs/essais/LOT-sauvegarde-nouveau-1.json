@@ -1,6 +1,6 @@
 {
  "lot": "sauvegarde-nouveau-1",
- "code": "f5a941b6b69aa5824524581ddc9f02c5d6dd5c1e",
+ "code": "c7b52d8f52413dc3bc3beb044fb75f32f5b51918",
  "cas": [
   {
    "cas": "nuit ordinaire : environ 3 700 lignes changées sur 35 000",
@@ -60,7 +60,7 @@
   {
    "cas": "clé dont le texte est lui-même masqué",
    "conforme": true,
-   "resultat": "essai « secrets » : la clé masquée est reprise, sans lecture entière"
+   "resultat": "essai « secrets » : ligne « note:… » à clé masquée reprise par sa clé brute, une seule fois, sans lecture entière"
   },
   {
    "cas": "aucune ligne changée depuis la veille",
@@ -115,7 +115,7 @@
   {
    "cas": "différences lues puis lecture complète la même nuit",
    "conforme": true,
-   "resultat": "nuit prévue : calcul, pas un essai : 2 + 4 + 31 Mo mesurés à part, donc 37 pour 42 prévus dans config/transfert.json"
+   "resultat": "nuit prévue : calcul, pas un essai : deux listes de 2 Mo, 4 et 31 Mo mesurés à part, donc 39 pour 42 prévus dans config/transfert.json"
   },
   {
    "cas": "nuit relancée (essai 2)",
