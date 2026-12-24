@@ -1,0 +1,164 @@
+{
+ "lot": "recalcul-base",
+ "demande": [
+  "Faire passer le robot Classement sans l'hébergeur coupé : calcul refait depuis la base, par l'appli de secours",
+  "Aucun horaire rallumé, aucun passage automatique : lancement à la main seulement",
+  "Dire clairement ce qui n'a pas été relu (relevés, papiers, FEC, liasse déposée), jamais un passage présenté comme complet"
+ ],
+ "existant": "Tout le calcul existe déjà côté serveur et est réutilisé tel quel : classementDesRegles (compta/faits/classement.js), rangerBanque, rangerClassement, rangerTaxeTva, rangerJournalLmnp. base-banque:<an> garde les lignes du dernier passage, achats de carte ventilés compris. Cherché dans api/compta.js, api/_compta_base.js, compta/preuves/classement.mjs : aucun passage sans OneDrive n'existe.",
+ "preuve_de_fin": "Sur des données inventées, le recalcul depuis la base donne la même base-banque et le même jeu « classement » que le passage complet ; une ligne en trop, en moins ou d'un autre montant est refusée sans rien écrire. Puis un passage à la main sur la vraie base, mêmes comptes que le passage complet du 23/12 si les règles n'ont pas changé.",
+ "cas_reels": [
+  {
+   "cas": "Mêmes règles, mêmes lignes que le dernier passage complet",
+   "attendu": "Mêmes lignes rangées, jeu « classement » déjà là, rien de nouveau",
+   "piege": false
+  },
+  {
+   "cas": "Une règle de config/classement.json a changé depuis le dernier passage",
+   "attendu": "La ligne prend la nouvelle règle, son compte et son bien, comme au passage complet",
+   "piege": false
+  },
+  {
+   "cas": "Achats d'une carte à débit différé, ventilés au dernier passage",
+   "attendu": "Les achats gardent leur date et leur montant ; mêmes parts, sans trou ni double, somme égale au prélèvement du journal, sinon refus",
+   "piege": true
+  },
+  {
+   "cas": "Un relevé a été ajouté au journal de banque après le dernier passage complet",
+   "attendu": "Refus : un passage complet est nécessaire, rien n'est écrit",
+   "piege": true
+  },
+  {
+   "cas": "Une ligne rangée n'existe plus dans le journal de banque, ou son montant, sa date ou son libellé diffère",
+   "attendu": "Refus, rien n'est écrit",
+   "piege": true
+  },
+  {
+   "cas": "Lignes de janvier à mars de l'année suivante, présentes dans le journal et absentes de base-banque",
+   "attendu": "Ignorées : hors exercice, comme au passage complet",
+   "piege": true
+  },
+  {
+   "cas": "Taxe de séjour : la liste des relevés des plateformes vient d'habitude de OneDrive",
+   "attendu": "Pièces et lectures du dernier jeu reprises sans aucun appel à OneDrive, le nouveau jeu porte « liste reprise » ; aucun jeu, liste de sources changée ou lecteur changé = rien écrit, dit au journal",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture de l'année suivante : elle demande la plaquette et l'accusé confirmés dans le passage",
+   "attendu": "Pas refaite, l'ancienne reste, le passage le dit",
+   "piege": true
+  },
+  {
+   "cas": "Lancement normal du robot, ou horaire, sans la nouvelle case",
+   "attendu": "Rien ne change : passage complet, même adresse",
+   "piege": false
+  },
+  {
+   "cas": "Un autre robot appelle la nouvelle opération",
+   "attendu": "Refus 403",
+   "piege": true
+  },
+  {
+   "cas": "Dernière sauvegarde de plus de 26 heures",
+   "attendu": "Écriture refusée par la porte déjà en place, dite au journal",
+   "piege": true
+  },
+  {
+   "cas": "Quelqu'un regarde la date de la base après un recalcul",
+   "attendu": "La date du dernier passage complet est gardée à part, d'un recalcul à l'autre, et rendue avec les lignes de banque",
+   "piege": true
+  },
+  {
+   "cas": "Le secours tourne avec d'autres règles que le robot (code en retard)",
+   "attendu": "Refus avant toute écriture : une seule empreinte de tout le code et de tous les réglages compta, comparée",
+   "piege": true
+  },
+  {
+   "cas": "Le code du secours est différent, avec les mêmes règles",
+   "attendu": "Refus aussi, version illisible comprise : l'ancien calcul réécrirait jeux, liasse et journal",
+   "piege": true
+  },
+  {
+   "cas": "Le recalcul réussit pendant qu'une alerte du passage complet est ouverte",
+   "attendu": "L'alerte reste : le nom du passage dit « depuis la base », c'est une autre cible",
+   "piege": true
+  },
+  {
+   "cas": "Recalcul lancé pendant un passage complet",
+   "attendu": "Il attend son tour, il ne le coupe pas",
+   "piege": true
+  },
+  {
+   "cas": "FEC du cabinet non relu : comptes jugés, registre des écarts",
+   "attendu": "Pas jugés par ce passage, dit en toutes lettres ; jamais « OK, tous les écarts sont inscrits »",
+   "piege": false
+  },
+  {
+   "cas": "Ligne sans règle, ou plus de 5 % d'exceptions",
+   "attendu": "Écart bloquant, comme au passage complet",
+   "piege": true
+  },
+  {
+   "cas": "Lecteur des cartes à débit différé corrigé depuis le dernier passage",
+   "attendu": "Non relu : dit au journal, passage complet nécessaire",
+   "piege": true
+  },
+  {
+   "cas": "Banque rangée mais liens ou jeu en erreur",
+   "attendu": "Robot rouge, taxe et journal pas lancés",
+   "piege": true
+  },
+  {
+   "cas": "Libellé de plus de 500 signes",
+   "attendu": "Classé sur le libellé rangé, comme le fait déjà le jeu « classement »",
+   "piege": true
+  },
+  {
+   "cas": "Pas de jeton OneDrive sur le secours",
+   "attendu": "Recalcul, taxe depuis la base et journal répondent avant la demande de jeton",
+   "piege": true
+  },
+  {
+   "cas": "Passage complet lancé après un recalcul",
+   "attendu": "La marque « liste reprise » disparaît, même si rien d'autre ne change",
+   "piege": true
+  },
+  {
+   "cas": "Liasse, fin d'année, écarts ou acquisitions non calculés",
+   "attendu": "Dit au journal comme au passage complet",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Lecture partielle du journal ou de la base = lignes manquantes = refus avant toute écriture ; le robot devient rouge",
+  "service_sature": "Coupure réseau : l'opération est refaite deux fois au plus ; réponse illisible (502) = rouge, à relancer à la main ; refus du recalcul = les étapes suivantes ne partent pas",
+  "donnee_absente": "base-banque absente ou vide = refus « passage complet nécessaire » ; jamais un calcul sur rien"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a5e1e87d57c26a123",
+  "verdict": "pro",
+  "avis": "2e avis « pro », 0 grave ; ses deux points moyens et ses points faibles sont repris dans les cas (le 1er avis était « non »)"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Le lot cles-absentes et l'adresse du secours sont prêts ; le reste existe en ligne"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/compta.js, api/_compta_acces.js, api/_compta_faits_taxe.js, compta/preuves/classement.mjs, compta-classement.yml : à comparer aux propositions ouvertes juste avant l'envoi"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Jeton signé par GitHub déjà accepté par l'appli, aucune clé nouvelle ; données inventées dans les tests"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Contrôle de l'égalité avec le journal de banque avant toute écriture ; mêmes fonctions que le passage complet ; adresse du secours choisie dans une liste fermée, jamais saisie"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "Un passage complet réécrit tout ; git revert du lot"
+  }
+ }
+}
