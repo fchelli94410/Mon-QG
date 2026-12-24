@@ -32,7 +32,7 @@ const non = (/** @type {any[]} */ app, /** @type {any[]} */ cab, c = V) => { con
 
 test('conciergerie : une ligne nette du mois au cabinet, ventes brutes et commissions dans l\'appli = une cause, lignes citées en entier', () => {
   for (const jour of ['05-31', '06-01', '07-15']) { const x = R(MOIS, [K('1', jour, 1810)]); assert.deepEqual(x.types, [BN], jour); assert.equal(x.seules(V), 0); assert.equal(x.seules(T), 0); assert.equal(x.r.resultat.passage[0].effet, 0); }
-  assert.equal(VERSION_FEC_COMPTES, 'fec-comptes-4');
+  assert.equal(VERSION_FEC_COMPTES, 'fec-comptes-5');
 });
 
 test('deux mois, deux lignes : une cause par mois ; ordre des entrées sans effet', () => {
