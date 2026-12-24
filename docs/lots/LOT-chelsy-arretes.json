@@ -1,0 +1,72 @@
+{
+  "lot": "chelsy-arretes",
+  "auteur": "fil « Vérifier Chelsy 2025 »",
+  "relecteur": "agents indépendants aafbaebf6a4a0f315 puis a1abe5be0511590a9 (code, neufs) ; avant le code : a965176a5bab80101 (non) puis a82b784b2b8be9b63 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "refus": [],
+  "regles_comptables": "aucune : le contrôle des arrêtés de relevé (lot FCI-B3-78a-2c, C. com. art. L123-14) est appliqué à une société de plus ; aucun montant ni règle de calcul changé",
+  "base": "0232f4c33754ccc056efdd1f3f0b1065c2db8486",
+  "relu": "af830f675924244d3a6cf0a48a5b0edbd5693284",
+  "rapport": "docs/lots/LOT-chelsy-arretes-relecture.md",
+  "rapport_sha256": "ee2e675105c51d696cfa838ab742b9eee8e57a1ceb2a1baed141217b77f3c66d",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur 24/12/2026 5 h 59 UTC : « les 9 raisons qui empêchent de valider le journal de Chelsy 2025 (refaire-zero/preparation/validation-journaux-2025-raisons.md). Pour chacune : code à finir, papier qui manque et que l'appli doit nommer, ou écart prouvé à écrire. Commence par ce qui lève le plus de lignes sans baisser la preuve. »",
+        "fait": true,
+        "preuve": "9 raisons classées (/mnt/project-files/refaire-zero/chelsy/raisons-validation-chelsy-2025.md, hors dépôt) : seule la raison « relevés de l'exercice non contrôlés un par un » se lève par le code sans baisser la preuve ; ce lot la lève (option arretes de Chelsy, contrôle FCI inchangé, 19/19 arrêtés égaux au rejeu). Les 8 autres = papiers à nommer ou écarts à écrire, listés dans ce fichier."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Compte courant réel : 12 relevés mensuels de l'exercice, chacun arrêté au dernier jour du mois, plus un relevé de janvier N+1 (hors exercice).",
+        "fait": true,
+        "preuve": "Rejeu en lecture seule sur le vrai jeu des relevés 2025 (clé exacte, 24/12) : compte courant 12 arrêtés contrôlés, 12 égaux, relevé de N+1 ignoré. Essai inventé : tests/chelsy-arretes.test.js arretes-1 (relevés de N-1 et N+1 jamais comptés)."
+      },
+      {
+        "cas": "Compte de dépôt à terme réel : un relevé arrêté au 31/12 de N-1 et un au 31/12 de N, sans aucune opération, solde porté par l'à-nouveau seul.",
+        "fait": true,
+        "preuve": "Rejeu réel : dépôt à terme 1 arrêté (31/12), opérations 0, égal à l'à-nouveau ; celui de N-1 ignoré. Essai : arretes-4 (operations 0 : contrôlé, égal, jamais « non contrôlé »)."
+      },
+      {
+        "cas": "Compte rémunéré réel : relevés seulement les mois où il y a un mouvement (6 dans l'exercice, aucun en décembre), plus un relevé de février N+1.",
+        "fait": true,
+        "preuve": "Rejeu réel : compte rémunéré 6 arrêtés contrôlés, 6 égaux ; aucun mois inventé (le code ne compte que les relevés rangés). Le solde au 31/12 reste contrôlé par controles.soldes_banque (inchangé)."
+      },
+      {
+        "cas": "Piège : un arrêté différent du journal d'un centime (ligne rattachée au mauvais relevé, ou ligne manquante).",
+        "fait": true,
+        "preuve": "arretes-2 : premier arrêté faux d'un centime : écart listé avec le compte, controles.ok faux, à-nouveau du compte « a-prouver » avec la raison ; mutation (marquage retiré) : le test devient rouge."
+      },
+      {
+        "cas": "Piège : relevé à date d'arrêté non lue, ou solde imprimé non lu, ou soldes incohérents.",
+        "fait": true,
+        "preuve": "Règle FCI inchangée, essayée par tests/fci-b3-78a2c.test.js (solde imprimé non lu, soldes incohérents : non contrôlé) ; arretes-3 : compte sans relevé de l'exercice = statut « arrêtés du compte … » à prouver ; arretes-4 : operations absent = non contrôlé, lui et les suivants."
+      },
+      {
+        "cas": "Piège : deux relevés du même mois, ou un mois manquant entre deux relevés du compte courant (période non continue).",
+        "fait": true,
+        "preuve": "Raisons « relevé en double » et « période non continue » posées par le lecteur des relevés (rl.a_prouver) : listes ECARTE_DOC / ECARTE_COMPTE de journal-entite.js:715-716, inchangées ; coupure de la suite essayée par tests/fci-b3-78a2c.test.js (a_prouver du compte ou du relevé : non contrôlé, ok inchangé). Aucun cas réel en 2025 (rejeu : 0 non contrôlé)."
+      },
+      {
+        "cas": "Piège : relevé du dépôt à terme avec operations 0 (contrôlé) ou operations absent (non contrôlé).",
+        "fait": true,
+        "preuve": "arretes-4 : operations 0 contrôlé (non_controles vide pour le compte, égaux = contrôlés), operations absent non contrôlé ; mutation « !r.operations » : le test devient rouge."
+      },
+      {
+        "cas": "Piège : écriture hors banque sur un compte 512 datée avant un arrêté (ex. à-nouveau repris d'un autre compte du cabinet vers le compte du DAT).",
+        "fait": true,
+        "preuve": "Code inchangé : à-nouveau toujours compté, écriture hors banque comptée à sa date (journal-entite.js:758) ; rejeu réel : l'à-nouveau du DAT repris du compte de placement du cabinet donne l'arrêté du 31/12 égal."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "arretes-4 (operations absent) et tests/fci-b3-78a2c.test.js (solde non lu, soldes incohérents) : non contrôlé, jamais égal",
+      "service_sature": "sans objet : fonction pure ; lecture et écriture de la base inchangées (robot Journal de banque)",
+      "donnee_absente": "arretes-3 : compte sans relevé de l'exercice = statut « arrêtés du compte … » à prouver, jamais vert"
+    },
+    "tests": "suite entière le 24/12/2026 après fusion de la recette (sur 0ba20a98 + origin/recette) : 9 833 essais, 9 580 réussis, 0 échec, 253 sautés (clé des vraies données absente sur ce poste). Fichiers d'essai changés : tests/chelsy-arretes.test.js (neuf, 4 essais), tests/fci-b3-78a2c.test.js (assertion Chelsy → true), tests/journal-validable.test.js (cas « sans arrêtés » sur réglages copiés), tests/chelsy-c1-journal.test.js et tests/forme-journaux.test.js (essais d'autres sujets gardés sans l'option, nommés ici : la fiche n'en prévoyait que deux).",
+    "retour_arriere": "git revert du lot (une clé de config) ; journal recalculé au passage suivant, rien d'effacé",
+    "controle_en_ligne": "après le robot Journal de banque CHELSY 2025 : jeu journal-chelsy 2025 par clé exacte : controles.arretes = 19 au total, 19 contrôlés, 19 égaux, ecarts et non_controles vides ; controles.ok inchangé ; aucun statut « arrêtés du compte » ; aucun montant ni statut de ligne changé ; validation du journal : la raison « relevés de l'exercice non contrôlés un par un » a disparu."
+  }
+}
