@@ -1,0 +1,104 @@
+{
+ "lot": "total-classe-1",
+ "demande": [
+  "Coordinateur, 24/12/2026 : le total de classe lu comme total de compte est un risque de chiffre faux ; vérifier d'abord les grands livres LMNP 2025 et ceux de 2024, puis un petit lot, avec un cas de page finie par un compte",
+  "Coordinateur, 24/12/2026 : cela ne doit pas bloquer les passages « depuis la base »"
+ ],
+ "existant": "compta/faits/pieces-entite.js, lireGrandLivre : après « Compte X », la première ligne « Total … » est prise pour le total du compte ; seules « Total des » et « Total du » sont écartées. Or un compte qui finit une page est répété « Compte X (Suite) » en haut de la suivante, suivi parfois seulement de « Total Classe n » : ce total de classe est pris pour un second total du compte. Mesuré hors dépôt le 24/12 sur sept vrais grands livres : une seule fois (LMNP du 18/11, version remplacée, deux montants, donc refusé : « à prouver » à tort, jamais un chiffre faux) ; aucune fois dans les deux documents que l'appli lit (les deux sociétés, 2025), ni dans le LMNP du 25/11, que l'appli ne lit d'ailleurs pas par ce chemin. Aucun grand livre 2024 de ces trois activités trouvé dans OneDrive (deux recherches) ; le seul de 2024, d'une ancienne société, n'est pas touché. lireEcrituresGrandLivre n'est pas concerné : tout total y ferme le compte",
+ "methode": "lireGrandLivre seulement. « Total Classe » (majuscules ou non) n'est jamais un total de compte. Quand cette ligne arrive alors qu'un compte est ouvert : si c'est la suite, sans aucune ligne datée ni portant un montant, du compte dont le total vient d'être lu, rien (son total est déjà compté) ; sinon refus « total du compte X absent avant le total de classe », pour qu'un compte dont le total manque ne disparaisse jamais en silence. Le compte est fermé dans les deux cas. La recherche des colonnes sur les lignes à trois montants, qui s'appuie aussi sur les totaux de classe, ne change pas. Version du lecteur gardée (gl-entite-v4) : la monter refuserait tout passage depuis la base jusqu'à un passage complet, aujourd'hui impossible (la correction jeu-neuf-societes-1 garde ce refus), et n'apporterait rien, les deux seuls documents rangés à cette version, toutes années (lu en base le 24/12), donnant exactement le même résultat avant et après, sur leur texte même (même empreinte de texte). Exception écrite à l'usage « un lecteur changé change de version » (plan, Chelsy-37d), pour cette seule raison. Un document encore jamais lu l'est directement avec la correction. Hors lot, dit : un compte sans total suivi directement d'un autre compte disparaît en silence, comme aujourd'hui",
+ "preuve_de_fin": "Un essai par cas, écrit avant le code et vu échouer, textes inventés de la forme des vrais. Hors dépôt : résultat complet de lireGrandLivre (comptes, montants, positions, refus) identique avant et après sur les deux documents rangés en base, reconnus par leur empreinte, et sur les autres vrais, sauf le refus à tort du LMNP du 18/11 qui disparaît. npm test à 0 échec",
+ "cas_reels": [
+  {
+   "cas": "Page finie par le total d'un compte ; page suivante : « Compte X (Suite) » puis « Total Classe n » à deux montants (vu en vrai)",
+   "attendu": "Un seul total pour X, aucun refus",
+   "piege": true
+  },
+  {
+   "cas": "Le même, total de classe à trois montants",
+   "attendu": "Un seul total pour X ; jamais le total de classe",
+   "piege": true
+  },
+  {
+   "cas": "Page finie au milieu d'un compte : suite avec écritures, puis son total, puis le total de classe (cas courant)",
+   "attendu": "Comme aujourd'hui",
+   "piege": false
+  },
+  {
+   "cas": "Total de compte absent ou illisible comme ligne, puis « Total Classe »",
+   "attendu": "Refus « total du compte X absent avant le total de classe »",
+   "piege": true
+  },
+  {
+   "cas": "Suite avec des écritures datées, puis « Total Classe » sans nouveau total du compte",
+   "attendu": "Refus du même texte",
+   "piege": true
+  },
+  {
+   "cas": "Suite avec une ligne sans date mais avec montants (« Centralisation … », forme vue en vrai), puis « Total Classe »",
+   "attendu": "Refus du même texte",
+   "piege": true
+  },
+  {
+   "cas": "Total du compte refusé en bas de page, puis « (Suite) » et « Total Classe »",
+   "attendu": "Un seul refus, celui du total ; pas un second",
+   "piege": true
+  },
+  {
+   "cas": "« Compte Y (Suite) » d'un autre compte que le dernier total, puis « Total Classe »",
+   "attendu": "Refus pour Y",
+   "piege": true
+  },
+  {
+   "cas": "Compte à un seul côté dont le sens se lit grâce aux colonnes d'un total de classe à trois montants",
+   "attendu": "Même lecture qu'aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Libellé de compte ou d'écriture contenant « Total Classe »",
+   "attendu": "Sans effet : lu seulement en début de ligne, après les espaces",
+   "piege": true
+  },
+  {
+   "cas": "Compte imprimé deux fois avec deux vrais totaux",
+   "attendu": "Comme aujourd'hui : les deux totaux gardés",
+   "piege": false
+  },
+  {
+   "cas": "Les deux vrais documents rangés en base (2025)",
+   "attendu": "Résultat identique, version identique : aucun jeu ne change, aucun passage depuis la base refusé",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Total illisible : refus, comme aujourd'hui ; total absent avant un total de classe : refus nouveau",
+  "service_sature": "Sans objet : fonction pure, aucune base",
+  "donnee_absente": "Texte vide : aucun compte, comme aujourd'hui"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent af27ecf23cc73a250 (neuf), après un « non » avant code (a0b042d8421a30881), fiche corrigée",
+  "verdict": "pro",
+  "avis": "Prototype : résultat identique sur six vrais textes sur sept, seul le refus à tort disparaît sur le septième ; onze cas inventés conformes. Repris dans le code : le refus commence exactement par « total du compte » (relu ainsi par le rangement) et le dernier total est retenu même quand il est refusé"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "mesure faite sur sept vrais grands livres ; correction jeu-neuf-societes-1 lue : elle refuse toujours une autre version de lecteur, d'où la version gardée ; envoi en recette seulement après qu'elle est sur main"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "une fonction de compta/faits/pieces-entite.js et un essai neuf ; aucun lot en recette ne touche cette fonction"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "vrais textes lus hors dépôt ; essais sur textes inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "résultat comparé avant et après sur tous les vrais documents ; un refus de plus seulement là où un compte aurait disparu"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; rien en base"
+  }
+ }
+}
