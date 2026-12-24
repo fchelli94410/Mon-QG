@@ -4,12 +4,13 @@
 //   node scripts/forme-journaux.mjs --requete 2025                    la requête à lancer en lecture seule : elle ne rend que des champs,
 //                                                                     des types, des nombres et des valeurs de la liste fermée
 //   node scripts/forme-journaux.mjs --formes <résultat.json>          la fiche avec ces formes réelles, champs inconnus en tête
-//   node scripts/forme-journaux.mjs --valeur <fichier.json> --forme <lmnp|fec-lmnp|societe> --entite <LMNP|…> --an <année>
-//                                                                     ce qui empêche de valider un journal rangé
+//   node scripts/forme-journaux.mjs --valeur <fichier.json> --forme <lmnp|fec-lmnp|societe> --entite <LMNP|…> --an <année> [--calcul <identifiant>]
+//                                                                     ce qui empêche de valider un journal rangé ; jamais « valide » ici : « à jour » ne se vérifie qu'avec la base
+// Les codes comparés sont ceux du message du robot (LMNP et FEC) ; un code neuf de société bloque, mais il n'est dit que par --formes ou --valeur.
 // Aucune base ni service appelés ; rien n'est écrit : la fiche sort à l'écran. Aucun montant, nom, compte ni texte libre.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { LISTE, attenduDe, controlerListe, dire, jugerForme } from '../compta/preuves/forme-journaux.js';
+import { CLE, LISTE, attenduDe, controlerListe, dire, jugerForme } from '../compta/preuves/forme-journaux.js';
 import { ARRETS, RAISONS } from '../compta/preuves/journal-message.js';
 
 const CLES = /** @type {Record<string, string[]>} */ ({ lmnp: ['.erreur', '.raisons[].code', '.journal.raisons[].code'], 'fec-lmnp': ['.erreur', '.comparaison.raisons[].code'] });
@@ -22,17 +23,19 @@ export function ecartsDeCodes(liste, code) {
 }
 
 const sql = (/** @type {any} */ x) => `'${String(typeof x === 'string' ? x : JSON.stringify(x)).replace(/'/g, "''")}'`;
+/** noms de champs connus qui n'ont pas la forme ordinaire (majuscule, parenthèse) : les seuls dits quand même */
+const clesHors = (/** @type {any} */ f) => [...new Set([...f.donnees, ...Object.keys(f.exigences)].flatMap((c) => c.replace(/\[\]/g, '').split('.').slice(1)))].filter((k) => k !== '*' && !new RegExp(CLE).test(k)).sort(parTexte);
 /** requête en lecture seule qui rend la forme des journaux rangés d'un exercice @param {any} liste @param {number} an */
 export function requete(liste, an) {
   if (!Number.isInteger(an) || an < 2000 || an > 2100) throw new Error('année illisible');
-  const reglages = Object.fromEntries(Object.entries(liste.journaux).map(([n, f]) => [n, { dico: /** @type {any} */ (f).dictionnaires, fermes: Object.fromEntries(Object.entries(/** @type {any} */ (f).exigences).filter(([, r]) => /** @type {any} */ (r).valeurs).map(([c, r]) => [c, Object.keys(/** @type {any} */ (r).valeurs)])) }]));
+  const reglages = Object.fromEntries(Object.entries(liste.journaux).map(([n, f]) => [n, { dico: /** @type {any} */ (f).dictionnaires, cles: clesHors(f), fermes: Object.fromEntries(Object.entries(/** @type {any} */ (f).exigences).filter(([, r]) => /** @type {any} */ (r).valeurs).map(([c, r]) => [c, Object.keys(/** @type {any} */ (r).valeurs)])) }]));
   return `with recursive r as (select ${sql(reglages)}::jsonb j),
 s as (select 'lmnp' forme, valeur v from qg_etat where cle = 'base-journal-lmnp:${an}'
  union all select 'fec-lmnp', valeur from qg_etat where cle = 'base-fec-comptes:${an}'
  union all select 'societe', q.valeur from (select distinct on (split_part(cle, ':', 2)) valeur ->> 'jeu' jeu from qg_etat where cle >= 'fin:journal-' and cle < 'fin:journal.' and cle ~ '^fin:journal-[a-z0-9]+:${an}:' order by split_part(cle, ':', 2), cle desc) f join qg_etat q on q.cle = f.jeu),
 w as (select forme, ''::text champ, v from s
  union all select w.forme, w.champ || x.k, x.v from w cross join r cross join lateral (
-  select '.' || case when r.j -> w.forme -> 'dico' ? w.champ then '*' else e.key end k, e.value v from jsonb_each(case when jsonb_typeof(w.v) = 'object' then w.v else '{}'::jsonb end) e
+  select '.' || case when r.j -> w.forme -> 'dico' ? w.champ then '*' when e.key ~ ${sql(CLE)} or r.j -> w.forme -> 'cles' ? e.key then e.key else '?' end k, e.value v from jsonb_each(case when jsonb_typeof(w.v) = 'object' then w.v else '{}'::jsonb end) e
   union all select '[]', a from jsonb_array_elements(case when jsonb_typeof(w.v) = 'array' then w.v else '[]'::jsonb end) a) x),
 u as (select forme, champ, jsonb_typeof(w.v) type, case when r.j -> forme -> 'fermes' ? champ then case when r.j -> forme -> 'fermes' -> champ ? coalesce(w.v #>> '{}', 'null') then coalesce(w.v #>> '{}', 'null') else 'hors liste' end end valeur from w cross join r where champ <> '')
 select forme, champ, string_agg(distinct type, ',') type, sum(n)::int nombre, string_agg(distinct valeur || ':' || n, ',') valeurs from (select forme, champ, type, valeur, count(*) n from u group by 1, 2, 3, 4) g group by 1, 2 order by 1, 2`;
@@ -43,7 +46,7 @@ export function lireRequete(lignes, liste) {
   if (!Array.isArray(lignes) || !lignes.length || !lignes.every((x) => x && Object.hasOwn(liste.journaux, x.forme) && typeof x.champ === 'string')) throw new Error('résultat de la requête illisible');
   const /** @type {Record<string, any[]>} */ out = {};
   for (const x of lignes) {
-    const f = liste.journaux[x.forme], champ = x.champ.split('.').slice(1).reduce((/** @type {string} */ c, /** @type {string} */ k) => `${c}.${f.dictionnaires.includes(c) ? '*' : k}`, '');
+    const f = liste.journaux[x.forme], hors = clesHors(f), dite = (/** @type {string} */ k) => { const n = k.replace(/(\[\])+$/, ''); return new RegExp(CLE).test(n) || hors.includes(n) ? k : `?${k.slice(n.length)}`; }, champ = x.champ.split('.').slice(1).reduce((/** @type {string} */ c, /** @type {string} */ k) => `${c}.${f.dictionnaires.includes(c) ? '*' : dite(k)}`, '');
     const valeurs = typeof x.valeurs === 'string' ? Object.fromEntries(x.valeurs.split(',').map((/** @type {string} */ v) => { const i = v.lastIndexOf(':'); return [v.slice(0, i), Number(v.slice(i + 1))]; })) : undefined;
     (out[x.forme] ||= []).push({ champ, connu: f.donnees.includes(champ) || Object.hasOwn(f.exigences, champ), types: String(x.type || '?').split(','), nombre: Number(x.nombre) || 0, ...(valeurs ? { valeurs } : {}) });
   }
@@ -63,7 +66,7 @@ export function fiche(liste, reelles, code) {
     t.push('| Champ | Exigé pour valider | Valeurs qui bloquent | Rangé aujourd\'hui | Raison |', '|---|---|---|---|---|');
     for (const [c, r] of Object.entries(/** @type {Record<string, any>} */ (f.exigences))) {
       const x = par.get(c), v = x && x.valeurs ? Object.entries(x.valeurs).map(([k, n]) => `${k} (${n})`).join(', ') : x ? `${x.types.join(', ')} (${x.nombre})` : vus ? 'absent' : '';
-      t.push(`| \`${c}\` | ${dire(r)} | ${r.valeurs ? Object.entries(r.valeurs).filter(([, b]) => b === 'B').map(([k]) => k).join(', ') : ''} | ${v} | ${[r.permanent ? 'bloque aujourd\'hui tout journal, faute d\'un code qui reçoive la preuve' : '', r.pourquoi || ''].filter(Boolean).join(' ; ')} |`);
+      t.push(`| \`${c}\` | ${dire(r)} | ${r.valeurs ? Object.entries(r.valeurs).filter(([, b]) => b === 'B').map(([k]) => k).join(', ') : ''} | ${v} | ${[r.permanent ? `bloque aujourd'hui tout journal, faute d'un code qui reçoive la preuve${Array.isArray(r.permanent) ? ` : ${r.permanent.join(', ')}` : ''}` : '', r.pourquoi || ''].filter(Boolean).join(' ; ')} |`);
     }
     t.push('', `Données, sans effet seules (${f.donnees.length}) : ${f.donnees.map((/** @type {string} */ c) => `\`${c}\``).join(' ')}`);
   }

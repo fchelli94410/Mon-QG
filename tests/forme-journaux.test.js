@@ -2,6 +2,7 @@
 // Les vrais calculs sont relus ici sans exiger « 0 champ inconnu » : un champ ajouté par un autre lot est dit, il ne casse pas ses essais.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { LISTE, GENRES, attenduDe, controlerListe, dire, formeDe, jugerForme } from '../compta/preuves/forme-journaux.js';
 import { ecartsDeCodes, fiche, lireRequete, requete } from '../scripts/forme-journaux.mjs';
@@ -14,6 +15,41 @@ import { AN, CFG, D, P, idDe, monde } from './monde-sans-justificatif.js';
 const REGLAGES = createRequire(import.meta.url)('../config/journal-entites.json');
 const FORMES = ['lmnp', 'fec-lmnp', 'societe'], CALCUL = 'c'.repeat(64);
 const ATTENDU = { an: 2031, entite: 'ZORG', cloture: '2031-12-31', comptes: 1, arretes: true, ventes: true, calcul: CALCUL, a_jour: true };
+/** valeurs qui n'empêchent PAS de valider, recopiées du tableau relu par deux experts : en changer une demande de changer cette ligne */
+const PERMISES = {
+  'lmnp': {
+    '.erreur': '',
+    '.raisons[].code': 'fec-absent',
+    '.journal.statut': 'brouillon valide',
+    '.journal.raisons[].code': 'sans-justificatif validation-dans-un-autre-lot',
+    '.journal.ecritures[].origine': 'banque od ouverture',
+    '.journal.ecritures[].lignes[].statut': 'prouve reliee a-prouver',
+    '.journal.balance.*.statut': 'prouve a-prouver',
+    '.journal.controles_banque.releves[].etat': 'juste à cheval hors exercice',
+    '.journal.prets[].etat': 'partage',
+    '.fin_annee.familles[].etat': 'complete',
+    '.ouverture.controle.statut': 'lu-cabinet',
+    '.plateformes.familles[].etat': 'complete',
+    '.autre_profil.familles[].etat': 'complete',
+    '.gerants.familles[].etat': 'complete',
+    '.conciergerie.familles[].etat': 'complete',
+    '.tva_commissions.familles[].etat': 'complete' },
+  'fec-lmnp': {
+    '.erreur': 'fec-absent',
+    '.comparaison.raisons[].code': 'journal-brouillon raisons-du-journal lignes-a-prouver lignes-retirees-a-prouver',
+    '.comparaison.comptes[].causes[].statut': 'explique',
+    '.comparaison.comptes[].etat': 'egal egal-lignes-differentes ecart',
+    '.comparaison.resultat.passage[].statut': 'explique',
+    '.comparaison.causes_non_calculees[].famille': 'interets-courus' },
+  'societe': {
+    '.ecritures[].origine': 'banque od ouverture piece',
+    '.ecritures[].lignes[].statut': 'prouve reliee',
+    '.balance.*.statut': 'prouve',
+    '.statuts[].statut': 'prouve',
+    '.comparaison.lignes[].cause': 'null explique solde-egal an-solde-nul repris-cabinet',
+    '.comparaison.lignes[].statut': 'prouve',
+    '.comparaison.resultat_avant_is.cause': 'ecarts-des-comptes',
+    '.comparaison.resultat_avant_is.statut': 'prouve' } };
 const copie = (/** @type {any} */ x) => structuredClone(x);
 /** pose une valeur à un champ de la liste : « [] » = premier élément, « * » = clé inventée */
 function poser(/** @type {any} */ v, /** @type {string} */ champ, /** @type {any} */ x) {
@@ -48,11 +84,20 @@ test('la liste est bien formée ; une liste abîmée arrête tout, jamais une li
   ko((f) => { f.exigences['.regle2'] = { plein: true, si: 'humeur' }; }, /réglage inconnu/);
   ko((f) => { f.exigences['.regle2'] = { plein: true, sauf: { champ: '.regle' } }; }, /exception illisible/);
   ko((f) => f.donnees.push('sans point'), /champ illisible/);
+  for (const permanent of [false, [], ['jamais-vu'], ['prouve']]) ko((f) => { f.exigences['.statuts[].statut'].permanent = permanent; }, /permanent illisible/);
+  ko((f) => { f.exigences['.regle'] = { plein: true, permanent: ['x'] }; f.donnees = f.donnees.filter((/** @type {string} */ c) => c !== '.regle'); }, /permanent illisible/);
   ko((f) => f.dictionnaires.push('.inconnu'), /dictionnaire inconnu/);
   ko((_f, l) => { l.journaux['fec-lmnp'].arret.juges = ['.an']; }, /arrêt illisible/);
   ko((f) => { delete f.donnees; }, /demandés/);
   for (const l of [null, [], {}, { version: 'x', journaux: {} }]) assert.equal(controlerListe(l).length, 1);
   assert.throws(() => jugerForme({}, 'constructor', ATTENDU), /forme inconnue/);
+});
+
+test('liste figée : valeurs permises, et empreinte de toutes les exigences (raisons écrites à part) ; un changement est un choix relu', () => {
+  const vues = Object.fromEntries(FORMES.map((n) => [n, Object.fromEntries(Object.entries(LISTE.journaux[n].exigences).filter(([, r]) => r.valeurs).map(([c, r]) => [c, Object.keys(r.valeurs).filter((k) => r.valeurs[k] === 'N').join(' ')]))]));
+  assert.deepEqual(vues, PERMISES);
+  const nu = FORMES.map((n) => [n, LISTE.journaux[n].arret || null, LISTE.journaux[n].dictionnaires, Object.entries(LISTE.journaux[n].exigences).map(([c, { pourquoi: _p, ...r }]) => [c, r])]);
+  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '28543193f728f00d', 'exigence changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
 });
 
 test('chaque exigence de la liste a sa panne : un journal juste passe, chaque champ abîmé ou retiré bloque', () => {
@@ -102,6 +147,7 @@ test('réglages de l\'entité : arrêtés et ventes exigés seulement s\'ils son
   const v = juste('societe'), sans = { ...ATTENDU, arretes: false, ventes: false }; delete v.controles.arretes; delete v.controles.ventes;
   assert.equal(jugerForme(v, 'societe', sans).valide, true);
   assert.ok(champs(jugerForme(v, 'societe', ATTENDU)).includes('.controles.arretes.non_controles=absent')); assert.ok(champs(jugerForme(v, 'societe', ATTENDU)).includes('.controles.ventes.lu=absent'));
+  for (const x of [undefined, null, 'oui', 0]) assert.ok(champs(jugerForme(v, 'societe', { ...ATTENDU, arretes: x })).includes('.controles.arretes.total=attendu non fourni'), 'réglage non dit : bloqué');
   v.controles.arretes = { total: 2, controles: 1, egaux: 1, ecarts: [], non_controles: [{ compte: 'x', date: null, raison: 'zorglub' }] };
   assert.deepEqual(champs(jugerForme(v, 'societe', sans)), ['.controles.arretes.controles=différent', '.controles.arretes.egaux=différent', '.controles.arretes.non_controles=pas vide']);
   v.controles.arretes = undefined; delete v.controles.arretes; v.controles.ventes = { ...juste('societe').controles.ventes, ecrites: 1, exercice: 2 };
@@ -150,11 +196,12 @@ test('règles des experts : miroirs du journal, dépense acceptée, à-nouveaux,
   const l = juste('lmnp'), f = juste('fec-lmnp'), s = juste('societe'), vu = (/** @type {any} */ v, /** @type {string} */ nom) => champs(jugerForme(v, nom, ATTENDU));
   l.journal.raisons = [{ code: 'sans-justificatif', nombre: 2 }, { code: 'validation-dans-un-autre-lot' }]; l.journal.sans_justificatif.comptees = [{ source: 'x', compte: '606', montant: 1 }]; l.journal.listes.zeros = ['x']; // inventé
   assert.deepEqual(jugerForme(l, 'lmnp', ATTENDU), { valide: true, bloquants: [], inconnus: [] });
-  l.journal.raisons.push({ code: 'lignes-a-prouver', nombre: 1 }); assert.deepEqual(vu(l, 'lmnp'), ['.journal.raisons[].code=lignes-a-prouver']); l.journal.raisons = [];
+  l.journal.raisons.push({ code: 'lignes-a-prouver', nombre: 1 }, { code: 'achats-de-decembre-non-lus' }); assert.deepEqual(jugerForme(l, 'lmnp', ATTENDU).bloquants.map((x) => [x.vu, x.permanent]), [['achats-de-decembre-non-lus', true], ['lignes-a-prouver', undefined]]); l.journal.raisons = [];
   f.comparaison.raisons = ['journal-brouillon', 'raisons-du-journal', 'lignes-a-prouver', 'lignes-retirees-a-prouver'].map((code) => ({ code, nombre: 1 })); assert.deepEqual(vu(f, 'fec-lmnp'), []);
   f.comparaison.raisons.push({ code: 'ecarts-sans-cause', nombre: 1 }); assert.deepEqual(vu(f, 'fec-lmnp'), ['.comparaison.raisons[].code=ecarts-sans-cause']); f.comparaison.raisons = [];
   f.comparaison.causes_non_calculees = [{ famille: 'interets-courus', compte: '1', raison: 'x' }]; assert.deepEqual(vu(f, 'fec-lmnp'), []); f.comparaison.causes_non_calculees[0].famille = 'prets'; assert.deepEqual(vu(f, 'fec-lmnp'), ['.comparaison.causes_non_calculees[].famille=prets']);
   for (const statut of ['egal-euro', 'a-prouver', 'ecart']) { l.ouverture.controle.statut = statut; assert.deepEqual(vu(l, 'lmnp'), [`.ouverture.controle.statut=${statut}`]); } l.ouverture.controle.statut = 'lu-cabinet';
+  for (const c of ['juges_par_case', 'a_prouver', 'cases_a_prouver']) { l.ouverture.controle.compteurs[c] = 3; assert.deepEqual(vu(l, 'lmnp'), [`.ouverture.controle.compteurs.${c}=différent`]); l.ouverture.controle.compteurs[c] = 0; }
   l.plateformes.restes = [{ egal: true, imprime: 0 }, { egal: true, imprime: null }]; assert.deepEqual(vu(l, 'lmnp'), ['.plateformes.restes[].imprime=à trancher']); l.plateformes.restes = [{}]; assert.deepEqual(jugerForme(l, 'lmnp', ATTENDU).bloquants.map((x) => [x.champ, x.vu, x.permanent]), [['.plateformes.restes[].egal', 'absent', true]]); l.plateformes.restes = [];
   l.conciergerie.familles[0].paiements_sans_facture = [{ ligne: 'x', date: 'x', montant: 1 }]; assert.deepEqual(vu(l, 'lmnp'), ['.conciergerie.familles[].paiements_sans_facture=pas vide']);
   s.comparaison.lignes = [{ cause: null, statut: 'prouve' }, { cause: 'repris-cabinet', statut: 'prouve' }]; assert.deepEqual(vu(s, 'societe'), []); s.comparaison.lignes[0].statut = 'a-prouver'; assert.deepEqual(vu(s, 'societe'), ['.comparaison.lignes[].statut=a-prouver']); s.comparaison.lignes[0].statut = 'prouve';
@@ -205,9 +252,10 @@ test('programme : la fiche, la requête qui ne rend que la forme, et les codes d
   for (const n of FORMES) for (const c of Object.keys(LISTE.journaux[n].exigences)) assert.ok(texte.includes(`\`${c}\``), c);
   assert.match(texte, /bloque aujourd'hui tout journal/); assert.doesNotMatch(texte, /undefined/);
   assert.deepEqual(ecartsDeCodes({ ...LISTE }, { ARRETS: ['banque-absente'], RAISONS: ['zorglub-neuf'] }).absents, ['zorglub-neuf']); assert.ok(ecartsDeCodes(LISTE, { ARRETS: [], RAISONS: [] }).disparus.includes('moteur-faux'));
-  const q = requete(LISTE, 2031); assert.match(q, /base-journal-lmnp:2031/); assert.match(q, /fin:journal-/); assert.doesNotMatch(q, /\b(insert|update|delete|drop|alter)\b/i); assert.throws(() => requete(LISTE, /** @type {any} */ ("2031'; drop")), /année/);
+  const q = requete(LISTE, 2031); assert.match(q, /base-journal-lmnp:2031/); assert.match(q, /fin:journal-/); assert.match(q, /then e\.key else '\?' end k/, 'clé inconnue sans forme de champ : jamais dite'); assert.doesNotMatch(q, /\b(insert|update|delete|drop|alter)\b/i); assert.throws(() => requete(LISTE, /** @type {any} */ ("2031'; drop")), /année/);
   const lignes = [{ forme: 'societe', champ: '.balance.411000.solde', type: 'number', nombre: 2, valeurs: null }, { forme: 'societe', champ: '.statuts[].statut', type: 'string', nombre: 3, valeurs: 'a-prouver:3' }, { forme: 'societe', champ: '.neuf', type: 'object', nombre: 1, valeurs: null }]; // inventé
   const lues = lireRequete(lignes, LISTE); assert.deepEqual(lues.societe.map((x) => [x.champ, x.connu]), [['.balance.*.solde', true], ['.neuf', false], ['.statuts[].statut', true]]);
+  assert.deepEqual(lireRequete([{ forme: 'societe', champ: '.controles.Zorglub SA[]', type: 'string', nombre: 1, valeurs: null }, { forme: 'societe', champ: '.comparaison.sansCause', type: 'number', nombre: 1, valeurs: null }], LISTE).societe.map((x) => [x.champ, x.connu]), [['.comparaison.sansCause', true], ['.controles.?[]', false]]);
   const avec = fiche(LISTE, lues, { ARRETS, RAISONS }); assert.match(avec, /inconnus[^\n]*\n[^\n]*`\.neuf`/i); assert.match(avec, /a-prouver \(3\)/);
   assert.throws(() => lireRequete({}, LISTE), /illisible/); assert.throws(() => lireRequete([{ forme: 'autre', champ: '.x' }], LISTE), /illisible/);
 });

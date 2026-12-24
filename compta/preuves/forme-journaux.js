@@ -14,7 +14,8 @@ const segments = (/** @type {string} */ c) => c.replace(/\[\]/g, '.[]').split('.
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 const typeDe = (/** @type {any} */ v) => (v === null ? 'null' : Array.isArray(v) ? 'liste' : typeof v === 'object' ? 'objet' : typeof v === 'string' ? 'texte' : typeof v === 'number' ? 'nombre' : typeof v === 'boolean' ? 'booléen' : 'autre');
 /** clé dite telle quelle seulement si elle a la forme d'un nom de champ ; sinon « ? » : une clé peut être un nom de tiers */
-const cleDite = (/** @type {string} */ k) => (/^[a-z][a-z0-9_]{0,39}$/.test(k) ? k : '?');
+export const CLE = '^[a-z][a-z0-9_]{0,39}$';
+const cleDite = (/** @type {string} */ k) => (new RegExp(CLE).test(k) ? k : '?');
 /** valeur que la liste ne connaît pas : dite seulement si elle a la forme d'un code du programme (« mot-mot ») */
 const codeDit = (/** @type {any} */ v) => (v === null ? 'null' : typeof v === 'string' && /^[a-z0-9]+(-[a-z0-9]+)+$/.test(v) && v.length < 60 ? `hors liste (${v})` : 'hors liste');
 
@@ -91,6 +92,7 @@ export function controlerListe(liste) {
       if (g === 'comme' && !simple(r.comme)) ko(`${c} : champ comparé inconnu ou dans une liste`);
       if ((g === 'attendu' || g === 'nombre') && !ATTENDUS.includes(r[g])) ko(`${c} : attendu inconnu`);
       if (r.si !== undefined && !ATTENDUS.includes(r.si)) ko(`${c} : réglage inconnu`);
+      if (r.permanent !== undefined && r.permanent !== true && !(Array.isArray(r.permanent) && r.permanent.length && g === 'valeurs' && r.permanent.every((/** @type {any} */ x) => r.valeurs[x] === 'B'))) ko(`${c} : blocage permanent illisible`);
       if (r.sauf !== undefined && !(objet(r.sauf) && simple(r.sauf.champ) && Object.hasOwn(r.sauf, 'egale'))) ko(`${c} : exception illisible`);
     }
     if (f.arret !== undefined && !(objet(f.arret) && simple(f.arret.champ) && Array.isArray(f.arret.valeurs) && f.arret.valeurs.length && Array.isArray(f.arret.juges) && f.arret.juges.includes(f.arret.champ) && f.arret.juges.every((/** @type {any} */ c) => Object.hasOwn(f.exigences, c)))) ko('arrêt illisible');
@@ -132,13 +134,14 @@ export function attenduDe(entite, an, reglages) {
  */
 export function jugerForme(valeur, nom, attendu, liste = LISTE) {
   const f = formeSure(nom, liste), a = objet(attendu) ? attendu : {}, /** @type {Map<string, any>} */ m = new Map();
-  const noter = (/** @type {string} */ champ, /** @type {any} */ r, /** @type {string} */ exige, /** @type {string} */ vu) => { const k = `${champ}|${vu}`, x = m.get(k); if (x) x.nombre++; else m.set(k, { champ, exige, vu, nombre: 1, ...(r && r.permanent ? { permanent: true } : {}) }); };
+  const noter = (/** @type {string} */ champ, /** @type {any} */ r, /** @type {string} */ exige, /** @type {string} */ vu) => { const k = `${champ}|${vu}`, x = m.get(k); if (x) x.nombre++; else m.set(k, { champ, exige, vu, nombre: 1, ...(r && (r.permanent === true || (Array.isArray(r.permanent) && r.permanent.includes(vu))) ? { permanent: true } : {}) }); };
   if (a.a_jour !== true) noter('à jour', null, 'mêmes jeux et mêmes versions du code', a.a_jour === false ? 'périmé' : 'attendu non fourni');
   if (!objet(valeur)) { noter('journal', null, 'rangé et lisible', valeur === null || valeur === undefined ? 'absent' : 'illisible'); return { valide: false, bloquants: [...m.values()], inconnus: [] }; }
   const arrete = !!f.arret && f.arret.valeurs.includes(seul(valeur, f.arret.champ));
   for (const [champ, r] of Object.entries(/** @type {Record<string, any>} */ (f.exigences))) {
     if (arrete && !f.arret.juges.includes(champ)) continue;
     if (r.sauf && seul(valeur, r.sauf.champ) === r.sauf.egale) continue;
+    if (r.si && typeof a[r.si] !== 'boolean') { noter(champ, r, dire(r), 'attendu non fourni'); continue; }
     for (const x of endroits(valeur, champ)) {
       const permis = r.facultatif || r.absent || (r.si && !a[r.si]), vu = x.present ? refus(r, x.valeur, valeur, a) : permis ? null : 'absent';
       if (vu !== null) noter(champ, r, dire(r), vu);

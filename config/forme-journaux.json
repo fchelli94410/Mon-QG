@@ -124,7 +124,10 @@
       "sans-justificatif": "N",
       "validation-dans-un-autre-lot": "N"
      },
-     "permanent": true,
+     "permanent": [
+      "achats-de-decembre-non-lus",
+      "operations-hors-comptes-suivis-non-lues"
+     ],
      "pourquoi": "achats-de-decembre-non-lus et operations-hors-comptes-suivis-non-lues : toujours émises tant qu'aucun code ne reçoit la preuve"
     },
     ".journal.ecritures": {
@@ -278,7 +281,9 @@
       "refusee": "B",
       "absente": "B"
      },
-     "permanent": true,
+     "permanent": [
+      "incomplete"
+     ],
      "pourquoi": "rubrique sans écriture ni « néant » prouvé (C. com. L123-13, L123-14) ; dettes et charges d'avance : toujours incomplètes tant qu'aucun code ne reçoit la preuve"
     },
     ".fin_annee.non_calculees": {
@@ -328,6 +333,16 @@
     },
     ".ouverture.controle.compteurs.cases_ecarts": {
      "egale": 0
+    },
+    ".ouverture.controle.compteurs.a_prouver": {
+     "egale": 0
+    },
+    ".ouverture.controle.compteurs.cases_a_prouver": {
+     "egale": 0
+    },
+    ".ouverture.controle.compteurs.juges_par_case": {
+     "egale": 0,
+     "pourquoi": "un compte jugé par sa case seule peut cacher un à-nouveau compensé dans la case (même règle : acquisitions-preuves.js)"
     },
     ".plateformes": {
      "plein": true
@@ -740,14 +755,11 @@
     ".maj",
     ".ouverture.controle",
     ".ouverture.controle.compteurs",
-    ".ouverture.controle.compteurs.a_prouver",
     ".ouverture.controle.compteurs.cases",
-    ".ouverture.controle.compteurs.cases_a_prouver",
     ".ouverture.controle.compteurs.cases_egales",
     ".ouverture.controle.compteurs.comptes",
     ".ouverture.controle.compteurs.egaux_centime",
     ".ouverture.controle.compteurs.egaux_euro",
-    ".ouverture.controle.compteurs.juges_par_case",
     ".ouverture.controle.compteurs.prouves",
     ".plateformes.ecartees",
     ".plateformes.ecartees[]",
