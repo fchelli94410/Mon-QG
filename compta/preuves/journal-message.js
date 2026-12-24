@@ -5,7 +5,9 @@
 export const ARRETS = Object.freeze(['annee-illisible', 'banque-absente', 'banque-illisible', 'classement-absent', 'classement-perime', 'releves-absents', 'releves-illisibles',
   'journal-en-erreur', 'moteur-faux', 'decisions-illisibles', 'fec-en-erreur', 'comparaison-en-erreur', 'lecture-ratee', 'entrees-changees', 'ecriture-refusee', 'ecriture-ratee',
   // lot ouverture-lmnp-1 : ouverture rangée en base illisible à partir de la première année réglée (compta/preuves/ouverture-lue.js, codes préfixés)
-  'ouverture-reglage-illisible', 'ouverture-absente', 'ouverture-illisible', 'ouverture-retouchee', 'ouverture-autre-annee', 'ouverture-autre-societe', 'ouverture-en-erreur', 'ouverture-ecart', 'ouverture-desequilibree']);
+  'ouverture-reglage-illisible', 'ouverture-absente', 'ouverture-illisible', 'ouverture-retouchee', 'ouverture-autre-annee', 'ouverture-autre-societe', 'ouverture-en-erreur', 'ouverture-ecart', 'ouverture-desequilibree',
+  // lot journal-fige-lmnp-1 : année validée (compta/preuves/journal-fige-lmnp.js)
+  'journal-fige-refuse', 'journal-valide-remis', 'journal-valide-illisible']);
 /** raisons du journal, de la fin d'année et de la comparaison : comptées, jamais bloquantes */
 export const RAISONS = Object.freeze(['liasse-absente', 'liasse-perimee', 'fin-annee-en-erreur', 'fin-annee-incomplete', 'fec-absent', 'fec-precedent-absent', 'fec-precedent-illisible',
   // compta/preuves/affectation.js (lot A77t)
@@ -44,6 +46,7 @@ export function messageJournalLmnp(r) {
   if (r === null) return { ecart: true, textes: ['ÉCART journal LMNP : non fait (base ou jeu « classement » non rangés)'] };
   const code = r && ARRETS.includes(r.code) ? r.code : 'autre';
   const textes = [], b = r && r.banque, f = r && r.fec;
+  if (code === 'journal-fige-refuse') { const n = r.reecriture; textes.push(`journal LMNP figé : réécriture refusée, ${n ? `${entier(n.nouvelles)} nouvelles, ${entier(n.disparues)} disparues, ${entier(n.changees)} changées` : 'écarts non comptés'} ; journal validé gardé`); }
   if (b) textes.push(`journal LMNP : ${r.deja ? 'déjà rangé, ' : ''}${entier(r.ecritures)} écritures, ${entier(b.ecritures)} de banque pour ${entier(b.lignes)} lignes de l'exercice, ${entier(b.comptes_controles)}/${entier(b.comptes)} comptes de banque contrôlés, ${entier(r.a_prouver)} jambes à prouver, brouillon ; raisons : ${dire(r.raisons)}`);
   if (f) textes.push(`FEC du cabinet : ${entier(f.egaux)} comptes égaux sur ${entier(f.comptes)}, ${entier(f.prouves)} prouvés, ${entier(f.sans_cause)} avec un écart sans cause ; raisons : ${dire(f.raisons)}`);
   else if (b) textes.push('FEC du cabinet : non comparé');
@@ -53,5 +56,5 @@ export function messageJournalLmnp(r) {
 
 /** Lot lmnp-fec-controle-2 : codes de op=journallmnp qui rangent quand même le journal avec ses écritures (api/_compta_journal_lmnp.js, fin de rangerJournalLmnp) */
 export const RANGE_AVEC_ECRITURES = Object.freeze(['moteur-faux', 'fec-en-erreur', 'comparaison-en-erreur']);
-/** le journal LMNP vient d'être rangé à ce passage (liste à permettre) : la forme du FEC peut être calculée @param {any} r réponse de op=journallmnp ou null */
-export const journalRange = (r) => !!r && typeof r === 'object' && !Array.isArray(r) && (r.ok === true || (r.ok === false && RANGE_AVEC_ECRITURES.includes(r.code)));
+/** le journal LMNP vient d'être rangé à ce passage (liste à permettre), ou le journal validé est resté en place après un refus (lot journal-fige-lmnp-1) : la forme du FEC peut être calculée @param {any} r réponse de op=journallmnp ou null */
+export const journalRange = (r) => !!r && typeof r === 'object' && !Array.isArray(r) && (r.ok === true || (r.ok === false && (r.code === 'journal-fige-refuse' || RANGE_AVEC_ECRITURES.includes(r.code))));

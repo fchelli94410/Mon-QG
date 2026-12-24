@@ -8,7 +8,7 @@
 //     du passage : réécrite seule quand la liasse est refaite et que le calcul ne change pas
 // « calcul » = empreinte des sources et du résultat, la même sur les trois clés : un lecteur refuse des clés différentes. Mêmes sources et
 // même résultat = rien d'écrit. Une entrée obligatoire absente ou périmée = les trois clés disent l'erreur, jamais un ancien chiffre ;
-// une lecture ratée = rien d'écrit. Toujours « brouillon ». Réponse en codes et en nombres (compta/preuves/journal-message.js).
+// une lecture ratée = rien d'écrit. Année validée (lot journal-fige-lmnp-1) : ni erreur ni autres écritures ne remplacent le journal. Toujours « brouillon ». Réponse en codes et en nombres (compta/preuves/journal-message.js).
 // Cas : docs/lancements/LOT-A77d.json.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -48,6 +48,7 @@ import { memeBien } from './_meme_bien.js';
 import { configTaxeTva, LECTEUR_TAXE } from './_compta_faits_taxe.js';
 import { casesDuJournal, VERSION_CASES_LMNP } from '../compta/preuves/cases-lmnp.js';
 import { codesPublics } from '../compta/preuves/journal-message.js';
+import { etatGelLmnp, refusLmnp, remettreLmnp } from '../compta/preuves/journal-fige-lmnp.js';
 import { amortissementsSuperieurs, immobilisationsDuJournal, immobilisationsOuvertes, VERSION_IMMOBILISATIONS } from '../compta/preuves/immobilisations-journal.js';
 import { CONFIG_EXTOURNES, VERSION_EXTOURNES_OUVERTURE, extournesOuverture } from '../compta/preuves/extournes-ouverture.js';
 
@@ -227,6 +228,11 @@ async function ranger(an, d) {
   if (!Number.isInteger(an) || an < 2000 || an > 2100) return { ok: false, code: 'annee-illisible' };
   const depot = d.depot || depotSupabase(), faits = d.faits || depot.faits || creerFaits(stockageQgEtat());
   const cfgClassement = d.cfgClassement || CLASSEMENT, cfg = d.cfg || JOURNAL, cfgTaxe = d.cfgTaxe || configTaxeTva(), M = { ecrituresFinAnnee, journalLmnp, comparerFec, ecrituresPlateformes, ecrituresAutreProfil, ecrituresGerants, ecrituresConciergerie, ecrituresTvaCommissions, odAffectation, extournesOuverture, ...(d.modules || {}) };
+  // lot journal-fige-lmnp-1 : année validée ? fiche et journal vivant contrôlés avant tout calcul ; un journal vivant faux est remis
+  const illisible = { ok: false, code: 'journal-valide-illisible', fige: true }, remettre = (/** @type {any} */ g) => remettreLmnp(an, g, { cles: CLES(an), lire: (c) => lireGroupe(depot, c), ecrire: (p) => ecrireGroupe(depot, p), porte: d.porte || porteEcriture, maj: (d.maintenant || (() => new Date().toISOString()))() });
+  const gel0 = await etatGelLmnp(faits, an);
+  if (gel0.etat === 'erreur') return illisible;
+  if (gel0.etat === 'ok') { const code = await remettre(gel0); if (code) return { ok: false, code, fige: true }; }
   // par clé : la base rend les lignes sans ordre ; libellés lus avec la date de la même banque
   const lireTete = async () => { const ks = [`base-banque:${an}`, `base-liens:${an}`, CLE_DECISIONS(an)], m = await lireGroupe(depot, ks), [b, l, choix] = ks.map((k) => m.get(k) ?? null); return { banqueMaj: b ? b.maj ?? null : null, liensMaj: l ? l.maj ?? null : null, choix, liens: l && Array.isArray(l.liens) && l.gerants ? { gerants: l.gerants, liens: l.liens } : null, lignes: b && Array.isArray(b.lignes) ? b.lignes : [] }; };
   const tete0 = await lireTete(), { banqueMaj, liensMaj } = tete0; // lue en premier, relue avant l'écriture
@@ -342,6 +348,16 @@ async function ranger(an, d) {
 
   /** range les trois clés sous le même identifiant de calcul, puis les relit */
   async function finir(/** @type {any} */ a, /** @type {any} */ b, /** @type {any} */ reponse) {
+    // lot journal-fige-lmnp-1 : fiche relue avant toute écriture (validation arrivée pendant le calcul), puis après chacune
+    const gel = await etatGelLmnp(faits, an, gel0);
+    if (gel.etat === 'erreur') return illisible;
+    if (gel.etat === 'ok') { const refus = refusLmnp(an, gel, a, reponse); if (refus) return refus; reponse = { ...reponse, fige: true }; }
+    const ecrit = async (/** @type {boolean} */ deja) => {
+      const g = await etatGelLmnp(faits, an, gel);
+      if (g.etat === 'erreur') return illisible;
+      const code = g.etat === 'ok' ? await remettre(g) : null;
+      return code ? { ok: false, code, fige: true } : { ...reponse, ...(g.etat === 'ok' ? { fige: true } : {}), deja };
+    };
     const c = a.erreur ? { erreur: a.erreur } : casesDuJournal({ journal: a.journal, regles: REGLES_CASES, cases: cfg.cases_journal || [], attente: cfg.attente,
       dotations: { case: CASE_DOTATIONS, ecartees: a.fin_annee && Array.isArray(a.fin_annee.ecartees) ? a.fin_annee.ecartees.filter((/** @type {any} */ x) => x && x.famille === 'dotations') : null, controles: a.controles_immobilisations,
         famille: a.fin_annee && Array.isArray(a.fin_annee.familles) ? a.fin_annee.familles.find((/** @type {any} */ x) => x && x.famille === 'dotations') ?? null : null } }), liasse_maj = liasse.fr.ok && liasse.l ? liasse.l.maj ?? null : null;
@@ -350,11 +366,11 @@ async function ranger(an, d) {
     const avant = await lireGroupe(depot, cles), deja = pareils(avant);
     if (deja && avant.get(cles[2]).liasse_maj === liasse_maj) return { ...reponse, deja: true };
     try { await (d.porte || porteEcriture)(); } catch { return { ok: false, code: 'ecriture-refusee' }; }
-    if (deja) try { await depot.etatEcrire(cles[2], cases); return { ...reponse, deja: true }; } catch { return { ok: false, code: 'ecriture-ratee' }; }
+    if (deja) { try { await depot.etatEcrire(cles[2], cases); } catch { return { ok: false, code: 'ecriture-ratee' }; } return ecrit(true); }
     const tete1 = await lireTete();
     if (canon([tete1.banqueMaj, tete1.liensMaj, tete1.choix]) !== canon([banqueMaj, liensMaj, tete0.choix]) || sha(await lirePieces()) !== pieces_sha || !(await plateformesInchangees()) || !(await ouvertureInchangee())) return { ok: false, code: 'entrees-changees' };
     // écriture en plusieurs requêtes possible : la clé des cases dit d'abord « à recalculer » ; coupée ensuite, aucun ancien montant n'est rendu
     try { await depot.etatEcrire(cles[2], { an, maj, calcul: null }); await ecrireGroupe(depot, [[cles[0], { ...tete, ...a }], [cles[1], { ...tete, ...b }], [cles[2], cases]]); if (!pareils(await lireGroupe(depot, cles))) return { ok: false, code: 'ecriture-ratee' }; } catch { return { ok: false, code: 'ecriture-ratee' }; }
-    return { ...reponse, deja: false };
+    return ecrit(false);
   }
 }

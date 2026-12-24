@@ -48,7 +48,7 @@ async function apresComplet(E, plus = /** @type {Record<string, any>} */ ({})) {
     if (x.nom.startsWith('fec-') || x.nom.startsWith('gl-')) continue;
     if (Object.hasOwn(plus, x.nom) && plus[x.nom] === null) continue;
     const v = x.nom.startsWith('releves-') ? { version_code: x.version, regles_jeu: REGLES_JEU_RELEVES, config: configReleves(comptesDe(E)), complet: true, comptes: comptesDe(E).map((c) => ({ compte: c.id, releves: [] })), docs: [{ doc: `doc:${SHA_R}:${VERSION_RELEVES}`, compte: comptesDe(E)[0].id }] }
-      : { version_code: x.version, ...(x.motif === undefined ? {} : { motif: x.motif }), complet: false, docs: [], cases: {}, factures: [], a_prouver: [], pieces: [] };
+      : { version_code: x.version, ...(x.motif === undefined ? {} : { motif: x.motif }), ...(x.dossiers ? { dossiers: x.dossiers } : {}), complet: false, docs: [], cases: {}, factures: [], a_prouver: [], pieces: [] };
     await poser(x.nom, x.an, { ...v, ...(plus[x.nom] || {}) });
   }
   const d = { faits, lister: async () => [{ nom: `${AN} - Grand livre - X.pdf`, id: 'G' }], telecharger: async () => pdf, maintenant: MATIN, reglages: { dossier: 'x', motif: /./ } };
@@ -103,6 +103,8 @@ test('refus au début, sans rien écrire : code, sauvegarde, société, jeu abse
   }
   const doc = /** @type {any} */ (jeuxAttendus(E, AN).find((x) => x.motif !== undefined));
   await refuse(await apresComplet(E, { [doc.nom]: { motif: 'autre motif' } }), 'jeu-perime');
+  // lot achats-fci-dossiers-1 : dossiers changés dans le réglage (ou absents du jeu) = jeu à refaire, quand l'entrée en a une liste
+  for (const x of SOCIETES) for (const y of jeuxAttendus(x, AN).filter((z) => z.dossiers)) for (const dossiers of [null, /** @type {any[]} */ (y.dossiers).slice(1)]) await refuse(await apresComplet(x, { [y.nom]: { dossiers } }), 'jeu-perime', {}, CODE, x);
   await refuse(await apresComplet(E, { [`releves-${e}`]: { config: { comptes: [] } } }), 'comptes-changes');
   await refuse(await apresComplet(E, { [`releves-${e}`]: { complet: false } }), 'releves-incomplets');
   const p = await apresComplet(E), fec = /** @type {any} */ (await p.faits.jeuActif(`fec-${e}`, AN - 1)).valeur;
@@ -311,7 +313,7 @@ test('pièce neuve (achats de FCI, plaquette N-1 de Chelsy) : réserve, mêmes r
     assert.deepEqual((await passe(n.E, b)).neufs, [mot]); await calculer(n.E, b); assert.deepEqual((await passe(n.E, b)).neufs, [mot]);
     assert.deepEqual(b.ecrits.filter((k) => !k.startsWith('base-')), [], 'passage redit : rien de nouveau');
     const x = /** @type {any} */ (jeuxAttendus(n.E, AN).find((y) => y.nom === n.nom && y.an === n.an));
-    await b.poser(n.nom, n.an, { version_code: x.version, ...(x.motif === undefined ? {} : { motif: x.motif }), docs: [], cases: {}, a_prouver: [] }, heure());
+    await b.poser(n.nom, n.an, { version_code: x.version, ...(x.motif === undefined ? {} : { motif: x.motif }), ...(x.dossiers ? { dossiers: x.dossiers } : {}), docs: [], cases: {}, a_prouver: [] }, heure());
     const apres = await passe(n.E, b); assert.ok(apres.ok); assert.equal(apres.neufs, undefined); assert.equal(apres.ranges[mot], '2026-01-02');
   }
 });

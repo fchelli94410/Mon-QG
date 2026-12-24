@@ -116,7 +116,7 @@ test('72a-8 : config/prives.json : chaque chemin existe dans son fichier, emprei
 });
 
 test('72a-9 : lectures directes d’un fichier listé : même pose que api/_config.js, ou réglage sans montant nommé ici', () => {
-  const noms = Object.keys(PRIVES).map((n) => n.replace('.', '\\.')).join('|'), re = new RegExp(`(?:req|require|import|URL|readFileSync|lire\\w*)\\(\\s*'[./]*config/(${noms})'`), fautes = [], vues = [], parts = [], sansMontant = ['api/_lmnp_pieces.js:arrondiLiasse', 'api/_sites_preuves.js:essaisRobotDepuis', 'compta/preuves/prets-interets.js:raisons_prets', 'compta/preuves/classement.mjs:const cfgLiasse', 'scripts/export-compta.mjs:const conf = new URL'];
+  const noms = Object.keys(PRIVES).map((n) => n.replace('.', '\\.')).join('|'), re = new RegExp(`(?:req|require|import|URL|readFileSync|lire\\w*)\\(\\s*'[./]*config/(${noms})'`), fautes = [], vues = [], parts = [], sansMontant = ['compta/preuves/classement.mjs:, RACINE), \'utf8\')).cabinet)', 'api/_lmnp_pieces.js:arrondiLiasse', 'api/_sites_preuves.js:essaisRobotDepuis', 'compta/preuves/prets-interets.js:raisons_prets', 'compta/preuves/classement.mjs:const cfgLiasse', 'scripts/export-compta.mjs:const conf = new URL'];
   for (const dossier of ['api', 'compta', 'robots', 'scripts']) for (const f of readdirSync(new URL(`../${dossier}`, import.meta.url), { recursive: true, encoding: 'utf8' }).filter((x) => /\.m?js$/.test(x) && !x.includes('node_modules') && x !== '_config.js')) {
     readFileSync(new URL(`../${dossier}/${f}`, import.meta.url), 'utf8').split('\n').forEach((l, i) => {
       const nom = (re.exec(l.replace(/typeof import\([^)]*\)/g, '')) || [])[1];

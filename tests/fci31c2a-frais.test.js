@@ -9,8 +9,9 @@ import zlib from 'node:zlib';
 import fs from 'node:fs';
 import { lireNoteFrais, faitsNoteFrais, lectureNoteFrais } from '../compta/faits/note-frais.js';
 import { texteOffice, texteTableur, texteDocx } from '../compta/faits/texte-office.js';
-import { entreeDe, rangerDocuments, listerDocuments, dossierEntree, NON_LUS } from '../api/_compta_faits_documents.js';
+import { entreeDe, rangerDocuments, listerDocuments, dossiersEntree, NON_LUS } from '../api/_compta_faits_documents.js';
 import { telechargerReleve, compteSuivi } from '../api/_compta_journal.js';
+const dossierEntree = (e, an) => dossiersEntree(e, an)[0].chemin; // lot achats-fci-dossiers-1 : liste de dossiers, un seul ici
 import { texteDocument } from '../compta/preuves/charger.mjs';
 import { creerFaits, stockageMemoire } from '../api/_faits.js';
 

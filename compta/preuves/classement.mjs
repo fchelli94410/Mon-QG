@@ -29,6 +29,7 @@ import { memoireSurPlace } from './memoire-fichier.js';
 import { ecartsJugePieces, etapePieces } from './pieces-classement.mjs';
 import { LECTEURS_ATTESTATION, corpsDocumentPret } from './prets-interets.js';
 import { ligneCompteur } from './raisons.js';
+import { SANS_CABINET, fecNonCompare, sansCabinet, texteFin, texteJustes } from './annee-en-cours.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
@@ -56,7 +57,12 @@ async function main() {
   const f = await appli(`op=fec&an=${AN}`);
   const octetsFec = f.ok ? Buffer.from(f.contenu, 'base64') : null;
   const fec = octetsFec && crypto.createHash('sha256').update(octetsFec).digest('hex') === f.empreinte ? lireFec(texteBrut(octetsFec)) : null;
-  if (!fec) { bloquants++; console.log(`ÉCART FEC ${AN} absent (${f.ok ? 'empreinte fausse' : sansChiffre(f.erreur)})`); }
+  // lot annee-sans-cabinet-1 : aucun cabinet cette année = comptes non comparés ; op=fecfaits n'écrit rien ces années-là
+  const hors = sansCabinet(AN, JSON.parse(readFileSync(new URL('config/lmnp.json', RACINE), 'utf8')).cabinet);
+  const ff = hors ? await appli(`op=fecfaits&an=${AN}`, {}) : null, nonCompare = fecNonCompare(f, ff);
+  if (nonCompare) console.log(`FEC ${AN} : ${SANS_CABINET}`);
+  else if (hors) { bloquants++; console.log(`ÉCART FEC ${AN} d'une année sans cabinet, à vérifier (${sansChiffre((ff && ff.erreur) || 'lectures contradictoires')})`); }
+  else if (!fec) { bloquants++; console.log(`ÉCART FEC ${AN} absent (${f.ok ? 'empreinte fausse' : sansChiffre(f.erreur)})`); }
   bilan('journal et FEC', t0, { lignes: lignes.lignes.length });
   t0 = Date.now();
   // cartes à débit différé : le détail est imprimé sur le relevé lui-même (la pièce de la ventilation)
@@ -204,8 +210,7 @@ async function main() {
     const a = inscrits.find((/** @type {any} */ x) => x.cle === e.cle && x.empreinte === sig.empreintes[i]);
     if (a) { vus.push({ cle: e.cle }); console.log(`  ${e.raison} : écart inscrit (${a.statut})`); } else { bloquants++; console.log(`ÉCART ${e.raison} (empreinte ${sig.empreintes[i]})`); }
   });
-  const justes = j.parCompte.filter((c) => !c.fecSeul.length && !c.banqueSeule.length).map((c) => c.compte);
-  console.log(`comptes justes au centime : ${justes.length}/${j.parCompte.length} (${justes.join(', ') || 'aucun'})`);
+  console.log(texteJustes(j, nonCompare));
   for (const o of inscritsOrphelins(inscrits, { classement: vus })) { bloquants++; console.log(`ÉCART registre : écart inscrit classement › ${o.cle} disparu (à retirer de compta/ecarts-acceptes.json)`); }
   bilan('écarts', t0, { écarts: ecarts.length });
   // action 14 : scans lus par un second lecteur, en dernier (un passage coupé reprend au suivant, scan par scan)
@@ -216,7 +221,7 @@ async function main() {
     bilan('second lecteur des scans', t0, { lus: es.lus });
   }
   bilan('total', DEBUT, {});
-  console.log(`${AN} : ${bloquants ? `${bloquants} ÉCART(S) non inscrit(s)` : 'OK, tous les écarts sont inscrits'}`);
+  console.log(texteFin(AN, bloquants, nonCompare));
   process.exit(bloquants ? 1 : 0);
 }
 
