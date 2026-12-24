@@ -505,7 +505,9 @@ function fraisNotaire(N, rel, toutes, recus, prises, fecN1, an, od, statuts, com
   const preuve = (/** @type {any[]} */ l) => [...l.map((x) => x.fait), dernier.fait].join(' ');
   const LIMITE = 'exercice = date d\'imputation au relevé du notaire (choix de l\'expert pour ce relevé)';
   if (ant.length) {
-    /** @type {any[]} */ const l = [{ compte: String(N.correction), debit: sAnt, credit: 0, preuve: preuve(ant), statut: 'prouve' }];
+    // limites écrites : frais antérieurs sans contrôle de nature (le contrôle du solde imprimé les borne) ; « absent du FEC N-1 » vu par
+    // compte du notaire, libellé de config et montants exacts seulement (un frais passé en 401/408 ou par fraction n'y est pas vu)
+    /** @type {any[]} */ const l = [{ compte: String(N.correction), debit: sAnt, credit: 0, preuve: preuve(ant), statut: 'prouve', raison: 'frais imputés avant l\'exercice, absents du FEC N-1 (vu par compte du notaire, libellé et montants exacts ; un frais passé en 401/408 ou par fraction n\'y serait pas vu ; nature non contrôlée, montant borné par le solde imprimé)' }];
     if (sTiers) l.push({ compte: String(N.compte_associe), debit: 0, credit: sTiers, preuve: preuve(tiers), statut: 'a-prouver', raison: 'versement au notaire par un tiers pour le compte de l\'entité : banque du tiers non lue' });
     if (sAnt - sTiers) l.push({ compte: String(N.compte), debit: 0, credit: sAnt - sTiers, statut: 'prouve' });
     od.push({ journal: 'OD', date: dernier.date, piece: 'NOTAIRE-CORR', lib: `Correction d'erreur : frais du notaire imputés avant ${an}`, source: 'notaire-correction', statut: 'prouve', lignes: l });

@@ -253,3 +253,14 @@ test('v5 correction 2 : frais ou versement daté avant le 01/01 de N-1 refusé ;
     assert.match(String(st(r).raison), /avant l'exercice précédent/);
   }
 });
+
+test('v5 : case 330 de la liasse = ligne notaire + don par casesEntite (motif notaire permis)', async () => {
+  const { casesEntite } = await import('../compta/faits/liasse-entite.js');
+  const { LIASSE_IS } = await import('../api/_config.js');
+  const b = (/** @type {number} */ d, /** @type {number} */ c) => ({ debit: d, credit: c, solde: d - c, statut: 'prouve' });
+  const JOURNAL = { balance: { '101300': b(0, 100000), '512000': b(100000, 0) }, statuts: [], controles: { ok: true, a_prouver: [], soldes_banque: [{ compte: 'banque-x', num: '512000', date: '2029-12-31', egal: true }] } }; // inventé
+  const cfg = { comptes: { 'banque-x': '512000' }, comptes_a_prouver: {}, alternatives: {}, od: {} };
+  const x = casesEntite({ an: 2029, cfg, journal: JOURNAL, liasse: null, regles: LIASSE_IS, corrections: { lignes: [{ motif: 'notaire', case: '330', centimes: 48500, raison: 'r' }, { motif: 'don', case: '330', centimes: 10000, raison: 'r' }] } }).cases['2033-B|330']; // inventé
+  assert.equal(x.appli, 585); // inventé
+  assert.doesNotMatch(String(x.raison), /non permis/);
+});
