@@ -75,7 +75,7 @@
   {
    "cas": "Booking : un versement qui couvre des séjours de deux mois",
    "conforme": true,
-   "resultat": "Conforme en test et sur les vraies données : deux versements de deux séjours, dont un sur deux mois."
+   "resultat": "Conforme en test ; vraies données : aucun versement à cheval sur deux mois de départ, deux versements de deux séjours du même mois, reliés."
   },
   {
    "cas": "Booking : un des versements du mois introuvable, ambigu, rejeté ensuite, au crédit pas classé avec certitude, ou payé après la clôture ; reprise payée l'exercice suivant (limite écrite)",
