@@ -12,7 +12,7 @@ import { comptesDe } from './_compta_journal.js';
 import { configReleves, journalDesReleves, nomJeu, rangerClassementEntite } from './_compta_faits_releves.js';
 import { entreesDe, LECTEURS, nomJeuDocuments } from './_compta_faits_documents.js';
 import { rangerInventaireEntite } from './_compta_faits_inventaire.js';
-import { reglesDe } from '../compta/faits/banque-entite.js';
+import { reglesDe, VERSION_BANQUE_ENTITE } from '../compta/faits/banque-entite.js';
 import { VERSION_FEC_ENTITE } from '../compta/faits/fec.js';
 import { journalDe } from '../compta/faits/journal.js';
 import { VERSIONS } from '../compta/faits/pieces-entite.js';
@@ -33,6 +33,34 @@ export function codeRefuse(code, ici = empreinteDuCode) {
   try { mien = ici(); } catch { /* fichiers absents du serveur : version inconnue */ }
   if (!mien) return refus('code-inconnu');
   return code === mien ? null : refus('code-different');
+}
+
+/** jeu des relevés rangé avec d'autres règles ou d'autres comptes que les réglages @param {any} v @param {string} E */
+const comptesChanges = (v, E) => v.regles_jeu !== REGLES_JEU_RELEVES || canon(v.config) !== canon(configReleves(comptesDe(E)));
+
+/**
+ * Journal provisoire demandé par un passage « depuis la base » (lot provisoire-depuis-base-2) : op=societebase étant sauté en cours d'exercice,
+ * ses contrôles de la sauvegarde et des relevés sont faits ici, avant tout calcul et sans rien écrire. Relevés incomplets : normal en cours d'année.
+ * @param {number} an @param {string} E @param {{ releves: any, classement: any }} jeux ceux que le calcul a lus
+ * @param {{ porte?: () => Promise<any> }} [d]
+ * @returns {Promise<any>} refus, ou { ok: true, releves } : jours d'arrêté et nombres seulement (journal public)
+ */
+export async function controlerProvisoire(an, E, { releves, classement }, d = {}) {
+  try { await (d.porte || porteEcriture)(); } catch { return refus('sauvegarde-ancienne'); }
+  const nom = [`${nomJeu(E)} ${an}`], v = releves && releves.valeur;
+  if (!v) return refus('jeu-absent', nom);
+  if (v.version_code !== VERSION_RELEVES) return refus('jeu-perime', nom);
+  if (comptesChanges(v, E)) return refus('comptes-changes', nom);
+  const cl = classement && classement.valeur;
+  if (cl && cl.releves !== releves.cle) return refus('classement-perime', [`classement-${E.toLowerCase()} ${an}`]);
+  const manque = new Set(v.manquants.map((/** @type {any} */ m) => m.compte)), avec = v.comptes.filter((/** @type {any} */ c) => c.releves.length);
+  const lus = avec.map((/** @type {any} */ c) => c.releves.map((/** @type {any} */ r) => r.au).filter((/** @type {any} */ x) => /^\d{4}-\d\d-\d\d$/.test(String(x))).sort());
+  const derniers = lus.map((/** @type {string[]} */ x) => x[x.length - 1]).filter(Boolean).sort();
+  return { ok: true, releves: {
+    comptes: v.comptes.length, sansReleve: v.comptes.length - avec.length, jourNonLu: lus.filter((/** @type {string[]} */ x) => !x.length).length,
+    relevesSansJour: avec.reduce((/** @type {number} */ s, /** @type {any} */ c, /** @type {number} */ i) => s + c.releves.length - lus[i].length, 0),
+    coupes: avec.filter((/** @type {any} */ c) => c.chaine !== true || c.debut_couvert !== true || manque.has(c.compte)).length,
+    premier: derniers[0] || null, dernier: derniers[derniers.length - 1] || null, repris: !!cl, ancienClassement: !!cl && cl.version_code !== VERSION_BANQUE_ENTITE } };
 }
 
 /**
@@ -71,7 +99,7 @@ export async function preparerSociete(b, d = {}) {
   const perimes = en((j, x) => !x.version || j.valeur.version_code !== x.version || (x.motif !== undefined && canon(j.valeur.motif) !== canon(x.motif)));
   if (perimes.length) return refus('jeu-perime', perimes);
   const [rel, fec, gl] = jeux;
-  if (rel.valeur.regles_jeu !== REGLES_JEU_RELEVES || canon(rel.valeur.config) !== canon(configReleves(comptesDe(E)))) return refus('comptes-changes', [mot(attendus[0])]);
+  if (comptesChanges(rel.valeur, E)) return refus('comptes-changes', [mot(attendus[0])]);
   if (!rel.valeur.complet) return refus('releves-incomplets', [mot(attendus[0])]);
   // entiers : un rangement coupé laisserait un FEC, un grand livre ou un relevé à moitié en base
   const shas = rel.valeur.docs.map((/** @type {any} */ x) => String(x.doc).split(':')[1]);
