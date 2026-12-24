@@ -159,3 +159,18 @@ test('borne de l\'impôt : liste blanche à jour, réintégration ajoutée', () 
   const src = fs.readFileSync('compta/faits/is-bornes.js', 'utf8');
   assert.match(src, /reintegrationNotaire\(journal\)/);
 });
+
+test('cas 19 : borne de l\'impôt : réintégration du notaire ajoutée ; compte courant de l\'associé à prouver = borne refusée', async () => {
+  const { borneIs } = await import('../compta/faits/is-bornes.js');
+  const cfg = { od: { is_bornes: { charges_admises: ['622600', '678000'], titres_sci: [] } } };
+  const b = (/** @type {number} */ d, /** @type {number} */ c) => ({ debit: d, credit: c, solde: d - c, statut: 'prouve' });
+  const corr = { source: 'notaire-correction', lignes: [{ compte: '678000', debit: 40000, credit: 0 }, { compte: '467000', debit: 0, credit: 40000 }] }; // inventé
+  const tr = { source: 'notaire-frais-transfert', lignes: [{ compte: '622600', debit: 5000, credit: 0 }, { compte: '467000', debit: 0, credit: 5000 }] }; // inventé
+  const J = (/** @type {any[]} */ ap) => ({ version_code: 'journal-1', controles: { ok: true, a_prouver: ap }, comparaison: { resultat_avant_is: { appli: -50000 } }, sources: {}, balance: { '678000': b(40000, 0), '622600': b(5000, 0) }, statuts: [], ecritures: [corr, tr] }); // inventé
+  const r = borneIs({ an: 2029, cfg, journal: J([]), sci: null, sciCle: null });
+  assert.equal(r.detail && r.detail.notaire, 45000); // inventé
+  assert.equal(r.borne, -50); // inventé : −500 + 450
+  const r2 = borneIs({ an: 2029, cfg, journal: J([{ compte: N.compte_associe, source: 'notaire-correction', montant: -40000 }]), sci: null, sciCle: null }); // inventé
+  assert.equal(r2.borne, null);
+  assert.match(String(r2.raison), new RegExp(N.compte_associe));
+});
