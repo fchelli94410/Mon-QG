@@ -1,6 +1,6 @@
 Verdict : pro
 
-Choix lmnp-extourne-charges-a-payer : pro (expert-comptable, agent adf8456f9aa027c2c)
+Choix lmnp-extourne-charges-a-payer : pro (expert-comptable, agent adf8456f9aa027c2c (expert-comptable))
 
 Relecture de la règle comptable du lot A77g1 par un agent distinct de l'auteur et des relecteurs de la fiche (24/12/2026).
 

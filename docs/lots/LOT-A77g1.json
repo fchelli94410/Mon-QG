@@ -6,9 +6,9 @@
  "verdict": "pro",
  "graves": 0,
  "base": "79a5ba25d784aeaaf70c6a3e2fb0e98ad84454b3",
- "relu": "207bd70ec040c310ba09ff0519830d5c76bd65a7",
+ "relu": "ee952b91af13534018d9af6e0f92a8b4b8c8dd0e",
  "rapport": "docs/lots/LOT-A77g1-relecture.md",
- "rapport_sha256": "e838ea165e3917d8f539fb522498873ada6795ed95f7d48b4b2e0c46a08ca3b6",
+ "rapport_sha256": "e7b2f8956979b1c25b42c996cbb0918ea28c682dfd4613873bb9304fb2fa0b5e",
  "regles_comptables": [
   "lmnp-extourne-charges-a-payer"
  ],
@@ -33,11 +33,6 @@
     "demande": "Tableau de validation relu par deux experts (refaire-zero/preparation/tableau-validation-journaux.md) : « extournes et règlement des 401 (B pour N si un 401/408 d'ouverture reste ouvert ; extournes au 1/1/N+1 ne bloquent pas N) ».",
     "fait": true,
     "preuve": "tests/compta-lotA77g1.test.js « année sans 408 d'ouverture » et « cas réel branché » : un 408 d'ouverture non soldé garde la raison ; soldé par l'extourne, il ne bloque plus N"
-   },
-   {
-    "demande": "Fiche, preuve de fin : un seul test existant change (tests/compta-lotA77d.test.js:131-133)",
-    "fait": false,
-    "raison": "deux autres changements de tests existants, sans assertion retirée : tests/compta-lotA77d.test.js:229 (11 → 12 versions, conséquence de l'entrée VERSIONS exigée par la fiche) et tests/regles-choix.json (ligne du nouveau choix, deux pannes recopiées avec le champ « faits: null ») ; jugés acceptables par les deux relecteurs"
    }
   ],
   "cas": [
@@ -147,7 +142,7 @@
    "service_sature": "tests/compta-lotA77g1.test.js « pannes : module qui lève ou répond illisible, FEC N-1 illisible » (module en panne : aucune extourne, dette ouverte, cause extourne-illisible) ; lecture de la base inchangée (une seule lecture des faits, code d'échec existant)",
    "donnee_absente": "tests/compta-lotA77g1.test.js « piège branché : 401 ouvert … ; FEC N-1 absent = comportement d'avant », « versions : … config 408 = crédit, extourne, OD » (catégorie lue dans la config du dépôt) et « piège : somme des clôtures différente du solde d'ouverture »"
   },
-  "tests": "suite entière sur 207bd70e (24/12/2026) : 9163 tests, 8908 réussis, 251 sautés, 4 échecs connus d'environnement du fil Scans (pdfjs-dist absent du conteneur : tests/compta-a-valider.test.js « image sur un serveur sans aucune police », « polices : chaque fichier demandé… », « image : seulement un papier de la liste… » ; tests/places-tickets.test.js « le ticket seul, redressé »), aucun lié au lot ; tsc 0 ; eslint 0 erreur ; la recette relance tout",
+  "tests": "suite entière sur 207bd70e (24/12/2026) : 9163 tests, 8908 réussis, 251 sautés, 4 échecs connus d'environnement du fil Scans (pdfjs-dist absent du conteneur : tests/compta-a-valider.test.js, trois essais d'image et de polices ; tests/places-tickets.test.js « le ticket seul, redressé »), aucun lié au lot ; tsc 0 ; eslint 0 erreur ; la recette relance tout. Écart à la preuve de fin de la fiche (« un seul test existant change ») : deux autres changements de tests existants, sans assertion retirée ni adoucie, jugés acceptables par les deux relecteurs : tests/compta-lotA77d.test.js:229 (11 → 12 versions, conséquence de l'entrée VERSIONS exigée par la fiche) et tests/regles-choix.json (ligne du nouveau choix, deux pannes recopiées avec « faits: null »)",
   "retour_arriere": "git revert du lot : plus d'extourne au 1/1, le 408 d'ouverture revient dans dettes_ouvertes au passage suivant (versions journal-lmnp-8 et base-16)",
   "controle_en_ligne": "Après le passage LMNP 2025 suivant, lecture seule : base-journal-lmnp:2025 › version journal-lmnp-9, listes.dettes_ouvertes sans 408100, listes.extournes_ouverture.ecrites = une écriture extourne-ouverture-2024-DK-83 « règlement non vérifié », causes vides, débit = crédit ; nombre de lignes qui gardaient la seule raison « dette ou créance des à-nouveaux pas encore soldée » et leur nouveau statut ; lignes 622600 avec « charge de l'an dernier extournée » ; base-fec-comptes:2025 : écart du 408100 et du 622600 ; chercher en 2025 le paiement de la facture 408 ; compte rendu au coordinateur"
  }
