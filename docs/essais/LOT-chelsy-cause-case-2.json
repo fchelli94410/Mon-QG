@@ -1,0 +1,71 @@
+{
+  "lot": "chelsy-cause-case-2",
+  "code": "9afbf60e9be3fd28ca691e1313a8146778327eb7",
+  "cas": [
+    {
+      "cas": "Case 2033-B 244 réelle : le cabinet a passé la provision versée au notaire en bloc au compte d'impôts et taxes ; l'appli ne mouvemente plus ce compte (ligne du grand livre : appli vide, cause « explique » par si_od notaire-frais + garde_exacte) et passe la contribution de sécurité immobilière en 6358 (cause od notaire-frais).",
+      "conforme": true,
+      "resultat": "tests/chelsy-cause-case-2.test.js cc2-1 : case 244 en écart, cause « ecarts-des-comptes », raison « compte 635400 : écart égal à la somme gardée » et « compte 635800 : écart expliqué par les écritures notaire-frais* » ; refait à la main sur le jeu du journal de la base (lu par clé exacte) : 635400 cabinet − appli = garde lue, |écart| de la ligne exact, 635800 = OD notaire-frais et notaire-frais-transfert, somme des écarts = écart de la case au centime."
+    },
+    {
+      "cas": "Case 2033-B 300 réelle : correction d'erreur 678 (frais imputés avant l'exercice) ; son OD porte aussi une jambe de compte courant d'associé « à prouver » (versement d'un tiers) ; la cause du 678 dit prouve_comptes.",
+      "conforme": true,
+      "resultat": "cc2-1 : case 300 en écart avec cause ; refait sur le jeu de la base : seules les lignes du 678 de l'OD notaire-correction comptent (jambe du compte courant à prouver ignorée par prouve_comptes), somme = écart."
+    },
+    {
+      "cas": "Piège : ligne sans od dont la cause n'a ni garde_exacte ni (solde_imprime avec gl_nul).",
+      "conforme": true,
+      "resultat": "cc2-3 : cause sans od et sans garde_exacte, ou solde_imprime sans gl_nul : aucune cause, « écart sans cause écrite » ; essai de mutation (condition retirée) : le test devient rouge."
+    },
+    {
+      "cas": "Piège : garde_exacte écrit mais statut « frais du notaire » absent, « à prouver », ou garde nulle, ou cabinet − appli ≠ garde d'un centime.",
+      "conforme": true,
+      "resultat": "cc2-4 : statut absent, garde nulle, non entière, ou d'un centime de plus : aucune cause ; statut à prouver (seul ou en double) : case à prouver, jamais de cause."
+    },
+    {
+      "cas": "Piège : si_od écrit mais aucune OD dont la source commence par ce texte.",
+      "conforme": true,
+      "resultat": "cc2-6 : si_od sur un préfixe sans OD : aucune cause."
+    },
+    {
+      "cas": "Piège : prouve_comptes écrit mais une ligne de l'OD sur un compte de l'appli de cette ligne est « à prouver ».",
+      "conforme": true,
+      "resultat": "cc2-7 : 678 à prouver dans l'OD avec prouve_comptes : aucune cause ; sans prouve_comptes, la jambe à prouver d'un autre compte refuse (règle d'avant)."
+    },
+    {
+      "cas": "Piège : solde_imprime écrit (compte du notaire, gl_nul) : appli ≠ −solde imprimé d'un centime, ou grand livre non nul.",
+      "conforme": true,
+      "resultat": "cc2-8 : solde imprimé d'un centime faux : le grand livre ne range pas « explique » sur 467, la liasse ne peut donc pas l'écrire (ligne rangée exigée « explique ») ; solde_imprime revérifié dans causeEcartCase."
+    },
+    {
+      "cas": "Piège : ligne de la case « a-prouver » (statut de ligne), ou case où un compte est aussi classé ailleurs (« dont »).",
+      "conforme": true,
+      "resultat": "cc2-11 et tests/chelsy-cause-case.test.js (11 tests verts, aucune assertion retirée) : ligne à prouver ou compte mêlé : aucune cause."
+    },
+    {
+      "cas": "Piège : deux lignes à écart de la case s'appuient sur garde_exacte (ou deux sur solde_imprime) : le même montant lu servirait deux fois.",
+      "conforme": true,
+      "resultat": "cc2-9 : deux comptes du cabinet vidés dans la même case avec la même garde : aucune cause ; essai de mutation (compteur retiré) : le test devient rouge."
+    },
+    {
+      "cas": "Piège : statut « frais du notaire » prouvé mais un autre statut « frais du notaire » « à prouver », ou garde ou solde_imprime non entiers.",
+      "conforme": true,
+      "resultat": "cc2-4 : un 2e statut « frais du notaire » à prouver ou garde non entière : aucune cause."
+    },
+    {
+      "cas": "Piège : signe : cabinet − appli = −garde, ou garde négative.",
+      "conforme": true,
+      "resultat": "cc2-5 : garde négative (cabinet − appli = −garde) : aucune cause."
+    },
+    {
+      "cas": "Cas : préfixe notaire-frais qui prend aussi notaire-frais-transfert : chaque OD comptée une fois, chaque ligne seulement sur ses propres comptes de l'appli.",
+      "conforme": true,
+      "resultat": "cc2-2 : avec notaire-frais-transfert : cause écrite et somme exacte ; sans l'OD de transfert (balance inchangée) : aucune cause, donc chaque OD comptée une fois et ses seuls comptes."
+    },
+    {
+      "cas": "Cas : même jeu inventé donné à comparer (journal) et à causeEcartCase (liasse) : une ligne refusée par comparer l'est aussi par causeEcartCase.",
+      "conforme": true,
+      "resultat": "cc2-10 : garde fausse : comparer refuse la cause du 635400 et la liasse aussi ; grand livre sans le statut du notaire : la liasse n'écrit pas de cause."
+    }
+  ]
+}
