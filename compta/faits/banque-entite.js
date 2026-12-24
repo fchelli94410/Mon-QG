@@ -107,16 +107,22 @@ export function controlerMotifsEnFace(cfg) {
 
 /**
  * Motif imprimé sur la ligne d'en face (« … | DE: <émetteur> | … | MOTIF: … | REF: … ») : champs lus par leur nom ; MOTIF, sinon REF ;
- * null si l'émetteur n'est pas celui du réglage, si le motif n'est pas permis ou s'il est le dernier champ d'une ligne coupée.
+ * null si l'émetteur n'est pas celui du réglage, si le motif n'est pas permis, s'il est imprimé sur deux lignes ou s'il est le dernier
+ * champ d'une ligne coupée.
  * @param {string} libelle @param {{ emetteur: string, motif: string }} o
  */
 function motifImprime(libelle, o) {
   const entier = sansPied(libelle), parts = entier.split('|').map((x) => x.trim()), suite = parts.findIndex((x) => /^suite\b/i.test(x));
   const lus = suite < 0 ? parts : parts.slice(0, suite), coupee = suite >= 0 || entier !== String(libelle);
-  const champ = (/** @type {string} */ nom) => { const k = lus.findIndex((x) => x.toUpperCase().startsWith(`${nom}:`)); return { k, texte: k < 0 ? '' : simple(lus[k].slice(nom.length + 1)) }; };
+  // un champ suivi d'un morceau sans nom est coupé sur deux lignes imprimées : son texte n'est pas entier
+  const champ = (/** @type {string} */ nom) => {
+    const k = lus.findIndex((x) => new RegExp(`^${nom} ?:`, 'i').test(x)), apres = k < 0 ? undefined : lus[k + 1];
+    return { k, texte: k < 0 ? '' : simple(lus[k].slice(lus[k].indexOf(':') + 1)), entier: apres === undefined || /^[^:]{1,20}:/.test(apres) };
+  };
+  if (!champ('DE').entier || !champ('MOTIF').entier) return null;
   if (nomSociete(champ('DE').texte) !== nomSociete(o.emetteur)) return null;
   const c = champ('MOTIF').texte ? champ('MOTIF') : champ('REF');
-  if (!c.texte || (coupee && c.k === lus.length - 1)) return null;
+  if (!c.texte || !c.entier || (coupee && c.k === lus.length - 1)) return null;
   return new RegExp(o.motif).test(c.texte) ? c.texte : null;
 }
 

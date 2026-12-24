@@ -33,12 +33,12 @@ test('motif en face : sans motif, autre nature, code seul ou motif coupé = rien
   const avant = un('DATE: 21/07/2025 11:27');
   assert.ok(garde(avant)); assert.match(avant.raison, /^nature non prouvée : virement au gérant/); assert.equal(avant.en_face, 'sg-courant');
   for (const m of ['MOTIF: loyer juin 25', 'MOTIF: pret juin 25', 'MOTIF: remboursement frais juin 25', 'MOTIF: frais de notaire juin 25', 'MOTIF: frais dossier 0625', 'MOTIF: frais apporteur mars 25', 'REF: FKM0625', 'MOTIF: frais 1500', 'MOTIF: frais 2025', 'MOTIF: frais',
-    'MOTIF: fraisier juin 25', 'MOTIF: frais mai 25 loyer', 'MOTIF: frais sept 25 caution loyer', 'MOTIF: frais juin 25 et remboursement pret', 'MOTIF: frais mars 25 notaire acte', 'MOTIF: frais 1200', 'MOTIF: frais 1000 euros', 'MOTIF: frais juin 251', 'MOTIF: frais juin 25 1200', 'MOTIF: frais marsouin 25', 'MOTIF: frais km juin | suite >>>', 'REF: frais km juin 25 | Page 1 / 3 | DUPONT']) assert.deepEqual(un(m), avant, m);
+    'MOTIF: fraisier juin 25', 'MOTIF: frais km juin 25 | et remboursement pret | REF: x', 'MOTIF: frais km juin 25 | juillet 25', 'MOTIF : loyer | REF: frais juin 25', 'MOTIF: | loyer | REF: frais juin 25', 'MOTIF: frais mai 25 loyer', 'MOTIF: frais sept 25 caution loyer', 'MOTIF: frais juin 25 et remboursement pret', 'MOTIF: frais mars 25 notaire acte', 'MOTIF: frais 1200', 'MOTIF: frais 1000 euros', 'MOTIF: frais juin 251', 'MOTIF: frais juin 25 1200', 'MOTIF: frais marsouin 25', 'MOTIF: frais km juin | suite >>>', 'REF: frais km juin 25 | Page 1 / 3 | DUPONT']) assert.deepEqual(un(m), avant, m);
 });
 
 test('motif en face : émetteur exact, même jour, compte du réglage', () => {
   const m = 'MOTIF: frais km juin 25';
-  for (const o of [{ de: 'M. DUPONT JEAN' }, { de: 'S.A.R.L. FCI CONSEIL' }, { date: '2025-07-18' }, { date: '2025-07-22' }, { compte: 'ca-courant' }]) assert.ok(garde(un(m, o)), JSON.stringify(o));
+  for (const o of [{ de: 'M. DUPONT JEAN' }, { de: 'S.A.R.L. FCI CONSEIL' }, { de: 'S.A.R.L. FCI | CONSEIL' }, { date: '2025-07-18' }, { date: '2025-07-22' }, { compte: 'ca-courant' }]) assert.ok(garde(un(m, o)), JSON.stringify(o));
   assert.ok(change(un(m, { de: 'SARL  FCI' })), 'points et espaces sans effet');
   assert.ok(garde(juge([S('a', -1000)], [{ id: 'f', compte: 'sg-courant', date: J, montant: 1000, libelle: 'VIR INST RE 57 | MOTIF: frais km juin 25' }]).par.a), 'émetteur non imprimé'); // inventé
   // même montant viré par le gérant à lui-même trois jours avant : la ligne du jour, de la société, gagne seule
