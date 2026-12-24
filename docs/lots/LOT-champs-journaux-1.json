@@ -2,7 +2,7 @@
  "lot": "champs-journaux-1",
  "objet": "Classer les champs oubliés de la liste des journaux",
  "auteur": "fil Mettre la référence compta dans le dépôt",
- "relecteur": "agents aca14e9e3f0facb49 (non, corrigé) et afae8a8fc6f5a68fe (pro), indépendants, lecture seule",
+ "relecteur": "agents aca14e9e3f0facb49 (non, corrigé), afae8a8fc6f5a68fe (pro) et a4efbfe49e35c7d3e (pro), indépendants, lecture seule",
  "verdict": "pro",
  "graves": 0,
  "refus": [
@@ -12,9 +12,9 @@
  ],
  "regles_comptables": "aucune : la liste dit quels champs sont connus ; aucun chiffre, écriture ni statut changé",
  "base": "c262ec51854287a862462c1b58b2b877b342eb8e",
- "relu": "f4e9b3f0ab01702d5c9b6f7ab7d6f20730756c8d",
+ "relu": "d5136989db6bad2e485838b5d1bbe0e6f1b1e446",
  "rapport": "docs/lots/LOT-champs-journaux-1-relecture.md",
- "rapport_sha256": "c7bef5d885d35ac4b1f56de33f51822d081488f2d9aea8923d972b0a460dcb78",
+ "rapport_sha256": "ca65181d1acd76da6380e1c0b55dff4356c44627375320d7c074d65dc0f86023",
  "fin": {
   "points": [
    {
@@ -85,7 +85,7 @@
    "service_sature": "aucun service appelé : liste et fonction pures",
    "donnee_absente": "« statut des frais du notaire » : absents permis ; code de panne exigé absent"
   },
-  "tests": "Suite complète : 9523 réussis, 0 échec ; lecture du code et types : 0 erreur",
+  "tests": "Suite complète : 9532 réussis, 0 échec ; lecture du code et types : 0 erreur",
   "retour_arriere": "git revert ; rien n'est branché ni rangé",
   "controle_en_ligne": "rien à voir en ligne : liste lue par un module pas branché ; à contrôler au branchement, sur le vrai journal, sans rien écrire"
  }
