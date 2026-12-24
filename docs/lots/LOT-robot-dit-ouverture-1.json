@@ -1,0 +1,137 @@
+{
+ "lot": "robot-dit-ouverture-1",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "agents a807f03b342511ada et ac34145515014da6a",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Remarque moyenne de la relecture de cca-ouverture-1 : pour un exercice en cours, le robot dit combien de comptes 486 de l'ouverture ne sont pas repris ; aujourd'hui la cause n'est que dans les statuts rangés en base",
+    "fait": true,
+    "preuve": "tests/journal-provisoire.test.js : la ligne du robot dit le nombre ; tests/cca-ouverture.test.js : « vrai passage provisoire »"
+   },
+   {
+    "demande": "Remarque faible de la même relecture : une ouverture qui cite un jeu de plusieurs grands livres ne donne aucun détail tiré du grand livre (486 et 408), même règle que les autres lecteurs (grandsLivresEnDoute)",
+    "fait": true,
+    "preuve": "tests/cca-ouverture.test.js et tests/detail-408-ouverture.test.js : jeu à deux grands livres présents, aucun document lu, aucun détail"
+   },
+   {
+    "demande": "Essai manquant : ligne d'ouverture du 486 à zéro avec un tiers",
+    "fait": true,
+    "preuve": "tests/cca-ouverture.test.js : « ligne du 486 à zéro avec un tiers »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "FCI 2026, 486 repris",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/cca-ouverture.test.js, données inventées : vrai passage provisoire, 486 repris : 0 ; tests/journal-provisoire.test.js, données inventées : « 0 compte(s) 486 (charges payées d'avance) non repris » ajouté à la ligne, sortie 0."
+   },
+   {
+    "cas": "Un ou plusieurs 486 non repris",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/journal-provisoire.test.js, données inventées : nombre 2 dit, sans numéro de compte ni alarme, sortie 0 ; tests/cca-ouverture.test.js, données inventées : vrai passage provisoire, grand livre non cité ou absent : 1."
+   },
+   {
+    "cas": "Chelsy 2026, pas de 486",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/cca-ouverture.test.js, données inventées : vrai passage provisoire de la société sans réglage, ouverture sans 486 : 0."
+   },
+   {
+    "cas": "Appli plus ancienne que le robot : nombre absent de la réponse",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/journal-provisoire.test.js, données inventées : champ retiré : « 486 : nombre non rendu », sortie 0."
+   },
+   {
+    "cas": "Nombre présent mais illisible (texte, négatif, à virgule)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/journal-provisoire.test.js, données inventées : texte, négatif, à virgule : réponse illisible, rouge."
+   },
+   {
+    "cas": "Journal déjà rangé, relancé",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : Lu dans le code : le nombre est calculé à chaque passage, avant de savoir si le journal est déjà rangé ; pas d'essai à part."
+   },
+   {
+    "cas": "Le même statut sur deux comptes 486",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/cca-ouverture.test.js, données inventées : deux comptes 486 : 2 ; les autres statuts présents ne sont pas comptés."
+   },
+   {
+    "cas": "Ouverture qui cite un jeu de deux grands livres, les deux documents et leurs lignes présents en base",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/cca-ouverture.test.js, données inventées : deux documents présents : jeu lu, aucun document ni ligne lus, clé gardée dans les sources, 1 compte compté, cause « plusieurs grands livres différents » ; tests/detail-408-ouverture.test.js : même essai pour le 408, aucun détail, aucun document lu, même cause."
+   },
+   {
+    "cas": "Ouverture qui cite un jeu d'un seul grand livre",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/cca-ouverture.test.js et tests/detail-408-ouverture.test.js d'avant toujours verts : un seul grand livre, mêmes écritures ; clés comparées avant et après par le relecteur, identiques. Quand le grand livre cité manque, seul le texte de la cause change, donc le journal est rangé une fois de plus, sans chiffre changé."
+   },
+   {
+    "cas": "Exercice jugé (2025), journal définitif",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : reponseProvisoire et journalProvisoire ne servent qu'à l'exercice en cours ; les tests du journal définitif sont inchangés et verts."
+   },
+   {
+    "cas": "Calcul seul (reprisesCca, journalEntite) : ligne d'ouverture du 486 à zéro avec un tiers, et une autre à montant sans tiers",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/cca-ouverture.test.js, données inventées : reprise écrite, 486 à zéro, aucun compte non repris."
+   },
+   {
+    "cas": "Même ouverture lue en base",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/ouverture-lue.test.js, inchangé et vert : une ligne sans débit ni crédit rend l'ouverture illisible."
+   },
+   {
+    "cas": "Nombre présent mais null",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/journal-provisoire.test.js, données inventées : nombre null : réponse illisible, rouge."
+   },
+   {
+    "cas": "Le nombre est ajouté à la réponse seulement",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/cca-ouverture.test.js, données inventées : le nombre n'est pas dans le journal rangé ; deux passages, même clé."
+   },
+   {
+    "cas": "reponseProvisoire appelée sans les statuts (ils sont dans r.statuts, pas dans r.journal)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/cca-ouverture.test.js, données inventées : champ absent, jamais 0."
+   },
+   {
+    "cas": "Lignes de banque pas encore classées, et passage depuis la base",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/journal-provisoire.test.js, données inventées : nombre dit sans classement ; tests/provisoire-depuis-base.test.js : dit aussi depuis la base, même ligne."
+   },
+   {
+    "cas": "486 à l'ouverture dans une société sans réglage od.cca",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/cca-ouverture.test.js, données inventées : société sans réglage : 1."
+   },
+   {
+    "cas": "Deux lignes d'ouverture du même compte 486, non repris",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/cca-ouverture.test.js, données inventées : deux lignes du même compte : 1."
+   },
+   {
+    "cas": "Exercice 2026 devenu à juger, ouverture citant deux grands livres",
+    "fait": true,
+    "preuve": "docs/essais/LOT-robot-dit-ouverture-1.json : tests/cca-ouverture.test.js, données inventées : les essais du jeu à deux grands livres passent par le rangement du journal définitif : même règle."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/journal-provisoire.test.js : nombre null, texte, négatif ou à virgule = réponse illisible, rouge",
+   "service_sature": "tests/cca-ouverture.test.js : lecture du grand livre en panne = erreur, aucun journal rangé, inchangé",
+   "donnee_absente": "tests/journal-provisoire.test.js : nombre absent = « nombre non rendu », jamais 0"
+  },
+  "tests": "Suite complète : 0 échec du lot ; un seul essai rouge, venu de la réunion de deux autres lots dans la base (compta-lot-piece-verifiee-2), corrigé par le lot A26j-12 et vert après fusion avec la recette. Sept suites, eslint et tsc : 0 erreur. Après fusion : 108 essais touchés, 0 échec",
+  "retour_arriere": "git revert du lot : la ligne du robot redevient celle d'avant, aucun chiffre rangé ne change",
+  "controle_en_ligne": "Passage « Journal de banque » 2026 depuis la base, FCI puis Chelsy : la ligne du robot dit 0 compte 486 non repris, égal au nombre de statuts « 486 d'ouverture » du jeu journal-provisoire en base ; jeux 2025 inchangés par ce lot"
+ },
+ "base": "c92645703e81aa54ac0a525be47c1e4806db3a54",
+ "relu": "fb9986da869c2276cfee2b106987fb54a285ee54",
+ "rapport": "docs/lots/LOT-robot-dit-ouverture-1-relecture.md",
+ "rapport_sha256": "33189b8558edc9c0dc22cfacd08fb06d2eca22ad07d2a56c81c03e2b7512fd3d",
+ "regles_comptables": "aucune : la règle societe-reprise-charges-avance ne change pas ; le lot compte les comptes non repris et refuse un jeu de plusieurs grands livres, comme les autres lecteurs"
+}

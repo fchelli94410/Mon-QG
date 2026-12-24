@@ -15,9 +15,11 @@ import { VERSION_INVENTAIRE } from './inventaire-entite.js';
 import { partExercice, regles408, don, quotesPartsLues } from './od-fin.js';
 import { affectationN1 } from './affectation.js';
 import { VERSION_ASSUREUR } from './releve-assureur.js';
+import { versionPossible } from './ventes-entite.js'; // lot FCI-72a
+import { RAISONS_FACTURES } from './facture-emise.js';
 import { affectationSurOuverture, fecEgalOuverture, quatreCentHuit, reglementAmbigu, RAISON_408, RAISON_419, RAISON_CHARGE_N1, RAISON_REGLEMENT } from './ouverture-journal.js'; // lot ouverture-societes-1
 import { annuler, detailGrandLivre, rattacher408, causeSansDetail, RAISON_AVOIR_AMBIGU, RAISON_AVOIR_ANNULE, RAISON_AVOIR_ICI, RAISON_AVOIR_SEUL, RAISON_NON_RATTACHEE, RAISON_PARTAGE, RAISON_RESTE_408 } from './rattacher-408.js'; // lot detail-408-ouverture-1
-import { reprisesCca, RAISON_CCA } from './cca-ouverture.js';
+import { QUOI_CCA, reprisesCca, RAISON_CCA } from './cca-ouverture.js';
 const DOC_ASSUREUR = new RegExp(`^doc:[0-9a-f]{64}:${VERSION_ASSUREUR}$`); // lot FCI-B3-33-1c
 
 const date = (/** @type {number} */ an, /** @type {string} */ jjmm) => `${an}-${jjmm.slice(3, 5)}-${jjmm.slice(0, 2)}`;
@@ -169,7 +171,7 @@ export function journalEntite(e) {
   if (lue) {
     const cca = reprisesCca(e.gl486, ouv, { comptes: C.cca || [], reprise, an });
     for (const x of cca.ecritures) od.push({ journal: 'OD', piece: `EXT-486-${x.journal}-${x.piece}`, date: `${an}-01-01`, lib: 'Reprise des charges constatées d\'avance', source: `extourne-486-${x.journal}-${x.piece}`, statut: 'a-prouver', raison: RAISON_CCA, lignes: x.lignes });
-    for (const x of cca.causes) statuts.push({ quoi: '486 d\'ouverture', statut: 'a-prouver', raison: `compte ${x.compte} non repris, charges de l'exercice incomplètes : ${x.cause}` });
+    for (const x of cca.causes) statuts.push({ quoi: QUOI_CCA, statut: 'a-prouver', raison: `compte ${x.compte} non repris, charges de l'exercice incomplètes : ${x.cause}` });
   }
   // courus du DAT au 31/12 : montant imprimé par la banque (jeu dat-<e>)
   if (C.courus_dat) {
@@ -681,6 +683,9 @@ export function controlerVentes(cfg) {
 }
 
 const RAISON_RATTACHEMENT = 'rattachement à la date de facture (achèvement de la prestation non lu)';
+// lot FCI-72a : version d'un n° porté par plusieurs factures, désignée par l'encaissement (n° et client imprimés, TTC au centime)
+const PREUVE_VERSION = 'version désignée par l\'encaissement (n° et client imprimés sur la ligne, TTC égal au centime)';
+const RAISON_VERSION = 'à fournir : avoir, facture rectificative, ou preuve que ce document n\'a jamais été envoyé (numérotation unique, CGI art. 289)';
 
 /**
  * Lot FCI-B3-78a-3a : une écriture VE par facture émise saine de l'exercice : 411 auxiliaire TTC / 706 du client HT / TVA en attente
@@ -718,17 +723,31 @@ function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lig
   if (!fs.some((f) => f.date)) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'aucune facture émise lue pour l\'exercice', comptes: tous });
   const majuscules = (/** @type {any} */ t) => String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   /** @type {any[]} */ const ecrites = [];
+  // lot FCI-72a : version payée d'un n° porté par plusieurs factures, désignée au classement (client et date contrôlés là-bas) ; le journal revérifie : raisons du lecteur
+  // toutes « n° en double » ou « doublon possible » (au moins une), date lue, lignes reliées citant sa clé dont la somme égale son TTC
+  const paye = (/** @type {any} */ f) => enc.filter((l) => l.statut === 'reliee' && String(l.preuve || '') === String(f.cle)).reduce((t, l) => t + Number(l.montant), 0);
+  const retenues = fs.filter((f) => f.aProuver && f.date && versionPossible(f) && Number.isInteger(f.ttc) && paye(f) === f.ttc);
+  const memeVente = (/** @type {any} */ a, /** @type {any} */ b) => a.client === b.client && a.date === b.date && a.ttc === b.ttc && a.ht === b.ht && a.tva === b.tva;
   for (const f of fs) {
+    if (retenues.length && f.aProuver && !retenues.includes(f)) { // autre version ou jumeau d'une version payée : jamais écrit, jamais en créance
+      const r = retenues.find((x) => x.numero === f.numero && x.client === f.client) || retenues.find((x) => memeVente(x, f) && (f.raisons || []).includes(RAISONS_FACTURES.doublon));
+      if (r) {
+        const raison = r.numero === f.numero && r.client === f.client ? `vente : version non retenue du n° ${f.numero} (version désignée par l'encaissement : ${r.cle}) ; ${RAISON_VERSION}` : `vente : même vente que la facture ${r.numero} payée, comptée une fois ; ${RAISON_VERSION}`;
+        statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison, comptes: tous });
+        tvaS(`TVA collectée : facture ${f.numero} (${r.numero === f.numero && r.client === f.client ? 'version non retenue' : `même vente que ${r.numero}`}) : TVA mentionnée due tant qu'aucun avoir ni facture rectificative ne l'annule (CGI art. 283-3)`);
+        continue;
+      }
+    }
     const dateF = String(f.date || `${f.annee}-01-01`);
     const repris = Object.fromEntries(Object.entries(V.clients_repris || {}).filter(([, x]) => x.depuis <= dateF).map(([n, x]) => [n, x.code]));
     const noms = aliasTrouves(f.client, clients), codes = [...new Set([...noms.map((x) => clients[x]), ...aliasTrouves(f.client, repris).map((x) => repris[x])])];
-    if (f.aProuver || !f.date) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: f.aProuver || 'vente : date de la facture non certaine', comptes: codes.length === 1 ? [String(V.client), String(P[codes[0]]), String(V.tva_attente), String(V.tva_collectee)] : tous }); continue; }
+    if ((f.aProuver && !retenues.includes(f)) || !f.date) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: f.aProuver || 'vente : date de la facture non certaine', comptes: codes.length === 1 ? [String(V.client), String(P[codes[0]]), String(V.tva_attente), String(V.tva_collectee)] : tous }); continue; }
     if (codes.length !== 1) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: `vente : client non relié (${codes.length ? 'plusieurs clients' : 'aucun client'} de la configuration dans le client imprimé)`, comptes: tous }); continue; }
     if (![f.ttc, f.ht, f.tva].every(Number.isInteger) || f.ht + f.tva !== f.ttc) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: 'vente : montants de la facture non lus', comptes: tous }); continue; }
     const aux = codes[0], produit = String(P[aux]);
     const lib = gl && gl.totaux && gl.totaux[produit] ? majuscules(gl.totaux[produit].lib) : '';
     const libOk = noms.some((x) => clients[x] === aux && lib.includes(majuscules(x)));
-    const preuve = `${f.cle} ; ${RAISON_RATTACHEMENT}`;
+    const preuve = `${f.cle} ; ${RAISON_RATTACHEMENT}${retenues.includes(f) ? ` ; ${PREUVE_VERSION}` : ''}`;
     ecrites.push(f);
     lettrables.push({ cle: String(f.cle), numero: String(f.numero), ttc: f.ttc, aux });
     od.push({ journal: V.journal, date: f.date, pieceDate: f.date, piece: f.numero, lib: `Facture ${f.numero}`, source: `vente-${f.numero}`, statut: 'prouve',

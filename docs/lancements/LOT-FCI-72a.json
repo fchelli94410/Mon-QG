@@ -1,0 +1,109 @@
+{
+ "lot": "FCI-72a",
+ "demande": [
+  "Ordre du coordinateur, 24/12 8 h 05 UTC (texte gardé hors du dépôt, qui est public : il cite des noms, des n° et des montants réels) : après 71j, traiter par effet sur le résultat les écarts n° 2 (ventes écartées, journal-entite.js et facture-emise.js), n° 3 (achats jamais écrits), n° 4 (dépréciations jamais calculées) et n° 5 (reprises d'ouverture jamais faites) du fichier refaire-zero/ecarts-sans-cause-fci-2025.md ; cas réels et avis avant code, un lot par sujet ; une facture vendue sous trois n° = une seule vente, jamais deux.",
+  "Ce lot traite la première partie du n° 2 : un n° de facture porté par plusieurs documents lus (versions différentes, ou même vente sous plusieurs n°), quand l'encaissement en banque cite ce n°, désigne le client et égale au centime le TTC d'une seule version. Les deux autres ventes du n° 2 (encaissement sans n° imprimé ; date ambiguë et version non payée) vont au lot 72b.",
+  "Avis avant code (agent ac0445f689119fdb5, « pro », 0 GRAVE) : ses MOYEN sont pris ici. Lignes du n° séparées par client imprimé, chaque groupe a une seule version candidate, somme du groupe = TTC. La version candidate porte au moins une raison « n° en double » ou « doublon possible », et toutes ses raisons bloquantes sont de ces deux sortes. Le journal refait le contrôle : il écrit la version seulement si les lignes reliées qui la citent soldent son TTC, et passe toutes les raisons (champ raisons dans ventesControlees et ventesDuJeu). La raison « version non retenue » demande un avoir, une facture rectificative ou la preuve que la version n'a jamais été envoyée (numérotation unique, CGI art. 289 et ann. II art. 242 nonies A ; TVA due du seul fait de sa mention, CGI art. 283-3 ; articles à relire), et un statut est posé aussi sur la TVA collectée. banque-entite.js n'est pas touché ; jugerVentes rend le même format. « Version non retenue » va seulement dans les statuts du journal, jamais dans sansLigne (pas de créance)."
+ ],
+ "existant": "compta/faits/facture-emise.js › controlesEnsemble pose « n° en double (contenus différents) » sur chaque version d'un même n° et « doublon possible » sur des factures de n° différents au contenu identique. api/_compta_faits_documents.js › ventesControlees et ventesDuJeu ne gardent que la 1re raison bloquante (aProuver). compta/faits/ventes-entite.js › jugerVentes (famille 12) refuse toute ligne dont le n° imprimé désigne plusieurs factures (RAISONS_VENTES.double) et toute facture à prouver (RAISONS_VENTES.facture). compta/faits/journal-entite.js › ventesDuJournal n'écrit aucune facture à prouver ; la TVA à l'encaissement (tvaEncaissee) et le lettrage (lettrerVentes) suivent les lignes « reliee » dont la preuve est la clé du document. Base lue le 24/12 (jeu documents-fci-ventes 2025, jeu journal-fci 2025 de 7 h 30 UTC) : deux cas réels relevant de ce lot, décrits sans valeur réelle ci-dessous (dépôt public).",
+ "preuve_de_fin": "Tests sur données inventées : (1) jugerVentes : une ligne qui cite un n° porté par plusieurs versions est reliée à la seule version dont les raisons bloquantes sont toutes « n° en double » ou « doublon possible », dont le client est imprimé en mots entiers dans le libellé, datée au plus tard le jour de la ligne, et dont le TTC égale au centime la somme des lignes qui la citent ; zéro ou plusieurs versions candidates = raison « double » comme avant ; une version qui a une autre raison bloquante (date, montants, taux, nom…) n'est jamais candidate ; (2) les autres versions du même n°, et les factures « doublon possible » identiques à la version retenue, restent à prouver avec une raison qui nomme la facture retenue (« version non retenue ») ; jamais écrites ; jamais comptées en créance ; (3) ventesDuJournal écrit la version retenue comme une facture contrôlée (411/706/TVA en attente), la TVA est virée à l'encaissement et le lettrage posé ; (4) un n° porté par deux clients différents : seule la version du client imprimé sur la ligne est candidate ; l'autre client reste à prouver ; (5) aucun changement pour une facture sans double (empreinte des journaux de test inchangée) ; location meublée non concernée (aucune famille 12). Contrôle en ligne après le passage : deux ventes de plus écrites pour FCI 2025, deux encaissements reliés de plus, aucune créance nouvelle au 31/12.",
+ "cas_reels": [
+  {
+   "cas": "FCI 2025, n° A : deux versions lues, même client, même date, même référence, TTC différents ; un seul encaissement cite « Fact A », du même client, égal au centime au TTC de l'une des versions.",
+   "attendu": "Encaissement relié à cette version ; elle est écrite (vente du client, TVA en attente puis virée à l'encaissement, lettrage) ; l'autre version reste à prouver « version non retenue du n° A (version payée écrite) ». Effet : une vente de plus au compte du client (montant lu, jamais déduit).",
+   "piege": true
+  },
+  {
+   "cas": "FCI 2025, n° B : deux documents de clients différents portent ce n° (un client X à une date, un client Y à une autre) ; le document Y a aussi deux jumeaux identiques de n° différents C et D (« doublon possible », même vente ; le n° D est mal lu par l'OCR). Un seul encaissement de Y cite « Fact B », égal au TTC du document Y.",
+   "attendu": "Encaissement relié au document Y de n° B ; vente écrite une fois sous le n° B ; C et D restent à prouver « même vente que la facture B payée : comptée une fois » ; le document X de n° B reste à prouver (n° en double, encaissement sans n° : lot 72b). Jamais deux ventes pour Y.",
+   "piege": true
+  },
+  {
+   "cas": "n° porté par deux versions du même client, deux encaissements citant ce n°, chacun égal au TTC d'une version différente.",
+   "attendu": "Aucune version retenue (plusieurs candidates) : raison « double » comme avant, rien écrit.",
+   "piege": true
+  },
+  {
+   "cas": "n° porté par deux versions dont aucune n'a le TTC de l'encaissement (paiement partiel ou acompte).",
+   "attendu": "Raison « double » comme avant : aucun lien par un montant différent.",
+   "piege": true
+  },
+  {
+   "cas": "La seule version au bon TTC a aussi une autre raison bloquante (date ambiguë, montants, nom du fichier…).",
+   "attendu": "Pas candidate : raison « double » comme avant (le cas de la date ambiguë est le lot 72b).",
+   "piege": true
+  },
+  {
+   "cas": "Version au bon TTC datée après l'encaissement.",
+   "attendu": "Pas candidate.",
+   "piege": true
+  },
+  {
+   "cas": "Client de la version absent du libellé de la ligne.",
+   "attendu": "Pas candidate.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne qui cite un n° porté par une seule facture (cas habituel).",
+   "attendu": "Inchangé (étape A existante).",
+   "piege": false
+  },
+  {
+   "cas": "Autre version du n° datée de façon ambiguë ou d'un autre exercice : la version datée n'a aucune raison « double » posée par le lecteur (ventesDuJeu l'ajoute à part).",
+   "attendu": "La version sans raison « double » ni « doublon » n'est jamais candidate par cette règle : elle suit l'étape A existante (inchangée), ou reste « double » dans le journal comme avant. Lot 72b.",
+   "piege": true
+  },
+  {
+   "cas": "Une ligne du client X cite le n° B en même temps qu'une ligne du client Y.",
+   "attendu": "Groupes séparés par client : chaque groupe juge sa propre version ; une ligne sans version candidate garde sa raison (« client » ou « double ») et n'entre jamais dans la somme d'une autre version.",
+   "piege": true
+  },
+  {
+   "cas": "Paiement de la version réparti sur deux exercices (somme de l'exercice ≠ TTC).",
+   "attendu": "Raison « double » comme avant : rien relié, rien écrit.",
+   "piege": true
+  },
+  {
+   "cas": "Un jumeau « doublon possible » de la version retenue est lui-même cité par une ligne.",
+   "attendu": "La ligne garde « facture à prouver » ; le jumeau n'est jamais relié ni écrit.",
+   "piege": true
+  },
+  {
+   "cas": "Dépôt public : aucune valeur réelle.",
+   "attendu": "Tests, fiches et rapport sans nom, montant, référence ni numéro réels.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Facture dont les montants ou le n° ne sont pas lus : jamais candidate (raison bloquante autre que double/doublon) ; ligne sans n° lisible : étape B existante.",
+  "service_sature": "sans objet : calcul pur sur les jeux déjà lus, aucun service appelé.",
+  "donnee_absente": "Jeu des factures émises absent ou d'une autre version : rien de changé (« factures émises de l'exercice non lues ») ; encaissement absent : la version reste à prouver « double » comme avant, jamais une créance supposée."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ac0445f689119fdb5 (expert-comptable et lead développeur, indépendant de l'auteur)",
+  "verdict": "pro",
+  "avis": "0 GRAVE. Preuve respectée : les montants sont lus sur la version, le paiement sert seulement à choisir. MOYEN pris dans la fiche : somme par client définie ; au moins une raison double ou doublon exigée ; journal qui refait le contrôle avec toutes les raisons ; raison « version non retenue » qui demande avoir, facture rectificative ou preuve de non-envoi, avec un statut sur la TVA collectée ; quatre pièges ajoutés ; banque-entite.js intact et rien dans sansLigne. FAIBLE : jumeaux reconnus par le contenu lu (client, date, montants) ; source « vente-n° » à distinguer quand 72b écrira l'autre client du même n°. Location meublée non touchée (aucune famille 12)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot 71j en recette (2a357c31) ; base relue le 24/12 par clé (jeu documents-fci-ventes 2025 et jeu journal-fci 2025)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/faits/ventes-entite.js, api/_compta_faits_documents.js (ventesControlees, ventesDuJeu), compta/faits/journal-entite.js (ventesDuJournal) : aucun autre fil connu ; compta/faits/banque-entite.js laissé au fil « Mettre la référence compta dans le dépôt » (notes de frais), prévenu le 24/12 à 8 h 20 UTC."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Jeux lus par clé ; essais sur données inventées."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Lier un encaissement à la mauvaise version (évité : n° imprimé + client imprimé + TTC au centime + date, une seule candidate) ; compter deux fois une même vente (évité : jumeaux « doublon possible » de la version retenue jamais écrits, test) ; créance fictive au 31/12 (évité : versions non retenues jamais en reste dû)."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; classement et journal recalculés au passage suivant."
+  }
+ }
+}

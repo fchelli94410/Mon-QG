@@ -3,6 +3,8 @@
 // jour du grand livre que l'ouverture cite ; un compte est repris en entier ou pas du tout. Fonction pure, montants en centimes.
 // Cas : docs/lancements/LOT-cca-ouverture-1.json. La location meublée (FEC) garde compta/preuves/extournes-ouverture.js.
 
+/** sujet du statut posé pour chaque compte 486 d'ouverture non repris (compté par le robot) */
+export const QUOI_CCA = '486 d\'ouverture';
 export const RAISON_CCA = 'charge payée d\'avance du cabinet, reprise en entier : ni la nature ni la période payée ne sont lues sur un papier (une part d\'un exercice suivant resterait au 486, un trop-versé remboursable serait une créance) ; numéros de compte de charge du grand livre du cabinet';
 
 /** @typedef {{ compte: string, date: string | null, debit: number | null, credit: number | null, piece: string | null, journal: string | null, refus: boolean }} LigneGl */
@@ -13,7 +15,7 @@ const positif = (/** @type {any} */ m) => Number.isSafeInteger(m) && m > 0;
 const nul = (/** @type {any} */ m) => m === 0 || m === null || m === undefined;
 
 /**
- * @param {LigneGl[] | null | undefined} gl toutes les lignes du grand livre de N-1 cité par l'ouverture ; undefined = pas lu ; null = absent ou incomplet en base
+ * @param {LigneGl[] | null | undefined} gl toutes les lignes du grand livre de N-1 cité par l'ouverture ; undefined = pas lu ; null = absent, incomplet, ou plusieurs grands livres différents en base
  * @param {{ compte: string, aux?: string | null, debit: number, credit: number }[]} ouverture lignes d'ouverture, table de reprise déjà appliquée
  * @param {{ comptes: string[], reprise: Record<string, string>, an: number }} o comptes 486 réglés ; an : exercice N
  * @returns {{ ecritures: { journal: string, piece: string, lignes: Ligne[] }[], causes: { compte: string, cause: string }[] }}
@@ -35,7 +37,7 @@ export function reprisesCca(gl, ouverture, { comptes, reprise, an }) {
     if (total < 0) return 'solde créditeur, pas une charge payée d\'avance';
     if (!comptes.includes(c)) return 'compte sans réglage';
     if (gl === undefined) return 'aucun grand livre cité par l\'ouverture';
-    if (gl === null) return 'grand livre cité par l\'ouverture absent ou incomplet en base';
+    if (gl === null) return 'grand livre cité par l\'ouverture absent ou incomplet en base, ou plusieurs grands livres différents';
     if (illisible || gl.some((x) => x.refus && est486(numero(x)))) return 'ligne illisible au grand livre';
     if (miennes.some((x) => !x.piece || !x.journal)) return 'ligne du 486 sans pièce ou sans journal au grand livre';
     if (miennes.some((x) => !positif(x.debit) || !nul(x.credit))) return '486 crédité, ou montant illisible, au dernier jour du grand livre';
