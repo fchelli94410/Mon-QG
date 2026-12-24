@@ -18,14 +18,14 @@ const PAY = (date, net, x = {}) => [{ date, devise: 'EUR', champs: { type: 'Payo
 const EXPORT = (v, d) => v.flat().map((x, i) => [cle(i + 1, d), x]);
 let rang = 0;
 /** ligne de banque et son classement ; regle null = classée ailleurs */
-const CR = (date, montant, regle = 'airbnb', libelle = regle ? `VIR ${regle}` : 'VIR ZORGLUB') => ({ l: { compte: 'X', releve: 'r', rang: ++rang, date, montant, libelle }, regle });
+const CR = (date, montant, regle = 'airbnb', libelle = regle ? `VIR ${regle}` : 'VIR ZORGLUB', bien = null) => ({ bien, l: { compte: 'X', releve: 'r', rang: ++rang, date, montant, libelle }, regle });
 const PP = (versements, x = {}) => ({ cle: 'jP', valeur: { version_code: VERSION_PAYPAL, complet: true, a_prouver: [], jeu_versements: 'jA', versements, ...x } });
 const RECU = (n, montant, date) => ({ fait: cle(n), recu: `r${n}`, date, montant });
 const MAI = PAY('2031-05-16', 8500), CMAI = () => CR('2031-05-18', 8500), DEC = PAY('2031-12-29', 6000); // inventé
 const AB = (date, paiement, x = {}) => ({ fait: `f${date}${paiement}`, bien: 'b1', date, reservation: `R${date}`, brut: paiement + 100, frais: 100, paiement, ...x });
 function E({ air = [MAI], abr = null, banque = [CMAI()], paypal = PP([]), autres = [], raisons = [], x = {}, jA = {}, jB = {}, sejoursDe = null } = {}) {
   return { an: AN, journal: { raisons: raisons.map((code) => ({ code })) }, jeux: { airbnb: air && { cle: 'jA', valeur: { version_code: VERSION_AIRBNB, lignes: [], a_prouver: [], ...jA } }, abritel: abr && { cle: 'jB', valeur: { version_code: VERSION_ABRITEL, a_prouver: [], docs: [{ modifie: '2032-02-01T00:00:00Z' }], lignes: abr, ...jB } }, [BK]: sejoursDe },
-    airbnbPrincipal: air && EXPORT(air), airbnbAutres: autres, paypal, classement: banque.map(({ l, regle }) => ({ id: `${l.compte}|${l.releve}|${l.rang}#0`, date: l.date, montant: l.montant, regle: regle || 'autre', bien: null, statut: 'classee', journal_ok: true })), banque: banque.map((b) => b.l), ...x };
+    airbnbPrincipal: air && EXPORT(air), airbnbAutres: autres, paypal, classement: banque.map(({ l, regle, bien }) => ({ id: `${l.compte}|${l.releve}|${l.rang}#0`, date: l.date, montant: l.montant, regle: regle || 'autre', bien, statut: 'classee', journal_ok: true })), banque: banque.map((b) => b.l), ...x };
 }
 const TOUS = (o, soldes = {}) => avecSommesDues(restesIntermediaires(COMPTES, Object.fromEntries(Object.entries(soldes).map(([f, solde]) => [COMPTES[f], { solde }])), []), E(o));
 const R = (o, solde = 0, f = 'airbnb') => TOUS(o, { [f]: solde }).find((r) => r.famille === f);
@@ -103,12 +103,21 @@ test('export absent, autre version, illisible, incomplet ou versements à prouve
   inconnue(abritel({ abr, banque, jB: { version_code: 'x' } }), /autre version/); inconnue(abritel({ abr, banque, jB: { a_prouver: [{ fait: 'z', raison: 'date de paiement absente' }] } }), /lignes à prouver/);
 });
 
-test('Abritel : date de tirage non imprimée = à prouver ; fichier daté d\'avant la fin de l\'exercice = inconnue ; biens distincts, crédit sans bien', () => {
+test('Abritel : date de tirage non imprimée = à prouver ; fichier daté d\'avant la fin de l\'exercice, sans date ou sans ligne = inconnue ; l\'export de l\'an d\'avant ne gêne pas', () => {
   const abr = [AB('2031-06-01', 500), AB('2031-06-01', 200, { reservation: 'R2' }), AB('2031-06-01', 900, { bien: 'b2' }), AB('2031-12-30', 300)], banque = [CR('2031-06-02', 700, 'abritel'), CR('2031-06-03', 900, 'abritel')]; // inventé
   const r = abritel({ abr, banque }, 50); assert.deepEqual([r.du, r.ecart, r.du_statut, r.du_attente], [300, -250, 'a-prouver', [{ date: '2031-12-30', montant: 300 }]]); assert.match(r.du_raisons.join(), /date de tirage de l'export non imprimée/); // inventé
   const z = abritel({ abr: abr.slice(0, 3), banque }); assert.deepEqual([z.du, z.du_statut], [0, 'a-prouver']);
-  inconnue(abritel({ abr, banque, jB: { docs: [{ modifie: '2032-02-01T00:00:00Z' }, { modifie: '2031-12-31T20:00:00Z' }] } }), /avant la fin de l'exercice/);
+  for (const docs of [[{ modifie: '2031-12-31T20:00:00Z' }], [{ modifie: '2031-01-20T00:00:00Z' }, { modifie: '2031-10-01T00:00:00Z' }], [{ modifie: null }], []]) inconnue(abritel({ abr, banque, jB: { docs } }), /avant la fin de l'exercice, ou sans date/);
+  assert.equal(abritel({ abr, banque, jB: { docs: [{ modifie: '2032-01-15T00:00:00Z' }, { modifie: '2031-01-20T00:00:00Z' }] } }).du, 300); inconnue(abritel({ abr, banque, jB: { docs_sans_fait: 1 } }), /sans aucune ligne lue/); // inventé
   inconnue(abritel({ abr: [AB('2031-01-02', 500)], banque: [CR('2031-01-03', 500, 'abritel')] }), /exercice d'avant, non lu/);
+});
+
+test('Abritel, plusieurs biens : le crédit d\'un autre bien ne paie jamais le versement ; crédit sans bien réclamé par deux biens = inconnue ; sans bien lu, dit', () => {
+  const abr = [AB('2031-06-01', 900), AB('2031-12-29', 500)], c = (date, montant, bien) => CR(date, montant, 'abritel', 'VIR abritel', bien); // inventé
+  inconnue(abritel({ abr, banque: [c('2031-06-02', 900, 'b1'), c('2031-12-30', 500, 'b2')] }), /crédit du même montant existe en banque/); // inventé
+  let r = abritel({ abr, banque: [c('2031-06-02', 900, 'b1'), c('2031-12-30', 500, 'b1')] }); assert.equal(r.du, 0); assert.doesNotMatch(r.du_raisons.join(), /sans bien lu/); // inventé
+  r = abritel({ abr, banque: [c('2031-06-02', 900, 'b1'), c('2031-12-30', 500, null)] }); assert.deepEqual([r.du, r.du_statut], [0, 'a-prouver']); assert.match(r.du_raisons.join(), /sans bien lu/); // inventé
+  inconnue(abritel({ abr: [...abr, AB('2031-12-29', 500, { bien: 'b2' })], banque: [c('2031-06-02', 900, 'b1'), c('2031-12-30', 500, null)] }), /ambigu/); // inventé
 });
 
 test('deux profils Airbnb : versements contrôlés ensemble, attentes additionnées ; un profil non lu = inconnue', () => {

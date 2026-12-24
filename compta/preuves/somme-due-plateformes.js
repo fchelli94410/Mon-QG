@@ -11,6 +11,7 @@ import { VERSION_ABRITEL } from '../faits/abritel.js';
 import { VERSION_AIRBNB } from '../faits/airbnb.js';
 import { VERSION_PAYPAL } from '../faits/paypal.js';
 import { JEUX_PLATEFORMES, motifDe } from './journal-plateformes.js';
+import { memeBien } from '../../api/_meme_bien.js';
 import { dateOk } from './ligne-fec.js';
 import { versementsAbritel } from './versements-abritel-booking.js';
 import { versementsAirbnb } from './versements-airbnb.js';
@@ -62,10 +63,12 @@ function lireAirbnb(jeu, e) {
 
 /** versements d'Abritel : les lignes d'un bien payées le même jour @param {any} jeu @param {any} e */
 function lireAbritel(jeu, e) {
-  const v = jeu.valeur, fin = `${e.an}-12-31`, docs = Array.isArray(v.docs) ? v.docs : [];
+  const v = jeu.valeur, dates = (Array.isArray(v.docs) ? v.docs : []).map((/** @type {any} */ d) => String((d && d.modifie) || '').slice(0, 10)).sort(), dernier = dates[dates.length - 1];
   if (v.version_code !== VERSION_ABRITEL) return { raison: 'export lu par une autre version du lecteur' };
   if (v.a_prouver.length) return { raison: 'lignes à prouver dans l\'export' };
-  if (docs.some((/** @type {any} */ d) => d && d.modifie && String(d.modifie).slice(0, 10) <= fin)) return { raison: 'export enregistré avant la fin de l\'exercice' };
+  // le jeu réunit l'export de l'exercice et celui d'avant : le plus récent décide
+  if (!dateOk(dernier) || dernier <= `${e.an}-12-31`) return { raison: 'export enregistré avant la fin de l\'exercice, ou sans date' };
+  if (v.docs_sans_fait) return { raison: 'export sans aucune ligne lue' };
   const { versements } = versementsAbritel(v.lignes);
   if (!versements.some((x) => dateOk(x.date) && x.date.startsWith(`${e.an}-`))) return { raison: 'aucun versement de l\'exercice lu' };
   return { tous: versements, reserves: ['date de tirage de l\'export non imprimée'], avantNonLus: true, recus: new Map(), trou: null, sansPaypal: true };
@@ -91,7 +94,9 @@ function sommeDue(id, e, solde) {
 
   // un crédit d'après la clôture ne rend pas le versement reçu au 31/12
   const delai = source.banque.apresJours, motif = motifDe(id), regles = reglesCredits(id), avant = banque.filter((l) => l && l.montant > 0 && dateOk(l.date) && l.date >= debut && l.date <= fin);
-  const juge = jugePaiements({ an, tous: lu.tous, credits: creditsDe(classement, regles).filter((c) => c.date <= fin), rejets: rejetsDe(banque, motif), delai, recus: lu.recus, avantNonLus: lu.avantNonLus });
+  const credits = creditsDe(classement, regles).filter((c) => c.date <= fin), rejets = rejetsDe(banque, motif);
+  // versement d'un bien (Abritel) : un crédit d'un autre bien ne le paie pas ; un crédit sans bien reste réclamé par les versements de tous les biens
+  const juge = (/** @type {any} */ v) => jugePaiements({ an, tous: lu.tous, credits: credits.filter((c) => !v.bien || !c.bien || memeBien(c.bien, v.bien)), rejets, delai, recus: lu.recus, avantNonLus: lu.avantNonLus })(v);
   const siens = lu.tous.filter((/** @type {any} */ v) => !dateOk(v.date) || v.date.startsWith(`${an}-`)), juges = siens.map((/** @type {any} */ v) => ({ v, non: juge(v) }));
   const ids = new Set(classement.filter((u) => u && regles.includes(u.regle)).map((u) => String(u.id).replace(/#\d+$/, '')));
   const preneurs = [...juges.filter((/** @type {any} */ x) => !x.non && !lu.recus.has(x.v.cle)).map((/** @type {any} */ x) => x.v), ...lu.tous.filter((/** @type {any} */ v) => dateOk(v.date) && v.date < debut)];
@@ -110,7 +115,8 @@ function sommeDue(id, e, solde) {
   if (nonExpliques.size) return inconnue([...nonExpliques].map(([r, n]) => `${r} (${n})`).sort());
   // crédit des premiers jours : il peut payer un versement de l'exercice d'avant
   const orphelins = libres.filter((c) => c.date > plusJours(`${an - 1}-12-31`, delai)).length, du = attente.reduce((t, x) => t + x.montant, 0);
-  const raisons = [...lu.reserves, ...(orphelins ? [`crédits de la plateforme en banque sans versement en face (${orphelins})`] : []), ...(attente.length ? ['versement en attente : réception en janvier non lue', ...(lu.sansPaypal ? ['aucun relevé PayPal lu : le versement a pu y arriver'] : [])] : [])];
+  const sansBien = siens.some((/** @type {any} */ v) => v.bien) && credits.some((c) => !c.bien);
+  const raisons = [...lu.reserves, ...(sansBien ? ['crédits de la plateforme sans bien lu : rapprochés au montant et à la date seulement'] : []), ...(orphelins ? [`crédits de la plateforme en banque sans versement en face (${orphelins})`] : []), ...(attente.length ? ['versement en attente : réception en janvier non lue', ...(lu.sansPaypal ? ['aucun relevé PayPal lu pour cette plateforme : le versement a pu y arriver'] : [])] : [])];
   return { du, ecart: solde - du, du_statut: raisons.length ? 'a-prouver' : 'lue', du_raisons: raisons, du_attente: attente.sort(parDate), du_dit: `${attente.length ? `versements imprimés et pas arrivés au 31/12 : ${attente.length}` : 'aucun versement imprimé en attente'} ; ${LIMITES}` };
 }
 
