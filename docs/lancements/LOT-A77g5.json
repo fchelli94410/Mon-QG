@@ -1,0 +1,182 @@
+{
+ "lot": "A77g5",
+ "demande": [
+  "Étape 77, g5, version 3 : la confirmation par l'exploitant, dans l'appli, qu'il n'y a pas d'autre opération sur les comptes non suivis.",
+  "Seule la session connectée de l'exploitant peut répondre, jamais un robot ni un agent.",
+  "Aucun compte déduit, seulement ceux prouvés.",
+  "FCI 2025 hors du lot (BRED fermée), avec sa raison écrite.",
+  "Sans réponse, ça bloque toujours.",
+  "Le lot reste dans un module à part ; la lecture dans journal-lmnp.js reste à l'autre fil."
+ ],
+ "existant": "« operations-hors-comptes-suivis-non-lues » est écrit en dur dans compta/preuves/journal-lmnp.js (si(true, …)) et aucun code ne peut le lever. Réutilisés : enregistrerChoix (api/_compta_ecriture_personne.js : porte, file, relecture, écriture seulement si la clé n'a pas changé, historique), la forme de api/_compta_ecarts.js (GET gardé, POST isLoggedIn), jeuActif (api/_faits.js) pour savoir si le relevé PayPal est lu. Lecture des papiers faite le 24/12/2026 : comptes d'épargne et de placement prouvés par leurs relevés (BRED, LCL, CA, SG) ou par une ligne de virement d'un compte suivi (livret BRED, espace N26) ; relevé annuel bunq entier : zéro entré, zéro sorti, il n'y a donc rien à demander ; relevé PayPal entier de l'exercice : rangé, le jeu « paypal » n'en garde que les versements Airbnb et compte les autres lignes ; Trade Republic : seuls des relevés de l'exercice suivant existent ; Binance : relevé annuel rangé. Textes : BOI-BIC-DECLA-30-10-20-10 § 10, 20 et 80 (tous les mouvements de l'entreprise s'enregistrent) : une réponse est une déclaration, jamais une preuve.",
+ "preuve_de_fin": "Essais écrits avant le code et vus en échec : chaque cas ci-dessous. Vraie route essayée avec une base en mémoire : sans session = 401 et rien d'écrit, session lecture seule = refus, jeton de robot = refus. Aucun chiffre, aucune case ni aucun statut du journal ne change dans ce lot (aucun fichier du journal touché).",
+ "conception": {
+  "config": "config/attestation-hors-suivis.json, par entité puis par exercice : « comptes » [{ id, banque, nom (« livrets », « compte principal »…), registre (id de config/comptes.json ou null), preuve: { nature: 'releve' | 'ligne-de-banque', lu: phrase sans montant, numéro ni date de naissance }, sans_mouvement: true si le relevé entier de l'exercice imprime zéro entré et zéro sorti }], « questions » [{ id, texte exact, comptes: [ids], lecture: jeu exigé ou null }], « suivis » { id de config/comptes.json: id de config/comptes-suivis.json }, « autres_entites » { id: raison }, « hors_lot » { FCI, CHELSY: raison }. Un compte prouvé qui manque se rajoute ici : l'empreinte change et les réponses se redemandent.",
+  "questions": [
+   "épargne et placements (une seule question, comptes nommés un par un) : « En {an}, un loyer de vos locations meublées ou une dépense pour elles est-il passé par un de ces comptes ? Un virement vers votre propre compte courant ne compte pas. Si vous ne savez pas, répondez oui et écrivez-le. »",
+   "PayPal : « En {an}, avez-vous payé une dépense de vos locations meublées avec l'argent resté sur PayPal, même en partie, ou reçu sur PayPal un loyer ne venant pas d'Airbnb ? Un achat PayPal débité en entier d'un de vos comptes courants (LCL, BRED, Crédit Agricole, Société Générale, N26) ne compte pas. Si vous ne savez pas, répondez oui et écrivez-le. »",
+   "générale : « En {an}, un loyer ou une dépense de vos locations meublées est-il passé ailleurs que sur vos comptes courants (LCL, BRED, Crédit Agricole, Société Générale, N26) et les comptes cités plus haut : autre compte, espèces, carte prépayée, ou payé par une autre personne ou par une de vos sociétés ? Si vous ne savez pas, répondez oui et écrivez-le. »"
+  ],
+  "reponses": "« non » (rien d'autre) ou « oui » + un texte obligatoire (ce qui est passé) ; « annuler » remet sans réponse. Clé attestation-hors-suivis:<entité>:<an> = { version, reponses: { <question>: { choix, texte, empreinte, le, par } }, historique } ; « le » et « par » (« personne connectée ») posés par le serveur, refusés s'ils viennent du corps.",
+  "empreinte": "par entité et exercice : version, ids, noms, banques, registre, sans_mouvement et preuves des comptes, texte exact et comptes de chaque question, jeu exigé. Gardée dans chaque réponse.",
+  "jugement": "jugerAttestation({ valeur, cfg, entite, an, lectures }) → { leve, statut: 'declare' | 'bloque', raisons: [{ code, question }], declare_le (la réponse la plus récente), par }. leve seulement si toutes les questions de l'exercice ont « non », même empreinte, répondu après le 31/12 de l'exercice (heure de Paris), et si chaque jeu exigé est lu pour l'exercice entier (règle PayPal ci-dessous). Statut montré : « déclaré par l'exploitant », jamais « prouvé ».",
+  "sortie_du_oui": "Un « oui » bloque toujours. La personne peut corriger une réponse donnée par erreur (historique gardé). Une opération vraie, elle, n'est jamais à nier ensuite : le lot de lecture devra relier l'opération signalée à sa pièce sans changer la réponse. Ce module ne la lève jamais seul.",
+  "regle_perso_paypal": "config/perso.json › releves.paypal (« jamais vert sans relevé lu ») vaut aussi ici : la question PayPal ne peut lever que si le jeu « paypal » de l'exercice est de la version du lecteur, couvre l'exercice entier et n'a aucun « à prouver » autre que « pas retrouvé sur PayPal » (ce versement-là a été cherché : ce n'est pas un trou du relevé, compta/preuves/somme-due-plateformes.js). La réponse porte sur ce que le jeu ne garde pas : les achats, comptés sans être nommés.",
+  "ecran": "hors de ce lot : maquette à faire valider par l'exploitant avant tout code d'écran. Tant qu'il n'existe pas, personne ne peut répondre et le journal reste bloqué.",
+  "liste_bien_formee": "Une liste est refusée (liste-absente, bloqué) si elle n'a aucune question, pas de question générale, une question sans texte, ou un compte avec mouvement possible qui n'est pas dans exactement une question ; un compte « sans mouvement » n'est dans aucune."
+ },
+ "cas_reels": [
+  {
+   "cas": "Trois « non » de la session connectée, répondus après la fin de l'exercice, relevé PayPal lu en entier",
+   "attendu": "leve = true, statut « declare », date de la réponse la plus récente ; jamais « prouvé »",
+   "piege": false
+  },
+  {
+   "cas": "Aucune réponse rangée (l'état d'aujourd'hui)",
+   "attendu": "leve = false, une raison sans-reponse par question",
+   "piege": true
+  },
+  {
+   "cas": "Deux réponses sur trois",
+   "attendu": "leve = false, sans-reponse pour la troisième seulement",
+   "piege": true
+  },
+  {
+   "cas": "Un « oui » avec son texte (vrai risque : achat en ligne payé avec le solde PayPal pour un logement)",
+   "attendu": "leve = false, operation-signalee ; texte gardé dans la base, jamais dans le journal du serveur",
+   "piege": true
+  },
+  {
+   "cas": "Un « oui » sans texte, un choix inconnu, une question inconnue, un champ « par » ou « le » dans le corps, un corps trop long ou illisible",
+   "attendu": "400, rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "POST sans session, avec l'une des deux sessions lecture seule des robots (qg_lecture, qg_ecran), ou avec un jeton de robot",
+   "attendu": "401, rien d'écrit, même si le corps est juste",
+   "piege": true
+  },
+  {
+   "cas": "GET avec l'une des deux sessions lecture seule des robots",
+   "attendu": "403, comme les autres choix de la personne",
+   "piege": true
+  },
+  {
+   "cas": "Livrets : virements internes entre un livret et le compte courant suivi (vrai cas de l'exercice)",
+   "attendu": "la question dit qu'ils ne comptent pas ; le compte reste nommé dans la liste avec la preuve qu'il existe",
+   "piege": false
+  },
+  {
+   "cas": "Compte bunq dont le relevé annuel entier imprime zéro entré et zéro sorti",
+   "attendu": "montré « aucun mouvement, relevé lu », aucune question ; ses sous-comptes ouverts l'année suivante ne sont pas listés",
+   "piege": false
+  },
+  {
+   "cas": "PayPal : relevé de l'exercice non lu, d'une autre version du lecteur, lu pour une partie de l'année, ou avec des lignes illisibles",
+   "attendu": "leve = false, lecture-absente, même si la réponse est « non »",
+   "piege": true
+  },
+  {
+   "cas": "Trade Republic : aucun relevé de l'exercice, relevés de l'année suivante seulement",
+   "attendu": "listé avec cette phrase dans la question d'épargne et de placements ; jamais dit « vide »",
+   "piege": true
+  },
+  {
+   "cas": "Réponse donnée avant la fin de l'exercice, ou le 31/12 à 23 h 30 à Paris (déjà minuit passé ailleurs), ou le 01/01 à 0 h 30 à Paris (encore le 31 en heure universelle)",
+   "attendu": "les deux premières : 409 à l'écriture et reponse-avant-cloture au jugement ; la troisième : acceptée",
+   "piege": true
+  },
+  {
+   "cas": "Un compte ajouté, une question reformulée ou une preuve changée après la réponse",
+   "attendu": "leve = false, liste-changee ; la personne doit répondre de nouveau, l'ancienne réponse reste dans l'historique",
+   "piege": true
+  },
+  {
+   "cas": "La personne répond sur un écran affiché avant un changement de la liste",
+   "attendu": "409, rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "Réponse « non » puis « oui », puis annulée",
+   "attendu": "la dernière gagne ; annulée = sans-reponse ; l'historique garde les trois",
+   "piege": true
+  },
+  {
+   "cas": "Même réponse envoyée deux fois",
+   "attendu": "« déjà enregistré », une seule entrée d'historique",
+   "piege": true
+  },
+  {
+   "cas": "Réponse d'une autre entité ou d'un autre exercice",
+   "attendu": "jamais utilisée : clé, entité et exercice écrits dans la valeur doivent correspondre, sinon attestation-illisible",
+   "piege": true
+  },
+  {
+   "cas": "Exercice sans liste (l'année suivante aujourd'hui)",
+   "attendu": "leve = false, liste-absente ; jamais la liste d'une autre année",
+   "piege": true
+  },
+  {
+   "cas": "Les deux sociétés, FCI et Chelsy",
+   "attendu": "entite-hors-lot, avec la raison : FCI, compte BRED fermé en cours d'exercice dont les opérations ne sont connues que par le grand livre du cabinet, et frais payés par le gérant ; Chelsy, aucun blocage de ce nom dans son journal ; comptes à vérifier, dont celui du notaire (étape 79 mise de côté). Aucune réponse possible",
+   "piege": true
+  },
+  {
+   "cas": "Un compte de config/comptes.json, ou un compte hors suivi déjà connu de config/mesures-2026.json, ni suivi sur tout l'exercice, ni dans la liste, ni d'une autre entité",
+   "attendu": "l'essai de cohérence échoue et bloque la mise en ligne",
+   "piege": true
+  },
+  {
+   "cas": "Vie privée : config, essais et journal du serveur",
+   "attendu": "banque et sorte de compte seulement : aucun numéro, montant, marchand ni nom de personne ; le journal du serveur dit action, code et nombre d'essais",
+   "piege": true
+  },
+  {
+   "cas": "Liste mal faite : aucune question, pas de question générale, compte oublié de toute question ou présent dans deux",
+   "attendu": "leve = false, liste-absente ; jamais levé parce qu'il n'y avait rien à demander",
+   "piege": true
+  },
+  {
+   "cas": "PayPal : un versement Airbnb de fin d'année cherché et pas retrouvé sur PayPal (vrai cas possible)",
+   "attendu": "ce n'est pas un trou du relevé : la lecture compte",
+   "piege": false
+  },
+  {
+   "cas": "Achat payé avec PayPal mais débité d'un compte courant suivi",
+   "attendu": "la question dit qu'il ne compte pas : un « non » honnête est possible",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "valeur rangée d'une autre forme ou version : attestation-illisible, leve = false ; le POST répond 500 et n'écrase rien",
+  "service_sature": "base muette ou lente : 503, jamais « sans réponse » ni « enregistré » ; réponse perdue après l'écriture : relue, dite enregistrée seulement si elle est dans l'historique ; sauvegarde pas à jour : 423",
+  "donnee_absente": "clé absente = sans réponse, bloqué ; jeu PayPal absent = lecture-absente ; réglage absent ou mal formé pour l'exercice = liste-absente, bloqué"
+ },
+ "avis_avant_code": {
+  "relecteur": "a4d7f0bcc870cc57a",
+  "verdict": "pro",
+  "avis": "Pro, aucun grave, à condition de recopier ses corrections, faites ici : liste vide ou compte oublié bloque ; question PayPal limitée à l'argent resté sur PayPal ; question générale qui nomme les comptes suivis ; opération signalée reliée plus tard à sa pièce sans changer la réponse ; règle exacte de lecture du jeu PayPal ; les deux sessions de robot essayées ; cohérence contrôlée aussi avec les comptes hors suivi connus ; raison de Chelsy complétée ; un point par ligne dans la demande."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot PP1 (jeu « paypal ») et lot 63h (enregistrerChoix) en ligne ; ne dépend d'aucun lot en attente"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "module, réglage, route et essais neufs ; une ligne dans api/home.js et une dans api/_lib.js ; journal-lmnp.js et comptes-suivis.json pas touchés"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "relevés de l'exercice lus dans OneDrive le 24/12/2026, lignes de base-banque et jeu « paypal » lus en base, lecture seule"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "risque : une levée à tort. Tout doute bloque ; rien ne lit encore ce module, donc aucun effet sur les comptes. Quand il sera lu, l'empreinte de la liasse LMNP changera : le fil qui branche la lecture est prévenu"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; la clé rangée reste sans lecteur, sans effet"
+  }
+ }
+}
