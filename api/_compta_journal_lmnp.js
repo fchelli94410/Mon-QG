@@ -58,7 +58,7 @@ const CASE_DOTATIONS = (REGLES_CASES.find((/** @type {any} */ r) => r.p.some((/*
 const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || [];
 /** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */
 const JEUX_LUS_PLATEFORMES = [...JEUX_PLATEFORMES, 'nuits', 'paypal', 'taxe-tva'];
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-30'; // lot ouverture-lmnp-2 : marque du résultat de la clé (30) ; lot ouverture-lmnp-1 : à-nouveaux de la clé d'ouverture à partir de la première année réglée (29) ; lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28)
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-31'; // lot ouverture-lmnp-2 : marque du résultat de la clé (31) ; lot A77n3 : journal PG des intermédiaires (30) ; lot ouverture-lmnp-1 : à-nouveaux de la clé d'ouverture à partir de la première année réglée (29) ; lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28)
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];

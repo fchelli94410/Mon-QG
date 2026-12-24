@@ -1,0 +1,128 @@
+{
+ "lot": "essais-branche",
+ "auteur": "Claude (fil Contrôler la sécurité des données)",
+ "relecteur": "agent indépendant acef2432f417e13df",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "f1035b15d5d0fabd18b628f58df97ed93099aea6",
+ "relu": "d8857640e26bfee7ad378d139e24ec7344f05448",
+ "rapport": "docs/lots/LOT-essais-branche-relecture.md",
+ "rapport_sha256": "f650d9ecd87111f1d544ca4bcd3e1f6b07fa7f6b58dca3bc86ca4f75e8332858",
+ "refus": [],
+ "regles_comptables": "aucune : robot de contrôle et essais",
+ "fin": {
+  "points": [
+   {
+    "demande": "Le contrôle de branche joue toute la suite d'essais sans clé, à chaque envoi d'une branche de fil, avant la file commune",
+    "fait": true,
+    "preuve": "essais-branche.yml, contrôlé par tests/essais-branche.test.js ; passage réel regardé après la publication"
+   },
+   {
+    "demande": "Aucun essai sauté en silence : le robot dit lesquels il n'a pas pu jouer, et pourquoi",
+    "fait": true,
+    "preuve": "scripts/essais-branche.mjs : 253 essais nommés avec leur raison sur la suite complète, nombre comparé à celui de node ; un essai qui réduit son contrôle sans le dire reste invisible, écrit dans le bilan"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Une branche de fil complète est envoyée",
+    "fait": true,
+    "preuve": "Suite complète sans clé jouée puis bilan lu : 9518 réussis, 253 pas joués, rangés sous 13 raisons, vert"
+   },
+   {
+    "cas": "Un essai casse, comme IND2 ou forme-journaux dans la nuit du 24/12",
+    "fait": true,
+    "preuve": "Essai inventé en échec : rouge, son nom dans le bilan"
+   },
+   {
+    "cas": "Un contrôle avant ou après les essais casse : syntaxe, eslint, tsc, ou un des programmes tests/*.mjs",
+    "fait": true,
+    "preuve": "npm en erreur sans sortie d'essais : « pas joués ou coupés avant la fin » ; essais bons puis programme en échec : « un programme joué après eux a échoué » ; rouge dans les deux cas"
+   },
+   {
+    "cas": "Essai sauté faute de clé, de navigateur ou d'un outil absent",
+    "fait": true,
+    "preuve": "Essai, sous-essai et groupe sautés : nommés avec la raison, vert ; suite complète : mêmes noms que node"
+   },
+   {
+    "cas": "Essai sauté sans raison écrite, ou marqué « à faire »",
+    "fait": true,
+    "preuve": "skip sans texte et todo en erreur : nommés, avertissement, vert comme node"
+   },
+   {
+    "cas": "Sous GitHub (CI=true) sans la clé, les essais aux vraies données s'arrêtent en erreur au lieu de se sauter",
+    "fait": true,
+    "preuve": "CI=true et QG_SANS_DONNEES_REELLES='1' : 388 réussis, 192 sautés, 0 échec sur les fichiers concernés ; la variable est contrôlée dans le robot"
+   },
+   {
+    "cas": "Recherche sautée sans SKIP : programmes tests/lmnp.mjs et tests/perso.mjs qui écrivent « sautés » et finissent bien, essais réussis qui disent en simple remarque « recherche sautée », « non cherchés » ou « non faite »",
+    "fait": true,
+    "preuve": "Suite complète : quatre lignes recopiées, dont tests/lmnp.mjs et tests/perso.mjs ; 72e-4 et 72e-5 le disent maintenant aussi"
+   },
+   {
+    "cas": "Essais annulés (délai, processus arrêté)",
+    "fait": true,
+    "preuve": "Essai inventé trop long : rouge, « 1 essai(s) annulé(s) », nom donné"
+   },
+   {
+    "cas": "Nom ou raison d'essai contenant un dièse échappé, un pour cent ou un début de commande GitHub (« :: »)",
+    "fait": true,
+    "preuve": "Noms « ::error:: » et « ##[error] » : affichés après un tiret, jamais en commande ; dièse échappé relu"
+   },
+   {
+    "cas": "Nombre d'essais sautés annoncé par node différent du nombre de noms trouvés ; une suite « describe » sautée porte aussi SKIP sans entrer dans ce nombre",
+    "fait": true,
+    "preuve": "Résumé annonçant 2 sautés pour 1 nommé : rouge ; groupe sauté : compte juste, vert"
+   },
+   {
+    "cas": "Vert trompeur : sortie coupée, aucun essai joué, résumé absent, échec caché par un tuyau",
+    "fait": true,
+    "preuve": "Sortie coupée, vide, zéro essai, code 1 derrière le tuyau : rouge ; script du robot joué avec un faux npm"
+   },
+   {
+    "cas": "Fichier d'essais qui ne contient aucun essai joué",
+    "fait": true,
+    "preuve": "Fichier vide et fichier qui s'arrête par process.exit(0) : rouge, nom du fichier ; limite trouvée à la relecture : un groupe vide n'est pas vu, la suite n'en a aucun"
+   },
+   {
+    "cas": "La branche change les essais, le robot ou un programme",
+    "fait": true,
+    "preuve": "Lu dans le robot par un essai : aucun secret, lecture seule, jeton pas gardé, --ignore-scripts"
+   },
+   {
+    "cas": "Copie du dépôt faite par un inconnu, ou sa demande de fusion",
+    "fait": true,
+    "preuve": "Départ par push sur claude/** seulement, contrôlé par un essai"
+   },
+   {
+    "cas": "Deux envois de suite sur la même branche",
+    "fait": true,
+    "preuve": "Groupe « essais- » propre à la branche, l'ancien passage arrêté, contrôlé par un essai"
+   },
+   {
+    "cas": "Dix fils envoient en même temps que la recette",
+    "fait": true,
+    "preuve": "Lu sur docs.github.com : vingt robots à la fois ; environ 30 envois par heure vus cette nuit, soit trois places tenues en moyenne"
+   },
+   {
+    "cas": "Essais d'écran, qui demandent un navigateur",
+    "fait": true,
+    "preuve": "Vrai journal de la recette, où les écrans sont sautés dans la tâche des essais : le bilan les nomme tous, avec leur raison"
+   },
+   {
+    "cas": "Une branche partie avant ce lot n'a pas le fichier de robot",
+    "fait": true,
+    "preuve": "Lu dans GitHub : un envoi joue les robots de la branche elle-même ; écrit dans la marche à suivre"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "sortie coupée et sortie vide : rouge, essayé",
+   "service_sature": "limite de vingt-cinq minutes dans le robot ; la recette refait les essais",
+   "donnee_absente": "sans clé : essais sautés et nommés ; npm ci en désaccord s'arrête avant les essais"
+  },
+  "tests": "suite complète sans clé 9518 réussis, 0 échec ; essais du lot 7 sur 7 ; suite complète refaite dans la recette",
+  "retour_arriere": "git revert du lot",
+  "controle_en_ligne": "Premier envoi d'une branche claude/ : durée, vert ou rouge juste, liste des essais pas joués lue à la fin du journal"
+ },
+ "tests_retires": "tests/essais-branche.test.js : aucun essai sauté ni retiré ; les mots « skip: » vus sont dans de petits fichiers inventés, écrits par l'essai pour vérifier que le bilan nomme bien les essais sautés"
+}

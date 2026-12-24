@@ -1,0 +1,39 @@
+# Lot essais-branche (24/12/2026) : à chaque envoi d'une branche de fil, la même commande que la recette (npm test), sans la clé, avant la file commune.
+# Un essai cassé se voit ici en six minutes environ, sans bloquer les autres fils. inventaire-branche.yml et valeurs-branche.yml restent, plus rapides.
+# C'est le code de la branche qui est joué : aucune clé ni secret ici, lecture seule, jeton du dépôt pas gardé, scripts d'installation pas lancés.
+# Les essais aux vraies données (clé) et ceux d'écran (navigateur) ne sont pas joués : scripts/essais-branche.mjs les nomme à la fin du journal.
+# Limite : une branche qui change ses essais ou ce robot a un vert sans valeur. La relecture du lot et la recette décident.
+# Coût : 0 € tant que le dépôt est public ; à recompter s'il devient privé. GitHub gratuit : vingt robots à la fois, un nouvel envoi arrête le précédent.
+name: Essais (branche d'un fil)
+on:
+  push:
+    branches: ['claude/**']
+permissions:
+  contents: read
+concurrency:
+  group: essais-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  essais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # comme la recette : sans openpyxl, tests/tableau-sites-excel.test.js est sauté
+      - run: python3 -m pip install --quiet --break-system-packages openpyxl || python3 -m pip install --quiet openpyxl
+      - name: Jouer tous les essais, puis dire ceux qui n'ont pas pu l'être
+        env:
+          QG_SANS_DONNEES_REELLES: '1' # sans la clé : essais aux vraies données sautés avec leur raison, au lieu d'une erreur (D120)
+        run: |
+          set -o pipefail
+          code=0
+          npm test | tee "$RUNNER_TEMP/sortie.txt" || code=$?
+          node scripts/essais-branche.mjs "$RUNNER_TEMP/sortie.txt" "$code"

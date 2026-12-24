@@ -54,8 +54,9 @@ test('autre personne, autre exercice : comptes et année viennent de l\'entrée,
 test('une écriture par reçu, jamais une somme : deux jumeaux du même jour donnent deux écritures, acceptées par le journal', () => {
   const air = [P1, PAY('2031-05-16', [['H3', '2031-05-10', '2031-05-12', 10000, 1500]])], r = R({ air, paypal: PP([R1, RECU(3, 8500)]) }); // inventé
   assert.deepEqual(recus(r).map((o) => [o.source, o.lignes[1].credit]), [[`plateforme-paypal|${AN}|r1`, 8500], [`plateforme-paypal|${AN}|r3`, 8500]]); // inventé
-  const j = journalLmnp({ an: AN, banque: [], classement: [], cfgClassement: { prets: [], quotesParts: {}, regles: [] }, cfg: { ...LMNP, comptes: {}, journaux: {} }, verdicts: {}, releves: [], od: [], odPlateformes: r.od, biensQuotePart: [], tableaux: [], lus: {}, ouvertures: [] });
+  const j = journalLmnp({ an: AN, banque: [], classement: [], cfgClassement: { prets: [], quotesParts: {}, regles: [] }, cfg: { ...LMNP, comptes: { A: '512910' }, journaux: { A: { code: 'BA', lib: 'Banque A' } } }, verdicts: {}, releves: [], od: [], odPlateformes: r.od, biensQuotePart: [], tableaux: [], lus: {}, ouvertures: [] });
   assert.equal(j.erreur, undefined); assert.deepEqual(j.listes.refusees, []); assert.equal(j.balance[KA].solde, 0); assert.equal(j.balance[X].solde, 17000); // inventé
+  assert.deepEqual([...new Set(recus(r).map((o) => [o.journal, o.journalLib].join(' ')))], [[LMNP.journal_intermediaires.code, LMNP.journal_intermediaires.lib].join(' ')]); // lot A77n : reçus PayPal au journal des intermédiaires
 });
 
 test('versement trouvé aussi en banque : jamais écrit une deuxième fois, quel que soit l\'autre doute', () => {

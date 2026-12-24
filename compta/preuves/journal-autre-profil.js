@@ -15,10 +15,12 @@ import { dateOk } from './ligne-fec.js';
 
 const req = createRequire(import.meta.url);
 const AIRBNB = req('../../config/intermediaires.json').sources.find((/** @type {any} */ s) => s.id === 'airbnb'), TAXE = req('../../config/taxe-tva.json').taxeSejour;
-const COMMISSION = req('../../config/plan-comptable-lmnp.json').charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions'), REG = req('../../config/fin-lmnp.json').regularisation;
-export const VERSION_AUTRE_PROFIL = 'journal-autre-profil-3';
+const COMMISSION = req('../../config/plan-comptable-lmnp.json').charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions');
+export const VERSION_AUTRE_PROFIL = 'journal-autre-profil-4';
+// lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
+const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
 /** part de la configuration qui décide de ces écritures (son empreinte va dans les sources du journal) */
-export const CONFIG_AUTRE_PROFIL = [TAXE.autresProfils, TAXE.plateformes.booking, AIRBNB.banque, AIRBNB.nuits, AIRBNB.types];
+export const CONFIG_AUTRE_PROFIL = [TAXE.autresProfils, TAXE.plateformes.booking, AIRBNB.banque, AIRBNB.nuits, AIRBNB.types, PG.code, PG.lib];
 /** jeux de factures dont le jeu « taxe-tva » doit avoir lu la même version @param {any} taxe config taxeSejour */
 export const jeuxAutreProfil = (taxe) => [...new Set([...(taxe.autresProfils || []).map((/** @type {any} */ x) => x.total.jeu), ...((taxe.plateformes.booking || {}).jeux || [])])].map(String).sort();
 
@@ -101,7 +103,7 @@ function familles(b, autre, e) {
       if (l.debut < debutAn) { doutes.push('nuits d\'un autre exercice comprises, produit peut-être déjà compté l\'an dernier'); f.brut_a_cheval += l.brut; }
       doutes.forEach(incomplet);
       const x = { statut: doutes.length ? 'a-prouver' : 'reliee', raison: doutes.join(' ; ') || null }, jambe = (/** @type {string} */ c, /** @type {number} */ m) => ({ compte: c, debit: Math.max(m, 0), credit: Math.max(-m, 0), ...x });
-      od.push({ journal: REG.journal_od, date: l.fin, piece: String(l.code || l.cle), source: `autre-profil|${an}|${l.cle}`, lib: `Loyer et commission ${p.pf}`, statut: x.statut,
+      od.push({ journal: PG.code, journalLib: PG.lib, date: l.fin, piece: String(l.code || l.cle), source: `autre-profil|${an}|${l.cle}`, lib: `Loyer et commission ${p.pf}`, statut: x.statut,
         lignes: [jambe(p.compte, l.net), jambe(String(COMMISSION.compte), l.frais), jambe(/** @type {string} */ (compte), -l.brut)].filter((y) => y.debit || y.credit) });
       f.ecrites += 1; f.brut_ecrit += l.brut; ecrits.push(`${p.pf}|${l.code}`);
       if (!doutes.length) { f.prouvees += 1; f.brut_prouve += l.brut; }
