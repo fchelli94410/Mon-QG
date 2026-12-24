@@ -1,0 +1,122 @@
+{
+ "lot": "achats-fci-lecture-2",
+ "code": "13f1ea35da2e471d9d319ebb2b1e2fd6b22bcf31",
+ "cas": [
+  {
+   "cas": "Mention de TVA niée autrement : « nous n'avons pas exercé l'option… », « absence d'option… », « renonciation à l'option… », « (non) » ou « option non exercée » derrière la forme",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-20 : huit formes niées, mention « inconnue », à prouver."
+  },
+  {
+   "cas": "Négation coupée par un retour à la ligne avant la forme (« nous n'avons pas exercé / l'option… »)",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-20 : coupure par un retour à la ligne."
+  },
+  {
+   "cas": "Mention ordinaire précédée d'une phrase sans rapport qui contient « pas », sur la même ligne après un point",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-20 : phrase finie par un point."
+  },
+  {
+   "cas": "« Nous ne pratiquons pas d'escompte » sans point, puis la mention à la ligne ou dans la colonne suivante",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-20 : à la ligne et dans la colonne suivante."
+  },
+  {
+   "cas": "Libellé du modèle tableau qui déborde à gauche de sa colonne, coupe tombant sur une espace",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-21 : sept décalages, dont deux qui tombent sur une espace."
+  },
+  {
+   "cas": "Colonne « Article » remplie (« Prestation »), bien séparée du libellé",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-21 : libellé entier lu."
+  },
+  {
+   "cas": "« Reste dû », « Solde dû », « Montant à payer », « Montant à régler » différents du TTC",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-22 : cinq étiquettes, montant différent."
+  },
+  {
+   "cas": "Les mêmes, égaux au TTC",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-22 : mêmes étiquettes, montant égal au TTC."
+  },
+  {
+   "cas": "« Avance versée », « Déjà réglé », « Acompte » suivis d'un nombre sans décimales ou d'une date",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-22 : cinq règlements écrits sans décimales, avec une date, ou au milieu d'une ligne."
+  },
+  {
+   "cas": "« Acompte de 30 % à la commande » dans les conditions",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-22."
+  },
+  {
+   "cas": "Étiquette de net à payer dont la valeur est à la ligne suivante, ou absente",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-22 : six étiquettes, valeur à la ligne suivante."
+  },
+  {
+   "cas": "Case « Acompte » vide et ligne « Avoir sur Facture » d'un titre",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-2 et achats-3, et vraies pièces."
+  },
+  {
+   "cas": "Phrase légale : « tout solde dû porte intérêt »",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-22."
+  },
+  {
+   "cas": "Titre au pluriel « Avoirs »",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-23."
+  },
+  {
+   "cas": "Phrase qui commence par « Avoir un compte… »",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-22."
+  },
+  {
+   "cas": "N° de TVA étranger écrit avec des points",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-23."
+  },
+  {
+   "cas": "Couronnes suédoises, danoises ou norvégiennes",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-23."
+  },
+  {
+   "cas": "Texte avec de très longues suites d'espaces ou de lignes vides",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-23 : 60 000 espaces deux fois et 20 000 lignes vides, moins d'une seconde."
+  },
+  {
+   "cas": "Version du lecteur",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-17 : version v2 ; aucun jeu des achats en base (lu le 24/12)."
+  },
+  {
+   "cas": "Passage « depuis la base » avant tout passage complet",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js : pièce jamais rangée = réserve, quelle que soit la version du lecteur."
+  },
+  {
+   "cas": "Les vraies pièces déjà essayées",
+   "conforme": true,
+   "resultat": "Essai hors dépôt : 21 vrais textes lus par l'ancien et le nouveau code, 21 lectures identiques, 16 sans raison comme avant."
+  },
+  {
+   "cas": "Autre société ou autre année",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, SIREN et taux passés en réglages ; aucun nom ni numéro propre à une société dans le lecteur."
+  },
+  {
+   "cas": "Journal, TVA et liasse de la société",
+   "conforme": true,
+   "resultat": "Seuls le lecteur et sa version changent ; aucun fichier d'écriture, de TVA ni de liasse."
+  }
+ ],
+ "limite": "Aucune vraie facture ne porte ces formes : elles sont inventées. Contrôle en ligne au premier passage complet."
+}
