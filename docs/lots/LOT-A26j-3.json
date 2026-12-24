@@ -6,7 +6,9 @@
  "verdict": "pro",
  "graves": 0,
  "refus": [
-  "Relecture 1 (agent ae4fd07dfe6c69a6f) : réserve de taxe rangée sur un seul des deux paiements d'un séjour Abritel, l'autre restait « reliée » ; corrigé, essai avec le vrai jeu"
+  {
+   "raison": "Relecture 1 (agent ae4fd07dfe6c69a6f) : réserve de taxe rangée sur un seul des deux paiements d'un séjour Abritel, l'autre restait « reliée » ; corrigé, essai avec le vrai jeu"
+  }
  ],
  "base": "6110b64a7b8f8dd87441b14302c9a2eb66bafe46",
  "relu": "8f86840c655b0f4f7a1bfb6fc6dc3b39300fe952",
