@@ -70,6 +70,7 @@
 | `compta/preuves/cessions.js` | Lot A-5a-1a (21/12, action 58) : crédits de notaire ou de vente classés, sorties d'actifs du FEC (675, 775, crédit d'immobilisation brute) qui demandent leur acte, « aucune cession » prouvé par la règle ; liasse déposée en comparaison |
 | `compta/preuves/liasse-natures.js` | Lot A22d (action 22) : nature de chaque écriture du FEC (apport, achat, dotation, facture non parvenue…) et raison qui en découle ; raisons complétées par les calculs déjà faits |
 | `compta/preuves/liasse-raisons.js` | Lots A22b et A22c (action 22) : vraie raison de chaque case non prouvée de la liasse LMNP ; case chiffrée non nulle = prouvée ou à prouver |
+| `compta/preuves/immeubles-cedes.js` | Lot A58d (action 58) : immeubles non cédés, prouvés par les avis de taxe foncière et les appels de copropriété de deux années, la banque et le FEC ; tout doute = à prouver |
 | `compta/preuves/sorties-remplacement.js` | Lot A58c (action 58) : équipements remplacés sans prix, prouvés par la facture qui écrit leur dépose ; ancienne valeur toujours à prouver |
 | `compta/preuves/durees-usuelles.js` | Lot A23e (action 23) : durée d'amortissement usuelle d'un achat par nature, avec son texte officiel et son paragraphe ; indicative, ne change aucune dotation |
 | `compta/preuves/acquisitions-paiement.js` | Lot A23b (action 23) : paiement de chaque achat jugé à part de l'immobilisation (prouvé en banque, prouvé chez un gérant, à prouver), remboursements liés, réserves écrites |

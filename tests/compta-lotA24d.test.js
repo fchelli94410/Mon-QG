@@ -142,5 +142,6 @@ test('A24d : pannes : FEC absent, entrée illisible, base muette : jamais une ex
   assert.match(ko.charges_avance.erreur, /non lus/); assert.ok(ko.sejours_a_recevoir && ko.dotations); assert.equal(ko.sources.textes_pieces, 'non-lu'); assert.notEqual(ko.sources_sha, sans.sources_sha);
   /** @type {string[][]} */ const demandes = [];
   const ok = await finLmnpBase({ ...e, lireTextes: async (es) => { demandes.push(es); return new Map([['e-a', { texte: ASSUR, complet: true }]]); } });
-  assert.deepEqual(demandes, [['e-a']]); assert.equal(ok.charges_avance.total, null); assert.equal(ok.sources_sha, sans.sources_sha); // acquisitions non calculées ici : aucun total
+  assert.equal(demandes.length, 1); assert.equal(demandes[0][0], 'e-a'); // lot A58d : les preuves des immeubles suivent, lues dans la même demande
+  assert.equal(ok.charges_avance.total, null); assert.equal(ok.sources_sha, sans.sources_sha); // acquisitions non calculées ici : aucun total
 });
