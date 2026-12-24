@@ -1,0 +1,141 @@
+{
+ "lot": "chelsy-notaire-v4",
+ "code": "4ef64bdc0fd8fd054d7d2ccc44af83e28906d122",
+ "cas": [
+  {
+   "cas": "Relevé réel : débit daté de l'exercice précédent, libellé « Transfert du folio … du <date> - … KBIS … » (frais d'une autre société imputé au compte de l'entité).",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas réels 1 à 9 » : transfert daté de N-1 dans la correction 678 (Σ des frais N-1 au débit), réintégré par reintegrationNotaire"
+  },
+  {
+   "cas": "Relevé réel : débit daté de l'exercice précédent, promesse de vente (« PUV … Signé le … »), le plus gros frais.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas réels 1 à 9 » : promesse datée de N-1 au débit du 678, jamais dans l'OD des frais de l'exercice"
+  },
+  {
+   "cas": "Relevé réel : crédit « Reçu de <associé> (CPTE DE <entité>) » daté de l'exercice précédent, sans ligne au FEC de l'exercice précédent.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas réels 1 à 9 » : crédit du compte courant d'associé du montant du versement, statut a-prouver ; reste au 467"
+  },
+  {
+   "cas": "Relevé réel : débit de l'exercice « CSI/… » (contribution de sécurité immobilière).",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas réels 1 à 9 » : CSI de l'exercice au compte de la nature CSI (635800), OD notaire-frais, prouvé"
+  },
+  {
+   "cas": "Relevé réel : débit de l'exercice « VRT INFOGREFFE COUT … ».",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas réels 1 à 9 » : Infogreffe au compte 622700, OD notaire-frais, prouvé"
+  },
+  {
+   "cas": "Relevé réel : débits de l'exercice « Transfert du folio n°… du <date de l'exercice précédent> - CSI/… » (trois lignes) d'un autre dossier.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas réels 1 à 9 » et « 330 » : CSI transférée dans l'OD notaire-frais-transfert (635800), réintégrée"
+  },
+  {
+   "cas": "Relevé réel : débits de l'exercice « Transfert du folio … - N/VRT NOTE HONO … » (deux lignes) d'un autre dossier.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas réels 1 à 9 » et « 330 » : honoraires transférés au 622600 dans l'OD notaire-frais-transfert, réintégrés"
+  },
+  {
+   "cas": "Relevé réel : crédits « Reçu de <entité> » (dépôt de garantie et « PARTIE PROV S/FRAIS ») et débit « RESTITUTION DEPOT DE GARANTIE ».",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 8 » : deux lignes de banque reliées au relevé (467, statut reliee), aucune charge"
+  },
+  {
+   "cas": "Relevé réel : solde débiteur imprimé au dernier relevé ; aucun paiement au notaire après ce relevé.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas réels 1 à 9 » : solde du 467 = − solde débiteur imprimé (dette), statut frais du notaire prouvé"
+  },
+  {
+   "cas": "Journal réel 2025 : l'OD NOTAIRE-PROV (provision en charge 635400) existait.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 10 » : aucune OD notaire-provision, 635400 absent de la balance ; causes de config pour 635400, 635800, 622700, 622600, 678000, 467000"
+  },
+  {
+   "cas": "Débit de l'exercice dont le libellé ne correspond à aucune nature de config.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 11 et F1 » : raison « sans nature unique : … (0 nature(s) de config) », aucune OD"
+  },
+  {
+   "cas": "FEC de l'exercice précédent absent, ou avec une ligne au compte du notaire, une ligne au libellé du notaire (motif de config od.notaire.libelle_fec), ou une ligne du compte courant d'associé du montant d'un versement tiers.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 12 » : FEC N-1 vide, ligne au 467, libellé du notaire, compte courant du montant du versement : à prouver, aucune OD"
+  },
+  {
+   "cas": "Solde du 467 calculé différent du solde imprimé du dernier relevé, ou dernier relevé hors exercice.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 13 » : versement N-1 de l'entité sans ligne de banque → « différent du solde imprimé » ; relevé daté de N+1 → à prouver"
+  },
+  {
+   "cas": "Débit daté après le 31/12 de l'exercice (relevé de l'année suivante rangé).",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 14 » : ligne du 10/01 de N+1 → « hors de l'exercice », aucune OD"
+  },
+  {
+   "cas": "Plusieurs relevés rangés qui se recouvrent (même ligne imprimée deux fois).",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 15 » : deux relevés qui se recouvrent, lignes comptées une fois (liaison à la banque comprise), même réintégration"
+  },
+  {
+   "cas": "Somme gardée nulle (tout restitué) sans frais.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 16 » : somme gardée nulle → statut notaire prouvé, aucune OD"
+  },
+  {
+   "cas": "Entité sans réglage notaire (FCI) ou réglage sans liste de natures.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 17 » : natures vides → « non réglées », aucune OD ; FCI sans réglage notaire"
+  },
+  {
+   "cas": "corrections-fiscales : OD de correction et frais transférés présents.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « 330 » : ligne motif notaire en 330, Σ 678 + transferts de l'exercice, raison avec BOI-BIC-CHG-10-20-20 § 10"
+  },
+  {
+   "cas": "Borne de l'impôt avec ces écritures.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 19 » : réintégration ajoutée à la borne (detail.notaire) ; crédit à prouver du compte courant → borne refusée ; liste blanche à jour, 635400 retiré"
+  },
+  {
+   "cas": "Liasse 2033-B après le lot (données inventées au même schéma).",
+   "conforme": true,
+   "resultat": "config/liasse_is.json lu (inchangé) : 63 → 244, 61/62 → 242, 67 → 300 par préfixe ; 330 = lignes de corrections-fiscales (test « 330 ») ; « aucune autre case changée » vérifié en ligne seulement (controle_en_ligne)"
+  },
+  {
+   "cas": "Versement tiers (« Reçu de » hors motif de l'entité) sans motif « pour le compte de » l'entité.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas M2 » : tiers sans « pour le compte de » → « tiers inconnu », aucune OD (ni correction ni frais)"
+  },
+  {
+   "cas": "Versement tiers daté de l'exercice (et non de l'exercice précédent).",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas M2 » : versement tiers daté de l'exercice → « daté de l'exercice : non géré », aucune OD"
+  },
+  {
+   "cas": "Versements tiers de l'exercice précédent supérieurs aux frais de l'exercice précédent.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas M2 » : versements tiers > frais N-1 → « supérieurs », aucune OD"
+  },
+  {
+   "cas": "Date des deux OD (correction 678 et frais de l'exercice).",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas réels 1 à 9 » : les trois OD datées du dernier relevé de l'exercice"
+  },
+  {
+   "cas": "Débit de l'exercice imputé au compte en N mais dont l'acte d'origine est daté de N-1 (« Transfert du folio … du <date N-1> »).",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas réels 1 à 9 » : transferts imputés en N rattachés à N, raison « date d'imputation au relevé du notaire (choix de l'expert pour ce relevé) »"
+  },
+  {
+   "cas": "Libellé de débit qui répond à deux natures de config.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 11 et F1 » : libellé à deux natures → « (2 nature(s) de config) », aucune OD"
+  },
+  {
+   "cas": "Transfert du folio daté de l'exercice précédent (Kbis d'une autre société).",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v4.test.js, « 330 » : réintégration = 415 + 70 (inventés), le Kbis transféré de N-1 compté une fois"
+  }
+ ]
+}
