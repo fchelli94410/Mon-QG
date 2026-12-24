@@ -12,7 +12,8 @@
   }
  ],
  "regles_comptables": [
-  "chelsy-notaire-frais"
+  "chelsy-notaire-frais",
+  "chelsy-notaire-provision"
  ],
  "base": "78fe8c1a4557eeaddf6e3ac0db542678ed938253",
  "relu": "32be50a755df2c0f86b4bb531e4111f9db2b7760",
@@ -201,5 +202,12 @@
   "tests": "suite entière le 24/12/2026 sur 9dd84133 (fusion de origin/main) : 9 507 essais, 9 254 réussis, 0 échec, 253 sautés (clé des vraies données absente sur ce poste) ; tests/chelsy-notaire-v5.test.js 23 essais ; assertions changées seulement sur l'OD NOTAIRE-PROV retirée (tests/chelsy37e-notaire.test.js) et les essais du choix (tests/compta-lot51e.test.js, tests/regles-choix.json)",
   "retour_arriere": "git revert du lot ; journal et liasse recalculés au passage suivant (jeu rangé par empreinte du contenu, aucune version changée), rien d'effacé",
   "controle_en_ligne": "après le robot Journal de banque CHELSY 2025 : journal-chelsy:2025 par clé exacte : plus d'OD NOTAIRE-PROV ; OD NOTAIRE-CORR, NOTAIRE-FRAIS, NOTAIRE-TRANSF au centime des lignes du relevé ; 467 = −solde imprimé ; comparaison sans « sans cause » sur 635400, 467000, 678000, 635800, 622700, 622600 ; 455100 à prouver ; liasse 330 avec la ligne notaire ; impôt à prouver"
- }
+ },
+ "changements_methode": [
+  {
+   "id": "chelsy-notaire-provision",
+   "raison": "Retirée et remplacée par chelsy-notaire-frais : la provision versée au notaire n'est plus une charge en bloc ; chaque frais imputé au compte de l'entité sur le relevé du notaire est passé à sa nature et à son exercice (règle refaire-zero/chelsy/notaire-v4.md, expert « pro »).",
+   "effet": "Journal CHELSY de l'exercice : OD NOTAIRE-PROV retirée, OD NOTAIRE-CORR, NOTAIRE-FRAIS et NOTAIRE-TRANSF écrites ; liasse 2033-B cases 242, 244, 300 et 330 changées ; impôt toujours « à prouver » (compte courant d'associé à prouver). Chiffré par les essais inventés (docs/essais/LOT-chelsy-notaire-v5.json) et en ligne au jeu journal-chelsy de l'exercice, sans montant réel ici."
+  }
+ ]
 }

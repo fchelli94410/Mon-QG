@@ -1,5 +1,7 @@
 Verdict : pro
 
+Choix chelsy-notaire-frais : pro (expert-comptable, agent a9655364796c16b80)
+
 expert-comptable Sonnet E-notaire-v4b, indépendant
 
 choix :
