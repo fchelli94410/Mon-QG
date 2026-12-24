@@ -1,11 +1,11 @@
 {
  "lot": "jeu-neuf-societes-1",
- "code": "062b6d5d270fe149522e3a9b7840ec14a87fac01",
+ "code": "4d59b2e0ee998ed4f5abd78cd8aa6d799802ec14",
  "cas": [
   {
    "cas": "FCI ou Chelsy : une entrée de documents ou une plaquette N-1 vient d'être ajoutée aux réglages, aucun passage complet depuis (achats de FCI ; plaquette 2024 de Chelsy)",
    "conforme": true,
-   "resultat": "tests/societes-base.test.js, données inventées, « pièce neuve » : achats de FCI et plaquette N-1 de Chelsy ; classement, TVA, inventaire, ouverture, journal, forme du FEC et liasse égaux à ceux des réglages sans la pièce. Vu aussi sur la vraie base, en lecture : aucune marque, aucun jeu, aucune citation des deux pièces, classement et journal 2025 présents."
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce neuve » : achats de FCI et plaquette N-1 de Chelsy ; classement, inventaire, journal, forme du FEC et liasse égaux à ceux des réglages sans la pièce. TVA rejouée par le relecteur sur 2025, identique ; ouverture en erreur avant comme après dans cet essai (grand livre inventé trop court), elle ne lit aucune des deux pièces. Vu aussi sur la vraie base, en lecture : aucune marque, aucun jeu, aucune citation des deux pièces, classement et journal 2025 présents."
   },
   {
    "cas": "Même cas, passage relancé une 2e puis une 3e fois",
@@ -70,7 +70,7 @@
   {
    "cas": "Passage complet, avec OneDrive",
    "conforme": true,
-   "resultat": "Aucun fichier du passage complet modifié ; ses essais toujours verts."
+   "resultat": "api/_faits.js, partagé, gagne une lecture que le passage complet n'appelle pas ; ses essais toujours verts."
   },
   {
    "cas": "Journal provisoire 2026",
@@ -150,7 +150,7 @@
   {
    "cas": "Marque présente, jeu vide ; ou classement d'une ancienne forme, sans la liste des entrées",
    "conforme": true,
-   "resultat": "tests/societes-base.test.js, données inventées, « pièce disparue » : jeu vide, ancienne forme du classement, refus."
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce disparue » : jeu vide, classement d'une ancienne forme ou sans liste d'entrées, journal, liasse ou ouverture sans leurs sources : refus."
   },
   {
    "cas": "Code de sortie d'un passage avec réserve, tout le reste juste",
