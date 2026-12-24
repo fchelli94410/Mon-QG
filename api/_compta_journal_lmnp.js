@@ -37,6 +37,8 @@ import { CONFIG_PLATEFORMES, JEUX_PLATEFORMES, VERSION_PLATEFORMES, ecrituresPla
 import { CONFIG_PAYPAL_LIEN } from '../compta/preuves/paypal-lien.js';
 import { avecSommesDues, soldesDifferents } from '../compta/preuves/somme-due-plateformes.js';
 import { lettrageLmnp, VERSION_LETTRAGE } from '../compta/preuves/lettrage-lmnp.js';
+import { VERSION_LETTRAGE_STATUT, virementsLettres } from '../compta/preuves/lettrage-statut.js';
+import { VERSION_VIREMENTS_GERANTS, partsReliees, virementsGerants } from '../compta/preuves/virements-gerants.js';
 import { CONFIG_GERANTS, JEUX_GERANTS, JEUX_LUS_GERANTS, VERSION_JOURNAL_GERANTS, ecrituresGerants, empreintesGerants } from '../compta/preuves/journal-gerants.js';
 import { CONFIG_CONCIERGERIE, JEUX_CONCIERGERIE, VERSION_CONCIERGERIE, ecrituresConciergerie, empreintesConciergerie, piecesConciergerie } from '../compta/preuves/journal-conciergerie.js';
 import { CONFIG_AUTRE_PROFIL, VERSION_AUTRE_PROFIL, ecrituresAutreProfil, exportsAutresProfils, jeuxAutreProfil } from '../compta/preuves/journal-autre-profil.js';
@@ -60,7 +62,7 @@ const CASE_DOTATIONS = (REGLES_CASES.find((/** @type {any} */ r) => r.p.some((/*
 const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || [];
 /** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */
 const JEUX_LUS_PLATEFORMES = [...JEUX_PLATEFORMES, 'nuits', 'paypal', 'taxe-tva', 'paypal-banque'];
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-34'; // lot A77b1 : biens sur les lignes de banque et de carte (34) ; lot A26j-11 : liens, factures et achats du gérant (33) ; lot ouverture-lmnp-2 : marque du résultat de la clé (31) ; lot A77n3 : journal PG des intermédiaires (30) ; lot ouverture-lmnp-1 : à-nouveaux de la clé d'ouverture à partir de la première année réglée (29) ; lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28) ; lot tva-plateformes-1 : TVA des frais des plateformes jugée d'après leurs factures (32)
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-37'; // lot A77vg : virements d'un gérant et parts des autres lots reliés, mois payés (37) ; lot A77lc : factures réglées de la conciergerie passées au lettrage (36) ; lot A77ls : virements lettrés des plateformes dits reliés (35) ; lot A77b1 : biens sur les lignes de banque et de carte (34) ; lot A26j-11 : liens, factures et achats du gérant (33) ; lot ouverture-lmnp-2 : marque du résultat de la clé (31) ; lot A77n3 : journal PG des intermédiaires (30) ; lot ouverture-lmnp-1 : à-nouveaux de la clé d'ouverture à partir de la première année réglée (29) ; lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28) ; lot tva-plateformes-1 : TVA des frais des plateformes jugée d'après leurs factures (32)
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
@@ -69,7 +71,7 @@ const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeo
 const sha = (/** @type {any} */ v) => createHash('sha256').update(canon(v) ?? 'null').digest('hex');
 export { sha as empreinte };
 /** versions du code qui a calculé le journal */
-export const VERSIONS = [VERSION_JEU_CLASSEMENT, VERSION_PLATEFORMES, VERSION_AUTRE_PROFIL, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_TVA_COMMISSIONS, VERSION_LETTRAGE, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_JOURNAL_PRETS, VERSION_FIN_ANNEE, VERSION_AFFECTATION, VERSION_FEC_COMPTES, VERSION_CASES_LMNP, VERSION_EXTOURNES_OUVERTURE, VERSION_IMMOBILISATIONS];
+export const VERSIONS = [VERSION_JEU_CLASSEMENT, VERSION_PLATEFORMES, VERSION_AUTRE_PROFIL, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_TVA_COMMISSIONS, VERSION_LETTRAGE, VERSION_LETTRAGE_STATUT, VERSION_VIREMENTS_GERANTS, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_JOURNAL_PRETS, VERSION_FIN_ANNEE, VERSION_AFFECTATION, VERSION_FEC_COMPTES, VERSION_CASES_LMNP, VERSION_EXTOURNES_OUVERTURE, VERSION_IMMOBILISATIONS];
 /** id de ligne → libellé de base-banque @param {any[]} lignes @returns {Record<string, any>} */
 export const libellesDe = (lignes) => Object.fromEntries(lignes.filter((x) => x && x.id).map((x) => [String(x.id), x.libelle]));
 /** empreinte des réglages qui décident d'une dépense sans justificatif, sans les tableaux de prêt (lus sur des documents) @param {any} cfgClassement @param {any} cfg @param {any[]} biensConnus */
@@ -305,16 +307,22 @@ async function ranger(an, d) {
   if (arret || !rel) return finir({ erreur: arret }, { erreur: arret }, { ok: false, code: arret });
 
   // lot A77t (étape 77, a11) : affectation du résultat de N-1 en OD du 1er janvier ; à-nouveaux écartés par le journal = calcul refait sans elle
-  const journal = (/** @type {any[]} */ od) => journalAvecAffectation({ an, affectation: M.odAffectation({ an, ouvertures: ouv.ouvertures, exploitant: cfg.exploitant }),
-    calculer: (/** @type {any[]} */ aff) => M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od, odPlateformes: [...plat.od, ...aut.od, ...ger.od, ...con.od, ...tvaC.od, ...aff], odExtournes: ext.od, causesExtournes: ext.comptes.filter((/** @type {any} */ c) => c.cause), biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus, pieces, biensConnus, decisions: lues.ok ? lues.decisions : null, libelles, paypalBanque: pf.jeux['paypal-banque'], taxes: finL ? { impots: finL.impots ?? null, immeubles: finL.immeubles ?? null, avis: relues.avis, textes: relues.textes_avis } : null }) });
+  const journal = (/** @type {any[]} */ od, /** @type {string[]} */ lettres = [], /** @type {any[]} */ duGerant = ger.od) => journalAvecAffectation({ an, affectation: M.odAffectation({ an, ouvertures: ouv.ouvertures, exploitant: cfg.exploitant }),
+    calculer: (/** @type {any[]} */ aff) => M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od, odPlateformes: [...plat.od, ...aut.od, ...duGerant, ...con.od, ...tvaC.od, ...aff], odExtournes: ext.od, causesExtournes: ext.comptes.filter((/** @type {any} */ c) => c.cause), biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus, pieces, biensConnus, decisions: lues.ok ? lues.decisions : null, libelles, paypalBanque: pf.jeux['paypal-banque'], lettres, taxes: finL ? { impots: finL.impots ?? null, immeubles: finL.immeubles ?? null, avis: relues.avis, textes: relues.textes_avis } : null }) });
   // lot A77-b11 : immobilisations lues sur un premier journal (à-nouveaux et banque tels qu'écrits), puis dotations sans immobilisation écartées
   const j0 = journal(fin.od).j;
   if (!j0.erreur) { fin = finAnnee(liasse, an, biens, M.ecrituresFinAnnee, { ...deFin, immobilisations: immobilisationsDuJournal({ journal: j0, acquisitions: fl0 && fl0.acquisitions, an }) }); sources.fin_sha = sha([fin.od, fin.codes, fin.resultat && fin.resultat.extournes]); }
-  const { j, codes: codesAff } = j0.erreur ? { j: j0, codes: [] } : journal(fin.od);
+  const lettrer = (/** @type {any} */ jx) => lettrageLmnp({ an, journal: jx, comptes: cfg.intermediaires, jeux: pf.jeux, airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, versementsBooking: ap.pieces, conciergerie: con.familles, classement: jeu.lignes, banque: lignes });
+  // lot A77ls : virements dont le lettrage prouve le document, lus sur ce premier journal ; le journal rendu doit donner les mêmes, sinon il est refait sans eux
+  // lot A77vg : virements d'un gérant pour un mois payé, avec la part des autres lots ; ils ne dépendent pas du lettrage et restent si lui tombe
+  const lettres = j0.erreur ? [] : virementsLettres(lettrer(j0), j0), payes = j0.erreur ? [] : virementsGerants(ger.familles, j0), odGerants = partsReliees(ger.od, payes), virGerants = payes.map((x) => x.source);
+  let rendu = j0.erreur ? { j: j0, codes: [] } : journal(fin.od, [...lettres, ...virGerants], odGerants);
+  if (lettres.length && !rendu.j.erreur && canon(virementsLettres(lettrer(rendu.j), rendu.j)) !== canon(lettres)) rendu = journal(fin.od, virGerants, odGerants);
+  const { j, codes: codesAff } = rendu;
   if (j.erreur) return finir({ erreur: 'journal-en-erreur', detail: j.erreur }, { erreur: 'journal-en-erreur' }, { ok: false, code: 'journal-en-erreur' });
   const fl = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp : null, manquantes = fl && fin.resultat ? dotationsManquantes({ an, tableau: fl.dotations, achatsLus: acquisitionsLues(fl.acquisitions, an), ecartees: fin.resultat.ecartees, refusees: j.listes && j.listes.refusees }) : null;
   const c = fec ? M.comparerFec({ an, cfg, journal: j, fec: fec.lignes, causes: null, calculees: true, dotationsEcartees: manquantes, biensQuotePart: biens }) : { erreur: fecFaux ? 'FEC du cabinet : jeu sans document ou nombre de lignes différent' : 'fec-absent' };
-  const lettrage = lettrageLmnp({ an, journal: j, comptes: cfg.intermediaires, jeux: pf.jeux, airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, versementsBooking: ap.pieces, classement: jeu.lignes, banque: lignes });
+  const lettrage = lettrer(j);
   const restes = avecSommesDues(restesIntermediaires(cfg.intermediaires, j.balance, [...plat.familles, ...ger.familles, ...con.familles]), { an, journal: j, jeux: pf.jeux, airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, classement: jeu.lignes, banque: lignes }), inattendus = (/** @type {boolean} */ oui) => restes.filter((/** @type {any} */ x) => x.egal === false && JEUX_CONCIERGERIE.includes(x.famille) === oui).length;
   const superieurs = amortissementsSuperieurs(j.balance);
   const plus = [...fin.codes, ...codesAff, ...codesPlat, ...[['amortissements-superieurs', superieurs.length], ['tva-inattendue', tvaInattendue(j.ecritures, cfgTaxe.tva)], ['gerants-solde-inattendu', inattendus(false)], ['conciergerie-solde-inattendu', inattendus(true)], ['plateformes-solde-different', soldesDifferents(restes)]].filter(([, n]) => n).map(([code, nombre]) => ({ code, nombre })), ...(ouv.code ? [{ code: ouv.code }] : []), ...(fec || fecFaux ? [] : [{ code: 'fec-absent' }])];

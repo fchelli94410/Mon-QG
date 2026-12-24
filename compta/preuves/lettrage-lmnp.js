@@ -1,29 +1,31 @@
-// Lots A77lg et A77lk (24/12/2026, étape 77) : lettrage provisoire des comptes 467 des plateformes (Airbnb, Abritel ; Booking, par facture du mois).
-// Règles : config/decisions-compta.json › lmnp-lettrage-plateformes et lmnp-lettrage-booking. Fonction pure, montants en centimes.
+// Lots A77lg, A77lk et A77lc (24/12/2026, étape 77) : lettrage provisoire des comptes 467 des plateformes (Airbnb, Abritel ; Booking, par facture du mois) et de la conciergerie.
+// Règles : config/decisions-compta.json › lmnp-lettrage-plateformes, lmnp-lettrage-booking et lmnp-lettrage-conciergerie. Fonction pure, montants en centimes.
 //  - un groupe se forme par les documents (versement imprimé, crédit ou reçu qui le paie), jamais parce qu'une somme tombe juste ;
 //  - lettre posée si le paiement est établi (même preuve que les lignes du journal), si toutes les lignes sont au journal sur ce compte et si
 //    leur somme est nulle ; sinon la ligne reste sans lettre, avec sa raison ;
 //  - exercice en brouillon : lettre provisoire, sans date, refaite à chaque calcul ; rien n'est relu du calcul d'avant ;
-//  - rangé à côté du journal, par la source de chaque ligne : aucune écriture, aucun solde, aucun statut ne change ;
-//  - Booking : un séjour compris dans une facture et écrit aussi à part = pas de lettre ; gérants, conciergerie : pas encore lettrés, dit.
-// Cas : docs/lancements/LOT-A77lg.json et LOT-A77lk.json.
+//  - rangé à côté du journal, par la source de chaque ligne : aucune écriture, aucun solde ne change ; statut de la ligne de banque : lettrage-statut.js ;
+//  - Booking : un séjour compris dans une facture et écrit aussi à part = pas de lettre ; gérants : pas encore lettrés, dit ;
+//  - conciergerie : une facture reliée et la ligne de banque qui la règle, lien rendu par journal-conciergerie.js, jamais refait ici.
+// Cas : docs/lancements/LOT-A77lg.json, LOT-A77lk.json et LOT-A77lc.json.
 import { createRequire } from 'node:module';
 import { VERSION_ABRITEL } from '../faits/abritel.js';
 import { VERSION_AIRBNB } from '../faits/airbnb.js';
 import { versionsMemesMontants } from '../faits/factures.js';
+import { JEUX_CONCIERGERIE } from './journal-conciergerie.js';
 import { DEVISE, motifDe } from './journal-plateformes.js';
 import { BANQUE_INCOMPLETE } from './somme-due-plateformes.js';
 import { groupesAbritel, groupesBooking } from './versements-abritel-booking.js';
 import { groupesAirbnb } from './versements-airbnb.js';
 
-export const VERSION_LETTRAGE = 'lettrage-lmnp-2';
+export const VERSION_LETTRAGE = 'lettrage-lmnp-3';
 const req = createRequire(import.meta.url);
 /** jeux de factures Booking (réglage de la taxe de séjour) */
 const BOOKING = /** @type {string[]} */ (req('../../config/taxe-tva.json').taxeSejour.plateformes.booking.jeux);
 const LETTRABLES = /** @type {Record<string, () => string[]>} */ ({ airbnb: () => [VERSION_AIRBNB], abritel: () => [VERSION_ABRITEL], ...Object.fromEntries(BOOKING.map((id) => [id, () => versionsMemesMontants('booking')])) });
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 const NOTE = 'exercice en brouillon : lettres refaites à chaque calcul, sans date ; lettre définitive et date posées à la validation';
-const PAS_ENCORE = 'pas encore lettré', SANS_VERSEMENT = 'aucun versement imprimé en face';
+const PAS_ENCORE = 'pas encore lettré', SANS_VERSEMENT = 'aucun versement imprimé en face', SANS_FACTURE = 'facture à prouver, ou paiement sans facture écrite', BANQUE_NON = 'banque de l\'exercice incomplète ou non contrôlée';
 
 /** lettre de rang i : AA à ZZ, puis AAA… @param {number} i */
 export function lettreDe(i) {
@@ -34,14 +36,27 @@ export function lettreDe(i) {
   return mot;
 }
 
+/** la banque de l'exercice permet-elle de dire qu'un paiement est le seul ? @param {any} e */
+const banqueSure = (e) => Array.isArray(e.journal.raisons) && Array.isArray(e.classement) && Array.isArray(e.banque) && !e.journal.raisons.some((/** @type {any} */ r) => BANQUE_INCOMPLETE.includes(r.code));
+
+/** factures réglées de la conciergerie : un groupe par facture @param {string} id @param {any} e @returns {{ raison: string | null, groupes: any[] }} */
+function groupesConciergerie(id, e) {
+  const f = (Array.isArray(e.conciergerie) ? e.conciergerie : []).find((/** @type {any} */ x) => x && x.famille === id), non = (/** @type {string} */ raison) => ({ raison, groupes: [] });
+  if (!f || !Array.isArray(f.reglees)) return non('factures de la conciergerie non lues');
+  if (['absente', 'refusee'].includes(f.etat)) return non(f.raisons.join(' ; '));
+  if (!banqueSure(e)) return non(BANQUE_NON);
+  return { raison: null, groupes: f.reglees.map((/** @type {any} */ x) => ({ date: x.date, lignes: [x.source], credits: [x.ligne], recus: [], raison: null })) };
+}
+
 /** groupes d'une plateforme, ou pourquoi il n'y en a pas @param {string} id @param {any} e @returns {{ raison: string | null, groupes: any[] }} */
 function groupesDe(id, e) {
   const non = (/** @type {string} */ raison) => ({ raison, groupes: [] }), jeu = (e.jeux || {})[id];
+  if (JEUX_CONCIERGERIE.includes(id)) return groupesConciergerie(id, e);
   if (!Object.hasOwn(LETTRABLES, id)) return non(PAS_ENCORE);
   if (!jeu) return non('aucun document lu');
   if (!jeu.valeur || !Array.isArray(jeu.valeur.lignes) || !Array.isArray(jeu.valeur.a_prouver)) return non('export illisible');
   if (!LETTRABLES[id]().includes(jeu.valeur.version_code)) return non('export lu par une autre version du lecteur');
-  if (!Array.isArray(e.journal.raisons) || !Array.isArray(e.classement) || !Array.isArray(e.banque) || e.journal.raisons.some((/** @type {any} */ r) => BANQUE_INCOMPLETE.includes(r.code))) return non('banque de l\'exercice incomplète ou non contrôlée');
+  if (!banqueSure(e)) return non(BANQUE_NON);
   const commun = { an: e.an, jeu, classement: e.classement, banque: e.banque, motif: motifDe(id) };
   if (BOOKING.includes(id)) {
     if (!Array.isArray(e.versementsBooking)) return non('récapitulatifs de versements non lus');
@@ -63,7 +78,7 @@ function duCompte(compte, familles, e) {
   const prets = [], proprietaires = new Map();
   for (const g of toutes.flatMap((t) => t.groupes)) {
     const manque = /** @type {string[]} */ ([]), trouver = (/** @type {string[]} */ cles, /** @type {string} */ quoi) => { const l = cles.filter((k) => parSource.has(k)); if (l.length !== 1) manque.push(l.length ? 'ligne du versement écrite deux fois' : quoi); return l; };
-    const loyers = g.lignes.flatMap((/** @type {string} */ c) => trouver([`plateforme|${an}|${c}`, `autre-profil|${an}|${c}`], 'ligne du versement absente du journal sur ce compte'));
+    const loyers = g.lignes.flatMap((/** @type {string} */ c) => trouver([`plateforme|${an}|${c}`, `autre-profil|${an}|${c}`, `conciergerie|${an}|${c}`], 'ligne du versement absente du journal sur ce compte'));
     const paiements = [...g.credits.flatMap((/** @type {string} */ c) => trouver([c.replace(/#\d+$/, '')], 'paiement absent du journal sur ce compte')), ...g.recus.flatMap((/** @type {string} */ r) => trouver([`plateforme-paypal|${an}|${r}`], 'paiement absent du journal sur ce compte'))];
     const sources = [...loyers, ...paiements], siennes = sources.flatMap((s) => parSource.get(s));
     // séjour déjà compris dans la facture du mois, écrit aussi à part : l'un des deux est de trop
@@ -83,7 +98,7 @@ function duCompte(compte, familles, e) {
   /** @type {Map<string, { raison: string, lignes: number, montant: number }>} */ const restes = new Map();
   for (const l of /** @type {any[]} */ (lignes)) {
     if (lettrees.has(l.source)) continue;
-    const raison = l.ouverture ? 'à-nouveau : pas relié à un versement de l\'exercice' : raisons.get(l.source) || general || SANS_VERSEMENT, r = restes.get(raison) || { raison, lignes: 0, montant: 0 };
+    const raison = l.ouverture ? 'à-nouveau : pas relié à un versement de l\'exercice' : raisons.get(l.source) || general || (familles.some((id) => JEUX_CONCIERGERIE.includes(id)) ? SANS_FACTURE : SANS_VERSEMENT), r = restes.get(raison) || { raison, lignes: 0, montant: 0 };
     r.lignes += 1; r.montant += l.montant; restes.set(raison, r);
   }
   const sans = [...restes.values()].sort((a, b) => parTexte(a.raison, b.raison)), montant = sans.reduce((t, x) => t + x.montant, 0), solde = journal.balance[compte] ? journal.balance[compte].solde : 0;
@@ -93,8 +108,8 @@ function duCompte(compte, familles, e) {
 
 /**
  * Groupes lettrés de chaque compte d'intermédiaire mouvementé, et ses lignes sans lettre ; jamais une exception.
- * @param {{ an: number, journal: any, comptes: Record<string, string> | null | undefined, jeux: Record<string, { cle: string, valeur: any } | null>, airbnbPrincipal: [string, any][] | null, airbnbAutres: [string, any][][] | null, paypal: any, versementsBooking?: any[] | null, classement: any[], banque: any[] }} e
- *   journal : résultat de journalLmnp ; comptes : famille → compte 467 ; les autres champs : mêmes entrées que journal-plateformes.js › ecrituresPlateformes
+ * @param {{ an: number, journal: any, comptes: Record<string, string> | null | undefined, jeux: Record<string, { cle: string, valeur: any } | null>, airbnbPrincipal: [string, any][] | null, airbnbAutres: [string, any][][] | null, paypal: any, versementsBooking?: any[] | null, conciergerie?: any[] | null, classement: any[], banque: any[] }} e
+ *   journal : résultat de journalLmnp ; comptes : famille → compte 467 ; les autres champs : mêmes entrées que journal-plateformes.js › ecrituresPlateformes ; conciergerie : familles rendues par ecrituresConciergerie
  * @returns {{ version: string, statut: 'provisoire', note: string, erreur?: string, comptes: any[] }}
  */
 export function lettrageLmnp(e) {

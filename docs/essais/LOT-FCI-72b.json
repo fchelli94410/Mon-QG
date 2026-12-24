@@ -1,0 +1,57 @@
+{
+ "lot": "FCI-72b",
+ "code": "4f55ce3d0f9704b83257404365abd5190d1314a5",
+ "cas": [
+  {
+   "cas": "Client Z : trois documents du n° C (deux à date ambiguë de TTC différents, une version datée) ; encaissement de Z sans n° égal au TTC d'une version ambiguë.",
+   "conforme": true,
+   "resultat": "Essai sur les vraies données (script hors dépôt, valeurs en base seulement) : la version datée porte la raison distincte aux deux endroits ; plus listée en créance (restes dus 5 → 4) ; l'encaissement sans n° reste à prouver ; aucune date choisie. Tests 72b-1, 72b-2."
+  },
+  {
+   "cas": "Client X : encaissements sans n° égaux au TTC de factures de X de l'exercice ; X a un solde 411 d'ouverture non nul.",
+   "conforme": true,
+   "resultat": "Aucun lien ajouté (étape C retirée) ; essai réel : les encaissements sans n° restent « à prouver » avec la raison d'avant."
+  },
+  {
+   "cas": "Version datée d'un n° dont l'autre version est d'une autre année (année seule lue).",
+   "conforme": true,
+   "resultat": "ventesDuJeu ajoute à l'ensemble une version sans date même sortie ensuite pour une autre année ; test ventes-portee-1."
+  },
+  {
+   "cas": "N° en double à deux versions datées (lot 72a).",
+   "conforme": true,
+   "resultat": "Inchangé : tests 72a-1 à 72a-10 verts ; RAISONS_VERSION inchangé ; essai réel : liens du lot 72a inchangés."
+  },
+  {
+   "cas": "N° sans autre version.",
+   "conforme": true,
+   "resultat": "Inchangé : test 72b-1 (aProuver null) et 72b-2 (créance comme avant)."
+  },
+  {
+   "cas": "Autres entités qui ont des factures émises (ventesControlees commun).",
+   "conforme": true,
+   "resultat": "Seule la règle d'un n° à version sans date change ; tests des factures émises et ventes voisins verts."
+  },
+  {
+   "cas": "Deux versions à date ambiguë du même n° (chacune « l'autre » de l'autre).",
+   "conforme": true,
+   "resultat": "Test 72b-3 : la version sans date garde sa raison du lecteur, la raison distincte ne se pose que sur une version datée."
+  },
+  {
+   "cas": "N° mal lu sur un scan sans date, égal au n° d'une vraie facture datée.",
+   "conforme": true,
+   "resultat": "Même règle : la facture datée est bloquée, jamais une date choisie (test 72b-3)."
+  },
+  {
+   "cas": "Version sans date dans une autre entrée « facture-emise » de la même entité.",
+   "conforme": true,
+   "resultat": "Ensemble des n° sans date calculé sur toutes les entrées avant de marquer (ventesDuJeu et ventesControlees) ; pas de test dédié (une seule entrée en config)."
+  },
+  {
+   "cas": "Dépôt public : aucune valeur réelle.",
+   "conforme": true,
+   "resultat": "Aucune valeur réelle dans le code, les tests, la fiche et les essais (relecture)."
+  }
+ ],
+ "tests": "node --test tests/fci-72b-sans-date.test.js tests/fci-b3-78a3a.test.js tests/fci-72a-version-payee.test.js : 26/26"
+}

@@ -1,0 +1,113 @@
+{
+ "lot": "A77ls",
+ "demande": [
+  "Un morceau libre et utile : les 947 lignes LMNP 2025 « à prouver ». […] papier ET paiement déjà en base mais pas reliés par le programme. Ce dernier groupe est le plus rentable : classe-le par montant, avec les cas réels, et prends le premier lot si ses fichiers sont libres."
+ ],
+ "existant": "compta/preuves/lettrage-lmnp.js (A77lg) relie déjà chaque virement d'Airbnb et d'Abritel à son versement imprimé, par les documents, et range les groupes à côté du journal. Les jambes 467 des séjours sont « reliée ». Mais compta/preuves/journal-lmnp.js › contrepartie donne à toute ligne de banque d'un intermédiaire la raison fixe « relevé de l'intermédiaire à lettrer », sans lire ce résultat : 55 lignes de 2025 (Airbnb 48 sur 52, Abritel 7 sur 8) restent « à prouver » à tort (tri : refaire-zero/lignes-a-prouver-lmnp-2025.md). api/_compta_journal_lmnp.js calcule déjà le journal deux fois (immobilisations, lot A77-b11).",
+ "preuve_de_fin": "Essais écrits avant le code et vus en échec. Copie de la vraie base : aucun montant, compte, date, solde ni nombre d'écritures ne change ; seules changent, de « à prouver » à « reliée », des jambes 467 de lignes de banque présentes dans un groupe lettré ; groupes du lettrage identiques avant et après ; 55 jambes levées pour Airbnb et Abritel, Booking : même calcul, nombre lu au premier calcul en ligne avec lettrage-lmnp-2, jamais supposé (aucun groupe Booking n'est encore en base) ; totaux et statuts des cases, écarts au FEC du cabinet et montants par compte identiques ; seuls baissent les compteurs « à prouver » (journal, comptes 467, lignes-a-prouver) et change l'empreinte.",
+ "cas_reels": [
+  {
+   "cas": "Virement Airbnb relié à un versement d'un seul séjour, ligne du séjour « reliée »",
+   "attendu": "jambe 467 du virement « reliée », sans raison",
+   "piege": false
+  },
+  {
+   "cas": "Virement Airbnb ou Abritel qui paie plusieurs séjours, toutes les lignes « reliée »",
+   "attendu": "jambe « reliée »",
+   "piege": false
+  },
+  {
+   "cas": "Deux versements du même montant et deux virements, un seul groupe",
+   "attendu": "les deux jambes « reliée » : le groupe entier est prouvé, l'appariement un à un ne l'est pas et n'est pas dit",
+   "piege": true
+  },
+  {
+   "cas": "Groupe lettré dont une ligne de séjour ou de reçu reste « à prouver » (séjour annulé payé, dates contradictoires)",
+   "attendu": "jambe du virement inchangée, « à prouver », même raison",
+   "piege": true
+  },
+  {
+   "cas": "Crédits d'un centime sans versement, virement sans versement imprimé, débit repris par la plateforme",
+   "attendu": "hors groupe : inchangés",
+   "piege": true
+  },
+  {
+   "cas": "Booking : versement relié à la facture du mois, ligne de la facture « reliée »",
+   "attendu": "jambe du virement « reliée »",
+   "piege": false
+  },
+  {
+   "cas": "Booking : facture du mois encore « à prouver »",
+   "attendu": "jambe du virement inchangée, « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Gérants, conciergerie : comptes pas encore lettrés",
+   "attendu": "inchangés",
+   "piege": true
+  },
+  {
+   "cas": "Versement reçu sur PayPal puis viré : lignes PayPal du groupe",
+   "attendu": "aucun statut autre que celui d'une ligne de banque ne change",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque découpée en plusieurs parts, dont une classée intermédiaire",
+   "attendu": "inchangée : le lettrage porte sur la ligne entière",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque classée autrement (privé, prêt, pièce) mais citée par erreur dans un groupe",
+   "attendu": "inchangée : seule la raison « à lettrer » est levée",
+   "piege": true
+  },
+  {
+   "cas": "Crédit d'une plateforme devenu « reliée », du même montant qu'une échéance de prêt débitée",
+   "attendu": "le doute « échéance peut-être rendue » reste écrit : ce crédit reste dans la liste lue par le partage des prêts, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "À-nouveau du compte 467 non soldé",
+   "attendu": "sans lettre, inchangé ; le solde du compte reste celui d'avant",
+   "piege": true
+  },
+  {
+   "cas": "Le lettrage est calculé sur le premier journal, le journal rendu est le second",
+   "attendu": "groupes du lettrage rangé identiques à ceux qui ont levé les raisons ; une source levée absente des groupes finals = raison remise partout, aucun statut levé",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Lettrage en erreur, sans comptes ou sans groupes lisibles : aucune raison levée, journal comme aujourd'hui.",
+  "service_sature": "Aucune lecture nouvelle : mêmes jeux, mêmes relectures avant écriture qu'aujourd'hui.",
+  "donnee_absente": "Export de plateforme absent ou banque incomplète : le lettrage ne rend aucun groupe, rien n'est levé."
+ },
+ "methode": "1) compta/preuves/lettrage-statut.js, fonction pure : virementsLettres(lettrage, journal) = sources des lignes de banque (origine banque) des groupes dont toutes les lignes autres que de banque, sur ce compte 467, ont un statut prouvé ou « reliée » ; un groupe sans aucune ligne autre que de banque ne lève rien. 2) journalLmnp reçoit « lettres » (ensemble de sources, facultatif) ; ligne de banque entière, classée intermédiaire, dont la source y est : statut « reliée », raison nulle ; une part de carte ou une décision de l'utilisateur ne passe jamais par là ; un crédit ainsi relié reste dans creditsAProuver (prêts). La version de lettrage-statut.js entre dans VERSIONS. 3) api/_compta_journal_lmnp.js : lettrage calculé sur le premier journal (j0), ensemble passé au second ; ensemble recalculé sur le journal final et comparé ; différence = second journal refait sans ensemble. 4) règles lmnp-lettrage-plateformes et lmnp-lettrage-booking : la dernière phrase devient « Le lettrage ne change aucune écriture ni aucun solde ; les lignes de banque d'un groupe lettré, dont toutes les lignes autres que de banque sont déjà reliées ou prouvées, cessent d'être à prouver et deviennent reliées : le document et le paiement sont rapprochés » (aussi dans tests/regles-choix.json et l'en-tête de lettrage-lmnp.js), règle relue avant la mise en ligne. « Reliée » veut dire document et paiement rapprochés, jamais « prouvé » pour le loyer. Versions : journal-lmnp et branchement, valeurs suivantes au moment de la réunion.",
+ "avis_avant_code": {
+  "relecteur": "agent aa0117b2abfc850fc (relecteur neuf, expert-comptable et développeur, après un premier avis « non » de l'agent adb1d0fc7c2501838, corrigé point par point)",
+  "verdict": "pro",
+  "avis": "Les six points du premier refus sont corrigés ; pas de boucle, le lettrage ne lit aucun statut ; règle juste : « reliée » veut dire document et paiement rapprochés, le loyer garde ses raisons. Repris ici : les lignes de banque du même groupe ne se bloquent pas entre elles ; ensemble comparé sur le journal final ; vérifier que le compteur des lignes prouvées de la comparaison et des cases ne bouge pas à tort."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "A77lg en ligne, groupes lus en base au calcul de 8 h 28 du 24/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "ordre du coordinateur du 24/12 ; journal-lmnp.js et le branchement pris après PP4, A77lk et A26j-11"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "journal, lettrage et classement lus en base le 24/12, copie hors du dépôt"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot puis nouveau calcul ; aucune donnée source modifiée"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "ligne levée à tort : cas pièges de la fiche ; doute sur un prêt perdu : crédit gardé dans la liste des prêts ; compteurs « prouvé » du FEC et des cases qui montent : mesurés avant et après sur la copie, et dits"
+  }
+ }
+}
