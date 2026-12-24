@@ -23,6 +23,7 @@ import { verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
 import { aNouveauxDuFec } from '../compta/faits/journal.js';
 import { BIENS_LMNP, QUOTE_PART_A_PROUVER, biensAQuotePart } from '../compta/preuves/config-lmnp.js';
 import { ecrituresFinAnnee, VERSION_FIN_ANNEE } from '../compta/preuves/journal-fin-annee.js';
+import { reglesAbonnements } from '../compta/preuves/abonnements.js';
 import { journalLmnp, VERSION_JOURNAL_LMNP } from '../compta/preuves/journal-lmnp.js';
 import { VERSION_JOURNAL_PRETS } from '../compta/preuves/journal-prets.js';
 import { lireDecisions } from '../compta/preuves/sans-justificatif.js';
@@ -43,7 +44,7 @@ const JOURNAL = req('../config/journal-entites.json').lmnp;
 const REGLES_CASES = req('../config/liasse_is.json').resultat;
 /** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */
 const JEUX_LUS_PLATEFORMES = [...JEUX_PLATEFORMES, 'nuits', 'paypal', 'taxe-tva'];
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-17';
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-19';
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
@@ -143,7 +144,7 @@ async function lireAutreProfil(faits, an, config) {
 }
 
 /** champs d'une pièce qui décident du compte, et eux seuls (leur empreinte est dans « sources ») */
-const pieceUtile = (/** @type {any} */ p) => Object.fromEntries(['cle', 'domaine', 'type', 'theme', 'bien', 'bien_du_dossier', 'vendeur', 'remarque', 'date', 'montant', 'montant_verifie', 'montant_ocr', 'devise', 'periode_du', 'periode_au', 'nom', 'empreinte_fichier'].map((k) => [k, p[k] ?? null]));
+const pieceUtile = (/** @type {any} */ p) => Object.fromEntries(['cle', 'domaine', 'type', 'theme', 'bien', 'bien_du_dossier', 'vendeur', 'remarque', 'date', 'montant', 'montant_verifie', 'montant_ocr', 'devise', 'periode_du', 'periode_au', 'nom', 'empreinte_fichier', 'numero'].map((k) => [k, p[k] ?? null]));
 
 /** écritures de fin d'année de la liasse rangée, seulement si elle est à jour ; sinon od = null (jamais une liste vide) */
 function finAnnee(/** @type {{ l: any, fr: { ok: boolean, raison?: string } }} */ { l, fr }, /** @type {number} */ an, /** @type {string[]} */ biensQuotePart, /** @type {any} */ calcul, /** @type {any} */ dePieces) {
@@ -197,6 +198,8 @@ async function ranger(an, d) {
     : jeu.version_code !== VERSION_JEU_CLASSEMENT || jeu.config_sha !== empreinteConfig(cfgClassement) || (jeu.verdicts_sha ?? null) !== (verdicts.sha ?? null) ? 'classement-perime' : !rl ? 'releves-absents' : !rel ? 'releves-illisibles' : !lues.ok ? 'decisions-illisibles' : null;
   // pièces des lignes reliées (lot A77f) et des dettes de clôture (lot A77g), tous domaines : une clé présente deux fois doit se voir ; relues juste avant l'écriture
   const utiles = new Set((jeu && Array.isArray(jeu.lignes) ? jeu.lignes : []).filter((/** @type {any} */ x) => x && x.statut === 'piece-reliee' && Array.isArray(x.pieces)).flatMap((/** @type {any} */ x) => x.pieces.map(String)));
+  // factures des abonnements mensuels (lot A26j-6)
+  const abos = new Set(reglesAbonnements(cfg.abonnements)); if (jeu && Array.isArray(jeu.lignes) && verdicts.ok) for (const x of jeu.lignes) if (x && abos.has(String(x.regle))) for (const v of verdicts.parLigne.get(String(x.id)) || []) for (const c of Array.isArray(v.pieces) ? v.pieces : []) utiles.add(String(c));
   const dc = liasse.fr.ok && liasse.l && liasse.l.fin_lmnp ? liasse.l.fin_lmnp.dettes_cloture : null;
   for (const x of dc && Array.isArray(dc.dettes) ? dc.dettes : []) if (x && x.cle != null) utiles.add(String(x.cle));
   // vendeur des pièces reliées à un débit (lot A77h) : une facture de plateforme déjà en charge ; vendeur non lu = nom du fichier, sinon null

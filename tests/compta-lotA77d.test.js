@@ -289,6 +289,14 @@ test('A77f : même identifiant dans deux domaines, ou pièce d\'une autre socié
   const c = await avecPiece('fci'); await lancer(c, { biensConnus: BIENS_INV }); assert.match(jambe((await lu(c))[0]).raison, /autre entité/);
 });
 
+test('A26j-6 : facture d\'un abonnement de la liste (règle « classée », sans pièce au classement) lue en base et transmise ; règle hors liste inchangée', async () => {
+  const cfgc = { ...CFGC, regles: [...CFGC.regles, { id: 'box', sens: 'debit', categorie: { type: 'lmnp', compte: '626100', bien: 'b1' } }] }, prec = [...PREC, F('OD', '2', '2030-12-31', '213000', 50), F('OD', '2', '2030-12-31', '401000', -50)];
+  const lignes = [C(BANQUE[0], 'perso'), { ...C(BANQUE[1], 'charge'), regle: 'box', pcg: '626100' }, C(BANQUE[2], 'perso'), C(BANQUE[5], 'perso')], cfg = { ...CFG, abonnements: { ...JOURNAL.abonnements, regles: [{ regle: 'box', vendeur: ['zorglub'] }] } };
+  const b = await base({ prec, verdicts: RELIEE, cl: { config_sha: empreinteConfig(cfgc), lignes } }); await ranger1(b, 'lmnp', { ...PIECE, theme: 'internet', remarque: 'box', date: '2031-02-20', numero: 'Z1' });
+  const voir = async (c) => { const r = await lancer(b, { biensConnus: BIENS_INV, cfgClassement: cfgc, cfg: c }); assert.equal(r.ok, true); return jambe((await lu(b))[0]); };
+  const x = await voir(cfg); assert.deepEqual([x.compte, x.debit, x.statut], ['626100', 700, 'reliee']); const y = await voir({ ...cfg, abonnements: JOURNAL.abonnements }); assert.deepEqual([y.compte, y.debit, y.statut], ['626100', 700, 'a-prouver']); assert.match(y.raison, /^dette ou créance des à-nouveaux/);
+});
+
 test('A77f : pièce vide rangée en base = sautée, le journal n\'est jamais arrêté', async () => {
   const b = await avecPiece(); await b.depot.etatEcrire(`base-pieces:lmnp:${AN}:f1`, { fichier: 'f1', nom: 'f1.pdf', pieces: [null, 3, PIECE] }); const r = await lancer(b, { biensConnus: BIENS_INV }); assert.equal(r.ok, true); assert.equal(jambe((await lu(b))[0]).compte, '606300');
 });

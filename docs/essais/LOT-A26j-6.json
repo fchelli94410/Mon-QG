@@ -1,0 +1,146 @@
+{
+ "lot": "A26j-6",
+ "code": "664c8c77b61120d7cc1996051c4a1f640a232f83",
+ "cas": [
+  {
+   "cas": "Facture mensuelle d'internet datée de février à novembre, reliée seule à son prélèvement, même montant, bien loué en entier, dette d'ouverture d'un autre montant et d'un autre tiers",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies dates : 9 prélèvements reliés, sans raison. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Facture de janvier et facture de décembre",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies dates : janvier et décembre à prouver, raison dite. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Mois sans facture reliée (juillet)",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies dates : juillet garde ses deux raisons mot pour mot. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Facture au montant lu par OCR seulement",
+   "conforme": true,
+   "resultat": "Conforme en test : raisons d'avant mot pour mot. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Dette ou créance d'ouverture du même montant que le prélèvement, dans un sens ou dans l'autre",
+   "conforme": true,
+   "resultat": "Conforme en test, débit et crédit d'ouverture. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "À-nouveaux non fournis",
+   "conforme": true,
+   "resultat": "Conforme en test : « à-nouveaux non fournis » gardé. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Copropriété, diagnostic avant vente, électricité, assurance, plombier, honoraires du cabinet : même raison générale, règle hors de la liste",
+   "conforme": true,
+   "resultat": "Conforme en test : copropriété, et règle hors liste lue par la base (tests/compta-lotA77d.test.js). (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Loyers des bureaux et autres recettes qui n'ont que la raison générale",
+   "conforme": true,
+   "resultat": "Conforme en test : loyers inchangés. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Facture d'un autre exercice payée dans l'exercice, ou sans date",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Facture datée après le prélèvement, ou bien plus de quarante-cinq jours avant",
+   "conforme": true,
+   "resultat": "Conforme en test : bornes 0 et 45 jours acceptées, 46 jours et la veille refusés. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Deux pièces pour un prélèvement, pièce introuvable, en double, ou reliée à deux prélèvements",
+   "conforme": true,
+   "resultat": "Conforme en test : quatre situations. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Pièce qui n'est pas une facture (contrat, relevé), d'une autre entité, d'un autre bien que celui de la règle, d'une autre devise ou sans devise, montant non vérifié ou différent",
+   "conforme": true,
+   "resultat": "Conforme en test : treize pièces fausses, une raison chacune. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Pièce dont la nature notée n'est pas internet ou téléphone",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Remarque de lecture qui porte un doute ou une période d'un autre exercice ; période imprimée sur la pièce qui déborde de l'exercice",
+   "conforme": true,
+   "resultat": "Conforme en test : doute, autre année, trois périodes fausses. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Remarque qui parle d'achat, d'appareil, de frais de mise en service, de résiliation, d'avoir ou de remboursement",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Crédit du même montant dans les jours qui suivent le prélèvement (rejet, remboursement)",
+   "conforme": true,
+   "resultat": "Conforme en test : bornes 0 et 90 jours, avant et après sans effet. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Bien à part privée ou biens à quote-part non fournis",
+   "conforme": true,
+   "resultat": "Conforme en test : raisons d'avant mot pour mot. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Prélèvement en crédit (avoir de l'opérateur), ou part d'une ligne de carte",
+   "conforme": true,
+   "resultat": "Conforme en test pour le crédit ; et pour les parts d'une ligne partagée. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Règle en liste mais absente de la configuration du classement, liste absente ou mal formée",
+   "conforme": true,
+   "resultat": "Conforme en test : neuf listes absentes ou mal formées, rien de relié, aucune exception. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Même entrée dans un autre ordre ; nouvelle année",
+   "conforme": true,
+   "resultat": "Conforme en test : ordre inversé, même journal ; aucune année ni montant dans le code. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Montant du compte 626, solde de banque, nombre d'écritures, résultat",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies dates : total du compte et nombre d'écritures inchangés. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Facture internet ou téléphone du même montant, d'un vendeur autre que l'opérateur de la règle, ou sans vendeur",
+   "conforme": true,
+   "resultat": "Conforme en test : autre vendeur, absent, ou nom qui commence pareil. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Même facture rangée sous deux clés (même vendeur, même numéro ou, sans numéro, même date et même montant), reliée à deux prélèvements ; ou deux factures datées du même mois",
+   "conforme": true,
+   "resultat": "Conforme en test : même mois ou même numéro ; limite écrite dans le code : une seconde facture reliée à aucun prélèvement n'est pas vue. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Remarque « solde antérieur », « impayé », « report » ou « pénalité »",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Période non imprimée sur une facture de février à novembre",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies dates. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Crédit après le 31/12",
+   "conforme": true,
+   "resultat": "Limite écrite dans le code ; délai lu dans la configuration. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Facture déjà reprise dans une écriture de fin d'année (dette de clôture) : charge du même montant reçue",
+   "conforme": true,
+   "resultat": "Conforme en test : charge du même montant déjà reçue. (tests/compta-lotA26j6.test.js)"
+  },
+  {
+   "cas": "Dette ou créance d'ouverture du même opérateur, d'un autre montant",
+   "conforme": true,
+   "resultat": "Conforme en test : nom lu dans l'auxiliaire ou le libellé. (tests/compta-lotA26j6.test.js)"
+  }
+ ]
+}

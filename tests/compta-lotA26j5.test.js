@@ -79,6 +79,7 @@ test('ménage et débours : prouvé seulement au forfait par passage (plusieurs 
 });
 
 test('somme, totaux ou taux qui ne tombent pas juste : facture entière à prouver', () => {
+  const reduit = [COM, MEN, LIN, l('Livraison de consommables', 5000, 10)]; assert.equal(faire({ t: ancienne(reduit), ttc: ttcDe(reduit) }).od.statut, 'reliee'); // inventé
   douteuse({ t: ancienne(SERVICES, { total: T + 1 }), ttc: T + 1 }, /somme des lignes/); douteuse({ ttc: T + 5 }, /total imprimé/); // inventé
   douteuse({ t: `${ancienne()}\n Total TTC   1,00 €` }, /total imprimé/); // inventé
   douteuse({ t: ancienne(SERVICES, { tva: 7 }) }, /récapitulatif/); // inventé
