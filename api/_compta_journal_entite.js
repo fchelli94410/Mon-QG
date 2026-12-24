@@ -13,6 +13,7 @@ import { annuelsControles, ventesDuJeu } from './_compta_faits_documents.js';
 import { depotSupabase } from './_pieces.js';
 import { lireOuverture, REGLAGES } from '../compta/preuves/ouverture-lue.js';
 import { aJuger, jourDuPassage } from '../compta/preuves/annee-en-cours.js';
+import { etatGel, remettreValide, jugerReecriture } from '../compta/preuves/journal-fige.js';
 
 const req = createRequire(import.meta.url);
 /** @type {{ pieces?: Record<string, { racine: string }> }} */
@@ -41,12 +42,15 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const cfg = journalDe(E);
   if (!cfg) return { ok: false, erreur: 'entité sans configuration du journal' };
   const t0 = Date.now();
+  const faits = d.faits || creerFaits(stockageQgEtat());
+  // lot journal-fige-1 (e2) : un journal validé est figé ; fiche lue dès le début, avant l'ouverture et le calcul (jamais en provisoire)
+  const gel = d.provisoire ? null : await gelEntite(faits, E, an, d.maintenant || new Date());
+  if (gel && gel.reponse) return { ...gel.reponse, ms: Date.now() - t0 };
   // lot ouverture-societes-1 : dès la première année réglée, l'ouverture rangée en base est la seule source des à-nouveaux ; un doute = rien n'est rangé
   const lue = await lireOuverture({ an, entite: E, lire: d.lireCle || ((c) => depotSupabase().etatLire(c)), reglages: d.premiereAnnee === undefined ? REGLAGES : { ...REGLAGES, premiereAnnee: d.premiereAnnee } });
   if (lue.erreur) return { ok: false, ...(d.provisoire ? { code: lue.erreur } : {}), erreur: `ouverture : ${lue.erreur}` };
   const ouverture = lue.source === 'cle' ? lue : null;
   if (d.provisoire && !ouverture) return { ok: false, code: 'avant-premiere-annee', erreur: 'journal provisoire : ouverture prise au FEC avant la première année réglée' };
-  const faits = d.faits || creerFaits(stockageQgEtat());
   const base = d.base || rest;
   const e = E.toLowerCase();
   const [cl, rl, fe, gl, dat, fac, not, sci, inv, jur] = await Promise.all([faits.jeuActif(`classement-${e}`, an), faits.jeuActif(`releves-${e}`, an), faits.jeuActif(`fec-${e}`, an - 1), faits.jeuActif(`gl-${e}`, an), faits.jeuActif(`dat-${e}`, an), faits.jeuActif(`fac-${e}`, an), faits.jeuActif(`not-${e}`, an), faits.jeuActif(`sci-${e}`, an), faits.jeuActif(`inventaire-${e}`, an), faits.jeuActif(`jur-${e}`, an)]); // lot C2-AFF : + jur
@@ -83,21 +87,64 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   };
   const mot = d.provisoire ? `journal-provisoire-${e}` : `journal-${e}`; // provisoire : jeu à part, aucun lecteur du journal ne le trouve
   const jeu = /** @type {[string, any]} */ ([cleJeu(mot, an, contenu), contenu]);
+  if (d.provisoire) {
+    const actif = await faits.jeuActif(mot, an);
+    const deja = !!actif && actif.cle === jeu[0];
+    const ecrites = deja ? 0 : (await faits.ajouter([jeu, [cleFin(mot, an, d.maintenant || new Date()), { jeu: jeu[0], version_code: VERSION_JOURNAL, ecritures: j.ecritures.length }]])).ecrites;
+    return { deja, ecrites, ...reponseProvisoire(j, cfg, !!(cl && cl.valeur)), ms: Date.now() - t0 };
+  }
+  // lot journal-fige-1 : fiche relue juste avant l'écriture (une validation a pu arriver pendant le calcul)
+  const gel2 = await gelEntite(faits, E, an, d.maintenant || new Date(), jeu, cfg);
+  if (gel2 && gel2.reponse) return { ...gel2.reponse, ms: Date.now() - t0 };
   const actif = await faits.jeuActif(mot, an);
   const deja = !!actif && actif.cle === jeu[0];
   const ecrites = deja ? 0 : (await faits.ajouter([jeu, [cleFin(mot, an, d.maintenant || new Date()), { jeu: jeu[0], version_code: VERSION_JOURNAL, ecritures: j.ecritures.length }]])).ecrites;
-  if (d.provisoire) return { deja, ecrites, ...reponseProvisoire(j, cfg, !!(cl && cl.valeur)), ms: Date.now() - t0 };
+  // relue après l'écriture : une fiche apparue entre-temps sur un autre jeu remet le jeu validé actif
+  const gel3 = await gelEntite(faits, E, an, d.maintenant || new Date(), jeu, cfg, true);
+  if (gel3 && gel3.reponse) return { ...gel3.reponse, ms: Date.now() - t0 };
+  return { ...reponseJournal(contenu, cfg), deja, ecrites, ms: Date.now() - t0 };
+}
+
+/**
+ * Réponse du robot pour un journal rangé (comptes seulement, aucun montant ni nom), tirée du contenu du jeu.
+ * @param {any} k contenu du jeu « journal-<e> » @param {any} cfg
+ */
+export function reponseJournal(k, cfg) {
+  const j = k, c = k.comparaison;
   return {
-    ok: true, deja, ecritures: j.ecritures.length, lignesBanque: j.controles.lignes_banque.ecritures, lignesAttendues: j.controles.lignes_banque.attendu,
-    equilibre: j.controles.equilibre, soldes: j.controles.soldes_banque.length, soldesEgaux: j.controles.soldes_banque.filter((s) => s.egal).length,
+    ok: true, ecritures: j.ecritures.length, lignesBanque: j.controles.lignes_banque.ecritures, lignesAttendues: j.controles.lignes_banque.attendu,
+    equilibre: j.controles.equilibre, soldes: j.controles.soldes_banque.length, soldesEgaux: j.controles.soldes_banque.filter((/** @type {any} */ s) => s.egal).length,
     ...(j.controles.ventes ? { ventes: j.controles.ventes } : {}),
     ...(j.controles.arretes ? { arretes: { total: j.controles.arretes.total, controles: j.controles.arretes.controles, egaux: j.controles.arretes.egaux, nonControles: j.controles.arretes.non_controles.length } } : {}),
     refusees: j.controles.refusees.length, aProuver: j.controles.a_prouver.length, comptes: c.lignes.length, egaux: c.egaux, ecarts: c.ecarts, sansCause: c.sansCause,
     // chaque compte de banque suivi a son solde prouvé (aucun relevé = contrôle vide, jamais vert)
     // lot FCI-B3-78a-1a : mode « a-comparer » (entité dont l'action 33 n'est pas faite) : écarts sans cause et virement interne non soldé
     // (ses jambes sont « à prouver ») comptés mais non bloquants ; le reste des contrôles reste bloquant
-    controlesOk: controlesOk(j.controles, c, cfg), ecrites, ms: Date.now() - t0
+    controlesOk: controlesOk(j.controles, c, cfg)
   };
+}
+
+/**
+ * Lot journal-fige-1 : gel d'un journal validé. Sans fiche : null (rangement inchangé). Fiche illisible, jeu validé absent ou modifié :
+ * réponse en erreur, rien d'écrit. Jeu actif autre que le validé : remis actif (ajout seul), réponse en erreur. Avec un nouveau calcul :
+ * même jeu ou mêmes écritures = rien d'écrit, accepté ; sinon réécriture refusée (ok, contrôles faux, nombres du journal validé).
+ * @param {any} faits @param {string} E @param {number} an @param {Date} maintenant @param {[string, any]} [jeu] nouveau calcul
+ * @param {any} [cfg] @param {boolean} [apres] relecture après l'écriture
+ * @returns {Promise<{ reponse: any } | null>}
+ */
+async function gelEntite(faits, E, an, maintenant, jeu, cfg, apres = false) {
+  const g = await etatGel(faits, E, an);
+  if (g.etat === 'absente') return null;
+  if (g.etat === 'erreur') return { reponse: { ok: false, fige: true, erreur: g.erreur } };
+  if (!jeu || apres) {
+    if (apres && g.fiche.cle === jeu[0]) return null;
+    if (await remettreValide(faits, E, an, g, maintenant)) return { reponse: { ok: false, fige: true, erreur: 'journal validé remis en place' } };
+    return null;
+  }
+  if (await remettreValide(faits, E, an, g, maintenant)) return { reponse: { ok: false, fige: true, erreur: 'journal validé remis en place' } };
+  const r = jugerReecriture(an, g, jeu[0], jeu[1]);
+  if (!r.refuse) return { reponse: { ...reponseJournal(r.identique ? g.valide : jeu[1], cfg), deja: true, fige: true, ecrites: 0 } };
+  return { reponse: { ...reponseJournal(g.valide, cfg), controlesOk: false, deja: false, fige: true, refuse: true, reecriture: r.nombres, ecrites: 0 } };
 }
 
 /** l'unique écriture d'à-nouveaux est l'ouverture lue, ligne par ligne @param {any} j @param {any[]} lignes */
