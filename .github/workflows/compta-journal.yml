@@ -4,7 +4,7 @@
 # jugés justes qui manquent (ajout seul). Journal public : aucun montant, aucun libellé (dépôt public).
 name: Journal de banque (compta)
 # 22/12 (C9) : la cible est dans le nom du passage ; surveillance.yml ne ferme que l'alerte de la même cible (tests/alerte-par-cible.test.js)
-run-name: ${{ github.workflow }}${{ inputs.entite && inputs.entite != 'LMNP' && format(' · {0}', inputs.entite) || '' }}${{ inputs.an && format(' · {0}', inputs.an) || '' }}${{ inputs.charger == 'oui' && ' · charge' || '' }}${{ inputs.date && ' · essai' || '' }}
+run-name: ${{ github.workflow }}${{ inputs.entite && inputs.entite != 'LMNP' && format(' · {0}', inputs.entite) || '' }}${{ inputs.an && format(' · {0}', inputs.an) || '' }}${{ inputs.charger == 'oui' && ' · charge' || '' }}${{ inputs.date && ' · essai' || '' }}${{ inputs.depuis_la_base == 'oui' && ' · depuis la base' || '' }}
 on:
   schedule:
     - cron: '40 5 * * *' # chaque nuit : juge rejouable de l'année écrite dans config/annees-jugees.json (lecture seule)
@@ -26,6 +26,11 @@ on:
       entite:
         description: 'entité des comptes suivis (config/comptes-suivis.json › entites ; vide = celle des appartements) ; toute autre saisie arrête le robot, sans alerte'
         required: false
+      depuis_la_base:
+        description: 'appli de secours, sans OneDrive : une société recalculée depuis la base (aucun relevé ni papier relu). Une société à la fois, la suivante quand la première est finie'
+        type: choice
+        options: ['non', 'oui']
+        default: 'non'
 permissions:
   contents: read
   id-token: write
@@ -50,8 +55,19 @@ jobs:
           DATE: ${{ inputs.date }}
           ENTITE: ${{ inputs.entite }}
         run: node compta/preuves/annees.mjs --an="$AN" --date="$DATE" --entite="$ENTITE" >> "$GITHUB_OUTPUT"
-      - run: sudo apt-get install -y -qq poppler-utils tesseract-ocr tesseract-ocr-fra catdoc >/dev/null && pdftotext -v 2>&1 | head -1 && tesseract --version | head -1 && command -v catdoc # lot FCI-30 : OCR des relevés scannés ; lot FCI-31c-2a : catdoc (notes de frais .doc)
+      - if: inputs.depuis_la_base != 'oui'
+        run: sudo apt-get install -y -qq poppler-utils tesseract-ocr tesseract-ocr-fra catdoc >/dev/null && pdftotext -v 2>&1 | head -1 && tesseract --version | head -1 && command -v catdoc # lot FCI-30 : OCR des relevés scannés ; lot FCI-31c-2a : catdoc (notes de frais .doc)
+      - name: Recalculer la société depuis la base
+        if: inputs.depuis_la_base == 'oui'
+        env:
+          MONQG_URL: https://mon-qg-secours.onrender.com # appli de secours, pour cette seule étape
+          AN: ${{ steps.annee.outputs.an }}
+          ENTITE: ${{ inputs.entite }}
+          CHARGER: ${{ inputs.charger }}
+          DATE: ${{ inputs.date }}
+        run: node compta/preuves/societe-base.mjs --an="$AN" --entite="$ENTITE" --charger="$CHARGER" --date="$DATE"
       - name: Juger (et charger si demandé)
+        if: inputs.depuis_la_base != 'oui'
         env:
           AN: ${{ steps.annee.outputs.an }}
           CHARGER: ${{ inputs.charger == 'oui' && '--charger' || '' }}
@@ -61,20 +77,20 @@ jobs:
           DATE: ${{ inputs.date }}
         run: node compta/preuves/charger.mjs --an="$AN" --date="$DATE" ${ENTITE:+--entite="$ENTITE"} $CHARGER
       - name: Pièces et journal en partie double d'une entité (lot C1)
-        if: always() && steps.annee.outputs.an != '' && inputs.entite != '' && inputs.entite != 'LMNP'
+        if: always() && inputs.depuis_la_base != 'oui' && steps.annee.outputs.an != '' && inputs.entite != '' && inputs.entite != 'LMNP'
         env:
           AN: ${{ steps.annee.outputs.an }}
           ENTITE: ${{ inputs.entite }}
           DATE: ${{ inputs.date }}
         run: node compta/preuves/pieces-entite.mjs --an="$AN" --date="$DATE" --entite="$ENTITE"
       - name: Avis d'impôt, déclaration déposée, IFU des banques et cases de l'action 41 en faits (actions 39, 41a, 41b et 41c)
-        if: always() && steps.annee.outputs.an != ''
+        if: always() && inputs.depuis_la_base != 'oui' && steps.annee.outputs.an != ''
         env:
           AN: ${{ steps.annee.outputs.an }}
           DATE: ${{ inputs.date }}
         run: node compta/preuves/avis.mjs --an="$AN" --date="$DATE"
       - name: Exercice clos toujours pas jugé après son jour limite = rouge (lot C3-1)
-        if: always()
+        if: always() && inputs.depuis_la_base != 'oui'
         env:
           DATE: ${{ inputs.date }}
         run: node compta/preuves/annees.mjs --limite --date="$DATE"

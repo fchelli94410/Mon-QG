@@ -174,10 +174,15 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
   // relecture code 1 (GRAVE) : un texte sans compte ni écriture lus (scan mal lu, format changé) ne laisse jamais le robot vert
   if (!dernier.comptes || !dernier.ecritures) { log(`ÉCART grand livre ${entite} ${an} : ${dernier.comptes || 0} compte(s), ${dernier.ecritures || 0} écriture(s) lus`); return 1; }
   log(`grand livre ${entite} ${an} : ${dernier.comptes} comptes, ${dernier.ecritures} écritures lues, ${dernier.ecrituresAProuver || 0} à prouver`);
+  return bilanInventaire(an, entite, dernier.inventaire, log) || plaquetteN1 ? 1 : 0;
+}
+
+/** compte rendu de l'inventaire (nombres seulement) ; aussi pour un passage depuis la base (lot societes-base)
+ * @param {number} an @param {string} entite @param {any} inv réponse de rangerInventaireEntite @param {(m: string) => void} log @returns {number} écarts */
+export function bilanInventaire(an, entite, inv, log) {
   // lot FCI-B2-1a-1 : inventaire (action 32 bis) attendu si l'entité a son réglage ; absent, en erreur ou avec une pièce sans statut = rouge
   const C = createRequire(import.meta.url)('../../config/classement-entites.json');
-  if (!(C.entites && C.entites[entite] && C.entites[entite].inventaire)) return plaquetteN1 ? 1 : 0;
-  const inv = dernier.inventaire;
+  if (!(C.entites && C.entites[entite] && C.entites[entite].inventaire)) return 0;
   if (!inv || !inv.ok || !inv.compteurs || inv.compteurs.sansStatut) { log(`ÉCART inventaire ${entite} ${an} : ${inv ? (inv.erreurs || []).join(' ; ') || 'pièce sans statut' : 'non calculé'}`); return 1; }
   const k = inv.compteurs;
   log(`inventaire ${entite} ${an} : ${k.pieces} pièces du cabinet (${Object.entries(k).filter(([n]) => n.startsWith('journal_')).map(([n, v]) => `${n.slice(8)} ${v}`).join(', ')}), ${k.prouvees} prouvées, ${k.aProuver} à prouver (dont ${k.horsRubrique} hors rubrique, ${k.ouverture} d'ouverture${k.ouvertureConformes !== undefined ? ` dont ${k.ouvertureConformes} conformes au FEC ${an - 1}` : ''}), 0 sans statut`);
@@ -192,8 +197,13 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
     if (!k.soldes || k.soldesSansStatut) { log(`ÉCART soldes ${entite} ${an} : ${!k.soldes ? 'aucun compte calculé' : `${k.soldesSansStatut} sans statut`}`); return 1; }
     log(`soldes ${entite} ${an} : ${k.soldes} comptes (comptes courants, participations, titres), ${k.soldesProuves || 0} prouvés, ${k.soldesNonRetenus} sans solde retenu, 0 sans statut`);
   }
-  return plaquetteN1 ? 1 : 0;
+  return 0;
 }
+
+/** phrases du journal public, communes au passage complet et au passage depuis la base (lot societes-base) @param {any} c */
+export const phraseClassement = (c) => (c.ok ? `${c.reliees} reliée(s) dont ${c.relieesParTotal ?? 0} par total annuel, ${c.aProuver} à prouver dont ${c.notesReliees ?? 0} note(s) de frais reliée(s) à leur document, ${c.ventesReliees ?? 0} encaissement(s) relié(s) à une facture émise, ${c.sansLigne ?? c.facturesSansLigne} document(s) sans ligne` : sansChiffre(c.erreur));
+/** @param {any} t */
+export const phraseTva = (t) => (t.sansObjet ? `TVA : ${sansChiffre(t.sansObjet)}` : t.ok ? `TVA par trimestre : ${Object.entries(t.parTrimestre || {}).map(([m, n]) => `${m} ${Object.entries(/** @type {any} */ (n)).map(([s, k]) => `${k} ${s}`).join(', ')}`).join(' ; ')}${t.debitsNonAttribues ? ` ; ${t.debitsNonAttribues} débit(s) de TVA non attribué(s) à un trimestre` : ''}` : `TVA non calculée : ${sansChiffre(t.erreur || '')}`);
 
 /** lot FCI-robot-vert : raisons de non-lecture qui sont une panne du robot (passage rouge) ; « format non lu » = pièce à prouver */
 const PANNES = ['outil absent', 'fichier illisible'];
@@ -232,7 +242,7 @@ export async function rangerFaitsDocuments(an, entite, appel = appli, log = cons
       }
       if (!r.ok || (Array.isArray(r.aLire) && r.aLire.length)) { log(`ÉCART documents ${e.id} : ${sansChiffre(r.erreur || 'documents toujours demandés après envoi')}`); ecarts = 1; continue; }
       const c = r.classement || {};
-      log(`documents ${e.id} : ${r.documents} lu(s) en base, ${r.lus} lu(s) une fois, ${r.aProuver} à prouver, ${r.trous} trou(s), ${r.manquants} manquant(s)${r.nonLus ? `, ${r.nonLus} non lu(s)` : ''}${r.horsMotif ? `, ${r.horsMotif} hors motif${r.autres ? ` dont ${r.autres} autre(s) pièce(s) signalée(s)` : ''}` : ''}${r.complet ? ', complet' : ''}${Number.isInteger(r.interets) ? ` ; intérêts : ${r.interets} lu(s), ${r.interetsAProuver} à prouver` : ''}${r.raisons && Object.keys(r.raisons).length ? ` ; raisons : ${Object.entries(r.raisons).map(([m, n]) => `${sansChiffre(m)} ×${n}`).join(' | ')}` : ''}${derniere ? ` ; classement : ${c.ok ? `${c.reliees} reliée(s) dont ${c.relieesParTotal ?? 0} par total annuel, ${c.aProuver} à prouver dont ${c.notesReliees ?? 0} note(s) de frais reliée(s) à leur document, ${c.ventesReliees ?? 0} encaissement(s) relié(s) à une facture émise, ${c.sansLigne ?? c.facturesSansLigne} document(s) sans ligne` : sansChiffre(c.erreur)}` : ''}`);
+      log(`documents ${e.id} : ${r.documents} lu(s) en base, ${r.lus} lu(s) une fois, ${r.aProuver} à prouver, ${r.trous} trou(s), ${r.manquants} manquant(s)${r.nonLus ? `, ${r.nonLus} non lu(s)` : ''}${r.horsMotif ? `, ${r.horsMotif} hors motif${r.autres ? ` dont ${r.autres} autre(s) pièce(s) signalée(s)` : ''}` : ''}${r.complet ? ', complet' : ''}${Number.isInteger(r.interets) ? ` ; intérêts : ${r.interets} lu(s), ${r.interetsAProuver} à prouver` : ''}${r.raisons && Object.keys(r.raisons).length ? ` ; raisons : ${Object.entries(r.raisons).map(([m, n]) => `${sansChiffre(m)} ×${n}`).join(' | ')}` : ''}${derniere ? ` ; classement : ${phraseClassement(c)}` : ''}`);
       // lot FCI-robot-vert : « à prouver » et trous listés ci-dessus = passage vert ; rouge seulement pour une vraie erreur (fichier
       // injoignable ou changé, fichier listé non rangé, classement non calculé)
       if (pannes) log(`ÉCART documents ${e.id} : ${pannes} fichier(s) non lu(s) par panne du robot (outil absent ou fichier illisible)`);
@@ -243,7 +253,7 @@ export async function rangerFaitsDocuments(an, entite, appel = appli, log = cons
       else if (derniere && !c.ok) log(`ÉCART classement : ${sansChiffre(c.erreur || 'non calculé')}`);
       // lot FCI-32-1 : cases de TVA par trimestre (statuts comptés, aucun montant au journal public)
       if (derniere && c.ok && c.tva && !c.tva.ok) ecarts = 1; // TVA non calculée = vraie erreur (robot rouge)
-      if (derniere && c.ok && c.tva) log(c.tva.sansObjet ? `TVA : ${sansChiffre(c.tva.sansObjet)}` : c.tva.ok ? `TVA par trimestre : ${Object.entries(c.tva.parTrimestre || {}).map(([t, n]) => `${t} ${Object.entries(/** @type {any} */ (n)).map(([s, k]) => `${k} ${s}`).join(', ')}`).join(' ; ')}${c.tva.debitsNonAttribues ? ` ; ${c.tva.debitsNonAttribues} débit(s) de TVA non attribué(s) à un trimestre` : ''}` : `TVA non calculée : ${sansChiffre(c.tva.erreur || '')}`);
+      if (derniere && c.ok && c.tva) log(phraseTva(c.tva));
       if (erreurs || pannes || r.manquants > 0 || (derniere && !c.ok && !pasFini)) ecarts = 1;
     }
     return ecarts;

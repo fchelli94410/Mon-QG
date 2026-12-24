@@ -1,0 +1,184 @@
+// Lot societes-base (24/12/2026, docs/lancements/LOT-societes-base.json) : passage du robot « Journal de banque » d'une société depuis la base,
+// sans OneDrive. Données INVENTÉES (dépôt public) ; réglages du dépôt.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { cleFin, cleJeu, creerFaits, stockageMemoire } from '../api/_faits.js';
+import { codeRefuse, jeuxAttendus, preparerSociete } from '../api/_compta_societe_base.js';
+import { passageSociete, refusDeLancer } from '../compta/preuves/societe-base.mjs';
+import { journalEntite } from '../compta/preuves/pieces-entite.mjs';
+import { rangerPiecesEntite } from '../api/_compta_faits_entite.js';
+import { rangerFec } from '../api/_compta_faits_fec.js';
+import { rangerJournalEntite } from '../api/_compta_journal_entite.js';
+import { configReleves, rangerClassementEntite } from '../api/_compta_faits_releves.js';
+import { comptesDe } from '../api/_compta_journal.js';
+import { REGLES_JEU_RELEVES, VERSION_RELEVES } from '../compta/faits/releves.js';
+import { reglesDe } from '../compta/faits/banque-entite.js';
+import { ACCES_COMPTA, opAutorisee } from '../api/_compta_acces.js';
+
+const req = createRequire(import.meta.url), JOURNAL = req('../config/journal-entites.json');
+const lire = (/** @type {string} */ f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+const AN = 2029, CODE = 'c'.repeat(64), MATIN = new Date('2026-01-01T06:00:00Z'), SOIR = new Date('2026-01-02T06:00:00Z');
+const SOCIETES = Object.keys(JOURNAL.fec).filter((e) => JOURNAL.fec[e].journal !== false), SHA_R = 'a'.repeat(64);
+const avecInventaire = /** @type {string} */ (SOCIETES.find((e) => (reglesDe(e) || {}).inventaire));
+const FEC = ['JournalCode', 'JournalLib', 'EcritureNum', 'EcritureDate', 'CompteNum', 'CompteLib', 'CompAuxNum', 'CompAuxLib', 'PieceRef', 'PieceDate', 'EcritureLib', 'Debit', 'Credit', 'EcritureLet', 'DateLet', 'ValidDate', 'Montantdevise', 'Idevise'].join('\t')
+  + '\n' + [['101300', 'CAPITAL', '0,00', '10,00'], ['512000', 'BANQUE', '10,00', '0,00']].map(([c, l, d, k]) => ['AN', 'AN', '1', '20280101', c, l, '', '', 'P1', '20280101', 'A NOUVEAU', d, k, '', '', '20281231', '', ''].join('\t')).join('\n'); // inventé
+/** grand livre avec une écriture dans chaque journal du cabinet que l'inventaire réglé lit */
+const JOURNAUX = (() => { const j = ((reglesDe(avecInventaire) || {}).inventaire || {}).journaux; return Array.isArray(j) ? j.map((x) => (typeof x === 'string' ? x : x.code)) : Object.keys(j || {}); })();
+const GL = ['Compte 101300                 CAPITAL', '01/01/2029 0001   AN    A nouveau                         C               10,00         -10,00', `${' '.repeat(59)}${'Total'.padEnd(20)}${''.padStart(15)}${'10,00'.padStart(26)}${'-10,00'.padStart(17)}`,
+  ...['622600                 HONORAIRES', '408100                 FACTURES'].flatMap((c, n) => [`Compte ${c}`, ...JOURNAUX.map((j, i) => `31/12/2029 000${i + 2}   ${j}    Provision fictive                 ${' '.repeat(20)}5,00          ${n ? '-' : ''}${(i + 1) * 5},00`),
+    `${' '.repeat(59)}${'Total'.padEnd(20)}${(n ? '' : `${JOURNAUX.length * 5},00`).padStart(15)}${(n ? `${JOURNAUX.length * 5},00` : '').padStart(26)}${`${n ? '-' : ''}${JOURNAUX.length * 5},00`.padStart(17)}`])].join('\n'); // inventé
+
+/** relevés, FEC, grand livre et jeux réglés d'une société, comme après un passage complet @param {string} E */
+async function apresComplet(E, plus = /** @type {Record<string, any>} */ ({})) {
+  const stock = stockageMemoire(), faits = creerFaits(stock), pdf = Buffer.from('%PDF inventé');
+  const poser = async (/** @type {string} */ nom, /** @type {number} */ an, /** @type {any} */ v, quand = MATIN) => { const k = cleJeu(nom, an, v); await faits.ajouter([[k, v], [cleFin(nom, an, quand), { jeu: k }]]); };
+  const f = await rangerFec('jeton', AN - 1, { faits, entite: E, choisir: async () => ({ id: 'F', nom: 'x.txt', modifie: 'm' }), telecharger: async () => Buffer.from(FEC), maintenant: MATIN });
+  assert.ok(f.ok, JSON.stringify(f));
+  for (const x of jeuxAttendus(E, AN)) {
+    if (x.nom.startsWith('fec-') || x.nom.startsWith('gl-')) continue;
+    if (Object.hasOwn(plus, x.nom) && plus[x.nom] === null) continue;
+    const v = x.nom.startsWith('releves-') ? { version_code: x.version, regles_jeu: REGLES_JEU_RELEVES, config: configReleves(comptesDe(E)), complet: true, comptes: comptesDe(E).map((c) => ({ compte: c.id, releves: [] })), docs: [{ doc: `doc:${SHA_R}:${VERSION_RELEVES}`, compte: comptesDe(E)[0].id }] }
+      : { version_code: x.version, ...(x.motif === undefined ? {} : { motif: x.motif }), complet: false, docs: [], cases: {}, factures: [], a_prouver: [], pieces: [] };
+    await poser(x.nom, x.an, { ...v, ...(plus[x.nom] || {}) });
+  }
+  const d = { faits, lister: async () => [{ nom: `${AN} - Grand livre - X.pdf`, id: 'G' }], telecharger: async () => pdf, maintenant: MATIN, reglages: { dossier: 'x', motif: /./ } };
+  await rangerPiecesEntite('j', AN, E, 'gl', {}, d);
+  const g = await rangerPiecesEntite('j', AN, E, 'gl', { pieces: [{ id: 'G', empreinte: createHash('sha256').update(pdf).digest('hex'), texte: GL }] }, d);
+  assert.ok(g.ok, JSON.stringify(g));
+  const journal = async () => new Map([[SHA_R, { releve: {}, lignes: [{ rang: 1, date_op: `${AN}-02-10`, montant: -4200, libelle: 'PRLV FICTIF' }] }]]); // inventé
+  const classement = (/** @type {number} */ an, /** @type {string} */ e, /** @type {any} */ o) => rangerClassementEntite(an, e, { ...o, autres: async () => [] });
+  /** @type {string[]} */ const ecrits = [];
+  const espion = { ...faits, ajouter: async (/** @type {[string, any][]} */ p) => { ecrits.push(...p.map(([k]) => k)); return faits.ajouter(p); } };
+  return { faits, poser, ecrits, inventaire: g.inventaire, options: { faits: espion, porte: async () => ({}), code: () => CODE, journal, classement, maintenant: SOIR } };
+}
+const demander = (/** @type {string} */ E, /** @type {any} */ b, code = CODE, plus = {}) => preparerSociete({ an: AN, entite: E, code }, { ...b.options, ...plus });
+
+test('préparation : chaque société réglée passe depuis la base ; inventaire égal à celui du passage complet, 2e demande sans rien de nouveau', async () => {
+  assert.ok(SOCIETES.length >= 2 && avecInventaire);
+  for (const E of SOCIETES) {
+    const b = await apresComplet(E), r = await demander(E, b);
+    assert.ok(r.ok, `${E} ${JSON.stringify(r)}`);
+    assert.equal(r.jeux, jeuxAttendus(E, AN).length);
+    assert.equal(r.ranges[`gl-${E.toLowerCase()} ${AN}`], '2026-01-01');
+    assert.ok(r.classement.ok, JSON.stringify(r.classement)); assert.equal(r.classement.lignes, 1);
+    assert.deepEqual(r.inventaire && { ok: r.inventaire.ok, compteurs: r.inventaire.compteurs }, b.inventaire ? { ok: b.inventaire.ok, compteurs: b.inventaire.compteurs } : null);
+    if (E === avecInventaire) assert.equal(r.inventaire.ecrites, 0, 'même inventaire : rien de nouveau');
+    assert.ok(b.ecrits.some((k) => k.startsWith(`jeu:classement-${E.toLowerCase()}:`)));
+    b.ecrits.length = 0;
+    assert.ok((await demander(E, b)).ok);
+    assert.deepEqual(b.ecrits, [], 'mêmes jeux : rien d’écrit');
+  }
+});
+
+test('refus au début, sans rien écrire : code, sauvegarde, société, jeu absent, autre version, autre motif, comptes, relevés, faits partiels', async () => {
+  const E = avecInventaire, e = E.toLowerCase();
+  const refuse = async (/** @type {any} */ b, /** @type {string} */ code, plus = {}, cle = CODE, ent = E) => { const r = await demander(ent, b, cle, plus); assert.equal(r.ok, false, code); assert.equal(r.code, code); assert.deepEqual(b.ecrits, [], code); return r; };
+  const b = await apresComplet(E);
+  await refuse(b, 'code-different', {}, 'd'.repeat(64));
+  await refuse(b, 'code-different', {}, /** @type {any} */ (null));
+  await refuse(b, 'code-inconnu', { code: () => { throw new Error('absent'); } });
+  await refuse(b, 'sauvegarde-ancienne', { porte: async () => { throw new Error('trop vieille'); } });
+  for (const x of ['LMNP', 'INCONNUE', '', 'a b']) await refuse(b, 'societe-sans-reglage', {}, CODE, x);
+  await refuse(b, 'releve-absent-du-journal', { journal: async () => new Map() });
+  // chaque jeu attendu, un par un : absent, puis d'une autre version ; l'entrée « factures » n'a pas d'autre garde que celle-ci
+  for (const x of jeuxAttendus(E, AN)) {
+    const mot = `${x.nom} ${x.an}`, fait = x.nom.startsWith('fec-') || x.nom.startsWith('gl-');
+    if (!fait) assert.deepEqual((await refuse(await apresComplet(E, { [x.nom]: null }), 'jeu-absent')).jeux.includes(mot), true, mot);
+    const v = await apresComplet(E), actuel = /** @type {any} */ (await v.faits.jeuActif(x.nom, x.an)).valeur;
+    await v.poser(x.nom, x.an, { ...actuel, version_code: 'ancien-v0' }, SOIR);
+    assert.deepEqual((await refuse(v, 'jeu-perime')).jeux, [mot]);
+  }
+  const doc = /** @type {any} */ (jeuxAttendus(E, AN).find((x) => x.motif !== undefined));
+  await refuse(await apresComplet(E, { [doc.nom]: { motif: 'autre motif' } }), 'jeu-perime');
+  await refuse(await apresComplet(E, { [`releves-${e}`]: { config: { comptes: [] } } }), 'comptes-changes');
+  await refuse(await apresComplet(E, { [`releves-${e}`]: { complet: false } }), 'releves-incomplets');
+  const p = await apresComplet(E), fec = /** @type {any} */ (await p.faits.jeuActif(`fec-${e}`, AN - 1)).valeur;
+  await p.poser(`fec-${e}`, AN - 1, { ...fec, lignes: fec.lignes + 1 }, SOIR);
+  await refuse(p, 'jeu-partiel');
+  const g = await apresComplet(E), gl = /** @type {any} */ (await g.faits.jeuActif(`gl-${e}`, AN)).valeur;
+  await g.poser(`gl-${e}`, AN, { ...gl, docs: [...gl.docs, gl.docs[0].replace(/^doc:[0-9a-f]{64}/, `doc:${'b'.repeat(64)}`)] }, SOIR);
+  await refuse(g, 'jeu-partiel');
+  // inventaire en erreur : le classement n'est pas refait
+  await refuse(b, 'inventaire-en-erreur', { inventaire: async () => ({ ok: false, erreurs: ['x'] }) });
+});
+
+const OUV = { ok: true, code: 'grand-livre-absent' };
+/** réponses du serveur par opération @param {Record<string, any>} [plus] */
+const serveur = (plus = {}) => {
+  /** @type {any} */ const r = { societebase: { ok: true, jeux: 3, ranges: { 'gl-x 2029': '2026-01-01' }, inventaire: null, classement: { ok: true, lignes: 1, reliees: 1, aProuver: 0, sansLigne: 0 } }, ouvertureentite: OUV,
+    journalentite: { ok: true, ecritures: 2, lignesBanque: 1, lignesAttendues: 1, equilibre: true, soldesEgaux: 1, soldes: 1, refusees: 0, aProuver: 0, comptes: 2, egaux: 2, ecarts: 0, sansCause: 0, controlesOk: true },
+    formefec: { ok: true, code: 'range', statut: 'forme-brouillard', ecritures: 2, lignes: 4, erreurs: {}, alertes: {}, dits: {} },
+    liasseentite: { ok: true, total: 1, justes: 0, a_prouver: 1, ecarts: 0, sans_cause: 0, illisibles: 0, causes_globales: 0, journal: true, plaquette: true }, fecfaits: { ok: true, lignes: 2, deja: true }, piecesentite: { ok: true, pieces: 1, faits: 1, aProuver: 0, deja: true }, ...plus };
+  /** @type {{ op: string, corps: any }[]} */ const vus = [];
+  return { vus, appel: async (/** @type {string} */ q, /** @type {any} */ corps) => { const op = /^op=(\w+)/.exec(q)[1]; vus.push({ op, corps }); const x = r[op]; const v = Array.isArray(x) ? (x.length > 1 ? x.shift() : x[0]) : x; if (v instanceof Error) throw v; return v; } };
+};
+const SANS_INV = /** @type {string} */ (SOCIETES.find((e) => !(reglesDe(e) || {}).inventaire));
+const CFG = { pieces: { [SANS_INV]: { gl: {}, liasse: {} } } };
+const passer = async (plus = {}) => { const s = serveur(plus); /** @type {string[]} */ const t = []; /** @type {number[]} */ const attentes = []; const n = await passageSociete(AN, SANS_INV, { appel: s.appel, dire: (x) => t.push(x), attendre: async (ms) => attentes.push(ms), code: CODE, cfg: CFG }); return { n, texte: t.join('\n'), t, ops: s.vus.map((v) => v.op), vus: s.vus, attentes }; };
+const CALCULS = ['ouvertureentite', 'journalentite', 'formefec', 'liasseentite'];
+
+test('robot : préparation puis les mêmes calculs, dans le même ordre et avec les mêmes phrases que le passage complet ; empreinte du code partout', async () => {
+  const r = await passer();
+  assert.deepEqual(r.ops, ['societebase', ...CALCULS]);
+  assert.ok(r.vus.every((v) => v.corps.code === CODE && Object.keys(v.corps).length === 1));
+  assert.match(r.texte, /DEPUIS LA BASE, incomplet/);
+  for (const x of ['relevés de banque', 'papiers', 'FEC', 'avis d’impôt', 'réglages ne sont pas vus', 'sur pièces reprises', 'gl-x 2029 (2026-01-01)']) assert.ok(r.texte.includes(x), x);
+  const s = serveur(); /** @type {string[]} */ const complet = [];
+  const n = await journalEntite(AN, SANS_INV, s.appel, (x) => complet.push(x), CFG);
+  assert.deepEqual(s.vus.map((v) => v.op).filter((o) => CALCULS.includes(o)), CALCULS);
+  assert.ok(s.vus.every((v) => v.corps.code === undefined), 'le passage complet n’envoie pas d’empreinte');
+  const fin = complet.slice(complet.findIndex((x) => x.startsWith('ouverture ')));
+  assert.deepEqual(r.t.slice(-fin.length), fin); assert.equal(r.n, n); assert.equal(n, 0);
+});
+
+test('robot : rouge et arrêt sur refus, classement ou journal ; rouge sans arrêt sur TVA, contrôle ou inventaire manquant ; réponse perdue redemandée deux fois', async () => {
+  for (const [plus, ops] of /** @type {[any, string[]][]} */ ([
+    [{ societebase: { ok: false, code: 'code-different', erreur: 'refusé (code-different)' } }, ['societebase']],
+    [{ societebase: { ok: true, jeux: 1, ranges: {}, inventaire: null, classement: { ok: false, erreur: 'relevés incomplets' } } }, ['societebase']],
+    [{ journalentite: { ok: false, erreur: 'refusé (code-different)' } }, ['societebase', 'ouvertureentite', 'journalentite']]])) {
+    const r = await passer(plus); assert.equal(r.n, 1); assert.deepEqual(r.ops, ops); assert.deepEqual(r.attentes, [], 'refus lisible jamais redemandé');
+  }
+  const j = serveur(), jr = await j.appel('op=journalentite', {}), pr = await j.appel('op=societebase', {});
+  assert.equal((await passer({ journalentite: { ...jr, controlesOk: false } })).n, 1);
+  const tva = await passer({ societebase: { ...pr, classement: { ...pr.classement, tva: { ok: false, erreur: 'x' } } } });
+  assert.equal(tva.n, 1); assert.deepEqual(tva.ops, ['societebase', ...CALCULS]);
+  const perdue = { ok: false, erreur: 'réponse illisible (502)' };
+  const deux = await passer({ journalentite: [perdue, new Error('fetch failed'), jr] });
+  assert.equal(deux.n, 0); assert.deepEqual(deux.attentes, [30e3, 60e3]);
+  const jamais = await passer({ societebase: perdue });
+  assert.equal(jamais.n, 1); assert.deepEqual(jamais.ops, ['societebase', 'societebase', 'societebase']);
+  // société dont l'inventaire est réglé : absent de la réponse = rouge
+  const s = serveur(); assert.equal(await passageSociete(AN, avecInventaire, { appel: s.appel, dire: () => {}, code: CODE, cfg: { pieces: {} } }), 1);
+});
+
+test('robot : lancements refusés en clair', () => {
+  const d = { annees: { jugees: [2029], limite: '05-31' }, jour: '2030-01-10' }, o = { an: 2029, entite: SANS_INV, charger: 'non', date: '' };
+  assert.equal(refusDeLancer(o, d), null);
+  for (const [plus, mot] of /** @type {[any, RegExp][]} */ ([[{ entite: '' }, /société obligatoire/], [{ entite: 'LMNP' }, /Classement/], [{ entite: 'INCONNUE' }, /sans journal réglé/], [{ charger: 'oui' }, /charger/], [{ date: '2030-02-01' }, /jour simulé/], [{ an: 2030 }, /pas encore à juger/], [{ an: NaN }, /année illisible/]])) assert.match(String(refusDeLancer({ ...o, ...plus }, d)), mot);
+});
+
+test('accès et réglages : robot « Journal de banque » seul, avant la demande de jeton OneDrive, empreinte différente refusée, étapes OneDrive sautées', async () => {
+  assert.ok(Object.hasOwn(ACCES_COMPTA, 'societebase'));
+  for (const [wf, bon] of /** @type {[string, boolean][]} */ ([['journal', true], ['classement', false], ['intermediaires', false], ['garde', false]])) assert.equal(opAutorisee('societebase', `x/y/.github/workflows/compta-${wf}.yml@refs/heads/main`), bon, wf);
+  assert.equal(codeRefuse(CODE, () => CODE), null); assert.equal(codeRefuse('x', () => CODE).code, 'code-different');
+  const route = lire('api/compta.js'), jeton = route.indexOf('jetonServeur(');
+  for (const op of ['societebase', ...CALCULS.slice(0, 3)]) { const i = route.indexOf(`if (op === '${op}'`); assert.ok(i > 0 && i < jeton, op); assert.equal(route.split(`if (op === '${op}'`).length, 2, op); }
+  assert.ok(route.indexOf('rangerLiasseEntite(an, entite)') < jeton && route.indexOf('codeRefuse(b.code)') < route.indexOf('rangerJournalEntite(an, entite)'));
+  for (const op of ['fecfaits', 'piecesentite', 'releves']) assert.ok(route.indexOf(`if (op === '${op}'`) > jeton, op);
+  const y = lire('.github/workflows/compta-journal.yml');
+  assert.match(y, /depuis_la_base:[\s\S]*?type: choice\n\s+options: \['non', 'oui'\]\n\s+default: 'non'/);
+  assert.match(y, /cancel-in-progress: false/);
+  assert.match(y, /^ {8}if: inputs\.depuis_la_base == 'oui'\n {8}env:\n {10}MONQG_URL: https:\/\/[a-z.-]+ /m);
+  assert.equal((y.match(/MONQG_URL:/g) || []).length, 2);
+  // toute étape après l'année est soit celle « depuis la base », soit sautée par elle
+  const etapes = y.slice(y.indexOf('GITHUB_OUTPUT')).split(/\n {6}- /).slice(1);
+  assert.equal(etapes.length, 6);
+  for (const x of etapes) assert.match(x, /if: .*inputs\.depuis_la_base (!=|==) 'oui'/);
+  // chaque calcul répond sans jeton ; aucun ne lit OneDrive
+  const b = await apresComplet(avecInventaire); await demander(avecInventaire, b);
+  const j = await rangerJournalEntite(AN, avecInventaire, { faits: b.faits, base: async () => [], maintenant: SOIR });
+  assert.ok(j.ok); assert.equal(j.lignesBanque, 1);
+});

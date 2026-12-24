@@ -66,6 +66,8 @@ test('C9 : chargement, passage complet, essai et diagnostic ont leur nom ; ni la
   assert.deepEqual(await apres([C, {}, false], [C, { depuis_la_base: 'oui' }, true]), [nomDe(C)]);
   assert.deepEqual(await apres([C, {}, false], [C, { depuis_la_base: 'non' }, true]), []);
   assert.equal(titre(C, { sans_cache: 'oui', depuis_la_base: 'oui' }), `${nomDe(C)} · depuis la base`);
+  // lot societes-base : le même principe pour une société
+  assert.deepEqual(await apres([J, { entite: 'FCI', an: '2025', charger: 'non' }, false], [J, { entite: 'FCI', an: '2025', charger: 'non', depuis_la_base: 'oui' }, true]), [`${nomDe(J)} · FCI · 2025`]);
   for (const f of [J, I, C]) assert.deepEqual(await apres([f, {}, false], [f, { date: '2027-01-05' }, true]), [nomDe(f)]);
   assert.equal(titre(I, { an: '2025', date: '2027-01-05' }), `${nomDe(I)} · 2025 · essai`);
   assert.equal(titre(P, { an: '2025', dump: 'compte-demande' }), `${nomDe(P)} · 2025 · diagnostic`);
