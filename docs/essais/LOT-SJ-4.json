@@ -1,0 +1,116 @@
+{
+ "lot": "SJ-4",
+ "code": "9d84c3752da4b2670eed61133ff19bcec289a491",
+ "cas": [
+  {
+   "cas": "Achat chez un marchand, crédit du même marchand et du même montant 92 jours après, même compte (code actuel : comptée)",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « marchand qui a remboursé ensuite : tard, en deux fois, en partie ou avec un autre achat : « compter » refusé » : passe ; attendu vu : « compter » refusé, marchand-a-rembourse ; « ne pas compter » accepté"
+  },
+  {
+   "cas": "Achat remboursé en deux crédits du même marchand, 11 et 13 jours après (code actuel : comptée)",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « marchand qui a remboursé ensuite : tard, en deux fois, en partie ou avec un autre achat : « compter » refusé » : passe ; attendu vu : « compter » refusé, marchand-a-rembourse"
+  },
+  {
+   "cas": "Achat remboursé en partie seulement par le même marchand (code actuel : comptée en entier)",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « marchand qui a remboursé ensuite : tard, en deux fois, en partie ou avec un autre achat : « compter » refusé » : passe ; attendu vu : « compter » refusé, marchand-a-rembourse"
+  },
+  {
+   "cas": "Crédit plus grand que l'achat : deux achats du même marchand remboursés ensemble",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « marchand qui a remboursé ensuite : tard, en deux fois, en partie ou avec un autre achat : « compter » refusé » : passe ; attendu vu : « compter » refusé, marchand-a-rembourse"
+  },
+  {
+   "cas": "Crédits d'autres marchands dont la somme égale l'achat",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « aucun montant marié par hasard : autres marchands dont la somme égale l'achat, autre compte, crédit déjà apparié » : passe ; attendu vu : comptée : aucun montant marié par hasard"
+  },
+  {
+   "cas": "Crédit du même marchand sur un autre compte de banque, montant différent",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « aucun montant marié par hasard : autres marchands dont la somme égale l'achat, autre compte, crédit déjà apparié » : passe ; attendu vu : comptée : limite écrite"
+  },
+  {
+   "cas": "Crédit du même marchand à 180 jours juste, puis à 181 jours, puis la veille de l'achat",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « délai : 0 et 180 jours juste refusés ; 181 jours et la veille comptés » : passe ; attendu vu : refusée à 180 ; comptée à 181 et la veille"
+  },
+  {
+   "cas": "Libellés « CARTE X1 10/03 MARCHAND | … » et « CARTE X1 REMBT 20/03 MARCHAND | … » ; deux marchands différents passés par le même encaisseur",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « même marchand : reconnu sous d'autres mots de banque, après « DE: » et si le classement du crédit est douteux ; encaisseur commun, mot de banque ou libellé absent : pas un marchand » : passe ; attendu vu : même marchand reconnu ; encaisseur commun jamais pris pour un marchand"
+  },
+  {
+   "cas": "Libellé du crédit absent, ou sans aucun mot utile",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « même marchand : reconnu sous d'autres mots de banque, après « DE: » et si le classement du crédit est douteux ; encaisseur commun, mot de banque ou libellé absent : pas un marchand » : passe ; attendu vu : pas de marchand : comptée si rien d'autre ne l'arrête, jamais une exception"
+  },
+  {
+   "cas": "Achat Amazon sans aucun remboursement (code actuel : comptée)",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « site de vente dont la livraison n'est pas lue : « compter » refusé même sans remboursement » : passe ; attendu vu : « compter » refusé, livraison-inconnue ; « ne pas compter » accepté"
+  },
+  {
+   "cas": "Virement instantané ou Wero à une personne, petit ou gros montant (code actuel : comptée)",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « virement à une personne, chèque, service de paiement ou d'envoi d'argent : refusé quelle que soit la règle de classement » : passe ; attendu vu : « compter » refusé, beneficiaire-inconnu ; « ne pas compter » accepté"
+  },
+  {
+   "cas": "Chèque, prélèvement PayPal, service d'envoi d'argent par carte (code actuel : comptés)",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « virement à une personne, chèque, service de paiement ou d'envoi d'argent : refusé quelle que soit la règle de classement » : passe ; attendu vu : « compter » refusé, beneficiaire-inconnu"
+  },
+  {
+   "cas": "Virement à une personne pris par une autre règle : libellé « Virement 123456 vers X », ou nom qui contient un mot d'une enseigne de bricolage",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « virement à une personne, chèque, service de paiement ou d'envoi d'argent : refusé quelle que soit la règle de classement » : passe ; attendu vu : « compter » refusé, beneficiaire-inconnu"
+  },
+  {
+   "cas": "« PAYPAL *MARCHAND » par carte",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « virement à une personne, chèque, service de paiement ou d'envoi d'argent : refusé quelle que soit la règle de classement » : passe ; attendu vu : « compter » refusé, beneficiaire-inconnu : la commande n'est pas lue"
+  },
+  {
+   "cas": "Commerçant nommé derrière un encaisseur, poste, hébergeur, prélèvement d'eau",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « commerçant nommé derrière un encaisseur, poste, hébergeur, eau : toujours comptés ; un mot entier seulement » : passe ; attendu vu : inchangés : toujours validables"
+  },
+  {
+   "cas": "Virement ou prélèvement du syndic, classé par la règle qui le nomme, logement à part privée ; autre logement choisi (code actuel : comptée)",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « syndic nommé par sa règle : part privée quel que soit le logement choisi ; jamais « bénéficiaire inconnu » » : passe ; attendu vu : part-privee dès l'examen, quel que soit le logement choisi ; jamais beneficiaire-inconnu"
+  },
+  {
+   "cas": "Débit d'un compte dont le relevé ne garde pas le mode de paiement : libellé réduit à un nom (code actuel : comptée)",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « compte dont le relevé ne garde pas le mode de paiement : un nom seul ne prouve pas un achat » : passe ; attendu vu : « compter » refusé, beneficiaire-inconnu"
+  },
+  {
+   "cas": "Crédit du même marchand déjà apparié à un autre achat",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « aucun montant marié par hasard : autres marchands dont la somme égale l'achat, autre compte, crédit déjà apparié » : passe ; attendu vu : ne compte pas comme remboursement de celui-ci"
+  },
+  {
+   "cas": "Remboursement reçu par virement, nom du marchand après « DE: » ; crédit dont le classement est douteux",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « même marchand : reconnu sous d'autres mots de banque, après « DE: » et si le classement du crédit est douteux ; encaisseur commun, mot de banque ou libellé absent : pas un marchand » : passe ; attendu vu : même marchand reconnu : « compter » refusé, marchand-a-rembourse"
+  },
+  {
+   "cas": "Achat de septembre validé, sans crédit vu",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « fin d'exercice : réserve sur les 180 derniers jours ; avant, aucune » : passe ; attendu vu : comptée avec la réserve « remboursement après le 31/12 non vérifié »"
+  },
+  {
+   "cas": "Papier relié depuis à un virement ou à un achat Amazon",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « papier relié depuis : la pièce gagne, pour un virement comme pour un site de vente » : passe ; attendu vu : papier-retrouve : la pièce gagne, comme aujourd'hui"
+  },
+  {
+   "cas": "Aucune décision en base",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-5.test.js, essai « sans décision : la dépense reste en attente ; seul l'examen dit le motif » : passe ; attendu vu : mêmes écritures et mêmes totaux qu'avant ; seuls les motifs de l'examen changent"
+  }
+ ]
+}
