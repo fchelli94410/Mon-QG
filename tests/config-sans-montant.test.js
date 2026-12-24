@@ -62,7 +62,7 @@ const PERMIS = {
   },
   'journal-entites.json': {
     'entites.FCI.od._a_prouver': [VERSION, 1.2],
-    'lmnp.comptes_pieces._source': [LOI, 500], 'lmnp.comptes_pieces.plafond_consommable': [LOI, 50000],
+    'lmnp.comptes_pieces._source': [LOI, 500], 'lmnp.comptes_pieces.plafond_consommable': [LOI, 50000], 'lmnp.sans_justificatif.remboursement_marchand.delai_jours': [JOURS, 180],
   },
   'lecteurs.json': {
     _source: [FORMAT, 12.5, 45000], 'liasse-entite': [VERSION, 3],
@@ -183,6 +183,7 @@ const PRENOMS_PERMIS = {
     'motsCompta.re': ['maurice'], // la commune, sans « saint »
   },
   'perso.json': { 'releves.dons.organismes7UD.3': ['pierre'] }, // nom d'une fondation
+  'journal-entites.json': { 'lmnp.sans_justificatif.beneficiaire_inconnu.mots.15': ['lydia'] }, // service de paiement
   'pointage.json': { 'entrees.emetteursGeneriques.re': ['lydia'] }, // service de paiement
 };
 /** Noms vus dans un texte : prénom courant, nom connu par son empreinte, civilité suivie d'un nom. @param {any} v @returns {string[]} */

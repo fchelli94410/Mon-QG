@@ -37,6 +37,16 @@
       "_source": "Lot SJ-1 (23/12/2026), règle config/decisions-compta.json › lmnp-sans-justificatif : natures que l'utilisateur peut donner à une dépense sans justificatif qu'il valide → compte de charge ; compte null = jamais comptée ; plafond : comptes_pieces.plafond_consommable ; periode : réserve de période ; regles_refusees : règles de classement d'un impôt (s'ajoutent à comptes_pieces.regles_en_attente) ; mots_refuses : mots entiers du libellé d'un impôt ou d'une amende. Aucune donnée réelle ici.",
       "regles_refusees": ["tf", "th"],
       "mots_refuses": ["impf", "impot", "impots", "dgfip", "tresor public", "finances publiques", "taxe", "taxes", "amende", "amendes", "contravention", "contraventions", "fps", "antai", "urssaf", "tresorerie", "direction generale des finances", "d g f i p", "sie", "cfe", "echeance pret"],
+      "_source_sj4": "Lot SJ-4 (24/12/2026) : ce qui n'est pas établi sans papier, donc jamais compté. beneficiaire_inconnu.mots : mots entiers du libellé d'un virement, d'un chèque, d'un service de paiement ou d'envoi d'argent ; comptes_sans_mode : comptes dont le relevé lu ne garde pas le mode de paiement (compta/preuves/releves.js) ; livraison_inconnue.regles : règles de classement d'un site de vente dont l'adresse de livraison n'est pas lue ; remboursement_marchand : jours après l'achat (prudence interne) et mots du libellé qui ne nomment pas un marchand.",
+      "beneficiaire_inconnu": {
+        "mots": ["vir", "virement", "virements", "wero", "paylib", "cheque", "cheques", "chq", "paypal", "wise", "revolut", "remitly", "mangopay", "mgp", "leetchi", "lydia", "skrill", "western union", "moneygram"],
+        "comptes_sans_mode": ["N26"]
+      },
+      "livraison_inconnue": { "regles": ["amazon"] },
+      "remboursement_marchand": {
+        "delai_jours": 180,
+        "mots_vides": ["carte", "cartes", "achat", "achats", "paiement", "paiements", "payments", "facture", "commerce", "electronique", "prlv", "prelevement", "sepa", "rcur", "core", "europeen", "instantane", "inst", "vir", "virement", "recu", "emis", "vers", "pour", "chez", "provenance", "motif", "date", "ref", "libelle", "mandat", "creancier", "contrat", "numero", "client", "compte", "iban", "cpt", "suite", "web", "www", "com", "ademe", "logitel", "pays", "bas", "france", "luxembourg", "rembt", "remb", "remboursement", "rbt", "remise", "avoir", "annulation", "annul", "retour", "rejet", "credit", "les", "des", "aux", "sur", "sas", "sasu", "sarl", "eurl", "sci", "snc", "cie", "ste", "societe", "ets", "sumup", "zettle", "paypal", "stripe", "mgp", "mangopay"]
+      },
       "natures": [
         { "id": "fournitures", "lib": "Petites fournitures", "compte": "606300", "plafond": true },
         { "id": "reparation", "lib": "Réparation du logement", "compte": "615200", "plafond": true },
