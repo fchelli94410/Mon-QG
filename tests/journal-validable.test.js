@@ -271,10 +271,19 @@ test('extourne d\'ouverture : une cause gardée ou une liste absente bloque ; un
   assert.deepEqual(abime((v) => { delete v.journal.listes.extournes_ouverture; }), [`${C}=absent(1)`]);
 });
 
-test('lettrage provisoire : une donnée ; en erreur, il bloque', () => {
+test('immobilisations : un amortissement plus grand que son immobilisation, ou contrôle absent, bloque', () => {
+  assert.deepEqual(abime((v) => { v.controles_immobilisations = ['x']; }), ['.controles_immobilisations=pas vide(1)']);
+  assert.deepEqual(abime((v) => { delete v.controles_immobilisations; }), ['.controles_immobilisations=absent(1)']);
+  assert.deepEqual(abime((v) => { v.raisons = [{ code: 'amortissements-superieurs', nombre: 1 }]; }), ['.raisons[].code=amortissements-superieurs(1)']);
+});
+
+test('lettrage provisoire : une donnée ; en erreur, impossible pour un compte ou absent, il bloque', () => {
   const bon = { version: 'x', statut: 'provisoire', note: 'x', comptes: [{ compte: 'x', familles: ['x'], raisons: [{ famille: 'x', raison: 'x' }], groupes: [{ lettre: 'AA', date_versement: null, sources: ['x'] }], sans_lettre: { lignes: 1, montant: 0, raisons: [{ raison: 'x', lignes: 1, montant: 0 }] } }] };
   assert.deepEqual(abime((v) => { v.lettrage = bon; }), []);
   assert.equal(abime((v) => { v.lettrage = { ...bon, erreur: 'calcul impossible', comptes: [] }; }).filter((x) => x.startsWith('.lettrage.erreur=')).length, 1);
+  assert.deepEqual(abime((v) => { v.lettrage = { ...bon, comptes: [...bon.comptes, { ...bon.comptes[0], groupes: [], sans_lettre: null }] }; }), ['.lettrage.comptes[].sans_lettre.lignes=absent(1)'], 'un seul compte impossible');
+  assert.deepEqual(abime((v) => { v.lettrage = { ...bon, comptes: [] }; }), [], 'aucun compte mouvementé');
+  assert.ok(abime((v) => { delete v.lettrage; }).includes('.lettrage.comptes=absent(1)'));
 });
 
 test('réglages : lus dans la configuration, prêts et intérêts courus compris', () => {

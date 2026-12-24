@@ -68,7 +68,8 @@
       "tva-commissions-refusees": "B",
       "tva-commissions-incompletes": "B",
       "fec-absent": "N",
-      "plateformes-solde-different": "B"
+      "plateformes-solde-different": "B",
+      "amortissements-superieurs": "B"
      }
     },
     ".journal": {
@@ -234,8 +235,17 @@
     ".journal.listes.extournes_ouverture.causes": {
      "vide": true
     },
+    ".controles_immobilisations": {
+     "vide": true
+    },
     ".lettrage.erreur": {
      "absent": true
+    },
+    ".lettrage.comptes": {
+     "liste": true
+    },
+    ".lettrage.comptes[].sans_lettre.lignes": {
+     "entier": true
     },
     ".journal.prets": {
      "liste": true
@@ -547,6 +557,7 @@
     ".conciergerie.familles[].ttc_ecrit",
     ".conciergerie.version",
     ".detail",
+    ".controles_immobilisations[]",
     ".fin_annee.ecartees",
     ".fin_annee.ecartees[]",
     ".fin_annee.ecartees[].famille",
@@ -804,7 +815,6 @@
     ".journal.version",
     ".maj",
     ".lettrage",
-    ".lettrage.comptes",
     ".lettrage.comptes[]",
     ".lettrage.comptes[].compte",
     ".lettrage.comptes[].familles",
@@ -820,7 +830,6 @@
     ".lettrage.comptes[].raisons[].famille",
     ".lettrage.comptes[].raisons[].raison",
     ".lettrage.comptes[].sans_lettre",
-    ".lettrage.comptes[].sans_lettre.lignes",
     ".lettrage.comptes[].sans_lettre.montant",
     ".lettrage.comptes[].sans_lettre.raisons",
     ".lettrage.comptes[].sans_lettre.raisons[]",
