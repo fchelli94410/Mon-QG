@@ -1,0 +1,178 @@
+{
+ "lot": "forme-journaux-1",
+ "objet": "Liste unique des champs rangés des journaux et de la valeur exigée pour valider, et le programme qui en sort la fiche",
+ "auteur": "fil Mettre la référence compta dans le dépôt",
+ "relecteur": "agents a2bd3024eb4825a0e, a3baaf7a5ba44bd7b et af242fe67a2e3317d (tous pro), indépendants, lecture seule",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "regles_comptables": "aucune règle nouvelle : la liste recopie le tableau des signaux relu par deux experts ; aucun chiffre, écriture ni statut changé",
+ "base": "5b242be21be6858e8b6ccaebf1480fca88eac9e2",
+ "relu": "d9b00b15f446a7cb4fdbeac8b34054082a433f8d",
+ "rapport": "docs/lots/LOT-forme-journaux-1-relecture.md",
+ "rapport_sha256": "3492e5084b569839814108b41e76a8c0422f2010927ed19724d9e34cb1b24e4e",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 77, clé de e1 : le programme qui sort la fiche « forme » : chaque champ rangé dans les journaux LMNP, FCI et Chelsy, ses valeurs possibles, la valeur exigée pour valider",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « chaque exigence de la liste a sa panne » ; « liste figée : valeurs permises » ; « programme : la fiche, la requête »; config/forme-journaux.json : lmnp, fec-lmnp, societe"
+   },
+   {
+    "demande": "Relançable, car le code des journaux change encore : un champ ou un code nouveau est dit, jamais ignoré",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « champ inconnu : dit et bloquant » ; « programme : la fiche, la requête »"
+   },
+   {
+    "demande": "Une seule liste : la validation (e1) et la comparaison au fichier du cabinet (FEC) la lisent toutes les deux",
+    "fait": true,
+    "preuve": "config/forme-journaux.json est la seule liste, avec une forme pour le journal et une pour la comparaison ; tests/forme-journaux.test.js : « vrai calcul du journal LMNP ». Le branchement est e1"
+   },
+   {
+    "demande": "Ne changer aucun fichier du journal ni de la comparaison ; rien n'est validé, écrit ni branché dans ce lot",
+    "fait": true,
+    "preuve": "git diff : aucun fichier de journal ni de comparaison dans les commits du lot ; rien d'écrit en base"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Vrai journal LMNP 2025 (forme lue en base)",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « vrai calcul du journal LMNP »; vraies formes passées hors dépôt : 0 champ inconnu"
+   },
+   {
+    "cas": "Vraie comparaison au FEC 2025",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « vrai calcul du journal LMNP »; vraies formes passées hors dépôt : 0 champ inconnu"
+   },
+   {
+    "cas": "Vrais journaux FCI et Chelsy 2025",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « vrai moteur des journaux de société »; vraies formes passées hors dépôt : 0 champ inconnu"
+   },
+   {
+    "cas": "Société : liste des soldes de banque vide, « ok » reste vrai",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « vrai moteur des journaux de société »"
+   },
+   {
+    "cas": "Société : arrêtés de relevé non contrôlés, « ok » reste vrai (FCI)",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « réglages de l'entité »"
+   },
+   {
+    "cas": "Entité sans contrôle des arrêtés ni des ventes en réglage (Chelsy)",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « réglages de l'entité » ; « vrai rangement d'une société »"
+   },
+   {
+    "cas": "Entité avec arrêtés ou ventes en réglage, champ absent du journal",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « réglages de l'entité »"
+   },
+   {
+    "cas": "Moins d'écritures de vente que de factures de l'exercice",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « réglages de l'entité »"
+   },
+   {
+    "cas": "Dépense sans justificatif acceptée par le propriétaire",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « règles des experts »"
+   },
+   {
+    "cas": "Raison de journal inventée, jamais vue",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « FEC du cabinet absent »"
+   },
+   {
+    "cas": "Champ nouveau ajouté par un autre lot dans le journal",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « champ inconnu : dit et bloquant »"
+   },
+   {
+    "cas": "Champ exigé qui disparaît, ou vaut null au lieu d'une liste",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « chaque exigence de la liste a sa panne » ; « une liste exigée qui vaut null »"
+   },
+   {
+    "cas": "Compte de tiers ou numéro de compte jamais vu dans la balance",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « champ inconnu : dit et bloquant »"
+   },
+   {
+    "cas": "Champ qui porte un nom d'objet JavaScript (constructor, __proto__)",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « champ inconnu : dit et bloquant »"
+   },
+   {
+    "cas": "Journal d'une autre année ou d'une autre société ; comparaison d'un autre calcul que le journal",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « attendu : année, société, clôture »"
+   },
+   {
+    "cas": "FEC du cabinet absent",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « FEC du cabinet absent »"
+   },
+   {
+    "cas": "À-nouveaux égaux au centime au FEC de l'exercice précédent",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « règles des experts »"
+   },
+   {
+    "cas": "Un seul élément faux dans une longue liste (un solde de banque, un prêt)",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « un seul élément faux dans une longue liste »"
+   },
+   {
+    "cas": "Solde d'un gérant : l'imprimé dit autre chose que le calcul de l'appli",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « règles des experts »"
+   },
+   {
+    "cas": "Compte « à prouver » mais égal à celui du cabinet (société)",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « règles des experts »"
+   },
+   {
+    "cas": "Code ajouté ou retiré dans le code des journaux",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « programme : la fiche, la requête »"
+   },
+   {
+    "cas": "Listes d'habitude vides (refus, ruptures, écarts, dépenses acceptées) cette fois remplies",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « chaque exigence de la liste a sa panne » ; « règles des experts »"
+   },
+   {
+    "cas": "Paiement à la conciergerie sans facture",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « règles des experts »"
+   },
+   {
+    "cas": "Écart du résultat avant impôt sans cause, comptes tous expliqués (société)",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « règles des experts » ; « comparaisons strictes »"
+   },
+   {
+    "cas": "Robot en échec : l'ancien journal d'une société est encore le journal actif",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « attendu : année, société, clôture »"
+   },
+   {
+    "cas": "Fiche et jugement publiés dans le dépôt ou un journal de robot",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js : « forme relevée : types, nombres » ; « champ inconnu : dit et bloquant »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/forme-journaux.test.js : « journal absent ou illisible » ; « la liste est bien formée ; une liste abîmée arrête tout, jamais une liste réduite »",
+   "service_sature": "aucun service appelé ; tests/forme-journaux.test.js : « programme : la fiche, la requête »",
+   "donnee_absente": "tests/forme-journaux.test.js : « journal absent ou illisible » ; « attendu : année, société, clôture » ; « réglages de l'entité »"
+  },
+  "tests": "Suite entière le 24/12/2026 sur d9b00b15 : 9141 réussis, 0 échec, 252 sautés dans ce poste (réglages privés ou navigateur absents ; la recette les joue) ; syntaxe, style et types sans erreur. Environ 45 pannes posées une à une dans le module et le programme : toutes vues, sauf une équivalente (nom d'entité hérité, impossible en majuscules)",
+  "retour_arriere": "git revert ; rien n'est branché ni rangé",
+  "controle_en_ligne": "rien à voir en ligne : module pas branché ; à contrôler quand e1 le lira, sur le vrai journal, sans rien écrire"
+ }
+}
