@@ -33,6 +33,20 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     sans_code: ['la lettre définitive et sa date se posent une seule fois, à la validation'],
     hors_regle: []
   },
+  'lmnp-regularisation-sejour-ancien': {
+    essais: [
+      'une reprise pour un séjour ancien est écrite au 706 contre le 467, à la date du paiement',
+      'le départ du 1er janvier de l\'exercice précédent est un séjour ancien, celui du 2 janvier non',
+      'la commission imprimée d\'une somme versée va au 622, à part du loyer',
+      'une reprise et un versement du même jour font deux écritures, chacune avec sa source',
+      'une somme payée pour un séjour fini dans l\'exercice précédent reste écartée',
+      'un solde de tiers à l\'ouverture empêche l\'écriture',
+      'des à-nouveaux non lus empêchent l\'écriture',
+      'payée en banque, la régularisation reste à prouver'
+    ],
+    sans_code: ['un motif lu qui révélerait une erreur la ferait revoir'],
+    hors_regle: ['Cette limite est un choix de prudence, sans texte.']
+  },
   'lmnp-somme-due-plateforme': {
     essais: [
       'un versement de fin décembre que rien ne paie est compté dans la somme due',
