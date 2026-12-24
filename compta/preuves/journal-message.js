@@ -6,6 +6,8 @@ export const ARRETS = Object.freeze(['annee-illisible', 'banque-absente', 'banqu
   'journal-en-erreur', 'moteur-faux', 'decisions-illisibles', 'fec-en-erreur', 'comparaison-en-erreur', 'lecture-ratee', 'entrees-changees', 'ecriture-refusee', 'ecriture-ratee']);
 /** raisons du journal, de la fin d'année et de la comparaison : comptées, jamais bloquantes */
 export const RAISONS = Object.freeze(['liasse-absente', 'liasse-perimee', 'fin-annee-en-erreur', 'fin-annee-incomplete', 'fec-absent', 'fec-precedent-absent', 'fec-precedent-illisible',
+  // compta/preuves/affectation.js (lot A77t)
+  'affectation-a-prouver', 'affectation-sans-destination', 'affectation-sans-a-nouveaux',
   // compta/preuves/journal-plateformes.js
   'plateformes-en-erreur', 'plateformes-refusees', 'plateformes-incompletes',
   // compta/preuves/journal-autre-profil.js
