@@ -9,7 +9,7 @@
  "base": "d97a977f98f2d0df2acc724c61d41028bcb73ad9",
  "relu": "32e8be3f603d6a85cebc451efe40b807e259524f",
  "rapport": "docs/lots/LOT-A63f2-relecture.md",
- "rapport_sha256": "3e9762e4c2e541885babff43cd8a8101416e2bf65b32987e0715a31a20793b6f",
+ "rapport_sha256": "75d3d80b532a27f316767d98b2e041ed2dc51e48186dd17386f029a07f1e1194",
  "regles_comptables": "aucune : pas de règle nouvelle, une cause d'écart demande une condition de plus ; aucun montant ni écriture ne change",
  "fin": {
   "points": [
