@@ -1,6 +1,6 @@
 {
  "lot": "ouverture-source-2",
- "code": "4a2ca94975befeda513c5ead440586ad3ef5242b",
+ "code": "29fba81f58fc2462f5d6acc2c595ed8a81e244c7",
  "cas": [
   {
    "cas": "Location meublée 2025, cinq comptes suivis (sources contrôlées « bonne » en base le 24/12 au lot ouverture-source-1).",
@@ -25,7 +25,7 @@
   {
    "cas": "Le jeu « releves » de N ou de N-1 change pendant le calcul.",
    "conforme": true,
-   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : « entrees-changees » pour l'une et l'autre année, rien d'écrit ; jeu de N et de N-1 lus une seule fois avant l'écriture (essai vu rouge si le module relit la base)"
+   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : « entrees-changees » pour l'une et l'autre année, rien d'écrit ; le module reçoit les jeux déjà lus par le journal (essai vu rouge si le module relit la base)"
   },
   {
    "cas": "Ancien journal rangé avant ce lot, sans la rubrique.",
