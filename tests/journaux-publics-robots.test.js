@@ -16,7 +16,7 @@ const RACINE = new URL('../', import.meta.url).pathname, T = 'TEMOINPRIVE';
 const FAITS = ['bilan-nuit', 'chiffres-prets', 'controles-nuit', 'maintenance', 'memoire', 'pieces', 'surveillance', 'tri-claude', 'tri-mails'];
 // Les autres fichiers de .github/workflows, chacun avec la raison : un robot nouveau est refusé tant qu'il n'est pas classé ici ou dans FAITS.
 const AUTRES = /** @type {Record<string, string>} */ ({
-  'chiffrer-donnees-test': 'n’écrit que des fichiers chiffrés', recette: 'tests, sans réponse de Mon QG', 'valeurs-branche': 'essai 52b : fichier, ligne et genre, sans réponse de Mon QG', tests: 'tests, sans réponse de Mon QG', 'taux-bce': 'taux publics de la BCE',
+  'chiffrer-donnees-test': 'n’écrit que des fichiers chiffrés', recette: 'tests, sans réponse de Mon QG', 'inventaire-branche': 'essai de l’inventaire, noms de fichiers du dépôt, sans réponse de Mon QG', 'valeurs-branche': 'essai 52b : fichier, ligne et genre, sans réponse de Mon QG', tests: 'tests, sans réponse de Mon QG', 'taux-bce': 'taux publics de la BCE',
   'robot-ohm': 'sortie du robot dans un fichier chiffré (D104)', 'robots-sites': 'sortie du robot dans un fichier chiffré (D104)', 'lmnp-pointage': 'sortie du robot dans un fichier chiffré (D104)',
   'compta-archive': 'nombres et codes d’une liste fermée (tests/archive-pieces.test.js, 74a-14)', 'compta-classement': 'compteurs, pas encore passé par public.sh', 'compta-garde': 'compteurs, pas encore passé par public.sh', 'compta-intermediaires': 'compteurs, pas encore passé par public.sh', 'compta-journal': 'compteurs, pas encore passé par public.sh',
   ecran: 'pas encore passé par public.sh', sauvegarde: 'tenu par le fil sécurité, pas encore passé par public.sh'

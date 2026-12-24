@@ -2,7 +2,10 @@
 // dans une tâche à part ; un test sauté, aucun test, ou un résultat coupé = rouge.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { ouvreNavigateur, fichiersEcran, juger, versionPlaywright, preparer, environnement } from '../scripts/tests-ecran.mjs';
 
 const lire = (/** @type {string} */ f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -55,6 +58,29 @@ test('version du navigateur = celle du PC, lue ; package.json de l’appli jamai
   assert.equal(environnement({ QG_CLE_DONNEES_TEST: 'x', GH_TOKEN: 'y', PATH: 'p' }).QG_CLE_DONNEES_TEST, undefined);
   assert.equal(environnement({ GH_TOKEN: 'y' }).GH_TOKEN, undefined);
   assert.equal(environnement({ PATH: 'p' }).TZ, 'Europe/Paris');
+});
+
+test('recette : le travail « tests » a 25 minutes au moins (coupé à 15 le 24/12/2026 : plus rien ne partait en ligne), 35 au plus', () => {
+  const r = lire('.github/workflows/recette.yml'), t = r.slice(r.indexOf('\n  tests:'), r.indexOf('\n  ecrans:'));
+  assert.match(t, /- run: npm test\n/); assert.doesNotMatch(t, /continue-on-error/);
+  const l = [...t.matchAll(/timeout-minutes: (\d+)/g)].map((x) => Number(x[1]));
+  assert.equal(l.length, 1); assert.ok(l[0] >= 25 && l[0] <= 35, String(l[0]));
+});
+
+test('npm test : trois fichiers d’essais à la fois, tous les fichiers, un seul total ; un essai rouge ou un arrêt en erreur = échec', () => {
+  const t = JSON.parse(lire('package.json')).scripts.test;
+  assert.match(t, /&& TZ=Europe\/Paris node --test --test-concurrency=3 tests\/\*\.test\.js &&/); assert.doesNotMatch(t, /\|\||;/);
+  const d = mkdtempSync(join(tmpdir(), 'ensemble-')), env = { PATH: process.env.PATH };
+  const lancer = (/** @type {Record<string, string>} */ x) => {
+    for (const [f, c] of Object.entries({ 'a.test.js': VERT, 'b.test.js': VERT, 'c.test.js': VERT, ...x })) writeFileSync(join(d, f), c);
+    const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=3', 'a.test.js', 'b.test.js', 'c.test.js'], { cwd: d, env, encoding: 'utf8', timeout: 60e3 });
+    return { code: r.status, joues: Number(/^# tests (\d+)$/m.exec(r.stdout)?.[1]) };
+  };
+  const VERT = "require('node:test')('un', () => {}); require('node:test')('deux', () => {});\n";
+  try {
+    assert.deepEqual(lancer({}), { code: 0, joues: 6 });
+    for (const [nom, c] of [['rouge', "require('node:test')('un', () => { throw new Error('x'); });"], ['arrêt en erreur', 'process.exit(1);'], ['tué', "process.kill(process.pid, 'SIGKILL');"], ['ne se charge pas', 'const = ;']]) assert.equal(lancer({ 'b.test.js': c }).code, 1, nom);
+  } finally { rmSync(d, { recursive: true, force: true }); }
 });
 
 test('recette : écrans dans une tâche à part, sans clé ; exigés avant la mise en ligne et relancés sur tout mélange', () => {

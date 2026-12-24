@@ -380,5 +380,9 @@
         ]
       }
     }
+  },
+  "libelles_pcg": {
+    "_source": "Lot FCI-71b (étape 71, 24/12/2026) : libellé du plan comptable général (règlement ANC n° 2014-03, liste des comptes, article 932-1) pour les seuls comptes créés par la configuration d'une société (attente, virement_interne) quand ni le FEC de N-1 ni le grand livre de l'exercice ne donnent de libellé ; texte officiel non joignable depuis le cloud le 24/12 (site de l'ANC refusé), libellés recoupés sur trois plans comptables publiés, à relire sur le texte officiel.",
+    "comptes": { "471000": "Comptes d'attente", "580000": "Virements internes" }
   }
 }

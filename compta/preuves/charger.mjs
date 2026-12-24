@@ -10,6 +10,7 @@
 // Code de sortie 1 au moindre écart, PDF injoignable ou relevé changé (jamais « sauté »).
 
 import crypto from 'node:crypto';
+import { appendFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { adresse } from '../../api/_adresse.js';
@@ -21,6 +22,7 @@ import { texteOffice } from '../faits/texte-office.js';
 import { aJuger, controlerRythmes, fecManquant, jourDuPassage, releveAttendu } from './annee-en-cours.js';
 import { bilanFichiers, nouveauCompte, opDirecte, prendreFichier } from './fichier-direct.js';
 import { ligneDossiers } from './dossiers.js';
+import { memoireJournal } from './memoire-journal.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
@@ -36,8 +38,8 @@ async function jeton(/** @type {AbortSignal | undefined} */ signal) {
 }
 /** lot onedrive-direct : fichiers pris sur OneDrive pendant ce passage, bilan (nombres seulement) écrit à la fin */
 /** @type {ReturnType<typeof nouveauCompte> | null} */ let fichiers = null;
-/** @param {string} q @param {any} [corps] */
-export async function appli(q, corps) {
+/** @param {string} q @param {any} [corps] @param {boolean} [seul] true = l'appelant redemande lui-même, jamais deux relances l'une dans l'autre */
+export async function appli(q, corps, seul = false) {
   // retour en arrière : VOIE_FICHIERS=appli (variable du dépôt) = contenu servi par l'appli, comme avant
   if (!corps && opDirecte(q) && process.env.VOIE_FICHIERS !== 'appli') {
     if (!fichiers) { const c = fichiers = nouveauCompte(); process.once('exit', () => console.log(bilanFichiers(c))); }
@@ -47,7 +49,7 @@ export async function appli(q, corps) {
   const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|scansrobot|cacherobot|fecfaits|plateformefaits|paypalfaits|gerantfaits|relevefaits|documentsfaits|archive|ouverturelmnp|formefec|ouvertureentite|recalculbase|facturesbase|taxefaits|avisfaits|journallmnp)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14) ; cacherobot : lecture ou rangement de la mémoire du robot, rejouable ; scansrobot : idem
   for (let essai = 1; ; essai++) {
     try { return await appliUneFois(q, corps); } catch (e) {
-      if (!relancable || essai >= 3) throw e;
+      if (seul === true || !relancable || essai >= 3) throw e;
       await new Promise((ok) => setTimeout(ok, essai * 3000));
     }
   }
@@ -174,10 +176,15 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
   // relecture code 1 (GRAVE) : un texte sans compte ni écriture lus (scan mal lu, format changé) ne laisse jamais le robot vert
   if (!dernier.comptes || !dernier.ecritures) { log(`ÉCART grand livre ${entite} ${an} : ${dernier.comptes || 0} compte(s), ${dernier.ecritures || 0} écriture(s) lus`); return 1; }
   log(`grand livre ${entite} ${an} : ${dernier.comptes} comptes, ${dernier.ecritures} écritures lues, ${dernier.ecrituresAProuver || 0} à prouver`);
+  return bilanInventaire(an, entite, dernier.inventaire, log) || plaquetteN1 ? 1 : 0;
+}
+
+/** compte rendu de l'inventaire (nombres seulement) ; aussi pour un passage depuis la base (lot societes-base)
+ * @param {number} an @param {string} entite @param {any} inv réponse de rangerInventaireEntite @param {(m: string) => void} log @returns {number} écarts */
+export function bilanInventaire(an, entite, inv, log) {
   // lot FCI-B2-1a-1 : inventaire (action 32 bis) attendu si l'entité a son réglage ; absent, en erreur ou avec une pièce sans statut = rouge
   const C = createRequire(import.meta.url)('../../config/classement-entites.json');
-  if (!(C.entites && C.entites[entite] && C.entites[entite].inventaire)) return plaquetteN1 ? 1 : 0;
-  const inv = dernier.inventaire;
+  if (!(C.entites && C.entites[entite] && C.entites[entite].inventaire)) return 0;
   if (!inv || !inv.ok || !inv.compteurs || inv.compteurs.sansStatut) { log(`ÉCART inventaire ${entite} ${an} : ${inv ? (inv.erreurs || []).join(' ; ') || 'pièce sans statut' : 'non calculé'}`); return 1; }
   const k = inv.compteurs;
   log(`inventaire ${entite} ${an} : ${k.pieces} pièces du cabinet (${Object.entries(k).filter(([n]) => n.startsWith('journal_')).map(([n, v]) => `${n.slice(8)} ${v}`).join(', ')}), ${k.prouvees} prouvées, ${k.aProuver} à prouver (dont ${k.horsRubrique} hors rubrique, ${k.ouverture} d'ouverture${k.ouvertureConformes !== undefined ? ` dont ${k.ouvertureConformes} conformes au FEC ${an - 1}` : ''}), 0 sans statut`);
@@ -192,36 +199,55 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
     if (!k.soldes || k.soldesSansStatut) { log(`ÉCART soldes ${entite} ${an} : ${!k.soldes ? 'aucun compte calculé' : `${k.soldesSansStatut} sans statut`}`); return 1; }
     log(`soldes ${entite} ${an} : ${k.soldes} comptes (comptes courants, participations, titres), ${k.soldesProuves || 0} prouvés, ${k.soldesNonRetenus} sans solde retenu, 0 sans statut`);
   }
-  return plaquetteN1 ? 1 : 0;
+  return 0;
 }
+
+/** phrases du journal public, communes au passage complet et au passage depuis la base (lot societes-base) @param {any} c */
+export const phraseClassement = (c) => (c.ok ? `${c.reliees} reliée(s) dont ${c.relieesParTotal ?? 0} par total annuel, ${c.aProuver} à prouver dont ${c.notesReliees ?? 0} note(s) de frais reliée(s) à leur document, ${c.ventesReliees ?? 0} encaissement(s) relié(s) à une facture émise, ${c.sansLigne ?? c.facturesSansLigne} document(s) sans ligne` : sansChiffre(c.erreur));
+/** @param {any} t */
+export const phraseTva = (t) => (t.sansObjet ? `TVA : ${sansChiffre(t.sansObjet)}` : t.ok ? `TVA par trimestre : ${Object.entries(t.parTrimestre || {}).map(([m, n]) => `${m} ${Object.entries(/** @type {any} */ (n)).map(([s, k]) => `${k} ${s}`).join(', ')}`).join(' ; ')}${t.debitsNonAttribues ? ` ; ${t.debitsNonAttribues} débit(s) de TVA non attribué(s) à un trimestre` : ''}` : `TVA non calculée : ${sansChiffre(t.erreur || '')}`);
 
 /** lot FCI-robot-vert : raisons de non-lecture qui sont une panne du robot (passage rouge) ; « format non lu » = pièce à prouver */
 const PANNES = ['outil absent', 'fichier illisible'];
-export async function rangerFaitsDocuments(an, entite, appel = appli, log = console.log, texteDe = texteDuPdf, ocr = texteOcrColonnes, doc = texteDuDoc, attente = false) {
+/** @typedef {Awaited<ReturnType<typeof memoireJournal>>} Memoire */
+export async function rangerFaitsDocuments(an, entite, appel = appli, log = console.log, texteDe = texteDuPdf, ocr = texteOcrColonnes, doc = texteDuDoc, attente = false, /** @type {Memoire} */ memoire = null) {
   try {
     const l = await appel(`op=documents&an=${an}&entite=${entite}`);
     if (!l.ok) { log(l.erreur === 'entité sans documents suivis' ? 'documents : aucun suivi pour cette entité' : `ÉCART documents : ${sansChiffre(l.erreur)}`); return l.erreur === 'entité sans documents suivis' ? 0 : 1; }
     let ecarts = 0;
-    const entrees = /** @type {{ id: string, compte: string, fichiers: { id: string, nom: string }[] }[]} */ (l.entrees || []);
+    const entrees = /** @type {{ id: string, compte: string, fichiers: import('./memoire-journal.js').Suivi[] }[]} */ (l.entrees || []);
     for (const [n, e] of entrees.entries()) {
       const derniere = n === entrees.length - 1;
       const q = `op=documentsfaits&an=${an}&entite=${entite}&entree=${encodeURIComponent(e.id)}${derniere ? '' : '&classer=non'}`;
       /** @type {{ id: string, empreinte: string, texte?: string, origine?: string }[]} */ const meta = [];
       /** @type {Map<string, { octets: Buffer, nom: string }>} */ const octetsDe = new Map();
       let erreurs = 0, pannes = 0;
-      for (const f of e.fichiers) {
+      /** prend le fichier sur OneDrive ; null = injoignable ou changé @param {import('./memoire-journal.js').Suivi} f */
+      const prendre = async (f) => {
         const p = await appel(requetePdf(e.compte, f.id, `&document=${entite}&entree=${encodeURIComponent(e.id)}&an=${an}`));
-        if (!p.ok) { erreurs++; continue; }
+        if (!p.ok) return null;
         const octets = Buffer.from(p.pdf, 'base64');
         const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
-        if (empreinte !== p.empreinte) { erreurs++; continue; }
-        meta.push({ id: f.id, empreinte }); octetsDe.set(empreinte, { octets, nom: f.nom });
+        if (empreinte !== p.empreinte) return null;
+        memoire?.noter(f, p.fichier, octets, { empreinte });
+        octetsDe.set(empreinte, { octets, nom: f.nom });
+        return empreinte;
+      };
+      for (const f of e.fichiers) {
+        const empreinte = memoire?.prendre(f, false)?.empreinte || await prendre(f);
+        if (empreinte) meta.push({ id: f.id, empreinte }); else erreurs++;
       }
       if (erreurs) log(`ÉCART documents ${e.id} : ${erreurs} fichier(s) injoignable(s) ou changé(s) pendant le téléchargement (comptés manquants)`);
       let r = await appel(q, { documents: meta });
       // texte extrait seulement pour les documents que le serveur demande (jamais rangés) : un document n'est lu qu'une fois
       if (r.ok && Array.isArray(r.aLire) && r.aLire.length) {
         const demandes = new Set(r.aLire);
+        // lot memoire-journal-1 : texte demandé d'un document dont seule l'empreinte était gardée = pris maintenant ; autre contenu = compté manquant
+        for (const m of meta.filter((x) => demandes.has(x.empreinte) && !octetsDe.has(x.empreinte))) {
+          if (await prendre(/** @type {any} */ (e.fichiers.find((f) => f.id === m.id))) === m.empreinte) continue;
+          meta.splice(meta.indexOf(m), 1); erreurs++;
+          log(`ÉCART documents ${e.id} : 1 fichier injoignable ou changé pendant le téléchargement (compté manquant)`);
+        }
         r = await appel(q, { documents: meta.map((m) => {
           if (!demandes.has(m.empreinte)) return m;
           const { octets, nom } = /** @type {{ octets: Buffer, nom: string }} */ (octetsDe.get(m.empreinte));
@@ -232,7 +258,7 @@ export async function rangerFaitsDocuments(an, entite, appel = appli, log = cons
       }
       if (!r.ok || (Array.isArray(r.aLire) && r.aLire.length)) { log(`ÉCART documents ${e.id} : ${sansChiffre(r.erreur || 'documents toujours demandés après envoi')}`); ecarts = 1; continue; }
       const c = r.classement || {};
-      log(`documents ${e.id} : ${r.documents} lu(s) en base, ${r.lus} lu(s) une fois, ${r.aProuver} à prouver, ${r.trous} trou(s), ${r.manquants} manquant(s)${r.nonLus ? `, ${r.nonLus} non lu(s)` : ''}${r.horsMotif ? `, ${r.horsMotif} hors motif${r.autres ? ` dont ${r.autres} autre(s) pièce(s) signalée(s)` : ''}` : ''}${r.complet ? ', complet' : ''}${Number.isInteger(r.interets) ? ` ; intérêts : ${r.interets} lu(s), ${r.interetsAProuver} à prouver` : ''}${r.raisons && Object.keys(r.raisons).length ? ` ; raisons : ${Object.entries(r.raisons).map(([m, n]) => `${sansChiffre(m)} ×${n}`).join(' | ')}` : ''}${derniere ? ` ; classement : ${c.ok ? `${c.reliees} reliée(s) dont ${c.relieesParTotal ?? 0} par total annuel, ${c.aProuver} à prouver dont ${c.notesReliees ?? 0} note(s) de frais reliée(s) à leur document, ${c.ventesReliees ?? 0} encaissement(s) relié(s) à une facture émise, ${c.sansLigne ?? c.facturesSansLigne} document(s) sans ligne` : sansChiffre(c.erreur)}` : ''}`);
+      log(`documents ${e.id} : ${r.documents} lu(s) en base, ${r.lus} lu(s) une fois, ${r.aProuver} à prouver, ${r.trous} trou(s), ${r.manquants} manquant(s)${r.nonLus ? `, ${r.nonLus} non lu(s)` : ''}${r.horsMotif ? `, ${r.horsMotif} hors motif${r.autres ? ` dont ${r.autres} autre(s) pièce(s) signalée(s)` : ''}` : ''}${r.complet ? ', complet' : ''}${Number.isInteger(r.interets) ? ` ; intérêts : ${r.interets} lu(s), ${r.interetsAProuver} à prouver` : ''}${r.raisons && Object.keys(r.raisons).length ? ` ; raisons : ${Object.entries(r.raisons).map(([m, n]) => `${sansChiffre(m)} ×${n}`).join(' | ')}` : ''}${derniere ? ` ; classement : ${phraseClassement(c)}` : ''}`);
       // lot FCI-robot-vert : « à prouver » et trous listés ci-dessus = passage vert ; rouge seulement pour une vraie erreur (fichier
       // injoignable ou changé, fichier listé non rangé, classement non calculé)
       if (pannes) log(`ÉCART documents ${e.id} : ${pannes} fichier(s) non lu(s) par panne du robot (outil absent ou fichier illisible)`);
@@ -243,7 +269,7 @@ export async function rangerFaitsDocuments(an, entite, appel = appli, log = cons
       else if (derniere && !c.ok) log(`ÉCART classement : ${sansChiffre(c.erreur || 'non calculé')}`);
       // lot FCI-32-1 : cases de TVA par trimestre (statuts comptés, aucun montant au journal public)
       if (derniere && c.ok && c.tva && !c.tva.ok) ecarts = 1; // TVA non calculée = vraie erreur (robot rouge)
-      if (derniere && c.ok && c.tva) log(c.tva.sansObjet ? `TVA : ${sansChiffre(c.tva.sansObjet)}` : c.tva.ok ? `TVA par trimestre : ${Object.entries(c.tva.parTrimestre || {}).map(([t, n]) => `${t} ${Object.entries(/** @type {any} */ (n)).map(([s, k]) => `${k} ${s}`).join(', ')}`).join(' ; ')}${c.tva.debitsNonAttribues ? ` ; ${c.tva.debitsNonAttribues} débit(s) de TVA non attribué(s) à un trimestre` : ''}` : `TVA non calculée : ${sansChiffre(c.tva.erreur || '')}`);
+      if (derniere && c.ok && c.tva) log(phraseTva(c.tva));
       if (erreurs || pannes || r.manquants > 0 || (derniere && !c.ok && !pasFini)) ecarts = 1;
     }
     return ecarts;
@@ -338,6 +364,8 @@ async function main() {
     if (!fins) { const e = await etatBase(true); if (!e.fins) return undefined; fins = e.fins; }
     return /** @type {Record<string, string>} */ (fins)[id] || null;
   };
+  // lot memoire-journal-1 : fichiers déjà lus et inchangés, ni repris ni relus ; « comparer » = passage complet de contrôle, sans mémoire
+  const memoire = await memoireJournal({ appel: appli, chemin: Number(process.env.COMPARER_FICHIERS) > 0 ? '' : process.env.MEMOIRE_JOURNAL });
   const liste = await appli(`op=releves&an=${AN}${ENT}`);
   if (!liste.ok) { console.log(`::error::liste des relevés : ${sansChiffre(liste.erreur)}`); process.exit(1); }
   console.log(ligneDossiers(liste.comptes));
@@ -350,22 +378,27 @@ async function main() {
   /** @type {any[]} */ const justes = []; // lot Chelsy-35 : relevés lus et jugés justes, toutes les copies leur sont comparées
   for (const c of liste.comptes) {
     /** @type {Map<string, any>} */ const lus = new Map();
-    const lire = async (/** @type {{nom:string,id:string}} */ f) => {
+    const lire = async (/** @type {import('./memoire-journal.js').Suivi} */ f) => {
       if (lus.has(f.nom)) return lus.get(f.nom);
+      const juge = (/** @type {string} */ empreinte, /** @type {string} */ texte, /** @type {'texte'|'ocr'} */ origine, /** @type {string | undefined} */ fichier) => {
+        textes.set(empreinte, texte);
+        const x = { ...lireReleve(texte, c.banque), empreinte, origine, version_lecteur: VERSION_LECTEUR, id: f.id, nom: f.nom, compte: c.id, fichier };
+        lus.set(f.nom, x); return x;
+      };
+      const g = memoire?.prendre(f, true);
+      if (g) { if (g.origine === 'ocr') scans++; return juge(g.empreinte, String(g.texte), g.origine || 'texte', f.fichier); }
       const p = await pdfDe(c.id, f.id);
       if (!p.ok) { lus.set(f.nom, { erreur: `PDF injoignable (${sansChiffre(p.erreur)})` }); return lus.get(f.nom); }
       const octets = Buffer.from(p.pdf, 'base64');
       const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
       if (empreinte !== p.empreinte) { lus.set(f.nom, { erreur: 'PDF changé pendant le téléchargement' }); return lus.get(f.nom); }
       // lot FCI-30 : PDF sans texte (scan) = OCR en colonnes (compta/preuves/ocr-colonnes.js), jugé comme les autres
-      let texte = texteDuPdf(octets), origine = 'texte';
+      let texte = texteDuPdf(octets), origine = /** @type {'texte'|'ocr'} */ ('texte');
       if (estScan(texte)) {
         try { texte = texteOcrColonnes(octets); origine = 'ocr'; scans++; } catch (e) { lus.set(f.nom, { erreur: `scan illisible par l'OCR (${sansChiffre(/** @type {Error} */ (e).message)})` }); return lus.get(f.nom); }
       }
-      textes.set(empreinte, texte);
-      const r = lireReleve(texte, c.banque);
-      const x = { ...r, empreinte, origine, version_lecteur: VERSION_LECTEUR, id: f.id, nom: f.nom, compte: c.id, fichier: p.fichier };
-      lus.set(f.nom, x); return x;
+      memoire?.noter(f, p.fichier, octets, { empreinte, texte, origine });
+      return juge(empreinte, texte, origine, p.fichier);
     };
     for (const f of c.annee) await lire(f);
     const suite = [];
@@ -415,21 +448,31 @@ async function main() {
   for (const c of liste.comptes) {
     let exactes = 0, lectures = 0;
     for (const f of c.copies || []) {
+      const connue = memoire?.prendre(f, false);
+      if (connue && justes.some((l) => l.empreinte === connue.empreinte)) { exactes++; continue; }
+      if (connue && connue.texte) { // déjà lue : même comparaison aux relevés de ce passage
+        if (connue.origine === 'ocr') scans++;
+        if (copieDe(lireReleve(connue.texte, c.banque), justes)) { lectures++; continue; }
+        ecarts++; console.log(`ÉCART ${c.id} : copie ${sansChiffre(f.nom)} différente de tout relevé lu (à prouver)`); continue;
+      }
       const p = await pdfDe(c.id, f.id, true);
       if (!p.ok) { ecarts++; console.log(`ÉCART ${c.id} : copie injoignable (${sansChiffre(p.erreur)})`); continue; }
       const octets = Buffer.from(p.pdf, 'base64');
       const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
-      if (justes.some((l) => l.empreinte === empreinte)) { exactes++; continue; }
-      let texte = texteDuPdf(octets);
-      if (estScan(texte)) { try { texte = texteOcrColonnes(octets); scans++; } catch { texte = ''; } }
+      if (justes.some((l) => l.empreinte === empreinte)) { exactes++; memoire?.noter(f, p.fichier, octets, { empreinte }); continue; }
+      let texte = texteDuPdf(octets), origine = /** @type {'texte'|'ocr'} */ ('texte');
+      if (estScan(texte)) { try { texte = texteOcrColonnes(octets); origine = 'ocr'; scans++; } catch { texte = ''; } }
+      if (texte.trim()) memoire?.noter(f, p.fichier, octets, { empreinte, texte, origine });
       if (copieDe(lireReleve(texte, c.banque), justes)) lectures++;
       else { ecarts++; console.log(`ÉCART ${c.id} : copie ${sansChiffre(f.nom)} différente de tout relevé lu (à prouver)`); }
     }
     if ((c.copies || []).length) console.log(`${c.id} : ${(c.copies || []).length} copie(s), ${exactes} même PDF qu'un relevé lu, ${lectures} même lecture qu'un relevé lu`);
   }
   if (envoi.length) ecarts += await rangerFaitsReleves(AN, envoi, textes, appli, console.log, ENT);
-  if (ENT) ecarts += await rangerFaitsDocuments(AN, ENTITE, appli, console.log, texteDuPdf, texteOcrColonnes, texteDuDoc, !juger && attentes > 0 && !retards); // lot FCI-31b-1 : après les relevés (le classement les lit)
+  if (ENT) ecarts += await rangerFaitsDocuments(AN, ENTITE, appli, console.log, texteDuPdf, texteOcrColonnes, texteDuDoc, !juger && attentes > 0 && !retards, memoire); // lot FCI-31b-1 : après les relevés (le classement les lit)
   if (ENT) ecarts += await rangerGrandLivre(AN, ENTITE, appli, console.log, juger); // lot FCI-B2-0 : grand livre du cabinet en faits (entité sans étape « pièces et journal »)
+  // lot memoire-journal-1 : gardé même si le passage finit rouge (écart compta) ; en panne = passage inchangé, phrase fixe
+  try { if (memoire?.enregistrer() && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'memoire=oui\n'); } catch { console.log('mémoire sur place : pas gardée (écriture impossible)'); }
   const etat = await etatBase();
   console.log(`base : ${etat.tables ? `${etat.releves} relevés, ${etat.lignes} lignes, ${etat.sansReleve} ligne(s) sans relevé connu${etat.attendu !== etat.lignes ? ', lignes ≠ total des relevés' : ''}` : `illisible (${sansChiffre(etat.erreur)})`}`);
   if (!etat.ok) ecarts++;

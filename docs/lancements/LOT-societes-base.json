@@ -1,0 +1,210 @@
+{
+ "lot": "societes-base",
+ "demande": [
+  "Faire passer FCI 2025 et Chelsy 2025 depuis la base, de la même façon que la LMNP, par l'appli de secours",
+  "Lancement à la main seulement, aucun horaire rallumé",
+  "Dire clairement ce qui n'a pas été relu (relevés, papiers, FEC du cabinet, avis d'impôt), jamais un passage présenté comme complet",
+  "Aucun passage si le secours et le robot n'ont pas exactement le même code"
+ ],
+ "existant": "Tout le calcul existe côté serveur et est repris tel quel : rangerInventaireEntite, rangerClassementEntite (classement et TVA), rangerJournalEntite, rangerOuvertureEntite, rangerFormeFec, rangerLiasseEntite ; tous lisent et écrivent seulement en base. Même code exigé : empreinteDuCode. Dit du journal : compta/preuves/pieces-entite.mjs. Cherché dans api/compta.js, compta-journal.yml, charger.mjs : ces calculs attendent un jeton OneDrive et aucun passage de société ne sait s'en passer. Vu en base le 24/12 : tous les jeux attendus des deux sociétés sont là, à la version des lecteurs en vigueur. Les procès-verbaux des SCI lus par le journal viennent aussi de la base, comme au passage complet.",
+ "preuve_de_fin": "Sur des données inventées : les opérations répondent sans jeton OneDrive, refusent un code différent sans rien écrire, et le passage dit la même chose que le passage complet pour les mêmes données en base. Puis un passage à la main par société sur la vraie base : mêmes nombres (écritures, soldes de banque, comptes égaux, écarts sans cause) que les passages complets du 23/12, sauf règle changée depuis.",
+ "cas_reels": [
+  {
+   "cas": "Mêmes règles, mêmes jeux que le dernier passage complet",
+   "attendu": "Chaque calcul répond « déjà rangé », mêmes nombres, rien de nouveau en base",
+   "piege": false
+  },
+  {
+   "cas": "Une règle de classement, d'inventaire ou de journal d'une société a changé depuis le dernier passage",
+   "attendu": "Une seule opération prépare (op=societebase) : contrôle des jeux, inventaire depuis le grand livre déjà rangé, classement, TVA ; puis ouverture, journal, forme du FEC et liasse, dans l'ordre du passage complet",
+   "piege": false
+  },
+  {
+   "cas": "Le secours a un code différent de celui du robot, ou ne sait pas lire le sien",
+   "attendu": "Refus avant toute écriture, robot rouge, aucune étape suivante",
+   "piege": true
+  },
+  {
+   "cas": "Le secours est mis à jour au milieu du passage",
+   "attendu": "Chaque opération porte l'empreinte du code et la refuse si elle diffère ; le passage s'arrête rouge",
+   "piege": true
+  },
+  {
+   "cas": "Le passage complet appelle les mêmes opérations, sans empreinte",
+   "attendu": "Rien ne change pour lui : même ordre, mêmes messages, mêmes codes de fin",
+   "piege": true
+  },
+  {
+   "cas": "Pas de jeton OneDrive sur le secours",
+   "attendu": "L'opération de préparation et les quatre calculs répondent avant la demande de jeton ; fecfaits, piecesentite et les autres la gardent",
+   "piege": true
+  },
+  {
+   "cas": "Un autre robot que « Journal de banque » appelle la nouvelle opération",
+   "attendu": "Refus 403, comme les autres opérations des sociétés",
+   "piege": true
+  },
+  {
+   "cas": "Case « depuis la base » cochée sans société, ou avec LMNP",
+   "attendu": "Refus dit en clair (la LMNP passe par le robot « Classement »), rien n'est appelé",
+   "piege": true
+  },
+  {
+   "cas": "Case « depuis la base » cochée avec « charger = oui » ou un jour simulé",
+   "attendu": "Refus dit en clair : rien ne peut être chargé sans OneDrive",
+   "piege": true
+  },
+  {
+   "cas": "Société inconnue, sans règles ou sans journal réglé",
+   "attendu": "Refus dit en clair, rien n'est écrit, jamais vert",
+   "piege": true
+  },
+  {
+   "cas": "Exercice pas encore à juger (2026 avant sa date)",
+   "attendu": "Refus dit en clair, rien n'est calculé, jamais vert",
+   "piege": true
+  },
+  {
+   "cas": "Relevés de l'exercice incomplets en base",
+   "attendu": "Classement non calculé : le passage s'arrête rouge et le journal en place reste",
+   "piege": true
+  },
+  {
+   "cas": "Relevé ou papier ajouté dans OneDrive depuis le dernier passage complet",
+   "attendu": "Non vu, dit en toutes lettres au début du passage avec la date du dernier relevé des jeux lus si elle est connue ; le passage n'est jamais dit complet",
+   "piege": true
+  },
+  {
+   "cas": "Classement refait mais TVA en erreur",
+   "attendu": "Dit et rouge ; le journal, qui ne lit pas la TVA, continue comme au passage complet",
+   "piege": true
+  },
+  {
+   "cas": "Société sans plaquette réglée",
+   "attendu": "Liasse sautée et dite, comme au passage complet",
+   "piege": true
+  },
+  {
+   "cas": "Plaquette ou pièces juridiques en erreur au dernier passage complet",
+   "attendu": "Le jeu actif est le dernier rangé juste ; le passage dit que les pièces sont reprises telles quelles, sans les rejuger",
+   "piege": true
+  },
+  {
+   "cas": "Le passage réussit pendant qu'une alerte du passage complet de la même société est ouverte",
+   "attendu": "L'alerte reste : le nom du passage porte « depuis la base », c'est une autre cible",
+   "piege": true
+  },
+  {
+   "cas": "Un passage complet ou de nuit est en cours",
+   "attendu": "Le passage attend son tour, il ne coupe rien : même file, réglage inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Étapes voisines du robot : relevés, avis d'impôt, exercice clos non jugé, outils de lecture",
+   "attendu": "Sautées en « depuis la base » ; inchangées sans la case, y compris l'horaire",
+   "piege": true
+  },
+  {
+   "cas": "Écart sans cause, solde de banque faux ou contrôle faux au journal",
+   "attendu": "Rouge comme au passage complet",
+   "piege": true
+  },
+  {
+   "cas": "Le journal du robot est public",
+   "attendu": "Noms de comptes, codes et nombres seulement, aucun montant ni libellé",
+   "piege": true
+  },
+  {
+   "cas": "Une autre société ajoutée plus tard dans les réglages",
+   "attendu": "Passe sans changer le code : aucun nom de société écrit en dur",
+   "piege": true
+  },
+  {
+   "cas": "Un jeu lu par ces calculs manque : relevés, FEC du cabinet de N-1, grand livre, chaque sorte de pièce et chaque entrée de documents réglées pour la société",
+   "attendu": "Refus avant toute écriture, le nom du jeu est dit, passage complet nécessaire ; jamais un journal refait sans lui",
+   "piege": true
+  },
+  {
+   "cas": "Un de ces jeux a été rangé par une autre version du lecteur, ou une entrée de documents par un autre motif de nom",
+   "attendu": "Même refus : sinon ces documents seraient ignorés en silence et un classement dégradé deviendrait actif",
+   "piege": true
+  },
+  {
+   "cas": "Les comptes suivis de la société ont changé depuis le dernier jeu des relevés",
+   "attendu": "Même refus, avant toute écriture",
+   "piege": true
+  },
+  {
+   "cas": "Jeu de documents présent mais « incomplet » (fichier sans date lue, par exemple)",
+   "attendu": "Accepté, comme au passage complet : ses manques sont déjà portés « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Société avec un inventaire réglé : son calcul échoue",
+   "attendu": "Refus avant le classement ; l'inventaire, le classement et le journal en place restent",
+   "piege": true
+  },
+  {
+   "cas": "Dernière sauvegarde de plus de 26 heures",
+   "attendu": "Refus au tout début, par la porte déjà en place, avant toute écriture",
+   "piege": true
+  },
+  {
+   "cas": "Deux passages demandés à la suite, ou un passage demandé pendant que celui de la nuit attend",
+   "attendu": "GitHub ne garde qu'un passage en attente : écrit dans la case du robot, une société à la fois, la suivante après la fin de la première",
+   "piege": true
+  },
+  {
+   "cas": "FEC de N-1 rangé à moitié (moins de lignes en base que le jeu n'en annonce) ou document du grand livre introuvable",
+   "attendu": "Refus au début, rien n'est écrit",
+   "piege": true
+  },
+  {
+   "cas": "Relevé du jeu absent du journal de banque",
+   "attendu": "Vu au contrôle du début, avant l'inventaire : rien n'est écrit",
+   "piege": true
+  },
+  {
+   "cas": "Réglage de dossier, de motif de pièce, de signature ou de liste de SCI changé sans changement de version",
+   "attendu": "Pas détecté par ce passage : écrit au début, passage complet obligatoire après un tel changement",
+   "piege": true
+  },
+  {
+   "cas": "Liasse comparée à une plaquette reprise d'un passage précédent",
+   "attendu": "Le passage écrit le jour où la plaquette, les pièces juridiques et le grand livre ont été rangés, et dit « sur pièces reprises »",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Réponse vide, tronquée ou 502 : l'opération est redemandée deux fois au plus, après 30 s puis 60 s ; chaque rangement est en ajout seul et repéré par son contenu, le refaire ne double rien. Ensuite rouge, et le passage s'arrête si c'est le classement ou le journal",
+  "service_sature": "Coupure réseau traitée comme une réponse illisible (sans double relance avec celle, déjà en place, des opérations relancées). Un refus lisible n'est jamais redemandé. L'adresse du secours vaut pour cette seule étape",
+  "donnee_absente": "Jeu absent, d'une autre version ou relevés incomplets = refus au début, rien n'est écrit ; jamais un calcul sur rien"
+ },
+ "avis_avant_code": {
+  "relecteur": "agents indépendants acf42875d7ef98748 puis ada7f6f7662fad2c6 (sonnet)",
+  "verdict": "pro",
+  "avis": "Premier avis non : inventaire oublié, jeux d'une autre version ignorés en silence, journal refait sans ses jeux ; les trois sont devenus un contrôle au début. Second avis pro, sans grave ; ses quatre points moyens sont repris dans les cas (faits partiels, relevé absent, réglages non détectés, dates des pièces reprises)"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots recalcul-base et calcul-a-part en ligne ; un passage LMNP depuis la base fini en vert le 24/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/compta.js, api/_compta_acces.js : les propositions 143 et 198 y touchent aussi, à d'autres lignes ; fusion refaite juste avant l'envoi. pieces-entite.mjs et compta-journal.yml : libres dans les propositions ouvertes regardées le 24/12"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Jeton signé par GitHub déjà reconnu par le secours ; aucune clé nouvelle ; tests sur données inventées"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Octets lus en base inconnus : mesurés par l'en-tête du serveur au premier passage, une société à la fois. Mémoire : calculs dans le programme à part du secours, pages servies pendant ce temps"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; jeux en ajout seul : le jeu précédent reste en base"
+  }
+ }
+}

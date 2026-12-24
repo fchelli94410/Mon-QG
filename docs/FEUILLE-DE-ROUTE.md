@@ -45,7 +45,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand (nouveau critère, 22/12/2026, décidé par le coordinateur et le fil des scans, pas par Franck) : chaque pièce notée 2025 au montant non vérifié sur le texte du fichier a date + montant + fournisseur, retrouvés par un lecteur gratuit, OU reste « à prouver » avec sa raison ; reliée à la banque, ou raison de ne pas l'être.
 15. ✅ Classer les 52 autres par règle fixe écrite (config/classement.json). Prévu : 22/12. Réel : 22/12
    - Fini quand : 52/52 = reliée à une ligne de banque au centime, OU « à prouver » avec la raison ; test bloquant « 0 ligne classée hors règle » créé ici ; 51 le reprend et ajoute le tableau règle ↔ test.
-55. 🔶 Taxe de séjour (après 12) : collectée par la plateforme ou par Franck, jamais un loyer. Prévu : 22/12.
+55. ✅ Taxe de séjour (après 12) : collectée par la plateforme ou par Franck, jamais un loyer. Prévu : 22/12. Réel : 24/12.
    - Fini quand : pour chaque bien × plateforme, « collectée par la plateforme » (lu sur le relevé de la plateforme) ou « collectée par Franck » (montant + reversement en banque) ; test « 0 taxe de séjour dans le 706 ».
 56. 🔶 TVA LMNP (après 16) : location meublée exonérée sauf para-hôtellerie (CGI art. 261 D 4°). Prévu : 22/12.
    - Fini quand : chaque bien a un statut TVA écrit en config avec sa source ; test « 0 compte 445 en LMNP sauf bien assujetti prouvé ».

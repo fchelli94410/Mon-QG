@@ -1,0 +1,83 @@
+{
+ "lot": "FCI-71d",
+ "demande": [
+  "Étape 71 (ordre du coordinateur du 24/12/2026 3 h 39 et 4 h 23 UTC) : forme du FEC de FCI et Chelsy ; régler les 24 erreurs de lettrage (13 « lettrage-sans-date », 11 « lettrage-desequilibre ») sans toucher journal-entite.js.",
+  "Le journal rangé ne porte aucune date de lettrage : dans le FEC brouillard, aucun code de lettrage n'est écrit (EcritureLet et DateLet vides), et chaque code retiré reste visible en alerte, avec les groupes non soldés du journal ; jamais une date de lettrage déduite."
+ ],
+ "existant": "compta/preuves/forme-fec.js l.154-163 : toute ligne portant y.lettrage compte « lettrage-sans-date » (le journal rangé n'a pas de date de lettrage) et chaque groupe compte|tiers|code de somme non nulle compte « lettrage-desequilibre » ; api/_fec.js l.125 écrit EcritureLet = l.lettrage et DateLet toujours vide ; api/_fec_conformite.js l.86-92 exige code et date ensemble, date ≥ date d'écriture, lettre équilibrée. Lu en base (journal 2025, lecture seule) : FCI 8 lignes lettrées, toutes seules dans leur groupe (ventes : code = n° de facture sur la seule ligne 411 de la facture, l'encaissement n'en porte pas) ; Chelsy 5 lignes : un groupe de 2 lignes soldé (charge à payer N-1 et son paiement), 3 lignes seules (une ligne de banque lettrée contre un à-nouveau sans code, un don, un acompte d'impôt). Autres appelants de genererFEC (non touchés par ce lot) : compta/faits/journal.js l.166 (export du journal, sans brouillard : écrit déjà EcritureLet sans DateLet, défaut existant, signalé), api/_ecritures.js l.257, api/_lmnp_pieces.js l.197 ; contrôle de conformité aussi appelé par api/_societes_annuel.js l.24. api/_fec.js n'est pas modifié. Textes : LPF art. A47 A-1 et BOI-CF-IOR-60-40-20 définissent EcritureLet et DateLet comme champs à remplir s'il y a lettrage, sans interdire le lettrage partiel ; retirer le code du brouillard est un choix de forme du projet faute de date lue, pas une exigence de ces textes.",
+ "preuve_de_fin": "Tests sur données inventées, un par cas ; npm test 0 échec. En ligne, après le robot « Journal de banque » : base-fec-forme:fci:2025 et chelsy:2025 sans erreur « lettrage-sans-date » ni « lettrage-desequilibre » (24 → 0) ; alertes « lettrage-retire-sans-date » (FCI 8, Chelsy 5 lignes) et « lettrage-non-solde » (FCI 8, Chelsy 3 groupes) ; VERSION_FORME_FEC forme-fec-5. Statut attendu : FCI et Chelsy restent « forme-en-erreur » (restent au moins date-piece-non-rangee et libelle-a-verifier, lots suivants) ; 24 → 0 ne veut pas dire FEC propre. Tests existants réécrits dans le lot : tests/compta-fec-forme.test.js (lettrage : erreurs devenues alertes, cas « même lettre, deux tiers » = clé compte|tiers|code) et tests/fci-71c-tiers.test.js (version forme-fec-5). Preuve que EcritureLet est vide : aucune erreur « fec-lettrage » du contrôle commun sur un groupe lettré, avec « lettrage » retiré de dejaDits ; code retiré sur la copie de la ligne passée à genererFEC, jamais sur la ligne du journal. Une ligne lettrée d'une écriture refusée par genererFEC n'est pas comptée dans « lettrage-retire-sans-date ». Le FEC définitif (transmissible) devra remettre le lettrage avec une date lue : ce retrait ne vaut que pour le brouillard.",
+ "cas_reels": [
+  {
+   "cas": "Groupe lettré soldé dans l'exercice (vrai cas Chelsy : facture N-1 à payer et son paiement, 2 lignes).",
+   "attendu": "Code retiré du FEC brouillard (pas de date de lettrage lue) ; alerte « lettrage-retire-sans-date » par ligne ; pas d'alerte « lettrage-non-solde ».",
+   "piege": true
+  },
+  {
+   "cas": "Ligne lettrée seule ou groupe de somme non nulle (vrai cas FCI : 8 ventes dont l'encaissement ne porte pas le code ; Chelsy : 3 lignes).",
+   "attendu": "Code retiré ; alerte « lettrage-retire-sans-date » par ligne et alerte « lettrage-non-solde » par groupe : le trou du journal rangé reste visible (signalé au fil qui tient journal-entite.js).",
+   "piege": true
+  },
+  {
+   "cas": "Même compte et même code sur deux tiers, un seul groupe soldé.",
+   "attendu": "Deux groupes jugés à part (clé compte|tiers|code) : une alerte « lettrage-non-solde » pour le seul groupe non soldé.",
+   "piege": true
+  },
+  {
+   "cas": "Groupe d'une seule ligne de montant nul, ou lignes toutes à zéro.",
+   "attendu": "Compté non soldé (aucun rapprochement) : alerte « lettrage-non-solde ».",
+   "piege": true
+  },
+  {
+   "cas": "Ligne sans lettrage.",
+   "attendu": "Inchangée : EcritureLet et DateLet vides, aucune alerte.",
+   "piege": false
+  },
+  {
+   "cas": "Écriture d'un groupe refusée par genererFEC (date illisible, hors exercice, déséquilibrée, compte illisible).",
+   "attendu": "Sans effet sur le lettrage : aucun code n'est écrit dans le FEC brouillard, donc aucune lettre déséquilibrée possible ; le refus reste compté par ses propres contrôles.",
+   "piege": true
+  },
+  {
+   "cas": "Exports FEC hors forme (compta/faits/journal.js, api/_ecritures.js, api/_lmnp_pieces.js).",
+   "attendu": "Inchangés (api/_fec.js et ces fichiers non touchés) ; le défaut existant de l'export du journal (EcritureLet sans DateLet) est signalé, pas corrigé ici.",
+   "piege": true
+  },
+  {
+   "cas": "Location meublée (LMNP) : même calcul de forme.",
+   "attendu": "Même règle ; lu en base le 24/12 (base-journal-lmnp:2025, lecture seule) : aucune ligne lettrée, donc aucun effet.",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Journal illisible : erreur « journal-illisible » existante, rien de calculé.",
+  "service_sature": "Lecture en panne : rien d'écrit (chemin existant, lecture-ratee).",
+  "donnee_absente": "Aucun lettrage dans le journal : rien ne change, aucune alerte."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots FCI-71b et FCI-71c en recette (921d11cd) ; ce lot part de cette version."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/forme-fec.js : aucune branche claude/ active ne le change par rapport à la recette (toutes les branches claude/ regardées avant le code) ; api/_fec.js et journal-entite.js non touchés."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Jeux journal-fci et journal-chelsy 2025 lus par clé (lecture seule) ; essais sur données inventées."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Forme d'un FEC brouillard jamais transmissible ; aucun montant, compte, statut ni écriture du journal changé ; le lettrage du journal reste en base ; aucun autre export changé."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot (fiche propre) ; la forme est recalculée au passage suivant du robot."
+  }
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ad3eb6341aca1405f (expert-comptable et lead développeur, neuf, indépendant de l'auteur ; 1er avis « non » de adf8a7fafa09a8715 sur la v1 : date de lettrage déduite)",
+  "verdict": "pro",
+  "avis": "v2 : aucun code ni DateLet écrit dans le brouillard, retrait visible en alertes (13 lignes) et groupes non soldés en alertes (11 groupes), rien en « dit » ; texte officiel présenté comme choix de forme ; autres appelants de genererFEC non touchés ; groupe à zéro, clé par tiers et LMNP couverts. 0 GRAVE. MOYEN repris avant code : statut final annoncé, tests existants réécrits, preuve par le contrôle commun (lettrage retiré de dejaDits, copie de la ligne). FAIBLE : ligne d'écriture refusée non comptée, défaut de compta/faits/journal.js signalé au coordinateur, FEC définitif à relettrer avec date lue."
+ }
+}

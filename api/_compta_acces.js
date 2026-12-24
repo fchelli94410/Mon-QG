@@ -34,7 +34,9 @@ export const ACCES_COMPTA = Object.freeze({
   ouverturelmnp: CLASSEMENT, // étape 66 : ouverture LMNP de l'année suivante, après journallmnp
   formefec: JOURNAL_CLASSEMENT, // étape 71 : forme du FEC d'une société, après journalentite ; lot lmnp-fec-controle-2 : celle de la LMNP, robot « Classement » après journallmnp
   ouvertureentite: JOURNAL, // lot ouverture-entites-2026-1 : ouverture d'une société de l'année suivante, après piecesentite
+  societebase: JOURNAL, // lot societes-base (24/12/2026) : jeux d'une société contrôlés, inventaire et classement refaits, sans OneDrive (api/_compta_societe_base.js)
   charger: JOURNAL,
+  clejournal: JOURNAL, // lot memoire-journal-1 : clé du fichier que ce robot garde sur place (api/_compta_cle_journal.js)
   // lot 9.1 : garde compta (lecture seule, mesure) ; le garde n'ouvre aucune autre op
   gardecompta: GARDE,
   archive: ARCHIVE // lot 74a-archive : copies de sécurité des pièces, robot « Archive des pièces » ; ce robot n'ouvre aucune autre op

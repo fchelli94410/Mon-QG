@@ -63,6 +63,11 @@
   const file = (vue, passees) => (vue.depenses || []).filter((d) => d.code === null && !passees.has(d.id));
   const aVerifier = (vue) => (vue.depenses || []).filter((d) => d.code !== null);
 
+  /** papiers que le contrôle de l'année attend encore ; absents ou de forme inattendue = null, « pas encore contrôlés » (lot A58q) @param {any} vue @returns {{ papier: string, detail: string, pour: string }[] | null} */
+  const papiers = (vue) => (Array.isArray(vue.papiers_attendus) && vue.papiers_attendus.every((x) => objet(x) && [x.papier, x.detail, x.pour].every((t) => typeof t === 'string' && t !== '')) ? vue.papiers_attendus : null);
+  /** phrase de l'écran de fin, vide s'il n'y a rien à dire */
+  const papiersDits = (vue) => { const l = papiers(vue); return l === null ? 'Papiers de l’année : pas encore contrôlés.' : l.length ? `${pl(l.length, 'papier attendu')}.` : ''; };
+
   const DOCUMENTS = { rien: 'rien', possible: 'un document possible', 'pas-tous-lus': 'pas tous lus', 'pas-faite': 'pas encore faite' };
   const MAILS = { rien: 'rien', 'montant-trouve': 'un mail au même montant', 'pas-finie': 'pas finie', 'pas-faite': 'pas encore faite' };
   /** ce que la recherche a donné : [intitulé, résultat] ; la date n'est écrite que si elle est connue */
@@ -139,5 +144,5 @@
   /** réponse arrivée alors qu'un autre essai du même envoi est resté sans réponse sûre : seul un « ok » lève le doute */
   const douter = (r) => (r.type === 'ok' ? r : { type: 'incertain', titre: 'Enregistrement non confirmé', texte: r.type === 'login' ? 'Reconnectez-vous à Mon QG, puis réessayez.' : 'L’envoi a peut-être été enregistré. « Fermer » montre l’état actuel.', ...(r.type === 'login' ? { login: true } : {}) });
 
-  racine.SansJustificatif = { eur, dateFr, dateCourte, pl, libelle, raison, etat, reserves, lire, file, aVerifier, recherche, sous, refusValider, questions, pret, manque, corpsChoix, corpsAnnuler, totaux, groupes, aRevoir, trouveDepuis, reponse, douter, RAISONS, ETATS, RESERVES };
+  racine.SansJustificatif = { eur, dateFr, dateCourte, pl, libelle, raison, etat, reserves, lire, file, aVerifier, papiers, papiersDits, recherche, sous, refusValider, questions, pret, manque, corpsChoix, corpsAnnuler, totaux, groupes, aRevoir, trouveDepuis, reponse, douter, RAISONS, ETATS, RESERVES };
 })(typeof window !== 'undefined' ? window : globalThis);

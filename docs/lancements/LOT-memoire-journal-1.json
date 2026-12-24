@@ -1,0 +1,218 @@
+{
+ "lot": "memoire-journal-1",
+ "demande": [
+  "« prends le défaut que tu as vu : le Journal de banque qui reprend 112 fichiers OneDrive et relit 4 scans déjà lus à chaque passage. Même principe : seulement le nouveau, un document lu une fois n’est pas relu » (coordinateur, 24/12 2 h 53 UTC). Ce lot : l’étape « Juger » du robot Journal de banque (relevés, copies et documents suivis)."
+ ],
+ "existant": "compta/preuves/charger.mjs prend chaque fichier (op=pdf, un lien puis le téléchargement), calcule son empreinte, le lit (pdftotext, ou OCR si c’est un scan), le juge et le compare à la base. Journaux des passages du 23/12 : FCI 2025, 112 fichiers et 18 Mo dont 4 scans lus par OCR ; CHELSY 2025, 78 fichiers et 20,3 Mo dont 7 scans ; LMNP 2025, 68 fichiers et 8,5 Mo. Rien n’était nouveau. Les documents suivis (89 des 112 fichiers FCI) sont téléchargés seulement pour leur empreinte : la base répond « 0 lu une fois ». Une demande de lien à l’appli et un téléchargement par fichier sont évitables. La liste OneDrive (api/_compta_journal.js › lireDossier) demande déjà la fiche « file », qui porte l’empreinte quickXorHash calculée par OneDrive ; elle n’est pas rendue, et la taille n’est pas demandée. Réutilisés : chiffrement, ouverture et âge du fichier du lot memoire-classement-1 (compta/preuves/memoire-fichier.js), empreinte quickXorHash de compta/preuves/fichier-direct.js.",
+ "methode": "Trois façons : a) ranger les textes en base et les relire à chaque passage : écarté, c’est du transfert Supabase, déjà dépassé ; b) croire la date de modification du fichier : écarté, elle ne prouve pas le contenu ; c) RETENU : les listes de l’appli (op=releves et op=documents) rendent aussi, pour chaque fichier, le chemin réel, la taille et l’empreinte quickXorHash que OneDrive annonce (size et parentReference ajoutés à la demande). Le robot garde sur place, dans un fichier chiffré du cache GitHub (gratuit, comme le Classement), pour chaque fichier déjà lu : son empreinte SHA-256, et pour un relevé ou une copie son texte lu et son origine (texte ou OCR). Une valeur ne sert que si tout est égal : identifiant, chemin réel avec le nom (casse comprise), taille et quickXorHash. Sinon le fichier est pris et lu comme avant. Une entrée sans texte, là où un texte est nécessaire, fait prendre le fichier ; un texte vide ou une lecture en échec n’est jamais gardé. Le texte gardé repasse à chaque passage par le lecteur, le juge et la comparaison à la base : rien n’est jugé d’avance. Une valeur n’entre dans le fichier que si le robot a recalculé la taille et le quickXorHash sur les octets reçus et qu’ils sont égaux à la liste. Un document dont la base demande le texte est téléchargé. Fichier jeté au bout de sept jours (tout est alors relu), ou si changent : charger.mjs, ocr-colonnes.js, fichier-direct.js, le nouveau module, ou les paquets poppler-utils, tesseract-ocr, sa bibliothèque et tesseract-ocr-fra (versions de dpkg). La clé et le nouveau code sont dans des fichiers à part : la mémoire du Classement n’est pas jetée par ce lot. Clé : une opération nouvelle, réservée au robot Journal, rend une clé à part, tirée du secret long de Microsoft avec son étiquette. Avec « comparer », la mémoire est ignorée : c’est le passage complet de contrôle. Limite acceptée : un fichier toujours listé, au contenu inchangé, mais que OneDrive refuserait de donner, serait vu au plus tard sept jours après. Pas dans ce lot : les étapes « pièces d’une entité » et « avis », où c’est l’appli qui reprend quelques fichiers à chaque passage.",
+ "preuve_de_fin": "Essais avec une fausse appli : au 2e passage sans rien de nouveau, 0 fichier demandé hors fichiers non gardables (sans empreinte annoncée, Office à empreinte différente, document non lu redemandé par la base), 0 OCR, et le même journal, mot pour mot, que sans mémoire (hors lignes de comptage) ; un fichier remplacé est le seul redemandé. En vrai, au deuxième passage que l’hébergeur permettra : la ligne « fichiers pris sur OneDrive » tombe à ces seuls fichiers, comptés en nombre au journal, et le verdict des relevés reste le même.",
+ "cas_reels": [
+  {
+   "cas": "passage ordinaire : 112 fichiers connus, aucun nouveau",
+   "attendu": "0 fichier pris, 0 OCR, mêmes verdicts que sans mémoire",
+   "piege": false
+  },
+  {
+   "cas": "premier passage, aucun fichier gardé",
+   "attendu": "tout est pris et lu comme avant, puis gardé",
+   "piege": false
+  },
+  {
+   "cas": "un nouveau relevé arrive dans le dossier de l’année",
+   "attendu": "lui seul est pris et lu, les autres viennent de la mémoire",
+   "piege": false
+  },
+  {
+   "cas": "relevé remplacé par un autre contenu sous le même nom et le même identifiant",
+   "attendu": "empreinte annoncée différente : repris, relu, et la base ≠ relevé est dite comme avant",
+   "piege": true
+  },
+  {
+   "cas": "relevé remplacé par un contenu de même taille",
+   "attendu": "quickXorHash différent : repris et relu",
+   "piege": true
+  },
+  {
+   "cas": "fichier renommé, contenu inchangé",
+   "attendu": "repris une fois : le nom et le chemin sont comparés à la base",
+   "piege": true
+  },
+  {
+   "cas": "dossier renommé seulement en majuscules ou minuscules",
+   "attendu": "chemin différent : repris, et l’écart « fichier différent » est dit comme avant",
+   "piege": true
+  },
+  {
+   "cas": "copie identique à un relevé, jamais lue, puis le relevé change",
+   "attendu": "l’entrée n’a pas de texte : la copie est prise et lue",
+   "piege": true
+  },
+  {
+   "cas": "OCR d’une copie en échec",
+   "attendu": "texte vide jamais gardé, copie dite « à prouver », retentée au passage suivant",
+   "piege": true
+  },
+  {
+   "cas": "relevé déplacé du dossier d’une année à celui de l’année suivante",
+   "attendu": "chemin différent : repris et relu",
+   "piege": true
+  },
+  {
+   "cas": "OneDrive n’annonce pas d’empreinte, de taille ou de chemin",
+   "attendu": "jamais gardé, jamais repris de la mémoire : téléchargé à chaque passage",
+   "piege": true
+  },
+  {
+   "cas": "fichier changé entre la liste et le téléchargement",
+   "attendu": "les octets reçus ne correspondent pas à la liste : lus pour ce passage, pas gardés",
+   "piege": true
+  },
+  {
+   "cas": "document Office dont les octets servis diffèrent de l’empreinte annoncée",
+   "attendu": "pas gardé : pris à chaque passage comme avant",
+   "piege": true
+  },
+  {
+   "cas": "scan lu par OCR (4 pour FCI, 7 pour CHELSY)",
+   "attendu": "texte de l’OCR gardé avec son origine « ocr », jugé de nouveau, compté à part au journal",
+   "piege": true
+  },
+  {
+   "cas": "scan illisible, PDF injoignable ou lecture en échec",
+   "attendu": "écart comme avant, rien n’est gardé, retenté au passage suivant",
+   "piege": true
+  },
+  {
+   "cas": "relevé gardé qui ne passe pas le juge",
+   "attendu": "le même écart est redit à chaque passage : la mémoire ne le rend jamais vert",
+   "piege": true
+  },
+  {
+   "cas": "ligne de la base changée depuis le dernier passage",
+   "attendu": "la comparaison à la base refait son travail : écart dit",
+   "piege": true
+  },
+  {
+   "cas": "lecteur des relevés (releves.js) changé",
+   "attendu": "le texte gardé est relu par le nouveau lecteur, sans téléchargement",
+   "piege": true
+  },
+  {
+   "cas": "code de l’OCR, pdftotext, tesseract ou langue française de l’OCR changé",
+   "attendu": "mémoire jetée, tout est repris et relu une fois",
+   "piege": true
+  },
+  {
+   "cas": "fichier de mémoire de plus de sept jours, daté du futur, abîmé, coupé ou d’une autre clé",
+   "attendu": "jeté, tout est repris, une phrase le dit",
+   "piege": true
+  },
+  {
+   "cas": "document dont la base demande le texte (lecteur de l’appli changé, jamais rangé)",
+   "attendu": "téléchargé puis envoyé, même si son empreinte est gardée",
+   "piege": true
+  },
+  {
+   "cas": "fichier téléchargé après coup dont le contenu n’est plus celui de l’empreinte gardée",
+   "attendu": "écart « changé pendant le téléchargement », rien n’est envoyé sous une mauvaise empreinte",
+   "piege": true
+  },
+  {
+   "cas": "passage FCI, puis CHELSY, puis LMNP, puis 2026",
+   "attendu": "chacun garde ses fichiers sans effacer ceux des autres",
+   "piege": true
+  },
+  {
+   "cas": "même fichier vu comme relevé et comme document suivi",
+   "attendu": "une seule entrée : pris une fois ; son texte reste gardé s’il a été lu",
+   "piege": true
+  },
+  {
+   "cas": "chargement demandé (charger = oui)",
+   "attendu": "même lecture ; l’appli reprend elle-même le PDF et refuse une empreinte différente, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "passage de contrôle avec « comparer » rempli",
+   "attendu": "mémoire ignorée et pas réécrite, tout est pris, et le nombre demandé est comparé par les deux voies",
+   "piege": true
+  },
+  {
+   "cas": "appli plus ancienne, sans empreinte dans la liste ou sans l’opération de la clé",
+   "attendu": "tout est pris comme avant, jamais rouge pour ça",
+   "piege": true
+  },
+  {
+   "cas": "serveur sans le secret long de Microsoft",
+   "attendu": "aucune mémoire lue ni écrite, passage comme avant",
+   "piege": true
+  },
+  {
+   "cas": "passage rouge à cause d’un écart compta",
+   "attendu": "la mémoire est gardée quand même",
+   "piege": true
+  },
+  {
+   "cas": "passage annulé ou coupé avant la fin",
+   "attendu": "pas de nouveau fichier, l’ancien reste",
+   "piege": true
+  },
+  {
+   "cas": "rien de nouveau dans le passage",
+   "attendu": "fichier pas réécrit, sa date de départ ne bouge pas",
+   "piege": true
+  },
+  {
+   "cas": "autre robot qui demande la clé",
+   "attendu": "refusé (403) : opération réservée au robot Journal de banque",
+   "piege": true
+  },
+  {
+   "cas": "inconnu qui lit le cache par une demande de fusion",
+   "attendu": "fichier chiffré seulement ; il ne peut pas remplacer celui de main",
+   "piege": true
+  },
+  {
+   "cas": "journal public du robot, lisible par tous",
+   "attendu": "nombres seulement : aucun nom de fichier, chemin, texte ni clé, même si la mémoire est illisible (phrases fixes)",
+   "piege": true
+  },
+  {
+   "cas": "autres robots qui lisent les mêmes listes (Classement, Comptes intermédiaires)",
+   "attendu": "trois champs de plus dans la réponse, ignorés : même résultat",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "liste sans taille ou sans empreinte, clé illisible, mémoire illisible : fichier pris et lu comme avant",
+  "service_sature": "cache GitHub en panne : étape sans effet sur le résultat (continue-on-error) ; appli saturée : reprises d’avant, inchangées",
+  "donnee_absente": "mémoire, clé ou entrée absente : fichier pris et lu comme avant"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a45455ac1e629f299 (sonnet, lecture seule)",
+  "verdict": "pro",
+  "avis": "0 GRAVE. MOYEN pris : chemin réel rendu par la liste au lieu d’un dossier d’année, entrée sans texte = fichier pris, échec d’OCR d’une copie jamais gardé, preuve de fin « hors fichiers non gardables ». FAIBLE pris : limite des sept jours écrite, versions des paquets, clé dans la table des accès et relançable, messages fixes, fichiers à part pour ne pas jeter la mémoire du Classement."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot memoire-classement-1 relu « pro » et dans la recette (ef5b9305), son chiffrement est réutilisé ; journaux de 16 passages du 23/12 lus"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "origin/recette lue le 24/12 à 3 h 05 UTC ; à relire avant l’envoi"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "un accès nouveau : une clé de fichier à part, rendue au seul robot Journal de banque, qui lit déjà tous ces fichiers ; elle n’ouvre rien de la base"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "risque principal : juger un ancien contenu ; évité par identifiant, chemin, taille et empreinte tous égaux, et tout relu au moins une fois par semaine"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; le fichier du cache expire seul, aucune écriture nouvelle en base"
+  }
+ }
+}
