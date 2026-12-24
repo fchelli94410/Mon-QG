@@ -25,7 +25,7 @@ const lignesCa = (/** @type {any[]} */ l, depart = 0) => {
     r -= a + c; return place('ECHEANCE', jma(d), [[eu(a + b), 70], [eu(a), 80], [eu(b), 90], [eu(r), 163]]);
   });
 };
-// prêt de 100 000,00 à 1,2 % : 99 000,00 de capital pendant la pause = 99,00 de différé par mois (inventé)
+// prêt de 100 000,00 à 1,2 % : 99 000,00 de capital pendant la pause = 99,00 de différé par mois // inventé
 const PAUSE = [['R', '2030-12-01', 10000000], ['E', '2031-01-05', 100000, 10000], ['D', '2031-02-05', 9900], ['D', '2031-03-05', 9900],
   ['E', '2031-04-05', 100000, 29700, 19800], ['E', '2031-05-05', 100000, 9800], ['E', '2032-01-05', 100000, 9000]];
 const ca = (/** @type {any} */ o = {}, l = PAUSE) => [...tete(o), ...lignesCa(l)].join('\n');
@@ -60,7 +60,7 @@ test('CA : en-tête de frais absent ou non nul, titre « depuis son origine » a
 });
 
 test('CA : origine par une 1re échéance sans capital au restant égal au montant imprimé ; sinon aucun stock nul supposé', () => {
-  // 1re ligne : intérêts seuls (franchise), restant = 100 000,00 = montant imprimé (inventé)
+  // 1re ligne : intérêts seuls (franchise), restant = 100 000,00 = montant imprimé // inventé
   const l = [['E', '2030-12-05', 0, 10000], ['D', '2031-02-05', 10000], ['E', '2031-03-05', 100000, 20000, 10000], ['E', '2032-01-05', 100000, 9900]];
   const t = (/** @type {number} */ montant) => [...tete({ montant }), ...lignesCa(l, 10000000)].join('\n');
   assert.deepEqual([...differesProuves(t(10000000), 'ca')], ['2030-12-05', '2031-02-05', '2031-03-05', '2032-01-05']);
@@ -83,16 +83,16 @@ test('CA : déblocage pendant que des différés sont dus : doute jusqu\'au reto
   const l = [['R', '2030-12-01', 10000000], ['E', '2031-01-05', 100000, 10000], ['D', '2031-02-05', 9900], ['R', '2031-02-20', 500000], ['E', '2031-03-05', 100000, 20300, 9900], ['D', '2031-04-05', 10300]];
   const p = differesProuves([...tete(), ...lignesCa(l)].join('\n'), 'ca');
   assert.equal(p.has('2031-02-05'), true); assert.equal(p.has('2031-03-05'), false);
-  assert.equal(p.has('2031-04-05'), true, 'après le retour à zéro, la formule joue de nouveau'); // 103 000,00 × 1,2 % / 12 = 103,00 (inventé)
+  assert.equal(p.has('2031-04-05'), true, 'après le retour à zéro, la formule joue de nouveau'); // 103 000,00 × 1,2 % / 12 = 103,00 // inventé
 });
 
 test('CA : différé nouveau sur une ligne ECHEANCE : prouvé si intérêts du mois (exigibles − remboursés + différé nouveau) = formule, sinon doute', () => {
   const base = [...tete(), `REALISATION                      01/12/2030       0,0000   ${eu(10000000)}   ${eu(10000000)}`,
-    place('ECHEANCE', '05/01/2031', [['1 100,00', 70], ['1 000,00', 80], ['100,00', 90], ['99 000,00', 163]]),
-    place('ECHEANCE DIFFEREE', '05/02/2031', [['99,00', 125], ['99 099,00', 163]])];
+    place('ECHEANCE', '05/01/2031', [['1 100,00', 70], ['1 000,00', 80], ['100,00', 90], ['99 000,00', 163]]), // inventé
+    place('ECHEANCE DIFFEREE', '05/02/2031', [['99,00', 125], ['99 099,00', 163]])]; // inventé
   // 05/03 : montant 99,00 = intérêts exigibles (différé de février remboursé), différé nouveau 99,00 (colonne des différés) (inventé)
-  const juste = [...base, place('ECHEANCE', '05/03/2031', [['99,00', 70], ['99,00', 90], ['99,00', 125], ['99 099,00', 163]])].join('\n');
-  const faux = [...base, place('ECHEANCE', '05/03/2031', [['99,00', 70], ['99,00', 90], ['98,00', 125], ['99 098,00', 163]])].join('\n');
+  const juste = [...base, place('ECHEANCE', '05/03/2031', [['99,00', 70], ['99,00', 90], ['99,00', 125], ['99 099,00', 163]])].join('\n'); // inventé
+  const faux = [...base, place('ECHEANCE', '05/03/2031', [['99,00', 70], ['99,00', 90], ['98,00', 125], ['99 098,00', 163]])].join('\n'); // inventé
   const r = /** @type {any} */ (lireEcheances(juste, 'ca'));
   assert.equal(r.ok, true, r.raison); assert.deepEqual([r.details[2].nouveau, r.details[2].rembourse], [9900, 9900]);
   assert.equal(differesProuves(juste, 'ca').has('2031-03-05'), true);
@@ -101,7 +101,7 @@ test('CA : différé nouveau sur une ligne ECHEANCE : prouvé si intérêts du m
   assert.equal(differesProuves(faux, 'ca').has('2031-03-05'), false);
 });
 
-// « lcl » : [date, capital, intérêts, assurance, frais, différés] ; DBL initial à différés 0 ; prêt de 100 000,00 à 1,2 % (inventé)
+// « lcl » : [date, capital, intérêts, assurance, frais, différés] ; DBL initial à différés 0 ; prêt de 100 000,00 à 1,2 % // inventé
 const lcl = (/** @type {string[]} */ entete, /** @type {any[]} */ ech) => {
   let r = 10000000;
   return [...entete, `DBL 01/12/2030   0,00   0,00   0,00   0,00   0,00   ${eu(r)}   0,00   ${eu(r)}`, ...ech.map(([d, k, i, a, f, x]) => { r -= k; return `ECH ${jma(d)}   ${[k, i, a, f, k + i + a + f, r, x, r + x].map(eu).join('   ')}`; })].join('\n');
@@ -120,7 +120,7 @@ test('LCL : hausse avec intérêts payés le même mois, ou hors formule : doute
   const autre = [['2031-01-05', 100000, 10000, 500, 0, 0], ['2031-02-05', 0, 100, 500, 0, 9900], ['2031-03-05', 0, 0, 500, 0, 19800], ['2031-04-05', 80200, 29700, 500, 0, 0], ['2031-05-05', 0, 0, 500, 0, 9820]];
   const p = differesProuves(lcl(['Taux d\'intérêt : 1,200000'], autre), 'lcl');
   assert.deepEqual(['2031-02-05', '2031-03-05', '2031-04-05'].map((d) => p.has(d)), [false, false, false]);
-  assert.equal(p.has('2031-05-05'), true, 'après le retour à zéro'); // 98 198,00 × 1,2 % / 12 = 98,198 : 98,20 (inventé)
+  assert.equal(p.has('2031-05-05'), true, 'après le retour à zéro'); // 98 198,00 × 1,2 % / 12 = 98,198 : 98,20 // inventé
   const hors = [['2031-01-05', 100000, 10000, 500, 0, 0], ['2031-02-05', 0, 0, 500, 0, 9901]];
   assert.equal(differesProuves(lcl(['Taux d\'intérêt : 1,200000'], hors), 'lcl').has('2031-02-05'), false);
 });
