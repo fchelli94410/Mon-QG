@@ -8,11 +8,11 @@ import { faitsDuFec, jeuDuFec, VERSION_FEC, VERSION_FEC_ENTITE } from '../compta
 import { INTERMEDIAIRES, SIREN_LMNP, choisirFec, telechargerItem, FecAmbigu } from './_compta_intermediaires.js';
 import { sansCabinet } from '../compta/preuves/annee-en-cours.js';
 import { dossierExiste, enfants } from './_compta_journal.js';
+import { LMNP } from './_config.js';
 
 const req = createRequire(import.meta.url);
 /** @type {{ fec: Record<string, { racine: string, dossier: string, sous_dossier: string, motif: string }> }} */
 const JOURNAL = req('../config/journal-entites.json');
-const CABINET = req('../config/lmnp.json').cabinet;
 const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive';
 const chemin = (/** @type {string} */ c) => c.split('/').map(encodeURIComponent).join('/');
 
@@ -89,7 +89,7 @@ export async function rangerFec(at, an, d = {}) {
   if (ent && !/^[A-Z][A-Z0-9]{1,19}$/.test(ent)) throw new Error('entité illisible');
   const mot = ent ? `fec-${ent.toLowerCase()}` : 'fec', version = ent ? VERSION_FEC_ENTITE : VERSION_FEC;
   // lot annee-sans-cabinet-1 : avant tout téléchargement et tout rangement
-  if (!ent && sansCabinet(an, d.cabinet === undefined ? CABINET : d.cabinet)) {
+  if (!ent && sansCabinet(an, d.cabinet === undefined ? LMNP.cabinet : d.cabinet)) {
     const erreur = await fecSansCabinet(at, an, d.dossiers);
     if (erreur) return { ok: false, sans_cabinet: true, erreur };
     return { ok: false, absent: true, sans_cabinet: true, ...(await faits.jeuActif(mot, an) ? {} : { jamais_range: true }), erreur: 'aucun FEC du cabinet : année sans cabinet' };

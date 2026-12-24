@@ -92,7 +92,7 @@ globalThis.fetch = async (url, o) => { const u = new URL(String(url)); const j =
   if (op === 'empreintes') return j({ ok: true, empreintes: JSON.parse(o.body).valeurs.map(() => 'abcdef0123456789') });
   return j(R[op + ':' + an] || R[op] || { ok: false, erreur: 'non simulé' }); };`);
   const r = spawnSync(process.execPath, ['--import', pre, `compta/preuves/${nom}.mjs`, `--an=${an}`], { cwd: new URL('..', import.meta.url), encoding: 'utf8', timeout: 60000,
-    env: { ...process.env, VOIE_FICHIERS: 'appli', GARDE_COMPTA: '', MEMOIRE_CLASSEMENT: '', GITHUB_OUTPUT: '', ACTIONS_ID_TOKEN_REQUEST_URL: 'https://jeton.invalid/?x=1', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'inventé' } });
+    env: { ...process.env, VOIE_FICHIERS: 'appli', GARDE_COMPTA: '', MEMOIRE_CLASSEMENT: '', GITHUB_OUTPUT: '', ACTIONS_ID_TOKEN_REQUEST_URL: 'https://jeton.invalid/?x=1', ACTIONS_ID_TOKEN_REQUEST_TOKEN: nom } });
   return { code: r.status, dit: `${r.stdout}${r.stderr}` };
 }
 const AN = req('../config/lmnp.json').cabinet.dernierExercice, FEC = 'EcritureNum\tEcritureDate\tCompteNum\tEcritureLib\tDebit\tCredit';
