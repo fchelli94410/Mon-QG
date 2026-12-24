@@ -1,6 +1,6 @@
 {
   "lot": "journal-validable-2",
-  "code": "eec827a3fffb0b999ec8458b6867894b19a60708",
+  "code": "2885c329f010d6923ee9d1b77ac582e29d90b41e",
   "cas": [
     {
       "cas": "Vrai journal LMNP 2025 et sa comparaison au FEC.",
@@ -105,7 +105,7 @@
     {
       "cas": "Champs nouveaux des lots fusionnés depuis (A77se : du, ecart, du_statut, du_raisons, du_attente, du_dit ; familles : paypal ; code plateformes-solde-different ; et ceux de g1 s'il est fusionné avant l'envoi).",
       "conforme": true,
-      "resultat": "Liste complétée, empreinte changée ; Essai « vrai code des sommes dues » ; Essai « vrai calcul LMNP » : aucun champ inconnu, partout. Un champ de plus trouvé sur le vrai journal Chelsy (liste de sources) classé donnée. g1 fusionné : ses champs de l'extourne d'ouverture classés, essai « extourne d'ouverture : une cause gardée »"
+      "resultat": "Liste complétée, empreinte changée ; Essai « vrai code des sommes dues » ; Essai « vrai calcul LMNP » : aucun champ inconnu, partout. Un champ de plus trouvé sur le vrai journal Chelsy (liste de sources) classé donnée. g1 fusionné : ses champs de l'extourne d'ouverture classés, essai « extourne d'ouverture : une cause gardée » ; lettrage d'A77lg classé aussi, essai « lettrage provisoire »"
     },
     {
       "cas": "a_jour non dit, faux, ou autre chose que vrai.",
