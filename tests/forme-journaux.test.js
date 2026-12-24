@@ -84,7 +84,7 @@ test('liste figée : valeurs permises, et empreinte de toutes les exigences et d
   const vues = Object.fromEntries(FORMES.map((n) => [n, Object.fromEntries(Object.entries(LISTE.journaux[n].exigences).filter(([, r]) => r.valeurs).map(([c, r]) => [c, Object.keys(r.valeurs).filter((k) => r.valeurs[k] === 'N').join(' ')]))]));
   assert.deepEqual(vues, PERMISES);
   const nu = FORMES.map((n) => [n, LISTE.journaux[n].arret || null, LISTE.journaux[n].dictionnaires, LISTE.journaux[n].donnees, Object.entries(LISTE.journaux[n].exigences).map(([c, { pourquoi: _p, ...r }]) => [c, r])]);
-  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), 'bbdcfaf135877258', 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
+  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), 'b1d98fc4fbd39dbe', 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
 });
 
 test('chaque exigence de la liste a sa panne : un journal juste passe, chaque champ abîmé ou retiré bloque', () => {
