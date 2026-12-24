@@ -69,3 +69,9 @@ test('78a-3b-6 : TVA nulle → aucune OD ni statut (d) ; config sans regles / jo
   assert.match(controlerVentes({ ...CFG, ventes: { ...V, journal_tva: '' } }).join(), /journal_tva/);
   assert.match(controlerVentes({ ...CFG, contreparties: { ve: '401000' } }).join(), /contrepartie/);
 });
+
+// Lot FCI-71i : date de pièce de la TVA à l'encaissement = date de la facture lue (même papier que la référence de pièce, n° de facture)
+test('71i-4 : TVA à l\'encaissement : écriture à la date de l\'encaissement, date de pièce = date de la facture retrouvée par sa clé', () => {
+  const r = run([enc('1', 1200)]);
+  assert.deepEqual(tvaOd(r).map((/** @type {any} */ e) => [e.date, e.piece, e.pieceDate]), [['2029-04-10', '101', '2029-03-31']]);
+});
