@@ -1,0 +1,168 @@
+{
+ "lot": "A77se",
+ "demande": [
+  "Étape 77, d7, premier morceau : pour Airbnb et Abritel, la somme due au 31/12 lue sur leurs propres versements imprimés, montrée à côté du solde de leur compte 467 dans le journal, avec l'écart ; inconnue quand les documents ne suffisent pas, jamais zéro par défaut"
+ ],
+ "existant": "restesIntermediaires (journal-plateformes.js) montre le solde du 467 de chaque plateforme avec des causes, sans dire la somme due ; pour les gérants et la conciergerie, un solde attendu existe déjà. versements-airbnb.js, versements-abritel-booking.js et versements-banque.js savent dire, versement par versement, s'il est payé en banque ou sur PayPal ; aucune donnée nouvelle n'est à lire. Le lot A77sd, qui traitait aussi Booking, est arrêté le 24/12 après deux avis « non », tous deux sur Booking : cette plateforme sort du lot ; le reste, sans remarque au deuxième avis, est repris",
+ "preuve_de_fin": "Tests verts, relecture indépendante ; après mise en ligne et recalcul du journal 2025 : une somme due ou « inconnue » avec sa raison pour chaque plateforme, l'écart avec le solde du 467 affiché au centime ; aucune écriture ni aucun solde du journal changé par ce lot",
+ "methode": "Module neuf compta/preuves/somme-due-plateformes.js, fonction pure, appelée après le journal ; information seule. La somme due vient des versements imprimés, jamais du solde. Préalable : banque entière et classée, sinon tout est inconnu. Un versement lisible de l'exercice est « reçu » si la règle de paiement en vigueur le dit payé ; « en attente » si son délai dépasse le 31/12 et si, de sa date au 31/12 : aucun crédit du même montant n'existe, quel que soit son classement ; aucun crédit au nom de la plateforme (libellé ou classement), de quelque montant que ce soit, ne reste sans versement reçu en face ; aucun reçu PayPal ne le paie ; sinon « non expliqué ». Un crédit daté après le 31/12 ne rend pas le versement reçu à la clôture. Aucun versement de l'exercice lu pour la plateforme ou pour un profil Airbnb déclaré : inconnu, jamais 0. Somme due = total des versements en attente. Un seul versement non expliqué, un document absent, illisible ou d'une autre version : somme inconnue (null). Statut « lue » seulement sans aucune raison ; sinon « à prouver ». Champs neufs « du » (somme due, null si inconnue), « ecart » (solde du 467 moins somme due ; null si inconnue), « du_statut », « du_raisons », « du_attente » (dates et montants) dans plateformes.restes, pour les plateformes seulement (Booking : toujours null) ; jamais « attendu » ni « egal », qui servent aux gérants",
+ "cas_reels": [
+  {
+   "cas": "Tous les versements imprimés de l'exercice sont payés en banque ou sur PayPal",
+   "attendu": "somme due 0, dite « aucun versement imprimé en attente » ; écart = solde du 467",
+   "piege": false
+  },
+  {
+   "cas": "Versement imprimé fin décembre, introuvable en banque au 31/12, délai de banque qui dépasse la clôture",
+   "attendu": "compté dans la somme due pour son montant ; « à prouver » : réception en janvier non lue ; date et montant listés",
+   "piege": true
+  },
+  {
+   "cas": "Versement de fin décembre, crédit de la plateforme d'un autre montant dans son délai (quelques centimes, groupé ou scindé), qui ne correspond à aucun versement reçu",
+   "attendu": "somme due inconnue, raison dite : l'argent est peut-être arrivé autrement",
+   "piege": true
+  },
+  {
+   "cas": "Export présent mais sans aucun versement de l'exercice (ancien, vide, mauvais fichier), pour la plateforme ou pour un profil Airbnb déclaré",
+   "attendu": "somme due inconnue, raison « aucun versement de l'exercice lu » ; jamais 0",
+   "piege": true
+  },
+  {
+   "cas": "Versement de fin décembre crédité en banque en janvier (la banque lue va au-delà du 31/12)",
+   "attendu": "en attente au 31/12, compté dans la somme due ; le crédit de janvier ne le fait pas passer pour reçu à la clôture",
+   "piege": true
+  },
+  {
+   "cas": "Versement imprimé fin décembre et déjà crédité avant le 31/12",
+   "attendu": "reçu : pas dans la somme due",
+   "piege": true
+  },
+  {
+   "cas": "Versement introuvable en banque dont le délai est fini avant la clôture",
+   "attendu": "non expliqué : somme due inconnue, jamais ajoutée ni mise à zéro ; nombre et raison dits",
+   "piege": true
+  },
+  {
+   "cas": "Rapprochement ambigu : deux versements du même montant fin décembre, un seul crédit",
+   "attendu": "somme due inconnue, raison dite ; jamais l'un choisi au hasard",
+   "piege": true
+  },
+  {
+   "cas": "Crédit peut-être rejeté ensuite, versement différent de la somme de ses lignes, versement sans date ou illisible",
+   "attendu": "somme due inconnue, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Versement négatif ou nul (la plateforme retient au lieu de payer)",
+   "attendu": "somme due inconnue : une dette envers la plateforme ne se déduit pas en silence ; raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de l'export sans versement en face, ou reprise pas encore retenue",
+   "attendu": "somme due inconnue, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Séjour Airbnb ou Abritel fini avant le 31/12 et versé après",
+   "attendu": "il relève du 418 (séjours à recevoir), pas de la somme due du 467 : jamais compté deux fois ; une phrase le dit",
+   "piege": true
+  },
+  {
+   "cas": "Versement d'un autre exercice présent dans l'export (janvier suivant, décembre d'avant)",
+   "attendu": "ignoré pour la somme due de cet exercice",
+   "piege": true
+  },
+  {
+   "cas": "Export absent, d'une autre version du lecteur, illisible, tiré avant la fin de l'exercice, ou lignes à prouver qui touchent les versements",
+   "attendu": "somme due inconnue, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Export Abritel : la date de tirage n'est pas imprimée",
+   "attendu": "somme donnée mais « à prouver », avec cette raison ; si le fichier est daté d'avant la fin de l'exercice : inconnue",
+   "piege": true
+  },
+  {
+   "cas": "Deux profils Airbnb sur le même compte 467",
+   "attendu": "versements des deux profils contrôlés ensemble, mêmes contrôles d'export pour chacun, sommes en attente additionnées ; un profil déclaré et non lu ou tiré trop tôt : inconnue",
+   "piege": true
+  },
+  {
+   "cas": "Relevé PayPal présent mais avec un vrai trou (période partielle, soldes qui ne se suivent pas, lignes illisibles, reçu non relié, autre version, autre export), et versement Airbnb introuvable en banque, fin décembre compris",
+   "attendu": "somme due inconnue : il est peut-être arrivé sur PayPal ; jamais « en attente ». La seule raison « pas retrouvé sur PayPal : peut être arrivé après la clôture » n'est pas un trou du relevé : elle confirme l'attente",
+   "piege": true
+  },
+  {
+   "cas": "Solde du 467 différent de la somme due (centimes reçus sans versement, régularisation écartée)",
+   "attendu": "les deux chiffres et l'écart affichés ; rien n'est passé en charge ni en produit ; le code « plateformes-solde-different » est compté au journal du robot, sans montant",
+   "piege": true
+  },
+  {
+   "cas": "Solde du 467 à zéro mais somme due positive",
+   "attendu": "écart affiché : jamais « tout est bon » parce que le solde est nul",
+   "piege": true
+  },
+  {
+   "cas": "Relevé d'un compte suivi absent, en double ou ne couvrant pas le 31/12, lignes de banque illisibles, classement absent (réserves « releve-manquant-ou-en-double », « banque-non-controlee », « lignes-illisibles », « lignes-en-double », « classement-non-fourni », « aucune-ligne-de-banque » du journal)",
+   "attendu": "aucun versement n'est dit en attente ni reçu : somme due inconnue pour chaque plateforme",
+   "piege": true
+  },
+  {
+   "cas": "Versement de fin d'année introuvable chez la plateforme, mais un crédit du même montant existe en banque dans son délai, quel que soit son classement",
+   "attendu": "somme due inconnue, raison dite : le crédit est peut-être mal classé",
+   "piege": true
+  },
+  {
+   "cas": "Personne sans cette plateforme : ni jeu, ni mouvement au 467",
+   "attendu": "somme due inconnue, raison « aucun document lu », aucune réserve ni code ajoutés",
+   "piege": true
+  },
+  {
+   "cas": "Booking, dont la somme due demande aussi ses factures mensuelles",
+   "attendu": "toujours « inconnue », raison « pas encore calculée pour cette plateforme » ; jamais zéro, aucun code ni réserve ajoutés pour elle",
+   "piege": true
+  },
+  {
+   "cas": "Mêmes documents dans un autre ordre, autre exercice",
+   "attendu": "même résultat ; l'année vient du paramètre, délais et comptes de la configuration",
+   "piege": true
+  },
+  {
+   "cas": "Écritures, soldes et statuts du journal",
+   "attendu": "inchangés par ce lot, au centime",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Document de forme inattendue ou erreur dans ce module : somme due inconnue avec la raison « calcul impossible », jamais une exception ; le journal reste rendu",
+  "service_sature": "Base muette : le calcul du journal s'arrête comme aujourd'hui ; aucune lecture ajoutée",
+  "donnee_absente": "Document absent : somme due inconnue, raison dite, jamais zéro"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a8ae47e7194c06bc8",
+  "verdict": "pro",
+  "avis": "« pro » sur cette fiche. Un autre relecteur (a7f200d8c53b23247) avait dit « pro » sur la règle et « non » sur la fiche pour deux manques ajoutés depuis : crédit d'un autre montant, export sans versement de l'exercice. À suivre au code : lire les reçus PayPal un par un, la seule raison « pas retrouvé » n'est pas un trou du relevé ; crédit Abritel des premiers jours de janvier ; relevé PayPal absent dit ; crédit de la plateforme sans versement en face = « à prouver » même sans attente ; versement de l'exercice d'avant jamais arrivé, vu seulement dans l'écart, dit dans la phrase"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Écritures des plateformes en ligne (A77h, A26j-3) ; PayPal en recette (A77pp) ; les régularisations Abritel sont mises de côté : l'écart qu'elles laissent sera affiché, pas caché"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Module neuf ; journal-plateformes.js confié à ce fil le 24/12 ; un seul appel dans api/_compta_journal_lmnp.js, accepté par le fil « Finir déficits » ; journal-gerants.js et journal-conciergerie.js non touchés"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Jeux 2025 lus en base le 24/12, lecture seule : Airbnb et Abritel sans ligne à prouver, exports datés d'après la clôture"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Annoncer « rien n'est dû » à tort : exclu, tout doute rend la somme inconnue. Information seule : aucun montant du journal n'en dépend"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : aucune écriture ni aucun rangement ne dépend de lui"
+  }
+ }
+}
