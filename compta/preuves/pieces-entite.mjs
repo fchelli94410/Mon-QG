@@ -13,10 +13,10 @@ import crypto from 'node:crypto';
 import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
 import { estScan, texteOcrColonnes } from './ocr-colonnes.js';
 import { aJuger, fecManquant, jourDuPassage } from './annee-en-cours.js';
-import { messageOuvertureEntite } from './ouverture-entite.js';
+import { controleAnouveauxActif, ligneControleOuverture, messageOuvertureEntite } from './ouverture-entite.js';
 import { createRequire } from 'node:module';
 
-const JOURNAL = createRequire(import.meta.url)('../../config/journal-entites.json');
+const JOURNAL = createRequire(import.meta.url)('../../config/journal-entites.json'), CLASSEMENT = createRequire(import.meta.url)('../../config/classement-entites.json');
 
 export const SORTES = ['gl', 'dat', 'fac', 'not', 'liasse', 'sci', 'jur'];
 /** sortes facultatives : sans réglage pour l'entité, sautées avec une ligne de journal (lot C2-2a4b) ; les autres sans réglage = erreur */
@@ -62,7 +62,10 @@ export async function journalEntite(an, entite, appel = appli, log = console.log
     if (s === 'jur' && cs) jurEnErreur = true; // lot C2-FG1b-1 : conditions PME lues sur le jeu jur
     c = Math.max(c, cs);
   }
-  return Math.max(c, await calculsEntite(an, entite, appel, log, cfg, { glEnErreur, plaquetteEnErreur, jurEnErreur }));
+  // lot chelsy-an-controle-1 : plaquette N-1 d'une société sans inventaire (avec inventaire : rangée par rangerGrandLivre, jamais deux fois),
+  // rangée avant le journal qui compare ses à-nouveaux ; panne = drapeau à part, sans effet sur l'ouverture suivante ni la liasse appli
+  const plaquetteN1EnErreur = controleAnouveauxActif(entite, cfg, CLASSEMENT) ? !!(await rangerPieces(an - 1, entite, 'liasse', (q, corps) => appel(`${q}&precedente=1`, corps), log).catch((e) => { log(`plaquette ${entite} ${an - 1} : ${sansChiffre(e && e.message)}`); return 1; })) : false;
+  return Math.max(c, await calculsEntite(an, entite, appel, log, cfg, { glEnErreur, plaquetteEnErreur, jurEnErreur, plaquetteN1EnErreur }));
 }
 
 /** Lot provisoire-depuis-base-2 : relevés rangés en base, jours et nombres seulement ; null si la réponse n'a pas ce contrôle. @param {any} r @param {boolean} classees */
@@ -109,7 +112,7 @@ export function ligneFige(an, entite, j) {
 /** Calculs qui lisent seulement la base, dans l'ordre : ouverture de N+1, journal, forme du FEC, liasse ; aussi pour un passage depuis la base
  * (lot societes-base, compta/preuves/societe-base.mjs). @param {number} an @param {string} entite @param {typeof appli} appel @param {(m: string) => void} log
  * @param {any} cfg @param {{ glEnErreur?: boolean, plaquetteEnErreur?: boolean, jurEnErreur?: boolean }} [rates] pièces non rangées à ce passage */
-export async function calculsEntite(an, entite, appel, log, cfg, { glEnErreur = false, plaquetteEnErreur = false, jurEnErreur = false } = {}) {
+export async function calculsEntite(an, entite, appel, log, cfg, { glEnErreur = false, plaquetteEnErreur = false, jurEnErreur = false, plaquetteN1EnErreur = false } = {}) {
   let c = await ouvertureSuivante(an, entite, appel, log, glEnErreur || plaquetteEnErreur);
   const j = await appel(`op=journalentite&an=${an}&entite=${entite}`, {});
   if (!j.ok) { log(`::error::journal ${entite} ${an} : ${sansChiffre(j.erreur)}`); return 1; }
@@ -118,6 +121,9 @@ export async function calculsEntite(an, entite, appel, log, cfg, { glEnErreur = 
   log(`journal ${entite} ${an} : ${j.ecritures} écritures, lignes de banque ${j.lignesBanque}/${j.lignesAttendues}, équilibre ${j.equilibre ? 'oui' : 'NON'}, soldes de banque ${j.soldesEgaux}/${j.soldes}, ${j.arretes ? `arrêtés ${j.arretes.egaux}/${j.arretes.controles} égaux (${j.arretes.nonControles} non contrôlés sur ${j.arretes.total}), ` : ''}${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver ; grand livre : ${j.comptes} comptes, ${j.egaux} égaux, ${j.ecarts} écarts (${j.sansCause} sans cause)`);
   if (j.ventes) log(j.ventes.lu ? `ventes ${entite} ${an} : ${j.ventes.documents} documents = ${j.ventes.copies} copie(s) + ${j.ventes.sans_numero_date} sans n° ou date + ${j.ventes.factures} facture(s) ; ${j.ventes.exercice} de l'exercice (${j.ventes.hors_exercice} hors exercice), ${j.ventes.ecrites} écrite(s), ${j.ventes.a_prouver} à prouver` : `ventes ${entite} ${an} : non lues`);
   c = Math.max(c, j.controlesOk ? 0 : 1);
+  const ln1 = ligneControleOuverture(an, entite, j, plaquetteN1EnErreur);
+  if (ln1) log(ln1);
+  if (plaquetteN1EnErreur && j.controleOuverture) c = Math.max(c, 1); // à-nouveaux du FEC comparés à une plaquette N-1 non rangée à ce passage
   c = Math.max(c, await formeFec(an, entite, appel, log));
   // lot C2-2b2 : cases de la liasse IS de l'appli, seulement si l'entité a une plaquette réglée, après un journal rangé
   if (!(cfg.pieces && cfg.pieces[entite] && cfg.pieces[entite].liasse)) { log(`liasse appli ${entite} ${an} : aucun réglage, sautée`); return c; }

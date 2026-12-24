@@ -19,6 +19,8 @@ export const RAISONS = Object.freeze(['ecritures-a-prouver', 'plaquette-absente'
 export const DITS = Object.freeze(['resultat-anterieur-non-affecte', 'tiers-de-sens-contraires', 'fec-range']);
 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
+/** comptes du résultat de l'exercice d'une société (120 bénéfice, 129 perte), tels qu'en ligne dans ouvertureEntite avant ce lot : une seule définition, aussi pour controleAnouveaux */
+export const RESULTAT_ENTITE = Object.freeze({ benefice: '120000', perte: '129000' });
 
 /**
  * Soldes imprimés → faits { compte_fec, champs } sans les collectifs, ou { erreur }. Jamais une reprise partielle.
@@ -74,7 +76,7 @@ export function ouvertureEntite({ an, gl, liasse, fecRange, tiers, correspondanc
   const egaux = new Set(objet(gl.ecritures) && Array.isArray(gl.ecritures.egaux) ? gl.ecritures.egaux : []);
   if (comptes.some((c) => !egaux.has(c))) raisons.add('ecritures-a-prouver');
 
-  const r = liasseN1Entite(faits.map((f) => ({ general: f.compte_fec, compte: f.champs.aux_num || f.compte_fec, solde: f.champs.debit - f.champs.credit })), liasse, reglesLiasse, { resultat: { benefice: '120000', perte: '129000' } });
+  const r = liasseN1Entite(faits.map((f) => ({ general: f.compte_fec, compte: f.champs.aux_num || f.compte_fec, solde: f.champs.debit - f.champs.credit })), liasse, reglesLiasse, { resultat: RESULTAT_ENTITE });
   const n = (/** @type {string} */ etat) => r.cases.filter((c) => c.etat === etat).length, sansCase = r.nonClasses || [];
   // case illisible : lue sur la plaquette elle-même ; liasseN1Entite dit « non-comparee » d'une case hors calcul, qu'elle soit vide ou illisible
   const illisibles = new Set(!r.lue ? [] : Object.entries(/** @type {Record<string, any>} */ (liasse.cases)).filter(([k, c]) => k.startsWith('2033-A|') && c.type === 'montant' && c.etat !== 'vide-ancre' && !(c.etat === 'imprime' && Number.isInteger(c.centimes))).map(([k]) => k.slice(7)));
@@ -110,4 +112,48 @@ export function messageOuvertureEntite(r) {
   if (r && r.ok === true && !r.code && lisible) return { ecart: false, textes };
   if (r && r.ok === true && code === 'grand-livre-absent') return { ecart: false, textes: ['pas calculée (grand-livre-absent)'] };
   return { ecart: true, textes: [...textes, r && r.ok === false && code ? code : 'réponse illisible'] };
+}
+
+/**
+ * Lot chelsy-an-controle-1 (24/12/2026) : à-nouveaux de l'exercice, tels qu'écrits au journal (donc après le renommage cfg.reprise), comparés
+ * case par case au bilan 2033-A de la plaquette N-1 du cabinet, par la comparaison déjà en place (liasseN1Entite). Signale, ne corrige rien :
+ * aucune écriture, aucun statut. Seule l'écriture d'origine « ouverture » est lue (jamais les extournes du 1er janvier, origine « od »).
+ * Une égalité montre une copie fidèle du cabinet, pas des comptes justes. Cas : docs/lancements/LOT-chelsy-an-controle-1.json. Fonction pure.
+ * @param {{ ecritures: any[], liasse: any, source: string | null, reglesLiasse: any }} e liasse : valeur du jeu liasse-<e> N-1 ou null ; source : sa clé
+ */
+export function controleAnouveaux({ ecritures, liasse, source, reglesLiasse }) {
+  const tete = { version: 'controle-an-1', source: source || null, note: 'à-nouveaux comparés à la plaquette N-1 du cabinet : une égalité montre une copie fidèle, pas des comptes justes ; rien n\'est corrigé' };
+  const non = (/** @type {string} */ raison) => ({ ...tete, lue: false, raison, statut: 'non-controle', cases: [], compteurs: {}, comptes_sans_case: [] });
+  const an = (Array.isArray(ecritures) ? ecritures : []).filter((x) => x && x.origine === 'ouverture');
+  if (!an.length) return non('aucune écriture d\'à-nouveaux au journal');
+  const lignes = an.flatMap((x) => (Array.isArray(x.lignes) ? x.lignes : []));
+  if (!lignes.length || lignes.some((l) => !/^\d{3,}$/.test(String(l && l.compte)) || !Number.isInteger(l.debit) || !Number.isInteger(l.credit))) return non('ligne d\'à-nouveau illisible');
+  if (liasse !== null && liasse !== undefined && !(objet(liasse) && Array.isArray(liasse.a_prouver) && objet(liasse.cases) && Object.values(liasse.cases).every(objet))) return non('plaquette de l\'exercice précédent illisible');
+  const r = liasseN1Entite(lignes.map((l) => ({ general: String(l.compte), solde: l.debit - l.credit })), liasse || null, reglesLiasse, { resultat: RESULTAT_ENTITE });
+  if (!r.lue) return non(String(r.raison));
+  return { ...tete, lue: true, raison: null, statut: r.compteurs.ecarts ? 'ecart' : 'sans-ecart', cases: r.cases, compteurs: r.compteurs, comptes_sans_case: r.nonClasses || [] };
+}
+
+/**
+ * Lot chelsy-an-controle-1 : contrôle actif seulement pour une société qui a le réglage pieces.<E>.liasse_precedente et SANS inventaire
+ * (une société avec inventaire compare déjà ses à-nouveaux là, lot FCI-32ter-1 : jamais deux chemins).
+ * @param {string} E @param {any} J config/journal-entites.json @param {any} C config/classement-entites.json
+ */
+export function controleAnouveauxActif(E, J, C) {
+  return !!(J && J.pieces && J.pieces[E] && J.pieces[E].liasse_precedente) && !(C && C.entites && C.entites[E] && C.entites[E].inventaire);
+}
+
+/**
+ * Ligne du robot pour ce contrôle, nombres et codes seuls (dépôt public) ; null si le journal ne le porte pas.
+ * @param {number} an @param {string} entite @param {any} j réponse de op=journalentite @param {boolean} plaquetteN1EnErreur
+ */
+export function ligneControleOuverture(an, entite, j, plaquetteN1EnErreur) {
+  const k = j && j.controleOuverture;
+  if (!k) return null;
+  const titre = `à-nouveaux ${entite} ${an} contre la plaquette ${an - 1}`;
+  if (plaquetteN1EnErreur) return `::error::${titre} : plaquette non rangée à ce passage`;
+  if (!k.lue) return `::warning::${titre} : non contrôlés (plaquette absente ou illisible, ou à-nouveaux illisibles)`;
+  const n = (/** @type {any} */ x) => (Number.isInteger(x) && x >= 0 ? x : 0);
+  const t = `${titre} : ${n(k.egales)} égales, ${n(k.zero)} à zéro, ${n(k.ecarts)} écart(s), ${n(k.nonLues)} non lue(s), ${n(k.nonComparees)} non comparée(s), ${n(k.sansCase)} compte(s) sans case`;
+  return n(k.ecarts) || n(k.sansCase) ? `::warning::${t} (copie du cabinet, rien corrigé)` : t;
 }
