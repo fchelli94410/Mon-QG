@@ -4,7 +4,7 @@
 # cabinet. Un écart ne bloque plus s'il est inscrit dans compta/ecarts-acceptes.json. Journal public : aucun montant ni libellé.
 name: Classement (compta)
 # 22/12 (C9) : la cible est dans le nom du passage ; surveillance.yml ne ferme que l'alerte de la même cible (tests/alerte-par-cible.test.js)
-run-name: ${{ github.workflow }}${{ inputs.an && format(' · {0}', inputs.an) || '' }}${{ inputs.sans_cache == 'oui' && ' · complet' || '' }}${{ inputs.date && ' · essai' || '' }}${{ inputs.depuis_la_base == 'oui' && ' · depuis la base' || '' }}
+run-name: ${{ github.workflow }}${{ inputs.an && format(' · {0}', inputs.an) || '' }}${{ inputs.sans_cache == 'oui' && inputs.depuis_la_base != 'oui' && ' · complet' || '' }}${{ inputs.date && ' · essai' || '' }}${{ inputs.depuis_la_base == 'oui' && ' · depuis la base' || '' }}
 on:
   schedule:
     - cron: '40 6 * * *' # chaque nuit, après les comptes intermédiaires (6 h 10 UTC)
@@ -40,7 +40,7 @@ jobs:
   classement:
     runs-on: ubuntu-24.04
     env:
-      MONQG_URL: ${{ inputs.depuis_la_base == 'oui' && 'https://mon-qg-secours.onrender.com' || vars.MONQG_URL }} # vide = adresse officielle (scripts/serveur-secours.mjs)
+      MONQG_URL: ${{ vars.MONQG_URL }} # vide = adresse officielle (scripts/serveur-secours.mjs)
     # seul plafond de temps du robot (plus aucune coupure à l'horloge dans le code) ; un passage coupé reprend au suivant
     timeout-minutes: 100
     steps:
@@ -67,6 +67,7 @@ jobs:
       - name: Reclasser depuis la base
         if: inputs.depuis_la_base == 'oui'
         env:
+          MONQG_URL: https://mon-qg-secours.onrender.com # appli de secours, pour cette seule étape
           AN: ${{ steps.annee.outputs.an }}
         run: node compta/preuves/classement-base.mjs --an="$AN"
       - name: Classer et juger les lignes de banque

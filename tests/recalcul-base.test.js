@@ -221,6 +221,8 @@ test('accès et réglage du robot : robot « Classement » seul, avant la demand
   const y = lire('.github/workflows/compta-classement.yml');
   assert.match(y, /depuis_la_base:[\s\S]*?type: choice\n\s+options: \['non', 'oui'\]\n\s+default: 'non'/);
   assert.match(y, /cancel-in-progress: .*inputs\.depuis_la_base != 'oui'/);
-  assert.match(y, /inputs\.depuis_la_base == 'oui' && 'https:\/\/[a-z.-]+' \|\| vars\.MONQG_URL/);
+  assert.match(y, /^ {8}if: inputs\.depuis_la_base == 'oui'\n {8}env:\n {10}MONQG_URL: https:\/\/[a-z.-]+ /m); // l'adresse du secours, sur la seule étape « depuis la base »
+  assert.equal((y.match(/MONQG_URL:/g) || []).length, 2);
+  assert.match(y, /^ {6}MONQG_URL: \$\{\{ vars\.MONQG_URL \}\}/m);
   assert.match(y, /if: inputs\.depuis_la_base != 'oui'\n\s+env:\n\s+OCR2_PYTHON/);
 });
