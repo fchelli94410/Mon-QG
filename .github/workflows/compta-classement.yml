@@ -40,7 +40,7 @@ jobs:
   classement:
     runs-on: ubuntu-24.04
     env:
-      MONQG_URL: ${{ inputs.depuis_la_base == 'oui' && 'https://mon-qg-secours.onrender.com' || vars.MONQG_URL }} # vide = adresse officielle (scripts/serveur-secours.mjs)
+      MONQG_URL: ${{ vars.MONQG_URL }} # vide = adresse officielle (scripts/serveur-secours.mjs)
     # seul plafond de temps du robot (plus aucune coupure à l'horloge dans le code) ; un passage coupé reprend au suivant
     timeout-minutes: 100
     steps:
@@ -67,6 +67,7 @@ jobs:
       - name: Reclasser depuis la base
         if: inputs.depuis_la_base == 'oui'
         env:
+          MONQG_URL: https://mon-qg-secours.onrender.com # appli de secours, pour cette seule étape
           AN: ${{ steps.annee.outputs.an }}
         run: node compta/preuves/classement-base.mjs --an="$AN"
       - name: Classer et juger les lignes de banque
