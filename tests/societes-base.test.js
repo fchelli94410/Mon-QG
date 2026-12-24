@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { cleFin, cleJeu, creerFaits, stockageMemoire } from '../api/_faits.js';
 import { codeRefuse, jeuxAttendus, preparerSociete } from '../api/_compta_societe_base.js';
-import { passageSociete, refusDeLancer } from '../compta/preuves/societe-base.mjs';
+import { appelReseau, passageSociete, refusDeLancer } from '../compta/preuves/societe-base.mjs';
+import { appli } from '../compta/preuves/charger.mjs';
 import { journalEntite } from '../compta/preuves/pieces-entite.mjs';
 import { rangerPiecesEntite } from '../api/_compta_faits_entite.js';
 import { rangerFec } from '../api/_compta_faits_fec.js';
@@ -184,6 +185,23 @@ test('robot : rouge et arrêt sur refus, classement ou journal ; rouge sans arr�
   assert.match((await passer({ journalentite: { ...jr, controlesOk: false } })).texte, /journal /);
   // société dont l'inventaire est réglé : absent de la réponse = rouge
   const s = serveur(); assert.equal(await passageSociete(AN, avecInventaire, { appel: s.appel, dire: () => {}, code: CODE, cfg: { pieces: {} } }), 1);
+});
+
+test('robot : coupure réseau = trois demandes en tout par opération ; le passage ordinaire garde ses trois ; cause d’un inventaire refusé écrite', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  /** @type {string[]} */ const demandes = [];
+  t.mock.method(globalThis, 'fetch', async (/** @type {any} */ u) => { demandes.push(String(u)); throw new Error('fetch failed'); });
+  const fini = async (/** @type {Promise<any>} */ p) => { let ok = false; p.then(() => { ok = true; }, () => { ok = true; }); for (let i = 0; i < 200 && !ok; i++) { await new Promise((r) => setImmediate(r)); t.mock.timers.tick(100e3); } assert.ok(ok, 'fini'); return demandes.splice(0).length; };
+  for (const op of ['societebase', ...CALCULS]) { // vrai appel, comme lancé par le robot : la première demande est celle qui échoue
+    const s = serveur(), cible = `op=${op}&`;
+    const appel = async (/** @type {string} */ q, /** @type {any} */ c) => (q.startsWith(cible) ? appelReseau(q, c) : s.appel(q, c));
+    assert.equal(await fini(passageSociete(AN, SANS_INV, { appel, dire: () => {}, code: CODE, cfg: CFG })), 3, op);
+  }
+  assert.equal(await fini(appli(`op=formefec&an=${AN}&entite=${SANS_INV}`, {})), 3, 'passage ordinaire');
+  /** @type {string[]} */ const dits = [];
+  const refuse = async () => ({ ok: false, code: 'inventaire-en-erreur', erreur: 'refusé (inventaire-en-erreur)', inventaire: { ok: false, erreurs: ['journal inconnu'] } });
+  assert.equal(await passageSociete(AN, avecInventaire, { appel: refuse, dire: (x) => dits.push(x), code: CODE, cfg: { pieces: {} } }), 1);
+  assert.ok(dits.some((x) => x.includes('ÉCART inventaire') && x.includes('journal inconnu')), dits.join(' | '));
 });
 
 test('robot : société sans plaquette réglée = liasse sautée et dite, comme au passage complet', async () => {

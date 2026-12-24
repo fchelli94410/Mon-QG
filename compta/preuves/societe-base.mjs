@@ -39,11 +39,14 @@ export function refusDeLancer(o, d = {}) {
   return null;
 }
 
+/** demande sans relance propre : celles de « confirme » suffisent @param {string} q @param {any} [corps] */
+export const appelReseau = (q, corps) => appli(q, corps, true);
+
 /** @param {number} an @param {string} entite
  * @param {{ appel?: (q: string, corps?: any) => Promise<any>, dire?: (t: string) => void, attendre?: (ms: number) => Promise<any>, code?: string, cfg?: any }} [d] @returns {Promise<number>} 0 ou 1 */
 export async function passageSociete(an, entite, d = {}) {
   const dire = d.dire || console.log, titre = `${entite} ${an}`;
-  const appel = confirme(d.appel || ((q, corps) => appli(q, corps, true)), d.code || empreinteDuCode(), d.attendre || ((ms) => new Promise((ok) => setTimeout(ok, ms))), dire);
+  const appel = confirme(d.appel || appelReseau, d.code || empreinteDuCode(), d.attendre || ((ms) => new Promise((ok) => setTimeout(ok, ms))), dire);
   dire(`${titre} : passage DEPUIS LA BASE, incomplet. ${NON_FAIT}`);
   const p = await appel(`op=societebase&an=${an}&entite=${entite}`);
   if (!p.ok && p.inventaire) bilanInventaire(an, entite, p.inventaire, dire); // la cause, avec les mots du passage complet
