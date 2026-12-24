@@ -220,6 +220,29 @@ test('serveur : un doute sur l\'ouverture = rien de rangé, code dit, jamais de 
   for (const [d, code] of pannes) { const { r, j } = await ranger(2026, d); assert.deepEqual(r, { ok: false, erreur: `ouverture : ${code}` }); assert.equal(j, null); }
 });
 
+test('dette 401 d\'ouverture payée en banque : pas reliée ; compte de banque absent de l\'ouverture : contrôle du solde faux', () => {
+  const colonnes = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face'], cfg = { ...CFG, contreparties: { fr: '401000' }, reglements: { comptes: ['401000'] } };
+  const classement = { colonnes, compteurs: { lignes: 1 }, lignes: [['l1', 'b', `${AN}-02-01`, -1200, 'x', 'fr', null, null, 'a-prouver', 'r', null]] };
+  const releves = { comptes: [{ compte: 'b', releves: [{ au: N, nouveau: 68800 }], solde_31_12: 68800 }] }; // inventé
+  const paye = (/** @type {any} */ r) => r.journal.ecritures.find((/** @type {any} */ x) => x.source === 'l1').lignes[1].statut;
+  const r = lancer([O('101300', -68800), O('401000', -1200), O('512001', 70000)], { classement, releves }, cfg); // inventé
+  assert.equal(paye(r), 'a-prouver'); assert.equal(r.journal.controles.soldes_banque[0].egal, true);
+  assert.equal(paye(lancer(null, { classement, releves, fec: [F('101300', -68800), F('401000', -1200), F('512001', 70000)] }, { ...cfg, ouverture: { code: 'AN' } })), 'reliee', 'avec le FEC, comme avant'); // inventé
+  const sans = lancer([O('101300', -70000), O('512200', 70000)], { classement, releves }, cfg);
+  assert.equal(sans.journal.controles.soldes_banque[0].egal, false); assert.equal(sans.journal.balance['512001'].solde, -1200);
+});
+
+test('serveur : même demande deux fois = déjà rangé ; clé recalculée = autre jeu ; ouverture incomplète = raison dite', async () => {
+  let jour = 1; const faits = creerFaits(stockageMemoire()), demander = (/** @type {any} */ v) => rangerJournalEntite(2026, 'FCI', { faits, base: async () => [], maintenant: new Date(`2026-01-0${jour++}T00:00:00Z`), lireCle: async () => v });
+  const v = cle(2026, 'FCI', { statut: 'repris-incomplet', raisons: ['case-non-lue'] });
+  const un = await demander(v), k = await faits.jeuActif('journal-fci', 2026), deux = await demander(v);
+  assert.ok(un.ecrites > 0); assert.equal(deux.deja, true); assert.equal(deux.ecrites, 0);
+  assert.ok(k.valeur.ecritures[0].lignes.every((/** @type {any} */ y) => y.statut === 'a-prouver' && /incomplète \(case-non-lue\)/.test(y.raison)));
+  const w = cle(2026, 'FCI', { statut: 'repris-incomplet', raisons: ['case-non-lue'], dits: ['autre'] });
+  assert.equal((await demander(w)).deja, false);
+  assert.equal((await faits.jeuActif('journal-fci', 2026)).valeur.sources.ouverture.calcul, w.calcul);
+});
+
 test('réglages : chaque société qui a un journal est connue du lecteur d\'ouverture', () => {
   for (const e of Object.keys(JSON.parse(readFileSync('config/journal-entites.json', 'utf8')).entites)) assert.ok(Object.hasOwn(REGLAGES.tiers, e), e);
 });
