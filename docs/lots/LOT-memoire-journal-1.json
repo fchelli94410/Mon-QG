@@ -1,0 +1,207 @@
+{
+ "lot": "memoire-journal-1",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant a459d5bd748be26f0",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "ef5b93056537ce79b4fc3ca408b9499557ca8490",
+ "relu": "03bd6eaba36dd9c241d6bdeee28ef732703070bb",
+ "rapport": "docs/lots/LOT-memoire-journal-1-relecture.md",
+ "rapport_sha256": "be91e9cd0f0a38aef27302d4493288f656e3e0458786b761aafa82236df03b43",
+ "regles_comptables": "aucune : transport de fichiers déjà lus ; aucun calcul comptable touché, même verdict avec et sans la mémoire",
+ "fin": {
+  "points": [
+   {
+    "demande": "« prends le défaut que tu as vu : le Journal de banque qui reprend 112 fichiers OneDrive et relit 4 scans déjà lus à chaque passage. Même principe : seulement le nouveau, un document lu une fois n’est pas relu » (coordinateur, 24/12 2 h 53 UTC). Ce lot : l’étape « Juger » du robot Journal de banque (relevés, copies et documents suivis).",
+    "fait": true,
+    "preuve": "compta/preuves/memoire-journal.js, charger.mjs, api/_compta_journal.js (liste), api/_compta_cle_journal.js, compta-journal.yml ; tests/memoire-journal.test.js « 2e passage sans rien de nouveau… »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "passage ordinaire : 112 fichiers connus, aucun nouveau",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : 2e passage, 0 fichier pris sur 14, 0 OCR, verdict identique mot pour mot au passage sans mémoire"
+   },
+   {
+    "cas": "premier passage, aucun fichier gardé",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : 14 fichiers pris, 1 OCR, mémoire écrite chiffrée"
+   },
+   {
+    "cas": "un nouveau relevé arrive dans le dossier de l’année",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : le relevé de décembre ajouté est le seul pris"
+   },
+   {
+    "cas": "relevé remplacé par un autre contenu sous le même nom et le même identifiant",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : seul ce fichier est repris, « absent de la base » dit, même verdict que sans mémoire"
+   },
+   {
+    "cas": "relevé remplacé par un contenu de même taille",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : montant changé sans changer la taille : repris, écart dit"
+   },
+   {
+    "cas": "fichier renommé, contenu inchangé",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : nom changé : repris, « fichier différent » dit"
+   },
+   {
+    "cas": "dossier renommé seulement en majuscules ou minuscules",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : majuscules dans le dossier : repris, « fichier différent » dit"
+   },
+   {
+    "cas": "copie identique à un relevé, jamais lue, puis le relevé change",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : copie d'abord comptée comme même PDF, puis relevé changé : relevé et copie pris, copie lue"
+   },
+   {
+    "cas": "OCR d’une copie en échec",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : copie scannée sans texte lisible : dite à prouver et reprise aux deux passages"
+   },
+   {
+    "cas": "relevé déplacé du dossier d’une année à celui de l’année suivante",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : dossier de l'année suivante : repris, « fichier différent » dit"
+   },
+   {
+    "cas": "OneDrive n’annonce pas d’empreinte, de taille ou de chemin",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : empreinte, taille puis chemin absents : fichier repris à chaque passage, les 13 autres non"
+   },
+   {
+    "cas": "fichier changé entre la liste et le téléchargement",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : octets autres que la liste : lus pour ce passage, repris au suivant"
+   },
+   {
+    "cas": "document Office dont les octets servis diffèrent de l’empreinte annoncée",
+    "fait": true,
+    "preuve": "même chemin de code que le cas précédent : octets différents de l'empreinte annoncée, jamais gardés"
+   },
+   {
+    "cas": "scan lu par OCR (4 pour FCI, 7 pour CHELSY)",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : scan inventé : texte repris sans OCR, encore compté « lu par OCR », même origine envoyée à l'appli"
+   },
+   {
+    "cas": "scan illisible, PDF injoignable ou lecture en échec",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : fichier refusé puis scan illisible : rouge aux deux passages, fichier redemandé"
+   },
+   {
+    "cas": "relevé gardé qui ne passe pas le juge",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : solde faux : même écart et même code rouge au 2e passage, sans reprendre le fichier"
+   },
+   {
+    "cas": "ligne de la base changée depuis le dernier passage",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : montant changé en base : « ligne 1 différente » dit, 0 fichier pris"
+   },
+   {
+    "cas": "lecteur des relevés (releves.js) changé",
+    "fait": true,
+    "preuve": "le texte gardé passe par lireReleve à chaque passage ; releves.js n'est pas dans l'empreinte du code (essai qui le vérifie)"
+   },
+   {
+    "cas": "code de l’OCR, pdftotext, tesseract ou langue française de l’OCR changé",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : autres versions de paquets : « code ou outils changés », 14 fichiers repris ; fichiers de code vérifiés dans la liste"
+   },
+   {
+    "cas": "fichier de mémoire de plus de sept jours, daté du futur, abîmé, coupé ou d’une autre clé",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : sept jours, futur, coupé, autre clé : 14 fichiers repris, phrase fixe à chaque fois"
+   },
+   {
+    "cas": "document dont la base demande le texte (lecteur de l’appli changé, jamais rangé)",
+    "fait": true,
+    "preuve": "vraie fonction des documents : texte demandé, ce document seul est pris puis envoyé avec son texte"
+   },
+   {
+    "cas": "fichier téléchargé après coup dont le contenu n’est plus celui de l’empreinte gardée",
+    "fait": true,
+    "preuve": "vraie fonction des documents : contenu changé entre-temps, écart dit, document retiré de l'envoi"
+   },
+   {
+    "cas": "passage FCI, puis CHELSY, puis LMNP, puis 2026",
+    "fait": true,
+    "preuve": "fichier rouvert et complété : les lectures d'avant y sont encore, même date de départ"
+   },
+   {
+    "cas": "même fichier vu comme relevé et comme document suivi",
+    "fait": true,
+    "preuve": "noté avec puis sans texte : une seule entrée, le texte reste"
+   },
+   {
+    "cas": "chargement demandé (charger = oui)",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : --charger avec et sans mémoire : les 14 lectures envoyées sont identiques octet pour octet"
+   },
+   {
+    "cas": "passage de contrôle avec « comparer » rempli",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : comparer = 1 : tout est pris, 1 fichier comparé et identique, mémoire intacte"
+   },
+   {
+    "cas": "appli plus ancienne, sans empreinte dans la liste ou sans l’opération de la clé",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : liste sans empreinte, puis opération de la clé inconnue : passage comme avant, code 0"
+   },
+   {
+    "cas": "serveur sans le secret long de Microsoft",
+    "fait": true,
+    "preuve": "réponse sans clé si le secret manque ou est court ; côté robot, passage comme avant sans fichier écrit"
+   },
+   {
+    "cas": "passage rouge à cause d’un écart compta",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : passage rouge avec un fichier nouveau : la lecture est gardée ; l'étape du robot s'exécute sauf annulation"
+   },
+   {
+    "cas": "passage annulé ou coupé avant la fin",
+    "fait": true,
+    "preuve": "étape de sauvegarde sautée si annulé (réglage vérifié) ; l'écriture n'a lieu qu'à la fin du passage"
+   },
+   {
+    "cas": "rien de nouveau dans le passage",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : fichier identique octet pour octet après un passage sans nouveauté"
+   },
+   {
+    "cas": "autre robot qui demande la clé",
+    "fait": true,
+    "preuve": "table des accès essayée avec quatre autres robots et une autre branche : tous refusés"
+   },
+   {
+    "cas": "inconnu qui lit le cache par une demande de fusion",
+    "fait": true,
+    "preuve": "fichier ouvert en texte : aucun libellé ni dossier lisible ; écriture réservée à main par GitHub (sa documentation)"
+   },
+   {
+    "cas": "journal public du robot, lisible par tous",
+    "fait": true,
+    "preuve": "vrai robot lancé sur une fausse appli : lignes de mémoire en nombres seulement ; une entrée illisible ne fait sortir aucun texte"
+   },
+   {
+    "cas": "autres robots qui lisent les mêmes listes (Classement, Comptes intermédiaires)",
+    "fait": true,
+    "preuve": "champs ajoutés seulement s'ils sont tous là ; essais des autres listes inchangés et verts"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/memoire-journal.test.js « jamais gardé… » et « mémoire jetée… » : fichier pris et lu comme avant",
+   "service_sature": "tests/memoire-journal.test.js « robot : cache lu avant… » : continue-on-error, cinq minutes au plus ; sans mémoire, tout est repris",
+   "donnee_absente": "tests/memoire-journal.test.js « mémoire jetée… » : clé ou fichier absent, passage comme avant"
+  },
+  "tests": "Suite entière le 24/12/2026 sur cette version : 0 échec sur environ 9 400 essais, 252 sautés (clé des vraies données absente sur ce poste, faits en recette) ; syntaxe, eslint et tsc à 0 ; la recette relance tout",
+  "retour_arriere": "git revert du lot ; le fichier du cache expire seul",
+  "controle_en_ligne": "Pas encore fait : au premier passage réel, mémoire « écrit » ; au suivant, « fichiers pris sur OneDrive » en baisse et même verdict"
+ }
+}

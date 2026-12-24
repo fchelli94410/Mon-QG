@@ -4,6 +4,8 @@
 //  - Demande : seulement quoi, table et apres ; colonnes, ordre et limite sont fixés ici, jamais par l'appelant. Autre = 400.
 //  - Réponse : { total, lignes } recopiées sans être lues ni masquées (le masquage est fait par api/_garde.js dans le robot, avant
 //    toute écriture) ; total compté par la base, à la première page seulement.
+//  - Lot sauvegarde-nouveau-1 (24/12/2026), pour qg_etat : cles = clé, date et numéro d'écriture (xmin) de chaque ligne ; page avec
+//    depuis = seulement les lignes changées depuis cette date ; cle-etat = clé qui chiffre l'état gardé d'une nuit à l'autre.
 //  - Rien n'est écrit au journal, aucun texte de la base ne passe dans une erreur.
 // Ce fichier tourne dans Supabase (Deno) et dans les tests (Node) : aucune dépendance.
 export const EMETTEUR = 'https://token.actions.githubusercontent.com';
@@ -18,8 +20,8 @@ export const TABLES = {
   qg_discussions: { cle: 'id', select: '*', page: 25 }
 };
 /** Paramètres permis pour chaque demande. @type {Record<string, string[]>} */
-const DEMANDES = { page: ['table', 'apres'], compte: ['table'], schema: [], definitions: [] };
-const APRES_MAX = 2000;
+const DEMANDES = { page: ['table', 'apres', 'depuis'], cles: ['table', 'apres'], compte: ['table'], schema: [], definitions: [], 'cle-etat': [] };
+const APRES_MAX = 2000, DATE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 
 const octets = (/** @type {string} */ s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 const objet = (/** @type {string} */ s) => JSON.parse(new TextDecoder().decode(octets(s)));
@@ -30,10 +32,12 @@ export function demande(q) {
   if (new Set(noms).size !== noms.length) return null;
   const quoi = q.get('quoi') || '';
   if (!Object.hasOwn(DEMANDES, quoi) || noms.some((n) => n !== 'quoi' && !DEMANDES[quoi].includes(n))) return null;
-  const table = q.get('table') || '', apres = q.get('apres') || '';
+  const table = q.get('table') || '', apres = q.get('apres') || '', depuis = q.get('depuis');
   if (DEMANDES[quoi].includes('table') && !Object.hasOwn(TABLES, table)) return null;
   if (apres.length > APRES_MAX) return null;
-  return { quoi, table, apres };
+  if ((quoi === 'cles' || depuis !== null) && table !== 'qg_etat') return null;
+  if (depuis !== null && !(DATE.test(depuis) && Number.isFinite(Date.parse(depuis)))) return null;
+  return { quoi, table, apres, ...(depuis === null ? {} : { depuis }) };
 }
 
 /** Clés publiques de GitHub, gardées en mémoire ; relues si la clé est inconnue, au plus une fois par minute.
@@ -100,6 +104,12 @@ function avecTotal(corps, total) {
   }));
 }
 
+/** Clé de chiffrement de l'état gardé par le robot : tirée de la clé de la base (qui l'a lit déjà tout), jamais écrite nulle part. @param {string} cle */
+async function cleEtat(cle) {
+  const t = new TextEncoder(), k = await crypto.subtle.importKey('raw', t.encode(cle), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return [...new Uint8Array(await crypto.subtle.sign('HMAC', k, t.encode('mon-qg-etat-sauvegarde-v1')))].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
 /** @param {{ reglages: any, env: (nom: string) => string | undefined, fetch?: typeof fetch, maintenant?: () => number }} o */
 export function relais({ reglages, env, fetch = globalThis.fetch, maintenant = Date.now }) {
   const cle = clesGithub({ fetch, maintenant });
@@ -113,6 +123,7 @@ export function relais({ reglages, env, fetch = globalThis.fetch, maintenant = D
     const a = acces(env);
     if (!a) return refus(500, 'base pas branchée');
     try {
+      if (d.quoi === 'cle-etat') return new Response(JSON.stringify({ cle: await cleEtat(a.entetes.apikey) }), { headers: ENTETES });
       if (d.quoi === 'schema' || d.quoi === 'definitions') {
         const r = d.quoi === 'schema'
           ? await fetch(`${a.url}/rest/v1/`, { headers: { ...a.entetes, Accept: 'application/openapi+json' } })
@@ -120,9 +131,11 @@ export function relais({ reglages, env, fetch = globalThis.fetch, maintenant = D
         return r.ok ? new Response(r.body, { headers: ENTETES }) : refus(502, `base ${r.status}`);
       }
       const t = TABLES[d.table], compter = d.quoi === 'compte' || !d.apres;
-      const u = d.quoi === 'compte' ? `select=${t.cle}&limit=1`
-        : `select=${t.select}&order=${t.cle}.asc${d.apres ? `&${t.cle}=gt.${encodeURIComponent(d.apres)}` : ''}&limit=${t.page}`;
-      const r = await fetch(`${a.url}/rest/v1/${d.table}?${u}`, { headers: { ...a.entetes, ...(compter ? { Prefer: 'count=exact' } : {}) } });
+      const suite = `&order=${t.cle}.asc${d.apres ? `&${t.cle}=gt.${encodeURIComponent(d.apres)}` : ''}${d.depuis ? `&maj=gte.${encodeURIComponent(d.depuis)}` : ''}&limit=${t.page}`;
+      const lire = (/** @type {string} */ u) => fetch(`${a.url}/rest/v1/${d.table}?${u}`, { headers: { ...a.entetes, ...(compter ? { Prefer: 'count=exact' } : {}) } });
+      let r = await lire(d.quoi === 'compte' ? `select=${t.cle}&limit=1` : `select=${d.quoi === 'cles' ? 'cle,maj,xmin' : t.select}${suite}`);
+      // xmin n'est pas une colonne déclarée : si l'interface de la base la refuse, la liste vient sans elle et le robot le dit
+      if (d.quoi === 'cles' && r.status === 400) { await r.body?.cancel(); r = await lire(`select=cle,maj${suite}`); }
       if (!r.ok || !r.body) return refus(502, `base ${r.status}`);
       const m = /\/(\d+)$/.exec(r.headers.get('content-range') || '');
       if (compter && !m) return refus(502, 'total non compté par la base');

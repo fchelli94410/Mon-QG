@@ -4,11 +4,22 @@
 // Le journal est un brouillard : ValidDate reste vide, le fichier n'est jamais transmissible et l'ordre de validation n'est pas
 // vérifiable. Ce qui manque est COMPTÉ, jamais remplacé. La forme ne dit rien de la justesse d'un montant.
 // Écrivain et contrôles : api/_fec.js et api/_fec_conformite.js (les mêmes que l'export) ; ici seulement ce que ces deux-là masquent.
+// Lot lmnp-date-piece-1 (étape 77 c6, 24/12/2026) : date de pièce (BOI-CF-IOR-60-40-20 § 190 ; PCG art. 1032-1 et 1032-2). Date rangée sur
+// l'écriture (pieceDate, vraie date AAAA-MM-JJ) = prise, dite date-piece-lue ; présente mais illisible = jamais prise, alerte ; null ou
+// absente = absente, sans alerte. Sans date : banque = ligne du relevé ; à-nouveaux = date d'écriture, dite ; liste fermée de la config
+// (cfg.natures_pieces, facultative, LMNP seulement) : pièce interne ou échéancier = date d'écriture (date conventionnelle), dite à part ;
+// sinon erreur date-piece-non-rangee. Liste mal formée = ignorée en entier, erreur. Fiche : docs/lancements/LOT-lmnp-date-piece-1.json.
 import { genererFEC } from '../../api/_fec.js';
 import { controleConformiteFEC } from '../../api/_fec_conformite.js';
 
-export const VERSION_FORME_FEC = 'forme-fec-1';
+export const VERSION_FORME_FEC = 'forme-fec-2';
 const PROUVES = new Set(['prouve', 'reliee']);
+const NATURES = new Set(['interne', 'echeancier']);
+/** vraie date AAAA-MM-JJ du calendrier @param {any} d */
+const vraieDate = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+/** liste fermée des natures de pièces : [{ nature, journal (code ou null), debuts: textes non vides }] ; mal formée = null @param {any} l */
+const naturesLisibles = (l) => (Array.isArray(l) && l.every((/** @type {any} */ x) => x && typeof x === 'object' && NATURES.has(x.nature) && (x.journal === null || (typeof x.journal === 'string' && x.journal.trim() !== ''))
+  && Array.isArray(x.debuts) && x.debuts.length > 0 && x.debuts.every((/** @type {any} */ d) => typeof d === 'string' && d !== '')) ? l : null);
 
 /** un seul nom par clé : deux noms différents = null (ambigu) @param {Map<string, string | null>} m @param {string} k @param {any} nom */
 const noter = (m, k, nom) => { const n = String(nom || '').trim(); if (n) m.set(k, m.has(k) && m.get(k) !== n ? null : n); };
@@ -46,6 +57,10 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
   for (const j of /** @type {any[]} */ (Object.values(cfg.journaux || {}))) if (j && j.lib) libJournal.set(j.code, j.lib);
   // compte dont le numéro diffère chez le cabinet : le libellé du même numéro peut désigner autre chose
   const autreNumero = new Set([...Object.keys(cfg.correspondance || {}), ...Object.keys(cfg.alternatives || {}), ...Object.values(cfg.reprise || {}).map(String)]);
+  const listeNatures = cfg.natures_pieces === undefined ? [] : naturesLisibles(cfg.natures_pieces);
+  if (!listeNatures) plus(erreurs, 'natures-pieces-illisibles');
+  /** nature de la pièce d'une écriture sans date rangée : 'interne', 'echeancier' ou null @param {any} x */
+  const natureDe = (x) => { const src = String(x.source || ''), r = (listeNatures || []).find((/** @type {any} */ n) => (n.journal === null || n.journal === String(x.journal || '')) && n.debuts.some((/** @type {string} */ d) => src.startsWith(d))); return r ? r.nature : null; };
   const nomTiers = (/** @type {string} */ compte, /** @type {string} */ aux) => { const t = ((journal.auxiliaires || {})[compte] || {})[aux]; return (t && t.lib) || avant.tiers.get(aux) || ''; };
 
   let lignes = 0;
@@ -76,8 +91,16 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
     const journalLib = libJournal.get(jr) || '';
     if (!journalLib) plus(erreurs, 'journal-sans-libelle', ls.length);
     let pieceDate = '';
+    const rangee = x.pieceDate === undefined || x.pieceDate === null || x.pieceDate === '' ? null : x.pieceDate;
+    if (rangee !== null && !vraieDate(rangee)) plus(alertes, 'date-piece-illisible', ls.length);
+    const nature = x.origine === 'banque' || an1 ? null : natureDe(x);
     if (x.origine === 'banque') pieceDate = x.date; // la pièce est la ligne du relevé
     else if (an1) { pieceDate = x.date; plus(dits, 'date-piece-enregistrement', ls.length); }
+    else if (vraieDate(rangee)) {
+      pieceDate = rangee; plus(dits, 'date-piece-lue', ls.length);
+      if (rangee > String(x.date)) plus(alertes, 'date-piece-apres-ecriture', ls.length);
+      if (rangee < `${an}-01-01`) plus(alertes, 'date-piece-avant-exercice', ls.length);
+    } else if (nature) { pieceDate = x.date; plus(dits, nature === 'interne' ? 'date-piece-interne' : 'date-piece-echeancier', ls.length); }
     else plus(erreurs, 'date-piece-non-rangee', ls.length);
     if (ls.some((/** @type {any} */ y) => y.statut === 'repris-cabinet')) plus(dits, 'reprises-cabinet');
     return { ...x, journalLib, pieceDate, lignes: ls.map((/** @type {any} */ y) => {

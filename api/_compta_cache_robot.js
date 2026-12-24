@@ -14,6 +14,8 @@
 // qg_etat ; jamais un texte masqué pris pour le vrai. Rendu au seul robot « Classement » (garde de api/compta.js) sous la forme
 // { gz } (JSON compressé, sous la réponse de 4,5 Mo). Clé changée ou valeur abîmée = absente (relue) ; sans clé = non rangée.
 // Une grosse valeur arrive compressée du robot : { cle, gz }. La chaîne chiffrée est contrôlée sans forme de secret (sauvegarde).
+// Lot memoire-classement-1 (24/12/2026) : mode « liste » = clés lecture: et pj: avec leur date d'écriture, et la clé du fichier que le
+// robot garde sur place (compta/preuves/memoire-fichier.js) ; aucune valeur. Cette clé n'ouvre rien de la base.
 // Réponse de « lire » : valeurs rangées (textes et montants lus, jamais imprimés par le robot) ; de « ecrire » : comptes seulement.
 import crypto from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
@@ -86,6 +88,12 @@ export function cleCache(env = process.env) {
   if (!a && !b) return null;
   return crypto.createHash('sha256').update(`mon-qg-cache-robot-v1|${a}|${b}`).digest();
 }
+/** clé (64 hexadécimaux) du fichier gardé sur place : étiquette à elle, tirée du seul secret long de Microsoft (jamais du mot de passe
+ * de l'appli, qui se devinerait à partir d'un fichier public) ; null sans lui @param {Record<string, string|undefined>} [env] */
+export function cleFichier(env = process.env) {
+  const s = String(env.MICROSOFT_CLIENT_SECRET || '');
+  return s.length >= 20 ? crypto.createHmac('sha256', s).update('mon-qg-memoire-classement-v1').digest('hex') : null;
+}
 /** base64(iv | tag | AES-256-GCM(gzip(JSON))) ; nouvel iv tant que la chaîne a une forme de secret (sauvegarde) ; null sinon
  * @param {any} v @param {Buffer} cle */
 export function chiffrer(v, cle) {
@@ -114,11 +122,17 @@ const compter = (/** @type {Record<string, number>} */ o, /** @type {string} */ 
 
 /**
  * Op cacherobot : { mode: 'lire', genre, cles } → { ok, valeurs: (valeur|{ gz }|null)[] } ; { mode: 'ecrire', genre, entrees: [{ cle,
- * valeur } | { cle, gz }] } → { ok, ecrites, chiffrees, refusees, secrets, motifs } (comptes seulement, motifs en mots fixes).
- * @param {any} b @param {{ depot?: any, porte?: () => Promise<any>, cle?: Buffer|null }} [o]
+ * valeur } | { cle, gz }] } → { ok, ecrites, chiffrees, refusees, secrets, motifs } (comptes seulement, motifs en mots fixes) ;
+ * { mode: 'liste' } → { ok, cle, lignes: { lecture: [clé, date][], pj: [clé, date][] } }.
+ * @param {any} b @param {{ depot?: any, porte?: () => Promise<any>, cle?: Buffer|null, fichier?: string|null }} [o]
  */
-export async function repondreCacheRobot(b, { depot = depotSupabase(), porte = porteEcriture, cle = cleCache() } = {}) {
+export async function repondreCacheRobot(b, { depot = depotSupabase(), porte = porteEcriture, cle = cleCache(), fichier = cleFichier() } = {}) {
   const t0 = Date.now();
+  if (exactement(b, ['mode']) && b.mode === 'liste') {
+    if (!fichier) return { ok: false, erreur: 'pas de clé pour la mémoire sur place' };
+    const [lecture, pj] = await Promise.all(['lecture', 'pj'].map(async (g) => (await depot.etatDates(`${PREFIXE}${g}:`)).map((/** @type {any} */ l) => [String(l.cle).slice(PREFIXE.length + g.length + 1), Date.parse(l.maj)])));
+    return { ok: true, cle: fichier, lignes: { lecture, pj }, ms: Date.now() - t0 };
+  }
   if (!exactement(b, ['mode', 'genre'], ['cles', 'entrees']) || !GENRES.includes(b.genre)) return { ok: false, erreur: 'corps illisible (mode, genre)' };
   const re = CLES[b.genre];
   if (b.mode === 'lire') {

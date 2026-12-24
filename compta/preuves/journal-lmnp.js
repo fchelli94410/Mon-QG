@@ -13,6 +13,8 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { construireJournal, controlerConfigJournal } from '../faits/journal.js';
 import { partagePrets, SOURCES_PRETS } from './journal-prets.js';
+import { abonnementsPayes } from './abonnements.js';
+import { impotsPayes } from './impots-payes.js';
 import { comptePiece, contextePieces, erreursComptesPieces } from './compte-piece.js';
 import { attenteParCause, chargesParStatut, erreursSansJustificatif, jugeDecisions } from './sans-justificatif.js';
 import { PREFIXE_EXTOURNE, REGLEMENT, est408 } from './extournes-ouverture.js';
@@ -20,7 +22,7 @@ import { PREFIXE_EXTOURNE, REGLEMENT, est408 } from './extournes-ouverture.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */ const CONFIG = req('../../config/journal-entites.json').lmnp;
 /** @type {string} */ const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-9';
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-12';
 /** lot A77g1 : ligne de charge sur un compte crédité par une extourne d'ouverture encore à prouver */
 const CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 
@@ -101,6 +103,7 @@ function pairesInternes(/** @type {any[]} */ lignes, /** @type {number} */ delai
   return pris;
 }
 
+const CHOISI = 'compte choisi sur la pièce', APRES_CLOTURE = 'remboursement après le 31/12 non vérifié';
 /** contrepartie d'une unité classée (ligne entière ou achat de carte) : { contre, prouve, raison, lib } */
 function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   const { cfg, regles, prets, quotes, verdicts, unites, paires, blocage, extournees } = x, debit = u.montant < 0;
@@ -121,7 +124,11 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
     const p = comptePiece(u, vs, dateOk(u.date_achat) && u.date_achat <= u.date ? u.date_achat : u.date, x.pieces);
     x.comptage.push(dateOk(u.date_achat) && u.date_achat < `${x.an}-01-01` ? { raison: 'achat de l\'exercice précédent' } : p);
     if (p.compte === undefined) return aJustifier(`pièce reliée : ${p.raison}`);
-    return { contre: p.compte, prouve: false, raison: [blocage, extournees.has(String(p.compte)) ? CHARGE_EXTOURNEE : null, 'compte choisi sur la pièce', ...p.reserves].filter(Boolean).join(' ; '), lib: null };
+    // lot foncier-prouve-1 : avis de taxe foncière payé ; il répond à quatre réserves nommées, jamais à une autre
+    const reserves = [blocage, extournees.has(String(p.compte)) ? CHARGE_EXTOURNEE : null, CHOISI, ...p.reserves].filter(Boolean), non = x.impots.get(String(u.id));
+    const levees = [blocage, CHOISI, APRES_CLOTURE, ...cfg.comptes_pieces.couples.filter((/** @type {any} */ c) => c.taxe_fonciere && c.compte === p.compte).map((/** @type {any} */ c) => c.reserve)];
+    if (non === null && reserves.every((r) => levees.includes(r))) return { contre: p.compte, prouve: true, raison: null, lib: null };
+    return { contre: p.compte, prouve: false, raison: [...reserves, non && `taxe foncière : ${non}`].filter(Boolean).join(' ; '), lib: null };
   }
   const r = regles.get(u.regle), k = (r && r.categorie) || {};
   if (!coherent(u, r)) return aJustifier('classement différent des règles');
@@ -149,6 +156,8 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   else if (!v) raisons.push(vs.length ? 'verdicts en double pour la ligne' : 'aucune pièce reliée');
   else if (v.verdict !== 'reliee') raisons.push('aucune pièce reliée selon le juge des pièces');
   else if (v.montant_ocr !== false) raisons.push('pièce au montant lu par OCR seulement');
+  // lot A26j-6 : facture mensuelle payée ; elle répond seule à la réserve des à-nouveaux, jamais à une autre
+  if (debit && blocage && raisons.length === 1 && raisons[0] === blocage && x.abonnements.has(String(u.id))) { const non = x.abonnements.get(String(u.id)); if (non) raisons.push(non); else raisons.length = 0; }
   return { contre: k.compte, prouve: !raisons.length, raison: raisons.join(' ; ') || null, lib: null };
 }
 
@@ -282,7 +291,9 @@ function construire(/** @type {any} */ e) {
   const recues = parCanon([...(Array.isArray(od) ? od : []), ...(Array.isArray(odPlateformes) ? odPlateformes : [])].filter(Boolean));
   const deja = new Set([...recues.flatMap((o) => (Array.isArray(o.lignes) ? o.lignes : [])).filter(Boolean).map((/** @type {any} */ y) => (/^6/.test(String(y.compte)) ? y.debit : /^4/.test(String(y.compte)) ? y.credit : 0)), ...[...soldesAn].filter(([c]) => estDette(c)).map(([, s]) => Math.abs(s))].filter((m) => m > 0));
   const contexte = contextePieces({ an, cfg: cfg.comptes_pieces, pieces, biensConnus, quotes, credits });
-  const x = { an, cfg, regles, prets: new Map(declares.map((/** @type {any} */ p) => [p.id, p])), verdicts, unites, blocage, extournees: ext.charges, paires: pairesInternes(internes, cfg.delai_virement_jours),
+  const abonnements = ouvertures ? abonnementsPayes({ an, cfg, regles, unites: [...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : [])), verdicts, pieces: contexte, ouvertures: ouv, deja }) : new Map();
+  const impots = impotsPayes({ an, declares: cfg.taxes_foncieres, taxes: ouvertures ? e.taxes : null, pieces: contexte, ouvertures: ouv, deja, unites: [...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : [])), biensConnus });
+  const x = { an, cfg, abonnements, impots, regles, prets: new Map(declares.map((/** @type {any} */ p) => [p.id, p])), verdicts, unites, blocage, extournees: ext.charges, paires: pairesInternes(internes, cfg.delai_virement_jours),
     quotes, comptage, pieces: contexte, decisions: jugeDecisions({ an, cfg, decisions, libelles, verdicts, biens: contexte.biens, quotes, credits, deja, verifiable: !!ouvertures && Array.isArray(od), blocage, doubles: new Set(tri.doubles) }) };
   /** @type {any[]} */ const lignes = [], propres = [], echeances = [], creditsAProuver = [];
   const pretsDe = (/** @type {any} */ l) => new Set((parLigne.get(cleDe(l)) || []).map((y) => { const k = (regles.get(y.regle) || {}).categorie; return k && k.type === 'pret' ? k.pret : null; }).filter(Boolean));

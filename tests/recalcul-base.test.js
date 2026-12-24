@@ -198,7 +198,7 @@ test('robot : trois opérations dans l’ordre, dit ce qui n’est pas relu, jam
     const n = await passageDepuisLaBase(AN, { cfg, code: 'c1', dire: (t) => dits.push(t), appel: async (q, c) => { ops.push(q); if (q === 'op=recalculbase') { assert.deepEqual(c, { an: AN, code: 'c1' }); return bb; } return { ok: true, couples: 1, code: 'x' }; } });
     return { n, ops, texte: dits.join('\n') };
   };
-  const r = await passer(bon), suite = ['op=recalculbase', `op=taxefaits&base=1&an=${AN}`, `op=journallmnp&an=${AN}`];
+  const r = await passer(bon), suite = ['op=recalculbase', `op=facturesbase&an=${AN}`, `op=taxefaits&base=1&an=${AN}`, `op=journallmnp&an=${AN}`];
   assert.deepEqual(r.ops, suite);
   assert.match(r.texte, /DEPUIS LA BASE, incomplet[\s\S]*relevés lus le 2025-12-20/);
   for (const x of ['relevés de banque', 'relevés de taxe des plateformes', 'cartes à débit différé', 'papiers', 'scans', 'FEC du cabinet', 'liasse déposée', 'comptes face au FEC', 'virements internes', 'registre des écarts', 'ouverture de l’année suivante inchangée']) assert.ok(r.texte.includes(x), x);

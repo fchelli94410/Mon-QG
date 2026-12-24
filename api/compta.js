@@ -28,6 +28,7 @@
 //   POST ?op=ouverturelmnp&an=AAAA  étape 66 : ouverture LMNP de l'année suivante = bilan déposé de AAAA, sans retouche, rangée en base : codes et nombres seulement
 //   POST ?op=nuitsfaits&an=AAAA  lot 31 : jeu « nuits » (nuits par bien et par mois) depuis les jeux des plateformes : comptes seulement
 //   POST ?op=gerantfaits&source=ID&an=AAAA  comptes rendus d'un gérant en faits : corps vide = fichiers à lire ; { fichiers: [{ id, nom, modifie, octetsSha, texte }] } = rangement
+//   POST ?op=facturesbase&an=AAAA  lot booking-relecture-2 : factures relues depuis leur texte en base, sans OneDrive (codes et nombres)
 //   POST ?op=facturefaits&source=ID&an=AAAA  factures d'un intermédiaire en faits (lot base 3g) : même échange que gerantfaits
 //   POST ?op=avisfaits&an=AAAA[&sorte=declaration]  avis d'impôt (action 39) ou déclaration déposée (action 41a) de l'exercice en faits : {} puis { avis: [{ id, empreinte, texte }] } ;
 //   GET ?op=documents&an=AAAA&entite=FCI / POST ?op=documentsfaits&an=AAAA&entite=FCI : relevés de factures en faits (lot FCI-31b-1) ;
@@ -49,6 +50,7 @@
 //   POST ?op=recherchepapier           lot SJ-2b : résultat final de la recherche des papiers (api/_compta_recherche.js), schéma fermé
 // Aucune réponse ne contient de montant hors des ops pdf/journal/lignes/piece/piecebien/fec/mailpj/cacherobot (lire) (lues seulement par le robot, jamais imprimées).
 import { vientDeGithub } from './_direct.js';
+import { avecMesure } from './_octets.js';
 
 /** @param {any} res @param {number} status @param {any} body */
 function send(res, status, body) {
@@ -71,8 +73,11 @@ function chargeUtile(/** @type {any} */ req) {
   try { const p = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').split('.')[1]; return JSON.parse(Buffer.from(p.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')); } catch { return {}; }
 }
 
+/** lot mesure-compta-1 : la réponse dit au robot les octets que la base a envoyés pour elle (en-tête x-qg-base-octets) */
+export default avecMesure(repondre, () => process.env.SUPABASE_URL);
+
 /** @param {any} req @param {any} res */
-export default async function handler(req, res) {
+async function repondre(req, res) {
   if (!(await vientDeGithub(req))) return send(res, 401, { ok: false, erreur: 'réservé au robot du dépôt (main)' });
   const u = new URL(req.url, 'http://x').searchParams, op = u.get('op');
   const j = await import('./_compta_journal.js');
@@ -90,6 +95,7 @@ export default async function handler(req, res) {
     }
     if (op === 'etat') return send(res, 200, await j.etatJournal(undefined, u.get('fins') === '1'));
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
+    if (op === 'clejournal') return send(res, 200, (await import('./_compta_cle_journal.js')).repondreCleJournal()); // lot memoire-journal-1, robot vérifié par opAutorisee
     const im = await import('./_compta_intermediaires.js');
     // étape 3 : pièces et lignes servies au seul robot « Comptes intermédiaires » (et au juge du journal pour lignes)
     if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'fecfaits', 'piecesentite', 'journalentite', 'liasseentite', 'formefec', 'ouvertureentite', 'plateformefaits', 'gerantfaits', 'facturefaits', 'relevefaits', 'avisfaits', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot', 'liassejuge'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
@@ -127,6 +133,7 @@ export default async function handler(req, res) {
     }
     // lot recalcul-base : trois ops sans OneDrive, donc avant la demande de jeton (robot « Classement », vérifié par opAutorisee)
     if (op === 'recalculbase' && req.method === 'POST') return send(res, 200, await (await import('./_compta_recalcul.js')).recalculerBase(await corps(req)));
+    if (op === 'facturesbase' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_factures.js')).relireFacturesBase(Number(u.get('an'))));
     if (op === 'taxefaits' && req.method === 'POST' && u.get('base') === '1') return send(res, 200, await (await import('./_compta_faits_taxe.js')).rangerTaxeTva(Number(u.get('an')), { base: true }));
     // lot A77d : journal en partie double LMNP et comparaison au FEC du cabinet (robot « Classement », api/_compta_acces.js) ; codes et nombres seulement
     if (op === 'journallmnp' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_lmnp.js')).rangerJournalLmnp(Number(u.get('an'))));

@@ -311,7 +311,7 @@ test('FCI, greffe : dépôt un mois après l\'approbation, deux en ligne ; caté
 const TABLEAU = JSON.parse(fs.readFileSync(path.join(RACINE, 'tests/regles-reglages-valeurs.json'), 'utf8')), OU = ' › ';
 /** fichiers dont chaque nombre est au tableau ; à droite, les clés écartées (config/fiscalite.json a son propre tableau, lot 51r) */
 const SUIVIS = /** @type {Record<string, RegExp | null>} */ ({
-  'classement.json': null, 'fin-lmnp.json': null, 'journal-entites.json': null, 'journal-gerants.json': null, 'intermediaires.json': null, 'taxe-tva.json': null, 'paypal-versements.json': null,
+  'classement.json': null, 'fin-lmnp.json': null, 'journal-entites.json': null, 'journal-gerants.json': null, 'intermediaires.json': null, 'taxe-tva.json': null, 'paypal-versements.json': null, 'lignes-conciergerie.json': null,
   'factures.json': /^devises\.taux\./, // taux de change publiés, par année : des valeurs lues, pas des règles
   'pointage.json': null, 'rythmes-releves.json': null,
   'liasse-cases.json': /^millesime$/, // année de l'imprimé
@@ -330,9 +330,9 @@ const PAS = /** @type {Record<string, number>} */ ({ [`fin-lmnp.json${OU}acquisi
   ...Object.fromEntries(['lmnp.json › cabinet.dernierExercice', 'lmnp.json › bilanExploitant.depuis', 'lmnp.json › cloture.premiereAnnee', 'lmnp.json › premiereAnnee', 'fci.json › fec.premierExercice'].map((c) => [c, 1])) });
 /** nombres d'autres fichiers, pas des règles de calcul comptable : raison */
 const HORS = /** @type {Record<string, string>} */ ({
-  'fiscalite.json': 'son propre tableau, tests/regles-fiscales-valeurs.json', 'taux-bce.json': 'taux publiés par la BCE', 'annees-jugees.json': 'années', 'ca3-cases.json': 'année de l\'imprimé', 'decisions-compta.json': 'années', 'chelsy.json': 'première année d\'un export',
+  'fiscalite.json': 'son propre tableau, tests/regles-fiscales-valeurs.json', 'taux-bce.json': 'taux publiés par la BCE', 'annees-jugees.json': 'années', 'ouverture-lue.json': 'première année de la lecture par clé, changée dans un sens ou l\'autre : vue par tests/ouverture-lue.test.js (réglages réels)', 'ca3-cases.json': 'année de l\'imprimé', 'decisions-compta.json': 'années', 'chelsy.json': 'première année d\'un export',
   'cases-2042.json': 'nombre de cases d\'un imprimé', 'imprimes-2026.json': 'nombre de cases d\'un imprimé', 'mesures-2026.json': 'nombre de cases et de comptes attendus d\'une mesure', 'classement-entites.json': 'numéros de famille (étiquettes de tri, dont celles de la CA3), ni délai ni seuil',
-  'boites.json': 'messagerie', 'calendrier.json': 'dates d\'échéance', 'demandes.json': 'relances', 'fermeture.json': 'lecture des mails', 'fraicheur.json': 'âge permis d\'un relevé, d\'un pointage ou d\'un robot (alerte)', 'gestion.json': 'dates et délais de rangement des papiers',
+  'boites.json': 'messagerie', 'calendrier.json': 'dates d\'échéance', 'demandes.json': 'relances', 'fermeture.json': 'lecture des mails', 'forme-journaux.json': 'nombre d\'anomalies permis (zéro) dans un journal rangé : figé, avec toute la liste, dans tests/forme-journaux.test.js', 'fraicheur.json': 'âge permis d\'un relevé, d\'un pointage ou d\'un robot (alerte)', 'gestion.json': 'dates et délais de rangement des papiers',
   'memoire-mails.json': 'place gardée', 'transfert.json': 'limites gratuites et plafonds des robots, en Mo', 'organisation.json': 'place de la base', 'organisation.exemple.json': 'place de la base', 'perso.json': 'année de départ d\'une feuille', 'sites-depart.json': 'numéros d\'ordre', 'suivi.json': 'âge permis d\'un chiffre', 'tableau-pro.json': 'suivi du projet'
 });
 const textes = new Map(), texteDe = (/** @type {string} */ f) => { if (!textes.has(f)) textes.set(f, fs.readFileSync(path.join(RACINE, 'config', f), 'utf8')); return textes.get(f); };

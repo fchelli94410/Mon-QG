@@ -70,8 +70,8 @@ const journal = async (b) => (await lu(b))[0];
 const lignesDe = (j, re) => j.journal.ecritures.flatMap((e) => e.lignes.map((y) => ({ ...y, source: e.source, journal: e.journal, date: e.date }))).filter((y) => re.test(String(y.raison || '')));
 const BLOCAGE = 'dette ou créance des à-nouveaux pas encore soldée', CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 
-test('versions : journal-lmnp-9, base-17, module dans les versions ; config 408 = crédit, extourne, OD', () => {
-  assert.equal(VERSION_JOURNAL_LMNP, 'journal-lmnp-9'); assert.equal(VERSION_BRANCHEMENT, 'journal-lmnp-base-17'); assert.equal(VERSION_EXTOURNES_OUVERTURE, 'extournes-ouverture-1');
+test('versions : journal-lmnp-12, base-26, module dans les versions ; config 408 = crédit, extourne, OD', () => {
+  assert.equal(VERSION_JOURNAL_LMNP, 'journal-lmnp-12'); assert.equal(VERSION_BRANCHEMENT, 'journal-lmnp-base-26'); assert.equal(VERSION_EXTOURNES_OUVERTURE, 'extournes-ouverture-1');
   assert.ok(VERSIONS.includes(VERSION_EXTOURNES_OUVERTURE));
   assert.deepEqual(REG.comptes['408'].prefixes, ['408']); assert.equal(REG.comptes['408'].sens, 'credit'); assert.equal(REG.comptes['408'].extourne, true); assert.equal(REG.journal_od, 'OD');
   assert.ok(Array.isArray(JO) && JO.length > 0 && !JO.includes('OD'));

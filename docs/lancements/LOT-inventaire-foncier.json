@@ -1,0 +1,57 @@
+{
+ "lot": "inventaire-foncier",
+ "demande": [
+  "La publication repasse : le nouveau fichier compta/preuves/impots-payes.js a sa ligne dans l'inventaire"
+ ],
+ "existant": "config/inventaire.json : une ligne par fichier, avec sa raison ; ses voisins de compta/preuves (impots-taxes.js, interets-courus.js, journal-lmnp.js) portent « moteur ». L'index des fichiers a déjà sa ligne.",
+ "preuve_de_fin": "tests/inventaire.test.js, « action 67 » : en échec avant (fichier absent de l'inventaire), réussi après",
+ "cas_reels": [
+  {
+   "cas": "compta/preuves/impots-payes.js, ajouté par le lot foncier-prouve-1",
+   "attendu": "Classé « moteur », comme ses voisins du même dossier",
+   "piege": false
+  },
+  {
+   "cas": "Un autre fichier encore sans ligne",
+   "attendu": "L'essai échoue toujours et le nomme",
+   "piege": true
+  },
+  {
+   "cas": "L'auteur du lot ajoute la même ligne de son côté",
+   "attendu": "Une seule ligne après la fusion ; l'essai le contrôle",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Inventaire abîmé : l'essai échoue",
+  "service_sature": "sans objet : aucun service appelé",
+  "donnee_absente": "sans objet : une ligne de classement, aucune donnée n'est lue"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a89b3741d14f5e10d (sonnet)",
+  "verdict": "pro",
+  "avis": "« moteur » est juste : preuve de taxe foncière, branchée dans journal-lmnp.js et api/_compta_journal_lmnp.js, donc pas « à brancher ». Fiche exacte."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Aucune étape à finir avant : débloque la recette pour tous les lots"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "L'auteur est prévenu par le coordinateur qu'il n'a rien à envoyer pour cette ligne"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée ni clé"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Mauvaise raison : relue contre les fichiers voisins et l'en-tête du fichier"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot"
+  }
+ }
+}

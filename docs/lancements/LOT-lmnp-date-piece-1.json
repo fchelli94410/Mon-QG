@@ -1,0 +1,157 @@
+{
+ "lot": "lmnp-date-piece-1",
+ "demande": [
+  "Action 77 c6 (ordre du coordinateur du 24/12/2026 1 h 45 UTC : « c6, la date de pièce distincte de la date d'écriture, qui sert directement ton FEC (raison date-piece-non-rangee) ») : chaque écriture du journal LMNP porte une date de pièce lue sur sa pièce, ou une date conventionnelle dite pour une pièce interne, jamais la date d'écriture recopiée pour une pièce externe (BOI-CF-IOR-60-40-20 § 190 ; PCG art. 1032-1 et 1032-2 ; avis d'expert « pro » : refaire-zero/preparation/lot-77c6-avis-expert.md).",
+  "Premier morceau (fichiers libres de A77n) : la forme du FEC (compta/preuves/forme-fec.js) prend la date de pièce rangée sur l'écriture ; pièces internes (passage, dotations, régularisations) et échéancier de prêt comptés à part comme dits ; dette fournisseur 401 de clôture : date de la facture lue (compta/preuves/journal-fin-annee.js) ; libellé du journal PG de A77n lu par la copie de config (api/_compta_fec_forme.js).",
+  "date-piece-non-rangee > 0 dans la forme du FEC LMNP (base-fec-forme) : statut forme-en-erreur, jamais transmissible (déjà le cas, gardé par test)."
+ ],
+ "existant": "Vérifié sur d0e89ca35f1082085e9bddd92817fe798ce6dc6d (recette du 24/12 1 h 45 UTC, lot lmnp-fec-controle-2 compris). base-journal-lmnp:2025 lu par clé exacte : aucune écriture n'a de pieceDate ; non-banque = AN 1, CB 63, EP 56, OD conciergerie 11, gérants 105, plateformes 95, dotations 65, régularisations 5, dette 401 1, PS 10. compta/preuves/forme-fec.js:78-81 : banque = date d'écriture ; à-nouveaux = date d'écriture dite date-piece-enregistrement ; sinon erreur date-piece-non-rangee ; x.pieceDate jamais lu. compta/faits/journal.js:114 recopie déjà pieceDate des od et pièces (nul sinon) ; compta/faits/validation.js refuse tout champ d'écriture inconnu : aucun champ nouveau sur l'écriture. compta/preuves/journal-prets.js:19 exporte SOURCES_PRETS ['echeance|', 'echeance-differee|'] : échéances datées par le tableau lu (journal-prets ne produit rien si un tableau est refusé, ligne 65). journal-fin-annee.js:187-210 : dette 401 de clôture, d.date = date de la facture (refusée si hors exercice), écrite au 31/12 sans pieceDate ; dotations `dotation-<an>-` (l. 58) ; régularisations de regularisation.js passées par l. 162 (sources `regul-`). Passage = journal cfg.passage.code (journal-lmnp.js:195). Aucun autre fichier de la chaîne ne lit pieceDate hors api/_fec.js (export) et validation.js.",
+ "preuve_de_fin": "Nouveau fichier de test bloquant (dans npm test), données inventées : chaque cas ci-dessous vert. Tests existants de forme-fec (tests/compta-fec-forme.test.js), de journal-fin-annee et du lot lmnp-fec-controle-2 verts ; seules assertions changées : les nombres date-piece-non-rangee des écritures désormais datées, nommées dans la fiche de fin. Aucune ligne changée dans compta/faits/journal.js, compta/faits/validation.js, compta/preuves/journal-prets.js, journal-lmnp.js, journal-plateformes.js, journal-gerants.js, journal-conciergerie.js, journal-autre-profil.js, config/journal-entites.json, api/_compta_journal_lmnp.js. Versions : VERSION_FORME_FEC et VERSION_FIN_ANNEE augmentées. Après la mise en ligne et un passage Classement 2025 : base-fec-forme:lmnp:2025 lue par clé exacte, date-piece-non-rangee baissé du nombre de lignes EP, dotations, régularisations, dette 401 et PS, dits date-piece-interne et date-piece-echeancier présents.",
+ "cas_reels": [
+  {
+   "cas": "Écriture de banque (BQ1 à BQ5), environ 1 300 dans le journal 2025.",
+   "attendu": "Date de pièce = date de la ligne du relevé (date d'opération), comme avant ; aucune erreur ni dit nouveau.",
+   "piege": false
+  },
+  {
+   "cas": "Échéance de prêt EP (journal = code du journal des prêts de la config et source « echeance| » ou « echeance-differee| », 56 en 2025), date d'écriture = date de l'échéance du tableau lu.",
+   "attendu": "Date de pièce = date de l'écriture ; dit date-piece-echeancier compté (nombre de lignes), seulement si la liste des natures est dans la config passée (cfgFormeLmnp : débuts de source repris de journal-prets.js › SOURCES_PRETS ; forme-fec.js n'importe pas journal-prets.js) ; sociétés : jamais.",
+   "piege": false
+  },
+  {
+   "cas": "Dotation aux amortissements au 31/12 (source « dotation-<an>- », 65 en 2025).",
+   "attendu": "Date conventionnelle = date d'écriture ; dit date-piece-interne compté ; pas d'erreur.",
+   "piege": false
+  },
+  {
+   "cas": "Régularisation de clôture au 31/12 (sources « regul-1648- » ou « regul-418- » : intérêts courus, produits à recevoir, 5 en 2025 ; seules familles reprises, journal-fin-annee.js:221).",
+   "attendu": "Date conventionnelle = date d'écriture ; dit date-piece-interne.",
+   "piege": false
+  },
+  {
+   "cas": "Écriture du journal de passage PS (sources « passage-ouverture| » ou « passage-cloture| », ouverture au 01/01, clôture au 31/12 des 512 de passage, 10 en 2025).",
+   "attendu": "Date conventionnelle = date d'écriture ; dit date-piece-interne, reconnue seulement si le journal est le code de passage de la config ET la source commence par un de ces deux débuts.",
+   "piege": false
+  },
+  {
+   "cas": "Dette fournisseur 401 de clôture (source « dette-<an>- »), facture datée dans l'exercice, écriture au 31/12.",
+   "attendu": "Date de pièce = date de la facture lue (d.date), différente de la date d'écriture ; dit date-piece-lue ; aucune erreur.",
+   "piege": false
+  },
+  {
+   "cas": "À-nouveaux AN au 01/01.",
+   "attendu": "Inchangé : date d'écriture, dit date-piece-enregistrement.",
+   "piege": false
+  },
+  {
+   "cas": "Achat par carte CB, facture de conciergerie, compte rendu de gérant, ligne de plateforme ou de l'autre profil (« autre-profil| ») (sans date de pièce rangée tant que A77n et le morceau suivant ne sont pas faits).",
+   "attendu": "Erreur date-piece-non-rangee comptée comme avant ; jamais la date d'écriture recopiée.",
+   "piege": true
+  },
+  {
+   "cas": "Écriture OD d'une source inconnue (ni dotation, ni regul, ni échéance, ni passage) sans date de pièce.",
+   "attendu": "date-piece-non-rangee : la liste des pièces internes est fermée, une nouvelle famille n'est jamais datée d'office.",
+   "piege": true
+  },
+  {
+   "cas": "Source qui ressemble sans être exacte (« dotations-…», « regulX », « regul-401-x », « echeance » sans barre, journal « PS2 », source « passage-ouverture| » sur un autre journal que PS).",
+   "attendu": "Non reconnue : date-piece-non-rangee.",
+   "piege": true
+  },
+  {
+   "cas": "Écriture avec pieceDate rangée après sa date d'écriture (facture reçue après la clôture).",
+   "attendu": "Date de pièce gardée telle quelle ; alerte date-piece-apres-ecriture comptée ; pas d'erreur.",
+   "piege": true
+  },
+  {
+   "cas": "Écriture avec pieceDate rangée avant le 1er janvier de l'exercice (achat de décembre de l'an d'avant).",
+   "attendu": "Date gardée ; alerte date-piece-avant-exercice ; pas d'erreur.",
+   "piege": true
+  },
+  {
+   "cas": "pieceDate présente mais illisible (« 2025-02-30 », « 31/12/2025 », nombre, objet).",
+   "attendu": "Jamais utilisée : traitée comme absente (pièce interne ou échéancier : date conventionnelle ; sinon date-piece-non-rangee) ; alerte date-piece-illisible comptée. null, absente ou '' = absente, SANS alerte.",
+   "piege": true
+  },
+  {
+   "cas": "Dette 401 dont la date de facture est absente ou d'un autre exercice (déjà refusée par journal-fin-annee : « facture d'un autre exercice »), ou de l'exercice mais impossible (« 2025-02-30 » passée en entrée ; dettes-cloture.js filtre déjà).",
+   "attendu": "Absente ou autre exercice : aucune écriture (refus inchangé), jamais une date inventée. Date impossible de l'exercice : écriture inchangée, date de pièce posée telle quelle ; la forme compte date-piece-illisible et date-piece-non-rangee.",
+   "piege": true
+  },
+  {
+   "cas": "Journal d'une société (FCI, CHELSY) : config sans liste de pièces internes, aucune pieceDate rangée.",
+   "attendu": "Forme identique à avant hors la version : mêmes erreurs, alertes et dits ; leurs écritures ont toutes pieceDate null (compta/faits/journal.js:114) : aucune alerte date-piece-illisible (test sur le journal des tests fec-forme-1).",
+   "piege": true
+  },
+  {
+   "cas": "Libellé du journal PG de A77n (config lmnp.journal_intermediaires { code, lib }), présent ou encore absent de la config.",
+   "attendu": "Présent : lu par cfgFormeLmnp, aucune journal-sans-libelle pour PG ; absent : rien ne change.",
+   "piege": true
+  },
+  {
+   "cas": "Brouillard avec date-piece-non-rangee > 0.",
+   "attendu": "transmissible false et statut forme-en-erreur ; le FEC n'est jamais présenté comme définitif.",
+   "piege": false
+  },
+  {
+   "cas": "Journal LMNP réel 2025 recalculé après la mise en ligne.",
+   "attendu": "date-piece-non-rangee baisse exactement des lignes EP, dotations, régularisations, PS et de la dette 401 ; CB, conciergerie, gérants, plateformes restent en erreur (lot suivant).",
+   "piege": false
+  },
+  {
+   "cas": "Journal tiré du moteur commun (construireJournal) : toutes les dates de pièce à null.",
+   "attendu": "Aucune alerte date-piece-illisible ; erreurs date-piece-non-rangee comme avant pour les od hors liste.",
+   "piege": true
+  },
+  {
+   "cas": "Liste des natures mal formée dans la config passée (pas une liste de textes non vides, début vide « », code de journal illisible).",
+   "attendu": "Liste ignorée en entier (comportement d'avant) et erreur natures-pieces-illisibles comptée ; jamais une date conventionnelle d'office (startsWith('') toujours vrai).",
+   "piege": true
+  },
+  {
+   "cas": "Écriture interne (dotation) qui porte aussi une pieceDate valide.",
+   "attendu": "La date lue gagne : dit date-piece-lue, jamais la date conventionnelle.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "pieceDate présente illisible : jamais utilisée, alerte date-piece-illisible (null ou absente : absente, sans alerte) ; liste des natures mal formée : ignorée, erreur natures-pieces-illisibles ; journal illisible : inchangé (journal-illisible, lot lmnp-fec-controle-2).",
+  "service_sature": "sans objet : fonctions pures sur le journal déjà lu ; lecture et écriture de la base inchangées (lecture-ratee, ecriture-refusee, ecriture-ratee).",
+  "donnee_absente": "Date de pièce absente d'une pièce externe : date-piece-non-rangee, jamais la date d'écriture ; liste des pièces internes absente de la config (sociétés) : aucune date conventionnelle, comportement d'avant."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a362f439f0f35f565 (relecteur neuf, Claude, rôle lead développeur senior et expert-comptable senior ; auteur de la fiche : fil « Vérifier Chelsy 2025 »)",
+  "verdict": "pro",
+  "avis": "La règle (date lue, sinon date conventionnelle dite pour une liste fermée de pièces internes, date de l'échéancier dite, sinon erreur) est juste et conforme à l'avis d'expert et au BOI-CF-IOR-60-40-20 § 190. Vérifié dans le code : la date de pièce d'une od arrive jusqu'à l'écriture (journal.js:114, journal-lmnp.js transmet tel quel) ; forme-fec.js:83 l'écrase aujourd'hui ; débuts de sources réels exacts ; validation.js non cassé ; sociétés identiques ; fichiers libres. 0 GRAVE ; MOYEN corrigés dans cette fiche avant le code : null = absente sans alerte (cas 13, 15, 19) ; échéancier soumis à la liste de config, sans importer journal-prets.js dans forme-fec.js (cas 2) ; débuts regul-1648- et regul-418- (cas 4, 10) ; panne liste mal formée (cas 20) ; phrase du FEC définitif restreinte à la forme et ancien export dit hors lot. FAIBLE repris : cas 14 précisé, passage à double verrou, date lue gagne sur interne (cas 21), alerte renommée avant-exercice, autre-profil nommé, risque de la validation et assertion du cas 1 nommés."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot lmnp-fec-controle-2 (forme du FEC LMNP) en recette le 24/12 1 h 45 UTC (d0e89ca3), base de ce lot. Règle jugée « pro » par l'expert avant la fiche (lot-77c6-avis-expert.md)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Fichiers touchés : compta/preuves/forme-fec.js, compta/preuves/journal-fin-annee.js (dette 401 seule), api/_compta_fec_forme.js, un nouveau test, assertions nommées de tests existants. A77n (fil « Refaire l'appli compta de zéro », branche claude/a77n2) dit ne toucher ni forme-fec.js ni journal-fin-annee.js ; aucune branche distante ne modifie ces fichiers ni compta/faits/journal.js (git diff des 25 branches les plus récentes, 24/12 vers 2 h UTC). Carte, conciergerie, plateformes, passage dans journal-lmnp.js : lot suivant, après A77n."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune lecture nouvelle : dates déjà en base (d.date de la dette, date d'écriture des échéances). Essais sur données inventées ; contrôle en ligne par clé exacte."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dater d'office une pièce externe : liste fermée (préfixes exacts + code du journal de passage), test des faux amis. Changer la forme des sociétés : liste absente de leur config, test d'égalité. Casser la validation commune : aucun champ nouveau sur l'écriture. Journal LMNP périmé : VERSION_FIN_ANNEE augmentée, le robot recalcule. Dater d'office par un début trop large : débuts exacts regul-1648- et regul-418- (regul-401/408/486 = factures externes), passage = journal PS ET source passage-. Validation commune (validation.js:16) : la date de pièce ajoutée à la dette 401 sera « descriptif » contre un journal validé plus ancien, sans effet tant que V2/V3 ne sont pas branchés. Test tests/compta-lmnp-fec-controle.test.js cas 1 : l'écriture PS sort de date-piece-non-rangee (assertion nommée à la fin)."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; la forme se recalcule au passage suivant (version), aucune donnée effacée."
+  }
+ },
+ "hors_lot": [
+  "Date de pièce des achats par carte, du passage dans journal-lmnp.js, des factures de conciergerie et des lignes de plateformes : lot lmnp-date-piece-2, après A77n.",
+  "Lecture de la date d'émission des comptes rendus de gérant et des factures mensuelles de plateforme : nouveau lecteur, lot à part.",
+  "Descriptif du FEC (texte des dates conventionnelles et de l'échéancier, avec leur nombre) : lot de l'export du FEC.",
+  "Écriture à deux pièces (carte + facture, échéance + banque) : lot lmnp-date-piece-2.",
+  "Ancien export LMNP fecLMNP (api/_lmnp_pieces.js:197, chaîne abandonnée du 18/12, téléchargeable par api/_compta_etat.js:97) : api/_fec.js:125 y remplit encore la date de pièce avec la date d'écriture ; ce lot n'y touche pas.",
+  "Alerte d'une date de pièce après la fin de l'exercice suivant, et distinction facture reçue après clôture normale / anormale (avis d'expert FAIBLE 2) : lot à part."
+ ]
+}

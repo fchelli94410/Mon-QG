@@ -1,0 +1,116 @@
+{
+ "lot": "mesure-compta-1",
+ "code": "3cbc3edc419897a647e16ab09bd55e13186bcc91",
+ "cas": [
+  {
+   "cas": "Classement du 23/12 : toutes les clés de sa mémoire relues, trois lectures en même temps",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « robot réel, appli réelle… » : douze lectures compressées, base égale aux octets envoyés ; ensemble : jamais trop peu. Pas rejoué avec les vraies clés"
+  },
+  {
+   "cas": "Journal de banque : trois programmes à la suite",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « robot réel, appli réelle… » : une ligne par programme ; les trois du Journal utilisent le même appli(), pas lancés ici en entier"
+  },
+  {
+   "cas": "Comptes intermédiaires et Archive",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « demandes en même temps… » : quatre demandes ensemble, jamais trop peu ; Archive et Comptes intermédiaires : même appli(), pas lancés en entier"
+  },
+  {
+   "cas": "une seule lecture de la base puis réponse aussitôt",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « en-tête : une seule lecture… » : 300 fois sur 300, juste à l’octet"
+  },
+  {
+   "cas": "dernier appel avant la sortie du programme",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « sorties du programme… » : dernier appel compté"
+  },
+  {
+   "cas": "serveur chaud, plus de 250 lectures avant",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « en-tête : une seule lecture… » : 600 lectures à la suite, toujours juste"
+  },
+  {
+   "cas": "réponse compressée, non compressée, vide",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « réponses compressée… » : juste à l’octet pour les trois"
+  },
+  {
+   "cas": "504, coupure ou délai, puis reprises",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « coupure, 504… » : dits « sans mesure » ; tests/mesure-compta.test.js « coupure avant toute réponse… » : trois essais, trois appels sans mesure ; les 500 ko arrivés avant une coupure sont comptés"
+  },
+  {
+   "cas": "appli plus ancienne, sans l’en-tête, ou en-tête illisible",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « coupure, 504… » : même réponse qu’avant, un appel sans mesure ; en-tête négatif refusé"
+  },
+  {
+   "cas": "demande de lien OneDrive (op=pdf&lien=1)",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « demande de lien… » : comptée"
+  },
+  {
+   "cas": "fichier pris sur OneDrive, jeton demandé à GitHub",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « hébergement : reçu et envoyé… » : jetons de 400 ko demandés à un autre hôte, pas comptés ; fichier OneDrive : hôte différent, même règle"
+  },
+  {
+   "cas": "programme qui sort en erreur ou par process.exit",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « sorties du programme… » : ligne écrite après une erreur et après process.exit"
+  },
+  {
+   "cas": "programme qui n’appelle jamais l’appli (essais, imports)",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « sorties du programme… » : aucune ligne"
+  },
+  {
+   "cas": "demande sans jeton sur /api/compta",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « sans jeton… » : 401, pas d’en-tête"
+  },
+  {
+   "cas": "réponse en erreur de l’appli (400, 403, 500) après le jeton",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « sans jeton… » : 400, 403 et 500 avec l’en-tête"
+  },
+  {
+   "cas": "mesure absente ou en panne (adresse de la base absente)",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « sans jeton… » : adresse absente : même réponse, sans en-tête"
+  },
+  {
+   "cas": "appels à la base réussis mais aucune entrée de mesure (hébergeur qui ne les donne pas)",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « compteur… » : deux cents appels dits « sans lecture de la base vue »"
+  },
+  {
+   "cas": "process.exit avec des appels en vol (Archive, quatre ensemble)",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « sorties du programme… » : quatre « interrompus »"
+  },
+  {
+   "cas": "travail GitHub annulé ou hors délai",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « compteur… » : ligne partielle au 200e appel, qui reste au journal ; annulation GitHub pas jouée"
+  },
+  {
+   "cas": "écriture dans la base (201 vide, 409)",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « écriture dans la base… » : deux requêtes vues, 1 ko chacune"
+  },
+  {
+   "cas": "exception dans la fonction ou réponse impossible à écrire",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « enveloppe… » : même erreur, rien d’envoyé ; en-tête impossible : la réponse part ; tests/mesure-compta.test.js « serveur qui répond lui-même… » : le 504 du serveur part seul"
+  },
+  {
+   "cas": "journal public lu par tout le monde",
+   "conforme": true,
+   "resultat": "tests/mesure-compta.test.js « robot réel, appli réelle… » : ni adresse ni clé dans la sortie"
+  }
+ ]
+}
