@@ -1,0 +1,76 @@
+{
+ "lot": "VR-1",
+ "code": "29add570eab112b2077a1b566cd3777dae37b0e2",
+ "cas": [
+  {
+   "cas": "Un seul grand livre rangé (les deux sociétés en 2025)",
+   "conforme": true,
+   "resultat": "tests/deux-grands-livres.test.js : « un seul grand livre, aucun (mêmes champs, mêmes valeurs) ; journal : un seul grand livre = rien ne change » : passe ; vu : Même jeu, même clé, même inventaire, même journal"
+  },
+  {
+   "cas": "Aucun grand livre rangé",
+   "conforme": true,
+   "resultat": "tests/deux-grands-livres.test.js : « un seul grand livre, aucun » : passe ; vu : « absent », comme aujourd'hui"
+  },
+  {
+   "cas": "Original et rectifié côte à côte (aujourd'hui : totaux mêlés)",
+   "conforme": true,
+   "resultat": "tests/deux-grands-livres.test.js : « original et rectifié » : passe ; vu : Aucun total, aucune écriture, la raison en tête des points à prouver, ouverture suivante refusée"
+  },
+  {
+   "cas": "Les mêmes, noms dans l'ordre inverse (aujourd'hui : l'ancien chiffre gagne)",
+   "conforme": true,
+   "resultat": "tests/deux-grands-livres.test.js : « original et rectifié (ordre inverse, même clé) » : passe ; vu : Même résultat"
+  },
+  {
+   "cas": "Le rectifié supprime un compte (aujourd'hui : le compte reste, sans note)",
+   "conforme": true,
+   "resultat": "tests/deux-grands-livres.test.js : « original et rectifié (aucun total, donc aucun compte) » : passe ; vu : Le compte n'apparaît nulle part"
+  },
+  {
+   "cas": "Même fichier rangé deux fois sous deux noms (aujourd'hui : « imprimé deux fois », ouverture bloquée)",
+   "conforme": true,
+   "resultat": "tests/deux-grands-livres.test.js : « copie exacte » : passe ; vu : Un seul document, mêmes chiffres, aucun point à prouver de plus, ouverture non bloquée"
+  },
+  {
+   "cas": "Trois fichiers : l'original, sa copie et le rectifié",
+   "conforme": true,
+   "resultat": "tests/deux-grands-livres.test.js : « l'original, sa copie et le rectifié » : passe ; vu : Deux contenus : aucun chiffre"
+  },
+  {
+   "cas": "Grand livre reçu en deux morceaux",
+   "conforme": true,
+   "resultat": "tests/deux-grands-livres.test.js : « original et rectifié : deux contenus différents, le code ne distingue pas les morceaux d'une version » : passe ; vu : Aucun chiffre (jamais vu dans nos dossiers ; prudent)"
+  },
+  {
+   "cas": "Deux versions alors qu'un ancien inventaire est rangé (aujourd'hui : le journal le reprend)",
+   "conforme": true,
+   "resultat": "tests/deux-grands-livres.test.js : « journal : deux grands livres en base ; inventaire : jamais calculé sur deux grands livres » : passe ; vu : Inventaire non recalculé, avec la raison, et non repris par le journal"
+  },
+  {
+   "cas": "Deux versions, puis un des deux fichiers retiré",
+   "conforme": true,
+   "resultat": "tests/deux-grands-livres.test.js : « un des deux retiré » : passe ; vu : Le jeu redevient celui du restant, même clé qu'avant le doute : ses chiffres, ses refus de lecture et seulement les siens ; un ancien inventaire peut rester si le nouveau échoue (hors lot, robot rouge)"
+  },
+  {
+   "cas": "Une version au total illisible, trois passages de suite avec les deux fichiers",
+   "conforme": true,
+   "resultat": "tests/deux-grands-livres.test.js : « trois passages de suite » : passe ; vu : Le jeu ne change pas d'un passage à l'autre, aucune liste qui grossit"
+  },
+  {
+   "cas": "Écritures de banque ou d'ouverture reprises du grand livre du cabinet, avec deux versions",
+   "conforme": true,
+   "resultat": "tests/deux-grands-livres.test.js : « journal : deux grands livres en base, pour CHELSY et FCI (écritures du cabinet non données au calcul, contrôles faux) » : passe ; vu : Non reprises ; contrôles du journal faux, robot rouge"
+  },
+  {
+   "cas": "Mélange de deux versions déjà en base avant ce lot",
+   "conforme": true,
+   "resultat": "tests/deux-grands-livres.test.js : « journal : deux grands livres en base, avec des totaux mêlés déjà rangés » : passe ; vu : Refusé par le journal"
+  },
+  {
+   "cas": "Deux plaquettes différentes",
+   "conforme": true,
+   "resultat": "tests/deux-grands-livres.test.js : « code des plaquettes inchangé ; tests/chelsy-c2-2a4b-branchement.test.js passe » : passe ; vu : À prouver, comme aujourd'hui"
+  }
+ ]
+}
