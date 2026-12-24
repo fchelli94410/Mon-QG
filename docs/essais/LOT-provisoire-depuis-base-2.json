@@ -1,0 +1,167 @@
+{
+ "lot": "provisoire-depuis-base-2",
+ "code": "496d58b3cd2898d09255e2dd9e4464eaa2df46e5",
+ "cas": [
+  {
+   "cas": "Exercice commencé, pas encore à juger, société réglée, ouverture rangée",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : une seule demande, empreinte dans le corps, mots du passage complet, ligne des relevés, sortie 0."
+  },
+  {
+   "cas": "Exercice à juger",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées : mêmes demandes dans le même ordre, mêmes phrases, jamais journalprovisoire."
+  },
+  {
+   "cas": "Exercice pas encore commencé (année plus grande que celle du jour)",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : refusé avant toute demande, « exercice pas encore commencé »."
+  },
+  {
+   "cas": "Exercice d'avant la première année ouverte par la base, ou ouverture pas encore attendue",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : les deux réponses dites, sortie 0, phrase de fin sans « journal » ; ouverture absente : contrôle des relevés jamais appelé ; ouverture attendue : rouge."
+  },
+  {
+   "cas": "Robot plus récent que l'appli de secours, opération connue",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées : route journalprovisoire avec une autre empreinte : code-different ; réponses code-different et code-inconnu rouges côté robot."
+  },
+  {
+   "cas": "Appli de secours d'avant ce lot, qui connaît l'opération mais pas ce contrôle",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : réponse sans bloc des relevés : rouge « appli sans les contrôles », aucune ligne de résultat ; « op inconnue » rouge, une seule demande. L'ancienne appli elle-même ne s'essaie pas ici."
+  },
+  {
+   "cas": "Passage complet (sans empreinte) qui demande le journal provisoire",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js (inchangé) ; tests/provisoire-depuis-base.test.js, données inventées : calcul sans empreinte : pas de bloc des relevés, aucun contrôle."
+  },
+  {
+   "cas": "Réponse perdue ou illisible, puis bonne",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : attentes de 30 puis 60 secondes ; vrai calcul en mémoire, réponse perdue après rangement : « déjà rangé », un seul jeu ; réponse incomplète ou refus jamais redemandé."
+  },
+  {
+   "cas": "Location meublée, société sans journal, « charger » à oui, jour simulé",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : refusés aussi pour un exercice en cours."
+  },
+  {
+   "cas": "Bascule du 1er janvier et du jour limite pendant que robot et appli n'ont pas le même jour",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : exercice-a-juger et exercice-pas-commence rendus par l'appli : rouge."
+  },
+  {
+   "cas": "Journal public du robot",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : phrases contrôlées : incomplet, provisoire seulement, ce qui n'est pas relu, jours et nombres ; ni jeux, ni liasse, ni les montants et comptes de l'essai."
+  },
+  {
+   "cas": "Alerte du passage complet",
+   "conforme": true,
+   "resultat": "tests/alerte-par-cible.test.js (inchangé) : le nom « depuis la base » ne ferme pas l'alerte du passage complet."
+  },
+  {
+   "cas": "Un contrôle du journal provisoire est faux (solde de banque, arrêté, équilibre, écriture refusée, virement interne)",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : contrôle faux ou écriture d'ouverture différente : sortie 1."
+  },
+  {
+   "cas": "Classement de l'exercice en cours absent de la base, ou rangé par un passage plus ancien",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : absent : dit, sortie 0 ; présent du bon jeu : repris ; règles plus anciennes : dit."
+  },
+  {
+   "cas": "Exercice fini mais pas encore à juger (1er janvier au jour limite de l'année suivante, absent de la liste des jugés)",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : accepté au 10 janvier suivant ; robot lancé pour de vrai sans réseau : année en cours et année jugée prennent chacune leur passage."
+  },
+  {
+   "cas": "FEC de l'exercice d'avant absent, ou changé sur OneDrive",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : une seule demande, FEC cité parmi ce qui n'est pas relu."
+  },
+  {
+   "cas": "Sauvegarde de la base trop ancienne, ou son jour illisible",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : refus sauvegarde-ancienne avant les relevés ; phrase « trop ancienne, ou impossible à vérifier », jamais redemandé."
+  },
+  {
+   "cas": "Jeu des relevés de l'exercice absent de la base, ou marque de fin sans son jeu",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : jeu-absent, rien de rangé ; marque de fin sans son jeu : jeu-absent avec l'empreinte, erreur d'avant sans elle ; autre panne de base : reste une panne."
+  },
+  {
+   "cas": "Jeu des relevés d'une autre version du lecteur ou d'autres règles",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : jeu-perime pour la version, comptes-changes pour les règles."
+  },
+  {
+   "cas": "Comptes de la société changés dans les réglages depuis le rangement des relevés",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : comptes-changes ; ordre des clés inversé accepté."
+  },
+  {
+   "cas": "Relevés incomplets : fin d'année non couverte, un mois manquant, compte à terme arrêté une fois par an",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : jeu incomplet accepté, compte à terme arrêté un an plus tôt = jour le plus ancien, compte sans relevé compté à part."
+  },
+  {
+   "cas": "Ouverture présente mais retouchée ou douteuse, et relevés périmés en même temps",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : contrôle des relevés jamais appelé quand l'ouverture est refusée."
+  },
+  {
+   "cas": "Passage d'un exercice à juger, après ce lot",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées : refus d'op=societebase inchangés, le contrôle des comptes est la même fonction."
+  },
+  {
+   "cas": "Classement présent, tiré d'un autre jeu de relevés que le jeu actif",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : classement-perime, dans le contrôle seul et dans le vrai calcul ; phrase « passage complet nécessaire »."
+  },
+  {
+   "cas": "Relevés en base, classement absent (cas normal en cours d'exercice)",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : « PAS encore dans ce journal » et « repris dans ce journal »."
+  },
+  {
+   "cas": "Trou au milieu, début d'année non couvert, relevé listé mais manquant, ou jour d'arrêté non lu",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : suite coupée, début non couvert, relevé manquant, jour non lu : comptés chacun, sortie 0."
+  },
+  {
+   "cas": "Relevé à cheval, arrêté après le 31/12",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : jour après le 31/12 rendu tel quel."
+  },
+  {
+   "cas": "Aucun compte n'a de relevé, appli à jour",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : trois comptes sans relevé : « aucun relevé rangé en base », sortie 0 ; bloc absent ou mal formé, sept formes : rouge."
+  },
+  {
+   "cas": "Même base, passage complet puis passage depuis la base",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : passage complet puis depuis la base : même clé, « déjà rangé », aucun jour de relevé dans le jeu."
+  },
+  {
+   "cas": "Papier de l'exercice en base, rangé par une version plus ancienne du lecteur",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : « version non contrôlée » dite ; aucun contrôle ajouté."
+  },
+  {
+   "cas": "Plusieurs refus possibles à la fois",
+   "conforme": true,
+   "resultat": "tests/provisoire-depuis-base.test.js, données inventées : chaque refus essayé avec les défauts suivants présents en même temps : le premier de l'ordre est rendu."
+  },
+  {
+   "cas": "Test existant « lancements refusés en clair » (année en cours refusée)",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées : 2030 accepté, 2031 refusé ; le reste du fichier inchangé, route journalprovisoire ajoutée."
+  }
+ ],
+ "limite": "L'appli de secours et la vraie base ne sont pas essayées avant la mise en ligne : contrôle prévu par un passage 2026 de chaque société."
+}
