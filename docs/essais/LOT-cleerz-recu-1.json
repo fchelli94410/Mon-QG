@@ -1,0 +1,71 @@
+{
+ "lot": "cleerz-recu-1",
+ "code": "c906ae7a382366d98c0ca87272f6b9e039776b55",
+ "cas": [
+  {
+   "cas": "Virement mensuel reçu de la conciergerie, libellé « DE: S.A.S. … MOTIF: … VERSEMENT », aujourd'hui sans règle",
+   "conforme": true,
+   "resultat": "tests/compta-lot-cleerz-recu-1.test.js, « virement mensuel » et « jeu de classement » : règle prise ; au journal, 467 de la conciergerie, « à prouver ». Précision vue en base : ce libellé, tel qu'il est rangé avec ses séparateurs, n'était pas « sans règle », il était pris par « proches »"
+  },
+  {
+   "cas": "Virement instantané reçu de la conciergerie, libellé que la règle « proches » prend aujourd'hui",
+   "conforme": true,
+   "resultat": "tests/compta-lot-cleerz-recu-1.test.js, « virement mensuel et virement instantané » : « proches » avant le lot, « cleerz-recu » après"
+  },
+  {
+   "cas": "Libellé qui commence par le nom de l'émetteur, avec ou sans suite (« COMPTE GESTION »), en majuscules ou non",
+   "conforme": true,
+   "resultat": "tests/compta-lot-cleerz-recu-1.test.js, « nom de l'émetteur en tête » : trois écritures, cinq banques, toutes prises"
+  },
+  {
+   "cas": "Virement reçu d'un autre émetteur (compte du propriétaire, particulier) dont le motif cite la conciergerie",
+   "conforme": true,
+   "resultat": "tests/compta-lot-cleerz-recu-1.test.js, « autre émetteur » : le nom dans le motif ne suffit pas, même règle qu'avant ; tests/compta-lotA51a.test.js, même cas"
+  },
+  {
+   "cas": "Émetteur au nom presque pareil (lettres collées à la suite du nom)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-cleerz-recu-1.test.js, « autre émetteur » : nom prolongé, même règle qu'avant"
+  },
+  {
+   "cas": "Débit au nom de la conciergerie : facture payée, ou virement rejeté",
+   "conforme": true,
+   "resultat": "tests/compta-lot-cleerz-recu-1.test.js, « autre émetteur… débit » : règle « cleerz » sur les trois débits, rejet compris"
+  },
+  {
+   "cas": "Nom de la conciergerie seulement dans le pied de page collé au libellé",
+   "conforme": true,
+   "resultat": "tests/compta-lot-cleerz-recu-1.test.js, « autre émetteur… pied de page » : pas pris, même règle qu'avant"
+  },
+  {
+   "cas": "Somme reçue : loyer reversé net, remboursement ou avoir, le libellé ne le dit pas",
+   "conforme": true,
+   "resultat": "tests/compta-lot-cleerz-recu-1.test.js, « jeu de classement » : aucune ligne en 6 ou en 7, contrepartie au 467 « à prouver » avec sa raison"
+  },
+  {
+   "cas": "Lignes de banque 2025, et celles de janvier à mars 2026 que le passage 2025 lit aussi",
+   "conforme": true,
+   "resultat": "Base lue en lecture seule : 1391 unités de banque de 2025, 297 crédits, 0 prise par la règle et 0 qui cite la conciergerie ; aucun crédit pris avant 2026 sur aucun compte rangé ; tests/compta-lot-cleerz-recu-1.test.js, « année sans virement reçu » : mêmes lignes, mêmes écritures, même balance avec et sans la règle"
+  },
+  {
+   "cas": "Factures 2025 de la conciergerie, déjà écrites au journal",
+   "conforme": true,
+   "resultat": "tests/compta-lot-cleerz-recu-1.test.js, « virement reçu en début d'année suivante » : écritures, statuts et raisons des factures identiques avec l'ancienne et la nouvelle configuration"
+  },
+  {
+   "cas": "Même virement dans le jeu de classement : il passe de « pièce attendue » ou « sans règle » à « classée », hors du repli qui compte une recette sans papier",
+   "conforme": true,
+   "resultat": "tests/compta-lot-cleerz-recu-1.test.js, « jeu de classement » : deux lignes sortent du repli « recette comptée », à prouver au journal, comptées nulle part en recette"
+  },
+  {
+   "cas": "Tous les crédits de la base dont le libellé cite la conciergerie, sur tous les comptes rangés",
+   "conforme": true,
+   "resultat": "Base lue en lecture seule : 7 crédits citent la conciergerie, tous en 2026 et sur un seul compte ; 7 pris, 0 laissé dehors"
+  },
+  {
+   "cas": "Libellé écrit autrement (« SAS » sans points, « Vir Inst de » devant le nom), jamais vu en base",
+   "conforme": true,
+   "resultat": "tests/compta-lot-cleerz-recu-1.test.js, « autre émetteur… autre écriture » : pas pris, même règle qu'avant"
+  }
+ ]
+}
