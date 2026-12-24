@@ -1,0 +1,126 @@
+{
+ "lot": "tva-factures-texte-1",
+ "code": "4cfa4b233909cf8664ae18dc252cdd81b9833155",
+ "cas": [
+  {
+   "cas": "Commission au récapitulatif, facture du même bien, du même mois et du même total rangée en texte",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « facture du même bien » et « ancienne présentation » : une écriture au dernier jour du mois ; hors dépôt, les cinq factures de 2025 du bien concerné donnent cinq écritures au centime (textes réduits aux lignes lues)"
+  },
+  {
+   "cas": "Bien qui a déjà son jeu de factures (sept factures)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « bien qui a son jeu » : résultat identique avec et sans ses textes ; un mois écarté par le jeu le reste"
+  },
+  {
+   "cas": "Facture de décembre datée de janvier suivant",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « la période imprimée décide » : facture de décembre datée de janvier écrite au 31 décembre ; hors dépôt, vraie facture de décembre 2025 pareil"
+  },
+  {
+   "cas": "Facture de décembre de l'année précédente datée de janvier de l'exercice, ou facture de l'année suivante",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « la période imprimée décide » : mois d'avant et d'après sans écriture ni raison ; hors dépôt, la vraie facture de janvier 2026 est ignorée"
+  },
+  {
+   "cas": "Total de la facture différent de la commission du récapitulatif, même d'un centime",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « total différent » : quatre écarts, dont un centime, tous refusés avec la raison"
+  },
+  {
+   "cas": "Deux factures différentes pour le même bien et le même mois (doublon ou rectificatif)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « deux factures pour le même mois » : numéro ou total différent, à trancher"
+  },
+  {
+   "cas": "Le même papier rangé sous deux noms (même empreinte)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « deux factures pour le même mois » : une seule écriture ; en base une même empreinte n'a qu'un texte"
+  },
+  {
+   "cas": "Mois sans facture en texte",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « mois sans facture » : raison d'avant, montant dit"
+  },
+  {
+   "cas": "Texte tronqué, incomplet ou lu par reconnaissance d'image",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « mois sans facture » : neuf formes, aucune écriture, raison dite"
+  },
+  {
+   "cas": "Facture sans mention d'autoliquidation, émetteur en France, ou lignes qui ne font pas le total dû",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « mêmes refus que pour un jeu » : quatre refus"
+  },
+  {
+   "cas": "Identifiant d'hébergement inconnu ou d'un autre bien",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « hébergement inconnu » : ignorée pour ce bien, dite pour l'autre"
+  },
+  {
+   "cas": "Fichier dont le nom ne contient pas la plateforme",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « hébergement inconnu » : quatre noms non lus, mois toujours dit"
+  },
+  {
+   "cas": "Fichier au nom de la plateforme qui n'est pas une facture (contrat, relevé)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « hébergement inconnu » : contrat ignoré"
+  },
+  {
+   "cas": "Commission du mois illisible au récapitulatif",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « commission illisible » : aucune écriture"
+  },
+  {
+   "cas": "Récapitulatif d'un bien illisible ou sans ligne",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « commission illisible » : illisible et vide, raison dite une fois"
+  },
+  {
+   "cas": "Bien assujetti prouvé",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « bien exonéré ou en franchise » : assujetti prouvé, raison dite"
+  },
+  {
+   "cas": "Facture en texte valide de l'exercice, mais aucune commission pour ce mois au récapitulatif (mois absent ou versé le mois suivant)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « facture valide sans commission » : mois absent et mois à zéro listés"
+  },
+  {
+   "cas": "Bien exonéré ou en franchise avec une commission Booking dans l'exercice, ou bail qui ne couvre qu'une partie de l'exercice",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « bien exonéré ou en franchise » : écriture faite dans les deux statuts ; dans les réglages, exonéré seulement là où le bail reconduit est lu et le locataire en place dans l'exercice"
+  },
+  {
+   "cas": "Même facture téléchargée deux fois : empreintes différentes, même numéro de facture, même période, même total",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « deux factures pour le même mois » : même numéro et même total, une écriture ; numéro illisible, à trancher"
+  },
+  {
+   "cas": "Avoir, ou total nul ou négatif, seul pour le mois",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « avoir, total nul » : seul, à zéro, ou avec sa facture, à trancher"
+  },
+  {
+   "cas": "Facture avec commission et frais de paiement",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « facture du même bien », « total différent », « mêmes refus » : total comparé et lignes contrôlées ; hors dépôt, commission et frais font le total sur les cinq vraies factures"
+  },
+  {
+   "cas": "Logement loué meublé en résidence principale, bail reconduit lu, aucun service au bail",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « réglages » : exonéré avec le bail comme motif"
+  },
+  {
+   "cas": "Bien dont le bail de l'exercice n'est pas trouvé (seuls des baux plus anciens sont lus)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « réglages » : à prouver, raison qui cite les baux lus et celui qui manque"
+  },
+  {
+   "cas": "Récapitulatif aussi présent pour un mois hors de l'exercice",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « la période imprimée décide » : versements d'avant et d'après sans effet"
+  }
+ ]
+}
