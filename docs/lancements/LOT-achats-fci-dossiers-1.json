@@ -1,0 +1,158 @@
+{
+ "lot": "achats-fci-dossiers-1",
+ "demande": [
+  "Les factures d'achat rangées dans le dossier des frais de l'exercice (2026) sont lues dans la même entrée que celles du dossier des achats, sans qu'un même PDF rangé aux deux endroits pose problème",
+  "Lecteur seul : aucune écriture comptable, aucun chiffre existant changé"
+ ],
+ "existant": "Entrée « achats » (lot achats-fci-lecture-1), api/_compta_faits_documents.js › dossierEntree, listerDocuments, rangerDocuments, api/_compta_journal.js › lireDossier (réponse anormale = erreur), sousDossiers (sans ce contrôle), telechargerReleve (contrôle du dossier avant tout téléchargement), api/compta.js › op=pdf, api/_compta_societe_base.js › jeuxAttendus. Une seconde entrée est exclue : le même PDF est dans les deux dossiers et sa fiche serait réécrite. L'entrée « frais » liste déjà, hors motif, tous les autres papiers de ce dossier",
+ "preuve_de_fin": "Tests inventés avec une fausse OneDrive, suite complète à 0 échec ; essai hors dépôt : motif passé sur la vraie liste des noms du dossier des frais 2025 et 2026. En ligne : au premier passage complet FCI 2026, les factures et avoirs du dossier lus, les avoirs à prouver, journal inchangé",
+ "cas_reels": [
+  {
+   "cas": "Facture rangée dans un sous-dossier mensuel des frais de l'exercice, nom au motif",
+   "attendu": "Listée dans l'entrée des achats, téléchargée, lue comme les autres",
+   "piege": false
+  },
+  {
+   "cas": "Le même PDF dans le dossier des achats d'une année et dans celui des frais de l'année suivante (vu sur une facture de décembre)",
+   "attendu": "Chaque exercice le liste ; une seule fiche en base, jamais réécrite ; signal hors exercice pour la seconde année, aucune raison",
+   "piege": true
+  },
+  {
+   "cas": "Le même PDF dans les deux dossiers du même exercice",
+   "attendu": "Un seul document, l'autre fichier noté doublon",
+   "piege": true
+  },
+  {
+   "cas": "Deux PDF différents de la même facture, un par dossier, mêmes valeurs",
+   "attendu": "Une copie, comptée une seule fois",
+   "piege": true
+  },
+  {
+   "cas": "Autre papier du dossier des frais (ticket, abonnement, relance)",
+   "attendu": "Ignoré par l'entrée des achats : ni lu, ni hors motif, ni cause d'incomplet ; il reste listé par l'entrée des frais",
+   "piege": true
+  },
+  {
+   "cas": "Facture mal nommée dans le dossier des achats lui-même",
+   "attendu": "Comme avant : hors motif et jeu incomplet",
+   "piege": false
+  },
+  {
+   "cas": "Fichier du dossier des frais dont le nom dit « facture » ou « avoir » mais hors du motif (« .PDF », « n° » manquant)",
+   "attendu": "Compté dans le jeu (noms à voir), sans rendre le jeu incomplet : la règle écrite de l'entrée le dit",
+   "piege": true
+  },
+  {
+   "cas": "Dossier des achats absent mais factures trouvées dans les frais (2026)",
+   "attendu": "Dossier dit introuvable dans le jeu ; jeu complet seulement si toutes les factures sont contrôlées ; avec un avoir à prouver : incomplet",
+   "piege": true
+  },
+  {
+   "cas": "Dossier des frais introuvable",
+   "attendu": "Dit dans le jeu ; les factures des achats sont lues",
+   "piege": true
+  },
+  {
+   "cas": "Ni dossier des achats, ni facture au motif dans les frais",
+   "attendu": "Jeu incomplet, raison : dossier vide ou absent",
+   "piege": true
+  },
+  {
+   "cas": "Facture dont le nom suit aussi le motif des notes de frais (« Note de frais Facture 00100001 »)",
+   "attendu": "Lue par les deux entrées, chacune sa fiche ; pour les achats : modèle inconnu, à prouver, jamais ignorée",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'un autre fournisseur au motif, modèle inconnu",
+   "attendu": "À prouver : modèle ; jeu incomplet",
+   "piege": true
+  },
+  {
+   "cas": "Téléchargement demandé d'un fichier situé hors des dossiers de l'entrée, dans un sous-dossier de second niveau, dans un sous-dossier des achats, ou au nom hors motif",
+   "attendu": "Refusé avant le contenu",
+   "piege": true
+  },
+  {
+   "cas": "Entrées à un seul dossier (ventes, frais, prêt, loyer…) et relevés de banque",
+   "attendu": "Même liste, même contrôle de dossier, mêmes jeux qu'avant",
+   "piege": true
+  },
+  {
+   "cas": "Réglage mal écrit : liste de dossiers vide, « dossier » et « dossiers » ensemble, chemin absolu, « .. »",
+   "attendu": "Refusé, réglage illisible : jamais le dossier des relevés à la place",
+   "piege": true
+  },
+  {
+   "cas": "Téléchargement sans l'année alors qu'un dossier porte « {an} »",
+   "attendu": "Refusé : année illisible",
+   "piege": true
+  },
+  {
+   "cas": "Deux dossiers qui se recouvrent",
+   "attendu": "Chaque fichier listé une seule fois",
+   "piege": true
+  },
+  {
+   "cas": "Réponse OneDrive sans liste, ou page suivante perdue, sur la liste des sous-dossiers",
+   "attendu": "Erreur du passage, rien écrit ; avant : liste coupée sans le dire",
+   "piege": true
+  },
+  {
+   "cas": "Passage « depuis la base » après un changement des dossiers dans le réglage",
+   "attendu": "Refusé (jeu-perime) : les dossiers sont rangés dans le jeu et comparés",
+   "piege": true
+  },
+  {
+   "cas": "Passage « depuis la base » avant tout passage complet",
+   "attendu": "Réserve « pas encore lu » (lot jeu-neuf-societes-1), rien n'est coupé",
+   "piege": true
+  },
+  {
+   "cas": "Autre exercice, autre société",
+   "attendu": "Dossiers écrits dans le réglage avec « {an} » ; aucun nom de société dans le code",
+   "piege": false
+  },
+  {
+   "cas": "Passage suivant sans rien de nouveau",
+   "attendu": "Aucun document relu, aucune écriture",
+   "piege": false
+  },
+  {
+   "cas": "Journal, TVA et liasse de la société",
+   "attendu": "Aucun chiffre changé",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Liste OneDrive illisible ou coupée : erreur, rien écrit, y compris pour les sous-dossiers ; PDF illisible : non lu, jeu incomplet, comme avant",
+  "service_sature": "OneDrive ou base saturés : erreur du passage ou fichier compté manquant ; rien rangé à moitié",
+  "donnee_absente": "Un dossier absent : dit dans le jeu ; aucun document dans aucun dossier : jeu incomplet ; SIREN absent : passage refusé"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lecteur relu « pro » deux fois et envoyé en recette le 24/12 ; ses points moyens restent à fermer avant toute écriture, pas avant ce lot"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Mêmes fichiers que le premier lot, confirmés libres par le fil FCI ; en plus, telechargerReleve et sousDossiers (api/_compta_journal.js) et op=pdf (api/compta.js), quelques lignes"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Liste des noms du dossier des frais 2025 et 2026 lue en base (jeu des notes de frais) le 24/12"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Contrôle du dossier avant téléchargement gardé, seul le nombre de dossiers permis change ; sousDossiers, partagé avec les frais, lève sur une réponse anormale au lieu de se taire ; aucun jeu des achats rangé en base aujourd'hui, donc aucun passage « depuis la base » coupé"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : l'entrée disparaît, les faits rangés ne servent plus à rien, aucun chiffre à refaire"
+  }
+ },
+ "avis_avant_code": {
+  "relecteur": "agent neuf a2c050e3fc8a9e493",
+  "verdict": "pro",
+  "avis": "Avis donné sur la fiche commune (ce lot et le durcissement du lecteur, mis de côté depuis) : pro, 0 grave, 6 moyens, tous portés ici : noms communs aux deux motifs, factures mal nommées des frais, liste coupée des sous-dossiers, réglage mal écrit qui viserait les relevés, dossiers qui se recouvrent, dossiers comparés au passage depuis la base. Une fonction unique rend la liste des dossiers, comme il le demande ; deux essais existants qui fixent le texte des appels sont changés. Cas et pannes jugés suffisants après ces ajouts."
+ }
+}
