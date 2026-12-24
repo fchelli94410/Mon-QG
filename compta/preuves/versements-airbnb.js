@@ -90,7 +90,7 @@ export function recusPaypal({ an, jeu, principal, autres, paypal, classement, ba
     const lien = x && x.fait && x.recu, y = lien ? parCle.get(String(x.fait)) : null;
     const non = !lien ? 'reçu PayPal sans référence' : n('fait', x) > 1 || n('recu', x) > 1 ? 'reçu PayPal ou versement en double dans le jeu' : !y ? 'versement absent de l\'export lu' : !dateOk(y.date) || !entier(y.montant) || y.montant <= 0 ? 'versement sans date ou sans montant : banque non contrôlée'
       : x.montant !== y.montant ? 'montant reçu sur PayPal différent du versement' : !dateOk(x.date) || !x.date.startsWith(`${an}-`) ? 'reçu PayPal sans date ou d\'un autre exercice' : x.date < y.date || x.date > plusJours(y.date, delai) ? 'reçu PayPal hors du délai du versement'
-        : credits.some((c) => c.montant === y.montant && c.date >= y.date && c.date <= plusJours(y.date, delai)) ? 'versement trouvé sur PayPal et en banque : déjà soldé par la banque' : null;
+        : credits.some((c) => c.montant === y.montant && c.date >= y.date && c.date <= plusJours(y.date, delai)) ? 'versement trouvé sur PayPal et en banque : même argent, ou autre versement du même montant' : null;
     if (non) { ecartes.push({ source: String((x && (x.recu || x.fait)) || '?'), montant: x && entier(x.montant) ? x.montant : null, raison: non }); continue; }
     const doute = [juge(y), v.complet === true ? null : 'relevé PayPal incomplet'].filter(Boolean).join(' ; ');
     recus.push({ recu: String(x.recu), date: x.date, montant: x.montant, raison: doute || null });

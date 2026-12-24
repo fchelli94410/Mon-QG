@@ -46,6 +46,11 @@ test('un reçu relié et contrôlé : 108 au débit, 467 au crédit, à la date 
   assert.ok(r.od.filter((o) => /^plateforme-paypal/.test(o.source)).every((o) => o.lignes.every((l) => !/^[67]/.test(l.compte))));
 });
 
+test('autre personne, autre exercice : comptes et année viennent de l\'entrée, jamais du code', () => {
+  const an = AN + 1, plus = (x) => JSON.parse(JSON.stringify(x).replaceAll(`${AN}-`, `${an}-`)), e = E(), r = ecrituresPlateformes({ ...plus({ ...e, faits: null }), an, faits: new Map(plus([...e.faits])), sejoursARecevoir: { an, sejours: [], causes: [] }, comptes: { ...LMNP.intermediaires, airbnb: '467999' }, exploitant: '101999' });
+  assert.deepEqual(recus(r).map((o) => [o.date, o.source, o.lignes[0].compte, o.lignes[1].compte, o.statut]), [[`${an}-05-16`, `plateforme-paypal|${an}|r1`, '101999', '467999', 'reliee'], [`${an}-06-17`, `plateforme-paypal|${an}|r3`, '101999', '467999', 'reliee']]);
+});
+
 test('une écriture par reçu, jamais une somme : deux jumeaux du même jour donnent deux écritures, acceptées par le journal', () => {
   const air = [P1, PAY('2031-05-16', [['H3', '2031-05-10', '2031-05-12', 10000, 1500]])], r = R({ air, paypal: PP([R1, RECU(3, 8500)]) }); // inventé
   assert.deepEqual(recus(r).map((o) => [o.source, o.lignes[1].credit]), [[`plateforme-paypal|${AN}|r1`, 8500], [`plateforme-paypal|${AN}|r3`, 8500]]); // inventé
@@ -61,11 +66,15 @@ test('versement trouvé aussi en banque : jamais écrit une deuxième fois, quel
   r = R({ banque, paypal: PP([R1, R2], { complet: false }) }); assert.match(ecarte(r, 'r1'), double);
   r = R({ banque, air: [PAY('2031-05-16', [H1, ['H4', '2031-05-10', '2031-05-11', 300, 0]], 8500), PAY('2031-06-16', [H2])], paypal: PP([R1, RECU(4, 6000, '2031-06-17')]) }); assert.match(ecarte(r, 'r1'), double); assert.deepEqual(recus(r).map((o) => o.piece), ['r4']); // inventé
   r = R({ banque, air: [[P1[0]], P2], paypal: PP([R1]) }); assert.match(ecarte(r, 'r1'), double);
+  const illisible = PAY('2031-05-16', [H1]); illisible[0].champs.illisible = 'devise'; r = R({ banque, air: [illisible], paypal: PP([R1]) }); assert.match(ecarte(r, 'r1'), double); assert.equal(recus(r).length, 0);
+  // jumeau que rien ne paie : le crédit de banque peut payer l'un ou l'autre, rien n'est écrit
+  r = R({ banque, air: [P1, PAY('2031-05-17', [['H3', '2031-05-10', '2031-05-12', 10000, 1500]])], paypal: PP([R1]) }); assert.match(ecarte(r, 'r1'), double); assert.equal(recus(r).length, 0); // inventé
   for (const [n, oui] of [[0, true], [DELAI, true], [DELAI + 1, false]]) { const d = new Date(Date.parse('2031-05-16') + n * 864e5).toISOString().slice(0, 10); assert.equal(double.test(ecarte(R({ banque: [CR(d, 8500)] }), 'r1')), oui); } // inventé
 });
 
 test('virement de PayPal vers la banque, classé comme virement ou opération privée : le 467 n\'est crédité qu\'une fois', () => {
-  const r = R({ banque: [CR('2031-05-18', 8500, { regle: 'virement-paypal', type: 'interne' })] }); assert.equal(recus(r).length, 2); assert.equal(reste(r), 0); // inventé
+  assert.ok(req('../config/classement.json').regles.some((x) => x.id === 'paypal-compte' && !(x.categorie && x.categorie.source === 'airbnb')));
+  const r = R({ banque: [CR('2031-05-18', 8500, { regle: 'paypal-compte', type: 'piece', statut: 'piece-attendue' })] }); assert.equal(recus(r).length, 2); assert.equal(reste(r), 0); // inventé
 });
 
 test('reçu ou versement non relié : pas écrit, compté, famille incomplète ; les reliés restent « à prouver »', () => {
