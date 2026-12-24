@@ -1,6 +1,6 @@
 # Lot valeurs-branche (24/12/2026) : le contrôle des valeurs privées (tests/valeurs-privees.test.js, essais 52b) passe ici à chaque
 # envoi d'une branche de fil, avant la recette ; sans la clé, les fils le sautaient et le découvraient dans la file commune.
-# L'essai vient de main, la branche est seulement lue. Une copie du dépôt (fork) ne lance rien : départ par « push » seulement.
+# L'essai vient de main, la branche est seulement lue. Une copie du dépôt (fork) ne reçoit jamais la clé et ne lance rien ici : départ par « push » seulement.
 # Le journal public dit le fichier, la ligne et le genre, jamais la valeur. Rouge : voir en tête de tests/valeurs-privees.test.js.
 # Pas vu ici : une valeur ajoutée puis retirée avant l'envoi ; un lot qui change la recherche elle-même. La recette décide toujours.
 # Coût : 0 € tant que le dépôt est public ; à recompter s'il devient privé (une minute par envoi).
