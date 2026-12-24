@@ -11,6 +11,8 @@ const req = createRequire(import.meta.url);
 const REGLES = req('../../config/classement.json').regles;
 /** règles de classement des crédits d'une plateforme @param {string} source id de config/intermediaires.json */
 export const reglesCredits = (source) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === source).map((/** @type {any} */ r) => String(r.id));
+/** aucun crédit classé à la plateforme ne porte ce montant dans le délai */
+export const INTROUVABLE = 'versement introuvable au centime en banque';
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
 export const plusJours = (/** @type {string} */ d, /** @type {number} */ n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const parDate = (/** @type {any} */ a, /** @type {any} */ b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
@@ -45,7 +47,7 @@ export function jugePaiements({ an, tous, credits, rejets, delai, recus = new Ma
       // le reçu peut payer un autre versement du même montant que rien d'autre ne paie
       return tous.some((y) => y !== v && !recus.has(y.cle) && y.montant === v.montant && proche(y, v) && !voisins(y).length) ? 'reçu PayPal ambigu : un autre versement du même montant n\'a aucun paiement' : null;
     }
-    if (!miens.length) return 'versement introuvable au centime en banque';
+    if (!miens.length) return INTROUVABLE;
     // tous les versements et crédits du même montant qui se touchent, de proche en proche
     const vs = new Set([v]), cs = new Set();
     for (let avant = -1; avant !== vs.size + cs.size;) { avant = vs.size + cs.size; for (const y of [...vs]) for (const c of voisins(y)) cs.add(c); for (const c of [...cs]) for (const y of payeurs(c)) vs.add(y); }
