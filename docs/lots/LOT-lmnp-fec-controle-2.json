@@ -1,0 +1,177 @@
+{
+ "lot": "lmnp-fec-controle-2",
+ "auteur": "fil « Vérifier Chelsy 2025 »",
+ "relecteur": "agents indépendants a122199274dce4eac (code), a1ca4a3272fe8a42c (fusion), aabb3dc66f3a56297 (essais)",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "regles_comptables": "aucune : contrôle de forme d'un FEC en brouillard, aucun montant calculé ni règle comptable changée",
+ "base": "a231bb76820750cd0d196ab90a270038f3675b1c",
+ "relu": "d4ae011b4f9919fbb64316fa86113f9e175fc60d",
+ "rapport": "docs/lots/LOT-lmnp-fec-controle-2-relecture.md",
+ "rapport_sha256": "fc0f38a9fe4366c41499281475129c939f9c7b732feb52625ac5a1ad5d193c7e",
+ "fin": {
+  "points": [
+   {
+    "demande": "Action 77, morceau indépendant de A77n, repris le 24/12/2026 sous ce nouveau nom après le choix des libellés jugé « pro » (refaire-zero/preparation/lmnp-fec-libelles-choix.md) (lot A77p mis de côté après deux « non » avant code ; ordre du coordinateur du 24/12 0 h 36 : « P2 : f1 et f2, FEC de contrôle LMNP tiré du journal, marqué non transmissible », relecteur neuf) (ordre du coordinateur du 23/12 au soir : « passe au point suivant de la liste 77 qui ne touche pas les mêmes fichiers » ; liste /mnt/project-files/refaire-zero/preparation/action-77-liste.md, lignes f1 et f2). Aucun montant ne change, aucune écriture du journal ne change.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essais « cas 1 », « cas 2 et 15 », « cas 4, 5 et 23 » : forme rangée dans base-fec-forme:lmnp:<an>, codes et nombres seulement, libellés manquants comptés"
+   },
+   {
+    "demande": "f1 (partie forme) : le FEC 2025 de la location meublée est tiré du journal LMNP rangé (clé base-journal-lmnp:<an>, champ journal), seul, par l'écrivain commun api/_fec.js, et sa forme est contrôlée par la même fonction que pour les sociétés (compta/preuves/forme-fec.js › formeFec, inchangée). Résultat rangé dans base-fec-forme:lmnp:<an> : codes et nombres seulement (statut, écritures, lignes, erreurs, alertes, dits), jamais une ligne, un compte ni un montant. Le fichier FEC téléchargeable de la LMNP n'est PAS dans ce lot. Les libellés de compte manquent (FEC 2024 rangé en fec-v1 sans CompteLib) : la forme les dit manquants (codes exacts), jamais empruntés ni inventés ; statut attendu forme-en-erreur.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 1 » : transmissible false, ordre_validation non-verifiable (brouillard de formeFec, ValidDate vide déjà prouvé par tests/compta-fec-forme.test.js)"
+   },
+   {
+    "demande": "f2 : ce FEC est marqué brouillard et non transmissible (transmissible: false, ValidDate vide, ordre_validation « non-verifiable »), comme pour les sociétés (LPF art. A47 A-1 ; BOI-CF-IOR-60-40-20 § 250) ; jamais présenté comme un FEC à déposer.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essais « cas 12 » et « cas 14 et 25 » ; tests/compta-garde.test.js : formefec ouvert à Journal et Classement, appelé par classement.mjs après le journal"
+   },
+   {
+    "demande": "Branchement : op=formefec accepte entite=LMNP (api/_compta_fec_forme.js) ; le robot « Classement » l'appelle juste après op=journallmnp (compta/preuves/classement.mjs), seulement quand la réponse du journal dit qu'il a rangé un journal (liste à permettre : ok true, ou ok false avec moteur-faux, fec-en-erreur ou comparaison-en-erreur), par la fonction d'affichage existante formeFec de compta/preuves/pieces-entite.mjs ; api/_compta_acces.js ouvre formefec au robot Classement en plus du robot Journal. Erreurs de forme = dites, jamais bloquantes ; panne (réponse illisible, écriture ratée) = ÉCART bloquant du passage.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essais « cas 12 » et « cas 14 et 25 » ; tests/compta-garde.test.js : formefec ouvert à Journal et Classement, appelé par classement.mjs après le journal"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Journal LMNP rangé inventé (AN au 1er janvier, BQ1 et BQ2, PS, CB, EP, OD au 31/12, numéros sans trou) et FEC N-1 inventé au format exact des faits fec-v1 (compte_fec, champs debit/credit, sans compte_lib) : le cas réel.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 1 » : forme-en-erreur, trois erreurs exactement (date de pièce, libellé à vérifier, compte sans libellé), nombres égaux aux lignes du journal ; transmissible false, non-verifiable ; sans SIREN, fec-nom 1"
+   },
+   {
+    "cas": "Même journal, deuxième appel sans changement.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 2 et 15 » : deuxième appel déjà rangé, aucune écriture en base"
+   },
+   {
+    "cas": "Journal LMNP rangé en erreur ({ erreur: 'journal-en-erreur' } ou un code d'arrêt).",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 3 et 26 » : journal-en-erreur, liste vide ou écriture illisible : journal-illisible rangé à la place de la forme, ok false"
+   },
+   {
+    "cas": "Les trois clés du groupe (base-journal-lmnp, base-fec-comptes, base-cases-lmnp) absentes et aucune forme rangée avant.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 4, 5 et 23 » : trois clés absentes sans forme avant : journal-absent, rien écrit"
+   },
+   {
+    "cas": "Les trois clés du groupe absentes alors qu'une forme était rangée avant (journal effacé). Toute absence partielle du groupe = journal-incomplet (cas 22).",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 4, 5 et 23 » : trois clés effacées après une forme : journal-illisible rangé, forme retirée"
+   },
+   {
+    "cas": "Journal rangé avec une écriture d'un code inconnu de la config (ex. un futur PG avant son libellé).",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 6 » : code PG inventé : journal-sans-libelle 2, écriture gardée"
+   },
+   {
+    "cas": "FEC N-1 de la LMNP absent (plus aucun jeu fec actif de l'an - 1) : le journal rangé n'a donc aucune écriture d'à-nouveaux.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 7 et 16 » : sans FEC N-1 et sans AN : a-nouveaux-non-verifiables 1, reprise en libellé à vérifier, autres sans libellé, aucun dit"
+   },
+   {
+    "cas": "Jeu fec de l'an - 1 déclaré mais sans faits lisibles, avec un nombre de lignes qui n'est pas un entier, ou avec un nombre de faits différent de son nombre de lignes (la lecture est limitée à 50 000 faits) (FEC N-1 partiel, contrôle propre au chemin LMNP, comme api/_compta_journal_lmnp.js:93).",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 8 et 24 » : faits absents, nombre de faits différent, lignes non entières : fec-avant-illisible rangé"
+   },
+   {
+    "cas": "SIREN absent (config/plan-comptable-lmnp.json › siren null).",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 9 et 10 » et « cas 1 » : SIREN nul ou absent : fec-nom 1, robot non bloqué (ok true)"
+   },
+   {
+    "cas": "Écriture sans date de pièce rangée (cas courant du journal LMNP : seules la banque et les à-nouveaux en ont une).",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 9 et 10 » : écriture OD sans date de pièce : date-piece-non-rangee 2, aucune date recopiée"
+   },
+   {
+    "cas": "Entité société (FCI, CHELSY) appelée comme avant.",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : 16 essais verts sans changement des assertions des sociétés ; chemin société relu ligne à ligne"
+   },
+   {
+    "cas": "Appel de op=formefec par le robot Classement, puis par un autre workflow que Journal ou Classement.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 12 » : Journal et Classement permis ; intermédiaires, garde, archive, recette refusés ; tests/compta-garde.test.js table complète"
+   },
+   {
+    "cas": "Journal avec à-nouveaux (FEC N-1 lu au calcul du journal), puis plus aucune fin du jeu fec de l'an - 1 (jeuActif rend null) avant le calcul de la forme.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 13 et 22 » : FEC N-1 retiré : pas de non-vérifiables, fec-avant-change 1, ok true ; jeu perdu : fec-avant-illisible"
+   },
+   {
+    "cas": "Passage où op=journallmnp n'a pas rangé de journal juste à ce passage. Liste à permettre (compta/preuves/classement.mjs) : formefec est appelé seulement si la réponse est un objet avec ok true, ou ok false avec moteur-faux, fec-en-erreur ou comparaison-en-erreur (le journal est alors rangé avec ses écritures, api/_compta_journal_lmnp.js:224-235). Tout autre cas : base non rangée (pas d'appel du journal), réponse illisible, code d'arrêt (banque, classement, relevés, décisions), journal-en-erreur, lecture-ratee, entrees-changees, ecriture-refusee, ecriture-ratee, annee-illisible, code inconnu.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 14 et 25 » : liste à permettre (ok true ou trois codes) ; sinon ligne « non calculée » sans ÉCART ; sources.journal = calcul du journal"
+   },
+   {
+    "cas": "Journal recalculé (nouveau calcul) après une forme rangée.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 2 et 15 » : nouveau calcul c2 : forme réécrite, sources.journal c2"
+   },
+   {
+    "cas": "Compte numéroté par Mon QG (512010 à 512050, 467010 à 467060, 467900, config/journal-entites.json › lmnp) sur une ligne du journal, que le FEC N-1 du cabinet ait ou non le même numéro.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 7 et 16 » : comptes de banque, intermédiaires et carte dans la reprise, même numéro au FEC du cabinet sans effet ; exploitant, attente, virement interne hors reprise"
+   },
+   {
+    "cas": "FEC N-1 présent, mais à-nouveaux refusés par le journal (un compte 512, 58 ou 471 dans le FEC N-1 : journal-lmnp.js:216-221) : journal rangé sans écriture AN.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 17 » : journal du moteur commun (journalLmnp), AN refusés par le 512 : a-nouveaux-absents 1, ni non-vérifiables ni sans-objet"
+   },
+   {
+    "cas": "Groupe coupé : base-cases-lmnp à calcul null (écriture du groupe interrompue), ou base-fec-comptes d'un autre calcul.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 18 et 19 » : cases à calcul null ou autre calcul : journal-incomplet rangé, aucune forme"
+   },
+   {
+    "cas": "Clé base-journal-lmnp présente sans calcul (calcul absent ou null).",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 18 et 19 » : journal sans calcul ou calcul null : journal-incomplet, aucune forme"
+   },
+   {
+    "cas": "Config du journal LMNP après l'appel.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 20 » : config du journal LMNP identique avant et après"
+   },
+   {
+    "cas": "Journal à 2 000 écritures inventées (le vrai en a environ 1 750).",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 21 » : 2 000 écritures, sous 2 s et sous 2 Ko, aucun nombre à 6 chiffres dans la forme"
+   },
+   {
+    "cas": "FEC N-1 redéposé (nouvelle fin, autre jeu fec de l'an - 1) après le calcul du journal.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 13 et 22 » : FEC redéposé : fec-avant-change 1, sources.fec_avant = nouveau jeu"
+   },
+   {
+    "cas": "Groupe où base-journal-lmnp est absente mais base-fec-comptes et base-cases-lmnp sont présentes.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 4, 5 et 23 » : base-journal-lmnp seule absente : journal-incomplet, ok false"
+   },
+   {
+    "cas": "Fait du FEC N-1 avec débit ou crédit non entier.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 8 et 24 » : crédit non entier ou non sûr (lecture truquée, la base refuse déjà les non-entiers) : fec-avant-illisible"
+   },
+   {
+    "cas": "Ordre du robot Classement.",
+    "fait": true,
+    "preuve": "compta/preuves/classement.mjs : formefec après messageJournalLmnp et avant op=ouverturelmnp (cas 14 et 25) ; tests/compta-garde.test.js vérifie l'appel"
+   },
+   {
+    "cas": "Journal rangé avec une liste d'écritures vide.",
+    "fait": true,
+    "preuve": "tests/compta-lmnp-fec-controle.test.js, essai « cas 3 et 26 » : écritures vides : journal-illisible rangé, ok false (le robot compte l'ÉCART par le retour de formeFec)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lmnp-fec-controle.test.js, essais « cas 3 et 26 », « cas 8 et 24 », « cas 18 et 19 » : journal-illisible, fec-avant-illisible, journal-incomplet rangés, ok false ; robot : retour 1 de formeFec ajouté à bloquants",
+   "service_sature": "tests/compta-lmnp-fec-controle.test.js, essai « pannes » : lecture ratée sans rien écrire, porte fermée = ecriture-refusee, relecture différente = ecriture-ratee",
+   "donnee_absente": "tests/compta-lmnp-fec-controle.test.js, essais « cas 4, 5 et 23 », « cas 7 et 16 », « cas 9 et 10 », « cas 6 » : journal-absent sans écriture, libellés et AN non vérifiables comptés, fec-nom, journal-sans-libelle"
+  },
+  "tests": "suite entière le 24/12/2026 sur f762ad1b : 8 773 réussis, 1 échec hors lot (config-sans-montant, déjà réparé sur recette), 252 sautés ; après fusion de recette : ce test et ceux du lot 0 échec ; suites relances, nuit, lmnp, gestion, perso, zip, pointage à 0 ; syntaxe, eslint et tsc 0 erreur",
+  "retour_arriere": "git revert du lot ; la clé base-fec-forme:lmnp:<an> se retire seule (rien ne la lit encore)",
+  "controle_en_ligne": "après le prochain passage du robot Classement 2025 : lire base-fec-forme:lmnp:2025 par clé exacte : statut forme-en-erreur, compte-sans-libelle non nul, transmissible false, écritures égales au journal, sources.journal égal au calcul de base-journal-lmnp:2025"
+ }
+}

@@ -1,0 +1,159 @@
+{
+ "lot": "secours-suit",
+ "demande": [
+  "Chaque publication de code sur main arrive sur l'appli de secours, sans geste de Franck à chaque fois et sans clé dans GitHub",
+  "Rester dans les 500 minutes gratuites de Render, avec arrêt automatique avant la limite",
+  "Pendant que Vercel est coupé, le contrôle d'après publication vérifie le secours, jamais un faux vert"
+ ],
+ "existant": "recette.yml publie sur main ; scripts/cadence.mjs dit quels fichiers changent l'appli (sansEffet) et devine l'adresse à partir du nom du dépôt ; scripts/serveur-secours.mjs sert l'appli chez Render ; surveillance.yml contrôle après publication, toujours rouge pendant la coupure (« Vercel : failure »). Render : mise à jour automatique seulement si le compte GitHub est relié et sur la branche choisie (render.com/docs/deploys, lu le 23/12). Autres voies écartées : adresse de déclenchement secrète (clé dans GitHub interdite), serveur qui se met à jour seul (cassé dès que le dépôt sera privé, code en plus).",
+ "preuve_de_fin": "Tests écrits avant le code. En ligne : la branche secours avance dans le journal d'un passage de recette ; une fois le compte GitHub relié chez Render, l'adresse du secours donne la version de main, et le contrôle d'après publication le dit.",
+ "cas_reels": [
+  {
+   "cas": "Publication de code, moins de 30 avancées de la branche secours en 3 jours",
+   "attendu": "La branche secours avance jusqu'au commit publié",
+   "piege": false
+  },
+  {
+   "cas": "Première fois : la branche secours n'existe pas",
+   "attendu": "Elle est créée au commit publié",
+   "piege": false
+  },
+  {
+   "cas": "Publication de documents ou de tests seulement",
+   "attendu": "La branche secours ne bouge pas : pas de construction pour rien",
+   "piege": false
+  },
+  {
+   "cas": "Documents publiés après un code que le secours n'a pas encore",
+   "attendu": "La branche avance : la différence se mesure depuis la branche secours, pas depuis la publication d'avant",
+   "piege": true
+  },
+  {
+   "cas": "Déjà 30 avancées en 3 jours (création de la branche et avancées forcées comprises)",
+   "attendu": "La branche ne bouge pas, le journal le dit ; le passage de recette suivant rattrape tout (sinon : relancer la recette à la main). Durées lues sur la page Billing de Render le 24/12 : 5 constructions, 190 s en tout (45 s puis 35,1 s pour les deux dernières). Au plus 330 constructions par mois, comptées une minute entière chacune : 330 sur 500, soit 170 de réserve",
+   "piege": true
+  },
+  {
+   "cas": "La branche secours ne peut pas avancer simplement (elle porte un commit absent de main)",
+   "attendu": "Rien n'est écrasé, avertissement au journal, la mise en ligne reste réussie",
+   "piege": true
+  },
+  {
+   "cas": "Vercel répond autre chose que 402 (200, 500, muet)",
+   "attendu": "Contrôle ordinaire sur Vercel, inchangé",
+   "piege": false
+  },
+  {
+   "cas": "Vercel coupé (402), le secours a la version de la branche secours et répond bien",
+   "attendu": "Contrôle vert ; le journal dit que c'est le secours, et seulement ses pages, qui a été vérifié (ni la base ni les calculs) ; l'étape Vercel est sautée par une sortie écrite",
+   "piege": false
+  },
+  {
+   "cas": "Vercel coupé, le secours répond mais avec l'ancienne version",
+   "attendu": "Attendre 10 minutes au plus, puis rouge avec les deux versions",
+   "piege": true
+  },
+  {
+   "cas": "Vercel coupé, la branche secours est en retard sur main d'un changement de code",
+   "attendu": "Rouge tout de suite : jamais vert parce que l'ancienne version répond bien",
+   "piege": true
+  },
+  {
+   "cas": "Vercel coupé, le secours en retard de documents seulement",
+   "attendu": "Vert si le reste est bon",
+   "piege": false
+  },
+  {
+   "cas": "Vercel coupé, secours endormi (première réponse en une minute)",
+   "attendu": "Il est réveillé et attendu, pas compté comme une panne",
+   "piege": true
+  },
+  {
+   "cas": "Vercel coupé, une page ou une route du secours répond mal à la bonne version",
+   "attendu": "Rouge, la page est nommée",
+   "piege": true
+  },
+  {
+   "cas": "Le serveur ailleurs que chez Render (version inconnue)",
+   "attendu": "Pas d'en-tête de version, rien d'autre ne change",
+   "piege": false
+  },
+  {
+   "cas": "render.yaml relu par Render",
+   "attendu": "Branche secours, mise à jour à chaque commit, toujours gratuit, aucune clé",
+   "piege": true
+  },
+  {
+   "cas": "Correctif du seul fichier scripts/serveur-secours.mjs",
+   "attendu": "La branche avance et le contrôle est rouge tant que le secours n'a pas cette version ; la règle de Vercel (sansEffet) ne change pas",
+   "piege": true
+  },
+  {
+   "cas": "L'étape du secours plante, le programme manque ou la copie du dépôt est ratée",
+   "attendu": "Aucune sortie « vérifié » : jamais vert. Programme manquant = contrôle ordinaire de Vercel, rouge pendant la coupure",
+   "piege": true
+  },
+  {
+   "cas": "Passage de recette dont le lot est déjà en ligne avec un autre",
+   "attendu": "L'étape vise toujours main : une avancée ratée avant est rattrapée",
+   "piege": true
+  },
+  {
+   "cas": "La branche secours existe mais GitHub rend une liste d'avancées vide",
+   "attendu": "La branche ne bouge pas : la limite ne peut pas être comptée",
+   "piege": true
+  },
+  {
+   "cas": "Pendant la coupure, la branche secours porte un commit absent de main",
+   "attendu": "Rouge : le secours sert un code qui n'est pas publié",
+   "piege": true
+  },
+  {
+   "cas": "L'étape du secours plante alors que Vercel répond",
+   "attendu": "Le contrôle ordinaire de Vercel tourne quand même, avec son alerte",
+   "piege": true
+  },
+  {
+   "cas": "Existence de la branche secours illisible (GitHub muet)",
+   "attendu": "La branche ne bouge pas, elle n'est pas prise pour absente",
+   "piege": true
+  },
+  {
+   "cas": "Fichier de l'appli déplacé vers docs",
+   "attendu": "Compte comme un changement de code : l'ancien nom est regardé aussi",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Liste des avancées illisible : la branche ne bouge pas (jamais au-delà du gratuit par erreur), avertissement. Comparaison des branches illisible ou tronquée (300 fichiers) : considérée comme un changement de code, donc rouge",
+  "service_sature": "GitHub muet : 3 essais puis avertissement, la mise en ligne déjà faite reste réussie. Secours muet : redemandé pendant 10 minutes, puis rouge. Minutes de Render épuisées : le secours garde l'ancienne version, donc rouge, et le journal cite cette cause possible.",
+  "donnee_absente": "Branche secours absente pendant une coupure : rouge « le secours ne suit pas encore ». En-tête de version absent : rouge, version inconnue"
+ },
+ "avis_avant_code": {
+  "relecteur": "agents indépendants ad29be0bf9b1a1e7a, a8be0a28aa7d1e31f puis a08b3791bf1bb35d8 (sonnet)",
+  "verdict": "pro",
+  "avis": "1er avis « non » : correctif du seul serveur de secours, alerte, enchaînement, délai, portée du vert, liste vide, marge. 2e « non » : durée des constructions à citer (mesurée : 38 s en moyenne), branche divergée, rattrapage, plantage de l'étape, ordre des réglages. 3e avis « pro » : durée citée, calcul juste, tout est écrit ; les constructions lancées à la main chez Render ne sont pas comptées, la réserve de 170 minutes les couvre."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Serveur de secours en service, connexion et lecture de la base vues le 24/12 à 0 h 39 ; lot cadence-coupure relu « pro »"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "surveillance.yml et recette.yml : aucune des propositions ouvertes ne les change (à revérifier avant l'envoi) ; serveur-secours, render.yaml et cadence sont de ce fil"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Jeton GitHub du passage suffisant pour avancer une branche (déjà fait pour main) ; pages du secours publiques. Relier le compte GitHub chez Render se fait ensuite, une fois, avec l'accord de Franck"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Étape placée après la publication et sans effet sur son résultat ; tant que Render n'est pas relié, la branche avance sans rien construire. Sans carte, Render arrête les constructions au lieu de facturer. Attente du secours comptée dans le délai du travail, avec un test. Pendant la coupure, une alerte vers Mon QG ne passe pas (402) : le rouge se voit dans GitHub, comme aujourd'hui ; l'alerte par le secours est le lot suivant. Réglage chez Render, dans l'ordre : branche secours choisie à la main, puis mise à jour automatique, puis vérification ; synchronisation du fichier coupée. Délai du travail : le test additionne les 10 minutes d'attente, les pages du secours et le pire cas actuel"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; chez Render, mise à jour automatique sur Off"
+  }
+ }
+}

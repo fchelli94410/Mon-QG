@@ -1,0 +1,140 @@
+{
+  "lot": "tva-commissions-1",
+  "demande": [
+    "Étape 55 : reconnaître le séjour Abritel de décembre 2024 dont le rapport de paiement porte une ligne de fidélité au montant « Inconnu »",
+    "Étape 55 : tenir compte de « Valider sans justificatif »",
+    "Étape 56 : écrire la TVA due sur les commissions Booking dans le journal de la location meublée",
+    "Étape 56 : corriger la date de seuil de config/taxe-tva.json"
+  ],
+  "existant": "compta/faits/taxe-releves.js (preuvePaiement), compta/faits/releves-taxe.js (lecteur du rapport de paiement), compta/faits/taxe-tva.js (controle445, autoliquidee), config/taxe-tva.json (tva.autoliquidation), jeu « booking-saint-maurice » (factures de commission rangées), compta/preuves/journal-autre-profil.js (récapitulatifs Booking d'un bien en conciergerie), api/_compta_journal_lmnp.js (branchement). Règle déjà jugée « pro » : config/decisions-compta.json › lmnp-tva-franchise-en-base (taux × commission hors taxe de la facture, compte 4452, non déductible, ajoutée à la charge ; l'outil ne régularise ni ne déclare rien). Validation sans justificatif : compta/preuves/sans-justificatif.js, réservée aux débits, mots « taxe » et « impôt » déjà refusés. Lecteur des factures Booking : compta/faits/factures.js (étiquettes ventes et montant total dû ; ni mention d'autoliquidation, ni TVA, ni détail).",
+  "preuve_de_fin": "Les vrais rapports de paiement Abritel rejoués sur le code donnent zéro raison pour le séjour de décembre 2024 et gardent celles des séjours annulés ; le journal porte une écriture de TVA équilibrée par facture Booking rangée, égale au centime au taux fois la commission hors taxe, et aucune autre ligne en compte 445 ; tests à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "Séjour Abritel à deux lignes « Payé » et une ligne sans n° d'opération ni type, commission, frais et taxes à zéro, montant à régler « Inconnu », dont les revenus répètent ceux d'une ligne payée",
+      "attendu": "la ligne n'est pas un paiement : elle n'est pas comptée, le séjour est prouvé par les deux autres lignes",
+      "piege": false
+    },
+    {
+      "cas": "La même ligne en double dans deux rapports de paiement du même bien, ou deux fois dans un seul rapport",
+      "attendu": "toujours pas comptée, séjour prouvé",
+      "piege": true
+    },
+    {
+      "cas": "Séjour annulé : une ligne « Remboursé », une ligne « Payé » et deux lignes de fidélité",
+      "attendu": "reste à prouver à cause de la ligne remboursée",
+      "piege": true
+    },
+    {
+      "cas": "Ligne sans n° d'opération qui n'a pas cette forme exacte : revenus différents des lignes payées, taxe, commission ou frais non nuls, type écrit, montant à régler lu, autres dates, autre propriété ou autre devise",
+      "attendu": "à prouver, comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Ligne de fidélité seule, sans aucune ligne payée du même séjour",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Facture Booking du mois sans TVA facturée : mention d'autoliquidation imprimée, commission et frais de transaction (ou de service de paiement) dont la somme égale le montant total dû",
+      "attendu": "une écriture au dernier jour du mois de la période : débit du compte des commissions, crédit du compte 4452, montant = total dû hors taxe × 20 % arrondi au centime, statut « à prouver » (TVA ni déclarée ni payée), que la commission elle-même soit écrite ou non dans le journal",
+      "piege": false
+    },
+    {
+      "cas": "Facture de décembre émise en janvier suivant",
+      "attendu": "écrite en décembre de l'exercice de la période, jamais à la date de la facture",
+      "piege": true
+    },
+    {
+      "cas": "Même document deux fois dans le jeu, ou deux documents pour un même bien et un même mois",
+      "attendu": "le jeu de factures garde le premier et met l'autre à prouver ; un document répété dans les lignes n'est jamais écrit deux fois ; la famille est dite incomplète",
+      "piege": true
+    },
+    {
+      "cas": "Commission nulle, négative ou illisible, période illisible ou d'un autre exercice",
+      "attendu": "rien d'écrit, ligne écartée avec sa raison et son montant ; avoir ou valeur illisible : famille incomplète ; commission nulle : rien à écrire, sans effet",
+      "piege": true
+    },
+    {
+      "cas": "Bien en conciergerie dont la commission Booking est lue au récapitulatif des versements, sans facture rangée pour ce mois (d'autres mois peuvent en avoir une)",
+      "attendu": "TVA non écrite pour ces séjours, dite incomplète avec le bien, le mois et la commission concernée ; un mois qui a sa facture n'est pas compté deux fois",
+      "piege": true
+    },
+    {
+      "cas": "Ligne en compte 445 dans le journal qui ne vient pas d'une facture de plateforme étrangère, ou d'un autre montant, ou en 4456 ou 4457",
+      "attendu": "comptée et signalée au passage du robot",
+      "piege": true
+    },
+    {
+      "cas": "Bien assujetti prouvé à la TVA",
+      "attendu": "écriture refusée avec sa raison : la TVA serait déductible, cas non calculé",
+      "piege": true
+    },
+    {
+      "cas": "« Valider sans justificatif » sur une ligne de banque qui paie une taxe de séjour, ou séjour de recette sans papier",
+      "attendu": "refusé par la règle existante : le séjour reste « à prouver » avec sa raison et n'arrête aucun robot",
+      "piege": true
+    },
+    {
+      "cas": "Date de reprise de la TVA dans le nouveau code écrite au 1er septembre 2026",
+      "attendu": "1er janvier 2027 (BOFiP ACTU-2026-00126, ordonnance n° 2026-671) dans config/taxe-tva.json et dans la source de la règle lmnp-tva-franchise-en-base",
+      "piege": false
+    },
+    {
+      "cas": "Facture de plateforme qui porte une TVA, ou sans mention d'autoliquidation, ou dont les lignes ne font pas le total dû (ligne inconnue, solde antérieur)",
+      "attendu": "aucune TVA écrite, ligne écartée avec sa raison, famille incomplète",
+      "piege": true
+    },
+    {
+      "cas": "Facture rangée par l'ancien lecteur, qui ne lisait pas la mention d'autoliquidation",
+      "attendu": "le lecteur change de version : la facture est relue une fois ; avant cette relecture, famille « refusée », jamais une TVA supposée",
+      "piege": true
+    },
+    {
+      "cas": "Frais d'Airbnb et d'Abritel, factures non rangées",
+      "attendu": "dits « non jugés, facture à lire », jamais un silence ni une TVA supposée",
+      "piege": true
+    },
+    {
+      "cas": "Taux, compte ou liste des factures absents ou invalides dans config/taxe-tva.json",
+      "attendu": "calcul refusé avec sa raison, aucune écriture",
+      "piege": true
+    },
+    {
+      "cas": "Séjour Abritel de l'année d'avant, à cheval, dont l'export des paiements de l'année ne porte aucune ligne",
+      "attendu": "prouvé sans l'export, comme aujourd'hui : la ligne ignorée ne porte ni taxe, ni commission, ni frais, donc toute la taxe officielle est sur les lignes payées, où elle s'ajoute aux revenus",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Jeu de factures d'une autre version que son lecteur ou de forme inattendue : famille « refusée » avec sa raison, aucune écriture de TVA, le reste du journal continue. Une exception du calcul rend une liste vide et une erreur dite.",
+    "service_sature": "Une lecture de la base ratée arrête le passage comme aujourd'hui (code lecture-ratee) : rien n'est écrit, l'ancien journal reste.",
+    "donnee_absente": "Jeu de factures absent : famille « absente », dite dans les raisons du passage, jamais zéro TVA en silence. Factures à prouver dans le jeu ou mois non garantis : famille « incomplète ». Jeu de factures changé pendant le passage : « entrees-changees », rien d'écrit."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a2c928ec32c4f0699 (expert-comptable et développeur, pas l’auteur)",
+    "verdict": "pro",
+    "avis": "Second avis, après un premier « non ». Les points du premier refus sont couverts : TVA déjà facturée, mention d'autoliquidation absente, frais compris dans le total dû, commission non écrite au journal, avoirs, Airbnb et Abritel dits non jugés, réglages invalides, date de reprise. La ligne Abritel « Inconnu » est ignorée seulement sous une forme fermée ; sa taxe, sa commission et ses frais sont à zéro : la preuve que la taxe s'ajoute aux revenus ne dépend donc pas d'elle."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots A-55d et arles-brut-1 sur main ; règle de TVA jugée « pro » dans docs/lots/LOT-A-55-56-regles.md."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Partage écrit avec le fil « Finir déficits, statut et 2031 LMNP » le 24/12 : il garde journal-plateformes.js, journal-autre-profil.js et cases-lmnp.js ; ce lot garde les fichiers de taxe et de TVA et une ligne de branchement, posée après son envoi."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Rapports de paiement Abritel copiés hors du dépôt ; les factures Booking sont déjà rangées en faits, les montants attendus sont notés hors du dépôt."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "TVA comptée deux fois : une écriture par facture et un contrôle des lignes 445 du journal. Régularisation décidée à la place de l'utilisateur : l'écriture reste « à prouver » et l'outil ne déclare rien. Fausse preuve d'un séjour : forme fermée, toutes les égalités actuelles gardées."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; aucune donnée modifiée, les jeux et le journal sont recalculés au passage suivant."
+    }
+  }
+}

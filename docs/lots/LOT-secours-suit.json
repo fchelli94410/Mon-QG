@@ -1,0 +1,156 @@
+{
+ "lot": "secours-suit",
+ "auteur": "Claude (fil Contrôler la sécurité des données)",
+ "relecteur": "agents indépendants a696e853ad974762c, a954fcb91c91cb8e9 et aece97ccdf91e6186",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "0c0d73d121511ab5b217b5a5db9fc841435c2924",
+ "relu": "91738cabb5c77b735d6177b4c944940aa06daaad",
+ "rapport": "docs/lots/LOT-secours-suit-relecture.md",
+ "rapport_sha256": "a75a0842f10d7162ac78b1f1a80c8e6436f48636989faaa7eed9dc5f5015c9e8",
+ "refus": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Chaque publication de code sur main arrive sur l'appli de secours, sans geste de Franck à chaque fois et sans clé dans GitHub",
+    "fait": true,
+    "preuve": "Étape de recette.yml après la publication, tests/secours.test.js et essai avec un vrai dépôt git ; l'effet chez Render attend que le compte GitHub y soit relié, une fois"
+   },
+   {
+    "demande": "Rester dans les 500 minutes gratuites de Render, avec arrêt automatique avant la limite",
+    "fait": true,
+    "preuve": "30 avancées en 3 jours, 330 par mois au plus pour 500 minutes, testé ; doute = la branche ne bouge pas"
+   },
+   {
+    "demande": "Pendant que Vercel est coupé, le contrôle d'après publication vérifie le secours, jamais un faux vert",
+    "fait": true,
+    "preuve": "Étape de surveillance.yml jouée avec bash et 11 tests : retard, version, page ou réponse fausse = rouge"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Publication de code, moins de 30 avancées de la branche secours en 3 jours",
+    "fait": true,
+    "preuve": "tests/secours.test.js : branche avancée jusqu'à main ; Essai avec un vrai dépôt git local et une fausse réponse GitHub : « envoyé (2 sur 30 en 3 jours) »"
+   },
+   {
+    "cas": "Première fois : la branche secours n'existe pas",
+    "fait": true,
+    "preuve": "tests/secours.test.js : branche créée ; Essai avec un vrai dépôt git local et une fausse réponse GitHub : « envoyé (1 sur 30 en 3 jours) »"
+   },
+   {
+    "cas": "Publication de documents ou de tests seulement",
+    "fait": true,
+    "preuve": "tests/secours.test.js : aucun envoi ; Essai avec un vrai dépôt git local et une fausse réponse GitHub : « rien à construire »"
+   },
+   {
+    "cas": "Documents publiés après un code que le secours n'a pas encore",
+    "fait": true,
+    "preuve": "tests/secours.test.js : différence demandée depuis la branche secours, envoi fait"
+   },
+   {
+    "cas": "Déjà 30 avancées en 3 jours (création de la branche et avancées forcées comprises)",
+    "fait": true,
+    "preuve": "tests/secours.test.js : 30 avancées : aucun envoi et avertissement ; 29 : envoi ; date future comptée ; 330 par mois au plus"
+   },
+   {
+    "cas": "La branche secours ne peut pas avancer simplement (elle porte un commit absent de main)",
+    "fait": true,
+    "preuve": "tests/secours.test.js : aucun envoi, avertissement, code 0 ; Essai avec un vrai dépôt git local et une fausse réponse GitHub : rien d'écrasé"
+   },
+   {
+    "cas": "Vercel répond autre chose que 402 (200, 500, muet)",
+    "fait": true,
+    "preuve": "tests/secours.test.js : quatre réponses essayées (200, 500, 403, muet) : secours pas regardé, contrôle ordinaire"
+   },
+   {
+    "cas": "Vercel coupé (402), le secours a la version de la branche secours et répond bien",
+    "fait": true,
+    "preuve": "tests/secours.test.js : vert, les six pages demandées, le journal dit « pages seulement (ni la base ni les calculs) »"
+   },
+   {
+    "cas": "Vercel coupé, le secours répond mais avec l'ancienne version",
+    "fait": true,
+    "preuve": "tests/secours.test.js : rouge après 10 minutes, versions attendue et vue citées ; arrivée avant : vert"
+   },
+   {
+    "cas": "Vercel coupé, la branche secours est en retard sur main d'un changement de code",
+    "fait": true,
+    "preuve": "tests/secours.test.js : rouge immédiat, aucune page demandée"
+   },
+   {
+    "cas": "Vercel coupé, le secours en retard de documents seulement",
+    "fait": true,
+    "preuve": "tests/secours.test.js : vert"
+   },
+   {
+    "cas": "Vercel coupé, secours endormi (première réponse en une minute)",
+    "fait": true,
+    "preuve": "tests/secours.test.js : trois premiers essais muets puis vert ; muet jusqu'au bout : rouge"
+   },
+   {
+    "cas": "Vercel coupé, une page ou une route du secours répond mal à la bonne version",
+    "fait": true,
+    "preuve": "tests/secours.test.js : les six pages essayées une à une en 500 : rouge, page nommée ; autre site : rouge"
+   },
+   {
+    "cas": "Le serveur ailleurs que chez Render (version inconnue)",
+    "fait": true,
+    "preuve": "tests/secours.test.js : vrai serveur lancé : en-tête absent si la version manque ou est fausse, présent sinon"
+   },
+   {
+    "cas": "render.yaml relu par Render",
+    "fait": true,
+    "preuve": "tests/render-bouton.test.js : gratuit, branche secours, à chaque commit, aucune clé ; l'effet chez Render reste à voir en ligne"
+   },
+   {
+    "cas": "Correctif du seul fichier scripts/serveur-secours.mjs",
+    "fait": true,
+    "preuve": "tests/secours.test.js : branche avancée ; contrôle rouge si elle ne l'a pas ; règle de Vercel inchangée"
+   },
+   {
+    "cas": "L'étape du secours plante, le programme manque ou la copie du dépôt est ratée",
+    "fait": true,
+    "preuve": "tests/secours.test.js : vrai texte de l'étape joué avec bash : programme absent, vide ou planté = contrôle ordinaire ; planté après la coupure vue = rouge"
+   },
+   {
+    "cas": "Passage de recette dont le lot est déjà en ligne avec un autre",
+    "fait": true,
+    "preuve": "tests/secours.test.js : étape sans condition, vise main relue chez GitHub (lu dans recette.yml)"
+   },
+   {
+    "cas": "La branche secours existe mais GitHub rend une liste d'avancées vide",
+    "fait": true,
+    "preuve": "tests/secours.test.js : aucun envoi, avertissement ; Essai avec un vrai dépôt git local et une fausse réponse GitHub : même résultat"
+   },
+   {
+    "cas": "Pendant la coupure, la branche secours porte un commit absent de main",
+    "fait": true,
+    "preuve": "tests/secours.test.js : rouge pour « diverged » et « behind »"
+   },
+   {
+    "cas": "L'étape du secours plante alors que Vercel répond",
+    "fait": true,
+    "preuve": "tests/secours.test.js : étape jouée : code 0, la suite tourne (condition !cancelled)"
+   },
+   {
+    "cas": "Existence de la branche secours illisible (GitHub muet)",
+    "fait": true,
+    "preuve": "tests/secours.test.js : aucun envoi, avertissement"
+   },
+   {
+    "cas": "Fichier de l'appli déplacé vers docs",
+    "fait": true,
+    "preuve": "tests/secours.test.js : ancien nom regardé : rouge"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/secours.test.js : liste ou comparaison illisible, 300 fichiers : rien ne bouge, ou rouge",
+   "service_sature": "tests/secours.test.js : 3 essais puis avertissement ; secours muet 10 minutes : rouge",
+   "donnee_absente": "tests/secours.test.js : branche ou version absente : rouge"
+  },
+  "tests": "npm test en 4 parts sur 91738cab : 9 000 essais réussis environ, 0 échec ; deux parts coupées par un arrêt de la machine, relancées en entier ; tsc 0 erreur, eslint 0 erreur",
+  "retour_arriere": "git revert du lot ; chez Render, mise à jour automatique sur Off",
+  "controle_en_ligne": "À regarder après la mise en ligne : la branche secours créée au journal de la recette, puis l'en-tête de version du secours une fois Render relié"
+ }
+}
