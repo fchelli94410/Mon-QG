@@ -1,0 +1,136 @@
+{
+ "lot": "A26j-3",
+ "code": "7027ed1a438d39e1383221d32a0feee000d3c25f",
+ "cas": [
+  {
+   "cas": "Abritel : un paiement d'une ligne, un seul crédit du même montant dans les jours de la configuration",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies données : 7 des 8 lignes Abritel seules à leur versement, trois jambes reliées."
+  },
+  {
+   "cas": "Abritel : plusieurs lignes du même bien payées le même jour, un seul crédit égal à leur somme, dont des régularisations écartées du journal",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies données : un versement de trois lignes, un crédit ; le séjour relié, deux régularisations écartées."
+  },
+  {
+   "cas": "Abritel : deux biens payés le même jour",
+   "conforme": true,
+   "resultat": "Conforme en test : deux versements, un par bien ; crédit d'un autre bien ou sans bien : rien de prouvé."
+  },
+  {
+   "cas": "Abritel : versement introuvable, crédit en trop ou en moins, crédit pas classé avec certitude ou rejeté ensuite",
+   "conforme": true,
+   "resultat": "Conforme en test : crédit absent, faux d'un centime, en double, partagé, incertain ou rejeté : à prouver."
+  },
+  {
+   "cas": "Abritel : crédit des premiers jours de janvier, qui pourrait payer un versement de l'exercice d'avant",
+   "conforme": true,
+   "resultat": "Conforme en test, aux deux bornes de la fenêtre ; sur les vraies données le premier versement est après la fenêtre."
+  },
+  {
+   "cas": "Abritel : réservation annulée payée, statut inconnu, brut négatif ou nul, déduction négative",
+   "conforme": true,
+   "resultat": "Conforme en test : annulée, statut inconnu, déduction négative, brut négatif, dates illisibles, ligne en double."
+  },
+  {
+   "cas": "Abritel : ligne négative sur un séjour de même numéro ; ligne négative sans numéro, ou d'un séjour de l'exercice sans autre ligne ; ligne négative d'un séjour imprimé fini avant l'exercice",
+   "conforme": true,
+   "resultat": "Conforme en test, borne du 1er janvier comprise ; vraies données : régularisation d'un ancien séjour sans effet."
+  },
+  {
+   "cas": "Abritel : jeu avec des lignes à prouver (illisibles ou sans bien)",
+   "conforme": true,
+   "resultat": "Conforme en test : aucune ligne prouvée dès qu'une ligne du jeu est à prouver."
+  },
+  {
+   "cas": "Abritel : couple bien et Abritel pas « plateforme » dans le jeu « taxe-tva », jeu absent, périmé ou calculé sur un autre export, même si la colonne de taxe de l'export est vide ou à zéro",
+   "conforme": true,
+   "resultat": "Conforme en test (jeu absent, périmé, d'un autre export, couple absent, en double ou à prouver) ; vraies données sans ce jeu : 0 prouvée."
+  },
+  {
+   "cas": "Le jeu « taxe-tva » dit la taxe lue, ou peut-être comprise, dans le brut de cette ligne (listes « taxe_dans_706 » et « a_prouver_706 »), alors que son couple est « plateforme »",
+   "conforme": true,
+   "resultat": "Conforme en test ; vraies données : quatre réserves du jeu visent d'autres lignes et ne touchent aucune des 8."
+  },
+  {
+   "cas": "Abritel : somme reprise payée un exercice suivant",
+   "conforme": true,
+   "resultat": "Conforme : limite écrite en tête de versements-abritel-booking.js et dans le plan."
+  },
+  {
+   "cas": "Booking : facture du mois, séjours partis dans le mois sur les récapitulatifs du même bien, sommes égales au centime (ventes hors taxe et commission), chaque versement payé par un seul crédit",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies données : 6 factures sur 7, trois jambes reliées."
+  },
+  {
+   "cas": "Booking : ventes égales et versements payés, mais commission de la facture différente de quelques centimes de celle des récapitulatifs",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies données : une facture, deux centimes d'écart ; loyer relié, commission et net à prouver. La case ne compte que le loyer."
+  },
+  {
+   "cas": "Booking : ventes différentes, séjour manquant ou en trop, aucun récapitulatif, pièce illisible ou vide",
+   "conforme": true,
+   "resultat": "Conforme en test ; vraies données sans récapitulatif : 0 prouvée."
+  },
+  {
+   "cas": "Booking : un versement qui couvre des séjours de deux mois",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies données : deux versements de deux séjours, dont un sur deux mois."
+  },
+  {
+   "cas": "Booking : un des versements du mois introuvable, ambigu, rejeté ensuite, au crédit pas classé avec certitude, ou payé après la clôture ; reprise payée l'exercice suivant (limite écrite)",
+   "conforme": true,
+   "resultat": "Conforme en test : introuvable, ambigu, incertain, rejeté, hors de l'exercice ; limite de la reprise suivante écrite."
+  },
+  {
+   "cas": "Booking : récapitulatif avec taxe absente ou à zéro, type ou statut hors de la liste, même réservation deux fois ou sous deux biens, signe inattendu",
+   "conforme": true,
+   "resultat": "Conforme en test : taxe absente, nulle ou positive, listes fermées, numéro en double ou sous deux biens, sans numéro, montant nul, net faux."
+  },
+  {
+   "cas": "Booking : couple bien et Booking pas « plateforme » dans le jeu « taxe-tva », jeu absent, périmé ou calculé sur d'autres factures",
+   "conforme": true,
+   "resultat": "Conforme en test ; vraies données sans ce jeu : 0 prouvée."
+  },
+  {
+   "cas": "Booking : séjour à cheval sur l'exercice d'avant, parti dans le mois, vu par le jeu « nuits » ou par l'arrivée du récapitulatif",
+   "conforme": true,
+   "resultat": "Conforme en test, par le jeu « nuits » et par le récapitulatif."
+  },
+  {
+   "cas": "Booking : crédit des premiers jours de janvier, qui pourrait payer un versement de l'exercice d'avant",
+   "conforme": true,
+   "resultat": "Conforme en test."
+  },
+  {
+   "cas": "Booking : deux crédits du même montant, crédits d'un autre bien",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies données (crédits d'un autre bien ignorés)."
+  },
+  {
+   "cas": "Airbnb : versement relié sur PayPal et versement jumeau d'un autre profil les mêmes jours, sans crédit en banque",
+   "conforme": true,
+   "resultat": "Conforme en test ; vraies données Airbnb : toujours 75 lignes prouvées sur 80."
+  },
+  {
+   "cas": "Airbnb : export d'un autre profil tiré avant la fin de l'exercice",
+   "conforme": true,
+   "resultat": "Conforme en test : export avant la clôture, trop tôt après elle ou sans date = non lu."
+  },
+  {
+   "cas": "Airbnb : réservation au net négatif, au brut nul ou illisible, sur un séjour payé",
+   "conforme": true,
+   "resultat": "Conforme en test : brut nul, illisible ou négatif."
+  },
+  {
+   "cas": "Bien d'un autre profil, gérants, conciergerie ; écritures, montants et soldes",
+   "conforme": true,
+   "resultat": "Conforme en test : mêmes écritures et montants avec et sans preuve ; tests des gérants, de la conciergerie et de l'autre profil verts ; vraies données : montants d'avant."
+  },
+  {
+   "cas": "Même entrée deux fois, lignes dans un autre ordre",
+   "conforme": true,
+   "resultat": "Conforme en test : ordre inversé et deuxième calcul, même résultat ; jeu changé pendant le passage : rien d'écrit."
+  }
+ ]
+}
