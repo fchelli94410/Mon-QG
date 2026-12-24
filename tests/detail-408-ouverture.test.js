@@ -287,8 +287,11 @@ test('71j-5 : 408 de l\'ouverture rangée : facture lue = date de pièce ; fiche
 });
 
 test('71j-9 : 408 de l\'ouverture rangée : un numéro de facture porté deux fois au jeu des factures = aucune date de pièce', () => {
-  const r = lancer([900], [f('A', '03-01', [750, N1]), f('A', '04-01', [-750, N1])]);
-  assert.ok(od(r).every((x) => !x.pieceDate));
+  for (const autre of [f('A', '04-01', [-100]), f('A', '04-01', [100])]) { // inventé : même numéro, avoir ou facture sans clôture
+    const r = lancer([900], [f('A', '03-01', [750, N1]), autre]);
+    assert.ok(od(r).length > 0, 'une écriture 408 reste');
+    assert.ok(od(r).every((x) => !x.pieceDate), 'numéro porté deux fois : aucune date');
+  }
   const d = lancer([900, 600], [f('A', '03-01', [500, N1]), f('A', '09-01', [750, N1])]);
   assert.ok(od(d).length > 0 && od(d).every((x) => !x.pieceDate), 'deux factures A : aucune date');
 });
