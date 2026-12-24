@@ -34,6 +34,20 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     sans_code: [],
     hors_regle: []
   },
+  'lmnp-achat-rembourse': {
+    essais: [
+      'un achat par carte et son remboursement après plus de dix jours sont annulés l\'un par l\'autre',
+      'au-delà de 90 jours, rien n\'est annulé',
+      'une deuxième contrepartie possible empêche l\'annulation',
+      'un achat relié à sa facture est annulé avec son remboursement',
+      'le remboursement d\'un achat personnel devient personnel',
+      'un prélèvement n\'est jamais annulé, même si son libellé porte le mot carte',
+      'un service de paiement qui cache le vendeur n\'est jamais annulé',
+      'un compte dont le relevé ne dit pas le mode de paiement n\'est jamais concerné'
+    ],
+    sans_code: ['Limites connues : un retour du même montant venu d\'une autre commande, ou d\'un achat de l\'exercice d\'avant, ne se distingue pas.'],
+    hors_regle: []
+  },
   'lmnp-lettrage-plateformes': {
     essais: [
       'un versement et le crédit qui le paie ont la même lettre',

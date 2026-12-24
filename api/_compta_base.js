@@ -53,6 +53,8 @@ export const PAIEMENTS_GROUPES = req('../config/classement.json').paiementsGroup
 export const LIBELLES_VENDEURS = req('../config/classement.json').libellesVendeurs || []; // lot 19 : libellé de banque d'un vendeur écrit autrement que son nom
 /** lot 22 : config du juge du classement (fenêtre, journaux hors juge, comptes exclus) et sources de l'étape 3 */
 const CFG_CLASSEMENT = req('../config/classement.json');
+/** lot achat-rembourse-1 : réglages déjà choisis (délai de retour, libellés qui cachent le vendeur, comptes sans mode de paiement) */
+const REGLAGE_REMBOURSES = (() => { const c = req('../config/journal-entites.json').lmnp, b = c.sans_justificatif.beneficiaire_inconnu; return { delai: c.comptes_pieces.delai_remboursement_jours, mots: b.mots, comptesSansMode: b.comptes_sans_mode }; })();
 const SOURCES_INTER = req('../config/intermediaires.json').sources || [];
 const BIENS_LMNP = BIENS_CFG; // lot 23 (relecture 1) : noms des biens, jamais pris pour le nom d'un vendeur
 // lot 25 : journaux d'à-nouveaux, biens à quote-part non prouvée
@@ -399,7 +401,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   const relu = await depot.etatLire(`base-liens:${an}`);
   if (!relu || !Array.isArray(relu.liens) || relu.liens.length !== liens.length) throw new Error('liens non relus après écriture');
   // lot 20 : verdict de chaque ligne « pièce attendue », recalculé avec les liens (jamais l'un sans l'autre)
-  const v = jugerLignes(lignes, liens, pieces, await contratsDesRegles(an, faitsDe(depot))); // lot A26d : loyers prouvés par leur contrat
+  const v = jugerLignes(lignes, liens, pieces, await contratsDesRegles(an, faitsDe(depot)), REGLAGE_REMBOURSES); // lot A26d : loyers prouvés par leur contrat
   await depot.etatEcrire(`base-verdicts:${an}`, { maj: le, banque_maj: banqueMaj, ...v });
   const rv = await depot.etatLire(`base-verdicts:${an}`);
   if (!rv || !Array.isArray(rv.verdicts) || rv.verdicts.length !== v.verdicts.length) throw new Error('verdicts non relus après écriture');
