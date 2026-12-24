@@ -1,6 +1,6 @@
 {
  "lot": "memoire-classement-1",
- "code": "9e1a8a3664acbae79bad14a05dbf4b1ef77cc152",
+ "code": "9a927506b55145aeb0de888e3ae4178dd82d2a79",
  "cas": [
   {
    "cas": "passage ordinaire : environ 6 000 textes et pièces jointes déjà connus, 5 nouveaux",
@@ -60,7 +60,7 @@
   {
    "cas": "passage 2025 puis passage 2026 : pièces différentes",
    "conforme": true,
-   "resultat": "essai 9 : deux passages aux textes différents, les deux restent dans le fichier sous leur propre empreinte"
+   "resultat": "essai 9 : deux passages aux textes différents (deux jeux de clés, pas deux vraies années), les deux restent dans le fichier sous leur propre empreinte"
   },
   {
    "cas": "passage coupé, annulé ou hors délai avant la fin des pièces",
