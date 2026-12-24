@@ -1,8 +1,8 @@
 Verdict : pro
 
-Lot A77lg, lettrage provisoire des comptes 467 d'Airbnb et d'Abritel. Relecture indépendante (agent aeac83cb37c13479b), pas par l'auteur : « pro », aucun GRAVE.
+Lot A77lg, lettrage provisoire des comptes 467 d'Airbnb et d'Abritel. Relecture indépendante (agent aeac83cb37c13479b, jusqu'au commit 38367ea7), pas par l'auteur : « pro », aucun GRAVE.
 Base : 3821ab784faa9962b00e52005fc91ad5bda105ce
-Relu : 38367ea76f4e3f579f413c9cb2af9faa72969896
+Relu : 239128b5a958e3598a98c5223dce680ccbc39367
 
 ## Remarques
 - MOYEN : pour les séjours d'un autre profil, la ligne du journal est jugée par la règle de journal-autre-profil.js, la lettre par celle des versements. Deux versements du même montant les mêmes jours avec deux crédits : lignes « à prouver » au journal, mais réunies et lettrées ici. Le groupe est juste. À unifier avant la lettre définitive (à la validation).
@@ -15,3 +15,7 @@ Relu : 38367ea76f4e3f579f413c9cb2af9faa72969896
 - Environ 40 000 tirages de lettrage : aucune somme non nulle, aucune ligne dans deux groupes, reste toujours égal au solde, ordre sans effet.
 - Entrées cassées : « calcul impossible », aucune exception. Aucune écriture ni réponse publique changée, aucun nom ni montant réel.
 - Non contrôlé : vraies données, suite entière, source BOFiP citée.
+
+## Réunion avec la recette (agent a6f82bd3cd537f3e3), jusqu'au commit relu : « pro », aucun GRAVE ni MOYEN
+- Les deux côtés des conflits sont gardés ; les extournes d'ouverture ne touchent pas le compte 467.
+- FAIBLE : la version exacte du branchement n'est plus imposée par un essai.
