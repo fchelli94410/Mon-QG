@@ -16,8 +16,9 @@ const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/, CLE = /^(appli|cabinet):./;
 const ATTENTE = /^47[1-5]/;
 /** bilan ou résultat : une ligne de sens inverse y contre-passe l'écriture ; ailleurs (tiers) c'est souvent son paiement */
 const GESTION = /^[267]/;
-/** compte de l'exploitant et trésorerie (relue au 108 par comparerFec) : jamais comparés ligne à ligne */
-const NON_COMPARES = /^(108|5)/;
+/** achat ou vente « oublié » par le cabinet, mais inscrit ailleurs, compte d'attente compris */
+const AILLEURS = /^([267]|47[1-5])/;
+const EXPLOITANT = /^108/;
 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const texte = (/** @type {any} */ x) => typeof x === 'string' && x.trim() !== '';
@@ -101,37 +102,51 @@ export function appliquerCauses({ demande, proposees, ecrites, an, le }) {
 
 /** Lignes du journal de l'appli et du FEC du cabinet, par l'identifiant qu'une cause cite dans comparerFec(), au compte brut (avant tout
  * remplacement par le compte de l'exploitant). Une seule ligne illisible = aucune. @param {any} journal @param {any} fec
- * @returns {{ ok: true, lignes: Map<string, { compte: string, date: string, debit: number, credit: number }> } | { ok: false, code: string, lignes?: undefined }} */
+ * @returns {{ ok: true, lignes: Map<string, { compte: string, date: string, debit: number, credit: number, ecriture: string }> } | { ok: false, code: string, lignes?: undefined }} */
 export function lignesActuelles(journal, fec) {
   /** @type {Map<string, any>} */ const lignes = new Map();
-  const poser = (/** @type {string} */ cle, /** @type {any} */ l, /** @type {any} */ date) => {
+  const poser = (/** @type {string} */ cle, /** @type {any} */ l, /** @type {any} */ date, /** @type {string} */ ecriture) => {
     const compte = String(l.compte);
     if (lignes.has(cle) || !dateOk(date) || !/^\d{3,}$/.test(compte) || ![l.debit, l.credit].every(Number.isSafeInteger)) throw new Error('ligne');
-    lignes.set(cle, { compte, date, debit: l.debit, credit: l.credit });
+    lignes.set(cle, { compte, date, debit: l.debit, credit: l.credit, ecriture });
   };
   try {
     if (journal.erreur || !journal.ecritures.length) throw new Error('journal');
-    for (const e of journal.ecritures) { if (!texte(e.source)) throw new Error('source'); e.lignes.forEach((/** @type {any} */ l, /** @type {number} */ i) => poser(`appli:${e.source}#${i}`, l, e.date)); }
+    for (const e of journal.ecritures) { if (!texte(e.source)) throw new Error('source'); e.lignes.forEach((/** @type {any} */ l, /** @type {number} */ i) => poser(`appli:${e.source}#${i}`, l, e.date, `appli:${e.source}`)); }
   } catch { return { ok: false, code: 'journal-illisible' }; }
   try {
     if (!fec.length) throw new Error('fec');
-    for (const brut of fec) { const { ligne, raisons } = lireLigneFec(brut); if (!ligne || raisons.length || !texte(ligne.cle)) throw new Error('ligne'); poser(`cabinet:${ligne.cle}`, ligne, ligne.date); }
+    for (const brut of fec) { const { ligne, raisons } = lireLigneFec(brut); if (!ligne || raisons.length || !texte(ligne.cle)) throw new Error('ligne'); poser(`cabinet:${ligne.cle}`, ligne, ligne.date, `cabinet:${ligne.journal}|${ligne.ecriture}`); }
   } catch { return { ok: false, code: 'fec-illisible' }; }
   return { ok: true, lignes };
 }
 
-/** compteur de lignes de même côté, compte et montant @param {Iterable<[string, any]>} lignes */
+/** écritures dont une autre, du même côté, porte exactement les lignes inverses (contre-passées), quels que soient les comptes @param {Map<string, any>} lignes */
+function contrePassees(lignes) {
+  /** @type {Map<string, any[]>} */ const par = new Map();
+  for (const l of lignes.values()) { const g = par.get(l.ecriture); if (g) g.push(l); else par.set(l.ecriture, [l]); }
+  const forme = (/** @type {string} */ e, /** @type {any[]} */ g, /** @type {string} */ d, /** @type {string} */ c) => e.split(':', 1)[0] + g.map((l) => [l.compte, l[d], l[c]].join('|')).sort().join(';');
+  const formes = new Set([...par].map(([e, g]) => forme(e, g, 'debit', 'credit')));
+  return new Set([...par].filter(([e, g]) => formes.has(forme(e, g, 'credit', 'debit'))).map(([e]) => e));
+}
+
+/** compte les lignes de même côté, compte et montant @param {Map<string, any>} lignes */
 function compteur(lignes) {
-  /** @type {Map<string, number>} */ const n = new Map(), k = (/** @type {string} */ cote, /** @type {string} */ compte, /** @type {number} */ d, /** @type {number} */ c) => `${cote}|${compte}|${d}|${c}`;
+  /** @type {Map<string, number>} */ const n = new Map(), annule = new Map(), passees = contrePassees(lignes);
   /** @type {Set<string>} */ const comptesCabinet = new Set();
-  for (const [cle, l] of lignes) { const cote = cle.split(':', 1)[0], x = k(cote, l.compte, l.debit, l.credit); n.set(x, (n.get(x) || 0) + 1); if (cote === 'cabinet') comptesCabinet.add(l.compte); }
-  const de = (/** @type {string} */ cote, /** @type {string} */ compte, /** @type {number} */ d, /** @type {number} */ c) => n.get(k(cote, compte, d, c)) || 0;
-  return { comptesCabinet, enTrop: (/** @type {string} */ cote, /** @type {string} */ compte, /** @type {number} */ d, /** @type {number} */ c) => de(cote, compte, d, c) - (GESTION.test(compte) ? de(cote, compte, c, d) : 0) - de(cote === 'appli' ? 'cabinet' : 'appli', compte, d, c) };
+  const k = (/** @type {string} */ cote, /** @type {string} */ compte, /** @type {number} */ d, /** @type {number} */ c) => `${cote}|${compte}|${d}|${c}`, plus = (/** @type {Map<string, number>} */ m, /** @type {string} */ x) => m.set(x, (m.get(x) || 0) + 1);
+  for (const [cle, l] of lignes) {
+    const cote = cle.split(':', 1)[0]; plus(n, k(cote, l.compte, l.debit, l.credit)); if (cote === 'cabinet') comptesCabinet.add(l.compte);
+    // en bilan ou en résultat, toute ligne inverse annule ; ailleurs, seulement celle d'une écriture contre-passée en entier (sinon c'est un paiement)
+    if (GESTION.test(l.compte) || passees.has(l.ecriture)) plus(annule, k(cote, l.compte, l.credit, l.debit));
+  }
+  return { comptesCabinet, enTrop: (/** @type {string} */ cote, /** @type {string} */ compte, /** @type {number} */ d, /** @type {number} */ c) => (n.get(k(cote, compte, d, c)) || 0) - (annule.get(k(cote, compte, d, c)) || 0) - (n.get(k(cote === 'appli' ? 'cabinet' : 'appli', compte, d, c)) || 0) };
 }
 
 /**
  * Causes validées à donner à comparerFec(), sur les lignes du moment. Une cause est entière ou rien : une ligne absente, changée, ou qui n'est
  * plus en trop de son côté (contrepartie apparue, écriture contre-passée, achat « oublié » inscrit dans un autre compte) = à revoir.
+ * Limite : une contre-passation ou un achat inscrits en plusieurs lignes, ou dans une ligne groupée, ne se voient pas ici.
  * @param {any} ecrites @param {number} an @param {ReturnType<typeof lignesActuelles>} actuelles
  * @returns {{ ok: boolean, code: string | null, causes: any[], a_revoir: { id: string, raison: string }[] }}
  */
@@ -140,7 +155,7 @@ export function causesPourComparaison(ecrites, an, actuelles) {
   if (!e.ok) return non('ecrites-illisibles');
   if (!actuelles.ok) return non(actuelles.code);
   const { lignes } = actuelles, { enTrop, comptesCabinet } = compteur(lignes), cote = (/** @type {any} */ l) => l.cle.split(':', 1)[0];
-  const cleTrop = (/** @type {any} */ l) => trie([cote(l), l.compte, l.debit, l.credit]), comparees = (/** @type {any} */ c) => c.lignes.filter((/** @type {any} */ l) => !NON_COMPARES.test(l.compte));
+  const cleTrop = (/** @type {any} */ l) => trie([cote(l), l.compte, l.debit, l.credit]), comparees = (/** @type {any} */ c) => c.lignes.filter((/** @type {any} */ l) => !EXPLOITANT.test(l.compte));
   const lues = Object.values(e.causes).map(({ cause }) => {
     const vues = cause.lignes.map((/** @type {any} */ l) => [l, lignes.get(l.cle)]);
     const raison = vues.some(([, v]) => !v) ? 'ligne absente' : vues.some(([l, v]) => l.compte !== v.compte || l.date !== v.date || l.debit !== v.debit || l.credit !== v.credit) ? 'ligne changée' : null;
@@ -148,7 +163,7 @@ export function causesPourComparaison(ecrites, an, actuelles) {
   });
   /** @type {Map<string, number>} */ const citees = new Map();
   for (const { cause } of lues.filter((x) => !x.raison)) for (const l of comparees(cause)) citees.set(cleTrop(l), (citees.get(cleTrop(l)) || 0) + 1);
-  const ailleurs = (/** @type {any} */ l) => GESTION.test(l.compte) && [...comptesCabinet].some((c) => c !== l.compte && GESTION.test(c) && enTrop('cabinet', c, l.debit, l.credit) > 0);
+  const ailleurs = (/** @type {any} */ l) => GESTION.test(l.compte) && [...comptesCabinet].some((c) => c !== l.compte && AILLEURS.test(c) && enTrop('cabinet', c, l.debit, l.credit) > 0);
   const apparue = (/** @type {any} */ c) => comparees(c).some((/** @type {any} */ l) => enTrop(cote(l), l.compte, l.debit, l.credit) < (citees.get(cleTrop(l)) || 0) || (c.type === 'oubli' && ailleurs(l)));
   const triees = lues.map((x) => ({ ...x, raison: x.raison || (apparue(x.cause) ? 'contrepartie apparue' : null) }));
   return { ok: true, code: null, a_revoir: triees.flatMap(({ cause, raison }) => (raison ? [{ id: cause.id, raison }] : [])),

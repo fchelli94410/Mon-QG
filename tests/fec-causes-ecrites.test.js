@@ -116,8 +116,15 @@ test('contrepartie apparue après la validation : la cause n’explique plus rie
   const es = /** @type {Record<string, [string, Jambe[]]>} */ ({ autre: AUTRE, f1: ['2031-05-02', achat(1200)] }), e = { j: journalDe(es), k: fecDe({ autre: AUTRE }) }, O1 = P('O1', 'oubli', jambes('f1'), e);
   const cab = (/** @type {any} */ x) => ({ j: e.j, k: fecDe({ autre: AUTRE, ...x }) });
   assert.deepEqual(revoir(pour([O1], cab({ K9: ['2031-05-04', achat(1200)] }))), { O1: 'contrepartie apparue' });
-  for (const c of ['615000', '218400']) assert.deepEqual(revoir(pour([O1], cab({ K9: ['2031-05-04', achat(1200, c)] }))), { O1: 'contrepartie apparue' }, c); // inscrit ailleurs
+  for (const c of ['615000', '218400', '471000']) assert.deepEqual(revoir(pour([O1], cab({ K9: ['2031-05-04', achat(1200, c)] }))), { O1: 'contrepartie apparue' }, c); // inscrit ailleurs
   assert.deepEqual(revoir(pour([O1], cab({ K9: ['2031-05-04', achat(1201)] }))), {}); assert.deepEqual(revoir(pour([O1], cab({ K9: ['2031-05-04', [['401000', 1200, 0], [EXPLOITANT, 0, 1200]]] }))), {});
+  // un paiement ou une ligne de banque passés deux fois, puis l'un contre-passé en entier par le cabinet
+  for (const c of ['401000', '512900']) {
+    const deux = /** @type {Record<string, [string, Jambe[]]>} */ ({ autre: AUTRE, K1: ['2031-05-04', achat(1200, c)], K2: ['2031-05-04', achat(1200, c)] }), x = { j: journalDe({ autre: AUTRE, f1: ['2031-05-04', achat(1200, c)] }), k: fecDe(deux) }, D = P('D1', 'double', paire('K2'), x);
+    assert.deepEqual([pour([D], x).causes.length, compare(x, pour([D], x).causes).causes_refusees], [1, []]);
+    const contre = { j: x.j, k: fecDe({ ...deux, K3: ['2031-06-04', [[EXPLOITANT, 1200, 0], [c, 0, 1200]]] }) }; assert.deepEqual([pour([D], contre).causes, revoir(pour([D], contre))], [[], { D1: 'contrepartie apparue' }], c);
+    assert.deepEqual(revoir(pour([D], { k: x.k, j: journalDe({ autre: AUTRE, f1: ['2031-05-04', achat(1200, c)], f2: ['2031-05-04', achat(1200, c)] }) })), { D1: 'contrepartie apparue' }, c);
+  }
   // la banque ou le paiement d'un fournisseur en sens inverse n'est pas une contre-passation
   const paye = { j: journalDe({ autre: AUTRE, f1: ['2031-05-02', [['606300', 1200, 0], ['401000', 0, 1200]]], r1: ['2031-05-09', [['401000', 1200, 0], ['512100', 0, 1200]]], r2: ['2031-05-20', [['512100', 1200, 0], [EXPLOITANT, 0, 1200]]] }), k: fecDe({ autre: AUTRE }) };
   assert.deepEqual(revoir(pour([P('O1', 'oubli', [...jambes('f1'), ...jambes('r1')], paye)], paye)), {});
@@ -137,7 +144,7 @@ test('deux achats identiques dans l’appli, un seul chez le cabinet : un « oub
 });
 
 test('ligne que la comparaison retire (virement interne, 108 seul) : dite dans les refus, jamais comptée', () => {
-  const seul = /** @type {[string, Jambe[]]} */ (['2031-05-02', [[EXPLOITANT, 100, 0], ['512100', 0, 100]]]), e = { j: journalDe({ autre: AUTRE, v: seul, w: ['2031-05-03', [['512100', 100, 0], [EXPLOITANT, 0, 100]]] }), k: fecDe({ autre: AUTRE }) };
+  const seul = /** @type {[string, Jambe[]]} */ (['2031-05-02', [[EXPLOITANT, 100, 0], ['512100', 0, 100]]]), e = { j: journalDe({ autre: AUTRE, v: seul }), k: fecDe({ autre: AUTRE }) };
   const r = pour([P('V1', 'oubli', jambes('v'), e)], e); assert.equal(r.causes.length, 1); assert.deepEqual(compare(e, r.causes).causes_refusees, [{ id: 'V1', raison: 'ligne inconnue ou retirée' }]);
 });
 

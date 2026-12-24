@@ -9,7 +9,7 @@ import { appliquerCauses, demandeCauses, vueCauses } from '../compta/preuves/fec
 
 /** clés d'une année : propositions, puis validées */
 export const cles = (/** @type {number} */ an) => [`fec-causes-proposees:${an}`, `fec-causes-ecrites:${an}`];
-const MESSAGES = /** @type {Record<string, string>} */ ({ 400: 'Demande refusée, rien n’est enregistré.', 409: 'Les causes ont changé depuis l’affichage, rien n’est enregistré.', 423: 'La sauvegarde n’est pas à jour, rien n’est enregistré.', 500: 'Les causes rangées sont illisibles, rien n’est enregistré.', 503: 'La base ne répond pas, réessayez.', 'ligne-deja-citee': 'Une ligne est déjà expliquée par une autre cause, rien n’est enregistré.' });
+const MESSAGES = /** @type {Record<string, string>} */ ({ 400: 'Demande refusée, rien n’est enregistré.', 409: 'Les causes ont changé depuis l’affichage, rien n’est enregistré.', 423: 'La sauvegarde n’est pas à jour, rien n’est enregistré.', 500: 'Les causes rangées sont illisibles, rien n’est enregistré.', 503: 'La base ne répond pas, réessayez.', erreur: 'Erreur du programme, rien n’est enregistré.', 'ligne-deja-citee': 'Une ligne est déjà expliquée par une autre cause, rien n’est enregistré.' });
 
 /** @param {any} requete @param {any} res @param {any} d */
 async function enregistrer(requete, res, { send, an, ...o }) {
