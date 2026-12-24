@@ -1,0 +1,71 @@
+{
+  "lot": "A77q",
+  "code": "6f6520daf7d9ae5e0cfa1df4cfddb7ed2edb6e19",
+  "cas": [
+    {
+      "cas": "Location meublée en bénéfice l'année d'avant (données inventées) : bilan de clôture avec le résultat au 120.",
+      "conforme": true,
+      "resultat": "aNouveaux (api/_ecritures.js) sur une balance inventée en bénéfice, decision { reste: '108000' } : à-nouveaux avec le 120 au crédit, puis écriture d'affectation débit 120 / crédit 108 ; erreurs vides. Conforme au choix."
+    },
+    {
+      "cas": "Location meublée en perte l'année d'avant (données inventées) : résultat au 129.",
+      "conforme": true,
+      "resultat": "Même essai en perte : à-nouveaux avec le résultat au débit, affectation débit 108 / crédit du compte de résultat ; erreurs vides. Panne « dest = '119000' » (api/_ecritures.js) : test « A51m cas 1 » (perte) en échec, vert sans la panne."
+    },
+    {
+      "cas": "Résultat de l'année d'avant nul.",
+      "conforme": true,
+      "resultat": "Résultat nul : à-nouveaux sans compte 12, affectationEcriture = null, erreurs vides."
+    },
+    {
+      "cas": "Bilan d'ouverture du cabinet déjà affecté, ou affectation passée par le cabinet au 101 au lieu du 108.",
+      "conforme": true,
+      "resultat": "compta/preuves/fec-comptes.js compare les capitaux en groupe (constante CAPITAUX = '10-11-12') : 101 ou 108 côté cabinet sans effet sur l'écart ; aucun chiffre du cabinet recopié par ce lot (config seulement)."
+    },
+    {
+      "cas": "Compte de destination de l'affectation absent de la configuration.",
+      "conforme": false,
+      "resultat": "En partie seulement. Bénéfice, decision {} : affectationEcriture = null et erreur « compte de destination du reste du bénéfice absent de la décision (reste) … résultat laissé en 120000 » (conforme). Perte, decision {} (essai refait après la 1re relecture) : erreurs vides, affectation débit 119000 / crédit 129000 : la perte part au report à nouveau sans erreur, contraire au choix. Aujourd'hui sans effet en ligne : config/plan-comptable-lmnp.json porte le 108 ; manque écrit dans « non_couvert » de tests/regles-choix.json, à régler avec a11 (code non changé par ce lot, config seulement)."
+    },
+    {
+      "cas": "Report à nouveau (compte 11) présent dans un bilan d'ouverture d'entreprise individuelle.",
+      "conforme": true,
+      "resultat": "Hors du choix, écrit dans le texte du choix (« à prouver ») ; aucun 11 dans les à-nouveaux 2025 lus (classes 10, 12, 16, 21, 28, 40, liste de l'étape 77) ; apurement du 119 par affecter noté en réserve dans le rapport de l'expert."
+    },
+    {
+      "cas": "FEC de l'année d'avant absent ou illisible.",
+      "conforme": true,
+      "resultat": "api/_compta_journal_lmnp.js › aNouveaux lu : jeu FEC N-1 absent = code « fec-precedent-absent », faits incomplets ou illisibles = « fec-precedent-illisible », ouvertures null ; rien d'inventé. Pannes de tests/regles-choix.json sur « fec-precedent-absent » et « fec-precedent-illisible » : test A77d en échec avec chacune, vert sans."
+    },
+    {
+      "cas": "Journal de l'étape 77 (journal-lmnp.js) : aucune OD d'affectation aujourd'hui.",
+      "conforme": true,
+      "resultat": "git grep sur compta/preuves/journal-lmnp.js, compta/faits/journal.js et api/_compta_journal_lmnp.js : aucune écriture AFF ni affectation ; a11 reste ouvert, ce lot ne touche pas ce code."
+    },
+    {
+      "cas": "Bilan de clôture de N-1 qui porte encore un 120 ou un 129 d'une année plus ancienne, jamais affecté, en plus du résultat de N-1.",
+      "conforme": true,
+      "resultat": "aNouveauxDuFec sur un FEC inventé portant un 120 ancien et des classes 6 et 7 : deux lignes 120000 distinctes (l'ancien et celui de N-1) ; le lot ne change rien, réserve écrite dans le rapport (à prouver, lot a11)."
+    },
+    {
+      "cas": "FEC de N-1 sans écriture de détermination du résultat (classes 6 et 7 non soldées), face à un FEC qui la porte (120 ou 129 déjà présent).",
+      "conforme": true,
+      "resultat": "aNouveauxDuFec sur deux FEC inventés, l'un avec les classes 6 et 7, l'autre avec le 120 déjà soldé : même 120 au crédit pour le même montant inventé, mêmes autres lignes."
+    },
+    {
+      "cas": "Repli de api/_lmnp_pieces.js : FEC de N-1 absent, à-nouveaux lus dans le journal AN du FEC de l'année N tenu par le cabinet.",
+      "conforme": true,
+      "resultat": "Repli lu dans api/_lmnp_pieces.js (lignes 107 à 116) : non couvert par le choix ; réserve écrite dans le rapport de l'expert ; code non changé."
+    },
+    {
+      "cas": "Première année d'activité : aucun exercice précédent.",
+      "conforme": true,
+      "resultat": "Pas d'exercice précédent : même chemin que le cas 7 (« fec-precedent-absent ») ; réserve écrite dans le rapport ; code non changé."
+    },
+    {
+      "cas": "FEC de N-1 déséquilibré.",
+      "conforme": true,
+      "resultat": "aNouveauxDuFec sur un FEC inventé déséquilibré : rend les lignes sans erreur (pas de contrôle d'équilibre) ; le contrôle « equilibre » du journal (compta/faits/journal.js, test JRN-3) le signale ensuite ; rien changé."
+    }
+  ]
+}

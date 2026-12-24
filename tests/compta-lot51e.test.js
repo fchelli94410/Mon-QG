@@ -72,7 +72,10 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'un solde créditeur est rouvert au crédit',
       'un compte de charge ou de produit n\'est jamais rouvert',
       'un bénéfice est rouvert au 120, pas en report à nouveau',
-      'une perte est rouverte au 129, pas en report à nouveau'
+      'une perte est rouverte au 129, pas en report à nouveau',
+      'le résultat de N-1 est rouvert dans les à-nouveaux, au 120 ou au 129, et n\'y est pas affecté',
+      'FEC de N-1 absent : aucun à-nouveau, raison « fec-precedent-absent » dite',
+      'FEC de N-1 illisible ou incomplet : aucun à-nouveau, raison « fec-precedent-illisible » dite'
     ],
     sans_code: [],
     hors_regle: []
