@@ -1,0 +1,146 @@
+{
+ "lot": "journal-provisoire-1",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "agents a0974f268c77befd5 et a48f9a1194f2da226",
+ "verdict": "pro",
+ "graves": 0,
+ "regles_comptables": "aucune : la règle déjà notée « a-nouveaux-bilan-cloture » (PCG art. 112-2) ne change pas, le même calcul est rangé à part pour un exercice en cours",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 66c, morceau 2 : pour un exercice en cours, pas encore à juger, le robot « Journal de banque » d'une société sort un journal provisoire qui part de l'ouverture rangée en base (écriture d'à-nouveaux du 1er janvier, extournes, puis les lignes de banque dès qu'elles sont classées)",
+    "fait": true,
+    "preuve": "tests/journal-provisoire.test.js : à-nouveaux au centime, extourne, lignes de banque une fois classées, soldes jugés ; vraies ouvertures 2026 des deux sociétés hors du dépôt : 16 et 44 lignes, totaux égaux à la base"
+   },
+   {
+    "demande": "Ce journal est rangé à part (« journal-provisoire-<société> ») : aucun écran, aucune liasse, aucun FEC, aucun contrôle de nuit ne le lit (l'archive des pièces y relève seulement les documents cités)",
+    "fait": true,
+    "preuve": "tests/journal-provisoire.test.js : jeu « journal-provisoire-<société> » seul rangé, jamais « journal-<société> » ; recherche de tous les lecteurs par le relecteur : seule l'archive des pièces le parcourt, pour les documents cités"
+   },
+   {
+    "demande": "Un exercice à juger garde exactement son passage et son journal d'aujourd'hui",
+    "fait": true,
+    "preuve": "tests/journal-provisoire.test.js et tests d'avant (ordre des appels) ; ancien et nouveau programme comparés par le relecteur sur 2025 : réponse et clé du jeu identiques"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Exercice en cours, ouverture rangée, aucune ligne de banque classée (cas des deux sociétés aujourd'hui)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : à-nouveaux au centime après la table des reprises, extourne, tout « à prouver ». Vraies ouvertures 2026 des deux sociétés, essayées hors du dépôt et en mémoire : 16 lignes et 44 lignes à l'écriture d'ouverture, totaux égaux à la base, 1 extourne chacune, passage vert, aucun journal définitif."
+   },
+   {
+    "cas": "Même exercice, relevés complets en janvier : classement rangé, exercice toujours pas à juger",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : toutes les lignes écrites, soldes jugés ; solde faux ou ligne pas écrite = rouge, rangé quand même ; virements internes non soldés rouges pour Chelsy, dits pour FCI."
+   },
+   {
+    "cas": "Lignes classées, un compte suivi sans aucun relevé",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : un compte sans relevé : rouge."
+   },
+   {
+    "cas": "Exercice à juger (écrit dans la config, ou jour après sa limite)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : refusé « exercice-a-juger » ; appels présents ou absents ici ; leur ordre est tenu par les tests d'avant (chelsy-c2-2b2-rangement, compta-fec-forme, ouverture-entite), tous réussis."
+   },
+   {
+    "cas": "Exercice pas encore commencé",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : refusé « exercice-pas-commence »."
+   },
+   {
+    "cas": "Exercice avant la première année réglée pour l'ouverture, pas à juger",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : « avant-premiere-annee » : dit sauté, vert, rien de rangé."
+   },
+   {
+    "cas": "Janvier de l'année suivante : ouverture absente parce que l'exercice d'avant n'est pas encore à juger",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : ouverture absente et exercice d'avant pas à juger : dit, vert, rien d'écrit."
+   },
+   {
+    "cas": "Ouverture absente alors que l'exercice d'avant est à juger",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : ouverture absente alors qu'elle est attendue : rouge, rien d'écrit."
+   },
+   {
+    "cas": "Robot plus récent que l'appli en ligne (l'appli suit avec retard)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : réponse d'une ancienne appli (opération inconnue) : refus dit, rouge ; jamais « journalentite » appelé à la place."
+   },
+   {
+    "cas": "Le journal provisoire est le seul jeu de l'année",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : forme du FEC lancée sur la même base : ne trouve pas de journal ; seul « journal-<société> » est lu ailleurs (recherche dans le dépôt)."
+   },
+   {
+    "cas": "Même demande deux fois",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : deuxième fois : « déjà rangé », rien d'écrit."
+   },
+   {
+    "cas": "Ouverture recalculée depuis",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : ouverture changée : nouveau jeu avec la nouvelle empreinte."
+   },
+   {
+    "cas": "L'exercice devient à juger",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : provisoire rangé, puis jour après la limite : provisoire refusé, définitif calculé à neuf, provisoire laissé tel quel."
+   },
+   {
+    "cas": "Pièces de l'exercice (grand livre, factures, dépôt à terme, notaire) pas encore rangées",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : rien demandé par ce passage ; absentes : aucune écriture ; une fiche de pièce déjà en base (don) : écrite par la règle existante et comptée « tirée de papiers »."
+   },
+   {
+    "cas": "Facture de l'an dernier payée dans l'exercice, 408 d'ouverture sans fournisseur",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : 408 sans fournisseur : aucune charge écrite."
+   },
+   {
+    "cas": "Une écriture refusée par le calcul (déséquilibrée, compte illisible, hors exercice), même sans aucune ligne de banque classée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : écriture refusée : rouge même sans ligne classée ; à-nouveau refusé (retiré du vrai calcul) : « a-nouveaux-differents », rien de rangé."
+   },
+   {
+    "cas": "Écriture d'à-nouveaux différente de l'ouverture lue (ligne perdue ou en trop)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : ligne perdue, en trop, tiers ou montant changé : fonction de contrôle fausse à chaque fois ; ligne retirée du vrai calcul : « a-nouveaux-differents », rien de rangé."
+   },
+   {
+    "cas": "Jour simulé qui rend l'exercice « en cours » alors qu'il est à juger au vrai jour",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : au vrai jour l'exercice est à juger : provisoire refusé, rien d'écrit, rouge."
+   },
+   {
+    "cas": "Jour simulé après la limite (ou robot plus récent) qui rend l'exercice « à juger » alors qu'il ne l'est pas au vrai jour",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : « journalentite » refusé « exercice-pas-a-juger » au vrai jour, aucun jeu ; 2025 inchangé."
+   },
+   {
+    "cas": "Journal public du robot",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : aucun montant, nom ni libellé dans les messages."
+   },
+   {
+    "cas": "Location meublée ou société sans journal réglé",
+    "fait": true,
+    "preuve": "docs/essais/LOT-journal-provisoire-1.json : tests/journal-provisoire.test.js, données inventées : refusée avec un code."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/journal-provisoire.test.js : ouverture retouchée ou illisible = code dit, rien de rangé, rouge ; réponse de l'appli vide, illisible ou sans les nombres attendus = rouge",
+   "service_sature": "tests/journal-provisoire.test.js : lecture qui échoue = rien de rangé, rouge ; relance reconnue par le contenu (« déjà rangé »)",
+   "donnee_absente": "tests/journal-provisoire.test.js : classement absent = lignes de banque non écrites, dit ; ouverture absente = vert si l'exercice d'avant n'est pas à juger, rouge sinon"
+  },
+  "tests": "Suite complète le 24/12/2026 sur le lot réuni avec la recette, en quatre parts parallèles : 9554 réussis, 253 sautés (essais d'écran et données absentes de ce poste, joués par la recette), 9 échecs venus du lot FCI-71g et d'une fiche pas encore réunie, réparés dans la recette puis rejoués ici : 0 échec ; eslint, tsc et les sept suites .mjs : 0 échec",
+  "retour_arriere": "git revert du lot : le robot dit de nouveau « pas encore finie » et s'arrête ; les jeux provisoires restent en base, lus par personne d'autre que l'archive des pièces",
+  "controle_en_ligne": "Un passage du robot « Journal de banque » 2026 pour chaque société : l'écriture d'à-nouveaux rangée est égale ligne par ligne à la clé d'ouverture après la table des reprises, et aucun jeu « journal-<société> » 2026 n'existe ; jeux 2025 inchangés"
+ },
+ "base": "4a2aee11863f1c0ef0de5f1629a26b0ef583217a",
+ "relu": "e6f52f6a73b2310d06131b99000c31dc169ce2a7",
+ "rapport": "docs/lots/LOT-journal-provisoire-1-relecture.md",
+ "rapport_sha256": "af6aff668b9d8c638f1190a8e2d62e374d44f15ab971a7b130ed5940d6dc2b8a"
+}
