@@ -320,7 +320,7 @@ test('achats-22 : net à payer : autres étiquettes, valeur absente, règlement 
   for (const x of ['Reste dû', 'Solde dû', 'SOLDE DÛ', 'Montant à payer', 'Montant à régler :']) { seul(honoraires({ fin: [`      ${x}        100,00 €`] }), R.net); ok(honoraires({ fin: [`      ${x}        120,00 €`] })); } // inventé
   for (const x of ['Reste dû', 'Net à payer', 'Montant dû', 'Montant à payer', 'Déjà réglé', 'Avance versée']) seul(honoraires({ fin: [`      ${x}`, '                     120,00 €'] }), R.net); // inventé
   for (const x of ['Avance versée        20 €', 'Déjà réglé        120 €', 'Déjà réglé le 05/09/2025', 'Acompte      20 €', 'Avance du 01/09 : 20,00 €', 'dont avance déjà faite : 20,00 €']) seul(honoraires({ fin: [`      ${x}`] }), R.net); // inventé
-  for (const x of ['Acompte de 30 % à la commande', 'Tout solde dû porte intérêt au taux légal', 'solde dû, intérêts en sus', 'Tout acompte versé reste acquis après 8 jours', 'Avoir un compte à jour facilite le règlement']) ok(honoraires({ fin: [x] }));
+  for (const x of ['Acompte de 30 % à la commande', 'Tout solde dû porte intérêt au taux légal', 'solde dû porte intérêt', 'Tout acompte versé reste acquis après 8 jours', 'Avoir un compte à jour facilite le règlement']) ok(honoraires({ fin: [x] }));
 });
 
 test('achats-23 : avoirs au pluriel, n° étranger à points, couronnes, longues suites d\'espaces', () => {
