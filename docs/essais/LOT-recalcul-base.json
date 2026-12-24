@@ -1,6 +1,6 @@
 {
  "lot": "recalcul-base",
- "code": "db2394e7d463795e9c4d3e80be8a9ce783880d6a",
+ "code": "9947f3709990a9e5de8d3e268e0a764b21b90845",
  "cas": [
   {
    "cas": "Mêmes règles, mêmes lignes que le dernier passage complet",
@@ -35,7 +35,7 @@
   {
    "cas": "Taxe de séjour : la liste des relevés des plateformes vient d'habitude de OneDrive",
    "conforme": true,
-   "resultat": "tests/recalcul-base.test.js : aucun appel à OneDrive, pièces reprises, marque posée ; sans jeu, liste ou lecteur changés = refus"
+   "resultat": "tests/recalcul-base.test.js : aucun appel à OneDrive, pièces et faits repris de la base, même jeu que le passage complet à la marque près ; sans jeu, liste ou lecteur changés = refus"
   },
   {
    "cas": "Ouverture de l'année suivante : elle demande la plaquette et l'accusé confirmés dans le passage",
@@ -65,7 +65,7 @@
   {
    "cas": "Le secours tourne avec d'autres règles que le robot (code en retard)",
    "conforme": true,
-   "resultat": "tests/recalcul-base.test.js : empreintes différentes : refus"
+   "resultat": "tests/recalcul-base.test.js : empreintes différentes : refus ; l'empreinte contient tout ce que les trois opérations importent"
   },
   {
    "cas": "Le code du secours est différent, avec les mêmes règles",
