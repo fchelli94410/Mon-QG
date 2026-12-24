@@ -9,7 +9,7 @@ import { comparer } from '../faits/journal-entite.js';
 import { causesCalculees } from './fec-causes.js';
 import { dateOk, lireLigneFec } from './ligne-fec.js';
 
-export const VERSION_FEC_COMPTES = 'fec-comptes-3';
+export const VERSION_FEC_COMPTES = 'fec-comptes-5';
 export const CAUSES_FEC = ['oubli', 'double', 'mauvaise-annee', 'charge-ou-immobilisation', 'charge-et-immobilisation', 'brut-ou-net', 'cle', 'classement', 'pret', 'arrondi', 'regroupement', 'amortissement', 'a-prouver'];
 const CAPITAUX = '10-11-12', MOTIF_MIN = 15, EURO = 100, CALCUL = 'calcul|';
 /** motif écrit par une personne : trois mots au moins, jamais « divers » @param {any} m */
@@ -181,7 +181,7 @@ function calculer(/** @type {any} */ e, /** @type {any[]} */ recues, /** @type {
   let avant = etat(recues);
   const prets = Array.isArray(e.journal.prets) ? e.journal.prets.map((/** @type {any} */ p) => (p && p.compte ? { ...p, compte: convertir(p.compte) } : p)) : null;
   const manquantes = e.dotationsEcartees ? e.dotationsEcartees.map((/** @type {any} */ d) => (d && d.compte28 ? { ...d, compte28: convertir(d.compte28) } : d)) : null;
-  const calcul = causesCalculees({ an: e.an, exploitant: String(e.cfg.exploitant), lignes, seules: avant.seules, prets, dotationsEcartees: manquantes });
+  const calcul = causesCalculees({ an: e.an, exploitant: String(e.cfg.exploitant), lignes, seules: avant.seules, prets, dotationsEcartees: manquantes, delai });
   const nommees = new Set(recues.flatMap((/** @type {any} */ k) => [k && k.lignes, k && k.jumelles].flatMap((l) => (Array.isArray(l) ? l : [])))), non = [...calcul.non_calculees], retenues = [];
   for (const k of calcul.causes.sort((a, b) => parTexte(a.id, b.id))) {
     const { compte, ...cause } = k, apres = etat([...recues, ...retenues, cause]), siennes = new Set(k.lignes);
@@ -190,7 +190,7 @@ function calculer(/** @type {any} */ e, /** @type {any[]} */ recues, /** @type {
     if (raison) non.push({ famille: k.type, compte, raison }); else { retenues.push(cause); avant = apres; }
   }
   // compte de ces familles qui garde des lignes seules sans raison déjà dite
-  for (const c of [...new Set(lignes.filter((l) => /^(28|681|16)/.test(l.compte) && avant.seules.has(l.cle)).map((l) => l.compte))]) if (!non.some((y) => y.compte === c)) non.push({ famille: 'reste', compte: c, raison: 'lignes restées seules après les causes calculées' });
+  for (const c of [...new Set(lignes.filter((l) => /^(28|681|16|706)/.test(l.compte) && avant.seules.has(l.cle)).map((l) => l.compte))]) if (!non.some((y) => y.compte === c)) non.push({ famille: 'reste', compte: c, raison: 'lignes restées seules après les causes calculées' });
   return { retenues, non: non.sort((a, b) => parTexte(a.compte, b.compte) || parTexte(a.raison, b.raison)) };
 }
 

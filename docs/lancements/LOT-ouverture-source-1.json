@@ -1,0 +1,163 @@
+{
+ "lot": "ouverture-source-1",
+ "demande": [
+  "Action 77, a3 (coordinateur, 24/12/2026, 5 h 55 UTC) : la source de l'ouverture de chaque compte de banque, au 1er janvier, page et ligne du relevé.",
+  "Module à part (accord du coordinateur, 5 h 57 UTC), sans relire les relevés ni changer leur version ; branché plus tard dans l'écriture d'ouverture."
+ ],
+ "existant": "Base recette du 24/12/2026 (adf848f4). compta/preuves/journal-lmnp.js › passage écrit l'ouverture d'un compte avec la pièce « passage-ouverture|<compte> » : ni document, ni page, ni ligne. Le montant vient du jeu « releves » (solde_ouverture), calculé par compta/preuves/comptes.js › soldeFinAnnee : ancien solde imprimé du premier relevé qui contient le 1er janvier + opérations de ce relevé datées avant. Ce solde imprimé est un fait « releve » (étiquette « ancien ») avec sa place en caractères dans le texte gardé par empreinte, sans page ; chaque opération a sa page et son rang (table compta_lignes). Le jeu garde aussi, par compte, les relevés avec leurs dates et leurs soldes. Rien ne réunit ces trois informations.",
+ "preuve_de_fin": "tests/ouverture-source.test.js, données inventées, écrit avant le code, relevés rangés par les vraies fonctions. Suite complète à 0 échec. Vraies données, lecture seule hors dépôt : cinq comptes de 2025, cinq origines trouvées, chacune refait au centime le solde d'ouverture du jeu ; pages et rangs égaux à ceux lus à la main dans action-77-a3-ouverture-banque.md.",
+ "cas_reels": [
+  {
+   "cas": "Relevé à cheval sur le 1er janvier (trois comptes réels) : solde imprimé en décembre, puis des opérations de décembre et de janvier.",
+   "attendu": "Origine « bonne » si tout est vrai : relevé équilibré dans le jeu ; aucun « à prouver » du jeu sur ce relevé, ni sur la continuité, les doublons ou le début d'année du compte ; fait « ancien » = solde du jeu ; rangs lus exactement de 1 au nombre d'opérations du jeu ; ancien + toutes les opérations = nouveau solde ; ancien + opérations d'avant le 1er janvier = ouverture du jeu. Une seule condition fausse : « inconnue », raison dite.",
+   "piege": false
+  },
+  {
+   "cas": "Relevé qui commence le 1er janvier (un compte réel) : le solde d'ouverture est imprimé tel quel.",
+   "attendu": "Origine sans opération : « imprimé tel quel ».",
+   "piege": true
+  },
+  {
+   "cas": "Relevé dont toutes les opérations sont d'avant le 1er janvier (un compte réel, relevé qui finit le 2 janvier).",
+   "attendu": "Toutes les opérations citées ; le nouveau solde imprimé égale aussi l'ouverture, mais la source reste le calcul du jeu.",
+   "piege": true
+  },
+  {
+   "cas": "Opération datée du 31/12 ; opération datée du 1er janvier.",
+   "attendu": "La première est citée, pas la seconde.",
+   "piege": true
+  },
+  {
+   "cas": "Opérations de décembre et de janvier mêlées dans l'ordre du relevé.",
+   "attendu": "Liste exacte des rangs, regroupés en suites (« 1 à 4, 6 ») ; jamais un intervalle qui prend une opération de janvier.",
+   "piege": true
+  },
+  {
+   "cas": "Deux relevés contiennent le 1er janvier.",
+   "attendu": "Parmi les relevés complets (soldes, totaux, dates), le même que soldeFinAnnee : le premier par date d'arrêté ; deux avec la même date d'arrêté = « inconnue ».",
+   "piege": true
+  },
+  {
+   "cas": "Solde de départ négatif, ouverture négative ; ouverture nulle.",
+   "attendu": "Même origine ; ouverture nulle = origine rendue aussi, l'écriture n'existe pas.",
+   "piege": true
+  },
+  {
+   "cas": "Solde imprimé absent des faits, en double, d'une autre version ou d'un autre texte que le jeu.",
+   "attendu": "« inconnue », raison dite ; jamais une page ou une place par défaut.",
+   "piege": true
+  },
+  {
+   "cas": "Une opération manque dans la table, ou est en double (deux versions du lecteur), ou le nombre diffère de celui du jeu.",
+   "attendu": "« inconnue » : la somme ne serait plus prouvée.",
+   "piege": true
+  },
+  {
+   "cas": "Solde imprimé + opérations ≠ ouverture du jeu.",
+   "attendu": "« inconnue », jamais un écart caché.",
+   "piege": true
+  },
+  {
+   "cas": "Opération sans page (anciennes lignes chargées avant l'ajout de la colonne).",
+   "attendu": "Le rang est cité, la page manque et c'est dit : « page non lue » ; l'origine reste bonne si la somme est juste, avec complete = false.",
+   "piege": true
+  },
+  {
+   "cas": "Page du solde imprimé : seule sa place dans le texte est rangée.",
+   "attendu": "page_solde: null et complete: false toujours, avec la phrase « place dans le texte lu, page non rangée » ; jamais une page déduite de la première opération.",
+   "piege": true
+  },
+  {
+   "cas": "Compte ouvert en cours d'année, compte sans solde d'ouverture dans le jeu, année suivante jamais lue.",
+   "attendu": "« sans-ouverture » si la configuration du jeu dit le compte ouvert après le 1er janvier ; compte fermé dans l'année ou jeu sans ouverture : « inconnue », car le jeu ne la calcule pas encore.",
+   "piege": true
+  },
+  {
+   "cas": "Montant, libellé d'opération ou numéro de compte dans la réponse.",
+   "attendu": "Jamais : empreinte, place, pages, rangs et raisons seulement.",
+   "piege": true
+  },
+  {
+   "cas": "Texte court pour la pièce de l'écriture.",
+   "attendu": "« BRED, relevé arrêté le jj/mm/aaaa, solde imprimé + opérations 1 à 6 (opérations p. 1 à 3) » ; aucune page si une seule manque ; « lu par image » le cas échéant. L'empreinte entière est dans la réponse. Le champ « source » de l'écriture, qui sert de clé, n'est pas touché.",
+   "piege": true
+  },
+  {
+   "cas": "Relevé dont le jeu dit « faits ≠ journal », « lignes incomplètes » ou « soldes incohérents », alors que l'ouverture est quand même calculée.",
+   "attendu": "« inconnue » si le compte a un « à prouver » sans relevé (relevé non envoyé, chaîne, début d'année…), ou sur le relevé choisi, ou sur un relevé aux dates inconnues ou qui contient le 1er janvier : refaire la même somme avec des données douteuses ne prouve rien. Les « à prouver » d'un relevé plus tardif ne comptent pas.",
+   "piege": true
+  },
+  {
+   "cas": "LCL imprime ses totaux avec l'ancien solde.",
+   "attendu": "Sans effet : le contrôle additionne les opérations signées, jamais les totaux imprimés.",
+   "piege": true
+  },
+  {
+   "cas": "Deux comptes d'une même banque, ou banque absente.",
+   "attendu": "Même clé que relevesDuJournal (la banque) : deux comptes = « inconnue » pour les deux.",
+   "piege": true
+  },
+  {
+   "cas": "Jeu calculé par une autre version du lecteur ou des règles.",
+   "attendu": "« inconnue » si la version du lecteur, celle des règles ou la configuration des comptes gardée dans le jeu diffère de celle d'aujourd'hui ; la réponse porte la clé du jeu lu.",
+   "piege": true
+  },
+  {
+   "cas": "Relevé lu par reconnaissance d'image.",
+   "attendu": "Lu sur la fiche du document : la pièce dit « lu par image » ; fiche absente ou d'un autre texte = « inconnue ».",
+   "piege": true
+  },
+  {
+   "cas": "Date d'une opération mal lue autour du 31/12 : la somme ne le voit pas.",
+   "attendu": "Comparée à la clôture du jeu de l'exercice précédent s'il existe : différente = « inconnue ». Même égale, la réponse dit toujours « dates des opérations non vérifiées autrement ».",
+   "piege": true
+  },
+  {
+   "cas": "Compte dit ouvert après le 1er janvier alors qu'un relevé contient ce jour.",
+   "attendu": "« inconnue » : la configuration et le relevé se contredisent.",
+   "piege": true
+  },
+  {
+   "cas": "Raisons rendues.",
+   "attendu": "Phrases propres au module, jamais celles du jeu ni un nom de fichier.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Jeu, fait ou ligne d'une autre forme : « inconnue » avec une raison, jamais une exception du calcul.",
+  "service_sature": "Lecture propre au module, avec la page, par tranches de 1 000 ; ratée ou coupée : l'erreur remonte à l'appelant ; rien n'est écrit.",
+  "donnee_absente": "Jeu, relevé, solde imprimé ou opérations absents : « inconnue » avec la raison."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent af2bfab0b0aaff2e5 (Sonnet, neuf) ; avant lui, agent a1c3f1f8df9f7aab9",
+  "verdict": "pro",
+  "avis": "Premier avis « non » (un grave : une source douteuse pouvait être dite bonne quand le jeu porte des « à prouver »), repris dans les cas. Deuxième avis, agent neuf : « pro », aucun grave ; quatre points moyens et quatre faibles, tous repris dans les cas ci-dessus avant tout code."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lecture en base du 24/12 : cinq chaînes de soldes justes, début d'année couvert, fait « ancien » présent pour les cinq comptes, colonne « page » dans compta_lignes."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Fichiers neufs : compta/preuves/ouverture-source.js, api/_compta_ouverture_source.js, tests/ouverture-source.test.js."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Tout est déjà rangé : aucune lecture de document."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Pas branché : aucun chiffre ni écran ne change. Risque = citer la mauvaise ligne : la somme au centime le bloque."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; rien n'est rangé ni branché."
+  }
+ },
+ "hors_lot": [
+  "Branchement dans journal-lmnp.js (pièce de l'écriture) quand le fichier sera libre.",
+  "Page et ligne du solde imprimé : demande une nouvelle lecture du texte ; ce point sera noté « pas fait » dans la fiche de fin, à grouper avec le prochain changement du lecteur.",
+  "Clôture au 31/12 (d4) : même calcul, autre lot."
+ ]
+}

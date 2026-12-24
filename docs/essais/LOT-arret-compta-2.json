@@ -1,0 +1,141 @@
+{
+ "lot": "arret-compta-2",
+ "code": "6ef9a21d812a865873fad4ead111d1d40f10ea98",
+ "cas": [
+  {
+   "cas": "Classement 2025 depuis la base, LMNP : 4 appels, 3,7 Mo (passage du 24/12)",
+   "conforme": true,
+   "resultat": "vrai robot, 4 appels de 0,925 Mo : code 0, pièce jointe « transfert-compta-3700000-main-1 » ; vrai programme classement-base.mjs arrêté à son premier appel quand la place est prise"
+  },
+  {
+   "cas": "Classement complet : mémoire de 13,4 Mo dans la base, trois lectures en même temps",
+   "conforme": true,
+   "resultat": "trois et quatre demandes en même temps près du plafond : elles attendent, total entre 20 et 25 Mo, puis arrêt, code 1 ; vrai programme classement.mjs arrêté place prise ; taille réelle d’un passage complet pas encore connue, à lire au premier"
+  },
+  {
+   "cas": "Journal CHELSY 2025 depuis la base : 5 appels, 0,5 Mo, puis trois programmes à la suite dans un passage complet",
+   "conforme": true,
+   "resultat": "trois programmes à la suite, 2 appels de 2 Mo chacun : un seul compte, 12 Mo, une pièce jointe"
+  },
+  {
+   "cas": "Comptes intermédiaires 2025 : 59 fichiers pris sur OneDrive, seulement les liens par l’appli",
+   "conforme": true,
+   "resultat": "seuls les octets de l’hôte de l’appli sont comptés (essai du lot mesure-compta-1, toujours vert) ; vrai programme intermediaires.mjs arrêté place prise"
+  },
+  {
+   "cas": "Archive 2025 : 536 empreintes, quatre demandes en même temps",
+   "conforme": true,
+   "resultat": "60 demandes par quatre, 6 Mo déjà pris : toutes passent, trois à la fois au plus ; 10 Mo accordés dont 1 pris : 20 demandes, une à la fois ; aucun faux arrêt"
+  },
+  {
+   "cas": "Journal de nuit du 24/12 : l’appli répond 402 à chaque appel",
+   "conforme": true,
+   "resultat": "40 réponses 402 : code 0, les 40 appels partent, moins de 0,1 Mo compté"
+  },
+  {
+   "cas": "un robot qui boucle ou une base qui grossit : la 6e réponse de 4 Mo ferait dépasser 25",
+   "conforme": true,
+   "resultat": "boucle d’appels de 4 Mo : six appels, 24 Mo, le septième ne part pas, code 1, phrase fixe ; même preuve avec la vraie fonction de l’appli et une base de 1,5 Mo par lecture"
+  },
+  {
+   "cas": "quatre appels en même temps près du plafond",
+   "conforme": true,
+   "resultat": "60 demandes par quatre de 3 Mo : jamais plus de 25 Mo, arrêt quand plus aucune n’est en vol"
+  },
+  {
+   "cas": "le robot rattrape les erreurs d’appel (.catch) et relance trois fois",
+   "conforme": true,
+   "resultat": "boucle avec .catch, puis 504 et coupures relancées trois fois : le programme sort, « FINI » jamais écrit, cinq appels au plus"
+  },
+  {
+   "cas": "Journal : le premier programme s’arrête au plafond, l’étape « avis » est en always()",
+   "conforme": true,
+   "resultat": "second programme lancé après l’arrêt : code 1, zéro appel de plus vu par l’appli"
+  },
+  {
+   "cas": "beaucoup de passages à la main le même jour (35 Journal le 23/12)",
+   "conforme": true,
+   "resultat": "58 Mo pris le jour : départ refusé, rouge, zéro appel ; 60 Mo pris la veille : 25 accordés le lendemain UTC"
+  },
+  {
+   "cas": "Journal, Comptes intermédiaires et Classement en même temps (5 h 40, 6 h 10, 6 h 40, retards de GitHub)",
+   "conforme": true,
+   "resultat": "décision au départ : 25, puis 25, puis 10 ; vrai départ avec deux autres passages en cours : 10 Mo accordés"
+  },
+  {
+   "cas": "deux passages démarrent à la même seconde et se voient l’un l’autre",
+   "conforme": true,
+   "resultat": "un autre passage en cours vu de chaque côté : 25 et 25"
+  },
+  {
+   "cas": "passage relancé (essai 2) après un arrêt",
+   "conforme": true,
+   "resultat": "essai 2 : nom terminé par -2, donc une autre pièce jointe ; son propre numéro n’est pas compté « en cours »"
+  },
+  {
+   "cas": "réponse 504, coupée ou sans en-tête",
+   "conforme": true,
+   "resultat": "504, réponse sans en-tête, réponse coupée : cinq appels puis arrêt, « dont 5 réponse(s) sans mesure »"
+  },
+  {
+   "cas": "adresse introuvable ou connexion refusée : rien n’est parti",
+   "conforme": true,
+   "resultat": "port fermé : 12 demandes, code 0, rien compté"
+  },
+  {
+   "cas": "programme tué au milieu de deux appels (annulation, limite de temps)",
+   "conforme": true,
+   "resultat": "programme tué net avec deux écritures en vol : fin = 10 Mo ; le programme suivant part de 10 et ne les attend pas"
+  },
+  {
+   "cas": "étape de début plantée ou refusée",
+   "conforme": true,
+   "resultat": "sans fichier d’accord : code 1, zéro appel, fin sans pièce jointe"
+  },
+  {
+   "cas": "fichier d’accord vide, coupé ou avec un nombre négatif",
+   "conforme": true,
+   "resultat": "six fichiers abîmés (vide, coupé, incomplet, négatif) : zéro appel, code 1, fin rouge et 25 Mo comptés"
+  },
+  {
+   "cas": "pièce jointe d’une copie du dépôt, d’une autre branche, ou de la sauvegarde",
+   "conforme": true,
+   "resultat": "noms d’une copie, d’une autre branche, de la sauvegarde, mal formés : ignorés ; la sauvegarde ignore ceux de la compta"
+  },
+  {
+   "cas": "arrêt au milieu du Classement complet ou du Journal",
+   "conforme": true,
+   "resultat": "à l’arrêt, enregistrer() appelé une fois et « memoire=oui » écrit ; enregistrement en panne : l’arrêt passe quand même"
+  },
+  {
+   "cas": "35 lancements à la main avant 5 h 40 UTC",
+   "conforme": true,
+   "resultat": "35 lancements avant la nuit : 35 Mo au plus, puis 25 accordés à la nuit ; place rendue après trois passages de nuit, ou à midi UTC"
+  },
+  {
+   "cas": "demande de fichier qui attend sa place et dépasse son délai",
+   "conforme": true,
+   "resultat": "demande annulée pendant l’attente : pas partie, aucun appel en vol dans le compte"
+  },
+  {
+   "cas": "un seul appel de 30 Mo",
+   "conforme": true,
+   "resultat": "un appel de 30 Mo : compté 30, un seul appel vu, fin rouge « a pris plus que sa place »"
+  },
+  {
+   "cas": "robot lancé sur un PC ou dans un essai, sans GARDE_COMPTA",
+   "conforme": true,
+   "resultat": "GARDE_COMPTA absent : 40 appels de 4 Mo, code 0, comme avant"
+  },
+  {
+   "cas": "config/transfert.json sans la partie compta, ou plafond en texte",
+   "conforme": true,
+   "resultat": "partie absente, plafond en texte, plafonds dans le désordre : erreur, donc refus avant tout appel"
+  },
+  {
+   "cas": "fichiers servis par l’appli (VOIE_FICHIERS=appli)",
+   "conforme": true,
+   "resultat": "réponses de 3 Mo de corps, base à 0 : sept appels, 21 Mo, puis arrêt au même plafond"
+  }
+ ]
+}

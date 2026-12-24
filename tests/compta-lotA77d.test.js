@@ -648,3 +648,17 @@ test('ouverture-lmnp-1 cas 4 : 408 de la clé, FEC de N-1 égal à la clé = ext
   assert.deepEqual(j2.journal.listes.extournes_ouverture.causes.map((x) => [x.compte, x.cause]), [['408100', 'fec-precedent-absent']]);
   assert.deepEqual(ouvertureDe(j2)[0].lignes.map((l) => l.compte).sort(), ['101000', '129000', '213000', '408100']);
 });
+
+// Lot ouverture-lmnp-2 (24/12/2026) : la ligne de résultat marquée dans la clé est le résultat de N-1 de l'affectation (lot A77t).
+test('ouverture-lmnp-2 : 129 marqué dans la clé = affectation du 1er janvier (débit 108, crédit 129), à prouver ; marque sur un autre compte ou deux 12 = rien', async () => {
+  const M = (l) => ({ ...l, resultat_exercice: true });
+  const b = await avecCle(cleOuv([LO('213000', 9000, 0), M(LO('129000', 400, 0)), LO('101000', 0, 9400)])), r = await lancer(b, DEPUIS), [j] = await lu(b);
+  assert.equal(r.ok, true);
+  const aff = j.journal.ecritures.filter((e) => String(e.source).startsWith('affectation|'));
+  assert.equal(aff.length, 1); assert.deepEqual(aff[0].lignes.map((l) => [l.compte, l.debit, l.credit, l.statut]).sort(), [['108000', 400, 0, 'a-prouver'], ['129000', 0, 400, 'a-prouver']]);
+  assert.ok(!codes(j).includes('affectation-a-prouver'));
+  for (const [nom, ls] of [['marque sur un 213', [M(LO('213000', 9000, 0)), LO('129000', 400, 0), LO('101000', 0, 9400)]], ['deux 12', [LO('213000', 9000, 0), M(LO('129000', 400, 0)), LO('129000', 100, 0), LO('101000', 0, 9500)]]]) {
+    const b2 = await avecCle(cleOuv(ls)), [j2] = (await lancer(b2, DEPUIS), await lu(b2));
+    assert.ok(!j2.journal.ecritures.some((e) => String(e.source).startsWith('affectation|')), nom); assert.ok(codes(j2).includes('affectation-a-prouver'), nom);
+  }
+});

@@ -1,0 +1,148 @@
+{
+ "lot": "dette-carte-2",
+ "objet": "Prouver chaque année que la dette de carte au 31/12 est nulle, ou nommer les achats",
+ "auteur": "fil Mettre la référence compta dans le dépôt",
+ "relecteur": "agents a84af850ea3de08d5 (pro, moyens corrigés) et a4b6ca533f003b28f (pro), indépendants, lecture seule",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "regles_comptables": "aucune : le lot applique la date d'achat du relevé déjà choisie (lmnp-journal-passage) et n'écrit aucune écriture ni aucun chiffre",
+ "base": "e6e212b5b8bc14db30660787549ecae26a678ff4",
+ "relu": "37391b48e16ed10cabfbb538e22433c080c5e9b6",
+ "rapport": "docs/lots/LOT-dette-carte-2-relecture.md",
+ "rapport_sha256": "f95b952fb41a3c429fada4d0646d2ccbff62094006cbabc14830603c5cce7d1d",
+ "fin": {
+  "points": [
+   {
+    "demande": "Action 77, a5 (coordinateur, 24/12/2026, 5 h 55 UTC) : la dette de la carte à débit différé au 31/12, avec sa source.",
+    "fait": true,
+    "preuve": "compta/preuves/dette-carte.js et sa lecture en base : état, relevé, date du prélèvement, pages, nombre d'opérations ; pas branché (hors lot)"
+   },
+   {
+    "demande": "Constat du même jour, lu en base : le premier prélèvement de l'exercice suivant ne contient aucun achat daté de l'exercice clos. Le lot prouve donc chaque année si cette dette est nulle, au lieu d'écrire une dette ; un achat daté de l'exercice clos bloque et est nommé.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js, 22 essais ; vrais relevés 2025 et 2026 : dette nulle ; un achat de l'exercice clos donne « a-ecrire » et il est nommé. Le blocage du journal vient avec le branchement"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Premier prélèvement de l'exercice suivant, somme égale au détail, toutes les opérations datées de janvier (vrai cas, montants inventés).",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « dette de carte nulle » ; vrais relevés 2025 et 2026, lecture seule hors dépôt : nulle, un compte de carte, trois opérations dans le prélèvement de janvier, aucune de 2025"
+   },
+   {
+    "cas": "Un achat du 31/12 dans ce prélèvement ; un autre du 1er janvier.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « un achat du 31/12 » : nommé, pas celui du 1er janvier"
+   },
+   {
+    "cas": "Un remboursement daté de décembre dans ce prélèvement (total en faveur du titulaire).",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « avoir de décembre »"
+   },
+   {
+    "cas": "Achat de décembre et avoir de décembre du même montant : net zéro.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « avoir de décembre », deux opérations nommées"
+   },
+   {
+    "cas": "Achat de décembre présenté en retard, sur le deuxième prélèvement de l'exercice suivant.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « achat présenté en février »"
+   },
+   {
+    "cas": "Jour imprimé sans année : « 28.12 » sur un prélèvement de janvier, « 02.01 » sur un prélèvement de janvier.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « un achat du 31/12 », « jour imprimé impossible » et « dette nulle » : 31.12, 01.01 et 05.01"
+   },
+   {
+    "cas": "Le prélèvement du 31/12 même.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « prélèvement du 31/12 même »"
+   },
+   {
+    "cas": "Pas de relevé de l'exercice suivant pour le compte de la carte ; ou relevés rangés sans aucun prélèvement de carte.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « exercice suivant sans jeu, sans compte ou sans carte »"
+   },
+   {
+    "cas": "Un relevé manque entre le 1er janvier et le premier prélèvement : soldes ou périodes qui ne s'enchaînent pas, début d'année non couvert.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « relevé manquant ou à prouver » : trou, début d'année non couvert"
+   },
+   {
+    "cas": "Somme du détail différente du prélèvement, prélèvement illisible, ou relevé noté « à prouver » par le rangement.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « jeu et faits qui se contredisent » et « relevé manquant ou à prouver »"
+   },
+   {
+    "cas": "Le nombre de faits lus n'est pas celui du jeu (fait absent, d'une autre version, d'un autre texte), ou jour illisible (« 31.02 »).",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « jeu et faits qui se contredisent » (dix cas) et « jour imprimé impossible »"
+   },
+   {
+    "cas": "Deux comptes avec une carte, ou deux cartes sur le même relevé : une nulle, l'autre non.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « deux cartes ou deux comptes »"
+   },
+   {
+    "cas": "Carte présente dans l'exercice clos et plus dans le suivant.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « exercice suivant sans carte » : inconnue"
+   },
+   {
+    "cas": "Aucune carte à débit différé dans les deux exercices.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « aucune carte » ; vrais relevés : quatre comptes sans carte"
+   },
+   {
+    "cas": "Exercice 2024, 2026 ou plus tard ; année en cours sans relevé suivant.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « autre année et exercice pas fini »"
+   },
+   {
+    "cas": "Numéro de carte, montant ou nom de commerçant dans la réponse.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « dette de carte nulle » : ni montant, ni commerce, ni numéro"
+   },
+   {
+    "cas": "Le jeu de l'exercice suivant porte un « à prouver » sur le compte de la carte (ligne sans détail lu, relevé du dossier non envoyé, lignes du journal absentes, somme fausse).",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « relevé manquant ou à prouver », texte réel du jeu ; les deux raisons normales en cours d'année ne bloquent pas (tous les cas nuls)"
+   },
+   {
+    "cas": "Aucun prélèvement de carte en janvier alors que l'exercice clos en a (vrais relevés : aucun achat entre février et juin 2026, premier prélèvement de 2025 en avril).",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « janvier sans prélèvement »"
+   },
+   {
+    "cas": "Relevés rangés jusqu'à fin janvier seulement : un achat de décembre peut encore être présenté en février.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « relevés lus jusqu'à fin janvier » : nulle, couverture fausse"
+   },
+   {
+    "cas": "Moins de blocs de carte en janvier que dans le dernier mois à carte de l'exercice clos.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « deux cartes en décembre, une seule en janvier »"
+   },
+   {
+    "cas": "« sans-carte » quand un des deux jeux manque ou porte un « à prouver » de carte.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « relevé manquant, même sans carte » et « jeu illisible »"
+   },
+   {
+    "cas": "Portée de la réponse.",
+    "fait": true,
+    "preuve": "tests/dette-carte.test.js : « dette de carte nulle » : portée dite"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/dette-carte.test.js : « jeu illisible » et « jeu et faits qui se contredisent » : inconnue, jamais une exception",
+   "service_sature": "« lecture de la base ratée » : l'erreur remonte, rien n'est écrit",
+   "donnee_absente": "« exercice suivant sans jeu, sans compte ou sans carte » : inconnue avec la raison"
+  },
+  "tests": "suite complète le 24/12/2026 sur adf848f4fe64d41e8e998a523e68528780517386 : 9598 réussis, 0 échec (253 sautés : écrans ou réglages privés absents ici, joués en recette) ; types et eslint sans erreur",
+  "retour_arriere": "git revert ; rien n'est branché ni rangé",
+  "controle_en_ligne": "rien à voir en ligne : module pas branché ; déjà essayé hors dépôt sur les vrais relevés rangés, sans rien écrire"
+ }
+}

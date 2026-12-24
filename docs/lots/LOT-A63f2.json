@@ -1,0 +1,78 @@
+{
+ "lot": "A63f2",
+ "objet": "Causes des loyers nets en une ligne : dans un seul mois, seul le mois entier explique ; commission commune à deux produits : aucune cause (étape 63)",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant a9003ad1c602fdf2d",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "d97a977f98f2d0df2acc724c61d41028bcb73ad9",
+ "relu": "32e8be3f603d6a85cebc451efe40b807e259524f",
+ "rapport": "docs/lots/LOT-A63f2-relecture.md",
+ "rapport_sha256": "75d3d80b532a27f316767d98b2e041ed2dc51e48186dd17386f029a07f1e1194",
+ "regles_comptables": "aucune : pas de règle nouvelle, une cause d'écart demande une condition de plus ; aucun montant ni écriture ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "1) la remarque « moyen » de 63f",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f2.test.js, test « ventes seules d'un seul mois, ligne du cabinet après le délai : aucune cause ; dans le délai, le mois explique » ; tests/compta-lotA63f2.test.js, test « encaissements égaux d'un seul mois, incomplet ou hors délai : aucune cause ; mois entier dans le délai : gardée »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Ventes restées seules toutes dans un même mois, ligne du cabinet datée après le délai du mois",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f2.test.js, test « ventes seules d'un seul mois, ligne du cabinet après le délai : aucune cause ; dans le délai, le mois explique »"
+   },
+   {
+    "cas": "Mois incomplet : une vente du mois déjà rapprochée ailleurs, l'autre reste seule et son net tombe sur une ligne du cabinet",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f2.test.js, test « mois incomplet, une vente déjà rapprochée : aucune cause pour l'autre »"
+   },
+   {
+    "cas": "Encaissements égaux sans commission, tous dans un même mois incomplet ou hors délai, leur somme sur une ligne du cabinet",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f2.test.js, test « encaissements égaux d'un seul mois, incomplet ou hors délai : aucune cause ; mois entier dans le délai : gardée »"
+   },
+   {
+    "cas": "Écriture de l'appli avec une vente 706, un autre produit (708) et une commission commune",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f2.test.js, test « vente et autre produit avec une commission commune : aucune cause ; sans commission : gardée »"
+   },
+   {
+    "cas": "Écriture de l'appli avec une vente 706 et un autre produit (708), sans commission",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f2.test.js, test « vente et autre produit avec une commission commune : aucune cause ; sans commission : gardée »"
+   },
+   {
+    "cas": "Mois entier avec deux ventes du même montant et une troisième : une ligne du cabinet pour les deux ventes égales, une autre pour le mois entier",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f2.test.js, test « deux ventes égales et une troisième dans le mois, deux lignes du cabinet possibles : aucune cause, comme avant »"
+   },
+   {
+    "cas": "Conciergerie annuelle : ventes seules sur plusieurs mois, une ligne du cabinet",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f2.test.js, test « plusieurs mois : la ligne annuelle et les loyers égaux de l'année restent expliqués »"
+   },
+   {
+    "cas": "Loyers de deux bureaux, douze encaissements égaux chacun",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f2.test.js, test « plusieurs mois : la ligne annuelle et les loyers égaux de l'année restent expliqués »"
+   },
+   {
+    "cas": "Loyer et complément du même mois, mois entier et dans le délai",
+    "fait": true,
+    "preuve": "tests/compta-lotA63f2.test.js, test « encaissements égaux d'un seul mois, incomplet ou hors délai : aucune cause ; mois entier dans le délai : gardée »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "inchangé : tests/compta-lotA63d.test.js, test « rien à calculer, entrées illisibles ou exception : comparaison rendue, jamais en silence »",
+   "service_sature": "sans objet : calcul pur, aucun service appelé",
+   "donnee_absente": "tests/compta-lotA63f.test.js, test « vente sur un compte absent du cabinet ; aucune vente, aucune commission : aucune cause, aucune erreur »"
+  },
+  "tests": "essais écrits avant le code et vus en échec ; suite entière relancée sur la version réunie avec la recette",
+  "retour_arriere": "git revert du lot puis nouveau calcul. Précision : retirer une cause peut en débloquer une autre, elle aussi au centime et « à prouver »",
+  "controle_en_ligne": "Après un calcul du journal LMNP 2025, lecture seule de base-fec-comptes : version fec-comptes-5, 14 causes « ventes » si le journal n'a pas changé ; écarts, comptes égaux et résultats identiques à ceux d'avant"
+ }
+}

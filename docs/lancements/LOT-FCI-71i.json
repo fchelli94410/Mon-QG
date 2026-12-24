@@ -1,0 +1,108 @@
+{
+ "lot": "FCI-71i",
+ "demande": [
+  "Ordre du coordinateur, 24/12 5 h 44 UTC, mot pour mot : « Ensuite, les dates de pièce restantes : 37 pour FCI et 30 pour Chelsy. Pour chacune, soit la date est lue sur un papier déjà en base, soit l'appli dit quel papier manque. »",
+  "Découpage demandé par le 1er avis (agent a0a8d0869c1a322a5, « non ») : ce lot 71i = dates LUES ou INTERNES seulement (FCI 14 lignes, Chelsy 28) ; le lot suivant FCI-71j = papiers et lectures manquants (banque reprise du cabinet 11 lignes, inventaire 12, don 2), avec le détail par écriture dans la forme et le jeu."
+ ],
+ "existant": "compta/preuves/forme-fec.js (forme-fec-7) compte « date-piece-non-rangee » pour toute écriture hors banque et à-nouveaux sans pieceDate. Les seules écritures d'entité qui portent pieceDate sont les plus-values, les frais sur titres et les ventes (journal-entite.js, lot 71a). Le mécanisme natures_pieces (pièce interne : date d'écriture dite à part) existe, mais seule la location meublée l'utilise (api/_compta_fec_forme.js › cfgFormeLmnp). od-fin.js et affectation.js servent aussi à la location meublée : on ne les modifie pas. La date de pièce des écritures qu'ils fabriquent est posée dans journal-entite.js, sur le chemin des seules sociétés. Base relue le 24/12 vers 7 h UTC (jeux journal-fci et journal-chelsy 2025) : 13 familles, 67 lignes. Lu au 1er avis : dernier.date du notaire = date imprimée en tête du relevé (pieces-entite.js:206, 236), bornée par le contrôle « aucune ligne postérieure » (journal-entite.js:510) ; p.date de la quote-part = date_decision du PV lu à deux (od-fin.js:227-260) ; pv.date_ag lu par programme (affectation.js:59) ; c.au et ep.icneAu contrôlés au 31/12 (journal-entite.js:163, 171). Les écritures du 408 et des factures non parvenues sont réécrites après od-fin (boucle lue && o408, FICHE_IA) : la date n'est posée qu'une fois, après toutes les réécritures.",
+ "preuve_de_fin": "Tests sur données inventées : (1) une seule passe finale dans journal-entite.js pose pieceDate par une liste fermée source → origine de la date, après toutes les réécritures ; une source hors liste reste sans date (date-piece-non-rangee) ; (2) 408 et facture non parvenue : date posée seulement si les factures sont lues par programme (jeu fac), jamais depuis une fiche remplie par IA ; (3) TVA à l'encaissement : pieceDate = date de la facture lue (même papier que la référence de pièce = n° de facture), comme les ventes (journal-entite.js:655) ; (4) extourne : nature interne par natures_pieces (journal OD, début « extourne- ») des entrées FCI et CHELSY ; (5) location meublée : empreinte du journal ET de la forme inchangées ; forme-fec.js non modifié. Essais sur la vraie base : FCI date-piece-non-rangee 37 → 23 (reste banque reprise 11 et inventaire 12, lot 71j) ; Chelsy 30 → 2 (reste le don, lot 71j). Liste fermée comparée sur la source ENTIÈRE ; courus-n1-epargne seulement si icneLu ; dates rangées à la création (table source exacte → date et origine), relues dans la passe finale placée après la réécriture du 408 et le passage FICHE_IA.",
+ "cas_reels": [
+  {
+   "cas": "FCI, TVA exigible à l'encaissement (tva-enc, 5 écritures, 10 lignes), référence de pièce = n° de facture (journal-entite.js:691).",
+   "attendu": "pieceDate = date de la facture émise lue par programme (facture-emise.js), même papier que la référence, comme l'écriture de vente ; dit date-piece-lue. Date rangée à la création de l'écriture dans une table « source exacte → date », jamais retrouvée en découpant la source ni par n° de facture (deux factures de même n° : test).",
+   "piege": true
+  },
+  {
+   "cas": "FCI et Chelsy, affectation du résultat N-1 (affectation-n1, 2 + 3 lignes), date = pv.date_ag lue par programme (affectation.js:59), même si l'écriture est « à prouver ».",
+   "attendu": "pieceDate = date du PV, posée dans journal-entite.js ; affectation.js inchangé.",
+   "piege": false
+  },
+  {
+   "cas": "FCI et Chelsy, extourne des intérêts courus au 1er jour (extourne-, 2 + 2 lignes), écriture interne sans papier.",
+   "attendu": "natures_pieces [{ nature: interne, journal: OD, debuts: [extourne-] }] des entrées FCI et CHELSY : dit date-piece-interne ; rien d'autre dans la config.",
+   "piege": false
+  },
+  {
+   "cas": "Chelsy, frais du notaire (notaire-correction, notaire-frais, notaire-frais-transfert : 3 écritures, 9 lignes), date = date imprimée en tête du dernier relevé lu.",
+   "attendu": "pieceDate = dernier.date ; dit date-piece-lue ; limite écrite : motif de lecture « le jj/mm/aaaa » en tête du relevé.",
+   "piege": false
+  },
+  {
+   "cas": "Chelsy, quote-part de SCI (qp-sci-1, qp-sci-2 : 2 écritures, 4 lignes), date = date_decision du PV lu à deux.",
+   "attendu": "pieceDate = date_decision du PV, lue à deux avec citation contrôlée sur le texte du PDF (texte_verifie, od-fin.js:239), posée dans journal-entite.js ; od-fin.js inchangé ; texte_verifie faux : ni écriture ni date (test).",
+   "piege": false
+  },
+  {
+   "cas": "Chelsy, intérêts courus imprimés (courus-dat, courus-n1-epargne : 2 écritures, 4 lignes).",
+   "attendu": "pieceDate = date d'arrêté imprimée (c.au, ep.icneAu) ; dit date-piece-lue.",
+   "piege": false
+  },
+  {
+   "cas": "Chelsy, factures non parvenues (fnp-…, 2 écritures, 4 lignes), écriture au 31/12, factures de N+1 lues par programme (jeu fac).",
+   "attendu": "pieceDate = date de la facture lue (table id → date des factures), jamais x.date ; alerte date-piece-apres-ecriture, normale, jamais une erreur.",
+   "piege": true
+  },
+  {
+   "cas": "Chelsy, factures soldant le 408 (408-…, 2 lignes), pièce de plusieurs factures (od-fin.js:80).",
+   "attendu": "pieceDate = date de la plus récente facture lue ; limite écrite dans la fiche de fin.",
+   "piege": true
+  },
+  {
+   "cas": "Même entité, factures venues des fiches remplies par IA (pas de jeu fac).",
+   "attendu": "Aucune date posée pour 408 et factures non parvenues : date-piece-non-rangee reste.",
+   "piege": true
+  },
+  {
+   "cas": "Intérêts du compte rémunéré déduits des relevés de N+1 (courus-n1-<id>, « à prouver », période déduite).",
+   "attendu": "Aucune date posée (date déduite, pas imprimée).",
+   "piege": true
+  },
+  {
+   "cas": "Banque reprise du cabinet, inventaire, don (FCI 23 lignes, Chelsy 2).",
+   "attendu": "Inchangés dans ce lot (date-piece-non-rangee) ; traités au lot 71j.",
+   "piege": true
+  },
+  {
+   "cas": "Location meublée : mêmes moteurs od-fin.js, affectation.js, journal.js et forme-fec.js.",
+   "attendu": "Aucun changement : journal et forme de la location meublée de même empreinte (test).",
+   "piege": true
+  },
+  {
+   "cas": "Écritures « fac-<n°> » (facture de l'exercice, jeu fac) : aucune en 2025 dans les vraies données.",
+   "attendu": "Hors de ce lot, écrit dans la fiche de fin.",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "natures_pieces illisible : erreur natures-pieces-illisibles (existant). Date posée non lisible : alerte date-piece-illisible (existant).",
+  "service_sature": "sans objet : calcul pur sur les jeux déjà lus, aucun service appelé.",
+  "donnee_absente": "Facture, PV, relevé ou jeu fac absent : aucune date posée, date-piece-non-rangee comme avant ; jamais la date d'écriture tenue pour lue."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ae792787ba4270768 (expert-comptable et lead développeur, indépendant de l'auteur ; 1er avis « non » de l'agent a0a8d0869c1a322a5, lot découpé en 71i et 71j)",
+  "verdict": "pro",
+  "avis": "0 GRAVE. Nombres vérifiés en base : FCI 37 → 23, Chelsy 30 → 2. Chaque date est lue (facture émise par programme, PV d'affectation par programme, relevé du notaire, arrêtés imprimés, factures du jeu fac ; quote-part lue à deux avec citation contrôlée sur le PDF). MOYEN pris : table source exacte → date rangée à la création, source comparée en entier, icneLu, test texte_verifie faux, phrase sur la location meublée corrigée (forme-fec.js importe journal-entite.js), test d'empreinte. FAIBLE : fac-<n°> hors lot ; alerte avant-exercice de la TVA impossible (retirée) ; limite du motif de date du notaire gardée ; empreinte de config des formes FCI et Chelsy changée, attendu."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot 71h en recette (2de0ccaf) ; formes FCI et Chelsy recalculées le 24/12 à 05:33-05:34 UTC ; inventaire des 67 lignes relu en base le 24/12."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "journal-entite.js (une passe finale) et config/journal-entites.json (natures_pieces des entrées FCI et CHELSY) : le fil 66d prévenu des lignes visées le 24/12 vers 7 h 15 UTC ; forme-fec.js non modifié."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Jeux journal-fci, journal-chelsy, fac-chelsy 2025 lus par clé ; essais sur données inventées."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Date déduite présentée comme lue (évité : liste fermée par source entière, dates rangées à la création, factures lues par programme seulement, tests) ; location meublée : forme-fec.js importe journal-entite.js (comptesCreesNotaire), comportement inchangé, test d'empreinte du journal et de la forme ; date de pièce = brouillard FEC seulement, aucun montant changé."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; journaux et formes recalculés au passage suivant."
+  }
+ }
+}

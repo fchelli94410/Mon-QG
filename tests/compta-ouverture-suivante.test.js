@@ -188,3 +188,29 @@ test('robot : codes de listes fermées et nombres ; accès et branchement', asyn
   const src = readFileSync('compta/preuves/ouverture-suivante.js', 'utf8'); for (const [, c] of src.matchAll(/raisons\.add\('([a-z-]+)'\)/g)) assert.ok(RAISONS_OUVERTURE.includes(c), c); for (const [, c] of src.matchAll(/dits\.add\('([a-z-]+)'\)/g)) assert.ok(DITS_OUVERTURE.includes(c), c);
   for (const [, c] of readFileSync('api/_compta_ouverture_lmnp.js', 'utf8').matchAll(/code: '([a-z-]+)'/g)) assert.ok(ARRETS_OUVERTURE.includes(c), c);
 });
+
+// Lot ouverture-lmnp-2 (24/12/2026) : la ligne du résultat de N, tirée des classes 6 et 7 du FEC, porte resultat_exercice ; jamais un 12 ancien.
+test('ouverture-lmnp-2 : seule la ligne du résultat de N est marquée ; bénéfice, 12 ancien, FEC soldé, résultat nul ; marque dans le contrôle', () => {
+  const marquees = (r) => r.lignes.filter((l) => l.resultat_exercice === true).map((l) => [l.compte, l.debit - l.credit]);
+  const r = calc(); assert.deepEqual(marquees(r), [['129000', 130040]]); assert.ok(r.lignes.every((l) => l.resultat_exercice === undefined || l.resultat_exercice === true));
+  // bénéfice : 120000 au crédit
+  const ben = [...FAITS().filter((f) => f.compte_fec !== '681100' && f.compte_fec !== '281310'), F('BQ', '108000', 10000), F('BQ', '706000', -10000)];
+  assert.deepEqual(marquees(calc({ faits: ben })), [['120000', -10000]]);
+  // 12 ancien non affecté + résultat de N : deux 129000, un seul marqué
+  const vieux = [...FAITS(), F('AN', '129000', 9000, `${AN}-01-01`), F('AN', '101000', -9000, `${AN}-01-01`)];
+  const rv = calc({ faits: vieux, page: page({ ...PAGE, 120: 1691, 136: -1390 }) });
+  assert.equal(rv.lignes.filter((l) => l.compte === '129000').length, 2); assert.deepEqual(marquees(rv), [['129000', 130040]]);
+  // FEC déjà soldé : aucune ligne marquée
+  const clos = [...FAITS(), F('OD', '681100', -130040, `${AN}-12-31`), F('OD', '706000', 40000, `${AN}-12-31`), F('OD', '614000', -40000, `${AN}-12-31`), F('OD', '129000', 130040, `${AN}-12-31`)];
+  assert.deepEqual(marquees(calc({ faits: clos })), []);
+  // résultat nul : aucune marque
+  const nul = FAITS().filter((f) => !/^[67]/.test(f.compte_fec) && !['281310', '401000'].includes(f.compte_fec)).concat([F('BQ', '108000', -40000), F('BQ', '471000', 0)]).filter((f) => f.compte_fec !== '108000' && f.compte_fec !== '471000');
+  assert.deepEqual(marquees(calc({ faits: nul })), []);
+  // contrôle : marque perdue, déplacée ou ajoutée = clé refusée
+  const l = r.lignes, i = l.findIndex((x) => x.resultat_exercice), j = l.findIndex((x) => x.compte === '164100');
+  assert.equal(controlerOuverture(l, FAITS(), AN), true);
+  const sans = l.map((x) => { const { resultat_exercice, ...y } = x; return y; });
+  assert.equal(controlerOuverture(sans, FAITS(), AN), false, 'marque perdue');
+  assert.equal(controlerOuverture(l.map((x, k) => (k === j ? { ...x, resultat_exercice: true } : x)), FAITS(), AN), false, 'marque en plus');
+  assert.equal(controlerOuverture(l.map((x, k) => (k === i ? sans[k] : k === j ? { ...x, resultat_exercice: true } : x)), FAITS(), AN), false, 'marque déplacée');
+});
