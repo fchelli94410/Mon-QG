@@ -1,6 +1,6 @@
 {
  "lot": "A77g5",
- "code": "e3d436b5bfb3e10424416a01794f5f7a7e23b3fa",
+ "code": "bd6b6c5c17f68f0df76c92cb9a74f9ae9eefe3dc",
  "cas": [
   {
    "cas": "Trois « non » de la session connectée, répondus après la fin de l'exercice, relevé PayPal lu en entier",
@@ -50,7 +50,7 @@
   {
    "cas": "PayPal : relevé de l'exercice non lu, d'une autre version du lecteur, lu pour une partie de l'année, ou avec des lignes illisibles",
    "conforme": true,
-   "resultat": "essai : neuf formes du jeu, toutes lecture-absente ; vrai jeu lu en base : version, période et liste vide conformes, donc lu"
+   "resultat": "essai : douze formes du jeu, toutes lecture-absente ; vrai jeu lu en base : version, période et liste vide conformes, donc lu"
   },
   {
    "cas": "Trade Republic : aucun relevé de l'exercice, relevés de l'année suivante seulement",
@@ -85,7 +85,7 @@
   {
    "cas": "Réponse d'une autre entité ou d'un autre exercice",
    "conforme": true,
-   "resultat": "essai : huit formes fausses, toutes attestation-illisible, et le POST répond 500 sans écraser"
+   "resultat": "essai : douze formes fausses (autre auteur et historique contraire compris), toutes attestation-illisible, et le POST répond 500 sans écraser"
   },
   {
    "cas": "Exercice sans liste (l'année suivante aujourd'hui)",
