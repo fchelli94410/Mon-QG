@@ -715,7 +715,7 @@ function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lig
   if (!fs.some((f) => f.date)) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'aucune facture émise lue pour l\'exercice', comptes: tous });
   const majuscules = (/** @type {any} */ t) => String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   /** @type {any[]} */ const ecrites = [];
-  // lot FCI-72a : version payée d'un n° porté par plusieurs factures (même contrôle que le classement, refait ici) : raisons du lecteur
+  // lot FCI-72a : version payée d'un n° porté par plusieurs factures, désignée au classement (client et date contrôlés là-bas) ; le journal revérifie : raisons du lecteur
   // toutes « n° en double » ou « doublon possible » (au moins une), date lue, lignes reliées citant sa clé dont la somme égale son TTC
   const paye = (/** @type {any} */ f) => enc.filter((l) => l.statut === 'reliee' && String(l.preuve || '') === String(f.cle)).reduce((t, l) => t + Number(l.montant), 0);
   const retenues = fs.filter((f) => f.aProuver && f.date && versionPossible(f) && Number.isInteger(f.ttc) && paye(f) === f.ttc);
@@ -724,7 +724,7 @@ function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lig
     if (retenues.length && f.aProuver && !retenues.includes(f)) { // autre version ou jumeau d'une version payée : jamais écrit, jamais en créance
       const r = retenues.find((x) => x.numero === f.numero && x.client === f.client) || retenues.find((x) => memeVente(x, f) && (f.raisons || []).includes(RAISONS_FACTURES.doublon));
       if (r) {
-        const raison = r.numero === f.numero && r.client === f.client ? `vente : version non retenue du n° ${f.numero} (version payée écrite) ; ${RAISON_VERSION}` : `vente : même vente que la facture ${r.numero} payée, comptée une fois ; ${RAISON_VERSION}`;
+        const raison = r.numero === f.numero && r.client === f.client ? `vente : version non retenue du n° ${f.numero} (version désignée par l'encaissement : ${r.cle}) ; ${RAISON_VERSION}` : `vente : même vente que la facture ${r.numero} payée, comptée une fois ; ${RAISON_VERSION}`;
         statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison, comptes: tous });
         tvaS(`TVA collectée : facture ${f.numero} (${r.numero === f.numero && r.client === f.client ? 'version non retenue' : `même vente que ${r.numero}`}) : TVA mentionnée due tant qu'aucun avoir ni facture rectificative ne l'annule (CGI art. 283-3)`);
         continue;

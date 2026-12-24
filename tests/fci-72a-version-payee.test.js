@@ -6,6 +6,10 @@ import { jugerBanqueEntite, reglesDe } from '../compta/faits/banque-entite.js';
 import { RAISONS_VENTES as R, versionPossible } from '../compta/faits/ventes-entite.js';
 import { RAISONS_FACTURES as RF } from '../compta/faits/facture-emise.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
+import { createHash } from 'node:crypto';
+import { rangerDocuments, ventesControlees, ventesDuJeu } from '../api/_compta_faits_documents.js';
+import { creerFaits, stockageMemoire } from '../api/_faits.js';
+import { chiffresSociete } from '../api/_config.js';
 
 const D = RF.double, DB = RF.doublon;
 // ---- classement (famille 12) ----
@@ -34,10 +38,10 @@ test('72a-2 : refus : deux versions au même TTC, aucun TTC égal, autre raison 
 });
 
 test('72a-3 : n° porté par deux clients : chaque client juge sa version ; ligne qui imprime les deux clients : « double »', () => {
-  const v = [V('doc:g', '268', '2025-05-12', 'CLIENT GAMMA', 30000), V('doc:p', '268', '2025-09-25', 'CLIENT ALPHA', 12000, [D, DB, RF.ordre].filter((r) => r !== RF.ordre)), // inventé
-    V('doc:p2', '273', '2025-09-25', 'CLIENT ALPHA', 12000, [DB])]; // inventé
-  const { par } = juge([L('a', '2025-12-17', 12000, 'Virement Client Alpha | Fact 268'), L('b', '2025-12-18', 30000, 'Virement Client Gamma | Fact 268'), // inventé
-    L('c', '2025-12-19', 12000, 'Virement Client Alpha Client Gamma | Fact 268'), L('d', '2025-12-20', 12000, 'Virement Client Alpha | Fact 273')], v); // inventé
+  const v = [V('doc:g', '812', '2025-04-02', 'CLIENT GAMMA', 30000), V('doc:p', '812', '2025-08-14', 'CLIENT ALPHA', 12000, [D, DB, RF.ordre].filter((r) => r !== RF.ordre)), // inventé
+    V('doc:p2', '813', '2025-08-14', 'CLIENT ALPHA', 12000, [DB])]; // inventé
+  const { par } = juge([L('a', '2025-11-20', 12000, 'Virement Client Alpha | Fact 812'), L('b', '2025-11-21', 30000, 'Virement Client Gamma | Fact 812'), // inventé
+    L('c', '2025-11-22', 12000, 'Virement Client Alpha Client Gamma | Fact 812'), L('d', '2025-11-23', 12000, 'Virement Client Alpha | Fact 813')], v); // inventé
   assert.equal(par.a.preuve, 'doc:p'); assert.equal(par.b.preuve, 'doc:g');
   assert.equal(par.c.raison, R.double);
   assert.match(par.d.raison, new RegExp(`^${R.facture}`), 'jumeau cité seul : facture à prouver, jamais relié');
@@ -76,7 +80,9 @@ test('72a-6 : journal : version payée écrite (TTC lu, TVA virée, lettrée) ; 
   assert.equal(v[0].lignes.find((l) => l.compte === '411000').debit, 1200);
   assert.match(v[0].lignes[0].preuve, /^doc:b ; .*version désignée par l'encaissement/);
   assert.ok(r.journal.ecritures.some((x) => x.source === 'tva-enc-101-l1'), 'TVA virée à l\'encaissement');
-  assert.match(st(r, '101')[0].raison, /^vente : version non retenue du n° 101 \(version payée écrite\) ; à fournir : avoir, facture rectificative/);
+  assert.equal(v[0].lignes.find((l) => l.compte === '411000').lettrage, '101');
+  assert.equal(r.journal.ecritures.find((x) => x.source === 'l1').lignes.find((y) => y.compte === '411000').lettrage, '101', 'encaissement lettré');
+  assert.match(st(r, '101')[0].raison, /^vente : version non retenue du n° 101 \(version désignée par l.encaissement : doc:b\) ; à fournir : avoir, facture rectificative/);
   assert.ok(r.statuts.some((x) => x.quoi === 'TVA collectée' && /facture 101 \(version non retenue\)/.test(x.raison)));
 });
 
@@ -102,4 +108,23 @@ test('72a-8 : journal : somme reliée ≠ TTC, version sans raison de version, l
 test('72a-9 : journal : facture sans double : inchangée', () => {
   const r = jr([fac('doc:a', '101', 1200, [])], [enc('l1', 1200, 'doc:a')]); // inventé
   assert.equal(ves(r).length, 1); assert.ok(!/version désignée/.test(ves(r)[0].lignes[0].preuve));
+});
+
+test('72a-10 : ventesControlees et ventesDuJeu rendent toutes les raisons bloquantes du lecteur (champ raisons), « ordre » exclu', async () => {
+  const siren = String(chiffresSociete('fci').siren).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
+  const t = (n, date, ttc, tva = '200.00') => [' EMETTEUR - 1 rue Exemple', '      CLIENT ALPHA', '      2 rue du Client', '      FACTURE', ' Date    Numéro de facture    Votre référence', ` ${date}     ${n}     REF${n}`,
+    ' Base HT   Taux TVA   Montant TVA   Total HT  1,000.00 €', ` 1,000.00 €   20.00   ${tva} €   Total TVA  ${tva} €`, ` Total TTC  ${ttc}`, ` Siren ${siren} 000 17`].join('\n'); // inventé
+  const textes = { a: t('904', '10/03/2025', '1,200.00 €'), b: t('904', '10/03/2025', '1,250.00 €', '250.00'), c: t('903', '20/03/2025', '1,500.00 €') }; // inventé
+  const fichiers = [{ id: 'a', nom: '2025-03-10 - Facture 904 - FCI.pdf' }, { id: 'b', nom: '2025-03-10 - Facture 904 - copie 2 - FCI.pdf' }, { id: 'c', nom: '2025-03-20 - Facture 903 - FCI.pdf' }];
+  const sha = (x) => createHash('sha256').update(x).digest('hex');
+  const faits = creerFaits(stockageMemoire());
+  const d = { faits, lister: async () => ({ ok: true, fichiers, horsMotif: [] }), telecharger: async (_, id) => ({ empreinte: sha(textes[id]) }), classement: async () => ({ ok: true }), maintenant: new Date('2026-12-21T00:00:00Z') };
+  const r = await rangerDocuments('at', 2025, { documents: Object.keys(textes).map((id) => ({ id, empreinte: sha(textes[id]), texte: textes[id] })) }, d, 'FCI', 'ventes');
+  assert.equal(r.ok, true, r.erreur);
+  for (const liste of [await ventesControlees(2025, 'FCI', faits), (await ventesDuJeu(2025, 'FCI', faits)).factures]) {
+    const v904 = liste.filter((x) => x.numero === '904'), v903 = liste.find((x) => x.numero === '903');
+    assert.equal(v904.length, 2);
+    for (const x of v904) assert.ok(x.raisons.includes(D) && x.raisons.every((y) => y !== RF.ordre), JSON.stringify(x.raisons));
+    assert.ok(v903.raisons.length >= 1 && v903.raisons.every((y) => y !== RF.ordre) && !versionPossible(v903), JSON.stringify(v903.raisons));
+  }
 });
