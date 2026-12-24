@@ -1,0 +1,179 @@
+{
+ "lot": "A26j-3",
+ "objet": "Loyers et commissions Abritel et Booking prouvés par leur versement",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant a28cad4a52b1d65a9",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "Relecture 1 (agent ae4fd07dfe6c69a6f) : réserve de taxe rangée sur un seul des deux paiements d'un séjour Abritel, l'autre restait « reliée » ; corrigé, essai avec le vrai jeu"
+  }
+ ],
+ "base": "6110b64a7b8f8dd87441b14302c9a2eb66bafe46",
+ "relu": "8f86840c655b0f4f7a1bfb6fc6dc3b39300fe952",
+ "rapport": "docs/lots/LOT-A26j-3-relecture.md",
+ "rapport_sha256": "125825a2ec1b1069334e571469e7b97287c6662a33c6bc6c859ae04f366cbde1",
+ "regles_comptables": [
+  "lmnp-loyers-bruts-commissions"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Les cases LMNP doivent se lire sur le journal de l'appli, et un montant sans papier reste « à prouver », hors du total juste. Troisième morceau : les loyers et commissions Abritel et Booking (factures au mois) payés en banque.",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Abritel, un paiement, un crédit dans les jours de la configuration : trois jambes reliées ; bornes » ; tests/compta-lotA26j-3.test.js, test « Booking, facture égale aux séjours partis dans le mois, chaque versement payé : trois jambes reliées » ; vrai code essayé sur les vraies données (docs/essais/LOT-A26j-3.json) : Abritel 8 sur 8 ; Booking 7 loyers et 6 commissions prouvés sur 7"
+   },
+   {
+    "demande": "Suite complète du lot A26j-2 : un essai des règles (tests/regles-choix.json, compta-lot51e) cherchait l'ancien texte du code ; le remettre à jour, sans rien retirer.",
+    "fait": true,
+    "preuve": "tests/regles-choix.json et tests/regles-reference.json remis à jour, rien de retiré ; compta-lot51e et compta-lot51w-reference : 0 échec"
+   },
+   {
+    "demande": "Remarques de la relecture du lot A26j-2 : versement PayPal et versement jumeau d'un autre profil ; export d'un autre profil tiré avant la fin de l'exercice ; réservation au net négatif sans brut lisible ; limite du crédit rejeté après la clôture écrite.",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Airbnb, PayPal et versement jumeau sans paiement : à prouver ; jumeau payé en banque, sur PayPal, loin ou d'un autre montant : relié » ; tests/compta-lotA26j-3.test.js, test « Airbnb, export d'un autre profil tiré avant la fin de l'exercice ou trop tôt après : non lu » ; tests/compta-lotA26j-3.test.js, test « Airbnb, réservation au net négatif, brut nul ou illisible : somme reprise, le séjour visé reste à prouver »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Abritel : un paiement d'une ligne, un seul crédit du même montant dans les jours de la configuration",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Abritel, un paiement, un crédit dans les jours de la configuration : trois jambes reliées ; bornes »"
+   },
+   {
+    "cas": "Abritel : plusieurs lignes du même bien payées le même jour, un seul crédit égal à leur somme, dont des régularisations écartées du journal",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Abritel, plusieurs lignes payées ensemble : la somme compte les lignes écartées du journal »"
+   },
+   {
+    "cas": "Abritel : deux biens payés le même jour",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Abritel, deux biens payés le même jour : deux versements ; crédit d'un autre bien ou sans bien : ne prouve rien »"
+   },
+   {
+    "cas": "Abritel : versement introuvable, crédit en trop ou en moins, crédit pas classé avec certitude ou rejeté ensuite",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Abritel, crédit absent, en trop, partagé, incertain ou rejeté : à prouver »"
+   },
+   {
+    "cas": "Abritel : crédit des premiers jours de janvier, qui pourrait payer un versement de l'exercice d'avant",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Abritel, crédit des premiers jours de janvier : à prouver ; après la fenêtre d'un versement d'avant : relié »"
+   },
+   {
+    "cas": "Abritel : réservation annulée payée, statut inconnu, brut négatif ou nul, déduction négative",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Abritel, annulée payée, statut inconnu, déduction négative, brut négatif, dates illisibles, même ligne deux fois : à prouver »"
+   },
+   {
+    "cas": "Abritel : ligne négative sur un séjour de même numéro ; ligne négative sans numéro, ou d'un séjour de l'exercice sans autre ligne ; ligne négative d'un séjour imprimé fini avant l'exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Abritel, somme reprise : le séjour visé reste à prouver ; sans séjour connu, tous ; séjour d'un ancien exercice : sans effet »"
+   },
+   {
+    "cas": "Abritel : jeu avec des lignes à prouver (illisibles ou sans bien)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Abritel, lignes à prouver dans le jeu : aucune ligne prouvée »"
+   },
+   {
+    "cas": "Abritel : couple bien et Abritel pas « plateforme » dans le jeu « taxe-tva », jeu absent, périmé ou calculé sur un autre export, même si la colonne de taxe de l'export est vide ou à zéro",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Abritel, taxe : couple « plateforme » du même export exigé, même si la colonne est vide ou à zéro »"
+   },
+   {
+    "cas": "Le jeu « taxe-tva » dit la taxe lue, ou peut-être comprise, dans le brut de cette ligne (listes « taxe_dans_706 » et « a_prouver_706 »), alors que son couple est « plateforme »",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Abritel, séjour payé en deux fois : la réserve de taxe du vrai jeu « taxe-tva », rangée sur un seul paiement, touche les deux »"
+   },
+   {
+    "cas": "Abritel : somme reprise payée un exercice suivant",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Abritel, somme reprise : le séjour visé reste à prouver ; sans séjour connu, tous ; séjour d'un ancien exercice : sans effet »"
+   },
+   {
+    "cas": "Booking : facture du mois, séjours partis dans le mois sur les récapitulatifs du même bien, sommes égales au centime (ventes hors taxe et commission), chaque versement payé par un seul crédit",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Booking, facture égale aux séjours partis dans le mois, chaque versement payé : trois jambes reliées »"
+   },
+   {
+    "cas": "Booking : ventes égales et versements payés, mais commission de la facture différente de quelques centimes de celle des récapitulatifs",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Booking, commission différente de quelques centimes : loyer relié, commission et net à prouver ; la case ne compte que le loyer »"
+   },
+   {
+    "cas": "Booking : ventes différentes, séjour manquant ou en trop, aucun récapitulatif, pièce illisible ou vide",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Booking, ventes différentes, séjour en trop ou en moins, aucun récapitulatif, pièce illisible ou vide : rien de prouvé »"
+   },
+   {
+    "cas": "Booking : un versement qui couvre des séjours de deux mois",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Booking, un versement qui couvre deux mois : payé en entier, chaque séjour dans son mois »"
+   },
+   {
+    "cas": "Booking : un des versements du mois introuvable, ambigu, rejeté ensuite, au crédit pas classé avec certitude, ou payé après la clôture ; reprise payée l'exercice suivant (limite écrite)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Booking, versement introuvable, ambigu, incertain, rejeté ou d'un autre exercice : la facture entière à prouver »"
+   },
+   {
+    "cas": "Booking : récapitulatif avec taxe absente ou à zéro, type ou statut hors de la liste, même réservation deux fois ou sous deux biens, signe inattendu",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Booking, taxe absente ou à zéro, type ou statut hors liste, réservation deux fois ou sous deux biens, signe, net faux : à prouver »"
+   },
+   {
+    "cas": "Booking : couple bien et Booking pas « plateforme » dans le jeu « taxe-tva », jeu absent, périmé ou calculé sur d'autres factures",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Booking, taxe : couple pas « plateforme », jeu absent, périmé ou calculé sur d'autres factures : à prouver »"
+   },
+   {
+    "cas": "Booking : séjour à cheval sur l'exercice d'avant, parti dans le mois, vu par le jeu « nuits » ou par l'arrivée du récapitulatif",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Booking, séjour à cheval sur l'exercice d'avant, vu par le jeu « nuits » ou par le récapitulatif ; crédit de début janvier »"
+   },
+   {
+    "cas": "Booking : crédit des premiers jours de janvier, qui pourrait payer un versement de l'exercice d'avant",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Booking, séjour à cheval sur l'exercice d'avant, vu par le jeu « nuits » ou par le récapitulatif ; crédit de début janvier »"
+   },
+   {
+    "cas": "Booking : deux crédits du même montant, crédits d'un autre bien",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Booking, crédits d'un autre bien ignorés ; deux crédits et deux versements du même montant : reliés »"
+   },
+   {
+    "cas": "Airbnb : versement relié sur PayPal et versement jumeau d'un autre profil les mêmes jours, sans crédit en banque",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Airbnb, PayPal et versement jumeau sans paiement : à prouver ; jumeau payé en banque, sur PayPal, loin ou d'un autre montant : relié »"
+   },
+   {
+    "cas": "Airbnb : export d'un autre profil tiré avant la fin de l'exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Airbnb, export d'un autre profil tiré avant la fin de l'exercice ou trop tôt après : non lu »"
+   },
+   {
+    "cas": "Airbnb : réservation au net négatif, au brut nul ou illisible, sur un séjour payé",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « Airbnb, réservation au net négatif, brut nul ou illisible : somme reprise, le séjour visé reste à prouver »"
+   },
+   {
+    "cas": "Bien d'un autre profil, gérants, conciergerie ; écritures, montants et soldes",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « montants et soldes : le statut change, jamais un montant ; ordre des lignes sans effet ; réglages dans l'empreinte »"
+   },
+   {
+    "cas": "Même entrée deux fois, lignes dans un autre ordre",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-3.test.js, test « montants et soldes : le statut change, jamais un montant ; ordre des lignes sans effet ; réglages dans l'empreinte »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA26j-3.test.js, test « Booking, ventes différentes, séjour en trop ou en moins, aucun récapitulatif, pièce illisible ou vide : rien de prouvé » ; tests/compta-lotA26j-3.test.js, test « Abritel, lignes à prouver dans le jeu : aucune ligne prouvée »",
+   "service_sature": "tests/compta-lot-arles-brut-1.test.js, test « robot : liasse absente = familles refusées et dites ; jeu changé pendant le passage ou base muette : rien d'écrit »",
+   "donnee_absente": "tests/compta-lotA26j-3.test.js, test « Booking, ventes différentes, séjour en trop ou en moins, aucun récapitulatif, pièce illisible ou vide : rien de prouvé » ; tests/compta-lotA26j-3.test.js, test « Abritel, crédit absent, en trop, partagé, incertain ou rejeté : à prouver » ; tests/compta-lotA26j-3.test.js, test « Abritel, taxe : couple « plateforme » du même export exigé, même si la colonne est vide ou à zéro »"
+  },
+  "tests": "103 essais ciblés, 0 échec ; suite complète avant l'envoi : 0 échec exigé",
+  "retour_arriere": "git revert du lot : le journal est refait au passage suivant, aucune donnée perdue",
+  "controle_en_ligne": "Après le retour de l'appli et un Classement : journal LMNP, 8 lignes Abritel prouvées sur 8, 7 loyers et 6 commissions Booking prouvés sur 7, Airbnb toujours 75 sur 80 ; soldes et liasse inchangés"
+ }
+}
