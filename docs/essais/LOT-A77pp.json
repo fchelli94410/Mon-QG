@@ -1,6 +1,6 @@
 {
  "lot": "A77pp",
- "code": "7e4990d25ad60a133920508fb2c60ca5e4dcc07c",
+ "code": "4d9b37d8a02e3dc7be4977cc7e132b14cc0842bd",
  "cas": [
   {
    "cas": "Versement de l'export relié à un reçu PayPal du même montant, relevé PayPal complet, aucun crédit de banque pour lui",
@@ -85,7 +85,7 @@
   {
    "cas": "Autre exercice que 2025, autre personne",
    "conforme": true,
-   "resultat": "tests/compta-lotA77pp.test.js, test « un reçu relié et contrôlé : 108 au débit, 467 au crédit, à la date et pour le montant du reçu ; le 467 est soldé, loyers inchangés » : réussi"
+   "resultat": "tests/compta-lotA77pp.test.js, test « autre personne, autre exercice : comptes et année viennent de l'entrée, jamais du code » : réussi"
   },
   {
    "cas": "Compte 626200 affiché dans une liste ou un export",
