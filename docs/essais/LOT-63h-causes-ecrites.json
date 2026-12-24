@@ -1,6 +1,6 @@
 {
   "lot": "63h-causes-ecrites",
-  "code": "90b4b0bd8e622e15c2a1e007c240927a3ad788d3",
+  "code": "5f27b3c574158bce3539ca1aae4a35332252fbf8",
   "cas": [
     {
       "cas": "Cas réel : une même facture d'achat enregistrée deux fois par le cabinet (même compte, même montant, même jour, deux écritures)",
@@ -35,12 +35,12 @@
     {
       "cas": "« Oubli » validé, puis le cabinet inscrit l'achat dans un autre compte",
       "conforme": true,
-      "resultat": "Données inventées : à revoir pour un autre compte de classe 6 et pour un compte de classe 2"
+      "resultat": "Données inventées : à revoir pour un autre compte de charge, une immobilisation et un compte d’attente"
     },
     {
       "cas": "« Double » validé, puis le cabinet contre-passe la seconde écriture",
       "conforme": true,
-      "resultat": "Données inventées : à revoir après la contre-passation ; le paiement d'un fournisseur ou un mouvement de banque inverse ne déclenche rien"
+      "resultat": "Données inventées : à revoir après la contre-passation, pour un achat, un paiement de fournisseur et une ligne de banque ; un simple paiement ou un mouvement de banque inverse ne déclenche rien"
     },
     {
       "cas": "Deux achats identiques dans l'appli, un seul chez le cabinet, un « oubli » validé",
