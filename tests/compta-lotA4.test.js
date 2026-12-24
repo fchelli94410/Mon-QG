@@ -186,12 +186,12 @@ test('liasse 2033-B : écritures 661 jugées avec leur prêt, case 294 porte le 
   assert.equal(sans.cases.find((/** @type {any} */ x) => x.case === '294').tableau_centimes, null);
 });
 
-test('config 2025 : quote-part du prêt de Montévrain prouvée avec sa source, trois tableaux datés, Saint-Maurice et assurances à prouver', () => {
+test('config 2025 : quote-part du prêt de Montévrain prouvée avec sa source, quatre tableaux datés, Saint-Maurice et assurances à prouver', () => {
   const cl = req('../config/classement.json'), lia = req('../config/liasses-deposees.json').lmnp['2025'];
   const q = cl.quotesParts['montevrain-pret'];
   assert.ok(partValide(q) && q.num < q.den && /lot 76/.test(q.source)); // lot A-19b : fraction exacte { num, den }
   const m = tableauxDuPret(lia.prets, 'montevrain-lcl');
-  assert.equal(m.length, 4); assert.ok( // lot A-19b : + attestation LCL en contrôle
+  assert.equal(m.length, 5); assert.ok( // lot A-19b : + attestation LCL en contrôle ; lot prets-montevrain-1 : + tableau réédité
     m.every((t) => t.quotePart === 'montevrain-pret' && t.lecteur && (t.fichier || t.item)));
   assert.ok(m.every((t) => !/\d,\d\d/.test(String(t.fichier || '')))); // nom de fichier sans montant (dépôt public)
   // lot A-4b (MOYEN 1) : base d'intérêts du cabinet sans pièce qui prouve la cause : raison écrite (« a-prouver »), plus de cause

@@ -109,7 +109,9 @@ test('cas 7 et 16 : FEC N-1 absent : a-nouveaux-non-verifiables seulement si auc
   assert.equal(r.erreurs['compte-sans-libelle'], nb(es, (_e, y) => !REPRISE.has(y.compte))); assert.deepEqual(r.dits, {});
   for (const c of [...BQ, ...INT, LM.carte]) assert.ok(REPRISE.has(c), c);
   for (const c of [LM.exploitant, LM.attente, LM.virement_interne]) assert.ok(!REPRISE.has(c), c);
-  const cab = await lancer(await base({ avant: [...AVANT(), FA(BQ[0], 0), FA(INT[0], 0)] })); // même numéro chez le cabinet : jamais emprunté
+  const nomme = (/** @type {string} */ c) => { const x = FA(c, 0); return { ...x, champs: { ...x.champs, compte_lib: 'AUTRE CHOSE CHEZ LE CABINET' } }; }; // lot FCI-71e (relecture) : libellé lu au FEC N-1
+  const cab = await lancer(await base({ avant: [...AVANT(), nomme(BQ[0]), nomme(INT[0])] })); // même numéro chez le cabinet : jamais emprunté
+  assert.equal(cab.dits['libelle-correspondance'], undefined);
   assert.equal(cab.erreurs['libelle-a-verifier'], nb(ECRITURES(), (_e, y) => REPRISE.has(y.compte)));
 });
 

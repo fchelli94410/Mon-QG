@@ -12,7 +12,7 @@
 import { genererFEC } from '../../api/_fec.js';
 import { controleConformiteFEC } from '../../api/_fec_conformite.js';
 
-export const VERSION_FORME_FEC = 'forme-fec-5';
+export const VERSION_FORME_FEC = 'forme-fec-6';
 const PROUVES = new Set(['prouve', 'reliee']);
 const NATURES = new Set(['interne', 'echeancier']);
 /** vraie date AAAA-MM-JJ du calendrier @param {any} d */
@@ -91,6 +91,30 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
     return lg ? { gl: true, lib: lg } : {};
   };
 
+  // lot FCI-71e : libellé d'un compte renuméroté = compte du FEC N-1 repris sous ce numéro (cfg.reprise), puis compte du grand livre de la
+  // correspondance (cfg.correspondance) ; jamais avec des alternatives (équivalence non unique). Rendu { lib, differents?, partage? } | { ambigu } | {}
+  const objetCfg = (/** @type {any} */ o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+  const corr = objetCfg(cfg.correspondance), alt = objetCfg(cfg.alternatives), rep = objetCfg(cfg.reprise);
+  const cible = (/** @type {string} */ c) => (Object.hasOwn(corr, c) && typeof corr[c] === 'string' && corr[c] ? corr[c] : null);
+  // reprise sous le même numéro (location meublée : « leur libellé chez le cabinet peut désigner autre chose ») : jamais une source de libellé
+  const reprisDe = (/** @type {string} */ c) => Object.keys(rep).filter((k) => typeof rep[k] === 'string' && rep[k] === c && k !== c);
+  /** @type {Set<string>} */ const comptesJournal = new Set();
+  for (const x of ecritures) for (const y of (x && Array.isArray(x.lignes) ? x.lignes : [])) if (y) comptesJournal.add(String(y.compte || ''));
+  /** @type {Map<string, Set<string>>} */ const versCabinet = new Map(); // compte du cabinet → comptes de l'appli qui y renvoient
+  for (const a of comptesJournal) for (const t of [...reprisDe(a), cible(a)]) if (t) { const m = versCabinet.get(t) || new Set(); m.add(a); versCabinet.set(t, m); }
+  const norm = (/** @type {string} */ x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+  const libRenumerote = (/** @type {string} */ c) => {
+    if (Object.hasOwn(alt, c)) return {};
+    const ks = reprisDe(c), n1 = ks.map((k) => (avant.comptes.has(k) ? avant.comptes.get(k) : ''));
+    if (n1.some((v) => v === null) || new Set(n1.filter(Boolean)).size > 1) return { ambigu: true };
+    const libN1 = /** @type {string} */ (n1.find(Boolean) || ''), t = cible(c);
+    if (!libN1 && t && glDouble(t)) return { ambigu: true };
+    const lg = t && !glDouble(t) ? libGl(t) : '', lib = libN1 || lg;
+    if (!lib) return {};
+    const partage = [...ks, t].some((x) => !!x && (x !== c && comptesJournal.has(x) || (versCabinet.get(x) || new Set()).size > 1));
+    return { lib, differents: !!(libN1 && lg && norm(libN1) !== norm(lg)), partage };
+  };
+
   let lignes = 0;
   /** @type {Set<string>} */ const numeros = new Set();
   /** @type {Map<string, { n: number, date: string, d: number, c: number }>} */ const suites = new Map();
@@ -142,7 +166,12 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
       if (y.debit < 0 || y.credit < 0) plus(alertes, 'montant-negatif');
       if (!y.debit && !y.credit) plus(alertes, 'ligne-a-zero');
       let compteLib = '';
-      if (autreNumero.has(c)) plus(erreurs, 'libelle-a-verifier');
+      if (autreNumero.has(c)) {
+        const r = libRenumerote(c);
+        if (r.ambigu) plus(erreurs, 'libelle-ambigu');
+        else if (!r.lib) plus(erreurs, 'libelle-a-verifier');
+        else { compteLib = r.lib; plus(dits, 'libelle-correspondance'); if (r.differents) plus(alertes, 'libelles-differents'); if (r.partage) plus(alertes, 'libelle-partage'); }
+      }
       else if (avant.comptes.get(c)) compteLib = String(avant.comptes.get(c));
       else if (avant.comptes.has(c)) plus(erreurs, 'libelle-ambigu');
       else if (glDouble(c)) plus(erreurs, 'libelle-ambigu');

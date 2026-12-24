@@ -1,0 +1,126 @@
+{
+  "lot": "journal-validable-2",
+  "code": "a3fb97790249c131e95f58b8d68be0c92823b7bb",
+  "cas": [
+    {
+      "cas": "Vrai journal LMNP 2025 et sa comparaison au FEC.",
+      "conforme": true,
+      "resultat": "Vrai journal du 24/12, réduit en lecture seule, sans montant : faux, 44 raisons (dont extournes, lettrage et contrôle des immobilisations, absents car calcul d'avant ces lots), 0 champ inconnu ; aucune des trois raisons à ne jamais dire. Blocages en dur dits comme tels"
+    },
+    {
+      "cas": "Vrai journal FCI 2025 : contrôles justes et « ok » vrai, mais ventes, statuts, lignes et compte d'attente ouverts.",
+      "conforme": true,
+      "resultat": "Vrai journal du 24/12, réduit en lecture seule, sans montant : faux, 12 raisons, 0 champ inconnu : ventes, statuts, lignes, compte d'attente (13 lignes)"
+    },
+    {
+      "cas": "Vrai journal Chelsy 2025 : « ok » vrai ; ni arrêtés ni ventes en réglage ; aucune écriture au compte d'attente.",
+      "conforme": true,
+      "resultat": "Vrai journal du 24/12, réduit en lecture seule, sans montant : faux, 9 raisons, 0 champ inconnu, dont « relevés de l'exercice non contrôlés un par un » ; rien sur les ventes"
+    },
+    {
+      "cas": "Journal inventé entièrement juste, exercice fini, dit à jour : société ; location meublée dont tous les intermédiaires sont des plateformes, avec la forme que le vrai code range (jamais de champ « egal » pour une plateforme).",
+      "conforme": true,
+      "resultat": "Essai « journal entièrement juste » : validable, 0 raison, pour les deux sociétés et la location meublée"
+    },
+    {
+      "cas": "Compte d'attente (471), jugé ligne par ligne. Aujourd'hui aucune ligne du journal ne range la référence de l'opération qui lui répond. Pièges : solde nul ; deux lignes « reliee » de même montant sans rapport (société) ; une opération et son annulation, « reliee » (location meublée, cinq vraies unités en 2025).",
+      "conforme": true,
+      "resultat": "Essai « compte d'attente : chaque ligne bloque » ; en vrai 310 lignes en location meublée"
+    },
+    {
+      "cas": "Compte d'attente ou de virement interne qui porte un autre numéro que celui des réglages : à-nouveaux d'une société repris du FEC du cabinet (472, 47100000, 58xxxx), avec le statut « prouve » ; compte présent dans la balance sans ligne vue.",
+      "conforme": true,
+      "resultat": "Essai « compte d'attente » et « virements internes » : 472, 475, 47100000, 58 et autre racine vus ; balance sans ligne vue"
+    },
+    {
+      "cas": "Virements internes : total nul alors que les montants ne vont pas deux à deux ; ligne « à prouver » ; compte de virement non dit.",
+      "conforme": true,
+      "resultat": "Essai « virements internes » : total nul dépareillé, à prouver, illisible, deux comptes"
+    },
+    {
+      "cas": "Journal de N-1 rangé sous N ; une société ne porte aucun champ d'année.",
+      "conforme": true,
+      "resultat": "Essai « dates : chaque écriture porte un vrai jour »"
+    },
+    {
+      "cas": "Exercice en cours : jour donné avant le 31/12, le 31/12 même, absent, illisible.",
+      "conforme": true,
+      "resultat": "Essai « exercice pas fini, ou jour non dit »"
+    },
+    {
+      "cas": "Soldes de banque : un compte suivi manquant et un autre en double (le nombre reste bon) ; un compte non suivi.",
+      "conforme": true,
+      "resultat": "Essai « soldes de banque : exactement les comptes » ; numéros échangés et date aussi, sociétés comprises"
+    },
+    {
+      "cas": "Relevés de banque de la location meublée : un compte suivi n'a aucun relevé, ou seulement des relevés « hors exercice », mais a un solde au 31/12.",
+      "conforme": true,
+      "resultat": "Essai « relevés de la location meublée »"
+    },
+    {
+      "cas": "Comptes intermédiaires : liste vide, un manquant, un en trop, un en double ; familles échangées entre deux comptes.",
+      "conforme": true,
+      "resultat": "Essai « comptes intermédiaires : exactement les couples »"
+    },
+    {
+      "cas": "Rubriques tronquées : fin d'année avec quatre rubriques complètes au lieu de cinq, une rubrique en double, une plateforme, un gérant ou une conciergerie sans sa famille.",
+      "conforme": true,
+      "resultat": "Essai « rubriques » ; mêmes rubriques que le vrai code de fin d'année"
+    },
+    {
+      "cas": "Somme due d'une plateforme (famille de JEUX_PLATEFORMES, vrai code A77se) : lue et écart 0 ; lue et écart non nul ; à prouver ; inconnue ; écart 0 sans être lue ; champ absent.",
+      "conforme": true,
+      "resultat": "Essai « plateforme : seule une somme due lue » ; Essai « vrai code des sommes dues »"
+    },
+    {
+      "cas": "Tout autre intermédiaire (gérant, conciergerie, famille inconnue ou absente), avec ou sans « egal » (gérants en erreur), solde imprimé rempli ou null.",
+      "conforme": true,
+      "resultat": "Essai « gérant, conciergerie ou famille inconnue » ; en vrai 3 comptes"
+    },
+    {
+      "cas": "Emprunts : compte 164 de la balance sans résumé de prêt ; sous-compte des intérêts différés (compte_differes) ; compte des intérêts courus ; prêt déclaré avec un compte mais sans résumé ; prêt déclaré sans compte (hors bilan) ; résumé en double.",
+      "conforme": true,
+      "resultat": "Essai « emprunts : chaque prêt réglé a son résumé » ; en vrai aucun compte orphelin"
+    },
+    {
+      "cas": "Comparaison au FEC : absente de la base, d'un autre calcul, en erreur autre que « fec-absent » ; ou donnée pour une société.",
+      "conforme": true,
+      "resultat": "Essai « comparaison au FEC »"
+    },
+    {
+      "cas": "Refus d'A77y : la comparaison répète les raisons du journal.",
+      "conforme": true,
+      "resultat": "Essai « la comparaison répète les raisons »"
+    },
+    {
+      "cas": "Refus d'A77y et A77x : contrôles absents, comptes suivis non dits, entité inconnue, journal d'une autre entité, journal qui se dit incomplet à côté alors que « ok » est vrai.",
+      "conforme": true,
+      "resultat": "Essai « contrôles absents, réglages non dits »"
+    },
+    {
+      "cas": "Champ rangé que la liste ne connaît pas, dans le journal ou la comparaison.",
+      "conforme": true,
+      "resultat": "Essai « champ que la liste ne connaît pas »"
+    },
+    {
+      "cas": "Champs nouveaux des lots fusionnés depuis (A77se : du, ecart, du_statut, du_raisons, du_attente, du_dit ; familles : paypal ; code plateformes-solde-different ; et ceux de g1 s'il est fusionné avant l'envoi).",
+      "conforme": true,
+      "resultat": "Liste complétée, empreinte changée ; Essai « vrai code des sommes dues » ; Essai « vrai calcul LMNP » : aucun champ inconnu, partout. Un champ de plus trouvé sur le vrai journal Chelsy (liste de sources) classé donnée. g1 fusionné : ses champs de l'extourne d'ouverture classés, essai « extourne d'ouverture : une cause gardée » ; lettrage d'A77lg classé aussi, essai « lettrage provisoire » ; contrôle des immobilisations d'A77-b11 exigé, essai « immobilisations : un amortissement plus grand »"
+    },
+    {
+      "cas": "a_jour non dit, faux, ou autre chose que vrai.",
+      "conforme": true,
+      "resultat": "Essai « à jour : seulement si l'appelant l'a vérifié »"
+    },
+    {
+      "cas": "Même journal jugé deux fois ; éléments rangés dans un autre ordre ; plusieurs erreurs.",
+      "conforme": true,
+      "resultat": "Essai « ordre fixe, même réponse »"
+    },
+    {
+      "cas": "Montant, nom, compte ou texte libre dans un champ jugé.",
+      "conforme": true,
+      "resultat": "Essai « jamais un montant, un nom »"
+    }
+  ]
+}
