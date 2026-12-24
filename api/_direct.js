@@ -12,7 +12,9 @@ const REPO = DEPOT; // 07/12 (T13) : lu dans config/profil.json
 const AUD = 'mon-qg';
 
 // ---------- Abonnement Outlook (créé ou renouvelé à chaque tri ; dure 3 jours, renouvelé avant) ----------
-export const clientState = () => crypto.createHash('sha256').update('mon-qg-notif-v1|' + (process.env.MICROSOFT_CLIENT_SECRET || '')).digest('hex').slice(0, 64);
+const SANS_SECRET = crypto.randomBytes(32).toString('hex'); // secret absent : signature au hasard, aucun avis reconnu (lot cles-absentes)
+const secretAvis = () => { const s = process.env.MICROSOFT_CLIENT_SECRET || ''; return s.trim() ? s : SANS_SECRET; };
+export const clientState = () => crypto.createHash('sha256').update('mon-qg-notif-v1|' + secretAvis()).digest('hex').slice(0, 64);
 const NOTIF_URL = () => adresse() + '/api/notif';
 // 17/11 : 2e abonnement sur les mails ENVOYÉS (un mail envoyé à un contact est rattaché à sa fiche et coche sa tâche dès l'envoi)
 const NOTIF_ENV_URL = () => adresse() + '/api/notif-envoyes';
