@@ -1,0 +1,167 @@
+{
+ "lot": "cloture-exercice-1",
+ "demande": [
+  "Action 77, e5 (coordinateur, 24/12/2026) : après e3, la période de clôture s'appuie sur ce mécanisme : période de clôture = l'exercice, et le verrou de l'action 29 (« exercice verrouillé, écritures validées non modifiables ») repose sur la validation (e2) et les corrections (e3).",
+  "Règle demandée par la mise de côté d'e3 : une année n'est validée que si la précédente est close. Module à part, sans branchement."
+ ],
+ "existant": "docs/REFERENCE.md règle 15 « Écritures validées non modifiables, correction par écriture inverse » ; frontière e2/e3, point 7 : la clôture exige la fiche de e2 et aucune correction en attente chez e3. compta/preuves/journal-fige.js (e2) : cleValidation, etatGel (absente, erreur, ok avec fiche et journal validé vérifié), empreinteEcritures. compta/preuves/journal-corrections.js (e3) : proposerCorrections répond rien, propose, bloque, clos ou erreur, et reçoit l'état « ouvert », « clos » ou « a-prouver » que ce lot calcule. config/lmnp.json et config/gestion.json › premiereAnnee : première année tenue par l'appli, déjà lue par api/_compta_etat.js ; les années d'avant ont été tenues et fermées par le cabinet. config/ouverture-lue.json › premiere_annee dit autre chose (d'où vient l'ouverture) : pas utilisé. config/journal-entites.json › entites : liste des sociétés tenues. api/_cloture.js : ancienne clôture (clé « cloture:<société>:<an> », chiffres d'avant la reconstruction, écriture coupée) : pas reprise, pas touchée ; la clé de ce lot est différente pour ne jamais les confondre.",
+ "preuve_de_fin": "tests/cloture-exercice.test.js, journaux inventés, un essai au moins par cas, vus rouges avant le code. Un essai de bout en bout enchaîne les vrais modules : validerJournal et etatGel (e2), proposerCorrections (e3), clôture, puis un fait nouveau qui est refusé dans l'année close. Suite complète à 0 échec. Rien à voir en ligne : module pas branché.",
+ "cas_reels": [
+  {
+   "cas": "Période de clôture d'un exercice.",
+   "attendu": "Du 1er janvier au 31 décembre de l'année, les deux jours compris, pour la location meublée et pour les deux sociétés ; une seule fonction donne la période. Année qui n'est pas un entier à quatre chiffres : erreur nommée.",
+   "piege": false
+  },
+  {
+   "cas": "Exercice fini, journal validé, aucun écart depuis, année précédente close : clôture demandée par l'utilisateur.",
+   "attendu": "Closable. La fiche rendue porte : version, entité, année, début et fin de la période, jour, instant et auteur de la clôture, clé et empreinte du journal validé, instant de sa validation, nombre et empreinte des corrections validées (liste entière, dans l'ordre, liens compris). Une fiche dont l'entité ou l'année n'est pas celle de sa clé est illisible. Aucun montant. Rien n'est rangé par ce module.",
+   "piege": false
+  },
+  {
+   "cas": "Journal jamais validé ; fiche de validation illisible ; journal validé absent ou modifié.",
+   "attendu": "Pas closable, une raison nommée pour chacun : « journal-non-valide », « journal-valide-illisible » avec l'erreur rendue par e2. Sans journal validé, e3 n'est pas appelé et aucune raison sur les corrections n'est ajoutée.",
+   "piege": true
+  },
+  {
+   "cas": "Des corrections sont proposées par e3 et pas encore validées, ou e3 est bloqué, ou e3 a répondu une erreur, ou sa réponse manque.",
+   "attendu": "Pas closable : « corrections-en-attente », « corrections-bloquees » avec les codes de e3, « corrections-illisibles ». Seul l'état « rien » passe.",
+   "piege": true
+  },
+  {
+   "cas": "e3 répond « rien » mais pour une autre entité, une autre année, un autre journal validé ou d'autres corrections que ceux qu'on ferme.",
+   "attendu": "La réponse de e3 ne porte ni entité, ni année, ni corrections. Ce module n'accepte donc pas une réponse toute faite : il reçoit les entrées de e3 telles quelles (recalcul, corrections, à jour, versions, comparaison, raisons, remplacements, voisins, suivant ouvert) et l'appelle lui-même, avec le journal validé rendu par etatGel, le jour de la clôture et l'état « ouvert ». L'entité et l'année du recalcul doivent être celles qu'on ferme, sinon « corrections-illisibles ». L'entité et l'année de la fiche rendue par etatGel sont vérifiées aussi : autres = « journal-valide-illisible ». Une réponse d'un autre journal ne peut plus servir.",
+   "piege": true
+  },
+  {
+   "cas": "Écarts listés sans écriture par e3 (libellé, date dans l'exercice, pièce, preuve, identifiant).",
+   "attendu": "Ne bloquent pas : aucun solde ne change. Leurs nombres sont rendus dans la réponse, pour être vus avant de fermer ; une preuve perdue est comptée à part. Même chose pour le signal de e3 « règle du programme changée, décision nécessaire » : rendu, sans bloquer, puisque aucun solde ne change.",
+   "piege": true
+  },
+  {
+   "cas": "Corrections déjà validées non lues, ou lues et absentes.",
+   "attendu": "L'appelant dit pour chaque clé si elle a été lue et si elle est présente. Lue et absente : zéro correction. Non lue : erreur nommée « corrections-non-lues », jamais une liste vide par défaut. Présente mais pas une liste : illisible.",
+   "piege": true
+  },
+  {
+   "cas": "Exercice pas fini, ou fini le jour même (31 décembre) ; instant absent ou faux.",
+   "attendu": "Pas closable : « exercice-pas-fini » ou « instant-absent ». Le premier jour possible est le 1er janvier suivant.",
+   "piege": true
+  },
+  {
+   "cas": "Année précédente pas close, ou à prouver.",
+   "attendu": "Ni closable ni validable : « precedente-pas-close ». Les années se ferment dans l'ordre (l'ouverture d'une année est la clôture de la précédente). L'état de la précédente n'est jamais un mot donné librement : il est calculé ici par la même fonction d'état, sur la fiche de clôture, le gel et les corrections de N−1 lus par l'appelant.",
+   "piege": true
+  },
+  {
+   "cas": "Première année tenue par l'appli : la précédente a été fermée par le cabinet, l'appli n'en a pas de fiche.",
+   "attendu": "Le réglage « premiereAnnee » déjà en place, à la racine de config/lmnp.json et de config/gestion.json (pas « cloture.premiereAnnee », qui dit autre chose), est reçu en entrée. Pour cette année-là seule, la précédente n'est pas demandée ; la réponse le dit (« precedente: 'cabinet' »). Toute année d'avant : état « clos », raison « annee-du-cabinet » ; ni validable, ni closable, verrou fermé, jamais « ouvert ». Essais avec une première année inventée : elle passe sans précédente, celle d'avant est refusée, celle d'après exige la première. Réglage absent ou illisible : erreur, jamais une année écrite dans le code.",
+   "piege": true
+  },
+  {
+   "cas": "Société inconnue ou faute de frappe dans le nom.",
+   "attendu": "Refusée « entite-inconnue » d'après la liste des sociétés tenues (réglage reçu en entrée) et la location meublée ; jamais « ouvert » ni closable.",
+   "piege": true
+  },
+  {
+   "cas": "Valider une année (e2) alors que la précédente n'est pas close.",
+   "attendu": "Une fonction à part répond si l'année est validable de ce point de vue, avec la même règle de première année ; l'appelant de validerJournal la demandera. Ce lot ne modifie pas e2.",
+   "piege": true
+  },
+  {
+   "cas": "Clôture demandée deux fois ; fiche de clôture déjà là, illisible, ou présente mais nulle.",
+   "attendu": "« deja-clos » si la fiche est bonne, « fiche-illisible » sinon ; jamais une seconde fiche. Seule une clé absente veut dire « pas clos » ; l'appelant qui n'a pas lu la clé reçoit une erreur, jamais « ouvert ».",
+   "piege": true
+  },
+  {
+   "cas": "État d'un exercice, pour e3 et pour les écrans.",
+   "attendu": "Fiche de clôture lue et absente : « ouvert » seulement si le gel de e2 répond « absente » ou « ok » et si les corrections sont lisibles ; gel en erreur, clé non lue, ou corrections présentes alors qu'aucun journal n'est validé : « a-prouver ». Fiche bonne, journal validé présent, même clé, même empreinte et mêmes corrections que la fiche : « clos ». Tout le reste (fiche illisible, journal validé absent, modifié ou autre, corrections ajoutées ou retirées depuis) : « a-prouver » avec la raison. Un doute ne donne jamais « ouvert ».",
+   "piege": true
+  },
+  {
+   "cas": "Fait nouveau après la clôture : facture de l'année close retrouvée.",
+   "attendu": "L'état « clos » passé à e3 rend les écarts sans aucune écriture (étape 64). Essai de bout en bout avec le vrai e3.",
+   "piege": true
+  },
+  {
+   "cas": "Verrou : on veut ranger une écriture ordinaire ou une correction dans une année.",
+   "attendu": "La fonction reçoit la nature, et calcule elle-même l'état et « validé » des mêmes entrées que la fonction d'état (fiche de clôture, gel, corrections) : jamais deux mots donnés librement ; gel non fourni = refus. Écriture ordinaire : permise seulement si l'année est ouverte et son journal pas encore validé ; journal validé : refusée « journal-valide ». Correction de e3 : permise seulement si l'année est ouverte, son journal validé, et la correction datée du 31 décembre ; journal pas validé : refusée « journal-non-valide ». Année close : les deux refusées « exercice-clos » ; à prouver : « cloture-a-prouver ». Nature inconnue, date illisible ou hors de la période : refusée. La date d'écriture compte, pas la date de pièce : une facture de l'année close peut être passée dans l'année ouverte.",
+   "piege": true
+  },
+  {
+   "cas": "Journal validé ou corrections changés après la clôture (fiche de validation refaite, correction ajoutée à la main en base).",
+   "attendu": "L'empreinte ne correspond plus : « a-prouver », donc verrou fermé et alerte possible. Rien n'est effacé, rouvert ni réparé par ce module.",
+   "piege": true
+  },
+  {
+   "cas": "Rouvrir un exercice clos.",
+   "attendu": "Aucune fonction ne le permet : une clôture ne se défait pas ; une erreur d'un exercice clos se corrige dans l'exercice ouvert (étape 64).",
+   "piege": true
+  },
+  {
+   "cas": "Auteur : robot, absent, ou l'utilisateur.",
+   "attendu": "Seul l'utilisateur ferme (même mot que e2). Robot ou absent : refusé. Jamais de clôture automatique, même si tout est juste.",
+   "piege": true
+  },
+  {
+   "cas": "Clôture datée avant la validation.",
+   "attendu": "L'instant de clôture ne peut pas précéder l'instant de validation du journal, heure comprise : « cloture-avant-validation ». Le jour jugé est celui de l'instant reçu, à l'heure de Paris, jamais un jour donné à part ; l'appelant donne l'heure du serveur.",
+   "piege": true
+  },
+  {
+   "cas": "Clôture tardive : l'exercice suivant est lui-même fini.",
+   "attendu": "Permise, avec le signal « cloture-tardive » : la clôture se fait avant la fin de l'exercice suivant. Refuser empêcherait pour toujours de fermer. Article du plan comptable pas relu ici : « à prouver » dans les notes, aucun numéro cité à l'écran.",
+   "piege": true
+  },
+  {
+   "cas": "Nom de société en minuscules ou majuscules ; location meublée.",
+   "attendu": "Même clé et même fiche quelle que soit la casse. Location meublée : e2 n'a pas encore de gel pour elle (journal rangé avec une clé à part), donc etatGel répond absent et elle n'est pas closable, avec la raison « journal-non-valide » ; aucune exception. Ce lot n'invente pas de gel pour elle.",
+   "piege": true
+  },
+  {
+   "cas": "Plusieurs défauts à la fois.",
+   "attendu": "Toutes les raisons sont rendues, chacune une fois, dans un ordre fixe ; aucun montant, aucun nom dans la réponse.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Fiche de clôture, fiche de validation, journal validé, corrections ou réglage illisibles : état « a-prouver » ou raison nommée, jamais « ouvert » ni « clos », jamais une exception.",
+  "service_sature": "sans objet : fonctions pures, aucune lecture ; l'appelant qui n'a pas pu lire une clé le dit (présence non lue) et reçoit une erreur, jamais « ouvert »",
+  "donnee_absente": "Jour, auteur, état de l'année précédente, recalcul ou réglage absent : raison nommée, pas closable, aucune valeur par défaut."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent adaae2f489a44b6be (neuf), Sonnet",
+  "verdict": "pro",
+  "avis": "Aucun point grave : l'appel à e3 tient tel qu'écrit, la première année est cohérente avec l'action 29. Trois remarques moyennes et quatre faibles, toutes reprises dans cette fiche avant son envoi. Un premier avis « non » (agent a081f45b4e7d77ffa) avait trouvé l'état ouvert malgré un gel en erreur, les années d'avant l'appli et le verrou sans la nature de l'écriture : repris aussi."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "e2 (journal-fige-1) et e1b (journal-validable-2) sur main ; e3 (journal-corrections-2) relu « pro », repris par ce lot avant le code."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Module neuf compta/preuves/cloture-exercice.js et son essai ; aucun fichier d'un autre fil modifié (journal-fige.js, journal-corrections.js et api/_cloture.js lus seulement)."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Journaux inventés ; aucune lecture ni écriture en base."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Module pas branché : rien ne change en ligne. Risque pour la suite = dire « ouvert » par erreur : seul une clé lue et absente le donne."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; rien n'est rangé."
+  }
+ },
+ "hors_lot": [
+  "Rangement de la fiche (ajout seul, clé protégée des autres écrivains, deux clôtures en même temps), bouton et date affichée : lot de branchement, avec l'écran validé par Franck.",
+  "Preuve qu'une correction est validée (fiche avec date et auteur, même forme que e2) : lot de rangement des corrections ; ici la liste reçue est celle des corrections validées.",
+  "Ouverture d'une année fabriquée depuis la clôture précédente de l'appli : à faire pour 2027 ; aujourd'hui l'ouverture 2026 vient des comptes 2025 du cabinet.",
+  "Gel et clôture de la location meublée : quand e2 sera branché pour elle ; d'ici là, 2025 ne pourra pas y être close, ni 2026 validée : condition de l'action 29.",
+  "Correction d'une erreur d'un exercice clos : étape 64.",
+  "Exercice qui n'est pas l'année civile : aucun dans l'appli ; à faire si le cas arrive.",
+  "Ancienne clôture api/_cloture.js : à retirer quand les écrans liront la nouvelle."
+ ]
+}
