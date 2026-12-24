@@ -612,6 +612,8 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'admise seulement avec la facture rangée',
       'taux × commission hors taxe, au centime',
       'une facture ne justifie qu\'une ligne',
+      'écrite au journal, taux × total dû hors taxe de la facture, au centime',
+      'écrite seulement si la facture porte la mention d\'autoliquidation',
       'bureaux : statut écrit à part',
       'la liste des règles d\'autoliquidation est vide dans le réglage'
     ],
