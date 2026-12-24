@@ -57,6 +57,13 @@ test('version du navigateur = celle du PC, lue ; package.json de l’appli jamai
   assert.equal(environnement({ PATH: 'p' }).TZ, 'Europe/Paris');
 });
 
+test('recette : le travail « tests » a 25 minutes au moins (coupé à 15 le 24/12/2026 : plus rien ne partait en ligne), 35 au plus', () => {
+  const r = lire('.github/workflows/recette.yml'), t = r.slice(r.indexOf('\n  tests:'), r.indexOf('\n  ecrans:'));
+  assert.match(t, /- run: npm test\n/); assert.doesNotMatch(t, /continue-on-error/);
+  const l = [...t.matchAll(/timeout-minutes: (\d+)/g)].map((x) => Number(x[1]));
+  assert.equal(l.length, 1); assert.ok(l[0] >= 25 && l[0] <= 35, String(l[0]));
+});
+
 test('recette : écrans dans une tâche à part, sans clé ; exigés avant la mise en ligne et relancés sur tout mélange', () => {
   const r = lire('.github/workflows/recette.yml'), i = r.indexOf('\n  ecrans:'), j = r.indexOf('\n  mise-en-ligne:');
   assert.ok(i > 0 && j > i);

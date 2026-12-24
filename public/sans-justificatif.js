@@ -12,12 +12,14 @@
   const IC = { retour: '<path d="M15 5l-7 7 7 7"/>', oui: '<path d="M5 13l4 4L19 7"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>' };
   const RISQUE = 'En cas de contrôle, l’administration fiscale peut la refuser.';
 
-  /** vue : dernière réponse lue ; ecran : depense, choix, fin, liste, verifier */
+  /** vue : dernière réponse lue ; ecran : depense, choix, fin, liste, verifier, papiers */
   const S = { vue: /** @type {any} */ (null), ecran: 'depense', d: /** @type {any} */ (null), saisie: { bien: null, nature: null, annee: null }, passees: new Set(), tranchees: new Set(), dernier: /** @type {any} */ (null), confirme: '', message: /** @type {any} */ (null) };
   const refus = new Set(); // « dépense|code » déjà refusés une fois
   /** connues : dépenses vues dans la file pendant la visite ; aRelire : une réponse tardive est arrivée */
   const connues = new Set();
   let aRelire = false, verrou = 0, lecture = 0, envoi = /** @type {any} */ (null), nouveau = true;
+  /** listes ouvertes par un bouton */
+  const LISTES = ['liste', 'verifier', 'papiers'];
   const restantes = () => R.file(S.vue, S.passees);
   const choisir = () => { S.vue.depenses = (S.vue.depenses || []).filter((x) => !S.tranchees.has(x.id)); };
 
@@ -56,7 +58,7 @@
     if (!await charger()) return undefined;
     if (S.message && S.message.de && (S.vue.decisions || []).some((d) => d.id === S.message.de.corps.ligne && d.choix === S.message.de.quoi)) S.message = { d: S.message.d, titre: 'Choix enregistré', texte: '' };
     const but = S.ecran, meme = S.d && restantes().find((x) => x.id === S.d.id);
-    if (but === 'liste' || but === 'verifier') { if (S.d && !meme) S.d = null; return aller(but); }
+    if (LISTES.includes(but)) { if (S.d && !meme) S.d = null; return aller(but); }
     if (!voulu && S.d && !meme && but !== 'fin') S.message = { d: S.d, titre: 'La liste a changé', texte: (S.vue.decisions || []).some((d) => d.id === S.d.id) ? 'Un choix est enregistré pour cette dépense.' : 'Cette dépense n’est plus à choisir ici.' };
     if (meme && but === 'choix') { S.d = meme; const q = R.questions(S.vue, meme); if (!q.biens.some((b) => b.id === S.saisie.bien)) S.saisie.bien = q.choisi; if (!R.refusValider(meme)) return aller('choix'); }
     return montrer(meme || null, true);
@@ -77,7 +79,7 @@
   function reculer() {
     S.message = null;
     if (S.ecran === 'choix') return montrer(S.d);
-    if (S.ecran === 'liste' || S.ecran === 'verifier') return montrer(S.d && restantes().find((x) => x.id === S.d.id));
+    if (LISTES.includes(S.ecran)) return montrer(S.d && restantes().find((x) => x.id === S.d.id));
     location.href = RETOUR;
     return undefined;
   }
@@ -163,7 +165,7 @@
   // ——— dessin
   const menu = () => `<nav class="menu" aria-label="Compta"><a href="/compta">‹ Toutes les entités</a>${['Accueil', 'Résultats', 'Papiers', 'Agenda', 'Bilan comptable'].map((t, i) => `<a href="/compta?e=lmnp&amp;o=${i}&amp;an=${an}"${i === 2 ? ' class="on" aria-current="page"' : ''}>${t}</a>`).join('')}<a href="/reglages-compta">Réglages</a></nav>`;
   function haut() {
-    const titre = S.ecran === 'liste' ? 'Sans justificatif' : S.ecran === 'verifier' ? 'À vérifier d’abord' : 'Justificatifs manquants', fait = S.tranchees.size + S.passees.size, n = fait + restantes().length, compte = ['depense', 'choix'].includes(S.ecran);
+    const titre = S.ecran === 'liste' ? 'Sans justificatif' : S.ecran === 'verifier' ? 'À vérifier d’abord' : S.ecran === 'papiers' ? 'Papiers attendus' : 'Justificatifs manquants', fait = S.tranchees.size + S.passees.size, n = fait + restantes().length, compte = ['depense', 'choix'].includes(S.ecran);
     return `<div class="haut"><button class="rond" data-a="retour" aria-label="Retour">${svg(IC.retour)}</button><h1${compte ? '' : ' class="titre" tabindex="-1"'}>${titre}</h1><span class="compte">${compte ? `${fait + 1} / ${n}` : ''}</span></div>${compte ? `<div class="barre"><i style="width:${(100 * fait) / n}%"></i></div>` : ''}`;
   }
   /** un message sur une autre dépense que celle affichée la nomme toujours */
@@ -176,10 +178,10 @@
   const carte = (d) => `<div class="carte"><div class="n">${esc(R.libelle(d))}</div>${montant(d.montant)}<p>${esc(R.sous(S.vue, d))}</p></div>`;
   const rangs = (l) => `<ul class="lignes">${l.map(([a, b, fort]) => `<li${fort ? ' class="fort"' : ''}><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join('')}</ul>`;
   const bandeau = () => (S.dernier ? `<div class="ann" role="status"><div><span>${esc(S.dernier.titre)}</span><em>${esc(R.libelle(S.dernier.d))}</em></div><button data-a="reprendre">Annuler</button></div>` : '');
-  /** accès aux deux listes, visibles sur chaque dépense */
+  /** accès aux listes, visibles sur chaque dépense */
   function liens() {
-    const v = R.aVerifier(S.vue).length, revoir = R.aRevoir(S.vue).length, choix = (S.vue.decisions || []).length || S.tranchees.size;
-    return choix || v ? `<div class="liens">${choix ? '<button class="lien" data-a="liste">Sans justificatif' + (revoir ? ` (${revoir} à revoir)` : '') + '</button>' : ''}${v ? `<button class="lien" data-a="verifier">À vérifier d’abord (${v})</button>` : ''}</div>` : '';
+    const v = R.aVerifier(S.vue).length, revoir = R.aRevoir(S.vue).length, choix = (S.vue.decisions || []).length || S.tranchees.size, p = R.papiers(S.vue);
+    return choix || v || !p || p.length ? `<div class="liens">${choix ? '<button class="lien" data-a="liste">Sans justificatif' + (revoir ? ` (${revoir} à revoir)` : '') + '</button>' : ''}${v ? `<button class="lien" data-a="verifier">À vérifier d’abord (${v})</button>` : ''}${!p || p.length ? `<button class="lien" data-a="papiers">Papiers attendus${p ? ` (${p.length})` : ''}</button>` : ''}</div>` : '';
   }
 
   function ecranDepense(d) {
@@ -199,9 +201,9 @@
       <div class="bas"><p class="aide">${manque.length ? `À préciser : ${esc(manque.join(', '))}.` : RISQUE}</p><button class="b oui" data-a="valider2"${R.pret(S.vue, d, s) ? '' : ' disabled'}>Valider sans justificatif</button><div class="duo"><button class="b" data-a="ne-pas">Perso ou inconnu</button><button class="b" data-a="tard">Plus tard</button></div></div>`;
   }
   function ecranFin() {
-    const v = S.vue, liste = v.depenses !== null, n = S.passees.size, t = S.tranchees.size, bloquees = R.aVerifier(v).length, revoir = R.aRevoir(v).length;
-    const titre = !liste ? 'Liste indisponible' : n || bloquees || revoir || !v.decisions ? 'Rien d’autre à choisir' : v.decisions.length ? 'C’est terminé' : 'Aucun justificatif manquant';
-    const textes = !liste ? [R.etat(v.code)] : [t ? `${R.pl(t, 'choix').replace('choixs', 'choix')} ${t > 1 ? 'enregistrés' : 'enregistré'}.` : '', v.code === 'choix-a-calculer' ? 'Les comptes seront refaits au prochain calcul.' : '', n ? `${R.pl(n, 'dépense')} ${n > 1 ? 'remises' : 'remise'} à plus tard : rien n’est enregistré pour ${n > 1 ? 'elles' : 'elle'}.` : '', bloquees ? `${R.pl(bloquees, 'dépense')} à vérifier d’abord.` : '', revoir ? `${revoir} choix à revoir dans « Sans justificatif » : pas pris en compte.` : ''].filter(Boolean);
+    const v = S.vue, liste = v.depenses !== null, n = S.passees.size, t = S.tranchees.size, bloquees = R.aVerifier(v).length, revoir = R.aRevoir(v).length, papiers = R.papiersDits(v);
+    const titre = !liste ? 'Liste indisponible' : n || bloquees || revoir || papiers || !v.decisions ? 'Rien d’autre à choisir' : v.decisions.length ? 'C’est terminé' : 'Aucun justificatif manquant';
+    const textes = !liste ? [R.etat(v.code), papiers].filter(Boolean) : [t ? `${R.pl(t, 'choix').replace('choixs', 'choix')} ${t > 1 ? 'enregistrés' : 'enregistré'}.` : '', v.code === 'choix-a-calculer' ? 'Les comptes seront refaits au prochain calcul.' : '', n ? `${R.pl(n, 'dépense')} ${n > 1 ? 'remises' : 'remise'} à plus tard : rien n’est enregistré pour ${n > 1 ? 'elles' : 'elle'}.` : '', bloquees ? `${R.pl(bloquees, 'dépense')} à vérifier d’abord.` : '', revoir ? `${revoir} choix à revoir dans « Sans justificatif » : pas pris en compte.` : '', papiers].filter(Boolean);
     return `<div class="fin">${messageHtml()}<h2 class="titre" tabindex="-1">${titre}</h2>${textes.map((x) => `<p>${esc(x)}</p>`).join('')}</div>
       <div class="bas">${bandeau()}<button class="b oui" data-a="quitter">Retour aux papiers</button>${liste && n ? `<button class="b" data-a="revoir">Revoir ${n > 1 ? `les ${n} dépenses` : 'la dépense'}</button>` : ''}${liens()}</div>`;
   }
@@ -219,10 +221,17 @@
   const ecranVerifier = () => `<div class="q"><p class="gris">${R.aVerifier(S.vue).length ? 'Ces dépenses ne peuvent pas encore être tranchées ici.' : 'Aucune dépense à vérifier.'}</p><section>${R.aVerifier(S.vue).map((d) => `<div class="o"><div><b>${esc(R.libelle(d))}</b><small>${esc(`${R.eur(Math.abs(d.montant))}, ${R.dateFr(d.date)}`)}</small><small class="a">Raison : ${esc(R.raison(d.code))}.</small></div></div>`).join('')}</section></div>
       <div class="bas"><button class="b oui" data-a="retour">Retour à la liste</button></div>`;
 
+  /** lot A58q : ce que le contrôle de l'année attend encore, par logement ; aucun geste ici */
+  function ecranPapiers() {
+    const l = R.papiers(S.vue);
+    return `<div class="q"><p class="gris">${!l ? `Les papiers de ${an} ne sont pas encore contrôlés.` : l.length ? `Encore à prouver en ${an}. Liste du dernier calcul.` : 'Aucun papier attendu.'}</p><section>${(l || []).map((x) => `<div class="o entier"><div><b>${esc(x.papier)}</b><small>${esc(x.pour)}</small><small class="a">${esc(x.detail)}</small></div></div>`).join('')}</section></div>
+      <div class="bas"><button class="b oui" data-a="retour">Retour à la liste</button></div>`;
+  }
+
   function dessiner() {
     const zone = app.querySelector('.q'), ou = zone && !nouveau ? zone.scrollTop : 0, actif = document.activeElement instanceof HTMLElement ? document.activeElement.dataset : {}, garde = nouveau ? null : { a: actif.a, v: actif.v, id: actif.id };
     nouveau = false;
-    const corps = { depense: () => ecranDepense(S.d), choix: () => ecranChoix(S.d), fin: ecranFin, liste: ecranListe, verifier: ecranVerifier }[S.ecran]();
+    const corps = { depense: () => ecranDepense(S.d), choix: () => ecranChoix(S.d), fin: ecranFin, liste: ecranListe, verifier: ecranVerifier, papiers: ecranPapiers }[S.ecran]();
     app.innerHTML = `<div class="ecran">${menu()}<main class="panneau"${envoi ? ' aria-busy="true"' : ''}>${haut()}${corps}</main></div>`;
     if (ou) /** @type {any} */ (app.querySelector('.q')).scrollTop = ou;
     if (envoi) app.querySelectorAll('button').forEach((b) => { b.disabled = true; });
@@ -239,7 +248,7 @@
     if (a === 'ajouter') { location.href = '/'; return undefined; } // dépôt existant : bouton « + » de l'accueil
     if (a === 'valider1') return questionner();
     if (a === 'tard') return plusTard();
-    if (a === 'liste' || a === 'verifier') return ouvrir(a);
+    if (LISTES.includes(a)) return ouvrir(a);
     if (a === 'revoir') { S.passees.clear(); refus.clear(); return montrer(null); }
     if (a === 'dire') { S.saisie[b.dataset.c] = b.dataset.v; return dessiner(); }
     if (a === 'valider2') return R.pret(S.vue, S.d, S.saisie) ? envoyer({ corps: R.corpsChoix(an, S.d, S.saisie), d: S.d, quoi: 'compter' }) : undefined;

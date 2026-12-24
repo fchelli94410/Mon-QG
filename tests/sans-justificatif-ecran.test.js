@@ -7,8 +7,9 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import '../public/sans-justificatif-regles.js';
 import '../public/compta-mal-lus.js';
+import { papiersAttendus } from '../compta/preuves/papiers-attendus.js';
 import { TOTAUX_NON_SURS } from '../compta/preuves/sans-justificatif-liste.js';
-import { AN, BIENS, CFG, D, IMPOT, LE, P, PLAFOND, SANS_PLAFOND, TOUTES, idDe, monde } from './monde-sans-justificatif.js';
+import { AN, BIENS, CFG, D, IMPOT, LE, P, PLAFOND, SANS_PLAFOND, TOUTES, idDe, immeubles, monde } from './monde-sans-justificatif.js';
 
 const require = createRequire(import.meta.url), R = /** @type {any} */ (globalThis).SansJustificatif;
 let chromium = /** @type {any} */ (null);
@@ -19,7 +20,7 @@ const lire = (/** @type {string} */ f) => readFile(new URL('../' + f, import.met
 const NB = '\u00a0', RIEN = { le: LE, mails: 'rien', documents: 'rien' };
 const dep = (/** @type {any} */ o = {}) => ({ id: 'x', date: '2031-03-10', date_achat: null, montant: -3490, libelle: 'ZORGLUB', bien: null, logement_id: null, code: null, refus_compter: null, natures: TOUTES, recherche: RIEN, ...o });
 const vueDe = (/** @type {any} */ o = {}) => ({ an: AN, a_jour: true, code: null, limites: [], reserves: [], depenses: [dep()], decisions: [], charges: { prouve: 1000, sans_justificatif: 3490, a_prouver: 500, total: 4990 }, attente: null,
-  biens: [{ id: 'b1', nom: 'Bien Un' }, { id: 'b2', nom: 'Bien Deux' }], natures: CFG.sans_justificatif.natures.map((/** @type {any} */ n) => ({ id: n.id, lib: n.lib })), ...o });
+  biens: [{ id: 'b1', nom: 'Bien Un' }, { id: 'b2', nom: 'Bien Deux' }], natures: CFG.sans_justificatif.natures.map((/** @type {any} */ n) => ({ id: n.id, lib: n.lib })), papiers_attendus: [], ...o });
 
 test('montants, dates et réponse lisible : une forme inattendue n’est jamais « rien à valider »', () => {
   assert.deepEqual([R.eur(3490), R.eur(-5), R.eur(123456)], [`34,90${NB}€`, `-0,05${NB}€`, `1\u202f234,56${NB}€`]);
@@ -500,4 +501,80 @@ test('petit téléphone, cinq natures et sept logements : le milieu défile, les
   }
   const y = await ouvrir({ lignes: [P(1, -(PLAFOND + 1))] });
   try { await y.appuyer('Valider sans justificatif'); await y.voir('Meuble, travaux importants ou autre'); assert.equal(await y.p.locator('.puce[data-c=nature]').count(), 3); } finally { await y.fin(); }
+});
+
+// ——— lot A58q : papiers que le contrôle des immeubles attend encore
+const aProuver = (/** @type {string} */ bien, /** @type {string[]} */ raisons, preuves = /** @type {any} */ ({})) => ({ bien, statut: 'a-prouver', raisons, preuves });
+const SANS_INVENTAIRE = { statut: 'a-prouver', raison: 'inventaire-absent' };
+
+test('papiers attendus : une ligne par raison, le logement nommé par les réglages, rien de caché ni de deviné', () => {
+  const dits = (/** @type {any} */ o, an = AN, biens = BIENS) => papiersAttendus(an, { immeubles: immeubles(o) }, biens), prouve = immeubles().immeubles;
+  const deux = dits({ immeubles: [prouve[0], aProuver('b2', ['sans-copropriete'], { copropriete_debut: null, copropriete_suivante: null })], meubles: SANS_INVENTAIRE });
+  assert.deepEqual((deux || []).map((x) => [x.papier, x.pour]), [[`Preuve de propriété après ${AN}`, 'Bien Deux'], [`Inventaire des meubles au 31 décembre ${AN}`, 'Tous les logements']]);
+  assert.match((deux || [])[0].detail, /^Aucun appel du syndic retenu/); assert.doesNotMatch(JSON.stringify(deux), /pas rangé|Bien Un/);
+  assert.deepEqual(dits({}), [], 'tout prouvé');
+  assert.deepEqual(dits({ immeubles: [], meubles: SANS_INVENTAIRE }), [], 'aucun logement');
+  // un seul appel : celui qui manque, jamais « aucun appel »
+  for (const [preuves, papier] of [[{ copropriete_debut: 'e' }, `Appel du syndic émis après ${AN}`], [{ copropriete_suivante: 'e' }, `Appel du syndic de début ${AN}`]]) {
+    const l = dits({ immeubles: [prouve[0], aProuver('b2', ['sans-copropriete'], preuves)] }) || [];
+    assert.deepEqual(l.map((x) => x.papier), [papier]); assert.doesNotMatch(l[0].detail, /aucun appel/i);
+  }
+  assert.equal((dits({ immeubles: [prouve[0], aProuver('b2', ['sans-copropriete'], null)] }) || []).length, 1, 'preuves absentes : la ligne reste');
+  // raisons qui ne sont pas un papier absent, raison inconnue, aucune raison
+  const l = dits({ immeubles: [prouve[0], aProuver('b2', ['avis-exercice-absent', 'lot-absent', 'zz-nouveau', 'constructor'])] }) || [];
+  assert.deepEqual(l.map((x) => [x.papier, x.pour]), [[`Avis de taxe foncière ${AN}`, 'Bien Deux'], ...[1, 2, 3].map(() => ['Preuve à contrôler', 'Bien Deux'])]);
+  assert.equal(l[0].detail, 'Pas reconnu parmi les papiers lus.'); assert.match(l[1].detail, /^Un lot du début/); assert.deepEqual([l[2].detail, l[3].detail], ['À vérifier.', 'À vérifier.']);
+  assert.deepEqual((dits({ immeubles: [prouve[0], aProuver('b2', [])] }) || []).map((x) => x.detail), ['À vérifier.']);
+  // raison commune : une seule ligne si elle touche tous les logements
+  assert.deepEqual((dits({ immeubles: [aProuver('b1', ['preuves-non-declarees', 'lot-absent']), aProuver('b2', ['preuves-non-declarees'])] }) || []).map((x) => x.pour), ['Tous les logements', 'Bien Un']);
+  // plusieurs logements non reconnus : une ligne chacun, l'identifiant n'est pas montré
+  const partis = dits({ immeubles: [aProuver('parti-1', ['lot-absent']), aProuver('parti-2', ['lot-absent']), prouve[0]] }) || [];
+  assert.deepEqual(partis.map((x) => x.pour), ['Logement non reconnu', 'Logement non reconnu']); assert.doesNotMatch(JSON.stringify(partis), /parti-/);
+  // pas contrôlé = null, jamais une liste vide
+  for (const f of [null, undefined, {}, { immeubles: null }, { immeubles: { erreur: 'panne' } }, ...[{ an: AN + 1 }, { version: 'autre' }, { immeubles: null }, { immeubles: [null] }, { immeubles: [{ bien: 'b1', statut: 'zz', raisons: [] }] }, { immeubles: [{ bien: 'b1', statut: 'a-prouver' }] }, { meubles: null }, { meubles: { statut: 'zz' } }].map((o) => ({ immeubles: immeubles(o) }))]) assert.equal(papiersAttendus(AN, f, BIENS), null, JSON.stringify(f));
+});
+
+test('papiers attendus : réponse ancienne ou de forme inattendue = pas encore contrôlés, la liste des dépenses reste lue', () => {
+  for (const p of [undefined, null, 'x', {}, [null], [{}], [{ papier: 'a', detail: 'b' }], [{ papier: 'a', detail: '', pour: 'c' }]]) { const v = R.lire(vueDe({ papiers_attendus: p }), AN); assert.ok(v); assert.equal(R.papiers(v), null); assert.match(R.papiersDits(v), /pas encore contrôlés/); }
+  const un = { papier: 'a', detail: 'b', pour: 'c' };
+  assert.deepEqual([[], [un], [un, un]].map((p) => R.papiersDits(vueDe({ papiers_attendus: p }))), ['', '1 papier attendu.', '2 papiers attendus.']);
+});
+
+test('papiers attendus : donnés par la lecture seule ; un choix ne lit pas la liasse ; base muette = 503', async () => {
+  const m = await monde({ immeubles: immeubles({ meubles: SANS_INVENTAIRE }) });
+  assert.deepEqual((await m.vue()).papiers_attendus.map((/** @type {any} */ x) => x.papier), [`Inventaire des meubles au 31 décembre ${AN}`]);
+  assert.equal((await (await monde({ immeubles: null })).vue()).papiers_attendus, null); assert.equal((await (await monde({ sans: ['liasse'], sansCalcul: true })).vue()).papiers_attendus, null);
+  const lues = /** @type {string[]} */ ([]), espion = new Proxy(m.depot, { get: (t, k) => (typeof t[k] === 'function' ? (/** @type {any[]} */ ...a) => { lues.push(JSON.stringify(a)); return t[k](...a); } : t[k]) });
+  const v = await m.vue(), d = v.depenses[0], poste = await m.appel({ method: 'POST', body: { an: AN, ligne: d.id, choix: 'ne-pas-compter', vu: d.recherche } }, { depot: espion, isLoggedIn: () => true, porte: async () => {} });
+  assert.equal(poste.s, 200); assert.ok(lues.length); assert.doesNotMatch(lues.join(), /base-liasse/); assert.equal(poste.c.papiers_attendus, undefined);
+  const muette = new Proxy(m.depot, { get: (t, k) => (typeof t[k] === 'function' ? async () => { throw new Error('muette'); } : t[k]) });
+  assert.equal((await m.appel({}, { depot: muette })).s, 503);
+});
+
+test('papiers attendus à l’écran : bouton sur la dépense, liste, écran de fin, sans calcul, pas contrôlés', saut, async () => {
+  const biensConnus = [BIENS[0], { ...BIENS[1], nomCourt: 'Bien <b>Deux</b> & fils' }, BIENS[2]], manque = immeubles({ immeubles: [immeubles().immeubles[0], aProuver('b2', ['sans-copropriete', 'texte-non-lu'])], meubles: SANS_INVENTAIRE });
+  for (const [l, h] of [[390, 844], [320, 568], [1440, 900]]) {
+    const x = await ouvrir({ immeubles: manque, lignes: [P(1, -3490), P(2, -700, { verdict: { pieces: ['p'] } }), P(3, -990)], decisions: { [idDe(3)]: D(P(3, -990)) } }, [l, h]);
+    try {
+      await x.voir('34,90'); assert.match(await x.texte(), /1 \/ 1/); await verifier(x.p, `papiers-${l}-1-depense`);
+      await x.appuyer('Papiers attendus (3)'); await x.voir(`Preuve de propriété après ${AN}`); await verifier(x.p, `papiers-${l}-2-liste`);
+      const s = await x.texte(); assert.match(s, /Liste du dernier calcul/); assert.match(s, /Texte d'une pièce absent/); assert.match(s, /Inventaire des meubles au 31 décembre/); assert.doesNotMatch(s, /Bien Un/);
+      assert.equal(await x.p.evaluate(() => document.activeElement && document.activeElement.textContent), 'Papiers attendus');
+      await x.appuyer('Retour à la liste'); await x.voir('34,90'); await x.appuyer('Plus tard'); await x.voir('3 papiers attendus.'); await verifier(x.p, `papiers-${l}-3-fin`);
+    } finally { await x.fin(); }
+  }
+  const cas = /** @type {[any, RegExp, string | null][]} */ ([
+    [{ immeubles: manque, lignes: [P(1, 3490, { regle: 'recette' })], reglages: { biensConnus }, sansCalcul: true }, /Liste indisponible/, 'Papiers attendus (3)'],
+    [{ immeubles: manque, lignes: [P(1, 3490, { regle: 'recette' })] }, /Rien d’autre à choisir/, 'Papiers attendus (3)'],
+    [{ immeubles: null, lignes: [P(1, 3490, { regle: 'recette' })] }, /pas encore contrôlés/, 'Papiers attendus'],
+    [{ lignes: [P(1, 3490, { regle: 'recette' })] }, /Aucun justificatif manquant/, null]]);
+  for (const [o, oui, bouton] of cas) {
+    const x = await ouvrir(o);
+    try {
+      await x.voir(oui); if (bouton) assert.doesNotMatch(await x.texte(), /Aucun justificatif manquant|C’est terminé/); else { assert.equal(await x.p.getByRole('button', { name: /Papiers attendus/ }).count(), 0); continue; }
+      await x.appuyer(bouton); await x.voir(o.immeubles ? 'Encore à prouver' : `Les papiers de ${AN} ne sont pas encore contrôlés.`);
+      if (o.reglages) assert.match(await x.texte(), /Bien <b>Deux<\/b> & fils/, 'nom échappé');
+      await x.appuyer('Retour à la liste'); await x.voir(oui);
+    } finally { await x.fin(); }
+  }
 });
