@@ -1,0 +1,129 @@
+{
+ "lot": "A77s",
+ "demande": [
+  "Ordre du coordinateur (24/12, 1 h 35 UTC) : b9 de l'étape 77, « produits constatés d'avance et versements des plateformes en transit au 31/12 » ; sortir d'abord par programme, sur le journal 2025 en base, la liste de tous les séjours à cheval et versements reçus en janvier 2026, cas à zéro compris, et la donner à l'expert avec la fiche.",
+  "Coordinateur (24/12, 1 h 42 UTC) : « b9 : oui, fiche seule, contrôle sans écriture ».",
+  "Ordre du 24/12 0 h 36 UTC : ne pas toucher journal-lmnp.js, journal-fin-annee.js, journal-gerants.js ; essayer tous les cas réels avant la relecture ; papier manquant = « à prouver »."
+ ],
+ "existant": "Lu le 24/12 sur origin/recette 8c077094 : compta/preuves/sejours-a-recevoir.js (lot A24b) calcule le 418 séjour par séjour ; un versement daté après le 31/12 garde la raison « versement-suivant-non-controle » (jamais contrôlé en banque N+1) ; les versements partis avant le 31/12 et absents de la banque N vont dans « en_transit » (hors total) ; le séjour à cheval versé avant le 31/12 donne la cause « 487 non traité ». compta/preuves/fin-lmnp.js lit déjà la banque des cinq premiers mois de N+1 (« suivantes », api/_compta_lignes_suivantes.js, une seule version du lecteur) pour les dettes (A24g) et les immeubles (A58d), mais ne la passe pas aux séjours. compta/preuves/regularisation.js rend un élément « prouve » quand il n'a plus aucune raison. Cas réels sortis de la base : /mnt/project-files/refaire-zero/preparation/a77-b9-a7-cas.md (projet, hors dépôt).",
+ "preuve_de_fin": "sejoursARecevoir reçoit « suivantes » ; chaque séjour au 418 dont le versement est daté après le 31/12 est relié au VERSEMENT qui le contient, jamais par son seul montant : Airbnb = la ligne « Payout » de l'export qui liste le code du séjour, montant = son champ « verse » ; Abritel = la ligne de paiement elle-même. Ce versement est cherché dans la banque N+1 (même montant au centime, libellé selon config/intermediaires.json, date entre le versement et versement + apresJours, chaque ligne de banque une seule fois pour les deux recherches, par date). Le versement Airbnb n'est retenu que si la somme des nets de ses lignes égale « verse » au centime (sinon raison gardée) ; toute autre ligne du même code hors séjour, de tout signe, empêche « prouve ». Trouvé = raison « versement-suivant-non-controle » retirée, séjour au statut « prouve » avec l'id de la ligne citée ; sinon raison gardée et cause « non trouvé dans la banque lue jusqu'au <date de la dernière ligne lue> ». Même recherche pour « en_transit » (transit prouvé, toujours hors total, sans écriture). VERSION_SEJOURS_A_RECEVOIR passe à sejours-a-recevoir-2 ; commentaire de tête mis à jour. Limite dite : l'OD du journal reste « à prouver » tant que le module entier ne l'est pas (journal-fin-annee.js non touché, causes Booking ouvertes) ; seul le séjour et l'OD de sejours_a_recevoir changent. Tests rouges avant le code, verts après ; en ligne (robot de la fin d'année, 2025) : le séjour Airbnb du 30/12 au 01/01 a le statut « prouve » et cite la ligne CA du 02/01/2026 ; controle-lot sans refus ; npm test 0 échec hors échecs connus.",
+ "cas_reels": [
+  {
+   "cas": "Vrai cas 2025 : séjour Airbnb Courbevoie du 30/12 au 01/01 (2 nuits en 2025), versement lu le 01/01/2026, déjà au 418 « à prouver » ; banque CA du 02/01/2026, libellé « Airbnb Payments », même montant au centime.",
+   "attendu": "Relié par son versement (Payout seul, même montant) ; raison retirée ; séjour « prouve » avec l'id de la ligne de banque ; l'élément du 418 passe « prouve » s'il n'a aucune autre raison ; l'OD du journal reste « à prouver » (module entier incomplet : Booking).",
+   "piege": false
+  },
+  {
+   "cas": "Séjour payé dans un versement groupé (vrai : versement Airbnb du 05/01/2026 qui regroupe deux réservations) alors qu'un autre versement seul, au montant du séjour, arrive dans le délai (vrai : deux versements Airbnb seuls au même montant fin janvier 2026).",
+   "attendu": "Recherche au montant du versement groupé, jamais au montant du séjour : la ligne de l'autre versement n'est jamais prise ; si le versement groupé n'est pas en banque, raison gardée.",
+   "piege": true
+  },
+  {
+   "cas": "Annulation, remboursement ou autre ligne du même code hors séjour, de tout signe, dans un versement après le 31/12.",
+   "attendu": "Raison gardée, cause « ajustement du séjour après le 31/12 » ; jamais prouvé.",
+   "piege": true
+  },
+  {
+   "cas": "Même ligne de banque candidate pour un séjour au 418 et pour un versement « en transit ».",
+   "attendu": "Un seul ensemble de lignes déjà prises pour les deux recherches : la ligne sert une fois.",
+   "piege": true
+  },
+  {
+   "cas": "Banque N+1 non lue (panne, ou lecteur absent : suivantes = null).",
+   "attendu": "Comportement d'avant : raison gardée, rien affirmé.",
+   "piege": true
+  },
+  {
+   "cas": "Banque N+1 lue mais aucune ligne au même montant dans le délai.",
+   "attendu": "Raison gardée ; une cause dit « versement après le 31/12 absent de la banque de l'année suivante » ; jamais prouvé.",
+   "piege": true
+  },
+  {
+   "cas": "Libellé d'une autre plateforme ou d'un autre payeur au même montant (vrai : Abritel versé par « PayPal … VRBO » le 02/01/2026 ; le motif de config est « abritel »).",
+   "attendu": "Pas relié (le motif de config décide) ; raison gardée.",
+   "piege": true
+  },
+  {
+   "cas": "Deux versements au même montant dans le délai (vrai en janvier 2026 : deux versements Airbnb au même montant, à trois jours d'écart).",
+   "attendu": "Chaque ligne de banque sert une seule fois, par date ; s'il y a plus de versements que de lignes, le reste garde sa raison.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque datée avant le versement de la plateforme, ou après versement + apresJours.",
+   "attendu": "Pas reliée.",
+   "piege": true
+  },
+  {
+   "cas": "Montant de banque différent d'un centime (frais).",
+   "attendu": "Pas relié : égalité au centime seulement.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque N+1 en double (deux relevés qui se chevauchent : même compte, date et montant).",
+   "attendu": "Le filtre version_lecteur ne suffit pas : deux lignes candidates identiques = ambiguïté, raison gardée (jamais prouvé sur un choix) ; test dédié.",
+   "piege": true
+  },
+  {
+   "cas": "Versement parti avant le 31/12 et pas vu en banque N (en transit), vu en banque N+1 au même montant.",
+   "attendu": "Listé « transit prouvé » avec la ligne ; toujours hors du total et sans écriture (contrôle). Vrai cas 2025 : aucun (le versement Airbnb du 29/12 est en banque le 29/12) : cas à zéro.",
+   "piege": false
+  },
+  {
+   "cas": "Produit constaté d'avance (487) : séjour à cheval versé avant le 31/12 avec des nuits en N+1.",
+   "attendu": "Inchangé : cause « non traité » gardée. Vrai cas 2025 : aucun pour Airbnb et Abritel ; Booking Arles « séjour parti le 1er janvier non vu » reste à prouver. Aucune écriture 487 dans ce lot.",
+   "piege": false
+  },
+  {
+   "cas": "Booking : versements non lus séjour par séjour (vrai : trois versements Booking de janvier 2026 non reliés).",
+   "attendu": "Hors du contrôle : causes Booking existantes gardées ; aucune ligne Booking prise pour un séjour Airbnb ou Abritel.",
+   "piege": true
+  },
+  {
+   "cas": "Versement du gérant en janvier (vrai : Baltard, compte rendu du 20/01/2026).",
+   "attendu": "Hors du lot (« créances sur les gérants ») : non lu ici.",
+   "piege": false
+  },
+  {
+   "cas": "Robot lancé pour une autre année (an = 2024).",
+   "attendu": "Banque N+1 = 2025, même règle ; rien en dur.",
+   "piege": false
+  },
+  {
+   "cas": "Ordre de l'export faux : une réservation rangée sous le mauvais « Payout ».",
+   "attendu": "La somme des nets des lignes du versement diffère de « verse » : raison gardée pour tous ses séjours.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Banque N+1 illisible : fin-lmnp.js met déjà « banque de l'année suivante non lue » ; les séjours gardent leur raison (cas 2).",
+  "service_sature": "Base lente ou refusée pendant la lecture de la banque N+1 : même chose, rien affirmé, raison gardée.",
+  "donnee_absente": "Banque N+1 absente ou sans la ligne : raison gardée, cause dite (cas 2 et 3)."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a2c12b3d2e2d24613 (expert-comptable et lead développeur, indépendant de l'auteur)",
+  "verdict": "pro",
+  "avis": "Avis avant fiche (agent afa7eedcff125ff8f, sur la liste des cas) : b9 = contrôle sans écriture ; 487 plateformes = 0 sauf Booking Arles à prouver ; le séjour à cheval est déjà au 418 ; textes : CGI art. 38-2 bis, BOI-BIC-BASE-20-10 § 140, PCG art. 1121-1 (418, 467, 487). 1er avis sur la fiche (agent a8d564bc4539d990a) : « non » (GRAVE : relier le séjour par son versement, pas par son montant ; MOYEN : statut par séjour et limite du journal, version du module ; FAIBLE : lignes prises une fois pour les deux recherches, commentaire de tête). Corrigé dans cette version. 2e avis (agent a2c12b3d2e2d24613) : « pro » ; points du 1er avis réglés ; MOYEN : somme des nets du versement = « verse » ; FAIBLE : toute ligne du même code bloque, cause « non trouvé dans la banque lue jusqu'au … », doublons de relevés qui se chevauchent : intégrés avant le gel."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot A24b (418) et A24g (banque N+1 dans fin-lmnp.js) en ligne ; relevés de janvier 2026 en base (compta_lignes, version du lecteur en vigueur)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "24/12 : le fil « Refaire l'appli compta de zéro » prévenu des fichiers (sejours-a-recevoir.js, fin-lmnp.js, config/fin-lmnp.json) ; journal-fin-annee.js non touché ; « Finir déficits » tient api/_compta_journal_lmnp.js, non touché."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "base-journal-lmnp:2025, jeux actifs et compta_lignes lus par clé exacte (une fois) ; code et tests du dépôt."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Un élément du 418 peut passer « prouve » : seulement avec la ligne de banque au centime, le bon libellé, dans le délai et sans autre raison ; aucune écriture nouvelle ; aucune valeur réelle dans le dépôt."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le 418 reprend la raison « versement-suivant-non-controle » au prochain calcul ; rien n'est écrit à la main dans la base."
+  }
+ }
+}
