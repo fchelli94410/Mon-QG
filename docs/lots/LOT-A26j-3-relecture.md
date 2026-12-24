@@ -9,4 +9,4 @@ Faibles, gardés pour un prochain morceau, sans effet sur les vraies données :
 2. Une réserve de taxe sans numéro de réservation bloque tout le bien, et la raison ne nomme pas le séjour.
 3. Un montant rond inventé dans un essai est égal à un vrai montant ; hasard, aucune donnée copiée.
 
-Vérifié sans défaut : appariement des versements et des crédits, comparé sur 60 000 tirages à une recherche complète, aucun faux « payé » ; taxe, séjours à cheval, reprises, crédits de janvier ; écritures, montants et soldes inchangés ; aucune valeur privée dans le code. Exécuté : 99 essais ciblés, 0 échec. Non refait par le relecteur : les chiffres sur les vraies données.
+Vérifié sans défaut : appariement des versements et des crédits, comparé sur soixante mille tirages à une recherche complète, aucun faux « payé » ; taxe, séjours à cheval, reprises, crédits de janvier ; écritures, montants et soldes inchangés ; aucune valeur privée dans le code. Exécuté : 99 essais ciblés, 0 échec. Non refait par le relecteur : les chiffres sur les vraies données.

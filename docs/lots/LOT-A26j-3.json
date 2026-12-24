@@ -13,7 +13,7 @@
  "base": "6110b64a7b8f8dd87441b14302c9a2eb66bafe46",
  "relu": "8f86840c655b0f4f7a1bfb6fc6dc3b39300fe952",
  "rapport": "docs/lots/LOT-A26j-3-relecture.md",
- "rapport_sha256": "70d7d788828e7ea721b11f3dbff6edbeec01c61119f578e82ae5b274f996ccfb",
+ "rapport_sha256": "125825a2ec1b1069334e571469e7b97287c6662a33c6bc6c859ae04f366cbde1",
  "regles_comptables": [
   "lmnp-loyers-bruts-commissions"
  ],
