@@ -1,0 +1,71 @@
+{
+ "lot": "FCI-71i",
+ "code": "e3e76d113b3e1d4efa5ecb035be967ad33a4bfbc",
+ "cas": [
+  {
+   "cas": "FCI, TVA exigible à l'encaissement (tva-enc, 5 écritures, 10 lignes), référence de pièce = n° de facture (journal-entite.js:691).",
+   "conforme": true,
+   "resultat": "Base réelle lue (jeux journal-fci et journal-chelsy 2025, 24/12) + chemin du code : FCI tva-enc 5 écritures, 10 lignes, toutes reliées à une écriture de vente de facture lue (preuve doc:) → pieceDate = f.date ; tests/fci-b3-78a3b.test.js 71i-4"
+  },
+  {
+   "cas": "FCI et Chelsy, affectation du résultat N-1 (affectation-n1, 2 + 3 lignes), date = pv.date_ag lue par programme (affectation.js:59), même si l'écriture est « à prouver ».",
+   "conforme": true,
+   "resultat": "Base réelle lue (jeux journal-fci et journal-chelsy 2025, 24/12) + chemin du code : FCI 2 lignes et Chelsy 3 lignes affectation-n1, preuve doc: du PV lu ; date de l'écriture = date_ag → pieceDate ; date impossible = aucune : tests/ouverture-societes.test.js 71i-3"
+  },
+  {
+   "cas": "FCI et Chelsy, extourne des intérêts courus au 1er jour (extourne-, 2 + 2 lignes), écriture interne sans papier.",
+   "conforme": true,
+   "resultat": "Base réelle lue (jeux journal-fci et journal-chelsy 2025, 24/12) + chemin du code : FCI 2 et Chelsy 2 lignes extourne- au journal OD → natures_pieces des deux entrées : dit date-piece-interne (forme-fec.js inchangé) ; tests/chelsy-c1-journal.test.js 71i-1 ; tests/compta-fec-forme.test.js 71i-7 : forme avec la config réelle FCI et CHELSY = date-piece-interne, aucune date-piece-non-rangee"
+  },
+  {
+   "cas": "Chelsy, frais du notaire (notaire-correction, notaire-frais, notaire-frais-transfert : 3 écritures, 9 lignes), date = date imprimée en tête du dernier relevé lu.",
+   "conforme": true,
+   "resultat": "Base réelle lue (jeux journal-fci et journal-chelsy 2025, 24/12) + chemin du code : Chelsy notaire-correction, notaire-frais, notaire-frais-transfert : 9 lignes, preuve fait:not → pieceDate = dernier.date ; tests/chelsy-notaire-v5.test.js 71i-5"
+  },
+  {
+   "cas": "Chelsy, quote-part de SCI (qp-sci-1, qp-sci-2 : 2 écritures, 4 lignes), date = date_decision du PV lu à deux.",
+   "conforme": true,
+   "resultat": "Base réelle lue (jeux journal-fci et journal-chelsy 2025, 24/12) + chemin du code : Chelsy qp-sci-1 et qp-sci-2 : 4 lignes, écrites seulement avec PV lu à deux (texte_verifie) → pieceDate = date de décision ; texte non vérifié = ni écriture ni date : tests/ouverture-societes.test.js 71i-3"
+  },
+  {
+   "cas": "Chelsy, intérêts courus imprimés (courus-dat, courus-n1-epargne : 2 écritures, 4 lignes).",
+   "conforme": true,
+   "resultat": "Base réelle lue (jeux journal-fci et journal-chelsy 2025, 24/12) + chemin du code : Chelsy courus-dat et courus-n1-epargne : 4 lignes, arrêtés au 31/12 contrôlés → pieceDate = c.au, ep.icneAu ; tests/chelsy-c1-journal.test.js 71i-1, tests/chelsy-c2-2c5.test.js 71i-6"
+  },
+  {
+   "cas": "Chelsy, factures non parvenues (fnp-…, 2 écritures, 4 lignes), écriture au 31/12, factures de N+1 lues par programme (jeu fac).",
+   "conforme": true,
+   "resultat": "Base réelle lue (jeux journal-fci et journal-chelsy 2025, 24/12) + chemin du code : Chelsy fnp ×2 : 4 lignes « prouvé » (jeu fac-chelsy lu par programme) → pieceDate = date de la facture de N+1 (alerte date-piece-apres-ecriture) ; tests/chelsy-c1-journal.test.js 71i-1"
+  },
+  {
+   "cas": "Chelsy, factures soldant le 408 (408-…, 2 lignes), pièce de plusieurs factures (od-fin.js:80).",
+   "conforme": true,
+   "resultat": "Base réelle lue (jeux journal-fci et journal-chelsy 2025, 24/12) + chemin du code : Chelsy 408-…|2024 : 2 lignes, pièce de deux factures → date de la plus récente ; tests/chelsy-c1-journal.test.js 71i-2"
+  },
+  {
+   "cas": "Même entité, factures venues des fiches remplies par IA (pas de jeu fac).",
+   "conforme": true,
+   "resultat": "tests/chelsy-c1-journal.test.js 71i-2 : sans jeu fac (fiches IA) aucune date pour fnp, 408 et don ; même n° de facture porté deux fois : aucune date"
+  },
+  {
+   "cas": "Intérêts du compte rémunéré déduits des relevés de N+1 (courus-n1-<id>, « à prouver », période déduite).",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-2c5.test.js 71i-6 : courus-n1-<id> (part déduite) sans date de pièce"
+  },
+  {
+   "cas": "Banque reprise du cabinet, inventaire, don (FCI 23 lignes, Chelsy 2).",
+   "conforme": true,
+   "resultat": "Base réelle lue (jeux journal-fci et journal-chelsy 2025, 24/12) + chemin du code : FCI banque-cabinet 11 lignes et inventaire 12 lignes, Chelsy don 2 lignes : code non touché, restent date-piece-non-rangee (lot 71j). Attendu après recalcul : FCI 37 → 23, Chelsy 30 → 2"
+  },
+  {
+   "cas": "Location meublée : mêmes moteurs od-fin.js, affectation.js, journal.js et forme-fec.js.",
+   "conforme": true,
+   "resultat": "Empreinte avant (2de0ccaf) et après : cfgFormeLmnp(2025) dcb8bc56c40aa49e = dcb8bc56c40aa49e, config.lmnp e86cc060d805e330 = e86cc060d805e330 ; od-fin.js, affectation.js, journal.js, forme-fec.js non modifiés ; journal-entite.js non importé par le journal de la location meublée"
+  },
+  {
+   "cas": "Écritures « fac-<n°> » (facture de l'exercice, jeu fac) : aucune en 2025 dans les vraies données.",
+   "conforme": true,
+   "resultat": "Hors lot : aucune écriture fac-<n°> en 2025 (base relue), à traiter si besoin dans un lot suivant"
+  }
+ ]
+}

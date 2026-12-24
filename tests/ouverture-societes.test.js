@@ -147,10 +147,10 @@ const lecture = (/** @type {string} */ agent) => ({ sorte: 'pv-sci', entite: 'EN
   citations: [['denomination', 'SCI DES ESSAIS'], ['siren', '123 456 789 RCS PARIS', '123 456 789'], ['exercice_au', APPROUVE, '31 décembre 2029'], ['resultat_net', 'les comptes font apparaître un bénéfice de 1 000,00 euros', '1 000,00'], // inventé
     ['date_decision', 'ASSEMBLÉE GÉNÉRALE ORDINAIRE ANNUELLE DU 15 MAI 2030', '15 MAI 2030'], ['decision', APPROUVE], ['associe', LIGNE], ['parts', 'Société ENT ESSAI, titulaire de 25 parts sociales', '25'], ['quote_part', LIGNE, '250,00'],
     ['attribution', 'Les sommes ainsi attribuées aux associés seront portées au crédit des comptes courants. Cette résolution est adoptée à l\'unanimité.']].map(([champ, phrase, imprime]) => ({ champ, page: 2, phrase, ...(imprime ? { imprime } : {}) })) });
-const quotePart = (/** @type {any[] | null} */ lignes, /** @type {any[]} */ fec) => {
+const quotePart = (/** @type {any[] | null} */ lignes, /** @type {any[]} */ fec, tv = true) => {
   const f = /** @type {any} */ (fusionnerLectures(lecture('un'), lecture('deux'), JUIN)); assert.equal(f.ok, true, f.raison);
   const liste = [{ id: 's1', compte_courant: '455010', siren: '123456789', statuts: { lus: true, clause_cloture: false, date: '2020-01-01', source: 'inventé' }, pv: { 2029: [{ sha256: SHA, page: 3, date_vue: '2031-05-31', source: 'inventé' }] } }];
-  return lancer(lignes, { fec, entite: 'ENT', maintenant: JUIN, pvSci: [{ cle: f.cle, valeur: { ...f.fait, texte_verifie: true } }], sci: { sci: [{ id: 's1', fait: 'x', exercice: '2030-12-31', resultat_n1: 100000, ir: true, parts: 25, parts_total: 100, affectation_lue: true }], a_prouver: [] } },
+  return lancer(lignes, { fec, entite: 'ENT', maintenant: JUIN, pvSci: [{ cle: f.cle, valeur: { ...f.fait, texte_verifie: tv } }], sci: { sci: [{ id: 's1', fait: 'x', exercice: '2030-12-31', resultat_n1: 100000, ir: true, parts: 25, parts_total: 100, affectation_lue: true }], a_prouver: [] } },
     { ...CFG, od: { sci: { produit: '761000', charge: '655000', rattachement: 'decision-ag', liste } } });
 };
 
@@ -277,4 +277,19 @@ test('serveur : même demande deux fois = déjà rangé ; clé recalculée = aut
 
 test('réglages : chaque société qui a un journal est connue du lecteur d\'ouverture', () => {
   for (const e of Object.keys(JSON.parse(readFileSync('config/journal-entites.json', 'utf8')).entites)) assert.ok(Object.hasOwn(REGLAGES.tiers, e), e);
+});
+
+// Lot FCI-71i : date de pièce = date de décision du PV lu à deux (citation contrôlée sur le texte du PDF) ; date de l'AG lue sur le PV
+test('71i-3 : quote-part de SCI datée du PV lu (date de l\'écriture) ; texte du PDF non vérifié : ni écriture ni date ; affectation datée de l\'AG lue', () => {
+  const fec = [F('101300', -90000), F('503000', 102345), F('761000', -12345)], ouv = [O('101300', -90000), O('512200', 102345), O('120000', -12345)]; // inventé
+  const [q] = od(quotePart(ouv, fec), 'qp-');
+  assert.ok(q && /^\d{4}-\d{2}-\d{2}$/.test(q.date));
+  assert.equal(q.pieceDate, q.date);
+  assert.equal(od(quotePart(ouv, fec, false), 'qp-').length, 0);
+  const cfg = { ...CFG, od: { affectation: AFF, inventaire: { journal: 'OD' } } };
+  const jur = { pv_affectation: { date_ag: `${AN}-06-10`, clos: AN - 1, sens: 'benefice', resultat: 150000, affectations: [{ libelle: 'autres reserves', montant: 150000 }], doc: 'doc:x', fait: 'fait:x' }, a_prouver: [] }; // inventé
+  const [a] = od(lancer([O('120000', -150000), O('512001', 150000)], { jur }, cfg), 'affectation-n1');
+  assert.equal(a.pieceDate, `${AN}-06-10`);
+  const [sansDate] = od(lancer([O('120000', -150000), O('512001', 150000)], { jur: { ...jur, pv_affectation: { ...jur.pv_affectation, date_ag: `${AN}-02-30` } } }, cfg), 'affectation-n1');
+  assert.ok(!sansDate || !sansDate.pieceDate, 'date de l\'AG impossible : aucune date de pièce');
 });
