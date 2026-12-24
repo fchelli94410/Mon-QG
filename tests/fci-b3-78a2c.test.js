@@ -26,7 +26,7 @@ test('78a-2c-1 : trois relevés justes → 3/3 égaux, ok ; config FCI avec l\'o
   assert.deepEqual({ total: a.total, controles: a.controles, egaux: a.egaux, ecarts: a.ecarts, non: a.non_controles }, { total: 3, controles: 3, egaux: 3, ecarts: [], non: [] });
   assert.equal(r.journal.controles.ok, true);
   assert.equal(journalDe('FCI').arretes, true);
-  assert.equal(journalDe('CHELSY').arretes, undefined);
+  assert.equal(journalDe('CHELSY').arretes, true); // lot chelsy-arretes : Chelsy a l'option
 });
 
 test('78a-2c-2 : option absente → aucun champ arretes, contrôles identiques', () => {

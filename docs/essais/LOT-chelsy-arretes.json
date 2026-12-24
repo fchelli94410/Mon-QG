@@ -1,0 +1,46 @@
+{
+  "lot": "chelsy-arretes",
+  "code": "0ba20a983b0bdb86ce272df0f5d45220b9a272b8",
+  "cas": [
+    {
+      "cas": "Compte courant réel : 12 relevés mensuels de l'exercice, chacun arrêté au dernier jour du mois, plus un relevé de janvier N+1 (hors exercice).",
+      "conforme": true,
+      "resultat": "Rejeu en lecture seule sur le vrai jeu des relevés 2025 (clé exacte, 24/12) : compte courant 12 arrêtés contrôlés, 12 égaux, relevé de N+1 ignoré. Essai inventé : tests/chelsy-arretes.test.js arretes-1 (relevés de N-1 et N+1 jamais comptés)."
+    },
+    {
+      "cas": "Compte de dépôt à terme réel : un relevé arrêté au 31/12 de N-1 et un au 31/12 de N, sans aucune opération, solde porté par l'à-nouveau seul.",
+      "conforme": true,
+      "resultat": "Rejeu réel : dépôt à terme 1 arrêté (31/12), opérations 0, égal à l'à-nouveau ; celui de N-1 ignoré. Essai : arretes-4 (operations 0 : contrôlé, égal, jamais « non contrôlé »)."
+    },
+    {
+      "cas": "Compte rémunéré réel : relevés seulement les mois où il y a un mouvement (6 dans l'exercice, aucun en décembre), plus un relevé de février N+1.",
+      "conforme": true,
+      "resultat": "Rejeu réel : compte rémunéré 6 arrêtés contrôlés, 6 égaux ; aucun mois inventé (le code ne compte que les relevés rangés). Le solde au 31/12 reste contrôlé par controles.soldes_banque (inchangé)."
+    },
+    {
+      "cas": "Piège : un arrêté différent du journal d'un centime (ligne rattachée au mauvais relevé, ou ligne manquante).",
+      "conforme": true,
+      "resultat": "arretes-2 : premier arrêté faux d'un centime : écart listé avec le compte, controles.ok faux, à-nouveau du compte « a-prouver » avec la raison ; mutation (marquage retiré) : le test devient rouge."
+    },
+    {
+      "cas": "Piège : relevé à date d'arrêté non lue, ou solde imprimé non lu, ou soldes incohérents.",
+      "conforme": true,
+      "resultat": "Règle FCI inchangée, essayée par tests/fci-b3-78a2c.test.js (solde imprimé non lu, soldes incohérents : non contrôlé) ; arretes-3 : compte sans relevé de l'exercice = statut « arrêtés du compte … » à prouver ; arretes-4 : operations absent = non contrôlé, lui et les suivants."
+    },
+    {
+      "cas": "Piège : deux relevés du même mois, ou un mois manquant entre deux relevés du compte courant (période non continue).",
+      "conforme": true,
+      "resultat": "Raisons « relevé en double » et « période non continue » posées par le lecteur des relevés (rl.a_prouver) : listes ECARTE_DOC / ECARTE_COMPTE de journal-entite.js:715-716, inchangées ; coupure de la suite essayée par tests/fci-b3-78a2c.test.js (a_prouver du compte ou du relevé : non contrôlé, ok inchangé). Aucun cas réel en 2025 (rejeu : 0 non contrôlé)."
+    },
+    {
+      "cas": "Piège : relevé du dépôt à terme avec operations 0 (contrôlé) ou operations absent (non contrôlé).",
+      "conforme": true,
+      "resultat": "arretes-4 : operations 0 contrôlé (non_controles vide pour le compte, égaux = contrôlés), operations absent non contrôlé ; mutation « !r.operations » : le test devient rouge."
+    },
+    {
+      "cas": "Piège : écriture hors banque sur un compte 512 datée avant un arrêté (ex. à-nouveau repris d'un autre compte du cabinet vers le compte du DAT).",
+      "conforme": true,
+      "resultat": "Code inchangé : à-nouveau toujours compté, écriture hors banque comptée à sa date (journal-entite.js:758) ; rejeu réel : l'à-nouveau du DAT repris du compte de placement du cabinet donne l'arrêté du 31/12 égal."
+    }
+  ]
+}
