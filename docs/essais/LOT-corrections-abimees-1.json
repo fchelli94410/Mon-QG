@@ -1,0 +1,56 @@
+{
+ "lot": "corrections-abimees-1",
+ "code": "d6b4d4059593d60c9106d3f04fff0471535c2f71",
+ "cas": [
+  {
+   "cas": "Correction validée dont le même montant a été changé dans ses lignes et dans la cible gardée : écriture déséquilibrée.",
+   "conforme": true,
+   "resultat": "tests/journal-corrections.test.js, réussi le 24/12 : refusée, aucune proposition"
+  },
+  {
+   "cas": "Montant en texte, montant à virgule ou montant absent, des deux côtés.",
+   "conforme": true,
+   "resultat": "tests/journal-corrections.test.js, réussi le 24/12 : trois formes refusées"
+  },
+  {
+   "cas": "Lignes vides des deux côtés, ou une seule ligne.",
+   "conforme": true,
+   "resultat": "tests/journal-corrections.test.js, réussi le 24/12 : liste vide et ligne seule refusées"
+  },
+  {
+   "cas": "Compte absent, vide ou pas un numéro, des deux côtés, sur l'écriture juste.",
+   "conforme": true,
+   "resultat": "tests/journal-corrections.test.js, réussi le 24/12 : refusé ; avant le code, le module proposait une écriture sur un compte absent, vide ou « x »"
+  },
+  {
+   "cas": "Montant négatif, équilibré, des deux côtés.",
+   "conforme": true,
+   "resultat": "tests/journal-corrections.test.js, réussi le 24/12 : accepté, deux corrections proposées"
+  },
+  {
+   "cas": "Champ inconnu ou source vide dans une correction rangée.",
+   "conforme": true,
+   "resultat": "tests/journal-corrections.test.js, réussi le 24/12 : champ inconnu et source vide refusés"
+  },
+  {
+   "cas": "Champ inconnu glissé dans la cible gardée d'une écriture juste (il serait recopié dans les écritures suivantes).",
+   "conforme": true,
+   "resultat": "tests/journal-corrections.test.js, réussi le 24/12 : refusé dès la première lecture"
+  },
+  {
+   "cas": "Date : la correction est datée du dernier jour de l'exercice, sa cible porte la vraie date.",
+   "conforme": true,
+   "resultat": "tests/journal-corrections.test.js, réussi le 24/12 : chaîne juste relue depuis JSON : rien à proposer"
+  },
+  {
+   "cas": "Chaînes justes : changée, nouvelle, disparue avec raison, remplacée, revenue, sur plusieurs passages et sur les trois moteurs.",
+   "conforme": true,
+   "resultat": "tests/journal-corrections.test.js, réussi le 24/12 : soixante chaînes au hasard et trois moteurs toujours verts"
+  },
+  {
+   "cas": "Paire entière retirée en base, ou correction équilibrée mais fausse des deux côtés.",
+   "conforme": true,
+   "resultat": "limite connue et gardée, aucun essai : une paire retirée est proposée de nouveau (vu par le relecteur) ; hors lot"
+  }
+ ]
+}
