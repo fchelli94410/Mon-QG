@@ -86,8 +86,8 @@ test('lancement : société inconnue des comptes suivis, à la lettre près = ar
   const y = wf('compta-journal.yml'), etapes = y.slice(y.indexOf('    steps:')).split(/\n {6}- /).slice(1);
   const i = etapes.findIndex((e) => /annees\.mjs --an="\$AN" --date="\$DATE" --entite="\$ENTITE" >>/.test(e));
   assert.match(etapes[i], /\n {10}ENTITE: \$\{\{ inputs\.entite \}\}\n/, 'la saisie arrive au contrôle');
-  assert.ok(i > 0 && etapes.slice(0, i).every((e) => /^uses: actions\/(checkout|setup-node)@/.test(e)), 'premier geste du robot');
-  for (const e of etapes.slice(i + 1)) if (/if: always\(\)/.test(e) && !/annees\.mjs --limite/.test(e)) assert.match(e, /if: always\(\) && steps\.annee\.outputs\.an != ''/, 'sautée (sauf l’année en retard, vraie alerte : 2e erreur) si la saisie est refusée : ' + e.slice(0, 60));
+  assert.ok(i > 0 && etapes.slice(0, i).every((e) => /^uses: actions\/(checkout|setup-node)@/.test(e) || /\n {8}run: node scripts\/garde-fou\.mjs debut-compta$/.test(e.trimEnd())), 'premier geste du robot, après le garde-fou des offres gratuites (il ne lit que GitHub)');
+  for (const e of etapes.slice(i + 1)) if (/if: always\(\)/.test(e) && !/annees\.mjs --limite|garde-fou\.mjs fin-compta|steps\.compte\.outputs\.nom != ''/.test(e)) assert.match(e, /if: always\(\) && steps\.annee\.outputs\.an != ''/, 'sautée (sauf l’année en retard, vraie alerte : 2e erreur) si la saisie est refusée : ' + e.slice(0, 60));
 });
 
 const LE = Date.parse('2026-12-22T21:34:00Z'), H = 3600e3;

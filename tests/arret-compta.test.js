@@ -33,7 +33,7 @@ const APREM = '2027-01-13T15:00:00Z', MATIN = '2027-01-13T05:20:00Z';
 
 test('plafonds : ils tiennent dans les offres gratuites, avec la sauvegarde ; absent, en texte ou dans le désordre = erreur', () => {
   const s = reglages(config);
-  assert.ok(31 * r.jour_mo + s.cycle_mo <= config.supabase.limite_mo); assert.ok(31 * r.jour_mo <= config.compta.hebergement_mo);
+  assert.ok(31 * r.jour_mo + s.cycle_mo <= config.supabase.limite_mo); assert.ok(31 * r.jour_mo <= 5000, 'Render : 5 Go par mois ; Vercel : 10');
   assert.ok(r.jour_mo + s.nuit_mo <= 160, 'un jour de semaine plein');
   assert.ok((31 * r.jour_mo + 26 * s.nuit_mo + 5 * s.complete_mo) / 31 <= 160, 'la moyenne du cycle, dimanches compris');
   for (const faux of [null, {}, { compta: { ...config.compta, passe_mo: '25' } }, { compta: { ...config.compta, appel_mo: undefined } }, { compta: { ...config.compta, appel_mo: 26 } }, { compta: { ...config.compta, jour_mo: 20 } }]) assert.throws(() => reglagesCompta(faux), /transfert\.json/);
