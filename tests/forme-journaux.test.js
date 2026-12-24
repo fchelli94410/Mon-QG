@@ -83,12 +83,12 @@ test('un seul élément faux dans une longue liste bloque, et dit combien, sans 
 });
 
 test('champ inconnu : dit et bloquant ; clé d\'un dictionnaire : ni inconnue, ni dite ; nom de clé douteux jamais dit', () => {
-  const v = juste('societe'); v.balance['411000'] = { statut: 'prouve' }; v.auxiliaires = { 411000: { ZORGLUB: { solde: 12 } } };
+  const v = juste('societe'); v.balance['411000'] = { statut: 'prouve' }; v.auxiliaires = { 411000: { ZORGLUB: { solde: 12 } } }; // inventé
   assert.equal(jugerForme(v, 'societe', ATTENDU).valide, true);
   v.nouveau_controle = { ok: false }; v['Zorglub SA'] = 12; v.controles.constructor = 1; Object.defineProperty(v, '__proto__', { value: 3, enumerable: true });
   const r = jugerForme(v, 'societe', ATTENDU);
   assert.deepEqual(r.inconnus, ['.?', '.controles.constructor', '.nouveau_controle', '.nouveau_controle.ok']); assert.equal(r.valide, false); assert.deepEqual(r.bloquants, []);
-  assert.doesNotMatch(JSON.stringify([r, formeDe(v, 'societe')]), /orglub|411000/i);
+  assert.doesNotMatch(JSON.stringify([r, formeDe(v, 'societe')]), /orglub|411000/i); // inventé
 });
 
 test('une liste exigée qui vaut null, un texte ou un objet : ce qu\'elle devait contenir manque, donc bloque', () => {
@@ -148,7 +148,7 @@ test('FEC du cabinet absent : ne bloque pas ; toute autre erreur de comparaison 
 
 test('règles des experts : miroirs du journal, dépense acceptée, à-nouveaux, solde imprimé, causes', () => {
   const l = juste('lmnp'), f = juste('fec-lmnp'), s = juste('societe'), vu = (/** @type {any} */ v, /** @type {string} */ nom) => champs(jugerForme(v, nom, ATTENDU));
-  l.journal.raisons = [{ code: 'sans-justificatif', nombre: 2 }, { code: 'validation-dans-un-autre-lot' }]; l.journal.sans_justificatif.comptees = [{ source: 'x', compte: '606', montant: 1 }]; l.journal.listes.zeros = ['x'];
+  l.journal.raisons = [{ code: 'sans-justificatif', nombre: 2 }, { code: 'validation-dans-un-autre-lot' }]; l.journal.sans_justificatif.comptees = [{ source: 'x', compte: '606', montant: 1 }]; l.journal.listes.zeros = ['x']; // inventé
   assert.deepEqual(jugerForme(l, 'lmnp', ATTENDU), { valide: true, bloquants: [], inconnus: [] });
   l.journal.raisons.push({ code: 'lignes-a-prouver', nombre: 1 }); assert.deepEqual(vu(l, 'lmnp'), ['.journal.raisons[].code=lignes-a-prouver']); l.journal.raisons = [];
   f.comparaison.raisons = ['journal-brouillon', 'raisons-du-journal', 'lignes-a-prouver', 'lignes-retirees-a-prouver'].map((code) => ({ code, nombre: 1 })); assert.deepEqual(vu(f, 'fec-lmnp'), []);
@@ -162,7 +162,7 @@ test('règles des experts : miroirs du journal, dépense acceptée, à-nouveaux,
 });
 
 test('vrai calcul du journal LMNP (monde d\'essai) : chaque champ exigé est rangé ; il est bloqué pour les bonnes raisons', async (t) => {
-  const m = await monde({ lignes: [P(1, -3490), P(2, -1200)], decisions: { [idDe(1)]: D(P(1, -3490)) } }), [v, f] = [await m.depot.etatLire(`base-journal-lmnp:${AN}`), await m.depot.etatLire(`base-fec-comptes:${AN}`)];
+  const m = await monde({ lignes: [P(1, -3490), P(2, -1200)], decisions: { [idDe(1)]: D(P(1, -3490)) } }), [v, f] = [await m.depot.etatLire(`base-journal-lmnp:${AN}`), await m.depot.etatLire(`base-fec-comptes:${AN}`)]; // inventé
   const attendu = { ...attenduDe('LMNP', AN, { lmnp: CFG }), calcul: v.calcul, a_jour: true }, r = jugerForme(v, 'lmnp', attendu), g = jugerForme(f, 'fec-lmnp', attendu);
   t.diagnostic(`champs inconnus : ${[...r.inconnus, ...g.inconnus].join(', ') || 'aucun'}`);
   assert.equal(r.valide, false); assert.ok(champs(r).includes('.journal.raisons[].code=achats-de-decembre-non-lus')); assert.ok(!champs(r).some((x) => /validation-dans-un-autre-lot|sans-justificatif/.test(x)));
@@ -171,17 +171,17 @@ test('vrai calcul du journal LMNP (monde d\'essai) : chaque champ exigé est ran
 });
 
 test('vrai moteur des journaux de société : liste des soldes vide et « ok » vrai, bloqué quand même', () => {
-  const cfg = { attente: '471000', virement_interne: '580000', ouverture: { code: 'AN' }, comptes: { b: '512001' }, journaux: { b: { code: 'BQ' } }, contreparties: { r: '768000' } }, lignes = [{ id: 'b|x|1', compte: 'b', date: '2031-02-01', montant: 500, libelle: 'x', regle: 'r', statut: 'reliee' }];
+  const cfg = { attente: '471000', virement_interne: '580000', ouverture: { code: 'AN' }, comptes: { b: '512001' }, journaux: { b: { code: 'BQ' } }, contreparties: { r: '768000' } }, lignes = [{ id: 'b|x|1', compte: 'b', date: '2031-02-01', montant: 500, libelle: 'x', regle: 'r', statut: 'reliee' }]; // inventé
   const j = (/** @type {any} */ soldes) => { const x = construireJournal({ an: 2031, cfg, lignes, soldes }); return { ...juste('societe'), ecritures: x.ecritures, balance: x.balance, controles: x.controles }; }, a = { ...ATTENDU, arretes: false, ventes: false };
   const vide = j({}); assert.equal(vide.controles.ok, true); assert.deepEqual(champs(jugerForme(vide, 'societe', a)), ['.controles.soldes_banque=nombre différent']);
-  assert.deepEqual(champs(jugerForme(j({ b: { date: '2031-12-31', solde: 500 } }), 'societe', a)), []);
-  assert.deepEqual(champs(jugerForme(j({ b: { date: '2031-11-30', solde: 500 } }), 'societe', a)), ['.controles.soldes_banque[].date=différent']);
+  assert.deepEqual(champs(jugerForme(j({ b: { date: '2031-12-31', solde: 500 } }), 'societe', a)), []); // inventé
+  assert.deepEqual(champs(jugerForme(j({ b: { date: '2031-11-30', solde: 500 } }), 'societe', a)), ['.controles.soldes_banque[].date=différent']); // inventé
 });
 
 test('vrai rangement d\'une société, sans grand livre ni FEC : jugé d\'après ses réglages, bloqué champ par champ', async (t) => {
   const E = Object.keys(REGLAGES.entites).find((k) => !REGLAGES.entites[k].arretes) || '', e = E.toLowerCase(), compte = Object.keys(REGLAGES.entites[E].comptes)[0], faits = creerFaits(stockageMemoire()), m = new Date('2026-01-01T00:00:00Z');
   const colonnes = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face'];
-  const cl = { colonnes, compteurs: { lignes: 1 }, lignes: [['a', compte, '2031-02-01', -500, 'x', null, null, null, 'a-prouver', 'r', null]] }, rl = { comptes: [{ compte, releves: [{ au: '2031-12-31', nouveau: -500 }] }] };
+  const cl = { colonnes, compteurs: { lignes: 1 }, lignes: [['a', compte, '2031-02-01', -500, 'x', null, null, null, 'a-prouver', 'r', null]] }, rl = { comptes: [{ compte, releves: [{ au: '2031-12-31', nouveau: -500 }] }] }; // inventé
   const [kc, kr] = [cleJeu(`classement-${e}`, 2031, cl), cleJeu(`releves-${e}`, 2031, rl)];
   await faits.ajouter([[kc, cl], [cleFin(`classement-${e}`, 2031, m), { jeu: kc }], [kr, rl], [cleFin(`releves-${e}`, 2031, m), { jeu: kr }]]);
   assert.equal((await rangerJournalEntite(2031, E, { faits, base: async () => [], maintenant: m })).ok, true);
@@ -195,7 +195,7 @@ test('forme relevée : types, nombres et valeurs fermées seulement ; jamais un 
   const f = formeDe(v, 'societe'), de = (/** @type {string} */ c) => f.find((x) => x.champ === c);
   assert.deepEqual(de('.statuts[].statut'), { champ: '.statuts[].statut', types: ['texte'], nombre: 2, connu: true, valeurs: { 'a-prouver': 1, 'hors liste': 1 } });
   assert.deepEqual(de('.statuts[].raison'), { champ: '.statuts[].raison', types: ['null', 'texte'], nombre: 2, connu: true });
-  assert.doesNotMatch(JSON.stringify([f, jugerForme(v, 'societe', ATTENDU)]), /orglub|1234/i);
+  assert.doesNotMatch(JSON.stringify([f, jugerForme(v, 'societe', ATTENDU)]), /orglub|1234/i); // inventé
   for (const g of GENRES) assert.ok(FORMES.some((n) => Object.values(LISTE.journaux[n].exigences).some((r) => Object.hasOwn(/** @type {any} */ (r), g))), g);
   for (const n of FORMES) for (const r of Object.values(LISTE.journaux[n].exigences)) assert.doesNotMatch(dire(r), /undefined/);
 });
@@ -206,7 +206,7 @@ test('programme : la fiche, la requête qui ne rend que la forme, et les codes d
   assert.match(texte, /bloque aujourd'hui tout journal/); assert.doesNotMatch(texte, /undefined/);
   assert.deepEqual(ecartsDeCodes({ ...LISTE }, { ARRETS: ['banque-absente'], RAISONS: ['zorglub-neuf'] }).absents, ['zorglub-neuf']); assert.ok(ecartsDeCodes(LISTE, { ARRETS: [], RAISONS: [] }).disparus.includes('moteur-faux'));
   const q = requete(LISTE, 2031); assert.match(q, /base-journal-lmnp:2031/); assert.match(q, /fin:journal-/); assert.doesNotMatch(q, /\b(insert|update|delete|drop|alter)\b/i); assert.throws(() => requete(LISTE, /** @type {any} */ ("2031'; drop")), /année/);
-  const lignes = [{ forme: 'societe', champ: '.balance.411000.solde', type: 'number', nombre: 2, valeurs: null }, { forme: 'societe', champ: '.statuts[].statut', type: 'string', nombre: 3, valeurs: 'a-prouver:3' }, { forme: 'societe', champ: '.neuf', type: 'object', nombre: 1, valeurs: null }];
+  const lignes = [{ forme: 'societe', champ: '.balance.411000.solde', type: 'number', nombre: 2, valeurs: null }, { forme: 'societe', champ: '.statuts[].statut', type: 'string', nombre: 3, valeurs: 'a-prouver:3' }, { forme: 'societe', champ: '.neuf', type: 'object', nombre: 1, valeurs: null }]; // inventé
   const lues = lireRequete(lignes, LISTE); assert.deepEqual(lues.societe.map((x) => [x.champ, x.connu]), [['.balance.*.solde', true], ['.neuf', false], ['.statuts[].statut', true]]);
   const avec = fiche(LISTE, lues, { ARRETS, RAISONS }); assert.match(avec, /inconnus[^\n]*\n[^\n]*`\.neuf`/i); assert.match(avec, /a-prouver \(3\)/);
   assert.throws(() => lireRequete({}, LISTE), /illisible/); assert.throws(() => lireRequete([{ forme: 'autre', champ: '.x' }], LISTE), /illisible/);

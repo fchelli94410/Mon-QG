@@ -4,7 +4,8 @@
 // Fonctions pures, sans lecture ni écriture ; ce qui sort ne porte jamais un montant, un nom, un compte ni un texte libre.
 import { createRequire } from 'node:module';
 
-/** @type {any} */ export const LISTE = createRequire(import.meta.url)('../../config/forme-journaux.json');
+const req = createRequire(import.meta.url);
+/** @type {any} */ export const LISTE = req('../../config/forme-journaux.json');
 /** genres d'exigence : chaque champ exigé en porte un, et un seul */
 export const GENRES = Object.freeze(['egale', 'plein', 'vide', 'liste', 'entier', 'booleen', 'absent', 'comme', 'attendu', 'nombre', 'valeurs', 'a_trancher']);
 const OPTIONS = ['pourquoi', 'facultatif', 'si', 'sauf', 'permanent'], ATTENDUS = ['an', 'entite', 'cloture', 'calcul', 'comptes', 'arretes', 'ventes'];

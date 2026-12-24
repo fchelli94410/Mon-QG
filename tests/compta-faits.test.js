@@ -109,7 +109,8 @@ test('anti-contournement : seul api/_faits.js écrit les préfixes doc:, fait:, 
   for (const d of ['api', 'compta', 'robots', 'pc', 'scripts']) parcourir(d);
   // exceptions écrites, avec leur raison : api/_coeur/sites.js › source_id « doc:<id de mail> » d'une tâche (table des tâches, pas qg_etat) ;
   // api/_compta_garde.js (lot 9.1) › préfixes LUS par tranche pour la mesure, jamais écrits (tests/compta-garde.test.js : ni ajouter ni inserer)
-  const permis = new Set([join('api', '_faits.js'), join('api', '_coeur', 'sites.js'), join('api', '_compta_garde.js')]);
+  // scripts/forme-journaux.mjs (lot forme-journaux-1) › préfixe LU dans le texte d'une requête, qui n'est pas lancée (tests/forme-journaux.test.js : aucun mot d'écriture)
+  const permis = new Set([join('scripts', 'forme-journaux.mjs'), join('api', '_faits.js'), join('api', '_coeur', 'sites.js'), join('api', '_compta_garde.js')]);
   const fautifs = fichiers.filter((p) => !permis.has(p) && /['"`](doc|fait|jeu|fin):/.test(readFileSync(p, 'utf8').replace(/^\s*\/\/.*$/gm, '')));
   assert.deepEqual(fautifs, [], 'clés de faits écrites hors de api/_faits.js');
 });
