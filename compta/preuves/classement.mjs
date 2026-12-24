@@ -10,7 +10,7 @@
 
 import crypto from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
-import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
+import { appli, garderAussiALArret, sansChiffre, texteDuPdf } from './charger.mjs';
 import { lireCartesDifferees, jugerCartesDifferees } from './releves.js';
 import { ecartsDeLAnnee } from './annees.js';
 import { lireFec, priseParSource } from './intermediaires.js';
@@ -180,6 +180,7 @@ async function main() {
   // étape 5 (relevé, pas encore bloquant) : chaque ligne « pièce attendue » cherchée dans les pièces rangées des biens
   const attendues = j.classees.filter((/** @type {any} */ u) => u.categorie?.type === 'piece').map((/** @type {any} */ u) => ({ id: `${u.id}#${u.part}`, date: u.date, montant: u.montant, libelle: sansPied(u.libelle), regle: u.regle }));
   const surPlace = SANS_CACHE ? null : await memoireSurPlace({ appel: appli, chemin: process.env.MEMOIRE_CLASSEMENT }); // lot memoire-classement-1 : seulement le nouveau
+  garderAussiALArret(surPlace);
   const cache = creerCache({ appel: appli, sansCache: SANS_CACHE, reemploi: reemploiLecture({ texte: versions.texte }), surPlace }); // lot A-3b-1 : lectures sans OCR gardées
   console.log(`mémoire du robot : ${SANS_CACHE ? 'ignorée (--sans-cache, tout est relu)' : 'lue en base'} ; version de lecture ${versions.lecture}, version des requêtes ${versions.fouille}`);
   const outilsPJ = { pdf: lirePdfJoint, image: ocrImage, xls: lireXls, doc: lireDoc, msg: lireMsg };
