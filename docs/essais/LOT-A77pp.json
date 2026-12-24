@@ -1,0 +1,101 @@
+{
+ "lot": "A77pp",
+ "code": "7e4990d25ad60a133920508fb2c60ca5e4dcc07c",
+ "cas": [
+  {
+   "cas": "Versement de l'export relié à un reçu PayPal du même montant, relevé PayPal complet, aucun crédit de banque pour lui",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « un reçu relié et contrôlé : 108 au débit, 467 au crédit, à la date et pour le montant du reçu ; le 467 est soldé, loyers inchangés » : réussi"
+  },
+  {
+   "cas": "Plusieurs versements reliés, dont deux du même montant le même jour",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « une écriture par reçu, jamais une somme : deux jumeaux du même jour donnent deux écritures, acceptées par le journal » : réussi"
+  },
+  {
+   "cas": "Versement trouvé sur PayPal et aussi en banque (virement PayPal vers la banque pris pour un versement, ou jumeau payé en banque)",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « versement trouvé aussi en banque : jamais écrit une deuxième fois, quel que soit l'autre doute » : réussi"
+  },
+  {
+   "cas": "Versement relié à un reçu PayPal, avec aussi un crédit de banque Airbnb du même montant dans le délai, et en plus un autre doute : montant imprimé différent de la somme de ses lignes, versement sans ligne ou illisible, relevé PayPal incomplet, ou jumeau que rien ne paie",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « versement trouvé aussi en banque : jamais écrit une deuxième fois, quel que soit l'autre doute » : réussi"
+  },
+  {
+   "cas": "Virement de PayPal vers un compte de banque suivi, classé comme virement ou opération privée",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « virement de PayPal vers la banque, classé comme virement ou opération privée : le 467 n'est crédité qu'une fois » : réussi"
+  },
+  {
+   "cas": "Reçu PayPal sans versement en face, ou versement sans reçu (listé « à prouver » dans le jeu)",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « reçu ou versement non relié : pas écrit, compté, famille incomplète ; les reliés restent « à prouver » » : réussi"
+  },
+  {
+   "cas": "Relevé PayPal incomplet pour une autre raison (période partielle, solde qui ne se suit pas, entrée d'un type inconnu), avec des versements reliés un pour un",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « relevé PayPal incomplet : écritures « à prouver » avec la raison, jamais reliées » : réussi"
+  },
+  {
+   "cas": "Montant du reçu différent du versement de l'export",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « montant du reçu différent du versement : pas écrit, listé » : réussi"
+  },
+  {
+   "cas": "Versement dont le montant imprimé diffère de la somme de ses lignes, ou jumeau d'un versement que rien ne paie",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « versement différent de la somme de ses lignes, jumeau impayé ou versement de l'exercice d'avant : argent arrivé, écrit, « à prouver » » : réussi"
+  },
+  {
+   "cas": "Même versement ou même reçu présent deux fois dans le jeu ; versement inconnu de l'export ; reçu sans date, d'une autre année, avant le versement ou après le délai du réglage",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « double, versement inconnu, sans référence, sans date, autre année, avant le versement, après le délai : pas écrits, listés ; les autres écrits » : réussi"
+  },
+  {
+   "cas": "Versement qui contient une ligne écartée (séjour entier de l'exercice d'avant, bien sans compte)",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « versement avec une ligne écartée : reçu écrit en entier, le montant écarté reste visible au 467 » : réussi"
+  },
+  {
+   "cas": "Relevé PayPal absent (la personne n'a pas PayPal)",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « pas de relevé PayPal : même journal qu'avant, aucune réserve nouvelle » : réussi"
+  },
+  {
+   "cas": "Relevé PayPal présent mais d'une autre version du lecteur ou calculé sur un autre export Airbnb",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « relevé d'une autre version, d'un autre export ou illisible : rien d'écrit, raison dite, loyers gardés » : réussi"
+  },
+  {
+   "cas": "Écritures d'Airbnb refusées en entier (jeu périmé, double compte possible)",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « famille refusée, export principal ou autre profil non lu, compte de l'exploitant absent : aucun reçu écrit » : réussi"
+  },
+  {
+   "cas": "Versements ou profils non lus en base (export principal absent, autre profil déclaré non lu)",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « famille refusée, export principal ou autre profil non lu, compte de l'exploitant absent : aucun reçu écrit » : réussi"
+  },
+  {
+   "cas": "Compte de l'exploitant absent de la configuration",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « famille refusée, export principal ou autre profil non lu, compte de l'exploitant absent : aucun reçu écrit » : réussi"
+  },
+  {
+   "cas": "Autre exercice que 2025, autre personne",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « un reçu relié et contrôlé : 108 au débit, 467 au crédit, à la date et pour le montant du reçu ; le 467 est soldé, loyers inchangés » : réussi"
+  },
+  {
+   "cas": "Compte 626200 affiché dans une liste ou un export",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « compte 626200 : intitulé général, sans nom de bien ; numéro et classement inchangés » : réussi"
+  },
+  {
+   "cas": "Dépense sans justificatif du même montant qu'un reçu PayPal, tranchée par l'utilisateur",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js, test « dépense sans justificatif tranchée par l'utilisateur, du même montant qu'un reçu : gardée « à trancher », jamais une charge en double » : réussi"
+  }
+ ]
+}
