@@ -3,7 +3,7 @@ Verdict : pro
 Lot FCI-71b (étape 71, 24/12/2026) : libellé d'un compte absent du FEC de N-1, lu au grand livre de l'exercice rangé, ou, pour un compte créé par la configuration (attente, virement interne) seulement, libellé du plan comptable général d'une liste fermée de config.
 
 Base : 60b6b9c54df5cd4683f4ec95642e81a144022df3
-Relu : a7f9f7e2721e7a9a2543fe6c2f45588eaf2dd5e8
+Relu : 81bf5f3b5808d4e3aa023c4ed6729b0790267ae4
 
 ## Première relecture (agent aa1391af, de la base à 5a0e859bd51cdf1fc9aa7f9b51011338fde4bbe7) : pro, 0 GRAVE
 - MOYEN 1 : sources.gl citait un grand livre ignoré (autre version, sans totaux). Corrigé (4a53add9) : sources.gl = null dans ce cas, test ajouté.
@@ -15,4 +15,7 @@ Relu : a7f9f7e2721e7a9a2543fe6c2f45588eaf2dd5e8
 - Corrections justes ; empreinte, « déjà rangé », branche LMNP et panne de lecture inchangés ; aucune valeur déduite ; aucune donnée privée.
 - FAIBLE : a_prouver null maintenant refusé (le lecteur écrit toujours un tableau) ; une base déjà rangée avec un grand livre refusé est réécrite une fois.
 
-Essais : docs/essais/LOT-FCI-71b.json (code 4a53add98aaa08f509c84777361bc9fc3b53974e). Tests : tests/fci-71b-libelles.test.js (11), tests/compta-fec-forme.test.js, 855 tests liés verts.
+## Troisième relecture (agent acb79050, de a7f9f7e2721e7a9a2543fe6c2f45588eaf2dd5e8 à 81bf5f3b5808d4e3aa023c4ed6729b0790267ae4) : pro
+- Seul changement de code : commentaire « // inventé » sur une date de test (contrôle des nombres avant la recette) ; essais remis sur b7753ad08367a241e6243cde9abf61dae5a81314 ; test 11/11.
+
+Essais : docs/essais/LOT-FCI-71b.json (code b7753ad08367a241e6243cde9abf61dae5a81314). Tests : tests/fci-71b-libelles.test.js (11), tests/compta-fec-forme.test.js, 855 tests liés verts.
