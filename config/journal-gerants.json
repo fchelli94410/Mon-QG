@@ -51,6 +51,12 @@
   "taux": "\\s\\d+(?:[.,]\\d+)?\\s*%\\s*(?:x|sur)\\s*\\d+(?:[ .,]\\d{3})*(?:[.,]\\d\\d?)?\\s*$",
   "mois": "janvier|janv|jan|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|sep|octobre|oct|novembre|nov|decembre|dec"
  },
+ "compte_courant": {
+  "_source": "Lot A77lh (24/12/2026), règle lmnp-gerant-compte-courant. honoraires : libellé imprimé, mois, année, base et taux ; mois : noms entiers, un début d'au moins trois lettres et d'un seul mois suffit ; taux_tva : 20 % en centièmes de pour cent (CGI, art. 278).",
+  "honoraires": "honoraires de gestion\\s+(\\p{L}+)\\.?\\s+(\\d{4})\\s*\\(\\s*(\\d[\\d\\s]*(?:[.,]\\d\\d?)?)\\s*x\\s*(\\d\\d?(?:[.,]\\d\\d?)?)\\s*%\\s*\\)\\s*$",
+  "mois": ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"],
+  "taux_tva": 2000
+ },
  "delai_banque_jours": 45,
  "delai_virement_jours": 10
 }
