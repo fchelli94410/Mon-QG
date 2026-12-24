@@ -28,6 +28,7 @@
 //   POST ?op=ouverturelmnp&an=AAAA  étape 66 : ouverture LMNP de l'année suivante = bilan déposé de AAAA, sans retouche, rangée en base : codes et nombres seulement
 //   POST ?op=nuitsfaits&an=AAAA  lot 31 : jeu « nuits » (nuits par bien et par mois) depuis les jeux des plateformes : comptes seulement
 //   POST ?op=gerantfaits&source=ID&an=AAAA  comptes rendus d'un gérant en faits : corps vide = fichiers à lire ; { fichiers: [{ id, nom, modifie, octetsSha, texte }] } = rangement
+//   POST ?op=facturesbase&an=AAAA  lot booking-relecture-2 : factures relues depuis leur texte en base, sans OneDrive (codes et nombres)
 //   POST ?op=facturefaits&source=ID&an=AAAA  factures d'un intermédiaire en faits (lot base 3g) : même échange que gerantfaits
 //   POST ?op=avisfaits&an=AAAA[&sorte=declaration]  avis d'impôt (action 39) ou déclaration déposée (action 41a) de l'exercice en faits : {} puis { avis: [{ id, empreinte, texte }] } ;
 //   GET ?op=documents&an=AAAA&entite=FCI / POST ?op=documentsfaits&an=AAAA&entite=FCI : relevés de factures en faits (lot FCI-31b-1) ;
@@ -131,6 +132,7 @@ async function repondre(req, res) {
     }
     // lot recalcul-base : trois ops sans OneDrive, donc avant la demande de jeton (robot « Classement », vérifié par opAutorisee)
     if (op === 'recalculbase' && req.method === 'POST') return send(res, 200, await (await import('./_compta_recalcul.js')).recalculerBase(await corps(req)));
+    if (op === 'facturesbase' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_factures.js')).relireFacturesBase(Number(u.get('an'))));
     if (op === 'taxefaits' && req.method === 'POST' && u.get('base') === '1') return send(res, 200, await (await import('./_compta_faits_taxe.js')).rangerTaxeTva(Number(u.get('an')), { base: true }));
     // lot A77d : journal en partie double LMNP et comparaison au FEC du cabinet (robot « Classement », api/_compta_acces.js) ; codes et nombres seulement
     if (op === 'journallmnp' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_lmnp.js')).rangerJournalLmnp(Number(u.get('an'))));

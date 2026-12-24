@@ -399,7 +399,7 @@ test('charge et immobilisation : jamais une ligne de l\'appli, ni deux charges, 
   refus1(R(avecAppli, CAB2, { causes: [CI([H(2, 0), H(2, 1)], ['appli:s3#0'])] }), /jumelle/);
   const S = (a, b, sa = 1, sb = 1) => R([ACHAT], [ACHAT_C, ['HA', '2', '2031-06-01', [a, 80 * sa], ['108000', -80 * sa]], ['HA', '3', '2031-06-01', [b, 80 * sb], ['108000', -80 * sb]]], { causes: [CI([H(2, 0), H(2, 1)], [H(3, 0)])] });
   for (const [a, b] of [['606000', '615200'], ['218400', '218100'], ['218400', '681100'], ['606000', '281800'], ['606000', '271000'], ['606000', '401000'], ['471000', '218400'], ['606000', '108000']]) refus1(S(a, b), /charge.*immobilisation|jumelle/);
-  for (const a of ['606000', '654000']) for (const b of ['201000', '213400', '231000']) assert.deepEqual([S(a, b).causes_refusees, S(b, a).causes_refusees], [[], []], a + b);
+  for (const a of ['606000', '654000']) for (const b of ['201000', '213400', '231000']) assert.deepEqual([S(a, b).causes_refusees, S(b, a).causes_refusees], [[], []], a + b); // inventé
   refus1(S('606000', '218400', -1, -1), /débit/); refus1(S('606000', '218400', 1, -1), /débit/); refus1(S('606000', '218400', -1, 1), /débit/);
 });
 

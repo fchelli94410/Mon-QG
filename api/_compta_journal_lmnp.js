@@ -44,7 +44,7 @@ const JOURNAL = req('../config/journal-entites.json').lmnp;
 const REGLES_CASES = req('../config/liasse_is.json').resultat;
 /** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */
 const JEUX_LUS_PLATEFORMES = [...JEUX_PLATEFORMES, 'nuits', 'paypal', 'taxe-tva'];
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-17';
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-20';
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
@@ -172,7 +172,17 @@ function comptesControles(j, cfg) {
  *   modules?: { ecrituresFinAnnee?: any, journalLmnp?: any, comparerFec?: any, ecrituresPlateformes?: any, ecrituresAutreProfil?: any, ecrituresGerants?: any, ecrituresConciergerie?: any, ecrituresTvaCommissions?: any } }} [d] modules : remplacés par les tests seulement
  * @returns {Promise<any>}
  */
-export async function rangerJournalLmnp(an, d = {}) {
+export async function rangerJournalLmnp(an, d) {
+  if (d) return calculer(an, d);
+  // lot calcul-a-part : robot qui redemande après une réponse perdue = le calcul déjà en route, jamais deux à la fois. Le serveur répond 504 à 300 s et le robot
+  // redemande jusqu'à 90 s après : il doit encore rejoindre le premier. Au-delà de 600 s, suspendu = plus attendu
+  const deja = enCours.get(an); if (deja && Date.now() - deja.le < 600e3) return deja.p;
+  const c = { le: Date.now(), p: calculer(an, {}) }; enCours.set(an, c);
+  try { return await c.p; } finally { if (enCours.get(an) === c) enCours.delete(an); }
+}
+/** @type {Map<number, { le: number, p: Promise<any> }>} */ const enCours = new Map();
+/** @param {number} an @param {any} d */
+async function calculer(an, d) {
   try { return await ranger(an, d); } catch { return { ok: false, code: 'lecture-ratee' }; }
 }
 
@@ -212,7 +222,7 @@ async function ranger(an, d) {
   const recevoir = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp.sejours_a_recevoir : null;
   // séjours d'un bien à facture annuelle de conciergerie (lot arles-brut-1), avant les plateformes : ses séjours ne leur manquent plus
   const aut = M.ecrituresAutreProfil({ an, comptes: cfg.intermediaires || {}, biensConnus, config: cfgTaxe, taxeTva: ap.jeux['taxe-tva'] || null, jeux: ap.jeux, pieces: ap.pieces, airbnbPrincipal: pf.principal, liasseFraiche: liasse.fr.ok, sejoursARecevoir: recevoir, od: fin.od, classement: jeu && jeu.lignes, piecesDebits: relues.debits });
-  const plat = M.ecrituresPlateformes({ an, comptes: cfg.intermediaires || {}, biensConnus, jeux: pf.jeux, nuits: pf.jeux.nuits, faits: pf.faits, liasseFraiche: liasse.fr.ok, sejoursARecevoir: recevoir,
+  const plat = M.ecrituresPlateformes({ an, comptes: cfg.intermediaires || {}, exploitant: cfg.exploitant, biensConnus, jeux: pf.jeux, nuits: pf.jeux.nuits, faits: pf.faits, liasseFraiche: liasse.fr.ok, sejoursARecevoir: recevoir,
     od: fin.od, classement: jeu && jeu.lignes, banque: lignes, piecesDebits: relues.debits, ouvertures: ouv.ouvertures, ecritsAilleurs: aut.ecrits,
     airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, taxeTva: pf.jeux['taxe-tva'], versementsBooking: ap.pieces });
   // comptes rendus des gérants (lot A77j)
