@@ -1,0 +1,136 @@
+{
+  "lot": "forme-journaux-1",
+  "code": "181127f34e2e5b9402d86642a921daa8a11991e7",
+  "cas": [
+    {
+      "cas": "Vrai journal LMNP 2025 (forme lue en base)",
+      "conforme": true,
+      "resultat": "Forme réelle relevée le 24/12, hors dépôt : 0 champ inconnu ; empêchent : raisons (familles incomplètes), prêts incomplets, dettes ouvertes, rubriques non calculées, section TVA des commissions absente. Essai « vrai calcul du journal LMNP » : même jugement sur le vrai calcul, monde inventé"
+    },
+    {
+      "cas": "Vraie comparaison au FEC 2025",
+      "conforme": true,
+      "resultat": "Forme réelle relevée le 24/12, hors dépôt : 0 champ inconnu ; empêchent : écarts et causes à prouver, causes non calculées. Essai « vrai calcul du journal LMNP » : aucune raison recopiée du journal ne bloque"
+    },
+    {
+      "cas": "Vrais journaux FCI et Chelsy 2025",
+      "conforme": true,
+      "resultat": "Forme réelle relevée le 24/12, hors dépôt : 0 champ inconnu dans les deux ; « ok » vrai partout ; empêchent : lignes, comptes et statuts à prouver"
+    },
+    {
+      "cas": "Société : liste des soldes de banque vide, « ok » reste vrai",
+      "conforme": true,
+      "resultat": "Essai « vrai moteur des journaux de société » : liste vide, « ok » vrai : bloqué, nombre différent"
+    },
+    {
+      "cas": "Société : arrêtés de relevé non contrôlés, « ok » reste vrai (FCI)",
+      "conforme": true,
+      "resultat": "Essai « réglages de l'entité » : non_controles rempli : bloqué, pas vide"
+    },
+    {
+      "cas": "Entité sans contrôle des arrêtés ni des ventes en réglage (Chelsy)",
+      "conforme": true,
+      "resultat": "Essai « réglages de l'entité » : réglage absent : pas exigé ; présent : jugé ; vrai rangement : ni arrêtés ni ventes demandés"
+    },
+    {
+      "cas": "Entité avec arrêtés ou ventes en réglage, champ absent du journal",
+      "conforme": true,
+      "resultat": "Essai « réglages de l'entité » : réglage présent, champ absent : bloqué, absent"
+    },
+    {
+      "cas": "Moins d'écritures de vente que de factures de l'exercice",
+      "conforme": true,
+      "resultat": "Essai « réglages de l'entité » : une écriture pour deux factures : bloqué, différent"
+    },
+    {
+      "cas": "Dépense sans justificatif acceptée par le propriétaire",
+      "conforme": true,
+      "resultat": "Essai « règles des experts » : sans-justificatif et dépenses comptées passent, lignes-a-prouver bloque"
+    },
+    {
+      "cas": "Raison de journal inventée, jamais vue",
+      "conforme": true,
+      "resultat": "Essai « FEC du cabinet absent » : valeur jamais vue : bloque, dite « hors liste », avec le code s'il en a la forme"
+    },
+    {
+      "cas": "Champ nouveau ajouté par un autre lot dans le journal",
+      "conforme": true,
+      "resultat": "Essai « champ inconnu : dit et bloquant » : dit et bloquant ; les vrais calculs sont essayés sans exiger 0 inconnu : aucun essai des autres lots cassé"
+    },
+    {
+      "cas": "Champ exigé qui disparaît, ou vaut null au lieu d'une liste",
+      "conforme": true,
+      "resultat": "Essai « chaque exigence de la liste a sa panne » : chaque champ retiré bloque, « absent » ; Essai « une liste exigée qui vaut null » : null, texte ou objet : bloque"
+    },
+    {
+      "cas": "Compte de tiers ou numéro de compte jamais vu dans la balance",
+      "conforme": true,
+      "resultat": "Essai « champ inconnu : dit et bloquant » : ni inconnu, ni bloquant, et son nom n'est dans aucune sortie"
+    },
+    {
+      "cas": "Champ qui porte un nom d'objet JavaScript (constructor, __proto__)",
+      "conforme": true,
+      "resultat": "Essai « champ inconnu : dit et bloquant » : constructor et __proto__ : champs inconnus ordinaires"
+    },
+    {
+      "cas": "Journal d'une autre année ou d'une autre société ; comparaison d'un autre calcul que le journal",
+      "conforme": true,
+      "resultat": "Essai « attendu : année, société, clôture » : chaque différence bloque"
+    },
+    {
+      "cas": "FEC du cabinet absent",
+      "conforme": true,
+      "resultat": "Essai « FEC du cabinet absent » : passe ; quatre autres erreurs bloquent"
+    },
+    {
+      "cas": "À-nouveaux égaux au centime au FEC de l'exercice précédent",
+      "conforme": true,
+      "resultat": "Essai « règles des experts » : lu-cabinet passe ; egal-euro, a-prouver, ecart bloquent"
+    },
+    {
+      "cas": "Un seul élément faux dans une longue liste (un solde de banque, un prêt)",
+      "conforme": true,
+      "resultat": "Essai « un seul élément faux dans une longue liste » : bloque avec le nombre, sans dire lequel"
+    },
+    {
+      "cas": "Solde d'un gérant : l'imprimé dit autre chose que le calcul de l'appli",
+      "conforme": true,
+      "resultat": "Essai « règles des experts » : imprimé rempli : bloque, à trancher"
+    },
+    {
+      "cas": "Compte « à prouver » mais égal à celui du cabinet (société)",
+      "conforme": true,
+      "resultat": "Essai « règles des experts » : cause « repris-cabinet » passe, statut a-prouver bloque"
+    },
+    {
+      "cas": "Code ajouté ou retiré dans le code des journaux",
+      "conforme": true,
+      "resultat": "Essai « programme : la fiche, la requête » : code neuf dit absent de la liste, code retiré dit disparu ; aujourd'hui aucun des deux"
+    },
+    {
+      "cas": "Listes d'habitude vides (refus, ruptures, écarts, dépenses acceptées) cette fois remplies",
+      "conforme": true,
+      "resultat": "Essai « chaque exigence de la liste a sa panne » : journal juste avec les listes remplies ou vides selon la règle ; Essai « règles des experts » : dépenses comptées et liste « zéros » remplies : 0 inconnu"
+    },
+    {
+      "cas": "Paiement à la conciergerie sans facture",
+      "conforme": true,
+      "resultat": "Essai « règles des experts » : bloque, pas vide"
+    },
+    {
+      "cas": "Écart du résultat avant impôt sans cause, comptes tous expliqués (société)",
+      "conforme": true,
+      "resultat": "Essai « règles des experts » : écart sans cause : bloque ; Essai « comparaisons strictes » : résultat égal : pas de cause demandée"
+    },
+    {
+      "cas": "Robot en échec : l'ancien journal d'une société est encore le journal actif",
+      "conforme": true,
+      "resultat": "Essai « attendu : année, société, clôture » : à jour non dit ou faux : bloque"
+    },
+    {
+      "cas": "Fiche et jugement publiés dans le dépôt ou un journal de robot",
+      "conforme": true,
+      "resultat": "Essai « forme relevée : types, nombres » : nom et montant glissés dans le journal : absents de toutes les sorties"
+    }
+  ]
+}
