@@ -53,7 +53,7 @@ test('exercice en cours, rien de classé : l\'ouverture au centime après la tab
     assert.deepEqual(v.ecritures[0].lignes.map((/** @type {any} */ y) => [y.compte, y.debit, y.credit]), [['101300', 0, 90000], [rep['518000'] || '518000', 500, 0], [rep['503000'] || '503000', 89500, 0]]);
     assert.ok(v.ecritures.every((/** @type {any} */ x) => x.date === `${AN}-01-01` && x.lignes.every((/** @type {any} */ y) => y.statut === 'a-prouver')));
     assert.equal(await m.vrai(), null, 'aucun journal définitif');
-    const b = await robot(r); assert.equal(b.c, 0); assert.match(b.t, /2 écritures, dont 1 d'ouverture, 1 extourne\(s\), 0 tirée\(s\) de papiers ; lignes de banque pas encore classées/);
+    const b = await robot(r); assert.equal(b.c, 0); assert.match(b.t, /2 écritures, dont 1 d'ouverture, 1 extourne\(s\), 0 tirée\(s\) de papiers ; 0 compte\(s\) 486 \(charges payées d'avance\) non repris ; lignes de banque pas encore classées/);
     assert.doesNotMatch(b.t, /90000|89500|900,00|::error/);
   }
 });
@@ -165,7 +165,7 @@ test('jeu à part : la forme du FEC ne le trouve pas ; aucun code ne le lit ; de
 test('robot : ancienne appli, réponse vide ou illisible, réseau coupé = rouge ; FEC en échec = arrêt avant ; à juger = passage d\'avant', async () => {
   const bon = await (await monde('FCI')).provisoire();
   assert.equal((await robot({ ok: false, erreur: 'accès refusé' })).c, 1);
-  for (const x of [null, undefined, '', {}, { ok: true }, { ...bon, provisoire: undefined }, { ...bon, ecritures: '2' }, { ...bon, aProuver: -1 }, { ...bon, controlesOk: 'oui' }, { ...bon, equilibre: null }, { ...bon, classees: undefined }, { ...bon, classees: true }, new Error('coupé')]) {
+  for (const x of [null, undefined, '', {}, { ok: true }, { ...bon, provisoire: undefined }, { ...bon, ecritures: '2' }, { ...bon, aProuver: -1 }, { ...bon, controlesOk: 'oui' }, { ...bon, equilibre: null }, { ...bon, classees: undefined }, { ...bon, classees: true }, { ...bon, ouverts486: null }, { ...bon, ouverts486: '1' }, { ...bon, ouverts486: -1 }, { ...bon, ouverts486: 0.5 }, new Error('coupé')]) {
     const r = await robot(x); assert.equal(r.c, 1); assert.match(r.t, /::error::journal provisoire FCI 2030 : réponse illisible/);
   }
   assert.equal((await robot({ ...bon, refusees: 1, controlesOk: false })).c, 1);
@@ -173,6 +173,13 @@ test('robot : ancienne appli, réponse vide ou illisible, réseau coupé = rouge
   const j = await robot({ ok: false, code: 'exercice-pas-a-juger', erreur: 'exercice pas encore à juger' }, true, { ok: true, lignes: 1 });
   assert.equal(j.c, 1); assert.ok(!j.vus.includes('op=journalprovisoire') && !j.vus.includes('op=formefec') && !j.vus.includes('op=liasseentite')); assert.ok(j.vus.includes('op=journalentite'));
   /** @type {string[]} */ const d = []; assert.equal(await journalProvisoire(AN, 'CHELSY', /** @type {any} */ (async () => bon), (m) => d.push(m)), 0); assert.equal(d.length, 1);
+});
+
+test('robot : nombre de comptes 486 non repris dit ; appli plus ancienne : nombre non rendu, passage jugé comme avant', async () => {
+  const bon = await (await monde('FCI')).provisoire(); assert.equal(bon.ouverts486, 0);
+  const d = await robot(bon); assert.equal(d.c, 0); assert.match(d.t, / ; 0 compte\(s\) 486 \(charges payées d'avance\) non repris ; /);
+  const u = await robot({ ...bon, ouverts486: 2 }); assert.equal(u.c, 0); assert.match(u.t, / ; 2 compte\(s\) 486 /); assert.doesNotMatch(u.t, /486000|::error::/);
+  const { ouverts486, ...vieux } = bon; void ouverts486; const v = await robot(vieux); assert.equal(v.c, 0); assert.match(v.t, / ; 486 : nombre non rendu ; /);
 });
 
 test('branchement : robot « Journal de banque » seul, opération à part, demande rejouable ; location meublée et société inconnue refusées', async () => {
