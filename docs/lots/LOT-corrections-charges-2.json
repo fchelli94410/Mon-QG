@@ -6,9 +6,9 @@
  "verdict": "pro",
  "graves": 0,
  "base": "7984f2c52e33231c84f53eed1c5c3aa6c1eb6402",
- "relu": "4aae52f0fc14ac266dee7426ce00a76e7e7b46a0",
+ "relu": "56e61eb5942cfe4418bf0ee9a82bd6050a6dd203",
  "rapport": "docs/lots/LOT-corrections-charges-2-relecture.md",
- "rapport_sha256": "176343c406c58eb375b41e14e0e3768b872be3f789f92ca4dfd8ba01f4237812",
+ "rapport_sha256": "c1b7230dbf6c9e02ec985d403b69487666c778c6131bbc83a6bc59b58ba32e7a",
  "refus": [
   {
    "raison": "Premier relecteur (aa8dc8283ad8a2837) : second paiement de l'exercice de correction ignoré aux cas 1 et 2 ; corrigé dans a2e19820"
@@ -223,6 +223,9 @@
    "reponse_illisible": "Tests : liste, FEC, mouvements ou faits illisibles = erreur dite sans écriture ; un fait mal écrit = cet écart seul ; nombre non fini = faits illisibles",
    "service_sature": "sans objet : module pur, aucun appel",
    "donnee_absente": "Tests : valeur pas lue = null, le cas ne s'applique pas ; mouvement non lu bloque tout ; paiement non lu = écriture marquée et comptée, jamais présentée comme vérifiée"
-  }
+  },
+  "tests": "Test du lot 16/16, test 51e et inventaires 0 échec, eslint et tsc à 0 ; npm test complet : voir la ligne ajoutée après son passage",
+  "retour_arriere": "git revert des commits du lot : module pur, branché nulle part, aucune donnée écrite",
+  "controle_en_ligne": "Rien à regarder en ligne : le module n'est branché sur aucun journal ni écran (64c) ; contrôle = rejouer l'essai privé sur la version en ligne (8 écritures marquées, 21 sans), lecture seule"
  }
 }

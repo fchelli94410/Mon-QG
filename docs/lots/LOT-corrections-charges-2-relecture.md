@@ -3,7 +3,7 @@ Verdict : pro
 Lot corrections-charges-2 (24/12/2026, étape 64b, morceau a) : compta/preuves/corrections-charges.js propose, sans rien passer ni enregistrer, l'écriture débit du compte de l'exploitant (108) et crédit du 772 pour les charges comptées en trop d'un exercice clos, cas 1, 2 et 4 du choix correction-erreur-comptable. Une pièce payée au total (exercice clos plus exercice de correction) plus que sa juste dépense n'a aucune écriture : le trop-payé est une créance sur le fournisseur. Un paiement pas lu laisse l'écriture, avec les clés lues et la marque « double-paiement-pas-verifie », comptée.
 
 Base : 7984f2c52e33231c84f53eed1c5c3aa6c1eb6402
-Relu : 4aae52f0fc14ac266dee7426ce00a76e7e7b46a0
+Relu : 56e61eb5942cfe4418bf0ee9a82bd6050a6dd203 (code 4aae52f0fc14ac266dee7426ce00a76e7e7b46a0 et ses essais, lus par le dernier relecteur)
 
 Avis avant code : agent a06aed51c3e7227a3, « pro ».
 Relecture du code :
