@@ -1,6 +1,6 @@
 {
   "lot": "ouverture-lmnp-1",
-  "code": "b2e298f6548d554c0851beb386009eb2d22abf70",
+  "code": "21c39a5d862bd6c6465633cc5f8d26d59d83f7d8",
   "cas": [
     {
       "cas": "Cas 1 de action-66 : ouverture LMNP 2026 en base, 41 lignes (108, 129, cinq prêts 164, immobilisations 211 à 218, amortissements 2813 à 2818, 408), ni 512, ni 401, ni 467",
@@ -10,7 +10,7 @@
     {
       "cas": "Cas 2 : les 5 comptes de banque sont personnels, aucun 512 dans la clé",
       "conforme": true,
-      "resultat": "Clé réelle : aucun compte 512 ; l'écriture AN = exactement les 41 lignes de la clé (rien d'ajouté). Banques : chemin des relevés (relevesDuJournal, soldesOuverture) non touché ; tests existants A77d verts."
+      "resultat": "Clé réelle : aucun compte 512 (lu par lireOuverture, script hors dépôt ; le journal 2026 lui-même n'a pas tourné, pas de jeu « classement » 2026). Branchement : l'écriture AN ne contient que les lignes de la clé (tests A77d ouverture-lmnp-1) ; chemin des relevés (soldesOuverture) non touché, tests existants verts."
     },
     {
       "cas": "Cas 3 : prêt BRED de Saint-Maurice absent de la clé",
@@ -55,12 +55,12 @@
     {
       "cas": "FEC de 2025 absent ou illisible en 2026, clé valide (essai inventé)",
       "conforme": true,
-      "resultat": "Test « clé différente du FEC de N-1 … FEC absent » : écriture AN = clé, sources.fec_precedent_ouverture « absent », calcul ok."
+      "resultat": "Test « clé différente du FEC … FEC absent » : écriture AN = clé, fec_precedent_ouverture « absent ». Test « cas 4 » : FEC de N-1 illisible (nombre de lignes faux) = « absent », aucune extourne, cause fec-precedent-absent, aucun arrêt."
     },
     {
       "cas": "Cas 4 de action-66 : 408 ouvert dans la clé, FEC du cabinet de 2025 égal à la clé",
       "conforme": true,
-      "resultat": "Couvert par la règle d'égalité FEC/clé : FEC égal = faits passés à extournesOuverture (test cas 1, fec_precedent_ouverture « egal ») ; l'extourne elle-même reste jugée par A77g1 (tests A77g1 verts). FEC différent = aucune extourne (test cas 8)."
+      "resultat": "Test « ouverture-lmnp-1 cas 4 » : 408 de la clé, FEC de N-1 égal à la clé (charge à payer du 31/12 en OD) = une extourne écrite (408 au débit, charge au crédit), aucune cause ; le test échoue si les faits du FEC ne sont pas passés (essayé en retirant la ligne)."
     },
     {
       "cas": "FEC de 2025 remplacé, même 408 mais autre total ou autre compte que la clé (essai inventé)",
@@ -70,12 +70,12 @@
     {
       "cas": "Compte d'immobilisation du tableau d'amortissement absent de la clé (essai inventé)",
       "conforme": true,
-      "resultat": "Chemin des dotations non touché (lot A77-b11) : immobilisations-journal.js lit l'écriture AN, désormais faite de la clé ; tests A77d de b11 verts."
+      "resultat": "Non testé sur le chemin clé : règle du lot A77-b11 (dotation sans immobilisation dans l'écriture AN = écartée) appliquée au journal quelle que soit la source de l'écriture AN ; tests A77d de b11 verts."
     },
     {
       "cas": "Clé portant un 512, 58 ou 471 (essai inventé)",
       "conforme": true,
-      "resultat": "Comportement existant de journal-lmnp.js non touché ; la clé réelle n'a ni 512, ni 58, ni 471."
+      "resultat": "Non testé sur le chemin clé : comportement existant de journal-lmnp.js (écriture AN refusée si elle touche ces comptes) non touché ; la clé réelle n'a ni 512, ni 58, ni 471."
     }
   ]
 }
