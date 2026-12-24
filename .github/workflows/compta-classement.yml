@@ -4,7 +4,7 @@
 # cabinet. Un écart ne bloque plus s'il est inscrit dans compta/ecarts-acceptes.json. Journal public : aucun montant ni libellé.
 name: Classement (compta)
 # 22/12 (C9) : la cible est dans le nom du passage ; surveillance.yml ne ferme que l'alerte de la même cible (tests/alerte-par-cible.test.js)
-run-name: ${{ github.workflow }}${{ inputs.an && format(' · {0}', inputs.an) || '' }}${{ inputs.sans_cache == 'oui' && ' · complet' || '' }}${{ inputs.date && ' · essai' || '' }}${{ inputs.depuis_la_base == 'oui' && ' · depuis la base' || '' }}
+run-name: ${{ github.workflow }}${{ inputs.an && format(' · {0}', inputs.an) || '' }}${{ inputs.sans_cache == 'oui' && inputs.depuis_la_base != 'oui' && ' · complet' || '' }}${{ inputs.date && ' · essai' || '' }}${{ inputs.depuis_la_base == 'oui' && ' · depuis la base' || '' }}
 on:
   schedule:
     - cron: '40 6 * * *' # chaque nuit, après les comptes intermédiaires (6 h 10 UTC)
