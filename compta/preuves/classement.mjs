@@ -18,7 +18,8 @@ import { texteBrut, inscritsOrphelins } from './intermediaires.mjs';
 import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement, sansPied, unites } from './classement.js';
 import { messageJeu, ligneEnBase, ecartsBase } from '../faits/classement.js';
 import { messageTaxeTva } from '../faits/taxe-tva.js';
-import { messageJournalLmnp } from './journal-message.js';
+import { messageJournalLmnp, journalRange } from './journal-message.js';
+import { formeFec } from './pieces-entite.mjs';
 import { messageOuverture } from './ouverture-suivante.js';
 import { lirePieceJointe } from './pj.js';
 import { etapeScans } from './scans.mjs';
@@ -162,9 +163,14 @@ async function main() {
   if (mt.ecart) bloquants++;
   console.log(mt.texte);
   // lot A77d : journal LMNP et comparaison au FEC du cabinet ; jamais sur un jeu « classement » d'un autre passage
-  const mjl = messageJournalLmnp(bb.ok && !bb.erreur_jeu ? await appli(`op=journallmnp&an=${AN}`, {}).catch(() => ({ ok: false, code: 'lecture-ratee' })) : null);
+  const rjl = bb.ok && !bb.erreur_jeu ? await appli(`op=journallmnp&an=${AN}`, {}).catch(() => ({ ok: false, code: 'lecture-ratee' })) : null;
+  const mjl = messageJournalLmnp(rjl);
   if (mjl.ecart) bloquants++;
   for (const t of mjl.textes) console.log(t);
+  // lot lmnp-fec-controle-2 (étape 77, f1 et f2) : forme du FEC de contrôle LMNP, jamais transmissible ; seulement si le journal vient d'être rangé
+  // (sinon l'ÉCART est déjà compté par l'étape du journal) ; erreurs de forme dites, panne = ÉCART
+  if (journalRange(rjl)) bloquants += await formeFec(AN, 'LMNP', appli, console.log);
+  else console.log(`forme du FEC LMNP ${AN} non calculée : journal pas rangé juste à ce passage`);
   // étape 66 : ouverture de l'année suivante = bilan déposé de l'exercice, sans retouche
   const mo = messageOuverture(await appli(`op=ouverturelmnp&an=${AN}`, { plaquette: confirmes.plaquette === true, accuse: confirmes.accuse === true }).catch(() => ({ ok: false, code: 'lecture-ratee' })));
   if (mo.ecart) bloquants++;

@@ -7,6 +7,7 @@ const robots = (/** @type {string} */ noms) => new RegExp(`/\\.github/workflows/
 const TROIS = robots('intermediaires|journal|classement');
 const CLASSEMENT = robots('classement');
 const JOURNAL = robots('journal');
+const JOURNAL_CLASSEMENT = robots('journal|classement');
 const INTERMEDIAIRES = robots('intermediaires');
 const GARDE = robots('garde');
 const ARCHIVE = robots('archive');
@@ -29,7 +30,7 @@ export const ACCES_COMPTA = Object.freeze({
   taxefaits: CLASSEMENT, // lot A-3a (21/12/2026) : jeu « taxe-tva » (taxe de séjour, TVA), robot « Classement » après basebanque
   journallmnp: CLASSEMENT, // lot A77d : journal LMNP et comparaison au FEC du cabinet, après basebanque
   ouverturelmnp: CLASSEMENT, // étape 66 : ouverture LMNP de l'année suivante, après journallmnp
-  formefec: JOURNAL, // étape 71 : forme du FEC d'une société, après journalentite
+  formefec: JOURNAL_CLASSEMENT, // étape 71 : forme du FEC d'une société, après journalentite ; lot lmnp-fec-controle-2 : celle de la LMNP, robot « Classement » après journallmnp
   ouvertureentite: JOURNAL, // lot ouverture-entites-2026-1 : ouverture d'une société de l'année suivante, après piecesentite
   charger: JOURNAL,
   // lot 9.1 : garde compta (lecture seule, mesure) ; le garde n'ouvre aucune autre op
