@@ -10,7 +10,7 @@
  "base": "c92645703e81aa54ac0a525be47c1e4806db3a54",
  "relu": "bf914541a6f8670ddbc36bec4442d6c1405d6d11",
  "rapport": "docs/lots/LOT-journal-corrections-2-relecture.md",
- "rapport_sha256": "f07fcf479f1ba7c32892b59420d74c7bef4c21d4fcadf0afcbcff7333df0a798",
+ "rapport_sha256": "1d8b625215c3eb98e8565e30203c306abbb7ea6074d60404aa642718609ca4ab",
  "fin": {
   "points": [
    {
