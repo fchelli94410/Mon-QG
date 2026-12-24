@@ -1,0 +1,176 @@
+{
+  "lot": "forme-journaux-1",
+  "demande": [
+    "Étape 77, clé de e1 : le programme qui sort la fiche « forme » : chaque champ rangé dans les journaux LMNP, FCI et Chelsy, ses valeurs possibles, la valeur exigée pour valider",
+    "Relançable, car le code des journaux change encore : un champ ou un code nouveau est dit, jamais ignoré",
+    "Une seule liste : la validation (e1) et la comparaison au fichier du cabinet (FEC) la lisent toutes les deux",
+    "Ne changer aucun fichier du journal ni de la comparaison ; rien n'est validé, écrit ni branché dans ce lot"
+  ],
+  "existant": "Aucune liste de ce genre dans le dépôt. compta/preuves/journal-message.js a une liste fermée de codes pour le message du robot, sans dire lesquels empêchent de valider. compta/preuves/journal-lmnp.js, api/_compta_journal_lmnp.js, compta/preuves/fec-comptes.js, compta/faits/journal.js, compta/faits/journal-entite.js et api/_compta_journal_entite.js rangent les formes lues ici ; aucun n'est modifié. Le tableau des signaux a été écrit par un expert et corrigé par un second (24/12) ; e1 a été refusé deux fois avant code parce que ce tableau décrit les signaux, pas les champs rangés. Formes réelles relevées en base le 24/12 par une seule requête qui ne rend que des noms de champs, des types et des nombres : 718 lignes pour quatre clés.",
+  "methode": "1) config/forme-journaux.json : la liste. Trois formes : lmnp (base-journal-lmnp), fec-lmnp (base-fec-comptes), societe (journal-<entité>, la même pour toutes). Pour chaque champ rangé : soit une exigence, soit « donnee » (il ne décide rien seul). Une clé qui est un numéro de compte, un code de tiers ou un texte libre est écrite « * » : aucun nom ni numéro dans la liste. Exigences permises, et elles seules : egale (valeur exacte), plein, vide, liste, entier, absent, comme (égal à un autre champ), attendu (donné par l'appelant : an, entité, clôture, calcul), nombre (autant d'éléments que de comptes suivis), valeurs (chaque valeur possible avec B = empêche de valider ou N), a_trancher (empêche toujours) ; facultatif ; si (exigé seulement quand le réglage de l'entité l'attend) ; sauf (pas exigé quand un autre champ a telle valeur) ; permanent (bloque aujourd'hui tout journal, faute d'un code qui reçoive la preuve : dit à part). Comparaison dont l'erreur est « fec-absent » : seuls l'erreur, l'année et le calcul sont jugés. Règle fermée : exigence absente = bloque ; valeur hors de la liste = bloque ; champ rangé inconnu de la liste = bloque ; journal à jour (mêmes jeux, mêmes versions du code) à dire par l'appelant, non dit = bloque. Le tableau des deux experts est repris tel quel ; où il dit « N si pièce seule », aucun code fermé n'existe encore : B.\n2) compta/preuves/forme-journaux.js, fonctions pures : formeDe(valeur, forme) = champs, types et nombres, valeurs dites seulement pour les champs à valeurs fermées ; jugerForme(valeur, forme, attendu) = { valide, bloquants : [{ champ, exige, vu, nombre }], inconnus } ; « vu » n'est jamais un montant, un nom ni un texte libre ; attenduDe(entite, an, réglages du journal) ; controlerListe() = la liste elle-même est bien formée. Aucune lecture en base.\n3) scripts/forme-journaux.mjs : sans argument, la fiche en texte (champ, exigence, valeurs, raison) et les codes écrits dans le code absents de la liste, et l'inverse ; --requete <an> : le texte de la requête qui ne rend que la forme (à lancer en lecture seule) ; --formes <fichier> : la fiche avec les formes réelles, et les champs inconnus en tête ; --valeur <fichier> --forme <nom> : le jugement d'un journal rangé.\nLimites écrites : la liste ne prouve pas qu'un contrôle est juste, elle dit seulement ce qu'il faut lire ; e1 la branchera ; aujourd'hui aucun journal LMNP ne peut être validé : rubriques non calculées, dettes et charges d'avance, soldes des plateformes, achats de décembre et opérations hors comptes attendent chacun un code qui reçoive leur preuve ; c'est voulu et dit. Vérifier que le journal est à jour revient à e1, qui a les jeux sous la main. Un champ nouveau n'arrête pas les lots des autres fils, il empêche seulement de valider tant qu'il n'est pas décidé.",
+  "preuve_de_fin": "Essais rouges avant le code puis verts, chaque règle avec sa panne posée ; le vrai calcul du journal LMNP sur le monde d'essai, et un journal de société construit par journalEntite, sont jugés sans champ inconnu ; formes réelles des quatre clés passées hors dépôt : 0 champ inconnu ; la liste des codes du code et celle du fichier sont les mêmes ; suite complète à 0 échec",
+  "cas_reels": [
+    {
+      "cas": "Vrai journal LMNP 2025 (forme lue en base)",
+      "attendu": "0 champ inconnu ; bloqué : raisons du journal, familles incomplètes, prêts incomplets, dettes ouvertes, rubriques non calculées, section TVA des commissions absente (journal d'avant ce calcul)",
+      "piege": false
+    },
+    {
+      "cas": "Vraie comparaison au FEC 2025",
+      "attendu": "0 champ inconnu ; bloquée par les écarts sans cause et les causes à prouver, jamais par les raisons qui recopient le journal",
+      "piege": true
+    },
+    {
+      "cas": "Vrais journaux FCI et Chelsy 2025",
+      "attendu": "0 champ inconnu ; « ok » vrai, et pourtant bloqués par les lignes et statuts « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Société : liste des soldes de banque vide, « ok » reste vrai",
+      "attendu": "bloqué : un solde par compte suivi est exigé",
+      "piege": true
+    },
+    {
+      "cas": "Société : arrêtés de relevé non contrôlés, « ok » reste vrai (FCI)",
+      "attendu": "bloqué : non_controles doit être vide",
+      "piege": true
+    },
+    {
+      "cas": "Entité sans contrôle des arrêtés ni des ventes en réglage (Chelsy)",
+      "attendu": "ces champs ne sont pas exigés ; présents quand même : ils sont jugés",
+      "piege": true
+    },
+    {
+      "cas": "Entité avec arrêtés ou ventes en réglage, champ absent du journal",
+      "attendu": "bloqué : exigence absente",
+      "piege": true
+    },
+    {
+      "cas": "Moins d'écritures de vente que de factures de l'exercice",
+      "attendu": "bloqué",
+      "piege": true
+    },
+    {
+      "cas": "Dépense sans justificatif acceptée par le propriétaire",
+      "attendu": "ne bloque pas ; lignes-a-prouver bloque",
+      "piege": true
+    },
+    {
+      "cas": "Raison de journal inventée, jamais vue",
+      "attendu": "bloque et dite hors liste",
+      "piege": true
+    },
+    {
+      "cas": "Champ nouveau ajouté par un autre lot dans le journal",
+      "attendu": "dit inconnu, bloque la validation, ne casse aucun essai des autres lots",
+      "piege": true
+    },
+    {
+      "cas": "Champ exigé qui disparaît, ou vaut null au lieu d'une liste",
+      "attendu": "bloque",
+      "piege": true
+    },
+    {
+      "cas": "Compte de tiers ou numéro de compte jamais vu dans la balance",
+      "attendu": "pas un champ inconnu : clé écrite « * » ; et son nom n'est jamais dit",
+      "piege": true
+    },
+    {
+      "cas": "Champ qui porte un nom d'objet JavaScript (constructor, __proto__)",
+      "attendu": "traité comme n'importe quel champ inconnu",
+      "piege": true
+    },
+    {
+      "cas": "Journal d'une autre année ou d'une autre société ; comparaison d'un autre calcul que le journal",
+      "attendu": "bloqué",
+      "piege": true
+    },
+    {
+      "cas": "FEC du cabinet absent",
+      "attendu": "la comparaison ne bloque pas ; toute autre erreur de comparaison bloque",
+      "piege": true
+    },
+    {
+      "cas": "À-nouveaux égaux au centime au FEC de l'exercice précédent",
+      "attendu": "ne bloque pas ; égal à l'euro seulement, écart ou à prouver : bloque",
+      "piege": true
+    },
+    {
+      "cas": "Un seul élément faux dans une longue liste (un solde de banque, un prêt)",
+      "attendu": "bloque et dit combien, sans dire lequel par son nom",
+      "piege": true
+    },
+    {
+      "cas": "Solde d'un gérant : l'imprimé dit autre chose que le calcul de l'appli",
+      "attendu": "bloque toujours, jusqu'à ce que l'exigence d6 soit tranchée",
+      "piege": true
+    },
+    {
+      "cas": "Compte « à prouver » mais égal à celui du cabinet (société)",
+      "attendu": "bloque : l'égalité au cabinet n'est pas une preuve",
+      "piege": true
+    },
+    {
+      "cas": "Code ajouté ou retiré dans le code des journaux",
+      "attendu": "le programme le dit à la relance",
+      "piege": true
+    },
+    {
+      "cas": "Listes d'habitude vides (refus, ruptures, écarts, dépenses acceptées) cette fois remplies",
+      "attendu": "0 champ inconnu ; seule la règle de la liste décide",
+      "piege": true
+    },
+    {
+      "cas": "Paiement à la conciergerie sans facture",
+      "attendu": "bloque : charge peut-être non écrite",
+      "piege": true
+    },
+    {
+      "cas": "Écart du résultat avant impôt sans cause, comptes tous expliqués (société)",
+      "attendu": "bloque ; résultat égal : pas de cause demandée",
+      "piege": true
+    },
+    {
+      "cas": "Robot en échec : l'ancien journal d'une société est encore le journal actif",
+      "attendu": "l'appelant ne peut pas dire « à jour » : bloqué",
+      "piege": true
+    },
+    {
+      "cas": "Fiche et jugement publiés dans le dépôt ou un journal de robot",
+      "attendu": "aucun montant, nom, compte ni texte libre",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "valeur qui n'est pas un objet, ou forme inconnue : bloqué, « illisible » ; liste mal formée : le programme et le jugement s'arrêtent avec la ligne fautive, jamais une liste réduite",
+    "service_sature": "aucun service appelé : la requête est seulement écrite, une personne ou un fil la lance ; le reste travaille sur un fichier",
+    "donnee_absente": "journal non rangé (null) : bloqué ; attendu non donné par l'appelant (an, entité, comptes) : bloqué, « attendu non fourni », jamais passé ; journal périmé ou fraîcheur non dite : bloqué"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "e1 mis de côté après deux refus demande cette fiche (preparation/lot-A77y-remarques.md) ; tableau des signaux relu par un second expert et corrigé"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "quatre fichiers nouveaux (liste, module, programme, essais) et les deux index ; aucun fichier des journaux ni de la comparaison ; le fil LMNP a répondu qu'il n'a pas commencé ce morceau"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "formes réelles déjà relevées par une requête en lecture seule ; aucune valeur réelle dans le dépôt ; aucune écriture en base"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "valider à tort : tout ce qui est absent, inconnu ou hors liste bloque ; signal oublié : relevé réel et relevé du code comparés à la liste ; fuite : « vu » limité aux valeurs fermées ; gêne des autres fils : champ inconnu dit, sans essai bloquant sur leurs mondes futurs"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; rien n'est branché ni rangé"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a4a48367ba17b4a78, autre que l'auteur",
+    "verdict": "pro",
+    "avis": "Avis pro sur la méthode, deux points graves à corriger avant le code, repris : comparaison absente faute de FEC, qui ne doit pas bloquer ; champs des listes d'habitude vides, ajoutés à la liste. Remarques moyennes reprises : blocages permanents dits à part, états refusée et absente en fin d'année, paiements sans facture, solde imprimé nul, journal périmé. Remarques faibles reprises : cause du résultat exigée seulement en cas d'écart, famille des intérêts courus."
+  }
+}

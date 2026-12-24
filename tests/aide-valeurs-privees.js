@@ -2,7 +2,7 @@
 // (tests/donnees/reglages-*.json, chiffrés) et des empreintes de noms ; aucune n'est écrite ici, aucune n'est rendue : seulement le genre.
 // NON VU : montant sous 100 €, entier rond (multiple de 50) ou sous 1 000 €, entier de quatre chiffres écrit nu (« 4321 ») ou à
 // l'anglaise sans « € » (« 4,321 »), entier écrit dans une phrase d'un réglage sans « € », montant absent des réglages ou
-// déjà dans un réglage public ; numéro coupé en morceaux (« \d*1234 ») ; nom dont l'empreinte manque.
+// déjà dans un réglage public ; numéro coupé en morceaux (« \d*1234 ») ; nom dont l'empreinte manque ; image, PDF et texte UTF-16 (octet nul).
 import { createHash } from 'node:crypto';
 
 /** @typedef {{ mails: Set<string>, numeros: Set<string>, adresses: Set<string>, montants: Set<number>, personnes: Set<string>, lui: string[] }} Valeurs montants en centimes */

@@ -2,15 +2,15 @@
  "lot": "63h2-charge-et-immobilisation",
  "objet": "Cause « charge et immobilisation » : achat inscrit deux fois par le cabinet, les deux inscriptions nommées par la personne",
  "auteur": "fil Mettre la référence compta dans le dépôt",
- "relecteur": "agents a3b6a92b1013fd52e, a21c4c440b1b6ec1c et a65710e9307049164 (tous pro), indépendants, lecture seule",
+ "relecteur": "agents a3b6a92b1013fd52e, a21c4c440b1b6ec1c, a65710e9307049164 et ad72dbdff8e92368e (tous pro), indépendants, lecture seule",
  "verdict": "pro",
  "graves": 0,
  "refus": [],
  "regles_comptables": "aucune : une cause ne change ni chiffre, ni écriture, ni statut ; charge et immobilisation du même achat restent une erreur dans le journal de l'appli",
  "base": "4093204501972148e3b9036b35b2315546d3433f",
- "relu": "77541624011d66b9546ad59a134780da6f79e48f",
+ "relu": "d76634d0f7e9f7a9bd64820169b54c2fa4726dde",
  "rapport": "docs/lots/LOT-63h2-charge-et-immobilisation-relecture.md",
- "rapport_sha256": "a4e4234ac9751afbf2b3c9ce2f58de8d226f7b6e0ff3c8ea05052a3d22bc9661",
+ "rapport_sha256": "bddaefe2a11fdc1c4bf0df5a36acedd54ce44ba7611607dfdb9d5b7df36c0633",
  "fin": {
   "points": [
    {

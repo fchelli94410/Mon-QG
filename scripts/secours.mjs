@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 24/12/2026 (lot secours-suit) : l'appli de secours (Render, scripts/serveur-secours.mjs) suit les publications.
-// --suivre    : recette.yml, après la publication. Avance la branche « secours » jusqu'à main ; Render construit à chaque avancée.
+// --suivre    : recette.yml, après la publication. Avance la branche « secours » jusqu'à main ; Render ne construit que si on l'y a relié (render.yaml : « off »).
 //               Rien ici ne fait échouer la mise en ligne : un doute = la branche ne bouge pas, avertissement au journal.
 // --controler : surveillance.yml. Vercel coupé (402) : le secours est contrôlé à sa place, ses pages seulement. Sinon rien.
 import { execFileSync } from 'node:child_process';
@@ -14,7 +14,7 @@ export const ATTENTE_MS = 10 * 60e3, essaisPages = 3;
 /** Pages regardées et réponses admises : les routes privées répondent « connexion demandée ». @type {[string, number[]][]} */
 export const PAGES = [['/', [200]], ['/jour.js', [200]], ['/jour.css', [200]], ['/manifest.webmanifest', [200]], ['/api/home?op=lmnp', [200, 401, 403]], ['/api/mcp', [200, 401, 405, 406]]];
 /** Fichier qui change l'appli de secours : comme pour Vercel, plus son propre serveur. @param {string} f */
-export const effetSecours = (f) => f === 'scripts/serveur-secours.mjs' || !sansEffet(f);
+export const effetSecours = (f) => ['scripts/serveur-secours.mjs', 'scripts/calcul-a-part.mjs'].includes(f) || !sansEffet(f);
 
 /** @param {{ main: () => string, secours: () => string, contient: (a: string, b: string) => boolean, fichiers: (a: string, b: string) => string[],
  *   avancees: () => { timestamp: string }[], pousser: (sha: string) => void, maintenant: () => number, dormir: (ms: number) => Promise<void>, dire: (t: string) => void }} o

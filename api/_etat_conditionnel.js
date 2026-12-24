@@ -30,6 +30,17 @@ export function etatConditionnelBase(appel) {
       if (!Array.isArray(r)) throw new Error('écriture : réponse illisible');
       return r.length === 1;
     },
+    /** Lot memoire-classement-1 : clés d'un préfixe et leur date d'écriture seulement, par pages triées ; coupée = erreur, jamais une liste à moitié
+     * @param {string} p @returns {Promise<{ cle: string, maj: string }[]>} */
+    async etatDates(p) {
+      const out = [];
+      for (let n = 0; n < 50; n++) {
+        const l = (await appel(`qg_etat?select=cle,maj&cle=like.${encodeURIComponent(p + '*')}&order=cle&limit=1000&offset=${n * 1000}`)) || [];
+        out.push(...l);
+        if (l.length < 1000) return out;
+      }
+      throw new Error(`etatDates ${p} : plus de 50 000 lignes, lecture incomplète refusée`);
+    },
   };
 }
 

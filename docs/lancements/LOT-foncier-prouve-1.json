@@ -1,0 +1,143 @@
+{
+  "lot": "foncier-prouve-1",
+  "demande": [
+    "La taxe foncière de la case 244 est prouvée au journal LMNP quand l'avis et le prélèvement en banque sont égaux au centime",
+    "Dans tous les autres cas elle reste au journal « à prouver », avec sa raison : aucune écriture perdue, aucun montant changé"
+  ],
+  "existant": "compta/preuves/impots-taxes.js juge déjà les avis (fin_lmnp.impots) : montant lu dans le texte, égal au débit. compta/preuves/immeubles-cedes.js juge déjà, par bien et par exercice, le même redevable, le même numéro de propriétaire, les mêmes adresses et bases sur deux avis, et l’absence de vente. compta/preuves/journal-lmnp.js écrit déjà la charge, avec une réserve. Le lot A26j-7 (code mis de côté après deux refus, jamais envoyé) sert de départ ; ses défauts connus sont tous repris dans les cas ci-dessous.",
+  "preuve_de_fin": "Deux des trois vrais avis à une seule adresse passent en prouvé avec leur texte gardé en base ; le troisième (bail de 2025 pas trouvé), les deux avis à plusieurs lots ou à usage mixte et la cotisation foncière des entreprises restent à prouver. Totaux et nombre d'écritures du journal identiques avant et après. Chaque cas ci-dessous a son essai.",
+  "cas_reels": [
+    {
+      "cas": "Avis d'une seule adresse, texte complet en base, payé en un prélèvement du même montant, bien loué en entier",
+      "attendu": "charge prouvée, reliée à l'avis et au débit ; totaux et écritures inchangés",
+      "piege": false
+    },
+    {
+      "cas": "Avis avec la phrase sur les taxes spéciales et un nombre à cinq chiffres ou un code postal dans le texte",
+      "attendu": "prouvé aussi : ces phrases ne sont ni une date, ni une adresse",
+      "piege": false
+    },
+    {
+      "cas": "Avis de plusieurs lots, avec une part au jugement ou deux adresses imprimées (collées, en minuscules, sans numéro, lieu-dit, passage, tiret entre deux rues, sur la ligne du propriétaire, plus loin dans la page)",
+      "attendu": "à prouver : la part non louée n'est pas sortie du journal",
+      "piege": true
+    },
+    {
+      "cas": "Bien à usage mixte (part privée)",
+      "attendu": "à prouver, raison d'avant gardée",
+      "piege": true
+    },
+    {
+      "cas": "Deux avis pour le même bien, le même fichier, le même numéro ou le même montant, tous domaines et toutes pièces de l'année confondus, même sans débit, sans nature ou sans bien reconnu",
+      "attendu": "à prouver : double possible ; seule exception, la copie exacte (mêmes numéro, montant, date et bien, sans débit à elle) : la charge vient du seul débit, elle n'est pas doublée",
+      "piege": true
+    },
+    {
+      "cas": "Immeuble pas établi comme détenu toute l'année par le même redevable : redevable ou numéro de propriétaire différent d'une année à l'autre, vente, base en baisse, preuves de ce bien et de cet exercice pas déclarées à la main, ou jugement des immeubles absent, d'une autre version ou fait sur un autre avis",
+      "attendu": "à prouver ; le jugement déjà rangé des immeubles (lot A58d) est la seule source de ce point ; sa seule réserve admise est l'absence de copropriété, sans effet sur la taxe",
+      "piege": true
+    },
+    {
+      "cas": "Plusieurs locaux du même redevable sous une seule adresse imprimée",
+      "attendu": "à prouver, sauf si une déclaration écrite à la main pour ce bien et cet exercice dit, avec sa source et sa date de lecture, que l'avis ne couvre que le local loué",
+      "piege": true
+    },
+    {
+      "cas": "Bien détenu toute l'année mais entré ou sorti de la location meublée, loué nu ou repris en cours d'année, ou dont le bail de l'exercice n'est pas trouvé",
+      "attendu": "à prouver : même déclaration à la main (loué ou proposé en meublé toute l'année), par bien et par exercice ; déclaration absente, incomplète ou d'un autre exercice = à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Avis qui nomme une indivision, un usufruit, une nue-propriété ou un démembrement",
+      "attendu": "à prouver : la charge de l'exploitant n'est pas établie",
+      "piege": true
+    },
+    {
+      "cas": "Crédit du même montant dans les jours qui suivent le débit (prélèvement rejeté ou remboursé)",
+      "attendu": "compte d'attente comme avant, jamais prouvé",
+      "piege": true
+    },
+    {
+      "cas": "Dette ou créance ouverte au 1er janvier au nom des impôts, quel que soit son compte ou son montant",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Une autre réserve que les quatre nommées (période à répartir, devise non lue, part privée, quote-part non fournie)",
+      "attendu": "à prouver : cette réserve n'est jamais levée ici",
+      "piege": true
+    },
+    {
+      "cas": "Pièce, lien, débit ou montant changé, ou nouvel avis arrivé, depuis le calcul de la liasse",
+      "attendu": "rien de prouvé pour cette ligne, l'écriture reste",
+      "piege": true
+    },
+    {
+      "cas": "Majoration, pénalité, amende, dégrèvement, rappel, imposition ou rôle supplémentaire, années ou exercices antérieurs, même coupés en fin de ligne ou par un tiret invisible",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Date d'un autre exercice, écrite avec un mois en lettres, coupée par un saut de ligne, une espace insécable ou deux espaces, avec des tirets différents ou une année sur deux chiffres",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Somme à prélever ou total du détail absent, négatif, en double ou différent du débit",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Commune imprimée différente de celle du bien",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Avis payé en plusieurs débits, débit partagé, débit avant l'avis, crédit ou débit d'impôt inexpliqué, dette ouverte envers l'État, même montant déjà en charge",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Cotisation foncière des entreprises lue par reconnaissance d'image, taxe d'habitation",
+      "attendu": "jamais jugées par ce lot, raison d'avant gardée",
+      "piege": true
+    },
+    {
+      "cas": "Texte très long ou fait de milliers de lignes vides",
+      "attendu": "réponse en moins d'une seconde, à prouver si le texte n'est pas un avis",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Texte absent, tronqué, incomplet, lu par reconnaissance d'image ou de forme inattendue : à prouver avec sa raison, l'écriture reste.",
+    "service_sature": "Lecture en base ratée : le passage du journal s'arrête comme pour toute autre lecture ratée, et le journal en place reste.",
+    "donnee_absente": "Liasse absente, en erreur, d'une autre année ou d'une autre version : rien de prouvé ici, raisons d'avant mot pour mot."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a6ea0cf0ba08caa15 (expert-comptable et développeur, pas l'auteur)",
+    "verdict": "pro",
+    "avis": "Trois avis « non » avant celui-ci (agents ad25f4dec31739204, ae55d2b3ebd44d8d6, a22e5be883040551e) ont fait ajouter les doubles hors du juge, l'indivision, le prélèvement recrédité, la dette ouverte envers les impôts, les données changées, la détention par le même redevable et la déclaration à la main. Avis sur la fiche complétée : « Les trois points exigés sont dans la fiche. L'attendu est juste en comptabilité : une taxe foncière au nom de l'exploitant, sur un bien loué ou proposé en meublé toute l'année et payée au centime, est une charge prouvée. Les pièges qui feraient prouver à tort (part privée, indivision ou démembrement, vente, rejet, dette d'ouverture, dégrèvement, autre exercice, double) mènent tous à « à prouver » ou au compte d'attente, sans changer de montant. Aucun ajout exigé. Limite : j'ai lu la fiche seule, ni le code ni les vrais avis en base. »"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Morceaux 5 et 6 de l'étape 26 envoyés en recette et fusionnés dans la branche de travail avant ce lot."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Répartition écrite avec le fil des déficits : à ce lot le nouveau fichier impots-payes.js et la seule ligne des impôts dans journal-lmnp.js ; à l'autre les gérants et les cases."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Textes des trois avis lus en base par une requête légère : complets, non tronqués, une seule adresse chacun, somme et total égaux au débit."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Prouver à tort une taxe : tout ce qui n'est pas reconnu laisse à prouver ; seules quatre réserves nommées peuvent être levées, jamais une autre. Les biens admis sont ceux d'une liste fermée, par exercice, avec la source lue : tout autre reste à prouver."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : la taxe foncière redevient à prouver, aucun montant ne bouge, rien d'effacé en base."
+    }
+  }
+}

@@ -29,6 +29,7 @@ export const ACCES_COMPTA = Object.freeze({
   nuitsfaits: INTERMEDIAIRES, paypalfaits: INTERMEDIAIRES,
   taxefaits: CLASSEMENT, // lot A-3a (21/12/2026) : jeu « taxe-tva » (taxe de séjour, TVA), robot « Classement » après basebanque
   recalculbase: CLASSEMENT, // lot recalcul-base (24/12/2026) : lignes déjà rangées reclassées, sans OneDrive (api/_compta_recalcul.js)
+  facturesbase: CLASSEMENT, // lot booking-relecture-2 : factures relues depuis leur texte en base, sans OneDrive, avant taxefaits
   journallmnp: CLASSEMENT, // lot A77d : journal LMNP et comparaison au FEC du cabinet, après basebanque
   ouverturelmnp: CLASSEMENT, // étape 66 : ouverture LMNP de l'année suivante, après journallmnp
   formefec: JOURNAL_CLASSEMENT, // étape 71 : forme du FEC d'une société, après journalentite ; lot lmnp-fec-controle-2 : celle de la LMNP, robot « Classement » après journallmnp

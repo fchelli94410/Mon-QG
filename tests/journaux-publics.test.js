@@ -3,9 +3,10 @@
 // fichier) ; leur détail part en pièce jointe CHIFFRÉE (scripts/verrouiller.sh), et rien n'est envoyé si le chiffrement échoue.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
@@ -90,7 +91,7 @@ test('D120 : la clé des vraies données de test ne va qu’à la recette et à 
   for (const f of readdirSync(join(RACINE, '.github/workflows'))) {
     const y = lire('.github/workflows/' + f);
     if (!y.includes('secrets.QG_CLE_DONNEES_TEST')) continue;
-    assert.ok(['recette.yml', 'tests.yml', 'chiffrer-donnees-test.yml'].includes(f), f + ' ne doit pas recevoir la clé');
+    assert.ok(['recette.yml', 'tests.yml', 'chiffrer-donnees-test.yml', 'valeurs-branche.yml'].includes(f), f + ' ne doit pas recevoir la clé');
   }
   assert.match(lire('.github/workflows/tests.yml'), /QG_CLE_DONNEES_TEST: \$\{\{ github\.ref == 'refs\/heads\/main' && secrets\.QG_CLE_DONNEES_TEST \|\| '' \}\}/);
   const m = lire('.github/workflows/maintenance.yml');
@@ -99,6 +100,23 @@ test('D120 : la clé des vraies données de test ne va qu’à la recette et à 
   const c = lire('.github/workflows/chiffrer-donnees-test.yml');
   assert.ok(c.includes('ref: main') && c.includes('OUTIL="$GITHUB_WORKSPACE/outil/scripts/donnees-test.mjs"'), 'chiffrement : script pris sur main');
   assert.doesNotMatch(c, /\$\{\{ inputs\.[a-z]+ \}\}[^\n]*\n?\s*(run|node|git)/, 'entrées jamais collées dans le script');
+});
+
+test('lot valeurs-branche : essai pris sur main, branche seulement lue, départ par un envoi sur claude/ seulement, aucun vert sans les trois essais joués', () => {
+  const y = lire('.github/workflows/valeurs-branche.yml').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+  assert.equal(y.slice(y.indexOf('\non:'), y.indexOf('\njobs:')).trim(), "on:\n  push:\n    branches: ['claude/**']\npermissions:\n  contents: read\nconcurrency:\n  group: valeurs-${{ github.ref }}\n  cancel-in-progress: true");
+  assert.deepEqual(y.match(/uses: .*/g), ['uses: actions/checkout@v4', 'uses: actions/checkout@v4', 'uses: actions/setup-node@v4']);
+  assert.match(y, /ref: main\n {10}path: juge\n {10}persist-credentials: false/);
+  assert.match(y, /ref: \$\{\{ github\.sha \}\}\n {10}path: branche\n {10}fetch-depth: 0\n {10}persist-credentials: false/);
+  assert.deepEqual(y.match(/\b(?:node|npm|npx|bash|sh) .*/g), ['node --test --test-reporter=tap juge/tests/valeurs-privees.test.js | tee "$RUNNER_TEMP/sortie.txt"'], 'un seul programme, celui de main');
+  const robot = y.slice(y.indexOf('run: |') + 6), joue = (/** @type {string} */ sortie, code = 0) => spawnSync('bash', ['-e', '-c', `node() { printf '%s\\n' "$SORTIE"; return ${code}; }\n${robot}`], { env: { PATH: process.env.PATH, SORTIE: sortie, RUNNER_TEMP: mkdtempSync(join(tmpdir(), 'vb-')) }, encoding: 'utf8' }).status;
+  const bon = ['ok 1 - 52b-0 : a', 'ok 2 - 52b-1 : b', 'ok 3 - 52b-2 : c'];
+  assert.equal(joue(bon.join('\n')), 0);
+  assert.notEqual(joue(bon.join('\n'), 1), 0, 'échec de node gardé');
+  for (const i of [0, 1, 2]) {
+    assert.notEqual(joue(bon.filter((_, k) => k !== i).join('\n')), 0, `essai ${i} absent`);
+    assert.notEqual(joue(bon.map((l, k) => (k === i ? l + ' # SKIP raison' : l)).join('\n')), 0, `essai ${i} sauté`);
+  }
 });
 
 test('D120 : le registre 2025 et les chiffres figés du test bloquant ne sont dans le dépôt que chiffrés', () => {
