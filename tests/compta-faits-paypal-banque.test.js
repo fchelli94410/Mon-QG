@@ -80,8 +80,8 @@ test('PP2 : remboursement postérieur du même marchand gardé avec l\'achat, à
   for (const c of [500, 120]) { const [x] = mvts([...A, achat('20/05', c, { type: REMB })]); assert.deepEqual([x.achat.remboursements.map((/** @type {any} */ y) => [y.date, y.montant]), x.raison], [[[`${AN}-05-20`, c]], RAISON]); }
   // deux achats possibles du même marchand : dit sur chacun
   assert.deepEqual(mvts([...A, achat('12/05', -500), topup('12/05', 500), achat('20/05', 500, { type: REMB })]).map((/** @type {any} */ x) => x.raison), [RAISON, RAISON]);
-  // avant l'achat, autre devise, autre marchand, à l'heure d'un retrait : ni rattaché ni gardé
-  for (const l of [achat('09/05', 500, { type: REMB }), achat('20/05', 500, { type: REMB, devise: 'USD' }), achat('20/05', 500, { type: REMB, nom: 'Autre Marchand' })]) {
+  // avant l'achat, autre devise, autre marchand, plus grand que l'achat, à l'heure d'un retrait : ni rattaché ni gardé
+  for (const l of [achat('09/05', 500, { type: REMB }), achat('20/05', 500, { type: REMB, devise: 'USD' }), achat('20/05', 500, { type: REMB, nom: 'Autre Marchand' }), achat('20/05', 501, { type: REMB })]) {
     const r = calculer([l, ...A, ['20/05', '', RETRAIT, -500, {}]]); assert.deepEqual([r.jeu[1].complet, r.faits.length], [true, 3]);
   }
   for (const etat of ['Remboursé', 'Partiellement remboursé']) { const [x] = mvts([achat('10/05', -500, { etat }), topup('10/05', 500)]); assert.deepEqual([x.achat.montant, x.raison], [-500, RAISON]); }
@@ -117,6 +117,9 @@ test('PP2 : vie privée : don sans nom, aucune autre ligne gardée ni nommée ; 
   const r = calculer([achat('10/02', -500, DON), topup('10/02', 500), achat('11/02', 500, { ...DON, type: REMB }), achat('12/02', -7777, { nom: 'Marchand Secret', id: 'PRIVE1' }), achat('13/02', 7778, { nom: 'Marchand Secret', type: REMB, id: 'PRIVE2' }),
     achat('14/02', -7779, { ...DON, id: 'PRIVE3' }), achat('15/02', -7781, { nom: 'Marchand Secret', type: 'Suspension de compte pour autorisation en cours', id: 'PRIVE4', ...ATT }), ['16/02', 'Airbnb Fictif', 'Paiements groupés', 7782, { id: 'PRIVE5' }]]);
   const [x] = r.jeu[1].mouvements; assert.deepEqual([x.achat.marchand, x.achat.type, x.achat.montant, x.achat.remboursements.length, r.faits.length], [null, DON.type, -500, 1, 3]);
+  // don puis achat chez le même organisme, remboursés : le remboursement n'a jamais de nom, quel que soit l'ordre
+  const deux = calculer([achat('10/02', -500, DON), topup('10/02', 500), achat('11/02', -500, { nom: DON.nom }), topup('11/02', 500), achat('12/02', 500, { ...DON, type: REMB })]);
+  assert.deepEqual(deux.faits.filter(([, v]) => v.tiers_imprime).map(([, v]) => v.date), [`${AN}-02-11`]);
   const ecrit = JSON.stringify([r.doc, r.faits, r.jeu, r.fin]).replace(/[0-9a-f]{64}/g, '');
   for (const n of ['Secret', 'PRIVE', '777', '778', '-02-12', '-02-13', '-02-14', '-02-15', '-02-16', 'Airbnb']) assert.ok(!ecrit.includes(n), n);
 });

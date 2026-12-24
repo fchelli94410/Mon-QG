@@ -10,5 +10,5 @@
   "types_remboursement": ["Remboursement de paiement", "Remboursement"],
   "type_conversion": "Conversion de devise standard",
   "types_don": ["Paiement de don"],
-  "_types_don": "Un don dit une opinion ou une santé : son type et son montant sont gardés, jamais le nom de l'organisme."
+  "_types_don": "Un don dit une opinion ou une santé : son type et son montant sont gardés, jamais le nom de l'organisme. Liste changée = monter la version « paypal-banque » de config/lecteurs.json, sinon un fait déjà rangé avec son nom bloque l'écriture."
 }

@@ -2,8 +2,9 @@
 // Cas : docs/lancements/LOT-PP2.json ; libellés : config/paypal-banque.json. Même relevé et même lecture que compta/faits/paypal.js, dans un
 // jeu à part : les lecteurs du jeu « paypal » ne changent pas.
 //  - l'achat d'un virement = la seule ligne nommée, négative et terminée de la même date, heure et fuseau, hors blocage ; sinon aucun choix ;
-//  - un remboursement postérieur du même marchand est gardé avec l'achat, qui reste « à prouver » ;
-//  - vie privée : aucune autre ligne n'est gardée, ni nommée ; un don n'a jamais de nom ;
+//  - un remboursement postérieur du même marchand, pas plus grand que l'achat, est gardé avec lui, sans nom ; l'achat reste « à prouver » ;
+//  - vie privée : aucune autre ligne n'est gardée, ni nommée ; un don n'a jamais de nom. Un fait rangé ne change plus :
+//    toute liste de config/paypal-banque.json qui change = version du lecteur montée (config/lecteurs.json) ;
 //  - ce jeu ne dit rien de la ligne de banque en face, ni d'aucun compte.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -44,7 +45,7 @@ function achatDe(l, lignes, r) {
   if (illisible || achats.length > 1 || memeMoment.some((x) => dans([r.depuis_banque.type], x.type))) return rien('plusieurs opérations à la même heure');
   if (!achats.length) return rien('achat payé par ce virement non trouvé');
   const achat = achats[0], conversions = achat.devise === r.devise ? [] : memeMoment.filter((x) => !x.nom && dans([r.type_conversion], x.type) && x.devise === r.devise && x.montant < 0), conversion = conversions.length === 1 ? conversions[0] : null;
-  const remboursements = lignes.filter((x) => x.date && x.montant > 0 && plat(x.nom) === plat(achat.nom) && x.devise === achat.devise && dans(r.types_remboursement, x.type) && dans(r.etats_achat, x.etat) && apres(x, achat));
+  const remboursements = lignes.filter((x) => x.date && x.montant > 0 && x.montant <= -achat.montant && plat(x.nom) === plat(achat.nom) && x.devise === achat.devise && dans(r.types_remboursement, x.type) && dans(r.etats_achat, x.etat) && apres(x, achat));
   const paye = achat.devise === r.devise ? achat : conversion;
   return { achat, conversion, remboursements, raisons: /** @type {string[]} */ ([!paye && 'contre-valeur en euros non lue', paye && l.montant > -paye.montant && 'virement plus grand que l\'achat',
     (remboursements.length || dans(r.etats_achat_rembourse, achat.etat)) && 'remboursement possible du marchand'].filter(Boolean)) };
@@ -75,7 +76,7 @@ export function jeuPaypalBanque(an, f, releve, nombres, maintenant, r = REGLES_P
     const raisons = [...raisonVirement(l, regle, sens, virements.filter((/** @type {any} */ x) => x.id === l.id).length, r), ...a.raisons], nommer = !!a.achat && !dans(r.types_don, a.achat.type);
     return { fait: garder(l, false), date: l.date, sens, montant: cents(l.montant),
       achat: a.achat && { fait: garder(a.achat, nommer), marchand: nommer ? a.achat.nom : null, type: a.achat.type, montant: cents(a.achat.montant), devise: a.achat.devise,
-        contre_valeur: a.conversion && { fait: garder(a.conversion, false), montant: cents(a.conversion.montant) }, remboursements: a.remboursements.map((x) => ({ fait: garder(x, nommer), date: x.date, montant: cents(x.montant) })) },
+        contre_valeur: a.conversion && { fait: garder(a.conversion, false), montant: cents(a.conversion.montant) }, remboursements: a.remboursements.map((x) => ({ fait: garder(x, false), date: x.date, montant: cents(x.montant) })) },
       raison: raisons.join(' ; ') || null };
   }).sort((/** @type {any} */ a, /** @type {any} */ b) => a.date.localeCompare(b.date) || a.fait.localeCompare(b.fait));
   const aProuver = [...raisonsReleve(releve, an, nombres), ...mouvements.filter((/** @type {any} */ x) => x.raison).map((/** @type {any} */ x) => ({ fait: x.fait, raison: x.raison }))];
