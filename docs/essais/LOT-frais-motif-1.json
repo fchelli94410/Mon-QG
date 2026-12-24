@@ -1,0 +1,116 @@
+{
+ "lot": "frais-motif-1",
+ "code": "462bb7ab3a2247120cff4a176e606bdc711ce6b3",
+ "cas": [
+  {
+   "cas": "Virement instantané au gérant sans motif ; en face, le même jour, une seule ligne du même montant, émise par la société, motif « frais km » et un mois.",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : note de frais, à prouver, compte en face et raison notés, libellé inchangé ; vraies lignes 2025 lues hors dépôt : onze virements changés sur douze, les 216 autres lignes identiques"
+  },
+  {
+   "cas": "Motif imprimé seulement dans la référence (REF) et pas dans le champ MOTIF.",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : référence lue à défaut du motif, le motif gagne s'il existe ; vraies lignes 2025 lues hors dépôt : trois virements lus par leur référence"
+  },
+  {
+   "cas": "Ligne d'en face sans motif ni référence.",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : rien ne change, même raison ; vraies lignes 2025 lues hors dépôt : le virement du 21 octobre sans motif reste personnel, à prouver"
+  },
+  {
+   "cas": "Motif d'une autre nature (loyer, prêt), « frais » au milieu d'une phrase, ou frais qui ne sont pas une note (« frais de notaire », « frais de dossier », « frais apporteur »).",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : loyer, prêt, notaire, dossier, apporteur, « frais » au milieu : rien ne change"
+  },
+  {
+   "cas": "Même montant trouvé trois jours avant, viré par le gérant à lui-même avec le motif « frais ».",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : émetteur exact et même jour exigés : rien ne change"
+  },
+  {
+   "cas": "Deux virements de même montant le même jour, ou deux lignes possibles en face.",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : unicité des deux côtés, avec ou sans motif : aucun changé"
+  },
+  {
+   "cas": "Deux virements de montants différents le même jour, l'un « frais », l'autre « frais km ».",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : chacun lit son propre motif ; vraies lignes 2025 lues hors dépôt : quatre virements du 2 décembre, chacun le sien"
+  },
+  {
+   "cas": "Motif sur deux mois (« juin juillet 2025 »), ou mois en chiffres collés (« 0925 »).",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : classé note de frais, mois laissé à la règle en place ; vraies lignes 2025 lues hors dépôt : mois collé = « mois de la note non imprimé »"
+  },
+  {
+   "cas": "Document du mois au même total que le virement.",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : document lié, ligne toujours « à prouver »"
+  },
+  {
+   "cas": "Virement rejeté, annulé, puis refait le même jour au même montant.",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : lignes annulées hors compte, virement refait reclassé, groupe ambigu = rien ; vraies lignes 2025 lues hors dépôt : cas du 21 juillet, reclassé"
+  },
+  {
+   "cas": "Virement qui porte déjà son motif côté société, et loyers mensuels au même bénéficiaire.",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : règle déjà gagnante et loyers inchangés ; vraies lignes 2025 lues hors dépôt : loyers mensuels identiques"
+  },
+  {
+   "cas": "Société sans ce réglage (Chelsy).",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : société sans réglage : identique ligne par ligne"
+  },
+  {
+   "cas": "Entrée d'argent (crédit) venant du gérant.",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : crédit jamais changé"
+  },
+  {
+   "cas": "Journal de la société après le changement.",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : contrepartie des notes de frais au journal, banque, résultat et équilibre inchangés"
+  },
+  {
+   "cas": "Référence seule faite d'un code (« FKM0625 »).",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : code seul : rien ne change"
+  },
+  {
+   "cas": "Ligne d'en face coupée en bas de page (« suite >>> ») ou suivie d'un pied de page.",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : motif coupé ou avant un pied de page : rien ne change"
+  },
+  {
+   "cas": "Ligne d'en face sur un compte suivi qui n'est pas celui du réglage.",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : compte non prévu au réglage : rien ne change"
+  },
+  {
+   "cas": "Date de la ligne d'en face différente (virement du soir ou du week-end).",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : autre date : rien ne change"
+  },
+  {
+   "cas": "Note déjà liée à un autre virement du même total.",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : document partagé dit des deux côtés, document trouvé retiré des « sans virement »"
+  },
+  {
+   "cas": "Classement rangé avec l'ancienne version.",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : version montée, contrôlée par l'essai"
+  },
+  {
+   "cas": "Champs de la ligne d'en face dans un autre ordre (un numéro avant « DE: »), ou MOTIF vide avec une référence remplie.",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : champs lus par leur nom, motif vide = référence"
+  },
+  {
+   "cas": "Autre virement de la société de même montant quelques jours plus tard, vers un tiers suivi seulement en jambe.",
+   "conforme": true,
+   "resultat": "tests/frais-motif.test.js, réussi le 24/12 : ligne utilisée une seule fois, famille des notes de frais"
+  }
+ ]
+}
