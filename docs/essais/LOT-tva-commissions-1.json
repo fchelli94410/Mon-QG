@@ -1,6 +1,6 @@
 {
  "lot": "tva-commissions-1",
- "code": "8de54a0c492b39acadb91bce933e47247c89292f",
+ "code": "6ee3b95af6221ca396ec5f34c6e3d05d6394de6d",
  "cas": [
   {
    "cas": "Séjour Abritel à deux lignes « Payé » et une ligne sans n° d'opération ni type, commission, frais et taxes à zéro, montant à régler « Inconnu », dont les revenus répètent ceux d'une ligne payée",
@@ -90,7 +90,7 @@
   {
    "cas": "Taux, compte ou liste des factures absents ou invalides dans config/taxe-tva.json",
    "conforme": true,
-   "resultat": "tests/compta-lot-tva-commissions-1.test.js, même essai que l'ancienne version : neuf réglages invalides, erreur dite, aucune écriture ; au robot : journal rendu, code tva-commissions-en-erreur"
+   "resultat": "tests/compta-lot-tva-commissions-1.test.js, même essai que l'ancienne version : douze réglages invalides, erreur dite, aucune écriture ; au robot : journal rendu, code tva-commissions-en-erreur"
   },
   {
    "cas": "Séjour Abritel de l'année d'avant, à cheval, dont l'export des paiements de l'année ne porte aucune ligne",
