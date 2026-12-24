@@ -27,6 +27,12 @@
     "cases_journal": ["218", "230", "242", "254", "262", "294"],
     "intermediaires": { "cleerz-courbevoie": "467010", "baltard-montevrain": "467020", "poulet-le-havre": "467030", "booking-saint-maurice": "467040", "airbnb": "467050", "abritel": "467060" },
     "delai_virement_jours": 5, "delai_rapprochement_jours": 45,
+    "credit_tiers": {
+      "_source": "Lot prets-credit-tiers-1 (24/12/2026) : un crédit du même montant qu'un débit de prêt met l'échéance en doute (rendue par la banque ?), sauf un virement reçu d'un tiers au plus tard le jour du débit. Motifs lus sur le libellé en minuscules, sans accent ni ponctuation. motif = virement reçu ; sauf = mot de retour, d'échéance ou de prêt ; banques = noms de la banque qui tient le compte débité. Un doute garde l'échéance à prouver.",
+      "motif": "^(\\d\\d \\d\\d )?vir(ement)?\\b(?!.*\\b(vers|emis|emise|permanent)\\b)",
+      "sauf": "annul|rejet|retour|rembours|\\brbt|\\brmb|extourn|regul|\\beche|\\bech\\b|\\bpret|impaye|contre ?pass|restitu|mensualite|credit immo",
+      "banques": { "BRED": "\\bbred\\b|banque populaire", "CA": "\\bca\\b|crcam|credit agricole", "LCL": "\\blcl\\b|credit lyonnais", "N26": "\\bn26\\b", "SG": "\\bsg\\b|societe generale" }
+    },
     "sans_justificatif": {
       "_source": "Lot SJ-1 (23/12/2026), règle config/decisions-compta.json › lmnp-sans-justificatif : natures que l'utilisateur peut donner à une dépense sans justificatif qu'il valide → compte de charge ; compte null = jamais comptée ; plafond : comptes_pieces.plafond_consommable ; periode : réserve de période ; regles_refusees : règles de classement d'un impôt (s'ajoutent à comptes_pieces.regles_en_attente) ; mots_refuses : mots entiers du libellé d'un impôt ou d'une amende. Aucune donnée réelle ici.",
       "regles_refusees": ["tf", "th"],
