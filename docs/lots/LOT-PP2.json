@@ -1,0 +1,183 @@
+{
+ "lot": "PP2",
+ "objet": "Lecteur PayPal : virements avec la banque et achat que chacun paie, rangés dans un jeu à part",
+ "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+ "relecteur": "agent indépendant a097c8c0be7e8b0ce",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "f1035b15d5d0fabd18b628f58df97ed93099aea6",
+ "relu": "b9d9645f46518954e38ee375c4b6eefb2e3dab1e",
+ "rapport": "docs/lots/LOT-PP2-relecture.md",
+ "rapport_sha256": "d35f0a81391afa202ebd4cc5ee539acb93099483a9f7f44f4477ec7c8c8459c7",
+ "regles_comptables": "aucune : ce lot lit et range des opérations, il n'écrit aucune écriture et ne choisit aucun compte",
+ "fin": {
+  "points": [
+   {
+    "demande": "Un lecteur PayPal qui range aussi les achats et les virements avec la banque, pas seulement les versements Airbnb",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : virement venu de la banque avec son achat ; retrait terminé ou en cours, seul » ; tests/compta-faits-paypal-banque.test.js, test « PP2 : achat en devise : contre-valeur lue sur la seule conversion en euros de la même heure » ; tests/compta-faits-paypal-banque.test.js, test « PP2 : remboursement postérieur du même marchand gardé avec l'achat, à prouver ; les autres remboursements jamais gardés »"
+   },
+   {
+    "demande": "Ne pas relire un document déjà lu quand rien n'a changé ; les autres dépenses personnelles restent hors de la base",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : rangement : une lecture pour les deux jeux, 2e passage sans lecture ; jeu « paypal » déjà là = seul le nouveau jeu est écrit » ; tests/compta-faits-paypal-banque.test.js, test « PP2 : vie privée : don sans nom, aucune autre ligne gardée ni nommée ; aucun nom de marchand dans le code »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Virement depuis la banque et achat du même montant, même date et même heure imprimées",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : virement venu de la banque avec son achat ; retrait terminé ou en cours, seul »"
+   },
+   {
+    "cas": "Virement vers la banque (retrait), terminé ou en cours de traitement",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : virement venu de la banque avec son achat ; retrait terminé ou en cours, seul »"
+   },
+   {
+    "cas": "Achat payé en partie par le solde PayPal : virement plus petit que l'achat",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : achat payé en partie par le solde, montants gardés ; virement plus grand que l'achat à prouver »"
+   },
+   {
+    "cas": "Achat marqué « Remboursé » ou « Partiellement remboursé »",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : remboursement postérieur du même marchand gardé avec l'achat, à prouver ; les autres remboursements jamais gardés »"
+   },
+   {
+    "cas": "Virement plus grand que son achat en euros, ou que la contre-valeur lue d'un achat en devise",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : achat payé en partie par le solde, montants gardés ; virement plus grand que l'achat à prouver » ; tests/compta-faits-paypal-banque.test.js, test « PP2 : achat en devise : contre-valeur lue sur la seule conversion en euros de la même heure »"
+   },
+   {
+    "cas": "Achat payé par un virement, puis remboursé plus tard par le même marchand, en tout ou en partie",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : remboursement postérieur du même marchand gardé avec l'achat, à prouver ; les autres remboursements jamais gardés »"
+   },
+   {
+    "cas": "Remboursement du même marchand avant l'achat, ou dans une autre devise",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : remboursement postérieur du même marchand gardé avec l'achat, à prouver ; les autres remboursements jamais gardés »"
+   },
+   {
+    "cas": "Heure absente ou illisible sur le virement",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : aucun achat sûr : autre heure, autre fuseau, pas terminé, deux achats, deux virements, achat illisible, heure absente »"
+   },
+   {
+    "cas": "Deuxième ligne nommée à la même heure, au montant illisible",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : aucun achat sûr : autre heure, autre fuseau, pas terminé, deux achats, deux virements, achat illisible, heure absente »"
+   },
+   {
+    "cas": "Don payé par un virement",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : vie privée : don sans nom, aucune autre ligne gardée ni nommée ; aucun nom de marchand dans le code »"
+   },
+   {
+    "cas": "Achat en devise, avec ses lignes de conversion à la même heure",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : achat en devise : contre-valeur lue sur la seule conversion en euros de la même heure »"
+   },
+   {
+    "cas": "Aucun achat à la même heure, ou achat pas terminé",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : aucun achat sûr : autre heure, autre fuseau, pas terminé, deux achats, deux virements, achat illisible, heure absente »"
+   },
+   {
+    "cas": "Deux achats, ou deux virements depuis la banque, à la même date et à la même heure",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : aucun achat sûr : autre heure, autre fuseau, pas terminé, deux achats, deux virements, achat illisible, heure absente »"
+   },
+   {
+    "cas": "Blocage temporaire ou son annulation à la même heure que l'achat",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : blocage et son annulation à la même heure : l'achat reste trouvé ; libellé avec espace ou casse différente reconnu »"
+   },
+   {
+    "cas": "Remboursement d'un marchand à la même heure qu'un retrait",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : remboursement postérieur du même marchand gardé avec l'achat, à prouver ; les autres remboursements jamais gardés »"
+   },
+   {
+    "cas": "État inattendu du virement (refusé, annulé, retourné)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : virement douteux rangé avec sa raison : état, sens, devise, frais, total, numéro »"
+   },
+   {
+    "cas": "Sens contraire au type (retrait positif, virement depuis la banque négatif) ou montant nul",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : virement douteux rangé avec sa raison : état, sens, devise, frais, total, numéro »"
+   },
+   {
+    "cas": "Virement en devise, avec des frais, ou dont les frais ou le total sont illisibles ou ne tombent pas juste",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : virement douteux rangé avec sa raison : état, sens, devise, frais, total, numéro »"
+   },
+   {
+    "cas": "Même numéro de transaction sur deux virements, ou numéro absent",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : virement douteux rangé avec sa raison : état, sens, devise, frais, total, numéro »"
+   },
+   {
+    "cas": "Virement dont la date ou le montant est illisible",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : virement illisible, relevé partiel, tiré trop tôt, suite rompue, hors période : jamais « complet » ; autre exercice pas rangé »"
+   },
+   {
+    "cas": "Relevé partiel, tiré avant la fin de l'exercice, suite des soldes rompue, opération hors de la période du nom",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : virement illisible, relevé partiel, tiré trop tôt, suite rompue, hors période : jamais « complet » ; autre exercice pas rangé »"
+   },
+   {
+    "cas": "Virement d'un autre exercice dans un export plus long",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : virement illisible, relevé partiel, tiré trop tôt, suite rompue, hors période : jamais « complet » ; autre exercice pas rangé »"
+   },
+   {
+    "cas": "Achat, don ou abonnement payé par carte ou par le solde, blocage, conversion ou remboursement sans lien avec un achat gardé",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : vie privée : don sans nom, aucune autre ligne gardée ni nommée ; aucun nom de marchand dans le code »"
+   },
+   {
+    "cas": "Versement Airbnb",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : vie privée : don sans nom, aucune autre ligne gardée ni nommée ; aucun nom de marchand dans le code » ; tests/compta-faits-paypal-banque.test.js, test « PP2 : rangement : une lecture pour les deux jeux, 2e passage sans lecture ; jeu « paypal » déjà là = seul le nouveau jeu est écrit »"
+   },
+   {
+    "cas": "Jeu « paypal » déjà à jour, jeu « paypal-banque » jamais rangé",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : rangement : une lecture pour les deux jeux, 2e passage sans lecture ; jeu « paypal » déjà là = seul le nouveau jeu est écrit »"
+   },
+   {
+    "cas": "Rien n'a changé (fichier, réglages, versions)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : rangement : une lecture pour les deux jeux, 2e passage sans lecture ; jeu « paypal » déjà là = seul le nouveau jeu est écrit »"
+   },
+   {
+    "cas": "Export Airbnb refait, relevé PayPal inchangé",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : export Airbnb refait : le jeu « paypal-banque » garde sa clé »"
+   },
+   {
+    "cas": "Libellé de type avec une espace en trop ou une casse différente (vu dans le vrai export)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : blocage et son annulation à la même heure : l'achat reste trouvé ; libellé avec espace ou casse différente reconnu »"
+   },
+   {
+    "cas": "Autre exercice, autre personne",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal-banque.test.js, test « PP2 : réponse et journal du robot en nombres ; réglages cohérents entre les deux jeux »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-faits-paypal-banque.test.js, test « PP2 : pannes : OneDrive refusé, fichier d'un autre format : rien d'écrit, les anciens jeux restent »",
+   "service_sature": "tests/compta-faits-paypal-banque.test.js, test « PP2 : pannes : OneDrive refusé, fichier d'un autre format : rien d'écrit, les anciens jeux restent »",
+   "donnee_absente": "tests/compta-faits-paypal.test.js, test « PP1 : pannes : relevé absent, jeu « airbnb » absent, fichier vide ou autre, OneDrive en erreur : rien d'écrit » ; tests/compta-faits-paypal-banque.test.js, test « PP2 : virement illisible, relevé partiel, tiré trop tôt, suite rompue, hors période : jamais « complet » ; autre exercice pas rangé »"
+  },
+  "tests": "suite entière en quatre parts sur la première version : environ 9 500 essais réussis, 0 échec ; sept programmes à part réussis ; après la correction, essais PayPal, réglages et attestation relancés : 0 échec ; types, style et syntaxe : 0 erreur ; vrai relevé lu à part, hors base : tous les virements rangés, chaque achat trouvé, rien « à prouver »",
+  "retour_arriere": "git revert du lot : le jeu « paypal-banque » reste en base sans lecteur, sans effet",
+  "controle_en_ligne": "Après la mise en ligne et le prochain passage complet du robot « Comptes intermédiaires » (OneDrive nécessaire, non lancé par ce lot), lecture seule : jeu « paypal-banque » rangé et complet, jeu « paypal » aux mêmes versements"
+ }
+}

@@ -17,5 +17,5 @@
     "Retrait initié par l'utilisateur",
     "Conversion de devise standard"
   ],
-  "_types_hors_loyer": "Liste fermée : achat, blocage et son annulation, virement avec la banque, conversion. Elle passe avant la reconnaissance du payeur : un voyage personnel payé à Airbnb n'est jamais un loyer, et rien de ces lignes n'est écrit en base."
+  "_types_hors_loyer": "Liste fermée : achat, blocage et son annulation, virement avec la banque, conversion. Elle passe avant la reconnaissance du payeur : un voyage personnel payé à Airbnb n'est jamais un loyer, et rien de ces lignes n'est écrit dans ce jeu. Les virements avec la banque et l'achat qu'ils paient ont leur propre jeu (config/paypal-banque.json)."
 }

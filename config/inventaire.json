@@ -505,6 +505,7 @@
   "api/mcp.js": "organisation",
   "api/tri-horloge.js": "organisation",
   "compta/faits/abritel.js": "moteur",
+  "compta/faits/paypal-banque.js": "moteur",
   "compta/faits/paypal.js": "moteur",
   "compta/faits/affectation.js": "moteur",
   "compta/faits/airbnb.js": "moteur",
