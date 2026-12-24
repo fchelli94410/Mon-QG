@@ -152,6 +152,7 @@ function compteur(lignes) {
  * Causes validées à donner à comparerFec(), sur les lignes du moment. Une cause est entière ou rien : une ligne absente, changée, ou qui n'est
  * plus en trop de son côté (contrepartie apparue, écriture contre-passée, achat « oublié » inscrit dans un autre compte) = à revoir.
  * Charge et immobilisation : une jumelle annulée ne laisse qu'une inscription, et les deux inscriptions dans l'appli (mêmes comptes) sont son erreur : à revoir.
+ * Cette erreur n'est dite que si la ligne citée n'est plus en trop : un autre achat du même montant, seul chez le cabinet, la cacherait.
  * Limite : une contre-passation ou un achat inscrits en plusieurs lignes, ou dans une ligne groupée, ne se voient pas ici.
  * @param {any} ecrites @param {number} an @param {ReturnType<typeof lignesActuelles>} actuelles
  * @returns {{ ok: boolean, code: string | null, causes: any[], a_revoir: { id: string, raison: string }[] }}
