@@ -1,11 +1,11 @@
 {
  "lot": "sauvegarde-nouveau-1",
- "code": "f9083ce0ca51012a03284ff6a9fb162784767fb3",
+ "code": "f5a941b6b69aa5824524581ddc9f02c5d6dd5c1e",
  "cas": [
   {
    "cas": "nuit ordinaire : environ 3 700 lignes changées sur 35 000",
    "conforme": true,
-   "resultat": "essai « nuit ordinaire … trois nuits de suite » : 2 lignes relues, 2 298 reprises, texte égal à une lecture entière ; 35 000 lignes en moins d’une seconde"
+   "resultat": "essai « nuit ordinaire … trois nuits de suite » : 2 lignes relues, 2 298 reprises, texte égal à une lecture entière"
   },
   {
    "cas": "première nuit, état absent ou expiré, ou dernière lecture complète de plus de 8 jours (dimanches ratés)",
@@ -80,7 +80,7 @@
   {
    "cas": "réglages privés copiés tels quels",
    "conforme": true,
-   "resultat": "tests/reglages-sauvegarde.test.js et tests/secret-reglages.test.js : verts ; même fonction de copie (copierEtat)"
+   "resultat": "essai « nuit relancée… ; un réglage privé relu passe par l’état sans changer » : texte exact, repris deux nuits"
   },
   {
    "cas": "pièce jointe fabriquée depuis une copie du dépôt, d’une autre branche, ou abîmée",
@@ -95,7 +95,7 @@
   {
    "cas": "restauration ratée ou secret trouvé",
    "conforme": true,
-   "resultat": "essai « robot : le programme lancé en vrai » : condition d’envoi de l’état lue dans le robot (restauration, contrôle, copie envoyée)"
+   "resultat": "essai « robot : le programme lancé en vrai » : pas joué sur GitHub, seulement la condition d’envoi de l’état lue dans le robot (restauration, contrôle, copie envoyée)"
   },
   {
    "cas": "dimanche, export ou allègement",
@@ -115,12 +115,12 @@
   {
    "cas": "différences lues puis lecture complète la même nuit",
    "conforme": true,
-   "resultat": "nuit prévue 42 Mo dans config/transfert.json ; calcul sur les tailles mesurées : 2 + 4 + 31 Mo ; tests/garde-fou-transfert.test.js vert"
+   "resultat": "nuit prévue : calcul, pas un essai : 2 + 4 + 31 Mo mesurés à part, donc 37 pour 42 prévus dans config/transfert.json"
   },
   {
    "cas": "nuit relancée (essai 2)",
    "conforme": true,
-   "resultat": "même état repris deux fois dans « première nuit… » et « correction à la main » : même résultat"
+   "resultat": "essai « nuit relancée : le même état repris deux fois » : même copie, sans lecture entière"
   }
  ]
 }
