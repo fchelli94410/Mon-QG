@@ -5,6 +5,7 @@
 //   pj       sha256(message|pièce) → { sha }       (pièce jointe reçue : ne change plus)
 //   lecture  <sorte>:<sha> → lecture du contenu   (version de lecture v : code des lecteurs + outils + réglages OCR)
 //   fouille  sha256(ligne) → résultat du serveur   (version des requêtes v ; rangée seulement fenêtre de dates close et sans cause passagère)
+// surPlace (lot memoire-classement-1, memoire-fichier.js) : lecture et pj déjà reçues de la base à un passage d'avant, à la même date : pas redemandées.
 // sansCache : rien n'est lu en base (passage complet de contrôle) ; ce qui est lu est quand même rangé.
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -88,9 +89,9 @@ export function fouilleRangeable(x, au, aujourdhui, o = {}) {
 /**
  * reemploi (lot A-3b-1) : une lecture rangée d'une autre version est rendue si reemploi(lecture) est vrai (lecture.mjs › reemploiLecture :
  * lecture complète sans OCR, que le changement de l'OCR ne change pas) ; sans reemploi, seule la même version est rendue.
- * @param {{ appel: (q: string, corps?: any) => Promise<any>, sansCache?: boolean, reemploi?: (x: any) => boolean }} o
+ * @param {{ appel: (q: string, corps?: any) => Promise<any>, sansCache?: boolean, reemploi?: (x: any) => boolean, surPlace?: Awaited<ReturnType<typeof import('./memoire-fichier.js').memoireSurPlace>> }} o
  */
-export function creerCache({ appel, sansCache = false, reemploi = () => false }) {
+export function creerCache({ appel, sansCache = false, reemploi = () => false, surPlace = null }) {
   /** @type {Record<string, Map<string, any>>} */ const memo = { fichier: new Map(), pj: new Map(), lecture: new Map(), fouille: new Map() };
   /** @type {Record<string, [string, any][]>} */ const attente = { fichier: [], pj: [], lecture: [], fouille: [] };
   const compte = { lus: 0, trouves: 0, ecrits: 0, chiffrees: 0, refuses: 0, secrets: 0, erreurs: 0, motifs: /** @type {Record<string, number>} */ ({}) };
@@ -98,8 +99,9 @@ export function creerCache({ appel, sansCache = false, reemploi = () => false })
     compte,
     /** lit en base, par lots, les clés pas encore connues @param {string} genre @param {string[]} cles */
     async precharger(genre, cles) {
-      const manquent = [...new Set(cles)].filter((c) => !memo[genre].has(c));
+      let manquent = [...new Set(cles)].filter((c) => !memo[genre].has(c));
       if (sansCache) { for (const c of manquent) memo[genre].set(c, null); return; }
+      if (surPlace) manquent = manquent.filter((c) => { const v = surPlace.prendre(genre, c); if (v !== null) memo[genre].set(c, v); return v === null; });
       // mesure du 21/12 : 400 lectures (textes jusqu'à 200 000 caractères) dépassent la réponse permise par l'hébergeur ; un lot en
       // erreur est redécoupé en deux jusqu'à une clé (seule une clé seule en erreur reste absente, relue au passage)
       const lireLot = async (/** @type {string[]} */ lot) => {
@@ -108,7 +110,7 @@ export function creerCache({ appel, sansCache = false, reemploi = () => false })
           if (lot.length > 1) { const m = Math.ceil(lot.length / 2); await lireLot(lot.slice(0, m)); await lireLot(lot.slice(m)); return; }
           compte.erreurs++; memo[genre].set(lot[0], null); return;
         }
-        lot.forEach((c, k) => { const v = deballer(r.valeurs[k]); memo[genre].set(c, v); compte.lus++; if (v) compte.trouves++; });
+        lot.forEach((c, k) => { const v = deballer(r.valeurs[k]); memo[genre].set(c, v); compte.lus++; if (v) { compte.trouves++; surPlace?.recevoir(genre, c, v); } });
       };
       const taille = genre === 'lecture' ? LOT_LIRE_TEXTES : LOT_LIRE;
       for (let i = 0; i < manquent.length; i += taille) await lireLot(manquent.slice(i, i + taille));

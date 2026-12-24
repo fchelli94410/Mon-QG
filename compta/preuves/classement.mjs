@@ -9,7 +9,7 @@
 // Journal PUBLIC : aucun montant, aucun libellé de banque, aucun nom de fichier.
 
 import crypto from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
 import { lireCartesDifferees, jugerCartesDifferees } from './releves.js';
 import { ecartsDeLAnnee } from './annees.js';
@@ -25,6 +25,7 @@ import { lirePieceJointe } from './pj.js';
 import { etapeScans } from './scans.mjs';
 import { lireDoc, lireMsg, lirePdf, lirePdfJoint, lireXls, ocrImage, reemploiLecture, versionFouille, versionLecture, versionTexte } from './lecture.mjs';
 import { creerCache } from './cache-robot.js';
+import { memoireSurPlace } from './memoire-fichier.js';
 import { ecartsJugePieces, etapePieces } from './pieces-classement.mjs';
 import { LECTEURS_ATTESTATION, corpsDocumentPret } from './prets-interets.js';
 import { ligneCompteur } from './raisons.js';
@@ -178,10 +179,12 @@ async function main() {
   bilan('base', t0, {});
   // étape 5 (relevé, pas encore bloquant) : chaque ligne « pièce attendue » cherchée dans les pièces rangées des biens
   const attendues = j.classees.filter((/** @type {any} */ u) => u.categorie?.type === 'piece').map((/** @type {any} */ u) => ({ id: `${u.id}#${u.part}`, date: u.date, montant: u.montant, libelle: sansPied(u.libelle), regle: u.regle }));
-  const cache = creerCache({ appel: appli, sansCache: SANS_CACHE, reemploi: reemploiLecture({ texte: versions.texte }) }); // lot A-3b-1 : lectures sans OCR gardées
+  const surPlace = SANS_CACHE ? null : await memoireSurPlace({ appel: appli, chemin: process.env.MEMOIRE_CLASSEMENT }); // lot memoire-classement-1 : seulement le nouveau
+  const cache = creerCache({ appel: appli, sansCache: SANS_CACHE, reemploi: reemploiLecture({ texte: versions.texte }), surPlace }); // lot A-3b-1 : lectures sans OCR gardées
   console.log(`mémoire du robot : ${SANS_CACHE ? 'ignorée (--sans-cache, tout est relu)' : 'lue en base'} ; version de lecture ${versions.lecture}, version des requêtes ${versions.fouille}`);
   const outilsPJ = { pdf: lirePdfJoint, image: ocrImage, xls: lireXls, doc: lireDoc, msg: lireMsg };
   const ep = await etapePieces({ an: AN, attendues, inter, appel: appli, cache, versions, lecteurs: { pdf: lirePdf, pj: (o, ext) => lirePieceJointe(o, ext, outilsPJ) } });
+  try { if (surPlace?.enregistrer() && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'memoire=oui\n'); } catch { console.log('mémoire sur place : fichier non écrit, le passage suivant relira la base'); }
   if (ep.recherche && !ep.recherche.ok) { bloquants++; console.log(`ÉCART recherche des papiers non rangée en base (${ep.recherche.code})`); } // lot SJ-2b
   // lot A-3b-2 : une ligne « pièce » ni reliée par une règle écrite, ni « à prouver » avec une raison de la liste fermée = bloquant ;
   // liste des pièces indisponible = bloquant aussi (relecture, MOYEN 1)

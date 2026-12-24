@@ -1,0 +1,167 @@
+{
+ "lot": "memoire-classement-1",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant ad2a68c98198da938",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "77d6e6a596c7ca16a627aef7fa7286b608384de5",
+ "relu": "b79f2e560ff20071f766305724d8861883d69767",
+ "rapport": "docs/lots/LOT-memoire-classement-1-relecture.md",
+ "rapport_sha256": "9b001df66395809e3789ff1962815c01436755b9f53b0afdc98e5f68ba99953a",
+ "regles_comptables": "aucune : transport de textes déjà lus ; aucun calcul comptable touché, même résultat avec et sans le fichier",
+ "fin": {
+  "points": [
+   {
+    "demande": "« chaque robot ne lit que ce qui est nouveau » (coordinateur, 23/12 23 h 24 UTC), et « le morceau seulement le nouveau vient juste après l’arrêt : c’est lui qui baisse vraiment la consommation » (23 h 50 UTC). Ce lot : le robot Classement seulement, et dans ce robot sa mémoire seulement.",
+    "fait": true,
+    "preuve": "compta/preuves/memoire-fichier.js, cache-robot.js, api/_compta_cache_robot.js (mode liste), compta-classement.yml ; tests/memoire-classement.test.js « 3e passage… »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "passage ordinaire : environ 6 000 textes et pièces jointes déjà connus, 5 nouveaux",
+    "fait": true,
+    "preuve": "essai 1 : 3e passage, 0 texte et 0 pièce jointe redemandés, même résultat ; une pièce neuve est seule demandée, puis gardée"
+   },
+   {
+    "cas": "premier passage, aucun fichier gardé",
+    "fait": true,
+    "preuve": "essai 1 : rien n’est gardé des valeurs seulement notées ; le fichier est écrit au passage qui les reçoit de la base"
+   },
+   {
+    "cas": "version de lecture changée (code d’un lecteur modifié)",
+    "fait": true,
+    "preuve": "essai 4 : la valeur gardée est celle que la base a encore à la même date ; sa version est refusée comme avant et le texte est relu. Si la base a une valeur neuve, sa date diffère et elle est demandée (essai 2)"
+   },
+   {
+    "cas": "ancienne version encore réutilisable (lecture sans OCR)",
+    "fait": true,
+    "preuve": "essai 4 : prise dans le fichier par la même règle reemploi, sans rien demander"
+   },
+   {
+    "cas": "passage complet de contrôle (sans_cache = oui)",
+    "fait": true,
+    "preuve": "essai 5 : fichier ni lu ni écrit, tout relu ; au passage suivant les valeurs réécrites sont demandées à la base"
+   },
+   {
+    "cas": "valeur notée pendant le passage mais refusée ou non écrite par la base",
+    "fait": true,
+    "preuve": "essai 9 : la valeur refusée par la base n’est pas dans le fichier"
+   },
+   {
+    "cas": "clé absente de la base (environ 400 par passage)",
+    "fait": true,
+    "preuve": "essai 8 : demandée à chacun des deux passages, jamais gardée comme absente"
+   },
+   {
+    "cas": "fichier de plus de 7 jours, daté du futur, ou écrit par un autre code de cette mémoire",
+    "fait": true,
+    "preuve": "essai 6 : sept jours, date du futur et autre code : jeté, tout vient de la base, nouvelle date de départ"
+   },
+   {
+    "cas": "fichier abîmé, coupé, fabriqué ou chiffré avec une autre clé",
+    "fait": true,
+    "preuve": "essai 6 : octet changé, fichier coupé, vide ou d’une autre clé : « fichier illisible », même résultat"
+   },
+   {
+    "cas": "appli plus ancienne, qui ne connaît pas le mode « liste »",
+    "fait": true,
+    "preuve": "essai 7 : refus du mode liste : fichier laissé tel quel, tout vient de la base"
+   },
+   {
+    "cas": "serveur sans le secret long de Microsoft (mot de passe de l’appli seul)",
+    "fait": true,
+    "preuve": "essais 7 et 10 : pas de clé avec le seul mot de passe de l’appli, passage comme avant"
+   },
+   {
+    "cas": "passage 2025 puis passage 2026 : pièces différentes",
+    "fait": true,
+    "preuve": "essai 9 : deux passages aux textes différents (deux jeux de clés, pas deux vraies années), les deux restent dans le fichier sous leur propre empreinte"
+   },
+   {
+    "cas": "passage coupé, annulé ou hors délai avant la fin des pièces",
+    "fait": true,
+    "preuve": "essai 8 : sans la fin des pièces, le fichier n’est pas touché"
+   },
+   {
+    "cas": "rien de nouveau dans ce passage",
+    "fait": true,
+    "preuve": "essai 1 : « fichier inchangé », rien n’est écrit ni envoyé au cache"
+   },
+   {
+    "cas": "cache de GitHub muet, plein ou vidé après 7 jours sans usage",
+    "fait": true,
+    "preuve": "essais 6 et 11 : sans fichier tout vient de la base ; les deux étapes du cache ont continue-on-error et cinq minutes au plus. Pas essayé sur le vrai GitHub avant la mise en ligne"
+   },
+   {
+    "cas": "passage qui finit rouge à cause d’un écart compta",
+    "fait": true,
+    "preuve": "essai 11 : l’étape qui garde le fichier tourne sauf annulation (texte du robot lu ; vrai GitHub au premier passage)"
+   },
+   {
+    "cas": "copie du dépôt par un inconnu qui ouvre une demande de fusion et lit le cache",
+    "fait": true,
+    "preuve": "essai 9 : aucun mot, aucune clé lisible dans le fichier ; documentation de GitHub lue le 24/12 : une demande de fusion venue d’ailleurs lit ce cache mais n’écrit pas celui de main"
+   },
+   {
+    "cas": "lancement « depuis la base » par le secours",
+    "fait": true,
+    "preuve": "essai 11 : classement-base.mjs n’utilise pas cette mémoire et l’étape du cache est sautée"
+   },
+   {
+    "cas": "texte rangé chiffré en base (secret ou texte long)",
+    "fait": true,
+    "preuve": "essai 9 : le vrai texte est rendu, absent en clair du fichier"
+   },
+   {
+    "cas": "lecture corrigée en base depuis le dernier passage, même version de lecture",
+    "fait": true,
+    "preuve": "essai 2 : la nouvelle valeur est demandée, même résultat que tout relire en base"
+   },
+   {
+    "cas": "ligne effacée en base depuis le dernier passage (purge)",
+    "fait": true,
+    "preuve": "essai 3 : redemandée, relue, et sortie du fichier"
+   },
+   {
+    "cas": "valeur réécrite pendant le passage, après la liste",
+    "fait": true,
+    "preuve": "essai 2 : redemandée au passage suivant"
+   },
+   {
+    "cas": "liste coupée, vide, en erreur ou plus courte que le total de la base",
+    "fait": true,
+    "preuve": "essai 7 : ce qui manque dans la liste est demandé à la base, même résultat"
+   },
+   {
+    "cas": "journal public : la clé du fichier",
+    "fait": true,
+    "preuve": "essai 10 : ni clé, ni texte, ni empreinte dans les phrases écrites ; essai 11 : seule la sortie « memoire=oui »"
+   },
+   {
+    "cas": "valeur changée à la main en SQL sans toucher la date",
+    "fait": true,
+    "preuve": "essai 6 : le fichier est jeté à sept jours même réécrit entre-temps ; règle écrite en tête de memoire-fichier.js"
+   },
+   {
+    "cas": "deux passages le même jour, ou une nouvelle tentative",
+    "fait": true,
+    "preuve": "essai 11 : nom de cache par passage et par tentative ; essai 6 : la date de départ survit à la réécriture"
+   },
+   {
+    "cas": "plus de 1 000 clés dans la liste",
+    "fait": true,
+    "preuve": "essai 10 : trois pages triées lues en entier ; page en erreur = liste refusée"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/memoire-classement.test.js « appli plus ancienne, sans secret, liste coupée ou illisible… » : passage comme avant",
+   "service_sature": "tests/memoire-classement.test.js « robot GitHub… » : continue-on-error, cinq minutes au plus ; sans fichier, tout vient de la base",
+   "donnee_absente": "tests/memoire-classement.test.js « fichier absent, abîmé… » : tout vient de la base, même résultat"
+  },
+  "tests": "Suite entière le 24/12/2026 sur cette version : 0 échec sur environ 9 000 essais, 252 sautés (clé des vraies données absente sur ce poste, faits en recette) ; syntaxe, eslint et tsc à 0 ; la recette relance tout",
+  "retour_arriere": "git revert du lot ; le fichier du cache expire seul",
+  "controle_en_ligne": "Pas encore fait : au premier passage réel, « fichier écrit » ; au suivant, « valeurs reprises sans les redemander » et ligne « transfert par l’appli » en baisse"
+ }
+}
