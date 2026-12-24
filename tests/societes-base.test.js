@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { cleFin, cleJeu, creerFaits, stockageMemoire } from '../api/_faits.js';
-import { codeRefuse, jeuxAttendus, preparerSociete } from '../api/_compta_societe_base.js';
+import { codeRefuse, entreeSansEffet, jeuxAttendus, preparerSociete } from '../api/_compta_societe_base.js';
 import { appelReseau, passageSociete, refusDeLancer } from '../compta/preuves/societe-base.mjs';
 import { appli } from '../compta/preuves/charger.mjs';
 import { journalEntite } from '../compta/preuves/pieces-entite.mjs';
@@ -265,4 +265,127 @@ test('appli : sans jeton OneDrive, les opérations d’un passage depuis la base
   }
   for (const op of ['piecesentite&sorte=gl', 'fecfaits']) assert.match(String((await demande(`op=${op}`, {})).erreur), /OneDrive indisponible/, op);
   assert.ok(!dehors.some((x) => /microsoft|graph/.test(x)), dehors.join(' '));
+});
+
+// Lot jeu-neuf-societes-1 (docs/lancements/LOT-jeu-neuf-societes-1.json) : pièce ajoutée aux réglages, jamais rangée = réserve ; pièce disparue = refus.
+const REGLES = req('../config/classement-entites.json').entites;
+let pas = 0; const heure = () => new Date(SOIR.getTime() + 1000 * ++pas); // une fin par passage : jamais deux à la même seconde
+const passe = (/** @type {string} */ E, /** @type {any} */ b, code = CODE, plus = {}) => demander(E, b, code, { maintenant: heure(), ...plus });
+/** calculs d'un passage, dans l'ordre du robot, sur les jeux d'une société @param {string} E @param {any} b */
+const calculer = async (E, b) => {
+  const quand = heure(), etat = b.etat ||= new Map(), depot = { etatLire: async (/** @type {string} */ c) => etat.get(c) ?? null, etatEcrire: async (/** @type {string} */ c, /** @type {any} */ v) => { etat.set(c, JSON.parse(JSON.stringify(v))); } };
+  const d = { faits: b.options.faits, base: async () => [], maintenant: quand, premiereAnnee: 2040 }, dd = { faits: b.options.faits, depot, porte: async () => ({}), maintenant: () => quand.toISOString(), siren: null };
+  for (const [f, o] of /** @type {[any, any][]} */ ([[rangerOuvertureEntite, dd], [rangerJournalEntite, d], [rangerFormeFec, dd], [rangerLiasseEntite, d]])) { const r = await f(AN, E, o); assert.notEqual(r.code, 'lecture-ratee', f.name); }
+};
+/** contenu des calculs, sans les clés des jeux lus (une entrée de plus les change toutes) @param {string} E @param {any} b */
+const resultats = async (E, b) => {
+  const e = E.toLowerCase(), sansCle = (/** @type {any} */ v) => JSON.parse(JSON.stringify(v, (k, x) => (['sources', 'documents', 'releves', 'classement', 'controle_ouverture', 'config_sha', 'liasse_n1'].includes(k) ? undefined : typeof x === 'string' ? x.replace(/jeu:[^" ]+/g, 'jeu') : x)));
+  const jeux = await Promise.all(['classement', 'tva', 'inventaire', 'journal', 'liasse-appli'].map(async (x) => { const j = await b.faits.jeuActif(`${x}-${e}`, AN); return [x, j && sansCle(j.valeur)]; }));
+  return { ...Object.fromEntries(jeux), ...Object.fromEntries([...b.etat].map(([k, v]) => [k, sansCle({ ...v, calcul: null, maj: null })])) };
+};
+/** société, réglages sans la pièce neuve, façon de les remettre @type {{ E: string, nom: string, an: number, retirer: () => () => void }[]} */
+const NEUFS = [
+  { E: 'FCI', nom: 'documents-fci-achats', an: AN, retirer: () => { const r = REGLES.FCI, avant = r.documents; r.documents = avant.filter((/** @type {any} */ x) => x.id !== 'achats'); return () => { r.documents = avant; }; } },
+  { E: 'CHELSY', nom: 'liasse-chelsy', an: AN - 1, retirer: () => { const p = JOURNAL.pieces.CHELSY, avant = p.liasse_precedente; delete p.liasse_precedente; return () => { p.liasse_precedente = avant; }; } }
+];
+/** base d'une société dont les calculs ont tourné AVANT l'ajout de la pièce @param {typeof NEUFS[0]} n @param {Record<string, any>} [plus] */
+async function avantAjout(n, plus = {}) {
+  const remettre = n.retirer();
+  try {
+    assert.ok(!jeuxAttendus(n.E, AN).some((x) => x.nom === n.nom && x.an === n.an), 'réglages sans la pièce');
+    const b = await apresComplet(n.E, { [`sci-${n.E.toLowerCase()}`]: { sci: [] }, ...plus }); /** @type {any} */ (b.options).lireCle = async () => null;
+    assert.ok((await passe(n.E, b)).ok); await calculer(n.E, b); b.ecrits.length = 0;
+    return b;
+  } finally { remettre(); }
+}
+
+test('pièce neuve (achats de FCI, plaquette N-1 de Chelsy) : réserve, mêmes résultats que sans elle dans les réglages, redite sans rien écrire, retirée une fois rangée', async () => {
+  for (const n of NEUFS) {
+    const b = await avantAjout(n), avant = await resultats(n.E, b), mot = `${n.nom} ${n.an}`;
+    assert.ok(avant.classement && avant.journal && avant.journal.ecritures.length && avant['liasse-appli'] && Object.keys(avant).some((k) => k.startsWith('base-ouverture')) && Object.keys(avant).some((k) => k.startsWith('base-fec-forme')), `${n.E} : calculs d'avant présents`);
+    const r = await passe(n.E, b);
+    assert.ok(r.ok, JSON.stringify(r)); assert.deepEqual(r.neufs, [mot]); assert.equal(r.jeux, jeuxAttendus(n.E, AN).length - 1); assert.equal(r.ranges[mot], undefined);
+    await calculer(n.E, b);
+    assert.deepEqual(await resultats(n.E, b), avant, `${n.E} : aucun résultat changé`);
+    b.ecrits.length = 0;
+    assert.deepEqual((await passe(n.E, b)).neufs, [mot]); await calculer(n.E, b); assert.deepEqual((await passe(n.E, b)).neufs, [mot]);
+    assert.deepEqual(b.ecrits.filter((k) => !k.startsWith('base-')), [], 'passage redit : rien de nouveau');
+    const x = /** @type {any} */ (jeuxAttendus(n.E, AN).find((y) => y.nom === n.nom && y.an === n.an));
+    await b.poser(n.nom, n.an, { version_code: x.version, ...(x.motif === undefined ? {} : { motif: x.motif }), docs: [], cases: {}, a_prouver: [] }, heure());
+    const apres = await passe(n.E, b); assert.ok(apres.ok); assert.equal(apres.neufs, undefined); assert.equal(apres.ranges[mot], '2026-01-02');
+  }
+});
+
+test('pièce disparue ou douteuse : refus sans rien écrire, quelle que soit la trace qui reste', async () => {
+  for (const n of NEUFS) {
+    const e = n.E.toLowerCase(), mot = `${n.nom} ${n.an}`, cle = `jeu:${n.nom}:${n.an}:${'d'.repeat(64)}`;
+    const non = async (/** @type {any} */ b, /** @type {string} */ quoi, plus = {}) => { b.ecrits.length = 0; const r = await passe(n.E, b, CODE, plus); assert.deepEqual([r.ok, r.code, r.jeux], [false, 'jeu-absent', [mot]], `${n.E} ${quoi}`); assert.deepEqual(b.ecrits, [], quoi); };
+    const b = await avantAjout(n), f = b.options.faits, avec = (/** @type {any} */ plus) => ({ faits: { ...f, ...plus } });
+    // marque de fin dont le jeu a disparu ; marque dont le jeu est vide ; marque perdue, jeu encore là
+    await non(b, 'marque sans jeu', avec({ jeuActifDate: async (/** @type {string} */ r, /** @type {number} */ a) => { if (r === n.nom && a === n.an) throw new Error(`fin fin:${r}:${a}:x : jeu ${cle.slice(0, 40)} introuvable`); return f.jeuActifDate(r, a); } }));
+    await non(b, 'jeu vide', avec({ jeuActifDate: async (/** @type {string} */ r, /** @type {number} */ a) => (r === n.nom && a === n.an ? { cle, valeur: null, le: 'x' } : f.jeuActifDate(r, a)) }));
+    const v = { version_code: 'x' }; await b.faits.ajouter([[cleJeu(n.nom, n.an, v), v]]);
+    await non(b, 'jeu sans marque');
+    // plus de marque ni de jeu, mais un calcul d'avant le cite ; ou ce calcul manque
+    const cite = async (/** @type {string} */ nom, /** @type {number} */ a, /** @type {(v: any) => any} */ change) => { const c = await avantAjout(n), j = await c.faits.jeuActif(nom, a); await c.poser(nom, a, change(j ? j.valeur : {}), heure()); return c; };
+    if (n.nom.startsWith('documents')) await non(await cite(`classement-${e}`, AN, (x) => ({ ...x, documents: { ...x.documents, achats: cle } })), 'cité au classement');
+    await non(await cite(`journal-${e}`, AN, (x) => ({ ...x, controle_ouverture: { source: cle } })), 'cité au journal');
+    if (n.nom.startsWith('liasse')) {
+      await non(await cite(`liasse-appli-${e}`, AN - 1, () => ({ sources: { liasse: cle } })), 'cité à la liasse calculée N-1');
+      await non(await avantAjout(n), 'cité à l’ouverture', { lireCle: async (/** @type {string} */ c) => (c === `base-ouverture-${e}:${AN}` ? { sources: { liasse: cle } } : null) });
+    }
+    await non(await cite(`classement-${e}`, AN, (x) => ({ ...x, documents: { ...x.documents, ancienne: `jeu:documents-${e}-ancienne:${AN}:x` } })), 'entrée renommée');
+    await non(await cite(`classement-${e}`, AN, (x) => ({ ...x, documents: 'jeu:x' })), 'ancienne forme du classement');
+    await non(b, 'jamais de journal', avec({ jeuEnBase: async () => false, jeuActif: async (/** @type {string} */ r, /** @type {number} */ a) => (r === `journal-${e}` ? null : f.jeuActif(r, a)) }));
+    for (const t of ['classement', 'journal']) await non(b, `${t} perdu`, avec({ jeuEnBase: async () => false, jeuActif: async (/** @type {string} */ r, /** @type {number} */ a) => { if (r === `${t}-${e}`) throw new Error('fin x : jeu y introuvable'); return f.jeuActif(r, a); } }));
+    // le même nom pour une autre année, ou un nom plus long : pas une trace
+    const autre = await cite(`journal-${e}`, AN, (x) => ({ ...x, note: `jeu:${n.nom}:${n.an + 5}:x jeu:${n.nom}-bis:${n.an}:x` })); assert.deepEqual((await passe(n.E, autre)).neufs, [mot]);
+    // panne de la base : jamais une réserve
+    const panne = avec({ jeuEnBase: async () => { throw new Error('base saturée'); } }), sain = await avantAjout(n);
+    await assert.rejects(passe(n.E, sain, CODE, { faits: { ...sain.options.faits, ...{ jeuEnBase: panne.faits.jeuEnBase } } }), /base saturée/); assert.deepEqual(sain.ecrits, []);
+    // une autre pièce de la société est à une version ancienne : refus gardé
+    const doc = /** @type {any} */ (jeuxAttendus(n.E, AN).find((x) => x.entree && x.nom !== n.nom)), vieux = await avantAjout(n);
+    await vieux.poser(doc.nom, AN, { version_code: 'ancien-v0', motif: doc.motif, docs: [] }, heure()); assert.equal((await passe(n.E, vieux)).code, 'jeu-perime');
+  }
+});
+
+test('chaque autre jeu réglé, disparu sans marque ni jeu après des calculs : refus, avec ou sans pièce neuve à côté', async () => {
+  for (const n of NEUFS) {
+    const b = await avantAjout(n), f = b.options.faits, neufs = NEUFS.map((x) => `${x.nom} ${x.an}`);
+    for (const x of jeuxAttendus(n.E, AN)) {
+      const mot = `${x.nom} ${x.an}`; if (neufs.includes(mot)) continue;
+      const r = await passe(n.E, b, CODE, { faits: { ...f, jeuActifDate: async (/** @type {string} */ q, /** @type {number} */ a) => (q === x.nom && a === x.an ? null : f.jeuActifDate(q, a)), jeuEnBase: async () => false } });
+      assert.equal(r.ok, false, mot); assert.equal(r.code, 'jeu-absent'); assert.deepEqual(r.jeux, [mot]); assert.deepEqual(b.ecrits, []);
+    }
+  }
+});
+
+test('entrée neuve qui changerait un résultat d’avant : jamais une réserve', () => {
+  const base = [{ id: 'a', lecteur: 'l1', compte: 'c', familles: [2] }], neuve = (/** @type {any} */ x) => { const e = { id: 'n', lecteur: 'l2', compte: 'c', familles: [], ...x }; return [e, [...base, e]]; };
+  const juge = (/** @type {any} */ x, reglages = /** @type {any[]} */ ([])) => { const [e, l] = neuve(x); return entreeSansEffet(e, /** @type {any} */ (l), reglages); };
+  assert.equal(juge({}), true); assert.equal(juge({ familles: [3] }), true); assert.equal(juge({ familles: undefined }), true); assert.equal(juge({ compte: 'd', familles: [2] }), true);
+  assert.equal(juge({ lecteur: 'l1' }), false, 'même lecteur'); assert.equal(juge({ familles: [2, 3] }), false, 'même compte et même famille');
+  for (const l of ['facture-emise', 'releve-assureur']) assert.equal(juge({ lecteur: l }), false, l);
+  for (const r of [{ inventaire: { rubriques: [{ preuve: { entrees: ['a', 'n'] } }] } }, { soldes: { preuve: { entree: 'n' } } }, { od: { interets_suivants: { annuel: 'n' } } }]) assert.equal(juge({}, [r]), false, JSON.stringify(r));
+  assert.equal(juge({}, [{ rubriques: [{ id: 'n' }] }]), true, 'même mot ailleurs');
+});
+
+test('robot : réserve dite, passage vert, rappel en fin ; aucune ligne sans réserve', async () => {
+  const p = { ok: true, jeux: 3, neufs: ['documents-x-achats 2029', 'liasse-x 2028'], ranges: { 'gl-x 2029': '2026-01-01' }, inventaire: null, classement: { ok: true, lignes: 1, reliees: 1, aProuver: 0, sansLigne: 0 } };
+  const r = await passer({ societebase: p }), sans = await passer();
+  assert.equal(r.n, 0); assert.deepEqual(r.ops, sans.ops); assert.equal(r.t.filter((x) => /^::warning::RÉSERVE .* pas encore lu, à prouver/.test(x)).length, 2); assert.match(/** @type {string} */ (r.t.at(-1)), /2 réserve\(s\)/);
+  assert.equal(sans.n, 0); assert.doesNotMatch(sans.texte, /réserve/i);
+});
+
+test('deux pièces neuves : deux réserves ; une neuve et une disparue : la disparue seule est nommée ; dat, fac, not, sci, jur, plaquette de l’année ou N-1 avec inventaire : jamais une réserve', async () => {
+  const n = NEUFS[0], b = await avantAjout(n), attendus = jeuxAttendus('FCI', AN), entrees = REGLES.FCI.documents, bis = { nom: 'documents-fci-bis', an: AN, version: 'v1', entree: 'bis' };
+  const plus = { attendus: [...attendus, bis], entrees: [...entrees, { id: 'bis', lecteur: 'autre', compte: 'c' }] };
+  assert.deepEqual((await passe('FCI', b, CODE, plus)).neufs, [`${n.nom} ${AN}`, `${bis.nom} ${AN}`]);
+  await b.poser(`journal-fci`, AN, { ...(await b.faits.jeuActif('journal-fci', AN)).valeur, note: `jeu:${bis.nom}:${AN}:x` }, heure()); b.ecrits.length = 0;
+  assert.deepEqual((await passe('FCI', b, CODE, plus)).jeux, [`${bis.nom} ${AN}`]); assert.deepEqual(b.ecrits, []);
+  for (const { E, s, an } of [...['dat', 'fac', 'not', 'sci', 'jur', 'liasse'].map((x) => ({ E: 'CHELSY', s: x, an: AN })), { E: 'FCI', s: 'liasse', an: AN - 1 }]) {
+    const c = await avantAjout(/** @type {any} */ (NEUFS.find((x) => x.E === E))), nom = `${s}-${E.toLowerCase()}`, l = jeuxAttendus(E, AN).filter((x) => !(x.nom === nom && x.an === an));
+    const f = c.options.faits, r = await passe(E, c, CODE, { attendus: [...l, { nom, an, version: 'v1' }], faits: { ...f, jeuActifDate: async (/** @type {string} */ q, /** @type {number} */ a) => (q === nom && a === an ? null : f.jeuActifDate(q, a)), jeuEnBase: async () => false } });
+    assert.deepEqual([r.ok, r.jeux], [false, [`${nom} ${an}`]], nom);
+  }
 });
