@@ -1,6 +1,6 @@
 {
  "lot": "achats-fci-dossiers-1",
- "code": "620b6c8355efa3a185b8bd68fa958581f215d366",
+ "code": "b88586c33517a88778d832fdef4f1dd9421c9c8d",
  "cas": [
   {
    "cas": "Facture rangée dans un sous-dossier mensuel des frais de l'exercice, nom au motif",
@@ -75,7 +75,7 @@
   {
    "cas": "Réglage mal écrit : liste de dossiers vide, « dossier » et « dossiers » ensemble, chemin absolu, « .. »",
    "conforme": true,
-   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-5 : neuf réglages refusés, aucune lecture OneDrive."
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-5 : neuf réglages refusés ; réglage vide essayé en vrai sur la liste et le rangement, aucune lecture OneDrive."
   },
   {
    "cas": "Téléchargement sans l'année alors qu'un dossier porte « {an} »",
@@ -85,7 +85,7 @@
   {
    "cas": "Deux dossiers qui se recouvrent",
    "conforme": true,
-   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-2 : même fichier deux fois, listé une fois."
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-7 : deux dossiers dont l'un contient l'autre, un fichier listé une fois."
   },
   {
    "cas": "Réponse OneDrive sans liste, ou page suivante perdue, sur la liste des sous-dossiers",
