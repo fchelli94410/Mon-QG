@@ -30,6 +30,7 @@ import { lireDecisions } from '../compta/preuves/sans-justificatif.js';
 import { dotationsManquantes } from '../compta/preuves/fec-causes.js';
 import { comparerFec, VERSION_FEC_COMPTES } from '../compta/preuves/fec-comptes.js';
 import { CONFIG_PLATEFORMES, JEUX_PLATEFORMES, VERSION_PLATEFORMES, ecrituresPlateformes, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
+import { avecSommesDues, soldesDifferents } from '../compta/preuves/somme-due-plateformes.js';
 import { CONFIG_GERANTS, JEUX_LUS_GERANTS, VERSION_JOURNAL_GERANTS, ecrituresGerants } from '../compta/preuves/journal-gerants.js';
 import { CONFIG_CONCIERGERIE, JEUX_CONCIERGERIE, VERSION_CONCIERGERIE, ecrituresConciergerie, empreintesConciergerie, piecesConciergerie } from '../compta/preuves/journal-conciergerie.js';
 import { CONFIG_AUTRE_PROFIL, VERSION_AUTRE_PROFIL, ecrituresAutreProfil, exportsAutresProfils, jeuxAutreProfil } from '../compta/preuves/journal-autre-profil.js';
@@ -247,8 +248,8 @@ async function ranger(an, d) {
   if (j.erreur) return finir({ erreur: 'journal-en-erreur', detail: j.erreur }, { erreur: 'journal-en-erreur' }, { ok: false, code: 'journal-en-erreur' });
   const fl = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp : null, manquantes = fl && fin.resultat ? dotationsManquantes({ an, tableau: fl.dotations, achatsLus: acquisitionsLues(fl.acquisitions, an), ecartees: fin.resultat.ecartees, refusees: j.listes && j.listes.refusees }) : null;
   const c = fec ? M.comparerFec({ an, cfg, journal: j, fec: fec.lignes, causes: null, calculees: true, dotationsEcartees: manquantes, biensQuotePart: biens }) : { erreur: fecFaux ? 'FEC du cabinet : jeu sans document ou nombre de lignes différent' : 'fec-absent' };
-  const restes = restesIntermediaires(cfg.intermediaires, j.balance, [...plat.familles, ...ger.familles, ...con.familles]), inattendus = (/** @type {boolean} */ oui) => restes.filter((/** @type {any} */ x) => x.egal === false && JEUX_CONCIERGERIE.includes(x.famille) === oui).length;
-  const plus = [...fin.codes, ...codesPlat, ...[['tva-inattendue', tvaInattendue(j.ecritures, cfgTaxe.tva)], ['gerants-solde-inattendu', inattendus(false)], ['conciergerie-solde-inattendu', inattendus(true)]].filter(([, n]) => n).map(([code, nombre]) => ({ code, nombre })), ...(ouv.code ? [{ code: ouv.code }] : []), ...(fec || fecFaux ? [] : [{ code: 'fec-absent' }])];
+  const restes = avecSommesDues(restesIntermediaires(cfg.intermediaires, j.balance, [...plat.familles, ...ger.familles, ...con.familles]), { an, journal: j, jeux: pf.jeux, airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, classement: jeu.lignes, banque: lignes }), inattendus = (/** @type {boolean} */ oui) => restes.filter((/** @type {any} */ x) => x.egal === false && JEUX_CONCIERGERIE.includes(x.famille) === oui).length;
+  const plus = [...fin.codes, ...codesPlat, ...[['tva-inattendue', tvaInattendue(j.ecritures, cfgTaxe.tva)], ['gerants-solde-inattendu', inattendus(false)], ['conciergerie-solde-inattendu', inattendus(true)], ['plateformes-solde-different', soldesDifferents(restes)]].filter(([, n]) => n).map(([code, nombre]) => ({ code, nombre })), ...(ouv.code ? [{ code: ouv.code }] : []), ...(fec || fecFaux ? [] : [{ code: 'fec-absent' }])];
   const code = j.raisons.some((/** @type {any} */ r) => r.code === 'moteur-faux') ? 'moteur-faux' : c.erreur && (fec || fecFaux) ? enErreur(c.erreur) : null;
   const liste = j.controles.a_prouver.length, o = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp.ouverture : null;
   // jambes à prouver déjà dans les écritures (statut, raison) : comptées seulement

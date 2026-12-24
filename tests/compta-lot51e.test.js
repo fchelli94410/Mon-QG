@@ -17,6 +17,23 @@ const CHOIX = lire('config/decisions-compta.json').choix, ENTITES = lire('config
 const SANS_TEST = ['correction-erreur-comptable', 'correction-erreur-fiscale', 'part-charges-tantiemes'];
 // choix découpés en parties (lot 51h-journal) : tout ce que chacun prouve, et les phrases sans code ou qui ne sont pas une règle de calcul. En retirer ou en déplacer une = relecture de ce fichier
 const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[], hors_regle: string[] }>} */ ({
+  'lmnp-somme-due-plateforme': {
+    essais: [
+      'un versement de fin décembre que rien ne paie est compté dans la somme due',
+      'un crédit de janvier ne rend pas le versement reçu au 31/12',
+      'l\'écart est le solde du 467 moins la somme lue sur les versements',
+      'le journal reçu par ce calcul n\'est pas modifié : aucune écriture',
+      'un versement daté de janvier suivant n\'entre pas dans la somme due',
+      'un versement introuvable dont le délai est fini rend la somme inconnue',
+      'un export sans versement de l\'exercice ne donne jamais zéro',
+      'une banque incomplète rend la somme inconnue pour chaque plateforme',
+      'un versement négatif ou nul rend la somme inconnue',
+      'sans versement en attente, la phrase affichée parle des versements imprimés',
+      'Booking reste inconnue même quand son jeu est lu'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
   'lmnp-plateforme-recu-exploitant': {
     essais: [
       'le 467 de la plateforme est crédité et le 108 débité du montant du reçu',
