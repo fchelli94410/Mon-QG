@@ -12,14 +12,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { lstatSync, readdirSync, readlinkSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { octetsDonnee, RAISON } from './donnees-lues.js';
+import { COMMIT_ATTENDU, DEPOT, octetsDonnee, octetsSansLien, RAISON } from './donnees-lues.js';
 import { empreintesNoms, empreintesVraies } from './aide-empreintes.js';
 import { valeursPrivees, genres, siren } from './aide-valeurs-privees.js';
 
-const RACINE = fileURLToPath(new URL('..', import.meta.url));
-const COMPTE = JSON.parse(readFileSync(new URL('./valeurs-privees-restantes.json', import.meta.url), 'utf8'));
+const RACINE = fileURLToPath(DEPOT); // ce dépôt, ou la branche lue par le robot valeurs-branche.yml
+/** Réglage du dépôt contrôlé ; illisible : message fixe, jamais un extrait. @param {string} f */
+const json = (f) => { try { return JSON.parse(octetsSansLien(new URL(f, DEPOT)).toString('utf8')); } catch { throw new Error(`${f} : fichier illisible`); } };
+const COMPTE = json('tests/valeurs-privees-restantes.json');
 const RESTES = /^(?:tests|docs)\//;
 const cherche = (/** @type {string} */ f) => !!f && !f.startsWith('config/') && !f.endsWith('.enc') && f !== 'package-lock.json';
 const git = (/** @type {string[]} */ ...a) => {
@@ -65,12 +67,17 @@ export function ajoutees(diff) {
   return plus.filter((x) => { const t = x.texte.trim(), r = moins.get(t) || 0; if (r) moins.set(t, r - 1); return !r; });
 }
 
-const REGLAGES = readdirSync(new URL('./donnees/', import.meta.url)).map((n) => n.replace(/\.enc$/, '')).filter((n, i, l) => /^reglages-.*\.json$/.test(n) && l.indexOf(n) === i);
+const REGLAGES = readdirSync(new URL('tests/donnees/', DEPOT)).map((n) => n.replace(/\.enc$/, '')).filter((n, i, l) => /^reglages-.*\.json$/.test(n) && l.indexOf(n) === i);
 const lus = REGLAGES.map((n) => octetsDonnee(n)), vrais = empreintesVraies && lus.length >= 15 && lus.every(Boolean);
 const testCle = vrais ? test : /** @type {typeof test} */ (/** @type {any} */ ((/** @type {string} */ nom) => test(nom, { skip: RAISON }, () => {})));
-const ORGA = JSON.parse(readFileSync(new URL('../config/organisation.json', import.meta.url), 'utf8'));
-const CONFIG = new URL('../config/', import.meta.url), publics = () => readdirSync(CONFIG).filter((n) => n.endsWith('.json')).map((n) => readFileSync(new URL(n, CONFIG), 'utf8'));
+const ORGA = json('config/organisation.json');
+const CONFIG = new URL('config/', DEPOT), publics = () => readdirSync(CONFIG).filter((n) => n.endsWith('.json')).map((n) => octetsSansLien(new URL(n, CONFIG)).toString('utf8'));
 const vraies = () => valeursPrivees(lus.map((x) => String(x)), empreintesNoms.personnes, [ORGA.prenom, ORGA.nom], publics());
+
+test('52b-0 : le dépôt lu est bien celui à contrôler, au commit attendu', { skip: !COMMIT_ATTENDU && 'seulement pour le robot valeurs-branche.yml' }, () => {
+  assert.equal(realpathSync(git('rev-parse', '--show-toplevel').trim()) + '/', RACINE, 'racine git');
+  assert.equal(git('rev-parse', 'HEAD').trim(), COMMIT_ATTENDU, 'commit');
+});
 
 testCle('52b-1 : les vraies valeurs sont lues, et aucune ne reste hors du compte', () => {
   const v = vraies();
@@ -79,7 +86,7 @@ testCle('52b-1 : les vraies valeurs sont lues, et aucune ne reste hors du compte
   let lusFichiers = 0;
   for (const fichier of git('ls-files', '-z').split('\0').filter(cherche)) {
     let b;
-    try { b = readFileSync(RACINE + fichier); } catch { continue; } // retiré du dossier de travail, pas encore de git
+    try { b = lstatSync(RACINE + fichier).isSymbolicLink() ? Buffer.from(readlinkSync(RACINE + fichier)) : octetsSansLien(new URL(encodeURI(fichier).replace(/[?#]/g, encodeURIComponent), DEPOT)); } catch (e) { if (/** @type {any} */ (e).code !== 'ENOENT') throw new Error('fichier du dépôt illisible (nom non montré)'); continue; } // retiré du dossier de travail, pas encore de git
     if (b.subarray(0, 8000).includes(0)) continue; // image
     lusFichiers++;
     for (const x of lignesPrivees(b.toString('utf8'), v, fichier)) vus.push({ fichier, ...x });
@@ -95,7 +102,7 @@ testCle('52b-2 : aucune ligne ajoutée depuis origin/main ne porte une valeur pr
   try { base = git('merge-base', 'origin/main', 'HEAD').trim(); } catch { /* dit plus bas */ }
   if (!base) { assert.ok(!process.env.GITHUB_ACTIONS, 'historique git absent en recette : lignes ajoutées non contrôlées'); t.skip('origin/main absent sur ce poste'); return; }
   const v = vraies(), motives = (/** @type {string} */ f, /** @type {string} */ g) => COMPTE.permis.some((/** @type {any} */ x) => x.fichier === f && x.genre === g);
-  const vus = ajoutees(git('-c', 'core.quotepath=off', 'diff', '-U0', '--no-color', '--no-ext-diff', base)).filter((x) => cherche(x.fichier))
+  const vus = ajoutees(git('-c', 'core.quotepath=off', 'diff', '-U0', '--text', '--no-color', '--no-ext-diff', base)).filter((x) => cherche(x.fichier))
     .flatMap((x) => deLigne(x.fichier, x.texte, v).filter((g) => !motives(x.fichier, g)).map((g) => `${duNom(x.fichier, v).length ? 'fichier au nom non montré' : x.fichier}:${x.ligne} : ${g}`));
   assert.deepEqual(vus, [], 'ligne ajoutée avec une valeur privée : voir en tête de cet essai');
 });

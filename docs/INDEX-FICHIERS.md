@@ -780,6 +780,7 @@
 | `.github/workflows/sauvegarde.yml` | Sauvegarde nocturne des tables du cœur, gardée 90 jours ; 07/12 : export complet lisible sans service (mémoire et discussions comprises, op `garde` quoi=export), artefact « export-complet-… » gardé 90 jours (CON2) ; 07/12 : ne fait plus que copie, restauration et artefacts (contrôles dans controles-nuit.yml) |
 | `.github/workflows/surveillance.yml` | Robot raté ou coupé par sa limite de temps : alerte ; après chaque recette réussie, attend Vercel puis contrôle l'appli en ligne (22/12) |
 | `.github/workflows/tri-mails.yml` | Tri des mails toutes les 30 minutes |
+| `.github/workflows/valeurs-branche.yml` | 24/12 (lot valeurs-branche) : à chaque envoi d'une branche claude/, joue l'essai 52b de main (valeurs privées) sur les fichiers de la branche, avant la recette |
 
 ## tests/ — jeux permanents
 | Fichier | Rôle |

@@ -954,6 +954,7 @@
   ".github/workflows/tests.yml": "robot-main",
   ".github/workflows/tri-claude.yml": "robot-main",
   ".github/workflows/tri-mails.yml": "robot-service",
+  ".github/workflows/valeurs-branche.yml": "robot-service",
   "pc:MonQG veilleur": "robot-pc",
   "pc:Ranger documents": "robot-pc",
   "vercel:tri-matin": "robot-service",
