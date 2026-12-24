@@ -24,6 +24,7 @@ import { ecrituresFinAnnee } from '../compta/preuves/journal-fin-annee.js';
 import { comparerFec } from '../compta/preuves/fec-comptes.js';
 import { VERSION_GERANT } from '../compta/faits/gerant.js';
 import { VERSION_AIRBNB } from '../compta/faits/airbnb.js';
+import { VERSION_LETTRAGE } from '../compta/preuves/lettrage-lmnp.js';
 
 const shaTexte = (/** @type {string} */ t) => createHash('sha256').update(t).digest('hex');
 const req = createRequire(import.meta.url), JOURNAL = req('../config/journal-entites.json').lmnp;
@@ -231,7 +232,7 @@ test('à-nouveau égal au compte du cabinet : égal, jamais prouvé', async () =
 
 test('sources rangées : chacune change l\'identifiant de calcul', async () => {
   const b = await base({ liasse: true }); await lancer(b); const [j] = await lu(b), s = j.sources;
-  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 15); /* lot A77t : + VERSION_AFFECTATION ; lot A77g1 : + VERSION_EXTOURNES_OUVERTURE ; lot A77-b11 : + VERSION_IMMOBILISATIONS */ assert.ok(s.versions.every((v) => typeof v === 'string' && v));
+  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 16); /* lots A77g1 et A77lg : + VERSION_EXTOURNES_OUVERTURE, + VERSION_LETTRAGE ; lot A77-b11 : + VERSION_IMMOBILISATIONS */ assert.ok(s.versions.every((v) => typeof v === 'string' && v));
   // même résultat (journal figé), une seule entrée changée : réécrit
   const fige = { modules: { journalLmnp: () => j.journal && { ...journalLmnp(null), erreur: 'fige' } } }; await lancer(b, fige); assert.equal((await lancer(b, fige)).deja, true);
   for (const o of [{ banque: async () => ({ ok: true, lignes: BANQUE.slice(1) }) }, { cfg: { ...CFG, delai_rapprochement_jours: 9 } }]) { assert.equal((await lancer(b, { ...fige, ...o })).deja, false); await lancer(b, fige); }
@@ -376,6 +377,12 @@ test('A77se : somme due lue sur les versements de l\'export, à côté du solde 
   assert.deepEqual([reste.du, reste.ecart, reste.du_statut, reste.du_attente], [7000, reste.solde - 7000, 'a-prouver', [{ date: '2031-12-30', montant: 7000 }]]); // inventé
   assert.deepEqual(r.raisons.find((x) => x.code === 'plateformes-solde-different'), reste.ecart ? { code: 'plateformes-solde-different', nombre: 1 } : undefined); assert.doesNotMatch(JSON.stringify(r), /7000|RZORG/); assert.equal(j.journal.balance['467050'] ? j.journal.balance['467050'].solde : 0, reste.solde);
   assert.equal((await lancerP(b)).ok, true); assert.equal((await lu(b))[0].plateformes.restes.find((x) => x.famille === 'airbnb').du, null);
+});
+
+test('A77lg : lettrage rangé à côté du journal ; réponse sans montant ni réservation ; écritures inchangées ; deuxième passage : rien réécrit', async () => {
+  const b = await baseP(); await plateformes(b); const r = await lancerP(b), [j] = await lu(b), c = j.lettrage.comptes.find((x) => x.compte === '467050');
+  assert.equal(j.lettrage.statut, 'provisoire'); assert.deepEqual([c.groupes, c.sans_lettre.lignes, c.sans_lettre.montant], [[], 1, j.journal.balance['467050'].solde]); assert.ok(c.raisons.length);
+  assert.ok(j.sources.versions.includes(VERSION_LETTRAGE)); assert.doesNotMatch(JSON.stringify(r), /lettrage|sans_lettre|RZORG|43210|38889/); assert.equal((await lancerP(b)).deja, true);
 });
 
 test('A77h : liasse absente : plateformes refusées, raison de fin d\'année gardée ; jeu changé pendant le passage ou lecture ratée : rien d\'écrit', async () => {
