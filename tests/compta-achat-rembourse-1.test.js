@@ -2,14 +2,11 @@
 // Cas de docs/lancements/LOT-achat-rembourse-1.json. Marchands, dates et montants inventés.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { jugerLignes, VERSION_VERDICTS } from '../compta/preuves/verdicts.js';
+import { jugerLignes, REGLAGE_REMBOURSES as REGLAGE, VERSION_VERDICTS } from '../compta/preuves/verdicts.js';
 import { trancherPieces } from '../compta/faits/classement-verdicts.js';
 import { rangerBanque } from '../api/_compta_base.js';
 import { depotMemoire } from '../api/_pieces.js';
 
-const JE = createRequire(import.meta.url)('../config/journal-entites.json').lmnp;
-const REGLAGE = { delai: JE.comptes_pieces.delai_remboursement_jours, mots: JE.sans_justificatif.beneficiaire_inconnu.mots, comptesSansMode: JE.sans_justificatif.beneficiaire_inconnu.comptes_sans_mode };
 const ACHAT = 'CARTE X1 02/03 ZORGLUB SHOP | COMMERCE ELECTRONIQUE', RETOUR = 'CARTE X1 REMBT 01/04 ZORGLUB SHOP | COMMERCE ELECTRONIQUE';
 const L = (id, date, montant, libelle, o = {}) => ({ id, compte: 'B1', date, montant, libelle, regle: 'r', type: 'piece', ...o });
 const A = (o = {}) => L('a', '2031-03-03', -700, ACHAT, o), R = (o = {}) => L('r', '2031-04-02', 700, RETOUR, o);
@@ -99,6 +96,10 @@ test('achat personnel remboursé après plus de dix jours : le remboursement dev
   const p = tranche([A({ type: 'perso' }), R()]); assert.equal(p.get('r').statut, 'perso'); assert.equal(p.has('a'), false);
   const n = tranche([A(), R()]); assert.deepEqual([n.get('a').statut, n.get('r').statut, n.get('a').repli, n.get('r').repli], ['annulee', 'annulee', null, null]);
   rien([A({ type: 'perso' }), R({ type: 'perso' })]);
+});
+
+test('réglage lu dans la configuration : délai, libellés refusés, comptes sans mode', () => {
+  assert.ok(Number.isInteger(REGLAGE.delai) && REGLAGE.delai > 10); assert.ok(REGLAGE.mots.includes('paypal')); assert.ok(Array.isArray(REGLAGE.comptesSansMode));
 });
 
 test('réglage absent ou faux, montant ou date illisible : règle à dix jours seule, aucune erreur', () => {

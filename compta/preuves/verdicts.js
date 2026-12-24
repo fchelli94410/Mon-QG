@@ -12,6 +12,7 @@
 //                    seulement un achat PAYÉ PAR CARTE, remboursé dans le délai de la configuration (achatsRembourses) ;
 //  - « a-prouver » : sinon, avec la raison (pièce au montant non reliée et la raison du lien manqué, ou aucune pièce au montant).
 // « Payé par un gérant » attend le lot 3 du plan (comptes rendus des gérants rangés en faits) : non produit ici.
+import { createRequire } from 'node:module';
 import { net, apresDe, AVANT_J, APRES_J, APRES_AVIS_J } from './joindre.js';
 import { jugerParContrat } from './contrat-loyer.js';
 import { pieceVerifiee } from './piece-verifiee.js';
@@ -27,6 +28,10 @@ export const VERSION_VERDICTS = 'verdicts-6';
 export const TYPES_JUGES = ['piece', 'lmnp'];
 export const VERDICTS = ['reliee', 'perso', 'annule', 'a-prouver'];
 export const ANNULE_J = 10;
+/** lot achat-rembourse-1 : réglages déjà choisis (délai de retour, libellés qui cachent le vendeur, comptes sans mode de paiement) */
+const req = createRequire(import.meta.url);
+const CFG = req('../../config/journal-entites.json').lmnp, CACHES = CFG.sans_justificatif.beneficiaire_inconnu;
+export const REGLAGE_REMBOURSES = { delai: CFG.comptes_pieces.delai_remboursement_jours, mots: CACHES.mots, comptesSansMode: CACHES.comptes_sans_mode };
 /** mots qui ne désignent pas un marchand (carte, prélèvement, virement…) */
 const GENERIQUES = new Set(['carte', 'rembt', 'remb', 'remboursement', 'commerce', 'electronique', 'mastercard', 'achat', 'avoir', 'suite']);
 const jour = (/** @type {string} */ d) => Date.parse(`${String(d).slice(0, 10)}T12:00:00Z`) / 864e5;

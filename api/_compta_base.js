@@ -32,7 +32,7 @@ import { porteEcriture, enFile } from './_porte.js';
 import { masquerTexte } from './_secret.js';
 import { joindre, signeIncoherent, net } from '../compta/preuves/joindre.js';
 import { CLE_REPONSES, avecReponse } from '../compta/preuves/a-valider.js';
-import { jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js'; import { contratsDesRegles } from './_compta_contrats.js';
+import { REGLAGE_REMBOURSES, jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js'; import { contratsDesRegles } from './_compta_contrats.js';
 import { ecartsFec, STATUTS_ECARTS } from '../compta/preuves/ecarts.js';
 import { finAnnee } from '../compta/preuves/fin-annee.js';
 import { IMMOS_LMNP, EMPREINTE_IMMOS, DECISIONS_ECARTS } from './_brut.js'; // lot 25 : tableau des amortissements du cabinet, lu ligne à ligne
@@ -53,8 +53,6 @@ export const PAIEMENTS_GROUPES = req('../config/classement.json').paiementsGroup
 export const LIBELLES_VENDEURS = req('../config/classement.json').libellesVendeurs || []; // lot 19 : libellé de banque d'un vendeur écrit autrement que son nom
 /** lot 22 : config du juge du classement (fenêtre, journaux hors juge, comptes exclus) et sources de l'étape 3 */
 const CFG_CLASSEMENT = req('../config/classement.json');
-/** lot achat-rembourse-1 : réglages déjà choisis (délai de retour, libellés qui cachent le vendeur, comptes sans mode de paiement) */
-const REGLAGE_REMBOURSES = (() => { const c = req('../config/journal-entites.json').lmnp, b = c.sans_justificatif.beneficiaire_inconnu; return { delai: c.comptes_pieces.delai_remboursement_jours, mots: b.mots, comptesSansMode: b.comptes_sans_mode }; })();
 const SOURCES_INTER = req('../config/intermediaires.json').sources || [];
 const BIENS_LMNP = BIENS_CFG; // lot 23 (relecture 1) : noms des biens, jamais pris pour le nom d'un vendeur
 // lot 25 : journaux d'à-nouveaux, biens à quote-part non prouvée
