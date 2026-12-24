@@ -1,0 +1,204 @@
+{
+ "lot": "cca-ouverture-1",
+ "demande": [
+  "Étape 66d (cas 18 de la fiche 66) : à partir de l'exercice ouvert par l'ouverture rangée en base, les charges constatées d'avance de l'ouverture (486) sont reprises au 1er janvier : charges d'origine au débit, 486 au crédit, mêmes comptes et mêmes montants que l'écriture de clôture de l'exercice d'avant",
+  "Les comptes de charge sont lus dans le grand livre de l'exercice d'avant que l'ouverture cite, déjà rangé en base ; jamais devinés ; sans détail exact, rien n'est écrit et la cause est dite",
+  "L'écriture reste « à prouver » : ni la nature ni la période payée d'avance ne sont lues sur un papier"
+ ],
+ "existant": "compta/faits/journal-entite.js : od.extourne (config/journal-entites.json) débite toujours le compte de produit d'intérêts, donc ne convient pas au 486. compta/preuves/extournes-ouverture.js fait l'extourne du 408 de la location meublée depuis le FEC de l'exercice d'avant (écritures du 31/12, contreparties en classe 6 seulement, somme égale au solde) : même méthode, autre source (le FEC 2025 des sociétés n'existe pas, seul le grand livre est rangé). api/_compta_journal_entite.js › gl408De lit déjà le grand livre cité par l'ouverture, par sa clé exacte, pour le 408 ; il rend null sans réglage od.fnp (cas de FCI) et ne garde ni pièce ni journal : à compléter par une lecture propre au 486, qui garde toutes les lignes du 31/12 avec pièce et journal, contrôle du texte sur toutes les lignes lues. config/fin-lmnp.json connaît le 486 de la location meublée : pas touché. Chelsy n'a pas de 486 à l'ouverture 2026",
+ "preuve_de_fin": "Tests sur données inventées, un par cas et par panne ; suite complète à 0 échec ; essai en mémoire sur la vraie ouverture 2026 et le vrai grand livre 2025 de FCI, hors du dépôt : une écriture au 01/01/2026, deux comptes de charge au débit, 486 à zéro ensuite. En ligne : un passage 2026 de FCI, une écriture dont la source commence par « extourne-486- » lue en base, compteur des extournes à 1, 2025 inchangé",
+ "cas_reels": [
+  {
+   "cas": "FCI, vraie forme : un solde 486 à l'ouverture, une seule pièce au 31/12 qui débite le 486 et crédite deux comptes de classe 6",
+   "attendu": "Une écriture au 1er janvier : les deux comptes de classe 6 au débit, 486 au crédit, montants de la pièce ; 486 à zéro ; statut « à prouver », raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Plusieurs pièces au 31/12 débitent le 486, leur somme égale le solde d'ouverture",
+   "attendu": "Une écriture par pièce, dans un ordre fixe ; 486 à zéro",
+   "piege": true
+  },
+  {
+   "cas": "Somme des pièces du 31/12 différente du solde d'ouverture (reste plus ancien, repris en partie)",
+   "attendu": "Rien d'écrit pour ce compte, 486 inchangé, cause dite ; jamais une reprise partielle",
+   "piege": true
+  },
+  {
+   "cas": "Pièce dont une autre ligne n'est pas en classe 6 (TVA, fournisseur, banque)",
+   "attendu": "Rien d'écrit, cause dite",
+   "piege": true
+  },
+  {
+   "cas": "Pièce déséquilibrée ou ligne de charge au débit dans la même pièce",
+   "attendu": "Rien d'écrit, cause dite",
+   "piege": true
+  },
+  {
+   "cas": "486 crédité au 31/12 (correction, annulation)",
+   "attendu": "Rien d'écrit, cause dite",
+   "piege": true
+  },
+  {
+   "cas": "Reprise de l'exercice d'avant datée du 1er janvier N-1, et à-nouveau de N-1",
+   "attendu": "Ignorées : seules comptent les écritures du 31/12 hors journal d'ouverture ; le solde d'ouverture reste le contrôle",
+   "piege": true
+  },
+  {
+   "cas": "Même numéro de pièce dans deux journaux",
+   "attendu": "Deux écritures différentes, jamais mêlées",
+   "piege": true
+  },
+  {
+   "cas": "Ligne du grand livre refusée à la lecture (le refus ne garde ni pièce ni journal), ou ligne lue sans pièce ou sans journal",
+   "attendu": "Refus daté du 31/12, sans date ou sans compte lu, quel que soit le compte : rien d'écrit pour aucun 486, cause dite. Refus à une autre date sur un compte lu hors 486 : sans effet. Refus sur un 486, à toute date : rien d'écrit. Ligne du 31/12 lue sans pièce ou sans journal : rien d'écrit si elle est sur un 486 ; sur un autre compte, elle n'entre dans aucune pièce et l'équilibre de la pièce du 486 reste exigé",
+   "piege": true
+  },
+  {
+   "cas": "Grand livre cité absent de la base, document absent, texte d'une autre lecture, clé d'un autre exercice",
+   "attendu": "Rien d'écrit, cause dite ; jamais le dernier grand livre rangé à la place",
+   "piege": true
+  },
+  {
+   "cas": "Pas de 486 à l'ouverture",
+   "attendu": "Aucune écriture, aucune remarque, aucune lecture du grand livre pour lui",
+   "piege": true
+  },
+  {
+   "cas": "486 créditeur à l'ouverture",
+   "attendu": "Rien d'écrit, cause dite : ce n'est pas une charge payée d'avance",
+   "piege": true
+  },
+  {
+   "cas": "Société sans réglage du 486",
+   "attendu": "Écritures inchangées ; si un 486 est à l'ouverture, il reste ouvert et le même statut sans compte cité le dit",
+   "piege": true
+  },
+  {
+   "cas": "Exercice ouvert par le FEC de l'exercice d'avant (2025)",
+   "attendu": "Journal strictement identique à celui d'aujourd'hui, même avec un 486 et le réglage",
+   "piege": true
+  },
+  {
+   "cas": "Deux comptes 486 à l'ouverture (486000 et 486100), un seul réglé ou un seul exact",
+   "attendu": "Chaque compte est jugé seul ; une pièce qui débite les deux n'est reprise que si les deux sont exacts et réglés",
+   "piege": true
+  },
+  {
+   "cas": "Charge payée d'avance pour plus d'un an",
+   "attendu": "Pas vu par le programme : reprise en entier, « à prouver », la raison dit que la période n'est pas lue et que la part d'après l'exercice serait à garder au 486",
+   "piege": true
+  },
+  {
+   "cas": "Trop-versé de cotisations rangé au 486 par le cabinet",
+   "attendu": "Repris en charge comme les autres, « à prouver ». Un trop-versé remboursable est une créance sur l'organisme, pas une charge payée d'avance : la reprise n'est neutre que si le remboursement est passé sur le même compte de charge ou si les appels baissent, ce qui n'est pas vérifié ici ; la raison le dit",
+   "piege": true
+  },
+  {
+   "cas": "Compte changé de numéro dans les réglages (table de reprise)",
+   "attendu": "Le 486 du grand livre suit la table de reprise avant d'être comparé à l'ouverture, qui l'a déjà suivie. Les comptes de charge gardent le numéro du grand livre : cette table n'admet pas la classe 6",
+   "piege": true
+  },
+  {
+   "cas": "Cases de la liasse et comptes de charge touchés",
+   "attendu": "Restent « à prouver » : la reprise ne rend aucun chiffre prouvé",
+   "piege": true
+  },
+  {
+   "cas": "Même passage lancé deux fois",
+   "attendu": "Même contenu, « déjà rangé »",
+   "piege": true
+  },
+  {
+   "cas": "Date de pièce au FEC",
+   "attendu": "Pièce interne au 1er janvier, comme l'extourne des intérêts courus (réglage natures_pieces, début « extourne- »)",
+   "piege": true
+  },
+  {
+   "cas": "Compte de charge du grand livre qui a un autre numéro dans l'appli (table correspondance)",
+   "attendu": "Numéro du grand livre gardé, jamais converti en silence ; la raison le dit",
+   "piege": true
+  },
+  {
+   "cas": "Nom de l'écriture",
+   "attendu": "Source « extourne-486-<journal>-<pièce> », unique et stable, journal OD, début « extourne- » gardé",
+   "piege": true
+  },
+  {
+   "cas": "486 d'ouverture non repris, quelle qu'en soit la cause",
+   "attendu": "Un statut « à prouver » sans compte cité, avec le compte 486 et la cause dans son texte : les charges de l'exercice sont incomplètes et les comptes touchés inconnus ; toute la liasse reste « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Société avec 408 et sans 486 à l'ouverture (forme de Chelsy 2026)",
+   "attendu": "Contenu et clé du journal provisoire strictement identiques à aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Clé du grand livre lue pour le 486",
+   "attendu": "Écrite dans sources.gl_ouverture ; absente si rien n'a été lu",
+   "piege": true
+  },
+  {
+   "cas": "Grand livre rangé en deux documents, ou en double",
+   "attendu": "Lignes en double, somme différente du solde : rien d'écrit, cause dite, jamais dédoublonné en silence",
+   "piege": true
+  },
+  {
+   "cas": "Plusieurs lignes d'ouverture sur le même 486",
+   "attendu": "Solde du compte = somme de ses lignes ; si un tiers est imprimé, rien d'écrit, cause dite",
+   "piege": true
+  },
+  {
+   "cas": "486 débité un autre jour que le 31/12 et encore au solde",
+   "attendu": "Rien d'écrit, cause dite (somme différente)",
+   "piege": true
+  },
+  {
+   "cas": "Même pièce et même journal à deux dates",
+   "attendu": "Seules les lignes du 31/12 sont groupées ; pièce déséquilibrée : rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "Montant nul ou négatif sur une ligne de la pièce",
+   "attendu": "Rien d'écrit, cause dite",
+   "piege": true
+  },
+  {
+   "cas": "Grand livre de l'exercice reçu ensuite du cabinet, avec sa propre reprise au 1er janvier",
+   "attendu": "Il sert à comparer, jamais écrit en plus : une seule reprise au journal",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Montant ou date illisible dans le grand livre sur une ligne du 486 ou de sa pièce : rien d'écrit pour ce compte, cause dite, journal calculé pour le reste",
+  "service_sature": "Lecture du grand livre qui échoue : erreur, aucun journal rangé, comme pour le 408 ; relancer suffit",
+  "donnee_absente": "Grand livre, document ou pièce absents : rien d'écrit, 486 laissé ouvert, cause dite dans les statuts"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a074bad1c3751dca6 (développeur et expert-comptable)",
+  "verdict": "pro",
+  "avis": "Premier avis « non » avec quatre corrections bloquantes et huit cas à ajouter, et « avec elles, pro » : refus de lecture sans pièce, table de reprise limitée aux classes 1 à 5, nom unique par écriture, statut sans compte cité quand le 486 n'est pas repris. Toutes recopiées dans cette fiche avant le code. Fait mesuré ensuite en base : aucune ligne refusée dans le vrai grand livre 2025 de FCI (750 écritures, 60 au 31/12)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots ouverture-societes-1 et journal-provisoire-1 en ligne, detail-408-ouverture-1 en recette le 24/12/2026"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Nouveau fichier compta/faits/cca-ouverture.js ; dans compta/faits/journal-entite.js un seul endroit, après l'extourne des courus (~l. 163), hors des lignes annoncées par « Vérifier FCI 2025 » (~l. 255, 290 et 400), qui a donné son accord pour ce morceau le 24/12 à 7 h 27 UTC"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Vu en base le 24/12/2026 : ouverture 2026 de FCI, grand livre 2025 cité, une pièce du 31/12 qui débite le 486 du solde exact, deux comptes de classe 6 au crédit"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "2025 changé sans le vouloir : comparaison avec l'ancien programme. Charge reprise deux fois : solde exact exigé. Nature fausse : rien n'est prouvé"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le 486 reste ouvert comme avant ; le journal provisoire est recalculé au passage suivant"
+  }
+ }
+}
