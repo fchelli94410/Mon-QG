@@ -65,17 +65,34 @@ export async function journalEntite(an, entite, appel = appli, log = console.log
   return Math.max(c, await calculsEntite(an, entite, appel, log, cfg, { glEnErreur, plaquetteEnErreur, jurEnErreur }));
 }
 
+/** Lot provisoire-depuis-base-2 : relevés rangés en base, jours et nombres seulement ; null si la réponse n'a pas ce contrôle. @param {any} r @param {boolean} classees */
+export function phraseReleves(r, classees) {
+  const jour = (/** @type {any} */ x) => /^\d{4}-\d\d-\d\d$/.test(String(x)), n = ['comptes', 'sansReleve', 'jourNonLu', 'relevesSansJour', 'coupes'];
+  if (!r || !n.every((k) => Number.isInteger(r[k]) && r[k] >= 0) || r.repris !== classees || typeof r.ancienClassement !== 'boolean') return null;
+  if (!(jour(r.premier) && jour(r.dernier)) && !(r.premier === null && r.dernier === null)) return null;
+  const suite = `${r.sansReleve} compte(s) sans relevé sur ${r.comptes}, ${r.coupes} à la suite coupée, ${r.jourNonLu} au jour non lu, ${r.relevesSansJour} relevé(s) sans jour lu`;
+  if (r.sansReleve === r.comptes) return `aucun relevé rangé en base ; ${suite}`;
+  const jours = r.premier ? `rangés en base, derniers arrêtés entre le ${r.premier} et le ${r.dernier}` : 'rangés en base, aucun jour d\'arrêté lu';
+  return `${jours}, ${r.repris ? `repris dans ce journal${r.ancienClassement ? ' par un classement aux règles plus anciennes' : ''}` : 'PAS encore dans ce journal'} ; ${suite}`;
+}
+
 /** Lot journal-provisoire-1 : journal d'un exercice en cours, parti de l'ouverture rangée en base. 0 = dit, 1 = contrôle faux, refus ou panne.
- * @param {number} an @param {string} entite @param {typeof appli} appel @param {(m: string) => void} log */
-export async function journalProvisoire(an, entite, appel, log) {
+ * @param {number} an @param {string} entite @param {typeof appli} appel @param {(m: string) => void} log
+ * @param {boolean} [depuisBase] passage « depuis la base » : l'appli doit avoir contrôlé la sauvegarde et les relevés, et dire leurs jours */
+export async function journalProvisoire(an, entite, appel, log, depuisBase = false) {
   const titre = `journal provisoire ${entite} ${an}`, entier = (/** @type {any} */ n) => Number.isInteger(n) && n >= 0;
   /** @type {any} */ let j;
   try { j = await appel(`op=journalprovisoire&an=${an}&entite=${entite}`, {}); } catch { j = null; }
   if (j && j.ok === false && j.code === 'avant-premiere-annee') { log(`${titre} : sauté, exercice d'avant la première année ouverte par la base`); return 0; }
   if (j && j.ok === false && j.code === 'ouverture-absente' && j.attendue === false) { log(`${titre} : ouverture pas encore rangée, exercice ${an - 1} pas encore à juger`); return 0; }
-  if (j && j.ok === false) { log(`::error::${titre} : ${sansChiffre(j.erreur)}${entier(j.refusees) ? `, ${j.refusees} écriture(s) refusée(s)` : ''}`); return 1; }
+  if (j && j.ok === false) { log(`::error::${titre} : ${sansChiffre(j.erreur)}${j.code === 'sauvegarde-ancienne' ? ' : sauvegarde trop ancienne, ou impossible à vérifier' : j.code === 'classement-perime' ? ' : passage complet nécessaire' : ''}${entier(j.refusees) ? `, ${j.refusees} écriture(s) refusée(s)` : ''}`); return 1; }
   const n = ['ecritures', 'extournes', 'papiers', 'lignesBanque', 'lignesAttendues', 'refusees', 'aProuver', ...(j && j.classees ? ['soldes', 'soldesEgaux', 'comptesSuivis', 'arretesFaux'] : [])];
   if (!j || j.ok !== true || j.provisoire !== true || typeof j.classees !== 'boolean' || typeof j.controlesOk !== 'boolean' || typeof j.equilibre !== 'boolean' || !n.every((k) => entier(j[k]))) { log(`::error::${titre} : réponse illisible`); return 1; }
+  if (depuisBase) {
+    const dit = phraseReleves(j.releves, j.classees);
+    if (!dit) { log(`::error::${titre} : appli sans les contrôles de ce passage (sauvegarde, relevés), journal pas jugé`); return 1; }
+    log(`relevés de banque ${entite} ${an} : ${dit}`);
+  }
   const banque = j.classees ? `lignes de banque ${j.lignesBanque}/${j.lignesAttendues}, soldes de banque ${j.soldesEgaux}/${j.comptesSuivis} égaux (${j.soldes} contrôlés), ${j.arretesFaux} arrêté(s) faux, virements internes ${j.virementsSoldes === true ? 'soldés' : 'NON soldés'}`
     : 'lignes de banque pas encore classées, soldes de banque pas jugés';
   log(`${j.controlesOk ? '' : '::error::'}${titre} : ${j.ecritures} écritures, dont 1 d'ouverture, ${j.extournes} extourne(s), ${j.papiers} tirée(s) de papiers ; ${banque} ; équilibre ${j.equilibre ? 'oui' : 'NON'}, ${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver ; grand livre pas encore comparé${j.deja ? ' (déjà rangé)' : ''}`);
