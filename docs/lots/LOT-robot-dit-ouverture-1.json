@@ -132,5 +132,6 @@
  "base": "c92645703e81aa54ac0a525be47c1e4806db3a54",
  "relu": "fb9986da869c2276cfee2b106987fb54a285ee54",
  "rapport": "docs/lots/LOT-robot-dit-ouverture-1-relecture.md",
- "rapport_sha256": "33189b8558edc9c0dc22cfacd08fb06d2eca22ad07d2a56c81c03e2b7512fd3d"
+ "rapport_sha256": "33189b8558edc9c0dc22cfacd08fb06d2eca22ad07d2a56c81c03e2b7512fd3d",
+ "regles_comptables": "aucune : la règle societe-reprise-charges-avance ne change pas ; le lot compte les comptes non repris et refuse un jeu de plusieurs grands livres, comme les autres lecteurs"
 }
