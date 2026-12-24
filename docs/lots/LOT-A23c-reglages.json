@@ -1,0 +1,48 @@
+{
+ "lot": "A23c-reglages",
+ "objet": "Registre des réglages suivis : deux nombres des acquisitions rattachés aux essais A23c",
+ "auteur": "Claude (fil « Rassembler les preuves Pinel Montévrain », session 01VeuriqwBFSbvFMVkvxB8o6)",
+ "relecteur": "a848dbdc84b3053e4 (agent sonnet indépendant, lecture seule ; avis avant code a1d79f4f864390a81)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "53ba99ae74e377d98fc5fff44f4c22702ad76d33",
+ "relu": "983a8c84c1d8abd0b08ac8b1a1c24e14ee1854b1",
+ "rapport": "docs/lots/LOT-A23c-reglages-relecture.md",
+ "rapport_sha256": "729c8f6a33b968e1735c94294a7783fb29983b3911dae35e2dac5c19e9a4e4ab",
+ "regles_comptables": "aucune : registre des essais seulement, aucune règle, case ni calcul ne change",
+ "tests_retires": "aucun test retiré ; registre seul, deux lignes",
+ "fin": {
+  "points": [
+   {
+    "demande": "Registre tests/regles-reglages-valeurs.json (lot 51t, arrivé de main) : deux échecs de npm test au relu du lot A23c. (1) le nouveau nombre fin-lmnp.json › acquisitions.completude.comptes_rendus.biens.saintmaurice.sans_gerant.exercice n'a pas de ligne : la rattacher à l'essai « A23c : config : chaque bien de l'entité déclaré ; le bien sans gérant porte source, date de lecture, exercice et limite » ; (2) fin-lmnp.json › acquisitions.fenetre_jours est suivi par un essai du lot A-5a-2a2e que le lot A23c a rendu insensible au délai : le rattacher à l'essai « A23c : complétude exigée au 31/12 ; relevés et comptes rendus au 31/12 + fenêtre close = raisons communes levées, paiement prouvé », qui compare les dates de la fenêtre. Registre seul : aucun code, aucune règle, aucun test retiré.",
+    "fait": true,
+    "preuve": "node --test tests/regles-reglages-valeurs.test.js : vu en échec (2) dans la suite complète du relu du lot A23c, puis 35 réussis, 0 échec ; relecture : 49 réussis avec tests/compta-lotA23c.test.js"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Nombre exercice de la déclaration sans gérant changé en plus puis en moins",
+    "fait": true,
+    "preuve": "test 51t « chaque nombre changé, seul, en plus puis en moins, fait échouer l'essai nommé » : 0 échec"
+   },
+   {
+    "cas": "Délai fenetre_jours changé en plus puis en moins",
+    "fait": true,
+    "preuve": "test 51t « chaque nombre changé, seul, en plus puis en moins, fait échouer l'essai nommé » : 0 échec"
+   },
+   {
+    "cas": "Ancien essai A-5a-2a2e toujours présent, devenu insensible au délai",
+    "fait": true,
+    "preuve": "tests/compta-lotA5a2a2e-acquisitions.test.js inchangé et vert (relecture : 9 sur 9)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "sans objet : registre JSON local ; illisible = test 51t en échec, vu par npm test",
+   "service_sature": "sans objet : aucun appel réseau ni base",
+   "donnee_absente": "test 51t « chaque nombre des réglages suivis a sa ligne » : 0 échec"
+  },
+  "tests": "tests/regles-reglages-valeurs.test.js 35 réussis, 0 échec ; la suite complète au relu du lot A23c n'avait que ces 2 échecs (8711 réussis), seuls ceux-ci relancés ; la recette relance tout",
+  "retour_arriere": "git revert du commit 983a8c84 (registre seul)",
+  "controle_en_ligne": "aucun effet en ligne : fichier de tests seulement ; recette verte = registre accepté"
+ }
+}

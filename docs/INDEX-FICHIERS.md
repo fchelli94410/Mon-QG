@@ -167,6 +167,7 @@
 | `tests/outils-cloud.test.js` | C182 (21/12) : le script ne fait rien hors du cloud, versions fixées, `CLAUDE.md` le demande, cartes jamais versionnées |
 | `render.yaml` | Lot render-bouton (23/12) : appli de secours chez Render, gratuite, sans clé, créée par le bouton « Deploy to Render » |
 | `scripts/serveur-secours.mjs` | Lot serveur-secours (23/12) : sert l'appli sans Vercel (autre hébergeur ou PC), avec les réécritures et en-têtes de `vercel.json` ; mode d'emploi en tête du fichier |
+| `scripts/secours.mjs` | Lot secours-suit (24/12) : après chaque publication, avance la branche `secours` (Render construit), 30 fois en 3 jours au plus ; Vercel coupé = contrôle du secours à sa place |
 | `scripts/cles-vapid.mjs` | Point 34 (07/12) : fabrique la paire de clés VAPID à recopier dans Vercel (rien n'est écrit sur le disque) |
 | `api/_imap.js` | Point 9 (07/12) : client IMAP minimal sans bibliothèque, LECTURE SEULE (EXAMINE, BODY.PEEK) ; lecture des pièces jointes PDF, XML, ZIP d'un mail ; mot de passe jamais renvoyé dans une erreur |
 | `api/_compta_cibler.js` | 08/12 (go de Franck) : étape de nuit op=garde&quoi=cibler : pour chaque débit « à justifier » du pointage (LMNP et sociétés), recherche ciblée dans Outlook (marchand, 15 j avant à 40 j après, montant exact lu dans le PDF ou le corps) ; une seule pièce = rangée (bien du compte, frais du mois de la société, sinon « Justificatifs à classer »), plusieurs = pistes pour la revue finale ; `mentionsPiece` : un mail n'est une pièce qu'avec vendeur, date, montant, numéro. État qg_etat « cibler:<an> ». |
@@ -925,6 +926,7 @@
 | `supabase/functions/sauvegarde/reglages.json` | Seul robot admis par le relais : numéro du dépôt, branche, fichier du robot, déclencheurs, destinataire du jeton |
 | `config/sauvegarde.json` | Adresse du relais Supabase et tables qui ont le droit d'être vides |
 | `scripts/lire-base.mjs` | Lecture de la base par le robot de sauvegarde, par le relais Supabase : reprise bornée, masquage de api/_garde.js avant toute écriture, octets mesurés |
+| `scripts/copie-nouveau.mjs` | Sauvegarde de nuit : `qg_etat` refaite avec l'état chiffré de la veille et les seules lignes changées ; au moindre doute, lecture entière |
 | `scripts/garde-fou.mjs` | Garde-fou avant les limites gratuites : la sauvegarde ne part pas si elle doit dépasser son plafond Supabase du jour ou du cycle ; octets de chaque passage dans le nom d'une pièce jointe GitHub |
 | `config/transfert.json` | Limites gratuites lues (adresse, date) et plafonds des robots, en Mo |
 | `scripts/comparer-voies.mjs` | Preuve à la demande : tables relues par l'ancienne voie (appli Vercel) et comparées ligne à ligne |
