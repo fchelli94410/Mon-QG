@@ -143,6 +143,9 @@ test('compte ouvert après le 1er janvier, contredit par un relevé, fermé dans
   assert.equal((await seul(mars, { comptes: ouvert.comptes })).etat, 'inconnue', 'premier ancien solde non nul : le compte existait avant');
   assert.equal((await seul(mars, { ...ouvert, manquants: [{ compte: 'x', id: 'm', nom: 'm.pdf' }] })).etat, 'inconnue', 'un relevé manque');
   assert.equal((await seul([], ouvert)).etat, 'inconnue', 'aucun relevé lu');
+  assert.equal((await seul(mars, { ...ouvert, changerJeu: (/** @type {any} */ j) => { j.a_prouver.push({ compte: 'x', doc: j.comptes[0].releves[0].doc, raison: 'faits ≠ journal de banque (ancien)' }); } })).etat, 'inconnue', 'doute sur le premier relevé');
+  const avant = [{ du: '2024-01-01', au: '2024-12-31', ops: [['2024-05-02', 100]] }];
+  assert.equal((await src({ 2024: { x: avant }, 2025: { x: mars } }, ouvert)).comptes[0].etat, 'inconnue', 'relevé dans l\'exercice précédent');
   assert.equal((await seul([CHEVAL, FIN], { comptes: [{ ...COMPTES[0], debut: '2025-03-01' }] })).etat, 'inconnue');
   assert.equal((await seul([CHEVAL, FIN], { comptes: [{ ...COMPTES[0], fin: '2025-06-30' }] })).etat, 'inconnue');
 });

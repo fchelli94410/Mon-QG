@@ -61,7 +61,9 @@ function jugerCompte(an, c, { jeu, precedent, docs, faits, lignes }) {
     if (c.releves.some((/** @type {any} */ x) => !estDate(x.du) || !estDate(x.au) || x.du < reglage.debut)) return non('compte dit ouvert après le 1er janvier, mais un relevé commence avant ou a des dates illisibles');
     const premiers = c.releves.filter((/** @type {any} */ x) => !c.releves.some((/** @type {any} */ y) => y.du < x.du));
     if (!premiers.every((/** @type {any} */ x) => x.ancien === 0)) return non('compte dit ouvert après le 1er janvier, mais son premier relevé ne part pas de zéro');
-    return jeu.a_prouver.some((/** @type {any} */ x) => x.compte === c.compte && !x.doc && !PARTIEL.includes(x.raison)) ? non('compte à prouver dans le jeu des relevés') : { ...base, etat: 'sans-ouverture' };
+    if (lisible(precedent) && precedent.comptes.some((/** @type {any} */ x) => x.compte === c.compte && x.releves.length)) return non('compte dit ouvert après le 1er janvier, mais l\'exercice précédent a ses relevés');
+    // tout doute compte ici, même rattaché à un relevé : c'est le premier relevé qui prouve l'ouverture
+    return jeu.a_prouver.some((/** @type {any} */ x) => x.compte === c.compte && !PARTIEL.includes(x.raison)) ? non('compte à prouver dans le jeu des relevés') : { ...base, etat: 'sans-ouverture' };
   }
   if (!entier(c.solde_ouverture)) return non('ouverture non calculée par le jeu des relevés');
   if (!r) return non('aucun relevé ne contient le 1er janvier');
