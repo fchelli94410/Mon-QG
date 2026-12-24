@@ -1,0 +1,149 @@
+{
+ "lot": "journal-provisoire-1",
+ "demande": [
+  "Étape 66c, morceau 2 : pour un exercice en cours, pas encore à juger, le robot « Journal de banque » d'une société sort un journal provisoire qui part de l'ouverture rangée en base (écriture d'à-nouveaux du 1er janvier, extournes, puis les lignes de banque dès qu'elles sont classées)",
+  "Ce journal est rangé à part (« journal-provisoire-<société> ») : aucun écran, aucune liasse, aucun FEC, aucun contrôle de nuit ne le lit (l'archive des pièces y relève seulement les documents cités)",
+  "Un exercice à juger garde exactement son passage et son journal d'aujourd'hui"
+ ],
+ "existant": "Robot : compta/preuves/pieces-entite.mjs › journalEntite s'arrête après le FEC de l'an dernier quand l'exercice n'est pas à juger (annee-en-cours.js › aJuger, config/annees-jugees.json), réutilisé. Journal : api/_compta_journal_entite.js › rangerJournalEntite, qui lit déjà l'ouverture par compta/preuves/ouverture-lue.js (lot ouverture-societes-1) ; le même calcul sert, seuls le nom du jeu, les contrôles et la réponse changent. compta/faits/journal-entite.js n'est pas touché (un autre fil y travaille). Cherché dans la base : aucun classement 2026 des deux sociétés, il n'est calculé que quand tous les relevés de l'année sont là",
+ "preuve_de_fin": "Tests sur données inventées, un par cas et par panne ; en base après un passage 2026 par société : une écriture d'à-nouveaux égale ligne par ligne à la clé d'ouverture après la table reprise de la société, équilibrée, et aucun jeu « journal-<société> » 2026 ; journaux 2025 inchangés ; suite complète à 0 échec",
+ "cas_reels": [
+  {
+   "cas": "Exercice en cours, ouverture rangée, aucune ligne de banque classée (cas des deux sociétés aujourd'hui)",
+   "attendu": "Journal provisoire rangé : une écriture d'à-nouveaux égale à l'ouverture lue, au centime, et l'extourne des intérêts courus au débit de l'ouverture (518800 ou 518000 selon la société) ; ces deux écritures sont tout « à prouver ». S'y ajoutent seulement les écritures tirées de papiers déjà en base (cas « Pièces de l'exercice »). Le robot dit « lignes de banque pas encore classées » et ne juge ni les soldes de banque ni les arrêtés de relevés, même si des relevés sont rangés ; passage vert",
+   "piege": true
+  },
+  {
+   "cas": "Même exercice, relevés complets en janvier : classement rangé, exercice toujours pas à juger",
+   "attendu": "Toutes les lignes de banque écrites. Mêmes contrôles bloquants que le journal définitif de chaque société, sauf la comparaison au grand livre, dite « pas encore comparé » et jamais bloquante : équilibre, lignes écrites = lignes attendues, aucune écriture refusée, un solde contrôlé et égal pour chaque compte suivi, aucun arrêté de relevé faux (FCI) ; virements internes non soldés = rouge pour CHELSY, comptés et dits pour FCI. Un contrôle faux = passage rouge, journal provisoire rangé quand même, écart compté",
+   "piege": true
+  },
+  {
+   "cas": "Lignes classées, un compte suivi sans aucun relevé",
+   "attendu": "Rouge : solde de ce compte non contrôlé, jamais vert",
+   "piege": true
+  },
+  {
+   "cas": "Exercice à juger (écrit dans la config, ou jour après sa limite)",
+   "attendu": "Demande de journal provisoire refusée avec un code ; le passage habituel ne change pas : mêmes appels, même ordre, même jeu rangé",
+   "piege": true
+  },
+  {
+   "cas": "Exercice pas encore commencé",
+   "attendu": "Refusé avec un code",
+   "piege": true
+  },
+  {
+   "cas": "Exercice avant la première année réglée pour l'ouverture, pas à juger",
+   "attendu": "Aucun journal provisoire (il partirait du FEC) : dit « sauté », passage vert comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Janvier de l'année suivante : ouverture absente parce que l'exercice d'avant n'est pas encore à juger",
+   "attendu": "Dit « ouverture pas encore rangée », rien n'est écrit, passage vert",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture absente alors que l'exercice d'avant est à juger",
+   "attendu": "Rouge : la clé devrait être là ; rien n'est écrit",
+   "piege": true
+  },
+  {
+   "cas": "Robot plus récent que l'appli en ligne (l'appli suit avec retard)",
+   "attendu": "Opération à part (« journalprovisoire »), inconnue de l'ancienne appli : refus dit, rouge, jamais un journal définitif rangé par erreur. Un simple paramètre ajouté à « journalentite » serait ignoré par l'ancienne appli et rangerait un vrai journal 2026",
+   "piege": true
+  },
+  {
+   "cas": "Le journal provisoire est le seul jeu de l'année",
+   "attendu": "Ni la forme du FEC, ni la liasse, ni les cases prouvées, ni le tableau de nuit, ni une pièce, ni scripts/forme-journaux.mjs ne le trouvent : ils lisent « journal-<société> », qui reste absent. Seule l'archive des pièces parcourt tous les jeux de l'exercice : elle n'y prend que les empreintes des documents cités, jamais un montant ; accepté et écrit",
+   "piege": true
+  },
+  {
+   "cas": "Même demande deux fois",
+   "attendu": "Deuxième fois : « déjà rangé », rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture recalculée depuis",
+   "attendu": "Nouveau jeu, qui porte la nouvelle empreinte dans ses sources",
+   "piege": true
+  },
+  {
+   "cas": "L'exercice devient à juger",
+   "attendu": "Le journal définitif est calculé à neuf par le passage habituel ; le provisoire reste en base, plus jamais mis à jour ni lu",
+   "piege": true
+  },
+  {
+   "cas": "Pièces de l'exercice (grand livre, factures, dépôt à terme, notaire) pas encore rangées",
+   "attendu": "Jamais demandées par ce passage. Absentes de la base : statuts « à prouver », sans échec, aucune écriture. Déjà en base (factures émises de FCI rangées par l'étape d'avant, fiches de pièces, relevé annuel, lignes de banque de janvier à mars suivants) : écrites par les règles existantes, avec leur statut existant, et leur nombre est dit à part de l'ouverture. Aucune écriture du 31 décembre sans papier ou ligne de banque lu en base",
+   "piege": true
+  },
+  {
+   "cas": "Facture de l'an dernier payée dans l'exercice, 408 d'ouverture sans fournisseur",
+   "attendu": "Aucune charge écrite : règle du lot ouverture-societes-1, inchangée",
+   "piege": true
+  },
+  {
+   "cas": "Une écriture refusée par le calcul (déséquilibrée, compte illisible, hors exercice), même sans aucune ligne de banque classée",
+   "attendu": "Rouge, nombre d'écritures refusées dit ; jamais vert parce que les soldes ne sont pas jugés. Si l'écriture refusée est l'à-nouveau : rien n'est rangé",
+   "piege": true
+  },
+  {
+   "cas": "Écriture d'à-nouveaux différente de l'ouverture lue (ligne perdue ou en trop)",
+   "attendu": "Rouge et rien de rangé : contrôle ligne par ligne (compte après la table reprise, tiers, débit, crédit), pas seulement l'équilibre",
+   "piege": true
+  },
+  {
+   "cas": "Jour simulé qui rend l'exercice « en cours » alors qu'il est à juger au vrai jour",
+   "attendu": "Le serveur juge avec le vrai jour : journal provisoire refusé avec un code, rien d'écrit, rouge",
+   "piege": true
+  },
+  {
+   "cas": "Jour simulé après la limite (ou robot plus récent) qui rend l'exercice « à juger » alors qu'il ne l'est pas au vrai jour",
+   "attendu": "Le serveur refuse aussi « journalentite » avec un code quand l'exercice n'est pas à juger au vrai jour : aucun jeu « journal-<société> », aucune forme du FEC ni liasse calculée ensuite, rouge. Exercices à juger (2025) : aucun changement",
+   "piege": true
+  },
+  {
+   "cas": "Journal public du robot",
+   "attendu": "Nombres et codes seulement : aucun montant, nom ni libellé",
+   "piege": true
+  },
+  {
+   "cas": "Location meublée ou société sans journal réglé",
+   "attendu": "Refusée avec un code",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Ouverture retouchée, en écart ou illisible : « ouverture : <code> », rien de rangé, rouge. Réponse de l'appli illisible, vide ou sans les nombres attendus : rouge, dit",
+  "service_sature": "Base muette pendant la lecture de l'ouverture ou des jeux : rien de rangé, rouge ; relancer suffit, le rangement est en ajout seul et reconnu par son contenu",
+  "donnee_absente": "Classement absent : lignes de banque non écrites, dit ; relevés, grand livre ou papiers absents : statuts « à prouver », dit ; ouverture absente : voir les deux cas ci-dessus"
+ },
+ "avis_avant_code": {
+  "relecteur": "a1dba07509b033cdd",
+  "verdict": "pro",
+  "avis": "Premier avis « non » : trois attendus faux (papiers déjà en base, journal définitif possible par un jour simulé, ouverture égale à la clé après la table « reprise ») et des contrôles incomplets. Vrai calcul essayé avec les réglages des deux sociétés et des données inventées. Ses dix textes sont recopiés tels quels ; « si A à J sont recopiés tels quels, le verdict devient pro sans nouvelle relecture de la fiche ». Remarques gardées : un FEC de l'an dernier en échec autre que « jamais rangé » arrête toujours le robot en rouge avant le journal"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "66a en ligne ; lot ouverture-societes-1 relu « pro » et dans la recette, ce lot part de sa version ; ouvertures 2026 des deux sociétés en base, contrôlées le 24/12/2026"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Le coordinateur a confirmé le 24/12/2026 que le robot et api/_compta_journal_entite.js sont libres ; compta/faits/journal-entite.js, tenu par un autre fil, n'est pas touché"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Clés d'ouverture lues en base ; relevés 2026 déjà rangés ; tests sur données inventées"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Un journal provisoire pris pour un définitif : jeu à part et opération à part, deux cas dédiés. Journal 2025 changé sans le vouloir : contenu comparé avant et après"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : plus aucun code ne lit ni n'écrit les jeux provisoires déjà rangés"
+  }
+ }
+}

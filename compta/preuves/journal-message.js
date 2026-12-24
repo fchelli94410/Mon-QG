@@ -3,7 +3,9 @@
 // d'erreur, un montant, un compte ni un nom ; un code inconnu devient « autre ». Fonctions pures.
 /** arrêts de l'op (api/_compta_journal_lmnp.js) : rien de juste n'est rangé, écart bloquant du robot */
 export const ARRETS = Object.freeze(['annee-illisible', 'banque-absente', 'banque-illisible', 'classement-absent', 'classement-perime', 'releves-absents', 'releves-illisibles',
-  'journal-en-erreur', 'moteur-faux', 'decisions-illisibles', 'fec-en-erreur', 'comparaison-en-erreur', 'lecture-ratee', 'entrees-changees', 'ecriture-refusee', 'ecriture-ratee']);
+  'journal-en-erreur', 'moteur-faux', 'decisions-illisibles', 'fec-en-erreur', 'comparaison-en-erreur', 'lecture-ratee', 'entrees-changees', 'ecriture-refusee', 'ecriture-ratee',
+  // lot ouverture-lmnp-1 : ouverture rangée en base illisible à partir de la première année réglée (compta/preuves/ouverture-lue.js, codes préfixés)
+  'ouverture-reglage-illisible', 'ouverture-absente', 'ouverture-illisible', 'ouverture-retouchee', 'ouverture-autre-annee', 'ouverture-autre-societe', 'ouverture-en-erreur', 'ouverture-ecart', 'ouverture-desequilibree']);
 /** raisons du journal, de la fin d'année et de la comparaison : comptées, jamais bloquantes */
 export const RAISONS = Object.freeze(['liasse-absente', 'liasse-perimee', 'fin-annee-en-erreur', 'fin-annee-incomplete', 'fec-absent', 'fec-precedent-absent', 'fec-precedent-illisible',
   // compta/preuves/affectation.js (lot A77t)

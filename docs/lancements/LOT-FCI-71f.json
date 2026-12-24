@@ -1,0 +1,113 @@
+{
+ "lot": "FCI-71f",
+ "demande": [
+  "Étape 71 (ordre du coordinateur du 24/12/2026 4 h 34 UTC, point 1) : les ventes FCI dont l'encaissement n'a pas le code de lettrage de la facture, dans compta/faits/journal-entite.js.",
+  "Le code de lettrage d'un encaissement est posé seulement quand la preuve est lue (ligne de banque reliée à la facture écrite), jamais déduit."
+ ],
+ "existant": "compta/faits/journal-entite.js › ventesDuJournal écrit la facture en VE avec lettrage = n° de facture sur la ligne client et sait quelles lignes de banque sont « reliee » à quelle facture (preuve = clé du document, tvaEncaissee) ; relierReglements (l.771) pose déjà un code de lettrage sur un paiement relié à une dette prouvée (modèle repris). La ligne de banque construite par compta/faits/journal.js n'a pas de code. Base réelle lue sans rien écrire (jeu journal-fci 2025) : 8 factures VE ; 4 soldées par 5 lignes de banque reliées, même client, total = TTC ; 4 sans encaissement relié (2 par la banque fermée, reprises du cabinet ; 2 sans ligne reliée). Une écriture de banque de journal.js a exactement 2 jambes et un seul tiers : une ligne de banque sur 2 lignes client ne peut pas arriver. Le lettrage se fait après relierReglements et les marquages de config. Compte 411000 « à prouver » au niveau de la balance (statuts ventes) : le code reste posé ligne par ligne, choix écrit.",
+ "preuve_de_fin": "Tests sur journalEntite avec des données inventées : chaque cas ci-dessous ; aucune autre écriture ne change (Chelsy et LMNP : pas d'option ventes). npm test 0 échec. En ligne après le robot « Journal de banque » : jeu journal-fci 2025, 5 lignes de banque du client lettrées avec 4 n° de facture, les 4 autres factures sans encaissement lettré. Forme du FEC (base-fec-forme:fci:2025) : alerte lettrage-non-solde −4 (groupes désormais soldés), lettrage-retire-sans-date +5 (le brouillard n'écrit toujours aucun code, lot 71d) ; la date de lettrage du FEC définitif reste le lot suivant (moteur commun).",
+ "cas_reels": [
+  {
+   "cas": "Facture écrite en VE soldée par une seule ligne de banque reliée du même client (vrai cas : 2 factures).",
+   "attendu": "Ligne client de l'encaissement lettrée avec le n° de la facture ; groupe soldé.",
+   "piege": false
+  },
+  {
+   "cas": "Facture soldée par deux lignes de banque reliées (vrai cas : 1 facture, 2 virements).",
+   "attendu": "Les deux lignes lettrées avec le même n° ; groupe soldé.",
+   "piege": false
+  },
+  {
+   "cas": "Facture sans aucun encaissement relié (vrai cas : 4 factures, dont 2 payées sur le compte fermé et reprises du cabinet).",
+   "attendu": "Aucun code posé ailleurs ; la ligne reprise du cabinet reste sans code et « à prouver ».",
+   "piege": true
+  },
+  {
+   "cas": "Encaissements reliés dont le total est inférieur ou supérieur au TTC (acompte, trop-perçu).",
+   "attendu": "Aucun code : lettrage seulement quand le total relié est égal au TTC.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque reliée à la facture mais sur un autre client auxiliaire, ou devenue « à prouver » après un marquage de config.",
+   "attendu": "Aucun code sur cette ligne, et la facture n'est pas lettrée.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque reliée à un document qui n'a pas d'écriture VE (facture à prouver, n° en double, hors exercice).",
+   "attendu": "Aucun code.",
+   "piege": true
+  },
+  {
+   "cas": "Une des lignes reliées à la facture a déjà un code de lettrage (relierReglements ou autre), différent du n° de facture.",
+   "attendu": "Groupe tout ou rien : aucune ligne du groupe ne reçoit le n° ; les codes existants restent tels quels.",
+   "piege": true
+  },
+  {
+   "cas": "Société sans option ventes (Chelsy, location meublée).",
+   "attendu": "Journal identique, clé du jeu inchangée.",
+   "piege": true
+  },
+  {
+   "cas": "Virement rejeté ou annulé relié à la facture (ligne « annulee » du classement, que le journal construit comme reliée).",
+   "attendu": "Candidates prises dans les encaissements de la règle hors annulées (même liste que la TVA à l'encaissement), croisées par id avec une jambe client encore « reliee » après tous les marquages : aucun code si le groupe ne tient plus.",
+   "piege": true
+  },
+  {
+   "cas": "Un seul virement pour plusieurs factures (la ligne n'a qu'une preuve).",
+   "attendu": "Aucune facture soldée par lui seul : aucun code.",
+   "piege": true
+  },
+  {
+   "cas": "Avoir imputé sur la facture (total relié inférieur au TTC).",
+   "attendu": "Aucun code ; facture + avoir + règlement = lot futur.",
+   "piege": true
+  },
+  {
+   "cas": "Encaissement daté avant la facture (acompte qui solde).",
+   "attendu": "Code posé : le lettrage ne dépend pas de l'ordre des dates (test).",
+   "piege": true
+  },
+  {
+   "cas": "Facture de N-1 payée en N, ou facture de N payée en N+1.",
+   "attendu": "Pas d'écriture VE ou pas de ligne reliée dans l'exercice : aucun code ; lettrage avec l'à-nouveau hors lot.",
+   "piege": true
+  },
+  {
+   "cas": "N° de facture identique à un code déjà posé sur le même compte et le même tiers (n° d'écriture ou AN-…).",
+   "attendu": "Collision vue : aucun code posé (test).",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "sans objet : aucune lecture nouvelle ; factures émises illisibles = pas d'écriture VE (inchangé), donc aucun code.",
+  "service_sature": "sans objet : calcul pur sur le journal construit, aucun service appelé.",
+  "donnee_absente": "Jeu des factures absent ou ligne de banque non reliée : aucun code, statuts « à prouver » existants inchangés."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a18940ffc34a8eeab (expert-comptable et lead développeur, indépendant de l'auteur)",
+  "verdict": "pro",
+  "avis": "Règle juste : lettrage total seulement, même collectif et même tiers, code = n° de facture déjà porté par la VE ; regroupement de tvaEncaissee réutilisé, jamais un second. 0 GRAVE. MOYEN portés dans la fiche : groupe tout ou rien si un code existe déjà ; lignes annulées exclues (candidates de enc croisées par id) ; cas plusieurs factures, avoir, encaissement avant facture, N-1 et N+1 ; risque corrigé (aucun FEC définitif FCI). FAIBLE portés : collision de codes, ordre après relierReglements, 411 à prouver en balance. DateLet : pas besoin d'attendre le lot suivant (VE porte déjà le code sans date, brouillard sans code) à condition qu'aucun FEC définitif FCI ne sorte avant."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots 71a à 71e en recette (7d43366d) ; ventes VE et liens facture ↔ banque en ligne depuis les lots 78a-3a et 78a-3b."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/faits/journal-entite.js : lot Chelsy notaire-v5 envoyé en recette (fil Chelsy, 04:51 UTC) ; aucun autre fil annoncé sur ce fichier ; journal.js (moteur commun) non touché."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Jeu journal-fci 2025 lu par clé ; essais sur données inventées seulement."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Clé du jeu journal-fci change (lecteurs « journal changé » jusqu'au robot). Code dans le journal seulement : FEC brouillard sans code (lot 71d) ; aucun FEC définitif FCI produit à ce jour (genererFEC sans brouillard : api/_ecritures.js et LMNP seulement). Condition : aucun FEC définitif FCI avant le lot « date de lettrage » (DateLet écrite par règle, sinon codes vides)."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; le robot recalcule le journal sans ces codes."
+  }
+ }
+}

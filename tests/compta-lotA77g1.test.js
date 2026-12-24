@@ -50,7 +50,7 @@ async function base(o = {}) {
   return { depot, faits };
 }
 const ACQ = { an: AN, controle: [], raisons: [], gerants_sans_jeu: [], acquisitions: [{ source: 'fec' }] };
-const lancer = (b, o = {}) => rangerJournalLmnp(AN, { depot: b.depot, faits: b.faits, banque: async () => ({ ok: true, lignes: BANQUE }), porte: async () => {}, maintenant: () => MAJ, cfgClassement: CFGC, cfg: CFG, ...o });
+const lancer = (b, o = {}) => rangerJournalLmnp(AN, { premiereAnnee: 9999, depot: b.depot, faits: b.faits, banque: async () => ({ ok: true, lignes: BANQUE }), porte: async () => {}, maintenant: () => MAJ, cfgClassement: CFGC, cfg: CFG, ...o });
 const lu = async (b) => Promise.all(CLES(AN).map((c) => b.depot.etatLire(c)));
 const codes = (r) => r.raisons.map((x) => x.code);
 
@@ -164,6 +164,7 @@ test('cas réel branché : le 408 est soldé par l\'extourne, sort des dettes ou
   assert.equal(r.ok, true); assert.ok(!codes(r).includes('dettes-ou-creances-ouvertes'));
   assert.deepEqual(j.journal.listes.dettes_ouvertes, []); assert.equal((j.journal.balance['408100'] || { solde: 0 }).solde, 0);
   const e = j.journal.ecritures.find((x) => String(x.source).startsWith(PREFIXE_EXTOURNE)); assert.ok(e); assert.equal(e.date, `${AN}-01-01`); assert.equal(e.journal, 'OD');
+  assert.equal(e.journalLib, req('../config/journal-entites.json').journaux_communs.OD); // lot A77n : libellé du journal OD lu dans la liste fermée
   assert.deepEqual(j.journal.listes.extournes_ouverture, { ecrites: [{ source: e.source, comptes: ['408100'], reglement: REGLEMENT }], causes: [] });
   assert.equal(j.journal.controles.equilibre, true);
 });

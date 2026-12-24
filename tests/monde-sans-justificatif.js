@@ -56,7 +56,7 @@ export async function monde(o = {}) {
   if (o.decisions) await decider(depot, o.decisions);
   if (o.recherche !== null) await depot.etatEcrire(CLE_RECHERCHE + AN, fouille(ps, o.recherche));
   const reglages = { cfgClassement: cfgC, cfg: CFG, biensConnus: BIENS };
-  const calculer = (x = {}) => rangerJournalLmnp(AN, { depot, faits, banque: async () => ({ ok: true, lignes: imprimees }), porte: async () => {}, maintenant: () => MAJ, ...reglages, ...x });
+  const calculer = (x = {}) => rangerJournalLmnp(AN, { premiereAnnee: 9999, depot, faits, banque: async () => ({ ok: true, lignes: imprimees }), porte: async () => {}, maintenant: () => MAJ, ...reglages, ...x });
   if (!o.sansCalcul) { const r = await calculer(); if (!o.arret) assert.equal(r.ok, true, r.code); }
   const appel = async (/** @type {any} */ requete = {}, /** @type {any} */ x = {}) => { /** @type {any} */ let r; const dit = /** @type {string[]} */ ([]), garde = [console.log, console.warn]; console.log = console.warn = (...a) => { dit.push(a.join(' ')); };
     try { await opSansJustificatif({ url: `/api/home?op=sans-justificatif&an=${AN}`, method: 'GET', headers: {}, ...requete }, {}, { send: (/** @type {any} */ _r, /** @type {number} */ s, /** @type {any} */ c) => { r = { s, c: JSON.parse(JSON.stringify(c)), dit: dit.join('\n') }; }, guard: () => true, depot, faits, ...reglages, ...x }); } finally { [console.log, console.warn] = garde; }

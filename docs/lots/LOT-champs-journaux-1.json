@@ -1,0 +1,92 @@
+{
+ "lot": "champs-journaux-1",
+ "objet": "Classer les champs oubliés de la liste des journaux",
+ "auteur": "fil Mettre la référence compta dans le dépôt",
+ "relecteur": "agents aca14e9e3f0facb49 (non, corrigé), afae8a8fc6f5a68fe (pro) et a4efbfe49e35c7d3e (pro), indépendants, lecture seule",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "e975f05a : date de pièce des sociétés absente de la liste ; corrigé"
+  }
+ ],
+ "regles_comptables": "aucune : la liste dit quels champs sont connus ; aucun chiffre, écriture ni statut changé",
+ "base": "c262ec51854287a862462c1b58b2b877b342eb8e",
+ "relu": "d5136989db6bad2e485838b5d1bbe0e6f1b1e446",
+ "rapport": "docs/lots/LOT-champs-journaux-1-relecture.md",
+ "rapport_sha256": "ca65181d1acd76da6380e1c0b55dff4356c44627375320d7c074d65dc0f86023",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 77, suite de e1b (compte rendu au coordinateur, 24/12/2026, 5 h 03 UTC) : classer dans config/forme-journaux.json les champs que le vrai code range et que la liste ne connaît pas encore, pour qu'un journal juste ne soit pas refusé comme « champ inconnu ».",
+    "fait": true,
+    "preuve": "config/forme-journaux.json : quatre groupes de champs classés, date de pièce des sociétés comprise ; relevé rejoué sur tous les journaux des essais : aucun champ inconnu"
+   },
+   {
+    "demande": "Un signal parmi eux bloque ; une simple donnée ne bloque pas, avec la raison écrite.",
+    "fait": true,
+    "preuve": "Code de panne des dépenses sans justificatif : bloque ; soldes internes : exigés égaux et datés de la clôture ; les autres sont des données, raison dans la fiche"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Location meublée, aucune écriture de passage au 31/12 (tous les soldes nuls, ou banque pas juste) : le contrôle interne garde ses soldes de banque, compte par compte.",
+    "fait": true,
+    "preuve": "tests/journal-validable.test.js : « contrôle interne des soldes de la location meublée » ; relevé rejoué hors dépôt sur les essais du journal : plus aucun champ inconnu rangé, date de pièce des sociétés comprise (« écritures de société : tout ce que le vrai rangement garde est connu »)"
+   },
+   {
+    "cas": "Le même journal, avec un solde faux ou une autre date dans ce contrôle interne, ou dans .journal.controles_banque.soldes.",
+    "fait": true,
+    "preuve": "tests/journal-validable.test.js : « contrôle interne des soldes de la location meublée » (solde faux, autre date) et « soldes de banque : exactement les comptes »"
+   },
+   {
+    "cas": "Réglages absents pour les dépenses sans justificatif : le bilan des décisions porte un code (.journal.sans_justificatif.code).",
+    "fait": true,
+    "preuve": "tests/journal-validable.test.js : « dépenses sans justificatif : un code de panne bloque »"
+   },
+   {
+    "cas": "Dépenses sans justificatif normales : aucun code rangé.",
+    "fait": true,
+    "preuve": "tests/journal-validable.test.js : « journal entièrement juste » : validable sans ce code"
+   },
+   {
+    "cas": "Société avec les frais du notaire prouvés : le statut porte la somme gardée et le solde imprimé.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, vrai code du notaire : « lot champs-journaux-1 » : aucun champ inconnu"
+   },
+   {
+    "cas": "Société dont les frais du notaire sont « à prouver » (dette différente du solde imprimé, relevé refusé).",
+    "fait": true,
+    "preuve": "tests/journal-validable.test.js : « ok vrai ne suffit pas » : statut à prouver bloque, inchangé"
+   },
+   {
+    "cas": "Un autre champ inventé dans le même statut, le même bilan ou le même solde.",
+    "fait": true,
+    "preuve": "tests/journal-validable.test.js : « contrôle interne des soldes de la location meublée », tests/journal-validable.test.js : « statut des frais du notaire » et « dépenses sans justificatif : un code de panne bloque » : champ inventé dit et bloquant"
+   },
+   {
+    "cas": "Location meublée, écritures de passage faites : la liste des soldes du contrôle interne est vide.",
+    "fait": true,
+    "preuve": "tests/journal-validable.test.js : « contrôle interne des soldes de la location meublée » : liste vide acceptée"
+   },
+   {
+    "cas": "Société, frais du notaire « prouvés » avec le versement d'un tiers pour son compte : la ligne du compte courant est « à prouver ».",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, vrai code du notaire : « lot champs-journaux-1 » : la ligne à prouver bloque"
+   },
+   {
+    "cas": "Société, notaire soldé (somme gardée nulle) : statut prouvé sans somme gardée ni solde imprimé.",
+    "fait": true,
+    "preuve": "tests/journal-validable.test.js : « statut des frais du notaire » : absents permis"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/journal-validable.test.js : valeurs d'un autre type semées partout, jamais une exception",
+   "service_sature": "aucun service appelé : liste et fonction pures",
+   "donnee_absente": "« statut des frais du notaire » : absents permis ; code de panne exigé absent"
+  },
+  "tests": "Suite complète : 9532 réussis, 0 échec ; lecture du code et types : 0 erreur",
+  "retour_arriere": "git revert ; rien n'est branché ni rangé",
+  "controle_en_ligne": "rien à voir en ligne : liste lue par un module pas branché ; à contrôler au branchement, sur le vrai journal, sans rien écrire"
+ }
+}
