@@ -1,7 +1,7 @@
 {
  "lot": "ouverture-societes-1",
  "auteur": "session_01VeuriofYbFimHqnJd1QM86",
- "relecteur": "agents a58c379f894c23e7f, afc7a03bed01c192a, ad2be561687116856 et a201a7e65c748695a (après un refus de l'agent ae8b906701d9b38f4)",
+ "relecteur": "agents a58c379f894c23e7f, afc7a03bed01c192a, ad2be561687116856, a201a7e65c748695a et abd382185c6239573 (après un refus de l'agent ae8b906701d9b38f4)",
  "verdict": "pro",
  "graves": 0,
  "refus": [
@@ -175,12 +175,12 @@
    "service_sature": "Même test : lecture qui lève une erreur = « ouverture : lecture-ratee », aucun jeu rangé, jamais de retour au FEC ; lecture par depotSupabase().etatLire",
    "donnee_absente": "Même test : clé absente = « ouverture : ouverture-absente », aucun jeu rangé"
   },
-  "tests": "Suite complète le 24/12/2026 sur le lot réuni avec la recette, en quatre parts parallèles : 9391 réussis, 0 échec, 253 sautés (essais d'écran et données absentes de ce poste, joués par la recette) ; eslint, tsc et les sept suites .mjs : 0 échec ; contrôle des valeurs privées de la branche : réussi",
+  "tests": "Suite complète le 24/12/2026 sur le lot réuni avec la recette, en quatre parts parallèles : 9436 réussis, 0 échec, 253 sautés (essais d'écran et données absentes de ce poste, joués par la recette) ; eslint, tsc et les sept suites .mjs : 0 échec ; contrôle des valeurs privées de la branche : réussi",
   "retour_arriere": "git revert du lot : le journal reprend le FEC de l'an dernier ; aucun journal 2026 n'est lancé, aucune donnée à défaire",
   "controle_en_ligne": "Présence dans main ; les jeux « journal » 2025 des deux sociétés gardent la même empreinte au passage suivant du robot « Journal de banque » ; aucun écran ne change"
  },
  "base": "34daa2026776c0eaf02c0f782b2219f669742b9a",
- "relu": "e2466f839c5ec0e9680b8b02457d90cf95b80e48",
+ "relu": "2e000568ba8f9b621c1756e63ecd4673b5e2a7f2",
  "rapport": "docs/lots/LOT-ouverture-societes-1-relecture.md",
- "rapport_sha256": "7a303df426e02842f60dbe350d8a4d0ba37ae797c517e3d6dbf1acbc06a0a244"
+ "rapport_sha256": "ce5b93ca9a0293d837582b1267d9393e3f689d9e81ef6939929129e6a0181de6"
 }

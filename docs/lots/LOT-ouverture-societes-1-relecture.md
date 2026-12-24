@@ -1,9 +1,9 @@
 Verdict : pro
 
 Base : 34daa2026776c0eaf02c0f782b2219f669742b9a
-Relu : e2466f839c5ec0e9680b8b02457d90cf95b80e48
+Relu : 2e000568ba8f9b621c1756e63ecd4673b5e2a7f2
 
-Cinq relectures par des agents neufs, aucun n'est l'auteur. Montants cités : inventés.
+Six relectures par des agents neufs, aucun n'est l'auteur. Montants cités : inventés.
 
 ## 1. Premier relecteur : « non » (un grave)
 - G1 : une facture de l'an dernier n'est pas écrite (408 sans fournisseur) ; un paiement du même montant était relié à une autre facture de l'exercice, « prouvé » à tort. Corrigé : `reglementAmbigu` (compta/faits/ouverture-journal.js), avec son test.
@@ -34,3 +34,8 @@ Non refait par les relecteurs : la suite entière et l'essai sur les vraies ouve
 ## Réunion suivante avec la recette, jusqu'à e2466f839c5ec0e9680b8b02457d90cf95b80e48 : « pro », 0 grave
 - L'essai du passage « depuis la base » d'une société (lot voisin) joue une année inventée ouverte par le FEC : il reçoit donc la première année réglée. Essayé ouvert par la clé : clé absente, en erreur, d'une autre année ou société, déséquilibrée ou retouchée = journal refusé, 0 écriture. Exercice 2025 inchangé, même empreinte.
 - Moyen, renvoyé au lot 66d avant tout journal 2026 : le contrôle de départ de api/_compta_societe_base.js ne regarde pas si l'ouverture vient du grand livre actif ; ses lignes restent « à prouver ». Y ajouter l'essai permanent du passage ouvert par la clé.
+
+## Réunion avec chelsy-notaire-v5 (conflit réglé à la main), jusqu'à 2e000568ba8f9b621c1756e63ecd4673b5e2a7f2 : « pro », 0 grave, 0 moyen
+- Rien de perdu d'aucun des deux lots. Le FEC de N-1 ne prouve plus l'absence des frais du notaire quand il n'est pas celui de l'ouverture lue.
+- Sans ouverture : 4 000 montages inventés, résultat identique à la recette. Avec un FEC différent : aucune correction écrite.
+- Faible : ouverture lue et FEC absent, la raison dit « différent » au lieu de « non rangé » ; statut « à prouver » dans les deux cas. Lot 66d.
