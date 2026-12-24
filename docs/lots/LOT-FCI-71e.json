@@ -8,7 +8,7 @@
  "base": "21c0e663c60568039738aa4bb0e726a477accbf0",
  "relu": "806bf563ce86ecbdba666066685c40e4a71491f1",
  "rapport": "docs/lots/LOT-FCI-71e-relecture.md",
- "rapport_sha256": "9455b5d6c064cbac46700c30335d44f96217ce743c77a44c85018892968797aa",
+ "rapport_sha256": "209a315de3b62fedf011c06143c5b1da6f4885670c9d788989ebbd8aff7ca0cb",
  "refus": [
   {
    "raison": "Relecture 1 : la location meublée a des reprises sous le même numéro dont le libellé du cabinet peut désigner autre chose ; le lot l'empruntait (corrigé en 45aaa64f)"
@@ -86,7 +86,7 @@
    "service_sature": "Lecture en panne : chemin existant inchangé (lecture-ratee, rien d'écrit)",
    "donnee_absente": "tests/fci-71e-renumerotes.test.js cas 5 et 7-8 : aucune source = libelle-a-verifier"
   },
-  "tests": "TZ=Europe/Paris node --test sur les fichiers qui touchent la forme du FEC : 1 012 réussis, 0 échec ; eslint et tsc à 0 ; la recette relance tout",
+  "tests": "TZ=Europe/Paris node --test sur les fichiers qui touchent la forme du FEC : 1012 réussis, 0 échec ; eslint et tsc à 0 ; la recette relance tout",
   "retour_arriere": "git revert des commits du lot : la forme revient à forme-fec-5 et sera recalculée au passage suivant du robot",
   "controle_en_ligne": "Après le recalcul de FCI et Chelsy : base-fec-forme:fci:2025 libelle-a-verifier 44 → 0, chelsy:2025 46 → 10, dit libelle-correspondance compté, alertes libelles-differents et libelle-partage lues ; sources.version forme-fec-6 ; lecture seule"
  }

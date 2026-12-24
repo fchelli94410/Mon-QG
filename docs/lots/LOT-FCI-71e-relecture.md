@@ -12,4 +12,4 @@ Relu : 806bf563ce86ecbdba666066685c40e4a71491f1
 - Correction vérifiée (LMNP inchangée, « libelle-a-verifier ») ; sens des tables conforme à journal-entite.js ; config réelle : alternatives Chelsy restent à vérifier ; prototypes ; fiche commitée seule avant le code ; 66 tests verts ; aucune donnée privée.
 - FAIBLE gardés : deux reprises comparées sans normalisation (plus prudent) ; doublon du grand livre ignoré quand un libellé N-1 existe ; accents non testés ; paires de correspondance sans alternatives supposées être des équivalences : relire en ligne 627800→627500, 613200→613000, 767100→767300.
 
-Essais : docs/essais/LOT-FCI-71e.json (code 45aaa64f2a38425449f196ec06ac17b8688406bc). Tests : tests/fci-71e-renumerotes.test.js, 1 012 tests liés verts.
+Essais : docs/essais/LOT-FCI-71e.json (code 45aaa64f2a38425449f196ec06ac17b8688406bc). Tests : tests/fci-71e-renumerotes.test.js, 1012 tests liés verts.
