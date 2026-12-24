@@ -92,7 +92,7 @@
   ],
   "pannes": {
    "reponse_illisible": "essais 4 à 9 : refus dit, jamais un compte perdu avant un total de classe",
-   "service_sature": "sans objet : fonction pure",
+   "service_sature": "sans objet : la fonction lit un texte déjà reçu, sans base ni réseau",
    "donnee_absente": "texte vide : aucun compte, comme avant"
   },
   "tests": "npm test complet le 24/12/2026, lot réuni avec la recette : 10 493 essais, 10 240 réussis, 0 échec, 253 sautés (clé des vraies données absente sur ce poste)",
