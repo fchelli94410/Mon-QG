@@ -2,9 +2,10 @@
 // du journal, compte → case par config/liasse_is.json › resultat (première règle qui convient, comme api/_liasse_is.js › classer). Prouvé =
 // lignes que le journal dit lui-même prouvées ; tout le reste est « à prouver », par raison : aucun statut n'est décidé ici. Contrôle : la
 // somme de chaque case est égale au solde de ses comptes au journal, sinon case en erreur, sans montant. Fonction pure, centimes.
-export const VERSION_CASES_LMNP = 'cases-lmnp-1';
+export const VERSION_CASES_LMNP = 'cases-lmnp-2';
 const PROUVES = ['reliee', 'prouve'], STATUTS = [...PROUVES, 'a-prouver'];
 const SANS_RAISON = 'raison non écrite au journal', CASE_INTERETS = '294';
+const ECART_DOTATIONS = 'achats de l\'exercice à prouver : dotations au tableau, absentes du journal';
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const centimes = (/** @type {any} */ n) => Number.isSafeInteger(n) && n >= 0;
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -16,12 +17,15 @@ const pretsManquants = (prets) => prets.filter((p) => objet(p) && !p.complet).fl
 });
 
 /**
- * @param {{ journal: any, regles: { case: string, p: string[], sens?: string }[], cases: string[], attente: string }} e
+ * @param {{ journal: any, regles: { case: string, p: string[], sens?: string }[], cases: string[], attente: string, dotations?: { case: string, ecartees: any[] | null, controles?: string[] } }} e
+ *   dotations (lot A77-b11) : case des dotations et dotations écartées du journal (fin d'année : { source, montant, raison }) ; elles restent au tableau,
+ *   absentes du journal : la case porte leur écart avec le tableau, sa raison et ses manques ; liste illisible = manque dit ; controles : raisons du
+ *   contrôle final du journal (amortissements supérieurs à l'immobilisation), ajoutées aux manques
  *   journal : résultat de journalLmnp ; regles : config/liasse_is.json › resultat ; cases : cases rendues ; attente : compte d'attente
  * @returns {{ version: string, erreur?: string, cases?: Record<string, any>, non_rendues?: string[], sans_case?: { compte: string, solde: number }[], manques?: string[] }}
  *   manques : ce qui fait de ces totaux ceux du journal, pas encore les cases définitives
  */
-export function casesDuJournal({ journal: j, regles, cases, attente }) {
+export function casesDuJournal({ journal: j, regles, cases, attente, dotations: dot }) {
   const lisible = objet(j) && objet(j.balance) && Array.isArray(j.ecritures) && j.ecritures.every((/** @type {any} */ e) => objet(e) && Array.isArray(e.lignes) && e.lignes.every((/** @type {any} */ l) => objet(l) && /^\d{3,}$/.test(String(l.compte))));
   if (!lisible) return { version: VERSION_CASES_LMNP, erreur: 'journal-illisible' };
   const regleDe = (/** @type {string} */ compte) => regles.find((r) => r.p.some((p) => compte.startsWith(p)));
@@ -44,6 +48,14 @@ export function casesDuJournal({ journal: j, regles, cases, attente }) {
     }
     const solde = comptes.reduce((t, [c, b]) => { const r = regleDe(c); return r && r.case === k ? t + signe(r, b.solde) : t; }, 0);
     if (solde !== total) return { erreur: 'somme des lignes différente du solde des comptes au journal' };
+    // lot A77-b11 : dotations écartées (au tableau, absentes du journal) : écart avec le tableau, jamais un 0 muet ; toutes écartées = total inconnu
+    const ecartees = dot && dot.case === k ? (Array.isArray(dot.ecartees) ? dot.ecartees.filter(objet) : null) : [];
+    let ext = ecartees === null ? { manques: ['dotations écartées du journal non lues'], ecart_tableau: null }
+      : ecartees.length ? { manques: ecartees.map((x) => `dotation ${String(x.source)}${centimes(x.montant) ? '' : ' (montant non lu)'} : ${String(x.raison)}`).sort(parTexte),
+        ecart_tableau: { montant: ecartees.every((x) => centimes(x.montant)) ? ecartees.reduce((t, x) => t + x.montant, 0) : null, raison: ECART_DOTATIONS } } : null;
+    const ctl = dot && dot.case === k && Array.isArray(dot.controles) ? dot.controles.map(String) : [];
+    if (ctl.length) Object.assign(ext || (ext = { manques: [], ecart_tableau: null }), { manques: [...ext.manques, ...ctl] });
+    if (ext) return { total: siennes.length ? total : null, prouve, a_prouver: [...restes.values()].sort((a, b) => Math.abs(b.montant) - Math.abs(a.montant) || parTexte(a.raison, b.raison)), lignes: siennes.length, ...ext };
     return { total, prouve, a_prouver: [...restes.values()].sort((a, b) => Math.abs(b.montant) - Math.abs(a.montant) || parTexte(a.raison, b.raison)), lignes: siennes.length,
       ...(siennes.length ? {} : { note: 'aucune ligne au journal' }), ...(k === CASE_INTERETS && manquesPrets.length ? { manques: manquesPrets } : {}) };
   };

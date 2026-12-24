@@ -608,6 +608,7 @@
   "compta/preuves/interets-courus.js": "moteur",
   "compta/preuves/intermediaires.js": "moteur",
   "compta/preuves/journal-fin-annee.js": "moteur",
+  "compta/preuves/immobilisations-journal.js": "moteur",
   "compta/preuves/journal-lmnp.js": "moteur",
   "compta/preuves/journal-message.js": "moteur",
   "compta/preuves/journal-conciergerie.js": "moteur",
