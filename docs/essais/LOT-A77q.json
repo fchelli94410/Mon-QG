@@ -1,11 +1,11 @@
 {
   "lot": "A77q",
-  "code": "ac147896634c49e3c24e188ce08c80f816362879",
+  "code": "8a440350f45575ac4eb596e657034674ae140e81",
   "cas": [
     {
       "cas": "Location meublée en bénéfice l'année d'avant (données inventées) : bilan de clôture avec le résultat au 120.",
       "conforme": true,
-      "resultat": "aNouveaux (api/_ecritures.js) sur une balance inventée en bénéfice, decision { reste: '108000' } : à-nouveaux avec le 120 au crédit, puis écriture d'affectation débit 120 / crédit 108 ; erreurs vides. Conforme au choix."
+      "resultat": "aNouveaux (api/_ecritures.js) sur une balance inventée en bénéfice, decision { reste: '108000' } : à-nouveaux avec le 120 au crédit, puis écriture d'affectation débit 120 / crédit 108 ; erreurs vides. Conforme au choix. Panne « dest = '119000' » : test « A51m cas 1 » en échec, sans la panne vert."
     },
     {
       "cas": "Location meublée en perte l'année d'avant (données inventées) : résultat au 129.",
