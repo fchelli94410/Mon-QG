@@ -1,6 +1,7 @@
 // Lot A63d (action 63, 23/12/2026) : causes des écarts avec le FEC du cabinet que des règles suffisent à calculer, pour comparerFec()
-// (compta/preuves/fec-comptes.js), qui les contrôle ensuite comme toute autre cause. Trois familles : dotations aux amortissements, prêts
-// entièrement partagés, intérêts courus. Une cause cite des lignes, jamais un montant ; elle dit d'où vient l'écart, elle ne le prouve pas.
+// (compta/preuves/fec-comptes.js), qui les contrôle ensuite comme toute autre cause. Quatre familles : dotations aux amortissements, prêts
+// entièrement partagés, intérêts courus, ventes (lot A63f, causesVentes). Une cause cite des lignes, jamais un montant ; elle dit d'où
+// vient l'écart, elle ne le prouve pas.
 //  - un défaut possible de l'appli (dotation manquante, prêt incomplet, restant dû différent) n'est jamais expliqué : raison rendue ;
 //  - jamais une cause partielle ni une contrepartie « au plus proche » : montant exact ou rien ;
 //  - à-nouveaux et écritures d'une autre famille : jamais cités.
@@ -70,10 +71,10 @@ function pretNonCitable(ps) {
  * Causes calculables par règle. lignes : lignes normalisées de comparerFec (cote, cle, ecriture, date, origine, compte, debit, credit) ;
  * seules : identifiants des lignes que rien ne rapproche ; prets : journalLmnp().prets, au compte comparé ; dotationsEcartees :
  * dotationsManquantes(), null = non fournie.
- * @param {{ an: number, exploitant: string, lignes: any[], seules: Set<string>, prets: any, dotationsEcartees: { compte28: string | null, raison: string }[] | null }} e
+ * @param {{ an: number, exploitant: string, lignes: any[], seules: Set<string>, prets: any, dotationsEcartees: { compte28: string | null, raison: string }[] | null, delai: number }} e
  * @returns {{ causes: { id: string, type: string, motif: string, compte: string, lignes: string[] }[], non_calculees: { famille: string, compte: string, raison: string }[] }}
  */
-export function causesCalculees({ an, exploitant, lignes, seules, prets, dotationsEcartees }) {
+export function causesCalculees({ an, exploitant, lignes, seules, prets, dotationsEcartees, delai }) {
   /** @type {any[]} */ const causes = [], non_calculees = [];
   /** @type {Map<string, any[]>} */ const ecritures = new Map();
   for (const l of [...lignes].sort((a, b) => parTexte(a.cle, b.cle))) { const k = `${l.cote}|${l.ecriture}`, g = ecritures.get(k); if (g) g.push(l); else ecritures.set(k, [l]); }
@@ -122,7 +123,44 @@ export function causesCalculees({ an, exploitant, lignes, seules, prets, dotatio
     ajouter(`interets-courus|${g[0].ecriture}`, 'pret', c, 'intérêts courus de fin d\'année, absents chez le cabinet aux comptes 1648 et 1688', g);
   }
   for (const c of comptes(/^16/)) if (!COURUS.test(c) && !comptesPrets.includes(c) && enEcart(c)) non('prets', c, 'aucun prêt calculé à ce compte');
+  causes.push(...causesVentes({ lignes, seules, delai }));
   return { causes, non_calculees };
+}
+
+const VENTE = /^706/, COMMISSION = /^622/, jour = (/** @type {string} */ d) => Date.parse(`${d}T00:00:00Z`);
+/** dernier jour du mois AAAA-MM */
+const finDuMois = (/** @type {string} */ m) => Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0);
+/**
+ * Lot A63f : ventes que le cabinet inscrit en une seule ligne, l'appli séjour par séjour (ou loyer par loyer), commissions à part.
+ * Un groupe est toujours entier : toutes les ventes du mois au compte, toutes les ventes seules de l'année, ou toutes celles d'un même
+ * montant sans commission. Il est retenu si une seule ligne du cabinet, jamais antérieure à sa dernière vente, porte son net au centime.
+ * Ligne annulée, avoir, groupes qui se partagent une ligne : aucune cause.
+ * @param {{ lignes: any[], seules: Set<string>, delai: number }} e
+ */
+export function causesVentes({ lignes, seules, delai }) {
+  /** @type {any[]} */ const trouves = [], parEcriture = new Map();
+  for (const l of lignes) if (l.cote === 'appli') { const g = parEcriture.get(l.ecriture); if (g) g.push(l); else parEcriture.set(l.ecriture, [l]); }
+  const uneVente = (/** @type {any} */ l) => l.credit > 0 && seules.has(l.cle) && !l.ecriture.startsWith('ouverture-') && parEcriture.get(l.ecriture).filter((/** @type {any} */ y) => VENTE.test(y.compte)).length === 1;
+  const commissions = (/** @type {any} */ l) => parEcriture.get(l.ecriture).filter((/** @type {any} */ y) => COMMISSION.test(y.compte));
+  for (const compte of [...new Set(lignes.filter((l) => VENTE.test(l.compte)).map((l) => l.compte))].sort(parTexte)) {
+    const A = lignes.filter((l) => l.compte === compte && l.cote === 'appli'), K = lignes.filter((l) => l.compte === compte && l.cote === 'cabinet'), restent = A.filter((l) => seules.has(l.cle));
+    const libres = K.filter((k) => k.credit > 0 && seules.has(k.cle) && !K.some((y) => y.debit === k.credit));
+    /** ventes du groupe, et date limite de la ligne du cabinet (null : aucune) @type {{ ventes: any[], limite: number | null }[]} */
+    const groupes = [
+      ...[...new Set(A.map((l) => l.date.slice(0, 7)))].map((m) => ({ ventes: A.filter((l) => l.date.startsWith(m)), limite: finDuMois(m) + delai * 864e5 })),
+      ...[...new Set(restent.map((l) => l.credit))].map((x) => restent.filter((l) => l.credit === x)).filter((ls) => !ls.some((l) => commissions(l).length)).map((ventes) => ({ ventes, limite: null })),
+      { ventes: restent, limite: null }];
+    for (const { ventes, limite } of groupes) {
+      if (!ventes.length || !ventes.every(uneVente)) continue;
+      const coms = ventes.flatMap(commissions), m = -total([...ventes, ...coms], net), derniere = Math.max(...ventes.map((l) => jour(l.date)));
+      const en = libres.filter((k) => k.credit === m && jour(k.date) >= derniere && (limite === null || jour(k.date) <= limite));
+      if (en.length !== 1 || coms.some((l) => !l.debit) || (!coms.length && ventes.length < 2)) continue;
+      trouves.push({ compte, brut: coms.length > 0, cabinet: en[0].cle, cles: [...ventes, ...coms, en[0]].map((l) => l.cle).sort(parTexte) });
+    }
+  }
+  const uniques = trouves.filter((g, i) => trouves.findIndex((h) => h.cles.join() === g.cles.join()) === i);
+  return uniques.filter((g) => !uniques.some((h) => h !== g && h.cles.some((/** @type {string} */ c) => g.cles.includes(c)))).map((g) => ({ id: `calcul|ventes|${g.compte}|${g.cabinet}`, type: g.brut ? 'brut-ou-net' : 'regroupement', compte: g.compte, lignes: g.cles,
+    motif: g.brut ? 'ventes nettes de commission en une ligne chez le cabinet ; vente brute et commission séparées dans l\'appli' : 'plusieurs encaissements dans l\'appli, une seule ligne du même total chez le cabinet' }));
 }
 
 /**
