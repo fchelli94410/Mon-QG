@@ -29,7 +29,46 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'un seul versement non payé laisse toute la facture sans lettre',
       'une somme différente de zéro au journal empêche la lettre',
       'le résultat Booking est provisoire et ne porte aucune date de lettrage',
-      'les entrées et le journal ne sont pas modifiés par le lettrage de Booking'
+      'les entrées et le journal ne sont pas modifiés par le lettrage de Booking',
+      'une ligne en face encore à prouver garde le virement de Booking à prouver',
+      'le virement de Booking lettré devient relié au journal, sans changer un montant, un compte ni un solde'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
+  'lmnp-gerant-virement-rapproche': {
+    essais: [
+      'un mois payé relie son virement et la part des autres lots',
+      'un mois que son virement ne paie pas, ou un récapitulatif faux, laisse virement et part à prouver',
+      'un virement rendu, même en janvier suivant, laisse le mois à prouver',
+      'des soldes qui ne se suivent pas laissent virement et part à prouver',
+      'un lot hors de la liste fermée laisse le mois à prouver',
+      'page ou ligne du total inconnue : virement et part à prouver',
+      'une ligne de banque découpée, en double ou avec une autre raison n\'est jamais reliée, ni sa part',
+      'une part sans son virement, ou l\'inverse, n\'est jamais reliée',
+      'deux virements égaux au même total ne sont jamais reliés',
+      'montants, comptes, dates et soldes identiques avec et sans la règle',
+      'une ligne du compte rendu à réserve reste à prouver, son virement est relié',
+      'un doute sur l\'année laisse tous les virements à prouver'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
+  'lmnp-lettrage-conciergerie': {
+    essais: [
+      'une facture reliée de la conciergerie et sa ligne de banque ont la même lettre',
+      'une facture payée deux fois n\'est jamais lettrée',
+      'deux factures du même montant ne sont jamais lettrées',
+      'un paiement hors du délai n\'est jamais lettré',
+      'un paiement d\'un autre montant n\'est jamais lettré',
+      'une facture encore à prouver, ou au paiement peut-être rendu, n\'est jamais lettrée',
+      'une somme différente de zéro entre la facture et son paiement empêche la lettre',
+      'une facture prise par deux groupes reste sans lettre',
+      'le paiement d\'une facture absente du compte reste sans lettre, avec sa raison',
+      'le lettrage de la conciergerie est provisoire et sans date de lettrage',
+      'les écritures et les entrées ne sont pas modifiées par le lettrage de la conciergerie',
+      'la ligne de banque lettrée avec une facture reliée est à dire reliée',
+      'l\'achat imprimé sur une facture lettrée reste à prouver'
     ],
     sans_code: [],
     hors_regle: []
@@ -72,7 +111,9 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'une somme différente de zéro empêche la lettre',
       'le résultat est dit provisoire et ne porte aucune date de lettrage',
       'deux calculs des mêmes données donnent les mêmes lettres, même dans un autre ordre',
-      'le journal reçu n\'est pas modifié et ses lignes ne portent aucune lettre'
+      'le journal reçu n\'est pas modifié et ses lignes ne portent aucune lettre',
+      'une ligne en face encore à prouver garde le virement d\'une plateforme à prouver',
+      'le virement d\'une plateforme lettré devient relié au journal, sans changer un montant, un compte ni un solde'
     ],
     sans_code: ['la lettre définitive et sa date se posent une seule fois, à la validation'],
     hors_regle: []

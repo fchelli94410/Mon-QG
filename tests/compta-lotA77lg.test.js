@@ -146,10 +146,10 @@ test('banque incomplète, export absent, illisible, d\'une autre version, autre 
   const e = E(UN); e.jeux.airbnb = null; sansLettre(lettrageLmnp(e).comptes[0], /aucun document lu/);
 });
 
-test('personne sans plateforme : aucun compte, aucune réserve ; gérants, conciergerie : « pas encore lettré » ; Booking sans facture lue : dit', () => {
+test('personne sans plateforme : aucun compte, aucune réserve ; gérants : « pas encore lettré » ; conciergerie ou Booking sans facture lue : dit', () => {
   assert.deepEqual(lettrageLmnp(E()).comptes, []); assert.deepEqual(lettrageLmnp({ ...E(), comptes: null }).comptes, []);
   const autres = Object.entries(COMPTES).filter(([f]) => !['airbnb', 'abritel'].includes(f)); assert.ok(autres.length);
-  for (const [famille, compte] of autres) { const c = lettrageLmnp(E({ ecrit: [['s1', 500, compte], ['s2', -500, compte]] })).comptes.find((x) => x.compte === compte); assert.deepEqual([c.groupes, c.sans_lettre.lignes], [[], 2]); assert.ok(c.raisons.some((r) => r.famille === famille && r.raison === (/^booking/.test(famille) ? 'aucun document lu' : 'pas encore lettré'))); }
+  for (const [famille, compte] of autres) { const c = lettrageLmnp(E({ ecrit: [['s1', 500, compte], ['s2', -500, compte]] })).comptes.find((x) => x.compte === compte); assert.deepEqual([c.groupes, c.sans_lettre.lignes], [[], 2]); assert.ok(c.raisons.some((r) => r.famille === famille && r.raison === (/^booking/.test(famille) ? 'aucun document lu' : /^cleerz/.test(famille) ? 'factures de la conciergerie non lues' : 'pas encore lettré'))); }
 });
 
 test('panne : entrée de forme inattendue = « calcul impossible », jamais une exception', () => {
