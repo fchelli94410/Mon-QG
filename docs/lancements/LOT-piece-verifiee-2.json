@@ -1,0 +1,114 @@
+{
+ "lot": "piece-verifiee-2",
+ "demande": [
+  "Une seule fonction dit si le montant d'une pièce est vérifié, et tous les endroits qui le testent l'utilisent",
+  "Aucun verdict ne change",
+  "L'endroit de journal-lmnp.js est laissé et listé"
+ ],
+ "existant": "La condition est écrite à la main dans 13 modules : joindre, regularisation, dettes-cloture, gerants, a-valider, verdicts, abonnements, compte-piece, liasse, impots-payes, impots-taxes, acquisitions (compta/preuves), classement-verdicts (compta/faits), et dans api/_compta_scans.js. joindre.js a une petite fonction privée « ocr ». Lot 1 mis de côté après deux avis « non » : liste des endroits et équivalences jugées justes, preuve à refaire. Nouveau module prévu, compta/preuves/piece-verifiee.js, trois fonctions pures recopiant les conditions d'aujourd'hui : pieceVerifiee(p) = p.montant_verifie === true ; pieceLueOcr(p) = non vérifiée et p.montant_ocr === true ; verdictVerifie(v) = v.montant_ocr === false. Aucune version de module ne change, puisque aucun résultat ne change.",
+ "preuve_de_fin": "1) Un essai par endroit : l'expression d'avant et celle d'après, lue dans le fichier, donnent la même réponse sur toutes les combinaisons (vrai, faux, absent, null, « true », 1, 0 pour chaque champ, fois les conditions voisines). 2) Un essai anti-copie avec la liste des exceptions et leur raison. 3) Hors dépôt : copie du code d'avant et code d'après, tous les appels faits par les essais existants aux modules branchés, plus les mêmes appels aux champs changés : 0 différence. 4) En ligne : mêmes résultats rangés avant et après un passage. 5) Suite complète à 0 échec.",
+ "cas_reels": [
+  {
+   "cas": "Pièce au texte natif, montant vérifié (montant_verifie vrai) à chacun des endroits branchés",
+   "attendu": "pièce vérifiée, même réponse qu'avant",
+   "piege": false
+  },
+  {
+   "cas": "Pièce lue par OCR (montant_verifie faux, montant_ocr vrai), par le lecteur 1, par le lecteur 2 ou après la réponse de l'utilisateur",
+   "attendu": "non vérifiée, lue par OCR, même réponse qu'avant",
+   "piege": false
+  },
+  {
+   "cas": "Pièce dont montant_verifie ET montant_ocr sont vrais",
+   "attendu": "vérifiée, jamais traitée comme une lecture OCR",
+   "piege": true
+  },
+  {
+   "cas": "Champs absents, null, ou d'un autre type (« true » en texte, 1, 0)",
+   "attendu": "non vérifiée : seul le vrai strict compte, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Pièce null ou absente dans une liste",
+   "attendu": "même erreur ou même silence qu'avant à chaque endroit : aucune protection ajoutée en passant",
+   "piege": true
+  },
+  {
+   "cas": "Endroits qui ajoutent une condition (dépense unique du groupe, pièce payée, montant entier, empreinte présente, déjà reliée à un élément)",
+   "attendu": "même résultat sur toutes les combinaisons des deux champs et de la condition voisine",
+   "piege": true
+  },
+  {
+   "cas": "Verdict « reliée » sans contrôle du montant (montant_ocr absent) et verdict lu par OCR",
+   "attendu": "deux raisons distinctes, comme avant ; sans contrôle = jamais prouvé",
+   "piege": true
+  },
+  {
+   "cas": "Verdict fait de plusieurs pièces dont une seule est lue par OCR",
+   "attendu": "tout le verdict reste marqué OCR",
+   "piege": true
+  },
+  {
+   "cas": "Objet qui n'est pas une pièce mais porte montant_verifie (revenu, ligne de banque, case de liasse, solde de relevé)",
+   "attendu": "laissé tel quel, exception écrite avec sa raison",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de l'écran des pièces (champ montant_verifie recopié brut)",
+   "attendu": "réponse de l'outil identique, laissée en exception",
+   "piege": true
+  },
+  {
+   "cas": "Test de journal-lmnp.js sur le montant du verdict",
+   "attendu": "laissé (fichier tenu par d'autres fils), exception écrite",
+   "piege": true
+  },
+  {
+   "cas": "Nouvelle lecture directe d'un des deux champs ajoutée plus tard dans compta/, api/, pc/ ou scripts/, y compris par crochets, chaînage « ?. » ou déstructuration",
+   "attendu": "un essai échoue tant qu'elle ne passe pas par la règle unique ou n'est pas une exception écrite",
+   "piege": true
+  },
+  {
+   "cas": "Modules branchés, avec les appels de tous les essais existants, puis les mêmes appels avec les deux champs changés dans leurs pièces",
+   "attendu": "ancien et nouveau code : mêmes sorties en entier et mêmes erreurs",
+   "piege": true
+  },
+  {
+   "cas": "Données LMNP 2025 en ligne, avant et après un passage du robot",
+   "attendu": "mêmes verdicts, écarts, classement, journal et liasse, hors dates de calcul ; un écart dû à une donnée nouvelle ou à un autre lot est nommé",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Aucune lecture nouvelle : fonctions pures. Un champ illisible ou d'un autre type vaut « non vérifié », comme avant.",
+  "service_sature": "Sans objet : ni service ni base appelés par la règle.",
+  "donnee_absente": "Champ absent : non vérifié, jamais prouvé, comme avant."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ac340e74f47fc5576 (expert-comptable et développeur, pas l'auteur)",
+  "verdict": "pro",
+  "avis": "**Verdict : pro** Bloquants : aucun. Liste complète (53 lignes relues), exceptions justes. Équivalences recalculées sur les 7 valeurs × 2 champs × condition voisine : 0 différence. Conseils (à régler en codant) 1. Piège sûr : `compta/preuves/acquisitions.js` est à 700 lignes, maximum imposé par `tests/compta-lotA5a2a2e-acquisitions.test.js:146`. Une ligne d'import de plus = rouge. Regrouper sans toucher au test. 2. `api/_compta_scans.js:58` : écrire `!pieceVerifiee(p) && !pieceLueOcr(p)`, pas `sansPreuve`, qui écarte en plus des types (`SANS_QUESTION`). 3. Garder `!vo ||` (`liasse.js:155`), `!v ||` (`compte-piece.js:110`), `!!p &&` (`acquisitions.js:284`), `p &&` (`gerants.js:126`), et le test `typeof` de `classement-verdicts.js:73` avant `:75`. 4. Comparaison par appels : noter les arguments AVANT l'appel ; gérer Map, Set et fonctions ; pour rejugerScans, changer les pièces dans le dépôt et comparer aussi son contenu écrit ; changer aussi `montant_ocr` des verdicts ; pas de Proxy ; lister les appels non rejouables, jamais les sauter en silence. 5. Prouver que la comparaison voit : chaque endroit branché atteint dans les deux sens, et une erreur volontaire par endroit détectée. 6. Anti-copie : exceptions par fichier + expression + nombre, pas par numéro de ligne ni fichier entier (sauf `_compta_base.js`, à nombre fixe). Couvrir les noms entre guillemets. 7. En ligne : l'empreinte du code change. Attendre que robot et serveur aient la même version, sinon `code-different` : ce n'est pas un écart de résultat."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Liste complète des lectures des deux champs refaite par programme le 24/12 sur la recette du jour : 53 lignes, dont commentaires, types, écritures et objets qui ne sont pas des pièces."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "journal-lmnp.js, journal-prets.js, journal-plateformes.js et _compta_journal_lmnp.js, tenus par d'autres fils, ne sont pas touchés. Ailleurs une seule condition change par endroit."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Essais inventés du dépôt pour les comparaisons ; résultats rangés en base lus par empreinte, en lecture seule, pour le contrôle en ligne."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Risque : un endroit change de sens sans qu'on le voie. Trois preuves indépendantes : par endroit, par appels des modules, en ligne. La règle « deux lecteurs d'accord » n'est pas dans ce lot."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : les conditions d'avant reviennent, rien n'est écrit en base par ce lot."
+  }
+ }
+}

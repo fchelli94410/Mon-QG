@@ -5,6 +5,8 @@
 // › lmnp.abonnements. Limites écrites : un remboursement après le 31/12 n'est pas vu ;
 // une seconde facture du mois reliée à aucun prélèvement non plus. Fonctions pures, centimes. Cas : docs/lancements/LOT-A26j-6.json.
 
+import { pieceVerifiee } from './piece-verifiee.js';
+
 const mots = (/** @type {any} */ s) => ` ${String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
 const dit = (/** @type {any} */ texte, /** @type {string[]} */ liste) => liste.some((m) => mots(texte).includes(mots(m)));
 const net = (/** @type {any} */ s) => mots(s).replace(/ /g, '');
@@ -56,7 +58,7 @@ export function abonnementsPayes(e) {
     const memeBien = (/** @type {any} */ x) => !!bien && e.pieces.biens.get(net(x)) === e.pieces.biens.get(net(bien)) && e.pieces.biens.has(net(bien));
     if (!memeBien(p.bien) || (p.bien_du_dossier && !memeBien(p.bien_du_dossier))) return 'abonnement : facture d\'un autre bien ou sans bien';
     if (p.devise !== 'EUR') return 'abonnement : devise non lue ou autre que l\'euro';
-    if (p.montant !== ttc || p.montant_verifie !== true) return 'abonnement : montant de la facture différent ou non vérifié';
+    if (p.montant !== ttc || !pieceVerifiee(p)) return 'abonnement : montant de la facture différent ou non vérifié';
     if (!dateOk(p.date) || !p.date.startsWith(`${an}-`)) return 'abonnement : facture d\'un autre exercice ou sans date';
     if (['01', '12'].includes(p.date.slice(5, 7))) return 'abonnement : facture de janvier ou de décembre, période à cheval sur deux exercices possible';
     if (jours(p.date, u.date) < 0 || jours(p.date, u.date) > b.delai_jours) return 'abonnement : prélèvement hors du délai de la facture';

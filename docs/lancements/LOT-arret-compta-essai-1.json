@@ -1,0 +1,58 @@
+{
+ "lot": "arret-compta-essai-1",
+ "demande": [
+  "Un essai du lot arret-compta-2 échoue par moments quand la machine est chargée (fil « Auditer ce qui est déjà fait », 24/12 7 h 39 UTC) : tests/arret-compta.test.js, « Archive, quatre demandes ensemble », lit 2 au lieu de 1. Il peut bloquer une mise en ligne sans défaut du code."
+ ],
+ "existant": "tests/arret-compta.test.js compte les appels en cours sur le faux serveur : plus un à l'arrivée, moins un quand la connexion se ferme (événement « close »). Le robot reçoit la réponse avant cet événement et peut envoyer l'appel suivant : le serveur voit alors deux appels là où le robot n'en a qu'un en vol. Cause prouvée le 24/12 : l'événement retardé de 30 ms fait lire 9 au lieu de 3, à chaque fois.",
+ "methode": "Trois façons : a) accepter une valeur de plus : écarté, l'essai ne prouverait plus « une à la fois » ; b) attendre plus longtemps entre les appels : écarté, encore une course ; c) RETENU : le faux serveur retire l'appel de son compte juste avant d'envoyer la réponse, donc toujours avant que le robot puisse envoyer le suivant. Une ligne déplacée dans l'essai ; aucun fichier de l'appli ni des robots ne change ; les valeurs exigées (3 et 1) restent.",
+ "preuve_de_fin": "Essai joué six fois en même temps, toujours vert ; et il reste rouge si le robot envoie un appel de trop (place mal calculée dans compta/preuves/plafond.js).",
+ "cas_reels": [
+  {
+   "cas": "machine calme, essai seul",
+   "attendu": "vert, 3 puis 1 comme avant",
+   "piege": false
+  },
+  {
+   "cas": "machine chargée : six copies de l'essai en même temps",
+   "attendu": "toutes vertes",
+   "piege": true
+  },
+  {
+   "cas": "le robot envoie vraiment un appel de trop (place mal calculée exprès)",
+   "attendu": "l'essai devient rouge",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "réponse coupée par le serveur d'essai : le compte baisse aussi, avant la coupure",
+  "service_sature": "machine chargée : c'est le cas corrigé",
+  "donnee_absente": "sans objet : essai seul, données inventées"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "cause prouvée avant de coder : événement retardé de 30 ms, essai rouge à chaque fois"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "repris de la recette du 24/12 ; fusion automatique seulement avant l’envoi"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune donnée, aucun droit"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "un essai trop permissif : vérifié par une erreur mise exprès"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot, un seul fichier d'essai"
+  }
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant ac1eeba000ee1359e (sonnet, lecture seule)",
+  "verdict": "pro",
+  "avis": "0 GRAVE, 0 MOYEN. Cause juste, course supprimée, valeurs 3 et 1 gardées ; erreur mise exprès dans plafond.js toujours vue. FAIBLE laissés : compte non baissé en mode « vraie », sans effet car remis à zéro avant chaque essai."
+ }
+}
