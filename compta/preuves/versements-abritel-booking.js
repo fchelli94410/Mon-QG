@@ -98,6 +98,7 @@ export function versementsBooking(lus, cfg, devise) {
 
 /** pourquoi un séjour imprimé ne prouve rien, ou null @param {any} l séjour de versementsBooking @param {Set<any>} autres réservations des autres biens */
 const douteSejour = (l, autres) => [l.non, ...l.doutes, l.code ? null : 'séjour sans numéro de réservation', autres.has(l.code) ? 'même réservation sous deux biens' : null, [l.brut, l.frais, l.net].every(entier) && l.brut - l.frais === l.net ? null : 'net imprimé différent de brut moins commission', l.brut > 0 ? null : 'montant du séjour nul ou négatif'].find(Boolean) || null;
+const ATTENTE = 'facture en attente de décision pour ce mois (doublon, rectificatif ou lecture incomplète)';
 const DATES = 'dates d\'un séjour illisibles dans un récapitulatif', SANS_RECAP = 'aucun récapitulatif de versements lu pour ce bien', RECAP_FAUX = 'récapitulatif de versements illisible ou vide', MOIS_VIDE = 'aucun séjour parti dans le mois sur les récapitulatifs', VENTES = 'ventes de la facture différentes de la somme des séjours partis dans le mois', COMMISSIONS = 'commission de la facture différente de celle retenue sur les versements du mois';
 
 /**
@@ -130,15 +131,17 @@ export function paiementsBooking({ an, pieces, devise, classement, banque, motif
  * Lot A77lk : lignes de Booking au journal (facture du mois, ou séjour écrit seul) et crédits qui les paient, pour le lettrage du compte de la
  * plateforme. Un groupe = tout ce que les récapitulatifs relient de proche en proche : la facture et ses séjours, le versement et ses séjours,
  * les versements du même montant que rien ne départage. Une seule raison sur un seul élément laisse tout le groupe sans lettre.
- * @param {{ an: number, factures: { doc: string, bien: any, periode: string, ventes: any, commission: any }[], pieces?: any[] | null, devise: any, classement: any[], banque: any[], motif: RegExp }} e
- *   factures : lignes du jeu de factures ; pieces : récapitulatifs du jeu « taxe-tva » de tous les biens, avec leurs faits ; null = non lus
+ * @param {{ an: number, factures: { doc: string, bien: any, periode: string, ventes: any, commission: any }[], pieces?: any[] | null, devise: any, classement: any[], banque: any[], motif: RegExp, attente?: any[] }} e
+ *   attente : documents « à prouver » du jeu de factures ; factures : lignes du jeu de factures ; pieces : récapitulatifs du jeu « taxe-tva » de tous les biens, avec leurs faits ; null = non lus
  * @returns {{ date: string | null, lignes: string[], credits: string[], recus: string[], raison: string | null, sejours: string[] }[]} lignes : document
  *   d'une facture ou fait d'un séjour sans facture ; sejours : faits des séjours compris dans une facture, qui ne doivent pas être écrits aussi à part
  */
-export function groupesBooking({ an, factures, pieces, devise, classement, banque, motif }) {
+export function groupesBooking({ an, factures, pieces, devise, classement, banque, motif, attente = [] }) {
   const toutes = (pieces || []).filter((p) => p && p.sorte === 'versements-booking'), rejets = rejetsDe(banque, motif), credits = creditsDe(classement, BOOKING.reglesBanque);
   /** @type {any[]} */ const biens = [], out = [];
   for (const b of [...toutes.map((p) => p.bien), ...factures.map((f) => f.bien)]) if (!biens.some((x) => memeBien(x, b))) biens.push(b);
+  // document lu mais mis en attente (doublon, rectificatif, période illisible) : son bien n'est pas connu, son mois attend pour tous les biens
+  const enAttente = (/** @type {string} */ mois) => (attente.some((x) => x && x.doc && (!x.periode || x.periode === mois)) ? ATTENTE : null);
   const lisible = (/** @type {any} */ p) => !p.illisible && Array.isArray(p.faits) && p.faits.length > 0;
   for (const bien of biens) {
     const siennes = versementsDe({ pieces: toutes }, bien), notes = factures.filter((f) => memeBien(f.bien, bien)), lus = lignesVersements(siennes.filter(lisible)), k = versementsBooking(lus, BOOKING, devise);
@@ -163,7 +166,7 @@ export function groupesBooking({ an, factures, pieces, devise, classement, banqu
         const mois = duMois(f), somme = (/** @type {string} */ c) => mois.reduce((t, l) => t + l[c], 0);
         return notes.some((y) => y !== f && y.periode === f.periode) ? 'deux factures pour le même mois' : !mois.length ? MOIS_VIDE : somme('brut') !== f.ventes ? VENTES : somme('frais') !== f.commission ? COMMISSIONS : null;
       };
-      const raison = [...sejours.map((l) => { const d = douteSejour(l, autres); return d && `séjour : ${d}`; }), ...ses.map((v) => (partages.has(v.cle) ? 'même versement sous deux biens' : null)), ...sesNotes.map(douteNote), ...faces.map((f) => f.raison)].find(Boolean) || null;
+      const raison = [...sejours.map((l) => { const d = douteSejour(l, autres); return (d && `séjour : ${d}`) || enAttente(l.fin.slice(0, 7)); }), ...ses.map((v) => (partages.has(v.cle) ? 'même versement sous deux biens' : null)), ...sesNotes.map(douteNote), ...faces.map((f) => f.raison)].find(Boolean) || null;
       const seuls = sejours.filter((l) => !notesDe(l).length);
       out.push({ date: ses.map((v) => v.date).filter(dateOk).sort()[0] || null, lignes: [...sesNotes.map((f) => f.doc), ...seuls.map((l) => String(l.cle))], credits: [...new Set(faces.flatMap((f) => f.credits.map((c) => c.id)))], recus: [], raison, sejours: sejours.filter((l) => notesDe(l).length).map((l) => String(l.cle)) });
     }

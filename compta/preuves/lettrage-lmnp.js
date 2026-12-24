@@ -46,7 +46,7 @@ function groupesDe(id, e) {
   if (BOOKING.includes(id)) {
     if (!Array.isArray(e.versementsBooking)) return non('récapitulatifs de versements non lus');
     const factures = jeu.valeur.lignes.map((/** @type {any} */ l) => ({ doc: String(l.doc), bien: l.bien, periode: l.periode, ventes: (l.montants || {}).ventes, commission: (l.montants || {}).commission }));
-    return { raison: null, groupes: groupesBooking({ an: e.an, factures, pieces: e.versementsBooking, devise: DEVISE, classement: e.classement, banque: e.banque, motif: commun.motif }) };
+    return { raison: null, groupes: groupesBooking({ an: e.an, factures, pieces: e.versementsBooking, devise: DEVISE, classement: e.classement, banque: e.banque, motif: commun.motif, attente: jeu.valeur.a_prouver }) };
   }
   return id === 'airbnb' ? groupesAirbnb({ ...commun, principal: e.airbnbPrincipal, autres: e.airbnbAutres, paypal: e.paypal }) : groupesAbritel(commun);
 }

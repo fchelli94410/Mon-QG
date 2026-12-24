@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { lettrageLmnp } from '../compta/preuves/lettrage-lmnp.js';
-import { versionsMemesMontants } from '../compta/faits/factures.js';
+import { jeuFacture, versionsMemesMontants } from '../compta/faits/factures.js';
 
 const req = createRequire(import.meta.url), COMPTES = req('../config/journal-entites.json').lmnp.intermediaires, CFG = req('../config/taxe-tva.json').taxeSejour.plateformes.booking, AN = 2031, BK = CFG.jeux[0], KB = COMPTES[BK];
 /** séjour d'un récapitulatif : référence, arrivée, départ, date et numéro du versement, brut hors taxe, retenu */
@@ -113,10 +113,23 @@ test('deux factures du même bien et du même mois : pas de lettre', () => {
   tout({ ...BON, fact: [F6, K('d6b', '2031-06', 500, 50, 'b2')] }); // autre bien : ne gêne pas ; inventé
 });
 
+test('deuxième facture du mois mise en attente par le vrai lecteur : pas de lettre pour ce mois, raison dite ; les autres mois le sont', () => {
+  const S = req('../config/intermediaires.json').sources.find((s) => s.id === BK), ref = Object.keys(S.proprietes)[0], b = S.proprietes[ref];
+  const f = (cle, v) => [`x-${cle}`, { ...v, champs: { etiquette: cle } }], doc = (id, commission) => ({ doc: id, id, modifie: null, nom: `${id}.pdf`, faits: [f('periode', { periode_imprimee: '01/06/2031 - 30/06/2031' }), f('hebergement', { reference: ref }), f('date', { date: '2031-07-03' }), f('ventes', { montant: 30000 }), f('commission', { montant: commission })] }); // inventé
+  const j = jeuFacture(AN, [doc('d6', 4500), doc('d6b', 4000)], S, { fec: null, jeuFec: null }, new Date('2032-01-05')).jeu[1]; // inventé
+  assert.deepEqual([j.lignes.length, j.a_prouver.filter((x) => x.doc).map((x) => [x.doc, x.periode])], [1, [['d6b', '2031-06']]]);
+  const o = { ...BON, recap: [REC(b, [V1, V2])], banque: [B1, B2].map((c) => ({ ...c, bien: b })) };
+  rien(R({ ...o, jeu: { lignes: j.lignes, a_prouver: j.a_prouver } }), /facture en attente de décision/);
+  tout({ ...o, jeu: { lignes: j.lignes, a_prouver: j.a_prouver.filter((x) => !x.doc) } }); // sans le document en attente : lettré
+  const a_prouver = [{ doc: 'dz', periode: '2031-06', raison: 'x' }], deux = { fact: [F6, F7], recap: [REC('b1', [V1, V2, V7])], banque: [B1, B2, B7], ecrit: [...ECRIT, ...E7] };
+  assert.deepEqual(groupes(R({ ...deux, jeu: { a_prouver } })), [E7.map((y) => y[0]).sort()]); rien(R({ ...deux, jeu: { a_prouver: [{ doc: 'dz', periode: null, raison: 'x' }] } }), /facture en attente de décision/);
+  rien(R({ recap: [REC('b1', [V1, V2])], banque: [B1, B2], ecrit: [LS(V1, 15300), LS(V2, 10200), LB(1, 15300), LB(2, 10200)], jeu: { a_prouver } }), /facture en attente de décision/); // inventé
+});
+
 test('versement sans numéro, d\'un autre exercice, nul ou négatif : pas de lettre', () => {
   rien(R({ ...BON, recap: [REC('b1', [V1, V('K2', '2031-06-20', '2031-06-22', '2031-06-24', null, 12000, 1800)])] }), /illisible/); // inventé
   rien(R({ ...BON, recap: [REC('b1', [V1, V('K2', '2031-06-20', '2031-06-22', '2030-06-24', 'p2', 12000, 1800)])] }), /hors de l'exercice/); // inventé
-  for (const [b, c] of [[1800, 1800], [-12000, 0]]) rien(R({ ...BON, recap: [REC('b1', [V1, V('K2', '2031-06-20', '2031-06-22', '2031-06-24', 'p2', b, c)])] }), /introuvable|nul ou négatif|ventes/); // inventé
+  for (const [b, c, re] of [[1800, 1800, /introuvable/], [-12000, 0, /montant du séjour nul ou négatif/]]) rien(R({ ...BON, fact: [K('d6', '2031-06', 18000 + b, 2700 + c)], recap: [REC('b1', [V1, V('K2', '2031-06-20', '2031-06-22', '2031-06-24', 'p2', b, c)])] }), re); // inventé
 });
 
 test('banque incomplète, factures d\'une autre version ou illisibles, récapitulatifs non lus, jeu absent : aucun groupe, raison dite', () => {
