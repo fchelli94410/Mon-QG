@@ -1,0 +1,79 @@
+{
+ "lot": "FCI-71d",
+ "objet": "FEC brouillard FCI et Chelsy : aucun code de lettrage sans date lue, retraits et groupes non soldés en alertes",
+ "auteur": "Claude, fil « Vérifier FCI et Chelsy 2025 »",
+ "relecteur": "agent indépendant a062a189ba5497e0e",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "921d11cdee1bd8dab5efbc846091ff977a4c14bd",
+ "relu": "a4b8ac3328a9b2dfdebae5b4f286d9a759509c8a",
+ "rapport": "docs/lots/LOT-FCI-71d-relecture.md",
+ "rapport_sha256": "6b84460d1e3841f2ee854bbb3915f9abe4e12dccf7f1b09bd80f0f3e2f4795af",
+ "refus": [],
+ "regles_comptables": "aucune : forme du FEC brouillard seulement (colonnes EcritureLet et DateLet), aucun montant, compte, statut ni écriture changé ; aucune règle de config/decisions-compta.json ne porte sur le lettrage",
+ "changements_methode": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 71 (ordre du coordinateur du 24/12/2026 3 h 39 et 4 h 23 UTC) : forme du FEC de FCI et Chelsy ; régler les 24 erreurs de lettrage (13 « lettrage-sans-date », 11 « lettrage-desequilibre ») sans toucher journal-entite.js.",
+    "fait": true,
+    "preuve": "Réglé dans compta/preuves/forme-fec.js seul, journal-entite.js et api/_fec.js non touchés ; tests/fci-71d-lettrage.test.js"
+   },
+   {
+    "demande": "Le journal rangé ne porte aucune date de lettrage : dans le FEC brouillard, aucun code de lettrage n'est écrit (EcritureLet et DateLet vides), et chaque code retiré reste visible en alerte, avec les groupes non soldés du journal ; jamais une date de lettrage déduite.",
+    "fait": true,
+    "preuve": "tests/fci-71d-lettrage.test.js cas 1 à 8 ; tests/compta-fec-forme.test.js « lettrage » réécrit"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Groupe lettré soldé dans l'exercice (vrai cas Chelsy : facture N-1 à payer et son paiement, 2 lignes).",
+    "fait": true,
+    "preuve": "Base réelle lue sans rien écrire (journal-chelsy 2025) : le seul groupe soldé (2 lignes, charge à payer N-1 et paiement) ; tests/fci-71d-lettrage.test.js cas 1 : code retiré, 2 alertes « lettrage-retire-sans-date », aucune erreur fec-lettrage ni fec-obligatoires"
+   },
+   {
+    "cas": "Ligne lettrée seule ou groupe de somme non nulle (vrai cas FCI : 8 ventes dont l'encaissement ne porte pas le code ; Chelsy : 3 lignes).",
+    "fait": true,
+    "preuve": "Base réelle : FCI 8 lignes de vente seules dans leur groupe, Chelsy 3 lignes seules ; tests/fci-71d-lettrage.test.js cas 2 : alerte par ligne et par groupe non soldé"
+   },
+   {
+    "cas": "Même compte et même code sur deux tiers, un seul groupe soldé.",
+    "fait": true,
+    "preuve": "tests/fci-71d-lettrage.test.js cas 3 ; tests/compta-fec-forme.test.js « lettrage » réécrit : même lettre, deux tiers = deux groupes"
+   },
+   {
+    "cas": "Groupe d'une seule ligne de montant nul, ou lignes toutes à zéro.",
+    "fait": true,
+    "preuve": "tests/fci-71d-lettrage.test.js cas 4 : une ligne à zéro, ou lignes toutes à zéro = non soldé"
+   },
+   {
+    "cas": "Ligne sans lettrage.",
+    "fait": true,
+    "preuve": "tests/fci-71d-lettrage.test.js cas 5 : aucune alerte sans lettrage"
+   },
+   {
+    "cas": "Écriture d'un groupe refusée par genererFEC (date illisible, hors exercice, déséquilibrée, compte illisible).",
+    "fait": true,
+    "preuve": "tests/fci-71d-lettrage.test.js cas 6 : écriture hors exercice, déséquilibrée ou compte illisible : ligne non comptée dans le retrait"
+   },
+   {
+    "cas": "Exports FEC hors forme (compta/faits/journal.js, api/_ecritures.js, api/_lmnp_pieces.js).",
+    "fait": true,
+    "preuve": "api/_fec.js, compta/faits/journal.js, api/_ecritures.js, api/_lmnp_pieces.js non modifiés (diff du lot) ; tests/fci-71d-lettrage.test.js cas 7 et 8 : ligne du journal non modifiée (copie)"
+   },
+   {
+    "cas": "Location meublée (LMNP) : même calcul de forme.",
+    "fait": true,
+    "preuve": "Base réelle : base-journal-lmnp:2025 sans aucune ligne lettrée (lecture seule le 24/12) ; même calcul de forme pour tout journal"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Journal illisible : chemin existant (journal-illisible, tests/compta-fec-forme.test.js) ; écriture refusée par l'écrivain : tests/fci-71d-lettrage.test.js cas 6",
+   "service_sature": "Lecture en panne : chemin existant inchangé (lecture-ratee, rien d'écrit)",
+   "donnee_absente": "tests/fci-71d-lettrage.test.js cas 5 : aucun lettrage = aucune alerte"
+  },
+  "tests": "TZ=Europe/Paris node --test sur les 63 fichiers qui touchent la forme du FEC ou le lettrage : 980 réussis, 0 échec ; eslint et tsc à 0 ; la recette relance tout",
+  "retour_arriere": "git revert des commits du lot : la forme revient à forme-fec-4 et sera recalculée au passage suivant du robot",
+  "controle_en_ligne": "Après le recalcul de FCI et Chelsy : base-fec-forme:fci:2025 et chelsy:2025, sources.version forme-fec-5, aucune erreur lettrage-sans-date ni lettrage-desequilibre (24 → 0), alertes lettrage-retire-sans-date (FCI 8, Chelsy 5) et lettrage-non-solde (FCI 8, Chelsy 3) ; statut toujours forme-en-erreur ; lecture seule"
+ }
+}
