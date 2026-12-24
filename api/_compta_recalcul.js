@@ -1,7 +1,7 @@
 // Lot recalcul-base (24/12/2026) : classement de l'exercice refait depuis la base, sans OneDrive. POST /api/compta?op=recalculbase, robot
 // « Classement » lancé à la main avec « depuis la base » (compta/preuves/classement-base.mjs). Les lignes rangées par le dernier passage
 // complet (base-banque:<an>, achats de carte ventilés compris) reçoivent les règles du dépôt, puis suivent le chemin du passage complet
-// (rangerBanque). Refus sans rien écrire : code compta du serveur différent de celui du robot, base absente, ligne du journal de banque
+// (rangerBanque). Refus sans rien écrire : code du serveur différent de celui du robot, base absente, ligne du journal de banque
 // nouvelle, disparue ou changée, parts de carte incomplètes. Réponse en comptes et en codes seulement (journal public).
 import { classementDesRegles, jeuClassement } from '../compta/faits/classement.js';
 import { empreinteDuCode } from '../compta/preuves/empreinte-code.js';
@@ -38,13 +38,13 @@ export async function recalculerBase(b, d = {}) {
   const [base, journal] = await Promise.all([depot.etatLire(`base-banque:${an}`), lireJournal(an)]);
   if (!base || !Array.isArray(base.lignes) || !base.lignes.length) return refus('base-absente');
   if (!journal || !journal.ok || !Array.isArray(journal.lignes) || !journal.lignes.length) return refus('journal-illisible');
-  const lignes = base.lignes.map((/** @type {any} */ l) => { const c = classementDesRegles(l, REGLES.cfg, REGLES.sources); return { ...l, regle: c.regle, type: c.type, pcg: c.pcg, bien: c.bien }; });
+  let exceptions = 0;
+  const lignes = base.lignes.map((/** @type {any} */ l) => { const c = classementDesRegles(l, REGLES.cfg, REGLES.sources); if (c.exception) exceptions++; return { ...l, regle: c.regle, type: c.type, pcg: c.pcg, bien: c.bien }; });
   if (!partsCompletes(lignes.map((/** @type {any} */ l) => String(l.id)))) return refus('parts-incompletes');
   // même contrôle que le jeu « classement » : chaque ligne rangée est celle du journal, chaque ligne du journal est rangée
   const essai = jeuClassement(an, { lignes, journal: journal.lignes, cfg: REGLES.cfg, sources: REGLES.sources }, new Date()).jeu[1];
   const differentes = essai.lignes.filter((/** @type {any} */ l) => !l.journal_ok).length, nouvelles = essai.lignes_sans_classement.length;
   if (differentes || nouvelles) return refus('journal-change', { differentes, nouvelles });
-  const exceptions = lignes.filter((/** @type {any} */ l) => classementDesRegles(l, REGLES.cfg, REGLES.sources).exception).length;
   const relevesLusLe = base.releves_lus_le || base.maj;
   const r = await rangerBanque({ an, lignes }, { depot, relevesLusLe, ...(d.porte ? { porte: d.porte } : {}), ...(d.maintenant ? { maintenant: d.maintenant } : {}) });
   return { ...r, sans_regle: lignes.filter((/** @type {any} */ l) => !l.regle).length, exceptions, releves_lus_le: relevesLusLe };

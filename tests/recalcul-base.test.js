@@ -2,12 +2,11 @@
 // Données INVENTÉES (dépôt public) ; règles du dépôt.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, posix } from 'node:path';
 import { partsCompletes, recalculerBase } from '../api/_compta_recalcul.js';
-import { empreinteDuCode } from '../compta/preuves/empreinte-code.js';
+import { empreinteDuCode, fichiersDuCode } from '../compta/preuves/empreinte-code.js';
 import { passageDepuisLaBase } from '../compta/preuves/classement-base.mjs';
 import { rangerBanque, chercherBase } from '../api/_compta_base.js';
 import { REGLES } from '../api/_compta_faits_classement.js';
@@ -19,6 +18,9 @@ import { ACCES_COMPTA, opAutorisee } from '../api/_compta_acces.js';
 
 const lire = (/** @type {string} */ f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const AN = 2025, COMPLET = '2025-12-20T10:00:00.000Z', RECALCUL = '2025-12-24T10:00:00.000Z';
+const PE = 'Taxes perçues et versées par Abritel | ', PV = 'Taxes perçues et versées par vous | ';
+const COLONNES_ABRITEL = ['N° de propriété', 'N° de réservation', "Date d'arrivée", 'Date de départ', 'Nombre de nuits', 'Nom de la juridiction', 'Niveau de juridiction', 'Type de taxe', `${PE}Taxes envoyées à Abritel`, `${PE}Devise`, `${PE}Taxes versées par Abritel`, `${PE}Devise locale`,
+  `${PV}Taxes qui vous sont envoyées`, `${PV}Devise`, `${PV}Taxes versées par vous*`, `${PV}Devise locale`];
 const JOURNAL = [
   { compte: 'BQ1', releve: 'e1', rang: 1, date: '2025-02-03', montant: -4200, libelle: 'PRLV FICTIF EAU' }, // inventé
   { compte: 'BQ1', releve: 'e1', rang: 2, date: '2025-02-05', montant: 9000, libelle: `VIR FICTIF ${'long '.repeat(150)}` }, // inventé ; plus de 500 signes
@@ -113,44 +115,74 @@ test('code du serveur différent de celui du robot, ou illisible : refus', async
   await refuse(depot, 'code-inconnu', undefined, { code: () => { throw new Error('ENOENT'); } });
 });
 
-test('empreinte du code : change avec un réglage, une règle ou un module du serveur, pas avec un programme de robot ni les réglages privés générés', () => {
-  const r = mkdtempSync(join(tmpdir(), 'code-')), racine = fileURLToPath(new URL('../', import.meta.url));
+test('empreinte du code : change avec tout module ou réglage de l’appli, pas avec un programme de robot ni les réglages privés générés', () => {
+  const r = mkdtempSync(join(tmpdir(), 'code-'));
   try {
-    for (const x of ['config', 'compta/faits', 'compta/preuves']) cpSync(join(racine, x), join(r, x), { recursive: true });
-    mkdirSync(join(r, 'api'));
-    writeFileSync(join(r, 'api/_compta_x.js'), '1');
-    const e0 = empreinteDuCode(r);
-    writeFileSync(join(r, 'api/_prive_genere.json'), '{}'); writeFileSync(join(r, 'compta/preuves/zz.mjs'), '1');
-    assert.equal(empreinteDuCode(r), e0);
-    const vues = new Set([e0]);
-    for (const f of ['config/classement.json', 'compta/faits/classement.js', 'compta/preuves/journal-lmnp.js', 'api/_compta_x.js']) { writeFileSync(join(r, f), '2'); vues.add(empreinteDuCode(r)); }
-    assert.equal(vues.size, 5);
+    for (const x of ['api/auth', 'compta/faits', 'compta/preuves', 'config', 'pc/node_modules', 'public', 'robots']) mkdirSync(join(r, x), { recursive: true });
+    const lus = ['api/_liasse_is.js', 'api/auth/login.js', 'compta/ecarts-acceptes.json', 'compta/faits/classement.js', 'compta/preuves/liasse.js', 'config/classement.json', 'pc/sites.mjs', 'public/dominos.js', 'robots/regles.mjs'];
+    for (const f of [...lus, 'pc/node_modules/x.json', 'api/_prive_genere.json', 'compta/preuves/robot.mjs']) writeFileSync(join(r, f), '1');
+    assert.deepEqual(fichiersDuCode(r), lus);
+    const vues = new Set([empreinteDuCode(r)]);
+    for (const f of ['api/_prive_genere.json', 'compta/preuves/robot.mjs']) { writeFileSync(join(r, f), '2'); vues.add(empreinteDuCode(r)); }
+    assert.equal(vues.size, 1);
+    for (const f of lus) { writeFileSync(join(r, f), '2'); vues.add(empreinteDuCode(r)); }
+    assert.equal(vues.size, 1 + lus.length);
     rmSync(join(r, 'config'), { recursive: true });
     assert.throws(() => empreinteDuCode(r));
   } finally { rmSync(r, { recursive: true, force: true }); }
-  assert.match(empreinteDuCode(), /^[0-9a-f]{64}$/);
+});
+
+test('empreinte du code : contient tout ce que les trois opérations importent', () => {
+  const dans = new Set(fichiersDuCode()), vus = new Set(), aVoir = ['api/_compta_recalcul.js', 'api/_compta_faits_taxe.js', 'api/_compta_journal_lmnp.js'];
+  /** @type {string[]} */ const oublies = [];
+  for (let f = aVoir.pop(); f; f = aVoir.pop()) {
+    if (vus.has(f)) continue;
+    vus.add(f);
+    if (!dans.has(f)) { oublies.push(f); continue; }
+    if (f.endsWith('.js')) for (const m of lire(f).matchAll(/(?:from|import|import\(|req(?:uire)?\(|URL\()\s*'(\.\.?\/[^']+\.(?:js|mjs|json))'/g)) aVoir.push(posix.join(posix.dirname(f), m[1]));
+  }
+  assert.ok(vus.has('api/_liasse_is.js') && vus.has('compta/ecarts-acceptes.json') && vus.size > 60, `${vus.size} fichiers suivis`);
+  assert.deepEqual(oublies.filter((f) => f !== 'api/_prive_genere.json'), [], 'seuls les réglages privés, générés chez chacun, sont hors de l’empreinte');
+});
+
+test('exceptions d’une ligne comptées avec les règles du dépôt', async () => {
+  const { depot } = await apresComplet(), regle = { id: 'essai-exception', libelle: '^PRLV FICTIF EAU', sens: 'debit', categorie: { type: 'perso', exception: true, raison: 'inventé' } };
+  REGLES.cfg.regles.unshift(regle);
+  try { assert.equal((await recalculerBase({ an: AN, code: 'c1' }, d(depot))).exceptions, 1); } finally { REGLES.cfg.regles.shift(); }
+  assert.equal((await recalculerBase({ an: AN, code: 'c1' }, d(depot))).exceptions, 0);
 });
 
 test('taxe de séjour depuis la base : aucun appel à OneDrive, marque « liste reprise » ; refus sans jeu, liste ou lecteur changés ; le passage complet retire la marque', async () => {
-  const faits = creerFaits(stockageMemoire()), vraie = configTaxeTva();
-  const config = /** @type {any} */ ({ ...vraie, pieces: { sources: [{ id: 's1', sorte: 'taxe-abritel', plateforme: 'abritel', dossier: 'D', motif: 'csv$' }] } });
+  const q = (/** @type {any[]} */ c) => c.map((x) => `"${x}"`).join(';');
+  const rapport = '\uFEFF' + [q(COLONNES_ABRITEL), q(['900', 'HA-1', '6 janvier 2025', '9 janvier 2025', 3, 'Ville', 'CITY', 'Taxe', '6.00', 'EUR', '6.00', 'EUR', '0.00', 'EUR', '0.00', 'EUR'])].join('\r\n') + '\r\n'; // inventé
+  /** @type {any[]} */ const lus = [];
+  const memoire = creerFaits(stockageMemoire()), vraie = configTaxeTva();
+  const faits = /** @type {any} */ ({ ...memoire, faitsDuDoc: async (/** @type {string} */ type, /** @type {string} */ doc, /** @type {any} */ o) => { const r = await memoire.faitsDuDoc(type, doc, o); lus.push([type, doc, r.length]); return r; } });
+  const config = /** @type {any} */ ({ ...vraie, lecture: { ...vraie.lecture, proprietes: { 900: vraie.biens[0].id } }, pieces: { sources: [{ id: 's1', sorte: 'taxe-abritel', plateforme: 'abritel', dossier: 'D', motif: 'csv$' }] } });
   const interdit = async () => { throw new Error('OneDrive appelé'); };
   let t = 0;
   const base = (cfg = config) => rangerTaxeTva(AN, { faits, config: cfg, base: true, lister: interdit, telecharger: interdit, maintenant: new Date(Date.parse(COMPLET) + 1000 * ++t) });
-  const complet = (cfg = config) => rangerTaxeTva(AN, { faits, config: cfg, at: 'j', lister: async () => [{ id: 'X', nom: 'x.csv', modifie: '2026-01-01' }], telecharger: async () => Buffer.from('illisible'), maintenant: new Date(Date.parse(COMPLET) + 1000 * ++t) });
+  const complet = (cfg = config) => rangerTaxeTva(AN, { faits, config: cfg, at: 'j', lister: async () => [{ id: 'X', nom: 'x.csv', modifie: '2026-01-01' }], telecharger: async () => Buffer.from(rapport), maintenant: new Date(Date.parse(COMPLET) + 1000 * ++t) });
   const jeu = async () => (await faits.jeuActif('taxe-tva', AN)).valeur;
   assert.match(/** @type {any} */ (await base()).erreur, /passage complet nécessaire/);
   assert.equal(await faits.jeuActif('taxe-tva', AN), null);
   await complet();
   const pieces = (await jeu()).entrees.pieces;
-  assert.equal(pieces.length, 1);
+  assert.deepEqual([pieces.length, pieces[0].illisible], [1, null]);
+  assert.equal((await faits.faitsDuDoc('taxe-abritel', pieces[0].doc)).length, 1);
   assert.equal(/** @type {any} */ (await base()).deja, true, 'rien de changé : rien écrit');
   // un réglage hors pièces a changé : recalcul avec les pièces du jeu
   const cfg2 = { ...config, taxe: { ...config.taxe, manque: 'autre phrase' } };
+  lus.length = 0;
   assert.equal(/** @type {any} */ (await base(cfg2)).deja, false);
+  assert.deepEqual(lus, [['taxe-abritel', pieces[0].doc, 1]], 'les faits de la pièce sont relus en base');
   assert.deepEqual([(await jeu()).entrees.liste_reprise, (await jeu()).entrees.pieces], [true, pieces]);
+  const repris = await jeu();
   assert.equal(/** @type {any} */ (await complet(cfg2)).deja, false);
-  assert.equal((await jeu()).entrees.liste_reprise, undefined);
+  const relu = await jeu();
+  assert.equal(relu.entrees.liste_reprise, undefined);
+  assert.deepEqual({ ...repris, entrees: { ...repris.entrees, liste_reprise: undefined } }, { ...relu, entrees: { ...relu.entrees, liste_reprise: undefined } }, 'même jeu que le passage complet, à la marque près');
+  assert.equal(/** @type {any} */ (await complet(cfg2)).deja, true, 'puis plus rien à écrire');
   assert.equal(/** @type {any} */ (await base({ ...config, pieces: { sources: [] } })).ok, false, 'liste de sources changée');
   // lecteur changé depuis le jeu
   const j = await jeu(), autres = creerFaits(stockageMemoire());
@@ -169,6 +201,7 @@ test('robot : trois opérations dans l’ordre, dit ce qui n’est pas relu, jam
   const r = await passer(bon), suite = ['op=recalculbase', `op=taxefaits&base=1&an=${AN}`, `op=journallmnp&an=${AN}`];
   assert.deepEqual(r.ops, suite);
   assert.match(r.texte, /DEPUIS LA BASE, incomplet[\s\S]*relevés lus le 2025-12-20/);
+  for (const x of ['relevés de banque', 'relevés de taxe des plateformes', 'cartes à débit différé', 'papiers', 'scans', 'FEC du cabinet', 'liasse déposée', 'comptes face au FEC', 'virements internes', 'registre des écarts', 'ouverture de l’année suivante inchangée']) assert.ok(r.texte.includes(x), x);
   assert.doesNotMatch(r.texte, /\bOK\b/);
   for (const mauvais of [{ ok: false, code: 'journal-change', erreur: 'recalcul refusé (journal-change)', differentes: 2, nouvelles: 1 }, { ...bon, classement: undefined, erreur_jeu: 'panne' }]) {
     const x = await passer(mauvais);

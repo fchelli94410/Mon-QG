@@ -13,7 +13,7 @@ import { messageJournalLmnp } from './journal-message.js';
 import { empreinteDuCode } from './empreinte-code.js';
 
 export const PART_EXCEPTIONS_MAX = 0.05; // règle 3, même seuil que classement.mjs
-const NON_FAIT = 'non relus par ce passage : relevés, cartes à débit différé, papiers, scans, FEC du cabinet, liasse déposée ; non rejugés : comptes face au FEC, virements internes, registre des écarts ; ouverture de l’année suivante inchangée';
+const NON_FAIT = 'non relus par ce passage : relevés de banque, relevés de taxe des plateformes, cartes à débit différé, papiers, scans, FEC du cabinet, liasse déposée ; non rejugés : comptes face au FEC, virements internes, registre des écarts ; ouverture de l’année suivante inchangée';
 
 /** @param {number} an @param {{ appel?: (q: string, corps?: any) => Promise<any>, dire?: (t: string) => void, code?: string, cfg?: any }} [d] @returns {Promise<number>} nombre d'écarts bloquants */
 export async function passageDepuisLaBase(an, d = {}) {
