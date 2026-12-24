@@ -1,6 +1,6 @@
 {
  "lot": "chelsy-notaire-v5",
- "code": "135208cba7317ea4f4236c76c05c08cf752cad23",
+ "code": "c98fe2335b6123e23a364593ea1ba1cd54fa3044",
  "cas": [
   {
    "cas": "Relevé réel : débit daté de l'exercice précédent, libellé « Transfert du folio … du <date> - … KBIS … » (frais d'une autre société imputé au compte de l'entité).",
@@ -99,8 +99,8 @@
   },
   {
    "cas": "Liasse 2033-B après le lot (données inventées au même schéma).",
-   "conforme": false,
-   "resultat": "Non vérifié par programme : config/liasse_is.json (inchangé) range 63 → 244, 61/62 → 242, 67 → 300 par préfixe, et la 330 reçoit la ligne de corrections-fiscales (test « 330 ») ; « aucune autre case changée » se voit seulement en ligne (controle_en_ligne)"
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v5.test.js, « v5 : case 330 de la liasse » : casesEntite avec une ligne notaire et une ligne don → 330 chiffrée (585 inventé), aucun « motif non permis » (config/liasse-dependances.json : motif notaire ajouté ; panne : sans lui l'essai échoue) ; 244/242/300 par préfixe de config/liasse_is.json inchangé, à revoir en ligne (controle_en_ligne)"
   },
   {
    "cas": "Versement tiers (« Reçu de » hors motif de l'entité) sans motif « pour le compte de » l'entité.",
@@ -140,7 +140,7 @@
   {
    "cas": "Écart du grand livre du cabinet sur 635400 (provision du cabinet) différent de la somme gardée par le notaire (versements reliés − restitutions reliées), même s'il est inférieur aux frais lus.",
    "conforme": true,
-   "resultat": "tests/chelsy-notaire-v5.test.js, « v5 correction 1 » et « cas 10 : comparaison au grand livre » : cause 635400 « explique » seulement si cabinet − appli = somme gardée (20000 inventé) ; 20001, 19999, 100, 999999, sens inverse, somme gardée nulle ou absente → aucune cause ; somme gardée rangée dans le statut « frais du notaire » (garde) et relue par comparer (opts.notaire)"
+   "resultat": "tests/chelsy-notaire-v5.test.js, « v5 correction 1 » et « cas 10 : comparaison au grand livre » : cause 635400 « explique » seulement si cabinet − appli = somme gardée (20000 inventé) ; 20001, 19999, 100, 999999, sens inverse, somme gardée nulle ou absente → aucune cause ; somme gardée rangée dans le statut « frais du notaire » (garde) et relue par comparer (opts.notaire) ; écart inférieur à la somme gardée (19999 inventé) → aucune cause"
   },
   {
    "cas": "Frais imputé au compte de l'entité daté avant le 01/01 de l'exercice précédent (N-2 ou plus tôt).",
