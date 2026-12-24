@@ -1,6 +1,6 @@
 {
  "lot": "A77se",
- "code": "6d83be4194dcd8ec7843fe87089807cdb962d0b7",
+ "code": "227f1655b0a1f50e99423a4422822389df9a3141",
  "cas": [
   {
    "cas": "Tous les versements imprimés de l'exercice sont payés en banque ou sur PayPal",
@@ -75,7 +75,7 @@
   {
    "cas": "Export Abritel : la date de tirage n'est pas imprimée",
    "conforme": true,
-   "resultat": "Obtenu comme attendu : somme donnée mais « à prouver », avec cette raison ; si le fichier est daté d'avant la fin de l'exercice : inconnue. Essai réussi : tests/compta-lotA77se.test.js, « Abritel : date de tirage non imprimée = à prouver ; fichier daté d'avant la fin de l'exercice = inconnue ; biens distincts, crédit sans bien »"
+   "resultat": "Obtenu comme attendu : somme donnée mais « à prouver », avec cette raison ; si le fichier est daté d'avant la fin de l'exercice : inconnue. Essai réussi : tests/compta-lotA77se.test.js, « Abritel : date de tirage non imprimée = à prouver ; fichier daté d'avant la fin de l'exercice, sans date ou sans ligne = inconnue ; l'export de l'an d'avant ne gêne pas » et « Abritel, plusieurs biens : le crédit d'un autre bien ne paie jamais le versement ; crédit sans bien réclamé par deux biens = inconnue ; sans bien lu, dit »"
   },
   {
    "cas": "Deux profils Airbnb sur le même compte 467",
