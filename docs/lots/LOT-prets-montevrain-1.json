@@ -1,0 +1,128 @@
+{
+ "lot": "prets-montevrain-1",
+ "objet": "Échéances du prêt B partagées avec le tableau réédité par la banque et la règle de banque de son nouveau dossier",
+ "auteur": "fil Prouver les recettes et la TVA LMNP",
+ "relecteur": "agents abc549488698dc797, abf48b862d04b48b8 et a11d4876662e0b095",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "b3f4f4216971861880e2e16b41846b0f5d87f08f",
+ "relu": "5fd1fb7b2cd615e271249f32d0f80065a4154826",
+ "rapport": "docs/lots/LOT-prets-montevrain-1-relecture.md",
+ "rapport_sha256": "13fe6b71855f57a05d8b8229202668ab7d23e6610b9d5ad4f46de6e68cfc1a3c",
+ "refus": [],
+ "regles_comptables": "aucune : même partage d'une échéance qu'avant (intérêts, assurance, part privée, capital lus au tableau de la banque) ; seulement un tableau de plus et un dossier de plus rattachés au prêt",
+ "fin": {
+  "points": [
+   {
+    "demande": "Raison « echeances-de-pret-incompletes » du journal LMNP (étape 77, g2) : règle de banque du nouveau dossier du prêt B, reste du lot A77m",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « règle de banque » et « quatre tableaux qui se suivent » ; hors dépôt, sur les vrais tableaux et débits : prêt complet, douze échéances sur douze. Le passage réel reste à faire après la mise en ligne"
+   },
+   {
+    "demande": "Chaque échéance du prêt B est partagée quand un tableau de la banque imprime le montant débité, au centime ; sinon elle reste à prouver avec sa raison",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « quatre tableaux qui se suivent », « tableau déclaré mais pas rangé » et « première ligne » : partage au centime seulement si un tableau l'imprime, sinon à prouver avec sa raison"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Trois débits du printemps plus bas que l'échéance du premier tableau, égaux à celle du tableau réédité",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « quatre tableaux qui se suivent » : avril à juin partagés en intérêts, assurance, part privée et capital, écriture équilibrée ; essai hors dépôt sur les vrais tableaux et les vrais débits : trois débits sur trois au centime"
+   },
+   {
+    "cas": "Échéance du mois de la réédition, débitée à l'ancien montant",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « quatre tableaux qui se suivent » : mars à l'ancienne assurance, avril à la nouvelle ; essai hors dépôt sur les vrais tableaux et les vrais débits : mars partagé par l'ancien tableau"
+   },
+   {
+    "cas": "Tableau réédité : première ligne « ECH » puis lignes numérotées, six montants, sans colonne de différés",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « lecture » : lignes lues une par une, somme et restant enchaînés ; essai hors dépôt sur les vrais tableaux et les vrais débits : vrai tableau lu en entier"
+   },
+   {
+    "cas": "Le même tableau en texte à espaces simples (texte gardé en base) et en texte à colonnes (robot)",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « lecture » : mêmes échéances dans les deux textes ; essai hors dépôt sur les vrais tableaux et les vrais débits : résultat identique avec le texte gardé en base et le texte à colonnes"
+   },
+   {
+    "cas": "Ligne « ECH » ailleurs qu'en premier, ligne à cinq ou sept montants, reste de texte sur la ligne, restant pas enchaîné",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « lecture » : chaque forme abîmée est refusée avec sa raison, aucune ligne sautée"
+   },
+   {
+    "cas": "Tableau réédité sans ligne « ECH » en tête, ou retenu dès sa première ligne sans rien avant",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « première ligne » : refusée si rien ne la contrôle, acceptée si elle s'enchaîne au tableau d'avant"
+   },
+   {
+    "cas": "Trois tableaux qui se suivent : report accordé en juin, puis nouveau prêt en novembre",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « quatre tableaux qui se suivent » : intérêts différés soldés à zéro, restants raccordés ; essai hors dépôt sur les vrais tableaux et les vrais débits : douze échéances sur douze"
+   },
+   {
+    "cas": "Décembre : ancienne échéance débitée puis rendue, et assurance du nouveau dossier débitée le même jour",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « quatre tableaux qui se suivent » : la paire de décembre s'annule, il reste une écriture d'assurance et de part privée"
+   },
+   {
+    "cas": "Débit d'un autre dossier de la même banque, numéro qui finit autrement ou plus long",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « règle de banque » : tout autre numéro reste dans la règle générale"
+   },
+   {
+    "cas": "Libellé du nouveau dossier suivi d'un pied de page",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « règle de banque » : libellé suivi d'un pied de page rattaché au prêt"
+   },
+   {
+    "cas": "Autres prêts et échéances déjà partagées du prêt B",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « sans le tableau réédité » : écritures d'avant avril identiques ; essai hors dépôt sur les vrais tableaux et les vrais débits : échéances déjà partagées inchangées"
+   },
+   {
+    "cas": "Prêt B complet mais à-nouveau du cabinet différent du tableau de la banque",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b.test.js, contrôle du capital restant dû, inchangé ; essai hors dépôt sur les vrais tableaux et les vrais débits : prêt complet, écart d'ouverture dit, rien corrigé"
+   },
+   {
+    "cas": "Passage « depuis la base » avant tout passage complet : le tableau n'a jamais été lu par le robot",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « rangement depuis la base » : rangé avec sa référence, les autres documents gardés, deuxième fois rien écrit"
+   },
+   {
+    "cas": "Tableau déclaré mais pas rangé (texte absent, tronqué, refusé, base saturée) alors que des échéances du prêt étaient déjà partagées",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « tableau déclaré mais pas rangé » : tout le prêt à prouver avec sa raison, débits entiers au 164, autres prêts gardés, retour au rangement"
+   },
+   {
+    "cas": "Début de période déclaré différent du lendemain de la ligne « ECH » imprimée",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « début de période différent » : tableau refusé, aucune écriture de partage"
+   },
+   {
+    "cas": "Fiche de pièce d'une autre empreinte que le texte, ou d'un autre document que celui déclaré",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « rangement depuis la base : fiche ou texte absent, autre document » : rien écrit, un code"
+   },
+   {
+    "cas": "Frais non nuls sur une ligne retenue du tableau réédité",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « frais sur une ligne retenue » : refus du prêt, dit"
+   },
+   {
+    "cas": "Tableau déjà rangé, ou d'une autre mise en page, ou lu depuis un autre fichier déclaré",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-montevrain-1.test.js, « rangement depuis la base : rangé avec sa référence » et « fiche ou texte absent » : déjà rangé, rien écrit ; autre mise en page jamais rangée"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lot-prets-montevrain-1.test.js, « rangement depuis la base : fiche ou texte absent » : tronqué, incomplet ou refusé, rien écrit, code dit",
+   "service_sature": "tests/compta-lot-prets-montevrain-1.test.js, « rangement depuis la base : fiche ou texte absent » : écriture en panne, code « lecture-ratee », et « passage depuis la base » : écart compté",
+   "donnee_absente": "tests/compta-lot-prets-montevrain-1.test.js, « tableau déclaré mais pas rangé » : prêt à prouver avec sa raison, débits entiers au compte de l'emprunt"
+  },
+  "tests": "Suite complète sur la version réunie avec la recette, en quatre parties : 0 échec. Types et style : 0 erreur.",
+  "retour_arriere": "git revert du lot : les quatre échéances redeviennent à prouver ; le tableau rangé en base reste sans effet, rien n'est effacé.",
+  "controle_en_ligne": "Au premier Classement après la mise en ligne, dans base-journal-lmnp:2025, partie prêts : le prêt B complet, sans échéance non partagée, les autres prêts inchangés ; la raison « échéances de prêt incomplètes » ne cite plus que Courbevoie ; l'écart de capital d'ouverture du prêt B est dit. Au premier passage complet, deux écarts inscrits (le prêt B et les pièces) changent d'empreinte, car une ligne de banque passe de l'un à l'autre : les relire et mettre les deux empreintes à jour dans compta/ecarts-acceptes.json."
+ }
+}

@@ -44,6 +44,7 @@ export async function passageDepuisLaBase(an, d = {}) {
     return bloquants;
   }
   dire(`base : ${bb.lignes} lignes reclassées, ${bb.pieces} pièces notées, ${bb.reliees} reliées, ${bb.sans_lien} sans lien ; relevés lus le ${String(bb.releves_lus_le).slice(0, 10)}`);
+  for (const t of bb.tableaux || []) if (t.code !== 'deja') { if (t.code === 'range') dire(`tableau de prêt (${t.pret}) : rangé depuis la base`); else ecart(`tableau de prêt (${t.pret}) : pas rangé (${t.code}), prêt à prouver`); }
   if (bb.sans_regle) ecart(`${bb.sans_regle} ligne(s) sans règle (« à classer », règle 2)`);
   if (bb.exceptions > PART_EXCEPTIONS_MAX * bb.lignes) ecart('plus de 5 % d’exceptions (règle 3)');
   for (const k of ['erreur_liasse', 'erreur_fin', 'erreur_ecarts']) if (bb[k]) ecart(`${k.slice(7)} : ${sansChiffre(bb[k])}`);
