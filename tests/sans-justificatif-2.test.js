@@ -141,7 +141,7 @@ async function base(libelle = 'ZORGLUB') {
   await ranger('2031-12-31T01:00:00.000Z');
   await jeu('classement', { version_code: VERSION_JEU_CLASSEMENT, config_sha: empreinteConfig(CFGC), verdicts_sha: empreinteVerdicts(vs), lignes: [u] });
   await jeu('releves', { complet: true, comptes: [{ compte: 'a-courant', banque: 'A', solde_ouverture: 10000, solde_31_12: 6510, releves: [{ doc: `doc:${S1}:releves-faits-v9`, du: '2031-01-01', au: '2031-12-31', ancien: 10000, nouveau: 6510 }] }] });
-  const lancer = (o = {}) => rangerJournalLmnp(AN, { depot, faits, banque: async () => ({ ok: true, lignes: [l] }), porte: async () => {}, cfgClassement: CFGC, cfg: CFG, biensConnus: BIENS, ...o });
+  const lancer = (o = {}) => rangerJournalLmnp(AN, { premiereAnnee: 9999, depot, faits, banque: async () => ({ ok: true, lignes: [l] }), porte: async () => {}, cfgClassement: CFGC, cfg: CFG, biensConnus: BIENS, ...o });
   return { depot, u, lancer, ranger, lu: () => depot.etatLire(CLES(AN)[0]) };
 }
 
