@@ -1,0 +1,106 @@
+{
+ "lot": "A63f",
+ "code": "b7589e735a14486d2e054acf243c322bacbd0875",
+ "cas": [
+  {
+   "cas": "Conciergerie : une ligne mensuelle nette au cabinet, plusieurs séjours de plusieurs plateformes dans l'appli, vente brute et commission",
+   "conforme": true,
+   "resultat": "Conforme en test. Vraies données rejouées hors dépôt : 7 mois de la conciergerie expliqués, écart inchangé. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Conciergerie annuelle : une seule ligne nette du cabinet pour l'année, un séjour à part déjà rapproché",
+   "conforme": true,
+   "resultat": "Conforme en test. Vraies données : la ligne annuelle expliquée en entier, le séjour déjà rapproché n'est pas cité. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Gérant : loyer et complément du même mois en deux lignes dans l'appli, une seule au cabinet, sans commission dans l'écriture",
+   "conforme": true,
+   "resultat": "Conforme en test. Vraies données : 4 mois du gérant. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Loyers de deux bureaux au même compte : douze encaissements égaux chacun, une ligne par an et par bureau au cabinet",
+   "conforme": true,
+   "resultat": "Conforme en test. Vraies données : 2 causes, une par bureau, 12 encaissements chacune. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Mois où le net de l'appli diffère de la ligne du cabinet, même d'un centime (vrais cas : janvier, mars, avril et juin de la conciergerie)",
+   "conforme": true,
+   "resultat": "Conforme en test. Un centime en plus ou en moins : rien. Vraies données : janvier, mars, avril et juin restent sans cause. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Ligne du cabinet passée puis annulée par une ligne contraire du même montant (vrai cas : février de la conciergerie)",
+   "conforme": true,
+   "resultat": "Conforme en test. Vraies données : février reste sans cause. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Deux lignes du cabinet du même net dans le délai (vrai cas : avril et mai du gérant)",
+   "conforme": true,
+   "resultat": "Conforme en test. Vraies données : avril et mai du gérant : cause seulement là où une seule ligne convient. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Une vente du mois déjà rapprochée d'une autre ligne du cabinet",
+   "conforme": true,
+   "resultat": "Conforme en test. Aucune cause quand une vente du mois est prise ailleurs. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Vente oubliée par le cabinet mêlée au mois (vrai cas : Booking de décembre)",
+   "conforme": true,
+   "resultat": "Conforme en test. Vraies données : décembre de Saint-Maurice reste sans cause. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Écriture de l'appli avec deux ventes et une commission, ou vente négative (remboursement)",
+   "conforme": true,
+   "resultat": "Conforme en test. Deux ventes dans une écriture (même compte ou deux comptes), remboursement : aucune cause. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Ligne du cabinet du bon montant mais au compte d'un autre bien, ou datée hors du délai pour un mois",
+   "conforme": true,
+   "resultat": "Conforme en test. Autre compte, ou lendemain du délai : aucune cause ; dernier jour du délai : une cause. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Ligne du cabinet antérieure à la dernière vente du groupe, pour les trois groupes (mois, même montant, année)",
+   "conforme": true,
+   "resultat": "Conforme en test. Essayé pour le mois, le même montant et l'année. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Ventes d'un même montant avec commission, ou séjour isolé d'un mois incomplet dont le net tombe sur une ligne du cabinet",
+   "conforme": true,
+   "resultat": "Conforme en test. Aucune cause par le groupe « même montant ». (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Remboursement à un voyageur inscrit dans l'appli, absent chez le cabinet (vrais cas : mars et avril de la conciergerie)",
+   "conforme": true,
+   "resultat": "Conforme en test. Aucune cause, ni au net avec ni au net sans le remboursement. Vraies données : mars et avril. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Commission au crédit (avoir de la plateforme) dans l'écriture d'une vente, ou mois court (février)",
+   "conforme": true,
+   "resultat": "Conforme en test. Avoir : aucune cause ; février : le délai part du 28. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Un groupe du mois et un groupe de l'année, ou deux groupes, citent une même ligne",
+   "conforme": true,
+   "resultat": "Conforme en test. Aucun des deux groupes ; groupes identiques : une seule cause. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Séjour sur un compte de loyers sans bien, absent chez le cabinet",
+   "conforme": true,
+   "resultat": "Conforme en test. Aucune cause, raison écrite. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Commission de l'appli par hasard déjà rapprochée d'une ligne du cabinet, ou ligne déjà citée par une cause écrite",
+   "conforme": true,
+   "resultat": "Conforme en test. Refusée par les contrôles existants, raison dite ; la cause écrite par une personne reste seule. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Causes de dotations, prêts et intérêts courus ; à-nouveaux",
+   "conforme": true,
+   "resultat": "Conforme en test. tests/compta-lotA63d.test.js inchangé, 25 essais ; écriture d'ouverture jamais citée. (tests/compta-lotA63f.test.js)"
+  },
+  {
+   "cas": "Compte de loyers qui garde des lignes seules après les causes calculées",
+   "conforme": true,
+   "resultat": "Conforme en test. Raison « lignes restées seules après les causes calculées ». (tests/compta-lotA63f.test.js)"
+  }
+ ]
+}

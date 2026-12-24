@@ -1,0 +1,158 @@
+{
+ "lot": "dette-carte-2",
+ "demande": [
+  "Action 77, a5 (coordinateur, 24/12/2026, 5 h 55 UTC) : la dette de la carte à débit différé au 31/12, avec sa source.",
+  "Constat du même jour, lu en base : le premier prélèvement de l'exercice suivant ne contient aucun achat daté de l'exercice clos. Le lot prouve donc chaque année si cette dette est nulle, au lieu d'écrire une dette ; un achat daté de l'exercice clos bloque et est nommé."
+ ],
+ "existant": "Base e8da944c15b4621c1b1c96602096b9dc7e9d5035. compta/faits/releves.js range, par relevé, chaque achat de carte à débit différé (fait « carte », étiquette « achat » : jour imprimé, page, montant) et son prélèvement (« preleve » : date, montant) ; le jeu « releves » de l'année dit par compte les blocs de carte, si la somme des achats égale le prélèvement, si les relevés s'enchaînent et si le début d'année est couvert. compta/preuves/releves.js › avecAnnee donne l'année d'un jour « jj.mm » d'après la date du prélèvement. compta/preuves/journal-lmnp.js écrit les achats prélevés dans l'exercice et dit toujours « achats-de-decembre-non-lus ». Rien ne lit le premier prélèvement de l'exercice suivant. L'ancienne fiche (lot dette-carte-1, dette au 468 ou au 108 et reprise) a été refusée deux fois ; ses remarques portent sur des écritures que ce lot n'écrit pas.",
+ "preuve_de_fin": "tests/dette-carte.test.js, données inventées, un essai au moins par cas, écrit avant le code, avec les vraies fonctions qui rangent les relevés (faitsReleve ou jeuReleves, dépôt en mémoire) pour au moins un cas nul et un cas non nul. Suite complète à 0 échec. Vraies données : même calcul en lecture seule, hors dépôt, sur les relevés de 2025 et de 2026 : état « nulle », un compte de carte, trois opérations, aucune de 2025 ; aucun montant dans la réponse.",
+ "cas_reels": [
+  {
+   "cas": "Premier prélèvement de l'exercice suivant, somme égale au détail, toutes les opérations datées de janvier (vrai cas, montants inventés).",
+   "attendu": "État « nulle », avec la source : relevé, date du prélèvement, pages, nombre d'opérations.",
+   "piege": false
+  },
+  {
+   "cas": "Un achat du 31/12 dans ce prélèvement ; un autre du 1er janvier.",
+   "attendu": "État « a-ecrire » : le premier est nommé par la clé de son fait et sa date, pas le second. Jamais « nulle ».",
+   "piege": true
+  },
+  {
+   "cas": "Un remboursement daté de décembre dans ce prélèvement (total en faveur du titulaire).",
+   "attendu": "« a-ecrire » aussi : un avoir est une créance, pas rien.",
+   "piege": true
+  },
+  {
+   "cas": "Achat de décembre et avoir de décembre du même montant : net zéro.",
+   "attendu": "« a-ecrire » : le total nul n'efface pas deux opérations.",
+   "piege": true
+  },
+  {
+   "cas": "Achat de décembre présenté en retard, sur le deuxième prélèvement de l'exercice suivant.",
+   "attendu": "Vu : tous les prélèvements déjà rangés de l'exercice suivant sont lus, pas seulement le premier.",
+   "piege": true
+  },
+  {
+   "cas": "Jour imprimé sans année : « 28.12 » sur un prélèvement de janvier, « 02.01 » sur un prélèvement de janvier.",
+   "attendu": "Année déduite par la règle du lecteur en place (avecAnnee) : 28/12 de l'exercice clos, 02/01 de l'exercice suivant.",
+   "piege": true
+  },
+  {
+   "cas": "Le prélèvement du 31/12 même.",
+   "attendu": "Déjà payé dans l'exercice : pas dans la dette. Seuls les prélèvements datés après le 31/12 comptent.",
+   "piege": true
+  },
+  {
+   "cas": "Pas de relevé de l'exercice suivant pour le compte de la carte ; ou relevés rangés sans aucun prélèvement de carte.",
+   "attendu": "État « inconnue », raison dite. Jamais « nulle » par défaut.",
+   "piege": true
+  },
+  {
+   "cas": "Un relevé manque entre le 1er janvier et le premier prélèvement : soldes ou périodes qui ne s'enchaînent pas, début d'année non couvert.",
+   "attendu": "« inconnue » : un prélèvement peut s'y cacher.",
+   "piege": true
+  },
+  {
+   "cas": "Somme du détail différente du prélèvement, prélèvement illisible, ou relevé noté « à prouver » par le rangement.",
+   "attendu": "« inconnue », relevé nommé.",
+   "piege": true
+  },
+  {
+   "cas": "Le nombre de faits lus n'est pas celui du jeu (fait absent, d'une autre version, d'un autre texte), ou jour illisible (« 31.02 »).",
+   "attendu": "« inconnue » : le détail lu doit être celui que le jeu a compté, et sa somme refaite.",
+   "piege": true
+  },
+  {
+   "cas": "Deux comptes avec une carte, ou deux cartes sur le même relevé : une nulle, l'autre non.",
+   "attendu": "Chaque compte et chaque bloc est jugé ; l'état général est le plus grave : « inconnue », puis « a-ecrire », puis « nulle ».",
+   "piege": true
+  },
+  {
+   "cas": "Carte présente dans l'exercice clos et plus dans le suivant.",
+   "attendu": "« inconnue » pour ce compte : arrêt de la carte à prouver.",
+   "piege": true
+  },
+  {
+   "cas": "Aucune carte à débit différé dans les deux exercices.",
+   "attendu": "« sans-carte » : rien à prouver. Les cartes à débit immédiat ne sont pas jugées ici : leurs achats du 31/12 débités en janvier restent sous « achats-de-decembre-non-lus » (g3).",
+   "piege": true
+  },
+  {
+   "cas": "Exercice 2024, 2026 ou plus tard ; année en cours sans relevé suivant.",
+   "attendu": "Même code, l'année est un paramètre ; exercice pas fini : « inconnue ».",
+   "piege": true
+  },
+  {
+   "cas": "Numéro de carte, montant ou nom de commerçant dans la réponse.",
+   "attendu": "Jamais : clés de faits, dates, pages et nombres seulement.",
+   "piege": true
+  },
+  {
+   "cas": "Le jeu de l'exercice suivant porte un « à prouver » sur le compte de la carte (ligne sans détail lu, relevé du dossier non envoyé, lignes du journal absentes, somme fausse).",
+   "attendu": "« inconnue ». Seules exceptions : la fin d'année pas encore couverte et le solde au 31/12 non calculé de l'exercice suivant, normaux en cours d'année.",
+   "piege": true
+  },
+  {
+   "cas": "Aucun prélèvement de carte en janvier alors que l'exercice clos en a (vrais relevés : aucun achat entre février et juin 2026, premier prélèvement de 2025 en avril).",
+   "attendu": "« inconnue » tant que les relevés enchaînés ne couvrent pas le 28/02 ; au-delà, jugé sur les prélèvements lus : le jeu refuse déjà toute ligne de carte sans détail. Une carte ouverte plus tard est jugée sur ses seuls prélèvements.",
+   "piege": true
+  },
+  {
+   "cas": "Relevés rangés jusqu'à fin janvier seulement : un achat de décembre peut encore être présenté en février.",
+   "attendu": "« nulle » dès le prélèvement de janvier complet, avec « lu jusqu'au » = dernier jour couvert, et couverture = false tant que le 28/02 n'est pas couvert ; la validation de l'exercice, elle, attend couverture = true.",
+   "piege": true
+  },
+  {
+   "cas": "Moins de blocs de carte en janvier que dans le dernier mois à carte de l'exercice clos.",
+   "attendu": "« inconnue » tant que le 28/02 n'est pas couvert : une des cartes peut manquer.",
+   "piege": true
+  },
+  {
+   "cas": "« sans-carte » quand un des deux jeux manque ou porte un « à prouver » de carte.",
+   "attendu": "« inconnue », jamais « sans-carte ».",
+   "piege": true
+  },
+  {
+   "cas": "Portée de la réponse.",
+   "attendu": "Elle dit : selon la date d'achat imprimée par la banque ; un service de l'exercice clos payé par carte en janvier relève des charges à payer, pas de ce contrôle.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Jeu ou fait qui n'a pas la forme attendue : « inconnue » avec une raison, jamais une exception du calcul, jamais « nulle ».",
+  "service_sature": "Lecture de la base ratée : l'erreur remonte à l'appelant, comme pour les autres lectures ; rien n'est écrit.",
+  "donnee_absente": "Jeu de l'exercice ou du suivant absent, fait absent : « inconnue » avec la raison. Aucune valeur par défaut."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a6d1d789047ba615f (Sonnet, neuf, n'a pas écrit la fiche)",
+  "verdict": "pro",
+  "avis": "Verdict pro, aucun GRAVE, donné avant tout code sur la base ci-dessus. Cinq MOYEN et trois FAIBLE, repris dans les cas : « à prouver » du jeu de l'exercice suivant, prélèvement de janvier exigé, achat présenté en février, carte disparue, portée comptable de la réponse, cas sans carte. Point 3 repris en deux niveaux (état et couverture) au lieu d'un seul. Précisé après l'avis et avant tout code, d'après les vrais relevés : absence de prélèvement en janvier levée seulement quand le 28/02 est couvert (l'avis demandait « inconnue » sans fin, ce qui bloquerait une carte sans achat) ; ce point est soumis au relecteur du code."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lecture en base du 24/12 (jeu « releves » 2026 actif, faits « carte » du relevé prélevé le 30/01/2026) : trois opérations, 01.01, 05.01, 05.01 ; somme égale au prélèvement."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Fichiers neufs : compta/preuves/dette-carte.js, api/_compta_dette_carte.js, tests/dette-carte.test.js. journal-lmnp.js et api/_compta_journal_lmnp.js jamais touchés."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Les relevés sont déjà rangés en base : aucune lecture de document, aucune relecture."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Pas branché : aucun chiffre ni écran ne change. Risque = dire « nulle » à tort : tout ce qui manque donne « inconnue »."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; rien n'est rangé ni branché."
+  }
+ },
+ "hors_lot": [
+  "Branchement dans le journal de la location meublée, quand ses fichiers seront libres : « a-ecrire » ou « inconnue » y bloquera la validation.",
+  "Écriture d'une vraie dette de carte (468 ou 108) : seulement si une année en a une ; remarques gardées dans le dossier du projet.",
+  "g3 : achats de carte immédiate du 31/12 débités en janvier et intérêts arrêtés au 31/12."
+ ]
+}
