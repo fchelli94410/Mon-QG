@@ -9,7 +9,7 @@
  "relu": "6df9b66646b73b4cdb8c2c6b08cf0f16b0d3b77a",
  "rapport": "docs/lots/LOT-A23c-relecture.md",
  "rapport_sha256": "58261af7903c68e7acb72373962224216ca1da94344323e4d65a2b857ec440be",
- "regles_comptables": "aucune règle comptable, case ni dotation ne change : règle de preuve des acquisitions (complétude au 31/12, fenêtre de chaque achat) ; aucun achat ne devient prouvé sans facture et paiement au centime",
+ "regles_comptables": "aucune : aucune règle comptable, case ni dotation ne change ; règle de preuve des acquisitions (complétude au 31/12, fenêtre de chaque achat) ; aucun achat ne devient prouvé sans facture et paiement au centime",
  "maquettes": "aucun écran",
  "tests_retires": "aucun test retiré ; tests changés : numéro de version acquisitions-23 (A5a*, A58c), complétude au 31/12 (A23b, A5a2a2e, A5a4, A5a4b, A5a5c, A5a6) ; ajoutés tests/compta-lotA23c.test.js",
  "fin": {
