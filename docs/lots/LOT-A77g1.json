@@ -2,13 +2,13 @@
  "lot": "A77g1",
  "objet": "Journal LMNP : extourne au 1er janvier des charges à payer (408) de l'exercice précédent, lue dans le FEC de N-1",
  "auteur": "fil Claude « Refaire l'appli compta de zéro »",
- "relecteur": "agents a70cc754a81e91e3e (non) puis ad91b449a9654a764 (pro)",
+ "relecteur": "agents a70cc754a81e91e3e (non), ad91b449a9654a764 (pro), afa2f9f806a355936 (fusion, pro)",
  "verdict": "pro",
  "graves": 0,
  "base": "79a5ba25d784aeaaf70c6a3e2fb0e98ad84454b3",
- "relu": "ee952b91af13534018d9af6e0f92a8b4b8c8dd0e",
+ "relu": "067a7c549cbdf2ccee8414392dcd9b577f71abfd",
  "rapport": "docs/lots/LOT-A77g1-relecture.md",
- "rapport_sha256": "e7b2f8956979b1c25b42c996cbb0918ea28c682dfd4613873bb9304fb2fa0b5e",
+ "rapport_sha256": "7567d8864d0186123bfae6c2b44bab8fbb3f3bdeffdd9d25758124a913206e01",
  "regles_comptables": [
   "lmnp-extourne-charges-a-payer"
  ],
@@ -109,7 +109,7 @@
    {
     "cas": "Année sans 408 d'ouverture.",
     "fait": true,
-    "preuve": "tests/compta-lotA77g1.test.js « année sans 408 d'ouverture » : od et comptes vides ; tests existants du journal (suite voisine) verts : seuls changés tests/compta-lotA77d.test.js:132 (408100 → 401000, permis par la fiche) et :229 (11 → 12 versions, conséquence de l'entrée VERSIONS exigée par la fiche), plus tests/regles-choix.json (nouvelle ligne du choix, deux pannes recopiées avec le champ faits ajouté)."
+    "preuve": "tests/compta-lotA77g1.test.js « année sans 408 d'ouverture » : od et comptes vides ; après fusion de la recette (70aa77dc) : suite voisine 2917 réussis, 3 échecs connus Scans ; tests existants du journal verts : seuls changés tests/compta-lotA77d.test.js:132 (408100 → 401000, permis par la fiche) et :229 (11 → 12 versions, conséquence de l'entrée VERSIONS exigée par la fiche), plus tests/regles-choix.json (nouvelle ligne du choix, deux pannes recopiées avec le champ faits ajouté)."
    },
    {
     "cas": "Charge de l'an dernier extournée : ligne de banque de N classée sur un compte de charge que l'extourne crédite (paiement possible de la facture 408).",
@@ -142,7 +142,7 @@
    "service_sature": "tests/compta-lotA77g1.test.js « pannes : module qui lève ou répond illisible, FEC N-1 illisible » (module en panne : aucune extourne, dette ouverte, cause extourne-illisible) ; lecture de la base inchangée (une seule lecture des faits, code d'échec existant)",
    "donnee_absente": "tests/compta-lotA77g1.test.js « piège branché : 401 ouvert … ; FEC N-1 absent = comportement d'avant », « versions : … config 408 = crédit, extourne, OD » (catégorie lue dans la config du dépôt) et « piège : somme des clôtures différente du solde d'ouverture »"
   },
-  "tests": "suite entière sur 207bd70e (24/12/2026) : 9163 tests, 8908 réussis, 251 sautés, 4 échecs connus d'environnement du fil Scans (pdfjs-dist absent du conteneur : tests/compta-a-valider.test.js, trois essais d'image et de polices ; tests/places-tickets.test.js « le ticket seul, redressé »), aucun lié au lot ; tsc 0 ; eslint 0 erreur ; la recette relance tout. Écart à la preuve de fin de la fiche (« un seul test existant change ») : deux autres changements de tests existants, sans assertion retirée ni adoucie, jugés acceptables par les deux relecteurs : tests/compta-lotA77d.test.js:229 (11 → 12 versions, conséquence de l'entrée VERSIONS exigée par la fiche) et tests/regles-choix.json (ligne du nouveau choix, deux pannes recopiées avec « faits: null »)",
+  "tests": "suite entière sur 207bd70e (24/12/2026) : 9163 tests, 8908 réussis, 251 sautés, 4 échecs connus d'environnement du fil Scans (pdfjs-dist absent du conteneur : tests/compta-a-valider.test.js, trois essais d'image et de polices ; tests/places-tickets.test.js « le ticket seul, redressé »), aucun lié au lot ; tsc 0 ; eslint 0 erreur ; la recette relance tout. Écart à la preuve de fin de la fiche (« un seul test existant change ») : deux autres changements de tests existants, sans assertion retirée ni adoucie, jugés acceptables par les deux relecteurs : tests/compta-lotA77d.test.js:229 (11 → 12 versions, conséquence de l'entrée VERSIONS exigée par la fiche) et tests/regles-choix.json (ligne du nouveau choix, deux pannes recopiées avec « faits: null ») ; après fusion de la recette (70aa77dc) : suite voisine 2917 réussis, 3 échecs connus Scans, tsc 0",
   "retour_arriere": "git revert du lot : plus d'extourne au 1/1, le 408 d'ouverture revient dans dettes_ouvertes au passage suivant (versions journal-lmnp-8 et base-16)",
   "controle_en_ligne": "Après le passage LMNP 2025 suivant, lecture seule : base-journal-lmnp:2025 › version journal-lmnp-9, listes.dettes_ouvertes sans 408100, listes.extournes_ouverture.ecrites = une écriture extourne-ouverture-2024-DK-83 « règlement non vérifié », causes vides, débit = crédit ; nombre de lignes qui gardaient la seule raison « dette ou créance des à-nouveaux pas encore soldée » et leur nouveau statut ; lignes 622600 avec « charge de l'an dernier extournée » ; base-fec-comptes:2025 : écart du 408100 et du 622600 ; chercher en 2025 le paiement de la facture 408 ; compte rendu au coordinateur"
  }
