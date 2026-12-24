@@ -71,3 +71,10 @@ test('cas 7 : date de pièce au format invalide : alerte « date-piece-illisible
   assert.equal(x.pieceDate, `${AN}-02-30`);
   assert.equal(forme([x]).alertes['date-piece-illisible'], 2);
 });
+
+// Lot FCI-71j : pieceManque gardé dans le jeu seulement s'il est rempli (jamais « pieceManque: null »)
+test('71j-7 : ecrituresRangees garde pieceManque rempli, n\'ajoute rien sinon', () => {
+  const x = { journal: 'OD', num: 'OD-0001', date: '2029-01-05', piece: 'P', lib: 'L', source: 's', origine: 'od', lignes: [{ compte: '512000', aux: null, debit: 1, credit: 0, statut: 'prouve' }] }; // inventé
+  const [a, b] = ecrituresRangees([x, { ...x, pieceManque: { cas: 'lecture-ia', papier: 'p' } }]);
+  assert.ok(!('pieceManque' in a)); assert.deepEqual(b.pieceManque, { cas: 'lecture-ia', papier: 'p' });
+});

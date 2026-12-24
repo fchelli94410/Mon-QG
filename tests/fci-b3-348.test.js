@@ -161,3 +161,18 @@ test('348-12 : relecture 2 : auxiliaire sans jambe reprise reste comparé normal
   assert.equal(l('661000').egal, false);
   assert.notEqual(l('661000').cause, 'repris-cabinet'); // écart réel : jamais masqué par la reprise
 });
+
+// Lot FCI-71j : banque reprise du cabinet = pièce à relier (relevé du compte de banque couvrant le jour), jamais une date du grand livre tenue pour lue
+test('71j-4 : jour repris du cabinet : pieceManque releve-non-relie, sans date de pièce, papier sans numéro de compte ni montant', () => {
+  const { j } = journal();
+  const repris = j.ecritures.filter((x) => String(x.source).startsWith('banque-cabinet-'));
+  assert.ok(repris.length > 0);
+  for (const x of repris) {
+    assert.ok(!x.pieceDate);
+    assert.equal(x.pieceManque.cas, 'releve-non-relie');
+    assert.equal(x.pieceManque.papier, `relevé du compte de banque du journal ${x.journal} couvrant le ${x.date} : ligne non reliée à un relevé lu (compte non suivi)`);
+    assert.ok(!/\d{4,}/.test(x.pieceManque.papier.replace(x.date, '')), 'aucun numéro de compte ni montant');
+  }
+  // moteur commun (location meublée comprise) : une écriture sans pieceManque n'en reçoit pas, jamais « pieceManque: null »
+  assert.ok(j.ecritures.filter((x) => !String(x.source).startsWith('banque-cabinet-')).every((x) => !('pieceManque' in x)));
+});

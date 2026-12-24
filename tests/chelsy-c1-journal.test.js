@@ -306,3 +306,17 @@ test('71i-2 : 408 soldé par plusieurs factures lues = date de la plus récente 
   assert.ok(ia.length > 0);
   assert.ok(ia.every((e) => !e.pieceDate), 'fiche remplie par IA ou reçu du don : jamais une date lue');
 });
+
+// Lot FCI-71j : don et 408 ou facture non parvenue venus des fiches IA = pièce à relier « lecture-ia » ; facture de l'exercice lue = date de pièce
+test('71j-6 : fiches IA (don, fnp, 408) : pieceManque lecture-ia, papier sans identifiant de fiche ; jeu fac : fac-<n°> daté de sa facture, n° en double = sans date', () => {
+  const r = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null });
+  const ia = r.journal.ecritures.filter((e) => /^(fnp-|408-|don-)/.test(String(e.source)));
+  assert.ok(ia.some((e) => String(e.source).startsWith('don-')) && ia.length > 1);
+  for (const e of ia) { assert.equal(e.pieceManque.cas, 'lecture-ia'); assert.ok(['reçu fiscal du don (fiche remplie par IA, non relue par programme)', 'facture du fournisseur (fiche remplie par IA, non relue par programme)'].includes(e.pieceManque.papier), 'texte fixe, sans identifiant de fiche'); }
+  const FAC = { factures: [{ numero: '00000011', date: '2029-06-01', taux: '20,00', ht: 100, ttc: 120, lignes: [{ libelle: 'Forfait', ht: 100, cloture: null }] }], a_prouver: [] }; // inventé
+  const a = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: FAC });
+  const fac = a.journal.ecritures.find((e) => e.source === 'fac-00000011');
+  assert.equal(fac.pieceDate, '2029-06-01'); assert.ok(!fac.pieceManque);
+  const b = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: { ...FAC, factures: [FAC.factures[0], { ...FAC.factures[0], date: '2029-07-01' }] } });
+  assert.ok(b.journal.ecritures.filter((e) => e.source === 'fac-00000011').every((e) => !e.pieceDate));
+});

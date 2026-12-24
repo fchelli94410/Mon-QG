@@ -276,3 +276,12 @@ test('serveur, pannes : jeu ou document absent, autre texte, écriture refusée 
   const deux = { docs: [DOC, cleDoc('d'.repeat(64), V)], version_code: V }, m = await serveur({ valeur: deux, gl: cleJeu('gl-chelsy', 2025, deux) }); assert.ok(!detaille(m), 'un document sur deux : jamais une liste partielle');
   const p = await serveur({ panne: true }); assert.equal(p.r.ok, false); assert.equal(p.j, null);
 });
+
+// Lot FCI-71j : date de pièce du 408 rattaché = date de la facture lue par programme ; fiches IA = pièce à relier (lecture-ia)
+test('71j-5 : 408 de l\'ouverture rangée : facture lue = date de pièce ; fiche IA = pieceManque lecture-ia sans identifiant de fiche', () => {
+  const r = lancer([900, 600], [f('A', '03-01', [500, N1]), f('B', '09-01', [750, N1])]);
+  assert.deepEqual(od(r).map((x) => [x.pieceDate, x.pieceManque || null]), [[`${AN}-03-01`, null], [`${AN}-09-01`, null]]);
+  const ia = lancer([600], [], { fiches: [fiche('x', '03-01', 600)] });
+  assert.ok(od(ia).length > 0);
+  for (const x of od(ia)) { assert.ok(!x.pieceDate); assert.equal(x.pieceManque.cas, 'lecture-ia'); assert.equal(x.pieceManque.papier, 'facture du fournisseur (fiche remplie par IA, non relue par programme)'); }
+});
