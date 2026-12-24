@@ -40,7 +40,7 @@ test('jour : nuit puis une complète à la main = oui ; une deuxième = non ; la
 });
 
 test('à la main avant la nuit : sa place est gardée ; le dimanche, refus ; la nuit passe toujours, même en retard ou relancée', () => {
-  assert.equal(juger('2027-01-13T00:20:00Z', PLEIN).ok, true, 'mercredi : 110 + 34 sur 145');
+  assert.equal(juger('2027-01-13T00:20:00Z', PLEIN).ok, true, 'mercredi : 110 + 42 sur 155');
   assert.equal(juger('2027-01-13T00:40:00Z', {}, [['2027-01-13T00:30:00Z', 101]]).ok, false);
   assert.equal(juger('2027-01-17T00:20:00Z', PLEIN).ok, false, 'dimanche : la complète de la nuit n’est pas passée');
   assert.equal(juger('2027-01-17T14:00:00Z', PLEIN).ok, true, 'dimanche après-midi : la nuit n’est jamais venue, on rattrape');

@@ -116,7 +116,7 @@ const PERMIS = {
     'fecComptes.charges.0.ligne': [CASE, 244], 'fecComptes.charges.1.ligne': [CASE, 294], 'fecComptes.charges.2.ligne': [CASE, 242],
   },
   'transfert.json': {
-    'supabase.limite_mo': [TRANSFERT, 5000], 'supabase.sauvegarde.complete_mo': [TRANSFERT, 110], 'supabase.sauvegarde.jour_mo': [TRANSFERT, 145], 'supabase.sauvegarde.cycle_mo': [TRANSFERT, 1800],
+    'supabase.limite_mo': [TRANSFERT, 5000], 'supabase.sauvegarde.complete_mo': [TRANSFERT, 110], 'supabase.sauvegarde.jour_mo': [TRANSFERT, 155], 'supabase.sauvegarde.cycle_mo': [TRANSFERT, 1800],
   },
 };
 
