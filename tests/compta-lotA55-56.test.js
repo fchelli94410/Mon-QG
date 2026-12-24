@@ -633,10 +633,10 @@ test('vraie config : aucune règle d\'autoliquidation, bureaux à part, franchis
   for (const an of [2025, 2026]) {
     const j = jeuTaxeTva(an, {}, c, MAINTENANT).jeu[1];
     assert.ok(j.taxe_sejour.every((/** @type {any} */ x) => x.statut === 'a-prouver' && x.raison));
-    assert.ok(j.tva.every((/** @type {any} */ x) => x.statut === 'a-prouver' && x.raison)); assert.equal(comptes(j).tvaFranchise, 0); assert.equal(comptes(j).tvaAutres, 1);
+    assert.deepEqual(j.tva.filter((/** @type {any} */ x) => x.statut !== 'a-prouver' || !x.raison).map((/** @type {any} */ x) => [x.bien, x.statut, !!x.motif]), an === 2025 ? [['montevrain', 'exonere', true]] : []); assert.equal(comptes(j).tvaFranchise, 0); assert.equal(comptes(j).tvaAutres, 1);
     assert.equal(j.tva.filter((/** @type {any} */ x) => x.vise === 'franchise').length, 3);
   }
-  assert.match(messageTaxeTva({ ...comptes(jeuTaxeTva(2025, {}, c, MAINTENANT).jeu[1]) }, String).texte, /0 en franchise, 5 à prouver, 1 autre/);
+  assert.match(messageTaxeTva({ ...comptes(jeuTaxeTva(2025, {}, c, MAINTENANT).jeu[1]) }, String).texte, /0 en franchise, 4 à prouver, 1 autre/);
   for (const s of VRAIE.pieces.sources) { assert.ok(LECTEUR_TAXE.sortes.includes(s.sorte)); new RegExp(avecAnnee(s.motif, 2025)); assert.ok(!/\{/.test(avecAnnee(s.dossier, 2025))); }
   assert.equal(avecAnnee('LMNP{aa-1}/{an+1}/{aa}', 2000), 'LMNP99/2001/00');
 });
