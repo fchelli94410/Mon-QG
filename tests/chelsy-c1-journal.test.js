@@ -60,7 +60,8 @@ import { rangerPiecesEntite } from '../api/_compta_faits_entite.js';
 import { rangerJournalEntite } from '../api/_compta_journal_entite.js';
 import { cleJeu, cleFin } from '../api/_faits.js';
 
-const CFG = journalDe('CHELSY');
+// lot chelsy-arretes : ces essais (relevés inventés sans soldes imprimés ni lignes) jugent le reste du journal ; les arrêtés de Chelsy sont jugés dans tests/chelsy-arretes.test.js
+const CFG = { ...journalDe('CHELSY'), arretes: false };
 const COL = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face'];
 const ligneCl = (id, compte, date, montant, libelle, regle, statut = 'a-prouver') => [id, compte, date, montant, libelle, regle, null, null, statut, statut === 'reliee' ? null : 'r', null];
 const CL = { colonnes: COL, compteurs: { lignes: 5 }, lignes: [
