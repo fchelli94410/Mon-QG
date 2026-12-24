@@ -1,6 +1,6 @@
 {
  "lot": "copie-orga-1",
- "code": "0bca583afd6746e4c502cbdec4cdf444fdf93e31",
+ "code": "1e3813e67f04350163d1c40e928f5fe903cf46d7",
  "cas": [
   {
    "cas": "Variable MONQG_URL vide ou absente",
@@ -45,7 +45,7 @@
   {
    "cas": "Pire cas de durée de chaque robot qui reçoit un réveil (tri, bilan, mémoire, surveillance)",
    "conforme": true,
-   "resultat": "Compté par les tests pour les 8 tâches : toutes sous leur limite, une minute de démarrage comprise (mémoire : comptée par son propre test, plus de deux minutes de marge)."
+   "resultat": "Réveil compté dans les 8 tâches : 6 par le nouveau test, démarrage compris ; mémoire 28 min au pire pour 31, contrôle après recette 31 min pour 35, par leurs propres tests (démarrage hors compte, dans la marge)."
   },
   {
    "cas": "Copie endormie au départ de la Mémoire (19 h 07 UTC)",
