@@ -1,6 +1,6 @@
 {
  "lot": "societes-base",
- "code": "7532a8bb2fea2522684ef652e68dd8342e48a119",
+ "code": "d5a522df74ed49a0ccf00e1b3545b689d066f0bb",
  "cas": [
   {
    "cas": "Mêmes règles, mêmes jeux que le dernier passage complet",
@@ -95,7 +95,7 @@
   {
    "cas": "Étapes voisines du robot : relevés, avis d'impôt, exercice clos non jugé, outils de lecture",
    "conforme": true,
-   "resultat": "Fichier du robot relu par essai : six étapes, chacune lancée ou sautée par la case ; valeur par défaut « non », donc l'horaire ne change pas"
+   "resultat": "Fichier du robot relu par essai : huit étapes après la fusion, chacune lancée ou sautée par la case, la mémoire sur place comprise ; valeur par défaut « non », donc l'horaire ne change pas"
   },
   {
    "cas": "Écart sans cause, solde de banque faux ou contrôle faux au journal",
