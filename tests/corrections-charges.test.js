@@ -57,7 +57,7 @@ test('corrections de charges : exploitant au débit d\'un relevé de gérant ; s
   const f = CAS1({ charge: [part('a1', '615200', 700), part('g1', '615200', 700, 700)] });
   assert.equal(un(f, 700).cas, 1);
   refus(un(f, 700, FEC().map((x) => (x.cle === 'g3' ? { ...x, compte_fec: '706100' } : x))), /ecriture-sans-exploitant/);
-  for (const c of ['401000', '512000', '455000', '101000', '308000']) refus(un(CAS1(), 700, avec([l('z', 'AC 1', c, 0, 5)])), /ecriture-avec-un-tiers/, c);
+  for (const c of ['401', '512', '455', '101', '308']) refus(un(CAS1(), 700, avec([l('z', 'AC 1', c, 0, 5)])), /ecriture-avec-un-tiers/, c);
   refus(un(CAS1({ exploitant: '455000' }), 700), /compte-exploitant/);
 });
 
