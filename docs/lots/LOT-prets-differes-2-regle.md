@@ -24,3 +24,5 @@ Source : Plan de comptes prévu à l'article 1121-1 du règlement ANC n° 2014-0
 Passage : (BOI-BIC-CHG-50-20-20 § 1, à propos des charges engagées au cours de l'exercice) « quelle que soit la date de leur paiement »
 
 Première année : 2025
+
+**Confirmation du texte final (24/12/2026, second expert-comptable indépendant, agent a01fc30f9cb27232d) : pro.** « La phrase est juste et prudente : la preuve est arithmétique, tirée du tableau bancaire, et tout écart maintient le doute. La condition ajoutée ferme la réserve 1 et correspond au code. » Précisions non bloquantes (le code est plus strict que le texte) : un remboursement non conforme et un déblocage pendant que des intérêts reportés sont dus gardent aussi le doute jusqu'au retour à zéro ; « intérêts du mois » = intérêts exigibles, moins reportés remboursés, plus reportés nouveaux. Hors critère : frais facturés à part, intérêts courus au 31/12.
