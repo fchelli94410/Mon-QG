@@ -1,0 +1,182 @@
+{
+ "lot": "A26j-6",
+ "demande": [
+  "Les cases LMNP doivent se lire sur le journal de l'appli, et un montant sans papier reste « à prouver », hors du total juste. Sixième morceau : l'abonnement internet mensuel, prouvé mois par mois par sa facture et son prélèvement."
+ ],
+ "existant": "compta/preuves/journal-lmnp.js écrit chaque prélèvement de l'abonnement internet de Courbevoie au 626100. Sa facture est lue et reliée (verdict « reliee », montant lu dans le texte), le bien est connu et loué en entier, mais une raison générale reste : « dette ou créance des à-nouveaux pas encore soldée ». Essai du code actuel sur les vraies données (journal en base, lecture seule) : 12 prélèvements du même montant ; 11 ont leur facture reliée et n'ont que cette raison ; juillet n'a pas de facture. La seule dette d'ouverture est celle du cabinet comptable, d'un autre montant. Autres lignes qui n'ont que cette raison et restent hors de ce lot : copropriété de Courbevoie (fonds de travaux pas isolé), diagnostic de février (la facture dit « avant vente » : frais de vente possibles, pas une charge courante de la location), loyers des bureaux (nature à prouver).",
+ "preuve_de_fin": "Tests écrits avant le code et en échec avant lui. En ligne, sur les vraies données : 9 prélèvements internet de Courbevoie « reliee » (factures de février à novembre, sauf juillet) ; janvier, juillet et décembre à prouver avec leur raison ; aucune autre ligne changée de statut ; montants, soldes, résultat et liasse inchangés.",
+ "cas_reels": [
+  {
+   "cas": "Facture mensuelle d'internet datée de février à novembre, reliée seule à son prélèvement, même montant, bien loué en entier, dette d'ouverture d'un autre montant et d'un autre tiers",
+   "attendu": "ligne reliée, sans raison",
+   "piege": false
+  },
+  {
+   "cas": "Facture de janvier et facture de décembre",
+   "attendu": "à prouver : période à cheval possible sur deux années, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Mois sans facture reliée (juillet)",
+   "attendu": "à prouver : raisons d'aujourd'hui gardées",
+   "piege": false
+  },
+  {
+   "cas": "Facture au montant lu par OCR seulement",
+   "attendu": "à prouver : raisons d'aujourd'hui gardées",
+   "piege": true
+  },
+  {
+   "cas": "Dette ou créance d'ouverture du même montant que le prélèvement, dans un sens ou dans l'autre",
+   "attendu": "à prouver : le paiement peut la solder",
+   "piege": true
+  },
+  {
+   "cas": "À-nouveaux non fournis",
+   "attendu": "à prouver : raison d'aujourd'hui gardée",
+   "piege": true
+  },
+  {
+   "cas": "Copropriété, diagnostic avant vente, électricité, assurance, plombier, honoraires du cabinet : même raison générale, règle hors de la liste",
+   "attendu": "inchangés, à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Loyers des bureaux et autres recettes qui n'ont que la raison générale",
+   "attendu": "inchangés, à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'un autre exercice payée dans l'exercice, ou sans date",
+   "attendu": "à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Facture datée après le prélèvement, ou bien plus de quarante-cinq jours avant",
+   "attendu": "à prouver : pas le paiement de cette facture ; bornes : le jour même et le dernier jour du délai acceptés",
+   "piege": true
+  },
+  {
+   "cas": "Deux pièces pour un prélèvement, pièce introuvable, en double, ou reliée à deux prélèvements",
+   "attendu": "à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Pièce qui n'est pas une facture (contrat, relevé), d'une autre entité, d'un autre bien que celui de la règle, d'une autre devise ou sans devise, montant non vérifié ou différent",
+   "attendu": "à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Pièce dont la nature notée n'est pas internet ou téléphone",
+   "attendu": "à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Remarque de lecture qui porte un doute ou une période d'un autre exercice ; période imprimée sur la pièce qui déborde de l'exercice",
+   "attendu": "à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Remarque qui parle d'achat, d'appareil, de frais de mise en service, de résiliation, d'avoir ou de remboursement",
+   "attendu": "à prouver : pas l'abonnement courant",
+   "piege": true
+  },
+  {
+   "cas": "Crédit du même montant dans les jours qui suivent le prélèvement (rejet, remboursement)",
+   "attendu": "à prouver : raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Bien à part privée ou biens à quote-part non fournis",
+   "attendu": "à prouver : raisons d'aujourd'hui gardées",
+   "piege": true
+  },
+  {
+   "cas": "Prélèvement en crédit (avoir de l'opérateur), ou part d'une ligne de carte",
+   "attendu": "jamais relié par ce lot",
+   "piege": true
+  },
+  {
+   "cas": "Règle en liste mais absente de la configuration du classement, liste absente ou mal formée",
+   "attendu": "aucune ligne reliée par ce lot ; jamais une exception",
+   "piege": true
+  },
+  {
+   "cas": "Même entrée dans un autre ordre ; nouvelle année",
+   "attendu": "même résultat ; aucune année ni montant dans le code",
+   "piege": false
+  },
+  {
+   "cas": "Montant du compte 626, solde de banque, nombre d'écritures, résultat",
+   "attendu": "inchangés",
+   "piege": false
+  },
+  {
+   "cas": "Facture internet ou téléphone du même montant, d'un vendeur autre que l'opérateur de la règle, ou sans vendeur",
+   "attendu": "à prouver : vendeur différent ou non lu ; vendeur attendu écrit en configuration avec la règle",
+   "piege": true
+  },
+  {
+   "cas": "Même facture rangée sous deux clés (même vendeur, même numéro ou, sans numéro, même date et même montant), reliée à deux prélèvements ; ou deux factures datées du même mois",
+   "attendu": "à prouver pour toutes les lignes concernées, raison dite ; jamais un mois prouvé par la facture d'un autre",
+   "piege": true
+  },
+  {
+   "cas": "Remarque « solde antérieur », « impayé », « report » ou « pénalité »",
+   "attendu": "à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Période non imprimée sur une facture de février à novembre",
+   "attendu": "acceptée : abonnement mensuel, la période tient dans l'année",
+   "piege": false
+  },
+  {
+   "cas": "Crédit après le 31/12",
+   "attendu": "limite écrite : pas vu ; délai du crédit = celui de la configuration (90 jours)",
+   "piege": true
+  },
+  {
+   "cas": "Facture déjà reprise dans une écriture de fin d'année (dette de clôture) : charge du même montant reçue",
+   "attendu": "à prouver, sinon charge comptée deux fois",
+   "piege": true
+  },
+  {
+   "cas": "Dette ou créance d'ouverture du même opérateur, d'un autre montant",
+   "attendu": "à prouver",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Pièce mal formée (date, montant, type) : ligne à prouver avec sa raison, jamais une exception.",
+  "service_sature": "Lecture des pièces ratée : elle lève, rien n'est écrit, l'ancien journal reste (« lecture-ratee »).",
+  "donnee_absente": "Pièce absente de la base : ligne à prouver ; jamais zéro ni « prouvé »."
+ },
+ "avis_avant_code": {
+  "relecteur": "Agent relecteur indépendant ac06f4565f143f2a7 (24/12/2026, lecture seule, n'a pas écrit la fiche ni le code)",
+  "verdict": "pro",
+  "avis": "Verdict rendu : « non » pour deux points graves (vendeur jamais contrôlé ; même facture sous deux clés ou deux factures du même mois), puis, mot pour mot : « Avec ces ajouts : pro. » Les deux sont ajoutés avec cet attendu, ainsi que ses cinq remarques faibles."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots A26j-1 à A26j-5 relus « pro » ; pièces, verdicts et banque en base."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "journal-lmnp.js et api/_compta_journal_lmnp.js : le lot A77n (codes de journal) d'un autre fil y touche aussi ; convenu par écrit, le second fusionne le premier."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lecture seule par clé exacte : journal, verdicts et pièces lus pour l'essai ci-dessus."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Lever une raison générale pour d'autres lignes : liste fermée de règles, en configuration, une seule aujourd'hui. Charge d'un autre exercice : janvier et décembre exclus."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le journal est entièrement recalculé au passage suivant, aucune donnée perdue."
+  }
+ }
+}

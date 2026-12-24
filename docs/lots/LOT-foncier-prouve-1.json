@@ -1,0 +1,141 @@
+{
+  "lot": "foncier-prouve-1",
+  "objet": "Taxe foncière de la case 244 prouvée au journal LMNP par son avis et son prélèvement",
+  "auteur": "fil Prouver les recettes et la TVA LMNP",
+  "relecteur": "agents a60e8917903b11ba6 et a4e6760bed97bef5f",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "7b718003635b67446c2a9d300a6b294e7dde5b07",
+  "relu": "ceafb11ae7df65ed3096f98cfefd7cf2021864a2",
+  "rapport": "docs/lots/LOT-foncier-prouve-1-relecture.md",
+  "rapport_sha256": "14fafadc3f27f0e5567d184cbc553f72e9877b051c7bd4e72171a8d331ed7475",
+  "refus": [],
+  "regles_comptables": [
+    "lmnp-journal-passage",
+    "lmnp-part-fonciere-lot"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "La taxe foncière de la case 244 est prouvée au journal LMNP quand l'avis et le prélèvement en banque sont égaux au centime",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, « avis d'une seule adresse » ; hors dépôt, la lecture des trois vrais avis passe et refuse un euro d'écart. Attendu en ligne : Arles et Courbevoie prouvés ; Le Havre à prouver, bail de 2025 pas trouvé. Le passage réel reste à faire après la mise en ligne"
+      },
+      {
+        "demande": "Dans tous les autres cas elle reste au journal « à prouver », avec sa raison : aucune écriture perdue, aucun montant changé",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, « plusieurs lots », « deux avis », « dates », « une autre réserve reste » : à prouver, mêmes totaux et même nombre d'écritures"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Avis d'une seule adresse, texte complet en base, payé en un prélèvement du même montant, bien loué en entier",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « avis d'une seule adresse » : statut relié, totaux et nombre d'écritures égaux ; hors dépôt, la mise en page des trois vrais avis passe la lecture du texte, un euro d'écart ou une autre année la refuse"
+      },
+      {
+        "cas": "Avis avec la phrase sur les taxes spéciales et un nombre à cinq chiffres ou un code postal dans le texte",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « phrases normales d'un avis » : prouvé avec taxes spéciales, code postal et codes à cinq chiffres"
+      },
+      {
+        "cas": "Avis de plusieurs lots, avec une part au jugement ou deux adresses imprimées (collées, en minuscules, sans numéro, lieu-dit, passage, tiret entre deux rues, sur la ligne du propriétaire, plus loin dans la page)",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « plusieurs lots », « adresses collées », « adresse : lieu-dit, passage » : tous à prouver"
+      },
+      {
+        "cas": "Bien à usage mixte (part privée)",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « bien à usage mixte » : raison de part privée gardée"
+      },
+      {
+        "cas": "Deux avis pour le même bien, le même fichier, le même numéro ou le même montant, tous domaines et toutes pièces de l'année confondus, même sans débit, sans nature ou sans bien reconnu",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « deux avis : même bien sans nature » et « deux avis du même bien ou du même papier » : à prouver ; copie exacte sans effet"
+      },
+      {
+        "cas": "Immeuble pas établi comme détenu toute l'année par le même redevable : redevable ou numéro de propriétaire différent d'une année à l'autre, vente, base en baisse, preuves de ce bien et de cet exercice pas déclarées à la main, ou jugement des immeubles absent, d'une autre version ou fait sur un autre avis",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « immeuble : redevable différent » : plusieurs formes à prouver ; données mal formées : jamais une erreur ; sans copropriété : prouvé"
+      },
+      {
+        "cas": "Plusieurs locaux du même redevable sous une seule adresse imprimée",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « déclaration à la main » : quinze formes absentes, incomplètes, mal datées ou d'une autre année, à prouver"
+      },
+      {
+        "cas": "Bien détenu toute l'année mais entré ou sorti de la location meublée, loué nu ou repris en cours d'année, ou dont le bail de l'exercice n'est pas trouvé",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « déclaration à la main » ; dans les réglages, le bien dont le bail de 2025 n'est pas trouvé n'est pas déclaré, il reste à prouver"
+      },
+      {
+        "cas": "Avis qui nomme une indivision, un usufruit, une nue-propriété ou un démembrement",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « défauts du lot mis de côté » : indivision, usufruit, nue-propriété, démembrement à prouver"
+      },
+      {
+        "cas": "Crédit du même montant dans les jours qui suivent le débit (prélèvement rejeté ou remboursé)",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « crédit du même montant » : compte d'attente, à prouver"
+      },
+      {
+        "cas": "Dette ou créance ouverte au 1er janvier au nom des impôts, quel que soit son compte ou son montant",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « dette ouverte au nom des impôts » : trois comptes, à prouver"
+      },
+      {
+        "cas": "Une autre réserve que les quatre nommées (période à répartir, devise non lue, part privée, quote-part non fournie)",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « une autre réserve reste » : à prouver, réserve gardée"
+      },
+      {
+        "cas": "Pièce, lien, débit ou montant changé, ou nouvel avis arrivé, depuis le calcul de la liasse",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « pièce ou débit changé après la liasse » : à prouver ; tests/compta-lotA77d.test.js, essai « foncier-prouve-1 » : nouvel avis ou texte changé, journal refait"
+      },
+      {
+        "cas": "Majoration, pénalité, amende, dégrèvement, rappel, imposition ou rôle supplémentaire, années ou exercices antérieurs, même coupés en fin de ligne ou par un tiret invisible",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « majoration, pénalité » et « défauts du lot mis de côté » : mots coupés de toutes les façons, à prouver"
+      },
+      {
+        "cas": "Date d'un autre exercice, écrite avec un mois en lettres, coupée par un saut de ligne, une espace insécable ou deux espaces, avec des tirets différents ou une année sur deux chiffres",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « dates » : saut de ligne, deux espaces, insécable, tirets, année sur deux chiffres, année après foncières, impôt, au titre de ou cotisations de, à prouver"
+      },
+      {
+        "cas": "Somme à prélever ou total du détail absent, négatif, en double ou différent du débit",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « texte absent » et « somme négative ou remboursée » : à prouver"
+      },
+      {
+        "cas": "Commune imprimée différente de celle du bien",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « commune absente de l'avis » : à prouver"
+      },
+      {
+        "cas": "Avis payé en plusieurs débits, débit partagé, débit avant l'avis, crédit ou débit d'impôt inexpliqué, dette ouverte envers l'État, même montant déjà en charge",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « plusieurs débits », « crédit d'impôt », « à-nouveaux », « charge du même montant » : à prouver"
+      },
+      {
+        "cas": "Cotisation foncière des entreprises lue par reconnaissance d'image, taxe d'habitation",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « cotisation foncière, avis lu par OCR, taxe d'habitation » : raison d'avant gardée mot pour mot"
+      },
+      {
+        "cas": "Texte très long ou fait de milliers de lignes vides",
+        "fait": true,
+        "preuve": "tests/compta-lot-foncier-prouve-1.test.js, essai « texte très long » : textes très longs lus en moins d'une seconde chacun, ligne interminable refusée"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot-foncier-prouve-1.test.js, « texte absent » et « données mal formées » : à prouver, l'écriture reste",
+      "service_sature": "Lecture ratée : le passage s'arrête et le journal en place reste, comportement déjà là, inchangé par ce lot",
+      "donnee_absente": "tests/compta-lot-foncier-prouve-1.test.js, « immeuble : redevable différent » et « données mal formées » : liasse absente ou d'une autre version, rien de prouvé"
+    },
+    "tests": "74 essais réussis sur les deux fichiers du lot après la dernière correction, 0 échec ; fichiers voisins : 98 réussis, 0 échec, 2 sautés ; avant la correction : 958 réussis, 0 échec, 2 sautés. Types et style : 0 erreur. Suite complète : par la recette.",
+    "retour_arriere": "git revert du lot : la taxe foncière redevient à prouver, aucun montant ne bouge, rien d'effacé en base.",
+    "controle_en_ligne": "Au premier Classement après la mise en ligne, dans base-journal-lmnp:2025 : taxe foncière d'Arles et de Courbevoie reliée, les autres à prouver avec leur raison, mêmes totaux et même nombre d'écritures qu'avant."
+  }
+}

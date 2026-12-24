@@ -1,0 +1,202 @@
+{
+ "lot": "A26j-5",
+ "demande": [
+  "Les cases LMNP doivent se lire sur le journal de l'appli, et un montant sans papier reste « à prouver », hors du total juste. Cinquième morceau : les factures mensuelles de la conciergerie, lues ligne par ligne, quand chacune est payée en banque."
+ ],
+ "existant": "compta/preuves/journal-conciergerie.js écrit déjà une facture par mois (622 contre le 467 de la conciergerie), toujours « à prouver », même payée au centime. Le détail imprimé de chaque facture est déjà en base (texte-piece:<empreinte>, écrit par api/_compta_base.js) mais personne ne le lit. Essai du code actuel sur les vraies données (journal en base, lecture seule) : 12 factures ; 11 écrites, les 11 rapprochées d'un paiement unique, 0 prouvée ; décembre est au 401 (dette de clôture), hors de ce module. Raisons écrites : paiement à prouver ; mois lu dans le nom du fichier ; ménage, fournitures, travaux, achats à sortir ; période non lue ; avoir après la clôture non vérifié. Les 12 textes sont complets, en deux mises en page.",
+ "preuve_de_fin": "Tests écrits avant le code et en échec avant lui. En ligne, sur les vraies données : 11 factures lues ; 9 entièrement « reliee » ; 2 (août et octobre) partagées : le service « reliee », l'achat d'entretien « a-prouver ». Décembre inchangé (401). Totaux du 622 et du 467, nombre d'écritures, solde attendu, factures listées, comparaison au FEC et liasse inchangés.",
+ "cas_reels": [
+  {
+   "cas": "Facture ancienne mise en page (commission, ménage, buanderie, consommables), sans mois imprimé, émise dans les jours autour de la fin du mois nommé, payée par un débit unique au centime",
+   "attendu": "toute la charge reliée, sans raison ; le 467 de cette facture relié",
+   "piege": false
+  },
+  {
+   "cas": "Facture nouvelle mise en page, mois imprimé égal au mois du fichier, titre « Achat entretien » sans aucune ligne dessous",
+   "attendu": "toute la charge reliée",
+   "piege": false
+  },
+  {
+   "cas": "Facture avec une ligne d'achat (« Diffuseur », « Casseroles et poêles »), y compris après un saut de page",
+   "attendu": "deux lignes au 622 : services reliés ; achat « à prouver » (achat ou ligne non reconnue : compte et nature à juger) ; total inchangé ; 467 relié pour le tout, car le paiement couvre toute la facture",
+   "piege": true
+  },
+  {
+   "cas": "Libellé coupé sur deux lignes (« gestion de la buanderie et approvisionnement » puis « ménage »), colonnes et ordre des lignes différents",
+   "attendu": "ligne reconnue, montant lu une seule fois",
+   "piege": false
+  },
+  {
+   "cas": "Suite de libellé inconnue sous une ligne reconnue (« Livraison de consommables » puis « et lampe »)",
+   "attendu": "cette ligne « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Libellé qui contient un mot connu sans être un service de la liste (« Achat machine à laver ménage », « Prestations de conciergerie travaux »)",
+   "attendu": "ligne « à prouver » : liste fermée comparée en entier",
+   "piege": true
+  },
+  {
+   "cas": "Récapitulatif, sous-total, « Frais de consommables », « Commission de conciergerie », total encaissé imprimés hors des tableaux",
+   "attendu": "jamais comptés comme des lignes",
+   "piege": true
+  },
+  {
+   "cas": "Somme des lignes différente du total imprimé, ou total imprimé différent du total rangé en faits, ou plusieurs totaux différents",
+   "attendu": "facture entière « à prouver », avec la raison",
+   "piege": true
+  },
+  {
+   "cas": "Total TTC d'une ligne qui ne suit pas de son montant hors taxes et de son taux, à deux centimes près",
+   "attendu": "facture entière « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Ligne négative, remise, avoir, montant non lu, taux inconnu dans un tableau",
+   "attendu": "facture entière « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Texte absent, incomplet, tronqué ou lu par OCR",
+   "attendu": "facture entière « à prouver », raisons d'aujourd'hui gardées mot pour mot",
+   "piege": true
+  },
+  {
+   "cas": "Mois imprimé différent du mois du fichier, deux mois imprimés différents, année imprimée d'un autre exercice",
+   "attendu": "facture entière « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Pas de mois imprimé et facture émise hors de la fenêtre autour de la fin du mois nommé (bornes en configuration : quelques jours avant la fin du mois, quelques jours après) ; facture datée du début de janvier pour décembre d'avant",
+   "attendu": "facture entière « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Paiement absent, double, hors délai, d'un autre montant, ou un paiement possible pour deux factures du même montant",
+   "attendu": "facture entière « à prouver », raison d'aujourd'hui gardée",
+   "piege": true
+  },
+  {
+   "cas": "Somme reçue de la conciergerie dans l'exercice (avoir, remboursement, loyers reversés)",
+   "attendu": "aucune facture prouvée",
+   "piege": true
+  },
+  {
+   "cas": "Avoir ou remboursement après la clôture : la banque suivante n'est pas lue",
+   "attendu": "limite écrite, pas vu ; la facture payée reste reliée, comme les autres morceaux",
+   "piege": true
+  },
+  {
+   "cas": "Pièce notée du document avec une réserve de fond : part privée du bien, biens à quote-part non fournis, période à répartir, date différente de la facture",
+   "attendu": "réserve gardée : « à prouver ». Tombent seulement : à sortir, période non lue, mois lu dans le nom, paiement à prouver, devise non lue (euro imprimé sur chaque montant), avoir après la clôture (devenu limite écrite)",
+   "piege": true
+  },
+  {
+   "cas": "Aucune pièce notée pour le document (contenu non lu par une personne), texte complet lu par ce code",
+   "attendu": "détail lu : même règle que les autres ; seules la réserve « contenu non lu » et ses suites tombent, pas celles de la quote-part",
+   "piege": true
+  },
+  {
+   "cas": "Facture de décembre déjà au 401, facture hors exercice, en double, au bien différent, pièce reliée ailleurs",
+   "attendu": "listée et non écrite, exactement comme aujourd'hui",
+   "piege": false
+  },
+  {
+   "cas": "Paiement de janvier sans facture de l'exercice (facture de décembre d'avant)",
+   "attendu": "reste au 467 avec sa cause, comme aujourd'hui",
+   "piege": false
+  },
+  {
+   "cas": "À-nouveaux avec une dette ouverte",
+   "attendu": "raison de famille gardée ; une facture d'un mois de l'exercice, émise et payée dans l'exercice, peut être reliée : sa charge n'est pas dans l'ouverture",
+   "piege": true
+  },
+  {
+   "cas": "Autres familles (gérants, plateformes) ; même entrée, textes ou banque dans un autre ordre",
+   "attendu": "résultat inchangé",
+   "piege": false
+  },
+  {
+   "cas": "Crédit du même montant que le paiement d'une facture, après lui et dans les jours de la configuration, sans nom de la conciergerie (« rejet », « retour virement »)",
+   "attendu": "facture entière « à prouver », avec la raison",
+   "piege": true
+  },
+  {
+   "cas": "Règle lmnp-facture-conciergerie-mensuelle : ménage, buanderie, consommables facturés par la conciergerie",
+   "attendu": "règle complétée dans ce lot et relue : service de la liste fermée, lu au détail et payé = relié au 622 (choix de présentation, même case de la liasse que 606 et 615) ; achat ou ligne inconnue = « à prouver » ; sans cette règle relue, rien n'est relié",
+   "piege": true
+  },
+  {
+   "cas": "Ligne « Référence: … » sous un service reconnu",
+   "attendu": "jamais une suite de libellé ni un montant ; sans autre mois ni autre bien, service relié",
+   "piege": true
+  },
+  {
+   "cas": "Référence, titre ou libellé qui nomme un autre mois ou une autre année (régularisation), un autre bien ou un autre client",
+   "attendu": "facture entière « à prouver », avec la raison",
+   "piege": true
+  },
+  {
+   "cas": "Aucun bien imprimé, aucune pièce notée",
+   "attendu": "bien de la configuration gardé : limite écrite",
+   "piege": true
+  },
+  {
+   "cas": "Taux « Aucune »",
+   "attendu": "total toutes taxes de la ligne égal à son montant hors taxes, sinon facture « à prouver » ; récapitulatif : hors taxes plus taxe égale total",
+   "piege": false
+  },
+  {
+   "cas": "Même service imprimé deux fois",
+   "attendu": "deux lignes comptées : somme égale au total = reliées ; sinon « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Débit au nom de la conciergerie classé ailleurs ou non classé, d'un autre montant",
+   "attendu": "jamais ignoré : raison de famille gardée",
+   "piege": true
+  },
+  {
+   "cas": "Dette d'ouverture de la conciergerie du même montant qu'une facture",
+   "attendu": "paiement ambigu : « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Paiements en banque et solde du 467",
+   "attendu": "les paiements gardent leur statut ; le solde du 467 n'est pas dit prouvé",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Texte illisible ou d'une autre forme : facture à prouver avec sa raison, jamais une exception, montants inchangés.",
+  "service_sature": "Lecture d'un texte ratée : elle lève, rien n'est écrit, l'ancien journal reste (« lecture-ratee »).",
+  "donnee_absente": "Texte absent de la base : raisons d'aujourd'hui, à prouver ; jamais zéro ni « prouvé »."
+ },
+ "avis_avant_code": {
+  "relecteur": "Agent relecteur indépendant af5af812b4384cfbe (24/12/2026, lecture seule, n'a pas écrit la fiche ni le code)",
+  "verdict": "pro",
+  "avis": "Verdict rendu : « non » pour trois points graves (paiement rendu sans le nom de la conciergerie ; règle écrite contredite ; ligne « Référence », autre mois ou autre bien imprimés), puis, mot pour mot : « Les ajouts 1 à 3 repris avec cet attendu : pro. » Les trois sont ajoutés avec cet attendu, ainsi que ses remarques faibles. Avoir après la clôture : jugé acceptable comme limite écrite, « à la clôture, la charge est engagée, facturée et payée »."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots A26j-1 à A26j-4 relus « pro » ; jeu de la conciergerie, 12 textes complets et banque en base."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "journal-conciergerie.js est aussi dans le lot A77n (codes de journal) d'un autre fil : convenu par écrit, ce lot-ci ne le modifie qu'après l'envoi de A77n, fusionné avant le code."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lecture seule par clé exacte : jeu des factures, 12 textes gardés et journal en base lus pour l'essai ci-dessus."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dire prouvé un achat à immobiliser, un avoir ou une charge d'un autre exercice : liste fermée de services, total refait ligne à ligne, mois imprimé ou date, paiement unique. Montants inchangés."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le journal est entièrement recalculé au passage suivant, aucune donnée perdue."
+  }
+ }
+}

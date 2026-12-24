@@ -65,12 +65,12 @@ test('A22c-5 : 2033-C : achats, dotations, sorties, début, fin et totaux : chac
 });
 
 test('A22c-6 : case à 0 : jamais une raison inventée ; FEC incomplet = « 0 non établi »', () => {
-  assert.match(txt(cas('2033-A', '042')), /0 lu au FEC du cabinet seulement|0 au FEC du cabinet, mais/);
+  assert.match(txt(cas('2033-A', '042')), /^0 au FEC du cabinet ; rangée pas lue en entier/);
   const fec = { 401000: { debit: 5, credit: 5, ouverture: { debit: 0, credit: 5 } } }; // inventé
   assert.match(causesBilan({ montant: 0, comptes: [], touches: ['401000'], fec, complet: true, natures: N0 })[0].cause, /^0 calculé.*401000/);
   assert.match(causesBilan({ montant: 0, comptes: [], touches: [], fec, complet: false, natures: N0 })[0].cause, /^0 non établi/);
   assert.match(causesImmo({ montant: 0, colonne: 0, amort: false, touches: [], complet: false, natures: N0 })[0].cause, /^0 non établi/);
-  assert.match(causesBilan({ montant: 0, comptes: [], touches: [], fec, complet: true, natures: N0 })[0].cause, /rangée de la liasse déposée/);
+  assert.match(causesBilan({ montant: 0, comptes: [], touches: [], fec, complet: true, natures: N0 })[0].cause, /^0 au FEC du cabinet ; rangée pas lue en entier sur la liasse du cabinet$/);
   const vide = lancer([]).f; assert.ok(vide.cases.every((/** @type {any} */ x) => x.statut === 'prouvee' || x.causes.length));
 });
 
