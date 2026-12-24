@@ -154,3 +154,14 @@ test('A23c : motif strict de la carte à débit différé lu une seule fois (rel
   assert.deepEqual(j.ecarts, ['ligne 1 : carte à débit différé sans détail lu']);
   assert.match(readFileSync(new URL('../compta/preuves/acquisitions-fenetre.js', import.meta.url), 'utf8'), /MOTIF_CARTE_DIFFEREE/);
 });
+
+test('A23c fusion A23d : fait de gérant daté par son seul mois = premier et dernier jour du mois ; mois illisible = fenêtre illisible', () => {
+  const o = { dateOk: (/** @type {string} */ d) => /^\d{4}-\d{2}-\d{2}$/.test(d) };
+  const base = { an: 2025, cfg: { fenetre_jours: 60 }, lignes: [], BANQUES: new Set(), pieceDe: new Map(), ligneDe: new Map(), o };
+  const a = (/** @type {string} */ _m) => ({ date: '2025-03-05', piece: null, paiement: { lignes: [], gerant: 'g', faits: ['k'] } });
+  const g = (/** @type {any} */ periode) => [{ fait: 'k', date: null, periode, source: 'g' }];
+  assert.deepEqual(fenetreAchat(a('m'), { ...base, lignesGerant: g('2025-03') }), { debut: '2024-12-31', fin: '2025-05-30', raison: null });
+  assert.equal(fenetreAchat(a('m'), { ...base, lignesGerant: g('2025-02') }).debut, '2024-12-03', 'premier jour du mois');
+  assert.match(String(fenetreAchat(a('m'), { ...base, lignesGerant: g('2025-11') }).raison), /finit après le 31\/12/, 'dernier jour de novembre + 60 j');
+  for (const p of [null, '2025-13', '2025-3', 'mars']) assert.match(String(fenetreAchat(a('m'), { ...base, lignesGerant: g(p) }).raison), /illisible/, String(p));
+});

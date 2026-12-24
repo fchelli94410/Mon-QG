@@ -91,15 +91,12 @@ import { lesBiens as lesBiensLus, lecteurBienFec } from './acquisitions-biens.js
 import { dureeUsuelle } from './durees-usuelles.js';
 import { sommeSure, paiementAchat, totauxPaiements, ecartsPaiement } from './acquisitions-paiement.js';
 import { fenetreAchat } from './acquisitions-fenetre.js';
-
 export { figer };
-
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').acquisitions;
-//  - lot A23c (acquisitions-20) : complétude exigée au 31/12, fenêtre de chaque achat (acquisitions-fenetre.js).
 //  - lot A23b (acquisitions-19) : paiement de chaque achat dit à part (verdict_paiement, acquisitions-paiement.js) ; aucun achat ne devient prouvé.
-//  - lot A23d (acquisitions-20) : facture du même jour reconnue sur un mot distinctif, bien du dossier de rangement, montant OCR confirmé par le paiement, ligne de gérant datée par son mois. Lot A23e (acquisitions-21) : plan.duree_usuelle, indicative (durees-usuelles.js).
-export const VERSION_ACQUISITIONS = 'acquisitions-22';
+//  - lot A23d (acquisitions-20) : facture du même jour reconnue sur un mot distinctif, bien du dossier de rangement, montant OCR confirmé par le paiement, ligne de gérant datée par son mois. Lot A23e (acquisitions-21) : plan.duree_usuelle, indicative (durees-usuelles.js). Lot A23c (acquisitions-23) : complétude exigée au 31/12, fenêtre de chaque achat (acquisitions-fenetre.js).
+export const VERSION_ACQUISITIONS = 'acquisitions-23';
 export { ouverturePrise };
 /** texte net de joindre.js, « œ »/« æ » lus « oe »/« ae » avant la découpe des mots (lot A-5a-2a2c, FAIBLE ; joindre.js inchangé) @param {any} x */
 const net = (x) => netJoindre(typeof x === 'string' ? x.replace(/[œŒ]/g, 'oe').replace(/[æÆ]/g, 'ae') : x);
@@ -124,7 +121,6 @@ const motsDans = (t, x, debut) => { const ws = net(t).split(' '), ms = net(x).sp
 const colle = (t) => net(t).replace(/ /g, '');
 /** date AAAA-MM-JJ lue en JJ/MM (texte de complétude) @param {string} d */
 const jjmm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-
 /** mots vides : MOTS_VIDES de joindre.js complétés par acquisitions.mots_vides_en_plus (articles, possessifs, points cardinaux… ; lot A-5a-2a2b) */
 const VIDES = new Set([...MOTS_VIDES, ...(CFG.mots_vides_en_plus || [])]);
 /** types de bien (studio, maison, lot…) : jamais distinctifs, complètent MOTS_METIER localement (correction de la 1re relecture du lot A-5a-2a2b) */
@@ -136,7 +132,6 @@ const distinctif = (m) => m.length >= 4 && /[a-z]/.test(m) && !MOTS_METIER.has(m
 const montantLu = (x) => (Number.isSafeInteger(x) ? x : typeof x === 'string' && /^-?\d+$/.test(x) && Number.isSafeInteger(Number(x)) ? Number(x) : null);
 /** biens (lot A-5a-6 : définition dans acquisitions-biens.js, abréviations St/Ste de acquisitions.abreviations_noms) @param {any[]} biens */
 export const lesBiens = (biens) => lesBiensLus(biens, { net, distinctif, abreviations: CFG.abreviations_noms });
-
 /** ligne qui ressemble à un à-nouveau (acquisitions.ressemble_a_nouveau : indice, jamais une décision) @param {any} l @param {number} an @param {any} cfg */
 const ressembleANouveau = (l, an, cfg) => ressembleParTexte(l, cfg) || ((cfg.ressemble_a_nouveau || {}).premier_jour === true && l.date === `${an}-01-01`);
 /** code de journal ou libellé qui ressemble à un à-nouveau (sans la date : indice porté sur la ligne, lot A-5a-2a1b) @param {any} l @param {any} cfg */

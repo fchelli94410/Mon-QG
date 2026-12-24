@@ -1,7 +1,8 @@
 // Lot A23c (action 23, fiche docs/lancements/LOT-A23c.json) : fenêtre d'un achat, seule fonction, appelée par acquisitions.js
 // (raisons de l'achat) et lue par acquisitions-paiement.js (verdict de paiement) par son résultat a.fenetre.
 //  - E = plus tardive des dates d'écriture, de facture et de paiement (lignes de banque, faits du gérant) + fenetre_jours ; début =
-//    plus ancienne de ces dates − fenetre_jours. Une date illisible, ou un fait de gérant introuvable, = fenêtre illisible (raison gardée).
+//    plus ancienne de ces dates − fenetre_jours. Une date illisible, ou un fait de gérant introuvable, = fenêtre illisible (raison gardée) ;
+//    un fait de gérant daté par son seul mois (lot A23d) compte pour le premier et le dernier jour de ce mois.
 //  - E après le 31/12 de l'exercice : fenêtre non couverte (aucune ligne de l'exercice suivant n'est lue).
 //  - ligne de carte à débit différé sans détail (motif strict de releves.js, sans date d'achat), datée du début de la fenêtre au 31/12
 //    ou non datée : bloquante (un remboursement peut s'y cacher).
@@ -31,7 +32,13 @@ export function fenetreAchat(a, c) {
     if (p.gerant) {
       const fs = Array.isArray(p.faits) ? p.faits : [];
       if (!fs.length) dates.push(null);
-      for (const k of fs) { const gs = (c.lignesGerant || []).filter((/** @type {any} */ g) => g && g.fait === k); dates.push(gs.length === 1 ? gs[0].date : null); }
+      for (const k of fs) {
+        const gs = (c.lignesGerant || []).filter((/** @type {any} */ g) => g && g.fait === k), g = gs.length === 1 ? gs[0] : null;
+        // fusion avec le lot A23d : fait de gérant sans jour, daté par son mois (periode AAAA-MM) : premier ET dernier jour du mois (prudence)
+        const m = g && g.date == null ? /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(g.periode ?? '')) : null;
+        if (m) dates.push(`${m[1]}-${m[2]}-01`, new Date(Date.UTC(+m[1], +m[2], 0)).toISOString().slice(0, 10));
+        else dates.push(g ? g.date : null);
+      }
     }
   }
   if (!dates.every((d) => typeof d === 'string' && o.dateOk(d))) return non('date de l\'écriture, de la facture ou du paiement illisible : fenêtre de l\'achat illisible');
