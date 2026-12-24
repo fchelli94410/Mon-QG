@@ -1,0 +1,178 @@
+{
+ "lot": "A58r",
+ "objet": "Un appel de copropriété douteux ne prouve plus qu'un immeuble est gardé",
+ "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+ "relecteur": "agents indépendants a11090ed3b96bf32d et a789169dbec23450b",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "1ec6fdf0516389f25acf1ca9f5ccb7ad675f554b",
+ "relu": "a1392a1e78e7664d268f974dd68aa2db32ca4cb8",
+ "rapport": "docs/lots/LOT-A58r-relecture.md",
+ "rapport_sha256": "f2f85f5a773e2782d565db44dc417c59b09d4a79c4cdd5e75910e801ba6ca42e",
+ "regles_comptables": "aucune : contrôle de pièces plus strict, information seule ; ni écriture, ni case, ni choix comptable changé",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 58, restes du lot A58d, avant de déclarer les papiers d'un nouvel exercice : un appel de copropriété au nom d'une société, d'une succession ou d'un couple écrit sur la ligne voisine, un arrêté, un solde ou une répartition de compte, un lot cité autrement, ne passent plus pour une preuve que l'immeuble n'est pas vendu",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-1 : société, succession, couple ou autre personne à côté du nom : nom-different » ; tests/compta-lotA58r.test.js, test « A58r-3 : compte arrêté, répartition ou vente : pas un appel ; le relevé, la clé de répartition et l'en-tête du syndic ne gênent pas » ; tests/compta-lotA58r.test.js, test « A58r-4 : un lot cité n'est jamais perdu en silence, une ligne avec montant n'ajoute jamais de lot » ; tests/compta-lotA58r.test.js, test « A58r-5 : tableau « Lot | Nature de l'appel » : chaque numéro doit être lu ailleurs »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Les quatre immeubles avec syndic de 2025 (textes relus en base le 24/12)",
+    "fait": true,
+    "preuve": "rejoué hors dépôt sur les extraits réels des huit appels et cinq avis : quatre « non-cede », cinquième « sans-copropriete » ; lignes réelles relues en base, aucune refusée : toujours « non-cede »"
+   },
+   {
+    "cas": "Bien sans syndic et meubles de 2025",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-7 : bien sans syndic et meubles : mêmes raisons ; version suivie » réussi : mêmes raisons qu'avant"
+   },
+   {
+    "cas": "Gestionnaire « M. X » ou « MME Y » imprimé sous le nom du copropriétaire",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-2 : ce qui entoure le nom sur un vrai papier ne gêne pas » réussi : ne gêne pas : ligne du gestionnaire"
+   },
+   {
+    "cas": "« SCI » seule, « Succession » ou « Indivision » sur la ligne au-dessus du nom",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-1 : société, succession, couple ou autre personne à côté du nom : nom-different » réussi : nom-different"
+   },
+   {
+    "cas": "« Mme X » ou « et Mme X » sur la ligne en dessous du nom",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-1 : société, succession, couple ou autre personne à côté du nom : nom-different » réussi : nom-different"
+   },
+   {
+    "cas": "« SCI » ou « Mme X » séparée du nom par deux espaces ou plus sur la même ligne",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-1 : société, succession, couple ou autre personne à côté du nom : nom-different » réussi : nom-different"
+   },
+   {
+    "cas": "Adresse, date, référence ou titre à côté du nom, comme sur les papiers réels",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-2 : ce qui entoure le nom sur un vrai papier ne gêne pas » réussi : ne gêne pas"
+   },
+   {
+    "cas": "Autre personne « M. X » sur la ligne voisine",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-1 : société, succession, couple ou autre personne à côté du nom : nom-different » réussi : nom-different"
+   },
+   {
+    "cas": "« Solde du compte » ou « Arrêté de compte » en titre d'un papier qui dit aussi « appel de fonds »",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-3 : compte arrêté, répartition ou vente : pas un appel ; le relevé, la clé de répartition et l'en-tête du syndic ne gênent pas » réussi : copropriete-non-reconnue"
+   },
+   {
+    "cas": "« Relevé de votre compte arrêté au … » et « Solde du compte » dans le relevé des paiements, après l'appel",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-3 : compte arrêté, répartition ou vente : pas un appel ; le relevé, la clé de répartition et l'en-tête du syndic ne gênent pas » réussi : ne gêne pas"
+   },
+   {
+    "cas": "« Répartition des charges »",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-3 : compte arrêté, répartition ou vente : pas un appel ; le relevé, la clé de répartition et l'en-tête du syndic ne gênent pas » réussi : copropriete-non-reconnue"
+   },
+   {
+    "cas": "« Clé de répartition » et « Montant à répartir » dans le détail d'un appel",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-3 : compte arrêté, répartition ou vente : pas un appel ; le relevé, la clé de répartition et l'en-tête du syndic ne gênent pas » réussi : ne gêne pas"
+   },
+   {
+    "cas": "« Suite à votre vente », « la vente du lot »",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-3 : compte arrêté, répartition ou vente : pas un appel ; le relevé, la clé de répartition et l'en-tête du syndic ne gênent pas » réussi : copropriete-non-reconnue"
+   },
+   {
+    "cas": "« Achat - Vente » dans l'en-tête du syndic",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-3 : compte arrêté, répartition ou vente : pas un appel ; le relevé, la clé de répartition et l'en-tête du syndic ne gênent pas » réussi : ne gêne pas"
+   },
+   {
+    "cas": "« Lots n° 31 et n° 8 », tous deux lus ailleurs ou non",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-4 : un lot cité n'est jamais perdu en silence, une ligne avec montant n'ajoute jamais de lot » réussi : jamais un numéro perdu en silence : lots-non-lus si la suite n'est pas lue"
+   },
+   {
+    "cas": "« Lot n° 48 » sur une ligne avec un montant, lot jamais lu",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-4 : un lot cité n'est jamais perdu en silence, une ligne avec montant n'ajoute jamais de lot » réussi : lots-non-lus"
+   },
+   {
+    "cas": "« Lot n° 48 » collé à un montant de milliers",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-4 : un lot cité n'est jamais perdu en silence, une ligne avec montant n'ajoute jamais de lot » réussi : lots-non-lus, le montant ne cache pas le lot"
+   },
+   {
+    "cas": "« Total du lot [montant] » : montant sans numéro",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-4 : un lot cité n'est jamais perdu en silence, une ligne avec montant n'ajoute jamais de lot » réussi : ne crée pas de lot"
+   },
+   {
+    "cas": "« Total de charges - Parking (Lot 31) : [montant] »",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-4 : un lot cité n'est jamais perdu en silence, une ligne avec montant n'ajoute jamais de lot » réussi : lot déjà lu, ne gêne pas"
+   },
+   {
+    "cas": "Virement ou prélèvement avec montant qui cite un ancien lot, avant le relevé",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-4 : un lot cité n'est jamais perdu en silence, une ligne avec montant n'ajoute jamais de lot » réussi : ne compte pas ; une provision datée qui cite un lot compte"
+   },
+   {
+    "cas": "Tableau « Lot | Nature de l'appel » dont tous les numéros sont dans « Lots : »",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-5 : tableau « Lot | Nature de l'appel » : chaque numéro doit être lu ailleurs » réussi : ne gêne pas"
+   },
+   {
+    "cas": "Tableau « Lot | Nature de l'appel » avec un lot absent de « Lots : », ou sans ligne lue",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-5 : tableau « Lot | Nature de l'appel » : chaque numéro doit être lu ailleurs » réussi : lots-non-lus"
+   },
+   {
+    "cas": "Avis de taxe foncière : adresse avec une minuscule, bases avec un tiret",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-6 : avis : adresse avec une minuscule et bases avec un tiret : avis non reconnu ; en-tête réel accepté » réussi : avis non reconnu, jamais une adresse perdue"
+   },
+   {
+    "cas": "Avis réel : code postal et ville suivis d'un numéro, bases avec tiret sous les adresses en capitales",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-6 : avis : adresse avec une minuscule et bases avec un tiret : avis non reconnu ; en-tête réel accepté » réussi : ne gêne pas"
+   },
+   {
+    "cas": "Politesse « Madame, Monsieur, », « ou par virement », « Où payer », en-tête « SARL X Immobilier » du syndic à côté du nom",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-2 : ce qui entoure le nom sur un vrai papier ne gêne pas » réussi : ne gêne pas"
+   },
+   {
+    "cas": "« Mme Y » nue à côté d'un libellé « Gestionnaire » déjà suivi de son nom",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-1 : société, succession, couple ou autre personne à côté du nom : nom-different » réussi : nom-different : seul le gestionnaire est écarté"
+   },
+   {
+    "cas": "Lot vendu cité sur une ligne avec montant de l'appel N+1",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-4 : un lot cité n'est jamais perdu en silence, une ligne avec montant n'ajoute jamais de lot » réussi : jamais ajouté aux lots gardés"
+   },
+   {
+    "cas": "Ligne douteuse « 0048 Garage » ou « A48 » dans le tableau « Lot | Nature » ; adresse juste après",
+    "fait": true,
+    "preuve": "tests/compta-lotA58r.test.js, test « A58r-5 : tableau « Lot | Nature de l'appel » : chaque numéro doit être lu ailleurs » réussi : lots-non-lus ; l'adresse ne gêne pas"
+   },
+   {
+    "cas": "Autre exercice, autre propriétaire, autre syndic",
+    "fait": true,
+    "preuve": "année, propriétaire, syndic et lots inventés dans tous les essais ; tests/compta-lotA58d.test.js (aucune donnée propre dans le code) réussi : même règle ; aucun nom ni lot réel dans le code ou les essais"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA58r.test.js, test « A58r-5 : tableau « Lot | Nature de l'appel » : chaque numéro doit être lu ailleurs »",
+   "service_sature": "Fonction pure, aucune lecture ajoutée ; tests/compta-lotA58d.test.js, test A58d-9 (textes non lus : « immeubles non jugés »)",
+   "donnee_absente": "tests/compta-lotA58r.test.js, test « A58r-7 : bien sans syndic et meubles : mêmes raisons ; version suivie » ; tests/compta-lotA58d.test.js, test A58d-4"
+  },
+  "tests": "suite entière en quatre parts : environ 10 000 essais réussis, 0 échec ; types, style et syntaxe : 0 erreur",
+  "retour_arriere": "git revert du lot ; le résultat est recalculé à chaque passage",
+  "controle_en_ligne": "Après un recalcul de 2025, lecture seule : version immeubles-2, quatre immeubles « non-cede », le cinquième « sans-copropriete », meubles à prouver, comme avant"
+ }
+}
