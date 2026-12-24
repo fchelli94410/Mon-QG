@@ -1,0 +1,166 @@
+{
+ "lot": "A26j-5",
+ "code": "24636b6397bb7ceca74c38e14bbbd59a72b63e04",
+ "cas": [
+  {
+   "cas": "Facture ancienne mise en page (commission, ménage, buanderie, consommables), sans mois imprimé, émise dans les jours autour de la fin du mois nommé, payée par un débit unique au centime",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies factures : janvier à juillet, 7 factures entièrement reliées, sans raison."
+  },
+  {
+   "cas": "Facture nouvelle mise en page, mois imprimé égal au mois du fichier, titre « Achat entretien » sans aucune ligne dessous",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies factures : septembre et novembre entièrement reliées."
+  },
+  {
+   "cas": "Facture avec une ligne d'achat (« Diffuseur », « Casseroles et poêles »), y compris après un saut de page",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies factures : août et octobre partagées, services reliés, achat à prouver pour son montant, 467 relié pour le tout."
+  },
+  {
+   "cas": "Libellé coupé sur deux lignes (« gestion de la buanderie et approvisionnement » puis « ménage »), colonnes et ordre des lignes différents",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies factures (trois formes du libellé de la buanderie lues)."
+  },
+  {
+   "cas": "Suite de libellé inconnue sous une ligne reconnue (« Livraison de consommables » puis « et lampe »)",
+   "conforme": true,
+   "resultat": "Conforme en test : la ligne suivie d'un texte inconnu reste à prouver. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Libellé qui contient un mot connu sans être un service de la liste (« Achat machine à laver ménage », « Prestations de conciergerie travaux »)",
+   "conforme": true,
+   "resultat": "Conforme en test : trois libellés voisins, ligne seule à prouver. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Récapitulatif, sous-total, « Frais de consommables », « Commission de conciergerie », total encaissé imprimés hors des tableaux",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies factures : jamais comptés ; la somme des lignes refait le total des 11 factures."
+  },
+  {
+   "cas": "Somme des lignes différente du total imprimé, ou total imprimé différent du total rangé en faits, ou plusieurs totaux différents",
+   "conforme": true,
+   "resultat": "Conforme en test : facture entière à prouver, raison dite. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Total TTC d'une ligne qui ne suit pas de son montant hors taxes et de son taux, à deux centimes près",
+   "conforme": true,
+   "resultat": "Conforme en test : deux centimes admis, au-delà facture entière à prouver. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Ligne négative, remise, avoir, montant non lu, taux inconnu dans un tableau",
+   "conforme": true,
+   "resultat": "Conforme en test : facture entière à prouver. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Texte absent, incomplet, tronqué ou lu par OCR",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies données sans textes : raisons d'avant mot pour mot, 11 factures à prouver."
+  },
+  {
+   "cas": "Mois imprimé différent du mois du fichier, deux mois imprimés différents, année imprimée d'un autre exercice",
+   "conforme": true,
+   "resultat": "Conforme en test : autre mois, autre année, mois inconnu, deux titres. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Pas de mois imprimé et facture émise hors de la fenêtre autour de la fin du mois nommé (bornes en configuration : quelques jours avant la fin du mois, quelques jours après) ; facture datée du début de janvier pour décembre d'avant",
+   "conforme": true,
+   "resultat": "Conforme en test (bornes 3 jours avant, 10 jours après) et sur les vraies dates d'émission de janvier à juillet."
+  },
+  {
+   "cas": "Paiement absent, double, hors délai, d'un autre montant, ou un paiement possible pour deux factures du même montant",
+   "conforme": true,
+   "resultat": "Conforme en test ; vraies données : 11 factures, 11 paiements uniques."
+  },
+  {
+   "cas": "Somme reçue de la conciergerie dans l'exercice (avoir, remboursement, loyers reversés)",
+   "conforme": true,
+   "resultat": "Conforme en test : aucune facture reliée. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Avoir ou remboursement après la clôture : la banque suivante n'est pas lue",
+   "conforme": true,
+   "resultat": "Limite écrite dans la règle, le code et le plan ; la facture payée reste reliée. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Pièce notée du document avec une réserve de fond : part privée du bien, biens à quote-part non fournis, période à répartir, date différente de la facture",
+   "conforme": true,
+   "resultat": "Conforme en test : part privée, quote-part non fournie, date différente et période à répartir gardent la facture à prouver. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Aucune pièce notée pour le document (contenu non lu par une personne), texte complet lu par ce code",
+   "conforme": true,
+   "resultat": "Conforme en test : même règle, quote-part gardée. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Facture de décembre déjà au 401, facture hors exercice, en double, au bien différent, pièce reliée ailleurs",
+   "conforme": true,
+   "resultat": "Conforme en test (compta-lotA77L) et sur les vraies données : décembre au 401, listée et non écrite."
+  },
+  {
+   "cas": "Paiement de janvier sans facture de l'exercice (facture de décembre d'avant)",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies données : reste au 467, attendu de famille inchangé."
+  },
+  {
+   "cas": "À-nouveaux avec une dette ouverte",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies données : raison de famille gardée, factures reliées."
+  },
+  {
+   "cas": "Autres familles (gérants, plateformes) ; même entrée, textes ou banque dans un autre ordre",
+   "conforme": true,
+   "resultat": "Conforme en test : ordre inversé, même résultat ; essais des gérants et des plateformes inchangés. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Crédit du même montant que le paiement d'une facture, après lui et dans les jours de la configuration, sans nom de la conciergerie (« rejet », « retour virement »)",
+   "conforme": true,
+   "resultat": "Conforme en test : crédit sans nom, jour même et dernier jour du délai ; hors délai ou autre montant sans effet. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Règle lmnp-facture-conciergerie-mensuelle : ménage, buanderie, consommables facturés par la conciergerie",
+   "conforme": true,
+   "resultat": "Règle complétée et relue (docs/lots/LOT-A26j-5-regle.md) : premier avis « non » (ménage et débours cru sans condition), second « pro ». Plus sévère que la fiche : ménage et débours cru seulement en plusieurs unités au même prix, autant que la buanderie du mois. Vraies factures : les 12 remplissent la condition."
+  },
+  {
+   "cas": "Ligne « Référence: … » sous un service reconnu",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies factures d'août à novembre."
+  },
+  {
+   "cas": "Référence, titre ou libellé qui nomme un autre mois ou une autre année (régularisation), un autre bien ou un autre client",
+   "conforme": true,
+   "resultat": "Conforme en test : autre mois, autre année, autre bien, autre titre. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Aucun bien imprimé, aucune pièce notée",
+   "conforme": true,
+   "resultat": "Limite écrite dans le code ; bien de la configuration gardé. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Taux « Aucune »",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies factures : hors taxes égal au total de la ligne ; récapitulatif juste."
+  },
+  {
+   "cas": "Même service imprimé deux fois",
+   "conforme": true,
+   "resultat": "Conforme en test : deux lignes comptées ; total d'une seule = à prouver. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Débit au nom de la conciergerie classé ailleurs ou non classé, d'un autre montant",
+   "conforme": true,
+   "resultat": "Conforme en test : raison de famille « hors de son compte » gardée. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Dette d'ouverture de la conciergerie du même montant qu'une facture",
+   "conforme": true,
+   "resultat": "Conforme en test : paiement ambigu, à prouver ; autre montant sans effet. (tests/compta-lotA26j5.test.js)"
+  },
+  {
+   "cas": "Paiements en banque et solde du 467",
+   "conforme": true,
+   "resultat": "Conforme en test : paiements inchangés ; paiement sans facture au 467, solde jamais dit prouvé. (tests/compta-lotA26j5.test.js)"
+  }
+ ]
+}
