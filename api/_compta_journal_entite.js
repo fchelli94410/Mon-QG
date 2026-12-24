@@ -136,12 +136,11 @@ async function gelEntite(faits, E, an, maintenant, jeu, cfg, apres = false) {
   const g = await etatGel(faits, E, an);
   if (g.etat === 'absente') return null;
   if (g.etat === 'erreur') return { reponse: { ok: false, fige: true, erreur: g.erreur } };
-  if (!jeu || apres) {
-    if (apres && g.fiche.cle === jeu[0]) return null;
-    if (await remettreValide(faits, E, an, g, maintenant)) return { reponse: { ok: false, fige: true, erreur: 'journal validé remis en place' } };
-    return null;
-  }
-  if (await remettreValide(faits, E, an, g, maintenant)) return { reponse: { ok: false, fige: true, erreur: 'journal validé remis en place' } };
+  if (apres && jeu && g.fiche.cle === jeu[0]) return null;
+  const remis = await remettreValide(faits, E, an, g, maintenant);
+  if (remis === 'futur') return { reponse: { ok: false, fige: true, erreur: 'dernière fin du journal dans le futur' } };
+  if (remis === 'ecrit') return { reponse: { ok: false, fige: true, erreur: 'journal validé remis en place' } };
+  if (!jeu || apres) return null;
   const r = jugerReecriture(an, g, jeu[0], jeu[1]);
   if (!r.refuse) return { reponse: { ...reponseJournal(r.identique ? g.valide : jeu[1], cfg), deja: true, fige: true, ecrites: 0 } };
   return { reponse: { ...reponseJournal(g.valide, cfg), controlesOk: false, deja: false, fige: true, refuse: true, reecriture: r.nombres, ecrites: 0 } };

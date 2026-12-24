@@ -54,15 +54,16 @@ export async function etatGel(faits, E, an) {
 /**
  * Remet le jeu validé actif s'il ne l'est plus (ajout seul : une fin datée de la plus tardive de maintenant et de la dernière fin + 1 ms).
  * Rien n'est jamais effacé. @param {any} faits @param {string} E @param {number} an @param {any} gel état « ok » d'etatGel @param {Date} maintenant
- * @returns {Promise<boolean>} vrai si une fin a été écrite
+ * @returns {Promise<'deja' | 'ecrit' | 'futur'>} « futur » : dernière fin à plus de 5 min dans le futur, rien écrit (refus nommé, jamais une exception)
  */
 export async function remettreValide(faits, E, an, gel, maintenant) {
   const mot = `journal-${String(E).toLowerCase()}`;
   const actif = await faits.jeuActifDate(mot, an);
-  if (actif && actif.cle === gel.fiche.cle) return false;
+  if (actif && actif.cle === gel.fiche.cle) return 'deja';
   const apres = actif ? Date.parse(actif.le) + 1 : 0, t = Math.max(maintenant.getTime(), Number.isNaN(apres) ? 0 : apres);
-  await faits.ajouter([[cleFin(mot, an, new Date(t)), { jeu: gel.fiche.cle, version_code: gel.valide.version_code, ecritures: gel.valide.ecritures.length }]]);
-  return true;
+  if (t > Date.now() + 5 * 60 * 1000) return 'futur'; // même borne que api/_faits.js (fin à plus de 5 min refusée)
+  await faits.ajouter([[cleFin(mot, an, new Date(t)), { jeu: gel.fiche.cle, version_code: gel.valide.version_code ?? null, ecritures: gel.valide.ecritures.length }]]);
+  return 'ecrit';
 }
 
 /**

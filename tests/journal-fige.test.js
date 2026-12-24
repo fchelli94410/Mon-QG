@@ -48,13 +48,13 @@ test('cas 2 : validé + mêmes écritures = accepté, rien écrit', async () => 
 
 test('cas 3 : validé + écritures changées = réécriture refusée, jeu validé gardé, nombres du journal validé', async () => {
   const x = monter(); await x.ranger({ calcul: calcul([E1()]) }); const f = await x.valider(), n = await x.taille();
-  const r = await x.ranger({ calcul: calcul([E1('achat', 1300), E2()]) });
+  const r = await x.ranger({ calcul: calcul([E1('achat', 1300), E2()]) }); // inventé
   assert.equal(r.ok, true); assert.equal(r.fige, true); assert.equal(r.refuse, true); assert.equal(r.controlesOk, false); assert.equal(r.ecrites, 0);
   assert.equal(r.ecritures, 1, 'nombres du journal validé');
   assert.deepEqual(r.reecriture, { nouvelles: 1, disparues: 0, changees: 1, preuve: 0 });
   assert.equal(await x.taille(), n); assert.equal((await x.actif()).cle, f.cle);
   // comparaison impossible (deux écritures de même source) : le refus reste, nombres absents
-  const r2 = await x.ranger({ calcul: calcul([E1('achat', 1300), { ...E2(), source: 'essai' }]) });
+  const r2 = await x.ranger({ calcul: calcul([E1('achat', 1300), { ...E2(), source: 'essai' }]) }); // inventé
   assert.equal(r2.refuse, true); assert.equal(r2.reecriture, null); assert.equal(await x.taille(), n);
 });
 
@@ -100,6 +100,11 @@ test('cas 7 : jeu actif autre que le validé = remis en place par une fin, au d�
   assert.ok((await x.faits.lire([k])).has(k), 'autre jeu gardé');
   const r2 = await x.ranger({ calcul: calcul([E1()]) });
   assert.equal(r2.fige, true); assert.equal(r2.deja, true);
+  // dernière fin à plus de 5 min dans le futur (écrite hors du contrôle) : refus nommé, rien écrit, jamais une exception
+  const loin = new Date(Date.now() + 3600 * 1000), k2 = cleJeu('journal-chelsy', AN, { autre: 2 });
+  await x.s.inserer([[k2, { autre: 2 }], [cleFin('journal-chelsy', AN, loin), { jeu: k2 }]]); const n = await x.taille();
+  assert.deepEqual(sansMs(await x.ranger({ calcul: calcul([E1()]) })), { ok: false, fige: true, erreur: 'dernière fin du journal dans le futur' });
+  assert.equal(await x.taille(), n);
 });
 
 test('cas 8 : jeu validé absent ou modifié = refus nommé, rien écrit', async () => {
