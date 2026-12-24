@@ -14,7 +14,10 @@
 // Fichiers lus : ceux du dossier de l'exercice (comme le juge de l'étape 3). Réponses en comptes seulement (journal public).
 import { createHash } from 'node:crypto';
 import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
-import { faitsFacture, jeuFacture, lecteurFacture } from '../compta/faits/factures.js';
+import { CLE_TEXTE, lireGroupe } from './_compta_base.js';
+import { depotSupabase } from './_pieces.js';
+import { MASQUE } from './_secret.js';
+import { faitsFacture, jeuFacture, lecteurFacture, versionsMemesMontants } from '../compta/faits/factures.js';
 import { INTERMEDIAIRES, listerPieces, telechargerItem } from './_compta_intermediaires.js';
 import { faitsFecActifs } from './_compta_faits_plateformes.js';
 
@@ -90,4 +93,63 @@ export async function rangerFacture(at, an, id, corps = {}, d = {}) {
   const j = jeu[1];
   return { ok: true, deja: false, fichiers: fichiers.length, lus: aLire.length, relus: ranges.length, lignes: j.lignes.length, aProuver: j.a_prouver.length, horsExercice: j.hors_exercice,
     fecAbsent: !fec.fec, totauxEgauxFec: Object.values(j.comparaison).filter((/** @type {any} */ x) => x.ecart === 0).length, totaux: Object.keys(j.comparaison).length, aLire: [], ecrites: r.ecrites, ms: Date.now() - t0 };
+}
+
+/** ce qu'une relecture ne doit jamais changer : documents, lignes, totaux et « à prouver », clés de documents sans leur version ;
+ * la comparaison au FEC et les mentions de TVA (l'objet de la relecture) n'en font pas partie @param {any} v */
+const fondDuJeu = (v) => {
+  const doc = (/** @type {any} */ k) => (k == null ? null : String(k).split(':').slice(0, 2).join(':'));
+  return canon({ docs: v.docs.map((/** @type {any} */ x) => doc(x.doc)), lignes: v.lignes.map((/** @type {any} */ l) => ({ doc: doc(l.doc), bien: l.bien, periode: l.periode, date: l.date, montants: l.montants, montant: l.montant })),
+    totaux: v.totaux, a_prouver: v.a_prouver.map((/** @type {any} */ x) => ({ ...x, doc: doc(x.doc) })), hors_exercice: v.hors_exercice, biens: v.biens });
+};
+
+/**
+ * Lot booking-relecture-2 : un jeu rangé par une ancienne version DÉCLARÉE du lecteur (mêmes montants, versionsMemesMontants) est relu
+ * par la version courante depuis les textes gardés en base (texte-piece:<sha>), sans OneDrive ; op « facturesbase » du robot
+ * « Classement ». Tout ou rien : au moindre texte manquant ou à la moindre différence avec l'ancien jeu, rien n'est écrit et
+ * l'ancien jeu reste actif. Réponse en codes et en nombres seulement (journal public).
+ * @param {number} an @param {{ faits?: ReturnType<typeof creerFaits>, depot?: any, sources?: any[], maintenant?: Date }} [d]
+ * @returns {Promise<{ ok: boolean, sources: { source: string, code: string, factures?: number, ecartees?: number }[] }>}
+ */
+export async function relireFacturesBase(an, d = {}) {
+  if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
+  const faits = d.faits || creerFaits(stockageQgEtat()), depot = d.depot || depotSupabase();
+  const sources = (d.sources || INTERMEDIAIRES.sources).filter((/** @type {any} */ s) => s.faits && s.faits.type === 'facture' && versionsMemesMontants(s.faits.lecteur).length > 1);
+  /** @type {{ source: string, code: string, factures?: number, ecartees?: number }[]} */ const out = [];
+  for (const s of sources) out.push({ source: s.id, ...await relireUneSource(an, s, faits, depot, d.maintenant) });
+  return { ok: out.every((x) => ['relues', 'deja', 'absent'].includes(x.code)), sources: out };
+}
+
+/** @param {number} an @param {any} source @param {ReturnType<typeof creerFaits>} faits @param {any} depot @param {Date} [maintenant] */
+async function relireUneSource(an, source, faits, depot, maintenant) {
+  const nom = source.faits.lecteur, version = /** @type {any} */ (lecteurFacture(nom)).version;
+  const actif = await faits.jeuActif(source.id, an), v = actif && actif.valeur;
+  if (!v) return { code: 'absent' };
+  if (v.version_code === version) return { code: 'deja' };
+  if (!versionsMemesMontants(nom).includes(v.version_code)) return { code: 'version-inconnue' };
+  if (!Array.isArray(v.docs) || !v.docs.length || !Array.isArray(v.lignes) || !Array.isArray(v.a_prouver)) return { code: 'jeu-illisible' };
+  if (canon(v.config) !== canon(reglesDe(source))) return { code: 'reglages-changes' };
+  const shas = v.docs.map((/** @type {any} */ x) => String(x.doc).split(':')[1]);
+  const [fiches, textes] = await Promise.all([faits.lire(v.docs.map((/** @type {any} */ x) => x.doc)), lireGroupe(depot, shas.map((/** @type {string} */ x) => CLE_TEXTE + x))]);
+  /** @type {Map<string, any>} */ const paires = new Map();
+  const docs = [];
+  let ecartees = 0;
+  for (const [i, x] of v.docs.entries()) {
+    const t = textes.get(CLE_TEXTE + shas[i]), fiche = fiches.get(x.doc);
+    // texte entier d'un PDF seulement : ni coupé, ni lu par reconnaissance d'image, ni avec un passage caché
+    if (!fiche || !t || t.origine !== 'texte' || t.complet !== true || t.tronque !== false || typeof t.texte !== 'string' || !t.texte || t.texte.length > MAX_TEXTE || t.texte.includes(MASQUE)) { ecartees++; continue; }
+    const { doc, faits: l } = faitsFacture(nom, { texte: t.texte, octetsSha: shas[i], nom: fiche.nom, id: x.id, modifie: x.modifie || undefined });
+    const texteSha = doc[1].texte_sha, range = (await faits.lire([doc[0]])).get(doc[0]);
+    if (range && range.texte_sha !== texteSha) { ecartees++; continue; } // déjà rangée depuis un autre texte : au robot habituel de la reprendre
+    if (!range) paires.set(doc[0], doc[1]);
+    for (const [k, y] of l) paires.set(k, y);
+    docs.push({ doc: doc[0], id: x.id, modifie: x.modifie || null, nom: fiche.nom, texte_sha: texteSha, faits: l });
+  }
+  if (ecartees) return { code: 'texte-manquant', factures: v.docs.length, ecartees };
+  const { jeu, fin } = jeuFacture(an, docs, source, await faitsFecActifs(faits, an), maintenant || new Date());
+  if (fondDuJeu(jeu[1]) !== fondDuJeu(v)) return { code: 'lecture-differente', factures: v.docs.length };
+  const encore = await faits.jeuActif(source.id, an);
+  if (!encore || encore.cle !== actif.cle) return { code: 'jeu-remplace', factures: v.docs.length };
+  await faits.ajouter([...paires, jeu, fin]);
+  return { code: 'relues', factures: v.docs.length };
 }
