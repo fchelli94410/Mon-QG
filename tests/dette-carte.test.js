@@ -175,3 +175,26 @@ test('compte ouvert après le 31/12, ou fermé avant sans carte : ne bloque pas 
   const g = await base({ 2025: { v: an25(DEC) }, 2026: { v: [] } }, { config: [{ id: 'v', fin: '2025-12-31' }] });
   assert.equal((await detteCarteDe(/** @type {any} */ (g), 2025, M)).etat, 'inconnue');
 });
+test('relecture 1 : compte fermé pendant l\'exercice suivant, relevés lus jusqu\'à la fermeture : jugé normalement', async () => {
+  const conf = [{ id: 'x', fin: '2026-02-10' }], b = [r26([JANV])[0], { du: '2026-01-31', au: '2026-02-10' }];
+  const r = await un(an25(DEC), b, { config: conf });
+  assert.deepEqual([r.etat, r.couverture], ['nulle', true]);
+  const sans = await un(an25(), [r26([])[0], b[1]], { config: conf });
+  assert.deepEqual([sans.etat, sans.couverture], ['sans-carte', true]);
+  assert.equal((await un(an25(DEC), b.slice(0, 1), { config: conf })).couverture, false);
+});
+test('relecture 1 : sans-carte pas avant la fin janvier (carte ouverte en décembre)', async () => {
+  assert.equal((await un(an25(), [{ du: '2026-01-01', au: '2026-01-05' }])).etat, 'inconnue');
+  assert.equal((await un(an25(), [{ du: '2026-01-01', au: '2026-01-31' }])).etat, 'sans-carte');
+});
+test('relecture 1 : « inconnue » l\'emporte sur « à écrire »', async () => {
+  const f = await base({ 2025: { a: an25(DEC), b: an25(DEC) }, 2026: { a: r26([{ le: '2026-01-30', ops: [['30.12', -300]] }]), b: r26([]) } });
+  const r = await detteCarteDe(/** @type {any} */ (f), 2025, M);
+  assert.deepEqual([r.etat, ...r.comptes.map((/** @type {any} */ c) => c.etat)], ['inconnue', 'a-ecrire', 'inconnue']);
+});
+test('relecture 1 : trou dans l\'exercice clos, ou compte sans carte absent de l\'exercice suivant : inconnue', async () => {
+  const troue = [{ du: '2025-01-01', au: '2025-05-31' }, { du: '2025-08-01', au: '2025-12-31' }];
+  assert.equal((await un(troue, r26([]))).etat, 'inconnue');
+  const f = await base({ 2025: { a: an25(), b: an25() }, 2026: { a: r26([]) } });
+  assert.equal((await detteCarteDe(/** @type {any} */ (f), 2025, M)).etat, 'inconnue');
+});

@@ -9,8 +9,9 @@
 // Jamais de montant, de libellé ni de numéro de carte dans la réponse. Fonction pure.
 import { avecAnnee } from './releves.js';
 
-/** normal tant que l'exercice suivant n'est pas fini (textes de jeuReleves) */
-const NORMAL_EN_COURS = new Set(['fin d\'année non couverte', 'solde au 31/12 non calculé : relevés de l\'année incomplets']);
+/** normal tant que l'exercice suivant n'est pas fini, ou pour un compte fermé pendant cet exercice (textes de jeuReleves) */
+const NORMAL_EN_COURS = new Set(['fin d\'année non couverte', 'solde au 31/12 non calculé : relevés de l\'année incomplets',
+  'compte ouvert ou fermé en cours d\'année : solde au 31/12 pas encore codé']);
 const GRAVITE = ['sans-carte', 'nulle', 'a-ecrire', 'inconnue'];
 const PORTEE = 'selon la date d\'achat imprimée par la banque ; un service de l\'exercice payé par carte ensuite relève des charges à payer';
 const estDate = (/** @type {unknown} */ d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
@@ -57,12 +58,15 @@ function jugerCompte(an, id, clos, suivant, faits) {
   const avant = a ? a.cartes.filter((/** @type {any} */ k) => !(estDate(k.preleve_le) && k.preleve_le > fin)) : [];
   const apres = b ? b.cartes.filter((/** @type {any} */ k) => !(estDate(k.preleve_le) && k.preleve_le <= fin)) : [];
   const dates = b ? b.releves.map((/** @type {any} */ r) => r.au).filter(estDate).sort() : [];
-  const lu = dates.length ? dates[dates.length - 1] : null, couverture = !!lu && lu >= limite;
+  const lu = dates.length ? dates[dates.length - 1] : null;
   const dits = (/** @type {any} */ j) => j.a_prouver.filter((/** @type {any} */ x) => x.compte === id).map((/** @type {any} */ x) => String(x.raison));
   // compte ouvert après le 31/12, ou fermé avant sans aucune carte (dates de config gardées dans le jeu) : aucune dette possible
   const conf = (/** @type {any} */ j) => ((j.config && Array.isArray(j.config.comptes) && j.config.comptes.find((/** @type {any} */ c) => c && c.id === id)) || {});
   const cachee = dits(clos).some((/** @type {string} */ r) => /carte|non envoyé|journal/.test(r)); // exercice clos : ce qui peut cacher une carte
-  const ouvert = conf(suivant).debut, ferme = conf(clos).fin;
+  const ouvert = conf(suivant).debut, ferme = conf(clos).fin, arret = conf(suivant).fin;
+  // lu jusqu'à la date voulue, ou jusqu'à la fermeture du compte
+  const jusque = (/** @type {string} */ d) => !!lu && (lu >= d || (estDate(arret) && arret > fin && lu >= arret));
+  const couverture = jusque(limite);
   if ((!a && estDate(ouvert) && ouvert > fin) || (!b && a && !avant.length && !cachee && a.chaine === true && estDate(ferme) && ferme <= fin && a.releves.some((/** @type {any} */ r) => estDate(r.au) && r.au >= ferme))) return { compte: id, etat: 'sans-carte', lu_jusqu_au: lu, couverture: true, sources, achats, raisons: [] };
   if (!a) raisons.add('compte absent des relevés de l\'exercice clos');
   if (!b) raisons.add('compte absent des relevés de l\'exercice suivant');
@@ -76,6 +80,8 @@ function jugerCompte(an, id, clos, suivant, faits) {
     const dernier = avant.filter((/** @type {any} */ k) => String(k.preleve_le).startsWith(String(mois))).length;
     if (apres.filter((/** @type {any} */ k) => String(k.preleve_le).startsWith(`${an + 1}-01-`)).length < dernier) raisons.add('prélèvement de carte de janvier pas encore lu');
   }
+  // carte ouverte en décembre : son premier prélèvement arrive fin janvier
+  if (!avant.length && !apres.length && !jusque(`${an + 1}-01-31`)) raisons.add('relevés de l\'exercice suivant pas encore lus jusqu\'au 31 janvier');
   for (const k of apres) {
     const docs = suivant.docs.filter((/** @type {any} */ d) => d.doc === k.doc), r = lireBloc(k, docs.length === 1 ? docs[0] : null, faits.get(String(k.doc)));
     if ('raison' in r) { raisons.add(`${r.raison} (relevé ${String(k.doc).split(':')[1]?.slice(0, 8) ?? '?'})`); continue; }
