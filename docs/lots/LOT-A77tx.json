@@ -1,0 +1,85 @@
+{
+ "lot": "A77tx",
+ "objet": "Phrase sur la TVA des commissions mise à jour ; ligne de banque classée deux fois = somme due inconnue",
+ "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+ "relecteur": "agent indépendant ac76bb52928135a4c",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "33ceac14e41e4c089139f5c0195c6d3de550ea4f",
+ "relu": "9d15a7a4ef08b743377fd8718ad6b606f8f41e9b",
+ "rapport": "docs/lots/LOT-A77tx-relecture.md",
+ "rapport_sha256": "37d033f59e151707382e5241273a234fc8ec04bd682cebd462fba112e29753c8",
+ "regles_comptables": [
+  "lmnp-somme-due-plateforme"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 77 : la phrase « TVA à autoliquider sur les commissions » de ce qui n'est pas calculé dit seulement ce qui manque encore ; la phrase sur les honoraires de la conciergerie à facture annuelle reste, car ils ne sont pas au journal",
+    "fait": true,
+    "preuve": "tests/compta-lotA77h.test.js, test « A77tx : TVA des commissions : la phrase suit ce que le module de TVA écrit (Booking) et ne juge pas (Airbnb, Abritel) ; honoraires de la conciergerie annuelle et partage par nuits restent dits ; mêmes phrases en erreur »"
+   },
+   {
+    "demande": "Étape 77, d7 : une même ligne de banque classée deux fois rend la somme due inconnue, comme une banque incomplète",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « banque incomplète ou classement absent : inconnue pour chaque plateforme, rien n'est dit reçu ni en attente ; une autre réserve ne gêne pas »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "TVA des commissions Booking écrite par son module",
+    "fait": true,
+    "preuve": "tests/compta-lotA77h.test.js, test « A77tx : TVA des commissions : la phrase suit ce que le module de TVA écrit (Booking) et ne juge pas (Airbnb, Abritel) ; honoraires de la conciergerie annuelle et partage par nuits restent dits ; mêmes phrases en erreur »"
+   },
+   {
+    "cas": "TVA des frais Airbnb et Abritel",
+    "fait": true,
+    "preuve": "tests/compta-lotA77h.test.js, test « A77tx : TVA des commissions : la phrase suit ce que le module de TVA écrit (Booking) et ne juge pas (Airbnb, Abritel) ; honoraires de la conciergerie annuelle et partage par nuits restent dits ; mêmes phrases en erreur »"
+   },
+   {
+    "cas": "Facture de commission Booking non rangée",
+    "fait": true,
+    "preuve": "tests/compta-lotA77h.test.js, test « A77tx : TVA des commissions : la phrase suit ce que le module de TVA écrit (Booking) et ne juge pas (Airbnb, Abritel) ; honoraires de la conciergerie annuelle et partage par nuits restent dits ; mêmes phrases en erreur »"
+   },
+   {
+    "cas": "Honoraires d'une conciergerie à facture annuelle, jamais écrits au journal",
+    "fait": true,
+    "preuve": "tests/compta-lotA77h.test.js, test « A77tx : TVA des commissions : la phrase suit ce que le module de TVA écrit (Booking) et ne juge pas (Airbnb, Abritel) ; honoraires de la conciergerie annuelle et partage par nuits restent dits ; mêmes phrases en erreur »"
+   },
+   {
+    "cas": "Partage par nuits d'un séjour à cheval sur deux exercices",
+    "fait": true,
+    "preuve": "tests/compta-lotA77h.test.js, test « A77tx : TVA des commissions : la phrase suit ce que le module de TVA écrit (Booking) et ne juge pas (Airbnb, Abritel) ; honoraires de la conciergerie annuelle et partage par nuits restent dits ; mêmes phrases en erreur »"
+   },
+   {
+    "cas": "Une ligne de banque classée deux fois dans le journal",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « banque incomplète ou classement absent : inconnue pour chaque plateforme, rien n'est dit reçu ni en attente ; une autre réserve ne gêne pas » ; tests/compta-lotA77lg.test.js, test « banque incomplète, export absent, illisible, d'une autre version, autre profil non lu : aucun groupe, raison dite, lignes comptées »"
+   },
+   {
+    "cas": "Autre réserve du journal, sans rapport avec la banque",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « banque incomplète ou classement absent : inconnue pour chaque plateforme, rien n'est dit reçu ni en attente ; une autre réserve ne gêne pas »"
+   },
+   {
+    "cas": "Calcul des plateformes en erreur",
+    "fait": true,
+    "preuve": "tests/compta-lotA77h.test.js, test « A77tx : TVA des commissions : la phrase suit ce que le module de TVA écrit (Booking) et ne juge pas (Airbnb, Abritel) ; honoraires de la conciergerie annuelle et partage par nuits restent dits ; mêmes phrases en erreur »"
+   },
+   {
+    "cas": "Journal déjà rangé avant ce lot",
+    "fait": true,
+    "preuve": "tests/compta-lotA77d.test.js, test « A77h : loyer brut et commission écrits depuis les jeux ; restes du 467 dits ; réponse sans montant ni réservation ; mêmes sources = rien réécrit »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA77h.test.js, test « A77tx : TVA des commissions : la phrase suit ce que le module de TVA écrit (Booking) et ne juge pas (Airbnb, Abritel) ; honoraires de la conciergerie annuelle et partage par nuits restent dits ; mêmes phrases en erreur »",
+   "service_sature": "aucune lecture ajoutée ; base muette couverte par les essais existants du branchement (tests/compta-lotA77d.test.js)",
+   "donnee_absente": "tests/compta-lotA77se.test.js, test « banque incomplète ou classement absent : inconnue pour chaque plateforme, rien n'est dit reçu ni en attente ; une autre réserve ne gêne pas »"
+  },
+  "tests": "suite entière en quatre parts : environ 9 370 essais réussis ; deux essais de minuterie sans lien (écrans, calcul à part) en échec sous la charge, réussis relancés seuls ; types, style et syntaxe : 0 erreur",
+  "retour_arriere": "git revert du lot : aucune écriture ne dépend de lui",
+  "controle_en_ligne": "Après la mise en ligne et le prochain recalcul du journal (non lancé par ce lot), lecture seule : la nouvelle phrase est rangée, écritures et soldes identiques"
+ }
+}

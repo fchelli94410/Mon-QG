@@ -15,8 +15,6 @@ import { groupesAbritel } from './versements-abritel-booking.js';
 import { groupesAirbnb } from './versements-airbnb.js';
 
 export const VERSION_LETTRAGE = 'lettrage-lmnp-1';
-/** réserves du journal qui empêchent de juger un paiement */
-const BANQUE_NON_SURE = [...BANQUE_INCOMPLETE, 'classement-en-double'];
 const LETTRABLES = /** @type {Record<string, string>} */ ({ airbnb: VERSION_AIRBNB, abritel: VERSION_ABRITEL });
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 const NOTE = 'exercice en brouillon : lettres refaites à chaque calcul, sans date ; lettre définitive et date posées à la validation';
@@ -38,7 +36,7 @@ function groupesDe(id, e) {
   if (!jeu) return non('aucun document lu');
   if (!jeu.valeur || !Array.isArray(jeu.valeur.lignes) || !Array.isArray(jeu.valeur.a_prouver)) return non('export illisible');
   if (jeu.valeur.version_code !== LETTRABLES[id]) return non('export lu par une autre version du lecteur');
-  if (!Array.isArray(e.journal.raisons) || !Array.isArray(e.classement) || !Array.isArray(e.banque) || e.journal.raisons.some((/** @type {any} */ r) => BANQUE_NON_SURE.includes(r.code))) return non('banque de l\'exercice incomplète ou non contrôlée');
+  if (!Array.isArray(e.journal.raisons) || !Array.isArray(e.classement) || !Array.isArray(e.banque) || e.journal.raisons.some((/** @type {any} */ r) => BANQUE_INCOMPLETE.includes(r.code))) return non('banque de l\'exercice incomplète ou non contrôlée');
   const commun = { an: e.an, jeu, classement: e.classement, banque: e.banque, motif: motifDe(id) };
   return id === 'airbnb' ? groupesAirbnb({ ...commun, principal: e.airbnbPrincipal, autres: e.airbnbAutres, paypal: e.paypal }) : groupesAbritel(commun);
 }

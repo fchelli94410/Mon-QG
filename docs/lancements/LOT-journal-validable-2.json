@@ -1,0 +1,171 @@
+{
+ "lot": "journal-validable-2",
+ "demande": [
+  "Action 77, e1 (coordinateur, 24/12/2026, 3 h 08 UTC) : le jugement « validable ou non » d'un journal rangé, dans un module neuf qui ne fait que lire : le journal, sa comparaison au FEC et la fiche « forme ». Il rend oui ou non et la liste des raisons, pour la location meublée, FCI et Chelsy. Il ne touche pas à journal-lmnp.js et ne valide rien en base. Signal ou contrôle absent = bloque.",
+  "Reprise e1b (coordinateur, 3 h 19 UTC) : avec les corrections écrites et un relecteur neuf ; au compte 471, chaque ligne est jugée une par une par sa référence, jamais par son montant.",
+  "Preuve de fin : sur les trois vrais journaux 2025, la liste complète des raisons, sans champ inconnu, et chaque blocage écrit en dur relié au morceau de 77 qui le lève."
+ ],
+ "existant": "Base origin/recette 45edbd4b9363ab8ec0ea323a580a60bbcaed3b17. compta/preuves/forme-journaux.js juge UNE valeur rangée d'après config/forme-journaux.json (relu « pro ») ; attenduDe lit config/journal-entites.json. Manquent : une réponse unique pour journal et comparaison, l'exercice fini, l'année des écritures, le compte d'attente, les listes exactes (comptes de banque, intermédiaires, prêts), la règle des sommes dues d'A77se. e1 (lot journal-validable-1) a été refusé deux fois avant code : ses huit et six remarques sont chacune un cas ci-dessous ; la partie « liste écrite en dur dans le dépôt » en est sortie.",
+ "preuve_de_fin": "tests/journal-validable.test.js et tests/forme-journaux.test.js, données inventées, un essai au moins par cas ; suite complète à 0 échec. Sur les trois vrais journaux 2025, en lecture seule, hors dépôt, deux lectures du même calcul. (1) Réduction : TOUTE la valeur rangée est gardée, avec tous ses champs à tous les niveaux, connus ou non ; seules les valeurs sont remplacées. Texte fermé (jugé) : gardé ; date : gardée ; compte et famille : gardés ; booléen et null : gardés ; montant : zéro reste zéro, un autre montant devient un numéro, le même pour deux montants égaux et opposé pour deux montants opposés ; nombre jugé (compteurs, longueurs) : gardé ; tout autre texte, et toute clé en texte libre : un jeton, le même pour deux textes égaux, différent sinon (calcul, prêt). Les éléments identiques d'une liste sont rendus une fois avec leur nombre, puis remis. (2) La requête de scripts/forme-journaux.mjs donne tous les chemins rangés : ils sont exactement ceux de la réduction ; cette requête est corrigée pour ne prendre que les sociétés réglées (« journal-banque » n'en est pas une), avec un essai. « À jour » est supposé vrai pour cette preuve, et c'est écrit dans son résultat. La réduction est éprouvée : appliquée par la base à des journaux inventés (juste, puis chaque piège ci-dessous, champ inconnu compris), elle donne la même réponse que le journal entier. Résultat gardé dans le dossier du projet, sans montant : toutes les raisons, 0 champ inconnu, et le tableau « blocage écrit en dur → morceau de 77 » complété par les vraies raisons de « à prouver ».",
+ "cas_reels": [
+  {
+   "cas": "Vrai journal LMNP 2025 et sa comparaison au FEC.",
+   "attendu": "validable faux ; chaque raison dite avec où, champ, ce qui est exigé, ce qui est vu, nombre. Jamais « validation-dans-un-autre-lot », « journal-brouillon » ni « raisons-du-journal » comme raison ; 0 champ inconnu.",
+   "piege": false
+  },
+  {
+   "cas": "Vrai journal FCI 2025 : contrôles justes et « ok » vrai, mais ventes, statuts, lignes et compte d'attente ouverts.",
+   "attendu": "validable faux avec chacune de ces raisons : « ok » vrai ne suffit pas.",
+   "piege": false
+  },
+  {
+   "cas": "Vrai journal Chelsy 2025 : « ok » vrai ; ni arrêtés ni ventes en réglage ; aucune écriture au compte d'attente.",
+   "attendu": "validable faux pour ses vraies raisons ; rien de demandé pour des ventes que l'entité n'a pas. Sans arrêtés contrôlés, une raison en plus : « relevés de l'exercice non contrôlés un par un » (contrôle absent = bloque), levée par l'action 79.",
+   "piege": false
+  },
+  {
+   "cas": "Journal inventé entièrement juste, exercice fini, dit à jour : société ; location meublée dont tous les intermédiaires sont des plateformes, avec la forme que le vrai code range (jamais de champ « egal » pour une plateforme).",
+   "attendu": "validable vrai, raisons vides.",
+   "piege": false
+  },
+  {
+   "cas": "Compte d'attente (471), jugé ligne par ligne. Aujourd'hui aucune ligne du journal ne range la référence de l'opération qui lui répond. Pièges : solde nul ; deux lignes « reliee » de même montant sans rapport (société) ; une opération et son annulation, « reliee » (location meublée, cinq vraies unités en 2025).",
+   "attendu": "Toute ligne au compte d'attente bloque, avec le nombre de lignes : « référence de la ligne en face non rangée ». Ni un solde, ni un montant, ni un statut ne suffit. Compte d'attente jamais utilisé : passe. Compte non dit dans les réglages : bloque. Lever les annulations = ranger cette référence dans le journal, morceau à créer (g7).",
+   "piege": true
+  },
+  {
+   "cas": "Compte d'attente ou de virement interne qui porte un autre numéro que celui des réglages : à-nouveaux d'une société repris du FEC du cabinet (472, 47100000, 58xxxx), avec le statut « prouve » ; compte présent dans la balance sans ligne vue.",
+   "attendu": "Toute ligne ou toute clé de balance d'un compte 471 à 475 bloque comme le compte d'attente ; tout compte 58 est jugé comme un virement interne. Le compte des réglages s'y ajoute s'il est d'une autre racine.",
+   "piege": true
+  },
+  {
+   "cas": "Virements internes : total nul alors que les montants ne vont pas deux à deux ; ligne « à prouver » ; compte de virement non dit.",
+   "attendu": "Passe seulement si aucune ligne 58 n'est « à prouver » et si, compte par compte, chaque montant a autant de lignes au débit qu'au crédit ; sinon bloque avec le nombre. Condition en plus de celles de la liste, jamais à leur place.",
+   "piege": true
+  },
+  {
+   "cas": "Journal de N-1 rangé sous N ; une société ne porte aucun champ d'année.",
+   "attendu": "Bloque : chaque écriture porte une date de l'exercice ; date absente, illisible (« 2031-02-30 ») ou d'une autre année : bloque avec le nombre.",
+   "piege": true
+  },
+  {
+   "cas": "Exercice en cours : jour donné avant le 31/12, le 31/12 même, absent, illisible.",
+   "attendu": "Bloque « exercice pas fini » jusqu'au 31/12 compris ; « attendu non fourni » si le jour manque ou est illisible. Le 1er janvier suivant passe.",
+   "piege": true
+  },
+  {
+   "cas": "Soldes de banque : un compte suivi manquant et un autre en double (le nombre reste bon) ; un compte non suivi.",
+   "attendu": "Bloque : exactement les comptes des réglages, une fois chacun, chaque solde daté du 31/12, pour les sociétés et la location meublée.",
+   "piege": true
+  },
+  {
+   "cas": "Relevés de banque de la location meublée : un compte suivi n'a aucun relevé, ou seulement des relevés « hors exercice », mais a un solde au 31/12.",
+   "attendu": "Bloque : au moins un relevé « juste » ou « à cheval » par compte des réglages.",
+   "piege": true
+  },
+  {
+   "cas": "Comptes intermédiaires : liste vide, un manquant, un en trop, un en double ; familles échangées entre deux comptes.",
+   "attendu": "Bloque : exactement les couples famille et compte de config/journal-entites.json › lmnp.intermediaires, une fois chacun.",
+   "piege": true
+  },
+  {
+   "cas": "Rubriques tronquées : fin d'année avec quatre rubriques complètes au lieu de cinq, une rubrique en double, une plateforme, un gérant ou une conciergerie sans sa famille.",
+   "attendu": "Bloque : fin d'année = dotations, intérêts courus, séjours à recevoir, charges d'avance, dettes fournisseurs, une fois chacune ; plateformes, gérants et conciergerie réunis = les familles de lmnp.intermediaires, une fois chacune.",
+   "piege": true
+  },
+  {
+   "cas": "Somme due d'une plateforme (famille de JEUX_PLATEFORMES, vrai code A77se) : lue et écart 0 ; lue et écart non nul ; à prouver ; inconnue ; écart 0 sans être lue ; champ absent.",
+   "attendu": "Seul le premier passe : pour ces familles, du_statut « lue » et ecart 0 remplacent « egal », qui n'est jamais rendu facultatif ailleurs.",
+   "piege": true
+  },
+  {
+   "cas": "Tout autre intermédiaire (gérant, conciergerie, famille inconnue ou absente), avec ou sans « egal » (gérants en erreur), solde imprimé rempli ou null.",
+   "attendu": "Bloque toujours : « egal » compare au solde calculé par l'appli, pas au papier. Seul un champ rangé par d6 le lèvera. Dit dans le tableau des blocages en dur.",
+   "piege": true
+  },
+  {
+   "cas": "Emprunts : compte 164 de la balance sans résumé de prêt ; sous-compte des intérêts différés (compte_differes) ; compte des intérêts courus ; prêt déclaré avec un compte mais sans résumé ; prêt déclaré sans compte (hors bilan) ; résumé en double.",
+   "attendu": "Comptes lus dans config/classement.json (comptes et compte_differes) et config/fin-lmnp.json › 1648 (racines 1648 et 1688, comptes d'écriture 164800 et 168840). Seuls les comptes exacts 164800 et 168840 sont admis sans prêt : un 164899 orphelin bloque. Un résumé est rattaché par l'identifiant du prêt ET son compte : résumé d'un prêt non déclaré, ou bon identifiant et autre compte, bloque. Bloque : compte 164 qui n'est à aucun prêt déclaré ni aux intérêts courus ; prêt déclaré avec un compte sans résumé, ou en double. Passe : sous-compte d'un prêt résumé, prêt hors bilan sans résumé. Règle de la location meublée seulement : les sociétés n'ont pas de résumé de prêt.",
+   "piege": true
+  },
+  {
+   "cas": "Comparaison au FEC : absente de la base, d'un autre calcul, en erreur autre que « fec-absent » ; ou donnée pour une société.",
+   "attendu": "Les trois premiers bloquent ; « fec-absent » seul ne bloque pas (le cabinet n'est pas un contrôle). Pour une société la comparaison est dans son journal : une valeur donnée à part bloque « inattendue ».",
+   "piege": true
+  },
+  {
+   "cas": "Refus d'A77y : la comparaison répète les raisons du journal.",
+   "attendu": "Pas dites deux fois.",
+   "piege": true
+  },
+  {
+   "cas": "Refus d'A77y et A77x : contrôles absents, comptes suivis non dits, entité inconnue, journal d'une autre entité, journal qui se dit incomplet à côté alors que « ok » est vrai.",
+   "attendu": "Chacun bloque ; entité absente des réglages : une seule raison « entité inconnue », jamais un jugement avec des réglages vides.",
+   "piege": true
+  },
+  {
+   "cas": "Champ rangé que la liste ne connaît pas, dans le journal ou la comparaison.",
+   "attendu": "Bloque ; le champ est dit s'il a la forme d'un nom de champ, sinon « ? » ; jamais sa valeur.",
+   "piege": true
+  },
+  {
+   "cas": "Champs nouveaux des lots fusionnés depuis (A77se : du, ecart, du_statut, du_raisons, du_attente, du_dit ; familles : paypal ; code plateformes-solde-different ; et ceux de g1 s'il est fusionné avant l'envoi).",
+   "attendu": "Classés à la main dans la liste, empreinte changée : aucun champ inconnu sur le vrai code ; le code nouveau bloque.",
+   "piege": false
+  },
+  {
+   "cas": "a_jour non dit, faux, ou autre chose que vrai.",
+   "attendu": "Bloque : l'appelant vérifie jeux et versions ; jamais supposé.",
+   "piege": true
+  },
+  {
+   "cas": "Même journal jugé deux fois ; éléments rangés dans un autre ordre ; plusieurs erreurs.",
+   "attendu": "Même réponse ; ordre fixe : à jour, exercice, champs « .erreur », puis journal, comparaison, par nom de champ ; l'entrée n'est jamais modifiée.",
+   "piege": true
+  },
+  {
+   "cas": "Montant, nom, compte ou texte libre dans un champ jugé.",
+   "attendu": "Jamais dans la réponse, qui ne porte que champs, exigences, codes du programme et nombres d'éléments.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Journal ou comparaison qui n'est pas un objet, section ou élément d'un autre type (ligne null, date en nombre) : raison « illisible » ou « absent », validable faux, jamais une exception. Liste mal formée (config) : exception, jamais une liste réduite.",
+  "service_sature": "sans objet : fonction pure, aucune base ni service.",
+  "donnee_absente": "Journal, comparaison, jour, réglages, fraîcheur, comptes suivis, prêts déclarés ou contrôle absents : chacun est une raison bloquante nommée, jamais une valeur par défaut."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent Sonnet neuf a1ef8829e2980a797 (24/12/2026), après un premier avis « non » d'un autre agent (a4c8ec13f074cc773) dont les cinq remarques sont corrigées",
+  "verdict": "pro",
+  "avis": "Verdict « pro », aucun GRAVE : « je n'ai pas trouvé de chemin probable qui déclare validable un journal faux ». Sept remarques MOYEN et deux FAIBLE, toutes reprises dans cette fiche avant le code : jetons de texte dans la réduction, « journal-banque » exclu de la requête, rubriques exactes, relevés non contrôlés de Chelsy, limite des virements de société, compte 1648 orphelin, rattachement des résumés de prêt, date des soldes de la location meublée, « à jour » supposé dans la preuve."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Tableau des signaux écrit par un expert, relu par un second ; fiche « forme » relue « pro », dans la base de ce lot. Refus d'avant et ce qui les règle : A77w et A77x (« complet » dit nulle part) = liste fermée des champs, exercice fini, compte d'attente ligne par ligne ; A77y (formes non décrites, miroirs, listes vides) = fiche « forme » et listes exactes ; journal-validable-1 (compensation au 471, preuve réelle sans montants) = cas du 471 et réduction éprouvée ; premier avis « non » sur cette fiche = réduction qui garde tout, règle complète des plateformes, comptes 471 à 475 et 58, relevé par compte."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Module et essai neufs ; config/forme-journaux.json, compta/preuves/forme-journaux.js, son programme et son essai sont de ce fil. Modules du journal et api/_compta_journal_lmnp.js lus, jamais touchés. Fil LMNP prévenu."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Trois journaux lisibles en lecture seule ; relevé du 24/12 gardé hors dépôt."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Pas branché : aucun écran, robot ni chiffre ne change. Risque = laisser passer un signal : tout bloque par défaut, et chaque exigence a sa panne d'essai. Trop strict est accepté et dit."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; rien n'est rangé ni branché."
+  }
+ },
+ "hors_lot": [
+  "Bouton et date de validation, écriture en base, contrôle « à jour » : fil LMNP ; il relit le journal juste avant d'écrire et valide exactement la version jugée.",
+  "Levée des blocages en dur (g1 à g7, d6, a7…) ; codes de cause « pièce seule » (g4).",
+  "Dire à l'écran quel élément bloque : au branchement.",
+  "Limite écrite : en société, deux virements internes sans rapport, de même montant et de sens opposés, vont deux à deux ; la location meublée les apparie déjà par compte et délai. À lever par les actions 78 et 79 (référence de la ligne en face).",
+  "Mise à jour automatique de la liste (lot forme-journaux-2, refusé)."
+ ]
+}

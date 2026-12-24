@@ -1,0 +1,36 @@
+{
+  "lot": "FCI-71a",
+  "demande": [
+    "Étape 71 (ordre du coordinateur du 24/12/2026 3 h 39 UTC) : forme du FEC de FCI et Chelsy, en commençant par le type d'erreur le plus nombreux et le plus simple (date-piece-non-rangee), avec la règle du lot lmnp-date-piece-1.",
+    "Écritures de ventes (VE), de frais sur titres et de plus-values de FCI : la date de pièce rangée est la date lue sur la pièce (facture émise, ligne de l'historique du compte-titres, relevé des cessions), jamais une date déduite."
+  ],
+  "existant": "Règle « pro » du lot lmnp-date-piece-1 (BOI-CF-IOR-60-40-20 § 190, PCG 1032-1 et 1032-2) ; compta/preuves/forme-fec.js compte déjà « date-piece-lue » quand une écriture porte pieceDate ; compta/faits/journal.js l.114 recopie pieceDate ; api/_fec.js l.125 écrit pieceDate sinon la date d'écriture. Manque : journal-entite.js ne pose pas pieceDate, et api/_compta_journal_entite.js range le jeu journal-<e> avec une liste fermée de champs qui ne la contient pas. Liste réelle des erreurs sortie par programme : refaire-zero/fci/etape71-forme-fec-cas.md.",
+  "preuve_de_fin": "Test sur toute la chaîne (journalEntite, puis rangement par une fonction pure exportée et utilisée par api/_compta_journal_entite.js, puis formeFec) : les écritures VE, titres et plus-value comptent en « date-piece-lue », les autres restent « date-piece-non-rangee » ; une écriture sans pieceDate est rangée sans ce champ (Chelsy identique). npm test 0 échec. En ligne, après le robot « Journal de banque » : base-fec-forme:fci:2025 date-piece-non-rangee 91 → 37, Chelsy inchangé.",
+  "cas_reels": [
+    { "cas": "Facture émise de FCI lue avec sa date (vrai cas 2025 : 8 factures VE, 24 lignes).", "attendu": "pieceDate = date de la facture lue ; forme « date-piece-lue ».", "piege": false },
+    { "cas": "Frais sur titres lus dans l'historique du compte-titres (vrai cas : 10 écritures, 20 lignes) ; la pièce est la ligne de l'historique, pas un avis d'opéré.", "attendu": "pieceDate = date d'opération imprimée dans l'historique.", "piege": false },
+    { "cas": "Plus-value de cession (vrai cas : 5 écritures, 10 lignes) : date de la cession du relevé, égale à la ligne de vente de l'historique (contrôle pairesCessions).", "attendu": "pieceDate = date de la cession lue.", "piege": false },
+    { "cas": "Facture sans date certaine ou à prouver.", "attendu": "Aucune écriture, comme aujourd'hui ; aucune pieceDate inventée.", "piege": true },
+    { "cas": "Opération de titres ou cession datée hors de l'exercice.", "attendu": "Écriture écartée avant la forme (filtre de l'exercice), aucune pieceDate.", "piege": true },
+    { "cas": "Écriture sans pieceDate (toutes les autres, et toute la société Chelsy aujourd'hui).", "attendu": "Rangée sans le champ (jamais pieceDate: null ajouté) : contenu et clé du jeu journal-chelsy inchangés ; forme toujours « date-piece-non-rangee ».", "piege": true },
+    { "cas": "Date au format invalide portée par un fait.", "attendu": "Alerte « date-piece-illisible » de forme-fec, jamais réparée.", "piege": true },
+    { "cas": "Clé du jeu journal-fci changée par le nouveau champ.", "attendu": "Les lecteurs qui comparent la clé (liasse appli, cases prouvées, tableau de nuit, pièce doc) disent « journal changé » jusqu'au prochain passage du robot « Journal de banque » ; rien n'est faux, rien n'est lu comme à jour.", "piege": true }
+  ],
+  "pannes": {
+    "reponse_illisible": "sans objet : aucun appel nouveau ; les faits déjà lus (factures, historique, cessions) gardent leur contrôle actuel, une date illisible donne l'alerte de forme.",
+    "service_sature": "sans objet : calcul pur, aucun service appelé de plus qu'aujourd'hui.",
+    "donnee_absente": "Fait sans date : aucune écriture (inchangé) ; écriture sans date de pièce : « date-piece-non-rangee » comme aujourd'hui."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a5c03da40ee52eada (expert-comptable et lead développeur, neuf, indépendant de l'auteur)",
+    "verdict": "pro",
+    "avis": "Premier avis (agent a1f24fb4d0afc7e65) « non » : la date tombait au rangement du jeu (liste fermée de champs de api/_compta_journal_entite.js) ; corrigé. Second avis « pro » : dates bien lues (facture, historique, cession contrôlée par pairesCessions), effet 91 → 37 atteignable, FEC transmis inchangé. MOYEN portés : champ posé seulement s'il existe (Chelsy et sa clé inchangés), lecteurs de la clé nommés, robot « Journal de banque » à relancer ; rangement extrait en fonction pure pour que le test vérifie le vrai code. FAIBLE portés : cas hors exercice, pièce = ligne de l'historique."
+  },
+  "controles": {
+    "etapes_avant": { "ok": true, "preuve": "Règle lmnp-date-piece-1 sur la recette ; forme du FEC des sociétés (lot fec-forme-1) en ligne et calculée le 23/12 (base-fec-forme:fci:2025 et chelsy:2025 lus)." },
+    "fichiers_libres": { "ok": true, "preuve": "compta/faits/journal-entite.js : lot chelsy-notaire-v5 en cours (autres fonctions) ; ce lot code après son envoi en recette, prévenu par le fil Chelsy. api/_compta_journal_entite.js : le fil « Auditer ce qui est déjà fait » (66c, à-nouveaux 2026) est prévenu ; une ligne seulement ici. Fichiers des lots LMNP (journal-lmnp.js, _compta_journal_lmnp.js) non touchés." },
+    "donnees_acces": { "ok": true, "preuve": "Jeux journal-fci:2025 et journal-chelsy:2025 lus par clé exacte ; essais sur journal inventé, jamais sur les vraies données." },
+    "risques": { "ok": true, "preuve": "Clé du jeu FCI change : lecteurs « journal changé » jusqu'au robot (dit) ; Chelsy inchangé (champ seulement s'il existe) ; FEC transmis inchangé (même date)." },
+    "retour_arriere": { "ok": true, "preuve": "git revert du lot (fiche propre) ; le robot recalcule le jeu sans pieceDate." }
+  }
+}
