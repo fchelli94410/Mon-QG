@@ -1,0 +1,121 @@
+{
+ "lot": "journal-fige-lmnp-1",
+ "code": "7c200a47c25fdeb5751bfc2d388ae1f8ce00b62c",
+ "cas": [
+  {
+   "cas": "Aucune fiche de validation (cas de 2025 et 2026 aujourd'hui).",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : réponses et valeurs inchangées, erreur comprise ; 157 essais voisins verts, dont ceux du journal, inchangés"
+  },
+  {
+   "cas": "Validation : journal rangé, jugé validable, auteur « utilisateur ».",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : copie acceptée par la base des faits, trois valeurs relues à l’identique, rien écrit par le module"
+  },
+  {
+   "cas": "Validation refusée : journal en erreur, trois clés de calculs différents ou « à recalculer », jugement absent ou négatif, auteur autre, date absente, déjà validé, fiche illisible, calcul montré à l'utilisateur différent du calcul lu.",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : treize refus nommés"
+  },
+  {
+   "cas": "Journal validé, mêmes papiers : recalcul aux mêmes écritures.",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : accepté, rien d’écrit"
+  },
+  {
+   "cas": "Journal validé, mêmes écritures, mais version du code, liasse, comparaison au FEC ou cases changées.",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : calcul rangé sous un autre identifiant, écritures et copie intactes"
+  },
+  {
+   "cas": "Journal validé, papier nouveau ou règle changée : au moins une écriture, une preuve, un numéro ou un lettrage porté par une ligne différent, moteur ou FEC en erreur compris.",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : compte, preuve, lettrage, nouvelle, disparue, numéro, pas comparable : refusés, rien d’écrit ; passe avant « moteur-faux »"
+  },
+  {
+   "cas": "Journal validé, entrée absente ou périmée au passage suivant (banque, classement, relevés, ouverture) ou moteur en erreur.",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : banque absente, banque illisible, moteur en erreur : code dit, rien d’écrit"
+  },
+  {
+   "cas": "Journal vivant changé, effacé ou en erreur alors que la fiche existe (écriture hors programme, ou validation arrivée pendant un calcul).",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : changé, effacé, en erreur, coupé : remis sans calcul, passage suivant normal"
+  },
+  {
+   "cas": "Écriture coupée entre les trois clés : le journal est le bon, les cases disent « à recalculer ».",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : remis depuis la copie"
+  },
+  {
+   "cas": "Validation arrivée pendant le calcul : fiche absente au début, présente juste avant l'écriture.",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : refus, rien d’écrit"
+  },
+  {
+   "cas": "Validation arrivée entre cette relecture et l'écriture.",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : remis après l’écriture, erreur et cases seules comprises ; mêmes écritures gardées"
+  },
+  {
+   "cas": "Fiche présente mais illisible (null, autre version, autre entité, autre année, clé d'une autre forme).",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : null, version, entité, année, clé : erreur, rien d’écrit"
+  },
+  {
+   "cas": "Copie absente, changée, ou d'empreinte ou de nombre différents de la fiche.",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : absente, changée, pas du texte JSON, empreinte, nombre : erreur, rien d’écrit"
+  },
+  {
+   "cas": "Remise en place refusée par la porte (sauvegarde de plus de 26 heures) ou écriture ratée.",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : porte fermée, écriture ratée, écriture perdue : dites, jamais « remis »"
+  },
+  {
+   "cas": "Fiche de 2025 et passage de 2026, ou fiche d'une société.",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : sans effet"
+  },
+  {
+   "cas": "Après un refus, le robot (compta/preuves/journal-message.js, dans ce lot).",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : trois codes dans la liste fermée, nombres dits, forme du FEC après le refus seulement"
+  },
+  {
+   "cas": "Champ « biens » des lignes, ajouté par le lot « biens » (liste des logements d'une ligne).",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : comparé comme une preuve, une écriture changée comptée"
+  },
+  {
+   "cas": "Lecture de la fiche ratée après l'écriture.",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : « lecture-ratee », écritures faites"
+  },
+  {
+   "cas": "Journal validé refusé : grand livre, écran « sans justificatif », cases.",
+   "conforme": true,
+   "resultat": "Lu dans le code, aucun essai : le grand livre lit la clé du journal, restée la validée ; les deux autres comparent les sources d’aujourd’hui à celles du calcul rangé."
+  },
+  {
+   "cas": "Base qui rend les clés d'un objet dans un autre ordre, ou valeurs relues depuis JSON.",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : clés retournées à tous les niveaux : rien d’écrit"
+  },
+  {
+   "cas": "Lecture par etatGel des sociétés, avec l'entité « LMNP ».",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : « journal validé modifié », jamais « absente »"
+  },
+  {
+   "cas": "Étapes suivantes : correction (e3) et clôture (e5) sur le journal validé rendu par ce module.",
+   "conforme": true,
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : correction : rien à corriger ; clôture : possible, avec la clé de la copie"
+  },
+  {
+   "cas": "Champ futur du journal nommé comme un montant mais qui n'est pas un entier (la base des faits le refuse).",
+   "conforme": true,
+   "resultat": "Couvert par la construction : les trois valeurs sont en texte ; l’essai de la copie le montre avec une comparaison en erreur, pas avec un champ futur."
+  }
+ ]
+}
