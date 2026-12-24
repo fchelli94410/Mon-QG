@@ -1,0 +1,93 @@
+{
+  "lot": "booking-relecture-2",
+  "objet": "Factures Booking relues depuis leur texte en base, sans OneDrive, pour écrire la TVA sur commissions",
+  "auteur": "fil Prouver les recettes et la TVA LMNP",
+  "relecteur": "agents a5068d819f6c1526b, a5563a8d436b5dee3, a49cae6e3958272c3 et a7b445a09bfee3c05",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "6e9d6a25f26df0789939218d31608957a7595559",
+  "relu": "3dfbc62951a1c9e4d06d56be9dcd023e17d13dc0",
+  "rapport": "docs/lots/LOT-booking-relecture-2-relecture.md",
+  "rapport_sha256": "c0c6917330a954eb8ec075ab374edcad909727cfff92ba67e14fd4d57fdbcc95",
+  "refus": [],
+  "regles_comptables": "aucune : aucun choix comptable changé, seule la relecture des mêmes factures change",
+  "fin": {
+    "points": [
+      {
+        "demande": "Relire les 7 factures Booking de 2025 depuis leur texte déjà en base, sans OneDrive, pour que la TVA sur commissions puisse être écrite au journal",
+        "fait": true,
+        "preuve": "tests/compta-lot-booking-relecture-2.test.js, « ancien jeu et textes en base » ; hors dépôt, les 7 vraies factures relues, 7 écritures de TVA au total attendu ; les 7 textes en base vus complets. Le passage réel reste à faire après la mise en ligne"
+      },
+      {
+        "demande": "Aucun loyer ni aucune commission changé ou perdu par cette relecture",
+        "fait": true,
+        "preuve": "tests/compta-lot-booking-relecture-2.test.js, « montant, date, bien, période ou « à prouver » différent » et « robot » ; hors dépôt, mêmes ventes et mêmes montants dus sur les 7 vraies factures"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Jeu actif rangé par booking-v1, textes des factures complets en base, OneDrive absent",
+        "fait": true,
+        "preuve": "tests/compta-lot-booking-relecture-2.test.js, essai « ancien jeu et textes en base » ; hors dépôt, les 7 vraies factures : mêmes ventes et mêmes montants dus au centime, pays et mention lus sur les 7, 7 écritures de TVA au total attendu ; les 7 vrais textes en base sont complets et sans passage masqué"
+      },
+      {
+        "cas": "Deuxième passage, jeu déjà en booking-v2",
+        "fait": true,
+        "preuve": "tests/compta-lot-booking-relecture-2.test.js, essai « ancien jeu et textes en base » (2e passage)"
+      },
+      {
+        "cas": "Ordre du passage depuis la base",
+        "fait": true,
+        "preuve": "tests/compta-lot-booking-relecture-2.test.js, essai « robot : relecture avant la taxe puis le journal »"
+      },
+      {
+        "cas": "Un montant, une date, un bien ou une période relu différent de l'ancien jeu",
+        "fait": true,
+        "preuve": "tests/compta-lot-booking-relecture-2.test.js, essai « montant, date, bien, période ou « à prouver » différent » : six formes, rien écrit"
+      },
+      {
+        "cas": "Texte d'une facture absent, tronqué, incomplet, lu par reconnaissance d'image ou avec un passage masqué",
+        "fait": true,
+        "preuve": "tests/compta-lot-booking-relecture-2.test.js, essai « texte absent, coupé, incomplet, lu par reconnaissance d'image ou masqué » : sept formes, rien écrit"
+      },
+      {
+        "cas": "Mention ou pays de TVA absent du texte",
+        "fait": true,
+        "preuve": "tests/compta-lot-booking-relecture-2.test.js, essai « mention et pays de TVA absents »"
+      },
+      {
+        "cas": "Factures de conciergerie (lecteurs sans ancienne version déclarée), jeu absent, ou jeu d'une version inconnue",
+        "fait": true,
+        "preuve": "tests/compta-lot-booking-relecture-2.test.js, essai « version inconnue, réglages changés, jeu illisible »"
+      },
+      {
+        "cas": "Jeu remplacé par un autre robot pendant la relecture",
+        "fait": true,
+        "preuve": "tests/compta-lot-booking-relecture-2.test.js, essai « jeu remplacé par un autre robot »"
+      },
+      {
+        "cas": "OneDrive revient plus tard, le robot habituel repasse",
+        "fait": true,
+        "preuve": "tests/compta-lot-booking-relecture-2.test.js, essai « OneDrive revenu » : déjà lues ; avec un FEC changé, jeu refait sans relecture"
+      },
+      {
+        "cas": "Réglages de la source (biens, règles) changés depuis l'ancien jeu",
+        "fait": true,
+        "preuve": "tests/compta-lot-booking-relecture-2.test.js, essai « version inconnue, réglages changés, jeu illisible » ; réglages du vrai jeu en base égaux à ceux du dépôt"
+      },
+      {
+        "cas": "Relecture refusée ou en panne",
+        "fait": true,
+        "preuve": "tests/compta-lot-booking-relecture-2.test.js, essai « robot » : refus et panne de la relecture, les quatre opérations passent ; taxe de séjour pas rangée : journal pas refait, celui en place reste"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot-booking-relecture-2.test.js, « version inconnue, réglages changés, jeu illisible » et « texte absent, coupé »",
+      "service_sature": "tests/compta-lot-booking-relecture-2.test.js, « robot » : opération en panne = écart dit, la suite passe avec l'ancien jeu ; taxe en panne = journal en place gardé",
+      "donnee_absente": "tests/compta-lot-booking-relecture-2.test.js, « texte absent, coupé » et jeu absent dans « version inconnue »"
+    },
+    "tests": "Avant la correction de relecture : 221 fichiers touchés ou voisins, 2726 essais réussis, 0 échec, 24 sautés ; après : fichiers touchés par la correction, 399 réussis, 0 échec, puis 63 réussis sur les deux derniers fichiers ; après réunion avec le lot calcul-a-part : 44 puis 777 réussis, 0 échec. Types et style : 0 erreur. Suite complète : par la recette.",
+    "retour_arriere": "git revert du lot ; l'ancien jeu reste en base et le journal accepte les deux lectures (lot booking-relecture-1).",
+    "controle_en_ligne": "Au premier Classement depuis la base après la mise en ligne : « factures relues depuis la base : relues », même nombre d'écritures et mêmes totaux Booking, une écriture de TVA par facture, rien en 4456 ni 4457, statuts des loyers comparés à ceux d'avant."
+  }
+}

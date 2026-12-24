@@ -15,7 +15,7 @@ import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { depotSupabase } from './_pieces.js';
 import { porteEcriture } from './_porte.js';
-import { lireGroupe, ecrireGroupe, lignesFec, piecesDeLAnnee } from './_compta_base.js';
+import { CLE_TEXTE, lireGroupe, ecrireGroupe, lignesFec, piecesDeLAnnee } from './_compta_base.js';
 import { liasseFraiche } from './_compta_fin_table.js';
 import { pretsPourLiasse } from './_compta_liasse_juge.js';
 import { empreinteConfig, VERSION_JEU_CLASSEMENT } from '../compta/faits/classement.js';
@@ -24,14 +24,17 @@ import { aNouveauxDuFec } from '../compta/faits/journal.js';
 import { BIENS_LMNP, QUOTE_PART_A_PROUVER, biensAQuotePart } from '../compta/preuves/config-lmnp.js';
 import { ecrituresFinAnnee, VERSION_FIN_ANNEE } from '../compta/preuves/journal-fin-annee.js';
 import { odAffectation, journalAvecAffectation, VERSION_AFFECTATION } from '../compta/preuves/affectation.js';
+import { avisFonciers, avisRanges } from '../compta/preuves/impots-payes.js';
+import { reglesAbonnements } from '../compta/preuves/abonnements.js';
 import { journalLmnp, VERSION_JOURNAL_LMNP } from '../compta/preuves/journal-lmnp.js';
 import { VERSION_JOURNAL_PRETS } from '../compta/preuves/journal-prets.js';
 import { lireDecisions } from '../compta/preuves/sans-justificatif.js';
 import { dotationsManquantes } from '../compta/preuves/fec-causes.js';
 import { comparerFec, VERSION_FEC_COMPTES } from '../compta/preuves/fec-comptes.js';
 import { CONFIG_PLATEFORMES, JEUX_PLATEFORMES, VERSION_PLATEFORMES, ecrituresPlateformes, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
+import { avecSommesDues, soldesDifferents } from '../compta/preuves/somme-due-plateformes.js';
 import { CONFIG_GERANTS, JEUX_LUS_GERANTS, VERSION_JOURNAL_GERANTS, ecrituresGerants } from '../compta/preuves/journal-gerants.js';
-import { CONFIG_CONCIERGERIE, JEUX_CONCIERGERIE, VERSION_CONCIERGERIE, ecrituresConciergerie, piecesConciergerie } from '../compta/preuves/journal-conciergerie.js';
+import { CONFIG_CONCIERGERIE, JEUX_CONCIERGERIE, VERSION_CONCIERGERIE, ecrituresConciergerie, empreintesConciergerie, piecesConciergerie } from '../compta/preuves/journal-conciergerie.js';
 import { CONFIG_AUTRE_PROFIL, VERSION_AUTRE_PROFIL, ecrituresAutreProfil, exportsAutresProfils, jeuxAutreProfil } from '../compta/preuves/journal-autre-profil.js';
 import { CONFIG_TVA_COMMISSIONS, VERSION_TVA_COMMISSIONS, ecrituresTvaCommissions, jeuxTvaCommissions, tvaInattendue } from '../compta/preuves/journal-tva-commissions.js';
 import { memeBien } from './_meme_bien.js';
@@ -45,7 +48,7 @@ const JOURNAL = req('../config/journal-entites.json').lmnp;
 const REGLES_CASES = req('../config/liasse_is.json').resultat;
 /** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */
 const JEUX_LUS_PLATEFORMES = [...JEUX_PLATEFORMES, 'nuits', 'paypal', 'taxe-tva'];
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-21'; // lot A77t : affectation du résultat de N-1
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-25'; // lot A77t : affectation du résultat de N-1
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
@@ -145,7 +148,7 @@ async function lireAutreProfil(faits, an, config) {
 }
 
 /** champs d'une pièce qui décident du compte, et eux seuls (leur empreinte est dans « sources ») */
-const pieceUtile = (/** @type {any} */ p) => Object.fromEntries(['cle', 'domaine', 'type', 'theme', 'bien', 'bien_du_dossier', 'vendeur', 'remarque', 'date', 'montant', 'montant_verifie', 'montant_ocr', 'devise', 'periode_du', 'periode_au', 'nom', 'empreinte_fichier'].map((k) => [k, p[k] ?? null]));
+const pieceUtile = (/** @type {any} */ p) => Object.fromEntries(['cle', 'domaine', 'type', 'theme', 'bien', 'bien_du_dossier', 'vendeur', 'remarque', 'date', 'montant', 'montant_verifie', 'montant_ocr', 'devise', 'periode_du', 'periode_au', 'nom', 'empreinte_fichier', 'numero'].map((k) => [k, p[k] ?? null]));
 
 /** écritures de fin d'année de la liasse rangée, seulement si elle est à jour ; sinon od = null (jamais une liste vide) */
 function finAnnee(/** @type {{ l: any, fr: { ok: boolean, raison?: string } }} */ { l, fr }, /** @type {number} */ an, /** @type {string[]} */ biensQuotePart, /** @type {any} */ calcul, /** @type {any} */ dePieces) {
@@ -210,13 +213,20 @@ async function ranger(an, d) {
     : jeu.version_code !== VERSION_JEU_CLASSEMENT || jeu.config_sha !== empreinteConfig(cfgClassement) || (jeu.verdicts_sha ?? null) !== (verdicts.sha ?? null) ? 'classement-perime' : !rl ? 'releves-absents' : !rel ? 'releves-illisibles' : !lues.ok ? 'decisions-illisibles' : null;
   // pièces des lignes reliées (lot A77f) et des dettes de clôture (lot A77g), tous domaines : une clé présente deux fois doit se voir ; relues juste avant l'écriture
   const utiles = new Set((jeu && Array.isArray(jeu.lignes) ? jeu.lignes : []).filter((/** @type {any} */ x) => x && x.statut === 'piece-reliee' && Array.isArray(x.pieces)).flatMap((/** @type {any} */ x) => x.pieces.map(String)));
+  // factures des abonnements mensuels (lot A26j-6)
+  const abos = new Set(reglesAbonnements(cfg.abonnements)); if (jeu && Array.isArray(jeu.lignes) && verdicts.ok) for (const x of jeu.lignes) if (x && abos.has(String(x.regle))) for (const v of verdicts.parLigne.get(String(x.id)) || []) for (const c of Array.isArray(v.pieces) ? v.pieces : []) utiles.add(String(c));
   const dc = liasse.fr.ok && liasse.l && liasse.l.fin_lmnp ? liasse.l.fin_lmnp.dettes_cloture : null;
   for (const x of dc && Array.isArray(dc.dettes) ? dc.dettes : []) if (x && x.cle != null) utiles.add(String(x.cle));
   // vendeur des pièces reliées à un débit (lot A77h) : une facture de plateforme déjà en charge ; vendeur non lu = nom du fichier, sinon null
   const debits = clesDebits(jeu, verdicts), reliees = piecesReliees(jeu, verdicts), aLire = new Set([...utiles, ...(debits || [])]), aussi = jc.some(Boolean); // pièces de la conciergerie (lot A77L) : celles des documents de ses jeux, à son nom, ou reliées
+  // détail imprimé des factures de la conciergerie (lot A26j-5) : texte gardé, par clé exacte ; vide = détail non lu
+  const empreintes = empreintesConciergerie(jc), textesDe = async (/** @type {string[]} */ shas) => { const m = shas.length ? await lireGroupe(depot, shas.map((x) => CLE_TEXTE + x)) : new Map(); return Object.fromEntries(shas.map((x) => [x, m.get(CLE_TEXTE + x) ?? null])); };
+  // avis de taxe foncière prouvés par la liasse (lot foncier-prouve-1) : leur texte gardé, tous les avis rangés de l'année et le jugement des immeubles
+  const finL = liasse.fr.ok && liasse.l && liasse.l.fin_lmnp ? liasse.l.fin_lmnp : null, fonciers = new Set(avisFonciers(finL && finL.impots));
   const lirePieces = async () => {
     const toutes = aLire.size || aussi ? await piecesDeLAnnee(avecFaits, an) : [], lues = toutes.filter((/** @type {any} */ p) => aLire.has(String(p.cle))), deJeu = aussi ? new Set([...piecesConciergerie(toutes, jc), ...toutes.filter((/** @type {any} */ p) => utiles.has(String(p.cle)) || (reliees || []).includes(String(p.cle)))]) : new Set();
-    return { conciergerie: [...deJeu].map(pieceUtile), pieces: lues.filter((/** @type {any} */ p) => utiles.has(String(p.cle))).map(pieceUtile), debits: debits && debits.flatMap((cle) => { const ps = lues.filter((/** @type {any} */ p) => String(p.cle) === cle); return ps.length ? ps.map((/** @type {any} */ p) => ({ cle, vendeur: p.vendeur || p.nom || null })) : [{ cle, vendeur: null }]; }) };
+    const deTaxe = [...new Set(lues.filter((/** @type {any} */ p) => fonciers.has(String(p.cle)) && p.empreinte_fichier).map((/** @type {any} */ p) => String(p.empreinte_fichier)))].sort();
+    return { textes: await textesDe(empreintes), textes_avis: await textesDe(deTaxe), avis: avisRanges(toutes), conciergerie: [...deJeu].map(pieceUtile), pieces: lues.filter((/** @type {any} */ p) => utiles.has(String(p.cle))).map(pieceUtile), debits: debits && debits.flatMap((cle) => { const ps = lues.filter((/** @type {any} */ p) => String(p.cle) === cle); return ps.length ? ps.map((/** @type {any} */ p) => ({ cle, vendeur: p.vendeur || p.nom || null })) : [{ cle, vendeur: null }]; }) };
   };
   const relues = await lirePieces(), { pieces } = relues, pieces_sha = sha(relues);
   const fin = finAnnee(liasse, an, biens, M.ecrituresFinAnnee, { pieces, biensConnus, comptesPieces: cfg.comptes_pieces, piecesReliees: reliees }), prets = pretsPourLiasse(an, liasse.jr);
@@ -229,7 +239,7 @@ async function ranger(an, d) {
   // comptes rendus des gérants (lot A77j)
   const cles_gerants = jg.map((j) => (j ? j.cle : null)), ger = M.ecrituresGerants({ an, comptes: cfg.intermediaires || {}, exploitant: cfg.exploitant, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_LUS_GERANTS.map((id, i) => [id, jg[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, lignesAvecPiece: lignesAvecPiece(jeu, verdicts), ouvertures: ouv.ouvertures });
   // factures mensuelles de la conciergerie (lot A77L)
-  const cles_conciergerie = jc.map((j) => (j ? j.cle : null)), con = M.ecrituresConciergerie({ an, comptes: cfg.intermediaires || {}, comptesPieces: cfg.comptes_pieces, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_CONCIERGERIE.map((id, i) => [id, jc[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, pieces: relues.conciergerie, piecesReliees: reliees, ouvertures: ouv.ouvertures });
+  const cles_conciergerie = jc.map((j) => (j ? j.cle : null)), con = M.ecrituresConciergerie({ an, comptes: cfg.intermediaires || {}, comptesPieces: cfg.comptes_pieces, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_CONCIERGERIE.map((id, i) => [id, jc[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, pieces: relues.conciergerie, piecesReliees: reliees, ouvertures: ouv.ouvertures, textes: relues.textes });
   // TVA due sur les commissions des plateformes étrangères (lot tva-commissions-1)
   const cles_tva = jt.map((j) => (j ? j.cle : null)), tvaC = M.ecrituresTvaCommissions({ an, tva: cfgTaxe.tva, jeux: Object.fromEntries(idsTva.map((id, i) => [id, jt[i]])), versements: ap.pieces, attendus: (cfgTaxe.taxe.autresProfils || []).length > 0 });
   const codesDe = (/** @type {string} */ quoi, /** @type {any} */ r) => { const nb = (/** @type {string[]} */ etats) => r.familles.filter((/** @type {any} */ x) => etats.includes(x.etat)).length, refusees = nb(['refusee']), incompletes = nb(['incomplete', 'absente']);
@@ -241,12 +251,12 @@ async function ranger(an, d) {
 
   // lot A77t (étape 77, a11) : affectation du résultat de N-1 en OD du 1er janvier ; à-nouveaux écartés par le journal = calcul refait sans elle
   const { j, codes: codesAff } = journalAvecAffectation({ an, affectation: M.odAffectation({ an, ouvertures: ouv.ouvertures, exploitant: cfg.exploitant }),
-    calculer: (/** @type {any[]} */ aff) => M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od: fin.od, odPlateformes: [...plat.od, ...aut.od, ...ger.od, ...con.od, ...tvaC.od, ...aff], biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus, pieces, biensConnus, decisions: lues.ok ? lues.decisions : null, libelles }) });
+    calculer: (/** @type {any[]} */ aff) => M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od: fin.od, odPlateformes: [...plat.od, ...aut.od, ...ger.od, ...con.od, ...tvaC.od, ...aff], biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus, pieces, biensConnus, decisions: lues.ok ? lues.decisions : null, libelles, taxes: finL ? { impots: finL.impots ?? null, immeubles: finL.immeubles ?? null, avis: relues.avis, textes: relues.textes_avis } : null }) });
   if (j.erreur) return finir({ erreur: 'journal-en-erreur', detail: j.erreur }, { erreur: 'journal-en-erreur' }, { ok: false, code: 'journal-en-erreur' });
   const fl = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp : null, manquantes = fl && fin.resultat ? dotationsManquantes({ an, tableau: fl.dotations, achatsLus: acquisitionsLues(fl.acquisitions, an), ecartees: fin.resultat.ecartees, refusees: j.listes && j.listes.refusees }) : null;
   const c = fec ? M.comparerFec({ an, cfg, journal: j, fec: fec.lignes, causes: null, calculees: true, dotationsEcartees: manquantes, biensQuotePart: biens }) : { erreur: fecFaux ? 'FEC du cabinet : jeu sans document ou nombre de lignes différent' : 'fec-absent' };
-  const restes = restesIntermediaires(cfg.intermediaires, j.balance, [...plat.familles, ...ger.familles, ...con.familles]), inattendus = (/** @type {boolean} */ oui) => restes.filter((/** @type {any} */ x) => x.egal === false && JEUX_CONCIERGERIE.includes(x.famille) === oui).length;
-  const plus = [...fin.codes, ...codesAff, ...codesPlat, ...[['tva-inattendue', tvaInattendue(j.ecritures, cfgTaxe.tva)], ['gerants-solde-inattendu', inattendus(false)], ['conciergerie-solde-inattendu', inattendus(true)]].filter(([, n]) => n).map(([code, nombre]) => ({ code, nombre })), ...(ouv.code ? [{ code: ouv.code }] : []), ...(fec || fecFaux ? [] : [{ code: 'fec-absent' }])];
+  const restes = avecSommesDues(restesIntermediaires(cfg.intermediaires, j.balance, [...plat.familles, ...ger.familles, ...con.familles]), { an, journal: j, jeux: pf.jeux, airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, classement: jeu.lignes, banque: lignes }), inattendus = (/** @type {boolean} */ oui) => restes.filter((/** @type {any} */ x) => x.egal === false && JEUX_CONCIERGERIE.includes(x.famille) === oui).length;
+  const plus = [...fin.codes, ...codesAff, ...codesPlat, ...[['tva-inattendue', tvaInattendue(j.ecritures, cfgTaxe.tva)], ['gerants-solde-inattendu', inattendus(false)], ['conciergerie-solde-inattendu', inattendus(true)], ['plateformes-solde-different', soldesDifferents(restes)]].filter(([, n]) => n).map(([code, nombre]) => ({ code, nombre })), ...(ouv.code ? [{ code: ouv.code }] : []), ...(fec || fecFaux ? [] : [{ code: 'fec-absent' }])];
   const code = j.raisons.some((/** @type {any} */ r) => r.code === 'moteur-faux') ? 'moteur-faux' : c.erreur && (fec || fecFaux) ? enErreur(c.erreur) : null;
   const liste = j.controles.a_prouver.length, o = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp.ouverture : null;
   // jambes à prouver déjà dans les écritures (statut, raison) : comptées seulement
