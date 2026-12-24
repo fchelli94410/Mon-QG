@@ -1,0 +1,159 @@
+{
+ "lot": "achats-fci-lecture-2",
+ "demande": [
+  "Les trois points moyens laissés par la relecture du premier lot sont fermés : mention de TVA niée, libellé coupé au bord de la colonne, autres formes de net à payer",
+  "Les petites limites vues par le même relecteur sont fermées aussi : avoirs au pluriel, phrase qui commence par « Avoir un », n° de TVA étranger à points, couronnes, très longues suites d'espaces",
+  "Lecteur seul : aucune écriture comptable, aucun chiffre existant changé, mêmes valeurs sur les vraies pièces déjà essayées"
+ ],
+ "existant": "compta/faits/facture-recue.js (lireMention, lignesTableau, netJuste, titreAvoir), config/lecteurs.json, tests/achats-fci-lecture-1.test.js (textes inventés des deux modèles, réutilisés). Le second dossier (factures 2026 rangées dans les frais) fait l'objet d'un lot à part, déjà relu avec celui-ci",
+ "preuve_de_fin": "Tests inventés, suite complète à 0 échec ; essai hors dépôt : textes des vraies pièces des deux modèles lus par l'ancien et le nouveau code, mêmes valeurs et mêmes raisons",
+ "cas_reels": [
+  {
+   "cas": "Mention de TVA niée autrement : « nous n'avons pas exercé l'option… », « absence d'option… », « renonciation à l'option… », « (non) » ou « option non exercée » derrière la forme",
+   "attendu": "À prouver : mention ; jamais une catégorie",
+   "piege": true
+  },
+  {
+   "cas": "Négation coupée par un retour à la ligne avant la forme (« nous n'avons pas exercé / l'option… »)",
+   "attendu": "À prouver : mention",
+   "piege": true
+  },
+  {
+   "cas": "Mention ordinaire précédée d'une phrase sans rapport qui contient « pas », sur la même ligne après un point",
+   "attendu": "Mention lue, aucune raison",
+   "piege": true
+  },
+  {
+   "cas": "« Nous ne pratiquons pas d'escompte » sans point, puis la mention à la ligne ou dans la colonne suivante",
+   "attendu": "Mention lue, aucune raison",
+   "piege": true
+  },
+  {
+   "cas": "Libellé du modèle tableau qui déborde à gauche de sa colonne, coupe tombant sur une espace",
+   "attendu": "À prouver : lignes ; aucun libellé amputé",
+   "piege": true
+  },
+  {
+   "cas": "Colonne « Article » remplie (« Prestation »), bien séparée du libellé",
+   "attendu": "Libellé lu, aucune raison",
+   "piege": true
+  },
+  {
+   "cas": "« Reste dû », « Solde dû », « Montant à payer », « Montant à régler » différents du TTC",
+   "attendu": "À prouver : net",
+   "piege": false
+  },
+  {
+   "cas": "Les mêmes, égaux au TTC",
+   "attendu": "Aucune raison",
+   "piege": true
+  },
+  {
+   "cas": "« Avance versée », « Déjà réglé », « Acompte » suivis d'un nombre sans décimales ou d'une date",
+   "attendu": "À prouver : net, même si le montant est égal au TTC",
+   "piege": true
+  },
+  {
+   "cas": "« Acompte de 30 % à la commande » dans les conditions",
+   "attendu": "Pourcentage seul : aucune raison",
+   "piege": true
+  },
+  {
+   "cas": "Étiquette de net à payer dont la valeur est à la ligne suivante, ou absente",
+   "attendu": "À prouver : net, jamais ignorée",
+   "piege": true
+  },
+  {
+   "cas": "Case « Acompte » vide et ligne « Avoir sur Facture » d'un titre",
+   "attendu": "Ne comptent pas, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Phrase légale : « tout solde dû porte intérêt »",
+   "attendu": "Pas prise pour une étiquette",
+   "piege": true
+  },
+  {
+   "cas": "Titre au pluriel « Avoirs »",
+   "attendu": "Avoir, à prouver",
+   "piege": false
+  },
+  {
+   "cas": "Phrase qui commence par « Avoir un compte… »",
+   "attendu": "Pas un avoir",
+   "piege": true
+  },
+  {
+   "cas": "N° de TVA étranger écrit avec des points",
+   "attendu": "À prouver : fournisseur",
+   "piege": true
+  },
+  {
+   "cas": "Couronnes suédoises, danoises ou norvégiennes",
+   "attendu": "À prouver : devise",
+   "piege": false
+  },
+  {
+   "cas": "Texte avec de très longues suites d'espaces ou de lignes vides",
+   "attendu": "Lu en moins d'une seconde",
+   "piege": true
+  },
+  {
+   "cas": "Version du lecteur",
+   "attendu": "Nouvelle version v2 ; aucun fait n'est encore rangé en v1 (lu en base le 24/12), rien à relire",
+   "piege": true
+  },
+  {
+   "cas": "Passage « depuis la base » avant tout passage complet",
+   "attendu": "Réserve « pas encore lu », comme avec v1 (lot jeu-neuf-societes-1)",
+   "piege": true
+  },
+  {
+   "cas": "Les vraies pièces déjà essayées",
+   "attendu": "Mêmes valeurs, mêmes raisons qu'avec le premier lot",
+   "piege": false
+  },
+  {
+   "cas": "Autre société ou autre année",
+   "attendu": "Rien de propre à une société dans le lecteur : SIREN et taux viennent des réglages",
+   "piege": false
+  },
+  {
+   "cas": "Journal, TVA et liasse de la société",
+   "attendu": "Aucun chiffre changé",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Texte vide ou modèle inconnu : à prouver, aucune valeur rangée, comme avant",
+  "service_sature": "Rangement commun non modifié : fichier injoignable = compté manquant, jeu incomplet",
+  "donnee_absente": "Étiquette sans valeur : à prouver ; SIREN absent : passage refusé, comme avant"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot achats-fci-lecture-1 relu « pro » deux fois et envoyé en recette le 24/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/faits/facture-recue.js et son test : à moi seul, confirmé par le fil FCI ; config/lecteurs.json : une valeur"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Textes des vraies pièces gardés hors du dépôt"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Refuser à tort une vraie facture : essai sur tous les vrais textes avant la relecture. Version v2 : aucun jeu v1 en base, donc aucun passage « depuis la base » coupé ; si un passage complet range v1 avant la mise en ligne, un nouveau passage complet suit"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : l'entrée disparaît, les faits rangés ne servent plus à rien, aucun chiffre à refaire"
+  }
+ },
+ "avis_avant_code": {
+  "relecteur": "agent neuf a2c050e3fc8a9e493",
+  "verdict": "pro",
+  "avis": "Avis donné sur la fiche commune (ce lot et celui du second dossier) : pro, 0 grave, 6 moyens (tous sur le second dossier, gardés pour son lot) et 5 faibles. Ceux du lecteur sont portés ici : phrase d'escompte sans point, colonne Article remplie, règlement égal au TTC, phrase légale sur le solde dû, essai existant qui fixe la version v1 à changer. Cas et pannes jugés suffisants après ces ajouts."
+ }
+}
