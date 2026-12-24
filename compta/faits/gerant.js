@@ -81,6 +81,16 @@ const entourage = (/** @type {string} */ ligne, /** @type {RegExpMatchArray} */ 
 };
 const propre = (/** @type {string} */ t) => masquerTexte(t.replace(/€/g, ' ').replace(/\s+/g, ' ').trim()).texte;
 
+/** même longueur que le texte reçu : les positions restent justes @param {string} texte */
+const normaliser = (texte) => texte.replace(/[\u202f\u2009\u2007\u200a]/g, ' ').replace(/(?<=\d)['’](?=\d{3}(?!\d))/g, ' ').replace(/[\p{Pd}\u2212\uFE63\uFF0D\u2796\u02D7\u2043\u00AD]/gu, '-');
+
+/** montant écrit exactement à une position du texte gardé (centimes, sans signe), ou null : même lecture que faitsGerant @param {string} texte @param {number} position */
+export function montantEcritA(texte, position) {
+  const lu = normaliser(texte), re = new RegExp(MONTANT.source, 'g'); re.lastIndex = position;
+  const m = re.exec(lu), v = m && m.index === position ? montant(m[1]) : null;
+  return v != null && Number.isInteger(v) ? v : null;
+}
+
 /** @param {{ texte: string, octetsSha: string, nom: string, id: string, modifie?: string | null }} f */
 export function faitsGerant(f) {
   if (!/^[0-9a-f]{64}$/.test(String(f.octetsSha))) throw new Error('compte rendu : empreinte du PDF invalide');
@@ -95,7 +105,7 @@ export function faitsGerant(f) {
   const masquer = (/** @type {number} */ pos, /** @type {string} */ ligne) => { const n = [...ligne.matchAll(MONTANT)].length + [...ligne.matchAll(SUSPECT)].length; const lettres = /[A-Za-zÀ-ÿ]/.test(ligne) ? 1 : 0; if ((n || lettres) && colonnes) faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos, version: VERSION_GERANT }), { champs: { nombres_masques: n, lignes_masquees: lettres }, texte_sha: texteSha }]); };
   // lot 3d : espaces fines et apostrophes de milliers = espace ; signes moins typographiques = « - » (même longueur : les
   // positions restent celles du texte reçu)
-  const lu = texte.replace(/[\u202f\u2009\u2007\u200a]/g, ' ').replace(/(?<=\d)['’](?=\d{3}(?!\d))/g, ' ').replace(/[\p{Pd}\u2212\uFE63\uFF0D\u2796\u02D7\u2043\u00AD]/gu, '-');
+  const lu = normaliser(texte);
   for (const ligne of lu.split('\n')) {
     const pos = debut; debut += ligne.length + 1;
     // étiquette d'identifiant (lot 3d ter) : sa ligne et les CACHER_APRES lignes non vides suivantes ne sont jamais gardées
