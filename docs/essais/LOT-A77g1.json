@@ -1,6 +1,6 @@
 {
  "lot": "A77g1",
- "code": "9adff37e42ebe7581c68920c5bab4054f2eb3b83",
+ "code": "207bd70ec040c310ba09ff0519830d5c76bd65a7",
  "cas": [
   {
    "cas": "Vrai LMNP 2025 : un seul compte 408 d'ouverture (408100, sans auxiliaire), au crédit ; dans le FEC 2024 rangé (jeu « fec » de 2024), une seule écriture de clôture datée du 31/12/2024, journal du cabinet, hors journal d'ouverture, qui le crédite : honoraires (622600) au débit, 408100 au crédit, même montant ; libellé « FNP … BILAN 2024 ».",
@@ -10,7 +10,7 @@
   {
    "cas": "FEC 2024 : la même catégorie a aussi, au 01/01/2024, l'extourne par le cabinet de la charge à payer de 2023 (journal du cabinet, débit 408100) et, au journal d'ouverture, les anciennes paires « FNP » et « Ext.FNP » des années 2019 à 2022.",
    "conforme": true,
-   "resultat": "tests/compta-lotA77g1.test.js « piège : extourne du 1/1 de N-1 et paires du journal d'ouverture jamais extournées » : seule l'écriture du 31/12 hors ouverture est reprise ; journaux d'ouverture vides, null ou absents = aucune extourne, cause journaux-ouverture-absents ; liste dans config_sha (api/_compta_journal_lmnp.js). Vrai FEC 2024 : l'écriture DK 81 du 01/01/2024 et les paires FNP/Ext.FNP du journal d'ouverture ne sont pas reprises (une seule extourne)."
+   "resultat": "tests/compta-lotA77g1.test.js « piège : extourne du 1/1 de N-1 et paires du journal d'ouverture jamais extournées » : seule l'écriture du 31/12 hors ouverture est reprise ; journaux d'ouverture vides, null ou absents = aucune extourne, cause journaux-ouverture-absents ; liste dans config_sha (test « empreinte : la liste des journaux d'ouverture entre dans config_sha »). Vrai FEC 2024 : l'écriture DK 81 du 01/01/2024 et les paires FNP/Ext.FNP du journal d'ouverture ne sont pas reprises (une seule extourne)."
   },
   {
    "cas": "Somme des écritures de clôture qui créditent un compte différente de son solde d'ouverture (une écriture manque, ou le 408 a été soldé autrement en N-1).",
@@ -45,7 +45,7 @@
   {
    "cas": "Deux auxiliaires sur 408 (aux_num différent, données inventées seulement : le FEC LMNP réel est en fec-v1 sans aux_num) : deux écritures distinctes, une par auxiliaire.",
    "conforme": true,
-   "resultat": "tests/compta-lotA77g1.test.js « piège : deux auxiliaires (inventés) » : auxiliaire juste extourné avec son aux, l'autre extourne-incomplete ; côté journal, dette comptée par compte et auxiliaire (journal-lmnp.js › extournesGardees)."
+   "resultat": "tests/compta-lotA77g1.test.js « piège : deux auxiliaires (inventés) » : auxiliaire juste extourné avec son aux, l'autre extourne-incomplete ; tests/compta-lotA77g1-pieces.test.js « dette 408 par compte ET auxiliaire » : une extourne d'un autre auxiliaire ne solde rien et n'est pas écrite."
   },
   {
    "cas": "Faits du FEC N-1 : ligne illisible (lireLigneFec rend ligne null ou une raison), ligne sans numéro d'écriture (champs.ecriture_num absent), écriture déséquilibrée.",
@@ -55,7 +55,7 @@
   {
    "cas": "À-nouveaux refusés (un à-nouveau sur un compte réservé : aucun à-nouveau écrit) ou extourne refusée par le contrôle des écritures reçues (forme, équilibre, compte réservé 471, 512, 58).",
    "conforme": true,
-   "resultat": "tests/compta-lotA77g1.test.js « piège branché : à-nouveaux refusés (compte réservé) » : aucune extourne écrite, refusée avec « à-nouveaux non écrits » ; « piège branché : extourne du module mal datée, déséquilibrée, en double, hors OD, sur un compte réservé, ou qui ne solde pas au centime » : refusée, 408100 reste dans dettes_ouvertes, témoin sain écrit ; soldesAn inchangé (seule la liste des dettes exclut les comptes soldés)."
+   "resultat": "tests/compta-lotA77g1.test.js « piège branché : à-nouveaux refusés (compte réservé) » et « piège branché (relecture 1, GRAVE) : à-nouveaux refusés par la garde du moteur (déséquilibrés) » : aucune extourne écrite, refusée avec « à-nouveaux non écrits », 408100 gardé dans dettes_ouvertes, aucun solde au 408 ; « piège branché : extourne du module mal datée, déséquilibrée, en double, hors OD, sur un compte réservé, ou qui ne solde pas au centime » : refusée, 408100 reste dans dettes_ouvertes, témoin sain écrit ; soldesAn inchangé (seule la liste des dettes exclut les comptes soldés)."
   },
   {
    "cas": "FEC de N-1 absent ou illisible (à-nouveaux null).",
@@ -80,7 +80,7 @@
   {
    "cas": "Charge de l'an dernier extournée : ligne de banque de N classée sur un compte de charge que l'extourne crédite (paiement possible de la facture 408).",
    "conforme": true,
-   "resultat": "tests/compta-lotA77g1.test.js « piège branché : charge extournée » : FNP sur 614000 = la ligne de banque classée 614000 garde « charge de l'an dernier extournée, à prouver : ce paiement peut la solder » ; FNP sur 622600 = aucune ligne avec cette raison et plus aucune ligne avec le blocage des dettes ; témoin 401 ouvert = blocage présent."
+   "resultat": "tests/compta-lotA77g1-pieces.test.js « pièce reliée sur la charge extournée » : chemin pièce reliée, la ligne garde la raison et reste à prouver, une autre charge non, sans extourne le blocage revient ; tests/compta-lotA77g1.test.js « piège branché : charge extournée » (chemin règle) : FNP sur 614000 = la ligne de banque classée 614000 garde « charge de l'an dernier extournée, à prouver : ce paiement peut la solder » ; FNP sur 622600 = aucune ligne avec cette raison et plus aucune ligne avec le blocage des dettes ; témoin 401 ouvert = blocage présent."
   },
   {
    "cas": "Extourne sans règlement en N : facture jamais payée, facture datée de N-1 impayée au 31/12 de N, ou facture payée par un gérant ou la conciergerie.",
