@@ -32,6 +32,8 @@ test('sans facture : remboursé après 13, 28, 30 ou 90 jours oui, 91 jours ou a
   for (const date of ['2031-03-16', '2031-03-31', '2031-04-02', '2031-06-01']) couple([A(), R({ date })]);
   for (const date of ['2031-06-02', '2031-03-02']) rien([A(), R({ date })]);
   assert.match(juge([A(), R()]).get('a').raison, /solde nul$/);
+  // remboursement de l'année suivante : absent des lignes de l'exercice ; seul, l'achat ou le remboursement garde son verdict
+  assert.equal(juge([A({ date: '2031-12-20' })]).get('a').verdict, 'a-prouver'); assert.equal(juge([R({ date: '2031-01-05' })]).get('r').verdict, 'a-prouver');
 });
 
 test('carte à débit différé : dates d\'achat lues des deux côtés ; remboursement antérieur à l\'achat refusé', () => {
@@ -68,6 +70,10 @@ test('un nouveau couple libère le crédit : un autre achat du même montant hor
 
 test('montant, marchand ou compte différent : rien', () => {
   for (const o of [{ montant: 699 }, { montant: 300 }, { compte: 'B2' }, { compte: undefined }, { libelle: 'CARTE X1 REMBT AUTRE SHOP' }, { libelle: 'CARTE X1 REMBT ZORGLUB SHOPS' }]) rien([A(), R(o)]);
+  // relecture (MOYEN) : deux noms courts ou à chiffres ne sont pas le même marchand parce que la ville est la même
+  for (const [x, y] of [['H&M LYON', 'C&A LYON'], ['4ZORG ARLES', '3KRON ARLES'], ['ZG | COMMERCE ELECTRONIQUE LYON', 'KB | COMMERCE ELECTRONIQUE LYON']]) {
+    rien([A({ libelle: `CARTE X1 02/03 ${x}` }), R({ libelle: `CARTE X1 REMBT 01/04 ${y}` })]); couple([A({ libelle: `CARTE X1 02/03 ${x}` }), R({ libelle: `CARTE X1 REMBT 01/04 ${x}` })]);
+  }
   rien([A({ compte: undefined }), R({ compte: undefined })]); rien([A({ libelle: 'CARTE X1' }), R({ libelle: 'CARTE X1' })]);
 });
 

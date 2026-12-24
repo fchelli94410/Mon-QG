@@ -37,6 +37,8 @@ const GENERIQUES = new Set(['carte', 'rembt', 'remb', 'remboursement', 'commerce
 const jour = (/** @type {string} */ d) => Date.parse(`${String(d).slice(0, 10)}T12:00:00Z`) / 864e5;
 /** marchand écrit sur la ligne : mots du libellé (3 lettres ou plus), mots de carte et de remboursement, dates et numéros retirés */
 const marchand = (/** @type {any} */ l) => [...new Set(net(l.libelle).split(' ').filter((m) => m.length >= 3 && /^[a-z]+$/.test(m) && !GENERIQUES.has(m) && !/^x\d/.test(m)))].sort().join(' ');
+/** nom entier : comme marchand(), mais les mots courts et les mots à chiffres sont gardés (« H&M » n'est pas « C&A ») ; seuls le numéro de carte et la date jj/mm partent */
+const nomEntier = (/** @type {any} */ l) => net(String(l.libelle ?? '').replace(/\b\d\d\/\d\d\b/g, ' ')).split(' ').filter((m) => m && !GENERIQUES.has(m) && !/^x\d/.test(m)).sort().join(' ');
 const virement = (/** @type {any} */ l) => /\bvir(ement|t|s)?\b/.test(net(l.libelle));
 /** ligne reconnue payée par carte : mot « carte » au libellé, ou date d'achat valide lue sur le relevé de la carte ; jamais un prélèvement */
 const parCarte = (/** @type {any} */ l) => { const n = net(l.libelle); return !/\b(prlv|prelevements?)\b/.test(n) && (/\bcartes?\b/.test(n) || (/^\d{4}-\d\d-\d\d$/.test(String(l.date_achat ?? '')) && jour(l.date_achat) <= jour(l.date))); };
@@ -62,7 +64,7 @@ function achatsRembourses(libres, versLigne, contrats, reglage) {
   for (const d of libres) {
     if (d.montant >= 0 || !permise(d) || (versLigne.get(d.id) || []).some((p) => p.domaine !== 'lmnp')) continue;
     const c = enFace(d);
-    if (c.length !== 1 || !permise(c[0]) || versLigne.has(c[0].id) || enFace(c[0]).length !== 1 || (d.type !== 'piece' && c[0].type !== 'piece')) continue;
+    if (c.length !== 1 || nomEntier(c[0]) !== nomEntier(d) || !permise(c[0]) || versLigne.has(c[0].id) || enFace(c[0]).length !== 1 || (d.type !== 'piece' && c[0].type !== 'piece')) continue;
     couples.set(d, c[0]).set(c[0], d);
   }
   return couples;
