@@ -605,6 +605,7 @@
   "compta/preuves/fin-annee.js": "moteur",
   "compta/preuves/fin-lmnp.js": "moteur",
   "compta/preuves/gerants.js": "moteur",
+  "compta/preuves/impots-payes.js": "moteur",
   "compta/preuves/impots-taxes.js": "moteur",
   "compta/preuves/interets-courus.js": "moteur",
   "compta/preuves/intermediaires.js": "moteur",
