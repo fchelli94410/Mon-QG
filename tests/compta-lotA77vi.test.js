@@ -111,12 +111,12 @@ test('A77vi-17 : grand livre : le compte de la TVA due sur les achats dans l\'Un
 /** règles du dépôt ; « interne » admet en plus les noms inventés de ces essais */
 const CFGV = req('../config/classement.json'), CFGC = { ...CFGV, regles: CFGV.regles.map((/** @type {any} */ r) => (r.id === 'interne' ? { ...r, libelle: `${r.libelle}|dupont zz|virement fictif` } : r)) };
 const SOURCES = req('../config/intermediaires.json').sources, AN = 2031;
-/** journal d'une banque inventée : lignes [compte, jour, montant, libellé] @param {any[]} b @param {any} [cfg] */
-const journal = (b, cfg = LMNP) => {
+/** journal d'une banque inventée : lignes [compte, jour, montant, libellé] ; change : retouche d'une ligne classée @param {any[]} b @param {any} [cfg] @param {(l: any) => any} [change] */
+const journal = (b, cfg = LMNP, change = (/** @type {any} */ l) => l) => {
   const banque = b.map(([compte, jour, montant, libelle], k) => ({ compte, releve: 'r', rang: k + 1, date: `${AN}-${jour}`, montant, libelle }));
   const lignes = banque.map((l) => { const c = classer(l, CFGC), k = c.categorie || {}; return { id: `${l.compte}|r|${l.rang}#0`, compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, regle: c.regle, type: k.type || null, pcg: k.compte || null, bien: k.bien || null }; });
   const jeu = jeuClassement(AN, { journal: banque, cfg: CFGC, sources: SOURCES, lignes }, new Date(`${AN}-12-20T10:00:00.000Z`)).jeu[1];
-  const j = journalLmnp(/** @type {any} */ ({ an: AN, banque, classement: jeu.lignes, cfgClassement: CFGC, cfg, od: [], ouvertures: [], biensConnus: [], pieces: [] }));
+  const j = journalLmnp(/** @type {any} */ ({ an: AN, banque, classement: jeu.lignes.map(change), cfgClassement: CFGC, cfg, od: [], ouvertures: [], biensConnus: [], pieces: [] }));
   assert.equal(j.erreur, undefined);
   const face = (/** @type {number} */ r) => { const e = j.ecritures.find((/** @type {any} */ y) => String(y.source) === `${banque[r - 1].compte}|r|${r}`), l = e.lignes.find((/** @type {any} */ y) => !String(y.compte).startsWith('512')); return [l.compte, l.statut, l.raison, e.lib]; };
   return { j, banque, face };
@@ -158,9 +158,13 @@ test('A77vi-21 : au journal : réglage mal formé : tout au 108, à prouver, rai
   for (const r of [1, 2]) assert.deepEqual(face(r).slice(0, 3), [LMNP.exploitant, 'a-prouver', REGLAGE_ILLISIBLE]);
 });
 
-test('A77vi-22 : au journal : charge, dépense privée et prêt de même montant qu\'un retour : leur sort ne change pas', () => {
-  const b = (/** @type {any[]} */ plus) => [['CA', '03-10', -500, 'Carte X1234 SUPERMARCHE'], ['CA', '03-10', -500, 'Frais impayé dupont'], ...plus];
-  const a = journal(b([])), n = journal(b([['CA', '03-11', 500, i('11', REJET)]]));
-  for (const r of [1, 2]) assert.deepEqual(n.face(r), a.face(r));
-  assert.deepEqual(n.face(3).slice(0, 3), [LMNP.exploitant, 'a-prouver', ABSENT]);
+test('A77vi-22 : au journal : débit classé en charge, en pièce reliée, en prêt, privé ou déjà annulé : jamais pris par un retour de même montant', () => {
+  const de = (/** @type {string} */ type) => CFGC.regles.find((/** @type {any} */ r) => r.categorie.type === type && r.sens !== 'credit' && (type !== 'lmnp' || r.categorie.compte)), regle = (/** @type {string} */ type) => { const r = de(type); return { regle: r.id, type, statut: 'classee', pcg: r.categorie.compte || null }; };
+  const natures = { charge: regle('lmnp'), pret: regle('pret'), prive: regle('perso'), piece: { statut: 'piece-reliee', type: 'piece' }, annulee: { statut: 'annulee' } };
+  const debit = ['CA', '03-10', -500, i('10', WEB)], retour = ['CA', '03-13', 500, i('13', REJET)];
+  assert.equal(journal([debit, retour]).face(1)[0], LMNP.attente, 'sans retouche : le couple est annulé');
+  for (const [nom, o] of Object.entries(natures)) {
+    const change = (/** @type {any} */ l) => (l.montant < 0 ? { ...l, ...o } : l), seul = journal([debit], LMNP, change), avec = journal([debit, retour], LMNP, change);
+    assert.deepEqual(avec.face(1), seul.face(1), nom); assert.deepEqual(avec.face(2).slice(0, 3), [LMNP.exploitant, 'a-prouver', ABSENT], nom);
+  }
 });
