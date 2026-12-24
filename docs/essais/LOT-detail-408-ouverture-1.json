@@ -1,6 +1,6 @@
 {
  "lot": "detail-408-ouverture-1",
- "code": "ed224619d3729b256fa70497fdbaaae859190e92",
+ "code": "eac05adceafc39b1c017a79f427775eaf35cfe17",
  "cas": [
   {
    "cas": "408 d'ouverture en une ligne sans tiers ; grand livre de N-1 avec deux crédits au 31/12, libellés au nom du fournisseur réglé, somme égale (cas de Chelsy)",
@@ -130,7 +130,7 @@
   {
    "cas": "Avoir du fournisseur daté de l'exercice, avec ou sans clôture citée, du même montant T.T.C. qu'une facture citant la clôture d'avant (facture annulée puis refaite)",
    "conforme": true,
-   "resultat": "tests/detail-408-ouverture.test.js, données inventées : avoir du même montant citant la clôture d'avant ou aucune : ni lui ni la facture écrits, la facture refaite solde sa ligne ; avoir citant une autre clôture : n'annule pas cette facture ; plusieurs factures possibles et différentes : aucune écrite."
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : avoir du même montant citant la clôture d'avant ou aucune : ni lui ni la facture écrits, la facture refaite solde sa ligne ; avoir mêlé, inverse d'une facture mêlée : il l'annule aussi ; avoir ne citant que d'autres clôtures : n'annule pas cette facture, et une facture de l'exercice du même montant n'est plus « prouvée » ; hors du dépôt, 27667 tirages : ajouter une facture et son avoir ne change aucun solde ; plusieurs factures possibles et différentes : aucune écrite."
   },
   {
    "cas": "Avoir d'un autre montant alors qu'une facture citant la clôture d'avant n'est pas écrite",
