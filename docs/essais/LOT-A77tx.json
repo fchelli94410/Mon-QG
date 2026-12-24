@@ -1,0 +1,51 @@
+{
+ "lot": "A77tx",
+ "code": "e764ed7ac18e64e541c9e5016a423e817c0dd3d5",
+ "cas": [
+  {
+   "cas": "TVA des commissions Booking écrite par son module",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77h.test.js, test « A77tx » réussi : la phrase ne dit plus que toute la TVA des commissions manque"
+  },
+  {
+   "cas": "TVA des frais Airbnb et Abritel",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77h.test.js, test « A77tx » réussi : toujours dite non jugée"
+  },
+  {
+   "cas": "Facture de commission Booking non rangée",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77h.test.js, test « A77tx » réussi : la phrase dit que la TVA n'est écrite qu'avec la facture"
+  },
+  {
+   "cas": "Honoraires d'une conciergerie à facture annuelle, jamais écrits au journal",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77h.test.js, test « A77tx » réussi : la phrase reste, même si une demande la disait périmée"
+  },
+  {
+   "cas": "Partage par nuits d'un séjour à cheval sur deux exercices",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77h.test.js, test « A77tx » réussi : la phrase reste"
+  },
+  {
+   "cas": "Une ligne de banque classée deux fois dans le journal",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77se.test.js, test « banque incomplète ou classement absent » ; tests/compta-lotA77lg.test.js, test « banque incomplète » réussi : somme due inconnue pour Airbnb et Abritel, jamais zéro ; aucune lettre au lettrage"
+  },
+  {
+   "cas": "Autre réserve du journal, sans rapport avec la banque",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77se.test.js, test « banque incomplète ou classement absent » réussi : somme due et lettrage inchangés"
+  },
+  {
+   "cas": "Calcul des plateformes en erreur",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77h.test.js, test « A77tx » réussi : mêmes phrases rendues"
+  },
+  {
+   "cas": "Journal déjà rangé avant ce lot",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77d.test.js, test « A77h : loyer brut et commission écrits » ; version du module dans les sources du journal réussi : recalculé au passage suivant ; écritures et soldes identiques"
+  }
+ ]
+}
