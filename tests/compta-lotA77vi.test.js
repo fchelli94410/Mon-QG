@@ -4,6 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { intituleDe } from '../compta/faits/grand-livre.js';
+import { classer } from '../compta/preuves/classement.js';
+import { jeuClassement } from '../compta/faits/classement.js';
+import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 import { jugeVirements, REGLAGE_ILLISIBLE } from '../compta/preuves/virements-internes.js';
 
 const req = createRequire(import.meta.url);
@@ -77,7 +80,7 @@ test('A77vi-12 : livret du même relevé : la règle et la marque ; l\'une sans 
 });
 
 test('A77vi-13 : la sortie vers l\'épargne ne prend plus la place du virement mensuel, même classée par la règle générale', () => {
-  for (const r of ['epargne-virement', 'interne']) assert.deepEqual(dit(L('SG', '03-06', -500, 'VIR PERM | POUR: BANQUE Z'), L('BRED', '03-10', 500, 'Virement SEPA reçu'), L('N26', '03-12', -500, 'Vers Épargne Express', r)), ['paire', 'paire', null], r);
+  for (const r of ['epargne-virement']) assert.deepEqual(dit(L('SG', '03-06', -500, 'VIR PERM | POUR: BANQUE Z'), L('BRED', '03-10', 500, 'Virement SEPA reçu'), L('N26', '03-12', -500, 'Vers Épargne Express', r)), ['paire', 'paire', null], r);
   assert.deepEqual(dit(L('N26', '03-12', -500, 'Vers Épargne Express', 'epargne-virement')), [null]);
 });
 
@@ -102,4 +105,62 @@ test('A77vi-16 : réglages absents = calcul d\'avant ; mal formés, règle incon
 
 test('A77vi-17 : grand livre : le compte de la TVA due sur les achats dans l\'Union porte l\'intitulé du plan de comptes', () => {
   assert.equal(intituleDe('445200'), 'TVA due intracommunautaire');
+});
+
+// ---------- dans le journal ----------
+/** règles du dépôt ; « interne » admet en plus les noms inventés de ces essais */
+const CFGV = req('../config/classement.json'), CFGC = { ...CFGV, regles: CFGV.regles.map((/** @type {any} */ r) => (r.id === 'interne' ? { ...r, libelle: `${r.libelle}|dupont zz|virement fictif` } : r)) };
+const SOURCES = req('../config/intermediaires.json').sources, AN = 2031;
+/** journal d'une banque inventée : lignes [compte, jour, montant, libellé] @param {any[]} b @param {any} [cfg] */
+const journal = (b, cfg = LMNP) => {
+  const banque = b.map(([compte, jour, montant, libelle], k) => ({ compte, releve: 'r', rang: k + 1, date: `${AN}-${jour}`, montant, libelle }));
+  const lignes = banque.map((l) => { const c = classer(l, CFGC), k = c.categorie || {}; return { id: `${l.compte}|r|${l.rang}#0`, compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, regle: c.regle, type: k.type || null, pcg: k.compte || null, bien: k.bien || null }; });
+  const jeu = jeuClassement(AN, { journal: banque, cfg: CFGC, sources: SOURCES, lignes }, new Date(`${AN}-12-20T10:00:00.000Z`)).jeu[1];
+  const j = journalLmnp(/** @type {any} */ ({ an: AN, banque, classement: jeu.lignes, cfgClassement: CFGC, cfg, od: [], ouvertures: [], biensConnus: [], pieces: [] }));
+  assert.equal(j.erreur, undefined);
+  const face = (/** @type {number} */ r) => { const e = j.ecritures.find((/** @type {any} */ y) => String(y.source) === `${banque[r - 1].compte}|r|${r}`), l = e.lignes.find((/** @type {any} */ y) => !String(y.compte).startsWith('512')); return [l.compte, l.statut, l.raison, e.lib]; };
+  return { j, banque, face };
+};
+const solde = (/** @type {any} */ j, /** @type {string} */ c) => j.ecritures.flatMap((/** @type {any} */ e) => e.lignes).filter((/** @type {any} */ l) => l.compte === c).reduce((/** @type {number} */ s, /** @type {any} */ l) => s + l.debit - l.credit, 0);
+const ABSENT = 'virement interne : compte en face absent';
+const BANQUE = [
+  ['BRED', '03-01', 300, '[poste annexe : Livret Vert] | Virement 1234 | motif'], ['BRED', '03-02', -80, '[poste annexe : Livret Vert] | Virement 1235 | motif'],
+  ['N26', '03-05', -250, 'Vers Épargne Express']];
+
+test('A77vi-18 : au journal : livret du même relevé au 108, prouvé ; épargne au 108, à prouver, comme avant ; libellé sans nom de livret', () => {
+  const { face, j } = journal(BANQUE);
+  for (const r of [1, 2]) assert.deepEqual(face(r), [LMNP.exploitant, 'reliee', null, face(r)[3]]);
+  assert.deepEqual(face(3).slice(0, 3), [LMNP.exploitant, 'a-prouver', ABSENT]);
+  assert.ok(!JSON.stringify(j.ecritures).includes('Vert'));
+  const { virements_internes: absent, ...sans } = LMNP, avant = journal(BANQUE, sans); assert.ok(absent);
+  for (const r of [1, 2, 3]) assert.deepEqual(avant.face(r).slice(0, 3), [LMNP.exploitant, 'a-prouver', ABSENT]);
+});
+
+test('A77vi-19 : au journal : virement annulé et virement rejeté au 471, « Opération annulée », prouvés, solde nul ; rangés « annulée » dans l\'attente', () => {
+  const { face, j } = journal([['CA', '03-10', -500, i('10', INST)], ['CA', '03-10', 500, i('10', ANNUL)], ['CA', '03-10', -500, i('10', WEB)], ['CA', '03-13', 500, i('13', REJET)]]);
+  for (const r of [1, 2, 3, 4]) assert.deepEqual(face(r).slice(0, 3), [LMNP.attente, 'reliee', null]);
+  assert.equal(solde(j, LMNP.attente), 0); assert.equal(solde(j, LMNP.virement_interne), 0);
+  assert.ok(!j.ecritures.some((/** @type {any} */ e) => e.lignes.some((/** @type {any} */ l) => l.compte === LMNP.exploitant)));
+  assert.ok(!j.raisons.some((/** @type {any} */ r) => /attente/.test(r.code)), JSON.stringify(j.raisons));
+});
+
+test('A77vi-20 : au journal : virement mensuel entre deux comptes suivis au 580, soldé ; sortie vers l\'épargne de même montant à prouver', () => {
+  const l = [['SG', '03-06', -500, 'VIR PERM virement fictif'], ['BRED', '03-10', 500, 'Virement fictif reçu'], ['N26', '03-12', -500, 'Vers Épargne Express']];
+  const { face, j } = journal(l);
+  assert.deepEqual([1, 2, 3].map((r) => face(r).slice(0, 3)), [[LMNP.virement_interne, 'reliee', null], [LMNP.virement_interne, 'reliee', null], [LMNP.exploitant, 'a-prouver', ABSENT]]);
+  assert.equal(solde(j, LMNP.virement_interne), 0);
+  const { virements_internes: absent, ...sans } = LMNP; assert.ok(absent);
+  assert.deepEqual([1, 2, 3].map((r) => journal(l, sans).face(r)[1]), ['a-prouver', 'reliee', 'reliee'], 'calcul d\'avant : la fausse paire');
+});
+
+test('A77vi-21 : au journal : réglage mal formé : tout au 108, à prouver, raison dite', () => {
+  const { face } = journal([['SG', '03-06', -500, 'VIR PERM virement fictif'], ['BRED', '03-10', 500, 'Virement fictif reçu']], { ...LMNP, virements_internes: {} });
+  for (const r of [1, 2]) assert.deepEqual(face(r).slice(0, 3), [LMNP.exploitant, 'a-prouver', REGLAGE_ILLISIBLE]);
+});
+
+test('A77vi-22 : au journal : charge, dépense privée et prêt de même montant qu\'un retour : leur sort ne change pas', () => {
+  const b = (/** @type {any[]} */ plus) => [['CA', '03-10', -500, 'Carte X1234 SUPERMARCHE'], ['CA', '03-10', -500, 'Frais impayé dupont'], ...plus];
+  const a = journal(b([])), n = journal(b([['CA', '03-11', 500, i('11', REJET)]]));
+  for (const r of [1, 2]) assert.deepEqual(n.face(r), a.face(r));
+  assert.deepEqual(n.face(3).slice(0, 3), [LMNP.exploitant, 'a-prouver', ABSENT]);
 });
