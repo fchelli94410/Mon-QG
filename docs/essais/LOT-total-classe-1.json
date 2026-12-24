@@ -1,0 +1,66 @@
+{
+ "lot": "total-classe-1",
+ "code": "3c3a9f82cbfff3a7ca871cd57436fd3577d504db",
+ "cas": [
+  {
+   "cas": "Page finie par le total d'un compte ; page suivante : « Compte X (Suite) » puis « Total Classe n » à deux montants (vu en vrai)",
+   "conforme": true,
+   "resultat": "tests/total-classe.test.js, essai 1 : un seul total pour 512001, aucun refus ; hors dépôt, le refus à tort du vrai LMNP du 18/11 disparaît"
+  },
+  {
+   "cas": "Le même, total de classe à trois montants",
+   "conforme": true,
+   "resultat": "tests/total-classe.test.js, essai 2 : un seul total, jamais celui de la classe"
+  },
+  {
+   "cas": "Page finie au milieu d'un compte : suite avec écritures, puis son total, puis le total de classe (cas courant)",
+   "conforme": true,
+   "resultat": "tests/total-classe.test.js, essai 3 : total lu après la suite gardé, aucun refus"
+  },
+  {
+   "cas": "Total de compte absent ou illisible comme ligne, puis « Total Classe »",
+   "conforme": true,
+   "resultat": "tests/total-classe.test.js, essai 4 : « Total Classe », « classe », « CLASSE » : refus exact, compte suivant lu"
+  },
+  {
+   "cas": "Suite avec des écritures datées, puis « Total Classe » sans nouveau total du compte",
+   "conforme": true,
+   "resultat": "tests/total-classe.test.js, essai 5 : refus exact"
+  },
+  {
+   "cas": "Suite avec une ligne sans date mais avec montants (« Centralisation … », forme vue en vrai), puis « Total Classe »",
+   "conforme": true,
+   "resultat": "tests/total-classe.test.js, essai 5 : refus exact avec une ligne « Centralisation » sans date"
+  },
+  {
+   "cas": "Total du compte refusé en bas de page, puis « (Suite) » et « Total Classe »",
+   "conforme": true,
+   "resultat": "tests/total-classe.test.js, essai 6 : un seul refus, celui du total"
+  },
+  {
+   "cas": "« Compte Y (Suite) » d'un autre compte que le dernier total, puis « Total Classe »",
+   "conforme": true,
+   "resultat": "tests/total-classe.test.js, essai 7 : refus pour 512002 ; aussi sans « (Suite) »"
+  },
+  {
+   "cas": "Compte à un seul côté dont le sens se lit grâce aux colonnes d'un total de classe à trois montants",
+   "conforme": true,
+   "resultat": "tests/total-classe.test.js, essai 8 : 0 au débit, le montant au crédit, comme avant"
+  },
+  {
+   "cas": "Libellé de compte ou d'écriture contenant « Total Classe »",
+   "conforme": true,
+   "resultat": "tests/total-classe.test.js, essai 9 : sans effet"
+  },
+  {
+   "cas": "Compte imprimé deux fois avec deux vrais totaux",
+   "conforme": true,
+   "resultat": "tests/total-classe.test.js, essai 10 : les deux totaux gardés, version gl-entite-v4"
+  },
+  {
+   "cas": "Les deux vrais documents rangés en base (2025)",
+   "conforme": true,
+   "resultat": "Hors dépôt, sur les textes dont l'empreinte est celle de la base : empreinte du résultat complet de lireGrandLivre identique avant et après (30 comptes et 100 comptes, 0 refus) ; seuls documents de cette version en base"
+  }
+ ]
+}
