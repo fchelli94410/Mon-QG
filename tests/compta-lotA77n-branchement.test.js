@@ -48,7 +48,7 @@ async function base(o = {}) {
   return { depot, faits };
 }
 const ACQ = { an: AN, controle: [], raisons: [], gerants_sans_jeu: [], acquisitions: [{ source: 'fec' }] };
-const lancer = (b, o = {}) => rangerJournalLmnp(AN, { depot: b.depot, faits: b.faits, banque: async () => ({ ok: true, lignes: BANQUE }), porte: async () => {}, maintenant: () => MAJ, cfgClassement: CFGC, cfg: CFG, ...o });
+const lancer = (b, o = {}) => rangerJournalLmnp(AN, { premiereAnnee: 9999, depot: b.depot, faits: b.faits, banque: async () => ({ ok: true, lignes: BANQUE }), porte: async () => {}, maintenant: () => MAJ, cfgClassement: CFGC, cfg: CFG, ...o });
 const lu = async (b) => Promise.all(CLES(AN).map((c) => b.depot.etatLire(c)));
 
 

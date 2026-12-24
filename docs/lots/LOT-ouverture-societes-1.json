@@ -1,0 +1,186 @@
+{
+ "lot": "ouverture-societes-1",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "agents a58c379f894c23e7f, afc7a03bed01c192a, ad2be561687116856, a201a7e65c748695a, abd382185c6239573, a2a4d342553961b7f et a2be6922db70c51c4 (après un refus de l'agent ae8b906701d9b38f4)",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "Un paiement était relié à une facture « prouvée » alors qu'une autre facture du même montant, connue mais non écrite, pouvait être celle payée ; corrigé avec son test"
+  }
+ ],
+ "regles_comptables": "aucune : la règle déjà notée « a-nouveaux-bilan-cloture » (PCG art. 112-2) ne change pas, seule la source lue change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 66c, morceau 1 : à partir de la première année réglée (config/ouverture-lue.json), le journal d'une société prend ses à-nouveaux dans l'ouverture rangée en base, lue par compta/preuves/ouverture-lue.js, jamais dans le FEC de l'an dernier",
+    "fait": true,
+    "preuve": "tests/ouverture-societes.test.js : clé seule source dès 2026 sans réglage donné, une ligne d'à-nouveau par ligne de la clé ; les deux vraies ouvertures essayées hors du dépôt, 0 solde différent"
+   },
+   {
+    "demande": "Avant cette année : mêmes écritures, mêmes statuts et même contenu rangé qu'aujourd'hui",
+    "fait": true,
+    "preuve": "Ancien et nouveau programme comparés : 288 montages par l'auteur, 20 000 au hasard par le relecteur, 0 différence ; texte rangé égal mot pour mot"
+   },
+   {
+    "demande": "Une somme reprise du cabinet n'est jamais « prouvé » : ni l'à-nouveau, ni l'écriture qui en recopie le montant",
+    "fait": true,
+    "preuve": "À-nouveaux, extourne, 408 soldé, charge de l'an dernier, affectation en euros ou au report à nouveau : « à prouver », testés un par un ; un paiement n'est plus relié quand une autre dette est possible"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Société sans FEC de l'an dernier, ouverture rangée et égale à la plaquette",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : une écriture au 1er janvier, chaque ligne au centime, seule raison du lecteur. Vraies ouvertures 2026 des deux sociétés, essayées hors du dépôt avec les vrais réglages : 16 lignes sur 16 et 44 sur 44, équilibrées, aucune prouvée, aucun solde différent."
+   },
+   {
+    "cas": "Ouverture au statut incomplet (cases illisibles sur la plaquette)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : journal rangé, raison « incomplète (case-non-lue) » sur chaque ligne. Vraie ouverture de la société concernée, hors du dépôt : 44 lignes, même raison."
+   },
+   {
+    "cas": "Comptes du cabinet renommés par la table « reprise »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : deux comptes repris une fois ; l'extourne trouve le compte repris. Vraie ouverture : dépôt à terme et intérêts courus arrivés sur leurs comptes, 0 solde différent."
+   },
+   {
+    "cas": "Intérêts courus à l'ouverture",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : une extourne, deux jambes « à prouver » avec la raison recopiée ; avec le FEC, prouvé ou non selon le réglage, comme avant. Vraies ouvertures 2026 des deux sociétés, essayées hors du dépôt avec les vrais réglages : une extourne pour chacune, 0 solde différent."
+   },
+   {
+    "cas": "Ouverture avec un 408 sans fournisseur (tout compte commençant par 408, pas le seul compte de config), et facture de l'an dernier datée de l'exercice, lue par programme ou par fiche",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : aucune écriture, « à prouver » sur le 408, la charge et le fournisseur ; essayé avec 408100 et 408600, facture lue et fiche. Vraies ouvertures 2026 des deux sociétés, essayées hors du dépôt avec les vrais réglages : facture inventée de 2025 datée de 2026, non écrite."
+   },
+   {
+    "cas": "Même ouverture, facture dont toutes les lignes citent la clôture de l'exercice",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : écrite et prouvée, comme avant."
+   },
+   {
+    "cas": "Ouverture sans aucun compte commençant par 408, facture de l'an dernier datée de l'exercice",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : charge écrite, écriture et statut « à prouver »."
+   },
+   {
+    "cas": "Dette d'ouverture (401) payée en banque dans l'exercice",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : paiement resté « à prouver » ; avec le FEC, relié comme avant. Paiement relié à une facture prouvée seulement si aucune facture non écrite du même montant ni dette d'ouverture au moins aussi grande n'existe pour ce tiers."
+   },
+   {
+    "cas": "Quote-part d'une SCI : contrôle du doublon sur le FEC de l'an dernier, absent",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : aucune écriture, « doublon non exclu »."
+   },
+   {
+    "cas": "Affectation du résultat de l'an dernier : assemblée lue, résultat à l'ouverture",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : montants au centime : prouvé ; euros entiers et report à nouveau : écrit « à prouver » ; résultat différent ou PV non lu : rien d'écrit."
+   },
+   {
+    "cas": "TVA collectée : « à-nouveaux inconnus » écrit quand le FEC manque",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : la phrase disparaît quand l'ouverture est lue, reste sinon ; la TVA en attente à l'ouverture est toujours dite (vraie ouverture de la société qui a l'option ventes)."
+   },
+   {
+    "cas": "FEC de l'an dernier rangé ET ouverture lue",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : ouverture seule source ; détail du FEC utilisé s'il est égal au centime, refusé à un centime près ; toujours « à prouver »."
+   },
+   {
+    "cas": "Exercice avant la première année réglée, alors qu'une clé d'ouverture existe",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : 2025 : clé jamais lue, texte égal mot pour mot, aucun champ ajouté ; ancien et nouveau programme comparés sans ouverture : 288 montages, 0 différence."
+   },
+   {
+    "cas": "Clé d'ouverture recalculée plus tard",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : autre jeu, nouvelle empreinte dans les sources."
+   },
+   {
+    "cas": "Même journal demandé deux fois",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : deuxième passage déjà rangé, 0 écrit."
+   },
+   {
+    "cas": "Compte de banque absent de l'ouverture, ou au solde différent du relevé du 31 décembre",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : solde de banque inégal au contrôle, rien d'ajouté."
+   },
+   {
+    "cas": "Robot sur un exercice pas encore à juger",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/annee-en-cours.test.js, inchangé : le robot s'arrête avant le journal ; compta/preuves/pieces-entite.mjs non modifié par ce lot."
+   },
+   {
+    "cas": "Ouverture avec un 408 sans fournisseur, facture de l'exercice qui mêle des lignes closes l'an dernier et des lignes de l'exercice",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : aucune écriture pour la facture entière."
+   },
+   {
+    "cas": "Même ouverture, facture de l'exercice avec une ligne sans clôture imprimée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : écrite pour son T.T.C. entier, « à prouver »."
+   },
+   {
+    "cas": "Ligne 408 de l'ouverture avec un fournisseur reconnu, et sa facture datée de l'exercice",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : 408 soldé, écart seul en charge, tout « à prouver »."
+   },
+   {
+    "cas": "Statut « à-nouveaux : FEC de l'exercice précédent non rangé »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : absent quand l'ouverture est lue, gardé sinon. Vraies ouvertures 2026 des deux sociétés, essayées hors du dépôt avec les vrais réglages : absent."
+   },
+   {
+    "cas": "Avoir à établir (419) à l'ouverture d'une société qui a l'option ventes",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : repris tel quel, « à prouver » sur le 419 et les produits ; inchangé avec le FEC. Vraies ouvertures 2026 des deux sociétés, essayées hors du dépôt avec les vrais réglages : dit pour la société qui a l'option ventes."
+   },
+   {
+    "cas": "Aucun grand livre du cabinet pour l'exercice",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : comparaison « absente », compte hors plan « à prouver »."
+   },
+   {
+    "cas": "Texte et sources du journal rangé",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : clé, calcul, statut, raisons et dits cités en 2026 ; en 2025, texte égal mot pour mot et aucun champ ajouté."
+   },
+   {
+    "cas": "Tests existants sur les années inventées 2029 et 2030",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : attendus inchangés, seule la première année est passée ; 2026 sans réglage donné prend la clé, 2025 ne la lit pas. Ancien et nouveau programme comparés sans ouverture : 288 montages, 0 différence."
+   },
+   {
+    "cas": "Quote-part d'une SCI, FEC de l'an dernier rangé mais différent de l'ouverture lue (provisoire, incomplet ou lu en partie)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : FEC sans le produit, à un centime, avec des comptes en plus ou illisible : aucune écriture, raison dite ; FEC égal : écrite."
+   },
+   {
+    "cas": "408 d'ouverture en partie reconnu : une ligne avec fournisseur, une autre sans, et une facture de l'an dernier datée de l'exercice",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : rien n'est soldé ni écrit, à l'ouverture comme dans le détail du FEC."
+   },
+   {
+    "cas": "Ligne 408 reconnue sur un autre numéro que le compte de config (ex. 408600)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-ouverture-societes-1.json : tests/ouverture-societes.test.js, données inventées : rien n'est soldé ; même total sur deux numéros différents : refusé aussi."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Test « un doute sur l'ouverture = rien de rangé » : clé vide, retouchée, d'une autre année ou société, en écart, réglage illisible : code dit, aucun jeu rangé",
+   "service_sature": "Même test : lecture qui lève une erreur = « ouverture : lecture-ratee », aucun jeu rangé, jamais de retour au FEC ; lecture par depotSupabase().etatLire",
+   "donnee_absente": "Même test : clé absente = « ouverture : ouverture-absente », aucun jeu rangé"
+  },
+  "tests": "Suite complète le 24/12/2026 sur le lot réuni avec la recette, en quatre parts parallèles : 9436 réussis, 0 échec, 253 sautés (essais d'écran et données absentes de ce poste, joués par la recette) ; eslint, tsc et les sept suites .mjs : 0 échec ; contrôle des valeurs privées de la branche : réussi",
+  "retour_arriere": "git revert du lot : le journal reprend le FEC de l'an dernier ; aucun journal 2026 n'est lancé, aucune donnée à défaire",
+  "controle_en_ligne": "Présence dans main ; les jeux « journal » 2025 des deux sociétés gardent la même empreinte au passage suivant du robot « Journal de banque » ; aucun écran ne change"
+ },
+ "base": "34daa2026776c0eaf02c0f782b2219f669742b9a",
+ "relu": "0e9ef896743ba1f182d805f29dc4cf6978381e0a",
+ "rapport": "docs/lots/LOT-ouverture-societes-1-relecture.md",
+ "rapport_sha256": "02027572a5e1b9c34ed36f5b377058b89337dc91973d691dd2014734844e7fc5"
+}

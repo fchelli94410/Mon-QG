@@ -1,0 +1,56 @@
+{
+ "lot": "champs-journaux-1",
+ "code": "86873e121092d8e770fdead02d28cc811c16441a",
+ "cas": [
+  {
+   "cas": "Location meublée, aucune écriture de passage au 31/12 (tous les soldes nuls, ou banque pas juste) : le contrôle interne garde ses soldes de banque, compte par compte.",
+   "conforme": true,
+   "resultat": "tests/journal-validable.test.js : « contrôle interne des soldes de la location meublée » ; relevé rejoué hors dépôt sur les essais du journal : plus aucun champ inconnu rangé, date de pièce des sociétés comprise (« écritures de société : tout ce que le vrai rangement garde est connu »)"
+  },
+  {
+   "cas": "Le même journal, avec un solde faux ou une autre date dans ce contrôle interne, ou dans .journal.controles_banque.soldes.",
+   "conforme": true,
+   "resultat": "tests/journal-validable.test.js : « contrôle interne des soldes de la location meublée » (solde faux, autre date) et « soldes de banque : exactement les comptes »"
+  },
+  {
+   "cas": "Réglages absents pour les dépenses sans justificatif : le bilan des décisions porte un code (.journal.sans_justificatif.code).",
+   "conforme": true,
+   "resultat": "tests/journal-validable.test.js : « dépenses sans justificatif : un code de panne bloque »"
+  },
+  {
+   "cas": "Dépenses sans justificatif normales : aucun code rangé.",
+   "conforme": true,
+   "resultat": "tests/journal-validable.test.js : « journal entièrement juste » : validable sans ce code"
+  },
+  {
+   "cas": "Société avec les frais du notaire prouvés : le statut porte la somme gardée et le solde imprimé.",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v5.test.js, vrai code du notaire : « lot champs-journaux-1 » : aucun champ inconnu"
+  },
+  {
+   "cas": "Société dont les frais du notaire sont « à prouver » (dette différente du solde imprimé, relevé refusé).",
+   "conforme": true,
+   "resultat": "tests/journal-validable.test.js : « ok vrai ne suffit pas » : statut à prouver bloque, inchangé"
+  },
+  {
+   "cas": "Un autre champ inventé dans le même statut, le même bilan ou le même solde.",
+   "conforme": true,
+   "resultat": "tests/journal-validable.test.js : « contrôle interne des soldes de la location meublée », tests/journal-validable.test.js : « statut des frais du notaire » et « dépenses sans justificatif : un code de panne bloque » : champ inventé dit et bloquant"
+  },
+  {
+   "cas": "Location meublée, écritures de passage faites : la liste des soldes du contrôle interne est vide.",
+   "conforme": true,
+   "resultat": "tests/journal-validable.test.js : « contrôle interne des soldes de la location meublée » : liste vide acceptée"
+  },
+  {
+   "cas": "Société, frais du notaire « prouvés » avec le versement d'un tiers pour son compte : la ligne du compte courant est « à prouver ».",
+   "conforme": true,
+   "resultat": "tests/chelsy-notaire-v5.test.js, vrai code du notaire : « lot champs-journaux-1 » : la ligne à prouver bloque"
+  },
+  {
+   "cas": "Société, notaire soldé (somme gardée nulle) : statut prouvé sans somme gardée ni solde imprimé.",
+   "conforme": true,
+   "resultat": "tests/journal-validable.test.js : « statut des frais du notaire » : absents permis"
+  }
+ ]
+}

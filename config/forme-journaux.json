@@ -235,6 +235,16 @@
     ".journal.listes.extournes_ouverture.causes": {
      "vide": true
     },
+    ".journal.controles.soldes_banque[].egal": {
+     "egale": true
+    },
+    ".journal.controles.soldes_banque[].date": {
+     "attendu": "cloture",
+     "pourquoi": "rempli seulement quand aucune écriture de passage n'est faite ; la liste complète est exigée dans .journal.controles_banque.soldes"
+    },
+    ".journal.sans_justificatif.code": {
+     "absent": true
+    },
     ".controles_immobilisations": {
      "vide": true
     },
@@ -682,6 +692,11 @@
     ".journal.controles.refusees[].raison",
     ".journal.controles.refusees[].source",
     ".journal.controles.soldes_banque",
+    ".journal.controles.soldes_banque[]",
+    ".journal.controles.soldes_banque[].attendu",
+    ".journal.controles.soldes_banque[].compte",
+    ".journal.controles.soldes_banque[].journal",
+    ".journal.controles.soldes_banque[].num",
     ".journal.controles.total_credit",
     ".journal.controles_banque",
     ".journal.controles_banque.ecarts[]",
@@ -1419,17 +1434,27 @@
     ".ecritures[].lignes[].raison",
     ".ecritures[].num",
     ".ecritures[].piece",
+    ".ecritures[].pieceDate",
     ".ecritures[].source",
     ".regle",
     ".sources",
     ".sources.*",
+    ".sources.*.calcul",
+    ".sources.*.cle",
+    ".sources.*.dits",
+    ".sources.*.dits[]",
+    ".sources.*.raisons",
+    ".sources.*.raisons[]",
+    ".sources.*.statut",
     ".sources.*[]",
     ".statuts[]",
     ".statuts[].cas",
     ".statuts[].comptes",
     ".statuts[].comptes[]",
+    ".statuts[].garde",
     ".statuts[].quoi",
     ".statuts[].raison",
+    ".statuts[].solde_imprime",
     ".version_code"
    ]
   }

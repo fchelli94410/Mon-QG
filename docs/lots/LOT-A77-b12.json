@@ -1,0 +1,96 @@
+{
+  "lot": "A77-b12",
+  "objet": "Sorties de biens au journal LMNP de fin d'année : listées sans écriture, famille jamais complète",
+  "auteur": "Claude (fil « Rassembler les preuves Pinel Montévrain », session 01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "a2e7cc8d920a316a8 (agent sonnet neuf, lecture seule, sur d51a4999) ; avis avant code : acc8a977ca8f67786 « non », puis aacb01df952fbbf63 « pro » ; relu de la fiche = commit des essais posé sur 4d0c415f (même code que la version relue, fusion automatique de la recette laissée après)",
+  "verdict": "pro",
+  "graves": 0,
+  "refus": [],
+  "base": "8713e0eeec77ed083e2ac5da8d0da9e3f989bce9",
+  "relu": "725284806303b605cc6706f60cb2dec51decea9f",
+  "rapport": "docs/lots/LOT-A77-b12-relecture.md",
+  "rapport_sha256": "48e2bc6aa45297b12394dfa0adfacc6bcec0ff7c228492dcc34ac4868c0b6411",
+  "regles_comptables": "aucune : aucune règle de calcul d'un montant ne change ; aucune écriture n'est ajoutée ; règle de preuve : une sortie (PCG art. 511-2) n'est jamais écrite sans son ancienne valeur lue, elle est listée « à prouver »",
+  "maquettes": "aucun écran",
+  "tests_retires": "aucun test retiré ; tests/compta-lotA77c.test.js changé : liste des états des familles (+ « sorties ») et l'assertion « sorties de biens dans non_calculees » remplacée par son contraire plus « famille sorties jamais complète » ; ajouté tests/compta-lotA77-b12.test.js",
+  "sans_test": "MOYEN 1 de la relecture : deux sources illisibles = famille « incomplete » (entrées non objets : « absente ») au lieu de « refusee » ; état non testé dans ce cas ; sans effet sur un chiffre ni un code d'erreur. FAIBLE de la relecture (crédits non classés non comptés dans la raison, acte-non-lu non testé, date impossible au bon format, texte pourquoi de forme-journaux) : lot suivant.",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 77 b12 (coordinateur, 24/12 3 h 08 Paris) : les sorties de biens (étape 58, déjà en ligne) dans le journal LMNP 2025.",
+        "fait": true,
+        "preuve": "Famille « sorties » dans ecrituresFinAnnee (compta/preuves/journal-fin-annee.js), passée par finAnnee (api/_compta_journal_lmnp.js) ; « sorties de biens » retiré de non_calculees ; tests/compta-lotA77-b12.test.js, essais docs/essais/LOT-A77-b12.json."
+      },
+      {
+        "demande": "Arbitrage du coordinateur pour b11, repris ici (24/12 3 h 12 Paris, avis d'expert) : n'écrire que ce qui est lu ; aucune écriture avec une valeur devinée ; chaque élément non écrit est listé avec sa raison, jamais mis à 0.",
+        "fait": true,
+        "preuve": "Aucune OD de sortie, chaque sortie écartée montant null avec sa raison (tests « cas 1 », « cas 5 et 6 », « cas 8 ») ; famille jamais complète."
+      },
+      {
+        "demande": "Coordinateur (24/12 5 h 42 Paris) : commencer b12 sans attendre le contrôle en ligne de b11.",
+        "fait": true,
+        "preuve": "b12 codé et envoyé sans attendre le contrôle en ligne de b11."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Bien 1, bien 2, bien 3 (deux fois) : équipement remplacé, facture qui écrit la dépose, ancienne valeur non identifiée (ancienne_valeur null), quatre sorties de l'exercice",
+        "fait": true,
+        "preuve": "Essai sur la forme réelle de base-liasse:2025 (4 sorties sans ancienne valeur, 6 non jugés, cessions « a-prouver » sans ligne), recopiée sans montant hors du dépôt : 0 OD, 4 écartées montant null « sortie de bien : ancienne valeur non identifiée, aucune écriture », famille incomplete, total null ; test « cas 1 »."
+      },
+      {
+        "cas": "Six achats d'un bien dont la facture n'est pas reliée (non_juges, raison facture-non-reliee)",
+        "fait": true,
+        "preuve": "Même essai : raison « achats sans facture lue : sortie non jugée : 6 », aucune écartée pour eux ; test « cas 2 » (autres raisons comptées avec leur texte de config/fin-lmnp.json)."
+      },
+      {
+        "cas": "Cessions de l'exercice : aucune ligne de sortie au FEC ni crédit de vente, statut « a-prouver » (crédits de notaire ou de vente non classés)",
+        "fait": true,
+        "preuve": "Même essai : raison « cessions : a-prouver », aucune écartée inventée ; test « cas 3 et 4 » (raisons de cessions en clair)."
+      },
+      {
+        "cas": "Aucune sortie, aucun achat non jugé, cessions « aucune-cession » (essai inventé)",
+        "fait": true,
+        "preuve": "Test « cas 3 et 4 » : aucune sortie, aucun non jugé, « aucune-cession » = famille incomplete avec la raison fixe des limites, aucune écartée, aucune OD."
+      },
+      {
+        "cas": "Sortie avec ancienne valeur, compte d'immobilisation et cumul d'amortissement tous présents (essai inventé)",
+        "fait": true,
+        "preuve": "Test « cas 5 et 6 » : ancienne valeur, compte et cumul présents = « écriture de sortie non codée », montant null, aucune OD."
+      },
+      {
+        "cas": "Sortie avec ancienne valeur sans compte ni cumul lus (essai inventé)",
+        "fait": true,
+        "preuve": "Test « cas 5 et 6 » : ancienne valeur sans compte ni cumul (ou nombre seul) = « ancienne valeur sans compte ni amortissements lus, aucune écriture »."
+      },
+      {
+        "cas": "Même sortie listée deux fois (même achat, même pièce) ; deux achats sur la même pièce (essais inventés)",
+        "fait": true,
+        "preuve": "Test « cas 7 » : doublon exact gardé une fois, « source en double » dite ; deux achats sur la même pièce = deux sorties."
+      },
+      {
+        "cas": "Lignes de sortie de cessions.js : créance sur cession, une cession en plusieurs lignes (657, 21, 462), clé nulle (essais inventés)",
+        "fait": true,
+        "preuve": "Test « cas 8 » : quatre lignes de cessions écartées une à une (deux sans clé gardées toutes les deux, source « ? »), raison « ligne de sortie de l'exercice : <code> : <texte> » ; montant null."
+      },
+      {
+        "cas": "Sortie datée hors de l'exercice ou sans date ; raisons sortie-en-ouverture, acte-absent, acte-non-lu, ligne-hors-exercice, fec-ligne-non-datee (essais inventés)",
+        "fait": true,
+        "preuve": "Test « cas 9 » : datée hors de l'exercice ou sans date = listée avec « datée hors de l'exercice » ou « sans date lisible » ; raisons de cessions (sortie-en-ouverture, ligne-hors-exercice, fec-ligne-non-datee, acte-absent) dites en clair."
+      },
+      {
+        "cas": "Même bien vu par les deux sources ; bien sorti dont l'immobilisation n'est pas au journal (b11) (essais inventés)",
+        "fait": true,
+        "preuve": "Test « cas 10 » : même bien vu par les deux sources = listé deux fois (« sortie-… » et « cession-… ») ; un bien dont l'immobilisation n'est pas au journal suit le même chemin : rien n'est écrit, la sortie est listée."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "test « pannes » : chaque source jugée à part dans les deux sens, élément ou liste illisible dit, jamais d'exception (entrée piégée : famille « refusee », les autres calculées). Écart déclaré (MOYEN 1) : deux sources lisibles mais à listes illisibles = « incomplete », pas « refusee ».",
+      "service_sature": "sans objet : aucun appel nouveau ; lecture ratée = « lecture-ratee » comme avant, rien rangé",
+      "donnee_absente": "test « pannes » : sorties ou cessions absentes, en erreur ou d'un autre exercice = raison dite ; les deux absentes = « absente », une d'un autre exercice = « refusee »"
+    },
+    "tests": "Auteur : fichiers touchant le journal LMNP, la fin d'année, les cases et l'inventaire : 630 essais, 0 échec ; tsc sans erreur. Relecteur : 2964 essais compta, 0 échec ; suite entière coupée à 500 s sans échec. La recette relance tout.",
+    "retour_arriere": "git revert du commit de code 4d0c415f (lot à part avec sa fiche), puis passage du robot Journal LMNP 2025",
+    "controle_en_ligne": "Avant (lecture seule, après le recalcul de b11) : totaux et nombre d'écritures de base-journal-lmnp:2025 relevés. Après le passage du robot Journal LMNP 2025 (fil sécurité) : fin_annee.familles contient « sorties » incomplète ; 4 écartées de la famille « sorties », chaque montant null ; total null ; aucune OD de sortie ; totaux et nombre d'écritures inchangés ; « sorties de biens » absent de non_calculees."
+  }
+}

@@ -104,7 +104,7 @@ async function base() {
   await depot.etatEcrire(`base-banque:${AN}`, { maj: MAJ, lignes: [] }); await poser('classement', { version_code: VERSION_JEU_CLASSEMENT, config_sha: empreinteConfig(CFGC), verdicts_sha: null, lignes: [] });
   await poser('releves', { complet: true, comptes: [{ compte: 'c', banque: 'BA', solde_ouverture: 0, solde_31_12: 70000, releves: [] }] }); // inventé
   const k = await poser(ID, jeu([texte()])), cfgTaxe = { taxe: { autresProfils: [] }, tva: TVA };
-  const lancer = (/** @type {any} */ o = {}) => rangerJournalLmnp(AN, { depot, faits, banque: async () => ({ ok: true, lignes: [{ compte: 'BA', releve: 'a'.repeat(64), rang: 1, date: '2031-05-17', montant: 70000, libelle: 'ZORGLUB' }] }), porte: async () => {}, maintenant: () => MAJ, cfgClassement: CFGC, cfgTaxe, biensConnus: [{ id: 'b1', nom: 'b1', type: 'bien' }], cfg: { ...LMNP, comptes: { BA: '512910' }, journaux: { BA: { code: 'BA', lib: 'Banque A' } } }, ...o }); // inventé
+  const lancer = (/** @type {any} */ o = {}) => rangerJournalLmnp(AN, { premiereAnnee: 9999, depot, faits, banque: async () => ({ ok: true, lignes: [{ compte: 'BA', releve: 'a'.repeat(64), rang: 1, date: '2031-05-17', montant: 70000, libelle: 'ZORGLUB' }] }), porte: async () => {}, maintenant: () => MAJ, cfgClassement: CFGC, cfgTaxe, biensConnus: [{ id: 'b1', nom: 'b1', type: 'bien' }], cfg: { ...LMNP, comptes: { BA: '512910' }, journaux: { BA: { code: 'BA', lib: 'Banque A' } } }, ...o }); // inventé
   return { depot, poser, lancer, k, lu: () => depot.etatLire(`base-journal-lmnp:${AN}`) };
 }
 
