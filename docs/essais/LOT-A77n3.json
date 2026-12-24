@@ -1,6 +1,6 @@
 {
  "lot": "A77n3",
- "code": "490e336f6fb7851bb351f0a3c611f0f0f6426af1",
+ "code": "a61fb579627a2da55800c2f52f084a461d6b2d80",
  "cas": [
   {
    "cas": "Banque, comptes suivis 1 à 5 : une ligne de relevé inventée sur chacun.",
@@ -50,7 +50,7 @@
   {
    "cas": "Plateforme : un séjour avec sa commission, daté en cours d'année.",
    "conforme": true,
-   "resultat": "tests/compta-lotA77n.test.js « plateforme : un séjour… » : journal PG, libellé « Plateformes et gérants » ; version journal-plateformes-7 et empreinte CONFIG_PLATEFORMES avec PG (test des versions)."
+   "resultat": "tests/compta-lotA77n.test.js « plateforme : un séjour… » : journal PG, libellé « Plateformes et gérants » ; version journal-plateformes-8 et empreinte CONFIG_PLATEFORMES avec PG (test des versions)."
   },
   {
    "cas": "Plateforme : loyer d'un séjour daté du 31/12.",
@@ -160,7 +160,7 @@
   {
    "cas": "Écran « sans justificatif » entre la mise en ligne et le passage du robot.",
    "conforme": true,
-   "resultat": "VERSION_BRANCHEMENT et VERSIONS changent (journal-lmnp-base-29) : l'écran sans justificatif compare les versions et dit « a-recalculer » (tests sans-justificatif-3, -4, -ecran verts)."
+   "resultat": "VERSION_BRANCHEMENT et VERSIONS changent (journal-lmnp-base-30) : l'écran sans justificatif compare les versions et dit « a-recalculer » (tests sans-justificatif-3, -4, -ecran verts)."
   },
   {
    "cas": "Vraies données 2025 : les écritures d'intermédiaires (plateformes, gérants, lots des gérants, conciergerie, autre profil, reçus PayPal) aujourd'hui au journal OD.",
