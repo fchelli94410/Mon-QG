@@ -1,6 +1,6 @@
 {
  "lot": "A77b1",
- "code": "087328632aa4b46f9a36ae3b9fa9e89b620d4285",
+ "code": "b14369bc48928bd465a42ed963ef2459250ccf2d",
  "cas": [
   {
    "cas": "Vrai jeu « classement » LMNP 2025 (lu en base le 24/12) : plusieurs dizaines de lignes portent un bien écrit avec un tiret (« saint-maurice », « arles », « courbevoie », « montevrain »), les autres n'en portent aucun. Piège : comparer les chaînes brutes laisserait « saint-maurice » ≠ « saintmaurice » : ligne comptée à tort comme bien inconnu.",
@@ -30,12 +30,12 @@
   {
    "cas": "Achat de carte détaillé (écriture du journal de carte, une par part) : la part a son unité classée, sa règle et son verdict. Piège : Prendre le bien de la ligne de banque du prélèvement (plusieurs achats) au lieu de la part.",
    "conforme": true,
-   "resultat": "tests/compta-lotA77b1.test.js « cas 5 et 13 » : écriture CB de la part : contrepartie ['grandport'], ligne 467900 sans champ biens ; prélèvement de carte entier → []."
+   "resultat": "tests/compta-lotA77b1.test.js « cas 5 et 13 » : écriture CB de la part : contrepartie ['grandport'], ligne 467900 sans champ biens ; prélèvement de carte entier → []. ; « cas 6 (suite, relecture) » : parts d'un prélèvement de carte à zéro → biens de chaque part."
   },
   {
    "cas": "Ligne de banque mise au compte d'attente parce que unitesDe rend une raison (raison rendue par unitesDe : non classée, classée en double…, pas la colonne raison de l'unité) ou, sur le seul chemin par règle, parce que son classement diffère des règles (coherent faux) (non classée, classée en double, identifiant inconnu) ou prélèvement de carte entier. Piège : Laisser le champ absent : la ligne ne se distinguerait pas d'une écriture non traitée par ce lot.",
    "conforme": true,
-   "resultat": "tests/compta-lotA77b1.test.js « cas 6 » : ligne non classée et ligne classée en double : compte 471000, biens []."
+   "resultat": "tests/compta-lotA77b1.test.js « cas 6 » : ligne non classée et ligne classée en double : compte 471000, biens []. ; « cas 6 (suite, relecture) » : classement différent des règles (pcg ou type autre que la règle) et règle inconnue → [] (le test échoue si la garde coherent de journal-lmnp.js est retirée)."
   },
   {
    "cas": "Verdicts des pièces non fournis ou illisibles (verdicts.ok faux). Piège : Garder seulement la règle : un bien partiel présenté comme complet.",
