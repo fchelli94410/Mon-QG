@@ -1,6 +1,6 @@
 {
  "_source": "Lot forme-journaux-1 (action 77, 24/12/2026) : chaque champ rangé des journaux et ce qu'il doit valoir pour valider ; tableau des signaux écrit par un expert et corrigé par un second. B = empêche de valider, N = n'empêche pas. Lu par compta/preuves/forme-journaux.js ; programme : scripts/forme-journaux.mjs. « * » : clé qui est un compte, un tiers ou un texte.",
- "version": "forme-journaux-1",
+ "version": "forme-journaux-2",
  "journaux": {
   "lmnp": {
    "dictionnaires": [
@@ -67,7 +67,8 @@
       "tva-commissions-en-erreur": "B",
       "tva-commissions-refusees": "B",
       "tva-commissions-incompletes": "B",
-      "fec-absent": "N"
+      "fec-absent": "N",
+      "plateformes-solde-different": "B"
      }
     },
     ".journal": {
@@ -397,7 +398,8 @@
      "entier": true
     },
     ".gerants.familles": {
-     "plein": true
+     "liste": true,
+     "pourquoi": "vide permis : aucun intermédiaire de ce genre ; les familles réglées sont exigées une par une par compta/preuves/journal-validable.js"
     },
     ".gerants.familles[].etat": {
      "valeurs": {
@@ -418,7 +420,8 @@
      "entier": true
     },
     ".conciergerie.familles": {
-     "plein": true
+     "liste": true,
+     "pourquoi": "vide permis : aucun intermédiaire de ce genre ; les familles réglées sont exigées une par une par compta/preuves/journal-validable.js"
     },
     ".conciergerie.familles[].etat": {
      "valeurs": {
@@ -454,6 +457,16 @@
     ".conciergerie.familles[].paiements_sans_facture": {
      "vide": true,
      "pourquoi": "un paiement sans facture peut être une charge non écrite"
+    },
+    ".plateformes.familles[].paypal.ecartes": {
+     "egale": 0,
+     "facultatif": true,
+     "pourquoi": "lot journal-validable-2 : reçu PayPal écarté ou à prouver (Airbnb seulement)"
+    },
+    ".plateformes.familles[].paypal.a_prouver": {
+     "egale": 0,
+     "facultatif": true,
+     "pourquoi": "lot journal-validable-2 : reçu PayPal écarté ou à prouver (Airbnb seulement)"
     }
    },
    "donnees": [
@@ -779,6 +792,10 @@
     ".plateformes.familles[].ecrites",
     ".plateformes.familles[].famille",
     ".plateformes.familles[].lignes",
+    ".plateformes.familles[].paypal",
+    ".plateformes.familles[].paypal.montant",
+    ".plateformes.familles[].paypal.recus",
+    ".plateformes.familles[].paypal.relies",
     ".plateformes.familles[].produit_manquant",
     ".plateformes.familles[].produit_manquant[]",
     ".plateformes.familles[].produit_manquant[].arrivee",
@@ -797,6 +814,16 @@
     ".plateformes.restes[].causes",
     ".plateformes.restes[].causes[]",
     ".plateformes.restes[].compte",
+    ".plateformes.restes[].du",
+    ".plateformes.restes[].du_attente",
+    ".plateformes.restes[].du_attente[]",
+    ".plateformes.restes[].du_attente[].date",
+    ".plateformes.restes[].du_attente[].montant",
+    ".plateformes.restes[].du_dit",
+    ".plateformes.restes[].du_raisons",
+    ".plateformes.restes[].du_raisons[]",
+    ".plateformes.restes[].du_statut",
+    ".plateformes.restes[].ecart",
     ".plateformes.restes[].famille",
     ".plateformes.restes[].solde",
     ".plateformes.version",
@@ -1323,6 +1350,7 @@
     ".regle",
     ".sources",
     ".sources.*",
+    ".sources.*[]",
     ".statuts[]",
     ".statuts[].cas",
     ".statuts[].comptes",

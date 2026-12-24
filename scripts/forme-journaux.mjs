@@ -9,6 +9,7 @@
 // Les codes comparés sont ceux du message du robot (LMNP et FEC) ; un code neuf de société bloque, mais il n'est dit que par --formes ou --valeur.
 // Aucune base ni service appelés ; rien n'est écrit : la fiche sort à l'écran. Aucun montant, nom, compte ni texte libre.
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { CLE, LISTE, attenduDe, controlerListe, dire, jugerForme } from '../compta/preuves/forme-journaux.js';
 import { ARRETS, RAISONS } from '../compta/preuves/journal-message.js';
@@ -25,14 +26,17 @@ export function ecartsDeCodes(liste, code) {
 const sql = (/** @type {any} */ x) => `'${String(typeof x === 'string' ? x : JSON.stringify(x)).replace(/'/g, "''")}'`;
 /** noms de champs connus qui n'ont pas la forme ordinaire (majuscule, parenthèse) : les seuls dits quand même */
 const clesHors = (/** @type {any} */ f) => [...new Set([...f.donnees, ...Object.keys(f.exigences)].flatMap((c) => c.replace(/\[\]/g, '').split('.').slice(1)))].filter((k) => k !== '*' && !new RegExp(CLE).test(k)).sort(parTexte);
-/** requête en lecture seule qui rend la forme des journaux rangés d'un exercice @param {any} liste @param {number} an */
-export function requete(liste, an) {
+const SOCIETES = Object.keys(createRequire(import.meta.url)('../config/journal-entites.json').entites).map((k) => k.toLowerCase());
+/** requête en lecture seule qui rend la forme des journaux rangés d'un exercice ; sociétés réglées seulement : le jeu « journal-banque » n'en est pas une
+ * @param {any} liste @param {number} an @param {string[]} [societes] */
+export function requete(liste, an, societes = SOCIETES) {
   if (!Number.isInteger(an) || an < 2000 || an > 2100) throw new Error('année illisible');
+  if (!societes.length || !societes.every((x) => /^[a-z0-9]+$/.test(x))) throw new Error('société illisible');
   const reglages = Object.fromEntries(Object.entries(liste.journaux).map(([n, f]) => [n, { dico: /** @type {any} */ (f).dictionnaires, cles: clesHors(f), fermes: Object.fromEntries(Object.entries(/** @type {any} */ (f).exigences).filter(([, r]) => /** @type {any} */ (r).valeurs).map(([c, r]) => [c, Object.keys(/** @type {any} */ (r).valeurs)])) }]));
   return `with recursive r as (select ${sql(reglages)}::jsonb j),
 s as (select 'lmnp' forme, valeur v from qg_etat where cle = 'base-journal-lmnp:${an}'
  union all select 'fec-lmnp', valeur from qg_etat where cle = 'base-fec-comptes:${an}'
- union all select 'societe', q.valeur from (select distinct on (split_part(cle, ':', 2)) valeur ->> 'jeu' jeu from qg_etat where cle >= 'fin:journal-' and cle < 'fin:journal.' and cle ~ '^fin:journal-[a-z0-9]+:${an}:' order by split_part(cle, ':', 2), cle desc) f join qg_etat q on q.cle = f.jeu),
+ union all select 'societe', q.valeur from (select distinct on (split_part(cle, ':', 2)) valeur ->> 'jeu' jeu from qg_etat where cle >= 'fin:journal-' and cle < 'fin:journal.' and split_part(cle, ':', 2) in (${societes.map((x) => `'journal-${x}'`).join(', ')}) and split_part(cle, ':', 3) = '${an}' order by split_part(cle, ':', 2), cle desc) f join qg_etat q on q.cle = f.jeu),
 w as (select forme, ''::text champ, v from s
  union all select w.forme, w.champ || x.k, x.v from w cross join r cross join lateral (
   select '.' || case when r.j -> w.forme -> 'dico' ? w.champ then '*' when e.key ~ ${sql(CLE)} or r.j -> w.forme -> 'cles' ? e.key then e.key else '?' end k, e.value v from jsonb_each(case when jsonb_typeof(w.v) = 'object' then w.v else '{}'::jsonb end) e

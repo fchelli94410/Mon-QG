@@ -11,6 +11,7 @@ import { construireJournal } from '../compta/faits/journal.js';
 import { cleFin, cleJeu, creerFaits, stockageMemoire } from '../api/_faits.js';
 import { rangerJournalEntite } from '../api/_compta_journal_entite.js';
 import { AN, CFG, D, P, idDe, monde } from './monde-sans-justificatif.js';
+import { copie, juste as journalJuste, poser } from './monde-journaux-justes.js';
 
 const REGLAGES = createRequire(import.meta.url)('../config/journal-entites.json');
 const FORMES = ['lmnp', 'fec-lmnp', 'societe'], CALCUL = 'c'.repeat(64);
@@ -50,21 +51,7 @@ const PERMISES = {
     '.comparaison.lignes[].statut': 'prouve',
     '.comparaison.resultat_avant_is.cause': 'ecarts-des-comptes',
     '.comparaison.resultat_avant_is.statut': 'prouve' } };
-const copie = (/** @type {any} */ x) => structuredClone(x);
-/** pose une valeur à un champ de la liste : « [] » = premier élément, « * » = clé inventée */
-function poser(/** @type {any} */ v, /** @type {string} */ champ, /** @type {any} */ x) {
-  const s = champ.replace(/\[\]/g, '.[]').split('.').slice(1).map((k) => (k === '[]' ? 0 : k === '*' ? '999' : k));
-  let o = v; s.forEach((k, i) => { if (i === s.length - 1) o[k] = x; else { if (o[k] === undefined || o[k] === null || typeof o[k] !== 'object') o[k] = s[i + 1] === 0 ? [] : {}; o = o[k]; } });
-}
-const bon = (/** @type {any} */ r) => (Object.hasOwn(r, 'egale') ? r.egale : r.plein ? 'x' : r.vide || r.liste ? [] : r.entier ? 3 : r.booleen ? true : r.comme ? 5 : r.attendu ? /** @type {any} */ (ATTENDU)[r.attendu] : r.nombre ? [{}] : r.a_trancher ? null : Object.keys(r.valeurs).find((k) => r.valeurs[k] === 'N'));
-/** journal inventé qui satisfait toutes les exigences d'une forme */
-function juste(/** @type {string} */ nom) {
-  const f = LISTE.journaux[nom], v = {}, es = Object.entries(f.exigences).filter(([, r]) => !r.absent && !r.facultatif).sort(([a], [b]) => b.split(/\.|\[/).length - a.split(/\.|\[/).length);
-  for (const [c, r] of es) if (r.comme) poser(v, r.comme, 5);
-  const etat = (/** @type {string} */ c) => { try { return c.replace(/\[\]/g, '.[]').split('.').slice(1).reduce((/** @type {any} */ o, k) => o[k === '[]' ? 0 : k === '*' ? '999' : k], v); } catch { return undefined; } };
-  for (const [c, r] of es) if (etat(c) === undefined) poser(v, c, bon(r) === 'null' ? null : bon(r));
-  return v;
-}
+const juste = (/** @type {string} */ nom) => journalJuste(nom, ATTENDU);
 const champs = (/** @type {any} */ r) => r.bloquants.map((/** @type {any} */ x) => `${x.champ}=${x.vu}`);
 
 test('la liste est bien formée ; une liste abîmée arrête tout, jamais une liste réduite', () => {
@@ -97,7 +84,7 @@ test('liste figée : valeurs permises, et empreinte de toutes les exigences et d
   const vues = Object.fromEntries(FORMES.map((n) => [n, Object.fromEntries(Object.entries(LISTE.journaux[n].exigences).filter(([, r]) => r.valeurs).map(([c, r]) => [c, Object.keys(r.valeurs).filter((k) => r.valeurs[k] === 'N').join(' ')]))]));
   assert.deepEqual(vues, PERMISES);
   const nu = FORMES.map((n) => [n, LISTE.journaux[n].arret || null, LISTE.journaux[n].dictionnaires, LISTE.journaux[n].donnees, Object.entries(LISTE.journaux[n].exigences).map(([c, { pourquoi: _p, ...r }]) => [c, r])]);
-  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '346553f1dbbc69d7', 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
+  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '4679a9a73bd4a0f8', 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
 });
 
 test('chaque exigence de la liste a sa panne : un journal juste passe, chaque champ abîmé ou retiré bloque', () => {
@@ -254,6 +241,7 @@ test('programme : la fiche, la requête qui ne rend que la forme, et les codes d
   assert.match(texte, /bloque aujourd'hui tout journal/); assert.doesNotMatch(texte, /undefined/);
   assert.deepEqual(ecartsDeCodes({ ...LISTE }, { ARRETS: ['banque-absente'], RAISONS: ['zorglub-neuf'] }).absents, ['zorglub-neuf']); assert.ok(ecartsDeCodes(LISTE, { ARRETS: [], RAISONS: [] }).disparus.includes('moteur-faux'));
   const q = requete(LISTE, 2031); assert.match(q, /base-journal-lmnp:2031/); assert.match(q, /fin:journal-/); assert.match(q, /then e\.key else '\?' end k/, 'clé inconnue sans forme de champ : jamais dite'); assert.doesNotMatch(q, /\b(insert|update|delete|drop|alter)\b/i); assert.throws(() => requete(LISTE, /** @type {any} */ ("2031'; drop")), /année/);
+  assert.ok(q.includes(`split_part(cle, ':', 2) in (${Object.keys(REGLAGES.entites).map((k) => `'journal-${k.toLowerCase()}'`).join(', ')})`), 'sociétés réglées seulement : « journal-banque » n\'en est pas une'); assert.throws(() => requete(LISTE, 2031, []), /société/); assert.throws(() => requete(LISTE, 2031, ["x') or true"]), /société/);
   const lignes = [{ forme: 'societe', champ: '.balance.411000.solde', type: 'number', nombre: 2, valeurs: null }, { forme: 'societe', champ: '.statuts[].statut', type: 'string', nombre: 3, valeurs: 'a-prouver:3' }, { forme: 'societe', champ: '.neuf', type: 'object', nombre: 1, valeurs: null }]; // inventé
   const lues = lireRequete(lignes, LISTE); assert.deepEqual(lues.societe.map((x) => [x.champ, x.connu]), [['.balance.*.solde', true], ['.neuf', false], ['.statuts[].statut', true]]);
   assert.deepEqual(lireRequete([{ forme: 'societe', champ: '.controles.Zorglub SA[]', type: 'string', nombre: 1, valeurs: null }, { forme: 'societe', champ: '.comparaison.sansCause', type: 'number', nombre: 1, valeurs: null }], LISTE).societe.map((x) => [x.champ, x.connu]), [['.comparaison.sansCause', true], ['.controles.?[]', false]]);
