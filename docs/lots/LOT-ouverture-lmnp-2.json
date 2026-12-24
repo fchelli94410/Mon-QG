@@ -2,17 +2,17 @@
   "lot": "ouverture-lmnp-2",
   "objet": "Ligne du résultat de N marquée dans la clé d'ouverture LMNP, reprise par l'affectation du journal",
   "auteur": "Claude (fil « Rassembler les preuves Pinel Montévrain », session 01VeuriqwBFSbvFMVkvxB8o6)",
-  "relecteur": "a308ffa1e86d916b8 (agent sonnet neuf, lecture seule) ; avis avant code : a646a56b5d2fd791a « pro »",
+  "relecteur": "a308ffa1e86d916b8 (agent sonnet neuf, lecture seule) ; avis avant code : a646a56b5d2fd791a « pro » ; fusion de la recette (base-31) : abb113d1cb97cf8d9 « pro »",
   "verdict": "pro",
   "graves": 0,
   "refus": [],
   "base": "52f360477bbbf798500847334fb5b14c2ed85ba8",
-  "relu": "1166de7e2268b463c122cbce2629abd7a880d049",
+  "relu": "ef25da696908e5e2758f6ea221164b378777ef2a",
   "rapport": "docs/lots/LOT-ouverture-lmnp-2-relecture.md",
-  "rapport_sha256": "b3b4a4ff501f65578a959602c9f97fe56ee08cf3c3d3aac5e9bb0b447d7feb4c",
+  "rapport_sha256": "ee3f29d46c7e717ae99163ae29db6112e81713ccdc8d2523bf15a1792b65a9c9",
   "regles_comptables": "aucune : la règle affectation-resultat-exploitant-individuel (lot A77t, config/decisions-compta.json, déjà « pro ») est appliquée telle quelle ; ce lot ne fait que garder, dans la clé d'ouverture, la marque de la ligne de résultat déjà calculée sur les classes 6 et 7 du FEC",
   "maquettes": "aucun écran",
-  "tests_retires": "aucun ; tests ajoutés en fin de tests/compta-ouverture-suivante.test.js et tests/compta-lotA77d.test.js ; version base-29 → base-30 dans tests/compta-lotA77g1.test.js",
+  "tests_retires": "aucun ; tests ajoutés en fin de tests/compta-ouverture-suivante.test.js et tests/compta-lotA77d.test.js ; version base-29 → base-30, puis base-31 après la fusion de la recette (A77n3 avait pris base-30), dans tests/compta-lotA77g1.test.js et tests/compta-lotA77n.test.js",
   "sans_test": "FAIBLE de la relecture reportés : « marque sur un 213 » testé avec un 129 non marqué présent (refus du mauvais compte prouvé par les tests A77t) ; « avec tiers » et « deux marques » prouvés par A77t seulement ; bénéfice testé en deux morceaux (marque, puis A77t) ; raison de l'affectation « FEC de l'an dernier » même depuis la clé ; construction tortueuse du cas « résultat nul ».",
   "fin": {
     "points": [
@@ -70,7 +70,7 @@
       "donnee_absente": "clé sans marque = aucune affectation, affectation-a-prouver (test ouverture-lmnp-1 cas 8) ; FEC absent : arrêts existants du programme d'ouverture."
     },
     "tests": "Fichiers touchés et voisins (ouverture-suivante, ouverture-lue, A77d, A77g1, A77t, forme-journaux, journal-validable, ouverture-societes, sans-justificatif 1 et 2) : 238 essais, 0 échec ; tsc sans erreur ; relecteur : 130 essais, 0 échec, mutations. La recette relance tout.",
-    "retour_arriere": "git revert du commit de code d01040df (lot à part avec sa fiche), puis passage du robot Classement LMNP 2025 (clé sans marque)",
+    "retour_arriere": "git revert du commit de code d01040df et de la fusion 9ff31206 (lot à part avec sa fiche), puis passage du robot Classement LMNP 2025 (clé sans marque)",
     "controle_en_ligne": "fait: false. Après la mise en ligne et le passage du robot Classement LMNP 2025 (fil sécurité) : base-ouverture:2026 en version ouverture-suivante-2, resultat_exercice sur le seul 129000, 41 lignes et montants inchangés, statut egal-depose. Journal 2026 : attend un jeu « classement » 2026."
   }
 }
