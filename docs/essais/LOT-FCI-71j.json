@@ -1,6 +1,6 @@
 {
  "lot": "FCI-71j",
- "code": "497e7805c54914e73737b4c16db3130c9b1e9cd3",
+ "code": "f291cd4aa54d51bf9e4d9bc4d436fbe4b23fb44a",
  "cas": [
   {
    "cas": "FCI, banque reprise du grand livre du cabinet (banque-cabinet-<date>, 5 jours, 11 lignes ; compte bancaire fermé, non suivi par l'appli ; relevé de janvier rangé comme document, février à avril absents).",
@@ -50,7 +50,7 @@
   {
    "cas": "Numéro de facture porté deux fois parmi les factures lues (fac-<n°>, 408 ouvert).",
    "conforme": true,
-   "resultat": "tests/chelsy-c1-journal.test.js 71j-6 : fac-<n°> en double = aucune date ; tests/detail-408-ouverture.test.js 71j-9 : 408 ouvert, numéro porté deux fois au jeu fac (facture et avoir, ou deux factures) = aucune date"
+   "resultat": "tests/chelsy-c1-journal.test.js 71j-6 : fac-<n°> en double = aucune date ; tests/detail-408-ouverture.test.js 71j-9 : 408 ouvert, même numéro porté par une facture de N-1 et par un avoir ou une facture sans clôture : l'écriture 408 reste et n'a pas de date (test vérifié en échec sur le code d'avant la correction) ; deux factures de même identifiant : aucune date"
   },
   {
    "cas": "Écriture qui porte à la fois une date lue et pieceManque ; pieceManque sur une écriture de banque ou d'à-nouveau.",
