@@ -1,0 +1,84 @@
+{
+ "lot": "FCI-71h",
+ "objet": "FEC brouillard Chelsy : libellé PCG des comptes créés par la config du notaire",
+ "auteur": "Claude, fil « Vérifier FCI et Chelsy 2025 »",
+ "relecteur": "agent indépendant a52e5f43a1e15e12b (avis avant code : a7415826890b59648)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "f0ca762ea3207ac1c5345307a49737644d54b97f",
+ "relu": "bcdf04f9927fce54b5d4cfb26e188d022b2e99bd",
+ "rapport": "docs/lots/LOT-FCI-71h-relecture.md",
+ "rapport_sha256": "2527a68a9f8e10dbb7dacd0e4f361a996bb11ae5cffc4bc1e022defa109c3b2f",
+ "refus": [],
+ "regles_comptables": "aucune : libellé de compte affiché dans le FEC brouillard seulement, aucun montant, compte ni écriture changé",
+ "changements_methode": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 71 (ordre du coordinateur du 24/12/2026 5 h 44 UTC) : les 4 comptes sans libellé du FEC brouillard de Chelsy (comptes créés par le lot chelsy-notaire-v5) reçoivent le libellé du plan comptable général, lu dans un texte publié, jamais inventé.",
+    "fait": true,
+    "preuve": "Base réelle : 4 lignes sans libellé (622700, 635800 ×2, 678000) couvertes ; tests/fci-71h-pcg-notaire.test.js"
+   },
+   {
+    "demande": "Prévenir le fil « Vérifier Chelsy 2025 », qui corrige la liasse sur ces mêmes comptes : fait le 24/12 vers 5 h 50 UTC (message au fil).",
+    "fait": true,
+    "preuve": "Message au fil « Vérifier Chelsy 2025 » le 24/12 vers 5 h 50 UTC ; réponse du fil à 5 h 55 UTC : ces comptes et numéros ne changent pas"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Comptes de nature du notaire (vrai cas Chelsy : 622700 Infogreffe, 635800 contribution de sécurité immobilière), absents du FEC N-1 et du grand livre.",
+    "fait": true,
+    "preuve": "Base réelle lue sans rien écrire (journal, grand livre 2025 et FEC 2024 de Chelsy) : 622700 (1 ligne) et 635800 (2 lignes) absents du FEC N-1 et du grand livre, ce sont 3 des 4 lignes compte-sans-libelle ; tests/fci-71h-pcg-notaire.test.js cas 1 et 2"
+   },
+   {
+    "cas": "Compte de correction d'erreur du notaire (vrai cas : 678000).",
+    "fait": true,
+    "preuve": "Base réelle lue sans rien écrire (journal, grand livre 2025 et FEC 2024 de Chelsy) : 678000 (1 ligne) absent du FEC N-1 et du grand livre : 4e ligne ; tests/fci-71h-pcg-notaire.test.js cas 1 et 2"
+   },
+   {
+    "cas": "Compte courant d'associé du notaire (vrai cas : 455100) : le PCG nomme 4551 « Principal » seulement, ce qui ne se comprend pas seul, sous 455 « Associés - Comptes courants ».",
+    "fait": true,
+    "preuve": "Base réelle lue sans rien écrire (journal, grand livre 2025 et FEC 2024 de Chelsy) : le vrai 455100 a un libellé au FEC N-1 : il le garde (ordre FEC N-1 avant PCG), le libellé PCG ne sert pas en 2025 ; règle testée sur données inventées : tests/fci-71h-pcg-notaire.test.js cas 3"
+   },
+   {
+    "cas": "Compte du cabinet cité par la config (compte_cabinet 635400), compte du notaire lui-même (467000) ou nature déjà au FEC N-1 ou au grand livre (622600).",
+    "fait": true,
+    "preuve": "tests/fci-71h-pcg-notaire.test.js cas 4 : 635400, 467000 sans libellé PCG ; 622600 garde le libellé du grand livre"
+   },
+   {
+    "cas": "Config notaire mal formée (natures non tableau, compte non numérique) ou absente (FCI).",
+    "fait": true,
+    "preuve": "tests/fci-71h-pcg-notaire.test.js cas 5 : config absente ou mal formée"
+   },
+   {
+    "cas": "Compte créé par la config absent de la liste libelles_pcg.",
+    "fait": true,
+    "preuve": "tests/fci-71h-pcg-notaire.test.js cas 6"
+   },
+   {
+    "cas": "Compte du notaire aussi en correspondance, reprise ou alternatives.",
+    "fait": true,
+    "preuve": "tests/fci-71h-pcg-notaire.test.js cas 7 : branche des renumérotés d'abord"
+   },
+   {
+    "cas": "Compte du notaire au libellé ambigu au FEC N-1 ou imprimé deux fois au grand livre.",
+    "fait": true,
+    "preuve": "tests/fci-71h-pcg-notaire.test.js cas 8 : libelle-ambigu gardé"
+   },
+   {
+    "cas": "Location meublée ou FCI sans od.notaire.",
+    "fait": true,
+    "preuve": "tests/fci-71h-pcg-notaire.test.js cas 9 : sans od.notaire, identique"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Liste libelles_pcg illisible : erreur libelles-pcg-illisibles (lot 71b, inchangé)",
+   "service_sature": "sans objet : calcul pur sur le journal et la config déjà lus",
+   "donnee_absente": "tests/fci-71h-pcg-notaire.test.js cas 5, 6 et 9 : pas de config notaire ou compte absent de la liste, compte-sans-libelle comme avant"
+  },
+  "tests": "npm test complet relancé avant l'envoi ; tests du lot et liés : 75 réussis, 0 échec ; eslint et tsc à 0",
+  "retour_arriere": "git revert des commits du lot ; la forme revient à forme-fec-6 au passage suivant",
+  "controle_en_ligne": "Après la forme : base-fec-forme:chelsy:2025 compte-sans-libelle 4 → 0, libelle-pcg 4, version forme-fec-7 ; FCI inchangé hors version ; lecture seule"
+ }
+}

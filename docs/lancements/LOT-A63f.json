@@ -1,0 +1,143 @@
+{
+  "lot": "A63f",
+  "demande": [
+    "63f (causes « brut ou net » des plateformes puis de la conciergerie). Rien à deviner : un écart sans cause prouvée reste « sans cause »."
+  ],
+  "existant": "compta/preuves/fec-causes.js calcule les causes des dotations, prêts et intérêts courus ; compta/preuves/fec-comptes.js les contrôle une à une (types « brut-ou-net » et « regroupement » déjà permis par refusType, jamais calculés). Le journal de l'appli porte la vente brute et la commission de chaque séjour (lots A77h, A77L, A77lg) ; le cabinet inscrit une seule ligne nette par mois ou par an. Essayé hors dépôt sur la vraie base du 24/12 à 6 h 32 : 14 causes au centime, 170 lignes expliquées, un compte de loyers entièrement expliqué ; rien d'autre ne bouge. Règle de fond : décision lmnp-loyers-bruts-commissions (ventes et commissions séparées).",
+  "preuve_de_fin": "Essais écrits avant le code. Sur la vraie base recalculée : les écarts, soldes, comptes égaux et résultats sont inchangés ; le nombre de lignes sans cause baisse sur les comptes de loyers et de commissions ; chaque nouvelle cause a une somme nulle au centime. Essai local sur la copie du 24/12 à 6 h 32, puis lecture en base après la mise en ligne et un calcul.",
+  "cas_reels": [
+    {
+      "cas": "Conciergerie : une ligne mensuelle nette au cabinet, plusieurs séjours de plusieurs plateformes dans l'appli, vente brute et commission",
+      "attendu": "une cause « brut ou net » qui cite toutes les ventes et commissions du mois et la ligne du cabinet ; écart des comptes inchangé, lignes sans cause en moins",
+      "piege": false
+    },
+    {
+      "cas": "Conciergerie annuelle : une seule ligne nette du cabinet pour l'année, un séjour à part déjà rapproché",
+      "attendu": "une cause « brut ou net » pour l'année ; le séjour déjà rapproché n'est pas cité",
+      "piege": false
+    },
+    {
+      "cas": "Gérant : loyer et complément du même mois en deux lignes dans l'appli, une seule au cabinet, sans commission dans l'écriture",
+      "attendu": "une cause « regroupement »",
+      "piege": false
+    },
+    {
+      "cas": "Loyers de deux bureaux au même compte : douze encaissements égaux chacun, une ligne par an et par bureau au cabinet",
+      "attendu": "deux causes « regroupement », une par montant, jamais mélangées",
+      "piege": true
+    },
+    {
+      "cas": "Mois où le net de l'appli diffère de la ligne du cabinet, même d'un centime (vrais cas : janvier, mars, avril et juin de la conciergerie)",
+      "attendu": "aucune cause : l'écart reste « sans cause »",
+      "piege": true
+    },
+    {
+      "cas": "Ligne du cabinet passée puis annulée par une ligne contraire du même montant (vrai cas : février de la conciergerie)",
+      "attendu": "aucune cause sur ce montant",
+      "piege": true
+    },
+    {
+      "cas": "Deux lignes du cabinet du même net dans le délai (vrai cas : avril et mai du gérant)",
+      "attendu": "aucune cause si le choix est ambigu ; cause seulement là où une seule ligne convient",
+      "piege": true
+    },
+    {
+      "cas": "Une vente du mois déjà rapprochée d'une autre ligne du cabinet",
+      "attendu": "aucune cause pour ce mois : le groupe n'est plus entier",
+      "piege": true
+    },
+    {
+      "cas": "Vente oubliée par le cabinet mêlée au mois (vrai cas : Booking de décembre)",
+      "attendu": "net différent, donc aucune cause ; le type « oubli » reste pour un autre lot",
+      "piege": true
+    },
+    {
+      "cas": "Écriture de l'appli avec deux ventes et une commission, ou vente négative (remboursement)",
+      "attendu": "aucune cause : on ne sait pas à quelle vente va la commission",
+      "piege": true
+    },
+    {
+      "cas": "Ligne du cabinet du bon montant mais au compte d'un autre bien, ou datée hors du délai pour un mois",
+      "attendu": "aucune cause",
+      "piege": true
+    },
+    {
+      "cas": "Ligne du cabinet antérieure à la dernière vente du groupe, pour les trois groupes (mois, même montant, année)",
+      "attendu": "aucune cause : le cabinet ne peut pas avoir inscrit une vente pas encore faite",
+      "piege": true
+    },
+    {
+      "cas": "Ventes d'un même montant avec commission, ou séjour isolé d'un mois incomplet dont le net tombe sur une ligne du cabinet",
+      "attendu": "aucune cause par le groupe « même montant » : il ne prend que des encaissements sans commission, deux au moins",
+      "piege": true
+    },
+    {
+      "cas": "Remboursement à un voyageur inscrit dans l'appli, absent chez le cabinet (vrais cas : mars et avril de la conciergerie)",
+      "attendu": "aucune cause : à lire, jamais mis sur le compte du cabinet sans pièce",
+      "piege": true
+    },
+    {
+      "cas": "Commission au crédit (avoir de la plateforme) dans l'écriture d'une vente, ou mois court (février)",
+      "attendu": "avoir : aucune cause ; mois court : la vraie fin du mois compte",
+      "piege": true
+    },
+    {
+      "cas": "Un groupe du mois et un groupe de l'année, ou deux groupes, citent une même ligne",
+      "attendu": "aucun des deux ; deux groupes strictement identiques n'en font qu'un",
+      "piege": true
+    },
+    {
+      "cas": "Séjour sur un compte de loyers sans bien, absent chez le cabinet",
+      "attendu": "aucune cause : manque ou classement de l'appli, à lire",
+      "piege": true
+    },
+    {
+      "cas": "Commission de l'appli par hasard déjà rapprochée d'une ligne du cabinet, ou ligne déjà citée par une cause écrite",
+      "attendu": "cause calculée non retenue par les contrôles existants, et c'est dit dans causes_non_calculees",
+      "piege": true
+    },
+    {
+      "cas": "Causes de dotations, prêts et intérêts courus ; à-nouveaux",
+      "attendu": "inchangées ; une écriture d'ouverture n'est jamais citée",
+      "piege": false
+    },
+    {
+      "cas": "Compte de loyers qui garde des lignes seules après les causes calculées",
+      "attendu": "une raison écrite dans causes_non_calculees, sans cause inventée",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Ligne du journal ou du FEC illisible : la comparaison entière s'arrête déjà (inchangé). Exception dans le calcul des causes : le filet existant retire toutes les causes calculées et le dit (causes-non-calculees), la comparaison reste entière.",
+    "service_sature": "Sans objet : calcul pur, aucune lecture nouvelle ni appel à un service.",
+    "donnee_absente": "Aucun compte de loyers, aucune ligne du cabinet ou aucune commission : aucune cause, aucune erreur. FEC absent : pas de comparaison (inchangé)."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent ac1077d23671522d1 (l'avis portait sur la première version ; les deux conditions exigées sont écrites ici, dans la méthode et les cas)",
+    "verdict": "pro",
+    "avis": "Premier verdict « non » pour un seul grave : ligne du cabinet antérieure aux ventes, et groupe « même montant » avec commission. « Avec les deux conditions de date et de groupe écrites dans la fiche : pro pour moi. » Causes relues : justes, chaque commission vient de l'écriture de sa vente. Précisions reprises : vraie fin de mois, commission au débit, remboursement absent chez le cabinet, raison pour chaque compte 706, version fec-comptes-4."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "A63a, A63d et A63h1 en ligne ; ventes brutes et commissions au journal ; base LMNP 2025 recalculée le 24/12 à 6 h 32 et relue. 63e est mis de côté et n'est pas nécessaire"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "fec-causes.js et fec-comptes.js : aucun autre fil, le coordinateur a donné l'étape 63 à ce fil ; journal-lmnp.js et _compta_journal_lmnp.js ne sont pas touchés"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Copie de lecture de base-fec-comptes et base-journal-lmnp 2025 du 24/12 à 6 h 32, hors du dépôt"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Une coïncidence prise pour une cause : groupe toujours entier, égalité au centime, ligne du cabinet unique, sinon rien ; la cause reste « à prouver » et ne change aucun montant"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis nouveau calcul : seules les causes calculées changent en base"
+    }
+  },
+  "methode": "Pour chaque compte de loyers (706), trois groupes toujours entiers : toutes les ventes de l'appli du mois, toutes ses lignes seules d'un même montant sans aucune commission, toutes ses lignes seules de l'année. Net du groupe = ventes moins commissions (622) des mêmes écritures. Une cause seulement si une seule ligne seule du cabinet, au même compte, porte ce net au centime (pour un mois : datée au plus tard à la vraie fin du mois plus le délai de rapprochement de la configuration) ; pour les trois groupes, jamais une ligne du cabinet antérieure à la dernière vente du groupe. Commission au débit seulement. Avec commission : « brut ou net » ; sans commission, deux encaissements au moins : « regroupement ». Groupes qui partagent une ligne : aucun n'est retenu. La cause passe ensuite tous les contrôles existants et reste « à prouver » (aucune pièce citée). Un compte de loyers qui garde des lignes seules sans raison reçoit la raison existante « lignes restées seules après les causes calculées ». Version fec-comptes-4."
+}

@@ -424,7 +424,7 @@
     }
   },
   "libelles_pcg": {
-    "_source": "Lot FCI-71b (étape 71, 24/12/2026) : libellé du plan comptable général (règlement ANC n° 2014-03, liste des comptes, article 932-1) pour les seuls comptes créés par la configuration d'une société (attente, virement_interne) quand ni le FEC de N-1 ni le grand livre de l'exercice ne donnent de libellé ; texte officiel non joignable depuis le cloud le 24/12 (site de l'ANC refusé), libellés recoupés sur trois plans comptables publiés, à relire sur le texte officiel.",
-    "comptes": { "471000": "Comptes d'attente", "580000": "Virements internes" }
+    "_source": "Lot FCI-71b (étape 71, 24/12/2026) : libellé du plan comptable général (règlement ANC n° 2014-03, liste des comptes, article 932-1) pour les seuls comptes créés par la configuration d'une société (attente, virement_interne) quand ni le FEC de N-1 ni le grand livre de l'exercice ne donnent de libellé ; texte officiel non joignable depuis le cloud le 24/12 (site de l'ANC refusé), libellés recoupés sur trois plans comptables publiés, à relire sur le texte officiel. Lot FCI-71h (24/12/2026) : comptes créés par la config du notaire (compta/faits/journal-entite.js › comptesCreesNotaire), libellés des comptes PCG à 4 chiffres 6227, 6358 et 678 (inchangés par le règlement ANC 2022-06), recoupés sur deux nomenclatures publiées (tableau comparatif EBP 2025, plan comptable Mooncard 2026), à relire sur le texte officiel (678 en vigueur en 2025 compris) ; 455100 : libellé du compte le plus précis qui se comprend seul, 455 « Associés - Comptes courants », car 4551 n'est nommé que « Principal ».",
+    "comptes": { "471000": "Comptes d'attente", "580000": "Virements internes", "455100": "Associés - Comptes courants", "622700": "Frais d'actes et de contentieux", "635800": "Autres droits", "678000": "Autres charges exceptionnelles" }
   }
 }
