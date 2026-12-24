@@ -63,8 +63,8 @@ test('boutons : « payées autrement » les recompte, « pas payées » les lais
 });
 
 test('BLOQUANT : extourne jamais en trésorerie, même avec un crédit du même montant ; relevés non lus = rien retiré ; année close non touchée', () => {
-  const ext = C('2031-01-01', -103200, 'Cabinet', 'Extourne FNP honoraires');
-  assert.equal(cf([ext], [D('2031-01-03', 1032, 'VIR CABINET', 'credit')]).biens[0].depenses, 0);
+  const ext = C('2031-01-01', -112800, 'Cabinet', 'Extourne FNP honoraires');
+  assert.equal(cf([ext], [D('2031-01-03', 1128, 'VIR CABINET', 'credit')]).biens[0].depenses, 0);
   const sans = cashflowLMNP({ biensCompte: BCX, an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: [], lignesCharges: [C('2031-03-02', 5000, 'Magasin')] }], config: [{ nomCourt: 'A', prets: [] }], pointage: null });
   assert.equal(sans.biens[0].depenses, 5000, 'pointage non lu : dit par son alerte, rien retiré sans preuve');
   const close = cashflowLMNP({ biensCompte: BCX, an: 2031, aujourdhui: '2032-03-02', close: true, biens: [{ nom: 'A', lignesRecettes: [], lignesCharges: [C('2031-03-02', 5000, 'Magasin')] }], config: [{ nomCourt: 'A', prets: [] }], pointage: { lignes: [] } });

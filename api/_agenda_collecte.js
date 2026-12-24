@@ -27,13 +27,12 @@
 // Une case qui n'a pas de date est une ALERTE (jamais un oubli muet). Tout est calculé à la volée, en heure de Paris, sans
 // stockage (le cœur des données reste dans Supabase) ; fonctions pures testées par tests/agenda-collecte.test.js ;
 // op `sites` de api/home.js, vue « agenda » (écran public/sites.js, onglet « Agenda »).
-import { createRequire } from 'node:module';
 import { casesGestion } from './_gestion.js';
 import { BIENS, cases } from './_lmnp.js';
 import { docDeLAnnee } from './_doc_annee.js';
+import { GESTION_BRUT, LMNP_BRUT } from './_brut.js';
 
-const req = createRequire(import.meta.url);
-const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
+const CONFIG = () => ({ gestion: GESTION_BRUT, lmnp: LMNP_BRUT });
 
 const p2 = (n) => String(n).padStart(2, '0');
 const iso = (an, mois, jour) => { const d = new Date(Date.UTC(an, mois - 1, jour)); return d.toISOString().slice(0, 10); };

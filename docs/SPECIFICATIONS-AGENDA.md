@@ -317,8 +317,9 @@ Aujourd'hui le code ne pose une question que si un seul élément reste « proba
 une question par élément, dans la file § 4.5. Le texte de la question suit le § 4.10 (20 mots au plus), au lieu du
 gabarit actuel (`_fermeture.js:203`), trop long.
 Réponse sûre → « Répondu », ligne « Fait seul » avec la preuve et **Annuler**. Preuve partielle → question F5,
-pas de brouillon. Rien → brouillon préparé (Outlook, Century Gothic 12, jamais envoyé).
-Si une source n'est pas à jour, **le brouillon est quand même préparé le jour dû** (T5, REL6), mais rien n'est fermé
+pas de brouillon. Rien → la relance due est dans la journée ; le brouillon (Outlook, Century Gothic 12, jamais envoyé) est fait
+seulement par le bouton « Préparer la relance » (C193).
+Si une source n'est pas à jour, **le brouillon demandé est quand même préparé** (REL6), mais rien n'est fermé
 sur « rien trouvé » (DON2), et la fiche É3 l'écrit au-dessus du bouton « Ouvrir le brouillon » :
 - inventaire des documents de plus de 48 h → « Documents non vérifiés depuis le … » ;
 - tri des mails en panne (§ 5) → « Mails non vérifiés depuis … ».
@@ -369,8 +370,8 @@ revient jamais, sauf mention. « Pas claire » : la question est retirée, compt
 
 | Question (exigence) | Texte (20 mots au plus) | Oui | Non | Revient ? |
 |---|---|---|---|---|
-| Doute sur une relance due (REL3) | « Tu as déjà reçu A de X ? » + lien du mail ou document trouvé | attente « Répondu », ligne « Fait seul » avec Annuler | brouillon de relance préparé tout de suite | non |
-| Preuve partielle (F5) | « Ce mail de X du 3/12 est la réponse pour A ? » + lien | attente « Répondu » (ou l'élément A coché si l'attente en a plusieurs), « Fait seul » avec Annuler | brouillon de relance préparé | non |
+| Doute sur une relance due (REL3) | « Tu as déjà reçu A de X ? » + lien du mail ou document trouvé | attente « Répondu », ligne « Fait seul » avec Annuler | rien n'est préparé, la relance due reste dans la journée (C193) | non |
+| Preuve partielle (F5) | « Ce mail de X du 3/12 est la réponse pour A ? » + lien | attente « Répondu » (ou l'élément A coché si l'attente en a plusieurs), « Fait seul » avec Annuler | rien n'est préparé, la relance due reste dans la journée (C193) | non |
 | Après 2 relances (REL7) | « Tu appelles X pour A ? » | tâche du jour « Appeler X pour A » ; l'attente reste | rien ; l'attente reste, sans 3e brouillon | pas avant 14 jours |
 | Tâches ressemblantes (TAC9, § 4.7) | « Ces deux tâches sont la même chose : … et … ? » | réunies en une (titre et date la plus proche gardés) ; l'autre effacée, « Fait seul » avec Annuler | deux tâches gardées | jamais pour cette paire |
 | 30 jours dans « Un jour » (TAC6) | « Je remets T dans ta liste dans une semaine ? » | date = aujourd'hui + 7 jours | reste dans « Un jour » | non (une seule fois) |
@@ -382,14 +383,14 @@ revient jamais, sauf mention. « Pas claire » : la question est retirée, compt
 |---|---|
 | Aucune tâche aujourd'hui | Accueil : « Rien de prévu aujourd'hui », la ligne 5 montre la semaine |
 | Plus de 3 retards | Les 3 plus anciens en tête ; les autres dans « Tout voir » |
-| Une relance due et une question de doute sur la même | La question seule ; pas de brouillon (§ 4.3) |
-| La même personne répond sur une autre adresse | Cherché à l'étape 2 du § 4.3 (même société) ; une adresse gmail, orange… n'est pas reconnue (F2) : la relance est préparée et Franck répond « Reçu » |
+| Une relance due et une question de doute sur la même | La question et la carte de la relance ; jamais de brouillon seul (§ 4.3, C193) |
+| La même personne répond sur une autre adresse | Cherché à l'étape 2 du § 4.3 (même société) ; une adresse gmail, orange… n'est pas reconnue (F2) : la relance reste dans la journée et Franck répond « Reçu » |
 | La réponse est un document déposé sur un site (impots.gouv…) | Tâche « Lire / Vérifier sur X » (règle R4), attente repoussée de 5 jours ouvrés (REL11) |
 | Un mail annonce un document déposé sur un extranet (syndic, agence, banque) | Tâche « Récupérer le document déposé par X » dans 3 jours ouvrés, avec le lien du site, une seule fois par mail (règle R4b) |
 | Deux rendez-vous se chevauchent | Le second n'est pas posé seul : question (règle P2) |
 | Rendez-vous dans moins d'1 h | Le rappel Outlook sonne (AGE2) ; l'accueil le montre en ligne 5, avant la question (É1) |
-| Tri des mails en panne : un passage prévu (7 h 05, 10 h 05, 13 h 05, 16 h 05, 19 h 05 à Paris, `.github/workflows/tri-mails.yml`, heures d'hiver ; l'été, une heure plus tôt) n'a pas tourné 1 h après son heure | Ligne 5 : « Mails non lus depuis … » ; les relances dues sont quand même préparées, avec « Mails non vérifiés depuis … » sur la fiche (§ 4.3). La nuit, entre 19 h 05 et 7 h 05, aucun passage n'est prévu : pas d'alerte |
-| PC éteint (inventaire des documents de plus de 48 h) | Aucune fermeture sur « pas de document » ; relances préparées le jour dû avec « Documents non vérifiés depuis … » (§ 4.3, DON2) |
+| Tri des mails en panne : un passage prévu (7 h 05, 10 h 05, 13 h 05, 16 h 05, 19 h 05 à Paris, `.github/workflows/tri-mails.yml`, heures d'hiver ; l'été, une heure plus tôt) n'a pas tourné 1 h après son heure | Ligne 5 : « Mails non lus depuis … » ; les relances dues restent quand même dans la journée, avec « Mails non vérifiés depuis … » sur la fiche (§ 4.3). La nuit, entre 19 h 05 et 7 h 05, aucun passage n'est prévu : pas d'alerte |
+| PC éteint (inventaire des documents de plus de 48 h) | Aucune fermeture sur « pas de document » ; relances affichées le jour dû ; le brouillon demandé porte « Documents non vérifiés depuis … » (§ 4.3, DON2) |
 | 6e question du jour | Elle attend le lendemain (QUE5) |
 | Franck dicte une heure précise | Vrai rendez-vous Outlook (AGE1), rappel 1 h avant (AGE2) |
 

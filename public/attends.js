@@ -5,9 +5,9 @@
 // déplie en carte : ce qu'on attend, depuis quand, la prochaine relance, les liens (mail, relance) et les actions (Reçu,
 // relance, Plus attendu, Voir le détail → fiche, public/attente.js). Rien d'écrit en gros. Données : vue « attente » du cœur
 // (api/_coeur/attenteVue.js). Rendu pur (tests sans navigateur) ; les échanges passent par les outils de jour.js.
-import { esc, ic, chiffre, alertesDe, luLeTexte } from './accueil.js?v=17';
-import { lienner } from './carte.js?v=8';
-import { ouvrirAttente, envoiDiffere, quandRelatif, jjmm, preparerRelance } from './attente.js?v=5';
+import { esc, ic, chiffre, alertesDe, luLeTexte } from './accueil.js?v=18';
+import { lienner } from './carte.js?v=9';
+import { ouvrirAttente, envoiDiffere, quandRelatif, jjmm, preparerRelance } from './attente.js?v=6';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 /** C122 (audit des écrans du 14/12) : sur l'ordinateur (body.pc8), liste à gauche et attente choisie à droite ; le téléphone ne change pas. */
@@ -94,11 +94,11 @@ export function pageAttends(d, { luLe = null, pc = surPc(), tel = !pc && surTel(
     const dues = l.filter((a) => a.due || a.relance_prete), autres = l.filter((a) => !(a.due || a.relance_prete));
     const groupe = (titre, x) => (x.length ? `<div class="section petite"><h2>${titre} <span class="n">${x.length}</span></h2></div><div class="carte"><ul class="attends-liste" aria-label="${esc(titre)}">${x.map((a) => ligneAttenteHTML(a, true, tel)).join('')}</ul></div>` : '');
     return tete + groupe('À relancer aujourd’hui', dues) + groupe('On attend, la plus ancienne en haut', autres)
-      + '<p class="note-bas">Mon QG cherche la réponse partout et prépare seul la relance après 5 jours ouvrés. Rien ne part sans toi.</p>' + (pc ? '<aside class="h8-cote" aria-label="Détail de l’attente"></aside>' : '<p class="tel-actualiser"><button class="lien-b" data-actualiser-bas>Actualiser</button></p>') + pied; // C123 (B2) : Actualiser en lien texte
+      + '<p class="note-bas">Mon QG cherche la réponse partout. Après 5 jours ouvrés, la relance est à faire : il la prépare quand tu le demandes. Rien ne part sans toi.</p>' + (pc ? '<aside class="h8-cote" aria-label="Détail de l’attente"></aside>' : '<p class="tel-actualiser"><button class="lien-b" data-actualiser-bas>Actualiser</button></p>') + pied; // C123 (B2) : Actualiser en lien texte
   }
   return tete + '<div class="section petite"><h2>La plus ancienne en haut</h2></div>'
     + `<div class="carte"><ul class="attends-liste" aria-label="J’attends">${l.map((a) => ligneAttenteHTML(a)).join('')}</ul></div>`
-    + '<p class="note-bas">Mon QG cherche la réponse partout et prépare seul la relance après 5 jours ouvrés. Rien ne part sans toi.</p>' + pied;
+    + '<p class="note-bas">Mon QG cherche la réponse partout. Après 5 jours ouvrés, la relance est à faire : il la prépare quand tu le demandes. Rien ne part sans toi.</p>' + pied;
 }
 
 /** Chargement : la forme de la page en gris pâle, sans aucun chiffre. */

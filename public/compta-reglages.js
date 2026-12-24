@@ -1,3 +1,4 @@
+/* global QGAttente */
 // D135 (14/12/2026, lot R1, REG3-REG5) : écran Réglages (/reglages-compta), maquettes validées par Franck le 14/12 à 16 h 59 :
 // 10 rubriques (barre latérale sur ordinateur, liste sur téléphone), Mes comptes et Collecte codées, les 8 autres « bientôt ».
 // Lecture seule. Données de /api/compta-etat?s=reglages (api/_compta_reglages.js) et du « À jour » (vue=fraicheur) ; rien n'est
@@ -117,20 +118,24 @@
   const q = new URLSearchParams(location.search);
   const etat = /** @type {any} */ ({ rubrique: CODEES.has(q.get('r') || '') ? q.get('r') : 'comptes', menuTel: !CODEES.has(q.get('r') || ''), filtre: '', fiche: null, charge: true, entites: [] });
   const montrer = () => { app.innerHTML = page(etat); };
+  let tour = 0; // lot 49-1 : une réponse plus ancienne que la dernière demandée n'affiche rien, ni par-dessus le mot de passe
   function connexion(msg) {
+    tour += 1; QGAttente.oublier();
     app.innerHTML = `<div class="rg-main"><form class="rg-card rg-pad"><b>Mon QG · Réglages</b><p class="rg-gr">${esc(msg || 'Mot de passe')}</p><input type="password" autocomplete="current-password" class="rg-input"><button class="rg-btn" type="submit">Entrer</button></form></div>`;
     const f = app.querySelector('form');
     f.onsubmit = async (ev) => { ev.preventDefault(); const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: f.querySelector('input').value }) }); if (r.ok) demarrer(); else connexion('Mot de passe incorrect.'); };
   }
-  async function lireJson(u) { const r = await fetch(u, { credentials: 'same-origin' }); if (r.status === 401) { const e = new Error('connexion'); throw e; } const j = await r.json().catch(() => null); if (!r.ok || !j) throw new Error((j && (j.erreur || j.message)) || `Erreur ${r.status}`); return j; }
+  async function lireJson(u) { const r = await fetch(u, { credentials: 'same-origin', cache: 'no-store' }); if (r.status === 401) { throw Object.assign(new Error('connexion'), { status: 401 }); } const j = await r.json().catch(() => null); if (!r.ok || !j) throw new Error((j && (j.erreur || j.message)) || `Erreur ${r.status}`); return j; }
   async function demarrer() {
-    etat.charge = true; montrer();
+    const moi = ++tour;
+    etat.charge = true; etat.erreur = null; montrer();
     try {
-      const [liste, comptes, col] = await Promise.all([lireJson('/api/compta-etat?s=liste'), lireJson('/api/compta-etat?s=reglages&r=comptes'), lireJson('/api/compta-etat?s=reglages&r=collecte')]);
+      const [liste, comptes, col] = await QGAttente.suivre(Promise.all([lireJson('/api/compta-etat?s=liste'), lireJson('/api/compta-etat?s=reglages&r=comptes'), lireJson('/api/compta-etat?s=reglages&r=collecte')]), demarrer);
+      if (moi !== tour) return;
       etat.entites = (liste.entites || []).map((e) => ({ id: e.id, nom: e.nom }));
       etat.comptes = comptes.comptes || []; etat.problemes = comptes.problemes || []; etat.incomplet = !!(comptes.incomplet || col.incomplet); etat.sourceOrg = comptes.source || null; etat.collecte = col.collecte; etat.charge = false; montrer();
-      lireJson('/api/compta-etat?s=lmnp&vue=fraicheur').then((f) => { etat.fraicheur = f && !f.erreur ? f : null; montrer(); }).catch(() => {});
-    } catch (e) { if (e.message === 'connexion') return connexion(); etat.erreur = e.message; etat.charge = false; montrer(); }
+      lireJson('/api/compta-etat?s=lmnp&vue=fraicheur').then((f) => { if (moi !== tour) return; etat.fraicheur = f && !f.erreur ? f : null; montrer(); }).catch(() => {});
+    } catch (e) { if (moi !== tour) return; if (e.message === 'connexion') return connexion(); etat.erreur = e.message; etat.charge = false; montrer(); }
   }
   app.addEventListener('click', (ev) => {
     const t = /** @type {HTMLElement} */ (ev.target);

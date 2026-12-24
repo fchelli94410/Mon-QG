@@ -1,0 +1,113 @@
+{
+  "lot": "e48-carte-4",
+  "auteur": "Claude (fil « Rassembler les preuves Pinel Montévrain », session 01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "a972dfba5163d7417 (agent sonnet indépendant, lecture seule ; 2e relecture, la 1re a6555d7671922a567 disait « non », corrigée)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "5ced8b6cd51004cc263f6c393832e64936a1fd9b",
+  "relu": "cb0cc239aa33d129eccd546e87306712f32655f4",
+  "rapport": "docs/lots/LOT-e48-carte-4-relecture.md",
+  "rapport_sha256": "45754d12cbec40e9f4a65d862593e2c7be58a717b0e2cc06700797e70f8b08c4",
+  "regles_comptables": "aucune : ouverture d'un fichier en lecture seule, aucun classement, statut ni montant changé",
+  "maquettes": "aucune page public/*.html nouvelle : carte existante (maquette validée par Franck le 23/12), seul le nom de la pièce devient un lien souligné ; page d'erreur courte dans un nouvel onglet",
+  "tests_retires": "aucun test retiré ; tests changés pour le nouveau comportement voulu : E48K-1 (champ fiche des pièces) et E48K-7 (nom de la pièce = lien) dans tests/e48-carte.test.js",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur, recontrôle de l'étape 48 (23/12 22 h 45), critère « un clic sur un chiffre = ligne de banque + pièce » : « a) la pièce doit s'ouvrir : lien vers le document, pas seulement son nom »",
+        "fait": true,
+        "preuve": "api/_compta_piece_doc.js, route vue=piece-doc (api/_compta_etat.js), lien dans public/compta-accueil.js ; E48K-12 à E48K-15 ; sur les vraies données : clic à faire par le fil Sites après la mise en ligne"
+      },
+      {
+        "demande": "« Même dessin que la maquette validée par Franck ; si tu dois le changer vraiment, montre-moi une image d'abord. » Le nom de la pièce, déjà affiché dans les écritures d'une case, devient un lien ; rien d'autre ne change.",
+        "fait": true,
+        "preuve": "même carte, nom souligné en couleur d'action (public/compta.css .cp-p)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Chelsy ou FCI 2025 : pièce citée par une écriture d'une case, fiche présente avec sources[0] = identifiant OneDrive",
+        "fait": true,
+        "preuve": "E48K-12 (données inventées) : redirection 302 vers le webUrl lu ; carte : nom = lien (E48K-7) ; vraies données : clic à faire par le fil Sites après la mise en ligne"
+      },
+      {
+        "cas": "Fiche sans nom lu (nom vide)",
+        "fait": true,
+        "preuve": "lien « ouvrir le document » (E48K-7)"
+      },
+      {
+        "cas": "Document cité mais absent de la base (aucune fiche)",
+        "fait": true,
+        "preuve": "aucun lien, texte « nom non lu » (E48K-15) ; adresse appelée : 404 sans_fiche (E48K-13)"
+      },
+      {
+        "cas": "Fichier déplacé ou supprimé dans OneDrive depuis sa lecture",
+        "fait": true,
+        "preuve": "Graph 404 = « n'est plus à cet endroit dans OneDrive » (E48K-14)"
+      },
+      {
+        "cas": "Clé de document modifiée à la main dans l'adresse, document d'une autre société ou d'une autre année, ou papier de locataire",
+        "fait": true,
+        "preuve": "non cité = 404, autre année = 404, locataire = 403 (E48K-13)"
+      },
+      {
+        "cas": "Plusieurs pièces pour une écriture",
+        "fait": true,
+        "preuve": "un lien par pièce, même séparation qu'avant (code de ligneE) ; pas de test à deux pièces (FAIBLE)"
+      },
+      {
+        "cas": "Identifiant OneDrive de forme inattendue dans sources[0] (vide, chemin, plusieurs)",
+        "fait": true,
+        "preuve": "forme vérifiée avant tout appel, sinon 404 « lien non lu » (E48K-13)"
+      },
+      {
+        "cas": "Session expirée au clic",
+        "fait": true,
+        "preuve": "guard actuel (JSON) ; session robot en lecture seule refusée 403 (E48K-15, par motif)"
+      },
+      {
+        "cas": "Ancien écran en cache",
+        "fait": true,
+        "preuve": "compta.html v=42 et css v=40, sw.js qg-v316 (E48K-15)"
+      },
+      {
+        "cas": "Papier de locataire au nom banal rangé dans un dossier de locataire",
+        "fait": true,
+        "preuve": "nom et dossier lus par Graph, chemin décodé, estLocataire avant la redirection (E48K-14) ; FAIBLE : dossiers « Baux » non reconnus par api/_locataires.js (inchangé)"
+      },
+      {
+        "cas": "Carte montrant la liasse de l'année d'avant (an_liasse ≠ année affichée)",
+        "fait": true,
+        "preuve": "lien construit avec an_liasse, contrôle sur le journal de cette année (E48K-7, E48K-13)"
+      },
+      {
+        "cas": "Fichier redéposé (nouvel identifiant OneDrive) ou doublon supprimé : la fiche doc: garde le premier identifiant (jamais réécrite)",
+        "fait": true,
+        "preuve": "404 « déplacé, redéposé ou supprimé » ; aucune autre copie cherchée (E48K-14)"
+      },
+      {
+        "cas": "Graph répond 401, 403, 429 ou 5xx, jeton à reconnecter, ou pas de réponse en 10 s",
+        "fait": true,
+        "preuve": "404/401/403/429/5xx/délai distingués (E48K-14) ; FAIBLE : jeton refusé rendu null dit « réessaie » au lieu de « à reconnecter »"
+      },
+      {
+        "cas": "Erreur au clic dans le nouvel onglet (lien ouvert hors de l'appli)",
+        "fait": true,
+        "preuve": "page HTML courte échappée (E48K-14, E48K-15)"
+      },
+      {
+        "cas": "s=lmnp, s=perso ou société inconnue ; clé de document de forme invalide",
+        "fait": true,
+        "preuve": "400 sans appel (E48K-13)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "webUrl absent ou non https, réponse ou dossier illisibles = 404 « lien non lu » (E48K-14)",
+      "service_sature": "base coupée à 15 s = 503 ; jeton coupé à 10 s, Graph 429/5xx/délai = 503 « réessaie » ; 401/403 = « à reconnecter » (E48K-13, E48K-14)",
+      "donnee_absente": "fiche absente = aucun lien, 404 si appelée ; non cité = 404 (E48K-13, E48K-15)"
+    },
+    "controle_en_ligne": "Après la mise en ligne, par le fil Sites avec le compte de Franck, lecture seule : ouvrir la carte CHELSY 2025, déplier une case avec écriture, cliquer une pièce : le fichier s'ouvre dans OneDrive ; rien modifié ni envoyé.",
+    "tests": "npm test complet sur les lots 3, 4 et 4-index réunis : 8 697 tests node réussis, 2 échecs (nouveau fichier absent de l'inventaire et de l'index) corrigés par le lot e48-carte-4-index, puis relancés (inventaire, cartographie, e48 : 46/46), eslint et tsc 0 erreur, suites relances, nuit, lmnp, gestion, perso, zip, pointage à 0 ; tests d'écran : 194 réussis, 0 sauté (node scripts/tests-ecran.mjs, 530 s)",
+    "retour_arriere": "git revert des commits cf16e8bc et cb0cc239 ; aucune donnée écrite"
+  }
+}

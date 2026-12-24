@@ -208,9 +208,9 @@ export function controleBanque({ an, pret, banque, regles, ech }) {
   return { statut: 'confirme', debits: restants.length, rendues, hors_assurance: hors };
 }
 
-/** relecture A-19b (MOYEN) : date d'échéance « jjmmaaaa » lue après « ECHE » dans le libellé d'un crédit ; plage « A jjmmaaaa » d'une
+/** relecture A-19b (MOYEN) ; lot A77m : exportée, seul lecteur aussi pour le journal des prêts (journal-prets.js). Date d'échéance « jjmmaaaa » lue après « ECHE » dans le libellé d'un crédit ; plage « A jjmmaaaa » d'une
  * autre date, date impossible ou absente = null @param {unknown} lib */
-function dateRendue(lib) {
+export function dateRendue(lib) {
   const m = /\bECHE?\b\.?\s*(\d{2})[/.]?(\d{2})[/.]?(\d{4})(?!\d)(?:\s+A\s+(\d{2})[/.]?(\d{2})[/.]?(\d{4})(?!\d))?/i.exec(String(lib || ''));
   if (!m) return null;
   const d = `${m[3]}-${m[2]}-${m[1]}`, t = Date.parse(`${d}T00:00:00Z`);

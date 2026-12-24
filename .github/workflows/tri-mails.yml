@@ -14,13 +14,18 @@ permissions:
 jobs:
   tri:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 7
+    env:
+      QG_CAUSES: '1' # réponses de Mon QG gardées, chiffrées (.github/actions/causes)
     steps:
       - name: Copier scripts/ (la reprise partagée, scripts/lire-qg.sh)
         uses: actions/checkout@v4
         continue-on-error: true # copie ratée : l'étape d'alerte a son appel direct de secours
         with:
-          sparse-checkout: scripts
+          sparse-checkout: |
+            scripts
+            config
+            .github/actions
           persist-credentials: false
       - name: Lancer le tri
         id: tri
@@ -55,3 +60,8 @@ jobs:
           if [ -f scripts/lire-qg.sh ]; then bash scripts/lire-qg.sh --ecrit --exiger-ok --essais 3 --budget 110 "${A[@]}" > /dev/null
           else JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
             curl -sS --fail -o /dev/null --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" "${A[@]}"; fi || echo "::warning::alerte pas fermée"
+      - name: Garder les causes, chiffrées
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: ./.github/actions/causes

@@ -1,0 +1,136 @@
+{
+ "lot": "49-2",
+ "demande": [
+  "/compta n'est pas à retirer, son interface est validée par Franck : la mettre dans les écrans gardés (coordinateur, 23/12)",
+  "Étape 49, É-E5 : limite d'attente sur /compta : serveur muet = au plus 20 s, puis un message et un bouton « Réessayer »",
+  "Étape 49 : test d'écran vert pour /compta, comme pour chaque écran gardé, N/N",
+  "Corriger ce qui n'est pas juste sans changer l'aspect validé par Franck"
+ ],
+ "existant": "public/attente-max.js (lot 49-1, relu « pro ») : veiller, oublier et le bandeau, repris sans changement. public/compta.js : demarrer (liste), copie, relire, lirePhoto, lireFraicheur ; public/compta-comptable.js : charger (parcours, onglet Bilan comptable), chargerComparaison ; toutes sans limite. L'écran montre d'abord une copie datée gardée sur le serveur, puis relit OneDrive en direct (souvent plus de 30 s, coupé par Vercel à 300 s) ; si cette relecture échoue, la page le dit déjà avec la date (« Chiffres de la lecture du… · mise à jour impossible »). tests/ecrans-compta-tel.test.js ouvre déjà chaque onglet en 390 et 1440 px ; tests/ecrans-gardes.test.js (49-1) porte le cas de chaque écran gardé. config/inventaire.json : /compta et ses fichiers public/compta*.{html,js,css} sont « anciens-chiffres » (refaite, action 48).",
+ "methode": "1) On surveille l'ÉTAT de l'écran, pas chaque lecture ni le HTML (aucun mot, style ni attribut changé). compta.js tient une liste d'attentes par clé « zone|entité|année » : liste (entités pas encore lues), entite (rien en cache pour l'entité ouverte), photo (état des lieux de l'entité ouverte pas encore reçu, ni copie ni direct : couvre aussi Tâches, qui n'écrit pas « Lecture »), comptable (parcours de l'onglet Bilan comptable à l'écran, sans étapes). guetter() est appelé au démarrage, après chaque dessin de la page et après chaque dessin du parcours : clé nouvelle = QGAttente.veiller, clé gardée = même minuteur, clé disparue = fin(). Donc bandeau à 20 s seulement si une partie de l'écran est vide, jamais quand une copie est affichée et relue derrière (sinon il sortirait à chaque ouverture). 2) « Réessayer » = relancerTout() : vide la liste des attentes, force une nouvelle lecture (cache: 'no-store') de chaque zone vide ou en échec de l'écran ouvert malgré vivant, photoVive et etats, puis guetter() réarme : un 2e silence redonne le bandeau. L'entité relancée refait la copie ET la lecture en direct sans attendre la copie. Les anciennes lectures ne sont pas coupées. Numéro d'essai par zone et entité : la première bonne réponse s'affiche ; un essai plus ancien que le dernier affiché est ignoré ; l'échec d'un ancien essai n'efface rien. 3) Échec sans rien à montrer (liste, entité, photo ou parcours) : la phrase actuelle reste et le bandeau propose « Réessayer » par QGAttente.suivre(échec) ; les veilles portent « tant », donc oublier() ne les désarme pas ; guetter() remet ce bandeau si un autre l’a effacé ; clé d’échec quittée (autre entité, autre onglet) = QGAttente.oublier() retire ce bandeau. 4) 401 (photo et parcours compris) : mot de passe comme aujourd’hui, attentes retirées, gardes remises à zéro après la reconnexion, et une réponse tardive ne redessine plus la page par-dessus la saisie. 5) Réponse 200 illisible : aujourd'hui elle remplace la copie affichée par « Erreur 200 » ; elle compte comme un échec, la copie datée reste. Liste des entités refusée (500) ou illisible : dite, au lieu d'une page sans entité. 6) Secondaires laissés tels quels, ils ne bloquent pas l'écran : pastille « À jour au … », nombre de papiers mal lus, comparaison avec le cabinet. Envois : jamais limités ni relancés. 7) compta.html charge attente-max.js, inchangé ; ?v= montés pour compta.js et compta-comptable.js. 8) config/inventaire.json : /compta et ses fichiers d'écran passent à une raison « ecran-compta » (gardée) ; liensACouper contrôlés par scripts/inventaire.mjs ; le bandeau rouge « Anciens chiffres, non prouvés » reste ; les calculs api/ restent « refaite » (action 48). 9) Tests écrits avant le code : cas /compta dans ecrans-gardes.test.js (390 et 1440 px, listes 401 et 500 comprises), avec une réponse par adresse, et un test par cas ci-dessous.",
+ "preuve_de_fin": "tests/ecrans-gardes.test.js : 9 écrans gardés sur 9, rouge avant le code pour /compta, vert après ; npm test 0 échec ; puis /compta ouverte une fois en ligne, sans rien modifier",
+ "cas_reels": [
+  {
+   "cas": "Copie gardée puis relecture en direct de plus de 30 s (cas de tous les jours)",
+   "attendu": "la copie s'affiche ; aucun bandeau ; les chiffres neufs la remplacent seuls",
+   "piege": false
+  },
+  {
+   "cas": "Serveur muet à l'ouverture (liste des entités)",
+   "attendu": "à 20 s : bandeau et « Réessayer » ; le bouton relance et l'écran s'affiche",
+   "piege": false
+  },
+  {
+   "cas": "Liste arrivée, mais ni copie ni lecture de l'entité",
+   "attendu": "bandeau à 20 s ; « Réessayer » relance l'entité ; une réponse tardive s'affiche seule et le bandeau part",
+   "piege": true
+  },
+  {
+   "cas": "Entité affichée, état des lieux (photo) muet et sans copie : « Lecture des relevés en cours… »",
+   "attendu": "bandeau à 20 s, le reste de la page reste ; « Réessayer » relance cette lecture",
+   "piege": true
+  },
+  {
+   "cas": "Onglet Bilan comptable muet et sans copie",
+   "attendu": "bandeau à 20 s ; « Réessayer » relance le parcours",
+   "piege": true
+  },
+  {
+   "cas": "« Réessayer » touché, puis l'ancienne réponse arrive après la nouvelle, ou l'ancienne échoue",
+   "attendu": "la nouvelle reste à l'écran",
+   "piege": true
+  },
+  {
+   "cas": "Entité changée pendant une lecture muette, l'autre a sa copie",
+   "attendu": "pas de bandeau pour l'entité quittée ; en revenant dessus, l'attente reprend et le bandeau revient à 20 s",
+   "piege": true
+  },
+  {
+   "cas": "Première ouverture d'une année sans copie : lecture normale de 40 s",
+   "attendu": "bandeau à 20 s, puis l'écran s'affiche seul ; pas de relance automatique",
+   "piege": true
+  },
+  {
+   "cas": "Relecture en échec alors qu'une copie est affichée",
+   "attendu": "inchangé : « Chiffres de la lecture du… · mise à jour impossible », pas de bandeau",
+   "piege": true
+  },
+  {
+   "cas": "Lecture de l'entité en échec, sans copie (500)",
+   "attendu": "« Écran indisponible : … » et « Réessayer »",
+   "piege": true
+  },
+  {
+   "cas": "Deux silences de suite : « Réessayer » touché, le serveur reste muet",
+   "attendu": "le bandeau revient 20 s après, et « Réessayer » marche encore",
+   "piege": true
+  },
+  {
+   "cas": "Onglet Tâches (perso compris) avec état des lieux muet et sans copie",
+   "attendu": "bandeau à 20 s : la liste vide n'est pas présentée comme complète",
+   "piege": true
+  },
+  {
+   "cas": "Copie de l'entité muette alors que la lecture en direct répondrait",
+   "attendu": "« Réessayer » lance les deux sans attendre la copie",
+   "piege": true
+  },
+  {
+   "cas": "Réponse 200 illisible alors qu'une copie est affichée",
+   "attendu": "la copie reste, avec « mise à jour impossible »",
+   "piege": true
+  },
+  {
+   "cas": "Liste des entités en 500 ou illisible",
+   "attendu": "« Écran indisponible : … » et « Réessayer »",
+   "piege": true
+  },
+  {
+   "cas": "Échec d'une zone, puis autre entité choisie",
+   "attendu": "le bandeau d'échec part",
+   "piege": true
+  },
+  {
+   "cas": "Session finie (401), avec une autre lecture qui répond après",
+   "attendu": "mot de passe, sans bandeau, et la saisie n'est pas effacée",
+   "piege": true
+  },
+  {
+   "cas": "Fiche d'un chiffre ouverte ou panneau « À jour au … » pendant l'attente",
+   "attendu": "rien ne se ferme ni ne se redessine à cause du bandeau",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "réponse vide ou pas du JSON : échec dit ; une copie déjà affichée reste avec sa date, jamais un écran vide présenté comme complet",
+  "service_sature": "bandeau à 20 s si l'écran n'a rien à montrer ; aucune relance automatique, pour ne pas charger la base ni Vercel gratuit",
+  "donnee_absente": "copie absente ou données manquantes : phrases actuelles de chaque onglet, aucun chiffre ajouté"
+ },
+ "avis_avant_code": {
+  "relecteur": "agents indépendants a02e387d1767590fd (1er avis : non) puis af172cccaa269b429 (Claude Sonnet, lecture seule), différents de l'auteur",
+  "verdict": "pro",
+  "avis": "Premier avis « non » : surveillance par attributs du HTML refusée (2e silence, clé sans entité, onglet Tâches, échec sans bouton) ; méthode changée pour une liste d'attentes tirée de l'état de l'écran. Deuxième avis « pro », aucun GRAVE ; repris avant le code : bandeau d'échec remis s'il est effacé (deux zones testées), copie datée qui remplace une erreur arrivée avant elle, 401 de la photo et du parcours, « ni copie ni direct », chaque fin() appelé."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot 49-1 (attente-max.js) relu « pro » et envoyé en recette le 23/12 (e5993260) ; ce lot part de cette version"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "accord écrit du fil de l'étape 48 le 23/12 à 5 h 14 : aucun code en cours dans ces fichiers, il passera après ce lot ; config/inventaire.json : lignes de l'écran seulement"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Chromium présent en local et en recette ; données inventées dans les tests ; aucun accès nouveau"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "aucune lecture coupée, aucun calcul touché ; le pire est un bandeau de trop ; un double de lecture n'arrive que si l'utilisateur touche « Réessayer »"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucune donnée écrite ni changée"
+  }
+ }
+}

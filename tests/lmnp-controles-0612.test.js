@@ -9,14 +9,16 @@ import { controlesSeuils, autresRevenusActivite, nuitsDuBien, seuilsLMNP } from 
 import { registreDe, cumulAmortissements, cumulDuRegistre } from '../api/_registre39c.js';
 import { etat39C } from '../api/_lmnp_calculs.js';
 import { PERSO, LMNP } from '../api/_config.js';
+import { testVraisPerso } from './aide-reglages-prives.js';
+import { registreEssai, essaiVraiRegistre } from './aide-registre.js';
 
-const reg = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
+const reg = registreEssai();
 const obj = ([h, ...l]) => l.map((x) => Object.fromEntries(h.map((k, i) => [k, x[i]])));
 const vrai = { charges: obj(reg.Charges), recettes: obj(reg.Recettes), amortissements: obj(reg.Amortissements) };
 
 // ---------- L9 / CP14 : chauffe-eau du Havre amorti deux fois (incident du 26/11) ----------
 test('CP14 : chauffe-eau du Havre déjà amorti dans l’onglet ET acheté « À amortir » dans les charges → signalé', () => {
-  const amort = [{ Bien: 'Le Havre', Composant: 'Bâti', 'Montant 2026': 1365 }, { Bien: 'Le Havre', Composant: 'Chauffe-eau', 'Montant 2026': 52, Remarque: 'Plaquette Fideliance' }];
+  const amort = [{ Bien: 'Le Havre', Composant: 'Bâti', 'Montant 2026': 1205 }, { Bien: 'Le Havre', Composant: 'Chauffe-eau', 'Montant 2026': 52, Remarque: 'Plaquette Fideliance' }];
   const achat = { Date: '2026-03-10', Bien: 'Le Havre', Fournisseur: 'Leroy Merlin', Objet: 'Chauffe-eau 200 L', 'Montant TTC': 520, 'Déductible': 0, Traitement: 'À amortir', Remarque: '' };
   const r = doubleAmortissement(amort, 2026, [achat]);
   assert.equal(r.length, 1); assert.equal(r[0].code, 'double_amortissement'); assert.equal(r[0].bien, 'Le Havre'); assert.match(r[0].detail, /Chauffe-eau/);
@@ -47,11 +49,11 @@ test('CP14 : vrai registre 2026 (copie de test) sans fausse alerte', () => {
 });
 
 // ---------- L10 / CP15 : recette Airbnb « T1 Paix » comptée sur deux biens (26/10) ----------
-test('CP15 : « T1 Paix » (23 787 €) compté pour Courbevoie et Saint-Maurice → signalé ; au centime près (relecture : 0,01 €)', () => {
-  const l = { Date: '2025', Bien: 'Courbevoie', Source: 'Airbnb', Objet: 'Airbnb « T1 Paix », année', Montant: 23787, 'Compté': 'Oui', Remarque: '' };
-  const r = recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: '23 787,00' }]);
+test('CP15 : « T1 Paix » (25 004 €) compté pour Courbevoie et Saint-Maurice → signalé ; au centime près (relecture : 0,01 €)', () => {
+  const l = { Date: '2025', Bien: 'Courbevoie', Source: 'Airbnb', Objet: 'Airbnb « T1 Paix », année', Montant: 25004, 'Compté': 'Oui', Remarque: '' };
+  const r = recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: '25 004,00' }]); // inventé
   assert.equal(r.length, 1); assert.equal(r[0].code, 'recette_deux_biens'); assert.match(r[0].detail, /Courbevoie et Saint-Maurice/);
-  assert.deepEqual(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: 23787.02 }]), []);
+  assert.deepEqual(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: 25004.02 }]), []); // inventé
   assert.deepEqual(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', 'Compté': 'Non' }]), [], 'la correction (une seule ligne comptée) éteint l’alerte');
   assert.deepEqual(recetteDeuxBiens([l, { ...l }]), [], 'même bien : pas ce contrôle');
   assert.deepEqual(recetteDeuxBiens(vrai.recettes), [], 'vrai registre 2026');
@@ -105,8 +107,8 @@ test('CP22 : LMP si recettes > 23 000 € ET > autres revenus d’activité (blo
   assert.equal(s(3000000, 3000000).code, 'lmnp', 'recettes = autres revenus : pas « au-dessus »');
   assert.equal(s(3000001, 3000000).code, 'lmp');
   assert.deepEqual([s(3000000, null).code, s(3000000, null).ok, s(3000000, null).bloquant], ['lmp_a_verifier', false, true], 'relecture G3 : LMP impossible à exclure = bloquant');
-  const ind = code(controlesSeuils({ recettesMeublees: 7024459, autresRevenusActivite: null, autresRevenusAnPasse: 2765500 }), 'lm');
-  assert.match(ind.nom, /l'an passé : 27\s655,00\s€, les recettes les dépassent/); assert.equal(ind.bloquant, true);
+  const ind = code(controlesSeuils({ recettesMeublees: 7024459, autresRevenusActivite: null, autresRevenusAnPasse: 2876500 }), 'lm');
+  assert.match(ind.nom, /l'an passé : 28\s765,00\s€, les recettes les dépassent/); assert.equal(ind.bloquant, true);
   assert.equal(s(1000000, null).code, 'lmnp', 'sous 23 000 € : LMNP sans connaître les autres revenus');
 });
 
@@ -119,7 +121,7 @@ test('CP23 : Saint-Maurice : 100 nuits ok, 101 à 120 alerte mineure, 121 bloqua
   assert.deepEqual([n(null).code, n(null).ok, n(null).bloquant], ['nuits_a_renseigner', false, false], 'inconnu : montré, jamais caché');
 });
 
-test('L13 : nuits lues dans les recettes comptées ; autres revenus lus dans la déclaration', () => {
+testVraisPerso('L13 : nuits lues dans les recettes comptées ; autres revenus lus dans la déclaration', () => {
   const r = [{ Bien: 'Saint-Maurice', Objet: 'Booking mars (12 nuits)', 'Compté': 'Oui' }, { Bien: 'Saint-Maurice', Objet: 'Airbnb', Remarque: '3 nuitées', 'Compté': 'Oui' }, { Bien: 'Saint-Maurice', Objet: '40 nuits', 'Compté': 'Non' }, { Bien: 'Arles', Objet: '50 nuits', 'Compté': 'Oui' }];
   assert.equal(nuitsDuBien(r, /saint[- ]?maurice/i), 15);
   assert.equal(nuitsDuBien(vrai.recettes, /saint[- ]?maurice/i), null, 'registre réel : nuits à renseigner, jamais 0 inventé');
@@ -132,7 +134,7 @@ test('L13 : nuits lues dans les recettes comptées ; autres revenus lus dans la 
 });
 
 // ---------- L12 : fonds de travaux jamais en charge ----------
-test('L12 : fonds de travaux passé en charge → à vérifier ; « retiré » dans la remarque → non', () => {
+essaiVraiRegistre()('L12 : fonds de travaux passé en charge → à vérifier ; « retiré » dans la remarque → non', () => {
   const l = { Date: '2026-10-05', Bien: 'Courbevoie', Fournisseur: 'L’ADB', Objet: 'Cotisation fonds de travaux (loi ALUR)', 'Montant TTC': 31.4, 'Déductible': 31.4, Traitement: 'Charge', Remarque: '' };
   const r = fondsTravauxEnCharge([l]);
   assert.equal(r.length, 1); assert.equal(r[0].code, 'fonds_travaux_en_charge'); assert.equal(r[0].montant, 31.4);

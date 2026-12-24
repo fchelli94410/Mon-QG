@@ -1,6 +1,6 @@
 import { collecterPiecesJointes } from './_tri_pieces.js'; // 06/12 : étape « pièces jointes » (collecte, Indésirables, passage des boîtes)
 import { suivreDocumentsDossiers, verifierDocumentsDossiers } from './_dossiers.js';
-// Tri automatique des mails (fchelli@altedis.com), sans Claude, gratuit.
+// Tri automatique des mails, sans Claude, gratuit.
 // Déclenché à chaque nouveau mail (Outlook, « direct »), toutes les 2 h (GitHub Actions), à l'ouverture de l'appli, et une fois par jour (Vercel).
 // 1. Pubs et notifications sans intérêt → dossier « Sans intérêt » ; plus de 30 jours → « Éléments supprimés » (récupérable).
 // 2. Mails LUS sans drapeau → Immobilier, Sociétés, Pro et projets ou Perso, au plus toutes les 2 h, jamais en direct.
@@ -11,7 +11,7 @@ import { suivreDocumentsDossiers, verifierDocumentsDossiers } from './_dossiers.
 import { cleCollecte, retenirSansCollecte, resumeCollecte } from './_tri_collecte.js'; // audit 4 : sortis de ce fichier (plafond de lignes)
 import { notion, withRetry } from './_lib.js';
 import { TRI_NOM, journalDs, G, IMMO, SOC, PRO, PERSO, SANS, ligneEtat, ecrireEtat, garderConnexion, COPIE_ARCHIVE_DEPUIS, COPIE_ARCHIVE_JUSQUA, jetonMail, gget, dossierNom, dossierStable, chercherDossierSansCreer, REGLE_OUTLOOK, corpsRegleOutlook, tenirRegleOutlook, viderSansInteret, regrouper, inventaireDossiers, regrouperTout, deplacer, jetonServeur, oublierJetons, entretienListe } from './_tri_boite.js';
-import { dossierProfil, TRI, PROFIL, PRENOM, NOM_COMPLET, RE_BOITE_DANS, RE_NOM, NOM, RE_BOITE } from './_config.js';
+import { siLu, dossierProfil, TRI, PROFIL, PRENOM, NOM_COMPLET, RE_BOITE_DANS, RE_NOM, NOM, RE_BOITE } from './_config.js';
 import { txt, mailsAValider, nouvelleLigneMail, refMail, drapeauTermine, lignesDesMails, dejaRepondus, reponsePour, suivreEnvois, parTrois } from './_tri_envois.js';
 // 04/12 (bonne pratique 3.4) : connexion et dossiers Outlook dans _tri_boite.js, suivi des envois dans _tri_envois.js ; mêmes exports qu'avant.
 export { TRI_NOM, ligneEtat, ecrireEtat, garderConnexion, COPIE_ARCHIVE_DEPUIS, jetonMail, REGLE_OUTLOOK, corpsRegleOutlook, inventaireDossiers, regrouperTout, jetonServeur, oublierJetons, entretienListe, drapeauTermine, lignesDesMails, dejaRepondus, reponsePour };
@@ -44,7 +44,7 @@ const A_RANGER = 'À ranger'; // 03/12 soir : mails déjà vus que Franck sort d
 // signalé « à classer » dans le résumé : Claude demande à Franck, sa réponse devient une règle ici.
 const DOSSIER_TRI = { IMMO, SOC, PRO, PERSO };
 /** @type {Array<[string[], string, string?]>} */
-let REGLES = TRI.regles.map((r) => /** @type {[string[], string, string?]} */ (r.objet ? [r.expediteurs, DOSSIER_TRI[r.dossier], r.objet] : [r.expediteurs, DOSSIER_TRI[r.dossier]])); // 07/12 (T13) : config/tri.json
+let REGLES = siLu(() => TRI.regles.map((r) => /** @type {[string[], string, string?]} */ (r.objet ? [r.expediteurs, DOSSIER_TRI[r.dossier], r.objet] : [r.expediteurs, DOSSIER_TRI[r.dossier]]))); // 07/12 (T13) : config/tri.json
 // Pubs et newsletters connues : dossier « Sans intérêt » (jamais la corbeille directe).
 // 28/11 (Franck : « tu ajoutes ») : expéditeurs sans intérêt ajoutés depuis Claude, gardés même quand le fichier mails.md est relu
 const SANS_INTERET_AJOUTES = TRI.sansInteretAjoutes || []; // 07/12 (T13) : config/tri.json
@@ -53,7 +53,7 @@ const NUIT_MIN = 6 * 60; // rangement de nuit (décision du 05/11) : un seul pas
 // 05/11 15 h 23 (décision de Franck) : la Réception ne garde que les mails À TRAITER. Un mail d'info reste la journée,
 // puis part se ranger la nuit (horaire tri-nuit). Même définition que le compteur Mails de l'accueil (règles fixes, pas d'IA).
 export const AUTO = /(no-?reply|do-?not-?reply|ne-?pas-?repondre|notifications?@|notification@|mailer-daemon|newsletter|marketing@|news@|alerts?@|info-abonne@|invoicing\.|headsup\.)/i;
-export const MOI_MAIL = new RegExp(`${RE_BOITE_DANS.source}|^\\/o=`, 'i'); // mails de Franck à lui-même : jamais à traiter
+export const MOI_MAIL = siLu(() => new RegExp(`${RE_BOITE_DANS.source}|^\\/o=`, 'i')); // mails de Franck à lui-même : jamais à traiter
 const adr = (m) => (m.from && m.from.emailAddress && m.from.emailAddress.address) || '';
 const enMasse = (m) => (m.internetMessageHeaders || []).some((h) => /^list-unsubscribe$/i.test(h.name) || (/^precedence$/i.test(h.name) && /bulk|list/i.test(h.value)));
 // Un mail de la Boîte de réception reste-t-il dans la boîte ? (hors pubs et mails de connexion, traités avant)
@@ -207,7 +207,7 @@ async function classer(mails) {
   return lireMails(mails, { consigne: consigneTri(await importantsAppris()) });
 }
 
-const MOI = new RegExp([RE_BOITE_DANS.source, NOM && RE_NOM.source].filter(Boolean).join('|'), 'i'); // 07/12 (T13) : boîte, domaines et nom lus dans config/profil.json
+const MOI = siLu(() => new RegExp([RE_BOITE_DANS.source, NOM && RE_NOM.source].filter(Boolean).join('|'), 'i')); // 07/12 (T13) : boîte, domaines et nom lus dans config/profil.json
 
 // Audit 4 : garde du rangement et résumé de la collecte dans api/_tri_collecte.js (plafond de lignes)
 export { cleCollecte, retenirSansCollecte };

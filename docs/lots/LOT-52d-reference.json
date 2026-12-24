@@ -1,0 +1,112 @@
+{
+  "lot": "52d-reference",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agent indépendant a64546b81c1fc8e3e",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : un essai, son jeu de référence et deux documents ; aucun calcul touché",
+  "tests_retires": "aucun retiré ; tests/config.test.js : un saut (t.skip) quand la référence manque sur un poste, là où l'essai était déjà sauté sans les vrais réglages ; un essai ajouté (52d) ; lancés en recette",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur, 23/12, 21 h 38 : « D'abord l'ancien jeu de réglages en clair (57 lignes) : chiffre-le, sans affaiblir l'essai. Le reste des essais et des documents attend. »",
+        "fait": true,
+        "preuve": "tests/donnees/reference-avant-config.json.enc remplace la copie en clair ; même fichier à l'octet près ; compte des essais : 59 lignes de moins"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Recette, avec la clé",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu : essai réussi ; le robot a relu le fichier chiffré à l'identique ; à revoir au journal de la recette"
+      },
+      {
+        "cas": "Poste sans la clé ni copie en clair",
+        "fait": true,
+        "preuve": "tests/config.test.js sans copie ni clé : 7 réussis, 1 sauté avec sa raison"
+      },
+      {
+        "cas": "Poste avec les vrais réglages mais sans la référence (copie retirée par la fusion)",
+        "fait": true,
+        "preuve": "même passage, vrais réglages présents et référence retirée : sauté avec sa raison"
+      },
+      {
+        "cas": "GitHub sans la clé (secret absent)",
+        "fait": true,
+        "preuve": "passage du relecteur : sauté avec sa raison ; les autres essais chiffrés échouent (tests/donnees-lues.js)"
+      },
+      {
+        "cas": "Maintenance de nuit sans données réelles (QG_SANS_DONNEES_REELLES=1)",
+        "fait": true,
+        "preuve": "passage du relecteur avec QG_SANS_DONNEES_REELLES=1 : sauté"
+      },
+      {
+        "cas": "Référence vide ou sans clé de premier niveau : la boucle ne comparerait rien",
+        "fait": true,
+        "preuve": "pannes posées : fichier vide et jeu {} : échec"
+      },
+      {
+        "cas": "Clé présente dans les résultats mais absente de la référence",
+        "fait": true,
+        "preuve": "tests/config.test.js : liste des rubriques comparée ; rubrique retirée : échec"
+      },
+      {
+        "cas": "Copie en clair remise par erreur sur un poste",
+        "fait": true,
+        "preuve": ".gitignore ; git status vide avec la copie en place"
+      },
+      {
+        "cas": "Changement voulu d'un résultat plus tard",
+        "fait": true,
+        "preuve": "docs/CONFIGURATION.md : chiffrer avant tout envoi"
+      },
+      {
+        "cas": "Autre fil qui a l'ancien fichier sur sa branche",
+        "fait": true,
+        "preuve": "retrait fait par le robot dans un commit à part, visible à la fusion"
+      },
+      {
+        "cas": "Chemin du fichier cité dans des documents",
+        "fait": true,
+        "preuve": "docs/CONFIGURATION.md et docs/BONNES-PRATIQUES.md corrigés ; docs/DECISIONS.md garde l'ancien nom, texte d'histoire"
+      },
+      {
+        "cas": "Compte des restes (tests/valeurs-privees-restantes.json)",
+        "fait": true,
+        "preuve": "entrée retirée ; tests/valeurs-privees.test.js, 6 réussis ; aucune autre entrée changée"
+      },
+      {
+        "cas": "Écart trouvé à la recette : le journal est public",
+        "fait": true,
+        "preuve": "tests/aide-ecart.js ; pannes posées : chemin seul au message, aucune valeur"
+      },
+      {
+        "cas": "Lecture au chargement du fichier d'essai avec une référence absente",
+        "fait": true,
+        "preuve": "tests/config.test.js : lecture dans l'essai ; les autres essais tournent"
+      },
+      {
+        "cas": "Vieille copie en clair restée sur un poste, lue avant le fichier chiffré",
+        "fait": true,
+        "preuve": "message de l'essai : supprimer d'abord une vieille copie en clair"
+      },
+      {
+        "cas": "Valeur de type différent, liste plus courte, clé en plus dans un sous-bloc",
+        "fait": true,
+        "preuve": "tests/config.test.js, essai 52d ; relecteur : 1 600 paires piégées comparées à deepStrictEqual, 0 divergence"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "jeu coupé et mauvaise clé : message fixe, sans extrait",
+      "service_sature": "sans objet : le robot de chiffrement a répondu",
+      "donnee_absente": "sauté avec sa raison sur un poste"
+    },
+    "tests": "suite complète avec le vrai jeu sur le commit relu : 8 799 réussis, 0 échec, 140 sautés ; sans la clé : fichiers touchés seulement, 0 échec. Écrans non relancés : aucun écran changé, la recette les lance",
+    "retour_arriere": "git revert : rien en base ni en ligne ne change",
+    "controle_en_ligne": "rien ne change dans l'appli ; à regarder : recette verte, essai « mêmes résultats qu'avant le passage en configuration » réussi et non sauté"
+  },
+  "base": "9112680217a044db4deeccd6caedc9e8a91abbe9",
+  "relu": "e9326f36747a1f27f66e841713abe1dedd57a452",
+  "rapport": "docs/lots/LOT-52d-reference-relecture.md",
+  "rapport_sha256": "ef9e8fc2a0352db13b22bb3880f1caaa4c122f7df7566536339efa938415b28a"
+}

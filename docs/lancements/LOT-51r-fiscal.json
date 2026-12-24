@@ -1,0 +1,110 @@
+{
+ "lot": "51r-fiscal",
+ "demande": [
+  "Étape 51 : un test par règle, tableau règle ↔ test sans trou : chaque nombre des règles fiscales de config/fiscalite.json (taux, seuils, plafonds, montants) a un essai nommé qui échoue si ce seul nombre change, ou est dit sans effet avec sa raison",
+  "Ajouter un nombre, ou en casser l'essai, bloque la recette"
+ ],
+ "existant": "tests/regles-fiscales.test.js contrôle la source de chaque règle et les valeurs écrites dans le code, pas chaque nombre. Mesure (chaque nombre changé un à un contre les fichiers d'essais) : 144 nombres ; aucun essai ne voyait le barème de l'impôt, la décote, les prélèvements sociaux du loueur, les plafonds du déficit foncier, la plupart des tranches de la taxe sur les plus-values. Outils repris : tests/aide-pannes.js, tests/panne-chargee.mjs.",
+ "methode": "Comparées : A) recopier les 144 valeurs dans un essai qui les compare (ne prouve aucun calcul, double saisie) ; B) une phrase « prouve » par règle (cinq refus sur d'autres choix, prose toujours contestée) ; C) retenue : un nombre = une ligne = un essai existant ou un cas calculé à la main ; le nombre est changé en mémoire et l'essai doit rougir sur une comparaison. Mesure : 133 nombres en 17 secondes. Aucun code de calcul ni réglage changé.",
+ "preuve_de_fin": "tests/regles-fiscales-valeurs.json : 144 lignes = 133 nombres vus par un essai + 11 sans effet, en liste fermée dans l'essai. Recette rouge si un nombre n'a pas de ligne, si l'essai nommé ne le voit plus, ou si un nombre devient « sans effet » hors de la liste.",
+ "cas_reels": [
+  {
+   "cas": "Barème de l'impôt : revenu à 11 600 €, 29 579 €, 84 577 €, 181 917 € et au milieu de chaque tranche",
+   "attendu": "impôt calculé à la main, chaque borne et chaque taux vus",
+   "piege": true
+  },
+  {
+   "cas": "Décote : impôt de 1 970 €, puis de 2 014 €",
+   "attendu": "6 € de décote, puis rien",
+   "piege": true
+  },
+  {
+   "cas": "Déficit foncier : 10 700 €, travaux d'énergie en plus, au plus 21 400 € ; immeuble Cosse 15 300 €",
+   "attendu": "cinq résultats calculés à la main",
+   "piege": true
+  },
+  {
+   "cas": "Taxe sur les plus-values : 1 € au-dessus de chaque borne, lissage",
+   "attendu": "21 montants calculés à la main, au centime",
+   "piege": true
+  },
+  {
+   "cas": "Vente d'un loueur professionnel : 90 000 €, 126 000 €, cinq ans juste",
+   "attendu": "part exonérée, seuil et un centime au-dessus",
+   "piege": true
+  },
+  {
+   "cas": "Impôt de 60 € ou de 61 €, prélèvements sociaux de 60 € ou de 61 €",
+   "attendu": "60 pas réclamé, 61 réclamé",
+   "piege": true
+  },
+  {
+   "cas": "Plafonds du micro-BIC et du réel simplifié, 2025 et 2026",
+   "attendu": "plafond permis, un centime de plus refusé",
+   "piege": true
+  },
+  {
+   "cas": "Acomptes d'impôt sur les sociétés : 3 000 € et 3 001 €",
+   "attendu": "aucun, puis dus",
+   "piege": true
+  },
+  {
+   "cas": "Affiliation du loueur : 23 000 € et un centime de plus",
+   "attendu": "non, puis oui",
+   "piege": true
+  },
+  {
+   "cas": "Nombre que le programme ne lit jamais (report du déficit foncier sur 10 ans, 22e année, valeurs par année de la déduction, bornes sans coefficient)",
+   "attendu": "dit sans effet, avec sa raison ; pas présenté comme prouvé",
+   "piege": true
+  },
+  {
+   "cas": "Nombre qui ne sert qu'à une phrase affichée (amende, taux d'un acompte)",
+   "attendu": "marqué « texte », pas « calcul »",
+   "piege": true
+  },
+  {
+   "cas": "Loi de finances suivante : nombre ajouté ou changé",
+   "attendu": "ajouté : recette rouge tant que sa ligne manque ; changé : l'essai cité rougit",
+   "piege": true
+  },
+  {
+   "cas": "Taux simple de l'impôt sur les sociétés, 15 % et 25 %",
+   "attendu": "essai existant",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "config/fiscalite.json illisible : l'essai s'arrête sur la raison de lecture ; ligne du tableau mal écrite : échec qui nomme le nombre",
+  "service_sature": "aucun réseau ; quatre essais à la fois, 60 secondes chacun : « trop long », jamais « vu »",
+  "donnee_absente": "essai renommé, disparu ou déjà rouge, fichier des règles jamais chargé, ou nombre sans effet sur l'essai : échec qui nomme le nombre"
+ },
+ "limites": "Seuls les nombres sont vus : ni les dates, ni les noms de cases, ni les années d'application, ni les phrases. Un nombre changé un peu (1 % ou 0,01), dans un sens : l'essai prouve qu'il compte, pas que la valeur est celle de la loi, contrôlée par sa source écrite (tests/regles-fiscales.test.js) et par les cas calculés à la main. Le report du déficit foncier n'est arrêté après 10 ans par aucun programme : défaut de l'appli, dit, pas corrigé ici. « calcul » ou « texte » est jugé par le relecteur. Un nombre « sans effet » ne fera rien rougir si un programme se met un jour à le lire. L'étape 51 n'est pas cochée.",
+ "avis_avant_code": {
+  "relecteur": "agent indépendant sonnet ac868f4900270e24c",
+  "verdict": "pro",
+  "avis": "Aucun grave. Brouillon des trois fichiers déjà écrit quand l'avis a été donné, pas encore commité. Un moyen et quatre faibles appliqués avant l'envoi : avis réel noté, message « fichier des règles jamais chargé », impôt de 1 970 € pour la décote, limite des nombres sans effet dite, titre d'essai sans nom de lieu. Barème, décote, taxe sur les plus-values et seuils refaits à la main : justes. Les 11 nombres sans effet confirmés dans le code."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot 51o-piece-plateformes relu « pro » et en recette (6d7cdbd6)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "trois fichiers neufs dans tests/ ; aucun fichier de l'étape 72, aucun code de calcul, aucun réglage"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "tout est dans le dépôt ; montants inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "nombre changé en mémoire seulement, jamais écrit ; 17 secondes de plus en recette"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert, rien en base"
+  }
+ }
+}

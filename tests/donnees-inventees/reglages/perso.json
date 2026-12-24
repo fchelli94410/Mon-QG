@@ -1,0 +1,360 @@
+{
+ "annee2021": {
+  "sources": [
+   "Exemple/2022 - Avis impot 2022 sur revenus 2021.pdf"
+  ],
+  "revenus": [
+   {
+    "libelle": "Salaires",
+    "montant": 2825
+   },
+   {
+    "libelle": "Revenus de gérant (case 1GB)",
+    "montant": 39471
+   },
+   {
+    "libelle": "Déduction de 10 %",
+    "montant": -3151
+   },
+   {
+    "libelle": "Revenus fonciers nets",
+    "montant": -7738
+   },
+   {
+    "libelle": "CSG déductible",
+    "montant": -69
+   }
+  ],
+  "revenuImposable": 73897,
+  "avis": {
+   "impot": 9319,
+   "retenueSource": 365,
+   "acomptes": 56023,
+   "avance": 7786,
+   "rembourse": 9708,
+   "rembourseLe": "2022-06-15",
+   "rfr": 92930,
+   "tmi": 11
+  }
+ },
+ "annee2022": {
+  "sources": [
+   "Exemple/2023 - Avis impot 2023 sur revenus 2022.pdf"
+  ],
+  "revenus": [
+   {
+    "libelle": "Revenus de gérant (case 1GB)",
+    "montant": 44690
+   },
+   {
+    "libelle": "Déduction de 10 %",
+    "montant": -4593
+   },
+   {
+    "libelle": "Revenus fonciers nets",
+    "montant": -7407
+   }
+  ],
+  "revenuImposable": 20149,
+  "avis": {
+   "impot": 525,
+   "acomptes": 31692,
+   "avance": 3292,
+   "rembourse": 9144,
+   "rembourseLe": "2023-06-15",
+   "rfr": 96510,
+   "tmi": 11
+  }
+ },
+ "annee2023": {
+  "sources": [
+   "Exemple/2024 - Avis impot 2024 sur revenus 2023.pdf"
+  ],
+  "revenus": [
+   {
+    "libelle": "Revenus de gérant (case 1GB)",
+    "montant": 27531
+   },
+   {
+    "libelle": "Déduction de 10 %",
+    "montant": -9567
+   },
+   {
+    "libelle": "Revenus fonciers nets",
+    "montant": -2907
+   }
+  ],
+  "revenuImposable": 99388,
+  "avis": {
+   "impot": 6207,
+   "acomptes": 75416,
+   "avance": 5768,
+   "rembourse": 6818,
+   "rembourseLe": "2024-06-15",
+   "rfr": 66680,
+   "tmi": 11
+  }
+ },
+ "annee2024": {
+  "sources": [
+   "Exemple/2025 - Avis impot 2025 sur revenus 2024.pdf"
+  ],
+  "revenus": [
+   {
+    "libelle": "Revenus de gérant (case 1GB)",
+    "montant": 88824
+   },
+   {
+    "libelle": "Déduction de 10 %",
+    "montant": -8423
+   },
+   {
+    "libelle": "Revenus fonciers nets",
+    "montant": 6379
+   }
+  ],
+  "revenuImposable": 65574,
+  "avis": {
+   "impot": 4870,
+   "acomptes": 8774,
+   "avance": 5347,
+   "solde": 429,
+   "prelevementsSociaux": 352,
+   "rfr": 90565,
+   "tmi": 11
+  },
+  "cases2042": {
+   "source": "Declaration revenus 2024.pdf",
+   "cases": {
+    "0VA": true,
+    "1GB": 96068,
+    "2DC": 9,
+    "2TR": 7876,
+    "2BH": 1593,
+    "2CK": 836,
+    "4BA": 1727,
+    "7JW": 4718,
+    "8HW": 5597,
+    "5RO": 55496,
+    "5RP": 9134,
+    "5GF": 77257,
+    "5GG": 1743,
+    "DSAE": true,
+    "DSCA": 97055,
+    "DSEA": 13372,
+    "DSAA": 0
+   }
+  }
+ },
+ "annee2025": {
+  "sources": [
+   "Exemple/Declaration revenus 2025.pdf",
+   "Exemple/2026 - Avis impot 2026 sur revenus 2025.pdf",
+   "Exemple/Declaration revenus fonciers 2025.pdf"
+  ],
+  "revenus": [
+   {
+    "libelle": "Revenus de gérant (case 1GB)",
+    "montant": 18565
+   },
+   {
+    "libelle": "Déduction de 10 %",
+    "montant": -6629
+   },
+   {
+    "libelle": "Loyers Exemple (revenus fonciers nets)",
+    "montant": 26
+   },
+   {
+    "libelle": "CSG déductible",
+    "montant": -594
+   }
+  ],
+  "revenuImposable": 63994,
+  "avis": {
+   "impot": 3311,
+   "acomptes": 5478,
+   "avance": 4566,
+   "rembourse": 2048,
+   "rembourseLe": "2026-06-15",
+   "rfr": 23992,
+   "tmi": 11
+  },
+  "pinel": 8826,
+  "points": [
+   {
+    "id": "pinel",
+    "titre": "Exemple titre 1",
+    "detail": "Exemple detail 1",
+    "gain": 8671,
+    "action": "Exemple action 1",
+    "echeance": "2026-06-15",
+    "qui": "Exemple qui 1"
+   },
+   {
+    "id": "per",
+    "titre": "Exemple titre 2",
+    "detail": "Exemple detail 2",
+    "gain": 0,
+    "action": "Exemple action 2",
+    "qui": "Exemple qui 2",
+    "regle": true
+   },
+   {
+    "id": "deficits",
+    "titre": "Exemple titre 3",
+    "detail": "Exemple detail 3",
+    "gain": null,
+    "action": "Exemple action 3",
+    "qui": "Exemple qui 3",
+    "regle": true
+   }
+  ],
+  "d2044": {
+   "source": "Declaration revenus fonciers 2025.pdf (exemple)",
+   "immeubles": [
+    {
+     "nom": "Bien exemple 1",
+     "adresse": "1 rue de l’Exemple 00000 Exemple",
+     "acquisition": "2015-06-15",
+     "locaux": 1,
+     "lignes": {
+      "211": 2599,
+      "221": 234,
+      "222": 36,
+      "223": 856,
+      "224": 171,
+      "227": 3611,
+      "229": 556,
+      "250": 1894
+     },
+     "travaux": [
+      {
+       "nature": "Travaux exemple",
+       "entreprise": "Entreprise exemple",
+       "date": "2025-06-15",
+       "montant": 752
+      }
+     ]
+    },
+    {
+     "nom": "Bien exemple 2",
+     "adresse": "1 rue de l’Exemple 00000 Exemple",
+     "locaux": 1,
+     "lignes": {
+      "211": 4356,
+      "221": 855,
+      "222": 60,
+      "227": 83,
+      "250": 0
+     }
+    }
+   ],
+   "deficitsAnterieurs": [],
+   "declare": {
+    "420": 87,
+    "431": 9481,
+    "432": 9927,
+    "433": 4478,
+    "4BA": 58
+   }
+  },
+  "dri": {
+   "source": "Declaration revenus 2025.pdf (exemple)",
+   "DSAE": true,
+   "DSEC": 73977,
+   "DSAA": 0,
+   "dividendesSocietes": 0,
+   "sourceDividendes": "Exemple : aucune distribution",
+   "autresGerances": [
+    {
+     "societe": "Société exemple",
+     "remuneration": 32740,
+     "cotisations": null,
+     "source": "Exemple"
+    }
+   ]
+  },
+  "d3916": {
+   "source": "Declaration revenus 2025.pdf (exemple)",
+   "declares": [
+    "Compte exemple"
+   ],
+   "8UU": true
+  },
+  "cases2042": {
+   "source": "Declaration revenus 2025.pdf",
+   "cases": {
+    "1GB": 15658,
+    "2DC": 1,
+    "2TR": 6187,
+    "2BH": 4004,
+    "2CK": 546,
+    "4BA": 27,
+    "6DE": 231,
+    "8HW": 8178,
+    "8HX": 215,
+    "8UU": true,
+    "5NA": 0,
+    "5GF": 2385,
+    "DSAE": true,
+    "DSEC": 21193,
+    "DSAA": 0
+   },
+   "expliquees": {
+    "0VA": "Exemple : cause écrite",
+    "5RO": "Exemple : cause écrite",
+    "5RP": "Exemple : cause écrite",
+    "7JW": "Exemple : cause écrite",
+    "DSCA": "Exemple : cause écrite",
+    "DSEA": "Exemple : cause écrite",
+    "DSEC": "Exemple : cause écrite"
+   },
+   "corrective": {
+    "source": "Déclaration corrective (exemple)",
+    "lueLe": "2026-06-15",
+    "cases": {
+     "7JW": 3934,
+     "5GE": 88394,
+     "5GF": 7414
+    },
+    "note": "Exemple"
+   }
+  }
+ },
+ "annee2026": {
+  "conseil": "Exemple de conseil.",
+  "conseilRelance": "2026-06-15",
+  "allocation": {
+   "libelle": "Allocation exemple",
+   "montant": 4055,
+   "abattement": true
+  },
+  "loyersFonciersClos": 21,
+  "loyersBrutsFonciersClos": 8663,
+  "revenuGerantDeclareClos": 30733,
+  "revenuGerantSansSalaire": 8789,
+  "pinel": 5118,
+  "comptesEtranger": [
+   {
+    "nom": "Compte exemple 1",
+    "ouvert": 2020,
+    "aDeclarer": true
+   },
+   {
+    "nom": "Compte exemple 2",
+    "ouvert": 2021,
+    "aDeclarer": true,
+    "crypto": true
+   },
+   {
+    "nom": "Compte exemple 3",
+    "ouvert": 2022,
+    "aDeclarer": false
+   }
+  ]
+ },
+ "releves.paypal.titulaire": {
+  "re": "franck\\s+chelli|chellifranck\\.exemple@exemple\\.org"
+ }
+}

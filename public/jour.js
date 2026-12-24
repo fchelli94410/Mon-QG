@@ -4,17 +4,17 @@
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
 import { lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin } from './jour-plus.js?v=4';
-import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile, journeeGardeeDuJour, gestesNotes, noterGeste, oublierGeste, oublierGestesAvant, avecGestes, noteDuGeste, luLeTexte, fermerFiches, fermerFichesDe, doux, colonneDroite } from './accueil.js?v=17'; import { dessus, boutonRetour, fermerPages, brancherRetour } from './retour.js?v=1'; import { basculerCarte, agirCarte } from './carte.js?v=8'; import { brancherBordPage } from './bord.js?v=1';
-import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=5';
-import { ouvrirFiche } from './fiche.js?v=10';
-import { ouvrirAjouter } from './ajouter.js?v=8';
-import { pageAgenda, pageDate, squeletteAgenda, brancherAgenda, paramsAgenda } from './agenda.js?v=5'; import { appareil, uaNavigateur, REPLI_IPHONE } from './appareil.js?v=1'; // AGE3 : iPhone ou ordinateur, choisi au même endroit pour les mails et l'agenda
-import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=8'; import { ouvrirAttente } from './attente.js?v=5'; // lot 3
-import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=11'; // lot 5 : É5 Dossiers et fiche d'un dossier
-import { ouvrirQuestion } from './question.js?v=6'; // lot 5 : É4 la question en grand
-import { PAGES6 } from './pages6.js?v=4'; // lot 6 : Réponses prêtes, À savoir, Fait tout seul
-import { PAGES7 } from './pages7.js?v=11'; import { dureeAnnuler, sonFait, reveillerSon } from './reglages-ecran.js?v=5'; import { proposerRevue } from './idees.js?v=10';
-import { brancherPlanche, chargerPlanche } from './huit.js?v=24'; import { chargerJours, brancherTel, estTel } from './jours-tel.js?v=25'; import { oublierJours, luJours } from './jours-gardes.js?v=2'; // DC09 : Résumé et 8 jours sur l'ordinateur (É9, É10) ; C123 : l'iPhone (body.tel)
+import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile, journeeGardeeDuJour, gestesNotes, noterGeste, oublierGeste, oublierGestesAvant, avecGestes, noteDuGeste, luLeTexte, fermerFiches, fermerFichesDe, doux, colonneDroite } from './accueil.js?v=18'; import { dessus, boutonRetour, fermerPages, brancherRetour } from './retour.js?v=1'; import { basculerCarte, agirCarte } from './carte.js?v=9'; import { brancherBordPage } from './bord.js?v=1';
+import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=6';
+import { ouvrirFiche } from './fiche.js?v=11';
+import { ouvrirAjouter } from './ajouter.js?v=9';
+import { pageAgenda, pageDate, squeletteAgenda, brancherAgenda, paramsAgenda } from './agenda.js?v=6'; import { appareil, uaNavigateur, REPLI_IPHONE } from './appareil.js?v=1'; // AGE3 : iPhone ou ordinateur, choisi au même endroit pour les mails et l'agenda
+import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=10'; import { ouvrirAttente } from './attente.js?v=6'; // lot 3
+import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=12'; // lot 5 : É5 Dossiers et fiche d'un dossier
+import { ouvrirQuestion } from './question.js?v=7'; // lot 5 : É4 la question en grand
+import { PAGES6 } from './pages6.js?v=5'; // lot 6 : Réponses prêtes, À savoir, Fait tout seul
+import { PAGES7 } from './pages7.js?v=12'; import { dureeAnnuler, sonFait, reveillerSon } from './reglages-ecran.js?v=6'; import { proposerRevue } from './idees.js?v=11';
+import { brancherPlanche, chargerPlanche } from './huit.js?v=25'; import { chargerJours, brancherTel, estTel } from './jours-tel.js?v=26'; import { oublierJours, luJours } from './jours-gardes.js?v=3'; // DC09 : Résumé et 8 jours sur l'ordinateur (É9, É10) ; C123 : l'iPhone (body.tel)
 Object.assign(PAGES6, PAGES7); // lot 7 : Idées (revue du mois, IDE1) et Réglages (ECR20), rangées avec les pages du lot 6
 let DUREE_ANNULER = dureeAnnuler(); // MES1 / ECR20 : « Annuler » 4, 8 ou 12 s (qg_reglages), relu à chaque page et après un réglage
 
@@ -36,12 +36,12 @@ const TITRES = { rdv: 'Agenda', date: 'Agenda', faire: 'Tout voir', attends: 'J�
 const DU_JOUR = ['faire']; const AGENDA = ['rdv', 'date']; // pages qui lisent les mêmes données que l'accueil (Fait seul : lot 6, PAGES6)
 const V4 = (vue) => vue === 'jour' || vue === 'faire' || vue === 'attends' || vue === 'projets' || AGENDA.includes(vue) || !!PAGES6[vue]; // pages v4 : accueil, Tout voir, J'attends, Dossiers, Agenda, lot 6
 
-// ---------- Échanges avec le serveur ----------
-// G-1 : jamais de délai maximal (un geste qui crée, coupé pendant que le serveur continue, serait recréé à chaque envoi)
-async function api(params = '', corps) {
-  const r = await fetch(API + params, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin' } : { credentials: 'same-origin' });
+// ---------- Échanges avec le serveur : G-1 : jamais de délai maximal (un geste qui crée, coupé pendant que le serveur continue, serait recréé à chaque envoi). Lot 49-1 : une LECTURE muette depuis 20 s montre le bandeau « Réessayer » (attente-max.js), sans être coupée
+const api = async (params = '', corps) => (corps || !globalThis.QGAttente ? echange(params, corps) : globalThis.QGAttente.lire(() => echange(params), params)); // « Réessayer » relance cette lecture-là (page, fiche…) ; la première réponse arrivée sert
+async function echange(params, corps) {
+  const r = await fetch(API + params, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin' } : { credentials: 'same-origin', cache: 'no-store' }); // no-store (49-1) : sinon « Réessayer » attend derrière la même lecture muette (Chrome)
   if (r.status === 401) { oublierJour(); oublierJours(); connexion(); throw Object.assign(new Error('connexion'), { status: 401 }); } // F-6 : la vue gardée part avec la session
-  const j = await r.json().catch(() => ({}));
+  const j = await r.json().catch(() => { if (r.ok && !corps) throw Object.assign(new Error('réponse illisible'), { status: r.status, illisible: true }); return {}; });
   if (!r.ok) throw Object.assign(new Error(j.message || 'Erreur'), { manque: j.manque, status: r.status }); // DON1 : 503 avec « manque »
   return j;
 }
@@ -51,10 +51,10 @@ const texteManque = (m) => (typeof m === 'string' ? m : (m && (m.texte || m.mess
 export const triPermis = (/** @type {string} */ h) => h === 'mon-qg.vercel.app'; // C119 : tri seulement depuis l'adresse officielle (un aperçu a pris le verrou de la nuit le 13/12)
 // « Pas de réseau » seulement quand le serveur n'a pas répondu ; une erreur du serveur (500…) se dit comme telle
 export const messageErreur = (e) => (Array.isArray(e.manque) && e.manque.length ? e.manque.map(texteManque).filter(Boolean).join(' · ')
-  : e.status ? `Le serveur de Mon QG a un souci (erreur ${e.status}). Ce n’est pas toi : réessaie dans un moment.` : `Pas de réseau : ${e.message}`);
+  : e.illisible ? 'La réponse du serveur est arrivée coupée : réessaie.' : e.status ? `Le serveur de Mon QG a un souci (erreur ${e.status}). Ce n’est pas toi : réessaie dans un moment.` : `Pas de réseau : ${e.message}`);
 
 // ouverture rapide (13/12) : chaque geste réussi est noté (accueil.js › noterGeste) ; enVol = gestes partis, réponse pas encore là
-let enVol = 0, lectures = 0, dernierGeste = 0; // C152 : fin du dernier geste (lireJours)
+const veiller = () => (globalThis.QGAttente ? globalThis.QGAttente.veiller(() => charger(etat.vue, { garder: true })) : () => {}); let enVol = 0, lectures = 0, dernierGeste = 0; // C152 : fin du dernier geste (lireJours)
 const noter = (corps, r) => { if (!r || r.ok === false) return; const n = corps.action === 'archiver' ? { fait: false } : corps.action === 'desarchiver' ? 'oublier' : noteDuGeste(corps, etat.donnees && etat.donnees.aujourdhui); if (n === 'oublier') oublierGeste(corps.id); else if (n) noterGeste(corps.id, n.fait); };
 async function action(corps, message) { enVol++; try { const r = await actionBrute(corps, message); noter(corps, r); return r; } finally { enVol--; dernierGeste = Date.now(); } }
 async function actionBrute(corps, message) {
@@ -203,7 +203,7 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   if (!$('#contenu')) return; // page de connexion affichée (F-5)
   if (vue !== etat.vue) fermerFiches(); // lot 8 (ECR19) : changer de page ferme la fiche ouverte à droite, quel que soit son type
   etat.vue = vue;
-  DUREE_ANNULER = dureeAnnuler(); if (['jour', 'attends', 'projets', 'plus'].includes(vue)) etat.telDe = vue; // C123 (B2) : la page d'onglet d'où part une page ouverte par-dessus
+  DUREE_ANNULER = dureeAnnuler(); globalThis.QGAttente?.oublier(); /* 49-1 : la lecture d'avant ne compte plus */ if (['jour', 'attends', 'projets', 'plus'].includes(vue)) etat.telDe = vue; // C123 (B2) : la page d'onglet d'où part une page ouverte par-dessus
   if (await chargerPlanche(vue)) { if (etat.vue === vue) etat.vue = 'jour'; return; } // DC09 : sur l'ordinateur, l'accueil devient Résumé ou 8 jours
   const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
   document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === onglet)));
@@ -249,7 +249,7 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   }
   if (n !== lectures || !$('#contenu')) return; // une lecture plus récente affichera
   if (source === 'jour') {
-    while (enVol > 0) await new Promise((ok) => setTimeout(ok, 200)); // un geste en route : sa note d'abord
+    if (enVol > 0) { const fin = veiller(); while (enVol > 0) await new Promise((ok) => setTimeout(ok, 200)); fin(); } // un geste en route : sa note d'abord
     if (n !== lectures) return; garderJour(d, undefined, new Date(t0)); oublierGestesAvant(Math.min(t0, luJours())); d = avecGestes(d, gestesNotes(), t0); // jamais une ligne cochée qui revient
   }
   (etat.memo ||= new Map()).set(cle, d); afficherLu(vue, d, n, deja || !!memo);
@@ -674,7 +674,7 @@ function demarrer() {
   const envoyerFile = async () => {
     if (navigator.onLine === false || !$('#contenu')) return 0;
     if (enCours) return enCours.then(() => 0);
-    const n = await (enCours = viderFile((corps) => api('', corps)).catch(() => 0).finally(() => { enCours = null; }));
+    const fin = veiller(), n = await (enCours = viderFile((corps) => api('', corps)).catch(() => 0).finally(() => { enCours = null; fin(); })); // 49-1 : bandeau à 20 s, le geste n'est ni coupé ni renvoyé
     if (n) toast(`${n} geste${n > 1 ? 's' : ''} envoyé${n > 1 ? 's' : ''}`);
     return n;
   };

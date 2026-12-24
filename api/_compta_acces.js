@@ -9,6 +9,7 @@ const CLASSEMENT = robots('classement');
 const JOURNAL = robots('journal');
 const INTERMEDIAIRES = robots('intermediaires');
 const GARDE = robots('garde');
+const ARCHIVE = robots('archive');
 
 /** op → workflows permis ; une op absente de la table est refusée */
 export const ACCES_COMPTA = Object.freeze({
@@ -23,12 +24,17 @@ export const ACCES_COMPTA = Object.freeze({
   mailspieces: CLASSEMENT, mailpj: CLASSEMENT, basebanque: CLASSEMENT, piecesrobot: CLASSEMENT, liassejuge: CLASSEMENT,
   scansrobot: CLASSEMENT, // action 14 : scans lus par deux lecteurs (api/_compta_scans.js)
   cacherobot: CLASSEMENT, // lot « robot incrémental » : mémoire du robot « Classement » (api/_compta_cache_robot.js)
-  nuitsfaits: INTERMEDIAIRES,
+  recherchepapier: CLASSEMENT, // lot SJ-2b : résultat final de la recherche des papiers (api/_compta_recherche.js)
+  nuitsfaits: INTERMEDIAIRES, paypalfaits: INTERMEDIAIRES,
   taxefaits: CLASSEMENT, // lot A-3a (21/12/2026) : jeu « taxe-tva » (taxe de séjour, TVA), robot « Classement » après basebanque
   journallmnp: CLASSEMENT, // lot A77d : journal LMNP et comparaison au FEC du cabinet, après basebanque
+  ouverturelmnp: CLASSEMENT, // étape 66 : ouverture LMNP de l'année suivante, après journallmnp
+  formefec: JOURNAL, // étape 71 : forme du FEC d'une société, après journalentite
+  ouvertureentite: JOURNAL, // lot ouverture-entites-2026-1 : ouverture d'une société de l'année suivante, après piecesentite
   charger: JOURNAL,
   // lot 9.1 : garde compta (lecture seule, mesure) ; le garde n'ouvre aucune autre op
-  gardecompta: GARDE
+  gardecompta: GARDE,
+  archive: ARCHIVE // lot 74a-archive : copies de sécurité des pièces, robot « Archive des pièces » ; ce robot n'ouvre aucune autre op
 });
 
 /** @param {string | null} op @param {string} jobWorkflowRef @returns {boolean} */

@@ -1,13 +1,15 @@
 // 3e relecture du 07/12 (fiches des sites) : un test par point (M1, M2, M4, M5, F3).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { configLue } from './aide-reglages-prives.js'; // identifiants posés depuis le jeu privé (lot 72g)
 import { readFileSync } from 'node:fs';
 import { ajouterSite, tableauSites, extractionWord, controlerMail, masquerLibelle, expediteurDuSite, listeDeDepart } from '../api/_sites.js';
 import { controlerEnregistrement, DOUTE } from '../api/_verite.js';
+import { MOI } from './aide-adresses.js';
 
 const LE = '2026-12-07T08:00:00.000Z';
-const src = { type: 'mail', id: 'AAFAUX123', de: 'facture@banque-fausse.invalid', a: 'fchelli@altedis.com', recu_le: '2026-11-23', objet: 'Votre facture de novembre', nature: 'facture' };
-const bon = { valeur: 'fchelli@altedis.com', source: src, date: '2026-12-07', methode: 'destinataire du mail reçu' };
+const src = { type: 'mail', id: 'AAFAUX123', de: 'facture@banque-fausse.invalid', a: MOI, recu_le: '2026-11-23', objet: 'Votre facture de novembre', nature: 'facture' };
+const bon = { valeur: MOI, source: src, date: '2026-12-07', methode: 'destinataire du mail reçu' };
 const err = (r) => /** @type {any} */ (r).erreur || '';
 
 test('M1 : objet du mail = nature déclarée ; RE/TR/FW/Fwd n’importe où refusés ; envois en masse et domaines de Franck refusés', () => {
@@ -25,7 +27,7 @@ test('M1 : objet du mail = nature déclarée ; RE/TR/FW/Fwd n’importe où refu
     assert.match(err(controlerMail({ ...bon, source: { ...src, de } })), /publicité ou envoi en masse/, de);
   }
   // domaines de Franck : ne prouvent rien sur le service
-  for (const de of ['fc@saintam.fr', 'fchelli@altedis.com', 'cf@fci-consulting.fr']) {
+  for (const de of ['x@saintam.fr', 'x@altedis.com', 'x@fci-consulting.fr']) {
     assert.match(err(controlerMail({ ...bon, source: { ...src, de } })), /domaine de Franck/, de);
   }
 });
@@ -84,7 +86,7 @@ test('M5 : règle générale de l’IBAN (2 lettres, 2 chiffres, 11 à 30 caract
 });
 
 test('F3 : N26, Booking, OpenAI : alertes de nos essais du 07/12 ou message sans lien = plus de preuve', () => {
-  const dep = JSON.parse(readFileSync(new URL('../config/sites-depart.json', import.meta.url), 'utf8')).sites;
+  const dep = configLue('sites-depart.json').sites;
   for (const [n, raison] of [[22, /appli/], [9, /essais du robot/], [34, /essais du robot/], [25, /essais du robot/], [5, /envoi en masse/], [18, /envoi en masse/], [29, /envoi en masse/]]) {
     const x = dep.find((s) => s.n === n);
     assert.equal(x.mail, undefined, `n° ${n}`); assert.match(x.mail_vide, raison, `n° ${n}`);

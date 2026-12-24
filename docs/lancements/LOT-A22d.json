@@ -1,0 +1,162 @@
+{
+ "lot": "A22d",
+ "demande": [
+  "Action 22, deux refus : une raison était encore fausse (terrain apporté dit « acheté »). Demande du coordinateur du 23/12 : tableau des 58 cases à montant jugé avant le code, puis raison calculée depuis les écritures de la case (apport, à-nouveau, achat, amortissement), pas une phrase par défaut, avec un test par type d'écriture"
+ ],
+ "existant": "compta/preuves/liasse-raisons.js (causesBilan, causesImmo, composantes) et liasse-entiere.js (appels), lots A22b et A22c, à étendre ; fin_lmnp (acquisitions, dotations, dettes_cloture, impots) et limite_39c déjà calculés dans api/_compta_base.js, à lire sans second calcul ; liasse.js non modifié",
+ "preuve_de_fin": "Tests verts dont un par nature d'écriture, relecture indépendante ; en ligne après « Classement » : les 58 raisons égales au tableau jugé (hors dépôt), aucun montant ni statut changé ; juge neuf sur le critère de l'étape 22",
+ "cas_reels": [
+  {
+   "cas": "Bien entré au bilan : même écriture (journal + numéro) avec débit d'un terrain (211) et d'une autre immobilisation, crédit du compte de l'exploitant ou d'un associé (2033-C 422, 432, 452 ; 2033-A 028)",
+   "attendu": "« bien entré au bilan par le compte de l'exploitant (comptes …) … apport, ou achat payé hors de l'activité ; à prouver : valeur et date d'entrée, partage terrain et construction, part affectée à la location » ; jamais une facture d'achat demandée, jamais « pas un achat »",
+   "piege": true
+  },
+  {
+   "cas": "Bien apporté sans terrain dans la même écriture, ou terrain dans une autre écriture",
+   "attendu": "rangé en « achats de l'exercice : facture (ou acte) et paiement à prouver » : phrase vraie aussi, jamais « apport » deviné",
+   "piege": true
+  },
+  {
+   "cas": "Prêt hors du bilan dont des intérêts sont passés en charges (156, 195, 294)",
+   "attendu": "« aucun montant dans cette case ; des intérêts de ce prêt sont pourtant passés en charges financières (case 294) : part louée à prouver », seulement si des écritures d'intérêts existent pour ce prêt",
+   "piege": true
+  },
+  {
+   "cas": "Raison héritée qui commence par « QUESTION POUR » et un prénom",
+   "attendu": "réécrite « question ouverte : … », le reste inchangé",
+   "piege": false
+  },
+  {
+   "cas": "Une seule écriture de charge réunit plusieurs achats aussi immobilisés (même bien, somme égale au centime, 62 jours au plus)",
+   "attendu": "chaque achat dit « peut-être passé aussi en charge » dans sa case d'immobilisation (2033-C et 2033-A 028) et l'écriture groupée dite dans la case de la charge (242) : à prouver, à ne compter qu'une fois ; somme différente, autre bien ou date éloignée : rien n'est dit",
+   "piege": true
+  },
+  {
+   "cas": "Achats de l'exercice (2033-C 452 en partie, 472 ; 2033-A 028)",
+   "attendu": "« achats de l'exercice (comptes …) : facture (ou acte) et paiement à prouver un par un » ; une case mixte porte les deux phrases, chacune avec ses comptes",
+   "piege": false
+  },
+  {
+   "cas": "Détail des achats lu dans fin_lmnp.acquisitions",
+   "attendu": "lignes du FEC seulement, jamais la ligne de banque qui double un achat ni les lignes d'un bien entré au bilan ; nombre d'achats, factures reliées, paiements prouvés, montant non vérifié, double passage en charge (dit aussi dans la case de la charge, 242), remboursement lié, élément qui peut être passé en charge (faculté, PCG art. 212-6, jamais une obligation) ; et pourquoi aucun n'est prouvé en entier (relevés et comptes rendus pas prouvés complets, remboursement encore possible, durée sans source)",
+   "piege": true
+  },
+  {
+   "cas": "Amortissements (2033-A 030 ; 2033-C 522, 542, 562)",
+   "attendu": "ouverture : cumul à refaire depuis valeur, mise en service, durée ; dotations (28 / 68) : mêmes critères ; jamais de paiement demandé",
+   "piege": true
+  },
+  {
+   "cas": "Colonne début de la 2033-C (420, 430, 450, 470, 520, 540, 560)",
+   "attendu": "immobilisation : actes et factures d'origine ; amortissement : cumul à refaire ; phrase « repris du bilan de l'an dernier… » gardée ; partage entre terrain et construction à justifier si la case porte des comptes 211 ou 213",
+   "piege": false
+  },
+  {
+   "cas": "Totaux de la colonne début (490, 570)",
+   "attendu": "« calculée à partir d'autres cases » avec les rangées non prouvées, puis la phrase d'ouverture gardée",
+   "piege": false
+  },
+  {
+   "cas": "Emprunts (2033-A 156) contrôlés prêt par prêt",
+   "attendu": "une phrase de synthèse (à corriger ou à prouver avec l'écart ; égaux au tableau ; hors du bilan), puis les lignes par prêt, non prouvées d'abord ; prêt hors du bilan : même phrase qu'à la case 195 ; ni « ouverture » ni « écritures » ; aucun tableau contrôlé, ou un seul illisible : ce prêt n'est jamais dit « égal au tableau »",
+   "piege": true
+  },
+  {
+   "cas": "Dettes à plus d'un an (2033-A 195)",
+   "attendu": "raisons de l'écart en tête, prêts lus ensuite",
+   "piege": false
+  },
+  {
+   "cas": "Factures non parvenues (408, case 166)",
+   "attendu": "« passées par le cabinet dans l'exercice » ; « reprise en entier » seulement si les débits de l'exercice égalent l'ouverture nette au centime ; ajout lu dans fin_lmnp.dettes_cloture pour les comptes 408 et 401",
+   "piege": true
+  },
+  {
+   "cas": "Compte de l'exploitant (108, case 120)",
+   "attendu": "écritures comptées par nature de contrepartie ; « aucun compte de banque… » seulement si le FEC n'a aucun compte 51 ou 53",
+   "piege": true
+  },
+  {
+   "cas": "Dotations (2033-B 254)",
+   "attendu": "somme prouvée, égale au cabinet, à prouver, lues dans fin_lmnp.dotations, à la place de « non expliquée »",
+   "piege": false
+  },
+  {
+   "cas": "Impôts et taxes (2033-B 244)",
+   "attendu": "avis payés, total et écart avec le cabinet, ce qui reste à prouver en mots simples, écritures sans avis et avis sans écriture, lus dans fin_lmnp.impots",
+   "piege": false
+  },
+  {
+   "cas": "Recettes, charges, intérêts (2033-B 218, 242, 294)",
+   "attendu": "« prouvé à ce jour : … sur … » en tête et nombre de raisons ; « toutes écrites » si aucune n'est coupée, sinon « les 30 premières écrites » ; cette tête n'est pas comptée dans le nombre de raisons, n'en retire aucune, et n'est pas écrite si le montant prouvé est nul ou absent",
+   "piege": true
+  },
+  {
+   "cas": "Limite de l'article 39 C (318, 39C-C, 39C-D, 39C-G, 39C-H)",
+   "attendu": "si le calcul selon le texte diffère du dépôt : les deux montants et l'écart, à trancher ; sinon rien",
+   "piege": false
+  },
+  {
+   "cas": "État 39 C, cases 39C-A et 39C-B",
+   "attendu": "ce qui manque est dit : titres de propriété ; années d'avant à refaire",
+   "piege": false
+  },
+  {
+   "cas": "Sortie (crédit d'immobilisation avec 28, 67, tiers ou exploitant), virement (d'une immobilisation à une autre), correction d'un 28",
+   "attendu": "chacune sa phrase, jamais « achat »",
+   "piege": true
+  },
+  {
+   "cas": "Écriture sans numéro, ou nature inconnue",
+   "attendu": "« écritures de l'exercice (comptes …) : pièce et paiement à prouver », jamais une nature devinée",
+   "piege": true
+  },
+  {
+   "cas": "Toutes les cases : montants, statut, statut_detail, ordre, nombre, compteurs",
+   "attendu": "identiques avant et après ; seules causes et nb_causes changent",
+   "piege": true
+  },
+  {
+   "cas": "Cases à 0, totaux déjà justes, 2033-D, 2031, sociétés à l'IS",
+   "attendu": "inchangés, sauf le mot « juge » remplacé par « liasse déposée » dans les raisons de la 195",
+   "piege": false
+  },
+  {
+   "cas": "Autre exercice, autre propriétaire",
+   "attendu": "même code : comptes et natures lus dans le FEC, aucun nom, aucune année, aucun montant écrit",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Écriture du FEC sans numéro ou en déséquilibre : phrase générale « écritures de l'exercice », jamais une nature devinée ; case illisible sur la liasse déposée : défaut propre dit comme avant",
+  "service_sature": "Aucune lecture nouvelle : fonctions pures sur le FEC et les résultats déjà en mémoire",
+  "donnee_absente": "fin_lmnp ou limite_39c absent, en erreur ou de forme inattendue : aucun ajout, la raison tirée du FEC reste seule ; aucune exception"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant ae09d078f3009a9e8",
+  "verdict": "pro",
+  "avis": "Aucun GRAVE ni MOYEN sur les 58 raisons, recoupées sur la base et le FEC. Trois avis « non » précédents (agents ac022d313bd89f462, a8d78c7114c8bd78f, a4332eb37517924aa) intégrés avant celui-ci. FAIBLE intégrés : partage du terrain dit seulement sur les comptes 211 et 213 ; sortie d'un bien remplacé non traitée ; paiements « prouvés » et non « retrouvés » ; prêt souscrit pour l'habitation. Fiche : cas, pièges et pannes suffisants."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "A22c en ligne, Classement 51326762100 vert ; deuxième juge : une raison fausse ; tableau des 58 cases écrit et jugé avant ce code"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "liasse-raisons.js et liasse-entiere.js : dernier changement = lot A22c de ce fil ; fil LMNP répondu le 23/12 : son lot ne les touche pas"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "base-liasse:2025 et les écritures du FEC groupées par contrepartie lues le 23/12"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Changer un montant ou un statut : test d'égalité champ par champ ; raison fausse : nature tirée des contreparties, sinon phrase générale"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; tout est recalculé à chaque passage de Classement"
+  }
+ }
+}

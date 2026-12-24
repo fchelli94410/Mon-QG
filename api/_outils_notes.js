@@ -2,8 +2,8 @@
 import { LIASSE_CASES } from '../compta/faits/liasse-cases.js'; // lot C2-2b2b-2 : nombre de cases dans la description de chercher_base
 import {
   notion, withRetry, jetonServeur, MOI_MAIL, createDraft, listerPJ, dossierExiste, rangerPJ, lirePJ, lireFichierOneDrive, trouverBrouillons,
-  joindreFichiers, dezipperOneDrive, chercherDocument, ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP, memoireActive, chercher,
-  elementComplet, etatMemoire, synchroniser, retenirDiscussion, discussionComplete, reglerParClaude, poserParClaude, waitUntil, dayParis, num,
+  joindreFichiers, dezipperOneDrive, chercherDocument, ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP, memoireActive, chercherDirect,
+  lireDirect, etatVite, synchroniser, retenirDiscussion, discussionComplete, reglerParClaude, poserParClaude, waitUntil, dayParis, num,
   marquerTraite, MAIL_PARAM, avecMail, clip, cleanId, journalDs, nextWeekday, fermerCoach, sel
 } from './_outils_aides.js';
 
@@ -12,7 +12,7 @@ import { ajouterRecetteLMNP, corrigerLigneLMNP } from './_lmnp_registre_lignes.j
 import { avecSecretsMasques } from './_secret.js'; // V3 : mot de passe, code ou n° de carte masqué dans une note (titre de fiche refusé)
 import { chercherEchanges, CONSIGNE_ECHANGES } from './_echanges.js';
 import { nomPolice } from './_coeur/relanceBrouillon.js'; // C79 : police des brouillons lue dans les réglages (IND1)
-import { LMNP, SOCIETES_TENUES, IDS_SOCIETES, chiffresSociete, nomsSocietes, PRENOM } from './_config.js';
+import { DIT } from './_mails_texte.js'; import { LMNP, SOCIETES_TENUES, IDS_SOCIETES, chiffresSociete, nomsSocietes, PRENOM } from './_config.js';
 
 // 04/12 : une déclaration de revenus ou un avis d'impôt lu → Claude note ses chiffres (noter_chiffre), le pointage les connaît ensuite
 // 07/12 (T13) : sociétés lues dans config/gestion.json (décisions « <id>: <quoi> ») et sociétés assujetties à la TVA (config/<id>.json › tva)
@@ -21,6 +21,8 @@ const TYPES_JOURNAL = ['Décision', 'Activité', 'Coach'];
 const OBJECTIF_RETIRE = 'Type refusé : le journal n’accepte que Décision, Activité ou Coach (le type « Objectif » n’existe plus) ; note une Activité (ce qui vient d’être fait) ou une Décision (ce qui vient d’être décidé).';
 const SOC_DECISIONS = IDS_SOCIETES.map((id) => `« ${id}: <quoi> »`).join(' ou ');
 const TVA_IDS = IDS_SOCIETES.filter((id) => { const c = /** @type {any} */ (chiffresSociete(id)); return !!(c && c.tva && c.tva.assujettie === true); });
+/** « complet » ne vaut que pour Outlook : la copie des mails effacés d'Outlook n'est jamais garantie fouillée à fond (point à prouver du lot mails-recherche-1). */
+const PORTEE = "« complet » vaut pour les mails encore dans Outlook. Un mail effacé pour de bon d'Outlook peut manquer, même si Mon QG en garde une copie (date, nom de fichier ou numéro collé mal lus) : ne dis jamais qu'il n'a pas existé.";
 export const DOC_CHIFFRES = /avis d.imp[ôo]t|d[ée]claration (de |des )?revenus|2042|revenus de g[ée]rant|imp[ôo]t sur le revenu/i;
 export function avecConsigneChiffres(r) {
   if (!r || r.erreur || !DOC_CHIFFRES.test(JSON.stringify(r).slice(0, 20000))) return r;
@@ -474,7 +476,7 @@ export const OUTILS = [
   {
     name: 'noter_fait_lu',
     title: 'Ranger un fait lu par deux agents sur une pièce',
-    description: "Range en base un fait lu sur UNE pièce (plaquette, procès-verbal d'approbation, reçu de don) par DEUX agents séparés, après lire_piece_jointe (empreinte de ce fichier). a et b = les deux lectures : { sorte, entite, exercice (année), fichier: { id OneDrive, nom, empreinte }, page, valeurs, citations: [{ champ, page, phrase recopiée mot pour mot, imprime = la valeur telle qu'imprimée dans la phrase }], lu_par: { agent, date ISO }, reste_a_prouver?, limite? }. Deux colonnes dans une phrase : les séparer par « | ». valeurs, plaquette : denomination, du, au, resultat_net, total_actif_net, total_passif, siren? ; pv-approbation : denomination, exercice_au, resultat_net, date_decision, decision « approuve », exercice_du?, siren? ; recu-don : organisme, donateur, montant, date_versement, mode, articles?, signe?. Montants en centimes (perte = négatif), dates AAAA-MM-JJ. Une valeur différente de la phrase, entre les deux lectures ou d'un fait déjà rangé = refus, rien n'est écrit ni remplacé.",
+    description: "Range en base un fait lu sur UNE pièce (plaquette, procès-verbal d'approbation, reçu de don, PV d'une SCI associée) par DEUX agents séparés, après lire_piece_jointe (empreinte de ce fichier). a et b = les deux lectures : { sorte, entite, exercice (année), fichier: { id OneDrive, nom, empreinte }, page, valeurs, citations: [{ champ, page, phrase recopiée mot pour mot, imprime = la valeur telle qu'imprimée dans la phrase }], lu_par: { agent, date ISO }, reste_a_prouver?, limite? }. Deux colonnes dans une phrase : les séparer par « | ». valeurs, plaquette : denomination, du, au, resultat_net, total_actif_net, total_passif, siren? ; pv-approbation : denomination, exercice_au, resultat_net, date_decision, decision « approuve », exercice_du?, siren? ; recu-don : organisme, donateur, montant, date_versement, mode, articles?, signe? ; pv-sci (PV de l'AG d'une SCI dont l'entité est associée ; exercice = année des comptes approuvés) : denomination (la SCI), siren, exercice_au, resultat_net, date_decision, decision « approuve », associe (nom de l'entité imprimé), parts, quote_part (phrases de la ligne de l'entité), attribution « associes » (citer ensemble l'attribution aux associés et « Cette résolution est adoptée »). Montants en centimes (perte = négatif), dates AAAA-MM-JJ. Une valeur différente de la phrase, entre les deux lectures ou d'un fait déjà rangé = refus, rien n'est écrit ni remplacé.",
     inputSchema: { type: 'object', required: ['a', 'b'], properties: { a: { type: 'object' }, b: { type: 'object' } } },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
@@ -576,8 +578,8 @@ export const OUTILS = [
   },
   {
     name: 'memoire',
-    title: 'Mémoire totale (tout retrouver en 1 s)',
-    description: "Cherche en une seconde dans la mémoire de Mon QG : mails reçus et envoyés, fiches des dossiers (même closes), tâches, journal, relances, fichiers OneDrive et discussions passées avec Claude. Plusieurs mots = mieux (nom + dossier). Sans question : les plus récents de la période (ex. sources = discussion, depuis = date du jour). Pour lire un élément en entier : rappelle avec son id. Lecture seule.",
+    title: 'Mémoire totale (tout retrouver)',
+    description: "Cherche dans la mémoire de Mon QG : mails reçus et envoyés (lus directement dans Outlook, corbeille comprise), fiches des dossiers (même closes), tâches, journal, relances, fichiers OneDrive et discussions passées avec Claude. Plusieurs mots = mieux (nom + dossier). Sans question : les plus récents de la période (ex. sources = discussion, depuis = date du jour). Pour lire un élément en entier : rappelle avec son id. Lecture seule.",
     inputSchema: { type: 'object', properties: {
       question: { type: 'string', description: "Mots à chercher (ex. « facture eau studio », « résiliation box internet », « trajet gare »). Vide = les plus récents d'abord (avec sources / depuis)." },
       sources: { type: 'array', items: { type: 'string', enum: ['mail_recu', 'mail_envoye', 'mail_pub', 'fiche', 'tache', 'journal', 'relance', 'document', 'discussion'] }, description: 'Facultatif : limiter à certaines sources (par défaut tout sauf les pubs).' },
@@ -594,17 +596,21 @@ export const OUTILS = [
       if (a.id) {
         const id = String(a.id);
         if (id.startsWith('discussion:')) { const d = await discussionComplete(id.slice(11)); if (d) return d; }
-        const e = await elementComplet(id);
-        return e || { introuvable: true, id };
+        const e = await lireDirect(id);
+        if (e && e.invalide) return { identifiant_invalide: true, id };
+        return e ? { ...e, ...((e.meta || {}).texte_retire && !e.avertissement ? { consigne: DIT } : {}) } : { introuvable: true, id };
       }
       // 17/11 : sans mots, liste les éléments les plus récents (ex. discussions du jour) au lieu de « question vide »
-      const [resultats, etat] = await Promise.all([chercher(a.question, a), etatMemoire().catch(() => null)]);
-      waitUntil(synchroniser({ budgetMs: 40000 }).catch(() => {})); // la mémoire se rafraîchit en arrière-plan
+      // lot mails-recherche-1 : 25 s au plus pour toute la réponse ; la mise à jour en arrière-plan n'a que le temps qui reste (60 s par appel)
+      const debut = Date.now(), [r, etat] = await Promise.all([chercherDirect(a.question, { ...a, fin: debut + 25000 }), etatVite(debut + 25000)]), { resultats } = r;
+      const reste = Math.min(40000, 55000 - (Date.now() - debut));
+      if (reste > 5000) waitUntil(synchroniser({ budgetMs: reste }).catch(() => {}));
       return {
-        question: a.question || '(tout, du plus récent au plus ancien)', trouve: resultats.length, resultats, memoire: etat,
+        question: a.question || '(tout, du plus récent au plus ancien)', trouve: resultats.length, complet: r.complet, portee: PORTEE, ...(r.avertissement ? { avertissement: r.avertissement } : {}), duree_ms: Date.now() - debut, resultats, memoire: etat,
         consigne: resultats.length
-          ? "Réponds avec ces résultats (lis un élément en entier avec id si l'extrait ne suffit pas). Cite la date et la personne. Pour un mail, donne lien_pc (il ouvre le mail dans l'appli, sur le PC comme sur l'iPhone), jamais lien (Outlook web)."
-          : "Rien avec ces mots : réessaie avec d'autres mots (nom seul, société, numéro), puis continue selon la règle 4."
+          ? "Réponds avec ces résultats (lis un élément en entier avec id si l'extrait ne suffit pas). Cite la date et la personne. Pour un mail, donne lien_pc (il ouvre le mail dans l'appli, sur le PC comme sur l'iPhone), jamais lien (Outlook web)." + (r.complet ? '' : ' Liste incomplète (voir avertissement) : ne dis jamais « c’est tout » ni « il n’y a rien d’autre ».')
+          : !r.complet ? 'Non vérifié : la recherche est INCOMPLÈTE (voir avertissement). Ne conclus pas « aucun mail » : réessaie, ou dis « mails non vérifiés » avec la raison.'
+            : "Rien avec ces mots dans Outlook, ni parmi ce que Mon QG a retrouvé dans sa copie (un mail effacé pour de bon peut manquer) : réessaie avec d'autres mots (nom seul, société, numéro), puis continue selon la règle 4."
       };
     }
   },

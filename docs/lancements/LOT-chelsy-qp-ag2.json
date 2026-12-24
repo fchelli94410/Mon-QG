@@ -1,0 +1,100 @@
+{
+  "lot": "chelsy-qp-ag2",
+  "demande": [
+    "Coordinateur 23/12 18 h 38 UTC : le GRAVE de l'expert (sans PV lu, aucune écriture).",
+    "Coordinateur 23/12 18 h 38 UTC : le garde-fou d'attribution négative.",
+    "Coordinateur 23/12 18 h 38 UTC : la cause écrite de l'écart 280 (intérêts courus d'épargne).",
+    "Coordinateur 23/12 18 h 38 UTC : un seul lot si les fichiers sont les mêmes (lu : les points 1 et 2 ici ; le point 3 touche d'autres fichiers et son avis avant code est « non » (conditions de la cause à écrire) : il part dans un lot à part, chelsy-cause-case)."
+  ],
+  "existant": "Cherché par grep et lecture : compta/faits/od-fin.js › quotesPartsLues (sans preuve par le PV : OD au 31/12/N « a-prouver », raison citée ; seule l'entité qui a od.sci en config l'utilise) ; compta/faits/corrections-fiscales.js l.54-67 (ligne sci-n1 : sans OD qp-<sci>, reprend la raison du statut « quote-part SCI <id> », montant null) ; compta/faits/journal-entite.js l.323-329 (comptes des statuts « a-prouver » et leur correspondance au grand livre → cause « a-prouver » dans comparer) et comparer l.715-781 (cause d'un écart de compte : config causes, « explique » seulement si l'écart vaut les OD citées) ; compta/faits/fait-lu.js l.26-28 et 142 (ATTRIBUE, ADOPTEE, PAS_ATTRIBUE) ; compta/faits/liasse-entite.js › casesEntite (case « ecart » toujours « sans cause écrite », champ cause null) et resultatAvantIsPlaquette (cause reprise du grand livre seulement si plaquette = grand livre arrondi à l'euro) ; rapports docs/lots/LOT-chelsy-qp-ag-expert.md (GRAVE reporté) et LOT-chelsy-qp-ag-relecture.md (MOYEN 1). Réutilisé : la règle de cause du résultat avant IS, appliquée case par case ; les causes de la comparaison au grand livre déjà calculées. Avis avant code 1 (agent a703e5613f76c6802) : GRAVE seulement sur la cause écrite d'une case → point 3 sorti du lot ; MOYEN 2-8 intégrés (refus de toute négation, deux faits réels testés, contrôle en échec, statuts à fournir, effets 330/350/294, ancienne règle remplacée, tests changés déclarés) ; FAIBLE 10 : VERSION_JOURNAL montée.",
+  "preuve_de_fin": "Tests (valeurs inventées) verts et npm test à 0 échec ; règle chelsy-qp-sci-sans-pv « pro » d'un expert-comptable neuf, ancienne règle chelsy-quotes-parts-sci remplacée ; en ligne, après un passage du robot Journal CHELSY 2025 (journal puis liasse recalculés), lu en base par clé exacte : plus aucune écriture QP pour la SCI dont la perte n'est pas prouvée, son statut « a-prouver » dit « aucune écriture », la vraie raison et ce qu'il faut fournir (PV d'attribution, statuts) ; écritures QP prouvées par PV inchangées (date de l'AG, 761 « prouve ») ; liasse : cases 262, 294, 330, 350, 310, 136 et celle du compte courant « à prouver » (jamais « juste » ni « écart sans cause » du fait de l'écriture en moins). Point 3 : lot à part.",
+  "cas_reels": [
+    {
+      "cas": "SCI en perte, PV de l'AG lu pour une autre entité, statuts introuvables, aucun PV listé pour l'entité (cas de la 3e SCI)",
+      "attendu": "aucune écriture ; statut « a-prouver » : « aucune écriture (règle chelsy-qp-sci-sans-pv) », la vraie raison, puis « à fournir : PV d'attribution de l'AG, statuts de la SCI » ; comptes du sens (compte courant, charge) ; la comparaison au grand livre met la cause « a-prouver » sur le compte de perte du cabinet (correspondance) ; lignes fiscales sci-n1 sans montant : cases 330, 350 puis résultat fiscal « à prouver » ; 294 « à prouver » par l'alternative du compte de charge en config ; jamais tenue pour nulle",
+      "piege": true
+    },
+    {
+      "cas": "SCI en bénéfice, PV lu et prouvé (cas des deux autres SCI)",
+      "attendu": "inchangé : écriture datée du jour de l'AG, 761 « prouve », compte courant « a-prouver »",
+      "piege": false
+    },
+    {
+      "cas": "Option rattachement absente (règle d'avant, aucune entité aujourd'hui)",
+      "attendu": "aucune écriture non plus (le GRAVE vise cette règle) ; statut « a-prouver » avec la raison d'avant et « PV d'attribution à fournir »",
+      "piege": true
+    },
+    {
+      "cas": "Quote-part nulle, comptes de la SCI non lus, affectation non lue",
+      "attendu": "inchangé : aucune écriture, « a-prouver » avec la raison d'avant",
+      "piege": false
+    },
+    {
+      "cas": "Phrases réelles d'attribution des deux PV prouvés (deux faits, deux lectures chacun, même texte) : « Les sommes ainsi attribuées aux associés seront portées au crédit des comptes courants ouverts au nom de chacun des associés dans les écritures sociales. Cette résolution est adoptée à l'unanimité. »",
+      "attendu": "toujours acceptée par le garde-fou (les faits rangés en base restent valides à la relecture)",
+      "piege": true
+    },
+    {
+      "cas": "Citations négatives ou ajournées : « n'est pas attribué », « décide de ne pas attribuer », « ne sont pas portées », « aucune somme n'est attribuée », « n'est plus », « jamais attribué », « est ajournée », « différée », « sursis », « sera décidée ultérieurement », « reportée », « seront rémunérés »",
+      "attendu": "refusées : « attribution aux associés adoptée non affirmée » ; « différentes » n'est pas un refus à lui seul",
+      "piege": true
+    },
+    {
+      "cas": "Attribution sans verbe de placement (« attribué aux associés. Cette résolution est adoptée. »)",
+      "attendu": "refusée : il faut un placement (portées, inscrites, affectées, créditées, versées, distribuées)",
+      "piege": true
+    },
+    {
+      "cas": "PV lu et listé, mais un contrôle échoue (doublon au FEC N-1, SIREN différent, perte attribuée par le PV, texte non vérifié)",
+      "attendu": "aucune écriture ; la raison du contrôle en échec est affichée telle quelle avant « à fournir » (jamais « PV à fournir » seul)",
+      "piege": true
+    },
+    {
+      "cas": "Borne haute d'IS et résultat avant IS après l'écriture en moins",
+      "attendu": "borne inchangée (la perte sort du résultat et des quotes-parts) ; écart du résultat avant IS avec cause « a-prouver » (comportement existant, visible)",
+      "piege": true
+    },
+    {
+      "cas": "Statuts lus mais PV absent ou en échec ; ou PV lu mais statuts non lus ; ou ni l'un ni l'autre",
+      "attendu": "« à fournir » ne nomme que ce qui manque vraiment (statuts seulement s'ils ne sont pas lus, PV seulement s'il n'est pas listé ou pas rangé) ; l'ancien préfixe « statuts et décision d'affectation non lus » n'est plus écrit quand c'est faux",
+      "piege": true
+    },
+    {
+      "cas": "Remplacement de l'ancienne règle chelsy-quotes-parts-sci",
+      "attendu": "la nouvelle règle reprend ses gardes (régime IR 2072, colonne N-1, parts sans mouvement, affectation lue, 761, 455 ou 267 à prouver) ; tests qui attendaient l'écriture au 31/12 (chelsy-qp-ag, chelsy-c2-sci-c C-1 et C-3, compta-lot51e) changés et déclarés ; renvois de config/journal-entites.json et commentaires de od-fin.js mis à jour",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Fait pv-sci illisible ou incomplet : la preuve échoue, aucune écriture, « a-prouver » avec la raison et ce qu'il faut fournir",
+    "service_sature": "Base muette au chargement des jeux : l'erreur remonte comme avant (passage du robot en échec, journal et liasse précédents gardés), jamais un journal à moitié rangé",
+    "donnee_absente": "PV, statuts, comptes de la SCI ou FEC N-1 absents : aucune écriture, raison nommée, pièces à fournir nommées"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent af21df2a306d643e2 (Sonnet, relecteur indépendant, 2e avis après « non » de l'agent a703e5613f76c6802, qui a aussi rendu l'avis d'expert « pro » sur chelsy-qp-sci-sans-pv)",
+    "verdict": "pro",
+    "avis": "Aucun GRAVE après sortie de la cause écrite des cases (lot à part). MOYEN écrits avant le commit : « à fournir » selon ce qui manque vraiment, ancien préfixe retiré quand il est faux ; gardes de l'ancienne règle reprises, tests changés déclarés (chelsy-c2-sci-c, compta-lot51e). FAIBLE à suivre : 267 non marqué dans la comparaison (à regarder en ligne), liasse vérifiée après son propre recalcul, renvois de config."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot chelsy-qp-ag en ligne et contrôlé (robot Journal CHELSY 2025 51408008512) ; GRAVE et MOYEN écrits dans ses rapports ; cause « explique » du compte d'intérêts déjà en config et vue en base (comparaison du journal)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "git log origin/main (6 h) : seul ce fil a touché od-fin.js, fait-lu.js, liasse-entite.js, tests/chelsy-qp-ag.test.js ; corrections-fiscales.js non modifié"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Faits pv-sci de l'entité lus en base par clé exacte le 23/12 (phrase d'attribution réelle ci-dessus) ; lignes d'écart du grand livre lues en base (jeu journal de l'entité 2025)"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Une écriture en moins change des cases : elles deviennent « à prouver » par le statut (comptes cités et alternatives), jamais « justes » ; garde-fou plus strict : seulement plus de refus, les deux faits réels testés"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot (fiche propre) ; aucune donnée en base modifiée hors des jeux recalculés par le robot"
+    }
+  }
+}

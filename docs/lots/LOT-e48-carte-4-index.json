@@ -1,0 +1,48 @@
+{
+  "lot": "e48-carte-4-index",
+  "auteur": "Claude (fil « Rassembler les preuves Pinel Montévrain », session 01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "a333f29a820af976f (agent sonnet indépendant, lecture seule)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "401ee6c505099d07af07a5815bdf28b85062ed90",
+  "relu": "069a33709f9a66b84a7d6925ad030302f6c2f1b5",
+  "rapport": "docs/lots/LOT-e48-carte-4-index-relecture.md",
+  "rapport_sha256": "6cd9858c3dfdc39b093e881fe42d49fae24f86fb5cfeb7d5f82aa5dfc018f4d0",
+  "regles_comptables": "aucune : inventaire et index des fichiers seulement",
+  "maquettes": "aucune page ni écran changé",
+  "tests_retires": "aucun test retiré ni changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Suite du lot e48-carte-4 (2 relectures déjà faites, règle : au plus 2 par lot, sinon découper) : npm test refuse le nouveau fichier api/_compta_piece_doc.js tant qu'il n'est pas inscrit dans config/inventaire.json (action 67) et dans docs/INDEX-FICHIERS.md (carte des fichiers). Ajouter ces deux lignes, rien d'autre.",
+        "fait": true,
+        "preuve": "config/inventaire.json et docs/INDEX-FICHIERS.md : une ligne chacun ; tests/inventaire.test.js et tests/cartographie.test.js 0 échec"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Fichier api/_compta_piece_doc.js absent de l'inventaire",
+        "fait": true,
+        "preuve": "ligne ajoutée, raison ecran-compta"
+      },
+      {
+        "cas": "Clé de raison inconnue ou JSON cassé",
+        "fait": true,
+        "preuve": "JSON relu par node, inventaire.test.js vert"
+      },
+      {
+        "cas": "Ligne d'index qui cite une valeur réelle (nom, montant, compte)",
+        "fait": true,
+        "preuve": "relecture : aucune valeur réelle"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "sans objet : aucun appel réseau ; JSON illisible = npm test en échec",
+      "service_sature": "sans objet : aucun service appelé",
+      "donnee_absente": "sans objet : aucune donnée lue"
+    },
+    "controle_en_ligne": "sans objet en ligne : aucun comportement changé ; contrôle = recette verte.",
+    "tests": "npm test complet sur les lots 3, 4 et 4-index réunis : 8 697 tests node réussis, 2 échecs (nouveau fichier absent de l'inventaire et de l'index) corrigés par le lot e48-carte-4-index, puis relancés (inventaire, cartographie, e48 : 46/46), eslint et tsc 0 erreur, suites relances, nuit, lmnp, gestion, perso, zip, pointage à 0 ; tests d'écran : 194 réussis, 0 sauté (node scripts/tests-ecran.mjs, 530 s)",
+    "retour_arriere": "git revert du commit 069a3370"
+  }
+}

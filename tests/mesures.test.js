@@ -41,13 +41,11 @@ const jeu = () => {
     { id: 'q3', texte: 'Ranger ce papier ?', statut: 'repondue', repondu_le: J, reponse: 'pas claire' },
     { id: 'q4', texte: 'Tu as déjà reçu le doc ?', statut: 'ouverte', posee_le: '2026-12-02', action: { type: 'fermer_relance', relance: 'r6' } }
   ];
-  // marques REL6 (qg_etat « relance-brouillon:<id> »), telles que les écrit api/_coeur/relancesDues.js
-  const prepares = { r2: { prochaine: J, le: J }, r3: { prochaine: '2026-12-08', le: '2026-12-08' }, r7: { prochaine: '2026-12-03', le: '2026-12-03' } };
-  return { taches, relances, questions, prepares };
+  return { taches, relances, questions };
 };
 
 test('MES2 : chaque compteur T1 à T8 compte ce que dit le cadrage (jeu inventé, vrai schéma)', () => {
-  const { taches, relances, questions, prepares } = jeu();
+  const { taches, relances, questions } = jeu();
   const historique = [
     hist('qg_relances', 'x1', 'raison', { raison: 'Déjà répondu' }),
     hist('qg_taches', 'x2', 'raison', { raison: 'en double' }),
@@ -59,13 +57,13 @@ test('MES2 : chaque compteur T1 à T8 compte ce que dit le cadrage (jeu inventé
   ];
   verifierSchema('qg_taches', taches); verifierSchema('qg_relances', relances); verifierSchema('qg_questions', questions); verifierSchema('qg_historique', historique);
   const robots = { jour: J, rouges_du_jour: ['Copie de la sauvegarde'] };
-  const c = compteursDuJour({ taches, relances, questions, historique, robots, prepares }, J, { maintenant: Date.parse(`${J}T21:00:00Z`) });
+  const c = compteursDuJour({ taches, relances, questions, historique, robots }, J, { maintenant: Date.parse(`${J}T21:00:00Z`) });
   assert.deepEqual(c.T1, { valeur: 1, ok: false, detail: { deja_repondu: 1 } });
   assert.equal(c.T2.detail.effacees_en_double, 1, 'seulement ce jour-là');
   assert.equal(c.T2.detail.paires_sans_question, 1, 'a et b se ressemblent, ouvertes depuis plus de 24 h, sans question');
   assert.equal(c.T3.valeur, 3, 'TAC2, C146 : la tâche « robot », l’ancienne tâche de colonne et l’ancienne panne (alerte:)');
   assert.deepEqual(c.T4.detail, { affichees_en_meme_temps_max: 1, reposees: 1, pas_claires: 1 });
-  assert.deepEqual(c.T5.detail, { relances_non_preparees: 2, dues_absentes: 0 }, 'r1 sans marque, r7 marquée pour une ancienne échéance ; r2 r3 préparées ; r5 à décider, r6 en doute, r4 pas due');
+  assert.deepEqual(c.T5, { valeur: 0, ok: true, detail: { dues_absentes: 0 } }, 'C193 : toutes les relances dues sont dans la journée, sans brouillon');
   assert.deepEqual(c.T6, { valeur: null, ok: null, detail: { mesure: T6_SANS } }, 'sans mesure d’écran du robot : non mesuré (C93)');
   assert.deepEqual(c.T7, { valeur: 1, ok: false, detail: { rouges: ['Copie de la sauvegarde'] } });
   assert.deepEqual(c.T8.detail, { corrections: 3, creees: 98 }, 'déjà répondu, en double, tâche fausse ; ce que l’utilisateur crée ne compte pas');
@@ -75,9 +73,9 @@ test('MES2 : chaque compteur T1 à T8 compte ce que dit le cadrage (jeu inventé
 });
 
 test('MES2 : tant que MES1 (motifs) n’existe pas, T1, les effacées de T2 et T8 ne sont pas mesurés (jamais un faux zéro)', () => {
-  const { taches, relances, questions, prepares } = jeu();
+  const { taches, relances, questions } = jeu();
   const historique = Array.from({ length: 5 }, (_, i) => hist('qg_taches', 'n' + i, 'creee', { titre: 'x' }));
-  const c = compteursDuJour({ taches, relances, questions, historique, prepares }, J);
+  const c = compteursDuJour({ taches, relances, questions, historique }, J);
   assert.deepEqual(c.T1, { valeur: null, ok: null, detail: { mesure: SANS_MOTIFS } });
   assert.deepEqual(c.T2.detail, { effacees_en_double: null, paires_sans_question: 1, mesure: SANS_MOTIFS });
   assert.equal(c.T2.ok, false, 'les paires, elles, se mesurent sans MES1');
@@ -85,7 +83,7 @@ test('MES2 : tant que MES1 (motifs) n’existe pas, T1, les effacées de T2 et T
   assert.equal(seul.T2.ok, null, 'pas de paire et effacées non mesurées : inconnu, pas « tenu »');
   assert.deepEqual(c.T8, { valeur: null, ok: null, detail: { mesure: SANS_MOTIFS, creees: 5 } });
   assert.match(c.T4.detail.mesure, /pas claire/);
-  assert.equal(c.T3.valeur, 3); assert.equal(c.T5.valeur, 2, 'T3 et T5 ne dépendent pas de MES1');
+  assert.equal(c.T3.valeur, 3); assert.equal(c.T5.valeur, 0, 'T3 et T5 ne dépendent pas de MES1');
   // le résumé de 30 jours les compte en « non mesurés », pas en jours tenus
   assert.equal(resumeMesures({ [J]: c }).criteres.T1.jours_non_mesures, 1);
 });
@@ -127,16 +125,14 @@ test('MES2 : 31 nuits inventées → 30 jours gardés, le 31e efface le 1er, lis
   assert.deepEqual(lu.criteres.T7.jours_rates, []);
   assert.equal(lu.criteres.T6.jours_non_mesures, 30);
   assert.equal(lu.tirage, null);
-  // T5 : la nuit lit les marques REL6 (relance-brouillon:<id>) de qg_etat
+  // T5 (C193) : une relance due sans brouillon n'est plus une faute, elle est affichée dans la journée
   const b2 = baseMemoire({ qg_relances: [{ id: 'r1', cle: 'r1', genre: 'attente', objet: 'Devis', statut: 'ouverte', prochaine: '2026-12-09', nb_relances: 0 }] });
-  assert.equal((await mesuresNuit({ base: b2, maintenant: Date.parse('2026-12-10T21:00:00Z') })).compteurs.T5.detail.relances_non_preparees, 1);
-  b2.kv.set('relance-brouillon:r1', { prochaine: '2026-12-09', le: '2026-12-09' });
-  assert.equal((await mesuresNuit({ base: b2, maintenant: Date.parse('2026-12-10T21:00:00Z') })).compteurs.T5.detail.relances_non_preparees, 0);
+  assert.deepEqual((await mesuresNuit({ base: b2, maintenant: Date.parse('2026-12-10T21:00:00Z') })).compteurs.T5, { valeur: 0, ok: true, detail: { dues_absentes: 0 } });
   // l'outil Claude les renvoie (mon_journal) ; le robot de nuit les calcule au dernier passage du jour
   assert.match(readFileSync(new URL('../api/_outils_journee.js', import.meta.url), 'utf8'), /mesures: await mesuresP/);
   const y = readFileSync(new URL('../.github/workflows/memoire.yml', import.meta.url), 'utf8');
   assert.match(y, /op=garde&quoi=mesures/);
-  assert.match(y, /-lt 21 \]/, 'au dernier passage du jour (21 h UTC)');
+  assert.doesNotMatch(y, /pas le dernier passage du jour/, 'C197 : un seul passage par jour, les compteurs à chaque fois');
   assert.match(readFileSync(new URL('../api/home.js', import.meta.url), 'utf8'), /u\.get\('quoi'\) === 'mesures' \? await \(await import\('\.\/_mesures\.js'\)\)\.mesuresServeur\(\)/);
 });
 

@@ -3,9 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { FIN_LMNP_BRUT } from '../api/_brut.js';
 import { impotsTaxes, VERSION_IMPOTS } from '../compta/preuves/impots-taxes.js';
 
-const CFG = JSON.parse(readFileSync(new URL('../config/fin-lmnp.json', import.meta.url), 'utf8')).impots_taxes;
+const CFG = FIN_LMNP_BRUT.impots_taxes; // avec les parts posées par le jeu privé (lot 72i)
 const AN = 2031;
 const cfg = { ...CFG, biens_a_part: { lots: { raison: 'plusieurs lots', parts: null } } };
 const biens = [{ id: 'bx', nom: 'Bien X' }, { id: 'by', nom: 'Bien Y' }];
@@ -54,7 +55,7 @@ test('part d\'une autre année : jamais reprise ; deux années écrites : chacun
   assert.equal(suivant.prouvees.find((/** @type {any} */ x) => x.piece === 'p1').montant, 2500);
 });
 test('part refusée : source absente, vide ou sans l\'année, taux décimal, fraction non réduite, nulle ou plus grande que 1', () => {
-  for (const q of [{ num: 1, den: 3 }, { ...TIERS, source: '' }, { ...TIERS, source: '   ' }, { ...TIERS, source: 'pièce sans date' }, { ...TIERS, source: `n° 1${AN}7` }, { taux: 0.5, source: TIERS.source },
+  for (const q of [{ num: 1, den: 3 }, { ...TIERS, source: '' }, { ...TIERS, source: '   ' }, { ...TIERS, source: 'pièce sans date' }, { ...TIERS, source: `pièces inventées de ${AN - 1}` }, { ...TIERS, source: `n° 1${AN}7` }, { taux: 0.5, source: TIERS.source },
     { ...TIERS, source: `pièces de ${AN}, lues en ${AN + 1}` }, { ...TIERS, source: { toString: () => TIERS.source } },
     { ...TIERS, num: 2, den: 6 }, { ...TIERS, num: 0 }, { ...TIERS, num: 4 }, null, 'x', []]) refusee(lots({ [AN]: q }), 'part-non-prouvee');
 });
@@ -64,7 +65,7 @@ test('parts absentes ou mal formées, ancien champ sans année : à prouver, jam
 });
 test('bien à part : débit différent, usage mixte, plusieurs débits, demi-centime', () => {
   const parts = { [AN]: TIERS };
-  refusee(lots(parts, { lignes: [debit('l1', { montant: -9999 })] }), 'montant-different');
+  for (const montant of [-9999, -10001]) refusee(lots(parts, { lignes: [debit('l1', { montant })] }), 'montant-different');
   refusee(lots(parts, { quotePart: ['Lots'] }), 'part-non-prouvee');
   const r = lots(parts, { pieces: [avis('p1', { bien: 'lots', montant: 10004 })], lignes: [debit('l1', { montant: -5002 }), debit('l2', { montant: -5002 })], liens: [lien('p1', 'l1', 'l2')] });
   assert.equal(r.prouve_centimes, 7000 + 3335); // avis entier ; débit par débit donnerait 1 667 deux fois, un centime de moins // inventé

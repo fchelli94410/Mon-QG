@@ -67,8 +67,32 @@ export async function opComptaEtat(req, res, { send, guard }) {
       ...ST.map((x) => ({ id: x.id, nom: x.nom, type: x.typeCompta || null, annees: annees(CG, anneesClosesSociete(chiffresSociete(x.id))), choix })), { id: 'perso', nom: 'Perso', type: (CP && CP.typeCompta) || null, annees: anneesPerso(CP, Number(aujourdhuiParis().slice(0, 4))), choix }] });
   }
   if (s === 'reglages') return send(res, 200, await (await import('./_compta_reglages.js')).etatReglages(q.get('r'))); // D135 (REG1-REG5) : écran Réglages, lecture seule
+  if (q.get('vue') === 'piece-doc') { // lot e48-carte-4 : pièce d'une écriture de la carte « cases prouvées » ouverte dans OneDrive (lecture seule)
+    const P = await import('./_compta_piece_doc.js');
+    /** @param {number} code @param {string} phrase */
+    const page = (code, phrase) => { res.statusCode = code; res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); return res.end(P.pageErreur(phrase)); };
+    if (req.method !== 'GET') return page(405, 'Ouverture du document : lecture seulement.');
+    if (!(await import('./_lib.js')).isLoggedIn(req)) return page(403, 'Connexion à l\'appli demandée pour ouvrir un document.'); // jamais pour la session robot en lecture seule
+    if (!anValide(q.get('an'))) return page(...P.PHRASES_PIECE.cle);
+    const F = await import('./_faits.js'), st = process.env.SUPABASE_URL ? F.stockageQgEtat() : null;
+    const r = await P.lienPieceDoc({ s, an: Number(q.get('an')), doc: String(q.get('doc') || '') }, { faits: st ? F.creerFaits(st) : null, lireCles: (c) => /** @type {any} */ (st).lire(c),
+      estSociete: (x) => ST.some((/** @type {any} */ y) => y.id === x && y.typeCompta === 'societeIS'), jeton: async () => (await import('./_tri.js')).jetonServeur('Files.Read.All offline_access') });
+    if ('url' in r) { res.statusCode = 302; res.setHeader('Location', r.url); res.setHeader('Cache-Control', 'no-store'); return res.end(); }
+    if (r.detail) console.warn('piece-doc', r.code, r.detail);
+    return page(r.statut, r.phrase);
+  }
   if (s !== 'lmnp' && s !== 'perso' && !IDS.includes(s)) return send(res, 400, { erreur: 'entité inconnue' });
   if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
+  if (q.get('vue') === 'cases-prouvees') { // lot e48-carte : carte « X justes sur Y » de l'Accueil d'une société (api/_compta_cases_prouvees.js), lecture seule
+    const { aujourdhuiParis } = await import('./_lmnp.js');
+    const F = await import('./_faits.js'), st = process.env.SUPABASE_URL ? F.stockageQgEtat() : null;
+    const an = q.get('an') ? Number(q.get('an')) : Number(aujourdhuiParis().slice(0, 4));
+    // lot e48-carte-2 : erreur = vrai statut HTTP (503 base lente ou absente, 409 calcul changé, 500 illisible), phrase française dans « erreur »
+    const { statut_http: code, ...o } = /** @type {any} */ (await (await import('./_compta_cases_prouvees.js')).etatCasesProuvees(s, an, { faits: st ? F.creerFaits(st) : null, lireCles: (c) => /** @type {any} */ (st).lire(c),
+      estSociete: (x) => ST.some((/** @type {any} */ y) => y.id === x && y.typeCompta === 'societeIS'),
+      caseDemandee: q.get('case'), jeuDemande: q.get('jeu') })); // lot e48-carte-3 : écritures d'une case au clic
+    return send(res, code || 200, o);
+  }
   if (q.get('vue') === 'comptable') return send(res, 200, await (await import('./_compta_bilan.js')).etatBilan(s, q)); // D64 : parcours du bilan comptable (api/_compta_bilan.js)
   if (q.get('vue') === 'piece') return (await import('./_lmnp_pieces.js')).opPiece(s, q, res, send); // D66 : pièces comptables produites par l'appli (téléchargement)
   if (q.get('vue') === 'fraicheur') { // D100 : « À jour au … » : toujours l'état d'aujourd'hui, quelle que soit l'année affichée
@@ -104,6 +128,7 @@ export async function opComptaEtat(req, res, { send, guard }) {
     const an = q.get('an') ? Number(q.get('an')) : undefined;
     const d = await /** @type {any} */ (outil).run(s === 'lmnp' ? { an } : { societe: s, an });
     if (d && !d.erreur) d.rien_en_trop = await rienEnTropDe(s, Number(d.annee || an || NaN), ST); // D168 (point 10)
+    if (d && !d.erreur && s === 'lmnp') d.etape_papiers = (await import('./_compta_bilan.js')).etapePapiers(d); // lot 49-3 : même lecture pour l'Accueil et le Bilan comptable
     if (d && !d.erreur && !d.depuisCache) await ce.copieGardee(cle, d); // gardée pour l'ouverture suivante
     return send(res, d && d.erreur ? 400 : 200, d);
   } catch (e) { console.warn('compta-etat', /** @type {Error} */ (e).message); return send(res, 500, { erreur: /** @type {Error} */ (e).message }); }

@@ -1,0 +1,177 @@
+{
+ "lot": "A-55c",
+ "objet": "Versements Booking contrôlés hors du 706 par la facture du mois du départ (action 55)",
+ "auteur": "fil « Prouver les impôts LMNP 2025 »",
+ "relecteur": "agents af2d59285bbd8aef0, ace474cd45b763566 et a7e46101511c6b54d, indépendants",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "2580b9f14d3fece9b41d7a3ad1c31f8d758ffb06",
+ "relu": "ae418e0991b11916e46c5bde1b6950d218fa874a",
+ "rapport": "docs/lots/LOT-A-55c-relecture.md",
+ "rapport_sha256": "d5c188e281d9cdacbfcdc3ed756733f5fca0bc2307e71dee63e0b3545c4f503a",
+ "regles_comptables": "aucune : le contrôle lit autrement des faits déjà rangés ; aucun montant, compte ni case de liasse ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Taxe de séjour (étape 55) : prouver, versement Booking par versement, que la taxe n'est pas dans les loyers, au lieu de chercher ces versements sur un compte 706 où le classement ne les met jamais",
+    "fait": true,
+    "preuve": "compta/faits/taxe-releves.js › venteDuMois et ses tests « A-55c » ; rejeu hors dépôt sur 2025 : 15 versements sur 25 contrôlés, 10 à prouver faute de facture lue ; en ligne : à lire après la mise en ligne"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Versement d'un séjour, net égal à une ligne de banque « booking » en compte intermédiaire, facture du mois du départ : ventes = somme (Montant + taxe, la taxe étant négative) de tous les séjours du bien partis ce mois",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : versement en compte intermédiaire et ventes du mois »"
+   },
+   {
+    "cas": "Versement de deux séjours, un seul virement",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : le mois est celui du départ »"
+   },
+   {
+    "cas": "Deux séjours du même versement partis deux mois différents, un seul des deux mois prouvé",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : le mois est celui du départ »"
+   },
+   {
+    "cas": "Séjour parti fin du mois et payé le mois suivant",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : le mois est celui du départ »"
+   },
+   {
+    "cas": "Facture du mois absente (décembre, ou bien sans facture lue)",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : versement en compte intermédiaire et ventes du mois »"
+   },
+   {
+    "cas": "Ventes de la facture = somme des Montants, taxe comprise",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : versement en compte intermédiaire et ventes du mois »"
+   },
+   {
+    "cas": "Ventes différentes de la somme sans taxe pour une autre raison (séjour en trop, annulation facturée, facture de plusieurs mois, récapitulatif du mois suivant absent)",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : versement en compte intermédiaire et ventes du mois »"
+   },
+   {
+    "cas": "Deux factures du même bien et du même mois dans les lignes, ou une facture à prouver du même mois, ou une facture à prouver dont le mois n'est pas lu",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : versement en compte intermédiaire et ventes du mois »"
+   },
+   {
+    "cas": "Facture d'un autre bien pour le même mois",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : versement en compte intermédiaire et ventes du mois »"
+   },
+   {
+    "cas": "Net introuvable en banque, ou trouvé hors du délai",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : ligne de banque douteuse »"
+   },
+   {
+    "cas": "Virement du même montant classé par une autre règle (loyer) ou sur un autre bien",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : ligne de banque douteuse »"
+   },
+   {
+    "cas": "Deux versements du même net, un seul virement",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : ligne de banque douteuse »"
+   },
+   {
+    "cas": "Virement booking classé directement sur un 706, aucune facture (ni lue, ni à prouver) du même mois",
+    "fait": false,
+    "raison": "rendu plus strict après la 2e relecture : dès que des factures de la plateforme sont configurées, ce versement reste à prouver, car la vente pourrait être comptée deux fois ; sans facture configurée il est contrôlé comme avant. Cas inexistant en 2025."
+   },
+   {
+    "cas": "Virement booking ni en intermédiaire ni au 706 (non classé, compte de tiers)",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : ligne de banque douteuse » (type tiers)"
+   },
+   {
+    "cas": "Une ligne du versement sans taxe retenue ou dont le net ne tombe pas juste",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « Booking : la taxe est dans le Montant », et « séjour sans taxe retenue » ; un net qui ne tombe pas juste reste testé sur le statut du couple"
+   },
+   {
+    "cas": "Une ligne d'un autre versement du même mois sans taxe retenue",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : ligne de banque douteuse »"
+   },
+   {
+    "cas": "Séjour parti l'année d'avant et payé cette année",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : le mois est celui du départ »"
+   },
+   {
+    "cas": "Montant de ventes absent ou non entier",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : versement en compte intermédiaire et ventes du mois »"
+   },
+   {
+    "cas": "Virement booking classé sur un 706 alors qu'une facture du même bien et du même mois est lue",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : virement classé au 706 » (toujours à prouver)"
+   },
+   {
+    "cas": "Ligne générale « complétude non prouvée » du jeu des factures, sans document ni mois",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : versement en compte intermédiaire et ventes du mois » (ligne sans document ni mois dans chaque essai)"
+   },
+   {
+    "cas": "Séjour parti en décembre et payé en janvier suivant, récapitulatif suivant lu",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : le mois est celui du départ »"
+   },
+   {
+    "cas": "Même séjour lu dans deux récapitulatifs différents",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : ligne de banque douteuse »"
+   },
+   {
+    "cas": "Virement booking sans bien, à prouver ou dont le journal n'est pas bon",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : ligne de banque douteuse »"
+   },
+   {
+    "cas": "Virement trouvé mais mois non prouvé, autre versement du même net",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : ligne de banque douteuse »"
+   },
+   {
+    "cas": "Tous les versements prouvés mais couple bien × plateforme encore à prouver",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : rangerTaxeTva transmet la liste à prouver »"
+   },
+   {
+    "cas": "Même entrée après la mise en ligne : version du jeu changée",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « rangerTaxeTva : réservations Booking de l'année d'après » (version ou config changée = recalculé) ; version montée à taxe-tva-v3"
+   },
+   {
+    "cas": "Total des factures différent du cabinet (facture de décembre lue plus tard)",
+    "fait": true,
+    "preuve": "compta/faits/taxe-releves.js, venteDuMois : le total du cabinet n'est ni transmis ni lu ; constaté par la 3e relecture, sans test dédié"
+   },
+   {
+    "cas": "Facture d'un autre intermédiaire, même bien et même mois",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : factures d'un jeu non déclaré »"
+   },
+   {
+    "cas": "Jeu des factures dont le montant de loyer n'est pas l'étiquette « ventes »",
+    "fait": true,
+    "preuve": "tests/compta-lotA55-56.test.js, test « A-55c : versement en compte intermédiaire et ventes du mois »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA55-56.test.js, test « A-55c : versement en compte intermédiaire et ventes du mois » (facture à prouver, mois non lu)",
+   "service_sature": "sans objet : calcul local, aucun appel ajouté dans ce lot",
+   "donnee_absente": "tests/compta-lotA55-56.test.js, test « A-55c : factures d'un jeu non déclaré » (classement absent) et « A-55c : versement en compte intermédiaire et ventes du mois » (jeu des factures absent)"
+  },
+  "tests": "suite complète en 3 parts sur ae418e09 : 7554 réussis, 0 échec, 140 sautés ; syntaxe, eslint, tsc et les 7 autres contrôles à 0",
+  "retour_arriere": "git revert du lot : les versements redeviennent à prouver ; aucun chiffre de liasse n'en dépend",
+  "controle_en_ligne": "jeu taxe-tva de 2025 après le robot Classement : 15 versements Booking sortis de a_prouver_706, 10 restants avec « facture absente », taxe_dans_706 vide, 11 couples inchangés, aucune case de liasse changée"
+ }
+}

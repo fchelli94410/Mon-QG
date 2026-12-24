@@ -1,0 +1,110 @@
+{
+  "lot": "72a-lecture-privee",
+  "demande": [
+    "Étape 72, « Fini quand » : 0 montant et 0 nom de personne dans config/ du dépôt, contrôlé par un test bloquant ; les valeurs déplacées en base. Ce lot est la première partie : le chemin de lecture des valeurs en base, prouvé en ligne, sans rien retirer",
+    "Demande du coordinateur du 23/12 : commencer par l'inventaire complet et le tri par risque"
+  ],
+  "existant": "Cherché dans api/, scripts/, compta/, .github/ : aucune lecture de réglages en base. Réutilisés : api/_config.js (17 fichiers de réglages lus à l'ouverture), qg_etat (petits états en base, api/_souvenirs.js), le chiffrement des données de test (tests/donnees-lues.js) pour le lot suivant. Inventaire et tri : /mnt/project-files/securite/etape-72/inventaire.md (sans aucune valeur).",
+  "methode": "Quatre façons comparées avec un relecteur. A) Lire la base à chaque réveil d'une fonction : temps de calcul en plus sur l'hébergement gratuit, et base en panne = appli arrêtée. B) Fichier chiffré dans le dépôt : public pour toujours, attaquable si la clé fuit, et ne remplit pas « en base ». C) Dépôt privé seul : pas prêt, ne remplit pas le critère. D) Choix : lire la base une fois, pendant la construction de la mise en ligne, et ranger les valeurs dans un fichier jamais suivi par git, embarqué avec les fonctions. 0 lecture au réveil, 0 €, retour arrière complet. Chaque jeu de valeurs a son empreinte SHA-256, écrite dans config/prives.json : le code et ses valeurs vont toujours ensemble.",
+  "preuve_de_fin": "Tests rouges puis verts (tests/reglages-prives.test.js) ; en ligne : la ligne du journal d'exécution Vercel « réglages privés : lus » avec les 12 premiers signes de la même empreinte que config/prives.json, écrite par une fonction de l'appli ; écrans et calculs inchangés puisque rien n'est retiré",
+  "cas_reels": [
+    {
+      "cas": "Construction en ligne avec les clés, jeu présent en base",
+      "attendu": "le texte est lu, son empreinte recalculée est égale à celle de config/prives.json, le fichier api/_prive_genere.json est écrit",
+      "piege": false
+    },
+    {
+      "cas": "Le jeu lu n'a pas la bonne empreinte (ligne changée à la main, ordre des clés changé par la base)",
+      "attendu": "refusé, rien n'est écrit ; le jeu est gardé en base sous forme de texte, pas d'objet, pour que l'ordre ne change pas",
+      "piege": true
+    },
+    {
+      "cas": "Ce lot ne retire rien : le jeu en base dit autre chose que config/",
+      "attendu": "la valeur privée n'est posée que sur un repère = chemin listé dans config/prives.json ET valeur null dans config/ (null seul est déjà une valeur normale, par exemple dans un barème) ; l'égalité du jeu et de config/ est vérifiée à la main par l'auteur, non bloquée par la recette, qui n'a pas les valeurs",
+      "piege": true
+    },
+    {
+      "cas": "Poste d'un autre fil, robot GitHub, essais de la recette : ni clé ni fichier généré",
+      "attendu": "rien ne change : l'appli lit config/ comme avant, aucun message d'erreur",
+      "piege": true
+    },
+    {
+      "cas": "Copie de secours Render, sans clé pour l'instant",
+      "attendu": "sa commande de construction n'est pas touchée dans ce lot ; elle lit config/ comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Deux fichiers de réglages privés, ou un chemin à deux niveaux (« societe.capital »)",
+      "attendu": "chaque valeur posée à son chemin ; un chemin de config/prives.json absent de config/ fait échouer un test à la recette, sans avoir besoin des valeurs ; en ligne, rien n'est posé et rien ne plante",
+      "piege": true
+    },
+    {
+      "cas": "Lectures directes de config/perso.json sans passer par api/_config.js (api/_compta_faits_avis.js et api/_compta_faits_cases41.js)",
+      "attendu": "même pose aux deux endroits ; un test compare les objets lus",
+      "piege": true
+    },
+    {
+      "cas": "Le fichier généré commité par erreur dans le dépôt public",
+      "attendu": "ignoré par .gitignore, et un test échoue s'il est suivi par git",
+      "piege": true
+    },
+    {
+      "cas": "Journal de construction ou d'exécution",
+      "attendu": "seulement le nom du fichier de réglages et l'empreinte raccourcie ; jamais une valeur",
+      "piege": true
+    },
+    {
+      "cas": "Retour à une version d'avant",
+      "attendu": "elle garde son propre fichier embarqué ; en base, un jeu n'est jamais modifié ni effacé : une nouvelle version a une nouvelle empreinte, donc une nouvelle ligne",
+      "piege": true
+    },
+    {
+      "cas": "Un correctif change seulement le script de construction",
+      "attendu": "scripts/ est aujourd'hui classé « sans effet en ligne » par scripts/cadence.mjs : ce script en est excepté, avec son test, sinon le correctif ne serait jamais construit",
+      "piege": true
+    },
+    {
+      "cas": "Le script de construction lui-même est cassé (faute de code, module absent)",
+      "attendu": "commande suivie de « || echo » : la construction des lots des autres fils continue ; le script sort toujours sans erreur dans ce lot",
+      "piege": true
+    },
+    {
+      "cas": "Quelqu'un essaie de deviner les valeurs à partir de l'empreinte publique",
+      "attendu": "le texte en base contient un aléa de 32 octets : l'empreinte ne permet de vérifier aucune supposition",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "réponse vide, coupée ou non JSON : l'empreinte ne correspond pas, rien n'est écrit, message fixe sans contenu ; dans ce lot la construction continue avec config/ complet, au lot suivant elle s'arrêtera et l'ancienne version restera en ligne",
+    "service_sature": "base muette ou saturée : 3 essais de 10 secondes au plus, puis même conduite que ci-dessus ; jamais d'attente au réveil d'une fonction",
+    "donnee_absente": "ligne absente en base ou clé absente : message fixe, config/ complet utilisé dans ce lot ; un repère vide sans valeur privée n'existe pas encore (aucun retrait)"
+  },
+  "limites": "Rien n'est retiré : l'étape 72 n'est pas finie avec ce lot. L'ordre « commande de construction avant l'emballage des fonctions » est écrit pour les fonctions Node dans la documentation Vercel (page « advanced node configuration »), et sera prouvé par le journal d'exécution. Tests, documents et historique relèvent de l'étape 52.",
+  "avis_avant_code": {
+    "relecteur": "agents indépendants (deux avis avant code, 23/12)",
+    "verdict": "pro",
+    "avis": "1er avis « non » : deux lectures directes et non une, script de construction classé sans effet, erreur de script à ne pas rendre bloquante, repère à définir (chemin listé ET null), aléa contre la devinette. Fiche corrigée. 2e avis « pro » : les corrections sont présentes et justes ; remarque : d'autres réglages sont aussi lus directement, donc ce lot se limite au fichier perso."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "inventaire fait le 23/12 ; aucune autre étape nécessaire pour ce premier lot"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "25 dernières branches regardées le 23/12 : seule une branche vieille de 6 heures touche config/perso.json, que ce lot ne modifie pas"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "écriture d'une ligne nouvelle dans qg_etat, clés déjà posées sur Vercel pour les fonctions ; table fermée au public, lue par le serveur seul"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "construction en échec qui bloquerait les lots des autres : dans ce lot, un échec de lecture n'arrête pas la construction"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; la ligne en base peut rester, plus rien ne la lit"
+    }
+  }
+}

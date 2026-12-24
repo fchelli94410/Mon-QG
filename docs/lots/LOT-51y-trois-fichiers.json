@@ -1,0 +1,101 @@
+{
+  "lot": "51y-trois-fichiers",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agent indépendant sonnet a963489f81c1b9f8e",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : essais et tableau d'essais seulement ; aucun calcul ni réglage changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : les 28 nombres de calcul des trois derniers fichiers de réglages (config/lmnp.json : 11, commun.json : 5, fci.json : 12) ont chacun un essai nommé qui échoue si ce seul nombre change",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins » ; tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre des réglages suivis a sa ligne »"
+      },
+      {
+        "demande": "La liste RESTE disparaît : tout fichier de config/ qui porte un nombre est suivi, ou écarté avec sa raison écrite",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « 51t : tout fichier de réglages qui porte un nombre est suivi »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Liasse comparée à celle du cabinet : écart de cinq euros sur une case, puis un centime de plus, dans les deux sens",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « liasse comparée à celle du cabinet »"
+      },
+      {
+        "cas": "Poste nouveau de 499 € puis 500 € ; poste en hausse de 20 % juste, puis un euro de plus",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « écart avec l'année d'avant »"
+      },
+      {
+        "cas": "Second niveau : hausse de 1 000 € à 1 %, puis un euro de plus ; hausse de 20 % sur un petit poste, puis un euro de plus",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « écart avec l'année d'avant »"
+      },
+      {
+        "cas": "Prêt commun à plusieurs biens (Montévrain, Saint-Maurice), capital restant dû inventé qui ne tombe pas juste",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « prêt commun à plusieurs biens »"
+      },
+      {
+        "cas": "Résidence principale louée 120 nuits, puis 121",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « résidence principale louée »"
+      },
+      {
+        "cas": "Charges du FEC : compte d'impôt, d'intérêts, d'achat et de banque",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « charges du FEC »"
+      },
+      {
+        "cas": "Exercice 2025 tenu par le cabinet, 2026 par l'appli : source du FEC, provisions reprises, compte de l'exploitant, années proposées",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « LMNP : cabinet jusqu'à l'exercice 2025 »"
+      },
+      {
+        "cas": "FEC de FCI en 2025, puis 2026",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « FCI : FEC du cabinet jusqu'en 2025 »"
+      },
+      {
+        "cas": "Attestation annuelle de chacun des trois contrats de FCI",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « FCI : attestation annuelle d'un contrat »"
+      },
+      {
+        "cas": "Dépôt au greffe de FCI après une approbation le 30 juin",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « FCI, greffe »"
+      },
+      {
+        "cas": "Seuils micro et petite entreprise : bilan, chiffre d'affaires, effectif, chacun au seuil exact puis un au-dessus",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « FCI, greffe »"
+      },
+      {
+        "cas": "Délai de dépôt mis à zéro dans le réglage",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins » (étape greffe du bilan) ; dossier du greffe : lu dans api/_societes_suivi.js ligne 212, pas essayé"
+      },
+      {
+        "cas": "Nombre ajouté dans un des trois fichiers, ou fichier de réglages nouveau",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre des réglages suivis a sa ligne » ; tests/regles-reglages-valeurs.test.js, essai « 51t : tout fichier de réglages qui porte un nombre est suivi » ; sauf un nombre rangé sous une clé « annee »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »",
+      "service_sature": "aucun réseau ; tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »",
+      "donnee_absente": "tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre des réglages suivis a sa ligne »"
+    },
+    "tests": "35 sur 35 : tests/regles-reglages-valeurs.test.js ; aucun code de calcul changé",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir dans l'appli : essais seulement"
+  },
+  "base": "3461186ff3f10c2af40cdd76892dd5943c3553b2",
+  "relu": "acd2ce2ff54bfccd27487e1de323eea3f47018f6",
+  "rapport": "docs/lots/LOT-51y-trois-fichiers-relecture.md",
+  "rapport_sha256": "93417b647585968460049cfe51a276a96cffeb598ffc584eb135c38d29f560c3"
+}

@@ -1,0 +1,115 @@
+{
+ "lot": "alertes-justes",
+ "demande": [
+  "Le bandeau rouge ne doit plus dire « robot en panne » pour un robot arrêté exprès ni pour un état à régler (place de la base) : dire la vraie situation, sans effacer d'alerte",
+  "La réussite du « Journal de banque » doit fermer l'alerte de la même société et de la même année ; une société mal saisie doit être refusée au lancement, sans ouvrir d'alerte ; ne rien fermer à la main",
+  "Remarque de la relecture précédente : l'essai bloquant des brouillons connaît aussi l'action brouillon_reponse"
+ ],
+ "existant": "api/_coeur/technique.js › pannesEcran rend { robot, depuis } pour chaque alerte ouverte ; public/accueil.js › bandeauPannes écrit « N robots en panne » (ordinateur et iPhone). api/_garde.js : texteAlerte distingue déjà « Robot « x » en panne » et « Alerte « x » : à régler » (source_id finissant par « :en cours », seulement la place de la base) ; retabli ferme sur le titre exact. Le nom vient du run-name (C9) : « Journal de banque (compta) · FCI · 2025 ». Robots arrêtés exprès : config/organisation.json › suspendus et suspendu() de api/_departs_robots.js, déjà employés pour « ne part plus ». Année jugée par défaut : config/annees-jugees.json (une seule, contrôlée par controlerAnnees). Entités acceptées : celles des comptes suivis (config/comptes-suivis.json › entites), LMNP par défaut (compta/preuves/charger.mjs). Seul compta-journal.yml a un choix « entite », texte libre.",
+ "methode": "1) BANDEAU. Trois façons : a) fermer ces alertes : faux, le problème reste ; b) les cacher : une alerte disparaîtrait ; c) RETENU : dire le genre. pannesEcran ajoute « genre » : « regler » si source_id finit par « :en cours » ; « arrete » si le nom fixe du robot (avant le premier « · ») est celui d'un robot suspendu (suspendu(), même règle et même fin que le reste) ET si l'alerte n'a pas bougé (cree_le, maj_le) depuis le début de l'arrêt ; ET si robots:etat.repris ne dit pas que ce robot est repassé (lu seulement dans ce cas ; illisible = « panne ») ; sinon « panne ». Un robot rallumé qui rate de nouveau redevient donc « panne » même s'il est encore dans la liste. Correspondance fichier → nom : config/organisation.json › suspendus.noms, égalité exacte avec « name: » du workflow, essai bloquant. Une cible avec plusieurs alertes prend le genre le plus grave (panne, regler, arrete). Écran : seulement des pannes = texte d'aujourd'hui, au mot près ; sinon titre compté (« 2 robots en panne, 1 arrêté exprès, 1 point à régler ») et chaque ligne le dit : « Contrôles de nuit » arrêté exprès, raté depuis le 22/12 (l'échec d'avant l'arrêt reste écrit). Même bloc rouge, aucune ligne en moins ; genre inconnu ou absent = panne. 2) FERMETURE. Nouveau module pur api/_cible_alerte.js : cibleAlerte(nom) rend une clé comparable, seulement pour les trois robots qui jugent l'année de config/annees-jugees.json (liste des noms dans ce fichier, essai : exactement les workflows qui lancent annees.mjs) : année absente = année jugée ; société connue mise en majuscules ; LMNP = absente ; le reste (charge, essai, complet, mot inconnu) gardé tel quel. À l'ouverture la clé est écrite dans la ligne du journal technique (cible) pour qu'un changement futur d'année jugée ne ferme pas une vieille alerte ; une ligne sans clé (ouverte avant ce lot) est calculée à la fermeture. retabli ferme si titre égal (comme aujourd'hui) ou, pour une alerte de robot (source_id « alerte: », pas « :en cours »), si les deux clés existent et sont égales : pour tout autre robot la clé est null et seul le titre compte (essai). Noms affichés inchangés. 3) SOCIÉTÉ (changé pendant le code : la liste « type: choice » écrivait les noms des sociétés dans le dépôt public, l'essai IND1 la refuse, à raison). Trois façons : a) liste dans le workflow : refusée ; b) annuler le passage depuis lui-même : un droit de plus au robot, et une annulation ne dit pas pourquoi ; c) l'appli refuse d'écrire l'alerte d'après les mots du nom : écartée par l'avis (sa liste peut être en retard sur le dépôt, « lmnp » passait). d) RETENU, proposé par l'avis : le premier geste du robot (annees.mjs, avant toute lecture) compare la société tapée, à la lettre près, aux comptes suivis (config/comptes-suivis.json) : inconnue = arrêt rouge, annotation « saisie refusée : société inconnue », sans recopier le mot tapé ni donner l'année (toutes les étapes suivantes sont donc sautées). surveillance.yml, qui lit déjà l'annotation d'un passage coupé, la lit aussi pour un passage raté lancé à la main : muet seulement si un seul travail a raté et que ses seules erreurs sont cette annotation et « Process completed with exit code 1. » une fois ; illisible ou toute autre erreur = alerte. Rien de changé dans l'appli, run-name et champ inchangés. 4) brouillon_reponse ajouté à la liste fermée. 0 €, aucune table touchée, rien fermé à la main.",
+ "preuve_de_fin": "Essais rouges puis verts. En vrai : le bandeau dit « Contrôles de nuit » arrêté exprès et « Place de la base de données » à régler ; le premier passage réussi FCI 2025 et CHELSY 2025 après la mise en ligne ferme seul « · FCI » et « · chelsy », et aucune des six alertes 2026 ; un lancement avec une société inconnue s'arrête au premier geste et n'ouvre aucune alerte (journal lu et base relue ; le robot Journal de banque est de nouveau actif dans GitHub, lu le 23/12 à 5 h 33 UTC).",
+ "cas_reels": [
+  {
+   "cas": "Contrôles de nuit : alerte du 22/12 à 20 h 53, arrêté à 21 h 34 (UTC)",
+   "attendu": "« arrêté exprès », alerte toujours visible",
+   "piege": false
+  },
+  {
+   "cas": "Journal de banque · FCI : robot dans la liste des arrêtés, alerte ouverte après l'arrêt",
+   "attendu": "« en panne »",
+   "piege": true
+  },
+  {
+   "cas": "Place de la base de données (source « :en cours »)",
+   "attendu": "« à régler », jamais « robot »",
+   "piege": true
+  },
+  {
+   "cas": "arrêt fini (jusqu_au passé) ou liste vide",
+   "attendu": "« en panne » de nouveau",
+   "piege": true
+  },
+  {
+   "cas": "alerte « · FCI », passage « · FCI · 2025 » réussi",
+   "attendu": "fermée",
+   "piege": true
+  },
+  {
+   "cas": "alerte « · chelsy », passage « · CHELSY · 2025 » réussi",
+   "attendu": "fermée",
+   "piege": true
+  },
+  {
+   "cas": "alerte « · FCI · 2026 » ou « · FCI · 2026 · charge », passage « · FCI · 2025 » réussi",
+   "attendu": "restent ouvertes",
+   "piege": true
+  },
+  {
+   "cas": "alerte de la nuit (sans suite), passage « · FCI · 2025 » réussi",
+   "attendu": "reste ouverte ; « · 2025 » ou la nuit la ferme",
+   "piege": true
+  },
+  {
+   "cas": "alerte « · FCI » ouverte quand 2025 est jugée, puis année jugée = 2026, passage « · FCI · 2026 » réussi",
+   "attendu": "reste ouverte (clé écrite à l'ouverture)",
+   "piege": true
+  },
+  {
+   "cas": "Robots des sites · axa, Pointage · 2025 · diagnostic",
+   "attendu": "comparés au nom exact, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "lancement avec « chelsy » ou « FCII »",
+   "attendu": "le robot s'arrête en rouge à son premier geste, sans rien lire ; aucune alerte ouverte, aucune autre fermée",
+   "piege": true
+  },
+  {
+   "cas": "robot hors des trois (tri, sites, sauvegarde) réparé",
+   "attendu": "ferme seulement son propre titre, aucune autre alerte",
+   "piege": true
+  },
+  {
+   "cas": "lancement à la main qui rate pour une autre raison, ou annotations illisibles",
+   "attendu": "alerte ouverte comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "« lmnp » tapé en minuscules (GitHub compare sans la casse, le nom du passage est alors celui de la nuit)",
+   "attendu": "refusé pareil ; l'alerte de la nuit n'est ni ouverte ni fermée",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "journal des alertes illisible : « État des robots illisible », inchangé",
+  "service_sature": "fermeture en échec : l'alerte reste ouverte et surveillance.yml rappelle, inchangé",
+  "donnee_absente": "config illisible, date absente ou genre inconnu : « en panne » et comparaison au nom exact, jamais plus rassurant"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a80ea167445d15dae (sonnet, lecture seule)",
+  "verdict": "pro",
+  "avis": "0 GRAVE. 4 MOYEN pris dans la méthode : clé null jamais égale (sinon toutes les alertes se fermeraient) ; robot déjà repassé lu dans robots:etat ; l'échec d'avant l'arrêt reste écrit sur la ligne ; preuve de fin : le robot Journal de banque est actif, relu dans GitHub. FAIBLE pris : champ cible accepté par noterTechnique, options = entités des comptes suivis, versions des écrans montées ; refus 422 à prouver en vrai après la mise en ligne. 2e avis sur le point 3 changé pendant le code (agent a01b1c823c7b4460f, « pro », 0 GRAVE) : sa proposition plus simple, l'annotation lue par surveillance.yml, est prise avec sa condition (jamais muet si une autre erreur existe) ; elle règle ses deux MOYEN (« lmnp », liste de l'appli en retard)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "branche posée sur la recette (e0fab37d, lot annee-en-cours-1 du fil Audit) et sur relance-sans-brouillon (e83e87ba), finis, relus, qui partent avant ; fiche et code reposés dans cet ordre, l'essai de code précédent est abandonné"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "groupe B (alertes 2026) donné au fil Audit ; api/_bilan_nuit.js, api/_controle_quotidien.js et bilan-nuit.yml au fil étape 50 : pas touchés"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune table ni colonne ; un champ de plus dans les lignes du journal technique"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "fermer trop : essais C9 existants gardés tels quels ; cacher : aucune ligne retirée du bandeau"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; le champ cible en trop est ignoré par l'ancien code"
+  }
+ }
+}

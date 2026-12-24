@@ -10,9 +10,10 @@ import { applicabiliteRecalculee, donneesAgendaFEC, SEUIL_DAS2 } from '../api/_a
 import { echeances } from '../api/_calendrier.js';
 import { autresRevenusActivite, origineAutresRevenus, seuilsLMNP } from '../api/_controles_compta.js';
 import { CALENDRIER, LMNP } from '../api/_config.js';
+import { persoBrut, testVraisLmnp } from './aide-reglages-prives.js';
 
 // ---------- L5 ----------
-test('L5 : date de mise en location lue dans cumulOuverture.parBien[].debutAmortissement, avec sa source, pour les 5 biens', async () => {
+testVraisLmnp('L5 : date de mise en location lue dans cumulOuverture.parBien[].debutAmortissement, avec sa source, pour les 5 biens', async () => {
   const d = await datesMiseEnLocation();
   assert.deepEqual(Object.keys(d).sort(), ['Arles', 'Courbevoie', 'Le Havre', 'Montévrain', 'Saint-Maurice']);
   assert.equal(d.Arles, '2019-02-05');
@@ -123,7 +124,7 @@ test('T12 : 2777 et IFU sur les comptes 455 (intérêts) et 457 (dividendes) ; a
   assert.deepEqual([ifu.applicabilite, ifu.date], ["s'applique", '2027-02-15']);
   const cfe = ligne('acompte-cfe-fci-2027');
   assert.equal(applicabiliteRecalculee(cfe, {}).applicabilite, 'à confirmer');
-  assert.equal(applicabiliteRecalculee(cfe, { FCI: { 2026: { cfeAvis: { montant: 113400, source: 'avis CFE 2026.pdf' } } } }).applicabilite, 'sans objet');
+  assert.equal(applicabiliteRecalculee(cfe, { FCI: { 2026: { cfeAvis: { montant: 120200, source: 'avis CFE 2026.pdf' } } } }).applicabilite, 'sans objet');
   const due = applicabiliteRecalculee(cfe, { FCI: { 2026: { cfeAvis: { montant: 300000, source: 'avis CFE 2026.pdf' } } } });
   assert.deepEqual([due.applicabilite, due.date], ["s'applique", '2027-06-15']);
   // branché dans echeances (option donnees)
@@ -196,31 +197,31 @@ test('L13 (M8) : revenus de gérant calculés sur le FEC FCI CLOS, compte 644 se
   const s = seuilsLMNP(2400000, [], { annee2026: enCours }, 2026, []);
   assert.match(s.find((c) => c.code === 'autres_revenus_a_confirmer').nom, /pas clos.*à confirmer/);
   assert.ok(!seuilsLMNP(2400000, [], { annee2026: { fecFCI: { comptes, clos: true } } }, 2026, []).some((c) => c.code === 'autres_revenus_a_confirmer'));
-  assert.equal(autresRevenusActivite({ revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 27655 }] }), 2765500, 'sans FEC : la saisie reste');
+  assert.equal(autresRevenusActivite({ revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 28765 }] }), 2876500, 'sans FEC : la saisie reste');
 });
 
 test('2e relecture (M3) : la paie de gérant FCI n’est jamais comptée deux fois (libellé réel de config/perso.json)', async () => {
-  const perso = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../config/perso.json', import.meta.url), 'utf8'));
+  const perso = persoBrut();
   const reel = JSON.stringify(perso).match(/Revenus de g[ée]rant \(case 1GB\)/);
   assert.ok(reel, 'libellé réel présent dans config/perso.json');
   const comptes = { 644000: { debit: 1200000, credit: 0 } };
-  const revenus = [{ libelle: reel[0], montant: 27655 }, { libelle: 'Rémunération de gérant SARL Dupont', montant: 300 }];
+  const revenus = [{ libelle: reel[0], montant: 28765 }, { libelle: 'Rémunération de gérant SARL Dupont', montant: 300 }];
   const p = { fecFCI: { comptes, clos: true }, revenus };
   assert.equal(autresRevenusActivite(p), 1200000 + 30000, '« case 1GB » écarté ; gérant SARL Dupont gardé');
   assert.equal(origineAutresRevenus(p).origine, 'fec');
 });
 
 test('3e relecture (M3) : seules les lignes connues de FCI sont retirées ; une ligne « gérant / salaire » douteuse est gardée et « à confirmer »', () => {
-  const fecFCI = { comptes: { 644000: { debit: 2765500, credit: 0 } }, clos: true };
+  const fecFCI = { comptes: { 644000: { debit: 2876500, credit: 0 } }, clos: true };
   const un = (libelle, extra = {}) => ({ fecFCI, revenus: [{ libelle, montant: 1000 }], ...extra });
-  const attendu = { 'Revenus de gérant (case 1GB)': ['fec', 2765500], 'Salaire président FCI (1AJ)': ['fec', 2765500], 'gérant sarl dupont': ['fec', 2865500], 'Gérant de la société dupont': ['fec', 2865500], 'Gérant SCI Les Pins': ['fec', 2865500],
-    'Gérant de Dupont Conseil': ['à confirmer', 2865500], 'Revenus de gérant SA 2025': ['à confirmer', 2865500], 'Revenus de gérant (autre société)': ['à confirmer', 2865500], 'Salaires': ['à confirmer', 2865500] };
+  const attendu = { 'Revenus de gérant (case 1GB)': ['fec', 2876500], 'Salaire président FCI (1AJ)': ['fec', 2876500], 'gérant sarl dupont': ['fec', 2976500], 'Gérant de la société dupont': ['fec', 2976500], 'Gérant SCI Les Pins': ['fec', 2976500],
+    'Gérant de Dupont Conseil': ['à confirmer', 2976500], 'Revenus de gérant SA 2025': ['à confirmer', 2976500], 'Revenus de gérant (autre société)': ['à confirmer', 2976500], 'Salaires': ['à confirmer', 2976500] };
   for (const [lib, [origine, total]] of Object.entries(attendu)) {
     assert.equal(autresRevenusActivite(un(lib)), total, lib);
     assert.equal(origineAutresRevenus(un(lib)).origine, origine, lib);
   }
   assert.match(origineAutresRevenus(un('Gérant de Dupont Conseil')).raison, /« Gérant de Dupont Conseil ».*comptée/);
-  assert.equal(autresRevenusActivite(un('Gérant de Dupont Conseil', { libellesGerantFCI: ['Gérant de Dupont Conseil'] })), 2765500, 'libellé de FCI écrit dans perso.json : retiré');
+  assert.equal(autresRevenusActivite(un('Gérant de Dupont Conseil', { libellesGerantFCI: ['Gérant de Dupont Conseil'] })), 2876500, 'libellé de FCI écrit dans perso.json : retiré');
   const s = seuilsLMNP(2400000, [], { annee2026: un('Salaires') }, 2026, []);
   assert.match(s.find((c) => c.code === 'autres_revenus_a_confirmer').nom, /« Salaires »/);
 });
@@ -332,7 +333,7 @@ test('F1 : relevé commencé le 20/07 d’un compte ouvert le 06/07 : « relevé
   assert.match(j2.raison, /relevé lu du 06 au 10\/07\/2026, du 15 au 31\/07\/2026, manque du 11 au 14\/07\/2026/);
 });
 
-test('M5 : ouverture prouvée par la première opération (virement d’ouverture) ; une opération avant la date déclarée = alerte', () => {
+testVraisLmnp('M5 : ouverture prouvée par la première opération (virement d’ouverture) ; une opération avant la date déclarée = alerte', () => {
   for (const c of SOUS) assert.match(/** @type {any} */ (LMNP).comptesPointes.find((x) => x.compte === c).preuveOuverture, /première opération : virement d'ouverture .* le 06\/07\/2026/, c);
   const releves = relevesBunq();
   assert.ok(releves.filter((r) => SOUS.includes(r.compte)).every((r) => r.premiere === '2026-07-06'), 'première opération lue = date d’ouverture');

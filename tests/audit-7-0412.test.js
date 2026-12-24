@@ -9,6 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { testVraisLmnp } from './aide-reglages-prives.js';
 const { calculerChiffres, projeter } = await import('../api/_lmnp.js');
 const { autocontroleChiffres } = await import('../api/_autocontrole.js');
 const { controleCommun, fusion, BASE } = await import('../api/_commun.js');
@@ -57,7 +58,7 @@ test('M2 : écran — écart de cohérence = bandeau orange « vérifier avant d
   assert.match(corps('vueDeclaration'), /écart avec la base commune : vérifier/);
 });
 
-test('M2 : cas réel 2025 (année close) — écarts expliqués = note grise, aucun rouge, aucun orange', () => {
+testVraisLmnp('M2 : cas réel 2025 (année close) — écarts expliqués = note grise, aucun rouge, aucun orange', () => {
   const L = (o, cat, m, f = 'LCL') => ({ Date: '2025-06-05', Bien: 'Montévrain', 'Catégorie': cat, Fournisseur: f, Objet: o, 'Montant TTC': m, 'Déductible': m, Traitement: 'Charge', Remarque: '' });
   const ch = calculerChiffres({ an: 2025, amortissements: [], reports: [],
     charges: [L('Intérêts prêt LCL', 'Intérêts d\'emprunt', 1103.56), L('Assurance prêt LCL', 'Assurance emprunteur', 359.28), L('Charges copropriété', 'Copropriété', 1088.14, 'Syndic')],
@@ -65,7 +66,7 @@ test('M2 : cas réel 2025 (année close) — écarts expliqués = note grise, au
   const d = complet(ch, 2025);
   // les trois écarts Montévrain de config/commun.json (ecartsExpliques) : ok avec leur cause
   assert.deepEqual(d.coherence.filter((x) => x.ecart).map((x) => [x.ecart, x.ok, !!x.cause]), [[-101575, true, true], [3143, true, true], [17157, true, true]]);
-  d.autocontrole = { ...d.autocontrole, ecarts_fec_info: [{ code: 'fec_ecart_outil', detail: 'Charges : FEC 2 119,31 € / outil 3 135,06 €' }], cause: 'Année close : la liasse déposée par Fideliance (FEC) fait foi.' };
+  d.autocontrole = { ...d.autocontrole, ecarts_fec_info: [{ code: 'fec_ecart_outil', detail: 'Charges : FEC 1 885,26 € / outil 3 135,06 €' }], cause: 'Année close : la liasse déposée par Fideliance (FEC) fait foi.' }; // inventé
   assert.deepEqual(ch.erreurs, []);
   assert.equal(d.autocontrole.ok, true);
   assert.equal(nonFiable(d), false);
@@ -73,7 +74,7 @@ test('M2 : cas réel 2025 (année close) — écarts expliqués = note grise, au
   assert.equal(projeter(d, { plus: zeros(ch) }).fiable, true);
   const h = alerteCommun(d.coherence, d.autocontrole);
   assert.doesNotMatch(h, /bloc alerte|⛔|c0392b/);
-  assert.match(h, /Écarts avec la liasse du cabinet expliqués : Charges : FEC 2 119,31 €/);
+  assert.match(h, /Écarts avec la liasse du cabinet expliqués : Charges : FEC 1 885,26 €/); // inventé
   assert.match(h, /Intérêts du prêt LCL \(part du studio\) : écart -1\s015,75\s€/);
 });
 

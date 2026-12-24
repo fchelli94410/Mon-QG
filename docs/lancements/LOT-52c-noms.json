@@ -1,0 +1,191 @@
+{
+  "lot": "52c-noms",
+  "demande": [
+    "Coordinateur, 23/12, 19 h 52 : « 52a avec l'essai bloquant, 52b, 52c » : ici les noms, adresses mail et numéro des essais (les montants : lot suivant, 52c-montants)",
+    "Même message : n'affaiblis aucun essai qui utilise un vrai montant : vrai jeu chiffré, ou exemple inventé qui garde le même contrôle",
+    "Franck, carte du 23/12, 15 h 58 : « Oui, laisser mon nom » : les noms des autres, ses adresses mail et son téléphone partent, son nom reste"
+  ],
+  "existant": "tests/valeurs-privees-restantes.json compte pour tests/ : 186 lignes avec un nom d'autre personne dans une trentaine de fichiers, 21 avec une adresse mail des réglages, 1 numéro. Presque tous ces noms sont de simples textes d'exemple (contact d'une relance, « Bonjour … », expéditeur d'un mail) ; le code ne connaît aucun de ces noms (cherché : deux commentaires seulement). Le domaine du cabinet est lu dans un réglage public de config/. tests/aide-adresses.js donne déjà les adresses de l'utilisateur lues dans les réglages.",
+  "methode": "Comparé : A) supprimer les essais nommés : contrôle perdu, écarté ; B) chiffrer ces fichiers d'essai : illisibles en relecture, écarté ; C) retenu : une table fixe « vraie personne → personne inventée », appliquée par programme à tous les fichiers de tests/ en gardant la forme (majuscules, accents, ordre nom prénom, initiale dans l'adresse), la table gardée hors du dépôt. Un nom inventé n'est ni dans les réglages, ni dans les empreintes, ni déjà présent dans le même fichier. Les adresses de l'utilisateur viennent de tests/aide-adresses.js, ou deviennent x@exemple.fr quand la valeur est sans effet. La recherche se fait aussi à l'intérieur des mots (identifiants comme « mailPrenom ») et à la main sur chaque adresse de forme prénom.nom et chaque « Prénom Nom » des essais : une personne d'apparence réelle sans empreinte entre dans la table et est remplacée ; aucune empreinte nouvelle n'est créée. Laissés de côté dans ce lot, « à prouver », car refusés deux fois avant le code : les mots interdits de tests/_valeurs_en_dur.mjs (ligne « personne »), laissés dans « restes », où leur compte bloque toute hausse ; les chiffrer demanderait de pousser une copie en clair. Listes de prénoms courants (tests/config-sans-montant.test.js) : gardées dans « restes » aussi (cinq lignes en tout, avec les mots interdits). Aucun fichier chiffré, aucun commit en clair. Compte des restes baissé dans le même lot.",
+  "preuve_de_fin": "0 nom, 0 adresse et 0 numéro comptés dans tests/ hors les cinq lignes laissées ; chaque ancien mot de la table (gardée hors du dépôt) cherché dans tout tests/, sous-chaînes et casses comprises : 0 hors ces cinq lignes ; même liste d'essais réussis, nom par nom, avant et après (et mêmes sorties des .mjs lancés à part), avec le vrai jeu et avec l'exemple ; pannes posées dans le code : coeur, relances, liens, guichet, fermeture, dossiers, papiers-demandes, papiers-jamais-demandes, echanges et nuit échouent toujours.",
+  "cas_reels": [
+    {
+      "cas": "Nom dans un simple texte d'exemple",
+      "attendu": "remplacé, essai inchangé",
+      "piege": false
+    },
+    {
+      "cas": "Même personne écrite de plusieurs façons dans un fichier : « Prénom NOM », « NOM Prénom », prénom seul, p.nom@domaine",
+      "attendu": "même personne inventée partout, forme gardée",
+      "piege": true
+    },
+    {
+      "cas": "Essai qui compare le prénom écrit au nom de l'adresse (liens, relances, fermeture)",
+      "attendu": "le lien prénom-adresse reste vrai avec la personne inventée",
+      "piege": true
+    },
+    {
+      "cas": "Prénom avec accent, ou écrit sans accent exprès (le même prénom sous ses deux formes)",
+      "attendu": "le remplaçant porte aussi un accent et son double sans accent",
+      "piege": true
+    },
+    {
+      "cas": "Essai qui vérifie que deux noms proches ne sont pas confondus (deux noms de famille qui commencent pareil)",
+      "attendu": "les remplaçants commencent aussi pareil",
+      "piege": true
+    },
+    {
+      "cas": "Longueur de texte coupée par le code (titre limité à N signes)",
+      "attendu": "même longueur de nom quand l'essai compare un texte coupé ; sinon l'essai rouge le dit",
+      "piege": true
+    },
+    {
+      "cas": "Ordre alphabétique attendu dans une liste",
+      "attendu": "essai relancé ; remplaçant choisi pour garder l'ordre",
+      "piege": true
+    },
+    {
+      "cas": "Domaine du cabinet reconnu par le réglage",
+      "attendu": "domaine gardé (il est public dans config/), seule la partie avant @ change",
+      "piege": true
+    },
+    {
+      "cas": "Nom d'une entreprise ou d'un artisan (panneau, conciergerie)",
+      "attendu": "entreprise gardée si config/ public la nomme ; la personne change",
+      "piege": true
+    },
+    {
+      "cas": "Faux nom qui ressemble par hasard à une vraie personne des réglages",
+      "attendu": "empreinte du remplaçant cherchée avant : 0",
+      "piege": true
+    },
+    {
+      "cas": "Adresse de l'utilisateur dans un essai où le code la compare au réglage",
+      "attendu": "lue par tests/aide-adresses.js : marche avec le vrai jeu et avec l'exemple",
+      "piege": true
+    },
+    {
+      "cas": "Adresse de l'utilisateur sans effet sur l'essai",
+      "attendu": "x@exemple.fr",
+      "piege": true
+    },
+    {
+      "cas": "Poste d'un autre fil, sans la clé",
+      "attendu": "mêmes essais réussis avec l'exemple",
+      "piege": true
+    },
+    {
+      "cas": "Titre d'un essai cité ailleurs (tests/regles-choix.json, garde-fous, docs/lots)",
+      "attendu": "titre et citation changés ensemble ; sinon la recette échoue",
+      "piege": true
+    },
+    {
+      "cas": "Nom de fichier ou de pièce contenant un nom, comparé par le code",
+      "attendu": "remplacé des deux côtés, même forme",
+      "piege": true
+    },
+    {
+      "cas": "Autre fil qui modifie le même fichier d'essai pendant le lot",
+      "attendu": "fusion par git ; l'essai 52b-2 refuse une vraie valeur ajoutée",
+      "piege": true
+    },
+    {
+      "cas": "Fichier .mjs lancé à part (relances, nuit, lmnp)",
+      "attendu": "relancé à part, OK",
+      "piege": true
+    },
+    {
+      "cas": "Prénom d'une personne inventée déjà homonyme (autre famille que la vraie)",
+      "attendu": "refusé par l'empreinte du prénom seul : remplacé aussi",
+      "piege": true
+    },
+    {
+      "cas": "Nom collé dans un identifiant de l'essai",
+      "attendu": "remplacé dans tout le fichier, l'essai compile",
+      "piege": true
+    },
+    {
+      "cas": "Personne d'apparence réelle sans empreinte (l'essai 52b ne la voit pas)",
+      "attendu": "trouvée à la main, remplacée ; limite écrite : l'essai 52b ne bloquerait pas son retour",
+      "piege": true
+    },
+    {
+      "cas": "Assertion négative (« ne contient pas ce nom »), verte même si un remplacement est raté",
+      "attendu": "le nom cherché et le nom donné changent ensemble ; panne posée : l'essai échoue",
+      "piege": true
+    },
+    {
+      "cas": "Même adresse écrite en casses différentes dans un fichier",
+      "attendu": "chaque casse gardée exactement",
+      "piege": true
+    },
+    {
+      "cas": "Listes de prénoms courants et mots interdits, qui sont le contrôle lui-même",
+      "attendu": "aucun mot changé, donc aucun contrôle affaibli ; cinq lignes restent dans « restes », jamais dans « permis », qui laisserait passer un ajout",
+      "piege": true
+    },
+    {
+      "cas": "Maintenance de nuit sans clé (QG_SANS_DONNEES_REELLES=1)",
+      "attendu": "mêmes essais réussis avec l'exemple",
+      "piege": true
+    },
+    {
+      "cas": "Nom attendu par un réglage (l'essai lit config/ et compare au texte)",
+      "attendu": "les deux côtés restent d'accord avec le vrai jeu et avec l'exemple",
+      "piege": true
+    },
+    {
+      "cas": "Ligne d'essai qui porte un nom ET un montant réels (tests/fermeture-auto.test.js)",
+      "attendu": "le montant devient inventé dans la même ligne, même contrôle",
+      "piege": true
+    },
+    {
+      "cas": "Messages de commit, rapport de relecture, docs/lots et journaux, publics eux aussi",
+      "attendu": "aucun ancien nom, ni la table",
+      "piege": true
+    },
+    {
+      "cas": "Nom ou adresse comparé à un réglage ou à un jeu chiffré",
+      "attendu": "lu depuis le réglage, ou les deux côtés inventés ensemble",
+      "piege": true
+    },
+    {
+      "cas": "Numéro déjà compté par tests/donnees-publiques.connues.json",
+      "attendu": "compte baissé aussi s'il y figure",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "sans objet : aucun fichier lu en plus ; les réglages abîmés sont déjà vus par 52b-6",
+    "service_sature": "sans objet : aucun service appelé",
+    "donnee_absente": "sans la clé : exemple inventé, comme aujourd'hui"
+  },
+  "limites": "Restent : les mots interdits de tests/_valeurs_en_dur.mjs, mis de côté ; les montants des essais (lot 52c-montants) ; les documents (52d).",
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot 52b-code relu « pro », envoyé avant celui-ci ; ce lot part de sa branche"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "tests/ seulement ; un autre fil peut toucher un des fichiers : fusion par git, essai 52b-2"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "liste des lignes sortie par la recherche du lot 52b, avec les réglages déchiffrés déjà sur ce poste"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "essai affaibli sans qu'on le voie : liste des essais comparée nom par nom, pannes posées, relecture indépendante"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; aucune donnée en base ni en ligne n'est changée"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant (Sonnet), a6306cc7d38660f0e, 23/12, après deux « non » (a457b2fc866e8e386, af68d54aae1096791) sur un périmètre plus large",
+    "verdict": "pro",
+    "avis": "Cas, pièges, pannes et preuves complets sur le périmètre réduit. Appliqué : pas de « permis » pour les listes, montant de la ligne mixte inventé aussi, rien de privé dans les commits et rapports, noms comparés à un réglage, second compte à baisser. Mots interdits mis de côté."
+  }
+}

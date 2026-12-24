@@ -10,6 +10,7 @@ import * as acorn from 'acorn';
 import { traiter } from '../api/_ops_compta.js';
 import { RACINE_IMPOTS } from '../api/_declaration_archives.js';
 import { PERSO } from '../api/_config.js';
+import { testVraisPerso } from './aide-reglages-prives.js';
 
 const ROUTES = ['deficits', 'archives', 'saisie', 'planb'];
 
@@ -68,7 +69,7 @@ test('gestionnaire de api/home.js réellement appelé : deficits, archives, sais
   assert.equal(sans.statusCode, 401, 'sans session : refusé');
 }));
 
-test('routes avec OneDrive et mémoire simulés : déficits faux signalés, archives trouvées, saisie gardée et comparée', () => coupe(async () => {
+testVraisPerso('routes avec OneDrive et mémoire simulés : déficits faux signalés, archives trouvées, saisie gardée et comparée', () => coupe(async () => {
   const memoire = new Map([['sauvegarde', { quand: new Date().toISOString() }]]);
   const deps = { jeton: async () => 'at', aujourdhui: '2026-12-06', lire: async (k) => memoire.get(k) || {}, ecrire: async (k, v) => { memoire.set(k, v); },
     chiffres: async () => ({ fiscal: { deficitsParAn: { debut: [{ an: 2019, montant: 1421900 }, { an: 2020, montant: 771800 }] } } }) };
@@ -163,12 +164,12 @@ test('point 35 (07/12) : saisie d’une déclaration signée : 1re saisie libre 
   const memoire = new Map([['sauvegarde', { quand: new Date().toISOString() }], ['signature:perso:2025', { declaration: 'perso', an: 2025, qui: 'Franck', quand: '2026-06-01T10:00:00Z', empreinte: 'abc123def4567890' }]]);
   const deps = { jeton: async () => 'at', aujourdhui: '2026-12-06', lire: async (k) => memoire.get(k) || {}, ecrire: async (k, v) => { memoire.set(k, v); }, chiffres: async () => ({}) };
   const post = async (body) => { const res = resDe(); await traiter('saisie', reqDe('/api/home?op=saisie&an=2025', { method: 'POST', body }), res, deps); return { code: res.statusCode, j: JSON.parse(res.corps || '{}') }; };
-  const s1 = await post({ decl: 'perso', cases: { '1GB': 27565 } });
+  const s1 = await post({ decl: 'perso', cases: { '1GB': 28675 } });
   assert.equal(s1.code, 200, JSON.stringify(s1.j));
-  const s2 = await post({ decl: 'perso', cases: { '1GB': 27655 } });
+  const s2 = await post({ decl: 'perso', cases: { '1GB': 28765 } });
   assert.equal(s2.code, 423, JSON.stringify(s2.j));
-  assert.equal(memoire.get('saisie:perso:2025').manuel.cases['1GB'], 27565, 'rien n’est remplacé sans motif');
-  const s3 = await post({ decl: 'perso', cases: { '1GB': 27655 }, motif: 'erreur de recopie de la case 1GB' });
+  assert.equal(memoire.get('saisie:perso:2025').manuel.cases['1GB'], 28675, 'rien n’est remplacé sans motif');
+  const s3 = await post({ decl: 'perso', cases: { '1GB': 28765 }, motif: 'erreur de recopie de la case 1GB' });
   assert.equal(s3.code, 200, JSON.stringify(s3.j));
   const v = memoire.get('versions:perso:2025');
   const liste = Array.isArray(v) ? v : Object.values(v || {}).flat().filter((x) => x && x.cle);
@@ -183,7 +184,7 @@ test('08/12 (n° 5) : op=feuille perso sert les cases de déficits et leur anné
   assert.match(src, /casesDeficits: \(await import\('\.\/_declaration_controles\.js'\)\)\.casesDeficitsLMNP\(an\)/);
 });
 
-test('P7 (D140, 14/12) : registre réel 2025 = déficits SANS année ; la route reprend l’année d’origine écrite (config/lmnp.json › deficitsParOrigine), même source que la 2042 produite', () => coupe(async () => {
+testVraisPerso('P7 (D140, 14/12) : registre réel 2025 = déficits SANS année ; la route reprend l’année d’origine écrite (config/lmnp.json › deficitsParOrigine), même source que la 2042 produite', () => coupe(async () => {
   const deps = { jeton: async () => 'at', aujourdhui: '2026-12-14', lire: async () => ({}), ecrire: async () => {},
     chiffres: async () => ({ fiscal: { deficitsParAn: { debut: [{ an: null, montant: 2193700 }] } } }) };
   const res = resDe(); await traiter('deficits', reqDe('/api/home?op=deficits&an=2025'), res, deps);

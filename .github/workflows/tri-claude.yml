@@ -13,7 +13,9 @@ concurrency:
 jobs:
   lire:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
+    env:
+      QG_CAUSES: '1' # réponses de Mon QG gardées, chiffrées (.github/actions/causes)
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,3 +69,8 @@ jobs:
       - name: Effacer les mails du robot
         if: always()
         run: rm -f a-lire.txt secours.json "$RUNNER_TEMP/claude-execution-output.json"
+      - name: Garder les causes, chiffrées
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: ./.github/actions/causes

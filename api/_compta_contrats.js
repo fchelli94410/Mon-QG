@@ -4,10 +4,13 @@
 import { createRequire } from 'node:module';
 import { nomJeuDocuments } from './_compta_faits_documents.js';
 import { lectureConventionLoyer, VERSION_CONVENTION_LOYER } from '../compta/faits/convention-loyer.js';
+import { lectureAttestationLoyer, VERSION_ATTESTATION_LOYER } from '../compta/faits/attestation-loyer.js';
 import { contratDuJeu } from '../compta/preuves/contrat-loyer.js';
 
 const req = createRequire(import.meta.url);
-const LECTEURS = { 'convention-loyer': { version: VERSION_CONVENTION_LOYER, lecture: lectureConventionLoyer } };
+// lot A26h : attestation annuelle de loyer (nature « attestation », dates des débits attestés)
+const LECTEURS = { 'convention-loyer': { version: VERSION_CONVENTION_LOYER, lecture: lectureConventionLoyer },
+  'attestation-loyer': { version: VERSION_ATTESTATION_LOYER, lecture: lectureAttestationLoyer } };
 
 /**
  * @param {number} an @param {any} faits base des faits (api/_faits.js) ou null

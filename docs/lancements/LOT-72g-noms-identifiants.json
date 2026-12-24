@@ -1,0 +1,204 @@
+{
+  "lot": "72g-noms-identifiants",
+  "demande": [
+    "Oui écrit sur la carte du 23/12 : ranger les montants et noms dans la base, puis les retirer du code. Cette partie : les noms des autres personnes et les identifiants de connexion aux sites (banques comprises) écrits dans config/ ; l'appli et les robots font exactement pareil"
+  ],
+  "existant": "Méthode en ligne et contrôlée pour perso, sociétés et LMNP, réutilisée avec une seule correction (acces() compare un numéro écrit en nombre) : config/prives.json, api/_prive.js (poser, garder, siLu), scripts/reglages-prives.mjs, jeu chiffré de la recette, jeu inventé de tests/donnees-inventees/reglages/. Inventaire du 23/12 à 15 h 50 sur tout config/ : sites-depart.json (46 sites : identifiants, adresse qui reçoit, raisons qui citent une adresse), liasses-deposees.json (nom de la comptable dans un nom de document), lmnp.json (une règle de mails et son type portent le nom et le prénom d'une personne ; une deuxième, celle du syndic du Havre, contient le début de l'adresse mail d'une personne ; le document « mandat » d'Arles dit « où le trouver » par un prénom), gestion.json (une interlocutrice), chelsy.json (numéro de compte bancaire, le même qu'un identifiant de site, dans un motif de relevé et une note). La liste de départ des sites n'est chargée que si la liste en base est vide, et par l'action « completer ».",
+  "methode": "Comparé : A) mettre la liste entière des 46 sites en base : les essais de l'écran des sites ne tourneraient plus sans la clé, écarté ; B) effacer les identifiants : l'appli d'un compte vide et « completer » perdraient des cases, écarté ; C) retenu, 0 € : seulement les champs privés en base, choisis par leur site (« sites.n=1.fiche.identifiant », mail.valeur, mail.source.a, mail_vide quand elle cite une adresse de personne ou de l'utilisateur, fiche.mode quand il cite une adresse, description quand elle porte une référence client) ; la note d'en-tête est réécrite sans adresse ; liasses-deposees.json › lmnp.2025.fichier en base, lu seulement par l'appli (le robot n'y lit que les prêts), par une seule lecture posée et gardée dans api/_brut.js, prise par ses deux lecteurs ; deux règles de mails de lmnp.json reçoivent un identifiant public : pour la première, « de » et « type » vont en base, pour la deuxième, « de » seulement ; le prénom du document « mandat » est remplacé par « la conciergerie » ; vont aussi en base l'identifiant du syndic et son aide (robots.ecran.id=etcgestion.lignes.0.defaut et .aide) (nouvelle copie complète de lmnp) ; les deux motifs de relevé de chelsy.json (numéros de compte) vont en base (nouvelle copie complète), sa note est réécrite ; la phrase de gestion.json est réécrite sans le nom. Copie en base d'abord (ajout seulement), jeu chiffré, retrait, exemple inventé.",
+  "preuve_de_fin": "Essai : réglages vidés plus vrai jeu = fichiers d'avant à l'identique (sites-depart, liasses-deposees, chelsy, lmnp hors les deux identifiants ajoutés et « ou » du mandat) ; essai sur la forme : dans sites-depart.json, « identifiant » vaut null, texte vide ou « github », aucune adresse aux domaines de l'utilisateur n'y reste, et « mail_vide » ne contient plus aucune adresse, sauf les adresses d'envoi des services citées par une liste fermée dans l'essai ; aucun nom retiré ne se lit dans un autre fichier de config/ (comparé quand le vrai jeu est là) ; aucun identifiant du jeu privé de sites-depart ne se lit dans un autre fichier de config/, hors les adresses mail du lot suivant (comparé quand le vrai jeu est là) ; suite complète avec le vrai jeu et avec l'exemple, écrans ; en ligne : journal avec dix fichiers lus, aucun « réglage privé non lu », le Classement lit la liasse déposée comme avant.",
+  "cas_reels": [
+    {
+      "cas": "Liste des sites en base vide (nouvelle installation) : liste de départ chargée",
+      "attendu": "mêmes 46 fiches, mêmes identifiants, mêmes cases sûres qu'avant",
+      "piege": false
+    },
+    {
+      "cas": "Action « completer » sur la liste déjà en base",
+      "attendu": "mêmes champs complétés, jamais une valeur écrasée",
+      "piege": false
+    },
+    {
+      "cas": "api/_sites_depart.js appelé hors de l'appli, sans jeu",
+      "attendu": "arrêt avec le message fixe, jamais une fiche sans identifiant qui passe pour vide",
+      "piege": true
+    },
+    {
+      "cas": "72c-6 compare aujourd'hui la liste de départ avec et sans jeu",
+      "attendu": "l'essai change : sans jeu, arrêt attendu pour cette liste seule ; tout le reste toujours identique",
+      "piege": true
+    },
+    {
+      "cas": "Robot du PC (pc/coffre.mjs) : l'import est relancé chaque nuit (--encore) et prend l'identifiant dans config/sites-depart.json quand le tableau de l'utilisateur n'a pas la colonne",
+      "attendu": "sans identifiant dans le fichier : celui déjà rangé dans la même case du coffre de Windows est repris, le mot de passe changé est donc encore mis à jour ; case absente = « non rangé », comme aujourd'hui ; jamais un identifiant vide rangé",
+      "piege": true
+    },
+    {
+      "cas": "identifiantsConnus rend une liste vide en silence",
+      "attendu": "une ligne au journal dit combien d'identifiants viennent du fichier et combien sont privés, sans valeur",
+      "piege": true
+    },
+    {
+      "cas": "acces() : « sites.n=1 » alors que n est un nombre dans le fichier",
+      "attendu": "trouvé ; un numéro en double ou absent reste refusé ; les chemins déjà en ligne donnent la même entrée",
+      "piege": true
+    },
+    {
+      "cas": "Le fichier de config partagé en mémoire (req) est gardé sur place",
+      "attendu": "copie avant de garder : aucun autre lecteur ne reçoit l'objet gardé",
+      "piege": true
+    },
+    {
+      "cas": "api/_lmnp_mails.js recopie chaque règle au chargement ({ ...r }) : la copie lit les champs gardés",
+      "attendu": "REGLES passe par siLu : le module se charge sans jeu, arrêt à l'usage ; « de » privé en entier (jamais { re: null })",
+      "piege": true
+    },
+    {
+      "cas": "Un mail de la personne nommée dans la règle",
+      "attendu": "même bien, même type, même nom de pièce qu'avant",
+      "piege": false
+    },
+    {
+      "cas": "Relevés du compte bancaire de Chelsy cherchés par leur motif",
+      "attendu": "mêmes relevés trouvés ; sans jeu, arrêt, jamais « aucun relevé »",
+      "piege": true
+    },
+    {
+      "cas": "scripts/tableau-sites-excel.py appelle preuves-sites.mjs sur un poste sans la base",
+      "attendu": "arrêt avec le message (lancer node scripts/reglages-prives.mjs avec les clés) et aucun Excel écrit à moitié",
+      "piege": true
+    },
+    {
+      "cas": "Écran des robots LMNP : la case du syndic est préremplie avec l'identifiant",
+      "attendu": "l'écran reçoit la même valeur et la même aide ; api/_lmnp.js, qui parcourt robots.ecran au chargement, ne lit que id et nom",
+      "piege": true
+    },
+    {
+      "cas": "Excel fait avec --premier : la description est lue dans le fichier brut",
+      "attendu": "elle vient de preuves-sites.mjs comme les autres cases : jamais une case vide en silence",
+      "piege": true
+    },
+    {
+      "cas": "« github » comme identifiant d'un site",
+      "attendu": "gardé en clair : un mode de connexion, pas un identifiant",
+      "piege": true
+    },
+    {
+      "cas": "scripts/preuves-sites.mjs lit le fichier directement",
+      "attendu": "passe par la même lecture que l'appli",
+      "piege": true
+    },
+    {
+      "cas": "Site sans identifiant connu (texte vide) ou « github »",
+      "attendu": "texte vide gardé tel quel : pas un repère ; seuls les champs listés sont des repères",
+      "piege": true
+    },
+    {
+      "cas": "Un site ajouté, retiré ou déplacé dans la liste",
+      "attendu": "le chemin suit le numéro du site, pas son rang ; numéro introuvable = construction refusée",
+      "piege": true
+    },
+    {
+      "cas": "Preuve « mail reçu » : la valeur doit être l'adresse destinataire du mail",
+      "attendu": "valeur et destinataire posés ensemble : même contrôle, même résultat ; l'exemple garde les deux égales",
+      "piege": true
+    },
+    {
+      "cas": "Phrase « methode » d'une preuve de mail",
+      "attendu": "gardée : elle cite l'expéditeur du service, pas une personne",
+      "piege": true
+    },
+    {
+      "cas": "Robot « Classement » (GitHub, sans jeu) lit liasses-deposees.json pour les prêts",
+      "attendu": "rien ne change : il ne lit pas le champ vidé",
+      "piege": true
+    },
+    {
+      "cas": "L'appli cherche la liasse déposée dans OneDrive par son nom",
+      "attendu": "même document, même empreinte, « déjà rangée, rien relu »",
+      "piege": true
+    },
+    {
+      "cas": "reglagesAvis coupe le chemin du document en dossier et nom",
+      "attendu": "mêmes dossier et motif ; sans jeu, arrêt, jamais un motif vide",
+      "piege": true
+    },
+    {
+      "cas": "Règle de mails de lmnp.json : le texte est compilé en expression au chargement",
+      "attendu": "posé avant la compilation ; sans jeu le module se charge et l'arrêt vient à l'usage",
+      "piege": true
+    },
+    {
+      "cas": "lmnp.json gagne cinq chemins : nouvelle copie complète et nouvelle empreinte",
+      "attendu": "anciennes valeurs égales une à une à la copie en ligne ; l'ancienne ligne en base reste (retour arrière)",
+      "piege": true
+    },
+    {
+      "cas": "Document « mandat » d'Arles, à fournir par l'utilisateur",
+      "attendu": "l'écran dit encore où trouver la pièce (« la conciergerie ») ; l'agenda et l'audit de la collecte, qui lisent ce texte, rendent la même chose qu'avant, sauf ce texte",
+      "piege": true
+    },
+    {
+      "cas": "Mail du syndic du Havre (domaine du syndic, adresse personnelle ou enseigne)",
+      "attendu": "les trois formes reconnues comme avant, même bien, même type",
+      "piege": false
+    },
+    {
+      "cas": "Phrase de gestion.json sans le nom de l'interlocutrice",
+      "attendu": "la phrase dit encore à quelle société demander",
+      "piege": true
+    },
+    {
+      "cas": "Exemple inventé qui trahirait un vrai identifiant ou une vraie adresse",
+      "attendu": "essai 72c-7 étendu aux dix fichiers ; adresses en example.com, numéros inventés",
+      "piege": true
+    },
+    {
+      "cas": "Essais qui attendent les vraies valeurs (tableau-sites, excel, relecture3, cle-pc, controle-du-controle, fausses-donnees, fiche-passage, compta-lot28 à lot30, A4c, A5c, chelsy-c1, gestion.mjs, reglages-prives liste des fichiers, reference-avant-config, donnees-publiques.connues)",
+      "attendu": "adaptés sans être adoucis : lus par le jeu, vraies valeurs seulement avec la clé",
+      "piege": true
+    },
+    {
+      "cas": "Un autre fil change un de ces fichiers pendant le lot",
+      "attendu": "copie comparée à config/ après la dernière fusion",
+      "piege": true
+    },
+    {
+      "cas": "Retour arrière du lot (git revert)",
+      "attendu": "git revert remet les valeurs dans config/, qui gagne sur le jeu",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "réponse coupée ou autre empreinte : 3 essais, puis construction arrêtée, ancienne version gardée",
+    "service_sature": "3 essais de 10 secondes par fichier (dix fichiers), puis construction arrêtée, ancienne version gardée",
+    "donnee_absente": "ligne absente : construction arrêtée ; hors de l'appli, repère vide lu : arrêt avec un message sans valeur"
+  },
+  "limites": "L'historique public garde les anciennes valeurs (dit sur la carte). Réponse de l'utilisateur sur la carte (23/12, 15 h 58) : « Oui, laisser mon nom » ; son prénom et son nom restent donc dans config/, seuls. Lot suivant : ses adresses mail et son téléphone (profil, boites, demandes, perso.json › releves.paypal.titulaire, organisation.json, gestion.json › adresse SharePoint), le nom d'un artisan dans classement.json (règle du diagnostic : libellé et source ensemble, avec les exemples de tests/regles-classement.json), puis l'essai final. Hors config/ : adresses et identifiants écrits dans scripts/tableau-sites-excel.py, pc/ranger-banques.mjs, docs/DECISIONS.md, api/_tri.js, _liens.js, _compta_imap.js et des essais : hors du « fini quand » de l'étape 72 (config/), signalés au fil sécurité. Restent dans config/, à traiter ou à trancher dans les lots suivants : numéros de prêt, de contrat et d'annonce (lmnp), un numéro de compte de fci.json. Sur un PC au coffre vide, avec un tableau sans colonne identifiant, les sites passent « non rangés » alors que le fichier les donnait : écrit au journal. Le repli du coffre de Windows ne peut pas être lancé ici : contrôlé par le texte du script, à voir sur le PC. Restent aussi des enseignes de magasins dans les règles de classement et la liste « personnel » de pointage.json (certaines ressemblent à un prénom ou à un nom) : ce sont des libellés de relevés. L'étape 72 n'est pas cochée par ce lot.",
+  "avis_avant_code": {
+    "relecteur": "agent indépendant (Sonnet), 4e avis, 23/12",
+    "verdict": "pro",
+    "avis": "Trois « non » avant, chacun sur des points différents, tous ajoutés au plan. 4e avis : pro, aucun point bloquant. Remarques prises : adresses de mail_vide et noms retirés cherchés dans la preuve de fin, « sauf ce texte » pour le mandat. Repli du coffre de Windows à voir sur le PC avant de cocher."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "72e en ligne et contrôlée le 23/12 à 15 h 45 (cinq fichiers lus, aucune erreur) ; 72f relue « pro », envoyée en recette à 15 h 49, à voir en ligne avant d'envoyer ce lot"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "aucune des 20 branches les plus récentes ne change ces fichiers face à recette (23/12, 15 h 55) ; à revoir après la dernière fusion"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "ajout en base permis par le oui de la carte ; clé de test donnée à la recette ; chiffrement déjà utilisé quatre fois"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "identifiant perdu ou liasse non retrouvée : égalité de texte vérifiée, construction refusée si le jeu manque ; robots : essai 72c-6 sans jeu ; deux passages complets de la suite"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : config/ rempli gagne, les lignes en base restent"
+    }
+  }
+}

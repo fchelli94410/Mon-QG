@@ -1,4 +1,4 @@
-// Point 9 (07/12/2026, décision de Franck) : cf@fci-consulting.fr lue en IMAP, LECTURE SEULE, sans bibliothèque ajoutée.
+// Point 9 (07/12/2026, décision de Franck) : boîte de la société lue en IMAP, LECTURE SEULE, sans bibliothèque ajoutée.
 // Faux serveur IMAP local : on vérifie que seules LOGIN, EXAMINE, UID SEARCH, UID FETCH (BODY.PEEK) et LOGOUT sont envoyées,
 // que le mot de passe n'apparaît dans aucune réponse ni erreur, que les pièces jointes PDF sont rangées dans le dossier FCI,
 // et que le passage n'est noté que si tout est traité.
@@ -9,6 +9,7 @@ import { ouvrir, guillemets, dateImap, lireMessage, motsEncodes } from '../api/_
 import { lireBoiteImap, boitesImap, imapNuit } from '../api/_compta_imap.js';
 import { BOITES, verifierBoites } from '../api/_config.js';
 import { etatsBoites } from '../api/_boites.js';
+import { SOCIETE, motif } from './aide-adresses.js';
 
 const PDF = Buffer.from('%PDF-1.4\n' + 'x'.repeat(800) + '\n%%EOF');
 const mail = (sujet, pieces) => {
@@ -97,7 +98,7 @@ test('lecture : seules des commandes de lecture, mot de passe jamais renvoyé, P
     assert.deepEqual(notes.map((n) => n[0]), ['fci']);
     assert.deepEqual(mem.m.get('imap:fci'), { uidvalidity: '7', dernierUid: 4, maj: '2026-12-08T03:00:00.000Z' });
     assert.ok(!JSON.stringify(r).includes('secret'));
-    for (const c of recues) assert.match(c, /^(LOGIN "cf@fci-consulting\.fr" «MDP»|EXAMINE "INBOX"|UID SEARCH SINCE 01-Jan-2026|UID FETCH \d+ \((RFC822\.SIZE|BODY\.PEEK\[\])\)|LOGOUT)$/);
+    for (const c of recues) assert.match(c, motif`^(LOGIN "${SOCIETE}" «MDP»|EXAMINE "INBOX"|UID SEARCH SINCE 01-Jan-2026|UID FETCH \d+ \((RFC822\.SIZE|BODY\.PEEK\[\])\)|LOGOUT)$`);
     assert.ok(!recues.some((c) => /^(SELECT|STORE|EXPUNGE|COPY|MOVE|APPEND|DELETE)/.test(c)));
     // nuit suivante : rien de neuf (le serveur rend le dernier uid pour « 5:* ») : aucun dépôt, passage noté
     depots.length = 0;

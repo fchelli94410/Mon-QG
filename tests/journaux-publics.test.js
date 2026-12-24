@@ -21,6 +21,20 @@ test('D104 : robots/ecran.mjs n’écrit sur la console que le nombre de défaut
   for (const mot of ['TEXTE ${nom}', 'CHIFFRES ${an}', 'DÉFAUT ·']) assert.ok(s.includes('journal(`' + mot), mot + ' va seulement dans captures/journal.txt');
 });
 
+test('C196 : robots/ecrans.mjs ne dit que deux phrases fixes et des nombres ; le reste dans captures/, et ecran.yml ne recopie qu’elles', () => {
+  const s = sansCommentaires(lire('robots/ecrans.mjs')) + sansCommentaires(lire('robots/ecrans-gardes.mjs'));
+  assert.deepEqual(s.match(/(console\.\w+|process\.std(out|err)\.write)\([^\n]*/g), [
+    "console.log(`Robot d'écran : ${r.ouverts} écrans ouverts sur ${r.total}, ${r.casses.length} cassés ; détail dans l'artefact chiffré « captures-ecran ».`);",
+    'console.log("Robot d\'écran : l\'écran cassé exprès n\'a pas été vu.");']);
+  const y = lire('.github/workflows/ecran.yml'), motif = new RegExp(y.match(/grep -E "(.*)" captures\/passage\.txt/)[1].replace(/\\\\/g, '\\'));
+  for (const l of ["Robot d'écran : 9 écrans ouverts sur 9, 0 cassés ; détail dans l'artefact chiffré « captures-ecran ».", "Robot d'écran : l'écran cassé exprès n'a pas été vu."]) assert.match(l, motif);
+  for (const l of ["Robot d'écran : 9 écrans ouverts sur 9, 0 cassés ; détail dans l'artefact chiffré « captures-ecran ». x", 'TypeError: secret', "x Robot d'écran : l'écran cassé exprès n'a pas été vu."]) assert.doesNotMatch(l, motif);
+  // une saisie n'est jamais recopiée : ni dans le nom du passage, ni dans une commande
+  assert.match(y, /^run-name: "Robot d'écran \(lecture seule\)\$\{\{ inputs\.pages && ' · pages' \|\| '' \}\}"$/m);
+  assert.deepEqual([...y.matchAll(/\$\{\{ inputs\.\w+ \}\}/g)].length, 2, 'seulement dans env');
+  assert.ok(y.includes("nom: Robot d'écran (lecture seule)".replace('nom', 'name')) && lire('.github/workflows/surveillance.yml').includes("'Robot d''écran (lecture seule)'"), 'son échec est écouté');
+});
+
 test('D104 : robots/commun.mjs et ohm.mjs : log() écrit seulement dans traces/journal.txt ; console limitée à des messages fixes', () => {
   const c = sansCommentaires(lire('robots/commun.mjs'));
   assert.match(c, /export const log = \(\.\.\.a\) => \{ fs\.appendFileSync\(`\$\{TRACES\}\/journal\.txt`/);
@@ -55,6 +69,11 @@ test('D104 : aucun workflow n’envoie un artefact sans le chiffrer avant (dép�
     const envois = [...y.matchAll(/uses: actions\/upload-artifact/g)].map((m) => m.index);
     for (const i of envois) assert.ok(y.slice(0, i).includes('scripts/verrouiller.sh'), f + ' : artefact envoyé sans scripts/verrouiller.sh avant');
   }
+  // 23/12 (causes-chiffrees-1) : les actions du dépôt aussi
+  for (const f of readdirSync(join(RACINE, '.github/actions'))) {
+    const y = lire(`.github/actions/${f}/action.yml`);
+    for (const m of y.matchAll(/uses: actions\/upload-artifact/g)) assert.ok(/\n +bash scripts\/verrouiller\.sh /.test(y.slice(0, m.index)), f + ' : artefact envoyé sans scripts/verrouiller.sh avant');
+  }
 });
 
 test('D104 : la sortie entière des robots LMNP va dans le dossier chiffré (une erreur imprévue ne sort pas non plus)', () => {
@@ -62,7 +81,7 @@ test('D104 : la sortie entière des robots LMNP va dans le dossier chiffré (une
     const y = lire('.github/workflows/' + f);
     assert.ok(y.includes(cmd), f + ' : ' + cmd);
     // D424 : un 2e lancement (janvier : année d'avant) est permis s'il écrit aussi tout dans le dossier chiffré
-    const lancements = y.split('\n').filter((l) => /\bnode (ecran|ohm|sites|pointage-run)\.mjs/.test(l));
+    const lancements = y.split('\n').filter((l) => /\bnode (ecrans?|ohm|sites|pointage-run)\.mjs/.test(l));
     assert.ok(lancements.length >= 1 && lancements.every((l) => /\.mjs > (captures|traces)\/[\w.-]+\.txt 2>&1(?: \|\| s=\$\?)?\s*$/.test(l)), f + ' : aucun autre lancement en clair');
   }
 });

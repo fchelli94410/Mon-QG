@@ -1,0 +1,114 @@
+{
+ "lot": "49-3",
+ "demande": [
+  "Une seule source pour les papiers sur les deux onglets de /compta (Accueil et Bilan comptable), sans changer l'aspect validé par Franck (coordinateur, 23/12)",
+  "Trancher pourquoi le bilan ne dit rien des papiers introuvables (coordinateur, 23/12)"
+ ],
+ "existant": "Location meublée. Accueil : état des papiers lu par /api/compta-etat?s=lmnp (outil etat_lmnp, resumeEtatLMNP), copie gardée « ecran:compta:lmnp:<année> », puis lecture directe. Bilan comptable : /api/compta-etat?vue=comptable (api/_compta_bilan.js › etatBilan), qui relit le même état et en tire l'étape 1 « Papiers complets » (chiffresPapiers), avec sa PROPRE copie gardée « ecran:compta-bilan:lmnp:<année> ». Mêmes règles de calcul (test M1), mais deux copies de dates différentes : vu en ligne le 23/12, 35 dépenses sans papier au bilan contre 2 à l'accueil, puis égalité une fois la lecture directe arrivée. Introuvables : total.introuvable (décisions déjà prises, plus redemandées), montrés à l'Accueil (D106), ni comptés ni dits au bilan. Cherché dans public/compta*.js, api/_compta_*.js, api/_lmnp.js, tests/compta-bilan-comptable.test.js.",
+ "methode": "1) api/_compta_bilan.js : l'étape 1 devient une fonction exportée etapePapiers(papiers, erreur), reprise telle quelle par etapesBilan (aucun second calcul). 2) api/_compta_etat.js : pour lmnp, la réponse de l'état porte etape_papiers = etapePapiers(d), calculée avant la copie gardée : l'état et son étape ont toujours la même date. 3) public/compta-comptable.js : l'étape « papiers » du parcours affiché est remplacée par d.etape_papiers de l'état de la page, celui de l'Accueil, par une fonction unique appelée par les deux chemins de dessin (page entière et zone seule) ; l'état courant est rangé par clé à chaque dessin de la vue, jamais figé dans la fermeture du premier appel, et vidé à la reconnexion ; seulement si d.annee = b.an et si l'année n'est pas définitive ; quand la lecture directe de l'état arrive, la page se redessine déjà. Champ absent (ancienne copie) : étape du serveur, comme aujourd'hui. 4) Introuvables : la phrase de l'étape finit par « N introuvable(s), déjà tranché(s) » quand total.introuvable > 0 (année close : « plus demandé(s) », car le total y contient aussi les papiers à clore) ; rien d'ajouté si la lecture est incomplète ; l'état de l'étape ne change pas, rien n'est redemandé (décision du 17/11 et du 04/12). Aucun style, aucune étape ni bouton changés ; autres entités non touchées. 5) L'annonce d'une copie périmée n'est PAS dans ce lot : elle se heurte à D102, choix demandé à Franck par le coordinateur. Tests écrits avant le code.",
+ "preuve_de_fin": "tests rouges avant le code, verts après : unité (étape, introuvables, choix de la source) et écran (copie du bilan périmée, Accueil à jour : mêmes dépenses, doublons et introuvables sur les deux onglets ; les relevés manquants restent comptés à part à l'Accueil) ; npm test 0 échec ; puis en ligne, les deux onglets donnent les mêmes nombres dès l'ouverture du bilan",
+ "cas_reels": [
+  {
+   "cas": "Bilan ouvert : copie du bilan périmée (35 dépenses), état de l'Accueil déjà lu en direct (2 dépenses)",
+   "attendu": "le bilan montre 2 tout de suite, jamais 35",
+   "piege": true
+  },
+  {
+   "cas": "Tout est à jour des deux côtés",
+   "attendu": "mêmes nombres, écran identique à aujourd'hui",
+   "piege": false
+  },
+  {
+   "cas": "Bilan ouvert pendant que l'état de l'Accueil est encore une copie, puis la lecture directe de l'état arrive",
+   "attendu": "d'abord les nombres de l'Accueil, puis les neufs sur les deux onglets, sans rien toucher",
+   "piege": true
+  },
+  {
+   "cas": "La lecture directe du bilan arrive avant celle de l'état",
+   "attendu": "l'étape papiers garde les nombres de l'Accueil ; les autres étapes prennent les données neuves",
+   "piege": true
+  },
+  {
+   "cas": "Copie gardée d'avant ce lot, sans etape_papiers",
+   "attendu": "étape du serveur, comme aujourd'hui, jamais une étape vide",
+   "piege": true
+  },
+  {
+   "cas": "Papiers introuvables déjà tranchés et rien d'autre à faire",
+   "attendu": "étape « fait », phrase qui dit aussi « 2 introuvables, déjà tranchés »",
+   "piege": false
+  },
+  {
+   "cas": "Aucun introuvable, ou nombre absent de la réponse",
+   "attendu": "rien d'ajouté, jamais « 0 introuvable »",
+   "piege": true
+  },
+  {
+   "cas": "Un seul introuvable",
+   "attendu": "« 1 introuvable, déjà tranché » au singulier",
+   "piege": false
+  },
+  {
+   "cas": "Année close mais pas définitive",
+   "attendu": "même source ; phrase actuelle de l'année close gardée, introuvables dits « plus demandés » comme à l'Accueil",
+   "piege": true
+  },
+  {
+   "cas": "Année définitive (liasse corrigée déposée)",
+   "attendu": "étapes du cabinet inchangées : etape_papiers ignorée",
+   "piege": true
+  },
+  {
+   "cas": "Lecture de l'état incomplète (source non lue)",
+   "attendu": "« à vérifier : lecture incomplète » sur le bilan, jamais un ancien nombre",
+   "piege": true
+  },
+  {
+   "cas": "Autre année choisie dans l'adresse",
+   "attendu": "l'étape d'une année ne sert jamais au bilan d'une autre",
+   "piege": true
+  },
+  {
+   "cas": "Société, Chelsy ou perso",
+   "attendu": "écran inchangé, aucun champ ajouté à la réponse",
+   "piege": false
+  },
+  {
+   "cas": "Relecture de l'état en échec derrière une copie",
+   "attendu": "nombres de la copie, avec la phrase actuelle « mise à jour impossible » et sa date",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "état illisible : la page garde sa copie datée ou dit l'erreur (lot 49-2) ; etape_papiers absente ou mal formée : étape du serveur gardée",
+  "service_sature": "aucune lecture de plus ; serveur lent : les deux onglets montrent la même copie, limite de 20 s du lot 49-2 inchangée",
+  "donnee_absente": "nombre absent = « à vérifier », règle actuelle de chiffresPapiers ; introuvable absent = rien d'écrit"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a1fdcebf64529bbf5 (Claude Sonnet, lecture seule), différent de l'auteur",
+  "verdict": "pro",
+  "avis": "Aucun GRAVE. Repris avant le code : état courant rangé par clé et une seule fonction de remplacement pour les deux chemins de dessin ; « plus demandé(s) » en année close, car le total y contient aussi les papiers à clore ; année comparée sur la réponse de l'état et non sur celle de la photo ; rien d'ajouté à une lecture incomplète ; preuve limitée aux nombres que les deux onglets montrent."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lots 49-1 et 49-2 en ligne le 23/12 (main cdd06aa9) ; ce lot part de cette version"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "aucune branche récente ne modifie compta-comptable.js, _compta_bilan.js ni _compta_etat.js (branches distantes regardées le 23/12) ; l'étape 48 passe après"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucun accès nouveau ; données inventées dans les tests ; Chromium présent en local et en recette"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "champ ajouté à une réponse existante, fonction déjà testée ; le pire est l'étape actuelle du serveur ; aucun montant ni règle comptable touchés"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; le champ en plus dans la copie gardée est ignoré par l'ancien code"
+  }
+ }
+}

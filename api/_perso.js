@@ -15,7 +15,7 @@ import { reglesAVerifier, suiviLoiFinances } from './_veille.js';
 // 04/12 (audit M10) : années tirées de la configuration (la plus récente « anneeAAAA » = année estimée), plus écrites en dur
 export const ANNEE_ESTIMEE = Math.max(...Object.keys(CONFIG_PERSO).filter((k) => /^annee\d{4}$/.test(k)).map((k) => Number(k.slice(5))));
 export const ANNEE_CLOSE = ANNEE_ESTIMEE - 1;
-const P26 = CONFIG_PERSO[`annee${ANNEE_ESTIMEE}`]; // 07/12 (T13) : bloc de l'année estimée, plus « annee2026 » écrit en dur
+const p26 = () => CONFIG_PERSO[`annee${ANNEE_ESTIMEE}`]; // lot 72c : lu à la demande (jeu privé absent hors de l'appli en ligne) ; 07/12 (T13) : bloc de l'année estimée, plus « annee2026 » écrit en dur
 
 // Barème des revenus 2025 (loi de finances 2026, service-public.fr) ; sert aussi d'estimation pour 2026 tant que le barème 2026 n'est pas voté.
 export const BAREME = FISCALITE.baremeIR; // config/fiscalite.json
@@ -36,18 +36,18 @@ export function avecReduction(impotNet, reduction) {
 }
 
 // ---------- 2025 : déclaration déposée le 03/06/2026, avis du 08/07/2026 ----------
-export const DONNEES_CLOSE = CONFIG_PERSO[`annee${ANNEE_CLOSE}`]; // config/perso.json (déclaration et avis lus dans les documents)
+export const donneesClose = () => CONFIG_PERSO[`annee${ANNEE_CLOSE}`]; // config/perso.json (déclaration et avis lus dans les documents)
 
 // ---------- 2026 : revenus connus au 20/11/2026 ----------
-// Loyers nets de la location nue (config/perso.json › foncier ; ex. Montévrain F2 + parking) d'une année : ceux de 2025 (15 €, déclaration), corrigés de l'écart des frais du prêt LCL.
+// Loyers nets de la location nue (config/perso.json › foncier ; ex. Montévrain F2 + parking) d'une année : ceux de 2025 (déclaration), corrigés de l'écart des frais du prêt LCL.
 // Les frais du prêt viennent de la base commune (api/_commun.js) : un chiffre corrigé là change aussi ce calcul.
-// 2025 : seule la part du F2 a été déduite (5 226 € d'intérêts + 808 € d'assurance) ; la part du parking (3,17 %) ne l'a pas été.
+// 2025 : seule la part du F2 a été déduite (intérêts et assurance) ; la part du parking ne l'a pas été.
 const GC = /** @type {any} */ (CONFIG_PERSO).gerantCommun || {}, SG = SOCIETE_GERANT ? SOCIETE_GERANT.court : 'la société'; // 07/12 (T13) : lignes de la base (config/perso.json) et société du gérant (config/gestion.json)
 const FONCIER = /** @type {any} */ (CONFIG_PERSO).foncier || {}; // 07/12 (T13) : config/perso.json (libellé, lignes du prêt, lots)
 const fraisPret = (base, a, lots, ids = [FONCIER.pretInterets, FONCIER.pretAssurance].filter(Boolean)) =>
   ids.reduce((s, id) => { const r = repartir(base, id, a) || {}; return s + lots.reduce((t, q) => t + (r[q] || 0), 0); }, 0);
 export function loyersFonciers(base, an) {
-  return Math.round(P26.loyersFonciersClos + fraisPret(base, ANNEE_CLOSE, FONCIER.lotsClos || []) - fraisPret(base, an, FONCIER.lots || []));
+  return Math.round(p26().loyersFonciersClos + fraisPret(base, ANNEE_CLOSE, FONCIER.lotsClos || []) - fraisPret(base, an, FONCIER.lots || []));
 }
 // Intérêts d'emprunt déduits des loyers de la location nue de l'année : sert à isoler la part « intérêts » d'un déficit foncier (CGI art. 156, I, 3°)
 export const interetsFonciers = (base, an) => Math.round(fraisPret(base, an, FONCIER.lots || [], [FONCIER.pretInterets].filter(Boolean)));
@@ -56,6 +56,7 @@ const fr = (n) => Math.round(n).toLocaleString('fr-FR');
 const AMENDES = FISCALITE.amendesComptesEtranger;
 const amendeCompte = (c) => (c.crypto ? `${fr(AMENDES.compteActifsNumeriques)} € d’amende sinon, ${fr(AMENDES.compteActifsNumeriquesGros)} € si le compte dépasse ${fr(AMENDES.seuilGros)} €` : `${fr(AMENDES.compteBancaire)} € d’amende sinon`);
 export function anneeEstimee(base = BASE_COMMUNE) {
+  const P26 = p26();
   const per = valeur(base, /** @type {any} */ (CONFIG_PERSO).perCommun, ANNEE_ESTIMEE); // 07/12 (T13) : ligne lue dans config/perso.json ; plan retraite payé par FCI, déduit du revenu de gérant
   // 04/12 (audit M12) : revenus financiers (intérêts, dividendes, plus-values) de l'année, taxés au PFU.
   // Lignes « revenusCapitaux » (intérêts, dividendes) et « plusValuesCapitaux » (plus-values, crypto) de config/perso.json (annee2026),
@@ -70,7 +71,7 @@ export function anneeEstimee(base = BASE_COMMUNE) {
       { ...P26.allocation },
       { libelle: `${FONCIER.libelle} (estimation : comme ${ANNEE_CLOSE}, mais presque sans intérêts d’emprunt en ${ANNEE_ESTIMEE})`, montant: loyersFonciers(base, ANNEE_ESTIMEE), abattement: false, interetsEmprunt: interetsFonciers(base, ANNEE_ESTIMEE), loyersBruts: Number(/** @type {any} */ (P26).loyersBrutsFonciersClos) || 0 }
     ],
-    // 20/11 : en 2025, FCI a versé 2 578 € de salaire mais 26 439 € de cotisations, comptées aussi dans le revenu de gérant (27 655 €)
+    // 20/11 : en 2025, FCI a versé un petit salaire et bien plus de cotisations, comptées aussi dans le revenu de gérant
     noteGerant: `Les cotisations payées par ${SG} (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En ${ANNEE_CLOSE} : ${valeur(base, GC.salaire, ANNEE_CLOSE).toLocaleString('fr-FR')} € de salaire et ${valeur(base, GC.cotisations, ANNEE_CLOSE).toLocaleString('fr-FR')} € de cotisations payées par ${SG}, pour ${String(P26.revenuGerantDeclareClos).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} € déclarés (écart de ${(valeur(base, GC.salaire, ANNEE_CLOSE) + valeur(base, GC.cotisations, ANNEE_CLOSE) - P26.revenuGerantDeclareClos).toLocaleString('fr-FR')} €, une partie des cotisations étant déductible). Sans salaire en ${ANNEE_ESTIMEE}, il resterait environ ${fr(P26.revenuGerantSansSalaire)} € de revenu de gérant après le plan retraite (cotisations non déductibles), soit ${fr(P26.revenuGerantSansSalaire + per)} € avant.`,
     revenuGerantSansSalaire: P26.revenuGerantSansSalaire, // audit FCI du 20/11 : CSG non déductible + prévoyance et mutuelle au-delà du plafond Madelin (APRÈS PER)
     per,
@@ -82,7 +83,6 @@ export function anneeEstimee(base = BASE_COMMUNE) {
     aCompleter
   };
 }
-export const DONNEES_ESTIMEE = anneeEstimee();
 
 // Estimation de l'impôt 2026 pour un revenu de gérant donné (case 1GB, après cotisations sociales)
 // Déduction forfaitaire de 10 % (salaires, allocations, gérant art. 62) : minimum et plafond indexés (config/fiscalite.json)
@@ -117,7 +117,7 @@ export function lireRevenu(v) {
 }
 // 04/12 (audit M4) : revenuGerant = revenu de gérant AVANT déduction du plan retraite (PER), partout (premier affichage,
 // bouton « Calculer », API ?gerant=). perDeduit:true reste possible pour un revenu déjà net du PER, mais l'écran ne s'en sert plus.
-export function estimerAnnee(revenuGerant, d = DONNEES_ESTIMEE, { perDeduit = false } = {}) {
+export function estimerAnnee(revenuGerant, d = anneeEstimee(), { perDeduit = false } = {}) {
   const gerant = lireRevenu(revenuGerant);
   const avecAbattement = Math.max(0, gerant - (perDeduit ? 0 : d.per)) + d.connus.filter((x) => x.abattement).reduce((s, x) => s + x.montant, 0);
   const fonciers = d.connus.filter((x) => !x.abattement);
@@ -150,7 +150,7 @@ export function estimerAnnee(revenuGerant, d = DONNEES_ESTIMEE, { perDeduit = fa
     deficitFoncier: deficit, deduction, totalAPayer }; // relecture D125 : déduction de 10 % renvoyée (affichée dans Résultats perso)
 }
 // Plus petit revenu de gérant (à 100 € près, avant PER) qui utilise toute la réduction Pinel
-export function revenuPourPinel(d = DONNEES_ESTIMEE) {
+export function revenuPourPinel(d = anneeEstimee()) {
   for (let g = 0; g <= 200000; g += 100) if (estimerAnnee(g, d).pinelPerdu === 0) return g;
   return null;
 }
@@ -174,11 +174,12 @@ export function rejouerAvis(a, { pinel } = {}) {
 // D132 (P10, règle de Franck du 09/12 11 h : faire ce que ferait un expert-comptable) : l'avis de l'année close est-il refait à
 // l'identique par l'appli (barème lu appliqué au revenu imposable lu sur l'avis) ? Seule source de anClos.controleOk (Bilan
 // étape 6, carte d'impôt) et de « papiers d'impôts à relire » (api/_chiffres_connus.js) : D72.
-export const avisRefaitEgal = (a = DONNEES_CLOSE) => !!(a && a.avis && Number.isFinite(a.revenuImposable) && Number.isFinite(a.avis.impot) && impotBareme(a.revenuImposable).net === a.avis.impot);
+export const avisRefaitEgal = (a = donneesClose()) => !!(a && a.avis && Number.isFinite(a.revenuImposable) && Number.isFinite(a.avis.impot) && impotBareme(a.revenuImposable).net === a.avis.impot);
 
 export function etatPerso(base = BASE_COMMUNE) {
-  const controle = impotBareme(DONNEES_CLOSE.revenuImposable).net; // doit redonner l'impôt de l'avis
-  const corrige = avecReduction(DONNEES_CLOSE.avis.impot, DONNEES_CLOSE.pinel);
+  const close = donneesClose();
+  const controle = impotBareme(close.revenuImposable).net; // doit redonner l'impôt de l'avis
+  const corrige = avecReduction(close.avis.impot, close.pinel);
   const d = anneeEstimee(base);
   const e = {
     maj: new Date().toISOString(),
@@ -191,7 +192,7 @@ export function etatPerso(base = BASE_COMMUNE) {
     calendrier: echeances(CALENDRIER, new Date().toISOString().slice(0, 10), { perso: CONFIG_PERSO }), // 05/12 (faille A12)
     comparaisons: comparaisons(CONFIG_PERSO), // 05/12 (faille A08) : cases N-1 absentes en N signalées
     aVerifier: Object.entries(CONFIG_PERSO).flatMap(([k, v]) => (/^annee\d{4}$/.test(k) && Array.isArray(/** @type {any} */ (v).aVerifier) ? /** @type {any} */ (v).aVerifier.map((texte) => ({ annee: Number(k.slice(5)), texte })) : [])), // 06/12 (P7)
-    anClos: { ...DONNEES_CLOSE, controle, controleOk: avisRefaitEgal(), avecPinel: corrige, rejoue: rejouerAvis(DONNEES_CLOSE), rejoueAvecPinel: rejouerAvis(DONNEES_CLOSE, { pinel: DONNEES_CLOSE.pinel }) },
+    anClos: { ...close, controle, controleOk: avisRefaitEgal(), avecPinel: corrige, rejoue: rejouerAvis(close), rejoueAvecPinel: rejouerAvis(close, { pinel: close.pinel }) },
     // 04/12 (audit M4) : même sens que le formulaire : revenu de gérant AVANT PER (1 500 € après PER + le PER)
     anEstime: { ...d, sansSalaire: estimerAnnee(d.revenuGerantSansSalaire + d.per, d), cible: revenuPourPinel(d) }
   };

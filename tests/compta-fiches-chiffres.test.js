@@ -21,7 +21,7 @@ const BIENS = [
     lignesCharges: [C('2025-01-05', 2000), C('2025-02-01', 30000, 244, 'Impôts', 'Taxe foncière'), C('2025-06-01', 1234, 242, 'Énergie', 'EDF'), C('2025-12-31', 99999, 294, 'Intérêts', 'intérêts')] },
   { nom: 'B', lignesRecettes: [R('2025-05-02', 5000)], lignesCharges: [C('2025-05-03', 333, 242, 'Assurance', 'PNO')] }
 ];
-const ACQ = [{ bien: 'B', date: '2025-07-01', montant: 117755 }];
+const ACQ = [{ bien: 'B', date: '2025-07-01', montant: 131029 }];
 const POINT = { lignes: [D('2025-01-05', 400.83), D('2025-02-05', 400.83), D('2025-03-05', 400.83)] };
 const cf = () => cashflowLMNP({ an: 2025, aujourdhui: '2026-12-13', biens: BIENS, acquisitions: ACQ, pointage: POINT, config: CFG, close: true });
 const somme = (l) => l.reduce((a, x) => a + x.montant, 0);

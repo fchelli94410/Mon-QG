@@ -9,7 +9,7 @@ const req = createRequire(import.meta.url);
 export const DEPARTS = (() => { try { return Object.fromEntries(Object.entries(req('../config/organisation.json').departs || {}).filter(([k]) => !k.startsWith('_'))); } catch { return {}; } })();
 const H = 3600e3;
 /** 22/12 (lot alertes-4) : robots arrêtés EXPRÈS (config/organisation.json › suspendus) : { le, jusqu_au, raison, robots }.
- * @typedef {{ le?: string, jusqu_au?: string, raison?: string, robots?: string[] }} Suspension */
+ * @typedef {{ le?: string, jusqu_au?: string, raison?: string, robots?: string[], noms?: Record<string, string> }} Suspension */
 /** @type {Suspension} */
 export const SUSPENDUS = (() => { try { return req('../config/organisation.json').suspendus || {}; } catch { return {}; } })();
 /**
@@ -22,6 +22,15 @@ export function suspendu(fichier, passage, maintenant = Date.now(), s = SUSPENDU
   if (!s.raison || !Array.isArray(s.robots) || !s.robots.includes(fichier)) return null;
   if (!(maintenant >= le && maintenant < fin) || (passage !== null && passage > le)) return null;
   return `suspendu exprès depuis le ${court(le)} : ${s.raison}`;
+}
+/**
+ * Alerte d'un robot arrêté exprès, sans nouveau raté depuis l'arrêt : rend son fichier, sinon null (= une vraie panne). Le nom fixe
+ * (avant « · ») est comparé tel quel à suspendus.noms ; date illisible = panne.
+ * @param {string} nom nom de l'alerte @param {number} bouge dernier raté connu @param {number} [maintenant] @param {Suspension} [s]
+ */
+export function arreteExpres(nom, bouge, maintenant = Date.now(), s = SUSPENDUS) {
+  const fixe = String(nom).split(' · ')[0], [fichier] = Object.entries(s.noms || {}).find(([, n]) => n === fixe) || [];
+  return fichier && Number.isFinite(bouge) && suspendu(fichier, bouge, maintenant, s) ? fichier : null;
 }
 export const DEPART_MAX_MS = 30 * H; // robots quotidiens ou plus fréquents ; retards de GitHub vus : 40 min au plus
 export const NEUF_MS = 48 * H; // robot ajouté depuis peu : pas encore d'horaire passé, pas d'alerte

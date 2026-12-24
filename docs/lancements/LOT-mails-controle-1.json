@@ -1,0 +1,134 @@
+{
+  "lot": "mails-controle-1",
+  "demande": [
+    "Contrôler chaque mail copié dans la base : encore dans Outlook ou non, sans rien effacer ni modifier dans les mails, ni dans Outlook, ni dans la base (coordinateur, 23/12/2026)",
+    "Copie complète neuve, avec mails et discussions, relue et restaurée à l'essai dans une base vide",
+    "Mesurer sur cette base d'essai ce que donnerait le retrait du texte des mails de plus de 90 jours présents dans Outlook ; ceux absents d'Outlook gardés en entier",
+    "Mesurer le transfert consommé par la sauvegarde et par le contrôle",
+    "Aucun effacement dans ce lot : le vrai retrait est un autre lot, après le oui de Franck sur les nombres exacts"
+  ],
+  "existant": "api/_souvenirs.js (graph avec IdType ImmutableId, identifiant « mail: » + id fixe d'Outlook, etatLire, etatEcrire) réutilisé ; op garde de api/home.js (jeton GitHub signé) ; .github/workflows/sauvegarde.yml : copie des 10 tables restaurée chaque nuit, export complet (mémoire et discussions) lu par scripts/lire-base.mjs mais jamais restauré ; compteur des octets reçus déjà présent ; scripts/restaurer-sauvegarde.sh : modèle de comparaison ligne à ligne ; index et colonne de recherche lus le 23/12 dans la vraie base (pg_indexes, information_schema). Seul sauvegarde.yml est accepté par le relais de lecture : le contrôle se branche donc dedans, par un choix au lancement à la main",
+  "preuve_de_fin": "Un seul passage à la main de « Sauvegarde de la base » avec le choix « essai d'allègement » : journal avec le nombre de mails lus dans Outlook et le compte annoncé par Outlook, mémoire et discussions restaurées identiques, nombre de vieux mails présents, en corbeille, absents, tailles avant et après, octets reçus ; aucune écriture dans la vraie base par ce contrôle (le code ajouté ne contient que des lectures d’Outlook, un test le bloque)",
+  "cas_reels": [
+    {
+      "cas": "Mail ancien, présent dans Outlook dans un dossier ordinaire, même déplacé ou archivé depuis la copie",
+      "attendu": "classé présent : l'identifiant fixe (ImmutableId) ne change pas quand le mail change de dossier ; comparaison sur l'identifiant ENTIER, casse respectée, sans empreinte ni troncature ; texte retiré dans la base d'essai seulement"
+    },
+    {
+      "cas": "Mail ancien effacé d'Outlook : il n'existe plus que dans la base",
+      "attendu": "chaque vieux mail absent de la liste est redemandé un par un à Outlook (GET /me/messages/{id}, identifiant fixe) : 404 = absent confirmé, trouvé = reclassé selon son dossier, autre réponse = « non vérifié » compté à part ; texte gardé en entier dans tous ces cas sauf trouvé dans un dossier ordinaire",
+      "piege": true
+    },
+    {
+      "cas": "Mail effacé ou jeté pendant ou après la lecture",
+      "attendu": "peut rester classé présent : les nombres sont datés et ne valent pas autorisation ; le lot de retrait relira chaque identifiant dans Outlook juste avant de retirer son texte. Mail lu deux fois avec deux dossiers : la corbeille gagne",
+      "piege": true
+    },
+    {
+      "cas": "Mail dans la corbeille ou les indésirables, ou dans un de leurs sous-dossiers, à toute profondeur",
+      "attendu": "arbre lu en entier, toutes pages, dossiers cachés compris, relu à la fin ; toute erreur = arrêt ; ces dossiers, les brouillons, la boîte d'envoi et tout dossier inconnu = « à part », texte gardé",
+      "piege": true
+    },
+    {
+      "cas": "Mail copié avec l'identifiant ordinaire (AAMk, AQMk) au lieu de l'identifiant fixe (AAkA) : environ 2 900 lignes récentes, 1 ancienne ; identifiant masqué dans la copie",
+      "attendu": "compté « forme inconnue », texte gardé ; la somme des classes est égale au nombre de vieux mails, sinon échec",
+      "piege": true
+    },
+    {
+      "cas": "Pages suivantes d'Outlook et reprises",
+      "attendu": "en-tête IdType ImmutableId envoyé à chaque page ; un identifiant reçu qui n'a pas la forme fixe = arrêt ; l'adresse de la page suivante, rendue au robot puis renvoyée, n'est acceptée que si elle commence par l'adresse exacte de la liste des mails chez Microsoft (sinon le jeton partirait ailleurs)",
+      "piege": true
+    },
+    {
+      "cas": "Mail à la limite des 90 jours, ou plus récent, ou sans date",
+      "attendu": "une seule date de référence (UTC), fixée au début du passage et utilisée partout ; strictement plus vieux que 90 jours ; un mail récent ou sans date n'est jamais touché",
+      "piege": true
+    },
+    {
+      "cas": "Moins de 99 % des mails annoncés par Outlook ont été lus, ou doublons qui cachent des sauts",
+      "attendu": "seuil calculé sur les identifiants distincts, avec le compte d'Outlook lu au début et relu à la fin ; en dessous : arrêt en rouge avant toute mesure ; au-dessus, les sautés sont rattrapés par la vérification un par un",
+      "piege": true
+    },
+    {
+      "cas": "Texte vide, ou première ligne « Pièces jointes : »",
+      "attendu": "ligne des pièces jointes gardée seulement si la fiche du mail a une liste de pièces jointes, tout le reste est retiré ; rien après elle : rien à retirer, non compté",
+      "piege": true
+    },
+    {
+      "cas": "Mails publicitaires, documents OneDrive, tâches, notes, discussions",
+      "attendu": "jamais touchés : seulement mail_recu et mail_envoye"
+    },
+    {
+      "cas": "Texte à forme de secret masqué dans la copie",
+      "attendu": "la ligne restaurée est comparée au fichier de la copie (déjà masqué) ; le nombre de vieux mails présents au texte masqué est dit : ceux-là ne reviendraient pas tels quels depuis la copie",
+      "piege": true
+    },
+    {
+      "cas": "Restauration : ligne perdue, en double ou différente",
+      "attendu": "comptes et contenus comparés ligne à ligne avec le fichier ; un écart = échec, aucune mesure annoncée",
+      "piege": true
+    },
+    {
+      "cas": "Taille mesurée différente de la vraie base",
+      "attendu": "colonne de recherche recalculée avec la vraie définition, mêmes index et extensions (lus le 23/12), un index manquant = échec ; versions de Postgres écrites (16 au robot, 17 en vrai) ; tailles table, textes longs et index après réécriture complète, avant ET après retrait ; dit : dans la vraie base, la place n'est rendue qu'après réécriture de la table, qui demande de la place libre et bloque la table",
+      "piege": true
+    },
+    {
+      "cas": "Script d'essai lancé par erreur sur la vraie base",
+      "attendu": "refus si l'hôte n'est pas localhost, ou si la table des mémoires existe déjà",
+      "piege": true
+    },
+    {
+      "cas": "Dépôt et journaux publics, y compris en cas d'erreur",
+      "attendu": "seulement des nombres, des tailles, un code et le nom de l'étape ; erreur Microsoft ou Postgres jamais recopiée ; journal du serveur Postgres d'essai réglé pour ne rien écrire des requêtes ; le journal du conteneur Postgres, affiché par GitHub en fin de passage, est coupé avant le premier chargement (log_min_messages et log_min_error_statement à panic) ; test avec une ligne fautive contenant un faux nom, qui lit aussi ce journal",
+      "piege": true
+    },
+    {
+      "cas": "Copie en clair de la mémoire sur la machine du robot",
+      "attendu": "effacée même en cas d'échec, jamais envoyée en artefact autrement que chiffrée",
+      "piege": true
+    },
+    {
+      "cas": "Lancement de nuit ou du dimanche habituel, sans le choix",
+      "attendu": "rien ne change : ni contrôle Outlook, ni restauration de la mémoire, ni durée ni transfert en plus",
+      "piege": true
+    },
+    {
+      "cas": "Vieux mail modifié ou déplacé dans Outlook après un futur retrait : la synchro le recopie en entier",
+      "attendu": "hors de ce lot : noté pour le lot de retrait (la règle des 90 jours doit être dans la synchro) et dit à Franck avec les nombres, comme la perte de la recherche dans le texte",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "page d'Outlook sans liste, sans compte au départ, mail sans identifiant ni dossier : arrêt en rouge, aucun nombre annoncé ; arbre de la corbeille ou des indésirables illisible : arrêt",
+    "service_sature": "Outlook 429, 503 ou muet : Retry-After respecté dans la limite du temps de l'appel, puis le robot redemande la même page (scripts/lire-qg.sh, 6 essais) ; le contrôle ne garde rien côté serveur, une page rejouée donne la même chose ; le 404 d'un mail redemandé est rendu comme un résultat (HTTP 200, classe absent), jamais comme un code 404 ; durée totale bornée par les 80 minutes du robot quand le choix est coché, sinon échec rouge",
+    "donnee_absente": "connexion Outlook absente : erreur dite, robot rouge ; mémoire ou discussions absentes de la copie : arrêt avant toute mesure"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant (2 passages)",
+    "verdict": "pro",
+    "avis": "Premier passage : non, 4 graves (mail jeté après lecture, empreintes tronquées, absents pas redemandés un par un, fuite possible dans le journal public) et 7 moyens. Tous repris : identifiants entiers, un par un pour les absents, corbeille à part, aucune écriture dans la vraie base, journal Postgres coupé. Second passage : pro, 0 grave ; deux précisions ajoutées (journal du conteneur, 404 rendu comme un résultat)."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "relais de lecture et export complet en ligne depuis le 22/12 (passage 51145018128 : 140 590 lignes relues) ; identifiants et index relus en lecture seule le 23/12"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "aucune des 25 branches récentes ne change sauvegarde.yml, api/home.js ni api/_garde.js ; fil des robots prévenu avant l'envoi"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "jeton Outlook du serveur déjà utilisé par la copie des mails, droit de lecture seulement ici ; Postgres vide du robot ; accès relais limité à sauvegarde.yml sur main"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "aucune écriture dans la vraie base : les identifiants lus dans Outlook vont directement au robot, qui les garde sur sa machine jetable ; transfert Supabase estimé à moins de 150 Mo pour le passage, mesuré à la fin ; environ 10 Mo par Vercel ; jeton Outlook jamais rendu ni envoyé ailleurs que chez Microsoft"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : le choix disparaît du robot ; rien n'a été écrit dans la vraie base"
+    }
+  }
+}

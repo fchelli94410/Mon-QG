@@ -1,4 +1,6 @@
 {
+  "_journaux_communs": "Lot fec-forme-1 (étape 71, 23/12/2026) : libellé (JournalLib du FEC, LPF art. A47 A-1) des journaux qui ne sont pas ceux d'une banque suivie. Noms communs, aucune donnée réelle.",
+  "journaux_communs": { "OD": "Opérations diverses", "AC": "Achats", "VE": "Ventes", "BR": "Banque reprise du grand livre du cabinet" },
   "_source": "Lot C1 (21/12/2026, plan /mnt/project-files/refaire-zero/chelsy/plan-c1.md v3 relu « pro ») : configuration du moteur commun du journal (compta/faits/journal.js) par entité. journaux : code et libellé du journal de chaque compte bancaire suivi ; comptes : numéro du compte de chaque compte suivi ; contreparties : compte de chaque règle de classement (config/classement-entites.json), null = pas de compte unique → compte d'attente ; attente : 471 (PCG art. 944-47, imputation incertaine, seulement pour une ligne sans règle) ; virement_interne : 580 ; ouverture : journal des à-nouveaux. Aucune donnée réelle (montant, numéro de compte bancaire, nom) ici.",
   "lmnp": {
     "_source": "Lot A77a (action 77, 23/12/2026) : journal de la location meublée d'une personne physique, à part de « entites » pour que les robots des sociétés ne le rangent jamais. Comptes 512 « de passage », 108, 467, 471, 580 : règle config/decisions-compta.json › lmnp-journal-passage. comptes et journaux : comptes suivis de config/classement.json ; intermediaires : source de la règle → son compte 467 ; carte : compte soldé de la carte à débit différé ; delai_virement_jours : écart au plus entre les deux côtés d'un virement interne. Aucune donnée réelle ici.",
@@ -12,7 +14,36 @@
     "ouverture": { "code": "AN", "lib": "À-nouveaux" }, "passage": { "code": "PS", "lib": "Passage des comptes suivis" }, "journal_carte": { "code": "CB", "lib": "Achats par carte" }, "journal_prets": { "code": "EP", "lib": "Échéances de prêt" },
     "interets": "661100", "assurance_pret": "616110",
     "intermediaires": { "cleerz-courbevoie": "467010", "baltard-montevrain": "467020", "poulet-le-havre": "467030", "booking-saint-maurice": "467040", "airbnb": "467050", "abritel": "467060" },
-    "delai_virement_jours": 5, "delai_rapprochement_jours": 45
+    "delai_virement_jours": 5, "delai_rapprochement_jours": 45,
+    "sans_justificatif": {
+      "_source": "Lot SJ-1 (23/12/2026), règle config/decisions-compta.json › lmnp-sans-justificatif : natures que l'utilisateur peut donner à une dépense sans justificatif qu'il valide → compte de charge ; compte null = jamais comptée ; plafond : comptes_pieces.plafond_consommable ; periode : réserve de période ; regles_refusees : règles de classement d'un impôt (s'ajoutent à comptes_pieces.regles_en_attente) ; mots_refuses : mots entiers du libellé d'un impôt ou d'une amende. Aucune donnée réelle ici.",
+      "regles_refusees": ["tf", "th"],
+      "mots_refuses": ["impf", "impot", "impots", "dgfip", "tresor public", "finances publiques", "taxe", "taxes", "amende", "amendes", "contravention", "contraventions", "fps", "antai", "urssaf", "tresorerie", "direction generale des finances", "d g f i p", "sie", "cfe", "echeance pret"],
+      "natures": [
+        { "id": "fournitures", "lib": "Petites fournitures", "compte": "606300", "plafond": true },
+        { "id": "reparation", "lib": "Réparation du logement", "compte": "615200", "plafond": true },
+        { "id": "energie-eau", "lib": "Eau, électricité, gaz", "compte": "606100", "periode": true },
+        { "id": "internet", "lib": "Internet, téléphone", "compte": "626200", "periode": true },
+        { "id": "assurance-logement", "lib": "Assurance du logement", "compte": "616120", "periode": true },
+        { "id": "meuble", "lib": "Meuble ou appareil", "compte": null },
+        { "id": "autre", "lib": "Autre", "compte": null }
+      ]
+    },
+    "comptes_pieces": {
+      "_source": "Lot A77f (23/12/2026), règle config/decisions-compta.json › lmnp-compte-sur-piece : nature et type notés à la lecture de la pièce → compte de charge ; toute autre combinaison reste au compte d'attente. plafond_consommable : centimes, toutes taxes comprises (BOI-BIC-CHG-20-30-10 § 20 : 500 € hors taxes) ; delai_remboursement_jours : délai de retour courant, prudent ; doutes : mots de la remarque de lecture qui arrêtent la ligne ; regles_en_attente : règles de classement d'un prêt ou de son assurance, jamais celle du bien ; exclus : mots entiers de la remarque ou du vendeur. Aucune donnée réelle ici.",
+      "plafond_consommable": 50000,
+      "delai_remboursement_jours": 90,
+      "doutes": ["à vérifier", "à confirmer", "illisible", "pas au bien", "ni au bien"],
+      "natures_louees": ["equipement", "mobilier"],
+      "regles_en_attente": ["assur-pret-caae", "assur-pret-caci", "pret-lcl-autre"],
+      "couples": [
+        {"nature": "conciergerie", "types": ["facture"], "compte": "622620", "periode": true, "exclus": ["avoir", "avoirs", "dépôt de garantie", "dépôts de garantie", "caution", "cautions", "travaux", "rénovation", "rénovations", "mobilier", "meuble", "meubles", "électroménager", "lave-linge", "remboursement", "remboursements"], "raison_exclus": "facture de conciergerie avec avoir, caution, travaux ou achat à immobiliser", "reserve": "ménage, fournitures, travaux, achats à immobiliser et sommes avancées ou reversées à sortir"},
+        {"nature": "impots", "types": ["avis-impot"], "compte": "635120", "taxe_fonciere": true, "exclus": ["habitation", "revenu", "revenus", "CFE", "cotisation foncière", "entreprises", "prélèvements sociaux", "logements vacants"], "raison_exclus": "avis d'impôt : autre impôt que la taxe foncière", "reserve": "plusieurs lots possibles sur l'avis, majoration ou pénalité à sortir"},
+        {"nature": "copro", "types": ["appel-fonds"], "compte": "614000", "periode": true, "reserve": "fonds de travaux, gros travaux, solde antérieur et part d'un autre lot à sortir"},
+        {"nature": "assurance", "types": ["facture", "appel-fonds", "assurance"], "compte": "616120", "periode": true, "exclus": ["prêt", "prêts", "emprunt", "emprunts", "emprunteur", "emprunteurs", "crédit immobilier", "décès", "invalidité", "assurance vie", "prévoyance", "auto", "automobile", "véhicule", "voiture", "moto", "scooter", "santé", "mutuelle"], "raison_exclus": "autre assurance que celle du bien loué possible", "reserve": "bien couvert et paiement dû à vérifier"},
+        {"nature": "menage", "types": ["facture", "ticket"], "compte": "606300", "plafond": true, "exclus": ["prestation", "prestations", "service", "services", "heure", "heures", "société de nettoyage", "nettoyage", "femme de ménage", "forfait", "blanchisserie", "pressing", "laverie", "aspirateur", "aspirateurs", "machine", "machines", "appareil", "appareils", "micro ondes", "lave linge", "sèche linge", "robot", "robots"], "raison_exclus": "prestation ou appareil, pas une fourniture consommable", "reserve": "fourniture consommable à confirmer, ni prestation ni appareil"}
+      ]
+    }
   },
   "entites": {
     "CHELSY": {
@@ -68,7 +99,7 @@
         "455001": "avance en compte courant : 455 si la société en face est associée, 267 si participation ; convention non rangée",
         "455000": "compte courant d'une SCI dont l'entité est associée (remboursements, quotes-parts) : 455 ou 267 selon la nature de la créance ; convention non rangée",
         "455002": "compte courant d'une SCI dont l'entité est associée (remboursements, quotes-parts) : 455 ou 267 selon la nature de la créance ; convention non rangée",
-        "655000": "quote-part de perte d'une SCI : 655 (quote-part de résultat sur opérations faites en commun) ou 661 comme le cabinet ; choix chelsy-quotes-parts-sci sans verdict d'expert-comptable"
+        "655000": "quote-part de perte d'une SCI : 655 (quote-part de résultat sur opérations faites en commun) ou 661 comme le cabinet ; choix chelsy-qp-sci-sans-pv : aucune écriture tant qu'aucun PV ne prouve la perte"
       },
       "od": {
         "is": {
@@ -106,18 +137,27 @@
         "sci": {
           "produit": "761000",
           "charge": "655000",
+          "rattachement": "decision-ag",
+          "_source_rattachement": "Lot chelsy-qp-ag (23/12/2026) : quote-part N-1 = produit de l'exercice où l'AG de la SCI l'attribue, à la date de l'AG, montant du PV (choix chelsy-qp-sci-decision-ag ; sans PV prouvé, aucune écriture : chelsy-qp-sci-sans-pv, Cass. com. 13/09/2017 n° 16-13.674, PCG 621-3/621-4 par analogie) ; pv = PV par exercice approuvé (empreinte, page et source de la signature vue à l'image, réserve) ; statuts = statuts lus sans clause d'attribution à la clôture (source, date). Freeriders : statuts introuvables, aucun PV listé.",
           "liste": [
             {
               "id": "sci-1",
-              "compte_courant": "455000"
+              "compte_courant": "455000",
+              "siren": "533577706",
+              "statuts": { "lus": true, "clause_cloture": false, "date": "2011", "source": "statuts de 2011 lus (archives, scan lu par OCR local le 22/12/2026), art. 20 « Affectation et répartition des résultats » sans attribution automatique à la clôture" },
+              "pv": { "2024": [ { "sha256": "9ece3dada3ffd73ab17e57e37492cf502b2256e233cdbbbd4f395a75a00124c4", "page": 7, "date_vue": "2026-12-23", "source": "PDF vu à l'image le 23/12/2026 : page 7 (« Page 3 sur 3 » du PV), blocs « DocuSigned by » des trois cogérants", "reserve": "feuille de présence jointe datée du 11/06/2025, PV du 30/06/2025 : date réelle de l'AG à confirmer par la gérance ; certificat de signature électronique non trouvé, date des signatures non vérifiée (avis d'expert du 23/12/2026 : exercice et montant prouvés)" } ] }
             },
             {
               "id": "sci-2",
-              "compte_courant": "455001"
+              "compte_courant": "455001",
+              "siren": "504931528",
+              "statuts": { "lus": true, "clause_cloture": false, "date": "2017-07-03", "source": "statuts du 03/07/2017 lus (archives, scan lu par OCR local le 22/12/2026), art. 20 « Affectation et répartition des résultats » sans attribution automatique à la clôture" },
+              "pv": { "2024": [ { "sha256": "1dec799d51182939470d6d9ba37dd5ad6822055b31285c998db084844378b5f6", "page": 10, "date_vue": "2026-12-23", "source": "PDF vu à l'image le 23/12/2026 : page 10 (« Page 4 sur 4 » du PV), blocs « DocuSigned by » des trois cogérants ; certificat de signature non trouvé, date des signatures non vérifiée" } ] }
             },
             {
               "id": "sci-3",
-              "compte_courant": "455002"
+              "compte_courant": "455002",
+              "siren": "532430808"
             }
           ]
         },
@@ -196,6 +236,7 @@
       "reglements": { "comptes": ["401000", "444000"], "aux_obligatoire": ["401000"] }
     },
     "FCI": {
+      "_liasse_repris": "Lot FCI-repris-depose-1 (23/12/2026) : chaque case de la liasse porte à part le montant imprimé de la plaquette du cabinet (dépôt non prouvé, jamais une preuve) ; statuts et compteur des justes inchangés.", "liasse_repris": true,
       "_source": "Lot FCI-B3-78a-1b (22/12/2026, plan /mnt/project-files/refaire-zero/fci/plan-B3-78a1.md v3, feuille action 78a) : journal en partie double de la société, moteur commun. Numéros de comptes = plan de comptes de la société (grand livre 2025 du cabinet et FEC 2024, libellés des comptes lus par gl-entite-v3) ; imputation par la nature du compte (Plan de comptes du PCG, ANC, « Plan-de-comptes-PCG-2025.pdf », anc.gouv.fr : 164 emprunts, 455 comptes courants d'associés, 467 débiteurs et créditeurs divers, 4455 TVA à décaisser, 503 valeurs mobilières, 580 virements internes, 613 locations, 627 services bancaires, 635 impôts et taxes, 646 cotisations de l'exploitant, 661 charges d'intérêts, 764 revenus des valeurs mobilières, 768 autres produits financiers). Règles à plusieurs comptes (prêt, avances, prévoyance, impôts, titres) : compte choisi par le nom imprimé (compte_libelle), sinon 471000 « à prouver » (feuille 78 c', amendée le 22/12). Comparaison au grand livre : « a-comparer » tant que l'action 33 n'est pas faite. Lot FCI-B3-78a-2b-2 : plus-value de cession de l'appli au compte 767100 (PCG 767 « Produits nets sur cessions de valeurs mobilières de placement », 221-1 → 213-8 : frais en charges, produit = brut de cession − brut d'achat), comparée au 767300 du cabinet. Lot FCI-B3-78a-2c : arretes = solde du journal comparé au nouveau solde imprimé de CHAQUE relevé arrêté dans l'exercice (lignes rattachées par relevé ; écart = contrôle faux ; C. com. art. L123-14 al. 1, comptes réguliers et sincères). Lot FCI-B3-78a-3a : ventes = une écriture VE par facture émise lue et contrôlée (jeu documents-<entité>-ventes) à la date de la facture (approximation : achèvement de la prestation non lu ; CGI art. 38-2 bis) : 411000 auxiliaire du client (alias) TTC / 706 du client HT (comptes « PRESTATIONS <CLIENT> 20% » du grand livre 2025 du cabinet, nom vérifié par le code) / TVA en attente 445863 « TVA A REGULARISER » (sous-compte du 4458 du Plan de comptes PCG 2025, lu au grand livre du cabinet qui y passe la « REGUL TVA COLLECTEE » des factures non encaissées) : TVA des prestations exigible à l'encaissement (CGI art. 269-2-c ; option pour les débits non lue en 2025) ; 445712 = TVA collectée du cabinet. Lot FCI-B3-78a-3b : à chaque encaissement relié à une facture écrite, OD attente → 445712 = cumul encaissé × TVA / TTC arrondi au centime moins déjà viré (convention écrite ; CGI art. 269-2-c : exigible à hauteur des sommes encaissées) ; facture non soldée, encaissement non relié, à-nouveau d'attente : à prouver. Coupon 764000 : avis de couponnement rangé et lu, mais la nature du montant retenu (prélèvement français ou retenue étrangère) n'est pas imprimée de façon lisible : produit brut et charge non passés (C. com. L123-19 al. 2 et PCG art. 112-3 : non-compensation, à appliquer une fois la nature lue).",
       "journaux": { "fci-ca-courant": { "code": "BQ1", "lib": "Banque compte courant" }, "fci-ca-excedent": { "code": "BQ2", "lib": "Banque compte excédent" }, "fci-ca-titres": { "code": "BQ3", "lib": "Banque compte espèces titres" } },
       "comptes": { "fci-ca-courant": "512001", "fci-ca-excedent": "512200", "fci-ca-titres": "512300" },

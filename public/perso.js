@@ -34,7 +34,7 @@
     return j;
   }
   async function charger() {
-    // 20/11 (audit) : le revenu de gérant affiché d'abord est celui « sans salaire » (environ 1 500 €), pas la cible pour tout utiliser le Pinel
+    // 20/11 (audit) : le revenu de gérant affiché d'abord est celui « sans salaire », pas la cible pour tout utiliser le Pinel
     try { d = await api('/api/perso'); gerant = d.anEstime.sansSalaire.revenuGerant || 0; estimation = null; }
     catch (e) { if (e.message === 'connexion') return; d = { erreur: window.QG_lisible(e.message) }; }
     rendu();
@@ -190,7 +190,7 @@
       <tr class="tot"><td>Impôt dû pour ${anE()}</td><td>${eur(e.totalAPayer)}</td></tr></tbody></table>
       <p class="sous">Impôt dû pour l’année, avant ce qui est déjà prélevé à la source ou versé en acompte : le solde à payer (ou rembourser) sera sur l’avis.</p>
       ${(a.aCompleter || []).map((t) => `<p class="erreur">⚠ ${esc(t)}</p>`).join('')}
-      <p class="phrase">Sans salaire de ${esc(GERANT)} (environ ${eur(a.revenuGerantSansSalaire)} de revenu de gérant après plan retraite, ${eur(a.sansSalaire.revenuGerant)} avant), tu perds ${eur(a.sansSalaire.pinelPerdu)} de Pinel. Il faudrait environ <b>${eur(a.cible)}</b> de revenu de gérant avant le 31/12 pour tout utiliser, mais les cotisations dépasseraient sans doute le gain.</p>
+      ${a.sansSalaire.pinelPerdu > 0 ? `<p class="phrase">Sans salaire de ${esc(GERANT)} (environ ${eur(a.revenuGerantSansSalaire)} de revenu de gérant après plan retraite, ${eur(a.sansSalaire.revenuGerant)} avant), tu perds ${eur(a.sansSalaire.pinelPerdu)} de Pinel. Il faudrait environ <b>${eur(a.cible)}</b> de revenu de gérant avant le 31/12 pour tout utiliser ; les cotisations à payer en plus ne sont pas calculées ici.</p>` : ''}
       <p class="sous">${esc(a.noteGerant || '')}</p></section>
       <section class="bloc"><h2>Pour la déclaration de mai ${anS}</h2><ul class="points">
       ${a.comptesEtranger.map((c) => `<li>${c.aDeclarer ? '⚠' : '✓'} ${esc(c.nom)} : ${c.aDeclarer ? `${c.crypto ? 'compte d’actifs numériques' : 'compte'} à l’étranger à déclarer (${esc(c.amende || '')})` : 'rien à déclarer'}</li>`).join('')}
@@ -278,7 +278,7 @@
       const c = doc.cases.filter((x) => x.etat === 'manque');
       if (c.length) lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span>${esc(doc.nom)}<br><span class="ou">${esc(doc.ou)}</span></span><span class="quand">${esc(c.map((x) => x.libelle).join(', '))}</span></li>`);
     }
-    return `${bandeauCopie(manque)}${window.LMNPJeu && window.LMNPJeu.alerte ? '<p>' + window.LMNPJeu.alerte(manque) + '</p>' : ''}<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants ${AN}</h2><p class="sous">Comparés à ton OneDrive (dossier des impôts).</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
+    return `${bandeauCopie(manque)}${window.LMNPJeu && window.LMNPJeu.alerte ? '<p>' + window.LMNPJeu.alerte(manque) + '</p>' : ''}<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants ${AN}</h2><p class="sous">Comparés à ton OneDrive (dossier des impôts).</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : `<p class="vide">${window.LMNPJeu.phraseVide(manque)}</p>`}</section>`;
   }
 
   // Étape 3 (20/11) : les papiers de la déclaration du printemps suivant, reçus ou attendus, et l'impôt de l'année estimé

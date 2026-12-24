@@ -1,0 +1,125 @@
+{
+ "lot": "49-1",
+ "demande": [
+  "Étape 49, É-E5 : limite d'attente sur chaque écran gardé : serveur muet = au plus 20 s, puis un message et un bouton « Réessayer », test d'écran sur chaque écran gardé, N/N",
+  "Étape 49 : test d'écran vert pour chaque écran marqué « gardée » dans config/inventaire.json, N/N",
+  "Corriger ce qui n'est pas juste sans changer l'aspect validé par Franck"
+ ],
+ "existant": "config/inventaire.json : 14 adresses, dont 6 gardées (/jour, /a-toi, /papiers-a-valider, /pieces, /reglages-compta, /sites) et 2 pages gardées sans adresse courte (notifications.html, siri.html), soit 8 écrans. Les 8 autres adresses sont « refaite » (étape 48) : pas touchées. Lu dans le code : papiers-a-valider.js a déjà la limite de 20 s et « Réessayer » pour sa liste (repris comme modèle) ; jour.js et jours-tel.js montrent « Réessayer » (etatErreur) seulement si la lecture échoue, jamais si elle reste muette ; huit.js (ordinateur) montre une phrase sans bouton ; un accueil venu de la copie de l'appareil reste sur « mise à jour… » sans fin ; a-toi, sites, pieces, reglages, siri : aucune limite et aucun bouton ; notifications : la vérification peut rester sur « … ». Tests d'écran : navigateur.test.js ouvre /, papiers-a-valider.test.js ouvre le sien, aucun pour les six autres.",
+ "methode": "1) Un petit fichier public/attente-max.js (script simple, chargé par les pages gardées et rangé dans sw.js) : veiller(relancer) lance une horloge de 20 s et rend fin() ; à 20 s, un bandeau fixe en haut de la page, HORS du contenu, dit « Le serveur met trop de temps à répondre. » avec « Réessayer ». Rien n'est coupé, rien n'est effacé, rien n'est relancé tout seul : la lecture continue, la réponse tardive s'affiche par le chemin actuel et le bandeau part. « Réessayer » oublie les attentes en cours puis relance la lecture. suivre(promesse, relancer) fait la même chose pour une page simple et, si la lecture échoue (pas un 401), le bandeau propose aussi « Réessayer » ; le message actuel de la page reste. Texte posé par textContent. 2) jour.js : api() veille seulement les LECTURES (sans corps, corps de la réponse compris) ; aucun délai qui rejette, donc l'accueil, les 8 jours, l'iPhone, l'ordinateur et les fiches gardent leur code et leurs affichages ; charger() oublie d'abord les attentes de la vue quittée ; l'envoi de la file de gestes au démarrage et l'attente d'un geste en route sont veillés aussi (bandeau, geste ni coupé ni renvoyé) ; « Réessayer » = charger(vue en cours, garder). Pas de veille sur le temps où l'utilisateur écrit ou garde une carte ouverte. 3) a-toi (ouverture et relecture après « C'est fait », liste gardée), siri, notifications (vérification et clé), sites (chaque onglet), pieces, reglages : suivre() autour de la lecture, et un numéro de tour : une réponse plus ancienne que la dernière demandée n'affiche rien, ni par-dessus le mot de passe en cours de saisie. 4) papiers-a-valider : la liste a déjà sa limite ; l'attente d'une image est veillée par le même bandeau, « Réessayer » oublie la promesse gardée et en lance une neuve, et une image tardive s'affiche quand même. 401 : l'erreur porte une marque, sans bouton. Une LECTURE de l'accueil qui répond 200 avec un corps illisible devient un échec (avant : objet vide), les gestes gardent leur règle. 5) Numéros ?v= montés et VERSION de sw.js. 6) Test tests/ecrans-gardes.test.js : la liste vient de config/inventaire.json ; un écran gardé sans cas = échec ; adresses servies selon les rewrites de vercel.json ; sw.js rendu muet par le serveur de test. Pour chaque écran, vrai navigateur, 390 et 1440 px : réponse normale sans erreur ni défilement de côté ; serveur muet et horloge avancée de 20 s = message et bouton visibles et touchables ; le bouton relance et l'écran s'affiche.",
+ "preuve_de_fin": "tests/ecrans-gardes.test.js : 8 écrans sur 8, rouge avant le code pour ceux qui n'ont pas de limite, vert après ; npm test 0 échec ; puis en ligne, chaque écran gardé ouvert une fois",
+ "cas_reels": [
+  {
+   "cas": "Serveur qui répond vite",
+   "attendu": "même écran qu'aujourd'hui, aucun message",
+   "piege": false
+  },
+  {
+   "cas": "Serveur muet à l'ouverture de chaque écran gardé",
+   "attendu": "à 20 s : bandeau clair et « Réessayer » ; avant 20 s : l'attente actuelle",
+   "piege": false
+  },
+  {
+   "cas": "Réponse lente mais bonne (30 s, base chargée), sur tous les écrans, accueil compris",
+   "attendu": "bandeau à 20 s, puis l'écran s'affiche seul à l'arrivée de la réponse et le bandeau part",
+   "piege": true
+  },
+  {
+   "cas": "« Réessayer » touché, puis l'ancienne réponse arrive après la nouvelle",
+   "attendu": "l'ancienne ne remplace jamais la nouvelle",
+   "piege": true
+  },
+  {
+   "cas": "Onglet de /sites changé pendant une lecture",
+   "attendu": "seul le dernier onglet demandé s'affiche ; la description tapée et non enregistrée est gardée",
+   "piege": true
+  },
+  {
+   "cas": "Accueil déjà affiché (journée gardée) et relecture muette",
+   "attendu": "l'accueil reste, bandeau et « Réessayer » par-dessus ; rien n'est effacé ; même chose sur l'iPhone et l'ordinateur",
+   "piege": true
+  },
+  {
+   "cas": "Geste (cocher, créer, dicter) avec un serveur lent de plus de 20 s",
+   "attendu": "aucune limite, aucun double envoi : règle G-1 inchangée",
+   "piege": true
+  },
+  {
+   "cas": "Entête reçue mais corps qui n'arrive jamais",
+   "attendu": "compte comme muet : bandeau à 20 s",
+   "piege": true
+  },
+  {
+   "cas": "Session finie (401)",
+   "attendu": "message de connexion actuel, sans « Réessayer » ajouté",
+   "piege": true
+  },
+  {
+   "cas": "Page des notifications : sw.js muet, ou téléphone sans notifications",
+   "attendu": "muet = message et « Réessayer » ; sans notifications = phrase actuelle",
+   "piege": true
+  },
+  {
+   "cas": "Nouvel écran marqué « gardée » dans l'inventaire sans cas dans le test",
+   "attendu": "npm test échoue et le nomme",
+   "piege": true
+  },
+  {
+   "cas": "Geste gardé hors ligne, envoyé au démarrage vers un serveur muet",
+   "attendu": "bandeau à 20 s, « Réessayer » lit la page ; le geste n'est ni coupé ni renvoyé deux fois",
+   "piege": true
+  },
+  {
+   "cas": "Carte ouverte ou saisie en cours plus de 20 s alors que la réponse est arrivée",
+   "attendu": "aucun bandeau : ce n'est pas le serveur qu'on attend",
+   "piege": true
+  },
+  {
+   "cas": "Vue quittée pendant une lecture muette, autre vue lue normalement",
+   "attendu": "pas de bandeau pour la vue quittée",
+   "piege": true
+  },
+  {
+   "cas": "Image d'un papier muette, puis « Rouvrir le papier »",
+   "attendu": "bandeau à 20 s ; « Réessayer » lance vraiment une nouvelle lecture ; l'image tardive s'affiche",
+   "piege": true
+  },
+  {
+   "cas": "Réglages : rubrique touchée pendant que le bandeau est là",
+   "attendu": "le bandeau et son bouton restent",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "réponse vide ou pas du JSON : même message d'échec avec « Réessayer », jamais un écran vide présenté comme complet",
+  "service_sature": "au plus 20 s d'attente puis message ; aucune relance automatique, pour ne pas charger une base déjà saturée",
+  "donnee_absente": "inchangé : chaque page garde ses propres phrases"
+ },
+ "avis_avant_code": {
+  "relecteur": "agents indépendants a024e067f58de6350 (1er avis : non) puis a08bc9e38523681e4 (Claude Sonnet, lecture seule), différents de l'auteur",
+  "verdict": "pro",
+  "avis": "Premier avis « non » : la limite coupait la lecture dans api() et perdait la réponse tardive ; méthode changée pour un bandeau hors du contenu, sans rien couper. Deuxième avis « pro », aucun GRAVE ; ses remarques (corps illisible de l'accueil, image tardive, marque du 401, place de la veille avant le catch) sont reprises dans la méthode avant le code."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "étape 67 (inventaire) en ligne depuis le 23/12 à 0 h 57 ; le lot part de main 8cb128cf"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "accord écrit du fil de l'étape 48 le 23/12 : il garde justes.html, justes.js et vercel.json ; ici vercel.json n'est pas touché ; branches récentes regardées ; config/inventaire.json et docs/INDEX-FICHIERS.md : lignes ajoutées seulement"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Chromium présent en local et en recette ; données inventées dans le test ; aucun accès nouveau"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "aucune lecture coupée ni rejetée : le pire est un bandeau de trop, que l'on ferme par « Réessayer » ou par l'arrivée de la réponse ; aucun geste d'écriture n'est limité"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucune donnée écrite ni changée"
+  }
+ }
+}

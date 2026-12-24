@@ -289,9 +289,7 @@ test('lot 24 : décisions d’expert (règle + source), toutes ou rien, écart p
 });
 
 test('lot 24 : config/decisions-ecarts.json bien formée (règle, source, statut connu, montants entiers)', async () => {
-  const { createRequire } = await import('node:module');
-  const req = createRequire(import.meta.url);
-  const c = req('../config/decisions-ecarts.json');
+  const c = (await import('./aide-reglages-prives.js')).configLue('decisions-ecarts.json');
   assert.ok(c._source && Array.isArray(c.decisions) && c.decisions.length);
   for (const d of c.decisions) {
     assert.ok(d.id && Number.isInteger(d.an) && STATUTS_ECARTS.includes(d.statut) && d.regle && d.source, d.id);
@@ -301,9 +299,9 @@ test('lot 24 : config/decisions-ecarts.json bien formée (règle, source, statut
 });
 
 test('relecture lot 24 : « chacun » jamais pour expliquer ; statut a-corriger', () => {
-  const base = { fec: [F(1, '2025-12-31', '616100', 19054, 0, 'PNO')], lignes: [], pieces: [], liens: [], cfg, an: 2025 };
-  const d = { id: 'x', an: 2025, statut: 'explique', chacun: true, regle: 'r', source: 's', ecarts: [{ cle: 'f1', montant: 19054 }, { cle: 'absent', montant: 1 }] };
+  const base = { fec: [F(1, '2025-12-31', '616100', 20271, 0, 'PNO')], lignes: [], pieces: [], liens: [], cfg, an: 2025 };
+  const d = { id: 'x', an: 2025, statut: 'explique', chacun: true, regle: 'r', source: 's', ecarts: [{ cle: 'f1', montant: 20271 }, { cle: 'absent', montant: 1 }] };
   assert.equal(ecartsFec({ ...base, decisions: [d] }).compte.explique, 0);
-  const c = ecartsFec({ ...base, decisions: [{ ...d, chacun: false, statut: 'a-corriger', ecarts: [{ cle: 'f1', montant: 19054 }] }] });
+  const c = ecartsFec({ ...base, decisions: [{ ...d, chacun: false, statut: 'a-corriger', ecarts: [{ cle: 'f1', montant: 20271 }] }] });
   assert.equal(c.compte['a-corriger'], 1);
 });

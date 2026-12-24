@@ -8,14 +8,15 @@ const G = 'https://graph.microsoft.com/v1.0';
 // 20/11 (contre-audit) : lecture OneDrive commune avec l'outil LMNP (module sans dépendance, pas de boucle d'import)
 import { cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { COMMUN as CONFIG_COMMUN } from './_config.js';
+import { siLu } from './_prive.js';
 
 // 04/12 : clés de partage et chiffres partagés (avec leur source) dans config/commun.json (rien d'écrit en dur ici).
-export const BASE = CONFIG_COMMUN.base;
+export const BASE = siLu(() => CONFIG_COMMUN.base);
 
 const arrondi = (x) => Math.round(x * 100) / 100;
 
 // 04/12 (audit B8) : montant écrit à la française. Accepte « 6 392,50 », « 6.392,00 » (point des milliers + virgule),
-// « 3688.30 » (point décimal), « 1.234.567 » (plusieurs points = milliers). Refuse « 6.392 » (un point suivi de 3 chiffres :
+// un nombre à point décimal, « 1.234.567 » (plusieurs points = milliers). Refuse « 6.392 » (un point suivi de 3 chiffres :
 // 6 392 € ou 6,392 € ?) et tout texte illisible. Rend { n } ou { erreur } (jamais 0 en silence).
 const BLANCS = /[\s\u00a0\u202f€]/g;
 export function lireMontantFr(v) {
@@ -27,7 +28,7 @@ export function lireMontantFr(v) {
   else if (/^-?\d+,\d+$/.test(s)) t = s.replace(',', '.');                                     // 35000,50
   else if (/^-?\d{1,3}\.\d{3}$/.test(s)) return { erreur: `Montant ambigu « ${v} » (un point suivi de 3 chiffres) : écris les milliers avec une espace (6 392) et les décimales avec une virgule (6,392).` };
   else if (/^-?\d{1,3}(\.\d{3}){2,}$/.test(s)) t = s.replace(/\./g, '');                     // 1.234.567
-  else if (/^-?\d+(\.\d+)?$/.test(s)) t = s;                                                 // 3688.30, 35000
+  else if (/^-?\d+(\.\d+)?$/.test(s)) t = s;                                                 // point décimal ou entier
   else return { erreur: `Montant illisible « ${v} ».` };
   return { n: Number(t) };
 }
@@ -120,7 +121,7 @@ export async function modifierCommun(at, chemin, valeurNouvelle, note = '') {
 // ch = chiffres LMNP (montants en centimes, lignes par bien). Rend une ligne par chiffre partagé connu pour l'année.
 /** @type {Array<{ flux: string[], part?: string, bien: string, sens: string, mots: RegExp, sauf?: RegExp } & Record<string, any>>} */
 const CONTROLES = /** @type {any} */ (CONFIG_COMMUN.controles); // config/commun.json (« mots » et « sauf » compilés en expressions)
-const ECARTS_EXPLIQUES = CONFIG_COMMUN.ecartsExpliques || []; // écarts acceptés, chacun avec sa cause écrite
+const ECARTS_EXPLIQUES = siLu(() => CONFIG_COMMUN.ecartsExpliques || []); // écarts acceptés, chacun avec sa cause écrite
 export function controleCommun(ch, base, an) {
   const out = [];
   for (const c of CONTROLES) {

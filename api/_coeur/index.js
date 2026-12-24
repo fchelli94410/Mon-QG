@@ -85,7 +85,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       case 'reunir_relances':
         return oui ? reunirRelances(action.garder, action.retirer) : { rien: true };
       case 'fermer_relance':
-        return !oui ? { rien: true, brouillon_relance: action.relance } : action.element ? (await import('./ecrire2.js')).cocherElement({ base, action, jour: aujourdhui(), fermer: () => fermerRelance(action.relance, 'reponse', action.mail || null) }) : fermerRelance(action.relance, 'reponse', action.mail || null);
+        return !oui ? { rien: true } : action.element ? (await import('./ecrire2.js')).cocherElement({ base, action, jour: aujourdhui(), fermer: () => fermerRelance(action.relance, 'reponse', action.mail || null) }) : fermerRelance(action.relance, 'reponse', action.mail || null);
       case 'creer_relance':
         return oui ? creerRelance({ ...action.donnees, forcer: true }) : { rien: true };
       case 'etape_dossier': {
@@ -674,7 +674,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
 }
 
 // Même personne : une adresse mail en commun, ou au moins 2 mots du nom en commun (1 si le nom n'a qu'un mot).
-// « SIP Arles (impots.gouv) » = « SIP Arles (impots.gouv) – Mme Verlhac » = « SIP Arles ; conciliateur@dgfip… ».
+// « SIP Arles (impots.gouv) » = « SIP Arles (impots.gouv) – Mme Nom » = « SIP Arles ; conciliateur@dgfip… ».
 export function memeContact(a, b) {
   if (!a || !b) return false;
   const adr = (s) => new Set((String(s).toLowerCase().match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) || []));

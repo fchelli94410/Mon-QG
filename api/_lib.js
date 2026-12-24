@@ -2,6 +2,7 @@
 // Règle d'or : on LIT, on CRÉE et on MODIFIE des fiches Notion. On ne SUPPRIME jamais rien.
 
 import crypto from 'node:crypto';
+import { COOKIE_ECRAN, sessionEcran, lecturePermise } from './_session_ecran.js';
 
 const NOTION_VERSION = '2026-03-11';
 const DEFAULT_DATA_SOURCE = '53bab60e-ece1-4f9e-b5fd-c5f0b4957d0f'; // base « Planning par date »
@@ -60,6 +61,9 @@ function readCookie(req, name) {
   return '';
 }
 
+/** valeur telle quelle, sans décodage : un cookie abîmé ne lève pas d'exception */
+const cookieBrut = (/** @type {any} */ req, /** @type {string} */ nom) => { const m = String(req.headers.cookie || '').split(';').map((/** @type {string} */ x) => x.trim()).find((/** @type {string} */ x) => x.startsWith(nom + '=')); return m ? m.slice(nom.length + 1) : ''; };
+
 export function isLoggedIn(req) {
   const { password } = config();
   if (!password) return false;
@@ -72,7 +76,7 @@ export function isLoggedIn(req) {
 // elle ne donne que les lectures (GET) : toute écriture est refusée (403), même avec un cookie valide.
 const COOKIE_LECTURE = 'qg_lecture';
 // clés, coffre des accès, robots et tâches qui écrivent même en GET : jamais pour la session lecture seule
-const OPS_INTERDITES_LECTURE = new Set(['siri-cle', 'lmnp-coffre', 'lmnp-identifiants', 'sites', 'lmnp-collecte', 'lmnp-robot-bilan', 'garde', 'maint', 'tri', 'entretien', 'regrouper', 'drapeaux', 'secours-mails', 'secours-brief', 'coeur-transfert', 'memoire', 'amails', 'reponses', 'papier-image']);
+const OPS_INTERDITES_LECTURE = new Set(['siri-cle', 'lmnp-coffre', 'lmnp-identifiants', 'sites', 'lmnp-collecte', 'lmnp-robot-bilan', 'garde', 'maint', 'tri', 'entretien', 'regrouper', 'drapeaux', 'secours-mails', 'secours-brief', 'coeur-transfert', 'memoire', 'amails', 'reponses', 'papier-image', 'sans-justificatif', 'ecarts-constates']);
 const valeurLecture = (secret) => crypto.createHmac('sha256', secret).update('mon-qg-lecture-v1').digest('hex');
 const egal = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 export function lectureSeule(req) {
@@ -125,6 +129,11 @@ export function guard(req, res) {
       const op = new URL(req.url || '/', 'http://x').searchParams.get('op') || '';
       if (req.method === 'GET' && !OPS_INTERDITES_LECTURE.has(op)) return true;
       send(res, 403, { error: 'lecture_seule', message: 'Session robot en lecture seule : aucune modification.' });
+      return false;
+    }
+    if (sessionEcran(cookieBrut(req, COOKIE_ECRAN), [token, password])) { // 23/12 : robot d'écran, liste fermée (api/_session_ecran.js)
+      if (lecturePermise(req)) return true;
+      send(res, 403, { error: 'lecture_seule', message: 'Session du robot d’écran : lecture non permise.' });
       return false;
     }
     send(res, 401, { error: 'login' });

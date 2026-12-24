@@ -1,0 +1,101 @@
+{
+  "lot": "72a-lecture-privee",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agent indépendant a76fd9ca2d89a3bbd",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : les réglages lus sont les mêmes qu'avant, aucune valeur ni aucun calcul ne change",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 72, « Fini quand » : 0 montant et 0 nom de personne dans config/ du dépôt, contrôlé par un test bloquant ; les valeurs déplacées en base. Ce lot est la première partie : le chemin de lecture des valeurs en base, prouvé en ligne, sans rien retirer",
+        "fait": false,
+        "raison": "le chemin de lecture est codé et essayé ; l'écriture en base attend l'accord de l'utilisateur (carte du 23/12), donc aucun réglage n'est listé et l'empreinte ne peut pas encore être vue en ligne"
+      },
+      {
+        "demande": "Demande du coordinateur du 23/12 : commencer par l'inventaire complet et le tri par risque",
+        "fait": true,
+        "preuve": "inventaire et tri par risque dans /mnt/project-files/securite/etape-72/inventaire.md, sans aucune valeur"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Construction en ligne avec les clés, jeu présent en base",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-6, données inventées"
+      },
+      {
+        "cas": "Le jeu lu n'a pas la bonne empreinte (ligne changée à la main, ordre des clés changé par la base)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-5, données inventées"
+      },
+      {
+        "cas": "Ce lot ne retire rien : le jeu en base dit autre chose que config/",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-2, données inventées"
+      },
+      {
+        "cas": "Poste d'un autre fil, robot GitHub, essais de la recette : ni clé ni fichier généré",
+        "fait": true,
+        "preuve": "suite complète verte sans clé ni fichier généré : 7 589 réussis, 0 échec"
+      },
+      {
+        "cas": "Copie de secours Render, sans clé pour l'instant",
+        "fait": true,
+        "preuve": "render.yaml non modifié ; sans fichier généré, config/ tel quel (tests/reglages-prives.test.js, essai 72a-2, données inventées)"
+      },
+      {
+        "cas": "Deux fichiers de réglages privés, ou un chemin à deux niveaux (« societe.capital »)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-3, données inventées et 72a-8"
+      },
+      {
+        "cas": "Lectures directes de config/perso.json sans passer par api/_config.js (api/_compta_faits_avis.js et api/_compta_faits_cases41.js)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-9, données inventées"
+      },
+      {
+        "cas": "Le fichier généré commité par erreur dans le dépôt public",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-7, données inventées"
+      },
+      {
+        "cas": "Journal de construction ou d'exécution",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-6, données inventées et 72a-7"
+      },
+      {
+        "cas": "Retour à une version d'avant",
+        "fait": true,
+        "preuve": "lu dans le code : le script ne fait que lire la base, chaque jeu a sa propre clé"
+      },
+      {
+        "cas": "Un correctif change seulement le script de construction",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-10, données inventées"
+      },
+      {
+        "cas": "Le script de construction lui-même est cassé (faute de code, module absent)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-10, données inventées ; écriture impossible essayée par le relecteur : la construction continue"
+      },
+      {
+        "cas": "Quelqu'un essaie de deviner les valeurs à partir de l'empreinte publique",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-4, données inventées"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/reglages-prives.test.js, essai 72a-5, données inventées et 72a-6",
+      "service_sature": "tests/reglages-prives.test.js, essai 72a-6, données inventées : 3 essais au plus",
+      "donnee_absente": "tests/reglages-prives.test.js, essai 72a-6, données inventées : ligne absente et clé absente"
+    },
+    "tests": "suite complète le 23/12 : 7 589 réussis, 0 échec, 140 sautés (données chiffrées sans clé sur ce poste)",
+    "retour_arriere": "git revert du lot ; aucune donnée écrite",
+    "controle_en_ligne": "journal de construction Vercel : « aucun fichier listé, fichier vide rangé » ; journal d'exécution : « fichier généré lu, aucun réglage listé », jamais « absent »"
+  },
+  "base": "8cb128cfc25ea2d8fddee71bb6adada9b47a549c",
+  "relu": "1c86953f589cac6ec377266b9ac431232b65e70b",
+  "rapport": "docs/lots/LOT-72a-lecture-privee-relecture.md",
+  "rapport_sha256": "a3c9b35796bc2a204aca78942d3a007a7059922f03281eafd7274cd31ba2fb47"
+}

@@ -40,7 +40,7 @@ test('A-15 bloquant « 0 pièce hors règle » : règle de lien hors de la liste
   assert.throws(() => avecCodes([{ piece: 'p', ligne: 'l', regle: 'unique', raison: 'deux à la fois' }]), /hors règle/);
   assert.equal(avecCodes([{ piece: 'p', ligne: 'l', regle: 'unique+ocr', raison: null }])[0].raison_code, null);
   const j = lire('compta/preuves/joindre.js'), g = lire('compta/preuves/gerants.js');
-  const code = new Set([...[...j.matchAll(/suffixe\(p, ([^\n]*?)\), raison: null/g)].flatMap((m) => [...m[1].matchAll(/'([a-z_]+)'/g)].map((x) => x[1])), ...[...g.matchAll(/'(gerant-1:[a-z]+)'/g)].map((m) => m[1])]);
+  const code = new Set([...[...j.matchAll(/suffixe\(p, ([^\n]*?)\), raison: null/g)].flatMap((m) => [...m[1].matchAll(/'([a-z_]+)'/g)].map((x) => x[1])), ...[...g.matchAll(/'(gerant-1:[a-z-]+)'/g)].map((m) => m[1])]);
   assert.deepEqual([...code].sort(), Object.keys(REGLES_LIENS).sort());
   assert.equal((j.match(/raison: null \}/g) || []).length, (j.match(/suffixe\(p, [^\n]*?\), raison: null \}/g) || []).length, 'aucun lien posé sans passer par une règle nommée');
 });

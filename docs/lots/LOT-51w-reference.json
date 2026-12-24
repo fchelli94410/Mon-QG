@@ -1,0 +1,106 @@
+{
+  "lot": "51w-reference",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agent indépendant sonnet a21e6ff2b881b3ebc",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : essais et tableau d'essais seulement ; aucun calcul ni règle changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : un test par règle, tableau règle ↔ test sans trou : les 27 règles numérotées de docs/REFERENCE.md dans un tableau contrôlé, dont l'essai lit lui-même les numéros",
+        "fait": true,
+        "preuve": "tests/compta-lot51w-reference.test.js, essai « référence : chaque phrase de chaque règle a sa ligne, à jour, et rien de plus » ; tests/compta-lot51w-reference.test.js, essai « référence : chaque essai nommé réussit sans la panne et échoue avec elle »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Phrase d'une règle changée ou retirée",
+        "fait": true,
+        "preuve": "tests/compta-lot51w-reference.test.js, essai « référence : règle ajoutée, retirée, changée, coupée ou renumérotée ; ligne vide ou déclassée : échec »"
+      },
+      {
+        "cas": "Règle ajoutée après la dernière, sans numéro, ou numéro sauté",
+        "fait": true,
+        "preuve": "tests/compta-lot51w-reference.test.js, essai « référence : règle ajoutée, retirée, changée, coupée ou renumérotée ; ligne vide ou déclassée : échec »"
+      },
+      {
+        "cas": "Phrase avec essai déclassée en « sans code » ou « hors calcul »",
+        "fait": true,
+        "preuve": "tests/compta-lot51w-reference.test.js, essai « référence : règle ajoutée, retirée, changée, coupée ou renumérotée ; ligne vide ou déclassée : échec »"
+      },
+      {
+        "cas": "Même panne citée deux fois",
+        "fait": true,
+        "preuve": "tests/compta-lot51w-reference.test.js, essai « référence : règle ajoutée, retirée, changée, coupée ou renumérotée ; ligne vide ou déclassée : échec »"
+      },
+      {
+        "cas": "Règle qui nomme un bien",
+        "fait": true,
+        "preuve": "tests/compta-lot51w-reference.test.js, essai « référence : chaque phrase de chaque règle a sa ligne, à jour, et rien de plus »"
+      },
+      {
+        "cas": "La même part de ligne envoyée deux fois avec un total juste",
+        "fait": true,
+        "preuve": "tests/compta-lot51w-reference.test.js, essai « règle 8 : la même part envoyée deux fois : aucune n'est classée, même si le total tombe juste »"
+      },
+      {
+        "cas": "Parts à un centime de la ligne",
+        "fait": true,
+        "preuve": "tests/compta-lot51w-reference.test.js, essai « règle 8 : parts dont la somme manque d'un centime : aucune n'est classée »"
+      },
+      {
+        "cas": "Montant avec centimes ou date complète dans le motif d'une règle de classement",
+        "fait": true,
+        "preuve": "tests/compta-lot51w-reference.test.js, essai « règle 9 : un montant dans le motif d'une règle est refusé » ; tests/compta-lot51w-reference.test.js, essai « règle 9 : une date dans le motif d'une règle est refusée »"
+      },
+      {
+        "cas": "TVA lue sur une facture, différente du cinquième du hors taxe",
+        "fait": true,
+        "preuve": "tests/compta-lot51w-reference.test.js, essai « règle 10 : la TVA déductible est celle lue sur la facture, même quand elle n'est pas le cinquième du hors taxe »"
+      },
+      {
+        "cas": "Nuit louée en direct et déjà prise par une plateforme",
+        "fait": true,
+        "preuve": "tests/compta-lot51w-reference.test.js, essai « règle 13 : nuits déclarées en direct, à prouver : comptées, sauf une nuit déjà prise par une plateforme »"
+      },
+      {
+        "cas": "Ordre nouveau noté en partie H, ligne en tête du document ou titre glissé entre deux règles",
+        "fait": true,
+        "preuve": "tests/compta-lot51w-reference.test.js, essai « référence : règle ajoutée, retirée, changée, coupée ou renumérotée ; ligne vide ou déclassée : échec »"
+      },
+      {
+        "cas": "Nuit déclarée en direct",
+        "fait": true,
+        "preuve": "tests/regles-reference.json, phrase 13.1 ; tests/compta-lotA25.test.js, essai « A25 : séjours directs déclarés »"
+      },
+      {
+        "cas": "Fraction d'un bien écrite sans pièce",
+        "fait": true,
+        "preuve": "tests/regles-reference.json, phrase 12.1, « sans_code » ; tests/compta-lot51w-reference.test.js, essai « référence : chaque phrase de chaque règle a sa ligne, à jour, et rien de plus »"
+      },
+      {
+        "cas": "Séjour Abritel payé un autre mois que sa fin",
+        "fait": true,
+        "preuve": "tests/regles-reference.json, phrase 11.2, « sans_code » ; tests/compta-lot51w-reference.test.js, essai « référence : chaque phrase de chaque règle a sa ligne, à jour, et rien de plus »"
+      },
+      {
+        "cas": "Ligne de banque sans pièce reliée",
+        "fait": true,
+        "preuve": "tests/compta-lot51w-reference.test.js, essai « règle 6 : ligne sans pièce : raison et montant dits, hors du total prouvé » ; tests/compta-lot51w-reference.test.js, essai « règle 4 : banque et pièce reliées : prouvé ; la même ligne de banque sans pièce reliée : rien de prouvé »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot51w-reference.test.js, essai « référence : règle ajoutée, retirée, changée, coupée ou renumérotée ; ligne vide ou déclassée : échec »",
+      "service_sature": "aucun réseau ; tests/compta-lot51w-reference.test.js, essai « référence : chaque essai nommé réussit sans la panne et échoue avec elle »",
+      "donnee_absente": "tests/compta-lot51w-reference.test.js, essai « référence : chaque essai nommé réussit sans la panne et échoue avec elle »"
+    },
+    "tests": "13 sur 13 : tests/compta-lot51w-reference.test.js ; aucun code de calcul changé",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir dans l'appli : essais seulement"
+  },
+  "base": "cc51bf29098484fee877da58c3e54d26e0bbc074",
+  "relu": "7981900582887a6ed631b1f19ed0c53286c75e96",
+  "rapport": "docs/lots/LOT-51w-reference-relecture.md",
+  "rapport_sha256": "fd64721a6b79e2fa7461d86e82d4a641be6e73c46a15a3c327ea50261c5ba11c"
+}

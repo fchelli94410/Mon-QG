@@ -1,0 +1,258 @@
+{
+ "_note": "Lot 52b (tests/valeurs-privees.test.js) : lignes de tests/ et docs/ qui portent encore une valeur privée, par fichier et par genre, sans la valeur. Ce compte ne fait que baisser (lots 52c et 52d) : ne jamais l'augmenter. permis = ligne motivée : { fichier, genre, lignes, raison }.",
+ "restes": {
+  "docs/AUDIT-2026-12-03.md": {
+   "nom": 1
+  },
+  "docs/AUDIT-COLLECTE-2026-12-07.md": {
+   "adresse mail": 7,
+   "montant entier": 1
+  },
+  "docs/AUDIT-FAILLES.md": {
+   "montant entier": 2
+  },
+  "docs/AUDIT-PROMPT-COLLECTE-2026-12-06.md": {
+   "adresse mail": 8
+  },
+  "docs/CADRAGE-COMPTA.md": {
+   "montant entier": 3
+  },
+  "docs/CAHIER-DES-CHARGES-AGENDA.md": {
+   "nom": 2
+  },
+  "docs/CAHIER-DES-CHARGES-COMPTA.md": {
+   "montant entier": 13,
+   "adresse mail": 3,
+   "montant": 3
+  },
+  "docs/CONFIGURATION.md": {
+   "montant entier": 1
+  },
+  "docs/DECISIONS.md": {
+   "montant entier": 14,
+   "adresse mail": 1,
+   "montant": 13,
+   "nom": 1
+  },
+  "docs/INDEX-FICHIERS.md": {
+   "adresse mail": 2,
+   "montant entier": 1
+  },
+  "docs/LISTE-100.md": {
+   "adresse mail": 1,
+   "montant entier": 4,
+   "montant": 3
+  },
+  "docs/MATRICE-EXIGENCES-AGENDA.md": {
+   "montant entier": 1
+  },
+  "docs/MATRICE-EXIGENCES.md": {
+   "adresse mail": 2,
+   "montant": 2,
+   "montant entier": 8,
+   "nom": 1
+  },
+  "docs/PLAN-TESTS-COMPTA.md": {
+   "montant entier": 1
+  },
+  "docs/PROMPT-COLLECTE-CORRIGE-2026-12-06.md": {
+   "adresse mail": 5
+  },
+  "docs/PROMPT-FERMETURE-AUTO.md": {
+   "nom": 2
+  },
+  "docs/SPECIFICATIONS-COMPTA.md": {
+   "montant entier": 3
+  },
+  "docs/archives/CAHIER-DES-CHARGES.md": {
+   "nom": 1
+  },
+  "docs/archives/ETAT-DES-LIEUX.md": {
+   "montant entier": 4
+  },
+  "docs/archives/LMNP-CAHIER-DES-CHARGES.md": {
+   "montant entier": 2
+  },
+  "docs/archives/LMNP-JOURNAL-DE-PROJET.md": {
+   "montant": 2,
+   "montant entier": 2
+  },
+  "docs/archives/LMNP-PLAN-DE-TRAVAIL.md": {
+   "montant entier": 1
+  },
+  "docs/archives/LMNP-PLAN-V2.md": {
+   "montant": 1,
+   "montant entier": 3
+  },
+  "docs/lancements/LOT-e48-1b.json": {
+   "montant entier": 1
+  },
+  "docs/lots/LOT-23.json": {
+   "montant entier": 1
+  },
+  "docs/lots/LOT-C3-2-a0-relecture.md": {
+   "montant entier": 1
+  },
+  "docs/lots/LOT-e48-1.json": {
+   "montant entier": 1
+  },
+  "docs/lots/LOT-e48-1b.json": {
+   "montant entier": 1
+  },
+  "docs/lots/LOT-e48-calc.json": {
+   "montant entier": 1
+  },
+  "docs/lots/LOT-e65-imprimes.json": {
+   "montant entier": 1
+  },
+  "tests/_valeurs_en_dur.mjs": {
+   "nom": 1
+  },
+  "tests/audit-7-0412.test.js": {
+   "montant entier": 1
+  },
+  "tests/audit-calculs-0412.test.js": {
+   "montant entier": 3
+  },
+  "tests/audit-calculs-2-0412.test.js": {
+   "montant entier": 1
+  },
+  "tests/audit-calculs.test.js": {
+   "montant": 2
+  },
+  "tests/chelsy-c1.test.js": {
+   "montant": 4
+  },
+  "tests/commun.test.js": {
+   "montant": 2
+  },
+  "tests/comparaison-2025.test.js": {
+   "montant entier": 1
+  },
+  "tests/comparer-cases.test.js": {
+   "montant entier": 3
+  },
+  "tests/compta-bilan-societe.test.js": {
+   "montant": 2,
+   "montant entier": 1
+  },
+  "tests/compta-cashflow.test.js": {
+   "montant": 1
+  },
+  "tests/compta-tresorerie-societe.test.js": {
+   "montant": 6,
+   "montant entier": 2
+  },
+  "tests/config-sans-montant.test.js": {
+   "nom": 4
+  },
+  "tests/config.test.js": {
+   "montant entier": 1
+  },
+  "tests/controles.test.js": {
+   "montant entier": 1
+  },
+  "tests/coupure-extournes.test.js": {
+   "montant entier": 6,
+   "montant": 7
+  },
+  "tests/d386-bilan-exploitant.test.js": {
+   "montant entier": 8
+  },
+  "tests/d72-2025-bloquant.test.js": {
+   "montant": 1,
+   "montant entier": 1
+  },
+  "tests/declaration-controles.test.js": {
+   "montant entier": 1
+  },
+  "tests/dri3916.test.js": {
+   "montant entier": 1
+  },
+  "tests/ecarts-2025.test.js": {
+   "montant entier": 2
+  },
+  "tests/ecritures.test.js": {
+   "montant": 5,
+   "montant entier": 1
+  },
+  "tests/fci.test.js": {
+   "montant entier": 3
+  },
+  "tests/feuille-societes.test.js": {
+   "montant entier": 1
+  },
+  "tests/interets-2025.test.js": {
+   "montant": 1
+  },
+  "tests/l14-grand-livre-reel-2025.test.js": {
+   "montant": 3,
+   "montant entier": 1
+  },
+  "tests/l6-historique.test.js": {
+   "montant": 2,
+   "montant entier": 3
+  },
+  "tests/l6-suivi-deduits.test.js": {
+   "montant": 4
+  },
+  "tests/liasse-is.test.js": {
+   "montant entier": 6
+  },
+  "tests/liasse-lmnp-2025.test.js": {
+   "montant entier": 6
+  },
+  "tests/lmnp-controles-0612.test.js": {
+   "montant entier": 1
+  },
+  "tests/lmnp-pieces.test.js": {
+   "montant": 1,
+   "montant entier": 5
+  },
+  "tests/lmnp.mjs": {
+   "montant entier": 23
+  },
+  "tests/perso.mjs": {
+   "montant entier": 6
+  },
+  "tests/plan-b.test.js": {
+   "montant entier": 1
+  },
+  "tests/pret-papier.test.js": {
+   "montant": 2
+  },
+  "tests/recoupements-lmnp.test.js": {
+   "montant entier": 2
+  },
+  "tests/registre39c-ouverture.test.js": {
+   "montant": 1
+  },
+  "tests/reglees.test.js": {
+   "montant entier": 1
+  },
+  "tests/routes-declaration.test.js": {
+   "montant entier": 6
+  },
+  "tests/societes-annuel.test.js": {
+   "montant entier": 1,
+   "montant": 1
+  },
+  "tests/societes-suivi.test.js": {
+   "montant entier": 11
+  },
+  "tests/tva-ventes-fci.test.js": {
+   "montant entier": 1
+  },
+  "tests/verite-3.test.js": {
+   "montant entier": 1
+  }
+ },
+ "permis": [
+  {
+   "fichier": "api/_fermeture.js",
+   "genre": "nom",
+   "lignes": 1,
+   "raison": "commentaire à nettoyer par le fil des robots, qui tient ce fichier (demandé le 23/12)"
+  }
+ ]
+}

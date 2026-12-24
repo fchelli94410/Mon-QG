@@ -1,0 +1,152 @@
+{
+ "lot": "mails-texte-1",
+ "objet": "Texte des copies de mails de plus de 90 jours retiré de la base, jamais remis par la copie, sans attente fermée à tort",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "aa873efabae55844b",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "a82cadb891e9bd62819672401797bd9bfb460b2e",
+ "relu": "76d382cf4431867419178902514405926200b572",
+ "rapport": "docs/lots/LOT-mails-texte-1-relecture.md",
+ "rapport_sha256": "f1295b5862b5208da01f9b2eb2c2da521efb20fa4f03869533f28a95704f5992",
+ "regles_comptables": "aucune : ce lot ne touche à aucun calcul comptable",
+ "fin": {
+  "points": [
+   {
+    "demande": "Retirer de la base de l'appli le texte des copies de mails de plus de 90 jours encore présents dans Outlook ; sujet, personnes, date, pièces jointes et lien restent (coordinateur, 23/12/2026, sur la demande de Franck d'enlever un maximum de copies de mails)",
+    "fait": false,
+    "raison": "outil prêt et relu ; le retrait réel attend la mise en ligne et les nombres de l'essai, son résultat sera dans controle_en_ligne"
+   },
+   {
+    "demande": "Ne jamais toucher aux vrais mails : Outlook en lecture seule",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « lecture d’Outlook seulement » ; api/_mails_retrait.js n'appelle Outlook que par ces lectures"
+   },
+   {
+    "demande": "Garder entière toute copie absente d'Outlook, en corbeille, en indésirables, non vérifiée ou à l'identifiant de forme inconnue",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « retrait » ; tests/mails-controle.test.js : « essai entier »"
+   },
+   {
+    "demande": "Ne retirer qu'après une copie complète neuve, relue et restaurée, et un essai du même retrait sur cette copie",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « robot de sauvegarde » et « robot : à blanc d’abord »"
+   },
+   {
+    "demande": "La copie des mails (robot « Mémoire totale », aujourd'hui éteint) ne remet pas le texte retiré",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « Mémoire totale ne remet pas le texte »"
+   },
+   {
+    "demande": "Donner les nombres exacts avant et après",
+    "fait": false,
+    "raison": "outil prêt et relu ; le retrait réel attend la mise en ligne et les nombres de l'essai, son résultat sera dans controle_en_ligne"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Vieux mail reçu, présent dans un dossier ordinaire d'Outlook au moment même du retrait",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « retrait : seuls les mails vus dans un dossier ordinaire » ; tests/mails-controle.test.js : « essai entier »"
+   },
+   {
+    "cas": "Vieux mail effacé d'Outlook, mis à la corbeille, aux indésirables ou dans un de leurs sous-dossiers, brouillon, ou identifiant de forme inconnue",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « retrait : seuls les mails vus » (corbeille et dossier inconnu jamais envoyés) ; tests/mails-controle.test.js : « dossiers » et « essai entier »"
+   },
+   {
+    "cas": "Mail jeté entre l'essai et le retrait, ou quelques secondes après la lecture de la page",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « retrait » : tout est relu dans Outlook, l'essai ne sert pas de liste ; dossiers relus toutes les 5 minutes : lu dans api/_mails_retrait.js, pas de test à part"
+   },
+   {
+    "cas": "Mail envoyé depuis la première année suivie par l'appli (réglage premiereAnnee de la gestion, ou l'année d'avant si elle est plus ancienne)",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « règle » (31/12, 01/01, 2028) et « envoyé gardé » (2029, par ligneMail) ; tests/mails-controle.test.js : « fonction de la base »"
+   },
+   {
+    "cas": "Mail à la limite des 90 jours, plus récent, ou sans date",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « règle » et « ligne écrite » ; tests/mails-controle.test.js : « fonction de la base » (dates trop larges refusées) et « essai entier » (90 jours pile, sans date)"
+   },
+   {
+    "cas": "Première ligne « Pièces jointes : … » écrite par l'appli",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « ligne écrite » ; tests/mails-controle.test.js : « essai entier »"
+   },
+   {
+    "cas": "Mails publicitaires, documents OneDrive, tâches, relances, journal, discussions",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « ligne écrite » ; tests/mails-controle.test.js : « essai entier » et « fonction de la base » (publicité envoyée par erreur)"
+   },
+   {
+    "cas": "« Mémoire totale » recopie un vieux mail déplacé, lu ou modifié dans Outlook",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « Mémoire totale ne remet pas le texte » (synchro, porte commune du mail envoyé, ligne refusée)"
+   },
+   {
+    "cas": "« Mémoire totale » recopie un vieux mail mis à la corbeille ou aux indésirables (ou un sous-dossier connu)",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « vieux mail en corbeille, dans un de ses sous-dossiers ou dans un dossier inconnu »"
+   },
+   {
+    "cas": "Vieux mail recopié entre la mise en ligne de ce code et la copie complète neuve",
+    "fait": true,
+    "preuve": "accepté dans la fiche ; même règle, testée par tests/mails-texte.test.js : « Mémoire totale ne remet pas le texte »"
+   },
+   {
+    "cas": "Même page rejouée après une coupure ou une réponse perdue",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « fonction de la base » (rejouée sans effet)"
+   },
+   {
+    "cas": "Vieux mail ouvert par l'outil « mémoire » de Claude, ou trouvé par une recherche",
+    "fait": true,
+    "preuve": "api/_outils_notes.js et api/_outils_dossiers.js : phrase ajoutée, relue ; tests/mails-texte.test.js : « ligne écrite » vérifie qu'elle est là"
+   },
+   {
+    "cas": "Attente ouverte depuis plus de 90 jours, vieux mail de la même société dont l'objet reprend les mots attendus et dont le texte disait « je reviens vers vous » ou « à signer »",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « attente » (objet, pièce jointe, « à signer », objet sans aucun mot, autre société)"
+   },
+   {
+    "cas": "Vieux mail mis à la corbeille puis supprimé pour de bon par Franck ou par l'appli, des semaines après le retrait",
+    "fait": false,
+    "raison": "effet normal d'un mail supprimé ; à dire à Franck avec les nombres, après le passage réel"
+   },
+   {
+    "cas": "Lancement ordinaire (nuit, dimanche) ou choix « allegement » seul",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « robot de sauvegarde » ; choix « retrait » seul = arrêt rouge"
+   },
+   {
+    "cas": "Appel direct de la porte de retrait hors du robot de sauvegarde",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « porte » et « retrait » ; tests/mails-controle.test.js : « fonction de la base » (droits)"
+   },
+   {
+    "cas": "Nombre à retirer très différent de l'essai",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « robot : à blanc d’abord »"
+   },
+   {
+    "cas": "Taille de la base après le retrait",
+    "fait": false,
+    "raison": "écrit au journal par le robot (place rendue seulement après réécriture) ; la réécriture de la table est un lot à part, à faire après le retrait"
+   },
+   {
+    "cas": "Journal public du robot",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « robot » (aucun identifiant au journal) et « retrait » (erreur réduite à un code) ; tests/mails-controle.test.js : « essai entier »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/mails-texte.test.js : « retrait » (base illisible) et « robot » (réponse sans nombres) ; tests/mails-controle.test.js : « page »",
+   "service_sature": "tests/mails-texte.test.js : « retrait » (base redemandée une fois, puis arrêt ; base trop grosse = arrêt) ; tests/mails-controle.test.js : « Outlook saturé ou muet »",
+   "donnee_absente": "tests/mails-texte.test.js : « robot de sauvegarde » (envoi non réussi) ; connexion Outlook absente : arrêt, relu, pas de test à part"
+  },
+  "tests": "suite complète le 23/12/2026 : environ 8 170 réussis, 4 échecs dus au lot (taille de fichier, listes fermées, schéma), corrigés puis relancés à 0 échec, comme les fichiers touchés par les remarques (399 tests) ; tests .mjs à 0 erreur ; eslint et tsc à 0 erreur ; la recette relance tout",
+  "retour_arriere": "git revert du lot ; textes d'origine dans l'archive chiffrée du passage de retrait",
+  "controle_en_ligne": "fait le 23/12/2026 : droits de la fonction lus en base ; passage 51322090103 réussi : 44 662 textes retirés, même nombre qu'à l'essai, aucune ligne perdue, 833 vieux mails non vus dans un dossier ordinaire gardés entiers ; archive gardée jusqu'au 23/03/2027"
+ }
+}

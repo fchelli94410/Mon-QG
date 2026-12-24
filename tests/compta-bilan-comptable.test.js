@@ -245,16 +245,16 @@ test('D66 : pièces de l’année (liens, statut), FEC plus dit « pas encore é
 
 // Relecture du lot D66 (G1, M1, M4) : liasse comparée en CENTIMES (affichée en euros), 2042 en euros ; comptes non tenus
 // « non comparé » à part ; grand livre du cabinet comparé ; chaque puce mesurée (10 mots au plus).
-test('G1 : ligne de liasse en centimes affichée en euros (−10 000 € / −10 069 € → écart 69 €) ; 2042 en euros ; non comparés à part', () => {
+test('G1 : ligne de liasse en centimes affichée en euros (−9 804 € / −9 873 € → écart 69 €) ; 2042 en euros ; non comparés à part', () => {
   const c = { erreurs: [], points: [], fec: { conforme: true }, comparaison: {
     fec: { document: 'FEC', resume: { egaux: 50, expliques: 1, aExpliquer: 0, nonCompares: 2 }, lignes: [{ compte: '164100', lib: 'EMPRUNT', nous: 0, cabinet: 500000, ecart: -500000, etat: 'non_compare', raison: 'non comparé (non tenu par le registre) : capital' }] },
     grandlivre: { document: 'Grand livre après modifs', resume: { egaux: 40, expliques: 2, aExpliquer: 1, nonCompares: 3 }, lignes: [{ compte: '606100', lib: 'EAU', nous: 100, cabinet: 0, ecart: 100, etat: 'a_expliquer' }] },
-    liasse: { document: 'Liasse 2025 corrigée', resume: { egaux: 10, expliques: 0, aExpliquer: 1 }, lignes: [{ case: 'b.310', nous: -1000000, cabinet: -1006900, ecart: 6900, etat: 'a_expliquer', raison: 'x' }] },
-    d2042: { resume: { egaux: 2, expliques: 0, aExpliquer: 1 }, lignes: [{ case: '5GF', nous: 7841, declare: 7718, ecart: 123, etat: 'a_expliquer' }] } } };
+    liasse: { document: 'Liasse 2025 corrigée', resume: { egaux: 10, expliques: 0, aExpliquer: 1 }, lignes: [{ case: 'b.310', nous: -980400, cabinet: -987300, ecart: 6900, etat: 'a_expliquer', raison: 'x' }] },
+    d2042: { resume: { egaux: 2, expliques: 0, aExpliquer: 1 }, lignes: [{ case: '5GF', nous: 8377, declare: 8254, ecart: 123, etat: 'a_expliquer' }] } } };
   const h = vue.pieces({ texte: 'définitives', liens: [{ id: 'fec', titre: 'FEC', format: 'x', lien: '/x' }] }, c, ui);
   const ligne = (/** @type {string} */ cle) => (h.split('<tr>').find((x) => x.includes(`<td>${cle}`)) || '');
-  assert.match(ligne('b.310'), /<td>-10 000,00 €<\/td><td>-10 069,00 €<\/td><td class="bc-rouge">69,00 €<\/td>/);
-  assert.match(ligne('5GF'), /<td>7 841,00 €<\/td><td>7 718,00 €<\/td><td class="bc-rouge">123,00 €<\/td>/, '2042 en euros, pas divisée par 100');
+  assert.match(ligne('b.310'), /<td>-9 804,00 €<\/td><td>-9 873,00 €<\/td><td class="bc-rouge">69,00 €<\/td>/); // inventé
+  assert.match(ligne('5GF'), /<td>8 377,00 €<\/td><td>8 254,00 €<\/td><td class="bc-rouge">123,00 €<\/td>/, '2042 en euros, pas divisée par 100'); // inventé
   assert.match(ligne('164100'), /5 000,00 €/); assert.match(ligne('164100'), /non comparé/); assert.doesNotMatch(ligne('164100'), /bc-rouge|à expliquer/);
   assert.match(h, /<li>FEC : 50 égaux, 1 expliqués, 2 non comparés<\/li>/);
   assert.match(h, /<li>Grand livre : 1 à expliquer<details/, 'trop long : le reste replié');
@@ -303,9 +303,9 @@ test('D106 : statut LMP dit en mots simples, 2042 sans numéros de case quand bl
   assert.match(h, /<button type="button" class="pill bc-bt" disabled>Voir la 2042 C PRO/, 'étape 5 grisée tant qu’elle est bloquée');
   assert.match(h, /en cours jusqu’au 31\/12/, 'B3');
   assert.match(h, /Fichier des écritures pour l’administration \(FEC\)<\/div><div class="s"><\/div>/); assert.match(h, /Grand livre<\/div><div class="s">Écritures classées par compte · tableur/); assert.doesNotMatch(h, /CSV|texte tabulé/);
-  const r = vue({ id: 'lmnp' }, { annee: AN, _photo: { an: AN, fiscal: { imposable: 0, ardFin: 2382938, deficitsFin: 2193700 } }, _bilan: b }, ui);
+  const r = vue({ id: 'lmnp' }, { annee: AN, _photo: { an: AN, fiscal: { imposable: 0, ardFin: 2382938, deficitsFin: 2166200 } }, _bilan: b }, ui);
   assert.equal((r.match(/Résultat imposable/g) || []).length, 1, 'B12 : le titre seul, plus d’étiquette répétée');
-  assert.match(r, /class="cf-2 bc-reports"><div><div class="s">Amortissements reportés sur les années suivantes<\/div><div class="bc-petit">23 829,38 €<\/div><\/div><div><div class="s">Déficits reportés<\/div><div class="bc-petit">21 937,00 €/);
+  assert.match(r, /class="cf-2 bc-reports"><div><div class="s">Amortissements reportés sur les années suivantes<\/div><div class="bc-petit">23 829,38 €<\/div><\/div><div><div class="s">Déficits reportés<\/div><div class="bc-petit">21 662,00 €/); // inventé
 });
 
 // D108 (6e passage de forme, L6 à L8) : étapes 4 et 5 en mots simples (sigle entre parenthèses) ; comparaison avec le cabinet :
@@ -370,4 +370,46 @@ test('D109 (M6) : « Tableau d’avancement » retiré (page /suivi ouverte depu
 test('D109 (M7) : étape 6 bloquée = « Bloqué tant que les étapes 4 et 5 le sont. »', () => {
   const l = etapesBilan({ an: AN, auj: PENDANT, papiers: papiersOk, ch: chOk({ feuille: { signable: false, raisons: ['contrôle rouge : LMP impossible à exclure (autres revenus inconnus)'] } }), signature: 'non signée' });
   assert.equal(par(l, 'depot').etat, ETATS.bloque); assert.equal(par(l, 'depot').detail, 'Bloqué tant que les étapes 4 et 5 le sont.');
+});
+
+// Lot 49-3 : les deux onglets de /compta montrent les papiers du même état (celui de l'Accueil), et les introuvables sont dits.
+test('49-3 : étape « Papiers complets » : introuvables dits sans changer l’état de l’étape', async () => {
+  const { etapePapiers } = await import('../api/_compta_bilan.js');
+  const avec = (n, x = {}) => etapePapiers({ ...papiersOk, ...x, total: { ...papiersOk.total, introuvable: n } });
+  assert.equal(avec(2).etat, ETATS.fait); assert.match(avec(2).detail, /aucune dépense sans papier ; 2 introuvables, déjà tranchés\.$/);
+  assert.match(avec(1).detail, / ; 1 introuvable, déjà tranché\.$/);
+  assert.equal(avec(0).detail, avec(undefined).detail); assert.doesNotMatch(avec(0).detail, /introuvable/);
+  const doublon = avec(2, { doublons: [{ statut: 'doublon possible' }] });
+  assert.equal(doublon.etat, ETATS.aFaire); assert.equal(doublon.detail, '1 papier peut-être en double ; 2 introuvables, déjà tranchés.');
+  const close = avec(3, { banque: null, annee_close: 'tout fourni' });
+  assert.equal(close.etat, ETATS.aVerifier); assert.match(close.detail, /Année close.* ; 3 introuvables, plus demandés\.$/);
+  const panne = avec(2, { erreurs_lecture: ['dossier non lu'] });
+  assert.equal(panne.etat, ETATS.aVerifier); assert.match(panne.detail, /Lecture incomplète/); assert.doesNotMatch(panne.detail, /introuvable/);
+  assert.deepEqual(par(etapesBilan({ an: AN, auj: APRES, papiers: { ...papiersOk, total: { ...papiersOk.total, introuvable: 2 } }, ch: chOk() }), 'papiers'), avec(2), 'une seule fonction');
+});
+
+test('49-3 : /api/compta-etat?s=lmnp porte l’étape de son propre état ; société : aucun champ ajouté ; erreur : rien', async () => {
+  const { OUTILS } = await import('../api/_outils_notes.js'), { opComptaEtat } = await import('../api/_compta_etat.js'), { etapePapiers } = await import('../api/_compta_bilan.js');
+  const { SOCIETES_TENUES } = await import('../api/_config.js');
+  const deux = ['etat_lmnp', 'etat_gestion'].map((n) => OUTILS.find((o) => o.name === n)), avant = deux.map((o) => o.run);
+  const lire = async (s) => { let r = null; await opComptaEtat({ url: `/api/compta-etat?s=${s}` }, {}, { send: (_r, statut, corps) => { r = { statut, corps }; }, guard: () => true }); return r; };
+  try {
+    const etat = { ...papiersOk, annee: AN, depuisCache: true };
+    for (const o of deux) o.run = async () => ({ ...etat });
+    assert.deepEqual((await lire('lmnp')).corps.etape_papiers, etapePapiers(etat));
+    assert.equal('etape_papiers' in (await lire(SOCIETES_TENUES[0].id)).corps, false);
+    deux[0].run = async () => ({ erreur: 'panne' });
+    assert.equal('etape_papiers' in (await lire('lmnp')).corps, false);
+  } finally { deux.forEach((o, i) => { o.run = avant[i]; }); }
+});
+
+test('49-3 : le bilan affiche l’étape papiers de l’état de la page ; autre année, année définitive, champ absent ou mal formé : étape du serveur', () => {
+  const vieux = { id: 'papiers', titre: 'Papiers complets', etat: 'à faire', detail: 'ANCIEN', source: 's' }, neuf = { ...vieux, detail: 'NEUF' };
+  const b = { an: AN, etapes: [vieux, { id: 'depot', titre: 'Dépôt', etat: 'fait', detail: 'AUTRE', source: 's' }] };
+  const voir = (d, x = {}) => vue({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, ...d, _bilan: { ...b, ...x } }, ui);
+  const h = voir({ etape_papiers: neuf });
+  assert.match(h, /NEUF/); assert.doesNotMatch(h, /ANCIEN/); assert.match(h, /AUTRE/); assert.equal(b.etapes[0], vieux, 'réponse du serveur pas modifiée');
+  for (const [d, x] of [[{}, {}], [{ etape_papiers: neuf, annee: AN - 1 }, {}], [{ etape_papiers: neuf }, { definitif: true }], [{ etape_papiers: { id: 'papiers' } }, {}]]) {
+    const v = voir(d, x); assert.match(v, /ANCIEN/); assert.doesNotMatch(v, /NEUF/);
+  }
 });

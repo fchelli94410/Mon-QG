@@ -6,11 +6,12 @@ import { readFileSync } from 'node:fs';
 import { ajouterSite, modifierSite, tableauSites, controlerMail, masquerLibelle, expediteurDuSite } from '../api/_sites.js';
 import { controlerEnregistrement } from '../api/_verite.js';
 import { accesRobot } from '../api/_fiche_passage.js';
+import { MOI } from './aide-adresses.js';
 
 const LE = '2026-12-07T08:00:00.000Z';
 const err = (r) => /** @type {any} */ (r).erreur || '';
-const src = { type: 'mail', id: 'AAFAUX123', de: 'facture@banque-fausse.invalid', a: 'fchelli@altedis.com', recu_le: '2026-11-23', objet: 'Votre facture de novembre', nature: 'facture' };
-const bon = { valeur: 'fchelli@altedis.com', source: src, date: '2026-12-07', methode: 'destinataire du mail reçu' };
+const src = { type: 'mail', id: 'AAFAUX123', de: 'facture@banque-fausse.invalid', a: MOI, recu_le: '2026-11-23', objet: 'Votre facture de novembre', nature: 'facture' };
+const bon = { valeur: MOI, source: src, date: '2026-12-07', methode: 'destinataire du mail reçu' };
 
 test('M-C et F-5 : IBAN repéré par blocs de 4, ce qui suit n’est pas pris ; 4 derniers caractères justes', () => {
   assert.equal(masquerLibelle('virement FR14 2004 1010 0505 0001 3M02 606 du 05 12 2026'), 'virement FR•• •••• 2606 du 05 12 2026');

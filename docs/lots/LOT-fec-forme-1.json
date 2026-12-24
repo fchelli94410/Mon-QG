@@ -1,0 +1,152 @@
+{
+ "lot": "fec-forme-1",
+ "objet": "Contrôle de forme du FEC tiré des journaux rangés de FCI et de Chelsy (étape 71)",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "a9a524fb59ac5cbe9, ac136fc921ec8e276, ac0d4ff3e272a7c28, a777ed900d4380396, a6e3af7eb87e6e237",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "7b192bbf0bd980fe1bf302925d59ec80153858b6",
+ "relu": "e5834d0b0c118a4608f7c7c82ac54e041acbb83d",
+ "rapport": "docs/lots/LOT-fec-forme-1-relecture.md",
+ "rapport_sha256": "5cddcf4a4ccbda6b975b9a87b1ac6b952a6cc5d33277a4c314c34fc8501607f5",
+ "regles_comptables": "aucune : contrôle de forme (LPF art. A47 A-1), aucune règle de calcul ni aucun montant ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 71 : FEC conforme (LPF art. A47 A-1), contrôle de forme seulement, sur les journaux FCI et Chelsy déjà produits : 18 colonnes, ordre chronologique, numérotation continue, équilibre par écriture et par journal",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : 16 tests ; les 18 colonnes, la numérotation, l'ordre par journal, l'équilibre par écriture et par journal"
+   },
+   {
+    "demande": "Avec le fil qui tient les étapes 63 et 77 : aucun changement du moteur du journal ni de la comparaison compte par compte",
+    "fait": true,
+    "preuve": "git diff base..relu : aucun fichier compta/faits/ touché ; fil prévenu de la table journaux_communs"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Journal rangé complet, tous champs présents",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « journal complet »"
+   },
+   {
+    "cas": "Journal en brouillard (aucune validation : c'est le cas de FCI et Chelsy)",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « brouillard : ValidDate vide »"
+   },
+   {
+    "cas": "Ordre du fichier : l'art. A47 A-1 VII 1° demande l'ordre chronologique de VALIDATION ; le journal est trié par journal puis par date",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « journal complet » (ordre_validation non-verifiable) et « numéros » (date qui recule)"
+   },
+   {
+    "cas": "Compte sans libellé",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « libellé de compte » (627 n'est pas 627500)"
+   },
+   {
+    "cas": "Compte de l'appli qui a un autre numéro chez le cabinet (config › correspondance ou alternatives)",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « libellé de compte » (libelle-a-verifier)"
+   },
+   {
+    "cas": "Écritures reprises du grand livre du cabinet (journal BR), pièce fabriquée par le programme",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « lettrage sans date… » (reprises-cabinet)"
+   },
+   {
+    "cas": "Compte 401 ou 411 sans compte de tiers",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « tiers » (alerte compte-de-tiers-sans-tiers)"
+   },
+   {
+    "cas": "Deux libellés différents pour le même compte dans le FEC d'avant",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « libellé de compte » (libelle-ambigu)"
+   },
+   {
+    "cas": "Libellé de journal",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « libellé de journal »"
+   },
+   {
+    "cas": "Compte de tiers sans nom",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « tiers »"
+   },
+   {
+    "cas": "Date de pièce, que le journal rangé ne garde pas",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « date de pièce » et « journal complet » (date-piece-enregistrement)"
+   },
+   {
+    "cas": "Deux écritures avec le même numéro, même date, équilibrées",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « numéros » (numero-en-double)"
+   },
+   {
+    "cas": "Ligne lettrée sans date de lettrage (13 lignes réelles)",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « lettrage sans date »"
+   },
+   {
+    "cas": "Numéros : trou, doublon, date qui recule dans un journal",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « numéros »"
+   },
+   {
+    "cas": "À-nouveaux au 1er janvier",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « à-nouveaux »"
+   },
+   {
+    "cas": "Écriture déséquilibrée, compte illisible, date hors exercice, montant non entier, débit et crédit ensemble",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « écritures fausses »"
+   },
+   {
+    "cas": "Tabulation ou retour à la ligne dans un libellé ; caractère illisible",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « libellé avec tabulation »"
+   },
+   {
+    "cas": "Ligne « à prouver » dans le journal",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « lettrage sans date… » (lignes-a-prouver) et « robot » (texte)"
+   },
+   {
+    "cas": "SIREN lu dans config › identite.siren de la société ; absent",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « libellé avec tabulation… » (SIREN absent)"
+   },
+   {
+    "cas": "Deuxième passage sans changement",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « rangement » (deja, 0 écriture)"
+   },
+   {
+    "cas": "Journal refait depuis",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « journal refait »"
+   },
+   {
+    "cas": "LMNP, et société sans journal rangé",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « location meublée » et « pannes » (journal-absent)"
+   },
+   {
+    "cas": "Autre année que 2025",
+    "fait": true,
+    "preuve": "tests/compta-fec-forme.test.js : « location meublée… » ; année inventée 2031 partout"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-fec-forme.test.js : « pannes » (journal-illisible)",
+   "service_sature": "tests/compta-fec-forme.test.js : « pannes » (lecture-ratee, ecriture-ratee, ecriture-refusee)",
+   "donnee_absente": "tests/compta-fec-forme.test.js : « pannes » (journal-absent, fec-avant-illisible) et « à-nouveaux »"
+  },
+  "tests": "suite complète après fusion de la recette : 7896 tests, 0 échec, en 4 parties ; les 7 tests .mjs, tsc et eslint sans erreur ; 140 tests sautés ici (navigateur, clé de données), joués par la recette",
+  "retour_arriere": "git revert des commits de code ; la clé base-fec-forme n'est lue par aucun calcul ni écran",
+  "controle_en_ligne": "FAIT le 23/12/2026 : Journal de banque 2025, FCI (passage 51257234392) et Chelsy (51258934526), réussis ; une ligne de forme par société (brouillard en erreur de forme, comme attendu : libellés, tiers et dates de pièce à compléter) ; clés base-fec-forme écrites pour les deux ; journaux et liasses inchangés (aucune nouvelle fin rangée)"
+ }
+}

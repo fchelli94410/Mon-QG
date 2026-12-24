@@ -1,0 +1,197 @@
+{
+  "lot": "A-55d",
+  "demande": [
+    "Étape 55 : que l'appli affiche prouvées les lignes de taxe de séjour prouvées sur pièces (versements Booking du bien géré par une conciergerie, séjours Abritel, plateforme sans aucun séjour), sans toucher au montant des loyers ; les autres lignes restent « à prouver »"
+  ],
+  "existant": "compta/faits/taxe-releves.js juge déjà chaque séjour : depuisVersements (Booking) cherche une facture de la plateforme, alors que le loyer de ce bien est le « total perçu » de la facture annuelle de la conciergerie (compta/faits/factures.js, revenu « percu »), dont l'égalité avec Airbnb + Booking payés est déjà contrôlée par entreeAutreProfil ; depuisRapportTaxe (Abritel) doute quand la taxe est plus petite que les déductions, ou quand le paiement n'est pas lu. Pièce officielle déjà rangée et jamais lue : « Rapport de paiement » d'Abritel (CSV, par bien), qui imprime revenus, commission, frais de transaction, taxe versée par la plateforme et montant à régler. Lecture une fois et rangement : api/_compta_pieces_nuits.js et releves-taxe.js › lireCsv, réutilisés. Cherché dans compta/, api/, config/ : aucun lecteur de ce rapport, aucun statut « sans objet ».",
+  "preuve_de_fin": "Tests sur données inventées verts ; rejeu hors dépôt sur les vraies pièces lues ; en ligne après le robot Classement : lignes 706 à prouver 17 → 6 avec les pièces déjà rangées, puis 4 quand les rapports de paiement du troisième bien sont rangés ; total des loyers et liasse inchangés",
+  "cas_reels": [
+    {
+      "cas": "Versement Booking, loyer du bien = total perçu de la conciergerie, total égal à Airbnb + Booking payés, net trouvé en banque",
+      "attendu": "prouvé : le loyer est la somme des nets, chaque net a sa taxe retenue",
+      "piege": false
+    },
+    {
+      "cas": "Même bien, total perçu différent de la somme des payés, ou export Airbnb absent",
+      "attendu": "à prouver, raison actuelle",
+      "piege": true
+    },
+    {
+      "cas": "Même bien, une facture de commission Booking existe aussi (lue pour ce bien, ou sans bien lu), ou le jeu des factures Booking n'est pas rangé",
+      "attendu": "à prouver : vente peut-être comptée deux fois, jamais « aucune facture » par défaut",
+      "piege": true
+    },
+    {
+      "cas": "Jeu de la conciergerie dont le loyer n'est pas l'étiquette « percu », ou avec une facture à prouver",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Versement du même bien sans taxe retenue sur une ligne, ou net introuvable en banque",
+      "attendu": "à prouver, comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Virement de ce bien classé directement au 706",
+      "attendu": "à prouver : compté deux fois",
+      "piege": true
+    },
+    {
+      "cas": "Bien sans conciergerie (factures Booking)",
+      "attendu": "règle A-55c inchangée",
+      "piege": false
+    },
+    {
+      "cas": "Séjour Abritel, taxe plus petite que les déductions. Colonnes du rapport : R « Vos Revenus », C « Frais de Commission » (≤ 0), F « Frais de transaction » (≥ 0), T « Taxe de séjour (versée par Abritel) » (≤ 0), M « Montant à régler ». Exigé : sur chaque ligne M = R − T − F (exemple inventé : R 100, T −6, F 4, M 102) ; sur le séjour ΣR = brut de l'export, −ΣC + ΣF = déductions, −ΣT = taxe du rapport officiel, ΣM + ΣT + ΣC = paiement de l'export",
+      "attendu": "prouvé : la taxe s'ajoute aux revenus, elle n'est pas dedans",
+      "piege": false
+    },
+    {
+      "cas": "Séjour payé en deux fois (deux lignes, taxe et commission sur la première)",
+      "attendu": "sommes des deux lignes ; prouvé",
+      "piege": false
+    },
+    {
+      "cas": "Séjour absent de tous les exports de paiements lus (fin d'année), présent au rapport de paiement",
+      "attendu": "prouvé si les égalités du rapport et la taxe officielle tombent juste ; aucun loyer n'est ajouté ni affiché",
+      "piege": true
+    },
+    {
+      "cas": "Revenus du rapport ≠ brut de l'export, ou commission + frais ≠ déductions",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Revenus qui contiennent la taxe : M = R − F alors que T n'est pas nulle (exemple inventé : R 106, T −6, F 4, M 102), ou signe inattendu (T ou F du mauvais signe, C positive)",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Taxe du rapport de paiement ≠ taxe du rapport officiel",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Colonne « Taxe de séjour (versée par vous) », colonne « Taxe » (autre taxe, distincte de T) ou colonne « TVA sur Commission » non nulle",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Ligne « Remboursé », ou de type vide (points de fidélité, montants « Inconnu »), pour le même numéro",
+      "attendu": "à prouver ; le fichier reste lu",
+      "piege": true
+    },
+    {
+      "cas": "Ligne « Paiement par lot », sans numéro de réservation",
+      "attendu": "écartée : ce n'est pas un séjour",
+      "piege": true
+    },
+    {
+      "cas": "Autre propriété, autres dates, autre devise au rapport de paiement",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Même ligne dans deux rapports (deux années, deux dossiers)",
+      "attendu": "comptée une fois ; même numéro de référence avec des valeurs différentes, ou ligne en double dans un même fichier : à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Colonne « Impôts retenus » non nulle à l'export",
+      "attendu": "à prouver, comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Taxe plus grande que toutes les déductions",
+      "attendu": "prouvé comme aujourd'hui, sans rapport de paiement",
+      "piege": false
+    },
+    {
+      "cas": "Séjour d'une année ancienne payé dans l'année (régularisation), absent des rapports de taxe",
+      "attendu": "reste à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Séjour déjà en doute (absent du rapport officiel de taxe)",
+      "attendu": "le rapport de paiement ne le sauve pas : à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Plateforme d'un bien sans aucun séjour de l'année : déclaration en configuration pour ce bien, cette plateforme et cette année, avec la pièce lue, sa source, sa période (du 1er janvier au 31 décembre au moins) et chaque annonce de conciergerie du bien avec ce qui la prouve",
+      "attendu": "statut « sans objet », aucune ligne 706 à prouver",
+      "piege": false
+    },
+    {
+      "cas": "Déclaration « sans objet » contredite : séjour OK lu, statut ou établissement inconnu, versement lu, facture de la plateforme (pour ce bien ou sans bien), virement de la plateforme sur ce bien ou sans bien, ligne avec des nuits ou des séjours au relevé fiscal annuel",
+      "attendu": "à prouver : la contradiction gagne",
+      "piege": true
+    },
+    {
+      "cas": "Déclaration d'une autre année, sans pièce, sans source, période incomplète, ou annonce de conciergerie du bien non citée",
+      "attendu": "ignorée : à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Réservations annulées seulement",
+      "attendu": "« sans objet » permis avec la déclaration",
+      "piege": false
+    },
+    {
+      "cas": "Relevé des réservations absent, illisible ou enregistré avant la fin de l'année",
+      "attendu": "à prouver, même avec une déclaration",
+      "piege": true
+    },
+    {
+      "cas": "Deuxième passage du robot, même entrée",
+      "attendu": "« déjà », rien relu ; version du jeu montée : recalcul au premier passage",
+      "piege": true
+    },
+    {
+      "cas": "Séjour payé sur deux années, ou ligne d'export sans date de paiement",
+      "attendu": "sommes prises sur toutes les lignes lues du numéro, toutes années ; une partie manquante rend les sommes différentes : à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Ligne « Payé » sans numéro de réservation au rapport de paiement",
+      "attendu": "fichier illisible ; seule la ligne « Paiement par lot » sans numéro est écartée",
+      "piege": true
+    },
+    {
+      "cas": "Journal du robot et comptes",
+      "attendu": "« sans objet » compté à part, jamais dans « à prouver » ni « plateforme »",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "rapport de paiement illisible (colonne absente, ligne coupée, date illisible) : pièce dite illisible, elle ne prouve rien, les doutes restent ; un montant « Inconnu » reste vide et son séjour est à prouver",
+    "service_sature": "OneDrive ou base en panne : erreur, rien d'écrit, l'ancien jeu reste (chemin existant de lirePiecesNuits)",
+    "donnee_absente": "rapport de paiement, facture de conciergerie, classement ou déclaration absents : la ligne reste à prouver avec sa raison, jamais 0"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent ab3b63b37ead77590 (après un premier avis de l'agent a4094a64db54b5899), expert-comptable et développeur indépendant",
+    "verdict": "pro",
+    "avis": "Premier avis « non » : dix manques (formule et signes d'Abritel, « sans objet » d'un bien en conciergerie, jeu de factures absent, paiements sur deux années…), tous écrits dans la fiche. Second avis « pro » avec trois précisions à coder : liste fermée des types de paiement ; versements ou relevé fiscal illisibles = pas de « sans objet » ; TVA sur commission vide admise, « Inconnu » à prouver."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots A-55-56 et A-55c en ligne et lus sur les vraies données le 23/12/2026 : 17 lignes 706 à prouver"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "30 branches distantes les plus récentes comparées à main le 23/12/2026 : aucune ne change taxe-releves.js, taxe-tva.js, releves-taxe.js, taxe-tva.json ni lecteurs.json ; le lot LMNP des factures Booking est de côté, fil prévenu par le coordinateur"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Rapports de paiement de deux biens déjà rangés dans les dossiers lus par le robot ; ceux du troisième bien demandés au fil Sites, le lot marche sans eux"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Faux « prouvé » : évité en exigeant quatre égalités au centime par séjour, et pour Booking la banque plus le total de la conciergerie ; aucun montant de loyer ni écriture ne lit ce jeu ; noms des voyageurs jamais gardés"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : les lignes redeviennent à prouver ; faits en ajout seul"
+    }
+  }
+}

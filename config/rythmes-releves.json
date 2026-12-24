@@ -1,0 +1,18 @@
+{
+  "_source": "Lot annee-en-cours-1 (23/12/2026, action 42) : quand attendre le prochain relevé d'un compte suivi et les papiers fiscaux d'un exercice. Ids = config/comptes-suivis.json (fichier à part : compta/preuves/fin-lmnp.js prend l'empreinte de comptes-suivis.json, y toucher périmerait la liasse). rythme_mois = plus long intervalle entre deux fins de relevé rangées en base (2025 et 2026, lu le 23/12/2026) ; « intervalle » = les deux fins qui le donnent ; mensuel = 1. delai_jours (temps pour que le relevé sorte et soit rangé) et papiers_fiscaux (mois-jour de l'année qui suit l'exercice) sont des réglages choisis, pas des règles officielles : les avis d'impôt sortent de fin juillet à août (impots.gouv.fr). Tests : tests/annee-en-cours.test.js.",
+  "delai_jours": 15,
+  "papiers_fiscaux": "09-30",
+  "comptes": [
+    { "id": "lcl-courant", "rythme_mois": 1 },
+    { "id": "bred-courant", "rythme_mois": 1 },
+    { "id": "ca-courant", "rythme_mois": 1 },
+    { "id": "sg-courant", "rythme_mois": 1 },
+    { "id": "n26-courant", "rythme_mois": 1 },
+    { "id": "fci-ca-courant", "rythme_mois": 1 },
+    { "id": "fci-ca-excedent", "rythme_mois": 4, "intervalle": ["2025-05-31", "2025-09-30"] },
+    { "id": "fci-ca-titres", "rythme_mois": 6, "intervalle": ["2025-07-31", "2026-01-31"] },
+    { "id": "chelsy-ca-courant", "rythme_mois": 1 },
+    { "id": "chelsy-ca-excedent", "rythme_mois": 3, "intervalle": ["2026-05-31", "2026-08-31"] },
+    { "id": "chelsy-ca-dat", "rythme_mois": 12, "intervalle": ["2024-12-31", "2025-12-31"] }
+  ]
+}

@@ -2,8 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { valeurConnue, demandeDe, marquerConnuEtDemande, texteEcrit } from '../api/_gestion.js';
+import { testVraisPerso } from './aide-reglages-prives.js';
 
-const perso = { annee2025: { sources: ['Declaration revenus 2025.pdf'], revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 27655 }, { libelle: 'CSG déductible', montant: -163 }] } };
+const perso = { annee2025: { sources: ['Declaration revenus 2025.pdf'], revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 28765 }, { libelle: 'CSG déductible', montant: -163 }] } };
 const gerant = { id: 'gerant', mots: /2042.?c.?pro|revenus? (de|du) g[ée]rant/i, connu: '1GB' };
 const greffe = { id: 'greffe', mots: /r[ée]c[ée]piss[ée]|d[ée]p[ôo]t des comptes/i };
 const manque = { periode: '2025', libelle: 'exercice 2025', etat: 'manque' };
@@ -12,31 +13,31 @@ const fci = /\bfci\b|chrisland/;
 // 06/12 (V1) : chiffre prouvé = noté, relu et rattaché à la pièce lue (empreinte)
 const PREUVE = { type: 'piece', nom: 'Declaration revenus 2025.pdf', empreinte: 'd'.repeat(64), lu_le: '2026-12-06', texte: true, montant_trouve: true };
 test('info déjà connue (1GB dans la déclaration) : jamais demandée ; verte seulement une fois prouvée (V1)', () => {
-  assert.equal(valeurConnue(gerant, 2025, perso).montant, 27655);
+  assert.equal(valeurConnue(gerant, 2025, perso).montant, 28765);
   const gris = marquerConnuEtDemande(gerant, manque, 2025, [], fci, perso);
   assert.equal(gris.etat, 'a_verifier', 'perso.json seul : non vérifié');
   assert.equal(gris.aDemander, undefined);
-  assert.match(gris.motif, /27655/);
-  const note = { libelle: 'Revenus de gérant (case 1GB)', montant: 27655, source: 'Declaration revenus 2025.pdf', date: '2026-12-06', relu: true, preuve: PREUVE, methode: 'double lecture' };
+  assert.match(gris.motif, /28765/);
+  const note = { libelle: 'Revenus de gérant (case 1GB)', montant: 28765, source: 'Declaration revenus 2025.pdf', date: '2026-12-06', relu: true, preuve: PREUVE, methode: 'double lecture' };
   const autre = { ...note, montant: 27000 };
   const contraire = marquerConnuEtDemande(gerant, manque, 2025, [], fci, { annee2025: { ...perso.annee2025, notes: [autre] } });
   assert.equal(contraire.etat, 'a_reverifier', 'preuve d’un autre montant : rouge, deux valeurs');
-  assert.match(contraire.motif, /perso\.json dit 27655 €, la pièce dit 27000 €/);
+  assert.match(contraire.motif, /perso\.json dit 28765 €, la pièce dit 27000 €/);
   const c = marquerConnuEtDemande(gerant, manque, 2025, [], fci, { annee2025: { ...perso.annee2025, notes: [note] } });
   assert.equal(c.etat, 'ok');
-  assert.match(c.fichiers[0].nom, /27655/);
+  assert.match(c.fichiers[0].nom, /28765/);
   assert.equal(valeurConnue(gerant, 2024, perso), null);
   assert.equal(valeurConnue(greffe, 2025, perso), null);
 });
 
 test('demande déjà faite par mail : « demandé à X le JJ/MM », la plus récente', () => {
   const envois = [
-    { titre: 'FCI : récépissé de dépôt des comptes', texte: 'Bonjour Vanessa, peux-tu m’envoyer le récépissé ?', personnes: 'franck@x.fr, v.soubrier@crowe-fideliance.fr', quand: '2026-12-04T10:00:00Z', lien: 'L' },
+    { titre: 'FCI : récépissé de dépôt des comptes', texte: 'Bonjour Viviane, peux-tu m’envoyer le récépissé ?', personnes: 'franck@x.fr, v.sombrail@crowe-fideliance.fr', quand: '2026-12-04T10:00:00Z', lien: 'L' },
     { titre: 'FCI : documents', texte: 'le récépissé de dépôt des comptes', personnes: 'franck@x.fr, a@b.fr', quand: '2026-02-01T10:00:00Z' }
   ];
   const d = demandeDe(greffe, manque, envois, fci);
   assert.equal(d.date, '2026-12-04');
-  assert.equal(d.a, 'v.soubrier@crowe-fideliance.fr');
+  assert.equal(d.a, 'v.sombrail@crowe-fideliance.fr');
   assert.equal(marquerConnuEtDemande(greffe, manque, 2025, envois, fci, perso).demande.date, '2026-12-04');
 });
 
@@ -45,7 +46,7 @@ test('pas de faux « demandé » : autre société, mail trop ancien, texte seul
   assert.equal(demandeDe(greffe, manque, autre, fci), null);
   const vieux = [{ titre: 'FCI récépissé', texte: '', personnes: 'f, x', quand: '2024-12-01' }];
   assert.equal(demandeDe(greffe, manque, vieux, fci), null);
-  const cite = [{ titre: 'RE: FCI', texte: 'Merci, bien reçu.\nDe : Vanessa\nVoici le récépissé de dépôt des comptes', personnes: 'f, x', quand: '2026-12-01' }];
+  const cite = [{ titre: 'RE: FCI', texte: 'Merci, bien reçu.\nDe : Viviane\nVoici le récépissé de dépôt des comptes', personnes: 'f, x', quand: '2026-12-01' }];
   assert.equal(demandeDe(greffe, manque, cite, fci), null);
   assert.equal(texteEcrit('a\nFrom: b'), 'a');
 });
@@ -63,8 +64,8 @@ import { avecConsigneChiffres } from '../api/_outils_notes.js';
 const avance = { id: 'avance', mots: /avance/i, connu: { cle: 'avis.avance', mot: 'avance', libelle: 'Avance de janvier', decalage: -1 } };
 
 test('avance de janvier : lue sur l’avis des revenus de l’année d’avant (2026 ← avis 2025), 2025 reste à chercher', () => {
-  const p = { annee2025: { avis: { avance: 2604 } } };
-  assert.equal(valeurConnue(avance, 2026, p).montant, 2604);
+  const p = { annee2025: { avis: { avance: 2837 } } };
+  assert.equal(valeurConnue(avance, 2026, p).montant, 2837);
   assert.equal(valeurConnue(avance, 2025, p), null);
 });
 
@@ -105,7 +106,7 @@ test('avis d’impôt rangé mais jamais lu : signalé « à lire » ; lu, d’u
 
 // D132 (P10 relu) : l'année close refaite par l'appli sort seulement les chiffres refaits sans écart ; avance, acomptes,
 // remboursement et RFR de l'avis restent à relire (le rejeu ne les prouve pas)
-test('les avis déjà rangés (2021 à 2025) ont leurs chiffres dans perso.json, mais non vérifiés : tous reproposés à la relecture (V1) ; l’année close dit ce qui reste (D132)', () => {
+testVraisPerso('les avis déjà rangés (2021 à 2025) ont leurs chiffres dans perso.json, mais non vérifiés : tous reproposés à la relecture (V1) ; l’année close dit ce qui reste (D132)', () => {
   const D = '03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026';
   const l = impotsNonLus([2021, 2022, 2023, 2024, 2025].map((a) => ({ nom: `${a + 1} - Avis impot ${a + 1} sur revenus ${a}.pdf`, dossier: D })));
   assert.deepEqual(l.map((f) => f.an), [2021, 2022, 2023, 2024, 2025]);

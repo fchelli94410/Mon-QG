@@ -1,0 +1,158 @@
+{
+ "lot": "ecrans-phrases-prouvees",
+ "demande": [
+  "La phrase « Tes recettes prévues dépassent 23 000 € » ne s'affiche que si le total lu les dépasse vraiment, sinon « à prouver » ou rien",
+  "Vérifier si d'autres phrases d'écran affirment quelque chose sans condition"
+ ],
+ "existant": "public/lmnp.js › vueImpot (phrase sans condition), doute déjà calculé dans la même vue (bloquant, nonFiable, fiable) ; seuil lu dans config/fiscalite.json (statutLoueurMeuble) et envoyé par api/_lmnp.js › projeter ; public/comptes.js › doute : règle déjà en ligne pour « Tout est là ». Autres phrases cherchées dans tout public/ (dépassent, tout est là, à jour, prouvé, aucun, rien, sans doute) : neuf endroits à corriger (cas ci-dessous). La règle « lecture incomplète » est écrite une seule fois, dans public/lmnp-jeu.js (déjà chargé par ces écrans), à côté de l'alerte rouge qui lit les mêmes champs. Laissés, avec la raison : solde de banque absent sous la trésorerie (dit par « Il manque ») ; mois sans loyer (dit par « provisoire ») ; api/_annee_close.js (règle de Franck du 04/12 : ne plus rien redemander pour une année close) ; « tu passes LMP » et la loi de finances 2025 (règles sourcées dans config/fiscalite.json). Signalé, hors lot : cotisations possibles en courte durée au-dessus du même seuil (CSS L611-1, 6°).",
+ "preuve_de_fin": "tests/phrases-prouvees.test.js : chaque phrase est lue dans l'écran avec des données inventées, dans chaque cas ci-dessous ; suite complète à 0 échec.",
+ "cas_reels": [
+  {
+   "cas": "Statut LMNP : recettes déjà lues au-dessus du seuil, calcul sûr",
+   "attendu": "« Tes recettes lues à ce jour dépassent 23 000 € », avec leur montant",
+   "piege": false
+  },
+  {
+   "cas": "Statut LMNP : recettes lues sous le seuil, prévision de l'année au-dessus",
+   "attendu": "dit comme une prévision (« dépasseraient »), jamais comme un fait",
+   "piege": true
+  },
+  {
+   "cas": "Statut LMNP : prévision sous le seuil ou juste égale au seuil (la loi dit « excèdent »)",
+   "attendu": "aucune phrase sur un dépassement",
+   "piege": true
+  },
+  {
+   "cas": "Statut LMNP : registre en erreur, source non lue, écart avec la base, seuil ou recettes lues absents de la réponse (ancienne copie)",
+   "attendu": "« à prouver », jamais « dépassent »",
+   "piege": true
+  },
+  {
+   "cas": "Statut LMNP : prévision sous le seuil alors qu'un bien n'a aucun mois connu et aucune recette saisie (des charges saisies seules ne suffisent pas)",
+   "attendu": "« à prouver » : la prévision compte zéro pour ce bien",
+   "piege": true
+  },
+  {
+   "cas": "Écran d'une société ou perso : aucune ligne à récupérer mais un dossier n'a pas pu être lu",
+   "attendu": "« Lecture incomplète », jamais « Tout est là »",
+   "piege": true
+  },
+  {
+   "cas": "Écran d'une société : tout lu, rien ne manque",
+   "attendu": "« Tout est là » reste affiché",
+   "piege": false
+  },
+  {
+   "cas": "LMNP, À faire : aucun document manquant mais une lecture en erreur",
+   "attendu": "bandeau orange « À vérifier : lecture incomplète », jamais « Tout est à jour » en vert",
+   "piege": true
+  },
+  {
+   "cas": "Trésorerie : aucune ligne à prouver, mais des dépenses pas reliées, des soldes faux ou non lus, des loyers pas rapprochés, ou un virement sans arrivée",
+   "attendu": "jamais « Tout est prouvé par la banque » ; la raison est dite",
+   "piege": true
+  },
+  {
+   "cas": "Trésorerie : aucune dépense prouvée ni aucun loyer relié (rien à prouver parce que rien n'est lu)",
+   "attendu": "jamais « Tout est prouvé par la banque »",
+   "piege": true
+  },
+  {
+   "cas": "Trésorerie : tout relié, soldes justes",
+   "attendu": "« Tout est prouvé par la banque » reste affiché",
+   "piege": false
+  },
+  {
+   "cas": "Trésorerie : mensualités d'un prêt pas lues",
+   "attendu": "jamais « Tout est prouvé par la banque »",
+   "piege": true
+  },
+  {
+   "cas": "Onglet Impôt LMNP : prévision sans impôt alors qu'un bien n'a aucun mois connu ni recette saisie",
+   "attendu": "« À prouver » avec le nom du bien, jamais « aucun impôt » ni une marge annoncée comme sûre",
+   "piege": true
+  },
+  {
+   "cas": "LMNP, À faire : aucun document manquant mais des paiements sans justificatif",
+   "attendu": "le bandeau dit leur nombre, jamais « Tout est à jour »",
+   "piege": true
+  },
+  {
+   "cas": "LMNP, À faire : lecture incomplète, avec ou sans document manquant",
+   "attendu": "ni « Tout le reste est à jour » en haut, ni « À jour » en vert sur un bien : « à vérifier »",
+   "piege": true
+  },
+  {
+   "cas": "LMNP, À faire : documents manquants ou à vérifier, et paiements sans justificatif",
+   "attendu": "les deux nombres sont dits, jamais « Tout le reste est à jour »",
+   "piege": true
+  },
+  {
+   "cas": "Écrans société, perso, gestion : rien ne manque mais des cases sont à vérifier ou introuvables",
+   "attendu": "leur nombre est dit, jamais « Tout est là »",
+   "piege": true
+  },
+  {
+   "cas": "Mode « On en est où ? » ouvert depuis un seul écran, aucune carte mais une lecture en erreur",
+   "attendu": "« Pas tout vérifié », jamais « Tu es à jour »",
+   "piege": true
+  },
+  {
+   "cas": "Année close avec des documents introuvables",
+   "attendu": "« rien à faire » reste dit, mais pas « tous les documents sont fournis » ; aucun document redemandé",
+   "piege": true
+  },
+  {
+   "cas": "Année close et lecture en erreur",
+   "attendu": "jamais « tous les documents sont fournis » ; aucun document redemandé",
+   "piege": true
+  },
+  {
+   "cas": "Année close, tout lu, aucun introuvable",
+   "attendu": "« tous les documents sont fournis » reste affiché",
+   "piege": false
+  },
+  {
+   "cas": "Impôts perso : « les cotisations dépasseraient sans doute le gain », jamais calculé",
+   "attendu": "phrase retirée ; l'écran dit que les cotisations ne sont pas calculées ici",
+   "piege": false
+  },
+  {
+   "cas": "Impôts perso : aucune perte de Pinel sans salaire de gérant",
+   "attendu": "le conseil sur le revenu à atteindre n'est pas affiché",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Réponse partielle ou ancienne copie sans les nouveaux champs : la phrase devient « à prouver » ou « lecture incomplète », jamais une affirmation.",
+  "service_sature": "Lecture d'un dossier refusée : erreursLecture ou verifPartout.erreur arrive à l'écran, qui dit « lecture incomplète ».",
+  "donnee_absente": "Recettes lues, seuil, soldes ou loyers rapprochés absents : aucune phrase sûre n'est affichée."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent relecteur indépendant (23/12/2026)",
+  "verdict": "pro",
+  "avis": "1er avis « non » : prêt non lu, bien sans mois connu, paiements sans justificatif, autres écrans, mode carte par carte. 2e « non » : bandeau LMNP et ligne de chaque bien quand la lecture est incomplète. 3e « non » : année close et lecture en erreur. Tous repris dans les cas ; 4e avis « pro », sans contradiction."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "aucune étape préalable : corrections de phrases, données déjà envoyées aux écrans"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "fil « Contrôler les écrans existants » prévenu avant de coder ; branches récentes regardées avec git diff sur les fichiers touchés"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "données inventées dans les tests ; aucun accès aux comptes nécessaire"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "aucun calcul changé : projeter renvoie en plus le total des recettes déjà lu (même valeur, même source) ; les phrases sûres restent testées"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : aucun changement en base ni dans OneDrive"
+  }
+ }
+}

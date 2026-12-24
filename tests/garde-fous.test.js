@@ -8,6 +8,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { controleCommun, BASE } from '../api/_commun.js';
 import { calculerChiffres } from '../api/_lmnp.js';
+import { configLue, testVraisLmnp } from './aide-reglages-prives.js';
+import { registreEssai, essaiVraiRegistre } from './aide-registre.js';
 
 const RACINE = new URL('..', import.meta.url).pathname;
 const lire = (f) => fs.readFileSync(path.join(RACINE, f), 'utf8');
@@ -16,9 +18,9 @@ const lire = (f) => fs.readFileSync(path.join(RACINE, f), 'utf8');
 export const INCIDENTS = [
   { incident: 'Tri des mails coupé à 60 s (fiches des documents sans budget, 04/12 10 h 16)', fichier: 'tests/tri-budget.test.js', nom: 'aucune étape de fin sans budget' },
   { incident: 'Attente restée ouverte alors que tout était reçu (autre fil) / question déjà réglée montrée', fichier: 'tests/fermeture-auto.test.js', nom: 'cas Fideliance' },
-  { incident: 'Questions déjà réglées qui revenaient (Binance, Pinel, Soubrier, mails sans rapport)', fichier: 'tests/reglees.test.js', nom: '' },
+  { incident: 'Questions déjà réglées qui revenaient (Binance, Pinel, Sombrail, mails sans rapport)', fichier: 'tests/reglees.test.js', nom: '' },
   { incident: '9 cases « reçu » sans preuve', fichier: 'tests/autocontrole.test.js', nom: 'recu_sans_preuve' },
-  { incident: 'Fideliance 1 032 € déduits deux fois (provision 408100)', fichier: 'tests/controles.test.js', nom: 'provisionsRededuites' },
+  { incident: 'Fideliance 1 128 € déduits deux fois (provision 408100)', fichier: 'tests/controles.test.js', nom: 'provisionsRededuites' },
   { incident: 'Cleerz 1 084,64 € possible doublon', fichier: 'tests/controles.test.js', nom: 'doublon possible détecté' },
   { incident: 'Écart d’arrondi de 0,02 € non tracé (prêt 2512920)', fichier: 'tests/garde-fous.test.js', nom: 'zéro écart' },
   { incident: 'Code en double (code/ et code/pb/)', fichier: 'tests/garde-fous.test.js', nom: 'aucun fichier de code en double' },
@@ -41,11 +43,11 @@ test('chaque incident des 10 derniers jours a toujours son test', () => {
 
 // --- 0,02 € : cause = tolérance d'1 € dans le contrôle des chiffres communs. Règle : zéro écart, ou cause écrite.
 const registre2026 = () => {
-  const j = JSON.parse(lire('tests/registre-2026.json'));
+  const j = registreEssai();
   const obj = (v) => { const [h, ...l] = v; return l.map((r) => Object.fromEntries(h.map((c, k) => [c, r[k]]))); };
   return calculerChiffres({ charges: obj(j.Charges), recettes: obj(j.Recettes), amortissements: obj(j.Amortissements), reports: obj(j.Reports), an: 2026 });
 };
-test('zéro écart : 2 centimes d’écart sans cause écrite sont signalés', () => {
+essaiVraiRegistre(testVraisLmnp)('zéro écart : 2 centimes d’écart sans cause écrite sont signalés', () => {
   const base = structuredClone(BASE);
   const id = 'loyer_bureau_sm_fci';
   const ou = base[id] || (base.flux && base.flux[id]);
@@ -59,8 +61,8 @@ test('zéro écart : un écart n’est accepté qu’avec sa cause écrite (conf
   const src = lire('api/_commun.js');
   assert.match(src, /ok: ecart === 0 \|\| !!explique/);
   assert.doesNotMatch(src, /Math\.abs\([^)]*\) <= \d/, 'aucune tolérance chiffrée dans le contrôle commun');
-  assert.ok(Array.isArray(JSON.parse(lire('config/commun.json')).ecartsExpliques));
-  for (const e of JSON.parse(lire('config/commun.json')).ecartsExpliques) assert.ok(e.cause && e.libelle && e.an && Number.isInteger(e.ecart), 'écart expliqué incomplet');
+  assert.ok(Array.isArray(configLue('commun.json').ecartsExpliques));
+  for (const e of configLue('commun.json').ecartsExpliques) assert.ok(e.cause && e.libelle && e.an && Number.isInteger(e.ecart), 'écart expliqué incomplet');
   assert.doesNotMatch(lire('api/_fci.js'), /Math\.abs\([^)]*\) <= \d/, 'FCI : le bilan doit tomber juste');
 });
 

@@ -43,8 +43,9 @@ test('somme en centimes : écart zéro exigé', () => {
 
 import { readFileSync } from 'node:fs';
 import { autocontroleChiffres } from '../api/_autocontrole.js';
+import { registreEssai } from './aide-registre.js';
 const { calculerChiffres } = await import('../api/_lmnp.js');
-const reg = JSON.parse(readFileSync(new URL('./registre-2026.json', import.meta.url)));
+const reg = registreEssai();
 const obj = (v) => { const [h, ...l] = v; return l.map((r) => Object.fromEntries(h.map((c, i) => [c, r[i]]))); };
 const calc = () => calculerChiffres({ charges: obj(reg.Charges), recettes: obj(reg.Recettes), amortissements: obj(reg.Amortissements), reports: obj(reg.Reports), an: 2026 });
 

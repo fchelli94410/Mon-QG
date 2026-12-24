@@ -1,0 +1,203 @@
+{
+  "lot": "A77f",
+  "demande": [
+    "Les 40 lignes avec pièce : choisir le compte d'après la pièce (règle et texte officiel, relus avant le code)"
+  ],
+  "existant": "Le classement laisse ces lignes « piece-reliee » sans compte ; compta/preuves/journal-lmnp.js › contrepartie les met au compte d'attente 471 (« pièce reliée, compte pas encore lu sur la pièce »). La nature (theme), le type, le bien, le montant et la remarque de chaque pièce sont déjà en base (base-pieces, lues par piecesDeLAnnee de api/_compta_base.js) : aucune nouvelle lecture de document. Les règles de classement portent déjà des comptes (614000, 616120, 606100…) : mêmes numéros. L'extraction du 23/12/2026 donne 40 lignes, 44 pièces.",
+  "preuve_de_fin": "Tests sur pièces inventées, un par cas ; en ligne, après le Classement suivant : nombre de lignes au 471 avec la raison « compte pas encore lu » à 0, chaque ligne restante avec sa raison précise, même nombre d'écritures, débit = crédit, somme des écarts à 0, même nombre de lignes à prouver ; compte des lignes par compte choisi et par raison d'attente, total égal au nombre de lignes reliées du jour",
+  "cas_reels": [
+    {
+      "cas": "Avis d'impôt noté « impôts » et dont la remarque dit « taxe foncière » ou « taxes foncières »",
+      "attendu": "635120, à prouver ; réserve : plusieurs lots possibles sur l'avis (règle lmnp-part-fonciere-lot), majoration ou pénalité à sortir"
+    },
+    {
+      "cas": "Avis d'impôt qui n'est pas une taxe foncière (revenu, habitation, CFE), dont la nature n'est pas écrite, qui nomme aussi un autre impôt, ou dont la remarque nie la taxe foncière",
+      "attendu": "compte d'attente",
+      "piege": true
+    },
+    {
+      "cas": "Appel de fonds du syndic (nature « copro », type « appel-fonds »)",
+      "attendu": "614000, à prouver ; réserve : fonds de travaux, gros travaux et part d'un autre lot à sortir"
+    },
+    {
+      "cas": "Cotisation d'assurance (nature « assurance », type « facture », « appel-fonds » ou « assurance ») avec un bien loué",
+      "attendu": "616120, à prouver ; réserve : période couverte et bien couvert à vérifier ; un type « assurance » peut n'être qu'un avis"
+    },
+    {
+      "cas": "Assurance emprunteur, automobile ou santé dite par la remarque ou le vendeur (mots entiers, sans accents : prêt, emprunteur, auto, automobile, véhicule, santé, mutuelle)",
+      "attendu": "compte d'attente",
+      "piege": true
+    },
+    {
+      "cas": "Fourniture d'entretien consommable (nature « ménage », type « facture » ou « ticket »), dépense de 500 € au plus toutes taxes comprises",
+      "attendu": "606300, à prouver ; réserve : fourniture consommable à confirmer, ni prestation ni appareil"
+    },
+    {
+      "cas": "Nature « ménage » dont la remarque ou le vendeur dit une prestation (prestation, service, heures, société de nettoyage) ou un appareil (aspirateur, machine, appareil)",
+      "attendu": "compte d'attente : ce n'est pas une fourniture consommable",
+      "piege": true
+    },
+    {
+      "cas": "Petit outillage gardé par le loueur",
+      "attendu": "compte d'attente dans ce lot : la lecture de la pièce ne le reconnaît pas",
+      "piege": true
+    },
+    {
+      "cas": "Achat payé à moins de 90 jours du 31/12, lignes de l'exercice suivant non lues",
+      "attendu": "compte de charge, réserve « remboursement après le 31/12 non vérifié »",
+      "piege": true
+    },
+    {
+      "cas": "Appel de fonds ou assurance dont la pièce ne porte pas de période",
+      "attendu": "compte de charge, réserve « période non lue : charge d'un autre exercice possible »",
+      "piege": true
+    },
+    {
+      "cas": "Période imprimée entièrement hors de l'exercice",
+      "attendu": "compte d'attente",
+      "piege": true
+    },
+    {
+      "cas": "Une pièce utilisée change pendant le calcul sans que les dates de la banque et des liens bougent",
+      "attendu": "empreinte des pièces utilisées relue juste avant l'écriture : différente, rien n'est écrit (code entrees-changees)",
+      "piege": true
+    },
+    {
+      "cas": "Même achat au-dessus de 500 €, jugé sur le total de la pièce, jamais sur la ligne",
+      "attendu": "compte d'attente",
+      "piege": true
+    },
+    {
+      "cas": "Mobilier ou équipement du logement, même à petit prix (natures « équipement » et « mobilier »)",
+      "attendu": "compte d'attente, raison « meuble ou équipement loué : charge ou immobilisation à trancher »",
+      "piege": true
+    },
+    {
+      "cas": "Nature « autre », « frais-divers », « travaux », absente ou inconnue (livre, parfum, vernis)",
+      "attendu": "compte d'attente, la raison dit « nature de la pièce hors liste » ; comparaison exacte, accents et majuscules retirés, jamais « contient »",
+      "piege": true
+    },
+    {
+      "cas": "Couple nature et type hors de la liste fermée : impots + avis-impot ; copro + appel-fonds ; assurance + facture, appel-fonds ou assurance ; menage + facture ou ticket (donc devis, contrat, attestation, tableau de prêt, avoir, autre)",
+      "attendu": "compte d'attente",
+      "piege": true
+    },
+    {
+      "cas": "Bien absent, inconnu de la configuration, ou différent du bien du dossier",
+      "attendu": "compte d'attente",
+      "piege": true
+    },
+    {
+      "cas": "Remarque de lecture « à vérifier », « à confirmer », « illisible » ou « pas au bien »",
+      "attendu": "compte d'attente, avec cette raison ; limite dite : une autre tournure n'est pas vue, la ligne reste à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Pièce datée d'un autre exercice, ou sans date",
+      "attendu": "compte d'attente, « pièce d'un autre exercice : charge ou dette à trancher »",
+      "piege": true
+    },
+    {
+      "cas": "Pièce de l'exercice dont la période imprimée déborde sur un autre",
+      "attendu": "compte de charge, réserve « période à répartir »",
+      "piege": true
+    },
+    {
+      "cas": "Plusieurs pièces pour une ligne, toutes admises et de même compte",
+      "attendu": "ce compte, réserves réunies"
+    },
+    {
+      "cas": "Plusieurs pièces, comptes différents ou une seule écartée",
+      "attendu": "ligne entière au compte d'attente, jamais un partage deviné",
+      "piege": true
+    },
+    {
+      "cas": "Somme des pièces différente du montant payé (paiement échelonné compris), montant absent, autre devise que l'euro",
+      "attendu": "compte d'attente",
+      "piege": true
+    },
+    {
+      "cas": "Achat suivi, de 0 à 90 jours, d'une ligne au crédit de même montant qui n'est pas un loyer ni un virement classé, même sur un autre compte de banque",
+      "attendu": "compte d'attente, « remboursement possible » ; tous les achats de ce montant sont retenus ; pour la carte, les 90 jours partent de la date d'achat ; remboursement partiel non vu, dit en limite",
+      "piege": true
+    },
+    {
+      "cas": "Avoir ou remboursement relié à une pièce (ligne au crédit)",
+      "attendu": "compte d'attente, comme aujourd'hui : jamais une charge négative devinée",
+      "piege": true
+    },
+    {
+      "cas": "Bien à part privée, ou biens à quote-part non fournis",
+      "attendu": "compte de charge pour le montant entier, réserve « part privée à retirer au 31/12 » ou « biens à quote-part non fournis », comme pour les lignes classées par règle",
+      "piege": true
+    },
+    {
+      "cas": "À-nouveaux absents ou dette ouverte non réglée (réserve déjà ajoutée aux charges classées par règle)",
+      "attendu": "même réserve, cumulée avec les autres",
+      "piege": true
+    },
+    {
+      "cas": "Achat payé par la carte à débit différé",
+      "attendu": "même choix, à la date d'achat ; achat de l'exercice précédent : inchangé, jamais une charge de l'exercice",
+      "piege": true
+    },
+    {
+      "cas": "Verdict absent, en double, autre que « reliee », montant lu sur OCR, ou pièces différentes de celles du classement",
+      "attendu": "compte d'attente",
+      "piege": true
+    },
+    {
+      "cas": "Pièce introuvable, d'une autre société, ou même identifiant présent deux fois",
+      "attendu": "compte d'attente, jamais « la dernière gagne »",
+      "piege": true
+    },
+    {
+      "cas": "Même ensemble acheté en plusieurs commandes (prix global)",
+      "attendu": "sans objet pour les consommables ; mobilier et équipement restent au compte d'attente"
+    },
+    {
+      "cas": "Comparaison avec le FEC du cabinet",
+      "attendu": "les lignes choisies quittent 471 pour leur compte ; somme des écarts toujours 0 ; comptes « prouvés » pas plus nombreux ; le nombre d'écarts peut bouger"
+    },
+    {
+      "cas": "Total du journal",
+      "attendu": "même nombre d'écritures, débit = crédit, soldes de banque inchangés, même nombre de lignes à prouver, aucune jambe « reliee » en plus ; seule la contrepartie change"
+    },
+    {
+      "cas": "Réponse publique du robot",
+      "attendu": "nombres et codes seulement, aucun nom ni montant de pièce"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "pièce mal formée : compte d'attente ; bloc comptes_pieces absent ou faux (compte hors classe 6 à six chiffres, seuil non entier, couple en double) : erreur de configuration, journal en erreur comme aujourd'hui",
+    "service_sature": "lecture des pièces ratée : rien d'écrit, jeu précédent gardé (code lecture-ratee)",
+    "donnee_absente": "aucune pièce fournie : toutes ces lignes restent au compte d'attente ; pièces changées pendant le calcul : rien d'écrit (code entrees-changees), empreinte des pièces utilisées dans sources"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent expert-comptable et relecteur a21a182087011f3f8 (deuxième passage ; premier avis « non » de l'agent a9f2408ce3570746c sur les meubles loués, corrigé)",
+    "verdict": "pro",
+    "avis": "Aucun grave. Règle jugée juste, plus stricte que le texte. Quatre moyens repris dans cette fiche avant le code : prestation ou appareil notés « ménage », période absente ou hors exercice, empreinte des pièces relue avant l'écriture, remboursement après le 31/12. Faibles repris : mots entiers, liste des couples écrite, réserve de la taxe foncière, petit outillage au compte d'attente, comptage par raison."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "A77a à A77e en ligne ; Classement 2025 réussi le 23/12/2026 à 5 h 14, comparaison lue"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/preuves/journal-lmnp.js et api/_compta_journal_lmnp.js : à ce fil, confirmé par le fil de l'étape 71 ; config/journal-entites.json : ce fil ajoute un bloc dans « lmnp », le fil de l'étape 71 une table à la racine ; config/decisions-compta.json : une règle ajoutée. Accord du coordinateur le 23/12/2026"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "40 lignes et leurs 44 pièces lues en base le 23/12/2026, nature et type compris"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "1) la nature notée à la lecture peut être fausse : la ligne reste toujours « à prouver » ; 2) une remarque non reconnue n'arrête pas la ligne, elle est à prouver ; 3) même pièce reliée à deux lignes : le juge des pièces en répond, non refait ici ; 4) aucun écran ne change, le journal est un brouillon ; 5) environ la moitié des 40 lignes, les petites, restent au compte d'attente avec leur raison précise"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : les lignes reviennent au compte d'attente au Classement suivant"
+    }
+  }
+}

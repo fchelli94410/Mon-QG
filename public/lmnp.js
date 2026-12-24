@@ -98,7 +98,7 @@
       lignes.push({ bien: b.nom, doc: doc.nom, ou, quand: manque.map((c) => c.libelle).join(', '), n: manque.length });
     }
     for (const a of (d.close ? [] : d.attendus || [])) lignes.push({ bien: a.bien, doc: a.titre, ou: a.source, quand: a.date ? 'relance ' + a.date.split('-').reverse().slice(0, 2).join('/') : 'attendu', lien: a.lien });
-    if (!lignes.length) return '<p class="vide">Tout est là. Rien à récupérer pour le moment.</p>';
+    if (!lignes.length) return `<p class="vide">${window.LMNPJeu.phraseVide(d)}</p>`;
     return `<ul class="afaire">${lignes.map((l) => `<li><span class="bien">${esc(l.bien)}</span>
       <span>${l.lien ? `<a href="${esc(l.lien)}" target="_blank" rel="noopener">${esc(l.doc)}</a>` : esc(l.doc)}<br><span class="ou">${esc(l.ou)}</span></span><span class="quand">${esc(l.quand)}</span></li>`).join('')}</ul>`;
   }
@@ -445,13 +445,12 @@
     if (!c || c.charge) return '<p class="charge">Calcul en cours…</p>';
     if (c.erreur) return `<div class="bloc"><p class="erreur">${esc(c.erreur)}</p></div>`;
     if (c.absent) return `<div class="bloc"><p>Pas encore de registre pour ${c.an}.</p></div>`;
-    const f = c.fiscal, fin = c.fin;
+    const f = c.fiscal, fin = c.fin, inconnus = window.LMNPAFaire.sansMois(c);
     const tuile = (nb, nom, coul) => `<div class="tuile" style="--c:var(${coul})"><div class="nb">${eur(nb)}</div><div class="nom">${nom}</div></div>`;
     const val = (x) => String(Math.round(x / 100));
     const lignes = c.biens.map((b) => `<tr><td class="doc">${esc(b.nom)}<small>connu jusqu'à fin ${b.moisCouverts ? MOIS[b.moisCouverts - 1] : '—'}</small></td>
-      <td><input inputmode="decimal" data-bien="${esc(b.nom)}" data-k="recettes" value="${val(b.recettes)}"> €</td>
+      <td><input inputmode="decimal" data-bien="${esc(b.nom)}" data-k="recettes" ${inconnus.includes(b.nom) ? 'value="" placeholder="?"' : `value="${val(b.recettes)}"`}> €</td>
       <td><input inputmode="decimal" data-bien="${esc(b.nom)}" data-k="charges" value="${val(b.charges)}"> €</td></tr>`).join('');
-    const recettesLMP = fin.recettes;
     const illisibles = (c.saisiesIllisibles || []).length ? `<p class="erreur">Montant(s) non lu(s), non pris en compte : ${esc(c.saisiesIllisibles.join(' ; '))}</p>` : '';
     const ko = bloquant(c), doute = ko || nonFiable(c) || c.fiable === false, vert = (x) => x || doute ? '--manque' : '--ok'; // audit 7 : rouge = erreurs, orange = écart base commune
     return `${bandeauNePasDeclarer(c)}${alerteSources(c)}${alerteCommun(c.coherence, c.autocontrole)}${illisibles}<div class="resume six">${tuile(fin.avantAmort, 'Résultat prévu au 31/12 avant amortissements', '--texte')}
@@ -464,6 +463,8 @@
         ? `<b style="color:#c0392b">Calcul non fiable : le registre contient des erreurs (liste en haut).</b> Impôt affiché à titre indicatif seulement (${eur(c.impot.total)}) : ne rien déclarer ni décider avant correction.`
         : doute
         ? `<b>À vérifier : ${sourcesNonLues(c).length ? 'une source n’a pas pu être lue ou une correction a été ignorée' : 'le registre ne compte pas les mêmes montants que la base commune'} (liste en haut).</b> Impôt prévu ${eur(c.impot.total)} sous réserve : vérifier avant de déclarer.`
+        : inconnus.length
+        ? `<b>À prouver : aucun mois connu pour ${esc(inconnus.join(', '))}.</b> La prévision n’y ajoute aucune recette : impôt prévu ${eur(c.impot.total)} sous réserve.${c.an < new Date().getFullYear() ? '' : ' Écris les recettes attendues ci-dessous (0 si le bien n’est pas loué), puis recalcule.'}`
         : f.imposable
         ? `Au rythme actuel, ton LMNP serait imposable sur <b>${eur(f.imposable)}</b>, soit environ <b>${eur(c.impot.total)}</b> d'impôt. Chaque euro de bénéfice en plus coûte ${c.coutParEuroAuDela.toLocaleString('fr-FR')} centimes.`
         : `Au rythme actuel, tu ne paieras <b>aucun impôt</b> sur ton LMNP en ${c.an}. Tu peux encore faire <b>${eur(f.marge)}</b> de bénéfice (recettes moins charges) avant de payer quoi que ce soit ; au-delà, chaque euro coûterait ${c.coutParEuroAuDela.toLocaleString('fr-FR')} centimes.`}</p></section>
@@ -478,8 +479,7 @@
       <tr class="tot"><td>Résultat imposable</td><td>${eur(f.imposable)}</td></tr>
       <tr><td>Impôt sur le revenu (tranche ${c.tmi} %)</td><td>${eur(c.impot.ir)}</td></tr><tr><td>Prélèvements sociaux (${String(c.ps).replace('.', ',')} %)</td><td>${eur(c.impot.ps)}</td></tr>
       <tr class="tot"><td>Impôt LMNP prévu</td><td>${eur(c.impot.total)}</td></tr></tbody></table></section>
-      <section class="bloc"><h2>L'œil de l'expert</h2><ul class="points">
-      <li><b>Statut LMNP à confirmer.</b> Tes recettes prévues (${eur(recettesLMP)}) dépassent ${Number.isFinite(c.seuilLMP) ? `${c.seuilLMP.toLocaleString('fr-FR').replace(/[\u00a0\u202f]/g, ' ')} €` : 'le seuil de la location meublée professionnelle'}. Tu restes LMNP seulement si les revenus professionnels de ton foyer (rémunération de gérant${GERANT ? ' de ' + esc(GERANT) : ''}, salaires…) sont plus élevés que ces recettes. Sinon, tu passes LMP (cotisations sociales, autres règles). Question à poser au comptable.</li>
+      <section class="bloc"><h2>L'œil de l'expert</h2><ul class="points">${window.LMNPAFaire.statutLMP(c, { esc, eur, doute, gerant: esc(GERANT) })}
       <li><b>En cas de vente d'un bien</b> (sauf ta résidence principale) : depuis la loi de finances 2025, les amortissements déduits augmentent la plus-value imposable. À intégrer avant de décider une revente.</li>
       <li><b>Reports ${an - 1}</b> (${eur(c.actuel.reportsDebut.deficits)} de déficits, ${eur(c.actuel.reportsDebut.ard)} d'amortissements) : repris de l'onglet « Reports » du registre (liasse ${an - 1} du comptable). Les amortissements reportés passent avant les déficits.</li>
       <li>Calcul de l'impôt simplifié : on applique ta tranche au résultat LMNP. Le calcul exact avec tous tes revenus viendra avec le module « impôts perso ».</li></ul></section>`;
@@ -665,8 +665,7 @@
     let corps = '';
     if (onglet === 'manque') {
       const nJeu = window.LMNPJeu ? window.LMNPJeu.cartes(d).length : 0;
-      const ligneClose = d.close ? `<p class="phrase">✓ Année ${d.an} close : tous les documents sont fournis, rien à faire.</p>` : '';
-      corps = window.LMNPAFaire.vue(d, { esc, aRecuperer, aClasser, paiements, carteBien, nJeu, ligneClose, legende: `<div class="legende"><span><i style="background:var(--ok-fond);border:1px solid var(--ok)"></i>Reçu (cliquer pour ouvrir)</span>
+      corps = window.LMNPAFaire.vue(d, { esc, aRecuperer, aClasser, paiements, carteBien, nJeu, legende: `<div class="legende"><span><i style="background:var(--ok-fond);border:1px solid var(--ok)"></i>Reçu (cliquer pour ouvrir)</span>
         <span><i style="background:var(--manque-fond);border:1px solid var(--manque)"></i>Manquant</span>
         <span><i style="background:var(--verif-fond);border:1px solid var(--verif)"></i>À vérifier (aucune réservation ce mois-là ?)</span>
         <span><i style="background:var(--venir-fond);border:1px solid var(--venir)"></i>Pas encore dû</span>

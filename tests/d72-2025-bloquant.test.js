@@ -13,6 +13,7 @@ import fs from 'node:fs';
 
 import { dechiffrer } from '../scripts/donnees-test.mjs';
 import { donnee, octetsDonnee } from './donnees-lues.js';
+import { testVraisSocietes } from './aide-reglages-prives.js';
 // D120 (13/12/2026) : dépôt public : la copie du registre n'y est plus que chiffrée (lmnp-registre-2025.json.enc). Clé : secret
 // GitHub QG_CLE_DONNEES_TEST. Sans clé : en recette ou sur GitHub (CI), le test ÉCHOUE (jamais sauté sans le dire) ; sur un poste
 // sans la clé, il est sauté avec la raison ; la maintenance de nuit (agent avec Bash, journal public) ne reçoit jamais la clé et le
@@ -94,7 +95,7 @@ test('D72 : le test casse vraiment : 100 € de plus sur une charge du registre 
 // D110 (lot F1 FCI, 14/12/2026) : même règle pour la société à l'IS. Le résultat 2025 affiché par /compta (api/_compta_etat.js ›
 // photoSociete, année close) est LU dans la décision d'affectation signée et doit retomber au centime sur la balance du grand livre
 // du cabinet (config/fci.json › liasse › annees › 2025) ; charges par famille de la balance figées. Un écart = npm test rouge.
-test('D72 FCI : résultat 2025 affiché = perte de 41 421,75 € = décision signée = grand livre du cabinet ; familles figées', async () => {
+testVraisSocietes('D72 FCI : résultat 2025 affiché = perte de la décision signée = grand livre du cabinet ; familles figées', async () => {
   const { photoSociete } = await import('../api/_compta_etat.js');
   const { resultatDe } = await import('../api/_ecritures.js');
   const { chiffresSociete } = await import('../api/_config.js');

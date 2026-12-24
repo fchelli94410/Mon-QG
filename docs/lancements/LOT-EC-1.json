@@ -1,0 +1,135 @@
+{
+  "lot": "EC-1",
+  "demande": [
+    "Franck, 23/12/2026 (vocal) : mettre de côté les erreurs vues sur 2024 et 2025, les lui donner, que cela ne bloque pas, et pouvoir dire dans l'application « il y a erreur et on avance » ; oui écrit le même jour à l'écran « Valider malgré l'écart »",
+    "Ce lot : lire la liste des écarts rangée en base, dire pour chacun ce qui est choisi, enregistrer ou annuler un choix (« valide » ou « pas-un-ecart »), un écart à la fois",
+    "Hors de ce lot : l'écran (EC-2) ; compter à part les cases touchées par un écart validé (EC-3). Valider ne change aucun chiffre, case, statut du juge ni déclaration"
+  ],
+  "existant": "Même mécanique que le lot SJ-2d (api/_compta_sans_justificatif.js) : depot.etatLireMaj et etatEcrireSi (api/_etat_conditionnel.js), porteEcriture et enFile (api/_porte.js), isLoggedIn transmis par api/home.js, OPS_INTERDITES_LECTURE (api/_lib.js). Aucune liste d'écarts n'existe en base ni dans l'application",
+  "methode": "1) compta/preuves/ecarts-constates.js, fonctions pures. Liste « ecarts-constates » = { version, maj, lignes } ; ligne = { id, type ecart|choix|corrige, entite, annee (nombre ou « AAAA-AAAA »), bien, nature, libelle, montant (centimes ≥ 0 ou null), declare, sans_erreur, effet_resultat (centimes signés ou null), effet_impot (texte ou null), risque aucun|rappel|amende|cotisations|report, etat sure|soupconnee, reserve, manque, consequence, reste, delai (textes ou null) }. Liste absente, liste illisible (forme, id en double) et liste vide sont trois réponses différentes ; une ligne illisible est comptée et dite, les autres montrées. Empreinte = SHA-256 de la ligne entière à clés triées.\n2) Choix « ecarts-choix » = { version, choix: { id: { choix, empreinte, ligne_vue, le } }, historique: [{ le, id, avant, apres }] }, historique jamais raccourci ; autre forme = illisible, jamais écrasée.\n3) Vue : sûres d'abord, puis à vérifier, dans l'ordre de la liste ; boutons permis par ligne : « pas-un-ecart » seulement pour un type « ecart » à vérifier, ou sûr avec une réserve ; choix rangé avec a_revoir vrai si la ligne a changé depuis ; choix d'une ligne partie = « retiree », d'une ligne devenue illisible = « illisible » ; comptes de lignes (a_voir, validees, pas_un_ecart), jamais de total en euros car les écarts se recouvrent.\n4) api/_compta_ecarts.js, op=ecarts-constates. GET : guard, deux clés lues, rien d'écrit ; lecture ratée 503. POST : personne connectée seulement (401 avant toute lecture), corps { id, choix, empreinte, vu } ou { id, annuler: true, vu } ; vu = le choix affiché { choix, le, empreinte }, ou null.\n5) ENREGISTRER, dans cet ordre : choix illisibles 500 ; même choix sur la même empreinte déjà rangé = ok, deja vrai, rien écrit (réponse perdue, double appui) ; liste absente ou illisible 409 ; ligne partie ou illisible 409 ligne-retiree ; empreinte différente 409 ligne-changee ; choix vu différent du choix rangé 409 choix-change ; bouton non permis 400 choix-refuse. Le serveur écrit sa propre ligne, jamais celle du corps.\n6) ANNULER : rien de rangé = ok, deja vrai ; vu différent 409 choix-change ; possible même si la ligne a changé, est partie ou si la liste est illisible.\n7) Écriture : porteEcriture d'abord (423), enFile, écriture conditionnelle, 5 essais tout recontrôlé, réponse perdue cherchée dans l'historique, sinon 503. Journal du serveur : action, code et nombre d'essais, jamais montant, libellé ni identifiant.\n8) op ajoutée à OPS_INTERDITES_LECTURE. Aucun robot n'écrit ces choix. La liste est chargée en base à part, une fois, hors du dépôt public.",
+  "preuve_de_fin": "Un essai au moins par cas et par panne, écrit avant le code, données inventées, dépôt en mémoire. En ligne, sans rien écrire : route sans connexion = 401, clé ecarts-choix absente ; après chargement de la liste, 121 lignes lues = 121 lisibles, 26 sûres, par la même fonction que l'application",
+  "cas_reels": [
+    {
+      "cas": "Ligne sûre avec réserve, et ligne à vérifier",
+      "attendu": "deux choix permis : valider, pas un écart",
+      "piege": false
+    },
+    {
+      "cas": "Ligne sûre sans réserve",
+      "attendu": "« pas-un-ecart » refusé 400 choix-refuse",
+      "piege": true
+    },
+    {
+      "cas": "Simple choix comptable, ou erreur déjà corrigée",
+      "attendu": "un seul choix permis, même à vérifier",
+      "piege": true
+    },
+    {
+      "cas": "Ligne sans montant, sans logement, sans effet calculé",
+      "attendu": "lisible, valeurs nulles rendues telles quelles, jamais 0",
+      "piege": true
+    },
+    {
+      "cas": "Année écrite « 2020-2023 »",
+      "attendu": "lisible",
+      "piege": true
+    },
+    {
+      "cas": "Effet sur le résultat négatif (charge oubliée)",
+      "attendu": "rendu signé",
+      "piege": true
+    },
+    {
+      "cas": "Deux lignes qui se recouvrent",
+      "attendu": "deux choix séparés, aucun total en euros rendu",
+      "piege": true
+    },
+    {
+      "cas": "Ligne changée entre l'affichage et l'envoi",
+      "attendu": "409 ligne-changee, rien écrit",
+      "piege": true
+    },
+    {
+      "cas": "Ligne changée après un choix",
+      "attendu": "choix gardé, a_revoir vrai, recomptée à voir ; nouveau choix et annulation permis",
+      "piege": true
+    },
+    {
+      "cas": "Ligne retirée de la liste après un choix",
+      "attendu": "choix montré « retiree » avec la ligne vue, annulable",
+      "piege": true
+    },
+    {
+      "cas": "Changer d'avis, puis annuler",
+      "attendu": "dernier choix seul, historique complet",
+      "piege": false
+    },
+    {
+      "cas": "Double appui, ou réponse perdue puis nouvel envoi",
+      "attendu": "ok, deja vrai, une seule ligne d'historique",
+      "piege": true
+    },
+    {
+      "cas": "Annuler deux fois, ou une ligne jamais choisie",
+      "attendu": "ok, deja vrai, rien écrit",
+      "piege": true
+    },
+    {
+      "cas": "Onglet ancien qui enregistre ou annule après un choix plus récent",
+      "attendu": "409 choix-change, le choix récent est gardé",
+      "piege": true
+    },
+    {
+      "cas": "Deux appareils en même temps, deux lignes",
+      "attendu": "les deux choix gardés",
+      "piege": true
+    },
+    {
+      "cas": "Corps avec une autre ligne, un autre montant ou des champs en plus",
+      "attendu": "ignorés : la ligne de la base est écrite",
+      "piege": true
+    },
+    {
+      "cas": "Identifiant « constructor », nombre, absent ; deux actions, aucune, corps vide ou tableau",
+      "attendu": "jamais pris pour un choix ; corps illisible = 400, rien lu",
+      "piege": true
+    },
+    {
+      "cas": "Robot, session de lecture, robot d'écran, jeton de service, inconnu",
+      "attendu": "401 au POST, rien lu ; GET refusé à la session de lecture et au robot d'écran",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "liste illisible ou id en double : code liste-illisible, aucune ligne montrée ; une seule ligne illisible : comptée, les autres montrées ; choix ou historique illisibles : 500 au POST, jamais écrasés ; corps illisible 400",
+    "service_sature": "lecture ratée 503 ; écriture ratée : relue, ok seulement si notre entrée est dans l'historique, sinon 503 ; clé toujours changée par d'autres : 5 essais puis 503",
+    "donnee_absente": "liste jamais chargée : code liste-absente, jamais « aucun écart » ; sauvegarde trop vieille ou invérifiable : 423, rien écrit"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents ac9e0c222f327beb1, a070253af656a2557 et a5d2cdc78922b3712 (non), puis aa59f57f08a549350 (avis final)",
+    "verdict": "pro",
+    "avis": "Les refus portaient sur des textes trop rassurants, des lignes mal classées et un onglet ancien qui pouvait remplacer un choix récent : corrigés. Avis final, données réelles lues ligne à ligne : aucune erreur ne fait perdre un choix ; ses remarques (annulation déjà faite = 200, textes de deux lignes) sont reprises."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots SJ-2d et SJ-3 codés et relus sur la même branche ; liste des écarts préparée et relue"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "deux fichiers nouveaux ; api/home.js (une ligne, et les deux tests qui figent son commit) ; api/_lib.js (une op dans la liste)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "essais en mémoire seulement ; aucun choix écrit en base par Claude"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "choix perdu : écriture conditionnelle et choix vu ; faux chiffre : aucun calcul ne lit ces clés ; données privées : la liste n'est pas dans le dépôt"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; aucune autre partie de l'application ne lit ces deux clés"
+    }
+  }
+}

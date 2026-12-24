@@ -4,6 +4,7 @@
 // Si le montant ou la période change, l'empreinte change : le constat réapparaît, avec la raison (« ce qui a changé »).
 // Jamais masquables : les erreurs d'intégrité de l'outil (totaux faux, centimes non entiers, état inconnu...).
 import { LMNP, PRENOM } from './_config.js';
+import { siLu } from './_prive.js';
 
 export const NON_MASQUABLES = new Set(['total_faux', 'compteur_bien_faux', 'etat_inconnu', 'ecart_somme', 'centimes_non_entiers', 'lecture_incomplete', 'ligne_registre_illisible', 'case_sans_periode', 'deduit_liasse_ecart', 'deduit_hors_bornes', 'calcul_impossible', 'bien_ambigu', 'avant_debut', 'liasse_doublon', 'registre_doublon']); // 07/12 (L6) : liasse ≠ calcul, déduit hors bornes, calcul impossible, deux biens sous un nom
 export const STATUTS = ['regle', 'clos'];
@@ -27,7 +28,7 @@ export function normaliserEntree(e = {}) {
   return { entree: { id: e.id || `pr-${norm(e.sujet).replace(/[^a-z0-9]+/g, '-').slice(0, 40)}-${e.date}`, empreinte: e.empreinte || null, mots: (e.mots || []).map(norm), sujet: e.sujet, decision: e.decision || '', par: e.par || `${PRENOM}`, date: e.date, preuve: e.preuve, statut: e.statut || 'regle' } };
 }
 
-// 04/12 (audit LMNP-M3) : un mot-clé chiffré (« 120 », « 23 361 ») ne compte que comme nombre entier : « 120 » ne reconnaît
+// 04/12 (audit LMNP-M3) : un mot-clé chiffré (« 120 », « 12 345 ») ne compte que comme nombre entier : « 120 » ne reconnaît
 // ni « 120,50 » ni « 1 120 » ; un mot-clé en lettres garde la recherche simple
 const echappe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function motPresent(texte, m) {
@@ -87,7 +88,7 @@ export function ajouterEntree(registre, e) {
 
 // Points déjà tranchés (repris des fiches Notion « RÉGLÉ », du journal Mon QG et des décisions de Franck). Fichier OneDrive « Points réglés.json » : s'ajoute à cette liste.
 // 07/12 (T13) : points propres à l'utilisateur, lus dans config/lmnp.json › reglesInitiales (vide = aucun)
-export const REGLES_INITIALES = (Array.isArray(LMNP.reglesInitiales) ? LMNP.reglesInitiales : []).map((e) => normaliserEntree(e).entree).filter(Boolean);
+export const REGLES_INITIALES = siLu(() => (Array.isArray(LMNP.reglesInitiales) ? LMNP.reglesInitiales : []).map((e) => normaliserEntree(e).entree).filter(Boolean));
 
 // Entrées du registre tirées automatiquement des fiches Notion (lignes « RÉGLÉ jj/mm : … » dans « Où on en est » et l'historique).
 // Prudence (tolérance zéro) : une ligne n'entre que si elle porte au moins un MONTANT précis ; les mots-clés sont ce(s) montant(s).

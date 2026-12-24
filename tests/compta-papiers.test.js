@@ -72,7 +72,7 @@ const CHELSY = {
   total: { ok: 24, manque: 0, a_verifier: 0, a_venir: 19, introuvable: 0, a_classer: 1 },
   manquants: [],
   a_classer: ['2031-01-12 - Tarification.pdf'],
-  doublons: [{ fournisseur: 'ETHICA', montant: '3877,92 €', date: '2031-09-08', statut: 'doublon possible' }],
+  doublons: [{ fournisseur: 'ETHICA', montant: '3434,91 €', date: '2031-09-08', statut: 'doublon possible' }], // inventé
   banque: { moisManquants: [], comptesManquants: [], aJustifier: [], facturesDevise: [{ fichier: 'Relevé de factures.pdf', devise: 'USD', statut: 'manque' }] },
   fiches_pieces: { lisibles: 238, avec_fiche: 238, sans_fiche: 0 },
 };
@@ -159,7 +159,7 @@ test('perso : dépenses traitées avec la location meublée, relevés manquants 
 test('chelsy : doublon sans clé = réponse dans l’ancienne page, à classer en texte', () => {
   const c = papiers({ id: 'chelsy', nom: 'C' }, CHELSY, ui);
   assert.equal(tuile(c, 'doublons'), '1');
-  assert.match(c, /<div class="s">8 sept\. 2031<\/div><div class="s">ETHICA · 3 877,92 €/); // D106 (P2) : date en français, à part ; D108 (L3) : espace des milliers
+  assert.match(c, /<div class="s">8 sept\. 2031<\/div><div class="s">ETHICA · 3 434,91 €/); // D106 (P2) : date en français, à part ; D108 (L3) : espace des milliers // inventé
   assert.doesNotMatch(listeDe(c, 'doublons'), /data-pap-dec/);
   assert.match(c, /2031-01-12 - Tarification/);
   assert.equal(tuile(c, 'manquants'), '0');

@@ -84,7 +84,7 @@ test('terrain ou compte absent du plan : aucune dotation écrite, listée, monta
 test('bien à quote-part non prouvée : dotation à prouver, part privée à répartir ; liste non fournie ou bien non lu : aucune prouvée', () => {
   const p = (x, o) => F({ dotations: dot([D({ statut: 'prouvee', ...x })]), ...o }).od[0].lignes[0];
   assert.deepEqual([p({ bien: 'Mixte' }).statut, p({ bien: 'Mixte' }).raison], ['a-prouver', 'part privée à répartir ; bien de la ligne différent de celui de son compte']);
-  const b = bienDu('213100'); assert.equal(p({}, { biensQuotePart: [b.toUpperCase()] }).raison, 'part privée à répartir');
+  const b = bienDu('213100'); assert.deepEqual([p({}, { biensQuotePart: [b.toUpperCase()] }).statut, p({}, { biensQuotePart: [b.toUpperCase()] }).raison], ['a-prouver', 'part privée à répartir']);
   assert.match(p({ bien: 'autre' }, { biensQuotePart: [b] }).raison, /part privée/, 'quote-part vue par le compte de la ligne'); assert.match(p({ bien: 'autre' }, { biensQuotePart: [] }).raison, /différent/);
   assert.equal(p({}, { biensQuotePart: undefined }).statut, 'a-prouver'); assert.equal(p({ bien: null }).statut, 'a-prouver');
   assert.equal(p({}, { biensQuotePart: [] }).statut, 'prouve');
@@ -170,11 +170,11 @@ test('même source deux fois, dans une famille ou entre deux : aucune des deux, 
 
 test('résultat d\'un autre exercice : famille refusée en entier', () => {
   const r = F({ interetsCourus: int([oi('p1', 5)], { an: 2030 }), dotations: dot([D()], { an: undefined }), sejours: sej([os('s', 5, 0)], { an: '2031' }), chargesAvance: av([{ cle: 'k', avance: 5 }], { an: 2032 }) });
-  assert.deepEqual(r.od, []); assert.deepEqual(r.familles.map((f) => f.etat), ['refusee', 'refusee', 'refusee', 'refusee']); assert.match(r.familles[0].raisons.join(), /autre exercice/);
+  assert.deepEqual(r.od, []); assert.deepEqual(r.familles.map((f) => f.etat), ['refusee', 'refusee', 'refusee', 'refusee', 'absente']); assert.match(r.familles[0].raisons.join(), /autre exercice/);
 });
 
 test('ce que ce lot ne calcule pas est toujours dit, limite 39 C comprise ; la dotation entière est écrite', () => {
-  for (const r of [F(), F({ dotations: dot([D()]) })]) for (const re of [/part privée/, /401.*408/, /487/, /gérants/, /extournes/, /sorties de biens/, /échéances de prêt/, /transit/]) assert.ok(r.non_calculees.some((x) => re.test(x)), String(re));
+  for (const r of [F(), F({ dotations: dot([D()]) })]) for (const re of [/part privée/, /408/, /401/, /487/, /gérants/, /extournes/, /sorties de biens/, /échéances de prêt/, /transit/]) assert.ok(r.non_calculees.some((x) => re.test(x)), String(re));
   assert.ok(!('complet' in F()), 'jamais dit complet');
 });
 
@@ -264,7 +264,7 @@ test('exercice sans bien, sans prêt ni séjour : dotations absentes, intérêts
 test('résultat absent, en erreur ou de forme inattendue : famille absente, les autres écrites ; jamais une exception', () => {
   for (const x of [undefined, null, { erreur: 'panne inventée' }, 'x', 5, []]) {
     const r = F({ dotations: x, interetsCourus: int([oi('p1', 5)]) }); assert.equal(fam(r, 'dotations').etat, 'absente', JSON.stringify(x)); assert.equal(r.od.length, 1); assert.equal(fam(r, 'dotations').total, null);
-    const s = F({ interetsCourus: x, sejours: x, chargesAvance: x, dotations: dot([D()]) }); assert.equal(s.od.length, 1); assert.deepEqual(s.familles.map((f) => f.etat).sort(), ['absente', 'absente', 'absente', 'complete']);
+    const s = F({ interetsCourus: x, sejours: x, chargesAvance: x, dotations: dot([D()]) }); assert.equal(s.od.length, 1); assert.deepEqual(s.familles.map((f) => f.etat).sort(), ['absente', 'absente', 'absente', 'absente', 'complete']);
   }
   assert.match(fam(F({ dotations: { erreur: 'panne inventée' } }), 'dotations').raisons.join(), /panne inventée/);
   for (const x of [{ lignes: null }, { lignes: [null, 5] }, { sommes: null }]) { const r = F({ dotations: dot([D()], x) }); assert.equal(r.od.length, 0); assert.notEqual(fam(r, 'dotations').etat, 'complete'); }

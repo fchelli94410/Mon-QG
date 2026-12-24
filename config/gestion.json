@@ -386,7 +386,7 @@
    "id": "fci",
    "court": "FCI",
    "typeCompta": "societeIS",
-   "ecran": { "loyerToutLAnnee": false, "caseLoyer": "reprend", "lienFraisKm": "https://altedisio-my.sharepoint.com/personal/fchelli_altedis_com/_layouts/15/Doc.aspx?sourcedoc=%7B7185398B-2882-44A7-AA73-5D40F0CD5F63%7D&file=Outil%20calcul%20frais%20km%20-%20FCI.xlsx&action=default&mobileredirect=true", "note": "Aucune facture de mission trouvée pour <an>, et pas de salaire pour toi. FCI paie surtout tes cotisations et le bureau." },
+   "ecran": { "loyerToutLAnnee": false, "caseLoyer": "reprend", "lienFraisKm": null, "note": "Aucune facture de mission trouvée pour <an>, et pas de salaire pour toi. FCI paie surtout tes cotisations et le bureau." },
    "carte": { "role": "Conseil, participations, gérant", "ico": "societe", "couleur": "#7C3AED", "ordre": 2 },
     "payeAbonnements": true,
     "remunereGerant": true,
@@ -1192,7 +1192,7 @@
       },
       {
        "id": "droits",
-       "nom": "Justificatif des droits d’enregistrement (240 € en 2025)",
+       "nom": "Justificatif des droits d’enregistrement (payés en 2025)",
        "freq": "an",
        "limite": 12,
        "mots": {
@@ -1200,7 +1200,7 @@
        },
        "dossiers": ["{CI}/224 - Factures et frais"],
        "collecte": "toi",
-       "ou": "notaire Vallis Clausa (reçu des 240 € gardés sur les 20 240 € payés aux impôts du Vaucluse le 22/01/2025), pas Fideliance : c'est elle qui a posé la question le 16/04/2026"
+       "ou": "notaire Vallis Clausa (reçu de la part gardée sur le paiement fait aux impôts du Vaucluse le 22/01/2025 ; montant : compte 635400 des comptes 2025 de Chelsy), pas Fideliance : c'est elle qui a posé la question le 16/04/2026"
       }
      ]
     },
@@ -1412,7 +1412,7 @@
         "re": "baltard|r[ée]capitulatif annuel|\\bcrg\\b.{0,20}annuel"
        },
        "collecte": "toi",
-       "ou": "Immo Baltard (à demander à Karine Lerman)"
+       "ou": "Immo Baltard (à demander à la gérance)"
       },
       {
        "id": "tfmontevrain",

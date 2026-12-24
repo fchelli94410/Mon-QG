@@ -30,7 +30,7 @@ const CFGC = {
 };
 const CFG = { comptes: { A: '512010', B: '512020' }, journaux: { A: { code: 'BA', lib: 'Banque A' }, B: { code: 'BB', lib: 'Banque B' } }, contreparties: {}, attente: '471000', virement_interne: '580000',
   ouverture: { code: 'AN', lib: 'À-nouveaux' }, exploitant: '108000', carte: '467900', passage: { code: 'PS', lib: 'Passage' }, journal_carte: { code: 'CB', lib: 'Carte' }, intermediaires: { g1: '467010', g2: '467020' }, delai_virement_jours: 5,
-  journal_prets: { code: 'EP', lib: 'Prêts' }, interets: '661900', assurance_pret: '616900' };
+  comptes_pieces: JE.lmnp.comptes_pieces, journal_prets: { code: 'EP', lib: 'Prêts' }, interets: '661900', assurance_pret: '616900' };
 const AN_VIDE = [{ compte: '213000', debit: 5000, credit: 0 }, { compte: '108000', debit: 0, credit: 5000 }];
 const L = (rang, montant, o = {}) => ({ compte: 'A', releve: 'r1', rang, date: '2031-03-10', montant, libelle: `BANQUE ${rang}`, ...o });
 const id = (l, part = 0) => `${l.compte}|${l.releve}|${l.rang}#${part}`;
@@ -224,6 +224,20 @@ test('ouverture, contrôle de chaque relevé, solde du 31/12 avant clôture, cl�
   }
   assert.ok(codes(J([a, b], [], { ...o, releves: [RELEVES[0], { ...RELEVES[1], solde_debut: 901, solde_fin: -49 }] })).includes('releve-manquant-ou-en-double'));
   assert.equal(J([a, b], [], { ...o, soldesOuverture: { B: 0 } }).ecritures.some((e) => e.journal === 'PS'), false);
+});
+
+test('clôture des comptes suivis : au 31 décembre, par le 108, sans effet sur le résultat, chaque 512 à zéro', () => {
+  const a = L(1, -100), b = L(1, -950, { releve: 'r2', date: '2031-04-10' }), j = J([a, b], [C(a, 'charge'), C(b, 'charge')], { releves: RELEVES, soldesOuverture: { A: 1000, B: 0 }, soldesFin: { A: -50, B: 0 } });
+  const vues = ecr(j, 'passage-cloture|A').map((e) => [e.journal, e.date, e.lignes.map((x) => [x.compte, x.debit, x.credit])]);
+  assert.deepEqual(vues, [['PS', '2031-12-31', [['512010', 50, 0], ['108000', 0, 50]]]]);
+  assert.deepEqual(Object.entries(j.balance).filter(([c, s]) => /^512/.test(c) && s.solde !== 0), []);
+  const charges = Object.entries(j.balance).filter(([c]) => /^[67]/.test(c)).map(([c, s]) => [c, s.solde]);
+  assert.deepEqual(charges, [['614000', 1050]], 'seules les deux dépenses pèsent sur le résultat');
+});
+
+test('deux comptes suivis : chaque ligne au 512 de son propre compte', () => {
+  const a = L(1, -100), b = L(1, -40, { compte: 'B' }), j = J([a, b], [C(a, 'charge'), C(b, 'charge')]);
+  assert.deepEqual([a, b].map((l) => ecr(j, `${l.compte}|${l.releve}|${l.rang}`).map((e) => [e.lignes[0].compte, e.lignes[0].credit])), [[['512010', 100]], [['512020', 40]]]);
 });
 
 test('relevé à cheval sur deux exercices : contrôlé par le seul solde du 31/12', () => {

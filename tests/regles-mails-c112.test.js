@@ -172,7 +172,7 @@ test('REL8 / ECR10 règle 8 (C113) : « Ton mail du JJ/MM à X, “objet” : tu
     const p = presenter(q);
     assert.ok(!p.inutile, 'question claire (montrée)');
     assert.equal(p.sous, q.texte);
-    assert.equal(p.oui, 'je la suis et je te prépare une relance dans 5 jours ouvrés');
+    assert.equal(p.oui, 'je la suis et je te la rappelle dans 5 jours ouvrés');
     assert.equal(p.non, 'je laisse tomber');
     // objet très long : 20 mots au plus
     const long = texteAttenteEnvoi('2026-12-01T10:00:00Z', 'Agence Exemple', 'Demande de pièces complémentaires pour le dossier de location du deuxième étage côté cour avec cave et parking');

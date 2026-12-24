@@ -1,6 +1,6 @@
 // Étape « pièces jointes » du tri des mails (sortie de api/_tri.js le 06/12/2026, relecture COL15 M9 : fichier au plafond).
 // 09/11 (outil LMNP) : pièces jointes des gestionnaires, syndics et fournisseurs rangées seules dans OneDrive (avant tout
-// déplacement), puis 26/11 : documents envoyés à l'adresse de rangement (fchelli+ranger@altedis.com).
+// déplacement), puis 26/11 : documents envoyés à l'adresse de rangement (alias +ranger).
 // COL15 (06/12) : les Indésirables sont lus en même temps que « Immobilier » (api/_boites.js › lireIndesirables : domaine connu
 // + SPF/DKIM « pass » seulement) ; le dernier passage réussi de la boîte (boîte de réception, Indésirables) n'est noté qu'APRÈS
 // le succès de la collecte (rangerMailsLMNP) : une collecte en échec ou reportée laisse vieillir le passage (alerte à 48 h).

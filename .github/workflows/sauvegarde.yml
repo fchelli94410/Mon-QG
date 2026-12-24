@@ -32,6 +32,18 @@ on:
         description: 'Relire les tables par les deux voies et comparer'
         type: boolean
         default: false
+      allegement:
+        description: "Essai d'allègement (export complet compris) : mémoire restaurée, mails comparés à Outlook, tailles mesurées ; rien effacé"
+        type: boolean
+        default: false
+      retrait:
+        description: "Avec l'essai réussi : retire de la vraie base le texte des mails de plus de 90 jours encore dans Outlook"
+        type: boolean
+        default: false
+      effacement:
+        description: "Avec « allegement » et « retrait » : efface aussi de la vraie base les copies des mails de plus de 90 jours sans dossier (ils restent dans Outlook)"
+        type: boolean
+        default: false
 permissions:
   id-token: write
   contents: read
@@ -45,10 +57,14 @@ concurrency:
 jobs:
   sauvegarde:
     runs-on: ubuntu-latest
-    timeout-minutes: 50 # 07/12 : + mémoire pour l'export complet (pages de 200 lignes, coupées sous 3 Mo)
+    timeout-minutes: ${{ inputs.retrait && 150 || inputs.allegement && 80 || 50 }} # 07/12 : + mémoire pour l'export complet (pages de 200 lignes, coupées sous 3 Mo)
     env:
       LIRE: ${{ inputs.voie == 'mon-qg' && 'bash scripts/lire-qg.sh' || 'node scripts/lire-base.mjs' }}
       OCTETS: ${{ github.workspace }}/octets.txt
+      ALLEGEMENT: ${{ inputs.allegement }}
+      RETRAIT: ${{ inputs.allegement && inputs.retrait }}
+      RETRAIT_SEUL: ${{ inputs.retrait && !inputs.allegement }}
+      EFFACEMENT_SEUL: ${{ inputs.effacement && !(inputs.allegement && inputs.retrait) }}
     # 05/12 (faille A14) : base vide, pour restaurer la sauvegarde de la nuit et la comparer
     services:
       postgres:
@@ -64,6 +80,12 @@ jobs:
         run: |
           [ "$(TZ=Europe/Paris date -d "@${MAINTENANT:-$(date +%s)}" +%u)" = 7 ] && D=1 || D=0
           echo "dimanche=$D" >> "$GITHUB_OUTPUT"
+          [ "${RETRAIT_SEUL:-}" != true ] || { echo '::error::« retrait » demande aussi « allegement » : rien n’est fait'; exit 1; }
+          [ "${EFFACEMENT_SEUL:-}" != true ] || { echo '::error::« effacement » demande aussi « allegement » et « retrait » : rien n’est fait'; exit 1; }
+      # Lot mails-citations-1 (23/12/2026) : le 23/12, l'effacement s'est arrêté là après 25 minutes de copie ; essayé d'abord
+      - name: Mails cités lisibles (avant la copie, seulement pour l'effacement)
+        if: inputs.effacement
+        run: node scripts/retrait-mails.mjs --citations
       - name: Copier les tables
         id: copie
         env:
@@ -107,6 +129,8 @@ jobs:
           ECART=$(( $(wc -l < sauvegarde/compta_lignes.jsonl) - $(wc -l < sauvegarde/compta_lignes.ok) ))
           mv sauvegarde/compta_lignes.ok sauvegarde/compta_lignes.jsonl
           [ "$ECART" = 0 ] || echo "compta_lignes : $ECART ligne(s) chargée(s) pendant la sauvegarde, relevé absent : écartée(s), reprise(s) la nuit suivante" | tee -a sauvegarde/lecture.txt
+          # lot secret-reglages-1 : dit dans le compte rendu gardé avec la copie ; le refus est plus bas, avant de la noter réussie
+          node scripts/reglages-sauvegarde.mjs sauvegarde 2>&1 | tee -a sauvegarde/lecture.txt || true
           [ -s sauvegarde/qg_taches.jsonl ] || { echo 'sauvegarde vide : échec'; exit 1; }
           # aucun secret ne doit sortir (jeton OAuth, clé) : sinon la sauvegarde échoue et n'est pas gardée
           if grep -qE '"(refresh_token|access_token|client_secret)" *: *"[^[]|eyJ[A-Za-z0-9_-]{20,}\.' $(ls sauvegarde/*.jsonl | grep -v '/compta_'); then echo 'secret trouvé : sauvegarde refusée'; exit 1; fi
@@ -132,8 +156,10 @@ jobs:
           { cat sauvegarde/lecture.txt; bash scripts/restaurer-sauvegarde.sh sauvegarde; } | tee sauvegarde/restauration.txt
       # 07/12 (3e relecture CON2) : relecture des secrets AVANT de noter la sauvegarde réussie : une sauvegarde qui ne partira pas
       # (secret trouvé) n'ouvre jamais la porte d'écriture compta ; la relecture finale avant l'envoi reste (fichiers ajoutés après)
+      # Lot secret-reglages-1 : et tous les réglages privés copiés tels quels (sans eux, l'appli ne se reconstruit pas)
       - name: Aucun secret dans la sauvegarde avant de la noter réussie
-        run: node scripts/verifier-secrets.mjs sauvegarde
+        id: complete
+        run: node scripts/verifier-secrets.mjs sauvegarde && node scripts/reglages-sauvegarde.mjs sauvegarde
       - name: Noter la sauvegarde réussie (porte d'écriture compta, 26 h au plus ; SEC1)
         run: |
           set -o pipefail
@@ -148,7 +174,7 @@ jobs:
       # un export refusé n'est jamais envoyé.
       - name: Export complet lisible sans aucun service (CON2) - CSV, PDF par année et société, LISEZ-MOI, relu
         id: export
-        if: always() && steps.copie.outcome == 'success' && (steps.jour.outputs.dimanche == '1' || inputs.export)
+        if: always() && steps.copie.outcome == 'success' && (steps.jour.outputs.dimanche == '1' || inputs.export || inputs.allegement)
         run: |
           set -e
           rm -rf export export-tmp export-brut; mkdir -p export-brut
@@ -181,7 +207,8 @@ jobs:
           NODE_OPTIONS="--max-old-space-size=$MO" node scripts/export-compta.mjs --sauvegarde sauvegarde --sauvegarde export-brut --sortie export-tmp --signalements signalements.json --version "$(git rev-parse --short HEAD)" \
             --manque 'FEC des sociétés : pas dans cet export de nuit ; ils sont avec leurs écritures et récapitulatifs dans OneDrive « Exports Mon QG/AAAA-MM » (export mensuel)'
           mv export-tmp export
-          rm -rf export-brut
+          [ "${RETRAIT:-}" != true ] || cp export-brut/*.jsonl export/ # lignes d'origine jointes à l'archive chiffrée : retour en arrière du retrait
+          [ "${ALLEGEMENT:-}" = true ] || rm -rf export-brut # gardé, sur cette machine seulement, pour l'essai d'allègement
           # 07/12 (2e relecture) : longues chaînes signalées (sans bloquer) : dans le LISEZ-MOI et une tâche Mon QG unique
           N=$(jq -r '.n' signalements.json)
           if [ "$N" -gt 0 ]; then
@@ -190,6 +217,7 @@ jobs:
           # 13/12 (C115) : dépôt public : l'export part chiffré (scripts/verrouiller.sh) ; échec = étape rouge = rien n'est envoyé
           bash scripts/verrouiller.sh export
       - uses: actions/upload-artifact@v4
+        id: envoi
         if: always() && steps.export.outcome == 'success'
         with:
           name: export-complet-${{ github.run_id }}
@@ -203,6 +231,7 @@ jobs:
         run: node scripts/verifier-secrets.mjs sauvegarde && bash scripts/verrouiller.sh sauvegarde # 13/12 (C115) : dépôt public : envoyée chiffrée ; échec = rien n'est envoyé
       # 07/12 (relecture CON2) : sauvegarde envoyée seulement si la copie et la dernière relecture ont réussi
       - uses: actions/upload-artifact@v4
+        id: gardee
         if: always() && steps.copie.outcome == 'success' && steps.verif.outcome == 'success'
         with:
           name: sauvegarde-${{ github.run_id }}
@@ -235,6 +264,30 @@ jobs:
           APPLI: https://mon-qg.vercel.app
           PROJET: Vercel – mon-qg
         run: node scripts/tableau-nuit.mjs
+      # Lot mails-controle-1 (23/12/2026), à la demande seulement : mémoire et discussions restaurées dans la base vide et comparées, mails
+      # comparés à Outlook (lecture seule), retrait du texte des vieux mails essayé et mesuré ICI ; ni la vraie base ni Outlook ne changent
+      - name: Essai d'allègement sur la base restaurée
+        if: ${{ !cancelled() && inputs.allegement && !inputs.retrait && steps.export.outcome == 'success' }}
+        env:
+          PGHOST: localhost
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: node scripts/essai-allegement.mjs export-brut
+      # Lot mails-texte-1 (23/12/2026), à la demande seulement : le même essai, puis le retrait dans la vraie base si tout est égal
+      - name: Essai, puis retrait du texte des vieux mails dans la vraie base
+        if: ${{ !cancelled() && inputs.allegement && inputs.retrait && steps.envoi.outcome == 'success' && steps.restauration.outcome == 'success' && steps.complete.outcome == 'success' && steps.gardee.outcome == 'success' }}
+        env:
+          PGHOST: localhost
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          EFFACER: ${{ inputs.effacement }}
+          ENVOI: ${{ steps.envoi.outcome }}
+        run: node scripts/retrait-mails.mjs export-brut
+      - name: Effacer la copie en clair de cette machine
+        if: ${{ always() && inputs.allegement }}
+        run: rm -rf export-brut
       - name: Octets reçus de Supabase (5 Go par mois gratuits)
         if: always()
         run: |

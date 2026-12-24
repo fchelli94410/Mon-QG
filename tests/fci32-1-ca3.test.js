@@ -111,6 +111,14 @@ test('FCI32-1-9 : exigibilité absente ou « debits » = collectée à prouver ;
   assert.ok(r.erreur && /premierExercice|tenu/.test(r.erreur));
 });
 
+test('FCI32-1-9 bis : société aux débits avec sa source, ou aux encaissements sans source : TVA collectée à prouver, sans montant', () => {
+  for (const [ventes, raison] of [[{ exigibilite: 'debits', exigibiliteSource: 'inventé' }, RAISONS_CA3.debits], [{ exigibilite: 'encaissements' }, RAISONS_CA3.exigibilite]]) {
+    const r = calculerCa3(base({ societe: { ...SOC, ventes }, lignes: [L('a', '2025-07-10', 12000, 12, 'reliee', 'fa')] })); // inventé
+    assert.deepEqual([T(r, 3).collectee.valeur, T(r, 3).collectee.statut], [null, 'a-prouver']);
+    assert.ok(T(r, 3).collectee.raisons.includes(raison));
+  }
+});
+
 test('FCI32-1-10 : totaux annuels, « déposée » écrite, comparaison liasse absente', () => {
   const r = calculerCa3(base({ deposee: 'introuvable (inventé)', lignes: [L('a', '2025-07-10', 12000, 12, 'reliee', 'fa')] })); // inventé
   assert.equal(r.totaux.collectee.valeur, 2000);

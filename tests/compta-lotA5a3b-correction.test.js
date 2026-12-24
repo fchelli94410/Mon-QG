@@ -17,9 +17,10 @@ import { chercherBase, rangerBanque } from '../api/_compta_base.js';
 import { depotMemoire } from '../api/_pieces.js';
 import { creerFaits, stockageMemoire, cleFait, cleDoc, cleJeu, cleFin } from '../api/_faits.js';
 import { sansChiffre } from '../compta/preuves/charger.mjs';
+import { configLue } from './aide-reglages-prives.js';
 
 const req = createRequire(import.meta.url);
-const IMMOS = req('../config/lmnp.json').immobilisations;
+const IMMOS = configLue('lmnp.json').immobilisations;
 const AN = Number(String(IMMOS.au).slice(0, 4));
 const SOURCES_G = req('../config/intermediaires.json').sources.filter((/** @type {any} */ s) => s.faits && s.faits.bien).map((/** @type {any} */ s) => s.id);
 
@@ -76,7 +77,7 @@ test('A5a3b-G1-2 : bout en bout : base-fin sans acquisitions ; chercher_base « 
   assert.equal(c.somme_centimes, 0, 'rien de prouvé : somme vérifiée nulle, le reste en somme non vérifiée');
   assert.equal(c.version_acquisitions, fa.version);
   assert.deepEqual(c.raisons_acquisitions, fa.raisons);
-  assert.equal(c.dotations_jours.version, 'dotations-1'); // lot A28a : rendues avec la fin d'année
+  assert.equal(c.dotations_jours.version, 'dotations-4'); // lot A28a : rendues avec la fin d'année
   assert.equal(c.compte_fin.egales, IMMOS.lignes.length, 'dotations toujours rendues par base-fin');
   // filtre par statut : aucune « prouvee » ici
   assert.equal((/** @type {any} */ (await chercherBase({ table: 'fin', an: AN, statut: 'prouvee' }, { depot: d }))).nombre, 0);

@@ -14,6 +14,9 @@
 # au robot de devenir rouge ; seul « indisponible » (OneDrive) est redemandé, sauf --une-fois. 400, 403, 404, 405, 409, 422 : arrêt.
 # Échec = code 1 (28 : délai dépassé). Journaux publics : code HTTP et phrase fixe, jamais le jeton, la réponse ni son message. LIRE_PAUSE : secondes
 # entre deux essais ; QG_URL, QG_SITE : adresses (tests).
+# QG_CAUSES=1 (posé par les robots, jamais par les tests ; lot causes-chiffrees-1, 23/12/2026) : ce que Mon QG a répondu à chaque essai, réussi
+# ou non, est gardé dans $RUNNER_TEMP/qg-causes, que .github/actions/causes chiffre puis envoie. Rien n'est trié : l'appli dit ses échecs
+# de dizaines de façons. Jamais le jeton, la réponse du service de jetons, ni ce que le robot envoie. Garder raté = rien ne change.
 set -uo pipefail
 MODE=lecture; DELAI=70; ESSAIS=6; BUDGET=100000; JETON=1; RAISON=0; EXIGER=0; POSTE=''; QG=${QG_URL:-https://mon-qg.vercel.app/api/home}
 while [ $# -gt 0 ]; do
@@ -25,7 +28,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-ICI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); R=$(mktemp); CORPS=$(mktemp); trap 'rm -f "$R" "$CORPS"' EXIT
+ICI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); R=$(mktemp); CORPS=$(mktemp); COPIE=$(mktemp); trap 'rm -f "$R" "$CORPS" "$COPIE"' EXIT
 ENVOI=(-G)
 if [ -n "$POSTE" ]; then
   if [ "$POSTE" = - ]; then cat > "$CORPS"; else cat "$POSTE" > "$CORPS"; fi
@@ -37,6 +40,17 @@ PAUSE=${LIRE_PAUSE:-15}
 QUOI=$({ printf '%s\n' "$QG" | grep -oE '[?&](op|quoi|table)=[A-Za-z_-]+' | tr -d '?&'; for a in "$@"; do [[ "$a" == *$'\n'* ]] || printf '%s\n' "$a" | grep -xE '(op|quoi|table)=[A-Za-z_-]+'; done; } | grep -v '^op=garde$' | tr '\n' ' ')
 [ -n "$QUOI" ] || QUOI="${QG##*/} "
 reste() { [ $((BUDGET - SECONDS - PAUSE - 15)) -ge $((DELAI / 2)) ]; } # un nouvel essai tient-il dans le temps total ?
+garder() { # $1 : ce qui s'est passé ; $2 : fichier de la réponse. Nom du fichier : heure et numéros seulement (tar l'écrirait au journal public)
+  [ "${QG_CAUSES:-}" = 1 ] && [ -n "${RUNNER_TEMP:-}" ] || return 0
+  { local d="$RUNNER_TEMP/qg-causes" t
+    mkdir -p "$d" && if [ "$(du -sk "$d" | cut -f1)" -ge 51200 ]; then echo "pas gardé : $(date -u +%FT%TZ) ${QUOI}essai $i : $1" >> "$d/trop.txt"
+    else
+      LC_ALL=C sed -E 's/("url": *)"[^"]*("|$)/\1"[lien]"/g' "$2" > "$COPIE"; t=$(wc -c < "$COPIE") # lien de téléchargement : utilisable sans connexion
+      { echo "$(date -u +%FT%TZ) ${QUOI}essai $i sur $ESSAIS : $1"
+        if [ "$t" -le 1000000 ]; then cat "$COPIE"; else head -c 500000 "$COPIE"; printf '\n[tronqué : %s octets en tout, début et fin gardés]\n' "$t"; tail -c 500000 "$COPIE"; fi
+      } > "$d/$(date -u +%H%M%S%N)-$$-$i.txt"
+    fi; } 2>/dev/null || true
+}
 FIN=1; DIT=''; REFUS=0; PARTI=0
 for (( i = 1; i <= ESSAIS; i++ )); do
   : > "$R"; JWT=''; M=''; RETENTER=1; FIN=1; AUTH=()
@@ -45,15 +59,16 @@ for (( i = 1; i <= ESSAIS; i++ )); do
     [ "$CODE" = 200 ] && JWT=$(jq -r '.value // empty' "$R" 2>/dev/null)
     AUTH=(-H "Authorization: Bearer $JWT")
   fi
-  if [ "$JETON" = 1 ] && [ -z "$JWT" ]; then DIT="jeton GitHub refusé ou illisible (HTTP $CODE)"
+  if [ "$JETON" = 1 ] && [ -z "$JWT" ]; then DIT="jeton GitHub refusé ou illisible (HTTP $CODE)"; garder "$DIT" /dev/null
   else
     : > "$R"
     D=$((BUDGET - SECONDS)); [ "$D" -lt "$DELAI" ] || D=$DELAI
     CODE=$(curl -sS --max-time "$D" -o "$R" -w '%{http_code}' "${ENVOI[@]}" ${AUTH[@]+"${AUTH[@]}"} "$QG" "$@"); SORTIE=$?
+    garder "HTTP ${CODE:-?}, curl $SORTIE" "$R"
     if [ "$SORTIE" = 0 ] && [ "$CODE" = 200 ] && jq -e 'type == "object" or type == "array"' "$R" > /dev/null 2>&1; then
       if [ "$MODE" = une-fois ] || [ "$i" -ge "$ESSAIS" ] || ! reste \
         || ! jq -e 'type == "object" and .ok == false and ((.message // .erreur // "") | tostring | test("indisponible"))' "$R" > /dev/null 2>&1; then
-        [ "$PARTI" = 0 ] || [ "$MODE" = lecture ] || echo "::warning::${QUOI}: réussi après un essai raté en route ; ce que cet essai a dit est perdu" >&2
+        [ "$PARTI" = 0 ] || [ "$MODE" = lecture ] || echo "::warning::${QUOI}: réussi après un essai raté en route ; la réponse de cet essai n'a pas servi au robot" >&2
         cat "$R"; [ "$EXIGER" = 0 ] || jq -e '.ok == true' "$R" > /dev/null 2>&1 || { echo "${QUOI}: Mon QG a répondu, mais pas « ok: true »" >&2; exit 1; }
         exit 0
       fi

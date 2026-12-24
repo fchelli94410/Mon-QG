@@ -1,0 +1,99 @@
+{
+ "lot": "51q-gerant-conciergerie",
+ "demande": [
+  "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier les choix loyers bruts encaissés par un gérant et facture mensuelle de conciergerie"
+ ],
+ "existant": "Lots 51h à 51p : forme « parties », listes fermées dans tests/compta-lot51e.test.js, outil tests/aide-pannes.js. Chacun de ces deux choix a une panne et un « non_couvert ». Les essais existent déjà (tests/compta-lotA77j, A77k, A77h pour le gérant ; A77L, A77f, A77g, A77h pour la conciergerie).",
+ "methode": "Comparées : A) garder une panne par choix (laisse les trous) ; B) réécrire des essais (doublons) ; C) retenue : « parties », essai cité choisi à la main, et ligne qui rougit relue une par une pour chaque panne. Aucun code de calcul ni essai changé.",
+ "preuve_de_fin": "tests/regles-choix.json : gérant 43 essais, 12 parties sans code ; conciergerie 34 essais, 3 parties sans code, 1 hors règle. Recette rouge si une panne n'est plus vue, si un mot du choix n'est plus couvert, si une phrase change de sorte.",
+ "cas_reels": [
+  {
+   "cas": "Loyer du gérant avec provisions, « pour mémoire », loyer rendu, autre mois, dépôt de garantie mêlé",
+   "attendu": "écrit au 706 ou refusé, une panne chacun",
+   "piege": true
+  },
+  {
+   "cas": "Honoraires, TVA qui suit, assurance des loyers impayés, appel de fonds courant ou avec un mot de plus, réparation, honoraires liés à des travaux",
+   "attendu": "compte dit ou ligne listée, une panne chacun",
+   "piege": true
+  },
+  {
+   "cas": "Taxe portée au débit et au crédit, débits différents, taxe d'une autre année",
+   "attendu": "reconnue ou dite, une panne chacune",
+   "piege": true
+  },
+  {
+   "cas": "Solde du 467 du gérant : solde de début, acompte vu deux fois, solde imprimé faux, virement absent de la banque, part d'autres lots",
+   "attendu": "une panne chacun",
+   "piege": true
+  },
+  {
+   "cas": "Double compte avec la banque, les écritures de fin d'année ou une recette déjà classée",
+   "attendu": "pas écrit, une panne chacun",
+   "piege": true
+  },
+  {
+   "cas": "Dépôt de garantie rendu ou gardé, impayés, présentation au 468",
+   "attendu": "dits en « sans_code »",
+   "piege": true
+  },
+  {
+   "cas": "Facture de conciergerie payée, sans paiement, déjà au 401, d'un autre mois, datée après la clôture",
+   "attendu": "une panne chacun",
+   "piege": true
+  },
+  {
+   "cas": "Deux factures du même montant ou du même mois, deux copies du même PDF, paiement avant la facture",
+   "attendu": "une panne chacun",
+   "piege": true
+  },
+  {
+   "cas": "Facture sans pièce notée, contenu « avoir », autre nature, caution, montant non lu, écritures de fin d'année non lues",
+   "attendu": "réserve ou listée, une panne chacun",
+   "piege": true
+  },
+  {
+   "cas": "Travaux, ménage ou achat à immobiliser dans la facture de conciergerie",
+   "attendu": "pièce notée « travaux » ou « mobilier » : dette non comptée, une panne chacun ; les sortir du 622 : dit en « sans_code »",
+   "piege": true
+  },
+  {
+   "cas": "Un seul loyer simple, une seule facture simple payée",
+   "attendu": "706 et 622, essais existants",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "tableau illisible ou partie incomplète : échec qui nomme le choix ; essai sauté, en double ou panne jamais chargée : échec",
+  "service_sature": "aucun réseau ; quatre essais à la fois, 60 secondes chacun : « trop long », jamais « panne vue »",
+  "donnee_absente": "morceau de code, fichier ou titre disparu : échec qui nomme la partie"
+ },
+ "limites": "Une panne ne prouve que « prouve ». Quand seule la raison est comparée, « prouve » dit seulement qu'elle est dite. Défaut connu, pas corrigé ici : quand les écritures de fin d'année ne sont pas lues, la ligne du gérant est quand même écrite, contrairement à la règle. De même, avec une simple réserve, quand un appel de copropriété est peut-être payé aussi en banque, et tout le compte rendu quand les à-nouveaux sont absents ou qu'une dette ou créance y est ouverte ; une facture de conciergerie est écrite aussi dans ces deux derniers cas (à-nouveaux absents, dette ou créance ouverte). C'est dit en « sans_code ». Pour le gérant, aucune panne n'isole « jamais passé en charge ni en produit ». Aucun programme ne lit si le contrat est un mandat ou un bail. Le reste du 467 jamais compensé est essayé sur les plateformes, avec la fonction que la conciergerie utilise aussi. Ces deux choix ont été refusés quatre fois avant code, toutes les corrections demandées sont faites. L'étape 51 n'est pas cochée.",
+ "avis_avant_code": {
+  "relecteur": "agents indépendants sonnet a4353f613b78cbf66 (les 77 « prouve ») et a2979513ed4012404 (corrections, sans code, fiche)",
+  "verdict": "pro",
+  "avis": "Verdict « pro » du second agent, aucun grave ; ses deux précisions sont appliquées. Le premier avait dit « non » pour un défaut de la conciergerie qui n'était pas dit ; ses 77 pannes rejouées n'ont montré aucun autre « prouve » faux. Le brouillon était déjà écrit, pas commité, quand les avis ont été donnés."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot 51p-sans-justificatif relu « pro » et poussé en recette (a90ba154)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "tests/regles-choix.json et tests/compta-lot51e.test.js seulement ; aucun fichier de l'étape 72, aucun code de calcul"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "tout est dans le dépôt, exemples inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "pannes en mémoire seulement"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert, rien en base"
+  }
+ }
+}

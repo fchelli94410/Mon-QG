@@ -23,7 +23,7 @@
    "libelle": [
     "sdc 144"
    ],
-   "source": "Lot 21 (21/12/2026) : appel de fonds ETC Gestion du 1er trimestre 2025 (LMNP 2025, Saint-Maurice) : « Titulaire: SDC 144 MARECHAL LECLERC », « Montant prélevé le 15/01/2025 1 494,14 » ; prélèvement CA du 15/01/2025 libellé « Prlv Sdc 144 R. Du Mal Leclerc » au même montant."
+   "source": "Lot 21 (21/12/2026) : appel de fonds ETC Gestion du 1er trimestre 2025 (LMNP 2025, Saint-Maurice) : « Titulaire: SDC 144 MARECHAL LECLERC », montant prélevé le 15/01/2025 (écrit sur l'appel de fonds) ; prélèvement CA du 15/01/2025 libellé « Prlv Sdc 144 R. Du Mal Leclerc » au même montant."
   }
  ],
  "paiementsGroupes": [
@@ -91,6 +91,8 @@
    "comptes": [
     "164120"
    ],
+   "delai_retard_jours": 7,
+   "delai_retard_source": "Lot A77m : délai maximal d'un paiement de reste d'échéance (débit « solde retard » après la date imprimée, journal-prets.js), réglage prudent ; somme au centime toujours exigée ; au-delà, l'échéance reste à prouver",
    "refFec": "\\b\\d{5}19\\b|COURBEVOIE 19\\b"
   },
   {
@@ -107,6 +109,8 @@
    "comptes": [
     "164110"
    ],
+   "compte_differes": "164810",
+   "compte_differes_source": "Lot A77m : intérêts différés du report imprimés hors du restant dû sur le tableau (colonne des différés) : sous-compte 1648 « Intérêts courus sur emprunts auprès des établissements de crédit » (PCG 2025) propre au prêt, jamais le 164 ni le 164800 des intérêts courus de fin d'année",
    "refFec": "LE_HAVRE_LCL"
   },
   {
@@ -115,6 +119,8 @@
    "comptes": [
     "164130"
    ],
+   "compte_differes": "164830",
+   "compte_differes_source": "Lot A77m : intérêts différés imprimés hors du restant dû sur le tableau : sous-compte 1648 propre au prêt (PCG 2025), jamais le 164 ni le 164800 des intérêts courus de fin d'année",
    "refFec": "\\bLCL_[A-Z0-9]+\\b"
   },
   {
@@ -227,13 +233,17 @@
   {
    "id": "loyer-fci",
    "sens": "credit",
+   "contrat": {
+    "entite": "FCI",
+    "entree": "loyer"
+   },
    "libelle": "s\\.a\\.r\\.l\\. fci.*(loyer|LYR)",
    "categorie": {
     "type": "lmnp",
     "compte": "706300",
     "bien": "saint-maurice"
    },
-   "source": "Bail des bureaux de Saint-Maurice loués à FCI ; FEC 2025 : 706300 « location habitation principale »."
+   "source": "Bail des bureaux de Saint-Maurice loués à FCI ; FEC 2025 : 706300 « location habitation principale ». Lot A26h : prouvé par l'attestation annuelle du loyer (lien contrat, dates de débit attestées)."
   },
   {
    "id": "loyer-chelsy",
@@ -436,14 +446,14 @@
    "source": "Honoraires de l'expert-comptable de la location meublée (Fideliance) ; FEC 2025 : 622600."
   },
   {
-   "id": "diag-dayan",
+   "id": "diag-2",
    "sens": "debit",
-   "libelle": "dayan gabriel diag",
+   "libelle": "\\bd\\w{4} g\\w{6} diag\\b",
    "categorie": {
     "type": "lmnp",
     "compte": "615200"
    },
-   "source": "Diagnostic immobilier (facture Gabriel Dayan) ; FEC 2025 : 615200."
+   "source": "Diagnostic immobilier (facture du diagnostiqueur, nommé sur le relevé ; lot 72h : motif sur la forme du libellé, sans le nom) ; FEC 2025 : 615200."
   },
   {
    "id": "diag-bs",

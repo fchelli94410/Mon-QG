@@ -1,5 +1,5 @@
 // 07/12 (point 9, décision de Franck) : boîte lue en IMAP, LECTURE SEULE (config/boites.json › lecture « imap »).
-// cf@fci-consulting.fr reste séparée d'altedis (pas de transfert) : chaque nuit, les pièces jointes PDF, XML et ZIP des mails
+// La boîte de la société reste séparée de la boîte principale (pas de transfert) : chaque nuit, les pièces jointes PDF, XML et ZIP des mails
 // arrivés depuis le dernier passage sont rangées dans OneDrive (dossier de l'entité d'après config/boites.json › rangement),
 // sans jamais toucher la boîte (EXAMINE + BODY.PEEK, api/_imap.js). Le mot de passe est dans la variable Vercel nommée par
 // imap.variableMdp, saisie par Franck lui-même : absent = « en attente de Franck », rien n'est tenté.

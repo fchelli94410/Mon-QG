@@ -18,11 +18,11 @@ test('BLOQUANT : « sûr » seulement si complet, sans ligne en attente de preuv
   const attente = P.feuillesPreuves(etat([bien('Beauval', { horsTresorerie: [{ date: '2031-03-01', libelle: 'Conciergerie', montant: 30000, source: 'registre', sansDebit: true }] })]));
   assert.equal(attente[0].lignes[1][5], 'incomplet', 'le reste n’est pas donné comme un chiffre');
   assert.match(attente[0].lignes[1][7], /1 ligne\(s\) du registre en attente de preuve/);
-  const banque = P.feuillesPreuves(etat([bien('Beauval')], [{ bien: 'Beauval', mois: 1, date: '2031-01-19', compte: 'CPT', libelle: 'VIR Conciergerie', montant: 64780, sens: 'debit', pourquoi: 'papier rangé' }]));
+  const banque = P.feuillesPreuves(etat([bien('Beauval')], [{ bien: 'Beauval', mois: 1, date: '2031-01-19', compte: 'CPT', libelle: 'VIR Conciergerie', montant: 68230, sens: 'debit', pourquoi: 'papier rangé' }]));
   assert.equal(banque[0].lignes[1][6], 'INCOMPLET : chiffre pas sûr');
   const f = banque.find((x) => x.nom === 'Beauval');
   const l = f.lignes.find((r) => r[3] === 'VIR Conciergerie');
-  assert.deepEqual([l[0], l[4], l[8]], ['Débit banque', -647.8, 'HORS DES TOTAUX : à saisir au registre ou à écarter avec sa raison']);
+  assert.deepEqual([l[0], l[4], l[8]], ['Débit banque', -682.30, 'HORS DES TOTAUX : à saisir au registre ou à écarter avec sa raison']);
   const tot = banque[0].lignes.find((r) => r[0] === 'TOTAL');
   assert.equal(tot[5], 'incomplet');
 });

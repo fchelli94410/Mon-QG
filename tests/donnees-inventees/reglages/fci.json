@@ -1,0 +1,911 @@
+{
+ "deficits": {
+  "note": "Exemple inventé.",
+  "totalAvant": 57233,
+  "totalAvantSource": "exemple inventé",
+  "dossierFEC": "exemple/FEC",
+  "tranches": [],
+  "liasses": [
+   {
+    "an": 2024,
+    "debut": 0,
+    "impute": 0,
+    "cree": 57233,
+    "fin": 57233,
+    "source": "exemple inventé"
+   }
+  ],
+  "origines": [
+   {
+    "an": 2024,
+    "cree": 57233,
+    "montant": 57233,
+    "source": "exemple inventé",
+    "fecConnu": "exemple/FEC20241231.txt"
+   },
+   {
+    "an": 2025,
+    "cree": 10518,
+    "montant": 10518,
+    "source": "exemple inventé"
+   }
+  ]
+ },
+ "annee2025": {
+  "source": "exemple inventé",
+  "charges": [
+   {
+    "libelle": "Charge exemple 1",
+    "montant": 1583
+   },
+   {
+    "libelle": "Charge exemple 2",
+    "montant": 1590,
+    "commun": "loyer_bureau_sm_fci"
+   },
+   {
+    "libelle": "Charge exemple 3",
+    "montant": 1597
+   },
+   {
+    "libelle": "Charge exemple 4",
+    "montant": 1604
+   },
+   {
+    "libelle": "Charge exemple 5",
+    "montant": 1611
+   },
+   {
+    "libelle": "Charge exemple 6",
+    "montant": 1618
+   },
+   {
+    "libelle": "Charge exemple 7",
+    "montant": 1625
+   },
+   {
+    "libelle": "Charge exemple 8",
+    "montant": 1632,
+    "commun": "gerant_fci_salaire"
+   },
+   {
+    "libelle": "Charge exemple 9",
+    "montant": 1639,
+    "commun": "gerant_fci_cotisations"
+   },
+   {
+    "libelle": "Charge exemple 10",
+    "montant": 1646
+   },
+   {
+    "libelle": "Charge exemple 11",
+    "montant": 1653
+   },
+   {
+    "libelle": "Charge exemple 12",
+    "montant": 1660
+   },
+   {
+    "libelle": "Charge exemple 13",
+    "montant": 1672
+   }
+  ],
+  "produits": [
+   {
+    "libelle": "Produit exemple 1",
+    "montant": 2470
+   },
+   {
+    "libelle": "Produit exemple 2",
+    "montant": 2477
+   },
+   {
+    "libelle": "Produit exemple 3",
+    "montant": 2484
+   },
+   {
+    "libelle": "Produit exemple 4",
+    "montant": 2507
+   }
+  ],
+  "resultat": -11192,
+  "fiscal": {
+   "reintegre": 1052,
+   "deduit": 378,
+   "resultat": -10518,
+   "impot": 0,
+   "deficitsAvant": 57233
+  },
+  "points": [
+   {
+    "titre": "Point exemple 1",
+    "detail": "Texte inventé.",
+    "ok": true
+   },
+   {
+    "titre": "Point exemple 2",
+    "detail": "Texte inventé.",
+    "action": "Action inventée."
+   }
+  ],
+  "bilan": {
+   "dat": 8831,
+   "caCourant": 534,
+   "caExcedent": 2414,
+   "titres": 8135,
+   "ccOthenys": 3240,
+   "ccFreeriders": 6851,
+   "ccBoost": 1022,
+   "ccDbcn": 1029,
+   "cc5F": 521,
+   "pge": 6793,
+   "ccFranck": 6968,
+   "capitauxPropres": 6706
+  }
+ },
+ "estimation": {
+  "moisLoyerConnus": 8,
+  "charges": [
+   {
+    "calcul": "loyer",
+    "libelle": "Charge exemple 1",
+    "commun": "loyer_bureau_sm_fci",
+    "compte": "613200"
+   },
+   {
+    "libelle": "Charge exemple 2",
+    "montant": 2154,
+    "compte": "622600"
+   },
+   {
+    "libelle": "Charge exemple 3",
+    "montant": 2276,
+    "compte": "625700"
+   },
+   {
+    "libelle": "Charge exemple 4",
+    "montant": 2997,
+    "compte": "627500"
+   },
+   {
+    "libelle": "Charge exemple 5",
+    "montant": 1320,
+    "compte": "635110"
+   },
+   {
+    "libelle": "Charge exemple 6",
+    "montant": 709,
+    "compte": "646100"
+   },
+   {
+    "calcul": "per",
+    "libelle": "Charge exemple 7",
+    "commun": "per_ag2r",
+    "compte": "646400"
+   },
+   {
+    "libelle": "Charge exemple 8",
+    "montant": 1947,
+    "compte": "646210"
+   },
+   {
+    "libelle": "Charge exemple 9",
+    "montant": 258,
+    "compte": "681120",
+    "contrepartie": "281810"
+   }
+  ],
+  "produits": [
+   {
+    "calcul": "missions",
+    "libelle": "Produit exemple 1",
+    "compte": "706000",
+    "contrepartie": "411"
+   },
+   {
+    "libelle": "Produit exemple 2",
+    "montant": 2637,
+    "compte": "763800",
+    "contrepartie": "455870"
+   },
+   {
+    "libelle": "Produit exemple 3",
+    "montant": 2628,
+    "compte": "768000",
+    "contrepartie": "512200"
+   }
+  ],
+  "ecritures": {
+   "banque": "512001",
+   "note": "Exemple inventé."
+  }
+ },
+ "liasse": {
+  "note": "Exemple inventé.",
+  "annees": {
+   "2025": {
+    "source": "exemple inventé",
+    "balance": [
+     {
+      "num": "101300",
+      "lib": "Compte 101300",
+      "ouverture": -1339,
+      "solde": -74338
+     },
+     {
+      "num": "106100",
+      "lib": "Compte 106100",
+      "ouverture": -6113,
+      "solde": -3887
+     },
+     {
+      "num": "106800",
+      "lib": "Compte 106800",
+      "ouverture": -1234,
+      "solde": -4808
+     },
+     {
+      "num": "120000",
+      "lib": "Compte 120000",
+      "ouverture": -5433,
+      "solde": 0
+     },
+     {
+      "num": "164100",
+      "lib": "Compte 164100",
+      "ouverture": -2327,
+      "solde": -5711
+     },
+     {
+      "num": "218100",
+      "lib": "Compte 218100",
+      "ouverture": 3736,
+      "solde": 3187
+     },
+     {
+      "num": "218300",
+      "lib": "Compte 218300",
+      "ouverture": 6263,
+      "solde": 8115
+     },
+     {
+      "num": "261001",
+      "lib": "Compte 261001",
+      "ouverture": 4334,
+      "solde": 2192
+     },
+     {
+      "num": "261003",
+      "lib": "Compte 261003",
+      "ouverture": 2337,
+      "solde": 7087
+     },
+     {
+      "num": "261004",
+      "lib": "Compte 261004",
+      "ouverture": 7037,
+      "solde": 6113
+     },
+     {
+      "num": "261006",
+      "lib": "Compte 261006",
+      "ouverture": 7311,
+      "solde": 2769
+     },
+     {
+      "num": "261007",
+      "lib": "Compte 261007",
+      "ouverture": 1949,
+      "solde": 8201
+     },
+     {
+      "num": "261008",
+      "lib": "Compte 261008",
+      "ouverture": 8080,
+      "solde": 5871
+     },
+     {
+      "num": "281810",
+      "lib": "Compte 281810",
+      "ouverture": -5066,
+      "solde": -3481
+     },
+     {
+      "num": "281830",
+      "lib": "Compte 281830",
+      "ouverture": -4374,
+      "solde": -7128
+     },
+     {
+      "num": "296100",
+      "lib": "Compte 296100",
+      "ouverture": 0,
+      "solde": -5188
+     },
+     {
+      "num": "401",
+      "lib": "Compte 401",
+      "ouverture": 0,
+      "solde": -1612
+     },
+     {
+      "num": "408100",
+      "lib": "Compte 408100",
+      "ouverture": 0,
+      "solde": -5051
+     },
+     {
+      "num": "411",
+      "lib": "Compte 411",
+      "ouverture": 0,
+      "solde": 2311
+     },
+     {
+      "num": "416000",
+      "lib": "Compte 416000",
+      "ouverture": 0,
+      "solde": 2854
+     },
+     {
+      "num": "419800",
+      "lib": "Compte 419800",
+      "ouverture": 0,
+      "solde": -8620
+     },
+     {
+      "num": "438600",
+      "lib": "Compte 438600",
+      "ouverture": 0,
+      "solde": 0
+     },
+     {
+      "num": "445510",
+      "lib": "Compte 445510",
+      "ouverture": 0,
+      "solde": 0
+     },
+     {
+      "num": "445660",
+      "lib": "Compte 445660",
+      "ouverture": 0,
+      "solde": 6434
+     },
+     {
+      "num": "445670",
+      "lib": "Compte 445670",
+      "ouverture": 0,
+      "solde": 7693
+     },
+     {
+      "num": "445712",
+      "lib": "Compte 445712",
+      "ouverture": 0,
+      "solde": -5876
+     },
+     {
+      "num": "445860",
+      "lib": "Compte 445860",
+      "ouverture": 0,
+      "solde": 5055
+     },
+     {
+      "num": "445863",
+      "lib": "Compte 445863",
+      "ouverture": 0,
+      "solde": -980
+     },
+     {
+      "num": "445870",
+      "lib": "Compte 445870",
+      "ouverture": 0,
+      "solde": 6172
+     },
+     {
+      "num": "455001",
+      "lib": "Compte 455001",
+      "ouverture": 0,
+      "solde": -2414
+     },
+     {
+      "num": "455003",
+      "lib": "Compte 455003",
+      "ouverture": 0,
+      "solde": 6619
+     },
+     {
+      "num": "455004",
+      "lib": "Compte 455004",
+      "ouverture": 0,
+      "solde": -6394
+     },
+     {
+      "num": "455005",
+      "lib": "Compte 455005",
+      "ouverture": 0,
+      "solde": 590
+     },
+     {
+      "num": "455006",
+      "lib": "Compte 455006",
+      "ouverture": 0,
+      "solde": 817
+     },
+     {
+      "num": "455007",
+      "lib": "Compte 455007",
+      "ouverture": 0,
+      "solde": 5707
+     },
+     {
+      "num": "455009",
+      "lib": "Compte 455009",
+      "ouverture": 0,
+      "solde": 1378
+     },
+     {
+      "num": "455010",
+      "lib": "Compte 455010",
+      "ouverture": 0,
+      "solde": 0
+     },
+     {
+      "num": "455870",
+      "lib": "Compte 455870",
+      "ouverture": 0,
+      "solde": 6611
+     },
+     {
+      "num": "467000",
+      "lib": "Compte 467000",
+      "ouverture": 0,
+      "solde": 0
+     },
+     {
+      "num": "467300",
+      "lib": "Compte 467300",
+      "ouverture": 0,
+      "solde": 0
+     },
+     {
+      "num": "486000",
+      "lib": "Compte 486000",
+      "ouverture": 0,
+      "solde": 6162
+     },
+     {
+      "num": "491000",
+      "lib": "Compte 491000",
+      "ouverture": 0,
+      "solde": -8626
+     },
+     {
+      "num": "503128",
+      "lib": "Compte 503128",
+      "ouverture": 0,
+      "solde": 0
+     },
+     {
+      "num": "503200",
+      "lib": "Compte 503200",
+      "ouverture": 0,
+      "solde": 6603
+     },
+     {
+      "num": "512001",
+      "lib": "Compte 512001",
+      "ouverture": 0,
+      "solde": 7748
+     },
+     {
+      "num": "512002",
+      "lib": "Compte 512002",
+      "ouverture": 0,
+      "solde": 0
+     },
+     {
+      "num": "512200",
+      "lib": "Compte 512200",
+      "ouverture": 0,
+      "solde": 7962
+     },
+     {
+      "num": "512300",
+      "lib": "Compte 512300",
+      "ouverture": 0,
+      "solde": 6413
+     },
+     {
+      "num": "518000",
+      "lib": "Compte 518000",
+      "ouverture": 0,
+      "solde": 2258
+     },
+     {
+      "num": "580000",
+      "lib": "Compte 580000",
+      "ouverture": 0,
+      "solde": 0
+     },
+     {
+      "num": "604000",
+      "lib": "Compte 604000",
+      "ouverture": 0,
+      "solde": 740
+     },
+     {
+      "num": "606300",
+      "lib": "Compte 606300",
+      "ouverture": 0,
+      "solde": 764
+     },
+     {
+      "num": "606400",
+      "lib": "Compte 606400",
+      "ouverture": 0,
+      "solde": 167
+     },
+     {
+      "num": "613200",
+      "lib": "Compte 613200",
+      "ouverture": 0,
+      "solde": 238
+     },
+     {
+      "num": "616000",
+      "lib": "Compte 616000",
+      "ouverture": 0,
+      "solde": 437
+     },
+     {
+      "num": "622600",
+      "lib": "Compte 622600",
+      "ouverture": 0,
+      "solde": 1237
+     },
+     {
+      "num": "622601",
+      "lib": "Compte 622601",
+      "ouverture": 0,
+      "solde": 950
+     },
+     {
+      "num": "622700",
+      "lib": "Compte 622700",
+      "ouverture": 0,
+      "solde": 1496
+     },
+     {
+      "num": "625200",
+      "lib": "Compte 625200",
+      "ouverture": 0,
+      "solde": 398
+     },
+     {
+      "num": "625700",
+      "lib": "Compte 625700",
+      "ouverture": 0,
+      "solde": 1468
+     },
+     {
+      "num": "626000",
+      "lib": "Compte 626000",
+      "ouverture": 0,
+      "solde": 440
+     },
+     {
+      "num": "627500",
+      "lib": "Compte 627500",
+      "ouverture": 0,
+      "solde": 1216
+     },
+     {
+      "num": "627501",
+      "lib": "Compte 627501",
+      "ouverture": 0,
+      "solde": 1181
+     },
+     {
+      "num": "627503",
+      "lib": "Compte 627503",
+      "ouverture": 0,
+      "solde": 382
+     },
+     {
+      "num": "631300",
+      "lib": "Compte 631300",
+      "ouverture": 0,
+      "solde": 866
+     },
+     {
+      "num": "635110",
+      "lib": "Compte 635110",
+      "ouverture": 0,
+      "solde": 736
+     },
+     {
+      "num": "637180",
+      "lib": "Compte 637180",
+      "ouverture": 0,
+      "solde": 942
+     },
+     {
+      "num": "644000",
+      "lib": "Compte 644000",
+      "ouverture": 0,
+      "solde": 187
+     },
+     {
+      "num": "646100",
+      "lib": "Compte 646100",
+      "ouverture": 0,
+      "solde": 521
+     },
+     {
+      "num": "646200",
+      "lib": "Compte 646200",
+      "ouverture": 0,
+      "solde": 420
+     },
+     {
+      "num": "646210",
+      "lib": "Compte 646210",
+      "ouverture": 0,
+      "solde": 887
+     },
+     {
+      "num": "646220",
+      "lib": "Compte 646220",
+      "ouverture": 0,
+      "solde": 585
+     },
+     {
+      "num": "658200",
+      "lib": "Compte 658200",
+      "ouverture": 0,
+      "solde": 991
+     },
+     {
+      "num": "661000",
+      "lib": "Compte 661000",
+      "ouverture": 0,
+      "solde": 524
+     },
+     {
+      "num": "661160",
+      "lib": "Compte 661160",
+      "ouverture": 0,
+      "solde": 174
+     },
+     {
+      "num": "678800",
+      "lib": "Compte 678800",
+      "ouverture": 0,
+      "solde": 1058
+     },
+     {
+      "num": "681120",
+      "lib": "Compte 681120",
+      "ouverture": 0,
+      "solde": 838
+     },
+     {
+      "num": "681740",
+      "lib": "Compte 681740",
+      "ouverture": 0,
+      "solde": 420
+     },
+     {
+      "num": "686650",
+      "lib": "Compte 686650",
+      "ouverture": 0,
+      "solde": 867
+     },
+     {
+      "num": "706000",
+      "lib": "Compte 706000",
+      "ouverture": 0,
+      "solde": -924
+     },
+     {
+      "num": "706003",
+      "lib": "Compte 706003",
+      "ouverture": 0,
+      "solde": -995
+     },
+     {
+      "num": "706004",
+      "lib": "Compte 706004",
+      "ouverture": 0,
+      "solde": -192
+     },
+     {
+      "num": "706005",
+      "lib": "Compte 706005",
+      "ouverture": 0,
+      "solde": -1269
+     },
+     {
+      "num": "706006",
+      "lib": "Compte 706006",
+      "ouverture": 0,
+      "solde": -389
+     },
+     {
+      "num": "758000",
+      "lib": "Compte 758000",
+      "ouverture": 0,
+      "solde": -1013
+     },
+     {
+      "num": "761000",
+      "lib": "Compte 761000",
+      "ouverture": 0,
+      "solde": -1119
+     },
+     {
+      "num": "763800",
+      "lib": "Compte 763800",
+      "ouverture": 0,
+      "solde": -965
+     },
+     {
+      "num": "764000",
+      "lib": "Compte 764000",
+      "ouverture": 0,
+      "solde": -1213
+     },
+     {
+      "num": "767300",
+      "lib": "Compte 767300",
+      "ouverture": 0,
+      "solde": -154
+     },
+     {
+      "num": "768000",
+      "lib": "Compte 768000",
+      "ouverture": 0,
+      "solde": -1273
+     },
+     {
+      "num": "778800",
+      "lib": "Compte 778800",
+      "ouverture": 0,
+      "solde": -432
+     }
+    ],
+    "coupure": {
+     "note": "exemple inventé",
+     "source": "exemple inventé",
+     "ecritures": [
+      {
+       "piece": "EXEMPLE-1",
+       "date": "2025-12-31",
+       "libelle": "Factures non parvenues (exemple)",
+       "pages": "1",
+       "lignes": [
+        {
+         "compte": "622600",
+         "lib": "Compte 622600",
+         "debit": 245
+        },
+        {
+         "compte": "408100",
+         "lib": "Compte 408100",
+         "credit": 245
+        }
+       ]
+      }
+     ],
+     "anciens": []
+    },
+    "fiscal": {
+     "reintegrations": [
+      {
+       "case": "330",
+       "libelle": "Correction exemple 1",
+       "montant": 125
+      },
+      {
+       "case": "330",
+       "libelle": "Correction exemple 2",
+       "montant": 101
+      },
+      {
+       "case": "330",
+       "libelle": "Correction exemple 3",
+       "montant": 187
+      },
+      {
+       "case": "330",
+       "libelle": "Correction exemple 4",
+       "montant": 252
+      },
+      {
+       "case": "330",
+       "libelle": "Correction exemple 5",
+       "montant": 387
+      }
+     ],
+     "deductions": [
+      {
+       "case": "350",
+       "libelle": "Correction exemple 1",
+       "montant": 378
+      }
+     ],
+     "deficitsAvant": 57233,
+     "acomptes": 0,
+     "noteAcomptes": "Exemple inventé.",
+     "distributions": 0
+    }
+   }
+  }
+ },
+ "societe": {
+  "capital": {
+   "totalParts": 500,
+   "associes": [
+    {
+     "type": "personne physique",
+     "nom": "Associé exemple 1",
+     "parts": 500,
+     "pourcentage": 100,
+     "gerant": true
+    }
+   ]
+  },
+  "filiales": [
+   {
+    "forme": "SARL",
+    "nom": "Filiale exemple 1",
+    "siren": "100000000",
+    "pourcentage": 30
+   },
+   {
+    "forme": "SARL",
+    "nom": "Filiale exemple 2",
+    "siren": "111111111",
+    "pourcentage": 20
+   },
+   {
+    "forme": "SCI",
+    "nom": "Filiale exemple 3",
+    "siren": "122222222",
+    "pourcentage": 15
+   },
+   {
+    "forme": "SAS",
+    "nom": "Filiale exemple 4",
+    "siren": "133333333",
+    "pourcentage": 5
+   },
+   {
+    "forme": "SAS",
+    "nom": "Filiale exemple 5",
+    "siren": "144444444",
+    "pourcentage": 5
+   },
+   {
+    "forme": "SAS",
+    "nom": "Filiale exemple 6",
+    "siren": "155555555",
+    "pourcentage": 5
+   }
+  ],
+  "note": "exemple inventé",
+  "source": "exemple inventé"
+ },
+ "approbation.decisionsLues": {
+  "2025": {
+   "reste": "106800",
+   "resultat": -11192,
+   "date": "2026-06-04",
+   "source": "exemple inventé"
+  },
+  "_note": "Exemple inventé."
+ },
+ "approbation.organeSource": "exemple inventé",
+ "tva.periodiciteLue.2024.source": "exemple inventé",
+ "tva.indices.2026.source": "exemple inventé",
+ "releves.comptes.2.virements": "99988877766"
+}

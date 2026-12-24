@@ -1,5 +1,17 @@
 {
   "_note": "Raisons écrites des métriques rouges du tableau « travail pro » (scripts/tableau-pro.mjs, demande de Franck du 21/12/2026 10 h 35). Une métrique rouge sans raison fait échouer la recette (tests/tableau-pro.test.js). Texte seulement, aucun montant.",
+  "_compteur": "Compteur gelé (lot A51d, action 51) : annees_gelees = exercices dont les nombres de cases et de lignes de docs/tableau-nuit.json ne peuvent plus se dégrader ; un exercice gelé le reste. sans_annee = exercice des copies mesurées avant que la mesure de nuit écrive l'année ; à retirer dès que main porte une copie avec année. baisses = changements voulus : { compteur, de, a, date JJ/MM/AAAA, raison }, une ligne par changement, ne sert qu'une fois.",
+  "compteur": {
+    "annees_gelees": [
+      2025
+    ],
+    "sans_annee": {
+      "annee": 2025,
+      "jusqu_au": "2026-12-27T00:00:00Z",
+      "source": "config/annees-jugees.json ne porte que 2025 depuis sa création le 22/12/2026"
+    },
+    "baisses": []
+  },
   "_finies": "Actions ✅ cochées avant la règle « fini quand » (21/12/2026), avec leur preuve dans l'intitulé ; gelées, donc jamais complétées (une action ✅ ne change plus). Liste fermée : toute autre action sans « fini quand » fait échouer la recette.",
   "finiesSansFiniQuand": [
     2,
@@ -76,7 +88,7 @@
     "5": "Échéances fiscales 2027 pas encore listées par action : à ajouter (bloc E).",
     "6": "Mesure manuelle seulement (messages du coordinateur) : pas encore de journal lisible par programme.",
     "7": "Contrôlé par chaque relecteur de lot, pas encore par programme.",
-    "8": "Tests : 0 échec vérifié par la recette ; tableau règle ↔ test pas encore construit.",
+    "8": "Tests : 0 échec vérifié par la recette. Tableau règle ↔ test tenu par des tests bloquants (lots A51a et 51e) ; rouge tant qu'un choix comptable n'est prouvé qu'en partie (ce qui est prouvé : tests/regles-choix.json › prouve) ou n'a pas de code.",
     "11": "Mesurée chaque nuit ; rouge tant que la LMNP n'a pas de journal en partie double (action 77) et que les contrôles du journal FCI ne sont pas tous justes.",
     "12": "Mesurée chaque nuit ; rouge tant que les lignes de prêts et de comptes intermédiaires de la LMNP n'ont pas de statut de preuve ligne par ligne.",
     "14": "Mesurée chaque nuit ; rouge tant que des robots sont suspendus exprès (hébergement gratuit dépassé, jusqu'au 05/01/2027).",
@@ -84,22 +96,55 @@
     "16": "Une question comptable a été posée à Franck le 21/12 (ménage de juillet) : faute, la règle et la source devaient trancher. Journal tenu à la main par le coordinateur, pas encore lu automatiquement.",
     "17": "Durée des robots mesurée par l'API GitHub seulement quand le tableau est généré avec GH_TOKEN ; le dernier passage réussi du robot Classement mesuré avant le lot « robot incrémental » durait bien plus que 10 min (journal du run 50777849203 : 85 min de travail)."
   },
-  "_plafonds": "Métrique 17 (lot « robot incrémental », 21/12/2026) : plafond de durée du dernier passage réussi de chaque robot, en minutes (consigne du coordinateur : Classement ≤ 10 min). Plafonds des robots Journal de banque et Comptes intermédiaires posés à 10 min, à confirmer par le coordinateur.",
+  "_plafonds": "Métrique 17 (lot « robot incrémental », 21/12/2026) : plafond de durée du dernier passage réussi de chaque robot, en minutes (consigne du coordinateur : Classement ≤ 10 min). Plafonds des robots Journal de banque et Comptes intermédiaires posés à 10 min, à confirmer par le coordinateur. Lot 50c (23/12) : cinq robots de nuit ajoutés, plafond au-dessus du plus long de leurs 14 derniers passages réussis ; « tache » = tâche du fichier du robot qui prouve que le passage a fait son vrai travail ; la durée jugée est la plus longue des passages réussis des 24 h avant le dernier.",
   "plafondsRobots": [
     {
       "workflow": "compta-classement.yml",
+      "tache": "classement",
       "nom": "Classement (compta)",
       "minutes": 10
     },
     {
       "workflow": "compta-journal.yml",
+      "tache": "journal",
       "nom": "Journal de banque (compta)",
       "minutes": 10
     },
     {
       "workflow": "compta-intermediaires.yml",
+      "tache": "intermediaires",
       "nom": "Comptes intermédiaires (compta)",
       "minutes": 10
+    },
+    {
+      "workflow": "bilan-nuit.yml",
+      "tache": "bilan",
+      "nom": "Bilan de nuit",
+      "minutes": 3
+    },
+    {
+      "workflow": "controles-nuit.yml",
+      "tache": "controles",
+      "nom": "Contrôles de nuit",
+      "minutes": 10
+    },
+    {
+      "workflow": "memoire.yml",
+      "tache": "synchro",
+      "nom": "Mémoire",
+      "minutes": 10
+    },
+    {
+      "workflow": "sauvegarde.yml",
+      "tache": "sauvegarde",
+      "nom": "Sauvegarde",
+      "minutes": 35
+    },
+    {
+      "workflow": "pieces.yml",
+      "tache": "taux",
+      "nom": "Fiches des pièces",
+      "minutes": 20
     }
   ],
   "_baisses": "Baisses admises de cases « prouvée » de la liasse (api/_compta_liasse_suivi.js › nonRegression) : version visée, cases nommées une par une, choix comptable « pro » de config/decisions-compta.json. Lot A22a : les cases à 0 « prouvées » sur le seul FEC du cabinet (base-liasse:2025 du 23/12, mesure en base) passent « lu-cabinet ».",

@@ -1,12 +1,13 @@
 // Failles A01 (FCI) et A03 (Chelsy) : l'outil passe lui-même les écritures (affectation, à-nouveaux, opérations, FEC, liasse).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { affecter, aNouveaux, passer, tenirAnnee, operationsEstimees, resultatDe } from '../api/_ecritures.js';
+import { affecter, aNouveaux, passer, tenirAnnee, operationsEstimees, resultatDe, decisionOuverture } from '../api/_ecritures.js';
 import { liasseIS } from '../api/_liasse_is.js';
 import { donnee, testDonnees } from './donnees-lues.js';
 import { FCI, CHELSY } from '../api/_config.js';
 import { estimerAnnee as estFci } from '../api/_fci.js';
 import { estimerAnnee as estChelsy, reporterDeficits } from '../api/_chelsy.js';
+import { testVraisSocietes } from './aide-reglages-prives.js';
 
 const bal = (cfg) => cfg.liasse.annees['2025'].balance;
 const ouverture = (cfg) => bal(cfg).map((x) => ({ num: x.num, lib: x.lib, solde: x.ouverture }));
@@ -14,7 +15,7 @@ const solde = (b, n) => (b.find((x) => x.num === n) || { solde: 0 }).solde;
 
 const testD = testDonnees('releves-chelsy-2026/', 'releves-fci-2026/');
 
-test('affectation 2024 refaite = celle des cabinets (FCI et Chelsy, classe 1 au 31/12/2025)', () => {
+testVraisSocietes('affectation 2024 refaite = celle des cabinets (FCI et Chelsy, classe 1 au 31/12/2025)', () => {
   // FCI : bénéfice 2024 de 33 954,90 € tout en autres réserves (réserve légale déjà à 10 % du capital)
   const f = affecter(ouverture(FCI));
   assert.equal(f.resultat, 33954.9);
@@ -30,13 +31,15 @@ test('affectation 2024 refaite = celle des cabinets (FCI et Chelsy, classe 1 au 
   assert.match(c.points[0].detail, /99\.85 € dus/);
 });
 
-test('à-nouveaux 2026 FCI : équilibrés, perte 2025 (41 422 €) au report à nouveau débiteur', () => {
+testVraisSocietes('à-nouveaux 2026 FCI : équilibrés, perte 2025 (41 422 €) au report à nouveau débiteur', () => {
   const r = aNouveaux(bal(FCI), { an: 2026 });
   assert.deepEqual(r.erreurs, []);
   assert.equal(Math.round(r.affectation.resultat), FCI.annee2025.resultat);
-  const ran = r.ecriture.lignes.find((l) => l.compte === '119000');
+  // lot A51m : la perte est rouverte au 129 (avant répartition) puis affectée au 119 par l'écriture OD AFF2025 du 01/01
+  const ran = r.affectationEcriture.lignes.find((l) => l.compte === '119000');
   assert.equal(Math.round(ran.debit / 100), -FCI.annee2025.resultat);
-  assert.ok(!r.ecriture.lignes.some((l) => /^[67]|^12/.test(l.compte)));
+  assert.equal(Math.round(r.ecriture.lignes.find((l) => l.compte === '129000').debit / 100), -FCI.annee2025.resultat);
+  assert.ok(!r.ecriture.lignes.some((l) => /^[67]|^12[^9]/.test(l.compte)));
   // trésorerie reprise au centime
   assert.equal(r.ecriture.lignes.find((l) => l.compte === '503200').debit, 10000000);
 });
@@ -62,7 +65,8 @@ test('Chelsy 2026 tenu par l’outil : parts de SCI en réintégration, résulta
   const ops = operationsEstimees(est, CHELSY.estimation, { an: 2026, banque: CHELSY.estimation.ecritures.banque });
   assert.deepEqual(ops.erreurs, []);
   assert.equal(ops.reintegrations.length, 1);
-  const t = tenirAnnee({ an: 2026, balancePrecedente: bal(CHELSY), operations: ops.operations });
+  // lot A51m : la décision d'affectation 2025 lue (comme comptaTenue) ; sans elle, un bénéfice 2025 n'a pas de compte de destination (erreur dite)
+  const t = tenirAnnee({ an: 2026, balancePrecedente: bal(CHELSY), decision: decisionOuverture(CHELSY, 2026), operations: ops.operations });
   assert.deepEqual(t.erreurs, []);
   const parts = ops.reintegrations[0].montant;
   const stock = reporterDeficits(CHELSY.annee2025.fiscal.deficitsAvant || 0, CHELSY.annee2025.fiscal.resultat).fin;

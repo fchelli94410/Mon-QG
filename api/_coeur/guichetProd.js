@@ -151,6 +151,6 @@ export async function coachNotionTraiter(id, raison) {
 export async function lierFiche(mailId, ficheId) {
   if (!memoireOk() || !mailId || !ficheId) return { rien: true };
   const { lireMemoire } = await mem();
-  await lireMemoire(`qg_memoire?id=eq.${encodeURIComponent('mail:' + mailId)}`, { method: 'PATCH', body: { fiche_id: ficheId, lien_score: 1 }, prefer: 'return=minimal' });
-  return { relie: true };
+  const l = await lireMemoire(`qg_memoire?id=eq.${encodeURIComponent('mail:' + mailId)}&select=id`, { method: 'PATCH', body: { fiche_id: ficheId, lien_score: 1 }, prefer: 'return=representation' });
+  return Array.isArray(l) && l.length ? { relie: true } : { rien: true, raison: 'copie du mail absente : lien non écrit' }; // lot mails-vieux-1 : jamais « relié » sans ligne changée
 }

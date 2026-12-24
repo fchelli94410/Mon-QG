@@ -21,7 +21,15 @@ const sansIncise = (/** @type {string} */ s) => s.replace(/,[^,.;:]*,/g, ' '); /
 const APPROUVE = /\bapprouve(nt)?( (les|le|l|dans|leur|ensemble|integralite|sans|aucune|reserve|a|unanimite|expressement|bilan|inventaire|et|etats|financiers|operations|rapport|de|du|des|gestion)){0,10} comptes\b|\bcomptes( annuels| sociaux)?( de l exercice( clos( le [a-z0-9 ]{6,20})?)?)? sont (expressement )?approuves\b/;
 const PAS_APPROUVE = /\bn approuve|\b(pas|non|jamais) (ete )?approuve|\b(non|pas|ni) adopte|repouss|rejet|refus|projet|ordre du jour|\bsi\b|\bpropose(nt|r)?\b|demand|invit|souhait|\bavant que\b/;
 
-/** @typedef {{ genre: 'montant' | 'date' | 'nom' | 'siren' | 'decision' | 'mode' | 'articles' | 'signature', mot?: RegExp, sauf?: RegExp, avant?: RegExp, signe?: boolean, entite?: boolean }} Regle */
+/** @typedef {{ genre: 'montant' | 'date' | 'nom' | 'siren' | 'decision' | 'mode' | 'articles' | 'signature' | 'nombre' | 'attribution', mot?: RegExp, sauf?: RegExp, avant?: RegExp, signe?: boolean, entite?: boolean, phraseEntite?: boolean }} Regle */
+// lot chelsy-qp-ag : attribution du résultat aux associés liée à SON vote (phrases contiguës citées ensemble) ; jamais un projet ou un rejet
+const ATTRIBUE = /\battribu[a-z]*\b.*\bassocies\b|\bassocies\b.*\battribu[a-z]*\b|\bcomptes courants des associes\b/;
+const ADOPTEE = /\bresolution est adoptee\b/;
+const PAS_ATTRIBUE = /\bn est pas adoptee\b|\b(non|pas|ni) adopte|rejet|repouss|refus|projet|\bpropos|report a nouveau|\breserves?\b|\bsi\b|\?/;
+// lot chelsy-qp-ag2 (MOYEN 1 de la relecture chelsy-qp-ag) : toute négation, ajournement ou rémunération refusé ; « différentes » n'est pas un refus
+const NEGATION_ATTRIBUTION = /\b(ne|n|pas|plus|aucune?|jamais|nul(le)?)\b|ajourn|\bdiffere(e|es|s)?\b|sursis|ulterieure?(ment)?\b|\breport|remuner|suspend|annul|\brenvo|renonc|\battente\b|nouvelle decision/;
+// placement des sommes attribuées exigé (portées, inscrites, affectées, créditées, versées, distribuées)
+const PLACEMENT_ATTRIBUTION = /\b(port|inscri|affect|credit|vers|distribu)/;
 const EXERCICE = /\bexercice\b|\bclos\b|\barretes?\b|\bperiode\b|\bdu\b.*\bau\b/;
 /** champs permis par sorte ; mot = mot attendu dans la phrase, sauf = mot qui désigne une autre ligne (texte normalisé) @type {Map<string, Record<string, Regle>>} */
 export const CHAMPS_PERMIS = new Map(Object.entries(/** @type {Record<string, Record<string, Regle>>} */ ({
@@ -38,6 +46,19 @@ export const CHAMPS_PERMIS = new Map(Object.entries(/** @type {Record<string, Re
     resultat_net: { genre: 'montant', signe: true, mot: /\bresultat\b|\bbenefice\b|\bperte\b|\bdeficit\b/, sauf: /exploitation|avant impot|fiscal|financier|exceptionnel|courant|\bbrut\b|precedent|chiffre d affaires/, avant: /report a nouveau|reserve/ },
     date_decision: { genre: 'date', mot: /\bdecisions?\b|\bassemblee\b|\bseance\b|\bproces\b|\breunis?e?s?\b/, sauf: /convo|\bexercice\b|\bclos\b/ },
     decision: { genre: 'decision' },
+  },
+  // lot chelsy-qp-ag : PV de l'AG d'une SCI dont l'entité est associée ; denomination = la SCI (jamais l'entité) ; la ligne de
+  // l'entité (parts, quote-part) doit nommer l'entité dans la phrase citée
+  'pv-sci': {
+    denomination: { genre: 'nom' }, siren: { genre: 'siren' },
+    exercice_du: { genre: 'date', mot: EXERCICE }, exercice_au: { genre: 'date', mot: EXERCICE },
+    resultat_net: { genre: 'montant', signe: true, mot: /\bresultat\b|\bbenefice\b|\bperte\b|\bdeficit\b/, sauf: /exploitation|avant impot|fiscal|financier|exceptionnel|courant|\bbrut\b|precedent|chiffre d affaires/, avant: /report a nouveau|reserve/ },
+    date_decision: { genre: 'date', mot: /\bdecisions?\b|\bassemblee\b|\bseance\b|\bproces\b|\breunis?e?s?\b/, sauf: /convo|\bexercice\b|\bclos\b|presence/ },
+    decision: { genre: 'decision' },
+    associe: { genre: 'nom', entite: true, mot: /\bparts?\b/ },
+    parts: { genre: 'nombre', mot: /\bparts?\b/, phraseEntite: true },
+    quote_part: { genre: 'montant', signe: true, mot: /\bparts?\b/, phraseEntite: true },
+    attribution: { genre: 'attribution' },
   },
   'recu-don': {
     organisme: { genre: 'nom' }, donateur: { genre: 'nom', entite: true },
@@ -85,6 +106,7 @@ function erreurCitation(r, v, c, entite) {
   if (!Number.isInteger(c.page) || c.page < 1) return 'page de la phrase absente';
   const p = normaliserNom(c.phrase), imprime = typeof c.imprime === 'string' ? c.imprime.trim() : '';
   if (r.mot && !r.mot.test(p)) return 'la phrase citée ne nomme pas cette valeur';
+  if (r.phraseEntite && (!normaliserNom(entite) || !` ${p} `.includes(` ${normaliserNom(entite)} `))) return 'la phrase citée ne nomme pas l\'entité (ligne d\'un autre associé ?)';
   if (r.sauf && r.sauf.test(p)) return 'la phrase citée parle d\'une autre valeur';
   if (r.genre === 'montant') {
     if (r.avant && r.avant.test(normaliserNom(c.phrase.slice(0, Math.max(0, c.phrase.indexOf(imprime)))))) return 'la phrase citée parle d\'une autre valeur';
@@ -116,6 +138,12 @@ function erreurCitation(r, v, c, entite) {
     return !/^\d{9}$/.test(s) ? 'SIREN illisible (9 chiffres)' : b || (imprime.replace(/\s/g, '') === s ? null : 'valeur déclarée ≠ valeur imprimée');
   }
   if (r.genre === 'decision') return v === 'approuve' && !c.phrase.includes('?') && [p, normaliserNom(sansIncise(c.phrase))].some((x) => APPROUVE.test(x)) && ![p, normaliserNom(sansIncise(c.phrase))].some((x) => PAS_APPROUVE.test(x)) ? null : 'approbation des comptes non affirmée par la phrase citée';
+  if (r.genre === 'nombre') { // lot chelsy-qp-ag : entier imprimé sans séparateur
+    const b = bornes(c.phrase, imprime, false);
+    if (b) return b;
+    return !/^\d{1,9}$/.test(imprime) ? 'nombre imprimé illisible' : Number(imprime) === v ? null : 'valeur déclarée ≠ valeur imprimée';
+  }
+  if (r.genre === 'attribution') return v === 'associes' && ATTRIBUE.test(p) && ADOPTEE.test(p) && PLACEMENT_ATTRIBUTION.test(p) && !PAS_ATTRIBUE.test(p) && !NEGATION_ATTRIBUTION.test(p) && !c.phrase.includes('?') ? null : 'attribution aux associés adoptée non affirmée par la phrase citée (attribution, placement des sommes et « résolution est adoptée » dans la même citation, sans négation, rejet, ajournement ni projet)';
   if (r.genre === 'mode') {
     const lus = Object.keys(MODES).filter((k) => MODES[k].test(p)); // plusieurs modes imprimés (cases à cocher) : lequel est coché ne se lit pas dans le texte
     return lus.length === 1 && lus[0] === v ? null : 'mode de versement non lu, ou plusieurs modes, dans la phrase citée';

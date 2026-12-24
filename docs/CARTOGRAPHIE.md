@@ -68,7 +68,7 @@ Accès : mot de passe d'appli (`/api/login`, cookie 1 an). Les outils comptables
 - Pièces jointes → OneDrive sans limite de taille (`_pj.js`), zips ouverts (`_zip.js`).
 
 ### 4.3 Mémoire totale (`_souvenirs.js`, workflow `memoire`)
-Copie cherchable (Postgres) de tous les mails, éléments Notion, fichiers OneDrive, discussions. Sert à : chercher un document partout (`_chercher.js`), retrouver une discussion, **vérifier qu'un document n'existe pas ailleurs avant de l'afficher manquant** (index `fichiersDesAnnees` utilisé par l'écran LMNP).
+Copie cherchable (Postgres) de tous les mails, éléments Notion, fichiers OneDrive, discussions. Depuis le 23/12 (C198), l'outil « memoire » cherche et lit les mails directement dans Outlook (`_recherche_directe.js`, `_mails_direct.js`), complétés par la copie. Sert à : chercher un document partout (`_chercher.js`), retrouver une discussion, **vérifier qu'un document n'existe pas ailleurs avant de l'afficher manquant** (index `fichiersDesAnnees` utilisé par l'écran LMNP).
 - **Index (04/12)** : table `qg_memoire` décrite dans `docs/schema-memoire.sql` (colonnes, index conseillés). Tout fichier OneDrive a un id `fichier:…` ; `fichiersDesAnnees` lit seulement la tranche de clé primaire [`fichier:` ; `fichier;`[ par pages de 500 : plus de coupure 57014 sur « titre contient 2025 ». Texte de la fonction `qg_chercher` : à copier depuis Supabase (**À CONFIRMER**).
 
 ### 4.4 Outil LMNP (`api/_lmnp.js`, ~990 lignes, le plus critique)
@@ -137,7 +137,7 @@ Limite connue : la liste des outils est figée par discussion Claude ; un outil 
 |---|---|---|
 | `tri-mails` | toutes les 30 min, 6 h–21 h (UTC) | tri des mails |
 | `maintenance` | chaque nuit (éclair) + lundi (complet) | tests et corrections de maintenance (skill `maintenance-mon-qg`) |
-| `memoire` | toutes les 3 h de 0 h à 21 h (UTC) | met à jour la mémoire totale ; au passage de 21 h, les 8 compteurs MES2 (`op=garde&quoi=mesures`), et, à part (2e ligne cron, run « T6 seul », ordre libre), le job `ecran-t6` : T6 au navigateur (`robots/t6.mjs`, vue jour en lecture pure, op `mesures-nuit`) |
+| `memoire` | chaque soir à 19 h 07 (UTC), un seul passage (C197) | met à jour la mémoire totale, ferme les attentes réglées, puis les 8 compteurs MES2 (`op=garde&quoi=mesures`), et ensuite le job `ecran-t6` : T6 au navigateur (`robots/t6.mjs`, vue jour en lecture pure, op `mesures-nuit`) |
 | horaires Vercel (`schedules` de `vercel.json` → `api/tri-horloge.js`, fonction privée) | 5 h 17 (`tri-matin`), 22 h 47 (`tri-nuit`), 23 h 17 (`tri-entretien`) | tri du matin, rangement de nuit, entretien de la liste |
 | `lmnp-pointage` | le 10 du mois | pointage bancaire LMNP |
 | `robot-ohm` | le 8 du mois | factures OHM Énergie |
@@ -153,7 +153,7 @@ Scripts PC (sans automatisme tant que Franck ne les lance pas) : rangement des P
 - Commande : `npm test` (syntaxe + linter ESLint + contrôle des types `tsc` + `node --test` + scripts `tests/*.mjs`). Rapide : `TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js` → **537 tests, 0 échec** au 04/12 (dont l'écran ouvert dans Chromium : `tests/navigateur.test.js`). Connexion : 10 essais faux en 15 min → bloqué 15 min (`api/_essais.js`). Lancés aussi à chaque push sur `main` (`.github/workflows/tests.yml`) et chaque nuit (`maintenance.yml`).
 - Garde-fous des incidents : `tests/garde-fous.test.js` (chaque incident relié à son test ; zéro écart ; pas de code en double ; taille des fichiers ; limite Vercel ; registre des règles). Configuration : `tests/config.test.js`.
 - Couverture : règles du cœur (`coeur.test.js`), écrans (`ecran.test.js`), contre-audit LMNP (`contre-audit.test.js`), audit des calculs (`audit-calculs.test.js`), audit des documents et des mails, pointage, liens, mémoire, serveur, outlook PC, etc.
-- Jeux de données de test : `tests/donnees/`, `tests/registre-2026.json`, faux services `tests/faux.js`.
+- Jeux de données de test : `tests/donnees/` (vraies données, chiffrées), `tests/donnees-inventees/`, registre par `tests/aide-registre.js`, faux services `tests/faux.js`.
 - **Trous connus** (voir §10) : pas de test de bout en bout contre un vrai OneDrive ; pas d'autocontrôle planifié qui compare l'écran aux fichiers réels ; les calculs 2025 ne sont recoupés qu'avec Fideliance.
 
 ## 9. Exploitation (runbook)

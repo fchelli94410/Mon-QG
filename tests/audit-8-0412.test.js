@@ -9,11 +9,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { testVraisLmnp } from './aide-reglages-prives.js';
+import { registreEssai, essaiVraiRegistre } from './aide-registre.js';
 
 const L = await import('../api/_lmnp.js');
 const C = await import('../api/_commun.js');
 const S = await import('../api/_lmnp_sources.js');
-const REG0 = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
+const REG0 = registreEssai();
 const nomCommun = C.FICHIER.split('/').pop();
 const PLOMBIER = ['2026-01-20', 'Montévrain', 'Entretien', 'Plombier Zed', 'Réparation fuite', 480, 480, 'Charge', 'Rangé', ''];
 
@@ -37,7 +39,7 @@ function fauxFetch({ commun = { status: 404 }, provisions = { status: 404 }, plu
 const lire = async (o) => { const avant = globalThis.fetch; try { fauxFetch(o); const d = await L.chiffresLMNP('t', { an: 2026, frais: true }); return { d, p: L.projeter(d, { tmi: 30 }) }; } finally { globalThis.fetch = avant; } };
 const sansBruit = async (f) => { const w = console.warn; console.warn = () => {}; try { return await f(); } finally { console.warn = w; } };
 
-test('G1 : fichier commun absent (404) = pas de correction, aucune alerte, fiable', async () => {
+essaiVraiRegistre(testVraisLmnp)('G1 : fichier commun absent (404) = pas de correction, aucune alerte, fiable', async () => {
   const { d, p } = await sansBruit(() => lire({}));
   assert.equal(d.sourceCommune, undefined);
   assert.equal(d.sourcesNonLues, undefined);
@@ -56,7 +58,7 @@ test('G1 : fichier commun en 503 → incomplet relayé, fiable false, jamais ver
   assert.deepEqual(p.sourcesNonLues, d.sourcesNonLues);
 });
 
-test('G1 : correction ambiguë « 6.392 » écartée → ignorees relayé, fiable false', async () => {
+essaiVraiRegistre(testVraisLmnp)('G1 : correction ambiguë « 6.392 » écartée → ignorees relayé, fiable false', async () => {
   const { d, p } = await sansBruit(() => lire({ commun: { status: 200, body: { 'flux.loyer_bureau_sm_fci.annees.2026': { valeur: '6.392' } } } }));
   assert.equal(d.ignorees.length, 1);
   assert.equal(d.ignorees[0].valeur, '6.392');

@@ -295,8 +295,10 @@ const SUPPRESSIONS_PERMISES = [
   { fichier: 'api/_rdvmail.js', motif: /fetch\(`\$\{G\}\/me\/events\/\$\{encodeURIComponent\(id\)\}`, \{ method: 'DELETE'/, n: 1, source: `rendez-vous posé par Mon QG, sur « Annuler » ; ${G59}` },
   // 08/12 : fiche d'un fichier déjà supprimé de OneDrive (404 vérifié dans api/_pieces_taux.js › retirerFichesSupprimees) ; docs/DECISIONS.md D26
   { fichier: 'api/_pieces.js', motif: /const (etats|fiches) = \(await appel\(`(qg_etat|\$\{TABLE\})\?select=(cle|id)&(cle=in|id=eq)|await appel\(`qg_etat\?cle=like\.\$\{encodeURIComponent\('pieces-liste:\*'\)\}`, \{ method: 'DELETE' \}\)/, n: 3, source: 'fiche, facture et contrôle d’un fichier supprimé de OneDrive (404 vérifié), liste en cache vidée ; D26, choix de Franck du 08/12' },
+  // 23/12 (lot mails-vieux-1) : COPIES de mails seulement, les vrais mails restent dans Outlook ; tests/mails-controle.test.js vérifie ce qui est gardé
+  { fichier: 'docs/fonctions-memoire.sql', motif: /delete from public\.qg_memoire m using choix c where ecrire and c\.id = m\.id and c\.raison is null and m\.fiche_id is null and m\.meta->>'texte_retire' = 'true'/, n: 1, source: 'copie d’un mail de plus de 90 jours, sans dossier ni citation, vue à l’instant dans Outlook ; choix de Franck du 22/12, 22 h 28 : « Oui, efface les copies »' },
 ];
-const SUPPRESSIONS_ATTENDUES = ['api/_pieces.js × 3', 'api/_rdvmail.js × 1', 'api/_tri.js × 2', 'api/_tri.js × 3', 'api/_tri_boite.js × 1'];
+const SUPPRESSIONS_ATTENDUES = ['api/_pieces.js × 3', 'api/_rdvmail.js × 1', 'api/_tri.js × 2', 'api/_tri.js × 3', 'api/_tri_boite.js × 1', 'docs/fonctions-memoire.sql × 1'];
 const T = 'exception technique nommée, spec technique § 10 (aucune donnée de l’utilisateur)';
 const EXCEPTIONS_TECHNIQUES = [
   { nom: 'verrou', fichier: 'api/_coeur/base.js', motif: /rest\(`qg_etat\?cle=eq\.\$\{enc\(cle\)\}(\$\{filtre\})?`, \{ method: 'DELETE'/, n: 1, source: `verrou en base (C119 : seulement le verrou posé, filtre pris) ; ${T}` },
@@ -312,21 +314,23 @@ const TECHNIQUES_ATTENDUES = ['api/_coeur/base.js × 1', 'api/_direct.js × 1', 
 const NOMS_TECHNIQUES = { verrou: 1, 'ménage de la mémoire': 1, abonnements: 1, 'envoi interrompu': 1, déconnexion: 2, 'ordre du veilleur': 1 };
 const L = 'lecture du mot, pas une suppression (spec technique § 10)';
 const LECTURES = [
+  { fichier: 'api/_mails_direct.js', motif: /const LIEUX = \[\{ chemin: '\/me\/messages', nom: 'boîte' \}, \{ chemin: '\/me\/mailFolders\/deleteditems\/messages', nom: 'corbeille' \}\]/, n: 1, source: L },
   { fichier: 'api/_tri.js', motif: /gget\(j\.at, '\/me\/mailFolders\/deleteditems\?\$select=id'\)/, n: 1, source: L },
   { fichier: 'api/home.js', motif: /const NOMS_FIXES = \['inbox', 'sentitems', 'drafts', 'deleteditems',/, n: 1, source: L },
   { fichier: 'api/_souvenirs.js', motif: /\.\.\.\(dossier === 'deleteditems' \? \{ supprime: true \} : \{\}\)/, n: 1, source: L },
-  { fichier: 'api/_souvenirs.js', motif: /for \(const k of \['sentitems', 'deleteditems', 'junkemail', 'drafts', 'inbox', 'archive'\]\)/, n: 1, source: L },
+  { fichier: 'api/_souvenirs.js', motif: /DOSSIERS_CONNUS = \['sentitems', 'deleteditems', 'junkemail', 'drafts', 'inbox', 'archive'\]/, n: 1, source: L },
 ];
-const LECTURES_ATTENDUES = ['api/_souvenirs.js × 1', 'api/_souvenirs.js × 1', 'api/_tri.js × 1', 'api/home.js × 1'];
+const LECTURES_ATTENDUES = ['api/_mails_direct.js × 1', 'api/_souvenirs.js × 1', 'api/_souvenirs.js × 1', 'api/_tri.js × 1', 'api/home.js × 1'];
 
 test('SEC1 : aucune suppression hors de la liste fermée P3 + G59 et des exceptions techniques nommées', () => {
   // Listes écrites en dur et plafonds : ne peuvent que baisser.
   assert.deepEqual(figer(SUPPRESSIONS_PERMISES), SUPPRESSIONS_ATTENDUES);
   assert.deepEqual(figer(EXCEPTIONS_TECHNIQUES), TECHNIQUES_ATTENDUES);
   assert.deepEqual(figer(LECTURES), LECTURES_ATTENDUES);
-  assert.ok(SUPPRESSIONS_PERMISES.length <= 5 && somme(SUPPRESSIONS_PERMISES) <= 10, 'P3 + G59 + D26 : 5 entrées et 10 lignes de code au plus (RET5 : dossier vide retiré)');
+  assert.ok(SUPPRESSIONS_PERMISES.length <= 6 && somme(SUPPRESSIONS_PERMISES) <= 11, 'P3 + G59 + D26 + copies de mails (22/12) : 6 entrées et 11 lignes de code au plus (RET5 : dossier vide retiré)');
   assert.ok(EXCEPTIONS_TECHNIQUES.length <= 7 && somme(EXCEPTIONS_TECHNIQUES) <= 8, 'exceptions techniques : 7 entrées et 8 lignes au plus');
-  assert.ok(LECTURES.length <= 4 && somme(LECTURES) <= 4, '4 lectures au plus');
+  // 23/12/2026 (lot mails-recherche-1, C198) : 5e lecture, la corbeille cherchée en GET ; tests/mails-recherche.test.js vérifie que rien n'y est écrit
+  assert.ok(LECTURES.length <= 5 && somme(LECTURES) <= 5, '5 lectures au plus');
   for (const [nom, max] of Object.entries(NOMS_TECHNIQUES)) assert.ok(EXCEPTIONS_TECHNIQUES.filter((e) => e.nom === nom).length <= max, `« ${nom} » : ${max} entrée(s) au plus`);
   assert.ok(EXCEPTIONS_TECHNIQUES.every((e) => NOMS_TECHNIQUES[e.nom]), 'exception technique = un des noms de la spec');
   assert.ok([...SUPPRESSIONS_PERMISES, ...EXCEPTIONS_TECHNIQUES, ...LECTURES].every((e) => e.source), 'chaque entrée a sa source');

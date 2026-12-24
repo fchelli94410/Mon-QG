@@ -1,0 +1,76 @@
+{
+  "lot": "51x-delais",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agent indépendant sonnet aab2f83287088fabb",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : essais et tableau d'essais seulement ; aucun calcul ni réglage changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : les 28 derniers nombres de réglages de calcul hors étape 72 (config/rythmes-releves.json : délai et rythme de onze comptes ; config/pointage.json : jours admis de seize fournisseurs) ont chacun un essai nommé qui échoue si ce seul nombre change, en plus et en moins",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « relevé de banque : attendu jusqu'à quinze jours après son rythme » ; tests/regles-reglages-valeurs.test.js, essai « papier d'un fournisseur connu » ; tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "demande": "Un compte, un fournisseur ou un nombre ajouté dans ces deux fichiers sans sa ligne au tableau bloque la recette",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre des réglages suivis a sa ligne » ; tests/regles-reglages-valeurs.test.js, essai « relevé de banque : attendu jusqu'à quinze jours après son rythme » ; tests/regles-reglages-valeurs.test.js, essai « papier d'un fournisseur connu »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Relevé suivant, compte par compte (onze comptes, rythmes 1, 3, 4, 6 et 12 mois) : jour limite, puis le lendemain",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « relevé de banque : attendu jusqu'à quinze jours après son rythme »"
+      },
+      {
+        "cas": "Dernier relevé fini un 31 janvier, mois suivant plus court",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « relevé de banque : attendu jusqu'à quinze jours après son rythme »"
+      },
+      {
+        "cas": "Compte ajouté aux rythmes sans son jour dans l'essai",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « relevé de banque : attendu jusqu'à quinze jours après son rythme »"
+      },
+      {
+        "cas": "Papier d'un fournisseur (seize) : débit au dernier jour admis avant la date du papier, puis un jour plus tôt",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « papier d'un fournisseur connu »"
+      },
+      {
+        "cas": "Débit au dernier jour admis après la date du papier, puis un jour de plus (seize)",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « papier d'un fournisseur connu »"
+      },
+      {
+        "cas": "Papier proposé sans montant lu",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « papier d'un fournisseur connu »"
+      },
+      {
+        "cas": "Libellé reconnu par deux fournisseurs du réglage",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « papier d'un fournisseur connu »"
+      },
+      {
+        "cas": "Fournisseur ajouté au réglage",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « papier d'un fournisseur connu » ; tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre des réglages suivis a sa ligne »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins » (rythme 0 et 13 refusés)",
+      "service_sature": "aucun réseau ; tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »",
+      "donnee_absente": "tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre des réglages suivis a sa ligne »"
+    },
+    "tests": "26 sur 26 : tests/regles-reglages-valeurs.test.js ; aucun code de calcul changé",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir dans l'appli : essais seulement"
+  },
+  "base": "f202168b35e8bcda73c0b8c05dca6a7146d5c68d",
+  "relu": "38cd11b842cbafa790b1dbe2da67a9ac316e8796",
+  "rapport": "docs/lots/LOT-51x-delais-relecture.md",
+  "rapport_sha256": "5e747597012f6afb390805827c4d5142ed26f2147edd5e91dff7098e913929dc"
+}

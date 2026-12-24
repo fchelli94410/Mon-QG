@@ -20,8 +20,12 @@
 //                                      lot 30 : &doc=pret&pret=ID (tableau d'amortissement d'un prêt, texte rangé dans base-juge-prets)
 //   POST ?op=fecfaits&an=AAAA[&entite=E] FEC de l'année (d'une entité : jeu « fec-<e> ») rangé en faits (api/_faits.js, ajout seul ; rien si déjà rangé) : comptes seulement
 //   POST ?op=plateformefaits&source=ID&an=AAAA  exports d'une plateforme (source de config/intermediaires.json) rangés en faits, jeu comparé aux faits du FEC : comptes seulement
+//   POST ?op=paypalfaits&an=AAAA  lot PP1 : versements Airbnb reçus sur PayPal, reliés à ceux de l'export Airbnb (jeu « paypal ») : comptes seulement, rien des dépenses
 //   POST ?op=taxefaits&an=AAAA  lot A-3a : jeu « taxe-tva » (taxe de séjour par bien × plateforme, statut TVA, 706 et 445) : comptes seulement
 //   POST ?op=journallmnp&an=AAAA  lot A77d : journal en partie double LMNP et comparaison au FEC du cabinet, rangés en base : codes et nombres seulement
+//   POST ?op=formefec&an=AAAA&entite=E  étape 71 : forme du FEC (18 colonnes) tiré du journal rangé d'une société : codes et nombres seulement
+//   POST ?op=ouvertureentite&an=AAAA&entite=E  ouverture d'une société de l'année suivante, tirée du grand livre du cabinet de AAAA : codes et nombres seulement
+//   POST ?op=ouverturelmnp&an=AAAA  étape 66 : ouverture LMNP de l'année suivante = bilan déposé de AAAA, sans retouche, rangée en base : codes et nombres seulement
 //   POST ?op=nuitsfaits&an=AAAA  lot 31 : jeu « nuits » (nuits par bien et par mois) depuis les jeux des plateformes : comptes seulement
 //   POST ?op=gerantfaits&source=ID&an=AAAA  comptes rendus d'un gérant en faits : corps vide = fichiers à lire ; { fichiers: [{ id, nom, modifie, octetsSha, texte }] } = rangement
 //   POST ?op=facturefaits&source=ID&an=AAAA  factures d'un intermédiaire en faits (lot base 3g) : même échange que gerantfaits
@@ -41,6 +45,8 @@
 //   POST ?op=scansrobot                action 14 : scans lus par deux lecteurs (api/_compta_scans.js) ; comptes et empreintes seulement
 //   POST ?op=cacherobot                lot « robot incrémental » : mémoire du robot « Classement » (api/_compta_cache_robot.js, schéma fermé) :
 //                                      { mode: 'lire', genre, cles } → valeurs rangées ; { mode: 'ecrire', genre, entrees } → comptes seulement
+//   GET, POST ?op=archive              lot 74a-archive : copies de sécurité des pièces notées de l'exercice (api/_compta_archive.js)
+//   POST ?op=recherchepapier           lot SJ-2b : résultat final de la recherche des papiers (api/_compta_recherche.js), schéma fermé
 // Aucune réponse ne contient de montant hors des ops pdf/journal/lignes/piece/piecebien/fec/mailpj/cacherobot (lire) (lues seulement par le robot, jamais imprimées).
 import { vientDeGithub } from './_direct.js';
 
@@ -74,7 +80,7 @@ export default async function handler(req, res) {
     // lot 9.1 : op permise au seul workflow appelant (api/_compta_acces.js, table complète testée), avant OneDrive, Outlook et la base
     const { opAutorisee, ACCES_COMPTA } = await import('./_compta_acces.js');
     if (!Object.hasOwn(ACCES_COMPTA, String(op))) return send(res, 400, { ok: false, erreur: 'op inconnue' });
-    if (!opAutorisee(op, String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'op réservée à un autre robot' });
+    if (!opAutorisee(op, String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'op réservée à un autre robot', code: 'refuse' });
     if (op === 'gardecompta') {
       // lot 9.1 : garde compta, lecture seule ; schéma fermé contrôlé avant l'envoi ; erreur = code seul, jamais le message (F-4)
       const { repondreGarde } = await import('./_compta_garde.js');
@@ -82,11 +88,11 @@ export default async function handler(req, res) {
       const r = await repondreGarde({ mode: u.get('mode'), quoi: u.get('quoi'), an: u.get('an') }, { faits: creerFaits(stockageQgEtat()) });
       return send(res, r.statut, r.corps);
     }
-    if (op === 'etat') return send(res, 200, await j.etatJournal());
+    if (op === 'etat') return send(res, 200, await j.etatJournal(undefined, u.get('fins') === '1'));
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
     const im = await import('./_compta_intermediaires.js');
     // étape 3 : pièces et lignes servies au seul robot « Comptes intermédiaires » (et au juge du journal pour lignes)
-    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'fecfaits', 'piecesentite', 'journalentite', 'liasseentite', 'plateformefaits', 'gerantfaits', 'facturefaits', 'relevefaits', 'avisfaits', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot', 'liassejuge'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
+    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'fecfaits', 'piecesentite', 'journalentite', 'liasseentite', 'formefec', 'ouvertureentite', 'plateformefaits', 'gerantfaits', 'facturefaits', 'relevefaits', 'avisfaits', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot', 'liassejuge'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
       return send(res, 403, { ok: false, erreur: 'réservé au robot « Comptes intermédiaires »' });
     }
     if (op === 'lignes') return send(res, 200, await im.lignesDuJournal(Number(u.get('an'))));
@@ -113,7 +119,20 @@ export default async function handler(req, res) {
       const { repondreCacheRobot } = await import('./_compta_cache_robot.js');
       return send(res, 200, await repondreCacheRobot(await corps(req)));
     }
+    if (op === 'recherchepapier' && req.method === 'POST') {
+      // lot SJ-2b : résultat final de la recherche des papiers, rangé pour l'écran « Justificatifs manquants » ; comptes et codes seulement
+      if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, code: 'refuse' });
+      const { rangerRecherche } = await import('./_compta_recherche.js');
+      return send(res, 200, await rangerRecherche(await corps(req)));
+    }
     const { jetonServeur } = await import('./_tri.js');
+    if (op === 'archive') {
+      // lot 74a-archive : copies de sécurité des pièces notées (robot vérifié par opAutorisee) ; codes et nombres, ou un lien temporaire
+      const aw = await jetonServeur('Files.ReadWrite offline_access').catch(() => null), an = Number(u.get('an'));
+      if (!aw) return send(res, 503, { ok: false, erreur: 'connexion OneDrive indisponible', code: 'acces-refuse' });
+      const { repondreArchive, lienArchive } = await import('./_compta_archive.js');
+      return send(res, 200, req.method === 'POST' ? await repondreArchive(await corps(req), an, { at: aw }) : await lienArchive(u.get('quoi'), u.get('sha'), an, { at: aw, rang: Number(u.get('rang') || 0) }));
+    }
     if ((op === 'mailspieces' && req.method === 'POST') || op === 'mailpj') {
       // lecture seule des mails ; le jeton Outlook du serveur est celui du tri (même droit, rien n'est écrit)
       if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'réservé au robot « Classement »' });
@@ -168,6 +187,10 @@ export default async function handler(req, res) {
     if (op === 'journalentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_entite.js')).rangerJournalEntite(Number(u.get('an')), String(u.get('entite') || '')));
     // lot A77d : journal en partie double LMNP et comparaison au FEC du cabinet (robot « Classement », api/_compta_acces.js) ; codes et nombres seulement
     if (op === 'journallmnp' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_lmnp.js')).rangerJournalLmnp(Number(u.get('an'))));
+    // étape 66 : ouverture LMNP de l'année suivante = bilan déposé (robot « Classement », api/_compta_acces.js)
+    if (op === 'ouverturelmnp' && req.method === 'POST') return send(res, 200, await (await import('./_compta_ouverture_lmnp.js')).rangerOuvertureLmnp(Number(u.get('an')), await corps(req)));
+    if (op === 'formefec' && req.method === 'POST') return send(res, 200, await (await import('./_compta_fec_forme.js')).rangerFormeFec(Number(u.get('an')), String(u.get('entite') || ''))); // étape 71
+    if (op === 'ouvertureentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_ouverture_entite.js')).rangerOuvertureEntite(Number(u.get('an')), String(u.get('entite') || ''))); // lot ouverture-entites-2026-1
     if (op === 'liasseentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_liasse_entite.js')).rangerLiasseEntite(Number(u.get('an')), String(u.get('entite') || ''))); // lot C2-2b2
     // lot C1 : pièces d'une entité (grand livre du cabinet, relevé annuel de DAT) en faits ; comptes seulement
     if (op === 'piecesentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_entite.js')).rangerPiecesEntite(at, Number(u.get('an')), String(u.get('entite') || ''), String(u.get('sorte') || ''), await corps(req), { precedente: u.get('precedente') === '1' }));
@@ -175,6 +198,7 @@ export default async function handler(req, res) {
     if (op === 'fecfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_fec.js')).rangerFec(at, Number(u.get('an')), u.get('entite') ? { entite: String(u.get('entite')) } : {}));
     // lot base 3 : exports d'une plateforme de l'exercice rangés en faits, jeu comparé au FEC ; comptes seulement
     if (op === 'plateformefaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_plateformes.js')).rangerPlateforme(at, Number(u.get('an')), String(u.get('source') || '')));
+    if (op === 'paypalfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_paypal.js')).rangerPaypal(at, Number(u.get('an'))));
     // lot 31 : nuits par bien et par mois depuis les jeux « abritel » et « airbnb » (faits), après eux ; réservé au robot « Comptes intermédiaires » ; comptes seulement
     if (op === 'nuitsfaits' && req.method === 'POST') return /\/\.github\/workflows\/compta-intermediaires\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || '')) ? send(res, 200, await (await import('./_compta_faits_nuits.js')).rangerNuits(Number(u.get('an')), { at })) : send(res, 403, { ok: false, erreur: 'réservé au robot « Comptes intermédiaires »' });
     // lot A-3a : taxe de séjour et TVA depuis les jeux déjà rangés (faits), après basebanque ; réservé au robot « Classement » ; comptes seulement

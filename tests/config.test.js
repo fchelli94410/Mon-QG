@@ -1,13 +1,12 @@
 // Configuration (04/12/2026, demande de Franck) : les biens et chiffres sont dans config/*.json, jamais dans le code.
 // Ce test verrouille 4 choses :
-//  1. mêmes résultats qu'avant le passage en configuration (instantané tests/donnees/reference-avant-config.json) ;
+//  1. mêmes résultats qu'avant le passage en configuration (instantané chiffré tests/donnees/reference-avant-config.json.enc) ;
 //  2. une configuration fausse est refusée au chargement, avec un message clair ;
 //  3. un bien ajouté dans la configuration apparaît sans toucher au code ;
 //  4. aucun nom de bien ni montant de Franck n'est réécrit en dur dans le code des comptes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import { compiler, verifierLmnp, verifierGestion, LMNP } from '../api/_config.js';
 import * as L from '../api/_lmnp.js';
 import * as C from '../api/_commun.js';
@@ -15,9 +14,10 @@ import * as F from '../api/_fci.js';
 import * as H from '../api/_chelsy.js';
 import * as P from '../api/_perso.js';
 import * as Gm from '../api/_gestion.js';
+import { testVraisTous, persoBrut } from './aide-reglages-prives.js';
+import { octetsDonnee, RAISON } from './donnees-lues.js';
+import { premierEcart, lireJson } from './aide-ecart.js';
 
-const require = createRequire(import.meta.url);
-const REFERENCE = require('./donnees/reference-avant-config.json');
 // Champs ajoutés exprès par la configuration (absents de l'instantané d'avant)
 const NOUVEAUX_CHAMPS_BIEN = ['nomCourt', 'type', 'reconnaitre', 'entite', 'couleur', 'nomDansMail', 'motsBoite', 'residencePrincipale', 'nuitsMax', 'nuitsMaxConfirme', 'nuitsMaxNote', 'prixAchatHorsTerrain', 'prixAchatSource', 'composantsEcart', 'quotePart', 'quotePartNote', 'nuits', 'prets', 'micro']; // 06/12 (L13) : limite des nuits par bien, testée dans tests/lmnp-relecture-0612.test.js ; 06/12 (L7, L8) : testés dans tests/recoupements-lmnp.test.js ; 09/12 (D61) : prêts de chaque bien, testés dans tests/compta-cashflow.test.js
 
@@ -30,12 +30,20 @@ const ser = (v) => JSON.parse(JSON.stringify(v, (k, x) => {
 }));
 const sansMaj = (o) => JSON.parse(JSON.stringify(o, (k, x) => (k === 'maj' ? undefined : x)));
 
+/** Prénom à tréma reconnu par la règle d'un bien, lu dans le réglage privé (jamais écrit ici) : règle disparue = échec. */
+const prenomAccentue = () => {
+  const mots = L.BIENS.filter((b) => b.reconnaitre).flatMap((b) => [...b.reconnaitre.source.matchAll(/(?<!\p{L})(\p{L}{2,})\[iï\](\p{L}+)/gu)].map((m) => `${m[1]}ï${m[2]}`));
+  assert.equal(mots.length, 1, 'une seule règle de bien avec un prénom à tréma');
+  assert.equal(L.bienDe(mots[0].replace('ï', 'i')), L.bienDe(mots[0]), 'même bien sans le tréma');
+  return mots[0];
+};
+
 function instantane() {
   const ATT = ['Chelsy', 'CI : loyer', 'pas ci', 'trident', 'Ci-joint', 'x CI)'];
   const out = {
     SOCIETES: ser(Gm.SOCIETES), attendus: Object.fromEntries(Object.entries(Gm.SOCIETES).map(([k, s]) => [k, s.attendu ? ATT.map((t) => s.attendu.test(t)) : null])),
     BIENS: ser(L.BIENS), INTROUVABLES: L.INTROUVABLES, PROVISIONS_INITIALES: L.PROVISIONS_INITIALES,
-    bienDe: ['loyer Poulet', 'Cleerz', 'appel citya', 'leclerc', 'anaïs', 'rien'].map(L.bienDe),
+    bienDe: ['loyer Poulet', 'Cleerz', 'appel citya', 'leclerc', prenomAccentue(), 'rien'].map(L.bienDe),
     BASE: ser(C.BASE), etatFci: sansMaj(F.etatFci()), etatChelsy: sansMaj(H.etatChelsy()), etatPerso: sansMaj(P.etatPerso()),
     perso: [0, 10000, 30000, 80000].map((g) => P.estimerAnnee(g)), bareme: ser(P.BAREME),
     IS: [0, 10000, 42500, 100000].map((r) => H.impotSocietes(r)), fci26: F.estimerAnnee(undefined, { missions: 5000 })
@@ -88,9 +96,29 @@ test('3e relecture : une marge autre que Crédit Agricole Pro (11) ou Société 
   assert.throws(() => margeVoulue({ id: 'sg', nom: 'Société Générale', marge: 11 }), /marge non prévue/);
 });
 
-test('mêmes résultats qu’avant le passage en configuration (biens, sociétés, chiffres, impôts)', () => {
-  const maintenant = instantane();
-  for (const k of Object.keys(REFERENCE)) assert.deepEqual(maintenant[k], REFERENCE[k], `écart sur ${k}`);
+testVraisTous('mêmes résultats qu’avant le passage en configuration (biens, sociétés, chiffres, impôts)', (t) => {
+  const octets = octetsDonnee('reference-avant-config.json'); // lus ici, pas au chargement : absents d'un poste, seul cet essai est sauté ; vides = échec
+  if (octets === null) return t.skip(RAISON);
+  const reference = lireJson(octets.toString('utf8'), 'reference-avant-config.json'), maintenant = instantane();
+  assert.deepEqual(Object.keys(reference).sort(), Object.keys(maintenant).sort(), 'mêmes rubriques des deux côtés');
+  assert.ok(Object.keys(reference).length >= 14, 'référence vide ou coupée');
+  const ecart = premierEcart(reference, maintenant); // le chemin seulement : le journal de la recette est public
+  assert.ok(!ecart, `écart sur ${ecart} (valeur non montrée ; sur un poste, supprimer d'abord une vieille copie en clair)`);
+});
+
+test('52d : un écart est dit par son chemin, sans la valeur, avec la sévérité de deepEqual strict', () => {
+  const a = { x: { y: [1, { z: 4321 }], w: null }, v: 'texte secret' }; // inventé
+  assert.equal(premierEcart(a, structuredClone(a)), null);
+  const change = (/** @type {(o: any) => void} */ f) => { const b = structuredClone(a); f(b); return premierEcart(a, b); };
+  assert.equal(change((o) => { o.x.y[1].z = 4322; }), 'x.y.1.z');
+  assert.equal(change((o) => { o.x.y[1].z = '4321'; }), 'x.y.1.z', 'autre type');
+  assert.equal(change((o) => { o.x.y.pop(); }), 'x.y.1 (absent)');
+  assert.equal(change((o) => { o.x.y.push(2); }), 'x.y.2 (en trop)');
+  assert.equal(change((o) => { delete o.v; }), 'v (absent)');
+  assert.equal(change((o) => { o.x.w = undefined; }), 'x.w');
+  assert.equal(change((o) => { o.x.w = {}; }), 'x.w');
+  assert.equal(premierEcart([], {}), '(tout)');
+  assert.throws(() => lireJson('{"solde": 4321', 'x.json'), (/** @type {any} */ e) => e.message === 'x.json : texte illisible (pas du JSON)');
 });
 
 test('une configuration fausse est refusée au chargement', () => {
@@ -138,7 +166,7 @@ test('aucun nom de bien ni montant de Franck écrit en dur dans le code des comp
 });
 
 test("T13 : le conseil de l'année estimée vient des réglages (config/perso.json), pas du code", () => {
-  const cfg = JSON.parse(fs.readFileSync(new URL('../config/perso.json', import.meta.url), 'utf8'));
+  const cfg = persoBrut();
   const an = Object.keys(cfg).filter((k) => /^annee\d{4}$/.test(k)).sort().pop();
   assert.equal(P.etatPerso().anEstime.conseil, cfg[an].conseil || null);
 });

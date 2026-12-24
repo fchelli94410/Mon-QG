@@ -122,7 +122,7 @@ test('FG1b1-3 : pièces : statuts absents, modifiés dans l\'exercice, divergent
 });
 
 test('FG1b1-4 : capital non appelé, appelé non versé, apports, défaillants (PCG 109, 1011, 1012, 4561, 4562, 4566) : libéré à prouver', () => {
-  for (const c of ['109000', '101100', '101200', '456000', '456100', '456200', '456600']) {
+  for (const c of ['109000', '101100', '101200', '456000', '456100', '456200', '456600']) { // inventé
     const b = { [c]: { debit: 10000, credit: 0, solde: 10000, statut: 'prouve', a_prouver: 0 } }; // inventé
     assert.equal(pme({ journal: journal({ balance: b }) }).conditions.libere.statut, 'a-prouver', c);
   }
@@ -182,6 +182,8 @@ test('FG1b1-8 : branchement : jeu jur lu par rangerLiasseEntite, péremption si 
     if (/sorte=jur/.test(q)) return { ok: false, erreur: 'refus simulé' };
     if (q.startsWith('op=piecesentite')) return { ok: true, pieces: 1, faits: 1, aProuver: 0, deja: true };
     if (q.startsWith('op=liasseentite')) throw new Error('liasse appli appelée');
+    if (q.startsWith('op=ouvertureentite')) return { ok: true, deja: true, statut: 'repris-egal', depot: 'non-prouve', raisons: [], dits: [], compteurs: { lignes: 2, egales: 2, zero: 0, ecarts: 0, non_lues: 0, non_comparees: 0 } }; // lot ouverture-entites-2026-1
+    if (q.startsWith('op=formefec')) return { ok: true, statut: 'forme-brouillard', ecritures: 1, lignes: 2, erreurs: {}, alertes: {}, dits: {} }; // étape 71
     return { ok: true, ecritures: 1, lignesBanque: 1, lignesAttendues: 1, equilibre: true, soldesEgaux: 1, soldes: 1, refusees: 0, aProuver: 0, comptes: 1, egaux: 1, ecarts: 0, sansCause: 0, controlesOk: true };
   };
   assert.equal(await journalEntite(2029, 'CHELSY', appel, (m) => log.push(m), CFG), 1);

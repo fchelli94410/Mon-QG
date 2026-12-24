@@ -1,0 +1,145 @@
+{
+ "lot": "50c-durees-robots",
+ "demande": [
+  "Écrire la durée maximale des cinq robots de nuit qui n'en ont pas : bilan de nuit, contrôles de nuit, sauvegarde, fiches des pièces, mémoire",
+  "Corriger la mesure de la durée : elle lit la dernière modification du passage chez GitHub, pas la fin du travail"
+ ],
+ "existant": "scripts/tableau-pro.mjs › metrique17 et dureesRobots, config/tableau-pro.json › plafondsRobots (3 robots de compta à 10 min), tests/tableau-pro-17.test.js. Mesuré le 23/12 par l'API GitHub, 14 derniers passages réussis de chaque robot sur main, fin de la dernière tâche moins début de la première, attente en file écartée.",
+ "methode": "Comparées : A) garder updated_at (faux : 12 passages sur 14 du bilan de nuit ont été modifiés le 22/12 à 22 h 29 UTC, celui du 22/12, 45 secondes, devient 17 heures) ; B) fin de la dernière étape lue dans le journal (lourd) ; C) choix : API GitHub « jobs » du passage, du début de la première tâche exécutée à la plus tardive des heures de fin (l'attente en file n'est pas du travail du robot), un appel par passage, gratuit. Toute la fenêtre des 24 h avant le dernier passage est lue (filtre « created », 100 par page, pages suivantes jusqu'au nombre total annoncé) et le plus LONG des passages réussis est retenu : un lot précédent, jamais mis en ligne, lisait seulement le dernier et a été refusé deux fois, parce qu'un passage court (secours, une seule société, matin) masquait un passage long. Plafond = au-dessus du plus long passage mesuré, arrondi, et sous la coupure du robot quand elle est courte.",
+ "preuve_de_fin": "Essais rouges avant le code ; puis, sans rien modifier, la mesure réelle des 8 robots par l'API GitHub, comparée aux durées relevées le 23/12.",
+ "cas_reels": [
+  {
+   "cas": "Passage du bilan de nuit du 21/12 : 48 secondes de travail, passage modifié le lendemain soir",
+   "attendu": "1 minute, jamais 41 heures",
+   "piege": true
+  },
+  {
+   "cas": "Comptes intermédiaires du 21/12 : 42 minutes d'attente en file chez GitHub, 1,4 minute de travail",
+   "attendu": "2 minutes : l'attente n'est pas comptée ; un robot qui ne part pas est vu par l'alerte des départs manquants",
+   "piege": true
+  },
+  {
+   "cas": "Bilan de nuit : 0,4 à 0,7 min sur 14 passages",
+   "attendu": "plafond 3 min",
+   "piege": false
+  },
+  {
+   "cas": "Contrôles de nuit : 0,2 à 4,3 min",
+   "attendu": "plafond 10 min",
+   "piege": false
+  },
+  {
+   "cas": "Mémoire : 0,6 à 2,1 min",
+   "attendu": "plafond 5 min",
+   "piege": false
+  },
+  {
+   "cas": "Sauvegarde : 4,5 à 30,0 min (le plus long : lancé à la main)",
+   "attendu": "plafond 35 min",
+   "piege": false
+  },
+  {
+   "cas": "Fiches des pièces : 2,2 à 16,5 min",
+   "attendu": "plafond 20 min ; un gros arrivage de papiers peut le dépasser : alors rouge avec sa durée, c'est voulu",
+   "piege": true
+  },
+  {
+   "cas": "Passage avec des tâches sautées (« skipped »)",
+   "attendu": "écartées : elles n'ont pas travaillé ; toutes sautées = non mesurée",
+   "piege": true
+  },
+  {
+   "cas": "Passage de secours des contrôles de nuit : la tâche principale est sautée (« controles »), le reste dure 1 minute",
+   "attendu": "le passage n'est pas mesuré, on lit ceux d'avant ; tâche principale nommée en config pour chaque robot",
+   "piege": true
+  },
+  {
+   "cas": "Fiches des pièces : passage de 8 h 23 court après une nuit longue",
+   "attendu": "la nuit longue est retenue, rouge si elle dépasse",
+   "piege": true
+  },
+  {
+   "cas": "Journal de banque lancé à la main pour une seule société après le passage de nuit",
+   "attendu": "le passage de nuit, plus long, est retenu",
+   "piege": true
+  },
+  {
+   "cas": "Journal de banque : 56 passages réussis en 24 h, le passage long est au 40e rang",
+   "attendu": "retenu : la fenêtre est lue en entier, page après page",
+   "piege": true
+  },
+  {
+   "cas": "Classement lancé à la main le 22/12 : 58 minutes ; journal : 17,8 minutes ; plafond 10",
+   "attendu": "rouge tant que le passage est dans les 24 h : c'est voulu, le plafond n'est pas relevé",
+   "piege": true
+  },
+  {
+   "cas": "Un seul passage de la fenêtre dont les tâches ne se lisent pas",
+   "attendu": "robot non mesuré, rouge, même si les autres passages sont courts",
+   "piege": true
+  },
+  {
+   "cas": "Passage plus vieux que 24 h avant le dernier",
+   "attendu": "pas retenu : un robot corrigé redevient vert le lendemain",
+   "piege": true
+  },
+  {
+   "cas": "Dernier passage échoué",
+   "attendu": "rouge, comme avant ; un échec plus ancien, suivi d'une réussite, ne compte pas",
+   "piege": true
+  },
+  {
+   "cas": "Fiches des pièces : la tâche « fiches » est lancée une fois par société, GitHub la nomme « fiches (lmnp) », « fiches (fci) »",
+   "attendu": "la tâche principale écrite en config est « taux », nom unique, lancée après elles ; toutes les tâches exécutées, « fiches (…) » comprises, comptent dans la durée ; essai avec ces noms",
+   "piege": true
+  },
+  {
+   "cas": "Tâche principale renommée dans le fichier du robot",
+   "attendu": "« tâche … absente », rouge ; un essai compare la config aux fichiers",
+   "piege": true
+  },
+  {
+   "cas": "Tâche exécutée sans heure de début ou de fin alors que le passage est terminé",
+   "attendu": "non mesurée, dit, jamais une durée trop courte",
+   "piege": true
+  },
+  {
+   "cas": "Passage relancé (2e essai)",
+   "attendu": "tâches du dernier essai seulement (réponse par défaut de l'API)",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Liste des tâches vide, abîmée ou incomplète, ou liste des passages plus courte que le total annoncé : « durée non lue », métrique rouge.",
+  "service_sature": "API GitHub en erreur sur les tâches : « API GitHub <code> » ou « injoignable », métrique rouge, même pour un seul passage de la fenêtre.",
+  "donnee_absente": "Aucun passage réussi : « aucun passage réussi », comme avant ; aucun passage avec sa tâche principale : dit, rouge ; aucun plafond écrit : rouge, comme avant."
+ },
+ "limites": "Fiches des pièces lancées à la main pour une seule société : « taux » est sautée, la durée de ce passage n'est pas contrôlée. Aucun robot n'est rallumé ni coupé plus tôt : les plafonds servent au contrôle, pas à la coupure. Les plafonds du journal et des comptes intermédiaires restent à 10 min. Passage relancé en partie : les tâches non relancées peuvent garder leur ancienne heure, la durée paraît alors trop longue (rouge à tort, jamais vert à tort).",
+ "avis_avant_code": {
+  "relecteur": "agent relecteur indépendant (23/12/2026)",
+  "verdict": "pro",
+  "avis": "Trois lectures avant le code. Exigences reçues et écrites dans la fiche : fenêtre de 24 h lue en entier et incomplète = rouge, passage long au-delà du 10e rang, 17,8 et 58 minutes rouges et voulus, erreur sur un seul passage = rouge, tâche « fiches » en matrice réglée par « taux » (noms relus par l'API). Troisième lecture : « Point réglé, fiche prête à coder »."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot 50a en ligne ; aucune autre étape nécessaire"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "scripts/tableau-pro.mjs et sa config ne sont dans aucun lot en cours (git log de origin/recette)"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "API GitHub Actions lue le 23/12 pour les 8 robots"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "mesure seulement ; toute lecture manquante reste rouge, jamais un faux vert"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert, rien en base"
+  }
+ }
+}

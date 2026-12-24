@@ -1,0 +1,128 @@
+{
+ "lot": "memoire-nuit-1",
+ "demande": [
+  "Mémoire totale : un passage par jour, le soir, au lieu de 9 départs (8 mémoire + 1 écran T6), pour tenir dans l'hébergement gratuit (plan du fil sécurité du 23/12, 9 h 31 ; rallumage le 27/12)"
+ ],
+ "existant": "memoire.yml : ligne « 7 0-21/3 * * * » (job synchro) et ligne « 7 21 * * * » (job ecran-t6 seul, run « T6 seul »). Synchro : 3 rappels au plus de op=memoire, puis attentes, alertes « À toi de faire », compteurs T1-T8 seulement au passage de 21 h UTC. api/_orga_robots.js : plus de 8 h sans passage = alerte. config/organisation.json › robots dit les mêmes heures (tests/orga-robots). Mesuré le 23/12 : 24 derniers passages réussis, 51 à 147 s, le plus souvent environ 1 min (donc 1 ou 2 rappels). Robot coupé depuis le 22/12, rallumé le 27/12.",
+ "methode": "Trois façons : a) garder les deux lignes et réduire la première : deux runs à la même minute pour rien ; b) l'appeler depuis le bilan de nuit : mélange deux robots ; c) RETENU : une seule ligne « 7 19 * * * » (20 h 07 à Paris l'hiver, 21 h 07 l'été), job synchro puis job ecran-t6 (needs: synchro, always()) dans le même run. 19 h UTC et pas 21 h : au moins 2 h 50 de marge avant minuit à Paris si GitHub part en retard (retards vus : 5 à 75 min), donc les alertes « À toi de faire » (rien avant 9 h) partent toujours, à une heure où l'on est réveillé. Compteurs : la condition « pas avant 21 h UTC » est retirée (un seul passage) ; le jour mesuré est déjà « maintenant moins 6 h » (jourMesure), juste même en cas de gros retard. Mémoire : 6 rappels au plus au lieu de 3, arrêt dès que « suite » est faux ; encore du retard après 6 = avertissement. Attentes : la réponse porte maintenant le nombre d'attentes ouvertes (« ouvertes ») ; le robot rappelle par paquets de 12 jusqu'à les avoir toutes vues, nombre figé au premier appel (des attentes se ferment entre deux appels), 8 appels au plus, sinon avertissement « N pas vues » (avant : 96 par jour en 8 passages). Relance d'une demande « À toi » : délai déjà de 20 h (RELANCE_MS), rien à changer. Délai du job : recalculé au pire cas (base 40 s ; 6 × 85 + 5 × 5 ; attentes 8 × 85 ; à toi 45 ; compteurs 85 ; alertes 85 ; causes 2 min) = 26 min 30, donc 28 min. T6 : « continue-on-error » au niveau du job, pour ne jamais rendre le run « cancelled ». Seuil d'alerte : 8 h → 30 h (comme la sauvegarde). Plafond du tableau pro : 5 → 10 min, écrit avec la raison. RUN_T6 reste pour écarter les anciens runs. Heures dans config/organisation.json, lues par le test ; textes périmés corrigés (organisation.json, _souvenirs.js, home.js, _orga_robots.js). Limite écrite : les compteurs T7 et T8 ne voient pas ce qui se passe après 20 h.",
+ "preuve_de_fin": "Essais rouges puis verts : une seule ligne cron égale à config ; boucles essayées avec un faux serveur (1 paquet, 3 paquets, plus de 96, panne au milieu) ; délai du job ≥ pire cas calculé depuis le fichier ; 29 h sans passage = pas d'alerte, 31 h = alerte. En vrai le 27/12 : un passage, journal lu, marques « relance-brouillon » toujours 12, alerte absente le lendemain.",
+ "cas_reels": [
+  {
+   "cas": "soir normal : départ à 19 h 07 UTC, lancé 5 à 75 min en retard par GitHub",
+   "attendu": "mémoire, attentes, à toi, compteurs du jour, puis T6",
+   "piege": false
+  },
+  {
+   "cas": "retard énorme, départ après minuit à Paris",
+   "attendu": "compteurs notés sur la veille (moins 6 h), T6 sur le jour de la vue ; alerte « À toi » attend le soir suivant, demande toujours visible à l'écran : limite écrite",
+   "piege": true
+  },
+  {
+   "cas": "24 h entre deux passages, vues par le contrôle des robots à toute heure",
+   "attendu": "aucune fausse alerte jusqu'à 30 h",
+   "piege": true
+  },
+  {
+   "cas": "le passage de la nuit manque (GitHub ne le lance pas)",
+   "attendu": "alerte « pas passé depuis » dès 30 h",
+   "piege": true
+  },
+  {
+   "cas": "retour après 5 jours de coupure : beaucoup de retard",
+   "attendu": "6 rappels au plus, avertissement s'il en reste, le passage suivant ou un lancement à la main continue ; jamais recommencé de zéro",
+   "piege": true
+  },
+  {
+   "cas": "un rappel planté puis un bon",
+   "attendu": "vert ; planté sans vrai passage après : rouge et alerte (règle du 22/12 gardée avec 6 rappels)",
+   "piege": true
+  },
+  {
+   "cas": "T6 (navigateur) échoue",
+   "attendu": "mémoire verte, T6 « non mesuré »",
+   "piege": true
+  },
+  {
+   "cas": "la mémoire échoue",
+   "attendu": "T6 tourne quand même, l'alerte de la mémoire est ouverte",
+   "piege": true
+  },
+  {
+   "cas": "anciens runs « T6 seul » encore dans la liste de GitHub",
+   "attendu": "toujours écartés de l'état de la mémoire",
+   "piege": true
+  },
+  {
+   "cas": "lancement à la main",
+   "attendu": "tout passe, comme avant",
+   "piege": false
+  },
+  {
+   "cas": "alerte groupée « À toi de faire »",
+   "attendu": "part le soir vers 20 h 15 (au lieu de 10 h), une par jour ; une demande en direct part toujours tout de suite. Limite écrite.",
+   "piege": true
+  },
+  {
+   "cas": "30 attentes ouvertes",
+   "attendu": "3 appels, toutes vues le même soir",
+   "piege": true
+  },
+  {
+   "cas": "aucune attente ouverte, ou réponse sans « ouvertes » (ancienne version en ligne)",
+   "attendu": "un seul appel, pas de boucle",
+   "piege": true
+  },
+  {
+   "cas": "un paquet s'arrête avant 12, faute de temps",
+   "attendu": "on continue tant que des attentes restent à voir ; 0 vue dans un appel = arrêt et avertissement",
+   "piege": true
+  },
+  {
+   "cas": "demande « À toi » alertée hier à 20 h 40, passage ce soir à 20 h 12",
+   "attendu": "relancée ce soir, pas demain",
+   "piege": true
+  },
+  {
+   "cas": "fichier OneDrive ou scan ajouté le matin, cherché l'après-midi",
+   "attendu": "pas encore trouvé avant le soir : limite écrite (les mails reçus entrent, eux, dès leur arrivée : api/home.js)",
+   "piege": true
+  },
+  {
+   "cas": "30 attentes, dont 10 se ferment au premier appel",
+   "attendu": "les 30 sont vues quand même",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "tour raté = rouge, inchangé",
+  "service_sature": "402 ou muet : rouge, une alerte, un seul départ par jour ; attentes en panne : avertissement, premier raté = arrêt de la boucle",
+  "donnee_absente": "config sans heure : essai rouge"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a03189c2d1d73e350 (sonnet, lecture seule)",
+  "verdict": "pro",
+  "avis": "Premier avis (a094590ecba8d2424) : non, 2 GRAVE (12 attentes par jour seulement ; alertes sautées si départ après minuit), réglés. Second avis : 0 GRAVE ; 3 MOYEN pris : nombre figé au premier appel, continue-on-error sur le job T6, fait faux sur les mails corrigé. FAIBLE pris : pire cas 26 min 30, limite T7/T8 écrite, textes périmés en plus."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "robot coupé jusqu'au 27/12 : aucun passage pendant le changement"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/_bilan_nuit.js, api/_controle_quotidien.js, bilan-nuit.yml et sauvegarde.yml pas touchés"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune table ni accès nouveau"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "fausse alerte : seuil 30 h ; panne vue plus tard qu'avant (30 h au lieu de 8 h) : choix dû à un passage par nuit"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; robot désactivable seul"
+  }
+ }
+}

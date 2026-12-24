@@ -1,0 +1,117 @@
+{
+  "lot": "A51a",
+  "objet": "Un test par règle de classement : tableau règle ↔ test, bloquant en recette (action 51, première partie)",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents af9e31574128aa148 et ac061b2fba3703881",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "7970d09d887f688ae1e60e8b56c77f3e1b07c78b",
+  "relu": "ed3fbd50d6ee97318db8d05b5e37a19fd57abe3a",
+  "rapport": "docs/lots/LOT-A51a-relecture.md",
+  "rapport_sha256": "5c89913172ce5f7fc746a9a4da6078386a172d11d9797b51a79df00916c4d756",
+  "regles_comptables": "aucune : le lot ajoute des tests et un tableau, il ne change ni règle comptable ni code de l'appli",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 51, première partie : un test par règle de classement de la location meublée, dans un tableau règle ↔ test sans trou, bloquant en recette",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : chaque règle de config/classement.json a sa ligne au tableau, dans le même ordre, et chacun de ses exemples la rend sur ses banques et dans son sens » et « A51a : toute règle ajoutée, retirée, changée ou déplacée est vue (rejoué sur une copie de la configuration) » : 66 règles, 460 exemples"
+      },
+      {
+        "demande": "Action 51 : reprendre le test « 0 ligne classée hors règle » de l'action 15 sur le classement des lignes de banque",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : 0 ligne de banque classée hors du tableau : jeu « classement » comparé au tableau, jamais à classer() » et « A51a : chaque règle des juges de pièces et de liens a son test, présent, non sauté, qui la cite »"
+      },
+      {
+        "demande": "Restent pour des lots suivants : les choix comptables de config/decisions-compta.json reliés à leur test (A51b), le compteur 2025 gelé (A51c) ; l'action 51 n'est pas cochée par ce lot",
+        "fait": true,
+        "preuve": "dit dans docs/lots/LOT-A51a-relecture.md ; action 51 non cochée"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Les 66 règles de config/classement.json",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : chaque règle de config/classement.json a sa ligne au tableau, dans le même ordre, et chacun de ses exemples la rend sur ses banques et dans son sens » et « A51a : toute règle ajoutée, retirée, changée ou déplacée est vue (rejoué sur une copie de la configuration) »"
+      },
+      {
+        "cas": "Chaque branche du motif d'une règle (414 exemples environ, règles à suite comptée et à exclusion comprises)",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : chaque règle de config/classement.json a sa ligne au tableau, dans le même ordre, et chacun de ses exemples la rend sur ses banques et dans son sens »"
+      },
+      {
+        "cas": "Règle limitée à un sens ou à une banque",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : chaque règle de config/classement.json a sa ligne au tableau, dans le même ordre, et chacun de ses exemples la rend sur ses banques et dans son sens »"
+      },
+      {
+        "cas": "Exemple pris par une règle placée avant (cinq paires de règles connues, dont trois branches de vie-cartes prises par vie-cartes-2)",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : chaque règle de config/classement.json a sa ligne au tableau, dans le même ordre, et chacun de ses exemples la rend sur ses banques et dans son sens » et « A51a : toute règle ajoutée, retirée, changée ou déplacée est vue (rejoué sur une copie de la configuration) »"
+      },
+      {
+        "cas": "Libellés presque pareils, écrits à la main : Boulangerie Dupont (donne bricolage), abricot et Allainville (bricolage), satisfaction et contribution (aucune règle), Amazon Prime (vie-cartes), AMZN Prime et Amazon Prime à deux espaces (amazon), Carte SFR paiement (vie-cartes), Prlv SFR paiement et Prlv SFR DIGITAL MOBI (sfr-box), Prlv SFR sur la SG (aucune), Café avec accent (aucune) et CAFE sans accent (vie-cartes), Restaurant (aucune) ; Cafés du coin au pluriel (vie-cartes) ; loyer d'une société écrit avant son nom (societe, perso) ou après (loyer-fci)",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : libellés écrits à la main (presque pareils, crédits, deux règles, pied de page, accents) : résultat figé »"
+      },
+      {
+        "cas": "Règles avec une quote-part sans taux prouvé : edf-bred, copro-stm, copro-mtv",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : quote-part sans taux prouvé : pièce attendue, jamais 100 % en location meublée ; seulement les règles nommées » et « A51a : toute règle ajoutée, retirée, changée ou déplacée est vue (rejoué sur une copie de la configuration) »"
+      },
+      {
+        "cas": "Règle dont le motif contient un nom de personne",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : chaque règle de config/classement.json a sa ligne au tableau, dans le même ordre, et chacun de ses exemples la rend sur ses banques et dans son sens » et « A51a : toute règle ajoutée, retirée, changée ou déplacée est vue (rejoué sur une copie de la configuration) »"
+      },
+      {
+        "cas": "Motif que le constructeur d'exemples ne connaît pas, ou exemple nu qui ne convient pas à son propre motif (café à cause de l'accent, asf- à cause du tiret)",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : constructeur d'exemples : une chaîne par branche ; écriture inconnue = erreur, jamais une branche oubliée » et « A51a : toute règle ajoutée, retirée, changée ou déplacée est vue (rejoué sur une copie de la configuration) »"
+      },
+      {
+        "cas": "Motif changé à nombre de branches égal : une enseigne remplacée par une autre, numéro de contrat changé, limite de mot retirée, accent retiré, « .* » retiré ; ou branche ajoutée",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : toute règle ajoutée, retirée, changée ou déplacée est vue (rejoué sur une copie de la configuration) »"
+      },
+      {
+        "cas": "Toutes les lignes construites passées dans le jeu « classement », plus un libellé inconnu et une ligne envoyée avec une règle fausse",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : 0 ligne de banque classée hors du tableau : jeu « classement » comparé au tableau, jamais à classer() »"
+      },
+      {
+        "cas": "Règles des juges de pièces et de liens (3 règles de config/pieces-juge.json, 11 de config/raisons-liens.json)",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : chaque règle des juges de pièces et de liens a son test, présent, non sauté, qui la cite »"
+      },
+      {
+        "cas": "Un lot en cours d'un autre fil ajoute ou change une règle, puis reçoit ce test par fusion",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : toute règle ajoutée, retirée, changée ou déplacée est vue (rejoué sur une copie de la configuration) »"
+      },
+      {
+        "cas": "Ordre des règles changé : axa-autres avant axa-arles, une règle personnelle ou un virement interne avant un loyer, carte-a-piece avant sfr-box, interne-poste-annexe mis en dernier",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : toute règle ajoutée, retirée, changée ou déplacée est vue (rejoué sur une copie de la configuration) » et « A51a : libellés écrits à la main (presque pareils, crédits, deux règles, pied de page, accents) : résultat figé »"
+      },
+      {
+        "cas": "Avoir, rejet ou remboursement au crédit d'une règle limitée au débit (avoir de magasin, remboursement EDF, régularisation de copropriété, dégrèvement, rejet SFR)",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : libellés écrits à la main (presque pareils, crédits, deux règles, pied de page, accents) : résultat figé »"
+      },
+      {
+        "cas": "Pied de page collé au libellé, accents décomposés, montant nul",
+        "fait": true,
+        "preuve": "tests/compta-lotA51a.test.js, « A51a : libellés écrits à la main (presque pareils, crédits, deux règles, pied de page, accents) : résultat figé »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA51a.test.js, « A51a : toute règle ajoutée, retirée, changée ou déplacée est vue (rejoué sur une copie de la configuration) » et « A51a : constructeur d'exemples : une chaîne par branche ; écriture inconnue = erreur, jamais une branche oubliée » (motif illisible, clé inconnue)",
+      "service_sature": "aucun service appelé : test local, sans réseau ni base",
+      "donnee_absente": "tests/compta-lotA51a.test.js, « A51a : toute règle ajoutée, retirée, changée ou déplacée est vue (rejoué sur une copie de la configuration) » et « A51a : chaque règle des juges de pièces et de liens a son test, présent, non sauté, qui la cite » (règle ajoutée, règle retirée, contexte manquant)"
+    },
+    "tests": "7 tests du lot réussis, 0 échec ; eslint et tsc à 0 ; tests de garde du dépôt réussis (23/12/2026) ; la recette relance tout",
+    "retour_arriere": "git revert du lot : les trois fichiers de tests/ disparaissent, l'appli n'est pas touchée",
+    "controle_en_ligne": "Aucun écran ni chiffre touché : vérifier que la recette a joué tests/compta-lotA51a.test.js et que main contient le lot"
+  }
+}

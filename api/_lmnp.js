@@ -6,7 +6,7 @@
 // 06/12 (V6) : les écritures de Franck (décisions, charges, reports) sont dans api/_lmnp_decisions.js (porte d'écriture, file, versions)
 export { deciderPointage, deciderDoc, ajouterChargeLMNP, majReportLMNP } from './_lmnp_decisions.js';
 import { appliquerAuPointage } from './_lmnp_decisions.js'; import { fusionnerReglesAnterieures } from './_marchands.js'; // point 3
-import { docDeLAnnee } from './_doc_annee.js';
+import { docDeLAnnee } from './_doc_annee.js'; import { estCopieArchive } from './_archive_nom.js'; // lot 74a-archive : copie de sécurité
 import { enFile } from './_porte.js'; // même file que les décisions sur « Pointage bancaire.json »
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
@@ -17,7 +17,7 @@ import { jugerBanque, statutJuge, couverturePointage, resumeDuPointage, familleB
 import { disponibilitesLMNP } from './_compta_cashflow.js'; import { garderReleveAnSuivant } from '../robots/releves_lecture.mjs'; // 07/12 (M4) : règle pure du robot de lecture
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
-import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
+import { siLu } from './_prive.js'; import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites, fondsTravauxEnCharge } from './_controles.js'; import { seuilsLMNP } from './_controles_compta.js'; // 06/12 (L13)
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC, reglesFEC } from './_fec.js'; import { ansReportLmnp, valeurFiscale } from './_fiscalite.js';
 import { LMNP as CONFIG_LMNP, FISCALITE, PERSO, EFI, POINTAGE, CABINET, SOCIETE_GERANT, chiffresSociete, PRENOM, DEPOT } from './_config.js';
@@ -84,7 +84,7 @@ export async function fichiersDe(at, dossier, { niveaux = 5 } = {}) {
       dossiers.push(d.chemin); // lu en entier (Archive et plus de 5 niveaux : jamais listés, donc jamais « lus »)
       for (const it of out) {
         if (it.folder) { if (d.niveau < niveaux && !/archive/i.test(it.name)) file.push({ id: it.id, niveau: d.niveau + 1, chemin: d.chemin + '/' + it.name }); }
-        else if (it.file) fichiers.push({ id: it.id, nom: it.name, lien: it.webUrl, dossier: d.chemin, modifie: it.lastModifiedDateTime, taille: it.size, ...(it.file.hashes && it.file.hashes.quickXorHash ? { empreinte: it.file.hashes.quickXorHash } : {}) }); // COL19 : empreinte OneDrive (doublon de même contenu)
+        else if (it.file && !estCopieArchive(it.name)) fichiers.push({ id: it.id, nom: it.name, lien: it.webUrl, dossier: d.chemin, modifie: it.lastModifiedDateTime, taille: it.size, ...(it.file.hashes && it.file.hashes.quickXorHash ? { empreinte: it.file.hashes.quickXorHash } : {}) }); // COL19 : empreinte OneDrive (doublon de même contenu)
       }
     }
   }
@@ -225,7 +225,7 @@ export function fichiersPropres(b, fichiers, catalogue, an) {
 // tant que la tâche n'est pas faite : l'outil ne dépend plus de la mémoire de Claude.
 const DOC_ATTENDU = /attestation|facture|relev[ée]|\bavis\b|appels? de (fonds|provisions)|contrat|justificatif|[ée]ch[ée]ancier|tableau d.amortissement|certificat|quittance|\bbail\b|documents?/i;
 // Reconnaître le bien dans un texte : champ « reconnaitre » de chaque bien (config/lmnp.json)
-const BIEN_DE = BIENS.filter((b) => b.reconnaitre).map((b) => [b.nomCourt, b.reconnaitre]);
+const BIEN_DE = siLu(() => BIENS.filter((b) => b.reconnaitre).map((b) => [b.nomCourt, b.reconnaitre])); // sans jeu privé : arrêt à l'usage (lot 72i)
 export function bienDe(texte) { for (const [b, re] of BIEN_DE) if (re.test(texte)) return b; return 'Tous les biens'; }
 export async function attendusMonQG() {
   const sortie = [];
@@ -260,7 +260,7 @@ export const reglesChemin = (an) => `${COMPTA(an)}/Points réglés.json`; // 03/
 // Provisions (comptes 408 : factures non parvenues) au 31/12 de l'année N-1, lues dans le grand livre : [{ fournisseur, montant, compte }]
 export const provisionsChemin = (an) => `${COMPTA(an)}/Provisions N-1.json`;
 // Provisions connues au 31/12 de N-1 (compte 408100 du grand livre Fideliance). Le fichier « Provisions N-1.json » s'y ajoute.
-export const PROVISIONS_INITIALES = CONFIG_LMNP.provisionsInitiales || {}; // config/lmnp.json
+export const PROVISIONS_INITIALES = siLu(() => CONFIG_LMNP.provisionsInitiales || {}); // config/lmnp.json
 export const contenuJson = (at, chemin) => g(at, cheminApi(chemin) + ':/content'); // 404 = null ; 05/12 (audit 9) : une panne lève (avant : null = « absent »)
 export const PAS_COMPTE_DEPENSES = /\bPEA\b|titres|livret|\bLDDS\b|\bCEL\b|\bCSL\b|\bPEL\b|d[ée]p[oô]t (a|à) terme|\bDAT\b|bourse|couponnement|instruments financiers|facturation \d{4}|\bIFU\b|attestation/i;
 // debut : début de la requête (budget de lecture des échéanciers, api/_echeanciers.js › budgetLecture, limite de 60 s)
@@ -792,7 +792,7 @@ export function projeter(ch, { tmi = 30, plus = {} } = {}) {
     const p = plus[b.nom] || {};
     const recettes = Number.isInteger(p.recettes) ? p.recettes : auto.recettes;
     const charges = Number.isInteger(p.charges) ? p.charges : auto.charges;
-    return { nom: b.nom, moisCouverts: b.moisCouverts, auto, recettes, charges, saisi: Number.isInteger(p.recettes) || Number.isInteger(p.charges) };
+    return { nom: b.nom, moisCouverts: b.moisCouverts, auto, recettes, charges, saisi: Number.isInteger(p.recettes) || Number.isInteger(p.charges), recettesSaisies: Number.isInteger(p.recettes) };
   });
   const dR = biens.reduce((s, b) => s + b.recettes, 0);
   const dC = biens.reduce((s, b) => s + b.charges, 0);
@@ -805,7 +805,7 @@ export function projeter(ch, { tmi = 30, plus = {} } = {}) {
   const impotPS = Math.round(f.imposable * PRELEVEMENTS_SOCIAUX / 100);
   return {
     tmi: tauxIR, ps: PRELEVEMENTS_SOCIAUX, seuilLMP: valeurFiscale('statutLoueurMeuble', 'seuilRecettes'), biens,
-    fin: { recettes: R, charges: C, avantAmort: R - C, amort: ch.total.amort },
+    lu: { recettes: ch.total.recettes }, fin: { recettes: R, charges: C, avantAmort: R - C, amort: ch.total.amort },
     fiscal: f, impot: { ir: impotIR, ps: impotPS, total: impotIR + impotPS },
     // Chaque euro de bénéfice au-delà de la marge coûterait (TMI + 18,6 %) d'impôt
     coutParEuroAuDela: tauxIR + PRELEVEMENTS_SOCIAUX,

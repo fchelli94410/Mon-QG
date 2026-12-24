@@ -41,6 +41,7 @@ test('gardes : chaque cas non couvert donne null, jamais un zéro', () => {
     ['compte 698', go(J({ ...neg, balance: { ...J().balance, '698000': b(100, 0) } }))],
     ['titres hors SCI', go(J({ ...neg, balance: { ...J().balance, '261900': b(100, 0) } }))],
     ['charge à prouver', go(J({ ...neg, controles: { ok: true, a_prouver: [{ compte: '622600', source: 'banque|1', montant: 100 }] } }))],
+    ['charge du notaire à prouver (chelsy-notaire-1 : compte seul en doute, borne refusée tant que la règle de borne n\'existe pas)', go(J({ ...neg, controles: { ok: true, a_prouver: [{ compte: '622600', source: 'notaire-provision', montant: 100 }] } }))],
     ['entrée de banque au bilan à prouver', go(J({ ...neg, controles: { ok: true, a_prouver: [{ compte: '467000', source: 'banque|1', montant: -100 }] } }))],
     ['761 hors quote-part', go(J({ ...neg, ecritures: [qpA, qpB, { source: 'banque|2', lignes: [{ compte: '761000', debit: 0, credit: 100 }] }] }))],
     ['2072 non lue', go(J(neg), { ...SCI, sci: [SCI.sci[0], { ...SCI.sci[1], rf_associe: null, raison_rf: 'catégorie fiscale du résultat autre que l\'impôt sur les sociétés' }] })],

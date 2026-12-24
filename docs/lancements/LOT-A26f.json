@@ -1,0 +1,57 @@
+{
+  "lot": "A26f",
+  "demande": [
+    "Le second passage du robot Classement 2025 après la mise en ligne du lot A26e (run 51226085798, main c8579b9a) échoue sur « 2 ÉCART(S) non inscrit(s) » : l'écart « classement › pieces » a une empreinte nouvelle (795f1d460d5b7bf2, 330 lignes) parce que des virements BRED venus du livret, classés avant par la règle « carte-a-piece », sont maintenant « interne-poste-annexe » ; l'ancienne empreinte (c80cfab606fc4c80) est donc dite « disparue ». Mettre à jour l'empreinte de cet écart dans compta/ecarts-acceptes.json (an 2025, source classement, clé pieces), sans changer son statut « a-prouver », sa raison ni les autres écarts."
+  ],
+  "existant": "Cherché (main c8579b9a) : compta/ecarts-acceptes.json (registre des écarts inscrits, empreinte par source et clé ; précédent : commit 7dfd5821, même mise à jour d'empreinte après un changement de classement) ; journal du run 51226085798 (lignes « ÉCART pieces : 330 ligne(s) … (empreinte 795f1d460d5b7bf2) » et « ÉCART registre : écart inscrit classement › pieces disparu »). Mesure en base (base-banque:2025) : 4 lignes BRED en règle interne-poste-annexe (12/06 ×2, 15/06, 26/09), toutes avant en carte-a-piece ; aucune autre cause de changement de l'ensemble des lignes « pièce » dans ce passage (A77b, A77c, A63a ne touchent pas le classement). Compte : passage du 23/12 1 h 54 (run 51212103559, avant A26e) « pieces : 334 ligne(s) … écart inscrit » ; passage 51226085798 : 330 = 334 − les 4 lignes passées en interne-poste-annexe.",
+  "preuve_de_fin": "Recette verte ; passage Classement 2025 suivant sans « ÉCART(S) non inscrit(s) » ; l'écart pieces reste « a-prouver ».",
+  "cas_reels": [
+    {
+      "cas": "Écart pieces 2025 avec la nouvelle empreinte",
+      "attendu": "inscrit (a-prouver), le robot passe",
+      "piege": false
+    },
+    {
+      "cas": "Autre écart du même passage (comptes, prêts, interne)",
+      "attendu": "inchangés, toujours inscrits avec leur empreinte",
+      "piege": true
+    },
+    {
+      "cas": "Ensemble des lignes « pièce » qui change de nouveau (autre lot)",
+      "attendu": "le robot échoue de nouveau : jamais d'empreinte joker",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "sans objet : fichier de configuration lu tel quel par le robot ; JSON invalide = tests rouges",
+    "service_sature": "sans objet : un seul passage Classement groupé après la mise en ligne",
+    "donnee_absente": "écart absent du registre = le robot échoue (comportement voulu, inchangé)"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "journal du run 51226085798 et base-banque:2025 lus"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/ecarts-acceptes.json : aucun autre fil annoncé dessus"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "journal GitHub et base par clé exacte"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "une seule valeur changée, statut inchangé"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; le passage suivant du robot reprend l’ancienne empreinte (et échoue de nouveau sur l’écart)"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "a861e8a7c1b2c674f",
+    "verdict": "pro",
+    "avis": "0 GRAVE. Statut a-prouver inchangé, empreinte exacte, jamais joker, comme 7dfd5821. MOYEN : vérifier que seules les 4 lignes sortent (334 → 330, mesuré sur les deux journaux). Cas réels et pannes suffisants ; une empreinte mal recopiée fait échouer le robot sans masquer."
+  }
+}

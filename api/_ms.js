@@ -206,7 +206,7 @@ export async function getInboxMails(accessToken, { top = 10, nonLus = false, rec
 const nomAdr = (e) => (e && e.emailAddress ? (e.emailAddress.name ? `${e.emailAddress.name} <${e.emailAddress.address}>` : e.emailAddress.address) : '');
 export async function searchMails(accessToken, { recherche = '', du = '', au = '', top = 15 } = {}) {
   // Recherche dans TOUTE la boîte (tous dossiers). Les dates sont filtrées ici (plus fiable que dans la recherche Outlook).
-  // Si rien n'est trouvé, on réessaie mot par mot, sans accents : la voix écrit parfois mal un nom (« Stéphie Gambie »).
+  // Si rien n'est trouvé, on réessaie mot par mot, sans accents : la voix écrit parfois mal un nom (« Prénom Nomm »).
   const mots = String(recherche || '').replace(/"/g, ' ').trim();
   if (!mots) return [];
   du = /^\d{4}-\d{2}-\d{2}$/.test(du) ? du : '';
@@ -223,7 +223,7 @@ export async function searchMails(accessToken, { recherche = '', du = '', au = '
   if (!found.length) {
     const sansAccents = mots.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const longs = sansAccents.split(/\s+/).filter((w) => w.length >= 4).sort((a, b) => b.length - a.length);
-    // puis le début des mots (« Gambi » → « Gamb* ») : retrouve « Gamby » même si la fin a été mal entendue
+    // puis le début des mots (« Dupon » → « Dupo* ») : retrouve « Dupont » même si la fin a été mal entendue
     const debuts = longs.map((w) => w.slice(0, Math.max(4, w.length - 2)) + '*');
     const essais = [...new Set([sansAccents, ...longs, ...debuts])].filter((q) => q !== mots).slice(0, 6);
     for (const q of essais) { found = await chercher(q); if (found.length) break; }
@@ -271,7 +271,7 @@ export async function createDraft(accessToken, { repondreA = '', a = '', sujet =
   // police réglée dans chaque brouillon (config/organisation.json › police ; le réglage Outlook ne s'applique pas aux
   // brouillons créés ici) ; aucune police imposée si rien n'est réglé (C79, IND1)
   const corps = htmlBrouillon(texte);
-  // chaque destinataire porte son nom (« Vanessa SOUBRIER »), pas seulement l'adresse :
+  // chaque destinataire porte son nom (« Prénom NOM »), pas seulement l'adresse :
   // sans nom, la recherche par contact de Mail sur iPhone ne retrouve pas le mail envoyé
   const nomDe = async (address) => {
     try {

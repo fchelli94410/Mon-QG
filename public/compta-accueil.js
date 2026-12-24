@@ -337,11 +337,72 @@
   racine.ComptaVues.tachesFoyer = (ent, d, ui) => tachesListe(ent, d, ui);
   racine.ComptaVues.blocagesReleves = blocagesReleves;
 
+  /**
+   * Lot e48-carte (maquette validée par l'utilisateur le 23/12) : « Liasse <année> · cases prouvées », « X justes sur Y » (vue=cases-prouvees,
+   * api/_compta_cases_prouvees.js). Rien de calculé ici : compteurs, raisons, dates, lignes et noms des pièces lus dans la réponse.
+   */
+  function carteCases(c, ui, ouvertes) {
+    if (!c) return '';
+    // année dite seulement quand la liasse lue est connue (l'année affichée n'est pas forcément celle de la liasse)
+    const tete = (an) => `<div class="cp-t">${an ? `Liasse ${ui.esc(an)} · cases prouvées` : 'Liasse · cases prouvées'}</div>`;
+    if (c._enCours) return `<div class="card pad cp">${tete('')}<div class="s">Lecture des preuves en cours…</div></div>`;
+    if (c.sans_carte) return '';
+    // lot e48-carte-2 : erreur = phrase française de la réponse (ou de public/compta.js), affichée seule ; jamais le détail technique
+    if (c.erreur) return `<div class="card pad cp">${tete(c.an_liasse || '')}<div class="s cp-err">${ui.esc(c.erreur)}</div></div>`;
+    if (c.absente) return `<div class="card pad cp">${tete('')}<div class="s">${ui.esc(c.note || 'Pas de liasse rangée')}</div></div>`;
+    // lot e48-carte-2 : calcul périmé = « Calcul à refaire », raisons en mots simples lues dans la réponse ; aucun compteur ni ancienne case
+    if (c.a_refaire || c.a_jour === false) {
+      const R = Array.isArray(c.raisons_perime) && c.raisons_perime.length ? c.raisons_perime : ['le calcul n’est plus à jour'];
+      return `<div class="card pad cp">${tete(c.an_liasse || '')}<div class="cp-x"><b>Calcul à refaire</b></div><div class="s">Raison : ${R.map((x) => ui.esc(x)).join(' ; ')}.</div><div class="s">Les chiffres reviennent après le prochain passage réussi du robot « Journal de banque ».</div></div>`;
+    }
+    const n = c.compte || {}, total = Number(c.total) || 0, k = (x) => (Number.isInteger(x) ? x : 0);
+    const parts = [['juste', k(n.juste), 'justes'], ['calcul', k(n.calcul), 'par calcul'], ['zero', k(n.zero), 'à 0 sans écriture'], ['aprouver', k(n.a_prouver), 'à prouver']];
+    const barre = total ? `<div class="cp-bar" role="img" aria-label="${parts.map((p) => `${p[1]} ${p[2]}`).join(', ')}">${parts.filter((p) => p[1]).map((p) => `<i class="cp-${p[0]}" style="flex:${p[1]}"></i>`).join('')}</div>` : '';
+    const leg = `<div class="cp-leg">${parts.map((p) => `<span><i class="cp-${p[0]}"></i>${p[1]} ${p[2]}</span>`).join('')}</div>`;
+    const eurC = (x) => ui.eur(x / 100);
+    const sens = (y) => [y.debit ? `débit ${eurC(y.debit)}` : '', y.credit ? `crédit ${eurC(y.credit)}` : ''].filter(Boolean).join(' · ');
+    const jm = (dt) => (/^\d{4}-\d{2}-\d{2}/.test(dt || '') ? `${dt.slice(8, 10)}/${dt.slice(5, 7)}` : '');
+    // lot e48-carte-3 : écritures d'une case lues au clic (public/compta.js › lireCase), rangées dans c._detail[case]
+    const ligneE = (e) => {
+      const lignes = (e.lignes || []).map((y) => `<div>${ui.esc(y.compte)} · <b>${ui.esc(sens(y))}</b></div>`).join('');
+      const banque = e.banque ? `Banque : ligne du ${ui.esc(jm(e.banque.date))}${sens(e.banque) ? ` · ${ui.esc(sens(e.banque))}` : ''}` : (e.etat === 'calcul' ? 'Sans banque par nature (calcul)' : '');
+      // lot e48-carte-4 : pièce dont la fiche existe = lien vers le fichier (nouvel onglet), sur l'année de la liasse lue
+      const lien = (p, t) => `<a class="cp-p" href="${ui.esc(`/api/compta-etat?s=${encodeURIComponent(c.entite)}&an=${encodeURIComponent(c.an_liasse)}&vue=piece-doc&doc=${encodeURIComponent(p.doc)}`)}" target="_blank" rel="noopener">${t}</a>`;
+      const pieces = (e.pieces || []).map((p) => (p.fiche ? lien(p, p.nom ? ui.esc(p.nom) : 'ouvrir le document') : p.nom ? ui.esc(p.nom) : `nom non lu (${ui.esc(String(p.doc).split(':')[2] || 'document')})`));
+      const sous = [banque, pieces.length ? `Pièce${pieces.length > 1 ? 's' : ''} : ${pieces.join(' ; ')}` : '', e.etat === 'a-prouver' && e.raison ? `À prouver : ${ui.esc(e.raison)}` : ''].filter(Boolean).join(' · ');
+      return `<div class="cp-e"><div><b>${ui.esc(jm(e.date))}</b> · ${ui.esc(e.lib || '')}</div>${lignes}${sous ? `<div class="s">${sous}</div>` : ''}</div>`;
+    };
+    const corps = (x) => {
+      const dt = (c._detail || {})[x.case];
+      if (!dt || dt._enCours) return '<div class="s">Lecture des écritures…</div>';
+      if (dt.erreur) return `<div class="s cp-err">${ui.esc(dt.erreur)}</div>`;
+      return Array.isArray(dt.ecritures) ? dt.ecritures.map(ligneE).join('') : '<div class="s cp-err">Écritures illisibles. Ferme puis rouvre la case.</div>';
+    };
+    // valeur de l'appli telle que lue : euros arrondis pour un montant, sinon la valeur seule (nombre, coche, date)
+    const valeur = (x) => (x.type_valeur && x.type_valeur !== 'montant' ? (x.appli === null || x.appli === undefined ? 'valeur non calculée' : ui.esc(String(x.appli)))
+      : (typeof x.appli === 'number' ? ui.esc(ui.eur(x.appli)) : 'montant non calculé'));
+    const TAG = { juste: ['tagg', 'juste'], calcul: ['tagv', 'par calcul'], 'a-prouver': ['tago', 'à prouver'] };
+    const caseH = (x) => {
+      const t = TAG[x.etat] || TAG['a-prouver'], ne = Number.isInteger(x.n_ecritures) ? x.n_ecritures : 0;
+      const sous = `${valeur(x)} · ${x.etat === 'juste' ? `${ne} écriture${ne > 1 ? 's' : ''}` : ui.esc(x.raison || '')}`;
+      const tete2 = `<span class="cp-c"><span class="cp-n">${ui.esc(x.formulaire)} ${ui.esc(x.code)} · ${ui.esc(x.libelle || '')}</span><span class="s">${sous}</span></span><span class="${t[0]}">${t[1]}</span>`;
+      if (!ne) return `<div class="cp-r">${tete2}</div>`;
+      const k2 = `${c.entite}|${c.an_liasse}|${x.case}`; // case ouverte gardée par société et année seulement
+      return `<details class="cf-li cp-r" data-cp="${ui.esc(k2)}" data-cp-case="${ui.esc(x.case)}"${ouvertes && ouvertes.has(k2) ? ' open' : ''}><summary>${tete2}</summary><div class="cp-es">${corps(x)}</div></details>`;
+    };
+    const L = Array.isArray(c.cases) ? c.cases : [];
+    const vus = L.filter((x) => x.etat === 'juste' || x.etat === 'calcul'), ap = L.filter((x) => x.etat === 'a-prouver');
+    const reste = ap.length ? `<details class="pap-plus cp-plus" data-cp="${ui.esc(`${c.entite}|${c.an_liasse}|a-prouver`)}"${ouvertes && ouvertes.has(`${c.entite}|${c.an_liasse}|a-prouver`) ? ' open' : ''}><summary>Voir les ${ap.length} cases à prouver, avec leur raison</summary>${ap.map(caseH).join('')}</details>` : '';
+    return `<div class="card cp"><div class="pad">${tete(c.an_liasse)}<div class="cp-x"><b>${k(n.juste)}</b> justes sur ${total}</div><div class="s">« juste » = une pièce ET une ligne de banque pour chaque écriture de la case</div>${barre}${leg}</div>${vus.map(caseH).join('')}${reste}</div>`;
+  }
+  racine.ComptaVues.carteCases = carteCases;
+
   racine.ComptaVues.accueil = function (ent, d, ui) {
     d = d || {};
+    const cp = carteCases(d._cases, ui, d._casesOuvertes);
     // D123 (lot P1) : perso (« foyer ») : impôt sur le revenu en haut (choix de Franck du 14/12), son accueil gardé, plus les échéances de son calendrier
     const foyer = !!(d._photo && d._photo.type === 'foyer');
-    if (d._photo && !foyer) return etatDesLieux(ent, d, ui);
+    if (d._photo && !foyer) return cp + etatDesLieux(ent, d, ui);
     const b = d.banque || {};
     const t = d.total || {};
     const an = d.annee ? ' ' + ui.esc(d.annee) : '';

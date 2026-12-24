@@ -4,7 +4,7 @@
 //   - Notion : fiches des sujets (ouvertes et closes), tâches, journal (décisions, activité, bilans), relances ;
 //   - OneDrive : nom et dossier de chaque fichier ;
 //   - chaque discussion avec Claude (un « dossier » par discussion : résumé, faits retenus, échanges). Elle se met à jour toute seule : à chaque mail reçu (alerte Outlook), à chaque début de discussion (lire_en_premier),
-// et toutes les 3 h (GitHub Actions, .github/workflows/memoire.yml). La recherche répond en moins d'une seconde (outil « memoire »). Lecture seule sur Outlook, OneDrive et Notion : rien n'y est modifié ni supprimé.
+// et chaque soir (GitHub Actions, .github/workflows/memoire.yml). La recherche répond en moins d'une seconde (outil « memoire »). Lecture seule sur Outlook, OneDrive et Notion : rien n'y est modifié ni supprimé.
 import { garderEcritureEtat } from './_faits.js';
 import { preparerRetenir } from './_secret.js'; // V3 : aucun mot de passe dans la mémoire (refus ou masquage en tête de retenirDiscussion)
 import { notion, withRetry, config, DEFAULT_JOURNAL, surPageEcrite } from './_lib.js';
@@ -16,7 +16,7 @@ import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, objetN
 // 26/11 (Franck : « les questions reviennent vite sans que je comprenne pourquoi ») : une question de lien par
 // CONVERSATION et par fiche (objet sans « RE: », « TR: »), plus une par mail : un même échange posait 4 fois la même question.
 export const cleLien = (titre, ficheId) => 'lien:' + String(ficheId || '').replace(/-/g, '').slice(0, 32) + ':' + objetNu(titre).slice(0, 80);
-import { waitUntil } from '@vercel/functions';
+import { waitUntil } from '@vercel/functions'; import { dossierOrdinaire, envoyeGarde, regleTexte, sansVieuxTexte, copieInutile } from './_mails_texte.js';
 import { fichierTechnique, garderOcr } from './_scans.js'; export { fichierTechnique }; // 04/12 : règle des fichiers techniques dans _scans.js
 import { ligneFichier, syncOneDrive, reecrireRefus, garderRefus } from './_memoire_onedrive.js'; export { ligneFichier }; import { PRENOM } from './_config.js'; const ANCIEN_CHAMP = String(PRENOM || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); // 08/12 (IND1) : dit par l'utilisateur = « utilisateur » ; anciens échanges sous son prénom
 
@@ -55,7 +55,7 @@ import { fichiersDesAnnees, filtreAnnees, FENETRE_ANS, viderFichiers, noterFichi
 export const REFUS = { n: 0, erreur: /** @type {string | null} */ (null), lignes: /** @type {Map<string, any>} */ (new Map()), lever(/** @type {any} */ x) { const r = REFUS.lignes.get(x.id); if (r && (!(r.meta || {}).ocr_texte || (x.meta || {}).ocr_texte || JSON.stringify({ ...r, maj: 0 }) === JSON.stringify({ ...x, maj: 0 }))) REFUS.lignes.delete(x.id); } };
 export async function ecrire(lignes) {
   const parId = new Map();
-  for (const x of lignes || []) if (x && x.id) parId.set(x.id, { ...x, maj: new Date().toISOString() }); // même id deux fois = refus de tout le paquet par Postgres : la dernière gagne
+  for (const x of lignes || []) if (x && x.id) { if (copieInutile(x)) { REFUS.lignes.delete(x.id); continue; } parId.set(x.id, { ...sansVieuxTexte(x), maj: new Date().toISOString() }); } // même id deux fois = refus de tout le paquet par Postgres : la dernière gagne
   const l = [...parId.values()]; let ecrites = 0; const notes = []; // D204 : lignes « fichier: » vraiment écrites, notées pour la liste gardée (api/_fichiers_annees.js)
   // une écriture par jeu de colonnes : une colonne absente (refs, fiche_id) n'est jamais écrasée
   const groupes = {};
@@ -106,9 +106,9 @@ export async function etatEcrireSi(k, valeur, majLue) {
 export const SOURCES = ['mail_recu', 'mail_envoye', 'mail_pub', 'fiche', 'tache', 'journal', 'relance', 'document', 'discussion'];
 export const SOURCES_DEFAUT = SOURCES.filter((s) => s !== 'mail_pub');
 // « jusqu'au 17/11 » = toute la journée du 17/11 (une date seule valait minuit : la journée était perdue)
-const finDeJour = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? d + 'T23:59:59.999Z' : (d || null);
+export const finDeJour = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? d + 'T23:59:59.999Z' : (d || null);
 const tropLong = (e) => /57014|statement timeout/.test(String(e && e.message));
-const MOTS_VIDES = new Set('le la les un une des du de d l au aux et ou en est sont pour par sur dans avec sans pas plus que qui quoi ce cette ces mon ma mes ton ta tes son sa ses as tu il elle on nous vous ils elles fait faire prêt prête début fin voir être avoir'.split(' '));
+export const MOTS_VIDES = new Set('le la les un une des du de d l au aux et ou en est sont pour par sur dans avec sans pas plus que qui quoi ce cette ces mon ma mes ton ta tes son sa ses as tu il elle on nous vous ils elles fait faire prêt prête début fin voir être avoir'.split(' '));
 // mots les plus parlants d'une phrase (noms, lieux, numéros) : 3, puis 2, puis 1 ; jamais deux fois la même liste
 export function motsForts(q) {
   const mots = [...new Set(String(q).toLowerCase().replace(/[«»"“”'’?!.,;:()\[\]📌📝🧵↩·…-]/g, ' ').split(/\s+/))]
@@ -124,9 +124,9 @@ const lienMailPC = (r) => (/^mail/.test(r.source || '') ? lienPC((r.meta && r.me
 // Au plus DE_FRONT recherches à la fois par serveur, les autres attendent leur tour ; sans réponse à 20 s, la place est rendue.
 const DE_FRONT = 2, attendent = /** @type {(() => void)[]} */ ([]);
 let enCours = 0;
-async function rechercheBase(body) {
+/** @param {any} body @param {AbortSignal} [arret] déjà arrêtée quand son tour vient : ne part pas */ export async function rechercheBase(body, arret) {
   if (enCours >= DE_FRONT) await new Promise((ok) => attendent.push(() => ok(null))); else enCours++;
-  try { return await sb('rpc/qg_chercher', { method: 'POST', body, signal: AbortSignal.timeout(20000) }); } finally { const suivante = attendent.shift(); if (suivante) suivante(); else enCours--; }
+  try { arret?.throwIfAborted(); return await sb('rpc/qg_chercher', { method: 'POST', body, signal: AbortSignal.any([AbortSignal.timeout(20000), ...(arret ? [arret] : [])]) }); } finally { const suivante = attendent.shift(); if (suivante) suivante(); else enCours--; }
 }
 /** @param {any} question @param {{ sources?: string[], depuis?: string, jusqua?: string, limite?: number }} [opts] */ export async function chercher(question, { sources, depuis, jusqua, limite = 15 } = {}) {
   const src = (Array.isArray(sources) && sources.length ? sources : SOURCES_DEFAUT).filter((s) => SOURCES.includes(s));
@@ -232,10 +232,10 @@ export function ligneMail(m, dossiers = {}) {
     source: envoye ? 'mail_envoye' : pub ? 'mail_pub' : 'mail_recu',
     titre: coupe(m.subject || '(sans objet)', 300),
     personnes: coupe([adr(m.from), ...(m.toRecipients || []).map(adr), ...(m.ccRecipients || []).map(adr)].filter(Boolean).join(', '), 1000),
-    texte: coupe((pjs.length ? 'Pièces jointes : ' + pjs.join(', ') + '\n' : '') + (pub ? String(m.bodyPreview || '') : corps), pub ? 300 : vieux ? 500 : 3500),
+    texte: coupe((pjs.length ? 'Pièces jointes : ' + pjs.join(', ') + '\n' : '') + (pub ? String(m.bodyPreview || '') : corps), pub ? 300 : vieux && !envoyeGarde(envoye ? 'mail_envoye' : '', date) ? 500 : 3500),
     quand: (envoye ? m.sentDateTime : m.receivedDateTime) || m.receivedDateTime || null,
     lien: m.webLink || null,
-    meta: { mail_id: m.id, dossier: dossiers['nom:' + m.parentFolderId] || dossier || null, ...(pjs.length ? { pieces_jointes: pjs.slice(0, 10) } : {}), ...(m.conversationId ? { conv: m.conversationId } : {}), ...(dossier === 'deleteditems' ? { supprime: true } : {}) }
+    meta: { mail_id: m.id, dossier: dossiers['nom:' + m.parentFolderId] || dossier || null, ...(pjs.length ? { pieces_jointes: pjs.slice(0, 10) } : {}), ...(m.conversationId ? { conv: m.conversationId } : {}), ...(dossier === 'deleteditems' ? { supprime: true } : {}), ...(pub || !(+new Date(date) < +new Date(regleTexte().limite)) || dossierOrdinaire(m.parentFolderId, dossiers, DOSSIERS_CONNUS) ? {} : { garder_texte: true }) }
   };
 }
 async function graph(at, url, headers = {}) {
@@ -243,9 +243,10 @@ async function graph(at, url, headers = {}) {
   if (!r.ok) throw Object.assign(new Error('Microsoft ' + r.status + ' ' + (await r.text()).slice(0, 160)), { status: r.status });
   return r.json();
 }
-async function dossiersMail(at) {
+export const DOSSIERS_CONNUS = ['sentitems', 'deleteditems', 'junkemail', 'drafts', 'inbox', 'archive']; // noms fixes d'Outlook
+export async function dossiersMail(at) {
   const out = {};
-  for (const k of ['sentitems', 'deleteditems', 'junkemail', 'drafts', 'inbox', 'archive']) {
+  for (const k of DOSSIERS_CONNUS) {
     const f = await graph(at, `/me/mailFolders/${k}?$select=id,displayName`).catch(() => null);
     if (f) { out[f.id] = k; out['nom:' + f.id] = f.displayName; }
   }

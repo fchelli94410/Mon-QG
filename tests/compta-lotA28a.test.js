@@ -7,9 +7,10 @@ import { dotationTheorique } from '../api/_compta_plan_amortissement.js';
 import { dotationsJours, dotationsSur, VERSION_DOTATIONS } from '../compta/preuves/dotations-jours.js';
 import { finLmnpBase, signatureFinLmnp } from '../compta/preuves/fin-lmnp.js';
 import { creerFaits, stockageMemoire } from '../api/_faits.js';
+import { configLue } from './aide-reglages-prives.js';
 
 const req = createRequire(import.meta.url);
-const CFG = req('../config/fin-lmnp.json').dotations, IMMOS = req('../config/lmnp.json').immobilisations;
+const CFG = req('../config/fin-lmnp.json').dotations, IMMOS = configLue('lmnp.json').immobilisations;
 const L = (/** @type {any} */ x) => ({ numero: 'A1', compte: '218400', bien: 'b1', debut: '2020-01-01', designation: 'Zorglub', valeur: 1000, duree: 10, amortDebut: 500, dotation: 100, amortFin: 600, ...x });
 /** ligne entrée dans l'exercice, 100,03 sur 5 ans au 24/07/2025 : 8,82 en jours réels, 8,73 au cabinet (360 j) */
 const N = (/** @type {any} */ x) => L({ numero: 'N1', debut: '2025-07-24', valeur: 100.03, duree: 5, amortDebut: 0, dotation: 8.73, ...x });
@@ -149,4 +150,17 @@ test('A28a-16 : rangé dans fin_lmnp, version suivie par l’empreinte des sourc
   assert.equal(await signatureFinLmnp({ fx, an: 2025, precA: null }), r.sources_sha);
   const p = await finLmnpBase({ ...e, dotationsDe: () => ({ erreur: 'dotations en panne : boum' }) });
   assert.ok(p.erreurs.includes('dotations en panne : boum')); assert.ok(p.ouverture);
+});
+
+test('A28a-17 : l’année qui suit l’entrée, le reste part du cumul déposé (360 jours), jamais d’un cumul refait en jours (lot 51i)', () => {
+  // valeur 100,03 sur 1 an, entrée le 24/07/2024 : 43,62 en 360 jours (déposé), 44,00 en jours réels
+  const l = N({ debut: '2024-07-24', duree: 1, amortDebut: 43.62, dotation: 56.41 }), r = d(I(l));
+  assert.notEqual(dotationTheorique(l, 2024, { joursReels: true }), 4362, 'exemple utile : les deux cumuls diffèrent');
+  assert.equal(un(r).dotation, 10003 - 4362);
+});
+
+test('A28a-18 : la dotation déposée reste rendue telle quelle à côté de celle en jours, avec leur écart (lot 51i)', () => {
+  const r = d(I(N({})));
+  assert.deepEqual([un(r).dotation, un(r).cabinet, un(r).ecart], [882, 873, 9]);
+  assert.equal(r.cabinet, 873, 'total déposé');
 });

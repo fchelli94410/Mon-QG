@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "buildCommand": "node scripts/reglages-prives.mjs",
   "outputDirectory": "public",
   "headers": [
     {
@@ -61,6 +62,14 @@
     {
       "source": "/papiers-a-valider",
       "destination": "/papiers-a-valider.html"
+    },
+    {
+      "source": "/sans-justificatif",
+      "destination": "/sans-justificatif.html"
+    },
+    {
+      "source": "/ecarts-constates",
+      "destination": "/ecarts-constates.html"
     },
     {
       "source": "/api/lmnp",

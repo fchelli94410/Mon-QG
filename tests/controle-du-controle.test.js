@@ -2,6 +2,7 @@
 // un tirage mensuel est tracé. Données FAUSSES uniquement (aucun identifiant réel). Aucun réseau.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { configLue } from './aide-reglages-prives.js'; // identifiants posés depuis le jeu privé (lot 72g)
 import { readFileSync } from 'node:fs';
 import { controlerFormat, refuserHorsFormat, identifiantHorsFormat, montantEnNombre } from '../api/_formats.js';
 import {
@@ -73,7 +74,7 @@ test('V8 formats branchés aux vrais points de saisie ; identifiants en NFC', as
   for (const ok of ['faux@exemple.invalid', 'prénom@orange.fr', '@pseudo', '90825948 (faux@exemple.invalid)', 'fbx13493905', '']) assert.ok('valeurs' in controlerSaisie({ ...base, identifiant: ok }), `« ${ok} » doit passer`);
   assert.equal(/** @type {any} */ (controlerSaisie({ ...base, identifiant: 'prénom@orange.fr' })).valeurs.identifiant, 'prénom@orange.fr', 'gardé en NFC');
   assert.equal(identifiantHorsFormat('@pseudo'), null); assert.equal(identifiantHorsFormat('prénom@orange.fr'), null);
-  for (const x of JSON.parse(lire('config/sites-depart.json')).sites) assert.ok('valeurs' in controlerSaisie(x.fiche), `${x.fiche.site} refusé`);
+  for (const x of configLue('sites-depart.json').sites) assert.ok('valeurs' in controlerSaisie(x.fiche), `${x.fiche.site} refusé`);
   assert.match(lire('docs/MATRICE-EXIGENCES.md').split('\n').find((l) => l.startsWith('| V8 |')) || '', /reste :.*contrôle impossible.*SIRET.*IBAN/);
 });
 
@@ -261,11 +262,11 @@ test('V8 robots de nuit : restauration en pipefail, bout en bout et V8 jamais sa
 // ---------- 4e relecture ----------
 test('V8 4e relecture point 1 : règle de comparaison unique (NFC, accents retirés, minuscules)', () => {
   let m = { liste: /** @type {any[]} */ ([]), releves: {} };
-  const r = /** @type {any} */ (ajouterSite(m.liste, { site: 'Site Accent', connexion: 'https://accent.invalid/connexion', identifiant: 'frédéric@orange.fr', mode: 'code SMS', module: 'fci' }, '2026-11-01T09:00:00.000Z'));
+  const r = /** @type {any} */ (ajouterSite(m.liste, { site: 'Site Accent', connexion: 'https://accent.invalid/connexion', identifiant: 'théodule@orange.fr', mode: 'code SMS', module: 'fci' }, '2026-11-01T09:00:00.000Z'));
   m.liste = r.liste;
-  m = passage(m, r.site.id, { identifiant: 'frederic@orange.fr', mode: 'Code SMS' }, J1);
+  m = passage(m, r.site.id, { identifiant: 'theodule@orange.fr', mode: 'Code SMS' }, J1);
   assert.equal(statutSite(m.liste[0], '2026-12-06'), 'vérifié', 'noterPassage : même valeur');
-  m = passage(m, r.site.id, { identifiant: 'FREDERIC@orange.fr', mode: 'code sms' }, J2);
+  m = passage(m, r.site.id, { identifiant: 'THEODULE@orange.fr', mode: 'code sms' }, J2);
   const info = informationsVerifiees(m.liste, '2026-12-06').find((i) => i.champ === 'identifiant');
   assert.equal(secondMoyen(info, { releves: m.releves }).resultat, 'confirmé');
   const t = tirageMensuel({ sites: m.liste, auj: '2026-12-06', quand: 'q', graine: 1, restauration: RESTAURE, releves: m.releves, n: 2 });

@@ -1,6 +1,6 @@
 // Plan B hors ligne (06/12/2026, exigence FC4) : écrit le mode d'emploi manuel d'une déclaration sans Vercel ni Supabase,
 // depuis une copie du dépôt Mon QG. Usage :
-//   node scripts/plan-b.mjs perso 2025                 → feuille perso recalculée depuis config/perso.json (rien en ligne)
+//   node scripts/plan-b.mjs perso 2025                 → feuille perso recalculée depuis config/perso.json et son jeu privé (étape 72) : lancer avant, avec les clés de la base, node scripts/reglages-prives.mjs ; base perdue : donner la feuille gardée, comme pour lmnp
 //   node scripts/plan-b.mjs lmnp 2026 feuille.json     → feuille gardée (téléchargée de l'écran ou de la mémoire « feuille:… »)
 //   node scripts/plan-b.mjs fci 2026                   → sans feuille : le mode d'emploi seul, à remplir depuis les pièces
 import { readFileSync } from 'node:fs';

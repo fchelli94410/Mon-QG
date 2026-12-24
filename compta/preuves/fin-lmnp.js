@@ -55,6 +55,7 @@ import { impotsTaxes, VERSION_IMPOTS } from './impots-taxes.js';
 import { sejoursARecevoirSur, lireFaitsSejours, VERSION_SEJOURS_A_RECEVOIR } from './sejours-a-recevoir.js';
 import { chargesAvanceSur, textesALire, VERSION_CHARGES_AVANCE } from './charges-avance.js';
 import { dettesClotureSur, VERSION_DETTES_CLOTURE } from './dettes-cloture.js';
+import { sortiesSur, VERSION_SORTIES } from './sorties-remplacement.js'; // lot A58c
 import { dotationsSur, VERSION_DOTATIONS } from './dotations-jours.js';
 import { VERSION_LIMITE_39C } from './limite-39c.js'; // lot A59 : rangé à côté (liasse › limite_39c), même fraîcheur
 import { VERSION_COMPLETUDE, banqueDuJeu } from './completude.js';
@@ -62,6 +63,8 @@ import { VERSION_FEC_COMPLET } from './fec-complet.js';
 import { entreesDesPreuves } from './acquisitions-preuves.js';
 import { lignesGerant } from '../../api/_compta_faits_gerants.js';
 import { BIENS_LMNP, QUOTE_PART_A_PROUVER } from './config-lmnp.js';
+import { FIN_LMNP_BRUT, LMNP_BRUT as LMNP } from '../../api/_brut.js';
+import { siLu } from '../../api/_prive.js';
 import { lireLignesCodes, lireRenvois, RANGEES_2033C, CODES_RENVOIS } from './liasse-pages.js';
 
 const req = createRequire(import.meta.url);
@@ -83,9 +86,9 @@ export function texteErreur(x, defaut) {
 }
 const JEU_RELEVES = 'releves'; // = api/_compta_faits_releves.js › nomJeu('LMNP') (test tests/compta-lotA5a1e.test.js)
 const JEU_STATUT = 'statutbic'; // jeu du statut du loueur (compta/faits/statut-bic.js)
-const INTER = req('../../config/intermediaires.json'), LMNP = req('../../config/lmnp.json');
+const INTER = req('../../config/intermediaires.json');
 const REGLES_LIASSE = req('../../config/liasse_is.json'); // règles des cases (fec-complet.js)
-const EMPREINTE_CFG = empreinteCanonique([CFG, REGLES_LIASSE, INTER, LMNP, req('../../config/comptes-suivis.json')]);
+const EMPREINTE_CFG = siLu(() => empreinteCanonique([FIN_LMNP_BRUT, REGLES_LIASSE, INTER, LMNP, req('../../config/comptes-suivis.json')]));
 // lot A-5a-3 : mêmes sources de gérants que les liens (api/_compta_base.js › gerantsDe) ; biens et quote-part à prouver de la config
 const SOURCES_G = /** @type {any[]} */ ((INTER.sources || []).filter((/** @type {any} */ s) => s.faits && s.faits.bien));
 const GERANTS = /** @type {string[]} */ (SOURCES_G.map((/** @type {any} */ s) => s.id));
@@ -95,7 +98,7 @@ const CR = CFG.acquisitions.completude.comptes_rendus, TYPES_EXCLUS = /** @type 
 
 /** signature des sources de fin_lmnp (aucun montant) @param {{ fecPrecJeu: string | null, nuitsJeu: string | null, statutJeu: string | null, relevesJeu: string | null, precA: string | null, gerants: Record<string, string | null> }} e */
 function sources({ fecPrecJeu, nuitsJeu, statutJeu, relevesJeu, precA, gerants }) {
-  return { versions: [VERSION_OUVERTURE, VERSION_CESSIONS, VERSION_PART_PRIVEE, VERSION_ACQUISITIONS, VERSION_COMPLETUDE, VERSION_FEC_COMPLET, VERSION_IMPOTS, VERSION_SEJOURS_A_RECEVOIR, VERSION_DOTATIONS, VERSION_CHARGES_AVANCE, VERSION_DETTES_CLOTURE, VERSION_LIMITE_39C], config: EMPREINTE_CFG, fec_prec_jeu: fecPrecJeu, nuits_jeu: nuitsJeu, statut_jeu: statutJeu, releves_jeu: relevesJeu,
+  return { versions: [VERSION_OUVERTURE, VERSION_CESSIONS, VERSION_PART_PRIVEE, VERSION_ACQUISITIONS, VERSION_COMPLETUDE, VERSION_FEC_COMPLET, VERSION_IMPOTS, VERSION_SEJOURS_A_RECEVOIR, VERSION_DOTATIONS, VERSION_CHARGES_AVANCE, VERSION_DETTES_CLOTURE, VERSION_LIMITE_39C, VERSION_SORTIES], config: EMPREINTE_CFG, fec_prec_jeu: fecPrecJeu, nuits_jeu: nuitsJeu, statut_jeu: statutJeu, releves_jeu: relevesJeu,
     page_2033a: typeof precA === 'string' ? sha(precA) : null, gerants };
 }
 /** lot A-5a-3 : lignes des comptes rendus des gérants (jeux actifs) ; jeu sans tableau de lignes ou panne = illisible (null), jamais [] en silence ;
@@ -232,7 +235,9 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
     // lot A28a (action 28) : dotations en jours réels, statut de chaque achat repris des acquisitions contrôlées ; panne à part
     const dotations = dotationsDe({ an, immos: LMNP.immobilisations, acquisitions });
     if (dotations.erreur) erreurs.push(dotations.erreur);
-    return { ouverture, cessions, part_privee, impots, sejours_a_recevoir, charges_avance, dettes_cloture, acquisitions, dotations, completude, erreurs, sources: src, sources_sha };
+    const sorties = sortiesSur({ an, acquisitions, pieces, textes }); // lot A58c (action 58) : équipements remplacés, prouvés par leur facture
+    if (sorties.erreur && textes && immobilisations) erreurs.push(sorties.erreur); // entrée absente : déjà dite
+    return { ouverture, cessions, sorties, part_privee, impots, sejours_a_recevoir, charges_avance, dettes_cloture, acquisitions, dotations, completude, erreurs, sources: src, sources_sha };
   } catch (x) {
     // rien de prouvé affiché ; l'empreinte des sources est rangée pour que la fraîcheur suive leurs changements
     return { erreur: texteErreur(x, 'calcul en panne sans message').slice(0, 160), erreurs, sources: src, sources_sha };

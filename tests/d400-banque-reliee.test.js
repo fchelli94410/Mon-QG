@@ -27,15 +27,15 @@ function calcul(charges, lignes, prets = []) {
 test('BLOQUANT (cas réel du 17/12) : virements à la conciergerie reliés à leur facture mais absents du registre = bien et mois incomplets, listés', () => {
   const r = calcul([C('2031-03-05', 5000, 'Magasin', 'achat')], [
     D('2031-03-06', 50, 'CB MAGASIN'),
-    D('2031-01-19', 647.8, 'VIR EMIS POUR: Conciergerie FACTURE DECEMBRE'),
-    D('2031-02-17', 797.42, 'VIR EMIS POUR: Conciergerie FACTURE JANVIER')]);
+    D('2031-01-19', 682.30, 'VIR EMIS POUR: Conciergerie FACTURE DECEMBRE'),
+    D('2031-02-17', 842.15, 'VIR EMIS POUR: Conciergerie FACTURE JANVIER')]);
   const b = r.biens.find((x) => x.nom === 'Beauval');
   assert.equal(b.complet, false, 'le total du bien n’est plus présenté comme sûr');
   assert.equal(r.total.complet, false);
-  assert.deepEqual(r.banqueNonReliee.lignes.map((x) => [x.date, x.montant, x.bien]), [['2031-01-19', 64780, 'Beauval'], ['2031-02-17', 79742, 'Beauval']]);
+  assert.deepEqual(r.banqueNonReliee.lignes.map((x) => [x.date, x.montant, x.bien]), [['2031-01-19', 68230, 'Beauval'], ['2031-02-17', 84215, 'Beauval']]);
   const al = r.alertes.find((a) => /Beauval : 2 mouvements de banque hors de la trésorerie/.test(a.texte));
   assert.ok(al, 'alerte dite');
-  assert.match(al.detail, /1445,22 €/);
+  assert.match(al.detail, /1524,45 €/); // inventé
   assert.match(al.detail, /19\/01\/2031 CPT/);
   assert.equal(r.mois[0].complet, false, 'janvier incomplet');
   assert.equal(r.mois[1].complet, false, 'février incomplet');
@@ -49,7 +49,7 @@ test('débit relié à une charge du registre (même montant au centime) = rien 
 });
 
 test('deux débits identiques le même jour : un seul relié, l’autre listé (multiensemble, jamais une clé pour deux)', () => {
-  const r = calcul([C('2031-03-05', 3094, 'Magasin', 'achat')], [D('2031-03-18', 30.94, 'CB MAGASIN'), D('2031-03-18', 30.94, 'CB MAGASIN')]);
+  const r = calcul([C('2031-03-05', 2972, 'Magasin', 'achat')], [D('2031-03-18', 29.72, 'CB MAGASIN'), D('2031-03-18', 29.72, 'CB MAGASIN')]);
   assert.equal(r.banqueNonReliee.lignes.length, 1);
 });
 
@@ -129,7 +129,7 @@ test('relecture MOYEN 2 : charge d’un mois pas encore compté (après le derni
 });
 
 test('relecture MOYEN 3 : un même débit pris par deux lignes n’est compté qu’une fois (son jumeau reste listé)', () => {
-  const r = calcul([C('2031-03-05', 3094, 'Magasin', 'achat'), C('2031-03-05', 3094, 'Magasin', 'achat')], [D('2031-03-18', 30.94, 'CB MAGASIN'), D('2031-03-18', 30.94, 'CB MAGASIN'), D('2031-03-19', 99, 'VIR GESTION')]);
+  const r = calcul([C('2031-03-05', 2972, 'Magasin', 'achat'), C('2031-03-05', 2972, 'Magasin', 'achat')], [D('2031-03-18', 29.72, 'CB MAGASIN'), D('2031-03-18', 29.72, 'CB MAGASIN'), D('2031-03-19', 99, 'VIR GESTION')]);
   const n = r.banqueReliee.reduce((a, [, k]) => a + k, 0);
   assert.ok(n <= 2, 'au plus un compte par débit lu');
   assert.ok(r.banqueNonReliee.lignes.some((x) => x.montant === 9900));
@@ -139,7 +139,7 @@ test('relecture MOYEN 4 : année close = contrôle banque → trésorerie jamais
   const { photo } = await import('../api/_compta_etat.js');
   const ce = { cleCopie: (...a) => a.join('|'), copieLue: async () => null, copieGardee: async () => {} };
   const chiffres = async () => ({ an: 2031, maj: 'm', registre: 'r', biens: [{ nom: 'Beauval', recettes: 0, charges: 0, amort: 0, apresAmort: 0, lignesRecettes: [], lignesCharges: [] }], total: { recettes: 0, charges: 0, avantAmort: 0, amort: 0 }, erreurs: [], acquisitions: [] });
-  const pointage = async () => ({ lignes: [D('2031-01-19', 647.8, 'VIR EMIS POUR: Conciergerie')], entrees: [], releves: LUS });
+  const pointage = async () => ({ lignes: [D('2031-01-19', 682.30, 'VIR EMIS POUR: Conciergerie')], entrees: [], releves: LUS });
   const deps = { ce, chiffres, pointage, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j', chiffresN1: async () => null, regles: async () => [], releves: async () => null, fiches: async () => null, auj: '2031-12-02', configLmnp: { premiereAnnee: 2031, biens: [{ type: 'bien', nomCourt: 'Beauval', prets: [] }] }, calendrier: { echeances: () => ({ echeances: [] }) } };
   const close = await photo('lmnp', new URLSearchParams('an=2031'), null, { ...deps, closes: { 2031: 'x' } });
   assert.equal(close.cashflow.banqueNonReliee, undefined, 'année close : rien appliqué');

@@ -3,6 +3,8 @@
 // source ; aucune valeur déduite. Une règle sans sa valeur lue n'écrit rien et rend « à prouver » avec la raison.
 // Sortie : écritures au format de construireJournal (compta/faits/journal.js, entrée « od ») + statuts. Fonctions pures.
 
+import { faitEnregistre } from './fait-enregistre.js';
+
 const jour = (/** @type {string} */ d) => Date.parse(`${d}T12:00:00Z`) / 864e5;
 const dateOk = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(jour(d));
 
@@ -153,18 +155,29 @@ export function quotePartSci(x, champ) {
  * compta/faits/comptes-sci.js). Résultat de N-1 de la SCI × parts de l'entité / parts totales, passé dans l'exercice N où il est
  * attribué ; écriture seulement si les comptes de N sont lus (exercice clos le 31/12/N), régime IR (2072), parts sans mouvement
  * dans N, et affectation du résultat N-1 lue dans les capitaux propres de N (aucun report ni réserve) ; sinon aucune écriture et
- * « à prouver » avec la raison. Date : 31/12/N (la date de la décision d'affectation n'est pas lue, les statuts non plus).
- * Montant prouvé par les comptes lus, mais l'écriture reste « à prouver » : l'exercice de rattachement (N si l'attribution est
- * décidée par l'assemblée pendant N, N-1 si une clause des statuts l'attribue à la clôture de la SCI) dépend des statuts et de
- * la décision d'affectation, non lus (relecture 1 du lot, MOYEN).
- * Bénéfice : compte courant au débit / produit ; perte : charge / compte courant au crédit.
- * @param {{ an: number, comptes: { produit: string, charge: string }, sci: { id: string, compte_courant: string }[],
- *   jeu: { sci: any[], a_prouver: string[] } | null }} e
+ * « à prouver » avec la raison. Lot chelsy-qp-ag2 (règle chelsy-qp-sci-sans-pv) : plus d'écriture au 31/12/N ; écriture seulement par
+ * le PV d'attribution lu et prouvé (ci-dessous), sinon statut « a-prouver » sur les comptes du sens (bénéfice : compte courant et
+ * produit ; perte : compte courant et charge) avec la raison et les pièces à fournir.
+ * Lot chelsy-qp-ag (23/12/2026, docs/lancements/LOT-chelsy-qp-ag.json) : option rattachement
+ * « decision-ag » : la quote-part N-1 est un produit de l'exercice où l'AG de la SCI l'attribue aux associés, à la date de l'AG, pour
+ * le montant du PV (Cass. com. 13/09/2017 n° 16-13.674 ; PCG art. 621-3 et 621-4 par analogie). Preuve seulement si TOUT est lu :
+ * PV listé en config (une seule empreinte), signature vue à l'image, statuts lus sans clause d'attribution à la clôture, fait
+ * « pv-sci » revalidé (deux lectures, texte du PDF vérifié), SIREN, exercice N-1, AG dans N, comptes approuvés, attribution adoptée,
+ * résultat, parts et quote-part égaux au centime aux comptes lus, bénéfice (une perte n'est jamais prouvée ici), et aucune
+ * quote-part du même montant (± 1 €) au FEC N-1. Alors : OD datée du jour de l'AG, ligne de produit « prouve », ligne du compte
+ * courant « a-prouver » (nature du compte : raison de comptes_a_prouver). Sinon : aucune écriture (lot chelsy-qp-ag2).
+ * LIMITES ÉCRITES : l'empreinte actuelle du PV n'est pas relue (fichier remplacé = changer la config) ; un PV rectificatif non listé
+ * n'est pas vu ; une quote-part passée en N-1 pour un autre montant (estimation) n'est pas vue par l'anti-doublon.
+ * @param {{ an: number, comptes: { produit: string, charge: string }, sci: { id: string, compte_courant: string, siren?: string, statuts?: any, pv?: any }[],
+ *   jeu: { sci: any[], a_prouver: string[] } | null, rattachement?: string | null, pvSci?: { cle: string, valeur: any }[], entite?: string,
+ *   fecN1?: { compte_fec: string, champs: { debit: number, credit: number } }[] | null, alternatives?: Record<string, string[]>,
+ *   raisonCompte?: Record<string, string>, maintenant?: Date }} e
  */
-export function quotesPartsLues({ an, comptes, sci, jeu }) {
+export function quotesPartsLues({ an, comptes, sci, jeu, rattachement = null, pvSci = [], entite = '', fecN1 = null, alternatives = {}, raisonCompte = {}, maintenant = new Date() }) {
   const od = [], statuts = [];
   for (const s of sci) {
-    const pas = (/** @type {string} */ raison) => statuts.push({ sci: s.id, statut: 'a-prouver', raison });
+    const tous = [s.compte_courant, comptes.produit, comptes.charge];
+    const pas = (/** @type {string} */ raison) => statuts.push({ sci: s.id, statut: 'a-prouver', raison, comptes: tous });
     const g = ligneSci(jeu, s.id, an);
     if (!g.x) { pas(/** @type {string} */ (g.raison)); continue; }
     const x = g.x, q = quotePartSci(x, 'resultat_n1');
@@ -172,9 +185,77 @@ export function quotesPartsLues({ an, comptes, sci, jeu }) {
     if (x.affectation_lue !== true) { pas(`affectation du résultat N-1 non lue : ${x.raison_affectation || 'raison absente'}`); continue; }
     const qp = q.centimes;
     const raison = 'montant lu dans les comptes de la SCI ; exercice de rattachement (N ou N-1) à prouver : statuts et décision d\'affectation non lus';
-    if (qp) od.push({ journal: 'OD', date: `${an}-12-31`, piece: `QP-${s.id}`, lib: 'Quote-part du résultat N-1 de SCI (comptes lus)', source: `qp-${s.id}`, statut: 'a-prouver', raison,
-      lignes: qp > 0 ? [{ compte: s.compte_courant, debit: qp, credit: 0, preuve: x.fait || null }, { compte: comptes.produit, debit: 0, credit: qp }] : [{ compte: comptes.charge, debit: -qp, credit: 0 }, { compte: s.compte_courant, debit: 0, credit: -qp, preuve: x.fait || null }] });
-    statuts.push({ sci: s.id, statut: 'a-prouver', raison });
+    if (!qp) { statuts.push({ sci: s.id, statut: 'a-prouver', raison, comptes: tous }); continue; }
+    const sens = qp > 0 ? [s.compte_courant, comptes.produit] : [s.compte_courant, comptes.charge];
+    // lot chelsy-qp-ag2 (règle chelsy-qp-sci-sans-pv, GRAVE de l'expert du lot chelsy-qp-ag) : écriture SEULEMENT si le PV d'attribution
+    // est lu et prouvé ; sinon aucune écriture (perte comprise : jamais tenue pour nulle), « a-prouver » avec la vraie raison et ce qui manque
+    let echec = 'exercice de rattachement à prouver : décision d\'attribution non lue (option de rattachement par PV absente en config)';
+    if (rattachement === 'decision-ag') {
+      const p = preuvePvSci({ an, s, x, qp, pvSci, entite, fecN1, alternatives, comptes, maintenant });
+      if (p.ok) {
+        const rc = raisonCompte[s.compte_courant] || 'nature du compte courant à prouver';
+        od.push({ journal: 'OD', date: p.date, piece: `QP-${s.id}`, lib: 'Quote-part du résultat N-1 de SCI (PV de l\'AG lu)', source: `qp-${s.id}`, statut: 'a-prouver', raison: `${rc} ; ${p.raison}`,
+          // l'écriture reste « à prouver » tant que sa contrepartie l'est (aucun flux de banque) ; seule la ligne de produit est prouvée
+          lignes: [{ compte: s.compte_courant, debit: qp, credit: 0, preuve: x.fait || null, statut: 'a-prouver', raison: `${rc} ; ${p.raison}` }, { compte: comptes.produit, debit: 0, credit: qp, statut: 'prouve', raison: p.raison }] });
+        statuts.push({ sci: s.id, statut: 'prouve', raison: p.raison, comptes: [comptes.produit] });
+        continue;
+      }
+      echec = p.raison;
+    }
+    statuts.push({ sci: s.id, statut: 'a-prouver', raison: `aucune écriture (sans PV d'attribution lu et prouvé) : ${echec} ; ${aFournirSci(s, an, echec)}`, comptes: sens });
   }
   return { od, statuts };
+}
+
+/** Lot chelsy-qp-ag2 : pièces qui manquent vraiment pour prouver une quote-part (PV listé en config et rangé lu à deux, statuts lus,
+ * preuve d'une perte). @param {any} s @param {number} an @param {string} echec raison du contrôle en échec */
+function aFournirSci(s, an, echec) {
+  const m = [];
+  if (!(s.pv && Array.isArray(s.pv[String(an - 1)]) && s.pv[String(an - 1)].length)) m.push(`PV d'attribution de l'AG ${an} sur les comptes ${an - 1}`);
+  else if (/fait enregistré absent|fichier changé/.test(echec)) m.push('lecture à deux du PV listé (fait pv-sci rangé)');
+  if (!(s.statuts && s.statuts.lus === true)) m.push('statuts de la SCI');
+  if (/^PV de l'AG de la SCI : perte/.test(echec)) m.push('décision mettant la perte à la charge des associés (aucune règle ne la prouve encore)');
+  return m.length ? `à fournir : ${m.join(', ')}` : 'pièces fournies : lever le contrôle nommé ci-dessus';
+}
+
+const ISO_J = /^\d{4}-\d\d-\d\d$/;
+const PREFIXES_QP = ['761', '755', '655', '661'];
+/**
+ * Lot chelsy-qp-ag : preuve du rattachement d'une quote-part N-1 par le PV de l'AG de la SCI (voir quotesPartsLues).
+ * @param {{ an: number, s: any, x: any, qp: number, pvSci: { cle: string, valeur: any }[], entite: string, fecN1: any[] | null,
+ *   alternatives: Record<string, string[]>, comptes: { produit: string, charge: string }, maintenant: Date }} e
+ * @returns {{ ok: true, date: string, raison: string } | { ok: false, raison: string }}
+ */
+export function preuvePvSci({ an, s, x, qp, pvSci, entite, fecN1, alternatives, comptes, maintenant }) {
+  const non = (/** @type {string} */ r) => ({ ok: /** @type {false} */ (false), raison: `PV de l'AG de la SCI : ${r}` });
+  const liste = s.pv && Array.isArray(s.pv[String(an - 1)]) ? s.pv[String(an - 1)] : [];
+  if (!liste.length) return non(`aucun PV sur les comptes ${an - 1} listé en config`);
+  if (liste.length > 1) return non('plusieurs PV listés pour le même exercice : lequel fait foi n\'est pas sourcé');
+  const c = liste[0] || {};
+  const st = s.statuts;
+  if (!st || st.lus !== true || st.clause_cloture !== false || typeof st.source !== 'string' || !st.source.trim() || !/^\d{4}(-\d\d-\d\d)?$/.test(String(st.date || '')) || String(st.date) > `${an - 1}-12-31`) return non('statuts de la SCI non lus, datés après la clôture, ou clause d\'attribution à la clôture non exclue');
+  const f = faitEnregistre(pvSci, entite, an - 1, 'pv-sci', c.sha256, maintenant);
+  if (f.raison) return non(f.raison);
+  if (f.texte_verifie !== true) return non('texte du PDF non vérifié (scan ou OCR) : fait à recouper');
+  const v = f.valeurs;
+  if (!ISO_J.test(String(v.date_decision)) || !String(v.date_decision).startsWith(`${an}-`)) return non(`AG hors de l'exercice ${an}`);
+  if (!Number.isInteger(c.page) || c.page < 1 || typeof c.source !== 'string' || !c.source.trim() || !ISO_J.test(String(c.date_vue)) || String(c.date_vue) < String(v.date_decision) || Date.parse(`${c.date_vue}T00:00:00Z`) > maintenant.getTime()) return non('signature non vue à l\'image (page, source, date vue après l\'AG et non future)');
+  if (!s.siren || String(v.siren).replace(/\s/g, '') !== String(s.siren)) return non('SIREN du PV différent de celui de la SCI');
+  if (v.exercice_au !== `${an - 1}-12-31`) return non(`exercice approuvé ≠ ${an - 1}`);
+  if (v.decision !== 'approuve' || v.attribution !== 'associes') return non('comptes non approuvés ou attribution aux associés non adoptée');
+  if (v.resultat_net !== x.resultat_n1) return non('résultat du PV ≠ résultat N-1 des comptes lus de la SCI');
+  if (v.parts !== x.parts) return non('parts imprimées sur la ligne de l\'entité ≠ parts lues dans les comptes de la SCI');
+  if (v.quote_part !== qp) return non('quote-part du PV ≠ quote-part calculée sur les comptes lus (au centime)');
+  if (qp <= 0) return non('perte : mise à la charge définitive des associés non lue (jamais prouvée ici)');
+  if (!Array.isArray(fecN1) || !fecN1.length) return non('FEC N-1 absent : doublon non exclu');
+  const surveilles = [s.compte_courant, ...((alternatives || {})[s.compte_courant] || [])].map(String);
+  const prefixes = [...PREFIXES_QP, String(comptes.produit).slice(0, 3), String(comptes.charge).slice(0, 3)];
+  const doublon = fecN1.some((l) => {
+    const n = String(l.compte_fec || ''), m = Math.abs((l.champs && l.champs.debit || 0) - (l.champs && l.champs.credit || 0));
+    return (surveilles.includes(n) || prefixes.some((p) => n.startsWith(p))) && Math.abs(m - qp) <= 100;
+  });
+  if (doublon) return non('montant égal (± 1 €) déjà passé au FEC N-1 : doublon possible');
+  const reserve = typeof c.reserve === 'string' && c.reserve.trim() ? ` ; réserve : ${c.reserve.trim()}` : '';
+  const limite = f.limite ? ` ; limite de la lecture : ${f.limite}` : '';
+  return { ok: true, date: v.date_decision, raison: `PV de l'AG du ${v.date_decision} lu (fait enregistré, deux lectures, texte du PDF vérifié), signature vue (${c.source.trim()}), statuts lus (${st.source.trim()}) : exercice et montant prouvés (rattachement à la décision d'AG)${reserve}${limite}` };
 }

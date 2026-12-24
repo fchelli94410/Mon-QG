@@ -63,7 +63,7 @@ test('A : une question posée par n’importe quel générateur porte la marque 
 
 // ---------- B : vérifications ----------
 test('B : un morceau « RÉGLÉ » de fiche ne règle que son propre point (Pinel reste ouvert)', () => {
-  const fiche = 'Où on en est : ÉTAT AU 03/12. RÉGLÉ (Fideliance 30/11) : PER 3 005 € non déduit des 27 655 € car déjà déduit au bilan FCI ; compte étranger 2025 = Binance seulement ; pertes LMNP reportables confirmées. OUVERT : correction Pinel 7JW 4 340 € de la déclaration 2025 : pas de confirmation écrite (relance 08/12).\n03/12 RÉGLÉ : PER non déduit, Binance seul, pertes LMNP confirmées (mail Fideliance 30/11). Ne plus les redemander.';
+  const fiche = 'Où on en est : ÉTAT AU 03/12. RÉGLÉ (Fideliance 30/11) : PER 3 005 € non déduit des 28 765 € car déjà déduit au bilan FCI ; compte étranger 2025 = Binance seulement ; pertes LMNP reportables confirmées. OUVERT : correction Pinel 7JW 4 002 € de la déclaration 2025 : pas de confirmation écrite (relance 08/12).\n03/12 RÉGLÉ : PER non déduit, Binance seul, pertes LMNP confirmées (mail Fideliance 30/11). Ne plus les redemander.';
   const { regles, ouverts } = morceauxFiche(fiche);
   assert.equal(regles.length, 2);
   assert.equal(ouverts.length, 1);
@@ -77,9 +77,9 @@ test('B : un morceau « RÉGLÉ » de fiche ne règle que son propre point (Pine
 // ---------- Cas réels du 04/12 rejoués ----------
 const FICHES = [
   { id: 'fiche-binance', titre: '· Binance : nouveaux frais sur le compte', clos: true, texte: 'Où on en est : 19/11 : Franck choisit de transférer ses cryptos vers Trade Republic.' },
-  { id: 'fiche-perso', titre: 'Mes comptes perso (outil compta et impôts)', clos: false, texte: 'Où on en est : ÉTAT AU 03/12. RÉGLÉ (Fideliance 30/11) : PER 3 005 € non déduit des 27 655 € car déjà déduit au bilan FCI ; compte étranger 2025 = Binance seulement ; pertes LMNP reportables confirmées. OUVERT : correction Pinel 7JW 4 340 € de la déclaration 2025 : pas de confirmation écrite (relance 08/12).\nQuestion : Fideliance a confirmé la correction Pinel 2025 ?' },
+  { id: 'fiche-perso', titre: 'Mes comptes perso (outil compta et impôts)', clos: false, texte: 'Où on en est : ÉTAT AU 03/12. RÉGLÉ (Fideliance 30/11) : PER 3 005 € non déduit des 28 765 € car déjà déduit au bilan FCI ; compte étranger 2025 = Binance seulement ; pertes LMNP reportables confirmées. OUVERT : correction Pinel 7JW 4 002 € de la déclaration 2025 : pas de confirmation écrite (relance 08/12).\nQuestion : Fideliance a confirmé la correction Pinel 2025 ?' },
   { id: 'fiche-lmnp', titre: 'Outils Gestion LMNP', clos: false, texte: 'Où on en est : outil en ligne.' },
-  { id: 'fiche-cleerz', titre: 'Cleerz Courbevoie : dégâts + contrat 2027', clos: false, texte: 'Où on en est : le 09/11, Franck a posé des questions à Fabien.' }
+  { id: 'fiche-cleerz', titre: 'Cleerz Courbevoie : dégâts + contrat 2027', clos: false, texte: 'Où on en est : le 09/11, Franck a posé des questions à Firmin.' }
 ];
 const coachRow = (id, titre, statut = 'À valider', question = '', quand = '2026-11-27T04:11:00Z') => ({ id, titre, statut, question, resume: '', quand });
 const COACH = [
@@ -87,14 +87,14 @@ const COACH = [
   coachRow('n-lmnp-2', 'Ton mail « Re: Dernières Questions 2025 – FCI et ma déclaration » concerne-t-il « Outils Gestion LMNP » ?'),
   coachRow('n-lmnp-3', 'Ton mail « Re: LMNP 2025 – Courbevoie : recette Cleerz de janvier manq… » concerne-t-il « Outils Gestion LMNP » ?'),
   coachRow('n-lmnp-4', 'Ton mail « Re: espace impotgouv pro » concerne-t-il « Outils Gestion LMNP » ?'),
-  coachRow('n-cleerz', 'Cleerz Courbevoie : dégâts + contrat 2027 : Fabien a-t-il répondu à ton mail du 09/11 ?', 'À valider', 'dossier:fiche-cleerz'),
+  coachRow('n-cleerz', 'Cleerz Courbevoie : dégâts + contrat 2027 : Firmin a-t-il répondu à ton mail du 09/11 ?', 'À valider', 'dossier:fiche-cleerz'),
   coachRow('n-pinel', 'Mes comptes perso (outil compta et impôts) : Fideliance a corrigé la déclaration 2025 (Pinel) ?', 'À valider', 'dossier:fiche-perso'),
   coachRow('n-binance', '· Binance : nouveaux frais sur le compte : Compte Binance vidé avant le 29/11 ?', 'À valider', 'dossier:fiche-binance'),
   coachRow('n-binance-ancien', '· Binance : nouveaux frais sur le compte : Compte Binance vidé avant le 29/11 ?', 'Traité', 'dossier:fiche-binance', '2026-11-26T07:42:00Z')
 ];
 // les mails des liens : tous déjà répondus (le fil a avancé) ou envoyés par Franck
 const MAILS = {
-  'RE: LMNP 2025 – charges à ajouter au grand livre (justificatifs joint': { id: 'm-charges', fil: 'fil-charges', envoye: false, quand: '2026-11-28T09:00:00Z', de: 'Vanessa SOUBRIER' }
+  'RE: LMNP 2025 – charges à ajouter au grand livre (justificatifs joint': { id: 'm-charges', fil: 'fil-charges', envoye: false, quand: '2026-11-28T09:00:00Z', de: 'Viviane SOMBRAIL' }
 };
 
 function monde({ filsAvances = new Set(['fil-charges', 'fil-v1', 'fil-v2', 'fil-s1', 'fil-s2', 'fil-binance']) } = {}) {
@@ -117,19 +117,19 @@ function monde({ filsAvances = new Set(['fil-charges', 'fil-v1', 'fil-v2', 'fil-
 // état de l'accueil le 04/12 au matin : 5 questions Mon QG ouvertes (réécrites telles qu'elles étaient dans la base)
 function base0412() {
   const relances = [
-    { id: 'r-vanessa', genre: 'attente', objet: 'Fideliance : FEC 2025, accusé de dépôt liasse LMNP corrigée, contrat Pennylane FCI, réponses impôts perso', contact: 'Vanessa Soubrier (Fideliance)', statut: 'ouverte', cle: 'a:v', prochaine: '2026-12-08' },
-    { id: 'r-marie', genre: 'attente', objet: 'Fideliance : abandons FCI (1 800 €) et validation des baux des bureaux', contact: 'Marie Soubise (Fideliance)', statut: 'ouverte', cle: 'a:m', prochaine: '2026-12-08' }
+    { id: 'r-viviane', genre: 'attente', objet: 'Fideliance : FEC 2025, accusé de dépôt liasse LMNP corrigée, contrat Pennylane FCI, réponses impôts perso', contact: 'Viviane Sombrail (Fideliance)', statut: 'ouverte', cle: 'a:v', prochaine: '2026-12-08' },
+    { id: 'r-marie', genre: 'attente', objet: 'Fideliance : abandons FCI (1 800 €) et validation des baux des bureaux', contact: 'Marie Sombise (Fideliance)', statut: 'ouverte', cle: 'a:m', prochaine: '2026-12-08' }
   ];
   const taches = [{ id: 't-binance', titre: 'Vider le compte Binance avant le 29/11', statut: 'ouverte', date: '2026-11-28', dossier_id: 'fiche-binance', cle: 't:b' }];
   const mr = (id, existant, contact, objet, fil) => ({ id, cle: 'meme_relance:' + id, statut: 'ouverte', posee_le: '2026-12-03', cree_le: '2026-12-03T10:00:00Z', choix: ['Oui', 'Non'], texte: `${contact} : « ${objet} », c'est la même attente ?`,
     action: { type: 'meme_relance', existant, donnees: { contact, objet, conversation_id: fil, envoye_a_instant: '2026-12-03T09:00:00Z' } } });
   const questions = [
-    mr('q-v1', 'r-vanessa', 'Vanessa SOUBRIER', 'Confirmation du solde du compte Courbevoie', 'fil-v1'),
-    mr('q-v2', 'r-vanessa', 'Vanessa SOUBRIER', 'Espace impots.gouv pro : création bloquée', 'fil-v2'),
-    mr('q-s1', 'r-marie', 'Madame Soubise', 'Abandons FCI : pièces', 'fil-s1'),
-    mr('q-s2', 'r-marie', 'Marie SOUBISE', 'Baux des bureaux', 'fil-s2'),
-    { id: 'q-envoi', cle: 'envoi-tache:x', statut: 'ouverte', posee_le: '2026-12-01', cree_le: '2026-12-01T10:00:00Z', choix: ['Oui, j’attends sa réponse', 'Oui', 'Non'], texte: 'Vider le compte Binance avant le 29/11 : Ton mail à Marie SOUBISE (« Re: Dernières Questions 2025 – FCI et m… ») la règle-t-il ?',
-      action: { type: 'envoi_regle_tache', tache: 't-binance', relance: { objet: 'Re: Dernières Questions 2025 – FCI et ma déclaration', contact: 'Marie SOUBISE', conversation_id: 'fil-binance', envoye_a_instant: '2026-12-01T09:00:00Z' } } }
+    mr('q-v1', 'r-viviane', 'Viviane SOMBRAIL', 'Confirmation du solde du compte Courbevoie', 'fil-v1'),
+    mr('q-v2', 'r-viviane', 'Viviane SOMBRAIL', 'Espace impots.gouv pro : création bloquée', 'fil-v2'),
+    mr('q-s1', 'r-marie', 'Madame Sombise', 'Abandons FCI : pièces', 'fil-s1'),
+    mr('q-s2', 'r-marie', 'Marie SOMBISE', 'Baux des bureaux', 'fil-s2'),
+    { id: 'q-envoi', cle: 'envoi-tache:x', statut: 'ouverte', posee_le: '2026-12-01', cree_le: '2026-12-01T10:00:00Z', choix: ['Oui, j’attends sa réponse', 'Oui', 'Non'], texte: 'Vider le compte Binance avant le 29/11 : Ton mail à Marie SOMBISE (« Re: Dernières Questions 2025 – FCI et m… ») la règle-t-il ?',
+      action: { type: 'envoi_regle_tache', tache: 't-binance', relance: { objet: 'Re: Dernières Questions 2025 – FCI et ma déclaration', contact: 'Marie SOMBISE', conversation_id: 'fil-binance', envoye_a_instant: '2026-12-01T09:00:00Z' } } }
   ];
   return baseMemoire({ qg_relances: relances, qg_taches: taches, qg_questions: questions });
 }
@@ -145,13 +145,13 @@ test('Cas réels du 04/12 : 14 questions ouvertes → seules restent celles sans
     const restent = b.ouvertes.map((q) => q.texte);
     assert.equal(restent.length, 2, 'restent : ' + restent.join(' | '));
     assert.ok(restent.some((t) => /Pinel/.test(t)), 'Pinel : aucun mail ne confirme la correction → la question reste');
-    assert.ok(restent.some((t) => /Fabien a-t-il répondu/.test(t)), 'Cleerz : aucune trace écrite → la question reste');
-    // Binance (sujet clos, même question déjà traitée), Soubrier / Soubise (fils déjà répondus), liens LMNP (mails répondus ou envoyés)
+    assert.ok(restent.some((t) => /Firmin a-t-il répondu/.test(t)), 'Cleerz : aucune trace écrite → la question reste');
+    // Binance (sujet clos, même question déjà traitée), Sombrail / Sombise (fils déjà répondus), liens LMNP (mails répondus ou envoyés)
     for (const re of [/Binance vidé/, /charges à ajouter/, /espace impotgouv/, /Dernières Questions 2025 – FCI et ma déclaration » concerne/]) {
       assert.ok(b.fermees.some((f) => re.test(f.texte)), 'close seule : ' + re);
     }
     assert.equal(base.tables.qg_questions.filter((q) => /^q-[vs]/.test(q.id) && q.statut === 'ouverte').length, 0, 'plus aucune « Même attente que… »');
-    assert.equal(base.tables.qg_questions.find((q) => q.id === 'q-envoi').statut, 'repondue', '« Ton mail à Marie SOUBISE la règle-t-il ? » : close (sujet Binance clos)');
+    assert.equal(base.tables.qg_questions.find((q) => q.id === 'q-envoi').statut, 'repondue', '« Ton mail à Marie SOMBISE la règle-t-il ? » : close (sujet Binance clos)');
     // une ligne au journal dit pourquoi, pour chacune
     assert.ok(m.journal.length >= b.fermees.length);
     assert.ok(m.journal.every((l) => /Question close seule/.test(l.titre) && l.resume.length > 5));
@@ -160,13 +160,13 @@ test('Cas réels du 04/12 : 14 questions ouvertes → seules restent celles sans
   } finally { brancherGuichet(null); }
 });
 
-test('C : deux questions pour la même attente (mêmes mails de Vanessa) = une seule ; la réponse vaut pour les deux', async () => {
+test('C : deux questions pour la même attente (mêmes mails de Viviane) = une seule ; la réponse vaut pour les deux', async () => {
   monde({ filsAvances: new Set() });
   try {
-    const base = baseMemoire({ qg_relances: [{ id: 'r1', genre: 'attente', objet: 'Fideliance : FEC 2025', contact: 'Vanessa Soubrier', statut: 'ouverte', cle: 'a:1' }] });
+    const base = baseMemoire({ qg_relances: [{ id: 'r1', genre: 'attente', objet: 'Fideliance : FEC 2025', contact: 'Viviane Sombrail', statut: 'ouverte', cle: 'a:1' }] });
     const c = coeur({ base, aujourdhui: () => JOUR });
-    const a = await c.poserQuestion({ cle: 'mr:1', texte: 'Même attente ? (1)', action: { type: 'meme_relance', existant: 'r1', donnees: { contact: 'Vanessa SOUBRIER', objet: 'Solde Courbevoie', conversation_id: 'f1' } } });
-    const b = await c.poserQuestion({ cle: 'mr:2', texte: 'Même attente ? (2)', action: { type: 'meme_relance', existant: 'r1', donnees: { contact: 'Vanessa SOUBRIER', objet: 'Espace pro', conversation_id: 'f2' } } });
+    const a = await c.poserQuestion({ cle: 'mr:1', texte: 'Même attente ? (1)', action: { type: 'meme_relance', existant: 'r1', donnees: { contact: 'Viviane SOMBRAIL', objet: 'Solde Courbevoie', conversation_id: 'f1' } } });
+    const b = await c.poserQuestion({ cle: 'mr:2', texte: 'Même attente ? (2)', action: { type: 'meme_relance', existant: 'r1', donnees: { contact: 'Viviane SOMBRAIL', objet: 'Espace pro', conversation_id: 'f2' } } });
     assert.equal(a.nouvelle, true);
     assert.equal(b.fusionnee, true);
     assert.equal(base.tables.qg_questions.filter((q) => q.statut === 'ouverte').length, 1);
@@ -186,14 +186,14 @@ test('D, E : une seule question visible, la plus urgente, avec qui / objet / dat
     const base = baseMemoire({ qg_relances: [{ id: 'r1', genre: 'attente', objet: 'Facture originale', contact: 'Elsan', statut: 'ouverte', cle: 'a:1', prochaine: '2026-12-10' }, { id: 'r2', genre: 'attente', objet: 'Taxe habitation', contact: 'SIP Arles', statut: 'ouverte', cle: 'a:2', prochaine: '2026-12-05' }] });
     const c = coeur({ base, aujourdhui: () => JOUR, qui: 'ecran' });
     await c.poserQuestion({ cle: 'rep:1', texte: 'Elsan a écrit « Votre facture » : c’est la réponse pour « Facture originale » ?', action: { type: 'fermer_relance', relance: 'r1' }, contexte: { qui: 'Elsan', objet: 'Votre facture', quand: '2026-12-03T13:05:00Z', echeance: '2026-12-10' } });
-    await c.poserQuestion({ cle: 'rep:2', texte: 'Ornella Fournier a écrit « Votre réclamation » : c’est la réponse pour « Taxe habitation » ?', action: { type: 'fermer_relance', relance: 'r2' }, contexte: { qui: 'Ornella Fournier', objet: 'Votre réclamation', quand: '2026-12-02T09:30:00Z', echeance: '2026-12-05' } });
+    await c.poserQuestion({ cle: 'rep:2', texte: 'Odette Fourcade a écrit « Votre réclamation » : c’est la réponse pour « Taxe habitation » ?', action: { type: 'fermer_relance', relance: 'r2' }, contexte: { qui: 'Odette Fourcade', objet: 'Votre réclamation', quand: '2026-12-02T09:30:00Z', echeance: '2026-12-05' } });
     await c.poserQuestion({ cle: 'objectif:1', texte: 'Objectif de fin : « Taxe payée au bon montant » ?', action: { type: 'objectif_projet', projet: 'p1', texte: 'Taxe payée' } });
     api.remettreTriAZero();
     const v = await api.lireVue('jour', {}, c);
     assert.equal(v.questions.length, 1, 'une seule question à l’écran');
     assert.equal(v.questions_en_attente, 2, 'les autres attendent');
     const q = v.questions[0];
-    assert.equal(q.qui, 'Ornella Fournier', 'la plus urgente d’abord (échéance du 05/12)');
+    assert.equal(q.qui, 'Odette Fourcade', 'la plus urgente d’abord (échéance du 05/12)');
     assert.equal(q.objet, 'Votre réclamation');
     assert.equal(q.quand, '02/12 à 10 h 30', 'date et heure de Paris');
     assert.match(q.oui, /je ne surveille plus ce dossier/);
@@ -280,13 +280,13 @@ test('G sans excès : un rendez-vous ou une décision qui revient exprès (R5) e
 
 test('B : question ancienne sans mail noté (« Même attente que… ? ») : le mail de la personne est retrouvé, fil avancé → close', async () => {
   brancherGuichet({ fiches: async () => [], journal: async () => [], noterJournal: async () => null, noterFiche: async () => null,
-    mailDeLaPersonne: async (qui) => (/Soubrier/i.test(qui) ? { id: 'm-v', fil: 'fil-v', quand: '2026-11-30T11:37:00Z', objet: 'Re: espace impotgouv pro' } : null),
+    mailDeLaPersonne: async (qui) => (/Sombrail/i.test(qui) ? { id: 'm-v', fil: 'fil-v', quand: '2026-11-30T11:37:00Z', objet: 'Re: espace impotgouv pro' } : null),
     filAvance: async (fil) => fil === 'fil-v' });
   try {
     const base = baseMemoire({
-      qg_relances: [{ id: 'r-v', genre: 'attente', objet: 'Fideliance : FEC 2025', contact: 'Vanessa Soubrier', statut: 'ouverte', cle: 'a:v' }],
+      qg_relances: [{ id: 'r-v', genre: 'attente', objet: 'Fideliance : FEC 2025', contact: 'Viviane Sombrail', statut: 'ouverte', cle: 'a:v' }],
       qg_questions: [{ id: 'q-old', cle: 'mr:old', statut: 'ouverte', posee_le: '2026-11-30', cree_le: '2026-11-30T12:47:00Z', choix: ['Oui', 'Non'],
-        texte: 'Même attente que « Fideliance : FEC 2025… » ?', action: { type: 'meme_relance', existant: 'r-v', donnees: { contact: 'Vanessa SOUBRIER <v.s@exemple.fr>' } }, contexte: {} }]
+        texte: 'Même attente que « Fideliance : FEC 2025… » ?', action: { type: 'meme_relance', existant: 'r-v', donnees: { contact: 'Viviane SOMBRAIL <v.s@exemple.fr>' } }, contexte: {} }]
     });
     const c = coeur({ base, aujourdhui: () => JOUR });
     const b = await c.guichet().trier({ notion: false });
@@ -307,7 +307,7 @@ test('F : « ne plus demander » dit à Claude sur un sujet ferme toutes ses que
   brancherGuichet({ fiches: async () => [{ id: 'f-cleerz', titre: 'Cleerz Courbevoie : dégâts + contrat 2027', clos: false, texte: '' }], journal: async () => [], filAvance: async () => null, noterJournal: async () => null, noterFiche: async () => null });
   try {
     const base = baseMemoire({ qg_questions: [{ id: 'q-c', cle: 'coach:c', statut: 'ouverte', posee_le: '2026-11-27', cree_le: '2026-11-27T04:11:00Z', choix: ['Oui', 'Non'],
-      texte: 'Cleerz Courbevoie : dégâts + contrat 2027 : Fabien a-t-il répondu à ton mail du 09/11 ?', action: { type: 'coach_dossier', dossier: 'f-cleerz' }, contexte: { dossier_id: 'f-cleerz' } }] });
+      texte: 'Cleerz Courbevoie : dégâts + contrat 2027 : Firmin a-t-il répondu à ton mail du 09/11 ?', action: { type: 'coach_dossier', dossier: 'f-cleerz' }, contexte: { dossier_id: 'f-cleerz' } }] });
     const c = coeur({ base, aujourdhui: () => JOUR });
     const f = await c.guichet().fermerParClaude({ dossier: 'f-cleerz', texte: 'RÉGLÉ 04/12 : Franck : je l’ai déjà dit, ne plus demander.' });
     assert.equal(f.length, 1);
@@ -317,14 +317,14 @@ test('F : « ne plus demander » dit à Claude sur un sujet ferme toutes ses que
 
 test('B : « Ton mail à X règle-t-il cette tâche ? » sans aucun mot commun est fermée (rapprochement absurde)', async () => {
   const { sansRapport } = await import('../api/_coeur/guichet.js');
-  assert.equal(sansRapport('Créer mes deux comptes Amazon', 'RE: espace impotgouv pro Vanessa SOUBRIER'), true);
-  assert.equal(sansRapport('Vider le compte Binance avant le 29/11', 'Re: Binance : frais Marie SOUBISE'), false);
+  assert.equal(sansRapport('Créer mes deux comptes Amazon', 'RE: espace impotgouv pro Viviane SOMBRAIL'), true);
+  assert.equal(sansRapport('Vider le compte Binance avant le 29/11', 'Re: Binance : frais Marie SOMBISE'), false);
   brancherGuichet({ fiches: async () => [], journal: async () => [], filAvance: async () => null, noterJournal: async () => null, noterFiche: async () => null });
   try {
     const base = baseMemoire({ qg_taches: [{ id: 't-a', titre: 'Créer mes deux comptes Amazon', statut: 'ouverte' }],
       qg_questions: [{ id: 'q-a', cle: 'envoi-tache:m:t-a', statut: 'ouverte', posee_le: '2026-12-03', cree_le: '2026-12-03T10:35:00Z', choix: ['Oui, j’attends sa réponse', 'Oui', 'Non'],
-        texte: 'Créer mes deux comptes Amazon : Ton mail à Vanessa SOUBRIER (« RE: espace impotgouv pro ») la règle-t-il ?',
-        action: { type: 'envoi_regle_tache', tache: 't-a', relance: { objet: 'RE: espace impotgouv pro', contact: 'Vanessa SOUBRIER <v.s@exemple.fr>' } }, contexte: {} }] });
+        texte: 'Créer mes deux comptes Amazon : Ton mail à Viviane SOMBRAIL (« RE: espace impotgouv pro ») la règle-t-il ?',
+        action: { type: 'envoi_regle_tache', tache: 't-a', relance: { objet: 'RE: espace impotgouv pro', contact: 'Viviane SOMBRAIL <v.s@exemple.fr>' } }, contexte: {} }] });
     const c = coeur({ base, aujourdhui: () => JOUR });
     await c.guichet().trier({ notion: false });
     assert.equal(base.tables.qg_questions[0].statut, 'repondue');
@@ -337,10 +337,10 @@ test('B : « même chose que… ? » entre deux tâches sans aucun mot commun es
     const base = baseMemoire({
       qg_taches: [{ id: 't1', titre: 'Mettre les mots de passe des sites dans l’outil LMNP', statut: 'ouverte' }, { id: 't2', titre: 'Décider l’organisation des comptes bunq (LMNP)', statut: 'ouverte' },
         { id: 't3', titre: 'Facture Saur Arles', statut: 'ouverte' }, { id: 't4', titre: 'Payer la facture Saur', statut: 'ouverte' }],
-      qg_relances: [{ id: 'r1', genre: 'attente', objet: 'Confirmation de fuite radiateur', contact: 'Kimberly', statut: 'ouverte', cle: 'a:k' }],
+      qg_relances: [{ id: 'r1', genre: 'attente', objet: 'Confirmation de fuite radiateur', contact: 'Wendy', statut: 'ouverte', cle: 'a:k' }],
       qg_questions: [
         { id: 'qa', cle: 'x:a', statut: 'ouverte', posee_le: JOUR, cree_le: '2026-12-03T14:47:00Z', choix: ['Oui', 'Non'], texte: 'Même chose ?', action: { type: 'reunir_taches', garder: 't2', retirer: 't1' }, contexte: {} },
-        { id: 'qb', cle: 'x:b', statut: 'ouverte', posee_le: JOUR, cree_le: '2026-12-03T14:48:00Z', choix: ['Oui', 'Non'], texte: 'Kimberly a écrit « Re: Please park properly in space 29 » : c’est la réponse ?', action: { type: 'fermer_relance', relance: 'r1', mail: 'm' }, contexte: { objet: 'Re: Please park properly in space 29 (red car).' } },
+        { id: 'qb', cle: 'x:b', statut: 'ouverte', posee_le: JOUR, cree_le: '2026-12-03T14:48:00Z', choix: ['Oui', 'Non'], texte: 'Wendy a écrit « Re: Please park properly in space 29 » : c’est la réponse ?', action: { type: 'fermer_relance', relance: 'r1', mail: 'm' }, contexte: { objet: 'Re: Please park properly in space 29 (red car).' } },
         { id: 'qc', cle: 'x:c', statut: 'ouverte', posee_le: JOUR, cree_le: '2026-12-03T14:49:00Z', choix: ['Oui', 'Non'], texte: 'Même chose ?', action: { type: 'reunir_taches', garder: 't3', retirer: 't4' }, contexte: {} }
       ] });
     const c = coeur({ base, aujourdhui: () => JOUR });
@@ -360,10 +360,10 @@ test('B : deux tâches qui ne partagent qu’un nom de plateforme (Airbnb) n’o
 test('Oui / Non seulement : une question à plusieurs boutons devient une question fermée claire ; Oui et Non mènent au bon choix', async () => {
   brancherGuichet({ fiches: async () => [], journal: async () => [], filAvance: async () => null, noterJournal: async () => null, noterFiche: async () => null });
   try {
-    const base = baseMemoire({ qg_relances: [{ id: 'r1', genre: 'attente', objet: 'Avenant prévoyance', contact: 'Mme Gaspard', statut: 'ouverte', cle: 'a:g', prochaine: '2026-12-01', nb_relances: 2 }] });
+    const base = baseMemoire({ qg_relances: [{ id: 'r1', genre: 'attente', objet: 'Avenant prévoyance', contact: 'Mme Guimard', statut: 'ouverte', cle: 'a:g', prochaine: '2026-12-01', nb_relances: 2 }] });
     const c = coeur({ base, aujourdhui: () => JOUR });
-    const p = await c.poserQuestion({ cle: 'decider:r1', texte: 'Mme Gaspard n’a pas répondu : on fait quoi ?', choix: ['Relancer encore', 'Appeler', 'Attendre 2 semaines', 'Abandonner'],
-      action: { type: 'decider_relance', relance: 'r1', qui: 'Mme Gaspard', objet: 'Avenant prévoyance' } });
+    const p = await c.poserQuestion({ cle: 'decider:r1', texte: 'Mme Guimard n’a pas répondu : on fait quoi ?', choix: ['Relancer encore', 'Appeler', 'Attendre 2 semaines', 'Abandonner'],
+      action: { type: 'decider_relance', relance: 'r1', qui: 'Mme Guimard', objet: 'Avenant prévoyance' } });
     assert.deepEqual(p.question.choix, ['Oui', 'Non']);
     const { presenter } = await import('../api/_coeur/api.js');
     const v = presenter(p.question, { taches: [], relances: base.tables.qg_relances });
@@ -385,7 +385,7 @@ test('B : attente déjà fermée (fermeture automatique) → sa question est tra
   brancherGuichet({ fiches: async () => [], journal: async () => [], filAvance: async () => null, noterJournal: async () => null, noterFiche: async () => null });
   try {
     const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR });
-    const r = await c.creerRelance({ objet: 'Fideliance : FEC 2025, accusé de dépôt', contact: 'Vanessa Soubrier', forcer: true });
+    const r = await c.creerRelance({ objet: 'Fideliance : FEC 2025, accusé de dépôt', contact: 'Viviane Sombrail', forcer: true });
     const { question } = await c.poserQuestion({ cle: 'fermeture:test', texte: 'Fichier « FEC 2025 » le 02/12 : ça règle « FEC 2025 » ?', action: { type: 'fermer_relance', relance: r.relance.id } });
     assert.equal(question.statut, 'ouverte');
     await c.fermerRelance(r.relance.id, 'reponse');

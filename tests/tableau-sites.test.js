@@ -4,6 +4,7 @@
 // Données FAUSSES uniquement (aucun identifiant réel). Aucun réseau.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { configLue } from './aide-reglages-prives.js'; // identifiants posés depuis le jeu privé (lot 72g)
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import {
@@ -13,6 +14,7 @@ import {
 } from '../api/_sites.js';
 import { ecartsWord } from '../api/_comparaison_word.js';
 import { lireZip } from '../api/_zip.js';
+import { MOI, PERSO, SOCIETE } from './aide-adresses.js';
 
 const lire = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const LE = '2026-12-06T10:00:00.000Z', AUJ = '2026-12-06';
@@ -419,7 +421,7 @@ test('liste de départ : tableau de Franck chargé tant que la liste de l’outi
 test('07/12 V1 : chaque adresse de connexion remplie le 07/12 a sa source (valeur, lecture de site datée, date, méthode) ; Bolt vide avec sa raison', async () => {
   const { listeDeDepart } = await import('../api/_sites.js');
   const { controlerEnregistrement } = await import('../api/_verite.js');
-  const dep = JSON.parse(lire('config/sites-depart.json'));
+  const dep = configLue('sites-depart.json');
   const QUINZE = ['Crédit Agricole Perso', 'Crédit Agricole Chelsy Invest', 'Impôts pro', 'Impôts particulier', 'Fideliance', 'Anthropic', 'Vercel', 'GitHub', 'Supabase', 'Make', 'Airtable', 'Amazon', 'Navigo / IDF Mobilités', 'Bolt', 'Uber'];
   for (const nom of QUINZE) {
     const x = dep.sites.find((s) => s.fiche.site === nom);
@@ -601,8 +603,8 @@ test('relecture du 07/12 : le libellé du relevé est masqué côté serveur (ca
 
 test('07/12 « Mail qui reçoit » : valeur prouvée par un mail reçu, jamais l’identifiant ; boîte non lue signalée ; « completer » remplit la case vide', async () => {
   const { controlerMail, mailDeDepart, boiteLue, listeDeDepart, completerDepuisDepart } = await import('../api/_sites.js');
-  const src = { type: 'mail', id: 'AAFAUX123', de: 'facture@banque-fausse.invalid', a: 'fchelli@altedis.com', recu_le: '2026-11-23', objet: 'Votre facture', nature: 'facture' };
-  const bon = { valeur: 'fchelli@altedis.com', source: src, date: '2026-12-07', methode: 'destinataire du mail reçu' };
+  const src = { type: 'mail', id: 'AAFAUX123', de: 'facture@banque-fausse.invalid', a: MOI, recu_le: '2026-11-23', objet: 'Votre facture', nature: 'facture' };
+  const bon = { valeur: MOI, source: src, date: '2026-12-07', methode: 'destinataire du mail reçu' };
   assert.ok('enregistrement' in controlerMail(bon));
   // G2 : transfert refusé (`de` doit être l'expéditeur réel du mail qui porte l'id)
   for (const objet of ['TR: Votre facture', 'Fwd: Votre facture', 'Espace pro (en-tête du mail d’origine recopié dans le transfert du 03/12)']) assert.match(/** @type {any} */ (controlerMail({ ...bon, source: { ...src, objet } })).erreur, /transféré/, objet);
@@ -615,7 +617,7 @@ test('07/12 « Mail qui reçoit » : valeur prouvée par un mail reçu, jamais l
   assert.match(/** @type {any} */ (controlerMail({ ...bon, source: { ...src, de: 'en@hostingerdomains.com' } }, abritel)).erreur, /autre service/);
   assert.match(/** @type {any} */ (controlerMail({ ...bon, source: { ...src, de: 'facture@faux.invalid' } }, { site: 'Free', connexion: 'https://subscribe.free.fr/' })).erreur, /autre service/);
   // les 4 cas de la relecture sont vides avec leur raison ; aucun mail gardé n'est un transfert, une publicité ou d'un autre service
-  const depart = JSON.parse(lire('config/sites-depart.json')).sites;
+  const depart = configLue('sites-depart.json').sites;
   for (const [n, raison] of [[27, /transfert/], [40, /WDRP/], [11, /publicité/], [30, /Tribunal Digital/]]) {
     const x = depart.find((s) => s.n === n);
     assert.equal(x.mail, undefined, `n° ${n}`); assert.match(x.mail_vide, raison, `n° ${n}`);
@@ -628,7 +630,7 @@ test('07/12 « Mail qui reçoit » : valeur prouvée par un mail reçu, jamais l
     assert.ok(['facture', 'reçu', 'relevé', 'avis d’échéance', 'avis de versement', 'alerte de connexion', 'document disponible'].includes(x.mail.source.nature), `n° ${x.n}`);
   }
   // valeur sans source refusée
-  assert.ok('erreur' in controlerMail({ valeur: 'fchelli@altedis.com', date: '2026-12-07', methode: 'x' }));
+  assert.ok('erreur' in controlerMail({ valeur: MOI, date: '2026-12-07', methode: 'x' }));
   assert.ok('erreur' in controlerMail({ ...bon, source: 'vu dans le tableau' }));
   assert.ok('erreur' in controlerMail({ ...bon, source: { ...src, id: '' } }), 'mail sans id refusé');
   assert.ok('erreur' in controlerMail({ ...bon, source: { type: 'site', site: 'https://x.invalid/', lu_le: '2026-12-07' } }), 'une autre source qu’un mail est refusée');
@@ -637,9 +639,9 @@ test('07/12 « Mail qui reçoit » : valeur prouvée par un mail reçu, jamais l
   const d = mailDeDepart({ fiche: { identifiant: 'faux.client@exemple.invalid' } });
   assert.deepEqual(d, { mailVide: 'aucun mail trouvé' }, 'sans mail : vide avec « aucun mail trouvé », jamais l’identifiant');
   // boîte non lue par l'outil (COL15)
-  assert.equal(boiteLue('fchelli@altedis.com').lue, true);
-  for (const a of ['cf@fci-consulting.fr', 'chellifranck@gmail.com', 'inconnu@faux.invalid']) assert.equal(boiteLue(a).note, 'boîte non lue par l’outil', a);
-  const ligne = tableauSites([{ ...site0().site, mail: { ...bon, valeur: 'cf@fci-consulting.fr', source: { ...src, a: 'cf@fci-consulting.fr' } } }], {}, AUJ)[0];
+  assert.equal(boiteLue(MOI).lue, true);
+  for (const a of [SOCIETE, PERSO, 'inconnu@faux.invalid']) assert.equal(boiteLue(a).note, 'boîte non lue par l’outil', a);
+  const ligne = tableauSites([{ ...site0().site, mail: { ...bon, valeur: SOCIETE, source: { ...src, a: SOCIETE } } }], {}, AUJ)[0];
   assert.equal(ligne.mail.boite.note, 'boîte non lue par l’outil');
   assert.equal(tableauSites(site0().liste, {}, AUJ)[0].mailVide, 'aucun mail trouvé');
   // liste de départ : chaque site a un mail prouvé ou une raison ; jamais égal à l'identifiant sans mail reçu
@@ -676,8 +678,8 @@ test('07/12 cases sûres : vert seulement avec une source vérifiée et une date
   assert.equal(casesSures({ ...s, sources: { connexion: { ...src, methode: 'page lue ; espace professionnel supposé : à vérifier' } } }).connexion.sure, false);
   assert.equal(casesSures({ ...s, sources: { connexion: { ...src, methode: 'écrit en http dans l’aide, https ici' } } }).connexion.sure, false);
   // G2 : un mail d'un autre service que le site, ou transféré, n'est jamais vert
-  const mailSrc = { type: 'mail', id: 'AAFAUX', de: 'facture@banque-fausse.invalid', a: 'fchelli@altedis.com', recu_le: '2026-11-23', objet: 'Votre relevé', nature: 'relevé' };
-  const mailBon = { valeur: 'fchelli@altedis.com', source: mailSrc, date: '2026-12-07', methode: 'destinataire' };
+  const mailSrc = { type: 'mail', id: 'AAFAUX', de: 'facture@banque-fausse.invalid', a: MOI, recu_le: '2026-11-23', objet: 'Votre relevé', nature: 'relevé' };
+  const mailBon = { valeur: MOI, source: mailSrc, date: '2026-12-07', methode: 'destinataire' };
   assert.equal(casesSures({ ...s, site: 'Banque Fausse', mail: mailBon }).mail.sure, true);
   assert.equal(casesSures({ ...s, site: 'Banque Fausse', mail: { ...mailBon, source: { ...mailSrc, de: 'pub@autre-service.invalid' } } }).mail.sure, false);
   assert.equal(casesSures({ ...s, site: 'Banque Fausse', mail: { ...mailBon, source: { ...mailSrc, objet: 'TR: Votre relevé' } } }).mail.sure, false);

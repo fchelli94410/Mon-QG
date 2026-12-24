@@ -111,7 +111,9 @@ test('V4 sources vides ou absentes : « contrôle impossible », jamais 0 / 0 ; 
   }
   const b = memoire(); b.m.set('sauvegarde', { quand: '2026-12-06T02:00:00Z' });
   const r = await bilanNuit({ ...b, ...nuitCalme, sourcesControle: sources({ outil: [], banque: [], pieces: [] }), maintenant: T });
-  assert.ok(r.bloquantes.some((x) => /sources n’ont rien rendu/.test(x)), r.bloquantes.join(' | '));
+  // lot 50a (23/12) : l'ancien registre n'est plus une source ; absent = dit en mineure, le compteur des nuits n'est plus touché
+  assert.deepEqual(r.bloquantes, []);
+  assert.ok(r.mineures.some((x) => /contrôle impossible.*registre/.test(x)), r.mineures.join(' | '));
 });
 
 test('V4 15/01 : l’année N-1 est contrôlée jusqu’à fin mai, une ligne de fin décembre payée en janvier est vérifiée', async () => {
@@ -197,7 +199,8 @@ test('V4 durée : délai réglable, sources trop lentes = contrôle impossible d
   const debut = Date.now();
   const r = await bilanNuit({ ...b2, ...nuitCalme, sourcesControle: () => new Promise(() => {}), delaiControleMs: 30, maintenant: T });
   assert.ok(Date.now() - debut < 5000);
-  assert.ok(r.bloquantes.some((x) => /sources n’ont rien rendu.*délai/.test(x)));
+  assert.deepEqual(r.bloquantes, []);
+  assert.ok(r.mineures.some((x) => /contrôle impossible.*délai/.test(x)), r.mineures.join(' | ')); // lot 50a : mineure
 });
 
 // ---------- Seconde relecture (06/12) : règles V5 (api/_rapprochement.js) partagées avec le pointage ----------
@@ -311,7 +314,7 @@ test('V4 3e relecture 4 (c05, c07, c08) : la fenêtre vient du type de la pièce
 });
 
 test('V4 3e relecture 5 (c11, c12, c13) : pièce commune, somme de pièces, pièce nommée par sa nature = au plus non vérifiable', () => {
-  const c11 = cas({ ops: [DB('2026-02-10', 100, 'VIR SEPA POUR: BIDJAD BENDJEDDOU'), DB('2026-03-01', 70, 'VIR SEPA POUR: BIDJAD BENDJEDDOU')], justifs: [Jv('2026-02-01 - Attestation Bidjad Bendjeddou - 170,00 € - Arles.pdf')], outil: [L('2026-02-10', '100,00', 'Bendjeddou'), L('2026-03-01', '70,00', 'Bendjeddou')] });
+  const c11 = cas({ ops: [DB('2026-02-10', 100, 'VIR SEPA POUR: BERTIN BELLECOMBE'), DB('2026-03-01', 70, 'VIR SEPA POUR: BERTIN BELLECOMBE')], justifs: [Jv('2026-02-01 - Attestation Bertin Bellecombe - 170,00 € - Arles.pdf')], outil: [L('2026-02-10', '100,00', 'Bellecombe'), L('2026-03-01', '70,00', 'Bellecombe')] });
   sansEcart(c11.r); assert.equal(c11.r.nonVerifiables.length, 2);
   const c12 = cas({ ops: [DB('2026-06-03', 59.98, 'CARTE AMAZON PAYMENTS')], justifs: [Jv('2026-06-02 - Amazon - 29,99 € - Arles.pdf'), Jv('2026-06-02 - Amazon - Rideau - 29,99 € - Arles.pdf')], outil: [L('2026-06-02', '59,98', 'Amazon')] });
   sansEcart(c12.r); assert.equal(c12.r.verifiees, 0);

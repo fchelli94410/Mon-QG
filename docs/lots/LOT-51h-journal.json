@@ -1,0 +1,116 @@
+{
+  "lot": "51h-journal",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agents indépendants a29ffd6bbcb3bd2fa, a8c4302a007f21364 et af48bd90c5762c585",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : tableau des essais, essais et mesure seulement ; aucun choix ni calcul changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : un test par règle, tableau règle ↔ test sans trou : permettre plusieurs parties par choix comptable, chacune avec sa panne, et découper en entier un premier choix, le journal de passage de la location meublée",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… » ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "lmnp-journal-passage, texte entier",
+        "fait": true,
+        "preuve": "tests/regles-choix.json : 29 parties avec essai et 4 hors règle comme prévu ; 4 sans code au lieu de 3 (limite du bilan ajoutée après relecture) ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Clôture des comptes suivis au 31 décembre par le 108",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, essai « clôture des comptes suivis… »"
+      },
+      {
+        "cas": "Deux comptes suivis : chaque ligne au 512 de son compte",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, essai « deux comptes suivis : chaque ligne au 512… »"
+      },
+      {
+        "cas": "Partie retirée d'une phrase qui en porte plusieurs, ou liste « parties » vide",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… » ; tests/compta-lot51e.test.js, essai « métrique 8 du tableau »"
+      },
+      {
+        "cas": "Virement entre deux comptes suivis écrit en charge ; dépense non imputée écrite ailleurs qu'au 471",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (parties « virement » et « dépense pas encore imputée »)"
+      },
+      {
+        "cas": "Ouverture ou clôture d'un compte suivi écrite en charge au lieu du 108",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (parties « ne va pas en charge »)"
+      },
+      {
+        "cas": "Panne dans un fichier que l'essai ne charge pas ; essai sauté ou titre en double sur une partie",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… »"
+      },
+      {
+        "cas": "Choix redécoupé lu par la métrique 8, qui exige aujourd'hui « titre » et « non_couvert »",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « métrique 8 du tableau »"
+      },
+      {
+        "cas": "Une phrase « hors_regle » remplacée par une autre, même nombre",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "580 et compte de la carte : soldés par construction, l'alerte ne peut pas se déclencher avec des entrées réelles",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (parties du 580 et de la carte)"
+      },
+      {
+        "cas": "« la date d'achat remplace celle de la facture quand celle-ci n'est pas lue » : le code garde toujours la date d'achat",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Panne qui déclenche une garde du code (somme des charges, écriture déséquilibrée refusée) au lieu de la règle contraire",
+        "fait": true,
+        "preuve": "relecture : les 29 pannes rejouées une par une, docs/lots/LOT-51h-journal-relecture.md"
+      },
+      {
+        "cas": "Panne avalée par un « catch » du code, qui rend une erreur",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « 51h : programme cassé et avalé par le code »"
+      },
+      {
+        "cas": "Mot du choix oublié, phrase recopiée avec une faute, phrases dans le désordre",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Partie qui a à la fois un essai et « sans_code », ou aucun des trois ; deux parties avec la même panne",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Choix pas encore redécoupé",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « choix ajouté, retiré, changé… » ; les 34 autres lignes rejouées"
+      },
+      {
+        "cas": "Texte d'un choix changé par un autre fil",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… » ; tests/compta-lot51e.test.js, essai « métrique 8 du tableau »",
+      "service_sature": "aucun réseau ; tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… » (essai trop long)",
+      "donnee_absente": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… »"
+    },
+    "tests": "suite complète sur le contenu du commit relu (fusion ebfe64b8, fichiers identiques) : premier passage lancé avant « bash tests/syntaxe.sh » (réglages d'essai pas écrits), 153 échecs pour cette seule cause ; les 97 fichiers concernés relancés après : 1046 réussis, 0 échec, 164 sautés ; tous les autres étaient réussis ; eslint, tsc et contrôles d'écran à 0",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir dans l'appli ; mesure de nuit suivante, métrique 8 : aucun choix de plus « sans test »"
+  },
+  "base": "e1ccd7d119d54eadd1a08af6da65d392093a623a",
+  "relu": "fcbcab294b92517a0c54941c7452a66ef821bb59",
+  "rapport": "docs/lots/LOT-51h-journal-relecture.md",
+  "rapport_sha256": "07efe7983ec182054a873693990ce74dced24a68197db41f56086c49a7acd646"
+}

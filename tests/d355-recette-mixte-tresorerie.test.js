@@ -44,9 +44,9 @@ test('BLOQUANT D355 : recette dont la référence (n° de sinistre) est dans le 
 });
 
 test('BLOQUANT D355 relecture : n° de contrat ou date jamais référence ; référence au milieu d\'un nombre refusée ; compte d\'un autre bien refusé', () => {
-  const r = { id: 'r', bien: 'C', date: '2031-05-28', source: 'Zyx France IARD', objet: 'Indemnité sinistre 19114957573 (contrat 20958680504) du 20310528', montant: 32998 };
+  const r = { id: 'r', bien: 'C', date: '2031-05-28', source: 'Zyx France IARD', objet: 'Indemnité sinistre 19114957573 (contrat 20123456789) du 20310528', montant: 32998 };
   const run = (c, biensDe) => rapprocherLoyers({ loyers: [r], credits: [c], an: 2031, ...(biensDe ? { biensDe } : {}) }).get('r');
-  assert.equal(run(cre(329.98, 'VIR ZYX REMB CONTRAT 20958680504')), undefined, 'n° de contrat');
+  assert.equal(run(cre(329.98, 'VIR ZYX REMB CONTRAT 20123456789')), undefined, 'n° de contrat');
   assert.equal(run(cre(329.98, 'VIR ZYX REMB 20310528')), undefined, 'date');
   assert.equal(run(cre(329.98, 'VIR ZYX 98191149575731234')), undefined, 'référence dans un nombre plus long');
   assert.equal(run(cre(329.98, 'VIR ZYX 0000019114957573')).comment, 'credit');

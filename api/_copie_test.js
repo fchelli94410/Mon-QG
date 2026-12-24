@@ -1,4 +1,4 @@
-// Copie de test du registre LMNP (05/12, faille A13) : tests/registre-2026.json doit rester le reflet du vrai registre OneDrive.
+// Copie de test du registre LMNP (05/12, faille A13) : tests/donnees/registre-2026.json (chiffré dans le dépôt) doit rester le reflet du vrai registre OneDrive.
 // Empreinte = par onglet, nombre de lignes remplies et somme des colonnes de montants. L'empreinte de la copie est écrite dans
 // config/lmnp.json › copieTest (un test vérifie qu'elle correspond à la copie) ; à chaque lecture du vrai registre, l'outil la
 // compare : un écart = « copie_test_perimee » dans autocontrole.entretien (sans effet sur les chiffres ni sur « fiable »),

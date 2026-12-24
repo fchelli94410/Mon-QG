@@ -20,7 +20,7 @@ test('compte FCI : virement de la note de frais, Urssaf et frais bancaires n’o
 
 test('carte perso : restaurant avec facture rangée chez FCI (même montant) → note de frais de FCI, justifiée', () => {
   const l = ventiler([d('Société Générale', '2026-11-17', 31.4, 'CARTE X6649 LE SET GOURMAND PARIS')], [],
-    societes(['FCI/1126/2026-11-17 - Repas Mirault Panda Services Le Set Gourmand - 31,40 € - FCI.pdf']));
+    societes(['FCI/1126/2026-11-17 - Repas Montrel Panda Services Le Set Gourmand - 31,40 € - FCI.pdf']));
   assert.equal(l[0].societe, 'FCI');
   assert.equal(l[0].paye, 'perso');
   const n = noteDeFrais(l, 'FCI', '2026-11');
@@ -30,7 +30,7 @@ test('carte perso : restaurant avec facture rangée chez FCI (même montant) →
 });
 
 test('V5 fin : carte perso, facture du même montant rangée chez FCI mais sans le marchand du relevé : question, jamais justifiée d’office', () => {
-  const sans = 'FCI/1126/2026-11-17 - Repas Mirault - 31,40 € - FCI.pdf';
+  const sans = 'FCI/1126/2026-11-17 - Repas Montrel - 31,40 € - FCI.pdf';
   const l = ventiler([d('Société Générale', '2026-11-17', 31.4, 'CARTE X6649 LE SET GOURMAND PARIS')], [], societes([sans]));
   assert.equal(l[0].statut, 'à classer');
   assert.equal(l[0].candidat, sans);
@@ -85,7 +85,7 @@ test('carte perso : un mois déjà fait dans le tableur ne pose plus de question
 test('note de novembre remboursée par FCI en décembre (montant exact ou libellé « NDF … ») ; montant différent = écart', () => {
   const resto = d('Société Générale', '2026-11-17', 31.4, 'CARTE X6649 LE SET GOURMAND PARIS');
   // V5 fin (07/12) : le nom de la facture cite le marchand du relevé (tiers exigé pour « justifié »)
-  const j = ['FCI/1126/2026-11-17 - Repas Mirault Le Set Gourmand - 31,40 € - FCI.pdf'];
+  const j = ['FCI/1126/2026-11-17 - Repas Montrel Le Set Gourmand - 31,40 € - FCI.pdf'];
   const a = ventiler([resto, d('FCI', '2026-12-05', 31.4, 'Virement Vir Inst vers chelli Sg')], [], societes(j));
   assert.equal(noteDeFrais(a, 'FCI', '2026-11').etat, 'remboursée');
   const b = ventiler([resto, d('FCI', '2026-12-05', 30, 'Virement NDF FCI 2026-11 vers chelli Sg')], [], societes(j));

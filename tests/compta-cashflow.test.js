@@ -11,6 +11,7 @@ const payees = (/** @type {any} */ o) => (o.pointage && Array.isArray(o.pointage
   return { date: j, montant: r.montant / 100, sens: 'credit', libelle: 'LOYER RECU', compte: 'X' }; }))] } : o.pointage);
 const cashflowLMNP = (/** @type {any} */ o) => cashflowBrut({ biensCompte: [[/^X$/, /./]], ...o, pointage: payees(o) }); // D247 : compte « X » attitré
 import { LMNP } from '../api/_config.js';
+import { testVraisLmnp } from './aide-reglages-prives.js';
 
 const PRET = { banque: 'BANQUE-A', compte: 'BANQUE-A', numero: 'N1', libelle: /ECH PRET N1/, source: 'tableau lu' };
 const CFG = [{ nomCourt: 'A', prets: [PRET] }, { nomCourt: 'B' }];
@@ -79,7 +80,7 @@ test('année d’avant : mêmes mois seulement (moisMax) ; achats à amortir com
   assert.equal(plein.biens[0].loyers, 2500);
 });
 
-test('rien d’écrit en dur : prêts des réglages réels avec numéro, motif et source', () => {
+testVraisLmnp('rien d’écrit en dur : prêts des réglages réels avec numéro, motif et source', () => {
   const c = configPrets(LMNP);
   for (const b of c) for (const p of b.prets || []) {
     assert.ok(p.libelle instanceof RegExp && p.numero && p.compte && String(p.source).length > 20, `${b.id} : prêt sans source`);
@@ -102,7 +103,7 @@ test('G4 : prêt « à vérifier » dans les réglages = appartement incomplet, 
   assert.match(r.mois[0].manques.join(), /A : prêt BANQUE-A à vérifier/);
 });
 
-test('B2 (lot D66) : réglages réels : Montévrain un seul prêt LCL, doute restant = lien 283624, non bloquant ; Saint-Maurice BRED sans assurance', () => {
+testVraisLmnp('B2 (lot D66) : réglages réels : Montévrain un seul prêt LCL, doute restant = lien 283624, non bloquant ; Saint-Maurice BRED sans assurance', () => {
   const c = configPrets(LMNP);
   const pm0 = c.find((b) => b.id === 'montevrain').prets;
   // D73 : un seul prêt LCL (Franck, 09/12 15 h 26), sous 2 numéros de dossier successifs (ancien jusqu'à 2025-12, nouveau ensuite)
@@ -328,7 +329,7 @@ test('D73 : année close, deux débits du même prêt dans un mois (retard régl
   assert.equal(rj.total.complet, false);
 });
 
-test('D73 : Montévrain 2025 relié au dossier LCL lu sur les relevés 2025 (Franck 09/12 18 h 28), un seul débit par mois', () => {
+testVraisLmnp('D73 : Montévrain 2025 relié au dossier LCL lu sur les relevés 2025 (Franck 09/12 18 h 28), un seul débit par mois', () => {
   const m = configPrets(LMNP).find((b) => b.nomCourt === 'Montévrain');
   assert.equal(m.prets.length, 2);
   const [a, b] = m.prets;
@@ -399,13 +400,13 @@ test('DC41 : dépenses par famille (catégorie du registre), par appartement et 
       C('2025-02-01', 30000, 244, 'Charge', 'Impôts', 'Taxe foncière'), C('2025-04-01', 7000, 294, 'Charge', 'Intérêts'), C('2025-05-01', 4000, 242, 'Charge', '  Énergie '),
       C('2025-06-01', 9999, 242, 'Perso', 'Ménage'), C('2025', 1500, 242, 'Charge', 'Copropriété')] },
     { nom: 'B', lignesRecettes: [], lignesCharges: [C('2025-02-02', 3000, 242, 'Charge', 'Énergie'), C('2025-02-03', 200, 242, 'Charge', '')] }];
-  const acq = [{ bien: 'A', date: '2025-07-01', montant: 117755 }];
+  const acq = [{ bien: 'A', date: '2025-07-01', montant: 131029 }];
   const r = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, acquisitions: acq, pointage: { lignes: [] }, config: [{ nomCourt: 'A', prets: [PRET] }, { nomCourt: 'B', prets: [] }], close: true });
   const a = r.biens[0], b = r.biens[1];
-  assert.deepEqual(a.familles, [{ nom: 'Achats à amortir', montant: 117755 }, { nom: 'Ménage', montant: 25000 }, { nom: 'Énergie', montant: 4000 }, { nom: 'Copropriété', montant: 1500 }]);
+  assert.deepEqual(a.familles, [{ nom: 'Achats à amortir', montant: 131029 }, { nom: 'Ménage', montant: 25000 }, { nom: 'Énergie', montant: 4000 }, { nom: 'Copropriété', montant: 1500 }]);
   assert.deepEqual(b.familles, [{ nom: 'Énergie', montant: 3000 }, { nom: 'Divers', montant: 200 }]);
   for (const x of [a, b]) assert.equal(x.familles.reduce((s, f) => s + f.montant, 0), x.depenses);
-  assert.deepEqual(r.total.familles, [{ nom: 'Achats à amortir', montant: 117755 }, { nom: 'Ménage', montant: 25000 }, { nom: 'Énergie', montant: 7000 }, { nom: 'Copropriété', montant: 1500 }, { nom: 'Divers', montant: 200 }]);
+  assert.deepEqual(r.total.familles, [{ nom: 'Achats à amortir', montant: 131029 }, { nom: 'Ménage', montant: 25000 }, { nom: 'Énergie', montant: 7000 }, { nom: 'Copropriété', montant: 1500 }, { nom: 'Divers', montant: 200 }]);
   assert.equal(r.total.familles.reduce((s, f) => s + f.montant, 0), r.total.depenses);
 });
 

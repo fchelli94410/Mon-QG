@@ -4,21 +4,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { elementsDe, evaluerAttente, evaluerElement, contexteAttente, memeSociete, verifierAttentes, depuisMemoire, ligneNote, reglesDansNotes, couverture } from '../api/_fermeture.js';
+import { MOI } from './aide-adresses.js';
 
 const FIDELIANCE = {
   id: 'rel-fid-1', dossier: 'Fideliance : FEC 2025, accusé de dépôt liasse LMNP corrigée, contrat Pennylane FCI, réponses impôts perso',
-  contact: 'Vanessa Soubrier (Fideliance)', notes: '', envoye_le: '2026-11-25', nombre_relances: 1, canal: 'Mail'
+  contact: 'Viviane Sombrail (Fideliance)', notes: '', envoye_le: '2026-11-25', nombre_relances: 1, canal: 'Mail'
 };
 // Ce qui est réellement arrivé (mémoire de Mon QG), aucun dans le fil du mail du 25/11
 const FICHIERS = [
-  { nom: '2026-12-02 - FEC 2025 LMNP - Fideliance (Vanessa SOUBRIER).txt', quand: '2026-12-03' },
-  { nom: '2026-12-02 - Document - LMNP - Vanessa SOUBRIER (ar lmnp chelli 2025 rectif).pdf', quand: '2026-12-02' },
+  { nom: '2026-12-02 - FEC 2025 LMNP - Fideliance (Viviane SOMBRAIL).txt', quand: '2026-12-03' },
+  { nom: '2026-12-02 - Document - LMNP - Viviane SOMBRAIL (ar lmnp chelli 2025 rectif).pdf', quand: '2026-12-02' },
   { nom: '2026-02 - Archive comptable FEC (Fideliance) - Chelsy Invest.zip', quand: '2026-02-10' }
 ];
 const MAILS = [
-  { objet: 'RE: Dernières Questions 2025 – FCI et ma déclaration', texte: 'Pour le PER, non, il n’est pas déduit… les pertes reportables sur le LMNP sont bien celles inscrites ci-dessous.', de: 'm.soubise@crowe-fideliance.fr', de_nom: 'Marie SOUBISE', quand: '2026-11-30 13:06' },
+  { objet: 'RE: Dernières Questions 2025 – FCI et ma déclaration', texte: 'Pour le PER, non, il n’est pas déduit… les pertes reportables sur le LMNP sont bien celles inscrites ci-dessous.', de: 'm.sombise@crowe-fideliance.fr', de_nom: 'Marie SOMBISE', quand: '2026-11-30 13:06' },
   { objet: 'Rappel : votre mandat pour la facturation électronique reste à signer', texte: 'FIDELIANCE SERRIS - PONTAULT vous invite à signer votre mandat. Signer le mandat', de: 'no-reply-support@headsup.pennylane.com', de_nom: 'Pennylane', quand: '2026-11-25 20:49' },
-  { objet: 'RE: LMNP 2025 – Courbevoie : recette Cleerz de janvier manquante (618,47 €)', texte: 'Voila l’accusé réception', de: 'v.soubrier@crowe-fideliance.fr', de_nom: 'Vanessa SOUBRIER', quand: '2026-12-02 13:01', pieces: ['ar lmnp chelli 2025 rectif.pdf'] }
+  { objet: 'RE: LMNP 2025 – Courbevoie : recette Cleerz de janvier manquante (517,36 €)', texte: 'Voila l’accusé réception', de: 'v.sombrail@crowe-fideliance.fr', de_nom: 'Viviane SOMBRAIL', quand: '2026-12-02 13:01', pieces: ['ar lmnp chelli 2025 rectif.pdf'] }
 ];
 
 test('F1 : le titre est découpé en éléments, jamais dans une parenthèse', () => {
@@ -36,7 +37,7 @@ test('cas Fideliance du 04/12 : tout est réglé, l’attente se ferme seule, Pe
   assert.equal(v.fermer, true);
   assert.equal(v.question, null);
   assert.match(v.elements[0].preuve.texte, /FEC 2025 LMNP/);
-  assert.match(v.elements[3].preuve.texte, /Marie SOUBISE/);
+  assert.match(v.elements[3].preuve.texte, /Marie SOMBISE/);
 });
 
 test('fichier rangé : coché s’il porte les mots, jamais s’il est plus vieux que l’envoi', () => {
@@ -53,7 +54,7 @@ test('pièce jointe : d’une autre personne de la même société → cochée ;
   const pj = { objet: 'Accusé', texte: 'ci-joint', de: 'x.autre@crowe-fideliance.fr', de_nom: 'Collègue', quand: '2026-12-02', pieces: ['ar lmnp chelli 2025 rectif.pdf'] };
   assert.equal(evaluerElement(el, { depuis: '2026-11-25', mails: [pj], ctx }).etat, 'coche');
   assert.notEqual(evaluerElement(el, { depuis: '2026-11-25', mails: [{ ...pj, de: 'inconnu.42@gmail.com' }], ctx }).etat, 'coche');
-  assert.equal(memeSociete('m.soubise@crowe-fideliance.fr', ctx), true);
+  assert.equal(memeSociete('m.sombise@crowe-fideliance.fr', ctx), true);
   assert.equal(memeSociete('fideliance.fan@gmail.com', ctx), false, 'Gmail & co ne sont jamais « la même société »');
   assert.equal(memeSociete('voisin.du.5@orange.fr', contexteAttente({ contact: 'Service client Orange' }, 'Orange')), false, 'un particulier chez orange.fr n’est pas la société Orange');
 });
@@ -68,7 +69,7 @@ test('réponse partielle : 2 éléments sur 4 cochés, l’attente reste ouverte
 
 test('simple accusé de réception (« bien reçu, je regarde ») : rien n’est coché', () => {
   const r = { ...FIDELIANCE, dossier: 'Fideliance : réponses impôts perso' };
-  const v = evaluerAttente(r, { mails: [{ objet: 'RE: impôts perso', texte: 'Bien reçu, je regarde.', de: 'v.soubrier@crowe-fideliance.fr', quand: '2026-11-26' }], aujourdhui: '2026-11-27' });
+  const v = evaluerAttente(r, { mails: [{ objet: 'RE: impôts perso', texte: 'Bien reçu, je regarde.', de: 'v.sombrail@crowe-fideliance.fr', quand: '2026-11-26' }], aujourdhui: '2026-11-27' });
   assert.notEqual(v.elements[0].etat, 'coche');
   assert.equal(v.fermer, false);
 });
@@ -76,7 +77,7 @@ test('simple accusé de réception (« bien reçu, je regarde ») : rien n’est
 test('promesse, citation de la question, logo seul : rien n’est coché', () => {
   const el = { libelle: 'FEC 2025', mots: ['fec', '2025'], type: 'document' };
   const ctx = contexteAttente(FIDELIANCE, 'Fideliance');
-  const de = { de: 'v.soubrier@crowe-fideliance.fr', de_nom: 'Vanessa', quand: '2026-11-27' };
+  const de = { de: 'v.sombrail@crowe-fideliance.fr', de_nom: 'Viviane', quand: '2026-11-27' };
   assert.notEqual(evaluerElement(el, { depuis: '2026-11-25', mails: [{ ...de, objet: 'RE: FEC 2025', texte: 'Bonjour, je vous l’envoie demain.', pieces: ['image001.png'] }], ctx }).etat, 'coche', 'promesse + logo');
   assert.notEqual(evaluerElement(el, { depuis: '2026-11-25', mails: [{ ...de, objet: 'Divers', texte: 'Voir plus bas.\nDe : Franck Chelli\nPouvez-vous m’envoyer le FEC 2025 ?', pieces: ['planning.pdf'] }], ctx }).etat, 'coche', 'les mots ne sont que dans la question citée');
   const rep = { libelle: 'réponses impôts perso', mots: ['impots'], type: 'reponse' };
@@ -85,18 +86,18 @@ test('promesse, citation de la question, logo seul : rien n’est coché', () =>
 });
 
 test('attente posée sur un mail jamais envoyé (brouillon) : tâche « Envoyer », jamais « on attend »', () => {
-  const r = { id: 'rel-fid-2', dossier: 'Fideliance : abandons FCI (1 800 €) et validation des baux des bureaux', contact: 'Marie Soubise (Fideliance)', notes: 'mail resté en brouillon', envoye_le: '2026-11-25', nombre_relances: 0, canal: 'Mail' };
-  const envoyes = [{ objet: 'Dernières Questions 2025 – FCI et ma déclaration', texte: 'Abandons de compte courant FCI 1 800 € : comment les passer ?', a: ['m.soubise@crowe-fideliance.fr'], quand: '2026-11-29' }];
-  const mails = [{ objet: 'RE: Dernières Questions 2025 – FCI et ma déclaration', texte: 'Abandons de compte courant Dormez Bien 1 100 € et 5 Fantastiques 700 €, les charges sont déduites fiscalement.', de: 'm.soubise@crowe-fideliance.fr', de_nom: 'Marie SOUBISE', quand: '2026-11-30 12:59' }];
+  const r = { id: 'rel-fid-2', dossier: 'Fideliance : abandons FCI (1 800 €) et validation des baux des bureaux', contact: 'Marie Sombise (Fideliance)', notes: 'mail resté en brouillon', envoye_le: '2026-11-25', nombre_relances: 0, canal: 'Mail' };
+  const envoyes = [{ objet: 'Dernières Questions 2025 – FCI et ma déclaration', texte: 'Abandons de compte courant FCI 1 800 € : comment les passer ?', a: ['m.sombise@crowe-fideliance.fr'], quand: '2026-11-29' }];
+  const mails = [{ objet: 'RE: Dernières Questions 2025 – FCI et ma déclaration', texte: 'Abandons de compte courant Dormez Bien 1 100 € et 5 Fantastiques 700 €, les charges sont déduites fiscalement.', de: 'm.sombise@crowe-fideliance.fr', de_nom: 'Marie SOMBISE', quand: '2026-11-30 12:59' }];
   const v = evaluerAttente(r, { mails, envoyes, aujourdhui: '2026-12-04' });
   assert.equal(v.elements[0].etat, 'coche');
   assert.equal(v.elements[1].etat, 'a_envoyer');
-  assert.match(v.elements[1].titre, /^Envoyer à Marie Soubise/);
+  assert.match(v.elements[1].titre, /^Envoyer à Marie Sombise/);
   assert.equal(v.fermer, true);
   // posée par le tri sur un mail réellement envoyé (marqueur « envoi: ») : jamais « pas envoyé »
   assert.notEqual(evaluerAttente({ ...r, notes: 'envoi:<abc@x>' }, { mails, envoyes, aujourdhui: '2026-12-04' }).elements[1].etat, 'a_envoyer');
   // rattrapage du 04/12 : sans mention « brouillon », ne pas trouver le mail envoyé ne prouve rien (site impots.gouv, lettre)
-  const sip = { ...r, notes: '', dossier: 'TH Arles 2026 : réponse du SIP à la nouvelle réclamation', contact: 'SIP Arles (impots.gouv) – Mme Verlhac' };
+  const sip = { ...r, notes: '', dossier: 'TH Arles 2026 : réponse du SIP à la nouvelle réclamation', contact: 'SIP Arles (impots.gouv) – Mme Verdelin' };
   const vs = evaluerAttente(sip, { mails: [], envoyes: [], aujourdhui: '2026-12-04' });
   assert.equal(vs.fermer, false, 'attente envoyée par le site : jamais fermée faute de mail envoyé');
   assert.ok(vs.elements.every((e) => e.etat !== 'a_envoyer'));
@@ -122,7 +123,7 @@ test('doute vrai (une partie des mots) : une question qui cite le fichier trouv�
   assert.equal(v.fermer, false);
   assert.ok(v.question, 'une question est posée');
   // REL3 (spec § 4.10) : « Tu as déjà reçu A de X ? » ; le fichier trouvé et sa date vont avec la question (preuve → contexte, lien)
-  assert.equal(v.question.texte, 'Tu as déjà reçu « attestation intérêts prêt BRED 2025 » de Vanessa Soubrier ?');
+  assert.equal(v.question.texte, 'Tu as déjà reçu « attestation intérêts prêt BRED 2025 » de Viviane Sombrail ?');
   assert.match(v.question.preuve.nom, /BRED - attestation 2024/);
   assert.equal(v.question.preuve.quand, '2026-12-01');
   assert.doesNotMatch(v.question.texte, /même attente/);
@@ -147,10 +148,10 @@ test('passe complète : écrit les preuves, crée la tâche, ferme l’attente, 
   const memoire = [
     { source: 'document', titre: FICHIERS[0].nom, quand: '2026-12-03 10:00' },
     { source: 'document', titre: FICHIERS[1].nom, quand: '2026-12-02 13:05' },
-    { source: 'mail_recu', titre: MAILS[0].objet, quand: '2026-11-30 13:06', personnes: 'Marie SOUBISE <m.soubise@crowe-fideliance.fr>, Franck Chelli <fchelli@altedis.com>', extrait: MAILS[0].texte },
-    { source: 'mail_recu', titre: MAILS[1].objet, quand: '2026-11-25 20:49', personnes: 'Pennylane <no-reply-support@headsup.pennylane.com>, Franck Chelli <fchelli@altedis.com>', extrait: MAILS[1].texte }
+    { source: 'mail_recu', titre: MAILS[0].objet, quand: '2026-11-30 13:06', personnes: 'Marie SOMBISE <m.sombise@crowe-fideliance.fr>, Franck Chelli <' + MOI + '>', extrait: MAILS[0].texte },
+    { source: 'mail_recu', titre: MAILS[1].objet, quand: '2026-11-25 20:49', personnes: 'Pennylane <no-reply-support@headsup.pennylane.com>, Franck Chelli <' + MOI + '>', extrait: MAILS[1].texte }
   ];
-  assert.equal(depuisMemoire(memoire[2]).de, 'm.soubise@crowe-fideliance.fr');
+  assert.equal(depuisMemoire(memoire[2]).de, 'm.sombise@crowe-fideliance.fr');
   const chercher = async (q, { sources }) => memoire.filter((x) => sources.includes(x.source));
   const fait = { notes: [], fermees: [], taches: [], questions: [] };
   const agir = {
@@ -178,8 +179,8 @@ test('D172 : un mail de la boîte de réception ne coche rien, le même mail ran
   assert.equal(estRange({}), true, 'dossier inconnu : comme avant');
   assert.equal(depuisMemoire({ source: 'mail_recu', titre: 'x', personnes: 'a@b.fr', infos: { dossier: 'Boîte de réception' } }).dossier, 'Boîte de réception');
   const el = elementsDe('Fideliance : FEC 2025').elements[0];
-  const ctx = contexteAttente({ dossier: 'Fideliance : FEC 2025', contact: 'v.soubrier@crowe-fideliance.fr' }, 'Fideliance');
-  const pj = { objet: 'FEC 2025', texte: 'Ci-joint le FEC 2025', de: 'v.soubrier@crowe-fideliance.fr', quand: '2026-11-26', pieces: ['FEC 2025.txt'] };
+  const ctx = contexteAttente({ dossier: 'Fideliance : FEC 2025', contact: 'v.sombrail@crowe-fideliance.fr' }, 'Fideliance');
+  const pj = { objet: 'FEC 2025', texte: 'Ci-joint le FEC 2025', de: 'v.sombrail@crowe-fideliance.fr', quand: '2026-11-26', pieces: ['FEC 2025.txt'] };
   assert.notEqual(evaluerElement(el, { depuis: '2026-11-25', mails: [{ ...pj, dossier: 'Boîte de réception' }], ctx }).etat, 'coche');
   assert.equal(evaluerElement(el, { depuis: '2026-11-25', mails: [{ ...pj, dossier: 'À ranger' }], ctx }).etat, 'coche');
 });

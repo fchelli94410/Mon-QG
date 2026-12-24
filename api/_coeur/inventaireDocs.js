@@ -4,7 +4,7 @@
 // Plus de 48 h (PC éteint), date illisible (fichier absent, OneDrive à reconnecter) ou dans le futur de plus d'1 h = périmé :
 //   - REL1 (api/_fermeture.js) ne prend aucune décision sur « pas de document trouvé » (une attente n'est jamais fermée ni
 //     changée en « à envoyer » parce qu'un document n'a pas été vu) ;
-//   - brouillons de relance (passage seul, bouton, « Non ») et questions de doute portent « Documents non vérifiés depuis … » ;
+//   - brouillons de relance (bouton) et questions de doute portent « Documents non vérifiés depuis … » ;
 //   - inventaire introuvable = panne D2 dite dans le bilan et au journal, une fois par jour au plus (DON1), jamais en silence.
 // Âge inconnu = périmé (le plus sûr : jamais une décision sur un inventaire qu'on n'a pas pu dater).
 // Test : tests/inventaire-docs.test.js.

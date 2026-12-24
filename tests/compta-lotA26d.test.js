@@ -18,7 +18,7 @@ import { createRequire } from 'node:module';
 const REGLES = createRequire(import.meta.url)('../config/liasse_is.json').resultat;
 const SHA = 'a'.repeat(64), SHA2 = 'b'.repeat(64);
 
-test('versions montées', () => { assert.equal(VERSION_VERDICTS, 'verdicts-4'); assert.equal(VERSION_LIASSE, 'liasse-10'); });
+test('versions montées', () => { assert.equal(VERSION_VERDICTS, 'verdicts-5'); assert.equal(VERSION_LIASSE, 'liasse-10'); });
 
 // contrat contrôlé tiré d'un jeu (inventé)
 const K = { ok: true, contrat: { doc: cleDoc(SHA, 'v'), mensuel: 5000, effet: '2024-01-01', au: null, beneficiaire: 'Societe Test', montant_ocr: false } }; // inventé
@@ -107,11 +107,11 @@ test('contratsDesRegles : lien de config absent ou inconnu = non prouvé ; jeu r
   assert.match((await contratsDesRegles(2025, null, regles, cfgE))['loyer-x'].raison, /base des faits absente/);
 });
 
-test('config : loyer-chelsy liée à CHELSY › loyer ; loyer-fci sans lien (lot FCI à venir)', () => {
+test('config : loyer-chelsy liée à CHELSY › loyer ; loyer-fci liée à FCI › loyer depuis le lot A26h (attestation)', () => {
   const r = createRequire(import.meta.url)('../config/classement.json');
   const regles = r.regles || r;
   const ch = regles.find((/** @type {any} */ x) => x.id === 'loyer-chelsy'), fci = regles.find((/** @type {any} */ x) => x.id === 'loyer-fci');
-  assert.deepEqual(ch.contrat, { entite: 'CHELSY', entree: 'loyer' }); assert.equal(fci.contrat, undefined);
+  assert.deepEqual(ch.contrat, { entite: 'CHELSY', entree: 'loyer' }); assert.deepEqual(fci.contrat, { entite: 'FCI', entree: 'loyer' });
 });
 
 // --- liasse : quote-part sur une recette (706) et sur une charge (606)

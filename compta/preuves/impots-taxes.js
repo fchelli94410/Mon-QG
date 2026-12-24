@@ -8,12 +8,11 @@
 //  - bien à usage mixte (quotePart) : toujours à prouver ici. Quand sa clé sera prouvée (part-privee.js), le statut décide : en non
 //    professionnel la charge reste entière et l'usage privé s'ajoute au résultat ; à écrire alors avec son test, jamais une clé recopiée ;
 //  - FEC du cabinet : comparaison seulement, chaque écriture prise une fois.
-import { createRequire } from 'node:module';
+import { FIN_LMNP_BRUT } from '../../api/_brut.js';
 import { memeBien } from '../../api/_meme_bien.js';
 import { partCentimes, refusPart } from './quote-part.js';
 
-const req = createRequire(import.meta.url);
-const CFG = req('../../config/fin-lmnp.json').impots_taxes;
+const CFG = FIN_LMNP_BRUT.impots_taxes; // parts posées par le jeu privé (lot 72i) ; sans jeu, arrêt à la lecture d'une part
 export const VERSION_IMPOTS = CFG.version;
 const entier = (/** @type {any} */ x) => Number.isSafeInteger(x);
 const somme = (/** @type {any[]} */ xs) => xs.reduce((t, x) => t + x.montant, 0);

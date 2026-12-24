@@ -1,19 +1,23 @@
 // Tests des outils de gestion FCI, Chelsy Invest et Compta perso (sans réseau) : node tests/gestion.mjs
-// Noms de fichiers = vrais noms vus dans OneDrive (mémoire Mon QG, 20/11/2026).
+// Noms de fichiers = forme des noms vus dans OneDrive (mémoire Mon QG, 20/11/2026).
 import assert from 'node:assert/strict';
 import { SOCIETES, casesGestion, etatDepuisFichiers, decisionGestionValide, cheminsGroupe } from '../api/_gestion.js';
+import { configLue } from './aide-reglages-prives.js';
 
 const doc = (s, gr, id) => SOCIETES[s].groupes.find((g) => g.id === gr).docs.find((d) => d.id === id);
 const f = (...noms) => noms.map((nom, i) => ({ id: 'f' + i + nom.length, nom, lien: 'x', dossier: '' }));
 const etats = (cs) => cs.map((c) => c.etat);
 const AUJ = '2026-11-20';
+// Numéros des deux comptes : lus dans les motifs du réglage privé posé (lot 52a), vrais en recette, inventés sans la clé
+const [NUM_EXCEDENT, NUM_COURANT] = [true, false].map((ex) => (configLue('chelsy.json').releves.comptes.find((c) => (c.compte === '512100') === ex).motif.match(/\d{8,}/) || [''])[0]);
+assert.ok(NUM_EXCEDENT && NUM_COURANT && NUM_EXCEDENT !== NUM_COURANT);
 
 // Chelsy Invest : relevés du compte courant janv.–sept. 2026 → oct. manquant (5/11 + 7 j), nov.–déc. à venir
-const ccCI = f(...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((m) => `2026-${String(m).padStart(2, '0')}-28 - Relevé 00${m} compte courant 60305135245 - Chelsy Invest.pdf`));
+const ccCI = f(...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((m) => `2026-${String(m).padStart(2, '0')}-28 - Relevé 00${m} compte courant ${NUM_COURANT} - Chelsy Invest.pdf`));
 assert.deepEqual(etats(casesGestion(doc('chelsy', 'banque', 'releve'), ccCI, 2026, AUJ)), ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'manque', 'a_venir', 'a_venir']);
 // … et le compte excédent n'est jamais pris pour le compte courant
-assert.equal(casesGestion(doc('chelsy', 'banque', 'releve'), f('2026-02-28 - Relevé 001 compte excédent 65104199288 - Chelsy Invest.pdf'), 2026, AUJ)[1].etat, 'manque');
-assert.deepEqual(etats(casesGestion(doc('chelsy', 'banque', 'excedent'), f('2026-02-28 - Relevé 001 compte excédent 65104199288 - Chelsy Invest.pdf', '2026-05-31 - Relevé 002 compte excédent 65104199288 - Chelsy Invest.pdf', '2026-08-31 - Relevé 003 compte excédent 65104199288 - Chelsy Invest.pdf'), 2026, AUJ)), ['ok', 'ok', 'ok', 'a_venir']);
+assert.equal(casesGestion(doc('chelsy', 'banque', 'releve'), f(`2026-02-28 - Relevé 001 compte excédent ${NUM_EXCEDENT} - Chelsy Invest.pdf`), 2026, AUJ)[1].etat, 'manque');
+assert.deepEqual(etats(casesGestion(doc('chelsy', 'banque', 'excedent'), f(`2026-02-28 - Relevé 001 compte excédent ${NUM_EXCEDENT} - Chelsy Invest.pdf`, `2026-05-31 - Relevé 002 compte excédent ${NUM_EXCEDENT} - Chelsy Invest.pdf`, `2026-08-31 - Relevé 003 compte excédent ${NUM_EXCEDENT} - Chelsy Invest.pdf`), 2026, AUJ)), ['ok', 'ok', 'ok', 'a_venir']);
 // E-relevé des frais bancaires
 // 26/11 : en 2026, un e-relevé par trimestre (janv., avril, juil., oct.) ; 2025 : chaque mois
 const fraisCI = (fs, an) => casesGestion(doc('chelsy', 'banque', 'frais'), f(...fs), an, AUJ);

@@ -180,7 +180,7 @@ function chercher(v, debits, pp, pris, destDecision) {
   const cands = [...debits.filter(compteOk), ...pp.map((x) => ({ ...x, compte: 'PayPal', libelle: x.nom }))].filter(libre);
   const concord = cands.filter((l) => tiersConcorde(v.fournisseur, l.libelle));
   // V5 : euros au centime ; devise à ±3 % au taux de l'année (COL21) : à compte égal, le débit le plus proche du montant
-  // converti d'abord (92,10 € avant 94,50 € pour une facture de 100 $), puis la date la plus proche
+  // converti d'abord, puis la date la plus proche
   const ecartDevise = new Map();
   const bons = concord.filter((l) => {
     const m = montantRapproche(v.devise ? { devise: v.devise } : { euros: v.montant }, l.montant);

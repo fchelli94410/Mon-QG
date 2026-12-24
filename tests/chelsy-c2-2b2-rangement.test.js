@@ -96,6 +96,8 @@ function appel(/** @type {string[]} */ vus, o = /** @type {{ journal?: any, lias
     if (q.startsWith('op=fecfaits')) return { ok: true, lignes: 1 };
     if (q.startsWith('op=piecesentite')) return { ok: true, pieces: 1, faits: 1, aProuver: 0, deja: true };
     if (q.startsWith('op=liasseentite')) return o.liasse || { ok: true, deja: false, total: 360, justes: 48, a_prouver: 311, ecarts: 1, illisibles: 0, sans_cause: 1, causes_globales: 0, journal: true, plaquette: true, ecrites: 2 };
+    if (q.startsWith('op=ouvertureentite')) return { ok: true, deja: true, statut: 'repris-egal', depot: 'non-prouve', raisons: [], dits: [], compteurs: { lignes: 2, egales: 2, zero: 0, ecarts: 0, non_lues: 0, non_comparees: 0 } }; // lot ouverture-entites-2026-1
+    if (q.startsWith('op=formefec')) return { ok: true, statut: 'forme-en-erreur', ecritures: 1, lignes: 2, erreurs: { 'libelle-ambigu': 1 }, alertes: {}, dits: {} }; // étape 71 : jamais bloquante
     return o.journal || { ok: true, ecritures: 1, lignesBanque: 1, lignesAttendues: 1, equilibre: true, soldesEgaux: 1, soldes: 1, refusees: 0, aProuver: 0, comptes: 1, egaux: 1, ecarts: 0, sansCause: 0, controlesOk: true };
   };
 }
@@ -105,7 +107,7 @@ test('C2-2b2-5 : robot : ordre pièces → journal → liasse, ligne exacte, cod
   /** @type {string[]} */ let vus = [], log = [];
   assert.equal(await journalEntite(AN, 'CHELSY', appel(vus), (m) => log.push(m), JCFG), 0);
   const iJ = vus.findIndex((q) => q.startsWith('op=journalentite')), iL = vus.findIndex((q) => q.startsWith('op=liasseentite'));
-  assert.ok(iJ > 0 && iL === iJ + 1 && vus.slice(0, iJ).every((q) => !q.startsWith('op=liasseentite')));
+  assert.ok(iJ > 0 && iL === iJ + 2 && vus[iJ + 1].startsWith('op=formefec') && vus.slice(0, iJ).every((q) => !q.startsWith('op=liasseentite')));
   assert.equal(vus[iL], `op=liasseentite&an=${AN}&entite=CHELSY`);
   assert.ok(log.includes(`liasse appli CHELSY ${AN} : 48 justes sur 360, 311 à prouver, 1 écart(s) (1 sans cause), 0 illisible(s), 0 cause(s) globale(s), journal oui, plaquette oui`), log.join('\n'));
   // sans réglage liasse : sautée, aucun appel

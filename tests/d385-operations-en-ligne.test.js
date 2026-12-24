@@ -12,7 +12,7 @@ const TEXTE = [
   '                                                                                                 Solde :', '                                                                            5 437,42 €             0,00 €',
   '   Catégorie q                                               Date q          Opération q              Montant q', '   Décembre 2026', '',
   '', '08/12/2026', '', 'Ohm Energie', '                                         -47,91 €      f',
-  '', '07/12/2026', '', 'PRET 0000000', '                                      -1 758,22 €      f',
+  '', '07/12/2026', '', 'PRET 0000000', '                                      -1 627,16 €      f', // inventé
   '', '04/12/2026', 'AIRBNB PAYMENTS LUXEMBOURG S.A.', '                               2 120,88 €   f',
   '', '02/12/2026', 'Booking.com BV', '                                 462,23 €   f', '  Novembre 2026', '',
   '17/11/2026', "Frais attestation d'intérêts 0016146137", '                                 -15,00 €   f', "                                          Charger plus d'opérations",
@@ -26,7 +26,7 @@ test('D385 : nom reconnu (période entre parenthèses), un relevé ordinaire non
 test('D385 : date, libellé, montant sur 3 lignes ; signe = sens ; milliers', () => {
   const ops = lireOperationsEnLigne(TEXTE);
   assert.deepEqual(ops.map((o) => [o.date, o.libelle, o.montant, o.sens]), [
-    ['2026-12-08', 'Ohm Energie', 47.91, 'debit'], ['2026-12-07', 'PRET 0000000', 1758.22, 'debit'],
+    ['2026-12-08', 'Ohm Energie', 47.91, 'debit'], ['2026-12-07', 'PRET 0000000', 1627.16, 'debit'], // inventé
     ['2026-12-04', 'AIRBNB PAYMENTS LUXEMBOURG S.A.', 2120.88, 'credit'], ['2026-12-02', 'Booking.com BV', 462.23, 'credit'],
     ['2026-11-17', "Frais attestation d'intérêts 0016146137", 15, 'debit']]);
 });

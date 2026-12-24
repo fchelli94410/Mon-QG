@@ -1,0 +1,102 @@
+{
+ "lot": "GER-1",
+ "objet": "Journal des gérants arrêté quand la fin d'année n'est pas lue",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant ab79dd34c500c8e66",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "5701b357c76961c08c9ab045e2d687344bc2df40",
+ "relu": "08ad5f511320e5c96d0a9b158d5939ff191d5eb2",
+ "rapport": "docs/lots/LOT-GER-1-relecture.md",
+ "rapport_sha256": "568af5e297e52f48f28e341aad8d4bca9ca42ec372eb34903a9c739a1f542e57",
+ "regles_comptables": "aucune : le lot arrête l'écriture quand une entrée manque ; aucune règle de compte ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "journal-gerants.js:136 : le journal des gérants et de la conciergerie est écrit même si les écritures de fin d'année n'ont pas été lues. Il doit s'arrêter avec une raison claire.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77d.test.js, test « GER-1 : jeu du gérant plus récent que la liasse, ou liasse absente : gérant refusé, rien d'écrit, dit en code ; liasse refaite : écrit » ; tests/compta-lotA77j.test.js, test « fin d'année non lue (null, absente, illisible) : gérant refusé avec sa raison, rien d'écrit ni listé ; liste vide : écrit comme avant » ; échec constaté avant la correction"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Liasse à jour, écritures de fin d'année lues",
+    "fait": true,
+    "preuve": "tests/compta-lotA77d.test.js, test « GER-1 : jeu du gérant plus récent que la liasse, ou liasse absente : gérant refusé, rien d'écrit, dit en code ; liasse refaite : écrit »"
+   },
+   {
+    "cas": "Liasse à jour, aucune écriture de fin d'année (liste vide)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77j.test.js, test « fin d'année non lue (null, absente, illisible) : gérant refusé avec sa raison, rien d'écrit ni listé ; liste vide : écrit comme avant »"
+   },
+   {
+    "cas": "Liasse absente ou périmée (od null)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77d.test.js, test « GER-1 : jeu du gérant plus récent que la liasse, ou liasse absente : gérant refusé, rien d'écrit, dit en code ; liasse refaite : écrit » ; tests/compta-lotA77j.test.js, test « fin d'année non lue (null, absente, illisible) : gérant refusé avec sa raison, rien d'écrit ni listé ; liste vide : écrit comme avant »"
+   },
+   {
+    "cas": "Champ od absent de l'appel",
+    "fait": true,
+    "preuve": "tests/compta-lotA77j.test.js, test « fin d'année non lue (null, absente, illisible) : gérant refusé avec sa raison, rien d'écrit ni listé ; liste vide : écrit comme avant »"
+   },
+   {
+    "cas": "od d'un autre genre qu'une liste, ou une écriture sans ses lignes",
+    "fait": true,
+    "preuve": "tests/compta-lotA77j.test.js, test « fin d'année non lue (null, absente, illisible) : gérant refusé avec sa raison, rien d'écrit ni listé ; liste vide : écrit comme avant »"
+   },
+   {
+    "cas": "Part des autres lots (récapitulatif des virements) quand od est null",
+    "fait": true,
+    "preuve": "essai à la main sur une copie de tests/compta-lotA77k.test.js : récapitulatif présent et od null, aucune écriture, aucune part d'autre lot"
+   },
+   {
+    "cas": "Conciergerie, od null",
+    "fait": true,
+    "preuve": "tests/compta-lotA77L.test.js (od null : conciergerie refusée), inchangé et vert"
+   },
+   {
+    "cas": "Jeu du gérant absent et od null",
+    "fait": true,
+    "preuve": "tests/compta-lotA77j.test.js, test « fin d'année non lue (null, absente, illisible) : gérant refusé avec sa raison, rien d'écrit ni listé ; liste vide : écrit comme avant »"
+   },
+   {
+    "cas": "Solde du compte 467 du gérant quand la famille est refusée",
+    "fait": true,
+    "preuve": "tests/compta-lotA77j.test.js, test « fin d'année non lue (null, absente, illisible) : gérant refusé avec sa raison, rien d'écrit ni listé ; liste vide : écrit comme avant »"
+   },
+   {
+    "cas": "Journal d'avant rangé avec l'ancienne version",
+    "fait": true,
+    "preuve": "compta/preuves/journal-gerants.js, version « journal-gerants-3 », comptée dans VERSIONS de api/_compta_journal_lmnp.js"
+   },
+   {
+    "cas": "Liasse à jour, mais fin d'année en erreur (od null aussi)",
+    "fait": true,
+    "preuve": "même refus, même raison écrite pour les trois causes : tests/compta-lotA77j.test.js, test « fin d'année non lue (null, absente, illisible) : gérant refusé avec sa raison, rien d'écrit ni listé ; liste vide : écrit comme avant »"
+   },
+   {
+    "cas": "Ligne d'une écriture de fin d'année sans compte ou au débit illisible",
+    "fait": true,
+    "preuve": "tests/compta-lotA77j.test.js, test « fin d'année non lue (null, absente, illisible) : gérant refusé avec sa raison, rien d'écrit ni listé ; liste vide : écrit comme avant »"
+   },
+   {
+    "cas": "Les loyers des gérants quand la famille s'arrête",
+    "fait": true,
+    "preuve": "tests/compta-lotA77d.test.js, test « GER-1 : jeu du gérant plus récent que la liasse, ou liasse absente : gérant refusé, rien d'écrit, dit en code ; liasse refaite : écrit »"
+   },
+   {
+    "cas": "Nouveau jeu de gérant posé après la liasse",
+    "fait": true,
+    "preuve": "tests/compta-lotA77d.test.js, test « GER-1 : jeu du gérant plus récent que la liasse, ou liasse absente : gérant refusé, rien d'écrit, dit en code ; liasse refaite : écrit »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA77j.test.js, test « fin d'année non lue (null, absente, illisible) : gérant refusé avec sa raison, rien d'écrit ni listé ; liste vide : écrit comme avant »",
+   "service_sature": "tests/compta-lotA77d.test.js, test « A77j : jeu changé pendant le passage ou lecture ratée : rien d'écrit ; module en erreur : journal gardé, dit ; lignes reliées à une pièce passées, null si verdicts absents »",
+   "donnee_absente": "tests/compta-lotA77d.test.js, test « GER-1 : jeu du gérant plus récent que la liasse, ou liasse absente : gérant refusé, rien d'écrit, dit en code ; liasse refaite : écrit »"
+  },
+  "tests": "essais des deux lots : 0 échec ; suite complète relancée après la fusion de recette : 0 échec",
+  "retour_arriere": "git revert du lot : le journal est refait à la nuit suivante",
+  "controle_en_ligne": "Après le Classement de la nuit : 105 écritures des gérants comme avant le lot, aucun « gerants-refusees »"
+ }
+}

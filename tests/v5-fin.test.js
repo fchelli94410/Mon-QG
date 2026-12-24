@@ -56,8 +56,8 @@ test('échéance exacte : au centime, dans la fenêtre « prélèvement » de sa
 });
 
 test('attestation d’artisan : plusieurs virements seulement si leur somme est exacte ; sinon question avec les montants', () => {
-  const att = (m) => [`LMNP26/Arles/2026-02-01 - Attestation Bidjad Bendjeddou - ${m} - Arles.pdf`];
-  const v = (date, montant) => op('bunq Arles', date, montant, 'VIR SEPA POUR: BIDJAD BENDJEDDOU');
+  const att = (m) => [`LMNP26/Arles/2026-02-01 - Attestation Bertin Bellecombe - ${m} - Arles.pdf`];
+  const v = (date, montant) => op('bunq Arles', date, montant, 'VIR SEPA POUR: BERTIN BELLECOMBE');
   let r = pointer([v('2026-02-10', 100), v('2026-03-01', 70)], att('170,00 €'), {});
   assert.deepEqual(r.map((x) => x.statut), ['justifié', 'justifié'], '100 + 70 = 170 au centime');
   assert.deepEqual(r[0].plusieursDebits, r[1].plusieursDebits);
@@ -66,11 +66,11 @@ test('attestation d’artisan : plusieurs virements seulement si leur somme est 
   assert.deepEqual(r.map((x) => x.statut), ['justifié', 'justifié', 'à justifier']);
   assert.match(r[2].question, /pas la somme exacte/);
   // somme différente d'un centime : rien de justifié
-  r = pointer([v('2026-02-10', 100), v('2026-03-01', 69.99)], att('170,00 €'), {});
+  r = pointer([v('2026-02-10', 100), v('2026-03-01', 78.99)], att('179,00 €'), {});
   assert.deepEqual(r.map((x) => x.statut), ['à justifier', 'à justifier']);
-  assert.match(r[0].question, /ces 2 virements font 169,99 €/);
+  assert.match(r[0].question, /ces 2 virements font 178,99 €/);
   // attestation sans montant dans son nom : question, jamais justifiée
-  r = pointer([v('2026-02-10', 100), v('2026-03-01', 70)], ['LMNP26/Arles/2026-02-01 - Attestation Bidjad Bendjeddou - Arles.pdf'], {});
+  r = pointer([v('2026-02-10', 100), v('2026-03-01', 70)], ['LMNP26/Arles/2026-02-01 - Attestation Bertin Bellecombe - Arles.pdf'], {});
   assert.ok(r.every((x) => x.statut === 'à justifier' && /sans montant/.test(x.question)), JSON.stringify(r));
   // relecture du 07/12 (M1) : plusieurs groupes tombent juste (100 + 70 ou 70 + 100 sur 3 virements) : question, on ne choisit pas
   r = pointer([v('2026-02-10', 100), v('2026-03-01', 70), v('2026-03-15', 100)], att('170,00 €'), {});
@@ -78,16 +78,16 @@ test('attestation d’artisan : plusieurs virements seulement si leur somme est 
   assert.match(r[0].question, /plusieurs groupes/);
   // chaque virement va au papier de l'artisan dont la date est la plus proche, pas au premier trouvé
   // (relecture F-1 : un papier daté compte à 150 jours au plus ; celui de 2025-11 est hors fenêtre, celui sans date passe après)
-  const deux = ['LMNP26/Arles/2025-11-01 - Attestation Bidjad Bendjeddou - 100,00 € - Arles.pdf', 'LMNP26/Arles/Attestation Bidjad Bendjeddou - 300,00 € - Arles.pdf', 'LMNP26/Arles/2026-06-01 - Attestation Bidjad Bendjeddou - 250,00 € - Arles.pdf'];
+  const deux = ['LMNP26/Arles/2025-11-01 - Attestation Bertin Bellecombe - 100,00 € - Arles.pdf', 'LMNP26/Arles/Attestation Bertin Bellecombe - 300,00 € - Arles.pdf', 'LMNP26/Arles/2026-06-01 - Attestation Bertin Bellecombe - 250,00 € - Arles.pdf'];
   r = pointer([v('2026-05-20', 150), v('2026-06-03', 100)], deux, {});
   assert.deepEqual(r.map((x) => x.statut), ['justifié', 'justifié'], JSON.stringify(r));
   assert.ok(r.every((x) => x.justif === deux[2]));
   // relecture du 07/12 (F-1) : virement dans la fenêtre de deux papiers datés du même artisan : question
-  r = pointer([v('2026-05-20', 150)], ['LMNP26/Arles/2026-02-01 - Attestation Bidjad Bendjeddou - 400,00 € - Arles.pdf', 'LMNP26/Arles/2026-06-01 - Attestation Bidjad Bendjeddou - 250,00 € - Arles.pdf'], {});
+  r = pointer([v('2026-05-20', 150)], ['LMNP26/Arles/2026-02-01 - Attestation Bertin Bellecombe - 400,00 € - Arles.pdf', 'LMNP26/Arles/2026-06-01 - Attestation Bertin Bellecombe - 250,00 € - Arles.pdf'], {});
   assert.equal(r[0].statut, 'à justifier');
   assert.match(r[0].question, /fenêtre de 2 papiers/);
   // papier daté à 151 jours : hors fenêtre (151 n'est qu'une clé de tri des papiers sans date)
-  r = pointer([v('2026-07-01', 150)], ['LMNP26/Arles/2026-01-31 - Attestation Bidjad Bendjeddou - 300,00 € - Arles.pdf'], {});
+  r = pointer([v('2026-07-01', 150)], ['LMNP26/Arles/2026-01-31 - Attestation Bertin Bellecombe - 300,00 € - Arles.pdf'], {});
   assert.equal(r[0].candidat, undefined, JSON.stringify(r));
 });
 

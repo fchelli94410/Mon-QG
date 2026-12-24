@@ -16,7 +16,7 @@ test('un fichier qui charge le navigateur est reconnu, quelle que soit la façon
 
 test('les fichiers d’écran du dépôt sont trouvés sans liste ; ni ce fichier, ni plan-tests', () => {
   const l = fichiersEcran();
-  for (const f of ['navigateur', 'ecrans-compta-tel', 'papiers-a-valider', 't6-ecran']) assert.ok(l.includes(`tests/${f}.test.js`), f);
+  for (const f of ['navigateur', 'ecrans-compta-tel', 'papiers-a-valider', 'sans-justificatif-ecran', 'ecarts-constates-ecran', 't6-ecran']) assert.ok(l.includes(`tests/${f}.test.js`), f);
   for (const f of ['tests-ecran', 'plan-tests']) assert.ok(!l.includes(`tests/${f}.test.js`), f);
   // tout test qui se saute sans navigateur est dans la liste : un oubli ne se verrait pas ailleurs
   for (const f of readdirSync(new URL('.', import.meta.url)).filter((x) => x.endsWith('.test.js') && x !== 'tests-ecran.test.js')) if (/chromium\.launch\(|(?:Chromium|Playwright) absent'/.test(lire(`tests/${f}`))) assert.ok(l.includes(`tests/${f}`), f);

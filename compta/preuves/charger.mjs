@@ -17,13 +17,16 @@ import { lireReleve, jugerReleve, jugerChaine, VERSION_LECTEUR } from './releves
 import { couvertureAnnee, couvreFinAnnee, soldeFinAnnee } from './comptes.js';
 import { estScan, texteOcrColonnes } from './ocr-colonnes.js';
 import { texteOffice } from '../faits/texte-office.js';
+import { aJuger, controlerRythmes, fecManquant, jourDuPassage, releveAttendu } from './annee-en-cours.js';
 import { bilanFichiers, nouveauCompte, opDirecte, prendreFichier } from './fichier-direct.js';
+import { ligneDossiers } from './dossiers.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
 const ENTITE = typeof args.entite === 'string' && /^[A-Za-z]{2,20}$/.test(args.entite) ? args.entite : 'LMNP';
 const ENT = ENTITE === 'LMNP' ? '' : `&entite=${ENTITE}`;
 const BASE = adresse();
+const lireConfig = createRequire(import.meta.url);
 
 async function jeton(/** @type {AbortSignal | undefined} */ signal) {
   const r = await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=mon-qg`, { headers: { Authorization: `bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` }, signal });
@@ -39,7 +42,7 @@ export async function appli(q, corps) {
     return prendreFichier(q, { demander: (x, signal) => appliUneFois(x, undefined, signal), compte: fichiers, comparer: Number(process.env.COMPARER_FICHIERS) || 0 });
   }
   // coupure réseau (« fetch failed ») : lectures et calcul d'empreintes relancés 2 fois ; jamais une écriture (op=charger)
-  const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|scansrobot|cacherobot|fecfaits|plateformefaits|gerantfaits|relevefaits|documentsfaits|avisfaits|journallmnp)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14) ; cacherobot : lecture ou rangement de la mémoire du robot, rejouable ; scansrobot : idem
+  const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|scansrobot|cacherobot|fecfaits|plateformefaits|paypalfaits|gerantfaits|relevefaits|documentsfaits|archive|ouverturelmnp|formefec|ouvertureentite|avisfaits|journallmnp)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14) ; cacherobot : lecture ou rangement de la mémoire du robot, rejouable ; scansrobot : idem
   for (let essai = 1; ; essai++) {
     try { return await appliUneFois(q, corps); } catch (e) {
       if (!relancable || essai >= 3) throw e;
@@ -132,9 +135,11 @@ export function texteDocument(octets, nom, outils = {}) {
  * Lot FCI-B2-0 (22/12/2026) : grand livre du cabinet de l'entité en faits (lecteur gl du lot C1, compta/preuves/pieces-entite.mjs ›
  * rangerPieces, réutilisé tel quel) quand l'entité a un réglage pieces.<E>.gl mais pas d'étape « pièces et journal » (fec.<E> absent :
  * sinon cette étape le range déjà, jamais deux fois). Exactement un grand livre trouvé, sinon écart (robot rouge). Journal sans montant.
- * @param {number} an @param {string} entite @param {typeof appli} [appel] @param {(m: string) => void} [log] @returns {Promise<number>} écarts
+ * Lot annee-en-cours-1 : exercice pas encore à juger (juger = false) = FEC N-1 seulement (jamais reçu = « manquant », sans écart) ;
+ * grand livre et inventaire pas demandés, donc jamais comparés à du vide.
+ * @param {number} an @param {string} entite @param {typeof appli} [appel] @param {(m: string) => void} [log] @param {boolean} [juger] @returns {Promise<number>} écarts
  */
-export async function rangerGrandLivre(an, entite, appel = appli, log = console.log) {
+export async function rangerGrandLivre(an, entite, appel = appli, log = console.log, juger = true) {
   const J = createRequire(import.meta.url)('../../config/journal-entites.json');
   // lot FCI-B2-2-1 : fec.<E>.journal === false = FEC N-1 rangé ici (ouverture de l'inventaire), sans l'étape « pièces et journal »
   const fecSeul = !!(J.fec && J.fec[entite] && J.fec[entite].journal === false);
@@ -145,9 +150,11 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
   if (!(J.pieces && J.pieces[entite] && J.pieces[entite].gl) || (J.fec && J.fec[entite] && !fecSeul && !inventaire)) return 0;
   if (fecSeul || (J.fec && J.fec[entite] && inventaire)) { // FEC N-1 rangé avant l'inventaire (ouverture), appel idempotent
     const f = await appel(`op=fecfaits&an=${an - 1}&entite=${entite}`, {});
-    if (!f || !f.ok) { log(`ÉCART FEC ${entite} ${an - 1} : non rangé`); return 1; }
-    log(`FEC ${entite} ${an - 1} : ${f.lignes} lignes${f.deja ? ' (déjà rangé, rien relu)' : ''}`);
+    if (!juger && fecManquant(f)) log(`FEC ${entite} ${an - 1} : manquant (jamais rangé)`);
+    else if (!f || !f.ok) { log(`ÉCART FEC ${entite} ${an - 1} : non rangé`); return 1; }
+    else log(`FEC ${entite} ${an - 1} : ${f.lignes} lignes${f.deja ? ' (déjà rangé, rien relu)' : ''}`);
   }
+  if (!juger) { log(`grand livre et inventaire ${entite} ${an} : pas encore calculés, exercice pas encore à juger`); return 0; }
   const { rangerPieces } = await import('./pieces-entite.mjs');
   // lot FCI-32ter-1 : plaquette N-1 rangée avant l'inventaire (à-nouveaux comparés au bilan 2033-A N-1) ; panne = rouge, pièce absente = « à prouver »
   // relecture code (MOYEN 2) : panne de la plaquette N-1 = rouge à la fin, le grand livre et l'inventaire sont rangés quand même
@@ -183,7 +190,7 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
 
 /** lot FCI-robot-vert : raisons de non-lecture qui sont une panne du robot (passage rouge) ; « format non lu » = pièce à prouver */
 const PANNES = ['outil absent', 'fichier illisible'];
-export async function rangerFaitsDocuments(an, entite, appel = appli, log = console.log, texteDe = texteDuPdf, ocr = texteOcrColonnes, doc = texteDuDoc) {
+export async function rangerFaitsDocuments(an, entite, appel = appli, log = console.log, texteDe = texteDuPdf, ocr = texteOcrColonnes, doc = texteDuDoc, attente = false) {
   try {
     const l = await appel(`op=documents&an=${an}&entite=${entite}`);
     if (!l.ok) { log(l.erreur === 'entité sans documents suivis' ? 'documents : aucun suivi pour cette entité' : `ÉCART documents : ${sansChiffre(l.erreur)}`); return l.erreur === 'entité sans documents suivis' ? 0 : 1; }
@@ -223,11 +230,14 @@ export async function rangerFaitsDocuments(an, entite, appel = appli, log = cons
       // injoignable ou changé, fichier listé non rangé, classement non calculé)
       if (pannes) log(`ÉCART documents ${e.id} : ${pannes} fichier(s) non lu(s) par panne du robot (outil absent ou fichier illisible)`);
       if (!r.complet && !erreurs && !pannes && !(r.manquants > 0)) log(`documents ${e.id} : incomplet : à prouver listé (pas une erreur du robot)`);
-      if (derniere && !c.ok) log(`ÉCART classement : ${sansChiffre(c.erreur || 'non calculé')}`);
+      // lot annee-en-cours-1 : classement auquel il ne manque que la fin d'une année dont aucun relevé n'est en retard = pas un écart
+      const pasFini = attente && !c.ok && c.code === 'fin-annee';
+      if (derniere && pasFini) log(`classement ${entite} ${an} : pas encore calculé, année pas encore finie`);
+      else if (derniere && !c.ok) log(`ÉCART classement : ${sansChiffre(c.erreur || 'non calculé')}`);
       // lot FCI-32-1 : cases de TVA par trimestre (statuts comptés, aucun montant au journal public)
       if (derniere && c.ok && c.tva && !c.tva.ok) ecarts = 1; // TVA non calculée = vraie erreur (robot rouge)
       if (derniere && c.ok && c.tva) log(c.tva.sansObjet ? `TVA : ${sansChiffre(c.tva.sansObjet)}` : c.tva.ok ? `TVA par trimestre : ${Object.entries(c.tva.parTrimestre || {}).map(([t, n]) => `${t} ${Object.entries(/** @type {any} */ (n)).map(([s, k]) => `${k} ${s}`).join(', ')}`).join(' ; ')}${c.tva.debitsNonAttribues ? ` ; ${c.tva.debitsNonAttribues} débit(s) de TVA non attribué(s) à un trimestre` : ''}` : `TVA non calculée : ${sansChiffre(c.tva.erreur || '')}`);
-      if (erreurs || pannes || r.manquants > 0 || (derniere && !c.ok)) ecarts = 1;
+      if (erreurs || pannes || r.manquants > 0 || (derniere && !c.ok && !pasFini)) ecarts = 1;
     }
     return ecarts;
   } catch (e) { log(`ÉCART documents : ${sansChiffre(/** @type {Error} */ (e).message)}`); return 1; }
@@ -285,13 +295,47 @@ export const finDuNom = (l) => l.banque !== 'N26' || String(l.nom).slice(0, 10) 
 /** année suivante : faut-il lire le relevé d'après ? (préliminaire = sauté) @param {Record<string, any>} x @param {number} an */
 export const aLireEnsuite = (x, an) => !!x.preliminaire || !(x.erreur || !x.au || couvreFinAnnee(x.au, an));
 
+/**
+ * Lot annee-en-cours-1 : fin d'année d'un compte. Exercice à juger, ou fin d'année couverte : règle 7 telle quelle (31/12). Sinon, seule
+ * l'absence de relevé contenant le 31/12 peut être excusée (releveAttendu) ; tout autre écart de solde reste un écart.
+ * @param {{ id: string, debut?: string, fin?: string }} c @param {any[]} tries relevés lus, triés par fin @param {number} an
+ * @param {{ juger: boolean, jour: string, rythmes: any, finEnBase: () => Promise<string | null | undefined> }} x
+ * @returns {Promise<{ couverte: string[], solde: string[], dit: string | null, prouve: boolean, attente: boolean, retard: boolean }>} écarts, dans l'ordre du journal
+ */
+export async function finDAnnee(c, tries, an, x) {
+  const dernier = tries.length ? String(tries[tries.length - 1].au) : null;
+  const couvert = !!dernier && couvreFinAnnee(dernier, an);
+  // règle 7 : solde au 31/12 prouvé par deux calculs (jamais imprimé ici : dépôt public)
+  const partiel = (c.debut && c.debut > `${an}-01-01`) || (c.fin && c.fin < `${an}-12-31`);
+  const s31 = partiel ? { ok: false, ecart: "compte ouvert ou fermé en cours d'année : solde au 31/12 pas encore codé (à prouver)" } : soldeFinAnnee(tries, an);
+  const r = { couverte: couvert ? [] : ["fin d'année non couverte"], solde: s31.ok ? [] : [String(s31.ecart)], dit: /** @type {string | null} */ (null), prouve: s31.ok, attente: false, retard: false };
+  if (couvert || x.juger || partiel || !dernier) return { ...r, retard: !couvert };
+  const a = releveAttendu({ compte: c.id, an, jour: x.jour, dernier, base: await x.finEnBase() }, x.rythmes);
+  if (!a.attente) return { ...r, couverte: [a.message], solde: [], retard: true };
+  return { ...r, couverte: [], solde: s31.ecart === 'aucun relevé ne contient le 31/12' ? [] : r.solde, dit: a.message, attente: true };
+}
+
 /** PDF d'un relevé suivi (ou, lot Chelsy-35, d'une copie : « copie=1 », jamais chargée) par l'appli */
 const pdfDe = (/** @type {string} */ compte, /** @type {string} */ id, copie = false) => appli(requetePdf(compte, id, copie ? '&copie=1' : ''));
 
+/** état de la base du journal ; fins : dernière fin de relevé de chaque compte */
+const etatBase = (fins = false) => appli(`op=etat${fins ? '&fins=1' : ''}`);
+
 async function main() {
   if (!AN) throw new Error('--an=AAAA manquant');
+  // lot annee-en-cours-1 : exercice pas encore à juger = relevés jugés jusqu'au dernier attendu à ce jour
+  const jour = jourDuPassage(args.date === true ? '' : args.date), rythmes = lireConfig('../../config/rythmes-releves.json');
+  const juger = aJuger(AN, jour, lireConfig('../../config/annees-jugees.json'));
+  /** @type {Record<string, string> | null} */ let fins = null; let retards = 0, attentes = 0;
+  const finEnBase = async (/** @type {string} */ id) => {
+    if (!fins) { const e = await etatBase(true); if (!e.fins) return undefined; fins = e.fins; }
+    return /** @type {Record<string, string>} */ (fins)[id] || null;
+  };
   const liste = await appli(`op=releves&an=${AN}${ENT}`);
   if (!liste.ok) { console.log(`::error::liste des relevés : ${sansChiffre(liste.erreur)}`); process.exit(1); }
+  console.log(ligneDossiers(liste.comptes));
+  const defauts = juger ? [] : controlerRythmes(rythmes, lireConfig('../../config/comptes-suivis.json').comptes.map((/** @type {any} */ c) => c.id));
+  if (defauts.length) { console.log(`::error::config/rythmes-releves.json : ${defauts.join(' ; ')}`); process.exit(1); }
   let ecarts = 0, total = 0, charges = 0, ops = 0, scans = 0;
   // lot base 4a : textes lus (jamais envoyés avec op=charger) et relevés à ranger en faits
   /** @type {Map<string, string>} */ const textes = new Map();
@@ -350,15 +394,15 @@ async function main() {
     if (ch.ruptures.length) { ecarts++; console.log(`ÉCART ${c.id} : soldes non enchaînés (relevés ${ch.ruptures.join(', ')})`); }
     if (ch.trous.length) { ecarts++; console.log(`ÉCART ${c.id} : période non continue, relevé manquant avant les relevés ${ch.trous.join(', ')}`); }
     if (tries.length && (!tries[0].du || tries[0].du > `${AN}-01-01`)) { ecarts++; console.log(`ÉCART ${c.id} : début d'année non couvert`); }
-    if (!tries.length || String(tries[tries.length - 1].au) < `${AN}-12-31`) { ecarts++; console.log(`ÉCART ${c.id} : fin d'année non couverte`); }
+    const fa = await finDAnnee(c, tries, AN, { juger, jour, rythmes, finEnBase: () => finEnBase(c.id) });
+    for (const m of fa.couverte) { ecarts++; console.log(`ÉCART ${c.id} : ${m}`); }
+    if (fa.retard) retards++;
+    if (fa.attente) attentes++;
     // règle 9 : pas encore de règle « une seule ligne » codée (aucun cas sur 2025) : un cas = écart à trancher, jamais silencieux
     const dbl = doublonsEntreReleves(tries);
     if (dbl) { ecarts++; console.log(`ÉCART ${c.id} : ${dbl} opération(s) lue(s) dans deux relevés (règle 9 à appliquer)`); }
-    // règle 7 : solde au 31/12 prouvé par deux calculs (jamais imprimé ici : dépôt public)
-    const partiel = (c.debut && c.debut > `${AN}-01-01`) || (c.fin && c.fin < `${AN}-12-31`);
-    const s31 = partiel ? { ok: false, ecart: "compte ouvert ou fermé en cours d'année : solde au 31/12 pas encore codé (à prouver)" } : soldeFinAnnee(tries, AN);
-    if (!s31.ok) { ecarts++; console.log(`ÉCART ${c.id} : ${s31.ecart}`); }
-    console.log(`${c.id} : OK ${okCompte}/${lectures.length} relevés${s31.ok ? ', solde au 31/12 prouvé' : ''}`);
+    for (const m of fa.solde) { ecarts++; console.log(`ÉCART ${c.id} : ${m}`); }
+    console.log(`${c.id} : OK ${okCompte}/${lectures.length} relevés${fa.prouve ? ', solde au 31/12 prouvé' : ''}${fa.dit ? ` ; ${fa.dit}` : ''}`);
   }
   // lot Chelsy-35 : copies de l'année (config copies) : chacune doublon d'un relevé lu (même empreinte, ou copieDe), sinon écart
   for (const c of liste.comptes) {
@@ -377,12 +421,12 @@ async function main() {
     if ((c.copies || []).length) console.log(`${c.id} : ${(c.copies || []).length} copie(s), ${exactes} même PDF qu'un relevé lu, ${lectures} même lecture qu'un relevé lu`);
   }
   if (envoi.length) ecarts += await rangerFaitsReleves(AN, envoi, textes, appli, console.log, ENT);
-  if (ENT) ecarts += await rangerFaitsDocuments(AN, ENTITE); // lot FCI-31b-1 : après les relevés (le classement les lit)
-  if (ENT) ecarts += await rangerGrandLivre(AN, ENTITE); // lot FCI-B2-0 : grand livre du cabinet en faits (entité sans étape « pièces et journal »)
-  const etat = await appli('op=etat');
+  if (ENT) ecarts += await rangerFaitsDocuments(AN, ENTITE, appli, console.log, texteDuPdf, texteOcrColonnes, texteDuDoc, !juger && attentes > 0 && !retards); // lot FCI-31b-1 : après les relevés (le classement les lit)
+  if (ENT) ecarts += await rangerGrandLivre(AN, ENTITE, appli, console.log, juger); // lot FCI-B2-0 : grand livre du cabinet en faits (entité sans étape « pièces et journal »)
+  const etat = await etatBase();
   console.log(`base : ${etat.tables ? `${etat.releves} relevés, ${etat.lignes} lignes, ${etat.sansReleve} ligne(s) sans relevé connu${etat.attendu !== etat.lignes ? ', lignes ≠ total des relevés' : ''}` : `illisible (${sansChiffre(etat.erreur)})`}`);
   if (!etat.ok) ecarts++;
-  console.log(`${AN} ${ENTITE} : ${total} relevés lus dont ${scans} scan(s) lu(s) par OCR, ${ops} opérations${args.charger ? `, ${charges} relevé(s) ajouté(s)` : ''} ; ${ecarts ? `${ecarts} ÉCART(S)` : 'OK'}`);
+  console.log(`${AN} ${ENTITE} : ${total} relevés lus dont ${scans} scan(s) lu(s) par OCR, ${ops} opérations${args.charger ? `, ${charges} relevé(s) ajouté(s)` : ''} ; ${ecarts ? `${ecarts} ÉCART(S)` : attentes ? 'OK à ce jour, année pas encore finie' : 'OK'}`);
   process.exit(ecarts ? 1 : 0);
 }
 

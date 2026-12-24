@@ -41,6 +41,9 @@
           }
         },
         "releve": "taxe-abritel",
+        "paiements": "paiements-abritel",
+        "typesPayes": ["Payé"],
+        "_paiements": "Lot A-55d : rapport de paiement d'Abritel (une ligne par paiement). Taxe hors du brut prouvée si, sur chaque ligne du séjour, Vos Revenus − Taxe de séjour (négative) − Frais de transaction = Montant à régler, si la taxe égale le rapport officiel, et si revenus, commission + frais et paiement égalent l'export. typesPayes = liste fermée : une ligne « Remboursé » ou sans type laisse le séjour à prouver.",
         "_releve": "Lot A-55-56 : la preuve est le rapport officiel d'Abritel « taxe de séjour » : colonnes « Taxes perçues et versées par Abritel » et « Taxes perçues et versées par vous ». « champs » (export des revenus) reste sans rôle : ces deux colonnes ne prouvent pas la taxe versée ; non nulles, elles créent un doute (« Impôts retenus » : 706 à prouver ; « Owner Remits » : séjour à prouver)."
       },
       "booking": {
@@ -58,6 +61,8 @@
         },
         "delaiBanque": 7,
         "reglesBanque": ["booking"],
+        "vente": "ventes",
+        "_vente": "Lot A-55c : étiquette de la facture de la plateforme qui donne le loyer (jeux ci-dessus) ; elle doit égaler, au centime, la somme (Montant + taxe négative) des séjours partis le même mois, sinon le versement reste à prouver. Versement classé directement au 706 : à prouver dès que des factures (jeux) sont configurées, car la vente serait peut-être comptée deux fois.",
         "_releve": "Lot A-55-56 : la preuve est le récapitulatif mensuel des versements (colonne « Taxe de séjour » négative = retenue par Booking ; Montant + taxe + commission + frais = Net), séjour par séjour contre le relevé des réservations du jeu « nuits ». attendu = valeurs imprimées admises (liste fermée, lues sur les relevés réels) ; delaiBanque = jours entre le versement et la ligne de banque ; reglesBanque = règles de config/classement.json qui reconnaissent un versement de Booking (un loyer du même montant ne prouve rien)."
       },
       "conciergerie": {
@@ -71,6 +76,28 @@
         "_source": "factures mensuelles de la conciergerie (config/intermediaires.json, lecteur cleerz-facture) : étiquettes rangées « ttc », « commission », « encaisse », « date » ; aucune étiquette de taxe de séjour n'est lue. Lot A-55-56 : le rapport mensuel de Courbevoie liste des réservations manuelles dont le numéro ou les dates ne correspondent à aucun séjour taxé d'une plateforme, et le rapport de la seconde annonce manque : reste à prouver."
       }
     },
+    "sansObjet": [
+      {
+        "bien": "courbevoie",
+        "plateforme": "booking",
+        "annee": 2025,
+        "piece": "LMNP25/Courbevoie/2025 - Cleerz - Rapport annuel - Courbevoie.pdf",
+        "source": "rapport annuel de la conciergerie : les seules réservations Booking y sont annulées, à 0 ; total du rapport égal aux 12 factures de l'année",
+        "du": "2025-01-01",
+        "au": "2025-12-31",
+        "annonces": [
+          {
+            "re": "^PRS - T1 Paix - \\S+$",
+            "preuve": "annonce du rapport annuel 2025 de la conciergerie"
+          },
+          {
+            "re": "^PRS - T1 Paix - \\S+ III$",
+            "preuve": "première apparition dans les rapports de la conciergerie en mars 2026"
+          }
+        ]
+      }
+    ],
+    "_sansObjet": "Lot A-55d : plateforme d'un bien sans aucun séjour de l'année, dite par une pièce lue. Admise seulement si la période couvre l'année entière et si chaque annonce de conciergerie du bien (config/lmnp.json) est citée avec sa preuve ; tout fait lu contraire (séjour, versement, facture, virement, relevé fiscal) gagne : à prouver.",
     "manque": "plateforme notée « manque » dans config/lmnp.json › biens[].nuits : aucune source rangée",
     "reversement": {
       "regles": [],
@@ -215,6 +242,30 @@
         "plateforme": "abritel",
         "dossier": "LMNP{aa-1}/Saint-Maurice",
         "motif": "^{an-1} - Abritel - Rapport taxe de séjour .*\\.csv$"
+      },
+      {
+        "id": "paiements-abritel-saintmaurice",
+        "sorte": "paiements-abritel",
+        "plateforme": "abritel",
+        "bien": "saintmaurice",
+        "dossier": "LMNP{aa}/Saint-Maurice",
+        "motif": "^(?:{an}|{an-1}) - Abritel - Rapport de paiement .*\\.csv$"
+      },
+      {
+        "id": "paiements-abritel-arles",
+        "sorte": "paiements-abritel",
+        "plateforme": "abritel",
+        "bien": "arles",
+        "dossier": "LMNP{aa}/Arles",
+        "motif": "^(?:{an}|{an-1}) - Abritel - Rapport de paiement .*\\.csv$"
+      },
+      {
+        "id": "paiements-abritel-courbevoie",
+        "sorte": "paiements-abritel",
+        "plateforme": "abritel",
+        "bien": "courbevoie",
+        "dossier": "LMNP{aa}/Courbevoie",
+        "motif": "^(?:{an}|{an-1}) - Abritel - Rapport de paiement .*\\.csv$"
       },
       {
         "id": "versements-booking-saintmaurice",

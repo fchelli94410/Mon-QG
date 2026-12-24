@@ -1,0 +1,102 @@
+{
+  "lot": "scans-recherche-1",
+  "objet": "Recherche des textes de scans par l'index des mots existant, sans index ni changement de structure",
+  "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+  "relecteur": "aaf5b2b4fca21d8d0, ae56f9d46ebd50410, a52c17c9c7d1e497b",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "6d1659f561ae0db8ec7e862d0b2862be4f5bbbb8",
+  "relu": "c5a656725ec0f9042070e0227c8aff57002a1778",
+  "rapport": "docs/lots/LOT-scans-recherche-1-relecture.md",
+  "rapport_sha256": "4e160ebeb6f9fb694cfa0dddb2410fcf7ab6c2979a0096567cf973a0a683ea72",
+  "regles_comptables": "aucune : recherche de fichiers seulement, aucun chiffre",
+  "fin": {
+    "points": [
+      {
+        "demande": "Recherche des scans en base : mesurer d'abord les 15 s, puis corriger par le code (requête plus étroite, par clé ou par petits paquets)",
+        "fait": true,
+        "preuve": "explain analyze du 23/12/2026 sur la vraie base : 6,5 s avant (73 180 lignes lues) ; après, 27 ms pour 2 noms, 1,06 s pour 50"
+      },
+      {
+        "demande": "Aucun index, aucun changement de structure de la base",
+        "fait": true,
+        "preuve": "git diff base..relu : api/_scans.js, tests/scans.test.js, un compteur dans .github/workflows/memoire.yml ; aucun SQL"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Paquet de 50 noms ordinaires",
+        "fait": true,
+        "preuve": "tests/scans.test.js : « chaque requête porte les mots ET le titre exact » et C116 (paquets de 50) ; mesuré sur la vraie base : 484 lignes trouvées pour 50 noms"
+      },
+      {
+        "cas": "Nom avec accents, écrit d'une autre façon en base (NFC ou NFD), ou avec un espace double",
+        "fait": true,
+        "preuve": "tests/scans.test.js : « condition de mots d'un nom »"
+      },
+      {
+        "cas": "Nom qui garde un caractère hors ASCII après cela (« – », « œ », « € », « 1️⃣.pdf », U+FEFF, lettres mal décodées)",
+        "fait": true,
+        "preuve": "tests/scans.test.js : « condition de mots d'un nom » ; vraie base : 844 lignes sur 849 retrouvées, les 5 autres sans mot utilisable"
+      },
+      {
+        "cas": "Nom sans aucun mot cherchable : ni chiffre, ni lettre.lettre, ni 4 lettres de suite hors des petits mots ignorés par la base (« Le. », « Et des », « Pour vous », « Avec vous », « – »)",
+        "fait": true,
+        "preuve": "tests/scans.test.js : « nom sans mot cherchable = null » et « gardé sans requête, compté à part »"
+      },
+      {
+        "cas": "Paquet ou lot fait seulement de noms sans mot cherchable",
+        "fait": true,
+        "preuve": "tests/scans.test.js : « gardé sans requête » (lot 2 : aucune requête)"
+      },
+      {
+        "cas": "Nom hors ASCII réduit à un mot courant (« Facture €.pdf »)",
+        "fait": true,
+        "preuve": "tests/scans.test.js : « condition de mots » ; mesuré sur la vraie base : 0,66 s"
+      },
+      {
+        "cas": "Même nom de fichier dans plusieurs dossiers (jusqu'à 101 fois en base)",
+        "fait": true,
+        "preuve": "tests/scans.test.js : « même nom dans un autre dossier » ; jusqu'à 101 lignes par nom, sous le plafond"
+      },
+      {
+        "cas": "Réponse de 1 000 lignes ou plus (plafond) : des lignes peuvent manquer",
+        "fait": true,
+        "preuve": "tests/scans.test.js : « réponse au plafond de 1 000 lignes »"
+      },
+      {
+        "cas": "Nom avec guillemet, virgule, parenthèse, apostrophe ou barre oblique inverse",
+        "fait": true,
+        "preuve": "tests/scans.test.js : « condition de mots » (échappement) et « une condition de mots par nom du paquet » (& et #)"
+      },
+      {
+        "cas": "Texte sans ligne pour ce nom ET ce dossier (le même nom existe ailleurs)",
+        "fait": true,
+        "preuve": "tests/scans.test.js : « même nom dans un autre dossier = absent »"
+      },
+      {
+        "cas": "Fichier vraiment absent de la base, nom simple",
+        "fait": true,
+        "preuve": "tests/scans.test.js : « import : texte recopié » (fichier inconnu mis dans le « reste »)"
+      },
+      {
+        "cas": "Lot « reste » de textes en attente",
+        "fait": true,
+        "preuve": "tests/scans.test.js : C116 (reste relu une fois par jour) et scans-garder-1"
+      },
+      {
+        "cas": "Adresse de requête trop longue (les noms y sont deux fois)",
+        "fait": true,
+        "preuve": "tests/scans.test.js : « chaque requête porte les mots ET le titre exact, dans la limite d'adresse »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/scans.test.js : « C116 (F6) : un texte poison »",
+      "service_sature": "tests/scans.test.js : scans-garder-1 (57014) : texte gardé pour demain",
+      "donnee_absente": "tests/scans.test.js : « import : texte recopié » : fichier inconnu mis de côté"
+    },
+    "tests": "suite complète après fusion de la recette : 7 822 tests, 0 échec, en 4 parties ; tsc et eslint sans erreur ; après le dernier commit (2 lignes de test), les 21 tests du fichier, 0 échec",
+    "retour_arriere": "git revert des trois commits ; aucune donnée à refaire",
+    "controle_en_ligne": "en partie, le 23/12/2026 : recherche rejouée sur la vraie base après sa réécriture, en lecture seule, avec 50 vrais noms de fichiers : 50 retrouvés sur 50 en 0,5 s, par l'index des mots. À faire au premier passage du robot Mémoire (éteint, prévu le 27/12) : lots en attente relus sans « recherche ratée », nombre de textes rangés"
+  }
+}

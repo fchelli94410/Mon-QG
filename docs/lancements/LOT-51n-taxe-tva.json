@@ -1,0 +1,114 @@
+{
+ "lot": "51n-taxe-tva",
+ "demande": [
+  "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier les deux choix taxe de séjour par plateforme et TVA, franchise en base"
+ ],
+ "existant": "Lots 51h à 51m : forme « parties », listes fermées dans tests/compta-lot51e.test.js, outil tests/aide-pannes.js. Les deux choix ont une panne chacun et un « non_couvert ». Leurs essais existent déjà (tests/compta-taxe-tva.test.js, tests/compta-lotA55-56.test.js).",
+ "methode": "Comparées : A) garder une panne par choix (laisse les trous) ; B) réécrire des essais (doublons) ; C) retenue : « parties », essai cité choisi à la main pour contenir le cas nommé. Mesure : 26 pannes vues sur 26 en 3 secondes. Aucun code de calcul ni essai changé.",
+ "preuve_de_fin": "tests/regles-choix.json : taxe de séjour 14 essais, 2 sans code, 1 hors règle ; TVA 12, 4 sans code ; soit 26 essais, 6 sans code, 1 hors règle. Recette rouge si une panne n'est plus vue, si un mot d'un choix n'est plus couvert, si une phrase change de sorte.",
+ "cas_reels": [
+  {
+   "cas": "Airbnb : une réservation sur deux imprime une taxe",
+   "attendu": "« à prouver », pas « collectée par la plateforme »",
+   "piege": true
+  },
+  {
+   "cas": "Abritel : séjour payé absent du rapport, taxe nulle, ou taxe à reverser par le loueur",
+   "attendu": "trois pannes",
+   "piege": true
+  },
+  {
+   "cas": "Booking : séjour sans taxe retenue",
+   "attendu": "panne : « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Réservation annulée, taxe vide, nulle, ou au contraire imprimée",
+   "attendu": "deux pannes : pas un séjour, sauf si une taxe est imprimée",
+   "piege": true
+  },
+  {
+   "cas": "Taxe dans le montant brut du loyer, ou reversement classé au 706",
+   "attendu": "écarts vus, quatre pannes",
+   "piege": true
+  },
+  {
+   "cas": "Séjour payé en direct",
+   "attendu": "« à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Commune au forfait",
+   "attendu": "dite en « sans_code » : à vérifier à la main",
+   "piege": true
+  },
+  {
+   "cas": "Franchise : pièce d'une autre année, ou chiffre lu seulement au cabinet",
+   "attendu": "autre année, ou raison écrite sans pièce : « à prouver » ; que la pièce ne vienne pas du cabinet est dit en « sans_code »",
+   "piege": true
+  },
+  {
+   "cas": "Franchise : source sans l'article 293 B",
+   "attendu": "refusée",
+   "piege": true
+  },
+  {
+   "cas": "Airbnb : revenus moins frais différents du montant ; taxe à reverser différente de la banque",
+   "attendu": "deux pannes : « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Ligne au 4456 ou au 4457 d'un bien en franchise ou exonéré",
+   "attendu": "deux pannes : écart ; le 4457 d'un bien exonéré est dit non essayé",
+   "piege": true
+  },
+  {
+   "cas": "Commission étrangère : un centime d'écart, facture absente, facture utilisée deux fois, mauvais compte",
+   "attendu": "quatre pannes",
+   "piege": true
+  },
+  {
+   "cas": "Seuils et total des recettes",
+   "attendu": "dits en « sans_code » : lus à la main",
+   "piege": true
+  },
+  {
+   "cas": "Chaque réservation taxée et reversée par la plateforme",
+   "attendu": "essai existant : « plateforme »",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "tableau illisible ou partie incomplète : échec qui nomme le choix ; essai sauté, en double ou panne jamais chargée : échec",
+  "service_sature": "aucun réseau ; quatre essais à la fois, 60 secondes chacun : « trop long », jamais « panne vue »",
+  "donnee_absente": "morceau de code, fichier ou titre disparu : échec qui nomme la partie"
+ },
+ "limites": "Une panne ne prouve que « prouve ». Régime de la commune, seuils et recettes : vérifiés à la main. Aucune écriture d'autoliquidation. L'étape 51 n'est pas cochée.",
+ "avis_avant_code": {
+  "relecteur": "agents indépendants sonnet af6a42a7c4a46aca4 puis ae5903047071be26d",
+  "verdict": "pro",
+  "avis": "Premier avis « non » : la panne « franchise, ligne au 4456 ou au 4457 » rougissait sur une facture étrangère, pas sur une ligne 445 d'un bien en franchise ; corrigée, ainsi que l'origine de la pièce et l'autoliquidation absente, ajoutées en « sans_code ». Second avis « pro » : 26 pannes vues, 6 sans code, 1 hors règle, aucun grave ni moyen ; phrase de l'autoliquidation précisée."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot 51m-quatre relu « pro » et poussé en recette (67b35d17), base de ce lot"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "tests/regles-choix.json et tests/compta-lot51e.test.js seulement ; aucun fichier de l'étape 72, aucun code de calcul"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "tout est dans le dépôt, exemples inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "pannes en mémoire seulement"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert, rien en base"
+  }
+ }
+}

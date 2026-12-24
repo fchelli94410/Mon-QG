@@ -17,7 +17,8 @@ import { jugerParContrat } from './contrat-loyer.js';
 // contrepartie (annule) ; un seul calcul : le classement lit ces champs, jamais les pièces
 // verdicts-3 (lot A26c) : les lignes classées « lmnp » sont jugées aussi (règle 4 : document ET banque)
 // verdicts-4 (lot A26d) : une ligne sans pièce reliée, classée par une règle liée à un contrat, est jugée sur ce contrat
-export const VERSION_VERDICTS = 'verdicts-4';
+// verdicts-5 (lot A26h) : contrat de nature « attestation » : ligne reliée à UN débit attesté (dates du tableau, fenêtre de 4 jours)
+export const VERSION_VERDICTS = 'verdicts-5';
 /** types de ligne jugés : pièce attendue, et charge ou recette classée LMNP par sa règle (lot A26c) */
 export const TYPES_JUGES = ['piece', 'lmnp'];
 export const VERDICTS = ['reliee', 'perso', 'annule', 'a-prouver'];

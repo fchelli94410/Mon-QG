@@ -1,0 +1,179 @@
+{
+  "lot": "52e-montants-essais",
+  "demande": [
+    "Coordinateur, 23/12, 22 h 04 : « Si celle-ci tient, le nettoyage des essais et documents redevient utile : commence-le aussitôt après, sans affaiblir un essai. »"
+  ],
+  "existant": "tests/valeurs-privees.test.js compte, par fichier et par genre, les lignes de tests/ qui portent un montant des réglages privés : 119 au centime et 403 en euros entiers, dans 105 fichiers (tests/valeurs-privees-restantes.json). Deux familles : A) essais sur un cas construit dans l'essai, où le montant n'a pas de sens propre ; B) essais qui comparent aux vrais réglages ou aux vrais papiers de 2025. Le lot 52c-noms a déjà remplacé les noms de la même façon.",
+  "methode": "Comparé : A) finir chaque ligne par « // inventé » : le montant resterait public, écarté ; B) chiffrer tous les essais : illisibles et sautés sur un poste, écarté ; C) retenu : famille A seulement, le même montant remplacé partout dans le fichier par un montant inventé (centimes, euros à la française, à l'anglaise, euros entiers), en gardant le nombre de chiffres, les écarts voulus (au centime, à l'euro, au seuil) et les sommes ; puis l'essai relancé avant et après, même nombre de réussis et de sautés. La famille B (montants lus des vrais réglages) va au lot suivant, 52f, par un jeu chiffré.",
+  "preuve_de_fin": "pour chaque fichier touché, mêmes nombres d'essais réussis et sautés avant et après, avec le vrai jeu et avec l'exemple ; le compte de tests/valeurs-privees-restantes.json baisse d'autant, écrit par recompte ; aucune ligne de code hors tests/ touchée ; aucun assert retiré ni ajouté (compté par programme) ; chaque montant changé est faussé seul, occurrence par occurrence, d'une unité, avant puis après le remplacement : l'essai doit réagir pareil (mêmes essais en échec, comparés par leur nom, avant et après) ; en plus, pannes posées dans le code, au moins une par famille (seuil, lecture d'un texte, total, attendu négatif), vues avant et après ; relecture indépendante du diff entier.",
+  "cas_reels": [
+    {
+      "cas": "Montant opaque répété dans l'entrée et l'attendu (en euros à l’entrée, en centimes dans l’attendu)",
+      "attendu": "remplacé partout par la même valeur inventée, sous toutes ses formes",
+      "piege": false
+    },
+    {
+      "cas": "Deux montants qui diffèrent exprès d'un centime ou d'un euro (tolérance)",
+      "attendu": "même décalage pour les deux : l'écart reste celui de l'essai ; un simple tirage au hasard passerait au vert en perdant ce que l'essai prouve",
+      "piege": true
+    },
+    {
+      "cas": "Total écrit à côté de ses parties",
+      "attendu": "le total est recalculé, l'égalité vérifiée à la main",
+      "piege": true
+    },
+    {
+      "cas": "Valeur juste au-dessus ou au-dessous d'un seuil du code (tolérance, plancher, barème)",
+      "attendu": "la valeur reste du même côté et à la même distance ; sinon laissée et signalée",
+      "piege": true
+    },
+    {
+      "cas": "Arrondi : demi-euro, arrondi en faveur de l'euro inférieur",
+      "attendu": "même partie décimale gardée quand l'arrondi est l'objet de l'essai",
+      "piege": true
+    },
+    {
+      "cas": "Format lu par un lecteur (« C » pour créditeur, points, espaces de milliers, chiffres collés)",
+      "attendu": "même forme, même nombre de chiffres, mêmes séparateurs",
+      "piege": true
+    },
+    {
+      "cas": "Nombre qui n'est pas un montant (px, numéro d'imprimé, numéro de compte) et tombe sur un vrai montant",
+      "attendu": "pas remplacé : ligne finie par « // inventé » si le montant est entier, comme prévu par 52b-1 ; jamais pour un montant à centimes",
+      "piege": true
+    },
+    {
+      "cas": "Montant public de la loi (barème, plafond)",
+      "attendu": "jamais remplacé : vérifié contre config/fiscalite.json",
+      "piege": true
+    },
+    {
+      "cas": "Essai qui lit les vrais réglages (testVrais…)",
+      "attendu": "pas dans ce lot : lot 52f",
+      "piege": true
+    },
+    {
+      "cas": "Montant dans le titre d'un essai",
+      "attendu": "le titre change : contrôlé contre les listes tests/regles-*.json qui citent un titre exact",
+      "piege": true
+    },
+    {
+      "cas": "Montant dans un commentaire",
+      "attendu": "remplacé en gardant le calcul juste, ou retiré du commentaire",
+      "piege": true
+    },
+    {
+      "cas": "Nouveau montant qui tombe sur un autre vrai montant",
+      "attendu": "tirage recommencé ; 52b-1 le refuse",
+      "piege": true
+    },
+    {
+      "cas": "Montant à centimes ajouté en clair",
+      "attendu": "controle-lot --montants demande « // inventé » en fin de ligne ; la marque est vraie : la valeur est inventée",
+      "piege": true
+    },
+    {
+      "cas": "Même montant utilisé par deux fichiers (aide partagée)",
+      "attendu": "fichiers d'aide traités avec les essais qui les lisent",
+      "piege": true
+    },
+    {
+      "cas": "Attendu négatif ou « non trouvé » (doesNotMatch, notEqual, réponse « hors contexte »)",
+      "attendu": "le texte et la valeur cherchée changent ensemble ; ligne changée seule d'une unité : même réaction de l'essai avant et après",
+      "piege": true
+    },
+    {
+      "cas": "Valeur dérivée d'un montant privé (arrondi à l'euro, reste, différence, moitié, centimes, motif de recherche)",
+      "attendu": "recalculée elle aussi : aucune forme de l'original ne reste ; liste des nombres du fichier relue avant et après, à la main",
+      "piege": true
+    },
+    {
+      "cas": "Deux montants distincts rendus égaux, ou montant inventé déjà présent dans le fichier",
+      "attendu": "refusé par l'outil : une valeur donne une valeur, jamais déjà présente",
+      "piege": true
+    },
+    {
+      "cas": "Même montant dans plusieurs fichiers",
+      "attendu": "une seule table de correspondance pour tout le lot, gardée hors git, jamais dans une sortie ni un rapport",
+      "piege": true
+    },
+    {
+      "cas": "Seuil en pourcentage ou en rapport entre deux montants",
+      "attendu": "les deux montants changent dans le même rapport ; même côté du seuil, distance comparable",
+      "piege": true
+    },
+    {
+      "cas": "Empreinte ou clé figée calculée sur un montant",
+      "attendu": "recalculée par le code testé, la valeur figée relue",
+      "piege": true
+    },
+    {
+      "cas": "Montant pris dans un nombre plus long, un identifiant, une date",
+      "attendu": "limites de chiffres exigées ; un numéro qui le contient n'est pas touché",
+      "piege": true
+    },
+    {
+      "cas": "Montant inventé trop proche du vrai (décalage fixe, mêmes centimes)",
+      "attendu": "tirage à plusieurs pour cent d'écart et autres centimes, sauf si l'arrondi est l'objet de l'essai",
+      "piege": true
+    },
+    {
+      "cas": "Fichier mêlant cas inventés et vrais réglages (une moitié des fichiers importe une aide de vraies données)",
+      "attendu": "classement essai par essai ; ce qui reste est listé pour 52f",
+      "piege": true
+    },
+    {
+      "cas": "Essai sauté ou non lancé ici (donnée absente, essai d'écran)",
+      "attendu": "une ligne n'est changée que si son essai tourne vraiment avant et après, écrans compris avec Chromium ; sinon laissée et listée pour 52f",
+      "piege": true
+    },
+    {
+      "cas": "Relation entre deux nombres : l'un contenu dans l'autre, chiffres inversés ou voisins, double, douzième, centième",
+      "attendu": "relation gardée si elle existait, absente si elle ne l'était pas",
+      "piege": true
+    },
+    {
+      "cas": "Montant de l'essai lié à un réglage public, à une constante du code ou à un jeu inventé (écarts expliqués, tests/donnees-inventees)",
+      "attendu": "le lien est cherché : gardé des deux côtés, ou ligne laissée pour 52f ; aucune correspondance nouvelle : la valeur inventée n'est écrite nulle part ailleurs dans config/, api/ et compta/",
+      "piege": true
+    },
+    {
+      "cas": "Autre fil qui change le même essai pendant le lot",
+      "attendu": "fusion de recette avant l'envoi, essais touchés relancés après",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "sans objet : aucun service lu ; un fichier d'essai qui ne se charge plus est rendu à son état d'avant ; remplacement coupé au milieu : écriture d'un seul fichier à la fois, sauvegardé avant, rendu si l'essai n'est pas vert",
+    "service_sature": "sans objet : rien n'appelle la base ni un site",
+    "donnee_absente": "sans la clé, les essais des vrais réglages sont sautés comme avant ; le compte 52b-1 est contrôlé avec le vrai jeu ici et à la recette"
+  },
+  "limites": "Les essais qui comparent aux vrais réglages ou papiers, et les documents, sont pour les lots suivants. Les montants absents des réglages ne sont pas reconnus par le programme : lecture par un agent avant tout dépôt neuf. L'historique public garde les anciennes valeurs.",
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "52b-code, 52c-noms et 52d-reference relus « pro » et sur origin/recette, d'où part ce lot"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "seulement tests/ ; les fils comptables ajoutent surtout de nouveaux fichiers ; fusion et relance avant l'envoi"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "vrai jeu des quinze réglages présent sur ce poste, hors git"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "essai affaibli sans bruit : écarts, seuils et sommes gardés, diff relu en entier par un autre agent, pannes posées"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; rien en ligne ni en base ne change"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant (Sonnet), a5f1583a60dd61a53, 23/12, après deux « non » (a7dae7f23b66c7d29, a33ee1af383992653)",
+    "verdict": "pro",
+    "avis": "Essais sautés ou non lancés, relations entre nombres, liens avec les réglages et le code : couverts. Fausser chaque montant d'une unité et comparer par nom d'essai est une bonne garde. Appliqué : anciens titres cherchés aussi dans docs/ et scripts/, essais sautés comparés par leur nom."
+  }
+}

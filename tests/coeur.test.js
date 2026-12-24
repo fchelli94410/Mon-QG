@@ -15,8 +15,8 @@ const neuf = () => coeur({ base: baseMemoire(), aujourdhui: () => JOUR });
 // ---------- 1. Pas de doublons ----------
 test('Doublon : la même tâche dite deux fois = une seule ligne', async () => {
   const c = neuf();
-  const a = await c.creerTache({ titre: 'Appeler Fabien pour le volet roulant' });
-  const b = await c.creerTache({ titre: 'Appeler Fabien pour le volet roulant' });
+  const a = await c.creerTache({ titre: 'Appeler Firmin pour le volet roulant' });
+  const b = await c.creerTache({ titre: 'Appeler Firmin pour le volet roulant' });
   assert.equal(a.action, 'cree');
   assert.equal(b.action, 'maj');
   assert.equal(c.base.tables.qg_taches.length, 1);
@@ -24,8 +24,8 @@ test('Doublon : la même tâche dite deux fois = une seule ligne', async () => {
 
 test('Doublon : formulée autrement (ordre, synonymes, accents) = mise à jour, pas de nouvelle ligne', async () => {
   const c = neuf();
-  await c.creerTache({ titre: 'Appeler Fabien pour le volet roulant', date: '2026-11-28' });
-  const b = await c.creerTache({ titre: 'téléphoner à fabien, volet roulant', date: '2026-11-27' });
+  await c.creerTache({ titre: 'Appeler Firmin pour le volet roulant', date: '2026-11-28' });
+  const b = await c.creerTache({ titre: 'téléphoner à firmin, volet roulant', date: '2026-11-27' });
   assert.equal(b.action, 'maj');
   assert.equal(c.base.tables.qg_taches.length, 1);
   assert.equal(c.base.tables.qg_taches[0].date, '2026-11-27', 'la date la plus proche l’emporte');
@@ -40,9 +40,9 @@ test('Doublon : deux appareils au même instant = une seule tâche (la base refu
 
 test('Doublon : un mail ne crée jamais deux tâches, même après l’avoir cochée', async () => {
   const c = neuf();
-  const a = await c.creerTache({ titre: 'Répondre à Cesare (clés Suffren)', source_id: 'mail:<abc@x>' });
+  const a = await c.creerTache({ titre: 'Répondre à Cosimo (clés Suffren)', source_id: 'mail:<abc@x>' });
   await c.terminerTache(a.tache.id);
-  const b = await c.creerTache({ titre: 'Traiter le mail de Cesare', source_id: 'mail:<abc@x>' });
+  const b = await c.creerTache({ titre: 'Traiter le mail de Cosimo', source_id: 'mail:<abc@x>' });
   assert.equal(b.raison, 'meme_source');
   assert.equal(c.base.tables.qg_taches.length, 1);
   assert.equal(c.base.tables.qg_taches[0].statut, 'faite');
@@ -50,8 +50,8 @@ test('Doublon : un mail ne crée jamais deux tâches, même après l’avoir coc
 
 test('Doute : tâche proche mais pas sûre = une question Oui/Non, rien créé ; Oui = fusion, Non = création', async () => {
   const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge: async () => ({ verdict: 'doute', certitude: 60 }) }); // C85 : le juge a répondu sans être sûr
-  await c.creerTache({ titre: 'Appeler Inès pour le bail' });
-  const r = await c.creerTache({ titre: 'Envoyer le bail à Inès' });
+  await c.creerTache({ titre: 'Appeler Irma pour le bail' });
+  const r = await c.creerTache({ titre: 'Envoyer le bail à Irma' });
   assert.equal(r.action, 'question');
   assert.equal(c.base.tables.qg_taches.length, 1);
   const rep = await c.repondre(r.question.id, 'Non');
@@ -61,9 +61,9 @@ test('Doute : tâche proche mais pas sûre = une question Oui/Non, rien créé ;
 
 test('Doute : la même question n’est jamais posée deux fois', async () => {
   const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge: async () => ({ verdict: 'doute', certitude: 60 }) }); // C85 : le juge a répondu sans être sûr
-  await c.creerTache({ titre: 'Appeler Inès pour le bail' });
-  const a = await c.creerTache({ titre: 'Envoyer le bail à Inès' });
-  const b = await c.creerTache({ titre: 'Envoyer le bail à Inès' });
+  await c.creerTache({ titre: 'Appeler Irma pour le bail' });
+  const a = await c.creerTache({ titre: 'Envoyer le bail à Irma' });
+  const b = await c.creerTache({ titre: 'Envoyer le bail à Irma' });
   assert.equal(a.question.id, b.question.id);
   assert.equal(c.base.tables.qg_questions.length, 1);
   await c.repondre(a.question.id, 'Oui');
@@ -84,7 +84,7 @@ test('Doublon : 5 retours Amazon = une seule tâche « Déposer les 5 retours Am
 test('Doublon : relances TH Arles formulées 3 fois différemment = pas 3 relances (cas réel du 26/11)', async () => {
   const c = neuf();
   await c.creerRelance({ objet: "Taxe d'habitation 2026 Arles (1 489 €) : si pas de solution, bloquer le paiement avant le 15/12", contact: 'SIP Arles (impots.gouv)', envoye_le: '2026-11-03', prochaine: '2026-12-10' });
-  const b = await c.creerRelance({ objet: 'TH Arles 2026 : réponse du SIP à la nouvelle réclamation (avant de payer le 15/12)', contact: 'SIP Arles (impots.gouv) – Mme Verlhac', prochaine: '2026-12-08' });
+  const b = await c.creerRelance({ objet: 'TH Arles 2026 : réponse du SIP à la nouvelle réclamation (avant de payer le 15/12)', contact: 'SIP Arles (impots.gouv) – Mme Verdelin', prochaine: '2026-12-08' });
   const d = await c.creerRelance({ objet: 'TH Arles 2026 : toujours pas de réponse → décider conciliateur ou tribunal', contact: 'SIP Arles (impots.gouv)', prochaine: '2027-01-05' });
   assert.notEqual(b.action, 'cree');
   assert.notEqual(d.action, 'cree');
@@ -117,7 +117,7 @@ test('Agenda : jamais deux fois le même rendez-vous, jamais de chevauchement (c
 test('Agenda : titre clair, infos utiles dans le corps, rappel 1 h avant (AGE2), jamais caché', async () => {
   const { titreRendezVous, CATEGORIE_RDV } = await import('../api/_coeur/index.js');
   assert.equal(titreRendezVous('rdv avec le dentiste.'), 'Dentiste');
-  const p = preparerRendezVous({ titre: 'Dr Fontanella', date: '2026-12-03', heure: '11:00', contact: 'Inès Fontanella', telephone: '01 23 45 67 89', adresse: '12 rue de Rivoli, Paris', notion: 'https://notion.so/x', detail: 'Devis dentaire et courrier pour l’hôpital' });
+  const p = preparerRendezVous({ titre: 'Dr Fontvieil', date: '2026-12-03', heure: '11:00', contact: 'Irma Fontvieil', telephone: '01 23 45 67 89', adresse: '12 rue de Rivoli, Paris', notion: 'https://notion.so/x', detail: 'Devis dentaire et courrier pour l’hôpital' });
   const corps = p.graph.body.content;
   assert.match(corps, /Devis dentaire/);
   assert.match(corps, /href="tel:0123456789"/);
@@ -162,7 +162,7 @@ test('Un jour depuis plus de 30 jours = reproposé (date ou poubelle)', () => {
 test('Relance : la réponse dans le fil du mail ferme la relance toute seule', async () => {
   // audit 11 (M2) : l'IA lit la réponse (« reponse ») ; sans IA (inconnu), l'attente resterait ouverte (audit-11-0512.test.js)
   const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, lire: async () => ({ genre: 'reponse' }) });
-  const r = await c.creerRelance({ objet: 'Factures 2019 Le Havre', contact: 'ImmocitiZ', destinataires: ['vanessa@immocitiz.fr'], mail_internet_id: '<envoi1@altedis.com>', conversation_id: 'CONV1', envoye_le: '2026-10-26', envoye_a_instant: '2026-10-26T10:00:00Z' });
+  const r = await c.creerRelance({ objet: 'Factures 2019 Le Havre', contact: 'ImmocitiZ', destinataires: ['viviane@immocitiz.fr'], mail_internet_id: '<envoi1@altedis.com>', conversation_id: 'CONV1', envoye_le: '2026-10-26', envoye_a_instant: '2026-10-26T10:00:00Z' });
   const res = await c.mailRecu({ de: 'autre@immocitiz.fr', in_reply_to: '<envoi1@altedis.com>', internet_id: '<rep1@immocitiz.fr>', recu: '2026-11-02T09:00:00Z' });
   assert.deepEqual(res.fermees, [r.relance.id]);
   const j = maJournee({ relances: c.base.tables.qg_relances }, '2026-12-31');
@@ -171,20 +171,20 @@ test('Relance : la réponse dans le fil du mail ferme la relance toute seule', a
 
 test('Relance : un mail de la même personne hors du fil = question Oui/Non, pas de fermeture', async () => {
   const c = neuf();
-  await c.creerRelance({ objet: 'Avenant prévoyance', contact: 'Mme Gaspard (AG2R)', destinataires: ['gaspard@ag2r.fr'], mail_internet_id: '<e2@altedis.com>', conversation_id: 'C2', envoye_a_instant: '2026-11-16T10:00:00Z' });
-  const res = await c.mailRecu({ de: 'gaspard@ag2r.fr', objet: 'Votre contrat', conversation_id: 'C9', internet_id: '<n@ag2r.fr>', recu: '2026-11-20T09:00:00Z' });
+  await c.creerRelance({ objet: 'Avenant prévoyance', contact: 'Mme Guimard (AG2R)', destinataires: ['guimard@ag2r.fr'], mail_internet_id: '<e2@altedis.com>', conversation_id: 'C2', envoye_a_instant: '2026-11-16T10:00:00Z' });
+  const res = await c.mailRecu({ de: 'guimard@ag2r.fr', objet: 'Votre contrat', conversation_id: 'C9', internet_id: '<n@ag2r.fr>', recu: '2026-11-20T09:00:00Z' });
   assert.equal(res.fermees.length, 0);
   assert.equal(res.questions.length, 1);
-  const again = await c.mailRecu({ de: 'gaspard@ag2r.fr', objet: 'Votre contrat', conversation_id: 'C9', internet_id: '<n@ag2r.fr>', recu: '2026-11-20T09:00:00Z' });
+  const again = await c.mailRecu({ de: 'guimard@ag2r.fr', objet: 'Votre contrat', conversation_id: 'C9', internet_id: '<n@ag2r.fr>', recu: '2026-11-20T09:00:00Z' });
   assert.equal(again.questions.length, 0, 'le même mail ne repose pas la question');
 });
 
 test('Relance : une newsletter de la même société ne ferme rien ; un ancien mail non plus', () => {
-  const r = { statut: 'ouverte', destinataires: ['fabien@cleerz.fr'], mail_internet_id: '<a@b>', conversation_id: 'C', envoye_a_instant: '2026-11-09T10:00:00Z' };
+  const r = { statut: 'ouverte', destinataires: ['firmin@cleerz.fr'], mail_internet_id: '<a@b>', conversation_id: 'C', envoye_a_instant: '2026-11-09T10:00:00Z' };
   assert.equal(reponseFerme(r, { de: 'news@cleerz.fr', conversation_id: 'X', recu: '2026-11-10T00:00:00Z' }), 'non');
-  assert.equal(reponseFerme(r, { de: 'fabien@cleerz.fr', in_reply_to: '<a@b>', recu: '2026-11-01T00:00:00Z' }), 'non');
-  assert.equal(reponseFerme(r, { de: 'fchelli@altedis.com', in_reply_to: '<a@b>', recu: '2026-11-12T00:00:00Z' }), 'non', 'mon propre mail n’est pas une réponse');
-  assert.equal(reponseFerme(r, { de: 'fabien@cleerz.fr', conversation_id: 'C', recu: '2026-11-12T00:00:00Z' }), 'certain');
+  assert.equal(reponseFerme(r, { de: 'firmin@cleerz.fr', in_reply_to: '<a@b>', recu: '2026-11-01T00:00:00Z' }), 'non');
+  assert.equal(reponseFerme(r, { de: MOI, in_reply_to: '<a@b>', recu: '2026-11-12T00:00:00Z' }), 'non', 'mon propre mail n’est pas une réponse');
+  assert.equal(reponseFerme(r, { de: 'firmin@cleerz.fr', conversation_id: 'C', recu: '2026-11-12T00:00:00Z' }), 'certain');
 });
 
 test('Relance sans date : 5 jours ouvrés après l’envoi ; le jour venu elle est dans ma journée', async () => {
@@ -271,8 +271,8 @@ test('Oral : « mets un rendez-vous demain à 15 h » compris sans IA', () => {
   assert.deepEqual(lirePhraseRapide('mets un rendez-vous demain à 15 h avec le dentiste', JOUR), { type: 'rdv', titre: 'RDV le dentiste', date: '2026-11-27', heure: '15:00' });
   assert.deepEqual(lirePhraseRapide('rdv lundi 9h30 notaire', JOUR), { type: 'rdv', titre: 'RDV notaire', date: '2026-11-30', heure: '09:30' });
   assert.equal(lirePhraseRapide('rdv avec le notaire demain', JOUR), null, 'sans heure : on demande, on ne devine pas');
-  assert.deepEqual(lirePhraseRapide('rappelle-moi d’appeler Fabien vendredi', JOUR), { type: 'tache', titre: 'Appeler Fabien', date: '2026-11-27', heure: null });
-  assert.deepEqual(lirePhraseRapide('relance Vanessa dans 5 jours', JOUR), { type: 'relance', titre: 'Vanessa', date: '2026-12-01', heure: null });
+  assert.deepEqual(lirePhraseRapide('rappelle-moi d’appeler Firmin vendredi', JOUR), { type: 'tache', titre: 'Appeler Firmin', date: '2026-11-27', heure: null });
+  assert.deepEqual(lirePhraseRapide('relance Viviane dans 5 jours', JOUR), { type: 'relance', titre: 'Viviane', date: '2026-12-01', heure: null });
   assert.equal(lirePhraseRapide('déplace le dentiste à jeudi', JOUR), null, 'déplacer = vérifier l’existant : passe à l’IA');
   assert.equal(lirePhraseRapide('quel temps fait-il', JOUR), null);
 });
@@ -295,11 +295,11 @@ test('Oral : dates en français', () => {
 
 // ---------- Similarité ----------
 test('Similarité : même chose formulée autrement, et choses différentes bien séparées', () => {
-  assert.ok(similarite('Appeler Fabien pour le volet', 'Téléphoner à Fabien (volet)') >= 0.8);
+  assert.ok(similarite('Appeler Firmin pour le volet', 'Téléphoner à Firmin (volet)') >= 0.8);
   assert.ok(similarite('Payer la TH Arles', "Payer la taxe d'habitation d'Arles") >= 0.8);
-  assert.ok(similarite('Appeler Fabien', 'Appeler Vanessa') < 0.5);
+  assert.ok(similarite('Appeler Firmin', 'Appeler Viviane') < 0.5);
   assert.ok(similarite('Facture Orange octobre', 'Facture Orange novembre') < 0.8, 'deux mois différents ne sont pas la même chose');
-  assert.equal(empreinte('RE: Volet roulant Fabien'), empreinte('fabien volet roulant'));
+  assert.equal(empreinte('RE: Volet roulant Firmin'), empreinte('firmin volet roulant'));
   assert.equal(comparer('x', []).verdict, 'nouveau');
 });
 
@@ -325,6 +325,7 @@ test('Ordre : Franck réordonne les cartes à la main, l’ordre est gardé (T11
 
 // ---------- Transfert depuis Notion (G1) ----------
 import { planifierTaches, planifierRelances, transferer } from '../api/_coeur/transfert.js';
+import { MOI } from './aide-adresses.js';
 
 test('Transfert : seules les tâches ouvertes passent ; rendez-vous et habitudes à part ; « Plus tard » devient la date', () => {
   const p = planifierTaches([
@@ -348,12 +349,12 @@ test('Transfert : seules les tâches ouvertes passent ; rendez-vous et habitudes
 test('Transfert : doublons actuels fusionnés, relancer deux fois ne recrée rien (cas TH Arles)', async () => {
   const c = neuf();
   const items = [
-    { id: 'a', type: 'Tâche', title: 'Appeler Fabien pour le volet roulant', date: { start: '2026-11-25' }, created: '2026-11-20T10:00:00Z' },
-    { id: 'b', type: 'Tâche', title: 'Téléphoner à Fabien : volet roulant', date: { start: '2026-11-26' }, created: '2026-11-21T10:00:00Z' }
+    { id: 'a', type: 'Tâche', title: 'Appeler Firmin pour le volet roulant', date: { start: '2026-11-25' }, created: '2026-11-20T10:00:00Z' },
+    { id: 'b', type: 'Tâche', title: 'Téléphoner à Firmin : volet roulant', date: { start: '2026-11-26' }, created: '2026-11-21T10:00:00Z' }
   ];
   const relances = [
     { id: 'r1', statut: 'En attente', dossier: "Taxe d'habitation 2026 Arles (1 489 €) : si pas de solution, bloquer le paiement avant le 15/12", contact: 'SIP Arles (impots.gouv)', envoye_le: '2026-11-03', prochaine_relance: '2026-12-10' },
-    { id: 'r2', statut: 'En attente', dossier: 'TH Arles 2026 : réponse du SIP à la nouvelle réclamation (avant de payer le 15/12)', contact: 'SIP Arles (impots.gouv) – Mme Verlhac, 04 90 99 48 00', envoye_le: '2026-11-26', prochaine_relance: '2026-12-08' },
+    { id: 'r2', statut: 'En attente', dossier: 'TH Arles 2026 : réponse du SIP à la nouvelle réclamation (avant de payer le 15/12)', contact: 'SIP Arles (impots.gouv) – Mme Verdelin, 04 90 99 48 00', envoye_le: '2026-11-26', prochaine_relance: '2026-12-08' },
     { id: 'r3', statut: 'Répondu', dossier: 'Ancienne', contact: 'X' },
     { id: 'r4', statut: 'En attente', dossier: 'Explication de prélèvement', contact: 'GitHub', envoye_le: '2026-11-20', prochaine_relance: '2026-11-27', notes: 'envoi:2026-11-20T08:18:34Z cid:AAQkADFh=' }
   ];
@@ -368,17 +369,17 @@ test('Transfert : doublons actuels fusionnés, relancer deux fois ne recrée rie
 });
 
 test('Transfert : relances fermées dans Notion ignorées, adresses retrouvées dans les notes', () => {
-  const r = planifierRelances([{ id: 'x', statut: 'Relancé', dossier: 'Devis', contact: 'Inès <ines@exemple.fr>', notes: 'copie à paul@exemple.fr' }, { id: 'y', statut: 'Clos', dossier: 'z' }]);
+  const r = planifierRelances([{ id: 'x', statut: 'Relancé', dossier: 'Devis', contact: 'Irma <irma@exemple.fr>', notes: 'copie à paul@exemple.fr' }, { id: 'y', statut: 'Clos', dossier: 'z' }]);
   assert.equal(r.length, 1);
-  assert.deepEqual(r[0].destinataires, ['ines@exemple.fr', 'paul@exemple.fr']);
+  assert.deepEqual(r[0].destinataires, ['irma@exemple.fr', 'paul@exemple.fr']);
 });
 
 test('Même personne : même adresse, ou noms en commun malgré les précisions (cas SIP Arles)', async () => {
   const { memeContact } = await import('../api/_coeur/index.js');
   assert.ok(memeContact('SIP Arles (impots.gouv)', 'SIP Arles (impots.gouv) ; conciliateurfiscal13@dgfip.finances.gouv.fr'));
-  assert.ok(memeContact('SIP Arles (impots.gouv)', 'SIP Arles (impots.gouv) – Mme Verlhac, 04 90 99 48 00'));
-  assert.ok(memeContact('Inès <ines@x.fr>', 'I. Fontanella <ines@x.fr>'));
-  assert.ok(!memeContact('Vanessa Soubrier (Fideliance)', 'Marie Soubise (Fideliance)'));
+  assert.ok(memeContact('SIP Arles (impots.gouv)', 'SIP Arles (impots.gouv) – Mme Verdelin, 04 90 99 48 00'));
+  assert.ok(memeContact('Irma <irma@x.fr>', 'I. Fontvieil <irma@x.fr>'));
+  assert.ok(!memeContact('Viviane Sombrail (Fideliance)', 'Marie Sombise (Fideliance)'));
   assert.ok(!memeContact('GitHub', 'GPE'));
 });
 
@@ -417,8 +418,8 @@ test('Tableau : chaque chose dans une seule colonne, dans l’ordre du temps', a
 
 test('Sorte de tâche : action, ou action liée à un mail (Franck, 27/11)', async () => {
   const { sorteTache } = await import('../api/_coeur/regles.js');
-  assert.equal(sorteTache({ titre: 'Appeler Fabien' }), 'action');
-  assert.equal(sorteTache({ titre: 'Répondre à Cesare', source_id: 'outlook:AAkAL' }), 'mail');
+  assert.equal(sorteTache({ titre: 'Appeler Firmin' }), 'action');
+  assert.equal(sorteTache({ titre: 'Répondre à Cosimo', source_id: 'outlook:AAkAL' }), 'mail');
   assert.equal(sorteTache({ titre: 'Lire la note', mail_lien: 'https://outlook' }), 'mail');
 });
 
@@ -428,8 +429,8 @@ test('Question en deux lignes : le sujet en gras, dessous la question courte', a
   assert.equal(p.titre, 'Terminer le cycle intensif');
   assert.equal(p.sous, 'Tu as déjà la tâche « Terminer le cycle préparatoire ». C’est la même chose ?');
   assert.ok(p.oui && p.non, '04/12 : ce que Oui et Non déclenchent est dit');
-  const r = presenter({ texte: 'x', action: { type: 'meme_relance', existant: 'r1', donnees: { contact: 'Vanessa Soubrier (Fideliance)', objet: 'Espace impots.gouv pro : création bloquée' } } }, { relances: [{ id: 'r1', objet: 'Fideliance : FEC 2025, accusé de dépôt liasse LMNP corrigée' }] });
-  assert.ok(r.titre.startsWith('Vanessa Soubrier · Espace impots.gouv') && r.titre.length <= 48);
+  const r = presenter({ texte: 'x', action: { type: 'meme_relance', existant: 'r1', donnees: { contact: 'Viviane Sombrail (Fideliance)', objet: 'Espace impots.gouv pro : création bloquée' } } }, { relances: [{ id: 'r1', objet: 'Fideliance : FEC 2025, accusé de dépôt liasse LMNP corrigée' }] });
+  assert.ok(r.titre.startsWith('Viviane Sombrail · Espace impots.gouv') && r.titre.length <= 48);
   assert.equal(r.oui, 'je n’ajoute rien', 'la question dit ce que Oui déclenche');
 });
 
@@ -519,15 +520,15 @@ test('Claude et l’oral passent par le cœur : doublon reconnu avant de créer,
   const base = baseMemoire();
   pont.brancherBase(base);
   try {
-    assert.equal((await pont.verdictTache('Appeler Fabien pour le volet')).verdict, 'nouveau');
-    await pont.tacheCreee({ id: 'notion-1', title: 'Appeler Fabien pour le volet', date: { start: '2026-11-27' } }, { detail: 'Volet roulant Courbevoie' });
-    const v = await pont.verdictTache('Téléphoner à Fabien (volet)');
+    assert.equal((await pont.verdictTache('Appeler Firmin pour le volet')).verdict, 'nouveau');
+    await pont.tacheCreee({ id: 'notion-1', title: 'Appeler Firmin pour le volet', date: { start: '2026-11-27' } }, { detail: 'Volet roulant Courbevoie' });
+    const v = await pont.verdictTache('Téléphoner à Firmin (volet)');
     assert.equal(v.verdict, 'meme');
     assert.equal(v.proche.id, 'notion-1', 'Claude reçoit l’id Notion qu’il connaît');
     await pont.tacheModifiee('notion-1', { fait: true });
     assert.equal(base.tables.qg_taches[0].statut, 'faite');
     await pont.relanceCreee({ id: 'notion-r', dossier: 'Taxe d’habitation Arles 2026', contact: 'SIP Arles (impots.gouv)', envoye_le: '2026-11-03', prochaine_relance: '2026-12-10' });
-    const r = await pont.verdictRelance({ dossier: 'TH Arles : réponse du SIP', contact: 'SIP Arles – Mme Verlhac' });
+    const r = await pont.verdictRelance({ dossier: 'TH Arles : réponse du SIP', contact: 'SIP Arles – Mme Verdelin' });
     assert.notEqual(r.verdict, 'nouveau', 'même personne déjà attendue : jamais une 2e relance sans question');
     await pont.relanceModifiee('notion-r', 'repondu');
     assert.equal(base.tables.qg_relances[0].statut, 'fermee');
@@ -569,7 +570,7 @@ test('Brouillon de Claude lié à sa tâche : son envoi coche la tâche et pose 
   const lien = await lierBrouillon(c, 'jeton', { brouillonId: 'BROUILLON1', repondreA: 'MAIL1' });
   assert.deepEqual(lien, { lie: true, tache: 'Répondre au SIP d’Arles' });
   // envoyé vers une autre adresse, avec un autre objet : le lien tient par l'identifiant
-  const m = { toRecipients: [{ emailAddress: { name: 'Mme Verlhac', address: 'verlhac@dgfip.fr' } }], sentDateTime: '2026-11-27T10:00:00Z', internetMessageId: '<env1@altedis.com>', conversationId: 'CONV9' };
+  const m = { toRecipients: [{ emailAddress: { name: 'Mme Verdelin', address: 'verdelin@dgfip.fr' } }], sentDateTime: '2026-11-27T10:00:00Z', internetMessageId: '<env1@altedis.com>', conversationId: 'CONV9' };
   const r = await envoiTraite(c, 'BROUILLON1', m);
   assert.equal(r.tache_cochee, 'Répondre au SIP d’Arles');
   assert.equal(c.base.tables.qg_taches.find((x) => x.id === t.tache.id).statut, 'faite');
@@ -579,10 +580,10 @@ test('Brouillon de Claude lié à sa tâche : son envoi coche la tâche et pose 
   const rel = c.base.tables.qg_relances[0];
   assert.equal(rel.mail_internet_id, '<env1@altedis.com>', 'la relance se fermera seule quand la réponse arrivera dans ce fil');
   // filet de sécurité : un brouillon lié envoyé sans alerte Outlook est rattrapé par la synchro
-  const t2 = await c.creerTache({ titre: 'Envoyer le bail à Inès', date: JOUR });
+  const t2 = await c.creerTache({ titre: 'Envoyer le bail à Irma', date: JOUR });
   await lierBrouillon(c, 'jeton', { brouillonId: 'BROUILLON2', tache: t2.tache.id });
   const avant = globalThis.fetch;
-  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ isDraft: false, toRecipients: [{ emailAddress: { address: 'ines@x.fr' } }], sentDateTime: '2026-11-27T11:00:00Z' }) });
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ isDraft: false, toRecipients: [{ emailAddress: { address: 'irma@x.fr' } }], sentDateTime: '2026-11-27T11:00:00Z' }) });
   try { assert.deepEqual(await verifierBrouillons(c, 'jeton'), { envoyes: 1, supprimes: 0 }); } finally { globalThis.fetch = avant; }
   assert.equal(c.base.tables.qg_taches.find((x) => x.id === t2.tache.id).statut, 'faite');
 });
@@ -605,7 +606,7 @@ test('Robots du tri : rendez-vous d’un mail = question (jamais posé seul) ; a
   robots.brancherBase(base);
   try {
     const m = { id: 'M1', internetMessageId: '<m1@doctolib.fr>', subject: 'Votre RDV', from: { emailAddress: { name: 'Doctolib' } } };
-    const r = { titre: 'Dentiste Dr Fontanella', jour: '2026-12-03', heure: '11:00', etat: 'nouveau' };
+    const r = { titre: 'Dentiste Dr Fontvieil', jour: '2026-12-03', heure: '11:00', etat: 'nouveau' };
     await robots.questionRdv(m, r);
     await robots.questionRdv(m, r);
     assert.equal(base.tables.qg_questions.length, 1, 'jamais deux fois la même question');
@@ -789,7 +790,7 @@ test('Tâche venue d’un mail sans lien gardé : le lien est refait depuis l’
 });
 
 test('Doublons : l’IA sûre réunit seule ; pas sûre = question ; « différent » = deux tâches', async () => {
-  const juge = async (a, b) => /Binance/.test(a.titre || '') ? { verdict: 'meme', raison: 'même compte' } : /Wael/.test(a.titre || '') ? { verdict: 'different' } : { verdict: 'doute', certitude: 60 };
+  const juge = async (a, b) => /Binance/.test(a.titre || '') ? { verdict: 'meme', raison: 'même compte' } : /Walid/.test(a.titre || '') ? { verdict: 'different' } : { verdict: 'doute', certitude: 60 };
   const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge });
   await c.creerTache({ titre: 'Vider le compte Binance avant le 29/11', date: JOUR });
   const r = await c.creerTache({ titre: 'Retire tes actifs numériques de Binance avant le 31 décembre', date: JOUR });
@@ -809,7 +810,7 @@ test('Doublons : l’IA sûre réunit seule ; pas sûre = question ; « différe
   const jugeR = async (a) => /Arles|Binance/i.test(a.objet || a.titre || '') ? { verdict: 'meme' } : { verdict: 'doute' };
   const c3 = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge: jugeR });
   await c3.creerRelance({ objet: 'Taxe d’habitation 2026 Arles : bloquer le paiement avant le 15/12', contact: 'SIP Arles', prochaine: '2026-12-10', forcer: true });
-  await c3.creerRelance({ objet: 'TH Arles 2026 : réponse du SIP à la réclamation', contact: 'SIP Arles – Mme Verlhac', prochaine: '2026-12-08', forcer: true });
+  await c3.creerRelance({ objet: 'TH Arles 2026 : réponse du SIP à la réclamation', contact: 'SIP Arles – Mme Verdelin', prochaine: '2026-12-08', forcer: true });
   const t = await c3.creerTache({ titre: 'Retire tes actifs numériques de Binance avant le 31 décembre', date: JOUR });
   const b3 = await c3.nettoyerDoublons({ evenements: [{ id: 'ev1', titre: 'Vider le compte Binance', debut: JOUR + 'T15:00' }] });
   assert.equal(c3.base.tables.qg_relances.filter((r) => r.statut === 'ouverte').length, 1);
@@ -868,7 +869,7 @@ test('Oral : phrase courte comprise sans IA ; phrase longue = actions proposées
   let appels = 0;
   const ia = async () => { appels++; return [
     { genre: 'tache', titre: 'Rappeler l’hôpital Rothschild', date: '2026-11-30' },
-    { genre: 'relance', objet: 'Devis dentaire', contact: 'Inès Fontanella' },
+    { genre: 'relance', objet: 'Devis dentaire', contact: 'Irma Fontvieil' },
     { genre: 'rdv', titre: 'Dentiste', date: '2026-12-03' } // sans heure : refusé
   ]; };
   const r1 = await comprendre('rdv demain 15h dentiste', JOUR, { ia });
@@ -882,47 +883,47 @@ test('Oral : phrase courte comprise sans IA ; phrase longue = actions proposées
   assert.equal(valider([{ genre: 'suppression_totale' }], JOUR)[0].genre, 'inconnu', 'genre inconnu : rien fait');
 });
 
-test('Oral : « j’ai appelé Fabien » coche la tâche ; plusieurs actions dans une phrase ; réponse courte', async () => {
+test('Oral : « j’ai appelé Firmin » coche la tâche ; plusieurs actions dans une phrase ; réponse courte', async () => {
   const { agir, lecteurs } = await import('../api/_coeur/api.js');
   const c = coeur({ base: baseMemoire() });
-  await c.creerTache({ titre: 'Appeler Fabien pour le volet', date: JOUR });
+  await c.creerTache({ titre: 'Appeler Firmin pour le volet', date: JOUR });
   const avant = lecteurs.ia;
-  lecteurs.ia = async () => [{ genre: 'faite', cible: 'appeler Fabien volet' }, { genre: 'tache', titre: 'Envoyer les photos du volet à Cleerz', date: 'aujourdhui' }];
+  lecteurs.ia = async () => [{ genre: 'faite', cible: 'appeler Firmin volet' }, { genre: 'tache', titre: 'Envoyer les photos du volet à Cleerz', date: 'aujourdhui' }];
   try {
-    const r = await agir({ action: 'ajouter', texte: 'j’ai appelé Fabien pour le volet, il faut maintenant envoyer les photos à Cleerz' }, c);
-    assert.match(r.message, /^C'est fait : « Appeler Fabien pour le volet » cochée · C'est fait : Envoyer les photos du volet à Cleerz$/);
+    const r = await agir({ action: 'ajouter', texte: 'j’ai appelé Firmin pour le volet, il faut maintenant envoyer les photos à Cleerz' }, c);
+    assert.match(r.message, /^C'est fait : « Appeler Firmin pour le volet » cochée · C'est fait : Envoyer les photos du volet à Cleerz$/);
     assert.equal(c.base.tables.qg_taches.find((t) => t.titre.startsWith('Appeler')).statut, 'faite');
   } finally { lecteurs.ia = avant; }
 });
 
-test('Micro ou Siri : « écris un mail à Vanessa » = gardé pour Claude (une seule fois), Claude le voit puis le coche', async () => {
+test('Micro ou Siri : « écris un mail à Viviane » = gardé pour Claude (une seule fois), Claude le voit puis le coche', async () => {
   const { agir, lecteurs } = await import('../api/_coeur/api.js');
   const { valider } = await import('../api/_coeur/oral.js');
-  assert.equal(valider([{ genre: 'pour_claude', demande: 'Écris un mail à Vanessa pour les charges LMNP' }], JOUR)[0].genre, 'pour_claude');
+  assert.equal(valider([{ genre: 'pour_claude', demande: 'Écris un mail à Viviane pour les charges LMNP' }], JOUR)[0].genre, 'pour_claude');
   assert.equal(valider([{ genre: 'pour_claude', demande: '' }], JOUR)[0].genre, 'inconnu');
   const base = baseMemoire();
   const c = coeur({ base });
   const avant = lecteurs.ia;
-  lecteurs.ia = async () => [{ genre: 'pour_claude', demande: 'Écris un mail à Vanessa pour les charges LMNP' }];
+  lecteurs.ia = async () => [{ genre: 'pour_claude', demande: 'Écris un mail à Viviane pour les charges LMNP' }];
   try {
-    const r = await agir({ action: 'ajouter', texte: 'écris un mail à Vanessa pour les charges LMNP' }, c);
+    const r = await agir({ action: 'ajouter', texte: 'écris un mail à Viviane pour les charges LMNP' }, c);
     assert.equal(r.ok, true);
     assert.match(r.message, /^C'est noté pour Claude/);
-    assert.match((await agir({ action: 'ajouter', texte: 'écris un mail à Vanessa pour les charges LMNP' }, c)).message, /Déjà demandé à Claude/);
+    assert.match((await agir({ action: 'ajouter', texte: 'écris un mail à Viviane pour les charges LMNP' }, c)).message, /Déjà demandé à Claude/);
   } finally { lecteurs.ia = avant; }
   const pont = await import('../api/_coeur/pont.js');
   pont.brancherBase(base);
   try {
     const l = await pont.demandesPourClaude();
     assert.equal(l.length, 1);
-    assert.equal(l[0].demande, 'Écris un mail à Vanessa pour les charges LMNP');
+    assert.equal(l[0].demande, 'Écris un mail à Viviane pour les charges LMNP');
     assert.equal((await pont.demandeFaite(l[0].id, 'Brouillon prêt dans Outlook')).ok, true);
     assert.equal((await pont.demandesPourClaude()).length, 0);
   } finally { pont.brancherBase(null); }
   const { comprendre } = await import('../api/_coeur/oral.js');
   let vu = null;
-  await comprendre('écris un mail à Vanessa', JOUR, { ia: async (t) => { vu = t; return [{ genre: 'pour_claude', demande: t }]; } });
-  assert.equal(vu, 'écris un mail à Vanessa', 'jamais pris pour une simple tâche par les règles rapides');
+  await comprendre('écris un mail à Viviane', JOUR, { ia: async (t) => { vu = t; return [{ genre: 'pour_claude', demande: t }]; } });
+  assert.equal(vu, 'écris un mail à Viviane', 'jamais pris pour une simple tâche par les règles rapides');
   const { cleSiri } = await import('../api/_coeur/siri.js');
   const ancien = process.env.APP_PASSWORD;
   process.env.APP_PASSWORD = 'secret-test';
@@ -948,8 +949,8 @@ test('Synchro (audit 27/11) : jamais fermé sans fiche fermée confirmée ; jama
   // tâche à heure passée : absente de la liste planifiée mais toujours ouverte dans Notion → reste ouverte
   const items = [
     { id: 'h1', type: 'Tâche', title: 'Appeler la banque', date: { start: '2026-11-26T14:00:00+01:00' }, created: '2026-11-25T10:00:00Z' },
-    { id: 'a', type: 'Tâche', title: 'Appeler Fabien volet', date: { start: JOUR }, created: '2026-11-20T10:00:00Z' },
-    { id: 'b', type: 'Tâche', title: 'Appeler Fabien pour le volet', date: { start: JOUR }, created: '2026-11-21T10:00:00Z' }
+    { id: 'a', type: 'Tâche', title: 'Appeler Firmin volet', date: { start: JOUR }, created: '2026-11-20T10:00:00Z' },
+    { id: 'b', type: 'Tâche', title: 'Appeler Firmin pour le volet', date: { start: JOUR }, created: '2026-11-21T10:00:00Z' }
   ];
   const t = await c.creerTache({ titre: 'Appeler la banque', date: '2026-11-26', notion_id: 'h1' });
   let lectures = 0;
@@ -1124,7 +1125,7 @@ test('Relance en brouillon : même fil (aux destinataires, pas à soi), sinon no
   const f = async (u, o = {}) => {
     appels.push({ u, m: o.method || 'GET', b: o.body ? JSON.parse(o.body) : null });
     const ok = (j) => ({ ok: true, json: async () => j });
-    if (/\/me\/messages\?\$filter=/.test(u)) return ok({ value: [{ id: 'S1', from: { emailAddress: { address: 'fchelli@altedis.com' } }, toRecipients: [{ emailAddress: { address: 'gpe@ex.fr' } }, { emailAddress: { address: 'fchelli@altedis.com' } }], receivedDateTime: '2026-11-20T10:00:00Z', bodyPreview: 'Pouvez-vous me transmettre le devis ?' }] });
+    if (/\/me\/messages\?\$filter=/.test(u)) return ok({ value: [{ id: 'S1', from: { emailAddress: { address: MOI } }, toRecipients: [{ emailAddress: { address: 'gpe@ex.fr' } }, { emailAddress: { address: MOI } }], receivedDateTime: '2026-11-20T10:00:00Z', bodyPreview: 'Pouvez-vous me transmettre le devis ?' }] });
     if (/\/me\/messages\?\$search=/.test(u)) return ok({ value: [] }); // 18/12 : aucun fil déjà échangé avec Martin
     if (/createReplyAll$/.test(u)) return ok({ id: 'B1', body: { content: '<html><body><p>historique</p></body></html>' } });
     if (o.method === 'PATCH') return ok({ id: 'B1', webLink: 'https://outlook/?ItemID=B1' });
@@ -1180,10 +1181,10 @@ test('Réponse en brouillon : dans le fil du mail reçu, ce que Franck a dit, st
     const ok = (j) => ({ ok: true, json: async () => j });
     if (/createReply$/.test(u)) return ok({ id: 'R1', body: { content: '<html><body><p>mail reçu</p></body></html>' } });
     if (o.method === 'PATCH') return ok({ webLink: 'https://outlook/?ItemID=R1' });
-    return ok({ id: 'M1', subject: 'RDV', from: { emailAddress: { name: 'Lydie', address: 'l@x.fr' } }, uniqueBody: { content: 'Le 12 vous convient ?' } });
+    return ok({ id: 'M1', subject: 'RDV', from: { emailAddress: { name: 'Ludmila', address: 'l@x.fr' } }, uniqueBody: { content: 'Le 12 vous convient ?' } });
   };
-  const t = { id: 'T1', titre: 'Répondre à Lydie', source_id: 'mail:AAMk1234567890abcdefghij' };
-  let b = await preparerReponse('AT', t, 'ok pour le 12 à 10 h', { f, ia: async () => ({ texte: 'Bonjour Lydie,\n\nC’est bon pour le 12 à 10 h.\n\nSincères Salutations.\nFranck' }) });
+  const t = { id: 'T1', titre: 'Répondre à Ludmila', source_id: 'mail:AAMk1234567890abcdefghij' };
+  let b = await preparerReponse('AT', t, 'ok pour le 12 à 10 h', { f, ia: async () => ({ texte: 'Bonjour Ludmila,\n\nC’est bon pour le 12 à 10 h.\n\nSincères Salutations.\nFranck' }) });
   assert.ok(b.ok && b.repondreA === 'M1');
   assert.match(appels.find((x) => x.m === 'PATCH').b.body.content, /Century Gothic[\s\S]*le 12 à 10 h[\s\S]*mail reçu/);
   b = await preparerReponse('AT', t, 'ok pour le 12', { f, ia: async () => null });
@@ -1207,10 +1208,10 @@ test('Verrou du tri (03/12) : un seul à la fois, repris quand il est périmé o
 test('Questions claires : mots simples, jamais de jargon ; une question pas claire n’est pas montrée', async () => {
   const { presenter, questionClaire } = await import('../api/_coeur/api.js');
   const relances = [{ id: 'r1', objet: 'Correction déclaration 2025 (Pinel oublié) faite' }];
-  const q = { id: 'q1', cree_le: '2026-12-05T10:09:00Z', choix: ['Oui', 'Non'], texte: 'Vanessa Soubrier a écrit « Votre déclaration » : c\'est la réponse pour « Correction » ?', action: { type: 'fermer_relance', relance: 'r1' }, contexte: { quand: '2026-12-04T09:00:00Z' } };
+  const q = { id: 'q1', cree_le: '2026-12-05T10:09:00Z', choix: ['Oui', 'Non'], texte: 'Viviane Sombrail a écrit « Votre déclaration » : c\'est la réponse pour « Correction » ?', action: { type: 'fermer_relance', relance: 'r1' }, contexte: { quand: '2026-12-04T09:00:00Z' } };
   const p = presenter(q, { relances, taches: [] });
   assert.ok(!p.inutile, JSON.stringify(p));
-  assert.equal(p.sous, 'Ce mail de Vanessa Soubrier du 04/12 est la réponse pour « Correction déclaration 2025 (Pinel oublié) faite » ?'); // REL3 (spec § 4.10)
+  assert.equal(p.sous, 'Ce mail de Viviane Sombrail du 04/12 est la réponse pour « Correction déclaration 2025 (Pinel oublié) faite » ?'); // REL3 (spec § 4.10)
   for (const x of [p.sous, p.oui, p.non]) assert.doesNotMatch(x, /attente|close|\(Oui =/i);
   assert.equal(questionClaire({ titre: 'Mail', sous: 'Ce mail répond-il à ton attente « X » ? (Oui = attente close)' }), false);
   const vieille = presenter({ id: 'q2', choix: ['Oui', 'Non'], texte: 'x', contexte: { titre: 'Sujet', sous: 'Rattacher au guichet ?' }, action: { type: 'coach_claude' } }, {});
@@ -1235,9 +1236,9 @@ test('Question « réponse reçue » : cite le vrai document, jamais « un conta
   const g = presenter({ ...base, texte: 'Fichier « Plaquette 2025.pdf » le 02/12 : ça règle « X » (attente « Y ») ?', contexte: { preuve: true, sous: 'x' } }, { relances });
   assert.equal(g.titre, 'Fichier reçu le 02/12');
   // mail : expéditeur et date du mail
-  const m = presenter({ ...base, texte: 'Marie SOUBISE a écrit « RE: Dernières Questions 2025 » : c\'est la réponse pour « Correction » ?', contexte: { qui: 'Marie SOUBISE', quand: '2026-11-30T12:59:57Z' } }, { relances });
-  assert.match(m.titre, /^Mail de Marie SOUBISE le 30\/11/);
-  assert.match(m.sous, /^Ce mail de Marie SOUBISE du 30\/11 est la réponse pour « Correction déclaration 2025/);
+  const m = presenter({ ...base, texte: 'Marie SOMBISE a écrit « RE: Dernières Questions 2025 » : c\'est la réponse pour « Correction » ?', contexte: { qui: 'Marie SOMBISE', quand: '2026-11-30T12:59:57Z' } }, { relances });
+  assert.match(m.titre, /^Mail de Marie SOMBISE le 30\/11/);
+  assert.match(m.sous, /^Ce mail de Marie SOMBISE du 30\/11 est la réponse pour « Correction déclaration 2025/);
   assert.equal(m.objet, 'RE: Dernières Questions 2025');
   // document inconnu : pas de question
   assert.equal(presenter({ ...base, texte: 'Est-ce réglé ?' }, { relances }).inutile, true);

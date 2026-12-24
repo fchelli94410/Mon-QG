@@ -1,0 +1,232 @@
+{
+ "lot": "mails-vieux-1",
+ "objet": "Effacer de la base les copies des mails de plus de 90 jours sans dossier ni citation ; ils restent dans Outlook",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "a68314d506ab7fbaf",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "b0af6d68b1edb2d31fb7b4626f856b2a8660443e",
+ "relu": "24d57ef67e0c79de617371a93eae2ab684281302",
+ "rapport": "docs/lots/LOT-mails-vieux-1-relecture.md",
+ "rapport_sha256": "5118ada71665bc88aaae8144e11bffb186a10012497827c4159a8f785eb25ada",
+ "regles_comptables": "aucune : ce lot ne touche à aucun calcul comptable ; la compta lit Outlook elle-même et n'ouvre jamais ces copies",
+ "fin": {
+  "points": [
+   {
+    "demande": "Effacer de la base de l'appli les copies des mails de plus de 90 jours encore présents dans un dossier ordinaire d'Outlook, sans dossier lié (coordinateur, 23/12/2026, sur la demande de Franck d'enlever un maximum de copies de mails)",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « effacement : seules les vieilles copies marquées, sans dossier, sans citation ni jumelle liée partent ; à blanc rien ; rejoué sans effet » ; tests/mails-vieux.test.js : « effacer par la porte : seuls les mails vus dans un dossier ordinaire partent à la base ; à blanc n’écrit rien ; base illisible ou trop grosse = arrêt »"
+   },
+   {
+    "demande": "Ne jamais toucher aux vrais mails : Outlook en lecture seule",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « lecture d’Outlook seulement : le module n’écrit ni dans la base ni dans Outlook » ; tests/interdits.test.js : « SEC1 : aucune suppression hors de la liste fermée P3 + G59 et des exceptions techniques nommées »"
+   },
+   {
+    "demande": "Garder : mails récents, copies liées à un dossier, envoyés depuis 2025, copies pas vues dans un dossier ordinaire d'Outlook, et toute copie citée par la compta, une question, une relance ou un rendez-vous, même ancienne",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « effacement : seules les vieilles copies marquées, sans dossier, sans citation ni jumelle liée partent ; à blanc rien ; rejoué sans effet » ; tests/mails-controle.test.js : « citations : toutes les tables, identifiants codés décodés, numéros, titres ; caches exclus, adresses pas prises pour des numéros » ; tests/mails-vieux.test.js : « règle : seul un vieux mail sans dossier, vu dans un dossier ordinaire, n’est plus copié »"
+   },
+   {
+    "demande": "Un seul passage du robot : copie complète neuve relue identique et gardée 90 jours, essai du même effacement sur cette copie, compte à blanc dans la vraie base, arrêt si l'écart dépasse 1 %, puis effacement",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « robot de sauvegarde : retrait seulement sur le choix, après l’envoi de l’archive avec les lignes d’origine » ; tests/mails-controle.test.js : « essai de l’effacement sur la copie : même fonction, lignes gardées identiques, remise prouvée » ; tests/mails-vieux.test.js : « robot : compte à blanc égal à l’essai, sorte par sorte, sinon rien d’effacé ; pages suivies, citations relues, plus que prévu = arrêt »"
+   },
+   {
+    "demande": "Les copies effacées ne reviennent pas par la copie des mails",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « porte commune d’écriture : vieux mail sans dossier jamais écrit, retiré des refus ; corbeille, dossier inconnu et récent écrits »"
+   },
+   {
+    "demande": "Vérifier que rien d'autre ne lit ces lignes : écrans, robots, outils de Claude",
+    "fait": true,
+    "preuve": "lecteurs cherchés dans tout le dépôt, liste dans la fiche de lancement (« existant »), contrôlée par deux avis avant le code et deux relectures"
+   },
+   {
+    "demande": "Donner les nombres exacts avant et après",
+    "fait": true,
+    "preuve": "avant : comptés dans la vraie base et envoyés le 23/12 ; après : donnés par le passage du robot (journal), à lire au contrôle en ligne"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Vieux mail reçu, texte déjà retiré, sans dossier, vu à l'instant dans un dossier ordinaire d'Outlook",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « effacement : seules les vieilles copies marquées, sans dossier, sans citation ni jumelle liée partent ; à blanc rien ; rejoué sans effet » ; tests/mails-vieux.test.js : « effacer par la porte : seuls les mails vus dans un dossier ordinaire partent à la base ; à blanc n’écrit rien ; base illisible ou trop grosse = arrêt »"
+   },
+   {
+    "cas": "Copie liée à un dossier, même ancienne",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « effacement : seules les vieilles copies marquées, sans dossier, sans citation ni jumelle liée partent ; à blanc rien ; rejoué sans effet » ; tests/mails-controle.test.js : « effacement : la plus ancienne attente ouverte recule la limite ; un dossier lié pendant l’attente du verrou sauve la ligne »"
+   },
+   {
+    "cas": "Mail envoyé depuis la première année suivie",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « effacement : seules les vieilles copies marquées, sans dossier, sans citation ni jumelle liée partent ; à blanc rien ; rejoué sans effet » ; tests/mails-vieux.test.js : « règle : seul un vieux mail sans dossier, vu dans un dossier ordinaire, n’est plus copié »"
+   },
+   {
+    "cas": "Copie sans la marque texte_retire : jamais vue dans un dossier ordinaire, en corbeille, texte vide dès l'origine, ou devenue vieille ce jour",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « effacement : seules les vieilles copies marquées, sans dossier, sans citation ni jumelle liée partent ; à blanc rien ; rejoué sans effet » ; tests/mails-controle.test.js : « effacement : la plus ancienne attente ouverte recule la limite ; un dossier lié pendant l’attente du verrou sauve la ligne »"
+   },
+   {
+    "cas": "Vieux mail marqué, mis depuis à la corbeille ou effacé d'Outlook",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « effacer par la porte : seuls les mails vus dans un dossier ordinaire partent à la base ; à blanc n’écrit rien ; base illisible ou trop grosse = arrêt »"
+   },
+   {
+    "cas": "Mail cité quelque part, par son identifiant ou par celui de sa conversation",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « citations : toutes les tables, identifiants codés décodés, numéros, titres ; caches exclus, adresses pas prises pour des numéros » ; tests/mails-controle.test.js : « effacement : seules les vieilles copies marquées, sans dossier, sans citation ni jumelle liée partent ; à blanc rien ; rejoué sans effet »"
+   },
+   {
+    "cas": "Mail cité par un ancien identifiant (AAMk) absent de la copie, qui change quand le mail change de dossier",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « conversations : trouvé, introuvable (404 ou identifiant coupé), numéro avec ou sans réponse ; saturé = redemandé puis arrêt ; illisible = arrêt » ; tests/mails-vieux.test.js : « citations par la porte : identifiants, conversations et titres des non résolus ; illisible ou morceau faux = arrêt ; robot seulement »"
+   },
+   {
+    "cas": "Mail cité par son numéro de message (internetMessageId, « envoi:<…> »), que la copie ne garde pas",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « citations : toutes les tables, identifiants codés décodés, numéros, titres ; caches exclus, adresses pas prises pour des numéros » ; tests/mails-vieux.test.js : « conversations : trouvé, introuvable (404 ou identifiant coupé), numéro avec ou sans réponse ; saturé = redemandé puis arrêt ; illisible = arrêt » ; tests/mails-vieux.test.js : « citations par la porte : identifiants, conversations et titres des non résolus ; illisible ou morceau faux = arrêt ; robot seulement »"
+   },
+   {
+    "cas": "Identifiant cité dans un lien, codé (%2B, %3D, %2F)",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « citations : toutes les tables, identifiants codés décodés, numéros, titres ; caches exclus, adresses pas prises pour des numéros »"
+   },
+   {
+    "cas": "Cache de fouille du robot compta (cache-robot:) et liste des fichiers (listefichiers)",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « citations : toutes les tables, identifiants codés décodés, numéros, titres ; caches exclus, adresses pas prises pour des numéros »"
+   },
+   {
+    "cas": "Rendez-vous venant d'un mail",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « citations : toutes les tables, identifiants codés décodés, numéros, titres ; caches exclus, adresses pas prises pour des numéros » ; tests/mails-vieux.test.js : « citations par la porte : identifiants, conversations et titres des non résolus ; illisible ou morceau faux = arrêt ; robot seulement »"
+   },
+   {
+    "cas": "Mail récent, publicité, document, tâche, relance, journal, discussion, fiche",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « effacement : seules les vieilles copies marquées, sans dossier, sans citation ni jumelle liée partent ; à blanc rien ; rejoué sans effet » ; tests/mails-vieux.test.js : « règle : seul un vieux mail sans dossier, vu dans un dossier ordinaire, n’est plus copié »"
+   },
+   {
+    "cas": "Mail lié à un dossier entre la lecture de la page et l'effacement, même au même instant",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « effacement : la plus ancienne attente ouverte recule la limite ; un dossier lié pendant l’attente du verrou sauve la ligne »"
+   },
+   {
+    "cas": "Même page rejouée après une coupure",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « effacement : seules les vieilles copies marquées, sans dossier, sans citation ni jumelle liée partent ; à blanc rien ; rejoué sans effet »"
+   },
+   {
+    "cas": "« Mémoire totale » ou un mail modifié dans Outlook recopie un vieux mail sans dossier",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « porte commune d’écriture : vieux mail sans dossier jamais écrit, retiré des refus ; corbeille, dossier inconnu et récent écrits » ; tests/mails-texte.test.js : « « Mémoire totale » ne remet pas le texte : synchro, mail envoyé, reprise d’une ligne refusée »"
+   },
+   {
+    "cas": "Vieille ligne refusée puis reprise (a_reecrire)",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « porte commune d’écriture : vieux mail sans dossier jamais écrit, retiré des refus ; corbeille, dossier inconnu et récent écrits » ; tests/mails-texte.test.js : « « Mémoire totale » ne remet pas le texte : synchro, mail envoyé, reprise d’une ligne refusée »"
+   },
+   {
+    "cas": "Lancement ordinaire (nuit, dimanche), ou « effacement » coché sans « allegement » et « retrait »",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « robot de sauvegarde : effacement seulement sur le choix, jamais seul, après le retrait du même passage »"
+   },
+   {
+    "cas": "Copie neuve pas identique, archive pas envoyée, essai raté, ou compte de la vraie base à plus de 1 % de l'essai",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « robot de sauvegarde : retrait seulement sur le choix, après l’envoi de l’archive avec les lignes d’origine » ; tests/mails-vieux.test.js : « robot : compte à blanc égal à l’essai, sorte par sorte, sinon rien d’effacé ; pages suivies, citations relues, plus que prévu = arrêt » ; tests/mails-controle.test.js : « essai entier : classes justes, seuls les vieux mails présents perdent leur texte, tout le reste identique »"
+   },
+   {
+    "cas": "Essai sur la copie",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « essai de l’effacement sur la copie : même fonction, lignes gardées identiques, remise prouvée »"
+   },
+   {
+    "cas": "Appel de la porte hors du robot, ou de la fonction par un visiteur ou un compte connecté",
+    "fait": true,
+    "preuve": "tests/mails-texte.test.js : « porte : seulement le robot de sauvegarde, sur main, lancé à la main » ; tests/mails-vieux.test.js : « citations par la porte : identifiants, conversations et titres des non résolus ; illisible ou morceau faux = arrêt ; robot seulement » ; tests/mails-controle.test.js : « effacement : seules les vieilles copies marquées, sans dossier, sans citation ni jumelle liée partent ; à blanc rien ; rejoué sans effet »"
+   },
+   {
+    "cas": "Place sur le disque",
+    "fait": true,
+    "preuve": "dit au coordinateur et écrit au journal du passage (« place rendue seulement après réécriture de la table ») ; lot suivant"
+   },
+   {
+    "cas": "Franck cherche un vieux mail effacé de la copie",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « repli de la copie : 50 lignes = liste coupée ; file commune de deux ; tour venu trop tard = ne part pas » ; contrôle en ligne après le passage"
+   },
+   {
+    "cas": "Journal public du robot",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « robot : compte à blanc égal à l’essai, sorte par sorte, sinon rien d’effacé ; pages suivies, citations relues, plus que prévu = arrêt » ; tests/mails-vieux.test.js : « robot : citations lues morceau par morceau ; aucune, trop sans titre ou réponse sans nombres = rien d’effacé » ; tests/mails-controle.test.js : « essai de l’effacement sur la copie : même fonction, lignes gardées identiques, remise prouvée »"
+   },
+   {
+    "cas": "Deux copies du même message, l'une liée à un dossier, l'autre non",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « effacement : seules les vieilles copies marquées, sans dossier, sans citation ni jumelle liée partent ; à blanc rien ; rejoué sans effet »"
+   },
+   {
+    "cas": "Texte déjà retiré partout le 23/12 : plus aucun texte à retirer au nouveau passage",
+    "fait": true,
+    "preuve": "scripts/retrait-mails.mjs : l'effacement suit « retrait » sans condition sur le nombre de textes ; tests/mails-texte.test.js : « robot : à blanc d’abord, écart de plus de 1 % = rien retiré ; pages suivies ; reste de fin contrôlé ; identifiants comptés une fois » (tout déjà retiré : fin normale)"
+   },
+   {
+    "cas": "Écart entre l'essai et la vraie base caché dans le total",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « robot : compte à blanc égal à l’essai, sorte par sorte, sinon rien d’effacé ; pages suivies, citations relues, plus que prévu = arrêt »"
+   },
+   {
+    "cas": "Citation créée pendant le passage",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « robot : compte à blanc égal à l’essai, sorte par sorte, sinon rien d’effacé ; pages suivies, citations relues, plus que prévu = arrêt » ; tests/mails-controle.test.js : « effacement : seules les vieilles copies marquées, sans dossier, sans citation ni jumelle liée partent ; à blanc rien ; rejoué sans effet »"
+   },
+   {
+    "cas": "Attente ouverte plus ancienne que 90 jours, un autre jour",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « effacement : la plus ancienne attente ouverte recule la limite ; un dossier lié pendant l’attente du verrou sauve la ligne »"
+   },
+   {
+    "cas": "Franck répond « oui, ce mail concerne ce dossier » et la copie n'existe plus",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « « ce mail concerne ce dossier » : jamais « relié » si la copie n’existe plus »"
+   },
+   {
+    "cas": "Phrase dite par les outils quand la copie sert de secours",
+    "fait": true,
+    "preuve": "phrase DIT relue (api/_mails_texte.js), employée par api/_outils_notes.js ; tests/mails-texte.test.js : « ligne écrite : pièces jointes gardées et marque posée ; récents, sans date, publicités et documents intacts »"
+   },
+   {
+    "cas": "Remise des lignes",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « essai de l’effacement sur la copie : même fonction, lignes gardées identiques, remise prouvée »"
+   },
+   {
+    "cas": "Question d'une vieille note sans date, cherchée par le début de l'objet (mailParObjet)",
+    "fait": true,
+    "preuve": "code inchangé (mailParObjet), relu ; aucune question ouverte de plus de 90 jours dans la vraie base (lignes citantes créées depuis le 26/11/2026)"
+   },
+   {
+    "cas": "Citation non résolue et sans titre exploitable (vide, moins de 10 lettres)",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « citations par la porte : identifiants, conversations et titres des non résolus ; illisible ou morceau faux = arrêt ; robot seulement » ; tests/mails-vieux.test.js : « robot : citations lues morceau par morceau ; aucune, trop sans titre ou réponse sans nombres = rien d’effacé »"
+   },
+   {
+    "cas": "Comparaison de l'essai et de la vraie base",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « robot de sauvegarde : effacement seulement sur le choix, jamais seul, après le retrait du même passage » ; tests/mails-vieux.test.js : « robot : compte à blanc égal à l’essai, sorte par sorte, sinon rien d’effacé ; pages suivies, citations relues, plus que prévu = arrêt »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/mails-vieux.test.js : « conversations : trouvé, introuvable (404 ou identifiant coupé), numéro avec ou sans réponse ; saturé = redemandé puis arrêt ; illisible = arrêt » ; tests/mails-vieux.test.js : « citations par la porte : identifiants, conversations et titres des non résolus ; illisible ou morceau faux = arrêt ; robot seulement » ; tests/mails-vieux.test.js : « effacer par la porte : seuls les mails vus dans un dossier ordinaire partent à la base ; à blanc n’écrit rien ; base illisible ou trop grosse = arrêt »",
+   "service_sature": "tests/mails-vieux.test.js : « conversations : trouvé, introuvable (404 ou identifiant coupé), numéro avec ou sans réponse ; saturé = redemandé puis arrêt ; illisible = arrêt » ; tests/mails-vieux.test.js : « robot : compte à blanc égal à l’essai, sorte par sorte, sinon rien d’effacé ; pages suivies, citations relues, plus que prévu = arrêt »",
+   "donnee_absente": "tests/mails-vieux.test.js : « robot : citations lues morceau par morceau ; aucune, trop sans titre ou réponse sans nombres = rien d’effacé » ; tests/mails-vieux.test.js : « robot : compte à blanc égal à l’essai, sorte par sorte, sinon rien d’effacé ; pages suivies, citations relues, plus que prévu = arrêt »"
+  },
+  "tests": "suite complète le 23/12/2026 sur le commit relu : 8 390 réussis, 0 échec, 201 sautés en local (écrans et base, joués par la recette) ; 7 essais .mjs réussis ; eslint et tsc à 0 erreur",
+  "retour_arriere": "git revert pour le code ; lignes remises depuis l'archive chiffrée du passage (90 jours), remise essayée sur la copie à chaque passage",
+  "controle_en_ligne": "fait le 23/12/2026, passage 51424304402 du 23/12/2026 : essai 41 777, vraie base 41 777 copies effacées, recompte « 0 encore à effacer », 9 727 vieilles copies gardées ; 4 vieux mails absents de la base retrouvés dans Outlook par l'outil memoire ; place rendue ensuite par réécriture de la table : base de 687 à 437 Mo, 99 448 lignes comparées, 0 manquante, 0 changée à tort"
+ }
+}

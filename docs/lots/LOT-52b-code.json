@@ -1,0 +1,162 @@
+{
+  "lot": "52b-code",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "quatre passes par des agents indépendants (a1ea4d330acb8fd69 « non », ac4af8ebbf64846bc « pro », ad4a8e344dee1e133 « pro », a861a3dcd7e239e0b « pro »)",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : commentaires, script de tableau et essais, aucun calcul touché",
+  "tests_retires": "aucun retiré ; tests/valeurs-privees.test.js : un saut écrit pour 52b-2, seulement sur un poste dont git n'a pas origin/main ; sous GitHub, même absence = échec ; lancé en recette",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur, 23/12, 19 h 49 : un lot pour les restes cités : tableau-sites-excel, commentaires, empreintes sans sel",
+        "fait": true,
+        "preuve": "scripts/tableau-sites-excel.py, commentaires de 36 fichiers, tests/donnees/empreintes-noms.json.enc ; empreintes absentes de config/organisation.json"
+      },
+      {
+        "demande": "Coordinateur, 23/12, 19 h 52 : « puis 52a avec l'essai bloquant » : code, robots, scripts et PC, avec un essai qui bloque le retour d'une valeur privée (nommé ici 52b-code)",
+        "fait": true,
+        "preuve": "tests/valeurs-privees.test.js : zéro valeur hors tests/ et docs/, sauf api/_fermeture.js (motivé)"
+      },
+      {
+        "demande": "Même message : n'affaiblis aucun essai qui utilise un vrai montant",
+        "fait": true,
+        "preuve": "mêmes essais, aucun retiré ; la part par empreinte est sautée seulement sans la clé"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Recette avec la clé",
+        "fait": true,
+        "preuve": "tests/valeurs-privees.test.js, 52b-1 : vraies valeurs lues ; planchers réels écrits à 15 adresses, 12 numéros, 500 montants, 16 empreintes (la fiche disait 20 et 300 ; mesuré : 17 numéros, 568 montants, euros entiers compris)"
+      },
+      {
+        "cas": "Poste d'un autre fil, sans la clé",
+        "fait": true,
+        "preuve": "tests/aide-empreintes.js et tests/valeurs-privees.test.js : suite complète avec l'exemple, 0 échec, recherche sautée avec sa raison"
+      },
+      {
+        "cas": "Un autre fil ajoute une ligne avec un vrai montant dans un essai ou un document",
+        "fait": true,
+        "preuve": "tests/valeurs-privees.test.js, 52b-2 ; panne posée avec une vraie valeur de chaque genre dans un document : 52b-1 et 52b-2 échouent, aucune valeur affichée"
+      },
+      {
+        "cas": "Un autre fil retire ou déplace une ligne déjà comptée",
+        "fait": true,
+        "preuve": "tests/valeurs-privees.test.js, 52b-5 : baisse et déplacement acceptés ; remède « fichier renommé » en tête"
+      },
+      {
+        "cas": "Montant public égal par hasard à un montant privé (taux, seuil de la loi)",
+        "fait": true,
+        "preuve": "tests/valeurs-privees.test.js, 52b-3 et 52b-4 : « permis » avec raison ; une valeur d'un réglage public de config/ n'est pas cherchée"
+      },
+      {
+        "cas": "Même montant écrit à la française, à l'anglaise, avec un point ou une espace fine pour les milliers, ou en centimes entiers",
+        "fait": true,
+        "preuve": "tests/valeurs-privees.test.js, 52b-4 : chaque écriture, aussi une seule décimale et les listes"
+      },
+      {
+        "cas": "Numéro écrit par groupes de quatre, ou en morceaux dans une expression régulière",
+        "fait": true,
+        "preuve": "tests/valeurs-privees.test.js, 52b-4 et 52b-5 : groupes, tirets et +33 vus ; morceaux écrits dans « NON VU » de tests/aide-valeurs-privees.js"
+      },
+      {
+        "cas": "SIREN de la société de l'utilisateur",
+        "fait": true,
+        "preuve": "tests/valeurs-privees.test.js, 52b-4 : SIREN valide permis"
+      },
+      {
+        "cas": "Nom de l'utilisateur",
+        "fait": true,
+        "preuve": "tests/valeurs-privees.test.js, 52b-4 : son nom permis"
+      },
+      {
+        "cas": "Message d'échec lu dans le journal public de GitHub",
+        "fait": true,
+        "preuve": "panne posée et relecture : fichier, ligne et genre seulement ; nom de fichier non montré"
+      },
+      {
+        "cas": "Commentaire qui explique une règle par un vrai cas",
+        "fait": true,
+        "preuve": "36 fichiers de code : commentaires seulement ; jetons identiques, contrôlés par l'auteur et par le relecteur (analyseur TypeScript)"
+      },
+      {
+        "cas": "Exemple de format dans un commentaire (montant ou nom inventé)",
+        "fait": true,
+        "preuve": "relecture des commentaires : formats gardés avec des montants inventés"
+      },
+      {
+        "cas": "Ancien fichier Excel de l'utilisateur, avec les montants, relu par le script",
+        "fait": true,
+        "preuve": "tests/tableau-sites-excel.test.js, 11 réussis ; ancien fichier repris par le script : 0 ligne différente"
+      },
+      {
+        "cas": "Essais d'indépendance (IND1) sans la clé",
+        "fait": true,
+        "preuve": "tests/independance.test.js, avec et sans la clé"
+      },
+      {
+        "cas": "Exception figée d'IND1 trouvée seulement par une empreinte",
+        "fait": true,
+        "preuve": "tests/independance.test.js : absence non comptée sans la clé"
+      },
+      {
+        "cas": "config/organisation.exemple.json et une autre personne sans empreintes",
+        "fait": true,
+        "preuve": "config/organisation.exemple.json : suite complète avec l'exemple, 0 échec"
+      },
+      {
+        "cas": "api/_fermeture.js, tenu par le fil des robots",
+        "fait": true,
+        "preuve": "tests/valeurs-privees-restantes.json › permis, une ligne, fil des robots prévenu le 23/12"
+      },
+      {
+        "cas": "Commit du robot de chiffrement",
+        "fait": true,
+        "preuve": "008093da, compris dans base..relu"
+      },
+      {
+        "cas": "Échange à compte égal : une valeur comptée retirée, une autre écrite dans le même fichier",
+        "fait": true,
+        "preuve": "tests/valeurs-privees.test.js, 52b-5 : échange à compte égal refusé"
+      },
+      {
+        "cas": "Ligne déjà comptée, modifiée pour une autre raison (longue ligne de docs/DECISIONS.md)",
+        "fait": true,
+        "preuve": "tests/valeurs-privees.test.js, en-tête : remède écrit ; ligne ajoutée refusée tant que la valeur y est (52b-2)"
+      },
+      {
+        "cas": "Case « Arrivée des factures », « État » ou onglet Documents dont l'utilisateur a corrigé un montant à la main",
+        "fait": true,
+        "preuve": "tests/tableau-sites-excel.test.js, essai « [montant] » du script"
+      },
+      {
+        "cas": "Réglage privé rechiffré avec une valeur déjà écrite ailleurs dans le dépôt",
+        "fait": true,
+        "preuve": "tests/valeurs-privees.test.js, en-tête : remède écrit ; le contrôle est celui de 52b-1"
+      },
+      {
+        "cas": "IND1_FIGER=1 lancé sans la clé",
+        "fait": true,
+        "preuve": "tests/independance.test.js : refus avec la raison"
+      },
+      {
+        "cas": "72i-2 et 72i-5 (noms dans config/) sans la clé",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js : plancher seulement avec le vrai jeu"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/valeurs-privees.test.js, 52b-6 : message fixe, sans extrait",
+      "service_sature": "sans objet : aucun service appelé",
+      "donnee_absente": "tests/donnees-lues.js : sauté avec la raison sur un poste, échec sous GitHub ; compte absent = échec au chargement de tests/valeurs-privees.test.js"
+    },
+    "tests": "vrai jeu : 8 727 essais, 140 sautés ; trois échecs dans la suite complète (deux empreintes d'api/home.js, un téléphone inventé), corrigés puis relancés : 0 échec ; exemple : 8 615 essais, 252 sautés ; mêmes trois échecs, corrigés et relancés ; relances, nuit, lmnp, gestion, perso, zip et pointage : 0 échec. Écrans non relancés : aucun écran changé, la recette les lance",
+    "retour_arriere": "git revert : aucune donnée en base ni en ligne n'est changée",
+    "controle_en_ligne": "rien ne change dans l'appli ; à regarder : recette verte, essais 52b-1 à 52b-6 non sautés"
+  },
+  "base": "970f00b6c371c1bf8e21cabf2e4c817090f77059",
+  "relu": "8aa615a5c3d2bfa8cdb10e3088c5f004c5474c7e",
+  "rapport": "docs/lots/LOT-52b-code-relecture.md",
+  "rapport_sha256": "d0a767442c712c628df11b005be56963200d89af07706d4ee26c0ed163e85699"
+}

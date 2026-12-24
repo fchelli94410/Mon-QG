@@ -1,0 +1,116 @@
+{
+ "lot": "memoire-nuit-1",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant af25cab24dfcc96c0",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "22788b510451a9155b15baa2591cd825bbc9ab1b",
+ "relu": "e4a5afbd1b6ba33c0b145ad9aeea11e4b89708b3",
+ "rapport": "docs/lots/LOT-memoire-nuit-1-relecture.md",
+ "rapport_sha256": "c3890990708f74bf9955b7928a195a884dbce069aced8b9a26804475000c58c7",
+ "regles_comptables": "aucune : horaire d'un robot ; aucun calcul comptable touché",
+ "fin": {
+  "points": [
+   {
+    "demande": "Mémoire totale : un passage par jour, le soir, au lieu de 9 départs (8 mémoire + 1 écran T6), pour tenir dans l'hébergement gratuit (plan du fil sécurité du 23/12, 9 h 31 ; rallumage le 27/12)",
+    "fait": true,
+    "preuve": "tests/memoire-un-passage.test.js « C197 : un seul départ par jour… » ; premier passage réel au rallumage"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "soir normal : départ à 19 h 07 UTC, lancé 5 à 75 min en retard par GitHub",
+    "fait": true,
+    "preuve": "tests/memoire-un-passage.test.js « C197 : un seul départ par jour… »"
+   },
+   {
+    "cas": "retard énorme, départ après minuit à Paris",
+    "fait": true,
+    "preuve": "tests/memoire-un-passage.test.js « C197 : à 19 h UTC, les compteurs du jour sont bien demandés »"
+   },
+   {
+    "cas": "24 h entre deux passages, vues par le contrôle des robots à toute heure",
+    "fait": true,
+    "preuve": "tests/orga-robots.test.js « MES4 (C86)… » : 29 h vert, 31 h rouge"
+   },
+   {
+    "cas": "le passage de la nuit manque (GitHub ne le lance pas)",
+    "fait": true,
+    "preuve": "tests/orga-robots.test.js « MES4 (C86)… » : 29 h vert, 31 h rouge"
+   },
+   {
+    "cas": "retour après 5 jours de coupure : beaucoup de retard",
+    "fait": true,
+    "preuve": "tests/memoire-un-passage.test.js « C197 : 6 rappels au plus… »"
+   },
+   {
+    "cas": "un rappel planté puis un bon",
+    "fait": true,
+    "preuve": "tests/memoire-un-passage.test.js « C197 : 6 rappels au plus… »"
+   },
+   {
+    "cas": "T6 (navigateur) échoue",
+    "fait": true,
+    "preuve": "tests/memoire-un-passage.test.js « C197 : un seul départ par jour… »"
+   },
+   {
+    "cas": "la mémoire échoue",
+    "fait": true,
+    "preuve": "tests/memoire-un-passage.test.js « C197 : mémoire en échec… »"
+   },
+   {
+    "cas": "anciens runs « T6 seul » encore dans la liste de GitHub",
+    "fait": true,
+    "preuve": "tests/orga-robots.test.js « C93… »"
+   },
+   {
+    "cas": "lancement à la main",
+    "fait": true,
+    "preuve": "tests/memoire-un-passage.test.js « C197 : mémoire en échec… »"
+   },
+   {
+    "cas": "alerte groupée « À toi de faire »",
+    "fait": true,
+    "preuve": "limite écrite dans C197 ; tests/a-toi.test.js (relance à 20 h, un autre jour)"
+   },
+   {
+    "cas": "30 attentes ouvertes",
+    "fait": true,
+    "preuve": "tests/memoire-un-passage.test.js « C197 : toutes les attentes ouvertes sont vues le même soir, par paquets »"
+   },
+   {
+    "cas": "aucune attente ouverte, ou réponse sans « ouvertes » (ancienne version en ligne)",
+    "fait": true,
+    "preuve": "tests/memoire-un-passage.test.js « C197 : toutes les attentes ouvertes sont vues le même soir, par paquets »"
+   },
+   {
+    "cas": "un paquet s'arrête avant 12, faute de temps",
+    "fait": true,
+    "preuve": "tests/memoire-un-passage.test.js « C197 : toutes les attentes ouvertes sont vues le même soir, par paquets »"
+   },
+   {
+    "cas": "demande « À toi » alertée hier à 20 h 40, passage ce soir à 20 h 12",
+    "fait": true,
+    "preuve": "limite écrite dans C197 ; tests/a-toi.test.js (relance à 20 h, un autre jour)"
+   },
+   {
+    "cas": "fichier OneDrive ou scan ajouté le matin, cherché l'après-midi",
+    "fait": true,
+    "preuve": "limite écrite dans C197"
+   },
+   {
+    "cas": "30 attentes, dont 10 se ferment au premier appel",
+    "fait": true,
+    "preuve": "tests/memoire-un-passage.test.js « C197 : toutes les attentes ouvertes sont vues le même soir, par paquets »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/memoire-un-passage.test.js « C197 : 6 rappels au plus… »",
+   "service_sature": "tests/memoire-un-passage.test.js « C197 : toutes les attentes ouvertes… » (panne au milieu)",
+   "donnee_absente": "tests/memoire-un-passage.test.js « C197 : toutes les attentes ouvertes… » (réponse sans « ouvertes »)"
+  },
+  "tests": "Suite entière le 23/12/2026 sur 10d7aaca : parties 1 et 3, 5326 réussis, 3 échecs : essai 51e (titre corrigé par le lot 51g, déjà en recette) et deux gardes de api/home.js, corrigées dans e4a5afbd puis repassées vertes ; partie 2 relancée sur e4a5afbd : 2825 réussis, 0 échec ; la recette relance tout",
+  "retour_arriere": "git revert du lot ; robot désactivable seul",
+  "controle_en_ligne": "Pas encore fait : robot coupé jusqu'à l'avis du fil Audit, pas avant le 27/12 ; alors lire le premier journal, marques « relance-brouillon » toujours 12, alerte absente le lendemain"
+ }
+}

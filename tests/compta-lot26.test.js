@@ -65,8 +65,10 @@ test('lot 26 : nom de métier jamais seul la preuve du vendeur ; montant non vé
   assert.equal(r[0].regle, 'gerant-1:ligne+ocr');
 });
 
-test('lot 26 (lot A-5a-3, correction) : acquisition payée par le gérant jugée par acquisitions.js seul ; bien du dossier jamais pris', () => {
+test('lot 26 (lot A-5a-3, correction) : acquisition payée par le gérant jugée par acquisitions.js seul ; bien du dossier pris si la facture n\'en écrit aucun (lot A23d)', () => {
   assert.equal(acquisitionsLmnp(unG).acquisitions.find((x) => x.cle === 'f1').statut, 'prouvee');
   const dossier = { ...unG, pieces: unG.pieces.map((p) => (p.cle === 'p1' ? { ...p, bien: null, bien_du_dossier: 'by' } : p)), fec: unG.fec.map((l) => (l.cle === 'f1' ? { ...l, libelle: 'ZORGLUB RENO' } : l)) };
-  assert.equal(acquisitionsLmnp(dossier).acquisitions.find((x) => x.cle === 'f1').statut, 'a-prouver');
+  assert.equal(acquisitionsLmnp(dossier).acquisitions.find((x) => x.cle === 'f1').statut, 'prouvee');
+  const autre = { ...dossier, pieces: dossier.pieces.map((p) => (p.cle === 'p1' ? { ...p, bien_du_dossier: 'bx' } : p)) };
+  assert.equal(acquisitionsLmnp(autre).acquisitions.find((x) => x.cle === 'f1').statut, 'a-prouver', 'dossier d\'un autre bien');
 });

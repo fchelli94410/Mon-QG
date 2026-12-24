@@ -46,11 +46,11 @@ test('fiches : écriture dans le cœur puis copie Notion ; relue comme Notion la
   const n = fauxNotion(pages);
   F.brancher({ base: baseMemoire(), notion: n });
   const d = versDossier(await F.page(A));
-  const props = propsMiseAJour(d, { ou: 'PER signé', attend: 'Mme Gaspard' }, '2026-12-04');
+  const props = propsMiseAJour(d, { ou: 'PER signé', attend: 'Mme Guimard' }, '2026-12-04');
   await F.modifier(A, props);
   const relu = versDossier(await F.page(A.replace(/-/g, ''))); // id sans tirets accepté
   assert.equal(relu.fiche.ou, 'PER signé');
-  assert.equal(relu.fiche.attend, 'Mme Gaspard');
+  assert.equal(relu.fiche.attend, 'Mme Guimard');
   assert.equal(relu.etat, 'En attente');
   assert.ok(n.appels.some(([m, c]) => m === 'PATCH' && c === 'pages/' + A), 'copie Notion faite');
   F.brancher();

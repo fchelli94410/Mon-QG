@@ -1,0 +1,7 @@
+{
+  "_source": "Lot ouverture-entites-2026-1 (23/12/2026) : ouverture d'une société tirée du grand livre du cabinet. tiers = première lettre du compte de tiers imprimé au grand livre → compte collectif imprimé (« 40 », « 41 ») ; le compte général repris est celui de config/journal-entites.json › correspondance. Contrôle : Σ des tiers = solde du collectif, au centime. Société absente d'ici : aucune ouverture calculée.",
+  "tiers": {
+    "FCI": { "F": "40", "C": "41" },
+    "CHELSY": { "F": "40" }
+  }
+}

@@ -9,6 +9,7 @@ import {
 import { papiersJamaisDemandes, textePapiers, lecturesIncompletes } from '../api/_garde.js';
 import { autocontroleGestion } from '../api/_autocontrole.js';
 import { lignesEtatGestion } from '../api/_outils_notes.js';
+import { MOI } from './aide-adresses.js';
 
 const S = SOCIETES, AUJ = '2026-12-04';
 const doc = (s, g, d) => S[s].groupes.find((x) => x.id === g).docs.find((x) => x.id === d);
@@ -103,11 +104,11 @@ test('H6 : lecture incomplète → pas de tâche de la nuit ; mails envoyés ill
 
 test('H7 : bilan / FEC / compte courant (exercice) : un mail de l’année de l’exercice parle de l’exercice d’avant', () => {
   const bilan = doc('fci', 'comptes', 'bilan');
-  const e = (quand) => [{ titre: 'FCI - bilan', texte: 'Bonjour Vanessa, peux-tu m’envoyer la liasse et le bilan ?', personnes: 'franck, v@crowe-fideliance.fr', quand }];
+  const e = (quand) => [{ titre: 'FCI - bilan', texte: 'Bonjour Viviane, peux-tu m’envoyer la liasse et le bilan ?', personnes: 'franck, v@crowe-fideliance.fr', quand }];
   assert.equal(demandeDe(bilan, manque(), e('2025-04-02T09:00:00Z'), S.fci.attendu), null);
   assert.equal(demandeDe(bilan, manque(), e('2026-04-02T09:00:00Z'), S.fci.attendu).date, '2026-04-02');
   const cc = doc('participations', 'letrident', 'cc');
-  assert.equal(demandeDe(cc, manque(), [{ titre: 'Trident - solde compte courant 2024', texte: 'solde du compte courant', personnes: 'franck, christophe', quand: '2025-03-10' }], /trident/), null);
+  assert.equal(demandeDe(cc, manque(), [{ titre: 'Trident - solde compte courant 2024', texte: 'solde du compte courant', personnes: 'franck, lucien', quand: '2025-03-10' }], /trident/), null);
 });
 
 test('B4 : date des mails en heure de Paris', () => {
@@ -122,7 +123,7 @@ test('B4 : date des mails en heure de Paris', () => {
 test('H11b : réponse « merci bien reçu », envoi d’une pièce jointe, mois non cité : pas une demande', () => {
   const att = { id: 'urssaf', mots: /attestation.{0,40}urssaf|urssaf.{0,40}attestation/i, freq: 'an', apres: 4 };
   const c = manque();
-  const merci = { quand: '2026-02-03T10:00:00Z', personnes: 'Franck Chelli <fchelli@altedis.com>, Fideliance <x@fideliance.fr>', titre: 'RE: Votre attestation Urssaf 2025 FCI est disponible', texte: 'Merci, bien reçu.\nDe : Fideliance' };
+  const merci = { quand: '2026-02-03T10:00:00Z', personnes: 'Franck Chelli <' + MOI + '>, Fideliance <x@fideliance.fr>', titre: 'RE: Votre attestation Urssaf 2025 FCI est disponible', texte: 'Merci, bien reçu.\nDe : Fideliance' };
   assert.equal(demandeDe(att, c, [merci], /fci/), null);
   assert.ok(demandeDe(att, c, [{ ...merci, texte: 'Merci. Peux-tu aussi m’envoyer l’attestation Urssaf ?' }], /fci/));
   const pj = { quand: '2026-02-03T10:00:00Z', personnes: 'Franck <f@altedis.com>, Banque <b@bred.fr>', titre: 'Dossier prêt FCI', texte: 'Pièces jointes : Attestation URSSAF 2025 FCI.pdf\nBonjour, voici les pièces.' };
@@ -173,23 +174,23 @@ test('M1 + B6 : etatGestion dit l’échec des décisions et la coupure des mail
 
 test('M12 : info connue : 1GB ET 6DE toutes deux ; l’avance seulement par sa clé', () => {
   const g = doc('perso', 'justificatifs', 'gerant');
-  const seul1GB = { annee2025: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 27655 }] } };
+  const seul1GB = { annee2025: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 28765 }] } };
   assert.equal(valeurConnue(g, 2025, seul1GB), null);
   assert.equal(marquerConnuEtDemande(g, manque(), 2025, [], null, seul1GB).etat, 'manque');
-  const lesDeux = { annee2025: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 27655 }, { libelle: 'CSG déductible', montant: -163 }] } };
+  const lesDeux = { annee2025: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 28765 }, { libelle: 'CSG déductible', montant: -163 }] } };
   const v = valeurConnue(g, 2025, lesDeux);
-  assert.match(v.texte, /27655 € ; CSG déductible : -163 €/);
+  assert.match(v.texte, /28765 € ; CSG déductible : -163 €/);
   // 06/12 (V1) : connus dans perso.json mais sans preuve : « à vérifier » (jamais vert, jamais à demander), les deux chiffres dits
   const c2 = marquerConnuEtDemande(g, manque(), 2025, [], null, lesDeux);
   assert.equal(c2.etat, 'a_verifier'); assert.equal(c2.aDemander, undefined);
   assert.match(c2.motif, /1GB.*CSG/);
   const av = doc('perso', 'declaration', 'avance');
   assert.equal(valeurConnue(av, 2026, { annee2025: { revenus: [{ libelle: 'Avance sur commission Airbnb', montant: 120 }] } }), null);
-  assert.equal(valeurConnue(av, 2026, { annee2025: { avis: { avance: 2604 } } }).montant, 2604);
+  assert.equal(valeurConnue(av, 2026, { annee2025: { avis: { avance: 2837 } } }).montant, 2837);
 });
 
 test('M11 : etat_gestion transmet « mal_adresse » à Claude', () => {
-  const d = { groupes: [{ nom: 'Urssaf du gérant', docs: [{ nom: 'Attestation', ou: 'urssaf.fr', cases: [{ etat: 'manque', periode: '2025', libelle: 'revenus 2025', demande: { a: 'Vanessa', date: '2026-12-03', objet: 'FCI docs' }, malAdresse: 'ce papier se récupère toi-même : urssaf.fr' }] }] }] };
+  const d = { groupes: [{ nom: 'Urssaf du gérant', docs: [{ nom: 'Attestation', ou: 'urssaf.fr', cases: [{ etat: 'manque', periode: '2025', libelle: 'revenus 2025', demande: { a: 'Viviane', date: '2026-12-03', objet: 'FCI docs' }, malAdresse: 'ce papier se récupère toi-même : urssaf.fr' }] }] }] };
   assert.equal(lignesEtatGestion(d, 'manque')[0].mal_adresse, 'ce papier se récupère toi-même : urssaf.fr');
 });
 

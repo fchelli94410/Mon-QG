@@ -16,7 +16,8 @@ export const COPIE_EXACTE = new Set(['compta_releves', 'compta_lignes']);
 export const PAGE = 1000;
 // 07/12 (CON2) : règles des secrets dans api/_secret.js (partagées avec l'export complet, scripts/export-compta.mjs)
 import { nomSecret, sansSecrets, masquerObjet, masquerTexte, secretsProbables, MASQUE } from './_secret.js'; // sansSecrets : gardé pour les appelants
-export { sansSecrets };
+import { copierEtat, reglageExact } from './_reglages_copie.js';
+export { sansSecrets, reglageExact };
 // qg_etat : une ligne dont la clé parle d'un jeton est retirée entière.
 export const ligneGardee = (table, l) => !(table === 'qg_etat' && nomSecret(String(l.cle || '')));
 
@@ -90,7 +91,7 @@ export async function pageSauvegarde(table, apres = '', lire = lireSupabase, bas
   const gardees = lignes.filter((/** @type {any} */ l) => ligneGardee(table, l)).map((/** @type {any} */ l) => {
     // copie exacte (journal de banque, ajout seul) : rien n'est masqué ni « à retirer » (relecture A-0 M-A), seulement compté à part
     if (COPIE_EXACTE.has(table)) { exacts += casesSecretes(l).length; return l; }
-    const m = masquerObjet(l);
+    const m = table === 'qg_etat' ? copierEtat(l) : masquerObjet(l); // réglage privé relu : valeur gardée telle quelle
     const n = casesMasquees(l, m);
     toutes += n;
     if (!n) return m; // rien de masqué : rien à compter (relecture évitée)
@@ -231,9 +232,10 @@ export async function definitionsEnLigne() {
 // Texte de la tâche d'alerte (pur, testé). C119 : `detail` (rangement de nuit) = « pas passé depuis le … (raison) » à la place
 // de « Passage raté le <date de l'alerte> », qui trompait (alerte du 14/12 pour une nuit ratée le 13/12).
 // 22/12 : `continu` = un état qui dure (place de la base), pas la panne d'un robot : une seule ligne tant qu'il dure, et rien à « réparer ».
+const nomCourt = (/** @type {any} */ robot) => String(robot || 'robot').slice(0, 60);
 /** @param {{ robot?: string | null, lien?: string | null, quand?: string, detail?: string, continu?: boolean }} o */
 export function texteAlerte({ robot, lien, quand, detail = '', continu = false }) {
-  const nom = String(robot || 'robot').slice(0, 60);
+  const nom = nomCourt(robot);
   if (continu) return { titre: `Alerte « ${nom} » : à régler`, detail: `${detail}${lien ? ' · ' + lien : ''}`.slice(0, 200), source_id: `alerte:${nom}:en cours` };
   return {
     titre: `Robot « ${nom} » en panne : le faire réparer par Claude`,
@@ -247,7 +249,7 @@ export function alertesAFermer(taches, robot) {
   const titre = texteAlerte({ robot, lien: '', quand: '' }).titre;
   return (taches || []).filter((t) => t.statut === 'ouverte' && ['garde', 'robot'].includes(t.source) && t.titre === titre); // « garde » : avant le 08/12
 }
-/** @param {{ robot?: any }} o @param {{ k?: any }} [deps] */
+/** @param {{ robot?: any }} o @param {{ k?: any, regles?: import('./_cible_alerte.js').ReglesCible }} [deps] */
 export async function retabli({ robot }, deps = {}) {
   const { coeurActif } = await import('./_coeur/robots.js');
   if (!deps.k && !coeurActif()) return { ok: true, fermees: 0 };
@@ -257,11 +259,15 @@ export async function retabli({ robot }, deps = {}) {
   for (const t of a) { const r = await k.terminerTache(t.id, { dominos: false }); await copierTache(r && r.tache, 'faite', { dominos: false }).catch(() => {}); } // C121 : robot = aucun domino
   const { fermerTechnique } = await import('./_coeur/technique.js'); // TAC2 : alertes du journal technique
   const titre = texteAlerte({ robot }).titre, duree = texteAlerte({ robot, continu: true }).source_id;
-  const n = await fermerTechnique(k.base, (l) => l.titre === titre || l.source_id === duree);
+  // 23/12 : même cible écrite autrement (« · X » et « · X · 2025 ») ; null = robot sans cible comparable, titre seul
+  const { cibleAlerte } = await import('./_cible_alerte.js');
+  const cible = cibleAlerte(nomCourt(robot), deps.regles), source = /^alerte:(.*):\d{4}-\d\d-\d\d$/;
+  const meme = (/** @type {any} */ l) => { const s = cible && source.exec(String(l.source_id || '')); return !!s && (l.cible || cibleAlerte(s[1], deps.regles)) === cible; };
+  const n = await fermerTechnique(k.base, (l) => l.titre === titre || l.source_id === duree || meme(l));
   return { ok: true, fermees: a.length + n };
 }
 
-/** @param {{ robot?: string | null, lien?: string | null, detail?: string, continu?: boolean }} o @param {{ k?: any, quand?: string, noterJournal?: Function }} [deps] */
+/** @param {{ robot?: string | null, lien?: string | null, detail?: string, continu?: boolean }} o @param {{ k?: any, quand?: string, noterJournal?: Function, regles?: import('./_cible_alerte.js').ReglesCible }} [deps] */
 export async function alerte({ robot, lien, detail, continu = false }, deps = {}) {
   const quand = deps.quand || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const t = texteAlerte({ robot, lien, quand, detail, continu });
@@ -276,7 +282,7 @@ export async function alerte({ robot, lien, detail, continu = false }, deps = {}
     J = await import('./_coeur/technique.js');
     const deja = continu ? (await J.ouvertesTechniques(k.base)).find((l) => l.source_id === t.source_id) : null;
     // déjà ouverte : le chiffre du jour, sans nouvelle ligne ; sinon une ligne
-    const ecrire = deja ? J.modifierTechnique(k.base, deja.id, { detail: t.detail }) : J.noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: t.source_id, par: 'garde' }).then((r) => r.tache);
+    const ecrire = deja ? J.modifierTechnique(k.base, deja.id, { detail: t.detail }) : J.noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: t.source_id, par: 'garde', cible: continu ? null : (await import('./_cible_alerte.js')).cibleAlerte(nomCourt(robot), deps.regles) }).then((r) => r.tache);
     ligne = await ecrire.catch((e) => { console.warn('journal technique', e.message); return null; });
     if (ligne && ligne.journal && (deja || ligne.journal === passage)) return { ok: true, ...t };
   }

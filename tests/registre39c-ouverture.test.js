@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { etat39C } from '../api/_lmnp_calculs.js';
+import { configLue, testVraisLmnp } from './aide-reglages-prives.js';
 import { registreDe, cumulAmortissements, cumulDuRegistre, cumulAvecAnnee, ouvertureDe } from '../api/_registre39c.js';
 
 const biens = [{ nom: 'Arles', amort: 300000, recettes: 1000000, charges: 900000 }, { nom: 'Courbevoie', amort: 100000, recettes: 500000, charges: 450000 }];
@@ -66,7 +67,7 @@ test('L6 ouverture : registre gardé plus parlant que l’ouverture inconnue ; o
 });
 
 test('L6 ouverture : config/lmnp.json, chaque bien a sa source ; déduit inconnu tant que les différés 39 C ne sont pas ventilés par bien', () => {
-  const cfg = JSON.parse(readFileSync(new URL('../config/lmnp.json', import.meta.url), 'utf8'));
+  const cfg = configLue('lmnp.json');
   const co = cfg.cumulOuverture;
   assert.equal(co.au, '2025-12-31');
   const noms = Object.keys(co.parBien);
@@ -116,7 +117,7 @@ test('L6 ouverture (relecture) : appliquée avant le premier registre gardé ; r
   assert.ok(cumulAmortissements([r25bon, r26faux], o).constats.some((x) => x.bien === 'Arles' && x.periode === '2026'));
 });
 
-test('L6 ouverture (chemin réel) : cumulAvecAnnee lit la config ; 5 biens à cumul inconnu, total ouverture 135 192,42 €', async () => {
+testVraisLmnp('L6 ouverture (chemin réel) : cumulAvecAnnee lit la config ; 5 biens à cumul inconnu, total d’ouverture au centime', async () => {
   const noms = ['Arles', 'Courbevoie', 'Le Havre', 'Montévrain', 'Saint-Maurice'];
   const e5 = etat39C(noms.map((nom) => ({ nom, amort: 100000, recettes: 1000000, charges: 500000 })), { B: 0, C: 0, G: 0 });
   const c = await cumulAvecAnnee(2026, e5, rien);

@@ -4,8 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { etatDri3916, comptes3916, caseDRI } from '../api/_dri3916.js';
 import { PERSO, FCI } from '../api/_config.js';
+import { testVraisTous, testVraisPerso } from './aide-reglages-prives.js';
 
-test('2025 : DRI (DSAE, DSEC 61 650 €, DSAA 0) et 3916 (Binance, case 8UU) = déclaration déposée ; DSEC rejouée sur les comptes FCI', () => {
+testVraisTous('2025 : DRI (DSAE, DSEC 61 650 €, DSAA 0) et 3916 (Binance, case 8UU) = déclaration déposée ; DSEC rejouée sur les comptes FCI', () => {
   const x = etatDri3916(PERSO).find((y) => y.annee === 2025);
   assert.deepEqual(x.dri.cases, { DSAE: true, DSEC: 61650, DSAA: 0 });
   // 08/12 (P4, rejeu 2025) : grand livre FCI 2025 (Fideliance) : 644 2 578 + 6461 14 559 + 63718 3 101 = 20 238 € ;
@@ -26,7 +27,7 @@ test('2025 : DRI (DSAE, DSEC 61 650 €, DSAA 0) et 3916 (Binance, case 8UU) = d
   assert.equal(x.d3916.case8UU, true);
 });
 
-test('2026 : bunq (ouvert en 2026) et Binance à déclarer ; Trade Republic (IBAN français) non ; DRI à remplir signalée', () => {
+testVraisPerso('2026 : bunq (ouvert en 2026) et Binance à déclarer ; Trade Republic (IBAN français) non ; DRI à remplir signalée', () => {
   const x = etatDri3916(PERSO).find((y) => y.annee === 2026);
   assert.deepEqual(x.d3916.comptes.map((c) => c.nom).sort(), ['Binance', 'bunq (Pays-Bas)']);
   assert.ok(x.dri.points.some((p) => p.titre === 'DRI'));
@@ -41,7 +42,7 @@ test('compte oublié, compte en trop, case 8UU vide, compte clos : signalés', (
 });
 
 test('DRI : DSEC sous le revenu de gérant, dividendes déclarés alors qu’aucun n’est versé, montant absent : signalés', () => {
-  assert.ok(caseDRI({ DSAE: true, DSEC: 1000, DSAA: 0 }, { revenuGerant1GB: 27655 }).controles.some((c) => !c.ok));
+  assert.ok(caseDRI({ DSAE: true, DSEC: 1000, DSAA: 0 }, { revenuGerant1GB: 28765 }).controles.some((c) => !c.ok));
   assert.ok(caseDRI({ DSAE: true, DSEC: 30000, DSAA: 500 }, { distributions: 0 }).controles.some((c) => !c.ok));
   assert.ok(caseDRI({ DSAE: true, DSEC: null }).points.some((p) => /DSEC/.test(p.titre)));
 });

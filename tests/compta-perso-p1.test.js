@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { persoBrut } from './aide-reglages-prives.js';
 const require = createRequire(import.meta.url);
 
 const src = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
@@ -22,7 +23,7 @@ test('P1-2 : type du perso lu en config (config/perso.json › typeCompta), jama
   const { typeEntite } = await import('../api/_compta_etat.js');
   assert.equal(await typeEntite('perso', { config: { PERSO: { typeCompta: 'foyer' }, SOCIETES_TENUES: [] } }), 'foyer');
   assert.equal(await typeEntite('perso', { config: { PERSO: {}, SOCIETES_TENUES: [] } }), null);
-  const cfg = JSON.parse(readFileSync(new URL('../config/perso.json', import.meta.url), 'utf8'));
+  const cfg = persoBrut();
   assert.equal(cfg.typeCompta, 'foyer');
 });
 
@@ -65,8 +66,8 @@ test('P1-5 : accueil perso : contenu gardé + « Prochaines échéances » lues 
   assert.match(h, /En un coup d’œil/);
   assert.match(h, /Impôt sur le revenu/);
   assert.match(h, /Impôt non reçu : à vérifier/, 'impôt absent : « à vérifier », jamais un chiffre deviné');
-  const lu = V.accueil({ id: 'perso', type: 'foyer' }, { ...d, _photo: { ...d._photo, impot: { an: 2025, statut: 'lu', montant: 1203, source: 'Avis impot.pdf', aVerifier: [{ texte: 'Avis corrigé attendu', detail: 'corrective' }], corrige: { montant: 0, source: 'recalcul' } } } }, ui);
-  assert.match(lu, /1 203 €/);
+  const lu = V.accueil({ id: 'perso', type: 'foyer' }, { ...d, _photo: { ...d._photo, impot: { an: 2025, statut: 'lu', montant: 1143, source: 'Avis impot.pdf', aVerifier: [{ texte: 'Avis corrigé attendu', detail: 'corrective' }], corrige: { montant: 0, source: 'recalcul' } } } }, ui);
+  assert.match(lu, /1 143 €/);
   assert.match(lu, /lu sur l’avis d’impôt · revenus 2025/);
   assert.match(lu, /Avis corrigé attendu/);
   const est = V.accueil({ id: 'perso', type: 'foyer' }, { ...d, _photo: { ...d._photo, impot: { an: 2026, statut: 'estime', montant: 865, detail: { impot: 0, prelevementsSociaux: 865, revenuImposable: 10688 }, source: 'estimation', aVerifier: [] } } }, ui);

@@ -159,13 +159,13 @@ test('essai réel 4 bis : un mail envoyé à une sous-adresse ne vaut pas demand
 test('revue réelle 08/12 : toute adresse de l’utilisateur (profil) est reconnue ; un mail qu’il se transfère ne pose aucune question', async () => {
   const { readFileSync } = await import('node:fs');
   const { estMoi } = await import('../api/_fermeture.js');
-  const moi = JSON.parse(readFileSync(new URL('../config/profil.json', import.meta.url), 'utf8')).adresses.moi;
-  for (const a of moi) assert.ok(estMoi(a) && estMoi(a.toUpperCase()), a);
+  const moi = (await import('../api/_config.js')).PROFIL.adresses.moi; // lot 72h : réglage posé, vrai ou inventé ; une adresse n'est jamais dite
+  for (const [i, a] of moi.entries()) assert.ok(estMoi(a) && estMoi(a.toUpperCase()), `adresse ${i}`);
   const meme = (de) => mail({ de, conv: 'FIL-1', objet: 'TR: devis toiture', texte: 'Voici le devis toiture.', pieces: ['devis toiture.pdf'] });
   assert.equal(un(attente('Toitures Durand : devis toiture'), { mails: [meme('paul.martin@gmail.com')] }).etat, 'coche', 'témoin : un tiers du même fil coche');
-  for (const de of moi) {
+  for (const [i, de] of moi.entries()) {
     const r = un(attente('Toitures Durand : devis toiture'), { mails: [meme(de)] });
-    assert.deepEqual([r.etat, r.fermer], ['ouvert', false], de);
+    assert.deepEqual([r.etat, r.fermer], ['ouvert', false], `adresse ${i}`);
   }
   const { presenter } = await import('../api/_coeur/api.js');
   const q = { texte: 'x', action: { type: 'fermer_relance', relance: 'r1' }, contexte: { qui: moi[0], document: { genre: 'mail', de: moi[0], quand: '2026-11-25' }, attendu: 'devis toiture' } };

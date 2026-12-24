@@ -2,20 +2,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { destination, nomDoc, objetDe, dateDoc, commentaireDe, ADRESSE_RE } from '../api/_boite.js';
+import { MOI, RANGER, alias } from './aide-adresses.js';
 
 const J = '2026-11-23';
 test('adresses reconnues', () => {
-  assert.ok(ADRESSE_RE.test('fchelli+ranger@altedis.com'));
-  assert.ok(ADRESSE_RE.test('FCHELLI+justif@altedis.com'));
-  assert.ok(!ADRESSE_RE.test('fchelli@altedis.com'));
+  assert.ok(ADRESSE_RE.test(RANGER));
+  assert.ok(ADRESSE_RE.test(alias('justif').toUpperCase().replace('+JUSTIF', '+justif')));
+  assert.ok(!ADRESSE_RE.test(MOI));
 });
 test('« LMNP Saint-Maurice » : ticket IKEA → LMNP26/Saint-Maurice', () => {
   const d = destination('LMNP Saint-Maurice', 'IKEA ticket de caisse', J);
   assert.equal(d.entite, 'Saint-Maurice');
   assert.match(d.dossier, /LMNP26\/Saint-Maurice$/);
 });
-test('« Repas S. Mirault - Panda Services FCI » → frais FCI du mois (FRAIS 2026/1126)', () => {
-  const d = destination('Repas S. Mirault - Panda Services FCI', 'Le Set Gourmand addition', J);
+test('« Repas S. Montrel - Panda Services FCI » → frais FCI du mois (FRAIS 2026/1126)', () => {
+  const d = destination('Repas S. Montrel - Panda Services FCI', 'Le Set Gourmand addition', J);
   assert.equal(d.entite, 'FCI');
   assert.match(d.dossier, /FRAIS 2026\/1126$/);
 });

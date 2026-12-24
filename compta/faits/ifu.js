@@ -97,7 +97,7 @@ export function faitsIfu(f) {
   /** @type {Set<any>} */ const vues = new Set(); // ligne du lecteur déjà lue (relecture 2, MOYEN : une ligne lue deux fois n'est jamais additionnée)
   /** @type {{ p: number, t: string } | null} */ let chiffreAvant = null; // ligne précédente non lue portant un chiffre (relecture 8)
   for (const ligne of texte.split('\n')) {
-    // relecture 8 (GRAVE) : espaces insécables (milliers « 1 299,00 », exemple) ramenées à une espace simple, même longueur (places justes) // inventé
+    // relecture 8 (GRAVE) : espaces insécables (milliers « 1 234,00 », exemple) ramenées à une espace simple, même longueur (places justes) // inventé
     const brute = ligne.replace(/[\u00a0\u202f\u2007]/g, ' ');
     const marge = brute.length - brute.trimStart().length, t = brute.trim();
     const p = pos + marge; // place = début de la ligne imprimée (un fait par ligne au plus)

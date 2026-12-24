@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { FISCALITE, LMNP } from '../api/_config.js';
 import { simulationMicro, cfeAnnee, departPlusValue } from '../api/_simulations.js';
+import { testVraisLmnp } from './aide-reglages-prives.js';
 
 const require = createRequire(import.meta.url);
 require('../public/compta-simul.js');
@@ -22,7 +23,7 @@ test('L18 : règles présentes avec leur source et leur date de contrôle', () =
 
 // Recettes 2025 du registre (tests/d72-2025-bloquant.test.js, FIGE.biens), en centimes
 const BIENS25 = [['Le Havre', 565197], ['Montévrain', 824921], ['Saint-Maurice', 2380200], ['Arles', 480235], ['Courbevoie', 2389332]];
-const ch25 = { an: 2025, biens: BIENS25.map(([nom, recettes]) => ({ nom, recettes, lignesCharges: [] })), fiscal: { imposable: 0, reportsFin: { ard: 2336100, deficits: 2193700 } } };
+const ch25 = { an: 2025, biens: BIENS25.map(([nom, recettes]) => ({ nom, recettes, lignesCharges: [] })), fiscal: { imposable: 0, reportsFin: { ard: 2403100, deficits: 2166200 } } };
 
 test('L18 micro : 2025 réel obligatoire (tourisme non classé au-dessus de 15 000 €), hypothèse classés chiffrée', () => {
   const m = simulationMicro(ch25, LMNP.biens, MB);
@@ -35,7 +36,7 @@ test('L18 micro : 2025 réel obligatoire (tourisme non classé au-dessus de 15 0
   assert.deepEqual(m.siClasses, { possible: true, imposable: 6639885 - 3319944 });
   assert.equal(m.imposableReel, 0);
   assert.equal(m.meilleur, null, 'micro impossible : pas de « meilleur » (relecture G1)');
-  assert.deepEqual(m.perdus, { ard: 2336100, deficits: 2193700 });
+  assert.deepEqual(m.perdus, { ard: 2403100, deficits: 2166200 });
   assert.ok(m.aVerifier.some((x) => /classement/.test(x)), 'classement inconnu dit « à vérifier »');
   assert.ok(m.aVerifier.some((x) => /Saint-Maurice.*résidence principale/.test(x)));
 });
@@ -120,7 +121,7 @@ test('L18 CFE : lue au registre (2025 : 356 € à Arles), jamais calculée', ()
   assert.equal(cfeAnnee({ an: 2026, biens: [] }).total, null);
 });
 
-test('L18 départ plus-value : prix lu sur l’acte, valeur d’entrée refusée comme prix d’achat, cumul déduit du suivi', () => {
+testVraisLmnp('L18 départ plus-value : prix lu sur l’acte, valeur d’entrée refusée comme prix d’achat, cumul déduit du suivi', () => {
   const amort = { lignes: [{ nom: 'Arles', cumulDeduit: 1234500, cumulComplet: true }] };
   const d = departPlusValue({ an: 2025, biens: [], total: { recettes: 6639885 }, datesMiseEnLocation: { 'Le Havre': { date: '2019-06-01' }, 'Montévrain': { date: '2020-01-01' }, 'Saint-Maurice': { date: '2025-01-01' }, Arles: { date: '2019-03-01' }, Courbevoie: { date: '2022-11-01' } } }, LMNP.biens, amort, { statut: 'LMP' }, FISCALITE);
   const arles = d.biens.find((x) => x.bien === 'Arles'), sm = d.biens.find((x) => x.bien === 'Saint-Maurice');

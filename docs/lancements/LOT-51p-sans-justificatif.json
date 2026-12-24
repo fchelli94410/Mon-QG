@@ -1,0 +1,69 @@
+{
+ "lot": "51p-sans-justificatif",
+ "demande": [
+  "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier le choix dépense sans justificatif"
+ ],
+ "existant": "Lots 51h à 51o : forme « parties », listes fermées dans tests/compta-lot51e.test.js, outil tests/aide-pannes.js. Ce choix a une panne et un « non_couvert ». Leurs essais existent déjà (tests/sans-justificatif-1.test.js et tests/sans-justificatif-4.test.js).",
+ "methode": "Comparées : A) garder une panne par choix (laisse les trous) ; B) réécrire des essais (doublons) ; C) retenue : « parties », essai cité choisi à la main, et ligne qui rougit relue une par une pour chaque panne. Mesure : 44 pannes vues sur 44 en 7 secondes. Aucun code de calcul ni essai changé.",
+ "preuve_de_fin": "tests/regles-choix.json : 44 essais, 3 sans code, 1 hors règle. Recette rouge si une panne n'est plus vue, si un mot d'un choix n'est plus couvert, si une phrase change de sorte.",
+ "cas_reels": [
+  {
+   "cas": "Dépense sans justificatif validée : montant ou libellé changé ; logement, nature ou année absents ou contraires ; ligne en double ; papier retrouvé ; choix annulé ; personne non connectée",
+   "attendu": "refusée, ou retirée pour le choix annulé",
+   "piege": true
+  },
+  {
+   "cas": "Dépense à 500 € juste, au-dessus ; meuble ; « autre »",
+   "attendu": "quatre pannes",
+   "piege": true
+  },
+  {
+   "cas": "Prêt, impôt, amende, recette, remboursement à 90 jours, montant déjà en charge, autre année, part privée",
+   "attendu": "refusée, au moins une panne chacun",
+   "piege": true
+  },
+  {
+   "cas": "Ligne interne, perso ou déjà classée ; montant entier compté",
+   "attendu": "deux pannes",
+   "piege": true
+  },
+  {
+   "cas": "Petite fourniture validée simple",
+   "attendu": "606300, essai existant",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "tableau illisible ou partie incomplète : échec qui nomme le choix ; essai sauté, en double ou panne jamais chargée : échec",
+  "service_sature": "aucun réseau ; quatre essais à la fois, 60 secondes chacun : « trop long », jamais « panne vue »",
+  "donnee_absente": "morceau de code, fichier ou titre disparu : échec qui nomme la partie"
+ },
+ "limites": "La facture de conciergerie et les loyers du gérant, dans ce lot au départ, ont été mis de côté et corrigés à part ; ce choix a lui aussi été refusé avant code, toutes les corrections demandées sont faites. « Dépense réelle de la location meublée, payée depuis un compte suivi » : aucune panne ne prouve que le compte est suivi, ni que la dépense est réelle et de la location (cela repose sur ce que le loueur écrit). Un prêt, son assurance, un impôt ou une amende au libellé non listé n'est pas reconnu. Remboursement groupé ou après 90 jours : pas vu. L'année est celle que le loueur écrit : aucune période n'est lue. Une énergie, un internet ou une assurance d'une autre année, déclarés de l'exercice, sont comptés, avec la réserve « période non lue » ; une fourniture ou une réparation payée par virement ou prélèvement n'a pas cette réserve. Une recherche commencée mais pas finie est acceptée ; le calcul du journal ne regarde pas si la recherche a été faite. Le montant TTC n'est prouvé par panne que sur la liste et son total, pas sur l'écriture au compte de charge. Date, compte et date d'achat changés après la validation : pas de panne. Achat payé en plusieurs fois ou paiement groupé : pas vus, le plafond de 500 € se juge débit par débit (ou part de carte par part). Justificatif à un autre montant ou hors de la fenêtre du rapprochement, charge à cheval sur deux années : pas vus. Une panne ne prouve que « prouve ». Quand seule la raison est comparée, « prouve » dit seulement qu'elle est dite. L'étape 51 n'est pas cochée.",
+ "avis_avant_code": {
+  "relecteur": "agent indépendant sonnet adfd8c5b26d2bf754",
+  "verdict": "pro",
+  "avis": "Aucun grave ; un moyen (limite du plafond débit par débit) et un mineur (« prouve » trop large sur l'écran) appliqués. Le brouillon était déjà écrit, pas commité, quand l'avis a été donné. Avis « non » avant celui-ci, dont le dernier de l'agent a92f715e0f3d2bb2c (« charge d'une autre année » : seule l'année écrite est vue) ; tout corrigé."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot 51o-piece-plateformes relu « pro » et poussé en recette (6d7cdbd6) ; lot 51r-fiscal relu « pro » (07d6c37f), en recette ; base de ce lot : recette dfc75b5b et lot 51t relu « pro »"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "tests/regles-choix.json et tests/compta-lot51e.test.js seulement ; aucun fichier de l'étape 72, aucun code de calcul"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "tout est dans le dépôt, exemples inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "pannes en mémoire seulement"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert, rien en base"
+  }
+ }
+}

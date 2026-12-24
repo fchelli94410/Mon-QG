@@ -1,0 +1,218 @@
+{
+ "lot": "mails-vieux-1",
+ "demande": [
+  "Effacer de la base de l'appli les copies des mails de plus de 90 jours encore présents dans un dossier ordinaire d'Outlook, sans dossier lié (coordinateur, 23/12/2026, sur la demande de Franck d'enlever un maximum de copies de mails)",
+  "Ne jamais toucher aux vrais mails : Outlook en lecture seule",
+  "Garder : mails récents, copies liées à un dossier, envoyés depuis 2025, copies pas vues dans un dossier ordinaire d'Outlook, et toute copie citée par la compta, une question, une relance ou un rendez-vous, même ancienne",
+  "Un seul passage du robot : copie complète neuve relue identique et gardée 90 jours, essai du même effacement sur cette copie, compte à blanc dans la vraie base, arrêt si l'écart dépasse 1 %, puis effacement",
+  "Les copies effacées ne reviennent pas par la copie des mails",
+  "Vérifier que rien d'autre ne lit ces lignes : écrans, robots, outils de Claude",
+  "Donner les nombres exacts avant et après"
+ ],
+ "existant": "Lot mails-texte-1, en ligne et joué le 23/12/2026 : api/_mails_retrait.js (porte réservée au robot sauvegarde.yml lancé à la main, page d'Outlook relue à l'instant), api/_mails_texte.js (règle des dates, marque meta.texte_retire), qg_alleger_mails (docs/fonctions-memoire.sql), scripts/essai-allegement.mjs et scripts/retrait-mails.mjs, choix « allegement » et « retrait » de sauvegarde.yml. Une copie marquée texte_retire a déjà été vue dans un dossier ordinaire d'Outlook. Compté dans la vraie base le 23/12 à 14 h : 52 331 copies de plus de 90 jours ; 4 021 liées, 4 703 envoyées depuis 2025, 1 729 sans la marque, 2 citées ailleurs ; reste 41 876 au plus. LECTEURS des vieilles copies, cherchés dans tout le dépôt : outil memoire (lit Outlook depuis mails-recherche-1, la copie seulement en secours) ; elementComplet par id (idem) ; _mails_envoyes (envoyés de l'année : gardés) ; _fermeture (depuis l'ouverture de l'attente ; la plus ancienne ouverte a moins de 60 jours) ; guichetProd mailParObjet et mailDeLaPersonne (mail d'une question récente) ; rdvPreparation (8 sources, le texte des vieux mails n'y est déjà plus) ; qg_sujet et mon_dossier (mails liés : gardés) ; relierRecents (45 jours) ; tachesOuvertes (ids cités : gardés) ; _chercher, _compta, _tri, _scans, _fichiers_annees (documents seulement) ; compta : lit Outlook directement (_compta_mails, _compta_cibler), son cache ne cite que des identifiants d'Outlook, aucun présent dans la copie. Lecteurs ajoutés après avis : liensDe et parCle (_mails_direct.js), lierFiche (guichetProd.js), phrase DIT (_mails_texte.js). Empreintes sha1 et clés de fusion en minuscules : pas des citations. Fonctions neuves à inscrire dans _schema.js et fonctions-memoire.sql, créées en base dans l'heure de la mise en ligne. Toutes les lignes citantes datent d'après le 26/11/2026.",
+ "preuve_de_fin": "Dans le même passage : copie restaurée identique, essai réussi, compte à blanc égal à 1 % près, effacement, nouveau compte à blanc à 0 (à quelques mails près). Puis en base : nombre de copies gardées de chaque sorte inchangé ; et en ligne, en lecture seule : un vieux mail effacé de la copie est toujours trouvé par l'outil memoire, dans Outlook.",
+ "cas_reels": [
+  {
+   "cas": "Vieux mail reçu, texte déjà retiré, sans dossier, vu à l'instant dans un dossier ordinaire d'Outlook",
+   "attendu": "ligne effacée de la copie ; le mail reste dans Outlook",
+   "piege": false
+  },
+  {
+   "cas": "Copie liée à un dossier, même ancienne",
+   "attendu": "gardée ; le lien est relu par la base au moment même d'effacer, pas dans une liste faite avant",
+   "piege": true
+  },
+  {
+   "cas": "Mail envoyé depuis la première année suivie",
+   "attendu": "gardé, même règle que mails-texte-1",
+   "piege": true
+  },
+  {
+   "cas": "Copie sans la marque texte_retire : jamais vue dans un dossier ordinaire, en corbeille, texte vide dès l'origine, ou devenue vieille ce jour",
+   "attendu": "gardée ; une copie devenue vieille reçoit la marque pendant le retrait du texte du même passage, puis suit la règle",
+   "piege": true
+  },
+  {
+   "cas": "Vieux mail marqué, mis depuis à la corbeille ou effacé d'Outlook",
+   "attendu": "gardé : la page d'Outlook relue à l'instant ne le montre pas dans un dossier ordinaire",
+   "piege": true
+  },
+  {
+   "cas": "Mail cité quelque part, par son identifiant ou par celui de sa conversation",
+   "attendu": "gardé, toute la conversation avec. LUES en entier, ligne par ligne, par une fonction de la base qui rend une seule liste (jamais coupée à 1 000 lignes) : qg_taches, qg_relances, qg_questions, qg_historique, qg_mails_suivis, qg_dossiers, qg_pieces, qg_discussions, qg_etat (par morceaux), et dans la mémoire les fiches, tâches, journal, relances et discussions. compta_doc_sources n'existe pas dans la vraie base (regardé le 23/12) ; compta_releves et compta_lignes ne portent aucun identifiant de mail. Tâches, relances et questions sont relues une seconde fois dans la commande même qui efface",
+   "piege": true
+  },
+  {
+   "cas": "Mail cité par un ancien identifiant (AAMk) absent de la copie, qui change quand le mail change de dossier",
+   "attendu": "demandé à Outlook : trouvé, sa conversation est gardée ; 404 = « non résolu », jamais « effacé » : toute vieille copie dont le titre est égal au titre ou à l'objet de la ligne qui le cite, ou contenu dedans (10 lettres au moins, sans RE ni TR), est gardée ; les non résolus sont comptés et affichés ; Outlook ne répond pas : arrêt",
+   "piege": true
+  },
+  {
+   "cas": "Mail cité par son numéro de message (internetMessageId, « envoi:<…> »), que la copie ne garde pas",
+   "attendu": "la conversation écrite dans la même ligne est gardée (les 49 relances de cette forme en ont une) ; sans conversation : cherché dans Outlook par ce numéro, sinon « non résolu », même règle de titre",
+   "piege": true
+  },
+  {
+   "cas": "Identifiant cité dans un lien, codé (%2B, %3D, %2F)",
+   "attendu": "décodé avant comparaison",
+   "piege": true
+  },
+  {
+   "cas": "Cache de fouille du robot compta (cache-robot:) et liste des fichiers (listefichiers)",
+   "attendu": "exclus par ces deux clés nommées, jamais par taille : la compta relit toujours Outlook lui-même et n'ouvre jamais la copie, ces listes sont des mails à lire et non des preuves ; toutes les autres clés de qg_etat sont lues, dont « cibler » (mails retenus pour un paiement)",
+   "piege": true
+  },
+  {
+   "cas": "Rendez-vous venant d'un mail",
+   "attendu": "son mail est cité par la tâche, la question ou le réglage qui l'a créé : gardé par la même liste ; la préparation d'un rendez-vous ne trouve plus un vieux mail par son titre : perte dite",
+   "piege": true
+  },
+  {
+   "cas": "Mail récent, publicité, document, tâche, relance, journal, discussion, fiche",
+   "attendu": "jamais touché, même si son identifiant est envoyé par erreur : la fonction ne prend que mail_recu et mail_envoye, strictement plus vieux que 90 jours, avec la marque",
+   "piege": true
+  },
+  {
+   "cas": "Mail lié à un dossier entre la lecture de la page et l'effacement, même au même instant",
+   "attendu": "gardé : sans dossier, marque, date et sorte sont écrits dans la condition du DELETE, sur la ligne elle-même, donc revus après l'attente d'un verrou ; essayé avec deux connexions",
+   "piege": true
+  },
+  {
+   "cas": "Même page rejouée après une coupure",
+   "attendu": "même résultat, rien de plus ; un arrêt en route laisse une base juste, le passage se relance",
+   "piege": true
+  },
+  {
+   "cas": "« Mémoire totale » ou un mail modifié dans Outlook recopie un vieux mail sans dossier",
+   "attendu": "la porte commune d'écriture ne l'écrit pas : même règle (plus de 90 jours, texte retiré, sans dossier) ; une ligne qui existe déjà n'est ni changée ni effacée ; vieux mail mis à la corbeille ou aux indésirables : écrit comme aujourd'hui ; lié à un dossier : écrit",
+   "piege": true
+  },
+  {
+   "cas": "Vieille ligne refusée puis reprise (a_reecrire)",
+   "attendu": "levée de la liste des refus, jamais reprise sans fin",
+   "piege": true
+  },
+  {
+   "cas": "Lancement ordinaire (nuit, dimanche), ou « effacement » coché sans « allegement » et « retrait »",
+   "attendu": "rien n'est effacé ; coché seul : arrêt en rouge avant tout",
+   "piege": true
+  },
+  {
+   "cas": "Copie neuve pas identique, archive pas envoyée, essai raté, ou compte de la vraie base à plus de 1 % de l'essai",
+   "attendu": "arrêt en rouge, rien effacé",
+   "piege": true
+  },
+  {
+   "cas": "Essai sur la copie",
+   "attendu": "même fonction que la vraie base ; après lui, toute ligne gardée est identique à l'octet près et le nombre de lignes a baissé exactement du nombre annoncé ; taille mesurée après réécriture",
+   "piege": true
+  },
+  {
+   "cas": "Appel de la porte hors du robot, ou de la fonction par un visiteur ou un compte connecté",
+   "attendu": "refusé, comme pour le retrait ; droits relus en base",
+   "piege": true
+  },
+  {
+   "cas": "Place sur le disque",
+   "attendu": "ne baisse pas tout de suite : lot suivant ; dit tel quel",
+   "piege": true
+  },
+  {
+   "cas": "Franck cherche un vieux mail effacé de la copie",
+   "attendu": "trouvé dans Outlook par l'outil memoire ; si Outlook ne répond pas, l'outil dit que la réponse est incomplète",
+   "piege": true
+  },
+  {
+   "cas": "Journal public du robot",
+   "attendu": "nombres seulement",
+   "piege": true
+  },
+  {
+   "cas": "Deux copies du même message, l'une liée à un dossier, l'autre non",
+   "attendu": "les deux gardées : même conversation et même heure qu'une copie liée = gardée ; même fonction pour l'essai, le compte et l'effacement",
+   "piege": true
+  },
+  {
+   "cas": "Texte déjà retiré partout le 23/12 : plus aucun texte à retirer au nouveau passage",
+   "attendu": "l'effacement part quand même : ses comptes sont séparés de ceux du retrait",
+   "piege": true
+  },
+  {
+   "cas": "Écart entre l'essai et la vraie base caché dans le total",
+   "attendu": "1 % sur le total, mais liées, envoyées, citées et sans marque comparées une par une, 20 lignes d'écart au plus chacune ; l'essai emploie la liste des citations de la vraie base, lue une fois au début du passage",
+   "piege": true
+  },
+  {
+   "cas": "Citation créée pendant le passage",
+   "attendu": "tâches, relances et questions relues dans la commande qui efface ; pour les autres tables, liste relue toutes les 20 pages (environ 5 minutes) : reste le risque écrit d'un vieux mail cité seulement dans une fiche dans ces minutes, rattrapé par l'archive",
+   "piege": true
+  },
+  {
+   "cas": "Attente ouverte plus ancienne que 90 jours, un autre jour",
+   "attendu": "les copies depuis 3 jours avant la plus ancienne attente ouverte sont gardées, règle écrite dans la commande qui efface",
+   "piege": true
+  },
+  {
+   "cas": "Franck répond « oui, ce mail concerne ce dossier » et la copie n'existe plus",
+   "attendu": "l'appli ne dit plus « relié » si aucune ligne n'a changé",
+   "piege": true
+  },
+  {
+   "cas": "Phrase dite par les outils quand la copie sert de secours",
+   "attendu": "corrigée partout : les vieux mails sans dossier ne sont plus que dans Outlook",
+   "piege": true
+  },
+  {
+   "cas": "Remise des lignes",
+   "attendu": "essayée dans la base d'essai après l'effacement : lignes remises depuis la copie, identiques, nombre de départ retrouvé ; lignes masquées (••••) à effacer : comptées et affichées",
+   "piege": true
+  },
+  {
+   "cas": "Question d'une vieille note sans date, cherchée par le début de l'objet (mailParObjet)",
+   "attendu": "inchangé : questions de moins de 90 jours en temps normal ; sans copie, la question reste posée",
+   "piege": true
+  },
+  {
+   "cas": "Citation non résolue et sans titre exploitable (vide, moins de 10 lettres)",
+   "attendu": "comptée à part ; plus de 5 pour les tâches, relances et questions = arrêt avant d'effacer ; pour les autres tables (brouillons, réglages) : comptée et affichée",
+   "piege": true
+  },
+  {
+   "cas": "Comparaison de l'essai et de la vraie base",
+   "attendu": "faite au même stade : après le retrait du texte des deux côtés, qui pose des marques",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "page d'Outlook, liste des citations ou réponse de la base sans la forme attendue : arrêt en rouge ; ce qui est déjà effacé est juste et se trouve dans l'archive",
+  "service_sature": "Outlook 429 ou 503 : attente puis reprise, déjà codé. Base limitée à 8 secondes : effacement par paquets de 100, liste des citations lue par morceaux, puis gardée 5 minutes. Taille de la base relue à chaque paquet, arrêt au-dessus de la limite réglée ; citations, page et effacement sont des appels séparés de moins de 60 secondes, la liste des citations revient au robot et repart avec chaque page (rien gardé en mémoire du serveur)",
+  "donnee_absente": "connexion Outlook absente, fonction absente, ou un seul morceau de citations non lu : arrêt avant tout effacement"
+ },
+ "avis_avant_code": {
+  "relecteur": "a418ff3d4f134d05b",
+  "verdict": "pro",
+  "avis": "Premier avis (a8a3cb4e663337c33) : non, 2 manques graves (ancien identifiant en 404 pris pour effacé ; mails cités par numéro de message) et 11 moyens, repris dans les cas. Second avis : pro, 0 grave ; ses 4 moyens sont ajoutés (cache de la compta exclu par clé et pour la bonne raison, conditions dans le DELETE lui-même, critère écrit de la jumelle liée, citations sans titre comptées avec un seuil)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "mails-texte-1 et mails-recherche-1 en ligne et contrôlés le 23/12/2026 ; mails-liens-1 relu « pro », envoyé en recette à 14 h ; nombres envoyés au coordinateur à 14 h 01, accord sur un seul passage à 14 h 02"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "branche tirée de la recette b0af6d68 ; aucun autre lot en recette ne touche ces fichiers ; fil des robots prévenu avant le passage"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "mêmes accès que mails-texte-1 ; les tables citantes sont petites (2 000 lignes) sauf qg_etat (34 000 lignes, 5 s de lecture mesurées, d'où les morceaux)"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "lignes effacées récupérables 90 jours dans l'archive chiffrée du même passage, et les mails restent dans Outlook ; perte dite : si Outlook ne répond pas, les vieux mails ne sont plus trouvés ; environ 500 Mo de transfert Supabase au plus pour la copie, d'où un seul passage ; Un mail effacé pour de bon dans Outlook par Franck après ce passage n'existera plus nulle part au bout de 90 jours, comme dans toute messagerie : à dire à Franck avec les nombres."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert pour le code ; lignes remises depuis les lignes d'origine jointes à l'archive chiffrée (scripts/deverrouiller.sh), ou recopiées depuis Outlook après revert de la règle"
+  }
+ }
+}

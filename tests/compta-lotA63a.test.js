@@ -167,7 +167,7 @@ test('comptes 10, 11, 12 ensemble, 108 toujours seul ; à-nouveaux repris = copi
 
 test('FEC ou journal illisible, absent, hostile : erreur, jamais une comparaison partielle ni une exception', () => {
   const bon = F([ACHAT_C]), ko = (fec, re = /./) => { const r = comparerFec({ an: 2031, cfg: CFG, journal: JR([ACHAT]), fec }); assert.match(r.erreur, re); assert.equal(r.comptes, undefined); };
-  ko(null); ko([]); ko([...bon, null]); ko([{ ...bon[0], compte: '606' }, bon[1]], /illisible/); ko([{ ...bon[0], debit: 9.5 }, bon[1]], /illisible/); ko([{ ...bon[0], date: '2030-12-31' }, bon[1]], /exercice/); ko([bon[0], { ...bon[1], cle: bon[0].cle }], /double/); ko([bon[0]], /déséquilibrée/);
+  ko(null); ko([]); ko([...bon, null]); ko([{ ...bon[0], compte: '60' }, bon[1]], /illisible/); ko([{ ...bon[0], debit: 9.5 }, bon[1]], /illisible/); ko([{ ...bon[0], date: '2030-12-31' }, bon[1]], /exercice/); ko([bon[0], { ...bon[1], cle: bon[0].cle }], /double/); ko([bon[0]], /déséquilibrée/);
   ko([{ ...bon[0], debit: 0, credit: -900 }, bon[1]], /illisible/); ko([{ ...bon[0], debit: 1000, credit: 100 }, bon[1]], /illisible/); ko([{ ...bon[0], ecriture: null }, bon[1]], /illisible/);
   for (const journal of [null, { erreur: 'x' }, {}, JR([]), JR([ACHAT, ACHAT]), JR([ACHAT], { balance: {} }), JR([['s1', '2031-03-05', ['512010', -900], ['606000', 901]]])]) assert.ok(comparerFec({ an: 2031, cfg: CFG, journal, fec: bon }).erreur);
   assert.ok(comparerFec(null).erreur); assert.ok(comparerFec({ an: 2031, cfg: {}, journal: JR([ACHAT]), fec: bon }).erreur);

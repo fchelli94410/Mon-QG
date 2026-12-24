@@ -1,0 +1,135 @@
+{
+  "lot": "e48-carte-2",
+  "demande": [
+    "Coordinateur, contrôle en ligne de l'étape 48 (23/12 22 h 20) : « Quand la base répond en retard, la carte montre à Franck un message technique en anglais, avec un statut 200 : une phrase simple en français et un vrai statut d'erreur. »",
+    "« Quand le code change de version, la carte tombe à 0 juste jusqu'au prochain calcul. Affiche alors « calcul à refaire » au lieu de 360 « à prouver », sans montrer d'anciens chiffres comme justes. »",
+    "« Propose, sans la coder, une relance automatique du calcul après une mise en ligne, gratuite. » (proposition dans le compte rendu seulement, aucun code)",
+    "Lecture retenue : « calcul à refaire » vaut pour tout calcul périmé (autre version du code, journal ou plaquette rangés à nouveau), car la carte tombe aussi à 0 dans ces cas ; la raison est dite en mots simples."
+  ],
+  "existant": "Cherché le 23/12 dans le dépôt (branche partie de recette 38ab20b3) : api/_compta_cases_prouvees.js › etatCasesProuvees (lot e48-carte, en ligne) rend « erreur » avec le texte brut de l'exception (« lecture impossible : <message> ») et la route api/_compta_etat.js (vue=cases-prouvees) l'envoie toujours en 200 ; calcul périmé : chaque case passe « à prouver » avec « calcul périmé : <raison> » ; fraîcheur et raisons (dont « calcul d'une autre version ») lues par chercherLiasseEntite (api/_compta_liasse_entite.js, VERSION_LIASSE_ENTITE de compta/faits/liasse-entite.js), réutilisées telles quelles. Erreurs de la base : api/_faits.js lève « base <statut> <texte> » ou « base pas branchée », fetch lève « fetch failed » ou une fin d'attente. Carte : public/compta-accueil.js › carteCases ; lecture : public/compta.js › lireCases (une réponse non ok affiche déjà j.erreur, et une erreur est relue à la visite suivante). Tests : tests/e48-carte.test.js. Écran mis en cache : public/compta.html charge compta-accueil.js?v=39 et compta.js?v=32, public/sw.js garde VERSION (qg-v313) : à monter dans le même lot. Délai : /api/compta-etat passe par api/home.js (maxDuration 300 s dans vercel.json) et stockageQgEtat n'a aucun délai d'attente ; l'écran abandonne une zone vide après 20 s (lot 49-2, public/attente-max.js). Raisons de péremption de chercherLiasseEntite : journal, plaquette, comptes des SCI, pièces juridiques rangés à nouveau, et « calcul d'une autre version (<code>) », parfois plusieurs.",
+  "preuve_de_fin": "tests/e48-carte.test.js (données inventées) : base lente, en erreur 5xx, muette au-delà de 15 s (délai de la route, sous les 20 s de l'écran) = phrase française sans mot technique ni anglais, code d'erreur rendu, la route envoie 503 ; base pas branchée = 503 ; jeu changé pendant la lecture = 409 ; jeu ou journal illisibles = 500 ; réponse normale = 200 inchangée ; calcul périmé (autre version ou journal rangé à nouveau) = « calcul à refaire » avec la raison en mots simples, aucun compteur, aucune case ni écriture renvoyée, la carte n'affiche ni « justes sur » ni barre ni légende chiffrée. npm test et tests d'écran 0 échec. Après mise en ligne : GET vue=cases-prouvees CHELSY et FCI 2025 en lecture seule par le coordinateur ou le fil Sites (statut et forme), sans rien modifier. Chaque raison de péremption traduite en mots simples (cinq raisons, et une phrase de repli pour une raison inconnue), jamais le texte brut ni le code de version. Écran : réponse non JSON (502, 504) = phrase française, jamais « Erreur 504 » seul. compta.html (?v=) et sw.js (VERSION) montés. Tests E48K-3 (périmé) et E48K-5 (pannes) et le test d'affichage changés pour le nouveau comportement, déclarés dans la fiche du lot.",
+  "cas_reels": [
+    {
+      "cas": "FCI ou Chelsy 2025 réels après une mise en ligne qui change VERSION_LIASSE_ENTITE, avant le passage du robot « Journal de banque »",
+      "attendu": "carte « Liasse 2025 · cases prouvées » : « Calcul à refaire », raison « le code de l'appli a changé depuis le calcul », phrase « les chiffres reviennent après le prochain passage réussi du robot « Journal de banque » » ; ni « 0 justes sur 360 », ni barre, ni liste de cases",
+      "piege": false,
+      "probabilite": "certain (constaté en ligne le 23/12 22 h 20)"
+    },
+    {
+      "cas": "Base Supabase lente : lecture coupée (statement timeout rendu en 500 par la base, ou fin d'attente du fetch)",
+      "attendu": "statut HTTP 503, erreur « La base répond trop lentement. Recharge la page dans une minute. » ; la carte affiche cette phrase seule, sans « illisibles » ni texte anglais ; détail technique gardé à part (champ detail), jamais affiché",
+      "piege": false,
+      "probabilite": "constaté (base trop pleine, 23/12)"
+    },
+    {
+      "cas": "Calcul à jour, base qui répond normalement",
+      "attendu": "réponse et carte inchangées (200, X justes sur Y, barre, légende, cases)",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Journal ou plaquette rangés à nouveau depuis le calcul (périmé sans changement de version)",
+      "attendu": "« Calcul à refaire » avec la raison lue (journal rangé à nouveau), mêmes règles : aucun ancien chiffre",
+      "piege": true,
+      "probabilite": "possible entre deux passages du robot"
+    },
+    {
+      "cas": "Base qui rend une erreur 4xx ou un message inconnu (pas une lenteur)",
+      "attendu": "statut 500, « Les cases prouvées n'ont pas pu être lues. Réessaie plus tard. », jamais un 200 ni le texte brut à l'écran",
+      "piege": true,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "Base pas branchée (variables Supabase absentes, essai local)",
+      "attendu": "statut 503, phrase française « La base n'est pas branchée… »",
+      "piege": true,
+      "probabilite": "faible en ligne"
+    },
+    {
+      "cas": "Jeu de la liasse ou journal changé pendant la lecture (robot qui range au même moment)",
+      "attendu": "statut 409, « Le calcul vient de changer pendant la lecture. Recharge la page. »",
+      "piege": true,
+      "probabilite": "possible la nuit"
+    },
+    {
+      "cas": "Jeu sans cases ou journal sans écritures (forme inconnue)",
+      "attendu": "statut 500, phrase française qui demande un nouveau passage du robot ; aucun compteur",
+      "piege": true,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "Année affichée sans liasse, liasse de l'année d'avant périmée",
+      "attendu": "titre « Liasse <année d'avant> » et « Calcul à refaire » ; jamais d'anciens chiffres sous un autre titre",
+      "piege": true,
+      "probabilite": "certain en 2026 tant que la liasse 2026 n'existe pas"
+    },
+    {
+      "cas": "Erreur affichée puis retour sur l'Accueil",
+      "attendu": "la carte est relue (comportement actuel de lireCases gardé) ; une réponse « calcul à refaire » (200) n'est pas une erreur et reste affichée jusqu'au rechargement",
+      "piege": true,
+      "probabilite": "probable"
+    },
+    {
+      "cas": "Base muette : aucune réponse de Supabase (pas d'erreur, attente sans fin)",
+      "attendu": "la route répond 503 au bout de 15 s avec « La base répond trop lentement. Recharge la page dans une minute. », avant que l'écran n'abandonne (20 s) et bien avant la limite Vercel de 300 s",
+      "piege": true,
+      "probabilite": "constaté (base trop pleine, 23/12)"
+    },
+    {
+      "cas": "Réponse non JSON (502 ou 504 de Vercel, page d'erreur HTML)",
+      "attendu": "la carte dit « Les cases prouvées n'ont pas pu être lues (erreur <statut>). Recharge la page dans une minute. », jamais « Erreur 504 » seul ni texte anglais",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Calcul périmé ET journal absent ou différent de celui cité par la liasse",
+      "attendu": "« Calcul à refaire » (200), ni 409 ni 500 : la péremption passe avant les contrôles du journal",
+      "piege": true,
+      "probabilite": "probable après un nouveau passage du journal"
+    },
+    {
+      "cas": "Plusieurs raisons de péremption à la fois, ou une raison inconnue (ajoutée plus tard)",
+      "attendu": "chaque raison connue en mots simples, sans doublon ; raison inconnue = « le calcul n'est plus à jour » ; jamais le code de version ni le texte brut",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Ancien écran gardé en cache par le téléphone (ancien carteCases) recevant la nouvelle réponse sans compteurs",
+      "attendu": "évité : compta.html (?v=) et sw.js (VERSION) montés dans le même lot ; la nouvelle réponse garde aussi a_jour false et raisons_perime",
+      "piege": true,
+      "probabilite": "certain sans montée de version"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "jeu sans cases ou journal sans écritures : statut 500, phrase française demandant un passage réussi du robot, aucun compteur ; côté écran, réponse non JSON (502, 504) : phrase française « Les cases prouvées n'ont pas pu être lues (erreur <statut>). Recharge la page dans une minute. », jamais de vert",
+    "service_sature": "base lente, muette, 429 ou 5xx, fin d'attente du fetch : la route coupe à 15 s et répond 503 « La base répond trop lentement. Recharge la page dans une minute. » ; aucun repli sur l'année d'avant ; détail technique dans le champ detail, jamais affiché ; réponse non JSON (502, 504) : phrase française côté écran ; la carte est lue à part, le reste de l'Accueil reste affiché",
+    "donnee_absente": "aucune liasse : message actuel « pas de liasse rangée » (200, inchangé) ; calcul périmé : « Calcul à refaire » avec la raison, aucune case ni compteur ; document cité absent : inchangé (case à prouver, calcul à jour seulement)"
+  },
+  "avis_avant_code": {
+    "relecteur": "ace63dce4324a8d80 (agent sonnet indépendant, lecture seule ; 2e avis, le 1er a53829bbe6e0b153c disait « non » : base muette sans délai, montée de version des écrans, raisons de péremption, cas périmé avec journal changé ; manques ajoutés)",
+    "verdict": "pro",
+    "avis": "La fiche couvre les deux demandes, les pannes réalistes (base lente ou muette, réponse non JSON, calcul périmé avec journal changé) et la montée de version des écrans. Restent des retouches de rédaction et de tests, à traiter dans le code sans nouveau lot. Faibles notés : 429 = 503 ; tests E48K-7 et E48K-9 à déclarer s'ils changent ; lireCases n'est pas surveillée par attente-max.js (la coupure à 15 s reste bonne)."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot e48-carte en ligne (209526b6 sur main) ; contrôle en ligne du 23/12 22 h 20 par le coordinateur : carte affichée pour FCI et Chelsy, somme 360, calculs rangés périmés"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "40 dernières branches de origin comparées à recette le 23/12 : aucune ne touche public/compta-accueil.js, public/compta.js, api/_compta_etat.js, api/_compta_cases_prouvees.js ni tests/e48-carte.test.js"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "aucune donnée nouvelle : mêmes jeux lus que le lot e48-carte ; tests sur données inventées"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "lecture seule, aucun statut ni montant écrit, aucun calcul changé (classerCases intact) ; seul le statut HTTP des erreurs change, et public/compta.js lit déjà j.erreur sur une réponse non ok ; calcul périmé : réponse plus petite (aucune case), donc moins de volume Vercel"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert des commits de code ; aucune donnée écrite"
+    }
+  }
+}

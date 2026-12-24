@@ -9,26 +9,27 @@ import { parseFEC } from '../api/_fec.js';
 import { construireFeuille } from '../api/_feuille.js';
 import { FCI, CHELSY, COMMUN, EFI } from '../api/_config.js';
 import { donnee, testDonnees } from './donnees-lues.js';
+import { testVraisSocietes } from './aide-reglages-prives.js';
 const testD = testDonnees('chelsy-fec-2024.txt');
 
-const N1 = { Loyer: 9588, 'Sous-traitance': 13500, Honoraires: 2224, Fournitures: 300 };
+const N1 = { Loyer: 8746, 'Sous-traitance': 13500, Honoraires: 2094, Fournitures: 300 };
 const EXPL = /** @type {any} */ (COMMUN).ecartsExpliques;
 const fecLMNP = (lignes) => balanceVersComptes(lignes.map(([num, solde]) => ({ num, lib: num, ouverture: 0, solde })));
 const BL = { 218: 1200000, 242: 300000, 244: 80000, 254: 400000, 294: 150000, 232: 1200000 };
 
 test('seuil unique lu dans la configuration (20 % et 500 €)', () => {
   assert.deepEqual({ pourcent: SEUILS.pourcent, euros: SEUILS.euros }, { pourcent: 0.2, euros: 500 });
-  assert.equal(ecartNotable(14096, 12000), false, '+2 096 € mais +17,5 %');
-  assert.equal(ecartNotable(14096, 11000), true);
+  assert.equal(ecartNotable(13285, 11310), false, '+1 975 € mais +17,5 %');
+  assert.equal(ecartNotable(13285, 11000), true);
   assert.equal(ecartNotable(600, 300), false, '+100 % mais 300 €');
 });
 
 test('poste doublé : détecté (+100 %)', () => {
-  const a = comparerAnnees({ ...N1, Loyer: 19176 }, N1, []);
+  const a = comparerAnnees({ ...N1, Loyer: 17492 }, N1, []);
   assert.equal(a.length, 1);
-  assert.deepEqual(a[0], { poste: 'Loyer', n: 19176, n1: 9588, ecart: 9588, pct: 100, type: 'ecart' });
+  assert.deepEqual(a[0], { poste: 'Loyer', n: 17492, n1: 8746, ecart: 8746, pct: 100, type: 'ecart' });
   // une même ligne saisie deux fois dans une liste : les deux s'additionnent, donc le doublon se voit
-  assert.equal(comparerAnnees([{ libelle: 'Loyer', montant: 9588 }, { libelle: 'Loyer', montant: 9588 }], [{ libelle: 'Loyer', montant: 9588 }], [])[0].type, 'ecart');
+  assert.equal(comparerAnnees([{ libelle: 'Loyer', montant: 8746 }, { libelle: 'Loyer', montant: 8746 }], [{ libelle: 'Loyer', montant: 8746 }], [])[0].type, 'ecart');
 });
 
 test('poste disparu : détecté', () => {
@@ -37,7 +38,7 @@ test('poste disparu : détecté', () => {
 });
 
 test('poste nouveau : détecté', () => {
-  assert.deepEqual(comparerAnnees({ ...N1, 'Créance douteuse': 19575 }, N1, []).map((x) => [x.poste, x.type, x.pct]), [['Créance douteuse', 'nouveau', null]]);
+  assert.deepEqual(comparerAnnees({ ...N1, 'Créance douteuse': 17462 }, N1, []).map((x) => [x.poste, x.type, x.pct]), [['Créance douteuse', 'nouveau', null]]);
 });
 
 test('petit écart ignoré : moins de 500 € (même à +100 %), ou moins de 20 %', () => {
@@ -132,7 +133,7 @@ testD('vraies données Chelsy 2025 (configuration) contre le FEC 2024 réel : 0 
   assert.ok(r.points.filter((p) => p.titre === 'À vérifier (non bloquant)').length >= 6);
 });
 
-test('branché dans la liasse : un poste doublé du compte de résultat rend la liasse rouge ; N = N-1 reste vert', () => {
+testVraisSocietes('branché dans la liasse : un poste doublé du compte de résultat rend la liasse rouge ; N = N-1 reste vert', () => {
   const bal25 = FCI.liasse.annees['2025'];
   const double = bal25.balance.map((l) => (l.num === '604000' ? { ...l, solde: l.solde * 2 } : l));
   const cfg = { ...FCI, liasse: { annees: { 2025: bal25, 2026: { ...bal25, balance: double } } } };
