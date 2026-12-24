@@ -70,8 +70,9 @@ function taxeParPlateforme(taxe, jeu, p, l) {
   const couple = v.taxe_sejour.filter((/** @type {any} */ x) => x && x.plateforme === p.pf && memeBien(x.bien, l.bien));
   if (couple.length !== 1 || couple[0].statut !== 'plateforme') return false;
   const siens = (/** @type {any[]} */ xs) => xs.filter((x) => x && (!x.plateforme || x.plateforme === p.pf) && (!x.bien || memeBien(x.bien, l.bien)));
-  // sans fait : la raison commence par le numéro du séjour visé, sinon elle vise le bien entier
-  const vise = (/** @type {any} */ x) => { if (p.facture) return true; if (x.fait) return x.fait === l.cle; const n = /^(\S+) : /.exec(String(x.raison || '')); return !n || n[1] === String(l.code); };
+  // le jeu juge le séjour entier mais ne nomme qu'un de ses paiements : la réserve touche chaque ligne de ce séjour ; sans fait connu ici, la
+  // raison commence par le numéro du séjour visé, sinon elle vise le bien entier
+  const vise = (/** @type {any} */ x) => { if (p.facture) return true; const y = x.fait && jeu.valeur.lignes.map(p.ligne).find((/** @type {any} */ z) => z.cle === x.fait); if (y) return y.cle === l.cle || (!!y.code && y.code === l.code); const n = /^(\S+) : /.exec(String(x.raison || '')); return !n || n[1] === String(l.code); };
   return !siens(v.taxe_dans_706).length && !siens(v.a_prouver_706).some(vise);
 }
 

@@ -11,6 +11,7 @@ import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 import { casesDuJournal } from '../compta/preuves/cases-lmnp.js';
 import { VERSION_AIRBNB } from '../compta/faits/airbnb.js';
 import { VERSION_ABRITEL } from '../compta/faits/abritel.js';
+import { depuisRapportTaxe } from '../compta/faits/taxe-releves.js';
 import { VERSION_TAXE_TVA } from '../compta/faits/taxe-tva.js';
 import { lecteurFacture } from '../compta/faits/factures.js';
 
@@ -95,9 +96,23 @@ test('Abritel, lignes à prouver dans le jeu : aucune ligne prouvée', () => {
 
 test('Abritel, taxe : couple « plateforme » du même export exigé, même si la colonne est vide ou à zéro', () => {
   const c = COUPLES[0];
-  for (const taxe of [{ version_code: 'vieux' }, { cles_jeux: { abritel: 'autre' } }, { cles_jeux: null }, { taxe_sejour: [] }, { taxe_sejour: [c, c] }, { taxe_sejour: [{ ...c, statut: 'a-prouver' }] }, { taxe_sejour: [{ ...c, bien: 'b1' }] }, { a_prouver_706: null }, { taxe_dans_706: [{ bien: 'b2', plateforme: 'abritel', montant: 1 }] }, ...[{ fait: 'a1', raison: 'x' }, { fait: null, raison: 'S1 : non lu' }, { fait: null, raison: 'non lu' }].map((x) => ({ a_prouver_706: [{ bien: 'b2', plateforme: 'abritel', ...x }] }))]) non(R({ ab: [A1], credits: [c1], taxe }), 'S1', /^taxe de séjour peut-être comprise/);
-  for (const x of [{ fait: 'autre', raison: 'S1 : x' }, { fait: null, raison: 'S9 : non lu' }, { fait: 'a1', raison: 'x', bien: 'b1' }, { fait: 'a1', raison: 'x', plateforme: 'airbnb' }]) oui(R({ ab: [A1], credits: [c1], taxe: { a_prouver_706: [{ bien: 'b2', plateforme: 'abritel', ...x }] } }), 'S1');
+  for (const taxe of [{ version_code: 'vieux' }, { cles_jeux: { abritel: 'autre' } }, { cles_jeux: null }, { taxe_sejour: [] }, { taxe_sejour: [c, c] }, { taxe_sejour: [{ ...c, statut: 'a-prouver' }] }, { taxe_sejour: [{ ...c, bien: 'b1' }] }, { a_prouver_706: null }, { taxe_dans_706: [{ bien: 'b2', plateforme: 'abritel', montant: 1 }] }, ...[{ fait: 'a1', raison: 'x' }, { fait: null, raison: 'S1 : non lu' }, { fait: null, raison: 'non lu' }, { fait: 'absent', raison: 'non lu' }].map((x) => ({ a_prouver_706: [{ bien: 'b2', plateforme: 'abritel', ...x }] }))]) non(R({ ab: [A1], credits: [c1], taxe }), 'S1', /^taxe de séjour peut-être comprise/);
+  for (const x of [{ fait: null, raison: 'S9 : non lu' }, { fait: 'a1', raison: 'x', bien: 'b1' }, { fait: 'a1', raison: 'x', plateforme: 'airbnb' }]) oui(R({ ab: [A1], credits: [c1], taxe: { a_prouver_706: [{ bien: 'b2', plateforme: 'abritel', ...x }] } }), 'S1');
   non(R({ ab: [A1], credits: [c1], x: { taxeTva: null } }), 'S1', /taxe de séjour/); for (const n of [0, 210]) oui(R({ ab: [A('a1', 'S1', '2031-05-16', '2031-05-12', '2031-05-15', 10000, 1500, { impots_retenus: n })], credits: [c1] }), 'S1'); // inventé
+});
+
+test('Abritel, séjour payé en deux fois : la réserve de taxe du vrai jeu « taxe-tva », rangée sur un seul paiement, touche les deux', () => {
+  const essai = (ret, versee) => {
+    const ab = [A('p1', 'S1', '2031-05-10', '2031-05-12', '2031-05-20', 3000, 300, { impots_retenus: 0 }), A('p2', 'S1', '2031-05-25', '2031-05-12', '2031-05-20', 7000, 700, { impots_retenus: ret }), A('p3', 'S3', '2031-06-10', '2031-06-12', '2031-06-14', 5000, 100)], aProuver = []; // inventé
+    const fait = (a) => [a.l.fait, { reference: a.l.reservation, devise: 'EUR', date: a.l.date, champs: { ...a.f.champs, propriete: 'P2', brut: a.l.brut, deductions: a.l.frais, paiement: a.l.paiement } }];
+    const sejour = (n, code, arrivee, depart, nuits, t) => [n, { reference: code, devise: 'EUR', champs: { arrivee, depart, nuits, propriete: 'P2', juridiction: 'J', vous_envoyee: 0, vous_versee: 0, devise_locale: 'EUR', envoyee: t, versee: t } }], rapport = (an, faits) => ({ sorte: 'R', doc: `r${an}`, modifie: `${an + 1}-02-01`, illisible: null, faits });
+    const ctx = { an: AN, pieces: [rapport(AN, [sejour('x1', 'S1', '2031-05-12', '2031-05-20', 8, versee), sejour('x3', 'S3', '2031-06-12', '2031-06-14', 2, 200)]), rapport(AN - 1, [sejour('x0', 'S0', '2030-05-12', '2030-05-14', 2, 100)])], exports: { abritel: { lignes: ab.map((a) => a.l), a_prouver: [], faits: Object.fromEntries(ab.map(fait)) } }, // inventé
+      lecture: { proprietes: { P2: 'b2' }, devise: 'EUR', statutsAbritel: { 'Réservée': 'ok' }, codes_postaux: { Z: 'b2' } }, nuits: [{ sorte: 'annuel', plateforme: 'abritel', faits: [['n', { reference: 'Z', champs: { nuits: 10, sejours: 2 } }]] }], aProuver706: (bien, plateforme, f, raison) => aProuver.push({ bien, plateforme, fait: f, raison }) };
+    const couple = depuisRapportTaxe({ id: 'b2' }, 'abritel', { releve: 'R', jeu: 'abritel' }, ctx); assert.equal(couple.statut, 'plateforme', couple.raison); assert.ok(aProuver.some((x) => x.fait === 'p1') && !aProuver.some((x) => x.fait === 'p2'));
+    const r = R({ ab: ab.slice(0, 2).concat(A('p4', 'S4', '2031-07-10', '2031-07-12', '2031-07-14', 5000, 1000)), credits: [CR('abritel', '2031-05-12', 2700, 'b2'), CR('abritel', '2031-05-27', 6300, 'b2'), CR('abritel', '2031-07-11', 4000, 'b2')], taxe: { taxe_sejour: [couple], a_prouver_706: aProuver.filter((x) => x.fait === 'p1') } }); // inventé
+    const s1 = r.od.filter((o) => o.piece === 'S1'); assert.equal(s1.length, 2); for (const o of s1) assert.match(String(o.lignes[0].raison), /^taxe de séjour peut-être comprise/); oui(r, 'S4');
+  };
+  essai(0, 200); essai(500, 200); // inventé
 });
 
 // ---- Booking

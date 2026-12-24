@@ -722,6 +722,7 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'même ligne présente deux fois : écartée',
       'une ligne non écrite est listée avec sa raison',
       'l\'écriture d\'une réservation Airbnb sans versement rapproché n\'est pas « prouvée »',
+      'l\'écriture d\'un paiement Abritel rapproché au centime est « prouvée »',
       'chaque reste est affiché pour son compte, avec son sens',
       'le reste d\'une plateforme est montré avec ses causes possibles',
       'un même compte pour deux biens est dit',
@@ -730,7 +731,6 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     sans_code: [
       'La taxe de séjour n\'est jamais un loyer.',
       'l\'exercice suivant, son extourne évite le double.',
-      'Tout reste « à prouver » tant que le versement n\'est pas rapproché au centime.',
       'Le reste d\'un compte 467 est affiché avec ses causes possibles, jamais passé en charge ni en produit, jamais compensé avec celui d\'un autre intermédiaire ;',
       'au bilan, un reste créditeur se présente en 468.'
     ],
