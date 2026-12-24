@@ -1,0 +1,127 @@
+{
+ "lot": "FCI-72c",
+ "objet": "Charges constatées d'avance d'ouverture reprises depuis le FEC de N-1",
+ "auteur": "Claude, fil « Vérifier FCI 2025 »",
+ "relecteur": "agent indépendant a9487f08c2cfd6031 (avis avant code : a7635d9e2bc469b58 ; règle : expert aca61c17cbf67b056)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "c5a152032ca13e6372da2e2441a830f399b1ffde",
+ "relu": "b8534fa99de68b2138309b9be3f274d779f93c69",
+ "rapport": "docs/lots/LOT-FCI-72c-relecture.md",
+ "rapport_sha256": "f27480a60381eaa7ca5d485fc3a01bfae066091d9432f2b47f20e6e606cf7ba1",
+ "refus": [],
+ "regles_comptables": [
+  "societe-reprise-charges-avance"
+ ],
+ "changements_methode": [
+  {
+   "id": "societe-reprise-charges-avance",
+   "raison": "Sans ouverture rangée (exercice 2025), l'écriture d'origine du 486 est lue au FEC de l'exercice précédent ; première année 2026 → 2025 ; avis d'expert « pro » (docs/lots/LOT-FCI-72c-regle.md).",
+   "effet": "Journal FCI 2025 : deux OD de reprise au 1er janvier, « à prouver » ; 486 soldé ; charges de cotisation et d'assurance augmentées du solde d'ouverture du 486 (chiffré dans le journal en base, pas ici : dépôt public)."
+  }
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Ordre du coordinateur du 24/12 8 h 05 UTC (texte gardé hors du dépôt public) : écart n° 5 du fichier refaire-zero/ecarts-sans-cause-fci-2025.md, dettes et avances d'ouverture jamais reprises au 1er janvier ; cas réels et avis avant code, un lot par sujet.",
+    "fait": false,
+    "raison": "Ce lot traite seulement le 486 d'ouverture. 438600 (charges à payer) suit au lot 72d ; 408100 attend les factures d'achat (autre fil) ; 445863 (TVA en attente) est sans effet sur le résultat."
+   },
+   {
+    "demande": "Ce lot traite seulement les charges constatées d'avance (486) d'ouverture d'une société dont l'ouverture n'est pas rangée en base (exercice 2025) : la fonction reprisesCca du lot cca-ouverture-1 est appelée, dans un « else » du bloc if (lue) (jamais touché), avec les lignes du FEC de l'exercice précédent : { compte: compte_fec, date, debit: champs.debit, credit: champs.credit, piece: champs.ecriture_num, journal: journal_fec, refus: false }, hors journal d'ouverture (cfg.ouverture.code), seulement si l'entité règle od.cca.",
+    "fait": true,
+    "preuve": "compta/faits/journal-entite.js (else de if (lue)) ; tests/fci-72c-cca-fec.test.js 72c-1 à 72c-7 ; essai réel : deux reprises au 1er janvier 2025"
+   },
+   {
+    "demande": "La règle config/decisions-compta.json › societe-reprise-charges-avance est élargie avec l'avis d'un expert-comptable : première année 2025, écriture d'origine lue au FEC de l'exercice précédent quand aucune ouverture n'est rangée.",
+    "fait": true,
+    "preuve": "config/decisions-compta.json (premiere_annee 2025, FEC cité) ; rapport docs/lots/LOT-FCI-72c-regle.md « pro » ; empreinte tests/regles-choix.json"
+   },
+   {
+    "demande": "Avis avant code (MOYEN pris) : pièce = n° d'écriture du FEC (jamais la référence de pièce) ; la raison finale est « RAISON_CCA du FEC ; extourne : <raison d'ouverture> » (marquage existant des sources « extourne- », gardé et testé mot pour mot) ; reprisesCca reçoit le nom du papier lu (défaut « grand livre », chemin de l'ouverture rangée inchangé) et le journal cite « FEC de l'exercice précédent » ; garde explicite sur od.cca ; changement de méthode déclaré (changements_methode) et nouveau rapport d'expert docs/lots/LOT-FCI-72c-regle.md recopiant choix, source, passage et « Première année : 2025 ».",
+    "fait": true,
+    "preuve": "pièce = n° d'écriture ; raison combinée testée (72c-2) ; papier « FEC de l'exercice précédent » dans les causes (72c-4) ; garde od.cca (72c-6) ; changements_methode et nouveau rapport d'expert"
+   },
+   {
+    "demande": "Hors de ce lot : 438600 (charges à payer, autre fonction à écrire, lot suivant), 408100 (attend les factures d'achat, autre fil), 445863 (TVA en attente, sans effet sur le résultat).",
+    "fait": true,
+    "preuve": "rien de codé pour 438600, 408100 et 445863 dans ce lot"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "FCI 2025 : 486 d'ouverture soldé par deux pièces du dernier jour de N-1 au FEC (une cotisation, une prime d'assurance), chacune équilibrée contre un crédit de classe 6.",
+    "fait": true,
+    "preuve": "Essai sur les vraies données (lignes du FEC de N-1 relues en base, script hors dépôt) : deux OD de reprise au 1er janvier 2025 (une cotisation, une assurance), charges au débit et 486 au crédit, mêmes montants que les écritures de clôture ; aucun statut « 486 d'ouverture » ; solde du 486 au FEC = somme des deux écritures (aucune autre ligne du 486 dans l'année). Test 72c-1."
+   },
+   {
+    "cas": "Ouverture rangée en base (2026 et après).",
+    "fait": true,
+    "preuve": "Inchangé : bloc if (lue) intact ; tests/cca-ouverture.test.js (ouverture rangée) verts."
+   },
+   {
+    "cas": "FEC de N-1 absent.",
+    "fait": true,
+    "preuve": "Aucune reprise, aucun statut nouveau (test 72c-6)."
+   },
+   {
+    "cas": "Somme des débits du 486 du dernier jour différente du solde d'ouverture, ou 486 crédité ce jour-là.",
+    "fait": true,
+    "preuve": "Rien d'écrit ; statut avec la cause qui cite le FEC (test 72c-4)."
+   },
+   {
+    "cas": "Pièce du dernier jour qui débite le 486 et touche autre chose que des crédits de classe 6 (banque, fournisseur).",
+    "fait": true,
+    "preuve": "Rien d'écrit pour ce compte ; statut « autre chose que des charges » (test 72c-3)."
+   },
+   {
+    "cas": "Ligne du FEC à l'à-nouveau (journal d'ouverture) ou à une autre date que le dernier jour.",
+    "fait": true,
+    "preuve": "Lignes du journal d'ouverture écartées ; à-nouveaux datés du premier jour (test 72c-5)."
+   },
+   {
+    "cas": "Entité sans réglage od.cca (CHELSY) avec un 486 d'ouverture.",
+    "fait": true,
+    "preuve": "Inchangé : aucun appel, aucun statut (test 72c-6 ; ancien test du FEC mis à jour pour l'entité réglée)."
+   },
+   {
+    "cas": "Compte 486 renommé par la table de reprise de l'entité.",
+    "fait": true,
+    "preuve": "Table de reprise appliquée par reprisesCca à chaque ligne et à l'ouverture (inchangé, tests/cca-ouverture.test.js) ; FCI n'a pas de table de reprise."
+   },
+   {
+    "cas": "Deux écritures différentes du FEC qui portent la même référence de pièce.",
+    "fait": true,
+    "preuve": "Regroupement par journal et n° d'écriture (test 72c-3)."
+   },
+   {
+    "cas": "Autre compte 486 que celui réglé dans od.cca.",
+    "fait": true,
+    "preuve": "Statut « compte sans réglage » pour le 486 non réglé, le compte réglé repris (test 72c-7)."
+   },
+   {
+    "cas": "Journal FCI 2025 figé (validé).",
+    "fait": true,
+    "preuve": "Sans effet sur le calcul : le journal figé reste refusé par le code d'avant ; à dire au contrôle en ligne."
+   },
+   {
+    "cas": "Comparaison avec le cabinet : ses écritures de 2025 reprennent-elles ces charges au 1er janvier ?",
+    "fait": false,
+    "raison": "Non vérifié ici : comparaison au cabinet seulement en ligne, après Journal FCI 2025 (aucune égalité présentée comme preuve)."
+   },
+   {
+    "cas": "Dépôt public : aucune valeur réelle.",
+    "fait": true,
+    "preuve": "Aucune valeur réelle dans le code, les tests, la fiche, la règle et les essais."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Ligne sans compte : arrêt déjà existant des à-nouveaux ; pièce ou journal absent, montant illisible : cause qui cite le FEC, rien d'écrit (test 72c-4).",
+   "service_sature": "sans objet : calcul pur sur les jeux déjà lus, aucun service appelé.",
+   "donnee_absente": "FEC de N-1 absent : aucune reprise, aucun statut nouveau (test 72c-6)."
+  },
+  "tests": "tests du lot 28/28 ; npm test complet avant l'envoi ; tsc et eslint à 0",
+  "retour_arriere": "git revert des commits du lot ; journal recalculé au passage suivant",
+  "controle_en_ligne": "Après Journal FCI 2025 (lecture seule) : deux OD « extourne-486-… » au 1er janvier, 486 soldé, aucun statut « 486 d'ouverture » ; si le journal est figé, le dire sans conclure ; comparer 646100 et 616000 au cabinet sans présenter l'égalité comme preuve."
+ }
+}
