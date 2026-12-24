@@ -1,6 +1,6 @@
 // /api/home?op=sans-justificatif, pour l'écran « Valider sans justificatif » (compta/preuves/sans-justificatif-liste.js).
 // GET &an=AAAA (lot SJ-2c) : lit les clés rangées de l'exercice et le jeu « classement », rien d'écrit ; lecture ratée = 503, jamais une
-// liste vide. POST (lot SJ-2d) : enregistre ou annule UN choix de l'utilisateur connecté, dans une seule clé, sans-justificatif:<an>
+// liste vide ; papiers_attendus (lot A58q) : ce que le contrôle des immeubles attend encore, null = pas contrôlé. POST (lot SJ-2d) : enregistre ou annule UN choix de l'utilisateur connecté, dans une seule clé, sans-justificatif:<an>
 // = { version, decisions, historique }, historique jamais raccourci ; aucun calcul lancé : le journal le compte à son prochain calcul.
 // Aucun robot n'écrit cette clé. Journal du serveur : codes et nombres seulement.
 import { createRequire } from 'node:module';
@@ -14,6 +14,7 @@ import { CLE_RECHERCHE } from './_compta_recherche.js';
 import { verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
 import { BIENS_LMNP } from '../compta/preuves/config-lmnp.js';
 import { CHOIX, VERSION_DECISIONS, lireDecisions } from '../compta/preuves/sans-justificatif.js';
+import { papiersAttendus } from '../compta/preuves/papiers-attendus.js';
 import { composerDecision, vueSansJustificatif } from '../compta/preuves/sans-justificatif-liste.js';
 
 const req = createRequire(import.meta.url);
@@ -39,9 +40,9 @@ const depotDe = (/** @type {any} */ o) => o.depot || depotSupabase();
 /** entrées de la vue ; une lecture ratée lève @param {number} an @param {any} o @param {any} [choixLu] décisions déjà lues avec leur date */
 async function lireEntrees(an, o, choixLu) {
   const depot = depotDe(o), faits = o.faits || depot.faits || creerFaits(stockageQgEtat());
-  const cles = [CLES(an)[0], `base-banque:${an}`, `base-liens:${an}`, `base-verdicts:${an}`, CLE_RECHERCHE + an, ...(choixLu === undefined ? [CLE_DECISIONS(an)] : [])];
-  const [m, cl] = await Promise.all([lireGroupe(depot, cles), faits.jeuActif('classement', an)]), [journal, banque, liens, bruts, rangee, lus] = cles.map((c) => m.get(c) ?? null);
-  return { journal, banque, liens, bruts, rangee, cl, choix: choixLu === undefined ? lus : choixLu };
+  const cles = [CLES(an)[0], `base-banque:${an}`, `base-liens:${an}`, `base-verdicts:${an}`, CLE_RECHERCHE + an, ...(choixLu === undefined ? [CLE_DECISIONS(an), `base-liasse:${an}`] : [])];
+  const [m, cl] = await Promise.all([lireGroupe(depot, cles), faits.jeuActif('classement', an)]), [journal, banque, liens, bruts, rangee, lus, liasse] = cles.map((c) => m.get(c) ?? null);
+  return { journal, banque, liens, bruts, rangee, cl, choix: choixLu === undefined ? lus : choixLu, liasse };
 }
 
 /** @param {number} an @param {Awaited<ReturnType<typeof lireEntrees>>} l @param {any} o réglages remplacés par les tests */
@@ -115,7 +116,7 @@ export async function opSansJustificatif(requete, res, { send, guard, isLoggedIn
   /** @type {any} */ let lu;
   try { lu = await lireEntrees(an, o); } catch { console.warn('sans-justificatif', an, 'lecture-ratee'); return send(res, 503, { error: 'base', message: 'La base ne répond pas, réessayez.' }); }
   try {
-    const r = vueSansJustificatif(entreesDeVue(an, lu, o));
+    const r = { ...vueSansJustificatif(entreesDeVue(an, lu, o)), papiers_attendus: papiersAttendus(an, lu.liasse && lu.liasse.fin_lmnp, o.biensConnus || BIENS_LMNP) };
     console.log('sans-justificatif', an, r.code || 'a-jour', r.depenses ? r.depenses.length : '-', r.decisions ? r.decisions.length : '-');
     return send(res, 200, r);
   } catch { console.warn('sans-justificatif', an, 'erreur'); return send(res, 500, { error: 'serveur', message: 'La liste n’a pas pu être préparée.' }); }

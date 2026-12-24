@@ -9,6 +9,7 @@ import { creerFaits, stockageMemoire, cleDoc, cleFait, cleJeu, cleFin } from '..
 import { depotMemoire } from '../api/_pieces.js';
 import { VERSION_JEU_CLASSEMENT, empreinteConfig } from '../compta/faits/classement.js';
 import { empreinteVerdicts } from '../compta/faits/classement-verdicts.js';
+import { VERSION_IMMEUBLES } from '../compta/preuves/immeubles-cedes.js';
 import { signatureFinLmnp } from '../compta/preuves/fin-lmnp.js';
 import { VERSION_LIASSE } from '../compta/preuves/liasse.js';
 import { cleLigne } from '../compta/preuves/recherche-papier.js';
@@ -23,6 +24,8 @@ export const CFGC = { prets: [], quotesParts: {}, regles: [...['piece', IMPOT].m
 export const BIENS = [{ id: 'b1', nom: 'Bien Un (studio)', nomCourt: 'Bien Un', type: 'bien' }, { id: 'b2', nom: 'Bien Deux', nomCourt: 'Bien Deux', type: 'bien' }, { id: 'commun', nom: 'Commun', type: 'commun' }];
 export const TOUTES = ['fournitures', 'reparation', 'energie-eau', 'internet', 'assurance-logement'], SANS_PLAFOND = ['energie-eau', 'internet', 'assurance-logement'];
 export const idDe = (/** @type {number} */ rang) => `A|${S1}|${rang}#0`;
+/** contrôle des immeubles rangé, inventé : tout prouvé, sauf ce que le test donne (lot A58q) */
+export const immeubles = (o = {}) => ({ version: VERSION_IMMEUBLES, an: AN, immeubles: ['b1', 'b2'].map((bien) => ({ bien, statut: 'non-cede', raisons: [], preuves: {} })), meubles: { statut: 'non-cede', raison: null }, ...o });
 /** dépense inventée : { rang, montant, ... } */
 export const P = (/** @type {number} */ rang, /** @type {number} */ montant, o = {}) => ({ rang, montant, date: '2031-03-10', regle: 'piece', libelle: `ZORGLUB ${rang}`, verdict: {}, ...o });
 
@@ -49,7 +52,7 @@ export async function monde(o = {}) {
   if (!sans.has('ouverture')) await fec(AN - 1, 'd'.repeat(64));
   const cleFec = await fec(AN, 'e'.repeat(64));
   if (!sans.has('liasse')) await depot.etatEcrire(`base-liasse:${AN}`, { an: AN, version: VERSION_LIASSE, maj: MAJ, banque_maj: MAJ, fec_jeu: cleFec, cases: [], juge: null, juge_sha: null, prec_sha: null, accuse_sha: null, prets_sig: null, f2031_jeu: null,
-    interets_courus: { an: AN, statut: 'prouve', complet: true, od: [], total_lu: 0, prets: [], manquants: [], causes: [] }, fin_lmnp: { sources_sha: await signatureFinLmnp({ fx: faits, an: AN, precA: null }), acquisitions: { an: AN, controle: [], raisons: [], gerants_sans_jeu: [], acquisitions: [] }, ouverture: { statut: 'lu-cabinet', compteurs: { ecarts: 0 } } } });
+    interets_courus: { an: AN, statut: 'prouve', complet: true, od: [], total_lu: 0, prets: [], manquants: [], causes: [] }, fin_lmnp: { sources_sha: await signatureFinLmnp({ fx: faits, an: AN, precA: null }), acquisitions: { an: AN, controle: [], raisons: [], gerants_sans_jeu: [], acquisitions: [] }, ouverture: { statut: 'lu-cabinet', compteurs: { ecarts: 0 } }, ...(o.immeubles === null ? {} : { immeubles: o.immeubles || immeubles() }) } });
   if (o.decisions) await decider(depot, o.decisions);
   if (o.recherche !== null) await depot.etatEcrire(CLE_RECHERCHE + AN, fouille(ps, o.recherche));
   const reglages = { cfgClassement: cfgC, cfg: CFG, biensConnus: BIENS };
