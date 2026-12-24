@@ -1,0 +1,122 @@
+{
+  "lot": "journal-fige-1",
+  "auteur": "fil « Vérifier Chelsy 2025 »",
+  "relecteur": "agents indépendants a58ec5db7b7784c20, a7f39764b2cae2021, a749abf3cd132ee91, a1447938ecf08e233 (code, neufs) ; avant le code : a1c4995e247ac3354 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "refus": [],
+  "regles_comptables": "aucune : aucun montant, compte ni calcul d'écriture ne change ; le lot applique la règle déjà écrite docs/REFERENCE.md règle 15 « Écritures validées non modifiables » (PCG art. 921-3 et 921-4) en refusant de ranger un autre journal par-dessus un journal validé ; aucun journal n'est validé aujourd'hui",
+  "base": "2977a41242ba73dfa7f21ac49eda6614ef62f8c6",
+  "relu": "7351bdf1a4a2a5e9968d83c6ebdbec7272da6dc3",
+  "rapport": "docs/lots/LOT-journal-fige-1-relecture.md",
+  "rapport_sha256": "377e054f2a5dd1cf1a9ae01b628c1b3739510c13894f66effaa67845cf800d82",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 77, e2 (coordinateur, 24/12/2026, 5 h 50 UTC) : un journal validé est figé et sa réécriture est refusée ; un module à part, branché là où la clé du journal est rangée, avec la date et l'auteur de la validation, pour la location meublée, FCI et Chelsy. Ce lot = le module (fiche de validation, gel) et le branchement des sociétés.",
+        "fait": true,
+        "preuve": "Module compta/preuves/journal-fige.js (fiche de validation : version, entité, année, jour et instant, auteur, clé, empreinte des écritures ; gel : lecture, contrôle entier du jeu validé, remise en place par une fin, jugement de la réécriture) ; branché dans api/_compta_journal_entite.js › rangerJournalEntite pour toutes les sociétés réglées (FCI, Chelsy), hors provisoire. Location meublée : validerJournal refuse « gel pas encore branché » (branchement après g7, voir point 3)."
+      },
+      {
+        "demande": "Aucun journal n'est validable aujourd'hui, donc rien ne change en ligne : l'essai le prouve. Pas d'écran, pas de bouton : la maquette attend le oui de Franck.",
+        "fait": true,
+        "preuve": "tests/journal-fige.test.js cas 1 : sans fiche, réponse et dépôt identiques ; relecteurs 1 et 2 : ancien code (2977a412) et nouveau rangés côte à côte, identiques octet pour octet. Aucun écran, aucune route d'écriture de fiche."
+      },
+      {
+        "demande": "Si le branchement de la location meublée passe par un fichier pris par un autre fil, il attend son tour ; le reste part.",
+        "fait": true,
+        "preuve": "journal-lmnp.js et api/_compta_journal_lmnp.js non touchés (git diff vide) ; branchement LMNP gardé pour après g7 (ordre du coordinateur)."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Aujourd'hui : aucune fiche de validation en base, pour une société et un exercice.",
+        "fait": true,
+        "preuve": "tests/journal-fige.test.js cas 1 : deux dépôts en mémoire, réponses égales, clés de la réponse = liste d'avant ; fiche lue 3 fois ; relecteur : ancien code (2977a412) et nouveau rangés côte à côte, CHELSY et FCI, réponses et dépôt identiques octet pour octet."
+      },
+      {
+        "cas": "Journal validé, relancé avec les mêmes papiers : mêmes écritures.",
+        "fait": true,
+        "preuve": "cas 2 : accepté, deja et fige vrais, ecrites 0, taille du dépôt inchangée, jeu actif = jeu validé."
+      },
+      {
+        "cas": "Journal validé, puis un fait nouveau : écriture en plus, en moins, montant, compte ou date changés.",
+        "fait": true,
+        "preuve": "cas 3 : écriture changée + écriture en plus : refuse vrai, controlesOk faux, ecrites 0, nombres du journal validé (1 écriture), reecriture {nouvelles 1, disparues 0, changees 1} ; comparaison impossible (source en double) : refus gardé, nombres null."
+      },
+      {
+        "cas": "Seule la preuve, la raison, le lettrage, le libellé, la pièce ou le numéro d'une écriture change.",
+        "fait": true,
+        "preuve": "cas 4 : libellé, pièce, numéro, lettrage, preuve, raison changés un par un : refusé chaque fois, rien écrit, jeu validé gardé (empreinte de toutes les écritures)."
+      },
+      {
+        "cas": "Écritures égales, mais le reste du contenu change (jeux lus, comparaison au cabinet, contrôles, version du code).",
+        "fait": true,
+        "preuve": "cas 5 : mêmes écritures, a_prouver du calcul changé : rien écrit, fige et deja vrais, aProuver = celui du nouveau calcul."
+      },
+      {
+        "cas": "Fiche de validation illisible : valeur « null » sous une clé présente, autre entité, autre année, version inconnue ; sans date, sans auteur, sans empreinte.",
+        "fait": true,
+        "preuve": "cas 6 : null, texte, autre entité, autre année, version inconnue, sans « le », sans jour, auteur robot, sans empreinte, clé d'une autre société : « fiche de validation illisible », rien écrit ; clé absente = pas validé."
+      },
+      {
+        "cas": "Le jeu actif n'est plus celui de la fiche (une validation et un calcul se sont croisés, dans un ordre ou dans l'autre), et le jeu validé est toujours en base avec ses écritures intactes.",
+        "fait": true,
+        "preuve": "cas 7 : autre jeu actif par une fin plus tardive : « journal validé remis en place » avant toute lecture de l'ouverture (ouverture en erreur, calcul jamais lancé) ; nouvelle fin = dernière fin + 1 ms ; autre jeu gardé ; passage suivant accepté. Dernière fin à plus de 5 min dans le futur : refus nommé « dernière fin du journal dans le futur », rien écrit."
+      },
+      {
+        "cas": "Jeu validé absent de la base, ou contenu différent : écritures, mais aussi balance, auxiliaires, contrôles.",
+        "fait": true,
+        "preuve": "cas 8 : clé validée absente du dépôt : « journal validé absent » ; contenu différent sous la clé, ou empreinte des écritures différente : « journal validé modifié » ; rien écrit."
+      },
+      {
+        "cas": "Validation d'un journal : non validable, exercice en cours, calcul périmé.",
+        "fait": true,
+        "preuve": "cas 9 à 12 : jugement non validable = raisons rendues, pas de fiche ; jugement absent, auteur non permis, clé vérifiée différente, contenu changé : refus nommés."
+      },
+      {
+        "cas": "Validation d'un journal juste.",
+        "fait": true,
+        "preuve": "cas 9 à 12 : fiche {version, entite, an, jour, le, auteur 'utilisateur', cle, empreinte, ecritures} vérifiée champ par champ, lue « ok » par lireFiche. Aucune route d'écriture dans ce lot (hors_lot)."
+      },
+      {
+        "cas": "Deuxième validation du même journal ; fiche déjà là mais illisible.",
+        "fait": true,
+        "preuve": "cas 9 à 12 : « déjà validé » ; fiche présente illisible : « fiche de validation illisible » ; fiche non lue : refus."
+      },
+      {
+        "cas": "Validation d'une location meublée, tant que son rangement n'est pas branché sur le gel.",
+        "fait": true,
+        "preuve": "cas 9 à 12 : entité lmnp (minuscules) : « gel pas encore branché » ; journal-lmnp.js et api/_compta_journal_lmnp.js non touchés."
+      },
+      {
+        "cas": "Une validation arrive pendant qu'un calcul de société tourne.",
+        "fait": true,
+        "preuve": "cas 13 : A : fiche posée pendant le calcul → refus à la relecture d'avant écriture ; B : fiche posée après cette relecture → nouveau jeu écrit, relecture d'après le voit, jeu validé remis actif, réponse en erreur."
+      },
+      {
+        "cas": "Nom de société écrit autrement (minuscules), société sans réglage.",
+        "fait": true,
+        "preuve": "cas 14 : cleValidation('chelsy') = cleValidation('CHELSY') ; rangement en minuscules refusé pareil ; société ZZZ : « entité sans configuration du journal »."
+      },
+      {
+        "cas": "Mode provisoire (d.provisoire : exercice en cours, jeu « journal-provisoire-<e> »).",
+        "fait": true,
+        "preuve": "test « provisoire » : fiche validée posée, rangement provisoire : 0 lecture de la fiche."
+      },
+      {
+        "cas": "Réécriture refusée vue par le robot « Journal de banque » (compta/preuves/pieces-entite.mjs › calculsEntite).",
+        "fait": true,
+        "preuve": "test « robot » : ligneFige (compta/preuves/pieces-entite.mjs) : « figé : réécriture refusée : 1 nouvelles, 0 disparues, 1 changées » avec ::error:: ; sans nombres « écarts non comptés » ; accepté « journal validé gardé ». Lecture du code par le relecteur : le robot continue après la ligne (forme du FEC, liasse), s'arrête sur une réponse non ok (remise en place)."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "cas 6 et 8, test « pannes » : fiche ou jeu validé illisible = refus nommé, jamais une exception du module, rien écrit ; dernière fin dans le futur = refus nommé (cas 7)",
+      "service_sature": "test « pannes » : lecture en échec = l'erreur remonte (robot rouge), rien écrit",
+      "donnee_absente": "cas 1 : clé de fiche absente = pas validé, rangement inchangé ; cas 8 et 9 à 12 : jeu validé, auteur, jugement ou clé vérifiée absents = refus nommé"
+    },
+    "tests": "suite entière sur 7351bdf1 le 24/12/2026 : 9 913 essais, 9 660 réussis, 0 échec, 253 sautés (clé des vraies données absente sur ce poste). Fichiers d'essai : tests/journal-fige.test.js (neuf, 14 essais) ; tests/chelsy-c2-2c5.test.js et tests/fci-b3-78a3c.test.js : leur faux dépôt reçoit seulement « lire », aucune attente changée. config/inventaire.json : module inscrit « moteur ».",
+    "retour_arriere": "git revert du lot : sans fiche en base, rien à défaire ; aucune clé écrite par ce lot",
+    "controle_en_ligne": "après la mise en ligne, en lecture seule : aucune clé « journal-valide: » en base (requête par début de clé) ; après le robot Journal de banque CHELSY 2025 : jeu journal-chelsy 2025 rangé comme avant (même nombre d'écritures, aucune ligne « figé » au journal du passage)."
+  }
+}
