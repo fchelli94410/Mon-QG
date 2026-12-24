@@ -1,0 +1,109 @@
+{
+  "lot": "chelsy-cause-case-2",
+  "demande": [
+    "Coordinateur 24/12/2026 5 h 35 UTC : « Chelsy a reculé au passage de 6 h 35 : 200 cases justes au lieu de 201, 20 comptes égaux au lieu de 22, et 2 écarts de liasse sans cause. Compare compte par compte, et donne la cause avec sa preuve. »",
+    "Coordinateur 24/12/2026 5 h 35 UTC : « Deux issues : l'appli a raison contre le cabinet, papier à l'appui, et il faut écrire la cause de l'écart ; ou c'est une faute de code, et tu la corriges, ou tu reviens en arrière si la correction n'est pas rapide. Aucun chiffre faux ne reste en ligne. »"
+  ],
+  "existant": "Cherché par lecture sur 7d43366daf12fa1d2bb076eae6394d44ab861de2 et par comparaison des jeux en base (clés exactes, refaire-zero/chelsy/recul-2412-cause.md). Les montants des cases 2033-B 244 et 300 suivent la règle notaire-v4 jugée « pro » par l'expert (lot chelsy-notaire-v5) ; le grand livre les explique déjà (compta/faits/journal-entite.js › comparer l.820-838 : conditions si_od, gl_nul, garde_exacte, solde_imprime, prouve_comptes ajoutées par notaire-v5). Mais compta/faits/liasse-entite.js › causeEcartCase (lot chelsy-cause-case) revérifie chaque ligne avec l'ancienne règle seule : il exige un champ od (l.503) et que TOUTES les lignes des OD soient prouvées (l.507). Case 244 : la ligne du compte du cabinet n'a pas d'od (cause par si_od + garde_exacte) → aucune cause. Case 300 : l'OD de la correction porte une jambe de compte courant « à prouver » alors que la cause du compte de correction dit prouve_comptes → aucune cause. Réutilisé : les mêmes conditions, lues dans la même config (causes de l'entité) et la somme gardée / solde imprimé déjà calculés une seule fois par le journal (statut « frais du notaire », champs garde et solde_imprime, journal-entite.js:525), jamais recalculés. journal-entite.js n'est pas modifié (fichier tenu par le lot ouverture-societes-1 en recette).",
+  "preuve_de_fin": "Test bloquant tests/chelsy-cause-case-2.test.js (données inventées) : chaque cas ci-dessous vert ; tests/chelsy-cause-case.test.js vert sans assertion retirée ; seuls les tests de version (liasse-entite-21 → 22) changés et nommés dans la fiche de fin. Suite entière 0 échec. En ligne, après le robot Journal de banque CHELSY 2025 : jeu liasse-appli-chelsy 2025 lu par clé exacte : cases 2033-B 244 et 300 en « ecart » avec cause « ecarts-des-comptes » et leur raison ; compteur sans_cause = 0 (2 aujourd'hui ; l'écart d'avant garde sa cause) ; aucun montant ni statut d'une autre case changé.",
+  "cas_reels": [
+    {
+      "cas": "Case 2033-B 244 réelle : le cabinet a passé la provision versée au notaire en bloc au compte d'impôts et taxes ; l'appli ne mouvemente plus ce compte (ligne du grand livre : appli vide, cause « explique » par si_od notaire-frais + garde_exacte) et passe la contribution de sécurité immobilière en 6358 (cause od notaire-frais).",
+      "attendu": "Cause « ecarts-des-comptes » écrite : écart de la case = somme des deux écarts de lignes au centime ; ligne sans od acceptée seulement si les OD si_od existent et si cabinet − appli = somme gardée du statut « frais du notaire », non nulle.",
+      "piege": false
+    },
+    {
+      "cas": "Case 2033-B 300 réelle : correction d'erreur 678 (frais imputés avant l'exercice) ; son OD porte aussi une jambe de compte courant d'associé « à prouver » (versement d'un tiers) ; la cause du 678 dit prouve_comptes.",
+      "attendu": "Cause écrite : seules les lignes du compte 678 de l'OD doivent être prouvées (comme le grand livre) ; somme de ces lignes = écart, non nulle.",
+      "piege": false
+    },
+    {
+      "cas": "Piège : ligne sans od dont la cause n'a ni garde_exacte ni (solde_imprime avec gl_nul).",
+      "attendu": "Aucune cause : une cause sans od doit être bornée par un montant lu ; la case garde « écart sans cause écrite ».",
+      "piege": true
+    },
+    {
+      "cas": "Piège : garde_exacte écrit mais statut « frais du notaire » absent, « à prouver », ou garde nulle, ou cabinet − appli ≠ garde d'un centime.",
+      "attendu": "Aucune cause.",
+      "piege": true
+    },
+    {
+      "cas": "Piège : si_od écrit mais aucune OD dont la source commence par ce texte.",
+      "attendu": "Aucune cause.",
+      "piege": true
+    },
+    {
+      "cas": "Piège : prouve_comptes écrit mais une ligne de l'OD sur un compte de l'appli de cette ligne est « à prouver ».",
+      "attendu": "Aucune cause ; sans prouve_comptes, une jambe « à prouver » sur un autre compte suffit à refuser (règle d'avant inchangée).",
+      "piege": true
+    },
+    {
+      "cas": "Piège : solde_imprime écrit (compte du notaire, gl_nul) : appli ≠ −solde imprimé d'un centime, ou grand livre non nul.",
+      "attendu": "Aucune cause.",
+      "piege": true
+    },
+    {
+      "cas": "Piège : ligne de la case « a-prouver » (statut de ligne), ou case où un compte est aussi classé ailleurs (« dont »).",
+      "attendu": "Aucune cause (règles du lot chelsy-cause-case inchangées).",
+      "piege": true
+    },
+    {
+      "cas": "Piège : deux lignes à écart de la case s'appuient sur garde_exacte (ou deux sur solde_imprime) : le même montant lu servirait deux fois.",
+      "attendu": "Aucune cause.",
+      "piege": true
+    },
+    {
+      "cas": "Piège : statut « frais du notaire » prouvé mais un autre statut « frais du notaire » « à prouver », ou garde ou solde_imprime non entiers.",
+      "attendu": "Aucune cause pour les lignes qui en dépendent.",
+      "piege": true
+    },
+    {
+      "cas": "Piège : signe : cabinet − appli = −garde, ou garde négative.",
+      "attendu": "Aucune cause (égalité signée exacte exigée, garde non nulle).",
+      "piege": true
+    },
+    {
+      "cas": "Cas : préfixe notaire-frais qui prend aussi notaire-frais-transfert : chaque OD comptée une fois, chaque ligne seulement sur ses propres comptes de l'appli.",
+      "attendu": "Cause écrite, somme exacte, aucun double comptage.",
+      "piege": false
+    },
+    {
+      "cas": "Cas : même jeu inventé donné à comparer (journal) et à causeEcartCase (liasse) : une ligne refusée par comparer l'est aussi par causeEcartCase.",
+      "attendu": "Les deux copies de la règle ne divergent pas.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Ligne, balance, écriture ou statut du notaire aux montants non entiers ou mal formés : aucune cause (null), jamais d'exception ; la case garde « écart sans cause écrite ».",
+    "service_sature": "Sans objet : fonction pure sur le jeu du journal déjà rangé ; lecture et écriture de la base inchangées (robot Journal de banque).",
+    "donnee_absente": "Journal, comparaison, statuts ou config des causes absents : aucune cause, comme avant ; statut « frais du notaire » absent : les causes qui en dépendent ne tiennent pas."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent ae91ec8885363bcab (relecteur neuf, Claude, lead développeur senior et expert-comptable ; auteur de la fiche : fil « Vérifier Chelsy 2025 » ; n'a écrit ni chelsy-cause-case ni chelsy-notaire-v5)",
+    "verdict": "pro",
+    "avis": "Pro, 0 grave. Ajouts repris dans les cas avant le commit : même garde ou solde imprimé utilisé par deux lignes refusé ; statut « frais du notaire » choisi comme le journal (prouvé, entiers) et refus si un autre est à prouver ; test croisé comparer / causeEcartCase ; signe de la garde ; préfixe notaire-frais sans double comptage ; ligne sans od : écart de la ligne exact. L'OD de si_od peut être « à prouver » : voulu (comme le grand livre), le montant est tenu par la garde lue. Expert : les deux causes sont justes (provision versée = avance 467, charge par nature à l'imputation ; correction d'erreur par le résultat, PCG 122-6, réintégrée en 330) ; la cause dit « appli contre cabinet », jamais « case juste »."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot chelsy-notaire-v5 en ligne (main 7d43366d, passage 51518792317 du 24/12 5 h 34 UTC) : ses jeux sont en base et comparés (refaire-zero/chelsy/recul-2412-cause.md)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "git diff origin/main...<branche> sur les 30 branches distantes les plus récentes (24/12 ~5 h 45 UTC) : aucune ne touche compta/faits/liasse-entite.js ni tests/chelsy-cause-case.test.js. journal-entite.js (tenu par ouverture-societes-1 en recette) n'est pas modifié."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucune lecture nouvelle : le jeu du journal porte comparaison.lignes, ecritures, balance et statuts (vu en base par clé exacte le 24/12). Essais sur données inventées ; contrôle en ligne par clé exacte, lecture seule."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Cause donnée à tort : évitée en reprenant toutes les conditions écrites de la cause, chacune exigée, et en refusant une cause sans od non bornée par un montant ; la règle d'avant (od, toutes lignes prouvées) reste la règle sans prouve_comptes. Aucun montant ni statut de case ne change : seuls cause et raison d'une case déjà en écart. VERSION_LIASSE_ENTITE passe à liasse-entite-22 (3 tests de version mis à jour, nommés). Nom ou montant réel dans le code : aucun (config déjà en ligne)."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; liasse recalculée au passage suivant, aucune donnée effacée."
+    }
+  },
+  "hors_lot": "Cases 244 et 300 justes de nouveau : impossible, l'appli diffère du cabinet par des frais passés à leur nature et une correction d'erreur prouvées ; écarts cabinet des cases 244 et 300 à dire à Franck (règle 17). Compte courant 455100 « à prouver » (banque du tiers non lue). La même garde utilisable deux fois dans comparer (journal-entite.js) : à corriger dans un lot du journal (fichier tenu par une autre recette)."
+}

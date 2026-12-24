@@ -290,7 +290,8 @@ export function journalEntite(e) {
     }
   }
   // lot FCI-B3-78a-3a : écritures de ventes de l'appli depuis les factures émises lues (option ventes)
-  const compteVentes = cfg.ventes ? ventesDuJournal({ an, cfg, ventes: e.ventes || null, gl: e.gl || null, od, statuts, ouverture: ouv, lignes, fecAbsent: !lue && !e.fec.length, avoirsOuverts: !!lue }) : null;
+  /** @type {any} */ const lettrables = [];
+  const compteVentes = cfg.ventes ? ventesDuJournal({ an, cfg, ventes: e.ventes || null, gl: e.gl || null, od, statuts, ouverture: ouv, lignes, fecAbsent: !lue && !e.fec.length, avoirsOuverts: !!lue, lettrables }) : null;
   // lot C2-AFF : affectation du résultat de N-1 depuis le PV d'AG lu (jeu « jur-<e> »), contrôlée contre les à-nouveaux (toutes lignes)
   if (C.affectation) {
     /** @type {Record<string, number>} */ const solde = {};
@@ -339,6 +340,8 @@ export function journalEntite(e) {
   for (const [c, raison] of Object.entries(cfg.lignes_a_prouver || {})) marquerAProuver(j, (x, y) => String(y.compte) === c, /** @type {string} */ (raison));
   // lot chelsy-regl (option reglements) : paiement d'une dette déjà prouvée, après les marquages de config (à-nouveaux à prouver exclus)
   if (cfg.reglements) relierReglements(j, cfg.reglements, raisonsClassement, lue ? (compte, aux, m) => reglementAmbigu(ouv, horsJournal, compte, aux, m) : undefined);
+  // lot FCI-71f : n° de facture sur les encaissements reliés qui la soldent, après tous les marquages (journal.js inchangé)
+  if (cfg.ventes) lettrerVentes(j, String(cfg.ventes.client), lettrables, lettrables.enc || []);
   // mode « a-comparer » : virement interne non soldé au 31/12 = toutes ses jambes « à prouver », aucune cause déduite
   if (cfg.comparaison === 'a-comparer' && j.controles.virement_interne_solde !== 0) marquerAProuver(j, (x, y) => String(y.compte) === String(cfg.virement_interne), 'virement interne non soldé au 31/12');
   // comptes « à prouver » par décision de config (ex. classement d'un compte selon une convention non rangée)
@@ -599,9 +602,9 @@ const RAISON_RATTACHEMENT = 'rattachement à la date de facture (achèvement de 
  * 269-2-c), montant en cumul arrondi au centime ; statuts (a) ligne non reliée, (b) reliée sans VE, (c) à-nouveau d'attente ou FEC
  * absent, (d) facture non soldée par des lignes reliées, (e) encaissé > TTC.
  * Lot ventes-tup-1 : client imprimé = société absorbée par un client (ventes.clients_repris) : code de ce client ; ventes seulement.
- * @param {{ an: number, cfg: any, ventes: any, gl: any, od: any[], statuts: any[], ouverture?: any[], lignes?: any[], fecAbsent?: boolean, avoirsOuverts?: boolean }} o
+ * @param {{ an: number, cfg: any, ventes: any, gl: any, od: any[], statuts: any[], ouverture?: any[], lignes?: any[], fecAbsent?: boolean, avoirsOuverts?: boolean, lettrables?: any }} o
  */
-function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lignes = [], fecAbsent = false, avoirsOuverts = false }) {
+function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lignes = [], fecAbsent = false, avoirsOuverts = false, lettrables = [] }) {
   const err = controlerVentes(cfg);
   const V = cfg.ventes, P = V.produits || {}, tous = [String(V.client), ...Object.values(P).map(String), String(V.tva_attente), String(V.tva_collectee)];
   if (err.length) { statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: `configuration des ventes invalide : ${err.join(' ; ')}`, comptes: tous }); return { lu: false }; }
@@ -636,6 +639,7 @@ function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lig
     const libOk = noms.some((x) => clients[x] === aux && lib.includes(majuscules(x)));
     const preuve = `${f.cle} ; ${RAISON_RATTACHEMENT}`;
     ecrites.push(f);
+    lettrables.push({ cle: String(f.cle), numero: String(f.numero), ttc: f.ttc, aux });
     od.push({ journal: V.journal, date: f.date, pieceDate: f.date, piece: f.numero, lib: `Facture ${f.numero}`, source: `vente-${f.numero}`, statut: 'prouve',
       lignes: [
         { compte: String(V.client), aux, auxLib: noms.find((x) => clients[x] === aux) || Object.keys(clients).find((x) => clients[x] === aux), debit: f.ttc, credit: 0, statut: 'prouve', preuve, lettrage: f.numero },
@@ -644,6 +648,7 @@ function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lig
       ] });
   }
   tvaEncaissee(ecrites);
+  lettrables.enc = enc; // lot FCI-71f : mêmes encaissements que la TVA à l'encaissement (annulées exclues)
   // lot FCI-B3-78a-3c : nombres seulement (dépôt public) ; a_prouver = factures de l'exercice sans écriture VE (statut ci-dessus)
   return { lu: true, documents: (ventes.copies || 0) + (ventes.sansNumeroDate || 0) + (ventes.factures || []).length, copies: ventes.copies || 0, sans_numero_date: ventes.sansNumeroDate || 0, factures: (ventes.factures || []).length, exercice: fs.length, a_prouver: fs.length - ecrites.length, hors_exercice: (ventes.factures || []).length - fs.length };
 
@@ -676,6 +681,32 @@ function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lig
       }
       if (total < f.ttc) tvaS(`TVA collectée : facture ${f.numero} non soldée par des lignes reliées (reste dû ${f.ttc - total} centimes) : créance au 31/12 ou paiement non relié, à prouver`);
     }
+  }
+}
+
+/**
+ * Lot FCI-71f : code de lettrage = n° de la facture écrite en VE sur la jambe client de chaque encaissement relié à cette facture,
+ * groupe tout ou rien : toutes les lignes reliées (classement, annulées exclues) encore « reliee » au journal, au crédit du compte
+ * client, sur le tiers de la facture, sans code, total = TTC, et aucun autre code identique sur ce compte et ce tiers. Sinon rien.
+ * Lettrage = rapprochement facture ↔ règlement soldé ; la date de lettrage est un lot à part (aucun FEC définitif FCI avant).
+ * @param {any} j journal construit @param {string} client compte client @param {{ cle: string, numero: string, ttc: number, aux: string }[]} factures
+ * @param {any[]} enc lignes d'encaissement des règles de ventes de l'exercice, annulées exclues
+ */
+export function lettrerVentes(j, client, factures, enc) {
+  /** @type {Map<string, string[]>} */ const ids = new Map();
+  for (const l of enc) if (l.statut === 'reliee' && l.preuve) ids.set(String(l.preuve), [...(ids.get(String(l.preuve)) || []), String(l.id)]);
+  const parSource = new Map(j.ecritures.filter((/** @type {any} */ x) => x.origine === 'banque').map((/** @type {any} */ x) => [String(x.source), x]));
+  const parCle = new Map(); for (const f of factures) parCle.set(f.cle, parCle.has(f.cle) ? null : f);
+  const deja = (/** @type {string} */ aux, /** @type {string} */ code) => j.ecritures.filter((/** @type {any} */ x) => x.source !== `vente-${code}`).some((/** @type {any} */ x) => x.lignes.some((/** @type {any} */ y) => String(y.compte) === client && y.aux === aux && y.lettrage === code));
+  const nums = new Map(); for (const f of factures) nums.set(f.numero, (nums.get(f.numero) || 0) + 1);
+  for (const [cle, f] of parCle) {
+    if (!f || nums.get(f.numero) !== 1) continue; // n° écrit deux fois : code ambigu
+    const vente = j.ecritures.find((/** @type {any} */ x) => x.source === `vente-${f.numero}`);
+    if (!vente || !vente.lignes.some((/** @type {any} */ y) => String(y.compte) === client && y.aux === f.aux && y.lettrage === f.numero && y.debit === f.ttc)) continue;
+    const ys = (ids.get(cle) || []).map((id) => { const x = parSource.get(id); return x ? x.lignes.find((/** @type {any} */ y) => String(y.compte) === client) : null; });
+    if (!ys.length || ys.some((y) => !y || y.statut !== 'reliee' || y.aux !== f.aux || !(y.credit > 0) || y.debit || y.lettrage)) continue;
+    if (ys.reduce((t, y) => t + y.credit, 0) !== f.ttc || deja(f.aux, f.numero)) continue;
+    for (const y of ys) y.lettrage = f.numero;
   }
 }
 

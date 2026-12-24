@@ -1,0 +1,97 @@
+{
+ "lot": "champs-journaux-1",
+ "demande": [
+  "Étape 77, suite de e1b (compte rendu au coordinateur, 24/12/2026, 5 h 03 UTC) : classer dans config/forme-journaux.json les champs que le vrai code range et que la liste ne connaît pas encore, pour qu'un journal juste ne soit pas refusé comme « champ inconnu ».",
+  "Un signal parmi eux bloque ; une simple donnée ne bloque pas, avec la raison écrite."
+ ],
+ "existant": "Base : tête de la recette cf508a27 (lot journal-validable-2). Relevé fait hors dépôt : le vrai code du rangement a été branché sur jugerForme dans une copie, puis 1159 et 1110 essais du dépôt ont été joués : 1283 journaux de la location meublée et autant de comparaisons, 11 rangements de société et 356 calculs de société. Restent inconnus, et eux seuls : (1) location meublée, .journal.controles.soldes_banque[] et ses six champs attendu, compte, date, egal, journal, num ; (2) .journal.sans_justificatif.code ; (3) sociétés, .statuts[].garde et .statuts[].solde_imprime. Les champs en plus des écritures de société avant rangement (pièce datée) sont retirés par api/_compta_journal_entite.js : jamais rangés. Lus aussi : journal-lmnp.js lignes 336 à 383 (soldes repris dans controles_banque.soldes), sans-justificatif.js ligne 139, journal-entite.js (frais du notaire).",
+ "preuve_de_fin": "tests/journal-validable.test.js et tests/forme-journaux.test.js : un essai par cas ci-dessous, chacun échoue avant le changement ; empreinte de la liste changée et relue ; le même relevé hors dépôt, rejoué après le changement, ne donne plus aucun champ inconnu rangé ; suite complète à 0 échec.",
+ "cas_reels": [
+  {
+   "cas": "Location meublée, aucune écriture de passage au 31/12 (tous les soldes nuls, ou banque pas juste) : le contrôle interne garde ses soldes de banque, compte par compte.",
+   "attendu": "Champs connus, chacun exigé égal et daté du 31/12, comme pour les sociétés ; aucun compte en trop n'est dit. Un journal juste passe.",
+   "piege": false
+  },
+  {
+   "cas": "Le même journal, avec un solde faux ou une autre date dans ce contrôle interne, ou dans .journal.controles_banque.soldes.",
+   "attendu": "Bloque par le champ faux, sans compter sur le seul total « ok ».",
+   "piege": true
+  },
+  {
+   "cas": "Réglages absents pour les dépenses sans justificatif : le bilan des décisions porte un code (.journal.sans_justificatif.code).",
+   "attendu": "Bloque : ce code est un signal de panne ; le champ doit être absent.",
+   "piege": true
+  },
+  {
+   "cas": "Dépenses sans justificatif normales : aucun code rangé.",
+   "attendu": "Rien de plus à dire ; un journal juste reste validable.",
+   "piege": false
+  },
+  {
+   "cas": "Société avec les frais du notaire prouvés : le statut porte la somme gardée et le solde imprimé.",
+   "attendu": "Données connues : le calcul a déjà exigé, avant de dire « prouvé », que la dette calculée égale le solde imprimé ; vrai code du notaire passé au juge, aucun champ inconnu.",
+   "piege": false
+  },
+  {
+   "cas": "Société dont les frais du notaire sont « à prouver » (dette différente du solde imprimé, relevé refusé).",
+   "attendu": "Bloque par .statuts[].statut, comme avant.",
+   "piege": true
+  },
+  {
+   "cas": "Un autre champ inventé dans le même statut, le même bilan ou le même solde.",
+   "attendu": "Reste « champ inconnu » et bloque : seuls les champs nommés ci-dessus sont ajoutés, jamais un joker.",
+   "piege": true
+  },
+  {
+   "cas": "Location meublée, écritures de passage faites : la liste des soldes du contrôle interne est vide.",
+   "attendu": "Un journal juste passe : une liste vide n'est pas un manque ici.",
+   "piege": true
+  },
+  {
+   "cas": "Société, frais du notaire « prouvés » avec le versement d'un tiers pour son compte : la ligne du compte courant est « à prouver ».",
+   "attendu": "Bloque toujours par .ecritures[].lignes[].statut.",
+   "piege": true
+  },
+  {
+   "cas": "Société, notaire soldé (somme gardée nulle) : statut prouvé sans somme gardée ni solde imprimé.",
+   "attendu": "Leur absence ne bloque pas.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Champ exigé d'un autre type : raison, jamais une exception. Champ tenu pour une donnée : son type n'est pas jugé (limite écrite). Liste mal formée : arrêt.",
+  "service_sature": "sans objet : liste et fonction pures, aucun service appelé.",
+  "donnee_absente": "Champs ajoutés comme données : leur absence ne bloque pas (ils ne sont pas toujours rangés) ; le code des dépenses sans justificatif doit être absent."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent Sonnet neuf ad61ccf6630fadc5d (24/12/2026)",
+  "verdict": "pro",
+  "avis": "Aucun GRAVE : aucun journal faux ne passe. Trois remarques MOYEN et trois FAIBLE, toutes reprises dans cette fiche avant le code : solde interne exigé égal et daté de la clôture, versement d'un tiers au notaire, clôtures écrites avec liste vide, chemin de l'élément, type des données non jugé dit, notaire soldé."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "e1b relu « pro » par sept lectures, en recette (cf508a27) ; ses relecteurs avaient signalé les deux premiers champs."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "config/forme-journaux.json et ses essais sont de ce fil ; modules du journal lus, jamais touchés."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Données inventées des essais du dépôt ; aucune lecture de la base."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Pas branché : aucun écran ni chiffre ne change. Risque = taire un signal : les trois groupes ont chacun leur contrôle déjà exigé ailleurs, ou bloquent."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; rien n'est rangé ni branché."
+  }
+ },
+ "hors_lot": [
+  "Branchement du jugement et contrôle « à jour » : fil LMNP.",
+  "Contrôle automatique qui ferait échouer tout lot rangeant un champ neuf, au-delà de l'essai du vrai calcul LMNP : e1a, mis de côté."
+ ]
+}

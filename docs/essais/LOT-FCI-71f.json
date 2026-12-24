@@ -1,0 +1,76 @@
+{
+ "lot": "FCI-71f",
+ "code": "7e3851fa611208db84fada306277d8578e081def",
+ "cas": [
+  {
+   "cas": "Facture écrite en VE soldée par une seule ligne de banque reliée du même client (vrai cas : 2 factures).",
+   "conforme": true,
+   "resultat": "Base réelle lue sans rien écrire (dernier jeu journal-fci 2025) : 2 factures soldées chacune par 1 ligne reliée, même tiers, total = TTC, aucun code existant ; tests/fci-71f-lettrage-ventes.test.js cas 1"
+  },
+  {
+   "cas": "Facture soldée par deux lignes de banque reliées (vrai cas : 1 facture, 2 virements).",
+   "conforme": true,
+   "resultat": "Base réelle lue sans rien écrire (dernier jeu journal-fci 2025) : 1 facture soldée par 2 lignes reliées, même tiers, total = TTC ; tests/fci-71f-lettrage-ventes.test.js cas 2"
+  },
+  {
+   "cas": "Facture sans aucun encaissement relié (vrai cas : 4 factures, dont 2 payées sur le compte fermé et reprises du cabinet).",
+   "conforme": true,
+   "resultat": "Base réelle lue sans rien écrire (dernier jeu journal-fci 2025) : 4 factures sans ligne reliée (2 reprises du cabinet sur le compte fermé, statut repris-cabinet ; 2 sans ligne) : rien posé ; tests/fci-71f-lettrage-ventes.test.js cas 3"
+  },
+  {
+   "cas": "Encaissements reliés dont le total est inférieur ou supérieur au TTC (acompte, trop-perçu).",
+   "conforme": true,
+   "resultat": "tests/fci-71f-lettrage-ventes.test.js cas 4 (total inférieur ou supérieur) et cas 11"
+  },
+  {
+   "cas": "Ligne de banque reliée à la facture mais sur un autre client auxiliaire, ou devenue « à prouver » après un marquage de config.",
+   "conforme": true,
+   "resultat": "tests/fci-71f-lettrage-ventes.test.js cas 5 : autre tiers et marquage de config, groupe entier sans code"
+  },
+  {
+   "cas": "Ligne de banque reliée à un document qui n'a pas d'écriture VE (facture à prouver, n° en double, hors exercice).",
+   "conforme": true,
+   "resultat": "tests/fci-71f-lettrage-ventes.test.js cas 6 : facture à prouver, hors exercice, n° écrit deux fois"
+  },
+  {
+   "cas": "Une des lignes reliées à la facture a déjà un code de lettrage (relierReglements ou autre), différent du n° de facture.",
+   "conforme": true,
+   "resultat": "tests/fci-71f-lettrage-ventes.test.js cas 7 : code existant gardé, groupe sans code ; collision de code : rien"
+  },
+  {
+   "cas": "Société sans option ventes (Chelsy, location meublée).",
+   "conforme": true,
+   "resultat": "tests/fci-71f-lettrage-ventes.test.js cas 8 : sans option ventes, aucun code ; Chelsy et location meublée n'ont pas l'option"
+  },
+  {
+   "cas": "Virement rejeté ou annulé relié à la facture (ligne « annulee » du classement, que le journal construit comme reliée).",
+   "conforme": true,
+   "resultat": "tests/fci-71f-lettrage-ventes.test.js cas 9 : ligne annulée exclue"
+  },
+  {
+   "cas": "Un seul virement pour plusieurs factures (la ligne n'a qu'une preuve).",
+   "conforme": true,
+   "resultat": "tests/fci-71f-lettrage-ventes.test.js cas 10"
+  },
+  {
+   "cas": "Avoir imputé sur la facture (total relié inférieur au TTC).",
+   "conforme": true,
+   "resultat": "tests/fci-71f-lettrage-ventes.test.js cas 11"
+  },
+  {
+   "cas": "Encaissement daté avant la facture (acompte qui solde).",
+   "conforme": true,
+   "resultat": "tests/fci-71f-lettrage-ventes.test.js cas 12"
+  },
+  {
+   "cas": "Facture de N-1 payée en N, ou facture de N payée en N+1.",
+   "conforme": true,
+   "resultat": "tests/fci-71f-lettrage-ventes.test.js cas 13 (N+1) ; N-1 : aucune VE dans l'exercice, même chemin"
+  },
+  {
+   "cas": "N° de facture identique à un code déjà posé sur le même compte et le même tiers (n° d'écriture ou AN-…).",
+   "conforme": true,
+   "resultat": "tests/fci-71f-lettrage-ventes.test.js cas 7 (collision)"
+  }
+ ]
+}
