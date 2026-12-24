@@ -232,7 +232,7 @@ test('à-nouveau égal au compte du cabinet : égal, jamais prouvé', async () =
 
 test('sources rangées : chacune change l\'identifiant de calcul', async () => {
   const b = await base({ liasse: true }); await lancer(b); const [j] = await lu(b), s = j.sources;
-  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 15); /* lots A77g1 et A77lg : + VERSION_EXTOURNES_OUVERTURE, + VERSION_LETTRAGE */ assert.ok(s.versions.every((v) => typeof v === 'string' && v));
+  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 16); /* lots A77g1 et A77lg : + VERSION_EXTOURNES_OUVERTURE, + VERSION_LETTRAGE ; lot A77-b11 : + VERSION_IMMOBILISATIONS */ assert.ok(s.versions.every((v) => typeof v === 'string' && v));
   // même résultat (journal figé), une seule entrée changée : réécrit
   const fige = { modules: { journalLmnp: () => j.journal && { ...journalLmnp(null), erreur: 'fige' } } }; await lancer(b, fige); assert.equal((await lancer(b, fige)).deja, true);
   for (const o of [{ banque: async () => ({ ok: true, lignes: BANQUE.slice(1) }) }, { cfg: { ...CFG, delai_rapprochement_jours: 9 } }]) { assert.equal((await lancer(b, { ...fige, ...o })).deja, false); await lancer(b, fige); }
@@ -538,4 +538,20 @@ test('A77t : bénéfice de N-1 : OD AFF du 1er janvier au journal, 120 soldé ; 
   b = await base({ prec: Q }); r = await lancer(b); [j] = await lu(b);
   assert.ok(!j.journal.ecritures.some((e) => String(e.source).startsWith('affectation|')));
   assert.ok(r.raisons.some((x) => x.code === 'affectation-sans-a-nouveaux'), JSON.stringify(r.raisons));
+});
+
+// Lot A77-b11, relecture 1 (M1) : de bout en bout par rangerJournalLmnp : second passage branché (jamais une dotation sans son immobilisation)
+test('A77-b11 : achat de l\'exercice non payé = aucune dotation au journal, listée, case 254 avec l\'écart ; bien ancien à l\'à-nouveau écrit', async () => {
+  const b = await base({ liasse: true }), cle = `base-liasse:${AN}`, l = await b.depot.etatLire(cle);
+  const lignes = [{ numero: 'Z1', compte: '213000', bien: 'Arles', designation: 'Zorglub', dotation: 100, statut: 'egal-cabinet', raisons: [], debut: '2020-01-01', debut_retenu: '2020-01-01' }, // inventé
+    { numero: 'Z2', compte: '218400', bien: 'Arles', designation: 'Zorglub', dotation: 50, statut: 'a-prouver', raisons: ['achat-non-prouve'], achat: 'fait:z2', debut: `${AN}-05-01`, debut_retenu: `${AN}-05-01` }];
+  const dot = { an: AN, raisons: [], lignes, anomalies: [], sommes: { prouve: 0, egal_cabinet: 100, a_prouver: 50, total: 150 } };
+  const acq = { an: AN, controle: [], raisons: [], gerants_sans_jeu: [], acquisitions: [{ cle: 'fait:z2', compte: '218400', montant: 500, source: 'fec', piece: 'p#1', raisons: ['paiement-absent'], paiement: null, verdict_paiement: { statut: 'a-prouver', raisons: ['paiement-absent'] } }] };
+  await b.depot.etatEcrire(cle, { ...l, fin_lmnp: { ...l.fin_lmnp, dotations: dot, acquisitions: acq } });
+  const v = await espion(b), [j, , cs] = await lu(b);
+  const od28 = j.journal.ecritures.filter((e) => String(e.source).startsWith(`dotation-${AN}-`)).map((e) => e.source);
+  assert.deepEqual(od28, [`dotation-${AN}-Z1`], 'seule la dotation du bien à l\'à-nouveau est écrite');
+  assert.deepEqual(j.fin_annee.ecartees.filter((x) => x.famille === 'dotations').map((x) => [x.source, x.montant, x.raison]), [[`dotation-${AN}-Z2`, 50, 'immobilisation absente du journal : facture lue, paiement à prouver : achat non écrit']]);
+  assert.deepEqual(cs.cases['254'].ecart_tableau, { montant: 50, raison: 'achats de l\'exercice à prouver : dotations au tableau, absentes du journal' }); assert.equal(cs.cases['254'].total, 100);
+  assert.equal(j.sources.fin_sha.length, 64); assert.ok(v.fin.immobilisations.achatsEcrits.get('fait:z2'), 'second passage : immobilisations lues sur le journal');
 });
