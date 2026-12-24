@@ -1,0 +1,172 @@
+{
+ "lot": "detail-408-ouverture-1",
+ "code": "eac05adceafc39b1c017a79f427775eaf35cfe17",
+ "cas": [
+  {
+   "cas": "408 d'ouverture en une ligne sans tiers ; grand livre de N-1 avec deux crédits au 31/12, libellés au nom du fournisseur réglé, somme égale (cas de Chelsy)",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : grand livre à deux crédits au 31/12 : détail à deux lignes, le statut « 408 d'ouverture » non soldé disparaît. Vraie ouverture 2026 de Chelsy, hors du dépôt et en mémoire : deux lignes trouvées, grand livre cité, écriture d'ouverture égale à la base."
+  },
+  {
+   "cas": "Deux factures de l'exercice citant la clôture d'avant, deux lignes au 408",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : ordre des égalités essayé un par un ; une écriture par facture à sa date, 408 puis charge puis 401, tout « à prouver » ; 11 lignes : seules les égalités simples."
+  },
+  {
+   "cas": "En cours d'année : une seule des deux factures est arrivée, son montant est celui d'une ligne du 408",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : une ligne soldée, charge nulle, l'autre reste au 408 et est dite ; mêmes deux lignes réelles de Chelsy avec une facture inventée du montant de la première : la seconde reste seule au 408, aucune charge."
+  },
+  {
+   "cas": "En cours d'année : une seule facture arrivée, d'un montant différent des deux lignes et de leur somme",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : facture pas écrite, raison « ne correspond à aucune ligne », 408 intact ; aussi pour une facture plus grande que la somme des deux."
+  },
+  {
+   "cas": "Deux lignes du 408 du même montant, une seule facture de ce montant",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : une seule des deux lignes égales soldée."
+  },
+  {
+   "cas": "Une facture qui couvre à elle seule les deux lignes (montant = somme)",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : les deux lignes soldées par une facture, charge nulle."
+  },
+  {
+   "cas": "Après les égalités exactes, il reste au moins deux lignes au 408, et autant ou plus de factures que de lignes",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : autant de factures que de lignes et total au moins égal : soldé, surplus seul en charge ; total plus petit : rien d'écrit, lignes au 408."
+  },
+  {
+   "cas": "Une ligne du grand livre au nom d'un fournisseur non reconnu (frais de greffe, par exemple)",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : libellé d'un fournisseur inconnu : aucun détail, rien soldé, raison dite."
+  },
+  {
+   "cas": "Somme des crédits du 31/12 différente du solde de l'ouverture (ligne ancienne jamais soldée), ou débit du 408 daté du 31/12",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : somme différente, ou débit au 31/12 : aucun détail."
+  },
+  {
+   "cas": "Extournes du 1er janvier et à-nouveaux de N-1 au même compte dans le grand livre",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : à-nouveaux et extournes de janvier ignorés, détail inchangé."
+  },
+  {
+   "cas": "Le grand livre actif de N-1 a changé depuis l'ouverture",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : serveur en mémoire : lecture par la clé exacte citée, reprise dans sources.gl_ouverture."
+  },
+  {
+   "cas": "Le même grand livre a été lu par plusieurs versions du lecteur (trois en base aujourd'hui)",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : serveur en mémoire : mêmes écritures rangées par une autre version du lecteur, comptées une seule fois."
+  },
+  {
+   "cas": "L'ouverture ne cite aucun grand livre, une clé d'une autre société ou d'une autre année, ou un jeu disparu",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : clé absente, d'une autre société, d'une autre année : grand livre pas lu ; jeu disparu : aucun détail."
+  },
+  {
+   "cas": "L'ouverture porte déjà un tiers reconnu au 408, ou le FEC de N-1 donne un détail sûr",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : tiers à l'ouverture, puis FEC, puis grand livre ; même rattachement avec les trois ; vingt mille cas tirés au hasard, hors du dépôt, sans ouverture lue : ancien et nouveau programme identiques."
+  },
+  {
+   "cas": "Plusieurs comptes 408 ou plusieurs tiers à l'ouverture",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : deux comptes 408 ou deux tiers : aucun détail."
+  },
+  {
+   "cas": "Factures lues par une IA (fiches), sans facture lue par programme",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : fiches : même règle, « à prouver » ; montant nul ou négatif jamais rattaché, dit ; fiche pas écrite dite."
+  },
+  {
+   "cas": "Paiement en banque de la facture qui solde le 408",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : ligne de banque « à prouver » avec le 401 au débit, 408 inchangé, aucune charge."
+  },
+  {
+   "cas": "Société sans réglage de 408 (FCI)",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : société sans réglage de 408 : rien écrit ; serveur : grand livre pas lu, champ absent."
+  },
+  {
+   "cas": "Exercice ouvert par le FEC (2025 et avant)",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : journal ouvert par le FEC : même résultat avec ou sans grand livre reçu ; vingt mille cas tirés au hasard, hors du dépôt : ancien et nouveau programme identiques ; serveur 2025 : aucune lecture de plus."
+  },
+  {
+   "cas": "Journal rangé : contenu et sources",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : champ présent seulement si lu ; forme publique acceptée sans changer sa version."
+  },
+  {
+   "cas": "Après les égalités exactes, il reste une seule ligne au 408 et une ou plusieurs factures",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : facture plus grande : 408 soldé, surplus en charge ; plus petite : reste au 408, dit « facture à venir ou provision à reprendre »."
+  },
+  {
+   "cas": "Acompte puis solde du bilan (400 + 500 pour une ligne de 900), la juridique (600) pas arrivée",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : acompte et solde : ligne soldée, l'autre reste, charge nulle."
+  },
+  {
+   "cas": "Toutes les lignes du 408 déjà soldées, une facture de plus citant la clôture d'avant",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : facture de plus : charge entière dite « charge non provisionnée », 408 à zéro."
+  },
+  {
+   "cas": "Une même facture porte des lignes de la clôture d'avant et des lignes de l'exercice ou sans clôture",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : part de N-1 au 408, reste en charge « à prouver », 401 égal au T.T.C. ; part non rattachable : facture entière pas écrite."
+  },
+  {
+   "cas": "Écart d'un centime dû à l'arrondi (deux lignes au 408 arrondies séparément pour une facture commune, ou prorata d'une facture mixte)",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : un centime en plus ou en moins : soldé, un centime en charge ; deux centimes : non ; égalité exacte d'abord."
+  },
+  {
+   "cas": "Avoir du fournisseur daté de l'exercice, avec ou sans clôture citée, du même montant T.T.C. qu'une facture citant la clôture d'avant (facture annulée puis refaite)",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : avoir du même montant citant la clôture d'avant ou aucune : ni lui ni la facture écrits, la facture refaite solde sa ligne ; avoir mêlé, inverse d'une facture mêlée : il l'annule aussi ; avoir ne citant que d'autres clôtures : n'annule pas cette facture, et une facture de l'exercice du même montant n'est plus « prouvée » ; hors du dépôt, 27667 tirages : ajouter une facture et son avoir ne change aucun solde ; plusieurs factures possibles et différentes : aucune écrite."
+  },
+  {
+   "cas": "Avoir d'un autre montant alors qu'une facture citant la clôture d'avant n'est pas écrite",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : pas écrit tant qu'une facture de la clôture d'avant ne l'est pas (non rattachée, refusée, annulée, illisible, ou sans détail) ; sinon écrit « à prouver »."
+  },
+  {
+   "cas": "Paiement en banque au fournisseur, alors qu'il reste une ligne au 408 ou que le 408 n'a aucun détail, et qu'une facture prouvée de l'exercice a le même montant",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : ligne restante au moins égale au paiement : pas relié, « autre dette possible », avec ou sans détail ; toutes plus petites : relié comme avant, sauf si plusieurs lignes ensemble font le paiement."
+  },
+  {
+   "cas": "Facture citant la clôture N-1 mais datée de N+1, ou facture de N citant N-2",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : facture de N+1 citant N-1, facture citant N-2 : pas écrites, dites, 408 intact."
+  },
+  {
+   "cas": "Facture datée de N-1, reçue ou payée en N, alors que le cabinet l'a mise au 408",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : facture datée de N-1 : rien écrit, 408 ouvert."
+  },
+  {
+   "cas": "Le compte 408 porte un autre numéro au grand livre du cabinet que dans l'appli (table reprise)",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : numéro traduit par la table de reprise ; sans elle : aucun détail."
+  },
+  {
+   "cas": "Facture non écrite ou écrite plus tard, journal refait",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : mêmes totaux dans les deux ordres d'arrivée ; rien n'est gardé d'un passage à l'autre."
+  },
+  {
+   "cas": "Ouverture lue sans aucun compte 408",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : ouverture sans 408 : grand livre pas lu, résultat identique à l'ancien programme (cas tirés au hasard, hors du dépôt)."
+  }
+ ],
+ "limite": "Aucune facture 2026 citant la clôture 2025 n'a été cherchée ni lue : sur les vraies données, seul le détail du 408 est essayé, pas une facture réelle qui le solde. Une facture plus grande que la seule ligne restante peut concerner une prestation non provisionnée : 408 soldé et surplus en charge, « à prouver »."
+}

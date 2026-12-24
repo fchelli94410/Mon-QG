@@ -1,0 +1,163 @@
+{
+ "lot": "tva-plateformes-1",
+ "demande": [
+  "Pour chaque plateforme dont la TVA des frais est dite « non jugée » ou incomplète, le journal LMNP dit si un papier manque, lequel et pour quelle réservation, ou juge la TVA d'après la facture rangée",
+  "Les factures de commission Booking d'un bien sont dites complètes quand chaque mois attendu a la sienne"
+ ],
+ "existant": "compta/preuves/journal-tva-commissions.js écrit la TVA due sur les factures Booking et déclare Airbnb et Abritel « non jugés » sans rien lire. Les factures de frais d'Airbnb sont déjà gardées en texte (texte-piece:<empreinte>), une par réservation. Les jeux airbnb, abritel et nuits, et l'export de l'autre profil Airbnb, sont déjà lus par api/_compta_journal_lmnp.js. adresseeAu et la recherche des textes par nom sont réutilisés. Aucune règle comptable neuve : la TVA due par le preneur (CGI art. 283, 2) est déjà décidée (lmnp-tva-franchise-en-base).",
+ "preuve_de_fin": "Sur les vraies données : la famille Booking du bien à jeu de factures devient complète ; la famille Airbnb ne garde que la réservation sans facture et celles facturées sans TVA à un autre que le loueur ; la famille Abritel nomme chaque réservation dont la facture de frais manque. Aucune écriture du journal ne change, ni aucun champ rangé. Chaque cas ci-dessous a son essai.",
+ "cas_reels": [
+  {
+   "cas": "Réservation Airbnb dont la facture, au nom du loueur, imprime la TVA française au taux normal, base + TVA = total, total = frais de l'export",
+   "attendu": "jugée : TVA facturée par la plateforme, aucune écriture ; plusieurs lignes d'une réservation : frais additionnés ; n° de TVA du loueur imprimé : à prouver",
+   "piege": false
+  },
+  {
+   "cas": "Trois présentations de la facture Airbnb : ancienne adresse et n° de TVA sans « IE », adresse actuelle, et présentation neuve (« Numéro de facture », tableau d'une ligne, « Total des frais, TVA incluse »)",
+   "attendu": "les trois sont lues de la même façon",
+   "piege": true
+  },
+  {
+   "cas": "Réservation Airbnb avec des frais et aucune facture rangée (séjour annulé)",
+   "attendu": "dite : facture de frais à fournir, avec la réservation, le bien, la date et le montant",
+   "piege": true
+  },
+  {
+   "cas": "Total de la facture différent des frais de l'export, même d'un centime",
+   "attendu": "à prouver, raison dite ; jamais jugée",
+   "piege": true
+  },
+  {
+   "cas": "Réservation de l'autre profil Airbnb : facture sans TVA, adressée à un autre que le loueur",
+   "attendu": "aucune écriture ; dite : TVA à juger à la main, elle serait due par le destinataire de la facture s'il est assujetti",
+   "piege": true
+  },
+  {
+   "cas": "Même facture, montant suivi de sa valeur en devise étrangère entre parenthèses, et deux centimes d'écart avec l'export",
+   "attendu": "montant en euros lu ; reste à juger à la main, l'écart est dit",
+   "piege": true
+  },
+  {
+   "cas": "Facture sans TVA adressée au loueur, avec ou sans mention d'autoliquidation",
+   "attendu": "aucune écriture ; dite : TVA due par le preneur, pas écrite, à juger à la main",
+   "piege": true
+  },
+  {
+   "cas": "Avoir, total nul ou négatif",
+   "attendu": "à trancher, jamais jugé",
+   "piege": true
+  },
+  {
+   "cas": "Facture au taux imprimé différent du taux normal, ou base + TVA différents du total",
+   "attendu": "à prouver, jamais jugée",
+   "piege": true
+  },
+  {
+   "cas": "Facture avec TVA adressée à un autre que le loueur",
+   "attendu": "à prouver, destinataire dit",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de régularisation de l'export, sans frais imprimés, à côté de la ligne de réservation",
+   "attendu": "ignorée : les frais de la réservation sont comparés à la facture ; frais absents sur une réservation = illisibles, à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Même facture rangée sous deux noms ; deux factures différentes pour une réservation",
+   "attendu": "la première compte une fois ; la seconde est à trancher",
+   "piege": true
+  },
+  {
+   "cas": "Facture rangée dont la réservation n'est pas dans les jeux de l'exercice (payée l'année d'après)",
+   "attendu": "avec TVA facturée : ignorée ; sans TVA et prestation de l'exercice, ou date illisible : dite",
+   "piege": true
+  },
+  {
+   "cas": "Texte tronqué, masqué, lu par reconnaissance d'image, ou présentation inconnue",
+   "attendu": "jamais jugé ; compté et dit ; la réservation reste sans facture",
+   "piege": true
+  },
+  {
+   "cas": "Réservations Abritel avec des frais, aucune facture dans l'appli, OneDrive ni les mails (le rapport annuel n'est pas une facture)",
+   "attendu": "une ligne par réservation : facture de frais à fournir, bien, date et montant",
+   "piege": false
+  },
+  {
+   "cas": "Ligne Abritel sans frais (remboursement)",
+   "attendu": "aucune facture demandée",
+   "piege": true
+  },
+  {
+   "cas": "Une facture Abritel rangée plus tard, de présentation inconnue",
+   "attendu": "dite : facture rangée, présentation pas encore lue ; les réservations restent à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Booking : sept mois facturés, relevé des réservations et récapitulatif des versements donnent les mêmes sept mois",
+   "attendu": "famille complète, écritures inchangées",
+   "piege": false
+  },
+  {
+   "cas": "Booking : un mois avec un séjour ou une commission, sans facture",
+   "attendu": "famille incomplète, le mois est nommé",
+   "piege": true
+  },
+  {
+   "cas": "Booking : facture plus élevée de deux centimes que le récapitulatif du mois ; facture moins élevée",
+   "attendu": "plus élevée de cinq centimes au plus : la facture compte, mois couvert ; au-delà, ou moins élevée : incomplète, dite",
+   "piege": true
+  },
+  {
+   "cas": "Booking : jeu des nuits absent, incomplet, douteux ou à fournir pour un mois ; récapitulatif absent ou illisible",
+   "attendu": "complétude non prouvée, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Booking : séjour de décembre parti en janvier suivant ; mois sans aucun séjour",
+   "attendu": "aucune facture attendue pour l'exercice",
+   "piege": true
+  },
+  {
+   "cas": "Jeu airbnb ou abritel absent, illisible ou avec des lignes à prouver ; export de l'autre profil absent",
+   "attendu": "famille dite absente ou incomplète, jamais complète",
+   "piege": true
+  },
+  {
+   "cas": "Essais d'autres lots qui figent un réglage, une phrase ou une version",
+   "attendu": "mis à jour dans le lot sans être affaiblis ; suite complète à 0 échec avant la relecture",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Texte, date ou montant de forme inattendue : la réservation reste à prouver avec sa raison ; jamais une erreur du journal ni une réservation dite jugée.",
+  "service_sature": "Lecture en base ratée : le passage du journal s'arrête comme aujourd'hui, le journal en place reste.",
+  "donnee_absente": "Aucun texte ou aucun jeu : la famille reste incomplète et nomme ce qui manque ; les écritures Booking restent."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent adb11220f38c4129f (expert-comptable et développeur, pas l'auteur)",
+  "verdict": "pro",
+  "avis": "« Listes suffisantes et résultats justes : aucun doute ne devient « complet », aucune écriture ne change. Précisions pour les essais : 1. Plusieurs lignes de réservation pour un même code (versement en plusieurs fois) : additionner les frais avant de comparer à la facture. 2. TVA facturée par la plateforme (art. 283-3) : dire « facturée par la plateforme, aucune écriture », pas « rien n'est dû » dans l'absolu. Le loueur en franchise (293 B) reste assujetti ; si son numéro de TVA est imprimé sur la facture, à prouver (283-2). 3. Facture sans TVA au nom du loueur, avec mention d'autoliquidation : dite « TVA due par le preneur, pas écrite », famille incomplète. 4. Autre destinataire : TVA due par lui seulement s'il est assujetti ; phrase au conditionnel. 5. Avoir, total nul ou négatif : à trancher, jamais jugé. 6. Booking plus élevée : fixer un écart maximal de quelques centimes et le dire ; au-delà, incomplète. 7. TVA = base × taux, arrondie au centime. » Ces précisions sont reprises dans les cas ci-dessus après l'avis."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots tva-commissions-1 et tva-factures-texte-2 dans main ou en recette ; familles relues sur les vraies données le 24/12."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "journal-tva-commissions.js et config/taxe-tva.json ne sont touchés que par ce fil ; journal-lmnp.js n'est pas touché ; dans api/_compta_journal_lmnp.js, seul l'appel TVA change."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Quatre-vingt-deux textes de factures Airbnb vus en base, complets et non tronqués ; soixante-dix-sept réservations sur soixante-dix-huit ont une facture du même total ; aucune facture Abritel trouvée dans la base, OneDrive ni Outlook."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Aucune écriture ajoutée ni changée : le lot juge et dit. Le risque est de dire « complet » à tort : chaque doute laisse la famille incomplète."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : Airbnb et Abritel redeviennent « non jugés » ; rien d'effacé en base."
+  }
+ }
+}

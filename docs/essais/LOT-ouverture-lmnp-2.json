@@ -1,0 +1,47 @@
+{
+  "lot": "ouverture-lmnp-2",
+  "code": "9ff312061e8337853759ecf58500d06a0bac8692",
+  "cas": [
+    {
+      "cas": "LMNP 2025 : perte, 129000 au débit dans la clé, case 136 du bilan déposé égale à l'euro, 108000 non viré, aucun 12 ancien (dits vide)",
+      "conforme": true,
+      "resultat": "Vraie clé base-ouverture:2026 recopiée hors dépôt : dits vide, une seule ligne 12 (129000 au débit), case 136 égale à l'euro, donc la ligne de résultat que le nouveau programme marque. Avec la marque posée sur ce 129000 et l'empreinte refaite comme le robot : lireOuverture la recopie, le journal la traduit, odAffectation écrit une OD du 01/01/2026 débit 108000 / crédit 129000 du montant du 129, « a-prouver », aucun code. Test A77d « ouverture-lmnp-2 » : même écriture sur données inventées. Clé en base pas encore récrite (robot Classement LMNP 2025)."
+    },
+    {
+      "cas": "Bénéfice de N (essai inventé)",
+      "conforme": true,
+      "resultat": "Test ouverture-suivante « ouverture-lmnp-2 » : bénéfice = seule ligne marquée 120000 au crédit ; affectation débit 120 / crédit 108 : règle A77t existante (tests A77t verts)."
+    },
+    {
+      "cas": "FEC de N avec un 129 ancien non affecté ET le résultat de N (dit resultat-anterieur-non-affecte ; essai inventé)",
+      "conforme": true,
+      "resultat": "Test ouverture-suivante : 12 ancien + résultat = deux 129000, un seul marqué ; test A77d « deux 12 » : aucune affectation, affectation-a-prouver."
+    },
+    {
+      "cas": "Résultat de N nul (essai inventé)",
+      "conforme": true,
+      "resultat": "Test ouverture-suivante : résultat nul = aucune marque ; affectation : odAffectation sans marque ni 12 = aucun code (règle A77t existante)."
+    },
+    {
+      "cas": "Clé ancienne déjà en base, sans marque (cas actuel tant que le robot n'est pas repassé)",
+      "conforme": true,
+      "resultat": "Test ouverture-lmnp-1 cas 8 (clé sans marque, toujours vert) : aucune affectation, affectation-a-prouver."
+    },
+    {
+      "cas": "Clé retouchée à la main : marque posée sur un 164, sur une ligne avec tiers, ou sur deux lignes (essais inventés)",
+      "conforme": true,
+      "resultat": "Test A77d « marque sur un 213 » : affectation-a-prouver, rien d'écrit ; test ouverture-suivante : marque perdue, en plus ou déplacée = controlerOuverture refuse ; empreinte fausse = ouverture-retouchee (test ouverture-lmnp-1). Limite dite non testée : marque à la main sur un ancien 129 avec empreinte refaite."
+    },
+    {
+      "cas": "Exercice 2025 (avant la première année réglée)",
+      "conforme": true,
+      "resultat": "Chemin FEC 2025 non touché : test ouverture-lmnp-1 « avant la première année réglée » toujours vert ; aNouveauxDuFec inchangé."
+    },
+    {
+      "cas": "FEC de N déjà soldé (classes 6 et 7 virées au 120 ou au 129 dans le FEC ; essai inventé)",
+      "conforme": true,
+      "resultat": "Test ouverture-suivante : FEC déjà soldé (classes 6 et 7 virées au 129) = aucune ligne marquée ; journal : 12 sans marque = affectation-a-prouver (cas 8 du lot ouverture-lmnp-1)."
+    }
+  ],
+  "fusion": "Essais refaits après la fusion de la recette c9ea2da4 (A77n3 et A26j-10) : conflit sur VERSION_BRANCHEMENT réglé à la main en base-31 (A77n3 avait pris base-30) ; tests A77g1, A77n, A77d, ouverture-suivante, ouverture-lue, A77t, A26j10, forme-journaux, journal-validable : 140 réussis, 0 échec ; tsc sans erreur. Résultat des 8 cas inchangé."
+}

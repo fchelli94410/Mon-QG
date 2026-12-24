@@ -64,7 +64,7 @@ function controler(v, an, entite, reprise) {
   const total = (/** @type {'debit' | 'credit'} */ k) => ls.reduce((/** @type {number} */ s, /** @type {any} */ l) => s + l[k], 0), debit = total('debit');
   if (debit !== total('credit') || o.total_debit !== debit || o.total_credit !== debit) return { erreur: 'ouverture-desequilibree' };
   const raison = raisons[o.statut](clos, o.raisons.join(', ') || 'sans précision');
-  return { source: 'cle', cle: cleOuverture(entite, an), calcul: v.calcul, statut: o.statut, raisons: [...o.raisons], dits: [...o.dits],
+  return { source: 'cle', cle: cleOuverture(entite, an), calcul: v.calcul, ...(programme === 'entite' ? { gl: v.sources && typeof v.sources.gl === 'string' ? v.sources.gl : null } : {}), statut: o.statut, raisons: [...o.raisons], dits: [...o.dits],
     lignes: ls.map((/** @type {any} */ l) => ({ compte: Object.hasOwn(reprise, l.compte) ? reprise[l.compte] : l.compte, aux: l.tiers, auxLib: null, debit: l.debit, credit: l.credit, statut: 'a-prouver', raison,
       ...(l.resultat_exercice === true ? { resultat_exercice: true } : {}) })) };
 }

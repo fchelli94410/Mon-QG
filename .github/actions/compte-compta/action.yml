@@ -1,0 +1,26 @@
+# Lot arret-compta-2 (24/12/2026) : ce qu'un passage des robots compta a pris (scripts/garde-fou.mjs, fin-compta), dans le NOM d'une pièce
+# jointe gardée 35 jours, lu au départ des passages suivants. Le contenu (les mêmes nombres) part chiffré, comme toute pièce jointe (C115).
+name: Compter ce passage
+description: Compte les octets pris par ce passage dans le nom d'une petite pièce jointe chiffrée ; rouge si le passage a pris plus que sa place
+runs:
+  using: composite
+  steps:
+    - name: Compter et chiffrer
+      id: compte
+      if: always()
+      shell: bash
+      run: |
+        S=0; node scripts/garde-fou.mjs fin-compta || S=$?
+        if [ -f "$GARDE_COMPTA" ]; then mkdir -p "$RUNNER_TEMP/compte"; cp "$GARDE_COMPTA" "$RUNNER_TEMP/compte/"
+        bash scripts/verrouiller.sh "$RUNNER_TEMP/compte" config/sauvegarde-cle-publique.pem; fi
+        exit $S
+    - name: Envoyer
+      if: always() && steps.compte.outputs.nom != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ steps.compte.outputs.nom }}
+        path: |
+          ${{ runner.temp }}/compte/*.tgz.enc
+          ${{ runner.temp }}/compte/*.cle.enc
+        if-no-files-found: error
+        retention-days: 35

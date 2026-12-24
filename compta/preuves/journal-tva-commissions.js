@@ -6,6 +6,8 @@
 //  - écrite seulement si la facture imprime la mention d'autoliquidation, un émetteur hors de France, et des lignes qui font le total dû ;
 //  - bien sans jeu de factures (lot tva-factures-texte-2) : facture lue dans son texte gardé en base, écrite seulement si le récapitulatif des
 //    versements porte la même commission, au centime, pour ce bien et ce mois ; aucun loyer n'en vient ;
+//  - lot tva-plateformes-1 : complétude d'un jeu de factures = chaque mois de séjour ou de commission a la sienne ; frais d'Airbnb et d'Abritel jugés par
+//    tva-frais-plateformes.js, réservation par réservation, sans écriture ;
 //  - ce qui n'est pas écrit est dans « ecartees » ou dans les raisons de sa famille. Fonctions pures, montants en centimes.
 import { createRequire } from 'node:module';
 import { memeBien } from '../../api/_meme_bien.js';
@@ -14,11 +16,12 @@ import { faitsFacture, jeuFacture, lecteurFacture, versionsMemesMontants } from 
 import { statutTva } from '../faits/taxe-tva.js';
 import { lignesVersements, versementsDe } from '../faits/taxe-releves.js';
 import { finDeMois } from './journal-plateformes.js';
+import { fraisPlateforme } from './tva-frais-plateformes.js';
 
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources, REG = req('../../config/fin-lmnp.json').regularisation;
 const COMMISSION = req('../../config/plan-comptable-lmnp.json').charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions');
-export const VERSION_TVA_COMMISSIONS = 'journal-tva-commissions-3';
+export const VERSION_TVA_COMMISSIONS = 'journal-tva-commissions-4';
 /** part de la configuration qui décide de ces écritures (son empreinte va dans les sources du journal) */
 export const CONFIG_TVA_COMMISSIONS = [req('../../config/taxe-tva.json').tva];
 /** jeux de factures lus @param {any} tva config taxe-tva.json › tva @returns {string[]} */
@@ -81,8 +84,48 @@ function famille(g, a, e) {
     od.push(o);
     f.ecrites += 1; f.base += base; f.tva += m;
   }
-  if (v.a_prouver.length) incomplet(`factures ou complétude à prouver dans le jeu : ${v.a_prouver.length}`);
+  // liste des mois attendus absente du jeu : cherchée dans les séjours et les commissions du bien
+  const sansListe = (/** @type {any} */ x) => x && !x.doc && !x.periode && /^complétude/.test(String(x.raison)), autres = v.a_prouver.filter((/** @type {any} */ x) => !sansListe(x)).length;
+  if (autres) incomplet(`factures à prouver dans le jeu : ${autres}`);
+  if (autres < v.a_prouver.length) { const doute = douteSur(e, SOURCES.find((/** @type {any} */ s) => s.id === id), lecteur, v.lignes, g.etiquette); if (doute) incomplet(`complétude des factures non prouvée : ${doute}`); }
   return { f, od, ecartees };
+}
+
+/** pièces du récapitulatif des versements d'un bien @param {any} e @param {string} bien */
+const recapDe = (e, bien) => (e.versements || []).filter((/** @type {any} */ p) => p.sorte === 'versements-booking' && memeBien(p.bien, bien));
+const pieceVide = (/** @type {any} */ p) => p.illisible || !Array.isArray(p.faits) || !p.faits.length;
+/** commission et frais du récapitulatif par mois de départ de l'exercice ; null = montant illisible, « ? » = date illisible @param {any} e @param {string} bien @returns {Map<string, number | null>} */
+function moisRecap(e, bien) {
+  /** @type {Map<string, number | null>} */ const mois = new Map();
+  for (const l of lignesVersements(versementsDe({ pieces: e.versements || [] }, bien))) {
+    const m = /^\d{4}-\d\d-\d\d$/.test(String(l.depart)) ? String(l.depart).slice(0, 7) : '?', avant = mois.has(m) ? mois.get(m) : 0;
+    if (m !== '?' && !m.startsWith(`${e.an}-`)) continue;
+    mois.set(m, avant === null || avant === undefined || !entier(l.commission) || !entier(l.frais) ? null : avant - l.commission - l.frais);
+  }
+  return mois;
+}
+
+/** écart admis, en centimes, quand la facture d'un mois dépasse le récapitulatif (arrondi par séjour) : la facture compte */
+const ARRONDI = 5;
+/** une donnée abîmée laisse la complétude à prouver, jamais les écritures perdues @type {typeof douteComplet} */
+const douteSur = (...x) => { try { return douteComplet(...x); } catch { return 'séjours ou récapitulatif de forme inattendue'; } };
+/** pourquoi la liste des factures d'un bien n'est pas prouvée complète, ou null : chaque mois où un séjour finit (jeu « nuits ») ou une commission est
+ * versée (récapitulatif) doit avoir sa facture, d'un total égal à la commission du mois @param {any} e @param {any} source @param {string} plateforme @param {any[]} lignes factures @param {string} etiquette */
+function douteComplet(e, source, plateforme, lignes, etiquette) {
+  const { an } = e, b = ((e.nuits && e.nuits.valeur && e.nuits.valeur.biens) || []).find((/** @type {any} */ x) => memeBien(x.bien, source.bien)), pieces = recapDe(e, source.bien);
+  if (!b || !Array.isArray(b.mois) || b.mois.length !== 12) return 'aucune liste des mois attendus (séjours du bien absents du jeu des nuits)';
+  if (b.mois.some((/** @type {any} */ m) => m.etat !== 'ok' || m.incomplet || m.trop || m.aVerifier || (m.aFournir || []).length || !Array.isArray(m.reservations) || m.reservations.some((/** @type {any} */ r) => r.douteux))) return 'séjours du bien incomplets ou douteux dans le jeu des nuits';
+  if (!pieces.length || pieces.some(pieceVide)) return 'récapitulatif des versements absent ou illisible';
+  const recap = moisRecap(e, source.bien), siennes = lignes.filter((l) => memeBien(l.bien, source.bien));
+  const sejours = b.mois.flatMap((/** @type {any} */ m) => m.reservations).filter((/** @type {any} */ r) => r.plateforme === plateforme).map((/** @type {any} */ r) => String(r.depart).slice(0, 7)).filter((/** @type {string} */ m) => m.startsWith(`${an}-`));
+  for (const m of [...new Set([...sejours, ...recap.keys(), ...siennes.map((l) => String(l.periode))])].sort()) {
+    const f = siennes.filter((l) => l.periode === m), du = recap.get(m) ?? (recap.has(m) ? null : 0), total = f.length === 1 ? f[0].montants[etiquette] : null;
+    if (!f.length && du === 0 && !sejours.includes(m)) continue; // versement sans commission
+    if (m === '?' || du === null) return 'date ou commission illisible au récapitulatif des versements';
+    if (!f.length) return `aucune facture pour ${m}`;
+    if (!entier(total) || total < du || total > du + ARRONDI) return `total de la facture de ${m} différent de la commission du récapitulatif, ou plusieurs factures`;
+  }
+  return null;
 }
 
 /** écriture de TVA due, à prouver @param {any} e @param {any} a réglages @param {string} date @param {string} piece @param {string} lib @param {number} base */
@@ -91,8 +134,10 @@ function ecriture(e, a, date, piece, lib, base) {
   return { m, o: { journal: REG.journal_od, date, piece, source: `${SOURCE}|${e.an}|${piece}`, lib, statut: 'a-prouver', lignes: [{ compte: String(COMMISSION.compte), debit: m, credit: 0, ...x }, { compte: String(a.compte), debit: 0, credit: m, ...x }] } };
 }
 
+/** plateformes sans jeu de factures : leurs frais sont jugés réservation par réservation @param {any} tva @returns {string[]} */
+const nonJuges = (tva) => ((tva && tva.autoliquidation && tva.autoliquidation.non_juges) || []).map(String);
 /** mots du nom de fichier des factures à chercher parmi les textes gardés @param {any} tva @returns {string[]} */
-export const nomsFactures = (tva) => { const l = tva && tva.autoliquidation && tva.autoliquidation.factures; return [...new Set((Array.isArray(l) ? l : []).map((/** @type {any} */ x) => x && x.nom).filter((/** @type {any} */ x) => typeof x === 'string' && x.trim()))].sort(); };
+export const nomsFactures = (tva) => { const l = tva && tva.autoliquidation && tva.autoliquidation.factures; return [...new Set([...(Array.isArray(l) ? l : []).map((/** @type {any} */ x) => x && x.nom), ...nonJuges(tva)].filter((/** @type {any} */ x) => typeof x === 'string' && x.trim()))].sort(); };
 /** le fichier est-il une facture de cette plateforme, d'après son nom @param {any} nom @param {string} mot */
 export const nomDeFacture = (nom, mot) => { const n = String(nom ?? '').toLowerCase(); return n.includes(mot.toLowerCase()) && n.includes('facture'); };
 
@@ -145,7 +190,7 @@ function refusTexte(e, f, montant) {
 
 /** commissions lues au récapitulatif des versements, sans facture dans un jeu pour ce bien et ce mois : facture cherchée dans les textes gardés, sinon TVA non écrite, dite par bien et par mois @param {any} e @param {any[]} lignes factures des jeux @param {any} a réglages */
 function sansFacture(e, lignes, a) {
-  const { an } = e, pieces = e.versements || [], ecartees = /** @type {any[]} */ ([]), od = /** @type {any[]} */ ([]), f = { base: 0, tva: 0 };
+  const pieces = e.versements || [], ecartees = /** @type {any[]} */ ([]), od = /** @type {any[]} */ ([]), f = { base: 0, tva: 0 };
   const { lues, illisibles } = facturesEnTexte(e, a), non = (/** @type {string} */ source, /** @type {number | null} */ montant, /** @type {string} */ raison) => ecartees.push({ famille: 'sans-facture', source, montant, raison });
   // un bien qui a son jeu de factures n'est jamais repris ici : ses factures écartées par le jeu le restent
   const aSonJeu = (/** @type {string} */ bien) => lignes.some((l) => memeBien(l.bien, bien)) || a.factures.some((/** @type {any} */ g) => { const s = SOURCES.find((/** @type {any} */ x) => x.id === String(g.jeu)); return s && s.bien && memeBien(s.bien, bien); });
@@ -153,18 +198,12 @@ function sansFacture(e, lignes, a) {
   if (!biens.length && e.attendus) non('?', null, 'aucun récapitulatif des versements lu : commissions sans facture non cherchées');
   for (const bien of biens) {
     const jeu = aSonJeu(bien);
-    if (pieces.some((/** @type {any} */ p) => p.sorte === 'versements-booking' && String(p.bien) === bien && (p.illisible || !Array.isArray(p.faits) || !p.faits.length))) {
+    if (pieces.some((/** @type {any} */ p) => p.sorte === 'versements-booking' && String(p.bien) === bien && pieceVide(p))) {
       non(bien, null, 'récapitulatif des versements illisible ou sans ligne : TVA du bien non jugée');
       for (const x of lues) if (memeBien(x.bien, bien)) vues.add(x); // déjà dit pour le bien
       if (!jeu) continue;
     }
-    /** @type {Map<string, number | null>} */ const mois = new Map();
-    for (const l of lignesVersements(versementsDe({ pieces }, bien))) {
-      const m = /^\d{4}-\d\d-\d\d$/.test(String(l.depart)) ? String(l.depart).slice(0, 7) : '?', avant = mois.has(m) ? mois.get(m) : 0;
-      if (m !== '?' && !m.startsWith(`${an}-`)) continue;
-      mois.set(m, avant === null || avant === undefined || !entier(l.commission) || !entier(l.frais) ? null : avant - l.commission - l.frais);
-    }
-    for (const [m, montant] of [...mois].sort((x, y) => parTexte(x[0], y[0]))) if (montant !== 0 && !lignes.some((l) => memeBien(l.bien, bien) && l.periode === m)) {
+    for (const [m, montant] of [...moisRecap(e, bien)].sort((x, y) => parTexte(x[0], y[0]))) if (montant !== 0 && !lignes.some((l) => memeBien(l.bien, bien) && l.periode === m)) {
       const fs = jeu ? [] : lues.filter((x) => x.mois === m && memeBien(x.bien, bien)).sort((x, y) => parTexte(x.sha, y.sha));
       for (const x of fs) vues.add(x);
       const raison = fs.length ? refusTexte(e, fs, montant ?? null) : `commission lue au récapitulatif des versements, aucune facture rangée pour ce mois : TVA non écrite`;
@@ -180,7 +219,7 @@ function sansFacture(e, lignes, a) {
 
 /**
  * Écritures de TVA due sur les commissions ; jamais une exception ({ od: [], erreur }).
- * @param {{ an: number, tva: any, jeux: Record<string, { cle: string, valeur: any } | null>, versements: any[], attendus?: boolean, textes?: { sha: string, texte: any }[], sources?: any }} e textes : textes gardés au nom de la plateforme ; sources : hébergements par jeu (essais) ; attendus : un bien a ses commissions au récapitulatif des versements ; tva : config taxe-tva.json › tva ; jeux : jeux de factures ; versements : pièces du
+ * @param {{ an: number, tva: any, jeux: Record<string, { cle: string, valeur: any } | null>, versements: any[], attendus?: boolean, textes?: { sha: string, texte: any }[], sources?: any, loueur?: any, nuits?: any, reservations?: Record<string, any>, autresProfils?: any }} e nuits : jeu « nuits » ; reservations : jeux des réservations des plateformes sans jeu de factures ; autresProfils : exports des autres profils Airbnb, null = l'un manque ; textes : textes gardés au nom de la plateforme ; sources : hébergements par jeu (essais) ; attendus : un bien a ses commissions au récapitulatif des versements ; tva : config taxe-tva.json › tva ; jeux : jeux de factures ; versements : pièces du
  *   jeu « taxe-tva » avec leurs faits (récapitulatifs des versements)
  * @returns {{ version: string, od: any[], familles: any[], ecartees: any[], erreur?: string }}
  */
@@ -188,9 +227,11 @@ export function ecrituresTvaCommissions(e) {
   try {
     const a = reglages(e.tva), r = a.factures.map((/** @type {any} */ g) => famille(g, a, e));
     const lignes = jeuxTvaCommissions(e.tva).flatMap((id) => { const v = e.jeux && e.jeux[id] && e.jeux[id].valeur; return v && Array.isArray(v.lignes) ? v.lignes : []; }), s = sansFacture(e, lignes, a), sans = s.ecartees;
-    const familles = [...r.map((/** @type {any} */ x) => x.f), ...s.famille, ...(sans.length ? [{ famille: 'sans-facture', etat: 'incomplete', raisons: ['commissions sans facture rangée : TVA non écrite'], lignes: sans.length, ecrites: 0, base: 0, tva: 0, ecartees: sans.length }] : []),
-      ...(a.non_juges || []).map((/** @type {any} */ pf) => ({ famille: String(pf), etat: 'incomplete', raisons: ['TVA des frais de cette plateforme non jugée : facture à lire'], lignes: 0, ecrites: 0, base: 0, tva: 0, ecartees: 0 }))];
-    return { version: VERSION_TVA_COMMISSIONS, od: [...r.flatMap((/** @type {any} */ x) => x.od), ...s.od].sort((/** @type {any} */ x, /** @type {any} */ y) => parTexte(x.source, y.source)), familles, ecartees: [...r.flatMap((/** @type {any} */ x) => x.ecartees), ...sans] };
+    const frais = nonJuges(e.tva).map((pf) => {
+      try { return fraisPlateforme(pf, { an: e.an, taux: a.taux, jeu: e.reservations && e.reservations[pf], textes: e.textes || [], loueur: e.loueur, autres: pf === 'airbnb' ? e.autresProfils : undefined }, { nomDeFacture, adresseeAu }); } catch { return { f: { famille: pf, etat: 'refusee', raisons: ['données de la plateforme de forme inattendue : TVA des frais non jugée'], lignes: 0, ecrites: 0, base: 0, tva: 0, ecartees: 0 }, ecartees: [] }; } // les écritures des autres familles restent
+    });
+    const familles = [...r.map((/** @type {any} */ x) => x.f), ...s.famille, ...(sans.length ? [{ famille: 'sans-facture', etat: 'incomplete', raisons: ['commissions sans facture rangée : TVA non écrite'], lignes: sans.length, ecrites: 0, base: 0, tva: 0, ecartees: sans.length }] : []), ...frais.map((x) => x.f)];
+    return { version: VERSION_TVA_COMMISSIONS, od: [...r.flatMap((/** @type {any} */ x) => x.od), ...s.od].sort((/** @type {any} */ x, /** @type {any} */ y) => parTexte(x.source, y.source)), familles, ecartees: [...r.flatMap((/** @type {any} */ x) => x.ecartees), ...sans, ...frais.flatMap((x) => x.ecartees)] };
   } catch (x) { return { version: VERSION_TVA_COMMISSIONS, od: [], familles: [], ecartees: [], erreur: String((x && /** @type {any} */ (x).message) || x) }; }
 }
 
