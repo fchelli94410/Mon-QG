@@ -132,6 +132,9 @@ export function garderEcritureEtat(chemin, methode, corps) {
   } else verifier(meth === 'POST' && cles.length > 0 && cles.every((x) => typeof x === 'string'), 'qg_etat : écriture sans clé nommée refusée (PATCH et DELETE filtrés par « cle »)');
   refuserClesFaits(cles);
 }
+// début de toutes les clés de jeu d'un robot pour un exercice (lecture)
+/** @param {string} robot @param {number} exercice @returns {string} */
+export const prefixeJeu = (robot, exercice) => `jeu:${robot}:${exercice}:`;
 export const cleJeu = (robot, exercice, contenu) => {
   verifier(MOT.test(String(robot)), 'jeu : robot invalide'); verifier(Number.isInteger(exercice), 'jeu : exercice invalide');
   return `jeu:${robot}:${exercice}:${empreinte(contenu)}`;
@@ -202,6 +205,14 @@ export function creerFaits(stockage) {
       return x && { cle: x.cle, valeur: x.valeur };
     },
     jeuActifDate,
+    // lot jeu-neuf-societes-1 : un jeu de ce robot et de cet exercice est encore en base, même sans sa marque de fin (lu seulement quand la marque manque)
+    /** @param {string} robot @param {number} exercice @returns {Promise<boolean>} */
+    async jeuEnBase(robot, exercice) {
+      verifier(MOT.test(String(robot)) && Number.isInteger(exercice), 'jeuEnBase : robot et exercice invalides');
+      const prefixe = prefixeJeu(robot, exercice), l = await stockage.tranche(prefixe, 1);
+      verifier(l.every((x) => String(x.cle).startsWith(prefixe)), 'jeuEnBase : lecture hors du préfixe');
+      return l.length > 0;
+    },
     // lot 74b : jeu désigné par la dernière fin de CHAQUE robot de l'exercice, et toutes les fiches de documents (lecture seule)
     /** @param {number} exercice @returns {Promise<Map<string, string>>} robot → clé du jeu */
     async derniersJeux(exercice) {

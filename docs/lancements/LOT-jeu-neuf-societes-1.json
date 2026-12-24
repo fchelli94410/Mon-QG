@@ -1,0 +1,200 @@
+{
+ "lot": "jeu-neuf-societes-1",
+ "demande": [
+  "Un jeu neuf, jamais rangé en base, ne bloque plus un passage « depuis la base » : réserve visible « pas encore lu, à prouver », et le résultat reste celui d'avant",
+  "Un jeu qui existait et qui disparaît, ou qui est illisible, refuse toujours",
+  "Test bloquant sur les deux cas, pour FCI et Chelsy ; pour la LMNP, rien ne change dans ce lot et un test fixe ce qu'elle fait déjà",
+  "Mécanisme écrit une seule fois"
+ ],
+ "existant": "Sociétés : api/_compta_societe_base.js › preparerSociete refuse tout jeu attendu absent (jeu-absent), sans distinguer neuf et disparu ; compta/preuves/societe-base.mjs écrit la réponse. Les calculs suivants acceptent déjà un jeu absent (documents[id] = null au classement, sources = null au journal). Traces par sorte : documents au classement ; dat, fac, not, sci, jur au journal ; sci et jur aussi à la liasse ; plaquette N à la liasse calculée et à l'ouverture N+1 ; plaquette N-1 à l'inventaire (FCI), au contrôle des à-nouveaux du journal (Chelsy), à la liasse calculée N-1 et à l'ouverture N. LMNP (classement-base.mjs) : jeux absents déjà acceptés, marque sans jeu déjà en erreur",
+ "preuve_de_fin": "Tests sur données inventées : la vraie entrée des achats et la vraie plaquette N-1, neuves : classement, TVA, inventaire, ouverture, journal et liasse comparés à ceux des réglages SANS elles, rien ne change que la réserve ; puis chaque pièce réglée de chaque société, disparue de chaque façon : refus sans écriture. LMNP : comportement actuel fixé par un test. Le test actuel « chaque jeu absent refuse » garde sa liste, il part d'une base sans calcul d'avant. Suite complète à 0 échec. En ligne : un passage FCI 2025 et un Chelsy 2025 depuis la base sur le secours mis à jour, avec leurs réserves et les mêmes nombres qu'au passage précédent ; un passage LMNP 2025 inchangé",
+ "cas_reels": [
+  {
+   "cas": "FCI ou Chelsy : une entrée de documents ou une plaquette N-1 vient d'être ajoutée aux réglages, aucun passage complet depuis (achats de FCI ; plaquette 2024 de Chelsy)",
+   "attendu": "Le passage depuis la base se fait ; la pièce jamais rangée sort en réserve « pas encore lu, à prouver » ; mêmes lignes de classement (statut, règle, montant) et mêmes écritures qu'avec les réglages sans cette entrée",
+   "piege": false
+  },
+  {
+   "cas": "Même cas, passage relancé une 2e puis une 3e fois",
+   "attendu": "Réserve redite à chaque fois, rien de nouveau en base",
+   "piege": true
+  },
+  {
+   "cas": "Le passage complet arrive ensuite et range la pièce",
+   "attendu": "Plus de réserve ; la pièce est contrôlée comme les autres",
+   "piege": false
+  },
+  {
+   "cas": "La marque de fin existe mais son jeu a disparu de la base",
+   "attendu": "Refus avant toute écriture, le jeu est nommé",
+   "piege": true
+  },
+  {
+   "cas": "Marque de fin et jeu disparus tous les deux, alors que le dernier classement, inventaire, journal ou liasse de la société cite ce jeu",
+   "attendu": "Refus : il a existé, ce n'est pas un jeu neuf",
+   "piege": true
+  },
+  {
+   "cas": "Jeu absent et dernier classement ou dernier journal lui-même absent ou perdu",
+   "attendu": "Refus : rien ne prouve que le jeu est neuf, et il n'y a aucun résultat d'avant à garder",
+   "piege": true
+  },
+  {
+   "cas": "Panne de la base pendant une de ces lectures",
+   "attendu": "Erreur, robot rouge, rien d'écrit ; jamais prise pour un jeu neuf",
+   "piege": true
+  },
+  {
+   "cas": "Relevés, FEC de N-1 ou grand livre jamais rangés",
+   "attendu": "Refus comme avant : aucun calcul n'est possible sans eux",
+   "piege": true
+  },
+  {
+   "cas": "Jeu présent, d'une autre version de lecteur ou d'un autre motif",
+   "attendu": "Refus comme avant (jeu périmé), même si un autre jeu est neuf",
+   "piege": true
+  },
+  {
+   "cas": "Deux pièces neuves à la fois",
+   "attendu": "Deux réserves, un seul passage",
+   "piege": false
+  },
+  {
+   "cas": "Une pièce neuve et une pièce disparue ensemble",
+   "attendu": "Refus, seule la disparue est nommée",
+   "piege": true
+  },
+  {
+   "cas": "Le même jeu existe pour une autre année seulement",
+   "attendu": "Neuf pour cette année : réserve ; l'autre année ne compte pas",
+   "piege": true
+  },
+  {
+   "cas": "Nom d'un jeu qui commence comme un autre (documents-x et documents-x-achats ; ventes et ventes-bis)",
+   "attendu": "Jamais confondus : le nom entier et l'année sont comparés",
+   "piege": true
+  },
+  {
+   "cas": "Passage complet, avec OneDrive",
+   "attendu": "Aucun changement : mêmes messages, mêmes jeux, même code de sortie",
+   "piege": true
+  },
+  {
+   "cas": "Journal provisoire 2026",
+   "attendu": "Aucun changement : il ne contrôle pas ces jeux",
+   "piege": false
+  },
+  {
+   "cas": "Appli de secours plus ancienne que le robot",
+   "attendu": "Refus comme avant (code différent)",
+   "piege": true
+  },
+  {
+   "cas": "Journal public du robot",
+   "attendu": "Noms de jeux et de sources déjà publics dans les réglages, nombres ; aucun montant ni nom",
+   "piege": true
+  },
+  {
+   "cas": "Entrée de documents renommée ou remplacée dans les réglages : l'ancien nom est cité par le dernier classement, le nouveau n'a jamais été rangé",
+   "attendu": "Refus : ce n'est pas une pièce neuve, l'ancienne preuve sortirait du calcul",
+   "piege": true
+  },
+  {
+   "cas": "Entrée neuve qui peut retirer un résultat existant : même lecteur qu'une autre entrée de la société, même compte et même famille de lignes, ou entrée citée par une preuve d'inventaire ou d'intérêts des réglages",
+   "attendu": "Refus « passage complet nécessaire », comme aujourd'hui : le résultat d'avant ne serait pas gardé",
+   "piege": true
+  },
+  {
+   "cas": "Entrée neuve, seule de son lecteur, dont la famille de lignes n'avait aucune entrée sur ce compte",
+   "attendu": "Réserve ; les lignes restent à prouver, seule leur raison écrite peut changer ; aucun statut ni montant ne change",
+   "piege": true
+  },
+  {
+   "cas": "Marque de fin perdue, jeu encore en base",
+   "attendu": "Refus : le jeu est cherché par son nom et son année avant d'être dit neuf",
+   "piege": true
+  },
+  {
+   "cas": "Plaquette de l'année ou de l'année d'avant citée seulement par la liasse calculée (année ou année d'avant) ou par l'ouverture rangée",
+   "attendu": "Refus si elle a disparu : ces clés sont lues aussi",
+   "piege": true
+  },
+  {
+   "cas": "Marque et jeu effacés tous les deux, et dernier calcul refait depuis sans ce jeu (ou jeu jamais lu par un calcul)",
+   "attendu": "Limite écrite dans le code : il faudrait relire tous les anciens calculs, trop lourd pour le transfert permis ; la base est en ajout seul, la réserve reste visible et le passage n'est jamais dit complet ; un journal validé garde ses anciennes sources, un jeu rangé après n'y est pas cité",
+   "piege": true
+  },
+  {
+   "cas": "Entrée neuve lue par une option du journal : factures émises (ventes) ou contrats d'assurance (nature lue sur le document)",
+   "attendu": "Refus « passage complet nécessaire » : le journal changerait sans la pièce",
+   "piege": true
+  },
+  {
+   "cas": "LMNP depuis la base : jeu jamais rangé (gérant, conciergerie, factures), déjà absent au dernier calcul",
+   "attendu": "Inchangé : pas de refus, famille dite absente ou incomplète",
+   "piege": true
+  },
+  {
+   "cas": "LMNP depuis la base : marque de fin sans son jeu",
+   "attendu": "Inchangé : erreur, rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "LMNP depuis la base : liste des relevés des plateformes changée",
+   "attendu": "Inchangé : refus, passage complet nécessaire ; l'ouvrir demande de comparer aussi les règles de la taxe, donc un lot à part",
+   "piege": true
+  },
+  {
+   "cas": "Autre pièce neuve de la société : dépôt à terme, factures d'honoraires, notes, SCI, pièces juridiques, plaquette de l'année ; ou plaquette N-1 d'une société à inventaire réglé",
+   "attendu": "Refus « passage complet nécessaire », comme aujourd'hui : leur règle arrive avec elles et changerait le journal, l'inventaire ou la liasse",
+   "piege": true
+  },
+  {
+   "cas": "Liasse calculée ou ouverture rangée jamais calculées",
+   "attendu": "Sans effet : traces facultatives ; marquées mais perdues ou illisibles, refus",
+   "piege": true
+  },
+  {
+   "cas": "Marque présente, jeu vide ; ou classement d'une ancienne forme, sans la liste des entrées",
+   "attendu": "Refus : on ne peut pas dire que le jeu est neuf",
+   "piege": true
+  },
+  {
+   "cas": "Code de sortie d'un passage avec réserve, tout le reste juste",
+   "attendu": "Vert (0), avertissement visible dans le journal du robot et rappel dans la phrase de fin",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Réponse perdue ou illisible du serveur : redemandée deux fois, puis rouge, comme avant ; un jeu illisible en base refuse",
+  "service_sature": "Base saturée : la lecture lève, rien n'est écrit, robot rouge ; jamais une réserve",
+  "donnee_absente": "Jeu jamais rangé et cité nulle part : réserve ; cité ou marqué : refus ; classement ou journal de l'exercice absent (traces obligatoires) : refus ; liasse calculée ou ouverture absente (facultatives) : sans effet"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots achats-fci-lecture-1 et chelsy-an-controle-1 relus « pro », dans recette ; la publication de c00b0a18 a été annulée à cause de ce défaut"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Le fil Chelsy ne code pas ce point ; le fil de la sécurité est prévenu des fichiers touchés ; journal-lmnp.js, journal-fin-annee.js et journal-gerants.js pas touchés"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée réelle nécessaire au code ; formes des jeux lues dans le code qui les écrit"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Risque principal : prendre un jeu disparu pour un jeu neuf ; barrières : marque de fin, jeu cherché par son nom, citation par les derniers calculs, refus sans trace. Réserve permise à une liste étroite de pièces sans effet sur les calculs. Le classement change de clé car il cite une entrée de plus, celui de Chelsy et son journal aussi (contrôle des à-nouveaux non fait), pas leurs lignes"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le refus d'avant revient, aucun chiffre à refaire"
+  }
+ },
+ "avis_avant_code": {
+  "relecteur": "agent neuf aeb385901a57e9c23 (3e avis, lot réduit) après aa7a0d0d96cc99e9c et a978ea9d93db4a86c (deux non, sur le lot plus large)",
+  "verdict": "pro",
+  "avis": "Les deux premiers avis, sur un lot qui touchait aussi la LMNP, ont demandé : entrée renommée, entrée neuve qui retire un résultat, marque perdue, traces des plaquettes ; tout est dans la fiche, la LMNP est sortie du lot. Troisième avis : pro, 0 grave ; cinq moyens portés ensuite dans la fiche (traces obligatoires et facultatives, autres pièces neuves refusées, ancienne forme, comparaison de tous les calculs). Cas et pannes jugés suffisants."
+ }
+}

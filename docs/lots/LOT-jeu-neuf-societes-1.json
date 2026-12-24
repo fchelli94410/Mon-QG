@@ -1,0 +1,202 @@
+{
+ "lot": "jeu-neuf-societes-1",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "agents acda6b2e276886c5c, a3eb05e9ffa00e502 et a2f3d72db4bbd52e1",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "regles_comptables": "aucune : le lot dit quand un recalcul peut partir ; aucune écriture, aucun compte, aucun montant n'en dépend",
+ "fin": {
+  "points": [
+   {
+    "demande": "Un jeu neuf, jamais rangé en base, ne bloque plus un passage « depuis la base » : réserve visible « pas encore lu, à prouver », et le résultat reste celui d'avant",
+    "fait": true,
+    "preuve": "tests/societes-base.test.js : « pièce neuve », « deux pièces neuves » et « robot : réserve dite »"
+   },
+   {
+    "demande": "Un jeu qui existait et qui disparaît, ou qui est illisible, refuse toujours",
+    "fait": true,
+    "preuve": "tests/societes-base.test.js : « pièce disparue » et « chaque autre jeu réglé » ; quatorze protections retirées une par une"
+   },
+   {
+    "demande": "Test bloquant sur les deux cas, pour FCI et Chelsy ; pour la LMNP, rien ne change dans ce lot et un test fixe ce qu'elle fait déjà",
+    "fait": true,
+    "preuve": "tests/societes-base.test.js pour FCI et Chelsy ; tests/compta-lot-booking-relecture-2.test.js, dernier essai, pour la location meublée"
+   },
+   {
+    "demande": "Mécanisme écrit une seule fois",
+    "fait": true,
+    "preuve": "api/_compta_societe_base.js › trierAbsents, appelé une fois ; réglages lus, aucune société nommée dans le code"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "FCI ou Chelsy : une entrée de documents ou une plaquette N-1 vient d'être ajoutée aux réglages, aucun passage complet depuis (achats de FCI ; plaquette 2024 de Chelsy)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « pièce neuve » : achats de FCI et plaquette N-1 de Chelsy ; classement, inventaire, journal, forme du FEC et liasse égaux à ceux des réglages sans la pièce. TVA rejouée par le relecteur sur 2025, identique ; ouverture en erreur avant comme après dans cet essai (grand livre inventé trop court), elle ne lit aucune des deux pièces. Vu aussi sur la vraie base, en lecture : aucune marque, aucun jeu, aucune citation des deux pièces, classement et journal 2025 présents."
+   },
+   {
+    "cas": "Même cas, passage relancé une 2e puis une 3e fois",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « pièce neuve » : trois demandes, réserve redite, rien de nouveau écrit."
+   },
+   {
+    "cas": "Le passage complet arrive ensuite et range la pièce",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « pièce neuve » : une fois rangée, plus de réserve, jour de rangement dit."
+   },
+   {
+    "cas": "La marque de fin existe mais son jeu a disparu de la base",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « pièce disparue » : marque sans jeu, refus, jeu nommé, rien écrit."
+   },
+   {
+    "cas": "Marque de fin et jeu disparus tous les deux, alors que le dernier classement, inventaire, journal ou liasse de la société cite ce jeu",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « pièce disparue » : citation au classement, au journal, à la liasse N-1, à l'ouverture ; « chaque autre jeu réglé » : refus. L'inventaire n'est pas lu : aucune pièce permise n'y est citée."
+   },
+   {
+    "cas": "Jeu absent et dernier classement ou dernier journal lui-même absent ou perdu",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « pièce disparue » : jamais de journal, classement perdu, journal perdu ; base sans aucun calcul (essai d'avant) : refus."
+   },
+   {
+    "cas": "Panne de la base pendant une de ces lectures",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « pièce disparue » : panne sur la recherche du jeu et sur une trace, erreur rendue, rien écrit."
+   },
+   {
+    "cas": "Relevés, FEC de N-1 ou grand livre jamais rangés",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « chaque autre jeu réglé » : relevés, FEC et grand livre refusés."
+   },
+   {
+    "cas": "Jeu présent, d'une autre version de lecteur ou d'un autre motif",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « pièce disparue », fin : une autre entrée d'une version ancienne, jeu-perime."
+   },
+   {
+    "cas": "Deux pièces neuves à la fois",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « deux pièces neuves » : deux réserves."
+   },
+   {
+    "cas": "Une pièce neuve et une pièce disparue ensemble",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « deux pièces neuves » : la disparue seule nommée."
+   },
+   {
+    "cas": "Le même jeu existe pour une autre année seulement",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « pièce disparue » : même nom, autre année : réserve."
+   },
+   {
+    "cas": "Nom d'un jeu qui commence comme un autre (documents-x et documents-x-achats ; ventes et ventes-bis)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « pièce disparue » : nom plus long cité : réserve ; recherche avec le nom, l'année et le séparateur."
+   },
+   {
+    "cas": "Passage complet, avec OneDrive",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : api/_faits.js, partagé, gagne une lecture que le passage complet n'appelle pas ; ses essais toujours verts."
+   },
+   {
+    "cas": "Journal provisoire 2026",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : api/_compta_societe_base.js › controlerProvisoire non modifié ; tests/provisoire-depuis-base.test.js vert."
+   },
+   {
+    "cas": "Appli de secours plus ancienne que le robot",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « refus au début » : code différent ou inconnu, refus avant toute lecture."
+   },
+   {
+    "cas": "Journal public du robot",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « robot : réserve dite » : noms de jeux et nombres seulement."
+   },
+   {
+    "cas": "Entrée de documents renommée ou remplacée dans les réglages : l'ancien nom est cité par le dernier classement, le nouveau n'a jamais été rangé",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « pièce disparue » : entrée renommée, refus."
+   },
+   {
+    "cas": "Entrée neuve qui peut retirer un résultat existant : même lecteur qu'une autre entrée de la société, même compte et même famille de lignes, ou entrée citée par une preuve d'inventaire ou d'intérêts des réglages",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « entrée neuve qui changerait un résultat » : même lecteur, même compte et même famille, trois formes de citation."
+   },
+   {
+    "cas": "Entrée neuve, seule de son lecteur, dont la famille de lignes n'avait aucune entrée sur ce compte",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « entrée neuve qui changerait un résultat » : famille seule sur son compte, réserve permise. Limite : la raison écrite des lignes n'est pas essayée sur un vrai cas, aucune entrée de ce genre n'est neuve."
+   },
+   {
+    "cas": "Marque de fin perdue, jeu encore en base",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « pièce disparue » : jeu sans marque, refus."
+   },
+   {
+    "cas": "Plaquette de l'année ou de l'année d'avant citée seulement par la liasse calculée (année ou année d'avant) ou par l'ouverture rangée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « pièce disparue » : liasse calculée N-1 et ouverture lues ; plaquette de l'année toujours refusée (« deux pièces neuves »)."
+   },
+   {
+    "cas": "Marque et jeu effacés tous les deux, et dernier calcul refait depuis sans ce jeu (ou jeu jamais lu par un calcul)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : Limite écrite dans api/_compta_societe_base.js › trierAbsents et dans le plan."
+   },
+   {
+    "cas": "Entrée neuve lue par une option du journal : factures émises (ventes) ou contrats d'assurance (nature lue sur le document)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « entrée neuve qui changerait un résultat » : factures émises et contrats d'assurance, refus."
+   },
+   {
+    "cas": "LMNP depuis la base : jeu jamais rangé (gérant, conciergerie, factures), déjà absent au dernier calcul",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/compta-lot-booking-relecture-2.test.js, dernier essai : code « absent », pas de refus."
+   },
+   {
+    "cas": "LMNP depuis la base : marque de fin sans son jeu",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/compta-lot-booking-relecture-2.test.js, dernier essai : erreur, rien écrit."
+   },
+   {
+    "cas": "LMNP depuis la base : liste des relevés des plateformes changée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/recalcul-base.test.js, essai de la taxe depuis la base : refus inchangé."
+   },
+   {
+    "cas": "Autre pièce neuve de la société : dépôt à terme, factures d'honoraires, notes, SCI, pièces juridiques, plaquette de l'année ; ou plaquette N-1 d'une société à inventaire réglé",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « deux pièces neuves » : dat, fac, not, sci, jur, plaquette de l'année, plaquette N-1 de FCI, toutes refusées."
+   },
+   {
+    "cas": "Liasse calculée ou ouverture rangée jamais calculées",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « pièce neuve » : liasse N-1 et ouverture absentes, réserve ; « pièce disparue » : liasse N-1 perdue, refus."
+   },
+   {
+    "cas": "Marque présente, jeu vide ; ou classement d'une ancienne forme, sans la liste des entrées",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « pièce disparue » : jeu vide, classement d'une ancienne forme ou sans liste d'entrées, journal, liasse ou ouverture sans leurs sources : refus."
+   },
+   {
+    "cas": "Code de sortie d'un passage avec réserve, tout le reste juste",
+    "fait": true,
+    "preuve": "docs/essais/LOT-jeu-neuf-societes-1.json : tests/societes-base.test.js, données inventées, « robot : réserve dite » : sortie 0, deux avertissements, rappel en dernière ligne."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/societes-base.test.js : « pièce disparue » : jeu vide, ancienne forme ou trace abîmée = refus, rien écrit",
+   "service_sature": "tests/societes-base.test.js : « pièce disparue » : panne sur la recherche du jeu et sur une trace, erreur rendue, rien écrit",
+   "donnee_absente": "tests/societes-base.test.js : « pièce neuve » (jamais rangée = réserve) et « pièce disparue » (marque, citation ou jeu restant = refus)"
+  },
+  "tests": "Suite complète sur GitHub le 24/12/2026 (passage 51562338631) : 10 412 essais, 10 011 réussis, 399 sautés, 2 en échec. Un venait de ce lot (préfixe des jeux hors du module des faits), corrigé ; l'autre du lot A77b1 (ligne absente de l'index), ajoutée. Les fichiers touchés relancés ensuite : 0 échec. La recette relance tout",
+  "retour_arriere": "git revert du lot : le refus d'avant revient, aucun chiffre à refaire",
+  "controle_en_ligne": "Sur le secours mis à jour, passages « depuis la base » : FCI 2025 (réserve des achats) et Chelsy 2025 (réserve de la plaquette N-1), mêmes calculs qu'avant ; puis FCI 2026 et Chelsy 2026"
+ },
+ "base": "03ac9e9ce3196f0f8706f801d799a9a52492ab0d",
+ "relu": "a6f948cae9f47af1bf1a1600fb93075fb86ad492",
+ "rapport": "docs/lots/LOT-jeu-neuf-societes-1-relecture.md",
+ "rapport_sha256": "ffceb6e25d489dbd31bed1a9dd03c6f30f78123bae2e711f6d06237a1f2b4f39"
+}
