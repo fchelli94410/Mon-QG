@@ -1,6 +1,6 @@
 {
  "lot": "chelsy-notaire-v4",
- "code": "4ef64bdc0fd8fd054d7d2ccc44af83e28906d122",
+ "code": "25bb8b715cb2ce681a443fb759d7f9a3634b43a4",
  "cas": [
   {
    "cas": "Relevé réel : débit daté de l'exercice précédent, libellé « Transfert du folio … du <date> - … KBIS … » (frais d'une autre société imputé au compte de l'entité).",
@@ -50,7 +50,7 @@
   {
    "cas": "Journal réel 2025 : l'OD NOTAIRE-PROV (provision en charge 635400) existait.",
    "conforme": true,
-   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 10 » : aucune OD notaire-provision, 635400 absent de la balance ; causes de config pour 635400, 635800, 622700, 622600, 678000, 467000"
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 10 » (OD) et « cas 10 : comparaison au grand livre » : aucune OD notaire-provision ; 635400 « explique » seulement avec les OD du notaire et un écart au plus égal aux frais lus (999 999 inventé : aucune cause) ; 678000 par l'OD de correction ; 467000 seulement si le grand livre est soldé ; sans OD : jamais « explique », 635400 « a-prouver »"
   },
   {
    "cas": "Débit de l'exercice dont le libellé ne correspond à aucune nature de config.",
@@ -60,7 +60,7 @@
   {
    "cas": "FEC de l'exercice précédent absent, ou avec une ligne au compte du notaire, une ligne au libellé du notaire (motif de config od.notaire.libelle_fec), ou une ligne du compte courant d'associé du montant d'un versement tiers.",
    "conforme": true,
-   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 12 » : FEC N-1 vide, ligne au 467, libellé du notaire, compte courant du montant du versement : à prouver, aucune OD"
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 12 » : FEC N-1 vide, ligne au 467, libellé du notaire, compte courant du montant du versement : à prouver, aucune OD ; « M1 » : frais du même montant déjà au FEC N-1 sur un compte 6 ou 2, autre libellé : à prouver"
   },
   {
    "cas": "Solde du 467 calculé différent du solde imprimé du dernier relevé, ou dernier relevé hors exercice.",
@@ -75,7 +75,7 @@
   {
    "cas": "Plusieurs relevés rangés qui se recouvrent (même ligne imprimée deux fois).",
    "conforme": true,
-   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 15 » : deux relevés qui se recouvrent, lignes comptées une fois (liaison à la banque comprise), même réintégration"
+   "resultat": "tests/chelsy-notaire-v4.test.js, « cas 15 » : deux relevés qui se recouvrent, lignes comptées une fois (liaison à la banque comprise), même réintégration ; « F » : deux lignes identiques d'un même relevé restent deux lignes"
   },
   {
    "cas": "Somme gardée nulle (tout restitué) sans frais.",
@@ -99,8 +99,8 @@
   },
   {
    "cas": "Liasse 2033-B après le lot (données inventées au même schéma).",
-   "conforme": true,
-   "resultat": "config/liasse_is.json lu (inchangé) : 63 → 244, 61/62 → 242, 67 → 300 par préfixe ; 330 = lignes de corrections-fiscales (test « 330 ») ; « aucune autre case changée » vérifié en ligne seulement (controle_en_ligne)"
+   "conforme": false,
+   "resultat": "Non vérifié par programme : config/liasse_is.json (inchangé) range 63 → 244, 61/62 → 242, 67 → 300 par préfixe, et la 330 reçoit la ligne de corrections-fiscales (test « 330 ») ; « aucune autre case changée » se voit seulement en ligne (controle_en_ligne)"
   },
   {
    "cas": "Versement tiers (« Reçu de » hors motif de l'entité) sans motif « pour le compte de » l'entité.",
