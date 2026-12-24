@@ -2,14 +2,14 @@
  "lot": "PP4",
  "objet": "Crédits de banque venus de PayPal reliés à leur retrait : compte de l'exploitant au lieu du compte d'attente",
  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
- "relecteur": "agent indépendant a095323e1bd84005a",
+ "relecteur": "agents indépendants a095323e1bd84005a et a8f038d68e3f6f4e9",
  "verdict": "pro",
  "graves": 0,
  "refus": [],
  "base": "d292c2ce5fb4a1182ae56e8ea051483b2f7f33d0",
- "relu": "0fe79ef6b6e069b9db9ef672a9034c4118ba7518",
+ "relu": "d93295ecc83583708649faca05170660bdda769c",
  "rapport": "docs/lots/LOT-PP4-relecture.md",
- "rapport_sha256": "c789f7cdbc1909d8b56849546949cd5227a84b8ecc1fe388380155009e99f669",
+ "rapport_sha256": "70f388b74a1548f28fa694b1ee1434d692c83a404dd45e8715af42e22575160b",
  "regles_comptables": [
   "lmnp-plateforme-recu-exploitant"
  ],
