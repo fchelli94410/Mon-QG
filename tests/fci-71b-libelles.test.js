@@ -100,6 +100,9 @@ test('rangement : grand livre de l\'exercice lu par clé, sources.gl rempli ; ab
   const avec = await lancer(await base({ version_code: V, totaux: { 467000: { lib: 'DEBITEURS DIVERS', debit: 1 } }, a_prouver: [] }));
   assert.match(avec.sources.gl, /^jeu:gl-fci:/); assert.equal(avec.forme.dits['libelle-gl-n'], 1);
   assert.doesNotMatch(JSON.stringify(avec.forme), /DEBITEURS|467000/);
+  const autre = await lancer(await base({ version_code: 'gl-entite-v0', totaux: { 467000: { lib: 'X' } } }));
+  assert.equal(autre.sources.gl, null, 'grand livre d\'une autre version : ignoré, non cité'); assert.equal(autre.forme.dits['libelle-gl-n'], undefined);
+  assert.equal(glPourForme({ valeur: { version_code: V, totaux: { 467000: { lib: 'X' } }, a_prouver: 'compte 467000 imprimé deux fois' } }), null, 'a_prouver mal formé');
   const sans = await lancer(await base(null));
   assert.equal(sans.sources.gl, null); assert.equal(sans.forme.dits['libelle-gl-n'], undefined);
   assert.equal(sans.forme.erreurs['compte-sans-libelle'], avec.forme.erreurs['compte-sans-libelle'] + 1); // sans FEC N-1 : seule la ligne 467000 change

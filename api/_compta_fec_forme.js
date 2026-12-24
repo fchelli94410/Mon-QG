@@ -40,8 +40,8 @@ const empreinte = (/** @type {any} */ v) => sha([v.sources ?? null, v.erreur ?? 
  */
 export function glPourForme(jeu, version = LECTEURS['gl-entite']) {
   const v = jeu && jeu.valeur, t = v && v.totaux;
-  if (!t || typeof t !== 'object' || Array.isArray(t) || v.version_code !== version) return null;
-  const doubles = new Set((Array.isArray(v.a_prouver) ? v.a_prouver : []).map((x) => /^compte (\S+) imprimé deux fois$/.exec(String(x))).filter(Boolean).map((m) => /** @type {RegExpExecArray} */ (m)[1]));
+  if (!t || typeof t !== 'object' || Array.isArray(t) || v.version_code !== version || (v.a_prouver !== undefined && !Array.isArray(v.a_prouver))) return null;
+  const doubles = new Set((v.a_prouver || []).map((x) => /^compte (\S+) imprimé deux fois$/.exec(String(x))).filter(Boolean).map((m) => /** @type {RegExpExecArray} */ (m)[1]));
   /** @type {Record<string, { lib: string | null, double?: true }>} */ const totaux = {};
   for (const [c, x] of Object.entries(t)) if (doubles.has(c)) totaux[c] = { lib: null, double: true }; else if (x && typeof x.lib === 'string') totaux[c] = { lib: x.lib };
   for (const c of doubles) totaux[c] = { lib: null, double: true };
@@ -99,8 +99,9 @@ async function ranger(an, entite, d) {
   const avant = doc ? (await faits.faitsDuDoc('fec', doc, { max: 50000 })).map((/** @type {[string, any]} */ [, x]) => x) : [];
   const erreur = !lisible(v) ? 'journal-illisible' : f.perdu || (f.jeu && !avant.length) ? 'fec-avant-illisible' : null;
   const soc = chiffresSociete(e), siren = d.siren !== undefined ? d.siren : (soc && soc.identite && soc.identite.siren) || null;
-  const sources = { journal: j.jeu ? j.jeu.cle : null, fec_avant: f.jeu ? f.jeu.cle : null, gl: g.jeu ? g.jeu.cle : null, config_sha: sha([cfg, COMMUNS, siren, PCG]), version: VERSION_FORME_FEC };
-  const contenu = erreur ? { sources, erreur } : { sources, forme: formeFec({ an, journal: v, cfg, communs: COMMUNS, fecAvant: avant, siren, gl: glPourForme(g.jeu), libellesPcg: PCG }) };
+  const gl = glPourForme(g.jeu); // grand livre ignoré (autre version, illisible) = sources.gl null
+  const sources = { journal: j.jeu ? j.jeu.cle : null, fec_avant: f.jeu ? f.jeu.cle : null, gl: gl ? /** @type {any} */ (g.jeu).cle : null, config_sha: sha([cfg, COMMUNS, siren, PCG]), version: VERSION_FORME_FEC };
+  const contenu = erreur ? { sources, erreur } : { sources, forme: formeFec({ an, journal: v, cfg, communs: COMMUNS, fecAvant: avant, siren, gl, libellesPcg: PCG }) };
   return ecrire({ an, E, cle, contenu, ancien, depot, d });
 }
 
