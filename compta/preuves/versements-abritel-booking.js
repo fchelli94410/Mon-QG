@@ -20,6 +20,18 @@ const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
 /** crédits qui peuvent payer ce bien ; sans bien lu, le crédit compte mais ne prouve rien @param {any[]} credits @param {any} bien */
 const pourBien = (credits, bien) => credits.filter((c) => !c.bien || memeBien(c.bien, bien)).map((c) => ({ ...c, sur: c.sur && !!c.bien }));
 
+/** versements d'Abritel : les lignes d'un même bien payées le même jour ; « de » rend le versement d'une ligne @param {any[]} brutes lignes du jeu */
+export function versementsAbritel(brutes) {
+  /** @type {any[]} */ const versements = [];
+  const par = new Map(brutes.map((l) => {
+    let v = versements.find((x) => x.date === l.date && memeBien(x.bien, l.bien));
+    if (!v) { v = { cle: `${l.bien}|${l.date}`, bien: l.bien, date: l.date, montant: 0, somme: 0, vide: false, illisible: false }; versements.push(v); }
+    if (entier(l.paiement)) { v.montant += l.paiement; v.somme += l.paiement; } else v.illisible = true;
+    return [l, v];
+  }));
+  return { versements, de: (/** @type {any} */ l) => par.get(l) };
+}
+
 /**
  * Preuve du paiement de chaque ligne du jeu « abritel ».
  * @param {{ an: number, jeu: { valeur: any }, faits: Map<string, any>, classement: any[], banque: any[], motif: RegExp }} e faits : clé → fait des lignes
@@ -27,13 +39,10 @@ const pourBien = (credits, bien) => credits.filter((c) => !c.bien || memeBien(c.
  */
 export function paiementsAbritel({ an, jeu, faits, classement, banque, motif }) {
   const brutes = jeu.valeur.lignes, credits = creditsDe(classement, reglesCredits('abritel')), rejets = rejetsDe(banque, motif);
-  /** @type {any[]} */ const versements = [];
+  const { versements, de } = versementsAbritel(brutes);
   const lignes = brutes.map((/** @type {any} */ l) => {
-    let v = versements.find((x) => x.date === l.date && memeBien(x.bien, l.bien));
-    if (!v) { v = { cle: `${l.bien}|${l.date}`, bien: l.bien, date: l.date, montant: 0, somme: 0, vide: false, illisible: false }; versements.push(v); }
-    if (entier(l.paiement)) { v.montant += l.paiement; v.somme += l.paiement; } else v.illisible = true;
     const c = (faits.get(l.fait) || {}).champs || {};
-    return { cle: l.fait, code: l.reservation, brut: l.brut, frais: l.frais, paiement: l.paiement, statut: c.statut, arrivee: dateLongue(c.arrivee), depart: dateLongue(c.depart), versement: v, reprise: !(l.paiement > 0) || l.brut < 0 };
+    return { cle: l.fait, code: l.reservation, brut: l.brut, frais: l.frais, paiement: l.paiement, statut: c.statut, arrivee: dateLongue(c.arrivee), depart: dateLongue(c.depart), versement: de(l), reprise: !(l.paiement > 0) || l.brut < 0 };
   });
   const payes = lignes.filter((/** @type {any} */ l) => !l.reprise), codes = new Set(payes.map((/** @type {any} */ l) => l.code).filter(Boolean)), reprises = lignes.filter((/** @type {any} */ l) => l.reprise);
   const visees = new Set(reprises.map((/** @type {any} */ l) => l.code));
