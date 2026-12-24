@@ -2,8 +2,9 @@
 // le motif est lu sur la ligne d'en face, unique, du compte qui reçoit (réglage motif_en_face de la règle). Noms et montants INVENTÉS.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { jugerBanqueEntite, jeuBanqueEntite, reglesDe, controlerMotifsEnFace, MOTIF_EN_FACE, VERSION_BANQUE_ENTITE } from '../compta/faits/banque-entite.js';
+import { COLONNES, jugerBanqueEntite, jeuBanqueEntite, reglesDe, controlerMotifsEnFace, MOTIF_EN_FACE, VERSION_BANQUE_ENTITE } from '../compta/faits/banque-entite.js';
+import { journalEntite } from '../compta/faits/journal-entite.js';
+import { journalDe } from '../compta/faits/journal.js';
 import { RAISONS_FRAIS } from '../compta/faits/frais-entite.js';
 
 const CFG = reglesDe('FCI');
@@ -23,7 +24,7 @@ test('motif en face : frais ou km avec le mois = note de frais, à prouver, comp
 
 test('motif en face : formes réelles lues par le nom du champ, jamais par le rang ; MOTIF d\'abord, REF à défaut', () => {
   for (const m of ['MOTIF: frais juin juillet 2025', 'DATE: 21/07/2025 | REF: Frais Km Aout 2025', 'REF: frais km 0925', 'MOTIF: frais supp septembre 2025', 'MOTIF: frais KM octobre 25 | REF: frais KM octobre 25',
-    'MOTIF: Frais Déplacement / restauration mars 2025', 'MOTIF: km et frais de déc25', 'MOTIF:  | REF: frais août 2025', 'MOTIF: frais mai 25 | suite >>>'.replace(' | suite', ' | REF: x | suite')]) assert.ok(change(un(m)), m);
+    'MOTIF: Frais Déplacement / restauration mars 2025', 'MOTIF: km et frais de déc25', 'MOTIF: frais juin et juillet 2025', 'MOTIF: frais km juin 25 / juillet 25', 'MOTIF:  | REF: frais août 2025', 'MOTIF: frais mai 25 | suite >>>'.replace(' | suite', ' | REF: x | suite')]) assert.ok(change(un(m)), m);
   assert.ok(change(un('MOTIF: frais km mai 25', { tete: 'VIR INST RE 57 | N° ADEME : FR000000_00XXXX' })), 'numéro avant DE');
   assert.ok(garde(un('MOTIF: loyer juin 25 | REF: frais juin 25')), 'le MOTIF rempli décide seul');
 });
@@ -32,7 +33,7 @@ test('motif en face : sans motif, autre nature, code seul ou motif coupé = rien
   const avant = un('DATE: 21/07/2025 11:27');
   assert.ok(garde(avant)); assert.match(avant.raison, /^nature non prouvée : virement au gérant/); assert.equal(avant.en_face, 'sg-courant');
   for (const m of ['MOTIF: loyer juin 25', 'MOTIF: pret juin 25', 'MOTIF: remboursement frais juin 25', 'MOTIF: frais de notaire juin 25', 'MOTIF: frais dossier 0625', 'MOTIF: frais apporteur mars 25', 'REF: FKM0625', 'MOTIF: frais 1500', 'MOTIF: frais 2025', 'MOTIF: frais',
-    'MOTIF: fraisier juin 25', 'MOTIF: frais marsouin 25', 'MOTIF: frais km juin | suite >>>', 'REF: frais km juin 25 | Page 1 / 3 | DUPONT']) assert.deepEqual(un(m), avant, m);
+    'MOTIF: fraisier juin 25', 'MOTIF: frais mai 25 loyer', 'MOTIF: frais sept 25 caution loyer', 'MOTIF: frais juin 25 et remboursement pret', 'MOTIF: frais mars 25 notaire acte', 'MOTIF: frais 1200', 'MOTIF: frais 1000 euros', 'MOTIF: frais juin 251', 'MOTIF: frais juin 25 1200', 'MOTIF: frais marsouin 25', 'MOTIF: frais km juin | suite >>>', 'REF: frais km juin 25 | Page 1 / 3 | DUPONT']) assert.deepEqual(un(m), avant, m);
 });
 
 test('motif en face : émetteur exact, même jour, compte du réglage', () => {
@@ -63,6 +64,9 @@ test('motif en face : virements rejetés et annulés le même jour ne comptent p
   assert.deepEqual([p.v, p.w, p.y, p.z].map((l) => l.statut), ['annulee', 'annulee', 'annulee', 'annulee']); assert.ok(change(p.a));
   p = juge([S('v', -1000, V), S('w', -1000, V), S('y', 1000, A), S('a', -1000)], [F('f', 1000, m)]).par; // inventé
   assert.ok(garde(p.a), 'un des deux rejetés : ambigu, compte dans l\'unicité');
+  // un seul virement au gérant, deux annulations du même jour : groupe ambigu, jamais reclassé
+  p = juge([S('a', -1000, '21.07 Virement Vir Inst vers dupont Sg'), S('y', 1000, '21.07 Annul. Vir Inst vers dupont Sg'), S('z', 1000, '21.07 Annul. Vir Inst vers dupont Sg')], [F('f', 1000, m)]).par; // inventé
+  assert.equal(p.a.regle, 'fci-gerant-perso'); assert.equal(p.a.statut, 'a-prouver');
   // la ligne au gérant elle-même rejetée puis annulée : jamais reclassée
   p = juge([S('a', -1000, '21.07 Virement Vir Inst vers dupont Sg'), S('y', 1000, '21.07 Annul. Vir Inst vers dupont Sg')], [F('f', 1000, m)]).par; // inventé
   assert.equal(p.a.statut, 'annulee'); assert.equal(p.a.regle, 'fci-gerant-perso');
@@ -109,7 +113,19 @@ test('motif en face : réglage contrôlé, erreur nommée ; vrai réglage juste 
   assert.match(jeu[1].regle, /motif lu sur la ligne d'en face/); assert.equal(jeu[1].compteurs['a-prouver'], 1);
 });
 
-test('motif en face : au journal, contrepartie des notes de frais au lieu du compte courant du gérant', () => {
-  const c = createRequire(import.meta.url)('../config/journal-entites.json').entites.FCI.contreparties;
-  assert.notEqual(c[un('MOTIF: frais km juin 25').regle], c['fci-gerant-perso']); assert.equal(c[un('MOTIF: frais km juin 25').regle], c['fci-notes-frais']);
+test('motif en face : au journal, contrepartie des notes de frais au lieu du compte courant du gérant ; banque, résultat et équilibre inchangés', () => {
+  const cfg = journalDe('FCI');
+  const journal = (/** @type {any[]} */ autres) => {
+    const lignes = juge([S('a', -1000)], autres).j.lignes.map((/** @type {any} */ l) => COLONNES.map((c) => l[c] ?? null)); // inventé
+    return journalEntite({ an: 2025, cfg, classement: { colonnes: COLONNES, compteurs: { lignes: 1 }, lignes }, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null }).journal;
+  };
+  const avant = journal([]), apres = journal([F('f', 1000, 'MOTIF: frais km juin 25')]); // inventé
+  const e = (/** @type {any} */ j) => j.ecritures.find((/** @type {any} */ x) => x.source === 'a').lignes;
+  const banque = cfg.comptes['fci-ca-courant'], perso = cfg.contreparties['fci-gerant-perso'], note = cfg.contreparties['fci-notes-frais'];
+  assert.notEqual(perso, note);
+  assert.deepEqual(e(avant).map((/** @type {any} */ l) => [l.compte, l.debit, l.credit]), [[banque, 0, 1000], [perso, 1000, 0]]); // inventé
+  assert.deepEqual(e(apres).map((/** @type {any} */ l) => [l.compte, l.debit, l.credit]), [[banque, 0, 1000], [note, 1000, 0]]); // inventé
+  assert.equal(e(apres)[1].statut, 'a-prouver');
+  assert.deepEqual(apres.balance[banque], avant.balance[banque]);
+  assert.ok(![perso, note].some((c) => /^[67]/.test(c)), 'comptes de bilan : aucun effet sur le résultat');
 });
