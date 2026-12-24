@@ -61,7 +61,14 @@ export async function journalEntite(an, entite, appel = appli, log = console.log
     if (s === 'jur' && cs) jurEnErreur = true; // lot C2-FG1b-1 : conditions PME lues sur le jeu jur
     c = Math.max(c, cs);
   }
-  c = Math.max(c, await ouvertureSuivante(an, entite, appel, log, glEnErreur || plaquetteEnErreur));
+  return Math.max(c, await calculsEntite(an, entite, appel, log, cfg, { glEnErreur, plaquetteEnErreur, jurEnErreur }));
+}
+
+/** Calculs qui lisent seulement la base, dans l'ordre : ouverture de N+1, journal, forme du FEC, liasse ; aussi pour un passage depuis la base
+ * (lot societes-base, compta/preuves/societe-base.mjs). @param {number} an @param {string} entite @param {typeof appli} appel @param {(m: string) => void} log
+ * @param {any} cfg @param {{ glEnErreur?: boolean, plaquetteEnErreur?: boolean, jurEnErreur?: boolean }} [rates] pièces non rangées à ce passage */
+export async function calculsEntite(an, entite, appel, log, cfg, { glEnErreur = false, plaquetteEnErreur = false, jurEnErreur = false } = {}) {
+  let c = await ouvertureSuivante(an, entite, appel, log, glEnErreur || plaquetteEnErreur);
   const j = await appel(`op=journalentite&an=${an}&entite=${entite}`, {});
   if (!j.ok) { log(`::error::journal ${entite} ${an} : ${sansChiffre(j.erreur)}`); return 1; }
   log(`journal ${entite} ${an} : ${j.ecritures} écritures, lignes de banque ${j.lignesBanque}/${j.lignesAttendues}, équilibre ${j.equilibre ? 'oui' : 'NON'}, soldes de banque ${j.soldesEgaux}/${j.soldes}, ${j.arretes ? `arrêtés ${j.arretes.egaux}/${j.arretes.controles} égaux (${j.arretes.nonControles} non contrôlés sur ${j.arretes.total}), ` : ''}${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver ; grand livre : ${j.comptes} comptes, ${j.egaux} égaux, ${j.ecarts} écarts (${j.sansCause} sans cause)`);

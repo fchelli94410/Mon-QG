@@ -140,13 +140,14 @@
         "statut": "a-prouver",
         "prestations": {},
         "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4).",
-        "raison": "bail meublé longue durée géré par une agence : le bail lui-même n'est pas lu sur pièce (seule config/lmnp.json le dit) ; exonération à prouver par le bail ou les comptes rendus de l'agence."
+        "raison": "baux meublés de résidence principale de 2019 et 2020 lus, sans prestation para-hôtelière ; le bail en cours en 2025 n'est pas trouvé : exonération de l'exercice à prouver."
       },
       "montevrain": {
-        "statut": "a-prouver",
+        "statut": "exonere",
         "prestations": {},
-        "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4).",
-        "raison": "bail meublé longue durée géré par une agence : le bail lui-même n'est pas lu sur pièce (seule config/lmnp.json le dit) ; exonération à prouver par le bail ou les comptes rendus de l'agence."
+        "exercices": [2025],
+        "source": "CGI art. 261 D 4° ; bail du studio lu le 23/12/2026 et comptes rendus du gérant de 2025",
+        "motif": "bail lu : logement loué meublé à usage de résidence principale, un an reconduit, aucune des quatre prestations para-hôtelières au bail ; même locataire en place aux comptes rendus du gérant de 2025. La TVA due par le preneur sur une commission étrangère resterait due."
       },
       "saintmaurice": {
         "statut": "franchise",
@@ -202,9 +203,9 @@
       "taux": 20,
       "regles": [],
       "compte": "445200",
-      "factures": [{ "jeu": "booking-saint-maurice", "etiquette": "commission" }],
+      "factures": [{ "jeu": "booking-saint-maurice", "etiquette": "commission", "nom": "booking" }],
       "non_juges": ["airbnb", "abritel"],
-      "_factures": "Lot tva-commissions-1 (24/12/2026) : jeux de factures dont la TVA due par le preneur est écrite au journal par compta/preuves/journal-tva-commissions.js, statut « à prouver » (ni déclarée ni payée) ; etiquette = total dû hors taxe, frais de la plateforme compris. non_juges = plateformes dont aucune facture de frais n'est rangée : TVA dite non jugée."
+      "_factures": "Lot tva-commissions-1 (24/12/2026) : jeux de factures dont la TVA due par le preneur est écrite au journal par compta/preuves/journal-tva-commissions.js, statut « à prouver » (ni déclarée ni payée) ; etiquette = total dû hors taxe, frais de la plateforme compris. nom (lot tva-factures-texte-2) : mot du nom de fichier des factures de cette plateforme ; un bien sans jeu y est lu dans son texte gardé, contrôlé au récapitulatif des versements. non_juges = plateformes dont aucune facture de frais n'est rangée : TVA dite non jugée."
     },
     "autres": [
       {

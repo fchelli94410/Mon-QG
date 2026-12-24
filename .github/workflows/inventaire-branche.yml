@@ -1,0 +1,33 @@
+# Lot inventaire-avant-file (24/12/2026) : l'essai de l'inventaire (tests/inventaire.test.js, « action 67 ») passe ici à chaque envoi d'une
+# branche de fil, avant la recette : un nouveau fichier sans sa ligne dans config/inventaire.json se voit en une minute, pas dans la file commune.
+# C'est le code de la branche qui est joué : aucune clé ni secret ici, lecture seule, jeton du dépôt pas gardé, scripts d'installation pas lancés.
+# Le contrôle des valeurs privées, qui a la clé, reste à part (valeurs-branche.yml) et ne joue jamais de code de branche.
+# Limite : une branche qui change cet essai ou ce robot a un vert sans valeur. La relecture du lot et la recette décident.
+# Coût : 0 € tant que le dépôt est public ; à recompter s'il devient privé (une minute par envoi).
+name: Inventaire (branche d'un fil)
+on:
+  push:
+    branches: ['claude/**']
+permissions:
+  contents: read
+concurrency:
+  group: inventaire-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  inventaire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Contrôler l'inventaire de la branche
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/inventaire.test.js | tee "$RUNNER_TEMP/sortie.txt"
+          grep -E "^ok [0-9]+ - action 67 " "$RUNNER_TEMP/sortie.txt" | grep -qvE '# (SKIP|TODO)' || { echo "::error::essai « action 67 » absent ou sauté : rien n'est contrôlé"; exit 1; }

@@ -54,7 +54,7 @@ test('libellé de journal : config, puis journaux communs ; inconnu = erreur, ja
 test('tiers : nom des auxiliaires, puis du FEC d\'avant ; deux noms ou aucun = erreur ; 401 sans tiers = alerte', () => {
   const sans = (fecAvant) => avec((_e, j) => { j.auxiliaires = { 401000: { FTRUC: {} } }; }, { fecAvant }).erreurs;
   const t = (nom) => FA('401000', 'Fournisseurs', 0, { aux_num: 'FTRUC', aux_lib: nom });
-  assert.deepEqual(sans(AVANT()), { 'tiers-sans-nom': 1 }); assert.deepEqual(sans([...AVANT(), t('TRUC')]), {}); assert.deepEqual(sans([...AVANT(), t('TRUC'), t('MACHIN')]), { 'tiers-sans-nom': 1 });
+  assert.deepEqual(sans(AVANT()), { 'tiers-sans-nom': 1 }); assert.deepEqual(sans([...AVANT(), t('TRUC')]), {}); assert.deepEqual(sans([...AVANT(), t('TRUC'), t('MACHIN')]), { 'tiers-ambigu': 1 }); // lot FCI-71c : deux noms en N-1 = ambigu
   const r = avec((e) => { e[2].lignes[0].aux = null; }); assert.deepEqual(r.erreurs, {}); assert.deepEqual(r.alertes, { 'compte-de-tiers-sans-tiers': 1 });
 });
 
