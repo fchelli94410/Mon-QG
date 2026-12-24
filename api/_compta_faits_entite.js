@@ -64,7 +64,9 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
   const envoyes = Array.isArray(corps.pieces) ? corps.pieces : [];
   for (const e of envoyes) if (!e || !trouves.some((x) => x.id === e.id) || !SHA.test(String(e.empreinte)) || typeof e.texte !== 'string' || e.texte.length > MAX_TEXTE) return { ok: false, erreur: 'pièce illisible dans l\'envoi (id hors du dossier, empreinte ou texte) : rien écrit' };
   const tele = d.telecharger || telechargerItem;
-  const pdfs = await Promise.all(trouves.map(async (x) => { const o = await tele(at, x.id); return { ...x, octets: o, empreinte: crypto.createHash('sha256').update(o).digest('hex') }; }));
+  const telecharges = await Promise.all(trouves.map(async (x) => { const o = await tele(at, x.id); return { ...x, octets: o, empreinte: crypto.createHash('sha256').update(o).digest('hex') }; }));
+  // lot VR-1 : deux copies exactes du grand livre = un seul document (le nombre de fichiers trouvés reste dit au robot)
+  const pdfs = sorte === 'gl' ? telecharges.filter((x, i) => telecharges.findIndex((y) => y.empreinte === x.empreinte) === i) : telecharges;
   const cle = (/** @type {string} */ s) => cleDoc(s, version);
   const [existants, actif] = await Promise.all([faits.lire(pdfs.map((p) => cle(p.empreinte))), faits.jeuActif(mot, an)]);
   const aLire = pdfs.filter((x) => !existants.has(cle(x.empreinte)));
@@ -90,8 +92,9 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
     if (n) { lus.push({ ...n, nom: x.nom }); continue; } // lot C2-FG1a-3 : nom ACTUEL du listage, copie par fichier
     const dv = existants.get(cle(x.empreinte));
     const l = (await faits.faitsDuDoc(sorte, cle(x.empreinte))).filter(([, y]) => y.texte_sha === dv.texte_sha);
-    // les refus du grand livre ne sont pas des faits : relus du jeu actif s'il porte ce document
-    lus.push({ nom: x.nom, doc: /** @type {[string, any]} */ ([cle(x.empreinte), dv]), faits: l, refus: actif && actif.valeur && actif.valeur.docs && actif.valeur.docs.includes(cle(x.empreinte)) && sorte === 'gl' ? (actif.valeur.a_prouver || []).filter((/** @type {string} */ s) => /^total du compte/.test(s)).map((/** @type {string} */ raison) => ({ raison })) : [] });
+    // les refus du grand livre ne sont pas des faits : relus du jeu actif s'il porte ce document (lot VR-1 : les siens seulement, s'il en porte plusieurs)
+    const siens = actif && actif.valeur && actif.valeur.refus_par_doc ? actif.valeur.refus_par_doc[cle(x.empreinte)] : null;
+    lus.push({ nom: x.nom, doc: /** @type {[string, any]} */ ([cle(x.empreinte), dv]), faits: l, refus: actif && actif.valeur && actif.valeur.docs && actif.valeur.docs.includes(cle(x.empreinte)) && sorte === 'gl' ? (siens || actif.valeur.a_prouver || []).filter((/** @type {string} */ s) => /^total du compte/.test(s)).map((/** @type {string} */ raison) => ({ raison })) : [] });
   }
   const { jeu, fin } = jeuPieces(/** @type {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur'} */ (sorte), E, an, lus, d.maintenant || new Date(), r.liste ? r.liste.map((z) => z.sci) : [], r.jur || null);
   const deja = !nouveaux.size && actif && actif.cle === jeu[0];

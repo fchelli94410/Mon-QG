@@ -1,0 +1,61 @@
+{
+ "lot": "sejour-compte-bien-1",
+ "code": "4a4a61cbec5c94b66fe904b56cc6e5dd40469ab9",
+ "cas": [
+  {
+   "cas": "Séjour de fin décembre versé en janvier, bien connu avec un seul compte de loyer.",
+   "conforme": true,
+   "resultat": "tests/sejour-compte-bien.test.js, réussi le 24/12 : compte de loyer du bien, compte des commissions, montants et statut inchangés ; même résultat sur le vrai séjour, hors dépôt (statut « à prouver » du module d'origine gardé)"
+  },
+  {
+   "cas": "Deux séjours de deux biens différents.",
+   "conforme": true,
+   "resultat": "tests/sejour-compte-bien.test.js, réussi le 24/12 : deux biens, chacun son compte"
+  },
+  {
+   "cas": "Séjour sans commission.",
+   "conforme": true,
+   "resultat": "tests/sejour-compte-bien.test.js, réussi le 24/12 : deux lignes seulement"
+  },
+  {
+   "cas": "Bien absent du séjour, inconnu, sans compte de loyer ou avec deux comptes possibles ; liste des biens non fournie.",
+   "conforme": true,
+   "resultat": "tests/sejour-compte-bien.test.js, réussi le 24/12 : neuf variantes de bien ou de liste : compte général gardé, « à prouver » avec la raison"
+  },
+  {
+   "cas": "Séjour introuvable ou en double dans la liste du module, ou numéro qui n'est que le début d'un autre.",
+   "conforme": true,
+   "resultat": "tests/sejour-compte-bien.test.js, réussi le 24/12 : neuf listes : introuvable, double, numéro voisin, autre plateforme, illisible ; rien de deviné"
+  },
+  {
+   "cas": "Extourne du 1er janvier suivant.",
+   "conforme": true,
+   "resultat": "tests/sejour-compte-bien.test.js, réussi le 24/12 : extourne en sens inverse sur les mêmes comptes"
+  },
+  {
+   "cas": "Exercice suivant : séjour fini avant le 31/12 et versé en janvier.",
+   "conforme": true,
+   "resultat": "tests/sejour-compte-bien.test.js, réussi le 24/12 : même essai : seule l'extourne listée est vérifiée, le passage de l'an suivant reste hors du lot"
+  },
+  {
+   "cas": "Écriture du module d'origine sur un compte hors liste, sens inversé ou déséquilibrée.",
+   "conforme": true,
+   "resultat": "tests/sejour-compte-bien.test.js, réussi le 24/12 : quatre écritures fausses écartées ; vu vert avant et après le code, comportement gardé"
+  },
+  {
+   "cas": "Intérêts courus (1648) dans le même passage.",
+   "conforme": true,
+   "resultat": "tests/sejour-compte-bien.test.js, réussi le 24/12 : intérêts courus écrits, comptes inchangés, avec des biens illisibles"
+  },
+  {
+   "cas": "Bien écrit autrement (« bienun », « Bien Un »).",
+   "conforme": true,
+   "resultat": "tests/sejour-compte-bien.test.js, réussi le 24/12 : « Bien-Un » reconnu pour « bienun »"
+  },
+  {
+   "cas": "Journal déjà rangé avec l'ancienne version.",
+   "conforme": true,
+   "resultat": "tests/sejour-compte-bien.test.js, réussi le 24/12 : version journal-fin-annee-6, comprise dans les versions du journal rangé"
+  }
+ ]
+}

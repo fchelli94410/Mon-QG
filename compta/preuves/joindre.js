@@ -35,6 +35,9 @@
 //     raisons plus précises pour les pièces sans ligne : raisonFine ;
 //  e. sinon pas de lien, avec la raison. JAMAIS de lien par le montant seul (règle 2 du plan : rien n'est deviné).
 
+import { pieceVerifiee, pieceLueOcr } from './piece-verifiee.js';
+
+export { pieceVerifiee, pieceLueOcr };
 export const VERSION_JOINDRE = 'joindre-7';
 /** lot 19 : ligne passée entre −2 et +4 jours de la date de prélèvement imprimée sur la pièce */
 export const PRELEVE_AVANT_J = 2;
@@ -50,9 +53,7 @@ const REF_NON_CONFIGUREE = 'référence de paiement : vendeur absent de config/c
 export const APRES_AVIS_J = 90;
 /** lot 18 : délai après la date d'une pièce au-delà duquel son paiement n'est plus cherché */
 export const apresDe = (/** @type {any} */ p) => (p && p.type === 'avis-impot' ? APRES_AVIS_J : APRES_J);
-/** lot 18 : pièce dont le montant n'est lu que par OCR mais retrouvé dans le texte OCR gardé (reliée par la banque seulement) */
-const ocr = (/** @type {any} */ p) => p.montant_verifie !== true && p.montant_ocr === true;
-const suffixe = (/** @type {any} */ p, /** @type {string} */ r) => (ocr(p) ? `${r}+ocr` : r);
+const suffixe = (/** @type {any} */ p, /** @type {string} */ r) => (pieceLueOcr(p) ? `${r}+ocr` : r);
 /** types de pièce dont le montant est une dépense (positif) ; un avoir est négatif */
 export const TYPES_DEPENSE = ['facture', 'ticket', 'appel-fonds', 'avis-impot'];
 export const MOTS_VIDES = new Set(['sas', 'sasu', 'sarl', 'eurl', 'sci', 'snc', 'ste', 'societe', 'ets', 'etablissements', 'cie', 'compagnie',
@@ -153,7 +154,7 @@ export function joindre(pieces, lignes, { groupes = [], alias = [], retenues = [
   /** @type {any[]} */ const utiles = [];
   for (const p of pieces) {
     if (!(Number.isInteger(p.montant) && p.montant !== 0 && dateOk(p.date))) sans(p, 'montant ou date manquant');
-    else if (p.montant_verifie !== true && !ocr(p)) sans(p, 'montant non vérifié sur le texte');
+    else if (!pieceVerifiee(p) && !pieceLueOcr(p)) sans(p, 'montant non vérifié sur le texte');
     else if (signeIncoherent(p)) sans(p, /** @type {string} */ (signeIncoherent(p)));
     else utiles.push(p);
   }

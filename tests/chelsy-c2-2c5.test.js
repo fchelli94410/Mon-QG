@@ -79,6 +79,7 @@ test('2c5-5 : serveur : relevé annuel contrôlé lu dans le jeu documents-chels
   const faits = (icneAu) => ({
     jeuActif: async (/** @type {string} */ nom) => (nom === 'classement-chelsy' ? { cle: 'jeu:cl', valeur: CL } : nom === 'releves-chelsy' ? { cle: 'jeu:rl', valeur: RL } : nom === 'documents-chelsy-epargne' ? jeuDoc : null),
     faitsDuDoc: async (/** @type {string} */ type) => (type === 'releve-epargne' ? [['fait:e', { montant: 5, texte_sha: 't', champs: { etiquette: 'interets', icne: 77, icne_au: icneAu } }]] : []),
+    lire: async () => new Map(), // lot journal-fige-1 : fiche de validation absente
     ajouter: async (/** @type {any[]} */ x) => { ranges.push(...x); return { ecrites: x.length }; }
   });
   const base = async (/** @type {string} */ c) => (c.startsWith('compta_lignes') ? SUIV.map((s) => ({ id: s.id, compte: s.compte, date_op: s.date, montant: s.montant, libelle: s.libelle })) : []);

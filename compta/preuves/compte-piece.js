@@ -5,6 +5,8 @@
 // partiel et une remarque écrite autrement ne sont pas vus. Aucun document relu. Fonctions pures ; montants en centimes.
 // Cas : docs/lancements/LOT-A77f.json.
 
+import { pieceVerifiee, verdictVerifie } from './piece-verifiee.js';
+
 /** texte en mots séparés, sans accents ni majuscules, bordé d'espaces : « mot entier » = présence de ` mot ` */
 const mots = (/** @type {any} */ s) => ` ${String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
 const porte = (/** @type {string} */ texte, /** @type {string[]} */ liste) => liste.some((m) => texte.includes(mots(m)));
@@ -65,7 +67,7 @@ function jugerPiece(/** @type {any} */ p, /** @type {ReturnType<typeof contexteP
   if (!bien) return { raison: 'bien inconnu de la configuration' };
   if (p.bien_du_dossier && x.biens.get(net(p.bien_du_dossier)) !== bien) return { raison: 'bien de la pièce différent du dossier où elle est rangée' };
   if (!dateOk(p.date) || !p.date.startsWith(`${an}-`)) return { raison: 'pièce d\'un autre exercice ou sans date : charge ou dette à trancher' };
-  if (!Number.isInteger(p.montant) || p.montant <= 0 || p.montant_verifie !== true) return { raison: 'montant de la pièce absent ou non vérifié' };
+  if (!Number.isInteger(p.montant) || p.montant <= 0 || !pieceVerifiee(p)) return { raison: 'montant de la pièce absent ou non vérifié' };
   if (p.devise && p.devise !== 'EUR') return { raison: 'pièce dans une autre devise' };
   if (c.plafond && p.montant > cfg.plafond_consommable) return { raison: 'dépense au-dessus du plafond : immobilisation possible' };
   const reserves = [c.reserve], du = p.periode_du, au = p.periode_au;
@@ -107,7 +109,7 @@ export function comptePiece(u, vs, date, x) {
   if (x.cfg.regles_en_attente.includes(u.regle)) return { raison: 'prêt ou assurance de prêt selon sa règle : pas l\'assurance du bien loué' };
   const cles = (Array.isArray(u.pieces) ? u.pieces : []).map(String), v = vs.length === 1 ? vs[0] : null;
   if (!cles.length || new Set(cles).size !== cles.length) return { raison: 'pièces de la ligne absentes ou en double' };
-  if (!v || v.verdict !== 'reliee' || v.montant_ocr !== false || !Array.isArray(v.pieces) || [...v.pieces].map(String).sort().join('|') !== [...cles].sort().join('|')) return { raison: 'verdict de la ligne absent, en double ou différent du classement' };
+  if (!v || v.verdict !== 'reliee' || !verdictVerifie(v) || !Array.isArray(v.pieces) || [...v.pieces].map(String).sort().join('|') !== [...cles].sort().join('|')) return { raison: 'verdict de la ligne absent, en double ou différent du classement' };
   /** @type {{ compte: string, plafond: boolean, reserves: string[] }[]} */ const jugees = [];
   let somme = 0;
   for (const c of cles) {

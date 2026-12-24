@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { biensPartages, bienDe, texteDe } from './charges-avance.js';
 import { motsDuVendeur, vendeurDans, net } from './joindre.js';
 import { dateOk, lireLigneFec, codeJournal } from './ligne-fec.js';
+import { pieceVerifiee } from './piece-verifiee.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').dettes_cloture, R = CFG.raisons;
@@ -89,7 +90,7 @@ export function dettesCloture({ an, fec, soldes, journauxOuverture, pieces, lien
   /** facture de l'exercice : raisons qui l'écartent (vide = dette prouvée) et ligne de banque trouvée après la clôture @param {any} p @param {any} b */
   const juger = (p, b) => {
     /** @type {string[]} */ const rs = [], mots = motsDuVendeur(p.vendeur), sur = mots.length > 0 && Number.isSafeInteger(p.montant) && p.montant > 0;
-    if (p.montant_verifie !== true || !Number.isSafeInteger(p.montant) || p.montant <= 0) rs.push(R.montant);
+    if (!pieceVerifiee(p) || !Number.isSafeInteger(p.montant) || p.montant <= 0) rs.push(R.montant);
     if (!mots.length) rs.push(R.vendeur);
     if (mots.some((m) => PLATEFORMES.includes(m))) rs.push(R.plateforme);
     if (immos.has(p.cle)) rs.push(R.immobilisation);

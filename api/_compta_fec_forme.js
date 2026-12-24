@@ -1,7 +1,8 @@
 // Lot fec-forme-1 (étape 71, 23/12/2026) : forme du FEC d'une société, tirée de son journal rangé (jeu « journal-<e> »).
 // POST /api/compta?op=formefec&an=N&entite=E, robot « Journal de banque » après journalentite. Lit deux jeux par clé (journal de N, FEC de
 // N-1 pour les libellés) ; aucun document relu. Calcul : compta/preuves/forme-fec.js. Écrit une clé, toujours écrasée :
-// base-fec-forme:<e>:<N> { calcul, sources, erreur? | forme } : codes et nombres seulement, jamais une ligne, un compte ni un montant.
+// base-fec-forme:<e>:<N> { calcul, sources, erreur? | forme } : codes et nombres seulement, jamais une ligne, un compte ni un montant ; seule exception
+// (lot FCI-71j) : forme.pieces_a_relier, liste fermée { journal, num, cas, papier } (ni source, ni compte, ni tiers, ni montant).
 // Jeu déclaré mais introuvable = l'erreur remplace l'ancien résultat ; panne de lecture = rien d'écrit. Cas : docs/lancements/LOT-fec-forme-1.json.
 // Lot lmnp-fec-controle-2 (étape 77, f1 et f2, 24/12/2026) : entite=LMNP = location meublée. Journal lu dans le groupe de clés du journal LMNP
 // (api/_compta_journal_lmnp.js › CLES, trois clés sous le même calcul non nul, sinon « journal-incomplet ») ; FEC N-1 = jeu « fec » de l'an - 1

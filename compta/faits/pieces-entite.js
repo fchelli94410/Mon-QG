@@ -306,7 +306,16 @@ export function faitsPiece(sorte, p) {
 const docDe = (/** @type {any} */ p, /** @type {string} */ version, /** @type {string} */ ts) => /** @type {[string, any]} */ ([cleDoc(p.empreinte, version), { nom: p.nom, sources: [p.id], modifie: p.modifie || null, pages: null, origine: p.origine === 'ocr' ? 'ocr' : 'texte', version_code: version, texte_sha: ts }]);
 
 /**
- * Jeu « <sorte>-<entité> » de l'exercice. gl : totaux par compte ; dat : courus au 31/12 de l'exercice et intérêts versés dans
+ * Lot VR-1 : plusieurs grands livres différents pour la même société et la même année = aucun chiffre repris, jusqu'à ce qu'un seul reste.
+ * @param {any} gl valeur du jeu gl-<e> (ou ses documents) @returns {string | null} la raison, ou null (un seul document, ou aucun)
+ */
+export function grandsLivresEnDoute(gl) {
+  const n = gl && Array.isArray(gl.docs) ? gl.docs.length : 0;
+  return n > 1 ? `${n} grands livres différents rangés : lequel fait foi n'est pas établi` : null;
+}
+
+/**
+ * Jeu « <sorte>-<entité> » de l'exercice. gl : totaux par compte, aucun s'il y a plusieurs documents (lot VR-1) ; dat : courus au 31/12 de l'exercice et intérêts versés dans
  * l'exercice. Valeur absente ou en double = « à prouver ».
  * fac : factures lues sans refus (n°, date, T.T.C., taux, lignes) ; une facture refusée ou un n° en double = « à prouver ».
  * sci (lot C2-SCI-A) : une ligne par SCI attendue (attendus = ids réglés) ; aucune pièce, deux pièces ou une pièce refusée = « à prouver ».
@@ -316,7 +325,14 @@ export function jeuPieces(sorte, entite, an, lus, maintenant, attendus = [], jur
   const mot = `${sorte}-${String(entite).toLowerCase()}`, version = VERSIONS[sorte];
   /** @type {string[]} */ const aProuver = [];
   let contenu;
-  if (sorte === 'gl') {
+  const doute = sorte === 'gl' ? grandsLivresEnDoute({ docs: lus }) : null;
+  if (doute) {
+    aProuver.push(doute);
+    const tries = [...lus].sort((a, b) => a.doc[0].localeCompare(b.doc[0])); // l'ordre des noms de fichiers ne change pas le jeu
+    // refus de lecture gardés document par document : le restant retrouve les siens, et seulement les siens
+    contenu = { regle: 'plusieurs grands livres du cabinet différents pour l\'exercice : aucun total ni écriture repris tant qu\'un seul ne reste pas', version_code: version, docs: tries.map((x) => x.doc[0]), totaux: {}, a_prouver: aProuver,
+      refus_par_doc: Object.fromEntries(tries.map((x) => [x.doc[0], x.refus.map((r) => r.raison)])) };
+  } else if (sorte === 'gl') {
     /** @type {Record<string, { debit: number, credit: number, solde: number }>} */ const totaux = {};
     /** @type {Map<string, { debit: number, credit: number, n: number, refus: string[] }>} */ const parCompte = new Map();
     for (const { faits } of lus) for (const [, v] of faits) {

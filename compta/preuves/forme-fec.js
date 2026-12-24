@@ -7,13 +7,20 @@
 // Lot lmnp-date-piece-1 (étape 77 c6, 24/12/2026) : date de pièce (BOI-CF-IOR-60-40-20 § 190 ; PCG art. 1032-1 et 1032-2). Date rangée sur
 // l'écriture (pieceDate, vraie date AAAA-MM-JJ) = prise, dite date-piece-lue ; présente mais illisible = jamais prise, alerte ; null ou
 // absente = absente, sans alerte. Sans date : banque = ligne du relevé ; à-nouveaux = date d'écriture, dite ; liste fermée de la config
-// (cfg.natures_pieces, facultative, LMNP seulement) : pièce interne ou échéancier = date d'écriture (date conventionnelle), dite à part ;
+// (cfg.natures_pieces, facultative ; location meublée, et sociétés depuis le lot FCI-71i) : pièce interne ou échéancier = date d'écriture (date conventionnelle), dite à part ;
 // sinon erreur date-piece-non-rangee. Liste mal formée = ignorée en entier, erreur. Fiche : docs/lancements/LOT-lmnp-date-piece-1.json.
 import { genererFEC } from '../../api/_fec.js';
 import { controleConformiteFEC } from '../../api/_fec_conformite.js';
 import { comptesCreesNotaire } from '../faits/journal-entite.js';
 
-export const VERSION_FORME_FEC = 'forme-fec-7';
+// Lot FCI-71j : écriture sans date lue ni nature, qui dit ce qui manque (pieceManque { cas, papier }, posé par journal-entite.js) : erreur
+// date-piece-<cas> au lieu de date-piece-non-rangee, et une entrée { journal, num, cas, papier } dans pieces_a_relier (ni source, ni compte,
+// ni tiers, ni montant) ; un papier rangé n'y est jamais dit manquant. pieceManque mal formé : date-piece-non-rangee + alerte ; avec une date
+// lue : la date gagne, alerte ; banque et à-nouveaux : ignoré. Fiche : docs/lancements/LOT-FCI-71j.json.
+export const VERSION_FORME_FEC = 'forme-fec-8';
+const CAS_MANQUE = new Set(['releve-non-relie', 'lecture-ia']);
+/** pieceManque lisible : cas connu et papier non vide @param {any} m */
+const manqueLisible = (m) => !!m && typeof m === 'object' && !Array.isArray(m) && CAS_MANQUE.has(m.cas) && typeof m.papier === 'string' && m.papier.trim() !== '';
 const PROUVES = new Set(['prouve', 'reliee']);
 const NATURES = new Set(['interne', 'echeancier']);
 /** vraie date AAAA-MM-JJ du calendrier @param {any} d */
@@ -118,6 +125,7 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
   };
 
   let lignes = 0;
+  /** @type {{ journal: string, num: string, cas: string, papier: string }[]} */ const aRelier = [];
   /** @type {Set<string>} */ const numeros = new Set();
   /** @type {Map<string, { n: number, date: string, d: number, c: number }>} */ const suites = new Map();
   /** @type {Map<string, { s: number, n: number, nonNul: boolean }>} */ const lettres = new Map();
@@ -148,6 +156,7 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
     const journalLib = libJournal.get(jr) || '';
     if (!journalLib) plus(erreurs, 'journal-sans-libelle', ls.length);
     let pieceDate = '';
+    const manque = x.pieceManque === undefined || x.pieceManque === null ? null : x.pieceManque;
     const rangee = x.pieceDate === undefined || x.pieceDate === null || x.pieceDate === '' ? null : x.pieceDate;
     if (rangee !== null && !vraieDate(rangee)) plus(alertes, 'date-piece-illisible', ls.length);
     const nature = x.origine === 'banque' || an1 ? null : natureDe(x);
@@ -158,7 +167,9 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
       if (rangee > String(x.date)) plus(alertes, 'date-piece-apres-ecriture', ls.length);
       if (rangee < `${an}-01-01`) plus(alertes, 'date-piece-avant-exercice', ls.length);
     } else if (nature) { pieceDate = x.date; plus(dits, nature === 'interne' ? 'date-piece-interne' : 'date-piece-echeancier', ls.length); }
-    else plus(erreurs, 'date-piece-non-rangee', ls.length);
+    else if (manque !== null && manqueLisible(manque)) { plus(erreurs, `date-piece-${manque.cas}`, ls.length); aRelier.push({ journal: jr, num: String(x.num || ''), cas: manque.cas, papier: manque.papier.trim() }); }
+    else { plus(erreurs, 'date-piece-non-rangee', ls.length); if (manque !== null) plus(alertes, 'piece-manque-illisible', ls.length); }
+    if (manque !== null && pieceDate && x.origine !== 'banque' && !an1) plus(alertes, 'piece-manque-et-date', ls.length);
     if (ls.some((/** @type {any} */ y) => y.statut === 'repris-cabinet')) plus(dits, 'reprises-cabinet');
     return { ...x, journalLib, pieceDate, lignes: ls.map((/** @type {any} */ y) => {
       const c = String(y.compte || '');
@@ -211,7 +222,7 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
   // contrôles communs : seulement leur nom et leur nombre (leurs détails portent comptes et montants)
   // champs vides, lettrage et numérotation : chaque cause est déjà comptée une par une plus haut ; le contrôle commun ne compte à part
   // que s'il voit une faute sans qu'aucune de ces causes n'ait été vue ici
-  const dejaDits = { obligatoires: ['reference-de-piece-absente', 'libelle-ecriture-absent', 'compte-illisible', 'journal-sans-libelle', 'date-piece-non-rangee', 'libelle-a-verifier', 'libelle-ambigu', 'compte-sans-libelle', 'tiers-sans-nom', 'tiers-ambigu'], numerotation: ['numero-rupture', 'numero-illisible', 'date-qui-recule', 'numero-en-double'] };
+  const dejaDits = { obligatoires: ['reference-de-piece-absente', 'libelle-ecriture-absent', 'compte-illisible', 'journal-sans-libelle', 'date-piece-non-rangee', 'date-piece-releve-non-relie', 'date-piece-lecture-ia', 'libelle-a-verifier', 'libelle-ambigu', 'compte-sans-libelle', 'tiers-sans-nom', 'tiers-ambigu'], numerotation: ['numero-rupture', 'numero-illisible', 'date-qui-recule', 'numero-en-double'] };
   for (const k of c.controles) if (!k.ok && !(/** @type {any} */ (dejaDits)[k.id] || []).some((/** @type {string} */ x) => erreurs[x])) plus(erreurs, `fec-${k.id}`, k.nombre);
-  return { statut: Object.keys(erreurs).length ? 'forme-en-erreur' : 'forme-brouillard', transmissible: false, ordre_validation: 'non-verifiable', ecritures: ecritures.length, lignes, erreurs, alertes, dits };
+  return { statut: Object.keys(erreurs).length ? 'forme-en-erreur' : 'forme-brouillard', transmissible: false, ordre_validation: 'non-verifiable', ecritures: ecritures.length, lignes, erreurs, alertes, dits, ...(aRelier.length ? { pieces_a_relier: aRelier } : {}) };
 }
