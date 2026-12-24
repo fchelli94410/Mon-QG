@@ -1,0 +1,141 @@
+{
+ "lot": "memoire-classement-1",
+ "code": "9a927506b55145aeb0de888e3ae4178dd82d2a79",
+ "cas": [
+  {
+   "cas": "passage ordinaire : environ 6 000 textes et pièces jointes déjà connus, 5 nouveaux",
+   "conforme": true,
+   "resultat": "essai 1 : 3e passage, 0 texte et 0 pièce jointe redemandés, même résultat ; une pièce neuve est seule demandée, puis gardée"
+  },
+  {
+   "cas": "premier passage, aucun fichier gardé",
+   "conforme": true,
+   "resultat": "essai 1 : rien n’est gardé des valeurs seulement notées ; le fichier est écrit au passage qui les reçoit de la base"
+  },
+  {
+   "cas": "version de lecture changée (code d’un lecteur modifié)",
+   "conforme": true,
+   "resultat": "essai 4 : la valeur gardée est celle que la base a encore à la même date ; sa version est refusée comme avant et le texte est relu. Si la base a une valeur neuve, sa date diffère et elle est demandée (essai 2)"
+  },
+  {
+   "cas": "ancienne version encore réutilisable (lecture sans OCR)",
+   "conforme": true,
+   "resultat": "essai 4 : prise dans le fichier par la même règle reemploi, sans rien demander"
+  },
+  {
+   "cas": "passage complet de contrôle (sans_cache = oui)",
+   "conforme": true,
+   "resultat": "essai 5 : fichier ni lu ni écrit, tout relu ; au passage suivant les valeurs réécrites sont demandées à la base"
+  },
+  {
+   "cas": "valeur notée pendant le passage mais refusée ou non écrite par la base",
+   "conforme": true,
+   "resultat": "essai 9 : la valeur refusée par la base n’est pas dans le fichier"
+  },
+  {
+   "cas": "clé absente de la base (environ 400 par passage)",
+   "conforme": true,
+   "resultat": "essai 8 : demandée à chacun des deux passages, jamais gardée comme absente"
+  },
+  {
+   "cas": "fichier de plus de 7 jours, daté du futur, ou écrit par un autre code de cette mémoire",
+   "conforme": true,
+   "resultat": "essai 6 : sept jours, date du futur et autre code : jeté, tout vient de la base, nouvelle date de départ"
+  },
+  {
+   "cas": "fichier abîmé, coupé, fabriqué ou chiffré avec une autre clé",
+   "conforme": true,
+   "resultat": "essai 6 : octet changé, fichier coupé, vide ou d’une autre clé : « fichier illisible », même résultat"
+  },
+  {
+   "cas": "appli plus ancienne, qui ne connaît pas le mode « liste »",
+   "conforme": true,
+   "resultat": "essai 7 : refus du mode liste : fichier laissé tel quel, tout vient de la base"
+  },
+  {
+   "cas": "serveur sans le secret long de Microsoft (mot de passe de l’appli seul)",
+   "conforme": true,
+   "resultat": "essais 7 et 10 : pas de clé avec le seul mot de passe de l’appli, passage comme avant"
+  },
+  {
+   "cas": "passage 2025 puis passage 2026 : pièces différentes",
+   "conforme": true,
+   "resultat": "essai 9 : deux passages aux textes différents (deux jeux de clés, pas deux vraies années), les deux restent dans le fichier sous leur propre empreinte"
+  },
+  {
+   "cas": "passage coupé, annulé ou hors délai avant la fin des pièces",
+   "conforme": true,
+   "resultat": "essai 8 : sans la fin des pièces, le fichier n’est pas touché"
+  },
+  {
+   "cas": "rien de nouveau dans ce passage",
+   "conforme": true,
+   "resultat": "essai 1 : « fichier inchangé », rien n’est écrit ni envoyé au cache"
+  },
+  {
+   "cas": "cache de GitHub muet, plein ou vidé après 7 jours sans usage",
+   "conforme": true,
+   "resultat": "essais 6 et 11 : sans fichier tout vient de la base ; les deux étapes du cache ont continue-on-error et cinq minutes au plus. Pas essayé sur le vrai GitHub avant la mise en ligne"
+  },
+  {
+   "cas": "passage qui finit rouge à cause d’un écart compta",
+   "conforme": true,
+   "resultat": "essai 11 : l’étape qui garde le fichier tourne sauf annulation (texte du robot lu ; vrai GitHub au premier passage)"
+  },
+  {
+   "cas": "copie du dépôt par un inconnu qui ouvre une demande de fusion et lit le cache",
+   "conforme": true,
+   "resultat": "essai 9 : aucun mot, aucune clé lisible dans le fichier ; documentation de GitHub lue le 24/12 : une demande de fusion venue d’ailleurs lit ce cache mais n’écrit pas celui de main"
+  },
+  {
+   "cas": "lancement « depuis la base » par le secours",
+   "conforme": true,
+   "resultat": "essai 11 : classement-base.mjs n’utilise pas cette mémoire et l’étape du cache est sautée"
+  },
+  {
+   "cas": "texte rangé chiffré en base (secret ou texte long)",
+   "conforme": true,
+   "resultat": "essai 9 : le vrai texte est rendu, absent en clair du fichier"
+  },
+  {
+   "cas": "lecture corrigée en base depuis le dernier passage, même version de lecture",
+   "conforme": true,
+   "resultat": "essai 2 : la nouvelle valeur est demandée, même résultat que tout relire en base"
+  },
+  {
+   "cas": "ligne effacée en base depuis le dernier passage (purge)",
+   "conforme": true,
+   "resultat": "essai 3 : redemandée, relue, et sortie du fichier"
+  },
+  {
+   "cas": "valeur réécrite pendant le passage, après la liste",
+   "conforme": true,
+   "resultat": "essai 2 : redemandée au passage suivant"
+  },
+  {
+   "cas": "liste coupée, vide, en erreur ou plus courte que le total de la base",
+   "conforme": true,
+   "resultat": "essai 7 : ce qui manque dans la liste est demandé à la base, même résultat"
+  },
+  {
+   "cas": "journal public : la clé du fichier",
+   "conforme": true,
+   "resultat": "essai 10 : ni clé, ni texte, ni empreinte dans les phrases écrites ; essai 11 : seule la sortie « memoire=oui »"
+  },
+  {
+   "cas": "valeur changée à la main en SQL sans toucher la date",
+   "conforme": true,
+   "resultat": "essai 6 : le fichier est jeté à sept jours même réécrit entre-temps ; règle écrite en tête de memoire-fichier.js"
+  },
+  {
+   "cas": "deux passages le même jour, ou une nouvelle tentative",
+   "conforme": true,
+   "resultat": "essai 11 : nom de cache par passage et par tentative ; essai 6 : la date de départ survit à la réécriture"
+  },
+  {
+   "cas": "plus de 1 000 clés dans la liste",
+   "conforme": true,
+   "resultat": "essai 10 : trois pages triées lues en entier ; page en erreur = liste refusée"
+  }
+ ]
+}

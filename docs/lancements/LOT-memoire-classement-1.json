@@ -1,0 +1,178 @@
+{
+ "lot": "memoire-classement-1",
+ "demande": [
+  "« chaque robot ne lit que ce qui est nouveau » (coordinateur, 23/12 23 h 24 UTC), et « le morceau seulement le nouveau vient juste après l’arrêt : c’est lui qui baisse vraiment la consommation » (23 h 50 UTC). Ce lot : le robot Classement seulement, et dans ce robot sa mémoire seulement."
+ ],
+ "existant": "À chaque passage, le Classement redemande à l’appli toute sa mémoire (compta/preuves/cache-robot.js, op cacherobot, table qg_etat). Journal du 23/12 (passage 51344334828) : environ 7 400 clés demandées, 7 000 trouvées, 0 rangée, rien de nouveau. Mesuré dans la base le 24/12 : 13,4 Mo stockés, dont 12,4 pour les textes lus (lecture:, environ 2 800 lignes, 5 changées en 24 h) et 0,3 pour les pièces jointes (pj:, environ 3 400 lignes, 0 changée). Ces deux familles sont rangées sous l’empreinte de leur contenu ou du message : une même clé garde la même valeur tant que la version de lecture ne change pas. Restent fichier: et fouille: (0,7 Mo), qui peuvent changer.",
+ "methode": "Trois façons : a) croire un fichier gardé d’un passage à l’autre, avec une durée : refusé avant code, une lecture corrigée en base serait ignorée ; b) pièce jointe GitHub, comme la sauvegarde de nuit : marche, mais demande du code de téléchargement et de tri ; c) RETENU : la base reste juge de chaque ligne. Au départ, op=cacherobot (mode nouveau « liste ») rend la liste des clés lecture: et pj: avec leur date d’écriture « maj » (environ 6 200 lignes courtes, estimé à moins d’un Mo), et la clé qui ouvre le fichier. Une valeur gardée ne sert que si la base a encore cette clé, à la même date ; sinon elle est demandée à la base comme avant. fichier: et fouille: viennent toujours de la base. Le fichier est dans le cache de GitHub Actions (actions/cache restore et save, gratuit), chiffré AES-256-GCM : le cache d’un dépôt public est lisible par une demande de fusion venue d’ailleurs, qui ne peut pas écrire celui de main. Sa clé est tirée des secrets du serveur par HMAC avec une étiquette à elle, jamais celle qui chiffre les valeurs en base, et seulement si le secret long de Microsoft est posé (jamais avec le seul mot de passe de l’appli). Le fichier ne garde que des valeurs reçues de la base, jamais une valeur seulement notée. Au bout de 7 jours, ou si le code de cette mémoire change (côté robot ou côté appli), il est jeté.",
+ "preuve_de_fin": "Essais avec une fausse base : 2e passage, 0 valeur lecture: ou pj: demandée, même résultat que sans le fichier ; une valeur réécrite en base est redemandée. En vrai, au premier passage que l’hébergeur permettra : la ligne « mémoire du robot » dit combien viennent du fichier et combien de la base, et la ligne « transfert par l’appli » baisse au passage suivant.",
+ "cas_reels": [
+  {
+   "cas": "passage ordinaire : environ 6 000 textes et pièces jointes déjà connus, 5 nouveaux",
+   "attendu": "les connus viennent du fichier, les nouveaux de la base, même résultat",
+   "piege": false
+  },
+  {
+   "cas": "premier passage, aucun fichier gardé",
+   "attendu": "tout vient de la base comme avant, le fichier est écrit",
+   "piege": false
+  },
+  {
+   "cas": "version de lecture changée (code d’un lecteur modifié)",
+   "attendu": "le texte gardé d’une autre version n’est pas pris : la base est demandée, elle peut avoir la nouvelle",
+   "piege": true
+  },
+  {
+   "cas": "ancienne version encore réutilisable (lecture sans OCR)",
+   "attendu": "prise dans le fichier, même règle que pour la base",
+   "piege": true
+  },
+  {
+   "cas": "passage complet de contrôle (sans_cache = oui)",
+   "attendu": "fichier ignoré, tout est relu et réécrit en base : les dates changent, le passage suivant reprend donc les nouvelles valeurs",
+   "piege": true
+  },
+  {
+   "cas": "valeur notée pendant le passage mais refusée ou non écrite par la base",
+   "attendu": "pas mise dans le fichier : relue au passage suivant, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "clé absente de la base (environ 400 par passage)",
+   "attendu": "redemandée à chaque passage, jamais gardée comme absente",
+   "piege": true
+  },
+  {
+   "cas": "fichier de plus de 7 jours, daté du futur, ou écrit par un autre code de cette mémoire",
+   "attendu": "jeté, tout est relu en base, nouveau fichier",
+   "piege": true
+  },
+  {
+   "cas": "fichier abîmé, coupé, fabriqué ou chiffré avec une autre clé",
+   "attendu": "refusé par le chiffrement, tout vient de la base, une phrase le dit",
+   "piege": true
+  },
+  {
+   "cas": "appli plus ancienne, qui ne connaît pas le mode « liste »",
+   "attendu": "aucun fichier lu ni écrit, passage comme avant",
+   "piege": true
+  },
+  {
+   "cas": "serveur sans le secret long de Microsoft (mot de passe de l’appli seul)",
+   "attendu": "aucun fichier lu ni écrit, passage comme avant",
+   "piege": true
+  },
+  {
+   "cas": "passage 2025 puis passage 2026 : pièces différentes",
+   "attendu": "le fichier garde les deux, sans mélange : la clé est l’empreinte du contenu",
+   "piege": true
+  },
+  {
+   "cas": "passage coupé, annulé ou hors délai avant la fin des pièces",
+   "attendu": "pas de nouveau fichier, l’ancien reste, rien de perdu en base",
+   "piege": true
+  },
+  {
+   "cas": "rien de nouveau dans ce passage",
+   "attendu": "le fichier n’est pas réécrit, sa date de départ ne bouge pas",
+   "piege": true
+  },
+  {
+   "cas": "cache de GitHub muet, plein ou vidé après 7 jours sans usage",
+   "attendu": "le passage continue comme avant, jamais rouge pour ça",
+   "piege": true
+  },
+  {
+   "cas": "passage qui finit rouge à cause d’un écart compta",
+   "attendu": "le fichier est gardé quand même",
+   "piege": true
+  },
+  {
+   "cas": "copie du dépôt par un inconnu qui ouvre une demande de fusion et lit le cache",
+   "attendu": "il n’a qu’un fichier chiffré ; il ne peut ni avoir la clé ni remplacer le fichier de main",
+   "piege": true
+  },
+  {
+   "cas": "lancement « depuis la base » par le secours",
+   "attendu": "rien ne change : il n’utilise pas cette mémoire",
+   "piege": true
+  },
+  {
+   "cas": "texte rangé chiffré en base (secret ou texte long)",
+   "attendu": "gardé seulement dans le fichier chiffré, jamais en clair sur le disque ni au journal",
+   "piege": true
+  },
+  {
+   "cas": "lecture corrigée en base depuis le dernier passage, même version de lecture",
+   "attendu": "date différente : la nouvelle valeur est demandée, jamais l’ancienne",
+   "piege": true
+  },
+  {
+   "cas": "ligne effacée en base depuis le dernier passage (purge)",
+   "attendu": "absente de la liste : la valeur gardée ne sert pas et sort du fichier",
+   "piege": true
+  },
+  {
+   "cas": "valeur réécrite pendant le passage, après la liste",
+   "attendu": "gardée avec la date de la liste, donc redemandée au passage suivant",
+   "piege": true
+  },
+  {
+   "cas": "liste coupée, vide, en erreur ou plus courte que le total de la base",
+   "attendu": "une clé absente de la liste est demandée à la base : jamais un papier caché",
+   "piege": true
+  },
+  {
+   "cas": "journal public : la clé du fichier",
+   "attendu": "jamais écrite au journal, ni dans une variable ou une sortie d’étape, ni dans une erreur",
+   "piege": true
+  },
+  {
+   "cas": "valeur changée à la main en SQL sans toucher la date",
+   "attendu": "seule voie qui échappe à la liste : vue au plus tard 7 jours après ; règle écrite dans le code : supprimer la ligne ou mettre maj = now()",
+   "piege": true
+  },
+  {
+   "cas": "deux passages le même jour, ou une nouvelle tentative",
+   "attendu": "un nom de cache par passage et par tentative, le plus récent est repris ; la date de départ du fichier survit aux réécritures",
+   "piege": true
+  },
+  {
+   "cas": "plus de 1 000 clés dans la liste",
+   "attendu": "lue par pages triées ; une page en erreur = pas de fichier, passage comme avant",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "liste ou clé illisible (autre chose que 64 signes hexadécimaux) = pas de fichier, passage comme avant",
+  "service_sature": "cache de GitHub en panne : étape sans effet sur le résultat (continue-on-error) ; appli saturée : reprises comme avant",
+  "donnee_absente": "fichier, clé ou entrée absents : la base est demandée comme avant"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a14c6641665d54da6 (sonnet, lecture seule)",
+  "verdict": "pro",
+  "avis": "Premier avis « non » (agent a325ecea24ac635cc) : une lecture corrigée en base restait ignorée ; la clé du fichier ne devait ni ouvrir les valeurs de la base ni dépendre du seul mot de passe. Méthode changée : la base juge chaque ligne par sa date, clé à part. Second avis « pro », 0 GRAVE. MOYEN pris : changement SQL sans date, nom de cache unique et sauvegarde seulement après les pièces. FAIBLE pris : date de départ gardée, empreinte du code des deux côtés, liste par pages."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "journal du passage 51344334828 lu ; tailles et changements comptés dans la base le 24/12 à 2 h 07 UTC"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "origin/recette lue le 24/12 à 2 h 10 UTC ; à relire avant l’envoi"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "un accès nouveau : la liste des clés et une clé de fichier à part, rendues au robot qui lit déjà toutes ces valeurs, même contrôle du jeton (api/_compta_acces.js inchangé)"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "au moindre doute, la base est lue comme avant ; aucune écriture nouvelle en base"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; le fichier du cache expire seul"
+  }
+ }
+}
