@@ -68,4 +68,4 @@ test('cas 9 : sans od.notaire (location meublée, FCI) : dits et erreurs identiq
   assert.equal(r.erreurs['compte-sans-libelle'], 1); assert.equal(r.dits['libelle-pcg'], undefined);
 });
 
-test('version : forme-fec-7 (lot FCI-71h)', () => assert.equal(VERSION_FORME_FEC, 'forme-fec-7'));
+test('version : forme-fec-8 (lot FCI-71j)', () => assert.equal(VERSION_FORME_FEC, 'forme-fec-8'));

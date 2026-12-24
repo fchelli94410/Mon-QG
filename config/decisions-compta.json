@@ -15,6 +15,19 @@
       "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
     },
     {
+      "id": "lmnp-lettrage-booking",
+      "date": "2026-12-24",
+      "choix": "Lettrage du compte 467 de Booking : une facture du mois, ou un séjour écrit seul quand le bien n'a pas de facture ce mois-là, et les crédits de banque qui le paient reçoivent la même lettre. Le lien vient des récapitulatifs de versements imprimés : chaque séjour est rattaché à la facture du même bien et du mois de son départ, ou à sa propre ligne, et à son versement ; jamais parce qu'une somme tombe juste. Un versement qui paie des séjours de deux mois réunit les deux factures dans un seul groupe ; des versements du même montant que rien ne départage sont réunis aussi. La lettre est posée seulement si chaque facture est égale à la somme de ses séjours, ventes et commission, si chaque versement est payé en banque, si toutes les lignes sont au journal sur ce compte et si la somme du groupe est nulle au centime ; jamais un lettrage partiel ; sinon les lignes restent sans lettre, avec leur raison. Lettre provisoire et sans date tant que l'exercice est en brouillon. Aucune écriture, aucun solde, aucun statut de preuve ne change.",
+      "source": "BOI-CF-IOR-60-40-20, § 240 (version du 07/06/2017 lue ; définition du lettrage et de sa date dans le fichier des écritures comptables). LPF art. A47 A-1, VII : champs EcritureLet et DateLet, laissés à blanc si non utilisés (texte non relu ici). Aucun texte lu ne vise les plateformes de location : méthode de contrôle interne.",
+      "date_texte": "2017-06-07",
+      "passage": "Le lettrage de l’écriture fait référence au repère utilisé dans le système comptable",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent ada846ca959e480ba",
+      "rapport": "docs/lots/LOT-A77lk-regle.md",
+      "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
+    },
+    {
       "id": "lmnp-lettrage-plateformes",
       "date": "2026-12-24",
       "choix": "Lettrage du compte 467 d'une plateforme de location qui paie séjour par séjour (Airbnb, Abritel) : un versement imprimé et son paiement reçoivent la même lettre. Le groupe se forme par les documents (lignes du versement imprimé, ou pour Abritel lignes d'un même bien à la même date de paiement imprimée ; crédit de banque ou reçu PayPal qui le paie), jamais parce qu'une somme tombe juste. Des versements du même montant que rien ne départage font un seul groupe. La lettre est posée seulement si le paiement est établi, si toutes les lignes sont au journal sur ce compte et si leur somme est nulle au centime ; sinon la ligne reste sans lettre, avec sa raison. Tant que l'exercice est en brouillon, la lettre est provisoire et sans date, refaite à chaque calcul ; la lettre définitive et sa date se posent une seule fois, à la validation. Le lettrage ne change aucune écriture, aucun solde et aucun statut de preuve.",

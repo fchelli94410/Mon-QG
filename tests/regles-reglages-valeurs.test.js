@@ -311,7 +311,7 @@ test('FCI, greffe : dépôt un mois après l\'approbation, deux en ligne ; caté
 const TABLEAU = JSON.parse(fs.readFileSync(path.join(RACINE, 'tests/regles-reglages-valeurs.json'), 'utf8')), OU = ' › ';
 /** fichiers dont chaque nombre est au tableau ; à droite, les clés écartées (config/fiscalite.json a son propre tableau, lot 51r) */
 const SUIVIS = /** @type {Record<string, RegExp | null>} */ ({
-  'classement.json': null, 'fin-lmnp.json': null, 'journal-entites.json': null, 'journal-gerants.json': null, 'intermediaires.json': null, 'taxe-tva.json': null, 'paypal-versements.json': null, 'lignes-conciergerie.json': null,
+  'classement.json': null, 'fin-lmnp.json': null, 'journal-entites.json': null, 'journal-gerants.json': null, 'intermediaires.json': null, 'taxe-tva.json': null, 'paypal-versements.json': null, 'paypal-lien.json': null, 'lignes-conciergerie.json': null,
   'factures.json': /^devises\.taux\./, // taux de change publiés, par année : des valeurs lues, pas des règles
   'pointage.json': null, 'rythmes-releves.json': null,
   'liasse-cases.json': /^millesime$/, // année de l'imprimé

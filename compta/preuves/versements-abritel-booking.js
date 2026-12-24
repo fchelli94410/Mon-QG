@@ -96,6 +96,11 @@ export function versementsBooking(lus, cfg, devise) {
   return { versements: [...par.values()], lignes };
 }
 
+/** pourquoi un séjour imprimé ne prouve rien, ou null @param {any} l séjour de versementsBooking @param {Set<any>} autres réservations des autres biens */
+const douteSejour = (l, autres) => [l.non, ...l.doutes, l.code ? null : 'séjour sans numéro de réservation', autres.has(l.code) ? 'même réservation sous deux biens' : null, [l.brut, l.frais, l.net].every(entier) && l.brut - l.frais === l.net ? null : 'net imprimé différent de brut moins commission', l.brut > 0 ? null : 'montant du séjour nul ou négatif'].find(Boolean) || null;
+const ATTENTE = 'facture en attente de décision pour ce mois (doublon, rectificatif ou lecture incomplète)';
+const DATES = 'dates d\'un séjour illisibles dans un récapitulatif', SANS_RECAP = 'aucun récapitulatif de versements lu pour ce bien', RECAP_FAUX = 'récapitulatif de versements illisible ou vide', MOIS_VIDE = 'aucun séjour parti dans le mois sur les récapitulatifs', VENTES = 'ventes de la facture différentes de la somme des séjours partis dans le mois', COMMISSIONS = 'commission de la facture différente de celle retenue sur les versements du mois';
+
 /**
  * Preuve du paiement d'une facture Booking du mois.
  * @param {{ an: number, pieces?: any[] | null, devise: any, classement: any[], banque: any[], motif: RegExp }} e pieces : récapitulatifs du jeu « taxe-tva » de tous les biens, avec leurs faits ; null = non lus
@@ -107,17 +112,64 @@ export function paiementsBooking({ an, pieces, devise, classement, banque, motif
   return (f) => {
     const non = (/** @type {string} */ raison, cheval = false) => ({ raison, commission: null, cheval });
     const siennes = versementsDe({ pieces: toutes }, f.bien);
-    if (!siennes.length) return non('aucun récapitulatif de versements lu pour ce bien');
-    if (siennes.some((/** @type {any} */ p) => p.illisible || !Array.isArray(p.faits) || !p.faits.length)) return non('récapitulatif de versements illisible ou vide');
+    if (!siennes.length) return non(SANS_RECAP);
+    if (siennes.some((/** @type {any} */ p) => p.illisible || !Array.isArray(p.faits) || !p.faits.length)) return non(RECAP_FAUX);
     const lus = lignesVersements(siennes), k = versementsBooking(lus, BOOKING, devise), autres = new Set(lignesVersements(toutes.filter((p) => !memeBien(p.bien, f.bien) && Array.isArray(p.faits))).map((/** @type {any} */ x) => x.reference));
-    if (k.lignes.some((l) => !dateOk(l.debut) || !dateOk(l.fin))) return non('dates d\'un séjour illisibles dans un récapitulatif');
+    if (k.lignes.some((l) => !dateOk(l.debut) || !dateOk(l.fin))) return non(DATES);
     const mois = k.lignes.filter((l) => l.fin.slice(0, 7) === f.periode), cheval = mois.some((l) => l.debut < debut && l.fin > debut);
-    if (!mois.length) return non('aucun séjour parti dans le mois sur les récapitulatifs');
-    const doute = mois.flatMap((l) => [l.non, ...l.doutes, l.code ? null : 'séjour sans numéro de réservation', autres.has(l.code) ? 'même réservation sous deux biens' : null, [l.brut, l.frais, l.net].every(entier) && l.brut - l.frais === l.net ? null : 'net imprimé différent de brut moins commission', l.brut > 0 ? null : 'montant du séjour nul ou négatif']).find(Boolean);
+    if (!mois.length) return non(MOIS_VIDE);
+    const doute = mois.map((l) => douteSejour(l, autres)).find(Boolean);
     if (doute) return non(`séjour du mois : ${doute}`, cheval);
-    if (mois.reduce((t, l) => t + l.brut, 0) !== f.brut) return non('ventes de la facture différentes de la somme des séjours partis dans le mois', cheval);
+    if (mois.reduce((t, l) => t + l.brut, 0) !== f.brut) return non(VENTES, cheval);
     const juge = jugePaiements({ an, tous: k.versements, credits: pourBien(credits, f.bien), rejets, delai: BOOKING.delaiBanque, avantNonLus: true }), impaye = mois.map((l) => juge(l.versement)).find(Boolean);
     if (impaye) return non(impaye, cheval);
-    return { raison: null, commission: mois.reduce((t, l) => t + l.frais, 0) === f.frais ? null : 'commission de la facture différente de celle retenue sur les versements du mois', cheval };
+    return { raison: null, commission: mois.reduce((t, l) => t + l.frais, 0) === f.frais ? null : COMMISSIONS, cheval };
   };
+}
+
+/**
+ * Lot A77lk : lignes de Booking au journal (facture du mois, ou séjour écrit seul) et crédits qui les paient, pour le lettrage du compte de la
+ * plateforme. Un groupe = tout ce que les récapitulatifs relient de proche en proche : la facture et ses séjours, le versement et ses séjours,
+ * les versements du même montant que rien ne départage. Une seule raison sur un seul élément laisse tout le groupe sans lettre.
+ * @param {{ an: number, factures: { doc: string, bien: any, periode: string, ventes: any, commission: any }[], pieces?: any[] | null, devise: any, classement: any[], banque: any[], motif: RegExp, attente?: any[] }} e
+ *   attente : documents « à prouver » du jeu de factures ; factures : lignes du jeu de factures ; pieces : récapitulatifs du jeu « taxe-tva » de tous les biens, avec leurs faits ; null = non lus
+ * @returns {{ date: string | null, lignes: string[], credits: string[], recus: string[], raison: string | null, sejours: string[] }[]} lignes : document
+ *   d'une facture ou fait d'un séjour sans facture ; sejours : faits des séjours compris dans une facture, qui ne doivent pas être écrits aussi à part
+ */
+export function groupesBooking({ an, factures, pieces, devise, classement, banque, motif, attente = [] }) {
+  const toutes = (pieces || []).filter((p) => p && p.sorte === 'versements-booking'), rejets = rejetsDe(banque, motif), credits = creditsDe(classement, BOOKING.reglesBanque);
+  /** @type {any[]} */ const biens = [], out = [];
+  for (const b of [...toutes.map((p) => p.bien), ...factures.map((f) => f.bien)]) if (!biens.some((x) => memeBien(x, b))) biens.push(b);
+  // document lu mais mis en attente (doublon, rectificatif, période illisible) : son bien n'est pas connu, son mois attend pour tous les biens
+  const enAttente = (/** @type {string} */ mois) => (attente.some((x) => x && x.doc && (!x.periode || x.periode === mois)) ? ATTENTE : null);
+  const lisible = (/** @type {any} */ p) => !p.illisible && Array.isArray(p.faits) && p.faits.length > 0;
+  for (const bien of biens) {
+    const siennes = versementsDe({ pieces: toutes }, bien), notes = factures.filter((f) => memeBien(f.bien, bien)), lus = lignesVersements(siennes.filter(lisible)), k = versementsBooking(lus, BOOKING, devise);
+    const ailleurs = lignesVersements(toutes.filter((p) => !memeBien(p.bien, bien) && Array.isArray(p.faits))), autres = new Set(ailleurs.map((/** @type {any} */ x) => x.reference)), partages = new Set(ailleurs.map((/** @type {any} */ x) => x.versement));
+    const general = !siennes.length ? SANS_RECAP : !siennes.every(lisible) ? RECAP_FAUX : k.lignes.some((l) => !dateOk(l.debut) || !dateOk(l.fin)) ? DATES : null;
+    if (general) { out.push(...notes.map((f) => ({ date: null, lignes: [f.doc], credits: [], recus: [], raison: general, sejours: [] })), ...k.lignes.map((l) => ({ date: null, lignes: [String(l.cle)], credits: [], recus: [], raison: general, sejours: [] }))); continue; }
+    const face = facesPaiements({ an, tous: k.versements, credits: pourBien(credits, bien), rejets, delai: BOOKING.delaiBanque, avantNonLus: true });
+    const duMois = (/** @type {any} */ f) => k.lignes.filter((l) => l.fin.slice(0, 7) === f.periode), notesDe = (/** @type {any} */ l) => notes.filter((f) => f.periode === l.fin.slice(0, 7));
+    const faits = new Set();
+    for (const depart of [...notes, ...k.versements]) {
+      if (faits.has(depart)) continue;
+      /** factures, versements et séjours atteints depuis celui-ci */
+      const vus = new Set([depart]);
+      for (const x of vus) {
+        if (notes.includes(x)) duMois(x).forEach((l) => vus.add(l));
+        else if (k.versements.includes(x)) { k.lignes.filter((l) => l.versement === x).forEach((l) => vus.add(l)); face(x).versements.forEach((y) => vus.add(y)); }
+        else { vus.add(x.versement); notesDe(x).forEach((f) => vus.add(f)); }
+      }
+      vus.forEach((x) => faits.add(x));
+      const sesNotes = notes.filter((f) => vus.has(f)), ses = k.versements.filter((v) => vus.has(v)), sejours = k.lignes.filter((l) => vus.has(l)), faces = ses.map((v) => face(v));
+      const douteNote = (/** @type {any} */ f) => {
+        const mois = duMois(f), somme = (/** @type {string} */ c) => mois.reduce((t, l) => t + l[c], 0);
+        return notes.some((y) => y !== f && y.periode === f.periode) ? 'deux factures pour le même mois' : !mois.length ? MOIS_VIDE : somme('brut') !== f.ventes ? VENTES : somme('frais') !== f.commission ? COMMISSIONS : null;
+      };
+      const raison = [...sejours.map((l) => { const d = douteSejour(l, autres); return (d && `séjour : ${d}`) || enAttente(l.fin.slice(0, 7)); }), ...ses.map((v) => (partages.has(v.cle) ? 'même versement sous deux biens' : null)), ...sesNotes.map(douteNote), ...faces.map((f) => f.raison)].find(Boolean) || null;
+      const seuls = sejours.filter((l) => !notesDe(l).length);
+      out.push({ date: ses.map((v) => v.date).filter(dateOk).sort()[0] || null, lignes: [...sesNotes.map((f) => f.doc), ...seuls.map((l) => String(l.cle))], credits: [...new Set(faces.flatMap((f) => f.credits.map((c) => c.id)))], recus: [], raison, sejours: sejours.filter((l) => notesDe(l).length).map((l) => String(l.cle)) });
+    }
+  }
+  return out;
 }

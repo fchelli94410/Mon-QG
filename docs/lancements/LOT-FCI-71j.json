@@ -1,0 +1,99 @@
+{
+ "lot": "FCI-71j",
+ "demande": [
+  "Ordre du coordinateur, 24/12 5 h 44 UTC, mot pour mot : « Ensuite, les dates de pièce restantes : 37 pour FCI et 30 pour Chelsy. Pour chacune, soit la date est lue sur un papier déjà en base, soit l'appli dit quel papier manque. »",
+  "Suite du lot FCI-71i (dates lues ou internes, en recette 7984f2c5) : ce lot fait dire à l'appli, pour chaque écriture restante, quel papier manque ou ce qui manque à sa lecture (1er avis du lot 71i, agent a0a8d0869c1a322a5 : trois cas distincts, détail par écriture, champ ajouté à la liste fermée du jeu).",
+  "1er avis avant code (agent a2a047e15824984f0, « non », 5 MOYEN) pris dans cette fiche : codes ajoutés à dejaDits ; détail sans compte, source ni tiers ; inventaire = pièce interne datée de la clôture ; validation.js dans le lot ; banque reprise : papier nommé, recherche du document rangé reportée (fait: false partiel)."
+ ],
+ "existant": "Après 71i : FCI 23 lignes sans date (banque reprise du grand livre du cabinet, 5 jours, 11 lignes ; écritures d'inventaire de l'appli, 2 écritures, 12 lignes) ; Chelsy 2 lignes (don, reçu = fiche remplie par IA, journal-entite.js › C.don). forme-fec.js compte « date-piece-non-rangee » sans dire le papier. Le jeu journal-<e> garde une liste fermée de champs (api/_compta_journal_entite.js › ecrituresRangees) et le moteur commun compta/faits/journal.js (location meublée comprise) recopie une liste fermée de champs d'écriture. Le nouveau 408 du bloc « if (ouvert) » (fil 66d, 2026 et après) et les écritures fac-<n°> n'ont pas de date de pièce. Le commentaire de forme-fec.js:10 « LMNP seulement » est périmé. Écriture d'inventaire de l'appli : date de clôture fixée par le code (inventaire-entite.js:220-223) ; pour l'ICNE, la date d'arrêté imprimée (icneAu) est contrôlée au 31/12 en amont mais n'est pas portée par l'écriture ni par le type Icne ; pour les intérêts des conventions, le rapport n'a pas de date d'arrêté ; en comptabilité, l'écriture d'inventaire est une pièce interne datée de la clôture (comme les dotations de la location meublée, natures_pieces « interne », lot lmnp-date-piece-1). compta/faits/validation.js:16-22 tient une liste fermée des champs d'écriture (CHAMPS_ECRITURE). forme-fec.js:216 : dejaDits.obligatoires ne connaît que date-piece-non-rangee.",
+ "preuve_de_fin": "Tests sur données inventées : (1) journal-entite.js pose pieceManque { cas, papier } sur l'écriture sans date lue : « releve-non-relie » (banque reprise : « relevé du compte de banque du journal <code journal> couvrant le <date> », ligne non reliée à un relevé lu, compte non suivi), « lecture-ia » (don ; 408 et facture non parvenue venus des fiches IA) ; le texte ne porte ni numéro de compte, ni tiers, ni montant ; (2) inventaire : natures_pieces « interne » (journal de config od.inventaire, début « inv- ») de l'entrée FCI : dit date-piece-interne ; (3) journal.js et ecrituresRangees gardent pieceManque seulement s'il est rempli (jamais pieceManque: null) ; validation.js : pieceManque = champ d'écriture « preuve » (apparition ou disparition seule = preuve ; avec pieceDate changée = descriptif), test ; location meublée : journal de même empreinte (test) ; (4) forme-fec.js : sans date ni nature, pieceManque lisible → erreur date-piece-<cas> (ajoutée à dejaDits.obligatoires, test) et forme.pieces_a_relier = [{ journal, num, cas, papier }] (ni source, ni identifiant de fiche, ni compte, ni tiers, ni montant ; en-tête d'api/_compta_fec_forme.js:4 mis à jour) ; pieceManque illisible ou papier en espaces → date-piece-non-rangee + alerte piece-manque-illisible ; date lue + pieceManque → la date gagne, alerte ; banque et à-nouveaux : pieceManque ignoré ; VERSION_FORME_FEC forme-fec-8 ; (5) 408 du bloc « if (ouvert) » et fac-<n°> : date de la facture lue par programme, un numéro porté deux fois = aucune date, fiches IA = lecture-ia. Vraie base après recalcul (nouvelle clé du jeu, citée dans la fiche de fin) : FCI date-piece-non-rangee 23 → 0 (date-piece-releve-non-relie 11 lignes, date-piece-interne + 12), Chelsy 2 → 0 (date-piece-lecture-ia 2). Banque reprise : la recherche par programme du relevé rangé de chaque mois n'est PAS faite (fin : fait false partiel, lot suivant). Fiche de fin : lignes de banque reprise chiffrées en deux groupes (janvier : relevé rangé, non relié ; février à avril : absents selon la liste de config, non recherchés par programme) ; forme-fec-8 change la version des formes de la location meublée, pas leur contenu (test hors version) ; commentaire forme-fec.js:10 corrigé.",
+ "cas_reels": [
+  {
+   "cas": "FCI, banque reprise du grand livre du cabinet (banque-cabinet-<date>, 5 jours, 11 lignes ; compte bancaire fermé, non suivi par l'appli ; relevé de janvier rangé comme document, février à avril absents).",
+   "attendu": "pieceManque { cas: releve-non-relie, papier: « relevé du compte de banque du journal <code> couvrant le <date> : ligne non reliée à un relevé lu (compte non suivi) » } ; jamais « absent » (janvier est rangé) ; jamais la date du grand livre tenue pour lue ; recherche du document rangé reportée (fait false partiel). Liste de la forme nommée pieces_a_relier (pas « manques ») : un papier rangé n'y est jamais dit manquant.",
+   "piege": true
+  },
+  {
+   "cas": "FCI, écritures d'inventaire de l'appli (inv-…, journal OD, 2 écritures, 12 lignes) : ICNE (arrêté imprimé contrôlé au 31/12 en amont, non porté par l'écriture) et intérêts des conventions (rapport rangé).",
+   "attendu": "Pièce interne (état de calcul d'inventaire) datée de la clôture, PCG art. 112-3 : natures_pieces « interne » de l'entrée FCI, journal OD seulement, début « inv- » ; dit date-piece-interne ; une source d'un autre début ou d'un autre journal n'y tombe pas (test) ; aucun pieceManque.",
+   "piege": true
+  },
+  {
+   "cas": "Chelsy, don (don-<id>, 1 écriture, 2 lignes) : reçu = fiche remplie par IA, statut à prouver.",
+   "attendu": "pieceManque { cas: lecture-ia, papier: « reçu fiscal du don (fiche remplie par IA, non relue par programme) » }.",
+   "piege": false
+  },
+  {
+   "cas": "408 ou facture non parvenue venus des fiches IA (pas de jeu fac).",
+   "attendu": "pieceManque lecture-ia ; le texte du papier ne porte jamais l'identifiant de la fiche (il reste dans le journal seulement, test) ; aucune date.",
+   "piege": true
+  },
+  {
+   "cas": "408 du bloc « if (ouvert) » (ouverture rangée, 2026 et après) et écriture fac-<n°> : aucune en 2025.",
+   "attendu": "Jeu fac lu par programme : pieceDate = date de la facture ; fiches IA : lecture-ia.",
+   "piege": true
+  },
+  {
+   "cas": "Écriture d'une famille sans pieceManque ni date (lot futur).",
+   "attendu": "date-piece-non-rangee comme avant.",
+   "piege": true
+  },
+  {
+   "cas": "pieceManque mal formé (cas inconnu, papier vide).",
+   "attendu": "date-piece-non-rangee + alerte piece-manque-illisible ; jamais une date.",
+   "piege": true
+  },
+  {
+   "cas": "Location meublée : journal.js et forme-fec.js communs.",
+   "attendu": "Aucune écriture LMNP ne porte pieceManque : journal et forme de même contenu (empreinte des formes de test inchangée hors version).",
+   "piege": true
+  },
+  {
+   "cas": "Dépôt public : forme.manques rangée en base.",
+   "attendu": "forme.pieces_a_relier : journal, numéro, cas, papier seulement (aucune source, aucun identifiant de fiche, aucun numéro de compte, aucun nom de tiers, aucun montant) ; en-tête d'api/_compta_fec_forme.js:4 mis à jour dans le lot (liste fermée de ces 4 champs) ; tests sur données inventées.",
+   "piege": true
+  },
+  {
+   "cas": "Numéro de facture porté deux fois parmi les factures lues (fac-<n°>, 408 ouvert).",
+   "attendu": "Aucune date (comme datesFac du lot 71i).",
+   "piege": true
+  },
+  {
+   "cas": "Écriture qui porte à la fois une date lue et pieceManque ; pieceManque sur une écriture de banque ou d'à-nouveau.",
+   "attendu": "La date lue gagne, alerte piece-manque-et-date ; banque et à-nouveaux : pieceManque ignoré.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "pieceManque illisible : date-piece-non-rangee + alerte piece-manque-illisible ; natures_pieces illisible : erreur existante.",
+  "service_sature": "sans objet : calcul pur sur les jeux déjà lus, aucun service appelé.",
+  "donnee_absente": "Écriture sans date ni pieceManque : date-piece-non-rangee comme avant ; jamais la date d'écriture tenue pour lue."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a6697959288095422 (expert-comptable et lead développeur, indépendant de l'auteur ; 1er avis « non » de l'agent a2a047e15824984f0, 5 MOYEN pris)",
+  "verdict": "pro",
+  "avis": "0 GRAVE. MOYEN pris dans la fiche : papier sans identifiant de fiche, en-tête du contrat de base-fec-forme mis à jour ; liste nommée pieces_a_relier (un papier rangé n'est jamais dit manquant) et banque reprise chiffrée en deux groupes dans fin ; inventaire en pièce interne datée de la clôture (PCG 112-3, cohérent avec les dotations de la location meublée), motif corrigé (arrêté ICNE contrôlé en amont, non porté), règle limitée au journal OD avec test. FAIBLE : pieceManque « preuve » dans validation.js avec test ; forme-fec-8 = version seule pour la location meublée ; commentaire forme-fec.js:10."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot 71i en recette (7984f2c5) ; base relue le 24/12 (familles et nombres vérifiés par deux relecteurs)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "journal-entite.js (banque-cabinet, don, 408 ouvert, fac) : fil 66d prévenu le 24/12 vers 7 h 30 UTC ; config/journal-entites.json (natures_pieces FCI), journal.js, validation.js, forme-fec.js, api/_compta_journal_entite.js : aucun autre fil connu. En-tête d'api/_compta_fec_forme.js : aucun autre fil connu."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Jeux journal-fci et journal-chelsy 2025 lus par clé ; essais sur données inventées."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Moteur commun journal.js (champ ajouté seulement s'il est rempli, test d'empreinte LMNP) ; un papier dit manquant alors qu'il est rangé (évité : trois cas distincts) ; aucune date posée par ce lot hors factures lues par programme."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; journaux et formes recalculés au passage suivant."
+  }
+ }
+}

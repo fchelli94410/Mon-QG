@@ -113,7 +113,7 @@ export function construireJournal({ an, cfg, lignes = [], ouvertures = [], od = 
   }
   for (const [origine, liste] of /** @type {[string, any[]][]} */ ([['od', od], ['piece', pieces]])) {
     for (const x of liste) {
-      brutes.push({ journal: x.journal, journalLib: x.journalLib || x.journal, date: x.date, piece: x.piece || x.source, pieceDate: x.pieceDate || null, lib: x.lib || '', source: x.source, origine, ...(x.piece_ref !== undefined ? { piece_ref: x.piece_ref } : {}),
+      brutes.push({ journal: x.journal, journalLib: x.journalLib || x.journal, date: x.date, piece: x.piece || x.source, pieceDate: x.pieceDate || null, ...(x.pieceManque ? { pieceManque: x.pieceManque } : {}), lib: x.lib || '', source: x.source, origine, ...(x.piece_ref !== undefined ? { piece_ref: x.piece_ref } : {}),
         lignes: (x.lignes || []).map((/** @type {any} */ y) => ({ compte: y.compte, aux: y.aux || null, auxLib: y.auxLib || null, debit: y.debit || 0, credit: y.credit || 0, statut: y.statut || x.statut || 'a-prouver', raison: y.raison || x.raison || null, preuve: y.preuve || null, lettrage: y.lettrage || null, ...(y.causes !== undefined ? { causes: y.causes } : {}) })) });
     }
   }
