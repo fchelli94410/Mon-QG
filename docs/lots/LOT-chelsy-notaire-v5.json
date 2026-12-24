@@ -12,8 +12,7 @@
   }
  ],
  "regles_comptables": [
-  "chelsy-notaire-frais",
-  "chelsy-notaire-provision"
+  "chelsy-notaire-frais"
  ],
  "base": "78fe8c1a4557eeaddf6e3ac0db542678ed938253",
  "relu": "32be50a755df2c0f86b4bb531e4111f9db2b7760",
@@ -208,6 +207,12 @@
    "id": "chelsy-notaire-provision",
    "raison": "Retirée et remplacée par chelsy-notaire-frais : la provision versée au notaire n'est plus une charge en bloc ; chaque frais imputé au compte de l'entité sur le relevé du notaire est passé à sa nature et à son exercice (règle refaire-zero/chelsy/notaire-v4.md, expert « pro »).",
    "effet": "Journal CHELSY de l'exercice : OD NOTAIRE-PROV retirée, OD NOTAIRE-CORR, NOTAIRE-FRAIS et NOTAIRE-TRANSF écrites ; liasse 2033-B cases 242, 244, 300 et 330 changées ; impôt toujours « à prouver » (compte courant d'associé à prouver). Chiffré par les essais inventés (docs/essais/LOT-chelsy-notaire-v5.json) et en ligne au jeu journal-chelsy de l'exercice, sans montant réel ici."
+  }
+ ],
+ "regles_en_attente": [
+  {
+   "id": "chelsy-notaire-provision",
+   "raison": "retirée de config/decisions-compta.json par ce lot, remplacée par chelsy-notaire-frais (voir changements_methode) ; plus appliquée"
   }
  ]
 }
