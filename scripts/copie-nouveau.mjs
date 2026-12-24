@@ -139,6 +139,8 @@ export async function copier(env, { dem = (q) => demander(q, env), prendre = tel
   let total = 0, lues = 0;
   if (!complet && etat && vue) {
     try {
+      // liste plus courte que le total de la base : lignes effacées pendant la lecture, ou liste tronquée ; le total recompté tranche
+      if (liste.size < vue.total && liste.size < (await dem({ quoi: 'compte', table: TABLE })).total) throw new Doute('liste des clés incomplète');
       const d = await parDifferences(dem, etat, liste);
       ({ lignes } = d); total = vue.total; lues = lignes.size;
       dire(`qg_etat : ${d.relues} lignes nouvelles ou changées relues, ${lues - d.relues} reprises de la nuit d’avant`);

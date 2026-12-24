@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { generateKeyPairSync, sign } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { execFile, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -40,7 +40,7 @@ function monde(n = 2300) {
   };
   const f = /** @type {any} */ (async (/** @type {string} */ url, /** @type {any} */ init = {}) => {
     if (url.startsWith(EMETTEUR)) return Response.json({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'k1' }] });
-    const q = new URL(url).searchParams, cols = String(q.get('select')).split(','), sorte = (q.has('maj') ? 'depuis' : cols.includes('*') ? 'tout' : 'cles');
+    const q = new URL(url).searchParams, cols = String(q.get('select')).split(','), sorte = (q.get('limit') === '1' ? 'compte' : q.has('maj') ? 'depuis' : cols.includes('*') ? 'tout' : 'cles');
     if (m.sansXmin && cols.includes('xmin')) return new Response('{}', { status: 400 });
     m.vus.push(sorte); m.avant(q, m.vus.length);
     const apres = (q.get('cle') || '').replace(/^gt\./, ''), depuis = Date.parse((q.get('maj') || '').replace(/^gte\./, '')) || 0;
@@ -116,6 +116,20 @@ test('correction à la main sans changer la date : vue la nuit même par le num�
   assert.notEqual(texte(sans.r), (await entiere(m)).texte, 'limite connue');
   const dim = await nuit(m, sans.piece, { COMPLET: 'true' });
   assert.equal(texte(dim.r), (await entiere(m)).texte); assert.match(dim.dit, /::warning::qg_etat : 2300 lignes de même date comparées à l’état gardé, changées sans date : fait 1$/m);
+});
+test('nuit relancée : le même état repris deux fois donne la même copie ; un réglage privé relu passe par l’état sans changer', async () => {
+  const m = monde(1200), nom = 'boites.json', exact = JSON.stringify({ alea: 'a1', valeurs: { x: 'texte inventé' } });
+  m.ecrire(`reglages:${nom}:${createHash('sha256').update(exact).digest('hex')}`, { texte: exact });
+  const x = await deux((y) => y.ecrire('fait:00001', 1), {}, m), y = await nuit(m, x.un.piece);
+  assert.equal(x.tout, false); assert.equal(y.tout, false); assert.equal(texte(y.r), texte(x.r));
+  assert.ok(texte(y.r).includes(JSON.stringify(exact)));
+});
+test('liste des clés tronquée : jamais une copie courte ; lignes effacées pendant la liste : acceptées', async () => {
+  const m = monde(), un = await nuit(m, null), vrai = m.dem; m.t += J;
+  m.dem = async (/** @type {any} */ q) => { const j = await vrai(q); return q.quoi === 'cles' ? { ...j, lignes: j.lignes.slice(0, 500) } : j; };
+  const x = await nuit(m, un.piece); assert.ok(x.tout); assert.match(x.dit, /liste des clés incomplète/); assert.equal(texte(x.r), (await entiere(m)).texte);
+  m.dem = vrai; m.avant = (q, p) => { if (p === 2) m.effacer('fait:02000'); };
+  const y = await nuit(m, un.piece); m.avant = () => {}; assert.equal(y.tout, false); assert.deepEqual([y.r.lues, y.r.total], [2299, 2300]); assert.equal(texte(y.r), (await entiere(m)).texte);
 });
 test('date dans le futur : ne cache pas les lignes changées ensuite', async () => {
   const m = monde(); m.ecrire('fait:00001', { n: 'futur' }, NUIT1 + 300 * J);
