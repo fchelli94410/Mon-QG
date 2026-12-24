@@ -1,0 +1,82 @@
+{
+ "lot": "chelsy-an-controle-1",
+ "demande": [
+  "Coordinateur, 24/12/2026 08:36 UTC, point 1 : « Un lot neuf et petit, construit sur ce tableau : seulement le contrôle « à-nouveaux 2025 = FEC 2024 = plaquette 2024 », après renommage, avec les 17 lignes comme essai. Il signale tout écart, il ne corrige rien. »"
+ ],
+ "existant": "Base c92645703e81aa54ac0a525be47c1e4806db3a54 (origin/recette fusionnée). Essai lecture seule refaire-zero/chelsy/essai-an-2025-fec-plaquette-2024.md : AN-000001 du journal-chelsy 2025 (17 lignes) = clôture FEC 2024 au centime ; FEC 2024 = plaquette 2024 à l euro ligne à ligne ; seul écart = classement (503000 VMP au cabinet, renommé 512200 disponibilités par cfg.reprise, config/journal-entites.json:156-160 ; compta/faits/journal-entite.js:152-155). Code existant réutilisé : compta/faits/inventaire-entite.js:557 liasseN1Entite(fec, liasse, regles, cfgAn) (lot FCI-32ter-1 : clôture → cases par api/_liasse_is.js centimesIS, arrondi euro, états egale/zero/ecart/non-lue/non-comparee, nonClasses) ; la plaquette N-1 n est rangée que dans rangerGrandLivre (compta/preuves/charger.mjs:180), qui s arrête avant pour une entité sans inventaire (l. 169) : jamais pour CHELSY aujourd hui ; pieces.<E>.liasse_precedente la rend obligatoire au passage depuis la base (api/_compta_societe_base.js:76, refus jeu-absent l. 97-98). FCI a déjà liasse_precedente (config/journal-entites.json:391) et fait ce contrôle dans son inventaire (FCI-32ter-1). Comptes de résultat : seule définition existante compta/preuves/ouverture-entite.js:77 ({ benefice 120000, perte 129000 }, en ligne dans le module). Lot chelsy-an-n1 mis de côté (2 « non » : fiche-chelsy-an-n1-v2.remarques.md) : il voulait un module et un jeu nouveaux ; celui-ci n en crée aucun. v2 après avis 1 « non » (a701600c158fad995 : 2 GRAVE, FCI touché et plaquette jamais rangée pour CHELSY). Plan : 1. config/journal-entites.json : pieces.CHELSY.liasse_precedente = même dossier et même motif que pieces.CHELSY.liasse (motifs seulement). 2. compta/preuves/pieces-entite.mjs › journalEntite : pour une entité avec liasse_precedente et SANS inventaire (une seule condition ; FCI la range déjà dans rangerGrandLivre et reste identique), plaquette N-1 rangée par rangerPieces(an-1, …, precedente=1) avant le journal ; ratée = drapeau À PART (plaquetteN1EnErreur), jamais passé à calculsEntite (ouvertureSuivante l. 113 et liasse appli l. 125 inchangées) : robot rouge à la fin si les à-nouveaux viennent du FEC, simple ::warning:: sinon ; le journal est rangé quand même. 3. compta/preuves/ouverture-entite.js : la constante des comptes de résultat (l. 77) exportée telle quelle (RESULTAT_ENTITE), réutilisée ; aucune 2e définition. 4. api/_compta_journal_entite.js : seulement pour une entité sans inventaire, avec liasse_precedente, et quand les à-nouveaux viennent du FEC N-1 (pas de l ouverture rangée, l. 60 : celle-là est déjà contrôlée par ouvertureEntite) : lignes de la seule écriture d à-nouveaux (origine « ouverture », jamais l extourne OD du 1er janvier, journal-entite.js:161), telles qu écrites donc APRÈS renommage, converties { general: compte, solde: débit − crédit } → liasseN1Entite(lignes, jeu liasse-<e> N-1, liasse_is, { resultat: RESULTAT_ENTITE }) ; résultat rangé dans le journal (controle_ouverture : lue, raison, cases, compteurs, comptes_sans_case = nonClasses). Aucune écriture, statut ni montant ne change. FCI : aucun champ ajouté (test d égalité du journal FCI). Le contrôle cite la clé du jeu liasse-<e> N-1 lu (controle_ouverture.source). Journal validé (figé : journal-fige.js:76, gelEntite api/_compta_journal_entite.js:155) : rien n est réécrit, le contrôle n est pas rangé, le robot le dit (« journal validé : contrôle des à-nouveaux non refait »). 5. Robot : ligne en nombres et codes seuls (modèle messageOuvertureEntite) ; écarts > 0 ou plaquette non lue = ::warning:: (copie du cabinet, pas une panne). 6. AN = FEC N-1 : test sur données inventées seulement (vrai par construction), écrit dans « fin ». 7. Tests inventés écrits avant le code ; essai sur copie du vrai jeu 2025 en lecture seule.",
+ "preuve_de_fin": "npm test 0 échec ; journal FCI identique (test). Après le robot « Journal de banque » CHELSY 2025 (passage complet, qui range la plaquette 2024), lecture seule par clé exacte : jeu liasse-chelsy 2024 présent ; journal-chelsy 2025 : controle_ouverture.lue = true, chaque écart listé par case ; nombre d écritures, balance et statuts identiques au jeu d avant. Résultat attendu = HYPOTHÈSE jusqu à l essai sur copie (classement par centimesIS, pas par les intitulés de la plaquette : ex. 455000 créditeur en case 173 ?) : écart de classement VMP/disponibilités du DAT, le reste égal ou zéro. Compteurs de la liasse appli Chelsy 2025 identiques avant et après. Si le journal 2025 est validé au moment du contrôle : fait=false avec cette raison.",
+ "cas_reels": [
+  {
+   "cas": "Les 17 lignes AN-000001 2025 (dont 3 comptes renommés : 503000→512200, 518000→518800, 401→401000).",
+   "attendu": "comparées après renommage ; écart VMP/disponibilités signalé, le reste égal.",
+   "piege": false
+  },
+  {
+   "cas": "120000 = résultat 2024 avant affectation.",
+   "attendu": "case 136 (résultat), égale.",
+   "piege": true
+  },
+  {
+   "cas": "455100 soldé à zéro au FEC, absent de l AN.",
+   "attendu": "aucune ligne, aucun écart.",
+   "piege": true
+  },
+  {
+   "cas": "Plaquette 2024 sans immobilisations (lignes vides).",
+   "attendu": "cases zéro, pas « non lue ».",
+   "piege": true
+  },
+  {
+   "cas": "Compte de l AN sans case du bilan (nonClasses).",
+   "attendu": "listé dans comptes_sans_case, jamais perdu ni compté égal.",
+   "piege": true
+  },
+  {
+   "cas": "455000 créditeur : case 173 de centimesIS (liasse_is.json) ; la plaquette l imprime en « emprunts et dettes financières divers ».",
+   "attendu": "égale si même case, sinon écart signalé tel quel, jamais corrigé.",
+   "piege": true
+  },
+  {
+   "cas": "Extourne OD du 1er janvier sur 518800 (journal-entite.js:161).",
+   "attendu": "hors du contrôle (seule l écriture AN).",
+   "piege": true
+  },
+  {
+   "cas": "Exercice dont les à-nouveaux viennent de l ouverture rangée (2026 et après).",
+   "attendu": "aucun controle_ouverture (déjà jugé par ouvertureEntite).",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "plaquette N-1 illisible ou bloquée (BLOQUE_2033A) : lue=false avec la raison du lecteur, ::warning::, journal inchangé",
+  "service_sature": "base injoignable au rangement : le robot dit « plaquette non rangée » (charger.mjs:182), contrôle lue=false",
+  "donnee_absente": "plaquette N-1 non rangée : passage depuis la base refusé (jeu-absent, api/_compta_societe_base.js:97-98) — assumé et dit au robot, le passage complet la range ; AN absente (pas de FEC N-1) : lue=false avec la raison ; entité sans liasse_precedente ou avec inventaire (FCI) : rien ne change."
+ },
+ "avis_avant_code": {
+  "relecteur": "relecteur indépendant a42cdf0c2ef21ca45 (expert-comptable et développeur), 24/12/2026 ; avis 1 « non » a701600c158fad995 réglé en v2",
+  "verdict": "pro",
+  "avis": "0 GRAVE. GRAVE de l avis 1 réglés (condition « sans inventaire » : FCI identique ; plaquette N-1 rangée dans journalEntite). MOYEN intégrés : journal validé (contrôle non rangé, dit) ; drapeau de panne à part sans effet sur ouvertureSuivante ni liasse appli ; clé du jeu liasse N-1 citée ; fichiers libres à vérifier avant code. FAIBLE : refus du passage depuis la base tant que la plaquette 2024 n est pas rangée = acceptable, dit au robot ; VERSION_JOURNAL inchangée ; compteurs liasse appli identiques ; panne plaquette N-1 en année d ouverture = warning. Case 136 : règle 12 sens P (liasse_is.json:234), résultat attendu égal."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "essai lecture seule fait (essai-an-2025-fec-plaquette-2024.md) ; plaquette 2024 trouvée sur OneDrive (223)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "24/12 ~11 h 15 Paris : aucune branche claude/ en cours ne change ces fichiers par rapport à origin/recette (diff vide pour huwpfd, a77b1, ddluxq, provisoire-depuis-base-1)."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "jeux journal-chelsy 2025 et fec-chelsy 2024 lisibles par clé exacte"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "aucun montant ni statut changé ; empreinte du journal change (champ ajouté) : la liasse appli se recalcule, mêmes chiffres attendus"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; robot suivant recalcule"
+  }
+ }
+}

@@ -68,7 +68,7 @@ test('C2-2a4b-4 : robot : liasse dans les sortes ; sans réglage = sautée (code
   /** @type {string[]} */ const vus = [], log = [];
   assert.equal(await journalEntite(2029, 'CHELSY', appelSimule(vus), (m) => log.push(m), CFG), 0);
   assert.ok(vus.includes('op=piecesentite&an=2029&entite=CHELSY&sorte=liasse'));
-  const sans = { ...CFG, pieces: { ...CFG.pieces, CHELSY: Object.fromEntries(Object.entries(CFG.pieces.CHELSY).filter(([k]) => k !== 'liasse')) } };
+  const sans = { ...CFG, pieces: { ...CFG.pieces, CHELSY: Object.fromEntries(Object.entries(CFG.pieces.CHELSY).filter(([k]) => k !== 'liasse' && k !== 'liasse_precedente')) } }; // lot chelsy-an-controle-1 : la plaquette N-1 est aussi une sorte « liasse »
   /** @type {string[]} */ const vus2 = [], log2 = [];
   assert.equal(await journalEntite(2029, 'CHELSY', appelSimule(vus2), (m) => log2.push(m), sans), 0);
   assert.ok(!vus2.some((q) => /sorte=liasse/.test(q)));
