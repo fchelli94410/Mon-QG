@@ -138,5 +138,6 @@
   "tests": "8 essais du lot écrits avant le code et en échec avant lui ; relecture : onze fichiers liés sans échec, 400 liasses inventées comparées",
   "retour_arriere": "git revert du lot : la liasse est refaite au passage suivant, aucune donnée à réparer",
   "controle_en_ligne": "Après le retour de l'appli et un Classement : 294 a quatre raisons et les intérêts courus, 066, 086, 094, 510, 512, 514 disent « 0 lu », 156 sans mot interne ; montants, statuts et compteurs inchangés"
- }
+ },
+ "regles_comptables": "aucune : affichage seulement, les raisons écrites dans les cases changent, aucun montant, aucun statut ni aucune règle de calcul"
 }
