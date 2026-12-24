@@ -17,6 +17,8 @@ import { BIENS_LMNP, QUOTE_PART_A_PROUVER, biensAQuotePart } from '../compta/pre
 const req = createRequire(import.meta.url);
 const CFG = req('../config/classement.json');
 const SOURCES = req('../config/intermediaires.json').sources || [];
+/** règles et sources du dépôt (lot recalcul-base : api/_compta_recalcul.js reclasse avec les mêmes) */
+export const REGLES = { cfg: CFG, sources: SOURCES };
 const msg = (/** @type {any} */ e) => String((e && e.message) || e).slice(0, 120);
 /** A-16 : noms (id, nom, nom court) des biens à quote-part non prouvée (config/intermediaires.json, config/lmnp.json) */
 const QP = (() => { const ids = biensAQuotePart(BIENS_LMNP, QUOTE_PART_A_PROUVER); return BIENS_LMNP.filter((/** @type {any} */ b) => ids.includes(b.id)).flatMap((/** @type {any} */ b) => [b.id, b.nom, b.nomCourt]).filter(Boolean).map(String); })();

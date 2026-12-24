@@ -1,0 +1,158 @@
+{
+ "lot": "A58d",
+ "demande": [
+  "Étape 58 : dire, bien par bien, si un immeuble loué a été cédé dans l'exercice, sur preuves lues par programme (taxe foncière N et N+1, copropriété N et N+1, banque N et N+1) ; sinon « à prouver » avec sa raison",
+  "Étape 58 : un bien sans syndic et les meubles sans inventaire s'affichent « à prouver » avec leur raison, sans arrêter le reste ni rien demander à l'utilisateur"
+ ],
+ "existant": "compta/preuves/cessions.js (statut_vente, raisons et sorties du FEC, inchangé) ; charges-avance.js › texteDe (texte gardé d'une pièce) ; fin-lmnp.js (branchement, lireTextes par empreinte, lireSuivantes = banque de janvier à mai N+1 du lot A24g) ; config cessions.actes (déclaration par exercice). La fiche A58b, refusée avant code, n'est pas reprise : règle refaite avec les conditions de son relecteur (refaire-zero/preparation/action-58-immeubles.md)",
+ "preuve_de_fin": "Tests verts, relecture indépendante ; essai sur les vrais textes gardés en base, lecture seule : quatre biens « non-cede », un bien « a-prouver » (sans-copropriete), meubles « a-prouver » (inventaire-absent) ; après « Classement », même résultat lu dans fin_lmnp.immeubles ; cases, montants et statut général des cessions inchangés",
+ "cas_reels": [
+  {
+   "cas": "Bien avec syndic : avis de taxe foncière N rangé (pièce avis-impot du bien), avis N+1 et appels de copropriété de début N et de N+1 déclarés par leur empreinte en config, textes complets gardés",
+   "attendu": "« non-cede » si TOUT est vrai : même redevable et même numéro de propriétaire sur les deux avis, chaque adresse de l'avis N présente en N+1 autant de fois, chaque base au moins égale, chaque lot de l'appel de début N imprimé sur celui de N+1, nom du redevable sur les deux appels, banque et FEC de N sans vente",
+   "piege": false
+  },
+  {
+   "cas": "Avis à deux adresses (un bien et ses annexes) et quatre lots ; syndic changé entre N et N+1",
+   "attendu": "jugé pareil : toutes les adresses et tous les lots, quel que soit le syndic",
+   "piege": false
+  },
+  {
+   "cas": "Bien sans syndic déclaré (aucun appel de copropriété)",
+   "attendu": "« a-prouver », raison « sans-copropriete » ; l'avis N+1 seul ne suffit jamais (BOI-IF-TFB-10-30 : tant que la mutation n'est pas faite, l'ancien propriétaire reste imposé)",
+   "piege": true
+  },
+  {
+   "cas": "Meubles et équipements",
+   "attendu": "toujours « a-prouver », raison « inventaire-absent » ; la conclusion ne parle que des immeubles, jamais « aucune cession » ni « aucune sortie »",
+   "piege": true
+  },
+  {
+   "cas": "Base plus basse en N+1, ou une adresse de l'avis N absente de l'avis N+1 (cave, garage ou un des logements vendu)",
+   "attendu": "« a-prouver » : « base-en-baisse » ou « adresse-absente »",
+   "piege": true
+  },
+  {
+   "cas": "Un lot de début N absent de l'appel N+1, ou cité seulement dans l'historique des paiements du compte (« VIR … LOT 12 »)",
+   "attendu": "« a-prouver » : « lot-absent » ; seules les formes imprimées par un syndic comptent (« (Lot n) », « Total du lot n », « Groupe de lots n° n », ligne du tableau des lots), avec ou sans zéros devant",
+   "piege": true
+  },
+  {
+   "cas": "Autre redevable, autre numéro de propriétaire, ou mention nu-propriétaire, usufruitier, indivision sur la ligne du redevable",
+   "attendu": "« a-prouver » : « redevable-different » ou « droit-partage » ; un second titulaire imprimé, même sans le mot indivision : pareil",
+   "piege": true
+  },
+  {
+   "cas": "Avis N+1 de même empreinte que celui de N, ou qui n'est pas un avis de taxe foncière du rôle général (taxe d'habitation, avis rectificatif), ou d'une autre année (date limite de paiement imprimée)",
+   "attendu": "« a-prouver » : « avis-suivant-non-reconnu » ou « avis-exercice-non-reconnu »",
+   "piege": true
+  },
+  {
+   "cas": "Appel de copropriété N+1 dont la date déclarée n'est pas imprimée, ou n'est pas postérieure au 31/12/N et dans l'année N+1 ; appel de début N hors de la période du 01/10/N-1 au 31/01/N",
+   "attendu": "« a-prouver » : « copropriete-date » ; une copie de l'appel N ne passe jamais pour celui de N+1",
+   "piege": true
+  },
+  {
+   "cas": "Nom du redevable absent de l'appel (appel d'un autre copropriétaire) ; prénom écrit autrement",
+   "attendu": "nom de famille absent : « nom-absent » ; initiale, second prénom ou une lettre d'écart : accepté ; un autre prénom, ou « et Mme », indivision, succession, société (donation, vente à un proche) : « nom-different »",
+   "piege": true
+  },
+  {
+   "cas": "Crédit de notaire ou de vente en N (statut_vente « a-prouver »), sortie au FEC, toute raison ou panne du calcul des cessions, FEC ou relevés non complets",
+   "attendu": "tous les biens « a-prouver » : « banque-ou-fec »",
+   "piege": true
+  },
+  {
+   "cas": "Prix encaissé après la clôture : crédit au libellé de vente (mêmes motifs que cessions) de janvier à mai N+1",
+   "attendu": "tous les biens « a-prouver » : « credit-de-vente-suivant » ; banque N+1 non lue : dit (banque_suivante « non-lue »), ne bloque pas",
+   "piege": true
+  },
+  {
+   "cas": "Mandat de vente signé pendant l'exercice, resté sans acquéreur",
+   "attendu": "un mandat n'est pas une cession : ne change rien ; ce sont les preuves de N+1 (avis et lots) qui tranchent",
+   "piege": true
+  },
+  {
+   "cas": "Pièce N+1 qui imprime les lots sans être un appel de provisions d'une période de N+1 (régularisation des comptes de N, relevé ou solde de compte, décompte ou état daté de vente, mention de mutation, de vendeur, d'acquéreur ou d'ancien copropriétaire)",
+   "attendu": "« a-prouver » : « copropriete-non-reconnue » ; deux dates déclarées, toutes deux imprimées : l'émission (« le JJ/MM/AAAA ») et le début de la période appelée, sur une ligne d'appel sans montant",
+   "piege": true
+  },
+  {
+   "cas": "Aucun lot lu sur l'appel de début N, ou tableau de lots lu en partie (ligne illisible au milieu)",
+   "attendu": "« a-prouver » : « lots-non-lus » ; jamais « tous les lots présents » sur zéro lot",
+   "piege": true
+  },
+  {
+   "cas": "Appel de début N ou de N+1 qui n'imprime pas la voie de l'immeuble de l'avis (appel d'un autre bien du même propriétaire, mêmes numéros de lots), ou même pièce déclarée pour deux biens",
+   "attendu": "« a-prouver » : « copropriete-autre-immeuble » ou « preuves-non-declarees »",
+   "piege": true
+  },
+  {
+   "cas": "Gros crédit non classé sans libellé de vente en N, FEC et relevés complets",
+   "attendu": "ne bloque pas un bien prouvé par ses avis et ses appels ; reste compté dans le résultat (autres_non_classes)",
+   "piege": true
+  },
+  {
+   "cas": "Vente de fin N non encore connue du syndic ni du cadastre au moment de l'avis et de l'appel N+1",
+   "attendu": "non détectable par ces pièces : limite écrite dans la règle rangée (« regle »)",
+   "piege": true
+  },
+  {
+   "cas": "Deux avis de taxe foncière N rangés pour le même bien, ou aucun",
+   "attendu": "« a-prouver » : « avis-exercice-multiple » ou « avis-exercice-absent », jamais choisi au hasard",
+   "piege": true
+  },
+  {
+   "cas": "Exercice sans déclaration en config, ou bien non déclaré",
+   "attendu": "« a-prouver » : « preuves-non-declarees » ; liste des biens vide : statut « a-prouver », jamais « aucun-immeuble-cede » sur zéro bien",
+   "piege": true
+  },
+  {
+   "cas": "Vrais textes gardés des cinq biens de l'exercice clos",
+   "attendu": "quatre « non-cede », un « a-prouver » (sans-copropriete) ; compteur 4 sur 5 ; statut général « a-prouver »",
+   "piege": false
+  },
+  {
+   "cas": "Cases de la liasse, montants, cessions, sorties, dotations",
+   "attendu": "inchangés : seul un champ fin_lmnp.immeubles s'ajoute et sa version entre dans l'empreinte des sources",
+   "piege": false
+  },
+  {
+   "cas": "Autre exercice, autre propriétaire",
+   "attendu": "même code ; aucune année, aucun nom, aucune adresse, aucun montant dans le code ni en config : seulement empreintes de pièces, dates et identifiants de biens",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Texte d'une pièce absent, incomplet ou sans ligne de redevable, d'adresse ou de base lisible : le bien reste « a-prouver » (« texte-non-lu », « avis-…-non-reconnu »)",
+  "service_sature": "Textes des pièces non lus (base muette) : fin_lmnp.immeubles = { erreur }, rien d'affirmé, le reste de la liasse est rangé",
+  "donnee_absente": "Avis, appel ou déclaration absents : « a-prouver » avec la raison, jamais « non-cede »"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant af9c20ae4706fb421",
+  "verdict": "pro",
+  "avis": "« pro » sous réserve d'ajouts, tous repris avant le code : pièce N+1 qui n'est pas un appel de provisions, lots non lus, appel d'un autre immeuble, prénom différent, raisons et sorties des cessions lues (statut_vente ne lit pas le FEC), avis de même empreinte, second titulaire, adresse imprimée plusieurs fois, gros crédit neutre compté, limite des ventes de fin N écrite. Précision ajoutée par l'auteur : une lettre d'écart sur le prénom est acceptée, écriture réelle d'un syndic"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot A58c en ligne et lu en base : aucun crédit de vente, relevés et FEC complets, 0 sortie"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Fichier neuf compta/preuves/immeubles-cedes.js ; une ligne dans fin-lmnp.js et un bloc de config ; le fil des déficits, seul à y travailler, est prévenu le 24/12"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lus en base le 24/12, lecture seule : cinq avis N, cinq avis N+1, quatre appels de début N et quatre de N+1, textes complets ; banque de janvier à mai N+1 : aucun libellé de vente"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dire « non-cede » à tort : preuves de trois émetteurs exigées ensemble, tout doute = « a-prouver » ; aucune case ne dépend de ce résultat"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; le résultat est recalculé à chaque passage de Classement"
+  }
+ }
+}

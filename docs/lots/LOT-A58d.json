@@ -1,0 +1,157 @@
+{
+ "lot": "A58d",
+ "objet": "Immeubles non cédés, bien par bien, prouvés par les avis de taxe foncière et les appels de copropriété de deux années, la banque et le FEC",
+ "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+ "relecteur": "agent indépendant af7def7af868cd546",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "Première relecture : une régularisation, un relevé, un solde ou un décompte de l'année suivante passait pour un appel de provisions ; corrigé, essais refaits"
+  }
+ ],
+ "base": "dd147f26e998f179f1b5ab67cef0978ab71f168f",
+ "relu": "08320da41e9458a8ea8b315ccdbd8963b835adae",
+ "rapport": "docs/lots/LOT-A58d-relecture.md",
+ "rapport_sha256": "a01504e4ea368554f9a68a41a56531cb5fc7d1abb18eb2b31c0ea4676208b8bb",
+ "regles_comptables": "aucune : information à côté des cessions ; ni écriture, ni dotation, ni somme, ni case ne change ; textes cités pour la preuve de propriété dans config/fin-lmnp.json › immeubles.source",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 58 : dire, bien par bien, si un immeuble loué a été cédé dans l'exercice, sur preuves lues par programme (taxe foncière N et N+1, copropriété N et N+1, banque N et N+1) ; sinon « à prouver » avec sa raison",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-1 » ; tests/compta-lotA58d.test.js, test « A58d-3 » ; tests/compta-lotA58d.test.js, test « A58d-4 » ; tests/compta-lotA58d.test.js, test « A58d-5 » ; tests/compta-lotA58d.test.js, test « A58d-6 » ; tests/compta-lotA58d.test.js, test « A58d-7 »"
+   },
+   {
+    "demande": "Étape 58 : un bien sans syndic et les meubles sans inventaire s'affichent « à prouver » avec leur raison, sans arrêter le reste ni rien demander à l'utilisateur",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-1 » ; tests/compta-lotA58d.test.js, test « A58d-2 » ; tests/compta-lotA58d.test.js, test « A58d-9 »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Bien avec syndic : avis de taxe foncière N rangé (pièce avis-impot du bien), avis N+1 et appels de copropriété de début N et de N+1 déclarés par leur empreinte en config, textes complets gardés",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-1 »"
+   },
+   {
+    "cas": "Avis à deux adresses (un bien et ses annexes) et quatre lots ; syndic changé entre N et N+1",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-1 »"
+   },
+   {
+    "cas": "Bien sans syndic déclaré (aucun appel de copropriété)",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-2 »"
+   },
+   {
+    "cas": "Meubles et équipements",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-1 »"
+   },
+   {
+    "cas": "Base plus basse en N+1, ou une adresse de l'avis N absente de l'avis N+1 (cave, garage ou un des logements vendu)",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-3 »"
+   },
+   {
+    "cas": "Un lot de début N absent de l'appel N+1, ou cité seulement dans l'historique des paiements du compte (« VIR … LOT 12 »)",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-5 »"
+   },
+   {
+    "cas": "Autre redevable, autre numéro de propriétaire, ou mention nu-propriétaire, usufruitier, indivision sur la ligne du redevable",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-3 »"
+   },
+   {
+    "cas": "Avis N+1 de même empreinte que celui de N, ou qui n'est pas un avis de taxe foncière du rôle général (taxe d'habitation, avis rectificatif), ou d'une autre année (date limite de paiement imprimée)",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-4 »"
+   },
+   {
+    "cas": "Appel de copropriété N+1 dont la date déclarée n'est pas imprimée, ou n'est pas postérieure au 31/12/N et dans l'année N+1 ; appel de début N hors de la période du 01/10/N-1 au 31/01/N",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-6 »"
+   },
+   {
+    "cas": "Nom du redevable absent de l'appel (appel d'un autre copropriétaire) ; prénom écrit autrement",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-6 »"
+   },
+   {
+    "cas": "Crédit de notaire ou de vente en N (statut_vente « a-prouver »), sortie au FEC, toute raison ou panne du calcul des cessions, FEC ou relevés non complets",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-7 »"
+   },
+   {
+    "cas": "Prix encaissé après la clôture : crédit au libellé de vente (mêmes motifs que cessions) de janvier à mai N+1",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-7 » ; tests/compta-lotA58d.test.js, test « A58d-1 »"
+   },
+   {
+    "cas": "Mandat de vente signé pendant l'exercice, resté sans acquéreur",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-1 » ; tests/compta-lotA58d.test.js, test « A58d-7 »"
+   },
+   {
+    "cas": "Pièce N+1 qui imprime les lots sans être un appel de provisions d'une période de N+1 (régularisation des comptes de N, relevé ou solde de compte, décompte ou état daté de vente, mention de mutation, de vendeur, d'acquéreur ou d'ancien copropriétaire)",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-6 »"
+   },
+   {
+    "cas": "Aucun lot lu sur l'appel de début N, ou tableau de lots lu en partie (ligne illisible au milieu)",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-5 »"
+   },
+   {
+    "cas": "Appel de début N ou de N+1 qui n'imprime pas la voie de l'immeuble de l'avis (appel d'un autre bien du même propriétaire, mêmes numéros de lots), ou même pièce déclarée pour deux biens",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-6 » ; tests/compta-lotA58d.test.js, test « A58d-8 »"
+   },
+   {
+    "cas": "Gros crédit non classé sans libellé de vente en N, FEC et relevés complets",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-1 »"
+   },
+   {
+    "cas": "Vente de fin N non encore connue du syndic ni du cadastre au moment de l'avis et de l'appel N+1",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-1 »"
+   },
+   {
+    "cas": "Deux avis de taxe foncière N rangés pour le même bien, ou aucun",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-4 »"
+   },
+   {
+    "cas": "Exercice sans déclaration en config, ou bien non déclaré",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-8 »"
+   },
+   {
+    "cas": "Vrais textes gardés des cinq biens de l'exercice clos",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-1 » ; tests/compta-lotA58d.test.js, test « A58d-2 »"
+   },
+   {
+    "cas": "Cases de la liasse, montants, cessions, sorties, dotations",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-9 »"
+   },
+   {
+    "cas": "Autre exercice, autre propriétaire",
+    "fait": true,
+    "preuve": "tests/compta-lotA58d.test.js, test « A58d-8 »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA58d.test.js, test « A58d-4 » ; tests/compta-lotA58d.test.js, test « A58d-5 »",
+   "service_sature": "tests/compta-lotA58d.test.js, test « A58d-8 » ; tests/compta-lotA58d.test.js, test « A58d-9 »",
+   "donnee_absente": "tests/compta-lotA58d.test.js, test « A58d-2 » ; tests/compta-lotA58d.test.js, test « A58d-4 » ; tests/compta-lotA58d.test.js, test « A58d-8 »"
+  },
+  "tests": "suite complète sur la version relue, avant la fusion : 8 767 essais réussis, 0 échec ; types, style et syntaxe : 0 erreur ; relancée par la recette après la fusion",
+  "retour_arriere": "git revert du lot ; le résultat est recalculé à chaque passage de Classement",
+  "controle_en_ligne": "Après le prochain « Classement » : fin_lmnp.immeubles dit 4 biens « non-cede » sur 5, le cinquième « sans-copropriete », meubles « inventaire-absent » ; statut général des cessions, sorties et cases inchangés"
+ }
+}
