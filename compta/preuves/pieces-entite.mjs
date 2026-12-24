@@ -123,7 +123,7 @@ export async function calculsEntite(an, entite, appel, log, cfg, { glEnErreur = 
   c = Math.max(c, j.controlesOk ? 0 : 1);
   const ln1 = ligneControleOuverture(an, entite, j, plaquetteN1EnErreur);
   if (ln1) log(ln1);
-  if (plaquetteN1EnErreur && j.controleOuverture) c = Math.max(c, 1); // à-nouveaux du FEC comparés à une plaquette N-1 non rangée à ce passage
+  if (plaquetteN1EnErreur && j.controleOuverture && !j.fige) c = Math.max(c, 1); // à-nouveaux du FEC comparés à une plaquette N-1 non rangée à ce passage
   c = Math.max(c, await formeFec(an, entite, appel, log));
   // lot C2-2b2 : cases de la liasse IS de l'appli, seulement si l'entité a une plaquette réglée, après un journal rangé
   if (!(cfg.pieces && cfg.pieces[entite] && cfg.pieces[entite].liasse)) { log(`liasse appli ${entite} ${an} : aucun réglage, sautée`); return c; }

@@ -161,7 +161,12 @@ async function gelEntite(faits, E, an, maintenant, jeu, cfg, apres = false) {
   if (remis === 'ecrit') return { reponse: { ok: false, fige: true, erreur: 'journal validé remis en place' } };
   if (!jeu || apres) return null;
   const r = jugerReecriture(an, g, jeu[0], jeu[1]);
-  if (!r.refuse) return { reponse: { ...reponseJournal(r.identique ? g.valide : jeu[1], cfg), deja: true, fige: true, ecrites: 0 } };
+  // lot chelsy-an-controle-1 : journal figé = contrôle des à-nouveaux du jeu validé seulement ; un nouveau contrôle n'est pas rangé, donc jamais rendu
+  if (!r.refuse) {
+    const vu = r.identique ? g.valide : { ...jeu[1], controle_ouverture: g.valide && g.valide.controle_ouverture };
+    const nonRefait = !r.identique && !!jeu[1].controle_ouverture;
+    return { reponse: { ...reponseJournal(vu, cfg), ...(nonRefait ? { controleNonRefait: true } : {}), deja: true, fige: true, ecrites: 0 } };
+  }
   return { reponse: { ...reponseJournal(g.valide, cfg), controlesOk: false, deja: false, fige: true, refuse: true, reecriture: r.nombres, ecrites: 0 } };
 }
 

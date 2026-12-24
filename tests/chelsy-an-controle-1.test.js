@@ -14,7 +14,7 @@ const REGLES = JSON.parse(readFileSync('config/liasse_is.json', 'utf8'));
 const J = JSON.parse(readFileSync('config/journal-entites.json', 'utf8')), C = JSON.parse(readFileSync('config/classement-entites.json', 'utf8'));
 /** soldes de clôture du « FEC N-1 » (débit − crédit), comptes du cabinet */
 const FEC = { 101300: -500000, 106800: -100000, 261000: 70000, 455001: 30000, 455000: -60000, 503000: 200000, 512000: 400000, 401: -20000, 444000: -10000, 613000: 40000, 706000: -50000 }; // inventé
-const RENOMME = { 503000: '512200', 401: '401000' }; // renommage du journal (comme cfg.reprise)
+const RENOMME = { 503000: '512200', 401: '401000' }; // renommage du journal (comme cfg.reprise) ; inventé
 const K = (c) => (c === null ? { etat: 'vide-ancre', centimes: null, type: 'montant' } : c === '?' ? { etat: 'non-lue', centimes: null, type: 'montant' } : { etat: 'imprime', centimes: c, type: 'montant' });
 /** plaquette N-1 = cases calculées sur le FEC du cabinet (avant renommage), résultat compris */
 const PLAQUETTE = (() => {
@@ -182,4 +182,27 @@ test('robot : plaquette N-1 rangée avant le journal pour CHELSY seulement ; pan
   assert.ok(!pa.logs.some((x) => /^::error::à-nouveaux/.test(x)), 'année d\'ouverture rangée : pas de contrôle, pas de rouge du contrôle');
   const f = await lancer('FCI');
   assert.ok(!f.qs.some((q) => q.includes('precedente=1')), 'FCI : rangée ailleurs (inventaire), jamais par cette étape');
+});
+
+test('journal validé (figé) : nouveau contrôle jamais rendu ni rangé ; le robot dit « non refait » et ne met pas de rouge', async () => {
+  const { cleValidation, validerJournal } = await import('../compta/preuves/journal-fige.js');
+  const an = 2030, s = stockageMemoire(), faits = creerFaits(s);
+  const ranger = () => rangerJournalEntite(an, 'CHELSY', { premiereAnnee: 2040, faits, base: async () => [], maintenant: m, calcul });
+  assert.equal((await ranger()).controleOuverture.lue, false, 'validé sans plaquette N-1 : non contrôlé');
+  const a = await faits.jeuActif('journal-chelsy', an);
+  const v = validerJournal({ entite: 'CHELSY', an, jeu: a, cleVerifiee: a.cle, jugement: { validable: true, raisons: [] }, auteur: 'utilisateur', maintenant: m, ficheLue: { presente: false } });
+  assert.equal(v.ok, true); await s.inserer([[cleValidation('CHELSY', an), v.fiche]]);
+  await poser(faits, 'liasse-chelsy', an - 1, PLAQUETTE);
+  const r = await ranger();
+  assert.equal(r.fige, true); assert.equal(r.ecrites, 0); assert.equal(r.controleNonRefait, true);
+  assert.equal(r.controleOuverture.lue, false, 'contrôle du jeu validé, pas le nouveau');
+  assert.equal((await faits.jeuActif('journal-chelsy', an)).cle, a.cle);
+  assert.equal(ligneControleOuverture(an, 'CHELSY', r, false), 'à-nouveaux CHELSY 2030 contre la plaquette 2029 : journal validé : contrôle des à-nouveaux non refait');
+  assert.doesNotMatch(String(ligneControleOuverture(an, 'CHELSY', r, true)), /::error::/);
+});
+
+test('plaquette N-1 non rangée une année sans contrôle : avertissement seul ; passage depuis la base : plaquette N-1 attendue', async () => {
+  assert.match(ligneControleOuverture(2031, 'E', { ok: true }, true), /^::warning::plaquette E 2030 non rangée/);
+  const { jeuxAttendus } = await import('../api/_compta_societe_base.js');
+  assert.ok(jeuxAttendus('CHELSY', 2026).some((x) => x.nom === 'liasse-chelsy' && x.an === 2025), 'refus jeu-absent ou jeu-perime tant qu\'elle n\'est pas rangée par le lecteur en vigueur : le passage complet la range');
 });

@@ -148,10 +148,10 @@ export function controleAnouveauxActif(E, J, C) {
  * @param {number} an @param {string} entite @param {any} j réponse de op=journalentite @param {boolean} plaquetteN1EnErreur
  */
 export function ligneControleOuverture(an, entite, j, plaquetteN1EnErreur) {
-  const k = j && j.controleOuverture;
-  if (!k) return null;
-  const titre = `à-nouveaux ${entite} ${an} contre la plaquette ${an - 1}`;
-  if (plaquetteN1EnErreur) return `::error::${titre} : plaquette non rangée à ce passage`;
+  const k = j && j.controleOuverture, titre = `à-nouveaux ${entite} ${an} contre la plaquette ${an - 1}`;
+  if (j && j.fige && j.controleNonRefait) return `${titre} : journal validé : contrôle des à-nouveaux non refait`;
+  if (!k) return plaquetteN1EnErreur ? `::warning::plaquette ${entite} ${an - 1} non rangée à ce passage (à-nouveaux non comparés à ce passage)` : null;
+  if (plaquetteN1EnErreur && !(j && j.fige)) return `::error::${titre} : plaquette non rangée à ce passage`;
   if (!k.lue) return `::warning::${titre} : non contrôlés (plaquette absente ou illisible, ou à-nouveaux illisibles)`;
   const n = (/** @type {any} */ x) => (Number.isInteger(x) && x >= 0 ? x : 0);
   const t = `${titre} : ${n(k.egales)} égales, ${n(k.zero)} à zéro, ${n(k.ecarts)} écart(s), ${n(k.nonLues)} non lue(s), ${n(k.nonComparees)} non comparée(s), ${n(k.sansCase)} compte(s) sans case`;
