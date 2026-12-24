@@ -1,6 +1,6 @@
 {
  "lot": "FCI-71i",
- "code": "cbf99207b390dcb553765fb1813cbe18488e8961",
+ "code": "e3e76d113b3e1d4efa5ecb035be967ad33a4bfbc",
  "cas": [
   {
    "cas": "FCI, TVA exigible à l'encaissement (tva-enc, 5 écritures, 10 lignes), référence de pièce = n° de facture (journal-entite.js:691).",
@@ -15,7 +15,7 @@
   {
    "cas": "FCI et Chelsy, extourne des intérêts courus au 1er jour (extourne-, 2 + 2 lignes), écriture interne sans papier.",
    "conforme": true,
-   "resultat": "Base réelle lue (jeux journal-fci et journal-chelsy 2025, 24/12) + chemin du code : FCI 2 et Chelsy 2 lignes extourne- au journal OD → natures_pieces des deux entrées : dit date-piece-interne (forme-fec.js inchangé) ; tests/chelsy-c1-journal.test.js 71i-1"
+   "resultat": "Base réelle lue (jeux journal-fci et journal-chelsy 2025, 24/12) + chemin du code : FCI 2 et Chelsy 2 lignes extourne- au journal OD → natures_pieces des deux entrées : dit date-piece-interne (forme-fec.js inchangé) ; tests/chelsy-c1-journal.test.js 71i-1 ; tests/compta-fec-forme.test.js 71i-7 : forme avec la config réelle FCI et CHELSY = date-piece-interne, aucune date-piece-non-rangee"
   },
   {
    "cas": "Chelsy, frais du notaire (notaire-correction, notaire-frais, notaire-frais-transfert : 3 écritures, 9 lignes), date = date imprimée en tête du dernier relevé lu.",
