@@ -77,7 +77,7 @@ test('reprise du 1er janvier de N-1 et à-nouveau de N-1 : ignorés', () => {
 });
 
 test('grand livre pas lu, absent : rien, cause dite', () => {
-  refuse(lancer(undefined), /aucun grand livre cité/); refuse(lancer(null), /absent, incomplet ou en double/);
+  refuse(lancer(undefined), /aucun grand livre cité/); refuse(lancer(null), /plusieurs grands livres/);
 });
 
 test('pas de 486 ou 486 à zéro : rien, aucune remarque ; créditeur, sans réglage, tiers imprimé : dits', () => {
@@ -127,13 +127,13 @@ test('date de pièce au FEC : pièce interne au 1er janvier, comme l\'extourne d
 const SHA = 'a'.repeat(64), T = 'b'.repeat(64), V = 'gl-entite-v4', DOC = cleDoc(SHA, V), JEU = { docs: [DOC], version_code: V }, GL = cleJeu('gl-fci', 2025, JEU);
 const fait = (position, compte, m, plus = {}) => { const { texte_sha = T, date = '2025-12-31', ...ch } = plus; return [cleFait({ type: 'gl', sha: SHA, position, version: V }), { reference: compte, date, libelle_imprime: 'x', champs: { etiquette: 'ecriture', debit: Math.max(m, 0), credit: Math.max(-m, 0), piece: 'P1', journal: 'DK', ...ch }, texte_sha }]; };
 const FAITS = [fait(1, '486000', 700), fait(2, '646100', -500), fait(3, '637180', -200)];
-const serveur = async ({ l = ouvrir(O('486000', 700)), gl = GL, jeu = true, doc = true, plus = FAITS, panne = false, entite = 'FCI', valeur = JEU } = {}) => {
+const serveur = async ({ l = ouvrir(O('486000', 700)), gl = GL, jeu = true, doc = true, plus = FAITS, panne = false, entite = 'FCI', valeur = JEU, provisoire = false } = {}) => {
   const e = entite.toLowerCase(), faits = creerFaits(stockageMemoire()), m = new Date('2026-01-01T00:00:00Z'), CL = { colonnes: ['id'], compteurs: { lignes: 0 }, lignes: [] }, k = cleJeu(`classement-${e}`, 2026, CL);
   await faits.ajouter([[k, CL], [cleFin(`classement-${e}`, 2026, m), { jeu: k }], ...(jeu ? [[cleJeu('gl-fci', 2025, valeur), valeur]] : []), ...(doc ? [[DOC, { nom: 'x', sources: [], modifie: null, pages: 1, origine: 'texte', version_code: V, texte_sha: T }]] : []), ...plus]);
   const lignes = l.map((x) => ({ compte: x.compte, tiers: x.aux, debit: x.debit, credit: x.credit, date: '2026-01-01' })), total = lignes.reduce((t, x) => t + x.debit, 0);
   const v = { an: 2026, exercice_clos: 2025, maj: 'x', entite, sources: gl ? { gl } : {}, ouverture: { version: VERSION_OUVERTURE_ENTITE, exercice_clos: 2025, date: '2026-01-01', statut: 'repris-egal', raisons: [], dits: [], lignes, total_debit: total, total_credit: total, compteurs: { lignes: lignes.length } } };
   const lus = [], vu = { ...faits, lire: async (c) => { lus.push(...c); return faits.lire(c); }, faitsDuDoc: async (t, d) => { if (panne && t === 'gl') throw new Error('base muette'); lus.push(d); return faits.faitsDuDoc(t, d); } };
-  const r = await rangerJournalEntite(2026, entite, { faits: vu, base: async () => [], maintenant: m, lireCle: async () => ({ ...v, calcul: empreinteOuverture(v) }) }).catch((x) => ({ ok: false, erreur: x.message }));
+  const r = await rangerJournalEntite(2026, entite, { ...(provisoire ? { provisoire } : {}), faits: vu, base: async () => [], maintenant: m, lireCle: async () => ({ ...v, calcul: empreinteOuverture(v) }) }).catch((x) => ({ ok: false, erreur: x.message }));
   const actif = r.ok ? await faits.jeuActif(`journal-${e}`, 2026) : null;
   return { r, lus, cle: actif && actif.cle, j: actif && actif.valeur, dit: actif ? actif.valeur.statuts.filter((s) => s.quoi === '486 d\'ouverture').map((s) => s.raison).join() : '' };
 };
@@ -144,7 +144,7 @@ test('en base : grand livre cité lu par sa clé exacte, clé gardée dans les s
 });
 
 test('en base : grand livre ou document absent, autre texte, autre exercice, clé absente : rien, cause dite', async () => {
-  for (const [quoi, o, re] of /** @type {[string, any, RegExp][]} */ ([['jeu', { jeu: false }, /absent, incomplet ou en double/], ['doc', { doc: false }, /absent, incomplet ou en double/], ['texte', { plus: [...FAITS, fait(9, '606000', 5, { texte_sha: 'c'.repeat(64), date: '2025-05-01' })] }, /absent, incomplet ou en double/],
+  for (const [quoi, o, re] of /** @type {[string, any, RegExp][]} */ ([['jeu', { jeu: false }, /plusieurs grands livres/], ['doc', { doc: false }, /plusieurs grands livres/], ['texte', { plus: [...FAITS, fait(9, '606000', 5, { texte_sha: 'c'.repeat(64), date: '2025-05-01' })] }, /plusieurs grands livres/],
     ['exercice', { gl: cleJeu('gl-fci', 2024, JEU) }, /aucun grand livre cité/], ['cle', { gl: null }, /aucun grand livre cité/], ['refus', { plus: [...FAITS, [cleFait({ type: 'gl', sha: SHA, position: 9, version: V }), { reference: '606000', date: '2025-12-31', champs: { etiquette: 'ecriture', refus: 'x' }, texte_sha: T }]] }, /illisible/]])) {
     const x = await serveur(o); assert.equal(pris(x), 0, quoi); assert.match(x.dit, re, quoi);
   }
@@ -153,7 +153,7 @@ test('en base : grand livre ou document absent, autre texte, autre exercice, cl�
 test('en base : jeu cité à deux grands livres, les deux présents : aucun détail, ni document ni ligne lus, clé gardée dans les sources', async () => {
   const D2 = cleDoc('d'.repeat(64), V), deux = { docs: [DOC, D2], version_code: V }, gl = cleJeu('gl-fci', 2025, deux);
   const d = await serveur({ valeur: deux, gl, plus: [...FAITS, [D2, { nom: 'y', sources: [], modifie: null, pages: 1, origine: 'texte', version_code: V, texte_sha: T }]] });
-  assert.equal(pris(d), 0); assert.match(d.dit, /en double/); assert.ok(d.lus.includes(gl)); assert.ok(!d.lus.includes(DOC) && !d.lus.includes(D2)); assert.equal(d.j.sources.gl_ouverture, gl);
+  assert.equal(pris(d), 0); assert.match(d.dit, /plusieurs grands livres/); assert.ok(d.lus.includes(gl)); assert.ok(!d.lus.includes(DOC) && !d.lus.includes(D2)); assert.equal(d.j.sources.gl_ouverture, gl);
   assert.equal(reponseProvisoire(d.j, { comptes: [] }, false, d.j.statuts).ouverts486, 1);
 });
 
@@ -163,6 +163,10 @@ test('réponse du robot : un compte 486 non repris = 1, repris = 0, autre sujet 
   assert.equal(nb(await serveur({ gl: null, l: ouvrir(O('486000', 300), O('486000', 400)) })), 1); assert.equal(nb(await serveur({ gl: null, l: ouvrir(O('486000', 300), O('486100', 400)) })), 2);
   assert.equal(nb(await serveur({ entite: 'CHELSY' })), 1); const b = await serveur({ gl: null });
   assert.ok(b.j.statuts.some((/** @type {any} */ s) => s.quoi !== '486 d\'ouverture')); assert.equal('ouverts486' in reponseProvisoire(b.j, { comptes: [] }, false), false); assert.equal(JSON.stringify(b.j).includes('ouverts486'), false);
+});
+
+test('vrai passage provisoire : le nombre rendu est celui du calcul', async () => {
+  for (const [o, n] of /** @type {[any, number][]} */ ([[{}, 0], [{ gl: null }, 1], [{ jeu: false }, 1], [{ entite: 'CHELSY' }, 1], [{ entite: 'CHELSY', l: ouvrir() }, 0]])) { const x = await serveur({ ...o, provisoire: true }); assert.equal(x.r.provisoire, true, x.r.erreur); assert.equal(x.r.ouverts486, n); }
 });
 
 test('ligne du 486 à zéro avec un tiers, une autre à montant sans tiers : reprise écrite', () => {

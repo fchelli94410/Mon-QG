@@ -15,7 +15,7 @@ const positif = (/** @type {any} */ m) => Number.isSafeInteger(m) && m > 0;
 const nul = (/** @type {any} */ m) => m === 0 || m === null || m === undefined;
 
 /**
- * @param {LigneGl[] | null | undefined} gl toutes les lignes du grand livre de N-1 cité par l'ouverture ; undefined = pas lu ; null = absent ou incomplet en base
+ * @param {LigneGl[] | null | undefined} gl toutes les lignes du grand livre de N-1 cité par l'ouverture ; undefined = pas lu ; null = absent, incomplet, ou plusieurs grands livres différents en base
  * @param {{ compte: string, aux?: string | null, debit: number, credit: number }[]} ouverture lignes d'ouverture, table de reprise déjà appliquée
  * @param {{ comptes: string[], reprise: Record<string, string>, an: number }} o comptes 486 réglés ; an : exercice N
  * @returns {{ ecritures: { journal: string, piece: string, lignes: Ligne[] }[], causes: { compte: string, cause: string }[] }}
@@ -37,7 +37,7 @@ export function reprisesCca(gl, ouverture, { comptes, reprise, an }) {
     if (total < 0) return 'solde créditeur, pas une charge payée d\'avance';
     if (!comptes.includes(c)) return 'compte sans réglage';
     if (gl === undefined) return 'aucun grand livre cité par l\'ouverture';
-    if (gl === null) return 'grand livre cité par l\'ouverture absent, incomplet ou en double en base';
+    if (gl === null) return 'grand livre cité par l\'ouverture absent ou incomplet en base, ou plusieurs grands livres différents';
     if (illisible || gl.some((x) => x.refus && est486(numero(x)))) return 'ligne illisible au grand livre';
     if (miennes.some((x) => !x.piece || !x.journal)) return 'ligne du 486 sans pièce ou sans journal au grand livre';
     if (miennes.some((x) => !positif(x.debit) || !nul(x.credit))) return '486 crédité, ou montant illisible, au dernier jour du grand livre';
