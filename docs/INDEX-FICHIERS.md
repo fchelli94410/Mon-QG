@@ -168,6 +168,7 @@
 | `tests/outils-cloud.test.js` | C182 (21/12) : le script ne fait rien hors du cloud, versions fixées, `CLAUDE.md` le demande, cartes jamais versionnées |
 | `render.yaml` | Lot render-bouton (23/12) : appli de secours chez Render, gratuite, sans clé, créée par le bouton « Deploy to Render » |
 | `scripts/serveur-secours.mjs` | Lot serveur-secours (23/12) : sert l'appli sans Vercel (autre hébergeur ou PC), avec les réécritures et en-têtes de `vercel.json` ; mode d'emploi en tête du fichier |
+| `scripts/calcul-a-part.mjs` | Lot calcul-a-part (24/12) : fait tourner la route des robots compta de l'appli de secours dans un second programme, pour que les pages répondent toujours |
 | `scripts/secours.mjs` | Lot secours-suit (24/12) : après chaque publication, avance la branche `secours` (Render construit), 30 fois en 3 jours au plus ; Vercel coupé = contrôle du secours à sa place |
 | `scripts/cles-vapid.mjs` | Point 34 (07/12) : fabrique la paire de clés VAPID à recopier dans Vercel (rien n'est écrit sur le disque) |
 | `api/_imap.js` | Point 9 (07/12) : client IMAP minimal sans bibliothèque, LECTURE SEULE (EXAMINE, BODY.PEEK) ; lecture des pièces jointes PDF, XML, ZIP d'un mail ; mot de passe jamais renvoyé dans une erreur |

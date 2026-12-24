@@ -227,7 +227,7 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
     const acquisitions = !ac ? { erreur: 'faits des gérants illisibles ou base des faits absente : acquisitions non calculées' } : ac.erreur ? ac : { ...ac, gerants_sans_jeu: sansJeu };
     const impots = impotsDe({ an, pieces, liens, lignes, fec, journauxOuverture, biens: (Array.isArray(biensLmnp) ? biensLmnp : []).filter((/** @type {any} */ b) => b && !TYPES_EXCLUS.includes(b.type)), quotePart: quotePartLmnp, banqueComplete });
     if (impots.erreur) erreurs.push(impots.erreur);
-    const sejours_a_recevoir = faitsSejours ? sejoursARecevoirSur({ an, fec, journauxOuverture, nuits, faits: faitsSejours, lignes, banqueComplete }) : { erreur: 'versements des séjours non lus' }; // lot A24b (action 24)
+    const sejours_a_recevoir = faitsSejours ? sejoursARecevoirSur({ an, fec, journauxOuverture, nuits, faits: faitsSejours, lignes, banqueComplete, suivantes }) /* lot A77s */ : { erreur: 'versements des séjours non lus' }; // lot A24b (action 24)
     // lot A24d (action 24) : charges payées d'avance (486) ; immobilisations = pièces des acquisitions contrôlées, sinon aucun total
     const immobilisations = Array.isArray(acquisitions.acquisitions) ? acquisitions.acquisitions.map((/** @type {any} */ a) => a.piece).filter(Boolean) : null;
     const entreesTextes = { an, fec, journauxOuverture, pieces, liens, lignes, biens: biensLmnp, quotePart: quotePartLmnp, textes, immobilisations };
