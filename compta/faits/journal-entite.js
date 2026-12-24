@@ -15,7 +15,7 @@ import { VERSION_INVENTAIRE } from './inventaire-entite.js';
 import { partExercice, regles408, don, quotesPartsLues } from './od-fin.js';
 import { affectationN1 } from './affectation.js';
 import { VERSION_ASSUREUR } from './releve-assureur.js';
-import { affectationSurOuverture, fecEgalOuverture, quatreCentHuit, RAISON_408, RAISON_419, RAISON_CHARGE_N1 } from './ouverture-journal.js'; // lot ouverture-societes-1
+import { affectationSurOuverture, fecEgalOuverture, quatreCentHuit, reglementAmbigu, RAISON_408, RAISON_419, RAISON_CHARGE_N1, RAISON_REGLEMENT } from './ouverture-journal.js'; // lot ouverture-societes-1
 const DOC_ASSUREUR = new RegExp(`^doc:[0-9a-f]{64}:${VERSION_ASSUREUR}$`); // lot FCI-B3-33-1c
 
 const date = (/** @type {number} */ an, /** @type {string} */ jjmm) => `${an}-${jjmm.slice(3, 5)}-${jjmm.slice(0, 2)}`;
@@ -151,6 +151,7 @@ export function journalEntite(e) {
   const fecSur = !lue || fecEgalOuverture(ouv, e.fec, reprise); // le FEC de N-1 est bien celui de l'ouverture
   if (!lue && !e.fec.length) statuts.push({ quoi: 'à-nouveaux', statut: 'a-prouver', raison: 'FEC de l\'exercice précédent non rangé' });
   /** @type {any[]} */ const od = [];
+  /** @type {{ compte: string, aux: string | null, montant: number }[]} */ const horsJournal = []; // factures connues mais pas écrites : un paiement du même montant est ambigu
   const C = cfg.od || {};
   // extourne des courus d'ouverture (comptes de config), au 1er jour
   for (const o of ouv.filter((x) => (C.extourne || []).includes(x.compte) && x.debit)) {
@@ -196,6 +197,7 @@ export function journalEntite(e) {
     // lot ouverture-societes-1 : 408 de l'ouverture lue ; sans détail sûr, une facture de N-1 datée de N n'est pas écrite (charge comptée deux fois)
     const o408 = lue ? quatreCentHuit(ouv, detailFec, { compte: C.fnp.compte, exercice: an - 1, fournisseurDe }) : null;
     const bloque = !!o408 && o408.detail === null, comptes408 = [...new Set([C.fnp.compte, C.fnp.charge, C.fnp.fournisseur, ...(o408 ? o408.comptes : [])])];
+    const retenir = (/** @type {number} */ montant) => horsJournal.push({ compte: String(C.fnp.fournisseur), aux: C.fnp.aux_factures || null, montant });
     const pasEcrite = (/** @type {string} */ id) => statuts.push({ quoi: `facture ${id}`, statut: 'a-prouver', raison: RAISON_408, comptes: comptes408 });
     /** @type {any[]} */ let factures;
     if (parProgramme) {
@@ -208,11 +210,11 @@ export function journalEntite(e) {
         // avoir (toutes les lignes négatives) : accepté s'il ne cite aucune clôture (le 408 n'est jamais diminué par un avoir) ;
         // H.T. nul, signes mêlés ou avoir citant une clôture : « à prouver »
         const avoir = f.ht < 0 && f.lignes.every((/** @type {any} */ x) => x.ht < 0);
-        if (!(f.ht > 0 && f.lignes.every((/** @type {any} */ x) => x.ht > 0)) && !(avoir && f.lignes.every((/** @type {any} */ x) => !x.cloture))) { statuts.push({ quoi: `facture ${f.numero}`, statut: 'a-prouver', raison: avoir ? 'avoir citant une clôture' : 'montant H.T. nul ou lignes de signes différents', comptes: [C.fnp.compte, C.fnp.charge, C.fnp.fournisseur] }); continue; }
+        if (!(f.ht > 0 && f.lignes.every((/** @type {any} */ x) => x.ht > 0)) && !(avoir && f.lignes.every((/** @type {any} */ x) => !x.cloture))) { statuts.push({ quoi: `facture ${f.numero}`, statut: 'a-prouver', raison: avoir ? 'avoir citant une clôture' : 'montant H.T. nul ou lignes de signes différents', comptes: [C.fnp.compte, C.fnp.charge, C.fnp.fournisseur] }); retenir(f.ttc); continue; }
         const cible = fAn === an + 1 ? an : an - 1; // facture de N+1 : clôture de N (cas 1) ; facture de N : clôture de N-1 (cas 2)
         const autres = f.lignes.filter((/** @type {any} */ x) => x.cloture && x.cloture !== `${cible}-12-31` && x.cloture !== `${fAn}-12-31`);
-        if (autres.length) { statuts.push({ quoi: `facture ${f.numero}`, statut: 'a-prouver', raison: `ligne(s) d'une clôture hors règles : ${autres.map((/** @type {any} */ x) => x.cloture).join(', ')}`, comptes: [C.fnp.compte, C.fnp.charge, C.fnp.fournisseur] }); continue; }
-        if (bloque && f.lignes.some((/** @type {any} */ x) => x.cloture === `${an - 1}-12-31`)) { pasEcrite(f.numero); continue; } // facture entière
+        if (autres.length) { statuts.push({ quoi: `facture ${f.numero}`, statut: 'a-prouver', raison: `ligne(s) d'une clôture hors règles : ${autres.map((/** @type {any} */ x) => x.cloture).join(', ')}`, comptes: [C.fnp.compte, C.fnp.charge, C.fnp.fournisseur] }); retenir(f.ttc); continue; }
+        if (bloque && f.lignes.some((/** @type {any} */ x) => x.cloture === `${an - 1}-12-31`)) { pasEcrite(f.numero); retenir(f.ttc); continue; } // facture entière
         const htCible = f.lignes.filter((/** @type {any} */ x) => x.cloture === `${cible}-12-31`).reduce((t, /** @type {any} */ x) => t + x.ht, 0);
         const part = !htCible ? 0 : htCible === f.ht ? f.ttc : Math.round((htCible * f.ttc) / f.ht), reste = f.ttc - part;
         if (part) factures.push({ id: `${f.numero}-${cible}`, fournisseur: C.fnp.aux_factures || null, date: f.date, exercice: cible, montant: part });
@@ -231,8 +233,8 @@ export function journalEntite(e) {
     if (bloque) statuts.push({ quoi: '408 d\'ouverture', statut: 'a-prouver', raison: '408 repris de l\'ouverture du cabinet, non soldé : fournisseur non reconnu ou autre numéro de compte', comptes: comptes408 });
     const ouverture = o408 ? o408.detail || [] : detailFec;
     const r = regles408({ an, factures, ouverture, comptes: { charge: C.fnp.charge, fnp: C.fnp.compte, fournisseur: C.fnp.fournisseur } });
-    if (lue) { // ouverture reprise du cabinet : ni le 408 soldé ni la charge de N-1 ne sont prouvés
-      for (const x of r.od) if (String(x.source).startsWith('408-')) { x.statut = 'a-prouver'; x.raison = RAISON_CHARGE_N1; }
+    if (lue && o408) { // ouverture reprise du cabinet : ni le 408 soldé ni la charge de N-1 ne sont prouvés ; 408 débité sous le tiers de l'à-nouveau
+      for (const x of r.od) if (String(x.source).startsWith('408-')) { x.statut = 'a-prouver'; x.raison = RAISON_CHARGE_N1; for (const y of x.lignes) if (y.compte === C.fnp.compte) y.aux = o408.aux; }
       for (const s of r.statuts) if (s.statut === 'prouve' && s.cas !== '1') { s.statut = 'a-prouver'; s.raison = RAISON_CHARGE_N1; }
     }
     // les fiches des pièces sont remplies par une IA (montant, exercice, fournisseur) : écritures passées, « à prouver » tant
@@ -336,7 +338,7 @@ export function journalEntite(e) {
   if (!lue && cfg.ouverture && cfg.ouverture.a_prouver) marquerAProuver(j, (x) => String(x.source).startsWith('extourne-'), `extourne : ${cfg.ouverture.a_prouver}`);
   for (const [c, raison] of Object.entries(cfg.lignes_a_prouver || {})) marquerAProuver(j, (x, y) => String(y.compte) === c, /** @type {string} */ (raison));
   // lot chelsy-regl (option reglements) : paiement d'une dette déjà prouvée, après les marquages de config (à-nouveaux à prouver exclus)
-  if (cfg.reglements) relierReglements(j, cfg.reglements, raisonsClassement);
+  if (cfg.reglements) relierReglements(j, cfg.reglements, raisonsClassement, lue ? (compte, aux, m) => reglementAmbigu(ouv, horsJournal, compte, aux, m) : undefined);
   // mode « a-comparer » : virement interne non soldé au 31/12 = toutes ses jambes « à prouver », aucune cause déduite
   if (cfg.comparaison === 'a-comparer' && j.controles.virement_interne_solde !== 0) marquerAProuver(j, (x, y) => String(y.compte) === String(cfg.virement_interne), 'virement interne non soldé au 31/12');
   // comptes « à prouver » par décision de config (ex. classement d'un compte selon une convention non rangée)
@@ -348,7 +350,7 @@ export function journalEntite(e) {
   // lot FCI-B3-78a-2b-1 : correspondance inverse : un compte du grand livre « à prouver » marque CHAQUE compte de l'appli qui y correspond
   for (const [app, gl] of Object.entries(cfg.correspondance || {})) if (aProuver.has(String(gl))) aProuver.add(app);
   for (const c of aProuver) if (j.balance[c]) j.balance[c].statut = 'a-prouver';
-  return { journal: j, statuts, comparaison: comparer(j, e.gl, cfg, aProuver, { an, ecrituresGl: e.ecrituresGl || null, fecRange: e.fec.length > 0, anAppli: new Set(ouv.map((o) => String(o.compte))) }) }; // lot FCI-B3-33-1d-2
+  return { journal: j, statuts, comparaison: comparer(j, e.gl, cfg, aProuver, { an, ecrituresGl: e.ecrituresGl || null, fecRange: e.fec.length > 0 && fecSur, anAppli: new Set(ouv.map((o) => String(o.compte))) }) }; // lot FCI-B3-33-1d-2
 }
 
 /**
@@ -701,8 +703,9 @@ function recompter(j) {
  * raison est celle du classement sont candidates (une raison posée par le journal n'est jamais écrasée). Jamais d'addition de crédits.
  * Lettrage de la jambe : celui du crédit (OD), sinon « AN-<compte>[-<auxiliaire>] » ; l'à-nouveau n'est pas modifié.
  * @param {any} j journal construit @param {{ comptes?: string[], aux_obligatoire?: string[] }} R @param {Map<string, string | null>} raisons
+ * @param {(compte: string, aux: string | null, montant: number) => boolean} [ambigu] lot ouverture-societes-1 : une autre dette, hors du journal, peut-elle être payée ?
  */
-export function relierReglements(j, R, raisons) {
+export function relierReglements(j, R, raisons, ambigu = () => false) {
   const comptes = new Set((R.comptes || []).map(String)), oblig = new Set((R.aux_obligatoire || []).map(String));
   const MULTI = 'plusieurs crédits ou débits du même montant';
   /** @type {Map<string, any[]>} */ const credits = new Map(), debits = new Map();
@@ -724,6 +727,7 @@ export function relierReglements(j, R, raisons) {
     if (cs.length !== 1 || ds.length !== 1) { y.raison = `${y.raison} ; ${MULTI}`; change = true; continue; }
     const c = cs[0];
     if (!(c.x.origine === 'ouverture' || c.x.origine === 'od') || c.y.statut !== 'prouve' || !(c.x.date <= x.date)) continue;
+    if (ambigu(String(y.compte), y.aux || null, y.debit)) { y.raison = `${y.raison} ; ${RAISON_REGLEMENT}`; change = true; continue; } // lot ouverture-societes-1
     y.statut = 'reliee'; y.raison = null; y.preuve = `${c.x.num} ${c.x.piece}`;
     y.lettrage = c.y.lettrage || (c.x.origine === 'ouverture' ? `AN-${y.compte}${y.aux ? `-${y.aux}` : ''}` : String(c.x.num));
     change = true;

@@ -9,6 +9,7 @@ import { aNouveauxDuFec } from './journal.js';
 
 export const RAISON_408 = '408 repris de l\'ouverture du cabinet sans fournisseur : la charge de cette facture y est peut-être déjà';
 export const RAISON_CHARGE_N1 = 'charge de N-1 comparée à une ouverture reprise du cabinet, non prouvée';
+export const RAISON_REGLEMENT = 'autre dette possible : facture connue mais non écrite, ou dette de l\'ouverture reprise du cabinet';
 export const RAISON_419 = 'avoirs à établir d\'ouverture (419) : avoir de N-1 peut-être émis en N, non vérifié';
 
 /** solde (débit - crédit) par compte, sans les comptes soldés @param {LigneOuverture[]} lignes */
@@ -30,19 +31,20 @@ export function fecEgalOuverture(lignes, fec, reprise) {
 }
 
 /**
- * 408 de l'ouverture : { comptes, detail }. detail = lignes à solder par facture, seulement si chaque ligne a un fournisseur reconnu,
+ * 408 de l'ouverture : { comptes, aux, detail }. aux = tiers de l'à-nouveau (celui à débiter). detail = lignes à solder par facture, seulement si chaque ligne a un fournisseur reconnu,
  * sur le compte de config, et si leur somme est le solde de l'ouverture ; sinon null (rien n'est soldé).
  * @param {LigneOuverture[]} lignes @param {{ id: string, fournisseur: string | null, exercice: number, montant: number }[]} detailFec crédits du 408 au 31/12/N-1
  * @param {{ compte: string, exercice: number, fournisseurDe: (t: any) => string | null }} o
  */
 export function quatreCentHuit(lignes, detailFec, { compte, exercice, fournisseurDe }) {
   const ls = lignes.filter((l) => l.compte.startsWith('408')), comptes = [...new Set(ls.map((l) => l.compte))];
-  if (!ls.length) return { comptes, detail: [] };
+  if (!ls.length) return { comptes, aux: null, detail: [] };
   const solde = ls.reduce((s, l) => s + l.credit - l.debit, 0);
   const propres = ls.map((l, i) => ({ id: `ouverture-408-${i + 1}`, fournisseur: fournisseurDe(l.aux), exercice, montant: l.credit }));
   const bon = (/** @type {typeof propres} */ d) => d.length > 0 && d.every((x) => x.fournisseur && x.montant > 0) && d.reduce((s, x) => s + x.montant, 0) === solde;
-  const detail = comptes.every((c) => c === compte) ? [propres, detailFec].find(bon) || null : null;
-  return { comptes, detail };
+  const unTiers = new Set(ls.map((l) => l.aux || null)).size === 1; // plusieurs tiers à l'ouverture : solder l'un par l'autre serait faux
+  const detail = unTiers && comptes.every((c) => c === compte) ? [propres, detailFec].find(bon) || null : null;
+  return { comptes, aux: ls[0].aux || null, detail };
 }
 
 /**
@@ -57,4 +59,15 @@ export function affectationSurOuverture(r, pv) {
   if (!causes.length) return r;
   const non = { statut: 'a-prouver', raison: causes.join(' ; ') };
   return { od: r.od.map((x) => ({ ...x, ...non, lignes: x.lignes.map((/** @type {any} */ y) => ({ ...y, ...non })) })), statut: { ...r.statut, ...non } };
+}
+
+/**
+ * Un paiement (compte, tiers, montant) peut-il régler une autre dette que la facture écrite ? Oui si une facture connue mais non écrite a
+ * ce montant, ou si l'ouverture reprise du cabinet garde une dette d'au moins ce montant (une ligne sans tiers vaut pour tous).
+ * @param {LigneOuverture[]} lignes @param {{ compte: string, aux: string | null, montant: number }[]} horsJournal
+ * @param {string} compte @param {string | null} aux @param {number} montant
+ */
+export function reglementAmbigu(lignes, horsJournal, compte, aux, montant) {
+  const tiers = (/** @type {any} */ x) => x.compte === compte && (!x.aux || !aux || x.aux === aux);
+  return horsJournal.some((f) => tiers(f) && f.montant === montant) || lignes.some((l) => tiers(l) && l.credit >= montant);
 }

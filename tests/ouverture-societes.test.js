@@ -8,6 +8,7 @@ import { fusionnerLectures } from '../compta/faits/fait-enregistre.js';
 import { empreinteOuverture, REGLAGES } from '../compta/preuves/ouverture-lue.js';
 import { VERSION_OUVERTURE_ENTITE } from '../compta/preuves/ouverture-entite.js';
 import { rangerJournalEntite } from '../api/_compta_journal_entite.js';
+import { jugerForme, attenduDe } from '../compta/preuves/forme-journaux.js';
 import { creerFaits, stockageMemoire, cleJeu, cleFin } from '../api/_faits.js';
 
 const AN = 2030, RAISON = 'repris du cabinet (inventé)', DU_FEC = 'raison qui cite le FEC (inventée)';
@@ -99,6 +100,7 @@ test('408 reconnu (tiers de l\'ouverture, ou détail du FEC égal au centime) : 
   assert.deepEqual(od(a, '408-').map(jambes), [attendu]); assert.equal(a.journal.balance['408100'].solde, 0);
   const b = lancer(avec408(O('408100', -8000)), { fac, fec: [F('408100', -8000, 'TRUC')] });
   assert.deepEqual(od(b, '408-').map(jambes), [attendu]);
+  assert.equal(od(b, '408-')[0].lignes[0].aux, null, '408 débité sous le tiers de l\'à-nouveau (aucun)'); assert.equal(od(a, '408-')[0].lignes[0].aux, 'TRUC');
   assert.ok(b.statuts.filter((/** @type {any} */ x) => x.quoi.startsWith('408')).every((/** @type {any} */ x) => x.statut === 'a-prouver'));
   // 408 débiteur en partie : c'est le solde qui est comparé au détail
   assert.equal(od(lancer(avec408(O('408100', -9000), O('408100', 1000)), { fac, fec: [F('408100', -8000, 'TRUC')] }), '408-').length, 1);
@@ -113,6 +115,7 @@ test('408 : détail du FEC différent d\'un centime, en partie reconnu ou sur un
     [[O('408100', -8000)], [F('408100', -5000, 'TRUC'), F('408100', -3000, 'INCONNU')]],
     [[O('408100', -5000, 'TRUC'), O('408100', -3000)], []],
     [[O('408600', -8000, 'TRUC')], []],
+    [[O('408100', -5000, 'TRUC'), O('408100', -3000, 'TRUC SA')], []], // deux tiers à l'ouverture
     [[O('408100', -5000, 'TRUC'), O('408600', -3000, 'TRUC')], [F('408100', -8000, 'TRUC')]] // même total, numéros différents
   ];
   for (const [ouv, fec] of cas) {
@@ -204,6 +207,8 @@ test('serveur : 2026 prend la clé, sans réglage donné ; texte et sources la c
   assert.equal(a.r.ok, true); assert.deepEqual(a.lues, ['base-ouverture-chelsy:2026']);
   assert.deepEqual(a.j.ecritures[0].lignes.map((/** @type {any} */ y) => y.compte), ['101300', '518800', '512200']);
   assert.match(a.j.regle, /à-nouveaux = ouverture rangée en base,/);
+  const forme = jugerForme(a.j, 'societe', { ...attenduDe('CHELSY', 2026, JSON.parse(readFileSync('config/journal-entites.json', 'utf8'))), a_jour: true });
+  assert.deepEqual(forme.inconnus.filter((/** @type {string} */ x) => x.startsWith('.sources')), []);
   assert.deepEqual(a.j.sources.ouverture, { cle: 'base-ouverture-chelsy:2026', calcul: v.calcul, statut: 'repris-egal', raisons: [], dits: ['dit'] });
   const b = await ranger(2025, { lireCle: async () => v });
   assert.equal(b.r.ok, true); assert.deepEqual(b.lues, []); assert.equal('ouverture' in b.j.sources, false);
@@ -230,6 +235,33 @@ test('dette 401 d\'ouverture payée en banque : pas reliée ; compte de banque a
   assert.equal(paye(lancer(null, { classement, releves, fec: [F('101300', -68800), F('401000', -1200), F('512001', 70000)] }, { ...cfg, ouverture: { code: 'AN' } })), 'reliee', 'avec le FEC, comme avant'); // inventé
   const sans = lancer([O('101300', -70000), O('512200', 70000)], { classement, releves }, cfg);
   assert.equal(sans.journal.controles.soldes_banque[0].egal, false); assert.equal(sans.journal.balance['512001'].solde, -1200);
+});
+
+test('paiement : relié à une facture seulement si aucune autre dette du même tiers ne peut être celle payée', () => {
+  const colonnes = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face'];
+  const cfg = { ...CFG, contreparties: { fr: '401000' }, aux_libelle: { regles: ['fr'], alias: { TRUC: 'FTRUC' } }, reglements: { comptes: ['401000'], aux_obligatoire: ['401000'] } };
+  const classement = { colonnes, compteurs: { lignes: 1 }, lignes: [['l1', 'b', `${AN}-07-01`, -9000, 'VIR TRUC', 'fr', null, null, 'a-prouver', 'r', null]] };
+  const deux = (/** @type {any[]} */ ...l) => ({ factures: [...facture(l).factures, ...facture([[7500, N]], `${AN}-06-01`, '0002').factures], a_prouver: [] });
+  const paye = (/** @type {any[]} */ ouv, /** @type {any} */ e) => lancer(ouv, { classement, ...e }, cfg).journal.ecritures.find((/** @type {any} */ x) => x.source === 'l1').lignes[1];
+  const seule = paye(avec408(O('408100', -8000)), { fac: facture([[7500, N]]) });
+  assert.equal(seule.aux, 'FTRUC'); assert.equal(seule.statut, 'reliee');
+  const doute = (/** @type {any} */ y) => { assert.equal(y.statut, 'a-prouver'); assert.match(y.raison, /autre dette possible/); };
+  doute(paye(avec408(O('408100', -8000)), { fac: deux([7500, N1]) })); // facture de N-1 non écrite, même montant
+  doute(paye(avec408(O('408100', -8000)), { fac: deux([5000, N1], [2500, null]) }));
+  doute(paye(avec408(O('408100', -8000)), { fac: deux([7500, `${AN - 2}-12-31`]) })); // facture refusée : clôture hors règles
+  assert.equal(paye(avec408(O('408100', -8000)), { fac: deux([7400, N1]) }).statut, 'reliee', 'autre montant : aucun doute');
+  // dette d'ouverture du même tiers (ou sans tiers) au moins aussi grande ; plus petite ou d'un autre tiers : aucun doute
+  const l = (/** @type {number} */ m, /** @type {any} */ aux) => paye([O('101300', -90000), O('512001', 90000 + m), O('401000', -m, aux)], { fac: facture([[7500, N]]) });
+  doute(l(20000, 'FTRUC')); doute(l(20000, null));
+  assert.equal(l(100, 'FTRUC').statut, 'reliee'); assert.equal(l(20000, 'FAUTRE').statut, 'reliee');
+});
+
+test('compte nul à l\'ouverture expliqué par le FEC de N-1 seulement s\'il est celui de l\'ouverture', () => {
+  const cfg = { ...CFG, reprise: {}, ouverture: { ...CFG.ouverture, an_solde_nul: true } }, gl = { totaux: { 467000: { debit: 500, credit: 500, solde: 0, lib: 'x' } }, ecritures: { egaux: ['467000'] }, a_prouver: [] };
+  const ecrituresGl = [{ compte: '467000', journal: 'AN', date: `${AN}-01-01`, debit: 500, credit: 0 }, { compte: '467000', journal: 'AN', date: `${AN}-01-01`, debit: 0, credit: 500 }];
+  const cause = (/** @type {any[]} */ fec) => lancer([O('101300', -900), O('512001', 900)], { fec, gl, ecrituresGl }, cfg).comparaison.lignes.find((/** @type {any} */ x) => x.gl === '467000').cause;
+  assert.equal(cause([F('101300', -900), F('512001', 900)]), 'an-solde-nul');
+  assert.notEqual(cause([F('101300', -900), F('512001', 200), F('467000', 700)]), 'an-solde-nul');
 });
 
 test('serveur : même demande deux fois = déjà rangé ; clé recalculée = autre jeu ; ouverture incomplète = raison dite', async () => {
