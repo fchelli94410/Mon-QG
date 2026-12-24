@@ -2,6 +2,8 @@
 // Un test au moins par cas et par panne de docs/lancements/LOT-A77d.json. Base en mémoire, chiffres, prêts et libellés inventés.
 import test from 'node:test';
 import { ecrituresConciergerie } from '../compta/preuves/journal-conciergerie.js';
+import { createHash } from 'node:crypto';
+import { placeDuFait } from '../compta/preuves/piece-ecriture.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -23,6 +25,7 @@ import { comparerFec } from '../compta/preuves/fec-comptes.js';
 import { VERSION_GERANT } from '../compta/faits/gerant.js';
 import { VERSION_AIRBNB } from '../compta/faits/airbnb.js';
 
+const shaTexte = (/** @type {string} */ t) => createHash('sha256').update(t).digest('hex');
 const req = createRequire(import.meta.url), JOURNAL = req('../config/journal-entites.json').lmnp;
 const AN = 2031, MAJ = '2031-12-31T01:00:00.000Z', S1 = 'a'.repeat(64), S2 = 'b'.repeat(64), S3 = 'c'.repeat(64);
 const CFG = { ...JOURNAL, comptes: { BA: '512910', BB: '512920' }, journaux: { BA: { code: 'BA', lib: 'Banque A' }, BB: { code: 'BB', lib: 'Banque B' } }, intermediaires: {} };
@@ -131,7 +134,7 @@ test('à-nouveaux : clôture du FEC de l\'an dernier, jamais prouvés dans la co
 });
 
 test('dette ouverte de l\'an dernier : une charge de l\'exercice reste à prouver', async () => {
-  const r = await lancer(await base({ prec: [...PREC, F('OD', '2', '2030-12-31', '614000', 60), F('OD', '2', '2030-12-31', '408100', -60)] })), s = await lancer(await base()); assert.ok(codes(r).includes('dettes-ou-creances-ouvertes')); assert.ok(r.a_prouver > s.a_prouver);
+  const r = await lancer(await base({ prec: [...PREC, F('OD', '2', '2030-12-31', '614000', 60), F('OD', '2', '2030-12-31', '401000', -60)] })), s = await lancer(await base()); assert.ok(codes(r).includes('dettes-ou-creances-ouvertes')); assert.ok(r.a_prouver > s.a_prouver);
 });
 
 test('biens à quote-part : id, nom, nom court, et toute part écrite, prouvée ou non ; liste illisible = tous', () => {
@@ -228,7 +231,7 @@ test('à-nouveau égal au compte du cabinet : égal, jamais prouvé', async () =
 
 test('sources rangées : chacune change l\'identifiant de calcul', async () => {
   const b = await base({ liasse: true }); await lancer(b); const [j] = await lu(b), s = j.sources;
-  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 13); /* lot A77t : + VERSION_AFFECTATION */ assert.ok(s.versions.every((v) => typeof v === 'string' && v));
+  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 14); /* lot A77t : + VERSION_AFFECTATION */ assert.ok(s.versions.every((v) => typeof v === 'string' && v));
   // même résultat (journal figé), une seule entrée changée : réécrit
   const fige = { modules: { journalLmnp: () => j.journal && { ...journalLmnp(null), erreur: 'fige' } } }; await lancer(b, fige); assert.equal((await lancer(b, fige)).deja, true);
   for (const o of [{ banque: async () => ({ ok: true, lignes: BANQUE.slice(1) }) }, { cfg: { ...CFG, delai_rapprochement_jours: 9 } }]) { assert.equal((await lancer(b, { ...fige, ...o })).deja, false); await lancer(b, fige); }
@@ -484,10 +487,34 @@ test('A26j-5 : texte gardé lu par empreinte ; achat partagé au journal ; texte
   const b = await base({ liasse: true }); await poser(b); /** @type {any} */ let vu; const vrai = (/** @type {any} */ e) => { vu = e; const r = ecrituresConciergerie({ ...e, banque: [{ compte: 'BA', releve: 'r', rang: 1, libelle: 'x', date: '2031-04-02', montant: -4600 }], classement: [{ id: 'BA|r|1', date: '2031-04-02', montant: -4600, type: 'intermediaire', statut: 'classee', regle: 'cleerz' }], ouvertures: [] }); return r; }; // inventé
   assert.equal((await lancerC(b, { modules: { ecrituresConciergerie: vrai } })).ok, true); assert.deepEqual(Object.keys(vu.textes), [EMP]); assert.equal(vu.textes[EMP].texte, T);
   const [j] = await lu(b), o = j.journal.ecritures.find((/** @type {any} */ x) => String(x.source).startsWith('conciergerie|')); assert.deepEqual(o.lignes.map((/** @type {any} */ x) => [x.compte, x.debit, x.credit, x.statut]), [['622620', 4000, 0, 'reliee'], ['622620', 600, 0, 'a-prouver'], ['467010', 0, 4600, 'reliee']]); assert.equal(j.journal.balance['622620'].solde, 4600); // inventé
+  assert.deepEqual([o.piece, o.piece_ref], ['Facture de la conciergerie 03/2031, Courbevoie', { type: 'facture', doc: 'c1', page: null, ligne: null }]); assert.deepEqual(o.lignes.map((/** @type {any} */ x) => x.causes), [undefined, [{ code: 'nature-non-lue', ref: `doc:${EMP}:cleerz-v1` }], undefined]); // lot A77cg : intacts jusqu'au journal rangé
   assert.equal((await lancerC(b, { modules: { ecrituresConciergerie: vrai } })).deja, true); await b.depot.etatEcrire(KT, texte(`${T} `)); assert.equal((await lancerC(b, { modules: { ecrituresConciergerie: vrai } })).deja, false);
   await b.depot.etatEcrire(KT, null); assert.equal((await lancerC(b)).ok, true); // texte absent : raisons d'avant
   const c = await base({ liasse: true }); await poser(c); assert.deepEqual(await lancerC(c, { porte: async () => { await c.depot.etatEcrire(KT, texte('autre')); } }), { ok: false, code: 'entrees-changees' }); assert.deepEqual(await lu(c), [null, null, null]);
   const d = await base({ liasse: true }); await poser(d); const lire = d.depot.etatLire; for (const k of ['etatLire', 'etatPlusieurs']) { const f = d.depot[k]; if (f) d.depot[k] = async (/** @type {any} */ x) => { if ([x].flat().includes(KT)) throw new Error('coupure'); return f.call(d.depot, x); }; } assert.equal((await lancerC(d)).code, 'lecture-ratee'); d.depot.etatLire = lire; assert.deepEqual(await lu(d), [null, null, null]);
+});
+
+test('lot tva-factures-texte-2 : textes des factures de la plateforme passés au module, triés par nom ; changés, le journal est refait ; panne : rien d\'écrit', async () => {
+  const b = await base(), d = b.depot, S = (/** @type {string} */ x) => x.repeat(64), vus = /** @type {any[]} */ ([]);
+  await d.etatEcrire(`texte-piece:${S('a')}`, { nom: 'x - Booking - Facture.pdf', texte: 'un' }); await d.etatEcrire(`texte-piece:${S('b')}`, { nom: 'x - Booking - Contrat.pdf', texte: 'non' }); await d.etatEcrire(`texte-piece:${S('c')}`, { nom: 'x - Autre - Facture.pdf', texte: 'non' });
+  const o = { modules: { ecrituresTvaCommissions: (/** @type {any} */ e) => { assert.ok(String(e.loueur).trim().includes(' '), 'nom du loueur des réglages'); vus.push(e.textes); return { od: [], familles: [], ecartees: [{ famille: 'sans-facture', source: String(e.textes.length), montant: null, raison: JSON.stringify(e.textes) }] }; } } };
+  assert.equal((await lancer(b, o)).ok, true); assert.deepEqual(vus[0], [{ sha: S('a'), texte: { nom: 'x - Booking - Facture.pdf', texte: 'un' } }]);
+  await d.etatEcrire(`texte-piece:${S('a')}`, { nom: 'x - Booking - Facture.pdf', texte: 'deux' }); assert.notEqual((await lancer(b, o)).deja, true); assert.equal(vus[1][0].texte.texte, 'deux');
+  const avant = JSON.stringify(await lu(b)); d.etatNoms = async () => { throw new Error('panne'); };
+  assert.deepEqual(await lancer(b, o), { ok: false, code: 'lecture-ratee' }); assert.equal(JSON.stringify(await lu(b)), avant);
+});
+
+// Lot A77cg (étape 77, c5) : texte des comptes rendus des gérants, lu avec les autres textes, dans la même empreinte d'entrées
+test('A77cg : page et ligne d\'un gérant jusqu\'au journal rangé ; texte changé = recalcul, changé pendant le calcul = rien ; lecture ratée = rien ; récapitulatif compris', async () => {
+  const G = 'baltard-montevrain', R = 'baltard-virements', E1 = 'a'.repeat(64), E2 = 'b'.repeat(64), KT = `texte-piece:${E1}`, T = 'garde\n\f  loyer 600,00\n', fait = `fait:gerant:${E1}:o${T.indexOf('600')}:${VERSION_GERANT}`; // inventé
+  const poser = async (b) => { for (const [id, e, lignes] of /** @type {[string, string, any[]][]} */ ([[G, E1, [{ fait, bien: 'montevrain', classe: 'recette', sens: 'credit', montant: 60000, libelle: '03/2031 ZORGLUB', date: null, periode: '2031-03', controlee: true }]], [R, E2, []]])) { const valeur = { version_code: VERSION_GERANT, hors_section: 0, sans_sens: 0, hors_colonne: 0, a_prouver: [], docs: [{ id: `F-${id}`, doc: `doc:${e}:${VERSION_GERANT}`, texte_sha: shaTexte(T) }], lignes }, k = cleJeu(id, AN, valeur); await b.faits.ajouter([[k, valeur], [cleFin(id, AN, new Date('2026-01-02T01:00:00.000Z')), { jeu: k, version_code: 'x' }]]); } // inventé
+    await b.depot.etatEcrire(KT, { texte: T }); const l = await b.depot.etatLire(`base-liasse:${AN}`); await b.depot.etatEcrire(`base-liasse:${AN}`, { ...l, fin_lmnp: { ...l.fin_lmnp, sources_sha: await signatureFinLmnp({ fx: b.faits, an: AN, precA: null }) } }); }; // inventé
+  /** @type {any} */ let vu; const o1 = { biensConnus: [{ id: 'montevrain', nom: 'Montévrain', type: 'bien' }] }, un = (/** @type {any} */ e) => { vu = e; const ref = placeDuFait(fait, 60000, e.jeux[G].valeur.docs, e.textes), x = { statut: 'a-prouver', raison: 'bien sans compte de loyer unique', causes: [{ code: 'compte-a-confirmer', ref: fait }] }; return { od: [{ journal: 'OD', journalLib: 'OD', date: '2031-03-31', piece: 'Compte rendu', piece_ref: ref, source: `gerant|${AN}|${fait}`, lib: 'x', lignes: [{ compte: '467000', debit: 60000, credit: 0, ...x }, { compte: '706000', debit: 0, credit: 60000, ...x }] }], familles: [], ecartees: [] }; }, m = { ...o1, modules: { ecrituresGerants: un } }; // inventé
+  const b = await base({ liasse: true }); await poser(b); assert.equal((await lancer(b, m)).ok, true); assert.deepEqual(Object.keys(vu.textes).sort(), [E1, E2]); assert.equal(vu.textes[E2], null);
+  const o = (await lu(b))[0].journal.ecritures.find((/** @type {any} */ x) => String(x.source).startsWith('gerant|')); assert.deepEqual(o.piece_ref, { type: 'compte-rendu', doc: `F-${G}`, page: 2, ligne: 1 }); for (const l of o.lignes) assert.deepEqual(l.causes, [{ code: 'compte-a-confirmer', ref: fait }]);
+  assert.equal((await lancer(b, m)).deja, true); await b.depot.etatEcrire(KT, { texte: `${T} ` }); assert.equal((await lancer(b, m)).deja, false); assert.equal((await lu(b))[0].journal.ecritures.find((/** @type {any} */ x) => String(x.source).startsWith('gerant|')).piece_ref.page, null);
+  const c = await base({ liasse: true }); await poser(c); assert.deepEqual(await lancer(c, { ...m, porte: async () => { await c.depot.etatEcrire(KT, { texte: 'autre' }); } }), { ok: false, code: 'entrees-changees' });
+  const d = await base({ liasse: true }); await poser(d); for (const k of ['etatLire', 'etatPlusieurs']) { const f = d.depot[k]; if (f) d.depot[k] = async (/** @type {any} */ x) => { if ([x].flat().includes(KT)) throw new Error('coupure'); return f.call(d.depot, x); }; } assert.equal((await lancer(d, m)).code, 'lecture-ratee');
 });
 
 // lot A77t (étape 77, a11) : affectation du résultat de N-1 branchée sur la base (montants inventés)

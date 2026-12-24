@@ -7,6 +7,7 @@ import { ecrituresGerants } from '../compta/preuves/journal-gerants.js';
 import { NON_CALCULEES, compteLoyer, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
 import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 import { codesPublics } from '../compta/preuves/journal-message.js';
+import { createHash } from 'node:crypto';
 import { VERSION_GERANT } from '../compta/faits/gerant.js';
 
 const req = createRequire(import.meta.url), LMNP = req('../config/journal-entites.json').lmnp, AN = 2031;
@@ -50,6 +51,13 @@ test('loyer lu par ses détails : brut au 706, 467 au débit, dernier jour du mo
   const r = R({ 2: [loyer(60000), loyer(3700, 'Provisions Charges'), loyer(1200, 'Taxe ordures ménagères'), loyer(300, 'Régul prov/charges'), total(65200)] }), f = complet(r); // inventé
   assert.deepEqual(jambes(r), [[[K, 65200, 0], [CD, 0, 65200]]]); assert.equal(r.od[0].date, '2031-02-28'); assert.match(r.od[0].lignes[0].raison, /charges refacturées comprises/); assert.equal(f.ecrites, 1); assert.equal(f.lectures, 4);
   assert.equal(r.ecartees.length, 0); // détails jamais listés comme « non contrôlés »
+});
+
+test('A77cg : loyer écrit depuis un total partagé : la pièce est la ligne du total, jamais un détail ; le détail listé porte sa cause ; la pièce dit le bien', () => {
+  const S = 'e'.repeat(64), cle = (p) => `fait:gerant:${S}:o${p}:${VERSION_GERANT}`, t = 'Loyer 700,00\nRemise 33,00\nTotal 733,00\n', jeu = an12({ 3: [{ ...loyer(70000), fait: cle(t.indexOf('700,00')) }, { ...loyer(3300, 'Dépôt de garantie'), fait: cle(t.indexOf('33,00')) }, { ...total(73300), fait: cle(t.indexOf('733,00')) }] }); // inventé
+  const r = ecrituresGerants(E({ ...jeu, docs: [{ id: 'DOC', doc: `doc:${S}:${VERSION_GERANT}`, texte_sha: createHash('sha256').update(t).digest('hex') }] }, { textes: { [S]: { texte: t } } })), [o] = r.od;
+  assert.equal(r.od.length, 1); assert.equal(o.piece, `Compte rendu du gérant 03/${AN}, Le Havre`); assert.deepEqual(o.piece_ref, { type: 'compte-rendu', doc: 'DOC', page: 1, ligne: 3 }); assert.equal(o.lignes[0].debit, 70000); // inventé
+  assert.deepEqual(r.ecartees.map((x) => x.causes), [[{ code: 'nature-non-lue', ref: cle(t.indexOf('33,00')) }]]); // inventé
 });
 
 test('détail de nature non lue : listé seul, le reste du total est écrit, ligne « partagée » ; tout non lu : total listé', () => {

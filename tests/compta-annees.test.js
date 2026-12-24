@@ -90,7 +90,7 @@ test('trois robots de nuit : année donnée par annees.mjs, plus jamais par la d
     assert.doesNotMatch(y, /run:[^\n]*\$\{\{/, `${f} : aucune entrée collée dans la commande`);
   }
   const j = lire('.github/workflows/compta-journal.yml');
-  assert.match(j, /if: always\(\)\n(?: {8}[^\n]*\n)*? {8}run: node compta\/preuves\/annees\.mjs --limite --date="\$DATE"/);
+  assert.match(j, /if: always\(\)(?: && inputs\.depuis_la_base != 'oui')?\n(?: {8}[^\n]*\n)*? {8}run: node compta\/preuves\/annees\.mjs --limite --date="\$DATE"/);
   for (const f of ['intermediaires', 'classement']) assert.match(lire(`compta/preuves/${f}.mjs`), /ecartsDeLAnnee\(/, f);
   assert.match(lire('api/_compta_base.js'), /acceptes: ecartsPourLiasse\(ECARTS_ACCEPTES, an, ANNEES_JUGEES\)/);
 });

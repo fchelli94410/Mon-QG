@@ -1,0 +1,91 @@
+{
+ "lot": "A58q",
+ "code": "45e84d767a0b1df4f1aaa0cbaa72316743b47507",
+ "cas": [
+  {
+   "cas": "Un logement sans aucun appel de syndic à prouver, quatre autres prouvés, meubles sans inventaire",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : « papiers attendus : une ligne par raison » (deux lignes, logement nommé), et écran vu dans Chromium sur trois tailles"
+  },
+  {
+   "cas": "Tout est prouvé (tous les logements, meubles compris)",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : même essai : liste vide ; à l'écran, « Aucun justificatif manquant », aucun bouton"
+  },
+  {
+   "cas": "Résultat absent (liasse d'avant ce calcul), en erreur ou de forme inattendue",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : même essai (null pour chaque forme) et essai d'écran : « pas encore contrôlés »"
+  },
+  {
+   "cas": "Logement à prouver pour une raison qui n'est pas un papier absent, ou raison inconnue des réglages",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : « Preuve à contrôler » avec la raison en mots ; raison inconnue : « À vérifier. »"
+  },
+  {
+   "cas": "Un seul des deux appels du syndic retenu (« preuves.copropriete_debut » ou « copropriete_suivante » rempli)",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : une ligne nommant l'appel qui manque, jamais « aucun appel » ; dit aussi que l'autre n'est pas contrôlé"
+  },
+  {
+   "cas": "Avis de taxe foncière de l'exercice pas reconnu : aucun avis d'impôt rangé, ou un avis rangé qui est peut-être une autre taxe ou n'est pas lu",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : une seule phrase : « Pas reconnu parmi les papiers lus. » ; « pas rangé » absent"
+  },
+  {
+   "cas": "Résultat d'une autre année ou d'une autre version du calcul",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : null pour une autre année et une autre version"
+  },
+  {
+   "cas": "Logement avec deux raisons, dont un papier absent",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : une ligne par raison, aucune perdue ni répétée"
+  },
+  {
+   "cas": "Logement qui n'est plus dans la configuration",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : « Logement non reconnu », une ligne chacun, identifiant jamais montré"
+  },
+  {
+   "cas": "Aucune dépense à trancher mais des papiers attendus",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : écran de fin : « Rien d'autre à choisir », nombre de papiers, bouton vers la liste"
+  },
+  {
+   "cas": "Dépenses à trancher et papiers attendus",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : compteur « 1 / 1 » inchangé, bouton « Papiers attendus (3) » en bas"
+  },
+  {
+   "cas": "Raison commune à tous les logements (banque ou FEC incomplets, crédit de vente au début de l'année suivante)",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : une ligne « Tous les logements » si elle les touche tous, sinon une par logement"
+  },
+  {
+   "cas": "Année sans preuves déclarées (2026, année par défaut de l'écran : « preuves-non-declarees »)",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : « Preuve à contrôler » pour tous les logements, raison en mots"
+  },
+  {
+   "cas": "Comptes à recalculer (liste des dépenses indisponible)",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : « Liste indisponible » et bouton des papiers toujours là"
+  },
+  {
+   "cas": "Autre année, autre personne, sans logement",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : textes avec l'année demandée ; aucun logement : aucune ligne"
+  },
+  {
+   "cas": "Nom de logement avec des caractères spéciaux",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : nom avec balises montré tel quel, échappé"
+  },
+  {
+   "cas": "Enregistrer ou annuler un choix sur une dépense",
+   "conforme": true,
+   "resultat": "tests/sans-justificatif-ecran.test.js : l'enregistrement ne lit pas la liasse et ne renvoie pas les papiers"
+  }
+ ]
+}
