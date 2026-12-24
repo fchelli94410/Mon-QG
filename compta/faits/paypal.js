@@ -77,6 +77,20 @@ export function lirePaypal(f, an, periode, r = REGLES_PAYPAL) {
   return { doc, faits, nombres: n };
 }
 
+/**
+ * Pourquoi le relevé lui-même n'est pas entier, sans jamais recopier une ligne (commun aux jeux « paypal » et « paypal-banque »).
+ * @param {{ du: string, au: string, tire: string | null }} releve @param {number} an @param {any} n lirePaypal › nombres
+ * @returns {{ fait: string | null, raison: string, nombre?: number }[]}
+ */
+export function raisonsReleve(releve, an, n) {
+  const debut = `${an}-01-01`, fin = `${an}-12-31`;
+  /** @type {{ fait: string | null, raison: string, nombre?: number }[]} */ const out = [];
+  if (releve.du > debut || releve.au < fin) out.push({ fait: null, raison: `relevé partiel : du ${releve.du} au ${releve.au}` });
+  if (!releve.tire || releve.tire <= fin) out.push({ fait: null, raison: 'relevé tiré avant la fin de l\'exercice, ou date de tirage absente du nom' });
+  for (const [nombre, raison] of [[n.hors_periode, 'période du nom contredite par le contenu'], [n.ruptures, 'la suite des soldes ne tient pas : ligne manquante ou illisible'], [n.illisibles, 'lignes illisibles']]) if (nombre) out.push({ fait: null, raison, nombre });
+  return out;
+}
+
 /** pourquoi un reçu ne peut pas être relié, ou null @param {any} v @param {any} r @param {boolean} double */
 function refusRecu(v, r, double) {
   const c = v.champs;
@@ -93,13 +107,8 @@ function refusRecu(v, r, double) {
 export function jeuPaypal(an, lu, releve, airbnb, maintenant, r = REGLES_PAYPAL) {
   const debut = `${an}-01-01`, fin = `${an}-12-31`, v = airbnb.valeur, n = lu.nombres;
   if (!v || v.version_code !== VERSION_AIRBNB || !Array.isArray(v.versements) || !Array.isArray(v.a_prouver)) throw new Error('jeu « airbnb » illisible ou d\'une autre version que le lecteur');
-  /** @type {{ fait: string | null, raison: string, nombre?: number }[]} */ const aProuver = [];
+  const aProuver = raisonsReleve(releve, an, n);
   const dire = (/** @type {number} */ nombre, /** @type {string} */ raison) => { if (nombre) aProuver.push({ fait: null, raison, nombre }); };
-  if (releve.du > debut || releve.au < fin) aProuver.push({ fait: null, raison: `relevé partiel : du ${releve.du} au ${releve.au}` });
-  if (!releve.tire || releve.tire <= fin) aProuver.push({ fait: null, raison: 'relevé tiré avant la fin de l\'exercice, ou date de tirage absente du nom' });
-  dire(n.hors_periode, 'période du nom contredite par le contenu');
-  dire(n.ruptures, 'la suite des soldes ne tient pas : ligne manquante ou illisible');
-  dire(n.illisibles, 'lignes illisibles');
   dire(n.entrees_autres, 'entrée Airbnb d\'un autre type que les versements groupés');
   dire(n.sorties, 'sortie Airbnb d\'un type inconnu');
   // « à prouver » de l'export Airbnb qui touchent les versements eux-mêmes (l'export entier, ou une ligne « Payout »)

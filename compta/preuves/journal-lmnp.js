@@ -20,11 +20,36 @@ import { attenteParCause, chargesParStatut, erreursSansJustificatif, jugeDecisio
 import { PREFIXE_EXTOURNE, REGLEMENT, est408 } from './extournes-ouverture.js';
 
 const req = createRequire(import.meta.url);
-/** @type {any} */ const CONFIG = req('../../config/journal-entites.json').lmnp;
+/** @type {any} */ const ENTITES = req('../../config/journal-entites.json'), CONFIG = ENTITES.lmnp;
 /** @type {string} */ const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-12';
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-13';
 /** lot A77g1 : ligne de charge sur un compte crédité par une extourne d'ouverture encore à prouver */
 const CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
+const CODE = /^[A-Z0-9]{2,6}$/;
+
+/**
+ * Lot A77n (action 77, c1) : liste fermée des journaux LMNP, dérivée de cfg (aucune liste à part). OD : config/fin-lmnp.json seul ;
+ * PG (intermédiaires) et raisons : config du dépôt seule, même quand cfg est injectée ; un champ injecté différent = erreur.
+ * @param {any} cfg @returns {{ liste: { role: string, code: string, lib: string, raison: string }[] } | { erreur: string }}
+ */
+export function journauxLmnp(cfg) {
+  const c = cfg && typeof cfg === 'object' ? cfg : {}, R = CONFIG.raisons_journaux || {}, PG = CONFIG.journal_intermediaires;
+  if (Object.hasOwn(c, 'journal_od') && c.journal_od !== JOURNAL_OD) return { erreur: 'journal_od : une seule source, config/fin-lmnp.json' };
+  if (Object.hasOwn(c, 'journal_intermediaires') && canon(c.journal_intermediaires) !== canon(PG)) return { erreur: 'journal_intermediaires : une seule source, la config du dépôt' };
+  /** @type {[string, any][]} */ const roles = [...Object.values(c.journaux && typeof c.journaux === 'object' ? c.journaux : {}).map((j) => /** @type {[string, any]} */ (['banque', j])),
+    ['ouverture', c.ouverture], ['passage', c.passage], ['carte', c.journal_carte], ['prets', c.journal_prets], ['od', { code: JOURNAL_OD, lib: (ENTITES.journaux_communs || {})[JOURNAL_OD] }], ['intermediaires', PG]];
+  if (!roles.some(([role]) => role === 'banque')) return { erreur: 'journaux de banque absents' };
+  const liste = [];
+  for (const [role, j] of roles) {
+    if (!j || typeof j !== 'object' || Array.isArray(j)) return { erreur: `journal ${role} : objet { code, lib } attendu` };
+    if (typeof j.code !== 'string' || !CODE.test(j.code)) return { erreur: `journal ${role} : code invalide` };
+    if (typeof j.lib !== 'string' || !j.lib.trim()) return { erreur: `journal ${role} : libellé vide` };
+    if (typeof R[role] !== 'string' || R[role].length < 15) return { erreur: `journal ${role} : raison absente` };
+    if (liste.some((x) => x.code === j.code)) return { erreur: `journal ${role} : code ${j.code} déjà pris` };
+    liste.push({ role, code: j.code, lib: j.lib, raison: R[role] });
+  }
+  return { liste };
+}
 
 const PRIVE = 'Opération privée', A_JUSTIFIER = 'Ligne à justifier';
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
@@ -104,6 +129,16 @@ function pairesInternes(/** @type {any[]} */ lignes, /** @type {number} */ delai
 }
 
 const CHOISI = 'compte choisi sur la pièce', APRES_CLOTURE = 'remboursement après le 31/12 non vérifié';
+/** réserve propre d'une règle (lot A26j-10), ou null ; liste ou texte illisible, règle en double = à prouver, jamais ignoré */
+function reserveRegle(/** @type {any} */ liste, /** @type {string} */ regle) {
+  if (liste === undefined) return null;
+  const illisible = 'réserve de la règle illisible', texte = (/** @type {any} */ t) => typeof t === 'string' && t.trim() !== '';
+  if (!Array.isArray(liste) || liste.some((r) => !r || !texte(r.regle))) return illisible;
+  const l = liste.filter((r) => r.regle === regle);
+  if (!l.length) return null;
+  return l.length === 1 && texte(l[0].reserve) ? l[0].reserve : illisible;
+}
+
 /** contrepartie d'une unité classée (ligne entière ou achat de carte) : { contre, prouve, raison, lib } */
 function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   const { cfg, regles, prets, quotes, verdicts, unites, paires, blocage, extournees } = x, debit = u.montant < 0;
@@ -157,7 +192,11 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   else if (v.verdict !== 'reliee') raisons.push('aucune pièce reliée selon le juge des pièces');
   else if (v.montant_ocr !== false) raisons.push('pièce au montant lu par OCR seulement');
   // lot A26j-6 : facture mensuelle payée ; elle répond seule à la réserve des à-nouveaux, jamais à une autre
-  if (debit && blocage && raisons.length === 1 && raisons[0] === blocage && x.abonnements.has(String(u.id))) { const non = x.abonnements.get(String(u.id)); if (non) raisons.push(non); else raisons.length = 0; }
+  // lot A26j-10 : la raison propre reste dite quand la réserve générale tombe ; abonnement non jugé, ou autre règle : sa réserve écrite
+  const juge = debit && x.abonnements.has(String(u.id));
+  if (juge && raisons.every((r) => r === blocage)) { const non = x.abonnements.get(String(u.id)); if (non) raisons.push(non); else raisons.length = 0; }
+  const propre = juge ? null : reserveRegle(cfg.reserves_regles, String(u.regle));
+  if (propre) raisons.push(propre);
   return { contre: k.compte, prouve: !raisons.length, raison: raisons.join(' ; ') || null, lib: null };
 }
 
@@ -246,6 +285,10 @@ function construire(/** @type {any} */ e) {
   if (!Number.isInteger(an)) throw new Error('exercice illisible');
   const errs = erreursConfig(cfg);
   if (errs.length) throw new Error(`configuration : ${errs.join(' ; ')}`);
+  const jl = journauxLmnp(cfg);
+  if ('erreur' in jl) throw new Error(`configuration : ${jl.erreur}`);
+  // écritures reçues : seulement les journaux des opérations diverses et des intermédiaires, libellé pris dans la liste
+  const recevables = new Map(jl.liste.filter((j) => j.role === 'od' || j.role === 'intermediaires').map((j) => [j.code, j.lib]));
   if (!Array.isArray(banque)) throw new Error('journal de banque non fourni');
   if (!cfgClassement || !Array.isArray(cfgClassement.regles)) throw new Error('règles de classement non fournies');
   const tri = trierBanque(banque, an, cfg);
@@ -325,20 +368,24 @@ function construire(/** @type {any} */ e) {
   const prises = new Set([...lignes.map((l) => l.id), ...propres.map((p) => p.source), ...comptes.map((id) => `passage-cloture|${id}`), ...ext.gardees.map((o) => o.source)]);
   const gardees = recues.filter((o) => {
     if (!bienFormee(o)) { refusees.push({ source: String(o.source || '?'), raison: 'écriture mal formée' }); return false; }
+    if (!recevables.has(o.journal)) { refusees.push({ source: String(o.source || '?'), raison: 'journal hors liste' }); return false; }
     const unique = typeof o.source === 'string' && o.source !== '' && !prises.has(o.source) && ![...SOURCES_PRETS, 'ouverture-', PREFIXE_EXTOURNE].some((d) => o.source.startsWith(d)) && recues.filter((y) => y.source === o.source).length === 1;
     const libre = !(o.lignes || []).some((/** @type {any} */ y) => y && reserve(y.compte));
     if (!unique || !libre) refusees.push({ source: String(o.source || '?'), raison: unique ? 'compte de banque, de virement, d\'attente ou de carte dans une écriture de fin d\'année' : 'source absente ou en double' });
     return unique && libre;
   });
+  const gardeesLib = gardees.map((o) => ({ ...o, journalLib: recevables.get(o.journal) }));
+  // lot A77g1 : extournes d'ouverture (journal OD de la liste fermée), libellé lu dans la liste
+  const extLib = ext.gardees.map((/** @type {any} */ o) => ({ ...o, journalLib: recevables.get(o.journal) ?? o.journalLib }));
   // moteur, première fois : contrôle des 512 au 31/12 AVANT la clôture ; deuxième fois avec la clôture si tout est juste
   const soldes = Object.fromEntries(comptes.filter((id) => Number.isInteger((soldesFin || {})[id])).map((id) => [id, { date: `${an}-12-31`, solde: soldesFin[id] }]));
   const entree = { an, cfg, lignes, ouvertures: refusees.some((r) => r.source.startsWith('à-nouveau ')) ? [] : ouv, attendu: lignes.length };
-  const avant = construireJournal({ ...entree, od: [...propres, ...gardees, ...ext.gardees], soldes });
+  const avant = construireJournal({ ...entree, od: [...propres, ...gardeesLib, ...extLib], soldes });
   const chaine = controlerReleves(releves, tri.retenues, an, soldesOuverture, soldesFin), sb = avant.controles.soldes_banque;
   const banqueJuste = comptes.every((id) => Number.isInteger((soldesOuverture || {})[id])) && sb.length === comptes.length && sb.every((s) => s.egal)
     && !!releves && !chaine.ruptures.length && !chaine.ecarts.length && chaine.releves.every((r) => ['juste', 'à cheval', 'hors exercice'].includes(r.etat)) && !tri.illisibles.length;
   const clotures = banqueJuste ? sb.filter((s) => s.journal !== 0).map((s) => passage(cfg, s.compte, `${an}-12-31`, -s.journal, 'Clôture du compte suivi', `passage-cloture|${s.compte}`)) : [];
-  const fin = clotures.length ? construireJournal({ ...entree, od: [...propres, ...gardees, ...ext.gardees, ...clotures] }) : avant;
+  const fin = clotures.length ? construireJournal({ ...entree, od: [...propres, ...gardeesLib, ...extLib, ...clotures] }) : avant;
   refusees.push(...fin.controles.refusees);
   const solde = (/** @type {string} */ c) => (fin.balance[c] ? fin.balance[c].solde : 0), lb = fin.controles.lignes_banque, aProuver = fin.controles.a_prouver.length;
   const sans = x.decisions.bilan(), choisies = sans.comptees.length + sans.non_comptees.length;
