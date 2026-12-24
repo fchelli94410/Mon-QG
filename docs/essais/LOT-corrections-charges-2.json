@@ -1,6 +1,6 @@
 {
   "lot": "corrections-charges-2",
-  "code": "a2e198203852aa3ad9bfae0e58ef2a8a99f7fcc7",
+  "code": "4aae52f0fc14ac266dee7426ce00a76e7e7b46a0",
   "cas": [
     {
       "cas": "Facture comptée deux fois en charge, la deuxième dans une ligne groupée du gérant",
@@ -65,7 +65,7 @@
     {
       "cas": "Facture dite « sans immobilisation » alors qu'une ligne d'immobilisation du FEC porte cette pièce, même en plusieurs morceaux",
       "conforme": true,
-      "resultat": "Test « immobilisation oubliée », même en un morceau : aucune écriture"
+      "resultat": "Tests « immobilisation oubliée », même en un morceau, et débit d'immobilisation dont la pièce n'est pas lue (« immobilisation-piece-non-lue ») : aucune écriture ; essai réel inchangé"
     },
     {
       "cas": "Entretien courant compté en charge et en immobilisation, ou deux charges et une immobilisation pour le même achat",
@@ -135,12 +135,12 @@
     {
       "cas": "Paiement de la pièce lu une seule fois, par le gérant dans son compte rendu (vrais écarts D1, D5, D9, D11, D12, D15, D16), avec la clé du fait du compte rendu",
       "conforme": true,
-      "resultat": "Essai réel : les 7 paiements de l'exercice clos lus une fois chez le gérant, clés des faits du compte rendu dans les faits ; les paiements de l'exercice de correction ne sont pas lus avec une clé, donc les 8 écritures portent « double-paiement-pas-verifie » et le compteur dit 8"
+      "resultat": "Essai réel : les 7 paiements de l'exercice clos lus une fois chez le gérant ; chaque écriture cite les clés des faits du compte rendu (champ « paiement ») ; les paiements de l'exercice de correction n'ont pas de clé, donc les 8 écritures portent aussi « verification : double-paiement-pas-verifie » et le compteur dit 8"
     },
     {
       "cas": "Paiement de la pièce non lu (paye.clos null)",
       "conforme": true,
-      "resultat": "Tests : clôture ou exercice de correction pas lu = écriture gardée, marquée « double-paiement-pas-verifie », comptée ; essai réel : 8 sur 8 marquées"
+      "resultat": "Tests : clôture ou exercice de correction pas lu = écriture gardée avec les clés lues, marquée « verification : double-paiement-pas-verifie », comptée ; lu et payée par personne = « aucun-paiement », aucune écriture ; essai réel : 8 sur 8 marquées"
     },
     {
       "cas": "paye.clos lu, plus grand que la juste dépense",
