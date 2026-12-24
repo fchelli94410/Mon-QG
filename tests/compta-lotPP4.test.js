@@ -58,6 +58,11 @@ test('ligne de la règle au montant ou à la date illisible : rien n\'est relié
   for (const x of [{ montant: null }, { montant: 1.5 }, { date: 'avril' }, { id: null }]) assert.deepEqual(lies(JEU([R1]), [C1, U('A|r1|9#0', '2031-07-01', 100, x)]), []); // inventé
 });
 
+test('part d\'une ligne détaillée : jamais reliée', () => {
+  assert.deepEqual(lies(JEU([R1]), [C1, U('A|r1|1#1', C1.date, 700, { regle: 'autre' })]), []); // inventé
+  assert.deepEqual(lies(JEU([R1]), [C1, U('A|r1|11#0', C1.date, 700, { regle: 'autre' })]), [C1.id]); // inventé
+});
+
 test('débits PayPal et achats du jeu : jamais touchés', () => {
   const j = JEU([PAYE('f5', '2031-05-01', 300), R1]), l = [['paypal-prlv', '2031-05-02', -300], ['paypal-prlv', C1.date, -5000]]; // inventé
   assert.deepEqual([contre(JX(l, j), 1), contre(JX(l, j), 2)], [contre(JX(l, null), 1), contre(JX(l, null), 2)]);
@@ -88,7 +93,7 @@ test('relevé en doute (raison sans fait) : rien n\'est relié ; un achat à pro
 
 test('jeu absent, d\'une autre version, d\'un autre exercice ou de forme inattendue : journal identique', () => {
   const l = [['charge', '2031-02-01', -700], [REGLE, C1.date, 5000]], avant = JX(l, undefined); // inventé
-  const faux = [null, {}, { valeur: 3 }, JEU([R1], { version_code: 'autre' }), JEU([R1], { mouvements: null }), JEU([R1], { a_prouver: null }), JEU([R1, null]), JEU([R1, { ...R1, montant: -1 }]), JEU([{ ...R1, montant: -1.5 }]), JEU([{ ...R1, date: '?' }]), JEU([R1, RET('f9', '2030-12-31', 10)])]; // inventé
+  const faux = [null, {}, { valeur: 3 }, JEU([R1], { version_code: 'autre' }), JEU([R1], { mouvements: null }), JEU([R1], { a_prouver: null }), JEU([R1, null]), JEU([R1, R1]), JEU([R1, PAYE(R1.fait, '2031-07-01', 60)]), JEU([R1, { ...R1, montant: -1 }]), JEU([{ ...R1, montant: -1.5 }]), JEU([{ ...R1, date: '?' }]), JEU([R1, RET('f9', '2030-12-31', 10)])]; // inventé
   for (const j of faux) { assert.deepEqual(lies(j, [C1]), []); assert.deepEqual(JX(l, j), avant); }
   assert.deepEqual(JX([l[0]], JEU([R1])), JX([l[0]], null)); assert.deepEqual(lies(JEU([R1]), null), []);
 });
