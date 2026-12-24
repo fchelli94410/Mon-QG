@@ -130,7 +130,7 @@ export function autresDe(cfg) {
 }
 
 /** fichiers du motif d'une entrée dans les dossiers AAAA-1, AAAA, AAAA+1 de son compte suivi @param {string} at @param {number} an @param {string} entite
- * @returns {Promise<{ ok: boolean, erreur?: string, an?: number, entite?: string, entree?: string, compte?: string, fichiers?: { id: string, nom: string, modifie?: string }[], horsMotif?: { id: string, nom: string }[] }>} */
+ * @returns {Promise<{ ok: boolean, erreur?: string, an?: number, entite?: string, entree?: string, compte?: string, fichiers?: import('./_compta_journal.js').FichierListe[], horsMotif?: { id: string, nom: string }[] }>} */
 export async function listerDocuments(at, an, entite, entree = 'factures') {
   if (!Number.isInteger(an) || an < 2000) return { ok: false, erreur: 'année illisible' };
   const cfg = entreeDe(entite, entree), c = cfg && compteSuivi(cfg.compte);
