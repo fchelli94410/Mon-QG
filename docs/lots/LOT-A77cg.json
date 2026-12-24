@@ -1,0 +1,173 @@
+{
+ "lot": "A77cg",
+ "objet": "Vraie pièce et cause de chaque ligne à prouver, gérants et conciergerie (étape 77, c5 et g4)",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agents indépendants a8c00ffe9a4be341f (lot entier) et a8f8c12431a8be670 (essais ajoutés ensuite)",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "d6e8ca871c1a18c9ba8f782fb4264f060966800c",
+ "relu": "868ef39c9f2f9ffe9499f78e97f7e9cbd32b9c5a",
+ "rapport": "docs/lots/LOT-A77cg-relecture.md",
+ "rapport_sha256": "724a9febedfe41de57b4bfc659820fdefd383ebf0de9351766eba97f56161c3d",
+ "regles_comptables": "aucune : le lot dit d'où vient chaque écriture et pourquoi elle reste à prouver ; aucun montant, compte ni choix comptable ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 77, c5 et g4, part des gérants et de la conciergerie : « Chaque écriture porte sa vraie pièce (document, page, ligne), sinon elle dit « sans pièce » ; plus jamais un code interne montré comme une pièce ; et chaque signal « à prouver » porte un code de cause fermé avec la référence de la ligne. La liste des codes doit être commune. »",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « gérant : chaque ligne dit son document, sa page et sa ligne ; reliée sans cause ; part des autres lots : son récapitulatif et sa cause » ; tests/compta-lotA77cg.test.js, test « conciergerie : toute la facture est la pièce ; achat à prouver, seul à porter une cause ; facture sans paiement : ses causes ; jamais le nom du fichier » ; tests/compta-lotA77cg.test.js, test « causes : une par raison, sans double, dans l'ordre ; texte non prévu = cause-inconnue ; réserve de réglage jugée entière ; loyer qui met en doute une charge »"
+   },
+   {
+    "demande": "Page et ligne des comptes rendus du second gérant (douze documents)",
+    "fait": false,
+    "raison": "le texte gardé de ces documents n'est pas celui qui a été lu (empreintes différentes) : une page comptée dedans pourrait être fausse. Le document est dit, page et ligne restent vides. À reprendre quand le texte lu sera gardé."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Ligne d'un compte rendu de gérant dont le texte gardé a la même empreinte que le texte lu",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « page et ligne : comptées dans le texte lu, saut de page collé à la première ligne, montant à la position exacte »"
+   },
+   {
+    "cas": "Texte gardé d'empreinte différente du texte lu (vrai cas : un gérant entier, 12 documents)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « page et ligne jamais inventées : autre texte, texte absent ou coupé, position fausse, autre montant » ; tests/compta-lotA77cg.test.js, test « gérant : texte gardé différent, page et ligne non dites, rien d'autre ne change ; document inconnu : « sans pièce », à prouver, montants inchangés »"
+   },
+   {
+    "cas": "Position hors du texte ; montant différent à cette position, même s'il est ailleurs sur la ligne (détail et total sur la même ligne)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « page et ligne jamais inventées : autre texte, texte absent ou coupé, position fausse, autre montant »"
+   },
+   {
+    "cas": "Document sans texte gardé, ou texte coupé avant la position",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « page et ligne jamais inventées : autre texte, texte absent ou coupé, position fausse, autre montant »"
+   },
+   {
+    "cas": "Fait dont le document n'est pas dans la liste du jeu, ou identifiant du fichier vide",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « document inconnu ou sans identifiant : aucune pièce ; même PDF sous deux noms : le premier du jeu » ; tests/compta-lotA77cg.test.js, test « gérant : texte gardé différent, page et ligne non dites, rien d'autre ne change ; document inconnu : « sans pièce », à prouver, montants inchangés »"
+   },
+   {
+    "cas": "Même PDF rangé sous deux noms dans le jeu",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « document inconnu ou sans identifiant : aucune pièce ; même PDF sous deux noms : le premier du jeu »"
+   },
+   {
+    "cas": "Part des autres lots, écrite depuis le récapitulatif du gérant",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « gérant : chaque ligne dit son document, sa page et sa ligne ; reliée sans cause ; part des autres lots : son récapitulatif et sa cause » ; tests/compta-lotA77cg.test.js, test « part des autres lots : page et ligne du total viré quand il est lu à sa place ; récapitulatif inconnu : « sans pièce », deux causes, montants inchangés »"
+   },
+   {
+    "cas": "Facture mensuelle de la conciergerie : l'écriture couvre toute la facture",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « conciergerie : toute la facture est la pièce ; achat à prouver, seul à porter une cause ; facture sans paiement : ses causes ; jamais le nom du fichier »"
+   },
+   {
+    "cas": "Loyer écrit depuis un total dont le détail est partagé",
+    "fait": true,
+    "preuve": "tests/compta-lotA77j.test.js, test « A77cg : loyer écrit depuis un total partagé : la pièce est la ligne du total, jamais un détail ; le détail listé porte sa cause ; la pièce dit le bien »"
+   },
+   {
+    "cas": "Ligne à prouver avec plusieurs raisons",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « causes : une par raison, sans double, dans l'ordre ; texte non prévu = cause-inconnue ; réserve de réglage jugée entière ; loyer qui met en doute une charge » ; tests/compta-lotA77cg.test.js, test « conciergerie : toute la facture est la pièce ; achat à prouver, seul à porter une cause ; facture sans paiement : ses causes ; jamais le nom du fichier »"
+   },
+   {
+    "cas": "Ligne « reliée »",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « gérant : chaque ligne dit son document, sa page et sa ligne ; reliée sans cause ; part des autres lots : son récapitulatif et sa cause » ; tests/compta-lotA77cg.test.js, test « conciergerie : toute la facture est la pièce ; achat à prouver, seul à porter une cause ; facture sans paiement : ses causes ; jamais le nom du fichier »"
+   },
+   {
+    "cas": "Facture de la conciergerie en deux charges : services reliés, achats à prouver",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « conciergerie : toute la facture est la pièce ; achat à prouver, seul à porter une cause ; facture sans paiement : ses causes ; jamais le nom du fichier »"
+   },
+   {
+    "cas": "Raison dont le texte n'est pas prévu (nouvelle réserve de réglages, texte changé)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « causes : une par raison, sans double, dans l'ordre ; texte non prévu = cause-inconnue ; réserve de réglage jugée entière ; loyer qui met en doute une charge »"
+   },
+   {
+    "cas": "Raison composée « mois non prouvé payé : <détail> »",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « causes : une par raison, sans double, dans l'ordre ; texte non prévu = cause-inconnue ; réserve de réglage jugée entière ; loyer qui met en doute une charge »"
+   },
+   {
+    "cas": "Réserve de réglage qui contient elle-même une virgule, un point-virgule ou deux points",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « causes : une par raison, sans double, dans l'ordre ; texte non prévu = cause-inconnue ; réserve de réglage jugée entière ; loyer qui met en doute une charge »"
+   },
+   {
+    "cas": "Lignes écartées (non écrites)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « gérant : ligne à prouver, une cause par raison, avec le fait lu ; ligne écartée aussi » ; tests/compta-lotA77cg.test.js, test « conciergerie : facture écartée, sa cause ; déjà au 401 : aucune ; document sans identifiant : « sans pièce » » ; tests/compta-lotA77j.test.js, test « A77cg : loyer écrit depuis un total partagé : la pièce est la ligne du total, jamais un détail ; le détail listé porte sa cause ; la pièce dit le bien »"
+   },
+   {
+    "cas": "Code écrit dans le programme mais absent de config/causes.json, ou l'inverse mal formé",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « liste commune : 19 codes, deux non bloquants ; code hors liste, liste vide ou sans référence : bloque »"
+   },
+   {
+    "cas": "Liste vide, code hors liste, ou cause sans référence",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « liste commune : 19 codes, deux non bloquants ; code hors liste, liste vide ou sans référence : bloque »"
+   },
+   {
+    "cas": "Montrer une pièce : nom de fichier qui contient un nom de personne ou d'entreprise",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « conciergerie : toute la facture est la pièce ; achat à prouver, seul à porter une cause ; facture sans paiement : ses causes ; jamais le nom du fichier »"
+   },
+   {
+    "cas": "Fiche « forme » des journaux : champs neufs causes, causes[].code, causes[].ref, piece_ref et ses champs",
+    "fait": true,
+    "preuve": "tests/forme-journaux.test.js, test « liste figée : valeurs permises, et empreinte de toutes les exigences et données (raisons écrites à part) ; un changement est un choix relu »"
+   },
+   {
+    "cas": "Écriture de bout en bout : gérant ou conciergerie, puis journalLmnp, puis journal rangé",
+    "fait": true,
+    "preuve": "tests/compta-lotA77d.test.js, test « A77cg : page et ligne d'un gérant jusqu'au journal rangé ; texte changé = recalcul, changé pendant le calcul = rien ; lecture ratée = rien ; récapitulatif compris » ; tests/compta-lotA77d.test.js, test « A26j-5 : texte gardé lu par empreinte ; achat partagé au journal ; texte changé = recalcul, changé pendant le calcul = rien ; lecture ratée = rien »"
+   },
+   {
+    "cas": "Journal d'une société, ou écriture LMNP d'une autre famille, sans ces champs",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « moteur commun : piece_ref et causes recopiés s'ils sont fournis ; sinon sortie sans champ neuf »"
+   },
+   {
+    "cas": "Saut de page collé au début de la première ligne de la page suivante",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « page et ligne : comptées dans le texte lu, saut de page collé à la première ligne, montant à la position exacte »"
+   },
+   {
+    "cas": "Aucune raison de ces deux familles n'est non bloquante",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « toutes les raisons écrites dans les fichiers des deux familles ont un code, jamais non bloquant »"
+   },
+   {
+    "cas": "« charge d'un mois au loyer non prouvé (…) »",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « causes : une par raison, sans double, dans l'ordre ; texte non prévu = cause-inconnue ; réserve de réglage jugée entière ; loyer qui met en doute une charge » ; tests/compta-lotA77cg.test.js, test « gérant : ligne à prouver, une cause par raison, avec le fait lu ; ligne écartée aussi »"
+   },
+   {
+    "cas": "Deux gérants le même mois",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « gérant : chaque ligne dit son document, sa page et sa ligne ; reliée sans cause ; part des autres lots : son récapitulatif et sa cause » ; tests/compta-lotA77j.test.js, test « A77cg : loyer écrit depuis un total partagé : la pièce est la ligne du total, jamais un détail ; le détail listé porte sa cause ; la pièce dit le bien »"
+   },
+   {
+    "cas": "Identifiant de document absent (undefined, null, vide)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77cg.test.js, test « document inconnu ou sans identifiant : aucune pièce ; même PDF sous deux noms : le premier du jeu » ; tests/compta-lotA77cg.test.js, test « conciergerie : facture écartée, sa cause ; déjà au 401 : aucune ; document sans identifiant : « sans pièce » »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA77cg.test.js, test « page et ligne jamais inventées : autre texte, texte absent ou coupé, position fausse, autre montant »",
+   "service_sature": "tests/compta-lotA77d.test.js, test « A77cg : page et ligne d'un gérant jusqu'au journal rangé ; texte changé = recalcul, changé pendant le calcul = rien ; lecture ratée = rien ; récapitulatif compris »",
+   "donnee_absente": "tests/compta-lotA77cg.test.js, test « document inconnu ou sans identifiant : aucune pièce ; même PDF sous deux noms : le premier du jeu »"
+  },
+  "tests": "essais écrits avant le code ; deux relectures ; suite entière relancée avant l'envoi",
+  "retour_arriere": "git revert du lot : le journal est refait au passage suivant, aucune donnée perdue",
+  "controle_en_ligne": "Après la mise en ligne et un Classement : dans base-journal-lmnp, toutes les écritures des gérants, des autres lots et de la conciergerie ont une piece_ref avec un document, aucune « sans pièce » ; page et ligne pour Montévrain, vides pour Le Havre ; chaque ligne à prouver a une cause, aucune cause-inconnue ; nombre d'écritures, montants et statuts inchangés"
+ }
+}
