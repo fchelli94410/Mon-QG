@@ -1,0 +1,72 @@
+{
+  "lot": "chelsy-an-controle-1",
+  "auteur": "fil « Vérifier Chelsy 2025 »",
+  "relecteur": "agents indépendants a1553bfd09f66d0c8 (non) puis a55a6a7da4d81bb9f (pro) (code) ; avant le code : a701600c158fad995 (non), a42cdf0c2ef21ca45 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "refus": [],
+  "regles_comptables": "aucune : contrôle seul, aucun montant, compte, statut ni écriture ne change ; comparaison à la copie du cabinet déjà en place (FCI-32ter-1)",
+  "base": "c92645703e81aa54ac0a525be47c1e4806db3a54",
+  "relu": "bc812b1837325761c47b4799db3361104f72c09c",
+  "rapport": "docs/lots/LOT-chelsy-an-controle-1-relecture.md",
+  "rapport_sha256": "1693e7a764a78e19625e6620937a64146a99491e0a495dbced2322ae46137295",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur, 24/12/2026 08:36 UTC, point 1 : « Un lot neuf et petit, construit sur ce tableau : seulement le contrôle « à-nouveaux 2025 = FEC 2024 = plaquette 2024 », après renommage, avec les 17 lignes comme essai. Il signale tout écart, il ne corrige rien. »",
+        "fait": true,
+        "preuve": "compta/preuves/ouverture-entite.js › controleAnouveaux (liasseN1Entite sur l écriture d origine « ouverture » du journal, donc après renommage) ; api/_compta_journal_entite.js range controle_ouverture sans toucher écritures, statuts ni montants (test d égalité) ; robot : ligne en nombres, écart = avertissement, rien corrigé. AN = FEC N-1 : vrai par construction (aNouveauxDuFec puis reprise), vérifié par l essai du 24/12 (17 lignes égales au centime), pas de 2e calcul."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Les 17 lignes AN-000001 2025 (dont 3 comptes renommés : 503000→512200, 518000→518800, 401→401000).",
+        "fait": true,
+        "preuve": "tests/chelsy-an-controle-1.test.js cas 1 (inventé) : seul le compte renommé hors de sa rubrique donne 2 cases en écart, de sens opposés ; essai lecture seule sur les 17 vraies lignes AN-000001 (jeu journal-chelsy 2025 c3eccc7c…, lu par clé) passées à centimesIS : bilan 2033-A de l appli identique à celui des comptes du cabinet sauf les cases VMP et disponibilités (déplacement du montant du DAT), total du bilan égal ; à revoir sur le vrai jeu liasse-chelsy 2024 après le robot (controle_en_ligne)."
+      },
+      {
+        "cas": "120000 = résultat 2024 avant affectation.",
+        "fait": true,
+        "preuve": "tests/chelsy-an-controle-1.test.js cas 2 : case 136 égale ; essai réel : case 136 = résultat N-1 arrondi à l euro."
+      },
+      {
+        "cas": "455100 soldé à zéro au FEC, absent de l AN.",
+        "fait": true,
+        "preuve": "tests/chelsy-an-controle-1.test.js cas 3 : solde nul = aucune ligne (aNouveauxDuFec) ; essai réel : 455100 absent des 17 lignes."
+      },
+      {
+        "cas": "Plaquette 2024 sans immobilisations (lignes vides).",
+        "fait": true,
+        "preuve": "tests/chelsy-an-controle-1.test.js cas 4 : case vide-ancre = zéro."
+      },
+      {
+        "cas": "Compte de l AN sans case du bilan (nonClasses).",
+        "fait": true,
+        "preuve": "tests/chelsy-an-controle-1.test.js cas 5 : compte sans case gardé dans comptes_sans_case ; essai réel : nonClasses vide pour les 17 lignes."
+      },
+      {
+        "cas": "455000 créditeur : case 173 de centimesIS (liasse_is.json) ; la plaquette l imprime en « emprunts et dettes financières divers ».",
+        "fait": true,
+        "preuve": "tests/chelsy-an-controle-1.test.js cas 6 : comparé tel quel à la règle de la liasse de l appli (vrai par construction dans le test) ; essai réel : 455000 en case 173 de centimesIS ; la case lue sur la vraie plaquette 2024 n est pas encore en base : à voir en ligne."
+      },
+      {
+        "cas": "Extourne OD du 1er janvier sur 518800 (journal-entite.js:161).",
+        "fait": true,
+        "preuve": "tests/chelsy-an-controle-1.test.js cas 7 : extourne d origine od sans effet sur les cases."
+      },
+      {
+        "cas": "Exercice dont les à-nouveaux viennent de l ouverture rangée (2026 et après).",
+        "fait": true,
+        "preuve": "tests/chelsy-an-controle-1.test.js cas 8 et cas 8 (serveur) : ouverture rangée = aucun controle_ouverture ; FCI = inactif (serveur et robot)."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/chelsy-an-controle-1.test.js « pannes » : plaquette illisible ou bloquée, ligne d à-nouveau illisible = lue false avec la raison, jamais une exception.",
+      "service_sature": "tests/chelsy-an-controle-1.test.js « robot » : rangement de la plaquette N-1 raté = drapeau à part, rouge seulement si le contrôle a tourné, ouverture suivante non touchée ; journal validé = « non refait », sans rouge. Lecture du jeu liasse N-1 qui lève : l erreur remonte comme les autres lectures (MOYEN reporté au rapport).",
+      "donnee_absente": "tests/chelsy-an-controle-1.test.js « pannes » et « serveur » : plaquette absente = lue false « plaquette de l exercice précédent non rangée », journal identique ; à-nouveaux absents = lue false ; passage depuis la base : liasse N-1 attendue (test jeuxAttendus), refus assumé tant qu elle n est pas rangée."
+    },
+    "tests": "npm test complet sur 35ba836f : 10 227 tests, 3 échecs (2 corrigés dans le lot : clés de réponse et sorte liasse ; 1 déjà rouge sur origin/recette c9264570 : compta-lot-piece-verifiee-2, hors lot) ; après 9371f129 : tests chelsy*, journal-fige, ouverture-entite*, detail-408, cca-ouverture, fci-*, deux-grands-livres, forme-journaux : 850 réussis, 0 échec ; eslint et tsc sans erreur.",
+    "retour_arriere": "git revert des commits du lot (fiche comprise) ; le robot suivant range le journal sans le champ.",
+    "controle_en_ligne": "Après le robot « Journal de banque » CHELSY 2025 (passage complet), lecture seule par clé exacte : jeu liasse-chelsy 2024 présent ; journal-chelsy 2025 : controle_ouverture.lue true, source = clé de ce jeu, écarts listés case par case (attendu : cases VMP et disponibilités, à confirmer ; case du 455000) ; nombre d écritures, balance et statuts identiques au jeu d avant ; compteurs de la liasse appli 2025 identiques ; journal-fci inchangé."
+  }
+}
