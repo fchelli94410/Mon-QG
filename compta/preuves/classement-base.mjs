@@ -13,9 +13,23 @@ import { messageJournalLmnp } from './journal-message.js';
 import { empreinteDuCode } from './empreinte-code.js';
 
 export const PART_EXCEPTIONS_MAX = 0.05; // règle 3, même seuil que classement.mjs
+const ATTENTES = [30e3, 60e3];
 const NON_FAIT = 'non relus par ce passage : relevés de banque, relevés de taxe des plateformes, cartes à débit différé, papiers, scans, FEC du cabinet, liasse déposée ; non rejugés : comptes face au FEC, virements internes, registre des écarts ; ouverture de l’année suivante inchangée';
 
-/** @param {number} an @param {{ appel?: (q: string, corps?: any) => Promise<any>, dire?: (t: string) => void, code?: string, cfg?: any }} [d] @returns {Promise<number>} nombre d'écarts bloquants */
+/** Journal LMNP : une réponse perdue (appli relancée par l'hébergeur, délai dépassé, coupure) ne dit pas si tout est rangé. On redemande :
+ * l'appli recalcule, compare avec l'identifiant de calcul rangé et répond « deja » avec les nombres (lot calcul-a-part). Un refus lisible n'est pas redemandé.
+ * @param {(q: string, corps?: any) => Promise<any>} appel @param {number} an @param {(ms: number) => Promise<any>} attendre @param {(t: string) => void} dire */
+async function journalConfirme(appel, an, attendre, dire) {
+  for (let essai = 0; ; essai++) {
+    const r = await appel(`op=journallmnp&an=${an}`, {}).catch(() => null);
+    if (r && typeof r === 'object' && !/^réponse illisible/.test(String(r.erreur))) return r; // texte de charger.mjs
+    if (essai >= ATTENTES.length) return { ok: false, code: 'lecture-ratee' };
+    dire(`journal LMNP : réponse illisible, nouvelle demande dans ${ATTENTES[essai] / 1000} s`);
+    await attendre(ATTENTES[essai]);
+  }
+}
+
+/** @param {number} an @param {{ attendre?: (ms: number) => Promise<any>, appel?: (q: string, corps?: any) => Promise<any>, dire?: (t: string) => void, code?: string, cfg?: any }} [d] @returns {Promise<number>} nombre d'écarts bloquants */
 export async function passageDepuisLaBase(an, d = {}) {
   const appel = d.appel || appli, dire = d.dire || console.log;
   const cfg = d.cfg || JSON.parse(readFileSync(new URL('../../config/classement.json', import.meta.url), 'utf8'));
@@ -42,7 +56,7 @@ export async function passageDepuisLaBase(an, d = {}) {
   const mt = messageTaxeTva(await appel(`op=taxefaits&base=1&an=${an}`, {}).catch((/** @type {any} */ e) => ({ ok: false, erreur: e.message })), sansChiffre);
   if (mt.ecart) bloquants++;
   dire(mt.texte);
-  const ml = messageJournalLmnp(await appel(`op=journallmnp&an=${an}`, {}).catch(() => ({ ok: false, code: 'lecture-ratee' })));
+  const ml = messageJournalLmnp(await journalConfirme(appel, an, d.attendre || ((ms) => new Promise((ok) => setTimeout(ok, ms))), dire));
   if (ml.ecart) bloquants++;
   for (const t of ml.textes) dire(t);
   return bloquants;

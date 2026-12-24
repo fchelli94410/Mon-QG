@@ -15,12 +15,15 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { aPart } from './calcul-a-part.mjs';
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Seules adresses ouvertes ; api/tri-horloge.js est privée sur Vercel, elle n'existe pas ici. */
+// robots compta : calculs d'un bloc, dans un programme à part, pour que « / » réponde toujours (contrôle de santé de l'hébergeur)
+const compta = aPart(new URL('../api/compta.js', import.meta.url).href);
 /** @type {Record<string, () => Promise<any>>} */
 const FONCTIONS = {
-  compta: () => import('../api/compta.js'), home: () => import('../api/home.js'), journal: () => import('../api/journal.js'),
+  compta: async () => compta, home: () => import('../api/home.js'), journal: () => import('../api/journal.js'),
   login: () => import('../api/login.js'), mcp: () => import('../api/mcp.js'),
   'auth/login': () => import('../api/auth/login.js'), 'auth/callback': () => import('../api/auth/callback.js')
 };
