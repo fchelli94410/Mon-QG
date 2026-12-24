@@ -2,7 +2,7 @@ Verdict : pro
 
 Lot journal-fige-1 (étape 77, e2 : un journal validé est figé, sa réécriture est refusée). Relecture indépendante par quatre agents neufs, qui n'ont écrit ni la fiche, ni le code, ni les essais.
 Base : 2977a41242ba73dfa7f21ac49eda6614ef62f8c6
-Relu : 72b1aa51b083b7ce5441be4cf95a94bc465a1879
+Relu : f9a4b2e77eee8fe705393c9208a6383804f42c7c
 
 Passe 1 (agent a58ec5db7b7784c20, base..98af58db) : pro, 0 GRAVE. Ancien et nouveau code rangés côte à côte (CHELSY, FCI, trois passages) : réponses et dépôt identiques octet pour octet sans fiche. Avec fiche, aucune réécriture ne passe (libellé, pièce, numéro, lettrage, preuve, raison compris) ; seul rangerJournalEntite écrit journal-<e>. MOYEN : fin à plus de 5 min dans le futur = exception au lieu d'un refus nommé. FAIBLE : version_code absent ; « // inventé » manquant sur deux lignes ; jour non recoupé avec le ; cas 1 compare le nouveau code à lui-même (comparaison à l'ancien faite à la main) ; petite course entre lecture de l'actif et écriture de la fin (corrigée au passage suivant, à rappeler au lot de la route de validation).
 Corrections (23c46a36) : refus nommé « dernière fin du journal dans le futur » (même borne que api/_faits.js), version_code ?? null, marques « inventé », erreur TypeScript de gelEntite corrigée (vue par la suite complète).
@@ -11,3 +11,4 @@ Passe 3 (agent a749abf3cd132ee91, 23c46a36..eae8d26b) : pro, 0 GRAVE, 0 MOYEN. L
 Passe 4 (agent a1447938ecf08e233, eae8d26b..7351bdf1) : pro, 0 GRAVE, 0 MOYEN. Module inscrit « moteur » à config/inventaire.json (vu par la suite complète) ; 16 cas des essais mot pour mot ceux de la fiche ; résultats conformes au fichier d'essai. FAIBLE : « preuve: 0 » non cité, ordre B « nouveau jeu écrit » vu par l'erreur et le jeu actif seulement.
 Essais rattachés au dernier code en 72b1aa51b083b7ce5441be4cf95a94bc465a1879 (docs/essais seulement). Suite entière sur 7351bdf1 : 9 913 essais, 9 660 réussis, 0 échec, 253 sautés (clé des vraies données absente sur ce poste).
 Écart de méthode dit : le module a été écrit juste avant son fichier d'essai, dans le même commit, pas après un essai rouge.
+Fusion de la recette (67f46d19, un conflit dans api/_compta_journal_entite.js : gelEntite du lot et gl408De du lot detail-408-ouverture-1 gardées l'une après l'autre). Passe 5 (agent a1958c1f53177e42e, 72b1aa51..67f46d19) : pro, 0 GRAVE, 0 MOYEN : seul écart avec la fusion automatique (git merge-tree) = la zone du conflit ; rien perdu, rien en plus ; gl408De identique et lit par le même faits ; gel lu au début, avant et après l'écriture. Essais rattachés à la fusion en f9a4b2e77eee8fe705393c9208a6383804f42c7c (docs/essais seulement). Suite entière sur 67f46d19 : 10 093 essais, 9 840 réussis, 0 échec, 253 sautés.
