@@ -84,7 +84,7 @@
     }
   },
   "immeubles": {
-    "version": "immeubles-1",
+    "version": "immeubles-2",
     "regle": "Lot A58d (action 58) : un immeuble est « non-cede » si tout concorde : même redevable, même numéro de propriétaire, mêmes adresses et bases au moins égales sur les avis de taxe foncière N et N+1 ; mêmes lots, même nom et même rue sur un appel de provisions du syndic de début N et un autre émis en N+1 ; ni crédit de vente, ni sortie, ni raison en suspens dans la banque et le FEC de N ; aucun crédit au libellé de vente au début de N+1. L'avis seul ne suffit jamais. Limites : vente de la fin de N pas encore connue du syndic ni du cadastre ; gros crédit de N sous un libellé neutre (compté dans autres_non_classes). Ne parle que des immeubles, jamais des meubles ni de « aucune cession »",
     "source": "CGI art. 1415 (taxe due d'après les faits au 1er janvier), 1402 et 1403 (ancien propriétaire imposé tant que la mutation n'est pas faite) ; BOI-IF-TFB-10-30 § 1, 20, 50 et 60 ; PCG art. 511-2 et 512-1 (sortie et prix de cession)",
     "preuves_note": "par exercice et par bien : empreintes des textes gardés en base ; emis = date d'émission imprimée, du = premier jour de la période appelée. Exercice ou bien absent = « preuves-non-declarees »",

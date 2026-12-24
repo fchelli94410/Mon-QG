@@ -19,7 +19,7 @@ import { passageSociete, phraseDeFin, refusDeLancer } from '../compta/preuves/so
 
 const AN = 2030, E = 'CHELSY', CODE = 'c'.repeat(64);
 const REL = { comptes: 3, sansReleve: 1, jourNonLu: 0, relevesSansJour: 0, coupes: 1, premier: '2029-12-31', dernier: '2030-11-30', repris: false, ancienClassement: false };
-const BON = { releves: REL, ok: true, provisoire: true, classees: false, ecritures: 2, extournes: 1, papiers: 0, lignesBanque: 0, lignesAttendues: 0, equilibre: true, refusees: 0, aProuver: 4, controlesOk: true };
+const BON = { releves: REL, ok: true, provisoire: true, classees: false, ecritures: 2, extournes: 1, papiers: 0, lignesBanque: 0, lignesAttendues: 0, equilibre: true, refusees: 0, ouverts486: 3, aProuver: 4, controlesOk: true };
 /** passage en cours d'exercice : réponses servies une à une, la dernière répétée */
 const passer = async (/** @type {any[]} */ ...reponses) => {
   /** @type {string[]} */ const ops = [], t = []; /** @type {number[]} */ const attentes = []; /** @type {any[]} */ const corps = [];
@@ -74,7 +74,7 @@ test('exercice en cours : une seule demande, avec l\'empreinte ; mots du passage
   assert.equal(r.n, 0); assert.deepEqual(r.ops, [`op=journalprovisoire&an=${AN}&entite=${E}`]); assert.deepEqual(r.corps, [{ code: CODE }]);
   /** @type {string[]} */ const complet = []; await journalProvisoire(AN, E, async () => BON, (x) => complet.push(x));
   assert.equal(r.t.length, 3); assert.deepEqual(r.t.slice(2), complet);
-  assert.equal(r.t[1], `relevés de banque ${E} ${AN} : rangés en base, derniers arrêtés entre le 2029-12-31 et le 2030-11-30, PAS encore dans ce journal ; 1 compte(s) sans relevé sur 3, 1 à la suite coupée, 0 au jour non lu, 0 relevé(s) sans jour lu`); assert.match(r.texte, /lignes de banque pas encore classées/);
+  assert.equal(r.t[1], `relevés de banque ${E} ${AN} : rangés en base, derniers arrêtés entre le 2029-12-31 et le 2030-11-30, PAS encore dans ce journal ; 1 compte(s) sans relevé sur 3, 1 à la suite coupée, 0 au jour non lu, 0 relevé(s) sans jour lu`); assert.match(r.texte, /lignes de banque pas encore classées/); assert.match(r.t[2], /3 compte\(s\) 486 /);
   assert.match(r.t[0], /DEPUIS LA BASE, incomplet/); assert.match(r.t[0], /journal provisoire seulement/); for (const x of ['relevés de banque', 'papiers', 'FEC', 'version non contrôlée', 'classement jamais refait']) assert.ok(r.t[0].includes(x), x);
   assert.doesNotMatch(r.texte, /jeux|liasse/);
 });

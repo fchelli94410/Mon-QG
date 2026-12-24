@@ -1,0 +1,221 @@
+{
+  "lot": "corrections-charges-2",
+  "demande": [
+    "Reprise de 64b (a) après l'arrêt du lot corrections-charges-1 (deux refus) : ranger par programme les écarts prouvés de l'exercice clos qui sont une charge comptée deux fois (cas 1), une charge comptée aussi en immobilisation (cas 2) ou une charge de l'exercice suivant comptée trop tôt (cas 4) du choix correction-erreur-comptable (coordinateur, 24/12/2026)",
+    "Une facture vraiment payée deux fois n'est pas une erreur d'écriture : le trop-payé est une créance sur le fournisseur, jamais un débit du 108 ; chercher d'abord les paiements non lus (coordinateur et fil d'origine, 24/12/2026)",
+    "Une correction déjà passée dans l'exercice clos est vue, sauf si elle est cachée dans un crédit 706 ou dans une charge comptée pour son net : limite écrite dans le résultat ; tous les autres mouvements sont lus un par un, jamais cherchés par leur montant",
+    "Essai sur les 29 écarts réels : 9 avec écriture, les 20 autres sans écriture, au centime"
+  ],
+  "existant": "Choix : config/decisions-compta.json › correction-erreur-comptable (en ligne, sans code). Lecture de la liste : compta/preuves/ecarts-constates.js › lireListe et classeDe. Ligne du FEC : compta/preuves/ligne-fec.js. Lots corrections-cas-1 et corrections-charges-1, arrêtés après deux refus chacun (dossier de travail 64b, hors dépôt) : le code de corrections-charges-1 est repris tel quel, puis corrigé des remarques de son second refus. Paiements des 7 écarts sans paiement lu (D1, D5, D9, D11, D12, D15, D16) cherchés le 24/12 : chacun payé une fois, par le gérant, dans son compte rendu, aucun débit de l'exploitant au même montant. Rien dans compta ni api ne calcule ces corrections",
+  "preuve_de_fin": "Module pur compta/preuves/corrections-charges.js et ses tests sur données inventées ; essai hors du dépôt sur la vraie liste, les vraies lignes du FEC et les faits lus : 9 écritures aux cas donnés par les deux experts, 20 sans écriture, somme égale à la liste au centime ; suite complète à 0 échec",
+  "methode": "Annuler une charge oblige à créditer un compte de charge, d'immobilisation ou de produit (ou à passer une charge ou une vente en sens inverse). Les faits donnent donc TOUS ces mouvements de l'exercice clos, chacun avec la pièce qu'il vise. « Mouvement à lire » = hors à-nouveaux : tout crédit des classes 2 (hors 28 et 29) et 6 ; tout débit de la classe 2 (hors 28 et 29) ; tout crédit de la classe 7 hors du compte de ventes 706 ; tout débit du 108 dans une écriture sans crédit 706. Une ligne de classe 6 ou 7 au journal d'à-nouveaux = FEC illisible. Le programme fait la liste lui-même sur le FEC et la compare à celle des faits : une seule ligne absente, en trop ou en double = aucun écart n'a d'écriture. Aucun papier ne donne le solde d'un compte de charge : cette lecture complète remplace, pour les charges, le solde de clôture ; les prêts (lot c) auront le capital restant dû du tableau",
+  "cas_reels": [
+    {
+      "cas": "Facture comptée deux fois en charge, la deuxième dans une ligne groupée du gérant",
+      "attendu": "Cas 1 : débit 108, crédit 772, de la part en trop",
+      "piege": false
+    },
+    {
+      "cas": "Trois factures différentes corrigées dans la même ligne groupée",
+      "attendu": "Trois corrections ; leurs parts ne dépassent jamais ensemble le montant de la ligne, sinon aucune des trois",
+      "piege": true
+    },
+    {
+      "cas": "Achat en charge et en immobilisation, l'immobilisation gardée, en une ou plusieurs lignes d'immobilisation",
+      "attendu": "Cas 2 : débit 108, crédit 772 ; aucune ligne sur l'immobilisation ni son amortissement",
+      "piege": false
+    },
+    {
+      "cas": "Achat retenu sur un loyer : la charge est dans une écriture où l'exploitant est au débit",
+      "attendu": "Cas 2 ou 1 quand même : débit 108, crédit 772",
+      "piege": true
+    },
+    {
+      "cas": "Charge de l'exercice suivant comptée trop tôt, rien payé ni dû à la clôture, payée en entier l'exercice suivant",
+      "attendu": "Cas 4 : débit 108, crédit 772 ; la charge normale n'est pas écrite ici, elle vient avec sa ligne de banque : c'est dit dans le résultat",
+      "piege": false
+    },
+    {
+      "cas": "Charge payée avant la clôture, ou due à la clôture, ou en partie seulement payée ensuite",
+      "attendu": "Jamais le cas 4 : aucune écriture, raison dite",
+      "piege": true
+    },
+    {
+      "cas": "Crédit d'un compte de charge qui annule la ligne en trop ou la ligne gardée, pour un autre montant ou sur un autre compte de charge",
+      "attendu": "La lecture du crédit vise la même pièce : aucune écriture, « deja-corrige »",
+      "piege": true
+    },
+    {
+      "cas": "Un crédit de charge de l'exercice clos n'est pas dans les faits (jamais lu)",
+      "attendu": "Aucun écart n'a d'écriture : « mouvements-pas-tous-lus », avec le nombre de lignes",
+      "piege": true
+    },
+    {
+      "cas": "Crédit global de part privée sur un compte de charge, sans pièce précise",
+      "attendu": "Lu avec son bien et les comptes de charge de sa base. Bloque un écart si l'un de ses comptes de charge cités est dans cette base ET si le bien est le même ou non lu d'un côté. Bien ou base du crédit non lus : bloque tous les écarts. Sinon ne bloque rien",
+      "piege": true
+    },
+    {
+      "cas": "Relevé de gérant annulé puis remplacé : le crédit vise une ligne ou une écriture entière, pas une pièce",
+      "attendu": "La lecture donne les lignes du FEC annulées ; un écart qui cite l'une d'elles, gardée ou en trop : aucune écriture, « deja-corrige » ; les autres ne sont pas bloqués",
+      "piege": true
+    },
+    {
+      "cas": "Extourne d'une facture non parvenue de l'exercice d'avant, ou aller-retour interne au compte 108",
+      "attendu": "Lus comme les autres, dits sans rapport avec aucune pièce des écarts : ils ne bloquent rien",
+      "piege": true
+    },
+    {
+      "cas": "Annulation passée au crédit d'un produit divers (75, 77) au lieu de la charge",
+      "attendu": "Mouvement à lire comme les autres : même pièce = aucune écriture",
+      "piege": true
+    },
+    {
+      "cas": "Facture dite « sans immobilisation » alors qu'une ligne d'immobilisation du FEC porte cette pièce, même en plusieurs morceaux",
+      "attendu": "Aucune écriture : « immobilisation-oubliee »",
+      "piege": true
+    },
+    {
+      "cas": "Entretien courant compté en charge et en immobilisation, ou deux charges et une immobilisation pour le même achat",
+      "attendu": "Aucune écriture : ni cas 1, ni cas 2",
+      "piege": true
+    },
+    {
+      "cas": "Même pièce comptée trois fois : une troisième charge du même montant au FEC, pas citée",
+      "attendu": "Aucune écriture : « autre-charge-du-meme-montant » ; limite écrite : une troisième charge groupée ou découpée n'est pas vue",
+      "piege": true
+    },
+    {
+      "cas": "Même pièce, ou même ligne gardée et corrigée, dans deux écarts ; noms de pièce presque pareils (majuscules, espaces, tirets, accents)",
+      "attendu": "Aucune des écritures concernées",
+      "piege": true
+    },
+    {
+      "cas": "Achat compté deux fois dont l'autre ligne est remboursée par une autre société",
+      "attendu": "Cas 1 pour la ligne en trop : un seul écart, le remboursement ne change rien ici",
+      "piege": true
+    },
+    {
+      "cas": "Tiers, banque ou autre compte de capitaux dans l'écriture d'une ligne citée, ou aucun compte 108 dans cette écriture",
+      "attendu": "Aucune écriture : la contrepartie de la ligne n'est pas sûre",
+      "piege": true
+    },
+    {
+      "cas": "Effet calculé différent, même d'un centime, de l'effet écrit dans la liste",
+      "attendu": "Aucune écriture : « effet-different »",
+      "piege": true
+    },
+    {
+      "cas": "Écart à prouver, retiré, d'une société, d'une autre année, ou sans effet sur le résultat",
+      "attendu": "Aucune écriture ; compté à part, jamais dans les 29",
+      "piege": true
+    },
+    {
+      "cas": "Écart prouvé d'un autre lot : prêt, charge oubliée ou trop basse, entretien dans une immobilisation, vente, intérêts, nature inconnue",
+      "attendu": "Aucune écriture, « hors-de-ce-lot » ou raison du cas le plus proche ; jamais rangé de force",
+      "piege": true
+    },
+    {
+      "cas": "Écart prouvé sans faits, ou deux fois dans les faits",
+      "attendu": "Aucune écriture : « faits-absents » ou « faits-en-double »",
+      "piege": true
+    },
+    {
+      "cas": "Ligne citée absente du FEC, d'un autre compte, au crédit, à-nouveau, d'un autre exercice, ou part citée plus grande que la ligne",
+      "attendu": "Aucune écriture, raison dite",
+      "piege": true
+    },
+    {
+      "cas": "Parts comptées moins la part en trop différentes du montant juste",
+      "attendu": "Aucune écriture, raison dite",
+      "piege": true
+    },
+    {
+      "cas": "Numéro d'écart ou nom de pièce qui n'est pas un texte",
+      "attendu": "Fait illisible : pas d'écriture pour lui, jamais une exception ; les autres écarts restent jugés",
+      "piege": true
+    },
+    {
+      "cas": "Facture vraiment payée deux fois (au fournisseur par l'exploitant ET par le gérant), comptée deux fois en charge",
+      "attendu": "Aucune écriture au 108 : « paye-deux-fois », le trop-payé est une créance sur le fournisseur (classe 4), hors de ce lot, à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Paiement de la pièce lu une seule fois, par le gérant dans son compte rendu (vrais écarts D1, D5, D9, D11, D12, D15, D16), avec la clé du fait du compte rendu",
+      "attendu": "paye.clos = un paiement : cas 1 ou 2 permis ; la clé du fait est citée dans l'écriture",
+      "piege": false
+    },
+    {
+      "cas": "Paiement de la pièce non lu (paye.clos null)",
+      "attendu": "Écriture permise par le choix, mais l'écart porte « double paiement pas vérifié » et le compteur le dit",
+      "piege": true
+    },
+    {
+      "cas": "paye.clos lu, plus grand que la juste dépense",
+      "attendu": "Aucune écriture : « paye-deux-fois »",
+      "piege": true
+    },
+    {
+      "cas": "Facture annotée « imputée sur le dépôt de garantie » (vrai cas D11)",
+      "attendu": "Le cas 1 ne corrige que la charge en double ; la retenue sur le dépôt est un autre écart, dit à part, jamais compensé ici",
+      "piege": true
+    },
+    {
+      "cas": "Noms de pièce avec œ, æ, ß ou ligatures, ou presque pareils",
+      "attendu": "Traduits (œ→oe, æ→ae, ß→ss, ligatures) avant toute comparaison, en plus des majuscules, espaces, tirets et accents",
+      "piege": true
+    },
+    {
+      "cas": "Part privée créditée sur un compte qui n'est pas de classe 6, ou compte du crédit absent de sa base",
+      "attendu": "Part privée lue sur les comptes de charge seulement ; le compte crédité est ajouté à la base comparée",
+      "piege": true
+    },
+    {
+      "cas": "Deuxième charge du même montant que la charge du cas 4 dans l'exercice clos",
+      "attendu": "Aucune écriture, limite écrite",
+      "piege": true
+    },
+    {
+      "cas": "Compte 28 ou 29 cité en contrepartie",
+      "attendu": "Refusé : aucune écriture",
+      "piege": true
+    },
+    {
+      "cas": "Cas 4 sans charge due à l'exercice de correction ; juste charge du cas 2 ; ligne de classe 3 ; clé en double dans un FEC équilibré ; compte 29",
+      "attendu": "Chacun testé : aucune écriture fausse, raison dite",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Liste, FEC, mouvements lus ou faits illisibles, FEC avec un montant négatif ou un numéro en double : le résultat entier est une erreur dite, sans écriture ; un seul fait mal écrit = cet écart seul sans écriture",
+    "service_sature": "sans objet : module pur, aucun appel ; la lecture en base viendra avec le branchement (64c)",
+    "donnee_absente": "Une valeur pas lue s'écrit null, jamais 0, false ni liste vide ; le cas qui en a besoin ne s'applique pas et la raison le dit. Un mouvement dont ni la pièce, ni les lignes annulées, ni le bien et la base ne sont lus bloque tous les écarts ; paiement de la pièce non lu : écriture permise mais marquée « double paiement pas vérifié », jamais présentée comme vérifiée."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent neuf a06aed51c3e7227a3 (sonnet), différent de l'auteur",
+    "verdict": "pro",
+    "avis": "La fiche reprend les remarques du second refus, et les cas réels, pièges et pannes permettent de coder sans écriture fausse. L'essai final doit porter sur toutes les lignes du FEC de l'exercice clos, et non sur le seul extrait ; un refus qui en résulterait sur le cas 4 reste un refus. Tout paiement déclaré lu doit porter la clé de son fait. Une part privée hors d'un compte de charge bloque au lieu d'être ignorée. Le choix « pas un écart » de l'écran est à écrire dans les limites."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Choix correction-erreur-comptable en ligne (56f6ecf5), jugé « pro » ; paiements des 7 écarts lus en base le 24/12 ; aucun autre lot attendu"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Un module neuf et son test ; config/inventaire.json, docs/INDEX-FICHIERS.md, plan, tests/regles-choix.json et la liste fermée de tests/compta-lot51e.test.js : une ligne chacun. Aucun fichier du journal ; fil d'origine (« Auditer ce qui est déjà fait ») d'accord le 24/12 : il ne touche plus à l'étape 64"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Lu en base le 24/12/2026 : les mouvements à lire du FEC de l'exercice clos tiennent en moins de vingt lignes ; faits des 29 écarts au dossier de travail, hors du dépôt public"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Une écriture équilibrée mais fausse : effet comparé à la liste, lignes citées vérifiées, un seul cas possible, tous les mouvements lus. Module non branché : aucun chiffre ne change. Limites écrites : les faits sont lus par une personne ou un agent ; une annulation cachée dans un compte de ventes 706 ne serait pas vue ; l'équilibre entre les lignes citées et le 108 n'est pas contrôlé, seulement l'absence de tiers dans l'écriture ; une correction déjà passée dans l'exercice suivant sera cherchée en 64c"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : module non branché, aucune donnée en base"
+    }
+  }
+}

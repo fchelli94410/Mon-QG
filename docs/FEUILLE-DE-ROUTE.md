@@ -66,13 +66,13 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : chaque case à montant juste et prouvée (pièce + banque) ou « à prouver » avec sa raison ; une case à 0 n'est « prouvée » que si une source dit 0 (le 0 du cabinet seul ne suffit pas).
 23. ✅ Acquisitions 2025 (case 028/182), par composants. Prévu : 23/12. Réel : 24/12.
    - Fini quand : 12/12 = facture + paiement au centime, ou « à prouver » par achat ; chaque immobilisation a composant, durée et source ; terrain = valeur de l'acte × part lue dans l'acte, non amorti (test) ; égal au FEC ou écart avec cause.
-58. ⬜ Cessions et sorties d'actifs 2025 (après 23). Date à fixer : attend 23, et le lot mis de côté après un refus.
+58. ✅ Cessions et sorties d'actifs 2025 (après 23). Prévu : 24/12. Réel : 24/12.
    - Fini quand : 0 crédit de notaire ou de vente non classé ; chaque sortie a son acte ; sinon « aucune cession » prouvé par la règle.
 24. ✅ Clôture : fournisseurs (408), produits à recevoir (séjours finis non versés), charges constatées d'avance, intérêts courus. Prévu : 23/12. Réel : 23/12.
    - Fini quand : chaque compte de régularisation de l'appli = FEC cabinet au centime ou écart avec cause ; pièce trouvée ou « à prouver ».
 25. ✅ Saint-Maurice : part privée. Prévu : 23/12. Réel : 22/12.
    - Fini quand : « à prouver » tant que les nuits Booking 2025 manquent (aucune clé déduite de nuits incomplètes) ; 33 % du cabinet affiché en comparaison seulement.
-26. ⬜ Loyers (218), charges (242), impôts (244, CFE et taxe foncière par avis et par commune), intérêts (294), 230 et 262 : recalculés depuis A2, A3, A4. Prévu : 23/12.
+26. ✅ Loyers (218), charges (242), impôts (244, CFE et taxe foncière par avis et par commune), intérêts (294), 230 et 262 : recalculés depuis A2, A3, A4. Prévu : 23/12. Réel : 24/12.
    - Fini quand : chaque case = somme des lignes prouvées ; chaque avis CFE/TF 2025 lu = débit bancaire au centime ; reste listé avec la raison.
 27. ✅ Case 195 (dettes à plus d'un an) : anomalie du cabinet (plus grand que le total des dettes). Prévu : 23/12. Réel : 23/12.
    - Fini quand : = capital restant dû à plus d'un an des tableaux de prêt au centime ; écart avec le cabinet listé.

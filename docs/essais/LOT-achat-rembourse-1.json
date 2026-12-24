@@ -1,0 +1,196 @@
+{
+  "lot": "achat-rembourse-1",
+  "code": "90b1282e2d84d7dd8c3f8232870f76245a3d8f1a",
+  "cas": [
+    {
+      "cas": "Achat relié à sa facture, remboursé en entier quelques jours après par le même marchand",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « achat par carte relié à sa facture puis remboursé : les deux « annule », la facture citée et gardée sur l'achat » réussi : les deux lignes « annule », l'une vers l'autre ; la raison cite la facture"
+    },
+    {
+      "cas": "Achat par carte sans facture remboursé après treize, vingt-huit ou trente jours",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « sans facture : remboursé après 13, 28, 30 ou 90 jours oui, 91 jours ou avant l'achat non » réussi : les deux « annule »"
+    },
+    {
+      "cas": "Achat relié remboursé après une cinquantaine de jours, seul de ce montant chez ce marchand",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « achat par carte relié à sa facture puis remboursé : les deux « annule », la facture citée et gardée sur l'achat » réussi : les deux « annule »"
+    },
+    {
+      "cas": "Achat de carte à débit différé : date d'achat bien avant la date de débit",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « carte à débit différé : dates d'achat lues des deux côtés ; remboursement antérieur à l'achat refusé » réussi : délai compté depuis la date d'achat ; au-delà du délai : rien"
+    },
+    {
+      "cas": "Deux achats du même montant chez le même marchand, un seul remboursement, dont un à dix jours au plus",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « premier passage à dix jours inchangé, et ses deux lignes ne servent pas deux fois » réussi : premier passage inchangé : l'achat à dix jours au plus est annulé ; l'autre reste à prouver, jamais annulé par le même crédit"
+    },
+    {
+      "cas": "Deux achats du même montant chez le même marchand, tous deux au-delà de dix jours, un seul remboursement",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « plus d'une contrepartie possible : rien, même si l'autre achat est relié, personnel, en charge ou payé autrement » réussi : rien d'annulé : lequel est rendu n'est pas prouvé"
+    },
+    {
+      "cas": "Un achat, deux remboursements du même montant",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « plus d'une contrepartie possible : rien, même si l'autre achat est relié, personnel, en charge ou payé autrement » réussi : rien d'annulé"
+    },
+    {
+      "cas": "Achat non relié à dix jours au plus, et autre achat du même montant relié à une facture",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « premier passage à dix jours inchangé, et ses deux lignes ne servent pas deux fois » réussi : résultat du premier passage inchangé : défaut d'avant ce lot, écrit comme limite et traité dans un lot suivant (le corriger changerait des couples)"
+    },
+    {
+      "cas": "Remboursement partiel, ou montant différent d'un centime",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « montant, marchand ou compte différent : rien » réussi : rien d'annulé"
+    },
+    {
+      "cas": "Remboursement d'un autre marchand au même montant, ou marchand au libellé un peu différent",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « montant, marchand ou compte différent : rien » réussi : rien d'annulé"
+    },
+    {
+      "cas": "Remboursement sur un autre compte de banque",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « montant, marchand ou compte différent : rien » réussi : rien d'annulé"
+    },
+    {
+      "cas": "Remboursement avant l'achat",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « sans facture : remboursé après 13, 28, 30 ou 90 jours oui, 91 jours ou avant l'achat non » réussi : rien d'annulé"
+    },
+    {
+      "cas": "Virement entre personnes, aller puis retour du même montant",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « jamais un virement, un prélèvement, un service de paiement, un compte sans mode de paiement » réussi : jamais annulé"
+    },
+    {
+      "cas": "Achat relié à une pièce d'une autre entité, ou à des pièces de deux domaines",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « pièce d'une autre entité, domaines mêlés, avoir relié au remboursement : verdicts d'avant gardés » réussi : verdict actuel gardé"
+    },
+    {
+      "cas": "Remboursement relié à un avoir",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « pièce d'une autre entité, domaines mêlés, avoir relié au remboursement : verdicts d'avant gardés » réussi : verdict actuel gardé pour les deux lignes"
+    },
+    {
+      "cas": "Achat classé personnel par sa règle, remboursé après plus de dix jours",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « achat personnel remboursé après plus de dix jours : le remboursement devient personnel avec lui ; sinon annulée des deux côtés » réussi : le remboursement est « annule » vers lui ; le classement le met personnel avec lui"
+    },
+    {
+      "cas": "Achat relié classé charge de la location par une règle à compte fixe, puis remboursé après 20 jours",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « ligne classée charge par une règle, prêt, interne ou liée à un contrat : verdict inchangé, remboursement à prouver » réussi : verdict de l'achat inchangé (« reliee »), le remboursement reste à prouver"
+    },
+    {
+      "cas": "Achat d'une année, remboursement de l'année suivante",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « sans facture : remboursé après 13, 28, 30 ou 90 jours oui, 91 jours ou avant l'achat non » réussi : hors des lignes de l'exercice : l'achat garde son verdict ; rien d'annulé"
+    },
+    {
+      "cas": "Achat relié à deux factures, remboursé en entier",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « achat par carte relié à sa facture puis remboursé : les deux « annule », la facture citée et gardée sur l'achat » réussi : les deux « annule » ; la raison cite les deux factures"
+    },
+    {
+      "cas": "Appel de charges, assurance ou abonnement prélevé, puis crédit du même montant du même organisme dans les 90 jours",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « jamais un virement, un prélèvement, un service de paiement, un compte sans mode de paiement » réussi : rien d'annulé par le deuxième passage : ce n'est pas un achat par carte"
+    },
+    {
+      "cas": "Remboursement imprimé sur le même relevé de carte différée mais daté avant l'achat",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « carte à débit différé : dates d'achat lues des deux côtés ; remboursement antérieur à l'achat refusé » réussi : rien d'annulé"
+    },
+    {
+      "cas": "Deux paiements par un intermédiaire (PayPal) à des vendeurs différents, même montant",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « jamais un virement, un prélèvement, un service de paiement, un compte sans mode de paiement » réussi : rien d'annulé"
+    },
+    {
+      "cas": "Compte dont le relevé ne garde pas le mode de paiement",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « jamais un virement, un prélèvement, un service de paiement, un compte sans mode de paiement » réussi : deuxième passage jamais appliqué ; règle à dix jours seule"
+    },
+    {
+      "cas": "Retour d'un article d'une grosse commande, au même montant qu'une autre petite commande reliée",
+      "conforme": true,
+      "resultat": "limite écrite mot pour mot dans la règle lmnp-achat-rembourse (config/decisions-compta.json) ; rien à calculer : cas non détectable : limite écrite dans le choix comptable"
+    },
+    {
+      "cas": "Contrepartie du premier passage classée personnelle (non jugée), et second achat du même montant au-delà de dix jours",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « premier passage à dix jours inchangé, et ses deux lignes ne servent pas deux fois » réussi : le remboursement déjà pris ne sert pas deux fois ; le second achat garde son verdict"
+    },
+    {
+      "cas": "Remboursement en janvier d'un achat de l'année d'avant, et achat du même montant chez le même marchand début janvier, avant ce crédit",
+      "conforme": true,
+      "resultat": "limite écrite mot pour mot dans la règle lmnp-achat-rembourse (config/decisions-compta.json) ; rien à calculer : limite écrite : l'achat de l'année d'avant n'est pas dans les lignes"
+    },
+    {
+      "cas": "Facture d'un achat annulé",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « achat par carte relié à sa facture puis remboursé : les deux « annule », la facture citée et gardée sur l'achat » réussi (clés gardées sur l'achat, lues par piecesReliees et clesDebits de api/_compta_journal_lmnp.js) : toujours comptée comme consommée par une ligne de banque : aucune dette 401 ni seconde charge écrite depuis cette pièce"
+    },
+    {
+      "cas": "Banque rangée mais liens ou verdicts non recalculés après la montée de version",
+      "conforme": true,
+      "resultat": "tests/compta-lotA16.test.js, essais des verdicts d'une autre version ou périmés, réussis : verdicts dits périmés, tout en repli, jusqu'au recalcul"
+    },
+    {
+      "cas": "Prélèvement dont le libellé porte le mot carte, puis crédit « carte » du même montant du même organisme dans les 90 jours",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « jamais un virement, un prélèvement, un service de paiement, un compte sans mode de paiement » réussi : rien d'annulé par le deuxième passage"
+    },
+    {
+      "cas": "Couple annulé par le deuxième passage, et autre achat du même marchand ou du même montant jusque-là retenu pour remboursement possible",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « un nouveau couple libère le crédit : un autre achat du même montant hors délai n'est jamais annulé par lui » réussi ; tests/sans-justificatif-5.test.js, essai du remboursement déjà rattaché (« annulee »), réussi : le remboursement rattaché ne met plus en doute l'autre achat ; l'autre achat n'est jamais annulé par ce même crédit"
+    },
+    {
+      "cas": "Dépense sans justificatif déjà validée par l'utilisateur sur un achat qui devient annulé",
+      "conforme": true,
+      "resultat": "tests/sans-justificatif-1.test.js, essai du verdict « annule » : décision refusée (remboursement possible), réussi : décision refusée (« sans-objet »), dite, aucune charge écrite"
+    },
+    {
+      "cas": "Meuble ou appareil facturé, payé par carte puis remboursé en entier",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « achat par carte relié à sa facture puis remboursé : les deux « annule », la facture citée et gardée sur l'achat » réussi ; ligne « annulee » : tests/compta-lotA77a.test.js, test « deux lignes annulées l'une par l'autre : 471 prouvées, effet nul ; si l'une manque : à prouver » réussi, aucune charge ni immobilisation : les deux « annule » ; aucune immobilisation ni dotation écrite"
+    },
+    {
+      "cas": "Date d'achat illisible ou postérieure à la date de la ligne, libellé sans le mot carte",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « carte à débit différé : dates d'achat lues des deux côtés ; remboursement antérieur à l'achat refusé » réussi : ligne non reconnue comme payée par carte, rien d'annulé"
+    },
+    {
+      "cas": "Achat et remboursement du même marchand, tous deux classés personnels à dix jours au plus, et achat « pièce attendue » du même montant chez ce marchand",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « premier passage à dix jours inchangé, et ses deux lignes ne servent pas deux fois » réussi : rien d'annulé pour ce troisième achat : le crédit a deux contreparties possibles"
+    },
+    {
+      "cas": "Couples déjà annulés avant le lot",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « premier passage à dix jours inchangé, et ses deux lignes ne servent pas deux fois » réussi : inchangés, un à un"
+    },
+    {
+      "cas": "Ordre des lignes changé, autre exercice, autre personne",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « ordre des lignes et des pièces changé, autre exercice : mêmes verdicts ; entrées non modifiées » réussi : mêmes verdicts ; aucun nom de marchand dans le code"
+    },
+    {
+      "cas": "Délai absent ou faux dans la configuration",
+      "conforme": true,
+      "resultat": "tests/compta-achat-rembourse-1.test.js, test « réglage absent ou faux, montant ou date illisible : règle à dix jours seule, aucune erreur » réussi ; tests/compta-achat-rembourse-1.test.js, test « réglage lu dans la configuration : délai, libellés refusés, comptes sans mode » réussi : règle à dix jours seule, aucune erreur"
+    },
+    {
+      "cas": "Journal après recalcul",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77a.test.js, test « deux lignes annulées l'une par l'autre : 471 prouvées, effet nul ; si l'une manque : à prouver » réussi : « Opération annulée » des deux côtés du compte d'attente, somme nulle, aucune charge ni produit"
+    }
+  ]
+}

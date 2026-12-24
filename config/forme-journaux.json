@@ -734,6 +734,8 @@
     ".journal.ecritures[].lignes[]",
     ".journal.ecritures[].lignes[].aux",
     ".journal.ecritures[].lignes[].auxLib",
+    ".journal.ecritures[].lignes[].biens",
+    ".journal.ecritures[].lignes[].biens[]",
     ".journal.ecritures[].lignes[].causes",
     ".journal.ecritures[].lignes[].causes[]",
     ".journal.ecritures[].lignes[].causes[].code",

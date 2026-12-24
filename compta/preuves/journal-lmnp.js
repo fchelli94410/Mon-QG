@@ -23,7 +23,7 @@ import { PREFIXE_EXTOURNE, REGLEMENT, est408 } from './extournes-ouverture.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */ const ENTITES = req('../../config/journal-entites.json'), CONFIG = ENTITES.lmnp;
 /** @type {string} */ const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-16';
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-17';
 /** lot A77g1 : ligne de charge sur un compte crédité par une extourne d'ouverture encore à prouver */
 const CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 const CODE = /^[A-Z0-9]{2,6}$/;
@@ -200,6 +200,34 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   const propre = juge ? null : reserveRegle(cfg.reserves_regles, String(u.regle));
   if (propre) raisons.push(propre);
   return { contre: k.compte, prouve: !raisons.length, raison: raisons.join(' ; ') || null, lib: null };
+}
+
+/**
+ * Lot A77b1 : biens d'une unité classée (ligne entière ou part de carte), lus sur la règle, l'unité et le verdict de sa pièce, en
+ * identifiants de config/lmnp.json, triés, sans doublon. [] = inconnu, jamais deviné : un bien illisible ou inconnu, des verdicts absents
+ * ou en double, une pièce qui peut dire un autre bien. Calculé à part de la contrepartie : aucun montant, compte, statut ni raison n'en dépend.
+ */
+function biensDe(/** @type {any} */ u, /** @type {any} */ x) {
+  const { verdicts, regles } = x, table = x.pieces.biens;
+  if (!table || !verdicts || !verdicts.ok) return [];
+  const r = regles.get(u.regle), k = (r && r.categorie) || {};
+  // sur le chemin par règle (statuts que contrepartie() ne traite pas avant la règle), une règle qui ne colle pas au classement ne dit rien
+  if (!['a-prouver', 'annulee', 'hors-lmnp', 'perso', 'piece-attendue', 'piece-reliee'].includes(u.statut) && !coherent(u, r)) return [];
+  const vs = verdicts.parLigne.get(String(u.id)) || [];
+  if (vs.length > 1) return [];
+  const v = vs.length === 1 ? vs[0] : null, aPieces = (/** @type {any} */ y) => Array.isArray(y) && y.length > 0;
+  const lus = [k.bien, u.bien];
+  if (!v) { if (aPieces(u.pieces)) return []; } else {
+    if (Object.hasOwn(v, 'biens')) { if (!Array.isArray(v.biens)) return []; } else if (aPieces(v.pieces)) return [];
+    const vb = Array.isArray(v.biens) ? v.biens : [];
+    if (!vb.every((b) => typeof b === 'string')) return [];
+    if (!k.bien && !u.bien && v.contrat !== true && Array.isArray(v.pieces) && v.pieces.length > new Set(vb.map(net)).size) return [];
+    lus.push(...vb);
+  }
+  const dits = lus.filter((b) => b !== null && b !== undefined && b !== '');
+  if (!dits.every((b) => typeof b === 'string')) return [];
+  const ids = dits.map((b) => table.get(net(b)));
+  return ids.every(Boolean) ? [...new Set(/** @type {string[]} */ (ids))].sort(parTexte) : [];
 }
 
 /** dépenses et avoirs reliés à une pièce : nombre par compte choisi et par raison d'attente ; total = toutes les lignes reliées */
@@ -392,6 +420,11 @@ function construire(/** @type {any} */ e) {
   const clotures = banqueJuste ? sb.filter((s) => s.journal !== 0).map((s) => passage(cfg, s.compte, `${an}-12-31`, -s.journal, 'Clôture du compte suivi', `passage-cloture|${s.compte}`)) : [];
   const fin = clotures.length ? construireJournal({ ...entree, od: [...propres, ...gardeesLib, ...extLib, ...clotures] }) : avant;
   refusees.push(...fin.controles.refusees);
+  // lot A77b1 : biens sur la ligne de contrepartie des écritures de banque et d'achat de carte, posés avant l'empreinte du journal
+  /** @type {Map<string, string[]>} */ const biensParSource = new Map();
+  for (const { l, u } of jugees) { biensParSource.set(cleDe(l), u.entiere ? biensDe(u.entiere, x) : []); for (const p of u.parts || []) biensParSource.set(String(p.id), biensDe(p, x)); }
+  for (const { u } of zeros) for (const p of u.parts || []) biensParSource.set(String(p.id), biensDe(p, x));
+  for (const e of fin.ecritures) if ((e.origine === 'banque' || (e.origine === 'od' && e.journal === cfg.journal_carte.code)) && biensParSource.has(String(e.source)) && e.lignes.length === 2) e.lignes[1].biens = biensParSource.get(String(e.source));
   const solde = (/** @type {string} */ c) => (fin.balance[c] ? fin.balance[c].solde : 0), lb = fin.controles.lignes_banque, aProuver = fin.controles.a_prouver.length;
   const sans = x.decisions.bilan(), choisies = sans.comptees.length + sans.non_comptees.length;
   // lot SJ-2a : ce que l'écran montre, calculé ici une seule fois

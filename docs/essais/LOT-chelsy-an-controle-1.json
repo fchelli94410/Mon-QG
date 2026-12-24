@@ -1,0 +1,46 @@
+{
+  "lot": "chelsy-an-controle-1",
+  "code": "9371f12920ce7110fb9dbf855c0d02cd15ce4ce7",
+  "cas": [
+    {
+      "cas": "Les 17 lignes AN-000001 2025 (dont 3 comptes renommés : 503000→512200, 518000→518800, 401→401000).",
+      "conforme": true,
+      "resultat": "tests/chelsy-an-controle-1.test.js cas 1 (inventé) : seul le compte renommé hors de sa rubrique donne 2 cases en écart, de sens opposés ; essai lecture seule sur les 17 vraies lignes AN-000001 (jeu journal-chelsy 2025 c3eccc7c…, lu par clé) passées à centimesIS : bilan 2033-A de l appli identique à celui des comptes du cabinet sauf les cases VMP et disponibilités (déplacement du montant du DAT), total du bilan égal ; à revoir sur le vrai jeu liasse-chelsy 2024 après le robot (controle_en_ligne)."
+    },
+    {
+      "cas": "120000 = résultat 2024 avant affectation.",
+      "conforme": true,
+      "resultat": "tests/chelsy-an-controle-1.test.js cas 2 : case 136 égale ; essai réel : case 136 = résultat N-1 arrondi à l euro."
+    },
+    {
+      "cas": "455100 soldé à zéro au FEC, absent de l AN.",
+      "conforme": true,
+      "resultat": "tests/chelsy-an-controle-1.test.js cas 3 : solde nul = aucune ligne (aNouveauxDuFec) ; essai réel : 455100 absent des 17 lignes."
+    },
+    {
+      "cas": "Plaquette 2024 sans immobilisations (lignes vides).",
+      "conforme": true,
+      "resultat": "tests/chelsy-an-controle-1.test.js cas 4 : case vide-ancre = zéro."
+    },
+    {
+      "cas": "Compte de l AN sans case du bilan (nonClasses).",
+      "conforme": true,
+      "resultat": "tests/chelsy-an-controle-1.test.js cas 5 : compte sans case gardé dans comptes_sans_case ; essai réel : nonClasses vide pour les 17 lignes."
+    },
+    {
+      "cas": "455000 créditeur : case 173 de centimesIS (liasse_is.json) ; la plaquette l imprime en « emprunts et dettes financières divers ».",
+      "conforme": true,
+      "resultat": "tests/chelsy-an-controle-1.test.js cas 6 : comparé tel quel à la règle de la liasse de l appli (vrai par construction dans le test) ; essai réel : 455000 en case 173 de centimesIS ; la case lue sur la vraie plaquette 2024 n est pas encore en base : à voir en ligne."
+    },
+    {
+      "cas": "Extourne OD du 1er janvier sur 518800 (journal-entite.js:161).",
+      "conforme": true,
+      "resultat": "tests/chelsy-an-controle-1.test.js cas 7 : extourne d origine od sans effet sur les cases."
+    },
+    {
+      "cas": "Exercice dont les à-nouveaux viennent de l ouverture rangée (2026 et après).",
+      "conforme": true,
+      "resultat": "tests/chelsy-an-controle-1.test.js cas 8 et cas 8 (serveur) : ouverture rangée = aucun controle_ouverture ; FCI = inactif (serveur et robot)."
+    }
+  ]
+}

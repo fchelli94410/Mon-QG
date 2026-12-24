@@ -32,7 +32,7 @@ test('cas 1 : sans fiche, réponse et jeu rangé identiques, clés de la répons
   const a = monter(), b = monter();
   const ra = await a.ranger({ calcul: calcul([E1()]) }), rb = await b.ranger({ calcul: calcul([E1()]) });
   assert.deepEqual(sansMs(ra), sansMs(rb));
-  assert.deepEqual(Object.keys(ra).sort(), ['aProuver', 'arretes', 'comptes', 'controlesOk', 'deja', 'ecarts', 'ecrites', 'ecritures', 'egaux', 'equilibre', 'lignesAttendues', 'lignesBanque', 'ms', 'ok', 'refusees', 'sansCause', 'soldes', 'soldesEgaux']);
+  assert.deepEqual(Object.keys(ra).sort(), ['aProuver', 'arretes', 'comptes', 'controleOuverture', 'controlesOk', 'deja', 'ecarts', 'ecrites', 'ecritures', 'egaux', 'equilibre', 'lignesAttendues', 'lignesBanque', 'ms', 'ok', 'refusees', 'sansCause', 'soldes', 'soldesEgaux']); // controleOuverture : lot chelsy-an-controle-1 (CHELSY a la plaquette N-1 réglée)
   assert.equal(ra.ok, true); assert.equal(ra.deja, false); assert.equal(ra.ecritures, 1); assert.equal('fige' in ra, false);
   assert.equal(a.lu.fiche, 3);
   assert.deepEqual((await a.actif()).valeur.ecritures, [E1()]);

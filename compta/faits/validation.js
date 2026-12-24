@@ -4,7 +4,7 @@
 // Identité d'une écriture = sa « source » (unique dans les journaux 2025 des trois entités, mesuré en base le 24/12/2026).
 // Classement de chaque écriture :
 //   - identique : rien ne change (le numéro « num » n'est jamais comparé : le moteur renumérote quand une écriture s'insère) ;
-//   - preuve : seuls statut, raison, preuve ou lettrage d'une ligne changent (seul changement permis après validation) ;
+//   - preuve : seuls statut, raison, preuve, lettrage ou causes d'une ligne, ou l'emplacement de la pièce, changent (seul changement permis après validation) ;
 //   - descriptif : libellé, pièce, date de pièce, libellé de journal, origine ou nom de tiers changent (non permis après
 //     validation : champs du FEC d'un enregistrement définitif, LPF art. A47 A-1 ; listés à part pour la règle de V2) ;
 //   - comptable : journal, date ou lignes (compte, tiers, débit, crédit, comparées en multiensemble, sans leur ordre) changent ;
@@ -15,10 +15,10 @@
 const ECRITURE_COMPTABLE = ['journal', 'date'];
 const ECRITURE_DESCRIPTIF = ['lib', 'piece', 'pieceDate', 'journalLib', 'origine'];
 const ECRITURE_AUTRES = ['num', 'source', 'lignes'];
-const ECRITURE_PREUVE = ['pieceManque']; // lot FCI-71j : ce qui manque pour dater la pièce (change quand le papier est relié)
+const ECRITURE_PREUVE = ['pieceManque', 'piece_ref']; // lot FCI-71j : ce qui manque pour dater la pièce (change quand le papier est relié) ; lot journal-corrections-2 : emplacement lu (document, page, ligne)
 const LIGNE_COMPTABLE = ['compte', 'aux', 'debit', 'credit'];
 const LIGNE_DESCRIPTIF = ['auxLib'];
-const LIGNE_PREUVE = ['statut', 'raison', 'preuve', 'lettrage'];
+const LIGNE_PREUVE = ['statut', 'raison', 'preuve', 'lettrage', 'causes', 'biens']; // causes d'une ligne à prouver : lot journal-corrections-2 ; biens lus au classement (lot A77b1) : hors FEC, changent quand une pièce est reliée
 const CHAMPS_ECRITURE = new Set([...ECRITURE_COMPTABLE, ...ECRITURE_DESCRIPTIF, ...ECRITURE_AUTRES, ...ECRITURE_PREUVE]);
 const CHAMPS_LIGNE = new Set([...LIGNE_COMPTABLE, ...LIGNE_DESCRIPTIF, ...LIGNE_PREUVE]);
 
