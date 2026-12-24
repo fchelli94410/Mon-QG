@@ -110,6 +110,7 @@ const LIBELLES = [
   // impôts, assurances, énergie, plateformes, sociétés : l'effet compte dans le résultat
   ['Impôt Cfe', 'debit', 'CA', 'cfe'], ['Impot Tf', 'debit', 'CA', 'tf'], ['Impôt Th', 'debit', 'CA', 'th'], ['Impôt Theatre', 'debit', 'CA', null], ['IMPOT PAS', 'debit', 'CA', 'ir'], ['Prlv AXA', 'debit', 'CA', 'axa-autres'], ['Prlv AXA', 'debit', 'SG', null],
   ['Electricité De France', 'debit', 'CA', 'edf-ca'], ['edf clients particuliers', 'debit', 'BRED', 'edf-bred'], ['edf clients particuliers', 'debit', 'CA', null], ['Prlv Orange SA | Votre abonnement internet', 'debit', 'CA', 'orange'], ['Prlv Orange SA', 'debit', 'CA', null],
+  ['VIR RECU 1S | DE: S.A.S. CLEERZ | MOTIF: mars', 'credit', 'SG', 'cleerz-recu'], ['VIR RECU 1S | DE: M DUPONT PAUL | MOTIF: cleerz', 'credit', 'SG', 'proches'], ['VIR RECU 1S | DE: S.A.S. CLEERZ | MOTIF: mars', 'debit', 'SG', 'cleerz'],
   ['BOOKING.COM B.V.', 'credit', 'CA', 'booking'], ['BOOKING.COM B.V.', 'debit', 'CA', null], ['Airbnb Payments', 'credit', 'CA', 'airbnb'], ['VRBO', 'credit', 'CA', 'abritel'], ['TENUE DE COMPTE', 'debit', 'CA', 'frais-banque'],
   // avoirs, rejets et remboursements au crédit : jamais classés par une règle du débit
   ['Avoir IKEA', 'credit', 'CA', null], ['Remboursement Electricité De France', 'credit', 'CA', null], ['Regularisation PRLV SEPA Matera', 'credit', 'LCL', null], ['Degrevement Impôt Tf', 'credit', 'CA', null], ['Rejet Prlv SFR', 'credit', 'CA', null],

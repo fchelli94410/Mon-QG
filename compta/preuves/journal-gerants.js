@@ -157,19 +157,22 @@ function statuer(aStatuer, mois, parMois, an, partPrivee) {
  * @returns {{ ligne: string, compte: string, part: null }[]} */
 function compteCourant({ aStatuer, jeu, parMois, soldes, bq, e, id, partPrivee, documente }) {
   const motif = motifDe(id), connues = new Set(bq.gerant.map((/** @type {any} */ u) => String(u.id).replace(/#\d+$/, '')));
-  const inconnue = e.banque.some((/** @type {any} */ l) => l && motif.test(String(l.libelle || '')) && !connues.has(`${l.compte}|${l.releve}|${l.rang}`) && !(String(l.date) > `${e.an}-12-31`));
+  const auNom = e.banque.filter((/** @type {any} */ l) => l && motif.test(String(l.libelle || ''))), suivantes = auNom.filter((/** @type {any} */ l) => String(l.date) > `${e.an}-12-31`);
+  const inconnue = auNom.some((/** @type {any} */ l) => !suivantes.includes(l) && !connues.has(`${l.compte}|${l.releve}|${l.rang}`));
   if (jeu.a_prouver.length || jeu.hors_section !== 0 || jeu.sans_sens !== 0 || jeu.hors_colonne !== 0 || bq.douteux.length || inconnue) return [];
   const lignes = [...parMois.values()].flat(), imprimes = [...soldes.virements, ...lignes.filter((l) => l.classe === 'depense' && l.sens === 'credit' && ACOMPTE.test(libelle(l)))];
-  const relies = virementsRelies({ imprimes, gerant: bq.gerant, classement: e.classement, banque: e.banque, documente }), dernier = dernierMoisSolde({ debuts: soldes.debuts, imprimes, gerant: bq.gerant, relies });
+  const relies = virementsRelies({ imprimes, gerant: bq.gerant, suivantes, classement: e.classement, banque: e.banque, documente }), dernier = dernierMoisSolde({ debuts: soldes.debuts, imprimes, gerant: bq.gerant, relies });
+  /** @type {any[]} */ const justes = []; // statuts changés à la fin seulement : une erreur ne laisse rien à moitié
   aStatuer.forEach((x, i) => {
     const p = x.l.periode, ls = parMois.get(p) || [], tva = aStatuer[i + 1];
     if (x.quoi !== GESTION || !dernier || p > dernier || partPrivee || ls.filter((l) => l.classe === 'depense' && (natureDe(libelle(l)) || {}).id === GESTION).length !== 1) return;
     if (!honorairesJustes(x.l, somme(ls.filter((l) => l.classe === 'recette' && l.controlee), signe))) return;
     for (const y of [x, tva]) {
       if (!y || (y === tva && (y.quoi !== TVA_ECRITE || y.l.periode !== p || !tvaJuste(y.l, x.l.montant))) || y.reserves.some(Boolean) || !y.o.piece_ref) return;
-      y.o.statut = 'reliee'; for (const j of y.o.lignes) { Object.assign(j, { statut: 'reliee', raison: null }); delete j.causes; }
+      justes.push(y.o);
     }
   });
+  for (const o of justes) { o.statut = 'reliee'; for (const j of o.lignes) { Object.assign(j, { statut: 'reliee', raison: null }); delete j.causes; } }
   return relies.map((r) => ({ ligne: String(r.ligne.id), compte: e.comptes[id], part: null }));
 }
 

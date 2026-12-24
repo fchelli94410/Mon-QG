@@ -1,0 +1,208 @@
+{
+ "lot": "energie-eau-1",
+ "demande": [
+  "Lignes « à prouver » de la location meublée 2025 qui ont déjà papier et paiement : factures d'électricité, de gaz et d'eau du bien loué, reliées à leur prélèvement : les écrire au compte des fournitures non stockables au lieu du compte d'attente, toujours « à prouver », avec leurs réserves"
+ ],
+ "existant": "Règle lmnp-compte-sur-piece (lot A77f) : compta/preuves/compte-piece.js choisit le compte d'après la nature et le type notés sur la pièce, par la liste fermée config/journal-entites.json › lmnp.comptes_pieces.couples (conciergerie, impôts, copropriété, assurance, ménage). « energie » et « eau » n'y sont pas : « nature de la pièce hors liste ». Les prélèvements d'électricité d'un autre compte de banque ont déjà ce compte par leur règle de classement (606100, plan de comptes config/plan-comptable-lmnp.json, catégorie Énergie). Le lot deux-lecteurs-1 d'un autre fil rend vérifié le montant de factures lues par image ; sans lui ces lignes restent « montant vérifié sur OCR seulement ».",
+ "preuve_de_fin": "Tests verts, relecture indépendante ; après mise en ligne des deux lots et recalcul de 2025 : les prélèvements d'électricité du bien à part privée reliés à leur facture vérifiée passent du compte d'attente au 606100, statut « à prouver », réserves dites ; aucun statut « prouvé » nouveau ; les échéances d'eau restent au compte d'attente",
+ "methode": "Deux couples ajoutés à la liste fermée, sans règle de calcul nouvelle (la réserve et les raisons de refus reçoivent leur code dans la table des causes) : nature « energie », type facture ; nature « eau », type facture ; compte 606100, période demandée, mots exclus, réserve. Règle comptable nouvelle lmnp-energie-eau-sur-piece : « Facture d'électricité, de gaz ou d'eau d'un bien loué, payée en banque et reliée à son paiement, sans règle de classement à compte fixe : fournitures non stockables (6061), pour le montant toutes taxes comprises (franchise en base), mêmes contrôles et mêmes refus que lmnp-compte-sur-piece. La ligne reste « à prouver » : période de consommation non lue, solde antérieur, options et part privée du bien à vérifier. Jamais : échéance d'un calendrier de prélèvements, dont la facture est la seule charge ; facture dont le montant diffère du paiement ; raccordement, travaux, matériel, équipement, entretien, combustible stockable, dépôt de garantie ; impayé ou solde antérieur écrit ; avoir ou remboursement. » Source lue le 24/12 par le relecteur : plan de comptes du PCG 2025 (ANC), 6061 « Fournitures non stockables (eau, énergie, etc.) » La même liste sert à la dette de clôture (lmnp-dette-facture-cloture : « les autres natures suivent la règle lmnp-compte-sur-piece ») : une facture datée de l'exercice et payée après la clôture va au 6061 contre le 401. Limites dites : le règlement, dans l'exercice suivant, d'une dette de clôture d'énergie n'est pas encore imputé au 401 (à régler avant tout chiffre de l'exercice suivant) ; après des mensualités, la facture de régularisation dont le total diffère du paiement reste en attente, la charge annuelle peut être sous-comptée. Internet et téléphone : hors de ce lot (les box ont leur règle à compte fixe, les factures de mobile n'ont pas de bien noté)",
+ "pannes": {
+  "reponse_illisible": "Nature, type, date ou montant illisible sur la pièce : compte d'attente, raison dite, comme aujourd'hui",
+  "service_sature": "Aucune lecture ajoutée ; pièces non lues : compte d'attente, comme aujourd'hui",
+  "donnee_absente": "Bien non noté, montant non vérifié, liste des biens absente : compte d'attente ; configuration incomplète : erreur au contrôle, rien d'écrit ; réserve ou raison de refus sans code dans la table des causes : le test échoue, pas de mise en ligne"
+ },
+ "cas_reels": [
+  {
+   "cas": "Facture mensuelle d'électricité d'un bien à part privée, montant égal au prélèvement",
+   "attendu": "606100, à prouver, réserves : période non lue, part privée à retirer",
+   "piege": false
+  },
+  {
+   "cas": "Facture d'eau payée en une fois, même montant",
+   "attendu": "606100, à prouver, réserve de période",
+   "piege": false
+  },
+  {
+   "cas": "Facture d'électricité lue par image, montant pas encore vérifié",
+   "attendu": "compte d'attente, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Échéance d'un calendrier de prélèvements imprimée sur la facture d'eau (type « autre »)",
+   "attendu": "compte d'attente : type hors liste ; la facture et ses échéances jamais comptées deux fois",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'eau semestrielle dont une partie est déjà prélevée : reste payé différent du total",
+   "attendu": "compte d'attente : montant différent",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'eau classée « appel de fonds » à la lecture",
+   "attendu": "compte d'attente : type hors liste, rien de corrigé en silence",
+   "piege": true
+  },
+  {
+   "cas": "Remboursement d'un trop-perçu d'eau (crédit)",
+   "attendu": "jamais une charge négative : compte d'attente",
+   "piege": true
+  },
+  {
+   "cas": "Facture de l'année d'avant prélevée en janvier",
+   "attendu": "compte d'attente : pièce d'un autre exercice",
+   "piege": true
+  },
+  {
+   "cas": "Facture de janvier de l'exercice, consommation de décembre d'avant",
+   "attendu": "606100 avec la réserve de période, jamais « prouvé »",
+   "piege": true
+  },
+  {
+   "cas": "Facture de décembre payée en janvier suivant",
+   "attendu": "jamais écrite comme payée ; dette de clôture seulement si son paiement est lu, 6061 contre 401",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'un autre bien que celui du dossier, ou bien non noté",
+   "attendu": "compte d'attente",
+   "piege": true
+  },
+  {
+   "cas": "Raccordement, branchement, travaux, pose de compteur, chaudière, radiateur, borne, matériel sur une pièce d'énergie ou d'eau",
+   "attendu": "compte d'attente : à immobiliser ou à trancher",
+   "piege": true
+  },
+  {
+   "cas": "Échéancier, calendrier de prélèvements ou mensualité écrits dans la remarque",
+   "attendu": "compte d'attente : échéance, pas facture",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'électricité au nom d'une autre entité",
+   "attendu": "compte d'attente : pièce d'une autre entité",
+   "piege": true
+  },
+  {
+   "cas": "Avoir d'énergie",
+   "attendu": "compte d'attente : type hors liste",
+   "piege": true
+  },
+  {
+   "cas": "Remarque qui parle de pages en plus ou de la date de prélèvement",
+   "attendu": "ne gêne pas le choix du compte",
+   "piege": true
+  },
+  {
+   "cas": "Deux factures d'énergie payées ensemble",
+   "attendu": "606100 si la somme est juste ; énergie et ménage ensemble : compte d'attente",
+   "piege": true
+  },
+  {
+   "cas": "Prélèvement déjà classé par une règle à compte fixe",
+   "attendu": "inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'électricité de décembre prélevée en janvier suivant par une règle à compte fixe",
+   "attendu": "dette 606100 contre 401 sur l'exercice ; en N+1 le paiement n'est pas encore imputé au 401 : limite dite, ligne à prouver, à régler avant tout chiffre N+1",
+   "piege": true
+  },
+  {
+   "cas": "Facture annuelle de régularisation après mensualités : total différent du solde prélevé",
+   "attendu": "compte d'attente : montant différent, aucune mensualité chargée deux fois",
+   "piege": true
+  },
+  {
+   "cas": "Calendrier de prélèvements noté comme facture, montant d'une mensualité",
+   "attendu": "compte d'attente : échéance, pas facture",
+   "piege": true
+  },
+  {
+   "cas": "Facture avec solde antérieur, impayé ou relance écrits dans la remarque",
+   "attendu": "compte d'attente",
+   "piege": true
+  },
+  {
+   "cas": "Pompe à chaleur, cumulus, poêle ou panneaux photovoltaïques sur une pièce d'énergie",
+   "attendu": "compte d'attente : à immobiliser ou à trancher",
+   "piege": true
+  },
+  {
+   "cas": "Carburant, fioul, granulés ou bouteille de gaz notés en énergie",
+   "attendu": "compte d'attente : pas une fourniture non stockable",
+   "piege": true
+  },
+  {
+   "cas": "Contrat d'entretien, ramonage ou intervention de plombier noté en énergie ou en eau",
+   "attendu": "compte d'attente : autre compte à trancher",
+   "piege": true
+  },
+  {
+   "cas": "Dépôt de garantie ou caution facturé par un fournisseur d'énergie ou d'eau",
+   "attendu": "compte d'attente : pas une charge",
+   "piege": true
+  },
+  {
+   "cas": "Facture dont la période lue est entièrement dans l'exercice d'avant",
+   "attendu": "compte d'attente : période hors de l'exercice",
+   "piege": true
+  },
+  {
+   "cas": "Facture qui mentionne le relevé du compteur ou la date d'échéance",
+   "attendu": "606100, à prouver : la mention seule n'écarte pas une facture",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'énergie et facture d'eau payées ensemble",
+   "attendu": "606100 si la somme est juste",
+   "piege": true
+  },
+  {
+   "cas": "Même facture en double (duplicata) pour un seul prélèvement",
+   "attendu": "compte d'attente : somme différente ou pièce ambiguë, jamais deux charges",
+   "piege": true
+  },
+  {
+   "cas": "Internet, téléphone",
+   "attendu": "inchangés : hors liste",
+   "piege": true
+  },
+  {
+   "cas": "Autre exercice, autre personne, autre fournisseur",
+   "attendu": "même résultat ; aucun nom de fournisseur ni de bien dans le code ou la liste",
+   "piege": true
+  },
+  {
+   "cas": "Autres natures de la liste",
+   "attendu": "mêmes comptes, mêmes raisons qu'avant",
+   "piege": true
+  }
+ ],
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a9b166fa65e7f8abe",
+  "verdict": "pro",
+  "avis": "Règle : pro, intitulé officiel du 6061 lu sur le site de l'ANC. Fiche : pro, aucun GRAVE. Suivi avant code : mots « échéance » et « compteur » seuls retirés des refus, remplacés par des expressions ; matériel, combustibles stockables, entretien, dépôt de garantie, impayés ajoutés ; limite du règlement N+1 et des mensualités écrite ; codes des causes prévus ; douze cas ajoutés"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots A77f, A77g et piece-verifiee-2 dans la recette ; factures et prélèvements d'énergie et d'eau de 2025 lus en base le 24/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "config/journal-entites.json › comptes_pieces : le fil « Prouver les recettes et la TVA LMNP » a demandé ce lot le 24/12 et n'y touche pas"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Nature, type, bien, montant et remarque de chaque facture d'énergie et d'eau relus un par un, lecture seule"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Charge en trop : part privée et période restent en réserve, statut jamais « prouvé » ; échéances exclues par leur type et par leurs mots"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : ces lignes reviennent au compte d'attente au calcul suivant"
+  }
+ }
+}

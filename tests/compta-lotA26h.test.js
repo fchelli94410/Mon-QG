@@ -40,7 +40,7 @@ const ap = (/** @type {any} */ o, /** @type {RegExp} */ re) => assert.ok(lire(o)
 
 test('versions : lecteur dans config/lecteurs.json, verdicts montés', () => {
   assert.equal(VERSION_ATTESTATION_LOYER, req('../config/lecteurs.json').attestationloyer);
-  assert.equal(VERSION_VERDICTS, 'verdicts-5'); assert.equal(FENETRE_J, 4);
+  assert.equal(VERSION_VERDICTS, 'verdicts-6'); assert.equal(FENETRE_J, 4);
 });
 
 test('attestation complète : valeurs imprimées lues, rien à prouver', () => {

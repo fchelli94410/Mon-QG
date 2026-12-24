@@ -14,7 +14,7 @@ import { RACINE, aLancer, ecartsChoix, ecartsEntites, empreinteChoix, empreinteR
 const lire = (/** @type {string} */ f) => JSON.parse(fs.readFileSync(path.join(RACINE, f), 'utf8'));
 const CHOIX = lire('config/decisions-compta.json').choix, ENTITES = lire('config/classement-entites.json').entites, T = lire('tests/regles-choix.json');
 // seuls choix admis sans test, faute de code : la liste ne s'allonge que par une relecture de ce fichier
-const SANS_TEST = ['correction-erreur-comptable', 'correction-erreur-fiscale', 'part-charges-tantiemes'];
+const SANS_TEST = ['correction-erreur-fiscale', 'part-charges-tantiemes'];
 // choix découpés en parties (lot 51h-journal) : tout ce que chacun prouve, et les phrases sans code ou qui ne sont pas une règle de calcul. En retirer ou en déplacer une = relecture de ce fichier
 const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[], hors_regle: string[] }>} */ ({
   'lmnp-lettrage-booking': {
@@ -47,6 +47,8 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'un compte rendu absent, un solde rompu ou un libellé de compte inconnu : rien n\'est relié',
       'une ligne de banque au nom du gérant à éclaircir : rien n\'est relié',
       'solde du 1er janvier ni nul ni réglé, ou solde débiteur : aucun mois soldé',
+      'un solde payé en partie, ou par un virement d\'un autre mois, n\'est pas soldé',
+      'un virement que le journal garde à prouver ne solde aucun mois',
       'un virement en banque sans virement imprimé arrête les mois soldés',
       'les mois payés par acomptes sont soldés par le dernier solde versé, ceux d\'après non',
       'deux honoraires de gestion le même mois restent à prouver',
@@ -94,6 +96,33 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'les écritures et les entrées ne sont pas modifiées par le lettrage de la conciergerie',
       'la ligne de banque lettrée avec une facture reliée est à dire reliée',
       'l\'achat imprimé sur une facture lettrée reste à prouver'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
+  'lmnp-achat-rembourse': {
+    essais: [
+      'un achat par carte et son remboursement après plus de dix jours sont annulés l\'un par l\'autre',
+      'au-delà de 90 jours, rien n\'est annulé',
+      'une deuxième contrepartie possible empêche l\'annulation',
+      'un achat relié à sa facture est annulé avec son remboursement',
+      'le remboursement d\'un achat personnel devient personnel',
+      'un prélèvement n\'est jamais annulé, même si son libellé porte le mot carte',
+      'un service de paiement qui cache le vendeur n\'est jamais annulé',
+      'un compte dont le relevé ne dit pas le mode de paiement n\'est jamais concerné'
+    ],
+    sans_code: ['Limites connues : un retour du même montant venu d\'une autre commande, ou d\'un achat de l\'exercice d\'avant, ne se distingue pas.'],
+    hors_regle: []
+  },
+  'lmnp-energie-eau-sur-piece': {
+    essais: [
+      'une facture d\'électricité va au 606100',
+      'une facture d\'eau va au 606100',
+      'facture sans période lue : la réserve le dit',
+      'bien à part privée : la réserve le dit',
+      'une échéance d\'eau ou d\'énergie de type « autre » reste au compte d\'attente',
+      'du matériel, un impayé ou un combustible stockable reste au compte d\'attente',
+      'une facture dont le montant diffère du paiement reste au compte d\'attente'
     ],
     sans_code: [],
     hors_regle: []

@@ -23,16 +23,20 @@ const part = (/** @type {number} */ montant, /** @type {number} */ taux) => Math
 
 /**
  * Virements imprimés reliés à leur ligne de banque.
- * @param {{ imprimes: any[], gerant: any[], classement: any[], banque: any[], documente: (l: any) => boolean }} e imprimes : lignes du compte rendu ; gerant : lignes de banque à son compte ; documente : son document est connu
+ * @param {{ imprimes: any[], gerant: any[], suivantes: any[], classement: any[], banque: any[], documente: (l: any) => boolean }} e imprimes : lignes du compte rendu ; gerant : lignes de banque de l'exercice à son compte ; suivantes : lignes à son nom après la clôture, candidates elles aussi, jamais reliées ; documente : son document est connu
  * @returns {{ imprime: any, ligne: any }[]}
  */
-export function virementsRelies({ imprimes, gerant, classement, banque, documente }) {
-  const mouvements = [...classement, ...banque].filter((u) => u && dateOk(u.date)), lignes = banque.map(cleBanque), parts = classement.map(ligneDe);
-  const entiere = (/** @type {any} */ u) => [lignes, parts].every((l) => l.filter((x) => x === ligneDe(u)).length === 1); // ni découpée, ni lue deux fois
+export function virementsRelies({ imprimes, gerant, suivantes, classement, banque, documente }) {
+  const mouvements = [...classement, ...banque].filter((u) => u && dateOk(u.date)), parts = classement.map(ligneDe);
+  /** mêmes refus que le journal : ligne entière, lue une fois, vérifiée au classement, égale à celle de la banque ; sinon un mois serait dit soldé par un virement que le journal garde « à prouver » */
+  const entiere = (/** @type {any} */ u) => {
+    const ls = banque.filter((l) => cleBanque(l) === ligneDe(u)), l = ls[0];
+    return String(u.id).endsWith('#0') && u.journal_ok === true && ls.length === 1 && parts.filter((x) => x === ligneDe(u)).length === 1 && l.compte === u.compte && l.date === u.date && l.montant === u.montant;
+  };
   const va = (/** @type {any} */ l, /** @type {any} */ u) => l.controlee && entier(l.montant) && dateOk(l.date) && u.montant === -signe(l) && Math.abs(jours(l.date, u.date)) <= CFG.delai_virement_jours;
   return imprimes.flatMap((l) => {
     const us = gerant.filter((u) => va(l, u)), u = us[0];
-    if (us.length !== 1 || imprimes.filter((x) => va(x, u)).length !== 1 || !entiere(u) || !documente(l)) return [];
+    if (us.length !== 1 || suivantes.some((x) => dateOk(x.date) && va(l, x)) || imprimes.filter((x) => va(x, u)).length !== 1 || !entiere(u) || !documente(l)) return [];
     const rendu = mouvements.some((x) => x.montant === -u.montant && jours(u.date, x.date) >= 0 && jours(u.date, x.date) <= CFG.delai_banque_jours);
     return rendu ? [] : [{ imprime: l, ligne: u }];
   });

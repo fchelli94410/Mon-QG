@@ -14,3 +14,10 @@ FAIBLE :
 - deux montants ronds inventés existent aussi dans la copie, sans rapport avec le gérant.
 
 Lancé par lui : 24 fichiers d'essais un par un, 0 échec ; 18 pannes posées dans une copie jetable, 18 vues ; 17 scénarios à lui, soldes égaux. Liste des champs du journal : 10 champs ajoutés, exigences identiques. Pas fait par lui : suite complète, base en ligne, textes de loi.
+
+Fusion de la recette (lot A77b1) réglée à la main, relue par un autre relecteur neuf, agent adf03f7a330f73cd2, le 24/12/2026 : « pro », 0 GRAVE, 0 MOYEN.
+Relu (dernier commit de code) : f9d7be4d46671a16a9e88f424886a6c6f3eab7ca
+Vérifié par lui : chaque choix comptable et chaque bloc d'essais des deux parents présent une seule fois et identique ; champs des deux côtés ; versions ; une ligne de banque devenue reliée garde ses biens et les soldes, et la correction du journal la classe en preuve. FAIBLE : commentaire d'historique d'un essai qui s'arrête au numéro 36 ; aucun essai du dépôt ne couvre ensemble « ligne reliée » et « biens ».
+
+Dernier commit (fiche d'essais rejouée sur la fusion, une ligne), relu par agent ae2803813abe1176a : « pro », 15 essais, 0 échec.
+Relu : 3e151d614e2a07e27f1e7a9ceb3480ea5ad4d36b

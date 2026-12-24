@@ -1,0 +1,164 @@
+{
+ "lot": "passages-secours-1",
+ "demande": [
+  "Coordinateur du projet, 24/12/2026 : le branchement débloque LMNP 2026, les relevés et le rangement des pièces ; préparer les passages complets des robots par l'appli de secours, LMNP 2026 d'abord",
+  "Coordinateur, 24/12/2026 : un passage n'est lancé que si le secours a exactement le code de main ; un à la fois, transfert mesuré",
+  "Aucun horaire rallumé, aucun robot envoyé vers le secours sans demande à la main"
+ ],
+ "existant": "Robots Journal, Comptes intermédiaires et Classement (.github/workflows/compta-*.yml) : adresse par MONQG_URL au niveau du travail, passage « depuis la base » vers le secours pour une seule étape. scripts/secours.mjs sait déjà lire la version servie (en-tête X-Version) et dire quels fichiers changent le secours (effetSecours). Plafonds du passage : scripts/garde-fou.mjs et compta/preuves/plafond.js. Accès en lecture au OneDrive et aux mails : lot secours-lecture-2. Cherché dans scripts/, compta/preuves/, tests/, les robots.",
+ "preuve_de_fin": "Essais neufs verts : adresse calculée pour chaque choix dans les trois robots, passage arrêté avant tout appel à la compta si le secours a un autre code ou ne répond pas. En vrai, après mise en ligne : la vérification seule répond « même code » sur le secours, puis un Journal LMNP 2026 complet par le secours, vert ou arrêté pour une raison comptable, transfert lu dans le nom de sa pièce jointe.",
+ "cas_reels": [
+  {
+   "cas": "Lancement à la main avec « par_le_secours = oui », secours réveillé et au même code",
+   "attendu": "Toutes les étapes du passage parlent au secours ; le reste du robot est inchangé",
+   "piege": false
+  },
+  {
+   "cas": "Passage de nuit ou lancement sans ce choix, ou avec « non »",
+   "attendu": "Adresse d'avant (variable du dépôt, ou adresse officielle) ; la vérification du secours ne tourne pas",
+   "piege": false
+  },
+  {
+   "cas": "Le secours dort (réveil d'environ une minute)",
+   "attendu": "La vérification attend et redemande, trois minutes au plus, puis continue",
+   "piege": true
+  },
+  {
+   "cas": "Le secours porte un autre commit, mais seuls des documents, des essais, des robots GitHub ou des outils diffèrent",
+   "attendu": "Accepté : même code servi",
+   "piege": true
+  },
+  {
+   "cas": "Le secours porte un commit où un fichier de l'appli, de la compta, des réglages ou de son propre serveur diffère",
+   "attendu": "Refusé avant tout appel à la compta : phrase fixe, passage rouge, rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "Un fichier de l'appli supprimé ou renommé entre les deux commits",
+   "attendu": "Refusé : les deux noms sont regardés",
+   "piege": true
+  },
+  {
+   "cas": "Réponse du secours sans version, version mal formée ou page d'erreur de l'hébergeur",
+   "attendu": "Redemandé, puis refusé avec une phrase fixe ; la valeur reçue n'est ni exécutée ni écrite si elle n'a pas la forme d'un commit",
+   "piege": true
+  },
+  {
+   "cas": "Commit servi inconnu de GitHub",
+   "attendu": "Refusé, jamais « même code »",
+   "piege": true
+  },
+  {
+   "cas": "Les deux choix « depuis la base » et « par le secours » mis à oui",
+   "attendu": "Le passage depuis la base garde sa voie et ses propres contrôles ; la vérification « par le secours » ne tourne pas et ne le bloque pas ; aucune étape complète ne part",
+   "piege": true
+  },
+  {
+   "cas": "Accès du secours aux fichiers pas encore ouvert, ou perdu",
+   "attendu": "Le robot s'arrête sur « connexion OneDrive indisponible », rouge ; rien n'est rangé comme lu",
+   "piege": true
+  },
+  {
+   "cas": "Passage arrêté au plafond de transfert",
+   "attendu": "Rouge avec la phrase du garde-fou ; relevés et faits déjà rangés en base restent ; ce que le robot a lu est gardé chiffré sur place, aussi par le secours, et le passage suivant va plus loin",
+   "piege": true
+  },
+  {
+   "cas": "Alerte d'un passage par le secours, réussi ou raté",
+   "attendu": "Même travail complet, donc même nom de cible. Tant que Vercel est coupé, surveillance.yml ne peut ni ouvrir ni fermer d'alerte : le résultat se lit sur GitHub, à la main, après chaque passage",
+   "piege": true
+  },
+  {
+   "cas": "LMNP 2026, année en cours, relevés jamais rangés",
+   "attendu": "Journal avec « charger » ajoute les relevés justes ; puis Comptes intermédiaires ; puis Classement, qui range les lignes classées de 2026",
+   "piege": false
+  },
+  {
+   "cas": "Le secours est mis à jour ou change de version pendant le passage",
+   "attendu": "Chaque réponse qui porte une autre version que celle contrôlée au départ arrête le robot, rouge, phrase fixe ; ce qui était déjà rangé reste",
+   "piege": true
+  },
+  {
+   "cas": "Bouton « Re-run » d'un ancien passage, alors que main a avancé",
+   "attendu": "Refusé si un fichier qui change le secours diffère aussi de main, même si l'ancien robot et l'ancien secours sont d'accord",
+   "piege": true
+  },
+  {
+   "cas": "Deux passages par le secours lancés presque en même temps, même robots différents",
+   "attendu": "Le second attend la fin du premier : un seul groupe pour les trois robots ; un Classement par le secours n'arrête aucun passage en cours",
+   "piege": true
+  },
+  {
+   "cas": "Un passage « depuis la base » et un passage « par le secours » lancés ensemble",
+   "attendu": "Ils parlent tous deux au secours : même groupe, l'un après l'autre. GitHub ne garde qu'un passage en attente : un troisième lancement annule le deuxième, donc deux au plus à la fois",
+   "piege": true
+  },
+  {
+   "cas": "Robot de nuit de la même famille en cours pendant un passage par le secours",
+   "attendu": "Aucun horaire n'est allumé aujourd'hui ; rallumé, il parlerait à l'autre adresse, et le garde-fou compte sa place entière : aucun dépassement",
+   "piege": true
+  },
+  {
+   "cas": "Le secours se rendort pendant une longue lecture locale du robot",
+   "attendu": "L'appel suivant le réveille ; s'il échoue, erreur du robot, rouge ou écart, jamais « complet »",
+   "piege": true
+  },
+  {
+   "cas": "Le secours n'a pas le secret Microsoft qui fait la clé de la mémoire sur place",
+   "attendu": "Clé tirée de la clé longue de la base, par une étiquette à sens unique : la mémoire sur place marche. Avec le secret Microsoft, clé inchangée. Sans aucune clé longue : pas de mémoire, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Lectures rangées chiffrées en base par l'ancienne appli, illisibles pour le secours",
+   "attendu": "Rendues absentes, relues puis rangées avec la clé du secours, une fois ; ce n'est qu'une mémoire de lecture, aucun fait ni chiffre n'en dépend ; au retour de Vercel, relues une fois de même",
+   "piege": true
+  },
+  {
+   "cas": "Erreur 502 ou 504 de l'hébergeur, ou calcul arrêté faute de mémoire, en plein passage",
+   "attendu": "Réponse illisible comptée comme erreur par le robot : rouge ou étape en écart, jamais « complet »",
+   "piege": true
+  },
+  {
+   "cas": "Plusieurs passages le même jour",
+   "attendu": "Le garde-fou décide comme avant : 60 Mo par jour, 25 par passage, place des nuits gardée avant midi UTC ; refus écrit avant tout appel, reprise l'après-midi ou le lendemain",
+   "piege": true
+  },
+  {
+   "cas": "Essais existants qui tiennent les robots à la lettre",
+   "attendu": "Adaptés seulement là où une ligne change (groupe de passages, annulation), jamais retirés ni affaiblis",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Version absente ou mal formée : redemandée jusqu'à trois minutes, puis passage arrêté. Réponse illisible pendant le passage : comme aujourd'hui, erreur du robot, jamais « complet ».",
+  "service_sature": "Secours muet ou en erreur : redemandé toutes les dix secondes, trois minutes au plus, puis arrêt rouge avec une phrase fixe. GitHub muet pour le commit servi : trois essais, puis arrêt.",
+  "donnee_absente": "Accès aux fichiers absent : arrêt « connexion OneDrive indisponible ». Mesure de transfert absente : comptée au prix fort par le garde-fou, comme aujourd'hui."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a011ad533d77c6338 (indépendant, n'écrit pas le code), après un premier avis « non » de l'agent adfb6db3c276af30a",
+  "verdict": "pro",
+  "avis": "Premier avis « non », neuf manques, tous ajoutés aux cas. Second avis : « Avec le groupe corrigé et le cas ajouté, mon avis devient pro » ; le groupe commun aux passages depuis la base et par le secours est retenu et le cas ajouté, comme ses trois points facultatifs (attente unique, robot de nuit, rendormissement). À tenir dans le code : l'arrêt pour version changée termine le programme après le compte du transfert et la mémoire gardée ; un délai par demande au réveil."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot secours-lecture-2 relu « pro » et envoyé en recette le 24/12 (df214ce1) ; ce lot part de lui. Les robots n'ont besoin de lui que pour marcher, pas pour ce code"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "25 branches récentes regardées le 24/12 : aucune ne change compta-journal.yml, compta-classement.yml ni compta-intermediaires.yml ; scripts/secours.mjs appartient à ce fil"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée ni clé neuve : adresse publique du secours déjà dans les robots, jeton court de GitHub comme aujourd'hui"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "0 €. Un robot de nuit parti vers le secours : impossible, le choix n'existe que dans un lancement à la main. Deux codes différents : refusé avant le premier appel. Transfert de l'hébergeur : plafond du passage et du jour inchangés. Mémoire du secours : calculs dans son programme à part, une société et une année à la fois"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "Ne plus choisir « oui », ou git revert du lot : les robots reprennent leur adresse d'avant ; rien n'est changé en base par ce code"
+  }
+ }
+}
