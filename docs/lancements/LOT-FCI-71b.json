@@ -1,0 +1,38 @@
+{
+  "lot": "FCI-71b",
+  "demande": [
+    "Étape 71 (ordre du coordinateur du 24/12/2026 3 h 39 UTC) : forme du FEC de FCI et Chelsy ; préparer et régler les comptes sans libellé dans un autre fichier que journal-entite.js (ordre de 3 h 44 UTC).",
+    "Libellé d'un compte absent du FEC de l'exercice précédent : lu dans le grand livre de l'exercice déjà rangé, ou, pour un compte créé par la configuration de la société seulement, libellé du plan comptable général écrit avec sa source ; jamais deviné."
+  ],
+  "existant": "compta/preuves/forme-fec.js l.113-118 : libellé pris seulement dans le FEC de N-1 (nomsDuFecAvant) ; compte renuméroté (correspondance, alternatives, reprise) = libelle-a-verifier ; absent = compte-sans-libelle. api/_compta_fec_forme.js lit le journal et le FEC N-1, pas le grand livre. Le grand livre de l'exercice est déjà rangé (jeu gl-<e>:N, gl-entite-v4, totaux[compte].lib), lu de la même façon par api/_compta_ouverture_entite.js l.49. journal-entite.js définit déjà le plan de comptes comme « FEC N-1 + grand livre N ». Liste réelle : refaire-zero/fci/etape71-forme-fec-cas.md (39 lignes : FCI 471000, 467000, 455870, 706006, 706005 ; Chelsy 580000, 467000, 623800, 635400).",
+  "preuve_de_fin": "Tests sur données inventées, un par cas ; npm test 0 échec. En ligne, après le robot « Journal de banque » : base-fec-forme:fci:2025 et chelsy:2025 sans « compte-sans-libelle » (39 → 0), dits « libelle-gl-n » et « libelle-pcg » comptés, sources.gl rempli.",
+  "cas_reels": [
+    { "cas": "Compte absent du FEC N-1 dont le grand livre de l'exercice imprime un libellé (vrai cas : 8 comptes sur 9, FCI et Chelsy).", "attendu": "Libellé du grand livre, compté en « libelle-gl-n » (dit, pas une erreur).", "piege": false },
+    { "cas": "Compte d'attente créé par la configuration (cfg.attente), absent du FEC N-1 et sans libellé au grand livre (vrai cas FCI, 13 lignes).", "attendu": "Libellé du plan comptable général pour ce numéro, pris dans une liste fermée de config avec sa source, compté en « libelle-pcg ».", "piege": false },
+    { "cas": "Compte présent dans le FEC N-1.", "attendu": "Inchangé : libellé du FEC N-1, rien d'autre lu.", "piege": true },
+    { "cas": "Compte renuméroté par la config (correspondance, alternatives, reprise), y compris un collectif 401 ou 411 de N-1 contre 401000 ou 411000.", "attendu": "Inchangé : « libelle-a-verifier » ; jamais le libellé du grand livre ni du PCG emprunté.", "piege": true },
+    { "cas": "Compte présent au grand livre avec deux libellés différents, ou libellé vide.", "attendu": "Pas de libellé ; « libelle-ambigu » (deux) ou « compte-sans-libelle » (vide).", "piege": true },
+    { "cas": "Compte absent du FEC N-1 et du grand livre, et qui n'est pas un compte créé par la config.", "attendu": "« compte-sans-libelle », jamais rempli.", "piege": true },
+    { "cas": "Compte créé par la config mais présent au grand livre avec un libellé.", "attendu": "Libellé du grand livre (le PCG ne sert qu'en dernier).", "piege": true },
+    { "cas": "Grand livre de l'exercice absent, illisible ou d'une autre version.", "attendu": "Aucun libellé emprunté au grand livre ; comportement d'aujourd'hui ; sources.gl = null.", "piege": true },
+    { "cas": "Liste PCG de la config mal formée.", "attendu": "Ignorée en entier, erreur « libelles-pcg-illisibles ».", "piege": true },
+    { "cas": "Location meublée (LMNP).", "attendu": "Inchangée : aucun grand livre lu, aucune liste PCG.", "piege": true }
+  ],
+  "pannes": {
+    "reponse_illisible": "Jeu du grand livre illisible ou sans totaux : traité comme absent, aucun libellé emprunté, comportement d'aujourd'hui.",
+    "service_sature": "Lecture du jeu en panne : rien d'écrit (comme pour le journal et le FEC N-1 aujourd'hui).",
+    "donnee_absente": "Grand livre absent : sources.gl = null, libellés seulement du FEC N-1 ; compte sans aucune source : compte-sans-libelle."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a335562740ef5b66e (expert-comptable et lead développeur, neuf, indépendant de l'auteur)",
+    "verdict": "pro",
+    "avis": "Règle recommandée et retenue : premier libellé unique pour le même numéro, FEC N-1 puis grand livre N rangé (« libelle-gl-n », un libellé n'est pas un chiffre : la règle « cabinet = comparaison » ne l'interdit pas), puis PCG seulement pour les comptes créés par la config (« libelle-pcg », liste fermée avec source ANC 2014-03). Renuméroté jamais emprunté. Les 39 lignes = comptes hors correspondance ; le grand livre en couvre 8 sur 9 (vérifié en base), le compte d'attente de FCI par le PCG. Tiers sans nom : lot à part. Source PCG : règlement ANC 2014-03, compte 471 « Comptes d'attente » (site de l'ANC non joignable depuis le cloud : libellé recoupé sur trois sites de plan comptable, à relire sur le texte officiel par le relecteur du code)."
+  },
+  "controles": {
+    "etapes_avant": { "ok": true, "preuve": "Forme du FEC des sociétés (lot fec-forme-1) en ligne ; grand livre 2025 rangé (gl-entite-v4) pour FCI et Chelsy, lu par clé exacte." },
+    "fichiers_libres": { "ok": true, "preuve": "compta/preuves/forme-fec.js et api/_compta_fec_forme.js : aucune branche de fil en cours dessus (branches claude/ regardées ; lmnp-date-piece-1 déjà en recette) ; lot FCI-71a ne les touche pas. config/journal-entites.json : section commune seulement (liste PCG), sans toucher aux sections des sociétés (lot chelsy-notaire-v5)." },
+    "donnees_acces": { "ok": true, "preuve": "Jeux gl-fci:2025 et gl-chelsy:2025 présents (gl-entite-v4) ; essais sur données inventées." },
+    "risques": { "ok": true, "preuve": "Changement limité aux comptes absents du FEC N-1 ; libellé du FEC N-1 jamais remplacé ; LMNP inchangé ; le FEC n'est pas transmissible (brouillard), seule la forme change." },
+    "retour_arriere": { "ok": true, "preuve": "git revert du lot (fiche propre) ; la forme est recalculée au passage suivant du robot." }
+  }
+}
