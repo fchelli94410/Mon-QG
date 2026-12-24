@@ -1,0 +1,159 @@
+{
+ "lot": "A26j-11",
+ "demande": [
+  "Le Havre : un seul lot, a) et b) ensemble si l'expert dit « pro » sur les deux, sinon b) d'abord (5 pièces déjà reliées). La toiture reste à part, « à prouver ». Vérifie aussi si ce lot referme d6 pour Le Havre (solde du gérant opposé au papier).",
+  "ajoute à ton lot du Havre la plaque de Montévrain (jamais écrite, journal-gerants.js) ; [les équipements du Havre et la plaque] vont au bilan, une seule fois."
+ ],
+ "existant": "compta/preuves/journal-gerants.js écrit les lignes du compte rendu dont la nature est dans une liste fermée ; une dépense sans nature est listée « nature à lire sur la facture », un détail de recette inconnu « nature d'un détail non lue ». Deux liens existent déjà en base et ne sont pas lus : base-liens › gerant (pièce ↔ ligne du gérant, compta/preuves/gerants.js) et base-liasse › fin_lmnp.acquisitions › paiement.gerant (achat de l'exercice ↔ lignes du gérant). compta/preuves/immobilisations-journal.js écarte la dotation d'un achat « payé par le gérant, non écrit au journal ». Règle comptable : lmnp-gerant-brut (tout autre libellé listé jusqu'à la lecture de la pièce ; charges refacturées dans le loyer brut ; dépôt de garantie jamais un produit).",
+ "preuve_de_fin": "Essais écrits avant le code et vus en échec. Copie de la vraie base : seules écritures en plus = serrure, convecteur, literie, sa refacturation, douche, plaque (deux lignes) ; toutes les autres écritures des deux gérants identiques au centime et en statut ; les dotations de la douche et de la plaque ne sont plus écartées ; solde calculé du compte du gérant du Havre moins opposé au papier, d6 pas refermé et dit tel quel.",
+ "cas_reels": [
+  {
+   "cas": "Réparation d'un convecteur, facture reliée à la ligne du gérant",
+   "attendu": "charge d'entretien (6152), contrepartie compte du gérant, « à prouver »",
+   "piege": false
+  },
+  {
+   "cas": "Remplacement d'une serrure et de verrous, facture reliée",
+   "attendu": "charge d'entretien (6152) : le mot « remplacement » seul n'exclut pas, l'équipement nommé décide",
+   "piege": true
+  },
+  {
+   "cas": "Couette et protège-matelas, facture reliée, notée « équipement », jugée charge par la règle de la liasse (PCG art. 212-6)",
+   "attendu": "petit équipement (6063), jamais aussi au bilan, sa dotation reste écartée",
+   "piege": true
+  },
+  {
+   "cas": "Douche remplacée, achat de l'exercice de la liasse payé par une ligne du gérant, montant lu par OCR",
+   "attendu": "compte 218410 de la liasse, réserve « achat repris de la liasse, compte et nature à confirmer (agencement ou mobilier, charge ou immobilisation) », une seule écriture, aucune charge",
+   "piege": true
+  },
+  {
+   "cas": "Plaque de cuisson payée en deux lignes du gérant (acompte et solde) dont la somme est l'achat",
+   "attendu": "deux écritures au même compte 21, somme égale à l'achat au centime ; ses autres lignes du mois inchangées, le mois payé en banque compris",
+   "piege": true
+  },
+  {
+   "cas": "Achat au bilan dont une des lignes du gérant manque, n'est pas contrôlée, ou somme différente",
+   "attendu": "aucune des lignes n'est écrite, toutes listées ; dotation écartée",
+   "piege": true
+  },
+  {
+   "cas": "Achat relié au gérant dont le paiement n'est pas jugé « prouve-gerant » par la liasse, ou au remboursement lié",
+   "attendu": "aucune ligne écrite",
+   "piege": true
+  },
+  {
+   "cas": "Facture entière de l'achat déjà débitée en banque, ou déjà au 21 ou au 6 ailleurs, alors que le gérant l'a payée en deux lignes",
+   "attendu": "double compte testé aussi sur la somme : aucune des deux lignes écrite",
+   "piege": true
+  },
+  {
+   "cas": "Une seule des deux lignes d'un achat en double compte, en travaux ou rendue par le gérant",
+   "attendu": "tout ou rien : aucune des deux écrite",
+   "piege": true
+  },
+  {
+   "cas": "Ligne d'un achat au bilan que l'étape 1 refuse, mais reliée à une facture dont la nature irait en charge",
+   "attendu": "listée, jamais au 6 : seule une nature jugée « charge » par la liasse y va",
+   "piege": true
+  },
+  {
+   "cas": "Chauffe-eau : facture au montant non vérifié, achat sans paiement relié",
+   "attendu": "toujours listé, dotation toujours écartée",
+   "piege": true
+  },
+  {
+   "cas": "Appels de fonds pour la toiture, honoraires sur travaux, y compris reliés à leurs pièces",
+   "attendu": "toujours listés « travaux »",
+   "piege": true
+  },
+  {
+   "cas": "Plomberie (devis seul), état des risques, ménage de départ, diagnostic : aucun lien aujourd'hui",
+   "attendu": "toujours listés ; ménage et diagnostic : lot suivant",
+   "piege": false
+  },
+  {
+   "cas": "Détail « Entretien divers » de la recette, égal au centime à la literie écrite, 68 jours après",
+   "attendu": "refacturation au locataire : écriture à part au compte de loyers du bien, à prouver ; la charge reste entière (PCG art. 112-3, pas de compensation)",
+   "piege": true
+  },
+  {
+   "cas": "Détail « Nettoyage » alors que la dépense de ménage n'est pas écrite",
+   "attendu": "toujours listé : jamais le produit sans la charge",
+   "piege": true
+  },
+  {
+   "cas": "Détail « dépôt de garantie », « caution », « indemnité », ou libellé hors liste, égal à une charge écrite",
+   "attendu": "toujours listé",
+   "piege": true
+  },
+  {
+   "cas": "Un dépôt de garantie (165) ou une créance sur le locataire (411) ouverts dans les à-nouveaux ou en banque, ou à-nouveaux non lus",
+   "attendu": "aucune refacturation écrite : elle pourrait solder le dépôt ou la créance",
+   "piege": true
+  },
+  {
+   "cas": "Deux charges ou deux détails du même montant, détail négatif, détail à plus de 92 jours de la charge",
+   "attendu": "aucune refacturation écrite",
+   "piege": true
+  },
+  {
+   "cas": "Facture reliée lue par OCR, d'un autre exercice, d'un autre bien, notée à vérifier, au montant différent, devis, ou au-dessus du plafond",
+   "attendu": "dépense listée, raison inchangée",
+   "piege": true
+  },
+  {
+   "cas": "Libellé du gérant et thème de la facture en désaccord ; libellé de réparation nommant un équipement à immobiliser (chauffe-eau, chaudière, douche, cuisine) ou une rénovation",
+   "attendu": "listée",
+   "piege": true
+  },
+  {
+   "cas": "Dépense rendue par le gérant (crédit du même montant dans l'année)",
+   "attendu": "listée : ni charge, ni achat, ni refacturation",
+   "piege": true
+  },
+  {
+   "cas": "Même montant déjà payé en banque ou déjà en dette de fin d'année",
+   "attendu": "« double compte non exclu », et sa refacturation reste listée",
+   "piege": true
+  },
+  {
+   "cas": "Liens calculés sur un autre jeu de comptes rendus que l'actif",
+   "attendu": "liens ignorés, tout reste listé",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Liens, pièces ou achats illisibles, périmés ou d'une autre année : traités comme absents, tout reste listé.",
+  "service_sature": "Lecture ratée : elle arrête le calcul comme aujourd'hui, rien n'est écrit ; liens et pièces relus juste avant l'écriture (dates et empreinte).",
+  "donnee_absente": "Sans liens, sans pièces ou sans liasse à jour : mêmes écritures et mêmes raisons qu'avant ce lot."
+ },
+ "methode": "Nouveau fichier compta/preuves/journal-gerants-pieces.js, fonctions pures : 1) achats de l'exercice (liasse à jour) dont paiement.gerant est ce gérant : toutes leurs lignes présentes, contrôlées, uniques, du bon bien, somme au centime, compte 21 du plan pour ce bien, nature jugée « charge » exclue, paiement jugé « prouve-gerant », tous les contrôles (double compte de chaque ligne et de la somme contre les débits 2 et 6 de la banque et de la fin d'année, travaux, crédit rendu) passés sur toutes les lignes avant d'en écrire une → compte 21, celui de sa dotation. 2) dépense jamais portée par un achat au bilan (sauf nature jugée « charge »), reliée par la seule règle « gerant-1:ligne » (jamais OCR), une pièce pour une ligne, facture de l'exercice, montant vérifié égal, bien d'accord, plafond et mots de doute de comptes_pieces, liste fermée motif du libellé + thème de la pièce + mots exclus (config/journal-gerants.json) → 6152 ou 6063. 3) après toutes les dépenses, un détail de recette laissé de côté, au libellé d'une liste fermée, positif, égal à une seule charge écrite par 2) et seul à ce montant, à 92 jours au plus, sans 165 ni 411 ouvert → compte de loyers, source = le détail, retiré de la liste et du net écarté (le solde attendu du gérant reste juste). Un 165 ou un 411 ouvert sur un autre bien connu ne bloque pas ; sans bien lu, il bloque. Chaque écriture nouvelle porte une réserve, donc jamais « reliée », mois payé compris. Les contrôles de double compte, de travaux, de part privée et de mois payé passent comme avant. immobilisations-journal.js : un achat payé par le gérant compte écrit si les débits au 21 de ses lignes au journal égalent son montant. gerants.js et les alias de vendeurs ne changent pas (lot suivant).",
+ "avis_avant_code": {
+  "relecteur": "agent af5cf34a9ea1ca56a (relecteur neuf, expert-comptable et développeur, après deux avis « non » corrigés point par point)",
+  "verdict": "pro",
+  "avis": "Les corrections demandées y sont, sans contradiction bloquante ; cas et pannes suffisent pour coder. À écrire avant de figer, fait ici : une réserve sur chaque écriture nouvelle (jamais « reliée »), le périmètre du 165 et du 411 (bien concerné ; bien non lu = refus), le compte 218410 nommé pour la douche. Non vérifié par le relecteur : la base réelle."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "A77-b11, A63f2 en recette (fe28163f), base de ce lot"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "journal-gerants.js : ordre de passage du coordinateur du 24/12 ; journal-fin-annee.js, dettes-cloture.js et compte-piece.js, pris par un autre fil, ne sont pas touchés"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "comptes rendus, liens, pièces et achats lus en base le 24/12, copie hors du dépôt"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : versions précédentes, journal recalculé au passage suivant ; aucune donnée source modifiée"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "charge et immobilisation à la fois : les lignes d'un achat ne passent au 6 que si la liasse juge sa nature « charge », et alors jamais au 21 ; produit sans charge : la refacturation attend la charge écrite ; tout reste « à prouver »"
+  }
+ }
+}
