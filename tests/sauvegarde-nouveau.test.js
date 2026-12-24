@@ -136,6 +136,17 @@ test('liste des clés tronquée : jamais une copie courte ; lignes effacées pen
   m.dem = vrai; m.avant = (q, p) => { if (p === 2) m.effacer('fait:02000'); };
   const y = await nuit(m, un.piece); m.avant = () => {}; assert.equal(y.tout, false); assert.deepEqual([y.r.lues, y.r.total], [2299, 2300]); assert.equal(texte(y.r), (await entiere(m)).texte);
 });
+test('base vide ou total à zéro : jamais une copie vide ou courte acceptée', async () => {
+  const m = monde(20), un = await nuit(m, null), vrai = m.dem; m.t += J;
+  m.dem = async (/** @type {any} */ q) => { const j = await vrai(q); return q.quoi === 'cles' ? { total: 0, lignes: j.lignes.slice(0, 1) } : j; };
+  const x = await nuit(m, un.piece); assert.ok(x.tout); assert.match(x.dit, /liste des clés vide/); assert.equal(texte(x.r), (await entiere(m)).texte);
+  m.dem = async (/** @type {any} */ q) => q.quoi === 'cle-etat' ? vrai(q) : { total: 0, lignes: [] };
+  await assert.rejects(nuit(m, un.piece), /0 ligne dans la base/);
+});
+test('ligne écrite dans l’heure d’avant le passage, arrivée en base après : relue, sans lecture entière', async () => {
+  const m = monde(), un = await nuit(m, null); m.ecrire('fait:00004', 'tard', m.t - H / 2); m.t += J;
+  const x = await nuit(m, un.piece); assert.equal(x.tout, false); assert.equal(texte(x.r), (await entiere(m)).texte);
+});
 test('date qui recule entre la liste et les différences : lecture entière', async () => {
   const m = monde(), un = await nuit(m, null); m.t += J; m.ecrire('fait:00003', 1, m.t);
   m.avant = (q, p) => { if (p === 4) m.ecrire('fait:00003', 2, m.t - H); };

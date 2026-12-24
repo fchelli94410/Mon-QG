@@ -97,6 +97,7 @@ async function pages(dem, q) {
  * @param {typeof demander} dem */
 async function lister(dem) {
   const v = await pages(dem, { quoi: 'cles' });
+  if (!v.total || !v.lignes.length) throw new Doute('liste des clés vide');
   if (v.lignes.length < v.total && v.lignes.length < (await dem({ quoi: 'compte', table: TABLE })).total) throw new Doute('liste des clés incomplète');
   return v;
 }
