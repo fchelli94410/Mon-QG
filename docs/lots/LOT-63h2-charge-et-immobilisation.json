@@ -1,0 +1,158 @@
+{
+ "lot": "63h2-charge-et-immobilisation",
+ "objet": "Cause « charge et immobilisation » : achat inscrit deux fois par le cabinet, les deux inscriptions nommées par la personne",
+ "auteur": "fil Mettre la référence compta dans le dépôt",
+ "relecteur": "agents a3b6a92b1013fd52e, a21c4c440b1b6ec1c et a65710e9307049164 (tous pro), indépendants, lecture seule",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "regles_comptables": "aucune : une cause ne change ni chiffre, ni écriture, ni statut ; charge et immobilisation du même achat restent une erreur dans le journal de l'appli",
+ "base": "4093204501972148e3b9036b35b2315546d3433f",
+ "relu": "77541624011d66b9546ad59a134780da6f79e48f",
+ "rapport": "docs/lots/LOT-63h2-charge-et-immobilisation-relecture.md",
+ "rapport_sha256": "a4e4234ac9751afbf2b3c9ce2f58de8d226f7b6e0ff3c8ea05052a3d22bc9661",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 63, suite de 63h : un achat que le cabinet a compté deux fois, une fois en charge et une fois en immobilisation, peut être donné comme cause d'un écart",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « charge et immobilisation chez le cabinet : admise dans les deux sens, chiffres identiques » ; tests/compta-lotA63a.test.js : « trois immobilisations et une charge groupée : une ligne contre plusieurs, au centime » ; tests/fec-causes-ecrites.test.js : « charge et immobilisation chez le cabinet : validée, donnée à la comparaison avec ses jumelles, admise »"
+   },
+   {
+    "demande": "Le contrôle « double » n'est pas affaibli : sa règle ne change pas d'un signe. Charge et immobilisation pour la même pièce restent une erreur dans le journal de l'appli : le nouveau type ne cite et ne désigne que des lignes du cabinet",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « « double » inchangé : deux fois la même charge admis, charge et immobilisation refusé ; le nouveau type refuse le vrai doublon » ; tests/compta-lotA63a.test.js : « charge et immobilisation : jamais une ligne de l'appli, ni deux charges, ni un avoir, ni un amortissement » ; tests/fec-causes-ecrites.test.js : « jumelle changée, absente ou annulée par le cabinet : la cause entière est à revoir ». Limite dite par le relecteur : si le cabinet a en plus une autre immobilisation du même montant, l'erreur de l'appli n'est pas dite"
+   },
+   {
+    "demande": "Une cause ne change aucun chiffre, aucune écriture, aucun statut du juge",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « charge et immobilisation chez le cabinet : admise dans les deux sens, chiffres identiques »"
+   },
+   {
+    "demande": "Hors de ce lot : une facture du cabinet comptée une seconde fois à l'intérieur d'une ligne groupée d'un compte rendu de gérant, deux fois en charge (cinq vrais cas) : le contenu de la ligne groupée ne se prouve pas par le fichier du cabinet, il faut d'abord les dépenses du gérant dans le journal (77) ; le branchement dans api/_compta_journal_lmnp.js ; les propositions (63i) ; tout écran",
+    "fait": true,
+    "preuve": "Aucun de ces points n'est dans le lot : api/_compta_journal_lmnp.js et public/ non modifiés, aucune proposition en base ; les cinq vrais cas restent refusés"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Vrai cas : un appareil inscrit en immobilisation, et aussi en charge dans le compte rendu du gérant (écriture à plusieurs lignes)",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « charge et immobilisation chez le cabinet : admise dans les deux sens, chiffres identiques »"
+   },
+   {
+    "cas": "Même vrai cas, l'appli tient l'immobilisation : c'est la charge qui est en trop",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « charge et immobilisation chez le cabinet : admise dans les deux sens, chiffres identiques »"
+   },
+   {
+    "cas": "Vrai cas : trois immobilisations, et une seule charge groupée du même total dans le compte rendu du gérant",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « trois immobilisations et une charge groupée : une ligne contre plusieurs, au centime »"
+   },
+   {
+    "cas": "Cinq vrais cas : facture en charge, et de nouveau en charge à l'intérieur d'une ligne groupée plus grande",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « « double » inchangé : deux fois la même charge admis, charge et immobilisation refusé ; le nouveau type refuse le vrai doublon »"
+   },
+   {
+    "cas": "Vrai doublon : deux fois la même charge",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « « double » inchangé : deux fois la même charge admis, charge et immobilisation refusé ; le nouveau type refuse le vrai doublon »"
+   },
+   {
+    "cas": "Charge et immobilisation du même achat dans le journal de l'appli seule",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « charge et immobilisation : jamais une ligne de l'appli, ni deux charges, ni un avoir, ni un amortissement »"
+   },
+   {
+    "cas": "Cause validée, puis l'appli inscrit elle aussi l'achat en charge et en immobilisation",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « jumelle changée, absente ou annulée par le cabinet : la cause entière est à revoir » ; tests/fec-causes-ecrites.test.js : « un autre achat du même montant, inscrit des deux côtés : la cause tient, ce n’est pas une erreur de l’appli »"
+   },
+   {
+    "cas": "Le cabinet passe l'achat en charge puis le reclasse en immobilisation par une écriture d'opérations diverses",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « jumelle changée, absente ou annulée par le cabinet : la cause entière est à revoir »"
+   },
+   {
+    "cas": "Achat charge et immobilisation chez le cabinet, proposé « double »",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « « double » inchangé : deux fois la même charge admis, charge et immobilisation refusé ; le nouveau type refuse le vrai doublon »"
+   },
+   {
+    "cas": "Un centime d'écart entre les deux inscriptions ; trois immobilisations dont une oubliée",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « trois immobilisations et une charge groupée : une ligne contre plusieurs, au centime »"
+   },
+   {
+    "cas": "Deux charges contre deux immobilisations du même total",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « trois immobilisations et une charge groupée : une ligne contre plusieurs, au centime »"
+   },
+   {
+    "cas": "Une même immobilisation donnée comme jumelle de deux charges différentes",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « jumelles : inconnue, répétée, citée, partagée ou croisée : refusée ; champ interdit aux autres types »"
+   },
+   {
+    "cas": "Deux causes croisées : la charge citée avec l'immobilisation pour jumelle, et l'inverse",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « jumelles : inconnue, répétée, citée, partagée ou croisée : refusée ; champ interdit aux autres types »"
+   },
+   {
+    "cas": "Jumelle inconnue, absente, citée deux fois, égale à une ligne citée, au 108, au crédit (avoir), en amortissement (28) ou en 68",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « jumelles : inconnue, répétée, citée, partagée ou croisée : refusée ; champ interdit aux autres types » ; tests/compta-lotA63a.test.js : « charge et immobilisation : jamais une ligne de l'appli, ni deux charges, ni un avoir, ni un amortissement »"
+   },
+   {
+    "cas": "Ligne 108 prise dans une écriture étrangère, ou au débit",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « charge et immobilisation : 108 de l'une des deux écritures, au crédit ; dates au plus au délai réglé »"
+   },
+   {
+    "cas": "Deux achats du même montant à plusieurs mois d'écart ; à la limite exacte du délai",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « charge et immobilisation : 108 de l'une des deux écritures, au crédit ; dates au plus au délai réglé »"
+   },
+   {
+    "cas": "Champ jumelles posé sur un autre type de cause, ou d'une autre forme qu'une liste",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « jumelles : inconnue, répétée, citée, partagée ou croisée : refusée ; champ interdit aux autres types » ; tests/fec-causes-ecrites.test.js : « jumelles illisibles, ou sur un autre type : proposition comptée, jamais validable ; dans l’empreinte »"
+   },
+   {
+    "cas": "Cause validée, puis la jumelle change, disparaît ou est annulée par le cabinet",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « jumelle changée, absente ou annulée par le cabinet : la cause entière est à revoir »"
+   },
+   {
+    "cas": "Cause validée, puis l'appli inscrit la ligne citée (elle n'est plus en trop)",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « jumelle changée, absente ou annulée par le cabinet : la cause entière est à revoir »"
+   },
+   {
+    "cas": "Deux propositions qui partagent une jumelle, ou dont l'une cite la jumelle de l'autre",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « jumelle déjà prise par une autre cause validée, ou l’inverse : 409, rien d’écrit »"
+   },
+   {
+    "cas": "Causes déjà validées avant ce lot, sans le champ",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « charge et immobilisation chez le cabinet : validée, donnée à la comparaison avec ses jumelles, admise »"
+   },
+   {
+    "cas": "Chiffres avant et après une cause admise",
+    "fait": true,
+    "preuve": "tests/compta-lotA63a.test.js : « charge et immobilisation chez le cabinet : admise dans les deux sens, chiffres identiques »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/fec-causes-ecrites.test.js : « jumelles illisibles, ou sur un autre type : proposition comptée, jamais validable ; dans l’empreinte » ; tests/compta-lotA63a.test.js : « jumelles : inconnue, répétée, citée, partagée ou croisée : refusée ; champ interdit aux autres types »",
+   "service_sature": "tests/fec-causes-ecrites.test.js : « pannes : lecture ratée 503, sauvegarde 423, écriture concurrente recontrôlée puis 503, réponse perdue cherchée dans l’historique »",
+   "donnee_absente": "tests/fec-causes-ecrites.test.js : « jumelle changée, absente ou annulée par le cabinet : la cause entière est à revoir » ; tests/compta-lotA63a.test.js : « jumelles : inconnue, répétée, citée, partagée ou croisée : refusée ; champ interdit aux autres types »"
+  },
+  "tests": "Suite entière le 24/12/2026 sur 77541624 : 8 913 réussis, 0 échec, 252 sautés dans ce poste (réglages privés ou navigateur absents ; la recette les joue) ; syntaxe et types sans erreur. Pannes posées une à une dans le code : chacune fait échouer un essai",
+  "retour_arriere": "annuler d'abord toute cause validée de ce type par la route de 63h, puis git revert ; aujourd'hui aucune n'est validée",
+  "controle_en_ligne": "rien à voir encore : aucune cause rangée ni branchée ; à contrôler au branchement (après l'étape 77), sans rien écrire"
+ }
+}
