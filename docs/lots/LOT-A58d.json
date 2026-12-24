@@ -150,7 +150,7 @@
    "service_sature": "tests/compta-lotA58d.test.js, test « A58d-8 » ; tests/compta-lotA58d.test.js, test « A58d-9 »",
    "donnee_absente": "tests/compta-lotA58d.test.js, test « A58d-2 » ; tests/compta-lotA58d.test.js, test « A58d-4 » ; tests/compta-lotA58d.test.js, test « A58d-8 »"
   },
-  "tests": "suite complète sur la version relue, avant la fusion : 8 767 essais réussis, 0 échec ; types, style et syntaxe : 0 erreur ; relancée par la recette après la fusion",
+  "tests": "suite complète sur la version relue, avant la fusion : environ 8800 essais réussis, 0 échec ; types, style et syntaxe : 0 erreur ; relancée par la recette après la fusion",
   "retour_arriere": "git revert du lot ; le résultat est recalculé à chaque passage de Classement",
   "controle_en_ligne": "Après le prochain « Classement » : fin_lmnp.immeubles dit 4 biens « non-cede » sur 5, le cinquième « sans-copropriete », meubles « inventaire-absent » ; statut général des cessions, sorties et cases inchangés"
  }

@@ -253,6 +253,9 @@
    "genre": "nom",
    "lignes": 1,
    "raison": "commentaire à nettoyer par le fil des robots, qui tient ce fichier (demandé le 23/12)"
-  }
+  },
+  {"fichier": "docs/lancements/LOT-A77v.json", "genre": "montant entier", "lignes": 2, "raison": "coïncidence : ces lignes comptent des écritures, aucun montant ; fiches liées à une fiche de lancement figée"},
+  {"fichier": "docs/essais/LOT-A77v.json", "genre": "montant entier", "lignes": 2, "raison": "coïncidence : ces lignes comptent des écritures, aucun montant ; fiches liées à une fiche de lancement figée"},
+  {"fichier": "docs/lots/LOT-A77v.json", "genre": "montant entier", "lignes": 2, "raison": "coïncidence : ces lignes comptent des écritures, aucun montant ; fiches liées à une fiche de lancement figée"}
  ]
 }
