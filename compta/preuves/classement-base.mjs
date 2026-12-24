@@ -25,7 +25,7 @@ export async function passageDepuisLaBase(an, d = {}) {
   for (const t of controlerConfig(cfg)) ecart(`règles : ${t}`);
   const bb = await appel('op=recalculbase', { an, code: d.code || empreinteDuCode() }).catch((/** @type {any} */ e) => ({ ok: false, erreur: e.message }));
   if (!bb.ok) {
-    ecart(`base non recalculée (${sansChiffre(bb.erreur)})${bb.code === 'journal-change' ? ` : ${bb.differentes} ligne(s) différente(s), ${bb.nouvelles} nouvelle(s), passage complet nécessaire` : ''}`);
+    ecart(`recalcul depuis la base pas abouti (${sansChiffre(bb.erreur)})${bb.code === 'journal-change' ? ` : ${bb.differentes} ligne(s) différente(s), ${bb.nouvelles} nouvelle(s), passage complet nécessaire` : ''}`);
     dire('taxe de séjour et journal LMNP : pas lancés');
     return bloquants;
   }

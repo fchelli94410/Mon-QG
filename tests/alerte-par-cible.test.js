@@ -65,6 +65,7 @@ test('C9 : chargement, passage complet, essai et diagnostic ont leur nom ; ni la
   // lot recalcul-base : un passage depuis la base ne ferme pas l'alerte du passage complet
   assert.deepEqual(await apres([C, {}, false], [C, { depuis_la_base: 'oui' }, true]), [nomDe(C)]);
   assert.deepEqual(await apres([C, {}, false], [C, { depuis_la_base: 'non' }, true]), []);
+  assert.equal(titre(C, { sans_cache: 'oui', depuis_la_base: 'oui' }), `${nomDe(C)} · depuis la base`);
   for (const f of [J, I, C]) assert.deepEqual(await apres([f, {}, false], [f, { date: '2027-01-05' }, true]), [nomDe(f)]);
   assert.equal(titre(I, { an: '2025', date: '2027-01-05' }), `${nomDe(I)} · 2025 · essai`);
   assert.equal(titre(P, { an: '2025', dump: 'compte-demande' }), `${nomDe(P)} · 2025 · diagnostic`);
