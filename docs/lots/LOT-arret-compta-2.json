@@ -6,9 +6,9 @@
  "graves": 0,
  "refus": [],
  "base": "e5a6ce712b4047bab22596dc2de80a5df39cd861",
- "relu": "6ef9a21d812a865873fad4ead111d1d40f10ea98",
+ "relu": "761768378b21f22e607bd074aa56de4db025c2ab",
  "rapport": "docs/lots/LOT-arret-compta-2-relecture.md",
- "rapport_sha256": "ed6f475377768668b0a968a0f5ecd2bb6f5169887fcd179846a60099e6e07579",
+ "rapport_sha256": "42fef118d5a8d08ccf0f66494a1e8664ad8fcb5105fa631b9518ef5897c8821d",
  "regles_comptables": "aucune : transfert des robots, aucun calcul comptable changé",
  "fin": {
   "points": [

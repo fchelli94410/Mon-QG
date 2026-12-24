@@ -1,11 +1,13 @@
 Verdict : pro
 
 Base : e5a6ce712b4047bab22596dc2de80a5df39cd861
-Relu : 6ef9a21d812a865873fad4ead111d1d40f10ea98
+Relu : 761768378b21f22e607bd074aa56de4db025c2ab
 
 Relectures indépendantes du code, en lecture seule, dans une copie : agent aabbce7c91b87a4be « pro » sur c39c573ddceccb2c83450bd398332dfbe06b0454, agent a683cdccc6045a77e « pro » sur a67e5e8eb2936ebe35332fd6778c2e109448d604, puis agent a012bc2d6b1fb2800 « pro » sur la version relue ci-dessus. 0 GRAVE. Avant le code : un avis « non » (a1f7d2189857aa686), plan corrigé, puis « pro » (ac2b6dbfe1325963d).
 
 GRAVE : aucun.
+La version relue par le dernier agent est 6ef9a21d812a865873fad4ead111d1d40f10ea98 ; la seule différence avec « Relu » est une ligne de docs/essais (le SHA essayé).
+
 MOYEN corrigé : l'Archive du mois comptait comme un des trois robots de chaque nuit et rendait leur place trop tôt.
 FAIBLE corrigés : une réponse reçue est traitée avant qu'un appel en attente n'arrête le programme ; un essai prouve que l'hébergement est cumulé entre les programmes d'un passage.
 
