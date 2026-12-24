@@ -1,145 +1,145 @@
 {
- "lot": "A77t",
- "objet": "Étape 77 a11 repris : affectation du résultat de N-1 en OD du 1er janvier (ligne du résultat marquée dans les à-nouveaux)",
- "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
- "relecteur": "agents ab382d94426cea2fe et ab22e724122912d08",
- "verdict": "pro",
- "graves": 0,
- "base": "288ea30cf33f00f7760422ea04bd0a9d3f0b5bde",
- "relu": "0ada315015cd4725597184516e59b3cf7f97782b",
- "rapport": "docs/lots/LOT-A77t-relecture.md",
- "rapport_sha256": "b56ed51d310e687d7373efe3a2f63fa453121834d40fbc580cfeb8110685347d",
- "regles_comptables": [
-  "affectation-resultat-exploitant-individuel"
- ],
- "refus": [],
- "fin": {
-  "points": [
-   {
-    "demande": "Ordre du coordinateur (24/12, 2 h 33 UTC) : « reprends a11 avec tes quatre corrections notées et un relecteur neuf, à partir du besoin, les deux refus écrits dans la fiche. Commence par la marque de la ligne du résultat N-1 dans les à-nouveaux. »",
-    "fait": true,
-    "preuve": "Marque resultat_n1 dans aNouveauxDuFec (compta/faits/journal.js) ; les quatre corrections (marque, autre 12x = à prouver, garde des à-nouveaux écartés, codes dans RAISONS) codées et testées ; relecteur neuf avant le code (a059c6149012b9881), deux relecteurs du code."
-   },
-   {
-    "demande": "a11 (refaire-zero/preparation/action-77-liste.md) : « Affectation du résultat 2024 en OD du 01/01, à part, avec sa source ; comptes 10, 11 et 12 comparés ensemble ».",
-    "fait": true,
-    "preuve": "compta/preuves/affectation.js : OD distincte du 1er janvier, pièce AFF<N-1>, source affectation|AAAA, comptes 10, 11 et 12 toujours comparés ensemble par fec-comptes.js (non modifié)."
-   },
-   {
-    "demande": "Ordre du 24/12 0 h 36 UTC : ne pas toucher journal-lmnp.js, journal-fin-annee.js, journal-gerants.js ; essayer tous les cas réels avant la relecture ; papier manquant = « à prouver ». api/_compta_journal_lmnp.js : ordre de passage convenu avec « Finir déficits » et « Rassembler les preuves Pinel Montévrain ».",
-    "fait": true,
-    "preuve": "journal-lmnp.js, journal-fin-annee.js, journal-gerants.js non touchés ; essais avant la relecture ; ordre de passage sur api/_compta_journal_lmnp.js demandé aux deux fils (pas de réponse avant l'envoi : fusion automatique de la recette, aucun conflit)."
-   }
+  "lot": "A77t",
+  "objet": "Étape 77 a11 repris : affectation du résultat de N-1 en OD du 1er janvier (ligne du résultat marquée dans les à-nouveaux)",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agents ab382d94426cea2fe et ab22e724122912d08",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "288ea30cf33f00f7760422ea04bd0a9d3f0b5bde",
+  "relu": "0c93c0ca4b8009c16f3fde229e7682f6a9fb4571",
+  "rapport": "docs/lots/LOT-A77t-relecture.md",
+  "rapport_sha256": "73e5f01a3c3c5ec3c84467202c15bf0de1a514758e2589cd2795112f5e97bb53",
+  "regles_comptables": [
+    "affectation-resultat-exploitant-individuel"
   ],
-  "cas": [
-   {
-    "cas": "Bénéfice de N-1 (vrai cas 2025 : à-nouveaux avec une seule ligne de la classe 12, le 120000 au crédit, calculé depuis le FEC 2024).",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « bénéfice » : OD journal OD, 2031-01-01, pièce AFF2030, source affectation|2031, débit 120000 / crédit 108000, lignes « a-prouver » ; tests/compta-lotA77d.test.js (« A77t : bénéfice de N-1 … ») : sur une base inventée, OD au journal et 120 soldé. Vrai 2025 : à-nouveaux avec une seule ligne de la classe 12 (120000 au crédit), vérifiés en base ; OD attendue au contrôle en ligne."
-   },
-   {
-    "cas": "Perte de N-1 (forme vue au FEC 2024 du cabinet : perte 2023 affectée au 108 ; FEC 2023 pas prouvé rangé en base, sinon c'est le cas « FEC de N-1 absent »).",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « perte » : débit 108000 / crédit 129000. Vrai : FEC 2023 pas prouvé rangé en base, donc en vrai ce serait le cas « FEC de N-1 absent » (aucune OD)."
-   },
-   {
-    "cas": "Résultat nul (aucune ligne marquée, aucune autre ligne de la classe 12 dans les à-nouveaux).",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « résultat nul … » : à-nouveaux sans ligne de la classe 12 = aucune OD, aucun code."
-   },
-   {
-    "cas": "FEC de N-1 absent ou illisible (ouvertures nulles).",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js même test : ouvertures null, undefined ou [] = aucune OD, aucun code ; la raison fec-precedent-absent/illisible reste celle d'avant (aNouveaux inchangé)."
-   },
-   {
-    "cas": "Compte de l'exploitant absent de la configuration.",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « compte de l’exploitant absent » : undefined, null, '', '1O8', nombre = aucune OD, code affectation-sans-destination ; jamais 119 (aucun 119 dans le module)."
-   },
-   {
-    "cas": "Résultat de N-1 nul, mais un 120 ou un 129 ancien repris tel quel du bilan de N-1 (jamais affecté) : aucune ligne marquée, une ligne de la classe 12 (2e refus, GRAVE).",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « vieux 120 ou 129 » : [120 ancien seul] et [129 ancien seul] = aucune OD, affectation-a-prouver ; aNouveauxDuFec ne marque pas un 120 repris du bilan (1er test)."
-   },
-   {
-    "cas": "Ligne marquée ET autre ligne de la classe 12 (120, 129, 11x non : seulement ^12) dans les à-nouveaux.",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js même test : ligne marquée + 120 ancien, + 129 ancien, + 120100 = aucune OD, affectation-a-prouver."
-   },
-   {
-    "cas": "Report à nouveau (11x) présent dans les à-nouveaux.",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « résultat nul … report à nouveau » : 110000 + ligne marquée = OD écrite, aucun code."
-   },
-   {
-    "cas": "Ligne marquée avec un compte auxiliaire, un montant non entier, ou les deux sens remplis.",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « forme inattendue » : auxiliaire, 38.5, deux sens remplis = aucune OD, affectation-a-prouver."
-   },
-   {
-    "cas": "Statut de l'OD : le résultat vient du FEC du cabinet (à-nouveau repris, jamais prouvé).",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « bénéfice » : chaque ligne « a-prouver » avec la raison RAISON_AFFECTATION ; le module ne lit jamais un statut « prouvé » des à-nouveaux."
-   },
-   {
-    "cas": "Journal recalculé sans changement.",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « bénéfice » : deux appels donnent la même OD (deepEqual) ; source unique affectation|AAAA (le journal refuse une source en double)."
-   },
-   {
-    "cas": "Robot lancé pour une année sans activité l'an d'avant (première année).",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « résultat nul … première année » : ouvertures null = aucune OD."
-   },
-   {
-    "cas": "Code de journal OD ou compte 108 changé dans la configuration (autre utilisateur).",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « perte … config » : journal ODX et exploitant 101300 repris tels quels."
-   },
-   {
-    "cas": "À-nouveaux écartés en entier par le journal (un à-nouveau porte un compte de banque 512, un 58, un 471 ou un autre compte réservé : journal-lmnp.js écrit alors « ouvertures: [] »).",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « à-nouveaux écartés » : sans écriture ouverture-AAAA = second calcul sans l'OD et code affectation-sans-a-nouveaux ; avec = un seul calcul ; tests/compta-lotA77d.test.js (« A77t : bénéfice de N-1 … ») : à-nouveau sur le compte de banque suivi 512910 = pas d'OD, code dit dans la réponse."
-   },
-   {
-    "cas": "Ligne marquée au sens inverse (120000 au débit ou 129000 au crédit), ou marque sur un compte hors 120000/129000.",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « forme inattendue » : 120000 au débit, 129000 au crédit, 120100 marqué, montant 0 ou négatif = aucune OD, affectation-a-prouver."
-   },
-   {
-    "cas": "Où le code est dit.",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « chaque code d’affectation est dans la liste fermée » ; codes ajoutés à la liste « plus » de api/_compta_journal_lmnp.js ; tests/compta-lotA77d.test.js (« A77t : bénéfice de N-1 … ») lit affectation-sans-a-nouveaux dans r.raisons (réponse du robot) ; tests/sans-justificatif-3.test.js range les 3 codes du côté « totaux sûrs » (ils ne touchent ni charges ni attente)."
-   },
-   {
-    "cas": "À-nouveaux venus d'un autre chemin : sociétés (compta/faits/journal-entite.js l.145 recopie la ligne entière, marque comprise ; compta/preuves/a-nouveaux.js l.128 ; ouverture-entite.js et ouverture-suivante.js ne gardent que des champs nommés) ou ancien jeu rangé avant ce lot (sans marque).",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « la marque ne passe pas dans le journal » : construireJournal ne recopie pas resultat_n1 (journal-entite.js passe par le même construireJournal) ; odAffectation n'est appelé que par api/_compta_journal_lmnp.js ; ancien jeu sans marque avec un 12x = affectation-a-prouver (test « vieux 120 »)."
-   },
-   {
-    "cas": "Deux lignes marquées (faits mal formés).",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « vieux 120 … deux lignes marquées » : aucune OD, affectation-a-prouver."
-   },
-   {
-    "cas": "Second calcul du journal (à-nouveaux écartés) : durée.",
-    "fait": true,
-    "preuve": "tests/compta-lotA77t.test.js « second calcul mesuré » : deux calculs d'un journal de deux mille écritures inventées sous 2 s."
-   }
-  ],
-  "pannes": {
-   "reponse_illisible": "À-nouveaux illisibles : déjà « fec-precedent-illisible », ouvertures nulles, aucune OD (cas 4).",
-   "service_sature": "Base lente ou refusée pendant la lecture des à-nouveaux : comportement existant de aNouveaux (pas d'ouvertures), aucune OD ; le module lui-même ne lit rien.",
-   "donnee_absente": "FEC N-1 absent, compte de destination absent, forme inattendue : aucune OD, code dit (cas 4, 5, 6, 9)."
-  },
-  "reserves": [
-   "FAIBLE reportés : premier calcul du journal en erreur pas refait sans l'OD ; journal des OD lu dans config/fin-lmnp.json, hors config_sha.",
-   "Raison du préfixe 120 dans config/plan-comptable-lmnp.json l.75 (« affectation faite dans les à-nouveaux ») devenue fausse : lue seulement par l'ancien chemin api/_lmnp_pieces.js, à corriger dans un lot de configuration.",
-   "Le résultat de N-1 vient du FEC du cabinet : l'OD reste « à prouver »."
-  ],
-  "tests": "tests/compta-lotA77t.test.js : 11 tests ; tests/compta-lotA77d.test.js : branchement sur une base inventée ; suite complète TZ=Europe/Paris node --test : 3 anciens tests recalés (liste des versions, inventaire, raisons rangées), puis tous verts ; eslint et tsc sans erreur.",
-  "retour_arriere": "git revert des commits de code du lot : le journal revient sans OD d'affectation au prochain calcul du robot ; rien n'est écrit dans la base à la main.",
-  "controle_en_ligne": "Après la mise en ligne, sans rien modifier : lire base-journal-lmnp:2025 au prochain passage du robot du journal LMNP (version journal-lmnp-base-21) : une écriture source affectation|2025, pièce AFF2024, débit 120000 crédit 108000 du montant de l'à-nouveau 120000, lignes « a-prouver » ; écart du 108 avec le FEC du cabinet réduit d'autant ; aucun code affectation-* dans les raisons."
- }
+  "refus": [],
+  "fin": {
+    "points": [
+      {
+        "demande": "Ordre du coordinateur (24/12, 2 h 33 UTC) : « reprends a11 avec tes quatre corrections notées et un relecteur neuf, à partir du besoin, les deux refus écrits dans la fiche. Commence par la marque de la ligne du résultat N-1 dans les à-nouveaux. »",
+        "fait": true,
+        "preuve": "Marque resultat_n1 dans aNouveauxDuFec (compta/faits/journal.js) ; les quatre corrections (marque, autre 12x = à prouver, garde des à-nouveaux écartés, codes dans RAISONS) codées et testées ; relecteur neuf avant le code (a059c6149012b9881), deux relecteurs du code."
+      },
+      {
+        "demande": "a11 (refaire-zero/preparation/action-77-liste.md) : « Affectation du résultat 2024 en OD du 01/01, à part, avec sa source ; comptes 10, 11 et 12 comparés ensemble ».",
+        "fait": true,
+        "preuve": "compta/preuves/affectation.js : OD distincte du 1er janvier, pièce AFF<N-1>, source affectation|AAAA, comptes 10, 11 et 12 toujours comparés ensemble par fec-comptes.js (non modifié)."
+      },
+      {
+        "demande": "Ordre du 24/12 0 h 36 UTC : ne pas toucher journal-lmnp.js, journal-fin-annee.js, journal-gerants.js ; essayer tous les cas réels avant la relecture ; papier manquant = « à prouver ». api/_compta_journal_lmnp.js : ordre de passage convenu avec « Finir déficits » et « Rassembler les preuves Pinel Montévrain ».",
+        "fait": true,
+        "preuve": "journal-lmnp.js, journal-fin-annee.js, journal-gerants.js non touchés ; essais avant la relecture ; ordre de passage sur api/_compta_journal_lmnp.js demandé aux deux fils (pas de réponse avant l'envoi : fusion automatique de la recette, aucun conflit)."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Bénéfice de N-1 (vrai cas 2025 : à-nouveaux avec une seule ligne de la classe 12, le 120000 au crédit, calculé depuis le FEC 2024).",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « bénéfice » : OD journal OD, 2031-01-01, pièce AFF2030, source affectation|2031, débit 120000 / crédit 108000, lignes « a-prouver » ; tests/compta-lotA77d.test.js (« A77t : bénéfice de N-1 … ») : sur une base inventée, OD au journal et 120 soldé. Vrai 2025 : à-nouveaux avec une seule ligne de la classe 12 (120000 au crédit), vérifiés en base ; OD attendue au contrôle en ligne."
+      },
+      {
+        "cas": "Perte de N-1 (forme vue au FEC 2024 du cabinet : perte 2023 affectée au 108 ; FEC 2023 pas prouvé rangé en base, sinon c'est le cas « FEC de N-1 absent »).",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « perte » : débit 108000 / crédit 129000. Vrai : FEC 2023 pas prouvé rangé en base, donc en vrai ce serait le cas « FEC de N-1 absent » (aucune OD)."
+      },
+      {
+        "cas": "Résultat nul (aucune ligne marquée, aucune autre ligne de la classe 12 dans les à-nouveaux).",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « résultat nul … » : à-nouveaux sans ligne de la classe 12 = aucune OD, aucun code."
+      },
+      {
+        "cas": "FEC de N-1 absent ou illisible (ouvertures nulles).",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js même test : ouvertures null, undefined ou [] = aucune OD, aucun code ; la raison fec-precedent-absent/illisible reste celle d'avant (aNouveaux inchangé)."
+      },
+      {
+        "cas": "Compte de l'exploitant absent de la configuration.",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « compte de l’exploitant absent » : undefined, null, '', '1O8', nombre = aucune OD, code affectation-sans-destination ; jamais 119 (aucun 119 dans le module)."
+      },
+      {
+        "cas": "Résultat de N-1 nul, mais un 120 ou un 129 ancien repris tel quel du bilan de N-1 (jamais affecté) : aucune ligne marquée, une ligne de la classe 12 (2e refus, GRAVE).",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « vieux 120 ou 129 » : [120 ancien seul] et [129 ancien seul] = aucune OD, affectation-a-prouver ; aNouveauxDuFec ne marque pas un 120 repris du bilan (1er test)."
+      },
+      {
+        "cas": "Ligne marquée ET autre ligne de la classe 12 (120, 129, 11x non : seulement ^12) dans les à-nouveaux.",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js même test : ligne marquée + 120 ancien, + 129 ancien, + 120100 = aucune OD, affectation-a-prouver."
+      },
+      {
+        "cas": "Report à nouveau (11x) présent dans les à-nouveaux.",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « résultat nul … report à nouveau » : 110000 + ligne marquée = OD écrite, aucun code."
+      },
+      {
+        "cas": "Ligne marquée avec un compte auxiliaire, un montant non entier, ou les deux sens remplis.",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « forme inattendue » : auxiliaire, 38.5, deux sens remplis = aucune OD, affectation-a-prouver."
+      },
+      {
+        "cas": "Statut de l'OD : le résultat vient du FEC du cabinet (à-nouveau repris, jamais prouvé).",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « bénéfice » : chaque ligne « a-prouver » avec la raison RAISON_AFFECTATION ; le module ne lit jamais un statut « prouvé » des à-nouveaux."
+      },
+      {
+        "cas": "Journal recalculé sans changement.",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « bénéfice » : deux appels donnent la même OD (deepEqual) ; source unique affectation|AAAA (le journal refuse une source en double)."
+      },
+      {
+        "cas": "Robot lancé pour une année sans activité l'an d'avant (première année).",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « résultat nul … première année » : ouvertures null = aucune OD."
+      },
+      {
+        "cas": "Code de journal OD ou compte 108 changé dans la configuration (autre utilisateur).",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « perte … config » : journal ODX et exploitant 101300 repris tels quels."
+      },
+      {
+        "cas": "À-nouveaux écartés en entier par le journal (un à-nouveau porte un compte de banque 512, un 58, un 471 ou un autre compte réservé : journal-lmnp.js écrit alors « ouvertures: [] »).",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « à-nouveaux écartés » : sans écriture ouverture-AAAA = second calcul sans l'OD et code affectation-sans-a-nouveaux ; avec = un seul calcul ; tests/compta-lotA77d.test.js (« A77t : bénéfice de N-1 … ») : à-nouveau sur le compte de banque suivi 512910 = pas d'OD, code dit dans la réponse."
+      },
+      {
+        "cas": "Ligne marquée au sens inverse (120000 au débit ou 129000 au crédit), ou marque sur un compte hors 120000/129000.",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « forme inattendue » : 120000 au débit, 129000 au crédit, 120100 marqué, montant 0 ou négatif = aucune OD, affectation-a-prouver."
+      },
+      {
+        "cas": "Où le code est dit.",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « chaque code d’affectation est dans la liste fermée » ; codes ajoutés à la liste « plus » de api/_compta_journal_lmnp.js ; tests/compta-lotA77d.test.js (« A77t : bénéfice de N-1 … ») lit affectation-sans-a-nouveaux dans r.raisons (réponse du robot) ; tests/sans-justificatif-3.test.js range les 3 codes du côté « totaux sûrs » (ils ne touchent ni charges ni attente)."
+      },
+      {
+        "cas": "À-nouveaux venus d'un autre chemin : sociétés (compta/faits/journal-entite.js l.145 recopie la ligne entière, marque comprise ; compta/preuves/a-nouveaux.js l.128 ; ouverture-entite.js et ouverture-suivante.js ne gardent que des champs nommés) ou ancien jeu rangé avant ce lot (sans marque).",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « la marque ne passe pas dans le journal » : construireJournal ne recopie pas resultat_n1 (journal-entite.js passe par le même construireJournal) ; odAffectation n'est appelé que par api/_compta_journal_lmnp.js ; ancien jeu sans marque avec un 12x = affectation-a-prouver (test « vieux 120 »)."
+      },
+      {
+        "cas": "Deux lignes marquées (faits mal formés).",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « vieux 120 … deux lignes marquées » : aucune OD, affectation-a-prouver."
+      },
+      {
+        "cas": "Second calcul du journal (à-nouveaux écartés) : durée.",
+        "fait": true,
+        "preuve": "tests/compta-lotA77t.test.js « second calcul mesuré » : deux calculs d'un journal de deux mille écritures inventées sous 2 s."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "À-nouveaux illisibles : déjà « fec-precedent-illisible », ouvertures nulles, aucune OD (cas 4).",
+      "service_sature": "Base lente ou refusée pendant la lecture des à-nouveaux : comportement existant de aNouveaux (pas d'ouvertures), aucune OD ; le module lui-même ne lit rien.",
+      "donnee_absente": "FEC N-1 absent, compte de destination absent, forme inattendue : aucune OD, code dit (cas 4, 5, 6, 9)."
+    },
+    "reserves": [
+      "FAIBLE reportés : premier calcul du journal en erreur pas refait sans l'OD ; journal des OD lu dans config/fin-lmnp.json, hors config_sha.",
+      "Raison du préfixe 120 dans config/plan-comptable-lmnp.json l.75 (« affectation faite dans les à-nouveaux ») devenue fausse : lue seulement par l'ancien chemin api/_lmnp_pieces.js, à corriger dans un lot de configuration.",
+      "Le résultat de N-1 vient du FEC du cabinet : l'OD reste « à prouver »."
+    ],
+    "tests": "tests/compta-lotA77t.test.js : 11 tests ; tests/compta-lotA77d.test.js : branchement sur une base inventée ; suite complète TZ=Europe/Paris node --test : 3 anciens tests recalés (liste des versions, inventaire, raisons rangées), puis tous verts ; eslint et tsc sans erreur.",
+    "retour_arriere": "git revert des commits de code du lot : le journal revient sans OD d'affectation au prochain calcul du robot ; rien n'est écrit dans la base à la main.",
+    "controle_en_ligne": "Après la mise en ligne, sans rien modifier : lire base-journal-lmnp:2025 au prochain passage du robot du journal LMNP (version journal-lmnp-base-21) : une écriture source affectation|2025, pièce AFF2024, débit 120000 crédit 108000 du montant de l'à-nouveau 120000, lignes « a-prouver » ; écart du 108 avec le FEC du cabinet réduit d'autant ; aucun code affectation-* dans les raisons."
+  }
 }

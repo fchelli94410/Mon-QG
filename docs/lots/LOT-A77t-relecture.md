@@ -7,3 +7,8 @@ MOYEN : tests/compta-lotA77d.test.js:229, un commentaire désactivait la vérifi
 FAIBLE (reportés) : premier calcul en erreur pas refait sans l'OD (sortie « journal-en-erreur », rien d'écrit) ; journal des OD lu dans fin-lmnp.json, hors config_sha.
 
 2e relecture (agent ab22e724122912d08) sur bec2f1df8b0dcd242204551aeeac45d2ad3b2172..0ada315015cd4725597184516e59b3cf7f97782b : « pro », 0 GRAVE, 0 MOYEN, 0 FAIBLE ; vérification réactivée et vue en échec avec une version vide ; 55 tests verts.
+
+
+## Fusion de la recette (élargissement de la fiche)
+
+La recette a été fusionnée dans le lot (commit 0c93c0ca4b8009c16f3fde229e7682f6a9fb4571, nouveau « relu » de la fiche) avec trois conflits résolus à la main : branchement du journal LMNP, test A77d, test sans-justificatif-3. Un relecteur neuf a comparé ce que la fusion ajoute au-dessus de la recette à ce que le lot avait ajouté : rien de la recette n'est perdu, l'appel du journal garde tous ses arguments, seul l'ajout de l'affectation aux OD apparaît, la version du branchement passe à 25. Tests ciblés 383 sur 383, eslint et tsc sans erreur. Verdict de la fusion : pro, aucun défaut.
