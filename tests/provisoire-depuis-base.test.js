@@ -55,10 +55,10 @@ test('vrai calcul de l\'appli : rangé une fois même si la réponse se perd ; a
   const an = 2026, faits = creerFaits(stockageMemoire()), lignes = [['101300', -500], ['512000', 500]].map(([compte, s]) => ({ compte: String(compte), tiers: null, debit: Math.max(Number(s), 0), credit: Math.max(-Number(s), 0), date: `${an}-01-01` }));
   const v = { an, exercice_clos: an - 1, maj: 'x', entite: E, sources: {}, ouverture: { version: VERSION_OUVERTURE_ENTITE, exercice_clos: an - 1, date: `${an}-01-01`, statut: 'repris-egal', raisons: [], dits: [], lignes, total_debit: 500, total_credit: 500, compteurs: { lignes: 2 } } };
   /** @type {any[]} */ const recues = [], t = []; let seconde = 1;
-  const appel = async () => { const r = await demanderJournalProvisoire(an, E, { faits, base: async () => [], maintenant: new Date(`2026-01-01T00:00:0${seconde++}Z`), jour: '2026-12-24', lireCle: async () => ({ ...v, calcul: empreinteOuverture(v) }) }); recues.push(r); if (recues.length === 1) throw new Error('coupure'); return r; };
+  const appel = async () => { const r = await demanderJournalProvisoire(an, E, { faits, base: async () => [], maintenant: new Date(`2026-01-01T00:00:0${seconde++}Z`), jour: '2026-12-24', annees: { jugees: [], limite: '04-30' }, lireCle: async () => ({ ...v, calcul: empreinteOuverture(v) }) }); recues.push(r); if (recues.length === 1) throw new Error('coupure'); return r; };
   assert.equal(await passageSociete(an, E, { appel, dire: (x) => t.push(x), attendre: async () => {}, code: CODE, juger: false }), 0, t.join('\n'));
   assert.deepEqual(recues.map((r) => r.deja), [false, true]); assert.ok(await faits.jeuActif('journal-provisoire-chelsy', an)); assert.equal(await faits.jeuActif('journal-chelsy', an), null);
-  assert.doesNotMatch(t.join('\n'), /101300|512000/);
+  assert.doesNotMatch(t.join('\n'), /101300|512000|\b500\b/);
 });
 
 test('lancement : exercice en cours ou fini pas encore à juger accepté, année future refusée ; autres refus inchangés ; phrase de fin', () => {
