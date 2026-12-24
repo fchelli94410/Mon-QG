@@ -75,7 +75,7 @@ export async function controlerProvisoire(an, E, { releves, classement }, d = {}
 /**
  * Jeux que les calculs de la société lisent : nom, exercice, version attendue et réglage à comparer.
  * @param {string} E @param {number} an @param {any} [cfg] config/journal-entites.json
- * @returns {{ nom: string, an: number, version: string, motif?: string, entree?: string }[]} entree : id de l'entrée de documents
+ * @returns {{ nom: string, an: number, version: string, motif?: string, dossiers?: any[], entree?: string }[]} entree : id de l'entrée de documents
  */
 export function jeuxAttendus(E, an, cfg = JOURNAL) {
   const e = E.toLowerCase(), p = (cfg.pieces && cfg.pieces[E]) || {};
@@ -83,7 +83,7 @@ export function jeuxAttendus(E, an, cfg = JOURNAL) {
     { nom: nomJeu(E), an, version: VERSION_RELEVES }, { nom: `fec-${e}`, an: an - 1, version: VERSION_FEC_ENTITE }, { nom: `gl-${e}`, an, version: VERSIONS.gl },
     ...Object.entries(VERSIONS).filter(([s]) => s !== 'gl' && p[s]).map(([s, version]) => ({ nom: `${s}-${e}`, an, version })),
     ...(p.liasse_precedente ? [{ nom: `liasse-${e}`, an: an - 1, version: VERSIONS.liasse }] : []),
-    ...entreesDe(E).map((x) => ({ nom: nomJeuDocuments(E, x.id), an, version: (LECTEURS[x.lecteur] || {}).version, motif: x.motif, entree: x.id }))
+    ...entreesDe(E).map((x) => ({ nom: nomJeuDocuments(E, x.id), an, version: (LECTEURS[x.lecteur] || {}).version, motif: x.motif, ...(x.dossiers ? { dossiers: x.dossiers } : {}), entree: x.id }))
   ];
 }
 
@@ -158,7 +158,7 @@ export async function preparerSociete(b, d = {}) {
   if (perdus.length) return refus('jeu-absent', perdus);
   const tri = await trierAbsents(E, an, attendus.filter((_, i) => jeux[i] === null), faits, d.lireCle || ((c) => depotSupabase().etatLire(c)), d);
   if (tri.refuses.length) return refus('jeu-absent', tri.refuses);
-  const perimes = en((j, x) => j !== null && (!x.version || j.valeur.version_code !== x.version || (x.motif !== undefined && canon(j.valeur.motif) !== canon(x.motif))));
+  const perimes = en((j, x) => j !== null && (!x.version || j.valeur.version_code !== x.version || (x.motif !== undefined && canon(j.valeur.motif) !== canon(x.motif)) || (x.dossiers !== undefined && canon(j.valeur.dossiers) !== canon(x.dossiers))));
   if (perimes.length) return refus('jeu-perime', perimes);
   const [rel, fec, gl] = jeux;
   if (comptesChanges(rel.valeur, E)) return refus('comptes-changes', [mot(attendus[0])]);
