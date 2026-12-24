@@ -17,15 +17,41 @@
     {
       "id": "lmnp-lettrage-booking",
       "date": "2026-12-24",
-      "choix": "Lettrage du compte 467 de Booking : une facture du mois, ou un séjour écrit seul quand le bien n'a pas de facture ce mois-là, et les crédits de banque qui le paient reçoivent la même lettre. Le lien vient des récapitulatifs de versements imprimés : chaque séjour est rattaché à la facture du même bien et du mois de son départ, ou à sa propre ligne, et à son versement ; jamais parce qu'une somme tombe juste. Un versement qui paie des séjours de deux mois réunit les deux factures dans un seul groupe ; des versements du même montant que rien ne départage sont réunis aussi. La lettre est posée seulement si chaque facture est égale à la somme de ses séjours, ventes et commission, si chaque versement est payé en banque, si toutes les lignes sont au journal sur ce compte et si la somme du groupe est nulle au centime ; jamais un lettrage partiel ; sinon les lignes restent sans lettre, avec leur raison. Lettre provisoire et sans date tant que l'exercice est en brouillon. Aucune écriture, aucun solde, aucun statut de preuve ne change.",
+      "choix": "Lettrage du compte 467 de Booking : une facture du mois, ou un séjour écrit seul quand le bien n'a pas de facture ce mois-là, et les crédits de banque qui le paient reçoivent la même lettre. Le lien vient des récapitulatifs de versements imprimés : chaque séjour est rattaché à la facture du même bien et du mois de son départ, ou à sa propre ligne, et à son versement ; jamais parce qu'une somme tombe juste. Un versement qui paie des séjours de deux mois réunit les deux factures dans un seul groupe ; des versements du même montant que rien ne départage sont réunis aussi. La lettre est posée seulement si chaque facture est égale à la somme de ses séjours, ventes et commission, si chaque versement est payé en banque, si toutes les lignes sont au journal sur ce compte et si la somme du groupe est nulle au centime ; jamais un lettrage partiel ; sinon les lignes restent sans lettre, avec leur raison. Lettre provisoire et sans date tant que l'exercice est en brouillon. Le lettrage ne change aucune écriture ni aucun solde. Les lignes de banque d'un groupe lettré, dont toutes les lignes autres que de banque sont déjà reliées ou prouvées, deviennent reliées : le document et le paiement sont rapprochés ; les autres lignes gardent leur propre statut.",
       "source": "BOI-CF-IOR-60-40-20, § 240 (version du 07/06/2017 lue ; définition du lettrage et de sa date dans le fichier des écritures comptables). LPF art. A47 A-1, VII : champs EcritureLet et DateLet, laissés à blanc si non utilisés (texte non relu ici). Aucun texte lu ne vise les plateformes de location : méthode de contrôle interne.",
       "date_texte": "2017-06-07",
       "passage": "Le lettrage de l’écriture fait référence au repère utilisé dans le système comptable",
       "premiere_annee": "2025",
       "verdict": "pro",
-      "relecteur": "agent ada846ca959e480ba",
-      "rapport": "docs/lots/LOT-A77lk-regle.md",
+      "relecteur": "agent a5ff6f590c8a62019",
+      "rapport": "docs/lots/LOT-A77ls-regle.md",
       "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
+    },
+    {
+      "id": "lmnp-gerant-virement-rapproche",
+      "date": "2026-12-24",
+      "choix": "Virement d'un gérant qui gère plusieurs lots du même propriétaire, quand son récapitulatif du mois donne une ligne par lot : le virement est relié, et la part des lots étrangers à la location meublée aussi, seulement si le mois est prouvé payé : total du récapitulatif égal au centime à un virement unique de la banque dans la fenêtre du mois, somme des lots égale à ce total, ligne du lot loué meublé égale au solde de fin de son propre compte rendu, soldes qui se suivent avec les mois lus (le dernier mois n'a pas encore de compte rendu suivant), solde d'avant versé, aucun virement rendu vu dans les 45 jours sur les relevés déjà en base (un retour plus tardif ou pas encore importé n'est pas vu), aucune ligne de banque au nom du gérant à éclaircir. La part étrangère va au compte de l'exploitant (108) si chaque autre lot est dans la liste fermée des lots prouvés hors location meublée ; la liste vaut pour les baux lus et l'exercice qu'ils couvrent ; bail changé, fini ou non lu pour l'exercice : le lot est retiré de la liste et le mois reste à prouver. Le virement et la part ne sont reliés que si la page et la ligne du total du récapitulatif sont connues et si la ligne de banque est entière, unique et sans autre raison ; sinon les deux restent à prouver. Une somme qui tombe juste ne suffit pas : c'est le document du mois qui relie. Aucun montant, compte ni solde ne change ; relié ne veut pas dire compte soldé : le solde du 467 reste régi par lmnp-gerant-brut. Les lignes du compte rendu gardent leur propre statut et leurs réserves ; un seul doute sur l'année ou sur le mois laisse le virement à prouver.",
+      "source": "Code de commerce, art. R123-174, 2e alinéa (version en vigueur depuis le 27/03/2007), rappelé par le BOI-BIC-DECLA-30-10-20-40, § 70 (version du 20/07/2018 lue) : tout enregistrement porte la référence de sa pièce. Fin de la phrase non relue mot pour mot. Aucun texte lu ne vise le virement d'un gérant ni le mot « relié » : méthode de contrôle interne. Comptes 108 et 467 : voir lmnp-gerant-brut.",
+      "date_texte": "2007-03-27",
+      "passage": "Tout enregistrement comptable précise l'origine, le contenu et l'imputation de chaque donnée",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent ac897f7e8c9d00cee",
+      "rapport": "docs/lots/LOT-A77vg-regle.md",
+      "auteur": "fil Claude « Finir déficits, statut et 2031 LMNP »"
+    },
+    {
+      "id": "lmnp-lettrage-conciergerie",
+      "date": "2026-12-24",
+      "choix": "Lettrage du compte 467 d'une conciergerie payée sur facture mensuelle : une facture écrite et la ligne de banque qui la paie reçoivent la même lettre. Le lien est celui qui prouve la facture (lmnp-facture-conciergerie-mensuelle) : paiement au nom de la conciergerie, au montant exact de la facture, dans les jours qui la suivent, seul candidat dans les deux sens, sans crédit du même montant dans le délai contrôlé (un remboursement après la clôture n'est pas vu) ; une somme qui tombe juste ne suffit pas. La lettre est posée seulement si la facture et son paiement sont établis, si les deux lignes sont au journal sur ce compte et si leur somme est nulle au centime ; jamais un lettrage partiel ni plusieurs factures ensemble ; sinon la ligne reste sans lettre, avec sa raison. Le paiement d'une facture de l'exercice précédent reste sans lettre tant que cette facture n'est pas au compte. Lettre provisoire et sans date tant que l'exercice est en brouillon. Le lettrage ne change aucune écriture ni aucun solde. La ligne de banque lettrée devient reliée : le document et le paiement sont rapprochés ; les lignes de charge de la facture gardent leur propre statut.",
+      "source": "BOI-CF-IOR-60-40-20, § 240 (version du 07/06/2017 lue ; définition du lettrage et de sa date dans le fichier des écritures comptables). LPF art. A47 A-1, VII : champs EcritureLet et DateLet, laissés à blanc si non utilisés (texte non relu ici). Aucun texte lu ne vise la conciergerie : méthode de contrôle interne.",
+      "date_texte": "2017-06-07",
+      "passage": "Le lettrage de l’écriture fait référence au repère utilisé dans le système comptable",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a265c5067261cfa6e",
+      "rapport": "docs/lots/LOT-A77lc-regle.md",
+      "auteur": "fil Claude « Finir déficits, statut et 2031 LMNP »"
     },
     {
       "id": "lmnp-achat-rembourse",
@@ -56,14 +82,14 @@
     {
       "id": "lmnp-lettrage-plateformes",
       "date": "2026-12-24",
-      "choix": "Lettrage du compte 467 d'une plateforme de location qui paie séjour par séjour (Airbnb, Abritel) : un versement imprimé et son paiement reçoivent la même lettre. Le groupe se forme par les documents (lignes du versement imprimé, ou pour Abritel lignes d'un même bien à la même date de paiement imprimée ; crédit de banque ou reçu PayPal qui le paie), jamais parce qu'une somme tombe juste. Des versements du même montant que rien ne départage font un seul groupe. La lettre est posée seulement si le paiement est établi, si toutes les lignes sont au journal sur ce compte et si leur somme est nulle au centime ; sinon la ligne reste sans lettre, avec sa raison. Tant que l'exercice est en brouillon, la lettre est provisoire et sans date, refaite à chaque calcul ; la lettre définitive et sa date se posent une seule fois, à la validation. Le lettrage ne change aucune écriture, aucun solde et aucun statut de preuve.",
+      "choix": "Lettrage du compte 467 d'une plateforme de location qui paie séjour par séjour (Airbnb, Abritel) : un versement imprimé et son paiement reçoivent la même lettre. Le groupe se forme par les documents (lignes du versement imprimé, ou pour Abritel lignes d'un même bien à la même date de paiement imprimée ; crédit de banque ou reçu PayPal qui le paie), jamais parce qu'une somme tombe juste. Des versements du même montant que rien ne départage font un seul groupe. La lettre est posée seulement si le paiement est établi, si toutes les lignes sont au journal sur ce compte et si leur somme est nulle au centime ; sinon la ligne reste sans lettre, avec sa raison. Tant que l'exercice est en brouillon, la lettre est provisoire et sans date, refaite à chaque calcul ; la lettre définitive et sa date se posent une seule fois, à la validation. Le lettrage ne change aucune écriture ni aucun solde. Les lignes de banque d'un groupe lettré, dont toutes les lignes autres que de banque sont déjà reliées ou prouvées, deviennent reliées : le document et le paiement sont rapprochés ; les autres lignes gardent leur propre statut.",
       "source": "BOI-CF-IOR-60-40-20, § 240 (version du 07/06/2017 lue ; définition du lettrage et de sa date dans le fichier des écritures comptables). LPF art. A47 A-1, VII : champs EcritureLet et DateLet, laissés à blanc si non utilisés (texte non relu ici). Aucun texte lu ne vise les plateformes de location : méthode de contrôle interne.",
       "date_texte": "2017-06-07",
       "passage": "Le lettrage de l’écriture fait référence au repère utilisé dans le système comptable",
       "premiere_annee": "2025",
       "verdict": "pro",
-      "relecteur": "agent ab7c271bfd97a07f6",
-      "rapport": "docs/lots/LOT-A77lg-regle.md",
+      "relecteur": "agent a5ff6f590c8a62019",
+      "rapport": "docs/lots/LOT-A77ls-regle.md",
       "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
     },
     {

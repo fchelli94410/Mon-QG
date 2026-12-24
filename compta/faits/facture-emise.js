@@ -37,8 +37,25 @@ export const RAISONS_FACTURES = {
   double: 'facture émise : n° en double (contenus différents)',
   doublon: 'facture émise : doublon possible (même client, date, référence et montants qu\'une autre facture de n° différent)',
   autre: 'facture émise : facture d\'un autre exercice que le dossier lu',
-  ordre: 'facture émise : n° plus petit qu\'une facture plus ancienne (séquence non chronologique)'
+  ordre: 'facture émise : n° plus petit qu\'une facture plus ancienne (séquence non chronologique)',
+  sansDate: 'facture émise : autre version du même n° sans date certaine (aucune version choisie)' // lot FCI-72b : posée par marquerSansDate, jamais par le lecteur
 };
+
+/**
+ * Lot FCI-72b (fiche docs/lancements/LOT-FCI-72b.json, avis « pro ») : règle unique, appelée par ventesDuJeu (journal) et ventesControlees
+ * (classement). Une version DATÉE d'un n° dont une autre version (de toute entrée de l'entité) n'a pas de date certaine reçoit
+ * RAISONS_FACTURES.sansDate dans raisons (ajout) et dans aProuver (gardé s'il est déjà posé) : jamais créance, jamais désignée par un
+ * encaissement (hors des raisons de version du lot 72a), jamais écrite.
+ * @param {{ numero: string, date: string | null, aProuver: string | null, raisons?: string[] }[]} factures @param {Set<string>} sansDate
+ */
+export function marquerSansDate(factures, sansDate) {
+  for (const f of factures) {
+    if (!f.date || !sansDate.has(String(f.numero))) continue;
+    f.raisons = [...(f.raisons || []).filter((r) => r !== RAISONS_FACTURES.sansDate), RAISONS_FACTURES.sansDate];
+    f.aProuver = f.aProuver || RAISONS_FACTURES.sansDate;
+  }
+  return factures;
+}
 
 /** montant imprimé → centimes : milliers séparés par espace, virgule ou point (ou rien), décimale point ou virgule ; le séparateur
  * suivi de 2 chiffres en fin est la décimale, les autres séparent les milliers ; null si illisible @param {string} s */

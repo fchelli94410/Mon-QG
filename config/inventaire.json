@@ -646,6 +646,8 @@
   "compta/preuves/versements-airbnb.js": "moteur",
   "compta/preuves/versements-banque.js": "moteur",
   "compta/preuves/lettrage-lmnp.js": "moteur",
+  "compta/preuves/lettrage-statut.js": "moteur",
+  "compta/preuves/virements-gerants.js": "moteur",
   "compta/preuves/somme-due-plateformes.js": "moteur",
   "compta/preuves/versements-abritel-booking.js": "moteur",
   "compta/preuves/journal-gerants-pieces.js": "moteur",

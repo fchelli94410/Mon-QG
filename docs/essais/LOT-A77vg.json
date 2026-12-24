@@ -1,0 +1,86 @@
+{
+ "lot": "A77vg",
+ "code": "f9d7be4d46671a16a9e88f424886a6c6f3eab7ca",
+ "cas": [
+  {
+   "cas": "Mois payé : récapitulatif, compte rendu et banque d'accord",
+   "conforme": true,
+   "resultat": "Conforme : virement et part « reliée ». Mesuré : copie de la vraie base : 12 virements et 24 lignes de part, 911 lignes à prouver avant, 875 après. Essai : tests/compta-lotA77vg.test.js, test « douze mois payés : virement et part reliés ensemble, sans raison ni cause ; montants, comptes, dates et soldes identiques ; rien d'autre ne change »"
+  },
+  {
+   "cas": "Mois payé avec une ligne à réserve (fonds de travaux, déclaration)",
+   "conforme": true,
+   "resultat": "Conforme : virement et part « reliée » ; la ligne à réserve et sa charge restent « à prouver ». Essai : tests/compta-lotA77vg.test.js, test « mois payé avec une ligne à réserve : virement et part reliés, la ligne à réserve et sa charge restent à prouver »"
+  },
+  {
+   "cas": "Part étrangère négative ou un lot étranger au débit",
+   "conforme": true,
+   "resultat": "Conforme : même règle, sens gardé. Essai : tests/compta-lotA77vg.test.js, test « part négative : même règle, sens gardé ; part nulle : aucune écriture, virement relié si la page et la ligne du total sont connues »"
+  },
+  {
+   "cas": "Part étrangère nulle",
+   "conforme": true,
+   "resultat": "Conforme : aucune écriture de part ; virement « reliée » si la page et la ligne du total sont connues, cherchées quand même. Essai : tests/compta-lotA77vg.test.js, test « part négative : même règle, sens gardé ; part nulle : aucune écriture, virement relié si la page et la ligne du total sont connues »"
+  },
+  {
+   "cas": "Lot inconnu, récapitulatif faux, ligne du lot différente",
+   "conforme": true,
+   "resultat": "Conforme : virement et part « à prouver ». Essai : tests/compta-lotA77vg.test.js, test « lot inconnu, récapitulatif faux, ligne du lot différente, centime d'écart, deux virements possibles, mois sans compte rendu : à prouver »"
+  },
+  {
+   "cas": "Deux virements possibles, ou un centime d'écart",
+   "conforme": true,
+   "resultat": "Conforme : « à prouver ». Essai : tests/compta-lotA77vg.test.js, test « lot inconnu, récapitulatif faux, ligne du lot différente, centime d'écart, deux virements possibles, mois sans compte rendu : à prouver »"
+  },
+  {
+   "cas": "Virement rendu, reprise d'argent ou ligne au nom du gérant à éclaircir",
+   "conforme": true,
+   "resultat": "Conforme : virement et part « à prouver » : le mois en cause ou toute l'année, comme moisPayes. Essai : tests/compta-lotA77vg.test.js, test « virement rendu, même en janvier suivant, reprise ou ligne au nom du gérant à éclaircir : le mois ou l'année à prouver »"
+  },
+  {
+   "cas": "Virement de décembre rendu en janvier ou février",
+   "conforme": true,
+   "resultat": "Conforme : vu si les relevés suivants sont en base : mois « à prouver » ; sinon pas vu, limite écrite dans la règle. Essai : tests/compta-lotA77vg.test.js, test « virement rendu, même en janvier suivant, reprise ou ligne au nom du gérant à éclaircir : le mois ou l'année à prouver »"
+  },
+  {
+   "cas": "Décembre versé en janvier suivant",
+   "conforme": true,
+   "resultat": "Conforme : rien à relier dans l'exercice ; côté janvier, un virement sans récapitulatif de l'exercice laisse toute l'année « à prouver » (prudent). Essai : tests/compta-lotA77vg.test.js, test « décembre versé en janvier suivant : rien à relier ; virement de janvier d'un mois d'avant, sans récapitulatif : toute l'année à prouver »"
+  },
+  {
+   "cas": "Part écrite mais mois non payé (solde d'avant pas versé, chaîne rompue)",
+   "conforme": true,
+   "resultat": "Conforme : part et virement « à prouver ». Essai : tests/compta-lotA77vg.test.js, test « part écrite, mois non payé (soldes qui ne se suivent pas) : part et virement à prouver, jamais l'un sans l'autre »"
+  },
+  {
+   "cas": "Page et ligne du total du récapitulatif inconnues",
+   "conforme": true,
+   "resultat": "Conforme : part et virement « à prouver ». Essai : tests/compta-lotA77vg.test.js, test « page et ligne du récapitulatif inconnues, document inconnu : virement et part à prouver »"
+  },
+  {
+   "cas": "Ligne de banque découpée en parts",
+   "conforme": true,
+   "resultat": "Conforme : virement et part « à prouver ». Essai : tests/compta-lotA77vg.test.js, test « ligne découpée, en double, à deux contenus, classée autrement : virement et part à prouver ensemble »"
+  },
+  {
+   "cas": "Identifiant en double au classement ou en banque, même identifiant avec deux contenus, classement différent de la règle, ligne avec une autre raison",
+   "conforme": true,
+   "resultat": "Conforme : virement et part « à prouver » : jamais l'un sans l'autre, sauf mois sans part. Essai : tests/compta-lotA77vg.test.js, test « ligne découpée, en double, à deux contenus, classée autrement : virement et part à prouver ensemble »"
+  },
+  {
+   "cas": "Gérant sans récapitulatif (Le Havre), personne sans gérant",
+   "conforme": true,
+   "resultat": "Conforme : rien ne change. Mesuré : copie : Le Havre, 10 virements inchangés. Essai : tests/compta-lotA77vg.test.js, test « sans gérant, gérant sans récapitulatif, famille refusée, réponse illisible : aucun virement, lignes comme aujourd'hui »"
+  },
+  {
+   "cas": "Lettrage des plateformes vide, ou instable entre les deux journaux",
+   "conforme": true,
+   "resultat": "Conforme : les virements des gérants passent quand même ; seuls ceux du lettrage tombent. Essai : tests/compta-lotA77vg-branchement.test.js, test « lettrage qui change au second journal : seule sa ligne retombe à prouver, les virements du gérant restent reliés »"
+  },
+  {
+   "cas": "Familles de conciergerie et virements du gérant dans le calcul entier",
+   "conforme": true,
+   "resultat": "Conforme : test gardé du branchement : passés pour de vrai au lettrage et au journal. Essai : tests/compta-lotA77vg-branchement.test.js, test « conciergerie : le lien d'une facture réglée arrive au lettrage et sa ligne de banque devient reliée ; sans lien : à prouver »"
+  }
+ ]
+}
