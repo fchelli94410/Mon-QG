@@ -1,0 +1,36 @@
+{
+ "lot": "recette-limite-1",
+ "code": "1eb3640329336a7da87b352e7d7799e39d7f50bd",
+ "cas": [
+  {
+   "cas": "suite de 15 min 10 s, tout vert (comme le passage 51497458522)",
+   "conforme": true,
+   "resultat": "limite lue à 25 dans le fichier par l’essai automatique ; remise à 15, l’essai échoue. Le passage réel sera lu après l’envoi"
+  },
+  {
+   "cas": "suite de 14 min 36 s, tout vert (passage 51493117496)",
+   "conforme": true,
+   "resultat": "passage plus court que la limite : aucune autre ligne du travail ne change (différence d’une seule ligne)"
+  },
+  {
+   "cas": "un essai rouge pendant la suite",
+   "conforme": true,
+   "resultat": "npm test toujours lancé seul, sans continue-on-error, et mise-en-ligne exige toujours tests et ecrans : vérifié par l’essai et par celui d’à côté"
+  },
+  {
+   "cas": "un essai bloqué sans fin",
+   "conforme": true,
+   "resultat": "limite toujours présente et bornée à 35 par l’essai (mise à 60, il échoue)"
+  },
+  {
+   "cas": "deux passages dans la file",
+   "conforme": true,
+   "resultat": "groupe « recette » inchangé, un seul passage à la fois"
+  },
+  {
+   "cas": "passage déjà dans la file, sans ce lot",
+   "conforme": true,
+   "resultat": "lu sur GitHub : chaque passage prend le fichier du commit qui l’a lancé ; le passage suivant contient ce lot"
+  }
+ ]
+}
