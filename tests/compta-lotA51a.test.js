@@ -116,7 +116,7 @@ const LIBELLES = [
   ['Rejet Prlv SFR DIGITAL MOBI', 'credit', 'CA', 'carte-a-piece'], ['Avoir AMAZON EU SARL', 'credit', 'CA', 'amazon'], ['Rejet [pret-arles]', 'credit', 'CA', 'pret-arles'], ['RETRAIT DAB', 'credit', 'CA', null],
   // deux règles conviennent : la première gagne
   ['Prlv AXA [axa-arles]', 'debit', 'CA', 'axa-arles'], ['Prlv AXA [axa-cbv]', 'debit', 'CA', 'axa-cbv'], ['Prlv AXA [axa-mtv]', 'debit', 'CA', 'axa-mtv'], ['[poste annexe : livret] | VIR SEPA [interne]', 'credit', 'BRED', 'interne-poste-annexe'],
-  ['[pret-lh]', 'debit', 'LCL', 'pret-lh'], ['[pret-mtv]', 'debit', 'LCL', 'pret-mtv'], ['PRET IMMOBILIER ECH 01/01', 'debit', 'LCL', 'pret-lcl-autre'], ['PRET IMMOBILIER ECH 01/01 | DOSSIER NO 1234567890001001', 'debit', 'LCL', 'pret-mtv'], ['PRET IMMOBILIER ECH 01/01 | DOSSIER NO 1234567890001002', 'debit', 'LCL', 'pret-lcl-autre'],
+  ['[pret-lh]', 'debit', 'LCL', 'pret-lh'], ['[pret-mtv]', 'debit', 'LCL', 'pret-mtv'], ['PRET IMMOBILIER ECH 01/01', 'debit', 'LCL', 'pret-lcl-autre'], ['PRET IMMOBILIER ECH 01/01 | DOSSIER NO 1200000000001001', 'debit', 'LCL', 'pret-mtv'], ['PRET IMMOBILIER ECH 01/01 | DOSSIER NO 1234567890001002', 'debit', 'LCL', 'pret-lcl-autre'],
   ['DE: S.A.R.L. FCI | DATE | MOTIF: loyer', 'credit', 'CA', 'loyer-fci'], ['DE: S.A.R.L. FCI | DATE', 'credit', 'CA', 'societe'], ['VIR loyer DE: S.A.R.L. FCI | DATE', 'credit', 'CA', 'societe'],
   // pied de page collé : lu avant, jamais après ; accents décomposés : aucune règle (le robot les recompose avant de classer)
   ['Prlv SFR | Page 1 / 3 | IKEA', 'debit', 'CA', 'sfr-box'], ['Magasin inconnu | Page 1 / 3 | IKEA', 'debit', 'CA', null], ['Impôt Cfe'.normalize('NFD'), 'debit', 'CA', null]

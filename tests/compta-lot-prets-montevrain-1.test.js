@@ -1,6 +1,6 @@
 // Lot prets-montevrain-1 (24/12/2026, docs/lancements/LOT-prets-montevrain-1.json) : tableau de prêt réédité en cours d'année après une
 // modification financière (lecteur « lcl-avenant »), son rangement depuis la base, et la règle de banque du nouveau dossier.
-// Tableaux, montants (centimes entiers), dates, numéros et libellés : tous inventés.
+// Tableaux, montants (centimes entiers), dates, numéros et libellés : tous inventés, sauf la fin du numéro de dossier, celle du réglage.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -101,9 +101,9 @@ test('frais sur une ligne retenue du tableau réédité : refus du prêt, dit', 
 test('règle de banque : nouveau dossier rattaché au prêt ; tout autre numéro reste dans la règle générale', () => {
   const cfg = req('../config/classement.json'), de = (/** @type {string} */ lib) => classer({ compte: 'LCL', montant: -100, libelle: lib }, cfg).regle;
   const lib = (/** @type {string} */ n) => `PRET IMMOBILIER ECH 07/12/31 07.12.31 | DOSSIER NO ${n}`, fin = '001001';
-  assert.equal(de(lib(`1234567890${fin}`)), 'pret-mtv'); // inventé
-  assert.equal(de(`${lib(`1234567890${fin}`)} | PIED`), 'pret-mtv');
-  for (const n of [`1234567890${fin}2`, `91234567890${fin}`, `123456789${fin}`, '1234567890001002', `1234567890${fin}A`]) assert.equal(de(lib(n)), 'pret-lcl-autre', n); // inventé
+  assert.equal(de(lib(`1200000000${fin}`)), 'pret-mtv'); // inventé
+  assert.equal(de(`${lib(`1200000000${fin}`)} | PIED`), 'pret-mtv');
+  for (const n of [`1234567890${fin}`, `1200000001${fin}`, `1200000000${fin}2`, `91200000000${fin}`, `120000000${fin}`, '1200000000001002', `1200000000${fin}A`]) assert.equal(de(lib(n)), 'pret-lcl-autre', n); // inventé
 });
 
 test('réglages : tableau réédité déclaré par identifiant, périodes contiguës, aucun chemin ni montant', () => {

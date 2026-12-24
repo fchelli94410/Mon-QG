@@ -298,7 +298,7 @@
   },
   {
    "id": "pret-mtv",
-   "libelle": "PRET IMMOBILIER ECH.*(X11AH|DOSSIER NO \\d{10}001001(?!\\w))|RBT ECHE.*X11AH",
+   "libelle": "PRET IMMOBILIER ECH.*(X11AH|DOSSIER NO \\d{2}0{8}001001(?!\\w))|RBT ECHE.*X11AH",
    "categorie": {
     "type": "pret",
     "pret": "montevrain-lcl"
