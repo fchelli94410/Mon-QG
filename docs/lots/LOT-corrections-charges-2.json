@@ -2,13 +2,13 @@
  "lot": "corrections-charges-2",
  "objet": "Corrections des charges comptées en trop d'un exercice clos (cas 1, 2, 4), sans écriture si la pièce est payée deux fois",
  "auteur": "Claude, fil « Rassembler les preuves Pinel Montévrain » (étape 64)",
- "relecteur": "agents indépendants af08cc0b42bb8c4c0 (dernière version), a4caac5dc1597222c, aa8dc8283ad8a2837 ; avis avant code a06aed51c3e7227a3",
+ "relecteur": "agents indépendants ac267820a3522071b (dernier ajustement), af08cc0b42bb8c4c0, a4caac5dc1597222c, aa8dc8283ad8a2837 ; avis avant code a06aed51c3e7227a3",
  "verdict": "pro",
  "graves": 0,
  "base": "7984f2c52e33231c84f53eed1c5c3aa6c1eb6402",
- "relu": "56e61eb5942cfe4418bf0ee9a82bd6050a6dd203",
+ "relu": "9d399b1e802d710c9dffb736b140c2fc08b0d23c",
  "rapport": "docs/lots/LOT-corrections-charges-2-relecture.md",
- "rapport_sha256": "c1b7230dbf6c9e02ec985d403b69487666c778c6131bbc83a6bc59b58ba32e7a",
+ "rapport_sha256": "8209a3490464b98bd8e19550fdb9bdae4966bec4f6432674302efbd654537742",
  "refus": [
   {
    "raison": "Premier relecteur (aa8dc8283ad8a2837) : second paiement de l'exercice de correction ignoré aux cas 1 et 2 ; corrigé dans a2e19820"
