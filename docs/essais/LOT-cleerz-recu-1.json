@@ -1,6 +1,6 @@
 {
  "lot": "cleerz-recu-1",
- "code": "c906ae7a382366d98c0ca87272f6b9e039776b55",
+ "code": "cee46a25bf12ac0ea7eff252e5c4443851d55db9",
  "cas": [
   {
    "cas": "Virement mensuel reçu de la conciergerie, libellé « DE: S.A.S. … MOTIF: … VERSEMENT », aujourd'hui sans règle",
@@ -20,7 +20,7 @@
   {
    "cas": "Virement reçu d'un autre émetteur (compte du propriétaire, particulier) dont le motif cite la conciergerie",
    "conforme": true,
-   "resultat": "tests/compta-lot-cleerz-recu-1.test.js, « autre émetteur » : le nom dans le motif ne suffit pas, même règle qu'avant ; tests/compta-lotA51a.test.js, même cas"
+   "resultat": "tests/compta-lot-cleerz-recu-1.test.js, « autre émetteur » : le nom dans le motif, même précédé de « DE: », ne suffit pas, même règle qu'avant ; tests/compta-lotA51a.test.js, même cas"
   },
   {
    "cas": "Émetteur au nom presque pareil (lettres collées à la suite du nom)",
