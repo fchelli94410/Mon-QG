@@ -138,7 +138,7 @@
    "service_sature": "sans objet : aucun service appelé, un réglage et des documents seulement",
    "donnee_absente": "Texte du choix : tableau de prêt qui ne s'équilibre pas = aucune écriture ; cas non prévu = « à prouver ». Choix sans passage ni rapport refusé par scripts/controle-lot.mjs"
   },
-  "tests": "Suite complète le 24/12/2026 en trois parts parallèles : un seul échec sur 4 696 essais (49-1, minuterie d'écran sous charge), relancé seul : réussi ; eslint, tsc et les sept suites .mjs : 0 échec",
+  "tests": "Suite complète le 24/12/2026 sur le lot réuni avec la recette, en quatre parts parallèles : 9072 réussis, 0 échec, 252 sautés (essais d'écran et données absentes de ce poste, joués par la recette) ; avant réunion, un essai de minuterie d'écran (49-1) a échoué une fois sous charge, réussi seul puis dans la suite ; eslint, tsc et les sept suites .mjs : 0 échec",
   "retour_arriere": "git revert du lot : l'ancienne phrase revient ; aucun code ne la lit, aucune donnée en base",
   "controle_en_ligne": "Présence du choix dans main et contrôle du lot vert ; aucun écran ni chiffre ne doit changer, rien à regarder dans l'appli"
  },
