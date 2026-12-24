@@ -1,11 +1,11 @@
 {
   "lot": "PP4",
-  "code": "c0d646dd045646f5665e169f745fcf355a622c72",
+  "code": "d2a61dce613b7fa2ef56c587872cd31f8fd1e091",
   "cas": [
     {
       "cas": "Crédit de banque et retrait PayPal du même montant, le même jour ou quelques jours avant",
       "conforme": true,
-      "resultat": "tests/compta-lotPP4.test.js, test « journal : le crédit relié passe du 471 au 108, prouvé ; seuls ces deux soldes bougent, aucun compte de résultat » réussi : 108, prouvé, aucun produit"
+      "resultat": "tests/compta-lotPP4.test.js, test « journal : le crédit relié passe du 471 au 108, prouvé ; seuls ces deux soldes bougent, aucun compte de résultat » réussi : 108, prouvé, aucun produit ; test « écriture du crédit relié : son libellé porte l'opération PayPal en face » réussi"
     },
     {
       "cas": "Retrait « à prouver » au jeu (état inconnu, frais, numéro en double, sens inattendu)",
@@ -45,7 +45,7 @@
     {
       "cas": "Débit PayPal, même du montant d'un achat ou d'un retrait",
       "conforme": true,
-      "resultat": "tests/compta-lotPP4.test.js, test « débits PayPal et achats du jeu : jamais touchés » réussi : jamais touché : reste en attente et proposé à l'écran des dépenses sans justificatif"
+      "resultat": "tests/compta-lotPP4.test.js, test « débits PayPal et achats du jeu : jamais touchés » réussi : jamais touché : reste en attente et proposé à l'écran des dépenses sans justificatif ; test « écran des dépenses sans justificatif : mêmes dépenses examinées, un débit PayPal y est proposé » réussi"
     },
     {
       "cas": "Versement d'une plateforme de location payé en banque par la société PayPal",
@@ -65,7 +65,7 @@
     {
       "cas": "Crédit déjà relié à une pièce, annulé, perso ou hors location",
       "conforme": true,
-      "resultat": "tests/compta-lotPP4.test.js, test « crédit déjà relié à une pièce, annulé, perso ou hors location : inchangé même avec un retrait en face » réussi : inchangé"
+      "resultat": "tests/compta-lotPP4.test.js, test « crédit déjà relié à une pièce, annulé, perso ou hors location : inchangé même avec un retrait en face » réussi : inchangé ; test « doute du juge des pièces (annulation, pièce candidate, verdict absent) : jamais relié » réussi"
     },
     {
       "cas": "Part d'un prélèvement de carte, ligne en double ou classée autrement que la ligne imprimée",
@@ -100,7 +100,7 @@
     {
       "cas": "Écran des dépenses sans justificatif",
       "conforme": true,
-      "resultat": "tests/compta-lotPP4.test.js, test « journal : le crédit relié passe du 471 au 108, prouvé ; seuls ces deux soldes bougent, aucun compte de résultat » réussi : mêmes dépenses examinées, mêmes décisions"
+      "resultat": "tests/compta-lotPP4.test.js, test « écran des dépenses sans justificatif : mêmes dépenses examinées, un débit PayPal y est proposé » réussi : mêmes dépenses examinées, mêmes décisions"
     },
     {
       "cas": "Crédit relié, du montant d'une échéance de prêt (journal-prets.js : crédit à prouver = échéance peut-être rendue)",
