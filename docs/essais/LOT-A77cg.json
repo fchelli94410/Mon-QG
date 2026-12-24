@@ -1,0 +1,141 @@
+{
+ "lot": "A77cg",
+ "code": "3a73d6d47695461b0569412f88302f9b868a4c67",
+ "cas": [
+  {
+   "cas": "Ligne d'un compte rendu de gérant dont le texte gardé a la même empreinte que le texte lu",
+   "conforme": true,
+   "resultat": "Conforme en test. Sur la vraie base, règle rejouée en lecture seule : les 118 lignes du gérant de Montévrain et les 48 de ses récapitulatifs ont leur montant écrit à la place dite, texte de même empreinte. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Texte gardé d'empreinte différente du texte lu (vrai cas : un gérant entier, 12 documents)",
+   "conforme": true,
+   "resultat": "Conforme en test. Vraie base : les 12 comptes rendus du Havre ont une empreinte différente, page et ligne à null, document connu. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Position hors du texte ; montant différent à cette position, même s'il est ailleurs sur la ligne (détail et total sur la même ligne)",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Document sans texte gardé, ou texte coupé avant la position",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Fait dont le document n'est pas dans la liste du jeu, ou identifiant du fichier vide",
+   "conforme": true,
+   "resultat": "Conforme en test, montants et comptes inchangés. Vraie base : 0 cas, tous les documents sont connus. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Même PDF rangé sous deux noms dans le jeu",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Part des autres lots, écrite depuis le récapitulatif du gérant",
+   "conforme": true,
+   "resultat": "Conforme en test ; rejoué sur les vraies lignes : 12 écritures, cause autre-regime. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Facture mensuelle de la conciergerie : l'écriture couvre toute la facture",
+   "conforme": true,
+   "resultat": "Conforme en test ; rejoué sur les vraies factures : 11 écritures. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Loyer écrit depuis un total dont le détail est partagé",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA77j.test.js)."
+  },
+  {
+   "cas": "Ligne à prouver avec plusieurs raisons",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Ligne « reliée »",
+   "conforme": true,
+   "resultat": "Conforme en test ; vraies lignes : 48 écritures reliées sans cause. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Facture de la conciergerie en deux charges : services reliés, achats à prouver",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Raison dont le texte n'est pas prévu (nouvelle réserve de réglages, texte changé)",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Raison composée « mois non prouvé payé : <détail> »",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Réserve de réglage qui contient elle-même une virgule, un point-virgule ou deux points",
+   "conforme": true,
+   "resultat": "Conforme en test : toutes les réserves de réglages jugées entières. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Lignes écartées (non écrites)",
+   "conforme": true,
+   "resultat": "Conforme en test (aussi tests/compta-lotA77j.test.js) ; vraies lignes écartées : une cause chacune, « déjà au 401 » sans cause. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Code écrit dans le programme mais absent de config/causes.json, ou l'inverse mal formé",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Liste vide, code hors liste, ou cause sans référence",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Montrer une pièce : nom de fichier qui contient un nom de personne ou d'entreprise",
+   "conforme": true,
+   "resultat": "Conforme en test : le nom du fichier ne sort jamais. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Fiche « forme » des journaux : champs neufs causes, causes[].code, causes[].ref, piece_ref et ses champs",
+   "conforme": true,
+   "resultat": "Conforme : champs déclarés, empreinte de la liste changée (tests/forme-journaux.test.js)."
+  },
+  {
+   "cas": "Écriture de bout en bout : gérant ou conciergerie, puis journalLmnp, puis journal rangé",
+   "conforme": true,
+   "resultat": "Conforme en test jusqu'au journal rangé (tests/compta-lotA77d.test.js)."
+  },
+  {
+   "cas": "Journal d'une société, ou écriture LMNP d'une autre famille, sans ces champs",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Saut de page collé au début de la première ligne de la page suivante",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Aucune raison de ces deux familles n'est non bloquante",
+   "conforme": true,
+   "resultat": "Conforme en test : toutes les raisons écrites dans les fichiers sont passées en revue ; celles du journal rangé aussi. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "« charge d'un mois au loyer non prouvé (…) »",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA77cg.test.js)"
+  },
+  {
+   "cas": "Deux gérants le même mois",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA77j.test.js, tests/compta-lotA77cg.test.js)."
+  },
+  {
+   "cas": "Identifiant de document absent (undefined, null, vide)",
+   "conforme": true,
+   "resultat": "Conforme en test. (tests/compta-lotA77cg.test.js)"
+  }
+ ]
+}
