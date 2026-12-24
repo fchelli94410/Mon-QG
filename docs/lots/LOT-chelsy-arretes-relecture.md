@@ -1,0 +1,10 @@
+Verdict : pro
+
+Lot chelsy-arretes, relecture indépendante du code en deux passes (agents neufs, n'ont écrit ni le lot, ni la fiche, ni les avis avant code).
+Base : 0232f4c33754ccc056efdd1f3f0b1065c2db8486
+Relu : af830f675924244d3a6cf0a48a5b0edbd5693284
+
+Passe 1 (agent aafbaebf6a4a0f315, 72a8b0a0..5f04e7bb) : pro, 0 GRAVE. Une seule clé ajoutée (entites.CHELSY.arretes, avec son libellé), code arretesDuJournal inchangé ; test « société sans arrêtés » de tests/journal-validable.test.js gardé en entier sur réglages copiés ; assertion de tests/fci-b3-78a2c.test.js passée à true, jamais retirée ; retirer l'option fait échouer 2 tests ; aucune valeur réelle. MOYEN : le piège « DAT à 0 opération » n'était pas vraiment prouvé (mutation !r.operations non vue). FAIBLE : « à-nouveau à prouver » non vérifié dans arretes-2 ; pièges double relevé et mois manquant reposent sur la règle FCI (admis par la fiche).
+Corrections (0ba20a98) : arretes-2 et arretes-4 renforcés, les deux mutations sont maintenant vues (essayées). La suite entière a montré que trois autres fichiers d'essai supposaient Chelsy sans l'option : tests/chelsy-c1-journal.test.js (relevés inventés sans soldes imprimés : config de l'essai sans l'option, les arrêtés étant jugés dans tests/chelsy-arretes.test.js), tests/forme-journaux.test.js (attendu de Chelsy = true, cas « sans » sur réglages copiés ; vrai rangement : option retirée le temps de l'essai, rendue par t.after) et, par ricochet, le test de panne 51e de chelsy-dat-classement (redevenu probant).
+Passe 2 (agent a1abe5be0511590a9, 5f04e7bb..0ba20a98) : pro, 0 GRAVE, 0 MOYEN. Aucun test affaibli en silence ; le retrait d'option dans chelsy-c1-journal ne cache aucun défaut de Chelsy (les pannes de tests/regles-choix.json visant ce fichier touchent du code étranger aux arrêtés et redeviennent probantes) ; t.after joué même en échec ; ordre des tests sans risque. FAIBLE : cas « arrêté faux après le premier » non essayé (ne l'était pas avant) ; retrait de l'option du vrai rangement non vérifié par une assertion.
+Suite entière après fusion de la recette : 9 833 essais, 9 580 réussis, 0 échec, 253 sautés.
