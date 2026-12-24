@@ -1,0 +1,204 @@
+{
+ "lot": "energie-eau-1",
+ "objet": "Facture d'électricité, de gaz ou d'eau du bien loué, reliée à son paiement : compte 606100, à prouver",
+ "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+ "relecteur": "agents indépendants a6b20deb268935982 et ab2c1600978939481",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "Première version : pluriels et synonymes d'exclusion oubliés, un cas de la fiche mal prouvé (agent a6b20deb268935982)"
+  }
+ ],
+ "base": "a6399aa5f47575c6ba41743689979ead275fb3e4",
+ "relu": "c4ed52a98b5dbc5913d693ca1cce043fb6256c6f",
+ "rapport": "docs/lots/LOT-energie-eau-1-relecture.md",
+ "rapport_sha256": "3df5825ca4c49272efac9abda42bef4a1cd0e24b19c414a07c788cf632644f1c",
+ "regles_comptables": [
+  "lmnp-energie-eau-sur-piece"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Lignes « à prouver » de la location meublée 2025 qui ont déjà papier et paiement : factures d'électricité, de gaz et d'eau du bien loué, reliées à leur prélèvement : les écrire au compte des fournitures non stockables au lieu du compte d'attente, toujours « à prouver », avec leurs réserves",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « facture d'électricité, de gaz ou d'eau reliée à son paiement : 606100, avec ses réserves » ; tests/compta-energie-eau-1.test.js, test « échéance, impayé, matériel, travaux, combustible, entretien, dépôt de garantie : attente » ; tests/compta-energie-eau-1.test.js, test « type autre que facture : échéance « autre », appel de fonds, avoir, ticket : attente »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Facture mensuelle d'électricité d'un bien à part privée, montant égal au prélèvement",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « facture d'électricité, de gaz ou d'eau reliée à son paiement : 606100, avec ses réserves » réussi : 606100, à prouver, réserves : période non lue, part privée à retirer"
+   },
+   {
+    "cas": "Facture d'eau payée en une fois, même montant",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « facture d'électricité, de gaz ou d'eau reliée à son paiement : 606100, avec ses réserves » réussi : 606100, à prouver, réserve de période"
+   },
+   {
+    "cas": "Facture d'électricité lue par image, montant pas encore vérifié",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « montant différent, non vérifié, crédit, remboursement : attente ; plusieurs factures à la somme juste : 606100 » réussi : compte d'attente, comme aujourd'hui"
+   },
+   {
+    "cas": "Échéance d'un calendrier de prélèvements imprimée sur la facture d'eau (type « autre »)",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « type autre que facture : échéance « autre », appel de fonds, avoir, ticket : attente » réussi : compte d'attente : type hors liste ; la facture et ses échéances jamais comptées deux fois"
+   },
+   {
+    "cas": "Facture d'eau semestrielle dont une partie est déjà prélevée : reste payé différent du total",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « montant différent, non vérifié, crédit, remboursement : attente ; plusieurs factures à la somme juste : 606100 » réussi : compte d'attente : montant différent"
+   },
+   {
+    "cas": "Facture d'eau classée « appel de fonds » à la lecture",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « type autre que facture : échéance « autre », appel de fonds, avoir, ticket : attente » réussi : compte d'attente : type hors liste, rien de corrigé en silence"
+   },
+   {
+    "cas": "Remboursement d'un trop-perçu d'eau (crédit)",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « montant différent, non vérifié, crédit, remboursement : attente ; plusieurs factures à la somme juste : 606100 » réussi : jamais une charge négative : compte d'attente"
+   },
+   {
+    "cas": "Facture de l'année d'avant prélevée en janvier",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « autre exercice, autre entité, bien absent, inconnu ou différent du dossier, nature illisible : attente » réussi : compte d'attente : pièce d'un autre exercice"
+   },
+   {
+    "cas": "Facture de janvier de l'exercice, consommation de décembre d'avant",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « facture d'électricité, de gaz ou d'eau reliée à son paiement : 606100, avec ses réserves » réussi : 606100 avec la réserve de période, jamais « prouvé »"
+   },
+   {
+    "cas": "Facture de décembre payée en janvier suivant",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « facture de décembre payée après la clôture : dette au 606100, mêmes refus » réussi : jamais écrite comme payée ; dette de clôture seulement si son paiement est lu, 6061 contre 401"
+   },
+   {
+    "cas": "Facture d'un autre bien que celui du dossier, ou bien non noté",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « autre exercice, autre entité, bien absent, inconnu ou différent du dossier, nature illisible : attente » réussi : compte d'attente"
+   },
+   {
+    "cas": "Raccordement, branchement, travaux, pose de compteur, chaudière, radiateur, borne, matériel sur une pièce d'énergie ou d'eau",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « échéance, impayé, matériel, travaux, combustible, entretien, dépôt de garantie : attente » réussi : compte d'attente : à immobiliser ou à trancher"
+   },
+   {
+    "cas": "Échéancier, calendrier de prélèvements ou mensualité écrits dans la remarque",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « échéance, impayé, matériel, travaux, combustible, entretien, dépôt de garantie : attente » réussi : compte d'attente : échéance, pas facture"
+   },
+   {
+    "cas": "Facture d'électricité au nom d'une autre entité",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « autre exercice, autre entité, bien absent, inconnu ou différent du dossier, nature illisible : attente » réussi : compte d'attente : pièce d'une autre entité"
+   },
+   {
+    "cas": "Avoir d'énergie",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « type autre que facture : échéance « autre », appel de fonds, avoir, ticket : attente » réussi : compte d'attente : type hors liste"
+   },
+   {
+    "cas": "Remarque qui parle de pages en plus ou de la date de prélèvement",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « facture d'électricité, de gaz ou d'eau reliée à son paiement : 606100, avec ses réserves » réussi : ne gêne pas le choix du compte"
+   },
+   {
+    "cas": "Deux factures d'énergie payées ensemble",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « montant différent, non vérifié, crédit, remboursement : attente ; plusieurs factures à la somme juste : 606100 » réussi : 606100 si la somme est juste ; énergie et ménage ensemble : compte d'attente"
+   },
+   {
+    "cas": "Prélèvement déjà classé par une règle à compte fixe",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « règle de classement à compte fixe : elle passe avant la pièce, une seule charge ; sans elle, le compte vient de la pièce » réussi : inchangé"
+   },
+   {
+    "cas": "Facture d'électricité de décembre prélevée en janvier suivant par une règle à compte fixe",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « règle de classement à compte fixe : elle passe avant la pièce, une seule charge ; sans elle, le compte vient de la pièce » réussi ; tests/compta-energie-eau-1.test.js, test « facture de décembre payée après la clôture : dette au 606100, mêmes refus » réussi ; limite du règlement de l'exercice suivant écrite dans docs/PLAN-RECONSTRUCTION.md : dette 606100 contre 401 sur l'exercice ; en N+1 le paiement n'est pas encore imputé au 401 : limite dite, ligne à prouver, à régler avant tout chiffre N+1"
+   },
+   {
+    "cas": "Facture annuelle de régularisation après mensualités : total différent du solde prélevé",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « montant différent, non vérifié, crédit, remboursement : attente ; plusieurs factures à la somme juste : 606100 » réussi : compte d'attente : montant différent, aucune mensualité chargée deux fois"
+   },
+   {
+    "cas": "Calendrier de prélèvements noté comme facture, montant d'une mensualité",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « échéance, impayé, matériel, travaux, combustible, entretien, dépôt de garantie : attente » réussi : compte d'attente : échéance, pas facture"
+   },
+   {
+    "cas": "Facture avec solde antérieur, impayé ou relance écrits dans la remarque",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « échéance, impayé, matériel, travaux, combustible, entretien, dépôt de garantie : attente » réussi : compte d'attente"
+   },
+   {
+    "cas": "Pompe à chaleur, cumulus, poêle ou panneaux photovoltaïques sur une pièce d'énergie",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « échéance, impayé, matériel, travaux, combustible, entretien, dépôt de garantie : attente » réussi : compte d'attente : à immobiliser ou à trancher"
+   },
+   {
+    "cas": "Carburant, fioul, granulés ou bouteille de gaz notés en énergie",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « échéance, impayé, matériel, travaux, combustible, entretien, dépôt de garantie : attente » réussi : compte d'attente : pas une fourniture non stockable"
+   },
+   {
+    "cas": "Contrat d'entretien, ramonage ou intervention de plombier noté en énergie ou en eau",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « échéance, impayé, matériel, travaux, combustible, entretien, dépôt de garantie : attente » réussi : compte d'attente : autre compte à trancher"
+   },
+   {
+    "cas": "Dépôt de garantie ou caution facturé par un fournisseur d'énergie ou d'eau",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « échéance, impayé, matériel, travaux, combustible, entretien, dépôt de garantie : attente » réussi : compte d'attente : pas une charge"
+   },
+   {
+    "cas": "Facture dont la période lue est entièrement dans l'exercice d'avant",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « autre exercice, autre entité, bien absent, inconnu ou différent du dossier, nature illisible : attente » réussi : compte d'attente : période hors de l'exercice"
+   },
+   {
+    "cas": "Facture qui mentionne le relevé du compteur ou la date d'échéance",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « facture d'électricité, de gaz ou d'eau reliée à son paiement : 606100, avec ses réserves » réussi : 606100, à prouver : la mention seule n'écarte pas une facture"
+   },
+   {
+    "cas": "Facture d'énergie et facture d'eau payées ensemble",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « montant différent, non vérifié, crédit, remboursement : attente ; plusieurs factures à la somme juste : 606100 » réussi : 606100 si la somme est juste"
+   },
+   {
+    "cas": "Même facture en double (duplicata) pour un seul prélèvement",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « montant différent, non vérifié, crédit, remboursement : attente ; plusieurs factures à la somme juste : 606100 » réussi : compte d'attente : somme différente ou pièce ambiguë, jamais deux charges"
+   },
+   {
+    "cas": "Internet, téléphone",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « autre exercice, autre entité, bien absent, inconnu ou différent du dossier, nature illisible : attente » réussi : inchangés : hors liste"
+   },
+   {
+    "cas": "Autre exercice, autre personne, autre fournisseur",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js : année, fournisseur et biens inventés dans tous les essais ; tests/config-sans-montant.test.js réussi : même résultat ; aucun nom de fournisseur ni de bien dans le code ou la liste"
+   },
+   {
+    "cas": "Autres natures de la liste",
+    "fait": true,
+    "preuve": "tests/compta-energie-eau-1.test.js, test « raisons et réserves : chacune a son code de cause ; aucun nom de fournisseur ni de bien dans la liste ; autres natures inchangées » réussi ; tests/compta-lotA77f.test.js réussi : mêmes comptes, mêmes raisons qu'avant"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-energie-eau-1.test.js, test « autre exercice, autre entité, bien absent, inconnu ou différent du dossier, nature illisible : attente »",
+   "service_sature": "Fonction pure et réglage, aucune lecture ajoutée ; pièces non fournies : tests/compta-energie-eau-1.test.js, test « autre exercice, autre entité, bien absent, inconnu ou différent du dossier, nature illisible : attente »",
+   "donnee_absente": "tests/compta-energie-eau-1.test.js, test « montant différent, non vérifié, crédit, remboursement : attente ; plusieurs factures à la somme juste : 606100 » ; tests/compta-energie-eau-1.test.js, test « autre exercice, autre entité, bien absent, inconnu ou différent du dossier, nature illisible : attente »"
+  },
+  "tests": "suite entière en quatre parts après la réunion : environ 9 980 essais réussis ; deux essais de durée en échec sous la charge, réussis seuls ; types, style et syntaxe : 0 erreur",
+  "retour_arriere": "git revert du lot : les lignes reviennent au compte d'attente au calcul suivant",
+  "controle_en_ligne": "Après un recalcul de 2025, lecture seule : prélèvements d'énergie reliés au 606100, à prouver ; échéances d'eau toujours en attente ; banque et autres natures inchangées"
+ }
+}
