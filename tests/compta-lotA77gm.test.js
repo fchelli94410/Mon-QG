@@ -187,9 +187,9 @@ test('adresse : année ou format illisible, autre méthode, personne non connect
   for (const q of ['&format=pdf', '&format=csv&format=csv']) assert.equal((await m.appel(`&an=${AN}${q}`)).s, 400, q);
   assert.equal((await m.appel(`&an=${AN}`, { method: 'POST' })).s, 405);
   assert.equal((await m.appel(`&an=${AN}`, { guard: () => false })).s, undefined, 'garde refusée : plus rien n\'est lu');
-  const garde = { ...process.env }; Object.assign(process.env, { APP_PASSWORD: 'essai', NOTION_TOKEN: 'essai' });
+  const garde = { ...process.env }; for (const n of ['APP_PASSWORD', 'NOTION_TOKEN']) process.env[n] = n.repeat(4); // réglages inventés
   try { /** @type {any} */ const res = { setHeader() {}, end() {} }; assert.equal(guard({ url: '/api/home?op=grand-livre-lmnp', method: 'GET', headers: {} }, res), false); assert.equal(res.statusCode, 401); } finally { process.env = garde; }
-  Object.assign(process.env, { APP_PASSWORD: 'essai', NOTION_TOKEN: 'essai', ROBOT_LECTURE: 'x'.repeat(40) });
+  for (const n of ['APP_PASSWORD', 'NOTION_TOKEN', 'ROBOT_LECTURE']) process.env[n] = n.repeat(4); // réglages inventés
   try {
     let cookie = ''; setLectureCookie({ setHeader: (/** @type {string} */ _k, /** @type {string} */ v) => { cookie = v.split(';')[0]; } });
     const passe = (/** @type {string} */ op) => { /** @type {any} */ const res = { setHeader() {}, end() {} }; return [guard({ url: `/api/home?op=${op}`, method: 'GET', headers: { cookie } }, res), res.statusCode]; };
