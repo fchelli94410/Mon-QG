@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { empreinteOuverture } from '../compta/preuves/ouverture-lue.js';
 import { VERSION_OUVERTURE_ENTITE } from '../compta/preuves/ouverture-entite.js';
 import { demanderJournal, demanderJournalProvisoire, ouvertureEcrite, rangerJournalEntite, reponseProvisoire } from '../api/_compta_journal_entite.js';
+import { journalEntite as calculer } from '../compta/faits/journal-entite.js';
 import { rangerFormeFec } from '../api/_compta_fec_forme.js';
 import { opAutorisee } from '../api/_compta_acces.js';
 import { journalEntite, journalProvisoire } from '../compta/preuves/pieces-entite.mjs';
@@ -115,11 +116,27 @@ test('à-nouveaux différents de l\'ouverture ou refusés : rien de rangé, nomb
   const j = (/** @type {any[][]} */ ...an) => ({ ecritures: an.map((lignes) => ({ origine: 'ouverture', lignes })) });
   assert.equal(ouvertureEcrite(j(lues), lues), true);
   for (const x of [j(), j(lues, lues), j([lues[0]]), j([...lues, l('512001', 0, 0)]), j([lues[0], l('401000', 9, 0)]), j([lues[0], l('401100', 9, 0, 'FX')]), j([l('101300', 0, 8), l('401000', 8, 0, 'FX')])]) assert.equal(ouvertureEcrite(x, lues), false, JSON.stringify(x));
-  const s = readFileSync('api/_compta_journal_entite.js', 'utf8'); assert.ok(s.indexOf('!ouvertureEcrite(j, ouverture.lignes)') > 0 && s.indexOf('!ouvertureEcrite(j, ouverture.lignes)') < s.indexOf('faits.ajouter([jeu'), 'contrôle avant le rangement');
+  // branché : le vrai calcul, puis une ligne d'ouverture perdue ou toute l'écriture refusée
+  for (const abime of [(/** @type {any} */ x) => x.ecritures[0].lignes.pop(), (/** @type {any} */ x) => x.controles.refusees.push(x.ecritures.shift())]) for (const E of SOCIETES) {
+    const m = await monde(E), r = await demanderJournalProvisoire(AN, E, { ...m.d(), calcul: (/** @type {any} */ o) => { const v = calculer(o); abime(v.journal); return v; } });
+    assert.deepEqual([r.ok, r.code, await m.range()], [false, 'a-nouveaux-differents', null], E);
+  }
   const p = await robot({ ok: false, code: 'a-nouveaux-differents', refusees: 1, erreur: 'écriture d’à-nouveaux différente de l’ouverture lue' }); assert.equal(p.c, 1); assert.match(p.t, /1 écriture\(s\) refusée\(s\)/);
   const k = { equilibre: true, refusees: [], lignes_banque: { attendu: 0, ecritures: 0 }, soldes_banque: [], a_prouver: [], virement_interne_solde: 0, ok: true }, dire = (/** @type {any} */ x) => reponseProvisoire({ ecritures: [], controles: { ...k, ...x } }, JOURNAL.FCI, false);
   assert.equal(dire({}).controlesOk, true); assert.equal(dire({ equilibre: false }).controlesOk, false);
   const r = dire({ refusees: [{}] }); assert.equal(r.controlesOk, false); assert.match((await robot(r)).t, /::error::.*1 refusée\(s\)/);
+});
+
+test('l\'exercice devient à juger : définitif calculé à neuf, provisoire laissé tel quel ; sans jour donné, le vrai jour', async () => {
+  for (const E of SOCIETES) {
+    const m = await monde(E, { jeux: banque(E) }); await m.provisoire(); const avant = await m.range(), apres = { ...m.d(), jour: `${AN + 1}-05-01` };
+    assert.equal((await demanderJournalProvisoire(AN, E, apres)).code, 'exercice-a-juger'); assert.equal((await demanderJournal(AN, E, apres)).ok, true);
+    const v = await m.vrai(); assert.equal(v.provisoire, undefined); assert.ok(v.comparaison); assert.deepEqual(await m.range(), avant);
+  }
+  const an = new Date().getFullYear(), annees = { jugees: [], limite: '04-30' };
+  assert.equal((await demanderJournal(an, 'FCI', { annees })).code, 'exercice-pas-a-juger');
+  assert.equal((await demanderJournalProvisoire(an + 1, 'FCI', { annees })).code, 'exercice-pas-commence');
+  assert.equal((await demanderJournalProvisoire(an - 2, 'FCI', { annees })).code, 'exercice-a-juger');
 });
 
 test('papiers déjà en base : comptés à part, sans écriture de fin d\'année inventée ; rien n\'est demandé au robot', async () => {
