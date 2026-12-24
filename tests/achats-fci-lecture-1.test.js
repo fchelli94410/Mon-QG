@@ -136,7 +136,8 @@ test('achats-7 : HT + TVA = TTC, taux', () => {
   refus(tableau({ lignesTva: ['       TVA 20 %           40,00', '       TVA 10 %           0,00'] }), R.taux); // inventé
   seul(tableau({ detail: ['TVA2                  20            200,00           190,00                  40,00'] }), R.taux); // inventé
   seul(tableau({ detail: ['TVA2                  20            200,00           200,00                  40,00', 'TVA3                  10            10,00           10,00                  1,00'] }), R.taux); // inventé
-  for (const x of ['TVA non applicable, article 293 B du CGI', 'Autoliquidation', 'Reverse charge']) seul(honoraires({ fin: [x] }), R.taux);
+  for (const x of ['Autoliquidation', 'Reverse charge']) seul(honoraires({ fin: [x] }), R.taux);
+  refus(honoraires({ fin: ['TVA non applicable, article 293 B du CGI'] }), R.taux, R.mention); // contredit aussi la mention d'encaissement
 });
 
 test('achats-8 : lignes : somme, quantité × prix, une seule ligne chiffrée au modèle tableau, colonnes remplies', () => {
@@ -303,10 +304,14 @@ test('achats-19 : remarques de la relecture : chaque passage sans raison devient
 });
 
 // ---------- lot achats-fci-lecture-2 ----------
-test('achats-20 : mention sur la TVA niée, même loin ou coupée par un retour à la ligne ; phrase sans rapport sans effet', () => {
-  const D = 'option pour le paiement de la taxe d\'après les débits';
-  for (const x of [`Nous n'avons pas exercé l'${D}`, `Nous n'avons pas exercé\n      l'${D}`, `Absence d'${D}`, `Renonciation à l'${D}`, `La société a renoncé à l'${D}`, 'TVA sur les débits (non)', 'TVA sur les débits : option non exercée', 'TVA sur les débits - non']) assert.equal(seul(honoraires({ mention: x }), R.mention).mention, 'inconnue', x);
-  for (const x of ['Pas d\'escompte. TVA sur les encaissements', 'Nous n\'accordons pas d\'escompte. TVA sur les encaissements', 'Nous ne pratiquons pas d\'escompte\nTVA sur les encaissements', 'Nous ne pratiquons pas d\'escompte        TVA sur les encaissements', 'TVA sur les encaissements\nAucun escompte. Non soumis à retenue']) assert.equal(ok(honoraires({ mention: x })).mention, 'encaissements', x);
+test('achats-20 : mention sur la TVA niée, devant ou derrière, même coupée par un retour à la ligne ou une colonne ; absence d\'escompte sans effet', () => {
+  const D = 'option pour le paiement de la taxe d\'après les débits', V = 'TVA sur les débits';
+  for (const x of [`Nous n'avons pas exercé l'${D}`, `Nous n'avons pas exercé\n      l'${D}`, `Absence d'${D}`, `Renonciation à l'${D}`, `La société a renoncé à l'${D}`,
+    `Nous n'avons pas opté pour la\n${V}`, `Nous n'avons pas opté pour la        ${V}`, `Pas d'option pour la ${V}`, `Sans option pour la ${V}`, `Aucune option pour la ${V}`, `Non soumis à la ${V}`, `Prestataire non assujetti à la ${V}`,
+    `Nous n'accordons pas d'escompte et n'avons pas opté pour la ${V}`,
+    ...[' (non)', ' : option non exercée', ' - non', ' :      Non', '\nNon applicable', ' :      NON', ' : pas d\'option', ' : aucune', ' : sans objet', ' : option refusée', ' : oui / non', ' (option non levée)', '. Pas d\'escompte. Non applicable'].map((y) => V + y)]) assert.equal(seul(honoraires({ mention: x }), R.mention).mention, 'inconnue', x);
+  for (const x of ['Pas d\'escompte. TVA sur les encaissements', 'Le matériel n\'est pas repris. TVA sur les encaissements', 'Nous ne pratiquons pas d\'escompte\nTVA sur les encaissements', 'Nous n\'accordons pas d\'escompte, TVA sur les encaissements', 'Escompte : néant        TVA sur les encaissements', 'TVA sur les encaissements\nAucun escompte pour paiement anticipé'])
+    for (const t of [honoraires({ mention: x }), tableau({ mention: x })]) assert.equal(ok(t).mention, 'encaissements', x);
 });
 
 test('achats-21 : libellé à cheval sur sa colonne, coupe sur une lettre ou sur une espace ; colonne Article remplie', () => {
@@ -317,16 +322,18 @@ test('achats-21 : libellé à cheval sur sa colonne, coupe sur une lettre ou sur
 });
 
 test('achats-22 : net à payer : autres étiquettes, valeur absente, règlement sans décimales ; phrases sans effet', () => {
-  for (const x of ['Reste dû', 'Solde dû', 'SOLDE DÛ', 'Montant à payer', 'Montant à régler :']) { seul(honoraires({ fin: [`      ${x}        100,00 €`] }), R.net); ok(honoraires({ fin: [`      ${x}        120,00 €`] })); } // inventé
+  for (const x of ['Reste dû', 'Solde dû', 'SOLDE DÛ', 'Montant à payer', 'Montant à régler :', 'Solde restant dû', 'Montant restant dû', 'Net dû', 'Total dû', 'Reste à devoir', '- Reste dû TTC']) { seul(honoraires({ fin: [`      ${x}        100,00 €`] }), R.net); ok(honoraires({ fin: [`      ${x}        120,00 €`] })); } // inventé
   for (const x of ['Reste dû', 'Net à payer', 'Montant dû', 'Montant à payer', 'Déjà réglé', 'Avance versée']) seul(honoraires({ fin: [`      ${x}`, '                     120,00 €'] }), R.net); // inventé
-  for (const x of ['Avance versée        20 €', 'Déjà réglé        120 €', 'Déjà réglé le 05/09/2025', 'Acompte      20 €', 'Avance du 01/09 : 20,00 €', 'dont avance déjà faite : 20,00 €']) seul(honoraires({ fin: [`      ${x}`] }), R.net); // inventé
+  for (const x of ['Avance versée        20 €', 'Déjà réglé        120 €', 'Déjà réglé le 05/09/2025', 'Acompte      20 €', 'Avance du 01/09 : 20,00 €', 'dont avance déjà faite : 20,00 €', '- Avance versée 20 €', 'Règlement reçu        20,00 €', 'Arrhes        20 €']) seul(honoraires({ fin: [`      ${x}`] }), R.net); // inventé
   for (const x of ['Acompte de 30 % à la commande', 'Tout solde dû porte intérêt au taux légal', 'solde dû porte intérêt', 'Tout acompte versé reste acquis après 8 jours', 'Avoir un compte à jour facilite le règlement']) ok(honoraires({ fin: [x] }));
+  for (const x of ['Montant à payer à réception de facture', 'Solde dû à réception', 'Avances et acomptes : art. L441-10', '      Avance']) ok(honoraires({ fin: [x] }));
 });
 
 test('achats-23 : avoirs au pluriel, n° étranger à points, couronnes, longues suites d\'espaces', () => {
   assert.equal(refus(honoraires({ titre: 'Avoirs' }), R.avoir).etiquette, 'avoir');
   seul(honoraires({ fin: ['TVA : BE 0000.000.000'] }), R.fournisseur);
-  for (const x of ['Montants en SEK', '100 DKK', 'Couronnes']) seul(honoraires({ fin: [x] }), R.devise);
+  for (const x of ['Montants en SEK', '100 DKK', 'Couronnes danoises']) seul(honoraires({ fin: [x] }), R.devise);
+  ok(honoraires({ fin: ['12 rue des Couronnes', 'TVA DE 05.09.2025'] }));
   const t0 = Date.now(), blanc = ' '.repeat(60000);
   ok(honoraires({ fin: [`${blanc}x`, ...Array(20000).fill(''), 'x', `x${blanc}x`] })); lire(tableau({ plus: [`${blanc}x`] }));
   assert.ok(Date.now() - t0 < 1000, `${Date.now() - t0} ms`);
