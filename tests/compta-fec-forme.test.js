@@ -172,3 +172,16 @@ test('robot : une ligne par société, erreurs de forme non bloquantes, panne = 
   const route = readFileSync('api/compta.js', 'utf8'); assert.match(route, /\n    if \(op === 'formefec' && req\.method === 'POST'\) return send\(res, 200, await \(await import\('\.\/_compta_fec_forme\.js'\)\)\.rangerFormeFec\(Number\(u\.get\('an'\)\), String\(u\.get\('entite'\) \|\| ''\)\)\)/); assert.match(route, /'liasseentite', 'formefec',/);
   const s = readFileSync('compta/preuves/pieces-entite.mjs', 'utf8'), i = s.indexOf('c = Math.max(c, await formeFec('); assert.ok(i > s.indexOf('op=journalentite&') && i < s.indexOf('op=liasseentite&'));
 });
+
+// Lot FCI-71i : l'extourne des sociétés (natures_pieces de config/journal-entites.json, lue par journalDe) est dite « pièce interne »
+test('71i-7 : config réelle FCI et CHELSY : extourne au journal OD = date-piece-interne, jamais date-piece-non-rangee', async () => {
+  const { journalDe } = await import('../compta/faits/journal.js');
+  for (const ent of ['FCI', 'CHELSY']) {
+    const cfg = { ...CFG, natures_pieces: journalDe(ent).natures_pieces };
+    const j = JOURNAL();
+    j.ecritures.splice(1, 0, E('OD', 1, `${AN}-01-01`, [L('768000', 500), L('518800', -500)], { origine: 'od', source: 'extourne-518800' })); // inventé
+    const r = formeFec({ an: AN, journal: j, cfg, communs: COMMUNS, fecAvant: AVANT(), siren: SIREN });
+    assert.equal(r.dits['date-piece-interne'], 2, ent);
+    assert.ok(!r.erreurs['date-piece-non-rangee'], ent);
+  }
+});
