@@ -221,6 +221,16 @@ export function depotSupabase(opts = {}) {
       // lot base 1 (relecture) : plafond atteint = erreur, jamais une lecture coupée en silence
       throw new Error(`etatPrefixe ${p} : plus de 50 000 lignes, lecture incomplète refusée`);
     },
+    // lot tva-factures-texte-1 : clés et noms seulement (jamais le contenu), filtrés par la base : clé commençant par p, valeur.nom contenant le mot
+    async etatNoms(p, mot) {
+      const out = [];
+      for (let n = 0; n < 50; n++) {
+        const l = (await appel(`qg_etat?select=cle,nom:valeur->>nom&cle=like.${encodeURIComponent(p + '*')}&valeur->>nom=ilike.${encodeURIComponent(`*${mot}*`)}&order=cle&limit=1000&offset=${n * 1000}`)) || [];
+        out.push(...l);
+        if (l.length < 1000) return out;
+      }
+      throw new Error('etatNoms : trop de lignes, lecture incomplète refusée');
+    },
     async etatEcrire(c, valeur) { await this.listeEcrire(c, valeur); },
     ...etatConditionnelBase(appel), // etatLireMaj, etatEcrireSi (lot SJ-2d)
     // 20/12 (lot 13, base des pièces) : plusieurs clés en une lecture (lots de 80, en parallèle) : une recherche reste sous 3 s
@@ -279,6 +289,7 @@ export function depotMemoire(depart = [], { panne = null } = {}) {
     etat,
     async etatLire(c) { return etat.has(c) ? etat.get(c) : null; },
     async etatPrefixe(p) { return [...etat].filter(([c]) => c.startsWith(p)).map(([, v]) => v); },
+    async etatNoms(p, mot) { return [...etat].filter(([c, v]) => c.startsWith(p) && v && String(v.nom ?? '').toLowerCase().includes(mot.toLowerCase())).map(([cle, v]) => ({ cle, nom: v.nom })).sort((a, b) => (a.cle < b.cle ? -1 : 1)); },
     async etatEcrire(c, v) { conditionnel.dater(c); etat.set(c, v); },
     etatLireMaj: conditionnel.etatLireMaj, etatEcrireSi: conditionnel.etatEcrireSi,
     async retirer(id) { if (panne) throw new Error(panne); const n = [CLE_FACTURE + id, CLE_CONTROLE + id].filter((c) => etat.delete(c)).length; return { fiches: t.delete(id) ? 1 : 0, etats: n }; },
