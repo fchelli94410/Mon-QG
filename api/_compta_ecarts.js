@@ -3,7 +3,7 @@
 // ou annule un choix de l'utilisateur connecté, ou un groupe entier en une seule écriture (tout ou rien), dans ecarts-choix, historique jamais raccourci. Aucun robot n'écrit ces choix, aucun calcul
 // ne les lit. Journal du serveur : action, code et nombre d'essais seulement.
 import { depotSupabase } from './_pieces.js';
-import { enregistrerChoix, valeurDe } from './_ecriture_personne.js';
+import { enregistrerChoix, valeurDe } from './_compta_ecriture_personne.js';
 import { readBody } from './_lib.js';
 import { tauxFiscal } from './_fiscalite.js';
 import { appliquer, appliquerLot, demandeLue, lotLu, vueEcarts } from '../compta/preuves/ecarts-constates.js';

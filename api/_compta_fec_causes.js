@@ -4,7 +4,7 @@
 // journal de la location meublée. Journal du serveur : action, code et nombres seulement.
 import { depotSupabase } from './_pieces.js';
 import { readBody } from './_lib.js';
-import { enregistrerChoix, valeurDe } from './_ecriture_personne.js';
+import { enregistrerChoix, valeurDe } from './_compta_ecriture_personne.js';
 import { appliquerCauses, demandeCauses, vueCauses } from '../compta/preuves/fec-causes-ecrites.js';
 
 /** clés d'une année : propositions, puis validées */
