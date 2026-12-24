@@ -1,0 +1,163 @@
+{
+ "lot": "sauvegarde-nouveau-1",
+ "demande": [
+  "« Chaque robot ne lit que ce qui est nouveau » (coordinateur, 23/12 23 h 24 UTC, d’après les messages de Franck), premier robot : la Sauvegarde, seule encore en marche. La nuit, elle ne lit plus dans la base que les lignes d’état nouvelles ou changées ; la copie de la nuit reste complète, restaurée et comparée chaque nuit comme avant."
+ ],
+ "existant": "sauvegarde.yml relit chaque nuit dix tables en entier par scripts/lire-base.mjs et le relais supabase/functions/sauvegarde/relais.js. Mesuré dans le journal du 23/12 : 30,8 Mo reçus, dont 29,9 pour qg_etat seul ; les neuf autres tables : 0,9 Mo, laissées telles quelles. Mesuré dans la base le 24/12 : 35 004 lignes d’état, 3 692 changées en 24 h (4,2 Mo sur 42,5 stockés). Chaque ligne a une date « maj », écrite par tout le code qui écrit (relu : aucune écriture sans elle), mais une correction à la main en SQL peut l’oublier. La copie de la veille existe, chiffrée avec une clé publique : le robot ne peut pas la rouvrir (voulu, dépôt public). Garde-fou du lot arret-sauvegarde-1 : nuit prévue 34 Mo.",
+ "methode": "Trois façons : a) copier la nuit seulement les changements, à ajouter à la complète du dimanche : plus aucune restauration essayée la nuit, puisque le robot ne peut pas rouvrir la complète ; b) laisser hors de la copie de semaine les lignes refaisables (mémoires des robots) : simple, moitié moins, mais relit toujours le reste et appauvrit la copie ; c) RETENU : le robot garde l’état de la veille, chiffré, comme pièce jointe GitHub « etat-nuit » (4 jours, gratuit) et ne demande que les différences ; la copie de la nuit est refaite en entier à partir des deux. Nouveau scripts/copie-nouveau.mjs, trois ordres. REPRENDRE : prend la dernière pièce jointe « etat-nuit » de main de ce dépôt, la déchiffre dans un dossier hors de sauvegarde/ et export/ ; refusée si la dernière lecture COMPLÈTE dont elle descend, date écrite dedans, a plus de 8 jours  (AES-256-GCM, donc toute pièce fabriquée ou abîmée est refusée). COPIER : 1) liste de toutes les clés avec leur « maj » et le numéro d’écriture de Postgres « xmin », que toute écriture change, même en SQL à la main (relais, quoi=cles ; si la base refuse xmin, liste sans lui, et c’est dit) ; 2) lignes changées depuis le début du passage qui a fait l’état, moins 1 h, date validée par le relais (forme stricte) (relais, quoi=page avec depuis, qg_etat seulement), masquées par api/_garde.js comme avant ; 3) les remplace, retire les clés qui ne sont plus dans la liste ; 4) contrôle : une ligne reprise de l’état doit avoir une « maj » et un « xmin » STRICTEMENT identiques à ceux de la liste ; une ligne relue cette nuit, une « maj » égale ou plus récente, comparée en date, pas en texte ; aucune clé de la liste ne manque ; nombre de clés comparé au total compté par la base avec la même tolérance qu’aujourd’hui (total recompté à la fin). Ordre des lignes = celui de la liste, donc celui de la base. Au moindre écart, et sans état utilisable : lecture complète comme aujourd’hui, avec un avertissement au journal (hors dimanche, export et essai), pour qu’un repli chaque nuit se voie. GARDER : après restauration, contrôles et envoi de la copie réussis seulement, sans jamais faire échouer la copie, chiffre et envoie l’état : lignes déjà masquées, jamais brutes, avec pour chacune les cases à secret probable (sans valeur), pour que l’alerte « secret trouvé » compte toujours toute la table ; la clé brute à côté de la ligne masquée, puisque le masquage touche aussi la clé ; clé et date des lignes écartées. L’état porte l’empreinte des fichiers de masquage (api/_garde.js, api/_secret.js, api/_reglages_copie.js, config/prives.json, scripts/copie-nouveau.mjs, scripts/lire-base.mjs, relais.js) : code changé = lecture complète. Le dimanche et tout passage complet : lecture entière, puis comparaison avec l’état ; une ligne différente à « maj » égale = avertissement avec le nombre et la famille, prise dans une liste fermée (autre = « autre ») ; la lecture entière gagne toujours. Clé de chiffrement : calculée par le relais (HMAC de la clé de la base, mot fixe), rendue seulement au jeton signé de ce robot sur main ; gardée dans la mémoire du programme, jamais dans GitHub, un fichier, une variable ou le journal ; qui a la clé de la base lit déjà tout, donc aucun accès de plus. Relais redéposé avant la mise en ligne : contrôle du jeton et verify_jwt inchangés, seulement des ajouts ; texte en place gardé avant, refus sans jeton et ancien robot essayés juste après. Repère « sauvegarde réussie » inchangé. Écarté : empreinte de chaque ligne calculée par une fonction SQL (verrait aussi une correction sans date) : demande de changer la structure de la vraie base, donc pas dans ce lot ; le dimanche la remplace. Garde-fou : nuit prévue 42 Mo (différences puis lecture complète dans le pire cas), jour 155, cycle inchangé. Gain attendu : environ 31 → 7 Mo par nuit de semaine, 0,6 Go par cycle.",
+ "preuve_de_fin": "Essais avec un faux relais et une vraie base d’essai : copie refaite octet pour octet égale à une lecture complète, sur tous les cas dessous. En vrai : 1re nuit complète qui dépose l’état ; 2e nuit : ligne « page qg_etat » + « cles qg_etat » sous 12 Mo, restauration verte ; dimanche : 0 ligne différente à date égale.",
+ "cas_reels": [
+  {
+   "cas": "nuit ordinaire : environ 3 700 lignes changées sur 35 000",
+   "attendu": "seules la liste et ces lignes sont lues ; copie égale à une lecture complète",
+   "piege": false
+  },
+  {
+   "cas": "première nuit, état absent ou expiré, ou dernière lecture complète de plus de 8 jours (dimanches ratés)",
+   "attendu": "lecture complète comme avant, état déposé",
+   "piege": true
+  },
+  {
+   "cas": "ligne effacée de la base depuis la veille (verrou lâché, marque annulée)",
+   "attendu": "absente de la copie, vue par la liste des clés",
+   "piege": true
+  },
+  {
+   "cas": "ligne ajoutée puis changée dans la même journée",
+   "attendu": "une seule fois, dernière valeur",
+   "piege": true
+  },
+  {
+   "cas": "ligne changée ou effacée pendant la copie",
+   "attendu": "copie acceptée avec l’ancienne ou la nouvelle valeur, jamais un trou",
+   "piege": true
+  },
+  {
+   "cas": "ligne corrigée à la main en SQL sans changer « maj »",
+   "attendu": "vue la nuit même par xmin : lecture complète ; si l’interface de la base refuse xmin (à prouver en ligne, l’essai n’est pas possible d’ici) : vue le dimanche, avertissement, bonne valeur gardée",
+   "piege": true
+  },
+  {
+   "cas": "« maj » plus ancienne que la marge d’une heure (ligne remise d’une copie, horloge en retard)",
+   "attendu": "date différente de l’état, même en reculant : lecture complète, jamais l’ancienne valeur gardée",
+   "piege": true
+  },
+  {
+   "cas": "« maj » dans le futur sur une ligne",
+   "attendu": "sans effet sur le point de départ, pris sur l’heure du passage et pas sur les lignes",
+   "piege": true
+  },
+  {
+   "cas": "ligne au nom de secret, écartée de la copie",
+   "attendu": "jamais dans la copie ni dans l’état ; ne fait pas échouer le contrôle",
+   "piege": true
+  },
+  {
+   "cas": "texte à secret probable dans une ligne inchangée",
+   "attendu": "toujours compté : l’alerte ne disparaît pas parce que la ligne n’est pas relue",
+   "piege": true
+  },
+  {
+   "cas": "règles de masquage changées dans le code",
+   "attendu": "état ignoré, lecture complète avec les nouvelles règles",
+   "piege": true
+  },
+  {
+   "cas": "clé dont le texte est lui-même masqué",
+   "attendu": "retrouvée par sa clé brute, une seule ligne, pas de lecture complète à tort",
+   "piege": true
+  },
+  {
+   "cas": "aucune ligne changée depuis la veille",
+   "attendu": "page « depuis » vide acceptée, copie complète",
+   "piege": true
+  },
+  {
+   "cas": "ligne connue effacée entre la liste et les pages",
+   "attendu": "reprise de l’état si date identique, sinon lecture complète ; jamais un trou",
+   "piege": true
+  },
+  {
+   "cas": "clé nouvelle effacée entre la liste et les pages",
+   "attendu": "total recompté : acceptée absente, sinon lecture complète",
+   "piege": true
+  },
+  {
+   "cas": "réglages privés copiés tels quels",
+   "attendu": "présents et exacts, reglages-sauvegarde.mjs vert",
+   "piege": true
+  },
+  {
+   "cas": "pièce jointe fabriquée depuis une copie du dépôt, d’une autre branche, ou abîmée",
+   "attendu": "ignorée ou refusée, lecture complète",
+   "piege": true
+  },
+  {
+   "cas": "clé de la base changée chez Supabase",
+   "attendu": "état illisible, lecture complète, nouvel état",
+   "piege": true
+  },
+  {
+   "cas": "restauration ratée ou secret trouvé",
+   "attendu": "aucun état déposé ; la nuit suivante repart du dernier bon",
+   "piege": true
+  },
+  {
+   "cas": "dimanche, export ou allègement",
+   "attendu": "lecture complète, comparée à l’état, nouvel état",
+   "piege": true
+  },
+  {
+   "cas": "passage à la main par l’ancienne voie (mon-qg)",
+   "attendu": "lecture complète, état ni lu ni déposé",
+   "piege": true
+  },
+  {
+   "cas": "ancien relais encore en ligne, qui ne connaît pas « cles »",
+   "attendu": "refus 400 : lecture complète, copie verte",
+   "piege": true
+  },
+  {
+   "cas": "différences lues puis lecture complète la même nuit",
+   "attendu": "environ 38 Mo, sous les 42 prévus : pas de faux rouge",
+   "piege": true
+  },
+  {
+   "cas": "nuit relancée (essai 2)",
+   "attendu": "reprend le même état, même résultat",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "liste ou page coupée après 6 essais : comme aujourd’hui, copie rouge ; état illisible : lecture complète",
+  "service_sature": "GitHub muet pour la pièce jointe : 3 essais, puis lecture complète ; relais saturé : reprises comme avant",
+  "donnee_absente": "état, clé ou empreinte absents : lecture complète, dite au journal"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a32aecf6591823e6b (sonnet, lecture seule)",
+  "verdict": "pro",
+  "avis": "Premier avis « non » (agent a3e20bf6927b756b2) : une date qui recule gardait l’ancienne valeur ; corrigé par l’égalité stricte. Second avis « pro », 0 GRAVE. MOYEN pris : numéro d’écriture xmin pour voir une correction sans date, page vide acceptée, une seule fonction de masquage. FAIBLE pris : dates comparées en date, empreinte élargie, clé jamais sur la sortie, état gardé seulement après la copie envoyée, deux cas ajoutés."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "octets par table lus dans le journal du 23/12, tailles et changements comptés dans la base le 24/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "accord écrit du fil sécurité le 24/12 à 0 h 07 UTC pour les quatre fichiers et le relais, avec ses cinq conditions, reprises ici"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune table ni colonne nouvelle, lecture seule ; pièce jointe chiffrée ; aucun secret créé à la main"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "copie fausse sans bruit : contrôle de chaque clé et date la nuit, restauration chaque nuit, comparaison entière le dimanche"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : lecture complète chaque nuit ; le relais garde ses anciennes demandes"
+  }
+ }
+}
