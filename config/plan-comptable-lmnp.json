@@ -32,7 +32,7 @@
       { "categorie": "Commissions", "compte": "622620", "lib": "HONORAIRES GESTION" },
       { "categorie": "Honoraires", "compte": "622600", "lib": "HONORAIRES" },
       { "categorie": "Internet", "bien": "Courbevoie", "compte": "626100", "lib": "BOX INTERNET COURBEVOIE" },
-      { "categorie": "Internet", "bien": "Arles", "compte": "626200", "lib": "BOX FIBRE ARLES" },
+      { "categorie": "Internet", "bien": "Arles", "compte": "626200", "lib": "INTERNET, TELEPHONE" },
       { "categorie": "Internet", "bien": "Saint-Maurice", "compte": "626300", "lib": "BOX ST MAURICE" },
       { "categorie": "Divers", "compte": "658000", "lib": "CHARGES DIV.GEST.COURANTE" }
     ]

@@ -1,0 +1,146 @@
+{
+  "lot": "A23c",
+  "demande": [
+    "Action 23 (feuille de route) : une règle commune bloque les 14 acquisitions LMNP 2025 (13 achats et un immeuble entré) : relevés de TOUS les comptes et comptes rendus de TOUS les gérants exigés complets jusqu'au 31/12 + fenetre_jours (01/03 N+1), alors que la complétude des relevés est plafonnée au 31/12 depuis le lot A-5a-5c : impossible à satisfaire (relecture expert-comptable a0e1f35a264aa34db, verdict « trop »). Version 5 de la fiche (v3 et v4 refusées : ac2763500457babb8, a5707a0707c37dbd7 ; reprise demandée par le coordinateur avec la seule déclaration sourcée qui manquait), après deux avis « non » (af5dd50eaeb425fcf, abb7c280e1789e18c) et la liste des cas de remboursement sur les 13 vrais achats (hors dépôt : preparation/action-23-cas-remboursement.md), donnée au relecteur.",
+    "Règle : un achat ne perd les raisons releves-incomplets et comptes-rendus-incomplets que si (a) les relevés de TOUS les comptes suivis de l'entité sont complets au 31/12 (relevesJusquau, inchangé) ; (b) la date GLOBALE des comptes rendus (comptesRendusJusquau, inchangée : chaque bien de l'entité déclaré, toutes les sources de config chaînées) est au 31/12 ; aucune lecture par bien ou par payeur ; (c) E = plus tardive des dates de facture, d'écriture et de paiement + fenetre_jours ; E ≤ 31/12 ; et pour chaque compte suivi (lecteurCompte) ayant des prélèvements de carte à débit différé dans l'exercice, la plus tardive date d'achat LUE (date_achat) des parts ventilées de ce compte dans l'exercice est ≥ E ; sinon releves-incomplets gardée, « fenêtre de l'achat non couverte ». Date illisible = raison gardée. Le verdict de paiement (acquisitions-paiement.js:74-84) n'utilise plus comptesRendus par bien ou par source pour lever ces raisons : il prend la même date globale (test : gérant d'un autre bien incomplet, paiement jamais « prouvé »).",
+    "Déclaration en config (config/fin-lmnp.json › acquisitions.completude.comptes_rendus.biens) du seul bien encore non déclaré : « sans_gerant » avec sa source et sa date de lecture (lu le 23/12/2026) : relevé fiscal DAC7 2025 de Booking en PDF (rangé dans LMNP25/<bien> ; le compte de versement n'est lisible que dans le PDF, pas dans le CSV : compte du titulaire lui-même, type IBAN, compte suivi) et rapport annuel DAC7 2025 d'Abritel (rangé dans « Abritel - rapports annuels ») ; résidence principale du titulaire, loyers versés par les plateformes sur son propre compte suivi. Limite écrite dans la config : c'est une déclaration appuyée sur ces pièces, pas une preuve d'absence ; un gérant découvert plus tard = une source ajoutée. La déclaration porte son exercice (2025 seulement) : sans effet pour 2024 ni 2026 (test). Le champ « gestion » de config/lmnp.json (gestion par le titulaire) est cité, et « biens_source » de la config, qui dit le contraire, est réécrit. Airbnb et Abritel : leur compte de versement n'est pas cité tant qu'il n'est pas lu.",
+    "Carte : une ligne de prélèvement de carte (motif de config, « Virement Carte » compris) sans parts ventilées, datée entre le début de la fenêtre de l'achat (plus ancienne date - fenetre_jours) et le 31/12, bloque cet achat (releves-incomplets, « carte à débit différé sans détail lu »). Les parts ventilées entrent dans mouvementsInverses : une part est dans la fenêtre si sa date d'achat (date_achat) OU sa date de prélèvement y est.",
+    "mouvementsInverses (portée 31/12 + fenetre_jours sur les lignes de l'exercice), terrain, crédits 20/21, comparaison des comptes et autres raisons : inchangés. Le verdict de paiement (acquisitions-paiement.js) appelle la MÊME fonction (fenêtre, carte sans détail, relevés, comptes rendus) : il ne retire plus releves-incomplets sans elle, et une ligne de carte non ventilée n'est plus sautée en silence. Motif « prélèvement de carte » lu une seule fois (déjà dans releves.js, réutilisé, pas recopié). Aucune ligne de l'exercice suivant lue ; aucune attestation demandée. completude (base-liasse) : exigee devient le 31/12 et chaque achat porte sa fenêtre et la raison qui la bloque. Mesure avant / après donnée au coordinateur après le Classement LMNP 2025 (groupé)."
+  ],
+  "existant": "Cherché sur origin/main c8579b9a : compta/preuves/acquisitions.js l. 494-503 (complétude exigée = 31/12 + fenetre_jours, raisons globales releves-incomplets et comptes-rendus-incomplets, texte « … incomplets jusqu'au JJ/MM ») ; compta/preuves/completude.js (relevesJusquau plafonné au 31/12 ; comptesRendusJusquau par source, déclarations par bien dans config/fin-lmnp.json › acquisitions.completude.comptes_rendus.biens, sans_gerant sourcé) ; compta/preuves/acquisitions-paiement.js l. 113-130 (le jugement du paiement exige déjà les relevés au 31/12 et les comptes rendus du bien ou du gérant payeur par comptesRendus(c, { bien } | { source })) : cette fonction est réutilisée, aucun 2e calcul ; compta/preuves/classement.js › unites (lignes de carte à débit différé ventilées). Le robot Classement (compta/preuves/classement.mjs l. 64) lit déjà le détail des cartes différées des relevés de l'exercice et du 1er relevé N+1 (ventilations) ; ce lot ne lit que l'exercice. Mesure en base (base-liasse:2025, 23/12) : 14 acquisitions, 0 prouvée ; completude { exigee 2026-03-01, releves 2025-12-31, comptes_rendus null }. Papiers : comptes rendus janvier et février 2026 de deux biens déjà rangés dans OneDrive (dossier 2026 de chaque bien) ; inutiles à ce lot, qui ne lit que l'exercice. Préparation : refaire-zero/preparation/action-23-achats-a-prouver.md (hors dépôt).",
+  "preuve_de_fin": "Tests rouges puis verts (tests/compta-lotA23c.test.js, données inventées, montants entiers en centimes marqués inventé) : relevés au 31/12 + comptes rendus de tous les gérants au 31/12 + fenêtre close + date d'achat de carte lue ≥ E → ni releves-incomplets ni comptes-rendus-incomplets ; mois de gérant manquant APRÈS la fenêtre (novembre) → comptes-rendus-incomplets ; gérant d'un autre bien incomplet → bloqué ; fenêtre E au 31/12 → passe, au 01/01 → bloquée ; carte ventilée dont la plus tardive date d'achat lue est avant E → bloquée ; prélèvement suivant seulement en N+1 → bloquée ; deux comptes à carte, un seul couvert → bloquée ; parts dont la somme diffère du prélèvement → part non ventilée → bloquée ; ligne de carte sans parts dans la fenêtre → bloquée ; ligne de carte sans parts avant le début de la fenêtre → sans effet ; part de carte créditée dont date_achat est dans la fenêtre → bloquant (mouvement inverse) ; date de facture illisible → bloquée ; verdict de paiement : jamais « prouvé » sur ces cas bloqués. npm test sans autre échec que les 3 connus ; controle-lot 0 erreur, --montants 0. En ligne après le Classement LMNP 2025 : completude.exigee = 31/12 et raisons par achat mesurées avant / après.",
+  "cas_reels": [
+    {
+      "cas": "Achat 3 (travaux d'un bien, virement bancaire en avril ; bien déclaré avec une source de comptes rendus)",
+      "attendu": "raisons communes levées si relevés au 31/12, date globale des comptes rendus au 31/12 et fenêtre close (juin) couverte par la date d'achat de carte lue ; garde ses autres raisons",
+      "piege": false
+    },
+    {
+      "cas": "Achat 4 (équipement payé par retenue du gérant du bien, deux comptes du gérant)",
+      "attendu": "date globale exige toutes les sources au 31/12 ; une incomplète = comptes-rendus-incomplets",
+      "piege": true
+    },
+    {
+      "cas": "Achats 6 et 7 (bien C, avancés par le gérant du bien C, compte débiteur)",
+      "attendu": "comptes rendus du gérant du bien C au 31/12 exigés ; la dette envers le gérant reste une autre raison",
+      "piege": false
+    },
+    {
+      "cas": "Achat 5 (bien C, date de facture non lue)",
+      "attendu": "fenêtre illisible : raison gardée",
+      "piege": true
+    },
+    {
+      "cas": "Achat 2 (payé par un compte de paiement en ligne non suivi)",
+      "attendu": "inchangé : paiement-compte-non-suivi ; un remboursement sur ce compte n'est jamais lu",
+      "piege": true
+    },
+    {
+      "cas": "Achat 1 (facture de l'année suivante, autre société) et achats 8 à 13 (immeuble entré, composants)",
+      "attendu": "inchangés : à prouver pour leurs raisons propres",
+      "piege": false
+    },
+    {
+      "cas": "Remboursement réel de l'exercice d'un achat en ligne trois mois plus tard (piège connu, pas une acquisition)",
+      "attendu": "s'il touchait une acquisition : mouvement inverse bloquant",
+      "piege": true
+    },
+    {
+      "cas": "Virement de montant voisin (pas au centime) à un proche peu avant un achat",
+      "attendu": "jamais rapproché ; pas un mouvement inverse",
+      "piege": true
+    },
+    {
+      "cas": "Remboursement par le gérant d'un autre bien que celui de l'achat",
+      "attendu": "visible : comptes rendus de TOUS les gérants exigés au 31/12, lus par mouvementsInverses",
+      "piege": true
+    },
+    {
+      "cas": "Avoir du vendeur jamais remboursé, rangé comme pièce",
+      "attendu": "pièce d'avoir lue par mouvementsInverses dans sa fenêtre : bloquant ; non rangée : invisible (limite écrite, pas de preuve d'absence)",
+      "piege": true
+    },
+    {
+      "cas": "Achat de décembre (E après le 31/12)",
+      "attendu": "releves-incomplets, fenêtre non couverte",
+      "piege": true
+    },
+    {
+      "cas": "Compte à carte différée dont la plus tardive date d'achat lue est d'octobre, achat avec E en novembre (remboursement possible sur le prélèvement de janvier N+1)",
+      "attendu": "bloqué : fenêtre non couverte",
+      "piege": true
+    },
+    {
+      "cas": "Ligne « Virement Carte » sans parts en mars, achat de juillet",
+      "attendu": "sans effet (avant le début de la fenêtre)",
+      "piege": true
+    },
+    {
+      "cas": "Immeuble entré sans déclaration de comptes rendus (un bien aujourd'hui)",
+      "attendu": "comptes-rendus-incomplets gardée (jamais « sans gérant » par absence)",
+      "piege": true
+    },
+    {
+      "cas": "Deux comptes à carte différée, un seul avec des parts couvrant E",
+      "attendu": "bloqué",
+      "piege": true
+    },
+    {
+      "cas": "Prélèvement de carte dont les parts lues ne font pas le total (somme fausse)",
+      "attendu": "traité comme non ventilé : bloquant dans la fenêtre",
+      "piege": true
+    },
+    {
+      "cas": "Bien déclaré « sans gérant » sans source ou sans date de lecture",
+      "attendu": "non déclaré (sansGerantLu inchangé) : date globale null, raisons gardées",
+      "piege": true
+    },
+    {
+      "cas": "Centaines de lignes d'un compte au motif large « Carte X » sans parts (paiements carte immédiats)",
+      "attendu": "sans effet : seul le motif strict compte",
+      "piege": true
+    },
+    {
+      "cas": "Déclaration « sans gérant » d'un exercice appliquée à un autre exercice",
+      "attendu": "sans effet : bien non déclaré pour cet exercice",
+      "piege": true
+    },
+    {
+      "cas": "Part de carte ventilée sans date d'achat lue",
+      "attendu": "ne compte pas pour la couverture (jamais la date de prélèvement à sa place)",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "jeu de relevés ou de comptes rendus illisible, à points « à prouver », ou date de l'achat illisible : complétude null avec sa raison, raisons gardées ; jamais une date déduite",
+    "service_sature": "sans objet pour les fonctions pures (aucun réseau) ; un seul passage du robot Classement LMNP 2025, groupé ; robot en échec = base inchangée",
+    "donnee_absente": "jeu de relevés absent, compte suivi non chaîné, source de gérant absente ou incomplète, bien de l'achat illisible, carte sans aucune part lue dans l'exercice : raison gardée (à prouver), comme avant"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant a3488e4c7b45efd55 (expert-comptable et développeur)",
+    "verdict": "pro",
+    "avis": "Pro, aucun GRAVE : la déclaration « sans gérant » n'est pas une déduction tirée d'une absence (gestion par le titulaire en config, loyers Booking versés sur son compte, limite écrite). MOYEN intégrés ci-dessus : déclaration limitée à 2025 avec test ; PDF DAC7 nommé, config gestion citée, biens_source réécrit ; verdict de paiement sur la même date globale avec test. FAIBLE intégrés : motif strict exporté, releves.js dans les fichiers, cas autre exercice et part sans date d'achat. But atteignable sous réserve des jeux de gérants chaînés à décembre, à mesurer après le Classement."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "règle jugée « trop » par la relecture expert-comptable a0e1f35a264aa34db (23/12) ; complétude des relevés au 31/12 déjà codée (lot A-5a-5c en ligne)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "acquisitions.js, acquisitions-paiement.js, completude.js, config/fin-lmnp.json › acquisitions : aucun lot en cours dessus (A77d touche classement.mjs, charger.mjs, api/ ; lot taxe foncière touche impots-taxes.js et fin-lmnp.json › autre section : fusion à surveiller) ; compta/preuves/releves.js (export du motif strict) et config/lmnp.json ajoutés à la liste, aucune branche ouverte d'un autre fil dessus vue sur origin"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "base en lecture seule par clé exacte base-liasse:2025 ; aucun accès nouveau"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "risque : rendre « prouvé » un achat remboursé ; évité : relevés et comptes rendus de TOUS les gérants au 31/12 (date globale inchangée), fenêtre close avant le 31/12 et couverte par une date d'achat de carte lue, cartes sans détail bloquantes au motif strict, mouvementsInverses inchangé, tests pièges ; acquisitions.js à 690 lignes : règle dans un nouveau module ou acquisitions-paiement.js (≤ 700 lignes)"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code sur une branche de lot avec sa fiche, puis passage du robot Classement LMNP 2025 : base-liasse:2025 revient à la complétude exigée au 01/03 (version completude-5)"
+    }
+  }
+}

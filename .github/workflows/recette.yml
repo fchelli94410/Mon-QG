@@ -110,3 +110,10 @@ jobs:
           done
           echo "::error::main bouge sans arrêt : rien n'est mis en ligne après 3 essais."
           exit 1
+      # 24/12/2026 (lot secours-suit) : l'appli de secours suit la publication, dans les minutes gratuites de Render. Jamais un échec de la mise en ligne.
+      - name: Faire suivre l'appli de secours
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/secours.mjs --suivre
