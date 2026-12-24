@@ -12,7 +12,7 @@
 import { genererFEC } from '../../api/_fec.js';
 import { controleConformiteFEC } from '../../api/_fec_conformite.js';
 
-export const VERSION_FORME_FEC = 'forme-fec-2';
+export const VERSION_FORME_FEC = 'forme-fec-3';
 const PROUVES = new Set(['prouve', 'reliee']);
 const NATURES = new Set(['interne', 'echeancier']);
 /** vraie date AAAA-MM-JJ du calendrier @param {any} d */
@@ -20,6 +20,10 @@ const vraieDate = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) 
 /** liste fermée des natures de pièces : [{ nature, journal (code ou null), debuts: textes non vides }] ; mal formée = null @param {any} l */
 const naturesLisibles = (l) => (Array.isArray(l) && l.every((/** @type {any} */ x) => x && typeof x === 'object' && NATURES.has(x.nature) && (x.journal === null || (typeof x.journal === 'string' && x.journal.trim() !== ''))
   && Array.isArray(x.debuts) && x.debuts.length > 0 && x.debuts.every((/** @type {any} */ d) => typeof d === 'string' && d !== '')) ? l : null);
+
+/** lot FCI-71b : liste fermée { comptes: { numéro: libellé non vide } } ; mal formée = null @param {any} l @returns {Record<string, string> | null} */
+const pcgLisible = (l) => (l && typeof l === 'object' && !Array.isArray(l) && l.comptes && typeof l.comptes === 'object' && !Array.isArray(l.comptes)
+  && Object.entries(l.comptes).every(([k, v]) => /^\d{3,}$/.test(k) && typeof v === 'string' && v.trim() !== '') ? l.comptes : null);
 
 /** un seul nom par clé : deux noms différents = null (ambigu) @param {Map<string, string | null>} m @param {string} k @param {any} nom */
 const noter = (m, k, nom) => { const n = String(nom || '').trim(); if (n) m.set(k, m.has(k) && m.get(k) !== n ? null : n); };
@@ -41,13 +45,13 @@ export function nomsDuFecAvant(faits) {
 }
 
 /**
- * @param {{ an: number, journal: any, cfg: any, communs?: Record<string, string>, fecAvant?: any[], siren?: string | null, cloture?: string }} e
+ * @param {{ an: number, journal: any, cfg: any, communs?: Record<string, string>, fecAvant?: any[], siren?: string | null, cloture?: string, gl?: any, libellesPcg?: any }} e
  *   journal : contenu rangé (ecritures, auxiliaires) ; cfg : config du journal de la société ; fecAvant : faits du FEC de l'exercice d'avant ;
  *   cloture : MM-JJ (hypothèse des deux sociétés : 31 décembre)
  * @returns {{ statut: 'forme-brouillard' | 'forme-en-erreur', transmissible: false, ordre_validation: 'non-verifiable', ecritures: number, lignes: number,
  *   erreurs: Record<string, number>, alertes: Record<string, number>, dits: Record<string, number> }} nombres et codes seulement
  */
-export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren = null, cloture = '12-31' }) {
+export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren = null, cloture = '12-31', gl = null, libellesPcg = undefined }) {
   /** @type {Record<string, number>} */ const erreurs = {}, /** @type {Record<string, number>} */ alertes = {}, /** @type {Record<string, number>} */ dits = {};
   const plus = (/** @type {Record<string, number>} */ o, /** @type {string} */ k, n = 1) => { if (n) o[k] = (o[k] || 0) + n; };
   const ecritures = /** @type {any[]} */ (journal.ecritures), avant = nomsDuFecAvant(fecAvant);
@@ -57,6 +61,12 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
   for (const j of /** @type {any[]} */ (Object.values(cfg.journaux || {}))) if (j && j.lib) libJournal.set(j.code, j.lib);
   // compte dont le numéro diffère chez le cabinet : le libellé du même numéro peut désigner autre chose
   const autreNumero = new Set([...Object.keys(cfg.correspondance || {}), ...Object.keys(cfg.alternatives || {}), ...Object.values(cfg.reprise || {}).map(String)]);
+  // lot FCI-71b : libellés du grand livre de l'exercice (totaux[compte].lib) et du PCG pour les seuls comptes créés par la config
+  const libGl = (/** @type {string} */ c) => { const t = gl && typeof gl === 'object' && gl.totaux && typeof gl.totaux === 'object' && !Array.isArray(gl.totaux) ? gl.totaux[c] : null; return t && typeof t.lib === 'string' ? t.lib.trim() : ''; };
+  const glDouble = (/** @type {string} */ c) => !!(gl && typeof gl === 'object' && gl.totaux && typeof gl.totaux === 'object' && !Array.isArray(gl.totaux) && gl.totaux[c] && gl.totaux[c].double === true);
+  const pcg = libellesPcg === undefined ? {} : pcgLisible(libellesPcg);
+  if (!pcg) plus(erreurs, 'libelles-pcg-illisibles');
+  const crees = new Set([cfg.attente, cfg.virement_interne].filter((x) => typeof x === 'string' && x).map(String));
   const listeNatures = cfg.natures_pieces === undefined ? [] : naturesLisibles(cfg.natures_pieces);
   if (!listeNatures) plus(erreurs, 'natures-pieces-illisibles');
   /** nature de la pièce d'une écriture sans date rangée : 'interne', 'echeancier' ou null @param {any} x */
@@ -113,7 +123,11 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
       let compteLib = '';
       if (autreNumero.has(c)) plus(erreurs, 'libelle-a-verifier');
       else if (avant.comptes.get(c)) compteLib = String(avant.comptes.get(c));
-      else plus(erreurs, avant.comptes.has(c) ? 'libelle-ambigu' : 'compte-sans-libelle');
+      else if (avant.comptes.has(c)) plus(erreurs, 'libelle-ambigu');
+      else if (glDouble(c)) plus(erreurs, 'libelle-ambigu');
+      else if (libGl(c)) { compteLib = libGl(c); plus(dits, 'libelle-gl-n'); }
+      else if (crees.has(c) && pcg && pcg[c]) { compteLib = pcg[c]; plus(dits, 'libelle-pcg'); }
+      else plus(erreurs, 'compte-sans-libelle');
       const auxLib = y.aux ? nomTiers(c, String(y.aux)) : '';
       if (y.aux && !auxLib) plus(erreurs, 'tiers-sans-nom');
       if (!y.aux && /^4[01]1/.test(c)) plus(alertes, 'compte-de-tiers-sans-tiers');
