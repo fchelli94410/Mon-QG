@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { creerServeur } from '../scripts/serveur-secours.mjs';
-import { ATTENTE_MS, JOURS, LIMITE, PAGES, controler, effetSecours, essaisPages, suivre } from '../scripts/secours.mjs';
+import { ATTENTE_MS, JOURS, LIMITE, PAGES, REVEIL_MS, controler, effetSecours, essaisPages, pret, suivre } from '../scripts/secours.mjs';
 
 const RACINE = new URL('../', import.meta.url).pathname, lire = (/** @type {string} */ p) => readFileSync(join(RACINE, p), 'utf8');
 const T0 = Date.parse('2032-03-10T12:00:00Z'), JOUR = 864e5;
@@ -134,4 +134,64 @@ test('surveillance : le vrai texte de l’étape, joué : programme absent ou pl
   const ecrire = "import { appendFileSync } from 'node:fs'; appendFileSync(process.env.GITHUB_OUTPUT, 'coupe=1\\n');";
   assert.deepEqual(jouer(null), [0, '']); assert.deepEqual(jouer('process.exit(1)'), [0, '']); assert.deepEqual(jouer(''), [0, '']);
   assert.deepEqual(jouer(ecrire), [0, 'coupe=1']); assert.deepEqual(jouer(ecrire + 'process.exit(1)'), [1, 'coupe=1']); assert.deepEqual(jouer(ecrire + 'throw 1'), [1, 'coupe=1']);
+});
+
+// ---- lot passages-secours-1 : les robots compta par le secours, à la main ----
+const V = 'c'.repeat(40);
+/** @param {any} [c] */
+async function preparer(c = {}) {
+  let t = T0, demandes = 0; const dit = /** @type {string[]} */ ([]), vus = /** @type {string[][]} */ ([]), { version = () => V, fichiers = () => [], ...reste } = c;
+  const v = await pret({ version: async (/** @type {number} */ ms) => { assert.ok(ms >= 1e3 && ms <= 60e3); return version(++demandes); }, rapporter: (/** @type {string} */ r) => (r === 'refs/heads/main' ? 'm1' : r),
+    fichiers: (/** @type {string} */ a, /** @type {string} */ b) => { vus.push([a, b]); return fichiers(a, b); }, maintenant: () => t, dormir: async (/** @type {number} */ ms) => { t += ms; }, dire: (/** @type {string} */ x) => { dit.push(x); }, ...reste });
+  return { v, demandes, vus, duree: t - T0, dit: dit.join('\n') };
+}
+test('par le secours : même code = prêt ; comparé au robot ET à main ; documents, essais, robots GitHub et outils ne comptent pas', async () => {
+  const r = await preparer({ fichiers: () => ['docs/x.md', 'tests/a.test.js', '.github/workflows/recette.yml', 'scripts/garde-fou.mjs'] });
+  assert.equal(r.v, V); assert.deepEqual(r.vus, [[V, 'HEAD'], [V, 'm1']]); assert.match(r.dit, /même code que main \(version cccccccc\)/);
+});
+test('par le secours : un fichier servi différent, du robot ou de main = refus, rien n’est rendu', async () => {
+  for (const f of ['api/compta.js', 'compta/preuves/releves.js', 'config/comptes-suivis.json', 'scripts/calcul-a-part.mjs', 'package-lock.json']) for (const quand of ['HEAD', 'm1']) {
+    const r = await preparer({ fichiers: (/** @type {string} */ _a, /** @type {string} */ b) => (b === quand ? ['docs/x.md', f] : []) });
+    assert.equal(r.v, '', f); assert.match(r.dit, quand === 'HEAD' ? /^::error::.*pas celui de ce robot/ : /^::error::.*plus celui de main/);
+  }
+});
+test('par le secours : il dort = attendu ; muet, sans version ou version piégée = refus en trois minutes, jamais recopiée', async () => {
+  assert.equal((await preparer({ version: (/** @type {number} */ n) => { if (n < 5) throw new Error('muet'); return V; } })).v, V);
+  for (const x of ['', 'c'.repeat(39), V + '\nMONQG_URL=https://ailleurs', '--upload-pack=x', V.toUpperCase()]) {
+    const r = await preparer({ version: () => x, rapporter: echec }); assert.equal(r.v, ''); assert.equal(r.duree, REVEIL_MS); assert.equal(r.dit, '::error::Appli de secours : pas de réponse avec sa version en trois minutes ; aucun appel des robots compta n’est parti.');
+  }
+});
+test('par le secours : commit inconnu ou GitHub muet = trois essais puis refus ; une panne passagère se rattrape', async () => {
+  const r = await preparer({ rapporter: echec }); assert.equal(r.v, ''); assert.match(r.dit, /impossible à comparer/); assert.equal(r.duree, 10e3);
+  assert.equal((await preparer({ fichiers: echec })).v, '');
+  let n = 0; assert.equal((await preparer({ rapporter: (/** @type {string} */ x) => { if (++n < 3) throw new Error('muet'); return x; } })).v, V);
+  assert.equal((await preparer({ rapporter: () => 'd'.repeat(40) })).v, '', 'un autre commit rapporté n’est pas le bon');
+});
+test('par le secours, vrai programme et vrai git : adresse et version écrites après un contrôle réussi seulement', async () => {
+  const d = mkdtempSync(join(tmpdir(), 'pret-')), g = (/** @type {string} */ c, /** @type {string[]} */ ...a) => { const r = spawnSync('git', ['-c', 'user.name=x', '-c', 'user.email=x@exemple.fr', ...a], { cwd: c, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  try {
+    const src = join(d, 'src'), rob = join(d, 'robot'), sortie = join(d, 'env'); g(d, 'init', '-q', '-b', 'main', src); g(src, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+    const commit = (/** @type {string} */ f, /** @type {string} */ t) => { spawnSync('mkdir', ['-p', join(src, f, '..')]); writeFileSync(join(src, f), t); g(src, 'add', '-A'); g(src, 'commit', '-qm', f); return g(src, 'rev-parse', 'HEAD'); };
+    const a = commit('api/x.js', '1'), b = commit('docs/x.md', '1'); g(d, 'clone', '-q', '--depth', '1', `file://${src}`, rob);
+    // fetch remplacé avant le programme : la version servie est donnée
+    const programme = join(RACINE, 'scripts/secours.mjs'), lancer = (/** @type {string} */ v) => { writeFileSync(sortie, ''); const faux = join(d, 'faux.mjs'); writeFileSync(faux, `globalThis.fetch = async (u) => { if (u !== 'https://mon-appli-secours.onrender.com/') throw new Error('adresse'); return new Response('', { headers: { 'x-version': '${v}' } }); };`);
+      const r = spawnSync(process.execPath, ['--import', faux, programme, '--pret'], { cwd: rob, encoding: 'utf8', env: { PATH: process.env.PATH, GITHUB_REPOSITORY: 'moi/Mon-Appli', GITHUB_ENV: sortie } }); return { code: r.status, dit: r.stdout + r.stderr, env: readFileSync(sortie, 'utf8') }; };
+    for (const v of [a, b]) { const r = lancer(v); assert.equal(r.code, 0, r.dit); assert.equal(r.env, `MONQG_URL=https://mon-appli-secours.onrender.com\nSECOURS_VERSION=${v}\n`); }
+    const c = commit('api/x.js', '2'); let r = lancer(a); assert.equal(r.code, 1); assert.match(r.dit, /plus celui de main/); assert.equal(r.env, '');
+    r = lancer(c); assert.equal(r.code, 1); assert.match(r.dit, /pas celui de ce robot/); assert.equal(r.env, '');
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+test('robots compta : le choix, à la main ; contrôle avant l’année ; un seul passage à la fois vers le secours ; la nuit, rien ne change', () => {
+  const calc = (/** @type {string} */ e, /** @type {any} */ inputs, evenement = 'workflow_dispatch') => new Function('inputs', 'github', `return (${e})`)(inputs, { event_name: evenement });
+  for (const n of ['journal', 'classement', 'intermediaires']) {
+    const y = lire(`.github/workflows/compta-${n}.yml`), ex = (/** @type {RegExp} */ re) => (re.exec(y) || [])[1], base = n !== 'intermediaires';
+    assert.match(y, /par_le_secours:\n\s+description: .*\n\s+type: choice\n\s+options: \['non', 'oui'\]\n\s+default: 'non'/, n);
+    const g = ex(/^ {2}group: \$\{\{ (.*) \}\}$/m), si = ex(/name: Appli de secours prête, au même code\n {8}if: (.*)\n {8}run: node scripts\/secours\.mjs --pret\n/);
+    const o = { par_le_secours: 'oui', depuis_la_base: 'non' }, nuit = {};
+    assert.equal(calc(g, o), 'compta-secours'); assert.equal(calc(g, nuit, 'schedule'), `compta-${n}`); assert.equal(calc(g, { par_le_secours: 'non', depuis_la_base: 'non' }), `compta-${n}`);
+    assert.equal(calc(si, o), true); assert.equal(calc(si, nuit, 'schedule'), false); assert.equal(calc(si, { par_le_secours: 'non' }), false);
+    if (base) { assert.equal(calc(g, { depuis_la_base: 'oui' }), 'compta-secours'); assert.equal(calc(si, { par_le_secours: 'oui', depuis_la_base: 'oui' }), false); }
+    if (n === 'classement') { const c = ex(/^ {2}cancel-in-progress: \$\{\{ (.*) \}\}/m); assert.equal(calc(c, o), false); assert.equal(calc(c, { par_le_secours: 'non', depuis_la_base: 'non' }), true); } else assert.match(y, /cancel-in-progress: false/);
+    const places = ['debut-compta', '--pret', 'id: annee'].map((x) => y.indexOf(x)); assert.ok(places[0] > 0 && places[0] < places[1] && places[1] < places[2], n);
+  }
 });

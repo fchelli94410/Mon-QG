@@ -27,6 +27,11 @@ on:
         type: choice
         options: ['non', 'oui']
         default: 'non'
+      par_le_secours:
+        description: 'passage complet par l’appli de secours (Vercel coupé) : seulement si elle a le code de main ; un seul passage à la fois, deux lancements au plus'
+        type: choice
+        options: ['non', 'oui']
+        default: 'non'
 permissions:
   contents: read
   id-token: write
@@ -35,8 +40,9 @@ permissions:
 # ce qui est lu est rangé en base au fil de l'eau, op cacherobot, et le nouveau passage reprend là) au lieu d'attendre derrière
 # lui ; le passage de nuit, lui, attend (jamais une nuit qui coupe un lancement à la main).
 concurrency:
-  group: compta-classement
-  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && inputs.depuis_la_base != 'oui' }} # « depuis la base » attend, il ne coupe rien
+  # passages qui parlent à l'appli de secours : un à la fois, les trois robots ensemble
+  group: ${{ (inputs.par_le_secours == 'oui' || inputs.depuis_la_base == 'oui') && 'compta-secours' || 'compta-classement' }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && inputs.depuis_la_base != 'oui' && inputs.par_le_secours != 'oui' }} # par le secours : attend, ne coupe rien
 jobs:
   classement:
     runs-on: ubuntu-24.04
@@ -55,6 +61,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/garde-fou.mjs debut-compta
+      # lot passages-secours-1 (24/12/2026) : contrôle réussi = MONQG_URL et SECOURS_VERSION pour les étapes suivantes ; avant l'étape « Année »,
+      # que les étapes always() attendent : un refus ne laisse rien partir
+      - name: Appli de secours prête, au même code
+        if: inputs.par_le_secours == 'oui' && inputs.depuis_la_base != 'oui'
+        run: node scripts/secours.mjs --pret
       - name: Année à juger (config/annees-jugees.json, jamais la date du jour)
         id: annee
         env:

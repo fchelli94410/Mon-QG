@@ -47,6 +47,8 @@ export function plafond({ chemin, dire = console.log, sortir = (code) => process
     try { writeFileSync(`${chemin}.tmp`, JSON.stringify({ ...a, enVol })); renameSync(`${chemin}.tmp`, String(chemin)); } catch { arreter('garde-fou : compte du passage impossible à écrire, aucun appel de plus'); }
   };
   return {
+    /** arrêt rouge pour une autre raison que le plafond, mémoire gardée @param {string} phrase */
+    arreter,
     /** à faire juste avant l'arrêt (mémoire sur place) ; synchrone @param {() => void} f */
     avantArret(f) { avant.push(f); },
     /** attend une place, ou arrête le programme @param {AbortSignal} [signal] */
