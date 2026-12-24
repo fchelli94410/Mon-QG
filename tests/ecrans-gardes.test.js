@@ -51,7 +51,7 @@ const CAS = {
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
 /** @type {any} */ let s, nav, base;
-const etat = { muetSi: /** @type {((u: URL) => any) | null} */ (null), statutSi: /** @type {((u: URL) => number) | null} */ (null), postMuet: false, posts: 0, muet: false, corpsMuet: false, statut: 200, rep: /** @type {any} */ (null), pendantes: /** @type {(() => void)[]} */ ([]), urls: /** @type {string[]} */ ([]) };
+const etat = { muetSi: /** @type {((u: URL) => any) | null} */ (null), statutSi: /** @type {((u: URL) => number) | null} */ (null), postMuet: false, posts: 0, /** réponses commencées, pas finies */ vol: 0, /** retard des réponses, en ms */ lent: 0, muet: false, corpsMuet: false, statut: 200, rep: /** @type {any} */ (null), pendantes: /** @type {(() => void)[]} */ ([]), urls: /** @type {string[]} */ ([]) };
 before(async () => {
   if (!chromium) return;
   process.env.TEST_SANS_RESEAU = '1';
@@ -64,6 +64,8 @@ before(async () => {
       if (u.pathname.startsWith('/api/') || sw) {
         if (req.method === 'GET') etat.urls.push(String(req.url)); else etat.posts++;
         const rendre = async () => {
+          if (!res.destroyed) { etat.vol++; res.once('close', () => { etat.vol--; }); } // page déjà fermée : « close » est passé, ne pas compter
+          if (etat.lent) await new Promise((ok) => setTimeout(ok, etat.lent));
           if (sw) { res.writeHead(200, { 'Content-Type': 'text/javascript' }); return res.end('// rien'); }
           const coeurDit = etat.rep === null && u.searchParams.get('op') === 'coeur';
           const corps = typeof etat.rep === 'function' ? etat.rep(u) : coeurDit ? await lireVue(u.searchParams.get('vue') || 'jour', Object.fromEntries(u.searchParams), c) : etat.rep || {};
@@ -88,10 +90,10 @@ after(async () => { if (nav) await nav.close(); if (s) { s.closeAllConnections()
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 const BANDEAU = '#attente-max[role=alert]';
-/** Page ouverte sur un écran, serveur muet ou non. @param {string} f @param {{ muet?: boolean, corpsMuet?: boolean, largeur?: number, statut?: number, avant?: any, url?: string, muetSi?: any, statutSi?: any, rep?: any }} [o] */
-async function ouvrir(f, { muet = false, corpsMuet = false, largeur = 390, statut = 200, avant = null, url = '', muetSi = null, statutSi = null, rep = undefined } = {}) {
+/** Page ouverte sur un écran, serveur muet ou non. @param {string} f @param {{ muet?: boolean, corpsMuet?: boolean, largeur?: number, statut?: number, avant?: any, url?: string, muetSi?: any, statutSi?: any, rep?: any, lent?: number }} [o] */
+async function ouvrir(f, { muet = false, corpsMuet = false, largeur = 390, statut = 200, avant = null, url = '', muetSi = null, statutSi = null, rep = undefined, lent = 0 } = {}) {
   const x = rep === undefined ? CAS[f] : { ...CAS[f], rep };
-  Object.assign(etat, { muetSi, statutSi, postMuet: false, posts: 0, muet, corpsMuet, statut, pendantes: [], urls: [], rep: x.sw ? 'sw' : x.rep === undefined ? null : x.rep });
+  Object.assign(etat, { lent, muetSi, statutSi, postMuet: false, posts: 0, muet, corpsMuet, statut, pendantes: [], urls: [], rep: x.sw ? 'sw' : x.rep === undefined ? null : x.rep });
   const ctx = await nav.newContext({ viewport: { width: largeur, height: 844 }, locale: 'fr-FR', timezoneId: 'Europe/Paris', isMobile: largeur < 500, hasTouch: largeur < 500, userAgent: largeur < 500 ? IPHONE : WINDOWS });
   const p = await ctx.newPage(), erreurs = /** @type {string[]} */ ([]);
   p.on('pageerror', (/** @type {any} */ e) => erreurs.push(e.message));
@@ -116,7 +118,7 @@ for (const f of GARDES) for (const largeur of [390, 1440]) {
     try {
       await voir(o.p, o.x.pret);
       assert.equal(await o.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, 'défilement de côté');
-      await o.p.clock.fastForward(30000);
+      await pause(); await o.p.clock.fastForward(30000);
       assert.equal(await o.p.locator(BANDEAU).count(), 0, 'réponse arrivée : pas de bandeau');
       assert.deepEqual(o.erreurs, []);
     } finally { await o.fermer(); }
@@ -135,7 +137,7 @@ for (const f of GARDES) for (const largeur of [390, 1440]) {
       if (o.x.sw) parler(); // sw.js : le navigateur ne le demande qu'une fois, la page ne peut pas en lancer un second
       await voir(o.p, o.x.pret);
       await alerte(o.p, o.x).waitFor({ state: 'detached', timeout: 5000 });
-      await o.p.clock.fastForward(30000);
+      await pause(); await o.p.clock.fastForward(30000);
       assert.equal(await o.p.locator(BANDEAU).count(), 0, 'l’ancienne lecture muette ne compte plus');
       assert.deepEqual(o.erreurs, []);
     } finally { await o.fermer(); }
@@ -196,6 +198,8 @@ test('49-1 : accueil déjà affiché, relecture muette : l’accueil reste, band
   }
 });
 
+/** Attend que toutes les réponses soient rendues, 300 ms de suite : un temps fixe avançait l'horloge de la page pendant une lecture encore en route. */
+const pause = async (max = 20000) => { for (let i = 0, calme = 0; calme < 6; i++) { assert.ok(i * 50 < max, 'réponses jamais rendues'); await new Promise((ok) => setTimeout(ok, 50)); calme = etat.vol ? 0 : calme + 1; } };
 /** attend une condition côté serveur (l'horloge de la page est tenue par le test) */
 const jusqua = async (/** @type {() => any} */ f) => { for (let i = 0; i < 100 && !f(); i++) await new Promise((ok) => setTimeout(ok, 50)); assert.ok(f(), String(f)); };
 
@@ -208,7 +212,7 @@ test('49-1 : « Réessayer », puis l’ancienne réponse arrive après la nouve
     await o.p.locator(BANDEAU).getByRole('button').click();
     await voir(o.p, 'Demande nouvelle');
     etat.rep = o.x.rep; const lue = o.p.waitForEvent('requestfinished'); for (const r of ancienne) r(); await lue;
-    await o.p.waitForTimeout(200);
+    await pause();
     assert.equal(await o.p.getByText('Demande inventée').count(), 0);
     assert.deepEqual(o.erreurs, []);
   } finally { await o.fermer(); }
@@ -225,7 +229,7 @@ test('49-1 : /sites : onglet changé pendant une lecture muette : seul le dernie
     await o.p.evaluate(() => document.getElementById('retour')?.click());
     await voir(o.p, 'Site inventé');
     for (const r of ancienne) r();
-    await o.p.waitForTimeout(200); await o.p.clock.fastForward(30000);
+    await pause(); await o.p.clock.fastForward(30000);
     assert.equal(await o.p.locator('textarea[data-description=s1]').inputValue(), 'texte tapé');
     assert.equal(await o.p.locator(BANDEAU).count(), 0, 'onglet quitté : pas de bandeau');
     assert.deepEqual(o.erreurs, []);
@@ -289,18 +293,29 @@ test('49-1 : réglages : rubrique touchée pendant le bandeau : il reste avec so
   } finally { await o.fermer(); }
 });
 
-test('49-1 : carte ouverte plus de 20 s, réponse déjà arrivée ; vue quittée pendant une lecture muette : pas de bandeau', saut, async () => {
+test('ecrans-lent-1 : l’attente des réponses échoue clairement si une réponse ne finit pas ; page fermée avant la réponse : le compte revient à zéro', saut, async () => {
   const o = await ouvrir('public/index.html');
+  try {
+    await voir(o.p, o.x.pret); await pause();
+    etat.lent = 3000; const n = etat.urls.length; await o.p.evaluate(() => { fetch('/api/essai-lent').catch(() => {}); }); await jusqua(() => etat.urls.length > n);
+    assert.ok(etat.vol > 0); await assert.rejects(pause(1000), /réponses jamais rendues/);
+    etat.lent = 0; etat.muet = true; await o.p.evaluate(() => { fetch('/api/essai-muet').catch(() => {}); }); await jusqua(() => etat.pendantes.length);
+  } finally { await o.fermer(); }
+  await new Promise((ok) => setTimeout(ok, 200)); parler(); await pause(5000); assert.equal(etat.vol, 0);
+});
+
+for (const lent of [0, 700]) test(`49-1 : carte ouverte plus de 20 s, réponse déjà arrivée ; vue quittée pendant une lecture muette : pas de bandeau (réponses en ${lent} ms)`, saut, async () => {
+  const o = await ouvrir('public/index.html', { lent });
   try {
     await voir(o.p, o.x.pret);
     await o.p.getByText(o.x.pret).filter({ visible: true }).first().click();
     const n = etat.urls.length; await o.p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await jusqua(() => etat.urls.length > n); await o.p.waitForTimeout(500); await o.p.clock.fastForward(40000);
+    await jusqua(() => etat.urls.length > n); await pause(); await o.p.clock.fastForward(40000);
     assert.equal(await o.p.locator(BANDEAU).count(), 0, `carte ouverte : ${etat.urls.join(' ')}`);
     await o.p.reload({ waitUntil: 'domcontentloaded' }); await voir(o.p, o.x.pret);
     etat.muet = true; const vue = (/** @type {string} */ v) => o.p.evaluate((/** @type {string} */ x) => { /** @type {any} */ (document.querySelector(`[data-vue="${x}"]`)).click(); }, v);
     await vue('plus'); await jusqua(() => etat.pendantes.length);
-    etat.muet = false; const lue = o.p.waitForEvent('requestfinished', (/** @type {any} */ r) => /vue=(jour|huit)/.test(r.url())); await vue('jour'); await lue; await o.p.waitForTimeout(300); await voir(o.p, o.x.pret); // la journée gardée s'affiche avant la réponse
+    etat.muet = false; const lue = o.p.waitForEvent('requestfinished', (/** @type {any} */ r) => /vue=(jour|huit)/.test(r.url())); await vue('jour'); await lue; await pause(); await voir(o.p, o.x.pret); // la journée gardée s'affiche avant la réponse
     await o.p.clock.fastForward(40000);
     assert.equal(await o.p.locator(BANDEAU).count(), 0, 'vue quittée');
     assert.deepEqual(o.erreurs, []);
@@ -312,19 +327,21 @@ test('49-1 : fiche ouverte (iPhone et ordinateur), lecture muette : « Réessaye
     const o = await ouvrir('public/index.html', { largeur }), fiche = o.p.locator(largeur < 500 ? '.ficheTel' : '.h8-fiche');
     const lues = () => etat.urls.filter((u) => /vue=fiche8/.test(u)).length;
     try {
-      await voir(o.p, o.x.pret); await o.p.waitForTimeout(500);
-      etat.muet = true; const n = lues();
-      if (largeur < 500) { // la page est là, seules les fiches préparées en fond sont muettes
-        await o.p.reload({ waitUntil: 'domcontentloaded' }); etat.muet = false; await o.p.waitForTimeout(300); parler(); await voir(o.p, o.x.pret); etat.muet = true;
-        await o.p.waitForTimeout(500); await o.p.clock.fastForward(30000); assert.equal(await o.p.locator(BANDEAU).count(), 0, 'préparée en fond');
-      }
+      await voir(o.p, o.x.pret); await pause();
+      let n = lues();
+      if (largeur < 500) { // la page est là, seules les fiches préparées en fond sont muettes ; on n'avance pas avant que l'une soit demandée
+        etat.muetSi = (/** @type {URL} */ u) => u.searchParams.get('vue') === 'fiche8';
+        await o.p.goto('about:blank'); etat.pendantes = []; n = lues(); // l'ancienne page est fermée : ses demandes ne comptent plus
+        await o.p.goto(base + o.x.url, { waitUntil: 'domcontentloaded' }); await voir(o.p, o.x.pret); await jusqua(() => lues() > n && etat.pendantes.length);
+        await pause(); await o.p.clock.fastForward(30000); assert.equal(await o.p.locator(BANDEAU).count(), 0, 'préparée en fond');
+      } else etat.muet = true;
       await o.p.getByText(o.x.pret).filter({ visible: true }).first().click(); await fiche.waitFor(); await jusqua(() => lues() > n && etat.pendantes.length);
       await o.p.clock.fastForward(21000); await o.p.locator(BANDEAU).waitFor({ timeout: 5000 });
       await fiche.locator('[data-fermer]').first().click({ timeout: 5000 }); // le bandeau ne couvre pas « Retour »
       await o.p.clock.runFor(600); assert.equal(await o.p.locator(BANDEAU).count(), 0, 'fiche fermée');
-      await o.p.getByText(o.x.pret).filter({ visible: true }).first().click(); await fiche.waitFor(); await o.p.waitForTimeout(300);
+      await o.p.getByText(o.x.pret).filter({ visible: true }).first().click(); await fiche.waitFor(); await pause();
       await o.p.clock.fastForward(21000); await o.p.locator(BANDEAU).waitFor({ timeout: 5000 });
-      etat.muet = false; const m = lues();
+      etat.muet = false; etat.muetSi = null; const m = lues();
       const lue = o.p.waitForEvent('requestfinished', (/** @type {any} */ r) => /vue=fiche8/.test(r.url()));
       await o.p.locator(BANDEAU).getByRole('button', { name: 'Réessayer' }).click(); await lue;
       assert.equal(lues(), m + 1, 'la fiche est relue');
@@ -344,7 +361,7 @@ test('49-1 : « Réessayer », l’ancienne réponse arrive et la nouvelle reste
       const anciennes = etat.pendantes.splice(0);
       await o.p.locator(BANDEAU).getByRole('button', { name: 'Réessayer' }).click(); await jusqua(() => etat.pendantes.length);
       for (const r of anciennes) r();
-      await voir(o.p, o.x.pret); await o.p.waitForTimeout(300);
+      await voir(o.p, o.x.pret); await pause();
       await o.p.clock.fastForward(60000);
       assert.equal(await o.p.locator(BANDEAU).count(), 0, `${largeur} px`);
     } finally { await o.fermer(); }
@@ -356,7 +373,6 @@ const C = 'public/compta.html', q = (/** @type {URL} */ u, /** @type {string} */
 const entite = (/** @type {URL} */ u) => !!q(u, 's') && q(u, 's') !== 'liste' && !q(u, 'vue'), photo = (/** @type {URL} */ u) => q(u, 'vue') === 'photo', direct = (/** @type {URL} */ u) => !q(u, 'copie');
 const LU = '2031-02-03T10:00:00.000Z', COPIES = (/** @type {URL} */ u) => { const c = new URL(u); c.searchParams.delete('copie'); return q(u, 'copie') ? { ...COMPTA(c), copie: LU } : COMPTA(u); };
 const bouton = (/** @type {any} */ p) => p.locator(BANDEAU).getByRole('button', { name: 'Réessayer' });
-const pause = () => new Promise((ok) => setTimeout(ok, 300));
 /** @param {any} options @param {(o: any) => Promise<void>} faire */
 const surCompta = async (options, faire) => { const o = await ouvrir(C, options); try { await faire(o); assert.deepEqual(o.erreurs, []); } finally { await o.fermer(); } };
 

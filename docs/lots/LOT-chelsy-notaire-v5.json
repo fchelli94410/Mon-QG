@@ -1,0 +1,218 @@
+{
+ "lot": "chelsy-notaire-v5",
+ "auteur": "fil « Vérifier Chelsy 2025 »",
+ "relecteur": "agent indépendant aec1e37e3c3ea81a6 (code, 2e relecture, neuf) ; 1re relecture aba0fdf99cbfaa04c « non » corrigée ; avant le code : a63f19d52e1887018 (fiche) ; règle : expert E-notaire-v4b (docs/lots/LOT-chelsy-notaire-v5-expert.md) ; fusion de la recette : a53e3282b95c344cb",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "relecteur": "aba0fdf99cbfaa04c",
+   "sur": "06777f8b8b898871f5bb937cfc8d8a92cb080383",
+   "raison": "GRAVE : motif « notaire » refusé en case 2033-B 330 (config/liasse-dependances.json) ; corrigé dans 32be50a7"
+  }
+ ],
+ "regles_comptables": [
+  "chelsy-notaire-frais"
+ ],
+ "base": "78fe8c1a4557eeaddf6e3ac0db542678ed938253",
+ "relu": "421eccc47022cd56b0894af4def1434d79d1a1eb",
+ "rapport": "docs/lots/LOT-chelsy-notaire-v5-relecture.md",
+ "rapport_sha256": "c84adf45afb763cb3fdd16408405810f86b6fa667f328d20d490665347e73ac7",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 79 (coordinateur, 24/12/2026 1 h 45 UTC : « avance le lot notaire-compte (79) ») : la provision versée au notaire n'est plus une charge en bloc ; chaque frais imputé au compte de l'entité sur le relevé du notaire est passé à sa nature et à son exercice, selon la règle v4 (reprise du lot chelsy-notaire-v4 mis de côté après deux refus de la relecture du code ; refaire-zero/chelsy/notaire-v4-mis-de-cote.md) jugée « pro » par un expert-comptable neuf (refaire-zero/chelsy/notaire-v4.md et notaire-v4-avis.md).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js (essais docs/essais/LOT-chelsy-notaire-v5.json, 31 cas conformes) ; relecture « pro » 0 grave"
+   },
+   {
+    "demande": "Frais imputés avant l'exercice et absents du FEC de l'exercice précédent : correction d'erreur en 678 (ligne 300), contrepartie compte courant d'associé pour les versements faits par un tiers et 467 pour le reste ; réintégrés à la ligne 330, comme les frais transférés d'un autre dossier.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js (essais docs/essais/LOT-chelsy-notaire-v5.json, 31 cas conformes) ; relecture « pro » 0 grave"
+   },
+   {
+    "demande": "Solde du 467 du notaire au 31/12 égal au solde imprimé du dernier relevé (dette), sinon « à prouver » ; borne de l'impôt : réintégration ajoutée, aucune charge nouvelle hors liste blanche.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js (essais docs/essais/LOT-chelsy-notaire-v5.json, 31 cas conformes) ; relecture « pro » 0 grave"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Relevé réel : débit daté de l'exercice précédent, libellé « Transfert du folio … du <date> - … KBIS … » (frais d'une autre société imputé au compte de l'entité).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas réels 1 à 9 » : transfert daté de N-1 dans la correction 678 (Σ des frais N-1 au débit), réintégré par reintegrationNotaire"
+   },
+   {
+    "cas": "Relevé réel : débit daté de l'exercice précédent, promesse de vente (« PUV … Signé le … »), le plus gros frais.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas réels 1 à 9 » : promesse datée de N-1 au débit du 678, jamais dans l'OD des frais de l'exercice"
+   },
+   {
+    "cas": "Relevé réel : crédit « Reçu de <associé> (CPTE DE <entité>) » daté de l'exercice précédent, sans ligne au FEC de l'exercice précédent.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas réels 1 à 9 » : crédit du compte courant d'associé du montant du versement, statut a-prouver ; reste au 467"
+   },
+   {
+    "cas": "Relevé réel : débit de l'exercice « CSI/… » (contribution de sécurité immobilière).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas réels 1 à 9 » : CSI de l'exercice au compte de la nature CSI (635800), OD notaire-frais, prouvé"
+   },
+   {
+    "cas": "Relevé réel : débit de l'exercice « VRT INFOGREFFE COUT … ».",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas réels 1 à 9 » : Infogreffe au compte 622700, OD notaire-frais, prouvé"
+   },
+   {
+    "cas": "Relevé réel : débits de l'exercice « Transfert du folio n°… du <date de l'exercice précédent> - CSI/… » (trois lignes) d'un autre dossier.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas réels 1 à 9 » et « 330 » : CSI transférée dans l'OD notaire-frais-transfert (635800), réintégrée"
+   },
+   {
+    "cas": "Relevé réel : débits de l'exercice « Transfert du folio … - N/VRT NOTE HONO … » (deux lignes) d'un autre dossier.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas réels 1 à 9 » et « 330 » : honoraires transférés au 622600 dans l'OD notaire-frais-transfert, réintégrés"
+   },
+   {
+    "cas": "Relevé réel : crédits « Reçu de <entité> » (dépôt de garantie et « PARTIE PROV S/FRAIS ») et débit « RESTITUTION DEPOT DE GARANTIE ».",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas 8 » : deux lignes de banque reliées au relevé (467, statut reliee), aucune charge"
+   },
+   {
+    "cas": "Relevé réel : solde débiteur imprimé au dernier relevé ; aucun paiement au notaire après ce relevé.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas réels 1 à 9 » : solde du 467 = − solde débiteur imprimé (dette), statut frais du notaire prouvé"
+   },
+   {
+    "cas": "Journal réel 2025 : l'OD NOTAIRE-PROV (provision en charge 635400) existait.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas 10 » (OD) et « cas 10 : comparaison au grand livre » : aucune OD notaire-provision ; 635400 « explique » seulement avec les OD du notaire et un écart au plus égal aux frais lus (999 999 inventé : aucune cause) ; 678000 par l'OD de correction ; 467000 seulement si le grand livre est soldé ; sans OD : jamais « explique », 635400 « a-prouver »"
+   },
+   {
+    "cas": "Débit de l'exercice dont le libellé ne correspond à aucune nature de config.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas 11 et F1 » : raison « sans nature unique : … (0 nature(s) de config) », aucune OD"
+   },
+   {
+    "cas": "FEC de l'exercice précédent absent, ou avec une ligne au compte du notaire, une ligne au libellé du notaire (motif de config od.notaire.libelle_fec), ou une ligne du compte courant d'associé du montant d'un versement tiers.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas 12 » : FEC N-1 vide, ligne au 467, libellé du notaire, compte courant du montant du versement : à prouver, aucune OD ; « M1 » : frais du même montant déjà au FEC N-1 sur un compte 6 ou 2, autre libellé : à prouver"
+   },
+   {
+    "cas": "Solde du 467 calculé différent du solde imprimé du dernier relevé, ou dernier relevé hors exercice.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas 13 » : versement N-1 de l'entité sans ligne de banque → « différent du solde imprimé » ; relevé daté de N+1 → à prouver"
+   },
+   {
+    "cas": "Débit daté après le 31/12 de l'exercice (relevé de l'année suivante rangé).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas 14 » : relevé avec une ligne de N+1 → tout le relevé à prouver, aucune OD"
+   },
+   {
+    "cas": "Plusieurs relevés rangés qui se recouvrent (même ligne imprimée deux fois).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas 15 » et « F : deux lignes identiques d'un même relevé » : doublon entre deux relevés compté une fois ; deux lignes identiques d'un même relevé gardées (débit 1600 inventé)"
+   },
+   {
+    "cas": "Somme gardée nulle (tout restitué) sans frais.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas 16 » : somme gardée nulle → statut notaire prouvé, aucune OD"
+   },
+   {
+    "cas": "Entité sans réglage notaire (FCI) ou réglage sans liste de natures.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas 17 » : natures vides → « non réglées », aucune OD ; FCI sans réglage notaire"
+   },
+   {
+    "cas": "corrections-fiscales : OD de correction et frais transférés présents.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « 330 » : ligne motif notaire en 330, Σ 678 + transferts de l'exercice, raison avec BOI-BIC-CHG-10-20-20 § 10"
+   },
+   {
+    "cas": "Borne de l'impôt avec ces écritures.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas 19 » : réintégration ajoutée à la borne (detail.notaire) ; crédit à prouver du compte courant → borne refusée ; liste blanche à jour, 635400 retiré"
+   },
+   {
+    "cas": "Liasse 2033-B après le lot (données inventées au même schéma).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « v5 : case 330 de la liasse » : casesEntite avec une ligne notaire et une ligne don → 330 chiffrée (585 inventé), aucun « motif non permis » (config/liasse-dependances.json : motif notaire ajouté ; panne : sans lui l'essai échoue) ; 244/242/300 par préfixe de config/liasse_is.json inchangé, à revoir en ligne (controle_en_ligne)"
+   },
+   {
+    "cas": "Versement tiers (« Reçu de » hors motif de l'entité) sans motif « pour le compte de » l'entité.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas M2 » : tiers sans « pour le compte de » → « tiers inconnu », aucune OD (ni correction ni frais)"
+   },
+   {
+    "cas": "Versement tiers daté de l'exercice (et non de l'exercice précédent).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas M2 » : versement tiers daté de l'exercice → « daté de l'exercice : non géré », aucune OD"
+   },
+   {
+    "cas": "Versements tiers de l'exercice précédent supérieurs aux frais de l'exercice précédent.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas M2 » : versements tiers > frais N-1 → « supérieurs », aucune OD"
+   },
+   {
+    "cas": "Date des deux OD (correction 678 et frais de l'exercice).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas réels 1 à 9 » : les trois OD datées du dernier relevé de l'exercice"
+   },
+   {
+    "cas": "Débit de l'exercice imputé au compte en N mais dont l'acte d'origine est daté de N-1 (« Transfert du folio … du <date N-1> »).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas réels 1 à 9 » : transferts imputés en N rattachés à N, raison « date d'imputation au relevé du notaire (choix de l'expert pour ce relevé) »"
+   },
+   {
+    "cas": "Libellé de débit qui répond à deux natures de config.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « cas 11 et F1 » : libellé à deux natures → « (2 nature(s) de config) », aucune OD"
+   },
+   {
+    "cas": "Transfert du folio daté de l'exercice précédent (Kbis d'une autre société).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « 330 » : réintégration = 415 + 70 (inventés), le Kbis transféré de N-1 compté une fois"
+   },
+   {
+    "cas": "Écart du grand livre du cabinet sur 635400 (provision du cabinet) différent de la somme gardée par le notaire (versements reliés − restitutions reliées), même s'il est inférieur aux frais lus.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « v5 correction 1 » et « cas 10 : comparaison au grand livre » : cause 635400 « explique » seulement si cabinet − appli = somme gardée (20000 inventé) ; 20001, 19999, 100, 999999, sens inverse, somme gardée nulle ou absente → aucune cause ; somme gardée rangée dans le statut « frais du notaire » (garde) et relue par comparer (opts.notaire) ; écart inférieur à la somme gardée (19999 inventé) → aucune cause"
+   },
+   {
+    "cas": "Frais imputé au compte de l'entité daté avant le 01/01 de l'exercice précédent (N-2 ou plus tôt).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « v5 correction 2 » : frais daté du 31/12 de N-2 ou versement tiers daté de N-2 → statut à prouver « avant l'exercice précédent », aucune OD ; frais du 01/01 de N-1 accepté (correction 678 écrite)"
+   },
+   {
+    "cas": "Cause 467000 : solde du 467 calculé par l'appli comparé au solde imprimé du dernier relevé de l'exercice.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « v5 correction 3 » : 467 « explique » si solde appli = −solde imprimé et grand livre sans 467 ; même montant de signe opposé, solde imprimé absent ou 467 au grand livre → pas « explique »"
+   },
+   {
+    "cas": "Compte courant d'associé 455100 (crédit à prouver de la correction) absent du grand livre du cabinet.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-v5.test.js, « v5 : compte courant d'associé absent du grand livre » : ligne de comparaison egal false, cause « a-prouver » ; balance du compte « a-prouver »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/chelsy-notaire-v5.test.js, « relevé refusé par le lecteur » et « cas 11 et F1 » : à prouver, aucune OD",
+   "service_sature": "sans objet : fonctions pures ; lecture et écriture de la base inchangées (robot Journal de banque)",
+   "donnee_absente": "tests/chelsy-notaire-v5.test.js, « cas 12 » (FEC N-1 absent), « cas 13 » (solde imprimé différent ou hors exercice), « cas 17 » (réglage sans natures) : à prouver, aucune OD"
+  },
+  "tests": "suite entière le 24/12/2026 sur 9dd84133 (fusion de origin/main) : 9 507 essais, 9 254 réussis, 0 échec, 253 sautés (clé des vraies données absente sur ce poste) ; tests/chelsy-notaire-v5.test.js 23 essais ; assertions changées seulement sur l'OD NOTAIRE-PROV retirée (tests/chelsy37e-notaire.test.js) et les essais du choix (tests/compta-lot51e.test.js, tests/regles-choix.json)",
+  "retour_arriere": "git revert du lot ; journal et liasse recalculés au passage suivant (jeu rangé par empreinte du contenu, aucune version changée), rien d'effacé",
+  "controle_en_ligne": "après le robot Journal de banque CHELSY 2025 : journal-chelsy:2025 par clé exacte : plus d'OD NOTAIRE-PROV ; OD NOTAIRE-CORR, NOTAIRE-FRAIS, NOTAIRE-TRANSF au centime des lignes du relevé ; 467 = −solde imprimé ; comparaison sans « sans cause » sur 635400, 467000, 678000, 635800, 622700, 622600 ; 455100 à prouver ; liasse 330 avec la ligne notaire ; impôt à prouver"
+ },
+ "changements_methode": [
+  {
+   "id": "chelsy-notaire-provision",
+   "raison": "Retirée et remplacée par chelsy-notaire-frais : la provision versée au notaire n'est plus une charge en bloc ; chaque frais imputé au compte de l'entité sur le relevé du notaire est passé à sa nature et à son exercice (règle refaire-zero/chelsy/notaire-v4.md, expert « pro »).",
+   "effet": "Journal CHELSY de l'exercice : OD NOTAIRE-PROV retirée, OD NOTAIRE-CORR, NOTAIRE-FRAIS et NOTAIRE-TRANSF écrites ; liasse 2033-B cases 242, 244, 300 et 330 changées ; impôt toujours « à prouver » (compte courant d'associé à prouver). Chiffré par les essais inventés (docs/essais/LOT-chelsy-notaire-v5.json) et en ligne au jeu journal-chelsy de l'exercice, sans montant réel ici."
+  }
+ ],
+ "regles_en_attente": [
+  {
+   "id": "chelsy-notaire-provision",
+   "raison": "retirée de config/decisions-compta.json par ce lot, remplacée par chelsy-notaire-frais (voir changements_methode) ; plus appliquée"
+  }
+ ]
+}
