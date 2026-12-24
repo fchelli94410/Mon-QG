@@ -11,6 +11,7 @@ const JOURNAL_CLASSEMENT = robots('journal|classement');
 const INTERMEDIAIRES = robots('intermediaires');
 const GARDE = robots('garde');
 const ARCHIVE = robots('archive');
+const ACCES = robots('acces');
 
 /** op → workflows permis ; une op absente de la table est refusée */
 export const ACCES_COMPTA = Object.freeze({
@@ -40,6 +41,7 @@ export const ACCES_COMPTA = Object.freeze({
   clejournal: JOURNAL, // lot memoire-journal-1 : clé du fichier que ce robot garde sur place (api/_compta_cle_journal.js)
   // lot 9.1 : garde compta (lecture seule, mesure) ; le garde n'ouvre aucune autre op
   gardecompta: GARDE,
+  lecturecode: ACCES, // lot secours-lecture-2 : connexion en lecture de l'appli de secours (api/_ms_lecture.js) ; ce robot n'ouvre aucune autre op
   archive: ARCHIVE // lot 74a-archive : copies de sécurité des pièces, robot « Archive des pièces » ; ce robot n'ouvre aucune autre op
 });
 
