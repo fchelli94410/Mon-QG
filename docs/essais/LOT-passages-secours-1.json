@@ -1,6 +1,6 @@
 {
  "lot": "passages-secours-1",
- "code": "a507754cae87000fa4b2da6b13fca3ef46b8075e",
+ "code": "9b1889cd8322fe8d70e1a4c38796999e8926777b",
  "cas": [
   {
    "cas": "Lancement à la main avec « par_le_secours = oui », secours réveillé et au même code",
@@ -70,7 +70,7 @@
   {
    "cas": "Le secours est mis à jour ou change de version pendant le passage",
    "conforme": true,
-   "resultat": "Vu avec le vrai robot : une réponse d'une autre version l'arrête, réponse comptée, mémoire gardée, aucune relance, même pour une demande de lien OneDrive"
+   "resultat": "Vu avec le vrai robot : une réponse d'une autre version l'arrête, réponse comptée, mémoire gardée, aucune relance, même pour une demande de lien OneDrive ; le programme suivant du passage ne demande plus rien"
   },
   {
    "cas": "Bouton « Re-run » d'un ancien passage, alors que main a avancé",
@@ -80,17 +80,17 @@
   {
    "cas": "Deux passages par le secours lancés presque en même temps, même robots différents",
    "conforme": true,
-   "resultat": "Vu : même groupe pour les trois robots, annulation fausse pour le Classement par le secours"
+   "resultat": "Vu : groupe commun aux trois robots calculé au niveau du travail, en plus du groupe de chaque robot, gardé tel quel ; annulation fausse pour le Classement par le secours"
   },
   {
    "cas": "Un passage « depuis la base » et un passage « par le secours » lancés ensemble",
    "conforme": true,
-   "resultat": "Vu : même groupe calculé pour les deux choix, dans Journal et Classement"
+   "resultat": "Vu : même groupe commun calculé pour les deux choix, dans Journal et Classement"
   },
   {
    "cas": "Robot de nuit de la même famille en cours pendant un passage par le secours",
    "conforme": true,
-   "resultat": "Vu : la nuit garde son groupe et son adresse ; la place d'un autre passage en cours est comptée par le garde-fou, inchangé"
+   "resultat": "Vu : le groupe de chaque robot est inchangé, donc le même robot de nuit et un passage par le secours s'attendent ; la place d'un autre robot en cours est comptée par le garde-fou"
   },
   {
    "cas": "Le secours se rendort pendant une longue lecture locale du robot",
@@ -120,7 +120,7 @@
   {
    "cas": "Essais existants qui tiennent les robots à la lettre",
    "conforme": true,
-   "resultat": "Vu : une seule ligne d'un essai change (annulation du Classement), rendue plus stricte ; aucun essai retiré"
+   "resultat": "Vu : deux lignes d'essais changent (annulation du Classement ; liste fermée des gestes avant le contrôle de la société, où la seule étape neuve est admise à la lettre) ; aucun essai retiré"
   }
  ]
 }
