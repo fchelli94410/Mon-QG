@@ -1,0 +1,158 @@
+{
+ "lot": "frais-motif-1",
+ "demande": [
+  "Point 1 des reprises de FCI (coordinateur, 24/12/2026) : des remboursements de notes de frais au gérant sont classés « personnel » parce que le compte de la société n'imprime pas le motif. Lire le motif sur la ligne d'en face et ranger ces virements avec les notes de frais. Rien ne devient prouvé."
+ ],
+ "existant": "Base : origin/recette. compta/faits/banque-entite.js classe chaque ligne de la société avec config/classement-entites.json (première règle qui gagne) ; il reçoit déjà les lignes des autres comptes suivis (« autres », api/_compta_faits_releves.js › lignesAutresComptes, une seule version du lecteur, même exercice) et note seulement le compte en face des familles 6, 10 et 11. compta/faits/frais-entite.js (famille 7) lit le mois et la forme après « frais » ou « km » et cherche le document du mois ; jamais modifié par ce lot. config/journal-entites.json envoie la règle fci-notes-frais au 467 et fci-gerant-perso au 455. Fil FCI d'accord pour les deux fichiers touchés : aucun lot en cours dessus.",
+ "methode": "Comparées : A) élargir le motif de la règle des notes de frais (écarté : la ligne de la société ne porte aucun mot) ; B) liste des virements écrite en réglage (écarté : dates et montants en dur, ne sert pas l'année suivante) ; C) réglage « motif_en_face » sur la règle du gérant (émetteur, début du motif, règle à appliquer), lu par le classement sur la ligne d'en face unique (retenu : aucune lecture neuve, vaut pour toutes les années et toute société qui a ce réglage). Déroulé écrit : après les annulations (famille 9), avant les jambes en face (familles 6, 10, 11) et les notes de frais (famille 7). Pour chaque ligne de la règle réglée, de l'exercice et pas déjà prise : lignes en face du même jour, au montant opposé, sur les comptes du réglage. La règle, la famille et le type changent sur l'entrée ; le compte en face est écrit dans la colonne en_face ; le motif seul (sans date, nom ni référence) est donné à la famille 7 à la place du libellé, le libellé rangé reste celui de la société ; la raison finale porte en plus « motif lu sur la ligne d'en face ». Fichiers : compta/faits/banque-entite.js, config/classement-entites.json, essais et leurs empreintes (tests/regles-choix.json), version banque-entite-11 (essais qui la citent). Le contrôle du réglage est écrit dans banque-entite.js, pas dans compta/preuves/classement.js.",
+ "preuve_de_fin": "tests/frais-motif.test.js écrit et vu rouge avant le code, un essai au moins par cas, données inventées ; suite complète à 0 échec. Vraies données en lecture seule, hors dépôt : douze virements de 2025 jugés un par un, onze avec motif rangés en notes de frais, un sans motif inchangé ; toutes les autres lignes comparées avant et après, chaque différence nommée. Compte courant du gérant et compte des notes de frais comparés au grand livre du cabinet avant et après : le cabinet n'a aucun de ces douze paiements au compte courant.",
+ "cas_reels": [
+  {
+   "cas": "Virement instantané au gérant sans motif ; en face, le même jour, une seule ligne du même montant, émise par la société, motif « frais km » et un mois.",
+   "attendu": "Règle et famille des notes de frais, type « pièce », toujours « à prouver » ; mois et forme (km ou note) lus dans le motif ; compte en face noté ; la raison dit que le motif est lu sur la ligne d'en face.",
+   "piege": false
+  },
+  {
+   "cas": "Motif imprimé seulement dans la référence (REF) et pas dans le champ MOTIF.",
+   "attendu": "La référence est lue à défaut du motif ; si les deux existent, seul le MOTIF décide.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne d'en face sans motif ni référence.",
+   "attendu": "Rien ne change : personnel, à prouver, même raison qu'avant.",
+   "piege": true
+  },
+  {
+   "cas": "Motif d'une autre nature (loyer, prêt), « frais » au milieu d'une phrase, ou frais qui ne sont pas une note (« frais de notaire », « frais de dossier », « frais apporteur »).",
+   "attendu": "Rien ne change : le motif doit commencer par « frais » ou « km », suivi au plus de mots connus (km, kilométrique, dépenses, déplacement, restauration, supp, et, de, « / »), puis d'un mois en lettres ou d'un mois et d'une année en quatre chiffres (01 à 12 d'abord). Majuscules et accents sans effet.",
+   "piege": true
+  },
+  {
+   "cas": "Même montant trouvé trois jours avant, viré par le gérant à lui-même avec le motif « frais ».",
+   "attendu": "Jamais retenu : le champ « DE: » entier doit être la société (pas seulement contenir son nom) et la date de la ligne être la même.",
+   "piege": true
+  },
+  {
+   "cas": "Deux virements de même montant le même jour, ou deux lignes possibles en face.",
+   "attendu": "Aucun n'est changé. Unicité comptée sur toutes les lignes d'en face des comptes du réglage, avec ou sans motif, quel que soit l'émetteur, et sur tous les débits de la société du même jour et du même montant, quelle que soit leur règle.",
+   "piege": true
+  },
+  {
+   "cas": "Deux virements de montants différents le même jour, l'un « frais », l'autre « frais km ».",
+   "attendu": "Chacun lit son propre motif.",
+   "piege": true
+  },
+  {
+   "cas": "Motif sur deux mois (« juin juillet 2025 »), ou mois en chiffres collés (« 0925 »).",
+   "attendu": "Classé en note de frais ; le mois suit la règle en place de frais-entite.js (celui qui précède l'année ; chiffres collés = « mois non imprimé »), jamais deviné.",
+   "piege": true
+  },
+  {
+   "cas": "Document du mois au même total que le virement.",
+   "attendu": "Le document est lié comme pour les autres notes de frais, et la ligne reste « à prouver » (justificatifs, trajets).",
+   "piege": true
+  },
+  {
+   "cas": "Virement rejeté, annulé, puis refait le même jour au même montant.",
+   "attendu": "Annulation jugée d'abord : les lignes annulées ne comptent pas dans l'unicité et ne sont jamais reclassées ; le virement refait est reclassé. Groupe d'annulation ambigu : il compte, et rien n'est reclassé.",
+   "piege": true
+  },
+  {
+   "cas": "Virement qui porte déjà son motif côté société, et loyers mensuels au même bénéficiaire.",
+   "attendu": "Règle déjà gagnante gardée : seule la règle qui porte le réglage est concernée.",
+   "piege": true
+  },
+  {
+   "cas": "Société sans ce réglage (Chelsy).",
+   "attendu": "Résultat identique, ligne par ligne.",
+   "piege": true
+  },
+  {
+   "cas": "Entrée d'argent (crédit) venant du gérant.",
+   "attendu": "Hors réglage : seuls les débits de la société sont concernés.",
+   "piege": true
+  },
+  {
+   "cas": "Journal de la société après le changement.",
+   "attendu": "Contrepartie au compte des notes de frais au lieu du compte courant du gérant ; banque, résultat et équilibre inchangés. Le compte des notes de frais reste débiteur tant que la dépense n'est pas écrite (déjà vrai pour les dix autres notes) : dit au compte rendu.",
+   "piege": true
+  },
+  {
+   "cas": "Référence seule faite d'un code (« FKM0625 »).",
+   "attendu": "Rien ne change : le code ne commence ni par « frais » ni par « km ».",
+   "piege": true
+  },
+  {
+   "cas": "Ligne d'en face coupée en bas de page (« suite >>> ») ou suivie d'un pied de page.",
+   "attendu": "Le motif est lu s'il est suivi d'un autre champ ou s'il est le dernier champ d'une ligne sans marque de coupure ; dernier champ avant « suite >>> » ou un pied de page : rien ne change.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne d'en face sur un compte suivi qui n'est pas celui du réglage.",
+   "attendu": "Rien ne change.",
+   "piege": true
+  },
+  {
+   "cas": "Date de la ligne d'en face différente (virement du soir ou du week-end).",
+   "attendu": "Rien ne change : reste personnel, à prouver.",
+   "piege": true
+  },
+  {
+   "cas": "Note déjà liée à un autre virement du même total.",
+   "attendu": "Les deux virements deviennent « document candidat de plusieurs virements » : règle en place, à prouver des deux côtés ; un document sans virement disparaît de la liste s'il en trouve un.",
+   "piege": true
+  },
+  {
+   "cas": "Classement rangé avec l'ancienne version.",
+   "attendu": "Version montée : le classement et le journal sont refaits au passage suivant ; l'ancien est signalé comme ancien, pas perdu.",
+   "piege": true
+  },
+  {
+   "cas": "Champs de la ligne d'en face dans un autre ordre (un numéro avant « DE: »), ou MOTIF vide avec une référence remplie.",
+   "attendu": "Champs lus par leur nom, jamais par leur rang ; MOTIF vide = référence lue.",
+   "piege": true
+  },
+  {
+   "cas": "Autre virement de la société de même montant quelques jours plus tard, vers un tiers suivi seulement en jambe.",
+   "attendu": "La ligne d'en face déjà utilisée ne sert plus à aucune autre ; la ligne reclassée passe bien par la famille des notes de frais.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Libellé en face sans émetteur ou motif coupé : rien ne change. Réglage incomplet, motif invalide, compte vide ou règle visée inconnue : erreur nommée, vue par un essai sur le vrai réglage.",
+  "service_sature": "Aucune lecture neuve : la lecture des autres comptes échoue comme aujourd'hui, avant tout calcul, et rien n'est écrit.",
+  "donnee_absente": "Relevé de l'autre compte absent ou autre compte vide : rien ne change, raison d'aujourd'hui."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a71cd437572ecc508 (Sonnet, neuf, n'a pas écrit la fiche) ; premier avis « non » de l'agent a1eda6428fb6cf1ca, entièrement repris avant cet avis",
+  "verdict": "pro",
+  "avis": "Verdict pro. Aucun défaut ne rend une ligne prouvée à tort. Repris : ligne d'en face retirée des candidates, ligne reclassée laissée à la famille 7, champs lus par leur nom, MOTIF vide, marque de coupure, mots de liaison, quatre chiffres = mois et année. Dit au compte rendu : le compte des notes de frais débiteur reste une avance au gérant tant que la dépense n'est pas justifiée."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Classement et journal de la société déjà en ligne ; les douze virements et leurs lignes d'en face lus en base le 24/12."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Fil FCI, 24/12 : aucun lot en cours sur compta/faits/banque-entite.js ni sur config/classement-entites.json ; son lot suivant touche d'autres fichiers."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lignes des autres comptes suivis déjà passées au classement."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Seul risque : prendre un virement personnel pour une note de frais ; évité par émetteur, même jour, montant exact, unicité et début du motif. La ligne reste « à prouver » dans tous les cas."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; le classement et le journal sont refaits au passage suivant."
+  }
+ },
+ "hors_lot": [
+  "Écriture de la dépense elle-même (charge au 625 et dette envers le gérant) : attend les justificatifs.",
+  "Mois écrit en chiffres collés (frais-entite.js, fichier du fil FCI) : signalé, pas changé.",
+  "Virements d'une société vers un compte non suivi."
+ ]
+}
