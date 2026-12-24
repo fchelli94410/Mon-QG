@@ -72,7 +72,7 @@ async function main() {
   const pp = await appli(`op=paypalfaits&an=${AN}`, {});
   if (!pp.ok && pp.absent) console.log(`::warning::relevé PayPal ${AN} absent : versements reçus sur PayPal non reliés${pp.nomsNonReconnus ? ` ; ${pp.nomsNonReconnus} fichier(s) CSV dont le nom ne dit pas la période` : ''}`);
   else if (!pp.ok) { bloquants++; console.log(`::error::paypal en faits : ${sansChiffre(pp.erreur)}`); }
-  else console.log(`paypal en faits : ${pp.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${pp.versements} versement(s) relié(s), ${pp.nonRetrouves} non retrouvé(s) sur PayPal, ${pp.aProuver} à prouver, ${pp.nomsNonReconnus} nom(s) de fichier non reconnu(s), ${pp.complet ? 'complet' : 'pas complet'}, ${pp.ecrites} clés écrites, ${pp.ms} ms`);
+  else console.log(`paypal en faits : ${pp.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${pp.versements} versement(s) relié(s), ${pp.nonRetrouves} non retrouvé(s) sur PayPal, ${pp.aProuver} à prouver, ${pp.virementsBanque} virement(s) avec la banque dont ${pp.virementsAProuver} raison(s) à prouver, ${pp.nomsNonReconnus} nom(s) de fichier non reconnu(s), ${pp.complet ? 'complet' : 'pas complet'}, ${pp.ecrites} clés écrites, ${pp.ms} ms`);
   // lot 31 : nuits par bien et par mois depuis les jeux des plateformes qu'on vient de ranger (faits seulement, aucun CSV relu)
   const nu = await appli(`op=nuitsfaits&an=${AN}`, {});
   if (!nu.ok) { bloquants++; console.log(`::error::nuits en faits : ${sansChiffre(nu.erreur)}`); }

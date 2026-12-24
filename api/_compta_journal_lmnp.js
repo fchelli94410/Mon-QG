@@ -58,7 +58,7 @@ const CASE_DOTATIONS = (REGLES_CASES.find((/** @type {any} */ r) => r.p.some((/*
 const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || [];
 /** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */
 const JEUX_LUS_PLATEFORMES = [...JEUX_PLATEFORMES, 'nuits', 'paypal', 'taxe-tva'];
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-30'; // lot ouverture-lmnp-1 : à-nouveaux de la clé d'ouverture à partir de la première année réglée (29) ; lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28) ; lot tva-plateformes-1 : TVA des frais des plateformes jugée d'après leurs factures (30)
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-32'; // lot ouverture-lmnp-2 : marque du résultat de la clé (31) ; lot A77n3 : journal PG des intermédiaires (30) ; lot ouverture-lmnp-1 : à-nouveaux de la clé d'ouverture à partir de la première année réglée (29) ; lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28) ; lot tva-plateformes-1 : TVA des frais des plateformes jugée d'après leurs factures (32)
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
@@ -125,8 +125,9 @@ async function aNouveaux(faits, an, lue) {
     if (!jeu || !jeu.valeur || !jeu.valeur.doc) return { jeu: null, ouvertures: null, faits: null, code: 'fec-precedent-absent' };
     return ouvertures && ouvertures.length ? { jeu: jeu.cle, ouvertures, faits: fs, code: null } : { jeu: jeu.cle, ouvertures: null, faits: null, code: 'fec-precedent-illisible' };
   }
-  // ouverture de la clé : lignes recopiées champ par champ (aucune marque de résultat de N-1 : l'affectation n'est jamais déduite)
-  const lignes = lue.lignes.map((/** @type {any} */ l) => ({ compte: l.compte, aux: l.aux, auxLib: l.auxLib, debit: l.debit, credit: l.credit, statut: l.statut, raison: l.raison }));
+  // ouverture de la clé : lignes recopiées champ par champ ; la ligne marquée « résultat de l'exercice » dans la clé (lot ouverture-lmnp-2) devient le résultat de N-1
+  // de l'affectation (resultat_n1, compta/preuves/affectation.js) ; aucune marque n'est jamais déduite du compte
+  const lignes = lue.lignes.map((/** @type {any} */ l) => ({ compte: l.compte, aux: l.aux, auxLib: l.auxLib, debit: l.debit, credit: l.credit, statut: l.statut, raison: l.raison, ...(l.resultat_exercice === true ? { resultat_n1: true } : {}) }));
   const egal = !!(ouvertures && ouvertures.length && fs && fecEgalOuverture(lignes, fs.map((/** @type {[string, any]} */ [, v]) => v), {}));
   return { jeu: jeu ? jeu.cle : null, ouvertures: lignes, faits: egal ? fs : null, code: null, cle: lue.cle, calcul: lue.calcul, fecOuverture: egal ? 'egal' : ouvertures && ouvertures.length ? 'different' : 'absent' };
 }

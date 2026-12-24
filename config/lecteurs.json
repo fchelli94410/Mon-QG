@@ -41,5 +41,6 @@
   "notefrais": "note-frais-v3",
   "factureemise": "facture-emise-v2",
   "dac7": "dac7-montants-v1",
-  "paypal": "paypal-v1"
+  "paypal": "paypal-v1",
+  "paypal-banque": "paypal-banque-v1"
 }

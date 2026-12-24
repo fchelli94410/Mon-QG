@@ -13,6 +13,17 @@
     "attente": "471000", "virement_interne": "580000", "exploitant": "108000", "carte": "467900",
     "ouverture": { "code": "AN", "lib": "À-nouveaux" }, "passage": { "code": "PS", "lib": "Passage des comptes suivis" }, "journal_carte": { "code": "CB", "lib": "Achats par carte" }, "journal_prets": { "code": "EP", "lib": "Échéances de prêt" },
     "interets": "661100", "assurance_pret": "616110",
+    "_journal_intermediaires": "Lot A77n (action 77, 24/12/2026) : journal unique des écritures des intermédiaires (plateformes, autre profil, gérants, conciergerie), seule source de ce code et de ce libellé pour les quatre modules et la liste fermée journauxLmnp (compta/preuves/journal-lmnp.js).",
+    "journal_intermediaires": { "code": "PG", "lib": "Plateformes et gérants" },
+    "raisons_journaux": {
+      "banque": "Un journal par compte bancaire suivi : chaque ligne imprimée du relevé y devient une écriture, la pièce est la ligne du relevé.",
+      "ouverture": "Les à-nouveaux du 1er janvier reprennent le bilan de clôture de l'exercice précédent : journal à part, en tête.",
+      "passage": "Ouverture et clôture des comptes bancaires de passage contre le compte de l'exploitant, sans effet sur le résultat.",
+      "carte": "Détail des achats de la carte à débit différé, séparé de la ligne de prélèvement mensuel du relevé.",
+      "prets": "Écritures nées d'une échéance de prêt partagée selon le tableau de la banque, et des échéances différées.",
+      "od": "Écritures de fin d'année : dotations, factures à payer, intérêts courus, produits à recevoir, charges constatées d'avance.",
+      "intermediaires": "Comptes rendus des plateformes, des gérants et de la conciergerie : loyers, commissions et frais de l'intermédiaire."
+    },
     "cases_journal": ["218", "230", "242", "254", "262", "294"],
     "intermediaires": { "cleerz-courbevoie": "467010", "baltard-montevrain": "467020", "poulet-le-havre": "467030", "booking-saint-maurice": "467040", "airbnb": "467050", "abritel": "467060" },
     "delai_virement_jours": 5, "delai_rapprochement_jours": 45,
@@ -46,6 +57,29 @@
       "delai_jours": 45,
       "arrets": ["achat", "achats", "appareil", "appareils", "terminal", "mise en service", "installation", "resiliation", "avoir", "avoirs", "remboursement", "solde anterieur", "impaye", "impayes", "report", "penalite", "penalites", "frais"]
     },
+    "_reserves_regles": "Lot A26j-10 (étape 26, 24/12/2026) : réserve propre des lignes d'une règle du classement, dite même quand les à-nouveaux sont soldés. Une ligne ainsi réservée reste « à prouver » ; son montant ne change pas. Lever une réserve = la retirer ici avec la pièce qui la lève, dans un lot relu. Un abonnement jugé par sa facture prend la place de sa réserve.",
+    "reserves_regles": [
+      {"regle": "loyer-fci", "reserve": "nature de la location, meublée ou nue, non prouvée par une pièce"},
+      {"regle": "loyer-chelsy", "reserve": "nature de la location, meublée ou nue, non prouvée par une pièce"},
+      {"regle": "copro-cbv", "reserve": "fonds de travaux, gros travaux et solde antérieur à sortir de l'appel de copropriété"},
+      {"regle": "copro-stm", "reserve": "fonds de travaux, gros travaux et solde antérieur à sortir de l'appel de copropriété"},
+      {"regle": "copro-mtv", "reserve": "fonds de travaux, gros travaux et solde antérieur à sortir de l'appel de copropriété"},
+      {"regle": "diag-2", "reserve": "frais de vente possibles, pas une charge courante de la location : objet du diagnostic à confirmer"},
+      {"regle": "diag-bs", "reserve": "frais de vente possibles, pas une charge courante de la location : objet du diagnostic à confirmer"},
+      {"regle": "orange", "reserve": "abonnement non jugé : facture, bien ou réglage manquant"},
+      {"regle": "sfr-box", "reserve": "période de la facture non lue : charge d'un autre exercice possible"},
+      {"regle": "edf-ca", "reserve": "période de la facture non lue : charge d'un autre exercice possible"},
+      {"regle": "edf-bred", "reserve": "période de la facture non lue : charge d'un autre exercice possible"},
+      {"regle": "axa-arles", "reserve": "période de la facture non lue : charge d'un autre exercice possible"},
+      {"regle": "axa-cbv", "reserve": "période de la facture non lue : charge d'un autre exercice possible"},
+      {"regle": "axa-mtv", "reserve": "période de la facture non lue : charge d'un autre exercice possible"},
+      {"regle": "assur-pret-mi", "reserve": "période de la facture non lue : charge d'un autre exercice possible"},
+      {"regle": "fideliance", "reserve": "exercice des honoraires non lu : charge à payer de l'exercice précédent possible"},
+      {"regle": "saa-plomberie", "reserve": "bien loué et nature des travaux à confirmer : charge ou immobilisation"},
+      {"regle": "cfe", "reserve": "année de l'avis d'impôt non lue : cotisation d'un autre exercice possible"}
+    ],
+    "_regles_sans_reserve": "Même lot : exceptions motivées [{ regle, motif }] ; aucune aujourd'hui. Une règle de charge ou de produit absente des deux listes, ou présente dans les deux, fait échouer tests/compta-lotA26j10.test.js.",
+    "regles_sans_reserve": [],
     "comptes_pieces": {
       "_source": "Lot A77f (23/12/2026), règle config/decisions-compta.json › lmnp-compte-sur-piece : nature et type notés à la lecture de la pièce → compte de charge ; toute autre combinaison reste au compte d'attente. plafond_consommable : centimes, toutes taxes comprises (BOI-BIC-CHG-20-30-10 § 20 : 500 € hors taxes) ; delai_remboursement_jours : délai de retour courant, prudent ; doutes : mots de la remarque de lecture qui arrêtent la ligne ; regles_en_attente : règles de classement d'un prêt ou de son assurance, jamais celle du bien ; exclus : mots entiers de la remarque ou du vendeur. Aucune donnée réelle ici.",
       "plafond_consommable": 50000,
@@ -64,6 +98,8 @@
   },
   "entites": {
     "CHELSY": {
+      "_arretes": "Lot chelsy-arretes (24/12/2026) : solde du journal comparé au nouveau solde imprimé de chaque relevé arrêté dans l'exercice (même contrôle que FCI, lot FCI-B3-78a-2c ; C. com. art. L123-14 al. 1).",
+      "arretes": true,
       "journaux": {
         "chelsy-ca-courant": {
           "code": "BQ1",

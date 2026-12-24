@@ -70,8 +70,8 @@ const journal = async (b) => (await lu(b))[0];
 const lignesDe = (j, re) => j.journal.ecritures.flatMap((e) => e.lignes.map((y) => ({ ...y, source: e.source, journal: e.journal, date: e.date }))).filter((y) => re.test(String(y.raison || '')));
 const BLOCAGE = 'dette ou créance des à-nouveaux pas encore soldée', CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 
-test('versions : journal-lmnp-12, base-27, module dans les versions ; config 408 = crédit, extourne, OD', () => {
-  assert.equal(VERSION_JOURNAL_LMNP, 'journal-lmnp-12'); assert.equal(VERSION_BRANCHEMENT, 'journal-lmnp-base-30'); /* lot A77-b11 : 27 → 28 ; lot ouverture-lmnp-1 : 28 → 29 ; lot tva-plateformes-1 : 29 → 30 */ assert.equal(VERSION_EXTOURNES_OUVERTURE, 'extournes-ouverture-1');
+test('versions : journal-lmnp-13, base-32, module dans les versions ; config 408 = crédit, extourne, OD', () => {
+  assert.equal(VERSION_JOURNAL_LMNP, 'journal-lmnp-13'); assert.equal(VERSION_BRANCHEMENT, 'journal-lmnp-base-32'); /* lot A77-b11 : 27 → 28 ; lot ouverture-lmnp-1 : 28 → 29 ; lot A77n3 : 29 → 30 ; lot ouverture-lmnp-2 : 30 → 31 ; lot tva-plateformes-1 : 31 → 32 */ assert.equal(VERSION_EXTOURNES_OUVERTURE, 'extournes-ouverture-1');
   assert.ok(VERSIONS.includes(VERSION_EXTOURNES_OUVERTURE));
   assert.deepEqual(REG.comptes['408'].prefixes, ['408']); assert.equal(REG.comptes['408'].sens, 'credit'); assert.equal(REG.comptes['408'].extourne, true); assert.equal(REG.journal_od, 'OD');
   assert.ok(Array.isArray(JO) && JO.length > 0 && !JO.includes('OD'));
@@ -164,6 +164,7 @@ test('cas réel branché : le 408 est soldé par l\'extourne, sort des dettes ou
   assert.equal(r.ok, true); assert.ok(!codes(r).includes('dettes-ou-creances-ouvertes'));
   assert.deepEqual(j.journal.listes.dettes_ouvertes, []); assert.equal((j.journal.balance['408100'] || { solde: 0 }).solde, 0);
   const e = j.journal.ecritures.find((x) => String(x.source).startsWith(PREFIXE_EXTOURNE)); assert.ok(e); assert.equal(e.date, `${AN}-01-01`); assert.equal(e.journal, 'OD');
+  assert.equal(e.journalLib, req('../config/journal-entites.json').journaux_communs.OD); // lot A77n : libellé du journal OD lu dans la liste fermée
   assert.deepEqual(j.journal.listes.extournes_ouverture, { ecrites: [{ source: e.source, comptes: ['408100'], reglement: REGLEMENT }], causes: [] });
   assert.equal(j.journal.controles.equilibre, true);
 });
