@@ -614,14 +614,14 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'une facture ne justifie qu\'une ligne',
       'écrite au journal, taux × total dû hors taxe de la facture, au centime',
       'écrite seulement si la facture porte la mention d\'autoliquidation',
+      'débit du compte des commissions, aucune TVA déductible',
       'bureaux : statut écrit à part',
       'la liste des règles d\'autoliquidation est vide dans le réglage'
     ],
     sans_code: [
       'recettes de l\'année précédente au plus égales à 85 000 € et de l\'année à 93 500 €, dont autres services au plus 37 500 € et 41 250 € (année civile, hors taxe ; par prudence toutes les recettes du loueur sont additionnées, même exonérées), aucune option ;',
       'Un chiffre lu seulement dans les comptes du cabinet ne prouve rien.',
-      'En franchise ou en exonération : aucune TVA collectée (4457) ni déduite (4456).',
-      'non déductible, elle s\'ajoute à la charge.'
+      'En franchise ou en exonération : aucune TVA collectée (4457) ni déduite (4456).'
     ],
     hors_regle: []
   },

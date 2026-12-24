@@ -78,6 +78,8 @@ test('commission lue au récapitulatif sans facture : dite par bien et par mois 
   const versements = [{ sorte: 'versements-booking', bien: 'b2', doc: 'd', faits: [s('2031-05-02'), s('2031-05-09'), s('2031-06-03'), s('2030-12-30'), s('2031-08-01', /** @type {any} */ (null))].map((x, i) => [`k${i}`, x]) }];
   const r = R(jeu([texte({ heb: '222' })]), { versements }), sans = r.ecartees.filter((x) => x.famille === 'sans-facture');
   assert.deepEqual(sans.map((x) => [x.source, x.montant]), [['b2|2031-05', 700], ['b2|2031-08', null]]); assert.equal(r.od.length, 1); assert.equal(fam(r, 'sans-facture').etat, 'incomplete'); // inventé
+  for (const x of [{ illisible: 'x', faits: [] }, { illisible: null, faits: [] }]) { const y = R(jeu([texte()]), { versements: [{ sorte: 'versements-booking', bien: 'b2', doc: null, ...x }] }); assert.match(y.ecartees[0].raison, /illisible ou sans ligne/); assert.equal(fam(y, 'sans-facture').etat, 'incomplete'); }
+  assert.match(R(jeu([texte()]), { attendus: true }).ecartees[0].raison, /aucun récapitulatif/); assert.equal(R(jeu([texte()])).ecartees.length, 0);
   for (const pf of ['airbnb', 'abritel']) assert.match(fam(r, pf).raisons[0], /non jugée/);
 });
 
@@ -85,6 +87,7 @@ test('contrôle : tout autre compte de TVA au journal est compté ; paiement de 
   const w = (/** @type {string} */ source, /** @type {string} */ compte, debit = 0, credit = 0) => ({ source, lignes: [{ compte, debit, credit }] });
   assert.equal(tvaInattendue([w('tva-commission|x', '445200', 0, 5), w('banque|1', '445200', 5), w('banque|1', '512000', 0, 5)], TVA), 0);
   assert.equal(tvaInattendue([w('banque|1', '445200', 0, 5), w('banque|1', '445660', 5), w('tva-commission|x', '445710', 0, 5)], TVA), 3);
+  assert.equal(tvaInattendue([w('ouverture-2031', '445200', 0, 5)], TVA), 0); assert.equal(tvaInattendue([w('banque|1', '445660', 5)], { ...TVA, autoliquidation: undefined }), 0);
   for (const code of ['tva-commissions-en-erreur', 'tva-commissions-refusees', 'tva-commissions-incompletes', 'tva-inattendue']) assert.equal(codesPublics([{ code }])[0].code, code);
 });
 
@@ -113,7 +116,7 @@ test('robot : TVA écrite au journal même quand la commission ne l\'est pas, é
 
 test('robot : jeu de factures changé pendant le passage = entrees-changees ; réglages invalides = dit, journal rendu sans cette TVA', async () => {
   const b = await base(); assert.equal((await b.lancer({ porte: async () => { await b.poser(ID, jeu([texte({ com: '20,00', total: '22,00' })]), '03'); } })).code, 'entrees-changees'); assert.equal(await b.lu(), null); // inventé
-  const c = await base(), r = await c.lancer({ cfgTaxe: { taxe: { autresProfils: [] }, tva: { ...TVA, autoliquidation: { ...TVA.autoliquidation, taux: null } } } }); assert.equal(r.ok, true); assert.ok(r.raisons.some((/** @type {any} */ x) => x.code === 'tva-commissions-en-erreur')); assert.equal((await c.lu()).journal.balance['445200'], undefined);
+  for (const autoliquidation of [{ ...TVA.autoliquidation, taux: null }, undefined, { ...TVA.autoliquidation, factures: 'x' }]) { const c = await base(), r = await c.lancer({ cfgTaxe: { taxe: { autresProfils: [] }, tva: { ...TVA, autoliquidation } } }); assert.equal(r.ok, true); assert.ok(r.raisons.some((/** @type {any} */ x) => x.code === 'tva-commissions-en-erreur')); assert.equal((await c.lu()).journal.balance['445200'], undefined); }
 });
 
 // ---------- ligne de fidélité du rapport de paiement d'Abritel ----------

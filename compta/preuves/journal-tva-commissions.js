@@ -19,7 +19,7 @@ export const VERSION_TVA_COMMISSIONS = 'journal-tva-commissions-1';
 /** part de la configuration qui décide de ces écritures (son empreinte va dans les sources du journal) */
 export const CONFIG_TVA_COMMISSIONS = [req('../../config/taxe-tva.json').tva];
 /** jeux de factures lus @param {any} tva config taxe-tva.json › tva @returns {string[]} */
-export const jeuxTvaCommissions = (tva) => [...new Set(((tva && tva.autoliquidation && tva.autoliquidation.factures) || []).map((/** @type {any} */ x) => String(x && x.jeu)))].sort();
+export const jeuxTvaCommissions = (tva) => { const l = tva && tva.autoliquidation && tva.autoliquidation.factures; return [...new Set((Array.isArray(l) ? l : []).map((/** @type {any} */ x) => String(x && x.jeu)))].sort(); };
 
 const RESERVE = 'TVA due par le preneur, ni déclarée ni payée : régularisation à décider';
 const SOURCE = 'tva-commission';
@@ -84,7 +84,9 @@ function famille(g, a, e) {
 function sansFacture(e, lignes) {
   const { an } = e, pieces = e.versements || [], ecartees = /** @type {any[]} */ ([]);
   const biens = [...new Set(pieces.filter((/** @type {any} */ p) => p.sorte === 'versements-booking').map((/** @type {any} */ p) => String(p.bien)))].sort();
+  if (!biens.length && e.attendus) ecartees.push({ famille: 'sans-facture', source: '?', montant: null, raison: 'aucun récapitulatif des versements lu : commissions sans facture non cherchées' });
   for (const bien of biens) {
+    if (pieces.some((/** @type {any} */ p) => p.sorte === 'versements-booking' && String(p.bien) === bien && (p.illisible || !Array.isArray(p.faits) || !p.faits.length))) ecartees.push({ famille: 'sans-facture', source: bien, montant: null, raison: 'récapitulatif des versements illisible ou sans ligne : TVA du bien non jugée' });
     /** @type {Map<string, number | null>} */ const mois = new Map();
     for (const l of lignesVersements(versementsDe({ pieces }, bien))) {
       const m = /^\d{4}-\d\d-\d\d$/.test(String(l.depart)) ? String(l.depart).slice(0, 7) : '?', avant = mois.has(m) ? mois.get(m) : 0;
@@ -98,7 +100,7 @@ function sansFacture(e, lignes) {
 
 /**
  * Écritures de TVA due sur les commissions ; jamais une exception ({ od: [], erreur }).
- * @param {{ an: number, tva: any, jeux: Record<string, { cle: string, valeur: any } | null>, versements: any[] }} e tva : config taxe-tva.json › tva ; jeux : jeux de factures ; versements : pièces du
+ * @param {{ an: number, tva: any, jeux: Record<string, { cle: string, valeur: any } | null>, versements: any[], attendus?: boolean }} e attendus : un bien a ses commissions au récapitulatif des versements ; tva : config taxe-tva.json › tva ; jeux : jeux de factures ; versements : pièces du
  *   jeu « taxe-tva » avec leurs faits (récapitulatifs des versements)
  * @returns {{ version: string, od: any[], familles: any[], ecartees: any[], erreur?: string }}
  */
@@ -112,8 +114,9 @@ export function ecrituresTvaCommissions(e) {
   } catch (x) { return { version: VERSION_TVA_COMMISSIONS, od: [], familles: [], ecartees: [], erreur: String((x && /** @type {any} */ (x).message) || x) }; }
 }
 
-/** jambes du journal sur un compte de TVA qui ne sont ni une dette écrite ici, ni un paiement (débit) de cette dette @param {any[]} ecritures @param {any} tva @returns {number} */
+/** jambes du journal sur un compte de TVA qui ne sont ni une dette écrite ici ou reprise à l'ouverture, ni un paiement (débit) de cette dette ; réglages invalides : 0, l'erreur est déjà dite @param {any[]} ecritures @param {any} tva @returns {number} */
 export function tvaInattendue(ecritures, tva) {
+  try { reglages(tva); if (!tva.comptes) return 0; } catch { return 0; }
   const tous = new RegExp(tva.comptes), dette = new RegExp(tva.autoliquidation.comptes);
-  return (ecritures || []).flatMap((w) => (w.lignes || []).map((/** @type {any} */ l) => [w, l])).filter(([w, l]) => tous.test(String(l.compte)) && !(dette.test(String(l.compte)) && (String(w.source).startsWith(`${SOURCE}|`) || l.debit > 0))).length;
+  return (ecritures || []).flatMap((w) => (w.lignes || []).map((/** @type {any} */ l) => [w, l])).filter(([w, l]) => tous.test(String(l.compte)) && !(dette.test(String(l.compte)) && (String(w.source).startsWith(`${SOURCE}|`) || String(w.source).startsWith('ouverture-') || l.debit > 0))).length;
 }
