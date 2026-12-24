@@ -1,0 +1,121 @@
+{
+ "lot": "A58d",
+ "code": "f5d24d5edced8828fa39bf5e3b8d36770a6cdd4c",
+ "cas": [
+  {
+   "cas": "Bien avec syndic : avis de taxe foncière N rangé (pièce avis-impot du bien), avis N+1 et appels de copropriété de début N et de N+1 déclarés par leur empreinte en config, textes complets gardés",
+   "conforme": true,
+   "resultat": "Vrais textes : quatre biens « non-cede », même redevable, mêmes adresses, bases au moins égales, mêmes lots (essai du 24/12, avis N entiers ; avis N+1 et appels : lignes utiles relues en base). Exemple inventé : A58d-1"
+  },
+  {
+   "cas": "Avis à deux adresses (un bien et ses annexes) et quatre lots ; syndic changé entre N et N+1",
+   "conforme": true,
+   "resultat": "Vrais textes : le bien à deux adresses et quatre lots est « non-cede » ; format de syndic différent entre N et N+1 essayé en A58d-1"
+  },
+  {
+   "cas": "Bien sans syndic déclaré (aucun appel de copropriété)",
+   "conforme": true,
+   "resultat": "Vrais textes : le bien sans syndic sort « a-prouver », « sans-copropriete » ; A58d-2"
+  },
+  {
+   "cas": "Meubles et équipements",
+   "conforme": true,
+   "resultat": "Meubles « a-prouver », « inventaire-absent » ; A58d-1"
+  },
+  {
+   "cas": "Base plus basse en N+1, ou une adresse de l'avis N absente de l'avis N+1 (cave, garage ou un des logements vendu)",
+   "conforme": true,
+   "resultat": "A58d-3 : « base-en-baisse », « adresse-absente »"
+  },
+  {
+   "cas": "Un lot de début N absent de l'appel N+1, ou cité seulement dans l'historique des paiements du compte (« VIR … LOT 12 »)",
+   "conforme": true,
+   "resultat": "A58d-5 : « lot-absent », lot de l'historique ignoré, zéros devant acceptés ; vrais textes : un virement qui cite deux lots n'est pas compté"
+  },
+  {
+   "cas": "Autre redevable, autre numéro de propriétaire, ou mention nu-propriétaire, usufruitier, indivision sur la ligne du redevable",
+   "conforme": true,
+   "resultat": "A58d-3 : quatre formes de partage, autre nom, autre numéro, second nom sans mention"
+  },
+  {
+   "cas": "Avis N+1 de même empreinte que celui de N, ou qui n'est pas un avis de taxe foncière du rôle général (taxe d'habitation, avis rectificatif), ou d'une autre année (date limite de paiement imprimée)",
+   "conforme": true,
+   "resultat": "A58d-4 : autre année, autre type d'avis, même pièce"
+  },
+  {
+   "cas": "Appel de copropriété N+1 dont la date déclarée n'est pas imprimée, ou n'est pas postérieure au 31/12/N et dans l'année N+1 ; appel de début N hors de la période du 01/10/N-1 au 31/01/N",
+   "conforme": true,
+   "resultat": "A58d-6 : date non imprimée, hors période, copie de l'appel N"
+  },
+  {
+   "cas": "Nom du redevable absent de l'appel (appel d'un autre copropriétaire) ; prénom écrit autrement",
+   "conforme": true,
+   "resultat": "A58d-6 ; vrais textes : une lettre d'écart sur le prénom chez un syndic, accepté"
+  },
+  {
+   "cas": "Crédit de notaire ou de vente en N (statut_vente « a-prouver »), sortie au FEC, toute raison ou panne du calcul des cessions, FEC ou relevés non complets",
+   "conforme": true,
+   "resultat": "A58d-7 : raison, sortie, crédit de vente, panne ; une sortie au compte 675 bloque même si statut_vente est bon"
+  },
+  {
+   "cas": "Prix encaissé après la clôture : crédit au libellé de vente (mêmes motifs que cessions) de janvier à mai N+1",
+   "conforme": true,
+   "resultat": "A58d-7 ; banque réelle de janvier à mai N+1 : aucun libellé de vente ; non lue : A58d-1"
+  },
+  {
+   "cas": "Mandat de vente signé pendant l'exercice, resté sans acquéreur",
+   "conforme": true,
+   "resultat": "Vrais textes : le bien au mandat sort « non-cede » par ses preuves de N+1"
+  },
+  {
+   "cas": "Pièce N+1 qui imprime les lots sans être un appel de provisions d'une période de N+1 (régularisation des comptes de N, relevé ou solde de compte, décompte ou état daté de vente, mention de mutation, de vendeur, d'acquéreur ou d'ancien copropriétaire)",
+   "conforme": true,
+   "resultat": "A58d-6 : régularisation, état daté, mutation, vendeur, acquéreur, ancien copropriétaire ; vrais appels : aucun de ces mots"
+  },
+  {
+   "cas": "Aucun lot lu sur l'appel de début N, ou tableau de lots lu en partie (ligne illisible au milieu)",
+   "conforme": true,
+   "resultat": "A58d-5 : « lots-non-lus »"
+  },
+  {
+   "cas": "Appel de début N ou de N+1 qui n'imprime pas la voie de l'immeuble de l'avis (appel d'un autre bien du même propriétaire, mêmes numéros de lots), ou même pièce déclarée pour deux biens",
+   "conforme": true,
+   "resultat": "A58d-6 et A58d-8"
+  },
+  {
+   "cas": "Gros crédit non classé sans libellé de vente en N, FEC et relevés complets",
+   "conforme": true,
+   "resultat": "A58d-1 : compté (autres_non_classes), ne bloque pas"
+  },
+  {
+   "cas": "Vente de fin N non encore connue du syndic ni du cadastre au moment de l'avis et de l'appel N+1",
+   "conforme": true,
+   "resultat": "Limite écrite dans la règle, contrôlée en A58d-1"
+  },
+  {
+   "cas": "Deux avis de taxe foncière N rangés pour le même bien, ou aucun",
+   "conforme": true,
+   "resultat": "A58d-4 : « avis-exercice-multiple », « avis-exercice-absent »"
+  },
+  {
+   "cas": "Exercice sans déclaration en config, ou bien non déclaré",
+   "conforme": true,
+   "resultat": "A58d-8 : « preuves-non-declarees », liste vide « a-prouver »"
+  },
+  {
+   "cas": "Vrais textes gardés des cinq biens de l'exercice clos",
+   "conforme": true,
+   "resultat": "Essai du 24/12 : 4 sur 5, « sans-copropriete » pour le cinquième, statut général « a-prouver »"
+  },
+  {
+   "cas": "Cases de la liasse, montants, cessions, sorties, dotations",
+   "conforme": true,
+   "resultat": "A58d-9 et A24g : champ ajouté seul, version suivie ; cessions, sorties, dotations inchangées"
+  },
+  {
+   "cas": "Autre exercice, autre propriétaire",
+   "conforme": true,
+   "resultat": "A58d-8 : aucune année dans le code ; année inventée dans tous les essais ; config : empreintes, dates, identifiants"
+  }
+ ]
+}
