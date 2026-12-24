@@ -1,0 +1,56 @@
+{
+  "lot": "A77-b12",
+  "code": "4d0c415fcf997f00db8c303feb50d9c0a3c18f8a",
+  "cas": [
+    {
+      "cas": "Bien 1, bien 2, bien 3 (deux fois) : équipement remplacé, facture qui écrit la dépose, ancienne valeur non identifiée (ancienne_valeur null), quatre sorties de l'exercice",
+      "conforme": true,
+      "resultat": "Essai sur la forme réelle de base-liasse:2025 (4 sorties sans ancienne valeur, 6 non jugés, cessions « a-prouver » sans ligne), recopiée sans montant hors du dépôt : 0 OD, 4 écartées montant null « sortie de bien : ancienne valeur non identifiée, aucune écriture », famille incomplete, total null ; test « cas 1 »."
+    },
+    {
+      "cas": "Six achats d'un bien dont la facture n'est pas reliée (non_juges, raison facture-non-reliee)",
+      "conforme": true,
+      "resultat": "Même essai : raison « achats sans facture lue : sortie non jugée : 6 », aucune écartée pour eux ; test « cas 2 » (autres raisons comptées avec leur texte de config/fin-lmnp.json)."
+    },
+    {
+      "cas": "Cessions de l'exercice : aucune ligne de sortie au FEC ni crédit de vente, statut « a-prouver » (crédits de notaire ou de vente non classés)",
+      "conforme": true,
+      "resultat": "Même essai : raison « cessions : a-prouver », aucune écartée inventée ; test « cas 3 et 4 » (raisons de cessions en clair)."
+    },
+    {
+      "cas": "Aucune sortie, aucun achat non jugé, cessions « aucune-cession » (essai inventé)",
+      "conforme": true,
+      "resultat": "Test « cas 3 et 4 » : aucune sortie, aucun non jugé, « aucune-cession » = famille incomplete avec la raison fixe des limites, aucune écartée, aucune OD."
+    },
+    {
+      "cas": "Sortie avec ancienne valeur, compte d'immobilisation et cumul d'amortissement tous présents (essai inventé)",
+      "conforme": true,
+      "resultat": "Test « cas 5 et 6 » : ancienne valeur, compte et cumul présents = « écriture de sortie non codée », montant null, aucune OD."
+    },
+    {
+      "cas": "Sortie avec ancienne valeur sans compte ni cumul lus (essai inventé)",
+      "conforme": true,
+      "resultat": "Test « cas 5 et 6 » : ancienne valeur sans compte ni cumul (ou nombre seul) = « ancienne valeur sans compte ni amortissements lus, aucune écriture »."
+    },
+    {
+      "cas": "Même sortie listée deux fois (même achat, même pièce) ; deux achats sur la même pièce (essais inventés)",
+      "conforme": true,
+      "resultat": "Test « cas 7 » : doublon exact gardé une fois, « source en double » dite ; deux achats sur la même pièce = deux sorties."
+    },
+    {
+      "cas": "Lignes de sortie de cessions.js : créance sur cession, une cession en plusieurs lignes (657, 21, 462), clé nulle (essais inventés)",
+      "conforme": true,
+      "resultat": "Test « cas 8 » : quatre lignes de cessions écartées une à une (deux sans clé gardées toutes les deux, source « ? »), raison « ligne de sortie de l'exercice : <code> : <texte> » ; montant null."
+    },
+    {
+      "cas": "Sortie datée hors de l'exercice ou sans date ; raisons sortie-en-ouverture, acte-absent, acte-non-lu, ligne-hors-exercice, fec-ligne-non-datee (essais inventés)",
+      "conforme": true,
+      "resultat": "Test « cas 9 » : datée hors de l'exercice ou sans date = listée avec « datée hors de l'exercice » ou « sans date lisible » ; raisons de cessions (sortie-en-ouverture, ligne-hors-exercice, fec-ligne-non-datee, acte-absent) dites en clair."
+    },
+    {
+      "cas": "Même bien vu par les deux sources ; bien sorti dont l'immobilisation n'est pas au journal (b11) (essais inventés)",
+      "conforme": true,
+      "resultat": "Test « cas 10 » : même bien vu par les deux sources = listé deux fois (« sortie-… » et « cession-… ») ; un bien dont l'immobilisation n'est pas au journal suit le même chemin : rien n'est écrit, la sortie est listée."
+    }
+  ]
+}

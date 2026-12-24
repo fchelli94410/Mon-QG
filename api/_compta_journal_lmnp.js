@@ -163,7 +163,7 @@ function finAnnee(/** @type {{ l: any, fr: { ok: boolean, raison?: string } }} *
   if (!fr.ok) return { od: null, resultat: null, codes: [{ code: fr.raison === 'absente' ? 'liasse-absente' : 'liasse-perimee' }] };
   const f = l.fin_lmnp;
   if (!f || f.erreur) return { od: null, resultat: null, codes: [{ code: 'fin-annee-en-erreur' }] };
-  const r = calcul({ an, dotations: f.dotations, interetsCourus: l.interets_courus, sejours: f.sejours_a_recevoir, chargesAvance: f.charges_avance, dettes: f.dettes_cloture, ...dePieces, biensQuotePart, acquisitionsLues: acquisitionsLues(f.acquisitions, an) });
+  const r = calcul({ an, dotations: f.dotations, interetsCourus: l.interets_courus, sejours: f.sejours_a_recevoir, chargesAvance: f.charges_avance, dettes: f.dettes_cloture, sorties: f.sorties, cessions: f.cessions, ...dePieces, biensQuotePart, acquisitionsLues: acquisitionsLues(f.acquisitions, an) });
   if (r.erreur) return { od: null, resultat: r, codes: [{ code: 'fin-annee-en-erreur' }] };
   const n = r.familles.filter((/** @type {any} */ x) => x.etat !== 'complete').length;
   return { od: r.od, resultat: r, codes: n ? [{ code: 'fin-annee-incomplete', nombre: n }] : [] };
