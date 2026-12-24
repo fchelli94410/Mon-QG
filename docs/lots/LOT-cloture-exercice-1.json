@@ -1,0 +1,155 @@
+{
+ "lot": "cloture-exercice-1",
+ "objet": "Fermer un exercice et tenir le verrou des écritures",
+ "auteur": "fil Mettre la référence compta dans le dépôt",
+ "relecteur": "agent a207453dbd355a98f (pro), indépendant, lecture seule",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  "Première relecture du code (agent a67c3628fc2990d0a) : une liste de corrections abîmées (élément nul, nombre, objet vide) donnait « ouvert » et ouvrait le verrou. Corrigé : la chaîne est lue par le module des corrections face au journal validé, essais ajoutés."
+ ],
+ "regles_comptables": "aucune : le lot applique la règle 15 de docs/REFERENCE.md et le verrou de l'action 29 ; module pas branché, aucun chiffre ne change",
+ "base": "bf914541a6f8670ddbc36bec4442d6c1405d6d11",
+ "relu": "4157a78a00ec3d56a25f0c7b4f1c01460c4d3da7",
+ "rapport": "docs/lots/LOT-cloture-exercice-1-relecture.md",
+ "rapport_sha256": "68d7b34fe01159ddab92e58fb95e6ddd13ee4d6213c24191aa1fb2a02795c6ab",
+ "fin": {
+  "points": [
+   {
+    "demande": "Action 77, e5 (coordinateur, 24/12/2026) : après e3, la période de clôture s'appuie sur ce mécanisme : période de clôture = l'exercice, et le verrou de l'action 29 (« exercice verrouillé, écritures validées non modifiables ») repose sur la validation (e2) et les corrections (e3).",
+    "fait": true,
+    "preuve": "compta/preuves/cloture-exercice.js › jugerCloture, etatExercice, anneeValidable, permettreEcriture ; tests/cloture-exercice.test.js"
+   },
+   {
+    "demande": "Règle demandée par la mise de côté d'e3 : une année n'est validée que si la précédente est close. Module à part, sans branchement.",
+    "fait": true,
+    "preuve": "compta/preuves/cloture-exercice.js › jugerCloture, etatExercice, anneeValidable, permettreEcriture ; tests/cloture-exercice.test.js"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Période de clôture d'un exercice.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : du 1er janvier au 31 décembre ; six années illisibles refusées"
+   },
+   {
+    "cas": "Exercice fini, journal validé, aucun écart depuis, année précédente close : clôture demandée par l'utilisateur.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : closable ; fiche comparée champ par champ, aucun montant ni libellé dans la réponse"
+   },
+   {
+    "cas": "Journal jamais validé ; fiche de validation illisible ; journal validé absent ou modifié.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : absente et en erreur nommées ; fiche d'une autre société, d'une autre année ou sans empreinte refusée ; e3 pas appelé"
+   },
+   {
+    "cas": "Des corrections sont proposées par e3 et pas encore validées, ou e3 est bloqué, ou e3 a répondu une erreur, ou sa réponse manque.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : en attente (deux), bloqué avec ses codes, illisible : pas closable ; correction validée : closable, comptée"
+   },
+   {
+    "cas": "e3 répond « rien » mais pour une autre entité, une autre année, un autre journal validé ou d'autres corrections que ceux qu'on ferme.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : autre société, autre année, recalcul absent ou illisible : « corrections-illisibles » ; e3 appelé par le module avec le journal rendu par etatGel"
+   },
+   {
+    "cas": "Écarts listés sans écriture par e3 (libellé, date dans l'exercice, pièce, preuve, identifiant).",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : libellé et preuve perdue comptés, closable ; règle changée : signal"
+   },
+   {
+    "cas": "Corrections déjà validées non lues, ou lues et absentes.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : non lues, liste illisible, valeur nulle, une seule correction abîmée ou chaîne incomplète : à prouver, jamais une liste vide"
+   },
+   {
+    "cas": "Exercice pas fini, ou fini le jour même (31 décembre) ; instant absent ou faux.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : 31 décembre 23 h 59 min 59 s à Paris refusé, une seconde après accepté ; instant absent ou faux nommé"
+   },
+   {
+    "cas": "Année précédente pas close, ou à prouver.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : absente, ouverte, à prouver, autre société, autre année ou simple mot : refusée ; close : acceptée"
+   },
+   {
+    "cas": "Première année tenue par l'appli : la précédente a été fermée par le cabinet, l'appli n'en a pas de fiche.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : première année sans précédente « cabinet » ; année d'avant « clos » et verrou fermé ; réglages illisibles refusés ; vrais réglages lus à la racine"
+   },
+   {
+    "cas": "Société inconnue ou faute de frappe dans le nom.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : société inconnue, vide ou pas un texte : « entite-inconnue »"
+   },
+   {
+    "cas": "Valider une année (e2) alors que la précédente n'est pas close.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : même règle, sept précédentes refusées, une acceptée"
+   },
+   {
+    "cas": "Clôture demandée deux fois ; fiche de clôture déjà là, illisible, ou présente mais nulle.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : « deja-clos » ; dix-sept fiches abîmées dont nulle : « fiche-illisible » ; clé non lue : jamais « ouvert »"
+   },
+   {
+    "cas": "État d'un exercice, pour e3 et pour les écrans.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : ouvert, clos et à prouver selon le gel, la fiche et les corrections ; corrections sans journal validé : à prouver"
+   },
+   {
+    "cas": "Fait nouveau après la clôture : facture de l'année close retrouvée.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : vrai e3 : état « clos », écart listé, aucune écriture"
+   },
+   {
+    "cas": "Verrou : on veut ranger une écriture ordinaire ou une correction dans une année.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : écriture et correction jugées selon la validation, la clôture et la date ; nature inconnue refusée"
+   },
+   {
+    "cas": "Journal validé ou corrections changés après la clôture (fiche de validation refaite, correction ajoutée à la main en base).",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : quatre changements et un journal absent : à prouver, verrou fermé"
+   },
+   {
+    "cas": "Rouvrir un exercice clos.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : liste exacte des fonctions du module : aucune ne rouvre"
+   },
+   {
+    "cas": "Auteur : robot, absent, ou l'utilisateur.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : robot, absent et vide refusés"
+   },
+   {
+    "cas": "Clôture datée avant la validation.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : une milliseconde avant la validation refusée, le même instant accepté"
+   },
+   {
+    "cas": "Clôture tardive : l'exercice suivant est lui-même fini.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : 31 décembre suivant sans signal, 1er janvier d'après « cloture-tardive », permise"
+   },
+   {
+    "cas": "Nom de société en minuscules ou majuscules ; location meublée.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : même fiche en minuscules ; location meublée avec le vrai etatGel : « journal-non-valide », aucune exception"
+   },
+   {
+    "cas": "Plusieurs défauts à la fois.",
+    "fait": true,
+    "preuve": "tests/cloture-exercice.test.js, réussi le 24/12 : cinq raisons rendues, une fois chacune, ordre fixe"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/cloture-exercice.test.js : Fiche de clôture, fiche de validation, journal validé, corrections ou réglage illisibles : état « a-prouver » ou raison nommée, jamais « ouvert » ni « clos », jamais une exception.",
+   "service_sature": "sans objet : fonctions pures, aucune lecture ; l'appelant qui n'a pas pu lire une clé le dit (présence non lue) et reçoit une erreur, jamais « ouvert »",
+   "donnee_absente": "tests/cloture-exercice.test.js : Jour, auteur, état de l'année précédente, recalcul ou réglage absent : raison nommée, pas closable, aucune valeur par défaut."
+  },
+  "tests": "suite complète le 24/12/2026 sur 4157a78a00ec3d56a25f0c7b4f1c01460c4d3da7 : suite complète du 24/12 sur 4157a78a : dix mille quatre-vingt-cinq essais réussis, 0 échec, 253 sautés (essais d'écran et de base, comme d'habitude hors recette) ; lint : 0 erreur, 1 avertissement",
+  "retour_arriere": "git revert ; rien ne lit encore ce module",
+  "controle_en_ligne": "sans objet : module pas branché, rien à regarder en ligne avant le lot de branchement"
+ }
+}
