@@ -170,7 +170,7 @@
   {
    "id": "cleerz-recu",
    "sens": "credit",
-   "libelle": "(?:^|DE: )S\\.A\\.S\\. CLEERZ\\b",
+   "libelle": "^(?:[^|]*\\| DE: )?S\\.A\\.S\\. CLEERZ\\b",
    "categorie": {
     "type": "intermediaire",
     "source": "cleerz-courbevoie"

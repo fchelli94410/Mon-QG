@@ -16,7 +16,6 @@ const MENSUEL = 'VIR RECU 111S | DE: S.A.S. CLEERZ | MOTIF: CLEERZ VERSEMENT MAR
 
 test('virement mensuel et virement instantané de la conciergerie : règle « cleerz-recu », au compte de la conciergerie', () => {
   for (const l of [MENSUEL, INSTANTANE]) assert.equal(regle(l, 100, AVANT), 'proches', 'pris à tort avant le lot, dans la forme rangée en base');
-  const colle = MENSUEL.replaceAll(' | ', ' '); assert.deepEqual([regle(colle, 100, AVANT), regle(colle)], [null, REGLE], 'séparateurs perdus : aucune règle avant le lot');
   for (const l of [MENSUEL, INSTANTANE]) assert.deepEqual(classer({ compte: 'SG', montant: 100, libelle: l }, CFG).categorie, { type: 'intermediaire', source: ID });
 });
 
@@ -26,7 +25,7 @@ test('nom de l\'émetteur en tête, avec ou sans suite, majuscules ou non, sur c
 
 test('autre émetteur, nom presque pareil, pied de page, autre écriture, libellé vide, débit : même règle qu\'avant le lot', () => {
   const cas = ['VIR RECU 1 | DE: M DUPONT PAUL | MOTIF: cleerz mars', 'VIR INST RE 1 | DE: M DUPONT PAUL | MOTIF: S.A.S. CLEERZ', 'VIR DE: S.A.S. CLEERZOR | MOTIF: loyer', 'Virement inconnu | Page 1 / 3 | DE: S.A.S. CLEERZ',
-    'VIR RECU 1 | DE: SAS CLEERZ | MOTIF: mars', 'Vir Inst de S.A.S. CLEERZ', 'Super BnB remboursement', '', 'S.A.S.'];
+    'VIR RECU 1 | DE: M DUPONT PAUL | MOTIF: remb facture DE: S.A.S. CLEERZ', 'VIR RECU 1 | DE: M DUPONT PAUL | DE: S.A.S. CLEERZ', 'VIR RECU 1 DE: S.A.S. CLEERZ MOTIF: mars', 'VIR RECU 1 | DE: SAS CLEERZ | MOTIF: mars', 'Vir Inst de S.A.S. CLEERZ', 'Super BnB remboursement', '', 'S.A.S.'];
   for (const l of cas) { assert.notEqual(regle(l), REGLE, l); assert.equal(regle(l), regle(l, 100, AVANT), l); }
   for (const l of ['VIR EUROPEEN EMIS | POUR: Cleerz', 'REJET VIR | DE: S.A.S. CLEERZ', MENSUEL]) assert.equal(regle(l, -100), 'cleerz', l);
 });
