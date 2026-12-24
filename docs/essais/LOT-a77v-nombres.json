@@ -1,0 +1,31 @@
+{
+ "lot": "a77v-nombres",
+ "code": "83b6e3e71bc3174562c638ab752427cf81e5613e",
+ "cas": [
+  {
+   "cas": "Les trois fiches du lot A77v, deux lignes chacune, genre « montant entier »",
+   "conforme": true,
+   "resultat": "fonction depasse de tests/valeurs-privees.test.js appelée avec le compte du lot : 0 refus pour les six lignes, dans les trois fichiers. La vraie clé n'existe qu'en recette : preuve finale par son passage"
+  },
+  {
+   "cas": "Une troisième ligne de ce genre ajoutée dans une de ces fiches",
+   "conforme": true,
+   "resultat": "même fonction, une troisième ligne ajoutée : 1 refus dans chacun des trois fichiers"
+  },
+  {
+   "cas": "Un autre genre (nom, adresse, numéro, montant à centimes) dans une de ces fiches",
+   "conforme": true,
+   "resultat": "même fonction, genres nom, numéro, montant, adresse postale et adresse mail : 1 refus chacun, dans les trois fichiers"
+  },
+  {
+   "cas": "Le même nombre dans un autre fichier",
+   "conforme": true,
+   "resultat": "même fonction, docs/lots/LOT-A58d.json, genre « montant entier » : 1 refus"
+  },
+  {
+   "cas": "Une des deux lignes remplacée par un vrai montant entier, dans une de ces trois fiches",
+   "conforme": true,
+   "resultat": "pas vue par le programme, comme prévu : la relecture confirme que ce lot ne touche pas ces trois fiches"
+  }
+ ]
+}

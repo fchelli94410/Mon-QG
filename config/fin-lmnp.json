@@ -83,6 +83,94 @@
       "diminution-lue-sans-sortie": "la liasse déposée imprime une cession ou une diminution d'immobilisation alors qu'aucune sortie n'est trouvée"
     }
   },
+  "immeubles": {
+    "version": "immeubles-1",
+    "regle": "Lot A58d (action 58) : un immeuble est « non-cede » si tout concorde : même redevable, même numéro de propriétaire, mêmes adresses et bases au moins égales sur les avis de taxe foncière N et N+1 ; mêmes lots, même nom et même rue sur un appel de provisions du syndic de début N et un autre émis en N+1 ; ni crédit de vente, ni sortie, ni raison en suspens dans la banque et le FEC de N ; aucun crédit au libellé de vente au début de N+1. L'avis seul ne suffit jamais. Limites : vente de la fin de N pas encore connue du syndic ni du cadastre ; gros crédit de N sous un libellé neutre (compté dans autres_non_classes). Ne parle que des immeubles, jamais des meubles ni de « aucune cession »",
+    "source": "CGI art. 1415 (taxe due d'après les faits au 1er janvier), 1402 et 1403 (ancien propriétaire imposé tant que la mutation n'est pas faite) ; BOI-IF-TFB-10-30 § 1, 20, 50 et 60 ; PCG art. 511-2 et 512-1 (sortie et prix de cession)",
+    "preuves_note": "par exercice et par bien : empreintes des textes gardés en base ; emis = date d'émission imprimée, du = premier jour de la période appelée. Exercice ou bien absent = « preuves-non-declarees »",
+    "preuves": {
+      "2025": {
+        "lehavre": {
+          "avis_suivant": "339c05314e93a7d17b82083ac78e02a9e8e1e37125dcd323c8b1eaa1034a30ea",
+          "debut": {
+            "empreinte": "a45162debfdb40241dee9ce3f69808cf1dcbcca36b2eedb93fb490715d09a64b",
+            "emis": "2024-11-26",
+            "du": "2024-12-01"
+          },
+          "suivant": {
+            "empreinte": "4a4513ba51499bfe6b21c5fcd419d2d0d8bcf1b66841a31539838ef30cec616e",
+            "emis": "2026-02-26",
+            "du": "2026-03-01"
+          }
+        },
+        "montevrain": {
+          "avis_suivant": "b3d442995ac2e6e818113fa8e7b549b7de8003c767ab5dd5a191cb554ace03ad",
+          "debut": {
+            "empreinte": "ea988bb71722584d1800db1107e710b0e347a0067e8e1a9c61eab4d882854804",
+            "emis": "2024-12-18",
+            "du": "2025-01-01"
+          },
+          "suivant": {
+            "empreinte": "939f7d68b8e5d62ecc7057f011129c4ed2d0f23a0e08e6745c3c40bc21b51b04",
+            "emis": "2026-02-15",
+            "du": "2026-03-01"
+          }
+        },
+        "saintmaurice": {
+          "avis_suivant": "90de11b6d4c5b29bd27cfda86f1a38230637dbf7efcfbbeefd49255ffb7a18bf",
+          "debut": {
+            "empreinte": "c7f7efb090e629045ad1016623d9cdc6fbe981ba3809243c4cb3cd2d60b31a63",
+            "emis": "2025-01-07",
+            "du": "2025-01-01"
+          },
+          "suivant": {
+            "empreinte": "6df6c6cd3c3acf238cda4db8d7eab15b48000428826ae44fc91c62cea5edada4",
+            "emis": "2026-09-29",
+            "du": "2026-10-01"
+          }
+        },
+        "courbevoie": {
+          "avis_suivant": "0c61b964c20850a7f4eb8c90ac24de94d3e268078ed40a1e2d342570f66018d1",
+          "debut": {
+            "empreinte": "b7494334f613f7e40f48fded6cac32d3bf769ac6cee5df94bdc0a796741fc85e",
+            "emis": "2024-12-23",
+            "du": "2025-01-01"
+          },
+          "suivant": {
+            "empreinte": "820d756499f0a535f507155ba385f2622e67eb5a1424fdd786a024994fd92c8b",
+            "emis": "2026-03-18",
+            "du": "2026-04-01"
+          }
+        },
+        "arles": {
+          "avis_suivant": "1af168308351eca34c77f32b05f30f35298357c90a2819755b22c95b5984de22"
+        }
+      }
+    },
+    "raisons": {
+      "avis-exercice-absent": "avis de taxe foncière de l'exercice pas rangé pour ce bien",
+      "avis-exercice-multiple": "plusieurs avis de taxe foncière de l'exercice pour ce bien",
+      "avis-exercice-non-reconnu": "avis de l'exercice illisible ou d'une autre année",
+      "avis-suivant-non-reconnu": "avis de l'année suivante illisible, d'une autre année ou identique à celui de l'exercice",
+      "preuves-non-declarees": "preuves de l'année suivante pas encore déclarées pour ce bien, ou même pièce déclarée deux fois",
+      "texte-non-lu": "texte d'une pièce absent ou incomplet",
+      "redevable-different": "redevable ou numéro de propriétaire différent d'une année à l'autre, ou nom trop court pour être comparé",
+      "droit-partage": "indivision, usufruit, nue-propriété ou second titulaire imprimé",
+      "adresse-absente": "une adresse de l'exercice manque sur l'avis suivant",
+      "base-en-baisse": "base d'imposition plus basse l'année suivante",
+      "sans-copropriete": "aucun appel de copropriété : l'avis seul ne prouve pas la propriété (BOI-IF-TFB-10-30)",
+      "copropriete-non-reconnue": "la pièce n'est pas un appel de provisions du syndic",
+      "copropriete-date": "date d'émission ou de période pas imprimée, ou hors de l'année attendue",
+      "copropriete-autre-immeuble": "l'appel n'imprime pas la rue de l'avis",
+      "nom-absent": "nom du redevable absent de l'appel",
+      "nom-different": "autre prénom, couple, indivision, succession ou société sur l'appel",
+      "lots-non-lus": "numéros de lots pas lus ou lus en partie",
+      "lot-absent": "un lot du début de l'exercice manque l'année suivante",
+      "banque-ou-fec": "crédit de vente, sortie au FEC, relevés ou FEC non complets",
+      "credit-de-vente-suivant": "crédit au libellé de vente au début de l'année suivante",
+      "inventaire-absent": "aucun inventaire des meubles daté du 31/12"
+    }
+  },
   "sorties": {
     "version": "sorties-1",
     "regle": "Lot A58c (action 58) : équipement remplacé sans prix, prouvé par la facture qui écrit sa dépose et son élimination ; son ancienne valeur n'est jamais devinée ni estimée : « à prouver ». Seules les factures reliées aux achats immobilisés sont lues ; vente sous libellé neutre, encaissée après le 31/12 ou hors des comptes suivis, bien jeté ou donné, facture passée en charge : non vus. Texte : PCG art. 511-2 (valeur nette d'un élément détruit ou disparu en charge)",

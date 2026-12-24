@@ -56,6 +56,7 @@ import { sejoursARecevoirSur, lireFaitsSejours, VERSION_SEJOURS_A_RECEVOIR } fro
 import { chargesAvanceSur, textesALire, VERSION_CHARGES_AVANCE } from './charges-avance.js';
 import { dettesClotureSur, VERSION_DETTES_CLOTURE } from './dettes-cloture.js';
 import { sortiesSur, VERSION_SORTIES } from './sorties-remplacement.js'; // lot A58c
+import { immeublesSur, textesImmeubles, VERSION_IMMEUBLES } from './immeubles-cedes.js'; // lot A58d
 import { dotationsSur, VERSION_DOTATIONS } from './dotations-jours.js';
 import { VERSION_LIMITE_39C } from './limite-39c.js'; // lot A59 : rangé à côté (liasse › limite_39c), même fraîcheur
 import { VERSION_COMPLETUDE, banqueDuJeu } from './completude.js';
@@ -98,7 +99,7 @@ const CR = CFG.acquisitions.completude.comptes_rendus, TYPES_EXCLUS = /** @type 
 
 /** signature des sources de fin_lmnp (aucun montant) @param {{ fecPrecJeu: string | null, nuitsJeu: string | null, statutJeu: string | null, relevesJeu: string | null, precA: string | null, gerants: Record<string, string | null> }} e */
 function sources({ fecPrecJeu, nuitsJeu, statutJeu, relevesJeu, precA, gerants }) {
-  return { versions: [VERSION_OUVERTURE, VERSION_CESSIONS, VERSION_PART_PRIVEE, VERSION_ACQUISITIONS, VERSION_COMPLETUDE, VERSION_FEC_COMPLET, VERSION_IMPOTS, VERSION_SEJOURS_A_RECEVOIR, VERSION_DOTATIONS, VERSION_CHARGES_AVANCE, VERSION_DETTES_CLOTURE, VERSION_LIMITE_39C, VERSION_SORTIES], config: EMPREINTE_CFG, fec_prec_jeu: fecPrecJeu, nuits_jeu: nuitsJeu, statut_jeu: statutJeu, releves_jeu: relevesJeu,
+  return { versions: [VERSION_OUVERTURE, VERSION_CESSIONS, VERSION_PART_PRIVEE, VERSION_ACQUISITIONS, VERSION_COMPLETUDE, VERSION_FEC_COMPLET, VERSION_IMPOTS, VERSION_SEJOURS_A_RECEVOIR, VERSION_DOTATIONS, VERSION_CHARGES_AVANCE, VERSION_DETTES_CLOTURE, VERSION_LIMITE_39C, VERSION_SORTIES, VERSION_IMMEUBLES], config: EMPREINTE_CFG, fec_prec_jeu: fecPrecJeu, nuits_jeu: nuitsJeu, statut_jeu: statutJeu, releves_jeu: relevesJeu,
     page_2033a: typeof precA === 'string' ? sha(precA) : null, gerants };
 }
 /** lot A-5a-3 : lignes des comptes rendus des gérants (jeux actifs) ; jeu sans tableau de lignes ou panne = illisible (null), jamais [] en silence ;
@@ -203,7 +204,8 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
   try { ger = await gerantsDe(fx, an); } catch { ger = { jeux: Object.fromEntries(GERANTS.map((g) => [g, 'non-lu'])), lignes: null, valeurs: {} }; erreurs.push('faits des gérants non lus'); }
   // lot A24d : textes gardés des dépenses ; panne = empreinte différente de toute lecture réussie, refait au passage suivant
   /** @type {Map<string, any> | null} */ let textes = null;
-  try { textes = lireTextes ? await lireTextes(textesALire(pieces)) : null; } catch { erreurs.push('textes des pièces non lus'); }
+  const idsImmeubles = (Array.isArray(biensLmnp) ? biensLmnp : []).filter((/** @type {any} */ b) => b && typeof b.id === 'string' && !TYPES_EXCLUS.includes(b.type)).map((/** @type {any} */ b) => b.id);
+  try { textes = lireTextes ? await lireTextes([...new Set([...textesALire(pieces), ...textesImmeubles(an, pieces, idsImmeubles)])]) : null; } catch { erreurs.push('textes des pièces non lus'); }
   // lot A24g : mouvements d'après la clôture, relus à chaque passage ; panne ou absence = aucune dette affirmée
   /** @type {any[] | null} */ let suivantes = null; let suivantesEnPanne = false;
   try { suivantes = lireSuivantes ? await lireSuivantes() : null; } catch { suivantesEnPanne = true; erreurs.push('banque de l\'année suivante non lue'); }
@@ -216,7 +218,7 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
     // lot A-5a-4, correction de la 1re relecture (M4) : seules les preuves sont passées ; calcul et contrôle en tirent chacun complétude
     // et ouverture (entreesDesPreuves) ; la complétude rangée ici est la même fonction sur les mêmes preuves
     const preuves = { releves: relevesValeur, gerants: ger.valeurs, sources: SOURCES_G, declarations: declarationsGerants,
-      biens: (Array.isArray(biensLmnp) ? biensLmnp : []).filter((/** @type {any} */ b) => b && typeof b.id === 'string' && !TYPES_EXCLUS.includes(b.type)).map((/** @type {any} */ b) => b.id),
+      biens: idsImmeubles,
       ouverture: { reglesBilan, fecPrec, pagePrec: precA }, fec: { pages, regles: REGLES_LIASSE, plusRecentes } };
     const { completude, fecComplet } = entreesDesPreuves(preuves, { an, fec, journauxOuverture });
     const cessions = cessionsLmnp({ an, lignes, fec, journauxOuverture, banqueComplete, fecComplet, actes: (CFG.cessions.actes || {})[String(an)] || [], juge: jugeCessions(pages) });
@@ -237,7 +239,9 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
     if (dotations.erreur) erreurs.push(dotations.erreur);
     const sorties = sortiesSur({ an, acquisitions, pieces, textes }); // lot A58c (action 58) : équipements remplacés, prouvés par leur facture
     if (sorties.erreur && textes && immobilisations) erreurs.push(sorties.erreur); // entrée absente : déjà dite
-    return { ouverture, cessions, sorties, part_privee, impots, sejours_a_recevoir, charges_avance, dettes_cloture, acquisitions, dotations, completude, erreurs, sources: src, sources_sha };
+    const immeubles = immeublesSur({ an, biens: idsImmeubles, pieces, textes, cessions, suivantes }); // lot A58d (action 58) : immeubles non cédés, information seule
+    if (immeubles.erreur && textes) erreurs.push(immeubles.erreur);
+    return { ouverture, cessions, sorties, immeubles, part_privee, impots, sejours_a_recevoir, charges_avance, dettes_cloture, acquisitions, dotations, completude, erreurs, sources: src, sources_sha };
   } catch (x) {
     // rien de prouvé affiché ; l'empreinte des sources est rangée pour que la fraîcheur suive leurs changements
     return { erreur: texteErreur(x, 'calcul en panne sans message').slice(0, 160), erreurs, sources: src, sources_sha };

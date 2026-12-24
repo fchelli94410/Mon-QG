@@ -1,0 +1,46 @@
+{
+ "lot": "cles-absentes",
+ "code": "1b5a0a89e1399e43c3cd7c93ef0e8df047095e0b",
+ "cas": [
+  {
+   "cas": "MCP_KEY présente, courte ou longue, avec ou sans espaces autour",
+   "conforme": true,
+   "resultat": "tests/cles-absentes.test.js : vrai serveur, clé courte puis longue, espaces autour : parcours complet, ancien jeton accepté"
+  },
+  {
+   "cas": "MCP_KEY absente, vide ou faite d'espaces",
+   "conforme": true,
+   "resultat": "tests/cles-absentes.test.js : vrai serveur, 401 pour trois jetons fabriqués, 503 aux trois étapes, 404 gardé ; en échec avant le correctif"
+  },
+  {
+   "cas": "MICROSOFT_CLIENT_SECRET fait d'espaces",
+   "conforme": true,
+   "resultat": "tests/cles-absentes.test.js : signature différente de celle calculable, avec un réglage fait d'espaces"
+  },
+  {
+   "cas": "Franck connecté avec son mot de passe sur un serveur sans MCP_KEY",
+   "conforme": true,
+   "resultat": "tests/cles-absentes.test.js : connexion au mot de passe puis autorisation : 503"
+  },
+  {
+   "cas": "MICROSOFT_CLIENT_SECRET absent, avis Outlook reçu",
+   "conforme": true,
+   "resultat": "Essai sur le vrai serveur : avis signé avec un secret vide et un identifiant, « refusée » ou 0 au journal sur les trois adresses"
+  },
+  {
+   "cas": "MICROSOFT_CLIENT_SECRET présent",
+   "conforme": true,
+   "resultat": "tests/cles-absentes.test.js : signature égale à l'ancienne formule, valeur brute gardée"
+  },
+  {
+   "cas": "Clé posée après coup chez l'hébergeur",
+   "conforme": true,
+   "resultat": "tests/cles-absentes.test.js : le réglage est lu à chaque demande ; même code avec et sans clé"
+  },
+  {
+   "cas": "Demande préalable du navigateur (OPTIONS) et fiches de découverte",
+   "conforme": true,
+   "resultat": "tests/cles-absentes.test.js : OPTIONS 204 et fiche de découverte 200 sans clé"
+  }
+ ]
+}
