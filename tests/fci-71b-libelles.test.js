@@ -96,7 +96,7 @@ test('rangement : grand livre de l\'exercice lu par clé, sources.gl rempli ; ab
     if (gl) await jeu(faits, 'gl-fci', AN, gl);
     return { depot, faits };
   };
-  const lancer = async (b) => { await rangerFormeFec(AN, 'FCI', { depot: b.depot, faits: b.faits, porte: async () => {}, maintenant: () => '2032-05-20T01:00:00.000Z', siren: SIREN }); return b.depot.etatLire(CLE_FORME('FCI', AN)); };
+  const lancer = async (b) => { await rangerFormeFec(AN, 'FCI', { depot: b.depot, faits: b.faits, porte: async () => {}, maintenant: () => '2032-05-20T01:00:00.000Z', siren: SIREN }); return b.depot.etatLire(CLE_FORME('FCI', AN)); }; // inventé
   const avec = await lancer(await base({ version_code: V, totaux: { 467000: { lib: 'DEBITEURS DIVERS', debit: 1 } }, a_prouver: [] }));
   assert.match(avec.sources.gl, /^jeu:gl-fci:/); assert.equal(avec.forme.dits['libelle-gl-n'], 1);
   assert.doesNotMatch(JSON.stringify(avec.forme), /DEBITEURS|467000/);
