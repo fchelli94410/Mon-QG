@@ -1,0 +1,195 @@
+{
+ "lot": "63h-causes-ecrites",
+ "objet": "Causes d'écart avec le cabinet validées par une personne (étape 63), à revoir quand une ligne change ; pas encore branchées dans le journal",
+ "auteur": "fil Mettre la référence compta dans le dépôt",
+ "relecteur": "agents ace98bd92595595a3 (non), a45d149dac509ac26 (pro) et aa4928a7039ee96e4 (pro, renommage), indépendants, lecture seule",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  "Première relecture du code : un double de paiement ou de banque validé, puis contre-passé par le cabinet, restait expliqué ; corrigé et essayé"
+ ],
+ "regles_comptables": "aucune : une cause ne change ni chiffre, ni écriture, ni statut ; comparerFec reste le seul contrôle, son export du contrôle du motif ne change rien",
+ "base": "8a0f08988aaf667df350a81ed2909e220cb707af",
+ "relu": "cf5cab2a920b02974690040aa7706715ecd269ed",
+ "rapport": "docs/lots/LOT-63h-causes-ecrites-relecture.md",
+ "rapport_sha256": "0373576ab6698d13afb0e86c5e77f5d4892a638283690ccd5737160aafcaa23d",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 63 : une personne écrit la cause d'un écart avec le cabinet que ni un calcul ni une règle ne tranche (double, oubli, mauvaise année, charge ou immobilisation, classement) ; Claude propose, la personne connectée valide ou annule",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « valider : le texte de la base est écrit, jamais celui du corps ; une seule clé ; journal du serveur sans détail » ; « facture passée deux fois par le cabinet : cause validée, admise par la comparaison ; chiffres identiques avant et après » ; « seule la personne connectée valide : robot, session de lecture, robot d’écran et inconnu refusés avant toute lecture »"
+   },
+   {
+    "demande": "Une proposition de Claude ne passe jamais pour une cause écrite par une personne : deux clés séparées, et seules les causes validées sortent pour la comparaison",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « proposition jamais validée : absente de ce qui part à la comparaison ; aucune validée = liste vide, sans erreur »"
+   },
+   {
+    "demande": "Une ligne citée qui a changé ou disparu depuis la validation : la cause devient « à revoir », elle n'explique plus rien. Une cause ne change aucun chiffre, aucune écriture, aucun statut du juge",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « ligne citée absente, changée ou revenue : la cause entière est à revoir, les autres restent » ; « contrepartie apparue après la validation : la cause n’explique plus rien » ; « facture passée deux fois par le cabinet : cause validée, admise par la comparaison ; chiffres identiques avant et après »"
+   },
+   {
+    "demande": "Hors de ce lot : le branchement dans api/_compta_journal_lmnp.js (fichier pris par l'étape 77), les propositions elles-mêmes (63i), tout écran (maquette d'abord), les écritures passées puis annulées du cabinet. Tant que le branchement manque, une cause validée ne réduit aucun écart",
+    "fait": true,
+    "preuve": "Aucun de ces points n'est dans le lot : api/_compta_journal_lmnp.js et public/ non modifiés, aucune proposition dans le dépôt ni en base ; dit dans docs/PLAN-RECONSTRUCTION.md"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Cas réel : une même facture d'achat enregistrée deux fois par le cabinet (même compte, même montant, même jour, deux écritures)",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « facture passée deux fois par le cabinet : cause validée, admise par la comparaison ; chiffres identiques avant et après »"
+   },
+   {
+    "cas": "Cas réel piège : les deux écritures du double proposées chacune comme le double de l'autre",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « deux « double » qui se justifient l’un l’autre : jamais expliqués, que l’appli ait la facture ou non »"
+   },
+   {
+    "cas": "Cas réel piège : un achat compté en charge et aussi en immobilisation, deux écritures du cabinet",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « achat en charge et en immobilisation chez le cabinet, proposé « double » : refusé par la comparaison et dit, jamais expliqué »"
+   },
+   {
+    "cas": "Cas réel : facture de l'année suivante inscrite dans l'année par le cabinet",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « facture de l’année suivante : la date de la pièce vient de l’appelant, jamais de la proposition »"
+   },
+   {
+    "cas": "Cas réel : même achat en charge dans l'appli et en immobilisation chez le cabinet",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « même achat en charge dans l’appli et en immobilisation chez le cabinet : cause admise »"
+   },
+   {
+    "cas": "« Oubli » validé, puis le cabinet inscrit l'écriture ; « double » validé, puis l'appli écrit la seconde",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « contrepartie apparue après la validation : la cause n’explique plus rien »"
+   },
+   {
+    "cas": "« Oubli » validé, puis le cabinet inscrit l'achat dans un autre compte",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « contrepartie apparue après la validation : la cause n’explique plus rien »"
+   },
+   {
+    "cas": "« Double » validé, puis le cabinet contre-passe la seconde écriture",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « contrepartie apparue après la validation : la cause n’explique plus rien »"
+   },
+   {
+    "cas": "Deux achats identiques dans l'appli, un seul chez le cabinet, un « oubli » validé",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « deux achats identiques dans l’appli, un seul chez le cabinet : un « oubli » tient, deux sont à revoir »"
+   },
+   {
+    "cas": "Ligne de l'appli à un compte d'attente ; type réservé au calcul (clé, prêt, brut ou net…)",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « propositions : absentes, illisibles, vides, d’une autre année ; une cause illisible est comptée, jamais validable »"
+   },
+   {
+    "cas": "Écriture en double dans l'appli elle-même, proposée comme « oubli » du cabinet",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « écriture en double dans l’appli proposée « oubli » : au mieux expliqué, jamais prouvé »"
+   },
+   {
+    "cas": "Ligne que comparerFec retire (virement interne, 108 seul)",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « ligne que la comparaison retire (virement interne, 108 seul) : dite dans les refus, jamais comptée »"
+   },
+   {
+    "cas": "Nouvelle proposition sur une ligne d'une cause à revoir",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « même ligne citée deux fois : dans la même demande rien n’est écrit ; après une première validation la seconde est refusée »"
+   },
+   {
+    "cas": "Proposition de Claude jamais validée",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « proposition jamais validée : absente de ce qui part à la comparaison ; aucune validée = liste vide, sans erreur »"
+   },
+   {
+    "cas": "Relevé rechargé : l'identifiant d'une ligne de l'appli change",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « ligne citée absente, changée ou revenue : la cause entière est à revoir, les autres restent »"
+   },
+   {
+    "cas": "Même identifiant, mais compte, date ou montant changé (écriture reclassée)",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « ligne citée absente, changée ou revenue : la cause entière est à revoir, les autres restent »"
+   },
+   {
+    "cas": "Cause à plusieurs lignes dont une seule a changé",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « ligne citée absente, changée ou revenue : la cause entière est à revoir, les autres restent »"
+   },
+   {
+    "cas": "Ligne revenue comme elle était",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « ligne citée absente, changée ou revenue : la cause entière est à revoir, les autres restent »"
+   },
+   {
+    "cas": "Deux propositions qui citent la même ligne",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « même ligne citée deux fois : dans la même demande rien n’est écrit ; après une première validation la seconde est refusée »"
+   },
+   {
+    "cas": "Plusieurs causes validées d'un seul geste, dont une a changé depuis l'affichage",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « plusieurs causes d’un geste, une changée depuis l’affichage : rien d’écrit, la cause en faute est nommée »"
+   },
+   {
+    "cas": "Proposition modifiée ou retirée après la validation",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « proposition modifiée, retirée ou illisible après la validation : la copie validée sert toujours, montrée à revoir ou partie, annulable »"
+   },
+   {
+    "cas": "Annuler puis valider de nouveau",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « annuler, valider de nouveau, double appui : dernier état seul, historique complet, rien d’écrit deux fois »"
+   },
+   {
+    "cas": "Double appui, ou réponse perdue puis nouvel envoi",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « annuler, valider de nouveau, double appui : dernier état seul, historique complet, rien d’écrit deux fois » ; « pannes : lecture ratée 503, sauvegarde 423, écriture concurrente recontrôlée puis 503, réponse perdue cherchée dans l’historique »"
+   },
+   {
+    "cas": "Onglet ancien, ou deux appareils en même temps",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « onglet ancien : la validation plus récente est gardée ; deux appareils, deux causes : les deux gardées »"
+   },
+   {
+    "cas": "Corps avec un autre motif, un autre montant ou des champs en plus",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « valider : le texte de la base est écrit, jamais celui du corps ; une seule clé ; journal du serveur sans détail »"
+   },
+   {
+    "cas": "Identifiant « calcul|… », « __proto__ », « constructor », nombre, vide ; liste vide, plus de 60, id en double",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « demande illisible ou année illisible : 400, rien lu ; un nom d’objet n’est jamais une cause validée »"
+   },
+   {
+    "cas": "Année absente, illisible ou différente de celle rangée dans la clé",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « demande illisible ou année illisible : 400, rien lu ; un nom d’objet n’est jamais une cause validée » ; « validées illisibles ou d’une autre année : dites, jamais écrasées, aucune cause rendue »"
+   },
+   {
+    "cas": "Robot, session de lecture, robot d'écran, inconnu",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « seule la personne connectée valide : robot, session de lecture, robot d’écran et inconnu refusés avant toute lecture »"
+   },
+   {
+    "cas": "Cause validée sur un compte : chiffres avant et après",
+    "fait": true,
+    "preuve": "tests/fec-causes-ecrites.test.js : « facture passée deux fois par le cabinet : cause validée, admise par la comparaison ; chiffres identiques avant et après »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/fec-causes-ecrites.test.js : « validées illisibles ou d’une autre année : dites, jamais écrasées, aucune cause rendue » ; « propositions : absentes, illisibles, vides, d’une autre année ; une cause illisible est comptée, jamais validable » ; « journal ou FEC absent, illisible ou en double : aucune cause rendue, code dit »",
+   "service_sature": "tests/fec-causes-ecrites.test.js : « pannes : lecture ratée 503, sauvegarde 423, écriture concurrente recontrôlée puis 503, réponse perdue cherchée dans l’historique »",
+   "donnee_absente": "tests/fec-causes-ecrites.test.js : « aucune proposition rangée : la vue le dit, valider = 409 » ; « proposition jamais validée : absente de ce qui part à la comparaison ; aucune validée = liste vide, sans erreur » ; « journal ou FEC absent, illisible ou en double : aucune cause rendue, code dit »"
+  },
+  "tests": "Suite entière le 24/12/2026 sur 90b4b0bd : environ 8 800 essais réussis, 1 échec (IND1, nom du fichier partagé), corrigé par 90c10362 et relancé avec les essais voisins : 76 réussis, 0 échec ; syntaxe et types sans erreur. Pannes posées volontairement dans une copie : chacune fait échouer un essai",
+  "retour_arriere": "git revert ; aucune autre partie de l'application ne lit les deux clés ; les écarts constatés retrouvent leur propre enregistrement",
+  "controle_en_ligne": "sans rien écrire : /api/home?op=fec-causes&an=2025 sans connexion = 401 ; clés fec-causes-proposees et fec-causes-ecrites toujours absentes de la base"
+ }
+}
