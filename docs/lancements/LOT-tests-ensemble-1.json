@@ -1,0 +1,80 @@
+{
+ "lot": "tests-ensemble-1",
+ "demande": [
+  "« Ensuite : les tests en plusieurs parts en même temps » (coordinateur, 24/12 3 h 27 UTC).",
+  "« Preuve exigée : le nombre total d'essais joués est le même qu'avant (réussis, sautés) » (coordinateur, même message).",
+  "« une part en échec ou manquante arrête la mise en ligne » (coordinateur, même message)."
+ ],
+ "existant": "package.json › scripts.test lance « node --test --test-concurrency=1 tests/*.test.js » : un fichier à la fois, 860 fichiers, sur une machine GitHub à quatre cœurs. Réglage posé le 10/11 avec 63 essais, sans raison écrite dans le commit. Passage 51493117496 : 805 s pour les essais, sur 14 min 36 s ; environ 9 300 essais, 144 sautés. Le même « npm test » sert au travail « tests », à scripts/cadence.mjs (coupé à 20 minutes) et à la fusion avant mise en ligne ; tests.yml, lancé seulement à la main, le coupe à 10 minutes. Vérifié : aucun port fixe, aucun fichier à nom fixe partagé entre essais ; la suite entière lancée ici en quatre groupes en même temps est passée plusieurs fois à 0 échec.",
+ "methode": "Trois façons : a) plusieurs machines GitHub, une part chacune : plus rapide, mais ne sert ni à cadence.mjs ni à la fusion, et il faut prouver qu’aucune part ne manque ; b) un programme à nous qui découpe et additionne : du code en plus à tenir ; c) RETENU : « --test-concurrency=3 », le réglage prévu par Node, qui lance trois fichiers à la fois, chacun dans son programme, et rend un seul total. Un fichier rouge, arrêté en erreur ou qui ne se charge pas met toute la commande en échec, comme avant. Limite d’aujourd’hui, déjà vraie à un à la fois et pas corrigée ici : un fichier qui s’arrêterait de lui-même avec un code de réussite (process.exit(0)) compterait vert ; la comparaison des noms, à faire avant la relecture, devra montrer qu’aucun ne disparaît en passant à trois. Trois et non quatre, pour laisser de la marge aux essais qui lancent eux-mêmes des programmes (jusqu’à quatre pour un seul fichier). Les robots de maintenance (éteints) et les essais d’écran ne changent pas.",
+ "preuve_de_fin": "Sur le même commit et la même machine, la suite lancée à 1 puis à 3 donne les mêmes nombres d’essais, de réussis et de sautés, et la même liste de noms, triée. Ensuite, en vrai : le travail « tests » de la recette finit en 9 minutes ou moins avec les mêmes nombres que le passage d’avant, aux essais ajoutés près.",
+ "cas_reels": [
+  {
+   "cas": "suite entière verte, trois fichiers à la fois",
+   "attendu": "mêmes essais, réussis et sautés qu’à un à la fois, noms compris",
+   "piege": false
+  },
+  {
+   "cas": "un essai rouge dans un seul fichier",
+   "attendu": "la commande rend un échec, la mise en ligne est arrêtée",
+   "piege": true
+  },
+  {
+   "cas": "un fichier dont le programme s’arrête en erreur ou est tué au milieu",
+   "attendu": "la commande rend un échec",
+   "piege": true
+  },
+  {
+   "cas": "un fichier qui ne se charge pas (erreur d’écriture)",
+   "attendu": "la commande rend un échec",
+   "piege": true
+  },
+  {
+   "cas": "essais à délai serré (démarrage d’un serveur en 5 s, etc.) pendant que la machine est chargée",
+   "attendu": "verts ici sur trois passages de suite, puis lus sur les trois premiers passages GitHub ; un rouge de délai = retour à deux ou à un",
+   "piege": true
+  },
+  {
+   "cas": "deux essais qui écriraient au même endroit en même temps",
+   "attendu": "aucun : dossiers provisoires à part et ports choisis par la machine",
+   "piege": true
+  },
+  {
+   "cas": "un fichier qui s’arrête avec un code de réussite au milieu",
+   "attendu": "même résultat qu’à un à la fois (compté vert) : limite dite, à traiter à part",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "sans objet : la commande rend un code, lu tel quel par GitHub",
+  "service_sature": "machine lente : limite de 25 minutes gardée ; retour à un à la fois en changeant un chiffre",
+  "donnee_absente": "clé des vraies données absente : mêmes essais sautés qu’avant, comptés"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant ae3eaa51a79d6e388 (sonnet, lecture seule)",
+  "verdict": "pro",
+  "avis": "Premier avis « non » (agent a3f13a072b6e2388d) : la fiche promettait trop sur un fichier arrêté avec un code de réussite ; limite maintenant écrite. Second avis « pro », 0 GRAVE. Pris : comparaison des noms annoncée au futur, durée chiffrée, tests.yml cité. Gardé en tête : quatre fichiers lancent chacun quatre programmes coupés à 60 s ; un dépassement serait rouge, donc sans danger."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot recette-limite-1 (25 minutes) relu « pro » ; durée des essais mesurée sur le journal du passage 51493117496"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "package.json sur origin/recette lu le 24/12 à 3 h 40 UTC ; le fil « Contrôler la sécurité des données » est prévenu"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucun accès nouveau, aucune donnée lue"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "risque principal : un essai à délai serré rouge par moments ; il arrête la mise en ligne, il ne laisse rien passer"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot, un seul chiffre"
+  }
+ }
+}

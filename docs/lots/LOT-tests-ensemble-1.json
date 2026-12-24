@@ -1,0 +1,77 @@
+{
+ "lot": "tests-ensemble-1",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant ae25212fa86c24e5f",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "0a0209cc3be397ff61ee8ff087c69a08750685e4",
+ "relu": "dae97d69a6e9bf5c82700e6971f251cfbc896ef5",
+ "rapport": "docs/lots/LOT-tests-ensemble-1-relecture.md",
+ "rapport_sha256": "4a744823c4f2ab4f59c679b29b802098c402064dce582a523f6350c6653d816b",
+ "regles_comptables": "aucune : façon de lancer les essais",
+ "fin": {
+  "points": [
+   {
+    "demande": "« Ensuite : les tests en plusieurs parts en même temps » (coordinateur, 24/12 3 h 27 UTC).",
+    "fait": true,
+    "preuve": "package.json, scripts.test : --test-concurrency=3 ; tests/tests-ecran.test.js « npm test : trois fichiers d’essais à la fois… »"
+   },
+   {
+    "demande": "« Preuve exigée : le nombre total d'essais joués est le même qu'avant (réussis, sautés) » (coordinateur, même message).",
+    "fait": true,
+    "preuve": "passage entier à trois : 9499 essais joués, 253 sautés, 0 rouge ; référence, le même commit sans ce lot, chaque fichier un à la fois dans son groupe : 9498 essais, 253 sautés, 0 rouge. Noms comparés : aucun perdu, un seul ajouté, celui de ce lot"
+   },
+   {
+    "demande": "« une part en échec ou manquante arrête la mise en ligne » (coordinateur, même message).",
+    "fait": true,
+    "preuve": "tests/tests-ecran.test.js « npm test : trois fichiers d’essais à la fois… » : un seul total rendu par Node ; essai rouge, arrêt en erreur, programme tué ou fichier mal écrit = échec, donc pas de mise en ligne"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "suite entière verte, trois fichiers à la fois",
+    "fait": true,
+    "preuve": "passage entier à trois : 9499 essais joués, 253 sautés, 0 rouge ; référence, le même commit sans ce lot, chaque fichier un à la fois dans son groupe : 9498 essais, 253 sautés, 0 rouge. Noms comparés : aucun perdu, un seul ajouté, celui de ce lot"
+   },
+   {
+    "cas": "un essai rouge dans un seul fichier",
+    "fait": true,
+    "preuve": "petit dossier inventé : un essai rouge parmi trois fichiers, code d’échec ; essai permanent"
+   },
+   {
+    "cas": "un fichier dont le programme s’arrête en erreur ou est tué au milieu",
+    "fait": true,
+    "preuve": "petit dossier inventé : arrêt en erreur puis programme tué, code d’échec les deux fois ; essai permanent"
+   },
+   {
+    "cas": "un fichier qui ne se charge pas (erreur d’écriture)",
+    "fait": true,
+    "preuve": "petit dossier inventé : fichier mal écrit, code d’échec ; essai permanent"
+   },
+   {
+    "cas": "essais à délai serré (démarrage d’un serveur en 5 s, etc.) pendant que la machine est chargée",
+    "fait": true,
+    "preuve": "trois passages entiers de suite ici, à trois de front, 0 rouge à chaque fois, mêmes nombres ; les trois premiers passages GitHub restent à lire"
+   },
+   {
+    "cas": "deux essais qui écriraient au même endroit en même temps",
+    "fait": true,
+    "preuve": "recherche dans tous les essais : aucun port fixe ouvert, aucun nom de fichier provisoire fixe ; les bases PostgreSQL d’essai ont chacune leur dossier ; aucun rouge sur les passages entiers"
+   },
+   {
+    "cas": "un fichier qui s’arrête avec un code de réussite au milieu",
+    "fait": true,
+    "preuve": "vérifié par les deux relecteurs sur un petit dossier : vert à un comme à trois ; écrit comme limite dans la fiche"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "sans objet : GitHub lit le code rendu ; tests/tests-ecran.test.js « npm test : trois fichiers d’essais à la fois… »",
+   "service_sature": "limite de 25 minutes gardée (essai « recette : le travail « tests »… ») ; un délai dépassé est rouge",
+   "donnee_absente": "clé des vraies données absente ici : 253 essais sautés, autant qu’à un à la fois"
+  },
+  "tests": "Suite entière trois fois de suite le 24/12/2026 sur cette version : 0 échec sur 9499 essais, 253 sautés (clé des vraies données absente sur ce poste, faits en recette) ; eslint et tsc à 0",
+  "retour_arriere": "git revert du lot, un seul chiffre",
+  "controle_en_ligne": "Pas encore fait : durée et nombres du travail « tests » aux trois premiers passages de recette"
+ }
+}

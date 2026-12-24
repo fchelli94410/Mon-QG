@@ -1,0 +1,66 @@
+{
+ "lot": "inventaire-avant-file",
+ "code": "cf6fea804054501c7003586f09449ff97b6ee29f",
+ "cas": [
+  {
+   "cas": "Une branche de fil complète est envoyée",
+   "conforme": true,
+   "resultat": "Essai joué sur cette branche sans clé : 18 réussis, « action 67 » compris"
+  },
+  {
+   "cas": "Un nouveau fichier n'a pas sa ligne dans config/inventaire.json",
+   "conforme": true,
+   "resultat": "Vu pendant ce lot : le robot ajouté à la liste avant d'être connu de git a rendu « action 67 » rouge, avec le nom du fichier"
+  },
+  {
+   "cas": "La branche change l'essai ou un programme qu'il charge",
+   "conforme": true,
+   "resultat": "tests/journaux-publics.test.js, essai du lot : aucun secret, aucune variable, lecture seule, persist-credentials: false, npm ci --ignore-scripts"
+  },
+  {
+   "cas": "Une copie du dépôt faite par un inconnu, ou sa demande de fusion",
+   "conforme": true,
+   "resultat": "tests/journaux-publics.test.js, essai du lot : départ par push sur claude/** seulement"
+  },
+  {
+   "cas": "Le contrôle des valeurs privées, avec sa clé",
+   "conforme": true,
+   "resultat": "valeurs-branche.yml non changé ; son essai de forme passe"
+  },
+  {
+   "cas": "Deux envois de suite sur la même branche",
+   "conforme": true,
+   "resultat": "tests/journaux-publics.test.js, essai du lot : groupe « inventaire- » propre à la branche, cancel-in-progress ; l'autre robot a le groupe « valeurs- »"
+  },
+  {
+   "cas": "Vert trompeur : l'essai « action 67 » absent, sauté, marqué TODO ou en échec derrière un tuyau, même si les essais sur données inventées réussissent",
+   "conforme": true,
+   "resultat": "tests/journaux-publics.test.js, essai du lot : script du robot joué avec un faux node : absent, vide, sauté, TODO, en échec et code de sortie 1, tous rouges"
+  },
+  {
+   "cas": "Surveillance des robots : un rouge de ce robot",
+   "conforme": true,
+   "resultat": "Le robot n'est pas dans la liste de surveillance.yml, donc aucune alerte"
+  },
+  {
+   "cas": "Coupure réseau pendant un passage d'une société depuis la base",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js : trois demandes pour chacune des cinq opérations, réseau simulé en panne ; passage ordinaire, trois aussi ; rouge si la relance est remise"
+  },
+  {
+   "cas": "Inventaire refusé par le serveur avec sa cause",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js : la cause est écrite et le code de fin est 1 ; rouge si la ligne est retirée"
+  },
+  {
+   "cas": "Une branche partie avant ce lot n'a pas le fichier de robot",
+   "conforme": true,
+   "resultat": "Lu dans GitHub : un push joue les robots de la branche elle-même ; écrit dans la marche à suivre"
+  },
+  {
+   "cas": "La branche modifie le robot lui-même",
+   "conforme": true,
+   "resultat": "Limite écrite en tête du robot"
+  }
+ ]
+}
