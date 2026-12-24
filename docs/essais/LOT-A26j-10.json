@@ -1,0 +1,76 @@
+{
+ "lot": "A26j-10",
+ "code": "bcbe288814cbd9983d8eb40795addaff7ae7f3b6",
+ "cas": [
+  {
+   "cas": "Facture internet de janvier ou de décembre, à-nouveaux soldés : plus de réserve générale",
+   "conforme": true,
+   "resultat": "Conforme en test. Rejoué hors dépôt sur les 43 vraies lignes « reliee » du 24/12 : janvier et décembre à prouver, période à cheval. (tests/compta-lotA26j10.test.js)"
+  },
+  {
+   "cas": "Facture internet de février à novembre, à-nouveaux soldés",
+   "conforme": true,
+   "resultat": "Conforme en test. Rejoué hors dépôt sur les vraies lignes : 9 prélèvements restent reliés, sans raison. (tests/compta-lotA26j10.test.js)"
+  },
+  {
+   "cas": "Prélèvement internet avec une autre raison propre (crédit du même montant, deux factures le même mois, remarque douteuse), à-nouveaux soldés",
+   "conforme": true,
+   "resultat": "Conforme en test. Crédit du même montant, remarque « avoir » et vendeur différent : à prouver, raison dite. Deux factures le même mois : tests/compta-lotA26j6.test.js, inchangé. (tests/compta-lotA26j10.test.js)"
+  },
+  {
+   "cas": "Prélèvement internet sans facture reliée ou au montant lu par OCR",
+   "conforme": true,
+   "resultat": "Conforme en test. Raisons « aucune pièce reliée… » et « lu par OCR seulement » mot pour mot, une fois. (tests/compta-lotA26j10.test.js)"
+  },
+  {
+   "cas": "Loyer d'un bureau encaissé et prouvé par son contrat, à-nouveaux soldés",
+   "conforme": true,
+   "resultat": "Conforme en test. Rejoué hors dépôt : les 24 loyers réels à prouver, nature de la location ; montant et compte comparés identiques en test. (tests/compta-lotA26j10.test.js)"
+  },
+  {
+   "cas": "Appel de copropriété d'un bien loué en entier, relié à sa pièce, à-nouveaux soldés",
+   "conforme": true,
+   "resultat": "Conforme en test. Rejoué hors dépôt : les 4 appels réels à prouver, fonds de travaux. (tests/compta-lotA26j10.test.js)"
+  },
+  {
+   "cas": "Facture de diagnostic qui dit « avant vente », reliée et payée",
+   "conforme": true,
+   "resultat": "Conforme en test. Rejoué hors dépôt : le diagnostic réel à prouver, frais de vente possibles. (tests/compta-lotA26j10.test.js)"
+  },
+  {
+   "cas": "Réserve générale des à-nouveaux encore présente (dette d'ouverture non soldée, ou à-nouveaux non fournis)",
+   "conforme": true,
+   "resultat": "Conforme en test. Générale d'abord, propre ensuite ; facture en règle lève la générale ; à-nouveaux non fournis : les deux dites. (tests/compta-lotA26j10.test.js)"
+  },
+  {
+   "cas": "Règle à réserve dont la ligne a déjà une autre raison (part privée, OCR, pas de pièce)",
+   "conforme": true,
+   "resultat": "Conforme en test. « part privée… ; réserve » et « OCR… ; réserve » : l'ancienne raison d'abord, mot pour mot. (tests/compta-lotA26j10.test.js)"
+  },
+  {
+   "cas": "Taxe foncière payée et prouvée par son avis, achat immobilisé payé, dotations, prêts, plateformes, gérants",
+   "conforme": true,
+   "resultat": "Conforme en test. Achat immobilisé réel rejoué : relié. Taxe foncière, prêts, plateformes, gérants : code non touché, leurs tests passent (94 fichiers de tests du journal et du classement relancés, aucun échec). (tests/compta-lotA26j10.test.js)"
+  },
+  {
+   "cas": "Règle de charge (classe 6) ou de loyer (706) du classement sans réserve écrite, sans abonnement jugé et sans exception motivée",
+   "conforme": true,
+   "resultat": "Conforme en test. Test de la configuration : toute règle de classe 6 ou 7 dans exactement une des deux listes, toute règle citée existe ; il échouait avant la configuration. (tests/compta-lotA26j10.test.js)"
+  },
+  {
+   "cas": "Remboursement (crédit) classé par une règle à réserve",
+   "conforme": true,
+   "resultat": "Conforme en test. Crédit de copropriété : à prouver, même raison. (tests/compta-lotA26j10.test.js)"
+  },
+  {
+   "cas": "Autres charges qui ne tiennent aujourd'hui que par une pièce lue par OCR, un bien non lu ou une pièce absente : box d'Arles, électricité, assurances des biens, assurance de prêt, honoraires du cabinet, plombier",
+   "conforme": true,
+   "resultat": "Conforme en test. Les 9 règles ont leur réserve écrite ; aucune n'était prouvée le 24/12, donc aucun nombre changé par ce cas. (tests/compta-lotA26j10.test.js)"
+  },
+  {
+   "cas": "Cotisation foncière des entreprises : impôt de l'année civile, dû et payé dans l'année",
+   "conforme": true,
+   "resultat": "Conforme en test. cfe dans regles_sans_reserve avec son motif ; une règle sans réserve reste reliée (test « libre »). (tests/compta-lotA26j10.test.js)"
+  }
+ ]
+}
