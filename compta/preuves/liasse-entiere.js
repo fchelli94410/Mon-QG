@@ -59,6 +59,16 @@ const TOTAUX_A = /** @type {Record<string, string[]>} */ ({ '044': ['010', '014'
 TOTAUX_A['110'] = [...TOTAUX_A['044'], ...TOTAUX_A['096']]; TOTAUX_A['112'] = [...TOTAUX_A['048'], ...TOTAUX_A['098']];
 TOTAUX_A['180'] = [...TOTAUX_A['142'], '154', ...TOTAUX_A['176']];
 
+/** lot A26j-9 : ce que la liasse lue dit d'une case à 0 : 'montant' (un code de la rangée, ou l'an dernier au passif, non nul ; gagne sur un
+ * code illisible), 'non-lue' (un code non lu), 'vide' (tout lu à 0). rangees null = passif, une case avec sa colonne de l'an dernier
+ * @param {any} lu @param {string[][]|null} rangees @param {string} k */
+export function etatRangee(lu, rangees, k) {
+  const rg = rangees ? rangees.find((x) => x.includes(k)) : [k]; if (!rg) return 'non-lue';
+  const autres = rangees ? (lu.suites || {})[rg[0]] || [] : [(lu.n1 || {})[k] ?? 0];
+  if ([...rg.map((c) => lu.cases[c] ?? 0), ...autres].some((v) => v !== 0)) return 'montant';
+  return rg.some((c) => lu.cases[c] === undefined || (lu.illisibles || []).includes(c)) ? 'non-lue' : 'vide';
+}
+
 /**
  * @param {{ an: number, fec: any[], journauxOuverture: string[], regles: any, b: any,
  *   pages: Record<string, string>|null, prec39c: string|null, accuseOk: boolean, plusRecentes?: string[], precN1?: any, prets?: { prets: any[], tableaux: any[], lus: Record<string, any>, quotesParts: Record<string, any>, horsBilan?: any, choix?: any } | null }} e
@@ -134,7 +144,7 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
     const comptes = ((r.a.details || {})[k] || []).map((/** @type {any} */ x) => String(x.num)).filter((/** @type {string} */ n) => !sauf.includes(n));
     if (sauf.length && !comptes.length) return [];
     if (`2033-A|${k}` in COMPOSANTES && !(k === '136' && comptes.length)) return [];
-    return causesBilan({ montant: cab, comptes, touches: touches.filter((n) => (prefA[k] || []).some((q) => n.startsWith(String(q)))), fec: comptesFec, complet: preuveOk, natures });
+    return causesBilan({ montant: cab, comptes, touches: touches.filter((n) => (prefA[k] || []).some((q) => n.startsWith(String(q)))), fec: comptesFec, complet: preuveOk, rangee: CODES_PASSIF.includes(k) ? etatRangee(jP, null, k) : etatRangee(jA, RANGEES_ACTIF, k), natures });
   };
   for (const [k, cab] of Object.entries(A)) {
     if (!/^\d{3}$/.test(k)) continue;
@@ -204,7 +214,7 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
     const ns = touches.filter((n) => { const l = ligneImmobilisation(n, regles.immobilisations || []); return total ? !!l && (l.type === 'amort') === amort : !!l && l.cases.includes(k); });
     if (i === 0 && cab) return raisonsOuverture(ns.filter((n) => /** @type {any} */ (comptesFec[n]).ouverture.debit !== /** @type {any} */ (comptesFec[n]).ouverture.credit)); // lot A22d
     const o = (/** @type {string} */ n, /** @type {string} */ sens) => (/** @type {any} */ (comptesFec[n]))[sens] !== (/** @type {any} */ (comptesFec[n].ouverture))[sens];
-    return causesImmo({ montant: cab, colonne: i, amort, touches: cab ? ns.filter((n) => o(n, (i === 1) === amort ? 'credit' : 'debit')) : ns, complet: preuveOk, natures });
+    return causesImmo({ montant: cab, colonne: i, amort, touches: cab ? ns.filter((n) => o(n, (i === 1) === amort ? 'credit' : 'debit')) : ns, complet: preuveOk, rangee: etatRangee(jC, RANGEES_2033C, k), hors: horsRangee, natures });
   };
   for (const [k, cab] of Object.entries(C)) {
     const vide = preuveOk && cab === 0 && videsC.has(k) && rangeeNulle(jC, RANGEES_2033C, k);
