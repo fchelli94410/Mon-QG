@@ -10,6 +10,7 @@ import { CONFIG_AUTRE_PROFIL, VERSION_AUTRE_PROFIL } from '../compta/preuves/jou
 import { CONFIG_GERANTS, VERSION_JOURNAL_GERANTS } from '../compta/preuves/journal-gerants.js';
 import { CONFIG_CONCIERGERIE, VERSION_CONCIERGERIE } from '../compta/preuves/journal-conciergerie.js';
 import { partsAutresLots } from '../compta/preuves/journal-gerants-lots.js';
+import { comparerFec } from '../compta/preuves/fec-comptes.js';
 import { VERSION_BRANCHEMENT } from '../api/_compta_journal_lmnp.js';
 import { VERSION_AIRBNB } from '../compta/faits/airbnb.js';
 import { VERSION_ABRITEL } from '../compta/faits/abritel.js';
@@ -91,6 +92,7 @@ test('versions montées et code PG dans les empreintes des quatre modules (en fi
   assert.deepEqual([VERSION_PLATEFORMES, VERSION_AUTRE_PROFIL, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_JOURNAL_LMNP, VERSION_BRANCHEMENT],
     ['journal-plateformes-5', 'journal-autre-profil-4', 'journal-gerants-5', 'journal-conciergerie-2', 'journal-lmnp-9', 'journal-lmnp-base-17']);
   for (const c of [CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS, CONFIG_CONCIERGERIE]) assert.deepEqual(c.slice(-2), [PG.code, PG.lib]);
+  for (const c of [CONFIG_PLATEFORMES, CONFIG_CONCIERGERIE]) assert.equal(c.includes(OD), false); // journal_od sorti des empreintes : plus lu par ces modules
 });
 
 test('modules : aucune écriture d\'intermédiaire écrite au journal OD (code lu au seul champ journal_intermediaires)', () => {
@@ -126,4 +128,28 @@ test('plateforme : un séjour, puis deux calculs : journal PG, libellé de la li
   const j1 = J([R(OD, 'o1'), recu(r.od[0])]), j2 = J([recu(r.od[0]), R(OD, 'o1')]);
   const pg = (j) => j.ecritures.filter((x) => x.journal === PG.code).map((x) => [x.num, x.source, x.journalLib]);
   assert.equal(pg(j1).length, 1); assert.deepEqual(pg(j1), pg(j2)); assert.equal(pg(j1)[0][2], PG.lib);
+});
+
+test('deux écritures PG de même date venues de deux modules : mêmes numéros et même ordre, quel que soit l\'ordre reçu', () => {
+  const a = R(PG.code, 'conciergerie|2031|d1'), b = R(PG.code, 'plateforme|2031|p1');
+  const nums = (j) => j.ecritures.filter((x) => x.journal === PG.code).map((x) => [x.num, x.source, x.journalLib]);
+  const j1 = J([a, b, R(OD, 'o1')]), j2 = J([R(OD, 'o1'), b, a]);
+  assert.deepEqual(refus(j1), []); assert.equal(nums(j1).length, 2); assert.deepEqual(nums(j1), nums(j2)); assert.deepEqual(nums(J([a, b, R(OD, 'o1')])), nums(j1));
+  assert.deepEqual(nums(j1).map((x) => x[1]), ['conciergerie|2031|d1', 'plateforme|2031|p1']); assert.ok(nums(j1).every((x) => x[2] === PG.lib));
+});
+
+test('comparaison au FEC du cabinet : mêmes totaux par compte et mêmes statuts, écriture d\'intermédiaire en OD (avant) ou en PG (après)', () => {
+  const lignes = [{ compte: '467010', debit: 7000, credit: 0 }, { compte: '706000', debit: 0, credit: 7000 }]; // inventé
+  const fec = [{ cle: 'f1', journal: 'VT', ecriture: 'E1', date: '2031-12-31', compte: '467010', debit: 7000, credit: 0 }, { cle: 'f2', journal: 'VT', ecriture: 'E1', date: '2031-12-31', compte: '706000', debit: 0, credit: 7000 }]; // inventé
+  const cmp = (journal) => comparerFec({ an: 2031, cfg: { ...CFG, delai_rapprochement_jours: 5 }, journal: J([R(journal, 'plateforme|2031|p1', { lignes })]), fec });
+  const avant = cmp(OD), apres = cmp(PG.code);
+  assert.equal(avant.erreur, undefined); assert.equal(apres.erreur, undefined);
+  const net = (r) => JSON.stringify({ comptes: r.comptes, resultat: r.resultat, raisons: r.raisons, compteurs: r.compteurs });
+  assert.equal(net(apres), net(avant)); assert.ok(Object.keys(apres.comptes).length > 0);
+});
+
+test('plateforme : loyer d\'un séjour daté du 31/12 : journal PG, reçu sans refus', () => {
+  const r = ecrituresPlateformes(EP([A('d', 10000, 1500, { date: '2031-12-31', mois: '2031-12' })])); assert.equal(r.erreur, undefined); assert.ok(r.od.length >= 1);
+  for (const o of r.od) assert.deepEqual([o.journal, o.journalLib], [PG.code, PG.lib]);
+  const j = J([R(OD, 'o1'), ...r.od.map((x) => ({ ...x, lignes: x.lignes.map((y) => ({ ...y })) }))]); assert.deepEqual(refus(j), []);
 });

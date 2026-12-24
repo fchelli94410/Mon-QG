@@ -12,14 +12,14 @@ import { dateOk } from './ligne-fec.js';
 
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources.filter((/** @type {any} */ s) => s.faits && s.faits.lecteur === 'cleerz' && s.faits.frequence === 'mensuelle');
-const REGLES = req('../../config/classement.json').regles, JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
+const REGLES = req('../../config/classement.json').regles;
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
 export const VERSION_CONCIERGERIE = 'journal-conciergerie-2';
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures */
 export const JEUX_CONCIERGERIE = Object.freeze(SOURCES.map((/** @type {any} */ s) => String(s.id)));
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
-export const CONFIG_CONCIERGERIE = [SOURCES, JEUX_CONCIERGERIE.map((id) => reglesDe(id)), JOURNAL_OD, PG.code, PG.lib];
+export const CONFIG_CONCIERGERIE = [SOURCES, JEUX_CONCIERGERIE.map((id) => reglesDe(id)), PG.code, PG.lib];
 /** compte d'honoraires de la configuration (nature « conciergerie ») ; un autre compte jugé sur la pièce = facture listée @param {any} b */
 const honorairesDe = (b) => { const c = (b && Array.isArray(b.couples) ? b.couples : []).filter((/** @type {any} */ x) => x && net(x.nature) === 'conciergerie'); return c.length === 1 && /^622\d{3}$/.test(String(c[0].compte)) ? String(c[0].compte) : null; };
 const DEJA = 'déjà au 401 : dette de clôture';

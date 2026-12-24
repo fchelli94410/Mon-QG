@@ -18,7 +18,7 @@ import { paiementsAirbnb } from './versements-airbnb.js';
 import { CONFIG_VERSEMENTS, paiementsAbritel, paiementsBooking } from './versements-abritel-booking.js';
 
 const req = createRequire(import.meta.url);
-const SOURCES = req('../../config/intermediaires.json').sources, DEVISE = SOURCES.find((/** @type {any} */ s) => s.id === 'abritel').devise, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
+const SOURCES = req('../../config/intermediaires.json').sources, DEVISE = SOURCES.find((/** @type {any} */ s) => s.id === 'abritel').devise, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json');
 export const VERSION_PLATEFORMES = 'journal-plateformes-5';
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
@@ -28,7 +28,7 @@ const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */
 export const JEUX_PLATEFORMES = Object.freeze(['airbnb', 'abritel', 'booking-saint-maurice']);
 /** @type {any} */ const COMMISSION = PLAN.charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions');
 
-export const CONFIG_PLATEFORMES = [SOURCES.filter((/** @type {any} */ s) => JEUX_PLATEFORMES.includes(s.id)), JEUX_PLATEFORMES.map((id) => reglesDe(id).map((/** @type {any} */ r) => r.libelle)), PLAN.recettes, COMMISSION, REG.journal_od, CONFIG_VERSEMENTS, PG.code, PG.lib];
+export const CONFIG_PLATEFORMES = [SOURCES.filter((/** @type {any} */ s) => JEUX_PLATEFORMES.includes(s.id)), JEUX_PLATEFORMES.map((id) => reglesDe(id).map((/** @type {any} */ r) => r.libelle)), PLAN.recettes, COMMISSION, CONFIG_VERSEMENTS, PG.code, PG.lib];
 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);

@@ -9,6 +9,7 @@ import { ecrituresPlateformes } from '../compta/preuves/journal-plateformes.js';
 import { VERSION_TAXE_TVA } from '../compta/faits/taxe-tva.js';
 import { lecteurFacture } from '../compta/faits/factures.js';
 import { codesPublics } from '../compta/preuves/journal-message.js';
+import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 import { rangerJournalLmnp } from '../api/_compta_journal_lmnp.js';
 import { creerFaits, stockageMemoire, cleFait, cleDoc, cleJeu, cleFin } from '../api/_faits.js';
 import { depotMemoire } from '../api/_pieces.js';
@@ -203,4 +204,11 @@ test('robot, vrai module, de la base au journal : séjour Airbnb prouvé, séjou
   const e = j.journal.ecritures.filter((x) => String(x.source).startsWith('autre-profil|')); assert.equal(e.length, 3); assert.equal(j.journal.balance[C1].solde, -105600); assert.equal(e.flatMap((x) => x.lignes).filter((l) => l.compte === C1 && l.statut === 'reliee').reduce((t, l) => t + l.credit, 0), 71000); assert.equal(j.journal.controles.equilibre, true); // inventé
   assert.equal(j.journal.balance[KA].solde, 0); assert.doesNotMatch(JSON.stringify(r), /HA1|71000|60000/); // inventé
   const vrai = await b.lancer({ cfgTaxe: undefined }); assert.equal(vrai.ok, true); assert.equal((await b.lu()).autre_profil.erreur, undefined);
+});
+
+test('lot A77n : écritures de l\'autre profil au journal PG, reçues par le journal LMNP sans refus', () => {
+  const PG = LMNP.journal_intermediaires, r = R(), e = E();
+  assert.ok(r.od.length > 0); for (const o of r.od) assert.deepEqual([o.journal, o.journalLib], [PG.code, PG.lib]);
+  const j = journalLmnp({ an: AN, banque: [], classement: e.classement, cfgClassement: req('../config/classement.json'), cfg: LMNP, od: [], odPlateformes: r.od, ouvertures: [], biensConnus: e.biensConnus, pieces: [] });
+  assert.equal(j.erreur, undefined); assert.deepEqual(j.listes.refusees, []); assert.equal(j.ecritures.filter((x) => x.journal === PG.code && x.journalLib === PG.lib).length, r.od.length);
 });

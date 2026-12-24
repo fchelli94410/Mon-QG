@@ -2,7 +2,6 @@
 // Base d'essai recopiée de tests/compta-lotA77d.test.js (lignes 1-60), données inventées.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { CLES, acquisitionsLues, biensAPart, rangerJournalLmnp, relevesDuJournal } from '../api/_compta_journal_lmnp.js';
 import { casesRangees } from '../api/_compta_cases_lmnp.js';
@@ -15,9 +14,6 @@ import { VERSION_VERDICTS } from '../compta/preuves/verdicts.js';
 import { empreinteVerdicts, verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
 import { VERSION_LIASSE } from '../compta/preuves/liasse.js';
 import { signatureFinLmnp } from '../compta/preuves/fin-lmnp.js';
-import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
-import { ecrituresFinAnnee } from '../compta/preuves/journal-fin-annee.js';
-import { comparerFec } from '../compta/preuves/fec-comptes.js';
 import { VERSION_GERANT } from '../compta/faits/gerant.js';
 import { VERSION_AIRBNB } from '../compta/faits/airbnb.js';
 
