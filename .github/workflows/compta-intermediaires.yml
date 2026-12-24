@@ -19,6 +19,11 @@ on:
       date:
         description: 'essai seulement : jour simulé AAAA-MM-JJ (vide = aujourd’hui)'
         required: false
+      par_le_secours:
+        description: 'passage complet par l’appli de secours (Vercel coupé) : seulement si elle a le code de main ; un seul passage à la fois, deux lancements au plus'
+        type: choice
+        options: ['non', 'oui']
+        default: 'non'
 permissions:
   contents: read
   id-token: write
@@ -29,6 +34,10 @@ concurrency:
 jobs:
   intermediaires:
     runs-on: ubuntu-24.04
+    # lot passages-secours-1 : passages qui parlent à l'appli de secours, un à la fois, les trois robots ensemble (en plus du groupe du robot, plus haut)
+    concurrency:
+      group: ${{ inputs.par_le_secours == 'oui' && 'compta-secours' || format('compta-intermediaires-{0}', github.run_id) }}
+      cancel-in-progress: false
     env:
       MONQG_URL: ${{ vars.MONQG_URL }} # vide = adresse officielle (scripts/serveur-secours.mjs)
       GARDE_COMPTA: ${{ github.workspace }}/garde-compta.json # sans ce fichier (place accordée par « Garde-fou »), aucun appel à l'appli
@@ -43,6 +52,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/garde-fou.mjs debut-compta
+      - name: Appli de secours prête, au même code
+        # lot passages-secours-1 (24/12/2026) : contrôle réussi = MONQG_URL et SECOURS_VERSION pour les étapes suivantes ; avant l'étape « Année »,
+        # que les étapes always() attendent : un refus ne laisse rien partir
+        if: inputs.par_le_secours == 'oui'
+        run: node scripts/secours.mjs --pret
       - name: Année à juger (config/annees-jugees.json, jamais la date du jour)
         id: annee
         env:

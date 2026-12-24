@@ -1,0 +1,310 @@
+{
+ "lot": "achats-fci-lecture-1",
+ "demande": [
+  "Les factures reçues par la société (achats) sont lues une seule fois et rangées en faits, comme les factures émises",
+  "Une facture reçue sert de preuve seulement si le destinataire, le fournisseur, le n°, la date et les montants imprimés sont sûrs ; sinon elle est « à prouver » avec sa raison",
+  "Le texte imprimé de la mention sur la TVA (encaissements, débits, prestation de services) est gardé tel quel : avec la date de paiement et la nature de l'achat, il servira plus tard à dater la déduction ; ce lot n'en déduit rien",
+  "Lecteur seul : aucune écriture comptable, aucun chiffre existant changé"
+ ],
+ "existant": "compta/faits/facture-emise.js (modèle : raisons fermées, faits, contrôles d'ensemble ; montantImprime trop souple ici, non repris), compta/faits/pieces-entite.js › lireFactureHonoraires (importée, pas recopiée), api/_compta_faits_documents.js › LECTEURS et rangerDocuments (liste, empreinte, doublons, hors motif, nouveau passage sans relecture), config/classement-entites.json (une entrée « achats »), compta/faits/factures.js et compta/preuves/pieces.js regardés : factures de plateformes et pièces LMNP, sans n° de TVA ni destinataire, non réutilisables. Les deux plans refusés le 22/12 l'étaient pour un fournisseur pris sans contrôle. Motif, règle, raison « hors motif » et familles vides écrits dans l'entrée, les textes par défaut parlant de notes de frais",
+ "preuve_de_fin": "Tests sur factures inventées, suite complète à 0 échec. Essai hors dépôt sur les textes des 18 vraies factures et avoirs des deux modèles, plus une relance, une facture de téléphone et une facture en dollars : chaque valeur comparée au PDF ; 16 lues sans raison, 2 avoirs et 3 autres papiers à prouver avec la bonne raison. En ligne après un passage complet 2025 : 10 documents, 0 à prouver, mêmes chiffres au journal",
+ "cas_reels": [
+  {
+   "cas": "Modèle « tableau » : ligne de titres « N° facture | Date facture | N° client », valeurs dessous, une ligne chiffrée, « Total EUR HT », « TVA t % », « Total EUR TTC »",
+   "attendu": "Lue sans raison : n°, date, HT, TVA, TTC, taux, n° de TVA du fournisseur, et une ligne (libellé imprimé avec sa période, montant HT)",
+   "piege": false
+  },
+  {
+   "cas": "Modèle « honoraires » : « Facture N° », « Date : », tableau des lignes, Total H.T., T.V.A., T.T.C., une, deux ou trois lignes ; titre « Note d'honoraires » (2025) ou « Facture d'honoraires » (2026)",
+   "attendu": "Lue sans raison ; lignes lues par la fonction qui existe déjà, une par une, avec la date « clôturant au » quand elle est imprimée",
+   "piege": false
+  },
+  {
+   "cas": "Avoir au modèle honoraires : l'étiquette du n° reste « Facture N° », seul le titre dit « Avoir sur Facture d'honoraires », montants négatifs, « Avoir » à la place de « A payer »",
+   "attendu": "Montants lus avec leur signe et gardés ; à prouver : avoir (son écriture n'est pas prévue dans ce lot) ; jamais compté comme une facture",
+   "piege": true
+  },
+  {
+   "cas": "Titre « Avoir » avec des montants positifs, ou montants négatifs sans le titre « Avoir »",
+   "attendu": "À prouver : avoir",
+   "piege": true
+  },
+  {
+   "cas": "Facture adressée à une autre société, ou n° de TVA du client absent",
+   "attendu": "À prouver : destinataire",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'un des deux modèles où le n° de TVA de la société est derrière l'étiquette de l'émetteur, ou le même n° des deux côtés",
+   "attendu": "À prouver : destinataire et fournisseur ; étiquettes fermées par modèle : « N° TVA Intracom » est celle du client au modèle tableau, « Notre N° TVA Intracommunautaire » celle de l'émetteur au modèle honoraires. Une vente au propre modèle de la société : modèle non reconnu",
+   "piege": true
+  },
+  {
+   "cas": "N° de TVA du fournisseur absent, clé de contrôle fausse, ou un troisième n° de TVA distinct imprimé",
+   "attendu": "À prouver : fournisseur, jamais choisi ni déduit",
+   "piege": true
+  },
+  {
+   "cas": "N° de TVA imprimé avec des espaces d'un côté et sans espace de l'autre",
+   "attendu": "Même n° reconnu, gardé sans espace",
+   "piege": true
+  },
+  {
+   "cas": "IBAN « FR… », identifiant de prélèvement ou SIRET imprimés à côté",
+   "attendu": "Jamais pris pour un n° de TVA",
+   "piege": true
+  },
+  {
+   "cas": "SIRET de l'émetteur imprimé et différent du SIREN contenu dans son n° de TVA",
+   "attendu": "À prouver : fournisseur",
+   "piege": true
+  },
+  {
+   "cas": "Nom du fournisseur absent du texte (il est dans l'image du logo)",
+   "attendu": "Fournisseur gardé par son seul n° de TVA ; nom laissé vide, jamais pris dans le nom du fichier",
+   "piege": true
+  },
+  {
+   "cas": "Date d'échéance, « Prélèvement au » ou échéancier imprimés, égaux ou différents de la date de facture",
+   "attendu": "Seule la date de facture est lue ; aucune des autres n'est rangée comme date de paiement",
+   "piege": true
+  },
+  {
+   "cas": "Date impossible au calendrier, ou jour et mois sans deux chiffres",
+   "attendu": "À prouver : date ; aucune date mise dans le fait (la base refuserait tout l'envoi)",
+   "piege": true
+  },
+  {
+   "cas": "Somme des lignes différente du Total HT ; quantité × prix différente du montant de la ligne (modèle tableau)",
+   "attendu": "À prouver : lignes",
+   "piege": true
+  },
+  {
+   "cas": "Modèle tableau avec plusieurs lignes chiffrées : on ne sait pas à quelle ligne va un libellé imprimé sur sa propre ligne",
+   "attendu": "À prouver : lignes, aucune ligne rangée ; totaux gardés",
+   "piege": true
+  },
+  {
+   "cas": "HT + TVA différent du TTC, TVA différente de HT × taux au centime, taux hors de la liste légale, deux taux, ou tableau du détail de la TVA différent des totaux",
+   "attendu": "À prouver : somme ou taux ; jamais de TVA calculée à la place de la TVA imprimée",
+   "piege": true
+  },
+  {
+   "cas": "Facture sans TVA : article 293 B, autoliquidation, « reverse charge », fournisseur étranger",
+   "attendu": "À prouver : taux, et fournisseur si son n° n'est pas français ; aucune TVA supposée",
+   "piege": true
+  },
+  {
+   "cas": "« A payer » ou « Net à payer » différent du TTC, acompte avec un montant, facture d'acompte ou de solde",
+   "attendu": "À prouver : net à payer ; la case « Acompte » imprimée vide ne compte pas",
+   "piege": true
+  },
+  {
+   "cas": "Total nul, total absent, total imprimé deux fois avec deux valeurs",
+   "attendu": "À prouver : montants",
+   "piege": true
+  },
+  {
+   "cas": "Montants : espace entre les milliers et virgule décimale ; espace insécable, simple ou fine ; une seule décimale ; point entre les milliers ; virgule entre les milliers et point décimal",
+   "attendu": "Les deux premières formes lues ; les autres : à prouver, montants, jamais un montant tronqué",
+   "piege": true
+  },
+  {
+   "cas": "Modèle reconnu, mais autre devise que l'euro imprimée (dollar, livre, franc)",
+   "attendu": "À prouver : devise ; aucune conversion",
+   "piege": true
+  },
+  {
+   "cas": "Facture rectificative, « annule et remplace », duplicata, proforma, devis, bon de commande",
+   "attendu": "À prouver : autre papier, avec les valeurs lues gardées",
+   "piege": true
+  },
+  {
+   "cas": "Lettre de relance qui nomme plusieurs factures et un « Net à payer »",
+   "attendu": "À prouver : modèle non reconnu ; aucun n° ni montant rangé",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'un modèle jamais vu (téléphone, logiciel étranger)",
+   "attendu": "À prouver : modèle non reconnu ; aucune valeur rangée",
+   "piege": true
+  },
+  {
+   "cas": "Deux factures dans un même PDF, ou facture de plusieurs pages (reports) ; un saut de page termine aussi le texte d'une facture d'une seule page",
+   "attendu": "À prouver : n° lu plusieurs fois, ou plusieurs pages ; seules les pages non vides comptent, une page suivie d'un saut reste une page",
+   "piege": true
+  },
+  {
+   "cas": "Facture scannée, lue par reconnaissance de caractères",
+   "attendu": "À prouver : lue sur un scan, même si tout tombe juste. Limite dite : un scan qui porte déjà une couche de texte ne se distingue pas d'un PDF ordinaire",
+   "piege": true
+  },
+  {
+   "cas": "Mention « TVA acquittée après encaissement », « Tva sur les encaissements », « Tva sur les encaissements / Prestation de services », « TVA d'après les débits », aucune mention, ou les deux ensemble",
+   "attendu": "Rangée : encaissements, débits ou aucune ; les deux ensemble : à prouver, mention ; aucune mention ne bloque pas la lecture et est dite telle quelle",
+   "piege": true
+  },
+  {
+   "cas": "Le nom du fichier porte un autre n° que le texte",
+   "attendu": "À prouver : nom ; n° comparés sans espace, tiret ni majuscule ; le nom n'est jamais une source",
+   "piege": true
+  },
+  {
+   "cas": "Le nom du fichier porte une autre date que la facture (date de réception, vue sur deux avoirs)",
+   "attendu": "Signalé dans le jeu, non bloquant ; la date gardée est celle de la facture",
+   "piege": true
+  },
+  {
+   "cas": "Même PDF rangé deux fois dans le dossier",
+   "attendu": "Un seul document ; l'autre fichier noté doublon par le rangement existant",
+   "piege": false
+  },
+  {
+   "cas": "Deux PDF différents, même fournisseur, même n° et mêmes valeurs",
+   "attendu": "Une copie, comptée une seule fois",
+   "piege": true
+  },
+  {
+   "cas": "Même n° chez le même fournisseur avec des valeurs différentes",
+   "attendu": "Les deux à prouver : n° en double",
+   "piege": true
+  },
+  {
+   "cas": "Même n° chez deux fournisseurs différents",
+   "attendu": "Deux factures, aucune raison",
+   "piege": true
+  },
+  {
+   "cas": "Même fournisseur, mêmes montants, n° et dates différents (honoraires de chaque trimestre)",
+   "attendu": "Deux factures distinctes, aucune raison",
+   "piege": true
+  },
+  {
+   "cas": "Même fournisseur, même date, mêmes montants et mêmes lignes, n° différents",
+   "attendu": "Les deux à prouver : doublon possible",
+   "piege": true
+  },
+  {
+   "cas": "Facture datée d'un autre exercice que le dossier (facture de décembre réglée l'année suivante)",
+   "attendu": "Lue et gardée, signalée hors exercice, non bloquante : la date imprimée suffit à celui qui s'en servira",
+   "piege": true
+  },
+  {
+   "cas": "Fichier retiré du dossier ou remplacé",
+   "attendu": "Le jeu suivant ne le liste plus : ses faits ne comptent plus",
+   "piege": false
+  },
+  {
+   "cas": "Autre papier du dossier, ou facture dont le nom ne porte aucun n° : hors du motif « Facture » ou « Avoir », un mot facultatif, puis un n° de 6 à 8 chiffres avec lettres devant ou non",
+   "attendu": "Listé « non lu : nom hors motif » dans le jeu, jamais ignoré en silence",
+   "piege": true
+  },
+  {
+   "cas": "Dossier des achats de l'exercice absent (2026 : les factures sont dans le dossier des frais)",
+   "attendu": "Zéro document, et jeu dit INCOMPLET avec sa raison (dossier d'achats vide ou absent), jamais complet ; réglage de cette entrée seulement, les autres jeux ne changent pas ; lire l'autre dossier = lot suivant",
+   "piege": true
+  },
+  {
+   "cas": "Passage suivant sans rien de nouveau",
+   "attendu": "Aucun document relu, aucune écriture",
+   "piege": false
+  },
+  {
+   "cas": "Lecteur de la société sœur (sorte « fac »), qui partage la fonction des lignes",
+   "attendu": "Version et résultats inchangés, aucune facture relue",
+   "piege": false
+  },
+  {
+   "cas": "Journal, TVA et liasse de la société après ce lot",
+   "attendu": "Aucun chiffre changé : seule la clé du nouveau jeu s'ajoute à la liste des documents du classement",
+   "piege": true
+  },
+  {
+   "cas": "Avoir qui annule une facture entière (même fournisseur, HT, TVA et TTC opposés), sans que le n° de la facture d'origine soit imprimé",
+   "attendu": "Avoir à prouver ; la facture garde sa lecture et porte un signal « avoir de montants opposés », avec la clé de l'avoir, non bloquant : le lot des écritures devra en tenir compte avant toute charge ou TVA",
+   "piege": true
+  },
+  {
+   "cas": "Un avoir de montants opposés à deux factures à la fois",
+   "attendu": "Les deux factures portent le signal ; aucune n'est choisie",
+   "piege": true
+  },
+  {
+   "cas": "Fichier retiré du dossier puis remis plus tard, sous un autre nom ou un autre identifiant",
+   "attendu": "Relu et rangé sans erreur : la fiche du document déjà en base est reprise telle quelle au lieu d'être réécrite ; aujourd'hui l'envoi entier est refusé, à chaque passage",
+   "piege": true
+  },
+  {
+   "cas": "SIREN absent de la fiche de la société",
+   "attendu": "Passage refusé avant toute lecture, rien écrit : une raison « destinataire » rangée une fois resterait après la correction de la fiche",
+   "piege": true
+  },
+  {
+   "cas": "Modèle honoraires avec les colonnes Quantité et Prix remplies",
+   "attendu": "À prouver : lignes, aucune ligne rangée ; ces nombres ne finissent jamais dans un libellé",
+   "piege": true
+  },
+  {
+   "cas": "Modèle honoraires : un deuxième Total H.T., une deuxième ligne de taux ou une deuxième date de facture dans le texte",
+   "attendu": "À prouver : montants, taux ou date ; jamais la première valeur prise en silence",
+   "piege": true
+  },
+  {
+   "cas": "Deux factures du même jour dans le dossier",
+   "attendu": "Deux documents distincts, jamais « période en double »",
+   "piege": true
+  },
+  {
+   "cas": "Une entrée de documents en échec",
+   "attendu": "L'entrée des achats est placée avant la dernière : son échec se voit et n'empêche pas le classement et la TVA de la société",
+   "piege": true
+  },
+  {
+   "cas": "Mention de TVA écrite autrement, avec « débits » ou « encaissement(s) », par exemple « Option pour le paiement de la taxe d'après les débits »",
+   "attendu": "Forme connue (celle-ci comprise) : texte imprimé gardé et catégorie rangée ; toute autre phrase qui contient l'un de ces mots : à prouver, mention, jamais « aucune mention »",
+   "piege": true
+  },
+  {
+   "cas": "Fichier du dossier hors du motif, mais dont le nom contient « facture » ou « avoir » (majuscules ou accents compris)",
+   "attendu": "Compté hors motif et jeu dit INCOMPLET, avec une raison distincte de celle du dossier vide",
+   "piege": true
+  },
+  {
+   "cas": "Avoir rangé dans le dossier d'une autre année, ou même facture rangée dans deux dossiers",
+   "attendu": "Limite écrite dans le module : les contrôles d'ensemble ne voient qu'un dossier ; le lot des écritures devra dédoublonner et chercher les avoirs d'un exercice à l'autre avant toute charge ou TVA",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "PDF que le robot ne peut pas ouvrir, ou texte vide : listé « non lu » avec sa raison par le rangement existant, redemandé au passage suivant, jeu dit incomplet ; un champ illisible reste vide avec sa raison",
+  "service_sature": "OneDrive ou base saturés : fichier compté manquant, ou erreur du passage ; faits, jeu et fin partent dans un seul envoi, rien n'est rangé à moitié",
+  "donnee_absente": "Dossier vide ou absent : zéro document et jeu dit incomplet avec sa raison ; SIREN de la fiche de société absent : passage refusé, rien écrit"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent neuf ad346a515f76ef4ec (2e avis) après agent neuf a5379b10f3e4ae097 (1er avis, non)",
+  "verdict": "pro",
+  "avis": "Premier avis : non (un dossier vide passait pour complet), 18 remarques, points 1 à 11 portés dans la fiche. Second avis : pro, 0 grave, 3 moyens portés ensuite dans la fiche (mention de TVA, nom hors motif, limite à un seul dossier). Cas et pannes jugés suffisants ; fournisseur, destinataire, TVA et montants ne passent que par des étiquettes fermées et des contrôles croisés. Remarques faibles à traiter au codage."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "13 factures FCI de 2025 et du 1er semestre 2026 relues sur PDF le 24/12, 5 autres pièces du 2e semestre 2026 aussi ; montants 2025 comparés à la banque et au grand livre le 22/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Le fil FCI a confirmé n'avoir écrit aucun code d'achats ; il est prévenu des deux ajouts (une entrée de LECTEURS, une entrée de documents) et garde les fonctions des ventes"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "10 factures dans le dossier des achats 2025, lues par le connecteur ; textes gardés hors du dépôt"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Nouveau jeu à part. Un passage « depuis la base » de cet exercice sera refusé (jeu absent) jusqu'à son premier passage complet : voulu, dit aux fils concernés. La clé du classement change, pas ses valeurs. Trois retouches du rangement commun : jeu vide incomplet (seulement sur réglage), fiche déjà rangée reprise, SIREN absent refusé"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : l'entrée disparaît, les faits rangés ne servent plus à rien, aucun chiffre à refaire"
+  }
+ }
+}

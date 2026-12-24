@@ -117,3 +117,10 @@ test('robot : relecture avant la taxe puis le journal ; refusée ou en panne = �
   const route = readFileSync(new URL('../api/compta.js', import.meta.url), 'utf8'), i = route.indexOf("op === 'facturesbase'");
   assert.ok(i > 0 && i < route.indexOf('jetonServeur('), 'avant la demande de jeton OneDrive');
 });
+
+test('lot jeu-neuf-societes-1, location meublée inchangée : jeu de factures jamais rangé = « absent », sans refus ; marque de fin dont le jeu a disparu = erreur, rien d’écrit', async () => {
+  const stock = stockageMemoire(), faits = creerFaits(stock), interdit = async () => { throw new Error('écriture'); }, d = { faits: { ...faits, ajouter: interdit }, depot: {}, sources: [SOURCE] };
+  assert.deepEqual(await relireFacturesBase(AN, /** @type {any} */ (d)), { ok: true, sources: [{ source: SOURCE.id, code: 'absent' }] });
+  await stock.inserer([[`fin:${SOURCE.id}:${AN}:2030-01-01T00:00:00.000Z`, { jeu: `jeu:${SOURCE.id}:${AN}:x` }]]);
+  await assert.rejects(relireFacturesBase(AN, /** @type {any} */ (d)), /introuvable/);
+});

@@ -1,0 +1,108 @@
+{
+ "lot": "cleerz-recu-1",
+ "objet": "Les virements reçus de la conciergerie de Courbevoie vont à son compte 467, à prouver, au lieu de « proches »",
+ "auteur": "fil Prouver les recettes et la TVA LMNP",
+ "relecteur": "agents a0fc90a3fa8118b5e et aa95c28dbe3794951",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "a33a89e9ef2ad98294e8c48c737a8c30b1683fd1",
+ "relu": "231db9cc6aec6255998fe43981f4a9088e484b26",
+ "rapport": "docs/lots/LOT-cleerz-recu-1-relecture.md",
+ "rapport_sha256": "a3976af815446502a9dd86536f1f9cd091af16828c149e860aeb0a319392f3a8",
+ "refus": [],
+ "regles_comptables": "aucune : le compte 467 de la conciergerie et le statut « à prouver » des intermédiaires existaient déjà ; le lot range seulement ses virements reçus à ce compte, sans recette ni charge",
+ "fin": {
+  "points": [
+   {
+    "demande": "Règle de banque pour les virements reçus de la conciergerie de Courbevoie en 2026, en petit lot",
+    "fait": true,
+    "preuve": "config/classement.json, règle « cleerz-recu » ; tests/compta-lot-cleerz-recu-1.test.js et tests/compta-lotA51a.test.js"
+   },
+   {
+    "demande": "Prouver que 2025 ne bouge pas d'un centime",
+    "fait": true,
+    "preuve": "Base lue en lecture seule avec le motif corrigé : 0 ligne prise sur 1391 unités de 2025 ; tests/compta-lot-cleerz-recu-1.test.js, « année sans virement reçu » : écritures et balance identiques. À confirmer en ligne après un Classement"
+   },
+   {
+    "demande": "Marquer « à prouver » les virements reçus sans papier",
+    "fait": true,
+    "preuve": "tests/compta-lot-cleerz-recu-1.test.js, « jeu de classement » : contrepartie au 467 « à prouver », avec sa raison"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Virement mensuel reçu de la conciergerie, libellé « DE: S.A.S. … MOTIF: … VERSEMENT », aujourd'hui sans règle",
+    "fait": true,
+    "preuve": "tests/compta-lot-cleerz-recu-1.test.js, « virement mensuel » et « jeu de classement » : règle prise ; au journal, 467 de la conciergerie, « à prouver ». Précision vue en base : ce libellé, tel qu'il est rangé avec ses séparateurs, n'était pas « sans règle », il était pris par « proches »"
+   },
+   {
+    "cas": "Virement instantané reçu de la conciergerie, libellé que la règle « proches » prend aujourd'hui",
+    "fait": true,
+    "preuve": "tests/compta-lot-cleerz-recu-1.test.js, « virement mensuel et virement instantané » : « proches » avant le lot, « cleerz-recu » après"
+   },
+   {
+    "cas": "Libellé qui commence par le nom de l'émetteur, avec ou sans suite (« COMPTE GESTION »), en majuscules ou non",
+    "fait": true,
+    "preuve": "tests/compta-lot-cleerz-recu-1.test.js, « nom de l'émetteur en tête » : trois écritures, cinq banques, toutes prises"
+   },
+   {
+    "cas": "Virement reçu d'un autre émetteur (compte du propriétaire, particulier) dont le motif cite la conciergerie",
+    "fait": true,
+    "preuve": "tests/compta-lot-cleerz-recu-1.test.js, « autre émetteur » : le nom dans le motif, même précédé de « DE: », ne suffit pas, même règle qu'avant ; tests/compta-lotA51a.test.js, même cas"
+   },
+   {
+    "cas": "Émetteur au nom presque pareil (lettres collées à la suite du nom)",
+    "fait": true,
+    "preuve": "tests/compta-lot-cleerz-recu-1.test.js, « autre émetteur » : nom prolongé, même règle qu'avant"
+   },
+   {
+    "cas": "Débit au nom de la conciergerie : facture payée, ou virement rejeté",
+    "fait": true,
+    "preuve": "tests/compta-lot-cleerz-recu-1.test.js, « autre émetteur… débit » : règle « cleerz » sur les trois débits, rejet compris"
+   },
+   {
+    "cas": "Nom de la conciergerie seulement dans le pied de page collé au libellé",
+    "fait": true,
+    "preuve": "tests/compta-lot-cleerz-recu-1.test.js, « autre émetteur… pied de page » : pas pris, même règle qu'avant"
+   },
+   {
+    "cas": "Somme reçue : loyer reversé net, remboursement ou avoir, le libellé ne le dit pas",
+    "fait": true,
+    "preuve": "tests/compta-lot-cleerz-recu-1.test.js, « jeu de classement » : aucune ligne en 6 ou en 7, contrepartie au 467 « à prouver » avec sa raison"
+   },
+   {
+    "cas": "Lignes de banque 2025, et celles de janvier à mars 2026 que le passage 2025 lit aussi",
+    "fait": true,
+    "preuve": "Base lue en lecture seule : 1391 unités de banque de 2025, 297 crédits, 0 prise par la règle et 0 qui cite la conciergerie ; aucun crédit pris avant 2026 sur aucun compte rangé ; tests/compta-lot-cleerz-recu-1.test.js, « année sans virement reçu » : mêmes lignes, mêmes écritures, même balance avec et sans la règle"
+   },
+   {
+    "cas": "Factures 2025 de la conciergerie, déjà écrites au journal",
+    "fait": true,
+    "preuve": "tests/compta-lot-cleerz-recu-1.test.js, « virement reçu en début d'année suivante » : écritures, statuts et raisons des factures identiques avec l'ancienne et la nouvelle configuration"
+   },
+   {
+    "cas": "Même virement dans le jeu de classement : il passe de « pièce attendue » ou « sans règle » à « classée », hors du repli qui compte une recette sans papier",
+    "fait": true,
+    "preuve": "tests/compta-lot-cleerz-recu-1.test.js, « jeu de classement » : deux lignes sortent du repli « recette comptée », à prouver au journal, comptées nulle part en recette"
+   },
+   {
+    "cas": "Tous les crédits de la base dont le libellé cite la conciergerie, sur tous les comptes rangés",
+    "fait": true,
+    "preuve": "Base lue en lecture seule : 7 crédits citent la conciergerie, tous en 2026 et sur un seul compte ; 7 pris, 0 laissé dehors"
+   },
+   {
+    "cas": "Libellé écrit autrement (« SAS » sans points, « Vir Inst de » devant le nom), jamais vu en base",
+    "fait": true,
+    "preuve": "tests/compta-lot-cleerz-recu-1.test.js, « autre émetteur… autre écriture » : pas pris, même règle qu'avant"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lot-cleerz-recu-1.test.js, « autre émetteur… libellé vide » : aucune règle, comme avant",
+   "service_sature": "Sans objet : règle de configuration, aucun service appelé",
+   "donnee_absente": "tests/compta-lot-cleerz-recu-1.test.js, « jeu de classement » : sans papier, au 467 « à prouver », jamais en recette"
+  },
+  "tests": "Suite complète en quatre parties sur la version relue : 0 échec. Types et règles d'écriture : 0 erreur.",
+  "retour_arriere": "git revert du lot, puis un Classement ; aucune donnée effacée",
+  "controle_en_ligne": "Après la mise en ligne et un Classement 2025, lecture seule : même nombre de lignes par règle et même balance du journal LMNP 2025 qu'avant, aucune ligne « cleerz-recu » en 2025. Le classement 2026 se contrôle à son premier passage."
+ }
+}

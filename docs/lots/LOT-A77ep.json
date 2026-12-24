@@ -1,0 +1,98 @@
+{
+ "lot": "A77ep",
+ "objet": "Onze crédits privés ne sont plus dits « recette à justifier »",
+ "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+ "relecteur": "agents indépendants ace180eaedb3ec46d et a5557144029d39f3e",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "01a1117fd6d28133b2dfa6a5805e18d5602ae458",
+ "relu": "39f3fd94a26a201f78539b4f704530d2ba00ba11",
+ "rapport": "docs/lots/LOT-A77ep-relecture.md",
+ "rapport_sha256": "cc4461b8c64289911f8474e54ca4b7eeb02df2e77db35f0140e1106dca22e0f4",
+ "regles_comptables": "aucune : le compte 108 et la règle « crédit privé prouvé si sa nature est dite » existaient déjà (lot A77a) ; le lot dit seulement la nature de deux sortes de crédits",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 77 : justifier les onze crédits classés privés par la règle « epargne », dits « recette à justifier » au compte de l'exploitant",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ep.test.js, test « A77ep-1 : intérêts de dépôt à terme et « Intérêts Cl » reçus, sur chaque banque, avec ou sans date, suite, accents ou majuscules » ; tests/compta-lotA77ep.test.js, test « A77ep-2 : virement reçu, ordinaire ou instantané, dont l'émetteur imprimé est la société nommée » ; tests/compta-lotA77ep.test.js, test « A77ep-5 : au journal : 108 avant et après ; « recette à justifier » avant, prouvé après ; les autres lignes ne changent pas » ; en base, lecture seule : les onze lignes et aucune autre"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Intérêts d'un dépôt à terme reçus, date imprimée devant",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ep.test.js, test « A77ep-1 : intérêts de dépôt à terme et « Intérêts Cl » reçus, sur chaque banque, avec ou sans date, suite, accents ou majuscules » réussi : règle « interets-placement », 108, prouvé"
+   },
+   {
+    "cas": "Intérêts reçus « Intérêts Cl », avec ou sans suite après la barre",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ep.test.js, test « A77ep-1 : intérêts de dépôt à terme et « Intérêts Cl » reçus, sur chaque banque, avec ou sans date, suite, accents ou majuscules » réussi : règle « interets-placement », 108, prouvé"
+   },
+   {
+    "cas": "Virement reçu ou virement instantané reçu, émetteur imprimé = la société nommée",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ep.test.js, test « A77ep-2 : virement reçu, ordinaire ou instantané, dont l'émetteur imprimé est la société nommée » réussi : règle « operateur-agree-recu », 108, prouvé"
+   },
+   {
+    "cas": "Même libellé au débit (reprise d'intérêts, virement envoyé)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ep.test.js, test « A77ep-3 : au débit, même règle qu'avant » réussi : règle « epargne » comme avant, 108, prouvé"
+   },
+   {
+    "cas": "Le mot « intérêts » ou le nom de la société écrit par un tiers dans son motif de virement",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ep.test.js, test « A77ep-4 : mots écrits par un tiers, émetteur presque pareil, autres intérêts, autres crédits d'épargne : même règle qu'avant » réussi : même règle qu'avant le lot, jamais prouvé par ces deux règles"
+   },
+   {
+    "cas": "Loyer ou remboursement dont l'émetteur est un particulier, ou nom d'émetteur presque pareil",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ep.test.js, test « A77ep-4 : mots écrits par un tiers, émetteur presque pareil, autres intérêts, autres crédits d'épargne : même règle qu'avant » réussi : même règle qu'avant le lot"
+   },
+   {
+    "cas": "« Intérêts Clôture », « Intérêts Dater » ou autre mot qui commence pareil",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ep.test.js, test « A77ep-4 : mots écrits par un tiers, émetteur presque pareil, autres intérêts, autres crédits d'épargne : même règle qu'avant » réussi : même règle qu'avant le lot"
+   },
+   {
+    "cas": "Intérêts débiteurs, frais, « intérêts de retard » reçus d'un locataire",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ep.test.js, test « A77ep-4 : mots écrits par un tiers, émetteur presque pareil, autres intérêts, autres crédits d'épargne : même règle qu'avant » réussi : même règle qu'avant le lot"
+   },
+   {
+    "cas": "Remboursement de contribution sociale, de prélèvement de solidarité ou d'acompte au crédit",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ep.test.js, test « A77ep-4 : mots écrits par un tiers, émetteur presque pareil, autres intérêts, autres crédits d'épargne : même règle qu'avant » réussi : règle « epargne » comme avant : recette à justifier"
+   },
+   {
+    "cas": "Virement reçu de l'épargne ou d'un courtier",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ep.test.js, test « A77ep-5 : au journal : 108 avant et après ; « recette à justifier » avant, prouvé après ; les autres lignes ne changent pas » réussi : règle « epargne-virement » comme avant : ce lot ne dit rien de l'autre moitié"
+   },
+   {
+    "cas": "Journal avec et sans les deux règles",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ep.test.js, test « A77ep-6 : mêmes écritures, comptes, montants et libellés avec et sans les règles ; aucun compte de charge ni de produit » réussi : mêmes écritures, mêmes comptes et mêmes montants ; seuls le statut et la raison de ces lignes changent"
+   },
+   {
+    "cas": "Pied de page collé au libellé, minuscules ou majuscules, avec ou sans accents",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ep.test.js, test « A77ep-1 : intérêts de dépôt à terme et « Intérêts Cl » reçus, sur chaque banque, avec ou sans date, suite, accents ou majuscules » réussi : même règle"
+   },
+   {
+    "cas": "Autre banque, autre année, autre personne",
+    "fait": true,
+    "preuve": "aucun nom de personne, montant ni numéro réel ; tests/compta-lotA77ep.test.js (cinq banques, année inventée) réussis : mêmes règles ; aucun nom de personne, montant ni numéro réel dans le code ou les essais"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA77ep.test.js, test « A77ep-4 : mots écrits par un tiers, émetteur presque pareil, autres intérêts, autres crédits d'épargne : même règle qu'avant »",
+   "service_sature": "Aucun appel : règles lues dans un fichier",
+   "donnee_absente": "tests/compta-lotA77ep.test.js, test « A77ep-7 : aucune ligne de ce genre : même classement avec et sans les règles »"
+  },
+  "tests": "suite entière en quatre parts : environ 10 000 essais réussis, 0 échec ; types, style et syntaxe : 0 erreur",
+  "retour_arriere": "git revert du lot ; classement et journal recalculés à chaque passage",
+  "controle_en_ligne": "Après un recalcul de 2025, lecture seule : onze lignes de moins dites « recette à justifier », toujours au 108 ; débit, crédit et résultat inchangés au centime"
+ }
+}

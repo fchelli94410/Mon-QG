@@ -273,6 +273,11 @@ test('clé : à part, seulement avec le secret long, au seul robot Journal', () 
   const avec = (/** @type {string} */ nom, /** @type {number} */ n) => ({ [['MICROSOFT', nom].join('_')]: 'x'.repeat(n) });
   const long = avec('CLIENT_SECRET', 40), r = /** @type {any} */ (repondreCleJournal(long));
   assert.match(r.cle, /^[0-9a-f]{64}$/); assert.notEqual(r.cle, cleFichier(long), 'pas celle du Classement');
+  // lot passages-secours-1 : le secours n'a pas le secret de Microsoft ; clé tirée de celle de la base, à part ; avec lui, rien ne change
+  const seule = { SUPABASE_SERVICE_KEY: 'b'.repeat(40) }, k = /** @type {any} */ (repondreCleJournal(seule)).cle;
+  assert.match(k, /^[0-9a-f]{64}$/); assert.notEqual(k, r.cle); assert.notEqual(k, cleFichier(seule)); assert.match(String(cleFichier(seule)), /^[0-9a-f]{64}$/);
+  assert.equal(/** @type {any} */ (repondreCleJournal({ ...long, ...seule })).cle, r.cle); assert.equal(cleFichier({ ...long, ...seule }), cleFichier(long));
+  assert.equal(repondreCleJournal({ SUPABASE_SERVICE_KEY: 'b'.repeat(19) }).ok, false);
   for (const e of [{}, avec('CLIENT_SECRET', 19), { APP_PASSWORD: 'x' }]) assert.equal(repondreCleJournal(e).ok, false);
   const ref = (/** @type {string} */ f, b = 'main') => `a/b/.github/workflows/${f}@refs/heads/${b}`;
   assert.equal(opAutorisee('clejournal', ref('compta-journal.yml')), true);

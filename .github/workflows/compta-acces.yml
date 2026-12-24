@@ -1,0 +1,35 @@
+# Accès de l'appli de secours à OneDrive et Outlook, en lecture seule (lot secours-lecture-2, 24/12/2026). Sans IA, gratuit.
+# « connecter » : l'appli de secours demande un code à Microsoft et le range en base ; l'utilisateur le tape ; le robot attend
+# quinze minutes au plus, puis essaie une lecture de chaque. « essayer » : la lecture seule. Lancement à la main seulement.
+# Journal public : des mots d'une liste fermée (compta/garde/acces.mjs) ; jamais le code, une adresse, un nom ni un jeton.
+name: Accès du secours
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'connecter (un code à taper) ou essayer'
+        required: true
+        default: essayer
+        type: choice
+        options: [connecter, essayer]
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: compta-acces
+  cancel-in-progress: true # un nouveau lancement arrête l'ancien : un seul code vivant
+jobs:
+  acces:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Brancher ou essayer la lecture
+        env:
+          MODE: ${{ inputs.mode }}
+          MONQG_URL: https://mon-qg-secours.onrender.com # l'appli de secours seulement
+        run: node compta/garde/acces.mjs --mode="$MODE"

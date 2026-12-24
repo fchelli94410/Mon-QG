@@ -122,8 +122,9 @@ test('journal : deux grands livres en base (doute, ou ancien mélange) = grand l
 });
 
 test('journal : un seul grand livre = rien ne change (grand livre et inventaire donnés au calcul et cités, aucun point de plus)', async () => {
-  const x = await journalDe('CHELSY', { docs: [DOC(0)], totaux: TOTAUX, a_prouver: [] }, INVENTAIRE);
-  assert.deepEqual([x.recu.gl.totaux, x.recu.inventaire], [TOTAUX, INVENTAIRE]);
+  const LIE = { ...INVENTAIRE, gl_docs: [DOC(0)] }; // lot VR-1d : l'inventaire dit son grand livre
+  const x = await journalDe('CHELSY', { docs: [DOC(0)], totaux: TOTAUX, a_prouver: [] }, LIE);
+  assert.deepEqual([x.recu.gl.totaux, x.recu.inventaire], [TOTAUX, LIE]);
   assert.deepEqual([x.jeu.sources.gl, x.jeu.sources.inventaire], x.cles); assert.equal(x.dit.length, 0); assert.notEqual(x.jeu.comparaison.absent, true);
   assert.equal((await journalDe('FCI', { docs: [DOC(0)], totaux: TOTAUX, a_prouver: [] }, INVENTAIRE)).recu.ecrituresGl.length, 1, 'écritures du cabinet lues avec un seul grand livre');
 });

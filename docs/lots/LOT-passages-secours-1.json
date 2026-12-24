@@ -1,0 +1,162 @@
+{
+ "lot": "passages-secours-1",
+ "auteur": "Claude (fil Contrôler la sécurité des données)",
+ "relecteur": "agent a54d40faa7b7f8fef (indépendant)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "df214ce1a2bf349287bf28646f715e942c80e4ad",
+ "relu": "957bd52a344d23531b91f3013a909d9d89eed13d",
+ "rapport": "docs/lots/LOT-passages-secours-1-relecture.md",
+ "rapport_sha256": "70f1ff8e51f1b99aa757f9c53a6a4f114c7ea13795c406683b6a89affab62734",
+ "refus": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Coordinateur du projet, 24/12/2026 : le branchement débloque LMNP 2026, les relevés et le rangement des pièces ; préparer les passages complets des robots par l'appli de secours, LMNP 2026 d'abord",
+    "fait": false,
+    "raison": "Le chemin est prêt et essayé ; le premier vrai passage LMNP 2026 attend la mise à jour du secours et l'accès aux fichiers"
+   },
+   {
+    "demande": "Coordinateur, 24/12/2026 : un passage n'est lancé que si le secours a exactement le code de main ; un à la fois, transfert mesuré",
+    "fait": true,
+    "preuve": "scripts/secours.mjs --pret (comparé au robot et à main), groupe commun des trois robots, garde-fou du transfert inchangé : tests/secours.test.js, tests/arret-compta.test.js"
+   },
+   {
+    "demande": "Aucun horaire rallumé, aucun robot envoyé vers le secours sans demande à la main",
+    "fait": true,
+    "preuve": "Le choix n'existe que dans un lancement à la main ; sans lui, groupe, adresse et étapes identiques : tests/secours.test.js, tests/serveur-secours.test.js"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Lancement à la main avec « par_le_secours = oui », secours réveillé et au même code",
+    "fait": true,
+    "preuve": "Vu : choix calculé dans les trois robots, contrôle réussi avec un vrai git, adresse et version écrites pour les étapes suivantes (tests/secours.test.js). Pas encore vu sur un vrai passage : demande la mise à jour du secours"
+   },
+   {
+    "cas": "Passage de nuit ou lancement sans ce choix, ou avec « non »",
+    "fait": true,
+    "preuve": "Vu : groupe et condition calculés sans choix et avec « non », identiques à avant ; la ligne d'adresse du travail est inchangée (serveur-secours, recalcul-base, societes-base)"
+   },
+   {
+    "cas": "Le secours dort (réveil d'environ une minute)",
+    "fait": true,
+    "preuve": "Vu : quatre demandes muettes puis la version, accepté ; vraie demande au secours le 24/12 : réponse avec sa version"
+   },
+   {
+    "cas": "Le secours porte un autre commit, mais seuls des documents, des essais, des robots GitHub ou des outils diffèrent",
+    "fait": true,
+    "preuve": "Vu : documents, essais, robots GitHub et outils différents, accepté ; aussi avec un vrai dépôt git"
+   },
+   {
+    "cas": "Le secours porte un commit où un fichier de l'appli, de la compta, des réglages ou de son propre serveur diffère",
+    "fait": true,
+    "preuve": "Vu pour de vrai le 24/12 : le secours porte l'ancien commit, refus « son code n'est pas celui de ce robot », code 1, rien d'écrit pour la suite ; cinq sortes de fichiers essayées"
+   },
+   {
+    "cas": "Un fichier de l'appli supprimé ou renommé entre les deux commits",
+    "fait": true,
+    "preuve": "Vu dans le code : comparaison sans détection de renommage, donc l'ancien et le nouveau nom sortent tous deux ; un seul suffit à refuser (essai du vrai git : fichier changé, pas renommé)"
+   },
+   {
+    "cas": "Réponse du secours sans version, version mal formée ou page d'erreur de l'hébergeur",
+    "fait": true,
+    "preuve": "Vu : version vide, trop courte, en majuscules, suivie d'une ligne piégée ou en forme d'option : refus en trois minutes, jamais recopiée ni donnée à git"
+   },
+   {
+    "cas": "Commit servi inconnu de GitHub",
+    "fait": true,
+    "preuve": "Vu : trois essais puis refus ; un autre commit rapporté est refusé aussi"
+   },
+   {
+    "cas": "Les deux choix « depuis la base » et « par le secours » mis à oui",
+    "fait": true,
+    "preuve": "Vu : contrôle non joué quand les deux choix sont à oui, étape depuis la base inchangée"
+   },
+   {
+    "cas": "Accès du secours aux fichiers pas encore ouvert, ou perdu",
+    "fait": true,
+    "preuve": "Vu dans le code : l'appli répond 503 « connexion OneDrive indisponible », inchangé par ce lot ; le passage réel sera fait après l'ouverture de l'accès"
+   },
+   {
+    "cas": "Passage arrêté au plafond de transfert",
+    "fait": true,
+    "preuve": "Vu : arrêt au plafond inchangé (tests/arret-compta.test.js, 25 réussis) ; clé de la mémoire sur place rendue sans le secret de Microsoft (tests/memoire-journal.test.js)"
+   },
+   {
+    "cas": "Alerte d'un passage par le secours, réussi ou raté",
+    "fait": true,
+    "preuve": "Vu : nom de cible inchangé (tests/alerte-par-cible.test.js, 8 réussis) ; alerte non envoyée tant que Vercel est coupé, résultat à lire sur GitHub"
+   },
+   {
+    "cas": "LMNP 2026, année en cours, relevés jamais rangés",
+    "fait": false,
+    "raison": "Pas encore fait : demande la mise à jour du secours et l'accès aux fichiers"
+   },
+   {
+    "cas": "Le secours est mis à jour ou change de version pendant le passage",
+    "fait": true,
+    "preuve": "Vu avec le vrai robot : une réponse d'une autre version l'arrête, réponse comptée, mémoire gardée, aucune relance, même pour une demande de lien OneDrive ; le programme suivant du passage ne demande plus rien"
+   },
+   {
+    "cas": "Bouton « Re-run » d'un ancien passage, alors que main a avancé",
+    "fait": true,
+    "preuve": "Vu : main différente du secours, robot d'accord avec lui, refus « plus celui de main » ; vu aussi avec un vrai git"
+   },
+   {
+    "cas": "Deux passages par le secours lancés presque en même temps, même robots différents",
+    "fait": true,
+    "preuve": "Vu : groupe commun aux trois robots calculé au niveau du travail, en plus du groupe de chaque robot, gardé tel quel ; annulation fausse pour le Classement par le secours"
+   },
+   {
+    "cas": "Un passage « depuis la base » et un passage « par le secours » lancés ensemble",
+    "fait": true,
+    "preuve": "Vu : même groupe commun calculé pour les deux choix, dans Journal et Classement"
+   },
+   {
+    "cas": "Robot de nuit de la même famille en cours pendant un passage par le secours",
+    "fait": true,
+    "preuve": "Vu : le groupe de chaque robot est inchangé, donc le même robot de nuit et un passage par le secours s'attendent ; la place d'un autre robot en cours est comptée par le garde-fou"
+   },
+   {
+    "cas": "Le secours se rendort pendant une longue lecture locale du robot",
+    "fait": true,
+    "preuve": "Vu dans le code : la demande suivante le réveille ; une coupure est relancée deux fois, puis erreur du robot ; pas vu en vrai"
+   },
+   {
+    "cas": "Le secours n'a pas le secret Microsoft qui fait la clé de la mémoire sur place",
+    "fait": true,
+    "preuve": "Vu : clé rendue avec la seule clé de la base ; inchangée quand le secret de Microsoft existe ; aucune clé avec le seul mot de passe"
+   },
+   {
+    "cas": "Lectures rangées chiffrées en base par l'ancienne appli, illisibles pour le secours",
+    "fait": true,
+    "preuve": "Vu dans le code : valeur illisible rendue absente, relue, rangée avec l'autre clé (tests/compta-cache-robot.test.js, 18 réussis)"
+   },
+   {
+    "cas": "Erreur 502 ou 504 de l'hébergeur, ou calcul arrêté faute de mémoire, en plein passage",
+    "fait": true,
+    "preuve": "Vu : 502 sans version rendu au robot comme erreur « HTTP 502 », jamais arrêté comme un changement de version"
+   },
+   {
+    "cas": "Plusieurs passages le même jour",
+    "fait": true,
+    "preuve": "Vu dans le code : garde-fou inchangé ; refus et place du jour tenus par tests/arret-compta.test.js"
+   },
+   {
+    "cas": "Essais existants qui tiennent les robots à la lettre",
+    "fait": true,
+    "preuve": "Vu : deux lignes d'essais changent (annulation du Classement ; liste fermée des gestes avant le contrôle de la société, où la seule étape neuve est admise à la lettre) ; aucun essai retiré"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Version absente ou piégée : refus en trois minutes (tests/secours.test.js) ; page 502 en plein passage : erreur du robot (tests/arret-compta.test.js)",
+   "service_sature": "Secours muet puis réveillé, ou muet jusqu'au bout ; GitHub muet trois fois : tests/secours.test.js",
+   "donnee_absente": "Accès aux fichiers absent : réponse 503 inchangée ; mesure absente comptée au prix fort : tests/arret-compta.test.js"
+  },
+  "tests": "Suite complète, réglages d'essai : 10133 réussis, 253 sautés faute de clé, 1 échec (tests/alertes-justes.test.js, qui tenait la liste des étapes à la lettre), adapté puis rejoué : 10 sur 10 ; sept suites .mjs, tsc et eslint sans erreur",
+  "retour_arriere": "Ne plus choisir « oui », ou git revert du lot : les robots reprennent leur adresse d'avant ; rien n'est changé en base par ce code",
+  "controle_en_ligne": "Après la mise en ligne et la mise à jour du secours : lancer un seul Journal LMNP 2026 avec « par_le_secours = oui », lire que le contrôle dit « même code » et que les étapes suivantes parlent au secours, puis le transfert dans le nom de la pièce jointe ; rien d'envoyé"
+ },
+ "regles_comptables": "aucune : chemin des robots vers l'appli de secours, aucun calcul"
+}

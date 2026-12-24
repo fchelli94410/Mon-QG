@@ -1,0 +1,123 @@
+{
+ "lot": "A77vg",
+ "demande": [
+  "Un morceau libre et utile : les 947 lignes LMNP 2025 « à prouver ». […] papier ET paiement déjà en base mais pas reliés par le programme. Ce dernier groupe est le plus rentable : classe-le par montant, avec les cas réels, et prends le premier lot si ses fichiers sont libres. (suite, rang 2 du tri : virements des gérants)"
+ ],
+ "existant": "compta/preuves/journal-gerants-mois.js › moisPayes dit déjà, mois par mois, si le gérant a vraiment payé ; ses lignes de compte rendu en deviennent « reliée » (lot A26j-4), mais ni le virement ni la part des autres lots n'en profitent. compta/preuves/journal-gerants-lots.js écrit cette part (467 vers 108) avec un statut fixe « à prouver ». api/_compta_journal_lmnp.js a déjà la liste « lettres » (lot A77ls) des lignes de banque à dire « reliées » ; journal-lmnp.js n'en tient compte que pour une ligne entière dont la seule raison est « relevé de l'intermédiaire à lettrer ». Baux lus le 23/12 (oui de l'utilisateur) : autres lots loués nus.",
+ "preuve_de_fin": "Copie de la vraie base du 24/12, 5 h 32 UTC : 12 mois payés, 12 virements et 24 lignes de part = 36 lignes de moins « à prouver » (911 avant), liste donnée ; aucune autre ligne ne change de statut, dans un sens ni dans l'autre ; montants, comptes, dates, soldes et nombre d'écritures identiques ; les 7 écritures du compte rendu à réserve restent « à prouver » ; Le Havre, 10 virements inchangés.",
+ "cas_reels": [
+  {
+   "cas": "Mois payé : récapitulatif, compte rendu et banque d'accord",
+   "attendu": "virement et part « reliée »",
+   "piege": false
+  },
+  {
+   "cas": "Mois payé avec une ligne à réserve (fonds de travaux, déclaration)",
+   "attendu": "virement et part « reliée » ; la ligne à réserve et sa charge restent « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Part étrangère négative ou un lot étranger au débit",
+   "attendu": "même règle, sens gardé",
+   "piege": true
+  },
+  {
+   "cas": "Part étrangère nulle",
+   "attendu": "aucune écriture de part ; virement « reliée » si la page et la ligne du total sont connues, cherchées quand même",
+   "piege": true
+  },
+  {
+   "cas": "Lot inconnu, récapitulatif faux, ligne du lot différente",
+   "attendu": "virement et part « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Deux virements possibles, ou un centime d'écart",
+   "attendu": "« à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Virement rendu, reprise d'argent ou ligne au nom du gérant à éclaircir",
+   "attendu": "virement et part « à prouver » : le mois en cause ou toute l'année, comme moisPayes",
+   "piege": true
+  },
+  {
+   "cas": "Virement de décembre rendu en janvier ou février",
+   "attendu": "vu si les relevés suivants sont en base : mois « à prouver » ; sinon pas vu, limite écrite dans la règle",
+   "piege": true
+  },
+  {
+   "cas": "Décembre versé en janvier suivant",
+   "attendu": "rien à relier dans l'exercice ; côté janvier, un virement sans récapitulatif de l'exercice laisse toute l'année « à prouver » (prudent)",
+   "piege": true
+  },
+  {
+   "cas": "Part écrite mais mois non payé (solde d'avant pas versé, chaîne rompue)",
+   "attendu": "part et virement « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Page et ligne du total du récapitulatif inconnues",
+   "attendu": "part et virement « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque découpée en parts",
+   "attendu": "virement et part « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Identifiant en double au classement ou en banque, même identifiant avec deux contenus, classement différent de la règle, ligne avec une autre raison",
+   "attendu": "virement et part « à prouver » : jamais l'un sans l'autre, sauf mois sans part",
+   "piege": true
+  },
+  {
+   "cas": "Gérant sans récapitulatif (Le Havre), personne sans gérant",
+   "attendu": "rien ne change",
+   "piege": false
+  },
+  {
+   "cas": "Lettrage des plateformes vide, ou instable entre les deux journaux",
+   "attendu": "les virements des gérants passent quand même ; seuls ceux du lettrage tombent",
+   "piege": true
+  },
+  {
+   "cas": "Familles de conciergerie et virements du gérant dans le calcul entier",
+   "attendu": "test gardé du branchement : passés pour de vrai au lettrage et au journal",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Jeu ou famille en erreur, premier journal en erreur, exception dans le nouveau code : aucun virement relié, lignes comme aujourd'hui.",
+  "service_sature": "Aucune lecture nouvelle : tout vient du calcul déjà fait en mémoire.",
+  "donnee_absente": "Récapitulatif, compte rendu ou banque absents : mois « à prouver », comme aujourd'hui."
+ },
+ "methode": "1) journal-gerants-lots.js : chaque mois rapproché rend aussi la référence du total (page, ligne), même si la part est nulle. 2) journal-gerants.js : la famille rend « virements_payes » = [{ ligne, compte, part }] pour les mois que moisPayes dit payés et dont la référence est connue ; version suivante. 3) nouveau compta/preuves/virements-gerants.js, fonctions pures : a) lignes retenues si, dans le premier journal, la ligne de banque existe une seule fois, est entière (#0 seul), va au 467 de ce gérant et a pour seule raison « relevé de l'intermédiaire à lettrer » ; b) les deux lignes de sa part passent « reliée », raison et causes retirées, seulement avec elle. La part n'est jamais reliée sans son virement ; le virement sans part écrite seulement si elle est nulle. 4) api/_compta_journal_lmnp.js : second journal = lettrage + gérants ; la comparaison porte sur la seule part du lettrage ; différente, le journal est refait avec les gérants seuls ; lettrage vide, les gérants passent quand même. Aucune lettre posée : un mois ne se solde qu'avec le solde d'avant. 5) le test A26j-4 « part des autres lots : reste à prouver » suit la règle nouvelle au niveau du journal. 6) règle lmnp-gerant-virement-rapproche dans config/decisions-compta.json : « Virement d'un gérant qui gère plusieurs lots du même propriétaire, quand son récapitulatif du mois donne une ligne par lot : le virement est relié, et la part des lots étrangers à la location meublée aussi, seulement si le mois est prouvé payé : total du récapitulatif égal au centime à un virement unique de la banque dans la fenêtre du mois, somme des lots égale à ce total, ligne du lot loué meublé égale au solde de fin de son propre compte rendu, soldes qui se suivent avec les mois lus (le dernier mois n'a pas encore de compte rendu suivant), solde d'avant versé, aucun virement rendu vu dans les 45 jours sur les relevés déjà en base (un retour plus tardif ou pas encore importé n'est pas vu), aucune ligne de banque au nom du gérant à éclaircir. La part étrangère va au compte de l'exploitant (108) si chaque autre lot est dans la liste fermée des lots prouvés hors location meublée ; la liste vaut pour les baux lus et l'exercice qu'ils couvrent ; bail changé, fini ou non lu pour l'exercice : le lot est retiré de la liste et le mois reste à prouver. Le virement et la part ne sont reliés que si la page et la ligne du total du récapitulatif sont connues et si la ligne de banque est entière, unique et sans autre raison ; sinon les deux restent à prouver. Une somme qui tombe juste ne suffit pas : c'est le document du mois qui relie. Aucun montant, compte ni solde ne change ; relié ne veut pas dire compte soldé : le solde du 467 reste régi par lmnp-gerant-brut. Les lignes du compte rendu gardent leur propre statut et leurs réserves ; un seul doute sur l'année ou sur le mois laisse le virement à prouver. »",
+ "avis_avant_code": {
+  "relecteur": "agent ac897f7e8c9d00cee (relecteur neuf, développeur et expert-comptable)",
+  "verdict": "pro",
+  "avis": "Premier jet jugé « non » : une part pouvait être reliée sans son virement ; « pro » si ses textes GRAVE et MOYEN sont repris tels quels. Ils le sont ici : part et virement ensemble, référence du total exigée, repli du second journal, virement rendu après la clôture, source, date de la liste des lots, décembre sans suite. 36 lignes vérifiées par lui sur la copie."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot A77lc relu « pro » (branche de départ)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "« Préparer les prochains calculs LMNP 2025 » a répondu le 24/12 : lettrage des gérants et de la conciergerie, prenez-le ; journal-lmnp.js n'est pas touché"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "journal 2025 lu en base le 24/12, copie hors du dépôt"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot puis nouveau calcul ; aucune donnée source modifiée"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "dire reliée une ligne douteuse : contrôle sur le journal lui-même, essais de chaque refus"
+  }
+ }
+}

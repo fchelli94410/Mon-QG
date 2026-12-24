@@ -18,7 +18,7 @@ const SOURCES = req('../../config/intermediaires.json').sources.filter((/** @typ
 const REGLES = req('../../config/classement.json').regles;
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
-export const VERSION_CONCIERGERIE = 'journal-conciergerie-4';
+export const VERSION_CONCIERGERIE = 'journal-conciergerie-5'; // lot A77lc : factures réglées et leur ligne de banque
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures */
 export const JEUX_CONCIERGERIE = Object.freeze(SOURCES.map((/** @type {any} */ s) => String(s.id)));
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
@@ -78,7 +78,7 @@ function rapprocher(factures, paiements, delai) {
 function famille(source, e) {
   const { an } = e, id = String(source.id), jeu = (e.jeux || {})[id], biens = Array.isArray(e.biensConnus) ? e.biensConnus : [], fin = `${an}-12-31`;
   const idBien = String((biens.find((/** @type {any} */ b) => b && memeBien(b.id, source.faits.bien)) || { id: source.faits.bien }).id);
-  /** @type {any} */ const f = { famille: id, conciergerie: true, etat: 'complete', raisons: [], lignes: 0, ttc: 0, ecrites: 0, ttc_ecrit: 0, ecartees: 0, ttc_ecarte: 0, deja_au_401: 0, paiements: 0, paiements_sans_facture: [], factures_sans_paiement: [], attendu: null, causes: [], biens: [idBien] };
+  /** @type {any} */ const f = { famille: id, conciergerie: true, etat: 'complete', raisons: [], lignes: 0, ttc: 0, ecrites: 0, ttc_ecrit: 0, ecartees: 0, ttc_ecarte: 0, deja_au_401: 0, paiements: 0, paiements_sans_facture: [], factures_sans_paiement: [], reglees: [], attendu: null, causes: [], biens: [idBien] };
   /** @type {any[]} */ const od = [], ecartees = [];
   const fermer = (/** @type {string} */ etat, /** @type {string} */ raison) => ({ f: { ...f, etat, raisons: [raison], causes: ['factures de la conciergerie non écrites'] }, od: [], ecartees: [] });
   const incomplet = (/** @type {string} */ r) => { f.etat = 'incomplete'; if (!f.raisons.includes(r)) f.raisons.push(r); };
@@ -149,6 +149,8 @@ function famille(source, e) {
     const charges = !p || raison || !p.autres ? [charge(ttc || 0, x)] : [...(p.services ? [charge(p.services, x)] : []), charge(p.autres, { statut: 'a-prouver', raison: ACHAT, causes: causesDe([ACHAT], l.doc) })];
     od.push({ journal: PG.code, journalLib: PG.lib, date: finDeMois(l.periode), piece: pieceDite(ref, 'Facture de la conciergerie', l.periode, nomDuBien(biens, idBien)), piece_ref: ref, source: `conciergerie|${an}|${l.doc}`, lib: `Facture de la conciergerie ${l.periode}`, statut: charges.every((c) => c.statut === 'reliee') ? 'reliee' : 'a-prouver',
       lignes: [...charges, { compte: e.comptes[id], debit: 0, credit: ttc, ...x }] });
+    // lot A77lc : facture sûre et la ligne de banque qui la règle, pour le lettrage (lettrage-lmnp.js) ; jamais une facture encore à prouver
+    if (u && !raison) f.reglees.push({ source: String(l.doc), ligne: String(u.id), date: u.date });
     f.ecrites += 1; f.ttc_ecrit += ttc || 0;
   }
 

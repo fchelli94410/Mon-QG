@@ -78,4 +78,5 @@ export function servir(route) {
   });
 }
 
-if (process.send && process.argv[1] === ICI) servir(() => import('../api/compta.js'));
+// lot secours-lecture-2 : la connexion en lecture ne s'ouvre qu'ici, jamais dans le programme des pages
+if (process.send && process.argv[1] === ICI) { servir(async () => { (await import('../api/_ms_lecture.js')).activerLecture(); return import('../api/compta.js'); }); }

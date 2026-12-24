@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { waitUntil } from '@vercel/functions';
 import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { msConfig } from './_ms.js';
+import { reglageLecture, jetonLecture } from './_ms_lecture.js';
 import { BOITES, TRI } from './_config.js';
 
 export const TRI_NOM = 'Tri des mails (Mon QG)';
@@ -73,6 +74,7 @@ export const COPIE_ARCHIVE_DEPUIS = BOITES.copieArchiveDepuis || '9999'; // 07/1
 export const COPIE_ARCHIVE_JUSQUA = BOITES.copieArchiveJusqua || '9999'; // 09/12 : copies vers Archive coupées ; « Archive » rangé chaque nuit après cette date
 
 export async function jetonMail(rt, scope = 'Mail.ReadWrite offline_access') {
+  if (reglageLecture().etat !== 'aucune') return null; // lot secours-lecture-2 : ce programme lit seulement, jamais par l'ancienne connexion
   const c = msConfig();
   if (c.error || !c.secret || !rt) return null;
   const body = new URLSearchParams({ client_id: c.clientId, client_secret: c.secret, refresh_token: rt, grant_type: 'refresh_token', scope });
@@ -217,7 +219,9 @@ export async function deplacer(at, moves) {
 // Le jeton (valable 60 à 90 min) est gardé 30 min en mémoire par périmètre ; les appels simultanés partagent la même demande.
 const JETONS = new Map();
 export function oublierJetons() { JETONS.clear(); LIGNE = null; }
-export async function jetonServeur(scope) {
+/** @param {string} [scope] @param {{ lecture?: boolean }} [o] lecture : l'appelant lit seulement, même s'il demande un droit d'écriture */
+export async function jetonServeur(scope, { lecture = false } = {}) {
+  if (reglageLecture().etat !== 'aucune') return jetonLecture(scope, { lecture }); // avant les jetons gardés : une écriture n'en reçoit aucun
   const k = scope || '';
   const c = JETONS.get(k);
   if (c && c.exp > Date.now()) return c.p;

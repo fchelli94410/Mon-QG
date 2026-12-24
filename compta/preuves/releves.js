@@ -217,8 +217,28 @@ const tracerTout = (/** @type {Trace} */ trace, /** @type {string} */ texte, /**
   for (const m of texte.matchAll(new RegExp(re.source, 'gd'))) for (const [cle, g] of cles) { const ind = /** @type {any} */ (m).indices; if (ind && ind[g]) trace(cle, ind[g][0], m[g], {}); }
 };
 
+/** écart au plus, en caractères, entre la fin d'un total et la fin du titre de sa colonne (même tolérance que les opérations BRED) */
+const ECART_COLONNE = 16;
+/**
+ * Lot A77vl1 : SG n'imprime qu'un total quand un seul côté a bougé (relevés de livrets) : sa colonne dit lequel, l'autre vaut 0 (comme
+ * BRED et CA). Exactement un montant sur la ligne, dernier en-tête complet lu avant elle ; sinon rien, et le juge refuse le relevé.
+ * @param {string} texte @param {Record<string, any>} r @param {Trace} trace
+ */
+function totalSeulSG(texte, r, trace) {
+  const m = new RegExp(String.raw`TOTAUX DES MOUVEMENTS[ \t]+` + AM_POINT + String.raw`[ \t\r]*(?=\n|$)`, 'd').exec(texte);
+  if (!m) return;
+  const debut = texte.lastIndexOf('\n', m.index) + 1;
+  const entete = texte.slice(0, debut).split('\n').findLast((l) => /Date\s+Valeur\s.*Débit\s+Crédit/.test(l));
+  if (!entete) return;
+  const pos = /** @type {any} */ (m).indices[1][0], fin = pos + m[1].length - debut;
+  const d = Math.abs(fin - (entete.indexOf('Débit') + 5)), c = Math.abs(fin - (entete.indexOf('Crédit') + 6));
+  if (d === c || Math.min(d, c) > ECART_COLONNE) return;
+  r.totD = d < c ? centimes(m[1]) : 0; r.totC = d < c ? 0 : centimes(m[1]);
+  trace(d < c ? 'total_debit' : 'total_credit', pos, m[1], { seul: 1 });
+}
+
 function lireSG(/** @type {string} */ texte, /** @type {Trace} */ trace = () => {}) {
-  const lignes = texte.split('\n');
+  const lignes = texte.split(/\r?\n/);
   /** @type {Record<string, any>} */ const r = {};
   const reP = new RegExp(String.raw`SOLDE PR.C.DENT AU (\S+)\s+([+-]?)\s*` + AM_POINT), reT = new RegExp(String.raw`TOTAUX DES MOUVEMENTS\s+` + AM_POINT + String.raw`\s+` + AM_POINT);
   const reN = new RegExp(String.raw`NOUVEAU SOLDE AU (\S+)\s+([+-])\s*` + AM_POINT), reD = /du (\d\d\/\d\d\/\d{4}) au (\d\d\/\d\d\/\d{4})/;
@@ -235,6 +255,7 @@ function lireSG(/** @type {string} */ texte, /** @type {Trace} */ trace = () => 
     r.ancien = imprime && imprime !== parColonne ? NaN : parColonne * centimes(p[3]); // signe imprimé contraire à la colonne : illisible
   }
   if (tot) { r.totD = centimes(tot[1]); r.totC = centimes(tot[2]); }
+  else totalSeulSG(texte, r, trace);
   if (nv) r.nouveau = (nv[2] === '+' ? 1 : -1) * centimes(nv[3]);
   /** @type {[number, number]|null} */ let h = null;
   /** @type {any[]} */ const ops = []; /** @type {any} */ let cur = null;

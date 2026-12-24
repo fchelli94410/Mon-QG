@@ -23,6 +23,7 @@ import { depotSupabase } from './_pieces.js';
 import { porteEcriture } from './_porte.js';
 import { masquerTexte } from './_secret.js';
 import { lireGroupe, ecrireGroupe, CLE_ROBOT } from './_compta_base.js';
+import { secretLong } from './_compta_cle_journal.js';
 import { ID_ONEDRIVE } from '../compta/preuves/cache-robot.js';
 
 export const PREFIXE = 'cache-robot:';
@@ -88,11 +89,11 @@ export function cleCache(env = process.env) {
   if (!a && !b) return null;
   return crypto.createHash('sha256').update(`mon-qg-cache-robot-v1|${a}|${b}`).digest();
 }
-/** clé (64 hexadécimaux) du fichier gardé sur place : étiquette à elle, tirée du seul secret long de Microsoft (jamais du mot de passe
- * de l'appli, qui se devinerait à partir d'un fichier public) ; null sans lui @param {Record<string, string|undefined>} [env] */
+/** clé (64 hexadécimaux) du fichier gardé sur place : étiquette à elle, tirée d'un secret long du serveur (secretLong ; jamais du mot de
+ * passe de l'appli, qui se devinerait à partir d'un fichier public) ; null sans lui @param {Record<string, string|undefined>} [env] */
 export function cleFichier(env = process.env) {
-  const s = String(env.MICROSOFT_CLIENT_SECRET || '');
-  return s.length >= 20 ? crypto.createHmac('sha256', s).update('mon-qg-memoire-classement-v1').digest('hex') : null;
+  const s = secretLong(env);
+  return s ? crypto.createHmac('sha256', s).update('mon-qg-memoire-classement-v1').digest('hex') : null;
 }
 /** base64(iv | tag | AES-256-GCM(gzip(JSON))) ; nouvel iv tant que la chaîne a une forme de secret (sauvegarde) ; null sinon
  * @param {any} v @param {Buffer} cle */

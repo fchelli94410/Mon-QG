@@ -1,0 +1,133 @@
+{
+ "lot": "A77b1",
+ "objet": "Journal LMNP : biens lus au classement gardés sur la ligne de contrepartie (banque et carte)",
+ "auteur": "fil Claude « Refaire l'appli compta de zéro »",
+ "relecteur": "agent a2cf0183a52233001 (neuf, pro) ; complément : agent a4465a1da34aaac96 (neuf, pro)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "443de931aafeffa892d0a81a651acd6d3fb452e2",
+ "relu": "f7b55c923c838f3c86ad7df995fa4da1b2e5f74b",
+ "rapport": "docs/lots/LOT-A77b1-relecture.md",
+ "rapport_sha256": "039f474db6b2ec6808b6a020bdc1e3388bfb9f5c88d878f81adb8760eb130edc",
+ "regles_comptables": "aucune : le lot recopie sur une ligne déjà calculée les biens déjà lus au classement ; aucun montant, compte, statut ni raison ne change",
+ "refus": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Ordre du coordinateur du 24/12 vers 3 h 33 : « Petit lot à ajouter juste après g1, avant A77n, car il débloque a7 : garder sur chaque ligne du journal le ou les biens déjà lus au classement (journal-lmnp.js l.138-140), aujourd'hui perdus (bien = null). Un bien inconnu reste « inconnu », jamais deviné. Aucun montant ne doit changer. Détail : fin de refaire-zero/preparation/a77-b9-a7-cas.md. Préviens « Vérifier FCI 2025 » dès que c'est sur la recette. »",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js : 20 tests verts (cas 0 à 18, pannes, forme) ; aucun montant changé : scripts/egalite-journal-lmnp.mjs égal à la référence refaite sur la recette fusionnée (3ce0e408 : 35 fichiers, 3528 appels ; 5856b224 : 37 fichiers, 3532 appels) ; compta/faits/validation.js accepte biens (classe « preuve », test « validation commune ») ; versions prises : journal-lmnp-16 et journal-lmnp-base-34 (recette 3ce0e408 : journal-lmnp-15, base-33 ; ordre de passage changé, PP4, A26j-11 et A26j-12 passés avant)"
+   },
+   {
+    "demande": "Forme annoncée au fil « Vérifier FCI 2025 » (24/12 4 h 27) et reprise telle quelle : sur chaque ligne de contrepartie du journal LMNP, un champ biens : liste d'identifiants de config/lmnp.json, triée, sans doublon, ceux lus au classement (règle, ligne, verdict). Aucun lu = [] (inconnu, jamais deviné) ; plusieurs lus = tous.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 1 », « cas 4 », « cas 2 » : liste d'identifiants de config/lmnp.json, triée, sans doublon ; aucun lu = [] ; plusieurs lus = tous ; forme : jugerForme sans champ inconnu (test « forme des journaux »), config/forme-journaux.json porte les deux champs"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Vrai jeu « classement » LMNP 2025 (lu en base le 24/12) : plusieurs dizaines de lignes portent un bien écrit avec un tiret (« saint-maurice », « arles », « courbevoie », « montevrain »), les autres n'en portent aucun. Piège : comparer les chaînes brutes laisserait « saint-maurice » ≠ « saintmaurice » : ligne comptée à tort comme bien inconnu.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 0 » : règle « grand-port » → ['grandport'] ; bien d'unité « Grand Port » → ['grandport'] (table de contextePieces, net())."
+   },
+   {
+    "cas": "Vrais verdicts 2025 (base-verdicts:2025) : une ligne reliée à deux pièces de deux biens (« courbevoie » et « saintmaurice »), une autre « lehavre » et « saintmaurice ». Piège : Garder le premier seul ferait d'une charge commune à deux biens une charge de Saint-Maurice seul (part privée fausse en a7).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 1 » : verdict biens ['grandport','b2'] avec deux pièces → ['b2','grandport'] ; « b1 » et « Bien Un » → ['b1'] (sans doublon)."
+   },
+   {
+    "cas": "Vrais verdicts 2025 : des lignes reliées avec biens = [] (pièce sans bien lu) ; de nombreux verdicts « à prouver », « perso » ou « annule », sans champ biens. Piège : deviner le bien par le libellé (ex. nom du syndic) : interdit, bien « inconnu ».",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 2 » : biens non liste → [] ; absent avec pièces → [] ; absent sans pièces (à prouver, annule) → bien de la règle ; aucun bien tiré du libellé."
+   },
+   {
+    "cas": "Règle de config/classement.json qui porte un bien (saint-maurice, courbevoie, arles, montevrain) et ligne dont la pièce dit un autre bien. Piège : faire gagner la règle ou la pièce = choix deviné.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 3 » : règle b1 et pièce b2 → ['b1','b2']."
+   },
+   {
+    "cas": "Un bien lu que config/lmnp.json ne connaît pas (nom absent de la table, ou entrée de type autre que « bien », comme l'entrée « fiscal »). Piège : Garder seulement les biens connus ferait passer une ligne de deux biens pour une ligne d'un seul bien.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 4 » : bien inconnu (zorg) ou d'un autre type (fiscal) → [] pour toute la ligne, même avec un bien connu."
+   },
+   {
+    "cas": "Achat de carte détaillé (écriture du journal de carte, une par part) : la part a son unité classée, sa règle et son verdict. Piège : Prendre le bien de la ligne de banque du prélèvement (plusieurs achats) au lieu de la part.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 5 et 13 » : écriture CB de la part : contrepartie ['grandport'], ligne 467900 sans champ biens ; prélèvement de carte entier → []. ; « cas 6 (suite, relecture) » : parts d'un prélèvement de carte à zéro → biens de chaque part."
+   },
+   {
+    "cas": "Ligne de banque mise au compte d'attente parce que unitesDe rend une raison (raison rendue par unitesDe : non classée, classée en double…, pas la colonne raison de l'unité) ou, sur le seul chemin par règle, parce que son classement diffère des règles (coherent faux) (non classée, classée en double, identifiant inconnu) ou prélèvement de carte entier. Piège : Laisser le champ absent : la ligne ne se distinguerait pas d'une écriture non traitée par ce lot.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 6 » : ligne non classée et ligne classée en double : compte 471000, biens []. ; « cas 6 (suite, relecture) » : classement différent des règles (pcg ou type autre que la règle) et règle inconnue → [] (le test échoue si la garde coherent de journal-lmnp.js est retirée)."
+   },
+   {
+    "cas": "Verdicts des pièces non fournis ou illisibles (verdicts.ok faux). Piège : Garder seulement la règle : un bien partiel présenté comme complet.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 7 et 11 » : verdicts { ok: false } ou absents → []."
+   },
+   {
+    "cas": "Écritures qui ne viennent pas d'une ligne de banque ou d'une part de carte : à-nouveaux, OD de fin d'année, plateformes, gérants, conciergerie, autre profil, extournes d'ouverture, passages et clôtures des comptes suivis. Piège : Mettre [] ferait croire « bien lu et inconnu ».",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 8 » : à-nouveaux, passage et autres écritures hors banque et carte : aucun champ biens ; ligne 512 sans champ."
+   },
+   {
+    "cas": "Même journal recalculé avec et sans ce lot (vraies formes, données inventées). Piège : Une ligne qui changerait de statut à cause du bien (ex. réserve « part privée »).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 9 » : même journal avec biens b1 ou b2 identique hors biens et empreinte ; l'empreinte change. scripts/egalite-journal-lmnp.mjs --comparer : égal à la référence de la base 443de931 (31 fichiers, 3308 appels) avant la fusion, puis à la référence refaite sur la recette 3ce0e408 sans le code du lot (35 fichiers, 3528 appels, deux passages identiques), puis sur la recette 5856b224 (docs/essais/LOT-A77b1-reference-recette.json, 37 fichiers, 3532 appels). ; « validation commune » : compta/faits/validation.js accepte biens, son changement est classé « preuve », jamais comptable ni descriptif."
+   },
+   {
+    "cas": "Ligne reliée à deux pièces, l'une d'un bien, l'autre sans bien lu : le verdict ne garde que le bien lu (verdicts.js:63). Piège : la ligne sortirait avec un seul bien alors que la 2e pièce peut être d'un autre.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 10 » : sans bien de règle, deux pièces et un bien → [] ; deux biens → les deux ; contrat → bien de la règle ; bien de règle + pièce → union."
+   },
+   {
+    "cas": "Verdicts en double pour une même ligne (journal-lmnp.js:111, v = null). Piège : il ne resterait que la règle et l'unité, bien partiel.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 7 et 11 » : verdicts en double pour la ligne → []."
+   },
+   {
+    "cas": "Décision « sans justificatif » de l'utilisateur sur la ligne (compter ou ne pas compter), qui passe par x.decisions.contrepartie et non par contrepartie(). Piège : un calcul fait dans contrepartie() manquerait sur ces lignes ; le bien déclaré d.bien serait pris pour un bien lu.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 12 » : décision « compter » (raison sans justificatif) : biens de l'unité ([] puis ['b2']), d.bien jamais repris."
+   },
+   {
+    "cas": "Achat de carte de l'exercice précédent (contrepartie remplacée par le compte de l'exploitant). Piège : prendre le bien de la contrepartie remplacée.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 5 et 13 » : part de l'exercice précédent, contrepartie 108000, biens ['grandport'] de la part."
+   },
+   {
+    "cas": "Ligne mise en attente à cause de sa pièce (« pièce reliée : … ») ou au compte choisi sur la pièce.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 14 et 18 » : pièce reliée (statut piece-reliee) → ['b1']."
+   },
+   {
+    "cas": "Règle avec bien et ligne reliée à des pièces de domaines différents (verdict « à prouver » avec pieces, sans champ biens), ou verdict « perso » avec pieces. Piège : sortir [bien de la règle] alors qu'une pièce reliée peut dire un autre bien.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 15 » : verdict à prouver avec pièces sans biens, ou perso avec pièces → []."
+   },
+   {
+    "cas": "Règle avec bien et pièce reliée sans bien lu (verdict « reliee », biens = [], une seule pièce). Piège : croire la ligne sans bien alors que la règle le dit.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 16 » : règle b1, une pièce reliée sans bien → ['b1']."
+   },
+   {
+    "cas": "Aucun verdict pour la ligne (verdicts fournis, vs vide) alors que l'unité porte des pièces. Piège : suivre la règle et l'unité seules, bien peut-être partiel.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 17 » : aucun verdict et unité avec pièces → [] ; sans pièces → règle."
+   },
+   {
+    "cas": "Unité de statut « a-prouver » au classement (règle et bien lus, pièce non tranchée).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b1.test.js « cas 14 et 18 » : unité à prouver → ['b1'] ; compte, débit, statut identiques avec ou sans table des biens."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA77b1.test.js « pannes » : bien d'unité non chaîne, biens de verdict non chaîne → [] ; « cas 2 » : biens non liste → [] ; « cas 4 » : bien inconnu → [] pour la ligne ; aucune exception, montants inchangés",
+   "service_sature": "Sans objet : calcul pur sur des entrées déjà lues ; aucune lecture nouvelle",
+   "donnee_absente": "tests/compta-lotA77b1.test.js « pannes » : biensConnus absent ou vide → [] ; « cas 7 et 11 » : verdicts absents → [] ; « cas 6 » : ligne non classée → [] au compte d'attente"
+  },
+  "tests": "TZ=Europe/Paris node --test tests/compta-lotA77b1.test.js tests/forme-journaux.test.js tests/compta-lotA77g1.test.js tests/compta-lotA77n.test.js : 0 échec ; suite voisine (compta-*, sans-justificatif*, forme, inventaire, garde-fous, journal-*, validation*) sur la fusion de 5856b224 : 3417 réussis, 3 échecs connus de compta-a-valider (PDF.js absent de l'environnement), hors lot. Fichier hors liste de la fiche : compta/faits/validation.js (une valeur ajoutée à LIGNE_PREUVE, exigée par la fusion). Tests changés (valeurs seulement) : versions de tests/compta-lotA77g1.test.js l.73-74 et tests/compta-lotA77n.test.js l.93, empreinte de la liste dans tests/forme-journaux.test.js",
+  "retour_arriere": "git revert du lot : plus de champ biens, versions redescendues ; journal recalculé au passage suivant, aucun montant touché",
+  "controle_en_ligne": "Après le passage LMNP 2025 suivant, lecture seule de base-journal-lmnp:2025 contre la référence relevée avant l'envoi (journal-lmnp-15, hors dépôt) : version journal-lmnp-16 ; même nombre d'écritures, même balance par compte, mêmes lignes par statut, mêmes raisons (écart expliqué si venu de A26j-11/12) ; nombre de lignes de contrepartie par valeur de biens et nombre de [] ; jugerForme sans champ inconnu ; aucune écriture hors banque et carte avec biens"
+ }
+}

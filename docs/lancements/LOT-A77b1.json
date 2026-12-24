@@ -1,0 +1,149 @@
+{
+ "lot": "A77b1",
+ "demande": [
+  "Ordre du coordinateur du 24/12 vers 3 h 33 : « Petit lot à ajouter juste après g1, avant A77n, car il débloque a7 : garder sur chaque ligne du journal le ou les biens déjà lus au classement (journal-lmnp.js l.138-140), aujourd'hui perdus (bien = null). Un bien inconnu reste « inconnu », jamais deviné. Aucun montant ne doit changer. Détail : fin de refaire-zero/preparation/a77-b9-a7-cas.md. Préviens « Vérifier FCI 2025 » dès que c'est sur la recette. »",
+  "Forme annoncée au fil « Vérifier FCI 2025 » (24/12 4 h 27) et reprise telle quelle : sur chaque ligne de contrepartie du journal LMNP, un champ biens : liste d'identifiants de config/lmnp.json, triée, sans doublon, ceux lus au classement (règle, ligne, verdict). Aucun lu = [] (inconnu, jamais deviné) ; plusieurs lus = tous."
+ ],
+ "existant": "Base 443de931 = recette avec A77n3 (journal-lmnp-13, base-30), au-dessus de main 21c0e663 (g1, A77t, A77cg, tva-factures-texte-2 compris). Cherché avec grep dans compta/, api/ et config/. (1) compta/preuves/journal-lmnp.js:150 (contrepartie) calcule déjà biens = [règle k.bien, unité u.bien, verdict v.biens] pour la seule réserve « part privée » ; la liste est jetée ensuite. (2) Les écritures passent par compta/faits/journal.js › construireJournal, interface figée (fil de la société de location) : elle recopie seulement des champs nommés (compte, aux, auxLib, debit, credit, statut, raison, preuve, lettrage) ; un champ biens donné en entrée disparaîtrait. Ce lot NE TOUCHE PAS journal.js : il pose biens après construireJournal, sur les écritures que journal-lmnp.js a lui-même préparées (banque et achats de carte), retrouvées par leur source. (3) Les identifiants lus n'ont pas la même forme : règles de config/classement.json et lignes du jeu « classement » écrivent « saint-maurice », « le-havre » ; verdicts et config/lmnp.json écrivent « saintmaurice », « lehavre ». compta/preuves/compte-piece.js › contextePieces construit déjà la table nom net → identifiant (id, nom, nomCourt des biens de type « bien ») : elle est reprise, aucune table nouvelle. (4) config/forme-journaux.json liste les chemins rangés : les deux chemins .journal.ecritures[].lignes[].biens et .journal.ecritures[].lignes[].biens[] y sont ajoutés (dans « donnees », comme .familles[].biens et .biens[]), avec l'empreinte de tests/forme-journaux.test.js, dans ce lot (consigne du fil de la forme). (5) compta/preuves/verdicts.js:63 retire des biens du verdict les pièces sans bien : une ligne à deux pièces dont une sans bien a un verdict à un seul bien ; journal-lmnp.js:153 s'en garde déjà pour la part privée (v.pieces.length > nombre de biens distincts). (6) compta/preuves/sans-justificatif.js:101-133 : la décision « compter » porte un bien déclaré d.bien, validé contre u.bien et refusé (« part-privee ») pour un bien à quote-part ; x.decisions.contrepartie contourne contrepartie(). (7) achatCarte (journal-lmnp.js:171-181) remplace la contrepartie pour un achat de l'exercice précédent. La liste biens est donc calculée À PART, depuis l'unité (règle, unité, verdict), jamais depuis la contrepartie choisie ni depuis le tableau biens de journal-lmnp.js:150 (ses raisons ne changent pas).",
+ "preuve_de_fin": "Nouveau fichier de test tests/compta-lotA77b1.test.js (dans npm test, données inventées, centimes entiers) : chaque cas ci-dessous vert. Égalité des montants prouvée par une RÉFÉRENCE FIGÉE produite par le code de la base 443de931 AVANT tout changement ; le script et la référence sont commités ensemble, seuls, après cette fiche et avant le premier commit de code : nouveau script scripts/egalite-journal-lmnp.mjs (listé dans config/inventaire.json) qui prépare les réglages d'essai (bash tests/syntaxe.sh), relance les fichiers de test qui appellent journalLmnp, trouvés par les appels constatés (environ trente, dont banque par règle, pièce reliée au compte choisi ou en attente, carte détaillée, exercice précédent, carte à zéro, décisions « compter » et « ne pas compter », prêts, annulations, écritures refusées, clôture des 512) et relève, pour chaque fichier, l'empreinte de chaque journal rendu (journaux { erreur } compris) sans version ni empreinte, triées (l'ordre des appels ne compte pas). Il refuse s'il y a un test en échec ou une référence vide ; il écrit la liste des fichiers et le nombre d'appels par fichier. Lancé deux fois sur la base, il doit donner la même référence avant qu'elle soit commitée (docs/essais/LOT-A77b1-reference.json). Après le code, la même commande, champ biens retiré, doit redonner pour chaque fichier de la référence les mêmes empreintes triées, en même nombre ; la comparaison porte sur les fichiers listés dans la référence, et tests/compta-lotA77b1.test.js (nouveau) est exclu nommément par le script. La référence et la comparaison se font avec le même jeu de réglages d'essai (celui de tests/syntaxe.sh), écrit dans la référence. Après la fusion de la recette (les trois lots qui passent avant), la référence est toujours refaite sur la recette fusionnée, sans le code du lot ; le script capte les appels à journalLmnp par un crochet de chargement Node (--import), sans toucher au code, y compris l'appel fait par api/_compta_journal_lmnp.js ; script, référence et ligne de config/inventaire.json sont commités ensemble avant le premier commit qui change le calcul et font partie de base..relu ; résultat recopié dans docs/essais/LOT-A77b1.json. Le test du lot vérifie en plus que l'empreinte du journal porte sur les écritures AVEC biens (posé avant son calcul) : elle change, ce qui est voulu ; la validation la relit. Versions : celles de journal-lmnp.js (VERSION_JOURNAL_LMNP) et de api/_compta_journal_lmnp.js (VERSION_BRANCHEMENT) sur la recette au moment de l'envoi, plus un (à la base 443de931 : journal-lmnp-13 et journal-lmnp-base-30 ; trois lots passent avant sur ces fichiers, ordre du coordinateur : Déficits A26j-10, Pinel, Recettes ; les numéros pris sont écrits dans la fiche de fin). Tests existants : AUCUNE assertion retirée ni mise en commentaire ; seuls changent les tests qui figent les versions et l'empreinte de tests/forme-journaux.test.js, listés dans la fiche de fin. Suite voisine et suite entière : 0 échec nouveau (échecs connus de Scans exceptés). Contrôle en ligne : relevé AVANT la recette sur base-journal-lmnp:2025 (débit et crédit par compte, nombre d'écritures, lignes par statut, codes des raisons), comparé APRÈS ; tout écart venu de données changées entre deux passages est expliqué ; aucun débit ni crédit relevé n'est écrit dans le dépôt, seulement « égal » ou « écart expliqué » ; plus le nombre de lignes de contrepartie par valeur de biens et le nombre de []. Le test du lot vérifie aussi que jugerForme (compta/preuves/forme-journaux.js) ne signale aucun champ inconnu sur un journal qui porte biens (liste remplie et []) ; même vérification au contrôle en ligne sur le vrai journal. Fichiers aussi touchés : config/inventaire.json (script), docs/essais/, tests de versions (tests/compta-lotA77g1.test.js et ceux qui figent la version de journal-lmnp ou de base), docs/PLAN-RECONSTRUCTION.md (section Avancement).",
+ "cas_reels": [
+  {
+   "cas": "Vrai jeu « classement » LMNP 2025 (lu en base le 24/12) : plusieurs dizaines de lignes portent un bien écrit avec un tiret (« saint-maurice », « arles », « courbevoie », « montevrain »), les autres n'en portent aucun. Piège : comparer les chaînes brutes laisserait « saint-maurice » ≠ « saintmaurice » : ligne comptée à tort comme bien inconnu.",
+   "attendu": "biens = [identifiant de config/lmnp.json] : « saint-maurice » devient « saintmaurice » par la table de contextePieces ; jamais la chaîne brute.",
+   "piege": true
+  },
+  {
+   "cas": "Vrais verdicts 2025 (base-verdicts:2025) : une ligne reliée à deux pièces de deux biens (« courbevoie » et « saintmaurice »), une autre « lehavre » et « saintmaurice ». Piège : Garder le premier seul ferait d'une charge commune à deux biens une charge de Saint-Maurice seul (part privée fausse en a7).",
+   "attendu": "biens = les deux identifiants, triés, sans doublon.",
+   "piege": true
+  },
+  {
+   "cas": "Vrais verdicts 2025 : des lignes reliées avec biens = [] (pièce sans bien lu) ; de nombreux verdicts « à prouver », « perso » ou « annule », sans champ biens. Piège : deviner le bien par le libellé (ex. nom du syndic) : interdit, bien « inconnu ».",
+   "attendu": "Champ biens présent mais pas une liste : []. Champ absent et pieces non vide (pièces de domaines différents, perso, pièce candidate non reliée) : [] (une pièce reliée peut dire un autre bien). Champ absent et pieces vide ou absent (dont « annule ») : biens de la règle et de l'unité (le bien d'unité d'un intermédiaire vient du n° de propriété lu au classement, classement.js:39), sinon []. Jamais un bien tiré autrement du libellé de banque ou du montant.",
+   "piege": true
+  },
+  {
+   "cas": "Règle de config/classement.json qui porte un bien (saint-maurice, courbevoie, arles, montevrain) et ligne dont la pièce dit un autre bien. Piège : faire gagner la règle ou la pièce = choix deviné.",
+   "attendu": "biens = les deux (règle et pièce), triés : la ligne n'est pas d'un seul bien.",
+   "piege": true
+  },
+  {
+   "cas": "Un bien lu que config/lmnp.json ne connaît pas (nom absent de la table, ou entrée de type autre que « bien », comme l'entrée « fiscal »). Piège : Garder seulement les biens connus ferait passer une ligne de deux biens pour une ligne d'un seul bien.",
+   "attendu": "biens = [] pour toute la ligne (inconnu), même si un autre bien de la ligne est connu.",
+   "piege": true
+  },
+  {
+   "cas": "Achat de carte détaillé (écriture du journal de carte, une par part) : la part a son unité classée, sa règle et son verdict. Piège : Prendre le bien de la ligne de banque du prélèvement (plusieurs achats) au lieu de la part.",
+   "attendu": "biens sur la ligne de contrepartie de l'écriture de carte, tirés de la part ; la ligne du compte de carte n'a pas de champ biens.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque mise au compte d'attente parce que unitesDe rend une raison (raison rendue par unitesDe : non classée, classée en double…, pas la colonne raison de l'unité) ou, sur le seul chemin par règle, parce que son classement diffère des règles (coherent faux) (non classée, classée en double, identifiant inconnu) ou prélèvement de carte entier. Piège : Laisser le champ absent : la ligne ne se distinguerait pas d'une écriture non traitée par ce lot.",
+   "attendu": "biens = [] (aucun lu) sur la ligne de contrepartie.",
+   "piege": true
+  },
+  {
+   "cas": "Verdicts des pièces non fournis ou illisibles (verdicts.ok faux). Piège : Garder seulement la règle : un bien partiel présenté comme complet.",
+   "attendu": "biens = [] sur les lignes de banque et de carte : la pièce peut dire un autre bien, donc rien n'est sûr. Même chose pour des verdicts en double. Champ biens d'un verdict : voir le cas des verdicts sans champ biens.",
+   "piege": true
+  },
+  {
+   "cas": "Écritures qui ne viennent pas d'une ligne de banque ou d'une part de carte : à-nouveaux, OD de fin d'année, plateformes, gérants, conciergerie, autre profil, extournes d'ouverture, passages et clôtures des comptes suivis. Piège : Mettre [] ferait croire « bien lu et inconnu ».",
+   "attendu": "aucun champ biens (non calculé par ce lot) ; dit dans hors_lot.",
+   "piege": true
+  },
+  {
+   "cas": "Même journal recalculé avec et sans ce lot (vraies formes, données inventées). Piège : Une ligne qui changerait de statut à cause du bien (ex. réserve « part privée »).",
+   "attendu": "identique après retrait du champ biens : montants, comptes, statuts, raisons, nombre d'écritures, balance.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne reliée à deux pièces, l'une d'un bien, l'autre sans bien lu : le verdict ne garde que le bien lu (verdicts.js:63). Piège : la ligne sortirait avec un seul bien alors que la 2e pièce peut être d'un autre.",
+   "attendu": "si ni la règle ni l'unité ne portent de bien et que le verdict a plus de pièces que de biens distincts : biens = [] (deux pièces du même bien donnent aussi [] : prudence voulue). Verdict de contrat (contrat: true, biens []) : le bien de la règle est gardé. Avec un bien de règle ou d'unité : biens = ce bien de règle ou d'unité, plus le bien lu de la pièce s'il est connu, triés sans doublon (union des biens lus, jamais un bien déduit de la pièce sans bien).",
+   "piege": true
+  },
+  {
+   "cas": "Verdicts en double pour une même ligne (journal-lmnp.js:111, v = null). Piège : il ne resterait que la règle et l'unité, bien partiel.",
+   "attendu": "biens = [].",
+   "piege": true
+  },
+  {
+   "cas": "Décision « sans justificatif » de l'utilisateur sur la ligne (compter ou ne pas compter), qui passe par x.decisions.contrepartie et non par contrepartie(). Piège : un calcul fait dans contrepartie() manquerait sur ces lignes ; le bien déclaré d.bien serait pris pour un bien lu.",
+   "attendu": "biens calculé depuis l'unité (règle, unité, verdict) comme les autres lignes ; d.bien n'est pas repris (hors_lot).",
+   "piege": true
+  },
+  {
+   "cas": "Achat de carte de l'exercice précédent (contrepartie remplacée par le compte de l'exploitant). Piège : prendre le bien de la contrepartie remplacée.",
+   "attendu": "biens de la part elle-même (règle, unité, verdict), indépendamment de la contrepartie.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne mise en attente à cause de sa pièce (« pièce reliée : … ») ou au compte choisi sur la pièce.",
+   "attendu": "biens = ce qui est lu (règle, unité, verdict) ; le cas « compte d'attente ⇒ [] » ne vise que les lignes non classées ou incohérentes (raison rendue par unitesDe, ou classement différent des règles sur le chemin par règle).",
+   "piege": false
+  },
+  {
+   "cas": "Règle avec bien et ligne reliée à des pièces de domaines différents (verdict « à prouver » avec pieces, sans champ biens), ou verdict « perso » avec pieces. Piège : sortir [bien de la règle] alors qu'une pièce reliée peut dire un autre bien.",
+   "attendu": "biens = [].",
+   "piege": true
+  },
+  {
+   "cas": "Règle avec bien et pièce reliée sans bien lu (verdict « reliee », biens = [], une seule pièce). Piège : croire la ligne sans bien alors que la règle le dit.",
+   "attendu": "biens = [bien de la règle] (la pièce ne dit aucun autre bien : une pièce, zéro bien distinct n'est pas « plus de pièces que de biens » au sens du cas des deux pièces, qui ne joue que sans bien de règle ni d'unité).",
+   "piege": true
+  },
+  {
+   "cas": "Aucun verdict pour la ligne (verdicts fournis, vs vide) alors que l'unité porte des pièces. Piège : suivre la règle et l'unité seules, bien peut-être partiel.",
+   "attendu": "biens = [].",
+   "piege": true
+  },
+  {
+   "cas": "Unité de statut « a-prouver » au classement (règle et bien lus, pièce non tranchée).",
+   "attendu": "biens = ce qui est lu (règle, unité, verdict selon les cas ci-dessus) ; la ligne reste au compte d'attente sans changement de montant ni de statut.",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Champ bien d'une unité ou d'une règle qui n'est pas une chaîne, ou biens d'un verdict présent mais pas une liste : la ligne garde biens = [] (inconnu). Bien inconnu de config/lmnp.json : [] pour toute la ligne. Verdict sans champ biens mais avec des pièces : []. Aucune exception, aucun montant changé.",
+  "service_sature": "Sans objet : calcul pur dans journal-lmnp.js sur des entrées déjà lues (classement, verdicts, config) ; aucune lecture nouvelle en base ni réseau. Base muette au rangement : code d'échec existant du robot, ancienne clé gardée.",
+  "donnee_absente": "biensConnus absent (config/lmnp.json non fourni) : table vide, biens = [] partout. Verdicts absents : biens = [] sur les lignes de banque et de carte. Classement absent : journalLmnp met ses lignes au compte d'attente avec biens = [] ; c'est le branchement (api/_compta_journal_lmnp.js) qui arrête le journal avec la raison existante, sans changement."
+ },
+ "avis_avant_code": {
+  "relecteur": "ad30842958befd767 (agent neuf, 24/12/2026 ; avis précédents a7d74b05a073f85ff, a60d6c7822a52d336, abdb27234bd936b49, a21bac5c89b44daa4 « non », tous leurs points intégrés)",
+  "verdict": "pro",
+  "avis": "Verdict pro, aucun GRAVE ni MOYEN. Les pièges utiles sont couverts (orthographe des biens, pièce sans bien, verdicts absents ou en double, décisions, carte) ; l'inconnu donne [] sans rien deviner ; les pannes concordent avec le code lu. FAIBLE intégrés : référence toujours refaite sur la recette fusionnée, crochet de chargement Node qui voit aussi l'appel du branchement, script et inventaire dans base..relu. À coder : contextePieces rend biens: null, pas une table vide."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "g1 sur main, A77n3 en recette (443de931), base du lot 443de931. Aucune règle comptable nouvelle : le lot range une donnée déjà lue, il ne décide rien (regles_comptables : « aucune »)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "journal-lmnp.js et api/_compta_journal_lmnp.js : trois lots passent avant sur ces fichiers (ordre du coordinateur du 24/12 : Déficits A26j-10, Pinel « résultat 2025 marqué », Recettes « Courbevoie »), branches non encore en recette au 24/12 vers 7 h 30 Paris (git log origin/recette). Ce lot code sur 443de931, puis fusionne la recette après eux, quand le fil Recettes le prévient : versions = recette + 1, référence d'égalité refaite sur la recette fusionnée (code de la recette, avant le changement de ce lot), fusion réglée à la main relue à part. config/forme-journaux.json et tests/forme-journaux.test.js : le fil de la forme a demandé de les mettre à jour dans le lot qui ajoute un champ. compta/faits/journal.js : pas touché (interface figée)."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucun accès nouveau. Lecture en base faite le 24/12 en SELECT léger (comptes par valeur de bien) pour les cas réels ; tests sur données inventées."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Chiffre changé : référence figée produite par le code de la base sur les fichiers de test qui appellent journalLmnp, puis comparée sans le champ biens. Bien deviné ou partiel : tests bien inconnu, verdicts absents, verdicts en double, pièce sans bien, liste illisible. Pose après construireJournal : table source → biens limitée aux lignes de banque (cleDe) et aux sorties d'achatCarte (#n), sans filtre sur l'origine (la carte est en od), posée sur la ligne de contrepartie (index 1) de l'écriture finale, avant l'empreinte ; une source déjà prise par une OD reçue est refusée par le code existant (prises). Taille en base : un petit tableau par ligne de contrepartie (de l’ordre du millier de lignes). Tests existants : aucun retiré ni commenté (contrôle par git diff avant relecture)."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot (avec sa propre fiche) ; le journal est recalculé au passage suivant ; rien à restaurer."
+  }
+ },
+ "hors_lot": [
+  "Biens des écritures qui ne viennent pas de la banque ou d'une part de carte (à-nouveaux, OD de fin d'année, plateformes, gérants, conciergerie, autre profil, extournes, passages) : aucun champ biens.",
+  "Écriture de la part privée (a7) : fil « Vérifier FCI 2025 », après ce lot.",
+  "Changement de compta/faits/journal.js pour recopier biens : non (interface figée).",
+  "Doublon de nom dans config/lmnp.json (deux biens au même nom net) : comportement existant de contextePieces gardé.",
+  "Bien déclaré par l'utilisateur dans une décision « compter » (d.bien) : non repris ; il est déjà refusé pour un bien à quote-part (sans-justificatif.js:106), donc sans effet sur a7.",
+  "Bien d'une pièce contredit par son dossier (bien_du_dossier, ignoré par verdicts.js:63) : comportement du juge des pièces inchangé.",
+  "Bien déclaré d'un prêt (cfgClassement.prets[].bien) : non repris ; la ligne au 164 garde les biens lus de la ligne (souvent []), les OD « echeance|… » n'ont pas de champ.",
+  "Champ absent = écriture ni de banque ni de carte : le dire au fil « Vérifier FCI 2025 » pour a7 (ne pas le lire comme « biens non fournis »).",
+  "Lignes de type pret, intermediaire, perso ou interne : le juge des pièces ne les juge pas (verdicts.js:23), le bien d'une pièce qui leur serait reliée n'est pas lu ; seuls la règle et l'unité comptent."
+ ]
+}

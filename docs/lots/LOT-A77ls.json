@@ -1,0 +1,118 @@
+{
+ "lot": "A77ls",
+ "objet": "Virements des plateformes lettrés avec un document déjà relié : dits « reliés »",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent a06b42a88bdcf7161",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "d62a1517fbed90e5254474bb7689266a11531388",
+ "relu": "806bee13fb0936f335bf672ccc05ef47f356e65f",
+ "rapport": "docs/lots/LOT-A77ls-relecture.md",
+ "rapport_sha256": "2f461820b52b527e1c35ffda39d085730be5cdd0178c1fccddd11588c363da6a",
+ "regles_comptables": [
+  "lmnp-lettrage-plateformes",
+  "lmnp-lettrage-booking"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Un morceau libre et utile : les 947 lignes LMNP 2025 « à prouver ». […] papier ET paiement déjà en base mais pas reliés par le programme. Ce dernier groupe est le plus rentable : classe-le par montant, avec les cas réels, et prends le premier lot si ses fichiers sont libres.",
+    "fait": true,
+    "preuve": "Premier groupe fait : tests/compta-lotA77ls.test.js, test « journal : seule la ligne lettrée devient reliée, sans raison ; montants, comptes et soldes identiques » ; copie de la base : 55 lignes levées, comptes, soldes et cases identiques"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Virement Airbnb relié à un versement d'un seul séjour, ligne du séjour « reliée »",
+    "fait": true,
+    "preuve": "tests/compta-lotA77d.test.js, test « A77ls : virement payé et lettré, séjour relié : ligne de banque reliée ; loyer à prouver, lettrage instable : comme avant ; deuxième passage : rien réécrit »"
+   },
+   {
+    "cas": "Virement Airbnb ou Abritel qui paie plusieurs séjours, toutes les lignes « reliée »",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ls.test.js, test « un séjour ou plusieurs, tous reliés ou prouvés : la ligne de banque du groupe »"
+   },
+   {
+    "cas": "Deux versements du même montant et deux virements, un seul groupe",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ls.test.js, test « deux versements du même montant et deux virements, un seul groupe : les deux lignes de banque, qui ne se bloquent pas entre elles »"
+   },
+   {
+    "cas": "Groupe lettré dont une ligne de séjour ou de reçu reste « à prouver » (séjour annulé payé, dates contradictoires)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ls.test.js, test « une ligne en face encore à prouver, absente ou en double : rien » ; tests/compta-lotA77d.test.js, test « A77ls : virement payé et lettré, séjour relié : ligne de banque reliée ; loyer à prouver, lettrage instable : comme avant ; deuxième passage : rien réécrit »"
+   },
+   {
+    "cas": "Crédits d'un centime sans versement, virement sans versement imprimé, débit repris par la plateforme",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ls.test.js, test « journal : seule la ligne lettrée devient reliée, sans raison ; montants, comptes et soldes identiques »"
+   },
+   {
+    "cas": "Booking : versement relié à la facture du mois, ligne de la facture « reliée »",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ls.test.js, test « un séjour ou plusieurs, tous reliés ou prouvés : la ligne de banque du groupe » ; essai générique, nombre réel à lire au premier calcul en ligne"
+   },
+   {
+    "cas": "Booking : facture du mois encore « à prouver »",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ls.test.js, test « une ligne en face encore à prouver, absente ou en double : rien »"
+   },
+   {
+    "cas": "Gérants, conciergerie : comptes pas encore lettrés",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ls.test.js, test « journal : liste absente, vide, illisible ou source inconnue : exactement comme avant » ; tenu surtout par la mesure sur la copie réelle : lignes des gérants et de la conciergerie inchangées"
+   },
+   {
+    "cas": "Versement reçu sur PayPal puis viré : lignes PayPal du groupe",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ls.test.js, test « groupe payé sur PayPal : aucune ligne de banque, rien à dire ; groupe à prouver à côté d'un bon : seul le bon »"
+   },
+   {
+    "cas": "Ligne de banque découpée en plusieurs parts, dont une classée intermédiaire",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ls.test.js, test « journal : ligne privée, à prouver au classement, ou découpée en parts, citée par erreur : inchangée »"
+   },
+   {
+    "cas": "Ligne de banque classée autrement (privé, prêt, pièce) mais citée par erreur dans un groupe",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ls.test.js, test « journal : ligne privée, à prouver au classement, ou découpée en parts, citée par erreur : inchangée »"
+   },
+   {
+    "cas": "Crédit d'une plateforme devenu « reliée », du même montant qu'une échéance de prêt débitée",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ls.test.js, test « prêt : un crédit lettré du même montant qu'une échéance débitée garde le doute « échéance peut-être rendue » »"
+   },
+   {
+    "cas": "À-nouveau du compte 467 non soldé",
+    "fait": true,
+    "preuve": "tests/compta-lotA77ls.test.js, test « journal : seule la ligne lettrée devient reliée, sans raison ; montants, comptes et soldes identiques » ; l'à-nouveau n'entre dans aucun groupe (lecture du code par le relecteur)"
+   },
+   {
+    "cas": "Le lettrage est calculé sur le premier journal, le journal rendu est le second",
+    "fait": true,
+    "preuve": "tests/compta-lotA77d.test.js, test « A77ls : virement payé et lettré, séjour relié : ligne de banque reliée ; loyer à prouver, lettrage instable : comme avant ; deuxième passage : rien réécrit »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA77ls.test.js, test « pannes : lettrage ou journal en erreur, absent, illisible : aucune ligne, jamais une exception ; entrées non modifiées »",
+   "service_sature": "aucune lecture ajoutée ; tests/compta-lotA77d.test.js, test « A77ls : virement payé et lettré, séjour relié : ligne de banque reliée ; loyer à prouver, lettrage instable : comme avant ; deuxième passage : rien réécrit »",
+   "donnee_absente": "tests/compta-lotA77ls.test.js, test « pannes : lettrage ou journal en erreur, absent, illisible : aucune ligne, jamais une exception ; entrées non modifiées »"
+  },
+  "tests": "Essais écrits après une première version du code, puis relancés sur l'ancien code : les essais du journal, des prêts et du branchement y échouent, et passent sur le nouveau. Suite entière sur le code relu.",
+  "retour_arriere": "git revert du lot puis nouveau calcul ; aucune donnée source n'est modifiée",
+  "controle_en_ligne": "Au prochain calcul LMNP 2025 : 55 virements Airbnb et Abritel « reliée », plus ceux de Booking (nombre à lire) ; montants, soldes et cases identiques"
+ },
+ "changements_methode": [
+  {
+   "id": "lmnp-lettrage-plateformes",
+   "raison": "Un virement déjà relié à son document par le lettrage restait « à prouver » : la règle ne disait pas quoi en faire.",
+   "effet": "55 lignes de banque de moins à prouver sur 2025 ; aucun montant, compte ni solde changé."
+  },
+  {
+   "id": "lmnp-lettrage-booking",
+   "raison": "Un virement déjà relié à son document par le lettrage restait « à prouver » : la règle ne disait pas quoi en faire.",
+   "effet": "Même effet ; nombre de lignes lu au premier calcul en ligne ; aucun montant changé."
+  }
+ ]
+}

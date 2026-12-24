@@ -227,8 +227,8 @@ test('aucune coupure à l’horloge dans le robot ; journal sans montant ; un se
   }
   const y = lire('.github/workflows/compta-classement.yml');
   assert.match(y, /timeout-minutes: \d+/);
-  // lot recalcul-base : seul le lancement « depuis la base » attend son tour au lieu de couper le passage en cours
-  assert.match(y, /cancel-in-progress: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.depuis_la_base != 'oui' \}\}/);
+  // lot recalcul-base : les lancements vers l’appli de secours (depuis la base, par le secours) attendent leur tour au lieu de couper le passage en cours
+  assert.match(y, /cancel-in-progress: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.depuis_la_base != 'oui' && inputs\.par_le_secours != 'oui' \}\}/);
   assert.match(y, /--sans-cache/);
 });
 

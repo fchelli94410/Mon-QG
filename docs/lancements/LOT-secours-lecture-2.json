@@ -1,0 +1,184 @@
+{
+ "lot": "secours-lecture-2",
+ "demande": [
+  "« je veux bien faire tout de suite ce qui te bloque » : l'appli de secours lit les papiers et les mails de l'utilisateur, en lecture seule, gratuit, annulable, avec un code tapé une fois",
+  "Jeton chiffré et rangé à part, jamais montré ; l'ancienne inscription Microsoft et l'ancien secret ne bougent pas",
+  "Le code à taper n'apparaît jamais dans un journal public"
+ ],
+ "existant": "jetonServeur (api/_tri_boite.js) est la seule porte des robots compta vers OneDrive et Outlook ; chiffrer et dechiffrer (api/_compta_cache_robot.js) ; etatLire, etatEcrire, etatEcrireSi (api/_souvenirs.js) ; table des accès des robots (api/_compta_acces.js) ; calcul à part du secours (scripts/calcul-a-part.mjs). Connexion par code affiché de Microsoft essayée pour de vrai le 24/12 sur une inscription neuve sans secret : acceptée, droits reçus Files.Read.All et Mail.Read, aucun droit d'écriture. L'ancienne inscription ne convient pas : Microsoft ajoute au jeton tous les droits déjà accordés à une inscription, dont l'écriture. Lot précédent « secours-lecture », refusé deux fois : jamais envoyé, arrêté ; code repris ici après révision. Refus 1 : chargement en boucle de la boîte mail et protections sans essai. Refus 2 : faux secrets d'essai pas masqués ; la suite complète a montré en plus la copie sans la compta (essai « autre personne ») et la place du robot",
+ "preuve_de_fin": "Avant la relecture : `npm test` complet à 0 échec, dont les contrôles des secrets, de l'autre personne, de l'arrêt compta et des journaux publics ; les faux secrets sont construits dans l'essai, la règle n'est pas assouplie. Après la mise à jour du secours et un code tapé par l'utilisateur : le robot dit « acces accepte », puis, par la même porte que les robots compta (jetonServeur), l'essai rend « fichiers oui, mails oui » après avoir lu le nom d'un élément OneDrive et l'identifiant d'un mail, sans les rendre ; la base montre la connexion rangée chiffrée ; aucun journal ne porte ni code, ni nom, ni jeton. La fouille des mails et la liste des relevés par le secours sont prouvées ici par essai local ; en ligne, au lot suivant, qui fait passer les robots complets par le secours. La variable d'adresse du dépôt ne vise pas le secours pendant ce lot",
+ "cas_reels": [
+  {
+   "cas": "Vercel, ou une machine sans les deux réglages de lecture : rien n'est branché",
+   "attendu": "Mêmes demandes à Microsoft qu'avant, au caractère près ; la nouvelle opération répond « pas-branche » sans appeler Microsoft ni écrire",
+   "piege": false
+  },
+  {
+   "cas": "Un seul des deux réglages est posé, ou mal écrit",
+   "attendu": "Trois états : aucun réglage = comme avant ; deux réglages valides = lecture ; tout le reste = fermé, refus « reglage-illisible », aucun jeton, jamais de retour vers l'ancienne connexion",
+   "piege": true
+  },
+  {
+   "cas": "Secours réglé, jamais connecté",
+   "attendu": "Aucun jeton : les robots répondent comme aujourd'hui « connexion OneDrive indisponible », rien de rangé, aucun appel à Notion",
+   "piege": false
+  },
+  {
+   "cas": "Connexion normale : le robot demande un code, il est lu en base, l'utilisateur le tape et accepte",
+   "attendu": "Connexion rangée chiffrée, code effacé de la base ; la lecture suivante obtient un jeton neuf",
+   "piege": false
+  },
+  {
+   "cas": "Le code n'est pas encore tapé, ou Microsoft demande de ralentir",
+   "attendu": "Le robot attend et redemande, moins souvent si Microsoft le dit, quinze minutes au plus",
+   "piege": false
+  },
+  {
+   "cas": "L'utilisateur refuse, laisse passer les quinze minutes, ou Microsoft exige l'accord d'un administrateur",
+   "attendu": "Rien n'est rangé, code effacé, raison courte d'une liste fermée, robot rouge ; une connexion précédente reste intacte",
+   "piege": true
+  },
+  {
+   "cas": "Le code est tapé avec un autre compte que celui de l'utilisateur, même dans son organisation",
+   "attendu": "Refusé « autre-compte », rien de rangé : adresse de connexion égale, en entier, à l'adresse de la boîte ou à une adresse exacte de l'utilisateur dans les réglages, jamais au seul domaine ; annuaire comparé au réglage",
+   "piege": true
+  },
+  {
+   "cas": "Microsoft rend un droit d'écriture ou d'envoi, ou oublie un des deux droits de lecture, ou ne rend pas de jeton durable",
+   "attendu": "Refusé, rien de rangé. Liste fermée des droits admis : les deux lectures, l'identité de base et la lecture du profil ; tout autre droit refuse, à la connexion et à chaque jeton neuf. Les deux droits sont redemandés à chaque renouvellement. Au renouvellement : aucun jeton, connexion gardée, raison « droits-en-trop »",
+   "piege": true
+  },
+  {
+   "cas": "Une partie de l'appli demande le droit d'écrire (rangement, brouillon, agenda) dans le calcul à part du secours, ou ne dit pas quel droit elle veut, ce qui vaut écriture",
+   "attendu": "Aucun jeton et aucun appel à Microsoft : seule une demande formée des lectures admises passe, tout le reste, même absent, est refusé",
+   "piege": true
+  },
+  {
+   "cas": "La fouille des mails et ses pièces jointes, qui lisent seulement mais demandent aujourd'hui un droit d'écriture",
+   "attendu": "Elles disent « lecture seule » au serveur et obtiennent un jeton de lecture sur le secours ; sur Vercel, la demande à Microsoft ne change pas, et le jeton déjà gardé pour ce droit resserve comme avant",
+   "piege": true
+  },
+  {
+   "cas": "L'accès est retiré chez Microsoft, ou le mot de passe change",
+   "attendu": "Aucun jeton ; connexion marquée « a-refaire » avec le seul numéro d'erreur Microsoft, sur un refus net seulement, jamais sur une panne, et jamais par-dessus une connexion plus récente ; pas redemandé à chaque appel ; un nouveau code la remplace",
+   "piege": true
+  },
+  {
+   "cas": "Microsoft rend un nouveau jeton durable à chaque usage",
+   "attendu": "Rangé au plus une fois toutes les douze heures ; deux demandes en même temps n'effacent pas une connexion plus récente ; l'ancien reste valable",
+   "piege": true
+  },
+  {
+   "cas": "Deux lancements du robot l'un après l'autre, ou un ancien passage encore ouvert",
+   "attendu": "Le nouveau lancement arrête l'ancien passage. Un seul code vivant, le dernier ; une attente restée sur l'ancien s'arrête « remplace », sans rien ranger",
+   "piege": true
+  },
+  {
+   "cas": "La clé qui chiffre a changé : clé de la base refaite, ou mot de passe du secours changé",
+   "attendu": "Connexion illisible : aucun accès, dit « a-refaire », jamais une erreur qui montre son contenu",
+   "piege": true
+  },
+  {
+   "cas": "Le journal du robot est public",
+   "attendu": "Seulement des mots d'une liste fermée : ni code, ni adresse, ni nom, ni message de Microsoft. Le robot est dans le dossier de la garde compta et suit sa règle : une seule sortie, jamais le message d'une erreur",
+   "piege": true
+  },
+  {
+   "cas": "La sauvegarde de nuit recopie la base pendant qu'un code est affiché",
+   "attendu": "Copie sans danger : la partie secrète de la demande est chiffrée comme la connexion, le code affiché ne sert plus après quinze minutes",
+   "piege": true
+  },
+  {
+   "cas": "Un autre robot, ou un visiteur, appelle la nouvelle opération",
+   "attendu": "Refusé avant tout : seul le nouveau robot de la branche principale est accepté",
+   "piege": true
+  },
+  {
+   "cas": "Une lecture vient d'obtenir un jeton, puis une écriture demande le même droit dans le même programme",
+   "attendu": "L'écriture n'obtient rien : refusée avant de regarder les jetons gardés, et le jeton de lecture est gardé sous un nom à lui",
+   "piege": true
+  },
+  {
+   "cas": "Une page du secours, hors robots, demande OneDrive ou Outlook",
+   "attendu": "Comme aujourd'hui : pas d'accès. La lecture ne s'ouvre que dans le calcul à part des robots compta, dont la mémoire est bornée ; ouvrir les pages est un autre lot, après mesure",
+   "piege": true
+  },
+  {
+   "cas": "Le nom de connexion Microsoft diffère de l'adresse mail des réglages",
+   "attendu": "Refus « autre-compte », rien de rangé, sans montrer l'adresse ; vérifié avant le code que l'adresse de connexion de l'utilisateur est bien celle des réglages",
+   "piege": true
+  },
+  {
+   "cas": "Microsoft a accepté et la connexion est rangée, mais la réponse au robot se perd, ou deux attentes se croisent",
+   "attendu": "Le numéro de la demande est gardé avec la connexion : l'attente redemandée répond « acces accepte », jamais rouge ni « remplace » à tort",
+   "piege": true
+  },
+  {
+   "cas": "La réponse de Microsoft est coupée juste après l'acceptation : le code est consommé, rien n'est reçu",
+   "attendu": "Avant de conclure, la connexion rangée est relue jusqu'à une minute, le temps que l'autre attente finisse : même numéro de demande = « acces accepte » ; sinon « code-a-refaire », sans attendre quinze minutes",
+   "piege": true
+  },
+  {
+   "cas": "L'appli de secours dort, se relance pendant l'attente, ou n'a pas encore la nouvelle version",
+   "attendu": "Le robot redemande jusqu'à la fin des quinze minutes, avec un laissez-passer GitHub neuf à chaque appel ; ancienne version : « secours-pas-a-jour », robot rouge tout de suite",
+   "piege": true
+  },
+  {
+   "cas": "L'essai de lecture : un des deux services refuse, ou OneDrive et la boîte sont vides",
+   "attendu": "Rend seulement oui ou non pour chacun ; vide mais lisible = oui ; robot rouge si l'un est non",
+   "piege": true
+  },
+  {
+   "cas": "L'ancien secret Microsoft est posé un jour sur le secours, à côté des réglages de lecture",
+   "attendu": "Le calcul à part reste en lecture seule et ne passe jamais par l'ancienne connexion",
+   "piege": true
+  },
+  {
+   "cas": "Un fichier de la boîte mail est chargé seul, ou l'appli est copiée pour une autre personne sans les programmes de la compta",
+   "attendu": "Tout se charge comme avant ce lot : la connexion en lecture ne prend la base et le chiffrement qu'au moment de servir",
+   "piege": true
+  },
+  {
+   "cas": "La base ne répond jamais, ou une écriture passe mais sa réponse se perd ou arrive trop tard",
+   "attendu": "Quinze secondes par appel, aucun jeton ; avant de dire « base-refuse », la connexion rangée est relue ; une demande de code écrite en retard n'écrase pas une demande plus récente ; la fin de connexion dure soixante-quinze secondes au plus, moins que les quatre-vingt-dix du robot, même base lente et deux attentes croisées",
+   "piege": true
+  },
+  {
+   "cas": "Le secours, à peine relancé, refuse une fois un bon laissez-passer GitHub, ou GitHub ne donne pas de laissez-passer",
+   "attendu": "401 du secours : cinq reprises au plus par demande ; GitHub sans laissez-passer : redemandé jusqu'à la fin des quinze minutes ; 403, autre robot : arrêt immédiat",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Réponse de Microsoft vide, coupée ou sans les champs attendus : traitée comme une panne, rien de rangé, le robot redemande jusqu'à la fin des quinze minutes ; une connexion existante n'est pas marquée « a-refaire »",
+  "service_sature": "Microsoft ou la base muets ou saturés : délai de quinze secondes par appel, aucun jeton pour cette demande, connexion gardée ; la base qui refuse d'écrire la connexion acceptée est dite « base-refuse », robot rouge, code à refaire ; secours endormi ou relancé (502, 503, page, coupure) : le robot redemande jusqu'à la fin des quinze minutes",
+  "donnee_absente": "Adresse de l'utilisateur absente des réglages : refus « compte-inconnu », jamais acceptée sans comparaison ; clé de la base ou mot de passe du secours absent : refus, rien n'est rangé en clair"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant aac77a001162212ce",
+  "verdict": "pro",
+  "avis": "Aucun point grave. Trois points moyens demandés et écrits dans la fiche avant le code : règle du dossier de la garde compta pour le journal du robot, durée totale de la fin de connexion bornée sous celle du robot avec deux attentes croisées et base lente, suite complète à 0 échec et faux secrets construits dans l'essai. Points faibles repris : reprises sur 401 précisées, demande de code tardive, chargement à la demande, seule opération appelée. Le code du lot arrêté existait déjà ; il est repris et corrigé après cette fiche."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Appli de secours en service (commit 0976afb6) ; passages depuis la base verts le 24/12 ; essai de connexion par code réussi le 24/12 ; vraies réponses de Microsoft relues le 24/12 (attente, code inconnu, jeton durable faux) : mêmes formes que dans les essais"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Fichiers changés : api/_tri_boite.js, api/compta.js, api/_compta_acces.js, scripts/calcul-a-part.mjs, listes communes ; neufs : api/_ms_lecture.js, compta/garde/acces.mjs, robot compta-acces.yml, essais. Aucun des quatre premiers n'a changé sur main depuis 0976afb6 ; recette regardée avant l'envoi"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Inscription Microsoft de lecture créée par l'utilisateur ; deux identifiants publics à poser chez l'hébergeur du secours, aucun secret neuf. Adresse de connexion de l'utilisateur lue le 24/12 dans son annuaire par le connecteur Microsoft : adresse de connexion et adresse mail identiques ; l'égalité avec l'adresse des réglages privés est contrôlée par le code, un écart donnerait « autre-compte » sans rien ranger"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "0 €. Une lecture plus large que voulue : évitée par la liste fermée des droits à chaque jeton. Appli principale : aucun changement sans les réglages, prouvé par un essai qui compare les demandes. Mémoire du secours : lecture ouverte dans le seul calcul à part, pas dans les pages. Clé tirée de la clé de la base et du mot de passe du secours : qui a les deux peut lire la connexion ; la copie de sauvegarde seule ne suffit pas. L'ancien secret Microsoft ne doit pas être posé sur le secours : les autres chemins d'écriture restent fermés tant qu'il n'y est pas. Le robot est rangé avec la garde compta : lancé à la main, il appelle seulement le secours, quelques lignes de base par appel, donc hors du garde-fou de transfert des quatre robots compta ; un essai vérifie qu'il n'appelle que cette opération, 180 attentes au plus en quinze minutes"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "Dans l'ordre : retirer les deux réglages chez l'hébergeur (le secours se relance sans lecture), supprimer l'inscription de lecture chez Microsoft, effacer la connexion rangée ; git revert du lot"
+  }
+ }
+}

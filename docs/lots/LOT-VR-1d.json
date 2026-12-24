@@ -1,0 +1,128 @@
+{
+ "lot": "VR-1d",
+ "objet": "Le journal d'une société ne reprend un inventaire que s'il vient du grand livre qu'il emploie",
+ "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
+ "relecteur": "agents indépendants a2b063789e500afb9 puis acfa31e99bf1d3625",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "regles_comptables": "aucune : aucun calcul ni règle du journal changé, seulement le refus d'un inventaire tiré d'un autre document",
+ "base": "97eb909b147bef93366fd3c9b735fc0f1630fbdc",
+ "relu": "76a4c9ef3d04db8106565c58dac11339d13c2e35",
+ "rapport": "docs/lots/LOT-VR-1d-relecture.md",
+ "rapport_sha256": "e5025a4d9df1a966803ed89343d0950716f5f38bfcc86d57a861585c1324dbd6",
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 23/12/2026 (écrit) : « ça veut dire comment on fait quand je serai plus là pour vérifier à chaque fois quand ça sera notre utilisateur »",
+    "fait": true,
+    "preuve": "Un document remplacé ne laisse plus de reste de l'ancien : inventaire d'un autre grand livre écarté seul, raison écrite au journal ; essais 2 à 5 de tests/inventaire-grand-livre.test.js"
+   },
+   {
+    "demande": "Coordinateur, 24/12/2026 : enchaîner sur la suite de « version rectifiée », tous les cas réels d'abord, un petit lot",
+    "fait": true,
+    "preuve": "17 cas réels écrits et relus avant le code ; deux fichiers de code touchés"
+   },
+   {
+    "demande": "Suite écrite « hors lot » de LOT-VR-1 et seul point bloquant du 2e avis sur LOT-VR-2 : le journal ne reprend jamais un inventaire tiré d'un autre grand livre que celui qu'il emploie",
+    "fait": true,
+    "preuve": "Essais 2, 3, 5 et 6 ; le relecteur a vérifié qu'une écriture prouvée de l'ancien document disparaît bien du journal"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Un seul grand livre, inventaire refait depuis lui (la société concernée en 2025)",
+    "fait": true,
+    "preuve": "tests/inventaire-grand-livre.test.js, essai 1 : inventaire repris et cité, champ gl_docs = le document du grand livre, points d'inventaire présents au journal"
+   },
+   {
+    "cas": "Passage refait sans rien de neuf",
+    "fait": true,
+    "preuve": "tests/inventaire-grand-livre.test.js, essai 1 : second passage, 0 écriture d'inventaire, même clé de journal, « déjà rangé »"
+   },
+   {
+    "cas": "Grand livre remplacé par le rectifié, nouvel inventaire en échec (aujourd'hui : l'ancien est repris)",
+    "fait": true,
+    "preuve": "tests/inventaire-grand-livre.test.js, essai 2 : l'ancien reste rangé, ni repris ni cité, un seul point avec la vraie raison ; avant le code, le même essai le montrait repris"
+   },
+   {
+    "cas": "Deux versions, puis l'original retiré, inventaire du restant en échec (suite de LOT-VR-1)",
+    "fait": true,
+    "preuve": "tests/inventaire-grand-livre.test.js, essai 3 : inventaire de l'original refusé après retrait de l'original"
+   },
+   {
+    "cas": "Grand livre remplacé, nouvel inventaire réussi",
+    "fait": true,
+    "preuve": "tests/inventaire-grand-livre.test.js, essai 2 (fin) : nouvel inventaire repris, il cite le nouveau document"
+   },
+   {
+    "cas": "Inventaire rangé avant ce lot, sans le champ",
+    "fait": true,
+    "preuve": "tests/inventaire-grand-livre.test.js, essai 4 : champ absent refusé avec la raison « ne dit pas », puis repris une fois refait"
+   },
+   {
+    "cas": "Même document relu par une nouvelle version du lecteur, inventaire pas encore refait",
+    "fait": true,
+    "preuve": "tests/inventaire-grand-livre.test.js, essai 5 : clé du document différente par la version du lecteur, refusé"
+   },
+   {
+    "cas": "Même document, inventaire rangé par une autre version du calcul",
+    "fait": true,
+    "preuve": "tests/inventaire-grand-livre.test.js, essai 8 : raison « jeu d'inventaire d'une autre version » inchangée"
+   },
+   {
+    "cas": "Aucun grand livre rangé, ancien inventaire présent",
+    "fait": true,
+    "preuve": "tests/inventaire-grand-livre.test.js, essai 6 : raison « sans grand livre de l'exercice », aussi pour un grand livre sans document ou sans liste"
+   },
+   {
+    "cas": "Premier passage complet après la mise en ligne, où le rangement du grand livre échoue : le journal tourne avec l'inventaire d'avant, sans le champ",
+    "fait": true,
+    "preuve": "tests/inventaire-grand-livre.test.js, essai 4 : journal lancé avec l'inventaire d'avant, sans refaire l'inventaire : refusé, puis tout revient au passage suivant. L'échec du rangement et la couleur du robot, déjà en place avant ce lot, ont été lus dans le code, pas rejoués"
+   },
+   {
+    "cas": "Relevé annuel remplacé (autre source de l'inventaire), inventaire en échec, même grand livre",
+    "fait": true,
+    "preuve": "tests/inventaire-grand-livre.test.js, essai 7 : même grand livre, inventaire en échec, celui d'avant reste repris et l'erreur est rendue au robot"
+   },
+   {
+    "cas": "Deux grands livres différents",
+    "fait": true,
+    "preuve": "tests/inventaire-grand-livre.test.js, essai 3 et tests/deux-grands-livres.test.js, essai 8 : un point « grand livre du cabinet », inventaire dit absent, rien de plus"
+   },
+   {
+    "cas": "Même document, inventaire refait en échec (relevé annuel manquant, par exemple)",
+    "fait": true,
+    "preuve": "tests/inventaire-grand-livre.test.js, essai 7 : réponse en erreur (ok faux), inventaire du même document encore repris"
+   },
+   {
+    "cas": "Société sans réglage d'inventaire",
+    "fait": true,
+    "preuve": "tests/inventaire-grand-livre.test.js, essai 9 : aucun inventaire, aucun point de plus ; essais des journaux de cette société inchangés et réussis"
+   },
+   {
+    "cas": "Société avec réglage mais sans aucun inventaire rangé",
+    "fait": true,
+    "preuve": "tests/inventaire-grand-livre.test.js, essai 8 (fin) : « jeu d'inventaire de l'exercice absent », un seul point"
+   },
+   {
+    "cas": "Journal provisoire de l'année commencée, sans grand livre ni inventaire",
+    "fait": true,
+    "preuve": "Essais existants du journal provisoire, non modifiés, réussis (essais des fichiers qui citent ces modules, 0 échec, rejoués sur la version fusionnée avec la recette)"
+   },
+   {
+    "cas": "Passage depuis la base pendant la coupure",
+    "fait": true,
+    "preuve": "tests/societes-base.test.js, non modifié, réussi : inventaire refait avant le journal, arrêt s'il échoue ; le champ vient de la même fonction que l'essai 1"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "champ gl_docs illisible (huit formes) : inventaire écarté avec sa raison, essai 4",
+   "service_sature": "lecture et écriture en base inchangées : erreur du passage, rien écrit",
+   "donnee_absente": "aucun grand livre ou aucun inventaire : essais 6 et 8"
+  },
+  "tests": "npm test complet le 24/12/2026 sur la première version relue : 10 275 essais, 10 022 réussis, 0 échec, 253 sautés (clé des vraies données absente sur ce poste) ; après le dernier ajustement et la fusion : 1 557 essais des fichiers concernés, 0 échec ; la recette relance tout. Limite : une autre source de l'inventaire remplacée (relevé annuel, par exemple) avec un inventaire en échec garde les valeurs d'avant, robot rouge, comme avant ce lot",
+  "retour_arriere": "git revert du lot : l'ancien code ignore le champ en plus",
+  "controle_en_ligne": "après le passage des robots de la société concernée, en lecture seule : l'inventaire 2025 cite le document du grand livre 2025, mêmes pièces ; journal 2025 aux mêmes écritures et mêmes points"
+ }
+}

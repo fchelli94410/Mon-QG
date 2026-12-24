@@ -1,0 +1,109 @@
+{
+ "lot": "cleerz-recu-1",
+ "demande": [
+  "Règle de banque pour les virements reçus de la conciergerie de Courbevoie en 2026, en petit lot",
+  "Prouver que 2025 ne bouge pas d'un centime",
+  "Marquer « à prouver » les virements reçus sans papier"
+ ],
+ "existant": "config/classement.json, règle « cleerz » : débits seulement (2025 : le propriétaire encaisse et paie la facture). Compte 467 de la conciergerie déjà dans config/journal-entites.json › lmnp.intermediaires. journal-lmnp.js met déjà toute ligne de type intermédiaire « à prouver » (relevé à lettrer). journal-conciergerie.js compte déjà les sommes reçues par le libellé : fichier non touché (lot A77lc en attente). Cherché dans config, compta, tests et les branches ouvertes : aucune règle de crédit.",
+ "preuve_de_fin": "Essais d'abord : chaque cas ci-dessous. Sur la vraie base, en lecture seule : la règle prend les virements de 2026 dont l'émetteur est la conciergerie et 0 ligne d'avant. Après la mise en ligne et un Classement 2025 : mêmes lignes classées, même balance qu'avant. Aucun jeu de classement 2026 n'existe encore : son contrôle attend le premier passage 2026.",
+ "cas_reels": [
+  {
+   "cas": "Virement mensuel reçu de la conciergerie, libellé « DE: S.A.S. … MOTIF: … VERSEMENT », aujourd'hui sans règle",
+   "attendu": "règle « cleerz-recu », type intermédiaire, source cleerz-courbevoie ; au journal : compte 467 de la conciergerie, « à prouver »",
+   "piege": false
+  },
+  {
+   "cas": "Virement instantané reçu de la conciergerie, libellé que la règle « proches » prend aujourd'hui",
+   "attendu": "règle « cleerz-recu », jamais « proches »",
+   "piege": true
+  },
+  {
+   "cas": "Libellé qui commence par le nom de l'émetteur, avec ou sans suite (« COMPTE GESTION »), en majuscules ou non",
+   "attendu": "règle « cleerz-recu »",
+   "piege": false
+  },
+  {
+   "cas": "Virement reçu d'un autre émetteur (compte du propriétaire, particulier) dont le motif cite la conciergerie",
+   "attendu": "jamais « cleerz-recu » : même règle qu'avant le lot",
+   "piege": true
+  },
+  {
+   "cas": "Émetteur au nom presque pareil (lettres collées à la suite du nom)",
+   "attendu": "jamais « cleerz-recu »",
+   "piege": true
+  },
+  {
+   "cas": "Débit au nom de la conciergerie : facture payée, ou virement rejeté",
+   "attendu": "règle « cleerz » comme avant le lot",
+   "piege": true
+  },
+  {
+   "cas": "Nom de la conciergerie seulement dans le pied de page collé au libellé",
+   "attendu": "jamais « cleerz-recu »",
+   "piege": true
+  },
+  {
+   "cas": "Somme reçue : loyer reversé net, remboursement ou avoir, le libellé ne le dit pas",
+   "attendu": "aucun compte de loyer (706) ni de charge ; la contrepartie reste « à prouver » au 467",
+   "piege": true
+  },
+  {
+   "cas": "Lignes de banque 2025, et celles de janvier à mars 2026 que le passage 2025 lit aussi",
+   "attendu": "0 ligne 2025 prise par la nouvelle règle ; mêmes règles, comptes et statuts qu'avant sur 2025",
+   "piege": true
+  },
+  {
+   "cas": "Factures 2025 de la conciergerie, déjà écrites au journal",
+   "attendu": "mêmes écritures, mêmes statuts et mêmes raisons avec l'ancienne et la nouvelle configuration",
+   "piege": true
+  },
+  {
+   "cas": "Même virement dans le jeu de classement : il passe de « pièce attendue » ou « sans règle » à « classée », hors du repli qui compte une recette sans papier",
+   "attendu": "au journal il reste « à prouver » au 467 ; ces loyers ne sont comptés nulle part en recette tant que le papier n'est pas lu",
+   "piege": true
+  },
+  {
+   "cas": "Tous les crédits de la base dont le libellé cite la conciergerie, sur tous les comptes rangés",
+   "attendu": "tous pris par la nouvelle règle ; ceux qui restent dehors sont comptés et dits",
+   "piege": false
+  },
+  {
+   "cas": "Libellé écrit autrement (« SAS » sans points, « Vir Inst de » devant le nom), jamais vu en base",
+   "attendu": "pas pris : règle d'avant, ou aucune ; jamais deviné",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "libellé vide ou illisible : aucune règle, la ligne reste « à prouver » comme avant",
+  "service_sature": "sans objet : règle de configuration, aucun service appelé ; le Classement garde le jeu en place s'il ne finit pas",
+  "donnee_absente": "papier de la conciergerie absent : la ligne va au 467, « à prouver », jamais en recette ; configuration changée et Classement pas encore repassé : le journal est dit périmé, comme pour tout changement de règle"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a9bd405cc6479f36e",
+  "verdict": "pro",
+  "avis": "Pro. 2025 : aucun effet trouvé à la lecture du code. Le journal ne garde que les lignes de l'exercice (journal-lmnp.js:91), la conciergerie aussi (journal-conciergerie.js:51). La recherche d'un paiement rendu compare des montants, pas des règles (lignes-conciergerie.js:91). Seul effet : journal 2025 périmé jusqu'au Classement suivant. À ajouter : 1. Cas 2026 : la ligne passe de « pièce attendue » à « classée » dans le jeu de classement. Elle sort donc du repli « recette comptée » (faits/classement.js:112-118). « À prouver » n'est dit qu'au journal : l'essai doit le vérifier là, et la fiche dire que ces loyers ne sont comptés nulle part en recette tant que le papier manque. 2. Cas 2026 : le reste attendu au 467 ignore les sommes reçues (journal-conciergerie.js:166). Si les factures 2026 sont lues, l'alerte « solde inattendu » sortira : normale, à écrire, à corriger dans le lot en attente. 3. Preuve : exiger que la règle prenne tous les crédits de la conciergerie en base, pas seulement certains, et lister ceux qui restent. Motif : pas trop large (le nom cité dans un motif de virement, collé à d'autres lettres ou en pied de page n'est pas pris). Étroit mais prudent : « SAS » sans points, ou « Vir Inst de » devant le nom, ne sont pas pris ; la ligne garde alors sa règle d'avant, ou reste sans règle."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Préparation de l'étape 76 finie le 24/12 ; banque 2026 des comptes suivis rangée en base"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "40 dernières branches regardées : aucune ne change config/classement.json ; le fil « Finir déficits, statut et 2031 LMNP » confirme qu'il n'y touche pas"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Libellés 2026 lus sur les relevés et en base, en lecture seule"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Règle trop large : elle exige le nom de l'émetteur, pas un mot du motif. Ordre des règles : placée juste après « cleerz », tableau figé des règles. Classement 2025 périmé jusqu'au passage suivant : demander ce passage au fil qui le lance. Le reste attendu de journal-conciergerie.js ignore les sommes reçues : une alerte de solde sortira en 2026 si des factures sont lues ; fichier tenu par le lot A77lc, à corriger après lui"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot, puis un Classement ; aucune donnée effacée"
+  }
+ }
+}

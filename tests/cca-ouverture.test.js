@@ -107,10 +107,12 @@ test('table de reprise : le 486 du grand livre suit, les charges gardent leur nu
   assert.equal(reprisesCca(gl, [O('486000', 700)], { comptes: ['486000'], reprise: { 486900: '486000' }, an: AN }).ecritures.length, 1);
 });
 
-test('ouverture prise au FEC de N-1 (2025) : journal inchangé, même avec un 486, le réglage et un grand livre', () => {
+test('ouverture prise au FEC de N-1 (2025) : le grand livre cité n\'est jamais lu ; lot FCI-72c : écriture d\'origine lue au FEC (sans n° d\'écriture ici : rien, cause dite)', () => {
   const F = (c, d, k) => ({ compte_fec: c, date: N1, libelle_imprime: 'x', champs: { debit: d, credit: k } }), fec = [F('486000', 700, 0), F('101300', 0, 700)];
-  const a = lancer(PIECE, undefined, CFG, { ouverture: undefined, fec }), b = lancer(undefined, undefined, { ...CFG, od: { extourne: [] } }, { ouverture: undefined, fec });
-  assert.deepEqual(a, b); assert.equal(ext(a).length, 0); assert.equal(dits(a).length, 0);
+  const a = lancer(PIECE, undefined, CFG, { ouverture: undefined, fec }), b = lancer(undefined, undefined, CFG, { ouverture: undefined, fec });
+  assert.deepEqual(a, b); assert.equal(ext(a).length, 0); assert.equal(dits(a).length, 1); assert.match(dits(a)[0].raison, /sans pièce ou sans journal au FEC/);
+  const c = lancer(undefined, undefined, { ...CFG, od: { extourne: [] } }, { ouverture: undefined, fec });
+  assert.equal(ext(c).length, 0); assert.equal(dits(c).length, 0, 'sans réglage : rien');
 });
 
 test('grand livre de l\'exercice reçu ensuite : il compare, une seule reprise au journal', () => {

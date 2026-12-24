@@ -98,7 +98,7 @@ const sBase = http.createServer((_q, res) => { const t = JSON.stringify([{ relev
 process.env.SUPABASE_URL = `http://127.0.0.1:${await ecouter(sBase)}`; process.env.SUPABASE_SERVICE_KEY = 'inventee';
 
 /** appli : mo = base annoncée par appel (null = pas d'en-tête) ; vraie = la vraie fonction */
-const appli = { appels: 0, enCours: 0, max: 0, mo: /** @type {number | null} */ (0), statut: 200, corps: 0, vraie: false, lent: 5, coupe: false };
+const appli = { appels: 0, enCours: 0, max: 0, mo: /** @type {number | null} */ (0), statut: 200, corps: 0, vraie: false, lent: 5, coupe: false, version: '' };
 const sAppli = await (async () => {
   assert.equal(spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1', '-keyout', path.join(D, 'c.pem'), '-out', path.join(D, 'a.pem')]).status, 0, 'openssl');
   return https.createServer({ key: readFileSync(path.join(D, 'c.pem')), cert: readFileSync(path.join(D, 'a.pem')) }, async (q, res) => {
@@ -108,6 +108,7 @@ const sAppli = await (async () => {
     await new Promise((ok) => setTimeout(ok, appli.lent));
     appli.enCours--; // avant la réponse : après, le robot peut déjà avoir envoyé l'appel suivant
     if (appli.coupe) return res.destroy();
+    if (appli.version) res.setHeader('X-Version', appli.version);
     res.statusCode = appli.statut; if (appli.mo !== null) res.setHeader('x-qg-base-octets', `${Math.round(appli.mo * MO)};1`);
     res.end(JSON.stringify({ ok: true, bourre: 'x'.repeat(appli.corps) }));
   });
@@ -124,7 +125,7 @@ const portGithub = await ecouter(sGithub);
 test.after(() => { for (const s of [sBase, sAppli, sGithub]) { s.close(); s.closeAllConnections(); } rmSync(D, { recursive: true }); });
 
 let accord = '', sortie = '';
-test.beforeEach(() => { Object.assign(appli, { appels: 0, enCours: 0, max: 0, mo: 0, statut: 200, corps: 0, vraie: false, lent: 5, coupe: false }); Object.assign(gh, { pieces: [], runs: [], muet: '' }); Object.assign(base, { poids: 0, envoye: 0 }); const d = mkdtempSync(path.join(D, 'p-')); accord = path.join(d, 'garde-compta.json'); sortie = path.join(d, 'sortie'); });
+test.beforeEach(() => { Object.assign(appli, { appels: 0, enCours: 0, max: 0, mo: 0, statut: 200, corps: 0, vraie: false, lent: 5, coupe: false, version: '' }); Object.assign(gh, { pieces: [], runs: [], muet: '' }); Object.assign(base, { poids: 0, envoye: 0 }); const d = mkdtempSync(path.join(D, 'p-')); accord = path.join(d, 'garde-compta.json'); sortie = path.join(d, 'sortie'); });
 /** @param {string[]} commande @param {Record<string, string | undefined>} [plus] @returns {Promise<{ code: number, dit: string }>} */
 const lancer = (commande, plus = {}) => new Promise((ok) => {
   const env = { PATH: process.env.PATH, NODE_EXTRA_CA_CERTS: path.join(D, 'a.pem'), MONQG_URL: `https://localhost:${portAppli}`, ACTIONS_ID_TOKEN_REQUEST_URL: `https://127.0.0.1:${portAppli}/jeton?x=1`, ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'x', GARDE_COMPTA: accord, GITHUB_OUTPUT: sortie, GITHUB_API_URL: `http://127.0.0.1:${portGithub}`, GITHUB_REPOSITORY: 'x/y', GITHUB_RUN_ID: '50', GITHUB_RUN_ATTEMPT: '1', GITHUB_EVENT_NAME: 'workflow_dispatch', GH_TOKEN: 't', LIRE_PAUSE: '0', MAINTENANT: String(T(APREM) / 1000), ...plus };
@@ -151,6 +152,25 @@ test('vraie fonction de l’appli, base qui grossit : ce que la base a vraiment 
   const x = await robot(BOUCLE);
   assert.equal(x.code, 1, x.dit); assert.match(x.dit, ARRET); assert.ok(base.envoye > 15 * MO && base.envoye <= 25 * MO, String(base.envoye)); const avant = appli.appels;
   await robot(BOUCLE); assert.equal(appli.appels, avant);
+});
+
+test('secours mis à jour en plein passage : arrêt rouge après cette réponse, comptée ; mémoire gardée, aucune relance ; page sans version : erreur ordinaire', async () => {
+  const v = 'a'.repeat(40), autre = 'b'.repeat(40), compter = `let n = 0; for (let i = 0; i < 5; i++) { await appli('op=etat').catch(() => null); n++; } console.log('FAITS', n);`;
+  await debut(); appli.version = v; appli.mo = 1;
+  assert.match((await robot(compter, { SECOURS_VERSION: v })).dit, /FAITS 5/);
+  appli.version = autre; appli.appels = 0;
+  const memoire = `garderAussiALArret({ enregistrer: () => { console.log('GARDÉE'); return true; } });\n`;
+  const x = await robot(memoire + compter, { SECOURS_VERSION: v });
+  assert.equal(x.code, 1, x.dit); assert.match(x.dit, /GARDÉE[\s\S]*::error::l’appli de secours a changé de version/); assert.doesNotMatch(x.dit, /FAITS|bbbb/); assert.equal(appli.appels, 1);
+  // étape always() suivante du même passage : aucun appel, même à la version contrôlée
+  const suite = await robot(compter, { SECOURS_VERSION: v }); assert.equal(suite.code, 1); assert.equal(appli.appels, 1); assert.match(suite.dit, /::error::passage déjà arrêté/);
+  assert.equal((await fin()).code, 0); assert.equal(nom(), 'transfert-compta-6000000-main-1'); rmSync(accord); rmSync(sortie); await debut();
+  // même arrêt pour une demande de lien OneDrive, qui relance elle-même ses coupures
+  appli.appels = 0; const y = await robot(`await appli('op=pdf&compte=x&id=y'); console.log('FAITS');`, { SECOURS_VERSION: v });
+  assert.equal(y.code, 1, y.dit); assert.equal(appli.appels, 1); assert.doesNotMatch(y.dit, /FAITS/);
+  rmSync(accord); await debut(); appli.version = ''; appli.statut = 502;
+  assert.match((await robot(`const r = await appli('op=releves&an=2026'); console.log('RENDU', r.ok, r.erreur);`, { SECOURS_VERSION: v })).dit, /RENDU true HTTP 502/);
+  appli.statut = 200; appli.version = autre; assert.match((await robot(compter)).dit, /FAITS 5/, 'sans le choix : comme avant');
 });
 
 test('passages normaux du 24/12 : Classement depuis la base (4 appels, 3,7 Mo), Journal (trois programmes, même compte)', async () => {

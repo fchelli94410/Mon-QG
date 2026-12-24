@@ -1,0 +1,118 @@
+{
+ "lot": "A77vl1",
+ "objet": "Un relevé de livret de la Société Générale qui n'imprime qu'un total est lu",
+ "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+ "relecteur": "agent indépendant a5efe2051648590cb",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "df214ce1a2bf349287bf28646f715e942c80e4ad",
+ "relu": "3e2accef0996a09e01209a461ed9230615f742fd",
+ "rapport": "docs/lots/LOT-A77vl1-relecture.md",
+ "rapport_sha256": "2750f69ddc70a9965a96c7c302934464a5ee61ff67b3ac4e4c6bc0189189980e",
+ "regles_comptables": "aucune : lecture d'un relevé seulement ; ni écriture, ni case, ni choix comptable changé",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 77 : préparer le lecteur des relevés de livrets sur les vrais relevés, pour prouver plus tard les virements entre un compte suivi et un livret",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-1 : un seul total sous Débit : débits lus, crédits 0, relevé accepté » ; tests/compta-lotA77vl1.test.js, test « A77vl1-2 : un seul total sous Crédit : crédits lus, débits 0, relevé accepté » ; tests/compta-lotA77vl1.test.js, test « A77vl1-3 : deux totaux : lecture d'avant » ; six vrais relevés de livrets acceptés par le juge, hors dépôt"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Relevé de livret avec un seul total dans la colonne des débits",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-1 : un seul total sous Débit : débits lus, crédits 0, relevé accepté » réussi : total des débits lu, crédits 0, relevé accepté"
+   },
+   {
+    "cas": "Relevé de livret avec un seul total dans la colonne des crédits",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-2 : un seul total sous Crédit : crédits lus, débits 0, relevé accepté » réussi : total des crédits lu, débits 0, relevé accepté"
+   },
+   {
+    "cas": "Relevé avec deux totaux",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-3 : deux totaux : lecture d'avant » réussi : lecture identique à celle d'avant"
+   },
+   {
+    "cas": "Un seul total et une opération de l'autre côté dans la liste",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-4 : un seul total et une opération de l'autre côté : refusé » réussi : refusé : somme différente du total"
+   },
+   {
+    "cas": "Un seul total imprimé sous la mauvaise colonne",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-5 : un seul total imprimé sous la mauvaise colonne : refusé » réussi : refusé : soldes incohérents"
+   },
+   {
+    "cas": "Un seul total sans en-tête Débit et Crédit",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-6 : un seul total sans en-tête de colonnes : rien n'est choisi » réussi : refusé : totaux illisibles"
+   },
+   {
+    "cas": "En-tête d'une deuxième page décalé par rapport à la première",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-7 : en-tête décalé en deuxième page : le dernier en-tête lu avant le total décide » réussi : la colonne est jugée sur le dernier en-tête lu avant la ligne des totaux"
+   },
+   {
+    "cas": "Ligne des totaux sans aucun montant, ou absente",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-8 : ligne des totaux sans montant, ou absente (aucun mouvement) : refusé » réussi : refusé : totaux illisibles"
+   },
+   {
+    "cas": "Livret sans aucun mouvement : ligne des totaux absente",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-8 : ligne des totaux sans montant, ou absente (aucun mouvement) : refusé » réussi : refusé comme aujourd'hui, dit illisible"
+   },
+   {
+    "cas": "Un seul total suivi d'une ligne qui commence par un montant",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-9 : montant à la ligne suivante : lecture d'avant gardée, le juge refuse » réussi : le comportement d'avant est gardé (deux montants lus) et le juge refuse"
+   },
+   {
+    "cas": "Second montant mal lu ou texte après le premier",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-10 : second montant mal lu, ou texte après le premier : rien n'est choisi » réussi : refusé : totaux illisibles"
+   },
+   {
+    "cas": "Montant loin des deux colonnes, ou à égale distance",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-11 : montant loin des deux colonnes, ou à égale distance : rien n'est choisi ; dernier écart admis : pris » réussi : refusé : totaux illisibles"
+   },
+   {
+    "cas": "Pied de page qui contient les mots Débit et Crédit",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-12 : une phrase qui contient les mots Débit et Crédit n'est pas l'en-tête du total » réussi : jamais pris pour l'en-tête du total"
+   },
+   {
+    "cas": "Fins de ligne de Windows",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-13 : fins de ligne de Windows : même lecture » réussi : même lecture"
+   },
+   {
+    "cas": "Faits du relevé à un seul total",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-14 : faits : un seul total rangé, rien à prouver pour l'autre, jamais un fait à 0 » réussi : un seul fait de total, aucun fait à 0 pour l'autre, rien à prouver pour lui"
+   },
+   {
+    "cas": "Relevé de compte courant déjà rangé (deux totaux)",
+    "fait": true,
+    "preuve": "essai « deux totaux » et tests/compta-journal.test.js (compte courant fictif) réussis ; en base, les relevés rangés du compte courant suivi se touchent sans trou : aucun n'avait été refusé ; aucun livret n'est suivi, donc aucun fait de livret rangé : mêmes opérations, mêmes totaux, même version du lecteur"
+   },
+   {
+    "cas": "Autre banque, autre année, autre personne",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vl1.test.js, test « A77vl1-15 : la même ligne sur un relevé d'une autre banque ne change rien » réussi : aucune règle changée hors SG ; aucun nom, montant ni numéro réel dans les essais"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA77vl1.test.js, test « A77vl1-10 : second montant mal lu, ou texte après le premier : rien n'est choisi » ; tests/compta-lotA77vl1.test.js, test « A77vl1-11 : montant loin des deux colonnes, ou à égale distance : rien n'est choisi ; dernier écart admis : pris »",
+   "service_sature": "Fonction pure, aucun appel ajouté",
+   "donnee_absente": "tests/compta-lotA77vl1.test.js, test « A77vl1-6 : un seul total sans en-tête de colonnes : rien n'est choisi » ; tests/compta-lotA77vl1.test.js, test « A77vl1-8 : ligne des totaux sans montant, ou absente (aucun mouvement) : refusé »"
+  },
+  "tests": "suite entière en quatre parts : environ 10 000 essais réussis ; un essai d'écran en échec sous charge (« L15 »), réussi relancé seul ; types, style et syntaxe : 0 erreur",
+  "retour_arriere": "git revert du lot ; rien n'est écrit en base par ce lot",
+  "controle_en_ligne": "Rien à voir à l'écran : aucun livret n'est encore suivi ; au prochain passage « Journal de banque », les relevés du compte courant restent « déjà rangés », sans écart"
+ }
+}

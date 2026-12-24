@@ -1,0 +1,110 @@
+{
+ "lot": "A77lc",
+ "objet": "Factures mensuelles de la conciergerie lettrées avec le paiement qui les prouve",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent a52cb3ec49a2172a1",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "523f1a09098025f01f2c26564fb680db7748d86b",
+ "relu": "dc1623abe657d1a96e473ad63d29f96c7eb28578",
+ "rapport": "docs/lots/LOT-A77lc-relecture.md",
+ "rapport_sha256": "38d7cd9a80ab2b385ae3af39bcfb058d8c5780ddf89a8f990e86ea09b2ab2510",
+ "regles_comptables": [
+  "lmnp-lettrage-conciergerie"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Un morceau libre et utile : les 947 lignes LMNP 2025 « à prouver ». […] papier ET paiement déjà en base mais pas reliés par le programme. Ce dernier groupe est le plus rentable : classe-le par montant, avec les cas réels, et prends le premier lot si ses fichiers sont libres. (suite, rang 4 du tri : factures de la conciergerie)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lc.test.js, test « facture reliée et son paiement : une lettre par facture, ligne de banque à relier ; facture d'achat aussi, sa charge reste à prouver » ; copie de la base : 11 factures sur 11 lettrées, aucun montant ni solde changé"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Facture du mois payée quelques jours ou semaines après, au centime, facture « reliée »",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lc.test.js, test « facture reliée et son paiement : une lettre par facture, ligne de banque à relier ; facture d'achat aussi, sa charge reste à prouver »"
+   },
+   {
+    "cas": "Paiement de janvier d'une facture de l'an dernier, absente du compte",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lc.test.js, test « paiement de janvier d'une facture de l'an dernier : sans lettre, raison dite ; facture de décembre au 401 : aucun groupe »"
+   },
+   {
+    "cas": "Facture de décembre déjà au 401 (dette de clôture)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lc.test.js, test « paiement de janvier d'une facture de l'an dernier : sans lettre, raison dite ; facture de décembre au 401 : aucun groupe »"
+   },
+   {
+    "cas": "Deux factures du même montant et deux paiements dans le même délai",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lc.test.js, test « deux factures du même montant, facture payée deux fois, un paiement pour deux factures, montant différent, hors délai : jamais de lettre »"
+   },
+   {
+    "cas": "Paiement d'un montant différent de la facture",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lc.test.js, test « deux factures du même montant, facture payée deux fois, un paiement pour deux factures, montant différent, hors délai : jamais de lettre »"
+   },
+   {
+    "cas": "Facture payée deux fois",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lc.test.js, test « deux factures du même montant, facture payée deux fois, un paiement pour deux factures, montant différent, hors délai : jamais de lettre »"
+   },
+   {
+    "cas": "Un paiement pour deux factures",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lc.test.js, test « deux factures du même montant, facture payée deux fois, un paiement pour deux factures, montant différent, hors délai : jamais de lettre »"
+   },
+   {
+    "cas": "Paiement hors du délai",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lc.test.js, test « deux factures du même montant, facture payée deux fois, un paiement pour deux factures, montant différent, hors délai : jamais de lettre »"
+   },
+   {
+    "cas": "Paiement suivi d'un crédit du même montant (peut-être rendu), somme reçue de la conciergerie ou dette d'ouverture du même montant",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lc.test.js, test « paiement peut-être rendu, somme reçue, dette d'ouverture du même montant, détail non lu : facture à prouver, jamais lettrée »"
+   },
+   {
+    "cas": "Facture dont le détail contient un achat encore « à prouver »",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lc.test.js, test « facture reliée et son paiement : une lettre par facture, ligne de banque à relier ; facture d'achat aussi, sa charge reste à prouver »"
+   },
+   {
+    "cas": "Facture au détail non lu",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lc.test.js, test « paiement peut-être rendu, somme reçue, dette d'ouverture du même montant, détail non lu : facture à prouver, jamais lettrée »"
+   },
+   {
+    "cas": "Ligne de banque découpée en parts, dont une seule paie la facture",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lc.test.js, test « ligne de banque découpée, absente ou en double au journal, somme différente de zéro : pas de lettre, raison dite »"
+   },
+   {
+    "cas": "Une plateforme et la conciergerie sur le même compte 467",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lc.test.js, test « même compte qu'une plateforme : chaque famille garde ses lignes ; ligne prise par deux groupes : pas de lettre »"
+   },
+   {
+    "cas": "Gérants sur leurs comptes",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lc.test.js, test « gérants : pas encore lettrés ; personne sans conciergerie : aucun compte »"
+   },
+   {
+    "cas": "Personne sans conciergerie mensuelle",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lc.test.js, test « gérants : pas encore lettrés ; personne sans conciergerie : aucun compte »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA77lc.test.js, test « pannes : conciergerie absente, refusée, en erreur ou illisible, banque incomplète : aucune lettre, la vraie raison ; entrées non modifiées »",
+   "service_sature": "aucune lecture ajoutée ; le lien vient du calcul déjà fait en mémoire, tests/compta-lotA77d.test.js, test « A77L : facture écrite par le robot ; pièces reliées et empreintes passées ; jeu changé, saturé ou en erreur ; réponse sans montant ni nom »",
+   "donnee_absente": "tests/compta-lotA77lc.test.js, test « paiement peut-être rendu, somme reçue, dette d'ouverture du même montant, détail non lu : facture à prouver, jamais lettrée »"
+  },
+  "tests": "Essais écrits avant le code, 7 sur 8 vus rouges, puis verts. Reste dit par le relecteur : un essai gardé du branchement entier, au prochain lot.",
+  "retour_arriere": "git revert du lot puis nouveau calcul ; aucune donnée source n'est modifiée",
+  "controle_en_ligne": "Au prochain calcul LMNP 2025 : 11 paiements de la conciergerie « reliée » et 11 lettres, le paiement de janvier encore « à prouver » ; montants, soldes et cases identiques"
+ }
+}

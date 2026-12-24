@@ -1,0 +1,76 @@
+{
+ "lot": "A77ls",
+ "code": "bb67c7850143ff2ab6dd7aa27f0d5f1d637e0fc5",
+ "cas": [
+  {
+   "cas": "Virement Airbnb relié à un versement d'un seul séjour, ligne du séjour « reliée »",
+   "conforme": true,
+   "resultat": "Conforme : jambe 467 du virement « reliée », sans raison. Mesuré : copie de la base : 48 virements Airbnb levés. Essai : tests/compta-lotA77d.test.js, test « A77ls : virement payé et lettré, séjour relié : ligne de banque reliée ; loyer à prouver, lettrage instable : comme avant ; deuxième passage : rien réécrit »"
+  },
+  {
+   "cas": "Virement Airbnb ou Abritel qui paie plusieurs séjours, toutes les lignes « reliée »",
+   "conforme": true,
+   "resultat": "Conforme : jambe « reliée ». Mesuré : copie de la base : 7 virements Abritel levés. Essai : tests/compta-lotA77ls.test.js, test « un séjour ou plusieurs, tous reliés ou prouvés : la ligne de banque du groupe »"
+  },
+  {
+   "cas": "Deux versements du même montant et deux virements, un seul groupe",
+   "conforme": true,
+   "resultat": "Conforme : les deux jambes « reliée » : le groupe entier est prouvé, l'appariement un à un ne l'est pas et n'est pas dit. Essai : tests/compta-lotA77ls.test.js, test « deux versements du même montant et deux virements, un seul groupe : les deux lignes de banque, qui ne se bloquent pas entre elles »"
+  },
+  {
+   "cas": "Groupe lettré dont une ligne de séjour ou de reçu reste « à prouver » (séjour annulé payé, dates contradictoires)",
+   "conforme": true,
+   "resultat": "Conforme : jambe du virement inchangée, « à prouver », même raison. Précision : séjour annulé payé : lettré, toujours « à prouver ». Essai : tests/compta-lotA77ls.test.js, test « une ligne en face encore à prouver, absente ou en double : rien » ; tests/compta-lotA77d.test.js, test « A77ls : virement payé et lettré, séjour relié : ligne de banque reliée ; loyer à prouver, lettrage instable : comme avant ; deuxième passage : rien réécrit »"
+  },
+  {
+   "cas": "Crédits d'un centime sans versement, virement sans versement imprimé, débit repris par la plateforme",
+   "conforme": true,
+   "resultat": "Conforme : hors groupe : inchangés. Mesuré : copie de la base : 4 lignes Airbnb et 1 Abritel hors groupe, inchangées. Essai : tests/compta-lotA77ls.test.js, test « journal : seule la ligne lettrée devient reliée, sans raison ; montants, comptes et soldes identiques »"
+  },
+  {
+   "cas": "Booking : versement relié à la facture du mois, ligne de la facture « reliée »",
+   "conforme": true,
+   "resultat": "Conforme : jambe du virement « reliée ». Précision : règle commune à toutes les plateformes, essayée sur des données inventées ; aucun groupe Booking encore en base, nombre à lire au premier calcul. Essai : tests/compta-lotA77ls.test.js, test « un séjour ou plusieurs, tous reliés ou prouvés : la ligne de banque du groupe »"
+  },
+  {
+   "cas": "Booking : facture du mois encore « à prouver »",
+   "conforme": true,
+   "resultat": "Conforme : jambe du virement inchangée, « à prouver ». Précision : même règle que pour les séjours, données inventées. Essai : tests/compta-lotA77ls.test.js, test « une ligne en face encore à prouver, absente ou en double : rien »"
+  },
+  {
+   "cas": "Gérants, conciergerie : comptes pas encore lettrés",
+   "conforme": true,
+   "resultat": "Conforme : inchangés. Mesuré : copie de la base : 59 lignes des gérants et de la conciergerie inchangées. Essai : tests/compta-lotA77ls.test.js, test « journal : liste absente, vide, illisible ou source inconnue : exactement comme avant »"
+  },
+  {
+   "cas": "Versement reçu sur PayPal puis viré : lignes PayPal du groupe",
+   "conforme": true,
+   "resultat": "Conforme : aucun statut autre que celui d'une ligne de banque ne change. Essai : tests/compta-lotA77ls.test.js, test « groupe payé sur PayPal : aucune ligne de banque, rien à dire ; groupe à prouver à côté d'un bon : seul le bon »"
+  },
+  {
+   "cas": "Ligne de banque découpée en plusieurs parts, dont une classée intermédiaire",
+   "conforme": true,
+   "resultat": "Conforme : inchangée : le lettrage porte sur la ligne entière. Essai : tests/compta-lotA77ls.test.js, test « journal : ligne privée, à prouver au classement, ou découpée en parts, citée par erreur : inchangée »"
+  },
+  {
+   "cas": "Ligne de banque classée autrement (privé, prêt, pièce) mais citée par erreur dans un groupe",
+   "conforme": true,
+   "resultat": "Conforme : inchangée : seule la raison « à lettrer » est levée. Essai : tests/compta-lotA77ls.test.js, test « journal : ligne privée, à prouver au classement, ou découpée en parts, citée par erreur : inchangée »"
+  },
+  {
+   "cas": "Crédit d'une plateforme devenu « reliée », du même montant qu'une échéance de prêt débitée",
+   "conforme": true,
+   "resultat": "Conforme : le doute « échéance peut-être rendue » reste écrit : ce crédit reste dans la liste lue par le partage des prêts, comme avant. Essai : tests/compta-lotA77ls.test.js, test « prêt : un crédit lettré du même montant qu'une échéance débitée garde le doute « échéance peut-être rendue » »"
+  },
+  {
+   "cas": "À-nouveau du compte 467 non soldé",
+   "conforme": true,
+   "resultat": "Conforme : sans lettre, inchangé ; le solde du compte reste celui d'avant. Précision : soldes par compte identiques. Essai : tests/compta-lotA77ls.test.js, test « journal : seule la ligne lettrée devient reliée, sans raison ; montants, comptes et soldes identiques »"
+  },
+  {
+   "cas": "Le lettrage est calculé sur le premier journal, le journal rendu est le second",
+   "conforme": true,
+   "resultat": "Conforme : groupes du lettrage rangé identiques à ceux qui ont levé les raisons ; une source levée absente des groupes finals = raison remise partout, aucun statut levé. Précision : liste différente sur le journal rendu : journal refait sans elle. Essai : tests/compta-lotA77d.test.js, test « A77ls : virement payé et lettré, séjour relié : ligne de banque reliée ; loyer à prouver, lettrage instable : comme avant ; deuxième passage : rien réécrit »"
+  }
+ ]
+}
