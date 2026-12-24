@@ -1,0 +1,99 @@
+{
+ "lot": "FCI-72b",
+ "objet": "Ventes : version datée d'un n° dont une autre version n'a pas de date certaine",
+ "auteur": "Claude, fil « Vérifier FCI 2025 »",
+ "relecteur": "agent indépendant ad2066efab2b39d35 (avis avant code : a965645a20cda0677, après a55d647e5abf5adbf « non »)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "1e4dde0201b64c411588045e47a86177309be7a2",
+ "relu": "411d7391b1d6dea524245b8632372a0e4cae6057",
+ "rapport": "docs/lots/LOT-FCI-72b-relecture.md",
+ "rapport_sha256": "0d2e40dc1e2803150f3639fb54f60b82dd1cea63e0e9ec45bf8f0a798d8a515c",
+ "refus": [],
+ "regles_comptables": "aucune : aucune règle comptable changée ; la raison qui bloque une version datée change seulement de texte (« n° en double » → « autre version du même n° sans date certaine ») et s'applique aussi au classement",
+ "changements_methode": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Suite du lot FCI-72a (écart n° 2 du fichier refaire-zero/ecarts-sans-cause-fci-2025.md, ventes écartées, ordre du coordinateur du 24/12 8 h 05 UTC, gardé hors du dépôt public).",
+    "fait": false,
+    "raison": "Ce lot traite la seule version datée bloquée par une autre version sans date. Les encaissements sans n° (deux d'un client, un d'un autre) restent à prouver : il faut d'abord lire les factures émises de N-1 (aucun jeu en base) ; décision demandée au coordinateur."
+   },
+   {
+    "demande": "Correction : une version d'un n° dont une autre version du même n° n'a pas de date certaine n'est jamais listée en créance au 31/12 par le classement, et n'est jamais désignée par un encaissement (lot 72a) : raison distincte « autre version du n° sans date certaine », posée de la même façon par ventesControlees (classement) et ventesDuJeu (journal), et jamais levée.",
+    "fait": true,
+    "preuve": "compta/faits/facture-emise.js › marquerSansDate ; tests/fci-72b-sans-date.test.js 72b-1 à 72b-4 ; essai réel : restes dus au 31/12 5 → 4"
+   },
+   {
+    "demande": "1er avis avant code (agent a55d647e5abf5adbf, « non ») : le lien d'un encaissement sans n° par client et montant (étape C prévue en v1) est RETIRÉ de ce lot. Raison (GRAVE) : sans les factures de N-1 lues, un paiement sans n° d'un client qui a un solde d'ouverture peut solder une facture de N-1 ; le client concerné a un solde 411 d'ouverture non nul. Il faut d'abord lire les factures émises de N-1 (jeu absent en base le 24/12), lot à décider par le coordinateur. Les autres GRAVE de cet avis visaient l'étape C ; le 3e (raison distincte pour l'autre version sans date) est pris ci-dessus.",
+    "fait": true,
+    "preuve": "Étape C retirée du code (aucun lien par client et montant) ; raison distincte prise (RAISONS_FACTURES.sansDate)."
+   },
+   {
+    "demande": "2e avis avant code (agent a965645a20cda0677, « pro », 0 GRAVE) : ses MOYEN sont pris ici. Il faut une seule fonction partagée, exportée de compta/faits/facture-emise.js et appelée par ventesDuJeu et ventesControlees. L'ensemble des n° sans date se calcule sur toutes les entrées « facture-emise » de l'entité avant de rien marquer. La fonction écrit dans raisons et dans aProuver, et remplace l'ancienne marque « n° en double » de ventesDuJeu. Un test montre que le journal affiche la version datée avec la nouvelle raison. La preuve de fin dit ce qui change.",
+    "fait": true,
+    "preuve": "api/_compta_faits_documents.js (ventesDuJeu et ventesControlees appellent marquerSansDate) ; journal : raison « n° en double » → « autre version du même n° sans date certaine » (tests 78a-3a-9, ventes-portee-1 mis à jour) ; classement : une facture sans ligne de moins"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Client Z : trois documents du n° C (deux à date ambiguë de TTC différents, une version datée) ; encaissement de Z sans n° égal au TTC d'une version ambiguë.",
+    "fait": true,
+    "preuve": "Essai sur les vraies données (script hors dépôt) : la version datée porte la raison distincte et n'est plus listée en créance (restes dus 5 → 4) ; l'encaissement sans n° reste à prouver ; tests 72b-1 et 72b-2"
+   },
+   {
+    "cas": "Client X : encaissements sans n° égaux au TTC de factures de X de l'exercice ; X a un solde 411 d'ouverture non nul.",
+    "fait": true,
+    "preuve": "Aucun lien ajouté : l'étape C est retirée (avis a55d647e5abf5adbf) ; essai réel : encaissements sans n° toujours « à prouver »"
+   },
+   {
+    "cas": "Version datée d'un n° dont l'autre version est d'une autre année (année seule lue).",
+    "fait": true,
+    "preuve": "ventesDuJeu ajoute à l'ensemble une version sans date même sortie ensuite pour une autre année (relecture ad2066efab2b39d35, point 1) ; test ventes-portee-1"
+   },
+   {
+    "cas": "N° en double à deux versions datées (lot 72a).",
+    "fait": true,
+    "preuve": "tests/fci-72a-version-payee.test.js 72a-1 à 72a-10 verts ; RAISONS_VERSION inchangé"
+   },
+   {
+    "cas": "N° sans autre version.",
+    "fait": true,
+    "preuve": "test 72b-1 et 72b-2 (n° sans autre version : inchangé, créance comme avant)"
+   },
+   {
+    "cas": "Autres entités qui ont des factures émises (ventesControlees commun).",
+    "fait": true,
+    "preuve": "ventesControlees commun : seule la règle sur un n° à version sans date change ; tests des factures émises et ventes des autres entités verts (relecture : 55 tests voisins)"
+   },
+   {
+    "cas": "Deux versions à date ambiguë du même n° (chacune « l'autre » de l'autre).",
+    "fait": true,
+    "preuve": "test 72b-3 : versions sans date gardent leur raison du lecteur, la raison distincte ne se pose que sur une version datée"
+   },
+   {
+    "cas": "N° mal lu sur un scan sans date, égal au n° d'une vraie facture datée.",
+    "fait": true,
+    "preuve": "même règle : la vraie facture datée est bloquée, jamais une date choisie (marquerSansDate, test 72b-3)"
+   },
+   {
+    "cas": "Version sans date dans une autre entrée « facture-emise » de la même entité.",
+    "fait": true,
+    "preuve": "ensemble des n° sans date calculé sur toutes les entrées avant de marquer (api/_compta_faits_documents.js, relecture point 1) ; pas de test dédié (FAIBLE 4 du rapport)"
+   },
+   {
+    "cas": "Dépôt public : aucune valeur réelle.",
+    "fait": true,
+    "preuve": "relecture point 6 : aucune valeur réelle dans le code, les tests, la fiche et les essais"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "date illisible = sans date certaine : bloque ses sœurs datées (tests 72b-1, 72b-3), jamais une date supposée",
+   "service_sature": "sans objet : calcul pur sur les jeux déjà lus, aucun service appelé",
+   "donnee_absente": "jeu des factures absent : rien changé, « factures émises non lues » (test 78a-3a-9)"
+  },
+  "tests": "tests du lot et voisins 26/26 ; npm test complet relancé après fusion de la recette, avant l'envoi ; tsc et eslint à 0",
+  "retour_arriere": "git revert des commits du lot ; classement et journal recalculés au passage suivant",
+  "controle_en_ligne": "Après Classement puis Journal FCI 2025 (lecture seule) : la version datée du n° à versions sans date n'est plus une créance au 31/12 (une facture sans ligne de moins) ; au journal elle reste à prouver avec la raison « autre version du même n° sans date certaine » ; aucun autre lien ni écriture changés."
+ }
+}
