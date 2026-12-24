@@ -129,6 +129,16 @@ function pairesInternes(/** @type {any[]} */ lignes, /** @type {number} */ delai
 }
 
 const CHOISI = 'compte choisi sur la pièce', APRES_CLOTURE = 'remboursement après le 31/12 non vérifié';
+/** réserve propre d'une règle (lot A26j-10), ou null ; liste ou texte illisible, règle en double = à prouver, jamais ignoré */
+function reserveRegle(/** @type {any} */ liste, /** @type {string} */ regle) {
+  if (liste === undefined) return null;
+  const illisible = 'réserve de la règle illisible', texte = (/** @type {any} */ t) => typeof t === 'string' && t.trim() !== '';
+  if (!Array.isArray(liste) || liste.some((r) => !r || !texte(r.regle))) return illisible;
+  const l = liste.filter((r) => r.regle === regle);
+  if (!l.length) return null;
+  return l.length === 1 && texte(l[0].reserve) ? l[0].reserve : illisible;
+}
+
 /** contrepartie d'une unité classée (ligne entière ou achat de carte) : { contre, prouve, raison, lib } */
 function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   const { cfg, regles, prets, quotes, verdicts, unites, paires, blocage, extournees } = x, debit = u.montant < 0;
@@ -182,7 +192,11 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   else if (v.verdict !== 'reliee') raisons.push('aucune pièce reliée selon le juge des pièces');
   else if (v.montant_ocr !== false) raisons.push('pièce au montant lu par OCR seulement');
   // lot A26j-6 : facture mensuelle payée ; elle répond seule à la réserve des à-nouveaux, jamais à une autre
-  if (debit && blocage && raisons.length === 1 && raisons[0] === blocage && x.abonnements.has(String(u.id))) { const non = x.abonnements.get(String(u.id)); if (non) raisons.push(non); else raisons.length = 0; }
+  // lot A26j-10 : la raison propre reste dite quand la réserve générale tombe ; abonnement non jugé, ou autre règle : sa réserve écrite
+  const juge = debit && x.abonnements.has(String(u.id));
+  if (juge && raisons.every((r) => r === blocage)) { const non = x.abonnements.get(String(u.id)); if (non) raisons.push(non); else raisons.length = 0; }
+  const propre = juge ? null : reserveRegle(cfg.reserves_regles, String(u.regle));
+  if (propre) raisons.push(propre);
   return { contre: k.compte, prouve: !raisons.length, raison: raisons.join(' ; ') || null, lib: null };
 }
 
