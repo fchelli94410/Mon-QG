@@ -1,0 +1,67 @@
+{
+ "lot": "render-prudent",
+ "demande": [
+  "Le fichier render.yaml ne demande plus de mise à jour automatique ni de branche pour l'appli de secours, tant que Franck n'a pas dit oui"
+ ],
+ "existant": "render.yaml avant le lot secours-suit : autoDeployTrigger « off », pas de branche. Le lot secours-suit a mis « branch: secours » et « commit ». Un Blueprint Render se synchronise seul par défaut quand render.yaml change sur la branche suivie (render.com/docs/infrastructure-as-code, lu le 24/12). tests/render-bouton.test.js fige ces deux valeurs.",
+ "preuve_de_fin": "tests/render-bouton.test.js : gratuit, « off », aucune branche ; la recette passe",
+ "cas_reels": [
+  {
+   "cas": "Le Blueprint suit main et se synchronise seul après la publication",
+   "attendu": "Mise à jour automatique « off » : rien ne se construit sans un geste",
+   "piege": true
+  },
+  {
+   "cas": "Le Blueprint a déjà pris les réglages du lot secours-suit",
+   "attendu": "La synchronisation suivante remet « off »",
+   "piege": true
+  },
+  {
+   "cas": "Le service est déjà passé sur la branche « secours » et le fichier n'en nomme plus",
+   "attendu": "Devenir de sa branche pas dit par la documentation Render : la branche réelle est lue sur le service, sans rien changer ; quelle qu'elle soit, « off » empêche une construction à chaque envoi",
+   "piege": true
+  },
+  {
+   "cas": "Synchronisation du Blueprint elle-même, qui peut relancer une construction une fois",
+   "attendu": "Ce fichier ne peut pas l'empêcher : limite écrite. Geste restant chez Render : Blueprint, Settings, Auto Sync « No », avec le oui de Franck",
+   "piege": true
+  },
+  {
+   "cas": "La recette avance la branche « secours » après une publication",
+   "attendu": "La branche avance sur GitHub ; rien ne part chez Render",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "sans objet : deux lignes d'un réglage",
+  "service_sature": "sans objet : aucun service appelé",
+  "donnee_absente": "Ligne autoDeployTrigger retirée : l'essai échoue, car l'hébergeur construirait à chaque envoi"
+ },
+ "avis_avant_code": {
+  "relecteur": "agents indépendants a7015baa2e7413d51, a479c10e0a782432f puis a1bf0119ead106a71 (sonnet)",
+  "verdict": "pro",
+  "avis": "Deux premiers avis « non » : branche du service déjà passé sur secours, et geste restant chez Render, pas écrits. Fiche complétée. Troisième avis « pro » : fiche juste et suffisante ; vérifier la base de départ. Base vérifiée : render.yaml de la recette porte bien les deux lignes à changer."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Aucune étape à finir avant : retour à un réglage déjà essayé en ligne"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "render.yaml et tests/render-bouton.test.js : seul ce fil les change"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée ni clé"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Le secours prend du retard sur main : mise à jour à la main, comme aujourd'hui"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot, quand Franck aura dit oui à la mise à jour automatique"
+  }
+ }
+}

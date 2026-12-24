@@ -1,0 +1,66 @@
+{
+ "lot": "valeurs-branche",
+ "code": "398b9b4baa39924b4d4732051f19b09bd9bc9c2a",
+ "cas": [
+  {
+   "cas": "Une branche de fil sans valeur privée est poussée",
+   "conforme": true,
+   "resultat": "Essai réel sur ce poste, réglages inventés : vert en 15 s, les trois essais joués"
+  },
+  {
+   "cas": "Une ligne ajoutée porte une valeur des réglages",
+   "conforme": true,
+   "resultat": "Rouge ; le journal dit le fichier, la ligne et le genre ; aucune trace de la valeur"
+  },
+  {
+   "cas": "La branche change l'essai lui-même pour afficher les réglages, ou pour ne rien contrôler",
+   "conforme": true,
+   "resultat": "Essai remplacé dans la branche par un autre programme : jamais lancé, et la valeur est vue quand même"
+  },
+  {
+   "cas": "Une copie du dépôt faite par un inconnu, ou sa demande de fusion",
+   "conforme": true,
+   "resultat": "Départ « push » sur claude/** seulement, figé par un essai ; à revoir en vrai après la publication"
+  },
+  {
+   "cas": "Deux envois de suite sur la même branche",
+   "conforme": true,
+   "resultat": "Annulation par branche, figée par un essai ; à revoir en vrai après la publication"
+  },
+  {
+   "cas": "La branche a sa propre version du compte des restes, des réglages chiffrés ou de config/",
+   "conforme": true,
+   "resultat": "Restes, réglages chiffrés et config/ lus dans la branche ; déchiffrement joué avec une clé d'essai ; compte illisible : rouge, aucun extrait"
+  },
+  {
+   "cas": "Vert trompeur : l'essai de main ignore la branche, l'adresse de la branche est vide ou fausse, ou 52b-1 et 52b-2 sont sautés",
+   "conforme": true,
+   "resultat": "Autre commit : rouge ; adresse vide : rouge ; essai absent ou sauté : rouge, joué pour les trois"
+  },
+  {
+   "cas": "La branche dit à git de ne pas montrer un fichier (.gitattributes « -diff »)",
+   "conforme": true,
+   "resultat": "Fichier marqué -diff : 52b-2 voit la ligne ; une image ajoutée au même envoi ne compte pas"
+  },
+  {
+   "cas": "Un lien symbolique dans la branche vise un fichier de la machine",
+   "conforme": true,
+   "resultat": "Liens vers les variables de la machine dans docs/ et config/ ensemble : rouge, rien recopié"
+  },
+  {
+   "cas": "Contrôle rouge sur une vraie valeur : elle est déjà publiée sur la branche",
+   "conforme": true,
+   "resultat": "Marche à suivre écrite dans les fichiers du projet, envoyée aux fils à la publication"
+  },
+  {
+   "cas": "La branche n'a pas encore reçu le robot de main",
+   "conforme": true,
+   "resultat": "Écrit au point 1 de la marche à suivre ; la recette fait le même contrôle, un peu plus strict : fichiers marqués -diff lus, liens non suivis"
+  },
+  {
+   "cas": "Valeur ajoutée puis retirée avant l'envoi, ou lot qui change la recherche elle-même",
+   "conforme": true,
+   "resultat": "Limites écrites en tête du robot"
+  }
+ ]
+}
