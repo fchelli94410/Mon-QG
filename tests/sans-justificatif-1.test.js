@@ -25,9 +25,9 @@ const L = (rang, montant, o = {}) => ({ compte: 'A', releve: 'r1', rang, date: '
 const cle = (l) => `${l.compte}|${l.releve}|${l.rang}`;
 const U = (l, o = {}, part = 0) => ({ id: `${cle(l)}#${part}`, compte: l.compte, date: l.date, date_achat: null, montant: l.montant, regle: 'piece', type: 'piece', pcg: null, bien: null, statut: 'piece-attendue', raison: 'pièce attendue : aucune', journal_ok: true, pieces: [], ...o });
 const V = (u, o = {}) => ({ ligne: u.id, verdict: 'a-prouver', raison: 'aucune pièce', pieces: [], ...o });
-const D = (u, o = {}) => ({ compte: u.compte, date: u.date, date_achat: u.date_achat ?? null, montant: u.montant, libelle: `lib ${u.id}`, choix: 'compter', bien: 'b1', nature: 'fournitures', annee_charge: AN, le: '2032-01-02T10:00:00.000Z', ...o });
+const D = (u, o = {}) => ({ compte: u.compte, date: u.date, date_achat: u.date_achat ?? null, montant: u.montant, libelle: `L ${u.id}`, choix: 'compter', bien: 'b1', nature: 'fournitures', annee_charge: AN, le: '2032-01-02T10:00:00.000Z', ...o });
 const parLigne = (vs) => ({ ok: true, sha: 'x', parLigne: new Map(vs.map((v) => [v.ligne, [v]])) });
-const libs = (us) => Object.fromEntries(us.map((u) => [u.id, `lib ${u.id}`]));
+const libs = (us) => Object.fromEntries(us.map((u) => [u.id, `L ${u.id}`]));
 const J = (banque, us, decisions, o = {}) => { const { cfg, ...reste } = o; return journalLmnp({ an: AN, banque, classement: us, cfgClassement: CFGC, cfg: { ...CFG, ...(cfg || {}) }, ouvertures: AN_VIDE, od: [], biensQuotePart: ['b2', 'Bien Deux'], biensConnus: BIENS, pieces: [], verdicts: parLigne(us.map((u) => V(u))), decisions, libelles: libs(us), ...reste }); };
 const jambe = (j, l) => { assert.equal(j.erreur, undefined); const e = j.ecritures.filter((x) => x.source === cle(l)); assert.equal(e.length, 1); return e[0].lignes.find((x) => !/^512/.test(x.compte)); };
 /** une dépense de 34,90 € : { j, x : jambe, s : sans_justificatif } */

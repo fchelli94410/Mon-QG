@@ -26,6 +26,8 @@
     'autre-annee': 'la dépense est d’une autre année', 'annee-a-dire': 'l’année concernée n’est pas dite', 'libelle-absent': 'le libellé de la banque manque', 'ligne-inconnue': 'le paiement n’est plus dans la liste, ou s’y trouve deux fois',
     'ligne-changee': 'le paiement a changé dans la banque depuis le choix', 'sans-objet': 'la dépense est déjà classée autrement', recette: 'c’est une recette, pas une dépense',
     'logement-a-dire': 'le logement n’est pas reconnu dans les réglages', 'part-privee': 'le logement est en partie privé et la part privée n’est pas encore prouvée', 'nature-contraire': 'impôt, amende ou prêt : le justificatif est nécessaire',
+    'beneficiaire-inconnu': 'la banque ne prouve pas qui est payé ni pour quoi : la facture ou le reçu est nécessaire', 'marchand-a-rembourse': 'ce marchand a fait un remboursement ensuite : la facture et l’avoir sont nécessaires',
+    'livraison-inconnue': 'l’adresse de livraison n’est pas connue : la commande ou la facture est nécessaire',
     'deja-en-charge-possible': 'une charge du même montant est déjà comptée', 'a-immobiliser-possible': 'le montant est trop élevé pour cette nature : la facture est nécessaire', 'nature-sans-compte': 'la facture est nécessaire pour cette nature',
     'nature-refusee': 'cette nature n’est pas permise pour cette dépense', 'a-regarder': 'la recherche du justificatif a changé', 'reglages-absents': 'les réglages comptables manquent'
   };

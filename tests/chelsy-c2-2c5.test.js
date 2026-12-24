@@ -104,3 +104,12 @@ test('2c5-6 : courus du DAT non imprimés : 518800 et 768000 restent « à prouv
   const ok = journalEntite({ ...args, dat: { courus: { montant: 700, du: '2029-11-24', au: '2029-12-31' } }, epargne: { doc: 'doc:x', icne: 4321, icneAu: '2029-12-31' } });
   assert.ok(!ok.statuts.some((x) => x.quoi === 'intérêts courus du DAT'));
 });
+
+// Lot FCI-71i : ICNE imprimé = date de pièce lue (arrêté du relevé annuel) ; part déduite du trimestre = aucune date de pièce
+test('71i-6 : courus-n1-epargne daté de l\'arrêté imprimé ; courus-n1-<id> (part déduite) sans date de pièce', () => {
+  const r = journalEntite({ ...args, epargne: { doc: 'doc:x', icne: 4321, icneAu: '2029-12-31' } });
+  assert.equal(r.journal.ecritures.find((e) => e.source === 'courus-n1-epargne').pieceDate, '2029-12-31');
+  const d = journalEntite({ ...args, epargne: null });
+  const x = d.journal.ecritures.find((e) => String(e.source).startsWith('courus-n1-'));
+  assert.ok(x && x.source !== 'courus-n1-epargne' && !x.pieceDate);
+});

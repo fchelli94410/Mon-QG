@@ -281,3 +281,11 @@ test('ouverture lue en base (lot ouverture-societes-1) : le FEC de N-1 prouve l\
     assert.equal(st(r).statut, 'a-prouver'); assert.match(st(r).raison, mot); assert.ok(sansOd(r));
   }
 });
+
+// Lot FCI-71i : date de pièce des OD du notaire = date imprimée en tête du dernier relevé lu
+test('71i-5 : OD du notaire datées du dernier relevé lu (date de pièce = date du relevé)', () => {
+  const r = run(jeuNot([R]));
+  const xs = r.journal.ecritures.filter((/** @type {any} */ e) => /^notaire-/.test(String(e.source)));
+  assert.ok(xs.length >= 2);
+  assert.ok(xs.every((/** @type {any} */ e) => e.pieceDate === e.date && e.date === '2029-03-20'));
+});
