@@ -1,7 +1,7 @@
 Verdict : pro
 
 base : c93dd25ef6ee2b563288573fadb7aa5459b15c06
-relu : c324a7916b6bac6882e8aa0d50f7942510e1def5
+relu : 132998f8c8bff8127d120b9888618b912d7dd7b4
 (code relu par les deux premiers relecteurs : 560193debdeef63ffc9c8aead41217c7494e2a9f ; fusions avec la recette et main relues à part, plus bas)
 
 Rapport de l'agent a40f4d81e4ca91c57 (sonnet, lecture seule), recopié.
@@ -67,4 +67,36 @@ Verdict : pro
 
 Je n'ai rien modifié, commité ni poussé dans `/home/user/Mon-QG`.
 
-Relu de la fiche de fin : c324a7916b6bac6882e8aa0d50f7942510e1def5 = commit des essais refaits sur la dernière fusion, qui ne change que docs/essais ; aucun code après 1bee67eb.
+## Fusion avec la recette (abe617a58d5a58047cfaf251903b291dd913f0c6), conflits réglés à la main
+
+Rapport de l'agent a6d3dfae4bac805ae (sonnet, lecture seule), recopié.
+
+Verdict : pro
+
+La fusion abe617a5 ne perd rien et n'affaiblit aucun test.
+
+**GRAVE** : aucun. La fusion ne change que les deux constantes et le test de version ; aucune valeur comptable n'est ajoutée ni déduite.
+
+**MOYEN** (procédure, pas le code) :
+- `docs/lots/LOT-A77-b11.json` : `relu` vaut encore c324a791, antérieur à abe617a5, qui a des résolutions à la main. La recette refusera tant que la fiche (même base c93dd25e) et son rapport n'auront pas été élargis pour couvrir cette fusion.
+
+**FAIBLE** :
+- `tests/compta-lotA77g1.test.js:73` : le titre dit « base-27 » alors que la ligne 74 vérifie base-28.
+- `docs/PLAN-RECONSTRUCTION.md` : aucune mention de « A77-b11 ». La fusion n'a rien retiré de ce fichier, mais à vérifier au titre de la règle « Avancement dans le même lot ».
+
+**Vérifications**
+- L'écart entre l'arbre automatique 6958d37f et abe617a5 porte sur 2 fichiers, et seulement sur les blocs en conflit. Tout le reste des deux parents est donc la fusion automatique, lot tva-factures-texte-2 compris dans `api/_compta_journal_lmnp.js`.
+- `VERSION_BRANCHEMENT` vaut 'journal-lmnp-base-28' (`api/_compta_journal_lmnp.js:58`). Le commentaire garde les deux historiques (27 et 28). Aucun marqueur de conflit ne reste.
+- L'assertion de `tests/compta-lotA77g1.test.js` garde ses contrôles, seule la version passe à 28.
+- Aucune assertion ni constante ne pointe encore sur base-27. Restent seulement le titre ci-dessus, le commentaire « (27) », l'entrée d'historique `docs/PLAN-RECONSTRUCTION.md:308` (lot tva-factures-texte-2) et la relecture A77-b11 déjà écrite, qui sont des traces normales.
+
+**Tests**
+- Commande : `TZ=Europe/Paris node --test` sur compta-lotA77g1, lotA77d, lotA77-b11, lot51e et compta-lot-tva-factures-texte-2.
+- Résultat : 114 tests, 114 réussis, 0 échec, 0 sauté.
+- Ils ont tourné sur le HEAD actuel, 132998f8, un commit après abe617a5. Ce commit ne change que `docs/essais/LOT-A77-b11.json`, donc le code testé est le même. La suite complète `npm test` n'a pas été lancée.
+
+Rien n'a été modifié, commité ni poussé.
+
+Note de l'auteur : FAIBLE 2 fait dans ce commit (ligne du lot dans docs/PLAN-RECONSTRUCTION.md, section D, sans montant). FAIBLE 1 laissé : renommer un test le ferait compter comme retiré.
+
+Relu de la fiche de fin : 132998f8c8bff8127d120b9888618b912d7dd7b4 = commit des essais refaits sur la dernière fusion, qui ne change que docs/essais ; aucun code après abe617a5.
