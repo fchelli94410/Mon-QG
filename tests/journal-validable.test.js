@@ -286,6 +286,25 @@ test('lettrage provisoire : une donnée ; en erreur, impossible pour un compte o
   assert.ok(abime((v) => { delete v.lettrage; }).includes('.lettrage.comptes=absent(1)'));
 });
 
+test('contrôle interne des soldes de la location meublée : exigé égal et daté du 31/12 ; vide quand les clôtures sont écrites', () => {
+  const C = '.journal.controles.soldes_banque[]', pose = (/** @type {(l: any[]) => void} */ f) => (/** @type {any} */ v) => { v.journal.controles.soldes_banque = copie(v.journal.controles_banque.soldes); f(v.journal.controles.soldes_banque); };
+  assert.deepEqual(abime(pose(() => {})), []);
+  assert.deepEqual(abime((v) => { v.journal.controles.soldes_banque = []; }), []);
+  assert.deepEqual(abime(pose((l) => { l[0].egal = false; })), [`${C}.egal=false(1)`]);
+  assert.deepEqual(abime(pose((l) => { l[1].date = '2031-11-30'; })), [`${C}.date=différent(1)`]);
+  assert.deepEqual(abime(pose((l) => { l[0].zorglub = 1; })), [`${C}.zorglub=champ inconnu(1)`]);
+});
+
+test('dépenses sans justificatif : un code de panne bloque', () => {
+  assert.deepEqual(abime((v) => { v.journal.sans_justificatif.code = 'reglages-absents'; }), ['.journal.sans_justificatif.code=présent(1)']);
+});
+
+test('statut des frais du notaire : somme gardée et solde imprimé connus, absents permis, rien d\'autre', () => {
+  const s = (/** @type {any} */ plus) => abimeS((v) => { v.statuts = [{ quoi: 'x', statut: 'prouve', raison: null, comptes: [], ...plus }]; });
+  assert.deepEqual(s({ garde: 5, solde_imprime: 3 }), []); assert.deepEqual(s({}), []);
+  assert.deepEqual(s({ garde: 5, solde_imprime: 3, zorglub: 1 }), ['.statuts[].zorglub=champ inconnu(1)']);
+});
+
 test('réglages : lus dans la configuration, prêts et intérêts courus compris', () => {
   assert.equal(REGLAGES.journaux, req('../config/journal-entites.json')); assert.equal(REGLAGES.prets, req('../config/classement.json').prets); assert.equal(REGLAGES.courus, req('../config/fin-lmnp.json').regularisation.comptes['1648']);
 });

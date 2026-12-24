@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import { faitsPiece, jeuPieces } from '../compta/faits/pieces-entite.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
 import { journalDe } from '../compta/faits/journal.js';
+import { jugerForme } from '../compta/preuves/forme-journaux.js';
 import { correctionsFiscales, reintegrationNotaire } from '../compta/faits/corrections-fiscales.js';
 
 const CONF = JSON.parse(fs.readFileSync('config/journal-entites.json', 'utf8')).entites.CHELSY;
@@ -263,4 +264,11 @@ test('v5 : case 330 de la liasse = ligne notaire + don par casesEntite (motif no
   const x = casesEntite({ an: 2029, cfg, journal: JOURNAL, liasse: null, regles: LIASSE_IS, corrections: { lignes: [{ motif: 'notaire', case: '330', centimes: 48500, raison: 'r' }, { motif: 'don', case: '330', centimes: 10000, raison: 'r' }] } }).cases['2033-B|330']; // inventé
   assert.equal(x.appli, 585); // inventé
   assert.doesNotMatch(String(x.raison), /non permis/);
+});
+
+test('lot champs-journaux-1 : frais du notaire prouvés, versement d\'un tiers : aucun champ de statut inconnu du juge, la ligne à prouver bloque', () => {
+  const r = run(jeuNot([R])), v = { statuts: r.statuts, ecritures: r.journal.ecritures.map((/** @type {any} */ x) => ({ lignes: x.lignes.map((/** @type {any} */ y) => ({ statut: y.statut })) })) };
+  assert.equal(st(r).statut, 'prouve'); assert.ok(Number.isInteger(st(r).garde));
+  const j = jugerForme(v, 'societe', {});
+  assert.deepEqual(j.inconnus, []); assert.ok(j.bloquants.some((x) => x.champ === '.ecritures[].lignes[].statut' && x.vu === 'a-prouver'));
 });
