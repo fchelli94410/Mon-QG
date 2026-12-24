@@ -1,6 +1,6 @@
 {
  "lot": "tva-plateformes-1",
- "code": "7bdb8362394adee660e04799f19d15d820a79796",
+ "code": "0a6f52683c2ab8d58933d94de13274f7ef49f89c",
  "cas": [
   {
    "cas": "Réservation Airbnb dont la facture, au nom du loueur, imprime la TVA française au taux normal, base + TVA = total, total = frais de l'export",
