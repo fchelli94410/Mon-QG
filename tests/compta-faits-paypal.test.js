@@ -103,7 +103,8 @@ test('PP1 : dépense, blocage, virement, remboursement, voyage personnel : un no
   const m = await essai({ octets: csv(lignes, 123456) });
   assert.equal(m.r.ok, true);
   assert.ok([...m.base.keys()].some((k) => k.startsWith('fait:paypal:')), 'la base du test porte bien ce qui est écrit');
-  const ecrit = JSON.stringify([...m.base]) + JSON.stringify(m.r);
+  // lot PP2 : le virement venu de la banque, son achat et le retrait sont dans un jeu à part (tests/compta-faits-paypal-banque.test.js)
+  const ecrit = JSON.stringify([...m.base].filter(([k]) => !k.includes('paypal-banque'))) + JSON.stringify(m.r);
   for (const x of ['Secret', 'Boutique', 'PRIVE', '777', '778', '77,', '-02-03', '-02-09', '-02-10', '123456', '127456']) assert.ok(!ecrit.replace(/[0-9a-f]{64}/g, '').includes(x), x);
 });
 
