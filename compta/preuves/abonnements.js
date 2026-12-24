@@ -38,6 +38,9 @@ export function abonnementsPayes(e) {
   /** @type {Map<string, number>} */ const parNumero = new Map(), numeroDe = (/** @type {any} */ u, /** @type {any} */ p) => `${u.regle}|${net(p.numero)}`;
   for (const { u, trouvees } of siennes) for (const p of trouvees) if (net(p.numero)) parNumero.set(numeroDe(u, p), (parNumero.get(numeroDe(u, p)) || 0) + 1);
   const dettes = e.ouvertures.filter((o) => o && /^(4|1648|1688)/.test(String(o.compte)));
+  /** @type {Map<string, number>} */ const parTiers = new Map(), solde = (/** @type {any} */ o) => (o.debit || 0) - (o.credit || 0);
+  for (const o of dettes) { const c = `${o.compte}|${o.aux || o.auxLib || ''}`; parTiers.set(c, (parTiers.get(c) || 0) + solde(o)); }
+  const ouverts = new Set([...dettes.map(solde), ...parTiers.values()].map(Math.abs));
   for (const { u, cles, trouvees } of siennes) out.set(String(u.id), juger(u, cles, trouvees));
   return out;
 
@@ -61,7 +64,7 @@ export function abonnementsPayes(e) {
     if (dit(p.remarque, [...cfg.comptes_pieces.doutes, ...b.arrets]) || (mots(p.remarque).match(/\b20\d\d\b/g) || []).some((a) => a !== String(an))) return 'abonnement : remarque de lecture à trancher';
     if ((parMois.get(moisDe(u, p)) || 0) > 1) return 'abonnement : deux factures ou deux prélèvements pour le même mois';
     if (net(p.numero) && (parNumero.get(numeroDe(u, p)) || 0) > 1) return 'abonnement : même numéro de facture pour deux prélèvements';
-    if (dettes.some((o) => Math.abs((o.debit || 0) - (o.credit || 0)) === ttc)) return 'abonnement : dette ou créance des à-nouveaux du même montant';
+    if (ouverts.has(ttc)) return 'abonnement : dette ou créance des à-nouveaux du même montant';
     if (dettes.some((o) => dit([o.aux, o.auxLib, o.lib, o.compteLib].filter(Boolean).join(' '), r.vendeur))) return 'abonnement : dette ou créance des à-nouveaux du même opérateur';
     if (e.deja.has(ttc)) return 'abonnement : charge ou dette du même montant déjà dans une autre écriture';
     if (e.pieces.credits.some((/** @type {any} */ c) => c.montant === ttc && jours(u.date, c.date) >= 0 && jours(u.date, c.date) <= cfg.comptes_pieces.delai_remboursement_jours)) return 'abonnement : crédit du même montant dans les jours qui suivent, remboursement possible';

@@ -49,6 +49,7 @@ test('mois sans facture, montant lu par OCR, biens à quote-part : raisons d\'av
 test('à-nouveaux : même montant, même opérateur ou non fournis = à prouver ; autre tiers, autre montant sans effet', () => {
   const o = (x) => ({ e: { ouvertures: [...OUV, x] } });
   non([5], o({ compte: '401000', auxLib: 'Y', debit: 0, credit: M }), /à-nouveaux.*même montant/); non([5], o({ compte: '409000', debit: M, credit: 0 }), /même montant/); non([5], o({ compte: '401000', auxLib: 'ZORGTEL', debit: 0, credit: 9 }), /même opérateur/); non([5], o({ compte: '401ZORG', lib: 'Zorgtel', debit: 0, credit: 9 }), /même opérateur/);
+  non([5], { e: { ouvertures: [...OUV, { compte: '401000', auxLib: 'Y', debit: 0, credit: M - 34 }, { compte: '401000', auxLib: 'Y', debit: 0, credit: 34 }] } }, /même montant/); // en deux lignes du même tiers
   assert.match(faire([5], { e: { ouvertures: null } }).x[0].raison, /^à-nouveaux non fournis/); oui([5], o({ compte: '401000', auxLib: 'Y', debit: 0, credit: M + 1 }));
 });
 
@@ -90,6 +91,11 @@ test('charge du même montant déjà dans une écriture reçue : à prouver', ()
 test('crédit de l\'opérateur : jamais relié ; liste absente, vide, mal formée ou règle inconnue : rien de relié, jamais une exception', () => {
   const x = faire([5], { ligne: { montant: M } }).x[0]; assert.equal(x.statut, 'a-prouver'); assert.equal(x.credit, M);
   for (const abonnements of [undefined, null, {}, { ...ABOS, regles: [] }, { ...ABOS, regles: null }, { ...ABOS, regles: [{ regle: 'box' }] }, { ...ABOS, regles: [{ regle: 'zzz', vendeur: ['zorgtel'] }] }, { ...ABOS, delai_jours: 'x' }, { ...ABOS, arrets: null }]) assert.equal(faire([5], { cfg: { ...CFG, abonnements } }).x[0].statut, 'a-prouver');
+});
+
+test('part d\'une ligne partagée : jamais reliée par une facture d\'abonnement', () => {
+  const l = L(5, { montant: -2 * M }), us = [1, 2].map((k) => ({ ...U(l), id: `${cle(l)}#${k}`, montant: -M, date_achat: l.date })), { j } = faire([], { plus: us.map((u) => ({ l, u })), pieces: [P(5)], e: { banque: [l], verdicts: { ok: true, sha: 'x', parLigne: new Map(us.map((u) => V(u, ['f5#1']))) } } });
+    const xs = j.ecritures.filter((e) => String(e.source).startsWith(cle(l))).flatMap((e) => e.lignes).filter((y) => y.compte === '626100'); assert.equal(xs.length, 2); for (const x of xs) assert.equal(x.statut, 'a-prouver');
 });
 
 test('même entrée dans un autre ordre : même journal ; règles de la configuration connues du classement', () => {
