@@ -2,8 +2,11 @@
 // écartée (« Ne pas compter »). Règle comptable : config/decisions-compta.json › lmnp-sans-justificatif ; natures, comptes et refus :
 // config/journal-entites.json › lmnp.sans_justificatif. Ne touche qu'un débit « pièce attendue » : tout autre cas garde son écriture et la
 // décision est refusée avec un code (ordre unique, premier motif gagnant). Une dépense validée reste « à prouver » : jamais prouvée.
-// Limites dites : pièce à un autre montant ou hors de la fenêtre du juge, paiement groupé, achat fractionné, remboursement groupé ou après
-// le délai, charge à cheval sur deux années : pas vus. Fonctions pures ; montants en centimes. Cas : docs/lancements/LOT-SJ-1.json.
+// Limites dites : pièce à un autre montant ou hors de la fenêtre du juge, paiement groupé, achat fractionné, charge à cheval sur deux
+// années : pas vus. Fonctions pures ; montants en centimes. Cas : docs/lancements/LOT-SJ-1.json.
+// Lot SJ-4 (24/12/2026) : « compter » refusé aussi si le bénéficiaire n'est pas connu (virement, chèque, service de paiement, relevé sans
+// mode de paiement), si le marchand a remboursé ensuite, ou si l'adresse de livraison n'est pas lue. Aucun montant n'est marié à un autre.
+// Pas vus : remboursement sur un autre compte, sous un autre nom, en bon d'achat, après le délai. Cas : docs/lancements/LOT-SJ-4.json.
 
 export const VERSION_DECISIONS = 'sans-justificatif-1';
 export const CHOIX = ['compter', 'ne-pas-compter'];
@@ -15,12 +18,19 @@ export const net = (/** @type {any} */ s) => mots(s).replace(/ /g, '');
 const dateOk = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
 const jours = (/** @type {string} */ de, /** @type {string} */ a) => (Date.parse(a) - Date.parse(de)) / 86400000;
 
+/** mots du libellé qui peuvent nommer un marchand : trois lettres au moins, sans chiffre, hors des mots de banque réglés @param {any} s @param {Set<string>} vides */
+const motsUtiles = (s, vides) => mots(s).trim().split(' ').filter((m) => m.length >= 3 && !/\d/.test(m) && !vides.has(m));
+
 /** erreurs du bloc sans_justificatif ; bloc absent = aucune (décisions alors refusées) @param {any} b @returns {string[]} */
 export function erreursSansJustificatif(b) {
   if (b === undefined) return [];
   if (!objet(b)) return ['sans_justificatif : bloc attendu'];
   /** @type {string[]} */ const err = [], listes = [b.regles_refusees, b.mots_refuses];
   if (!listes.every((l) => Array.isArray(l) && l.every((x) => typeof x === 'string' && net(x) !== ''))) err.push('sans_justificatif : listes de mots attendues (regles_refusees, mots_refuses)');
+  const texte = (/** @type {any} */ l) => Array.isArray(l) && l.length > 0 && l.every((x) => typeof x === 'string' && net(x) !== ''), bi = b.beneficiaire_inconnu, m = b.remboursement_marchand;
+  if (!objet(bi) || !texte(bi.mots) || !texte(bi.comptes_sans_mode)) err.push('sans_justificatif : beneficiaire_inconnu avec mots et comptes_sans_mode attendu');
+  if (!objet(b.livraison_inconnue) || !texte(b.livraison_inconnue.regles)) err.push('sans_justificatif : livraison_inconnue avec regles attendu');
+  if (!objet(m) || !texte(m.mots_vides) || !(Number.isInteger(m.delai_jours) && m.delai_jours > 0 && m.delai_jours <= 366)) err.push('sans_justificatif : remboursement_marchand avec delai_jours et mots_vides attendu');
   const ns = Array.isArray(b.natures) ? b.natures : [];
   if (!ns.length || !ns.every((/** @type {any} */ n) => objet(n) && typeof n.id === 'string' && n.id !== '' && typeof n.lib === 'string' && n.lib !== '' && (n.compte === null || /^6\d{5}$/.test(String(n.compte))))) err.push('sans_justificatif : natures avec id, lib et compte de classe 6 (ou null) attendues');
   else if (new Set(ns.map((/** @type {any} */ n) => n.id)).size !== ns.length) err.push('sans_justificatif : nature en double');
@@ -40,14 +50,15 @@ export function lireDecisions(v) {
 /**
  * Juge les décisions pendant la construction du journal.
  * @param {{ an: number, cfg: any, decisions: any, libelles: any, verdicts: any, biens: Map<string, string> | null, quotes: Set<string> | null,
- *   credits: { date: string, montant: number }[], deja: Set<number>, verifiable: boolean, blocage: string | null, doubles: Set<string> }} e
+ *   credits: { date: string, montant: number, compte?: string, libelle?: string | null }[], deja: Set<number>, verifiable: boolean, blocage: string | null, doubles: Set<string>, regles?: Map<string, any> }} e
  *   cfg : configuration du journal ; libelles : id d'unité → libellé de base-banque ; biens : nom net → identifiant ; quotes : noms nets des
  *   biens à quote-part non prouvée ; deja : montants des charges et dettes écrites ailleurs ; verifiable : ces écritures sont fournies ;
- *   blocage : réserve des à-nouveaux ; doubles : lignes de banque répétées
+ *   blocage : réserve des à-nouveaux ; doubles : lignes de banque répétées ; regles : règles de config/classement.json par identifiant
  */
 export function jugeDecisions(e) {
   const { an, cfg, verdicts, credits } = e, decisions = new Map(Object.entries(objet(e.decisions) ? e.decisions : {})), libelles = objet(e.libelles) ? e.libelles : {};
   const b = cfg.sans_justificatif, delai = cfg.comptes_pieces.delai_remboursement_jours, plafond = cfg.comptes_pieces.plafond_consommable;
+  const vides = new Set(b ? b.remboursement_marchand.mots_vides.map((/** @type {string} */ m) => net(m)) : []);
   /** @type {any[]} */ const comptees = [], /** @type {any[]} */ nonComptees = [], /** @type {{ ligne: string, code: string }[]} */ refusees = [];
   const vues = new Set(), /** @type {Map<string, any>} */ examinees = new Map();
   const libelleDe = (/** @type {any} */ u) => (Object.hasOwn(libelles, u.id) && typeof libelles[u.id] === 'string' ? libelles[u.id] : null);
@@ -75,6 +86,17 @@ export function jugeDecisions(e) {
   const partPrivee = (/** @type {any[]} */ noms) => !e.quotes || noms.some((n) => /** @type {Set<string>} */ (e.quotes).has(net(n)));
   const contraire = (/** @type {any} */ u, /** @type {string} */ lib) => [...b.regles_refusees, ...cfg.comptes_pieces.regles_en_attente].includes(u.regle) || b.mots_refuses.some((/** @type {string} */ m) => mots(lib).includes(mots(m)));
 
+  const categorieDe = (/** @type {any} */ u) => ((e.regles && e.regles.get(u.regle)) || {}).categorie || {};
+  /** ce qui manque pour croire une dépense sans papier : qui est payé, combien au bout du compte, pour où ; ou null */
+  const nonEtabli = (/** @type {any} */ u, /** @type {string} */ lib) => {
+    // la règle qui nomme le bénéficiaire et sa charge (le syndic) suffit ; le type de la ligne, lui, change avec la part privée
+    if (categorieDe(u).type !== 'lmnp' && b.beneficiaire_inconnu.mots.some((/** @type {string} */ m) => mots(lib).includes(mots(m)))) return 'beneficiaire-inconnu';
+    const date = dateOk(u.date_achat) ? u.date_achat : u.date, marchand = motsUtiles(lib, vides)[0], limite = b.remboursement_marchand.delai_jours;
+    if (marchand && credits.some((c) => c.compte === u.compte && jours(date, c.date) >= 0 && jours(date, c.date) <= limite && motsUtiles(c.libelle, vides).includes(marchand))) return 'marchand-a-rembourse';
+    if (b.livraison_inconnue.regles.includes(u.regle)) return 'livraison-inconnue';
+    return b.beneficiaire_inconnu.comptes_sans_mode.includes(u.compte) ? 'beneficiaire-inconnu' : null;
+  };
+
   /** motif de refus commun aux deux choix */
   const commun = (/** @type {any} */ u, /** @type {any} */ d, /** @type {string} */ datePayee) => {
     const non = nonTranchable(u), lib = libelleDe(u);
@@ -87,8 +109,10 @@ export function jugeDecisions(e) {
   const refusConnu = (/** @type {any} */ u) => {
     const bien = e.biens && u.bien ? e.biens.get(net(u.bien)) : undefined;
     if (!e.biens || (u.bien && !bien)) return 'logement-a-dire';
-    if (partPrivee(bien ? [u.bien, bien] : [])) return 'part-privee';
+    if (categorieDe(u).quotePart || partPrivee(bien ? [u.bien, bien] : [])) return 'part-privee';
     if (contraire(u, String(libelleDe(u)))) return 'nature-contraire';
+    const manque = nonEtabli(u, String(libelleDe(u)));
+    if (manque) return manque;
     return e.deja.has(-u.montant) ? 'deja-en-charge-possible' : null;
   };
   /** examen d'un débit « pièce attendue », tranché ou non : ce que l'écran peut proposer */
@@ -103,10 +127,13 @@ export function jugeDecisions(e) {
     if (d.annee_charge !== an) return { code: 'autre-annee' };
     const bien = e.biens && d.bien ? e.biens.get(net(d.bien)) : undefined;
     if (!bien || (u.bien && /** @type {Map<string, string>} */ (e.biens).get(net(u.bien)) !== bien)) return { code: 'logement-a-dire' };
+    if (categorieDe(u).quotePart) return { code: 'part-privee' }; // la ligne nomme son logement : en choisir un autre ne l'ôte pas
     if (partPrivee([d.bien, bien])) return { code: 'part-privee' };
     const nature = b.natures.find((/** @type {any} */ n) => n.id === d.nature);
     if (!nature || !nature.compte) return { code: 'nature-sans-compte' };
     if (contraire(u, d.libelle)) return { code: 'nature-contraire' };
+    const manque = nonEtabli(u, d.libelle);
+    if (manque) return { code: manque };
     if (nature.plafond && -u.montant > plafond) return { code: 'a-immobiliser-possible' };
     if (e.deja.has(-u.montant)) return { code: 'deja-en-charge-possible' };
     return { nature };
@@ -131,7 +158,7 @@ export function jugeDecisions(e) {
       if (r.code !== undefined) return refuser(r.code);
       comptees.push({ source: id, compte: String(r.nature.compte), montant: -u.montant });
       return { contre: String(r.nature.compte), prouve: false, lib: null, raison: ['sans justificatif : validé par l\'utilisateur', e.blocage, r.nature.periode ? 'période non lue : charge d\'un autre exercice possible' : null,
-        e.verifiable ? null : 'double charge non vérifiée', jours(u.date, `${an}-12-31`) < delai /* carte : date du prélèvement, plus tard que l'achat */ ? 'remboursement après le 31/12 non vérifié' : null].filter(Boolean).join(' ; ') };
+        e.verifiable ? null : 'double charge non vérifiée', jours(u.date, `${an}-12-31`) < Math.max(delai, b.remboursement_marchand.delai_jours) /* carte : date du prélèvement, plus tard que l'achat */ ? 'remboursement après le 31/12 non vérifié' : null].filter(Boolean).join(' ; ') };
     },
     /** bilan des décisions, une fois toutes les lignes écrites ; une décision sans ligne écrite est « ligne-inconnue » */
     bilan() {

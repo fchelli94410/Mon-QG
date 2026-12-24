@@ -1,0 +1,101 @@
+{
+ "lot": "sejour-compte-bien-1",
+ "demande": [
+  "Écart n° 5 des comptes sans cause (coordinateur, 24/12/2026) : le séjour à recevoir au 31/12 est écrit sur les comptes généraux de loyer et de commission ; le ranger au compte de loyer de son logement et au compte des commissions de plateforme, comme les autres séjours. Aucun effet sur le résultat."
+ ],
+ "existant": "Base fa4276dd (origin/recette). compta/preuves/regularisation.js écrit le 418 avec compte_produit et compte_commission de config/fin-lmnp.json. compta/preuves/journal-fin-annee.js › reprises contrôle ces comptes (attendus, defaut) puis recopie l'écriture. compta/preuves/journal-plateformes.js › compteLoyer (bien → compte de loyer unique du plan) et la règle « Commissions » de config/plan-comptable-lmnp.json servent déjà à tous les autres séjours. Le résultat du 418 (sejours-a-recevoir.js) porte la liste « sejours » avec plateforme, numéro et bien ; api/_compta_journal_lmnp.js passe déjà biensConnus.",
+ "preuve_de_fin": "tests/sejour-compte-bien.test.js écrit et vu rouge avant le code, un essai au moins par cas, données inventées ; suite complète à 0 échec. Vraies données en lecture seule, hors dépôt : une écriture, mêmes montants, compte du logement et compte des commissions, statut inchangé.",
+ "cas_reels": [
+  {
+   "cas": "Séjour de fin décembre versé en janvier, bien connu avec un seul compte de loyer.",
+   "attendu": "418 inchangé ; produit au compte de loyer du bien ; commission au compte des commissions de plateforme ; mêmes montants, même statut.",
+   "piege": false
+  },
+  {
+   "cas": "Deux séjours de deux biens différents.",
+   "attendu": "Chacun au compte de son bien.",
+   "piege": true
+  },
+  {
+   "cas": "Séjour sans commission.",
+   "attendu": "Deux lignes seulement.",
+   "piege": true
+  },
+  {
+   "cas": "Bien absent du séjour, inconnu, sans compte de loyer ou avec deux comptes possibles ; liste des biens non fournie.",
+   "attendu": "Écriture gardée, jamais perdue : produit au compte de loyer général, commission quand même au compte des commissions ; toutes ses lignes deviennent « à prouver », raison « compte de loyer du logement non trouvé » ajoutée à celle d'origine.",
+   "piege": true
+  },
+  {
+   "cas": "Séjour introuvable ou en double dans la liste du module, ou numéro qui n'est que le début d'un autre.",
+   "attendu": "Correspondance exacte de la source (année, plateforme, numéro) et unique ; sinon aucun bien deviné : comme le cas précédent.",
+   "piege": true
+  },
+  {
+   "cas": "Extourne du 1er janvier suivant.",
+   "attendu": "Mêmes comptes que l'écriture d'origine, en sens inverse.",
+   "piege": true
+  },
+  {
+   "cas": "Exercice suivant : séjour fini avant le 31/12 et versé en janvier.",
+   "attendu": "Hors de ce lot : l'extourne listée porte seulement les mêmes comptes que l'écriture d'origine ; son passage au journal suivant n'est pas codé et reste signalé.",
+   "piege": true
+  },
+  {
+   "cas": "Écriture du module d'origine sur un compte hors liste, sens inversé ou déséquilibrée.",
+   "attendu": "Écartée comme aujourd'hui : le contrôle se fait sur les comptes d'origine, avant le rangement.",
+   "piege": true
+  },
+  {
+   "cas": "Intérêts courus (1648) dans le même passage.",
+   "attendu": "Comptes inchangés.",
+   "piege": true
+  },
+  {
+   "cas": "Bien écrit autrement (« bienun », « Bien Un »).",
+   "attendu": "Reconnu par la règle en place (même bien), même compte.",
+   "piege": true
+  },
+  {
+   "cas": "Journal déjà rangé avec l'ancienne version.",
+   "attendu": "La version du module change : le journal rangé est refait au passage suivant.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Liste des séjours ou des biens illisible : compte général gardé, « à prouver », jamais une exception.",
+  "service_sature": "Sans objet : fonction pure, aucune lecture ni service.",
+  "donnee_absente": "Biens connus absents, bien absent ou séjour absent : compte général et raison écrite. Les dotations, intérêts et dettes du même passage restent écrits."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a3d5d6d28d35f1615 (Sonnet, neuf, n'a pas écrit la fiche)",
+  "verdict": "pro",
+  "avis": "Verdict pro, aucun GRAVE. Trois MOYEN et trois FAIBLE, tous repris dans les cas et les pannes : exercice suivant sorti du lot, version du module, liste des biens absente, commission toujours rangée, correspondance exacte, bien écrit autrement."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Écriture du 418 déjà en ligne et lue en base le 24/12 : un séjour, statut prouvé, bien noté dans la liste."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Fil « Finir déficits », seul voisin sur journal-fin-annee.js, prévenu que ce lot touche seulement la reprise du 418 ; journal-lmnp.js et api/_compta_journal_lmnp.js jamais touchés."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Tout est déjà dans la liasse rangée : aucun document relu, aucune lecture neuve."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Aucun montant ne change ; le seul risque est un mauvais logement, évité par une correspondance exacte et unique."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; le journal est refait au passage suivant."
+  }
+ },
+ "hors_lot": [
+  "Ménage de la conciergerie de Courbevoie (écart n° 4) : la règle lmnp-facture-conciergerie-mensuelle, jugée « pro », le garde au 622 par choix de présentation ; rien à coder.",
+  "Passage de l'extourne du 418 dans le journal de l'année suivante (extournes-ouverture.js ne traite que le 408) : une extourne seule donnerait un produit négatif, un séjour à cheval sans extourne serait compté deux fois ; signalé au coordinateur."
+ ]
+}

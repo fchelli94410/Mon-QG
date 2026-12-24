@@ -1,0 +1,113 @@
+{
+  "lot": "VR-1",
+  "objet": "Deux grands livres différents pour une société et une année : aucun chiffre du cabinet, jamais un mélange",
+  "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
+  "relecteur": "agents indépendants a90cb5fcf3bccd648 puis a4c454433472d73e3",
+  "verdict": "pro",
+  "graves": 0,
+  "refus": [],
+  "regles_comptables": "aucune : le grand livre du cabinet sert seulement à comparer ; aucun calcul ni règle du journal changé, seulement le choix du document lu",
+  "base": "34cc379a1a46ef4c12a0ca049c4824fc9623902e",
+  "relu": "97c8331d536c5bccc45539ff32ecd03f24ab3d38",
+  "rapport": "docs/lots/LOT-VR-1-relecture.md",
+  "rapport_sha256": "63cd279ccb3bfb69fb1ce6066dc465770a4dca857d84d4a964e3e2210f2bffa1",
+  "fin": {
+    "points": [
+      {
+        "demande": "Franck, 23/12/2026 (écrit) : « ça veut dire comment on fait quand je serai plus là pour vérifier à chaque fois quand ça sera notre utilisateur »",
+        "fait": true,
+        "preuve": "L'appli s'en aperçoit seule : deux grands livres différents rangés = aucun chiffre du cabinet, robot rouge, raison écrite dans le journal ; essais « original et rectifié », « journal : deux grands livres en base »"
+      },
+      {
+        "demande": "Coordinateur, 23/12/2026 : repartir du besoin (un document remplacé ne doit jamais donner un ancien chiffre), garder le plus petit morceau utile",
+        "fait": true,
+        "preuve": "Plus petit morceau : quatre changements, aucun choix automatique de version ; cas essayés d'abord sur le code en ligne ; tests/deux-grands-livres.test.js"
+      },
+      {
+        "demande": "Coordinateur, 23/12/2026 : FCI et Chelsy ne lisent jamais deux grands livres ensemble",
+        "fait": true,
+        "preuve": "Rangement, inventaire et journal des deux sociétés ; essais joués pour FCI et CHELSY"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Un seul grand livre rangé (les deux sociétés en 2025)",
+        "fait": true,
+        "preuve": "tests/deux-grands-livres.test.js : « un seul grand livre, aucun (mêmes champs, mêmes valeurs) ; journal : un seul grand livre = rien ne change » : passe ; vu : Même jeu, même clé, même inventaire, même journal"
+      },
+      {
+        "cas": "Aucun grand livre rangé",
+        "fait": true,
+        "preuve": "tests/deux-grands-livres.test.js : « un seul grand livre, aucun » : passe ; vu : « absent », comme aujourd'hui"
+      },
+      {
+        "cas": "Original et rectifié côte à côte (aujourd'hui : totaux mêlés)",
+        "fait": true,
+        "preuve": "tests/deux-grands-livres.test.js : « original et rectifié » : passe ; vu : Aucun total, aucune écriture, la raison en tête des points à prouver, ouverture suivante refusée"
+      },
+      {
+        "cas": "Les mêmes, noms dans l'ordre inverse (aujourd'hui : l'ancien chiffre gagne)",
+        "fait": true,
+        "preuve": "tests/deux-grands-livres.test.js : « original et rectifié (ordre inverse, même clé) » : passe ; vu : Même résultat"
+      },
+      {
+        "cas": "Le rectifié supprime un compte (aujourd'hui : le compte reste, sans note)",
+        "fait": true,
+        "preuve": "tests/deux-grands-livres.test.js : « original et rectifié (aucun total, donc aucun compte) » : passe ; vu : Le compte n'apparaît nulle part"
+      },
+      {
+        "cas": "Même fichier rangé deux fois sous deux noms (aujourd'hui : « imprimé deux fois », ouverture bloquée)",
+        "fait": true,
+        "preuve": "tests/deux-grands-livres.test.js : « copie exacte » : passe ; vu : Un seul document, mêmes chiffres, aucun point à prouver de plus, ouverture non bloquée"
+      },
+      {
+        "cas": "Trois fichiers : l'original, sa copie et le rectifié",
+        "fait": true,
+        "preuve": "tests/deux-grands-livres.test.js : « l'original, sa copie et le rectifié » : passe ; vu : Deux contenus : aucun chiffre"
+      },
+      {
+        "cas": "Grand livre reçu en deux morceaux",
+        "fait": true,
+        "preuve": "tests/deux-grands-livres.test.js : « original et rectifié : deux contenus différents, le code ne distingue pas les morceaux d'une version » : passe ; vu : Aucun chiffre (jamais vu dans nos dossiers ; prudent)"
+      },
+      {
+        "cas": "Deux versions alors qu'un ancien inventaire est rangé (aujourd'hui : le journal le reprend)",
+        "fait": true,
+        "preuve": "tests/deux-grands-livres.test.js : « journal : deux grands livres en base ; inventaire : jamais calculé sur deux grands livres » : passe ; vu : Inventaire non recalculé, avec la raison, et non repris par le journal"
+      },
+      {
+        "cas": "Deux versions, puis un des deux fichiers retiré",
+        "fait": true,
+        "preuve": "tests/deux-grands-livres.test.js : « un des deux retiré » : passe ; vu : Le jeu redevient celui du restant, même clé qu'avant le doute : ses chiffres, ses refus de lecture et seulement les siens ; un ancien inventaire peut rester si le nouveau échoue (hors lot, robot rouge)"
+      },
+      {
+        "cas": "Une version au total illisible, trois passages de suite avec les deux fichiers",
+        "fait": true,
+        "preuve": "tests/deux-grands-livres.test.js : « trois passages de suite » : passe ; vu : Le jeu ne change pas d'un passage à l'autre, aucune liste qui grossit"
+      },
+      {
+        "cas": "Écritures de banque ou d'ouverture reprises du grand livre du cabinet, avec deux versions",
+        "fait": true,
+        "preuve": "tests/deux-grands-livres.test.js : « journal : deux grands livres en base, pour CHELSY et FCI (écritures du cabinet non données au calcul, contrôles faux) » : passe ; vu : Non reprises ; contrôles du journal faux, robot rouge"
+      },
+      {
+        "cas": "Mélange de deux versions déjà en base avant ce lot",
+        "fait": true,
+        "preuve": "tests/deux-grands-livres.test.js : « journal : deux grands livres en base, avec des totaux mêlés déjà rangés » : passe ; vu : Refusé par le journal"
+      },
+      {
+        "cas": "Deux plaquettes différentes",
+        "fait": true,
+        "preuve": "tests/deux-grands-livres.test.js : « code des plaquettes inchangé ; tests/chelsy-c2-2a4b-branchement.test.js passe » : passe ; vu : À prouver, comme aujourd'hui"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "document sans total lu : compte comme un contenu différent (essai « un des deux retiré », version illisible) ; envoi illisible : garde existante inchangée",
+      "service_sature": "lecture du dossier et de la base inchangée : erreur du passage, rien écrit",
+      "donnee_absente": "aucun grand livre : « absent », essai « un seul grand livre, aucun »"
+    },
+    "tests": "npm test complet le 24/12/2026 : 10 153 essais, 9 900 réussis, 0 échec, 253 sautés (clé des vraies données absente sur ce poste) ; un essai précisé ensuite, relancé seul : 9 sur 9. Limites : deux grands livres neufs de plus de 2,5 Mo ensemble (refus de lecture du premier perdus) ; ancien inventaire quand un seul grand livre reste et que son inventaire échoue (lot suivant).",
+    "retour_arriere": "git revert du lot : aucune forme de fait changée, le passage suivant refait le jeu",
+    "controle_en_ligne": "après le passage des robots des deux sociétés, en lecture seule : jeux grand livre et inventaire 2025 à la même clé qu'avant ; journal 2025 sans point « grand livre du cabinet »"
+  }
+}

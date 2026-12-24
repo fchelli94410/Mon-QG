@@ -81,7 +81,7 @@
 import { createRequire } from 'node:module';
 import { types, isDeepStrictEqual } from 'node:util';
 import { lireLigneFec, codeJournal, dateOk } from './ligne-fec.js';
-import { net as netJoindre, MOTS_VIDES, TYPES_DEPENSE } from './joindre.js';
+import { net as netJoindre, MOTS_VIDES, TYPES_DEPENSE, pieceVerifiee, pieceLueOcr } from './joindre.js';
 import { MOTS_METIER } from './ecarts.js';
 import { METIERS } from './gerants.js';
 import { figer, elements, proprietes, ecartsAuRecalcul, moisHorsFenetre } from './acquisitions-outils.js';
@@ -281,7 +281,7 @@ function contextePreuve({ an, pieces = [], liens = [], lignes = [], actes = [], 
     }
     // lot A-5a-2a2b (GRAVE 1) : chaque pièce du groupe est une dépense LMNP (ni devis ni avoir) de montant > 0 vérifié, du même bien
     const sain = [...groupe].every((c) => { const p = pieceDe.get(c);
-      return !!p && p.domaine === 'lmnp' && TYPES_DEPENSE.includes(p.type) && Number.isSafeInteger(p.montant) && p.montant > 0 && (p.montant_verifie === true || (p.montant_ocr === true && groupe.size === 1))
+      return !!p && p.domaine === 'lmnp' && TYPES_DEPENSE.includes(p.type) && Number.isSafeInteger(p.montant) && p.montant > 0 && (pieceVerifiee(p) || (pieceLueOcr(p) && groupe.size === 1))
         && !!bien && B.idDe(bienAchat(p)) === bien; });
     /** @type {string[]} */ const r = sain ? [] : [R('paiement-gerant-groupe-non-prouve')];
     const lus = [...faits].map((x) => (faitDe.has(x) ? faitDe.get(x) : null));
@@ -574,7 +574,7 @@ export function acquisitionsLmnp(e) {
         else if (g) { a.paiement = { lignes: [], gerant: g.source, faits: g.faits }; const rg = P.raisonsGerant(retenue.cle, bien, retenue.date); raisons.push(...rg); paye = !rg.length; }
         else raisons.push(R('paiement-absent'));
       }
-      if (retenue.montant_verifie !== true && !(retenue.montant_ocr === true && paye)) raisons.push(R('montant-non-verifie'));
+      if (!pieceVerifiee(retenue) && !(pieceLueOcr(retenue) && paye)) raisons.push(R('montant-non-verifie'));
     }
     // lot A-5a-4 : contrepartie 108 sans compte de banque au FEC : pas un apport seulement si payé par la banque d'un compte suivi
     const ke = cleEcriture(l);
