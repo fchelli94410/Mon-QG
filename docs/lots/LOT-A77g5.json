@@ -2,14 +2,14 @@
  "lot": "A77g5",
  "objet": "Comptes que le journal LMNP ne lit pas : questions, réponses de la seule personne connectée et jugement (étape 77, g5)",
  "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
- "relecteur": "agents indépendants a58975454c87f24a5 (première version) et a4f12c67496c29001 (version finale)",
+ "relecteur": "agents indépendants a58975454c87f24a5 (première version), a4f12c67496c29001 (code final) et a31a8a43067ef6426 (essais retouchés)",
  "verdict": "pro",
  "graves": 0,
  "refus": [],
  "base": "91f0727b2415d61c3504e05b9ea65e4d1f17ba6c",
- "relu": "74e8a2464569991a38533ddd95e621808c8e7312",
+ "relu": "bee9aab06d039dde804fea7334b235663eb5c5de",
  "rapport": "docs/lots/LOT-A77g5-relecture.md",
- "rapport_sha256": "7dc2c61a0eddcc62eba0597b63b2978ed89bffb7176d9cb17ebec61584f36c63",
+ "rapport_sha256": "5e378980aed89d086f66f127a1ce72ae7c6efdca272f9422fd53abff586282e8",
  "regles_comptables": "aucune : aucun journal ne lit encore ces réponses ; aucun montant, compte, case ni statut ne change",
  "fin": {
   "points": [
