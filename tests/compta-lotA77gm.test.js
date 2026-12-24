@@ -104,7 +104,7 @@ test('référence rendue telle que le journal la donne ; nulle part il n\'est di
   const g = grandLivre(range([achat('f', { piece: 'F1' }), achat('regul-418100-recevoir-1', { piece: 'recevoir-1' }), achat('zz')]), AN);
   assert.deepEqual(compte(g, '615200').lignes.map((/** @type {any} */ x) => x.reference), ['F1', 'recevoir-1', 'zz'], 'numéro de facture ou code interne : recopié');
   assert.deepEqual(new Set(g.comptes.flatMap((/** @type {any} */ c) => c.lignes.map((/** @type {any} */ l) => l.origine))), new Set(['à-nouveau', 'ligne de relevé', 'écriture de l’appli']));
-  assert.deepEqual(g.limites, ['La référence est celle du journal : elle ne prouve pas qu’une pièce existe.', 'À-nouveaux, plateformes, gérants, conciergerie et pièces arrivés après la date du calcul : non comparés.']);
+  assert.deepEqual(g.limites, ['La référence est celle du journal : elle ne prouve pas qu’une pièce existe.', 'Changés après la date du calcul, ceux-ci ne sont pas vus : à-nouveaux, journal de banque, tableaux de prêt, plateformes, gérants, conciergerie, autre profil, pièces, réglages de TVA et de taxe de séjour.']);
   const textes = JSON.stringify({ ...g, limites: [], comptes: g.comptes.map((/** @type {any} */ c) => ({ ...c, intitule: null, lignes: c.lignes.map((/** @type {any} */ l) => ({ ...l, raison: null })) })) });
   assert.doesNotMatch(textes, /pi[eè]ce|facture/i);
   const v = range(); delete v.journal.ecritures[0].piece;
@@ -122,12 +122,14 @@ test('intitulé propre, sinon celui du plan comptable au début le plus long, si
 
 test('export : état en tête, une ligne par ligne, colonnes jamais décalées, aucun calcul lancé par un libellé', () => {
   const g = grandLivre(range(), AN), texte = csvGrandLivre(g), L = texte.slice(1).split('\r\n');
-  assert.deepEqual([texte[0], ...L.slice(0, 8)], ['\uFEFF', `Grand livre de contrôle ${AN}, brouillon`, `Journal calculé le;${MAJ}`, 'Limite;La référence est celle du journal : elle ne prouve pas qu’une pièce existe.', 'Limite;À-nouveaux, plateformes, gérants, conciergerie et pièces arrivés après la date du calcul : non comparés.', 'Réserves ouvertes;validation-dans-un-autre-lot, plateformes-incompletes (2)', 'Lignes à prouver;1', 'Écritures refusées, absentes d’ici;0', '']);
+  assert.deepEqual([texte[0], ...L.slice(0, 8)], ['\uFEFF', `Grand livre de contrôle ${AN}, brouillon`, `Journal calculé le;${MAJ}`, 'Limite;La référence est celle du journal : elle ne prouve pas qu’une pièce existe.', 'Limite;Changés après la date du calcul, ceux-ci ne sont pas vus : à-nouveaux, journal de banque, tableaux de prêt, plateformes, gérants, conciergerie, autre profil, pièces, réglages de TVA et de taxe de séjour.', 'Réserves ouvertes;validation-dans-un-autre-lot, plateformes-incompletes (2)', 'Lignes à prouver;1', 'Écritures refusées, absentes d’ici;0', '']);
   assert.equal(L.length, 9 + g.lignes + g.comptes.length + 1);
   const champs = (/** @type {string} */ l) => (l.match(/("(?:[^"]|"")*"|[^;]*)(?:;|$)/g) || []).length - (l.endsWith(';') ? 0 : 1);
   for (const l of L.slice(8, -1)) assert.equal(champs(l), 14, l);
   const carte = /** @type {string} */ (L.find((l) => l.includes('SOMME')));
   assert.equal(carte, `471000;Comptes d'attente;02/03/${AN};BQ1;BQ1-000002;ligne de relevé;r|2;"'=SOMME(A1) ; ""carte"" suite";;150,00;0,00;150,00;à prouver;aucune pièce reliée`); // inventé
+  const virgule = range(); virgule.journal.ecritures[0].lib = 'a;b';
+  assert.ok(csvGrandLivre(grandLivre(virgule, AN)).includes(';"a;b";'), 'point-virgule seul : libellé entre guillemets');
   assert.ok(L.includes(`164120;Emprunts auprès des établissements de crédit;01/01/${AN};AN;AN-000001;à-nouveau;AN${AN};À-nouveaux;;0,00;700,00;-700,00;prouvé;`), 'montant négatif laissé en nombre'); // inventé
 });
 
@@ -172,7 +174,7 @@ test('adresse : journal en cours de réécriture, ou une de ses sources changée
 });
 
 test('adresse : pas calculé, en erreur, différent de la balance : dit en clair ; base muette : 503, jamais une liste vide', async () => {
-  assert.deepEqual([(await appel(`&an=${AN}`, { depot: depotMemoire([]) })).c.code, (await (await monde((x) => { x.v.erreur = 'banque-absente'; delete x.v.journal; })).appel(`&an=${AN}`)).c.code], ['pas-calcule', 'journal-en-erreur']);
+  assert.deepEqual([(await appel(`&an=${AN}`, { depot: depotMemoire([]) })).c.code, (await (await monde((x) => { x.v.erreur = 'banque-absente'; delete x.v.journal; x.cl.cle = 'k9'; })).appel(`&an=${AN}`)).c.code], ['pas-calcule', 'journal-en-erreur']);
   const faux = await (await monde((x) => { x.v.journal.balance['706100'].solde += 1; })).appel(`&an=${AN}&format=csv`);
   assert.deepEqual([faux.s, faux.c.code, faux.texte], [409, 'grand-livre-different', undefined]);
   const panne = async () => { throw new Error('secret'); }, r = await appel(`&an=${AN}`, { depot: { etatLire: panne, etatPlusieurs: panne } });
