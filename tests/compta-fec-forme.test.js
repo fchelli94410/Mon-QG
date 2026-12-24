@@ -154,8 +154,8 @@ test('pannes : journal absent, illisible, FEC d\'avant absent ou vide, lecture e
   b = await base(); b.depot.etatEcrire = async () => {}; assert.equal((await lancer(b)).code, 'ecriture-ratee');
 });
 
-test('location meublée, société inconnue, année illisible : refusées ; autre année : paramètre', async () => {
-  const b = await base(); for (const e of ['LMNP', 'lmnp', '', 'XX', 'FCI;']) assert.equal((await lancer(b, {}, AN, e)).code, 'societe-inconnue', e);
+test('société inconnue, année illisible : refusées ; autre année : paramètre (location meublée : tests/compta-lmnp-fec-controle.test.js)', async () => {
+  const b = await base(); for (const e of ['', 'XX', 'FCI;', 'LMNP;']) assert.equal((await lancer(b, {}, AN, e)).code, 'societe-inconnue', e);
   assert.equal((await lancer(b, {}, NaN)).code, 'annee-illisible'); assert.equal((await lancer(b, {}, AN - 3)).code, 'journal-absent');
 });
 
@@ -166,7 +166,7 @@ test('robot : une ligne par société, erreurs de forme non bloquantes, panne = 
   [c, t] = await dit({ ...bon, erreurs: { 'M. ZORGLUB': 1, ok: 'ZORGLUB' } }); assert.doesNotMatch(t, /ZORGLUB/);
   assert.deepEqual(await dit({ ok: true, code: 'journal-absent' }), [0, `forme du FEC FCI ${AN} : aucun journal rangé, sautée`]);
   for (const x of [null, {}, { ok: true }, { ok: true, statut: 'forme-brouillard' }, { ...bon, statut: 'forme-brouillard' }, { ...bon, erreurs: {} }, { ...bon, lignes: null }, { ...bon, ecritures: null }, { ...bon, dits: undefined }, { ...bon, alertes: null }, { ...bon, statut: 'ZORGLUB' }, new Error('x'), { ok: false, code: 'M. ZORGLUB' }, { ok: false, code: 'journal-illisible' }]) { [c, t] = await dit(x); assert.equal(c, 1); assert.match(t, /^::error::/); assert.doesNotMatch(t, /ZORGLUB/); }
-  const ref = (w) => `x/y/.github/workflows/${w}@refs/heads/main`; assert.equal(opAutorisee('formefec', ref('compta-journal.yml')), true); assert.equal(opAutorisee('formefec', ref('compta-classement.yml')), false);
+  const ref = (w) => `x/y/.github/workflows/${w}@refs/heads/main`; assert.equal(opAutorisee('formefec', ref('compta-journal.yml')), true); assert.equal(opAutorisee('formefec', ref('compta-classement.yml')), true); assert.equal(opAutorisee('formefec', ref('compta-intermediaires.yml')), false); // lot lmnp-fec-controle-2
   assert.match(readFileSync('compta/preuves/charger.mjs', 'utf8'), /const relancable = [^\n]*\|formefec\|/); // rejouable après une coupure
   const route = readFileSync('api/compta.js', 'utf8'); assert.match(route, /\n    if \(op === 'formefec' && req\.method === 'POST'\) return send\(res, 200, await \(await import\('\.\/_compta_fec_forme\.js'\)\)\.rangerFormeFec\(Number\(u\.get\('an'\)\), String\(u\.get\('entite'\) \|\| ''\)\)\)/); assert.match(route, /'liasseentite', 'formefec',/);
   const s = readFileSync('compta/preuves/pieces-entite.mjs', 'utf8'), i = s.indexOf('c = Math.max(c, await formeFec('); assert.ok(i > s.indexOf('op=journalentite&') && i < s.indexOf('op=liasseentite&'));

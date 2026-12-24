@@ -1,0 +1,4 @@
+{
+  "_source": "Lot ouverture-lue-1 (24/12/2026, étape 66a). premiere_annee : premier exercice dont l'ouverture vient obligatoirement de la clé rangée en base (base-ouverture…), jamais du FEC de l'an dernier. Avant : le journal garde le FEC de N-1, même si une clé existe. Choix de Franck : 2025 calculé d'abord et comparé au cabinet, 2026 ensuite.",
+  "premiere_annee": 2026
+}
