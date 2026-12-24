@@ -30,10 +30,10 @@ export function reprisesCca(gl, ouverture, { comptes, reprise, an }) {
   const du = (/** @type {string} */ c) => [...pieces.values()].filter((p) => p.some((x) => numero(x) === c));
   const juger = (/** @type {string} */ c) => {
     const total = solde(c), miennes = jour.filter((x) => numero(x) === c);
+    if (ouvertes.some((l) => l.compte === c && l.aux && (l.debit || l.credit))) return 'tiers imprimé à l\'ouverture';
     if (total === 0) return '';
     if (total < 0) return 'solde créditeur, pas une charge payée d\'avance';
     if (!comptes.includes(c)) return 'compte sans réglage';
-    if (ouvertes.some((l) => l.compte === c && l.aux)) return 'tiers imprimé à l\'ouverture';
     if (gl === undefined) return 'aucun grand livre cité par l\'ouverture';
     if (gl === null) return 'grand livre cité par l\'ouverture absent ou incomplet en base';
     if (illisible || gl.some((x) => x.refus && est486(numero(x)))) return 'ligne illisible au grand livre';
@@ -41,7 +41,7 @@ export function reprisesCca(gl, ouverture, { comptes, reprise, an }) {
     if (miennes.some((x) => !positif(x.debit) || !nul(x.credit))) return '486 crédité, ou montant illisible, au dernier jour du grand livre';
     if (miennes.reduce((s, x) => s + Number(x.debit), 0) !== total) return 'débits du dernier jour au grand livre différents du solde d\'ouverture';
     for (const p of du(c)) {
-      if (p.some((x) => !est486(numero(x)) && !(x.compte.startsWith('6') && positif(x.credit) && nul(x.debit)))) return 'pièce qui touche autre chose que des charges au crédit';
+      if (p.some((x) => !est486(numero(x)) && !(/^6\d{2,}$/.test(x.compte) && positif(x.credit) && nul(x.debit)))) return 'pièce qui touche autre chose que des charges au crédit';
       if (p.reduce((s, x) => s + Number(x.debit || 0) - Number(x.credit || 0), 0) !== 0) return 'pièce déséquilibrée au grand livre';
     }
     return null;

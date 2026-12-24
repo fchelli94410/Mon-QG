@@ -55,8 +55,8 @@ test('somme différente du solde : reste plus ancien, doublon, autre jour ; jama
 
 test('pièce du 486 : autre chose que des charges au crédit, déséquilibre, montant nul ou négatif = rien', () => {
   const p = (...l) => lancer([G('486000', 700), ...l]);
-  for (const [quoi, r] of Object.entries({ tva: p(G('646100', -600), G('445660', -100)), fournisseur: p(G('401000', -700)), chargeDebit: p(G('646100', -800), G('637180', 100)), nul: p(G('646100', -700), G('637180', 0)), negatif: p(G('646100', -800), G('637180', 0, { credit: -100 })), illisible: p(G('646100', -700), G('637180', 0, { debit: null, credit: null })), deuxSens: p(G('646100', 0, { debit: 100, credit: 800 })) })) refuse(r, /autre chose que des charges/, quoi);
-  refuse(p(G('646100', -600)), /déséquilibrée/); refuse(p(G('646100', -600), G('637180', -100, { date: `${AN - 1}-12-30` })), /déséquilibrée/, 'même pièce, deux dates');
+  for (const [quoi, r] of Object.entries({ mal: p(G('6ABC', -700)), court: p(G('61', -700)), tva: p(G('646100', -600), G('445660', -100)), fournisseur: p(G('401000', -700)), chargeDebit: p(G('646100', -800), G('637180', 100)), nul: p(G('646100', -700), G('637180', 0)), negatif: p(G('646100', -800), G('637180', 0, { credit: -100 })), illisible: p(G('646100', -700), G('637180', 0, { debit: null, credit: null })), deuxSens: p(G('646100', 0, { debit: 100, credit: 800 })) })) refuse(r, /autre chose que des charges/, quoi);
+  refuse(p(G('646100', -600)), /déséquilibrée/); refuse(p(G('646100', -800)), /déséquilibrée/, 'crédits plus grands'); refuse(p(G('646100', -600), G('637180', -100, { date: `${AN - 1}-12-30` })), /déséquilibrée/, 'même pièce, deux dates');
   refuse(p(G('646100', -600), G('637180', -100, { piece: null })), /déséquilibrée/, 'charge sans pièce');
 });
 
@@ -84,6 +84,7 @@ test('pas de 486 ou 486 à zéro : rien, aucune remarque ; créditeur, sans rég
   for (const l of [ouvrir(), ouvrir(O('486000', 0))]) { const r = lancer(PIECE, l); assert.equal(ext(r).length, 0); assert.equal(dits(r).length, 0); }
   refuse(lancer(PIECE, ouvrir(O('486000', -700))), /créditeur/, '', -700);
   refuse(lancer(PIECE, undefined, { ...CFG, od: { extourne: [] } }), /sans réglage/); refuse(lancer(PIECE, ouvrir(O('486000', 700, 'T'))), /tiers imprimé/);
+  refuse(lancer(PIECE, ouvrir(O('486000', 700, 'T'), O('486000', -700))), /tiers imprimé/, 'tiers qui se compensent', 0);
   assert.equal(ext(lancer(PIECE, ouvrir(O('486000', 300), O('486000', 400)))).length, 1, 'deux lignes d\'ouverture, un seul solde');
 });
 

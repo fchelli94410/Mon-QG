@@ -107,10 +107,10 @@ export async function rangerJournalEntite(an, entite, d = {}) {
 }
 
 /**
- * Lots detail-408-ouverture-1 et cca-ouverture-1 : grand livre de N-1 cité par l'ouverture rangée (jeu lu une fois, par sa clé exacte, jamais
- * le plus récent), refus de lecture compris. null = pas lu : ni 408 ni 486 réglé à l'ouverture, clé absente ou d'un autre exercice.
- * e408 : écritures du 408 ; e486 : toutes les lignes, la pièce entière d'un 486 est nécessaire ; absents sans objet.
- * null dedans = jeu ou document absent, ou ligne d'un autre texte : aucun détail plutôt qu'une liste partielle.
+ * Lot detail-408-ouverture-1 : écritures du 408 du grand livre de N-1 cité par l'ouverture rangée (jeu lu par sa clé exacte, jamais le plus
+ * récent), refus de lecture compris. null = pas lu : société sans réglage de 408, aucun 408 à l'ouverture, clé absente ou d'un autre exercice.
+ * Lot cca-ouverture-1 : même lecture pour un 486 réglé. e408 : écritures du 408 ; e486 : toutes les lignes, la pièce entière d'un 486 est
+ * nécessaire ; absents sans objet ; null = jeu ou document absent, ou ligne d'un autre texte : aucun détail plutôt qu'une liste partielle.
  * @param {number} an @param {string} e @param {any} cfg @param {any} ouverture @param {any} faits
  * @returns {Promise<{ cle: string, e408?: any[] | null, e486?: any[] | null } | null>}
  */
