@@ -1,0 +1,130 @@
+// Lot A77se (24/12/2026, étape 77) : somme due au 31/12 par une plateforme qui paie séjour par séjour (Airbnb, Abritel), à côté du solde de
+// son compte 467. Règle : config/decisions-compta.json › lmnp-somme-due-plateforme. Fonctions pures, montants en centimes.
+//  - elle se lit sur les versements imprimés, jamais sur le solde du journal ; elle ne change aucune écriture ;
+//  - versement reçu : payé en banque au 31/12 ou relié à un reçu PayPal, par la règle de versements-banque.js ; versement en attente : rien ne
+//    le paie au 31/12 et son délai de banque dépasse la clôture ; tout le reste est « non expliqué » ;
+//  - un seul versement non expliqué, un document ou une banque incomplets : somme inconnue (null), jamais zéro par défaut ;
+//  - Booking (facture mensuelle) : pas encore calculée, donc inconnue.
+// Limite : un versement d'un exercice d'avant jamais arrivé n'est vu que dans l'écart. Cas : docs/lancements/LOT-A77se.json.
+import { createRequire } from 'node:module';
+import { VERSION_ABRITEL } from '../faits/abritel.js';
+import { VERSION_AIRBNB } from '../faits/airbnb.js';
+import { VERSION_PAYPAL } from '../faits/paypal.js';
+import { JEUX_PLATEFORMES, motifDe } from './journal-plateformes.js';
+import { dateOk } from './ligne-fec.js';
+import { versementsAbritel } from './versements-abritel-booking.js';
+import { versementsAirbnb } from './versements-airbnb.js';
+import { INTROUVABLE, creditsDe, jugePaiements, plusJours, reglesCredits, rejetsDe } from './versements-banque.js';
+
+const SOURCES = createRequire(import.meta.url)('../../config/intermediaires.json').sources;
+const sourceDe = (/** @type {string} */ id) => SOURCES.find((/** @type {any} */ s) => s.id === id);
+const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
+const parDate = (/** @type {any} */ a, /** @type {any} */ b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.montant - b.montant);
+/** réserves du journal qui empêchent de dire qu'un versement est arrivé ou non */
+const BANQUE_INCOMPLETE = ['aucune-ligne-de-banque', 'classement-non-fourni', 'banque-non-controlee', 'releve-manquant-ou-en-double', 'lignes-illisibles', 'lignes-en-double'];
+/** seule raison du relevé PayPal qui n'est pas un trou : le versement y a été cherché et n'y est pas (compta/faits/paypal.js) */
+const PAS_RETROUVE = /^pas retrouvé sur PayPal/;
+const LIMITES = 'séjour versé après le 31/12 : compté au 418, pas ici ; versement d\'un exercice d\'avant jamais arrivé : visible seulement dans l\'écart';
+
+/** somme inconnue, avec ses raisons @param {string[]} raisons */
+const inconnue = (raisons) => ({ du: null, ecart: null, du_statut: 'inconnue', du_raisons: raisons, du_attente: [], du_dit: 'somme due inconnue' });
+
+/** reçus PayPal reliés, un par un ; trou = pourquoi un versement absent du relevé peut quand même y être arrivé
+ * @param {any} paypal @param {any} jeu jeu « airbnb » @param {number} an @returns {{ recus: Map<string, number>, trou: string | null }} */
+function lirePaypal(paypal, jeu, an) {
+  const vide = (/** @type {string | null} */ trou) => ({ recus: new Map(), trou });
+  if (paypal === null || paypal === undefined) return vide(null);
+  const v = paypal.valeur;
+  if (!v || !Array.isArray(v.versements) || !Array.isArray(v.a_prouver)) return vide('relevé PayPal illisible');
+  if (v.version_code !== VERSION_PAYPAL) return vide('relevé PayPal lu par une autre version du lecteur');
+  if (v.jeu_versements !== jeu.cle) return vide('relevé PayPal relié à un autre export de la plateforme');
+  const recus = new Map(), pris = new Set();
+  for (const x of v.versements) {
+    if (!x || !x.fait || !x.recu || recus.has(String(x.fait)) || pris.has(x.recu) || !dateOk(x.date) || !x.date.startsWith(`${an}-`)) return vide('reçu PayPal sans référence, sans date de l\'exercice ou en double');
+    recus.set(String(x.fait), x.montant); pris.add(x.recu);
+  }
+  const trous = v.a_prouver.filter((/** @type {any} */ x) => !x || !PAS_RETROUVE.test(String(x.raison)));
+  return { recus, trou: trous.length || (v.complet !== true && !v.a_prouver.length) ? 'relevé PayPal incomplet' : null };
+}
+
+/** versements d'Airbnb, profil principal et autres profils ; raison = pourquoi ils ne sont pas tous lus @param {any} jeu @param {any} e */
+function lireAirbnb(jeu, e) {
+  const v = jeu.valeur, { an, airbnbPrincipal: principal, airbnbAutres: autres } = e;
+  if (v.version_code !== VERSION_AIRBNB) return { raison: 'export lu par une autre version du lecteur' };
+  if (v.a_prouver.some((/** @type {any} */ x) => !x || !x.fait || /^versement/.test(String(x.raison)))) return { raison: 'export incomplet ou versements à prouver dans l\'export' };
+  if (!Array.isArray(principal) || !principal.length) return { raison: 'versements de l\'export non lus' };
+  if (!Array.isArray(autres) || autres.some((x) => !Array.isArray(x) || !x.length)) return { raison: 'export d\'un autre profil absent, illisible ou tiré trop tôt' };
+  const lus = [principal, ...autres].map((f) => versementsAirbnb(f, sourceDe('airbnb').devise));
+  if (lus.some((p) => !p.versements.some((x) => dateOk(x.date) && x.date.startsWith(`${an}-`)))) return { raison: 'aucun versement de l\'exercice lu' };
+  if (lus.some((p) => p.lignes.some((l) => !l.versement))) return { raison: 'ligne de l\'export sans versement en face' };
+  return { tous: lus.flatMap((p) => p.versements), reserves: [], avantNonLus: false, ...lirePaypal(e.paypal, jeu, an), sansPaypal: !e.paypal };
+}
+
+/** versements d'Abritel : les lignes d'un bien payées le même jour @param {any} jeu @param {any} e */
+function lireAbritel(jeu, e) {
+  const v = jeu.valeur, fin = `${e.an}-12-31`, docs = Array.isArray(v.docs) ? v.docs : [];
+  if (v.version_code !== VERSION_ABRITEL) return { raison: 'export lu par une autre version du lecteur' };
+  if (v.a_prouver.length) return { raison: 'lignes à prouver dans l\'export' };
+  if (docs.some((/** @type {any} */ d) => d && d.modifie && String(d.modifie).slice(0, 10) <= fin)) return { raison: 'export enregistré avant la fin de l\'exercice' };
+  const { versements } = versementsAbritel(v.lignes);
+  if (!versements.some((x) => dateOk(x.date) && x.date.startsWith(`${e.an}-`))) return { raison: 'aucun versement de l\'exercice lu' };
+  return { tous: versements, reserves: ['date de tirage de l\'export non imprimée'], avantNonLus: true, recus: new Map(), trou: null, sansPaypal: true };
+}
+
+/** crédits de la plateforme en banque qu'aucun versement reçu n'explique : chaque versement prend le premier crédit de son montant
+ * @param {any[]} credits @param {any[]} preneurs @param {number} delai */
+function sansVersement(credits, preneurs, delai) {
+  const libres = new Set([...credits].sort(parDate));
+  for (const v of [...preneurs].sort(parDate)) { const c = [...libres].find((x) => x.montant === v.montant && x.date >= v.date && x.date <= plusJours(v.date, delai)); if (c) libres.delete(c); }
+  return [...libres];
+}
+
+/** @param {string} id @param {any} e @param {number} solde */
+function sommeDue(id, e, solde) {
+  const { an, classement, banque } = e, debut = `${an}-01-01`, fin = `${an}-12-31`, source = sourceDe(id), jeu = (e.jeux || {})[id];
+  if (id !== 'airbnb' && id !== 'abritel') return inconnue(['pas encore calculée pour cette plateforme']);
+  if (!jeu) return inconnue(['aucun document lu']);
+  if (!jeu.valeur || !Array.isArray(jeu.valeur.lignes) || !Array.isArray(jeu.valeur.a_prouver)) return inconnue(['export illisible']);
+  if (!e.journal || !Array.isArray(e.journal.raisons) || !Array.isArray(classement) || !Array.isArray(banque) || e.journal.raisons.some((/** @type {any} */ r) => BANQUE_INCOMPLETE.includes(r.code))) return inconnue(['banque de l\'exercice incomplète ou non contrôlée']);
+  /** @type {any} */ const lu = id === 'airbnb' ? lireAirbnb(jeu, e) : lireAbritel(jeu, e);
+  if (lu.raison) return inconnue([lu.raison]);
+
+  // un crédit d'après la clôture ne rend pas le versement reçu au 31/12
+  const delai = source.banque.apresJours, motif = motifDe(id), regles = reglesCredits(id), avant = banque.filter((l) => l && l.montant > 0 && dateOk(l.date) && l.date >= debut && l.date <= fin);
+  const juge = jugePaiements({ an, tous: lu.tous, credits: creditsDe(classement, regles).filter((c) => c.date <= fin), rejets: rejetsDe(banque, motif), delai, recus: lu.recus, avantNonLus: lu.avantNonLus });
+  const siens = lu.tous.filter((/** @type {any} */ v) => !dateOk(v.date) || v.date.startsWith(`${an}-`)), juges = siens.map((/** @type {any} */ v) => ({ v, non: juge(v) }));
+  const ids = new Set(classement.filter((u) => u && regles.includes(u.regle)).map((u) => String(u.id).replace(/#\d+$/, '')));
+  const preneurs = [...juges.filter((/** @type {any} */ x) => !x.non && !lu.recus.has(x.v.cle)).map((/** @type {any} */ x) => x.v), ...lu.tous.filter((/** @type {any} */ v) => dateOk(v.date) && v.date < debut)];
+  const libres = sansVersement(avant.filter((l) => motif.test(String(l.libelle || '')) || ids.has(`${l.compte}|${l.releve}|${l.rang}`)), preneurs, delai);
+
+  /** @type {any[]} */ const attente = [];
+  /** @type {Map<string, number>} */ const nonExpliques = new Map();
+  for (const { v, non } of juges) {
+    const entre = (/** @type {any} */ l) => l.date >= v.date && l.date <= plusJours(v.date, delai);
+    const raison = !v.illisible && entier(v.montant) && v.montant <= 0 ? 'versement négatif ou nul : somme retenue par la plateforme' : non !== INTROUVABLE ? non
+      : lu.trou ? `versement introuvable en banque, et ${lu.trou}` : plusJours(v.date, delai) <= fin ? 'versement introuvable, son délai de banque fini avant la clôture'
+        : avant.some((l) => l.montant === v.montant && entre(l)) ? 'versement de fin d\'année : un crédit du même montant existe en banque, peut-être mal classé'
+          : libres.some(entre) ? 'versement de fin d\'année : un crédit de la plateforme d\'un autre montant existe en banque, sans versement en face' : null;
+    if (raison) nonExpliques.set(raison, (nonExpliques.get(raison) || 0) + 1); else if (non) attente.push({ date: v.date, montant: v.montant });
+  }
+  if (nonExpliques.size) return inconnue([...nonExpliques].map(([r, n]) => `${r} (${n})`).sort());
+  // crédit des premiers jours : il peut payer un versement de l'exercice d'avant
+  const orphelins = libres.filter((c) => c.date > plusJours(`${an - 1}-12-31`, delai)).length, du = attente.reduce((t, x) => t + x.montant, 0);
+  const raisons = [...lu.reserves, ...(orphelins ? [`crédits de la plateforme en banque sans versement en face (${orphelins})`] : []), ...(attente.length ? ['versement en attente : réception en janvier non lue', ...(lu.sansPaypal ? ['aucun relevé PayPal lu : le versement a pu y arriver'] : [])] : [])];
+  return { du, ecart: solde - du, du_statut: raisons.length ? 'a-prouver' : 'lue', du_raisons: raisons, du_attente: attente.sort(parDate), du_dit: `${attente.length ? `versements imprimés et pas arrivés au 31/12 : ${attente.length}` : 'aucun versement imprimé en attente'} ; ${LIMITES}` };
+}
+
+/**
+ * Ajoute à chaque plateforme la somme qu'elle doit au 31/12 et l'écart avec le solde de son compte ; les autres intermédiaires ne changent pas.
+ * @param {any[]} restes journal-plateformes.js › restesIntermediaires @param {{ an: number, journal: any, jeux: Record<string, { cle: string, valeur: any } | null>, airbnbPrincipal: [string, any][] | null, airbnbAutres: [string, any][][] | null, paypal: any, classement: any[], banque: any[] }} e
+ *   journal : résultat de journalLmnp ; les autres champs : mêmes entrées que journal-plateformes.js › ecrituresPlateformes
+ * @returns {any[]} champs ajoutés : du (centimes, null = inconnue), ecart (solde − du, null = inconnu), du_statut (lue, a-prouver, inconnue), du_raisons, du_attente, du_dit
+ */
+export function avecSommesDues(restes, e) {
+  return restes.map((r) => {
+    if (!JEUX_PLATEFORMES.includes(r.famille)) return r;
+    try { return { ...r, ...sommeDue(r.famille, e, r.solde) }; } catch { return { ...r, ...inconnue(['calcul impossible']) }; }
+  });
+}
+/** plateformes dont le solde du compte diffère de la somme due lue @param {any[]} restes */
+export const soldesDifferents = (restes) => restes.filter((r) => JEUX_PLATEFORMES.includes(r.famille) && entier(r.ecart) && r.ecart !== 0).length;
