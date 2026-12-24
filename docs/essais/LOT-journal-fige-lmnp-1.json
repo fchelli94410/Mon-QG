@@ -1,6 +1,6 @@
 {
  "lot": "journal-fige-lmnp-1",
- "code": "7c200a47c25fdeb5751bfc2d388ae1f8ce00b62c",
+ "code": "bb6da02939953267eb1b271733d75b40903acea8",
  "cas": [
   {
    "cas": "Aucune fiche de validation (cas de 2025 et 2026 aujourd'hui).",
@@ -65,12 +65,12 @@
   {
    "cas": "Copie absente, changée, ou d'empreinte ou de nombre différents de la fiche.",
    "conforme": true,
-   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : absente, changée, pas du texte JSON, empreinte, nombre : erreur, rien d’écrit"
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : absente, journal ou cases changés, pas du texte JSON, empreinte, nombre : erreur, rien d’écrit"
   },
   {
    "cas": "Remise en place refusée par la porte (sauvegarde de plus de 26 heures) ou écriture ratée.",
    "conforme": true,
-   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : porte fermée, écriture ratée, écriture perdue : dites, jamais « remis »"
+   "resultat": "tests/journal-fige-lmnp.test.js, réussi le 24/12 : porte fermée, écriture ratée, perdue ou coupée : dites, jamais « remis » ; coupée, les cases disent « à recalculer »"
   },
   {
    "cas": "Fiche de 2025 et passage de 2026, ou fiche d'une société.",
@@ -94,8 +94,8 @@
   },
   {
    "cas": "Journal validé refusé : grand livre, écran « sans justificatif », cases.",
-   "conforme": true,
-   "resultat": "Lu dans le code, aucun essai : le grand livre lit la clé du journal, restée la validée ; les deux autres comparent les sources d’aujourd’hui à celles du calcul rangé."
+   "conforme": false,
+   "resultat": "Pas conforme sur un point, vu par le relecteur : après un refus dû à la banque ou au classement, les cases restent dites « à jour » (leurs montants sont ceux du journal validé, donc justes) au lieu de « à recalculer » ; api/_compta_cases_lmnp.js ne compare que la liasse, les versions et les choix. Impossible aujourd’hui, aucune fiche de validation. Repris par le lot du bouton, avec le texte d’écran. Grand livre et écran « sans justificatif » : lus dans le code, aucun essai."
   },
   {
    "cas": "Base qui rend les clés d'un objet dans un autre ordre, ou valeurs relues depuis JSON.",
