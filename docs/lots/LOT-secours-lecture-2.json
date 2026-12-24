@@ -171,19 +171,12 @@
    }
   ],
   "pannes": {
-   "reponse_illisible": {
-    "fait": true,
-    "preuve": "tests/ms-lecture.test.js : réponse vide, coupée, page ou sans champ : attente, rien de rangé, connexion pas marquée"
-   },
-   "service_sature": {
-    "fait": true,
-    "preuve": "tests/ms-lecture.test.js : 429, 500, 503, muet quinze secondes, base qui refuse d'écrire ou lente, secours endormi : attente, « base-refuse » ou aucun jeton"
-   },
-   "donnee_absente": {
-    "fait": true,
-    "preuve": "tests/ms-lecture.test.js : adresse absente « compte-inconnu », clé absente « cle-absente », rien d'écrit"
-   }
-  }
- },
- "controle_en_ligne": "Après la mise à jour du secours et les deux réglages posés : robot « Accès du secours », mode connecter, un code tapé par l'utilisateur ; attendu « acces accepte », puis « fichiers oui, mails oui » ; en base, connexion rangée chiffrée et code effacé. Après « base-refuse », lancer « essayer » avant de redemander un code. Ne pas lancer « essayer » pendant qu'un code attend : il arrête l'attente"
+   "reponse_illisible": "tests/ms-lecture.test.js : réponse vide, coupée, page ou sans champ : attente, rien de rangé, connexion pas marquée",
+   "service_sature": "tests/ms-lecture.test.js : 429, 500, 503, muet quinze secondes, base qui refuse d'écrire ou lente, secours endormi : attente, « base-refuse » ou aucun jeton",
+   "donnee_absente": "tests/ms-lecture.test.js : adresse absente « compte-inconnu », clé absente « cle-absente », rien d'écrit"
+  },
+  "tests": "Suite complète sur la version relue, réglages d'essai : 9989 réussis, 253 sautés faute de clé, 1 essai d'écran sans rapport en délai dépassé, poste chargé (tests/ecarts-constates-ecran.test.js), rejoué seul : réussi, 31 sur 31, 0 échec restant ; tsc et eslint sans erreur",
+  "retour_arriere": "Dans l'ordre : retirer les deux réglages chez l'hébergeur (le secours se relance sans lecture), supprimer l'inscription de lecture chez Microsoft, effacer la connexion rangée ; git revert du lot",
+  "controle_en_ligne": "Après la mise à jour du secours et les deux réglages posés : robot « Accès du secours », mode connecter, un code tapé par l'utilisateur ; attendu « acces accepte », puis « fichiers oui, mails oui » ; en base, connexion rangée chiffrée et code effacé. Après « base-refuse », lancer « essayer » avant de redemander un code. Ne pas lancer « essayer » pendant qu'un code attend : il arrête l'attente"
+ }
 }
