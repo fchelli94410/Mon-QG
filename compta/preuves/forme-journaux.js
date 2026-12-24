@@ -25,7 +25,7 @@ function relever(valeur, f) {
   const voir = (/** @type {any} */ v, /** @type {string} */ champ) => {
     if (champ) { const x = m.get(champ) || { types: new Set(), nombre: 0, brutes: [], connu: connus.has(champ) }; x.types.add(typeDe(v)); x.nombre++; if (f.exigences[champ] && f.exigences[champ].valeurs) x.brutes.push(v); m.set(champ, x); }
     if (Array.isArray(v)) for (const y of v) voir(y, `${champ}[]`);
-    else if (objet(v)) for (const k of Object.keys(v)) { const c = `${champ}.${dictionnaires.has(champ) ? '*' : k}`; voir(v[k], dictionnaires.has(champ) || connus.has(c) ? c : `${champ}.${cleDite(k)}`); }
+    else if (objet(v)) for (const k of Object.keys(v)) { const c = `${champ}.${dictionnaires.has(champ) ? '*' : k}`; voir(v[k], dictionnaires.has(champ) || (!/[.[]/.test(k) && connus.has(c)) ? c : `${champ}.${cleDite(k)}`); }
   };
   voir(valeur, '');
   return m;

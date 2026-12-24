@@ -284,7 +284,7 @@
      "permanent": [
       "incomplete"
      ],
-     "pourquoi": "rubrique sans écriture ni « néant » prouvé (C. com. L123-13, L123-14) ; dettes et charges d'avance : toujours incomplètes tant qu'aucun code ne reçoit la preuve"
+     "pourquoi": "rubrique sans écriture ni « néant » prouvé (C. com. L123-13, L123-14) ; dettes et charges d'avance : toujours incomplètes tant qu'aucun code ne reçoit la preuve ; les autres peuvent l'être pour une pièce qui manque, et se corrigent"
     },
     ".fin_annee.non_calculees": {
      "vide": true,

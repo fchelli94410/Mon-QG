@@ -93,11 +93,11 @@ test('la liste est bien formée ; une liste abîmée arrête tout, jamais une li
   assert.throws(() => jugerForme({}, 'constructor', ATTENDU), /forme inconnue/);
 });
 
-test('liste figée : valeurs permises, et empreinte de toutes les exigences (raisons écrites à part) ; un changement est un choix relu', () => {
+test('liste figée : valeurs permises, et empreinte de toutes les exigences et données (raisons écrites à part) ; un changement est un choix relu', () => {
   const vues = Object.fromEntries(FORMES.map((n) => [n, Object.fromEntries(Object.entries(LISTE.journaux[n].exigences).filter(([, r]) => r.valeurs).map(([c, r]) => [c, Object.keys(r.valeurs).filter((k) => r.valeurs[k] === 'N').join(' ')]))]));
   assert.deepEqual(vues, PERMISES);
-  const nu = FORMES.map((n) => [n, LISTE.journaux[n].arret || null, LISTE.journaux[n].dictionnaires, Object.entries(LISTE.journaux[n].exigences).map(([c, { pourquoi: _p, ...r }]) => [c, r])]);
-  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '28543193f728f00d', 'exigence changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
+  const nu = FORMES.map((n) => [n, LISTE.journaux[n].arret || null, LISTE.journaux[n].dictionnaires, LISTE.journaux[n].donnees, Object.entries(LISTE.journaux[n].exigences).map(([c, { pourquoi: _p, ...r }]) => [c, r])]);
+  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '346553f1dbbc69d7', 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
 });
 
 test('chaque exigence de la liste a sa panne : un journal juste passe, chaque champ abîmé ou retiré bloque', () => {
@@ -133,6 +133,7 @@ test('champ inconnu : dit et bloquant ; clé d\'un dictionnaire : ni inconnue, n
   v.nouveau_controle = { ok: false }; v['Zorglub SA'] = 12; v.controles.constructor = 1; Object.defineProperty(v, '__proto__', { value: 3, enumerable: true });
   const r = jugerForme(v, 'societe', ATTENDU);
   assert.deepEqual(r.inconnus, ['.?', '.controles.constructor', '.nouveau_controle', '.nouveau_controle.ok']); assert.equal(r.valide, false); assert.deepEqual(r.bloquants, []);
+  const p = juste('societe'); p['controles.ok'] = false; p['ecritures[]'] = 1; assert.deepEqual(jugerForme(p, 'societe', ATTENDU).inconnus, ['.?'], 'clé qui imite un chemin : inconnue');
   assert.doesNotMatch(JSON.stringify([r, formeDe(v, 'societe')]), /orglub|411000/i); // inventé
 });
 
