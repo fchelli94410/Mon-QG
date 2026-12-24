@@ -1,0 +1,86 @@
+{
+ "lot": "FCI-72a",
+ "code": "b0af3f842531d30b604046c75377502156093eb5",
+ "cas": [
+  {
+   "cas": "FCI 2025, n° A : deux versions lues, même client, même date, même référence, TTC différents ; un seul encaissement cite « Fact A », du même client, égal au centime au TTC de l'une des versions.",
+   "conforme": true,
+   "resultat": "Essai sur les vraies données (valeurs relues en base, script hors dépôt) : la ligne qui cite le n° est reliée à la seule version de même TTC ; avant le lot : « n° en double ». Journal : tests/fci-72a-version-payee.test.js 72a-1 et 72a-6 (VE au TTC lu, TVA virée à l'encaissement, autre version « version non retenue » + statut TVA collectée)"
+  },
+  {
+   "cas": "FCI 2025, n° B : deux documents de clients différents portent ce n° (un client X à une date, un client Y à une autre) ; le document Y a aussi deux jumeaux identiques de n° différents C et D (« doublon possible », même vente ; le n° D est mal lu par l'OCR). Un seul encaissement de Y cite « Fact B », égal au TTC du document Y.",
+   "conforme": true,
+   "resultat": "Essai sur les vraies données : la ligne du client Y qui cite B est reliée au document Y de n° B ; le document X de n° B reste « encaissement sans n° » (lot 72b) ; aucune créance nouvelle. Tests 72a-3 (deux clients, jumeau cité seul) et 72a-7 (journal : une seule VE, jumeaux « même vente que la facture B payée, comptée une fois », X garde sa raison)"
+  },
+  {
+   "cas": "n° porté par deux versions du même client, deux encaissements citant ce n°, chacun égal au TTC d'une version différente.",
+   "conforme": true,
+   "resultat": "tests 72a-2 (cas 0)"
+  },
+  {
+   "cas": "n° porté par deux versions dont aucune n'a le TTC de l'encaissement (paiement partiel ou acompte).",
+   "conforme": true,
+   "resultat": "tests 72a-2 (cas 1)"
+  },
+  {
+   "cas": "La seule version au bon TTC a aussi une autre raison bloquante (date ambiguë, montants, nom du fichier…).",
+   "conforme": true,
+   "resultat": "tests 72a-2 (cas 2) ; journal 72a-8"
+  },
+  {
+   "cas": "Version au bon TTC datée après l'encaissement.",
+   "conforme": true,
+   "resultat": "tests 72a-2 (cas 3)"
+  },
+  {
+   "cas": "Client de la version absent du libellé de la ligne.",
+   "conforme": true,
+   "resultat": "tests 72a-3 (ligne qui imprime les deux clients) et 72a-2"
+  },
+  {
+   "cas": "Ligne qui cite un n° porté par une seule facture (cas habituel).",
+   "conforme": true,
+   "resultat": "tests/fci31d2-ventes.test.js inchangé, 0 échec ; journal 72a-9"
+  },
+  {
+   "cas": "Autre version du n° datée de façon ambiguë ou d'un autre exercice : la version datée n'a aucune raison « double » posée par le lecteur (ventesDuJeu l'ajoute à part).",
+   "conforme": true,
+   "resultat": "tests 72a-2 (cas 4 : version sans raison de version) et 72a-8 (raisons vides, aProuver posé à part)"
+  },
+  {
+   "cas": "Une ligne du client X cite le n° B en même temps qu'une ligne du client Y.",
+   "conforme": true,
+   "resultat": "tests 72a-3 (lignes de deux clients sur le même n°, et une ligne qui imprime les deux)"
+  },
+  {
+   "cas": "Paiement de la version réparti sur deux exercices (somme de l'exercice ≠ TTC).",
+   "conforme": true,
+   "resultat": "tests 72a-4 (une partie seulement dans l'exercice : « double »)"
+  },
+  {
+   "cas": "Un jumeau « doublon possible » de la version retenue est lui-même cité par une ligne.",
+   "conforme": true,
+   "resultat": "tests 72a-3 (ligne qui cite le jumeau : facture à prouver)"
+  },
+  {
+   "cas": "Dépôt public : aucune valeur réelle.",
+   "conforme": true,
+   "resultat": "Tests et fiches sans nom, n°, montant ni référence réels (contrôle des nombres fait avant l'envoi)"
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": {
+   "conforme": true,
+   "resultat": "tests 72a-2 (autre raison bloquante : jamais candidate)"
+  },
+  "service_sature": {
+   "conforme": true,
+   "resultat": "sans objet (calcul pur)"
+  },
+  "donnee_absente": {
+   "conforme": true,
+   "resultat": "tests 72a-8 (ligne non reliée ou somme différente : rien écrit, raison d'avant)"
+  }
+ },
+ "tests": "npm test complet sur b0af3f84 : 10 176 tests, 1 échec lent sous charge (ecarts-constates-ecran, relancé seul : 35/35) ; tests du lot 9/9 ; fichiers ventes 668 tests 0 échec ; eslint et tsc à 0"
+}
