@@ -1,0 +1,81 @@
+{
+ "lot": "FCI-71c",
+ "code": "5e53d9e849ca8f20962036b91cdc69831186d20a",
+ "cas": [
+  {
+   "cas": "Ligne d'un compte collectif listé en cfg.comparer_aux dont le code auxiliaire est absent du FEC N-1 et a un libellé au grand livre de l'exercice (vrai cas : 13 lignes FCI, 1 ligne Chelsy).",
+   "conforme": true,
+   "resultat": "Base réelle lue sans rien écrire (journal 2025 et gl-entite-v4 de FCI et Chelsy) : les 5 codes des 14 lignes sont chacun sur un seul collectif de comparer_aux (FCI 411000 ×3 codes, 401000 ×1 ; Chelsy 401000 ×1), ont un libellé au grand livre, aucun imprimé deux fois ; tests/fci-71c-tiers.test.js cas 1 : dit « tiers-gl-n »"
+  },
+  {
+   "cas": "Code auxiliaire présent dans le FEC N-1 (vrai cas : clients et fournisseurs repris de 2024).",
+   "conforme": true,
+   "resultat": "tests/fci-71c-tiers.test.js cas 2 et 3 : code du FEC N-1 inchangé, grand livre non lu"
+  },
+  {
+   "cas": "Code auxiliaire nommé dans les auxiliaires du journal.",
+   "conforme": true,
+   "resultat": "tests/fci-71c-tiers.test.js cas 2 et 3 : nom des auxiliaires du journal d'abord"
+  },
+  {
+   "cas": "Code auxiliaire imprimé deux fois au grand livre (deux noms possibles).",
+   "conforme": true,
+   "resultat": "tests/fci-71c-tiers.test.js cas 4 et 15 : « tiers-ambigu »"
+  },
+  {
+   "cas": "Code auxiliaire au grand livre avec un libellé vide, ou absent du grand livre.",
+   "conforme": true,
+   "resultat": "tests/fci-71c-tiers.test.js cas 5 et 14 : absent ou vide = « tiers-sans-nom »"
+  },
+  {
+   "cas": "Ligne d'un compte collectif non listé en cfg.comparer_aux (vrai cas Chelsy : 408100, code déjà nommé par le FEC N-1).",
+   "conforme": true,
+   "resultat": "tests/fci-71c-tiers.test.js cas 6 : collectif non listé (408100) = grand livre jamais lu ; vrai cas Chelsy 408100 déjà nommé par le FEC N-1 (hors des 14)"
+  },
+  {
+   "cas": "Code auxiliaire égal à un numéro de compte général du grand livre (clé numérique).",
+   "conforme": true,
+   "resultat": "tests/fci-71c-tiers.test.js cas 7 : code numérique jamais pris"
+  },
+  {
+   "cas": "Grand livre de l'exercice absent, illisible ou d'une autre version (glPourForme rend null).",
+   "conforme": true,
+   "resultat": "tests/fci-71c-tiers.test.js cas 8 : grand livre absent ou ignoré = comportement d'avant"
+  },
+  {
+   "cas": "Location meublée (LMNP).",
+   "conforme": true,
+   "resultat": "tests/fci-71c-tiers.test.js cas 9 : sans grand livre (branche LMNP, api/_compta_fec_forme.js inchangé) = comportement d'avant"
+  },
+  {
+   "cas": "Code auxiliaire qui porte deux noms dans le FEC N-1 (nomsDuFecAvant le garde à null), ou nommé avec un libellé vide dans les auxiliaires du journal.",
+   "conforme": true,
+   "resultat": "tests/fci-71c-tiers.test.js cas 10 ; tests/compta-fec-forme.test.js « tiers » mis à jour : deux noms en N-1 = « tiers-ambigu » (avant : tiers-sans-nom) ; aucun vrai cas en 2025 (les 14 lignes sont les 5 codes nouveaux)"
+  },
+  {
+   "cas": "Code de l'appli redirigé vers un autre code du cabinet par cfg.aux_gl (aucun aujourd'hui).",
+   "conforme": true,
+   "resultat": "tests/fci-71c-tiers.test.js cas 11 : aux_gl suivi, comme journal-entite.js › comparer ; aucun aux_gl dans la vraie config"
+  },
+  {
+   "cas": "Même code auxiliaire sur deux collectifs différents dans le journal de l'appli (un code client du cabinet sur une ligne 401000).",
+   "conforme": true,
+   "resultat": "tests/fci-71c-tiers.test.js cas 12 : même code sur deux collectifs = « tiers-ambigu » ; vrais cas : aucun pour les 5 codes"
+  },
+  {
+   "cas": "cfg.comparer_aux absent ou qui n'est pas une liste (config mal formée).",
+   "conforme": true,
+   "resultat": "tests/fci-71c-tiers.test.js cas 13 : comparer_aux absent, chaîne ou objet = aucun nom emprunté"
+  },
+  {
+   "cas": "Libellé du grand livre fait de blancs.",
+   "conforme": true,
+   "resultat": "tests/fci-71c-tiers.test.js cas 5 et 14 : libellé de blancs = « tiers-sans-nom »"
+  },
+  {
+   "cas": "Grand livre lu dans deux documents de la même année (tous les comptes imprimés deux fois).",
+   "conforme": true,
+   "resultat": "tests/fci-71c-tiers.test.js cas 4 et 15 : grand livre lu deux fois = tous doubles = « tiers-ambigu »"
+  }
+ ]
+}

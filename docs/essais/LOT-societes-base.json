@@ -1,0 +1,171 @@
+{
+ "lot": "societes-base",
+ "code": "3a352a637fbbc8defe9e9112423ed80554a50919",
+ "cas": [
+  {
+   "cas": "Mêmes règles, mêmes jeux que le dernier passage complet",
+   "conforme": true,
+   "resultat": "Essai « préparation » : deuxième demande sur les mêmes jeux, aucune clé écrite"
+  },
+  {
+   "cas": "Une règle de classement, d'inventaire ou de journal d'une société a changé depuis le dernier passage",
+   "conforme": true,
+   "resultat": "Essai « préparation » : classement d'avant remplacé par le neuf ; essai « robot » : préparation, ouverture, journal, forme du FEC, liasse, dans cet ordre"
+  },
+  {
+   "cas": "Le secours a un code différent de celui du robot, ou ne sait pas lire le sien",
+   "conforme": true,
+   "resultat": "Essai « refus au début » : code différent, code absent et code illisible refusés sans rien écrire ; robot : code 1 et aucune étape suivante"
+  },
+  {
+   "cas": "Le secours est mis à jour au milieu du passage",
+   "conforme": true,
+   "resultat": "Essai « robot » : journal refusé pour code différent après une préparation acceptée, arrêt rouge ; essai « appli sans jeton » : chacune des cinq opérations refuse une autre empreinte"
+  },
+  {
+   "cas": "Le passage complet appelle les mêmes opérations, sans empreinte",
+   "conforme": true,
+   "resultat": "Essai « robot » : passage complet joué à côté, mêmes phrases, même code de fin, aucune empreinte envoyée ; les essais existants du robot et des routes passent"
+  },
+  {
+   "cas": "Pas de jeton OneDrive sur le secours",
+   "conforme": true,
+   "resultat": "Essai « appli sans jeton » : les cinq opérations répondent, piecesentite et fecfaits répondent « OneDrive indisponible », aucune sortie vers Microsoft"
+  },
+  {
+   "cas": "Un autre robot que « Journal de banque » appelle la nouvelle opération",
+   "conforme": true,
+   "resultat": "Essai « appli sans jeton » : 403 pour le robot « Comptes intermédiaires » ; essai des accès : « Journal de banque » seul"
+  },
+  {
+   "cas": "Case « depuis la base » cochée sans société, ou avec LMNP",
+   "conforme": true,
+   "resultat": "Essai « lancements refusés » : sans société et LMNP refusés, le robot « Classement » est nommé"
+  },
+  {
+   "cas": "Case « depuis la base » cochée avec « charger = oui » ou un jour simulé",
+   "conforme": true,
+   "resultat": "Essai « lancements refusés » : charger = oui et jour simulé refusés"
+  },
+  {
+   "cas": "Société inconnue, sans règles ou sans journal réglé",
+   "conforme": true,
+   "resultat": "Essai « lancements refusés » et « refus au début » : inconnue, vide ou mal écrite refusées, rien d'écrit"
+  },
+  {
+   "cas": "Exercice pas encore à juger (2026 avant sa date)",
+   "conforme": true,
+   "resultat": "Essai « lancements refusés » : année pas encore à juger et année illisible refusées"
+  },
+  {
+   "cas": "Relevés de l'exercice incomplets en base",
+   "conforme": true,
+   "resultat": "Essai « refus au début » : relevés incomplets, rien d'écrit ; robot : classement en erreur, le journal n'est pas appelé"
+  },
+  {
+   "cas": "Relevé ou papier ajouté dans OneDrive depuis le dernier passage complet",
+   "conforme": true,
+   "resultat": "Essai « robot » : première ligne « DEPUIS LA BASE, incomplet », ce qui n'est pas relu est dit, avec le jour de chaque jeu ; dernière ligne « un passage complet reste à faire »"
+  },
+  {
+   "cas": "Classement refait mais TVA en erreur",
+   "conforme": true,
+   "resultat": "Essai « robot » : TVA en erreur, code 1, les quatre calculs suivent quand même"
+  },
+  {
+   "cas": "Société sans plaquette réglée",
+   "conforme": true,
+   "resultat": "Essai « robot » : sans plaquette réglée, la liasse n'est pas appelée et « aucun réglage, sautée » est écrit"
+  },
+  {
+   "cas": "Plaquette ou pièces juridiques en erreur au dernier passage complet",
+   "conforme": true,
+   "resultat": "Essai « robot » : « calculés sur pièces reprises, jamais rejugées » est écrit ; le jeu lu est le dernier rangé"
+  },
+  {
+   "cas": "Le passage réussit pendant qu'une alerte du passage complet de la même société est ouverte",
+   "conforme": true,
+   "resultat": "Essai des alertes par cible : le nom avec « depuis la base » est une autre cible, l'alerte du passage complet reste ouverte"
+  },
+  {
+   "cas": "Un passage complet ou de nuit est en cours",
+   "conforme": true,
+   "resultat": "Fichier du robot relu par essai : même file, cancel-in-progress reste à false"
+  },
+  {
+   "cas": "Étapes voisines du robot : relevés, avis d'impôt, exercice clos non jugé, outils de lecture",
+   "conforme": true,
+   "resultat": "Fichier du robot relu par essai : huit étapes après la fusion, chacune lancée ou sautée par la case, la mémoire sur place comprise ; valeur par défaut « non », donc l'horaire ne change pas"
+  },
+  {
+   "cas": "Écart sans cause, solde de banque faux ou contrôle faux au journal",
+   "conforme": true,
+   "resultat": "Essai « robot » : contrôle faux au journal, code 1 ; écart sans cause et solde faux : même fonction que le passage complet, déjà couverte par ses essais"
+  },
+  {
+   "cas": "Le journal du robot est public",
+   "conforme": true,
+   "resultat": "Phrases communes au passage complet, erreurs passées par sansChiffre ; relu dans le code, aucun montant ni libellé dans les réponses"
+  },
+  {
+   "cas": "Une autre société ajoutée plus tard dans les réglages",
+   "conforme": true,
+   "resultat": "Essai « préparation » : joué pour toutes les sociétés des réglages, sans nom écrit dans le code ni dans l'essai"
+  },
+  {
+   "cas": "Un jeu lu par ces calculs manque : relevés, FEC du cabinet de N-1, grand livre, chaque sorte de pièce et chaque entrée de documents réglées pour la société",
+   "conforme": true,
+   "resultat": "Essai « refus au début » : chaque jeu attendu retiré un par un, refus avec son nom, rien d'écrit ; liste comparée aux lectures réelles des calculs ; vraie base lue le 24/12 : tous présents pour les deux sociétés"
+  },
+  {
+   "cas": "Un de ces jeux a été rangé par une autre version du lecteur, ou une entrée de documents par un autre motif de nom",
+   "conforme": true,
+   "resultat": "Essai « refus au début » : chaque jeu mis à une autre version un par un, puis un autre motif, refus, rien d'écrit ; vraie base : versions et motifs égaux au code"
+  },
+  {
+   "cas": "Les comptes suivis de la société ont changé depuis le dernier jeu des relevés",
+   "conforme": true,
+   "resultat": "Essai « refus au début » : comptes changés, refus, rien d'écrit ; vraie base : réglage des comptes égal"
+  },
+  {
+   "cas": "Jeu de documents présent mais « incomplet » (fichier sans date lue, par exemple)",
+   "conforme": true,
+   "resultat": "Essai « préparation » : les jeux de documents de l'essai sont tous « incomplets » et le passage est accepté"
+  },
+  {
+   "cas": "Société avec un inventaire réglé : son calcul échoue",
+   "conforme": true,
+   "resultat": "Essai « refus au début » : inventaire en erreur, ou grand livre en double ou vide, refus, rien d'écrit"
+  },
+  {
+   "cas": "Dernière sauvegarde de plus de 26 heures",
+   "conforme": true,
+   "resultat": "Essai « refus au début » : porte de sauvegarde qui refuse, rien d'écrit"
+  },
+  {
+   "cas": "Deux passages demandés à la suite, ou un passage demandé pendant que celui de la nuit attend",
+   "conforme": true,
+   "resultat": "Fichier du robot relu par essai : la case dit « Une société à la fois, la suivante quand la première est finie »"
+  },
+  {
+   "cas": "FEC de N-1 rangé à moitié (moins de lignes en base que le jeu n'en annonce) ou document du grand livre introuvable",
+   "conforme": true,
+   "resultat": "Essai « refus au début » : une ligne de moins que prévu au FEC, puis document du grand livre absent, refus, rien d'écrit ; vraie base : nombres de lignes égaux"
+  },
+  {
+   "cas": "Relevé du jeu absent du journal de banque",
+   "conforme": true,
+   "resultat": "Essai « refus au début » : journal sans ce relevé, refus, rien d'écrit"
+  },
+  {
+   "cas": "Réglage de dossier, de motif de pièce, de signature ou de liste de SCI changé sans changement de version",
+   "conforme": true,
+   "resultat": "Essai « robot » : la phrase « réglages ne sont pas vus par ce passage, passage complet nécessaire » est écrite au début"
+  },
+  {
+   "cas": "Liasse comparée à une plaquette reprise d'un passage précédent",
+   "conforme": true,
+   "resultat": "Essai « robot » : jours de rangement écrits, « sur pièces reprises » dit"
+  }
+ ]
+}
