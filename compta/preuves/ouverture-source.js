@@ -9,8 +9,8 @@
 import { VERSION_RELEVES, REGLES_JEU_RELEVES } from '../faits/releves.js';
 
 const LIMITES = ['place du solde imprimé dans le texte lu : page non rangée', 'dates des opérations non vérifiées autrement'];
-// seul doute normal d'un compte ouvert en cours d'année (texte exact du jeu ; un autre texte = « inconnue », jamais « sans ouverture »)
-const PARTIEL = 'compte ouvert ou fermé en cours d\'année : solde au 31/12 pas encore codé';
+// doutes normaux d'un compte ouvert en cours d'année (textes exacts du jeu ; un autre texte = « inconnue », jamais « sans ouverture »)
+const PARTIEL = ['début d\'année non couvert', 'compte ouvert ou fermé en cours d\'année : solde au 31/12 pas encore codé'];
 const estDate = (/** @type {unknown} */ d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(Date.parse(`${d}T00:00:00Z`));
 const entier = (/** @type {unknown} */ n) => Number.isSafeInteger(n);
 const objets = (/** @type {any} */ l) => Array.isArray(l) && l.every((x) => x && typeof x === 'object');
@@ -61,7 +61,7 @@ function jugerCompte(an, c, { jeu, precedent, docs, faits, lignes }) {
     if (c.releves.some((/** @type {any} */ x) => !estDate(x.du) || !estDate(x.au) || x.du < reglage.debut)) return non('compte dit ouvert après le 1er janvier, mais un relevé commence avant ou a des dates illisibles');
     const premiers = c.releves.filter((/** @type {any} */ x) => !c.releves.some((/** @type {any} */ y) => y.du < x.du));
     if (!premiers.every((/** @type {any} */ x) => x.ancien === 0)) return non('compte dit ouvert après le 1er janvier, mais son premier relevé ne part pas de zéro');
-    return jeu.a_prouver.some((/** @type {any} */ x) => x.compte === c.compte && !x.doc && x.raison !== PARTIEL) ? non('compte à prouver dans le jeu des relevés') : { ...base, etat: 'sans-ouverture' };
+    return jeu.a_prouver.some((/** @type {any} */ x) => x.compte === c.compte && !x.doc && !PARTIEL.includes(x.raison)) ? non('compte à prouver dans le jeu des relevés') : { ...base, etat: 'sans-ouverture' };
   }
   if (!entier(c.solde_ouverture)) return non('ouverture non calculée par le jeu des relevés');
   if (!r) return non('aucun relevé ne contient le 1er janvier');
