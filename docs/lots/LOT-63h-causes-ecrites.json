@@ -6,7 +6,9 @@
  "verdict": "pro",
  "graves": 0,
  "refus": [
-  "Première relecture du code : un double de paiement ou de banque validé, puis contre-passé par le cabinet, restait expliqué ; corrigé et essayé"
+  {
+   "raison": "Première relecture du code : un double de paiement ou de banque validé, puis contre-passé par le cabinet, restait expliqué ; corrigé et essayé"
+  }
  ],
  "regles_comptables": "aucune : une cause ne change ni chiffre, ni écriture, ni statut ; comparerFec reste le seul contrôle, son export du contrôle du motif ne change rien",
  "base": "8a0f08988aaf667df350a81ed2909e220cb707af",
