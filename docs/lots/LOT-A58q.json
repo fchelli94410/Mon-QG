@@ -1,0 +1,118 @@
+{
+ "lot": "A58q",
+ "objet": "Écran « Justificatifs manquants » : montre les papiers que le contrôle des immeubles non cédés attend encore, par logement ; affichage seul",
+ "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+ "relecteur": "agent indépendant a915826ff9fd9c51f",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "34daa2026776c0eaf02c0f782b2219f669742b9a",
+ "relu": "9d83829e4f665cbc1d5fc993cfbc45fa3c8f9565",
+ "rapport": "docs/lots/LOT-A58q-relecture.md",
+ "rapport_sha256": "da01cd79e70eddb6bf8f0167847ad0fa638b9ae623e7e572f7d11d44e3d444dd",
+ "regles_comptables": "aucune : affichage du résultat rangé par le lot A58d, aucun chiffre ni statut calculé ici",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 58 : montrer les papiers attendus dans la liste déjà en ligne (« Justificatifs manquants » de la location meublée) : la preuve de propriété d'un logement dont aucun appel de syndic n'est retenu et l'inventaire des meubles au 31 décembre, dits « à prouver » avec le papier attendu ; aucun nom de bien en dur dans le code",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js, test « papiers attendus : une ligne par raison, le logement nommé par les réglages, rien de caché ni de deviné » ; tests/sans-justificatif-ecran.test.js, test « papiers attendus à l’écran : bouton sur la dépense, liste, écran de fin, sans calcul, pas contrôlés »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Un logement sans aucun appel de syndic à prouver, quatre autres prouvés, meubles sans inventaire",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « papiers attendus : une ligne par raison » (deux lignes, logement nommé), et écran vu dans Chromium sur trois tailles"
+   },
+   {
+    "cas": "Tout est prouvé (tous les logements, meubles compris)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : même essai : liste vide ; à l'écran, « Aucun justificatif manquant », aucun bouton"
+   },
+   {
+    "cas": "Résultat absent (liasse d'avant ce calcul), en erreur ou de forme inattendue",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : même essai (null pour chaque forme) et essai d'écran : « pas encore contrôlés »"
+   },
+   {
+    "cas": "Logement à prouver pour une raison qui n'est pas un papier absent, ou raison inconnue des réglages",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « Preuve à contrôler » avec la raison en mots ; raison inconnue : « À vérifier. »"
+   },
+   {
+    "cas": "Un seul des deux appels du syndic retenu (« preuves.copropriete_debut » ou « copropriete_suivante » rempli)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : une ligne nommant l'appel qui manque, jamais « aucun appel » ; dit aussi que l'autre n'est pas contrôlé"
+   },
+   {
+    "cas": "Avis de taxe foncière de l'exercice pas reconnu : aucun avis d'impôt rangé, ou un avis rangé qui est peut-être une autre taxe ou n'est pas lu",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : une seule phrase : « Pas reconnu parmi les papiers lus. » ; « pas rangé » absent"
+   },
+   {
+    "cas": "Résultat d'une autre année ou d'une autre version du calcul",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : null pour une autre année et une autre version"
+   },
+   {
+    "cas": "Logement avec deux raisons, dont un papier absent",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : une ligne par raison, aucune perdue ni répétée"
+   },
+   {
+    "cas": "Logement qui n'est plus dans la configuration",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « Logement non reconnu », une ligne chacun, identifiant jamais montré"
+   },
+   {
+    "cas": "Aucune dépense à trancher mais des papiers attendus",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : écran de fin : « Rien d'autre à choisir », nombre de papiers, bouton vers la liste"
+   },
+   {
+    "cas": "Dépenses à trancher et papiers attendus",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : compteur « 1 / 1 » inchangé, bouton « Papiers attendus (3) » en bas"
+   },
+   {
+    "cas": "Raison commune à tous les logements (banque ou FEC incomplets, crédit de vente au début de l'année suivante)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : une ligne « Tous les logements » si elle les touche tous, sinon une par logement"
+   },
+   {
+    "cas": "Année sans preuves déclarées (2026, année par défaut de l'écran : « preuves-non-declarees »)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « Preuve à contrôler » pour tous les logements, raison en mots"
+   },
+   {
+    "cas": "Comptes à recalculer (liste des dépenses indisponible)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « Liste indisponible » et bouton des papiers toujours là"
+   },
+   {
+    "cas": "Autre année, autre personne, sans logement",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : textes avec l'année demandée ; aucun logement : aucune ligne"
+   },
+   {
+    "cas": "Nom de logement avec des caractères spéciaux",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : nom avec balises montré tel quel, échappé"
+   },
+   {
+    "cas": "Enregistrer ou annuler un choix sur une dépense",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : l'enregistrement ne lit pas la liasse et ne renvoie pas les papiers"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/sans-justificatif-ecran.test.js, test « papiers attendus : réponse ancienne ou de forme inattendue = pas encore contrôlés, la liste des dépenses reste lue »",
+   "service_sature": "tests/sans-justificatif-ecran.test.js, test « papiers attendus : donnés par la lecture seule ; un choix ne lit pas la liasse ; base muette = 503 »",
+   "donnee_absente": "tests/sans-justificatif-ecran.test.js, test « papiers attendus : donnés par la lecture seule ; un choix ne lit pas la liasse ; base muette = 503 » (liasse absente = null)"
+  },
+  "tests": "suite entière en quatre parts : 9214 essais réussis, 1 échec (journal du serveur, ligne remise comme avant), puis les fichiers touchés relancés : 200 réussis, 0 échec ; types, style et syntaxe : 0 erreur",
+  "retour_arriere": "git revert du lot : rien n'est écrit en base",
+  "controle_en_ligne": "Après la mise en ligne, lecture seule : la réponse 2025 de l'écran nomme la preuve de propriété d'un logement et l'inventaire des meubles, et eux seuls ; liste des dépenses inchangée"
+ }
+}

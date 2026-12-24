@@ -520,6 +520,19 @@
       "relecteur": "agent a48254990a79f005e",
       "rapport": "docs/lots/LOT-SJ-1-regle.md",
       "auteur": "fil Claude « Avancer quand un papier manque »"
+    },
+    {
+      "id": "lmnp-extourne-charges-a-payer",
+      "date": "2026-12-24",
+      "choix": "Au 1er janvier de l'exercice, les charges à payer de l'exercice précédent inscrites au compte 408 « Fournisseurs - Factures non parvenues » sont reprises en sens inverse (extourne) : 408 au débit, compte de charge d'origine au crédit, mêmes montants, journal des opérations diverses ; quand la facture arrive, la charge est passée normalement et son paiement solde la dette. Application de la règle lmnp-dette-facture-cloture (rattachements de fin d'année repris en sens inverse au 1er janvier suivant, moyen technique qui évite de compter deux fois la même charge ; aucun texte lu n'impose l'extourne). L'écriture d'origine est lue dans le FEC de l'exercice précédent (écriture datée du dernier jour, hors journaux d'ouverture, dont toutes les autres lignes sont des charges de classe 6) ; elle n'est reprise que si, par compte et tiers, sa somme égale le solde d'ouverture du 408 au centime ; sinon rien n'est écrit et la dette reste ouverte. L'extourne reste « à prouver » (montant du cabinet, règlement non vérifié) ; tant qu'elle l'est, toute dépense de l'exercice classée sur une charge qu'elle crédite reste à prouver. Les comptes 401, 1648, 1688, 418 et 486 ne sont pas traités par cette règle.",
+      "source": "BOI-BIC-DECLA-30-20-20 § 110 et 420 (06/10/2014) ; plan de comptes du PCG 2025 (règlement ANC n° 2014-03, art. 1121-1), intitulé lu : 408 « Fournisseurs - Factures non parvenues » ; PCG art. 112-3 (charges rattachées à l'exercice sans tenir compte de la date de paiement)",
+      "date_texte": "2014-10-06",
+      "passage": "(§ 110) « peuvent n'enregistrer les créances et les dettes qu'à la clôture de l'exercice » ; (§ 420) « l'exploitant ne peut se limiter à tenir une comptabilité de trésorerie en faisant abstraction des créances et des dettes existant à la clôture de l'exercice »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent adf8456f9aa027c2c (expert-comptable)",
+      "rapport": "docs/lots/LOT-A77g1-regle.md",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     }
   ]
 }

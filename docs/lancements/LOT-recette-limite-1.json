@@ -1,0 +1,73 @@
+{
+ "lot": "recette-limite-1",
+ "demande": [
+  "« Tout de suite : limite portée à 25 minutes, pour débloquer la file » (coordinateur, 24/12 3 h 27 UTC)."
+ ],
+ "existant": ".github/workflows/recette.yml : le travail « tests » est coupé à 15 minutes. Passages du 24/12 lus sur GitHub : 14 min 36 s (51493117496), 13 min 40 s (51494975830), puis 51497458522 coupé à 15 minutes pendant « npm test », sans essai en échec affiché. Le travail « ecrans » a 35 minutes, « mise-en-ligne » 210. scripts/cadence.mjs coupe le même « npm test » à 20 minutes : il passe encore, pas touché ici.",
+ "methode": "Trois façons : a) porter la limite à 25 minutes, retenu, une valeur changée, effet dès ce passage ; b) partager les essais en plusieurs parts, plus rapide mais plus long à prouver : lot suivant, déjà demandé ; c) retirer ou sauter des essais : interdit. Rien d’autre ne change : mêmes essais, mêmes contrôles, un essai rouge ou une coupure à 25 minutes arrêtent toujours la mise en ligne.",
+ "preuve_de_fin": "En vrai : un passage de recette qui contient ce lot finit le travail « tests » sans être coupé, même s’il dure plus de 15 minutes, et main avance. Avant : un essai automatique lit la limite dans recette.yml et refuse moins de 25 minutes.",
+ "cas_reels": [
+  {
+   "cas": "suite de 15 min 10 s, tout vert (comme le passage 51497458522)",
+   "attendu": "le travail finit vert, la mise en ligne suit",
+   "piege": false
+  },
+  {
+   "cas": "suite de 14 min 36 s, tout vert (passage 51493117496)",
+   "attendu": "rien ne change",
+   "piege": false
+  },
+  {
+   "cas": "un essai rouge pendant la suite",
+   "attendu": "mise en ligne arrêtée, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "un essai bloqué sans fin",
+   "attendu": "coupé à 25 minutes au lieu de 15, mise en ligne arrêtée",
+   "piege": true
+  },
+  {
+   "cas": "deux passages dans la file",
+   "attendu": "toujours un seul à la fois ; le suivant attend au plus dix minutes de plus",
+   "piege": false
+  },
+  {
+   "cas": "passage déjà dans la file, sans ce lot",
+   "attendu": "garde l’ancienne limite de 15 minutes ; s’il est coupé, le passage suivant contient ce lot et remporte tout",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "sans objet pour la limite : recette.yml mal écrit = GitHub ne lance rien, rien n’est mis en ligne ; l’essai automatique lit le fichier",
+  "service_sature": "machine GitHub lente : dix minutes de marge en plus, puis coupure et mise en ligne arrêtée",
+  "donnee_absente": "sans objet : aucune donnée lue"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a995af3e99fbfb2f5 (sonnet, lecture seule)",
+  "verdict": "pro",
+  "avis": "0 GRAVE. MOYEN notés pour le lot suivant : cadence.mjs coupe le même npm test à 20 minutes (refus sûr, rien de publié à tort) et tests.yml à 10 minutes. FAIBLE pris : l’essai isole le travail « tests », cas du passage déjà en file ajouté."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "durées des trois derniers passages lues sur GitHub ; annotation « exceeded the maximum execution time of 15m0s » lue sur 51497458522"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "origin/recette lue le 24/12 à 3 h 28 UTC ; le fil « Contrôler la sécurité des données » est prévenu"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucun accès nouveau, aucune donnée lue"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "risque principal : une suite bloquée occupe la file dix minutes de plus ; elle reste coupée et rien n’est mis en ligne"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot"
+  }
+ }
+}
