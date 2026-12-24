@@ -1,0 +1,89 @@
+{
+ "lot": "A77tx",
+ "demande": [
+  "Étape 77 : la phrase « TVA à autoliquider sur les commissions » de ce qui n'est pas calculé dit seulement ce qui manque encore ; la phrase sur les honoraires de la conciergerie à facture annuelle reste, car ils ne sont pas au journal",
+  "Étape 77, d7 : une même ligne de banque classée deux fois rend la somme due inconnue, comme une banque incomplète"
+ ],
+ "existant": "NON_CALCULEES (journal-plateformes.js) dit que la TVA des commissions n'est pas calculée ; depuis les lots tva-commissions-1 et tva-factures-texte-2, journal-tva-commissions.js l'écrit pour Booking quand une facture est retenue, et dit « non jugée » pour Airbnb et Abritel, « facture à lire ». journal-autre-profil.js écrit les loyers bruts et les commissions du bien loué par une conciergerie à facture annuelle, pas les honoraires de celle-ci : aucun module ne les écrit. BANQUE_INCOMPLETE (somme-due-plateformes.js) ne contient pas « classement-en-double » ; lettrage-lmnp.js l'ajoute de son côté",
+ "preuve_de_fin": "Tests verts, relecture indépendante ; après mise en ligne et recalcul du journal 2025 : la nouvelle phrase est rangée, écritures et soldes inchangés",
+ "methode": "journal-plateformes.js : la phrase de TVA devient « TVA des commissions : non jugée pour Airbnb et Abritel, écrite pour Booking seulement avec sa facture » ; les deux autres phrases ne changent pas ; version du module augmentée pour que le journal soit recalculé. somme-due-plateformes.js : « classement-en-double » ajouté à BANQUE_INCOMPLETE ; lettrage-lmnp.js reprend cette seule liste au lieu d'en ajouter une. Aucune écriture, aucun solde changé",
+ "pannes": {
+  "reponse_illisible": "Aucun document lu ici ; entrée illisible : comme aujourd'hui, somme inconnue et phrases toujours rendues, même quand le calcul des plateformes est en erreur",
+  "service_sature": "Aucune lecture ajoutée",
+  "donnee_absente": "Classement absent : somme inconnue, comme aujourd'hui"
+ },
+ "cas_reels": [
+  {
+   "cas": "TVA des commissions Booking écrite par son module",
+   "attendu": "la phrase ne dit plus que toute la TVA des commissions manque",
+   "piege": true
+  },
+  {
+   "cas": "TVA des frais Airbnb et Abritel",
+   "attendu": "toujours dite non jugée",
+   "piege": true
+  },
+  {
+   "cas": "Facture de commission Booking non rangée",
+   "attendu": "la phrase dit que la TVA n'est écrite qu'avec la facture",
+   "piege": true
+  },
+  {
+   "cas": "Honoraires d'une conciergerie à facture annuelle, jamais écrits au journal",
+   "attendu": "la phrase reste, même si une demande la disait périmée",
+   "piege": true
+  },
+  {
+   "cas": "Partage par nuits d'un séjour à cheval sur deux exercices",
+   "attendu": "la phrase reste",
+   "piege": false
+  },
+  {
+   "cas": "Une ligne de banque classée deux fois dans le journal",
+   "attendu": "somme due inconnue pour Airbnb et Abritel, jamais zéro ; aucune lettre au lettrage",
+   "piege": true
+  },
+  {
+   "cas": "Autre réserve du journal, sans rapport avec la banque",
+   "attendu": "somme due et lettrage inchangés",
+   "piege": true
+  },
+  {
+   "cas": "Calcul des plateformes en erreur",
+   "attendu": "mêmes phrases rendues",
+   "piege": true
+  },
+  {
+   "cas": "Journal déjà rangé avant ce lot",
+   "attendu": "recalculé au passage suivant ; écritures et soldes identiques",
+   "piege": true
+  }
+ ],
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a7467d9d9e9e87521",
+  "verdict": "pro",
+  "avis": "Existant exact, phrase vraie et claire, ajout de « classement-en-double » juste (la liste ne sert qu’à la somme due et au lettrage). À adapter dans le même lot : la panne de tests/regles-choix.json qui vise l’ancienne phrase"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "tva-factures-texte-2 et A77lg réunis dans la recette ; A77se en ligne"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "journal-plateformes.js, somme-due-plateformes.js et lettrage-lmnp.js sont à ce fil (ordre du coordinateur du 24/12)"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée réelle nécessaire : textes et codes lus dans le code"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Phrase inexacte : comparée au module qui écrit la TVA. Somme due plus souvent inconnue : sens prudent"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : aucune écriture ne dépend de lui"
+  }
+ }
+}
