@@ -494,6 +494,16 @@ test('A26j-5 : texte gardé lu par empreinte ; achat partagé au journal ; texte
   const d = await base({ liasse: true }); await poser(d); const lire = d.depot.etatLire; for (const k of ['etatLire', 'etatPlusieurs']) { const f = d.depot[k]; if (f) d.depot[k] = async (/** @type {any} */ x) => { if ([x].flat().includes(KT)) throw new Error('coupure'); return f.call(d.depot, x); }; } assert.equal((await lancerC(d)).code, 'lecture-ratee'); d.depot.etatLire = lire; assert.deepEqual(await lu(d), [null, null, null]);
 });
 
+test('lot tva-factures-texte-2 : textes des factures de la plateforme passés au module, triés par nom ; changés, le journal est refait ; panne : rien d\'écrit', async () => {
+  const b = await base(), d = b.depot, S = (/** @type {string} */ x) => x.repeat(64), vus = /** @type {any[]} */ ([]);
+  await d.etatEcrire(`texte-piece:${S('a')}`, { nom: 'x - Booking - Facture.pdf', texte: 'un' }); await d.etatEcrire(`texte-piece:${S('b')}`, { nom: 'x - Booking - Contrat.pdf', texte: 'non' }); await d.etatEcrire(`texte-piece:${S('c')}`, { nom: 'x - Autre - Facture.pdf', texte: 'non' });
+  const o = { modules: { ecrituresTvaCommissions: (/** @type {any} */ e) => { assert.ok(String(e.loueur).trim().includes(' '), 'nom du loueur des réglages'); vus.push(e.textes); return { od: [], familles: [], ecartees: [{ famille: 'sans-facture', source: String(e.textes.length), montant: null, raison: JSON.stringify(e.textes) }] }; } } };
+  assert.equal((await lancer(b, o)).ok, true); assert.deepEqual(vus[0], [{ sha: S('a'), texte: { nom: 'x - Booking - Facture.pdf', texte: 'un' } }]);
+  await d.etatEcrire(`texte-piece:${S('a')}`, { nom: 'x - Booking - Facture.pdf', texte: 'deux' }); assert.notEqual((await lancer(b, o)).deja, true); assert.equal(vus[1][0].texte.texte, 'deux');
+  const avant = JSON.stringify(await lu(b)); d.etatNoms = async () => { throw new Error('panne'); };
+  assert.deepEqual(await lancer(b, o), { ok: false, code: 'lecture-ratee' }); assert.equal(JSON.stringify(await lu(b)), avant);
+});
+
 // Lot A77cg (étape 77, c5) : texte des comptes rendus des gérants, lu avec les autres textes, dans la même empreinte d'entrées
 test('A77cg : page et ligne d\'un gérant jusqu\'au journal rangé ; texte changé = recalcul, changé pendant le calcul = rien ; lecture ratée = rien ; récapitulatif compris', async () => {
   const G = 'baltard-montevrain', R = 'baltard-virements', E1 = 'a'.repeat(64), E2 = 'b'.repeat(64), KT = `texte-piece:${E1}`, T = 'garde\n\f  loyer 600,00\n', fait = `fait:gerant:${E1}:o${T.indexOf('600')}:${VERSION_GERANT}`; // inventé

@@ -45,11 +45,12 @@ export const LECTEURS_FACTURES = {
   ] },
   // facture mensuelle de commission Booking.com (une par hébergement ; identifiant de l'hébergement imprimé)
   booking: { version: LECTEURS.booking, memesMontants: ['booking-v1'], montants: ['ventes', 'commission'], revenu: 'ventes', libelle_revenu: 'ventes de nuitées imprimées sur la facture de commission Booking ; exercice = mois du début de la période imprimée (départs)', bienPar: 'hebergement', etiquettes: [
-    { cle: 'hebergement', re: /Identifiant de l.hébergement\s*:\s*(\d+)/d, groupes: [1], lire: 'texte', champ: 'reference' },
+    // lot tva-factures-texte-2 : ancienne présentation (début 2025) : « Identifiant de l'établissement », « Montant Total Dû ». Même version : une facture déjà lue donne les mêmes faits
+    { cle: 'hebergement', re: /Identifiant de l.(?:hébergement|établissement)\s*:\s*(\d+)/d, groupes: [1], lire: 'texte', champ: 'reference' },
     { cle: 'periode', re: /Période\s*:\s*(\d\d\/\d\d\/\d{4}\s*-\s*\d\d\/\d\d\/\d{4})/d, groupes: [1], lire: 'texte', champ: 'periode_imprimee' },
     { cle: 'date', re: /^\s*Date\s*:\s*(\d\d\/\d\d\/\d{4})\s*$/md, groupes: [1], lire: 'iso' },
     { cle: 'ventes', re: /Réservations\s+EUR\s+(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})\s+EUR/d, groupes: [1], lire: 'montant' },
-    { cle: 'commission', re: /Montant total dû\s+EUR\s+(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})/d, groupes: [1], lire: 'montant' },
+    { cle: 'commission', re: /Montant [Tt]otal [Dd]û\s+EUR\s+(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})/d, groupes: [1], lire: 'montant' },
     // lot tva-commissions-1 : de quoi juger la TVA due par le preneur ; facultatives (absentes : la facture reste lue, sa TVA non écrite).
     // De l'émetteur, seul le pays de son n° de TVA est gardé
     { cle: 'emetteur_pays', facultative: true, re: /N° de TVA\s*:\s*([A-Z]{2})[0-9A-Z]{6,}/d, groupes: [1], lire: 'texte' },
