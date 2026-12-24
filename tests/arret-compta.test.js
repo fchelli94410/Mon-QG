@@ -170,8 +170,9 @@ test('Archive, quatre demandes ensemble, 6 Mo déjà pris : elles attendent leur
   const y = await robot(PAR_QUATRE(20)); assert.equal(y.code, 0, y.dit); assert.equal(appli.max, 1, 'une à la fois');
 });
 
-test('quatre ensemble près du plafond : jamais plus que l’accordé, puis arrêt quand plus aucune n’est en vol', async () => {
-  await debut(); appli.mo = 3; const x = await robot(PAR_QUATRE(60));
+test('quatre ensemble près du plafond : jamais plus que l’accordé, puis arrêt quand plus aucune n’est en vol ; chaque réponse reçue est traitée', async () => {
+  await debut(); appli.mo = 3; const x = await robot(PAR_QUATRE(60).replace("{ mode: 'etat' })", "{ mode: 'etat' }).then(() => console.log('TRAITEE'))"));
+  assert.equal(x.dit.split('TRAITEE').length - 1, appli.appels);
   assert.equal(x.code, 1); assert.match(x.dit, ARRET); assert.ok(appli.appels * 3 <= 25 && appli.appels * 3 > 20, String(appli.appels)); assert.doesNotMatch(x.dit, /FINI/);
 });
 
@@ -191,7 +192,9 @@ test('504, réponse sans en-tête ou coupée : une place entière à chaque fois
 });
 
 test('octets de l’hébergement (fichiers servis par l’appli) : même plafond', async () => {
-  await debut(); appli.corps = 3 * MO;
+  await debut(); appli.corps = 6 * MO; assert.equal((await robot(`await appli('op=etat'); await appli('op=etat');`)).code, 0);
+  const s = await robot(BOUCLE); assert.equal(s.code, 1); assert.equal(appli.appels, 4, 'un autre programme du passage repart de 12 : deux appels, 24'); await fin(); assert.match(nom(), /^transfert-compta-24\d{6}-main-1$/);
+  rmSync(accord); await debut(); appli.appels = 0; appli.corps = 3 * MO;
   const x = await robot(BOUCLE); assert.equal(x.code, 1, x.dit); assert.equal(appli.appels, 7, '7 × 3 = 21, plus de place pour un appel'); assert.match(x.dit, /hébergement 21\.0 Mo, base au plus 0\.0 Mo/);
 });
 
@@ -243,6 +246,7 @@ test('le vrai départ : jour plein = rouge et aucun appel ensuite ; 2e page lue 
 test('passage de nuit sans rien prendre : compté quand même, sa place est rendue aux lancements à la main', async () => {
   await debut({ GITHUB_EVENT_NAME: 'schedule' }); assert.equal((await fin()).code, 0); assert.equal(nom(), 'transfert-compta-0-nuit-1');
   rmSync(accord); rmSync(sortie); await debut(); await fin(); assert.equal(nom(), '');
+  await debut({ GITHUB_EVENT_NAME: 'schedule', GITHUB_WORKFLOW_REF: 'x/y/.github/workflows/compta-archive.yml@refs/heads/main' }); appli.mo = 1; await robot(`await appli('op=etat');`); await fin(); assert.equal(nom(), 'transfert-compta-1000000-main-1', 'l’Archive du mois ne rend pas la place des trois robots de chaque nuit');
 });
 
 test('les vrais programmes des quatre robots, place déjà prise : chacun s’arrête à son premier appel, code 1, l’appli ne voit rien', async () => {

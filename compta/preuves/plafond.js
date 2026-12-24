@@ -74,7 +74,8 @@ export function plafond({ chemin, dire = console.log, sortir = (code) => process
       if (mesure === null && cout) sansMesure++;
       enVol--; a.base += cout; a.hebergement = Math.max(a.hebergement, depart + hebergement);
       ecrire();
-      const l = attentes; attentes = []; for (const f of l) f();
+      // après l'appelant de cet appel : un arrêt ne coupe jamais le traitement d'une réponse déjà reçue
+      const l = attentes; attentes = []; if (l.length) setImmediate(() => { for (const f of l) f(); });
     }
   };
 }

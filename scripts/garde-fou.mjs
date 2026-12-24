@@ -165,7 +165,8 @@ async function debutCompta(env, maintenant = Date.now()) {
   const d = deciderCompta({ maintenant, nuit, passages: l && passagesCompta(l), enCours, r });
   if (l) console.log(`transfert compta : ${mo(d.duJour)} Mo pris ce jour sur ${r.jour_mo}, ${enCours} autre(s) passage(s) en cours ; place accordée à celui-ci : ${mo(d.accorde)} Mo`);
   if (!d.ok) return erreur(`garde-fou : passage refusé avant tout appel à l’appli (${d.raison}, config/transfert.json)`);
-  writeFileSync(env.GARDE_COMPTA, JSON.stringify({ accorde: d.accorde, appel: r.appel_mo * MO, hebergement: 0, base: 0, enVol: 0, nuit }));
+  // l'Archive (une fois par mois) n'est pas un des robots de chaque nuit : son passage ne rend pas leur place
+  writeFileSync(env.GARDE_COMPTA, JSON.stringify({ accorde: d.accorde, appel: r.appel_mo * MO, hebergement: 0, base: 0, enVol: 0, nuit: nuit && !/compta-archive\.yml@/.test(String(env.GITHUB_WORKFLOW_REF)) }));
   return 0;
 }
 
