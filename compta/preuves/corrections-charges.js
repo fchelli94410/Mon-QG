@@ -101,6 +101,8 @@ function empechements(f, mouvements, fec) {
       if (!(immobilisation(x.compte) && x.debit > 0)) r.push('deja-corrige');
       else if (!f.immobilisation.some((/** @type {any} */ l) => l.ligne === m.ligne)) r.push('immobilisation-oubliee');
     }
+    // un débit d'immobilisation dont la pièce n'est pas lue est peut-être cet achat : jamais pris pour un autre
+    else if (!m.pieces && immobilisation(x.compte) && x.debit > 0 && !f.immobilisation.some((/** @type {any} */ l) => l.ligne === m.ligne)) r.push('immobilisation-piece-non-lue');
     if ((m.lignes || []).some((/** @type {string} */ y) => citees.some((l) => touche(fec, y, l.ligne)))) r.push('deja-corrige');
     if (p && (p.bien === null || p.comptes === null)) r.push('part-privee-non-lue');
     // la base comparée comprend le compte crédité par le mouvement lui-même
@@ -157,6 +159,8 @@ function depense(f, fec, mouvements, exercice) {
   // payée plus que sa juste dépense, à la clôture ou ensuite : le trop-payé est une créance sur le fournisseur, jamais un débit de l'exploitant
   const paye = (f.paye.clos ?? 0) + (f.paye.correction ?? 0), nonLu = f.paye.clos === null || f.paye.correction === null;
   if (cas !== 4 && paye > juste) return { raisons: ['paye-deux-fois'] };
+  // lu, et payée par personne : la dépense elle-même est à prouver
+  if (cas !== 4 && !nonLu && paye === 0) return { raisons: ['aucun-paiement'] };
   const x = f.exploitant, trop = total(f.charge, 'en_trop'), citees = f.charge.map((/** @type {any} */ l) => l.ligne), montants = f.charge.map((/** @type {any} */ l) => l.part);
   const raisons = [...(/^108/.test(x) ? [] : ['compte-exploitant']),
     ...f.charge.flatMap((/** @type {any} */ l) => ligneCitee(fec, exercice, l, /^6/, x)), ...f.immobilisation.flatMap((/** @type {any} */ l) => ligneCitee(fec, exercice, l, /^2(?!8|9)/, x)),
@@ -164,7 +168,7 @@ function depense(f, fec, mouvements, exercice) {
     ...(fec.toutes.some((/** @type {any} */ y) => /^6/.test(y.compte) && !citees.includes(y.cle) && montants.includes(y.debit)) ? ['autre-charge-du-meme-montant'] : [])];
   // la charge normale du cas 4 n'est pas écrite ici : elle vient avec sa ligne de banque de l'exercice de correction
   return raisons.length ? { raisons: [...new Set(raisons)] } : { cas, lignes: [{ compte: x, debit: trop, credit: 0 }, { compte: PRODUIT, debit: 0, credit: trop }],
-    paiement: cas !== 4 && nonLu ? 'double-paiement-pas-verifie' : f.paye.preuves, ...(cas === 4 ? { reste: 'charge-de-l-exercice-de-correction' } : {}) };
+    paiement: f.paye.preuves, ...(cas !== 4 && nonLu ? { verification: 'double-paiement-pas-verifie' } : {}), ...(cas === 4 ? { reste: 'charge-de-l-exercice-de-correction' } : {}) };
 }
 
 /** @param {any} r @param {string[]} raisons */
@@ -228,6 +232,6 @@ export function corrigerCharges({ liste: rangee, fec: lignesFec, faits: recus, b
     pris.set(x.id, f);
     return { ...r, ...c, raisons: [] };
   }), pris, fec, F.faits), avec = ecarts.filter((e) => e.lignes).length;
-  return { ok: true, statut: 'proposee', limites: LIMITES, ecarts, avec, sans: ecarts.length - avec, paiements_non_verifies: ecarts.filter((e) => e.paiement === 'double-paiement-pas-verifie').length, hors: { a_prouver: vises.length - prouves.length - info, sans_effet: prouves.length - justes.length, info },
+  return { ok: true, statut: 'proposee', limites: LIMITES, ecarts, avec, sans: ecarts.length - avec, paiements_non_verifies: ecarts.filter((e) => e.verification === 'double-paiement-pas-verifie').length, hors: { a_prouver: vises.length - prouves.length - info, sans_effet: prouves.length - justes.length, info },
     faits_sans_ecart: F.faits.map((/** @type {any} */ f) => (texte(f.id) ? f.id : 'illisible')).filter((/** @type {string} */ id) => !ecarts.some((e) => e.id === id)) };
 }
