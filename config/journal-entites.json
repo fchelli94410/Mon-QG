@@ -415,6 +415,7 @@
         "dossier": "223 - Bilans et impôts",
         "motif": "^{an} - Bilan - .+\\.pdf$"
       },
+      "liasse_precedente": { "_source": "Lot chelsy-an-controle-1 (24/12/2026) : plaquette N-1 rangée par l'étape « pièces et journal » (société sans inventaire), à-nouveaux du journal comparés à son bilan 2033-A.", "dossier": "223 - Bilans et impôts", "motif": "^{an} - Bilan - .+\\.pdf$" },
       "jur": {
         "_source": "Lot C2-FG1a-1 (22/12/2026) : attestation de détention du capital 2025 signée par le gérant le 22/12/2026 (date et signature = images en page 2, vues à l'image ; PJ du mail de l'utilisateur rangée dans 221 - Juridique). CGI art. 219, I-b ; BOI-IS-LIQ-20-10 § 230. Lot C2-FG1a-3 (22/12/2026) : statuts = « AAAA-MM-JJ - Statuts modifiés - … .pdf » du même dossier (date du nom = « Mis à jour le » imprimé ; on garde les plus récents au 1er janvier de l'exercice). Lot C2-AFF (22/12/2026) : PV d'AG approuvant les comptes de N-1 (« AAAA-MM-JJ - PV AG approbation comptes AAAA … .pdf », date du nom = date de l'AG imprimée) ; signes_pv = empreinte du PV dont la signature a été vue à l'image.",
         "siren_entite": "535049019",
