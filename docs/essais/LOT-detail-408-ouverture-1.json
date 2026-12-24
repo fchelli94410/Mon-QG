@@ -1,6 +1,6 @@
 {
  "lot": "detail-408-ouverture-1",
- "code": "9a9eaf756ce76115536ba3a264710679467dd821",
+ "code": "ed224619d3729b256fa70497fdbaaae859190e92",
  "cas": [
   {
    "cas": "408 d'ouverture en une ligne sans tiers ; grand livre de N-1 avec deux crédits au 31/12, libellés au nom du fournisseur réglé, somme égale (cas de Chelsy)",
@@ -70,7 +70,7 @@
   {
    "cas": "L'ouverture porte déjà un tiers reconnu au 408, ou le FEC de N-1 donne un détail sûr",
    "conforme": true,
-   "resultat": "tests/detail-408-ouverture.test.js, données inventées : tiers à l'ouverture, puis FEC, puis grand livre ; même rattachement avec les trois ; vingt mille cas tirés au hasard sans ouverture lue : ancien et nouveau programme identiques."
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : tiers à l'ouverture, puis FEC, puis grand livre ; même rattachement avec les trois ; vingt mille cas tirés au hasard, hors du dépôt, sans ouverture lue : ancien et nouveau programme identiques."
   },
   {
    "cas": "Plusieurs comptes 408 ou plusieurs tiers à l'ouverture",
@@ -95,7 +95,7 @@
   {
    "cas": "Exercice ouvert par le FEC (2025 et avant)",
    "conforme": true,
-   "resultat": "tests/detail-408-ouverture.test.js, données inventées : journal ouvert par le FEC : même résultat avec ou sans grand livre reçu ; vingt mille cas tirés au hasard : ancien et nouveau programme identiques ; serveur 2025 : aucune lecture de plus."
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : journal ouvert par le FEC : même résultat avec ou sans grand livre reçu ; vingt mille cas tirés au hasard, hors du dépôt : ancien et nouveau programme identiques ; serveur 2025 : aucune lecture de plus."
   },
   {
    "cas": "Journal rangé : contenu et sources",
@@ -130,17 +130,17 @@
   {
    "cas": "Avoir du fournisseur daté de l'exercice, avec ou sans clôture citée, du même montant T.T.C. qu'une facture citant la clôture d'avant (facture annulée puis refaite)",
    "conforme": true,
-   "resultat": "tests/detail-408-ouverture.test.js, données inventées : avoir du même montant, avec et sans clôture citée : ni lui ni la facture écrits, la facture refaite solde sa ligne."
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : avoir du même montant citant la clôture d'avant ou aucune : ni lui ni la facture écrits, la facture refaite solde sa ligne ; avoir citant une autre clôture : n'annule pas cette facture ; plusieurs factures possibles et différentes : aucune écrite."
   },
   {
    "cas": "Avoir d'un autre montant alors qu'une facture citant la clôture d'avant n'est pas écrite",
    "conforme": true,
-   "resultat": "tests/detail-408-ouverture.test.js, données inventées : pas écrit tant qu'une facture de la clôture d'avant ne l'est pas (non rattachée, refusée, ou sans détail) ; sinon écrit « à prouver »."
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : pas écrit tant qu'une facture de la clôture d'avant ne l'est pas (non rattachée, refusée, annulée, illisible, ou sans détail) ; sinon écrit « à prouver »."
   },
   {
    "cas": "Paiement en banque au fournisseur, alors qu'il reste une ligne au 408 ou que le 408 n'a aucun détail, et qu'une facture prouvée de l'exercice a le même montant",
    "conforme": true,
-   "resultat": "tests/detail-408-ouverture.test.js, données inventées : ligne restante au moins égale au paiement : pas relié, « autre dette possible », avec ou sans détail ; toutes plus petites : relié comme avant."
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : ligne restante au moins égale au paiement : pas relié, « autre dette possible », avec ou sans détail ; toutes plus petites : relié comme avant, sauf si plusieurs lignes ensemble font le paiement."
   },
   {
    "cas": "Facture citant la clôture N-1 mais datée de N+1, ou facture de N citant N-2",
@@ -165,7 +165,7 @@
   {
    "cas": "Ouverture lue sans aucun compte 408",
    "conforme": true,
-   "resultat": "tests/detail-408-ouverture.test.js, données inventées : ouverture sans 408 : grand livre pas lu, résultat identique à l'ancien programme (cas tirés au hasard)."
+   "resultat": "tests/detail-408-ouverture.test.js, données inventées : ouverture sans 408 : grand livre pas lu, résultat identique à l'ancien programme (cas tirés au hasard, hors du dépôt)."
   }
  ],
  "limite": "Aucune facture 2026 citant la clôture 2025 n'a été cherchée ni lue : sur les vraies données, seul le détail du 408 est essayé, pas une facture réelle qui le solde. Une facture plus grande que la seule ligne restante peut concerner une prestation non provisionnée : 408 soldé et surplus en charge, « à prouver »."
