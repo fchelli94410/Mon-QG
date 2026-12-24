@@ -9,6 +9,8 @@ import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 import { dotationsJours } from '../compta/preuves/dotations-jours.js';
 import { interetsCourus } from '../compta/preuves/interets-courus.js';
 import { sejoursARecevoir } from '../compta/preuves/sejours-a-recevoir.js';
+// lot A77-b11 : tous les comptes 21 du plan ouverts à l'à-nouveau (les dotations de ces essais ont leur immobilisation au journal)
+const IMM = (() => { const P = createRequire(import.meta.url)('../config/plan-comptable-lmnp.json'); const cs = Object.values(P.immobilisations).filter((c) => c && typeof c === 'object').flatMap((c) => Object.values(c)).filter((x) => x && x.compte).map((x) => String(x.compte)); return { achatsEcrits: new Map(), ouvertures: new Set(cs), ouverturesLues: true }; })();
 const PLAN = createRequire(import.meta.url)('../config/plan-comptable-lmnp.json');
 const bienDu = (compte) => Object.values(PLAN.immobilisations).flatMap((c) => Object.entries(c)).find(([, x]) => x.compte === compte)?.[0] ?? 'b1';
 
@@ -24,7 +26,7 @@ const os = (s, net, com, x = {}) => O(`regul-418-${s}`, [J('418100', net, 0), ..
 const int = (od, x = {}) => ({ an: 2031, od, total_lu: od.reduce((s, o) => s + (o.lignes?.[0]?.credit ?? 0), 0), complet: true, statut: 'a-prouver', ...x });
 const sej = (od, x = {}) => ({ an: 2031, od, total_lu: od.reduce((s, o) => s + o.lignes[0].debit, 0), complet: true, statut: 'a-prouver', causes: [], en_transit: [], ...x });
 const av = (retenues = [], x = {}) => ({ an: 2031, retenues, a_part: [], total: retenues.reduce((s, r) => s + r.avance, 0), ...x });
-const F = (x = {}) => ecrituresFinAnnee({ an: 2031, dotations: dot([]), interetsCourus: int([]), sejours: sej([]), chargesAvance: av(), biensQuotePart: ['mixte'], acquisitionsLues: true, ...x });
+const F = (x = {}) => ecrituresFinAnnee({ an: 2031, dotations: dot([]), interetsCourus: int([]), sejours: sej([]), chargesAvance: av(), biensQuotePart: ['mixte'], acquisitionsLues: true, immobilisations: IMM, ...x });
 const fam = (r, f) => { const l = r.familles.filter((x) => x.famille === f); assert.equal(l.length, 1, f); return l[0]; };
 const dits = (r, f) => r.ecartees.filter((x) => x.famille === f).map((x) => `${x.source} : ${x.raison}`).join(' | ');
 const montants = (r) => r.od.map((o) => [o.source, ...o.lignes.map((l) => [l.compte, l.debit, l.credit])]);
@@ -189,7 +191,7 @@ test('passe telle quelle dans journalLmnp avec les vrais modules : aucun refus, 
   const nuits = { biens: [{ bien: 'bx', plateformes: ['airbnb'], nuits_a_prouver: 0, preuves_annuelles: [{ plateforme: 'airbnb', prouvee: true }], mois: [{ reservations: [{ plateforme: 'airbnb', code: 'H1', arrivee: '2025-12-30', depart: '2026-01-01', douteux: false, sources: [k(1)] }] }] }], a_prouver: [], couverture: { airbnb: { export_le: '2026-12-08', marge: 6 } } };
   const sejours = sejoursARecevoir({ an, fec: FEC, journauxOuverture: ['AN'], nuits, faits: { airbnb: [airbnb], abritel: [] }, lignes: [], banqueComplete: true });
   const dotations = dotationsJours({ an, immos: { au: '2025-12-31', lignes: [{ numero: 'A1', compte: '213100', bien: 'bx', debut: '2020-01-01', valeur: 1000, duree: 10, amortDebut: 500, dotation: 100 }] }, acquisitions: { acquisitions: [], controle: [] }, misesEnService: [] });
-  const r = ecrituresFinAnnee({ an, dotations, interetsCourus: interets, sejours, chargesAvance: null, biensQuotePart: [], acquisitionsLues: true });
+  const r = ecrituresFinAnnee({ an, dotations, interetsCourus: interets, sejours, chargesAvance: null, biensQuotePart: [], acquisitionsLues: true, immobilisations: IMM });
   assert.equal(r.od.length, 3, JSON.stringify(r)); assert.deepEqual(['dotations', 'interets-courus', 'sejours-a-recevoir', 'charges-d-avance'].map((f) => fam(r, f).etat), ['complete', 'complete', 'complete', 'absente']);
   assert.deepEqual(['interets-courus', 'sejours-a-recevoir'].map((f) => fam(r, f).non_comptes), [[], []], 'un montant écrit n\'est jamais dit non compté');
   const j = journalLmnp({ an, banque: [], cfgClassement: { regles: [] }, od: r.od, ouvertures: [{ compte: '281310', debit: 0, credit: 50000 }, { compte: '213100', debit: 50000, credit: 0 }] });
@@ -226,7 +228,7 @@ test('anomalies comptées et nommées ; « acquisitions absentes » sur une lign
   const r = F({ dotations: dot([D()], { anomalies: [{ raison: 'achat-sans-ligne', cle: 'f9' }, { raison: 'achat-sans-ligne', cle: 'f8' }, { raison: 'ligne-sans-achat', numero: 'A1' }] }) });
   assert.match(fam(r, 'dotations').raisons.join(' | '), /terrain à part\) : 2 \(f8, f9\) \| .*sans achat au grand livre : 1 \(A1\)/);
   const immos = { au: '2025-12-31', lignes: [{ numero: 'N1', compte: '213100', bien: bienDu('213100'), debut: '2025-07-01', valeur: 100, duree: 5, amortDebut: 0, dotation: 10 }] };
-  const y = ecrituresFinAnnee({ an: 2025, dotations: dotationsJours({ an: 2025, immos, acquisitions: null, misesEnService: [] }), biensQuotePart: [], acquisitionsLues: true });
+  const y = ecrituresFinAnnee({ an: 2025, dotations: dotationsJours({ an: 2025, immos, acquisitions: null, misesEnService: [] }), biensQuotePart: [], acquisitionsLues: true, immobilisations: IMM });
   assert.equal(fam(y, 'dotations').etat, 'incomplete'); assert.ok(fam(y, 'dotations').raisons.includes('achats de l\'exercice non comparés au tableau'));
 });
 

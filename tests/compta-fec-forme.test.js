@@ -94,10 +94,11 @@ test('libellé avec tabulation ou retour : espace ; caractère illisible : erreu
   const r = f({ siren: null }).erreurs; assert.equal(Object.keys(r).length, 1); assert.match(Object.keys(r)[0], /^fec-/);
 });
 
-test('lettrage sans date : compté, date non inventée ; lettre déséquilibrée dite ; à prouver et reprises comptées à part', () => {
-  assert.deepEqual(avec((e) => { e[1].lignes.push(L('401000', 9, { lettrage: 'A' }), L('401000', -9, { lettrage: 'A' })); }).erreurs, { 'lettrage-sans-date': 2 });
-  assert.equal(avec((e) => { e[2].lignes[0].lettrage = 'A'; }).erreurs['lettrage-desequilibre'], 1);
-  const deux = avec((e, j) => { j.auxiliaires[401000].FAUTRE = { lib: 'AUTRE' }; e[1].lignes.push(L('401000', 9, { lettrage: 'A', aux: 'FTRUC' }), L('401000', -9, { lettrage: 'A', aux: 'FAUTRE' })); }); assert.equal(deux.erreurs['lettrage-desequilibre'], 2); // même lettre, deux tiers
+test('lettrage (lot FCI-71d) : aucun code écrit dans le brouillard, retrait et groupe non soldé en alertes ; à prouver et reprises comptées à part', () => {
+  const solde = avec((e) => { e[1].lignes.push(L('401000', 9, { lettrage: 'A' }), L('401000', -9, { lettrage: 'A' })); });
+  assert.deepEqual(solde.erreurs, {}); assert.deepEqual([solde.alertes['lettrage-retire-sans-date'], solde.alertes['lettrage-non-solde']], [2, undefined]);
+  assert.deepEqual(avec((e) => { e[2].lignes[0].lettrage = 'A'; }).alertes, { 'lettrage-retire-sans-date': 1, 'lettrage-non-solde': 1 });
+  const deux = avec((e, j) => { j.auxiliaires[401000].FAUTRE = { lib: 'AUTRE' }; e[1].lignes.push(L('401000', 9, { lettrage: 'A', aux: 'FTRUC' }), L('401000', -9, { lettrage: 'A', aux: 'FAUTRE' })); }); assert.equal(deux.alertes['lettrage-non-solde'], 2); // même lettre, deux tiers : clé compte|tiers|code
   const r = avec((e) => { e[1].lignes[0].statut = 'a-prouver'; e[2].lignes.forEach((y) => { y.statut = 'repris-cabinet'; }); });
   assert.equal(r.statut, 'forme-brouillard'); assert.equal(r.dits['lignes-a-prouver'], 3); assert.equal(r.dits['reprises-cabinet'], 1);
 });

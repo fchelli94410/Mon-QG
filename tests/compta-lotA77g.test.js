@@ -76,7 +76,7 @@ test('extournes : intérêts et séjours en sens inverse au 1er janvier, statut 
   for (const o of r.extournes) for (const l of o.lignes) { assert.equal(l.statut, 'a-prouver'); assert.equal(l.raison, 'prorata'); }
   assert.deepEqual(F(null, { interetsCourus: { ...INT, total_lu: 1000, od: [INT.od[0], INT.od[0]] } }).extournes, []); assert.ok(r.non_calculees.some((x) => /exercice suivant/.test(x)));
   const dot = { an: AN, raisons: [], anomalies: [], sommes: { prouve: 0, egal_cabinet: 100, a_prouver: 0, total: 100 }, lignes: [{ numero: 'A1', compte: COMPTE_IMMO, bien: BIEN_IMMO, designation: 'Zorglub', dotation: 100, statut: 'egal-cabinet', raisons: [] }] };
-  const w = F(R([T()]), { dotations: dot, acquisitionsLues: true, chargesAvance: { an: AN, retenues: [{ cle: 'k', avance: 50 }], a_part: [], total: 50 } }); assert.equal(w.od.length, 2, 'dotation et dette écrites'); assert.deepEqual(w.extournes, [], 'jamais la dotation, la dette ni la charge d\'avance');
+  const w = F(R([T()]), { dotations: dot, acquisitionsLues: true, immobilisations: { achatsEcrits: new Map(), ouvertures: new Set([COMPTE_IMMO]), ouverturesLues: true }, chargesAvance: { an: AN, retenues: [{ cle: 'k', avance: 50 }], a_part: [], total: 50 } }); assert.equal(w.od.length, 2, 'dotation et dette écrites'); assert.deepEqual(w.extournes, [], 'jamais la dotation, la dette ni la charge d\'avance');
 });
 
 test('journal et FEC : une écriture de plus, équilibrée, banque inchangée ; somme des écarts à 0, aucun compte prouvé en plus', () => {
