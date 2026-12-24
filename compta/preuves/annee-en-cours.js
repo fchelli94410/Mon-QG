@@ -83,7 +83,7 @@ export function papierPasEncoreSorti(an, jour, r) {
 export const sansCabinet = (an, cabinet) => !!cabinet && Number.isInteger(cabinet.dernierExercice) && cabinet.dernierExercice >= 2000 && cabinet.dernierExercice <= 2999 && Number.isInteger(an) && an > cabinet.dernierExercice;
 
 /**
- * Totaux non comparés, dit et non bloquant : les deux lectures du FEC disent « aucun », il n'a jamais été rangé et le serveur confirme
+ * Totaux non comparés, dit et non bloquant : aucun FEC servi au robot, le serveur a lu les dossiers sans en trouver, il n'a jamais été rangé et le serveur confirme
  * que l'année est sans cabinet. Tout autre cas (panne, FEC disparu, trouvé ou abîmé) reste un écart.
  * @param {any} f réponse de op=fec @param {any} faits réponse de op=fecfaits
  */

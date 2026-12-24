@@ -57,18 +57,20 @@ export async function choisirFecEntite(at, an, entite, d = {}) {
 /**
  * Lot annee-sans-cabinet-1 : FEC du loueur pour une année sans cabinet : cherché, jamais rangé (l'appli ne se compare pas à elle-même).
  * Dossiers des échanges et de l'archive regardés tous les deux ; introuvable = erreur, jamais « absent ». Tout fichier qui se dit
- * « FEC <année> » est à vérifier, sauf celui d'une autre société (autre SIREN dans son nom, ou nom d'une entité suivie).
+ * FEC de l'année est à vérifier, sauf celui d'une autre société (autre SIREN dans son nom, ou nom d'une entité suivie).
  * @param {string} at @param {number} an @param {{ lister?: typeof enfants, existe?: typeof dossierExiste, siren?: string | null }} [d]
  * @returns {Promise<string | null>} erreur, ou null si aucun FEC de l'année
  */
 export async function fecSansCabinet(at, an, d = {}) {
-  const siren = d.siren !== undefined ? d.siren : SIREN_LMNP, dit = new RegExp(`FEC[ _-]?${an}`, 'i');
+  const siren = d.siren !== undefined ? d.siren : SIREN_LMNP, annee = new RegExp(`(?<!\\d)${an}(?=1231|\\D|$)(?!-\\d\\d)`);
+  // date de rangement en tête ôtée : elle n'est pas l'exercice ; « FEC » seul ou collé à des chiffres, jamais dans un mot (« affectation »)
+  const dit = (/** @type {string} */ nom) => { const n = nom.replace(/^\d{4}-\d\d-\d\d/, ''); return /(?<!\p{L})FEC(?!\p{L})/iu.test(n) && annee.test(n); };
   const autres = Object.keys(JOURNAL.fec || {}).map((e) => new RegExp(`(^|[^A-Z])${e}([^A-Z]|$)`, 'i'));
-  const dUneAutre = (/** @type {string} */ nom) => { const s = (/(?<!\d)(\d{9})(?=FEC)/i.exec(nom) || [])[1]; return s ? siren != null && s !== String(siren) : autres.some((re) => re.test(nom)); };
+  const dUneAutre = (/** @type {string} */ nom) => { const s = (/(?<!\d)(\d{9})(?=FEC)/i.exec(nom) || [])[1]; return s ? siren != null && s !== String(siren) : !/LMNP/i.test(nom) && autres.some((re) => re.test(nom)); };
   for (const x of [INTERMEDIAIRES.fec, ...(INTERMEDIAIRES.fec.archives || [])]) {
     const dossier = `${INTERMEDIAIRES.racine}/${x.dossier}`, l = await (d.lister || enfants)(at, dossier);
     if (!l.length && !(await (d.existe || dossierExiste)(at, dossier))) return 'dossier des FEC introuvable';
-    if (l.some((f) => dit.test(f.nom) && !dUneAutre(f.nom))) return 'FEC trouvé pour une année sans cabinet : à vérifier, rien rangé';
+    if (l.some((f) => dit(f.nom) && !dUneAutre(f.nom))) return 'FEC trouvé pour une année sans cabinet : à vérifier, rien rangé';
   }
   return null;
 }

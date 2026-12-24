@@ -13,6 +13,7 @@ import { jugerSource, lireFec } from '../compta/preuves/intermediaires.js';
 import { rangerFec } from '../api/_compta_faits_fec.js';
 
 const req = createRequire(import.meta.url);
+const [SOCIETE] = Object.keys(req('../config/journal-entites.json').fec);
 const CABINET = { dernierExercice: 2030 };
 const ABSENT = { ok: false, absent: true, jamais_range: true, sans_cabinet: true, erreur: 'x' };
 
@@ -45,11 +46,10 @@ test('serveur : FEC d\'une année sans cabinet cherché dans les deux dossiers, 
   const vide = await serveur(); assert.deepEqual([vide.ok, vide.absent, vide.jamais_range, vide.sans_cabinet], [false, true, true, true]);
   assert.equal(fecNonCompare({ ok: false }, vide), true);
   assert.equal(fecNonCompare({ ok: false }, await serveur({ range: true })), false, 'rangé un jour puis disparu');
-  for (const o of [{ echanges: ['2032-01-05 - FEC 2031 LMNP - appli.txt'] }, { echanges: ['copie fec2031.zip'] }, { archive: ['111111118FEC20311231.txt'] }, { archive: ['vieux FEC_2031.txt'] }, { echanges: ['FEC 2031 LMNP.txt'], range: true }]) {
+  for (const o of [{ echanges: ['2032-01-05 - FEC 2031 LMNP - appli.txt'] }, { echanges: ['copie fec2031.zip'] }, { archive: ['111111118FEC20311231.txt'] }, { archive: ['vieux FEC_2031.txt'] }, ...['FEC LMNP 2031.txt', 'LMNP 2031 - FEC.txt', 'FEC - 2031.txt', 'FEC_LMNP_20311231.txt', `FEC 2031 LMNP - copie ${SOCIETE}.txt`, '2032-01-05 - LMNP 2031 FEC.txt'].map((n) => ({ echanges: [n] })), { echanges: ['FEC 2031 LMNP.txt'], range: true }]) {
     const r = await serveur(o); assert.match(r.erreur, /à vérifier/); assert.equal(r.absent, undefined); assert.equal(fecNonCompare({ ok: false }, r), false);
   }
-  const [autre] = Object.keys(req('../config/journal-entites.json').fec);
-  assert.equal((await serveur({ archive: ['222222226FEC20311231.txt'], echanges: [`FEC 2031 ${autre} - x.txt`, '2031-01-05 - FEC 2030 LMNP - x.txt'] })).jamais_range, true, 'autre société, autre année');
+  assert.equal((await serveur({ archive: ['222222226FEC20311231.txt'], echanges: [`FEC 2031 ${SOCIETE} - x.txt`, '2031-01-05 - FEC 2030 LMNP - x.txt', 'FEC 2030 LMNP - reçu 2031-02-03.txt', 'Affectation 2031.pdf'] })).jamais_range, true, 'autre société, autre année');
   for (const p of ['change', 'archive']) assert.match((await serveur({ perdus: [p] })).erreur, /introuvable/);
   await assert.rejects(serveur({ panne: true }), /503/);
   const r = await rangerFec('at', 2030, { cabinet: CABINET, faits: /** @type {any} */ ({ jeuActif: async () => null }), choisir: async () => null });
