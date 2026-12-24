@@ -70,7 +70,19 @@ jobs:
           MONQG_URL: https://mon-qg-secours.onrender.com # appli de secours, pour cette seule étape
           AN: ${{ steps.annee.outputs.an }}
         run: node compta/preuves/classement-base.mjs --an="$AN"
+      # lot memoire-classement-1 : ce que le robot a déjà reçu de la base, gardé chiffré d'un passage à l'autre (gratuit) ; la base reste juge
+      # de chaque ligne (dates). Absent ou en panne = tout vient de la base, comme avant. Un cache ne se réécrit pas : un nom par passage
+      - name: Mémoire sur place (chiffrée)
+        if: inputs.depuis_la_base != 'oui' && inputs.sans_cache != 'oui'
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/memoire-classement
+          key: memoire-classement-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: memoire-classement-
       - name: Classer et juger les lignes de banque
+        id: classer
         if: inputs.depuis_la_base != 'oui'
         env:
           OCR2_PYTHON: ${{ runner.temp }}/ocr2/bin/python
@@ -78,4 +90,14 @@ jobs:
           SANS_CACHE: ${{ inputs.sans_cache }}
           VOIE_FICHIERS: ${{ vars.VOIE_FICHIERS }}
           COMPARER_FICHIERS: ${{ inputs.comparer }}
+          MEMOIRE_CLASSEMENT: ${{ runner.temp }}/memoire-classement/memoire.bin
         run: node compta/preuves/classement.mjs --an="$AN" $([ "$SANS_CACHE" = oui ] && echo --sans-cache)
+      # gardé même si le passage finit rouge (écart compta), jamais s'il est annulé ; seulement si le robot a écrit un nouveau fichier
+      - name: Garder la mémoire sur place (chiffrée)
+        if: ${{ !cancelled() && steps.classer.outputs.memoire == 'oui' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/memoire-classement
+          key: memoire-classement-${{ github.run_id }}-${{ github.run_attempt }}
