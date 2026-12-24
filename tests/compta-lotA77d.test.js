@@ -1,6 +1,7 @@
 // Lot A77d (actions 77 et 63, 23/12/2026) : branchement du journal LMNP et de la comparaison au FEC du cabinet sur la base.
 // Un test au moins par cas et par panne de docs/lancements/LOT-A77d.json. Base en mémoire, chiffres, prêts et libellés inventés.
 import test from 'node:test';
+import { ecrituresConciergerie } from '../compta/preuves/journal-conciergerie.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -439,4 +440,19 @@ test('A63d : la comparaison calcule ses causes ; dotations manquantes passées, 
   await poser({ an: AN, controle: [], raisons: [], gerants_sans_jeu: [], lignes: [], acquisitions: [], a_prouver: [] }); v = await espion(b); const lus = acquisitionsLues((await b.depot.etatLire(cle)).fin_lmnp.acquisitions, AN); assert.deepEqual(v.fec.dotationsEcartees, lus ? [] : null); assert.equal(lus, true);
   await poser({ an: AN, erreur: 'x' }); v = await espion(b); assert.equal(v.fec.dotationsEcartees, null);
   v = await espion(await base()); assert.equal(v.fec.dotationsEcartees, null);
+});
+
+// Lot A26j-5 : détail des factures de la conciergerie, lu dans le texte gardé par clé exacte
+test('A26j-5 : texte gardé lu par empreinte ; achat partagé au journal ; texte changé = recalcul, changé pendant le calcul = rien ; lecture ratée = rien', async () => {
+  const CON = 'cleerz-courbevoie', EMP = 'c'.repeat(64), KT = `texte-piece:${EMP}`, cfg = { ...CFGG, intermediaires: { ...CFGG.intermediaires, [CON]: '467010' } }, lancerC = (b, o = {}) => lancer(b, { cfg, biensConnus: [{ id: 'courbevoie', nom: 'Courbevoie', type: 'bien' }], ...o });
+  const T = ['Services   Base   Montant   Total HT   TVA (%)   Total TTC', 'Ménage et débours   1 unité   40,00 €   40,00 €   Aucune   40,00 €', 'Achat entretien', 'Lampe   1 unité   5,00 €   5,00 €   20%   6,00 €', 'Détails TVA', 'Total HT   45,00 €', 'Total TVA   1,00 €', 'Total TTC   46,00 €'].join('\n'), texte = (t) => ({ texte: t, complet: true, tronque: false, origine: 'texte' }); // inventé
+  const poser = async (b) => { const valeur = { version_code: 'cleerz-v1', a_prouver: [], docs: [{ id: 'c1', doc: `doc:${EMP}:cleerz-v1` }], lignes: [{ doc: `doc:${EMP}:cleerz-v1`, bien: 'courbevoie', periode: '2031-03', date: '2031-03-31', montants: { ttc: 4600 } }] }, k = cleJeu(CON, AN, valeur); await b.faits.ajouter([[k, valeur], [cleFin(CON, AN, new Date('2026-01-02T01:00:00.000Z')), { jeu: k, version_code: 'x' }]]); await b.depot.etatEcrire(KT, texte(T));
+    const l = await b.depot.etatLire(`base-liasse:${AN}`); await b.depot.etatEcrire(`base-liasse:${AN}`, { ...l, fin_lmnp: { ...l.fin_lmnp, sources_sha: await signatureFinLmnp({ fx: b.faits, an: AN, precA: null }) } }); }; // inventé
+  const b = await base({ liasse: true }); await poser(b); /** @type {any} */ let vu; const vrai = (/** @type {any} */ e) => { vu = e; const r = ecrituresConciergerie({ ...e, banque: [{ compte: 'BA', releve: 'r', rang: 1, libelle: 'x', date: '2031-04-02', montant: -4600 }], classement: [{ id: 'BA|r|1', date: '2031-04-02', montant: -4600, type: 'intermediaire', statut: 'classee', regle: 'cleerz' }], ouvertures: [] }); return r; }; // inventé
+  assert.equal((await lancerC(b, { modules: { ecrituresConciergerie: vrai } })).ok, true); assert.deepEqual(Object.keys(vu.textes), [EMP]); assert.equal(vu.textes[EMP].texte, T);
+  const [j] = await lu(b), o = j.journal.ecritures.find((/** @type {any} */ x) => String(x.source).startsWith('conciergerie|')); assert.deepEqual(o.lignes.map((/** @type {any} */ x) => [x.compte, x.debit, x.credit, x.statut]), [['622620', 4000, 0, 'reliee'], ['622620', 600, 0, 'a-prouver'], ['467010', 0, 4600, 'reliee']]); assert.equal(j.journal.balance['622620'].solde, 4600); // inventé
+  assert.equal((await lancerC(b, { modules: { ecrituresConciergerie: vrai } })).deja, true); await b.depot.etatEcrire(KT, texte(`${T} `)); assert.equal((await lancerC(b, { modules: { ecrituresConciergerie: vrai } })).deja, false);
+  await b.depot.etatEcrire(KT, null); assert.equal((await lancerC(b)).ok, true); // texte absent : raisons d'avant
+  const c = await base({ liasse: true }); await poser(c); assert.deepEqual(await lancerC(c, { porte: async () => { await c.depot.etatEcrire(KT, texte('autre')); } }), { ok: false, code: 'entrees-changees' }); assert.deepEqual(await lu(c), [null, null, null]);
+  const d = await base({ liasse: true }); await poser(d); const lire = d.depot.etatLire; for (const k of ['etatLire', 'etatPlusieurs']) { const f = d.depot[k]; if (f) d.depot[k] = async (/** @type {any} */ x) => { if ([x].flat().includes(KT)) throw new Error('coupure'); return f.call(d.depot, x); }; } assert.equal((await lancerC(d)).code, 'lecture-ratee'); d.depot.etatLire = lire; assert.deepEqual(await lu(d), [null, null, null]);
 });
