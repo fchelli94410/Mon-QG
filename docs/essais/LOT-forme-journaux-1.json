@@ -1,6 +1,6 @@
 {
   "lot": "forme-journaux-1",
-  "code": "181127f34e2e5b9402d86642a921daa8a11991e7",
+  "code": "215d79dc5606544abaf881d26f56df8761538941",
   "cas": [
     {
       "cas": "Vrai journal LMNP 2025 (forme lue en base)",
@@ -130,7 +130,7 @@
     {
       "cas": "Fiche et jugement publiés dans le dépôt ou un journal de robot",
       "conforme": true,
-      "resultat": "Essai « forme relevée : types, nombres » : nom et montant glissés dans le journal : absents de toutes les sorties"
+      "resultat": "Essai « forme relevée : types, nombres » : montant, compte et nom avec espace ou majuscule : absents des sorties essayées. Limite : un champ ou un code inconnu écrit comme ceux du programme (minuscules, « _ » ou « - ») est dit tel quel, c'est voulu"
     }
   ]
 }
