@@ -1,0 +1,61 @@
+{
+ "lot": "booking-relecture-2",
+ "code": "a01376b4407200a61bbd0a7d3daa6e5bba398a05",
+ "cas": [
+  {
+   "cas": "Jeu actif rangé par booking-v1, textes des factures complets en base, OneDrive absent",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-2.test.js, essai « ancien jeu et textes en base » ; hors dépôt, les 7 vraies factures : mêmes ventes et mêmes montants dus au centime, pays et mention lus sur les 7, 7 écritures de TVA au total attendu ; les 7 vrais textes en base sont complets et sans passage masqué"
+  },
+  {
+   "cas": "Deuxième passage, jeu déjà en booking-v2",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-2.test.js, essai « ancien jeu et textes en base » (2e passage)"
+  },
+  {
+   "cas": "Ordre du passage depuis la base",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-2.test.js, essai « robot : relecture avant la taxe puis le journal »"
+  },
+  {
+   "cas": "Un montant, une date, un bien ou une période relu différent de l'ancien jeu",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-2.test.js, essai « montant, date, bien, période ou « à prouver » différent » : six formes, rien écrit"
+  },
+  {
+   "cas": "Texte d'une facture absent, tronqué, incomplet, lu par reconnaissance d'image ou avec un passage masqué",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-2.test.js, essai « texte absent, coupé, incomplet, lu par reconnaissance d'image ou masqué » : sept formes, rien écrit"
+  },
+  {
+   "cas": "Mention ou pays de TVA absent du texte",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-2.test.js, essai « mention et pays de TVA absents »"
+  },
+  {
+   "cas": "Factures de conciergerie (lecteurs sans ancienne version déclarée), jeu absent, ou jeu d'une version inconnue",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-2.test.js, essai « version inconnue, réglages changés, jeu illisible »"
+  },
+  {
+   "cas": "Jeu remplacé par un autre robot pendant la relecture",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-2.test.js, essai « jeu remplacé par un autre robot »"
+  },
+  {
+   "cas": "OneDrive revient plus tard, le robot habituel repasse",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-2.test.js, essai « OneDrive revenu » : déjà lues ; avec un FEC changé, jeu refait sans relecture"
+  },
+  {
+   "cas": "Réglages de la source (biens, règles) changés depuis l'ancien jeu",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-2.test.js, essai « version inconnue, réglages changés, jeu illisible » ; réglages du vrai jeu en base égaux à ceux du dépôt"
+  },
+  {
+   "cas": "Relecture refusée ou en panne",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-2.test.js, essai « robot » : refus et panne, les quatre opérations passent"
+  }
+ ]
+}
