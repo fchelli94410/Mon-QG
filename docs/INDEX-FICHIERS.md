@@ -371,7 +371,7 @@
 | `api/_texte_envoi.js` | Ce que l'utilisateur a écrit lui-même dans un mail envoyé, et la preuve de sa demande (C157) |
 | `api/_mesures.js` | Mesures de « terminé » de l’organisation (MES2, MES3, 08/12) : 8 compteurs T1 à T8 chaque nuit (op `garde` quoi `mesures`, robot memoire.yml, le soir ; T6 déposé à part par l’op robot mesures-nuit, `noterT6`, C93 ; clarté des questions ouvertes, `clarteQuestions`, C172), 30 jours dans `qg_etat` « mesures:jours » ; tirage du mois de 10 relances fermées, écrit au journal, résultat noté par Claude (noter_journal « tirage ») ; lus par mon_journal |
 | `api/_mails_controle.js` | Lot mails-controle-1 : lecture d’Outlook seule (identifiant et dossier de chaque mail) pour dire quels mails copiés dans la base y sont encore ; op `garde` quoi `mails-controle` |
-| `api/_octets.js` | Lot mesure-compta-1 : octets vraiment reçus du réseau, par hôte ; en-tête `x-qg-base-octets` de /api/compta et ligne « transfert par l’appli » des robots compta ; mesure seulement, aucun arrêt |
+| `api/_octets.js` | Lot mesure-compta-1 : octets vraiment reçus du réseau, par hôte ; en-tête `x-qg-base-octets` de /api/compta et ligne « transfert par l’appli » des robots compta ; mesure seulement (l'arrêt : `compta/preuves/plafond.js`) |
 | `api/_mails_direct.js` | Lot mails-recherche-1 : recherche et lecture des mails directement dans Outlook (boîte, corbeille, envoyés), lecture seule ; complet = faux dès qu’une lecture rate ou qu’une liste est coupée |
 | `api/_mails_effacement.js` | Lot mails-vieux-1 : effacement des vieilles copies de mails sans dossier ni citation, pour le robot de sauvegarde lancé à la main seulement ; étapes `citations`, `compter-copies`, `effacer` de la même porte `mails-retrait` |
 | `api/_mails_retrait.js` | Lot mails-texte-1 : retrait du texte des vieux mails copiés, page d’Outlook par page, pour le robot de sauvegarde lancé à la main seulement ; op `garde` quoi `mails-retrait` |
@@ -973,7 +973,10 @@
 | `config/sauvegarde.json` | Adresse du relais Supabase et tables qui ont le droit d'être vides |
 | `scripts/lire-base.mjs` | Lecture de la base par le robot de sauvegarde, par le relais Supabase : reprise bornée, masquage de api/_garde.js avant toute écriture, octets mesurés |
 | `scripts/copie-nouveau.mjs` | Sauvegarde de nuit : `qg_etat` refaite avec l'état chiffré de la veille et les seules lignes changées ; au moindre doute, lecture entière |
-| `scripts/garde-fou.mjs` | Garde-fou avant les limites gratuites : la sauvegarde ne part pas si elle doit dépasser son plafond Supabase du jour ou du cycle ; octets de chaque passage dans le nom d'une pièce jointe GitHub |
+| `scripts/garde-fou.mjs` | Garde-fou avant les limites gratuites : la sauvegarde ne part pas si elle doit dépasser son plafond Supabase du jour ou du cycle ; octets de chaque passage dans le nom d'une pièce jointe GitHub ; lot arret-compta-2 : place accordée à chaque passage des quatre robots compta |
+| `.github/actions/compte-compta/action.yml` | Lot arret-compta-2 (24/12) : octets d'un passage compta dans le nom d'une pièce jointe, contenu chiffré |
+| `compta/preuves/plafond.js` | Lot arret-compta-2 (24/12) : un robot compta s'arrête avant de dépasser la place de son passage (hébergement ou base) ; attend ses appels en vol, garde sa mémoire sur place, finit rouge |
+| `tests/arret-compta.test.js` | Lot arret-compta-2 (24/12) : preuve de l'arrêt, vrai robot et vraie fonction de l'appli contre un faux GitHub ; cas de docs/lancements/LOT-arret-compta-2.json |
 | `config/transfert.json` | Limites gratuites lues (adresse, date) et plafonds des robots, en Mo |
 | `config/forme-journaux.json` | Lot forme-journaux-1 (24/12) : chaque champ rangé des journaux LMNP et sociétés et de la comparaison au FEC, et ce qu’il doit valoir pour valider ; liste unique de la validation |
 | `scripts/comparer-voies.mjs` | Preuve à la demande : tables relues par l'ancienne voie (appli Vercel) et comparées ligne à ligne |

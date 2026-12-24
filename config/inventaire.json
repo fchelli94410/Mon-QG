@@ -674,6 +674,7 @@
   "compta/preuves/part-privee.js": "moteur",
   "compta/preuves/pieces-classement.mjs": "moteur",
   "compta/preuves/pieces-entite.mjs": "moteur",
+  "compta/preuves/plafond.js": "moteur",
   "compta/preuves/pieces.js": "moteur",
   "compta/preuves/pj.js": "moteur",
   "compta/preuves/place-ticket.js": "moteur",

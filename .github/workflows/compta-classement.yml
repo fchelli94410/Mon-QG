@@ -30,6 +30,7 @@ on:
 permissions:
   contents: read
   id-token: write
+  actions: read # garde-fou : pièces jointes et passages en cours, lus seulement
 # lot « robot incrémental » : un seul passage à la fois. Un lancement à la main arrête le passage en cours (rien n'est perdu :
 # ce qui est lu est rangé en base au fil de l'eau, op cacherobot, et le nouveau passage reprend là) au lieu d'attendre derrière
 # lui ; le passage de nuit, lui, attend (jamais une nuit qui coupe un lancement à la main).
@@ -41,6 +42,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       MONQG_URL: ${{ vars.MONQG_URL }} # vide = adresse officielle (scripts/serveur-secours.mjs)
+      GARDE_COMPTA: ${{ github.workspace }}/garde-compta.json # sans ce fichier (place accordée par « Garde-fou »), aucun appel à l'appli
     # seul plafond de temps du robot (plus aucune coupure à l'horloge dans le code) ; un passage coupé reprend au suivant
     timeout-minutes: 100
     steps:
@@ -48,6 +50,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # lot arret-compta-2 (24/12/2026) : place de ce passage dans les offres gratuites ; avant l'étape « Année », que les étapes always() attendent
+      - name: Garde-fou (place restante dans les offres gratuites)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/garde-fou.mjs debut-compta
       - name: Année à juger (config/annees-jugees.json, jamais la date du jour)
         id: annee
         env:
@@ -101,3 +108,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/memoire-classement
           key: memoire-classement-${{ github.run_id }}-${{ github.run_attempt }}
+      # les octets du passage, dans le nom d'une pièce jointe (nombres seulement) ; lus par le garde-fou des passages suivants
+      - name: Compter ce passage
+        if: always()
+        uses: ./.github/actions/compte-compta
