@@ -19,3 +19,8 @@ Lancé et vu
 
 Lu seulement : passage depuis la base (même fonction, arrêt si l'inventaire échoue) ; essai existant adapté sans rien retirer ; aucune valeur propre à l'utilisateur dans le code.
 Non fait par le relecteur : npm test complet (fait par l'auteur, 0 échec), contrôle sur les vraies données (après mise en ligne).
+
+Second passage, après l'ajustement d4680549342156d81ba90c6d1eacd84834d5f158 et la fusion avec la recette : relecteur neuf, agent acfa31e99bf1d3625.
+Base 97eb909b147bef93366fd3c9b735fc0f1630fbdc, relu 76a4c9ef3d04db8106565c58dac11339d13c2e35. Verdict de ce passage : pro.
+GRAVE : aucun. MOYEN : aucun. FAIBLE : points donnés à la réponse provisoire toujours sans essai propre (sans effet).
+Vu : même effet que la version déjà relue ; fusion refaite par git merge-tree, arbre identique, rien à la main ; le lot chelsy-an-controle-1 n'est pas dérangé. Lancé : 45 essais sur 45 réussis.

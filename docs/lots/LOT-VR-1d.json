@@ -2,15 +2,15 @@
  "lot": "VR-1d",
  "objet": "Le journal d'une société ne reprend un inventaire que s'il vient du grand livre qu'il emploie",
  "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
- "relecteur": "agent indépendant a2b063789e500afb9",
+ "relecteur": "agents indépendants a2b063789e500afb9 puis acfa31e99bf1d3625",
  "verdict": "pro",
  "graves": 0,
  "refus": [],
  "regles_comptables": "aucune : aucun calcul ni règle du journal changé, seulement le refus d'un inventaire tiré d'un autre document",
  "base": "97eb909b147bef93366fd3c9b735fc0f1630fbdc",
- "relu": "2e271d7c94ba7c54bd0add6192ae1164aa53d785",
+ "relu": "76a4c9ef3d04db8106565c58dac11339d13c2e35",
  "rapport": "docs/lots/LOT-VR-1d-relecture.md",
- "rapport_sha256": "96732140baf92761ea07f7da391576e827e363ba61e57487eb4b0304ed1001f5",
+ "rapport_sha256": "e5025a4d9df1a966803ed89343d0950716f5f38bfcc86d57a861585c1324dbd6",
  "fin": {
   "points": [
    {
@@ -33,7 +33,7 @@
    {
     "cas": "Un seul grand livre, inventaire refait depuis lui (la société concernée en 2025)",
     "fait": true,
-    "preuve": "tests/inventaire-grand-livre.test.js, essai 1 : inventaire repris et cité, champ gl_docs = le document du grand livre, pièces d'inventaire présentes au journal"
+    "preuve": "tests/inventaire-grand-livre.test.js, essai 1 : inventaire repris et cité, champ gl_docs = le document du grand livre, points d'inventaire présents au journal"
    },
    {
     "cas": "Passage refait sans rien de neuf",
@@ -108,7 +108,7 @@
    {
     "cas": "Journal provisoire de l'année commencée, sans grand livre ni inventaire",
     "fait": true,
-    "preuve": "Essais existants du journal provisoire, non modifiés, réussis (1 500 essais voisins, 0 échec)"
+    "preuve": "Essais existants du journal provisoire, non modifiés, réussis (essais des fichiers qui citent ces modules, 0 échec, rejoués sur la version fusionnée avec la recette)"
    },
    {
     "cas": "Passage depuis la base pendant la coupure",
@@ -121,7 +121,7 @@
    "service_sature": "lecture et écriture en base inchangées : erreur du passage, rien écrit",
    "donnee_absente": "aucun grand livre ou aucun inventaire : essais 6 et 8"
   },
-  "tests": "npm test complet le 24/12/2026 : 0 échec (code de sortie 0). Limite : une autre source de l'inventaire remplacée (relevé annuel, par exemple) avec un inventaire en échec garde les valeurs d'avant, robot rouge, comme avant ce lot",
+  "tests": "npm test complet le 24/12/2026 sur la première version relue : 10 275 essais, 10 022 réussis, 0 échec, 253 sautés (clé des vraies données absente sur ce poste) ; après le dernier ajustement et la fusion : 1 557 essais des fichiers concernés, 0 échec ; la recette relance tout. Limite : une autre source de l'inventaire remplacée (relevé annuel, par exemple) avec un inventaire en échec garde les valeurs d'avant, robot rouge, comme avant ce lot",
   "retour_arriere": "git revert du lot : l'ancien code ignore le champ en plus",
   "controle_en_ligne": "après le passage des robots de la société concernée, en lecture seule : l'inventaire 2025 cite le document du grand livre 2025, mêmes pièces ; journal 2025 aux mêmes écritures et mêmes points"
  }
