@@ -1,8 +1,8 @@
 // Lot corrections-charges-2 (24/12/2026, reprise de corrections-charges-1, étape 64b, morceau a) : écriture proposée pour chaque écart prouvé d'un exercice clos qui est une charge comptée
 // en trop : cas 1, 2 et 4 du choix « correction-erreur-comptable » (config/decisions-compta.json). Fonctions pures, montants en centimes, rien n'est
 // passé ni enregistré. Cas réels, pannes et méthode : docs/lancements/LOT-corrections-charges-2.json.
-// Cas 1 et 2 : une pièce payée au total plus que sa juste dépense (paye.clos lu, avec les clés des faits de paiement) n'est pas une erreur d'écriture mais
-// une créance sur le fournisseur : aucune écriture au 108. Paiement pas lu : écriture permise par le choix, marquée « double-paiement-pas-verifie ».
+// Cas 1 et 2 : une pièce payée au total (exercice clos + exercice de correction) plus que sa juste dépense n'est pas une erreur d'écriture mais
+// une créance sur le fournisseur : aucune écriture au 108. Un des deux paiements pas lu : écriture permise par le choix, marquée « double-paiement-pas-verifie ».
 // Une correction déjà passée dans l'exercice clos n'est jamais cherchée par son montant : le programme dresse la liste de TOUS les mouvements du FEC qui
 // peuvent en être une (aLire) et exige que les faits les aient tous lus. Un seul oublié = aucune écriture.
 // Dans les faits, null = pas lu ; 0, false et [] = lu, il n'y en a pas. Zéro cas ou un doute = aucune écriture, avec la raison.
@@ -36,8 +36,10 @@ const partLisible = (/** @type {any} */ l) => cles(l, ['ligne', 'compte', 'part'
   && centimes(l.en_trop) && l.en_trop <= l.part;
 const parts = (/** @type {any} */ v) => ouNul(v, (x) => Array.isArray(x) && x.every((l) => partLisible(l)) && uniques(x.map((l) => l.ligne)));
 
-/** un paiement lu porte les clés de ses faits (compte rendu, ligne de banque) ; aucun paiement = liste vide ; pas lu = null @param {any} p */
-const payeProuve = (p) => (p.clos === null ? p.preuves === null : p.clos === 0 ? Array.isArray(p.preuves) && p.preuves.length === 0 : listeDe(p.preuves, texte));
+/** paiements de l'exercice clos et de l'exercice de correction : rien de lu = preuves null ; lu sans aucun paiement = liste vide ;
+ * un paiement lu porte les clés de ses faits (compte rendu, ligne de banque) @param {any} p */
+const payeProuve = (p) => (p.clos === null && p.correction === null ? p.preuves === null
+  : (p.clos ?? 0) + (p.correction ?? 0) === 0 ? Array.isArray(p.preuves) && p.preuves.length === 0 : listeDe(p.preuves, texte));
 
 /** forme stricte d'un fait : champ inconnu, manquant ou mal écrit = illisible @param {any} f */
 function faitLisible(f) {
@@ -152,8 +154,9 @@ function depense(f, fec, mouvements, exercice) {
     return { raisons: ['hors-de-ce-lot', ...essais.filter((e) => e.manque.length === proche).map((e) => `cas-${e.cas} : ${e.manque.join(', ')}`)] };
   }
   const { cas } = bons[0], juste = f.juste.charge + f.juste.immobilisation;
-  // payée plus que sa juste dépense : le trop-payé est une créance sur le fournisseur, jamais un débit de l'exploitant
-  if (cas !== 4 && f.paye.clos !== null && f.paye.clos > juste) return { raisons: ['paye-deux-fois'] };
+  // payée plus que sa juste dépense, à la clôture ou ensuite : le trop-payé est une créance sur le fournisseur, jamais un débit de l'exploitant
+  const paye = (f.paye.clos ?? 0) + (f.paye.correction ?? 0), nonLu = f.paye.clos === null || f.paye.correction === null;
+  if (cas !== 4 && paye > juste) return { raisons: ['paye-deux-fois'] };
   const x = f.exploitant, trop = total(f.charge, 'en_trop'), citees = f.charge.map((/** @type {any} */ l) => l.ligne), montants = f.charge.map((/** @type {any} */ l) => l.part);
   const raisons = [...(/^108/.test(x) ? [] : ['compte-exploitant']),
     ...f.charge.flatMap((/** @type {any} */ l) => ligneCitee(fec, exercice, l, /^6/, x)), ...f.immobilisation.flatMap((/** @type {any} */ l) => ligneCitee(fec, exercice, l, /^2(?!8|9)/, x)),
@@ -161,7 +164,7 @@ function depense(f, fec, mouvements, exercice) {
     ...(fec.toutes.some((/** @type {any} */ y) => /^6/.test(y.compte) && !citees.includes(y.cle) && montants.includes(y.debit)) ? ['autre-charge-du-meme-montant'] : [])];
   // la charge normale du cas 4 n'est pas écrite ici : elle vient avec sa ligne de banque de l'exercice de correction
   return raisons.length ? { raisons: [...new Set(raisons)] } : { cas, lignes: [{ compte: x, debit: trop, credit: 0 }, { compte: PRODUIT, debit: 0, credit: trop }],
-    paiement: f.paye.clos === null ? 'double-paiement-pas-verifie' : f.paye.preuves, ...(cas === 4 ? { reste: 'charge-de-l-exercice-de-correction' } : {}) };
+    paiement: cas !== 4 && nonLu ? 'double-paiement-pas-verifie' : f.paye.preuves, ...(cas === 4 ? { reste: 'charge-de-l-exercice-de-correction' } : {}) };
 }
 
 /** @param {any} r @param {string[]} raisons */
@@ -183,7 +186,10 @@ function doublons(rendus, faits, fec, tous) {
 }
 
 /** copie simple des faits : accesseur, Proxy ou tableau à trous ne passent jamais tels quels @param {any} v */
-const copie = (v) => { try { return JSON.parse(JSON.stringify(v)); } catch { return null; } };
+const copie = (v) => {
+  // un nombre non fini deviendrait null (« pas lu ») à la copie : il rend tout illisible
+  try { return JSON.parse(JSON.stringify(v, (_k, x) => { if (typeof x === 'number' && !Number.isFinite(x)) throw new Error('nombre'); return x; })); } catch { return null; }
+};
 
 /**
  * @param {{ liste: any, fec: any, faits: any, biens: string[], entite: string, individuel: boolean, exercice: number }} e liste rangée « ecarts-constates » ; lignes du FEC de l'exercice clos

@@ -24,7 +24,7 @@ const dep = (p = {}) => ({ id: 'E1', nature: 'depense', piece: 'Facture 1', bien
   paye: { clos: null, correction: null, preuves: null }, du_cloture: null, entretien: null, ...p });
 const CAS1 = (/** @type {any} */ p = {}) => dep({ charge: [part('a1', '615200', 700), part('a2', '615200', 700, 700)], juste: { charge: 700, immobilisation: 0 }, ...p });
 const CAS2 = (/** @type {any} */ p = {}) => dep({ piece: 'achat meuble', charge: [part('a3', '615200', 900, 900)], immobilisation: [part('i1', '218400', 900)], juste: { charge: 0, immobilisation: 900 }, entretien: false, ...p });
-const CAS4 = (/** @type {any} */ p = {}) => dep({ rattachement: 'correction', charge: [part('c1', '614000', 300, 300)], paye: { clos: 0, correction: 300, preuves: [] }, du_cloture: false, ...p });
+const CAS4 = (/** @type {any} */ p = {}) => dep({ rattachement: 'correction', charge: [part('c1', '614000', 300, 300)], paye: { clos: 0, correction: 300, preuves: ['banque#9'] }, du_cloture: false, ...p });
 const ecart = (/** @type {string} */ id, /** @type {number | null} */ effet, /** @type {any} */ p = {}) => ({ id, type: 'ecart', entite: 'LOC', annee: AN, bien: 'Studio', nature: 'n', libelle: 'Exemple', montant: null, declare: null,
   sans_erreur: null, effet_resultat: effet, effet_impot: null, risque: 'aucun', etat: 'sure', reserve: null, manque: null, consequence: null, reste: null, delai: null, ...p });
 const FAITS = (/** @type {any[]} */ faits, /** @type {any[]} */ mouvements = LUS, /** @type {any} */ p = {}) => ({ version: 'corrections-faits-3', entite: 'LOC', exercice: AN, mouvements, faits, ...p });
@@ -133,9 +133,9 @@ test('corrections de charges : immobilisation ou troisième charge que les faits
 
 test('corrections de charges : ce qui ressemble à un cas sans en être un n\'a jamais d\'écriture', () => {
   const N = /** @type {[string, any, number, RegExp][]} */ ([
-    ['payée d\'avance', CAS4({ paye: { clos: 300, correction: 0, preuves: ['cr#1'] } }), 300, /rien-paye-a-la-cloture/], ['paiement pas lu', CAS4({ paye: { clos: null, correction: 300, preuves: null } }), 300, /rien-paye-a-la-cloture-non-lu/],
+    ['payée d\'avance', CAS4({ paye: { clos: 300, correction: 0, preuves: ['cr#1'] } }), 300, /rien-paye-a-la-cloture/], ['paiement pas lu', CAS4({ paye: { clos: null, correction: 300, preuves: ['banque#9'] } }), 300, /rien-paye-a-la-cloture-non-lu/],
     ['due à la clôture', CAS4({ du_cloture: true }), 300, /rien-du-a-la-cloture$/], ['dette pas lue', CAS4({ du_cloture: null }), 300, /rien-du-a-la-cloture-non-lu/],
-    ['payée ensuite en partie', CAS4({ paye: { clos: 0, correction: 299, preuves: [] } }), 300, /paye-apres-la-cloture$/], ['suite pas lue', CAS4({ paye: { clos: 0, correction: null, preuves: [] } }), 300, /paye-apres-la-cloture-non-lu/],
+    ['payée ensuite en partie', CAS4({ paye: { clos: 0, correction: 299, preuves: ['banque#9'] } }), 300, /paye-apres-la-cloture$/], ['suite pas lue', CAS4({ paye: { clos: 0, correction: null, preuves: [] } }), 300, /paye-apres-la-cloture-non-lu/],
     ['charge d\'après, avec une immobilisation', CAS4({ immobilisation: [part('i1', '218400', 900)] }), 300, /aucune-immobilisation$/], ['immobilisation gardée en partie en trop', CAS2({ immobilisation: [part('i1', '218400', 900, 10)] }), 900, /immobilisation-gardee$/],
     ['une seule charge, trop haute', dep({ charge: [part('c1', '614000', 300, 20)], juste: { charge: 280, immobilisation: 0 } }), 20, /hors-de-ce-lot/],
     ['charge oubliée', dep({ juste: { charge: 450, immobilisation: 0 }, paye: { clos: 450, correction: null, preuves: ['banque#3'] } }), -450, /hors-de-ce-lot/],
@@ -190,14 +190,22 @@ test('corrections de charges : liste, FEC, mouvements ou faits illisibles = une 
 });
 
 test('corrections de charges : facture payée deux fois = créance sur le fournisseur, jamais un débit de l\'exploitant', () => {
-  const p = (/** @type {number | null} */ clos, /** @type {any} */ preuves) => ({ paye: { clos, correction: null, preuves } });
+  const p = (/** @type {number | null} */ clos, /** @type {any} */ preuves, /** @type {number | null} */ correction = 0) => ({ paye: { clos, correction, preuves } });
   refus(un(CAS1(p(1400, ['cr#1', 'banque#2'])), 700), /^paye-deux-fois$/, 'payée deux fois au fournisseur');
   refus(un(CAS2(p(901, ['cr#1'])), 900), /^paye-deux-fois$/, 'un centime de plus que la juste dépense');
   const une = un(CAS1(p(700, ['cr#1'])), 700); assert.equal(une.cas, 1); assert.deepEqual(une.paiement, ['cr#1'], 'la clé du fait de paiement est citée');
   assert.equal(un(CAS2(p(900, ['cr#2', 'cr#3'])), 900).cas, 2, 'acompte et solde : un seul paiement, au total');
   const r = ranger([CAS1()], [ecart('E1', 700)]); assert.equal(r.ecarts[0].paiement, 'double-paiement-pas-verifie'); assert.equal(r.paiements_non_verifies, 1, 'paiement pas lu : dit et compté');
   assert.equal(ranger([CAS1(p(700, ['cr#1']))], [ecart('E1', 700)]).paiements_non_verifies, 0);
-  assert.equal(un(CAS4(), 300).paiement.length, 0, 'cas 4 : rien payé à la clôture');
+  assert.deepEqual(un(CAS4(), 300).paiement, ['banque#9'], 'cas 4 : la clé du paiement de l\'exercice de correction');
+  refus(un(CAS1(p(700, ['cr#1'], 700)), 700), /^paye-deux-fois$/, 'second paiement dans l\'exercice de correction');
+  refus(un(CAS2(p(900, ['cr#1', 'b#2'], 900)), 900), /^paye-deux-fois$/);
+  refus(un(CAS1(p(null, ['b#2'], 1400)), 700), /^paye-deux-fois$/, 'clôture pas lue, deux paiements ensuite');
+  refus(un(CAS1(p(0, ['b#2'], 1400)), 700), /^paye-deux-fois$/);
+  assert.equal(un(CAS1(p(700, ['cr#1'], null)), 700).paiement, 'double-paiement-pas-verifie', 'suite pas lue');
+  assert.equal(un(CAS1(p(null, ['b#1'], 700)), 700).paiement, 'double-paiement-pas-verifie', 'clôture pas lue');
+  refus(un(CAS4({ paye: { clos: 0, correction: 300, preuves: [] } }), 300), /faits-illisibles/, 'paiement ensuite déclaré lu sans sa clé');
+  for (const x of [NaN, Infinity]) assert.equal(ranger([CAS1(p(x, ['cr#1']))], [ecart('E1', 700)]).code, 'faits-illisibles', 'nombre non fini : jamais « pas lu »');
 });
 
 test('corrections de charges : ligatures et lettres liées comparées comme leurs lettres', () => {
