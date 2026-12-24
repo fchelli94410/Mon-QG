@@ -60,3 +60,12 @@ test('cas 9 : deux comptes de l\'appli vers le même compte du cabinet, ou compt
   const tel = f([L('627100', 100), L('627501', -100)], { avant: [...AVANT, FA('627501', 'Commissions')] });
   assert.deepEqual(R(tel), [undefined, undefined, 1, undefined, 1]);
 });
+
+test('relecture 1 : reprise sous le même numéro (location meublée) jamais source de libellé ; reprise sans correspondance ; une seule reprise lue sur deux', () => {
+  const ident = { ...BASE, reprise: { 467010: '467010' } };
+  assert.deepEqual(R(f([L('467010', 100), L('512100', -100)], { cfg: ident, avant: [...AVANT, FA('467010', 'AUTRE CHOSE')], gl: null })), [1, undefined, undefined, undefined, undefined]);
+  const seule = { ...BASE, reprise: { 4011: '401100' } };
+  assert.deepEqual(R(f([L('401100', 100), L('512100', -100)], { cfg: seule, avant: [...AVANT, FA('4011', 'Fournisseurs Zorg')], gl: null })), [undefined, undefined, 1, undefined, undefined]);
+  const deux = { ...BASE, reprise: { 4011: '401100', 4012: '401100' } };
+  assert.deepEqual(R(f([L('401100', 100), L('512100', -100)], { cfg: deux, avant: [...AVANT, FA('4011', 'Fournisseurs Zorg')], gl: null })), [undefined, undefined, 1, undefined, undefined]);
+});

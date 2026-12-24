@@ -96,7 +96,8 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
   const objetCfg = (/** @type {any} */ o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
   const corr = objetCfg(cfg.correspondance), alt = objetCfg(cfg.alternatives), rep = objetCfg(cfg.reprise);
   const cible = (/** @type {string} */ c) => (Object.hasOwn(corr, c) && typeof corr[c] === 'string' && corr[c] ? corr[c] : null);
-  const reprisDe = (/** @type {string} */ c) => Object.keys(rep).filter((k) => String(rep[k]) === c);
+  // reprise sous le même numéro (location meublée : « leur libellé chez le cabinet peut désigner autre chose ») : jamais une source de libellé
+  const reprisDe = (/** @type {string} */ c) => Object.keys(rep).filter((k) => typeof rep[k] === 'string' && rep[k] === c && k !== c);
   /** @type {Set<string>} */ const comptesJournal = new Set();
   for (const x of ecritures) for (const y of (x && Array.isArray(x.lignes) ? x.lignes : [])) if (y) comptesJournal.add(String(y.compte || ''));
   /** @type {Map<string, Set<string>>} */ const versCabinet = new Map(); // compte du cabinet → comptes de l'appli qui y renvoient
