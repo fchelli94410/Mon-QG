@@ -1,9 +1,9 @@
 Verdict : pro
 
 Base : 34daa2026776c0eaf02c0f782b2219f669742b9a
-Relu : 2e000568ba8f9b621c1756e63ecd4673b5e2a7f2
+Relu : f276cf25f6caf65f04dcee71f509d5d7c1c83ebc
 
-Six relectures par des agents neufs, aucun n'est l'auteur. Montants cités : inventés.
+Sept relectures par des agents neufs, aucun n'est l'auteur. Montants cités : inventés.
 
 ## 1. Premier relecteur : « non » (un grave)
 - G1 : une facture de l'an dernier n'est pas écrite (408 sans fournisseur) ; un paiement du même montant était relié à une autre facture de l'exercice, « prouvé » à tort. Corrigé : `reglementAmbigu` (compta/faits/ouverture-journal.js), avec son test.
@@ -39,3 +39,8 @@ Non refait par les relecteurs : la suite entière et l'essai sur les vraies ouve
 - Rien de perdu d'aucun des deux lots. Le FEC de N-1 ne prouve plus l'absence des frais du notaire quand il n'est pas celui de l'ouverture lue.
 - Sans ouverture : 4 000 montages inventés, résultat identique à la recette. Avec un FEC différent : aucune correction écrite.
 - Faible : ouverture lue et FEC absent, la raison dit « différent » au lieu de « non rangé » ; statut « à prouver » dans les deux cas. Lot 66d.
+
+## Réunion avec journal-validable-2, FCI-71e et prets-montevrain-1 (listes de forme), jusqu'à f276cf25f6caf65f04dcee71f509d5d7c1c83ebc : « pro », 0 grave, 0 moyen
+- Union des champs juste, empreinte juste, code du journal des sociétés inchangé depuis la relecture précédente.
+- Un journal 2026 ouvert par la clé, inventé, n'est jamais dit validable ; 2025 inchangé.
+- Faible : le statut de l'ouverture n'est pas lui-même une condition de validation, seules ses lignes « à prouver » bloquent. Lot 66d.
