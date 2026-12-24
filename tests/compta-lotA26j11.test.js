@@ -54,11 +54,12 @@ test('réparation et serrure reliées à leur facture : 615200 contre le 467, à
 });
 
 test('facture douteuse : OCR, autre exercice, autre bien, à vérifier, montant différent, devis, plafond, avoir, devise, date trop loin, en double : listée, raison inchangée', () => {
-  for (const p of [{ montant_ocr: true }, { montant_verifie: false }, { date: `${AN - 1}-07-20` }, { date: null }, { bien: 'montevrain' }, { bien_du_dossier: 'montevrain' }, { bien: null, bien_du_dossier: null }, { remarque: 'à vérifier' }, { remarque: 'avoir partiel' }, { montant: 7301 }, { type: 'devis' }, { devise: 'USD' }, { domaine: 'fci' }, { date: `${AN}-02-01` }, { theme: 'equipement' }, { remarque: 'remplacement chauffe-eau' }]) rien(rep({}, p));
+  for (const p of [{ montant_verifie: false, montant_ocr: true }, { montant_verifie: false, montant_ocr: true, ocr_par: 'utilisateur' }, { montant_verifie: undefined }, { montant_verifie: 'oui' }, { montant_verifie: false }, { date: `${AN - 1}-07-20` }, { date: null }, { bien: 'montevrain' }, { bien_du_dossier: 'montevrain' }, { bien: null, bien_du_dossier: null }, { remarque: 'à vérifier' }, { remarque: 'avoir partiel' }, { montant: 7301 }, { type: 'devis' }, { devise: 'USD' }, { domaine: 'fci' }, { date: `${AN}-02-01` }, { theme: 'equipement' }, { remarque: 'remplacement chauffe-eau' }]) rien(rep({}, p));
   assert.equal(rep({}, { date: `${AN}-06-01` }).od.length, 1, '60 jours'); rien(rep({}, { date: `${AN}-05-31` })); // 61 jours
   rien(rep({ pieces: [piece('p1#1', 7300), piece('p1#1', 7300)] }));
   const cher = LMNP.comptes_pieces.plafond_consommable + 1, r = R({ 7: [dep('r1', cher, REP)] }, { lies: [lien('p1#1', 'r1')], pieces: [piece('p1#1', cher)] }); rien(r);
   assert.equal(rep().od.length, 1, 'la même facture sans défaut est écrite');
+  assert.equal(rep({}, { montant_ocr: true }).od.length, 1, 'vérifiée sur le texte : la règle unique (piece-verifiee.js) décide seule'); // lot A26j-12
 });
 
 test('lien douteux : règle avec OCR ou acompte, deux lignes, deux pièces, autre jeu de comptes rendus, ligne non contrôlée : listée', () => {

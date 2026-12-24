@@ -8,6 +8,7 @@ import { creerFaits, stockageQgEtat, cleJeu, cleFin } from './_faits.js';
 import { rest, comptesDe } from './_compta_journal.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 import { grandsLivresEnDoute } from '../compta/faits/pieces-entite.js';
+import { QUOI_CCA } from '../compta/faits/cca-ouverture.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
 import { journalDe, VERSION_JOURNAL } from '../compta/faits/journal.js';
 import { annuelsControles, ventesDuJeu } from './_compta_faits_documents.js';
@@ -108,7 +109,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
     const actif = await faits.jeuActif(mot, an);
     const deja = !!actif && actif.cle === jeu[0];
     const ecrites = deja ? 0 : (await faits.ajouter([jeu, [cleFin(mot, an, d.maintenant || new Date()), { jeu: jeu[0], version_code: VERSION_JOURNAL, ecritures: j.ecritures.length }]])).ecrites;
-    return { deja, ecrites, ...reponseProvisoire(j, cfg, !!(cl && cl.valeur)), ...(vu ? { releves: vu.releves } : {}), ms: Date.now() - t0 };
+    return { deja, ecrites, ...reponseProvisoire(j, cfg, !!(cl && cl.valeur), r.statuts), ...(vu ? { releves: vu.releves } : {}), ms: Date.now() - t0 };
   }
   // lot journal-fige-1 : fiche relue juste avant l'écriture (une validation a pu arriver pendant le calcul)
   const gel2 = await gelEntite(faits, E, an, d.maintenant || new Date(), jeu, cfg);
@@ -184,7 +185,7 @@ async function glCite(an, e, cfg, ouverture, faits) {
   if (!(v408 || v486) || !new RegExp(`^jeu:gl-${e}:${an - 1}:[0-9a-f]{64}$`).test(String(cle))) return null;
   const rend = (/** @type {any[] | null} */ q, /** @type {any[] | null} */ t) => ({ cle, ...(v408 ? { e408: q } : {}), ...(v486 ? { e486: t } : {}) });
   const jeu = (await faits.lire([cle])).get(cle), docs = jeu && Array.isArray(jeu.docs) && jeu.docs.length ? jeu.docs : null;
-  if (!docs) return rend(null, null);
+  if (!docs || grandsLivresEnDoute(jeu)) return rend(null, null); // lot robot-dit-ouverture-1 : plusieurs grands livres, aucun ne fait foi
   const lus = await faits.lire(docs), reprise = cfg.reprise || {}, /** @type {any[]} */ lignes = [];
   for (const doc of docs) {
     const dv = lus.get(doc);
@@ -205,12 +206,14 @@ export function ouvertureEcrite(j, lignes) {
   return an.length === 1 && dit(an[0].lignes) === dit(lignes);
 }
 
-/** @param {any} j journal construit @param {any} cfg @param {boolean} classees lignes de banque classées : sinon ni solde ni arrêté n'est jugé */
-export function reponseProvisoire(j, cfg, classees) {
+/** @param {any} j journal construit @param {any} cfg @param {boolean} classees lignes de banque classées : sinon ni solde ni arrêté n'est jugé
+ * @param {any[]} [statuts] statuts du calcul : un par compte 486 d'ouverture non repris (lot robot-dit-ouverture-1) ; absents = nombre pas rendu */
+export function reponseProvisoire(j, cfg, classees, statuts) {
   const k = j.controles, de = (/** @type {(x: any) => boolean} */ f) => j.ecritures.filter(f).length, extourne = (/** @type {any} */ x) => String(x.source).startsWith('extourne-');
   const base = k.equilibre && k.refusees.length === 0 && k.lignes_banque.attendu === k.lignes_banque.ecritures;
   return { ok: true, provisoire: true, classees, ecritures: j.ecritures.length, extournes: de(extourne), papiers: de((x) => x.origine !== 'ouverture' && x.origine !== 'banque' && !extourne(x)),
     lignesBanque: k.lignes_banque.ecritures, lignesAttendues: k.lignes_banque.attendu, equilibre: k.equilibre, refusees: k.refusees.length, aProuver: k.a_prouver.length,
+    ...(statuts ? { ouverts486: statuts.filter((x) => x.quoi === QUOI_CCA).length } : {}),
     ...(classees ? { soldes: k.soldes_banque.length, soldesEgaux: k.soldes_banque.filter((/** @type {any} */ s) => s.egal).length, comptesSuivis: Object.keys(cfg.comptes || {}).length,
       arretesFaux: k.arretes ? k.arretes.ecarts.length : 0, virementsSoldes: k.virement_interne_solde === 0 } : {}),
     // mêmes contrôles que le journal définitif, sauf la comparaison au grand livre (pas encore reçu)

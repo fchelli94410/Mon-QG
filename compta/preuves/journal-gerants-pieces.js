@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { memeBien } from '../../api/_meme_bien.js';
 import { net } from './joindre.js';
 import { dateOk } from './ligne-fec.js';
+import { pieceVerifiee } from './piece-verifiee.js';
 
 const req = createRequire(import.meta.url);
 const P = req('../../config/journal-gerants.json').depenses_pieces, CP = req('../../config/journal-entites.json').lmnp.comptes_pieces, IMMO = req('../../config/plan-comptable-lmnp.json').immobilisations;
@@ -36,7 +37,7 @@ function natureSurPiece(p, l, t, e) {
   const dit = ` ${net(p.remarque)} `, nature = NATURES.filter((/** @type {any} */ n) => n.motif.test(t) && n.themes.includes(p.theme));
   if (nature.length !== 1 || EXCLUS.test(t) || (nature[0].exclus && nature[0].exclus.test(`${t} ${net(p.remarque)}`)) || !P.types.includes(p.type) || p.domaine !== 'lmnp') return null;
   if ([...CP.doutes, 'avoir', 'devis', 'remboursement'].some((/** @type {string} */ m) => dit.includes(` ${net(m)} `))) return null;
-  if (p.montant !== l.montant || p.montant_verifie !== true || p.montant_ocr === true || p.montant > CP.plafond_consommable || (p.devise && p.devise !== 'EUR')) return null;
+  if (p.montant !== l.montant || !pieceVerifiee(p) || p.montant > CP.plafond_consommable || (p.devise && p.devise !== 'EUR')) return null;
   if (EXCLUS.test(net(p.remarque))) return null; // équipement ou rénovation nommés sur la facture seulement
   const biens = [p.bien, p.bien_du_dossier].filter(Boolean);
   if (!biens.length || !biens.every((b) => memeBien(b, e.bien))) return null;

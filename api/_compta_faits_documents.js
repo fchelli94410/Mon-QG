@@ -386,7 +386,7 @@ export async function ventesDuJeu(an, entite, faits) {
       if (lu.numero && !lu.date) sansDate.add(String(lu.numero));
       if (!lu.numero || (!lu.date && annee !== String(an))) { sansNumeroDate++; manques.push(`facture émise sans n° ou sans date lue (${(x.a_prouver || [])[0] || 'pièce non lue'})`); continue; }
       const bloquantes = /** @type {string[]} */ (x.a_prouver || []).filter((r) => r !== RAISONS_FACTURES.ordre);
-      factures.push({ cle: x.doc, numero: lu.numero, date: lu.date, ...(annee ? { annee } : {}), client: lu.client, ttc: lu.ttc, ht: lu.ht, tva: lu.tva, aProuver: bloquantes[0] || (annee ? RAISONS_FACTURES.date : null) });
+      factures.push({ cle: x.doc, numero: lu.numero, date: lu.date, ...(annee ? { annee } : {}), client: lu.client, ttc: lu.ttc, ht: lu.ht, tva: lu.tva, aProuver: bloquantes[0] || (annee ? RAISONS_FACTURES.date : null), raisons: bloquantes }); // lot FCI-72a : toutes les raisons du lecteur
     }
   }
   // une version d'un n° sans date lue n'entre pas dans le contrôle « n° en double » du lecteur : les autres versions de ce n° sont bloquées
@@ -396,7 +396,7 @@ export async function ventesDuJeu(an, entite, faits) {
 
 /**
  * Lot FCI-31d-2 : factures émises du jeu actif de chaque entrée « facture-emise » de l'entité (même version de lecteur), lues dans
- * les faits : { cle, numero, date, client, ttc, aProuver = 1re raison bloquante ou null } ; copie identique comptée une fois ;
+ * les faits : { cle, numero, date, client, ttc, aProuver = 1re raison bloquante ou null, raisons = toutes les raisons bloquantes (lot FCI-72a) } ; copie identique comptée une fois ;
  * « ordre » (séquence non chronologique) reste au jeu sans bloquer le lien (plan 31d v2, raisons de séquence non bloquantes).
  * @param {number} an @param {string} entite @param {any} faits
  */
@@ -410,7 +410,7 @@ export async function ventesControlees(an, entite, faits) {
       const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
       if (!lu.numero) continue; // n° non lu : aucune ligne ne peut le citer (le document reste à prouver dans son jeu)
       const bloquantes = /** @type {string[]} */ (x.a_prouver).filter((r) => r !== RAISONS_FACTURES.ordre);
-      out.push({ cle: x.doc, numero: lu.numero, date: lu.date, client: lu.client, ttc: lu.ttc, ht: lu.ht, tva: lu.tva, aProuver: bloquantes[0] || null });
+      out.push({ cle: x.doc, numero: lu.numero, date: lu.date, client: lu.client, ttc: lu.ttc, ht: lu.ht, tva: lu.tva, aProuver: bloquantes[0] || null, raisons: bloquantes }); // lot FCI-72a
     }
   }
   return out;

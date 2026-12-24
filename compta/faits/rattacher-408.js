@@ -103,7 +103,7 @@ export function causeSansDetail(ecritures, detail, unSeul) {
   if (!unSeul) return 'autre numéro de compte ou plusieurs comptes 408';
   if (ecritures === undefined) return 'fournisseur non reconnu ou autre numéro de compte';
   if (ecritures && !ecritures.length) return 'aucune écriture du 408 au grand livre cité par l\'ouverture';
-  if (!ecritures) return 'grand livre cité par l\'ouverture absent ou incomplet en base';
+  if (!ecritures) return 'grand livre cité par l\'ouverture absent ou incomplet en base, ou plusieurs grands livres différents';
   if (!detail) return 'écriture du 408 illisible, au débit le 31/12 ou sous un autre compte au grand livre';
   if (detail.some((x) => !x.fournisseur)) return 'fournisseur non reconnu au grand livre';
   return 'plusieurs tiers à l\'ouverture, ou crédits du 31/12 au grand livre différents du solde';

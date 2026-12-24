@@ -89,7 +89,8 @@ export async function journalProvisoire(an, entite, appel, log, depuisBase = fal
   if (j && j.ok === false && j.code === 'avant-premiere-annee') { log(`${titre} : sauté, exercice d'avant la première année ouverte par la base`); return 0; }
   if (j && j.ok === false && j.code === 'ouverture-absente' && j.attendue === false) { log(`${titre} : ouverture pas encore rangée, exercice ${an - 1} pas encore à juger`); return 0; }
   if (j && j.ok === false) { log(`::error::${titre} : ${sansChiffre(j.erreur)}${j.code === 'sauvegarde-ancienne' ? ' : sauvegarde trop ancienne, ou impossible à vérifier' : j.code === 'classement-perime' ? ' : passage complet nécessaire' : ''}${entier(j.refusees) ? `, ${j.refusees} écriture(s) refusée(s)` : ''}`); return 1; }
-  const n = ['ecritures', 'extournes', 'papiers', 'lignesBanque', 'lignesAttendues', 'refusees', 'aProuver', ...(j && j.classees ? ['soldes', 'soldesEgaux', 'comptesSuivis', 'arretesFaux'] : [])];
+  const rendu486 = !!j && typeof j === 'object' && 'ouverts486' in j; // absent = appli plus ancienne que le robot
+  const n = ['ecritures', 'extournes', 'papiers', 'lignesBanque', 'lignesAttendues', 'refusees', 'aProuver', ...(rendu486 ? ['ouverts486'] : []), ...(j && j.classees ? ['soldes', 'soldesEgaux', 'comptesSuivis', 'arretesFaux'] : [])];
   if (!j || j.ok !== true || j.provisoire !== true || typeof j.classees !== 'boolean' || typeof j.controlesOk !== 'boolean' || typeof j.equilibre !== 'boolean' || !n.every((k) => entier(j[k]))) { log(`::error::${titre} : réponse illisible`); return 1; }
   if (depuisBase) {
     const dit = phraseReleves(j.releves, j.classees);
@@ -98,7 +99,7 @@ export async function journalProvisoire(an, entite, appel, log, depuisBase = fal
   }
   const banque = j.classees ? `lignes de banque ${j.lignesBanque}/${j.lignesAttendues}, soldes de banque ${j.soldesEgaux}/${j.comptesSuivis} égaux (${j.soldes} contrôlés), ${j.arretesFaux} arrêté(s) faux, virements internes ${j.virementsSoldes === true ? 'soldés' : 'NON soldés'}`
     : 'lignes de banque pas encore classées, soldes de banque pas jugés';
-  log(`${j.controlesOk ? '' : '::error::'}${titre} : ${j.ecritures} écritures, dont 1 d'ouverture, ${j.extournes} extourne(s), ${j.papiers} tirée(s) de papiers ; ${banque} ; équilibre ${j.equilibre ? 'oui' : 'NON'}, ${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver ; grand livre pas encore comparé${j.deja ? ' (déjà rangé)' : ''}`);
+  log(`${j.controlesOk ? '' : '::error::'}${titre} : ${j.ecritures} écritures, dont 1 d'ouverture, ${j.extournes} extourne(s), ${j.papiers} tirée(s) de papiers ; ${rendu486 ? `${j.ouverts486} compte(s) 486 (charges payées d'avance) non repris` : '486 : nombre non rendu'} ; ${banque} ; équilibre ${j.equilibre ? 'oui' : 'NON'}, ${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver ; grand livre pas encore comparé${j.deja ? ' (déjà rangé)' : ''}`);
   return j.controlesOk ? 0 : 1;
 }
 
