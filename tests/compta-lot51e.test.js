@@ -14,7 +14,7 @@ import { RACINE, aLancer, ecartsChoix, ecartsEntites, empreinteChoix, empreinteR
 const lire = (/** @type {string} */ f) => JSON.parse(fs.readFileSync(path.join(RACINE, f), 'utf8'));
 const CHOIX = lire('config/decisions-compta.json').choix, ENTITES = lire('config/classement-entites.json').entites, T = lire('tests/regles-choix.json');
 // seuls choix admis sans test, faute de code : la liste ne s'allonge que par une relecture de ce fichier
-const SANS_TEST = ['correction-erreur-comptable', 'correction-erreur-fiscale', 'part-charges-tantiemes'];
+const SANS_TEST = ['correction-erreur-fiscale', 'part-charges-tantiemes'];
 // choix découpés en parties (lot 51h-journal) : tout ce que chacun prouve, et les phrases sans code ou qui ne sont pas une règle de calcul. En retirer ou en déplacer une = relecture de ce fichier
 const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[], hors_regle: string[] }>} */ ({
   'lmnp-lettrage-plateformes': {

@@ -612,6 +612,7 @@
   "compta/preuves/limite-39c.js": "moteur",
   "compta/preuves/ecarts.js": "moteur",
   "compta/preuves/ecarts-constates.js": "moteur",
+  "compta/preuves/corrections-charges.js": "moteur",
   "compta/preuves/attestation-hors-suivis.js": "moteur",
   "compta/preuves/fec-complet.js": "moteur",
   "compta/preuves/fichier-direct.js": "moteur",
