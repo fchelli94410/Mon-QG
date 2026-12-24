@@ -219,7 +219,7 @@ const glDe = (/** @type {Record<string, number>} */ t) => ({ totaux: Object.from
 test('v5 correction 1 : somme gardée rangée par le calcul des frais ; 635400 = cabinet − appli exactement ; somme gardée nulle : aucune cause', async () => {
   ({ comparer: comparer2 } = await import('../compta/faits/journal-entite.js'));
   const r = run(jeuNot([R]));
-  assert.equal(st(r).garde, 20000); // inventé : versements reliés 1 200,00 − restitution reliée 1 000,00
+  assert.equal(st(r).garde, 20000); // versements reliés moins restitution reliée, inventé
   assert.equal(st(r).solde_imprime, 300); // inventé : débiteur 3,00
   assert.equal(r.comparaison.lignes.length >= 0, true);
   assert.equal(pour(r, glDe({ '635400': 20000 }), { notaire: st(r) }, '635400'), 'explique'); // inventé
