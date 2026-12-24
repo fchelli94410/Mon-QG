@@ -1,6 +1,6 @@
 {
  "lot": "societes-base",
- "code": "d5a522df74ed49a0ccf00e1b3545b689d066f0bb",
+ "code": "3a352a637fbbc8defe9e9112423ed80554a50919",
  "cas": [
   {
    "cas": "Mêmes règles, mêmes jeux que le dernier passage complet",
@@ -115,7 +115,7 @@
   {
    "cas": "Un jeu lu par ces calculs manque : relevés, FEC du cabinet de N-1, grand livre, chaque sorte de pièce et chaque entrée de documents réglées pour la société",
    "conforme": true,
-   "resultat": "Essai « refus au début » : chaque jeu attendu retiré un par un, refus avec son nom, rien d'écrit ; vraie base lue le 24/12 : tous présents pour les deux sociétés"
+   "resultat": "Essai « refus au début » : chaque jeu attendu retiré un par un, refus avec son nom, rien d'écrit ; liste comparée aux lectures réelles des calculs ; vraie base lue le 24/12 : tous présents pour les deux sociétés"
   },
   {
    "cas": "Un de ces jeux a été rangé par une autre version du lecteur, ou une entrée de documents par un autre motif de nom",
@@ -135,7 +135,7 @@
   {
    "cas": "Société avec un inventaire réglé : son calcul échoue",
    "conforme": true,
-   "resultat": "Essai « refus au début » : inventaire en erreur, refus, rien d'écrit"
+   "resultat": "Essai « refus au début » : inventaire en erreur, ou grand livre en double ou vide, refus, rien d'écrit"
   },
   {
    "cas": "Dernière sauvegarde de plus de 26 heures",
