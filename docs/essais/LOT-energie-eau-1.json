@@ -1,6 +1,6 @@
 {
   "lot": "energie-eau-1",
-  "code": "7fa10815dd363c05310f53596da40a822c4a827f",
+  "code": "5af092606e6c456b531fe7502b7c2f44c6ed933d",
   "cas": [
     {
       "cas": "Facture mensuelle d'électricité d'un bien à part privée, montant égal au prélèvement",
@@ -90,12 +90,12 @@
     {
       "cas": "Prélèvement déjà classé par une règle à compte fixe",
       "conforme": true,
-      "resultat": "Une règle à compte fixe passe avant le choix par la pièce : code non touché par le lot ; tests/compta-lotA77f.test.js et tests/compta-lotA77g.test.js réussis : inchangé"
+      "resultat": "tests/compta-energie-eau-1.test.js, test « règle de classement à compte fixe : elle passe avant la pièce, une seule charge ; sans elle, le compte vient de la pièce » réussi : inchangé"
     },
     {
       "cas": "Facture d'électricité de décembre prélevée en janvier suivant par une règle à compte fixe",
       "conforme": true,
-      "resultat": "tests/compta-energie-eau-1.test.js, test « facture de décembre payée après la clôture : dette au 606100, mêmes refus » réussi ; limite du règlement de l'exercice suivant écrite dans docs/PLAN-RECONSTRUCTION.md : dette 606100 contre 401 sur l'exercice ; en N+1 le paiement n'est pas encore imputé au 401 : limite dite, ligne à prouver, à régler avant tout chiffre N+1"
+      "resultat": "tests/compta-energie-eau-1.test.js, test « règle de classement à compte fixe : elle passe avant la pièce, une seule charge ; sans elle, le compte vient de la pièce » réussi ; tests/compta-energie-eau-1.test.js, test « facture de décembre payée après la clôture : dette au 606100, mêmes refus » réussi ; limite du règlement de l'exercice suivant écrite dans docs/PLAN-RECONSTRUCTION.md : dette 606100 contre 401 sur l'exercice ; en N+1 le paiement n'est pas encore imputé au 401 : limite dite, ligne à prouver, à régler avant tout chiffre N+1"
     },
     {
       "cas": "Facture annuelle de régularisation après mensualités : total différent du solde prélevé",
