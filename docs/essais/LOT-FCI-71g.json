@@ -1,0 +1,71 @@
+{
+ "lot": "FCI-71g",
+ "code": "bb14ccb857cff56a71184bc22ea9fae6eb5abf95",
+ "cas": [
+  {
+   "cas": "Facture de vente FCI soldée par un ou deux encaissements reliés (vrai cas après 71f : 4 groupes, 9 lignes).",
+   "conforme": true,
+   "resultat": "tests/fci-71g-date-lettrage.test.js cas 1 (un ou deux encaissements, date la plus tardive sur chaque ligne) ; base réelle : 4 groupes FCI soldés attendus après 71f"
+  },
+  {
+   "cas": "Groupe non soldé : facture lettrée sans règlement (vrai cas : 4 factures FCI ; fnp de Chelsy selon l'exercice).",
+   "conforme": true,
+   "resultat": "tests/fci-71g-date-lettrage.test.js cas 2 ; base réelle lue (jeu journal-fci 2025 avant 71f) : 8 lignes VE lettrées sans règlement lettré = vidées dans un FEC définitif"
+  },
+  {
+   "cas": "Encaissement daté avant la facture qui le solde.",
+   "conforme": true,
+   "resultat": "tests/fci-71g-date-lettrage.test.js cas 3 : date de la facture"
+  },
+  {
+   "cas": "Même code sur deux comptes ou deux tiers différents.",
+   "conforme": true,
+   "resultat": "tests/fci-71g-date-lettrage.test.js cas 4 : groupes distincts, contrôle de conformité « lettrage » OK"
+  },
+  {
+   "cas": "Location meublée : aucun code de lettrage dans le journal 2025.",
+   "conforme": true,
+   "resultat": "Base réelle lue (base-journal-lmnp 2025) : 0 ligne lettrée sur 3761 ; tests/fci-71g-date-lettrage.test.js cas 5 : sortie identique octet pour octet sans code"
+  },
+  {
+   "cas": "Groupe dont une écriture a une date illisible ou hors exercice (non écrite par genererFEC).",
+   "conforme": true,
+   "resultat": "tests/fci-71g-date-lettrage.test.js cas 6 : écriture hors exercice non écrite, groupe rejugé, vidé"
+  },
+  {
+   "cas": "Brouillard (forme du FEC).",
+   "conforme": true,
+   "resultat": "tests/fci-71g-date-lettrage.test.js cas 7 : brouillard sans date"
+  },
+  {
+   "cas": "Groupe à cheval sur deux exercices (facture en N réglée en N+1, ou règlement en N d'une facture de N-1 que les à-nouveaux ne lettrent pas).",
+   "conforme": true,
+   "resultat": "tests/fci-71g-date-lettrage.test.js cas 6 (N+1 non écrite) ; N-1 : aucune ligne de N-1 dans le FEC de N, même chemin"
+  },
+  {
+   "cas": "Groupe soldé dont toutes les lignes ont la même date.",
+   "conforme": true,
+   "resultat": "tests/fci-71g-date-lettrage.test.js cas « même date »"
+  },
+  {
+   "cas": "Code porté par une ligne à zéro.",
+   "conforme": true,
+   "resultat": "tests/fci-71g-date-lettrage.test.js cas « ligne à zéro »"
+  },
+  {
+   "cas": "Même code sur le même compte pour deux tiers, un seul soldé.",
+   "conforme": true,
+   "resultat": "tests/fci-71g-date-lettrage.test.js cas 4"
+  },
+  {
+   "cas": "Ligne au compte illisible dans un groupe (sautée par genererFEC) : écriture écrite en partie.",
+   "conforme": true,
+   "resultat": "tests/fci-71g-date-lettrage.test.js cas « compte illisible »"
+  },
+  {
+   "cas": "FEC de contrôle (ecrituresVersFec) et FEC de l'ancien moteur (_ecritures.js) et de la location meublée (_lmnp_pieces.js).",
+   "conforme": true,
+   "resultat": "tests/fci-71g-date-lettrage.test.js cas « appelants » : ecrituresVersFec pose la date ; ancien moteur et location meublée sans champ lettrage (sortie inchangée, cas 5)"
+  }
+ ]
+}
