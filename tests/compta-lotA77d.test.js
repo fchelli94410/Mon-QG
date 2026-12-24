@@ -490,6 +490,16 @@ test('A26j-5 : texte gardé lu par empreinte ; achat partagé au journal ; texte
   const d = await base({ liasse: true }); await poser(d); const lire = d.depot.etatLire; for (const k of ['etatLire', 'etatPlusieurs']) { const f = d.depot[k]; if (f) d.depot[k] = async (/** @type {any} */ x) => { if ([x].flat().includes(KT)) throw new Error('coupure'); return f.call(d.depot, x); }; } assert.equal((await lancerC(d)).code, 'lecture-ratee'); d.depot.etatLire = lire; assert.deepEqual(await lu(d), [null, null, null]);
 });
 
+test('lot tva-factures-texte-2 : textes des factures de la plateforme passés au module, triés par nom ; changés, le journal est refait ; panne : rien d\'écrit', async () => {
+  const b = await base(), d = b.depot, S = (/** @type {string} */ x) => x.repeat(64), vus = /** @type {any[]} */ ([]);
+  await d.etatEcrire(`texte-piece:${S('a')}`, { nom: 'x - Booking - Facture.pdf', texte: 'un' }); await d.etatEcrire(`texte-piece:${S('b')}`, { nom: 'x - Booking - Contrat.pdf', texte: 'non' }); await d.etatEcrire(`texte-piece:${S('c')}`, { nom: 'x - Autre - Facture.pdf', texte: 'non' });
+  const o = { modules: { ecrituresTvaCommissions: (/** @type {any} */ e) => { assert.ok(String(e.loueur).trim().includes(' '), 'nom du loueur des réglages'); vus.push(e.textes); return { od: [], familles: [], ecartees: [{ famille: 'sans-facture', source: String(e.textes.length), montant: null, raison: JSON.stringify(e.textes) }] }; } } };
+  assert.equal((await lancer(b, o)).ok, true); assert.deepEqual(vus[0], [{ sha: S('a'), texte: { nom: 'x - Booking - Facture.pdf', texte: 'un' } }]);
+  await d.etatEcrire(`texte-piece:${S('a')}`, { nom: 'x - Booking - Facture.pdf', texte: 'deux' }); assert.notEqual((await lancer(b, o)).deja, true); assert.equal(vus[1][0].texte.texte, 'deux');
+  const avant = JSON.stringify(await lu(b)); d.etatNoms = async () => { throw new Error('panne'); };
+  assert.deepEqual(await lancer(b, o), { ok: false, code: 'lecture-ratee' }); assert.equal(JSON.stringify(await lu(b)), avant);
+});
+
 // lot A77t (étape 77, a11) : affectation du résultat de N-1 branchée sur la base (montants inventés)
 test('A77t : bénéfice de N-1 : OD AFF du 1er janvier au journal, 120 soldé ; à-nouveaux écartés : pas d’OD, code dit', async () => {
   const P = [F('OD', '1', '2030-12-31', '706000', -1000), F('OD', '1', '2030-12-31', '108000', 1000)]; // inventé
