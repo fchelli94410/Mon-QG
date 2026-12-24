@@ -14,7 +14,8 @@ const MIN = 60e3, SOIR = Date.parse('2026-12-22T20:00:00Z');
 /**
  * Recette jouée avec une horloge fausse. Les versions sont rangées dans l'ordre ; « x-doc » = sans effet.
  * @param {{ debut?: string, il_y_a?: number, tete?: string, main?: string, recette?: (min: number) => string, messages?: Record<string, string>,
- *   envois?: () => any, statut?: (sha: string, min: number) => any, tests?: Record<string, boolean>, duree?: number, contient?: (a: string, b: string) => boolean }} c
+ *   envois?: () => any, statut?: (sha: string, min: number) => any, tests?: Record<string, boolean>, duree?: number, contient?: (a: string, b: string) => boolean,
+ *   reponse?: (min: number) => number }} c
  */
 async function jouer(c) {
   const T0 = c.debut ? Date.parse(c.debut) : SOIR;
@@ -27,6 +28,7 @@ async function jouer(c) {
     effet: (_a, b) => !b.endsWith('-doc'), messages: (_a, b) => c.messages?.[b] || 'Lot ordinaire',
     envois: c.envois || (() => [{ before: 'z', after: 'a0', timestamp: new Date(T0 - (c.il_y_a ?? 20) * MIN).toISOString() }]),
     dateMain: () => T0 - 30 * MIN, statut: (sha) => (c.statut ? c.statut(sha, min()) : { state: 'success', description: '' }),
+    reponse: async () => (c.reponse ? c.reponse(min()) : 200),
     essayer: (sha) => { essais.push(sha); t += (c.duree ?? 10) * MIN; const bon = c.tests?.[sha] !== false; if (bon) tete = sha; return bon; },
     maintenant: () => t, dormir: async (ms) => { t += ms; }, dire: (x) => { dit.push(x); }
   });
@@ -119,6 +121,42 @@ test('pannes : envois illisibles ou vides, GitHub muet, recette réécrite, date
   assert.equal((await jouer({ il_y_a: -500 })).min, 60);
   const j = await jouer({ recette: () => { throw new Error('muet'); } }); assert.deepEqual([j.min, j.tete], [40, 'a1']);
   const k = await jouer({ recette: () => 'a5', contient: (a) => a !== 'a1' }); assert.deepEqual([k.min, k.tete, k.essais], [40, 'a1', []]);
+});
+
+test('Vercel coupé (402) : 30 min au plus, jour et nuit ; journal clair', async () => {
+  const reponse = () => 402, nuit = '2026-12-23T23:45:00+01:00';
+  const j = await jouer({ il_y_a: 20, reponse });
+  assert.deepEqual([j.r, j.min], ['publier', 10]);
+  assert.match(j.dit, /Vercel est coupé/); assert.match(j.dit, /demi-heure/); assert.match(j.dit, /part vers 21:10/); assert.match(j.dit, /Urgence: raison/);
+  const n = await jouer({ debut: nuit, il_y_a: 15, reponse }); assert.equal(n.min, 15); assert.match(n.dit, /part vers 00:00/);
+  assert.equal((await jouer({ il_y_a: 31, reponse })).min, 0);
+  assert.equal((await jouer({ il_y_a: -500, reponse })).min, 30, 'date dans le futur');
+  assert.equal((await jouer({ il_y_a: 0, reponse, envois: () => { throw new Error('x'); } })).min, 0, 'liste illisible : dernier commit de main, il y a 30 min');
+  const e = (/** @type {string} */ after, /** @type {number} */ m) => ({ before: 'z', after, timestamp: new Date(SOIR - m * MIN).toISOString() });
+  assert.equal((await jouer({ reponse, envois: () => [e('a0-doc', 5), e('a0', 25)] })).min, 5, 'un envoi de documents ne compte pas');
+});
+
+test('Vercel en ligne, muet ou en panne : rythme d’avant ; seule la réponse 402 vaut coupure', async () => {
+  const debut = '2026-12-23T01:00:00+01:00';
+  for (const code of [200, 403, 404, 429, 500, 503, 0]) {
+    assert.equal((await jouer({ il_y_a: 20, reponse: () => code })).min, 40, `${code}, jour`);
+    assert.equal((await jouer({ debut, il_y_a: 20, reponse: () => code })).min, 100, `${code}, nuit`);
+  }
+  const j = await jouer({ il_y_a: 20, reponse: () => { throw new Error('muet'); } }); assert.equal(j.min, 40); assert.doesNotMatch(j.dit, /coupé/);
+});
+
+test('Vercel coupé : aucun départ anticipé sur refus ; urgence, documents et lots groupés comme avant ; l’heure ne change pas en route', async () => {
+  const reponse = () => 402, non = { state: 'failure', description: 'Deployment failed.' };
+  const refus = (/** @type {string} */ s) => (s === 'a0' ? non : null);
+  assert.equal((await jouer({ il_y_a: 0, reponse, statut: refus })).min, 30, 'un refus');
+  assert.equal((await jouer({ il_y_a: 0, reponse, statut: () => non })).min, 30, 'deux refus');
+  assert.equal((await jouer({ il_y_a: 0, reponse, tete: 'a1-doc' })).min, 0);
+  assert.equal((await jouer({ il_y_a: 0, reponse, tete: 'a1-doc', statut: refus })).min, 30, 'documents après un refus : lot ordinaire');
+  assert.equal((await jouer({ il_y_a: 0, reponse, messages: { a1: 'x\n\nUrgence: écran de compta en panne' } })).min, 0);
+  const g = await jouer({ il_y_a: 0, reponse, recette: (m) => (m < 10 ? 'a2' : 'a3') }); assert.deepEqual([g.min, g.tete, g.essais], [30, 'a3', ['a3']]);
+  const k = await jouer({ il_y_a: 0, reponse, recette: () => 'a2', tests: { a2: false } }); assert.deepEqual([k.min, k.tete, k.essais], [30, 'a1', ['a2']]);
+  assert.equal((await jouer({ il_y_a: 0, reponse: (m) => (m < 5 ? 402 : 200) })).min, 30, 'Vercel revient');
+  assert.equal((await jouer({ il_y_a: 0, reponse: (m) => (m < 5 ? 200 : 402), statut: (s, m) => (m >= 6 ? refus(s) : null) })).min, 60, 'Vercel se coupe : l’heure reste');
 });
 
 /** Vrai dépôt git jetable. */
