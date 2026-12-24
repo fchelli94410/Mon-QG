@@ -1,7 +1,7 @@
 Verdict : pro
 
 Lot A77pp, versements Airbnb reçus sur PayPal, un par un. Deux relectures indépendantes, aucune par l'auteur ; réponses reprises sans changer leur sens.
-Base : 22779f7f4ce8297abfb2e6459391c8671a5b5830
+Base : 61711dc9cbd8817f76cf0055256fd04a14ab1fd8
 Relu : 68c814670998db824c315def1a7d9aa2f5e8d5f5
 
 ## 1. Lot entier (agent a074ce94b3a3f12bd), jusqu'au commit 169484e5 : « pro », aucun GRAVE

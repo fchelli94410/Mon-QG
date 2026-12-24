@@ -6,10 +6,10 @@
  "verdict": "pro",
  "graves": 0,
  "refus": [],
- "base": "22779f7f4ce8297abfb2e6459391c8671a5b5830",
+ "base": "61711dc9cbd8817f76cf0055256fd04a14ab1fd8",
  "relu": "68c814670998db824c315def1a7d9aa2f5e8d5f5",
  "rapport": "docs/lots/LOT-A77pp-relecture.md",
- "rapport_sha256": "96bab696ea9da6328c0f167d1b372f729169f0b508759de846b63f40b50ab895",
+ "rapport_sha256": "c6e380797f883a5dc96c9691c02bbf0873f0981a4cb0630759add90109438f72",
  "regles_comptables": [
   "lmnp-plateforme-recu-exploitant"
  ],
