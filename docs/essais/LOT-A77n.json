@@ -1,56 +1,56 @@
 {
  "lot": "A77n",
- "code": "6f0332419a82b22c23672fd00e10ab83493c33b6",
+ "code": "ebd652ffc409c2efa9bbbd37d5c5a1348a91532a",
  "cas": [
   {
    "cas": "Banque, comptes suivis 1 à 5 : une ligne de relevé inventée sur chacun.",
    "conforme": true,
-   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : tests/compta-lotA77a.test.js (journaux BA/BB de la cfg, numérotation propre) ; liste fermée : banque = codes de journaux.* (test « liste construite depuis la config du dépôt »)."
+   "resultat": "tests existants verts ; lignes existantes changées après la fusion de la recette, valeurs seulement : versions de A77g1, code inconnu PG→ZQ dans compta-lmnp-fec-controle, journal de banque fourni dans A77pp ; sinon ajouts seuls : tests/compta-lotA77a.test.js (journaux BA/BB de la cfg, numérotation propre) ; liste fermée : banque = codes de journaux.* (test « liste construite depuis la config du dépôt »)."
   },
   {
    "cas": "À-nouveaux : bilan d'ouverture inventé.",
    "conforme": true,
-   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : tests/compta-lotA77a.test.js et compta-lotA77d.test.js (à-nouveaux AN en tête) ; AN dans la liste, refusé en écriture reçue (tests/compta-lotA77n.test.js)."
+   "resultat": "tests existants verts ; lignes existantes changées après la fusion de la recette, valeurs seulement : versions de A77g1, code inconnu PG→ZQ dans compta-lmnp-fec-controle, journal de banque fourni dans A77pp ; sinon ajouts seuls : tests/compta-lotA77a.test.js et compta-lotA77d.test.js (à-nouveaux AN en tête) ; AN dans la liste, refusé en écriture reçue (tests/compta-lotA77n.test.js)."
   },
   {
    "cas": "Passage : ouverture et clôture d'un compte 512 suivi.",
    "conforme": true,
-   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : tests/compta-lotA77a.test.js (passage PS ouverture et clôture) ; PS refusé en écriture reçue (tests/compta-lotA77n.test.js)."
+   "resultat": "tests existants verts ; lignes existantes changées après la fusion de la recette, valeurs seulement : versions de A77g1, code inconnu PG→ZQ dans compta-lmnp-fec-controle, journal de banque fourni dans A77pp ; sinon ajouts seuls : tests/compta-lotA77a.test.js (passage PS ouverture et clôture) ; PS refusé en écriture reçue (tests/compta-lotA77n.test.js)."
   },
   {
    "cas": "Carte à débit différé : un achat de carte inventé.",
    "conforme": true,
-   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : tests/compta-lotA77a.test.js et A51e (journal CB inchangé) ; CB refusé en écriture reçue (tests/compta-lotA77n.test.js)."
+   "resultat": "tests existants verts ; lignes existantes changées après la fusion de la recette, valeurs seulement : versions de A77g1, code inconnu PG→ZQ dans compta-lmnp-fec-controle, journal de banque fourni dans A77pp ; sinon ajouts seuls : tests/compta-lotA77a.test.js et A51e (journal CB inchangé) ; CB refusé en écriture reçue (tests/compta-lotA77n.test.js)."
   },
   {
    "cas": "Carte à débit différé : un avoir de carte inventé (remboursement d'un achat).",
    "conforme": true,
-   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : tests/compta-lotA77a.test.js (avoir de carte au journal CB, sens inverse) ; aucun code changé dans achatCarte (journal-lmnp.js:164)."
+   "resultat": "tests existants verts ; lignes existantes changées après la fusion de la recette, valeurs seulement : versions de A77g1, code inconnu PG→ZQ dans compta-lmnp-fec-controle, journal de banque fourni dans A77pp ; sinon ajouts seuls : tests/compta-lotA77a.test.js (avoir de carte au journal CB, sens inverse) ; aucun code changé dans achatCarte (journal-lmnp.js:164)."
   },
   {
    "cas": "Prêt : une échéance partagée capital, intérêts, assurance.",
    "conforme": true,
-   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : tests/compta-lotA77b.test.js et tests/donnees/journal-prets-fige.json identique (journal EP)."
+   "resultat": "tests existants verts ; lignes existantes changées après la fusion de la recette, valeurs seulement : versions de A77g1, code inconnu PG→ZQ dans compta-lmnp-fec-controle, journal de banque fourni dans A77pp ; sinon ajouts seuls : tests/compta-lotA77b.test.js et tests/donnees/journal-prets-fige.json identique (journal EP)."
   },
   {
    "cas": "Prêt : échéance différée sans ligne de banque (intérêts d'un report).",
    "conforme": true,
-   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : tests/compta-lotA77m.test.js (échéance différée au journal EP) ; journal-prets.js non modifié."
+   "resultat": "tests existants verts ; lignes existantes changées après la fusion de la recette, valeurs seulement : versions de A77g1, code inconnu PG→ZQ dans compta-lmnp-fec-controle, journal de banque fourni dans A77pp ; sinon ajouts seuls : tests/compta-lotA77m.test.js (échéance différée au journal EP) ; journal-prets.js non modifié."
   },
   {
    "cas": "Fin d'année : une dotation aux amortissements inventée au 31/12.",
    "conforme": true,
-   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : tests de journal-fin-annee.js (non modifié) : dotation au journal OD ; libellé « Opérations diverses » pris dans la liste (tests/compta-lotA77n.test.js, envoi « OD » gardé)."
+   "resultat": "tests existants verts ; lignes existantes changées après la fusion de la recette, valeurs seulement : versions de A77g1, code inconnu PG→ZQ dans compta-lmnp-fec-controle, journal de banque fourni dans A77pp ; sinon ajouts seuls : tests de journal-fin-annee.js (non modifié) : dotation au journal OD ; libellé « Opérations diverses » pris dans la liste (tests/compta-lotA77n.test.js, envoi « OD » gardé)."
   },
   {
    "cas": "Fin d'année : facture à payer (401), intérêts courus, séjour à recevoir (418) et charge constatée d'avance (486) inventés.",
    "conforme": true,
-   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : journal-fin-annee.js et regularisation.js non modifiés, refus d'un autre code inchangé (journal-fin-annee.js:108)."
+   "resultat": "tests existants verts ; lignes existantes changées après la fusion de la recette, valeurs seulement : versions de A77g1, code inconnu PG→ZQ dans compta-lmnp-fec-controle, journal de banque fourni dans A77pp ; sinon ajouts seuls : journal-fin-annee.js et regularisation.js non modifiés, refus d'un autre code inchangé (journal-fin-annee.js:108)."
   },
   {
    "cas": "Plateforme : un séjour avec sa commission, daté en cours d'année.",
    "conforme": true,
-   "resultat": "tests/compta-lotA77n.test.js « plateforme : un séjour… » : journal PG, libellé « Plateformes et gérants » ; version journal-plateformes-5 et empreinte CONFIG_PLATEFORMES avec PG (test des versions)."
+   "resultat": "tests/compta-lotA77n.test.js « plateforme : un séjour… » : journal PG, libellé « Plateformes et gérants » ; version journal-plateformes-6 et empreinte CONFIG_PLATEFORMES avec PG (test des versions)."
   },
   {
    "cas": "Plateforme : loyer d'un séjour daté du 31/12.",
@@ -70,7 +70,7 @@
   {
    "cas": "Gérant : un compte rendu mensuel inventé.",
    "conforme": true,
-   "resultat": "tests/compta-lotA77k.test.js « journal » : sortie de ecrituresGerants toute en PG avec libellé, journalLmnp sans refus et écritures PG ; version journal-gerants-5 ; A77j vert."
+   "resultat": "tests/compta-lotA77k.test.js « journal » : sortie de ecrituresGerants toute en PG avec libellé, journalLmnp sans refus et écritures PG ; version journal-gerants-7 ; A77j vert."
   },
   {
    "cas": "Gérant : part des lots hors location meublée d'un virement du gérant (journal-gerants-lots.js).",
@@ -80,7 +80,7 @@
   {
    "cas": "Conciergerie : une facture mensuelle inventée.",
    "conforme": true,
-   "resultat": "tests/compta-lotA77L.test.js « lot A77n » : sortie de ecrituresConciergerie toute en PG, reçue par journalLmnp sans refus ; CONFIG_CONCIERGERIE finit par PG sans OD, version journal-conciergerie-2."
+   "resultat": "tests/compta-lotA77L.test.js « lot A77n » : sortie de ecrituresConciergerie toute en PG, reçue par journalLmnp sans refus ; CONFIG_CONCIERGERIE finit par PG sans OD, version journal-conciergerie-4."
   },
   {
    "cas": "Deux écritures PG de même date venues de deux modules (une plateforme, une conciergerie).",
@@ -160,27 +160,27 @@
   {
    "cas": "Écran « sans justificatif » entre la mise en ligne et le passage du robot.",
    "conforme": true,
-   "resultat": "VERSION_BRANCHEMENT et VERSIONS changent (journal-lmnp-base-17) : l'écran sans justificatif compare les versions et dit « a-recalculer » (tests sans-justificatif-3, -4, -ecran verts)."
+   "resultat": "VERSION_BRANCHEMENT et VERSIONS changent (journal-lmnp-base-27) : l'écran sans justificatif compare les versions et dit « a-recalculer » (tests sans-justificatif-3, -4, -ecran verts)."
   },
   {
    "cas": "Vraies données 2025 : les 211 écritures d'intermédiaires (plateforme 95, gérant 93, gérant hors lots 12, conciergerie 11) aujourd'hui au journal OD.",
    "conforme": false,
-   "resultat": "À faire après la mise en ligne et un passage du robot du journal LMNP 2025 : la base porte encore journal-lmnp-7 (lu le 24/12) ; référence -8 à relever avant."
+   "resultat": "À faire après la mise en ligne et un passage du robot du journal LMNP 2025 : référence journal-lmnp-12 (base-26) à relever avant."
   },
   {
    "cas": "Vraies données 2025 : les 71 écritures de fin d'année au journal OD (dotations, dette 401, régularisations 1648 et 418).",
    "conforme": false,
-   "resultat": "À faire après la mise en ligne et un passage du robot du journal LMNP 2025 (référence -8 à relever avant)."
+   "resultat": "À faire après la mise en ligne et un passage du robot du journal LMNP 2025 (référence journal-lmnp-12 à relever avant)."
   },
   {
    "cas": "Vraies données 2025 : les 15 échéances différées et 41 échéances du journal EP, et les 63 achats CB.",
    "conforme": false,
-   "resultat": "À faire après la mise en ligne et un passage du robot du journal LMNP 2025 (référence -8 à relever avant)."
+   "resultat": "À faire après la mise en ligne et un passage du robot du journal LMNP 2025 (référence journal-lmnp-12 à relever avant)."
   },
   {
    "cas": "Vraies données 2025 : total des écritures et balance par compte avant et après le lot.",
    "conforme": false,
-   "resultat": "À faire après la mise en ligne et un passage du robot du journal LMNP 2025 (référence -8 à relever avant)."
+   "resultat": "À faire après la mise en ligne et un passage du robot du journal LMNP 2025 (référence journal-lmnp-12 à relever avant)."
   },
   {
    "cas": "Cfg injectée qui porte journal_intermediaires avec un autre code (ex. « PX ») que la config du dépôt.",
@@ -201,6 +201,16 @@
    "cas": "Écriture reçue dont journalLib est remplacé par le libellé de la liste.",
    "conforme": true,
    "resultat": "tests/compta-lotA77n.test.js : objet reçu identique avant et après (JSON comparé), libellé remplacé sur une copie (journal-lmnp.js, gardeesLib)."
+  },
+  {
+   "cas": "Versement d'une plateforme reçu sur PayPal, compte de l'exploitant (écriture source plateforme-paypal|…, arrivée avec la recette). Piège : la laisser au journal OD alors que toutes les autres écritures de plateformes passent au journal PG.",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js « une écriture par reçu » : reçus PayPal au journal PG avec le libellé de journal_intermediaires, acceptés par journalLmnp sans refus ; test des modules : aucune écriture d'intermédiaire au journal OD (lecture du source de journal-plateformes.js)."
+  },
+  {
+   "cas": "Extourne d'ouverture d'une charge à payer (lot A77g1), journal OD, ajoutée hors du filtre des écritures reçues. Piège : un libellé de journal différent de celui de la liste fermée pour le même code OD.",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77g1.test.js « extourne écrite » : écriture d'extourne au journal OD, journalLib = libellé « OD » de journaux_communs, comme les autres OD (extLib dans journal-lmnp.js)."
   }
  ]
 }
