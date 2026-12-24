@@ -4,6 +4,7 @@
  "relecteur": "agents a0974f268c77befd5 et a48f9a1194f2da226",
  "verdict": "pro",
  "graves": 0,
+ "refus": [],
  "regles_comptables": "aucune : la règle déjà notée « a-nouveaux-bilan-cloture » (PCG art. 112-2) ne change pas, le même calcul est rangé à part pour un exercice en cours",
  "fin": {
   "points": [
