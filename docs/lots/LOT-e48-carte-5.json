@@ -1,0 +1,123 @@
+{
+  "lot": "e48-carte-5",
+  "auteur": "Claude (fil « Rassembler les preuves Pinel Montévrain », session 01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "a6aaee52e1c2d9199 (agent sonnet indépendant, lecture seule ; 2e relecture, la 1re a18f11f2b0ce77ee6 disait « pro » avec trois MOYEN, corrigés)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "cfd44f28b3080e6424aff1c1869e28492386c89e",
+  "relu": "51f01a143a836a37b9a9ec1d8a2d57b959042ca4",
+  "rapport": "docs/lots/LOT-e48-carte-5-relecture.md",
+  "rapport_sha256": "52ea9a181d97333ce0458544f97a8a8f0c4620921af93d980657a0448da9a458",
+  "regles_comptables": "aucune : classement d'affichage de la preuve des cases (à-nouveau, affectation comptés à part), aucun montant, statut ni jeu écrit ; choix des libellés donné par le coordinateur, libellé de l'à-nouveau = source lue (FEC de l'exercice précédent)",
+  "maquettes": "aucune page public/*.html nouvelle : même carte, même barre et mêmes couleurs ; seuls les mots du groupe à part changent (« sans banque par nature »)",
+  "tests_retires": "aucun test retiré ; tests changés pour le nouveau comportement voulu : E48C-5 (à-nouveau prouvé = reprise), E48C-6 (à-nouveau à prouver gardé à prouver), E48K-7 (légende et étiquette), E48K-15 (version de compta-accueil.js) ; ajoutés E48C-9, E48K-16",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur (23/12 22 h 36) : « Choix pour les écritures sans banque par nature : à-nouveaux = « repris du bilan déposé de l'an dernier », affectation du résultat = « prouvé par le procès-verbal ». Les deux sont comptés à part, jamais dans « juste ». Les 198 cases à 0 restent comptées à part, comme aujourd'hui. »",
+        "fait": true,
+        "preuve": "compta/preuves/preuve-case.js (reprise, pv, etatPourCase), groupe à part, jamais juste ; cases à 0 inchangées ; E48C-9, E48K-16 ; libellé de l'à-nouveau : « Repris de la clôture de l'an dernier (FEC de l'exercice précédent) », le bilan déposé n'étant pas lu (coordinateur prévenu)"
+      },
+      {
+        "demande": "« Carte LMNP : prévois la même forme, sans la coder avant l'étape 26. Même dessin que la maquette validée par Franck ; si tu dois le changer vraiment, montre-moi une image d'abord. »",
+        "fait": true,
+        "preuve": "même dessin (aucun compteur ni couleur ajoutés) ; carte LMNP non codée"
+      },
+      {
+        "demande": "Lecture retenue (dite au coordinateur) : « comptés à part » = dans le groupe déjà à part des écritures sans banque par nature (aujourd'hui « par calcul »), dont la légende, l'étiquette de case et la raison de case deviennent « sans banque par nature » ; chaque écriture dit sa raison. Aucune couleur, barre ni compteur ajoutés : même dessin. Carte LMNP : rien codé. Libellé de l'à-nouveau : le bilan déposé n'est pas lu par l'appli (à-nouveaux lus dans le FEC de l'exercice précédent, journal-entite.js l.145) ; règle « rien de deviné » : l'écriture dit « Repris de la clôture de l'an dernier (FEC de l'exercice précédent) » ; les mots « bilan déposé » ne s'afficheront qu'après un lot qui lit le bilan déposé et le compare (dit au coordinateur). Affectation : « Prouvé par le procès-verbal ».",
+        "fait": true,
+        "preuve": "lecture appliquée et dite au coordinateur le 24/12"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Chelsy 2025 : cases de bilan (capital, report à nouveau, banque, fournisseurs) avec l'à-nouveau tiré du FEC 2024 et des écritures de banque",
+        "fait": true,
+        "preuve": "E48C-9, E48K-16 (données inventées) ; sur les vraies données : compteurs à lire en ligne par le fil Sites"
+      },
+      {
+        "cas": "FCI : ouverture.a_prouver marque à prouver les lignes d'à-nouveau SAUF celles des comptes de banque (journal-entite.js l.312)",
+        "fait": true,
+        "preuve": "E48C-9 : case du compte de banque dans le groupe à part, autres comptes à prouver"
+      },
+      {
+        "cas": "Ligne de résultat 120000/129000 de l'à-nouveau, calculée par aNouveauxDuFec depuis les classes 6-7 du FEC, et comptes remappés (reprise de comptes de config)",
+        "fait": true,
+        "preuve": "jugée comme les autres lignes (case RES de E48C-9) ; compte du journal tel qu'écrit (remappé par le robot)"
+      },
+      {
+        "cas": "Ligne d'à-nouveau marquée à prouver (cfg.ouverture.a_prouver, premier arrêté de relevé faux) sur un compte de la case",
+        "fait": true,
+        "preuve": "E48C-9 (case FOU), E48K-16 (case à prouver, raison de la ligne)"
+      },
+      {
+        "cas": "Même écriture d'à-nouveau : ligne à prouver sur un compte A, lignes prouvées sur un compte B",
+        "fait": true,
+        "preuve": "etatPourCase ; E48C-9, E48K-16 (vue d'une case : même écriture « reprise » ou « à prouver » selon la case)"
+      },
+      {
+        "cas": "Affectation du résultat écrite depuis le PV lu (source « affectation-n1 »), PV en base",
+        "fait": true,
+        "preuve": "E48C-9, E48K-16 : « Prouvé par le procès-verbal », PV en pièce avec son lien"
+      },
+      {
+        "cas": "PV cité par l'affectation mais absent de la base, ou ligne d'affectation non « prouve »",
+        "fait": true,
+        "preuve": "E48C-9 : document absent de la base, ligne non prouvée, sans PV cité = à prouver"
+      },
+      {
+        "cas": "Affectation non prouvée (PV non lu) : aucune écriture d'affectation dans le journal ; pièce d'affectation du cabinet seulement en statut",
+        "fait": true,
+        "preuve": "aucune écriture d'affectation dans le journal : rien de nouveau (code inchangé pour les autres écritures)"
+      },
+      {
+        "cas": "FEC de l'exercice précédent absent : aucun à-nouveau",
+        "fait": true,
+        "preuve": "aucun à-nouveau : rien de changé (aucune écriture d'origine ouverture)"
+      },
+      {
+        "cas": "Case seulement de banque + pièce",
+        "fait": true,
+        "preuve": "E48C-9 (case CH juste), E48C-6"
+      },
+      {
+        "cas": "Case à 0 sans écriture (la plupart des cases chez Chelsy)",
+        "fait": true,
+        "preuve": "E48C-6 inchangé"
+      },
+      {
+        "cas": "Case non « juste » au calcul de la liasse (statut à prouver ou écart)",
+        "fait": true,
+        "preuve": "E48C-9 (case NJ), E48C-6"
+      },
+      {
+        "cas": "Case dont une part ne vient d'aucun compte (casesSansCompte)",
+        "fait": true,
+        "preuve": "api/_compta_cases_prouvees.js inchangé sur ce point (sansCompte : à prouver)"
+      },
+      {
+        "cas": "Ancien écran en cache recevant un état d'écriture nouveau (reprise, pv)",
+        "fait": true,
+        "preuve": "compta.html v=43, sw.js qg-v317 ; état inconnu affiché sans mention « juste »"
+      },
+      {
+        "cas": "Carte LMNP (même forme demandée plus tard)",
+        "fait": true,
+        "preuve": "rien codé ; même forme notée dans le compte rendu"
+      },
+      {
+        "cas": "Affectation dont la ventilation entre reports à nouveau s'appuie sur un solde d'ouverture à prouver (FCI)",
+        "fait": true,
+        "preuve": "E48C-9 : « ventilation appuyée sur un à-nouveau à prouver »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "à-nouveau sans ligne = à prouver ; affectation sans PV cité = à prouver (E48C-9)",
+      "service_sature": "inchangé (lots 2 et 3)",
+      "donnee_absente": "PV absent de la base = à prouver (E48C-9) ; FEC d'avant absent : rien de changé"
+    },
+    "controle_en_ligne": "Après la mise en ligne et le passage du robot « Journal de banque » FCI et CHELSY : compteurs de la carte 2025 et vue d'une case de capitaux propres, lus par le fil Sites en lecture seule ; rien modifié ni envoyé.",
+    "tests": "npm test complet : 8 701 tests node réussis, 0 échec, eslint et tsc 0 erreur, suites relances, nuit, lmnp, gestion, perso, zip, pointage à 0 ; tests d'écran : 194 réussis, 0 sauté (533 s)",
+    "retour_arriere": "git revert des commits 9965b4b7 et 51f01a14 ; aucune donnée écrite"
+  }
+}
