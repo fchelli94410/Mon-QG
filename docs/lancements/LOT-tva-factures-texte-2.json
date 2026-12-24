@@ -1,0 +1,188 @@
+{
+ "lot": "tva-factures-texte-2",
+ "demande": [
+  "La TVA due par le preneur est écrite au journal LMNP pour chaque facture de commission Booking rangée, y compris celles d'un bien qui n'a pas de jeu de factures, au centime",
+  "Le statut TVA de chaque bien dit ce que les baux lus prouvent : exonéré quand le bail de l'exercice est lu, sinon à prouver avec une raison à jour"
+ ],
+ "existant": "compta/preuves/journal-tva-commissions.js écrit déjà cette TVA pour les factures du jeu booking-saint-maurice et liste, par bien et par mois, les commissions lues au récapitulatif des versements sans facture dans un jeu (sansFacture). compta/faits/factures.js sait déjà lire une facture Booking (bien, période, total dû, commission, frais, pays, mention). Le texte de toutes les factures est déjà gardé en base (texte-piece:<empreinte>), avec le nom du fichier. Créer un second jeu de factures est écarté : il demande OneDrive et ferait compter les loyers du bien deux fois (la facture annuelle de la conciergerie les porte déjà). Lot tva-factures-texte-1 arrêté après deux refus (essais d'autres lots pas mis à jour ; calcul jugé sans erreur grave) : son besoin et ses cas sont repris et complétés ici, sans avoir été mis en ligne.",
+ "preuve_de_fin": "Sur les vraies données, cinq écritures de TVA de plus, une par mois où le récapitulatif montre une commission sans jeu de factures ; le total de TVA est le taux appliqué aux douze factures, facture par facture ; aucune autre écriture ne change ; rien au 4456 ni au 4457. Chaque cas ci-dessous a son essai.",
+ "cas_reels": [
+  {
+   "cas": "Commission au récapitulatif, facture du même bien, du même mois et du même total rangée en texte",
+   "attendu": "une écriture de TVA, à prouver (ni déclarée ni payée), à la fin du mois facturé",
+   "piege": false
+  },
+  {
+   "cas": "Bien qui a déjà son jeu de factures (sept factures)",
+   "attendu": "écritures inchangées ; ses factures en texte ne sont pas comptées une deuxième fois",
+   "piege": true
+  },
+  {
+   "cas": "Facture de décembre datée de janvier suivant",
+   "attendu": "comptée en décembre : la période imprimée décide, pas la date ni le nom",
+   "piege": true
+  },
+  {
+   "cas": "Facture de décembre de l'année précédente datée de janvier de l'exercice, ou facture de l'année suivante",
+   "attendu": "ignorée, sans écriture",
+   "piege": true
+  },
+  {
+   "cas": "Total de la facture différent de la commission du récapitulatif, même d'un centime",
+   "attendu": "pas d'écriture ; la raison dit les montants différents",
+   "piege": true
+  },
+  {
+   "cas": "Deux factures différentes pour le même bien et le même mois (doublon ou rectificatif)",
+   "attendu": "pas d'écriture ; à trancher",
+   "piege": true
+  },
+  {
+   "cas": "Le même papier rangé sous deux noms (même empreinte)",
+   "attendu": "une seule écriture",
+   "piege": true
+  },
+  {
+   "cas": "Mois sans facture en texte",
+   "attendu": "pas d'écriture ; raison d'avant gardée",
+   "piege": false
+  },
+  {
+   "cas": "Texte tronqué, incomplet ou lu par reconnaissance d'image",
+   "attendu": "pas d'écriture ; raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Facture sans mention d'autoliquidation, émetteur en France, ou lignes qui ne font pas le total dû",
+   "attendu": "pas d'écriture ; mêmes refus que pour un jeu de factures",
+   "piege": true
+  },
+  {
+   "cas": "Identifiant d'hébergement inconnu ou d'un autre bien",
+   "attendu": "ignorée pour ce bien",
+   "piege": true
+  },
+  {
+   "cas": "Fichier dont le nom ne contient pas la plateforme",
+   "attendu": "non lu ; le mois reste dit sans facture",
+   "piege": false
+  },
+  {
+   "cas": "Fichier au nom de la plateforme qui n'est pas une facture (contrat, relevé)",
+   "attendu": "ignoré",
+   "piege": true
+  },
+  {
+   "cas": "Commission du mois illisible au récapitulatif",
+   "attendu": "pas d'écriture ; à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Récapitulatif d'un bien illisible ou sans ligne",
+   "attendu": "TVA du bien non jugée, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Bien assujetti prouvé",
+   "attendu": "pas d'écriture par cette règle ; raison dite : TVA due par le preneur à traiter dans sa déclaration",
+   "piege": true
+  },
+  {
+   "cas": "Facture en texte valide de l'exercice, mais aucune commission pour ce mois au récapitulatif (mois absent ou versé le mois suivant)",
+   "attendu": "pas d'écriture ; le mois est listé à prouver avec la raison « facture sans commission au récapitulatif », jamais ignoré en silence",
+   "piege": true
+  },
+  {
+   "cas": "Bien exonéré ou en franchise avec une commission Booking dans l'exercice, ou bail qui ne couvre qu'une partie de l'exercice",
+   "attendu": "la TVA de la commission est écrite quand même, à prouver ; exonéré seulement si le bail lu couvre tout l'exercice (reconduit compris), sinon à prouver avec la période couverte",
+   "piege": true
+  },
+  {
+   "cas": "Même facture téléchargée deux fois : empreintes différentes, même numéro de facture, même période, même total",
+   "attendu": "une seule écriture ; numéro illisible ou différent : pas d'écriture, à trancher",
+   "piege": true
+  },
+  {
+   "cas": "Avoir, ou total nul ou négatif, seul pour le mois",
+   "attendu": "pas d'écriture automatique ; à trancher, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Facture avec commission et frais de paiement",
+   "attendu": "total dû de la facture (commission + frais, qui doivent le faire exactement) comparé à commission + frais du récapitulatif ; base de TVA = ce total, comme pour le jeu de factures ; sinon pas d'écriture, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Logement loué meublé en résidence principale, bail reconduit lu, aucun service au bail",
+   "attendu": "exonéré, avec le bail comme motif",
+   "piege": false
+  },
+  {
+   "cas": "Bien dont le bail de l'exercice n'est pas trouvé (seuls des baux plus anciens sont lus)",
+   "attendu": "reste à prouver ; la raison dit que des baux plus anciens sont lus, pas celui de l'exercice",
+   "piege": true
+  },
+  {
+   "cas": "Récapitulatif aussi présent pour un mois hors de l'exercice",
+   "attendu": "ignoré",
+   "piege": true
+  },
+  {
+   "cas": "Ancienne présentation de la facture (début 2025) : identifiant de l'établissement, N° de facture, Montant Total Dû",
+   "attendu": "lue comme la nouvelle ; une facture déjà lue donne les mêmes faits, la version du lecteur ne change pas",
+   "piege": true
+  },
+  {
+   "cas": "Facture illisible à côté d'une facture valide du même mois, ou papier abîmé",
+   "attendu": "l'écriture valide reste ; l'autre papier est dit, l'exercice reste incomplet",
+   "piege": true
+  },
+  {
+   "cas": "Exonération lue pour un seul exercice",
+   "attendu": "exonéré pour cet exercice ; à prouver pour les autres, avec l'exercice couvert",
+   "piege": true
+  },
+  {
+   "cas": "Essais d'autres lots qui figent un statut, un réglage, une longueur de fichier ou un numéro de version",
+   "attendu": "mis à jour dans le lot sans être affaiblis ; suite complète à 0 échec avant la relecture",
+   "piege": true
+  },
+  {
+   "cas": "Facture de la plateforme adressée à un autre que le loueur (conciergerie, gérant, autre profil), ou destinataire illisible",
+   "attendu": "pas d'écriture ; à prouver, raison dite ; le nom du loueur vient des réglages, jamais du code",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Texte ou nom de forme inattendue : pas d'écriture, raison dite ; jamais une erreur du journal.",
+  "service_sature": "Lecture en base ratée : le passage du journal s'arrête comme pour toute autre lecture ratée, le journal en place reste.",
+  "donnee_absente": "Aucun texte trouvé : le mois reste dit « sans facture », comme aujourd'hui ; les écritures du jeu de factures restent."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a19f994704d0cb3ce (expert-comptable et développeur, pas l'auteur)",
+  "verdict": "pro",
+  "avis": "Un avis « non » avant celui-ci (agent a0c0b6a87e62d03e0) a fait ajouter la facture adressée à un autre que le loueur. Avis sur la fiche complétée : « Les listes sont justes sur le fond : l'exonération du loueur (CGI art. 261 D, 4°) ou sa franchise en base (293 B) ne supprime pas la TVA qu'il doit comme preneur sur la commission d'une plateforme établie hors de France (283, 2). Elle est due même sans déclaration, sans déduction au 4456, et le cas du destinataire autre que le loueur, ajouté en dernier, ferme le manque relevé, car seul le preneur de la prestation la doit. Je ne vois plus de cas réel ni de panne qui changerait le code : chaque doute donne « pas d'écriture, raison dite », et les trois pannes laissent en place le journal et les écritures du jeu de factures. Trois précisions pour les essais, non bloquantes : une période imprimée qui ne tient pas dans un seul mois civil se refuse avec sa raison ; un mois dont la facture du jeu est elle-même « à prouver » ne doit pas être écrit en silence par la voie du texte ; « bien assujetti prouvé » doit se comprendre « assujetti redevable, avec droit à déduction », car un loueur exonéré ou en franchise est lui aussi assujetti. »"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots tva-commissions-1 et booking-relecture-2 en ligne ; contrôle du Classement du 24/12 fait sur les vraies données : sept factures justes, cinq mois dits sans facture."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "journal-tva-commissions.js n'est touché que par ce fil ; dans api/_compta_journal_lmnp.js, seule la partie TVA change ; config/taxe-tva.json n'est pris par aucun autre lot envoyé."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Les cinq textes vus en base : complets, non tronqués, mention d'autoliquidation, émetteur étranger. Liste des noms filtrée par la base : moins de cinquante millisecondes, aucun texte transféré. Destinataire contrôlé en base le 24/12 : les seize factures de la plateforme portent le nom du loueur."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "TVA comptée deux fois : un mois déjà dans un jeu n'est jamais repris, une facture par bien et par mois, total égal au récapitulatif au centime. Loyers : aucun n'est écrit par ce lot."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : les cinq mois redeviennent dits sans facture ; rien d'effacé en base."
+  }
+ }
+}

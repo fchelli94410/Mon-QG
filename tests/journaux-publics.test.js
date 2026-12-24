@@ -119,6 +119,22 @@ test('lot valeurs-branche : essai pris sur main, branche seulement lue, départ 
   }
 });
 
+test('lot inventaire-avant-file : code de la branche joué sans clé, départ par un envoi sur claude/ seulement, aucun vert sans « action 67 » réussi', () => {
+  const y = lire('.github/workflows/inventaire-branche.yml').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+  assert.equal(y.slice(y.indexOf('\non:'), y.indexOf('\njobs:')).trim(), "on:\n  push:\n    branches: ['claude/**']\npermissions:\n  contents: read\nconcurrency:\n  group: inventaire-${{ github.ref }}\n  cancel-in-progress: true");
+  assert.doesNotMatch(y, /secrets|\benv:|id-token|continue-on-error|GITHUB_TOKEN|github\.token/);
+  assert.deepEqual(y.match(/uses: .*/g), ['uses: actions/checkout@v4', 'uses: actions/setup-node@v4']);
+  assert.match(y, /checkout@v4\n {8}with:\n {10}persist-credentials: false/);
+  assert.deepEqual(y.match(/\b(?:node|npm|npx|bash|sh) .*/g), ['npm ci --ignore-scripts --no-audit --no-fund', 'node --test --test-reporter=tap tests/inventaire.test.js | tee "$RUNNER_TEMP/sortie.txt"']);
+  const robot = y.slice(y.indexOf('run: |') + 6), joue = (/** @type {string} */ sortie, code = 0) => spawnSync('bash', ['-e', '-c', `node() { printf '%s\\n' "$SORTIE"; return ${code}; }\n${robot}`], { env: { PATH: process.env.PATH, SORTIE: sortie, RUNNER_TEMP: mkdtempSync(join(tmpdir(), 'ib-')) }, encoding: 'utf8' }).status;
+  const vrai = 'ok 1 - action 67 : chaque fichier a un statut', invente = 'ok 2 - un autre essai';
+  assert.equal(joue(`${vrai}\n${invente}`), 0);
+  assert.notEqual(joue(`${vrai}\n${invente}`, 1), 0, 'échec de node gardé');
+  for (const [s, mot] of [[invente, 'absent'], ['', 'vide'], [`${vrai} # SKIP raison\n${invente}`, 'sauté'], [`${vrai} # TODO raison\n${invente}`, 'à faire'], [`not ${vrai}\n${invente}`, 'en échec']]) assert.notEqual(joue(s), 0, mot);
+  // le nom cherché est bien celui du vrai essai
+  assert.match(lire('tests/inventaire.test.js'), /^test\('action 67 : /m);
+});
+
 test('D120 : le registre 2025 et les chiffres figés du test bloquant ne sont dans le dépôt que chiffrés', () => {
   for (const f of ['lmnp-registre-2025.json', 'lmnp-2025-fige.json']) {
     assert.ok(!existsSync(join(RACINE, 'tests/donnees', f)), f + ' en clair interdit (dépôt public)');

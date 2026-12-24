@@ -152,6 +152,18 @@ export function creerFaits(stockage) {
     verifier(l.length <= max && l.every((x) => String(x.cle).startsWith(prefixe)), `tranche ${prefixe} : plafond de ${max} lignes atteint (lecture incomplète, rien n'est rendu)`);
     return l;
   };
+  // lot societes-base : jeu actif et moment où il a été rangé (dans la clé de sa fin)
+  /** @type {(robot: string, exercice: number) => Promise<{ cle: string, valeur: any, le: string } | null>} */
+  const jeuActifDate = async (robot, exercice) => {
+    verifier(MOT.test(String(robot)) && Number.isInteger(exercice), 'jeuActif : robot et exercice invalides');
+    const fins = await tranche(`fin:${robot}:${exercice}:`, { max: 5000 });
+    if (!fins.length) return null;
+    const der = fins.reduce((a, b) => (a.cle > b.cle ? a : b));
+    const cle = der.valeur && der.valeur.jeu;
+    const v = (await stockage.lire([cle])).get(cle);
+    verifier(v !== undefined, `fin ${der.cle} : jeu ${String(cle).slice(0, 40)} introuvable`);
+    return { cle, valeur: v, le: der.cle.split(':').slice(3).join(':') };
+  };
   return {
     /** @param {[string, any][]} paires */
     async ajouter(paires) {
@@ -186,15 +198,10 @@ export function creerFaits(stockage) {
     },
     // jeu actif = celui de la fin la plus récente ; un passage sans fin n'est jamais lu
     async jeuActif(robot, exercice) {
-      verifier(MOT.test(String(robot)) && Number.isInteger(exercice), 'jeuActif : robot et exercice invalides');
-      const fins = await tranche(`fin:${robot}:${exercice}:`, { max: 5000 });
-      if (!fins.length) return null;
-      const der = fins.reduce((a, b) => (a.cle > b.cle ? a : b));
-      const cle = der.valeur && der.valeur.jeu;
-      const v = (await stockage.lire([cle])).get(cle);
-      verifier(v !== undefined, `fin ${der.cle} : jeu ${String(cle).slice(0, 40)} introuvable`);
-      return { cle, valeur: v };
+      const x = await jeuActifDate(robot, exercice);
+      return x && { cle: x.cle, valeur: x.valeur };
     },
+    jeuActifDate,
     // lot 74b : jeu désigné par la dernière fin de CHAQUE robot de l'exercice, et toutes les fiches de documents (lecture seule)
     /** @param {number} exercice @returns {Promise<Map<string, string>>} robot → clé du jeu */
     async derniersJeux(exercice) {

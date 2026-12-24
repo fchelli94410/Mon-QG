@@ -1,0 +1,41 @@
+{
+ "lot": "tests-ensemble-1",
+ "code": "18b1fc0839d2adfcfde444d6aab91c2c4de5d93a",
+ "cas": [
+  {
+   "cas": "suite entière verte, trois fichiers à la fois",
+   "conforme": true,
+   "resultat": "passage entier à trois : 9499 essais joués, 253 sautés, 0 rouge ; référence, le même commit sans ce lot, chaque fichier un à la fois dans son groupe : 9498 essais, 253 sautés, 0 rouge. Noms comparés : aucun perdu, un seul ajouté, celui de ce lot"
+  },
+  {
+   "cas": "un essai rouge dans un seul fichier",
+   "conforme": true,
+   "resultat": "petit dossier inventé : un essai rouge parmi trois fichiers, code d’échec ; essai permanent"
+  },
+  {
+   "cas": "un fichier dont le programme s’arrête en erreur ou est tué au milieu",
+   "conforme": true,
+   "resultat": "petit dossier inventé : arrêt en erreur puis programme tué, code d’échec les deux fois ; essai permanent"
+  },
+  {
+   "cas": "un fichier qui ne se charge pas (erreur d’écriture)",
+   "conforme": true,
+   "resultat": "petit dossier inventé : fichier mal écrit, code d’échec ; essai permanent"
+  },
+  {
+   "cas": "essais à délai serré (démarrage d’un serveur en 5 s, etc.) pendant que la machine est chargée",
+   "conforme": true,
+   "resultat": "trois passages entiers de suite ici, à trois de front, 0 rouge à chaque fois, mêmes nombres ; les trois premiers passages GitHub restent à lire"
+  },
+  {
+   "cas": "deux essais qui écriraient au même endroit en même temps",
+   "conforme": true,
+   "resultat": "recherche dans tous les essais : aucun port fixe ouvert, aucun nom de fichier provisoire fixe ; les bases PostgreSQL d’essai ont chacune leur dossier ; aucun rouge sur les passages entiers"
+  },
+  {
+   "cas": "un fichier qui s’arrête avec un code de réussite au milieu",
+   "conforme": true,
+   "resultat": "vérifié par les deux relecteurs sur un petit dossier : vert à un comme à trois ; écrit comme limite dans la fiche"
+  }
+ ]
+}

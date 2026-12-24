@@ -1,0 +1,103 @@
+{
+ "lot": "inventaire-avant-file",
+ "demande": [
+  "L'essai tests/inventaire.test.js passe avant la file, à chaque envoi d'une branche de fil, comme le contrôle des valeurs privées",
+  "Ajouter les deux essais demandés par la relecture du lot societes-base : relance unique et cause d'un inventaire en erreur"
+ ],
+ "existant": "valeurs-branche.yml joue l'essai 52b de main avec la clé, sans installation. tests/inventaire.test.js a besoin des bibliothèques (api/mcp.js) et lit les fichiers de la branche ; il n'est joué qu'avec tous les autres essais (recette, maintenance, tests.yml à la main), donc jamais avant la file sur une branche de fil. Il échoue quand un nouveau fichier n'a pas sa ligne : vu dans la file le 24/12.",
+ "preuve_de_fin": "Après la publication : l'envoi d'une branche claude/ lance le robot, l'essai est joué, durée lue ; sans la ligne d'un nouveau fichier, il est rouge avec le nom du fichier",
+ "cas_reels": [
+  {
+   "cas": "Une branche de fil complète est envoyée",
+   "attendu": "Robot vert, l'essai « action 67 » réussi pour de vrai",
+   "piege": false
+  },
+  {
+   "cas": "Un nouveau fichier n'a pas sa ligne dans config/inventaire.json",
+   "attendu": "Robot rouge, le nom du fichier est dans le journal ; il est déjà public dans la branche",
+   "piege": false
+  },
+  {
+   "cas": "La branche change l'essai ou un programme qu'il charge",
+   "attendu": "C'est le code de la branche qui est joué, sans clé ni secret, droits de lecture seule, jeton du dépôt pas gardé sur le disque, scripts d'installation des bibliothèques pas lancés",
+   "piege": true
+  },
+  {
+   "cas": "Une copie du dépôt faite par un inconnu, ou sa demande de fusion",
+   "attendu": "Aucun départ : seul un envoi sur une branche claude/ de ce dépôt lance le robot",
+   "piege": true
+  },
+  {
+   "cas": "Le contrôle des valeurs privées, avec sa clé",
+   "attendu": "Pas touché : le nouvel essai est dans un autre fichier de robot, la clé ne va jamais à du code de branche",
+   "piege": true
+  },
+  {
+   "cas": "Deux envois de suite sur la même branche",
+   "attendu": "Le premier est arrêté, seul le dernier compte ; sans arrêter le contrôle des valeurs, qui a sa propre file",
+   "piege": false
+  },
+  {
+   "cas": "Vert trompeur : l'essai « action 67 » absent, sauté, marqué TODO ou en échec derrière un tuyau, même si les essais sur données inventées réussissent",
+   "attendu": "Rouge : le robot exige sa ligne réussie, sans SKIP ni TODO, et garde le code de sortie de node (pipefail) ; prouvé en jouant le script du robot",
+   "piege": true
+  },
+  {
+   "cas": "Surveillance des robots : un rouge de ce robot",
+   "attendu": "Pas d'alerte à Franck : c'est au fil de lire son contrôle, comme pour les valeurs privées",
+   "piege": true
+  },
+  {
+   "cas": "Coupure réseau pendant un passage d'une société depuis la base",
+   "attendu": "Trois demandes en tout par opération, prouvé par un essai ; passage ordinaire inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Inventaire refusé par le serveur avec sa cause",
+   "attendu": "Le robot écrit la cause avec les mots du passage complet, puis s'arrête rouge",
+   "piege": true
+  },
+  {
+   "cas": "Une branche partie avant ce lot n'a pas le fichier de robot",
+   "attendu": "Aucun passage : absent ne veut pas dire vert ; la marche à suivre dit de fusionner main d'abord",
+   "piege": true
+  },
+  {
+   "cas": "La branche modifie le robot lui-même",
+   "attendu": "Sa version est jouée, son vert ne prouve rien : la relecture du lot regarde les fichiers de robots et la recette décide",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Sortie de l'essai coupée ou illisible : ligne « action 67 » introuvable, robot rouge ; la recette refait le même essai et décide",
+  "service_sature": "Installation des bibliothèques en panne ou GitHub lent : robot rouge ou absent, coupé après cinq minutes ; la recette décide seule",
+  "donnee_absente": "config/inventaire.json ou l'essai absent de la branche, ou liste des bibliothèques en désaccord (npm ci refuse) : robot rouge, jamais vert"
+ },
+ "avis_avant_code": {
+  "relecteur": "agents indépendants a7c8c178b1409b843 puis aa80b888a2ce1d16a",
+  "verdict": "pro",
+  "avis": "Premier avis non : vert trompeur si seuls les essais inventés réussissent, tuyau sans pipefail, branche sans le robot ou qui le modifie, installation en désaccord, deux faits inexacts. Tout repris. Second avis pro ; à tenir au code : sortie TAP imposée, ligne « action 67 » cherchée au début, SKIP et TODO refusés. Limite : une branche qui affaiblit l'essai a un vert sans valeur, la relecture et la recette décident."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot valeurs-branche en ligne le 24/12, vu vert sur une vraie branche ; lot societes-base envoyé avant celui-ci"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Nouveau fichier de robot ; tests/journaux-publics-robots.test.js et tests/societes-base.test.js, inventaire et index : fusion refaite juste avant l'envoi"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée ni clé : essai déjà réussi sans clé dans les fils"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "0 € tant que le dépôt est public ; une minute environ par envoi, à recompter si le dépôt devient privé"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; la recette garde le même essai"
+  }
+ }
+}

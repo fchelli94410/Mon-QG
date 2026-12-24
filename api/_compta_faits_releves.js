@@ -23,6 +23,9 @@ const SHA = /^[0-9a-f]{64}$/;
 export const nomJeu = (/** @type {string} */ entite = 'LMNP') => (entite === 'LMNP' ? 'releves' : `releves-${entite.toLowerCase()}`);
 const canon = (/** @type {any} */ x) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 
+/** réglage des comptes suivis gardé dans le jeu des relevés (comparé ici et par api/_compta_societe_base.js) @param {any[]} comptes */
+export const configReleves = (comptes) => ({ comptes: [...comptes].map((c) => ({ id: c.id, banque: c.banque, debut: c.debut ?? null, fin: c.fin ?? null, ...(c.numeros ? { numeros: true } : {}) })).sort((a, b) => a.id.localeCompare(b.id)) });
+
 /** en-têtes et lignes du journal de banque (version du lecteur de l'étape 2) des relevés donnés, par empreinte ; lecture seule */
 export async function journalDesReleves(/** @type {string[]} */ shas, base = rest) {
   /** @type {Map<string, { releve: any, lignes: any[] }>} */ const m = new Map();
@@ -86,7 +89,7 @@ export async function rangerReleves(at, an, corps = {}, d = {}, entite = 'LMNP')
   const aLire = envoyes.filter((e) => !existants.has(cle(e.empreinte)));
   const avecTexte = aLire.filter((e) => typeof e.texte === 'string');
   if (aLire.length && !avecTexte.length) return { ok: true, deja: false, aLire: aLire.map((e) => e.empreinte), ecrites: 0, ms: Date.now() - t0 };
-  const config = { comptes: [...comptes].map((c) => ({ id: c.id, banque: c.banque, debut: c.debut ?? null, fin: c.fin ?? null, ...(/** @type {any} */ (c).numeros ? { numeros: true } : {}) })).sort((a, b) => a.id.localeCompare(b.id)) };
+  const config = configReleves(comptes);
   const v = actif && actif.valeur;
   const docsVus = envoyes.map((e) => ({ doc: cle(e.empreinte), compte: e.compte, id: e.id, modifie: /** @type {any} */ (fichiers.get(e.empreinte)).modifie })).sort((a, b) => a.doc.localeCompare(b.doc));
   if (!aLire.length && v && v.version_code === VERSION_RELEVES && v.regles_jeu === REGLES_JEU_RELEVES && canon(v.config) === canon(config) && canon(v.manquants) === canon(manquants.map((m) => ({ compte: m.compte, id: m.id })))

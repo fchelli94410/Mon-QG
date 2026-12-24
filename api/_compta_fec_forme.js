@@ -24,12 +24,29 @@ const req = createRequire(import.meta.url);
 const COMMUNS = req('../config/journal-entites.json').journaux_communs;
 const LMNP = req('../config/journal-entites.json').lmnp;
 const PLAN_LMNP = req('../config/plan-comptable-lmnp.json');
+const PCG = req('../config/journal-entites.json').libelles_pcg;
+const LECTEURS = req('../config/lecteurs.json');
 export const VERSION_BRANCHE_LMNP = 'forme-lmnp-1';
 export const CLE_FORME = (/** @type {string} */ entite, /** @type {number} */ an) => `base-fec-forme:${entite.toLowerCase()}:${an}`;
 
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
 const sha = (/** @type {any} */ v) => createHash('sha256').update(canon(v) ?? 'null').digest('hex');
 const empreinte = (/** @type {any} */ v) => sha([v.sources ?? null, v.erreur ?? null, v.forme ?? null]);
+
+/**
+ * lot FCI-71b : du jeu gl-<e>:N rangé, seulement les libellés des comptes. Illisible, sans totaux ou d'une autre version du lecteur = null.
+ * Compte imprimé deux fois (a_prouver « compte X imprimé deux fois ») = deux libellés possibles : { lib: null, double: true }.
+ * @param {any} jeu @param {string} [version] @returns {{ totaux: Record<string, { lib: string | null, double?: true }> } | null}
+ */
+export function glPourForme(jeu, version = LECTEURS['gl-entite']) {
+  const v = jeu && jeu.valeur, t = v && v.totaux;
+  if (!t || typeof t !== 'object' || Array.isArray(t) || v.version_code !== version || (v.a_prouver !== undefined && !Array.isArray(v.a_prouver))) return null;
+  const doubles = new Set((v.a_prouver || []).map((x) => /^compte (\S+) imprimé deux fois$/.exec(String(x))).filter(Boolean).map((m) => /** @type {RegExpExecArray} */ (m)[1]));
+  /** @type {Record<string, { lib: string | null, double?: true }>} */ const totaux = {};
+  for (const [c, x] of Object.entries(t)) if (doubles.has(c)) totaux[c] = { lib: null, double: true }; else if (x && typeof x.lib === 'string') totaux[c] = { lib: x.lib };
+  for (const c of doubles) totaux[c] = { lib: null, double: true };
+  return { totaux };
+}
 
 /** jeu actif ; introuvable = { perdu: true } ; une panne de lecture lève @param {any} faits @param {string} mot @param {number} an */
 async function jeuDe(faits, mot, an) {
@@ -76,14 +93,15 @@ async function ranger(an, entite, d) {
   const cfg = /^[A-Z][A-Z0-9]{1,19}$/.test(E) ? journalDe(E) : null;
   if (!cfg) return { ok: false, code: 'societe-inconnue' };
   const depot = d.depot || depotSupabase(), faits = d.faits || depot.faits || creerFaits(stockageQgEtat()), e = E.toLowerCase(), cle = CLE_FORME(E, an);
-  const [j, f, ancien] = await Promise.all([jeuDe(faits, `journal-${e}`, an), jeuDe(faits, `fec-${e}`, an - 1), depot.etatLire(cle)]);
+  const [j, f, g, ancien] = await Promise.all([jeuDe(faits, `journal-${e}`, an), jeuDe(faits, `fec-${e}`, an - 1), jeuDe(faits, `gl-${e}`, an), depot.etatLire(cle)]);
   if (!j.jeu && !j.perdu && !ancien) return { ok: true, code: 'journal-absent' };
   const v = j.jeu && j.jeu.valeur, doc = f.jeu && f.jeu.valeur && f.jeu.valeur.doc;
   const avant = doc ? (await faits.faitsDuDoc('fec', doc, { max: 50000 })).map((/** @type {[string, any]} */ [, x]) => x) : [];
   const erreur = !lisible(v) ? 'journal-illisible' : f.perdu || (f.jeu && !avant.length) ? 'fec-avant-illisible' : null;
   const soc = chiffresSociete(e), siren = d.siren !== undefined ? d.siren : (soc && soc.identite && soc.identite.siren) || null;
-  const sources = { journal: j.jeu ? j.jeu.cle : null, fec_avant: f.jeu ? f.jeu.cle : null, config_sha: sha([cfg, COMMUNS, siren]), version: VERSION_FORME_FEC };
-  const contenu = erreur ? { sources, erreur } : { sources, forme: formeFec({ an, journal: v, cfg, communs: COMMUNS, fecAvant: avant, siren }) };
+  const gl = glPourForme(g.jeu); // grand livre ignoré (autre version, illisible) = sources.gl null
+  const sources = { journal: j.jeu ? j.jeu.cle : null, fec_avant: f.jeu ? f.jeu.cle : null, gl: gl ? /** @type {any} */ (g.jeu).cle : null, config_sha: sha([cfg, COMMUNS, siren, PCG]), version: VERSION_FORME_FEC };
+  const contenu = erreur ? { sources, erreur } : { sources, forme: formeFec({ an, journal: v, cfg, communs: COMMUNS, fecAvant: avant, siren, gl, libellesPcg: PCG }) };
   return ecrire({ an, E, cle, contenu, ancien, depot, d });
 }
 

@@ -1,0 +1,97 @@
+{
+ "lot": "inventaire-avant-file",
+ "auteur": "Claude (fil Contrôler la sécurité des données)",
+ "relecteur": "agent indépendant adbf780ea41f01c3c",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "63438f48da1176493aae22e7c04d1e69723419d9",
+ "relu": "f6b37f4f421c269240697b1cf430889d8ebeccb4",
+ "rapport": "docs/lots/LOT-inventaire-avant-file-relecture.md",
+ "rapport_sha256": "83b4d9f999394bc67bf850385f4126063f20fc350379846f1c2736885b548bc9",
+ "refus": [],
+ "regles_comptables": "aucune : robot de contrôle et essais",
+ "fin": {
+  "points": [
+   {
+    "demande": "L'essai tests/inventaire.test.js passe avant la file, à chaque envoi d'une branche de fil, comme le contrôle des valeurs privées",
+    "fait": true,
+    "preuve": "inventaire-branche.yml, essai de forme et script joué dans tests/journaux-publics.test.js ; passage réel regardé après la publication"
+   },
+   {
+    "demande": "Ajouter les deux essais demandés par la relecture du lot societes-base : relance unique et cause d'un inventaire en erreur",
+    "fait": true,
+    "preuve": "tests/societes-base.test.js : dix essais réussis ; trois retours en arrière du code vus rouges"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Une branche de fil complète est envoyée",
+    "fait": true,
+    "preuve": "Essai joué sur cette branche sans clé : 18 réussis, « action 67 » compris"
+   },
+   {
+    "cas": "Un nouveau fichier n'a pas sa ligne dans config/inventaire.json",
+    "fait": true,
+    "preuve": "Vu pendant ce lot : le robot ajouté à la liste avant d'être connu de git a rendu « action 67 » rouge, avec le nom du fichier"
+   },
+   {
+    "cas": "La branche change l'essai ou un programme qu'il charge",
+    "fait": true,
+    "preuve": "tests/journaux-publics.test.js, essai du lot : aucun secret, aucune variable, lecture seule, persist-credentials: false, npm ci --ignore-scripts"
+   },
+   {
+    "cas": "Une copie du dépôt faite par un inconnu, ou sa demande de fusion",
+    "fait": true,
+    "preuve": "tests/journaux-publics.test.js, essai du lot : départ par push sur claude/** seulement"
+   },
+   {
+    "cas": "Le contrôle des valeurs privées, avec sa clé",
+    "fait": true,
+    "preuve": "valeurs-branche.yml non changé ; son essai de forme passe"
+   },
+   {
+    "cas": "Deux envois de suite sur la même branche",
+    "fait": true,
+    "preuve": "tests/journaux-publics.test.js, essai du lot : groupe « inventaire- » propre à la branche, cancel-in-progress ; l'autre robot a le groupe « valeurs- »"
+   },
+   {
+    "cas": "Vert trompeur : l'essai « action 67 » absent, sauté, marqué TODO ou en échec derrière un tuyau, même si les essais sur données inventées réussissent",
+    "fait": true,
+    "preuve": "tests/journaux-publics.test.js, essai du lot : script du robot joué avec un faux node : absent, vide, sauté, TODO, en échec et code de sortie 1, tous rouges"
+   },
+   {
+    "cas": "Surveillance des robots : un rouge de ce robot",
+    "fait": true,
+    "preuve": "Le robot n'est pas dans la liste de surveillance.yml, donc aucune alerte"
+   },
+   {
+    "cas": "Coupure réseau pendant un passage d'une société depuis la base",
+    "fait": true,
+    "preuve": "tests/societes-base.test.js : trois demandes pour chacune des cinq opérations, réseau simulé en panne ; passage ordinaire, trois aussi ; rouge si la relance est remise"
+   },
+   {
+    "cas": "Inventaire refusé par le serveur avec sa cause",
+    "fait": true,
+    "preuve": "tests/societes-base.test.js : la cause est écrite et le code de fin est 1 ; rouge si la ligne est retirée"
+   },
+   {
+    "cas": "Une branche partie avant ce lot n'a pas le fichier de robot",
+    "fait": true,
+    "preuve": "Lu dans GitHub : un push joue les robots de la branche elle-même ; écrit dans la marche à suivre"
+   },
+   {
+    "cas": "La branche modifie le robot lui-même",
+    "fait": true,
+    "preuve": "Limite écrite en tête du robot"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "script joué avec une sortie vide : rouge",
+   "service_sature": "limite de cinq minutes dans le robot ; la recette refait l'essai",
+   "donnee_absente": "essai absent ou en échec : rouge, script joué ; npm ci en désaccord s'arrête avant l'essai"
+  },
+  "tests": "83 essais des fichiers touchés, 0 échec ; suite complète dans la recette",
+  "retour_arriere": "git revert du lot",
+  "controle_en_ligne": "Premier envoi d'une branche claude/ : robot vert, essai joué, durée lue"
+ }
+}
