@@ -65,7 +65,7 @@ test('C2-SCI-C-4 : serveur : le journal lit le jeu « sci-<e> » actif et le cit
   const V = { regle: 'x', version_code: 'v', docs: [], sci: CFG.od.sci.liste.map((/** @type {any} */ x) => lu({ id: x.id })), a_prouver: [] };
   const k = cleJeu('sci-chelsy', 2029, V);
   await faits.ajouter([[k, V], [cleFin('sci-chelsy', 2029, m), { jeu: k }]]);
-  const r = await rangerJournalEntite(2029, 'CHELSY', { faits, base: async () => [], maintenant: m });
+  const r = await rangerJournalEntite(2029, 'CHELSY', { premiereAnnee: 2040, faits, base: async () => [], maintenant: m });
   assert.equal(r.ok, true);
   const j = await faits.jeuActif('journal-chelsy', 2029);
   assert.ok(j); assert.equal(j.valeur.sources.sci, k);

@@ -112,7 +112,7 @@ test('37e-5 : relevé par le serveur : faits acceptés par la base (lu une fois)
   const m = new Date('2026-01-01T00:00:00Z'), cl = CL(BANQUE), rl = { comptes: [] };
   const kc = cleJeu('classement-chelsy', 2029, cl), kr = cleJeu('releves-chelsy', 2029, rl);
   await faits.ajouter([[kc, cl], [cleFin('classement-chelsy', 2029, m), { jeu: kc }], [kr, rl], [cleFin('releves-chelsy', 2029, m), { jeu: kr }]]);
-  assert.equal((await rangerJournalEntite(2029, 'CHELSY', { faits, base: async () => [], maintenant: m })).ok, true);
+  assert.equal((await rangerJournalEntite(2029, 'CHELSY', { premiereAnnee: 2040, faits, base: async () => [], maintenant: m })).ok, true);
   const jj = (await faits.jeuActif('journal-chelsy', 2029)).valeur;
   assert.ok(jj.sources.not);
   assert.equal(jj.ecritures.flatMap((/** @type {any} */ x) => x.lignes).filter((/** @type {any} */ y) => y.compte === N.compte && y.statut === 'reliee').length, 2, 'lignes reliées au relevé lu');

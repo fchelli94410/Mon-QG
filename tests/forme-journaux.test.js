@@ -232,7 +232,7 @@ test('vrai rangement d\'une société, sans grand livre ni FEC : jugé d\'après
   const cl = { colonnes, compteurs: { lignes: 1 }, lignes: [['a', compte, '2031-02-01', -500, 'x', null, null, null, 'a-prouver', 'r', null]] }, rl = { comptes: [{ compte, releves: [{ au: '2031-12-31', nouveau: -500 }] }] }; // inventé
   const [kc, kr] = [cleJeu(`classement-${e}`, 2031, cl), cleJeu(`releves-${e}`, 2031, rl)];
   await faits.ajouter([[kc, cl], [cleFin(`classement-${e}`, 2031, m), { jeu: kc }], [kr, rl], [cleFin(`releves-${e}`, 2031, m), { jeu: kr }]]);
-  assert.equal((await rangerJournalEntite(2031, E, { faits, base: async () => [], maintenant: m })).ok, true);
+  assert.equal((await rangerJournalEntite(2031, E, { premiereAnnee: 2040, faits, base: async () => [], maintenant: m })).ok, true);
   const r = jugerForme((await faits.jeuActif(`journal-${e}`, 2031))?.valeur, 'societe', { ...attenduDe(E, 2031, REGLAGES), a_jour: true });
   t.diagnostic(`champs inconnus : ${r.inconnus.join(', ') || 'aucun'} ; ${champs(r).join(' ; ')}`);
   assert.equal(r.valide, false); assert.ok(!champs(r).some((x) => /^\.(controles\.(arretes|ventes)|entite)/.test(x)));
