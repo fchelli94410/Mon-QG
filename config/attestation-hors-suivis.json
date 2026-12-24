@@ -1,0 +1,39 @@
+{
+  "_source": "Lot A77g5 (24/12/2026, étape 77) : comptes que le journal de la location meublée ne lit pas, et les questions posées à l'exploitant. Aucun compte déduit : chacun vient d'un relevé rangé ou d'une ligne d'un compte suivi (« preuve »). Une réponse est une déclaration, jamais une preuve (BOI-BIC-DECLA-30-10-20-10 § 10, 20 et 80 : toutes les opérations de l'entreprise s'enregistrent). Règles et cas : docs/lancements/LOT-A77g5.json. Dépôt public : banque et sorte de compte seulement, jamais un numéro, un montant ni un nom. Un compte trouvé plus tard se rajoute ici : les réponses se redemandent alors toutes seules.",
+  "version": "attestation-hors-suivis-1",
+  "entites": {
+    "LMNP": {
+      "_suivis": "compte du registre (config/comptes.json) : compte suivi (config/comptes-suivis.json) dont les relevés sont lus",
+      "suivis": { "bred": "bred-courant", "lcl": "lcl-courant", "ca": "ca-courant", "sg": "sg-courant", "n26": "n26-courant" },
+      "exercices": {
+        "2025": {
+          "comptes": [
+            { "id": "bred-livret", "banque": "BRED", "nom": "Livret BRED", "registre": null, "preuve": { "nature": "ligne-de-banque", "lu": "virements entre ce livret et le compte courant, lus sur le compte courant ; aucun relevé du livret rangé" }, "sans_mouvement": false },
+            { "id": "bred-placements", "banque": "BRED", "nom": "Placements BRED", "registre": null, "preuve": { "nature": "releve", "lu": "relevés annuels et de situation rangés" }, "sans_mouvement": false },
+            { "id": "bred-autres", "banque": "BRED", "nom": "Autres comptes BRED", "registre": null, "preuve": { "nature": "releve", "lu": "deux comptes connus par des relevés de l'année suivante ; titulaire non lu" }, "sans_mouvement": false },
+            { "id": "lcl-livrets", "banque": "LCL", "nom": "Livrets LCL", "registre": null, "preuve": { "nature": "releve", "lu": "relevés de début d'année : intérêts seulement ; aucun relevé rangé pour la suite de l'année" }, "sans_mouvement": false },
+            { "id": "ca-epargne", "banque": "Crédit Agricole", "nom": "Livrets et placements Crédit Agricole", "registre": null, "preuve": { "nature": "releve", "lu": "relevés rangés ; sur ceux lus : intérêts et virements de l'exploitant" }, "sans_mouvement": false },
+            { "id": "sg-epargne", "banque": "Société Générale", "nom": "Livrets et placements Société Générale", "registre": null, "preuve": { "nature": "releve", "lu": "relevés rangés ; sur ceux lus : virements entre comptes de l'exploitant" }, "sans_mouvement": false },
+            { "id": "n26-epargne", "banque": "N26", "nom": "Épargne N26", "registre": null, "preuve": { "nature": "ligne-de-banque", "lu": "virements entre cette épargne et le compte courant, lus sur le compte courant" }, "sans_mouvement": false },
+            { "id": "traderepublic", "banque": "Trade Republic", "nom": "Trade Republic", "registre": "traderepublic", "preuve": { "nature": "releve", "lu": "aucun relevé de l'année rangé, seulement ceux de l'année suivante" }, "sans_mouvement": false },
+            { "id": "binance", "banque": "Binance", "nom": "Binance", "registre": null, "preuve": { "nature": "releve", "lu": "relevé annuel rangé, pas lu pour la location" }, "sans_mouvement": false },
+            { "id": "paypal", "banque": "PayPal", "nom": "PayPal", "registre": null, "preuve": { "nature": "releve", "lu": "relevé de toute l'année lu : versements Airbnb gardés, autres lignes comptées sans être gardées" }, "sans_mouvement": false },
+            { "id": "bunq", "banque": "bunq", "nom": "bunq", "registre": "bunq", "preuve": { "nature": "releve", "lu": "relevé annuel entier : zéro entré, zéro sorti" }, "sans_mouvement": true }
+          ],
+          "questions": [
+            { "id": "epargne", "comptes": ["bred-livret", "bred-placements", "bred-autres", "lcl-livrets", "ca-epargne", "sg-epargne", "n26-epargne", "traderepublic", "binance"], "lecture": null, "texte": "En {an}, un loyer de vos locations meublées ou une dépense pour elles est-il passé par un de ces comptes ? Un virement vers votre propre compte courant ne compte pas. Si vous ne savez pas, répondez oui et écrivez-le." },
+            { "id": "paypal", "comptes": ["paypal"], "lecture": "paypal", "texte": "En {an}, avez-vous payé une dépense de vos locations meublées avec l'argent resté sur PayPal, même en partie, ou reçu sur PayPal un loyer ne venant pas d'Airbnb ? Un achat PayPal débité en entier d'un de vos comptes courants (LCL, BRED, Crédit Agricole, Société Générale, N26) ne compte pas. Si vous ne savez pas, répondez oui et écrivez-le." },
+            { "id": "generale", "comptes": [], "lecture": null, "texte": "En {an}, un loyer ou une dépense de vos locations meublées est-il passé ailleurs que sur vos comptes courants (LCL, BRED, Crédit Agricole, Société Générale, N26) et les comptes cités plus haut : autre compte, espèces, carte prépayée, ou payé par une autre personne ou par une de vos sociétés ? Si vous ne savez pas, répondez oui et écrivez-le." }
+          ]
+        }
+      }
+    }
+  },
+  "hors_lot": {
+    "FCI": "Un compte BRED fermé en cours d'exercice n'est connu que par le grand livre du cabinet, et le gérant a payé des frais lui-même : des opérations hors des comptes suivis sont donc connues, aucune réponse ne peut dire le contraire.",
+    "CHELSY": "Son journal n'a pas ce blocage ; ses autres comptes restent à vérifier, dont celui du notaire (étape 79, mise de côté)."
+  },
+  "autres_entites": { "ca-fci": "compte de FCI", "ca-chelsy": "compte de Chelsy Invest", "fci-ca-dat": "dépôt à terme de FCI" },
+  "_hors_suivi_connus": "comptes hors suivi de config/mesures-2026.json : compte de cette liste",
+  "hors_suivi_connus": { "bunq": "bunq", "trade-republic": "traderepublic", "bred-autre-structure": "bred-autres", "epargne-perso-ca": "ca-epargne", "bred-pea-pme": "bred-placements", "binance": "binance", "paypal": "paypal" }
+}
