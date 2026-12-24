@@ -15,3 +15,5 @@ Réserves (FAIBLE) :
 4. Le mot « jamais recalculés » est gardé, faute d'un nouvel avis d'expert.
 
 Le code n'applique pas encore tout le choix : perte sans destination portée au 119, apurement du 119, réserve légale, 120 ancien réuni avec celui de N-1, affectation absente du journal de l'étape 77. Tout cela est à régler avec a11.
+
+Version relue en entier (HEAD au moment de la relecture : 6f6520daf7d9ae5e0cfa1df4cfddb7ed2edb6e19 plus le seul fichier docs/essais/LOT-A77q.json) : 3ff15c7a6fdc5366a5d1b3cc0f1cd97c6c82e882
