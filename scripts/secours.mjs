@@ -2,6 +2,7 @@
 // 24/12/2026 (lot secours-suit) : l'appli de secours (Render, scripts/serveur-secours.mjs) suit les publications.
 // --suivre    : recette.yml, après la publication. Avance la branche « secours » jusqu'à main ; Render ne construit que si on l'y a relié (render.yaml : « off »).
 //               Rien ici ne fait échouer la mise en ligne : un doute = la branche ne bouge pas, avertissement au journal.
+// --pret      : robots compta lancés à la main « par le secours » (lot passages-secours-1). Refus sauf si le secours a le code du robot ET de main.
 // --controler : surveillance.yml. Vercel coupé (402) : le secours est contrôlé à sa place, ses pages seulement. Sinon rien.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, realpathSync } from 'node:fs';
@@ -71,6 +72,32 @@ export async function controler(o) {
   return rouge(`le secours répond mal : ${rates.join(', ')}.`);
 }
 
+export const REVEIL_MS = 3 * 60e3;
+/** Le secours répond-il avec le code du robot et de main ? Rend le commit servi, ou '' (phrase fixe dite) ; jamais ce qu'il a répondu.
+ * @param {{ version: (ms: number) => Promise<string>, rapporter: (ref: string) => string, fichiers: (a: string, b: string) => string[],
+ *   maintenant: () => number, dormir: (ms: number) => Promise<void>, dire: (t: string) => void }} o rapporter : commit rapporté de GitHub */
+export async function pret(o) {
+  const non = (/** @type {string} */ t) => { o.dire(`::error::Appli de secours : ${t} ; aucun appel des robots compta n’est parti.`); return ''; };
+  const fin = o.maintenant() + REVEIL_MS; let servie = '';
+  for (;;) {
+    try { servie = await o.version(Math.max(1e3, Math.min(60e3, fin - o.maintenant()))); } catch { servie = ''; }
+    if (/^[0-9a-f]{40}$/.test(servie)) break;
+    if (o.maintenant() >= fin) return non('pas de réponse avec sa version en trois minutes');
+    await o.dormir(10e3);
+  }
+  for (let essai = 1; ; essai++) {
+    try {
+      const main = o.rapporter('refs/heads/main');
+      if (o.rapporter(servie) !== servie) return non('version servie inconnue de GitHub');
+      if (o.fichiers(servie, 'HEAD').some(effetSecours)) return non('son code n’est pas celui de ce robot, à mettre à jour d’abord');
+      if (o.fichiers(servie, main).some(effetSecours)) return non('son code n’est plus celui de main, à mettre à jour d’abord');
+      break;
+    } catch { if (essai === 3) return non('version servie impossible à comparer (GitHub muet, ou commit inconnu)'); await o.dormir(5e3); }
+  }
+  o.dire(`Appli de secours prête, même code que main (version ${servie.slice(0, 8)}) : ce passage lui parle.`);
+  return servie;
+}
+
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const depot = process.env.GITHUB_REPOSITORY || '', projet = (depot.split('/')[1] || '').toLowerCase();
   const git = (/** @type {string[]} */ ...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60e3, maxBuffer: 1 << 26 }).trim();
@@ -94,5 +121,14 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
       coupe: () => { if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'coupe=1\n'); }
     });
     process.exit(r.coupe && !r.ok ? 1 : 0);
-  } else { console.error('Usage : secours.mjs --suivre | --controler'); process.exit(2); }
+  } else if (process.argv[2] === '--pret') {
+    const adresse = `https://${projet}-secours.onrender.com`;
+    const v = await pret({ ...commun,
+      version: async (ms) => { const x = await demander(`${adresse}/`, ms); await x.body?.cancel(); return x.headers.get('x-version') || ''; },
+      rapporter: (ref) => { git('fetch', '-q', '--depth', '1', 'origin', ref); return git('rev-parse', 'FETCH_HEAD'); },
+      fichiers: (a, b) => git('diff', '--name-only', '--no-renames', '-z', a, b, '--').split('\0').filter(Boolean)
+    });
+    if (v && process.env.GITHUB_ENV) appendFileSync(process.env.GITHUB_ENV, `MONQG_URL=${adresse}\nSECOURS_VERSION=${v}\n`);
+    process.exit(v ? 0 : 1);
+  } else { console.error('Usage : secours.mjs --suivre | --controler | --pret'); process.exit(2); }
 }
