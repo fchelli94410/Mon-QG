@@ -1,11 +1,11 @@
 {
   "lot": "journal-validable-2",
-  "code": "2885c329f010d6923ee9d1b77ac582e29d90b41e",
+  "code": "a3fb97790249c131e95f58b8d68be0c92823b7bb",
   "cas": [
     {
       "cas": "Vrai journal LMNP 2025 et sa comparaison au FEC.",
       "conforme": true,
-      "resultat": "Vrai journal du 24/12, réduit en lecture seule, sans montant : faux, 41 raisons (dont la liste des extournes, absente car calcul d'avant g1), 0 champ inconnu ; aucune des trois raisons à ne jamais dire. Blocages en dur dits comme tels"
+      "resultat": "Vrai journal du 24/12, réduit en lecture seule, sans montant : faux, 44 raisons (dont extournes, lettrage et contrôle des immobilisations, absents car calcul d'avant ces lots), 0 champ inconnu ; aucune des trois raisons à ne jamais dire. Blocages en dur dits comme tels"
     },
     {
       "cas": "Vrai journal FCI 2025 : contrôles justes et « ok » vrai, mais ventes, statuts, lignes et compte d'attente ouverts.",
@@ -105,7 +105,7 @@
     {
       "cas": "Champs nouveaux des lots fusionnés depuis (A77se : du, ecart, du_statut, du_raisons, du_attente, du_dit ; familles : paypal ; code plateformes-solde-different ; et ceux de g1 s'il est fusionné avant l'envoi).",
       "conforme": true,
-      "resultat": "Liste complétée, empreinte changée ; Essai « vrai code des sommes dues » ; Essai « vrai calcul LMNP » : aucun champ inconnu, partout. Un champ de plus trouvé sur le vrai journal Chelsy (liste de sources) classé donnée. g1 fusionné : ses champs de l'extourne d'ouverture classés, essai « extourne d'ouverture : une cause gardée » ; lettrage d'A77lg classé aussi, essai « lettrage provisoire »"
+      "resultat": "Liste complétée, empreinte changée ; Essai « vrai code des sommes dues » ; Essai « vrai calcul LMNP » : aucun champ inconnu, partout. Un champ de plus trouvé sur le vrai journal Chelsy (liste de sources) classé donnée. g1 fusionné : ses champs de l'extourne d'ouverture classés, essai « extourne d'ouverture : une cause gardée » ; lettrage d'A77lg classé aussi, essai « lettrage provisoire » ; contrôle des immobilisations d'A77-b11 exigé, essai « immobilisations : un amortissement plus grand »"
     },
     {
       "cas": "a_jour non dit, faux, ou autre chose que vrai.",
