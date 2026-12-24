@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { CLES, VERSIONS, VERSION_BRANCHEMENT, rangerJournalLmnp } from '../api/_compta_journal_lmnp.js';
+import { ouvertureSourceDe } from '../api/_compta_ouverture_source.js';
 import { cleFin, cleJeu, creerFaits, stockageMemoire } from '../api/_faits.js';
 import { depotMemoire } from '../api/_pieces.js';
 import { VERSION_JEU_CLASSEMENT, empreinteConfig } from '../compta/faits/classement.js';
@@ -102,12 +103,10 @@ test('jeu des relevés de N ou de N-1 changé pendant le calcul : rien d\'écrit
   }
 });
 
-test('le module reçoit le jeu du journal, lu une seule fois avant l\'écriture', async () => {
-  const m = await monde(), vus = []; const vrai = m.faits.jeuActif;
-  const espion = Object.assign(Object.create(m.faits), { jeuActif: (n, a) => { if (n === 'releves') vus.push(a); return vrai(n, a); } });
-  let avantEcriture = null; // lectures du premier passage, relevées à la porte d'écriture : les relectures de contrôle viennent après
-  assert.equal((await m.lancer({ faits: espion, porte: async () => { avantEcriture ??= [...vus]; } })).ok, true); assert.deepEqual([...(avantEcriture || [])].sort(), [AN - 1, AN]);
-  vus.length = 0; assert.equal((await m.lancer({ faits: espion })).deja, true); assert.deepEqual([...vus].sort(), [AN - 1, AN]); // second passage : rien à écrire, donc aucune relecture
+test('le module reçoit les jeux du journal et ne les relit jamais en base', async () => {
+  const m = await monde(), vus = [], vrai = m.faits.jeuActif, relus = [], espion = Object.assign(Object.create(m.faits), { jeuActif: (n, a) => { if (n === 'releves') vus.push(a); return vrai(n, a); } });
+  const module = async (f, an, o) => { const avant = vus.length, r = await ouvertureSourceDe(f, an, o); relus.push(vus.length - avant); return r; };
+  assert.equal((await m.lancer({ faits: espion, modules: { ouvertureSourceDe: module } })).ok, true); assert.deepEqual(relus, [0]); assert.equal(vus.filter((a) => a === AN - 1).length, 2); // N-1 : lu pour juger, puis relu une fois avant l'écriture
 });
 
 test('lecture ratée ou réponse illisible du module : rien d\'écrit, l\'ancien journal reste', async () => {
