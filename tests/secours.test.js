@@ -120,7 +120,7 @@ const etape = () => { const v = lire('.github/workflows/surveillance.yml'), j = 
 test('surveillance : étape Vercel sautée seulement par la sortie écrite ; délai du travail suffisant', () => {
   const { j, bloc, suite } = etape();
   assert.match(bloc, /id: secours/); assert.match(suite, /^[^\n]*\n\s+if: \$\{\{ !cancelled\(\) && steps\.secours\.outputs\.coupe != '1' \}\}/);
-  const pire = 10 + 20 + ATTENTE_MS / 1000 + 60 + PAGES.length * 60 * essaisPages + 30 * essaisPages, delai = Number(/timeout-minutes: (\d+)/.exec(j)?.[1]) * 60;
+  const pire = 90 /* réveil de la copie, étape d’avant */ + 10 + 20 + ATTENTE_MS / 1000 + 60 + PAGES.length * 60 * essaisPages + 30 * essaisPages, delai = Number(/timeout-minutes: (\d+)/.exec(j)?.[1]) * 60;
   assert.ok(delai >= pire + 60, `${delai} ≥ ${pire} + 60 s`);
 });
 test('surveillance : le vrai texte de l’étape, joué : programme absent ou planté hors coupure = suite ; coupé et mauvais = rouge', () => {
