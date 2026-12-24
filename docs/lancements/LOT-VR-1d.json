@@ -1,0 +1,130 @@
+{
+ "lot": "VR-1d",
+ "demande": [
+  "Franck, 23/12/2026 (écrit) : « ça veut dire comment on fait quand je serai plus là pour vérifier à chaque fois quand ça sera notre utilisateur »",
+  "Coordinateur, 24/12/2026 : enchaîner sur la suite de « version rectifiée », tous les cas réels d'abord, un petit lot",
+  "Suite écrite « hors lot » de LOT-VR-1 et seul point bloquant du 2e avis sur LOT-VR-2 : le journal ne reprend jamais un inventaire tiré d'un autre grand livre que celui qu'il emploie"
+ ],
+ "existant": "api/_compta_faits_inventaire.js (rangerInventaireEntite) range le jeu « inventaire-<société> » sans dire de quel document il vient ; en erreur, il ne range rien et l'ancien jeu reste actif. api/_compta_journal_entite.js le reprend toujours, sauf s'il y a deux grands livres (LOT-VR-1). Donc : grand livre remplacé + nouvel inventaire en échec = écritures d'inventaire de l'ancien document mêlées au nouveau grand livre (robot rouge, mais chiffres rangés). Seul lecteur comptable du jeu : ce journal (api/_compta_archive.js recopie tous les jeux, sans calcul). L'inventaire est normalement refait juste avant le journal : passage complet (charger.mjs, pieces-entite.mjs) et depuis la base (_compta_societe_base.js, qui s'arrête si l'inventaire échoue). Exception du passage complet : si le rangement du grand livre échoue, le journal tourne quand même, sans inventaire refait (robot rouge). « Jeu d'inventaire absent » existe déjà dans le journal : aucune écriture d'inventaire, point à prouver. Une seule société a un réglage d'inventaire",
+ "methode": "Deux changements. 1) rangerInventaireEntite ajoute au contenu du jeu le champ gl_docs = documents du jeu du grand livre (clé doc:<empreinte>:<version du lecteur>, déjà publique dans la base, aucun nom ni montant). La clé du jeu d'inventaire change une fois ; ses pièces et montants non. Numéro de version du calcul inchangé (le calcul ne change pas). 2) Journal : l'inventaire n'est repris que si le grand livre employé et l'inventaire citent chacun un seul document et que c'est le même. Sinon : inventaire null donné au calcul et non cité dans les sources. Le calcul pose alors déjà, pour une société au réglage od.inventaire, le point à prouver « écritures d'inventaire » avec la raison « jeu d'inventaire de l'exercice absent » ; si un jeu existe mais est refusé, cette raison, fausse, est remplacée dans ce même point par la vraie : « inventaire rangé tiré d'un autre grand livre que celui de l'exercice : pas repris », ou « inventaire rangé qui ne dit pas de quel grand livre il vient : pas repris » si le champ manque ou est illisible. Aucun point de plus. Deux grands livres : comme aujourd'hui (la raison est déjà dite à part). Jeu du grand livre absent ou sans document : inventaire pas repris, raison « inventaire rangé sans grand livre de l'exercice : pas repris ». Un grand livre sans liste docs donne gl_docs vide, jamais un champ perdu. Essai existant à adapter : tests/deux-grands-livres.test.js, « un seul grand livre = rien ne change » (son inventaire inventé recevra le champ), sans rien lui retirer. Pas de repli sur un inventaire sans ce champ : il est refait juste avant le journal, sauf échec du rangement du grand livre (voir ce cas). Journal validé (figé) : inchangé, LOT-journal-fige-1 rend le jeu validé avant ce calcul. Hors lot : choisir seul la version la plus récente (LOT-VR-2, mis de côté) ; même document mais calcul d'inventaire en échec : l'ancien inventaire du même document reste repris, robot rouge, comme aujourd'hui ; donc une autre source de l'inventaire remplacée (relevé annuel, FEC ou plaquette N-1, rapport des conventions, réglage) avec un inventaire en échec garde encore les valeurs d'avant (défaut d'aujourd'hui, à traiter à part) ; journal du robot qui ne répète pas l'échec d'inventaire à l'étape des pièces",
+ "preuve_de_fin": "Un essai par cas, écrit avant le code et vu échouer d'abord, textes inventés, rangement en mémoire. npm test à 0 échec. Après le passage normal des robots, en lecture seule : l'inventaire 2025 cite le document du grand livre 2025, mêmes pièces qu'avant ; journal 2025 aux mêmes écritures et mêmes statuts qu'avant",
+ "cas_reels": [
+  {
+   "cas": "Un seul grand livre, inventaire refait depuis lui (la société concernée en 2025)",
+   "attendu": "Inventaire repris et cité, mêmes écritures et mêmes points à prouver qu'avant ; l'inventaire dit son document",
+   "piege": false
+  },
+  {
+   "cas": "Passage refait sans rien de neuf",
+   "attendu": "Même clé d'inventaire et de journal, rien d'écrit",
+   "piege": false
+  },
+  {
+   "cas": "Grand livre remplacé par le rectifié, nouvel inventaire en échec (aujourd'hui : l'ancien est repris)",
+   "attendu": "Ancien inventaire ni repris ni cité, un seul point à prouver, avec la vraie raison",
+   "piege": true
+  },
+  {
+   "cas": "Deux versions, puis l'original retiré, inventaire du restant en échec (suite de LOT-VR-1)",
+   "attendu": "Même refus : l'inventaire de l'original n'est pas repris",
+   "piege": true
+  },
+  {
+   "cas": "Grand livre remplacé, nouvel inventaire réussi",
+   "attendu": "Nouvel inventaire repris, il cite le nouveau document",
+   "piege": false
+  },
+  {
+   "cas": "Inventaire rangé avant ce lot, sans le champ",
+   "attendu": "Pas repris, raison « ne dit pas de quel grand livre il vient » ; refait au même passage, donc pas vu en temps normal",
+   "piege": true
+  },
+  {
+   "cas": "Même document relu par une nouvelle version du lecteur, inventaire pas encore refait",
+   "attendu": "Pas repris : les écritures lues ne sont plus les mêmes",
+   "piege": true
+  },
+  {
+   "cas": "Même document, inventaire rangé par une autre version du calcul",
+   "attendu": "Comme aujourd'hui : pas repris, raison « jeu d'inventaire d'une autre version »",
+   "piege": false
+  },
+  {
+   "cas": "Aucun grand livre rangé, ancien inventaire présent",
+   "attendu": "Pas repris, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Premier passage complet après la mise en ligne, où le rangement du grand livre échoue : le journal tourne avec l'inventaire d'avant, sans le champ",
+   "attendu": "Pas repris, vraie raison dite, robot rouge ; le passage suivant réussi refait l'inventaire et tout revient",
+   "piege": true
+  },
+  {
+   "cas": "Relevé annuel remplacé (autre source de l'inventaire), inventaire en échec, même grand livre",
+   "attendu": "Inventaire d'avant encore repris et robot rouge, comme aujourd'hui : hors de ce lot, écrit comme limite",
+   "piege": true
+  },
+  {
+   "cas": "Deux grands livres différents",
+   "attendu": "Comme aujourd'hui (LOT-VR-1) : pas repris, « grand livre du cabinet » à prouver avec sa raison et inventaire dit absent ; rien de plus",
+   "piege": true
+  },
+  {
+   "cas": "Même document, inventaire refait en échec (relevé annuel manquant, par exemple)",
+   "attendu": "L'inventaire d'avant, tiré du même document, reste repris et le robot est rouge, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Société sans réglage d'inventaire",
+   "attendu": "Journal identique à celui d'avant, aucun point de plus",
+   "piege": false
+  },
+  {
+   "cas": "Société avec réglage mais sans aucun inventaire rangé",
+   "attendu": "« jeu d'inventaire de l'exercice absent », comme aujourd'hui, aucun point de plus",
+   "piege": false
+  },
+  {
+   "cas": "Journal provisoire de l'année commencée, sans grand livre ni inventaire",
+   "attendu": "Identique à celui d'avant",
+   "piege": false
+  },
+  {
+   "cas": "Passage depuis la base pendant la coupure",
+   "attendu": "L'inventaire est refait d'abord avec le champ, puis repris ; en échec, le passage s'arrête comme aujourd'hui",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Champ gl_docs présent mais qui n'est pas une liste d'un seul texte : inventaire pas repris, raison « ne dit pas de quel grand livre il vient »",
+  "service_sature": "Base muette pendant la lecture ou l'écriture : erreur du passage, rien écrit, comme aujourd'hui",
+  "donnee_absente": "Aucun grand livre ou aucun inventaire : voir les cas ; jamais un inventaire tiré d'un autre grand livre"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a63da2ca433398fbd (neuf), après un « non » avant code (a028535eb81d9fc65), fiche corrigée",
+  "verdict": "pro",
+  "avis": "Aucun bloquant : aucun chemin où l'inventaire d'un autre grand livre passerait encore. Repris ici : cas « deux grands livres » décrit comme aujourd'hui, texte exact sans grand livre, champ toujours écrit, autre version du calcul, limite élargie aux autres sources"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "LOT-VR-1 en ligne le 24/12 (3ce0e408) ; code lu : seuls lecteurs et rédacteurs du jeu d'inventaire listés dans « existant »"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/_compta_faits_inventaire.js et trois lignes de api/_compta_journal_entite.js ; aucun lot en recette ne les touche ; fil de la société prévenu avant le premier code"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "un seul grand livre et un seul inventaire 2025 rangés, lus en base le 24/12 par clé exacte ; essais sur textes inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "le journal lancé seul, sans inventaire refait, juste après la mise en ligne, dit « à prouver » avec la raison ; vu seulement si le rangement du grand livre échoue, robot déjà rouge ; clé d'inventaire et de journal changées une fois, contenu comptable identique"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; le champ en plus est ignoré par l'ancien code, aucune forme de fait changée"
+  }
+ }
+}

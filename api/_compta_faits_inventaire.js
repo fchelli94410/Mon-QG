@@ -47,14 +47,29 @@ export async function rangerInventaireEntite(an, entite, d) {
     ecartsGl: ec.a_prouver.filter((/** @type {string} */ s) => /Σ des écritures ≠ total imprimé/.test(s)).length, cfg: cfg.inventaire, icne, titres, fecN1: fecN1 && fecN1.lignes, ...(avecLiasse ? { liasseN1: liasseN1 ? liasseN1.valeur : null, reglesLiasse: LIASSE_IS } : {}), totauxGl: (d.gl && d.gl.totaux) || null, conventions, cessions });
   if (r.erreurs.length) return { ok: false, erreurs: r.erreurs, compteurs: r.compteurs };
   const nom = nomJeuInventaire(entite);
+  // lot VR-1d : gl_docs = grand livre d'où vient l'inventaire ; le journal ne le reprend qu'avec ce grand livre (raisonInventaireEcarte)
   const contenu = {
     regle: 'pièces des journaux du cabinet listés (config › inventaire.journaux : inventaire, OD) lues au grand livre du cabinet (écritures, lecteur gl-entite-v2 puis v3 avec libellés des comptes) : rubrique par compte exact (config › inventaire.rubriques), pièce sans compte listé « hors rubrique : à classer » ; rubrique avec action ouverte de la feuille : raison « traitée aussi en action … » ; pièce du 1er jour de l\'exercice = extourne comparée aux écritures entières du 31/12 N-1 du FEC du cabinet (jeu fec-<entité> N-1 : « conforme » ou « sans écriture d\'origine », jamais prouvée ; FEC absent : « non vérifiée », ou erreur (jeu non rangé, robot rouge) si l\'entité compare ses à-nouveaux) ; à-nouveaux (config inventaire.aNouveaux) comparés au bilan de clôture avant répartition du FEC N-1, PCG art. 112-2 : « conforme » ou raison, jamais prouvés ; « prouvee » seulement par la preuve d\'une rubrique (intérêts courus : ensembles des ICNE imprimés au 31/12 des relevés annuels contrôlés = débits du compte = crédits de la contrepartie, une seule pièce de clôture dans l\'exercice ; titres : une opération de l\'historique contrôlé du compte-titres de même date, type, frais et net par pièce d\'achat ou de vente, prix unitaire et compte de frais non validés, en notes) ; soldes de l\'exigence 32 quater (config inventaire.soldes) : total imprimé contrôlé par Σ des écritures ; compte courant prouvé par le rapport spécial des conventions contrôlé de la société liée (lien lu des deux côtés : mots du libellé du compte dans la dénomination du rapport, une seule phrase de solde au nom de l\'entité, créditeur = solde débiteur de l\'entité, au centime, REFERENCE règle 16), sinon à prouver avec l\'état de sa pièce ; produit de cession de titres (soldes.plusValue) prouvé par le relevé annuel des cessions contrôlé et l\'historique du compte-titres (cession = vente un pour un, coût = un achat de l\'exercice, solde = gains imprimés + frais des opérations cédées, compte titres soldé, pièces du compte titres prouvées) ; intérêts de comptes courants (rubrique à preuve interets-conventions, soldes.interets) prouvés par les intérêts imprimés pour l\'entité dans les rapports des conventions contrôlés (pièce du 31/12, une ligne par société nommée au libellé = intérêts imprimés au centime, aucune autre écriture des deux comptes, solde = Σ des intérêts imprimés, intérêts imprimés sans écriture : à vérifier) ; montants « lu-cabinet », jamais repris pour le journal de l\'appli',
-    version_code: VERSION_INVENTAIRE, entite, fec_n1: fecN1 ? fecN1.jeu : null, ...(avecLiasse ? { liasse_n1: liasseN1 ? liasseN1.cle : null } : {}), config_sha: empreinteConfig({ inventaire: cfg.inventaire }), pieces: r.pieces, ...(r.aNouveaux ? { a_nouveaux: r.aNouveaux } : {}), ...(r.liasseN1 ? { liasse_n1_cases: r.liasseN1 } : {}), ...(r.soldes ? { soldes: r.soldes } : {}), ...(r.titresAppli ? { titresAppli: r.titresAppli } : {}), ...(r.plusValueAppli ? { plusValueAppli: r.plusValueAppli } : {}), compteurs: r.compteurs,
+    version_code: VERSION_INVENTAIRE, entite, gl_docs: (d.gl && d.gl.docs) || [], fec_n1: fecN1 ? fecN1.jeu : null, ...(avecLiasse ? { liasse_n1: liasseN1 ? liasseN1.cle : null } : {}), config_sha: empreinteConfig({ inventaire: cfg.inventaire }), pieces: r.pieces, ...(r.aNouveaux ? { a_nouveaux: r.aNouveaux } : {}), ...(r.liasseN1 ? { liasse_n1_cases: r.liasseN1 } : {}), ...(r.soldes ? { soldes: r.soldes } : {}), ...(r.titresAppli ? { titresAppli: r.titresAppli } : {}), ...(r.plusValueAppli ? { plusValueAppli: r.plusValueAppli } : {}), compteurs: r.compteurs,
   };
   const actif = await d.faits.jeuActif(nom, an);
   const jeu = /** @type {[string, any]} */ ([cleJeu(nom, an, contenu), contenu]);
   const ecrites = actif && actif.cle === jeu[0] ? 0 : (await d.faits.ajouter([jeu, [cleFin(nom, an, d.maintenant || new Date()), { jeu: jeu[0], version_code: VERSION_INVENTAIRE, compteurs: r.compteurs }]])).ecrites;
   return { ok: true, erreurs: [], compteurs: r.compteurs, ecrites, ...(r.liasseN1 ? { liasseN1: { lue: r.liasseN1.lue, raison: r.liasseN1.raison } } : {}) };
+}
+
+/**
+ * Lot VR-1d : l'inventaire rangé vient-il du grand livre employé par le journal ? Un inventaire en échec ne range rien : l'ancien reste
+ * actif, et il ne doit pas compléter un autre grand livre.
+ * @param {any} inventaire contenu du jeu « inventaire-<e> » @param {any} gl contenu du jeu « gl-<e> »
+ * @returns {string | null} raison de ne pas le reprendre, ou null s'il peut être repris
+ */
+export function raisonInventaireEcarte(inventaire, gl) {
+  const seul = (/** @type {any} */ l) => (Array.isArray(l) && l.length === 1 && l[0] && typeof l[0] === 'string' ? l[0] : null);
+  const employe = seul(gl && gl.docs), source = seul(inventaire && inventaire.gl_docs);
+  if (!employe) return 'inventaire rangé sans grand livre de l\'exercice : pas repris';
+  if (!source) return 'inventaire rangé qui ne dit pas de quel grand livre il vient : pas repris';
+  return source === employe ? null : 'inventaire rangé tiré d\'un autre grand livre que celui de l\'exercice : pas repris';
 }
 
 /**
