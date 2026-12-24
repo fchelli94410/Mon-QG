@@ -839,6 +839,7 @@
   "scripts/compteur-failles.mjs": "outil-main",
   "scripts/controle-lot.mjs": "outil-recette",
   "scripts/deverrouiller.sh": "outil-main",
+  "scripts/donnees-scellees.mjs": "outil-recette",
   "scripts/donnees-test.mjs": "outil-recette",
   "scripts/export-compta.mjs": "export-compta",
   "scripts/feuille-de-route.mjs": "outil-recette",
@@ -908,6 +909,7 @@
  "robots": {
   ".github/workflows/bilan-nuit.yml": "robot-service",
   ".github/workflows/chiffrer-donnees-test.yml": "robot-main",
+  ".github/workflows/donnees-scellees.yml": "robot-main",
   ".github/workflows/chiffres-prets.yml": "robot-coupe",
   ".github/workflows/cibler-rattrapage.yml": "robot-fini",
   ".github/workflows/compta-classement.yml": "robot-compta",

@@ -61,6 +61,7 @@ function scellerFichier(fichier, donnee) {
   if (!rel.startsWith(DOSSIER) || rel.endsWith('.enc')) throw new Error('copie en clair attendue sous ' + DOSSIER + ' (lancer la commande à la racine du dépôt)');
   if (!fs.lstatSync(rel).isFile()) throw new Error('fichier ordinaire attendu');
   if (git('check-ignore', '-q', '--', rel).status !== 0) throw new Error('copie en clair non ignorée par git : ajouter son nom à .gitignore avant de sceller (dépôt public)');
+  if (git('rev-parse', '-q', '--verify', 'origin/main').status !== 0) throw new Error('origin/main absent ici : git fetch origin main, pour y lire la clé publique');
   const main = git('show', 'origin/main:' + PUBLIQUE), publique = main.status === 0 ? main.stdout.trim() : donnee;
   if (!publique) throw new Error('clé publique pas encore sur main : la donner au bout de la commande (journal du robot donnees-scellees.yml)');
   if (donnee && donnee !== publique) throw new Error('clé publique donnée différente de celle de main');

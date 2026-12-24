@@ -88,6 +88,7 @@ test('sceller un fichier : seulement une copie en clair ignorée par git, avec l
   const p = clePublique(CLE), P = 'tests/donnees/prive.json', enc = path.join(d, P + '.enc');
   writeFileSync(path.join(d, P), TEXTE); writeFileSync(path.join(d, 'tests/donnees/vu.json'), TEXTE); writeFileSync(path.join(d, 'autre.json'), TEXTE);
   const refus = (/** @type {string[]} */ args, /** @type {RegExp} */ dit) => { const r = lancer(['sceller', ...args]); assert.equal(r.code, 1, args.join(' ')); assert.match(r.dit, dit); };
+  git('update-ref', '-d', 'refs/remotes/origin/main'); refus([P, p], /origin\/main absent ici/); git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   refus([P], /pas encore sur main/);
   refus(['tests/donnees/vu.json', p], /non ignorée par git/);
   refus(['autre.json', p], /attendue sous tests\/donnees\//);
@@ -151,7 +152,9 @@ test('robot donnees-scellees.yml : outil et bibliothèques de main, lecture seul
   assert.doesNotMatch(y, /\$\{\{\s*(inputs|github\.event)/, 'entrées lues par l’outil, jamais écrites dans le robot');
   const etapes = y.split(/\n {6}- /).slice(1), avecCle = etapes.filter((e) => e.includes('secrets.QG_CLE_DONNEES_TEST'));
   assert.deepEqual(avecCle.map((e) => /run: (.*)$/m.exec(e)?.[1]), ['node scripts/donnees-scellees.mjs cle-publique', 'node scripts/donnees-scellees.mjs controler "$RUNNER_TEMP/scelle.enc"']);
-  for (const e of etapes) assert.doesNotMatch(e.split(/\brun: /)[1] || '', /\$\{\{/);
+  // toutes les commandes, dans l'ordre : une de plus (prendre du code de la branche, par exemple) est refusée
+  assert.deepEqual(etapes.flatMap((e) => (e.split(/\brun: /)[1] || '').split('\n').map((l) => l.trim()).filter((l) => l && l !== '|')), ['npm ci --ignore-scripts --no-audit --no-fund', 'node scripts/donnees-scellees.mjs entrees', 'node scripts/donnees-scellees.mjs cle-publique',
+    `gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/$FICHIER?ref=$BRANCHE" > "$RUNNER_TEMP/scelle.enc"`, 'node scripts/donnees-scellees.mjs controler "$RUNNER_TEMP/scelle.enc"']);
   assert.doesNotMatch(y, /upload-artifact|contents: write|git push|schedule/);
 });
 
