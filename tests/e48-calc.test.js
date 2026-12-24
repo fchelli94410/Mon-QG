@@ -7,7 +7,7 @@ import { casesEntite, comptesDesCases, VERSION_LIASSE_ENTITE } from '../compta/f
 import { centimesIS } from '../api/_liasse_is.js';
 import { LIASSE_IS } from '../api/_config.js';
 import { LIASSE_CASES } from '../compta/faits/liasse-cases.js';
-import { classerEcriture, classerCases, docsDe } from '../compta/preuves/preuve-case.js';
+import { classerEcriture, classerCases, docsDe, etatPourCase } from '../compta/preuves/preuve-case.js';
 import { readFileSync } from 'node:fs';
 
 const AN = 2029;
@@ -79,7 +79,7 @@ test('E48C-5 : écritures sans banque : calcul (liste fermée, lignes prouvées)
   for (const source of ['courus-dat', 'courus-n1-x', 'extourne-168', `inv-OD-P1-${AN}-12-31`]) assert.equal(classerEcriture({ origine: 'od', source, lignes: [L('168', 0, 1), L('661', 1, 0)] }, O).etat, 'calcul', source);
   const ext = classerEcriture({ origine: 'od', source: 'extourne-168', lignes: [{ compte: '168', statut: 'a-prouver', raison: 'à-nouveau à prouver' }] }, O);
   assert.equal(ext.etat, 'a-prouver'); assert.match(ext.raison, /calcul non prouvée/);
-  assert.match(classerEcriture({ origine: 'ouverture', source: 'ouverture', lignes: [L('101', 0, 1)] }, O).raison, /à-nouveau/);
+  assert.equal(classerEcriture({ origine: 'ouverture', source: 'ouverture', lignes: [L('101', 0, 1)] }, O).etat, 'reprise', 'lot e48-carte-5 : à-nouveau prouvé = repris de la clôture');
   assert.match(classerEcriture({ origine: 'piece', source: 'fac-12', lignes: [L('606', 1, 0)] }, O).raison, /facture sans ligne de banque/);
   assert.match(classerEcriture({ origine: 'od', source: 'notaire-provision', lignes: [{ ...L('6', 1, 0), preuve: 'fait:x' }] }, O).raison, /fait:x/);
   assert.deepEqual(docsDe(`a ${DOC} ; b`), [DOC]);
@@ -89,7 +89,7 @@ test('E48C-5 : écritures sans banque : calcul (liste fermée, lignes prouvées)
 test('E48C-6 : cases : juste, par calcul (même mêlée), à 0 sans écriture, à prouver ; compte partagé par deux cases', () => {
   const ok = B({ statut: 'reliee', preuve: DOC });
   const calc = { origine: 'od', source: 'courus-dat', lignes: [L('168800', 0, 5), L('661100', 5, 0)] };
-  const non = { origine: 'ouverture', source: 'ouverture', lignes: [L('101300', 0, 9)] };
+  const non = { origine: 'ouverture', source: 'ouverture', lignes: [{ ...L('101300', 0, 9), statut: 'a-prouver', raison: 'à-nouveau à prouver' }] };
   const j = { ecritures: [ok, calc, non], preuves_lignes: true };
   const J = (/** @type {any} */ x) => ({ statut: 'juste', ...x });
   const cases = { A: J({ comptes: ['627000'] }), Bm: J({ comptes: ['627000', '661100'] }), C: J({}), D: J({ comptes: ['101300'] }), E: J({}), F: J({ comptes: ['627000'] }), G: { statut: 'ecart', comptes: ['627000'] } };
@@ -114,4 +114,36 @@ test('E48C-7 : ancien rangement : liasse sans comptes par case ou journal sans p
   const vieux = classerCases({ ecritures: [ok] }, { A: { statut: 'juste', comptes: ['627000'] } }, O, new Map());
   assert.equal(vieux.cases.get('A').etat, 'a-prouver'); assert.match(vieux.cases.get('A').raison, /preuves non rangées/);
   assert.equal(classerCases(/** @type {any} */ ({}), { A: { statut: 'juste', comptes: ['627000'] } }, O, new Map()).cases.get('A').etat, 'a-prouver', 'journal illisible');
+});
+
+// ---- lot e48-carte-5 (fiche docs/lancements/LOT-e48-carte-5.json) : à-nouveaux et affectation comptés à part, jamais « juste » ----
+test('E48C-9 : à-nouveau jugé par compte de case ; affectation prouvée par le procès-verbal ; groupe à part, jamais juste', () => {
+  const PV = 'doc:' + 'e'.repeat(64) + ':pv-ag-v1';
+  const O5 = { docs: new Set([DOC, PV]), virement: null };
+  const ok = B({ statut: 'reliee', preuve: DOC });
+  const ouv = { origine: 'ouverture', source: `ouverture-${AN}`, lignes: [L('512000', 30, 0), L('101300', 0, 30), { ...L('401000', 0, 7), statut: 'a-prouver', raison: 'solde fournisseur à prouver' }, L('120000', 0, 5), L('110000', 0, 2)] };
+  const aff = (/** @type {any} */ x = {}) => ({ origine: 'od', source: 'affectation-n1', lignes: [{ ...L('120000', 5, 0), preuve: `${PV} fait:pv-x` }, { ...L('110000', 0, 5), preuve: `${PV} fait:pv-x` }], ...x });
+  const J = (/** @type {any} */ x) => ({ statut: 'juste', ...x });
+  const cases = { BQ: J({ comptes: ['512000'] }), CAP: J({ comptes: ['101300'] }), FOU: J({ comptes: ['401000'] }), RES: J({ comptes: ['120000'] }), RAN: J({ comptes: ['110000'] }), CH: J({ comptes: ['627000'] }), NJ: { statut: 'a-prouver', comptes: ['101300'] } };
+  const r = classerCases({ ecritures: [ok, ouv, aff()], preuves_lignes: true }, cases, O5, new Map());
+  assert.equal(r.classes[1].etat, 'reprise'); assert.equal(r.classes[2].etat, 'pv'); assert.deepEqual(r.classes[2].pieces, [PV]);
+  assert.equal(r.cases.get('CAP').etat, 'calcul', 'à-nouveau prouvé = groupe à part'); assert.match(r.cases.get('CAP').raison, /à-nouveau repris de la clôture/);
+  assert.equal(r.cases.get('BQ').etat, 'calcul', 'compte de banque : sa ligne d\'à-nouveau est prouvée (FCI : banques hors ouverture.a_prouver)');
+  assert.equal(r.cases.get('FOU').etat, 'a-prouver', 'ligne d\'à-nouveau à prouver sur un compte de la case'); assert.match(r.cases.get('FOU').raison, /solde fournisseur à prouver/);
+  assert.equal(r.cases.get('RES').etat, 'calcul'); assert.match(r.cases.get('RES').raison, /procès-verbal/);
+  assert.equal(r.cases.get('CH').etat, 'juste', 'case seulement banque + pièce : juste inchangée');
+  assert.equal(r.cases.get('NJ').etat, 'a-prouver', 'case non juste au calcul : toujours à prouver');
+  for (const id of ['CAP', 'BQ', 'RES', 'RAN']) assert.notEqual(r.cases.get(id).etat, 'juste');
+  // même écriture, état jugé sur les comptes de la case
+  assert.equal(etatPourCase(r.classes[1], ['401000']).etat, 'a-prouver'); assert.equal(etatPourCase(r.classes[1], ['101300']).etat, 'reprise');
+  // affectation : PV absent de la base, ligne non prouvée, sans PV cité, ventilation appuyée sur un à-nouveau à prouver
+  assert.match(classerEcriture(aff(), { docs: new Set(), virement: null }).raison, /document absent de la base/);
+  assert.match(classerEcriture(aff({ lignes: [{ ...L('120000', 5, 0), statut: 'a-prouver', raison: 'PV illisible' }] }), O5).raison, /affectation du résultat non prouvée : PV illisible/);
+  assert.match(classerEcriture(aff({ lignes: [L('120000', 5, 0), L('110000', 0, 5)] }), O5).raison, /sans procès-verbal cité/);
+  const ouvRan = { ...ouv, lignes: [{ ...L('110000', 0, 2), statut: 'a-prouver', raison: 'report à prouver' }] };
+  const r2 = classerCases({ ecritures: [ouvRan, aff()], preuves_lignes: true }, { RES: J({ comptes: ['120000'] }) }, O5, new Map());
+  assert.equal(r2.classes[1].etat, 'a-prouver'); assert.match(r2.classes[1].raison, /ventilation appuyée sur un à-nouveau à prouver/);
+  assert.equal(r2.cases.get('RES').etat, 'a-prouver');
+  // à-nouveau sans ligne : illisible
+  assert.equal(classerEcriture({ origine: 'ouverture', lignes: [] }, O5).etat, 'a-prouver');
 });

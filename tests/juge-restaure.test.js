@@ -102,7 +102,7 @@ test('jamais la vraie base : hôte local seulement, et aucune variable qui le co
 test('robot : après les envois, seulement si la restauration a réussi, sur la base locale', () => {
   const y = readFileSync(join(RACINE, '.github/workflows/sauvegarde.yml'), 'utf8'), i = y.indexOf('node scripts/juge-restaure.mjs');
   const e = y.slice(y.lastIndexOf('- name:', i), i);
-  assert.ok(i > y.lastIndexOf('upload-artifact') && i > y.indexOf('quoi=sauvegarde-faite'));
+  assert.ok(i > y.lastIndexOf('upload-artifact', y.indexOf('id: compte')) && i > y.indexOf('quoi=sauvegarde-faite'));
   assert.match(e, /if: always\(\) && steps\.restauration\.outcome == 'success'/); assert.match(e, /PGHOST: localhost/); assert.doesNotMatch(e, /continue-on-error/);
   assert.match(y, /comparer \(faille A14\)\n\s+id: restauration/);
 });

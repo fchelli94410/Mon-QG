@@ -1,0 +1,80 @@
+{
+  "lot": "51z-copie-chelsy",
+  "demande": [
+    "Étape 51 : la recette refuse toute baisse du compteur. La copie de la mesure de nuit est mise à jour avec la dernière mesure, et la baisse voulue de Chelsy (202 à 201 cases justes, 23/12/2026) y entre avec sa raison écrite",
+    "Compte FCI demandé tout de suite par Franck : la copie du dépôt dit 0 ligne de FCI sans règle, plus « 2 sans règle »"
+  ],
+  "existant": "Lot A51d (tests/aide-compteur.js, config/tableau-pro.json › compteur.baisses) : comparaison et raisons déjà codées, jamais encore servies sur une vraie baisse. scripts/tableau-pro.mjs relit déjà l'annotation « tableau-nuit » du dernier passage de la sauvegarde. Lot 51f : une ligne annulée retrouvée n'est plus « sans règle ». Lot chelsy-notaire-1 : décision du passage de la case 2033-B 244 à « à prouver », 201 cases justes attendues.",
+  "methode": "Comparées : A) attendre la mesure de la nuit prochaine (même baisse à expliquer, et la copie reste périmée) ; B) changer les nombres de la copie à la main (interdit, refusé par l'essai) ; C) retenue : lancer scripts/tableau-pro.mjs, qui relit la mesure du 23/12 au soir, puis écrire une ligne par compteur en baisse. Pas de ligne dans la liste « baisses » des liasses : elle vaudrait aussi pour la case 244 de la LMNP et cacherait une vraie perte. Aucun code ni calcul changé.",
+  "preuve_de_fin": "Sans raison écrite, l'essai « vrai dépôt » de tests/compta-lotA51d.test.js refuse la nouvelle copie et nomme les deux compteurs ; avec les deux raisons, il l'accepte ; une raison retirée ou un nombre changé le refait échouer. La copie porte la mesure du 23/12/2026 à 21 h 23 (20:23:59 UTC), Chelsy 201 et 1, FCI 227 lignes sans « sans règle ».",
+  "cas_reels": [
+    {
+      "cas": "Nouvelle copie, aucune raison écrite : Chelsy 2025 passe de 202 à 201 cases justes et de 0 à 1 case perdue",
+      "attendu": "refusée, les deux compteurs nommés avec leurs nombres",
+      "piege": true
+    },
+    {
+      "cas": "Nouvelle copie avec les deux raisons datées du 23/12/2026",
+      "attendu": "acceptée",
+      "piege": false
+    },
+    {
+      "cas": "Une seule des deux raisons écrite",
+      "attendu": "refusée, le compteur sans raison est nommé",
+      "piege": true
+    },
+    {
+      "cas": "Raison qui va de 202 à 200 au lieu de 201",
+      "attendu": "refusée : la raison ne sert que pour ses deux nombres",
+      "piege": true
+    },
+    {
+      "cas": "Lignes de banque de FCI 2025 dans la nouvelle copie, dont deux lignes annulées sans règle écrite",
+      "attendu": "227 lignes, 0 sans règle",
+      "piege": true
+    },
+    {
+      "cas": "LMNP 2025 : plus de lignes reliées qu'avant, même nombre de lignes sans statut",
+      "attendu": "accepté sans raison, rien ne baisse",
+      "piege": false
+    },
+    {
+      "cas": "Métrique 13 du tableau devenue rouge",
+      "attendu": "une raison écrite dans le tableau, sinon l'essai du tableau échoue",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "annotation illisible ou de forme inconnue : scripts/tableau-pro.mjs garde l'ancienne copie avec sa date et dit « non relue » ; l'essai refuse toute phrase inconnue",
+    "service_sature": "GitHub muet : même effet, ancienne copie gardée ; l'essai ne fait aucun appel réseau",
+    "donnee_absente": "compteur mesuré avant et absent maintenant : refusé, aucune raison ne l'admet (essai du lot A51d)"
+  },
+  "limites": "La baisse est vue quand la copie entre au dépôt, pas la nuit même : limite déjà écrite dans tests/aide-compteur.js. La métrique 13 reste rouge tant que la case 244 de Chelsy n'est pas de nouveau prouvée (étape 38). La mesure du 23/12 au soir a été faite avant la coupure de l'hébergeur : la métrique 14 porte sa date. Les compteurs sont des totaux : si la case 244 redevient juste le jour où une autre se perd, le total ne bouge pas ; la métrique 13, elle, compte les cases perdues une par une. GitHub muet : la date de la mesure reste l'ancienne, seule la date de relecture change. La raison de la métrique 13 sera à retirer quand elle redeviendra verte (l'essai du tableau l'exige).",
+  "avis_avant_code": {
+    "relecteur": "agent indépendant sonnet aee7d484020d55e76",
+    "verdict": "pro",
+    "avis": "0 grave, deux moyens repris ici avant ce commit : la case perdue est nommée d'après la base (2033-B 244, lue juste avant la version liasse-entite-19 et à prouver depuis), et la preuve de fin contrôle la date de la mesure et ses nombres. Le lancement du programme avait été essayé puis annulé avant l'avis, rien de commité."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lots A51d, 51f et 51y en ligne (main bcf330b7) ; mesure de la sauvegarde du 23/12 à 21 h 24 lue, réussie"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "config/tableau-pro.json, docs/tableau-nuit.json, docs/TABLEAU-PRO.md : branche partie de la recette af2bfaf5, aucun envoi en attente ne les change"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "annotation publique du robot, nombres seulement ; compte FCI relu en base en lecture seule"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "une raison trop large cacherait une vraie perte : les raisons valent pour un compteur, deux nombres et une fois"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; rien en base, aucun calcul touché"
+    }
+  }
+}

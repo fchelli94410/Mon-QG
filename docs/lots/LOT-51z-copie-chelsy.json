@@ -1,0 +1,73 @@
+{
+  "lot": "51z-copie-chelsy",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agent indépendant sonnet a5dc021227641a28c",
+  "verdict": "pro",
+  "graves": 0,
+  "refus": [],
+  "regles_comptables": "aucune : copie d'une mesure et raisons écrites, aucun calcul ni règle comptable changé",
+  "sans_test": "aucun code changé : les essais des lots A51d et tableau-pro jugent déjà la copie et les raisons, essayés ici sur la vraie baisse",
+  "base": "af2bfaf50b1523633bd0228e0c363cf9e9eb596c",
+  "relu": "a65bbd5a592c69e768c05e428540be19ada1225f",
+  "rapport": "docs/lots/LOT-51z-copie-chelsy-relecture.md",
+  "rapport_sha256": "489c4a52c3ca0c4ffa7c2e33226533fc97f79ae4a72618f5456e1d667076d386",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : la recette refuse toute baisse du compteur. La copie de la mesure de nuit est mise à jour avec la dernière mesure, et la baisse voulue de Chelsy (202 à 201 cases justes, 23/12/2026) y entre avec sa raison écrite",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, essai « vrai dépôt : chaque exercice gelé est mesuré et ne baisse pas » : refuse la copie sans les raisons, l'accepte avec"
+      },
+      {
+        "demande": "Compte FCI demandé tout de suite par Franck : la copie du dépôt dit 0 ligne de FCI sans règle, plus « 2 sans règle »",
+        "fait": true,
+        "preuve": "docs/tableau-nuit.json, métrique 12 : FCI 2025, 227 lignes, aucun « sans règle »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Nouvelle copie, aucune raison écrite : Chelsy 2025 passe de 202 à 201 cases justes et de 0 à 1 case perdue",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, essai « vrai dépôt » : refusée, « CHELSY 2025, cases justes : 202 vers 201 » et « cases perdues : 0 vers 1 »"
+      },
+      {
+        "cas": "Nouvelle copie avec les deux raisons datées du 23/12/2026",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, essai « vrai dépôt » : acceptée"
+      },
+      {
+        "cas": "Une seule des deux raisons écrite",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, essai « vrai dépôt », ligne des cases perdues retirée puis remise : refusée, ce seul compteur est nommé"
+      },
+      {
+        "cas": "Raison qui va de 202 à 200 au lieu de 201",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, essai « vrai dépôt », 200 écrit puis remis à 201 : refusée, « 202 vers 201, sans raison nouvelle »"
+      },
+      {
+        "cas": "Lignes de banque de FCI 2025 dans la nouvelle copie, dont deux lignes annulées sans règle écrite",
+        "fait": true,
+        "preuve": "docs/tableau-nuit.json, métrique 12 : FCI 2025, 227 lignes, 8 annulées, aucun « sans règle » ; relu en base en lecture seule : les deux seules lignes sans règle écrite sont annulées"
+      },
+      {
+        "cas": "LMNP 2025 : plus de lignes reliées qu'avant, même nombre de lignes sans statut",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, essai « vrai dépôt » : LMNP 2025 passe de 122 à 133 lignes reliées, 178 sans statut des deux côtés, aucun refus"
+      },
+      {
+        "cas": "Métrique 13 du tableau devenue rouge",
+        "fait": true,
+        "preuve": "tests/tableau-pro.test.js : raison 13 retirée, « chaque rouge a sa raison écrite » échoue ; remise, il passe"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/tableau-pro.test.js et tests/compta-lotA51d.test.js, essai « périmé avec des nombres : comparés quand même ; morceau inconnu : échec qui le nomme, jamais 0 »",
+      "service_sature": "vu pendant ce lot : sans accès à GitHub, le programme a dit « mesure de la nuit non relue » et gardé la mesure d'avant avec sa date",
+      "donnee_absente": "tests/compta-lotA51d.test.js, essai « mesuré puis non mesuré : toujours refusé, même avec une raison ; nouveau compteur accepté »"
+    },
+    "tests": "node --test sur A51d, tableau-pro, tableau-nuit, valeurs-privees : 69 essais, 67 réussis, 0 échec ; tests/syntaxe.sh et tsc à 0. Suite entière laissée à la recette : aucun code changé",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "sur main : docs/tableau-nuit.json porte la mesure du 23/12 20:23:59 UTC, Chelsy 201, FCI sans « sans règle »"
+  }
+}

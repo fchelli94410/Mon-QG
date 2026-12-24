@@ -356,16 +356,18 @@
       return `<div class="card pad cp">${tete(c.an_liasse || '')}<div class="cp-x"><b>Calcul à refaire</b></div><div class="s">Raison : ${R.map((x) => ui.esc(x)).join(' ; ')}.</div><div class="s">Les chiffres reviennent après le prochain passage réussi du robot « Journal de banque ».</div></div>`;
     }
     const n = c.compte || {}, total = Number(c.total) || 0, k = (x) => (Number.isInteger(x) ? x : 0);
-    const parts = [['juste', k(n.juste), 'justes'], ['calcul', k(n.calcul), 'par calcul'], ['zero', k(n.zero), 'à 0 sans écriture'], ['aprouver', k(n.a_prouver), 'à prouver']];
+    const parts = [['juste', k(n.juste), 'justes'], ['calcul', k(n.calcul), 'sans banque par nature'], ['zero', k(n.zero), 'à 0 sans écriture'], ['aprouver', k(n.a_prouver), 'à prouver']];
     const barre = total ? `<div class="cp-bar" role="img" aria-label="${parts.map((p) => `${p[1]} ${p[2]}`).join(', ')}">${parts.filter((p) => p[1]).map((p) => `<i class="cp-${p[0]}" style="flex:${p[1]}"></i>`).join('')}</div>` : '';
     const leg = `<div class="cp-leg">${parts.map((p) => `<span><i class="cp-${p[0]}"></i>${p[1]} ${p[2]}</span>`).join('')}</div>`;
     const eurC = (x) => ui.eur(x / 100);
     const sens = (y) => [y.debit ? `débit ${eurC(y.debit)}` : '', y.credit ? `crédit ${eurC(y.credit)}` : ''].filter(Boolean).join(' · ');
     const jm = (dt) => (/^\d{4}-\d{2}-\d{2}/.test(dt || '') ? `${dt.slice(8, 10)}/${dt.slice(5, 7)}` : '');
     // lot e48-carte-3 : écritures d'une case lues au clic (public/compta.js › lireCase), rangées dans c._detail[case]
+    // lot e48-carte-5 : écriture sans banque par nature, dite selon sa source lue ; état inconnu (ancien écran) = rien de plus, jamais juste
+    const NAT = { calcul: 'Sans banque par nature (calcul)', reprise: 'Repris de la clôture de l’an dernier (FEC de l’exercice précédent)', pv: 'Prouvé par le procès-verbal' };
     const ligneE = (e) => {
       const lignes = (e.lignes || []).map((y) => `<div>${ui.esc(y.compte)} · <b>${ui.esc(sens(y))}</b></div>`).join('');
-      const banque = e.banque ? `Banque : ligne du ${ui.esc(jm(e.banque.date))}${sens(e.banque) ? ` · ${ui.esc(sens(e.banque))}` : ''}` : (e.etat === 'calcul' ? 'Sans banque par nature (calcul)' : '');
+      const banque = e.banque ? `Banque : ligne du ${ui.esc(jm(e.banque.date))}${sens(e.banque) ? ` · ${ui.esc(sens(e.banque))}` : ''}` : (NAT[e.etat] || '');
       // lot e48-carte-4 : pièce dont la fiche existe = lien vers le fichier (nouvel onglet), sur l'année de la liasse lue
       const lien = (p, t) => `<a class="cp-p" href="${ui.esc(`/api/compta-etat?s=${encodeURIComponent(c.entite)}&an=${encodeURIComponent(c.an_liasse)}&vue=piece-doc&doc=${encodeURIComponent(p.doc)}`)}" target="_blank" rel="noopener">${t}</a>`;
       const pieces = (e.pieces || []).map((p) => (p.fiche ? lien(p, p.nom ? ui.esc(p.nom) : 'ouvrir le document') : p.nom ? ui.esc(p.nom) : `nom non lu (${ui.esc(String(p.doc).split(':')[2] || 'document')})`));
@@ -381,7 +383,7 @@
     // valeur de l'appli telle que lue : euros arrondis pour un montant, sinon la valeur seule (nombre, coche, date)
     const valeur = (x) => (x.type_valeur && x.type_valeur !== 'montant' ? (x.appli === null || x.appli === undefined ? 'valeur non calculée' : ui.esc(String(x.appli)))
       : (typeof x.appli === 'number' ? ui.esc(ui.eur(x.appli)) : 'montant non calculé'));
-    const TAG = { juste: ['tagg', 'juste'], calcul: ['tagv', 'par calcul'], 'a-prouver': ['tago', 'à prouver'] };
+    const TAG = { juste: ['tagg', 'juste'], calcul: ['tagv', 'sans banque par nature'], 'a-prouver': ['tago', 'à prouver'] };
     const caseH = (x) => {
       const t = TAG[x.etat] || TAG['a-prouver'], ne = Number.isInteger(x.n_ecritures) ? x.n_ecritures : 0;
       const sous = `${valeur(x)} · ${x.etat === 'juste' ? `${ne} écriture${ne > 1 ? 's' : ''}` : ui.esc(x.raison || '')}`;
