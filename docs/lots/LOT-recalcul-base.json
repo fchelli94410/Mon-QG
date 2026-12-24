@@ -1,0 +1,164 @@
+{
+ "lot": "recalcul-base",
+ "auteur": "Claude (fil Contrôler la sécurité des données)",
+ "relecteur": "agents indépendants aafa9c530eb32af60, a32b1f2531f1ee27d, a849eb65be1b172a6, a0bcc6e62d609994b et ac919a17c9f458d7a",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "ad5089ce08944534ba7d422aa4b8402589524072",
+ "relu": "c0a760c3318dd6cd975af8abc95fdb843761b85b",
+ "rapport": "docs/lots/LOT-recalcul-base-relecture.md",
+ "rapport_sha256": "bbb329fc0136e6b7bf2fe5ca7442d06e396c643a77c6e9d9258ad82f7b9a1aac",
+ "refus": [
+  "L'empreinte du code oubliait des modules qui décident d'un chiffre ; quatre cas n'étaient pas prouvés par les essais"
+ ],
+ "regles_comptables": "aucune règle nouvelle : mêmes fonctions de classement, liasse, taxe et journal que le passage complet",
+ "fin": {
+  "points": [
+   {
+    "demande": "Faire passer le robot Classement sans l'hébergeur coupé : calcul refait depuis la base, par l'appli de secours",
+    "fait": true,
+    "preuve": "compta/preuves/classement-base.mjs et op recalculbase : tests/recalcul-base.test.js"
+   },
+   {
+    "demande": "Aucun horaire rallumé, aucun passage automatique : lancement à la main seulement",
+    "fait": true,
+    "preuve": "aucun horaire ajouté, entrée à la main par défaut « non » : tests/recalcul-base.test.js"
+   },
+   {
+    "demande": "Dire clairement ce qui n'a pas été relu (relevés, papiers, FEC, liasse déposée), jamais un passage présenté comme complet",
+    "fait": true,
+    "preuve": "texte du robot contrôlé, nom du passage à part : tests/recalcul-base.test.js et tests/alerte-par-cible.test.js"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Mêmes règles, mêmes lignes que le dernier passage complet",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : mêmes lignes et même jeu que le passage complet, deux fois de suite"
+   },
+   {
+    "cas": "Une règle de config/classement.json a changé depuis le dernier passage",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : règles anciennes remplacées par celles du dépôt"
+   },
+   {
+    "cas": "Achats d'une carte à débit différé, ventilés au dernier passage",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : parts gardées avec date et montant ; trou, double ou somme fausse = refus"
+   },
+   {
+    "cas": "Un relevé a été ajouté au journal de banque après le dernier passage complet",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : ligne ajoutée au journal : refus, rien écrit"
+   },
+   {
+    "cas": "Une ligne rangée n'existe plus dans le journal de banque, ou son montant, sa date ou son libellé diffère",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : ligne disparue, montant, date ou libellé différents : refus, rien écrit"
+   },
+   {
+    "cas": "Lignes de janvier à mars de l'année suivante, présentes dans le journal et absentes de base-banque",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : ligne de janvier 2026 dans le journal : ignorée"
+   },
+   {
+    "cas": "Taxe de séjour : la liste des relevés des plateformes vient d'habitude de OneDrive",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : aucun appel à OneDrive, pièces et faits repris de la base, même jeu que le passage complet à la marque près ; sans jeu, liste ou lecteur changés = refus"
+   },
+   {
+    "cas": "Ouverture de l'année suivante : elle demande la plaquette et l'accusé confirmés dans le passage",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : l'opération n'est pas appelée et le passage le dit"
+   },
+   {
+    "cas": "Lancement normal du robot, ou horaire, sans la nouvelle case",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : valeur par défaut « non », mêmes étapes et même adresse ; tests/alerte-par-cible.test.js : même nom"
+   },
+   {
+    "cas": "Un autre robot appelle la nouvelle opération",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : table d'accès : trois autres robots refusés ; tests/compta-garde.test.js : table complète"
+   },
+   {
+    "cas": "Dernière sauvegarde de plus de 26 heures",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : porte en erreur : rien écrit"
+   },
+   {
+    "cas": "Quelqu'un regarde la date de la base après un recalcul",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : date du passage complet gardée et rendue par la recherche"
+   },
+   {
+    "cas": "Le secours tourne avec d'autres règles que le robot (code en retard)",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : empreintes différentes : refus ; l'empreinte contient tout ce que les trois opérations importent"
+   },
+   {
+    "cas": "Le code du secours est différent, avec les mêmes règles",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : empreinte absente ou illisible : refus"
+   },
+   {
+    "cas": "Le recalcul réussit pendant qu'une alerte du passage complet est ouverte",
+    "fait": true,
+    "preuve": "tests/alerte-par-cible.test.js : l'alerte reste ouverte"
+   },
+   {
+    "cas": "Recalcul lancé pendant un passage complet",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : réglage du fichier du robot lu : pas d'annulation « depuis la base »"
+   },
+   {
+    "cas": "FEC du cabinet non relu : comptes jugés, registre des écarts",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : texte du robot contrôlé, jamais « OK »"
+   },
+   {
+    "cas": "Ligne sans règle, ou plus de 5 % d'exceptions",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : sans règle ou plus de 5 % : un écart bloquant"
+   },
+   {
+    "cas": "Lecteur des cartes à débit différé corrigé depuis le dernier passage",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : texte du robot : cartes non relues"
+   },
+   {
+    "cas": "Banque rangée mais liens ou jeu en erreur",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : jeu en erreur : une seule opération appelée, robot rouge"
+   },
+   {
+    "cas": "Libellé de plus de 500 signes",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : libellé de plus de 500 signes : accepté, même jeu"
+   },
+   {
+    "cas": "Pas de jeton OneDrive sur le secours",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : les trois opérations sont avant la demande de jeton dans api/compta.js"
+   },
+   {
+    "cas": "Passage complet lancé après un recalcul",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : passage complet après un recalcul : marque retirée"
+   },
+   {
+    "cas": "Liasse, fin d'année, écarts ou acquisitions non calculés",
+    "fait": true,
+    "preuve": "tests/recalcul-base.test.js : chaque erreur donne un écart de plus"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/recalcul-base.test.js : lecture vide, partielle ou en panne = rien écrit",
+   "service_sature": "reprise de compta/preuves/charger.mjs (coupure réseau, deux fois) ; refus = suite pas lancée : tests/recalcul-base.test.js",
+   "donnee_absente": "tests/recalcul-base.test.js : base absente ou vide = refus"
+  },
+  "tests": "npm test en 4 parts, 831 fichiers, plus de 9 000 essais, les 7 programmes, eslint, tsc et syntaxe : 4 ratés (trois textes de robot, l'inventaire), corrigés, puis relancés avec tous les essais qui lisent les robots : 0 échec",
+  "retour_arriere": "un passage complet réécrit tout ; git revert du lot",
+  "controle_en_ligne": "À faire après la publication : un passage à la main sur la vraie base, comptes comparés au passage complet du 23/12"
+ }
+}
