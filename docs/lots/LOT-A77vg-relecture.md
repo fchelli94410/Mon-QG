@@ -1,0 +1,16 @@
+Verdict : pro
+
+Relecture indépendante du lot A77vg, agent a81d8bf21814118c3, le 24/12/2026.
+Base : 50232be516033227864904636db77eda281e408e
+Relu : 6e65a18d5991a4142f7d1dd30e9ab95a1ed27032
+
+GRAVE : aucun. Ni ligne reliée hors de la règle, ni virement relié sans sa part, ni montant, compte ou solde changé.
+
+MOYEN (preuve, pas code) : l'essai sur la copie de la base estime le résultat, il ne refait pas le journal : 911 lignes à prouver moins 36. La copie ne contient pas les entrées du calcul. Le relecteur a recoupé : 12 parts, 12 mois distincts, chacun avec son loyer déjà relié, ce qui exige le même jugement du mois payé. « Mesuré » dans la fiche d'essais se lit donc « estimé ». À faire après la mise en ligne : comparer l'ancien et le nouveau journal ligne à ligne.
+
+FAIBLE :
+- un virement rendu en deux débits partiels, sans le nom du gérant, n'est pas vu (code d'avant ce lot, journal-gerants-mois.js) ; à écrire dans la règle au prochain lot ;
+- titre d'un essai d'A77g1 qui dit encore « base-34 » ;
+- deux montants ronds inventés existent aussi dans la copie, sans rapport avec le gérant.
+
+Lancé par lui : 24 fichiers d'essais un par un, 0 échec ; 18 pannes posées dans une copie jetable, 18 vues ; 17 scénarios à lui, soldes égaux. Liste des champs du journal : 10 champs ajoutés, exigences identiques. Pas fait par lui : suite complète, base en ligne, textes de loi.

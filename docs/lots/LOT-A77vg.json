@@ -1,0 +1,115 @@
+{
+ "lot": "A77vg",
+ "objet": "Virement d'un gérant et part des lots hors location meublée, reliés quand le mois est payé",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent a81d8bf21814118c3",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "50232be516033227864904636db77eda281e408e",
+ "relu": "6e65a18d5991a4142f7d1dd30e9ab95a1ed27032",
+ "rapport": "docs/lots/LOT-A77vg-relecture.md",
+ "rapport_sha256": "174ee06d4e9235883bbbb216d5f6caccb338462a39fc4a46ac50734e1b10a4f8",
+ "regles_comptables": [
+  "lmnp-gerant-virement-rapproche"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Un morceau libre et utile : les 947 lignes LMNP 2025 « à prouver ». […] papier ET paiement déjà en base mais pas reliés par le programme. Ce dernier groupe est le plus rentable : classe-le par montant, avec les cas réels, et prends le premier lot si ses fichiers sont libres. (suite, rang 2 du tri : virements des gérants)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg.test.js, test « douze mois payés : virement et part reliés ensemble, sans raison ni cause ; montants, comptes, dates et soldes identiques ; rien d'autre ne change » ; copie de la base : 36 lignes de moins, estimé (journal pas refait en entier) ; le contrôle ligne à ligne se fait en ligne"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Mois payé : récapitulatif, compte rendu et banque d'accord",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg.test.js, test « douze mois payés : virement et part reliés ensemble, sans raison ni cause ; montants, comptes, dates et soldes identiques ; rien d'autre ne change »"
+   },
+   {
+    "cas": "Mois payé avec une ligne à réserve (fonds de travaux, déclaration)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg.test.js, test « mois payé avec une ligne à réserve : virement et part reliés, la ligne à réserve et sa charge restent à prouver »"
+   },
+   {
+    "cas": "Part étrangère négative ou un lot étranger au débit",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg.test.js, test « part négative : même règle, sens gardé ; part nulle : aucune écriture, virement relié si la page et la ligne du total sont connues »"
+   },
+   {
+    "cas": "Part étrangère nulle",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg.test.js, test « part négative : même règle, sens gardé ; part nulle : aucune écriture, virement relié si la page et la ligne du total sont connues »"
+   },
+   {
+    "cas": "Lot inconnu, récapitulatif faux, ligne du lot différente",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg.test.js, test « lot inconnu, récapitulatif faux, ligne du lot différente, centime d'écart, deux virements possibles, mois sans compte rendu : à prouver »"
+   },
+   {
+    "cas": "Deux virements possibles, ou un centime d'écart",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg.test.js, test « lot inconnu, récapitulatif faux, ligne du lot différente, centime d'écart, deux virements possibles, mois sans compte rendu : à prouver »"
+   },
+   {
+    "cas": "Virement rendu, reprise d'argent ou ligne au nom du gérant à éclaircir",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg.test.js, test « virement rendu, même en janvier suivant, reprise ou ligne au nom du gérant à éclaircir : le mois ou l'année à prouver »"
+   },
+   {
+    "cas": "Virement de décembre rendu en janvier ou février",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg.test.js, test « virement rendu, même en janvier suivant, reprise ou ligne au nom du gérant à éclaircir : le mois ou l'année à prouver »"
+   },
+   {
+    "cas": "Décembre versé en janvier suivant",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg.test.js, test « décembre versé en janvier suivant : rien à relier ; virement de janvier d'un mois d'avant, sans récapitulatif : toute l'année à prouver »"
+   },
+   {
+    "cas": "Part écrite mais mois non payé (solde d'avant pas versé, chaîne rompue)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg.test.js, test « part écrite, mois non payé (soldes qui ne se suivent pas) : part et virement à prouver, jamais l'un sans l'autre »"
+   },
+   {
+    "cas": "Page et ligne du total du récapitulatif inconnues",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg.test.js, test « page et ligne du récapitulatif inconnues, document inconnu : virement et part à prouver »"
+   },
+   {
+    "cas": "Ligne de banque découpée en parts",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg.test.js, test « ligne découpée, en double, à deux contenus, classée autrement : virement et part à prouver ensemble »"
+   },
+   {
+    "cas": "Identifiant en double au classement ou en banque, même identifiant avec deux contenus, classement différent de la règle, ligne avec une autre raison",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg.test.js, test « ligne découpée, en double, à deux contenus, classée autrement : virement et part à prouver ensemble »"
+   },
+   {
+    "cas": "Gérant sans récapitulatif (Le Havre), personne sans gérant",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg.test.js, test « sans gérant, gérant sans récapitulatif, famille refusée, réponse illisible : aucun virement, lignes comme aujourd'hui »"
+   },
+   {
+    "cas": "Lettrage des plateformes vide, ou instable entre les deux journaux",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg-branchement.test.js, test « lettrage qui change au second journal : seule sa ligne retombe à prouver, les virements du gérant restent reliés »"
+   },
+   {
+    "cas": "Familles de conciergerie et virements du gérant dans le calcul entier",
+    "fait": true,
+    "preuve": "tests/compta-lotA77vg-branchement.test.js, test « conciergerie : le lien d'une facture réglée arrive au lettrage et sa ligne de banque devient reliée ; sans lien : à prouver »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA77vg.test.js, test « sans gérant, gérant sans récapitulatif, famille refusée, réponse illisible : aucun virement, lignes comme aujourd'hui »",
+   "service_sature": "aucune lecture ajoutée : tout vient du calcul déjà fait en mémoire ; tests/compta-lotA77vg-branchement.test.js, test « lettrage qui change au second journal : seule sa ligne retombe à prouver, les virements du gérant restent reliés »",
+   "donnee_absente": "tests/compta-lotA77vg.test.js, test « sans gérant, gérant sans récapitulatif, famille refusée, réponse illisible : aucun virement, lignes comme aujourd'hui »"
+  },
+  "tests": "Essais écrits juste après le code, pas avant ; 18 pannes posées par le relecteur, 18 vues. Oubli du lot A77lc corrigé ici : le champ « reglees » n'était pas dans la liste des champs connus du journal (trouvé par la suite complète).",
+  "retour_arriere": "git revert du lot puis nouveau calcul ; aucune donnée source n'est modifiée",
+  "controle_en_ligne": "Au prochain calcul LMNP 2025, ancien et nouveau journal comparés ligne à ligne : 12 virements du gérant de Montévrain et 24 lignes de part « reliée » en plus, aucune autre ligne changée par ce lot, soldes identiques, Le Havre inchangé"
+ }
+}
