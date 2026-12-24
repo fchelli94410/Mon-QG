@@ -6,9 +6,9 @@
   "verdict": "pro",
   "graves": 0,
   "base": "288ea30cf33f00f7760422ea04bd0a9d3f0b5bde",
-  "relu": "0c93c0ca4b8009c16f3fde229e7682f6a9fb4571",
+  "relu": "64ff7e887d2efb119b5b80ec42aeb0569e461d22",
   "rapport": "docs/lots/LOT-A77t-relecture.md",
-  "rapport_sha256": "73e5f01a3c3c5ec3c84467202c15bf0de1a514758e2589cd2795112f5e97bb53",
+  "rapport_sha256": "dd3e0b827195eea554975f5ec9c09b24581e7322eb4f36995be8c14b3c6193f8",
   "regles_comptables": [
     "affectation-resultat-exploitant-individuel"
   ],
