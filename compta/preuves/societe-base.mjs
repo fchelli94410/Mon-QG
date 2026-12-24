@@ -4,15 +4,17 @@
 // Quand OneDrive n'est pas joignable (appli de secours) : jeux contrôlés, inventaire et classement refaits (op societebase), puis ouverture, journal,
 // forme du FEC et liasse, comme au passage complet. N'est PAS un passage complet : ni relevé, ni papier, ni FEC, ni avis relus ; il le dit
 // et ne ferme pas l'alerte du passage complet (run-name de compta-journal.yml). Journal PUBLIC : nombres et codes, aucun montant ni libellé.
+// Exercice commencé et pas encore à juger (lot provisoire-depuis-base-1) : journal provisoire seulement, une seule demande (op journalprovisoire).
 import { createRequire } from 'node:module';
 import { appli, bilanInventaire, phraseClassement, phraseTva, sansChiffre } from './charger.mjs';
-import { calculsEntite } from './pieces-entite.mjs';
+import { calculsEntite, journalProvisoire } from './pieces-entite.mjs';
 import { aJuger, jourDuPassage } from './annee-en-cours.js';
 import { empreinteDuCode } from './empreinte-code.js';
 
 const req = createRequire(import.meta.url);
 const ATTENTES = [30e3, 60e3];
 const NON_FAIT = 'non relus par ce passage : relevés de banque, documents, papiers, FEC et grand livre du cabinet, plaquette, avis d’impôt ; un dossier, un motif de nom, une signature ou une liste de SCI changés dans les réglages ne sont pas vus : passage complet nécessaire';
+const PROVISOIRE = 'exercice pas encore à juger, journal provisoire seulement ; relevés de banque, papiers et FEC ni relus ni refaits, classement repris de la base tel quel';
 
 /** Chaque demande porte l'empreinte du code. Une réponse perdue (appli relancée par l'hébergeur, coupure) ne dit pas si tout est rangé : on redemande,
  * les rangements sont en ajout seul et repérés par leur contenu. Un refus lisible n'est jamais redemandé.
@@ -35,18 +37,23 @@ export function refusDeLancer(o, d = {}) {
   if (!/^[A-Z][A-Z0-9]{1,19}$/.test(o.entite) || !(J.fec || {})[o.entite] || J.fec[o.entite].journal === false) return 'société sans journal réglé (config/journal-entites.json)';
   if (o.charger === 'oui') return 'rien ne peut être chargé depuis la base : « charger » doit rester sur non';
   if (o.date) return 'pas de jour simulé depuis la base';
-  if (!aJuger(o.an, d.jour || jourDuPassage(''), d.annees || req('../../config/annees-jugees.json'))) return 'exercice pas encore à juger';
+  if (o.an > Number((d.jour || jourDuPassage('')).slice(0, 4))) return 'exercice pas encore commencé';
   return null;
 }
 
 /** demande sans relance propre : celles de « confirme » suffisent @param {string} q @param {any} [corps] */
 export const appelReseau = (q, corps) => appli(q, corps, true);
 
+/** @param {number} an @param {string} entite @param {number} n code de sortie @param {boolean} juger */
+export const phraseDeFin = (an, entite, n, juger) => `${entite} ${an} : ${n ? 'ÉCART(S)' : juger ? 'recalcul depuis la base fini' : 'passage depuis la base fini'} ; un passage complet reste à faire`;
+
 /** @param {number} an @param {string} entite
- * @param {{ appel?: (q: string, corps?: any) => Promise<any>, dire?: (t: string) => void, attendre?: (ms: number) => Promise<any>, code?: string, cfg?: any }} [d] @returns {Promise<number>} 0 ou 1 */
+ * @param {{ appel?: (q: string, corps?: any) => Promise<any>, dire?: (t: string) => void, attendre?: (ms: number) => Promise<any>, code?: string, cfg?: any, juger?: boolean }} [d]
+ * juger : false = exercice en cours, journal provisoire seulement @returns {Promise<number>} 0 ou 1 */
 export async function passageSociete(an, entite, d = {}) {
   const dire = d.dire || console.log, titre = `${entite} ${an}`;
   const appel = confirme(d.appel || appelReseau, d.code || empreinteDuCode(), d.attendre || ((ms) => new Promise((ok) => setTimeout(ok, ms))), dire);
+  if (d.juger === false) { dire(`${titre} : passage DEPUIS LA BASE, incomplet : ${PROVISOIRE}`); return journalProvisoire(an, entite, appel, dire); }
   dire(`${titre} : passage DEPUIS LA BASE, incomplet. ${NON_FAIT}`);
   const p = await appel(`op=societebase&an=${an}&entite=${entite}`);
   if (!p.ok && p.inventaire) bilanInventaire(an, entite, p.inventaire, dire); // la cause, avec les mots du passage complet
@@ -65,8 +72,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const arg = (/** @type {string} */ n) => (process.argv.find((a) => a.startsWith(`--${n}=`)) || '').slice(n.length + 3);
   const an = Number(arg('an') || NaN), entite = arg('entite').toUpperCase(), non = refusDeLancer({ an, entite, charger: arg('charger'), date: arg('date') });
   if (non) { console.log(`::error::passage depuis la base refusé : ${non}`); process.exit(1); }
-  passageSociete(an, entite).then((n) => {
-    console.log(`${entite} ${an} : ${n ? 'ÉCART(S)' : 'recalcul depuis la base fini'} ; un passage complet reste à faire`);
+  const juger = aJuger(an, jourDuPassage(''), req('../../config/annees-jugees.json'));
+  passageSociete(an, entite, { juger }).then((n) => {
+    console.log(phraseDeFin(an, entite, n, juger));
     process.exit(n);
   }).catch((e) => { console.log(`::error::société depuis la base : ${sansChiffre(e.message)}`); process.exit(1); });
 }

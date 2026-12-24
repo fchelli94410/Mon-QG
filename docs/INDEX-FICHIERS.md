@@ -757,7 +757,7 @@
 | `compta/preuves/dossiers.js` | 23/12 (lot C3-2-a0) : ligne d'information des robots « Journal de banque » et « Comptes intermédiaires » sur les dossiers OneDrive introuvables (différents d'un dossier vide), jamais comptée |
 | `compta/preuves/empreinte-code.js` | 24/12 (lot recalcul-base) : empreinte de tout le code de l'appli et de ses réglages, calculée par le robot et par le serveur pour refuser un code en retard |
 | `compta/preuves/classement-base.mjs` | 24/12 (lot recalcul-base) : robot « Classement » depuis la base, à la main seulement ; dit ce qui n'est pas relu, n'est jamais un passage complet |
-| `compta/preuves/societe-base.mjs` | 24/12 (lot societes-base) : robot « Journal de banque » d’une société depuis la base, à la main seulement ; mêmes calculs et mêmes phrases que le passage complet, dit ce qui n’est pas relu |
+| `compta/preuves/societe-base.mjs` | 24/12 (lot societes-base) : robot « Journal de banque » d’une société depuis la base, à la main seulement ; mêmes calculs et mêmes phrases que le passage complet, dit ce qui n’est pas relu ; exercice en cours : journal provisoire seulement |
 | `compta/preuves/annees.mjs` | 22/12 (lot C3-1) : donne l'année aux robots compta, dit « non jugé » pour les exercices suivants, rouge après le jour limite (`--limite`) ; `--date` = essai |
 | `tests/compta-annees.test.js` | 22/12 (lot C3-1) : au 1er janvier la même année reste jugée ; un écart accepté ne vaut que pour son année ; alerte après le jour limite |
 | `config/chelsy.json` | Chelsy Invest : bilan 2025 (source, charges) et références |
