@@ -37,11 +37,6 @@
     "demande": "Ce lot ne branche rien : aucun journal ne lit encore ce lecteur, aucun chiffre de 2025 ne change (lots 66b et 66c ensuite)",
     "fait": true,
     "preuve": "tests/ouverture-lue.test.js : aucun import du lecteur hors de son test (relecture)"
-   },
-   {
-    "demande": "Preuve de fin de la fiche : essai du lecteur sur les trois vraies ouvertures 2026",
-    "fait": false,
-    "raison": "Le lecteur n'a pas lu les trois vraies clés : extraction refusée sur ce poste. Leurs lignes sont contrôlées dans la base (toutes lisibles, équilibrées) ; lecture complète au premier branchement, 66b puis 66c, avant tout journal 2026"
    }
   ],
   "cas": [
@@ -135,6 +130,9 @@
    "reponse_illisible": "tests/ouverture-lue.test.js : « illisible » et « déséquilibrée »",
    "service_sature": "tests/ouverture-lue.test.js : « absente ; lecture ratée : autre code, aucune exception »",
    "donnee_absente": "tests/ouverture-lue.test.js : « absente », « rangée en erreur », « année, réglage, société »"
-  }
+  },
+  "tests": "tests/ouverture-lue.test.js : 19 réussis, 0 échec, vus en échec avant le code ; tsc sans erreur ; suite entière lancée sur fd34485d avant l'envoi en recette",
+  "retour_arriere": "git revert du lot : nouveaux fichiers qu'aucun code ne lit, aucune donnée en base",
+  "controle_en_ligne": "Pas encore fait. Reste ouvert, dit par le relecteur : le lecteur n'a pas lu les trois vraies clés (extraction refusée sur ce poste) ; leurs lignes sont contrôlées dans la base, toutes lisibles et équilibrées. Lecture complète au premier branchement, 66b puis 66c, avant tout journal 2026"
  }
 }
