@@ -10,6 +10,7 @@
 // Code de sortie 1 au moindre écart, PDF injoignable ou relevé changé (jamais « sauté »).
 
 import crypto from 'node:crypto';
+import { appendFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { adresse } from '../../api/_adresse.js';
@@ -21,6 +22,7 @@ import { texteOffice } from '../faits/texte-office.js';
 import { aJuger, controlerRythmes, fecManquant, jourDuPassage, releveAttendu } from './annee-en-cours.js';
 import { bilanFichiers, nouveauCompte, opDirecte, prendreFichier } from './fichier-direct.js';
 import { ligneDossiers } from './dossiers.js';
+import { memoireJournal } from './memoire-journal.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
@@ -197,31 +199,45 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
 
 /** lot FCI-robot-vert : raisons de non-lecture qui sont une panne du robot (passage rouge) ; « format non lu » = pièce à prouver */
 const PANNES = ['outil absent', 'fichier illisible'];
-export async function rangerFaitsDocuments(an, entite, appel = appli, log = console.log, texteDe = texteDuPdf, ocr = texteOcrColonnes, doc = texteDuDoc, attente = false) {
+/** @typedef {Awaited<ReturnType<typeof memoireJournal>>} Memoire */
+export async function rangerFaitsDocuments(an, entite, appel = appli, log = console.log, texteDe = texteDuPdf, ocr = texteOcrColonnes, doc = texteDuDoc, attente = false, /** @type {Memoire} */ memoire = null) {
   try {
     const l = await appel(`op=documents&an=${an}&entite=${entite}`);
     if (!l.ok) { log(l.erreur === 'entité sans documents suivis' ? 'documents : aucun suivi pour cette entité' : `ÉCART documents : ${sansChiffre(l.erreur)}`); return l.erreur === 'entité sans documents suivis' ? 0 : 1; }
     let ecarts = 0;
-    const entrees = /** @type {{ id: string, compte: string, fichiers: { id: string, nom: string }[] }[]} */ (l.entrees || []);
+    const entrees = /** @type {{ id: string, compte: string, fichiers: import('./memoire-journal.js').Suivi[] }[]} */ (l.entrees || []);
     for (const [n, e] of entrees.entries()) {
       const derniere = n === entrees.length - 1;
       const q = `op=documentsfaits&an=${an}&entite=${entite}&entree=${encodeURIComponent(e.id)}${derniere ? '' : '&classer=non'}`;
       /** @type {{ id: string, empreinte: string, texte?: string, origine?: string }[]} */ const meta = [];
       /** @type {Map<string, { octets: Buffer, nom: string }>} */ const octetsDe = new Map();
       let erreurs = 0, pannes = 0;
-      for (const f of e.fichiers) {
+      /** prend le fichier sur OneDrive ; null = injoignable ou changé @param {import('./memoire-journal.js').Suivi} f */
+      const prendre = async (f) => {
         const p = await appel(requetePdf(e.compte, f.id, `&document=${entite}&entree=${encodeURIComponent(e.id)}&an=${an}`));
-        if (!p.ok) { erreurs++; continue; }
+        if (!p.ok) return null;
         const octets = Buffer.from(p.pdf, 'base64');
         const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
-        if (empreinte !== p.empreinte) { erreurs++; continue; }
-        meta.push({ id: f.id, empreinte }); octetsDe.set(empreinte, { octets, nom: f.nom });
+        if (empreinte !== p.empreinte) return null;
+        memoire?.noter(f, p.fichier, octets, { empreinte });
+        octetsDe.set(empreinte, { octets, nom: f.nom });
+        return empreinte;
+      };
+      for (const f of e.fichiers) {
+        const empreinte = memoire?.prendre(f, false)?.empreinte || await prendre(f);
+        if (empreinte) meta.push({ id: f.id, empreinte }); else erreurs++;
       }
       if (erreurs) log(`ÉCART documents ${e.id} : ${erreurs} fichier(s) injoignable(s) ou changé(s) pendant le téléchargement (comptés manquants)`);
       let r = await appel(q, { documents: meta });
       // texte extrait seulement pour les documents que le serveur demande (jamais rangés) : un document n'est lu qu'une fois
       if (r.ok && Array.isArray(r.aLire) && r.aLire.length) {
         const demandes = new Set(r.aLire);
+        // lot memoire-journal-1 : texte demandé d'un document dont seule l'empreinte était gardée = pris maintenant ; autre contenu = compté manquant
+        for (const m of meta.filter((x) => demandes.has(x.empreinte) && !octetsDe.has(x.empreinte))) {
+          if (await prendre(/** @type {any} */ (e.fichiers.find((f) => f.id === m.id))) === m.empreinte) continue;
+          meta.splice(meta.indexOf(m), 1); erreurs++;
+          log(`ÉCART documents ${e.id} : 1 fichier injoignable ou changé pendant le téléchargement (compté manquant)`);
+        }
         r = await appel(q, { documents: meta.map((m) => {
           if (!demandes.has(m.empreinte)) return m;
           const { octets, nom } = /** @type {{ octets: Buffer, nom: string }} */ (octetsDe.get(m.empreinte));
@@ -338,6 +354,8 @@ async function main() {
     if (!fins) { const e = await etatBase(true); if (!e.fins) return undefined; fins = e.fins; }
     return /** @type {Record<string, string>} */ (fins)[id] || null;
   };
+  // lot memoire-journal-1 : fichiers déjà lus et inchangés, ni repris ni relus ; « comparer » = passage complet de contrôle, sans mémoire
+  const memoire = await memoireJournal({ appel: appli, chemin: Number(process.env.COMPARER_FICHIERS) > 0 ? '' : process.env.MEMOIRE_JOURNAL });
   const liste = await appli(`op=releves&an=${AN}${ENT}`);
   if (!liste.ok) { console.log(`::error::liste des relevés : ${sansChiffre(liste.erreur)}`); process.exit(1); }
   console.log(ligneDossiers(liste.comptes));
@@ -350,22 +368,27 @@ async function main() {
   /** @type {any[]} */ const justes = []; // lot Chelsy-35 : relevés lus et jugés justes, toutes les copies leur sont comparées
   for (const c of liste.comptes) {
     /** @type {Map<string, any>} */ const lus = new Map();
-    const lire = async (/** @type {{nom:string,id:string}} */ f) => {
+    const lire = async (/** @type {import('./memoire-journal.js').Suivi} */ f) => {
       if (lus.has(f.nom)) return lus.get(f.nom);
+      const juge = (/** @type {string} */ empreinte, /** @type {string} */ texte, /** @type {'texte'|'ocr'} */ origine, /** @type {string | undefined} */ fichier) => {
+        textes.set(empreinte, texte);
+        const x = { ...lireReleve(texte, c.banque), empreinte, origine, version_lecteur: VERSION_LECTEUR, id: f.id, nom: f.nom, compte: c.id, fichier };
+        lus.set(f.nom, x); return x;
+      };
+      const g = memoire?.prendre(f, true);
+      if (g) { if (g.origine === 'ocr') scans++; return juge(g.empreinte, String(g.texte), g.origine || 'texte', f.fichier); }
       const p = await pdfDe(c.id, f.id);
       if (!p.ok) { lus.set(f.nom, { erreur: `PDF injoignable (${sansChiffre(p.erreur)})` }); return lus.get(f.nom); }
       const octets = Buffer.from(p.pdf, 'base64');
       const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
       if (empreinte !== p.empreinte) { lus.set(f.nom, { erreur: 'PDF changé pendant le téléchargement' }); return lus.get(f.nom); }
       // lot FCI-30 : PDF sans texte (scan) = OCR en colonnes (compta/preuves/ocr-colonnes.js), jugé comme les autres
-      let texte = texteDuPdf(octets), origine = 'texte';
+      let texte = texteDuPdf(octets), origine = /** @type {'texte'|'ocr'} */ ('texte');
       if (estScan(texte)) {
         try { texte = texteOcrColonnes(octets); origine = 'ocr'; scans++; } catch (e) { lus.set(f.nom, { erreur: `scan illisible par l'OCR (${sansChiffre(/** @type {Error} */ (e).message)})` }); return lus.get(f.nom); }
       }
-      textes.set(empreinte, texte);
-      const r = lireReleve(texte, c.banque);
-      const x = { ...r, empreinte, origine, version_lecteur: VERSION_LECTEUR, id: f.id, nom: f.nom, compte: c.id, fichier: p.fichier };
-      lus.set(f.nom, x); return x;
+      memoire?.noter(f, p.fichier, octets, { empreinte, texte, origine });
+      return juge(empreinte, texte, origine, p.fichier);
     };
     for (const f of c.annee) await lire(f);
     const suite = [];
@@ -415,21 +438,31 @@ async function main() {
   for (const c of liste.comptes) {
     let exactes = 0, lectures = 0;
     for (const f of c.copies || []) {
+      const connue = memoire?.prendre(f, false);
+      if (connue && justes.some((l) => l.empreinte === connue.empreinte)) { exactes++; continue; }
+      if (connue && connue.texte) { // déjà lue : même comparaison aux relevés de ce passage
+        if (connue.origine === 'ocr') scans++;
+        if (copieDe(lireReleve(connue.texte, c.banque), justes)) { lectures++; continue; }
+        ecarts++; console.log(`ÉCART ${c.id} : copie ${sansChiffre(f.nom)} différente de tout relevé lu (à prouver)`); continue;
+      }
       const p = await pdfDe(c.id, f.id, true);
       if (!p.ok) { ecarts++; console.log(`ÉCART ${c.id} : copie injoignable (${sansChiffre(p.erreur)})`); continue; }
       const octets = Buffer.from(p.pdf, 'base64');
       const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
-      if (justes.some((l) => l.empreinte === empreinte)) { exactes++; continue; }
-      let texte = texteDuPdf(octets);
-      if (estScan(texte)) { try { texte = texteOcrColonnes(octets); scans++; } catch { texte = ''; } }
+      if (justes.some((l) => l.empreinte === empreinte)) { exactes++; memoire?.noter(f, p.fichier, octets, { empreinte }); continue; }
+      let texte = texteDuPdf(octets), origine = /** @type {'texte'|'ocr'} */ ('texte');
+      if (estScan(texte)) { try { texte = texteOcrColonnes(octets); origine = 'ocr'; scans++; } catch { texte = ''; } }
+      if (texte.trim()) memoire?.noter(f, p.fichier, octets, { empreinte, texte, origine });
       if (copieDe(lireReleve(texte, c.banque), justes)) lectures++;
       else { ecarts++; console.log(`ÉCART ${c.id} : copie ${sansChiffre(f.nom)} différente de tout relevé lu (à prouver)`); }
     }
     if ((c.copies || []).length) console.log(`${c.id} : ${(c.copies || []).length} copie(s), ${exactes} même PDF qu'un relevé lu, ${lectures} même lecture qu'un relevé lu`);
   }
   if (envoi.length) ecarts += await rangerFaitsReleves(AN, envoi, textes, appli, console.log, ENT);
-  if (ENT) ecarts += await rangerFaitsDocuments(AN, ENTITE, appli, console.log, texteDuPdf, texteOcrColonnes, texteDuDoc, !juger && attentes > 0 && !retards); // lot FCI-31b-1 : après les relevés (le classement les lit)
+  if (ENT) ecarts += await rangerFaitsDocuments(AN, ENTITE, appli, console.log, texteDuPdf, texteOcrColonnes, texteDuDoc, !juger && attentes > 0 && !retards, memoire); // lot FCI-31b-1 : après les relevés (le classement les lit)
   if (ENT) ecarts += await rangerGrandLivre(AN, ENTITE, appli, console.log, juger); // lot FCI-B2-0 : grand livre du cabinet en faits (entité sans étape « pièces et journal »)
+  // lot memoire-journal-1 : gardé même si le passage finit rouge (écart compta) ; en panne = passage inchangé, phrase fixe
+  try { if (memoire?.enregistrer() && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'memoire=oui\n'); } catch { console.log('mémoire sur place : pas gardée (écriture impossible)'); }
   const etat = await etatBase();
   console.log(`base : ${etat.tables ? `${etat.releves} relevés, ${etat.lignes} lignes, ${etat.sansReleve} ligne(s) sans relevé connu${etat.attendu !== etat.lignes ? ', lignes ≠ total des relevés' : ''}` : `illisible (${sansChiffre(etat.erreur)})`}`);
   if (!etat.ok) ecarts++;

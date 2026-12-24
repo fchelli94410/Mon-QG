@@ -1,0 +1,139 @@
+{
+ "lot": "A77t",
+ "demande": [
+  "Ordre du coordinateur (24/12, 2 h 33 UTC) : « reprends a11 avec tes quatre corrections notées et un relecteur neuf, à partir du besoin, les deux refus écrits dans la fiche. Commence par la marque de la ligne du résultat N-1 dans les à-nouveaux. »",
+  "a11 (refaire-zero/preparation/action-77-liste.md) : « Affectation du résultat 2024 en OD du 01/01, à part, avec sa source ; comptes 10, 11 et 12 comparés ensemble ».",
+  "Ordre du 24/12 0 h 36 UTC : ne pas toucher journal-lmnp.js, journal-fin-annee.js, journal-gerants.js ; essayer tous les cas réels avant la relecture ; papier manquant = « à prouver ». api/_compta_journal_lmnp.js : ordre de passage convenu avec « Finir déficits » et « Rassembler les preuves Pinel Montévrain »."
+ ],
+ "existant": "Lu le 24/12 sur origin/recette 006bf685 : compta/faits/journal.js › aNouveauxDuFec met le résultat de N-1 (solde des classes 6 et 7 du FEC de N-1) au 120000 ou 129000 dans les à-nouveaux, sans marque qui le distingue d'un 120 ou 129 ancien repris du bilan de N-1, et sans OD d'affectation ; ses lignes sont recopiées champ par champ par le journal (compta/faits/journal.js l.89-90 : un champ en plus n'y passe pas) ; api/_compta_journal_lmnp.js › aNouveaux le passe au journal (ouvertures) ; compta/preuves/journal-lmnp.js reçoit des OD par « odPlateformes » et refuse toute source commençant par « ouverture- » ; compta/preuves/fec-comptes.js compare déjà 10, 11 et 12 ensemble, le 108 à part, et ne compte jamais un à-nouveau comme prouvé ; choix « affectation-resultat-exploitant-individuel » (lot A77q, « pro ») : OD distincte du 1er janvier, pièce AFF<N-1>, bénéfice débit 120 crédit 108, perte débit 108 crédit 129, nul = rien, destination absente = erreur dite ; api/_ecritures.js › affecter (ancien chemin, A51m) non réutilisé : il envoie une perte sans destination au 119. Base lue (clés exactes) : FEC du cabinet 2025, écriture du 1er janvier débit 120 crédit 108 du même montant ; FEC du cabinet 2024, 129 soldé (perte de 2023 affectée). Base lue le 24/12 (base-journal-lmnp:2025) : à-nouveaux 2025 avec une seule ligne de la classe 12 (120000 au crédit) et le 108 au débit.",
+ "preuve_de_fin": "1) compta/faits/journal.js › aNouveauxDuFec marque la ligne qu'il calcule depuis les classes 6 et 7 (champ resultat_n1: true), sans changer ses montants ni les autres lignes ; 2) nouveau module compta/preuves/affectation.js (odAffectation, fonction pure) : OD seulement si exactement une ligne marquée et aucune autre ligne de la classe 12 dans les à-nouveaux ; sinon aucune OD et code ; 3) branchement dans api/_compta_journal_lmnp.js : OD passée avec les autres OD ; si l'écriture « ouverture-AAAA » n'est pas dans le journal calculé, calcul refait sans l'OD et code « affectation-sans-a-nouveaux » ; 4) codes ajoutés à compta/preuves/journal-message.js › RAISONS et à la liste « plus ». Tests rouges avant le code, verts après. En ligne (robot du journal LMNP 2025) : une OD AFF2024 du 01/01 débit 120000 crédit 108000 du montant de l'à-nouveau 120000, lignes « a-prouver » ; écart du 108 avec le FEC du cabinet réduit de ce montant ; controle-lot sans refus ; npm test 0 échec.",
+ "cas_reels": [
+  {
+   "cas": "Bénéfice de N-1 (vrai cas 2025 : à-nouveaux avec une seule ligne de la classe 12, le 120000 au crédit, calculé depuis le FEC 2024).",
+   "attendu": "OD au journal des opérations diverses de config/fin-lmnp.json › regularisation.journal_od, date AAAA-01-01, pièce AFF<N-1>, source « affectation|AAAA » : débit du compte du résultat (120…), crédit du compte de l'exploitant (config/journal-entites.json › lmnp.exploitant), même montant ; écriture distincte des à-nouveaux.",
+   "piege": false
+  },
+  {
+   "cas": "Perte de N-1 (forme vue au FEC 2024 du cabinet : perte 2023 affectée au 108 ; FEC 2023 pas prouvé rangé en base, sinon c'est le cas « FEC de N-1 absent »).",
+   "attendu": "OD débit 108000, crédit 129000.",
+   "piege": false
+  },
+  {
+   "cas": "Résultat nul (aucune ligne marquée, aucune autre ligne de la classe 12 dans les à-nouveaux).",
+   "attendu": "Aucune OD, aucune erreur.",
+   "piege": false
+  },
+  {
+   "cas": "FEC de N-1 absent ou illisible (ouvertures nulles).",
+   "attendu": "Aucune OD ; la raison des à-nouveaux (fec-precedent-absent ou illisible) reste seule, rien d'inventé.",
+   "piege": true
+  },
+  {
+   "cas": "Compte de l'exploitant absent de la configuration.",
+   "attendu": "Aucune OD, code « affectation-sans-destination » dans le journal ; le résultat reste au 120 ou 129 ; jamais de repli sur le 119.",
+   "piege": true
+  },
+  {
+   "cas": "Résultat de N-1 nul, mais un 120 ou un 129 ancien repris tel quel du bilan de N-1 (jamais affecté) : aucune ligne marquée, une ligne de la classe 12 (2e refus, GRAVE).",
+   "attendu": "Aucune OD (jamais un vieux 120 pris pour le résultat de N-1), code « affectation-a-prouver ».",
+   "piege": true
+  },
+  {
+   "cas": "Ligne marquée ET autre ligne de la classe 12 (120, 129, 11x non : seulement ^12) dans les à-nouveaux.",
+   "attendu": "Aucune OD, code « affectation-a-prouver » : on ne somme jamais deux résultats.",
+   "piege": true
+  },
+  {
+   "cas": "Report à nouveau (11x) présent dans les à-nouveaux.",
+   "attendu": "L'OD du résultat est quand même écrite (le 11 n'est pas traité par le choix) ; le 11 reste tel quel, comparé avec 10 et 12.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne marquée avec un compte auxiliaire, un montant non entier, ou les deux sens remplis.",
+   "attendu": "Aucune OD, « affectation-a-prouver » (forme inattendue).",
+   "piege": true
+  },
+  {
+   "cas": "Statut de l'OD : le résultat vient du FEC du cabinet (à-nouveau repris, jamais prouvé).",
+   "attendu": "Lignes de l'OD « a-prouver » avec la raison « résultat de N-1 repris des à-nouveaux (FEC de l'an dernier), non prouvé » : la comparaison ne la compte jamais comme prouvée. Si un jour les à-nouveaux sont dits prouvés (fec-comptes.js › ouverturesProuvees), l'OD reste « à prouver » : la raison le dit (elle suit le FEC du cabinet, pas un document de l'exploitant).",
+   "piege": true
+  },
+  {
+   "cas": "Journal recalculé sans changement.",
+   "attendu": "Même OD, même source : une seule fois, jamais en double.",
+   "piege": false
+  },
+  {
+   "cas": "Robot lancé pour une année sans activité l'an d'avant (première année).",
+   "attendu": "Comme FEC absent : aucune OD.",
+   "piege": false
+  },
+  {
+   "cas": "Code de journal OD ou compte 108 changé dans la configuration (autre utilisateur).",
+   "attendu": "L'OD prend le journal et le compte de la configuration, rien en dur.",
+   "piege": false
+  },
+  {
+   "cas": "À-nouveaux écartés en entier par le journal (un à-nouveau porte un compte de banque 512, un 58, un 471 ou un autre compte réservé : journal-lmnp.js écrit alors « ouvertures: [] »).",
+   "attendu": "Après le calcul, le branchement regarde si l'écriture de source « ouverture-AAAA » est écrite ; sinon il refait le calcul sans l'OD d'affectation et ajoute le code « affectation-sans-a-nouveaux » : jamais de 120 débité sans à-nouveau en face.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne marquée au sens inverse (120000 au débit ou 129000 au crédit), ou marque sur un compte hors 120000/129000.",
+   "attendu": "Aucune OD, « affectation-a-prouver ».",
+   "piege": true
+  },
+  {
+   "cas": "Où le code est dit.",
+   "attendu": "Chaque code d'affectation est ajouté aux raisons de la réponse (liste « plus » d'api/_compta_journal_lmnp.js), connu de compta/preuves/journal-message.js › RAISONS, donc écrit par le robot ; un test le prouve. Pour « compte de l'exploitant absent », le test regarde ce code du journal, pas l'arrêt « configuration incomplète » de la comparaison.",
+   "piege": true
+  },
+  {
+   "cas": "À-nouveaux venus d'un autre chemin : sociétés (compta/faits/journal-entite.js l.145 recopie la ligne entière, marque comprise ; compta/preuves/a-nouveaux.js l.128 ; ouverture-entite.js et ouverture-suivante.js ne gardent que des champs nommés) ou ancien jeu rangé avant ce lot (sans marque).",
+   "attendu": "Marque sans effet chez les sociétés (le journal ne recopie que des champs nommés ; test « sans effet » sur journal-entite.js) ; ce module n'est appelé que par le journal LMNP ; ancien jeu sans marque : aucune OD, « affectation-a-prouver » s'il y a une ligne de la classe 12.",
+   "piege": true
+  },
+  {
+   "cas": "Deux lignes marquées (faits mal formés).",
+   "attendu": "Aucune OD, « affectation-a-prouver ».",
+   "piege": true
+  },
+  {
+   "cas": "Second calcul du journal (à-nouveaux écartés) : durée.",
+   "attendu": "Rare ; durée des deux calculs mesurée dans un test sur un journal inventé de la taille du vrai (sous 2 s).",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "À-nouveaux illisibles : déjà « fec-precedent-illisible », ouvertures nulles, aucune OD (cas 4).",
+  "service_sature": "Base lente ou refusée pendant la lecture des à-nouveaux : comportement existant de aNouveaux (pas d'ouvertures), aucune OD ; le module lui-même ne lit rien.",
+  "donnee_absente": "FEC N-1 absent, compte de destination absent, forme inattendue : aucune OD, code dit (cas 4, 5, 6, 9)."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a059c6149012b9881 (expert-comptable et lead développeur, neuf, indépendant de l'auteur)",
+  "verdict": "pro",
+  "avis": "Lot a11 repris du besoin (nom A77t, branche repartie de la recette). Refus de la 1re fiche (nom A77r, jamais commitée) : 1er avis (agent a915d1a322d09e484) « non » : GRAVE à-nouveaux écartés par le journal ; MOYEN sens inverse, lieu du code, preuve de fin ; FAIBLE clés de config, forme ^12[09], raison si à-nouveaux prouvés, test du code exploitant. 2e avis (agent ab958dd1) « non » : GRAVE, résultat de N-1 nul + 120 ancien repris = OD fausse ; correction : marquer la ligne du résultat de N-1 dans aNouveauxDuFec. Les quatre corrections notées (marque ; tout autre 12x = à prouver ; garde des à-nouveaux écartés ; codes dans RAISONS) sont dans cette fiche. Avis neuf (agent a059c6149012b9881) : « pro » ; les deux refus réglés ; MOYEN : « npm test 0 échec » (corrigé) ; FAIBLE : appelants journal-entite.js et a-nouveaux.js (cas corrigé), raison du préfixe 120 dans config/plan-comptable-lmnp.json l.75 devenue fausse (ancien chemin api/_lmnp_pieces.js : signalée, lot de configuration à part), perte 2024 non prouvée rangée (dite), second calcul mesuré (cas ajouté)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Choix « affectation-resultat-exploitant-individuel » « pro » (lot A77q, sur main) ; à-nouveaux construits par aNouveauxDuFec ; lot A77s (b9) dans la recette."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "24/12 2 h 45 UTC : ordre de passage demandé à « Finir déficits » et à « Rassembler les preuves Pinel Montévrain » pour api/_compta_journal_lmnp.js (leur version fusionnée avant le code) ; compta/faits/journal.js : aucun lot en cours connu ; affectation.js neuf."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "FEC du cabinet 2024 et 2025 lus en base (clés exactes) ; code et tests du dépôt."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "L'OD change le 108 et le 120 du journal 2025 : vérifié qu'elle rapproche du cabinet (même écriture chez lui) ; statut « a-prouver » pour ne pas compter un à-nouveau copié comme prouvé ; aucune valeur réelle dans le dépôt. La marque est un champ en plus sur une ligne des à-nouveaux : le journal recopie ses lignes champ par champ, le FEC et la comparaison ne la voient pas."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le journal revient sans OD d'affectation au prochain calcul du robot ; rien n'est écrit à la main dans la base."
+  }
+ }
+}

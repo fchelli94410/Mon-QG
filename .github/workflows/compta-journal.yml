@@ -51,8 +51,20 @@ jobs:
           ENTITE: ${{ inputs.entite }}
         run: node compta/preuves/annees.mjs --an="$AN" --date="$DATE" --entite="$ENTITE" >> "$GITHUB_OUTPUT"
       - run: sudo apt-get install -y -qq poppler-utils tesseract-ocr tesseract-ocr-fra catdoc >/dev/null && pdftotext -v 2>&1 | head -1 && tesseract --version | head -1 && command -v catdoc # lot FCI-30 : OCR des relevés scannés ; lot FCI-31c-2a : catdoc (notes de frais .doc)
+      # lot memoire-journal-1 : ce que le robot a déjà lu, gardé chiffré d'un passage à l'autre (gratuit). Absent ou en panne = tout est repris
+      # et relu, comme avant. Un cache ne se réécrit pas : un nom par passage
+      - name: Mémoire sur place (chiffrée)
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/memoire-journal
+          key: memoire-journal-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: memoire-journal-
       - name: Juger (et charger si demandé)
+        id: juger
         env:
+          MEMOIRE_JOURNAL: ${{ runner.temp }}/memoire-journal/memoire.bin
           AN: ${{ steps.annee.outputs.an }}
           CHARGER: ${{ inputs.charger == 'oui' && '--charger' || '' }}
           ENTITE: ${{ inputs.entite }}
@@ -60,6 +72,15 @@ jobs:
           COMPARER_FICHIERS: ${{ inputs.comparer }}
           DATE: ${{ inputs.date }}
         run: node compta/preuves/charger.mjs --an="$AN" --date="$DATE" ${ENTITE:+--entite="$ENTITE"} $CHARGER
+      # gardé même si le passage finit rouge (écart compta), jamais s'il est annulé ; seulement si le robot a écrit un nouveau fichier
+      - name: Garder la mémoire sur place (chiffrée)
+        if: ${{ !cancelled() && steps.juger.outputs.memoire == 'oui' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/memoire-journal
+          key: memoire-journal-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Pièces et journal en partie double d'une entité (lot C1)
         if: always() && steps.annee.outputs.an != '' && inputs.entite != '' && inputs.entite != 'LMNP'
         env:

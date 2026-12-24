@@ -1,0 +1,31 @@
+{
+ "lot": "render-prudent",
+ "code": "cd2cc5664c51674a3e640d513cc8ccd3e71cee0f",
+ "cas": [
+  {
+   "cas": "Le Blueprint suit main et se synchronise seul après la publication",
+   "conforme": true,
+   "resultat": "render.yaml : « off », figé par tests/render-bouton.test.js. État réel lu le 24/12 : le Blueprint ne suit pas main"
+  },
+  {
+   "cas": "Le Blueprint a déjà pris les réglages du lot secours-suit",
+   "conforme": true,
+   "resultat": "Pas arrivé : service lu « Off » et sur son ancienne branche ; le fichier porte « off » pour la suite"
+  },
+  {
+   "cas": "Le service est déjà passé sur la branche « secours » et le fichier n'en nomme plus",
+   "conforme": true,
+   "resultat": "Pas arrivé : branche réelle lue sur le service, inchangée ; le fichier n'en nomme plus"
+  },
+  {
+   "cas": "Synchronisation du Blueprint elle-même, qui peut relancer une construction une fois",
+   "conforme": true,
+   "resultat": "Limite écrite dans la fiche ; la branche suivie par le Blueprint ne reçoit plus d'envoi tant que l'accord n'est pas donné"
+  },
+  {
+   "cas": "La recette avance la branche « secours » après une publication",
+   "conforme": true,
+   "resultat": "scripts/secours.mjs : seul un commentaire change ; tests/secours.test.js réussit"
+  }
+ ]
+}

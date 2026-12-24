@@ -1,0 +1,57 @@
+{
+ "lot": "render-prudent",
+ "auteur": "Claude (fil Contrôler la sécurité des données)",
+ "relecteur": "agent indépendant ae5cd5f142465fb5e (sonnet)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "f41acfbf9736c87f5a75a3518135adceaeb450d2",
+ "relu": "2bb248948db0f1f7a41486f75b3822d5cc7c2458",
+ "rapport": "docs/lots/LOT-render-prudent-relecture.md",
+ "rapport_sha256": "6a416f1a04f29af7dbebab18a43e8e5c4521c10b5ea4fd7bad9c6752882d36f6",
+ "refus": [],
+ "regles_comptables": "aucune : réglage de l'hébergeur de secours",
+ "fin": {
+  "points": [
+   {
+    "demande": "Le fichier render.yaml ne demande plus de mise à jour automatique ni de branche pour l'appli de secours, tant que Franck n'a pas dit oui",
+    "fait": true,
+    "preuve": "tests/render-bouton.test.js : gratuit, « off », aucune branche"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Le Blueprint suit main et se synchronise seul après la publication",
+    "fait": true,
+    "preuve": "render.yaml : « off », figé par tests/render-bouton.test.js. État réel lu le 24/12 : le Blueprint ne suit pas main"
+   },
+   {
+    "cas": "Le Blueprint a déjà pris les réglages du lot secours-suit",
+    "fait": true,
+    "preuve": "Pas arrivé : service lu « Off » et sur son ancienne branche ; le fichier porte « off » pour la suite"
+   },
+   {
+    "cas": "Le service est déjà passé sur la branche « secours » et le fichier n'en nomme plus",
+    "fait": true,
+    "preuve": "Pas arrivé : branche réelle lue sur le service, inchangée ; le fichier n'en nomme plus"
+   },
+   {
+    "cas": "Synchronisation du Blueprint elle-même, qui peut relancer une construction une fois",
+    "fait": true,
+    "preuve": "Limite écrite dans la fiche ; la branche suivie par le Blueprint ne reçoit plus d'envoi tant que l'accord n'est pas donné"
+   },
+   {
+    "cas": "La recette avance la branche « secours » après une publication",
+    "fait": true,
+    "preuve": "scripts/secours.mjs : seul un commentaire change ; tests/secours.test.js réussit"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "sans objet : réglage seulement",
+   "service_sature": "sans objet : aucun service appelé",
+   "donnee_absente": "tests/render-bouton.test.js échoue si la ligne « off » manque"
+  },
+  "tests": "Essais des fichiers changés et voisins, eslint ; suite complète dans la recette",
+  "retour_arriere": "git revert du lot, avec l'accord de Franck",
+  "controle_en_ligne": "Après la publication : service toujours « Off » chez l'hébergeur, lu par le fil qui a la main"
+ }
+}
