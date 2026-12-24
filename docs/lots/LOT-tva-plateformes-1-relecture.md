@@ -1,0 +1,17 @@
+Verdict : pro
+
+Base : 7d43366daf12fa1d2bb076eae6394d44ab861de2
+Relu : 11099c8120e3407e212b5e94d395594624b473d0
+
+Deux lectures, par deux agents qui n'ont pas écrit le code :
+1. agent ac58f124401b50a35, première version (6ad8e1a8) : non, 1 grave, 2 moyens, 4 faibles. Grave : une ligne de l'autre profil sans date de fin lisible était oubliée en silence. Moyens : une donnée abîmée d'une plateforme effaçait les écritures Booking ; deux factures de même numéro et même total étaient fondues en une. Tous corrigés, les faibles aussi, chacun avec son essai.
+2. agent ab4d7ccee62d45ef8, version corrigée : pro, 0 grave, 0 moyen, 5 faibles. Corrections vérifiées ; écritures Booking identiques sur 150 combinaisons inventées, comparées au module de la base ; cas recopiés mot pour mot ; aucune donnée personnelle trouvée ; conflit de fusion bien réglé.
+
+Faibles, laissés :
+- autre profil, type de ligne qui n'imprime jamais de frais, avec des frais illisibles : ignoré ;
+- réservation à 0 de frais dans l'export mais facture avec TVA rangée : ignorée, la TVA étant facturée ;
+- nom du loueur cherché à l'intérieur du nom imprimé (règle d'avant le lot) ;
+- texte revenu vide de la base : pas compté, la réservation reste « à fournir » ;
+- jeu des nuits : séjour sans dates, ou parti le 1er janvier, absent du jeu (règle d'avant le lot).
+
+Non vérifié par les relecteurs : les vraies données (contrôle de l'auteur, hors dépôt), la suite complète (lancée par l'auteur), la durée de lecture en base, le résultat en ligne.
