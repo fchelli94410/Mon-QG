@@ -12,3 +12,7 @@ Faibles, même reprise : une dette de clôture du même montant remet tous les m
 Vérifié par le relecteur : 135 essais sur 135 (A26j6, A77d, A77f, A26j5, réglages), une quarantaine d'entrées pièges sans exception, retrait un par un des contrôles vu par les essais sauf le double emploi ci-dessus, vérification des types et du style sans erreur. Non vérifié par lui : les vraies données, à contrôler en ligne.
 
 Lot élargi à la fusion de recette (TVA sur les commissions, ouvertures lues), conflits réglés à la main dans le branchement du journal, l'inventaire et l'index : relu jusqu'à c9426326229bc77e31ce7f7f688c2b7eb95f93f6 par un second agent indépendant, ab4f794d5f179cd9f, verdict « pro », aucun grave ni moyen. Rien de perdu d'un côté ni de l'autre, rien d'ajouté ; 89 essais sur 89. Faible : une écriture de TVA égale au centime à un prélèvement internet le laisserait à prouver (prudent).
+
+## Ajout : essais refaits après la fusion de recette (relu jusqu'à 872fb3befc32cbf89c2b586e237fdc4968d66fba)
+
+Relecteur neuf a674058aa1975f2a4, verdict « pro ». Depuis c9426326229bc77e31ce7f7f688c2b7eb95f93f6, un seul commit propre au lot : il remplace, dans la fiche des essais, la version essayée par celle de la fusion. Aucun code changé. Affirmation contrôlée sur une copie exacte de cette version : 14 essais réussis, 0 échec ; sur les vraies dates, 9 mois reliés, janvier, juillet et décembre à prouver.
