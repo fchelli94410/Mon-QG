@@ -7,9 +7,9 @@
   "refus": [],
   "regles_comptables": "aucune : aucun montant, compte ni calcul d'écriture ne change ; le lot applique la règle déjà écrite docs/REFERENCE.md règle 15 « Écritures validées non modifiables » (PCG art. 921-3 et 921-4) en refusant de ranger un autre journal par-dessus un journal validé ; aucun journal n'est validé aujourd'hui",
   "base": "2977a41242ba73dfa7f21ac49eda6614ef62f8c6",
-  "relu": "7351bdf1a4a2a5e9968d83c6ebdbec7272da6dc3",
+  "relu": "72b1aa51b083b7ce5441be4cf95a94bc465a1879",
   "rapport": "docs/lots/LOT-journal-fige-1-relecture.md",
-  "rapport_sha256": "377e054f2a5dd1cf1a9ae01b628c1b3739510c13894f66effaa67845cf800d82",
+  "rapport_sha256": "9546eb9687257a97a7aff3e3e826ea859eaa20cb657bc406766d498d90bacfbf",
   "fin": {
     "points": [
       {
