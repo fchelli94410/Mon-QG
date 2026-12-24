@@ -14,6 +14,7 @@ import { masquerSurPlace, masquerTexte, reduirePoints } from './_secret.js';
 import { ecrireGroupe, lireGroupe, piecesDeLAnnee, recalculerLiens } from './_compta_base.js';
 import { CLE_REPONSES, cleReponse, enDoute, ligneUtile } from '../compta/preuves/a-valider.js';
 import { pieceRetrouvee } from '../compta/preuves/lecture-scan.js';
+import { pieceVerifiee, pieceLueOcr } from '../compta/preuves/piece-verifiee.js';
 
 export const CLE_SCAN = 'texte-ocr:';
 export const CLE_PLACE = 'place-ocr:';
@@ -55,7 +56,7 @@ export function pieceDansLeScan(p, s) {
 
 /** pièces de l'année notées sans preuve sur leur ancien texte : rejugées sur les scans relus ; nombre de pièces changées @param {any} depot @param {number} an */
 export async function rejugerScans(depot, an) {
-  /** @type {any[]} */ const doute = (await piecesDeLAnnee(depot, an)).filter((p) => p.montant_verifie !== true && p.montant_ocr !== true && p.empreinte_fichier);
+  /** @type {any[]} */ const doute = (await piecesDeLAnnee(depot, an)).filter((p) => !pieceVerifiee(p) && !pieceLueOcr(p) && p.empreinte_fichier);
   const scans = await lireGroupe(depot, [...new Set(doute.map((p) => CLE_SCAN + p.empreinte_fichier))]);
   /** @type {Map<string, { sha: string, rangs: number[] }>} */ const parFichier = new Map();
   const rep = ((await depot.etatLire(CLE_REPONSES + an)) || {}).reponses || {};
@@ -78,7 +79,7 @@ export async function rejugerScans(depot, an) {
     if (!g || String(g.empreinte || '').toLowerCase() !== sha || !Array.isArray(g.pieces)) continue;
     const s = scans.get(CLE_SCAN + sha);
     aEcrire.push([cle, { ...g, pieces: g.pieces.map((/** @type {any} */ p) => {
-      const par = rangs.includes(p.rang) && p.montant_verifie !== true ? pieceDansLeScan(p, s) : null;
+      const par = rangs.includes(p.rang) && !pieceVerifiee(p) ? pieceDansLeScan(p, s) : null;
       if (!par) return p;
       prouvees++;
       return { ...p, montant_ocr: true, ocr_par: `lecteur-${par}:${s.v}` };

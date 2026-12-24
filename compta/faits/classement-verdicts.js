@@ -14,6 +14,7 @@
 // absent, inconnu ou en double pour la ligne → la ligne reste en repli prudent (dépense non déduite, recette comptée), raison dite.
 import { createHash } from 'node:crypto';
 import { VERDICTS, VERSION_VERDICTS } from '../preuves/verdicts.js';
+import { verdictVerifie } from '../preuves/piece-verifiee.js';
 
 /** statuts d'une ligne du jeu « classement » (liste fermée) */
 export const STATUTS_CLASSEMENT = ['classee', 'a-prouver', 'piece-attendue', 'piece-reliee', 'annulee', 'perso', 'hors-lmnp'];
@@ -72,7 +73,7 @@ export function trancherPieces(lignes, ctx, biensQuotePart = []) {
     if (v.verdict === 'reliee') {
       if (typeof v.montant_ocr !== 'boolean') { reste('verdict reliee sans contrôle du montant de la pièce', v); continue; }
       if (!debit) { out.set(l.id, { statut: 'piece-reliee', repli: 'recette-comptee', raison: `avoir ou remboursement relié : recette comptée par prudence, jamais une dépense (${v.raison})`, verdict: v.verdict, pieces, entite: null }); continue; }
-      if (v.montant_ocr) { reste(`pièce reliée, montant vérifié sur OCR seulement (${v.raison})`, v); continue; }
+      if (!verdictVerifie(v)) { reste(`pièce reliée, montant vérifié sur OCR seulement (${v.raison})`, v); continue; }
       const biens = (Array.isArray(v.biens) ? v.biens : []).filter((b) => b != null && qp.has(net(b)));
       out.set(l.id, { statut: 'piece-reliee', repli: 'depense-a-categoriser', raison: `pièce reliée : part déductible à lire sur la pièce (étape 5)${biens.length ? ` ; quote-part de ${[...new Set(biens)].join(', ')} non prouvée` : ''} (${v.raison})`, verdict: v.verdict, pieces, entite: null, ...(biens.length ? { quotePart: true } : {}) });
       continue;
