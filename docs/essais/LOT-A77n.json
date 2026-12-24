@@ -1,51 +1,51 @@
 {
  "lot": "A77n",
- "code": "76d35ada52efa645d18f069ff4f1b442aaab0143",
+ "code": "6f0332419a82b22c23672fd00e10ab83493c33b6",
  "cas": [
   {
    "cas": "Banque, comptes suivis 1 à 5 : une ligne de relevé inventée sur chacun.",
    "conforme": true,
-   "resultat": "tests existants verts sans ligne changée (git diff vide sur tests/ hors les deux fichiers du lot) : tests/compta-lotA77a.test.js (journaux BA/BB de la cfg, numérotation propre) ; liste fermée : banque = codes de journaux.* (test « liste construite depuis la config du dépôt »)."
+   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : tests/compta-lotA77a.test.js (journaux BA/BB de la cfg, numérotation propre) ; liste fermée : banque = codes de journaux.* (test « liste construite depuis la config du dépôt »)."
   },
   {
    "cas": "À-nouveaux : bilan d'ouverture inventé.",
    "conforme": true,
-   "resultat": "tests existants verts sans ligne changée (git diff vide sur tests/ hors les deux fichiers du lot) : tests/compta-lotA77a.test.js et compta-lotA77d.test.js (à-nouveaux AN en tête) ; AN dans la liste, refusé en écriture reçue (tests/compta-lotA77n.test.js)."
+   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : tests/compta-lotA77a.test.js et compta-lotA77d.test.js (à-nouveaux AN en tête) ; AN dans la liste, refusé en écriture reçue (tests/compta-lotA77n.test.js)."
   },
   {
    "cas": "Passage : ouverture et clôture d'un compte 512 suivi.",
    "conforme": true,
-   "resultat": "tests existants verts sans ligne changée (git diff vide sur tests/ hors les deux fichiers du lot) : tests/compta-lotA77a.test.js (passage PS ouverture et clôture) ; PS refusé en écriture reçue (tests/compta-lotA77n.test.js)."
+   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : tests/compta-lotA77a.test.js (passage PS ouverture et clôture) ; PS refusé en écriture reçue (tests/compta-lotA77n.test.js)."
   },
   {
    "cas": "Carte à débit différé : un achat de carte inventé.",
    "conforme": true,
-   "resultat": "tests existants verts sans ligne changée (git diff vide sur tests/ hors les deux fichiers du lot) : tests/compta-lotA77a.test.js et A51e (journal CB inchangé) ; CB refusé en écriture reçue (tests/compta-lotA77n.test.js)."
+   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : tests/compta-lotA77a.test.js et A51e (journal CB inchangé) ; CB refusé en écriture reçue (tests/compta-lotA77n.test.js)."
   },
   {
    "cas": "Carte à débit différé : un avoir de carte inventé (remboursement d'un achat).",
    "conforme": true,
-   "resultat": "tests existants verts sans ligne changée (git diff vide sur tests/ hors les deux fichiers du lot) : tests/compta-lotA77a.test.js (avoir de carte au journal CB, sens inverse) ; aucun code changé dans achatCarte (journal-lmnp.js:164)."
+   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : tests/compta-lotA77a.test.js (avoir de carte au journal CB, sens inverse) ; aucun code changé dans achatCarte (journal-lmnp.js:164)."
   },
   {
    "cas": "Prêt : une échéance partagée capital, intérêts, assurance.",
    "conforme": true,
-   "resultat": "tests existants verts sans ligne changée (git diff vide sur tests/ hors les deux fichiers du lot) : tests/compta-lotA77b.test.js et tests/donnees/journal-prets-fige.json identique (journal EP)."
+   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : tests/compta-lotA77b.test.js et tests/donnees/journal-prets-fige.json identique (journal EP)."
   },
   {
    "cas": "Prêt : échéance différée sans ligne de banque (intérêts d'un report).",
    "conforme": true,
-   "resultat": "tests existants verts sans ligne changée (git diff vide sur tests/ hors les deux fichiers du lot) : tests/compta-lotA77m.test.js (échéance différée au journal EP) ; journal-prets.js non modifié."
+   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : tests/compta-lotA77m.test.js (échéance différée au journal EP) ; journal-prets.js non modifié."
   },
   {
    "cas": "Fin d'année : une dotation aux amortissements inventée au 31/12.",
    "conforme": true,
-   "resultat": "tests existants verts sans ligne changée (git diff vide sur tests/ hors les deux fichiers du lot) : tests de journal-fin-annee.js (non modifié) : dotation au journal OD ; libellé « Opérations diverses » pris dans la liste (tests/compta-lotA77n.test.js, envoi « OD » gardé)."
+   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : tests de journal-fin-annee.js (non modifié) : dotation au journal OD ; libellé « Opérations diverses » pris dans la liste (tests/compta-lotA77n.test.js, envoi « OD » gardé)."
   },
   {
    "cas": "Fin d'année : facture à payer (401), intérêts courus, séjour à recevoir (418) et charge constatée d'avance (486) inventés.",
    "conforme": true,
-   "resultat": "tests existants verts sans ligne changée (git diff vide sur tests/ hors les deux fichiers du lot) : journal-fin-annee.js et regularisation.js non modifiés, refus d'un autre code inchangé (journal-fin-annee.js:108)."
+   "resultat": "tests existants verts, aucune ligne existante changée (seuls ajouts : assertions dans A77j, A77k, A77L et arles-brut-1) : journal-fin-annee.js et regularisation.js non modifiés, refus d'un autre code inchangé (journal-fin-annee.js:108)."
   },
   {
    "cas": "Plateforme : un séjour avec sa commission, daté en cours d'année.",
@@ -55,37 +55,37 @@
   {
    "cas": "Plateforme : loyer d'un séjour daté du 31/12.",
    "conforme": true,
-   "resultat": "Aucune règle de date dans le choix du journal : PG écrit dans od.push quelle que soit la date (test source des modules, tests/compta-lotA77n.test.js) ; tests/compta-lotA77h.test.js verts."
+   "resultat": "tests/compta-lotA77n.test.js « plateforme : loyer d'un séjour daté du 31/12 » : sortie de ecrituresPlateformes en PG avec libellé, reçue sans refus."
   },
   {
    "cas": "Plateforme : avoir de plateforme (commission remboursée) ou gérant : compte rendu mensuel négatif.",
    "conforme": true,
-   "resultat": "Code du journal indépendant du signe (od.push unique par module, test source) ; tests A77h (signes, régularisation négative) et A77j verts."
+   "resultat": "tests/compta-lotA77j.test.js « journal » : compte rendu négatif (dépense supérieure au loyer) sorti en PG, reçu sans refus ; tests/compta-lotA77k.test.js parts négatives en PG ; code du journal indépendant du signe."
   },
   {
    "cas": "Autre profil : un séjour d'un bien à facture annuelle de conciergerie.",
    "conforme": true,
-   "resultat": "tests/compta-lotA77n.test.js : journal-autre-profil.js écrit PG (test source), CONFIG_AUTRE_PROFIL finit par PG, version journal-autre-profil-4."
+   "resultat": "tests/compta-lot-arles-brut-1.test.js « lot A77n » : sortie de ecrituresAutreProfil toute en PG, reçue par journalLmnp sans refus ; CONFIG_AUTRE_PROFIL finit par PG, version journal-autre-profil-4."
   },
   {
    "cas": "Gérant : un compte rendu mensuel inventé.",
    "conforme": true,
-   "resultat": "tests/compta-lotA77n.test.js : journal-gerants.js écrit PG (test source), CONFIG_GERANTS finit par PG, version journal-gerants-5 ; tests A77j et A77k verts."
+   "resultat": "tests/compta-lotA77k.test.js « journal » : sortie de ecrituresGerants toute en PG avec libellé, journalLmnp sans refus et écritures PG ; version journal-gerants-5 ; A77j vert."
   },
   {
    "cas": "Gérant : part des lots hors location meublée d'un virement du gérant (journal-gerants-lots.js).",
    "conforme": true,
-   "resultat": "tests/compta-lotA77n.test.js : journal-gerants-lots.js reçoit journal et journalLib par paramètre (test source), aucun code écrit ; tests A77k verts."
+   "resultat": "tests/compta-lotA77k.test.js « journal » : les 12 parts gerant-lots sorties en PG avec libellé, reçues sans refus ; journal-gerants-lots.js reçoit code et libellé par paramètre."
   },
   {
    "cas": "Conciergerie : une facture mensuelle inventée.",
    "conforme": true,
-   "resultat": "tests/compta-lotA77n.test.js : journal-conciergerie.js écrit PG (test source), CONFIG_CONCIERGERIE finit par PG, version journal-conciergerie-2."
+   "resultat": "tests/compta-lotA77L.test.js « lot A77n » : sortie de ecrituresConciergerie toute en PG, reçue par journalLmnp sans refus ; CONFIG_CONCIERGERIE finit par PG sans OD, version journal-conciergerie-2."
   },
   {
    "cas": "Deux écritures PG de même date venues de deux modules (une plateforme, une conciergerie).",
    "conforme": true,
-   "resultat": "tests/compta-lotA77n.test.js « plateforme : un séjour, puis deux calculs » : ordre des écritures reçues inversé, mêmes numéros PG."
+   "resultat": "tests/compta-lotA77n.test.js « deux écritures PG de même date venues de deux modules » : conciergerie et plateforme, ordre reçu inversé, mêmes numéros et même ordre, libellé PG."
   },
   {
    "cas": "Année sans aucune écriture d'intermédiaire.",
@@ -145,7 +145,7 @@
   {
    "cas": "Empreintes : REG.journal_od est dans CONFIG_PLATEFORMES et CONFIG_CONCIERGERIE.",
    "conforme": true,
-   "resultat": "tests/compta-lotA77n.test.js « versions montées et code PG dans les empreintes » : PG code et libellé en fin de tableau des quatre CONFIG_*."
+   "resultat": "tests/compta-lotA77n.test.js « versions montées et code PG dans les empreintes » : PG code et libellé en fin des quatre CONFIG_* ; OD absent de CONFIG_PLATEFORMES et CONFIG_CONCIERGERIE."
   },
   {
    "cas": "Clé base-journal-lmnp réécrite après la mise en ligne.",
@@ -155,7 +155,7 @@
   {
    "cas": "Comparaison au FEC du cabinet (fec-comptes.js, action 63) après le changement de journal.",
    "conforme": true,
-   "resultat": "Aucun filtre « OD » dans compta/preuves/fec-comptes.js ni api/ (grep « 'OD' » : seulement les sociétés, compta/faits) ; tests A63a, A63d, A77d, A77e verts."
+   "resultat": "tests/compta-lotA77n.test.js « comparaison au FEC du cabinet » : comparerFec sur la même écriture en OD (avant) et en PG (après) : comptes, résultat, raisons et compteurs identiques ; aucun filtre « OD » dans fec-comptes.js."
   },
   {
    "cas": "Écran « sans justificatif » entre la mise en ligne et le passage du robot.",
