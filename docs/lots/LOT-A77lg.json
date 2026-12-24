@@ -2,14 +2,14 @@
  "lot": "A77lg",
  "objet": "Lettrage provisoire des comptes 467 d'Airbnb et d'Abritel, rangé à côté du journal ; aucune écriture changée",
  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
- "relecteur": "agents indépendants aeac83cb37c13479b et a6f82bd3cd537f3e3 (réunion avec la recette)",
+ "relecteur": "agents indépendants aeac83cb37c13479b puis a6f82bd3cd537f3e3, a27520ffc5ecdaa0e et a3d4f92c13c8a6a2a (réunions avec la recette)",
  "verdict": "pro",
  "graves": 0,
  "refus": [],
  "base": "3821ab784faa9962b00e52005fc91ad5bda105ce",
- "relu": "239128b5a958e3598a98c5223dce680ccbc39367",
+ "relu": "6eb5b3014f236fb258539744d24e2c0af615af6e",
  "rapport": "docs/lots/LOT-A77lg-relecture.md",
- "rapport_sha256": "f3a82f65b1551382b0be8a426214553a8ceeddddd2d43b72d8ff4162c1ef52ba",
+ "rapport_sha256": "885e22a449b30541ff93b457691418b518feb1fb0b852f51417df9dd90a138db",
  "regles_comptables": [
   "lmnp-lettrage-plateformes"
  ],
