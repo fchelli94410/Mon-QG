@@ -141,7 +141,7 @@
    "service_sature": "« lecture de la base ratée » : l'erreur remonte, rien n'est écrit",
    "donnee_absente": "« exercice suivant sans jeu, sans compte ou sans carte » : inconnue avec la raison"
   },
-  "tests": "suite complète le 24/12/2026 sur adf848f4fe64d41e8e998a523e68528780517386 : 9 598 réussis, 0 échec (253 sautés : écrans ou réglages privés absents ici, joués en recette) ; types et eslint sans erreur",
+  "tests": "suite complète le 24/12/2026 sur adf848f4fe64d41e8e998a523e68528780517386 : 9598 réussis, 0 échec (253 sautés : écrans ou réglages privés absents ici, joués en recette) ; types et eslint sans erreur",
   "retour_arriere": "git revert ; rien n'est branché ni rangé",
   "controle_en_ligne": "rien à voir en ligne : module pas branché ; déjà essayé hors dépôt sur les vrais relevés rangés, sans rien écrire"
  }
