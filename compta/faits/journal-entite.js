@@ -68,7 +68,7 @@ function titresDuJournal({ T, ta, pva, lignes, cfg, od, statuts, journal }) {
       const ok = uneLigne(p.vente) && uneLigne(p.achat);
       const r = ok ? {} : { raison: 'vente ou achat sans une ligne de banque reliée au compte titres' };
       const preuve = `${p.cession} ${p.vente} ${p.achat}`;
-      od.push({ journal, date: p.date, piece: `PV-${p.date}-${i + 1}`, lib: 'Plus-value de cession de titres (relevé des cessions et historique)', source: `plus-value-${p.vente}`, statut: ok ? 'prouve' : 'a-prouver',
+      od.push({ journal, date: p.date, pieceDate: p.date, piece: `PV-${p.date}-${i + 1}`, lib: 'Plus-value de cession de titres (relevé des cessions et historique)', source: `plus-value-${p.vente}`, statut: ok ? 'prouve' : 'a-prouver',
         lignes: [{ compte: String(T.compte), debit: p.montant, credit: 0, statut: ok ? 'prouve' : 'a-prouver', preuve, ...r },
           { compte: String(T.plusValue), debit: 0, credit: p.montant, statut: ok ? 'prouve' : 'a-prouver', preuve, ...r }] });
     }
@@ -77,7 +77,7 @@ function titresDuJournal({ T, ta, pva, lignes, cfg, od, statuts, journal }) {
   if (ta.autresFrais) statuts.push({ quoi: 'frais sur titres', statut: 'a-prouver', raison: `${ta.autresFrais} opération(s) autre qu'achat ou vente avec frais imprimés : non traitées`, comptes });
   for (const [i, o] of ta.operations.entries()) {
     const ok = uneLigne(String(o.cle));
-    od.push({ journal, date: o.date, piece: `TIT-${o.date}-${i + 1}`, lib: 'Frais sur titres (historique du compte-titres)', source: `titres-${o.cle}`, statut: ok ? 'prouve' : 'a-prouver',
+    od.push({ journal, date: o.date, pieceDate: o.date, piece: `TIT-${o.date}-${i + 1}`, lib: 'Frais sur titres (historique du compte-titres)', source: `titres-${o.cle}`, statut: ok ? 'prouve' : 'a-prouver',
       lignes: [{ compte: String(T.frais), debit: o.frais, credit: 0, statut: ok ? 'prouve' : 'a-prouver', preuve: String(o.cle), ...(ok ? {} : { raison: 'opération sans une ligne de banque reliée au compte titres' }) },
         { compte: String(T.compte), debit: 0, credit: o.frais, statut: ok ? 'prouve' : 'a-prouver', preuve: String(o.cle), ...(ok ? {} : { raison: 'opération sans une ligne de banque reliée au compte titres' }) }] });
   }
@@ -636,7 +636,7 @@ function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lig
     const libOk = noms.some((x) => clients[x] === aux && lib.includes(majuscules(x)));
     const preuve = `${f.cle} ; ${RAISON_RATTACHEMENT}`;
     ecrites.push(f);
-    od.push({ journal: V.journal, date: f.date, piece: f.numero, lib: `Facture ${f.numero}`, source: `vente-${f.numero}`, statut: 'prouve',
+    od.push({ journal: V.journal, date: f.date, pieceDate: f.date, piece: f.numero, lib: `Facture ${f.numero}`, source: `vente-${f.numero}`, statut: 'prouve',
       lignes: [
         { compte: String(V.client), aux, auxLib: noms.find((x) => clients[x] === aux) || Object.keys(clients).find((x) => clients[x] === aux), debit: f.ttc, credit: 0, statut: 'prouve', preuve, lettrage: f.numero },
         { compte: produit, debit: 0, credit: f.ht, statut: libOk ? 'prouve' : 'a-prouver', ...(libOk ? { preuve } : { raison: 'vente : nom du client absent du libellé du compte au grand livre du cabinet' }) },
