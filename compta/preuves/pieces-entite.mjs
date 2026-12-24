@@ -82,6 +82,13 @@ export async function journalProvisoire(an, entite, appel, log) {
   return j.controlesOk ? 0 : 1;
 }
 
+/** Lot journal-fige-1 : ligne du robot pour un journal validé (nombres seuls). @param {number} an @param {string} entite @param {any} j réponse du rangement */
+export function ligneFige(an, entite, j) {
+  if (!j.refuse) return `journal ${entite} ${an} figé : journal validé gardé`;
+  const r = j.reecriture;
+  return `::error::journal ${entite} ${an} figé : réécriture refusée : ${r ? `${r.nouvelles} nouvelles, ${r.disparues} disparues, ${r.changees} changées` : 'écarts non comptés'}`;
+}
+
 /** Calculs qui lisent seulement la base, dans l'ordre : ouverture de N+1, journal, forme du FEC, liasse ; aussi pour un passage depuis la base
  * (lot societes-base, compta/preuves/societe-base.mjs). @param {number} an @param {string} entite @param {typeof appli} appel @param {(m: string) => void} log
  * @param {any} cfg @param {{ glEnErreur?: boolean, plaquetteEnErreur?: boolean, jurEnErreur?: boolean }} [rates] pièces non rangées à ce passage */
@@ -90,7 +97,7 @@ export async function calculsEntite(an, entite, appel, log, cfg, { glEnErreur = 
   const j = await appel(`op=journalentite&an=${an}&entite=${entite}`, {});
   if (!j.ok) { log(`::error::journal ${entite} ${an} : ${sansChiffre(j.erreur)}`); return 1; }
   // lot journal-fige-1 : journal validé figé ; nombres seuls (dépôt public), le robot continue (forme du FEC, liasse)
-  if (j.fige) log(j.refuse ? `::error::journal ${entite} ${an} figé : réécriture refusée : ${j.reecriture ? `${j.reecriture.nouvelles} nouvelles, ${j.reecriture.disparues} disparues, ${j.reecriture.changees} changées` : 'écarts non comptés'}` : `journal ${entite} ${an} figé : journal validé gardé`);
+  if (j.fige) log(ligneFige(an, entite, j));
   log(`journal ${entite} ${an} : ${j.ecritures} écritures, lignes de banque ${j.lignesBanque}/${j.lignesAttendues}, équilibre ${j.equilibre ? 'oui' : 'NON'}, soldes de banque ${j.soldesEgaux}/${j.soldes}, ${j.arretes ? `arrêtés ${j.arretes.egaux}/${j.arretes.controles} égaux (${j.arretes.nonControles} non contrôlés sur ${j.arretes.total}), ` : ''}${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver ; grand livre : ${j.comptes} comptes, ${j.egaux} égaux, ${j.ecarts} écarts (${j.sansCause} sans cause)`);
   if (j.ventes) log(j.ventes.lu ? `ventes ${entite} ${an} : ${j.ventes.documents} documents = ${j.ventes.copies} copie(s) + ${j.ventes.sans_numero_date} sans n° ou date + ${j.ventes.factures} facture(s) ; ${j.ventes.exercice} de l'exercice (${j.ventes.hors_exercice} hors exercice), ${j.ventes.ecrites} écrite(s), ${j.ventes.a_prouver} à prouver` : `ventes ${entite} ${an} : non lues`);
   c = Math.max(c, j.controlesOk ? 0 : 1);

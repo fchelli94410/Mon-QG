@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { rangerJournalEntite } from '../api/_compta_journal_entite.js';
 import { creerFaits, stockageMemoire, cleJeu, cleFin } from '../api/_faits.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
+import { ligneFige } from '../compta/preuves/pieces-entite.mjs';
 import { cleValidation, validerJournal, lireFiche, etatGel, empreinteEcritures, VERSION_GEL } from '../compta/preuves/journal-fige.js';
 
 const AN = 2029, M = new Date('2026-12-01T00:00:00Z'), M2 = new Date('2026-12-02T00:00:00Z'), CLE_F = cleValidation('CHELSY', AN);
@@ -173,4 +174,12 @@ test('pannes : lecture en échec = erreur qui remonte ; contenu illisible du jeu
   const f = { version: VERSION_GEL, entite: 'CHELSY', an: AN, jour: '2026-12-01', le: M.toISOString(), auteur: 'utilisateur', cle: cleJeu('journal-chelsy', AN, 'x'), empreinte: 'a'.repeat(64), ecritures: 0 };
   const faits = { lire: async (/** @type {string[]} */ c) => new Map(c.map((k) => [k, k === CLE_F ? f : 'x'])) };
   assert.deepEqual(await etatGel(faits, 'CHELSY', AN), { etat: 'erreur', erreur: 'journal validé modifié' });
+});
+
+test('robot : ligne du journal figé, nombres seuls', async () => {
+  const x = monter(); await x.ranger({ calcul: calcul([E1()]) }); await x.valider();
+  const r = await x.ranger({ calcul: calcul([E1('achat', 1300), E2()]) }); // inventé
+  assert.equal(ligneFige(AN, 'CHELSY', r), `::error::journal CHELSY ${AN} figé : réécriture refusée : 1 nouvelles, 0 disparues, 1 changées`);
+  assert.equal(ligneFige(AN, 'CHELSY', { ...r, reecriture: null }), `::error::journal CHELSY ${AN} figé : réécriture refusée : écarts non comptés`);
+  assert.equal(ligneFige(AN, 'CHELSY', await x.ranger({ calcul: calcul([E1()]) })), `journal CHELSY ${AN} figé : journal validé gardé`);
 });
