@@ -63,6 +63,7 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
   const autreNumero = new Set([...Object.keys(cfg.correspondance || {}), ...Object.keys(cfg.alternatives || {}), ...Object.values(cfg.reprise || {}).map(String)]);
   // lot FCI-71b : libellés du grand livre de l'exercice (totaux[compte].lib) et du PCG pour les seuls comptes créés par la config
   const libGl = (/** @type {string} */ c) => { const t = gl && typeof gl === 'object' && gl.totaux && typeof gl.totaux === 'object' && !Array.isArray(gl.totaux) ? gl.totaux[c] : null; return t && typeof t.lib === 'string' ? t.lib.trim() : ''; };
+  const glDouble = (/** @type {string} */ c) => !!(gl && typeof gl === 'object' && gl.totaux && typeof gl.totaux === 'object' && !Array.isArray(gl.totaux) && gl.totaux[c] && gl.totaux[c].double === true);
   const pcg = libellesPcg === undefined ? {} : pcgLisible(libellesPcg);
   if (!pcg) plus(erreurs, 'libelles-pcg-illisibles');
   const crees = new Set([cfg.attente, cfg.virement_interne].filter((x) => typeof x === 'string' && x).map(String));
@@ -123,6 +124,7 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
       if (autreNumero.has(c)) plus(erreurs, 'libelle-a-verifier');
       else if (avant.comptes.get(c)) compteLib = String(avant.comptes.get(c));
       else if (avant.comptes.has(c)) plus(erreurs, 'libelle-ambigu');
+      else if (glDouble(c)) plus(erreurs, 'libelle-ambigu');
       else if (libGl(c)) { compteLib = libGl(c); plus(dits, 'libelle-gl-n'); }
       else if (crees.has(c) && pcg && pcg[c]) { compteLib = pcg[c]; plus(dits, 'libelle-pcg'); }
       else plus(erreurs, 'compte-sans-libelle');

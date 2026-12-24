@@ -47,6 +47,14 @@ test('cas 5 et 6 : libellé vide au grand livre, ou compte sans aucune source et
   assert.equal(f([L('623800', 100), L('512100', -100)], { gl: GL({}) }).erreurs['compte-sans-libelle'], 1);
 });
 
+test('cas 5 bis : compte imprimé deux fois au grand livre (deux libellés possibles) : « libelle-ambigu », jamais l\'un des deux', () => {
+  const V = req('../config/lecteurs.json')['gl-entite'];
+  const g = glPourForme({ valeur: { version_code: V, totaux: { 467000: { lib: 'B' } }, a_prouver: ['compte 467000 imprimé deux fois'] } });
+  assert.deepEqual(g, { totaux: { 467000: { lib: null, double: true } } });
+  const r = f([L('467000', 100), L('512100', -100)], { gl: g });
+  assert.deepEqual([r.erreurs['libelle-ambigu'], r.erreurs['compte-sans-libelle'], r.dits['libelle-gl-n']], [1, undefined, undefined]);
+});
+
 test('cas 7 : compte créé par la config mais présent au grand livre : libellé du grand livre d\'abord', () => {
   const r = f([L('580000', 100), L('512100', -100)], { gl: GL({ 580000: { lib: 'VIREMENTS INTERNES' } }) });
   assert.deepEqual([r.dits['libelle-gl-n'], r.dits['libelle-pcg']], [1, undefined]);
@@ -57,8 +65,10 @@ test('cas 8 et pannes : grand livre absent, illisible ou sans libellés : aucun 
     const r = f([L('467000', 100), L('512100', -100)], { gl });
     assert.equal(r.erreurs['compte-sans-libelle'], 1, JSON.stringify(gl)); assert.equal(r.dits['libelle-gl-n'], undefined);
   }
-  assert.equal(glPourForme(null), null); assert.equal(glPourForme({ valeur: { totaux: 'x' } }), null);
-  assert.deepEqual(glPourForme({ valeur: { totaux: { 467000: { lib: 'X', debit: 1 } } } }), { totaux: { 467000: { lib: 'X' } } });
+  const V = req('../config/lecteurs.json')['gl-entite'];
+  assert.equal(glPourForme(null), null); assert.equal(glPourForme({ valeur: { version_code: V, totaux: 'x' } }), null);
+  assert.equal(glPourForme({ valeur: { version_code: 'gl-entite-v0', totaux: { 467000: { lib: 'X' } } } }), null, 'autre version du lecteur');
+  assert.deepEqual(glPourForme({ valeur: { version_code: V, totaux: { 467000: { lib: 'X', debit: 1 }, 512000: { debit: 2 } } } }), { totaux: { 467000: { lib: 'X' } } });
 });
 
 test('cas 9 : liste PCG mal formée : ignorée en entier, erreur « libelles-pcg-illisibles »', () => {
@@ -71,4 +81,26 @@ test('cas 9 : liste PCG mal formée : ignorée en entier, erreur « libelles-pcg
 test('cas 10 : sans grand livre ni liste PCG (location meublée) : comportement d\'avant', () => {
   const r = formeFec({ an: AN, journal: { ecritures: [AN_E, E(1, [L('471000', 100), L('512100', -100)])] }, cfg: CFG, communs: COMMUNS, fecAvant: AVANT, siren: SIREN });
   assert.equal(r.erreurs['compte-sans-libelle'], 1); assert.equal(r.erreurs['libelles-pcg-illisibles'], undefined);
+});
+
+test('rangement : grand livre de l\'exercice lu par clé, sources.gl rempli ; absent = null et comportement d\'avant', async () => {
+  const { rangerFormeFec, CLE_FORME } = await import('../api/_compta_fec_forme.js');
+  const { creerFaits, stockageMemoire, cleJeu, cleFin } = await import('../api/_faits.js');
+  const { depotMemoire } = await import('../api/_pieces.js');
+  const V = req('../config/lecteurs.json')['gl-entite'];
+  let tour = 0;
+  const jeu = async (faits, mot, an, valeur) => { const cle = cleJeu(mot, an, valeur); await faits.ajouter([[cle, valeur], [cleFin(mot, an, new Date(Date.UTC(2026, 0, 2, 0, 0, tour++))), { jeu: cle, version_code: 'x' }]]); };
+  const base = async (gl) => {
+    const depot = depotMemoire([]), faits = creerFaits(stockageMemoire()); depot.faits = faits;
+    await jeu(faits, 'journal-fci', AN, { ecritures: [AN_E, E(1, [L('467000', 100), L('512100', -100)])] });
+    if (gl) await jeu(faits, 'gl-fci', AN, gl);
+    return { depot, faits };
+  };
+  const lancer = async (b) => { await rangerFormeFec(AN, 'FCI', { depot: b.depot, faits: b.faits, porte: async () => {}, maintenant: () => '2032-05-20T01:00:00.000Z', siren: SIREN }); return b.depot.etatLire(CLE_FORME('FCI', AN)); };
+  const avec = await lancer(await base({ version_code: V, totaux: { 467000: { lib: 'DEBITEURS DIVERS', debit: 1 } }, a_prouver: [] }));
+  assert.match(avec.sources.gl, /^jeu:gl-fci:/); assert.equal(avec.forme.dits['libelle-gl-n'], 1);
+  assert.doesNotMatch(JSON.stringify(avec.forme), /DEBITEURS|467000/);
+  const sans = await lancer(await base(null));
+  assert.equal(sans.sources.gl, null); assert.equal(sans.forme.dits['libelle-gl-n'], undefined);
+  assert.equal(sans.forme.erreurs['compte-sans-libelle'], avec.forme.erreurs['compte-sans-libelle'] + 1); // sans FEC N-1 : seule la ligne 467000 change
 });

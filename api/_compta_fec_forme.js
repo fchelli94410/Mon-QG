@@ -25,6 +25,7 @@ const COMMUNS = req('../config/journal-entites.json').journaux_communs;
 const LMNP = req('../config/journal-entites.json').lmnp;
 const PLAN_LMNP = req('../config/plan-comptable-lmnp.json');
 const PCG = req('../config/journal-entites.json').libelles_pcg;
+const LECTEURS = req('../config/lecteurs.json');
 export const VERSION_BRANCHE_LMNP = 'forme-lmnp-1';
 export const CLE_FORME = (/** @type {string} */ entite, /** @type {number} */ an) => `base-fec-forme:${entite.toLowerCase()}:${an}`;
 
@@ -32,11 +33,19 @@ const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeo
 const sha = (/** @type {any} */ v) => createHash('sha256').update(canon(v) ?? 'null').digest('hex');
 const empreinte = (/** @type {any} */ v) => sha([v.sources ?? null, v.erreur ?? null, v.forme ?? null]);
 
-/** lot FCI-71b : du jeu gl-<e>:N rangé, seulement les libellés des comptes ; illisible ou absent = null @param {any} jeu */
-export function glPourForme(jeu) {
-  const t = jeu && jeu.valeur && jeu.valeur.totaux;
-  if (!t || typeof t !== 'object' || Array.isArray(t)) return null;
-  return { totaux: Object.fromEntries(Object.entries(t).filter(([, x]) => x && typeof x.lib === 'string').map(([c, x]) => [c, { lib: x.lib }])) };
+/**
+ * lot FCI-71b : du jeu gl-<e>:N rangé, seulement les libellés des comptes. Illisible, sans totaux ou d'une autre version du lecteur = null.
+ * Compte imprimé deux fois (a_prouver « compte X imprimé deux fois ») = deux libellés possibles : { lib: null, double: true }.
+ * @param {any} jeu @param {string} [version] @returns {{ totaux: Record<string, { lib: string | null, double?: true }> } | null}
+ */
+export function glPourForme(jeu, version = LECTEURS['gl-entite']) {
+  const v = jeu && jeu.valeur, t = v && v.totaux;
+  if (!t || typeof t !== 'object' || Array.isArray(t) || v.version_code !== version) return null;
+  const doubles = new Set((Array.isArray(v.a_prouver) ? v.a_prouver : []).map((x) => /^compte (\S+) imprimé deux fois$/.exec(String(x))).filter(Boolean).map((m) => /** @type {RegExpExecArray} */ (m)[1]));
+  /** @type {Record<string, { lib: string | null, double?: true }>} */ const totaux = {};
+  for (const [c, x] of Object.entries(t)) if (doubles.has(c)) totaux[c] = { lib: null, double: true }; else if (x && typeof x.lib === 'string') totaux[c] = { lib: x.lib };
+  for (const c of doubles) totaux[c] = { lib: null, double: true };
+  return { totaux };
 }
 
 /** jeu actif ; introuvable = { perdu: true } ; une panne de lecture lève @param {any} faits @param {string} mot @param {number} an */
