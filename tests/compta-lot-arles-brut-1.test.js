@@ -178,7 +178,7 @@ async function base() {
     await depot.etatEcrire(`base-liasse:${AN}`, { an: AN, version: VERSION_LIASSE, maj: MAJ, banque_maj: MAJ, fec_jeu: jFec, cases: [], juge: null, juge_sha: null, prec_sha: null, accuse_sha: null, prets_sig: null, f2031_jeu: null, interets_courus: { an: AN, statut: 'prouve', complet: true, od: [], total_lu: 0, prets: [], manquants: [], causes: [] },
       fin_lmnp: { sources_sha: await signatureFinLmnp({ fx: faits, an: AN, precA: null }), sejours_a_recevoir: { an: AN, sejours: [], causes: [], a_prouver: [], sans_montant: [], od: [], statut: 'prouve', complet: true } } });
   };
-  const lancer = (o = {}) => rangerJournalLmnp(AN, { depot, faits, banque: async () => ({ ok: true, lignes: banque }), porte: async () => {}, maintenant: () => MAJ, cfgClassement: CFGC, cfgTaxe: CONFIG, biensConnus: [{ id: 'b1', nom: N1, type: 'bien' }], cfg: { ...LMNP, comptes: { BA: '512910' }, journaux: { BA: { code: 'BA', lib: 'Banque A' } } }, ...o });
+  const lancer = (o = {}) => rangerJournalLmnp(AN, { premiereAnnee: 9999, depot, faits, banque: async () => ({ ok: true, lignes: banque }), porte: async () => {}, maintenant: () => MAJ, cfgClassement: CFGC, cfgTaxe: CONFIG, biensConnus: [{ id: 'b1', nom: N1, type: 'bien' }], cfg: { ...LMNP, comptes: { BA: '512910' }, journaux: { BA: { code: 'BA', lib: 'Banque A' } } }, ...o });
   return { depot, faits, jeu, taxe, kT, complet, lancer, lu: () => depot.etatLire(`base-journal-lmnp:${AN}`) };
 }
 
