@@ -151,7 +151,7 @@ function compteur(lignes) {
 /**
  * Causes validées à donner à comparerFec(), sur les lignes du moment. Une cause est entière ou rien : une ligne absente, changée, ou qui n'est
  * plus en trop de son côté (contrepartie apparue, écriture contre-passée, achat « oublié » inscrit dans un autre compte) = à revoir.
- * Charge et immobilisation : une jumelle annulée ne laisse qu'une inscription, et les deux inscriptions dans l'appli sont son erreur : à revoir.
+ * Charge et immobilisation : une jumelle annulée ne laisse qu'une inscription, et les deux inscriptions dans l'appli (mêmes comptes) sont son erreur : à revoir.
  * Limite : une contre-passation ou un achat inscrits en plusieurs lignes, ou dans une ligne groupée, ne se voient pas ici.
  * @param {any} ecrites @param {number} an @param {ReturnType<typeof lignesActuelles>} actuelles
  * @returns {{ ok: boolean, code: string | null, causes: any[], a_revoir: { id: string, raison: string }[] }}
@@ -175,7 +175,7 @@ export function causesPourComparaison(ecrites, an, actuelles) {
   for (const { cause } of lues.filter((x) => !x.raison)) for (const l of cause.jumelles || []) parJumelle.set(cleTrop(l), (parJumelle.get(cleTrop(l)) || 0) + 1);
   const annulee = (/** @type {any} */ c) => (c.jumelles || []).some((/** @type {any} */ l) => reste('cabinet', l.compte, l.debit, l.credit) < (parJumelle.get(cleTrop(l)) || 0));
   const chezNous = (/** @type {any} */ c) => !!c.jumelles && [...comparees(c), ...c.jumelles].every((/** @type {any} */ l) => reste('appli', l.compte, l.debit, l.credit) > 0);
-  const motif = (/** @type {any} */ c) => (annulee(c) ? 'jumelle annulée' : chezNous(c) ? 'charge et immobilisation dans l’appli' : apparue(c) ? 'contrepartie apparue' : null);
+  const motif = (/** @type {any} */ c) => (annulee(c) ? 'jumelle annulée' : !apparue(c) ? null : chezNous(c) ? 'charge et immobilisation dans l’appli' : 'contrepartie apparue');
   const triees = lues.map((x) => ({ ...x, raison: x.raison || motif(x.cause) }));
   return { ok: true, code: null, a_revoir: triees.flatMap(({ cause, raison }) => (raison ? [{ id: cause.id, raison }] : [])),
     causes: triees.filter((x) => !x.raison).map(({ cause: c }) => ({ id: c.id, type: c.type, motif: c.motif, piece: c.piece, bien: c.bien, lignes: c.lignes.map((/** @type {any} */ l) => l.cle), ...(c.jumelles ? { jumelles: c.jumelles.map((/** @type {any} */ l) => l.cle) } : {}) })) };

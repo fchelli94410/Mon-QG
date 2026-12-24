@@ -306,6 +306,13 @@ test('jumelle changée, absente ou annulée par le cabinet : la cause entière e
   assert.equal(vu(DEUX({ f2: ['2031-03-10', immo], f3: ['2031-04-10', [['614000', 0, 4000], [EXPLOITANT, 4000, 0]]] })), 'contrepartie apparue');
 });
 
+test('un autre achat du même montant, inscrit des deux côtés : la cause tient, ce n’est pas une erreur de l’appli', () => {
+  const autreImmo = ['2031-06-10', immo], autreCharge = ['2031-04-01', charge];
+  assert.deepEqual(revoir(pour([CI], DEUX({ f2: autreImmo }, { K3: autreImmo }))), {});
+  const e = DEUX({ f1: ['2031-03-10', immo] }), INV = avecJumelles('INV', paire('K2'), ['cabinet:K1.0'], e);
+  assert.deepEqual(revoir(pour([INV], DEUX({ f1: ['2031-03-10', immo], f2: autreCharge }, { K3: autreCharge }))), {});
+});
+
 test('deux causes à jumelles identiques : une annulation du cabinet met les deux à revoir', () => {
   const cab = { K3: ['2031-03-11', immo], K4: ['2031-03-02', charge] }, e = DEUX({}, cab), A = avecJumelles('A', paire('K1'), ['cabinet:K2.0'], e), B = avecJumelles('B', paire('K3'), ['cabinet:K4.0'], e);
   assert.deepEqual(revoir(pour([A, B], e)), {});
