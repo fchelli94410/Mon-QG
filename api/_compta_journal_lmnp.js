@@ -23,6 +23,7 @@ import { verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
 import { aNouveauxDuFec } from '../compta/faits/journal.js';
 import { BIENS_LMNP, QUOTE_PART_A_PROUVER, biensAQuotePart } from '../compta/preuves/config-lmnp.js';
 import { ecrituresFinAnnee, VERSION_FIN_ANNEE } from '../compta/preuves/journal-fin-annee.js';
+import { avisFonciers, avisRanges } from '../compta/preuves/impots-payes.js';
 import { reglesAbonnements } from '../compta/preuves/abonnements.js';
 import { journalLmnp, VERSION_JOURNAL_LMNP } from '../compta/preuves/journal-lmnp.js';
 import { VERSION_JOURNAL_PRETS } from '../compta/preuves/journal-prets.js';
@@ -45,7 +46,7 @@ const JOURNAL = req('../config/journal-entites.json').lmnp;
 const REGLES_CASES = req('../config/liasse_is.json').resultat;
 /** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */
 const JEUX_LUS_PLATEFORMES = [...JEUX_PLATEFORMES, 'nuits', 'paypal', 'taxe-tva'];
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-21';
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-24';
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
@@ -217,10 +218,13 @@ async function ranger(an, d) {
   // vendeur des pièces reliées à un débit (lot A77h) : une facture de plateforme déjà en charge ; vendeur non lu = nom du fichier, sinon null
   const debits = clesDebits(jeu, verdicts), reliees = piecesReliees(jeu, verdicts), aLire = new Set([...utiles, ...(debits || [])]), aussi = jc.some(Boolean); // pièces de la conciergerie (lot A77L) : celles des documents de ses jeux, à son nom, ou reliées
   // détail imprimé des factures de la conciergerie (lot A26j-5) : texte gardé, par clé exacte ; vide = détail non lu
-  const empreintes = empreintesConciergerie(jc), textesDe = async () => { const m = await lireGroupe(depot, empreintes.map((x) => CLE_TEXTE + x)); return Object.fromEntries(empreintes.map((x) => [x, m.get(CLE_TEXTE + x) ?? null])); };
+  const empreintes = empreintesConciergerie(jc), textesDe = async (/** @type {string[]} */ shas) => { const m = shas.length ? await lireGroupe(depot, shas.map((x) => CLE_TEXTE + x)) : new Map(); return Object.fromEntries(shas.map((x) => [x, m.get(CLE_TEXTE + x) ?? null])); };
+  // avis de taxe foncière prouvés par la liasse (lot foncier-prouve-1) : leur texte gardé, tous les avis rangés de l'année et le jugement des immeubles
+  const finL = liasse.fr.ok && liasse.l && liasse.l.fin_lmnp ? liasse.l.fin_lmnp : null, fonciers = new Set(avisFonciers(finL && finL.impots));
   const lirePieces = async () => {
     const toutes = aLire.size || aussi ? await piecesDeLAnnee(avecFaits, an) : [], lues = toutes.filter((/** @type {any} */ p) => aLire.has(String(p.cle))), deJeu = aussi ? new Set([...piecesConciergerie(toutes, jc), ...toutes.filter((/** @type {any} */ p) => utiles.has(String(p.cle)) || (reliees || []).includes(String(p.cle)))]) : new Set();
-    return { textes: await textesDe(), conciergerie: [...deJeu].map(pieceUtile), pieces: lues.filter((/** @type {any} */ p) => utiles.has(String(p.cle))).map(pieceUtile), debits: debits && debits.flatMap((cle) => { const ps = lues.filter((/** @type {any} */ p) => String(p.cle) === cle); return ps.length ? ps.map((/** @type {any} */ p) => ({ cle, vendeur: p.vendeur || p.nom || null })) : [{ cle, vendeur: null }]; }) };
+    const deTaxe = [...new Set(lues.filter((/** @type {any} */ p) => fonciers.has(String(p.cle)) && p.empreinte_fichier).map((/** @type {any} */ p) => String(p.empreinte_fichier)))].sort();
+    return { textes: await textesDe(empreintes), textes_avis: await textesDe(deTaxe), avis: avisRanges(toutes), conciergerie: [...deJeu].map(pieceUtile), pieces: lues.filter((/** @type {any} */ p) => utiles.has(String(p.cle))).map(pieceUtile), debits: debits && debits.flatMap((cle) => { const ps = lues.filter((/** @type {any} */ p) => String(p.cle) === cle); return ps.length ? ps.map((/** @type {any} */ p) => ({ cle, vendeur: p.vendeur || p.nom || null })) : [{ cle, vendeur: null }]; }) };
   };
   const relues = await lirePieces(), { pieces } = relues, pieces_sha = sha(relues);
   const fin = finAnnee(liasse, an, biens, M.ecrituresFinAnnee, { pieces, biensConnus, comptesPieces: cfg.comptes_pieces, piecesReliees: reliees }), prets = pretsPourLiasse(an, liasse.jr);
@@ -243,7 +247,7 @@ async function ranger(an, d) {
     prets_sig: liasse.jr ? liasse.jr.sig ?? null : null, plateformes: pf.cles, plateformes_sha: sha(plat), autre_profil: ap.cles, autre_profil_sha: sha(aut), gerants: cles_gerants, gerants_sha: sha(ger), conciergerie: cles_conciergerie, conciergerie_sha: sha(con), tva_commissions: cles_tva, tva_commissions_sha: sha(tvaC), config_sha: sha([cfgClassement, cfg, prets.tableaux, biens, biensConnus, CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS, CONFIG_CONCIERGERIE, CONFIG_TVA_COMMISSIONS]) };
   if (arret || !rel) return finir({ erreur: arret }, { erreur: arret }, { ok: false, code: arret });
 
-  const j = M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od: fin.od, odPlateformes: [...plat.od, ...aut.od, ...ger.od, ...con.od, ...tvaC.od], biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus, pieces, biensConnus, decisions: lues.ok ? lues.decisions : null, libelles });
+  const j = M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od: fin.od, odPlateformes: [...plat.od, ...aut.od, ...ger.od, ...con.od, ...tvaC.od], biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus, pieces, biensConnus, decisions: lues.ok ? lues.decisions : null, libelles, taxes: finL ? { impots: finL.impots ?? null, immeubles: finL.immeubles ?? null, avis: relues.avis, textes: relues.textes_avis } : null });
   if (j.erreur) return finir({ erreur: 'journal-en-erreur', detail: j.erreur }, { erreur: 'journal-en-erreur' }, { ok: false, code: 'journal-en-erreur' });
   const fl = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp : null, manquantes = fl && fin.resultat ? dotationsManquantes({ an, tableau: fl.dotations, achatsLus: acquisitionsLues(fl.acquisitions, an), ecartees: fin.resultat.ecartees, refusees: j.listes && j.listes.refusees }) : null;
   const c = fec ? M.comparerFec({ an, cfg, journal: j, fec: fec.lignes, causes: null, calculees: true, dotationsEcartees: manquantes, biensQuotePart: biens }) : { erreur: fecFaux ? 'FEC du cabinet : jeu sans document ou nombre de lignes différent' : 'fec-absent' };

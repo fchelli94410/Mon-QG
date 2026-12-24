@@ -297,6 +297,18 @@ test('A26j-6 : facture d\'un abonnement de la liste (règle « classée », sans
   const x = await voir(cfg); assert.deepEqual([x.compte, x.debit, x.statut], ['626100', 700, 'reliee']); const y = await voir({ ...cfg, abonnements: JOURNAL.abonnements }); assert.deepEqual([y.compte, y.debit, y.statut], ['626100', 700, 'a-prouver']); assert.match(y.raison, /^dette ou créance des à-nouveaux/);
 });
 
+test('foncier-prouve-1 : avis prouvé par la liasse lu par empreinte et transmis au journal avec les avis rangés et les immeubles ; liasse absente = rien ; texte changé ou nouvel avis = refait', async () => {
+  const EMP = 'e'.repeat(64), IMPOTS = { version: 'v', an: AN, prouvees: [{ piece: 'f1#1', nature: 'fonciere', debits: [] }, { piece: 'f1#2', nature: 'cfe', debits: [] }], a_prouver: [] }, IMMEUBLES = { version: 'i', an: AN, immeubles: [] }, vus = [];
+  const b = await base({ verdicts: RELIEE, liasse: { fin_lmnp: { sources_sha: await signatureFinLmnp({ fx: (await base()).faits, an: AN, precA: null }), acquisitions: ACQ, impots: IMPOTS, immeubles: IMMEUBLES } }, cl: { lignes: [C(BANQUE[0], 'perso'), { ...C(BANQUE[1], 'piece'), statut: 'piece-reliee', pieces: ['f1#1'] }, C(BANQUE[2], 'perso'), C(BANQUE[5], 'perso')] } });
+  const ranger = async (/** @type {any[]} */ pieces) => b.depot.etatEcrire(`base-pieces:lmnp:${AN}:f1`, { fichier: 'f1', nom: 'f1.pdf', empreinte: EMP, pieces });
+  await ranger([PIECE]); await b.depot.etatEcrire(`base-pieces-index:lmnp:${AN}`, { ids: ['f1'], nb: { f1: 1 }, maj: MAJ }); await b.depot.etatEcrire(`texte-piece:${EMP}`, { texte: 'un' });
+  const modules = { journalLmnp: (e) => { vus.push(e); return journalLmnp(e); } }, passer = async () => { vus.length = 0; const r = await lancer(b, { biensConnus: BIENS_INV, modules }); assert.equal(r.ok, true); return r; };
+  await passer(); assert.deepEqual(vus[0].taxes, { impots: IMPOTS, immeubles: IMMEUBLES, avis: [], textes: { [EMP]: { texte: 'un' } } }); assert.equal((await passer()).deja, true);
+  await b.depot.etatEcrire(`texte-piece:${EMP}`, { texte: 'deux' }); assert.equal((await passer()).deja, false); assert.deepEqual(vus[0].taxes.textes, { [EMP]: { texte: 'deux' } });
+  await ranger([PIECE, { ...PIECE, rang: 2, type: 'avis-impot' }]); await b.depot.etatEcrire(`base-pieces-index:lmnp:${AN}`, { ids: ['f1'], nb: { f1: 2 }, maj: MAJ }); assert.equal((await passer()).deja, false); assert.deepEqual(vus[0].taxes.avis.map((/** @type {any} */ x) => [x.cle, x.empreinte]), [['f1#2', EMP]]);
+  await b.depot.etatEcrire(`base-liasse:${AN}`, null); await passer(); assert.equal(vus[0].taxes, null);
+});
+
 test('A77f : pièce vide rangée en base = sautée, le journal n\'est jamais arrêté', async () => {
   const b = await avecPiece(); await b.depot.etatEcrire(`base-pieces:lmnp:${AN}:f1`, { fichier: 'f1', nom: 'f1.pdf', pieces: [null, 3, PIECE] }); const r = await lancer(b, { biensConnus: BIENS_INV }); assert.equal(r.ok, true); assert.equal(jambe((await lu(b))[0]).compte, '606300');
 });
