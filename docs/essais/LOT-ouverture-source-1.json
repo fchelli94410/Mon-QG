@@ -1,6 +1,6 @@
 {
  "lot": "ouverture-source-1",
- "code": "828cdd7951bf84f90f7e201b5a74297b8c415c6c",
+ "code": "fc5274329a636844185d9aea14aa18e0301c157d",
  "cas": [
   {
    "cas": "Relevé à cheval sur le 1er janvier (trois comptes réels) : solde imprimé en décembre, puis des opérations de décembre et de janvier.",
@@ -40,7 +40,7 @@
   {
    "cas": "Solde imprimé absent des faits, en double, d'une autre version ou d'un autre texte que le jeu.",
    "conforme": true,
-   "resultat": "tests/ouverture-source.test.js : « solde imprimé absent, en double ou différent » et texte d'un autre jeu"
+   "resultat": "tests/ouverture-source.test.js : « solde imprimé absent, en double ou différent » et « fait d'un autre texte »"
   },
   {
    "cas": "Une opération manque dans la table, ou est en double (deux versions du lecteur), ou le nombre diffère de celui du jeu.",
@@ -100,7 +100,7 @@
   {
    "cas": "Relevé lu par reconnaissance d'image.",
    "conforme": true,
-   "resultat": "tests/ouverture-source.test.js : « relevé lu par image : dit » et texte d'un autre jeu"
+   "resultat": "tests/ouverture-source.test.js : « relevé lu par image : dit » et « fiche absente »"
   },
   {
    "cas": "Date d'une opération mal lue autour du 31/12 : la somme ne le voit pas.",
@@ -110,12 +110,12 @@
   {
    "cas": "Compte dit ouvert après le 1er janvier alors qu'un relevé contient ce jour.",
    "conforme": true,
-   "resultat": "tests/ouverture-source.test.js : « contredit par un relevé »"
+   "resultat": "tests/ouverture-source.test.js : « compte dit ouvert plus tard : tout relevé d'avant sa date… le contredit »"
   },
   {
    "cas": "Raisons rendues.",
    "conforme": true,
-   "resultat": "tests/ouverture-source.test.js : « jeu qui porte un doute » et « jeu changé » : une raison propre au module"
+   "resultat": "tests/ouverture-source.test.js : « raisons propres au module » : texte exact, jamais celui du jeu"
   }
  ]
 }
