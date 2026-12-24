@@ -1,6 +1,6 @@
 {
  "lot": "A26j-3",
- "code": "7027ed1a438d39e1383221d32a0feee000d3c25f",
+ "code": "fc59a8d8c56b0a7135789afca527a43ed99bc9f4",
  "cas": [
   {
    "cas": "Abritel : un paiement d'une ligne, un seul crédit du même montant dans les jours de la configuration",
@@ -50,7 +50,7 @@
   {
    "cas": "Le jeu « taxe-tva » dit la taxe lue, ou peut-être comprise, dans le brut de cette ligne (listes « taxe_dans_706 » et « a_prouver_706 »), alors que son couple est « plateforme »",
    "conforme": true,
-   "resultat": "Conforme en test ; vraies données : quatre réserves du jeu visent d'autres lignes et ne touchent aucune des 8."
+   "resultat": "Conforme en test, avec le vrai calcul du jeu : séjour payé en deux fois, réserve rangée sur un seul paiement, les deux restent à prouver ; vraies données : quatre réserves du jeu visent d'autres lignes et ne touchent aucune des 8."
   },
   {
    "cas": "Abritel : somme reprise payée un exercice suivant",
