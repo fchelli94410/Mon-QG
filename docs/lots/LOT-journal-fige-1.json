@@ -1,15 +1,15 @@
 {
   "lot": "journal-fige-1",
   "auteur": "fil « Vérifier Chelsy 2025 »",
-  "relecteur": "agents indépendants a58ec5db7b7784c20, a7f39764b2cae2021, a749abf3cd132ee91, a1447938ecf08e233, a1958c1f53177e42e (fusion) (code, neufs) ; avant le code : a1c4995e247ac3354 (pro)",
+  "relecteur": "agents indépendants a58ec5db7b7784c20, a7f39764b2cae2021, a749abf3cd132ee91, a1447938ecf08e233, a1958c1f53177e42e, ae5402f34c56fcd4d (fusions) (code, neufs) ; avant le code : a1c4995e247ac3354 (pro)",
   "verdict": "pro",
   "graves": 0,
   "refus": [],
   "regles_comptables": "aucune : aucun montant, compte ni calcul d'écriture ne change ; le lot applique la règle déjà écrite docs/REFERENCE.md règle 15 « Écritures validées non modifiables » (PCG art. 921-3 et 921-4) en refusant de ranger un autre journal par-dessus un journal validé ; aucun journal n'est validé aujourd'hui",
   "base": "2977a41242ba73dfa7f21ac49eda6614ef62f8c6",
-  "relu": "f9a4b2e77eee8fe705393c9208a6383804f42c7c",
+  "relu": "0ec00a3d7df2ea64f602835728974ec7fb858dfa",
   "rapport": "docs/lots/LOT-journal-fige-1-relecture.md",
-  "rapport_sha256": "8bb95edc7efbe7c5b4b7a89e9656405b8e80fe64144be49a96ce7af8c12c6598",
+  "rapport_sha256": "91c2d8cc2a52f17dd695c5327728547d6fbae385a4d54722bc6a4af2ab97aa83",
   "fin": {
     "points": [
       {
@@ -115,7 +115,7 @@
       "service_sature": "test « pannes » : lecture en échec = l'erreur remonte (robot rouge), rien écrit",
       "donnee_absente": "cas 1 : clé de fiche absente = pas validé, rangement inchangé ; cas 8 et 9 à 12 : jeu validé, auteur, jugement ou clé vérifiée absents = refus nommé"
     },
-    "tests": "suite entière sur la fusion 67f46d19 le 24/12/2026 : 10 093 essais, 9 840 réussis, 0 échec, 253 sautés (clé des vraies données absente sur ce poste). Fichiers d'essai : tests/journal-fige.test.js (neuf, 14 essais) ; tests/chelsy-c2-2c5.test.js et tests/fci-b3-78a3c.test.js : leur faux dépôt reçoit seulement « lire », aucune attente changée. config/inventaire.json : module inscrit « moteur ».",
+    "tests": "suite entière sur la 2e fusion 19595799 le 24/12/2026 : 10 145 essais, 9 892 réussis, 0 échec, 253 sautés (clé des vraies données absente sur ce poste). Fichiers d'essai : tests/journal-fige.test.js (neuf, 14 essais) ; tests/chelsy-c2-2c5.test.js et tests/fci-b3-78a3c.test.js : leur faux dépôt reçoit seulement « lire », aucune attente changée. config/inventaire.json : module inscrit « moteur ».",
     "retour_arriere": "git revert du lot : sans fiche en base, rien à défaire ; aucune clé écrite par ce lot",
     "controle_en_ligne": "après la mise en ligne, en lecture seule : aucune clé « journal-valide: » en base (requête par début de clé) ; après le robot Journal de banque CHELSY 2025 : jeu journal-chelsy 2025 rangé comme avant (même nombre d'écritures, aucune ligne « figé » au journal du passage)."
   }
