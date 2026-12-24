@@ -882,7 +882,7 @@
   {"entite": "FCI", "id": "fci-impots", "empreinte": "1a2667d070ba19bd", "exemple": ["fci-ca-courant", "debit", "08.02 Prlv B2B Dgfip TVA"]},
   {"entite": "FCI", "id": "fci-notes-frais", "empreinte": "7855d010f19e109e", "exemple": ["fci-ca-courant", "debit", "10.02 Virement Web Dupont frais km mars"]},
   {"entite": "FCI", "id": "fci-avances", "empreinte": "e30d942b59d672c4", "exemple": ["fci-ca-courant", "debit", "13.02 Virement Remb Cc Asso"]},
-  {"entite": "FCI", "id": "fci-gerant-perso", "empreinte": "59975284062f567d", "exemple": ["fci-ca-courant", "debit", "14.02 Vir Inst vers Jean Dupont Sg"]},
+  {"entite": "FCI", "id": "fci-gerant-perso", "empreinte": "7e4d95a30af869e8", "exemple": ["fci-ca-courant", "debit", "14.02 Vir Inst vers Jean Dupont Sg"]},
   {"entite": "FCI", "id": "fci-interets", "empreinte": "2a537bc1b1361581", "exemple": ["fci-ca-courant", "credit", "16.02 Intérêts Dat Prof Revenu"]},
   {"entite": "FCI", "id": "fci-titres", "empreinte": "516f8bb8c3bbea8c", "exemple": ["fci-ca-titres", "debit", "17.02 Achat Titre Beta"]},
   {"entite": "FCI", "id": "fci-ventes", "empreinte": "ad1eb0492fbe374c", "exemple": ["fci-ca-courant", "credit", "15.02 Virement Ste Alpha | FOURNISSEURS-1Fact 12 Fci"]},

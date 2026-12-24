@@ -460,6 +460,15 @@
           "categorie": {
             "type": "perso"
           },
+          "motif_en_face": {
+            "comptes": [
+              "sg-courant"
+            ],
+            "emetteur": "S.A.R.L. FCI",
+            "motif": "^(?:frais|km)(?:[ /]+(?:km|kilometriques?|depenses?|deplacements?|restauration|supp|et|de|frais))*[ /]+(?:(?:janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec)(?![a-z])|(?:0[1-9]|1[0-2])\\d\\d(?!\\d))",
+            "regle": "fci-notes-frais",
+            "_source": "Lot frais-motif-1 (24/12/2026) : le relevé CA n'imprime pas le motif d'un virement instantané ; le relevé du compte qui reçoit l'imprime (« DE: … | MOTIF: frais km <mois> | REF: … »). Nature lue sur la pièce de banque, jamais une preuve de la dépense."
+          },
           "source": "Relevés CA 2025 : virements instantanés vers le compte personnel du gérant à la Société Générale (« … Sg », « … Gs »)."
         },
         {
