@@ -335,6 +335,7 @@
   "api/_departs_robots.js": "organisation",
   "api/_cible_alerte.js": "organisation",
   "api/_direct.js": "organisation",
+  "api/_octets.js": "organisation",
   "api/_doc_annee.js": "organisation",
   "api/_dossiers.js": "organisation",
   "api/_doublons.js": "partage",
