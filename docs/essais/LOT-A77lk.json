@@ -1,0 +1,146 @@
+{
+  "lot": "A77lk",
+  "code": "7fc5ffce983da6cd1928ef52e59f0ebb8986fc76",
+  "cas": [
+    {
+      "cas": "Facture d'un mois, plusieurs séjours, un versement et un crédit par séjour",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « facture du mois, un versement et un crédit par séjour : un seul groupe, lettre provisoire sans date » réussi : un seul groupe : la ligne de la facture et tous les crédits, somme nulle, une lettre"
+    },
+    {
+      "cas": "Bien d'un autre profil, sans facture : un séjour, un versement, un crédit",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « bien sans facture : chaque séjour écrit seul est lettré avec son crédit » réussi : les deux lignes dans un groupe"
+    },
+    {
+      "cas": "Facture dont la commission diffère de quelques centimes de celle retenue sur les versements",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « commission de la facture différente, même de quelques centimes : rien de lettré, raison dite ; les autres mois le sont » réussi : pas de lettre pour la facture ni pour ses crédits, raison dite ; jamais un écart passé en silence"
+    },
+    {
+      "cas": "Un versement qui paie deux séjours partis dans deux mois différents",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « ventes et commission fausses qui se compensent dans une facture, ou entre deux factures réunies : pas de lettre » réussi : un seul groupe avec les deux factures et tous leurs crédits"
+    },
+    {
+      "cas": "Deux versements du même montant dans les mêmes jours, du même mois ou de deux mois",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « versements du même montant dans les mêmes jours : réunis, même entre deux mois ; aucun appariement choisi » réussi : réunis dans un seul groupe, aucun appariement choisi"
+    },
+    {
+      "cas": "Séjour parti en décembre, versement ou crédit de janvier suivant",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « facture dont un versement n'est pas payé, ou payé après la clôture : rien de lettré, ni la facture ni les crédits reçus » réussi : toute la facture de décembre sans lettre, ses autres crédits aussi, raison dite"
+    },
+    {
+      "cas": "Séjour parti en décembre d'avant, versé en janvier",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « séjour de décembre d'avant versé en janvier, et crédit de début d'année ambigu : pas de lettre » réussi : ligne absente du journal : crédit sans lettre"
+    },
+    {
+      "cas": "Crédit de début d'année qui peut payer un versement de l'exercice d'avant, non lu",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « séjour de décembre d'avant versé en janvier, et crédit de début d'année ambigu : pas de lettre » réussi : pas de lettre, raison de la règle de paiement"
+    },
+    {
+      "cas": "Facture sans récapitulatif, ou mois sans aucun séjour imprimé",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « récapitulatif absent, illisible, vide, ou mois sans séjour : facture sans lettre, raison dite » réussi : sans lettre, raison dite"
+    },
+    {
+      "cas": "Séjour imprimé dont la facture du mois manque au jeu ou est écartée du journal",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « facture du mois absente du jeu ou écartée du journal : ses séjours et ses crédits restent sans lettre » réussi : pas de lettre, raison « ligne du versement absente du journal »"
+    },
+    {
+      "cas": "Ventes de la facture différentes de la somme des séjours, compensées par la commission (net égal)",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « ventes et commission fausses qui se compensent dans une facture, ou entre deux factures réunies : pas de lettre » réussi : pas de lettre : une somme juste ne suffit pas"
+    },
+    {
+      "cas": "Séjour annulé et facturé, statut ou type inconnu, devise étrangère",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « séjour douteux : statut, type, devise, taxe, numéro, montant : pas de lettre pour tout son groupe » réussi : pas de lettre pour le groupe"
+    },
+    {
+      "cas": "Même réservation sur deux lignes, ou sous deux biens",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « même réservation sur deux lignes ou sous deux biens, même versement sous deux biens : pas de lettre » réussi : pas de lettre pour les groupes touchés"
+    },
+    {
+      "cas": "Crédit rejeté ensuite, crédit pas classé avec certitude, crédit sans bien lu",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « crédit rejeté, pas classé avec certitude, sans bien lu ou d'un autre bien : pas de lettre » réussi : pas de lettre"
+    },
+    {
+      "cas": "Crédit d'un autre bien au même montant",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « crédit rejeté, pas classé avec certitude, sans bien lu ou d'un autre bien : pas de lettre » réussi : jamais dans le groupe"
+    },
+    {
+      "cas": "Même séjour écrit deux fois au journal (facture et ligne à part)",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « séjour écrit deux fois, dans la facture et à part : pas de lettre, raison dite sur les deux » réussi : pas de lettre, raison dite"
+    },
+    {
+      "cas": "Bien dont une partie des mois a une facture et l'autre non",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « un mois avec facture, un mois sans : chaque séjour suit sa propre ligne » réussi : chaque séjour suit sa propre ligne : facture du mois, sinon ligne du séjour"
+    },
+    {
+      "cas": "Deux factures du même bien et du même mois",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « deux factures du même bien et du même mois : pas de lettre » réussi : pas de lettre"
+    },
+    {
+      "cas": "Récapitulatif rangé deux fois (même document), ou deux documents différents au même contenu",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « récapitulatif rangé deux fois : compté une fois ; deux documents au même contenu : pas de lettre » réussi : même document : compté une fois ; deux documents : même réservation sur deux lignes, pas de lettre"
+    },
+    {
+      "cas": "Récapitulatif d'un autre exercice, ou versement sans numéro",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « versement sans numéro, d'un autre exercice, nul ou négatif : pas de lettre » réussi : aucune lettre sur ce versement"
+    },
+    {
+      "cas": "Versement de zéro ou négatif (reprise)",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « versement sans numéro, d'un autre exercice, nul ou négatif : pas de lettre » réussi : pas de lettre pour son groupe"
+    },
+    {
+      "cas": "Banque incomplète, factures d'une autre version, jeu illisible",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « banque incomplète, factures d'une autre version ou illisibles, récapitulatifs non lus, jeu absent : aucun groupe, raison dite » réussi : aucun groupe Booking, raison dite ; Airbnb et Abritel inchangés"
+    },
+    {
+      "cas": "Airbnb et Abritel",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lg.test.js, tous les essais réussis (un seul cas adapté : personne sans plateforme) : mêmes groupes, mêmes lettres qu'avant"
+    },
+    {
+      "cas": "Autre exercice, autre personne, ordre des entrées changé, aucun Booking",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « autre exercice, ordre changé : mêmes groupes et mêmes lettres ; entrées non modifiées ; personne sans Booking : aucun compte » réussi : mêmes groupes ; aucun nom de bien ni montant dans le code"
+    },
+    {
+      "cas": "Journal, soldes, statuts, forme rangée",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « autre exercice, ordre changé : mêmes groupes et mêmes lettres ; entrées non modifiées ; personne sans Booking : aucun compte » réussi : inchangés ; le résultat reste « provisoire », sans date ; tests/compta-lotA77d.test.js, tests « A77lg : lettrage rangé à côté du journal » et « A77lk : factures et récapitulatifs Booking passés au lettrage » réussis"
+    },
+    {
+      "cas": "Facture payée par deux versements, dont un seul est payé en banque",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « facture dont un versement n'est pas payé, ou payé après la clôture : rien de lettré, ni la facture ni les crédits reçus » réussi : rien de lettré : ni la facture, ni le crédit reçu"
+    },
+    {
+      "cas": "Même identifiant de versement sous deux biens",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « même réservation sur deux lignes ou sous deux biens, même versement sous deux biens : pas de lettre » réussi : pas de lettre pour ce versement"
+    },
+    {
+      "cas": "Deux factures réunies dont les écarts de commission se compensent",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77lk.test.js, test « ventes et commission fausses qui se compensent dans une facture, ou entre deux factures réunies : pas de lettre » réussi : pas de lettre : chaque facture doit être égale à ses séjours"
+    }
+  ]
+}
