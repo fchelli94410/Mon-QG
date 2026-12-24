@@ -1,0 +1,111 @@
+{
+ "lot": "lmnp-date-piece-1",
+ "code": "3db4143cc647eccebd49faeb784e74a91349efec",
+ "cas": [
+  {
+   "cas": "Écriture de banque (BQ1 à BQ5), environ 1 300 dans le journal 2025.",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 1 et 7 » : banque sans erreur ni dit nouveau"
+  },
+  {
+   "cas": "Échéance de prêt EP (journal = code du journal des prêts de la config et source « echeance| » ou « echeance-differee| », 56 en 2025), date d'écriture = date de l'échéance du tableau lu.",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 2 » : 4 lignes date-piece-echeancier, même source sur un autre journal = non rangée"
+  },
+  {
+   "cas": "Dotation aux amortissements au 31/12 (source « dotation-<an>- », 65 en 2025).",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 3, 4 et 5 » : dotation, regul-1648, regul-418 et passage = 10 lignes date-piece-interne, aucune erreur"
+  },
+  {
+   "cas": "Régularisation de clôture au 31/12 (sources « regul-1648- » ou « regul-418- » : intérêts courus, produits à recevoir, 5 en 2025 ; seules familles reprises, journal-fin-annee.js:221).",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 3, 4 et 5 » : regul-1648- et regul-418- dits internes"
+  },
+  {
+   "cas": "Écriture du journal de passage PS (sources « passage-ouverture| » ou « passage-cloture| », ouverture au 01/01, clôture au 31/12 des 512 de passage, 10 en 2025).",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 3, 4 et 5 » : passage-ouverture et passage-cloture sur PS dits internes ; faux amis de journal au cas 10"
+  },
+  {
+   "cas": "Dette fournisseur 401 de clôture (source « dette-<an>- »), facture datée dans l'exercice, écriture au 31/12.",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 6 et 14 » : ecrituresFinAnnee pose pieceDate = date de facture ; forme : date-piece-lue 2, aucune erreur de date"
+  },
+  {
+   "cas": "À-nouveaux AN au 01/01.",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 1 et 7 » : à-nouveaux toujours date-piece-enregistrement"
+  },
+  {
+   "cas": "Achat par carte CB, facture de conciergerie, compte rendu de gérant, ligne de plateforme ou de l'autre profil (« autre-profil| ») (sans date de pièce rangée tant que A77n et le morceau suivant ne sont pas faits).",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 8, 9 et 10 » : carte, conciergerie, gérant, plateforme, autre profil : date-piece-non-rangee"
+  },
+  {
+   "cas": "Écriture OD d'une source inconnue (ni dotation, ni regul, ni échéance, ni passage) sans date de pièce.",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 8, 9 et 10 » : source zorglub : date-piece-non-rangee"
+  },
+  {
+   "cas": "Source qui ressemble sans être exacte (« dotations-…», « regulX », « regul-401-x », « echeance » sans barre, journal « PS2 », source « passage-ouverture| » sur un autre journal que PS).",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 8, 9 et 10 » : dotations-, dotation de l'an d'avant, regulX, regul-401-x, echeance sans barre, PS2, passage sur OD : tous non rangés"
+  },
+  {
+   "cas": "Écriture avec pieceDate rangée après sa date d'écriture (facture reçue après la clôture).",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 11, 12 et 21 » : date après l'écriture gardée, alerte date-piece-apres-ecriture"
+  },
+  {
+   "cas": "Écriture avec pieceDate rangée avant le 1er janvier de l'exercice (achat de décembre de l'an d'avant).",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 11, 12 et 21 » : date avant l'exercice gardée, alerte date-piece-avant-exercice"
+  },
+  {
+   "cas": "pieceDate présente mais illisible (« 2025-02-30 », « 31/12/2025 », nombre, objet).",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 13 et 19 » : cinq formes illisibles : alerte date-piece-illisible, interne daté, autre non rangé"
+  },
+  {
+   "cas": "Dette 401 dont la date de facture est absente ou d'un autre exercice (déjà refusée par journal-fin-annee : « facture d'un autre exercice »), ou de l'exercice mais impossible (« 2025-02-30 » passée en entrée ; dettes-cloture.js filtre déjà).",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 6 et 14 » : date absente ou autre exercice : aucune écriture ; date impossible : posée, forme compte illisible et non rangée"
+  },
+  {
+   "cas": "Journal d'une société (FCI, CHELSY) : config sans liste de pièces internes, aucune pieceDate rangée.",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 15 » : config de société et config sans liste : mêmes erreurs, aucune alerte ; tests/compta-fec-forme.test.js vert sans changement"
+  },
+  {
+   "cas": "Libellé du journal PG de A77n (config lmnp.journal_intermediaires { code, lib }), présent ou encore absent de la config.",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 16 » : PG lu avec journal_intermediaires ; sans lui, journal-sans-libelle"
+  },
+  {
+   "cas": "Brouillard avec date-piece-non-rangee > 0.",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 17 et 18 » : forme-en-erreur, transmissible false"
+  },
+  {
+   "cas": "Journal LMNP réel 2025 recalculé après la mise en ligne.",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 17 et 18 » : seules échéance, dotation, régularisation et passage sortent de l'erreur (8 lignes) ; carte et gérant restent"
+  },
+  {
+   "cas": "Journal tiré du moteur commun (construireJournal) : toutes les dates de pièce à null.",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 13 et 19 » : journal de construireJournal, pieceDate null partout : aucune alerte"
+  },
+  {
+   "cas": "Liste des natures mal formée dans la config passée (pas une liste de textes non vides, début vide « », code de journal illisible).",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 20 » : sept listes mal formées : natures-pieces-illisibles 1, aucune date conventionnelle"
+  },
+  {
+   "cas": "Écriture interne (dotation) qui porte aussi une pieceDate valide.",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-date-piece.test.js, essai « cas 11, 12 et 21 » : dotation avec date rangée : date-piece-lue, jamais interne"
+  }
+ ]
+}

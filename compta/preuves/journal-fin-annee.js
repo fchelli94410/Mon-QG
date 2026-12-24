@@ -14,7 +14,7 @@ import { compteDette, contextePieces } from './compte-piece.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */ const FIN = req('../../config/fin-lmnp.json'), REG = FIN.regularisation;
 /** @type {any} */ const PLAN = req('../../config/plan-comptable-lmnp.json');
-export const VERSION_FIN_ANNEE = 'journal-fin-annee-2';
+export const VERSION_FIN_ANNEE = 'journal-fin-annee-3'; // lot lmnp-date-piece-1 : date de pièce de la dette 401
 
 const NON_CALCULEES = [
   'part privée des biens à usage mixte', 'factures non parvenues (408)', 'produits constatés d\'avance (487)', 'versements de plateformes en transit', 'créances sur les gérants',
@@ -205,7 +205,7 @@ function dettesFournisseurs({ an, dettes: r, pieces, biensConnus, comptesPieces,
     const j = refus || !x ? { raison: String(refus) } : compteDette(d.cle, d.montant, x);
     if (j.compte === undefined) { ecarter(f, src, d.montant, String(j.raison)); continue; }
     const v = { statut: 'a-prouver', raison: ['compte choisi sur la pièce', ...j.reserves].join(' ; ') };
-    f.proposees.push({ montant: d.montant, regul: '401', od: { journal: REG.journal_od, date: fin, piece: String(d.cle), source: src, lib: `Facture à payer : ${String(d.vendeur || '').slice(0, 100)}`, statut: v.statut,
+    f.proposees.push({ montant: d.montant, regul: '401', od: { journal: REG.journal_od, date: fin, piece: String(d.cle), pieceDate: String(d.date), source: src, lib: `Facture à payer : ${String(d.vendeur || '').slice(0, 100)}`, statut: v.statut,
       lignes: [{ compte: j.compte, debit: d.montant, credit: 0, ...v }, { compte, debit: 0, credit: d.montant, ...v }] } });
   }
   return f;
