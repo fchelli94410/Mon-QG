@@ -1,0 +1,128 @@
+{
+ "lot": "A58q",
+ "demande": [
+  "Étape 58 : montrer les papiers attendus dans la liste déjà en ligne (« Justificatifs manquants » de la location meublée) : la preuve de propriété d'un logement dont aucun appel de syndic n'est retenu et l'inventaire des meubles au 31 décembre, dits « à prouver » avec le papier attendu ; aucun nom de bien en dur dans le code"
+ ],
+ "existant": "Le calcul existe (compta/preuves/immeubles-cedes.js, lot A58d) et son résultat est rangé dans base-liasse › fin_lmnp.immeubles, mais aucun écran ne le montre et sa raison ne nomme pas le papier. L'écran « Justificatifs manquants » (public/sans-justificatif.js, route api/_compta_sans_justificatif.js) est en ligne, lit seulement la base, et a déjà des listes ouvertes par un bouton. L'onglet Papiers de /compta ne montre rien pour une année close et dépend de OneDrive : écarté. Le lot A58p, qui prescrivait à l'écran les pièces à réunir pour un logement sans syndic, est arrêté le 24/12 après deux avis « non » sur ces phrases ; ici l'écran dit seulement ce que le calcul n'a pas retenu, sans prescrire une règle qui n'est pas arrêtée",
+ "preuve_de_fin": "Essais verts, écran vu dans Chromium sur trois tailles ; après mise en ligne : la réponse 2025 nomme les deux papiers attendus, et eux seuls",
+ "methode": "Fonction pure neuve compta/preuves/papiers-attendus.js : elle lit fin_lmnp.immeubles tel qu'il est rangé et rend une liste { papier, pour, detail } ; nom du logement pris dans la configuration des biens par son identifiant, papiers et phrases dans config/papiers-attendus-lmnp.json (une entrée par raison qui est un papier absent). Une raison qui n'est pas un papier absent (date, nom, lot, banque…) est montrée comme « Preuve à contrôler », avec les mots de config/fin-lmnp.json, jamais tue. La route GET lit une clé de plus (base-liasse de l'exercice) et ajoute « papiers_attendus » à sa réponse ; null = pas encore contrôlé, dit à l'écran. Chaque phrase dit un fait du calcul (« pas retenu comme preuve »), jamais « pas rangé », ni la pièce qui suffirait quand la règle n'est pas arrêtée. Une raison commune à tous les logements donne une seule ligne « Tous les logements ». L'écran dit que la liste vient du dernier calcul. Le bouton existe même quand la liste des dépenses est vide ou indisponible. À l'écran : un bouton « Papiers attendus (n) » à côté des deux listes existantes, visible même sans choix ni dépense à vérifier, et une phrase sur l'écran de fin. Aucun montant, aucun calcul, rien d'écrit en base",
+ "cas_reels": [
+  {
+   "cas": "Un logement sans aucun appel de syndic à prouver, quatre autres prouvés, meubles sans inventaire",
+   "attendu": "deux lignes : « Preuve de propriété après {an} » pour ce logement, nommé, avec « Aucun appel du syndic retenu comme preuve » ; « Inventaire des meubles au 31 décembre {an} » ; rien pour les quatre autres",
+   "piege": false
+  },
+  {
+   "cas": "Tout est prouvé (tous les logements, meubles compris)",
+   "attendu": "liste vide, aucun bouton, aucune phrase",
+   "piege": true
+  },
+  {
+   "cas": "Résultat absent (liasse d'avant ce calcul), en erreur ou de forme inattendue",
+   "attendu": "« papiers_attendus » null ; l'écran dit que ces papiers ne sont pas encore contrôlés, jamais « aucun papier attendu »",
+   "piege": true
+  },
+  {
+   "cas": "Logement à prouver pour une raison qui n'est pas un papier absent, ou raison inconnue des réglages",
+   "attendu": "ligne « Preuve à contrôler » avec la raison en mots ; raison inconnue : « à vérifier », jamais un code affiché",
+   "piege": true
+  },
+  {
+   "cas": "Un seul des deux appels du syndic retenu (« preuves.copropriete_debut » ou « copropriete_suivante » rempli)",
+   "attendu": "ligne « Appel du syndic de début {an} » ou « Appel du syndic émis après {an} », selon celui des deux qui est null dans « preuves », avec « Pas encore retenu comme preuve » ; jamais « aucun appel »",
+   "piege": true
+  },
+  {
+   "cas": "Avis de taxe foncière de l'exercice pas reconnu : aucun avis d'impôt rangé, ou un avis rangé qui est peut-être une autre taxe ou n'est pas lu",
+   "attendu": "une seule phrase, vraie dans tous les cas : « Pas reconnu parmi les papiers lus de ce logement » ; jamais « pas rangé »",
+   "piege": true
+  },
+  {
+   "cas": "Résultat d'une autre année ou d'une autre version du calcul",
+   "attendu": "null, dit « pas encore contrôlés »",
+   "piege": true
+  },
+  {
+   "cas": "Logement avec deux raisons, dont un papier absent",
+   "attendu": "une ligne par raison ; rien de caché, pas de doublon",
+   "piege": true
+  },
+  {
+   "cas": "Logement qui n'est plus dans la configuration",
+   "attendu": "ligne gardée, « logement non reconnu » : jamais l'identifiant technique ni une ligne perdue",
+   "piege": true
+  },
+  {
+   "cas": "Aucune dépense à trancher mais des papiers attendus",
+   "attendu": "l'écran de fin ne dit ni « C'est terminé » ni « Aucun justificatif manquant » ; il dit le nombre de papiers et ouvre la liste",
+   "piege": true
+  },
+  {
+   "cas": "Dépenses à trancher et papiers attendus",
+   "attendu": "la file des dépenses et son compteur ne changent pas ; le bouton des papiers est visible en bas",
+   "piege": true
+  },
+  {
+   "cas": "Raison commune à tous les logements (banque ou FEC incomplets, crédit de vente au début de l'année suivante)",
+   "attendu": "une seule ligne « Tous les logements » quand elle les touche tous ; sinon une ligne par logement",
+   "piege": true
+  },
+  {
+   "cas": "Année sans preuves déclarées (2026, année par défaut de l'écran : « preuves-non-declarees »)",
+   "attendu": "ligne « Preuve à contrôler » avec la raison en mots, pour tous les logements ; jamais une liste vide",
+   "piege": true
+  },
+  {
+   "cas": "Comptes à recalculer (liste des dépenses indisponible)",
+   "attendu": "les papiers attendus restent montrés : ils ne dépendent pas du journal",
+   "piege": true
+  },
+  {
+   "cas": "Autre année, autre personne, sans logement",
+   "attendu": "textes avec l'année de la demande ; aucun logement : aucune ligne, meubles compris",
+   "piege": true
+  },
+  {
+   "cas": "Nom de logement avec des caractères spéciaux",
+   "attendu": "échappé à l'écran",
+   "piege": true
+  },
+  {
+   "cas": "Enregistrer ou annuler un choix sur une dépense",
+   "attendu": "inchangé : l'écriture ne lit pas la liasse et ne renvoie pas les papiers",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "« papiers_attendus » absent (ancienne réponse) ou de forme inattendue : l'écran dit « pas encore contrôlés » pour les papiers et garde la liste des dépenses",
+  "service_sature": "Base muette : même message qu'aujourd'hui (503, « réessayez »), jamais une liste vide",
+  "donnee_absente": "Liasse absente ou sans ce calcul : null, dit à l'écran"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a251cf728899f65cd (n'écrit pas le code)",
+  "verdict": "pro",
+  "avis": "Aucune phrase fausse au regard du calcul, aucun manque caché, pas de casse prévisible. À suivre au code : dire que l'autre appel n'est pas encore contrôlé quand un seul est déclaré ; toujours une ligne pour chaque raison, même si les preuves rangées manquent ; ne pas mêler consigne et fait pour la date de l'inventaire ; essayer le cas « tout est prouvé » sur des données inventées. Le lot A58p, plus large, avait eu deux avis « non » et reste arrêté."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Calcul A58d en ligne, vu juste en base le 24/12 après le Classement de 4 h 05"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Écran et route du lot SJ-3 en ligne depuis le 23/12 ; aucun autre fil n'y travaille selon le coordinateur, qui demande ce lot maintenant"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Résultat 2025 lu en base le 24/12, lecture seule"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Ralentir l'écran : une clé de plus, lue en même temps que les autres. Cacher un papier : toute raison donne une ligne"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : aucune donnée écrite"
+  }
+ }
+}

@@ -1,0 +1,62 @@
+{
+ "lot": "recette-limite-1",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant adca961c5c49be87d",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "45edbd4b9363ab8ec0ea323a580a60bbcaed3b17",
+ "relu": "0a0209cc3be397ff61ee8ff087c69a08750685e4",
+ "rapport": "docs/lots/LOT-recette-limite-1-relecture.md",
+ "rapport_sha256": "5eee12d61a2d003abaf00af4a729ceac92670ca7652d3736741e42dc29a299a0",
+ "regles_comptables": "aucune : limite de temps du robot de recette",
+ "fin": {
+  "points": [
+   {
+    "demande": "« Tout de suite : limite portée à 25 minutes, pour débloquer la file » (coordinateur, 24/12 3 h 27 UTC).",
+    "fait": true,
+    "preuve": ".github/workflows/recette.yml, travail « tests » ; tests/tests-ecran.test.js « recette : le travail « tests » a 25 minutes au moins… »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "suite de 15 min 10 s, tout vert (comme le passage 51497458522)",
+    "fait": true,
+    "preuve": "limite lue à 25 dans le fichier par l’essai automatique ; remise à 15, l’essai échoue. Le passage réel sera lu après l’envoi"
+   },
+   {
+    "cas": "suite de 14 min 36 s, tout vert (passage 51493117496)",
+    "fait": true,
+    "preuve": "passage plus court que la limite : aucune autre ligne du travail ne change (différence d’une seule ligne)"
+   },
+   {
+    "cas": "un essai rouge pendant la suite",
+    "fait": true,
+    "preuve": "npm test toujours lancé seul, sans continue-on-error, et mise-en-ligne exige toujours tests et ecrans : vérifié par l’essai et par celui d’à côté"
+   },
+   {
+    "cas": "un essai bloqué sans fin",
+    "fait": true,
+    "preuve": "limite toujours présente et bornée à 35 par l’essai (mise à 60, il échoue)"
+   },
+   {
+    "cas": "deux passages dans la file",
+    "fait": true,
+    "preuve": "groupe « recette » inchangé, un seul passage à la fois"
+   },
+   {
+    "cas": "passage déjà dans la file, sans ce lot",
+    "fait": true,
+    "preuve": "lu sur GitHub : chaque passage prend le fichier du commit qui l’a lancé ; le passage suivant contient ce lot"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/tests-ecran.test.js « recette : le travail « tests » a 25 minutes au moins… » : fichier relu à chaque passage",
+   "service_sature": "tests/tests-ecran.test.js « recette : le travail « tests » a 25 minutes au moins… » : limite toujours présente, 35 au plus",
+   "donnee_absente": "sans objet : aucune donnée lue ; limite absente = essai en échec"
+  },
+  "tests": "Suite entière le 24/12/2026 sur cette version : 0 échec sur environ 9500 essais, 253 sautés (clé des vraies données absente sur ce poste, faits en recette) ; syntaxe, eslint et tsc à 0",
+  "retour_arriere": "git revert du lot",
+  "controle_en_ligne": "Pas encore fait : premier passage qui contient ce lot, travail « tests » fini sans coupure"
+ }
+}

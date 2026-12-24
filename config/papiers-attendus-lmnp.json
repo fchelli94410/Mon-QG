@@ -1,0 +1,31 @@
+{
+  "_quoi": "Lot A58q (étape 58) : papiers attendus à l'écran « Justificatifs manquants », par raison du calcul compta/preuves/immeubles-cedes.js. {an} = exercice. Toute autre raison donne « autre » avec les mots de config/fin-lmnp.json › immeubles.raisons.",
+  "tous": "Tous les logements",
+  "inconnu": "Logement non reconnu",
+  "a_verifier": "À vérifier.",
+  "raisons": {
+    "sans-copropriete": {
+      "papier": "Preuve de propriété après {an}",
+      "detail": "Aucun appel du syndic retenu comme preuve. L’avis de taxe foncière seul ne suffit pas."
+    },
+    "appel-debut": {
+      "papier": "Appel du syndic de début {an}",
+      "detail": "Pas encore retenu comme preuve. L’autre appel n’est pas encore contrôlé."
+    },
+    "appel-suivant": {
+      "papier": "Appel du syndic émis après {an}",
+      "detail": "Pas encore retenu comme preuve. L’autre appel n’est pas encore contrôlé."
+    },
+    "avis-exercice-absent": {
+      "papier": "Avis de taxe foncière {an}",
+      "detail": "Pas reconnu parmi les papiers lus."
+    },
+    "inventaire-absent": {
+      "papier": "Inventaire des meubles au 31 décembre {an}",
+      "detail": "Le calcul n’en retient pas encore."
+    }
+  },
+  "autre": {
+    "papier": "Preuve à contrôler"
+  }
+}
