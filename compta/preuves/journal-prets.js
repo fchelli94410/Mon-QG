@@ -9,12 +9,13 @@
 // Lot A77m : différés hors du restant dû (tableaux « lcl ») au sous-compte 1648 du prêt (charge sans banque, reclassée au 164 quand
 // l'échéance les paie) ; débit rendu par un crédit « ECHE jjmmaaaa » = paire neutre ; échéance payée en plusieurs débits dans le délai
 // de retard déclaré (prets-echeances.js) ; refus par échéance, listés au résumé (echeances_non_partagees : { date, raison }).
+// Lot prets-credit-tiers-1 : un virement reçu d'un tiers au plus tard le jour du débit a pu servir à le payer, jamais le rendre : il ne met pas l'échéance en doute.
 import { LECTEURS_ATTESTATION, dansPeriode, entreeInvalide, lendemain, lireEcheances, tableauxDuPret } from './prets-bilan.js';
 import { interetsTableau, lireAttestationInterets } from './prets-interets.js';
 import { partCentimes, refusPart } from './quote-part.js';
 import { apparierCredits, fenetre, refusVigueur, sousCompte } from './prets-echeances.js';
 
-export const VERSION_JOURNAL_PRETS = 'journal-prets-4';
+export const VERSION_JOURNAL_PRETS = 'journal-prets-5';
 /** débuts de source réservés à ces écritures (refusés dans les écritures reçues) */
 export const SOURCES_PRETS = ['echeance|', 'echeance-differee|'];
 const SANS_DEBIT = 'échéance imprimée non nulle sans débit à la règle du prêt : non débitée dans l\'exercice';
@@ -22,6 +23,20 @@ const FRAIS_DIFFERES = 'des frais peuvent être compris dans les intérêts diff
 const net = (/** @type {any} */ s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const dateOk = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
 const somme = (/** @type {any[]} */ l, /** @type {string} */ k) => l.reduce((t, x) => t + x[k], 0);
+
+/** virement reçu d'un tiers au plus tard le jour du débit : une échéance n'est pas rendue avant d'être prélevée. Réglage credit_tiers (motifs sur le
+ * libellé sans accent ni ponctuation) : motif = virement reçu ; sauf = mot de retour, d'échéance ou de prêt ; banques = noms de la banque de chaque
+ * compte. Réglage, libellé, date ou banque absents ou illisibles = faux, le doute reste @param {any} r réglage */
+function virementDeTiers(r) {
+  const re = (/** @type {any} */ x) => { if (typeof x !== 'string' || !x.trim()) return null; try { return new RegExp(x); } catch { return null; } };
+  const motif = re(r && r.motif), sauf = re(r && r.sauf);
+  return (/** @type {any} */ c, /** @type {any} */ date, /** @type {any} */ compte) => {
+    const banque = r && r.banques && Object.hasOwn(r.banques, String(compte)) ? re(r.banques[compte]) : null;
+    if (!motif || !sauf || !banque || !dateOk(date) || !dateOk(c.date) || c.date > date || typeof c.libelle !== 'string') return false;
+    const lib = c.libelle.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    return motif.test(lib) && !sauf.test(lib) && !banque.test(lib);
+  };
+}
 
 /** quote-part du prêt : { q } (null = prêt entier) ou { refus } */
 function partDuPret(/** @type {any} */ p, /** @type {any[]} */ tabs, /** @type {any} */ quotesParts, /** @type {string[] | null | undefined} */ biens) {
@@ -145,7 +160,7 @@ function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {an
     if (!r.dus0 && ouvert) return refuser('à-nouveau du sous-compte 1648 du prêt sans différés d\'ouverture sur le tableau');
   }
   const apparies = new Set(ap.paires.flatMap((x) => [x.debit.id, x.credit.id]));
-  const rendu = (/** @type {number} */ m) => e.creditsAProuver.some((/** @type {any} */ c) => c.montant === m), parts = partager(ech, q, hors, r.dus0), t = { interets: 0, assurance: 0, capital: 0, part_privee: 0 }, vues = new Set(apparies), pris = new Set(apparies);
+  const deTiers = virementDeTiers(cfg.credit_tiers), rendu = (/** @type {number} */ m, /** @type {any} */ l) => e.creditsAProuver.some((/** @type {any} */ c) => c.montant === m && !deTiers(c, l.date, l.compte)), parts = partager(ech, q, hors, r.dus0), t = { interets: 0, assurance: 0, capital: 0, part_privee: 0 }, vues = new Set(apparies), pris = new Set(apparies);
   /** @type {{ date: string, raison: string }[]} */ const nonPartagees = [];
   // lot A26j-1 : première échéance qui porte des intérêts (après des échéances imprimées à zéro, elle peut couvrir l'exercice d'avant)
   const premiere = (ech.find((/** @type {any} */ x) => x.charge) || {}).date;
@@ -170,7 +185,7 @@ function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {an
       return;
     }
     if (jour.length === 1 && jour[0].ecrite && -jour[0].montant === attendu && !pris.has(jour[0].id)) {
-      const doute = rendu(attendu);
+      const doute = rendu(attendu, jour[0]);
       pris.add(jour[0].id);
       if (doute) { rendues++; out.raisons.push([jour[0].id, RENDU]); } else out.partagees.push(jour[0].id);
       ecrire(`echeance|${jour[0].id}`, { ...x, rendu: doute }, y, attendu - y.capital - y.payes - y.assurance, attendu);
@@ -179,7 +194,7 @@ function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {an
     // lot A77m : échéance payée en plusieurs débits dans le délai de retard déclaré
     const f = fenetre({ x, attendu, lignes, ech, delai: p.delai_retard_jours, pris, an: e.an });
     if (f && f.ok) {
-      const doute = rendu(attendu) || f.debits.some((l) => rendu(-l.montant));
+      const premier = f.debits.reduce((a, l) => (l.date < a.date ? l : a)), doute = rendu(attendu, premier) || f.debits.some((l) => rendu(-l.montant, l));
       for (const l of f.debits) { pris.add(l.id); vues.add(l.id); if (doute) out.raisons.push([l.id, RENDU]); else out.partagees.push(l.id); }
       if (doute) rendues++;
       ecrire(`echeance|${f.debits[0].id}`, { ...x, rendu: doute }, y, attendu - y.capital - y.payes - y.assurance, attendu);
@@ -201,7 +216,7 @@ function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {an
 
 /**
  * Partage des échéances de l'exercice.
- * @param {{ an: number, cfg: any, prets: any[], lignes: { id: string, pret: string, date: string, montant: number, ecrite: boolean, libelle?: string }[], creditsAProuver?: { id?: string, montant: number }[], pretsDouteux?: Map<string, string>, biensQuotePart?: string[] | null, comptesOuverts?: Set<string>, soldesOuverts?: Map<string, number> | null, tableaux?: any[] | null, lus?: Record<string, any> | null, quotesParts?: Record<string, any>, blocage?: string | null }} e
+ * @param {{ an: number, cfg: any, prets: any[], lignes: { id: string, pret: string, date: string, montant: number, ecrite: boolean, libelle?: string, compte?: string }[], creditsAProuver?: { id?: string, montant: number, date?: string, libelle?: string }[], pretsDouteux?: Map<string, string>, biensQuotePart?: string[] | null, comptesOuverts?: Set<string>, soldesOuverts?: Map<string, number> | null, tableaux?: any[] | null, lus?: Record<string, any> | null, quotesParts?: Record<string, any>, blocage?: string | null }} e
  *   lignes : toute ligne de banque dont la règle est celle d'un prêt, quel que soit son statut ; ecrite = ligne ENTIÈRE écrite au compte 164
  *   du prêt, seule partagée ; libelle : libellé de banque (date « ECHE », « solde retard ») ; pretsDouteux : prêt (« * » = tous) → raison
  *   qui empêche tout partage ; biensQuotePart : comme journalLmnp ; creditsAProuver : crédits de l'exercice non prouvés (échéance peut-être

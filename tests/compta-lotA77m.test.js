@@ -30,7 +30,7 @@ test('prêts déjà partagés : mêmes écritures, même résumé qu\'avant le l
   }
 });
 
-test('version du partage montée', () => assert.equal(VERSION_JOURNAL_PRETS, 'journal-prets-4'));
+test('version du partage montée', () => assert.equal(VERSION_JOURNAL_PRETS, 'journal-prets-5'));
 
 // Prêt A : report de deux échéances, montant à payer imprimé à zéro, différés hors du restant dû, soldés le mois suivant (inventé)
 const REPORT = [['2031-05-05', 1000, 100], ['2031-06-05', 0, 0, 0, 0, 98], ['2031-07-05', 0, 0, 0, 0, 195], ['2031-08-05', 1000, 291], APRES];

@@ -127,7 +127,7 @@ test('bien exonéré ou en franchise : TVA de la commission écrite quand même 
 test('réglages : bail reconduit lu sans service = exonéré avec son motif ; bail de l\'exercice pas trouvé = à prouver, raison à jour', () => {
   const m = statutTva(VRAIE.biens.montevrain, VRAIE, 2025), h = statutTva(VRAIE.biens.lehavre, VRAIE, 2025);
   assert.equal(m.statut, 'exonere'); assert.match(m.motif, /bail lu/); for (const an of [2024, 2026, undefined]) { const x = statutTva(VRAIE.biens.montevrain, VRAIE, an); assert.equal(x.statut, 'a-prouver'); assert.match(x.raison, /la pièce lue couvre 2025/); } assert.equal(h.statut, 'a-prouver'); assert.match(h.raison, /2019 et 2020 lus.*n'est pas trouvé/);
-  assert.deepEqual(nomsFactures(VRAIE), ['booking']); for (const x of [null, {}, { autoliquidation: { factures: 3 } }]) assert.deepEqual(nomsFactures(x), []);
+  assert.deepEqual(nomsFactures(VRAIE), ['abritel', 'airbnb', 'booking']); for (const x of [null, {}, { autoliquidation: { factures: 3 } }]) assert.deepEqual(nomsFactures(x), []);
 });
 
 test('données mal formées : jamais une erreur du journal, jamais une écriture', () => {

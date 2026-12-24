@@ -127,14 +127,15 @@ export function causesCalculees({ an, exploitant, lignes, seules, prets, dotatio
   return { causes, non_calculees };
 }
 
-const VENTE = /^706/, COMMISSION = /^622/, jour = (/** @type {string} */ d) => Date.parse(`${d}T00:00:00Z`);
+const VENTE = /^706/, PRODUIT = /^70/, COMMISSION = /^622/, jour = (/** @type {string} */ d) => Date.parse(`${d}T00:00:00Z`);
 /** dernier jour du mois AAAA-MM */
 const finDuMois = (/** @type {string} */ m) => Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0);
 /**
  * Lot A63f : ventes que le cabinet inscrit en une seule ligne, l'appli séjour par séjour (ou loyer par loyer), commissions à part.
  * Un groupe est toujours entier : toutes les ventes du mois au compte, toutes les ventes seules de l'année, ou toutes celles d'un même
  * montant sans commission. Il est retenu si une seule ligne du cabinet, jamais antérieure à sa dernière vente, porte son net au centime.
- * Ligne annulée, avoir, groupes qui se partagent une ligne : aucune cause.
+ * Ligne annulée, avoir, groupes qui se partagent une ligne : aucune cause. Dans un seul mois, seul le mois entier, avec sa date limite,
+ * explique ; une commission commune à deux produits (compte 70) n'explique rien (lot A63f2). Ces refus se font après la recherche des partages.
  * @param {{ lignes: any[], seules: Set<string>, delai: number }} e
  */
 export function causesVentes({ lignes, seules, delai }) {
@@ -155,11 +156,13 @@ export function causesVentes({ lignes, seules, delai }) {
       const coms = ventes.flatMap(commissions), m = -total([...ventes, ...coms], net), derniere = Math.max(...ventes.map((l) => jour(l.date)));
       const en = libres.filter((k) => k.credit === m && jour(k.date) >= derniere && (limite === null || jour(k.date) <= limite));
       if (en.length !== 1 || coms.some((l) => !l.debit) || (!coms.length && ventes.length < 2)) continue;
-      trouves.push({ compte, brut: coms.length > 0, cabinet: en[0].cle, cles: [...ventes, ...coms, en[0]].map((l) => l.cle).sort(parTexte) });
+      const permis = (limite !== null || new Set(ventes.map((l) => l.date.slice(0, 7))).size > 1) && !ventes.some((l) => commissions(l).length && parEcriture.get(l.ecriture).filter((/** @type {any} */ y) => PRODUIT.test(y.compte)).length > 1);
+      trouves.push({ permis, compte, brut: coms.length > 0, cabinet: en[0].cle, cles: [...ventes, ...coms, en[0]].map((l) => l.cle).sort(parTexte) });
     }
   }
-  const uniques = trouves.filter((g, i) => trouves.findIndex((h) => h.cles.join() === g.cles.join()) === i);
-  return uniques.filter((g) => !uniques.some((h) => h !== g && h.cles.some((/** @type {string} */ c) => g.cles.includes(c)))).map((g) => ({ id: `calcul|ventes|${g.compte}|${g.cabinet}`, type: g.brut ? 'brut-ou-net' : 'regroupement', compte: g.compte, lignes: g.cles,
+  // groupes identiques : un seul, permis si l'un d'eux l'est
+  const memes = (/** @type {any} */ g) => trouves.filter((h) => h.cles.join() === g.cles.join()), uniques = trouves.filter((g) => memes(g)[0] === g).map((g) => ({ ...g, permis: memes(g).some((h) => h.permis) }));
+  return uniques.filter((g) => g.permis && !uniques.some((h) => h !== g && h.cles.some((/** @type {string} */ c) => g.cles.includes(c)))).map((g) => ({ id: `calcul|ventes|${g.compte}|${g.cabinet}`, type: g.brut ? 'brut-ou-net' : 'regroupement', compte: g.compte, lignes: g.cles,
     motif: g.brut ? 'ventes nettes de commission en une ligne chez le cabinet ; vente brute et commission séparées dans l\'appli' : 'plusieurs encaissements dans l\'appli, une seule ligne du même total chez le cabinet' }));
 }
 

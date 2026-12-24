@@ -1,0 +1,126 @@
+{
+ "lot": "tva-plateformes-1",
+ "code": "cb9ad6ba0fc0ccb5405a46ad2422824ff3b42068",
+ "cas": [
+  {
+   "cas": "Réservation Airbnb dont la facture, au nom du loueur, imprime la TVA française au taux normal, base + TVA = total, total = frais de l'export",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « facture au nom du loueur » : jugée, aucune écriture ; frais en deux lignes additionnés ; n° de TVA du loueur imprimé : à prouver ; contrôle hors dépôt sur les vraies factures : 77 réservations sur 78 ont leur facture, avec TVA française"
+  },
+  {
+   "cas": "Trois présentations de la facture Airbnb : ancienne adresse et n° de TVA sans « IE », adresse actuelle, et présentation neuve (« Numéro de facture », tableau d'une ligne, « Total des frais, TVA incluse »)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « trois présentations » : lues de la même façon ; contrôle hors dépôt sur les vraies factures : 82 textes sur 82 répondent à une présentation et une seule"
+  },
+  {
+   "cas": "Réservation Airbnb avec des frais et aucune facture rangée (séjour annulé)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « réservation avec des frais et sans facture » : bien, date, réservation et montant dits ; contrôle hors dépôt sur les vraies factures : une seule, le séjour annulé"
+  },
+  {
+   "cas": "Total de la facture différent des frais de l'export, même d'un centime",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « total différent des frais, même d'un centime » : à prouver, écart dit"
+  },
+  {
+   "cas": "Réservation de l'autre profil Airbnb : facture sans TVA, adressée à un autre que le loueur",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « autre profil » : dite au conditionnel, aucune écriture ; contrôle hors dépôt sur les vraies factures : quatre factures de cette sorte"
+  },
+  {
+   "cas": "Même facture, montant suivi de sa valeur en devise étrangère entre parenthèses, et deux centimes d'écart avec l'export",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « autre profil » : montant en euros lu avant la parenthèse, deux centimes d'écart dits"
+  },
+  {
+   "cas": "Facture sans TVA adressée au loueur, avec ou sans mention d'autoliquidation",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « facture sans TVA au nom du loueur, avec ou sans mention » : TVA due par le preneur, pas écrite, dite"
+  },
+  {
+   "cas": "Avoir, total nul ou négatif",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « avoir, total nul ou négatif » : à trancher"
+  },
+  {
+   "cas": "Facture au taux imprimé différent du taux normal, ou base + TVA différents du total",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « taux, pays, TVA ou total imprimés différents » : à prouver"
+  },
+  {
+   "cas": "Facture avec TVA adressée à un autre que le loueur",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « facture avec TVA adressée à un autre » : à prouver, « adressée à un autre que le loueur » dit"
+  },
+  {
+   "cas": "Ligne de régularisation de l'export, sans frais imprimés, à côté de la ligne de réservation",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « régularisation sans frais » : ignorée ; frais absents sur une réservation : illisibles"
+  },
+  {
+   "cas": "Même facture rangée sous deux noms ; deux factures différentes pour une réservation",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « même facture deux fois » : une ; deux différentes : à trancher"
+  },
+  {
+   "cas": "Facture rangée dont la réservation n'est pas dans les jeux de l'exercice (payée l'année d'après)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « facture d'une réservation hors des exports » : ignorée avec TVA ou d'une autre année ; sans TVA et de l'exercice : dite ; date illisible : la facture est comptée comme pas lue"
+  },
+  {
+   "cas": "Texte tronqué, masqué, lu par reconnaissance d'image, ou présentation inconnue",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « texte abîmé, masqué, tronqué… » : compté, jamais jugé, la réservation reste sans facture"
+  },
+  {
+   "cas": "Réservations Abritel avec des frais, aucune facture dans l'appli, OneDrive ni les mails (le rapport annuel n'est pas une facture)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « Abritel » : une ligne par réservation, à fournir"
+  },
+  {
+   "cas": "Ligne Abritel sans frais (remboursement)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « Abritel » : ligne sans frais ignorée"
+  },
+  {
+   "cas": "Une facture Abritel rangée plus tard, de présentation inconnue",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « Abritel » : présentation inconnue dite, réservations toujours à fournir ; le rapport annuel n'est pas pris"
+  },
+  {
+   "cas": "Booking : sept mois facturés, relevé des réservations et récapitulatif des versements donnent les mêmes sept mois",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « Booking : séjours, commissions et factures donnent les mêmes mois » : complète, écritures identiques ; contrôle hors dépôt sur les vraies factures : mêmes sept mois dans les trois sources"
+  },
+  {
+   "cas": "Booking : un mois avec un séjour ou une commission, sans facture",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « Booking : mois avec un séjour ou une commission sans facture » : mois nommé"
+  },
+  {
+   "cas": "Booking : facture plus élevée de deux centimes que le récapitulatif du mois ; facture moins élevée",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « Booking : facture plus élevée de cinq centimes au plus » : couverte ; au-delà ou moins élevée : incomplète"
+  },
+  {
+   "cas": "Booking : jeu des nuits absent, incomplet, douteux ou à fournir pour un mois ; récapitulatif absent ou illisible",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « Booking : jeu des nuits ou récapitulatif absent, incomplet ou douteux » : complétude non prouvée, raison dite"
+  },
+  {
+   "cas": "Booking : séjour de décembre parti en janvier suivant ; mois sans aucun séjour",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « Booking : séjours, commissions et factures… » : séjour parti l'année suivante et mois vides, rien d'attendu"
+  },
+  {
+   "cas": "Jeu airbnb ou abritel absent, illisible ou avec des lignes à prouver ; export de l'autre profil absent",
+   "conforme": true,
+   "resultat": "tests/compta-lot-tva-plateformes-1.test.js, « jeu des réservations absent, illisible ou avec des lignes à prouver » et « autre profil » (export absent) : jamais complet"
+  },
+  {
+   "cas": "Essais d'autres lots qui figent un réglage, une phrase ou une version",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77h, A77g1, compta-lot-tva-factures-texte-2 et tests/regles-choix.json mis à jour (phrase, version, mots cherchés), aucun contrôle retiré ; suite complète avant la relecture : 0 échec"
+  }
+ ]
+}
