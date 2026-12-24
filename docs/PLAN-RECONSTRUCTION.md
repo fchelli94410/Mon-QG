@@ -322,3 +322,4 @@ Seulement ce qui passe le juge de son étape : la lecture des relevés (étape 1
 | « Fait » dès que le code est écrit | « Fait » quand le tableau d'écarts avec un juge extérieur est à 0 € |
 | Le juge, c'étaient nos propres tests | Le juge : relevés, pièces, comptes Fideliance 2025, règles officielles |
 | Chaque fil repart sans mémoire | Ce plan est dans le code ; chaque fil le lit avant de travailler |
+- Lot A77q (24/12/2026, étape 77 a10 et a12) : choix « a-nouveaux-bilan-cloture » complété (PCG art. 112-2) et choix « affectation-resultat-exploitant-individuel » ajouté (résultat N-1 soldé au 108 par une OD du 1er janvier ; CGI art. 38-2), avis d'expert-comptable « pro ». a11 non fermé : le journal de l'étape 77 n'écrit pas encore l'affectation ; réserves du code (perte sans destination au 119, apurement du 119, réserve légale) à régler avec a11. Config seulement, aucun chiffre changé.
