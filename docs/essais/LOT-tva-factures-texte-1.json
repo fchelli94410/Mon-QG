@@ -1,6 +1,6 @@
 {
  "lot": "tva-factures-texte-1",
- "code": "4cfa4b233909cf8664ae18dc252cdd81b9833155",
+ "code": "46e5715bef9fb3f0647c03b753bed796ab666ba3",
  "cas": [
   {
    "cas": "Commission au récapitulatif, facture du même bien, du même mois et du même total rangée en texte",
@@ -45,7 +45,7 @@
   {
    "cas": "Texte tronqué, incomplet ou lu par reconnaissance d'image",
    "conforme": true,
-   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « mois sans facture » : neuf formes, aucune écriture, raison dite"
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « mois sans facture » : neuf formes, aucune écriture, raison dite ; à côté d'une facture valide, l'écriture reste et l'autre papier est dit"
   },
   {
    "cas": "Facture sans mention d'autoliquidation, émetteur en France, ou lignes qui ne font pas le total dû",
@@ -90,7 +90,7 @@
   {
    "cas": "Bien exonéré ou en franchise avec une commission Booking dans l'exercice, ou bail qui ne couvre qu'une partie de l'exercice",
    "conforme": true,
-   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « bien exonéré ou en franchise » : écriture faite dans les deux statuts ; dans les réglages, exonéré seulement là où le bail reconduit est lu et le locataire en place dans l'exercice"
+   "resultat": "tests/compta-lot-tva-factures-texte-1.test.js, essai « bien exonéré ou en franchise » : écriture faite dans les deux statuts ; dans les réglages, exonéré seulement là où le bail reconduit est lu et le locataire en place dans l'exercice et pour cet exercice seulement (les autres années restent à prouver)"
   },
   {
    "cas": "Même facture téléchargée deux fois : empreintes différentes, même numéro de facture, même période, même total",
