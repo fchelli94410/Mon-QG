@@ -1,0 +1,126 @@
+{
+ "lot": "A77g5",
+ "code": "e3d436b5bfb3e10424416a01794f5f7a7e23b3fa",
+ "cas": [
+  {
+   "cas": "Trois « non » de la session connectée, répondus après la fin de l'exercice, relevé PayPal lu en entier",
+   "conforme": true,
+   "resultat": "essai « trois non » : leve vrai, statut declare, date de la dernière réponse, aucun mot « prouvé »"
+  },
+  {
+   "cas": "Aucune réponse rangée (l'état d'aujourd'hui)",
+   "conforme": true,
+   "resultat": "vraie liste de l'exercice jouée hors dépôt : bloqué, trois sans-reponse ; même résultat à l'essai"
+  },
+  {
+   "cas": "Deux réponses sur trois",
+   "conforme": true,
+   "resultat": "essai : bloqué, sans-reponse pour la question générale seule"
+  },
+  {
+   "cas": "Un « oui » avec son texte (vrai risque : achat en ligne payé avec le solde PayPal pour un logement)",
+   "conforme": true,
+   "resultat": "essai : operation-signalee, texte en base, absent du journal du serveur"
+  },
+  {
+   "cas": "Un « oui » sans texte, un choix inconnu, une question inconnue, un champ « par » ou « le » dans le corps, un corps trop long ou illisible",
+   "conforme": true,
+   "resultat": "essai « corps refusés » : treize corps refusés en 400 et deux questions inconnues, rien d'écrit"
+  },
+  {
+   "cas": "POST sans session, avec l'une des deux sessions lecture seule des robots (qg_lecture, qg_ecran), ou avec un jeton de robot",
+   "conforme": true,
+   "resultat": "vraie route et vrai home.js, sessions qg_lecture et qg_ecran fabriquées, jeton : 401 à chaque fois, rien d'écrit"
+  },
+  {
+   "cas": "GET avec l'une des deux sessions lecture seule des robots",
+   "conforme": true,
+   "resultat": "vraie route et vrai home.js : 403 pour les deux sessions de robot"
+  },
+  {
+   "cas": "Livrets : virements internes entre un livret et le compte courant suivi (vrai cas de l'exercice)",
+   "conforme": true,
+   "resultat": "vraie liste jouée : la question d'épargne le dit, livrets nommés avec ce qui a été lu"
+  },
+  {
+   "cas": "Compte bunq dont le relevé annuel entier imprime zéro entré et zéro sorti",
+   "conforme": true,
+   "resultat": "vraie liste jouée : bunq montré sans question ; relevé annuel relu dans OneDrive, zéro entré et zéro sorti"
+  },
+  {
+   "cas": "PayPal : relevé de l'exercice non lu, d'une autre version du lecteur, lu pour une partie de l'année, ou avec des lignes illisibles",
+   "conforme": true,
+   "resultat": "essai : neuf formes du jeu, toutes lecture-absente ; vrai jeu lu en base : version, période et liste vide conformes, donc lu"
+  },
+  {
+   "cas": "Trade Republic : aucun relevé de l'exercice, relevés de l'année suivante seulement",
+   "conforme": true,
+   "resultat": "vraie liste jouée : phrase « aucun relevé de l'année rangé » montrée"
+  },
+  {
+   "cas": "Réponse donnée avant la fin de l'exercice, ou le 31/12 à 23 h 30 à Paris (déjà minuit passé ailleurs), ou le 01/01 à 0 h 30 à Paris (encore le 31 en heure universelle)",
+   "conforme": true,
+   "resultat": "essai : 409 le 31/12 à 23 h 30 à Paris, accepté le 01/01 à 0 h 30 ; vieille réponse trop tôt = reponse-avant-cloture"
+  },
+  {
+   "cas": "Un compte ajouté, une question reformulée ou une preuve changée après la réponse",
+   "conforme": true,
+   "resultat": "essai : six changements, chaque fois liste-changee pour les trois questions, historique gardé"
+  },
+  {
+   "cas": "La personne répond sur un écran affiché avant un changement de la liste",
+   "conforme": true,
+   "resultat": "essai : empreinte d'avant = 409, rien d'écrit"
+  },
+  {
+   "cas": "Réponse « non » puis « oui », puis annulée",
+   "conforme": true,
+   "resultat": "essai : trois entrées d'historique, sans-reponse après l'annulation"
+  },
+  {
+   "cas": "Même réponse envoyée deux fois",
+   "conforme": true,
+   "resultat": "essai : déjà enregistré, une seule entrée"
+  },
+  {
+   "cas": "Réponse d'une autre entité ou d'un autre exercice",
+   "conforme": true,
+   "resultat": "essai : huit formes fausses, toutes attestation-illisible, et le POST répond 500 sans écraser"
+  },
+  {
+   "cas": "Exercice sans liste (l'année suivante aujourd'hui)",
+   "conforme": true,
+   "resultat": "vraie liste jouée pour l'exercice suivant : liste-absente"
+  },
+  {
+   "cas": "Les deux sociétés, FCI et Chelsy",
+   "conforme": true,
+   "resultat": "vraie liste jouée : entite-hors-lot pour FCI et Chelsy ; POST = 409"
+  },
+  {
+   "cas": "Un compte de config/comptes.json, ou un compte hors suivi déjà connu de config/mesures-2026.json, ni suivi sur tout l'exercice, ni dans la liste, ni d'une autre entité",
+   "conforme": true,
+   "resultat": "essai sur les vrais réglages : chaque compte du registre et chaque compte hors suivi connu a sa place, sinon échec"
+  },
+  {
+   "cas": "Vie privée : config, essais et journal du serveur",
+   "conforme": true,
+   "resultat": "essai sur la vraie liste : aucun nombre de quatre chiffres ou plus ; essais des valeurs privées du dépôt verts"
+  },
+  {
+   "cas": "Liste mal faite : aucune question, pas de question générale, compte oublié de toute question ou présent dans deux",
+   "conforme": true,
+   "resultat": "essai : treize listes mal faites, toutes liste-absente, POST = 409"
+  },
+  {
+   "cas": "PayPal : un versement Airbnb de fin d'année cherché et pas retrouvé sur PayPal (vrai cas possible)",
+   "conforme": true,
+   "resultat": "essai : « pas retrouvé sur PayPal » seul, jeu dit incomplet : la lecture compte"
+  },
+  {
+   "cas": "Achat payé avec PayPal mais débité d'un compte courant suivi",
+   "conforme": true,
+   "resultat": "vraie liste jouée : la phrase est dans la question PayPal, avec les cinq comptes courants ; essai qui le contrôle"
+  }
+ ]
+}
