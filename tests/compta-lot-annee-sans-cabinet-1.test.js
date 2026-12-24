@@ -46,10 +46,10 @@ test('serveur : FEC d\'une année sans cabinet cherché dans les deux dossiers, 
   const vide = await serveur(); assert.deepEqual([vide.ok, vide.absent, vide.jamais_range, vide.sans_cabinet], [false, true, true, true]);
   assert.equal(fecNonCompare({ ok: false }, vide), true);
   assert.equal(fecNonCompare({ ok: false }, await serveur({ range: true })), false, 'rangé un jour puis disparu');
-  for (const o of [{ echanges: ['2032-01-05 - FEC 2031 LMNP - appli.txt'] }, { echanges: ['copie fec2031.zip'] }, { archive: ['111111118FEC20311231.txt'] }, { archive: ['vieux FEC_2031.txt'] }, ...['FEC LMNP 2031.txt', 'LMNP 2031 - FEC.txt', 'FEC - 2031.txt', 'FEC_LMNP_20311231.txt', `FEC 2031 LMNP - copie ${SOCIETE}.txt`, '2032-01-05 - LMNP 2031 FEC.txt'].map((n) => ({ echanges: [n] })), { echanges: ['FEC 2031 LMNP.txt'], range: true }]) {
+  for (const o of [{ echanges: ['2032-01-05 - FEC 2031 LMNP - appli.txt'] }, { echanges: ['copie fec2031.zip'] }, { archive: ['111111118FEC20311231.txt'] }, { archive: ['vieux FEC_2031.txt'] }, ...['FEC LMNP 2031.txt', 'LMNP 2031 - FEC.txt', 'FEC - 2031.txt', 'FEC_LMNP_20311231.txt', `FEC 2031 LMNP - copie ${SOCIETE}.txt`, '2032-01-05 - LMNP 2031 FEC.txt', 'FEC 2031-12-31.txt', 'FEC 2031-01 à 2031-12.txt', 'FEC_31122031.txt', 'FEC 20310101.txt', 'FECLMNP2031.txt', '2031FEC.txt', 'FEC-LMNP-2031.txt'].map((n) => ({ echanges: [n] })), { echanges: ['FEC 2031 LMNP.txt'], range: true }]) {
     const r = await serveur(o); assert.match(r.erreur, /à vérifier/); assert.equal(r.absent, undefined); assert.equal(fecNonCompare({ ok: false }, r), false);
   }
-  assert.equal((await serveur({ archive: ['222222226FEC20311231.txt'], echanges: [`FEC 2031 ${SOCIETE} - x.txt`, '2031-01-05 - FEC 2030 LMNP - x.txt', 'FEC 2030 LMNP - reçu 2031-02-03.txt', 'Affectation 2031.pdf'] })).jamais_range, true, 'autre société, autre année');
+  assert.equal((await serveur({ archive: ['222222226FEC20311231.txt'], echanges: [`FEC 2031 ${SOCIETE} - x.txt`, '2031-01-05 - FEC 2030 LMNP - x.txt', '2031-02-03 - FEC 2030 LMNP - reçu 2031-02-03.txt', 'Affectation 2031.pdf'] })).jamais_range, true, 'autre société, autre année');
   for (const p of ['change', 'archive']) assert.match((await serveur({ perdus: [p] })).erreur, /introuvable/);
   await assert.rejects(serveur({ panne: true }), /503/);
   const r = await rangerFec('at', 2030, { cabinet: CABINET, faits: /** @type {any} */ ({ jeuActif: async () => null }), choisir: async () => null });
@@ -115,5 +115,10 @@ for (const nom of ['intermediaires', 'classement']) test(`robot ${nom} en entier
     assert.match(deux({ ok: false, sans_cabinet: true, erreur: 'FEC trouvé pour une année sans cabinet' }), new RegExp(`error::FEC ${AN + 1} en faits`));
   }
   const avec = robot(nom, AN, BASE); assert.doesNotMatch(avec.dit, /cabinet/); assert.equal(avec.code, 1);
-  if (nom === 'classement') { assert.match(avec.dit, new RegExp(`ÉCART FEC ${AN} absent`)); assert.doesNotMatch(avec.dit, /APPEL fecfaits/); }
+  if (nom === 'classement') {
+    // vraies règles, libellés inventés : ligne sans règle, ligne qui attend sa pièce, virement interne sans l'autre côté
+    const ligne = (/** @type {number} */ rang, /** @type {string} */ libelle) => ({ id: `l${rang}`, releve: 'r', compte: 'SG', rang, date: `${AN + 1}-03-0${rang}`, montant: -1000 * rang, libelle });
+    const pris = robot(nom, AN + 1, { ...BASE, [`fecfaits:${AN + 1}`]: ABSENT, lignes: { ok: true, lignes: [ligne(1, 'ZZZ INVENTE'), ligne(2, 'PRLV ACCM EAU INVENTE'), ligne(3, 'VIR EPARGNE EXPRESS')] } }).dit;
+    for (const re of [/ÉCART 1 ligne\(s\) sans règle/, /ÉCART pieces : 1 ligne/, /ÉCART interne : 1 virement/, /comptes et prêts non comparés.*virements internes : écart/]) assert.match(pris, re);
+ assert.match(avec.dit, new RegExp(`ÉCART FEC ${AN} absent`)); assert.doesNotMatch(avec.dit, /APPEL fecfaits/); }
 });
