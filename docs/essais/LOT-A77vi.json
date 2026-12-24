@@ -1,6 +1,6 @@
 {
   "lot": "A77vi",
-  "code": "dd75a2dfbf85a8186f9107e32b9ff04970e5ac99",
+  "code": "f0f9072fec19fa6eb2c3b4982d9b08b53b4892a5",
   "cas": [
     {
       "cas": "Virement instantané débité puis « Annul. » le même jour, même bénéficiaire",
@@ -60,7 +60,7 @@
     {
       "cas": "Débit classé en charge, en pièce reliée, en prêt ou déjà annulé",
       "conforme": true,
-      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-22 : au journal : charge, dépense privée et prêt de même montant qu'un retour : leur sort ne change pas » réussi : jamais pris par cette règle : son traitement ne change pas"
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-22 : au journal : débit classé en charge, en pièce reliée, en prêt, privé ou déjà annulé : jamais pris par un retour de même montant » réussi : jamais pris par cette règle : son traitement ne change pas"
     },
     {
       "cas": "Bénéficiaire vide, coupé, ou forme de libellé inconnue ; suite de signes après la barre",
