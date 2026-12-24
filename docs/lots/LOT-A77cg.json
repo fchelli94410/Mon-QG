@@ -15,13 +15,9 @@
   "points": [
    {
     "demande": "Étape 77, c5 et g4, part des gérants et de la conciergerie : « Chaque écriture porte sa vraie pièce (document, page, ligne), sinon elle dit « sans pièce » ; plus jamais un code interne montré comme une pièce ; et chaque signal « à prouver » porte un code de cause fermé avec la référence de la ligne. La liste des codes doit être commune. »",
-    "fait": true,
-    "preuve": "tests/compta-lotA77cg.test.js, test « gérant : chaque ligne dit son document, sa page et sa ligne ; reliée sans cause ; part des autres lots : son récapitulatif et sa cause » ; tests/compta-lotA77cg.test.js, test « conciergerie : toute la facture est la pièce ; achat à prouver, seul à porter une cause ; facture sans paiement : ses causes ; jamais le nom du fichier » ; tests/compta-lotA77cg.test.js, test « causes : une par raison, sans double, dans l'ordre ; texte non prévu = cause-inconnue ; réserve de réglage jugée entière ; loyer qui met en doute une charge »"
-   },
-   {
-    "demande": "Page et ligne des comptes rendus du second gérant (douze documents)",
     "fait": false,
-    "raison": "le texte gardé de ces documents n'est pas celui qui a été lu (empreintes différentes) : une page comptée dedans pourrait être fausse. Le document est dit, page et ligne restent vides. À reprendre quand le texte lu sera gardé."
+    "raison": "Fait pour Montévrain, la part des autres lots et la conciergerie ; un reste : page et ligne des comptes rendus du second gérant (douze documents) ; le texte gardé de ces documents n'est pas celui qui a été lu (empreintes différentes) : une page comptée dedans pourrait être fausse. Le document est dit, page et ligne restent vides. À reprendre quand le texte lu sera gardé.",
+    "preuve": "tests/compta-lotA77cg.test.js, test « gérant : chaque ligne dit son document, sa page et sa ligne ; reliée sans cause ; part des autres lots : son récapitulatif et sa cause » ; tests/compta-lotA77cg.test.js, test « conciergerie : toute la facture est la pièce ; achat à prouver, seul à porter une cause ; facture sans paiement : ses causes ; jamais le nom du fichier » ; tests/compta-lotA77cg.test.js, test « causes : une par raison, sans double, dans l'ordre ; texte non prévu = cause-inconnue ; réserve de réglage jugée entière ; loyer qui met en doute une charge »"
    }
   ],
   "cas": [
