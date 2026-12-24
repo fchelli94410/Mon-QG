@@ -1,0 +1,93 @@
+{
+ "lot": "FCI-71e",
+ "demande": [
+  "Étape 71 (ordre du coordinateur du 24/12/2026 3 h 39 et 4 h 34 UTC) : forme du FEC de FCI et Chelsy ; régler les 90 « libellé à vérifier » (comptes de l'appli numérotés autrement que chez le cabinet) sans toucher journal-entite.js.",
+  "Libellé d'un compte renuméroté : lu au compte du cabinet que la config déclare équivalent (reprise : compte du FEC N-1 repris sous ce numéro ; correspondance : compte du grand livre de l'exercice), dans cet ordre ; jamais pour un compte qui a aussi des « alternatives » (équivalence non unique) ; jamais deviné."
+ ],
+ "existant": "compta/preuves/forme-fec.js l.63 et l.145 : un compte présent dans cfg.correspondance, cfg.alternatives ou en valeur de cfg.reprise compte « libelle-a-verifier » sans libellé. Sens des tables (config/journal-entites.json, compta/faits/journal-entite.js) : reprise { compte du FEC N-1 : compte de l'appli } sert aux à-nouveaux (l.144-145) ; correspondance { compte de l'appli : compte du grand livre } sert à la comparaison au grand livre et lit déjà son libellé (l.128) ; alternatives { compte de l'appli : [comptes où le cabinet a pu passer la même chose] } = équivalence non unique. Lot FCI-71b : grand livre de l'exercice lu (glPourForme, doubles marqués). Lu en base (journal 2025, gl-entite-v4, lecture seule) : FCI 44 lignes = 411000 (20) → 41, 401000 (9) → 40, 627100 (10) → 627501, 767100 (5) → 767300, libellé présent au grand livre pour les 4 ; Chelsy 46 lignes = 627800 (15) → 627500, 613200 (12) → 613000, 401000 (5) → reprise 401 et correspondance 40, 518800 (4) → reprise et correspondance 518000, 512200 (1) avec alternatives, 455000/455001/455002 (9) avec alternatives seulement.",
+ "preuve_de_fin": "Tests sur données inventées, un par cas ; npm test 0 échec. En ligne, après le recalcul de FCI et Chelsy : base-fec-forme:fci:2025 « libelle-a-verifier » 44 → 0, chelsy:2025 46 → 10 (512200 et les 455 à alternatives), dit « libelle-correspondance » compté ; VERSION_FORME_FEC forme-fec-6 ; statut toujours « forme-en-erreur » si d'autres erreurs restent. Compte rendu des essais : chaque paire utilisée (compte de l'appli → compte du cabinet, source) listée pour vérification une par une ; la source des paires de correspondance FCI (absente de la config) est signalée pour un lot suivant.",
+ "cas_reels": [
+  {
+   "cas": "Compte de l'appli en correspondance, sans reprise ni alternatives, dont le compte du grand livre a un libellé (vrai cas : FCI 411000, 401000, 627100, 767100 ; Chelsy 627800, 613200).",
+   "attendu": "Libellé du compte du grand livre, dit « libelle-correspondance ».",
+   "piege": false
+  },
+  {
+   "cas": "Compte de l'appli repris d'un compte du FEC N-1 (reprise) et aussi en correspondance (vrai cas Chelsy : 401000 ← 401 et → 40 ; 518800 ← 518000 et → 518000).",
+   "attendu": "Libellé du FEC N-1 du compte repris d'abord (même ordre qu'un compte non renuméroté : FEC N-1 puis grand livre) ; sinon celui du grand livre.",
+   "piege": true
+  },
+  {
+   "cas": "Compte de l'appli qui a des alternatives (vrai cas Chelsy : 512200, 455000, 455001, 455002).",
+   "attendu": "Inchangé : « libelle-a-verifier » ; jamais le libellé d'un des comptes possibles.",
+   "piege": true
+  },
+  {
+   "cas": "Plusieurs comptes du FEC N-1 repris sous le même compte de l'appli, de libellés différents ; ou compte repris dont le libellé est ambigu au FEC N-1.",
+   "attendu": "« libelle-ambigu », sans lire le grand livre.",
+   "piege": true
+  },
+  {
+   "cas": "Compte du grand livre de la correspondance imprimé deux fois, sans libellé ou absent ; grand livre absent ou ignoré.",
+   "attendu": "Deux fois : « libelle-ambigu ». Sans libellé, absent ou grand livre ignoré : « libelle-a-verifier » comme aujourd'hui.",
+   "piege": true
+  },
+  {
+   "cas": "Correspondance vers un numéro que la config écrit mal (vide, pas une chaîne).",
+   "attendu": "Ignorée : « libelle-a-verifier ».",
+   "piege": true
+  },
+  {
+   "cas": "Compte non renuméroté.",
+   "attendu": "Inchangé (FEC N-1, grand livre, PCG, lots FCI-71b).",
+   "piege": false
+  },
+  {
+   "cas": "Location meublée (LMNP) : la branche n'a ni grand livre ni ces tables.",
+   "attendu": "Inchangé.",
+   "piege": false
+  },
+  {
+   "cas": "Deux comptes de l'appli qui renvoient au même compte du cabinet, ou compte du cabinet aussi employé tel quel dans le journal de l'appli (ex. 627500 et 627800 → 627500).",
+   "attendu": "Libellé pris (il est lu pour chacun), mais alerte « libelle-partage » par ligne : l'équivalence n'est plus un pour un, à revoir dans la config.",
+   "piege": true
+  },
+  {
+   "cas": "Compte à la fois en reprise et en correspondance dont les deux libellés lus diffèrent (vrai cas possible Chelsy 401000 : 401 au FEC N-1, 40 au grand livre).",
+   "attendu": "Libellé du FEC N-1 (ordre), et alerte « libelles-differents » par ligne.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Grand livre illisible ou d'une autre version : glPourForme rend null (lot FCI-71b), seul le FEC N-1 reste lu.",
+  "service_sature": "Lecture en panne : rien d'écrit (chemin existant, lecture-ratee).",
+  "donnee_absente": "Aucune source : « libelle-a-verifier » comme aujourd'hui."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots FCI-71b, 71c, 71d en recette (21c0e663) ; ce lot part de cette version."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/forme-fec.js : aucune branche claude/ active ne le change par rapport à la recette (regardées avant le code) ; journal-entite.js et config non touchés."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Jeux journal et gl 2025 de FCI et Chelsy lus par clé (lecture seule) ; essais sur données inventées."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Libellé seulement, dans un FEC brouillard jamais transmissible ; aucun montant, compte, statut ni écriture ; un compte à équivalence non unique (alternatives) reste à vérifier."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot (fiche propre) ; la forme est recalculée au passage suivant du robot."
+  }
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a6f37d8ac1d609758 (expert-comptable et lead développeur, neuf, indépendant de l'auteur)",
+  "verdict": "pro",
+  "avis": "Libellé lu (imprimé au FEC N-1 ou au grand livre), lien déclaré en config et déjà utilisé pour les à-nouveaux et la comparaison ; CompteLib = libellé du compte (A47 A-1, BOI-CF-IOR-60-40-20), le compte sous deux numéros ; alternatives exclues à juste titre ; dit en trace ; brouillard. 0 GRAVE. MOYEN repris avant code : cas « deux comptes vers un même compte du cabinet » (alerte libelle-partage), paires listées au compte rendu et source des paires FCI signalée. FAIBLE repris : alerte libelles-differents ; comptes 44 → 0 et 46 → 10 cohérents ; tests sur données inventées."
+ }
+}

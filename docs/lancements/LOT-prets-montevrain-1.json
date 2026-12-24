@@ -1,0 +1,133 @@
+{
+ "lot": "prets-montevrain-1",
+ "demande": [
+  "Raison « echeances-de-pret-incompletes » du journal LMNP (étape 77, g2) : règle de banque du nouveau dossier du prêt B, reste du lot A77m",
+  "Chaque échéance du prêt B est partagée quand un tableau de la banque imprime le montant débité, au centime ; sinon elle reste à prouver avec sa raison"
+ ],
+ "existant": "compta/preuves/journal-prets.js partage déjà une échéance égale au tableau en vigueur et enchaîne des tableaux successifs : aucun changement. compta/preuves/prets-bilan.js › lireEcheances est le seul lecteur de tableaux (ca, lcl, lcl-num, bred). config/liasses-deposees.json › prets déclare trois tableaux du prêt B et une attestation. Le lot A77m disait qu'aucune pièce ne prouvait la nouvelle assurance : la pièce existe, un tableau réédité par la banque après modification financière, déjà lu et gardé en base (texte-piece, fiche base-pieces), mais pas déclaré. Le débit du nouveau dossier tombe dans la règle générale pret-lcl-autre. Courbevoie (crédit d'une autre banque du même montant) demande journal-lmnp.js : autre lot.",
+ "preuve_de_fin": "Essai hors dépôt sur les vrais tableaux et les vrais débits : douze échéances sur douze partagées, aucun débit laissé avec une raison (les lignes d'intérêts et d'assurance gardent les leurs : attestation contraire, première échéance, offre de prêt), intérêts égaux au total déjà prouvé par ailleurs ; en ligne après un Classement : même résultat, autres prêts inchangés. Chaque cas ci-dessous a son essai.",
+ "cas_reels": [
+  {
+   "cas": "Trois débits du printemps plus bas que l'échéance du premier tableau, égaux à celle du tableau réédité",
+   "attendu": "partagés au centime : intérêts, assurance, part privée, capital",
+   "piege": false
+  },
+  {
+   "cas": "Échéance du mois de la réédition, débitée à l'ancien montant",
+   "attendu": "partagée par l'ancien tableau, dont la période s'arrête ce jour-là ; la première ligne « ECH » du tableau réédité sert seulement de restant d'avant",
+   "piege": true
+  },
+  {
+   "cas": "Tableau réédité : première ligne « ECH » puis lignes numérotées, six montants, sans colonne de différés",
+   "attendu": "lu en entier ; échéance = somme des colonnes et restant enchaîné, ligne par ligne",
+   "piege": false
+  },
+  {
+   "cas": "Le même tableau en texte à espaces simples (texte gardé en base) et en texte à colonnes (robot)",
+   "attendu": "mêmes échéances lues dans les deux textes",
+   "piege": true
+  },
+  {
+   "cas": "Ligne « ECH » ailleurs qu'en premier, ligne à cinq ou sept montants, reste de texte sur la ligne, restant pas enchaîné",
+   "attendu": "tableau illisible avec sa raison, jamais une ligne sautée",
+   "piege": true
+  },
+  {
+   "cas": "Tableau réédité sans ligne « ECH » en tête, ou retenu dès sa première ligne sans rien avant",
+   "attendu": "première échéance non contrôlée : refus existant, sauf raccord au tableau d'avant",
+   "piege": true
+  },
+  {
+   "cas": "Trois tableaux qui se suivent : report accordé en juin, puis nouveau prêt en novembre",
+   "attendu": "périodes contiguës, restants raccordés d'un tableau au suivant ; intérêts différés comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Décembre : ancienne échéance débitée puis rendue, et assurance du nouveau dossier débitée le même jour",
+   "attendu": "la paire s'annule ; le débit du nouveau dossier est rattaché au prêt et partagé en assurance et part privée",
+   "piege": true
+  },
+  {
+   "cas": "Débit d'un autre dossier de la même banque, numéro qui finit autrement ou plus long",
+   "attendu": "reste dans la règle générale, à prouver ; jamais rattaché à ce prêt",
+   "piege": true
+  },
+  {
+   "cas": "Libellé du nouveau dossier suivi d'un pied de page",
+   "attendu": "rattaché quand même au prêt",
+   "piege": true
+  },
+  {
+   "cas": "Autres prêts et échéances déjà partagées du prêt B",
+   "attendu": "mêmes écritures, au centime",
+   "piege": false
+  },
+  {
+   "cas": "Prêt B complet mais à-nouveau du cabinet différent du tableau de la banque",
+   "attendu": "l'écart de capital restant dû est dit par le contrôle existant, rien n'est corrigé",
+   "piege": true
+  },
+  {
+   "cas": "Passage « depuis la base » avant tout passage complet : le tableau n'a jamais été lu par le robot",
+   "attendu": "rangé depuis le texte gardé en base, contrôlé par le lecteur, avant le journal ; rangement réussi : aucune échéance déjà partagée n'est perdue",
+   "piege": true
+  },
+  {
+   "cas": "Tableau déclaré mais pas rangé (texte absent, tronqué, refusé, base saturée) alors que des échéances du prêt étaient déjà partagées",
+   "attendu": "tout le prêt repasse à prouver avec une raison visible, débits entiers au compte de l'emprunt, aucun chiffre faux, autres prêts inchangés ; retour automatique dès que le tableau est rangé au passage suivant",
+   "piege": true
+  },
+  {
+   "cas": "Début de période déclaré différent du lendemain de la ligne « ECH » imprimée",
+   "attendu": "tableau refusé avec sa raison, comme pour un nouveau prêt",
+   "piege": true
+  },
+  {
+   "cas": "Fiche de pièce d'une autre empreinte que le texte, ou d'un autre document que celui déclaré",
+   "attendu": "rien n'est rangé ; la référence rangée est toujours celle déclarée en réglage",
+   "piege": true
+  },
+  {
+   "cas": "Frais non nuls sur une ligne retenue du tableau réédité",
+   "attendu": "refus existant du prêt entier, « frais à classer », dit",
+   "piege": true
+  },
+  {
+   "cas": "Tableau déjà rangé, ou d'une autre mise en page, ou lu depuis un autre fichier déclaré",
+   "attendu": "déjà rangé : rien n'est écrit ; autre mise en page : jamais rangé depuis la base",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Texte gardé tronqué, incomplet ou refusé par le lecteur : rien n'est rangé, le passage continue et le dit par un code ; tout le prêt repasse à prouver avec sa raison, sans chiffre faux, jusqu'au rangement réussi (passage suivant).",
+  "service_sature": "Lecture ou écriture ratée pendant le rangement depuis la base : code dit, le reclassement continue ; tout le prêt repasse à prouver avec sa raison jusqu'au passage suivant, qui réessaie ; autres prêts inchangés.",
+  "donnee_absente": "Fiche ou texte de la pièce absents : rien n'est rangé, code « absent » ; tout le prêt repasse à prouver, débits entiers au compte de l'emprunt, jusqu'au passage complet, qui lit le document."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ac6e57c1df69e1406 (expert-comptable et développeur, pas l'auteur)",
+  "verdict": "pro",
+  "avis": "Un avis « non » avant celui-ci (agent aa36f9af1aeae5c29) a fait ajouter le tableau déclaré mais pas rangé, le début de période, l'empreinte et les frais. Avis sur la fiche complétée : « Les listes sont maintenant justes et suffisantes : le tableau déclaré mais non rangé est traité comme le fait déjà le code. entreeInvalide refuse, echeancesDuPret rejette le prêt entier, les débits restent en entier au 164 avec leur raison, et le partage revient dès que le tableau est rangé. Le début de période, l'empreinte ou le document différent, les frais non nuls et le raccord des restants ont chacun un résultat attendu sans chiffre faux ; seul le contrôle du début de période n'existe aujourd'hui que pour « lcl-num », il est donc à coder pour le tableau réédité. » Deux précisions non bloquantes : l'attestation d'intérêts garde les intérêts à prouver ; quand le prêt B est refusé, un autre prêt au même montant prendrait la raison « peut-être rendue », prudent, à couvrir par un essai."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot A77m en ligne ; résumé des prêts lu en base après le Classement du 24/12 : quatre échéances du prêt B non partagées, raisons lues une par une."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "journal-lmnp.js et journal-prets.js ne changent pas (le premier est pris par le lot A77n). prets-bilan.js, _compta_liasse_juge.js et _compta_recalcul.js ne sont changés par aucun lot envoyé en recette."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Tableau réédité lu dans son PDF et dans son texte gardé en base (complet, non tronqué, sept pages) ; trois autres tableaux et débits lus en base ; essai hors dépôt fait sur ces documents."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Tableau pas rangé : le prêt entier repasse à prouver, jamais un chiffre faux ; le passage depuis la base et le passage complet le rangent tous deux avant le journal. Intérêts comptés deux fois : une date n'appartient qu'à un tableau, périodes contiguës exigées, total égal aux tableaux."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : les quatre échéances redeviennent à prouver ; le tableau rangé en base reste sans effet, rien n'est effacé."
+  }
+ }
+}

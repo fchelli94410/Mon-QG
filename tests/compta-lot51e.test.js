@@ -33,6 +33,20 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     sans_code: ['la lettre définitive et sa date se posent une seule fois, à la validation'],
     hors_regle: []
   },
+  'lmnp-regularisation-sejour-ancien': {
+    essais: [
+      'une reprise pour un séjour ancien est écrite au 706 contre le 467, à la date du paiement',
+      'le départ du 1er janvier de l\'exercice précédent est un séjour ancien, celui du 2 janvier non',
+      'la commission imprimée d\'une somme versée va au 622, à part du loyer',
+      'une reprise et un versement du même jour font deux écritures, chacune avec sa source',
+      'une somme payée pour un séjour fini dans l\'exercice précédent reste écartée',
+      'un solde de tiers à l\'ouverture empêche l\'écriture',
+      'des à-nouveaux non lus empêchent l\'écriture',
+      'payée en banque, la régularisation reste à prouver'
+    ],
+    sans_code: ['un motif lu qui révélerait une erreur la ferait revoir'],
+    hors_regle: ['Cette limite est un choix de prudence, sans texte.']
+  },
   'lmnp-somme-due-plateforme': {
     essais: [
       'un versement de fin décembre que rien ne paie est compté dans la somme due',
@@ -597,24 +611,26 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'et le montant n\'en dépend pas'
     ]
   },
-  'chelsy-notaire-provision': {
+  'chelsy-notaire-frais': {
     essais: [
-      'somme gardée sans provision sur frais imprimée : aucune charge',
-      'débit imprimé qui vise la provision (restitution possible) : aucune charge',
-      'restitution imprimée sans ligne de banque : dite dans la raison',
-      'solde créditeur au dernier relevé : provision non consommée, aucune charge',
-      'relevé daté d\'un autre exercice : la raison « hors de l\'exercice » est dite',
-      'relevé refusé à la lecture : la raison « refusé » est dite',
-      'la provision consommée est écrite au compte de charge du réglage',
-      'contrepartie au compte 467 du réglage, qui finit soldé',
-      'le compte de charge est écrit « à prouver »',
-      'versement en banque sans ligne au relevé du notaire : « à prouver », aucune charge'
+      'frais de l\'exercice écrits au compte de leur nature',
+      'libellé qui répond à deux natures : à prouver, aucune écriture',
+      'frais transférés réintégrés en 330, une seule fois',
+      'FEC de l\'exercice précédent qui porte déjà le notaire : pas de correction',
+      'FEC de l\'exercice précédent absent : pas de correction',
+      'correction écrite au compte de correction du réglage',
+      'versement d\'un tiers inconnu : à prouver, aucune écriture',
+      'compte courant de l\'associé écrit « à prouver »',
+      'correction réintégrée en 330',
+      'solde calculé différent du solde imprimé : à prouver',
+      'dernier relevé hors de l\'exercice : à prouver'
     ],
-    sans_code: [
-      'Provision sur frais versée au notaire pour un achat non réalisé et consommée (conditions : achat non réalisé établi,',
-      'le compte de config od.notaire.charge (6354, comme le cabinet) reste « à prouver » tant que le décompte du notaire n\'établit pas la nature des frais (droits et timbre, ou honoraires et frais d\'actes) ;'
-    ],
-    hors_regle: []
+    sans_code: [],
+    hors_regle: [
+      'Frais imputés au compte de l\'entité sur le relevé du notaire :',
+      'la provision versée n\'est pas une charge ;',
+      'sinon « à prouver », aucune écriture'
+    ]
   },
   'lmnp-sejours-a-cheval': {
     essais: [

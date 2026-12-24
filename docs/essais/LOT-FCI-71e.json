@@ -1,0 +1,56 @@
+{
+ "lot": "FCI-71e",
+ "code": "45aaa64f2a38425449f196ec06ac17b8688406bc",
+ "cas": [
+  {
+   "cas": "Compte de l'appli en correspondance, sans reprise ni alternatives, dont le compte du grand livre a un libellé (vrai cas : FCI 411000, 401000, 627100, 767100 ; Chelsy 627800, 613200).",
+   "conforme": true,
+   "resultat": "Base réelle lue sans rien écrire (journal et gl-entite-v4 2025) : paires utilisées FCI 411000→41, 401000→40, 627100→627501, 767100→767300 ; Chelsy 627800→627500, 613200→613000 : libellé présent au grand livre pour chacune ; tests/fci-71e-renumerotes.test.js cas 1"
+  },
+  {
+   "cas": "Compte de l'appli repris d'un compte du FEC N-1 (reprise) et aussi en correspondance (vrai cas Chelsy : 401000 ← 401 et → 40 ; 518800 ← 518000 et → 518000).",
+   "conforme": true,
+   "resultat": "Base réelle : Chelsy 401000 (reprise 401, correspondance 40) et 518800 (reprise et correspondance 518000) ; tests/fci-71e-renumerotes.test.js cas 2 et 10 : FEC N-1 d'abord ; reprise sans correspondance et une seule reprise lue sur deux testées (relecture 1)"
+  },
+  {
+   "cas": "Compte de l'appli qui a des alternatives (vrai cas Chelsy : 512200, 455000, 455001, 455002).",
+   "conforme": true,
+   "resultat": "Base réelle : Chelsy 512200 et 455000/455001/455002 ont des alternatives (10 lignes) ; tests/fci-71e-renumerotes.test.js cas 3 : restent à vérifier"
+  },
+  {
+   "cas": "Plusieurs comptes du FEC N-1 repris sous le même compte de l'appli, de libellés différents ; ou compte repris dont le libellé est ambigu au FEC N-1.",
+   "conforme": true,
+   "resultat": "tests/fci-71e-renumerotes.test.js cas 4 : deux comptes repris différents ou nom ambigu au FEC N-1 = libelle-ambigu"
+  },
+  {
+   "cas": "Compte du grand livre de la correspondance imprimé deux fois, sans libellé ou absent ; grand livre absent ou ignoré.",
+   "conforme": true,
+   "resultat": "tests/fci-71e-renumerotes.test.js cas 5 : double, vide, absent, grand livre absent"
+  },
+  {
+   "cas": "Correspondance vers un numéro que la config écrit mal (vide, pas une chaîne).",
+   "conforme": true,
+   "resultat": "tests/fci-71e-renumerotes.test.js cas 6 : correspondance vide, nombre ou null, table qui n'est pas un objet"
+  },
+  {
+   "cas": "Compte non renuméroté.",
+   "conforme": true,
+   "resultat": "tests/fci-71e-renumerotes.test.js cas 7 et 8 ; tests/compta-lmnp-fec-controle.test.js inchangé et vert (location meublée : reprise sans libellé au FEC N-1, reste à vérifier)"
+  },
+  {
+   "cas": "Location meublée (LMNP) : la branche n'a ni grand livre ni ces tables.",
+   "conforme": true,
+   "resultat": "tests/compta-lmnp-fec-controle.test.js renforcé (FEC N-1 avec libellé sous le même numéro : jamais emprunté, échoue sur la version d'avant la correction) ; tests/fci-71e-renumerotes.test.js « relecture 1 » : reprise sous le même numéro jamais source de libellé"
+  },
+  {
+   "cas": "Deux comptes de l'appli qui renvoient au même compte du cabinet, ou compte du cabinet aussi employé tel quel dans le journal de l'appli (ex. 627500 et 627800 → 627500).",
+   "conforme": true,
+   "resultat": "Base réelle : aucun compte du cabinet de ces paires n'est employé tel quel dans les journaux 2025 et aucune paire n'est partagée (FCI emploie « 401 » mais sa correspondance de 401000 est 40) : 0 alerte attendue ; tests/fci-71e-renumerotes.test.js cas 9"
+  },
+  {
+   "cas": "Compte à la fois en reprise et en correspondance dont les deux libellés lus diffèrent (vrai cas possible Chelsy 401000 : 401 au FEC N-1, 40 au grand livre).",
+   "conforme": true,
+   "resultat": "tests/fci-71e-renumerotes.test.js cas 2 et 10 : alerte quand les deux libellés lus diffèrent (vrai cas possible Chelsy 401000, à lire en ligne)"
+  }
+ ]
+}

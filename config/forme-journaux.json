@@ -1,6 +1,6 @@
 {
  "_source": "Lot forme-journaux-1 (action 77, 24/12/2026) : chaque champ rangé des journaux et ce qu'il doit valoir pour valider ; tableau des signaux écrit par un expert et corrigé par un second. B = empêche de valider, N = n'empêche pas. Lu par compta/preuves/forme-journaux.js ; programme : scripts/forme-journaux.mjs. « * » : clé qui est un compte, un tiers ou un texte.",
- "version": "forme-journaux-1",
+ "version": "forme-journaux-2",
  "journaux": {
   "lmnp": {
    "dictionnaires": [
@@ -67,7 +67,9 @@
       "tva-commissions-en-erreur": "B",
       "tva-commissions-refusees": "B",
       "tva-commissions-incompletes": "B",
-      "fec-absent": "N"
+      "fec-absent": "N",
+      "plateformes-solde-different": "B",
+      "amortissements-superieurs": "B"
      }
     },
     ".journal": {
@@ -229,6 +231,21 @@
     },
     ".journal.listes.dettes_ouvertes": {
      "vide": true
+    },
+    ".journal.listes.extournes_ouverture.causes": {
+     "vide": true
+    },
+    ".controles_immobilisations": {
+     "vide": true
+    },
+    ".lettrage.erreur": {
+     "absent": true
+    },
+    ".lettrage.comptes": {
+     "liste": true
+    },
+    ".lettrage.comptes[].sans_lettre.lignes": {
+     "entier": true
     },
     ".journal.prets": {
      "liste": true
@@ -397,7 +414,8 @@
      "entier": true
     },
     ".gerants.familles": {
-     "plein": true
+     "liste": true,
+     "pourquoi": "vide permis : aucun intermédiaire de ce genre ; les familles réglées sont exigées une par une par compta/preuves/journal-validable.js"
     },
     ".gerants.familles[].etat": {
      "valeurs": {
@@ -418,7 +436,8 @@
      "entier": true
     },
     ".conciergerie.familles": {
-     "plein": true
+     "liste": true,
+     "pourquoi": "vide permis : aucun intermédiaire de ce genre ; les familles réglées sont exigées une par une par compta/preuves/journal-validable.js"
     },
     ".conciergerie.familles[].etat": {
      "valeurs": {
@@ -454,6 +473,16 @@
     ".conciergerie.familles[].paiements_sans_facture": {
      "vide": true,
      "pourquoi": "un paiement sans facture peut être une charge non écrite"
+    },
+    ".plateformes.familles[].paypal.ecartes": {
+     "egale": 0,
+     "facultatif": true,
+     "pourquoi": "lot journal-validable-2 : reçu PayPal écarté ou à prouver (Airbnb seulement)"
+    },
+    ".plateformes.familles[].paypal.a_prouver": {
+     "egale": 0,
+     "facultatif": true,
+     "pourquoi": "lot journal-validable-2 : reçu PayPal écarté ou à prouver (Airbnb seulement)"
     }
    },
    "donnees": [
@@ -528,6 +557,7 @@
     ".conciergerie.familles[].ttc_ecrit",
     ".conciergerie.version",
     ".detail",
+    ".controles_immobilisations[]",
     ".fin_annee.ecartees",
     ".fin_annee.ecartees[]",
     ".fin_annee.ecartees[].famille",
@@ -703,6 +733,20 @@
     ".journal.listes.details_illisibles[]",
     ".journal.listes.dettes_ouvertes[]",
     ".journal.listes.doubles[]",
+    ".journal.listes.extournes_ouverture",
+    ".journal.listes.extournes_ouverture.causes[]",
+    ".journal.listes.extournes_ouverture.causes[].aux",
+    ".journal.listes.extournes_ouverture.causes[].cause",
+    ".journal.listes.extournes_ouverture.causes[].compte",
+    ".journal.listes.extournes_ouverture.causes[].extourne",
+    ".journal.listes.extournes_ouverture.causes[].ouverture",
+    ".journal.listes.extournes_ouverture.causes[].reglement",
+    ".journal.listes.extournes_ouverture.ecrites",
+    ".journal.listes.extournes_ouverture.ecrites[]",
+    ".journal.listes.extournes_ouverture.ecrites[].comptes",
+    ".journal.listes.extournes_ouverture.ecrites[].comptes[]",
+    ".journal.listes.extournes_ouverture.ecrites[].reglement",
+    ".journal.listes.extournes_ouverture.ecrites[].source",
     ".journal.listes.illisibles[]",
     ".journal.listes.illisibles[].ligne",
     ".journal.listes.illisibles[].raison",
@@ -770,6 +814,31 @@
     ".journal.sans_justificatif.total",
     ".journal.version",
     ".maj",
+    ".lettrage",
+    ".lettrage.comptes[]",
+    ".lettrage.comptes[].compte",
+    ".lettrage.comptes[].familles",
+    ".lettrage.comptes[].familles[]",
+    ".lettrage.comptes[].groupes",
+    ".lettrage.comptes[].groupes[]",
+    ".lettrage.comptes[].groupes[].date_versement",
+    ".lettrage.comptes[].groupes[].lettre",
+    ".lettrage.comptes[].groupes[].sources",
+    ".lettrage.comptes[].groupes[].sources[]",
+    ".lettrage.comptes[].raisons",
+    ".lettrage.comptes[].raisons[]",
+    ".lettrage.comptes[].raisons[].famille",
+    ".lettrage.comptes[].raisons[].raison",
+    ".lettrage.comptes[].sans_lettre",
+    ".lettrage.comptes[].sans_lettre.montant",
+    ".lettrage.comptes[].sans_lettre.raisons",
+    ".lettrage.comptes[].sans_lettre.raisons[]",
+    ".lettrage.comptes[].sans_lettre.raisons[].lignes",
+    ".lettrage.comptes[].sans_lettre.raisons[].montant",
+    ".lettrage.comptes[].sans_lettre.raisons[].raison",
+    ".lettrage.note",
+    ".lettrage.statut",
+    ".lettrage.version",
     ".ouverture.controle",
     ".ouverture.controle.compteurs",
     ".ouverture.controle.compteurs.cases",
@@ -796,6 +865,10 @@
     ".plateformes.familles[].ecrites",
     ".plateformes.familles[].famille",
     ".plateformes.familles[].lignes",
+    ".plateformes.familles[].paypal",
+    ".plateformes.familles[].paypal.montant",
+    ".plateformes.familles[].paypal.recus",
+    ".plateformes.familles[].paypal.relies",
     ".plateformes.familles[].produit_manquant",
     ".plateformes.familles[].produit_manquant[]",
     ".plateformes.familles[].produit_manquant[].arrivee",
@@ -814,6 +887,16 @@
     ".plateformes.restes[].causes",
     ".plateformes.restes[].causes[]",
     ".plateformes.restes[].compte",
+    ".plateformes.restes[].du",
+    ".plateformes.restes[].du_attente",
+    ".plateformes.restes[].du_attente[]",
+    ".plateformes.restes[].du_attente[].date",
+    ".plateformes.restes[].du_attente[].montant",
+    ".plateformes.restes[].du_dit",
+    ".plateformes.restes[].du_raisons",
+    ".plateformes.restes[].du_raisons[]",
+    ".plateformes.restes[].du_statut",
+    ".plateformes.restes[].ecart",
     ".plateformes.restes[].famille",
     ".plateformes.restes[].solde",
     ".plateformes.version",
@@ -1340,6 +1423,14 @@
     ".regle",
     ".sources",
     ".sources.*",
+    ".sources.*.calcul",
+    ".sources.*.cle",
+    ".sources.*.dits",
+    ".sources.*.dits[]",
+    ".sources.*.raisons",
+    ".sources.*.raisons[]",
+    ".sources.*.statut",
+    ".sources.*[]",
     ".statuts[]",
     ".statuts[].cas",
     ".statuts[].comptes",

@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { depotSupabase } from './_pieces.js';
 import { LECTEURS_ATTESTATION } from '../compta/preuves/prets-interets.js';
+import { lireEcheances } from '../compta/preuves/prets-bilan.js';
 import { LIASSES_BRUT } from './_brut.js';
 
 const req = createRequire(import.meta.url);
@@ -28,6 +29,35 @@ async function octetsItem(/** @type {string} */ at, /** @type {string} */ id) {
 }
 /** lot 30 : signature des tableaux rangés (prêt, document, empreinte ; lot A-4b : version de lecture d'une attestation) : change dès qu'un tableau change @param {Record<string, any>} docs */
 export const signaturePrets = (docs) => crypto.createHash('sha256').update(Object.keys(docs).sort().map((k) => `${k}:${docs[k].fichier}:${docs[k].sha256}${docs[k].lecture ? `:${docs[k].lecture}` : ''}`).join('|')).digest('hex');
+/**
+ * Lot prets-montevrain-1 : tableaux « lcl-avenant » (seule mise en page lisible dans un texte à espaces simples) rangés depuis le texte
+ * gardé en base, sans OneDrive (passage « depuis la base ») : fiche base-pieces:lmnp:<an>:<item> → empreinte → texte-piece:<empreinte>.
+ * Déjà rangé pour ce document : rien écrit. Jamais une erreur : un code par tableau ; pas rangé = le prêt reste à prouver.
+ * @param {number} an @param {any} depot @param {any} [cfg] @returns {Promise<{ pret: string, code: string }[]>}
+ */
+export async function rangerPretsDepuisBase(an, depot, cfg = LIASSES_DEPOSEES[String(an)] || {}) {
+  /** @type {{ pret: string, code: string }[]} */ const out = [];
+  for (const t of (cfg.prets || []).filter((/** @type {any} */ x) => x && x.lecteur === 'lcl-avenant' && x.item)) {
+    let code = 'lecture-ratee';
+    try {
+      const cle = `base-juge-prets:${an}`, tous = (await depot.etatLire(cle)) || { docs: {} }, deja = (tous.docs || {})[t.pret];
+      if (deja && deja.fichier === t.item) code = 'deja';
+      else {
+        const fiche = await depot.etatLire(`base-pieces:lmnp:${an}:${t.item}`), sha = fiche && fiche.fichier === t.item && /^[0-9a-f]{64}$/.test(String(fiche.empreinte)) ? fiche.empreinte : null;
+        const p = sha ? await depot.etatLire(`texte-piece:${sha}`) : null;
+        if (!p) code = 'absent';
+        else if (p.complet !== true || p.tronque || typeof p.texte !== 'string' || p.texte.length > 200000 || !lireEcheances(p.texte, t.lecteur).ok) code = 'illisible';
+        else {
+          const docs = { ...(tous.docs || {}), [t.pret]: { fichier: t.item, sha256: sha, texte: p.texte, le: new Date().toISOString() } };
+          await depot.etatEcrire(cle, { docs, sig: signaturePrets(docs) });
+          code = 'range';
+        }
+      }
+    } catch { /* base saturée : réessayé au passage suivant */ }
+    out.push({ pret: t.pret, code });
+  }
+  return out;
+}
 /** noms des plaquettes du même exercice plus récentes (date AAAA-MM-JJ du nom) que celle du juge */
 export function plusRecentes(/** @type {string[]} */ noms, /** @type {any} */ cfg) {
   const nomJuge = String(cfg.fichier).split('/').pop() || '', dateJuge = nomJuge.slice(0, 10), motif = String(cfg.motif || '').toLowerCase();
