@@ -1,0 +1,291 @@
+{
+ "lot": "A77n",
+ "demande": [
+  "Action 77, premier morceau (ordre du coordinateur du 23/12, liste /mnt/project-files/refaire-zero/preparation/action-77-liste.md, section « Corrections après relecture indépendante » qui gagne sur le reste ; « fini quand » de 77, point (c) : « liste fermée des journaux en config (un par compte suivi, à-nouveaux, OD, plateformes et gérants) »). Aucun montant ne change. Lot RÉDUIT le 23/12 après un avis « non » avant code (décision du coordinateur) : le contrôle programmé de la tenue du journal sort du lot (voir « hors_lot », futur lot A77o).",
+  "c1 : liste fermée des journaux LMNP, chaque code avec son libellé (journalLib, celui qu'imprime le FEC) et sa raison écrite. OÙ ELLE VIT : aucune liste à part ni fichier nouveau ; une seule fonction pure exportée, journauxLmnp(cfg) dans compta/preuves/journal-lmnp.js, la construit à partir des champs de cfg : journaux.*.code et lib (BQ1 à BQ5), ouverture (AN), passage (PS), journal_carte (CB), journal_prets (EP), OD = config/fin-lmnp.json › regularisation.journal_od (seule valeur d'OD, celle que journal-fin-annee.js:108 exige) avec le libellé config/journal-entites.json › journaux_communs.OD, PG = SEULEMENT le nouveau champ config/journal-entites.json › lmnp.journal_intermediaires, lu dans la config du dépôt comme le font les quatre modules (une seule source ; une cfg injectée qui porte un champ journal_intermediaires différent = erreur de configuration) { code « PG », lib « Plateformes et gérants » }. Raisons : nouveau champ config/journal-entites.json › lmnp.raisons_journaux, une par rôle (banque, ouverture, passage, carte, prets, od, intermediaires), lues dans la config du dépôt même quand cfg est injectée. Champ ouverture, passage, journal_carte ou journal_prets absent de cfg = erreur de configuration, comme aujourd'hui (erreursConfig, journal-lmnp.js:40 ; compta/faits/journal.js:37 ; imposé par tests/compta-lotA77b.test.js:209, inchangé) ; seuls OD et PG ont une valeur par défaut (config/fin-lmnp.json › regularisation.journal_od et config/journal-entites.json › lmnp.journal_intermediaires) ; champ présent mais mal formé (pas un objet, code qui ne passe pas /^[A-Z0-9]{2,6}$/, libellé vide, même code pour deux rôles) = journalLmnp rend { erreur } (voir pannes). CB et EP sont gardés, chacun avec sa raison.",
+  "c1 (écritures REÇUES : od et odPlateformes, compta/preuves/journal-lmnp.js:237 et filtre 270-276) : elles n'ont droit qu'à deux codes de la liste, OD et PG ; une reçue codée BQx, AN, PS, CB, EP ou d'un code inconnu est refusée et listée dans listes.refusees avec la raison « journal hors liste », jamais écrite ni recodée ; raison « ecritures-refusees » comptée comme aujourd'hui. Une reçue gardée reçoit son libellé depuis la liste (journalLib = libellé de son code ; un autre libellé reçu est remplacé).",
+  "c2 : les modules journal-plateformes.js, journal-autre-profil.js, journal-gerants.js (et journal-gerants-lots.js, qui reçoit le code par paramètre) et journal-conciergerie.js écrivent dans le journal des intermédiaires au lieu de « OD », en lisant le code et le libellé au même champ config/journal-entites.json › lmnp.journal_intermediaires (une seule source pour PG ; OD reste au seul config/fin-lmnp.json › regularisation.journal_od). Choix tranché : UN seul journal « plateformes et gérants » (code PG), qui reçoit aussi l'autre profil et la conciergerie (raison au champ « existant »). Restent en OD : 401, intérêts courus, 418, 486 (journal-fin-annee.js refuse un autre code) ; l'échéance différée reste au journal des prêts (EP), la carte au journal CB, sans changement.",
+  "Versions montées (chaque sortie change) : journal-plateformes-3, journal-autre-profil-2, journal-gerants-4, journal-conciergerie-2, journal-lmnp-9, journal-lmnp-base-14 ; CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS et CONFIG_CONCIERGERIE portent le code et le libellé PG."
+ ],
+ "existant": "Revu le 24/12/2026 sur origin/recette 8a0f0898 (A26j-1 et GER-1 compris, depuis 9112680 : journal-lmnp.js passé en journal-lmnp-8, journal-gerants.js en journal-gerants-3, api/_compta_journal_lmnp.js en journal-lmnp-base-13 avec 3 clés CLES). NUMÉROS DE LIGNE À JOUR : écritures reçues journal-lmnp.js:239, filtre 270-276 (mal formée l.273) ; bienFormee l.191 ; carte l.164 ; passage l.195 ; erreursConfig l.40 ; journal-gerants.js:17 (JOURNAL_OD), 151 (compte rendu) et 231 (passe JOURNAL_OD à partsAutresLots) ; journal-gerants-lots.js:42 et 66 ; journal-plateformes.js:24 et 134 ; journal-autre-profil.js:128 ; journal-conciergerie.js:15, 20 et 134 ; config/fin-lmnp.json:211 ; config/journal-entites.json:2-3 et 5-17. VRAIES DONNÉES 2025 (base-journal-lmnp:2025, lue le 24/12 en lecture seule, encore journal-lmnp-7) : 1 747 écritures ; 282 au journal OD dont 211 d'intermédiaires (plateforme 95, gérant 93, gérant hors lots 12, conciergerie 11, autre profil 0) et 71 de fin d'année (dotations, une dette 401, régularisations 1648 et 418) ; toutes les OD portent journalLib = « OD » (le code, pas un libellé) ; EP 56 dont 15 échéances différées ; CB 63 ; PS 10 ; AN 1 ; BQ1 à BQ5 1 335. ESSAI DU CODE ACTUEL (24/12, script jetable sur journalLmnp, données inventées) recopié au champ « actuel » de chaque cas. Texte du 23/12 ci-dessous, gardé pour ses explications : ses numéros de ligne et versions (journal-lmnp-7, journal-gerants-2, l.237, l.226, l.146) sont PÉRIMÉS, ceux du début de ce champ font foi. Vérifié sur origin/recette dfc75b5b85f79d0d0c77d85baceb1f74e75db5c5, puis revu sur 9112680217a044db4deeccd6caedc9e8a91abbe9 (seules lignes changées entre les deux dans ces fichiers : config/journal-entites.json, section chelsy, lignes 102 et 141 ; aucune ligne citée ici ne bouge ; le fil « Finir déficits » corrige journal-gerants.js ce soir, arrêt si fin d'année non lue : fusion de sa version avant la recette, fiche élargie si besoin). CODES ÉPARS : config/journal-entites.json:5-14 (lmnp : journaux BQ1 à BQ5 par compte suivi, ouverture AN, passage PS, journal_carte CB, journal_prets EP, chacun code + lib, aucune raison) ; config/fin-lmnp.json:211 (regularisation.journal_od = « OD », sans libellé) ; config/journal-entites.json:2-3 (journaux_communs, libellé OD des sociétés, déjà lu par api/_compta_fec_forme.js:16). AUCUNE LISTE FERMÉE : compta/preuves/journal-lmnp.js:191 bienFormee accepte tout code /^[A-Z0-9]{2,6}$/ ; écritures reçues = od + odPlateformes (journal-lmnp.js:237), filtrées lignes 270-276 (source absente ou en double refusée, quel que soit le journal). Écritures écrites par journal-lmnp.js lui-même : carte (l.164, cfg.journal_carte), passage (l.195, cfg.passage), prêts (partagePrets, journal EP, journal-prets.js:159) : elles ne passent pas par le filtre des reçues et ne changent pas. ÉCRITURES EN OD À DÉPLACER : journal-plateformes.js:134 (REG.journal_od), journal-autre-profil.js:128 (REG.journal_od), journal-gerants.js:17 et 146 (JOURNAL_OD), journal-gerants.js:226 (passe JOURNAL_OD à partsAutresLots), journal-gerants-lots.js:42 et 66 (journal reçu en paramètre), journal-conciergerie.js:15 et 134. Aucune ne porte journalLib : compta/faits/journal.js:114 met alors journalLib = le code (le FEC imprimerait « PG » comme libellé). EMPREINTES ET VERSIONS : CONFIG_PLATEFORMES (journal-plateformes.js:24) et CONFIG_CONCIERGERIE (journal-conciergerie.js:20) contiennent le code OD ; CONFIG_GERANTS (journal-gerants.js:25) et CONFIG_AUTRE_PROFIL (journal-autre-profil.js:21) aucun code ; versions journal-plateformes-2, journal-autre-profil-1, journal-gerants-2, journal-conciergerie-1, journal-lmnp-7 (journal-lmnp.js:21) ; api/_compta_journal_lmnp.js:48 (VERSIONS) et :52 (empreinteReglages) ; config_sha (api/_compta_journal_lmnp.js:215) ; rangement : même calcul = « deja: true », rien d'écrit (finir, api/_compta_journal_lmnp.js:240-249). RESTENT EN OD : journal-fin-annee.js:108 refuse toute écriture reprise d'un autre journal que REG.journal_od (401, 418, 486, dotations l.91 et 208, intérêts courus de regularisation.js:511). ORDRE ET NUMÉROS : compta/faits/journal.js:127-130 trie à-nouveaux d'abord, puis code, date, source, et numérote par journal : deux écritures PG de même date venues de deux modules sont rangées par source (préfixes plateforme|, autre-profil|, gerant…, conciergerie…, uniques puisqu'une source en double est refusée) : même ordre à chaque passage ; moteur non modifié. PANNE « CALCUL EN ERREUR » DÉJÀ CÂBLÉE : journalLmnp attrape toute exception et rend { version, erreur } (journal-lmnp.js:349) ; api/_compta_journal_lmnp.js:219 range alors { erreur: 'journal-en-erreur', detail } et { erreur: 'journal-en-erreur' } à la place de l'ancien journal et rend { ok: false, code: 'journal-en-erreur' } ; compta/preuves/sans-justificatif-liste.js:35 et public/sans-justificatif-regles.js:36 affichent « Le calcul des comptes a échoué. » ; journal-message.js:6 connaît déjà ce code. LECTEURS DU CODE DE JOURNAL vérifiés (grep « .journal === / !== ») : fec-comptes.js:31-40 (action 63) compare par compte et ne filtre aucun journal ; fec-complet.js:67, journal-entite.js, inventaire-entite.js, a-nouveaux.js, api/_lmnp_pieces.js:314 : sociétés ou ancien chemin, ne lisent pas base-journal-lmnp. forme-fec.js (sociétés) non modifié. TESTS QUI INJECTENT UNE CFG SANS LISTE (doivent rester verts SANS changement) : tests/compta-lotA77a.test.js:31 (CFG sans journal_od ni journal_intermediaires) et ses envois « OD » lignes 257-287 ; tests/compta-lotA77b.test.js:23 ; compta-lotA77c, A77d, A77f, A77g, A77h (CFG = config du dépôt étalée, l.186), A77j, A77k, A77L, A77m (tests/donnees/journal-prets-fige.json, journal EP inchangé), compta-lotA51e (journal CB), sans-justificatif-1, sans-justificatif-2 (envois « OD »), sans-justificatif-ecran ; aucun n'assère « OD » sur une sortie de plateforme, gérant ou conciergerie, ni une version ou une empreinte figée (grep fait). Ils restent verts parce que OD vient de config/fin-lmnp.json et PG de la config du dépôt quand la cfg injectée ne les porte pas. ÉCRAN « SANS JUSTIFICATIF » : sans-justificatif-liste.js:39 compare reglages_sha et versions : après la mise en ligne « a-recalculer » jusqu'au passage du robot, jamais des totaux faux. CHOIX UN JOURNAL ET NON DEUX : le texte de 77 (c) dit « plateformes et gérants » comme un seul poste ; plateformes, autre profil, gérants et conciergerie sont tous des intermédiaires qui encaissent pour l'exploitant, écrits contre leur compte 467 de config lmnp.intermediaires ; le contrôle du solde dû et le lettrage se font par compte 467, pas par journal ; un seul code de plus = moins de risque d'erreur ; la part privée d'un virement de gérant (journal-gerants-lots.js) suit le gérant.",
+ "preuve_de_fin": "Nouveau fichier de test bloquant (dans npm test), données inventées, centimes entiers : chaque cas ci-dessous vert ; tests existants listés au champ « existant » (A77a:31 et 257-287, A77b:23, A77c à A77m, A51e, sans-justificatif-1, -2, -ecran) verts SANS aucune ligne changée (git diff vide sur tests/ hors le nouveau fichier) ; suite complète à 0 échec ; tests d'écran verts ; forme-fec.js et compta/faits/journal.js sans aucune ligne changée (git diff vide). Après la mise en ligne et UN passage du robot du journal LMNP 2025, lu en base sans rien modifier : version journal-lmnp-9 ; codes de journal présents = sous-ensemble de journauxLmnp(config du dépôt) ; journal PG présent, OD réduit (seules restent les écritures de fin d'année et de régularisation) ; aucune écriture rendue avec journalLib égal à son code ; même nombre total d'écritures, même balance compte par compte et même équilibre qu'avant (aucun montant ne change) ; aucune écriture refusée « journal hors liste » ; deuxième passage = « deja: true », aucune écriture.",
+ "cas_reels": [
+  {
+   "cas": "Banque, comptes suivis 1 à 5 : une ligne de relevé inventée sur chacun.",
+   "attendu": "Journaux BQ1 à BQ5, libellé lu dans la config, numérotation propre à chaque journal qui commence à 1 ; inchangé ; aucun code PG ne vaut BQ1 à BQ5.",
+   "piege": false,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "À-nouveaux : bilan d'ouverture inventé.",
+   "attendu": "Journal AN, daté du 1er janvier, numéroté en tête ; inchangé.",
+   "piege": false,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Passage : ouverture et clôture d'un compte 512 suivi.",
+   "attendu": "Journal PS, au 1er janvier et au 31 décembre, inchangé.",
+   "piege": false,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Carte à débit différé : un achat de carte inventé.",
+   "attendu": "Journal CB (gardé : compte d'attente de carte soldé à chaque débit mensuel, détail des achats séparé de la banque), inchangé.",
+   "piege": false,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Carte à débit différé : un avoir de carte inventé (remboursement d'un achat).",
+   "attendu": "Journal CB, comme l'achat, sens inverse ; jamais PG ni OD.",
+   "piege": true,
+   "actuel": "Non essayé à part : la carte est écrite par journal-lmnp.js l.164 (cfg.journal_carte), hors filtre des reçues ; ce lot n'y touche pas."
+  },
+  {
+   "cas": "Prêt : une échéance partagée capital, intérêts, assurance.",
+   "attendu": "Journal EP (gardé : écritures de prêt nées d'une ligne de banque partagée selon le tableau), inchangé (tests/donnees/journal-prets-fige.json identique).",
+   "piege": false,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Prêt : échéance différée sans ligne de banque (intérêts d'un report).",
+   "attendu": "Reste au journal EP (journal-prets.js), jamais OD ni PG.",
+   "piege": true,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Fin d'année : une dotation aux amortissements inventée au 31/12.",
+   "attendu": "Journal OD, libellé « Opérations diverses » pris dans la liste ; journal-fin-annee.js inchangé.",
+   "piege": false,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Fin d'année : facture à payer (401), intérêts courus, séjour à recevoir (418) et charge constatée d'avance (486) inventés.",
+   "attendu": "Tous au journal OD ; journal-fin-annee.js refuse toujours un autre code.",
+   "piege": true,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Plateforme : un séjour avec sa commission, daté en cours d'année.",
+   "attendu": "Journal PG, libellé « Plateformes et gérants » ; empreinte et version du module changées. ; version journal-plateformes-3.",
+   "piege": false,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Plateforme : loyer d'un séjour daté du 31/12.",
+   "attendu": "Reste au journal PG (la date ne fait jamais passer une écriture de plateforme en OD de clôture).",
+   "piege": true,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Plateforme : avoir de plateforme (commission remboursée) ou gérant : compte rendu mensuel négatif.",
+   "attendu": "Reste au journal PG, sens inverse ; jamais OD, jamais refusé pour son signe.",
+   "piege": true,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Autre profil : un séjour d'un bien à facture annuelle de conciergerie.",
+   "attendu": "Journal PG ; CONFIG_AUTRE_PROFIL porte désormais le code et le libellé, version journal-autre-profil-2.",
+   "piege": false,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Gérant : un compte rendu mensuel inventé.",
+   "attendu": "Journal PG ; CONFIG_GERANTS porte le code, version journal-gerants-4.",
+   "piege": false,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Gérant : part des lots hors location meublée d'un virement du gérant (journal-gerants-lots.js).",
+   "attendu": "Journal PG, reçu par paramètre (code et libellé) ; aucun code écrit dans journal-gerants-lots.js.",
+   "piege": true,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Conciergerie : une facture mensuelle inventée.",
+   "attendu": "Journal PG ; CONFIG_CONCIERGERIE porte le nouveau code à la place d'OD, version journal-conciergerie-2.",
+   "piege": false,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Deux écritures PG de même date venues de deux modules (une plateforme, une conciergerie).",
+   "attendu": "Ordre et numéros identiques au deuxième passage (tri par source de compta/faits/journal.js:128) ; test qui calcule deux fois et compare les numéros.",
+   "piege": true,
+   "actuel": "Essayé : deux reçues PG (conciergerie, plateforme) gardées, numérotées PG-000001 puis PG-000002 dans l'ordre des sources ; journalLib = « PG » (le code)."
+  },
+  {
+   "cas": "Année sans aucune écriture d'intermédiaire.",
+   "attendu": "Aucun journal fantôme : aucune écriture vide, aucun numéro PG si rien n'est écrit.",
+   "piege": true,
+   "actuel": "Essayé : aucune reçue = aucune écriture PG ni OD, aucune raison « ecritures-refusees »."
+  },
+  {
+   "cas": "Écriture reçue (od ou odPlateformes) avec un code inconnu (ex. « ZZ »).",
+   "attendu": "Refusée, listée dans listes.refusees avec la raison « journal hors liste », jamais écrite ; raison « ecritures-refusees » comptée.",
+   "piege": true,
+   "actuel": "Essayé : code « ZZ » GARDÉ et écrit (ZZ-000001, journalLib « ZZ »), rien dans listes.refusees. Écart à corriger par ce lot."
+  },
+  {
+   "cas": "Gérant inventé dont l'écriture reçue arrive codée BQ1 ou AN.",
+   "attendu": "Refusée, listée « journal hors liste », jamais écrite : une reçue n'a droit qu'à OD et PG, même si BQ1 et AN sont dans la liste.",
+   "piege": true,
+   "actuel": "Essayé : reçues codées comme la banque (BA) et AN GARDÉES et écrites (BA-000001, AN-000002), rien refusé. Écart à corriger."
+  },
+  {
+   "cas": "Écriture reçue codée PS, CB ou EP.",
+   "attendu": "Refusée, listée « journal hors liste » ; les écritures CB, PS et EP écrites par journal-lmnp.js lui-même restent inchangées.",
+   "piege": true,
+   "actuel": "Essayé : reçues codées PS, CB et EP GARDÉES et écrites (PS-000001, CB-000001, EP-000001), rien refusé. Écart à corriger."
+  },
+  {
+   "cas": "Écriture reçue avec le code « pl » (minuscules) ou « P » (une lettre).",
+   "attendu": "Refusée (écriture mal formée), listée, jamais écrite ni corrigée en PG.",
+   "piege": true,
+   "actuel": "Essayé : « pl » et « P » refusées « écriture mal formée », listées, raison ecritures-refusees : déjà conforme."
+  },
+  {
+   "cas": "Écriture reçue en PG avec un journalLib différent (ex. « Divers »).",
+   "attendu": "Gardée, journalLib remplacé par le libellé de la liste ; test : aucune écriture rendue n'a journalLib égal à son code ni différent de la liste.",
+   "piege": true,
+   "actuel": "Essayé : reçue PG avec journalLib « Divers » gardée AVEC « Divers ». Écart à corriger (libellé de la liste)."
+  },
+  {
+   "cas": "Même source reçue deux fois, une en PG et une en OD.",
+   "attendu": "Les deux refusées (« source absente ou en double »), comme aujourd'hui, quel que soit le journal.",
+   "piege": true,
+   "actuel": "Essayé : les deux refusées « source absente ou en double », raison ecritures-refusees : déjà conforme."
+  },
+  {
+   "cas": "Liste construite depuis la config du dépôt.",
+   "attendu": "Test bloquant : codes uniques, tous /^[A-Z0-9]{2,6}$/, libellé non vide, raison de 15 caractères au moins ; code OD de la liste = config/fin-lmnp.json › regularisation.journal_od ; code PG de la liste = code écrit par les quatre modules (une seule source, test d'égalité).",
+   "piege": true,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Cfg injectée sans journal_od ni journal_intermediaires (CFG de tests/compta-lotA77a.test.js:31 et A77b:23).",
+   "attendu": "Liste = codes de la cfg + OD (config/fin-lmnp.json) + PG (config du dépôt) ; les envois « OD » de A77a:257-287 sont gardés comme avant ; ces fichiers de test passent sans changement.",
+   "piege": true,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Cfg injectée sans ouverture, passage, journal_carte ou journal_prets (un test par champ).",
+   "attendu": "journalLmnp rend { version, erreur } de configuration, aucun journal partiel ; comportement inchangé (journal-lmnp.js:40, compta/faits/journal.js:37).",
+   "piege": true,
+   "actuel": "Essayé, un par champ : { erreur: 'configuration : <champ> : code de journal attendu' }, aucun journal : déjà conforme."
+  },
+  {
+   "cas": "Cfg injectée mal formée : journal_carte.code = « BQ1 » (même code que la banque 1), ou libellé vide.",
+   "attendu": "journalLmnp rend { version, erreur } (aucun journal partiel) ; test sur api/_compta_journal_lmnp.js avec un dépôt d'essai : clés rangées { erreur: 'journal-en-erreur' }, réponse { ok: false, code: 'journal-en-erreur' } ; écran sans justificatif « Le calcul des comptes a échoué. ».",
+   "piege": true,
+   "actuel": "Essayé : journal_carte.code = code de la banque, ou libellé vide, ACCEPTÉ sans erreur. Écart à corriger."
+  },
+  {
+   "cas": "Empreintes : REG.journal_od est dans CONFIG_PLATEFORMES et CONFIG_CONCIERGERIE.",
+   "attendu": "Test : CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS et CONFIG_CONCIERGERIE contiennent le code PG et son libellé lus dans config/journal-entites.json (ajoutés EN FIN de tableau : tests/compta-lotA77k.test.js:158 lit CONFIG_GERANTS[1]) ; REG.journal_od est absent de CONFIG_PLATEFORMES et CONFIG_CONCIERGERIE (journal-plateformes.js:24, journal-conciergerie.js:20).",
+   "piege": true,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Clé base-journal-lmnp réécrite après la mise en ligne.",
+   "attendu": "Premier passage : écrite une fois (numéros OD et PG nouveaux, mêmes montants) ; deuxième passage avec les mêmes sources : deja: true, aucune écriture (test sur un dépôt d'essai).",
+   "piege": true,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Comparaison au FEC du cabinet (fec-comptes.js, action 63) après le changement de journal.",
+   "attendu": "Mêmes totaux par compte et mêmes statuts qu'avant sur un jeu d'essai (aucun filtre ne suppose « OD ») ; test qui compare la sortie avant et après.",
+   "piege": true,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Écran « sans justificatif » entre la mise en ligne et le passage du robot.",
+   "attendu": "État « a-recalculer » (réglages et versions différents), jamais des totaux de l'ancien journal présentés comme à jour.",
+   "piege": true,
+   "actuel": "Lu dans le code actuel, non exécuté à part : pour les cas « inchangés », le module écrit déjà ce journal ; pour plateforme, autre profil, gérant, gérants hors lots et conciergerie, le code écrit le journal OD sans journalLib (FEC : libellé = le code « OD »), confirmé en base 2025."
+  },
+  {
+   "cas": "Vraies données 2025 : les 211 écritures d'intermédiaires (plateforme 95, gérant 93, gérant hors lots 12, conciergerie 11) aujourd'hui au journal OD.",
+   "attendu": "Après le lot et un passage du robot : autant d'écritures que relevées en -8 pour ces familles (211 en -7, nombre de -8 à relever) au journal PG, libellé « Plateformes et gérants », mêmes sources, mêmes lignes et mêmes montants ; 0 écriture d'intermédiaire en OD. RÉFÉRENCE : la clé base-journal-lmnp:2025 rangée en journal-lmnp-8 (code d'avant ce lot, mêmes sources), relevée en empreinte (nombre par journal et par famille de source, balance par compte) AVANT la mise en ligne de ce lot ; jamais la base en journal-lmnp-7. Clé pas encore en -8 au moment de l'envoi : ce cas est rendu « fait: false, à prouver » dans la fiche de fin, jamais comparé à -7. Le relevé compare aussi les « sources » des deux clés (hors versions, reglages_sha, config_sha et empreintes *_sha des modules) : différentes = « à prouver » ; et une empreinte PAR ÉCRITURE (source, date, pièce, lignes ; hors journal, journalLib et numéro) : les deux ensembles doivent être égaux.",
+   "piege": false,
+   "actuel": "Lu en base le 24/12 : 211 au journal OD, journalLib « OD »."
+  },
+  {
+   "cas": "Vraies données 2025 : les 71 écritures de fin d'année au journal OD (dotations, dette 401, régularisations 1648 et 418).",
+   "attendu": "Restent au journal OD autant que relevées en -8 (71 en -7), mêmes sources et montants ; journalLib devient « Opérations diverses ». RÉFÉRENCE : la clé base-journal-lmnp:2025 rangée en journal-lmnp-8 (code d'avant ce lot, mêmes sources), relevée en empreinte (nombre par journal et par famille de source, balance par compte) AVANT la mise en ligne de ce lot ; jamais la base en journal-lmnp-7. Clé pas encore en -8 au moment de l'envoi : ce cas est rendu « fait: false, à prouver » dans la fiche de fin, jamais comparé à -7. Le relevé compare aussi les « sources » des deux clés (hors versions, reglages_sha, config_sha et empreintes *_sha des modules) : différentes = « à prouver » ; et une empreinte PAR ÉCRITURE (source, date, pièce, lignes ; hors journal, journalLib et numéro) : les deux ensembles doivent être égaux.",
+   "piege": true,
+   "actuel": "Lu en base le 24/12 : 71 au journal OD, journalLib « OD »."
+  },
+  {
+   "cas": "Vraies données 2025 : les 15 échéances différées et 41 échéances du journal EP, et les 63 achats CB.",
+   "attendu": "Inchangées par rapport au relevé en -8 : mêmes journaux EP et CB, mêmes numéros, mêmes libellés. RÉFÉRENCE : la clé base-journal-lmnp:2025 rangée en journal-lmnp-8 (code d'avant ce lot, mêmes sources), relevée en empreinte (nombre par journal et par famille de source, balance par compte) AVANT la mise en ligne de ce lot ; jamais la base en journal-lmnp-7. Clé pas encore en -8 au moment de l'envoi : ce cas est rendu « fait: false, à prouver » dans la fiche de fin, jamais comparé à -7. Le relevé compare aussi les « sources » des deux clés (hors versions, reglages_sha, config_sha et empreintes *_sha des modules) : différentes = « à prouver » ; et une empreinte PAR ÉCRITURE (source, date, pièce, lignes ; hors journal, journalLib et numéro) : les deux ensembles doivent être égaux.",
+   "piege": true,
+   "actuel": "Lu en base le 24/12 : EP 56 (dont 15 différées), CB 63, libellés lus dans la config."
+  },
+  {
+   "cas": "Vraies données 2025 : total des écritures et balance par compte avant et après le lot.",
+   "attendu": "Même total et même balance compte par compte ; seuls journal, journalLib et numéros des OD et PG changent. RÉFÉRENCE : la clé base-journal-lmnp:2025 rangée en journal-lmnp-8 (code d'avant ce lot, mêmes sources), relevée en empreinte (nombre par journal et par famille de source, balance par compte) AVANT la mise en ligne de ce lot ; jamais la base en journal-lmnp-7. Clé pas encore en -8 au moment de l'envoi : ce cas est rendu « fait: false, à prouver » dans la fiche de fin, jamais comparé à -7. Le relevé compare aussi les « sources » des deux clés (hors versions, reglages_sha, config_sha et empreintes *_sha des modules) : différentes = « à prouver » ; et une empreinte PAR ÉCRITURE (source, date, pièce, lignes ; hors journal, journalLib et numéro) : les deux ensembles doivent être égaux.",
+   "piege": true,
+   "actuel": "Lu en base le 24/12 : 1 747 écritures, version journal-lmnp-7."
+  },
+  {
+   "cas": "Cfg injectée qui porte journal_intermediaires avec un autre code (ex. « PX ») que la config du dépôt.",
+   "attendu": "journalLmnp rend { version, erreur } de configuration (une seule source pour PG) ; jamais une liste avec PX qui ferait refuser toutes les écritures d'intermédiaires en « journal hors liste ».",
+   "piege": true,
+   "actuel": "Essayé indirectement : aujourd'hui aucun champ journal_intermediaires n'est lu ; un champ inconnu de cfg est ignoré."
+  },
+  {
+   "cas": "Cfg injectée sans champ journal_intermediaires (cas de tous les tests existants).",
+   "attendu": "PG pris dans la config du dépôt ; aucune erreur ; tests A77a et A77b inchangés.",
+   "piege": true,
+   "actuel": "Essayé : les CFG de A77a et A77b n'ont pas ce champ et donnent un journal sans erreur."
+  },
+  {
+   "cas": "Cfg injectée qui porte un champ journal_od différent de config/fin-lmnp.json › regularisation.journal_od.",
+   "attendu": "journalLmnp rend { version, erreur } de configuration (OD n'a qu'une source, celle que journal-fin-annee.js:108 exige) ; cfg sans ce champ : OD du dépôt, sans erreur.",
+   "piege": true,
+   "actuel": "Lu dans le code : aucun champ journal_od n'est lu dans cfg aujourd'hui ; il serait ignoré."
+  },
+  {
+   "cas": "Écriture reçue dont journalLib est remplacé par le libellé de la liste.",
+   "attendu": "Remplacé sur une COPIE de l'écriture : l'objet reçu (fin.resultat, sortie des modules) reste inchangé ; test qui compare l'objet reçu avant et après.",
+   "piege": true,
+   "actuel": "Lu dans le code : aucun journalLib n'est remplacé aujourd'hui."
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Écriture reçue illisible (journal absent, code mal formé ou hors OD et PG, lignes ou montants illisibles) : refusée et listée avec sa raison, jamais écrite ni recodée. Liste fermée illisible : ne peut pas venir d'un fichier à part (il n'y en a pas, elle est dérivée de cfg) ; seule une cfg mal formée (champ de rôle qui n'est pas un objet, code invalide, libellé vide, code en double) la rend incalculable : journalLmnp rend { version, erreur } (try existant, journal-lmnp.js:349), api/_compta_journal_lmnp.js:219 range { erreur: 'journal-en-erreur' } dans les deux clés à la place de l'ancien journal et rend { ok: false, code: 'journal-en-erreur' }, l'écran dit « Le calcul des comptes a échoué. » ; jamais un journal sans liste ni un ancien journal présenté à jour ; la config du dépôt est vérifiée par un test bloquant, donc ce cas n'arrive pas en ligne.",
+  "service_sature": "Sans objet : fonctions pures sur des données déjà lues et rangées en base ; si la base est saturée ou muette, le robot du journal LMNP rend déjà son code d'échec (lecture ou écriture ratée, api/_compta_journal_lmnp.js:240-249) et l'ancienne clé reste, l'écran la dit « a-recalculer ».",
+  "donnee_absente": "Aucune écriture d'intermédiaire dans l'année : aucun journal PG imprimé. Champ ouverture, passage, carte ou prêts absent de cfg : erreur de configuration existante (erreursConfig, journal-lmnp.js:40), journalLmnp rend { erreur }, gardée telle quelle. journal_od ou journal_intermediaires absents d'une cfg injectée : pris dans config/fin-lmnp.json et la config du dépôt. Libellé absent d'un code : erreur de calcul (ci-dessus), jamais le code imprimé comme libellé."
+ },
+ "avis_avant_code": {
+  "relecteur": "af977b05adce234fb (agent neuf, 24/12/2026)",
+  "verdict": "pro",
+  "avis": "0 GRAVE. Les cinq corrections du 1er avis « non » (adb2bed2c6a8f6449) sont justes ; aucun lecteur qui suppose « OD » pour ces écritures trouvé par grep (public/, api/, compta/) ; compta/faits/journal.js reste inchangé. MOYEN intégrés à cette fiche avant son commit : nombres de référence relevés en -8 (ceux de -7 seulement indicatifs) ; comparaison des « sources » des deux clés ; empreinte par écriture hors journal et numéro ; cas Empreintes corrigé (REG.journal_od absent de plateformes et conciergerie seulement) ; cfg avec un autre journal_od = erreur. FAIBLE intégrés : « actuel » relu dans le code ; PG ajouté en fin de CONFIG_GERANTS (A77k:158) ; journalLib remplacé sur une copie."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots A77a à A77m, SJ-1 à SJ-3 et arles-brut-1 sur recette (git log origin/recette du 23/12) ; journal LMNP 2025 rangé en version journal-lmnp-7 (liste de l'action 77, lue le 23/12). Ce lot ne dépend ni de l'action 26 ni de l'action 23."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "git log origin/recette --since=2.days sur config/journal-entites.json, config/fin-lmnp.json, journal-lmnp.js, journal-plateformes.js, journal-gerants.js, journal-gerants-lots.js, journal-conciergerie.js, journal-autre-profil.js, api/_compta_journal_lmnp.js : derniers commits sur recette (lot 72i à 17 h 29, A51n, arles-brut-1, SJ-2c, A77m), tous fusionnés. 40 branches origin/claude/* les plus récentes regardées (git diff origin/recette...branche) : seule project-thread-0vghby (lot 72i) touche config/fin-lmnp.json, contenu déjà sur recette (c2a8e9ff, même contenu) ; a23c et project-thread-th78qq : anciennes, en retard sur recette. Aucun autre fil en cours sur ces fichiers ; fusionner origin/recette juste avant la recette."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucun accès nouveau ; aucune requête en base pour ce lot (la base est près de sa limite) ; les tests n'utilisent que des données inventées ; le contrôle en ligne relit seulement la clé base-journal-lmnp:2025 après le passage du robot, sans rien écrire."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Un montant qui changerait : test qui compare la balance compte par compte et le nombre d'écritures avant et après sur un jeu d'essai. Un module oublié (journal_od lu à plusieurs endroits) : le test part du journal RENDU (tous les codes dans la liste, aucune écriture d'intermédiaire en OD), pas de la config. Une reçue légitime refusée à tort : test qui fait passer les sorties des quatre modules et de journal-fin-annee.js dans journalLmnp sans aucun refus « journal hors liste ». Le FEC qui imprime un code comme libellé : test journalLib = libellé de la liste. Tests existants cassés par la liste : liste dérivée de cfg avec OD et PG par défaut, tests listés au champ « existant » non modifiés. Clé réécrite en boucle : test deuxième passage = deja. Base près de sa limite : aucun champ nouveau rangé, seulement des codes de journal changés. Écran sans justificatif : test de l'état « a-recalculer » après changement de version. forme-fec.js et le moteur commun : aucune ligne changée (vérifié au diff)."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot (avec sa propre fiche) ; le journal LMNP 2025 est recalculé au passage suivant du robot (versions et empreintes reviennent, la clé est réécrite une fois) ; aucune donnée lue ni montant à restaurer."
+  }
+ },
+ "hors_lot": [
+  "Contrôle programmé de la tenue du journal LMNP (nouvelle exigence de la liste corrigée) : SORT de ce lot, futur lot A77o, avec sa propre fiche de lancement. Rien n'en est codé ici : pas de compta/preuves/tenue-journal.js, pas de champ « tenue », pas de raison « tenue-a-completer », pas de contrôle de date de pièce.",
+  "Remarques de l'avis « non » à reprendre dans la fiche A77o : date de pièce attendue origine par origine (banque, à-nouveaux, fin d'année, plateformes, gérants, conciergerie, carte, prêts), jamais une règle unique ; date « dite » (à-nouveaux, date d'enregistrement) comptée à part d'une date lue ; un défaut de structure (numéro en rupture, date qui recule, à-nouveau pas en tête) distinct d'une date de pièce manquante, deux raisons séparées ; lecteurs d'une nouvelle raison à mettre à jour dans le même lot : compta/preuves/journal-message.js, public/sans-justificatif-regles.js, compta/preuves/fec-comptes.js, compta/preuves/sans-justificatif-liste.js ; test existant à garder vert : tests/compta-lotA77a.test.js:297.",
+  "Remarque FAIBLE du 3e avis (23/12) à régler dans le code : la liste prend cfg.journal_intermediaires alors que les modules écrivent le code de la config du dépôt ; un test avec une cfg injectée portant un autre code PG doit montrer que modules et liste lisent la même source."
+ ]
+}
