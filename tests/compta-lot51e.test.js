@@ -17,6 +17,23 @@ const CHOIX = lire('config/decisions-compta.json').choix, ENTITES = lire('config
 const SANS_TEST = ['correction-erreur-comptable', 'correction-erreur-fiscale', 'part-charges-tantiemes'];
 // choix découpés en parties (lot 51h-journal) : tout ce que chacun prouve, et les phrases sans code ou qui ne sont pas une règle de calcul. En retirer ou en déplacer une = relecture de ce fichier
 const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[], hors_regle: string[] }>} */ ({
+  'lmnp-lettrage-booking': {
+    essais: [
+      'la facture d\'un mois et tous les crédits de ses séjours ont la même lettre',
+      'sans facture, le séjour écrit seul est lettré avec son crédit',
+      'sans récapitulatif lu, une facture n\'est jamais lettrée avec des crédits de même somme',
+      'un versement qui paie des séjours de deux mois réunit les deux factures',
+      'deux versements du même montant de deux mois font un seul groupe',
+      'ventes et commission fausses qui se compensent dans la facture empêchent la lettre',
+      'quelques centimes d\'écart de commission empêchent la lettre et la raison est dite',
+      'un seul versement non payé laisse toute la facture sans lettre',
+      'une somme différente de zéro au journal empêche la lettre',
+      'le résultat Booking est provisoire et ne porte aucune date de lettrage',
+      'les entrées et le journal ne sont pas modifiés par le lettrage de Booking'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
   'lmnp-lettrage-plateformes': {
     essais: [
       'un versement et le crédit qui le paie ont la même lettre',
@@ -75,7 +92,8 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'relevé incomplet : écrit, jamais « reliée »',
       'versement différent de la somme de ses lignes : écrit, « à prouver »',
       'aucun compte de charge ni de produit dans l\'écriture',
-      'virement classé hors de la plateforme : le 467 n\'est crédité qu\'une fois'
+      'virement classé hors de la plateforme : le 467 n\'est crédité qu\'une fois',
+      'un crédit de banque relié à un retrait PayPal passe au 108, aucun compte de résultat ne bouge'
     ],
     sans_code: [],
     hors_regle: []
@@ -864,6 +882,17 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'même montant déjà en charge ou en dette ailleurs : refusée',
       'année de charge écrite par le loueur différente de l\'exercice : refusée',
       'achat par carte de l\'année d\'avant : refusé',
+      'virement à une personne ou chèque : « compter » refusé',
+      'chèque : refusé',
+      'service qui cache le bénéficiaire (PayPal) : refusé',
+      'relevé qui ne dit pas le mode de paiement : refusé',
+      'virement dont la règle nomme le bénéficiaire et la charge : pas « bénéficiaire inconnu »',
+      'site de vente dont la livraison n\'est pas lue : refusé même sans remboursement',
+      'marchand qui a remboursé, quel que soit le montant : refusé',
+      'autre compte : pas pris pour un remboursement',
+      'autre marchand : pas pris pour un remboursement',
+      '180 jours juste refusés, 181 comptés',
+      'remboursement déjà rattaché à un autre achat : ne compte pas',
       'sans décision, la dépense reste en attente, hors des charges',
       '« ne pas compter » : aucune charge'
     ],

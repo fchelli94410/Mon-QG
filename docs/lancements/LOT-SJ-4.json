@@ -1,0 +1,157 @@
+{
+ "lot": "SJ-4",
+ "demande": [
+  "Coordinateur, 24/12/2026 : ce lot passe avant « version rectifiée » ; le lien de l'écran n'est pas donné à Franck avant",
+  "Coordinateur, 24/12/2026 : achat Amazon dont l'adresse de livraison n'est pas connue : seulement « Ne pas compter » ou « Plus tard »",
+  "Coordinateur, 24/12/2026 : une dépense de location validée sans papier ne peut pas être un virement personnel ; même règle, sauf si la base prouve qui est payé et pour quoi",
+  "Coordinateur, 24/12/2026 : remboursement cherché chez le même marchand, avec un délai borné, pour ne pas marier deux montants par hasard",
+  "Coordinateur, 24/12/2026 : cas réels, avis d'expert, puis code ; les boutons de l'écran ne changent pas"
+ ],
+ "existant": "compta/preuves/sans-justificatif.js : refus « remboursement-possible » (un seul crédit du même montant, 90 jours, tout marchand) et refus propres à « compter » (nature-contraire, deja-en-charge-possible) que l'écran montre déjà avec « Ne pas compter » et « Plus tard » ; public/sans-justificatif-regles.js › RAISONS porte la phrase de chaque refus ; config/classement.json a déjà les règles amazon, proches (virement à une personne ou une association), cheque-sg et eau-lh (chèques), paypal-prlv, transferts-tiers ; aucune adresse de livraison n'est lue par le code. Mesuré en lecture seule en base le 24/12 : 193 dépenses à l'écran, 152 validables, dont une trentaine d'Amazon (deux remboursées : une après 92 jours, une en deux crédits) et des virements à des personnes ; effet attendu, compté en base avec ces refus : 152 validables avant, une soixantaine après",
+ "methode": "Lecture de l'adresse : la règle de classement amazon (décision du 16/12) parle de l'adresse de facturation, la demande de l'adresse de livraison ; aucune n'est lue aujourd'hui, l'écart est signalé. Trois refus de plus, propres à « compter » (« Ne pas compter » reste permis), rendus par une seule fonction pour l'examen et pour le juge, juste après « nature-contraire » : 1) « beneficiaire-inconnu » : un mot entier du libellé dit un virement, un chèque, PayPal ou un service d'envoi d'argent (liste fermée : vir, virement, wero, paylib, cheque, chq, paypal, wise, revolut, remitly, mangopay, leetchi, lydia, skrill, western union, moneygram), quelle que soit la règle de classement, car la première règle qui convient peut être une autre que « proches » ; seule exception, une ligne dont la règle de config/classement.json nomme le bénéficiaire et sa charge (categorie.type « lmnp » dans la configuration, pas le type de la ligne, qui devient « piece » pour un logement à part privée : le syndic) ; « PAYPAL *MARCHAND » est refusé aussi ; tout débit d'un compte dont le relevé lu ne garde pas le mode de paiement (réglage comptes_sans_mode : N26) est refusé de même ; en plus, « part-privee » dès que la règle de classement de la ligne nomme un logement à part privée (categorie.quotePart), quel que soit le logement choisi ; 2) « marchand-a-rembourse » : au moins un crédit du même marchand (hors crédit déjà apparié à un autre achat, loyer, prêt, virement interne : même filtre qu'aujourd'hui), sur le même compte, de 0 à 180 jours après l'achat, quel que soit son montant ; 3) « livraison-inconnue » : achat classé par la règle d'un site de vente dont l'adresse de livraison doit être lue. AUCUN montant n'est marié à un autre pour le 2 : on dit seulement que ce marchand a remboursé ensuite, donc que le coût réel est à prouver ; cela couvre le remboursement tardif, en plusieurs fois, partiel ou groupé. Le refus existant (même montant, 90 jours, tout marchand) reste inchangé. Même marchand = le premier mot utile du libellé de l'achat est l'un des mots utiles du libellé du crédit (donc aussi le nom après « DE: » d'un virement reçu) ; mot utile : sans accent, sans mot qui porte un chiffre, 3 lettres au moins, hors d'une liste fermée de mots bancaires, d'articles, de formes juridiques et d'encaisseurs (carte, rembt, prlv, les, sas, sumup…) ; aucun mot utile = pas de marchand, donc pas de refus de ce type. Limites écrites : remboursement sur un autre compte, sous un autre nom, en bon d'achat, après 180 jours ou l'année suivante ; deux enseignes au même premier mot sont confondues, par prudence ; sites de vente autres que ceux de la liste ; un petit retour bloque les achats des 180 jours d'avant chez ce marchand. Réserve « remboursement après le 31/12 non vérifié » : 180 derniers jours au lieu de 90. Exception « la base prouve qui est payé et pour quoi » : c'est le papier relié, qui sort déjà la dépense de cette liste (« papier-retrouve ») ; aucune autre exception codée. Réglages : config/journal-entites.json › lmnp.sans_justificatif (beneficiaire_inconnu, livraison_inconnue, remboursement_marchand), contrôlés ; un essai exige que chaque règle citée existe dans config/classement.json ; bloc mal formé = erreur de configuration. journal-lmnp.js : chaque crédit porte en plus son compte et son libellé, ceux de la ligne de banque ou, pour une part de carte, celui de la part. Règle lmnp-sans-justificatif complétée. Version du journal montée d'un cran. Écran : trois phrases de plus dans la liste des raisons, rien d'autre",
+ "preuve_de_fin": "Un essai par cas ci-dessous, écrit avant le code et rouge avant lui ; attentes des essais existants inchangées (seuls leurs libellés inventés nomment des marchands distincts) ; npm test à 0 échec ; après le passage suivant du Classement, en lecture seule : aucun Amazon, virement à une personne, chèque ou PayPal parmi les dépenses validables",
+ "cas_reels": [
+  {
+   "cas": "Achat chez un marchand, crédit du même marchand et du même montant 92 jours après, même compte (code actuel : comptée)",
+   "attendu": "« compter » refusé, marchand-a-rembourse ; « ne pas compter » accepté",
+   "piege": false
+  },
+  {
+   "cas": "Achat remboursé en deux crédits du même marchand, 11 et 13 jours après (code actuel : comptée)",
+   "attendu": "« compter » refusé, marchand-a-rembourse",
+   "piege": false
+  },
+  {
+   "cas": "Achat remboursé en partie seulement par le même marchand (code actuel : comptée en entier)",
+   "attendu": "« compter » refusé, marchand-a-rembourse",
+   "piege": true
+  },
+  {
+   "cas": "Crédit plus grand que l'achat : deux achats du même marchand remboursés ensemble",
+   "attendu": "« compter » refusé, marchand-a-rembourse",
+   "piege": true
+  },
+  {
+   "cas": "Crédits d'autres marchands dont la somme égale l'achat",
+   "attendu": "comptée : aucun montant marié par hasard",
+   "piege": true
+  },
+  {
+   "cas": "Crédit du même marchand sur un autre compte de banque, montant différent",
+   "attendu": "comptée : limite écrite",
+   "piege": true
+  },
+  {
+   "cas": "Crédit du même marchand à 180 jours juste, puis à 181 jours, puis la veille de l'achat",
+   "attendu": "refusée à 180 ; comptée à 181 et la veille",
+   "piege": true
+  },
+  {
+   "cas": "Libellés « CARTE X1 10/03 MARCHAND | … » et « CARTE X1 REMBT 20/03 MARCHAND | … » ; deux marchands différents passés par le même encaisseur",
+   "attendu": "même marchand reconnu ; encaisseur commun jamais pris pour un marchand",
+   "piege": true
+  },
+  {
+   "cas": "Libellé du crédit absent, ou sans aucun mot utile",
+   "attendu": "pas de marchand : comptée si rien d'autre ne l'arrête, jamais une exception",
+   "piege": true
+  },
+  {
+   "cas": "Achat Amazon sans aucun remboursement (code actuel : comptée)",
+   "attendu": "« compter » refusé, livraison-inconnue ; « ne pas compter » accepté",
+   "piege": false
+  },
+  {
+   "cas": "Virement instantané ou Wero à une personne, petit ou gros montant (code actuel : comptée)",
+   "attendu": "« compter » refusé, beneficiaire-inconnu ; « ne pas compter » accepté",
+   "piege": false
+  },
+  {
+   "cas": "Chèque, prélèvement PayPal, service d'envoi d'argent par carte (code actuel : comptés)",
+   "attendu": "« compter » refusé, beneficiaire-inconnu",
+   "piege": true
+  },
+  {
+   "cas": "Virement à une personne pris par une autre règle : libellé « Virement 123456 vers X », ou nom qui contient un mot d'une enseigne de bricolage",
+   "attendu": "« compter » refusé, beneficiaire-inconnu",
+   "piege": true
+  },
+  {
+   "cas": "« PAYPAL *MARCHAND » par carte",
+   "attendu": "« compter » refusé, beneficiaire-inconnu : la commande n'est pas lue",
+   "piege": true
+  },
+  {
+   "cas": "Commerçant nommé derrière un encaisseur, poste, hébergeur, prélèvement d'eau",
+   "attendu": "inchangés : toujours validables",
+   "piege": true
+  },
+  {
+   "cas": "Virement ou prélèvement du syndic, classé par la règle qui le nomme, logement à part privée ; autre logement choisi (code actuel : comptée)",
+   "attendu": "part-privee dès l'examen, quel que soit le logement choisi ; jamais beneficiaire-inconnu",
+   "piege": true
+  },
+  {
+   "cas": "Débit d'un compte dont le relevé ne garde pas le mode de paiement : libellé réduit à un nom (code actuel : comptée)",
+   "attendu": "« compter » refusé, beneficiaire-inconnu",
+   "piege": true
+  },
+  {
+   "cas": "Crédit du même marchand déjà apparié à un autre achat",
+   "attendu": "ne compte pas comme remboursement de celui-ci",
+   "piege": true
+  },
+  {
+   "cas": "Remboursement reçu par virement, nom du marchand après « DE: » ; crédit dont le classement est douteux",
+   "attendu": "même marchand reconnu : « compter » refusé, marchand-a-rembourse",
+   "piege": true
+  },
+  {
+   "cas": "Achat de septembre validé, sans crédit vu",
+   "attendu": "comptée avec la réserve « remboursement après le 31/12 non vérifié »",
+   "piege": true
+  },
+  {
+   "cas": "Papier relié depuis à un virement ou à un achat Amazon",
+   "attendu": "papier-retrouve : la pièce gagne, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Aucune décision en base",
+   "attendu": "mêmes écritures et mêmes totaux qu'avant ; seuls les motifs de l'examen changent",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "bloc de réglages absent ou mal formé : erreur de configuration nommée, le journal ne se calcule pas, jamais une liste sans ces refus",
+  "service_sature": "sans objet : aucun service appelé, fonctions pures ; la lecture de la base ne change pas",
+  "donnee_absente": "libellé absent : la dépense n'est déjà pas proposée (libelle-absent) ; libellé d'un crédit absent : pas de marchand, le contrôle au même montant sur 90 jours reste"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent abf92ec638dd41975 (relecteur neuf), après deux « non » avant code (abae4d0742fc187ca puis a21a0a6f3ad07c633), fiche corrigée à chaque fois",
+  "verdict": "pro",
+  "avis": "Aucun bloquant ; méthode codée et essayée dans une copie. Au codage : marchands distincts dans les libellés inventés des essais existants, contrôle des règles citées dans un essai de configuration, premier mot utile de l'achat cherché parmi tous les mots utiles du crédit, plusieurs motifs cumulés essayés, phrases d'écran qui disent ce qui manque, nombre de refus par motif donné au contrôle en ligne"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "SJ-1, SJ-2a à d et SJ-3 en ligne ; contrôle en base du 24/12 fait sur le journal recalculé à 6 h 32"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "branches récentes regardées le 24/12 : seule tva-plateformes-1 touche tests/regles-choix.json, à d'autres lignes ; le fil PP4 a répondu qu'il fusionne derrière ce lot et prend la version suivante"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "réglages, règles de classement et libellés déjà lus par le journal ; base lue en lecture seule"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "refuser une vraie charge payée par virement à une personne (ménage, réparation) : elle reste dans la liste, avec la phrase qui dit ce qui manque ; aucune décision n'est encore enregistrée, donc aucun choix perdu"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : aucune donnée en base n'est changée par lui, le journal se recalcule"
+  }
+ }
+}

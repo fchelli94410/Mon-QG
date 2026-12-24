@@ -15,6 +15,19 @@
       "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
     },
     {
+      "id": "lmnp-lettrage-booking",
+      "date": "2026-12-24",
+      "choix": "Lettrage du compte 467 de Booking : une facture du mois, ou un séjour écrit seul quand le bien n'a pas de facture ce mois-là, et les crédits de banque qui le paient reçoivent la même lettre. Le lien vient des récapitulatifs de versements imprimés : chaque séjour est rattaché à la facture du même bien et du mois de son départ, ou à sa propre ligne, et à son versement ; jamais parce qu'une somme tombe juste. Un versement qui paie des séjours de deux mois réunit les deux factures dans un seul groupe ; des versements du même montant que rien ne départage sont réunis aussi. La lettre est posée seulement si chaque facture est égale à la somme de ses séjours, ventes et commission, si chaque versement est payé en banque, si toutes les lignes sont au journal sur ce compte et si la somme du groupe est nulle au centime ; jamais un lettrage partiel ; sinon les lignes restent sans lettre, avec leur raison. Lettre provisoire et sans date tant que l'exercice est en brouillon. Aucune écriture, aucun solde, aucun statut de preuve ne change.",
+      "source": "BOI-CF-IOR-60-40-20, § 240 (version du 07/06/2017 lue ; définition du lettrage et de sa date dans le fichier des écritures comptables). LPF art. A47 A-1, VII : champs EcritureLet et DateLet, laissés à blanc si non utilisés (texte non relu ici). Aucun texte lu ne vise les plateformes de location : méthode de contrôle interne.",
+      "date_texte": "2017-06-07",
+      "passage": "Le lettrage de l’écriture fait référence au repère utilisé dans le système comptable",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent ada846ca959e480ba",
+      "rapport": "docs/lots/LOT-A77lk-regle.md",
+      "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
+    },
+    {
       "id": "lmnp-lettrage-plateformes",
       "date": "2026-12-24",
       "choix": "Lettrage du compte 467 d'une plateforme de location qui paie séjour par séjour (Airbnb, Abritel) : un versement imprimé et son paiement reçoivent la même lettre. Le groupe se forme par les documents (lignes du versement imprimé, ou pour Abritel lignes d'un même bien à la même date de paiement imprimée ; crédit de banque ou reçu PayPal qui le paie), jamais parce qu'une somme tombe juste. Des versements du même montant que rien ne départage font un seul groupe. La lettre est posée seulement si le paiement est établi, si toutes les lignes sont au journal sur ce compte et si leur somme est nulle au centime ; sinon la ligne reste sans lettre, avec sa raison. Tant que l'exercice est en brouillon, la lettre est provisoire et sans date, refaite à chaque calcul ; la lettre définitive et sa date se posent une seule fois, à la validation. Le lettrage ne change aucune écriture, aucun solde et aucun statut de preuve.",
@@ -523,15 +536,15 @@
     },
     {
       "id": "lmnp-sans-justificatif",
-      "date": "2026-12-23",
-      "choix": "Dépense réelle de la location meublée, payée depuis un compte suivi (débit lu sur le relevé), dont le justificatif reste introuvable après recherche : elle peut être comptée en charge au seul choix et au risque du loueur, qui la valide ligne par ligne en écrivant le logement, la nature et l'année de la charge. Aucun texte lu ne donne un droit à déduire sans pièce : l'administration peut réintégrer la dépense ; seule tolérance lue : les menues acquisitions de produits consommables. Montant toutes taxes comprises (franchise en base, aucune TVA déduite), listé et totalisé à part, jamais « prouvé », annulable, avertissement affiché. Comptes : fourniture consommable 6063 et réparation d'entretien 6152 (dépense entière de 500 € toutes taxes comprises au plus, prudence interne) ; eau, énergie 6061 ; internet, téléphone 626 ; assurance du logement 616. Jamais : meuble, équipement, amélioration, nature « autre », part privée possible, prêt et son assurance, impôt, recette, amende, remboursement possible, montant déjà en charge, charge d'une autre année. Sans validation : non déduite (« repli-prudent »). Ne change pas une déclaration déposée.",
+      "date": "2026-12-24",
+      "choix": "Dépense réelle de la location meublée, payée depuis un compte suivi (débit lu sur le relevé), dont le justificatif reste introuvable après recherche : elle peut être comptée en charge au seul choix et au risque du loueur, qui la valide ligne par ligne en écrivant le logement, la nature et l'année de la charge. Aucun texte lu ne donne un droit à déduire sans pièce : l'administration peut réintégrer la dépense ; seule tolérance lue : les menues acquisitions de produits consommables. Montant toutes taxes comprises (franchise en base, aucune TVA déduite), listé et totalisé à part, jamais « prouvé », annulable, avertissement affiché. Comptes : fourniture consommable 6063 et réparation d'entretien 6152 (dépense entière de 500 € toutes taxes comprises au plus, prudence interne) ; eau, énergie 6061 ; internet, téléphone 626 ; assurance du logement 616. Jamais : meuble, équipement, amélioration, nature « autre », part privée possible, prêt et son assurance, impôt, recette, amende, remboursement possible, montant déjà en charge, charge d'une autre année. Jamais non plus sans papier, par prudence interne (aucun texte lu ne vise ces cas nommément) : virement dont aucune règle ne nomme le bénéficiaire et la charge (personne, association), ou paiement dont le relevé ne dit pas s'il est un virement ; chèque, paiement par un service de paiement ou d'envoi d'argent qui cache le bénéficiaire ; achat sur un site de vente généraliste dont la commande, avec son adresse de livraison, n'est pas lue ; achat chez un marchand qui a remboursé quelque chose, quel que soit le montant, sur le même compte dans les 180 jours qui suivent l'achat (hors remboursement déjà rattaché à un autre achat). Sans validation : non déduite (« repli-prudent »). Ne change pas une déclaration déposée.",
       "source": "BOI-BIC-CHG-10-20-20, § 1, 10 et 40 (version en vigueur du 19/05/2014) ; BOI-BIC-CHG-10 (23/01/2019), conditions générales",
       "date_texte": "2014-05-19",
-      "passage": "(§ 10) « lorsque le contribuable n'a pu fournir les pièces de dépenses susceptibles de justifier l'exactitude de certains frais » ; « l'administration est en droit de réintégrer d'office le montant des frais en cause dans les bénéfices imposables » ; (§ 40) « les menues acquisitions de produits consommables peuvent ne pas être assorties des factures correspondantes »",
+      "passage": "(BOI-BIC-CHG-10, conditions générales) « être exposées dans l'intérêt direct de l'exploitation ou se rattacher à la gestion normale de l'entreprise » ; « correspondre à une charge effective et être appuyées de justifications suffisantes » ; (§ 10) « lorsque le contribuable n'a pu fournir les pièces de dépenses susceptibles de justifier l'exactitude de certains frais » ; « l'administration est en droit de réintégrer d'office le montant des frais en cause dans les bénéfices imposables » ; (§ 40) « les menues acquisitions de produits consommables peuvent ne pas être assorties des factures correspondantes »",
       "premiere_annee": "2025",
       "verdict": "pro",
-      "relecteur": "agent a48254990a79f005e",
-      "rapport": "docs/lots/LOT-SJ-1-regle.md",
+      "relecteur": "agent a33e9ba6de1508d53",
+      "rapport": "docs/lots/LOT-SJ-4-regle.md",
       "auteur": "fil Claude « Avancer quand un papier manque »"
     },
     {
