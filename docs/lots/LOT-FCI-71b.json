@@ -10,7 +10,7 @@
  "rapport": "docs/lots/LOT-FCI-71b-relecture.md",
  "rapport_sha256": "af53459a1af8747fe32df278a066e26d3421403c1e896d52915ee3e59c8b074d",
  "refus": [],
- "regles_comptables": [],
+ "regles_comptables": "aucune : forme du FEC brouillard seulement (libellé de compte affiché), aucun montant, compte ni écriture changé ; aucune règle de config/decisions-compta.json ne porte sur le libellé des comptes",
  "changements_methode": [],
  "fin": {
   "points": [
