@@ -1,0 +1,92 @@
+{
+ "lot": "ouverture-lue-1",
+ "code": "de91472f0ce028d4aa91ae8bd6fe20c6552ad255",
+ "cas": [
+  {
+   "cas": "Location meublée 2026 : ouverture égale au bilan déposé, aucun compte de banque, prêts, compte de l'exploitant, perte au 129 et charge à payer 408",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : Toutes les lignes rendues au centime, raison « repris du bilan déposé », rien de prouvé. Vraie clé 2026, contrôlée dans la base sans l'extraire : 41 lignes sur 41 lisibles par les mêmes règles, équilibrée, aucun compte de banque."
+  },
+  {
+   "cas": "Chelsy 2026 : le cabinet numérote le dépôt à terme et les intérêts courus autrement que l'appli (table « reprise »)",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : Comptes traduits, deux lignes du même compte gardées, montants et tiers inchangés ; réglage réel de Chelsy essayé. Vraie clé 2026 dans la base : 16 lignes lisibles, deux comptes à traduire, équilibrée."
+  },
+  {
+   "cas": "FCI 2026 : ouverture équilibrée mais « repris-incomplet » (cases de la plaquette illisibles)",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : Lignes toutes « a-prouver », raison « comparaison à la plaquette incomplète » avec les codes. Vraie clé 2026 dans la base : 44 lignes lisibles, équilibrée, raison « case-non-lue »."
+  },
+  {
+   "cas": "Société dont l'ouverture est « repris-egal » : égale à la plaquette du cabinet, dépôt du bilan non prouvé",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : Lignes « a-prouver », raison « dépôt du bilan non prouvé » ; le texte ne contient jamais « bilan déposé »."
+  },
+  {
+   "cas": "Ouverture « non-controle » d'une société : plaquette absente ou pas lue",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : Lignes « a-prouver », raison « aucune comparaison à une plaquette » ; aussi essayé avec une ouverture écrite par le vrai programme des sociétés."
+  },
+  {
+   "cas": "Année 2025 demandée, et une ouverture 2025 existe en base",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : Réponse { source: 'fec' }, zéro lecture de la base comptée ; essayé aussi avec les réglages réels pour 2025, trois activités."
+  },
+  {
+   "cas": "Ouverture 2026 absente alors que le FEC 2025 existe",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : Code « ouverture-absente », ni lignes ni source ; essayé aussi avec les réglages réels pour 2026."
+  },
+  {
+   "cas": "Montant, année, société ou statut changé à la main dans la clé, sans refaire l'empreinte",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : Huit retouches essayées (montant, compte, statut, sources, empreinte retirée, année, exercice, société) : toutes « ouverture-retouchee ». L'année de la location meublée tombe dans le contrôle d'année."
+  },
+  {
+   "cas": "Ouverture juste mais rangée sous la clé d'une autre année ou d'une autre société",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : Clés bien signées mais d'une autre année ou société, ou écrites par l'autre programme : codes attendus, aucune ligne."
+  },
+  {
+   "cas": "Ouverture au statut « ecart » : elle diffère du bilan déposé ou de la plaquette",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : Code « ouverture-ecart » pour la location meublée et pour une société, aucune ligne."
+  },
+  {
+   "cas": "Ouverture recalculée plus tard avec une nouvelle plaquette",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : Deux ouvertures de suite : nouvelle empreinte et nouveaux montants rendus."
+  },
+  {
+   "cas": "Résultat au 120 ou 129 et ancien résultat sur le même compte : deux lignes de même compte",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : Deux lignes au 120 gardées, une seule marquée résultat de l'exercice."
+  },
+  {
+   "cas": "Location meublée au statut « a-prouver » (dépôt non prouvé, bilan remplacé, case illisible)",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : Raison avec les codes « depot-non-prouve, case-illisible », jamais « déposé » ; essayé aussi avec une ouverture écrite par le vrai programme de la location meublée."
+  },
+  {
+   "cas": "Location meublée : sa clé ne porte pas de société, et son empreinte n'inclut ni l'année ni l'exercice clos",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : Société reconnue par la version ; année ou exercice changé, même hors empreinte : « ouverture-autre-annee »."
+  },
+  {
+   "cas": "Société sans ouverture prévue en config, et table « reprise » illisible ou réglages du journal absents",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : « societe-inconnue » pour cinq noms, « reglage-illisible » pour huit réglages faux, base pas lue ; société sans table acceptée."
+  },
+  {
+   "cas": "Tiers de l'ouverture (fournisseurs, clients) passés au moteur du journal",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : construireJournal : une écriture, six lignes, les deux tiers gardés, aucune écriture refusée, rien de prouvé."
+  },
+  {
+   "cas": "Ce que la clé dit à part : raisons, faits dits, ligne de résultat de l'exercice",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, données inventées : Raisons et faits dits rendus, ligne du résultat marquée, valeur lue non modifiée."
+  }
+ ],
+ "limite": "L'empreinte des trois vraies clés n'a pas été recalculée hors de la base (extraction refusée sur ce poste) : elle est tenue par l'essai qui fait écrire les deux vrais programmes puis relit. À voir au branchement (66b, 66c)."
+}
