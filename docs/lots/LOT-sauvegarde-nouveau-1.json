@@ -1,0 +1,152 @@
+{
+ "lot": "sauvegarde-nouveau-1",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant a386281ef2d5a3214",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "af2bfaf50b1523633bd0228e0c363cf9e9eb596c",
+ "relu": "5dd998ce934abd34edeac943b4fad828b2183956",
+ "rapport": "docs/lots/LOT-sauvegarde-nouveau-1-relecture.md",
+ "rapport_sha256": "db4d077ff4a26e9599677881e732959d944529c08585f75e33881e6a8676db2f",
+ "regles_comptables": "aucune : lecture d’une table par la sauvegarde ; aucun calcul comptable touché",
+ "fin": {
+  "points": [
+   {
+    "demande": "« Chaque robot ne lit que ce qui est nouveau » (coordinateur, 23/12 23 h 24 UTC, d’après les messages de Franck), premier robot : la Sauvegarde, seule encore en marche. La nuit, elle ne lit plus dans la base que les lignes d’état nouvelles ou changées ; la copie de la nuit reste complète, restaurée et comparée chaque nuit comme avant.",
+    "fait": true,
+    "preuve": "scripts/copie-nouveau.mjs, relais.js, sauvegarde.yml ; tests/sauvegarde-nouveau.test.js « nuit ordinaire… »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "nuit ordinaire : environ 3 700 lignes changées sur 35 000",
+    "fait": true,
+    "preuve": "essai « nuit ordinaire … trois nuits de suite » : 2 lignes relues, 2 298 reprises, texte égal à une lecture entière"
+   },
+   {
+    "cas": "première nuit, état absent ou expiré, ou dernière lecture complète de plus de 8 jours (dimanches ratés)",
+    "fait": true,
+    "preuve": "essai « première nuit, état trop ancien… » et « la date de la dernière lecture ENTIÈRE se transmet » : lecture entière, état neuf"
+   },
+   {
+    "cas": "ligne effacée de la base depuis la veille (verrou lâché, marque annulée)",
+    "fait": true,
+    "preuve": "essai « nuit ordinaire » : la ligne effacée est absente"
+   },
+   {
+    "cas": "ligne ajoutée puis changée dans la même journée",
+    "fait": true,
+    "preuve": "essai « nuit ordinaire » : écrite deux fois, une seule ligne, dernière valeur"
+   },
+   {
+    "cas": "ligne changée ou effacée pendant la copie",
+    "fait": true,
+    "preuve": "essai « écritures pendant la lecture » : aucune ligne manquante, nuit suivante égale"
+   },
+   {
+    "cas": "ligne corrigée à la main en SQL sans changer « maj »",
+    "fait": true,
+    "preuve": "essai « correction à la main sans changer la date » : vue la nuit même ; sans xmin, vue le dimanche avec un avertissement"
+   },
+   {
+    "cas": "« maj » plus ancienne que la marge d’une heure (ligne remise d’une copie, horloge en retard)",
+    "fait": true,
+    "preuve": "essai « date qui recule, date ancienne sur une ligne neuve » : lecture entière, avec et sans xmin"
+   },
+   {
+    "cas": "« maj » dans le futur sur une ligne",
+    "fait": true,
+    "preuve": "essai « date dans le futur » : la ligne changée ensuite est bien relue"
+   },
+   {
+    "cas": "ligne au nom de secret, écartée de la copie",
+    "fait": true,
+    "preuve": "essai « secrets » : absente de la copie, aucune valeur dans l’état, contrôle réussi"
+   },
+   {
+    "cas": "texte à secret probable dans une ligne inchangée",
+    "fait": true,
+    "preuve": "essai « secrets » : cases égales à celles d’une lecture entière, sans relire la ligne"
+   },
+   {
+    "cas": "règles de masquage changées dans le code",
+    "fait": true,
+    "preuve": "essai « première nuit… règles changées » : état ignoré, lecture entière"
+   },
+   {
+    "cas": "clé dont le texte est lui-même masqué",
+    "fait": true,
+    "preuve": "essai « secrets » : ligne « note:… » à clé masquée reprise par sa clé brute, une seule fois, sans lecture entière"
+   },
+   {
+    "cas": "aucune ligne changée depuis la veille",
+    "fait": true,
+    "preuve": "essai « aucune ligne changée » : page vide acceptée"
+   },
+   {
+    "cas": "ligne connue effacée entre la liste et les pages",
+    "fait": true,
+    "preuve": "essai « écritures pendant la lecture » : ligne reprise, pas de trou"
+   },
+   {
+    "cas": "clé nouvelle effacée entre la liste et les pages",
+    "fait": true,
+    "preuve": "essai « écritures pendant la lecture » : liste relue, clé absente acceptée"
+   },
+   {
+    "cas": "réglages privés copiés tels quels",
+    "fait": true,
+    "preuve": "essai « nuit relancée… ; un réglage privé relu passe par l’état sans changer » : texte exact, repris deux nuits"
+   },
+   {
+    "cas": "pièce jointe fabriquée depuis une copie du dépôt, d’une autre branche, ou abîmée",
+    "fait": true,
+    "preuve": "essai « pièce jointe » et « première nuit… abîmée ou fabriquée » : ignorée ou refusée"
+   },
+   {
+    "cas": "clé de la base changée chez Supabase",
+    "fait": true,
+    "preuve": "essai « première nuit… autre clé » : état illisible, lecture entière"
+   },
+   {
+    "cas": "restauration ratée ou secret trouvé",
+    "fait": true,
+    "preuve": "essai « robot : le programme lancé en vrai » : pas joué sur GitHub, seulement la condition d’envoi de l’état lue dans le robot (restauration, contrôle, copie envoyée)"
+   },
+   {
+    "cas": "dimanche, export ou allègement",
+    "fait": true,
+    "preuve": "essai « dimanche, export » : lecture entière, 2 299 lignes comparées, toutes égales"
+   },
+   {
+    "cas": "passage à la main par l’ancienne voie (mon-qg)",
+    "fait": true,
+    "preuve": "essai « robot : la boucle de copie » : sans ETAT, la boucle d’avant, programme jamais appelé"
+   },
+   {
+    "cas": "ancien relais encore en ligne, qui ne connaît pas « cles »",
+    "fait": true,
+    "preuve": "essai « dimanche… ancien relais » : lecture entière, copie égale, pas d’état"
+   },
+   {
+    "cas": "différences lues puis lecture complète la même nuit",
+    "fait": true,
+    "preuve": "nuit prévue : calcul, pas un essai : deux listes de 2 Mo, 4 et 31 Mo mesurés à part, donc 39 pour 42 prévus dans config/transfert.json"
+   },
+   {
+    "cas": "nuit relancée (essai 2)",
+    "fait": true,
+    "preuve": "essai « nuit relancée : le même état repris deux fois » : même copie, sans lecture entière"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/sauvegarde-nouveau.test.js « écritures pendant la lecture… », « liste des clés tronquée… » et « première nuit… » : lecture entière, dite au journal",
+   "service_sature": "tests/sauvegarde-nouveau.test.js « dimanche… ancien relais » ; pièce jointe : 3 essais puis lecture entière",
+   "donnee_absente": "tests/sauvegarde-nouveau.test.js « base vide ou total à zéro : jamais une copie vide ou courte acceptée »"
+  },
+  "tests": "Suite entière le 24/12/2026 sur 7d051d10 et sa fiche d’essais : 9 022 essais, 8 770 réussis, 0 échec, 252 sautés (clé des vraies données absente sur ce poste, faits en recette) ; 7 contrôles « relances… pointage » réussis ; syntaxe, eslint et tsc à 0 ; la recette relance tout",
+  "retour_arriere": "git revert du lot : lecture entière chaque nuit ; le relais garde ses anciennes demandes",
+  "controle_en_ligne": "Pas encore fait : 1re nuit = lecture entière et pièce jointe « etat-nuit » ; 2e nuit = lignes page et cles de qg_etat sous 12 Mo, restauration verte ; dimanche = 0 ligne différente à date égale"
+ }
+}
