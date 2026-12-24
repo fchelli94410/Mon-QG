@@ -1,0 +1,117 @@
+{
+ "lot": "calcul-a-part",
+ "auteur": "Claude (fil Contrôler la sécurité des données)",
+ "relecteur": "agents indépendants adc36b8b7a4e127fa et a58cd6aa86ca2152e",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "a19eb6325e10a498030ba81298a4ef3673c6c45d",
+ "relu": "b8d5c9547f45a5382201930e9531e1bf959ecd30",
+ "rapport": "docs/lots/LOT-calcul-a-part-relecture.md",
+ "rapport_sha256": "f71986d9377633ab2322b894981d72911e7e3a8c681b81d3413083645a83a5d7",
+ "refus": [],
+ "regles_comptables": "aucune : aucun calcul ne change, seulement le programme où il tourne et la nouvelle demande quand la réponse se perd",
+ "fin": {
+  "points": [
+   {
+    "demande": "Pendant un calcul des robots compta, l'appli de secours répond toujours au contrôle de santé de l'hébergeur en moins de 5 secondes",
+    "fait": true,
+    "preuve": "tests/calcul-a-part.test.js et mesure sur le serveur bridé : 0,29 s au pire au lieu de 11,6 s"
+   },
+   {
+    "demande": "La fin du robot « depuis la base » ne dépend plus d'une seule réponse : réponse illisible = il attend, redemande, et l'appli compare avec l'identifiant de calcul rangé",
+    "fait": true,
+    "preuve": "tests/calcul-a-part.test.js, « fin du robot » : attente, nouvelle demande, « déjà rangé » sans écart ; trois échecs = rouge"
+   },
+   {
+    "demande": "Rien de payant, et la mémoire reste sous 512 Mo",
+    "fait": true,
+    "preuve": "Aucun service ajouté ; 89 Mo mesurés avec un calcul d'essai et les vrais modules. Sur les vraies données : à contrôler au premier passage en ligne"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Calcul long d'un robot compta en route, l'hébergeur demande « / »",
+    "fait": true,
+    "preuve": "Mesuré sur le serveur bridé (0,15 processeur, 512 Mo) : « / » en 0,29 s au pire pendant un calcul de 12,7 s qui rend son résultat, 89 Mo pour l'ensemble ; 11,6 s avant le correctif. tests/calcul-a-part.test.js : page servie en moins d'une seconde pendant un bloc de 2,5 s"
+   },
+   {
+    "cas": "Demande compta sans jeton ou avec une opération inconnue",
+    "fait": true,
+    "preuve": "tests/calcul-a-part.test.js : vraie route api/compta.js, opération inconnue et journallmnp sans jeton : état 401, en-têtes et texte égaux avec et sans le programme à part"
+   },
+   {
+    "cas": "Plusieurs demandes compta en même temps",
+    "fait": true,
+    "preuve": "tests/calcul-a-part.test.js : quatre demandes de durées différentes, chacune reçoit son corps"
+   },
+   {
+    "cas": "Grosse réponse avec des accents (relevé en base64)",
+    "fait": true,
+    "preuve": "tests/calcul-a-part.test.js : 2 millions de caractères accentués et trois octets bruts rendus identiques"
+   },
+   {
+    "cas": "Le fil de calcul s'arrête en plein travail",
+    "fait": true,
+    "preuve": "Le « fil » de la fiche est un second programme Node (voir l'en-tête de scripts/calcul-a-part.mjs). tests/calcul-a-part.test.js : arrêt brutal : 500 « Erreur du serveur. », page servie, demande suivante réussie"
+   },
+   {
+    "cas": "Calcul qui ne finit jamais",
+    "fait": true,
+    "preuve": "tests/calcul-a-part.test.js : calcul sans fin arrêté après les délais (raccourcis pour l'essai) et remplacé ; demande suspendue : le programme vivant finit une autre demande. Le 504 du serveur à 300 s n'est pas changé et n'a pas été attendu en vrai"
+   },
+   {
+    "cas": "Promesse rejetée en arrière-plan dans le fil",
+    "fait": true,
+    "preuve": "tests/calcul-a-part.test.js : la réponse part et le programme continue ; le journal imprimé pendant l'essai porte seulement le nom de l'erreur (relu à l'œil, pas contrôlé par le test)"
+   },
+   {
+    "cas": "Fin du journal LMNP : réponse illisible alors que tout est rangé",
+    "fait": true,
+    "preuve": "tests/calcul-a-part.test.js : réponse 502, 504 ou coupure, puis « déjà rangé » : une attente de 30 s, aucun écart"
+   },
+   {
+    "cas": "Fin du journal LMNP : trois réponses illisibles de suite",
+    "fait": true,
+    "preuve": "tests/calcul-a-part.test.js : trois réponses illisibles : attentes de 30 et 60 s, un écart « lecture-ratee ». Sur une coupure réseau, charger.mjs relance déjà trois fois à chaque demande (inchangé)"
+   },
+   {
+    "cas": "Fin du journal LMNP : refus lisible de l'appli",
+    "fait": true,
+    "preuve": "tests/calcul-a-part.test.js : refus avec code et refus sans code : une seule demande, un écart"
+   },
+   {
+    "cas": "Deux demandes journallmnp pour la même année en même temps (réponse perdue en route, premier calcul encore vivant)",
+    "fait": true,
+    "preuve": "tests/calcul-a-part.test.js : vraie fonction rangerJournalLmnp avec une base coupée : la seconde demande n'ajoute aucune lecture ; autre année calculée à part. Échéance portée de 300 à 600 s après la relecture : le serveur répond 504 à 300 s et le robot redemande ensuite, il doit rejoindre le premier calcul (essayé à 395 s) ; à 601 s, plus attendu"
+   },
+   {
+    "cas": "Le fil de calcul dépasse sa mémoire",
+    "fait": true,
+    "preuve": "tests/calcul-a-part.test.js : deux débordements (d'un bloc, puis par tranches) : 500, page servie, programme neuf. L'essai par tranches arrêtait tout le serveur avec un fil : d'où le second programme"
+   },
+   {
+    "cas": "L'hébergeur arrête l'appli (SIGTERM) pendant un calcul",
+    "fait": true,
+    "preuve": "tests/calcul-a-part.test.js : vrai serveur, programme de calcul figé (SIGSTOP), arrêt demandé : serveur sorti en moins de 5 s, programme de calcul arrêté avec lui"
+   },
+   {
+    "cas": "Mesure des octets de la base (en-tête du lot mesure-compta-1)",
+    "fait": true,
+    "preuve": "tests/calcul-a-part.test.js : en-tête x-qg-base-octets reçu avec les octets lus et une requête"
+   },
+   {
+    "cas": "Correctif futur du seul fichier du fil de calcul",
+    "fait": true,
+    "preuve": "tests/calcul-a-part.test.js : effetSecours vrai pour scripts/calcul-a-part.mjs, faux pour un autre script"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/calcul-a-part.test.js, « fin du robot » et « demandé deux fois pour la même année » : deux nouvelles demandes, un seul calcul",
+   "service_sature": "tests/calcul-a-part.test.js, « calcul arrêté, à court de mémoire » et « calcul sans fin » : 500, pages servies, programme neuf",
+   "donnee_absente": "sans objet : aucun calcul ne change, les arrêts existants passent tels quels (test « la vraie route »)"
+  },
+  "tests": "11 essais du lot, tests des fichiers voisins et suite complète (résultat dans le journal de la recette), tsc et eslint sans erreur",
+  "retour_arriere": "git revert du lot, puis mise à jour du secours",
+  "controle_en_ligne": "Après la mise à jour du secours : un passage « depuis la base » lancé à la main qui finit en vert, aucune relance dans le journal de l'hébergeur pendant ce passage, et mémoire"
+ }
+}
