@@ -1,0 +1,68 @@
+{
+ "lot": "A26j-12",
+ "demande": [
+  "Vérifie-le et règle-le en premier, sur le fond : l'exception seulement si cette lecture est justifiée (essai rouge sur la recette 0310e07e : compta-lot-piece-verifiee-2, « aucune autre lecture des deux champs … », compta/preuves/journal-gerants-pieces.js)"
+ ],
+ "existant": "Le lot A26j-11 lit montant_verifie et montant_ocr de la facture reliée au gérant dans compta/preuves/journal-gerants-pieces.js › natureSurPiece. Le lot piece-verifiee-2, fusionné le même matin, a écrit cette règle à un seul endroit (compta/preuves/piece-verifiee.js) et un essai refuse toute autre lecture. Les deux lots étaient verts chacun de leur côté ; la suite entière n'a pas été relancée après leur réunion.",
+ "preuve_de_fin": "L'essai rouge devient vert sans exception ajoutée ; essais A26j-11 verts ; aucune écriture changée : aucun programme n'écrit montant_ocr sur une pièce vérifiée.",
+ "cas_reels": [
+  {
+   "cas": "Facture reliée au montant vérifié sur le texte",
+   "attendu": "charge écrite, « à prouver », comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Facture au montant lu par OCR seulement (montant_verifie faux, montant_ocr vrai)",
+   "attendu": "rien écrit, ligne listée, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Facture au montant ni vérifié ni lu par OCR, ou champ absent",
+   "attendu": "rien écrit, ligne listée, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Pièce vérifiée qui porterait aussi montant_ocr (aucun programme ne l'écrit)",
+   "attendu": "même réponse que partout : vérifiée ; la règle unique décide, plus une règle à part",
+   "piege": true
+  },
+  {
+   "cas": "Montant confirmé par l'utilisateur (montant_ocr vrai, ocr_par « utilisateur »), pas vérifié sur le texte",
+   "attendu": "rien écrit, ligne listée, comme avant",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Champ montant_verifie autre que le vrai strict : pas vérifiée, rien écrit.",
+  "service_sature": "Aucune lecture ajoutée : le branchement ne change pas.",
+  "donnee_absente": "Pièce absente : aucune nature, ligne listée comme avant (pièce cherchée avant d'être jugée)."
+ },
+ "methode": "natureSurPiece appelle pieceVerifiee(p) au lieu de lire les deux champs ; aucune exception ajoutée à l'essai. L'essai A26j-11 « facture douteuse » prend le cas OCR réel (vérifié faux, OCR vrai) et dit le cas des deux champs vrais. Version journal-gerants inchangée : aucun résultat ne change. Exception écartée : la lecture n'a pas de raison d'être à part.",
+ "avis_avant_code": {
+  "relecteur": "agent a3c818dae125dd0a0 (relecteur neuf)",
+  "verdict": "pro",
+  "avis": "Remplacement juste : aucun des trois programmes qui écrivent montant_ocr ne le met à vrai sur une pièce vérifiée ; essai rouge reproduit, une seule ligne en cause. Demandé et repris ici : cas du montant confirmé par l'utilisateur, essai du cas OCR réel et du cas des deux champs vrais."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "A26j-11 et piece-verifiee-2 en recette (0310e07e)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "ordre du coordinateur du 24/12 : ce correctif passe avant « biens »"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune donnée nouvelle"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucune donnée touchée"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "une facture lue par OCR ou confirmée par l'utilisateur écrite en charge : essais des deux cas ; règle unique modifiée plus tard : elle vaudra aussi ici, c'est le but"
+  }
+ }
+}

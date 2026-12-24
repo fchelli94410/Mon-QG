@@ -1,0 +1,60 @@
+{
+ "lot": "A26j-12",
+ "objet": "Facture reliée à une dépense du gérant : montant jugé par la règle unique « pièce vérifiée »",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent ae0003f2d6481266f",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "98a381fbc29614f5a7ea4e57f77799649161169c",
+ "relu": "d4c970d8f9f5094ba310ebbebd3a6617ef71e24b",
+ "rapport": "docs/lots/LOT-A26j-12-relecture.md",
+ "rapport_sha256": "759f0b1a4dbfb751344d71e5c5525fafa6232fe94c69e6e5a6c28575f50cb165",
+ "regles_comptables": [
+  "lmnp-gerant-brut"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Vérifie-le et règle-le en premier, sur le fond : l'exception seulement si cette lecture est justifiée (essai rouge sur la recette 0310e07e : compta-lot-piece-verifiee-2, « aucune autre lecture des deux champs … », compta/preuves/journal-gerants-pieces.js)",
+    "fait": true,
+    "preuve": "Lecture directe retirée, aucune exception ajoutée : tests/compta-lot-piece-verifiee-2.test.js, test « aucune autre lecture des deux champs dans compta, api, pc et scripts : règle unique ou exception écrite » vert ; tests/compta-lotA26j11.test.js, test « facture douteuse : OCR, autre exercice, autre bien, à vérifier, montant différent, devis, plafond, avoir, devise, date trop loin, en double : listée, raison inchangée » vert"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Facture reliée au montant vérifié sur le texte",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « facture douteuse : OCR, autre exercice, autre bien, à vérifier, montant différent, devis, plafond, avoir, devise, date trop loin, en double : listée, raison inchangée »"
+   },
+   {
+    "cas": "Facture au montant lu par OCR seulement (montant_verifie faux, montant_ocr vrai)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « facture douteuse : OCR, autre exercice, autre bien, à vérifier, montant différent, devis, plafond, avoir, devise, date trop loin, en double : listée, raison inchangée »"
+   },
+   {
+    "cas": "Facture au montant ni vérifié ni lu par OCR, ou champ absent",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « facture douteuse : OCR, autre exercice, autre bien, à vérifier, montant différent, devis, plafond, avoir, devise, date trop loin, en double : listée, raison inchangée »"
+   },
+   {
+    "cas": "Pièce vérifiée qui porterait aussi montant_ocr (aucun programme ne l'écrit)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « facture douteuse : OCR, autre exercice, autre bien, à vérifier, montant différent, devis, plafond, avoir, devise, date trop loin, en double : listée, raison inchangée »"
+   },
+   {
+    "cas": "Montant confirmé par l'utilisateur (montant_ocr vrai, ocr_par « utilisateur »), pas vérifié sur le texte",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « facture douteuse : OCR, autre exercice, autre bien, à vérifier, montant différent, devis, plafond, avoir, devise, date trop loin, en double : listée, raison inchangée »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA26j11.test.js, test « facture douteuse : OCR, autre exercice, autre bien, à vérifier, montant différent, devis, plafond, avoir, devise, date trop loin, en double : listée, raison inchangée » (champ « oui » ou absent)",
+   "service_sature": "aucune lecture ajoutée ; tests/compta-lotA26j11-branchement.test.js, test « facture ou liens changés pendant le calcul : rien d'écrit »",
+   "donnee_absente": "tests/compta-lotA26j11.test.js, test « pannes : liens, pièces ou achats absents, illisibles, périmés ou d'une autre année : mêmes écritures et mêmes raisons qu'avant le lot »"
+  },
+  "tests": "Essai de la règle unique vu rouge avant le code, vert après ; suite entière sur le code relu.",
+  "retour_arriere": "git revert du lot ; aucune donnée source n'est modifiée",
+  "controle_en_ligne": "Avec le contrôle du lot A26j-11, au prochain calcul LMNP 2025 : mêmes 7 écritures de plus, toutes « à prouver »"
+ }
+}
