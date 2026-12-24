@@ -17,6 +17,20 @@ const CHOIX = lire('config/decisions-compta.json').choix, ENTITES = lire('config
 const SANS_TEST = ['correction-erreur-comptable', 'correction-erreur-fiscale', 'part-charges-tantiemes'];
 // choix découpés en parties (lot 51h-journal) : tout ce que chacun prouve, et les phrases sans code ou qui ne sont pas une règle de calcul. En retirer ou en déplacer une = relecture de ce fichier
 const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[], hors_regle: string[] }>} */ ({
+  'lmnp-grand-livre': {
+    essais: [
+      'aucune ligne d\'une écriture ne manque au grand livre',
+      'les à-nouveaux passent avant l\'ouverture d\'un compte suivi du même jour',
+      'les lignes d\'un compte suivent la date avant le numéro',
+      'le même jour, les lignes suivent le numéro d\'écriture, quel que soit l\'ordre reçu',
+      'le solde est celui après la ligne, débit moins crédit',
+      'un centime de crédit en trop à la balance : grand livre refusé',
+      'la raison écrite au journal est rendue sur la ligne',
+      'le statut rendu est celui du journal : brouillon'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
   'lmnp-journal-passage': {
     essais: [
       'chaque ligne de banque est écrite au 512 de son propre compte',
@@ -692,7 +706,7 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'une régularisation négative est écrite : 467 au crédit, loyer au débit',
       'Airbnb : taxe non nulle à côté du loyer : réserve « peut-être comprise dans le brut »',
       'taxe illisible : même réserve',
-      'Abritel : taxe non nulle : même réserve',
+      'Abritel : taxe pas prouvée reversée par la plateforme, même imprimée à zéro : même réserve',
       'Booking : la raison dit que la taxe n\'est pas lue sur la facture',
       'Airbnb : écriture à la date de la ligne lue, pas à la fin du mois',
       'Abritel : écriture à la date de la ligne lue, pas à la fin du mois',
@@ -724,7 +738,8 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'document de la facture en double : pas écrite',
       'même ligne présente deux fois : écartée',
       'une ligne non écrite est listée avec sa raison',
-      'l\'écriture d\'une réservation Airbnb n\'est jamais « prouvée »',
+      'l\'écriture d\'une réservation Airbnb sans versement rapproché n\'est pas « prouvée »',
+      'l\'écriture d\'un paiement Abritel rapproché au centime est « prouvée »',
       'chaque reste est affiché pour son compte, avec son sens',
       'le reste d\'une plateforme est montré avec ses causes possibles',
       'un même compte pour deux biens est dit',
@@ -733,7 +748,6 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     sans_code: [
       'La taxe de séjour n\'est jamais un loyer.',
       'l\'exercice suivant, son extourne évite le double.',
-      'Tout reste « à prouver » tant que le versement n\'est pas rapproché au centime.',
       'Le reste d\'un compte 467 est affiché avec ses causes possibles, jamais passé en charge ni en produit, jamais compensé avec celui d\'un autre intermédiaire ;',
       'au bilan, un reste créditeur se présente en 468.'
     ],

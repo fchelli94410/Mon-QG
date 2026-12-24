@@ -1,0 +1,165 @@
+{
+ "lot": "A26j-2",
+ "objet": "Loyers et commissions Airbnb prouvés par leur versement, en banque ou sur PayPal",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant a77de15f257d280d9",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "87490a9e235d1272b93b7be1d8e71caff7f770a9",
+ "relu": "2f638b13e76df8428d7284c2893befc46e332006",
+ "rapport": "docs/lots/LOT-A26j-2-relecture.md",
+ "rapport_sha256": "158a3772ca5e82132eee932f4ccc69e29b4faafa644bface7ef39b3aacc237b0",
+ "regles_comptables": [
+  "lmnp-loyers-bruts-commissions"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Les cases LMNP doivent se lire sur le journal de l'appli, et un montant sans papier reste « à prouver », hors du total juste. Deuxième morceau : les loyers et commissions Airbnb du profil principal, payés en banque ou sur PayPal.",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « du module aux cases : loyer et commission prouvés comptés dans 218 et 242, le reste à prouver, mêmes soldes qu'avant » ; vrai code essayé sur les vraies données (docs/essais/LOT-A26j-2.json) : 75 lignes prouvées, 5 à prouver sur 80"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Versement Airbnb d'une seule ligne, un seul crédit de banque du même montant dans les jours de la configuration",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « un versement, un crédit dans les jours de la configuration : trois jambes reliées, sans raison ; bornes de la fenêtre »"
+   },
+   {
+    "cas": "Versement de plusieurs lignes, égal à leur somme, reçu en un seul crédit ou sur PayPal",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « versement de plusieurs lignes : toutes reliées ; différent de la somme, vide, sans date, illisible, ligne sans versement : à prouver »"
+   },
+   {
+    "cas": "Versement relié dans le jeu « paypal » complet, calculé sur le même export",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « PayPal : jeu complet sur le même export, lignes reliées ; absent, incomplet, autre version, autre export, autre montant : à prouver »"
+   },
+   {
+    "cas": "Jeu « paypal » absent, incomplet, d'une autre version ou calculé sur un autre export",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « PayPal : jeu complet sur le même export, lignes reliées ; absent, incomplet, autre version, autre export, autre montant : à prouver »"
+   },
+   {
+    "cas": "Versement relié sur PayPal et crédit de banque du même montant dans la fenêtre",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « PayPal et banque à la fois : à prouver, et l'autre versement du même montant aussi »"
+   },
+   {
+    "cas": "Deux versements du même montant à quelques jours, deux crédits du même montant, chacun trouvant sa place dans l'ordre des dates",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « mêmes montants : autant de crédits que de versements, chacun à sa place : reliés ; sinon ambigu »"
+   },
+   {
+    "cas": "Deux versements du même montant et un seul crédit, un versement et deux crédits, ou trois versements dont un de l'autre profil et deux crédits",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « mêmes montants : autant de crédits que de versements, chacun à sa place : reliés ; sinon ambigu »"
+   },
+   {
+    "cas": "Versement d'un autre profil Airbnb du même montant dans la même fenêtre",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « autre profil : son versement du même montant compte ; déclaré et non lu : à prouver ; aucun déclaré : profil principal seul »"
+   },
+   {
+    "cas": "Autre profil déclaré dans la configuration mais son export absent ou illisible",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « autre profil : son versement du même montant compte ; déclaré et non lu : à prouver ; aucun déclaré : profil principal seul » ; tests/compta-lotA26j-2.test.js, test « exports des autres profils : le plus récent de chacun ; absent, illisible, vide ou deux du même jour : null »"
+   },
+   {
+    "cas": "Versement de la fin d'année payé après la clôture, ou versement introuvable en banque",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « payé après la clôture ou versement d'un autre exercice : à prouver »"
+   },
+   {
+    "cas": "Versement différent de la somme de ses lignes, sans date, vide ou illisible ; ligne sans versement au-dessus",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « versement de plusieurs lignes : toutes reliées ; différent de la somme, vide, sans date, illisible, ligne sans versement : à prouver »"
+   },
+   {
+    "cas": "Crédit de banque pas classé avec certitude ou découpé",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « crédit pas classé avec certitude, découpé, classé ailleurs ou rejeté : à prouver ; crédit d'un centime : ignoré »"
+   },
+   {
+    "cas": "Crédit d'un centime de vérification de compte, sans versement",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « crédit pas classé avec certitude, découpé, classé ailleurs ou rejeté : à prouver ; crédit d'un centime : ignoré »"
+   },
+   {
+    "cas": "Taxe de séjour : couple bien et Airbnb « plateforme » dans le jeu « taxe-tva » calculé sur le même export",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « un versement, un crédit dans les jours de la configuration : trois jambes reliées, sans raison ; bornes de la fenêtre »"
+   },
+   {
+    "cas": "Jeu « taxe-tva » absent, périmé, d'un autre export, couple absent, en double ou « à prouver », taxe illisible sur la ligne",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « taxe de séjour : levée seulement par le jeu « taxe-tva » du même export, couple unique « plateforme » »"
+   },
+   {
+    "cas": "Séjour annulé ou aux dates contradictoires, payé",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « séjour annulé, dates contradictoires, à cheval, inconnu du jeu nuits : jamais levés par le paiement »"
+   },
+   {
+    "cas": "Somme reprise par la plateforme (régularisation négative) sur un séjour payé, dans le même versement, un autre, ou un autre exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « somme reprise : à prouver, et le séjour de même numéro aussi, même dans un autre versement ou exercice, montant illisible compris »"
+   },
+   {
+    "cas": "Séjour à cheval sur deux exercices, payé",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « séjour annulé, dates contradictoires, à cheval, inconnu du jeu nuits : jamais levés par le paiement »"
+   },
+   {
+    "cas": "Abritel, Booking, commission de la conciergerie ; bien loué sur un autre profil",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « Abritel et Booking : texte et statut d'avant »"
+   },
+   {
+    "cas": "Réservation au brut nul ou négatif, à la commission négative, ou aux dates inversées, dans un versement payé",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « signe ou dates inattendus, résolution positive, ligne en double, montant de ligne absent : à prouver »"
+   },
+   {
+    "cas": "Versement de résolution positif, payé",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « signe ou dates inattendus, résolution positive, ligne en double, montant de ligne absent : à prouver »"
+   },
+   {
+    "cas": "Même réservation et même montant sur deux lignes",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « signe ou dates inattendus, résolution positive, ligne en double, montant de ligne absent : à prouver »"
+   },
+   {
+    "cas": "Montant de la ligne non imprimé, dans un versement payé",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « signe ou dates inattendus, résolution positive, ligne en double, montant de ligne absent : à prouver »"
+   },
+   {
+    "cas": "Autre versement du même montant sans date lisible, ou au montant illisible",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « autre versement illisible : même montant sans date, ou montant illisible près du crédit : à prouver »"
+   },
+   {
+    "cas": "Crédit rejeté ensuite par la banque (débit inverse au nom de la plateforme), ou crédit classé ailleurs que chez la plateforme",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « crédit pas classé avec certitude, découpé, classé ailleurs ou rejeté : à prouver ; crédit d'un centime : ignoré »"
+   },
+   {
+    "cas": "Même entrée deux fois, lignes dans un autre ordre",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-2.test.js, test « mêmes entrées dans un autre ordre : même résultat » ; tests/compta-lot-arles-brut-1.test.js, test « robot : jeux et faits lus en base et passés au module, écritures au journal, séjours retirés de la famille principale, clés dans les sources »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA26j-2.test.js, test « PayPal : jeu complet sur le même export, lignes reliées ; absent, incomplet, autre version, autre export, autre montant : à prouver » ; tests/compta-lotA26j-2.test.js, test « taxe de séjour : levée seulement par le jeu « taxe-tva » du même export, couple unique « plateforme » »",
+   "service_sature": "tests/compta-lot-arles-brut-1.test.js, test « robot : liasse absente = familles refusées et dites ; jeu changé pendant le passage ou base muette : rien d'écrit »",
+   "donnee_absente": "tests/compta-lotA26j-2.test.js, test « autre profil : son versement du même montant compte ; déclaré et non lu : à prouver ; aucun déclaré : profil principal seul » ; tests/compta-lotA26j-2.test.js, test « taxe de séjour : levée seulement par le jeu « taxe-tva » du même export, couple unique « plateforme » »"
+  },
+  "tests": "109 tests ciblés, 0 échec ; suite complète lancée après la fusion de recette, avant l'envoi : 0 échec exigé",
+  "retour_arriere": "git revert du lot : le journal est refait au passage suivant, aucune donnée perdue",
+  "controle_en_ligne": "Après le retour de l'appli et un Classement : famille airbnb du journal, 75 lignes prouvées sur 80 ; part prouvée de 218 et 242 égale au brut et aux commissions de ces 75 lignes ; soldes, Abritel, Booking et liasse inchangés"
+ }
+}

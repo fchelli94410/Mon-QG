@@ -1,0 +1,136 @@
+{
+ "lot": "A26j-2",
+ "code": "7d5dfd8150d97aa9fb16a4b45310f758192de0e7",
+ "cas": [
+  {
+   "cas": "Versement Airbnb d'une seule ligne, un seul crédit de banque du même montant dans les jours de la configuration",
+   "conforme": true,
+   "resultat": "Vraies données (export, banque classée, PayPal, autre profil lus en base et passés au vrai code) : 40 versements à un seul crédit possible, tous prouvés ; écart d'un centime ou jour hors délai refusé dans tests/compta-lotA26j-2.test.js"
+  },
+  {
+   "cas": "Versement de plusieurs lignes, égal à leur somme, reçu en un seul crédit ou sur PayPal",
+   "conforme": true,
+   "resultat": "Vraies données (export, banque classée, PayPal, autre profil lus en base et passés au vrai code) : 3 versements PayPal de plusieurs lignes vus ; lignes ordinaires prouvées, celles à raison propre gardées à prouver ; essai en banque dans tests/compta-lotA26j-2.test.js"
+  },
+  {
+   "cas": "Versement relié dans le jeu « paypal » complet, calculé sur le même export",
+   "conforme": true,
+   "resultat": "Vraies données (export, banque classée, PayPal, autre profil lus en base et passés au vrai code) : 33 versements reliés sur PayPal ; leurs lignes sont prouvées, sauf celles qui ont une raison propre"
+  },
+  {
+   "cas": "Jeu « paypal » absent, incomplet, d'une autre version ou calculé sur un autre export",
+   "conforme": true,
+   "resultat": "Vraies données (export, banque classée, PayPal, autre profil lus en base et passés au vrai code) : sans le jeu PayPal, 44 lignes prouvées au lieu de 75, les autres « introuvable au centime » ; versions et export différents dans tests/compta-lotA26j-2.test.js"
+  },
+  {
+   "cas": "Versement relié sur PayPal et crédit de banque du même montant dans la fenêtre",
+   "conforme": true,
+   "resultat": "tests/compta-lotA26j-2.test.js : les deux versements restent à prouver (panne posée vue) ; aucun cas dans les vraies données"
+  },
+  {
+   "cas": "Deux versements du même montant à quelques jours, deux crédits du même montant, chacun trouvant sa place dans l'ordre des dates",
+   "conforme": true,
+   "resultat": "Vraies données (export, banque classée, PayPal, autre profil lus en base et passés au vrai code) : deux paires de versements de même montant, deux crédits chacune : les quatre prouvés"
+  },
+  {
+   "cas": "Deux versements du même montant et un seul crédit, un versement et deux crédits, ou trois versements dont un de l'autre profil et deux crédits",
+   "conforme": true,
+   "resultat": "tests/compta-lotA26j-2.test.js : un crédit pour deux, trois pour deux, deux pour un, trois versements dont un d'un autre profil pour deux crédits : tous ambigus"
+  },
+  {
+   "cas": "Versement d'un autre profil Airbnb du même montant dans la même fenêtre",
+   "conforme": true,
+   "resultat": "Vraies données (export, banque classée, PayPal, autre profil lus en base et passés au vrai code) : les 4 versements de l'autre profil comptés, aucun de même montant ; collision inventée refusée dans tests/compta-lotA26j-2.test.js"
+  },
+  {
+   "cas": "Autre profil déclaré dans la configuration mais son export absent ou illisible",
+   "conforme": true,
+   "resultat": "Vraies données (export, banque classée, PayPal, autre profil lus en base et passés au vrai code) : autre profil retiré : 0 ligne prouvée, « autre profil non lus » ; aucun profil déclaré : contrôle sur le principal, tests/compta-lotA26j-2.test.js"
+  },
+  {
+   "cas": "Versement de la fin d'année payé après la clôture, ou versement introuvable en banque",
+   "conforme": true,
+   "resultat": "tests/compta-lotA26j-2.test.js : payé après la clôture introuvable, versé l'année suivante hors exercice ; aucun dans les vraies données de l'export pour cette année"
+  },
+  {
+   "cas": "Versement différent de la somme de ses lignes, sans date, vide ou illisible ; ligne sans versement au-dessus",
+   "conforme": true,
+   "resultat": "tests/compta-lotA26j-2.test.js : somme différente, sans date, montant absent, autre devise, illisible, ligne sans versement : à prouver ; les 77 vrais versements sont égaux à leur somme"
+  },
+  {
+   "cas": "Crédit de banque pas classé avec certitude ou découpé",
+   "conforme": true,
+   "resultat": "tests/compta-lotA26j-2.test.js : crédit à prouver, journal non juste, crédit découpé : à prouver ; les vrais crédits sont tous classés"
+  },
+  {
+   "cas": "Crédit d'un centime de vérification de compte, sans versement",
+   "conforme": true,
+   "resultat": "Vraies données (export, banque classée, PayPal, autre profil lus en base et passés au vrai code) : 4 crédits d'un centime ignorés, aucun effet sur les 75 lignes prouvées"
+  },
+  {
+   "cas": "Taxe de séjour : couple bien et Airbnb « plateforme » dans le jeu « taxe-tva » calculé sur le même export",
+   "conforme": true,
+   "resultat": "Vraies données (export, banque classée, PayPal, autre profil lus en base et passés au vrai code) : couples lus « plateforme » dans le jeu taxe calculé sur le même export : réserve tombée sur les 80 lignes"
+  },
+  {
+   "cas": "Jeu « taxe-tva » absent, périmé, d'un autre export, couple absent, en double ou « à prouver », taxe illisible sur la ligne",
+   "conforme": true,
+   "resultat": "Vraies données (export, banque classée, PayPal, autre profil lus en base et passés au vrai code) : jeu taxe retiré : 0 ligne prouvée, réserve remise sur les 80 ; neuf formes de jeu périmé ou douteux refusées dans tests/compta-lotA26j-2.test.js"
+  },
+  {
+   "cas": "Séjour annulé ou aux dates contradictoires, payé",
+   "conforme": true,
+   "resultat": "Vraies données (export, banque classée, PayPal, autre profil lus en base et passés au vrai code) : 1 séjour annulé et payé : reste à prouver, deux raisons (dates contradictoires, nature non lue)"
+  },
+  {
+   "cas": "Somme reprise par la plateforme (régularisation négative) sur un séjour payé, dans le même versement, un autre, ou un autre exercice",
+   "conforme": true,
+   "resultat": "Vraies données (export, banque classée, PayPal, autre profil lus en base et passés au vrai code) : 2 reprises et les 2 séjours qu'elles visent restent à prouver ; reprise d'un autre exercice, illisible, sans numéro ou inconnue dans tests/compta-lotA26j-2.test.js"
+  },
+  {
+   "cas": "Séjour à cheval sur deux exercices, payé",
+   "conforme": true,
+   "resultat": "tests/compta-lotA26j-2.test.js : séjour commencé l'année d'avant et payé : « nuits d'un autre exercice » ; aucun dans les vraies données Airbnb de l'exercice"
+  },
+  {
+   "cas": "Abritel, Booking, commission de la conciergerie ; bien loué sur un autre profil",
+   "conforme": true,
+   "resultat": "Texte et statut Abritel et Booking comparés mot pour mot dans tests/compta-lotA26j-2.test.js ; tests A77h, A77L et arles-brut-1 au vert ; autre profil réel : aucune reprise sur ses séjours de l'exercice"
+  },
+  {
+   "cas": "Réservation au brut nul ou négatif, à la commission négative, ou aux dates inversées, dans un versement payé",
+   "conforme": true,
+   "resultat": "tests/compta-lotA26j-2.test.js : brut nul, commission négative, dates égales, brut négatif : à prouver ; aucun dans les vraies données"
+  },
+  {
+   "cas": "Versement de résolution positif, payé",
+   "conforme": true,
+   "resultat": "tests/compta-lotA26j-2.test.js : « loyer ou indemnité », à prouver ; aucun dans l'exercice sur le profil principal"
+  },
+  {
+   "cas": "Même réservation et même montant sur deux lignes",
+   "conforme": true,
+   "resultat": "tests/compta-lotA26j-2.test.js : les deux lignes à prouver ; aucun doublon dans les vraies données"
+  },
+  {
+   "cas": "Montant de la ligne non imprimé, dans un versement payé",
+   "conforme": true,
+   "resultat": "tests/compta-lotA26j-2.test.js : versement illisible et net non imprimé, à prouver ; toutes les vraies lignes l'impriment"
+  },
+  {
+   "cas": "Autre versement du même montant sans date lisible, ou au montant illisible",
+   "conforme": true,
+   "resultat": "tests/compta-lotA26j-2.test.js : sans date, montant illisible, les deux : à prouver ; les 145 versements de l'export réel ont date et montant"
+  },
+  {
+   "cas": "Crédit rejeté ensuite par la banque (débit inverse au nom de la plateforme), ou crédit classé ailleurs que chez la plateforme",
+   "conforme": true,
+   "resultat": "tests/compta-lotA26j-2.test.js : rejet après le crédit refusé, avant ou d'un autre montant sans effet, crédit d'une autre règle ignoré ; aucun débit réel au nom de la plateforme"
+  },
+  {
+   "cas": "Même entrée deux fois, lignes dans un autre ordre",
+   "conforme": true,
+   "resultat": "Même résultat avec banque, export et jeu dans un autre ordre (tests/compta-lotA26j-2.test.js) ; deuxième passage sans écriture dans tests/compta-lot-arles-brut-1.test.js"
+  }
+ ]
+}
