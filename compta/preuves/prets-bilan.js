@@ -16,6 +16,11 @@ export const montantDebloque = (/** @type {string} */ texte) => {
 /** lot A-4 : début d'une ligne d'échéance LCL numérotée (« 001 jj/mm/aaaa … », nouveau prêt sans colonne d'intérêts différés) */
 export const DEBUT_NUM = /^\s*(\d{3})\s+(\d\d)\/(\d\d)\/(\d{4})\s/;
 
+/** lot prets-montevrain-1 : tableau LCL réédité en cours de prêt : la 1re ligne « ECH jj/mm/aaaa … » rappelle la dernière échéance passée */
+const DEBUT_AVENANT = /^\s*(ECH|\d{3})\s+(\d\d)\/(\d\d)\/(\d{4})\s/, RAPPEL = /^\s*(ECH)\s+(\d\d)\/(\d\d)\/(\d{4})\s/m;
+/** montants d'une ligne, séparés par un ou plusieurs espaces ; tout autre texte sur la ligne = aucun montant (ligne illisible) */
+const montantsSeuls = (/** @type {string} */ s) => { const re = /(?<!\S)\d{1,3}(?:[ \u00a0]\d{3})*,\d\d(?!\S)/g; return s.replace(re, '').trim() ? [] : s.match(re) || []; };
+
 /** lot A-4c : montant des intérêts de franchise capitalisés imprimé en tête d'un tableau LCL ; null si absent */
 export const interetsCapitalises = (/** @type {string} */ texte) => {
   const m = /MONTANT DES INTERETS CAPITALISES AU COURS DE LA FRANCHISE\s*:\s*EUR\s+(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})\b/.exec(String(texte || ''));
@@ -28,7 +33,7 @@ const montantPretBred = (/** @type {string} */ texte) => {
 };
 const MONTANT_ECHEANCE_BRED = /Montant de l['’]échéance\s*:\s*(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})\s*EUR/;
 /** mises en page de tableaux connues (config/liasses-deposees.json › prets › lecteur) */
-export const LECTEURS = ['ca', 'lcl', 'lcl-num', 'bred'];
+export const LECTEURS = ['ca', 'lcl', 'lcl-num', 'lcl-avenant', 'bred'];
 /** lot A-4b : documents de prêt qui ne sont pas des tableaux : attestation annuelle des intérêts de la banque (total du prêt) ;
  * relecture A-19b : jamais lue comme tableau du restant dû (case 156) */
 export const LECTEURS_ATTESTATION = ['attestation-interets'];
@@ -89,6 +94,8 @@ function situer(lignes, i, fin) {
  *   « DBL jj/mm/aaaa » = déblocage (5 premières colonnes nulles, restant qui monte).
  * lcl-num : « NNN jj/mm/aaaa amortissement intérêts assurance frais échéance restant » (sans différés ; 1re ligne enchaînée au
  *   montant débloqué imprimé en tête).
+ * lcl-avenant, lot prets-montevrain-1 : tableau réédité en cours de prêt (modification financière) : mêmes six montants que lcl-num,
+ *   séparés par un espace ou plus ; « ECH » admis seulement en 1re ligne (dernière échéance passée = restant d'avant).
  * lcl, lot A-4c : capitalisation des intérêts différés de la franchise : ligne sans amortissement, intérêts ni frais (assurance
  *   seule permise, relecture G1) dont le restant monte du montant
  *   « INTERETS CAPITALISES AU COURS DE LA FRANCHISE » imprimé en tête, différés remis à 0 alors qu'ils étaient dus juste avant (au
@@ -173,9 +180,9 @@ export function lireEcheances(texte, lecteur) {
       charges = v[7];
       echeance({ date: d, capital: v[0], interets: v[3], differes: 0, crd: v[6], total: montantEch, assurance: v[4], frais: v[1] + v[5] }); continue;
     }
-    const m = lecteur === 'lcl' ? /^\s*(ECH|DBL|\d{3})\s+(\d\d)\/(\d\d)\/(\d{4})\s/.exec(l) : DEBUT_NUM.exec(l);
+    const m = lecteur === 'lcl' ? /^\s*(ECH|DBL|\d{3})\s+(\d\d)\/(\d\d)\/(\d{4})\s/.exec(l) : lecteur === 'lcl-avenant' && !lignes.length ? DEBUT_AVENANT.exec(l) : DEBUT_NUM.exec(l);
     if (!m) { if (ligneDatee(l)) return { ok: false, raison: 'ligne datée avec montants non reconnue : tableau illisible' }; continue; }
-    const d = iso(m, 2), c = colonnes(l.slice(m[0].length));
+    const d = iso(m, 2), c = lecteur === 'lcl-avenant' ? montantsSeuls(l.slice(m[0].length)) : colonnes(l.slice(m[0].length));
     if (!dateReelle(d)) return ko(d, 'date impossible');
     if (c.length !== (lecteur === 'lcl' ? 8 : 6) || !c.every((x) => NB.test(x))) return ko(d, 'montants illisibles (colonnes non séparées)');
     const v = c.map(cent);
@@ -230,6 +237,9 @@ export function entreeInvalide(/** @type {any} */ t, /** @type {any} */ lus, /**
     if (!dep) return { statut: 'illisible', cause: `tableau ${t.pret} : date de départ du prêt non lue en tête du tableau` };
     if (((t.periode || {}).du || null) !== lendemain(dep)) return { statut: 'illisible', cause: `tableau ${t.pret} : début de période déclaré ≠ lendemain de la date de départ imprimée (${dep}) (config/liasses-deposees.json › prets › periode)` };
   }
+  // lot prets-montevrain-1 : tableau réédité : la période déclarée commence le lendemain de l'échéance rappelée en 1re ligne
+  const rappel = t.lecteur === 'lcl-avenant' ? RAPPEL.exec(l.texte) : null;
+  if (rappel && ((t.periode || {}).du || null) !== (dateReelle(iso(rappel, 2)) ? lendemain(iso(rappel, 2)) : null)) return { statut: 'illisible', cause: `tableau ${t.pret} : début de période déclaré ≠ lendemain de l'échéance rappelée en première ligne (${iso(rappel, 2)}) (config/liasses-deposees.json › prets › periode)` };
   return null;
 }
 /**

@@ -57,10 +57,22 @@
           "lecteur": "lcl",
           "quotePart": "montevrain-pret",
           "periode": {
-            "au": "2025-06-30"
+            "au": "2025-03-07"
           },
           "item": "01FRNT2NKFUY753VE3QZBYCW2XIU26QDT4",
-          "document": "tableau d'amortissement LCL du 07/07/2022 (studio + F2), échéances jusqu'au report de juin 2025 (dossier « 114-Montévrain/5 - Commun studio + F2/1 - Achat et prêt »)"
+          "document": "tableau d'amortissement LCL du 07/07/2022 (studio + F2), échéances jusqu'à la modification financière du 07/03/2025 (dossier « 114-Montévrain/5 - Commun studio + F2/1 - Achat et prêt »)"
+        },
+        {
+          "pret": "montevrain-lcl-avenant",
+          "pretDe": "montevrain-lcl",
+          "lecteur": "lcl-avenant",
+          "quotePart": "montevrain-pret",
+          "periode": {
+            "du": "2025-03-08",
+            "au": "2025-06-30"
+          },
+          "item": "01FRNT2NIQTSHI57GW7ZEKGBNSUZHRGCJZ",
+          "document": "tableau LCL réédité le 07/03/2025 après modification financière (assurance abaissée à partir d'avril 2025), échéances jusqu'au report de juin 2025 ; sa première ligne rappelle l'échéance de mars"
         },
         {
           "pret": "montevrain-lcl-report",

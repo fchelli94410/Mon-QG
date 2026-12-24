@@ -1,0 +1,96 @@
+{
+ "lot": "prets-montevrain-1",
+ "code": "c0c6c30c267c2389cb0020ee885a260a827710f1",
+ "cas": [
+  {
+   "cas": "Trois débits du printemps plus bas que l'échéance du premier tableau, égaux à celle du tableau réédité",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « quatre tableaux qui se suivent » : avril à juin partagés en intérêts, assurance, part privée et capital, écriture équilibrée ; essai hors dépôt sur les vrais tableaux et les vrais débits : trois débits sur trois au centime"
+  },
+  {
+   "cas": "Échéance du mois de la réédition, débitée à l'ancien montant",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « quatre tableaux qui se suivent » : mars à l'ancienne assurance, avril à la nouvelle ; essai hors dépôt sur les vrais tableaux et les vrais débits : mars partagé par l'ancien tableau"
+  },
+  {
+   "cas": "Tableau réédité : première ligne « ECH » puis lignes numérotées, six montants, sans colonne de différés",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « lecture » : lignes lues une par une, somme et restant enchaînés ; essai hors dépôt sur les vrais tableaux et les vrais débits : vrai tableau lu en entier"
+  },
+  {
+   "cas": "Le même tableau en texte à espaces simples (texte gardé en base) et en texte à colonnes (robot)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « lecture » : mêmes échéances dans les deux textes ; essai hors dépôt sur les vrais tableaux et les vrais débits : résultat identique avec le texte gardé en base et le texte à colonnes"
+  },
+  {
+   "cas": "Ligne « ECH » ailleurs qu'en premier, ligne à cinq ou sept montants, reste de texte sur la ligne, restant pas enchaîné",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « lecture » : chaque forme abîmée est refusée avec sa raison, aucune ligne sautée"
+  },
+  {
+   "cas": "Tableau réédité sans ligne « ECH » en tête, ou retenu dès sa première ligne sans rien avant",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « première ligne » : refusée si rien ne la contrôle, acceptée si elle s'enchaîne au tableau d'avant"
+  },
+  {
+   "cas": "Trois tableaux qui se suivent : report accordé en juin, puis nouveau prêt en novembre",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « quatre tableaux qui se suivent » : intérêts différés soldés à zéro, restants raccordés ; essai hors dépôt sur les vrais tableaux et les vrais débits : douze échéances sur douze"
+  },
+  {
+   "cas": "Décembre : ancienne échéance débitée puis rendue, et assurance du nouveau dossier débitée le même jour",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « quatre tableaux qui se suivent » : la paire de décembre s'annule, il reste une écriture d'assurance et de part privée"
+  },
+  {
+   "cas": "Débit d'un autre dossier de la même banque, numéro qui finit autrement ou plus long",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « règle de banque » : tout autre numéro reste dans la règle générale"
+  },
+  {
+   "cas": "Libellé du nouveau dossier suivi d'un pied de page",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « règle de banque » : libellé suivi d'un pied de page rattaché au prêt"
+  },
+  {
+   "cas": "Autres prêts et échéances déjà partagées du prêt B",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « sans le tableau réédité » : écritures d'avant avril identiques ; essai hors dépôt sur les vrais tableaux et les vrais débits : échéances déjà partagées inchangées"
+  },
+  {
+   "cas": "Prêt B complet mais à-nouveau du cabinet différent du tableau de la banque",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77b.test.js, contrôle du capital restant dû, inchangé ; essai hors dépôt sur les vrais tableaux et les vrais débits : prêt complet, écart d'ouverture dit, rien corrigé"
+  },
+  {
+   "cas": "Passage « depuis la base » avant tout passage complet : le tableau n'a jamais été lu par le robot",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « rangement depuis la base » : rangé avec sa référence, les autres documents gardés, deuxième fois rien écrit"
+  },
+  {
+   "cas": "Tableau déclaré mais pas rangé (texte absent, tronqué, refusé, base saturée) alors que des échéances du prêt étaient déjà partagées",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « tableau déclaré mais pas rangé » : tout le prêt à prouver avec sa raison, débits entiers au 164, autres prêts gardés, retour au rangement"
+  },
+  {
+   "cas": "Début de période déclaré différent du lendemain de la ligne « ECH » imprimée",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « début de période différent » : tableau refusé, aucune écriture de partage"
+  },
+  {
+   "cas": "Fiche de pièce d'une autre empreinte que le texte, ou d'un autre document que celui déclaré",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « rangement depuis la base : fiche ou texte absent, autre document » : rien écrit, un code"
+  },
+  {
+   "cas": "Frais non nuls sur une ligne retenue du tableau réédité",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « frais sur une ligne retenue » : refus du prêt, dit"
+  },
+  {
+   "cas": "Tableau déjà rangé, ou d'une autre mise en page, ou lu depuis un autre fichier déclaré",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-montevrain-1.test.js, « rangement depuis la base : rangé avec sa référence » et « fiche ou texte absent » : déjà rangé, rien écrit ; autre mise en page jamais rangée"
+  }
+ ]
+}
