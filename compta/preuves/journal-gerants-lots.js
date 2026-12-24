@@ -39,7 +39,7 @@ function lireMois(periode, ls, r, douteux, fins) {
 }
 
 /**
- * @param {{ an: number, id: string, recapitulatif: { lot: string, lots_hors_lmnp: string[], delai_jours: number }, jeu: { cle: string, valeur: any } | null, compte: string, exploitant: string, journal: string, virements: any[], douteux: any[],
+ * @param {{ an: number, id: string, recapitulatif: { lot: string, lots_hors_lmnp: string[], delai_jours: number }, jeu: { cle: string, valeur: any } | null, compte: string, exploitant: string, journal: string, journalLib: string, virements: any[], douteux: any[],
  *   fins: Map<string, number>, imprimes: any[] }} e
  *   virements : lignes de banque classées au gérant, acomptes du propriétaire retirés ; douteux : lignes du gérant pas encore classées, candidates mais jamais rapprochées ; fins : solde de fin imprimé du lot par mois ; imprimes : virements imprimés sur les comptes rendus du lot
  * @returns {{ od: any[], resume: any, montant: number, complet: boolean, payes: { periode: string, lot: number, virement: any }[] }} payes : mois rapprochés d'un virement unique (lot A26j-4) ; montant : part sortie du 467 ; complet : 12 mois rapprochés, chaîne des papiers égale
@@ -63,7 +63,7 @@ export function partsAutresLots(e) {
     const part = /** @type {number} */ (m.total) - /** @type {number} */ (m.lot);
     if (!part) continue;
     const jambe = (/** @type {string} */ compte, /** @type {number} */ s) => ({ compte, debit: Math.max(s, 0), credit: Math.max(-s, 0), statut: 'a-prouver', raison: 'part des lots hors location meublée, lue sur le récapitulatif du gérant' });
-    od.push({ journal: e.journal, date: u.date, piece: `${e.id} ${m.periode}`, source: `gerant-lots|${e.an}|${u.id}`, lib: `Virement du gérant ${m.periode} : part des lots hors location meublée`, statut: 'a-prouver', lignes: [jambe(e.compte, part), jambe(e.exploitant, -part)] });
+    od.push({ journal: e.journal, journalLib: e.journalLib, date: u.date, piece: `${e.id} ${m.periode}`, source: `gerant-lots|${e.an}|${u.id}`, lib: `Virement du gérant ${m.periode} : part des lots hors location meublée`, statut: 'a-prouver', lignes: [jambe(e.compte, part), jambe(e.exploitant, -part)] });
     resume.ecrites += 1; resume.montant += part;
   }
   const pris = new Set(mois.map((/** @type {any} */ m) => m.virement).filter(Boolean));

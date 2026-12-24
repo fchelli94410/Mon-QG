@@ -13,11 +13,13 @@ import { dateOk } from './ligne-fec.js';
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources.filter((/** @type {any} */ s) => s.faits && s.faits.lecteur === 'cleerz' && s.faits.frequence === 'mensuelle');
 const REGLES = req('../../config/classement.json').regles, JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_CONCIERGERIE = 'journal-conciergerie-1';
+// lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
+const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
+export const VERSION_CONCIERGERIE = 'journal-conciergerie-2';
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures */
 export const JEUX_CONCIERGERIE = Object.freeze(SOURCES.map((/** @type {any} */ s) => String(s.id)));
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
-export const CONFIG_CONCIERGERIE = [SOURCES, JEUX_CONCIERGERIE.map((id) => reglesDe(id)), JOURNAL_OD];
+export const CONFIG_CONCIERGERIE = [SOURCES, JEUX_CONCIERGERIE.map((id) => reglesDe(id)), JOURNAL_OD, PG.code, PG.lib];
 /** compte d'honoraires de la configuration (nature « conciergerie ») ; un autre compte jugé sur la pièce = facture listée @param {any} b */
 const honorairesDe = (b) => { const c = (b && Array.isArray(b.couples) ? b.couples : []).filter((/** @type {any} */ x) => x && net(x.nature) === 'conciergerie'); return c.length === 1 && /^622\d{3}$/.test(String(c[0].compte)) ? String(c[0].compte) : null; };
 const DEJA = 'déjà au 401 : dette de clôture';
@@ -131,7 +133,7 @@ function famille(source, e) {
     if (u) regles.add(u); else { reserves.push('paiement non trouvé ou non unique en banque : dette fournisseur (401) à établir'); f.factures_sans_paiement.push({ source: l.doc, periode: l.periode, montant: ttc }); incomplet('factures écrites sans paiement rapproché dans l\'exercice'); }
     if (!r.lue) incomplet('contenu d\'une facture non lu : aucune pièce notée');
     const x = { statut: 'a-prouver', raison: reserves.filter(Boolean).join(' ; ') };
-    od.push({ journal: JOURNAL_OD, date: finDeMois(l.periode), piece: `${id} ${l.periode}`, source: `conciergerie|${an}|${l.doc}`, lib: `Facture de la conciergerie ${l.periode}`, statut: 'a-prouver',
+    od.push({ journal: PG.code, journalLib: PG.lib, date: finDeMois(l.periode), piece: `${id} ${l.periode}`, source: `conciergerie|${an}|${l.doc}`, lib: `Facture de la conciergerie ${l.periode}`, statut: 'a-prouver',
       lignes: [{ compte: honoraires, debit: ttc, credit: 0, ...x }, { compte: e.comptes[id], debit: 0, credit: ttc, ...x }] });
     f.ecrites += 1; f.ttc_ecrit += ttc || 0;
   }
