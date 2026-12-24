@@ -2,14 +2,17 @@
  "lot": "A26j-6",
  "objet": "Abonnement internet mensuel prouvé par sa facture et son prélèvement",
  "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
- "relecteur": "agent indépendant af0b55d0be19802fa",
+ "relecteur": "agents indépendants af0b55d0be19802fa et ab4f794d5f179cd9f",
  "verdict": "pro",
  "graves": 0,
  "refus": [],
  "base": "a3b9a6ec10c651baeb9352966fc5a7efc3db1f66",
- "relu": "b9b91dbf74fcf78caab1656b4e4ff2f93852f7e9",
+ "relu": "c9426326229bc77e31ce7f7f688c2b7eb95f93f6",
  "rapport": "docs/lots/LOT-A26j-6-relecture.md",
- "rapport_sha256": "17a9c51af333eef14e00aeb33de82dd50b588de58490894f1c3fa3b4220f9b9e",
+ "rapport_sha256": "003445e29901d3dddac68cdc5c03f2287e6a236da06c295cb351159206461ad0",
+ "regles_comptables": [
+  "lmnp-journal-passage"
+ ],
  "fin": {
   "points": [
    {
