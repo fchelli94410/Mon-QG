@@ -2,13 +2,13 @@
  "lot": "FCI-71g",
  "objet": "FEC définitif : date de lettrage du groupe soldé, code vidé sinon (moteur commun)",
  "auteur": "Claude, fil « Vérifier FCI et Chelsy 2025 »",
- "relecteur": "agent indépendant a593a5595190b92e7 (avis avant code : a533a60b9fe37a7b3)",
+ "relecteur": "agent indépendant a593a5595190b92e7 (avis avant code : a533a60b9fe37a7b3) ; correctif d'inventaire relu par a6b3a87a62a4f4ccd",
  "verdict": "pro",
  "graves": 0,
  "base": "177b149e72aa2065d18c0f0167f39d53ca4d1d67",
- "relu": "b1bcca295ce3c79a7c241a0800ec1bae6e7990d0",
+ "relu": "602a7363fb50d4175b70d9e7636de3e95b4c9b6c",
  "rapport": "docs/lots/LOT-FCI-71g-relecture.md",
- "rapport_sha256": "678c2b4d4648a697f1ffd0420298832259cc66ea55ad21eef4547e1de7386838",
+ "rapport_sha256": "906ec90a9cdcca049d2946ba10e3f09aacafa5e6269acacab34c25a4d447170d",
  "refus": [],
  "regles_comptables": "aucune : forme du FEC définitif (colonnes EcritureLet et DateLet, LPF art. A47 A-1), aucun montant, compte ni écriture changé ; convention de date écrite dans docs/PLAN-RECONSTRUCTION.md",
  "changements_methode": [],
@@ -97,7 +97,7 @@
    "service_sature": "sans objet : calcul pur à l'export",
    "donnee_absente": "tests/fci-71g-date-lettrage.test.js cas 2 et 5 : pas de code ou groupe incomplet, ni code ni date"
   },
-  "tests": "TZ=Europe/Paris node --test sur 289 fichiers liés au FEC, aux journaux et au lettrage : 3790 réussis, 0 échec ; eslint et tsc à 0 ; la recette relance tout",
+  "tests": "TZ=Europe/Paris node --test sur 289 fichiers liés au FEC, aux journaux et au lettrage : 3790 réussis, 0 échec ; eslint et tsc à 0 ; la recette relance tout ; correctif d'inventaire : npm test complet relancé",
   "retour_arriere": "git revert des commits du lot ; aucun recalcul (export seulement)",
   "controle_en_ligne": "Aucun jeu en base ne change (export seulement) : vérifier que base-journal-lmnp:2025 garde la même clé après le passage suivant ; FEC de contrôle FCI à produire après 71f : 4 groupes avec DateLet, contrôle de conformité « lettrage » vert ; lecture seule"
  }
