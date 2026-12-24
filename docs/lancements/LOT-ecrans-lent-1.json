@@ -1,0 +1,78 @@
+{
+ "lot": "ecrans-lent-1",
+ "demande": [
+  "« Corrige la cause prouvée, sans retirer l'essai ni ajouter une simple attente plus longue » (coordinateur, 24/12 4 h 18 UTC). Il s’agit de l’essai d’écran de l’étape 49 qui a bloqué le passage de recette 51494975830."
+ ],
+ "existant": "tests/ecrans-gardes.test.js ouvre les écrans dans Chromium devant un serveur local inventé, avance l’horloge de la page de 20 à 60 s et vérifie le bandeau « le serveur met trop de temps ». Avant d’avancer, il attend 0,2 à 0,5 s. Une réponse encore en route à ce moment fait apparaître le bandeau, à juste titre : l’essai échoue sans défaut de l’appli. L’essai bloquant était « 49-1 : carte ouverte plus de 20 s… vue quittée ». Reproduit ici en retardant les réponses du serveur d’essai de 250 et 700 ms : cinq essais rouges en tout (écran Réglages, accueil, trois de la compta).",
+ "methode": "Trois façons : a) allonger la pause : écarté, repousse seulement la limite ; b) rejouer un essai rouge : écarté, cacherait un vrai défaut ; c) RETENU : le serveur d’essai compte les réponses commencées et pas finies (lectures et envois), jamais une connexion déjà fermée ; la pause attend que ce compte soit à zéro pendant 300 ms de suite, et échoue au bout de 20 s. Pour la fiche préparée en fond, l’ancienne page est fermée, seules les demandes de fiche sont rendues muettes, et l’horloge n’avance qu’une fois l’une d’elles arrivée au serveur : avant, rien ne le garantissait. Les lectures rendues muettes exprès ne sont pas comptées : le bandeau reste exigé pour elles. Aucune vérification ni aucun essai retiré, aucun fichier de l’appli changé. Le retard des réponses devient un réglage du serveur d’essai, remis à zéro à chaque ouverture d’écran et utilisé par un essai de plus. Limite dite : une demande pas encore arrivée au serveur n’est vue que si elle arrive dans les 300 ms de calme, comme avant.",
+ "preuve_de_fin": "Tout le fichier passe avec des réponses retardées de 0, 250 et 700 ms ; un essai permanent rejoue le cas bloqué à 700 ms, un autre vérifie l’attente elle-même (réponse jamais finie, page fermée). Quatre pannes posées dans une copie font chacune échouer un essai : pause fixe remise ; lectures quittées jamais oubliées ; page fermée comptée ; fiche préparée en fond qui montre le bandeau.",
+ "cas_reels": [
+  {
+   "cas": "réponses immédiates, comme aujourd’hui",
+   "attendu": "les mêmes essais passent",
+   "piege": false
+  },
+  {
+   "cas": "réponses en 250 ms puis en 700 ms (machine GitHub chargée)",
+   "attendu": "tout le fichier passe",
+   "piege": false
+  },
+  {
+   "cas": "lecture muette exprès pendant plus de 20 s",
+   "attendu": "le bandeau est toujours exigé",
+   "piege": true
+  },
+  {
+   "cas": "lecture qui ne finit jamais sans être voulue",
+   "attendu": "échec clair au bout de 20 s, jamais une attente sans fin",
+   "piege": true
+  },
+  {
+   "cas": "vrai défaut : une vue quittée compte encore",
+   "attendu": "l’essai échoue comme avant",
+   "piege": true
+  },
+  {
+   "cas": "fiche préparée en fond, 600 ms après l’affichage, muette",
+   "attendu": "l’essai attend qu’elle soit demandée, puis vérifie qu’aucun bandeau ne sort",
+   "piege": true
+  },
+  {
+   "cas": "page fermée ou rechargée avant la fin d’une réponse, ou avant qu’une réponse muette soit relâchée",
+   "attendu": "le compte revient à zéro, l’essai suivant n’est pas gêné",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "réponse coupée exprès (« {\"a\": ») : comptée finie, l’essai de la coupure inchangé",
+  "service_sature": "serveur d’essai lent (trois fichiers d’essais à la fois) : la pause attend les réponses, 20 s au plus",
+  "donnee_absente": "Chromium absent : essais sautés ici et refusés en recette, comme avant"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant ae0eea9852f7f8497 (sonnet, lecture seule)",
+  "verdict": "pro",
+  "avis": "Deux premiers avis « non » (a97acf2ae9ecfdf5f : page fermée mal comptée, essai permanent absent ; a2a8eab63aa09d321 : fiche en fond peut-être pas demandée), lot arrêté puis repris sur ordre du coordinateur avec un relecteur neuf : « pro », 0 GRAVE, 0 MOYEN, fichier rejoué à 250 et 700 ms. FAIBLE pris : fermer l’ancienne page avant de compter, nommer l’essai bloquant."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "défaut reproduit avant correction ; lot tests-ensemble-1 déjà dans la recette (b3f4f421)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "tests/ecrans-gardes.test.js sur origin/recette lu le 24/12 à 4 h 19 UTC, dernier changement par ce fil"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucun accès nouveau ; données inventées, serveur local"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "risque principal : une vérification devenue vide ; écarté par quatre pannes posées, toutes vues"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot, un seul fichier d’essai"
+  }
+ }
+}

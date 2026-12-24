@@ -17,7 +17,8 @@ const E = (/** @type {any[][]} */ ...ls) => ({ lignes: ls.map(([compte, debit, c
 const balance = (/** @type {any[]} */ es) => { /** @type {Record<string, any>} */ const b = {}; for (const l of es.flatMap((e) => e.lignes)) { b[l.compte] = b[l.compte] || { solde: 0 }; b[l.compte].solde += l.debit - l.credit; } return b; };
 const cases = (/** @type {any[]} */ ecritures, o = {}) => casesDuJournal({ journal: { ecritures, balance: balance(ecritures), prets: [], listes: { refusees: [] }, ...o }, regles: REGLES, cases: CASES, attente: '471000' });
 
-test('réglages : cinq cases, 244 et 254 calculées ailleurs restent dehors', () => assert.deepEqual(CASES, ['218', '230', '242', '262', '294']));
+// lot A77-b11 (accord du fil « Finir déficits », 24/12) : 254 rendue, avec l'écart au tableau à côté, jamais ajouté au total ; 244 reste dehors
+test('réglages : six cases, 254 rendue avec son écart au tableau, 244 calculée ailleurs reste dehors', () => assert.deepEqual(CASES, ['218', '230', '242', '254', '262', '294']));
 
 test('total, prouvé et à prouver par raison ; produit au crédit, remboursement au débit ; statut du journal seule source', () => {
   const r = cases([E(['706000', 0, 900], ['512000', 900, 0, 'prouve']), E(['706000', 0, 400, 'a-prouver', 'séjour sans crédit']), E(['706000', 100, 0, 'a-prouver', 'séjour sans crédit']), E(['606300', 70, 0]), E(['616000', 30, 0, 'a-prouver', FOURNISSEUR]), E(['622600', 20, 0, 'a-prouver'])]);

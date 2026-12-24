@@ -1,0 +1,46 @@
+{
+ "lot": "FCI-71d",
+ "code": "6bec9f9f3b432e752a1e7875f961999f70be7077",
+ "cas": [
+  {
+   "cas": "Groupe lettré soldé dans l'exercice (vrai cas Chelsy : facture N-1 à payer et son paiement, 2 lignes).",
+   "conforme": true,
+   "resultat": "Base réelle lue sans rien écrire (journal-chelsy 2025) : le seul groupe soldé (2 lignes, charge à payer N-1 et paiement) ; tests/fci-71d-lettrage.test.js cas 1 : code retiré, 2 alertes « lettrage-retire-sans-date », aucune erreur fec-lettrage ni fec-obligatoires"
+  },
+  {
+   "cas": "Ligne lettrée seule ou groupe de somme non nulle (vrai cas FCI : 8 ventes dont l'encaissement ne porte pas le code ; Chelsy : 3 lignes).",
+   "conforme": true,
+   "resultat": "Base réelle : FCI 8 lignes de vente seules dans leur groupe, Chelsy 3 lignes seules ; tests/fci-71d-lettrage.test.js cas 2 : alerte par ligne et par groupe non soldé"
+  },
+  {
+   "cas": "Même compte et même code sur deux tiers, un seul groupe soldé.",
+   "conforme": true,
+   "resultat": "tests/fci-71d-lettrage.test.js cas 3 ; tests/compta-fec-forme.test.js « lettrage » réécrit : même lettre, deux tiers = deux groupes"
+  },
+  {
+   "cas": "Groupe d'une seule ligne de montant nul, ou lignes toutes à zéro.",
+   "conforme": true,
+   "resultat": "tests/fci-71d-lettrage.test.js cas 4 : une ligne à zéro, ou lignes toutes à zéro = non soldé"
+  },
+  {
+   "cas": "Ligne sans lettrage.",
+   "conforme": true,
+   "resultat": "tests/fci-71d-lettrage.test.js cas 5 : aucune alerte sans lettrage"
+  },
+  {
+   "cas": "Écriture d'un groupe refusée par genererFEC (date illisible, hors exercice, déséquilibrée, compte illisible).",
+   "conforme": true,
+   "resultat": "tests/fci-71d-lettrage.test.js cas 6 : écriture hors exercice, déséquilibrée ou compte illisible : ligne non comptée dans le retrait"
+  },
+  {
+   "cas": "Exports FEC hors forme (compta/faits/journal.js, api/_ecritures.js, api/_lmnp_pieces.js).",
+   "conforme": true,
+   "resultat": "api/_fec.js, compta/faits/journal.js, api/_ecritures.js, api/_lmnp_pieces.js non modifiés (diff du lot) ; tests/fci-71d-lettrage.test.js cas 7 et 8 : ligne du journal non modifiée (copie)"
+  },
+  {
+   "cas": "Location meublée (LMNP) : même calcul de forme.",
+   "conforme": true,
+   "resultat": "Base réelle : base-journal-lmnp:2025 sans aucune ligne lettrée (lecture seule le 24/12) ; même calcul de forme pour tout journal"
+  }
+ ]
+}

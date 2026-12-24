@@ -24,6 +24,7 @@
 //   POST ?op=taxefaits&an=AAAA  lot A-3a : jeu « taxe-tva » (taxe de séjour par bien × plateforme, statut TVA, 706 et 445) : comptes seulement
 //   POST ?op=journallmnp&an=AAAA  lot A77d : journal en partie double LMNP et comparaison au FEC du cabinet, rangés en base : codes et nombres seulement
 //   POST ?op=formefec&an=AAAA&entite=E  étape 71 : forme du FEC (18 colonnes) tiré du journal rangé d'une société : codes et nombres seulement
+//   POST ?op=societebase&an=AAAA&entite=E  société sans OneDrive : jeux contrôlés, inventaire et classement refaits depuis la base (corps { code })
 //   POST ?op=ouvertureentite&an=AAAA&entite=E  ouverture d'une société de l'année suivante, tirée du grand livre du cabinet de AAAA : codes et nombres seulement
 //   POST ?op=ouverturelmnp&an=AAAA  étape 66 : ouverture LMNP de l'année suivante = bilan déposé de AAAA, sans retouche, rangée en base : codes et nombres seulement
 //   POST ?op=nuitsfaits&an=AAAA  lot 31 : jeu « nuits » (nuits par bien et par mois) depuis les jeux des plateformes : comptes seulement
@@ -137,6 +138,18 @@ async function repondre(req, res) {
     if (op === 'taxefaits' && req.method === 'POST' && u.get('base') === '1') return send(res, 200, await (await import('./_compta_faits_taxe.js')).rangerTaxeTva(Number(u.get('an')), { base: true }));
     // lot A77d : journal en partie double LMNP et comparaison au FEC du cabinet (robot « Classement », api/_compta_acces.js) ; codes et nombres seulement
     if (op === 'journallmnp' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_lmnp.js')).rangerJournalLmnp(Number(u.get('an'))));
+    // lot societes-base : calculs d'une société qui lisent seulement la base, donc avant la demande de jeton ; un passage depuis la base envoie
+    // l'empreinte de son code, refusée si le serveur n'a pas le même (le passage complet n'en envoie pas)
+    if (op === 'societebase' && req.method === 'POST') return send(res, 200, await (await import('./_compta_societe_base.js')).preparerSociete({ an: Number(u.get('an')), entite: u.get('entite'), code: (await corps(req)).code }));
+    if (['journalentite', 'ouvertureentite', 'formefec', 'liasseentite'].includes(String(op)) && req.method === 'POST') {
+      const { code } = await corps(req), autre = code === undefined ? null : (await import('./_compta_societe_base.js')).codeRefuse(code);
+      if (autre) return send(res, 200, autre);
+    }
+    // lot C1 : journal en partie double d'une entité (jeu journal-<e>) et comparaison au grand livre ; comptes seulement
+    if (op === 'journalentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_entite.js')).rangerJournalEntite(Number(u.get('an')), String(u.get('entite') || '')));
+    if (op === 'formefec' && req.method === 'POST') return send(res, 200, await (await import('./_compta_fec_forme.js')).rangerFormeFec(Number(u.get('an')), String(u.get('entite') || ''))); // étape 71
+    if (op === 'ouvertureentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_ouverture_entite.js')).rangerOuvertureEntite(Number(u.get('an')), String(u.get('entite') || ''))); // lot ouverture-entites-2026-1
+    if (op === 'liasseentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_liasse_entite.js')).rangerLiasseEntite(Number(u.get('an')), String(u.get('entite') || ''))); // lot C2-2b2
     const { jetonServeur } = await import('./_tri.js');
     if (op === 'archive') {
       // lot 74a-archive : copies de sécurité des pièces notées (robot vérifié par opAutorisee) ; codes et nombres, ou un lien temporaire
@@ -195,13 +208,8 @@ async function repondre(req, res) {
       if (!['plaquette', 'precedente', 'accuse', 'pret'].includes(doc)) return send(res, 400, { ok: false, erreur: 'doc inconnu' });
       return send(res, 200, await (await import('./_compta_liasse_juge.js')).rangerJugeLiasse(at, Number(u.get('an')), await corps(req), undefined, doc, String(u.get('pret') || '')));
     }
-    // lot C1 : journal en partie double d'une entité (jeu journal-<e>) et comparaison au grand livre ; comptes seulement
-    if (op === 'journalentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_entite.js')).rangerJournalEntite(Number(u.get('an')), String(u.get('entite') || '')));
     // étape 66 : ouverture LMNP de l'année suivante = bilan déposé (robot « Classement », api/_compta_acces.js)
     if (op === 'ouverturelmnp' && req.method === 'POST') return send(res, 200, await (await import('./_compta_ouverture_lmnp.js')).rangerOuvertureLmnp(Number(u.get('an')), await corps(req)));
-    if (op === 'formefec' && req.method === 'POST') return send(res, 200, await (await import('./_compta_fec_forme.js')).rangerFormeFec(Number(u.get('an')), String(u.get('entite') || ''))); // étape 71
-    if (op === 'ouvertureentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_ouverture_entite.js')).rangerOuvertureEntite(Number(u.get('an')), String(u.get('entite') || ''))); // lot ouverture-entites-2026-1
-    if (op === 'liasseentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_liasse_entite.js')).rangerLiasseEntite(Number(u.get('an')), String(u.get('entite') || ''))); // lot C2-2b2
     // lot C1 : pièces d'une entité (grand livre du cabinet, relevé annuel de DAT) en faits ; comptes seulement
     if (op === 'piecesentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_entite.js')).rangerPiecesEntite(at, Number(u.get('an')), String(u.get('entite') || ''), String(u.get('sorte') || ''), await corps(req), { precedente: u.get('precedente') === '1' }));
     // lot base 2 : FEC rangé en faits (ajout seul) ; comptes seulement

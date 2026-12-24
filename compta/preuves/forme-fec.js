@@ -12,7 +12,7 @@
 import { genererFEC } from '../../api/_fec.js';
 import { controleConformiteFEC } from '../../api/_fec_conformite.js';
 
-export const VERSION_FORME_FEC = 'forme-fec-2';
+export const VERSION_FORME_FEC = 'forme-fec-6';
 const PROUVES = new Set(['prouve', 'reliee']);
 const NATURES = new Set(['interne', 'echeancier']);
 /** vraie date AAAA-MM-JJ du calendrier @param {any} d */
@@ -20,6 +20,10 @@ const vraieDate = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) 
 /** liste fermée des natures de pièces : [{ nature, journal (code ou null), debuts: textes non vides }] ; mal formée = null @param {any} l */
 const naturesLisibles = (l) => (Array.isArray(l) && l.every((/** @type {any} */ x) => x && typeof x === 'object' && NATURES.has(x.nature) && (x.journal === null || (typeof x.journal === 'string' && x.journal.trim() !== ''))
   && Array.isArray(x.debuts) && x.debuts.length > 0 && x.debuts.every((/** @type {any} */ d) => typeof d === 'string' && d !== '')) ? l : null);
+
+/** lot FCI-71b : liste fermée { comptes: { numéro: libellé non vide } } ; mal formée = null @param {any} l @returns {Record<string, string> | null} */
+const pcgLisible = (l) => (l && typeof l === 'object' && !Array.isArray(l) && l.comptes && typeof l.comptes === 'object' && !Array.isArray(l.comptes)
+  && Object.entries(l.comptes).every(([k, v]) => /^\d{3,}$/.test(k) && typeof v === 'string' && v.trim() !== '') ? l.comptes : null);
 
 /** un seul nom par clé : deux noms différents = null (ambigu) @param {Map<string, string | null>} m @param {string} k @param {any} nom */
 const noter = (m, k, nom) => { const n = String(nom || '').trim(); if (n) m.set(k, m.has(k) && m.get(k) !== n ? null : n); };
@@ -41,13 +45,13 @@ export function nomsDuFecAvant(faits) {
 }
 
 /**
- * @param {{ an: number, journal: any, cfg: any, communs?: Record<string, string>, fecAvant?: any[], siren?: string | null, cloture?: string }} e
+ * @param {{ an: number, journal: any, cfg: any, communs?: Record<string, string>, fecAvant?: any[], siren?: string | null, cloture?: string, gl?: any, libellesPcg?: any }} e
  *   journal : contenu rangé (ecritures, auxiliaires) ; cfg : config du journal de la société ; fecAvant : faits du FEC de l'exercice d'avant ;
  *   cloture : MM-JJ (hypothèse des deux sociétés : 31 décembre)
  * @returns {{ statut: 'forme-brouillard' | 'forme-en-erreur', transmissible: false, ordre_validation: 'non-verifiable', ecritures: number, lignes: number,
  *   erreurs: Record<string, number>, alertes: Record<string, number>, dits: Record<string, number> }} nombres et codes seulement
  */
-export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren = null, cloture = '12-31' }) {
+export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren = null, cloture = '12-31', gl = null, libellesPcg = undefined }) {
   /** @type {Record<string, number>} */ const erreurs = {}, /** @type {Record<string, number>} */ alertes = {}, /** @type {Record<string, number>} */ dits = {};
   const plus = (/** @type {Record<string, number>} */ o, /** @type {string} */ k, n = 1) => { if (n) o[k] = (o[k] || 0) + n; };
   const ecritures = /** @type {any[]} */ (journal.ecritures), avant = nomsDuFecAvant(fecAvant);
@@ -57,19 +61,70 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
   for (const j of /** @type {any[]} */ (Object.values(cfg.journaux || {}))) if (j && j.lib) libJournal.set(j.code, j.lib);
   // compte dont le numéro diffère chez le cabinet : le libellé du même numéro peut désigner autre chose
   const autreNumero = new Set([...Object.keys(cfg.correspondance || {}), ...Object.keys(cfg.alternatives || {}), ...Object.values(cfg.reprise || {}).map(String)]);
+  // lot FCI-71b : libellés du grand livre de l'exercice (totaux[compte].lib) et du PCG pour les seuls comptes créés par la config
+  const libGl = (/** @type {string} */ c) => { const t = gl && typeof gl === 'object' && gl.totaux && typeof gl.totaux === 'object' && !Array.isArray(gl.totaux) ? gl.totaux[c] : null; return t && typeof t.lib === 'string' ? t.lib.trim() : ''; };
+  const glDouble = (/** @type {string} */ c) => !!(gl && typeof gl === 'object' && gl.totaux && typeof gl.totaux === 'object' && !Array.isArray(gl.totaux) && gl.totaux[c] && gl.totaux[c].double === true);
+  const pcg = libellesPcg === undefined ? {} : pcgLisible(libellesPcg);
+  if (!pcg) plus(erreurs, 'libelles-pcg-illisibles');
+  const crees = new Set([cfg.attente, cfg.virement_interne].filter((x) => typeof x === 'string' && x).map(String));
   const listeNatures = cfg.natures_pieces === undefined ? [] : naturesLisibles(cfg.natures_pieces);
   if (!listeNatures) plus(erreurs, 'natures-pieces-illisibles');
   /** nature de la pièce d'une écriture sans date rangée : 'interne', 'echeancier' ou null @param {any} x */
   const natureDe = (x) => { const src = String(x.source || ''), r = (listeNatures || []).find((/** @type {any} */ n) => (n.journal === null || n.journal === String(x.journal || '')) && n.debuts.some((/** @type {string} */ d) => src.startsWith(d))); return r ? r.nature : null; };
-  const nomTiers = (/** @type {string} */ compte, /** @type {string} */ aux) => { const t = ((journal.auxiliaires || {})[compte] || {})[aux]; return (t && t.lib) || avant.tiers.get(aux) || ''; };
+  // lot FCI-71c : nom du tiers = auxiliaires du journal, puis FEC N-1 (deux noms = ambigu), puis compte auxiliaire de même code (ou redirigé
+  // par cfg.aux_gl, comme journal-entite.js › comparer) au grand livre de l'exercice, pour un collectif de cfg.comparer_aux seulement et un
+  // code porté par un seul collectif dans le journal (le grand livre ne dit pas le collectif) ; rendu { lib } | { ambigu } | { gl, lib } | {}
+  const comparerAux = Array.isArray(cfg.comparer_aux) ? cfg.comparer_aux.map(String) : [];
+  const auxGl = cfg.aux_gl && typeof cfg.aux_gl === 'object' && !Array.isArray(cfg.aux_gl) ? cfg.aux_gl : {};
+  /** @type {Map<string, Set<string>>} */ const collectifs = new Map();
+  for (const x of journal.ecritures || []) for (const y of (x && x.lignes) || []) if (y && y.aux) { const k = String(y.aux), m = collectifs.get(k) || new Set(); m.add(String(y.compte)); collectifs.set(k, m); }
+  /** @returns {{ lib?: string, ambigu?: true, gl?: true }} */
+  const nomTiers = (/** @type {string} */ compte, /** @type {string} */ aux) => {
+    const t = ((journal.auxiliaires || {})[compte] || {})[aux], lj = t && typeof t.lib === 'string' ? t.lib.trim() : '';
+    if (lj) return { lib: lj };
+    if (avant.tiers.has(aux)) { const v = avant.tiers.get(aux); if (v === null) return { ambigu: true }; if (v) return { lib: v }; }
+    const code = typeof auxGl[aux] === 'string' && auxGl[aux] ? auxGl[aux] : aux;
+    const totaux = gl && typeof gl === 'object' && gl.totaux && typeof gl.totaux === 'object' && !Array.isArray(gl.totaux) ? gl.totaux : null;
+    if (!totaux || !comparerAux.includes(compte) || /^\d+$/.test(code) || !Object.hasOwn(totaux, code)) return {};
+    if ((collectifs.get(aux) || new Set()).size > 1 || (totaux[code] && totaux[code].double === true)) return { ambigu: true };
+    const lg = totaux[code] && typeof totaux[code].lib === 'string' ? totaux[code].lib.trim() : '';
+    return lg ? { gl: true, lib: lg } : {};
+  };
+
+  // lot FCI-71e : libellé d'un compte renuméroté = compte du FEC N-1 repris sous ce numéro (cfg.reprise), puis compte du grand livre de la
+  // correspondance (cfg.correspondance) ; jamais avec des alternatives (équivalence non unique). Rendu { lib, differents?, partage? } | { ambigu } | {}
+  const objetCfg = (/** @type {any} */ o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+  const corr = objetCfg(cfg.correspondance), alt = objetCfg(cfg.alternatives), rep = objetCfg(cfg.reprise);
+  const cible = (/** @type {string} */ c) => (Object.hasOwn(corr, c) && typeof corr[c] === 'string' && corr[c] ? corr[c] : null);
+  // reprise sous le même numéro (location meublée : « leur libellé chez le cabinet peut désigner autre chose ») : jamais une source de libellé
+  const reprisDe = (/** @type {string} */ c) => Object.keys(rep).filter((k) => typeof rep[k] === 'string' && rep[k] === c && k !== c);
+  /** @type {Set<string>} */ const comptesJournal = new Set();
+  for (const x of ecritures) for (const y of (x && Array.isArray(x.lignes) ? x.lignes : [])) if (y) comptesJournal.add(String(y.compte || ''));
+  /** @type {Map<string, Set<string>>} */ const versCabinet = new Map(); // compte du cabinet → comptes de l'appli qui y renvoient
+  for (const a of comptesJournal) for (const t of [...reprisDe(a), cible(a)]) if (t) { const m = versCabinet.get(t) || new Set(); m.add(a); versCabinet.set(t, m); }
+  const norm = (/** @type {string} */ x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+  const libRenumerote = (/** @type {string} */ c) => {
+    if (Object.hasOwn(alt, c)) return {};
+    const ks = reprisDe(c), n1 = ks.map((k) => (avant.comptes.has(k) ? avant.comptes.get(k) : ''));
+    if (n1.some((v) => v === null) || new Set(n1.filter(Boolean)).size > 1) return { ambigu: true };
+    const libN1 = /** @type {string} */ (n1.find(Boolean) || ''), t = cible(c);
+    if (!libN1 && t && glDouble(t)) return { ambigu: true };
+    const lg = t && !glDouble(t) ? libGl(t) : '', lib = libN1 || lg;
+    if (!lib) return {};
+    const partage = [...ks, t].some((x) => !!x && (x !== c && comptesJournal.has(x) || (versCabinet.get(x) || new Set()).size > 1));
+    return { lib, differents: !!(libN1 && lg && norm(libN1) !== norm(lg)), partage };
+  };
 
   let lignes = 0;
   /** @type {Set<string>} */ const numeros = new Set();
   /** @type {Map<string, { n: number, date: string, d: number, c: number }>} */ const suites = new Map();
-  /** @type {Map<string, number>} */ const lettres = new Map();
+  /** @type {Map<string, { s: number, n: number, nonNul: boolean }>} */ const lettres = new Map();
   let hors = false; // une écriture qui n'est pas un à-nouveau est déjà passée
   const completes = ecritures.map((x) => {
     const ls = Array.isArray(x.lignes) ? x.lignes : [], jr = String(x.journal || '');
+    // lot FCI-71d : écriture que genererFEC écrira (mêmes conditions que api/_fec.js : date lisible de l'exercice, débit = crédit entiers)
+    const sd = ls.reduce((t, /** @type {any} */ y) => t + ((y && y.debit) || 0), 0), sc = ls.reduce((t, /** @type {any} */ y) => t + ((y && y.credit) || 0), 0);
+    const ecrite = /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || '')) && Number(String(x.date).slice(0, 4)) === Number(an) && Number.isInteger(sd) && Number.isInteger(sc) && sd === sc;
     lignes += ls.length;
     if (ls.length < 2) plus(erreurs, 'ecriture-sans-lignes');
     if (!String(x.piece || '').trim()) plus(erreurs, 'reference-de-piece-absente', ls.length);
@@ -111,22 +166,36 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
       if (y.debit < 0 || y.credit < 0) plus(alertes, 'montant-negatif');
       if (!y.debit && !y.credit) plus(alertes, 'ligne-a-zero');
       let compteLib = '';
-      if (autreNumero.has(c)) plus(erreurs, 'libelle-a-verifier');
+      if (autreNumero.has(c)) {
+        const r = libRenumerote(c);
+        if (r.ambigu) plus(erreurs, 'libelle-ambigu');
+        else if (!r.lib) plus(erreurs, 'libelle-a-verifier');
+        else { compteLib = r.lib; plus(dits, 'libelle-correspondance'); if (r.differents) plus(alertes, 'libelles-differents'); if (r.partage) plus(alertes, 'libelle-partage'); }
+      }
       else if (avant.comptes.get(c)) compteLib = String(avant.comptes.get(c));
-      else plus(erreurs, avant.comptes.has(c) ? 'libelle-ambigu' : 'compte-sans-libelle');
-      const auxLib = y.aux ? nomTiers(c, String(y.aux)) : '';
-      if (y.aux && !auxLib) plus(erreurs, 'tiers-sans-nom');
+      else if (avant.comptes.has(c)) plus(erreurs, 'libelle-ambigu');
+      else if (glDouble(c)) plus(erreurs, 'libelle-ambigu');
+      else if (libGl(c)) { compteLib = libGl(c); plus(dits, 'libelle-gl-n'); }
+      else if (crees.has(c) && pcg && pcg[c]) { compteLib = pcg[c]; plus(dits, 'libelle-pcg'); }
+      else plus(erreurs, 'compte-sans-libelle');
+      const nt = y.aux ? nomTiers(c, String(y.aux)) : {}, auxLib = nt.lib || '';
+      if (y.aux && nt.ambigu) plus(erreurs, 'tiers-ambigu');
+      else if (y.aux && !auxLib) plus(erreurs, 'tiers-sans-nom');
+      else if (nt.gl) plus(dits, 'tiers-gl-n');
       if (!y.aux && /^4[01]1/.test(c)) plus(alertes, 'compte-de-tiers-sans-tiers');
+      // lot FCI-71d : le journal rangé n'a pas de date de lettrage ; le brouillard n'écrit aucun code (jamais de DateLet déduite) : chaque
+      // code retiré d'une ligne écrite = alerte ; groupe compte|tiers|code non soldé (somme non nulle, une seule ligne ou tout à zéro) = alerte
       if (y.lettrage) {
-        plus(erreurs, 'lettrage-sans-date'); // le journal rangé n'a pas de date de lettrage
-        const k = `${c}|${y.aux || ''}|${y.lettrage}`; lettres.set(k, (lettres.get(k) || 0) + (y.debit || 0) - (y.credit || 0));
+        if (ecrite && /^\d{3,}$/.test(c)) plus(alertes, 'lettrage-retire-sans-date');
+        const k = `${c}|${y.aux || ''}|${y.lettrage}`, g = lettres.get(k) || { s: 0, n: 0, nonNul: false };
+        g.s += (y.debit || 0) - (y.credit || 0); g.n++; if (y.debit || y.credit) g.nonNul = true; lettres.set(k, g);
       }
       if (!PROUVES.has(y.statut)) plus(dits, 'lignes-a-prouver');
-      return { ...y, compteLib, auxLib };
+      return { ...y, compteLib, auxLib, lettrage: '' };
     }) };
   });
   for (const t of suites.values()) if (t.d !== t.c) plus(erreurs, 'journal-desequilibre');
-  for (const s of lettres.values()) if (s !== 0) plus(erreurs, 'lettrage-desequilibre');
+  for (const g of lettres.values()) if (g.s !== 0 || g.n < 2 || !g.nonNul) plus(alertes, 'lettrage-non-solde');
   // sans FEC d'avant, on ne sait pas s'il y avait des soldes à reprendre : dit comme une erreur, jamais « sans objet »
   if (!ecritures.some((x) => x.origine === 'ouverture')) {
     if (!fecAvant.length) plus(erreurs, 'a-nouveaux-non-verifiables');
@@ -140,7 +209,7 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
   // contrôles communs : seulement leur nom et leur nombre (leurs détails portent comptes et montants)
   // champs vides, lettrage et numérotation : chaque cause est déjà comptée une par une plus haut ; le contrôle commun ne compte à part
   // que s'il voit une faute sans qu'aucune de ces causes n'ait été vue ici
-  const dejaDits = { obligatoires: ['reference-de-piece-absente', 'libelle-ecriture-absent', 'compte-illisible', 'journal-sans-libelle', 'date-piece-non-rangee', 'libelle-a-verifier', 'libelle-ambigu', 'compte-sans-libelle', 'tiers-sans-nom'], lettrage: ['lettrage-sans-date'], numerotation: ['numero-rupture', 'numero-illisible', 'date-qui-recule', 'numero-en-double'] };
+  const dejaDits = { obligatoires: ['reference-de-piece-absente', 'libelle-ecriture-absent', 'compte-illisible', 'journal-sans-libelle', 'date-piece-non-rangee', 'libelle-a-verifier', 'libelle-ambigu', 'compte-sans-libelle', 'tiers-sans-nom', 'tiers-ambigu'], numerotation: ['numero-rupture', 'numero-illisible', 'date-qui-recule', 'numero-en-double'] };
   for (const k of c.controles) if (!k.ok && !(/** @type {any} */ (dejaDits)[k.id] || []).some((/** @type {string} */ x) => erreurs[x])) plus(erreurs, `fec-${k.id}`, k.nombre);
   return { statut: Object.keys(erreurs).length ? 'forme-en-erreur' : 'forme-brouillard', transmissible: false, ordre_validation: 'non-verifiable', ecritures: ecritures.length, lignes, erreurs, alertes, dits };
 }

@@ -13,7 +13,7 @@
     "attente": "471000", "virement_interne": "580000", "exploitant": "108000", "carte": "467900",
     "ouverture": { "code": "AN", "lib": "À-nouveaux" }, "passage": { "code": "PS", "lib": "Passage des comptes suivis" }, "journal_carte": { "code": "CB", "lib": "Achats par carte" }, "journal_prets": { "code": "EP", "lib": "Échéances de prêt" },
     "interets": "661100", "assurance_pret": "616110",
-    "cases_journal": ["218", "230", "242", "262", "294"],
+    "cases_journal": ["218", "230", "242", "254", "262", "294"],
     "intermediaires": { "cleerz-courbevoie": "467010", "baltard-montevrain": "467020", "poulet-le-havre": "467030", "booking-saint-maurice": "467040", "airbnb": "467050", "abritel": "467060" },
     "delai_virement_jours": 5, "delai_rapprochement_jours": 45,
     "sans_justificatif": {
@@ -179,8 +179,8 @@
           ]
         },
         "is_bornes": {
-          "_source": "Lot chelsyC2-isb (22/12/2026) : borne haute du résultat fiscal (compta/faits/is-bornes.js). charges_admises = liste BLANCHE des comptes de charge déductibles de l'entité (loyer, honoraires, frais bancaires, droits d'enregistrement) ; tout autre compte 6 mouvementé (hors don et SCI) → borne nulle. titres_sci = comptes des titres des SCI de od.sci.liste (liste présumée complète : limite écrite) ; tout autre 26 mouvementé → borne nulle.",
-          "charges_admises": ["613200", "622600", "627800", "635400"],
+          "_source": "Lot chelsyC2-isb (22/12/2026) : borne haute du résultat fiscal (compta/faits/is-bornes.js). charges_admises = liste BLANCHE des comptes de charge déductibles de l'entité (loyer, honoraires, frais bancaires, droits d'enregistrement) ; tout autre compte 6 mouvementé (hors don et SCI) → borne nulle. titres_sci = comptes des titres des SCI de od.sci.liste (liste présumée complète : limite écrite) ; tout autre 26 mouvementé → borne nulle. Lot chelsy-notaire-v5 (24/12/2026) : 635400 retiré (plus mouvementé par le notaire), 622700, 635800 et 678000 ajoutés (frais du notaire ; la correction 678 et les frais transférés d'un autre dossier sont réintégrés dans la borne).",
+          "charges_admises": ["613200", "622600", "622700", "627800", "635800", "678000"],
           "titres_sci": ["261000", "261001", "261002"]
         },
         "affectation": {
@@ -193,12 +193,22 @@
         "notaire": {
           "_source": "Lots Chelsy-37e-1 et 37e-2 (21/12/2026) : relevé de compte du notaire lu (jeu not-chelsy). Versement au notaire relié aux crédits « Reçu de » de l'entité d'une même date (somme exacte, délai en jours au plus) ; restitution reliée au débit « RESTITUTION » de même montant. Somme gardée par le notaire (versements − restitutions reliés) : nulle = 467 soldé ; égale à la provision sur frais imprimée, tout relié, aucune restitution de provision, dernier relevé de l'exercice sans solde créditeur = charge (choix chelsy-notaire-provision de config/decisions-compta.json) ; sinon « à prouver ».",
           "compte": "467000",
-          "charge": "635400",
           "regle": "chelsy-notaire",
           "recu": "^Reçu de STE CHELSY INVEST\\b",
-          "provision": "\\bPROV(?:ISION)?\\b",
           "restitution": "\\bRESTITUTION\\b",
-          "delai_jours": 15
+          "delai_jours": 15,
+          "_v4": "Lot chelsy-notaire-v5 (24/12/2026, règle refaire-zero/chelsy/notaire-v4.md, expert-comptable « pro ») : chaque frais du relevé à sa nature (motif du libellé → compte : CSI = contribution de sécurité immobilière 6358, ligne 244 ; Infogreffe 6227 et note d'honoraires 6226, ligne 242) ; « Transfert du folio » = frais d'un autre dossier, réintégré en 330 ; frais imputés avant l'exercice = correction d'erreur 678 (PCG 122-6, ligne 300), réintégrée ; versement « Reçu de » d'un tiers pour le compte de l'entité = compte courant d'associé ; libelle_fec = libellé du notaire cherché au FEC N-1 (frais déjà comptés).",
+          "natures": [
+            { "motif": "\\bCSI/", "compte": "635800" },
+            { "motif": "\\bINFOGREFFE\\b", "compte": "622700" },
+            { "motif": "\\bNOTE HONO\\b", "compte": "622600" }
+          ],
+          "transfert": "^Transfert du folio\\b",
+          "pour_compte": "\\(CPTE DE STE CHELSY INVEST\\)",
+          "compte_associe": "455100",
+          "compte_cabinet": "635400",
+          "correction": "678000",
+          "libelle_fec": "\\bnotaire|\\bPUV\\b|\\bCSI\\b|\\bINFOGREFFE\\b"
         }
       },
       "correspondance": {
@@ -210,6 +220,12 @@
         "655000": "661000"
       },
       "causes": {
+        "635400": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v5, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400", "si_od": "notaire-frais", "garde_exacte": true },
+        "635800": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v5, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400", "od": "notaire-frais" },
+        "622700": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v5, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400", "od": "notaire-frais" },
+        "622600": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v5, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400", "od": "notaire-frais" },
+        "678000": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v5, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400 ; frais imputés avant l'exercice, oubliés au FEC N-1 : correction d'erreur", "od": "notaire-correction", "prouve_comptes": true },
+        "467000": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v5, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400 ; dette envers le notaire au 31/12 = solde imprimé de son dernier relevé", "si_od": "notaire-", "gl_nul": true, "solde_imprime": true },
         "518000": {
           "cause": "explique",
           "article": "BOI-BIC-BASE-20-10 § 140 (produits à recevoir rattachés à l'exercice) : part de l'exercice des intérêts du compte rémunéré payés en N+1, non courue par le cabinet",
@@ -364,5 +380,9 @@
         ]
       }
     }
+  },
+  "libelles_pcg": {
+    "_source": "Lot FCI-71b (étape 71, 24/12/2026) : libellé du plan comptable général (règlement ANC n° 2014-03, liste des comptes, article 932-1) pour les seuls comptes créés par la configuration d'une société (attente, virement_interne) quand ni le FEC de N-1 ni le grand livre de l'exercice ne donnent de libellé ; texte officiel non joignable depuis le cloud le 24/12 (site de l'ANC refusé), libellés recoupés sur trois plans comptables publiés, à relire sur le texte officiel.",
+    "comptes": { "471000": "Comptes d'attente", "580000": "Virements internes" }
   }
 }

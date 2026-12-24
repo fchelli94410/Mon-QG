@@ -15,6 +15,19 @@
       "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
     },
     {
+      "id": "lmnp-lettrage-plateformes",
+      "date": "2026-12-24",
+      "choix": "Lettrage du compte 467 d'une plateforme de location qui paie séjour par séjour (Airbnb, Abritel) : un versement imprimé et son paiement reçoivent la même lettre. Le groupe se forme par les documents (lignes du versement imprimé, ou pour Abritel lignes d'un même bien à la même date de paiement imprimée ; crédit de banque ou reçu PayPal qui le paie), jamais parce qu'une somme tombe juste. Des versements du même montant que rien ne départage font un seul groupe. La lettre est posée seulement si le paiement est établi, si toutes les lignes sont au journal sur ce compte et si leur somme est nulle au centime ; sinon la ligne reste sans lettre, avec sa raison. Tant que l'exercice est en brouillon, la lettre est provisoire et sans date, refaite à chaque calcul ; la lettre définitive et sa date se posent une seule fois, à la validation. Le lettrage ne change aucune écriture, aucun solde et aucun statut de preuve.",
+      "source": "BOI-CF-IOR-60-40-20, § 240 (version du 07/06/2017 lue ; définition du lettrage et de sa date dans le fichier des écritures comptables). LPF art. A47 A-1, VII : champs EcritureLet et DateLet, laissés à blanc si non utilisés (texte non relu ici). Aucun texte lu ne vise les plateformes de location : méthode de contrôle interne.",
+      "date_texte": "2017-06-07",
+      "passage": "Le lettrage de l’écriture fait référence au repère utilisé dans le système comptable",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent ab7c271bfd97a07f6",
+      "rapport": "docs/lots/LOT-A77lg-regle.md",
+      "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
+    },
+    {
       "id": "lmnp-somme-due-plateforme",
       "date": "2026-12-24",
       "choix": "Somme due au 31 décembre par une plateforme de location qui paie séjour par séjour (Airbnb, Abritel) : total des versements qu'elle a imprimés dans l'exercice et qui ne sont pas arrivés au 31 décembre. Elle se lit sur les versements imprimés, jamais sur le solde du compte 467 : les deux sont affichés avec leur écart, et l'écart n'est passé ni en charge ni en produit. Un séjour fini avant le 31 décembre dont le versement est daté après relève du 418, pas d'ici. Un versement que rien n'explique, un document absent ou incomplet, une banque incomplète : somme inconnue, jamais zéro. Un versement négatif n'est jamais déduit en silence. Sans versement en attente, on écrit « aucun versement imprimé en attente », pas « rien n'est dû ». Plateforme à facture mensuelle (Booking) : pas encore calculée, donc inconnue.",
@@ -232,19 +245,6 @@
       "auteur": "fil Claude « Vérifier Chelsy 2025 »",
       "date_texte": "2025-01-01",
       "passage": "Le compte 455 « Associés - Comptes courants » enregistre à son crédit le montant des fonds mis ou laissés temporairement à la disposition de l'entité par les associés.",
-      "premiere_annee": "2025"
-    },
-    {
-      "id": "chelsy-notaire-provision",
-      "date": "2026-12-21",
-      "choix": "Provision sur frais versée au notaire pour un achat non réalisé et consommée (conditions : achat non réalisé établi, provision imprimée, rien restitué, dernier relevé de l'exercice sans solde créditeur) : charge de l'exercice, contrepartie 467 ; le compte de config od.notaire.charge (6354, comme le cabinet) reste « à prouver » tant que le décompte du notaire n'établit pas la nature des frais (droits et timbre, ou honoraires et frais d'actes) ; hors ces conditions, « à prouver »",
-      "source": "PCG (règlement ANC 2014-03, version au 1er janvier 2025) art. 511-1 (dépenses à comptabiliser en charges) et art. 213-8 (frais d'actes rattachés au seul coût d'une acquisition)",
-      "verdict": "pro",
-      "relecteur": "expert-comptable Sonnet E6",
-      "rapport": "docs/lots/LOT-chelsy-choix6-expert.md",
-      "auteur": "fil Claude « Vérifier Chelsy 2025 »",
-      "date_texte": "2025-01-01",
-      "passage": "Les dépenses qui ne répondent pas aux conditions cumulées de définition et de comptabilisation des actifs et qui ne sont pas attribuables au coût d’acquisition ou de production tels que définis aux articles 211-1 à 211-8 et 212-1 suivants, doivent être comptabilisées en charges sous réserve des dispositions prévues aux articles 212-9 à 212-11.",
       "premiere_annee": "2025"
     },
     {
@@ -520,6 +520,32 @@
       "relecteur": "agent a48254990a79f005e",
       "rapport": "docs/lots/LOT-SJ-1-regle.md",
       "auteur": "fil Claude « Avancer quand un papier manque »"
+    },
+    {
+      "id": "chelsy-notaire-frais",
+      "date": "2026-12-24",
+      "choix": "Frais imputés au compte de l'entité sur le relevé du notaire : chaque frais de l'exercice au compte de sa nature unique (motif du libellé en config), contrepartie 467 ; frais transférés d'un autre dossier écrits à part, réintégrés ; frais imputés avant l'exercice et absents du FEC de l'exercice précédent : correction d'erreur en 678, contrepartie compte courant d'associé « à prouver » pour le versement d'un tiers pour le compte de l'entité et 467 pour le reste, réintégrée ; la provision versée n'est pas une charge ; solde du 467 égal au solde imprimé du dernier relevé de l'exercice ; sinon « à prouver », aucune écriture",
+      "source": "PCG (règlement ANC 2014-03 consolidé au 1er janvier 2025) art. 122-6, 513-5, 1141-2, 1221-67 ; BOI-BIC-BASE-20-10 § 200 et 210 ; BOI-BIC-CHG-10-30-10 § 80 ; BOI-BIC-CHG-10-20-20 § 10",
+      "verdict": "pro",
+      "relecteur": "expert-comptable Sonnet E-notaire-v4 (agent a9655364796c16b80)",
+      "rapport": "docs/lots/LOT-chelsy-notaire-v5-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »",
+      "date_texte": "2025-01-01",
+      "passage": "Les corrections d’erreurs sont comptabilisées dans le résultat de l'exercice au cours duquel elles sont constatées sauf lorsqu'il s'agit de corriger une écriture ayant été directement imputée sur les capitaux propres. L’incidence des corrections d'erreurs significatives est présentée sur une ligne séparée du compte de résultat, en dehors du résultat courant tel que défini à l’article 821-4 du présent règlement ou, le cas échéant, sur une ligne séparée du report à nouveau.",
+      "premiere_annee": "2025"
+    },
+    {
+      "id": "lmnp-extourne-charges-a-payer",
+      "date": "2026-12-24",
+      "choix": "Au 1er janvier de l'exercice, les charges à payer de l'exercice précédent inscrites au compte 408 « Fournisseurs - Factures non parvenues » sont reprises en sens inverse (extourne) : 408 au débit, compte de charge d'origine au crédit, mêmes montants, journal des opérations diverses ; quand la facture arrive, la charge est passée normalement et son paiement solde la dette. Application de la règle lmnp-dette-facture-cloture (rattachements de fin d'année repris en sens inverse au 1er janvier suivant, moyen technique qui évite de compter deux fois la même charge ; aucun texte lu n'impose l'extourne). L'écriture d'origine est lue dans le FEC de l'exercice précédent (écriture datée du dernier jour, hors journaux d'ouverture, dont toutes les autres lignes sont des charges de classe 6) ; elle n'est reprise que si, par compte et tiers, sa somme égale le solde d'ouverture du 408 au centime ; sinon rien n'est écrit et la dette reste ouverte. L'extourne reste « à prouver » (montant du cabinet, règlement non vérifié) ; tant qu'elle l'est, toute dépense de l'exercice classée sur une charge qu'elle crédite reste à prouver. Les comptes 401, 1648, 1688, 418 et 486 ne sont pas traités par cette règle.",
+      "source": "BOI-BIC-DECLA-30-20-20 § 110 et 420 (06/10/2014) ; plan de comptes du PCG 2025 (règlement ANC n° 2014-03, art. 1121-1), intitulé lu : 408 « Fournisseurs - Factures non parvenues » ; PCG art. 112-3 (charges rattachées à l'exercice sans tenir compte de la date de paiement)",
+      "date_texte": "2014-10-06",
+      "passage": "(§ 110) « peuvent n'enregistrer les créances et les dettes qu'à la clôture de l'exercice » ; (§ 420) « l'exploitant ne peut se limiter à tenir une comptabilité de trésorerie en faisant abstraction des créances et des dettes existant à la clôture de l'exercice »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent adf8456f9aa027c2c (expert-comptable)",
+      "rapport": "docs/lots/LOT-A77g1-regle.md",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     }
   ]
 }

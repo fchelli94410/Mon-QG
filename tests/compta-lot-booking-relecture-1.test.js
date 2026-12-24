@@ -67,7 +67,9 @@ test('anciennes versions déclarées : liste exacte, Booking seulement ; ce qui 
   assert.deepEqual(versionsMemesMontants('inconnu'), []);
   // Lecteur Booking changé (version ou motif) : dire ici quelles anciennes versions donnent les mêmes montants, après essai sur de vraies
   // factures lues par les deux versions. Une version oubliée ferait disparaître ses écritures du journal tant que rien n'est relu.
+  // Lot tva-factures-texte-2 : l'ancienne présentation est lue EN PLUS ; contrôlé sur toutes les vraies factures rangées en texte : aucune ne porte
+  // les deux présentations, donc une facture déjà lue donne les mêmes faits et la version ne change pas.
   assert.deepEqual(versionsMemesMontants('booking'), ['booking-v2', 'booking-v1']);
   const L = LECTEURS_FACTURES.booking, forme = [L.montants, L.revenu, L.bienPar, L.annee ?? null, L.etiquettes.filter((e) => !e.facultative).map((e) => [e.cle, e.re.source, e.re.flags, e.groupes, e.lire, e.champ ?? null, !!e.tous])];
-  assert.equal(createHash('sha256').update(JSON.stringify(forme)).digest('hex'), 'a796ec32fab26251242540b123fa76b5613db004b14cf4209a4ab2c55201efeb');
+  assert.equal(createHash('sha256').update(JSON.stringify(forme)).digest('hex'), 'bdb338d8e957bc8be85b636b9f9804027407ddd3aa9035fdbb451b158a3b5fc4');
 });

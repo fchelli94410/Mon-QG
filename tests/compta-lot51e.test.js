@@ -17,6 +17,22 @@ const CHOIX = lire('config/decisions-compta.json').choix, ENTITES = lire('config
 const SANS_TEST = ['correction-erreur-comptable', 'correction-erreur-fiscale', 'part-charges-tantiemes'];
 // choix découpés en parties (lot 51h-journal) : tout ce que chacun prouve, et les phrases sans code ou qui ne sont pas une règle de calcul. En retirer ou en déplacer une = relecture de ce fichier
 const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[], hors_regle: string[] }>} */ ({
+  'lmnp-lettrage-plateformes': {
+    essais: [
+      'un versement et le crédit qui le paie ont la même lettre',
+      'pour Abritel, les lignes d\'un même bien à la même date de paiement et le crédit de ce bien font un groupe',
+      'un crédit du même montant hors du délai du versement n\'est jamais lettré avec lui',
+      'deux versements et deux crédits du même montant font un seul groupe',
+      'sans paiement établi, pas de lettre et la raison est dite',
+      'une ligne du versement absente du journal empêche la lettre',
+      'une somme différente de zéro empêche la lettre',
+      'le résultat est dit provisoire et ne porte aucune date de lettrage',
+      'deux calculs des mêmes données donnent les mêmes lettres, même dans un autre ordre',
+      'le journal reçu n\'est pas modifié et ses lignes ne portent aucune lettre'
+    ],
+    sans_code: ['la lettre définitive et sa date se posent une seule fois, à la validation'],
+    hors_regle: []
+  },
   'lmnp-somme-due-plateforme': {
     essais: [
       'un versement de fin décembre que rien ne paie est compté dans la somme due',
@@ -581,24 +597,26 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'et le montant n\'en dépend pas'
     ]
   },
-  'chelsy-notaire-provision': {
+  'chelsy-notaire-frais': {
     essais: [
-      'somme gardée sans provision sur frais imprimée : aucune charge',
-      'débit imprimé qui vise la provision (restitution possible) : aucune charge',
-      'restitution imprimée sans ligne de banque : dite dans la raison',
-      'solde créditeur au dernier relevé : provision non consommée, aucune charge',
-      'relevé daté d\'un autre exercice : la raison « hors de l\'exercice » est dite',
-      'relevé refusé à la lecture : la raison « refusé » est dite',
-      'la provision consommée est écrite au compte de charge du réglage',
-      'contrepartie au compte 467 du réglage, qui finit soldé',
-      'le compte de charge est écrit « à prouver »',
-      'versement en banque sans ligne au relevé du notaire : « à prouver », aucune charge'
+      'frais de l\'exercice écrits au compte de leur nature',
+      'libellé qui répond à deux natures : à prouver, aucune écriture',
+      'frais transférés réintégrés en 330, une seule fois',
+      'FEC de l\'exercice précédent qui porte déjà le notaire : pas de correction',
+      'FEC de l\'exercice précédent absent : pas de correction',
+      'correction écrite au compte de correction du réglage',
+      'versement d\'un tiers inconnu : à prouver, aucune écriture',
+      'compte courant de l\'associé écrit « à prouver »',
+      'correction réintégrée en 330',
+      'solde calculé différent du solde imprimé : à prouver',
+      'dernier relevé hors de l\'exercice : à prouver'
     ],
-    sans_code: [
-      'Provision sur frais versée au notaire pour un achat non réalisé et consommée (conditions : achat non réalisé établi,',
-      'le compte de config od.notaire.charge (6354, comme le cabinet) reste « à prouver » tant que le décompte du notaire n\'établit pas la nature des frais (droits et timbre, ou honoraires et frais d\'actes) ;'
-    ],
-    hors_regle: []
+    sans_code: [],
+    hors_regle: [
+      'Frais imputés au compte de l\'entité sur le relevé du notaire :',
+      'la provision versée n\'est pas une charge ;',
+      'sinon « à prouver », aucune écriture'
+    ]
   },
   'lmnp-sejours-a-cheval': {
     essais: [

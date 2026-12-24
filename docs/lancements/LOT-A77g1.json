@@ -1,0 +1,151 @@
+{
+ "lot": "A77g1",
+ "demande": [
+  "Action 77, morceau g1 (ordre du coordinateur du 24/12 vers 2 h 20, liste /mnt/project-files/refaire-zero/preparation/action-77-liste.md, section « validation refaite par tableau d'expert ») : « raison 4 LMNP « dettes-ou-creances-ouvertes » : 408 d'ouverture soldé dans l'exercice (rubrique non calculée « reprise des extournes et règlement des dettes ») ».",
+  "Ordre du coordinateur du 24/12 vers 3 h 30 : « passe à g1 maintenant, à partir de la même base sans A77n ».",
+  "Tableau de validation relu par deux experts (refaire-zero/preparation/tableau-validation-journaux.md) : « extournes et règlement des 401 (B pour N si un 401/408 d'ouverture reste ouvert ; extournes au 1/1/N+1 ne bloquent pas N) »."
+ ],
+ "existant": "Base origin/main 79a5ba25. Cherché avec grep dans compta/, api/ et config/. (1) config/fin-lmnp.json › regularisation.comptes : la catégorie « 408 » (préfixe 408, sens crédit, compte_od 408100) porte « extourne »: true ; « 401 » porte false. C'est la méthode déjà retenue pour les charges à payer de l'appli. (2) compta/preuves/journal-fin-annee.js:215-235 écrit l'extourne de la clôture de N au 1/1/N+1 (« listées, jamais dans l'exercice ») ; ce lot ne le modifie pas. (3) compta/preuves/regularisation.js:482 marque « extourne-non-branchee » quand un à-nouveau tombe sur un compte extourné ; ce lot ne le modifie pas (comparaison au FEC, hors lot). (4) compta/preuves/journal-lmnp.js (352 lignes) : l. 223-226 dettes = comptes 4, 1648, 1688 des à-nouveaux de solde non nul (par compte et auxiliaire) et « blocage » (texte « dette ou créance des à-nouveaux pas encore soldée »), ajouté aux lignes 2, 6 et 7 (l. 120 et 137) ; raison « dettes-ou-creances-ouvertes » l. 322 ; écritures reçues (od, odPlateformes) filtrées l. 239 et 270-278 (préfixes réservés SOURCES_PRETS et « ouverture- » refusés) ; à-nouveaux sur un compte réservé = aucun à-nouveau écrit. (3 bis) Journaux d'ouverture : config/liasse_is.json › journauxOuverture (AN, RAN, ANO, ANX), reçue en paramètre par regularisation.js ; config/fin-lmnp.json n'a que journaux_cloture (vide). (4 bis) tests/compta-lotA77d.test.js:131-133 met au FEC N-1 une écriture du 31/12 (614000 au débit, 408100 au crédit) et attend « dettes-ou-creances-ouvertes » : c'est le cas que ce lot extourne. (5) api/_compta_journal_lmnp.js:89-99 › aNouveaux lit les faits du FEC de N-1 (jeu « fec » de N-1) et en tire les à-nouveaux par aNouveauxDuFec (compta/faits/journal.js:174) ; les lignes du FEC de N-1 sont lues là, une seule fois. (6) compta/preuves/ligne-fec.js › lireLigneFec lit une ligne ou un fait du FEC. (7) compta/preuves/preuve-case.js:18 range une source « extourne-… » parmi les écritures de calcul (sans banque par nature). (8) compta/preuves/journal-message.js › RAISONS est une liste fermée : ce lot n'y ajoute rien (aucun code nouveau dans j.raisons ; les causes par compte vont dans listes.extournes_ouverture). (9) Le jeu « fec » LMNP est en fec-v1 : les faits ne portent pas aux_num ; en vrai, le contrôle se fait par compte (auxiliaire vide). Versions actuelles : journal-lmnp-8, journal-lmnp-base-16.",
+ "preuve_de_fin": "Règle comptable écrite AVANT le code dans config/decisions-compta.json (id lmnp-extourne-charges-a-payer : texte lu avec son passage et sa date, première année), avis « pro » d'un agent expert-comptable différent de l'auteur et des relecteurs, rapport docs/lots/LOT-A77g1-regle.md ; « regles_comptables » de docs/lots/LOT-A77g1.json la cite. Nouveau module compta/preuves/extournes-ouverture.js (listé dans config/inventaire.json) et nouveau fichier de test tests/compta-lotA77g1.test.js (dans npm test, données inventées, centimes entiers) : chaque cas ci-dessous vert. Tests existants : AUCUNE assertion retirée ni mise en commentaire. Un seul test existant change, listé ici : tests/compta-lotA77d.test.js:131-133 (« dette ouverte de l'an dernier ») : 408100 remplacé par 401000 dans son FEC N-1 (la dette non extournable garde son intention : raison « dettes-ou-creances-ouvertes », lignes à prouver), car le 408 est désormais extourné ; le cas 408 extourné est ajouté dans le nouveau test. Contrôle avant relecture : git diff de tests/ hors le nouveau fichier ne montre que ce changement de compte, aucune assertion retirée. npm test à 0 échec hors échecs d'environnement connus. Versions : journal-lmnp-9, journal-lmnp-base-17, extournes-ouverture-1 (dans VERSIONS du branchement ; la section config/fin-lmnp.json › regularisation.comptes['408'] et journaux d'ouverture lus entrent dans l'empreinte des sources). Après la mise en ligne et un passage du robot du journal LMNP 2025 : base-journal-lmnp:2025 porte l'écriture d'extourne du 01/01/2025 au journal OD, « à prouver » avec sa raison ; 408100 absent de listes.dettes_ouvertes (les autres comptes restants, s'il y en a, sont dits) ; nombre de lignes qui perdent la raison « dette ou créance des à-nouveaux pas encore soldée » mesuré et dit au coordinateur, avec leur nouveau statut, et la part prouvée avant et après (le paiement en N de la facture 408 peut devenir « reliée » en charge pendant que l'extourne reste « à prouver »).",
+ "cas_reels": [
+  {
+   "cas": "Vrai LMNP 2025 : un seul compte 408 d'ouverture (408100, sans auxiliaire), au crédit ; dans le FEC 2024 rangé (jeu « fec » de 2024), une seule écriture de clôture datée du 31/12/2024, journal du cabinet, hors journal d'ouverture, qui le crédite : honoraires (622600) au débit, 408100 au crédit, même montant ; libellé « FNP … BILAN 2024 ».",
+   "attendu": "Une écriture d'extourne datée du 01/01/2025, journal OD, source « extourne-ouverture-2024-<journal>-<numéro d'écriture> », libellé « Extourne : » + libellé du FEC, lignes inversées (408100 au débit, 622600 au crédit, mêmes montants), statut « a-prouver » avec raison. Le 408100 n'est plus dans listes.dettes_ouvertes ; raison « dettes-ou-creances-ouvertes » absente ; le texte « dette ou créance des à-nouveaux pas encore soldée » n'est plus ajouté aux lignes.",
+   "piege": false
+  },
+  {
+   "cas": "FEC 2024 : la même catégorie a aussi, au 01/01/2024, l'extourne par le cabinet de la charge à payer de 2023 (journal du cabinet, débit 408100) et, au journal d'ouverture, les anciennes paires « FNP » et « Ext.FNP » des années 2019 à 2022.",
+   "attendu": "Ni l'écriture du 01/01/2024, ni les lignes du journal d'ouverture ne sont extournées : seules les écritures datées du dernier jour de N-1, hors journaux d'ouverture (config/liasse_is.json › journauxOuverture, entrée dans l'empreinte config_sha ; liste absente ou vide : aucune extourne), qui créditent un compte de la catégorie « 408 ».",
+   "piege": true
+  },
+  {
+   "cas": "Somme des écritures de clôture qui créditent un compte différente de son solde d'ouverture (une écriture manque, ou le 408 a été soldé autrement en N-1).",
+   "attendu": "Aucune extourne pour ce compte ; il reste dans dettes_ouvertes, raison « dettes-ou-creances-ouvertes » gardée ; cause « extourne-incomplete » pour ce compte dans listes.extournes_ouverture. Jamais une extourne partielle.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne du 31/12 de N-1 (hors ouverture) qui DÉBITE le 408 (annulation ou correction dans une autre écriture), avec un solde d'ouverture qui tombe quand même égal aux seuls crédits.",
+   "attendu": "Aucune extourne pour ce compte, cause « extourne-incomplete », dette gardée ouverte.",
+   "piege": true
+  },
+  {
+   "cas": "Compte 401 d'ouverture non nul (catégorie « extourne »: false), et 1648, 1688, 418, 486 d'ouverture non nuls.",
+   "attendu": "Aucune extourne : ce lot ne traite que la catégorie « 408 » ; ces dettes ou créances restent ouvertes, raison « dettes-ou-creances-ouvertes » gardée (hors lot).",
+   "piege": true
+  },
+  {
+   "cas": "Écriture de clôture N-1 au crédit du 408 avec plusieurs charges de classe 6 au débit.",
+   "attendu": "Toutes ses lignes inversées telles quelles, triées par leur position dans le FEC (nombre extrait de « :o<position> » de la clé du fait, jamais un tri de texte) ; écriture équilibrée.",
+   "piege": true
+  },
+  {
+   "cas": "Écriture N-1 au crédit du 408 dont une contrepartie n'est pas en classe 6 (2xx immobilisation, 4456 TVA, 401 → 408, 16x).",
+   "attendu": "Aucune extourne pour ce compte ; cause « extourne-contrepartie-non-prevue » ; dette gardée ouverte. Jamais une immobilisation ni une autre dette recréée par l'extourne.",
+   "piege": true
+  },
+  {
+   "cas": "Une même écriture N-1 crédite deux comptes 408 (ou deux auxiliaires) dont un seul tombe juste.",
+   "attendu": "Toute l'écriture refusée ; tous les comptes qu'elle touche restent ouverts (règle répétée jusqu'à stabilité) ; cause « extourne-incomplete ».",
+   "piege": true
+  },
+  {
+   "cas": "Deux auxiliaires sur 408 (aux_num différent, données inventées seulement : le FEC LMNP réel est en fec-v1 sans aux_num) : deux écritures distinctes, une par auxiliaire.",
+   "attendu": "Contrôle par compte ET auxiliaire : chaque extourne garde l'auxiliaire de sa ligne ; un auxiliaire incomplet garde sa dette ouverte, l'autre est soldé.",
+   "piege": true
+  },
+  {
+   "cas": "Faits du FEC N-1 : ligne illisible (lireLigneFec rend ligne null ou une raison), ligne sans numéro d'écriture (champs.ecriture_num absent), écriture déséquilibrée.",
+   "attendu": "Toute ligne illisible ou non datée du FEC de N-1 (ligne null ou raison) : aucune extourne du tout (« extourne-illisible » pour chaque 408 ouvert). Sans numéro : l'écriture n'est pas regroupable, aucune extourne pour ses comptes. Regroupement par journal, numéro d'écriture et date ; libellé lu dans libelle_imprime.",
+   "piege": true
+  },
+  {
+   "cas": "À-nouveaux refusés (un à-nouveau sur un compte réservé : aucun à-nouveau écrit) ou extourne refusée par le contrôle des écritures reçues (forme, équilibre, compte réservé 471, 512, 58).",
+   "attendu": "Aucune dette n'est soldée par une extourne qui n'est pas écrite : les extournes passent par les mêmes gardes que les autres écritures reçues AVANT le calcul des dettes, plus débit = crédit et date = 01/01/N ; seule la liste des dettes en tient compte (soldesAn inchangé : il sert aussi aux dépenses sans justificatif et aux prêts) ; à-nouveaux refusés = aucune extourne gardée ; dette gardée ouverte.",
+   "piege": true
+  },
+  {
+   "cas": "FEC de N-1 absent ou illisible (à-nouveaux null).",
+   "attendu": "Aucune extourne ; comportement actuel gardé (raison « a-nouveaux-non-fournis », blocage « à-nouveaux non fournis »).",
+   "piege": true
+  },
+  {
+   "cas": "Écriture reçue dans od ou odPlateformes avec une source qui commence par « extourne-ouverture- » (unique ou en double).",
+   "attendu": "Refusée (préfixe réservé, comme « ouverture- ») ; seules les écritures du paramètre dédié odExtournes, produites par ce module et gardées, peuvent solder une dette.",
+   "piege": true
+  },
+  {
+   "cas": "Extourne écrite mais son montant N-1 non prouvé (FEC du cabinet seulement).",
+   "attendu": "Statut « a-prouver », raison : « extourne au 1er janvier de la charge à payer de l'exercice précédent, lue dans le FEC du cabinet : à prouver par la facture reçue dans l'exercice ». Jamais « prouve ».",
+   "piege": true
+  },
+  {
+   "cas": "Année sans 408 d'ouverture.",
+   "attendu": "Aucune écriture, aucune raison nouvelle ; journal identique à avant (balance, nombre d'écritures, raisons) sauf la version.",
+   "piege": false
+  },
+  {
+   "cas": "Charge de l'an dernier extournée : ligne de banque de N classée sur un compte de charge que l'extourne crédite (paiement possible de la facture 408).",
+   "attendu": "Tant que l'extourne est « à prouver », la ligne garde la raison « charge de l'an dernier extournée, à prouver : ce paiement peut la solder » et reste « a-prouver » (jamais une charge prouvée qui contiendrait une dépense de N-1) ; une ligne sur un autre compte de charge perd le blocage (test des deux).",
+   "piege": true
+  },
+  {
+   "cas": "Extourne sans règlement en N : facture jamais payée, facture datée de N-1 impayée au 31/12 de N, ou facture payée par un gérant ou la conciergerie.",
+   "attendu": "L'extourne ne vérifie pas le règlement : chaque extourne est listée dans listes.extournes_ouverture avec « règlement non vérifié », jamais dite réglée ; après la mise en ligne, le paiement ou la pièce est cherché en N et le coordinateur est prévenu s'il manque (la charge de N serait alors minorée et la dette perdue).",
+   "piege": true
+  },
+  {
+   "cas": "FEC N du cabinet qui porte aussi son extourne au 01/01/N (408 au débit, 622 au crédit).",
+   "attendu": "Comparaison au FEC (fec-comptes.js) : l'extourne de l'appli s'apparie à celle du cabinet, aucun double compte ; test de comparerFec avec les deux.",
+   "piege": true
+  },
+  {
+   "cas": "Deux passages du robot sur les mêmes données.",
+   "attendu": "Même source, même numéro, même empreinte ; deuxième passage « deja », aucune écriture en base.",
+   "piege": false
+  },
+  {
+   "cas": "Vraies données 2025 : lignes dont la seule raison est « dette ou créance des à-nouveaux pas encore soldée » (environ 40 lignes dans base-journal-lmnp:2025, lu le 24/12).",
+   "attendu": "Les lignes sur un compte de charge crédité par une extourne encore « à prouver » (ici 622600) gardent la raison « charge de l'an dernier extournée, à prouver : ce paiement peut la solder » et restent à prouver ; les autres perdent le blocage et leur statut suit leurs autres contrôles (pièce et banque). Nombre et nouveaux statuts mesurés après la mise en ligne et dits au coordinateur. Aucune ligne ne devient « prouve » sans pièce et banque.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Fait du FEC de N-1 illisible (lireLigneFec rend une raison) pour une écriture qui touche un compte « extourne » : aucune extourne pour ce compte, raison « extourne-illisible », dette gardée ouverte. Écriture N-1 déséquilibrée : idem. Jamais une extourne partielle ni déduite.",
+  "service_sature": "Sans objet : fonction pure sur les faits du FEC de N-1 déjà lus par aNouveaux (api/_compta_journal_lmnp.js:89-99, une seule lecture ; les faits lus sont rendus à l'appelant au lieu d'être jetés) ; base muette : code d'échec existant du robot, ancienne clé gardée.",
+  "donnee_absente": "FEC de N-1 absent : aucune extourne, comportement actuel (« a-nouveaux-non-fournis »). Catégorie « extourne » absente de config/fin-lmnp.json : aucune extourne (rien n'est déduit), test bloquant sur la config du dépôt. Écriture de clôture introuvable pour un 408 ouvert : « extourne-incomplete », dette ouverte."
+ },
+ "avis_avant_code": {
+  "relecteur": "afbc4a2cef9f37f9b (agent neuf, 24/12/2026 ; 1er avis a52c0c4117b5a1b2b « non », tous ses points intégrés)",
+  "verdict": "pro",
+  "avis": "0 GRAVE. Points du 1er avis repris et vérifiés dans le code (numéros de ligne, test A77d:132, liste RAISONS intacte, appariement FEC). MOYEN intégrés : journaux d'ouverture lus dans config/liasse_is.json › journauxOuverture ; lignes sur une charge créditée par une extourne à prouver gardent une raison (jamais une charge prouvée qui contient une dépense de N-1) ; règlement non vérifié listé et cherché après la mise en ligne ; règle comptable lmnp-extourne-charges-a-payer avec avis d'expert avant le code. FAIBLE intégrés : équilibre et date exigés, soldesAn inchangé, tri numérique par position, toute ligne illisible = aucune extourne, preuve de fin limitée à 408100."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "FEC 2024 LMNP rangé en faits (jeu « fec » 2024, lu le 24/12) ; à-nouveaux 2025 déjà tirés de ce FEC (base-journal-lmnp:2025, écriture « ouverture-2025 »). Ne dépend ni de A77n (mis de côté) ni de l'action 26."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Revu le 24/12 : journal-lmnp.js et api/_compta_journal_lmnp.js sont aussi touchés par A77n (mis de côté, branche claude/a77n2, repris APRÈS ce lot : sa fiche sera élargie, versions +1) ; journal-fin-annee.js et regularisation.js non touchés (fil Chelsy et FCI prévenus) ; fil FCI : sejours-a-recevoir.js, fin-lmnp.js hors de ce lot."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucun accès nouveau : les faits du FEC de N-1 sont déjà lus par aNouveaux ; ils sont rendus à l'appelant au lieu d'être jetés. Aucune requête lourde en base ; tests sur données inventées."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Chiffre faux par l'extourne : seules les écritures 408 / classe 6 sont extournées, tout le reste refusé avec sa cause. Ligne qui deviendrait « prouve » à tort : test que le blocage ne tombe que pour un compte dont l'extourne égale le solde d'ouverture au centime, et que la ligne garde ses autres raisons. Extourne déduite : test que seules les lignes lues de l'écriture N-1 sont inversées. Double comptage avec l'extourne de journal-fin-annee : celle-ci est au 1/1/N+1, hors exercice (test). Tests existants : aucun retiré ni commenté (contrôle par git diff avant relecture). Base près de sa limite : une écriture par 408 d'ouverture."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot (avec sa propre fiche) ; le journal LMNP 2025 est recalculé au passage suivant du robot ; aucune donnée lue à restaurer."
+  }
+ },
+ "hors_lot": [
+  "Règlement des 401 d'ouverture (catégorie extourne false) : reste « dettes-ou-creances-ouvertes ».",
+  "Catégories 1648, 1688, 418 et 486 (extourne ou non) : dettes et créances gardées ouvertes.",
+  "Modules d'intermédiaires (plateformes, gérants, conciergerie) qui lisent les à-nouveaux bruts : leurs familles restent « incomplètes » (prudent).",
+  "Cause « extourne-non-branchee » de regularisation.js (comparaison du 408 au FEC du cabinet).",
+  "Preuve de l'extourne par la facture reçue en N (lien pièce)."
+ ]
+}

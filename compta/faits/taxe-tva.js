@@ -52,6 +52,8 @@ export function statutTva(e, tva, an) {
   if ((e.statut === 'assujetti') !== assujetti) throw new Error(`TVA : statut « ${e.statut} » écrit en config, mais ${prouvees}/${connues.length} prestations prouvées par une pièce (seuil ${tva.seuil}) : ${assujetti ? 'assujetti' : 'exonere ou a-prouver'}`);
   if (e.statut === 'exonere' && !ecrit(e.motif)) throw new Error('TVA : « exonere » sans motif écrit (pourquoi aucune prestation para-hôtelière, lu sur pièce) : mettre « a-prouver » avec sa raison');
   if (e.statut === 'a-prouver' && !ecrit(e.raison)) throw new Error('TVA : « a-prouver » sans raison écrite');
+  // lot tva-factures-texte-2 : « exonere » prouvé pour les exercices de sa pièce seulement ; les autres restent à prouver
+  if (e.statut === 'exonere' && e.exercices !== undefined && !(Array.isArray(e.exercices) && e.exercices.includes(an))) return { statut: 'a-prouver', vise: 'exonere', prouvees, source: e.source, raison: `exonération ${an ?? ''} à prouver : la pièce lue couvre ${Array.isArray(e.exercices) && e.exercices.length ? e.exercices.join(', ') : 'aucun exercice'}. ${e.motif}` };
   return { statut: e.statut, prouvees, source: e.source, ...(e.statut === 'a-prouver' ? { raison: e.raison } : {}), ...(e.statut === 'exonere' ? { motif: e.motif } : {}) };
 }
 
