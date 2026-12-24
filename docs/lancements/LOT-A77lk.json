@@ -1,0 +1,183 @@
+{
+ "lot": "A77lk",
+ "demande": [
+  "Étape 77, d8, deuxième morceau : lettrage provisoire du compte 467 de Booking : chaque facture du mois, ou chaque séjour écrit seul, mis en face des versements imprimés et des crédits de banque qui le paient ; ce qui ne se solde pas reste sans lettre, avec sa raison"
+ ],
+ "existant": "Lot A77lg en ligne : compta/preuves/lettrage-lmnp.js lettre Airbnb et Abritel, dit « pas encore lettré » pour Booking. Le compte 467 de Booking porte trois sortes de lignes : une ligne par facture du mois (journal-plateformes.js, source plateforme|an|document), une ligne par séjour pour un bien d'un autre profil sans facture (journal-autre-profil.js, source autre-profil|an|fait) et les crédits de banque. versements-abritel-booking.js sait déjà relier séjours, versements et factures (versementsBooking, paiementsBooking) et facesPaiements (versements-banque.js) rend les crédits en face. Aucune nouvelle lecture : les récapitulatifs de versements sont déjà chargés (ap.pieces).",
+ "preuve_de_fin": "Tests verts, relecture indépendante ; après mise en ligne et recalcul de 2025 : chaque groupe a une somme nulle ; la facture d'octobre (commission différente de quelques centimes) reste sans lettre avec sa raison ; toute autre ligne sans lettre a une raison lue et relue une par une ; aucune écriture changée",
+ "methode": "Fonction pure groupesBooking dans versements-abritel-booking.js, même forme de sortie que groupesAbritel, appelée par lettrage-lmnp.js. Pour chaque bien qui a des récapitulatifs lus : chaque séjour imprimé est rattaché par le document à sa ligne du journal : la facture du même bien et du mois de départ si elle existe au jeu, sinon la ligne du séjour lui-même. Un groupe = les lignes du journal et les versements reliés de proche en proche par leurs séjours (un versement qui paie des séjours de deux mois réunit les deux factures ; une facture réunit tous les versements de ses séjours), avec les crédits que la règle de paiement en vigueur met en face, versements du même montant que rien ne départage compris. Lettre seulement si : aucun séjour du groupe n'est douteux (mêmes contrôles que les lignes du journal : type, statut, devise, signe, dates, réservation en double ou sous deux biens, net = brut moins commission), chaque versement est payé selon la même règle que les écritures (paiementsBooking, jugePaiements), chaque facture est égale à la somme de ses séjours (ventes et commission), toutes les lignes sont au journal sur ce compte et la somme est nulle au centime. Jamais un rapprochement parce qu'une somme tombe juste ; jamais un groupe partiel : une facture dont un seul séjour n'est pas payé dans l'exercice reste entière sans lettre. Règle comptable nouvelle à la liste des choix : lmnp-lettrage-booking. Lettre provisoire, sans date, comme A77lg. Aucune forme nouvelle rangée. La somme due de Booking reste « inconnue » : autre sujet. Les contrôles des séjours sont ceux de paiementsBooking, repris en entier (taxe illisible, séjour sans numéro, montant nul, date illisible qui écarte le bien). Un séjour écrit deux fois au journal (facture et ligne à part) est vérifié dans lettrage-lmnp.js, seul à voir le journal. Version des factures contrôlée comme pour les écritures (versionsMemesMontants). Deux versements du même montant que rien ne départage sont réunis, comme pour Airbnb, même là où les écritures d'un autre profil restent « à prouver » : la lettre dit ce qui se fait face, elle ne change aucun statut",
+ "pannes": {
+  "reponse_illisible": "Récapitulatif illisible, vide ou de forme inattendue : aucun groupe pour ce bien, raison dite ; erreur du module : « calcul impossible », le journal reste rendu",
+  "service_sature": "Base muette : le calcul du journal s'arrête comme aujourd'hui ; aucune lecture ajoutée",
+  "donnee_absente": "Aucun récapitulatif lu, ou jeu de factures absent : aucune lettre, raison dite ; les lignes restent comptées sans lettre"
+ },
+ "cas_reels": [
+  {
+   "cas": "Facture d'un mois, plusieurs séjours, un versement et un crédit par séjour",
+   "attendu": "un seul groupe : la ligne de la facture et tous les crédits, somme nulle, une lettre",
+   "piege": false
+  },
+  {
+   "cas": "Bien d'un autre profil, sans facture : un séjour, un versement, un crédit",
+   "attendu": "les deux lignes dans un groupe",
+   "piege": false
+  },
+  {
+   "cas": "Facture dont la commission diffère de quelques centimes de celle retenue sur les versements",
+   "attendu": "pas de lettre pour la facture ni pour ses crédits, raison dite ; jamais un écart passé en silence",
+   "piege": true
+  },
+  {
+   "cas": "Un versement qui paie deux séjours partis dans deux mois différents",
+   "attendu": "un seul groupe avec les deux factures et tous leurs crédits",
+   "piege": true
+  },
+  {
+   "cas": "Deux versements du même montant dans les mêmes jours, du même mois ou de deux mois",
+   "attendu": "réunis dans un seul groupe, aucun appariement choisi",
+   "piege": true
+  },
+  {
+   "cas": "Séjour parti en décembre, versement ou crédit de janvier suivant",
+   "attendu": "toute la facture de décembre sans lettre, ses autres crédits aussi, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Séjour parti en décembre d'avant, versé en janvier",
+   "attendu": "ligne absente du journal : crédit sans lettre",
+   "piege": true
+  },
+  {
+   "cas": "Crédit de début d'année qui peut payer un versement de l'exercice d'avant, non lu",
+   "attendu": "pas de lettre, raison de la règle de paiement",
+   "piege": true
+  },
+  {
+   "cas": "Facture sans récapitulatif, ou mois sans aucun séjour imprimé",
+   "attendu": "sans lettre, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Séjour imprimé dont la facture du mois manque au jeu ou est écartée du journal",
+   "attendu": "pas de lettre, raison « ligne du versement absente du journal »",
+   "piege": true
+  },
+  {
+   "cas": "Ventes de la facture différentes de la somme des séjours, compensées par la commission (net égal)",
+   "attendu": "pas de lettre : une somme juste ne suffit pas",
+   "piege": true
+  },
+  {
+   "cas": "Séjour annulé et facturé, statut ou type inconnu, devise étrangère",
+   "attendu": "pas de lettre pour le groupe",
+   "piege": true
+  },
+  {
+   "cas": "Même réservation sur deux lignes, ou sous deux biens",
+   "attendu": "pas de lettre pour les groupes touchés",
+   "piege": true
+  },
+  {
+   "cas": "Crédit rejeté ensuite, crédit pas classé avec certitude, crédit sans bien lu",
+   "attendu": "pas de lettre",
+   "piege": true
+  },
+  {
+   "cas": "Crédit d'un autre bien au même montant",
+   "attendu": "jamais dans le groupe",
+   "piege": true
+  },
+  {
+   "cas": "Même séjour écrit deux fois au journal (facture et ligne à part)",
+   "attendu": "pas de lettre, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Bien dont une partie des mois a une facture et l'autre non",
+   "attendu": "chaque séjour suit sa propre ligne : facture du mois, sinon ligne du séjour",
+   "piege": true
+  },
+  {
+   "cas": "Deux factures du même bien et du même mois",
+   "attendu": "pas de lettre",
+   "piege": true
+  },
+  {
+   "cas": "Récapitulatif rangé deux fois (même document), ou deux documents différents au même contenu",
+   "attendu": "même document : compté une fois ; deux documents : même réservation sur deux lignes, pas de lettre",
+   "piege": true
+  },
+  {
+   "cas": "Récapitulatif d'un autre exercice, ou versement sans numéro",
+   "attendu": "aucune lettre sur ce versement",
+   "piege": true
+  },
+  {
+   "cas": "Versement de zéro ou négatif (reprise)",
+   "attendu": "pas de lettre pour son groupe",
+   "piege": true
+  },
+  {
+   "cas": "Banque incomplète, factures d'une autre version, jeu illisible",
+   "attendu": "aucun groupe Booking, raison dite ; Airbnb et Abritel inchangés",
+   "piege": true
+  },
+  {
+   "cas": "Airbnb et Abritel",
+   "attendu": "mêmes groupes, mêmes lettres qu'avant",
+   "piege": true
+  },
+  {
+   "cas": "Autre exercice, autre personne, ordre des entrées changé, aucun Booking",
+   "attendu": "mêmes groupes ; aucun nom de bien ni montant dans le code",
+   "piege": true
+  },
+  {
+   "cas": "Journal, soldes, statuts, forme rangée",
+   "attendu": "inchangés ; le résultat reste « provisoire », sans date",
+   "piege": true
+  },
+  {
+   "cas": "Facture payée par deux versements, dont un seul est payé en banque",
+   "attendu": "rien de lettré : ni la facture, ni le crédit reçu",
+   "piege": true
+  },
+  {
+   "cas": "Même identifiant de versement sous deux biens",
+   "attendu": "pas de lettre pour ce versement",
+   "piege": true
+  },
+  {
+   "cas": "Deux factures réunies dont les écarts de commission se compensent",
+   "attendu": "pas de lettre : chaque facture doit être égale à ses séjours",
+   "piege": true
+  }
+ ],
+ "avis_avant_code": {
+  "relecteur": "agent indépendant ada846ca959e480ba",
+  "verdict": "pro",
+  "avis": "Règle : pro. Fiche : pro, aucun cas réaliste trouvé où une lettre serait posée à tort. Suivi avant code : réunir de proche en proche factures, séjours et versements ; reprendre tous les contrôles de paiementsBooking ; séjour écrit deux fois vu dans le lettrage ; écart avec la règle des écritures d'un autre profil dit ; version des factures par versionsMemesMontants ; deux récapitulatifs différents au même contenu = pas de lettre ; preuve de fin moins affirmative ; trois cas ajoutés ; texte de la règle complété (toutes les lignes au journal sur ce compte, versements du même montant réunis)"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "A77lg, A77h et A26j-3 en ligne ; écritures Booking et autre profil au journal 2025, lues en base le 24/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "versements-abritel-booking.js et lettrage-lmnp.js à ce fil ; un seul argument ajouté à l'appel dans api/_compta_journal_lmnp.js, après le lot PP4 de ce fil"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Récapitulatifs, factures et crédits Booking 2025 lus en base le 24/12 : chaque séjour a son versement et son crédit"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Lettrer à tort : exclu par le lien imprimé, l'égalité ventes et commission, la règle de paiement et la somme nulle. Aucun solde touché"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : Booking redevient « pas encore lettré », aucune écriture n'en dépend"
+  }
+ }
+}

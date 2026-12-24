@@ -103,9 +103,10 @@ const sAppli = await (async () => {
   assert.equal(spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1', '-keyout', path.join(D, 'c.pem'), '-out', path.join(D, 'a.pem')]).status, 0, 'openssl');
   return https.createServer({ key: readFileSync(path.join(D, 'c.pem')), cert: readFileSync(path.join(D, 'a.pem')) }, async (q, res) => {
     if (String(q.url).startsWith('/jeton')) return res.end(JSON.stringify({ value: jeton() }));
-    appli.appels++; appli.max = Math.max(appli.max, ++appli.enCours); res.on('close', () => { appli.enCours--; });
+    appli.appels++; appli.max = Math.max(appli.max, ++appli.enCours);
     if (appli.vraie) return handler(q, res);
     await new Promise((ok) => setTimeout(ok, appli.lent));
+    appli.enCours--; // avant la réponse : après, le robot peut déjà avoir envoyé l'appel suivant
     if (appli.coupe) return res.destroy();
     res.statusCode = appli.statut; if (appli.mo !== null) res.setHeader('x-qg-base-octets', `${Math.round(appli.mo * MO)};1`);
     res.end(JSON.stringify({ ok: true, bourre: 'x'.repeat(appli.corps) }));
