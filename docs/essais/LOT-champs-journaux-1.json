@@ -1,11 +1,11 @@
 {
  "lot": "champs-journaux-1",
- "code": "1584785d7fdd771c810cf109c3f48761d7b8ca70",
+ "code": "abc9d8f3db011cf79e40317e5e34f08492a9d2c6",
  "cas": [
   {
    "cas": "Location meublée, aucune écriture de passage au 31/12 (tous les soldes nuls, ou banque pas juste) : le contrôle interne garde ses soldes de banque, compte par compte.",
    "conforme": true,
-   "resultat": "tests/journal-validable.test.js : « contrôle interne des soldes de la location meublée » ; relevé rejoué hors dépôt sur tous les essais du journal : plus aucun champ inconnu rangé"
+   "resultat": "tests/journal-validable.test.js : « contrôle interne des soldes de la location meublée » ; relevé rejoué hors dépôt sur les essais du journal : plus aucun champ inconnu rangé, date de pièce des sociétés comprise (« écritures de société : tout ce que le vrai rangement garde est connu »)"
   },
   {
    "cas": "Le même journal, avec un solde faux ou une autre date dans ce contrôle interne, ou dans .journal.controles_banque.soldes.",
@@ -35,7 +35,7 @@
   {
    "cas": "Un autre champ inventé dans le même statut, le même bilan ou le même solde.",
    "conforme": true,
-   "resultat": "tests/journal-validable.test.js : « contrôle interne des soldes de la location meublée » et tests/journal-validable.test.js : « statut des frais du notaire » : champ inventé dit et bloquant"
+   "resultat": "tests/journal-validable.test.js : « contrôle interne des soldes de la location meublée », tests/journal-validable.test.js : « statut des frais du notaire » et « dépenses sans justificatif : un code de panne bloque » : champ inventé dit et bloquant"
   },
   {
    "cas": "Location meublée, écritures de passage faites : la liste des soldes du contrôle interne est vide.",
