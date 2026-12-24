@@ -1,0 +1,151 @@
+{
+  "lot": "63h-causes-ecrites",
+  "code": "90c10362632ba5948156acc1a36ed589d6e23c18",
+  "cas": [
+    {
+      "cas": "Cas réel : une même facture d'achat enregistrée deux fois par le cabinet (même compte, même montant, même jour, deux écritures)",
+      "conforme": true,
+      "resultat": "Vraies lignes du cabinet jouées hors du dépôt : D21 validée puis admise par comparerFec, une ligne sans cause en moins sur le compte ; statut à prouver faute de pièce fournie ; aussi en données inventées"
+    },
+    {
+      "cas": "Cas réel piège : les deux écritures du double proposées chacune comme le double de l'autre",
+      "conforme": true,
+      "resultat": "Vraies lignes : l'appli n'a pas la facture, comparerFec refuse les deux et le dit ; appli complétée de la facture : les deux à revoir"
+    },
+    {
+      "cas": "Cas réel piège : un achat compté en charge et aussi en immobilisation, deux écritures du cabinet",
+      "conforme": true,
+      "resultat": "Vraies lignes (D9 et D11) : validées, refusées par comparerFec avec sa raison, toujours sans cause. D9 est de plus mêlée à un compte rendu de gérant : sa contrepartie n'est pas isolée"
+    },
+    {
+      "cas": "Cas réel : facture de l'année suivante inscrite dans l'année par le cabinet",
+      "conforme": true,
+      "resultat": "Vraies lignes (D13) : validée, refusée tant que la date de la pièce n'est pas fournie ; admise avec une pièce datée de l'année suivante, en données inventées"
+    },
+    {
+      "cas": "Cas réel : même achat en charge dans l'appli et en immobilisation chez le cabinet",
+      "conforme": true,
+      "resultat": "Données inventées, vrai comparerFec : cause admise, aucune ligne sans cause sur les deux comptes"
+    },
+    {
+      "cas": "« Oubli » validé, puis le cabinet inscrit l'écriture ; « double » validé, puis l'appli écrit la seconde",
+      "conforme": true,
+      "resultat": "Données inventées, et vraies lignes pour le double : à revoir, contrepartie apparue, dans les deux sens"
+    },
+    {
+      "cas": "« Oubli » validé, puis le cabinet inscrit l'achat dans un autre compte",
+      "conforme": true,
+      "resultat": "Données inventées : à revoir pour un autre compte de charge, une immobilisation et un compte d’attente"
+    },
+    {
+      "cas": "« Double » validé, puis le cabinet contre-passe la seconde écriture",
+      "conforme": true,
+      "resultat": "Données inventées : à revoir après la contre-passation, pour un achat, un paiement de fournisseur et une ligne de banque ; un simple paiement ou un mouvement de banque inverse ne déclenche rien"
+    },
+    {
+      "cas": "Deux achats identiques dans l'appli, un seul chez le cabinet, un « oubli » validé",
+      "conforme": true,
+      "resultat": "Données inventées : un oubli tient, deux sont à revoir ; si une ligne change, l'autre cause tient"
+    },
+    {
+      "cas": "Ligne de l'appli à un compte d'attente ; type réservé au calcul (clé, prêt, brut ou net…)",
+      "conforme": true,
+      "resultat": "Données inventées : huit types refusés et compte 471 côté appli refusé, comptés illisibles, validation 409"
+    },
+    {
+      "cas": "Écriture en double dans l'appli elle-même, proposée comme « oubli » du cabinet",
+      "conforme": true,
+      "resultat": "Données inventées : statut expliqué, compte jamais prouvé"
+    },
+    {
+      "cas": "Ligne que comparerFec retire (virement interne, 108 seul)",
+      "conforme": true,
+      "resultat": "Données inventées : refus « ligne inconnue ou retirée » rendu par comparerFec, rien de compté"
+    },
+    {
+      "cas": "Nouvelle proposition sur une ligne d'une cause à revoir",
+      "conforme": true,
+      "resultat": "Données inventées : 409 ligne-deja-citee tant que l'ancienne cause est rangée, permis après son annulation"
+    },
+    {
+      "cas": "Proposition de Claude jamais validée",
+      "conforme": true,
+      "resultat": "Vraies lignes et données inventées : rien ne part à la comparaison avant la validation ; propositions données à la place des validées : illisibles"
+    },
+    {
+      "cas": "Relevé rechargé : l'identifiant d'une ligne de l'appli change",
+      "conforme": true,
+      "resultat": "Données inventées : à revoir, ligne absente ; l'autre cause reste"
+    },
+    {
+      "cas": "Même identifiant, mais compte, date ou montant changé (écriture reclassée)",
+      "conforme": true,
+      "resultat": "Données inventées : compte, date, montant, sens, contrepartie changés : à revoir, ligne changée"
+    },
+    {
+      "cas": "Cause à plusieurs lignes dont une seule a changé",
+      "conforme": true,
+      "resultat": "Données inventées : seule la ligne de contrepartie change, toute la cause est à revoir"
+    },
+    {
+      "cas": "Ligne revenue comme elle était",
+      "conforme": true,
+      "resultat": "Données inventées : même appel sur le journal d'origine avant et après, la cause sert de nouveau ; rien n'est gardé en mémoire entre deux appels"
+    },
+    {
+      "cas": "Deux propositions qui citent la même ligne",
+      "conforme": true,
+      "resultat": "Données inventées : seconde refusée ; dans la même demande, rien d'écrit"
+    },
+    {
+      "cas": "Plusieurs causes validées d'un seul geste, dont une a changé depuis l'affichage",
+      "conforme": true,
+      "resultat": "Données inventées : 409, cause nommée, clé toujours vide"
+    },
+    {
+      "cas": "Proposition modifiée ou retirée après la validation",
+      "conforme": true,
+      "resultat": "Données inventées : copie toujours servie ; vue à revoir, retirée ou illisible ; annulée ensuite"
+    },
+    {
+      "cas": "Annuler puis valider de nouveau",
+      "conforme": true,
+      "resultat": "Données inventées : dernier état seul, trois entrées d'historique ; vraies lignes : annulation du double croisé, l'autre cause sert de nouveau"
+    },
+    {
+      "cas": "Double appui, ou réponse perdue puis nouvel envoi",
+      "conforme": true,
+      "resultat": "Données inventées : déjà fait, une seule entrée d'historique ; réponse perdue relue"
+    },
+    {
+      "cas": "Onglet ancien, ou deux appareils en même temps",
+      "conforme": true,
+      "resultat": "Données inventées : 409 choix-change ; deux causes en même temps, les deux gardées, aussi quand l'écriture se glisse entre lecture et écriture"
+    },
+    {
+      "cas": "Corps avec un autre motif, un autre montant ou des champs en plus",
+      "conforme": true,
+      "resultat": "Données inventées : le motif et l'auteur du corps sont ignorés"
+    },
+    {
+      "cas": "Identifiant « calcul|… », « __proto__ », « constructor », nombre, vide ; liste vide, plus de 60, id en double",
+      "conforme": true,
+      "resultat": "Données inventées : seize corps refusés 400 sans lecture ; « constructor » jamais une cause validée"
+    },
+    {
+      "cas": "Année absente, illisible ou différente de celle rangée dans la clé",
+      "conforme": true,
+      "resultat": "Données inventées : cinq adresses refusées 400 sans lecture ; clé d'une autre année illisible, 500, jamais écrasée"
+    },
+    {
+      "cas": "Robot, session de lecture, robot d'écran, inconnu",
+      "conforme": true,
+      "resultat": "Vraies fonctions de session : 401 au POST pour les cinq, 401 ou 403 au GET, aucune lecture"
+    },
+    {
+      "cas": "Cause validée sur un compte : chiffres avant et après",
+      "conforme": true,
+      "resultat": "Vraies lignes et données inventées : soldes, écarts, écritures et résultats identiques avant et après"
+    }
+  ]
+}

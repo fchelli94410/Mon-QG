@@ -11,13 +11,13 @@
 // Lot e48-carte-3 (fiche docs/lancements/LOT-e48-carte-3.json relue « pro ») : liste d'abord (cases avec état, raison, valeur de l'appli,
 // nombre d'écritures, aucune écriture) ; écritures d'UNE case à la demande (caseDemandee + jeuDemande), même calcul que la liste ;
 // raisons rendues sans empreinte ni clé (sansEmpreinte) ; jeuActif mémorisé pendant la requête (journal lu une seule fois).
-import { classerCases, docsDe } from '../compta/preuves/preuve-case.js';
+import { classerCases, docsDe, etatPourCase } from '../compta/preuves/preuve-case.js';
 import { LIASSE_CASES, idCase } from '../compta/faits/liasse-cases.js';
 import { createRequire } from 'node:module';
 
 const req = createRequire(import.meta.url);
 const DEP = req('../config/liasse-dependances.json');
-export const REGLE_CASES = '« juste » = une pièce ET une ligne de banque pour chaque écriture de la case ; « par calcul » = écriture sans banque par nature (intérêts courus, extourne, inventaire), comptée à part ; « à 0 sans écriture » comptée à part ; le reste à prouver, avec sa raison';
+export const REGLE_CASES = '« juste » = une pièce ET une ligne de banque pour chaque écriture de la case ; « sans banque par nature » = écriture sans ligne de banque par nature (intérêts courus, extourne, inventaire : calcul ; à-nouveau repris de la clôture de l\'an dernier, lue dans le FEC de l\'exercice précédent ; affectation du résultat prouvée par le procès-verbal), comptée à part, jamais juste ; « à 0 sans écriture » comptée à part ; le reste à prouver, avec sa raison';
 
 /** sorte d'erreur → [statut HTTP, phrase montrée à l'utilisateur] */
 export const ERREURS_CASES = {
@@ -145,7 +145,7 @@ async function lireCasesProuvees(s, an, d) {
       const c = liste.find((y) => y.case === d.caseDemandee);
       if (!c) return erreurCases(s, an, 'case', 'case hors de la liste commune', { an_liasse: lu });
       const ecritures = c._idx.map((i) => {
-        const x = ecr[i], k = classes[i], b = x.origine === 'banque' ? (x.lignes || [])[0] : null;
+        const x = ecr[i], k = etatPourCase(classes[i], [...c._comptes].map(String)), b = x.origine === 'banque' ? (x.lignes || [])[0] : null;
         return { date: x.date || null, lib: x.lib || null, etat: k.etat, raison: sansEmpreinte(k.raison, noms),
           lignes: (x.lignes || []).filter((/** @type {any} */ y) => c._comptes.has(String(y.compte))).map((/** @type {any} */ y) => ({ compte: String(y.compte), debit: y.debit || 0, credit: y.credit || 0 })),
           banque: b ? { date: x.date || null, compte: String(b.compte), debit: b.debit || 0, credit: b.credit || 0 } : null,

@@ -1,0 +1,41 @@
+{
+ "lot": "51z-copie-chelsy",
+ "code": "72dce5a0c21a5de6a12f5b3726e912f1f8c1cb3b",
+ "cas": [
+  {
+   "cas": "Nouvelle copie, aucune raison écrite : Chelsy 2025 passe de 202 à 201 cases justes et de 0 à 1 case perdue",
+   "conforme": true,
+   "resultat": "tests/compta-lotA51d.test.js, essai « vrai dépôt » : refusée, « CHELSY 2025, cases justes : 202 vers 201 » et « cases perdues : 0 vers 1 »"
+  },
+  {
+   "cas": "Nouvelle copie avec les deux raisons datées du 23/12/2026",
+   "conforme": true,
+   "resultat": "tests/compta-lotA51d.test.js, essai « vrai dépôt » : acceptée"
+  },
+  {
+   "cas": "Une seule des deux raisons écrite",
+   "conforme": true,
+   "resultat": "tests/compta-lotA51d.test.js, essai « vrai dépôt », ligne des cases perdues retirée puis remise : refusée, ce seul compteur est nommé"
+  },
+  {
+   "cas": "Raison qui va de 202 à 200 au lieu de 201",
+   "conforme": true,
+   "resultat": "tests/compta-lotA51d.test.js, essai « vrai dépôt », 200 écrit puis remis à 201 : refusée, « 202 vers 201, sans raison nouvelle »"
+  },
+  {
+   "cas": "Lignes de banque de FCI 2025 dans la nouvelle copie, dont deux lignes annulées sans règle écrite",
+   "conforme": true,
+   "resultat": "docs/tableau-nuit.json, métrique 12 : FCI 2025, 227 lignes, 8 annulées, aucun « sans règle » ; relu en base en lecture seule : les deux seules lignes sans règle écrite sont annulées"
+  },
+  {
+   "cas": "LMNP 2025 : plus de lignes reliées qu'avant, même nombre de lignes sans statut",
+   "conforme": true,
+   "resultat": "tests/compta-lotA51d.test.js, essai « vrai dépôt » : LMNP 2025 passe de 122 à 133 lignes reliées, 178 sans statut des deux côtés, aucun refus"
+  },
+  {
+   "cas": "Métrique 13 du tableau devenue rouge",
+   "conforme": true,
+   "resultat": "tests/tableau-pro.test.js : raison 13 retirée, « chaque rouge a sa raison écrite » échoue ; remise, il passe"
+  }
+ ]
+}

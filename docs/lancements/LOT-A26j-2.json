@@ -1,0 +1,172 @@
+{
+ "lot": "A26j-2",
+ "demande": [
+  "Les cases LMNP doivent se lire sur le journal de l'appli, et un montant sans papier reste « à prouver », hors du total juste. Deuxième morceau : les loyers et commissions Airbnb du profil principal, payés en banque ou sur PayPal."
+ ],
+ "existant": "compta/preuves/journal-plateformes.js écrit déjà loyer brut, commission et net de chaque ligne Airbnb, toujours « à prouver ». compta/preuves/journal-autre-profil.js sait déjà rattacher une ligne à son versement (« Payout ») et chercher son crédit en banque, pour un autre profil : versementsAirbnb est sorti dans un module commun et réutilisé. compta/faits/paypal.js : jeu « paypal » (versements reçus sur PayPal, relié à l'export). compta/faits/taxe-tva.js : statut « plateforme » de la taxe de séjour par bien et plateforme, déjà utilisé par l'autre profil. Essai du code actuel sur les vraies données (lecture seule) : 80 lignes Airbnb écrites, 0 prouvée ; 77 versements dans l'année, tous égaux à la somme de leurs lignes : 33 sur PayPal, 40 avec un seul crédit possible, 4 en deux paires de même montant dans la même fenêtre (deux versements, deux crédits par paire) ; 4 crédits d'un centime sans versement ; l'autre profil n'a aucun versement du même montant. Deux reprises réelles visent deux séjours payés ; aucun débit de banque au nom de la plateforme.",
+ "preuve_de_fin": "Tests écrits avant le code et en échec avant lui. En ligne, sur les vraies données : 75 lignes Airbnb « reliee », 5 « a-prouver » (1 séjour annulé, 2 sommes reprises par la plateforme et les 2 séjours qu'elles visent) ; brut moins commission des lignes prouvées = somme des nets imprimés ; nombre d'écritures, soldes et comparaison au FEC inchangés ; Abritel, Booking, gérants et conciergerie inchangés ; statut et montant prouvé de la liasse inchangés.",
+ "cas_reels": [
+  {
+   "cas": "Versement Airbnb d'une seule ligne, un seul crédit de banque du même montant dans les jours de la configuration",
+   "attendu": "les trois jambes (net, commission, loyer) sont reliées, sans raison",
+   "piege": false
+  },
+  {
+   "cas": "Versement de plusieurs lignes, égal à leur somme, reçu en un seul crédit ou sur PayPal",
+   "attendu": "toutes ses lignes reliées, une par une",
+   "piege": true
+  },
+  {
+   "cas": "Versement relié dans le jeu « paypal » complet, calculé sur le même export",
+   "attendu": "lignes reliées ; aucun crédit de banque cherché en plus",
+   "piege": false
+  },
+  {
+   "cas": "Jeu « paypal » absent, incomplet, d'une autre version ou calculé sur un autre export",
+   "attendu": "ses versements ne prouvent rien : lignes à prouver, « introuvable en banque »",
+   "piege": true
+  },
+  {
+   "cas": "Versement relié sur PayPal et crédit de banque du même montant dans la fenêtre",
+   "attendu": "à prouver : trouvé des deux côtés ; un autre versement du même montant reste à prouver aussi",
+   "piege": true
+  },
+  {
+   "cas": "Deux versements du même montant à quelques jours, deux crédits du même montant, chacun trouvant sa place dans l'ordre des dates",
+   "attendu": "reliés tous les deux : quel que soit l'appariement, les deux sont payés",
+   "piege": true
+  },
+  {
+   "cas": "Deux versements du même montant et un seul crédit, un versement et deux crédits, ou trois versements dont un de l'autre profil et deux crédits",
+   "attendu": "à prouver : rapprochement ambigu",
+   "piege": true
+  },
+  {
+   "cas": "Versement d'un autre profil Airbnb du même montant dans la même fenêtre",
+   "attendu": "compté avec les autres versements : deux versements pour un crédit = à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Autre profil déclaré dans la configuration mais son export absent ou illisible",
+   "attendu": "à prouver : l'unicité du crédit n'est pas contrôlée ; sans autre profil déclaré : contrôle fait sur le seul profil principal",
+   "piege": true
+  },
+  {
+   "cas": "Versement de la fin d'année payé après la clôture, ou versement introuvable en banque",
+   "attendu": "à prouver, avec la raison",
+   "piege": true
+  },
+  {
+   "cas": "Versement différent de la somme de ses lignes, sans date, vide ou illisible ; ligne sans versement au-dessus",
+   "attendu": "à prouver, avec la raison",
+   "piege": true
+  },
+  {
+   "cas": "Crédit de banque pas classé avec certitude ou découpé",
+   "attendu": "à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Crédit d'un centime de vérification de compte, sans versement",
+   "attendu": "ignoré, ne prouve rien",
+   "piege": true
+  },
+  {
+   "cas": "Taxe de séjour : couple bien et Airbnb « plateforme » dans le jeu « taxe-tva » calculé sur le même export",
+   "attendu": "la réserve « taxe de séjour peut-être comprise » tombe",
+   "piege": false
+  },
+  {
+   "cas": "Jeu « taxe-tva » absent, périmé, d'un autre export, couple absent, en double ou « à prouver », taxe illisible sur la ligne",
+   "attendu": "la réserve sur la taxe reste, ligne à prouver même payée",
+   "piege": true
+  },
+  {
+   "cas": "Séjour annulé ou aux dates contradictoires, payé",
+   "attendu": "reste à prouver : la raison sur les dates n'est jamais levée par le paiement",
+   "piege": true
+  },
+  {
+   "cas": "Somme reprise par la plateforme (régularisation négative) sur un séjour payé, dans le même versement, un autre, ou un autre exercice",
+   "attendu": "la reprise reste à prouver, « nature non lue », et le loyer du séjour de même numéro reste aussi à prouver (« somme reprise ensuite ») : le total juste n'est jamais trop haut ; les autres lignes du versement sont reliées. Reprise sans numéro de réservation : tous les séjours de l'export restent à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Séjour à cheval sur deux exercices, payé",
+   "attendu": "reste à prouver, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Abritel, Booking, commission de la conciergerie ; bien loué sur un autre profil",
+   "attendu": "rien ne change au texte près pour les premiers ; pour l'autre profil, même règle de versement qu'avant, avec en plus la réserve « somme reprise ensuite »",
+   "piege": true
+  },
+  {
+   "cas": "Réservation au brut nul ou négatif, à la commission négative, ou aux dates inversées, dans un versement payé",
+   "attendu": "à prouver : signe ou dates inattendus, comme l'autre profil",
+   "piege": true
+  },
+  {
+   "cas": "Versement de résolution positif, payé",
+   "attendu": "à prouver : nature non lue, loyer ou indemnité",
+   "piege": true
+  },
+  {
+   "cas": "Même réservation et même montant sur deux lignes",
+   "attendu": "à prouver toutes les deux, comme l'autre profil",
+   "piege": true
+  },
+  {
+   "cas": "Montant de la ligne non imprimé, dans un versement payé",
+   "attendu": "à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Autre versement du même montant sans date lisible, ou au montant illisible",
+   "attendu": "à prouver : unicité du crédit non contrôlée",
+   "piege": true
+  },
+  {
+   "cas": "Crédit rejeté ensuite par la banque (débit inverse au nom de la plateforme), ou crédit classé ailleurs que chez la plateforme",
+   "attendu": "à prouver, le crédit ne prouve rien",
+   "piege": true
+  },
+  {
+   "cas": "Même entrée deux fois, lignes dans un autre ordre",
+   "attendu": "même résultat ; même calcul = rien d'écrit",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Jeu « paypal » ou « taxe-tva » illisible ou d'une autre version : il ne prouve rien, les lignes restent à prouver. Fait « Payout » illisible : ses lignes à prouver.",
+  "service_sature": "Une lecture ratée lève : rien n'est écrit, l'ancien journal reste (code « lecture-ratee », inchangé). Jeux relus avant l'écriture : changés = « entrees-changees ».",
+  "donnee_absente": "Export du profil principal, PayPal, taxe ou banque absents : lignes à prouver, jamais zéro ni « prouvé »."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a1ae9a24 (indépendant, lecture seule, avant tout code)",
+  "verdict": "pro",
+  "avis": "Premier avis (agent a31c7e0d) : « non », deux manques graves (reprise négative visant un séjour prouvé ; réservation au signe inattendu) ; cas ajoutés à la fiche. Second avis, autre agent : « pro », aucun manque grave. Remarques à écrire en tests : reprise au montant illisible, reprise portée par une réservation au brut négatif, reprises cherchées dans tous les faits de l'export, reprise dont le numéro est absent de l'export traitée comme sans numéro, rejet bancaire cherché jusqu'à la fin de l'exercice au nom de la plateforme (un débit sans ce nom n'est pas reconnaissable : limite dite)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot A26j-1 (cases lues sur le journal) envoyé en recette ; jeux airbnb, paypal, nuits et taxe-tva présents en base et calculés sur le même export."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Douze branches les plus récentes regardées : aucune ne change journal-plateformes, journal-autre-profil ni _compta_journal_lmnp ; le fil LMNP est prévenu pour son lot du matin."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lecture seule de la base par clé exacte : export, banque classée, PayPal et taxe lus pour l'essai ci-dessus."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dire prouvé un loyer qui ne l'est pas : versement entier exigé au centime, chaque crédit compté une fois, raisons sur dates, taxe et nature gardées à part. Montants d'écritures inchangés, donc soldes et comparaison inchangés. TVA à autoliquider sur les commissions : reste dans « non calculées »."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le journal est entièrement recalculé au passage suivant, aucune donnée perdue."
+  }
+ }
+}

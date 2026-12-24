@@ -1,0 +1,127 @@
+{
+ "lot": "essais-avant",
+ "auteur": "fil « Mettre la référence compta dans le dépôt »",
+ "relecteur": "agent indépendant a7974c5bdf50801a8",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "regles_comptables": "aucune : contrôle des lots seulement, aucun calcul touché",
+ "fin": {
+  "points": [
+   {
+    "demande": "Coordinateur, 23/12, 23 h 13 (consignes 12 et 24) : « sans résultat noté pour chaque cas réel, daté d'avant l'avis du relecteur, l'envoi en recette est refusé »",
+    "fait": true,
+    "preuve": "scripts/controle-lot.mjs, defautsEssais ; tests/controle-lot-essais.test.js, essais 2 à 7"
+   },
+   {
+    "demande": "« après deux refus, la fiche doit repartir du besoin »",
+    "fait": true,
+    "preuve": "defautsRefus ; essais 10 à 12"
+   },
+   {
+    "demande": "« Un test bloquant prouve les deux refus. »",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : 18 essais, rouges avant le code ; quatre pannes posées, toutes vues"
+   },
+   {
+    "demande": "« Aucune valeur privée dans le dépôt : des libellés de cas, pas de montants ni de noms. Garde ça minimal, une seule relecture. »",
+    "fait": true,
+    "preuve": "libellés inventés, controle-lot --montants à 0 erreur ; une seule relecture du code, « pro »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Tous les cas essayés, résultats commités après le code et avant la version relue, aucun refus",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : accepté, 0 erreur (essai 1)"
+   },
+   {
+    "cas": "Fichier des essais absent",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : refusé, le message nomme docs/essais/LOT-15.json et « avant la relecture » (essai 2)"
+   },
+   {
+    "cas": "Fichier des essais ajouté seulement après la relecture, avec la fiche de fin",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : refusé « absent de la version relue », fichier commité après ou avec la fiche de fin (essai 3)"
+   },
+   {
+    "cas": "Un cas de la fiche de lancement manque dans les essais, est en double, ou n'a pas de résultat",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : refusé dans les huit formes essayées, cas nommé (essai 5) ; essais lus à la version relue, pas sur le disque (essai 4, panne posée vue)"
+   },
+   {
+    "cas": "Code changé après les essais et avant la relecture (correction après un premier refus)",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : refusé « essais à refaire » ; refaits : accepté (essai 6, panne posée vue)"
+   },
+   {
+    "cas": "Version essayée inconnue, d'avant le lot, d'une autre branche ou plus récente que la version relue ; fichier illisible",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : refusé sans plantage : inconnue, vide, d'avant le lot, autre branche, JSON cassé, null, liste, nombre (essais 7 et 8, panne posée vue) ; plus récente que la version relue : même contrôle d'ascendance, pas jouable à part car un fichier ne peut pas citer un commit fait après lui"
+   },
+   {
+    "cas": "Cas essayé et pas conforme",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : refusé si la fin dit « fait », accepté si elle dit « pas fait » avec sa raison (essai 9)"
+   },
+   {
+    "cas": "Champ « refus » absent, mal écrit, ou un refus sans raison",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : refusé dans les huit formes essayées, champ « refus » nommé (essai 10)"
+   },
+   {
+    "cas": "Un seul refus noté avec sa raison, essais refaits sur la version corrigée",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : accepté (essais 6 et 10)"
+   },
+   {
+    "cas": "Deux refus notés, puis un avis « pro »",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : refusé « 2 refus … repartir du besoin » (essai 11, panne posée vue)"
+   },
+   {
+    "cas": "Nouveau lot repris après deux refus, sur une branche repartie de main, sa fiche de lancement commitée avant son code",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : accepté, 0 erreur (essai 12, première partie)"
+   },
+   {
+    "cas": "Nouveau lot repris après deux refus, sur la même branche où l'ancien code reste dans l'historique",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : refusé « avant le premier code » (essai 12, seconde partie)"
+   },
+   {
+    "cas": "Lot commencé avant cette règle, qui fusionne ensuite main, ou dont la fiche est élargie ensuite",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : accepté après la fusion de main puis après la fiche élargie, lot nommé dans la liste du journal (essai 13)"
+   },
+   {
+    "cas": "Deux nouveaux lots poussés ensemble, le second couvre aussi les commits du premier",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : accepté ; sans les essais du second : seul le second est refusé (essai 14)"
+   },
+   {
+    "cas": "Fusion après les essais : main ou un fil qui a sa fiche, sans conflit ; puis un conflit réglé à la main ; puis un fil sans fiche",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : main et fil avec sa fiche : accepté (essai 15) ; conflit réglé à la main et fil sans fiche : refusé, puis accepté une fois refaits (essai 16)"
+   },
+   {
+    "cas": "Documents seuls, sans aucun code",
+    "fait": true,
+    "preuve": "tests/controle-lot-essais.test.js : accepté, rien d'exigé (essai 17)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "essai 8 : JSON cassé, null, liste, nombre : refusés sans plantage",
+   "service_sature": "sans objet : aucun service appelé, seulement git en local",
+   "donnee_absente": "essais 2, 5, 7 et 10 : fichier, cas, version ou champ absent : refusé et nommé"
+  },
+  "tests": "suite complète sur 246a37d1 : 8 711 réussis, 1 échec (tests/ecrans-gardes.test.js, essai 49-1, sensible à la charge), relancé seul : 62 réussis, 0 échec ; 252 sautés faute des vrais réglages ici. Ensuite seulement docs/essais/ ajouté",
+  "retour_arriere": "git revert du commit de code 246a37d1",
+  "controle_en_ligne": "rien ne change dans l'appli ; à regarder : programme présent sur main, et le premier lot suivant refusé ou accepté selon ses essais"
+ },
+ "base": "18cf6d452b7db01af8e9c4b54cf1adc4868cbc73",
+ "relu": "a7ae8663e17cb1ed2bcf1cef80f1ee088d2827a0",
+ "rapport": "docs/lots/LOT-essais-avant-relecture.md",
+ "rapport_sha256": "819af5850e681738b130a2ea3603dded55ef6bc64aa7a84cee006852cc05b653"
+}

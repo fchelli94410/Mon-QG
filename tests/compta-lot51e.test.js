@@ -72,7 +72,10 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'un solde créditeur est rouvert au crédit',
       'un compte de charge ou de produit n\'est jamais rouvert',
       'un bénéfice est rouvert au 120, pas en report à nouveau',
-      'une perte est rouverte au 129, pas en report à nouveau'
+      'une perte est rouverte au 129, pas en report à nouveau',
+      'le résultat de N-1 est rouvert dans les à-nouveaux, au 120 ou au 129, et n\'y est pas affecté',
+      'FEC de N-1 absent : aucun à-nouveau, raison « fec-precedent-absent » dite',
+      'FEC de N-1 illisible ou incomplet : aucun à-nouveau, raison « fec-precedent-illisible » dite'
     ],
     sans_code: [],
     hors_regle: []
@@ -689,7 +692,7 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'une régularisation négative est écrite : 467 au crédit, loyer au débit',
       'Airbnb : taxe non nulle à côté du loyer : réserve « peut-être comprise dans le brut »',
       'taxe illisible : même réserve',
-      'Abritel : taxe non nulle : même réserve',
+      'Abritel : taxe pas prouvée reversée par la plateforme, même imprimée à zéro : même réserve',
       'Booking : la raison dit que la taxe n\'est pas lue sur la facture',
       'Airbnb : écriture à la date de la ligne lue, pas à la fin du mois',
       'Abritel : écriture à la date de la ligne lue, pas à la fin du mois',
@@ -721,7 +724,8 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'document de la facture en double : pas écrite',
       'même ligne présente deux fois : écartée',
       'une ligne non écrite est listée avec sa raison',
-      'l\'écriture d\'une réservation Airbnb n\'est jamais « prouvée »',
+      'l\'écriture d\'une réservation Airbnb sans versement rapproché n\'est pas « prouvée »',
+      'l\'écriture d\'un paiement Abritel rapproché au centime est « prouvée »',
       'chaque reste est affiché pour son compte, avec son sens',
       'le reste d\'une plateforme est montré avec ses causes possibles',
       'un même compte pour deux biens est dit',
@@ -730,7 +734,6 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     sans_code: [
       'La taxe de séjour n\'est jamais un loyer.',
       'l\'exercice suivant, son extourne évite le double.',
-      'Tout reste « à prouver » tant que le versement n\'est pas rapproché au centime.',
       'Le reste d\'un compte 467 est affiché avec ses causes possibles, jamais passé en charge ni en produit, jamais compensé avec celui d\'un autre intermédiaire ;',
       'au bilan, un reste créditeur se présente en 468.'
     ],

@@ -3,6 +3,7 @@
 // --vercel  : réglage « Ignored Build Step » du projet (jamais dans vercel.json : il rallumerait le projet doublon).
 //             Code 0 = rien à construire, code 1 = construire. Le moindre doute construit.
 // --recette : étape de recette.yml, avant la mise en ligne : une construction par heure au plus, une toutes les deux heures de 23 h à 7 h.
+//             24/12/2026 (lot cadence-coupure) : tant que Vercel coupe l'appli (402), une par demi-heure, jour et nuit ; retour automatique ensuite.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +16,8 @@ const A_LA_CONSTRUCTION = ['scripts/reglages-prives.mjs'];
 /** @param {string} f */
 export const sansEffet = (f) => SANS_EFFET.test(f) && !LUS_EN_LIGNE.includes(f) && !A_LA_CONSTRUCTION.includes(f);
 
-const MINUTE = 60e3, INTERVALLE = 60 * MINUTE, AVANCE = 13 * MINUTE, PAUSE = MINUTE;
+// COUPURE : 100 déploiements gratuits par jour, un envoi en compte deux (mon-qg et le doublon annulé), donc 96 pour 48 envois
+const MINUTE = 60e3, INTERVALLE = 60 * MINUTE, COUPURE = 30 * MINUTE, AVANCE = 13 * MINUTE, PAUSE = MINUTE;
 const URGENCE = /^Urgence[ \t]*:[ \t]*(\S.{9,})$/m; // une raison sur la même ligne, pas un mot
 const LIMITE = /limit|quota|exceed/i;
 
@@ -44,7 +46,7 @@ export function aConstruire(env, lancer = git) {
  *   effet: (a: string, b: string) => boolean, messages: (a: string, b: string) => string,
  *   envois: () => { before: string, after: string, timestamp: string }[], dateMain: () => number,
  *   statut: (sha: string) => { state: string, description: string } | null, essayer: (sha: string) => boolean,
- *   maintenant: () => number, dormir: (ms: number) => Promise<void>, dire: (t: string) => void }} o
+ *   reponse: () => Promise<number>, maintenant: () => number, dormir: (ms: number) => Promise<void>, dire: (t: string) => void }} o
  * @returns {Promise<'publier' | 'deja'>}
  */
 export async function attendre(o) {
@@ -57,15 +59,15 @@ export async function attendre(o) {
   const raison = urgence(main, tete);
   if (raison) { o.dire(`Urgence : mise en ligne sans attendre (${raison}).`); return 'publier'; }
 
-  const { fin: prevue, avant } = depart(o);
+  const coupe = await estCoupe(o), { fin: prevue, avant } = depart(o, coupe);
   if (prevue <= o.maintenant()) return 'publier';
   const heure = new Date(prevue).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
-  o.dire(`Une mise en ligne par heure au plus, une toutes les deux heures de 23 h à 7 h : ce lot part vers ${heure} (heure de Paris), avec les lots prêts d'ici là. Panne en ligne : écrire « Urgence: raison » dans un commit du correctif.`);
+  o.dire(`${coupe ? 'Vercel est coupé : une mise en ligne par demi-heure au plus' : 'Une mise en ligne par heure au plus, une toutes les deux heures de 23 h à 7 h'} : ce lot part vers ${heure} (heure de Paris), avec les lots prêts d'ici là. Panne en ligne : écrire « Urgence: raison » dans un commit du correctif.`);
 
   /** @type {Set<string>} */ const vus = new Set([tete]);
   let groupe = false;
   while (o.maintenant() < prevue) {
-    if (refuse(o, main, avant)) { o.dire('Vercel a refusé la dernière mise en ligne : ce lot part sans attendre.'); return 'publier'; }
+    if (!coupe && refuse(o, main, avant) && !(await estCoupe(o))) { o.dire('Vercel a refusé la dernière mise en ligne : ce lot part sans attendre.'); return 'publier'; }
     let r = ''; try { r = o.recette(); } catch { /* GitHub muet : on garde son lot, déjà testé */ }
     if (r && !vus.has(r) && o.contient(tete, r)) {
       const presse = urgence(tete, r);
@@ -82,24 +84,27 @@ export async function attendre(o) {
   return 'publier';
 }
 
-/** Heure du prochain départ, d'après le dernier envoi sur main qui a fait construire Vercel. @param {Parameters<typeof attendre>[0]} o */
-function depart(o) {
+/** Vercel coupe l'appli (limite gratuite) : réponse 402. Muet ou autre réponse = pas coupé, rythme ordinaire. @param {Parameters<typeof attendre>[0]} o */
+async function estCoupe(o) { try { return await o.reponse() === 402; } catch { return false; } }
+/** Heure du prochain départ, d'après le dernier envoi sur main qui a fait construire Vercel. @param {Parameters<typeof attendre>[0]} o @param {boolean} coupe */
+function depart(o, coupe) {
   for (let essai = 1; essai <= 3; essai++) {
     try {
       const l = o.envois();
       if (!Array.isArray(l) || !l.length || l.some((e) => !(Date.parse(e?.timestamp) > 0) || !e.after)) throw new Error('liste illisible');
       const e = l.find((x) => { try { return o.effet(x.before, x.after); } catch { return true; } });
-      return { fin: e ? borner(o, Date.parse(e.timestamp)) : 0, avant: e?.before || '' };
+      return { fin: e ? borner(o, Date.parse(e.timestamp), coupe) : 0, avant: e?.before || '' };
     } catch { /* essai suivant */ }
   }
   o.dire('::warning::Heure du dernier envoi illisible : date du dernier commit en ligne utilisée.');
-  return { fin: borner(o, o.dateMain()), avant: '' };
+  return { fin: borner(o, o.dateMain(), coupe), avant: '' };
 }
 const heureParis = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' });
 const nuit = (/** @type {number} */ t) => { const h = Number(heureParis.format(t)); return h >= 23 || h < 7; };
-/** Une heure après t ; tant qu'il fait nuit (heure de Paris), jusqu'à deux. Une date fausse n'allonge jamais l'attente. @param {Parameters<typeof attendre>[0]} o @param {number} t */
-function borner(o, t) {
+/** Une heure après t ; tant qu'il fait nuit (heure de Paris), jusqu'à deux ; une demi-heure, jour et nuit, si Vercel est coupé. Une date fausse n'allonge jamais l'attente. @param {Parameters<typeof attendre>[0]} o @param {number} t @param {boolean} coupe */
+function borner(o, t, coupe) {
   const base = Math.min(t, o.maintenant());
+  if (coupe) return base + COUPURE;
   let fin = base + INTERVALLE;
   while (nuit(fin) && fin < base + 2 * INTERVALLE) fin += MINUTE;
   return fin;
@@ -134,6 +139,7 @@ function outils() {
     envois: () => gh('activity?ref=refs/heads/main&per_page=100'),
     dateMain: () => Date.parse(git(['log', '-1', '--format=%cI', 'origin/main'])),
     statut: (sha) => gh(`commits/${sha}/statuses?per_page=100`).find((/** @type {{ context: string }} */ s) => s.context.endsWith(` ${projet}`)) || null,
+    reponse: async () => { const r = await fetch(`https://${projet}.vercel.app/`, { redirect: 'manual', signal: AbortSignal.timeout(10e3) }); await r.body?.cancel(); return r.status; },
     // mêmes contrôles que le travail « tests » : fiches (contrôleur déjà en ligne), bibliothèques, outil Excel, npm test
     essayer: (sha) => {
       const mien = tete();

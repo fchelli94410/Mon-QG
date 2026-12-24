@@ -1,0 +1,116 @@
+{
+ "lot": "A77v",
+ "code": "4b8dda7f0f636013af5438b60450e84aeac4b8cc",
+ "cas": [
+  {
+   "cas": "Même journal recalculé sans changement (cas réel le plus courant : 1 279 Chelsy et 5 642 FCI).",
+   "conforme": true,
+   "resultat": "Essai « recalcul sans changement » : { identiques: 2 }, aucune correction. Sur une vraie paire Chelsy (empreintes au lieu des montants et textes) : 61 écritures, 16 identiques, 45 preuve seule, comme la réplique SQL ; réplique SQL des 24 paires : Chelsy 1 295 et FCI 5 769 identiques (référence 1 279 et 5 642 : l'écart vient des clés preuve et lettrage absentes devenues null dans une paire, absent = null)."
+  },
+  {
+   "cas": "Une ligne passe de « à prouver » à « prouvé » avec sa preuve et sa raison retirée (cas réel : 130 Chelsy, 377 FCI).",
+   "conforme": true,
+   "resultat": "Ligne passée à « reliee » avec sa preuve, raison retirée : rangée en preuve seule, corrections_requises 0. Réplique SQL des 24 paires : Chelsy 114, FCI 250 preuve seule (référence 130 et 377, même écart absent = null)."
+  },
+  {
+   "cas": "Lettrage ajouté sur une ligne 401 après coup.",
+   "conforme": true,
+   "resultat": "Lettrage ajouté sur une ligne : preuve seule, champs [lettrage], aucune correction."
+  },
+  {
+   "cas": "Montant d'une ligne changé, ou compte de contrepartie changé (cas réel : 3 Chelsy, 6 FCI).",
+   "conforme": true,
+   "resultat": "Montant changé, ou compte de contrepartie changé : comptable, champs [lignes], une correction. Réplique SQL : Chelsy 3, FCI 6, comme la référence."
+  },
+  {
+   "cas": "Date d'écriture changée avec le libellé (cas réel Chelsy : date et libellé changés ensemble).",
+   "conforme": true,
+   "resultat": "Date et libellé changés ensemble : comptable, champs [date, lib]."
+  },
+  {
+   "cas": "Libellé ou référence de pièce seuls changés.",
+   "conforme": true,
+   "resultat": "Libellé, pièce, date de pièce, libellé de journal, origine, puis nom de tiers seuls : descriptif à chaque fois, le champ nommé, une correction. Réplique SQL : 0 descriptif sur les 24 paires, comme la référence."
+  },
+  {
+   "cas": "Écriture nouvelle (cas réel : 9 Chelsy, 41 FCI) et écriture disparue (4 Chelsy, 5 FCI).",
+   "conforme": true,
+   "resultat": "Écriture b disparue, c nouvelle : disparues [b], nouvelles [c], 2 corrections. Réplique SQL : Chelsy 9 nouvelles et 4 disparues, FCI 41 et 5, comme la référence."
+  },
+  {
+   "cas": "Ajout d'une écriture datée plus tôt qui renumérote les suivantes (cas réel : 18 Chelsy, 45 FCI renumérotées sans autre changement).",
+   "conforme": true,
+   "resultat": "Écriture ajoutée avant, numéro de l'écriture a changé : a reste identique, seule la nouvelle compte. Réplique SQL : 18 et 45 écritures renumérotées seulement, toutes identiques."
+  },
+  {
+   "cas": "Mêmes lignes dans un autre ordre.",
+   "conforme": true,
+   "resultat": "Mêmes lignes dans un autre ordre : identique."
+  },
+  {
+   "cas": "Deux lignes identiques (même compte, même montant) dans une écriture, puis une seule.",
+   "conforme": true,
+   "resultat": "Deux lignes égales devenues une seule ligne double : comptable."
+  },
+  {
+   "cas": "Changement de journal d'une écriture (ex. OD vers un autre code, cas de A77n à venir).",
+   "conforme": true,
+   "resultat": "Journal OD devenu PG : comptable, champs [journal]."
+  },
+  {
+   "cas": "Champ inconnu présent dans une écriture ou une ligne (ex. un champ ajouté par un futur lot).",
+   "conforme": true,
+   "resultat": "Champ nouveauChamp sur l'écriture, puis bien sur une ligne : erreur champ-inconnu, champs nommés, rien classé. Sur les 50 vrais jeux : seules les clés connues (vérifié en SQL)."
+  },
+  {
+   "cas": "Source absente ou en double dans l'un des deux journaux.",
+   "conforme": true,
+   "resultat": "Source vide : source-absente ; source en double : source-en-double. Sur les 50 vrais jeux : 0 source vide (SQL)."
+  },
+  {
+   "cas": "Montant non entier ou ligne sans compte.",
+   "conforme": true,
+   "resultat": "Montant 10.5, montant absent, compte vide, ligne nulle : journal-illisible des deux côtés, jamais 0. Sur les 50 vrais jeux : 0 montant non entier, 0 compte illisible (SQL)."
+  },
+  {
+   "cas": "Journal de la LMNP (journalLib, pieceDate, auxLib présents) et journal d'une société (absents) : même fonction.",
+   "conforme": true,
+   "resultat": "Journal LMNP (journalLib, pieceDate) contre société : descriptif, champs [pieceDate, journalLib] ; règle de V3 : comparer deux journaux de même forme."
+  },
+  {
+   "cas": "Champ facultatif absent d'un côté et null de l'autre (jambe banque sans preuve ni lettrage contre jambe rangée avec preuve: null, lettrage: null).",
+   "conforme": true,
+   "resultat": "Clés aux, lettrage, preuve, raison, statut absentes d'un côté et null de l'autre : identique."
+  },
+  {
+   "cas": "Objet preuve identique mais clés dans un autre ordre (relu depuis la base).",
+   "conforme": true,
+   "resultat": "Objet preuve {doc, fait} contre {fait, doc} : identique."
+  },
+  {
+   "cas": "Même contenu sous une nouvelle source.",
+   "conforme": true,
+   "resultat": "Même contenu sous une nouvelle source : disparue + nouvelle, jamais apparié par le contenu."
+  },
+  {
+   "cas": "Même source réattribuée à une autre opération (autre montant, autre date).",
+   "conforme": true,
+   "resultat": "Même source, autre date et autre montant : comptable."
+  },
+  {
+   "cas": "Écriture d'à-nouveaux (origine ouverture, une écriture à plusieurs lignes) dont une ligne change.",
+   "conforme": true,
+   "resultat": "À-nouveaux dont une ligne change : comptable sur ouverture-2025."
+  },
+  {
+   "cas": "Deux lignes de même compte et même montant avec des preuves différentes, réordonnées.",
+   "conforme": true,
+   "resultat": "Deux lignes égales aux preuves différentes, réordonnées : identique."
+  },
+  {
+   "cas": "Journaux de deux exercices différents (champ an présent des deux côtés et différent ; le contenu rangé des sociétés n'a pas de champ an : l'appelant le passe en paramètre, option an).",
+   "conforme": true,
+   "resultat": "an 2025 contre 2026, puis an 2025 contre option 2026 : exercice-different ; option 2025 : comparé. Limite (relecteur, FAIBLE) : sans champ an des deux côtés, l'option seule ne détecte rien, à traiter en V3."
+  }
+ ]
+}

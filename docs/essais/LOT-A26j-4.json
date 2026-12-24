@@ -1,0 +1,151 @@
+{
+ "lot": "A26j-4",
+ "code": "8fdf4b91500f9631527f73e202ad35bc7ed0a6eb",
+ "cas": [
+  {
+   "cas": "Solde du mois versé dans le virement du mois, rapproché au centime du récapitulatif et d'un seul crédit de banque ; solde du mois d'avant soldé par un virement imprimé dans ce mois",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies données : 12 mois, 48 lignes reliées, sans raison."
+  },
+  {
+   "cas": "Mois au récapitulatif refusé, au lot inconnu, au virement introuvable, en double, pas classé avec certitude ou à un autre montant",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : récapitulatif non contrôlé, lot inconnu, total ou virement à un centime, virement en double ou pas sûr : ce mois seul."
+  },
+  {
+   "cas": "Virement du gérant en banque sans récapitulatif",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : « virement du gérant sans récapitulatif rapproché », aucun mois. Précision : si le virement tombe dans la fenêtre d'un mois lui-même refusé, seul ce mois est en doute (cas précédent)."
+  },
+  {
+   "cas": "Virement rendu : débit de la banque au nom du gérant, à n'importe quelle date de l'exercice",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : débit en février, en novembre, ou en janvier suivant : aucun mois."
+  },
+  {
+   "cas": "Débit du même montant qu'un virement du gérant, après lui et dans les jours de la configuration, sans nom du gérant (« rejet », « retour virement »)",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : même jour ou deux jours après : ce mois ; la veille, 65 jours après, ou un centime d'écart : rien."
+  },
+  {
+   "cas": "Ligne de banque dont le libellé nomme le gérant, mais classée ailleurs ou pas classée",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : classée ailleurs ou absente du classement : aucun mois."
+  },
+  {
+   "cas": "Solde du mois nul ou débiteur, compensé avec un autre lot",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : solde nul et solde débiteur : ce mois, « gardé ou compensé »."
+  },
+  {
+   "cas": "Solde d'avant pas soldé par un virement imprimé dans le mois, solde imprimé qui ne tombe pas juste, chaîne rompue avec le mois suivant, ligne de compte inconnue",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : solde d'avant versé en partie, solde faux, chaîne rompue, ligne inconnue : le mois en cause (et son voisin si la chaîne est rompue)."
+  },
+  {
+   "cas": "Jeu avec un document ou un solde à prouver, un compte rendu absent, un montant hors section, sans sens ou hors colonne",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : document à prouver, hors section, sans sens, hors colonne, compte rendu absent : aucun mois."
+  },
+  {
+   "cas": "Décembre versé en décembre, compte rendu suivant pas encore reçu",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies données : décembre relié sans compte rendu suivant."
+  },
+  {
+   "cas": "Décembre versé en janvier suivant ; virement de décembre rendu en janvier (banque de l'exercice seule lue)",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : versé en janvier : à prouver. Rendu en janvier : mieux que la limite écrite, la banque lue va jusqu'au 31 mars suivant, le débit est vu et bloque."
+  },
+  {
+   "cas": "Janvier : le solde de l'année d'avant est soldé par un virement imprimé daté de décembre, hors de la banque lue",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies données : janvier relié, son solde d'avant soldé par un virement imprimé de décembre."
+  },
+  {
+   "cas": "Loyer « pour mémoire » d'une autre année ou d'un autre mois que le compte rendu (arriéré, avance), mois non lu, ou révision, régularisation, taxe sans mois dans une liste où aucun loyer du mois n'est imprimé",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : novembre d'avant, mai, mars en plus d'avril, « LOYER » sans mois, révision seule : loyer du mois à prouver ; révision avec le loyer du mois : relié (vu aussi en juin sur les vraies données)."
+  },
+  {
+   "cas": "Régularisation de charges, ou taxe d'ordures ménagères (rappel d'une autre année possible), comprise dans un total de loyer",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : régularisation et taxe d'ordures ménagères : loyer à prouver."
+  },
+  {
+   "cas": "Loyer ou honoraires au sens inverse (annulation, remise), dans un mois payé",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : honoraires, TVA et assurance au crédit, loyer négatif : à prouver."
+  },
+  {
+   "cas": "Honoraires ou assurance dont le libellé imprime une autre année que l'exercice (une base de calcul dont les premiers chiffres ressemblent à une année n'en est pas une) ; TVA de ces honoraires",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : année d'avant avec ou sans mois ; année après la base, mois sans année, « rappel exercice antérieur » : à prouver ; base qui ressemble à une année : relié ; la TVA suit."
+  },
+  {
+   "cas": "Honoraires d'un mois dont le loyer n'est pas prouvé (arriéré, non lu)",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : loyer d'un autre mois ou non écrit : honoraires et TVA à prouver."
+  },
+  {
+   "cas": "Appel de copropriété, frais de déclaration de revenus fonciers, bien à part privée, dans un mois payé",
+   "conforme": true,
+   "resultat": "Copropriété et déclaration : conforme en test et sur les vraies données (6 + 1 lignes à prouver avec leur seule réserve). Part privée : essayé hors dépôt en retirant le lot de copropriété de la configuration : tout le bien à prouver, « part privée à répartir »."
+  },
+  {
+   "cas": "Ligne écartée (achat, travaux, nature à lire) dans un mois payé",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies données : 2 lignes écartées en mars, les 4 autres reliées."
+  },
+  {
+   "cas": "Gérant à un seul lot, sans récapitulatif",
+   "conforme": true,
+   "resultat": "Conforme : tests/compta-lotA77j.test.js inchangé et vert (statut et raison d'avant)."
+  },
+  {
+   "cas": "Statut du compte 467 du gérant",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : lignes du gérant reliées, part des autres lots à prouver ; virements en banque non touchés."
+  },
+  {
+   "cas": "Part des autres lots, plateformes, conciergerie ; montants, nombre d'écritures, soldes attendus",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies données : 67 écritures avant et après, solde attendu identique, part des autres lots à prouver."
+  },
+  {
+   "cas": "Même entrée, lignes de banque dans un autre ordre",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : classement et banque renversés : résultat identique."
+  },
+  {
+   "cas": "Assurance d'un mois dont le loyer n'est pas prouvé (arriéré, avance, mois non lu)",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : assurance à prouver avec le loyer du mois."
+  },
+  {
+   "cas": "Assurance au crédit : indemnité de loyers impayés ou remboursement",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : assurance au crédit : à prouver, loyer et honoraires reliés."
+  },
+  {
+   "cas": "Honoraires dont le libellé porte une année à deux chiffres",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : « 12 24 » : à prouver."
+  },
+  {
+   "cas": "Autre lot débiteur retenu sur le virement, lot meublé positif",
+   "conforme": true,
+   "resultat": "Conforme en test et sur les vraies données : 6 mois avec un autre lot débiteur, reliés."
+  },
+  {
+   "cas": "Acompte du propriétaire versé au gérant (débit)",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : débit au nom du gérant : aucun mois."
+  },
+  {
+   "cas": "Solde de décembre d'avant viré en janvier, sans récapitulatif de l'exercice",
+   "conforme": true,
+   "resultat": "Conforme en test (tests/compta-lotA26j4.test.js) : virement du 3 janvier sans récapitulatif : aucun mois."
+  }
+ ]
+}

@@ -506,9 +506,10 @@ const ligneOk = (l) => l && typeof l === 'object' && typeof l.id === 'string' &&
 /**
  * Op basebanque (robot « Classement » seulement) : lignes classées de l'année rangées, puis liens calculés avec les pièces
  * rangées. Réponse : des comptes seulement (journal public, règle 11).
- * @param {any} b { an, lignes } @param {{ depot?: any, porte?: () => Promise<any>, maintenant?: () => string }} [o]
+ * @param {any} b { an, lignes } @param {{ depot?: any, porte?: () => Promise<any>, maintenant?: () => string, relevesLusLe?: string }} [o]
+ *   relevesLusLe : date du dernier passage complet, donnée par un recalcul depuis la base (api/_compta_recalcul.js) ; sinon maintenant
  */
-export async function rangerBanque(b, { depot = depotSupabase(), porte = porteEcriture, maintenant = () => new Date().toISOString() } = {}) {
+export async function rangerBanque(b, { depot = depotSupabase(), porte = porteEcriture, maintenant = () => new Date().toISOString(), relevesLusLe } = {}) {
   const an = Number(b && b.an);
   if (!anOk(an)) return { ok: false, erreur: 'année illisible' };
   const ls = Array.isArray(b && b.lignes) ? b.lignes : null;
@@ -520,7 +521,7 @@ export async function rangerBanque(b, { depot = depotSupabase(), porte = porteEc
     regle: l.regle ?? null, type: l.type ?? null, pcg: l.pcg ?? null, bien: l.bien ?? null }));
   const le = maintenant();
   await porte();
-  await depot.etatEcrire(`base-banque:${an}`, { maj: le, lignes });
+  await depot.etatEcrire(`base-banque:${an}`, { maj: le, releves_lus_le: relevesLusLe || le, lignes });
   const relu = await depot.etatLire(`base-banque:${an}`);
   if (!relu || !Array.isArray(relu.lignes) || relu.lignes.length !== lignes.length) return { ok: false, erreur: 'base non relue après écriture' };
   /** @type {any} */ let r = null, er = null; try { r = await recalculerLiens(depot, an, le, lignes); } catch (e) { er = `banque rangée, liens ou verdicts non calculés : ${String((e && /** @type {any} */ (e).message) || e).slice(0, 80)}`; }
@@ -576,7 +577,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
       return x ? { ...l, verdict: x.verdict, raison: x.raison, pieces: x.pieces } : l; })
       .filter((/** @type {any} */ l) => filtre(l, [l.libelle], l.date) && (!a.verdict || l.verdict === a.verdict));
     if (frais) { /** @type {Record<string, number>} */ const cv = Object.fromEntries(VERDICTS.map((v) => [v, 0])); for (const l of lignes) if (l.verdict) cv[l.verdict]++; enPlus.compte_verdicts = cv; }
-    if (domaine) enPlus.note = 'domaine non appliqué : le journal de banque LMNP est rangé par compte (filtrer par type ou bien)'; if (b && b.maj) enPlus.maj = b.maj;
+    if (domaine) enPlus.note = 'domaine non appliqué : le journal de banque LMNP est rangé par compte (filtrer par type ou bien)'; if (b && b.maj) Object.assign(enPlus, { maj: b.maj, releves_lus_le: b.releves_lus_le || b.maj });
   } else if (table === 'plateformes') {
     // lot base 3 : vue à plat du jeu actif (faits rangés en ajout seul), aucun calcul ici ; q = nom de la plateforme
     // lot base 3g : noms connus = sources de la config rangées en faits (export ou factures), par id ou nom de lecteur
@@ -643,6 +644,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     if (!fr.ok) return { table, an, erreur: fr.raison === 'absente' ? 'liasse pas encore calculée pour cet exercice (FEC rangé et robot « Classement » requis)' : 'liasse à vérifier : calculée avant les dernières lignes, les derniers liens, le dernier FEC ou la dernière liasse déposée (noter_pieces ou robot « Classement » à relancer)', ms: Date.now() - t0 };
     lignes = l.cases.filter((/** @type {any} */ x) => (!a.statut || x.statut === a.statut) && (!a.theme || x.case === a.theme || x.formulaire === a.theme))
       .map((/** @type {any} */ x) => { const { prouve_centimes: pc, ...y } = x; const ok = x.statut === 'prouvee' && Number.isInteger(pc); return { ...y, montant: ok ? pc : null, montant_verifie: ok }; });
+    const jo = await (await import('./_compta_cases_lmnp.js')).joindreCases(depot, an, l, lignes); lignes = jo.lignes; enPlus.cases_journal = jo.cases_journal; // lot A26j-1 : cases lues au journal, à côté
     Object.assign(enPlus, { compte_liasse: l.compte, ordre_statuts: ORDRE_STATUTS, juge: l.juge, accuse: l.accuse || null, pages_illisibles: l.pages_illisibles || null, hors_lot: l.hors_lot, non_classes: l.non_classes, fec_jeu: l.fec_jeu, maj: l.maj,
       fin_lmnp: l.fin_lmnp || null, interets_courus: l.interets_courus || null, limite_39c: l.limite_39c || null, // lots A24a1, A59 ; lot A-5a-1 : ouverture, cessions, part privée
       montant_est: 'case prouvée seulement (centimes) ; « cabinet » = case du FEC du cabinet arrondie à l\'euro, « juge » = case lue sur la liasse déposée (euros)' });

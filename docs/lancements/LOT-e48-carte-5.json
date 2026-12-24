@@ -1,0 +1,140 @@
+{
+  "lot": "e48-carte-5",
+  "demande": [
+    "Coordinateur (23/12 22 h 36) : « Choix pour les écritures sans banque par nature : à-nouveaux = « repris du bilan déposé de l'an dernier », affectation du résultat = « prouvé par le procès-verbal ». Les deux sont comptés à part, jamais dans « juste ». Les 198 cases à 0 restent comptées à part, comme aujourd'hui. »",
+    "« Carte LMNP : prévois la même forme, sans la coder avant l'étape 26. Même dessin que la maquette validée par Franck ; si tu dois le changer vraiment, montre-moi une image d'abord. »",
+    "Lecture retenue (dite au coordinateur) : « comptés à part » = dans le groupe déjà à part des écritures sans banque par nature (aujourd'hui « par calcul »), dont la légende, l'étiquette de case et la raison de case deviennent « sans banque par nature » ; chaque écriture dit sa raison. Aucune couleur, barre ni compteur ajoutés : même dessin. Carte LMNP : rien codé. Libellé de l'à-nouveau : le bilan déposé n'est pas lu par l'appli (à-nouveaux lus dans le FEC de l'exercice précédent, journal-entite.js l.145) ; règle « rien de deviné » : l'écriture dit « Repris de la clôture de l'an dernier (FEC de l'exercice précédent) » ; les mots « bilan déposé » ne s'afficheront qu'après un lot qui lit le bilan déposé et le compare (dit au coordinateur). Affectation : « Prouvé par le procès-verbal »."
+  ],
+  "existant": "Cherché le 24/12 dans le dépôt : compta/preuves/preuve-case.js › classerEcriture classe aujourd'hui l'à-nouveau (origine « ouverture », écrit par compta/faits/journal.js › construireJournal depuis aNouveauxDuFec : soldes du FEC de l'exercice précédent, lignes « prouve » sauf celles marquées à prouver par journal-entite.js, ex. cfg.ouverture.a_prouver ou premier arrêté de relevé faux) en « à prouver » (« preuve = bilan de l'an dernier, pas encore reliée ») ; l'affectation du résultat (OD source « affectation-n1 », compta/faits/affectation.js, écrite seulement si le PV d'AG est lu, lignes « prouve », preuve « doc:<empreinte>:<version> fait:… » du PV) tombe dans « écriture sans ligne de banque ». Compteurs de la carte : api/_compta_cases_prouvees.js (juste, calcul, zero, a_prouver) ; légende : public/compta-accueil.js › carteCases.",
+  "preuve_de_fin": "Tests sur données inventées : à-nouveau dont les lignes des comptes de la case sont « prouve » = écriture « Repris de la clôture de l'an dernier (FEC de l'exercice précédent) », case comptée dans le groupe à part, jamais « juste » ; une ligne à prouver sur un compte de la case = case à prouver avec sa raison, même si d'autres lignes de l'à-nouveau sont prouvées ; affectation dont le PV est en base = « prouvé par le procès-verbal », PV montré comme pièce (lien du lot 4) ; PV absent de la base = à prouver ; case seulement banque = juste inchangée ; somme des compteurs = cases de la liste. npm test et tests d'écran 0 échec. Après mise en ligne : compteurs CHELSY et FCI 2025 lus par le fil Sites (aucun chiffre réel dans le dépôt).",
+  "cas_reels": [
+    {
+      "cas": "Chelsy 2025 : cases de bilan (capital, report à nouveau, banque, fournisseurs) avec l'à-nouveau tiré du FEC 2024 et des écritures de banque",
+      "attendu": "écritures de banque jugées comme avant ; à-nouveau « Repris de la clôture de l'an dernier (FEC de l'exercice précédent) » ; case dans le groupe à part si tout le reste est prouvé, jamais « juste »",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "FCI : ouverture.a_prouver marque à prouver les lignes d'à-nouveau SAUF celles des comptes de banque (journal-entite.js l.312)",
+      "attendu": "case d'un compte de banque : à-nouveau « repris de la clôture » (ligne prouvée) ; cases des autres comptes : à prouver avec la raison de config",
+      "piege": true,
+      "probabilite": "certain (FCI)"
+    },
+    {
+      "cas": "Ligne de résultat 120000/129000 de l'à-nouveau, calculée par aNouveauxDuFec depuis les classes 6-7 du FEC, et comptes remappés (reprise de comptes de config)",
+      "attendu": "jugée comme les autres lignes (statut « prouve » = repris de la clôture, ligne à prouver = à prouver) ; compte de la ligne = compte remappé, celui du journal",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Ligne d'à-nouveau marquée à prouver (cfg.ouverture.a_prouver, premier arrêté de relevé faux) sur un compte de la case",
+      "attendu": "case à prouver avec la raison de cette ligne",
+      "piege": true,
+      "probabilite": "certain (FCI)"
+    },
+    {
+      "cas": "Même écriture d'à-nouveau : ligne à prouver sur un compte A, lignes prouvées sur un compte B",
+      "attendu": "case du compte B dans le groupe à part ; case du compte A à prouver ; l'écriture montrée sous chaque case porte l'état jugé sur les comptes de cette case",
+      "piege": true,
+      "probabilite": "probable"
+    },
+    {
+      "cas": "Affectation du résultat écrite depuis le PV lu (source « affectation-n1 »), PV en base",
+      "attendu": "« prouvé par le procès-verbal », PV en pièce avec son lien ; case dans le groupe à part",
+      "piege": false,
+      "probabilite": "certain (Chelsy, FCI si PV lu)"
+    },
+    {
+      "cas": "PV cité par l'affectation mais absent de la base, ou ligne d'affectation non « prouve »",
+      "attendu": "à prouver avec la raison (document absent de la base / ligne non prouvée)",
+      "piege": true,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "Affectation non prouvée (PV non lu) : aucune écriture d'affectation dans le journal ; pièce d'affectation du cabinet seulement en statut",
+      "attendu": "rien de nouveau : les cases restent comme aujourd'hui (à prouver selon leurs autres écritures)",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "FEC de l'exercice précédent absent : aucun à-nouveau",
+      "attendu": "rien de changé",
+      "piege": false,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Case seulement de banque + pièce",
+      "attendu": "« juste » inchangé",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Case à 0 sans écriture (la plupart des cases chez Chelsy)",
+      "attendu": "« à 0 sans écriture » à part, inchangé",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Case non « juste » au calcul de la liasse (statut à prouver ou écart)",
+      "attendu": "toujours à prouver, quelle que soit la classe de ses écritures",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Case dont une part ne vient d'aucun compte (casesSansCompte)",
+      "attendu": "toujours à prouver, même avec un à-nouveau ou un PV",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Ancien écran en cache recevant un état d'écriture nouveau (reprise, pv)",
+      "attendu": "évité : versions de compta.html et sw.js montées ; un état inconnu s'affiche comme « à prouver », jamais comme juste",
+      "piege": true,
+      "probabilite": "certain sans montée"
+    },
+    {
+      "cas": "Carte LMNP (même forme demandée plus tard)",
+      "attendu": "rien codé avant l'étape 26 ; la même forme est notée dans le compte rendu",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Affectation dont la ventilation entre reports à nouveau s'appuie sur un solde d'ouverture à prouver (FCI)",
+      "attendu": "affectation à prouver (« ventilation appuyée sur un à-nouveau à prouver ») si une ligne d'à-nouveau d'un compte de l'affectation n'est pas prouvée ; jamais « prouvé par le procès-verbal »",
+      "piege": true,
+      "probabilite": "probable (FCI)"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "écriture d'à-nouveau sans lignes ou lignes sans statut : à prouver (« ligne non prouvée ») ; preuve d'affectation sans jeton doc: : à prouver ; probabilité faible (formes écrites par le robot)",
+    "service_sature": "inchangé : base lente = 503 phrase française, coupure 15 s (lots 2 et 3) ; probabilité possible",
+    "donnee_absente": "PV absent de la base : à prouver (faible) ; FEC d'avant absent : aucun à-nouveau, rien de changé (possible)"
+  },
+  "avis_avant_code": {
+    "relecteur": "a622a81daa12831ee (agent sonnet indépendant, lecture seule ; 2e avis, le 1er af84512e49fef648e disait « non » : libellé « bilan déposé » non lu, cas FCI banques, renommages, ligne de résultat ; corrigés)",
+    "verdict": "pro",
+    "avis": "La fiche n'affiche que ce qui est lu (FEC de l'exercice précédent, procès-verbal en base) et aucune case ne devient « juste » par un à-nouveau ou un PV. Au code, juger l'à-nouveau compte par compte, renommer aussi la règle de l'API et tester une affectation appuyée sur une ouverture à prouver."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lots e48-carte-3 et e48-carte-4 relus « pro » et en recette (bcf330b7), même branche"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/preuves/preuve-case.js, api/_compta_cases_prouvees.js, public/compta-accueil.js, tests/e48-*.test.js : modifiés seulement par les lots e48 de ce fil ; origin/recette fusionnée juste avant"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "journal rangé (à-nouveaux et affectation déjà écrits par le robot « Journal de banque ») et fiches doc: en base, lus en lecture seule par la route existante ; tests sur données inventées"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "classement d'affichage seulement : aucun montant, statut ni jeu écrit ; une case ne devient jamais « juste » par un à-nouveau ou un PV"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert des commits de code ; aucune donnée écrite"
+    }
+  }
+}

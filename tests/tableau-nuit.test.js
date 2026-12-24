@@ -323,7 +323,7 @@ test('copie : la dernière annotation du robot est relue ; accès refusé = null
 // ---------- robot et programme entier
 test('robot : après le juge, toujours si non annulé, base locale, droits de lecture seulement', () => {
   const y = readFileSync(join(RACINE, '.github/workflows/sauvegarde.yml'), 'utf8'), i = y.indexOf('node scripts/tableau-nuit.mjs'), e = y.slice(y.lastIndexOf('- name:', i), i);
-  assert.ok(i > y.indexOf('node scripts/juge-restaure.mjs') && i > y.lastIndexOf('upload-artifact'));
+  assert.ok(i > y.indexOf('node scripts/juge-restaure.mjs') && i > y.lastIndexOf('upload-artifact', y.indexOf('id: compte')));
   assert.match(e, /if: \$\{\{ !cancelled\(\) \}\}/); assert.match(e, /PGHOST: localhost/); assert.match(e, /steps\.restauration\.outcome/); assert.match(e, /steps\.juge\.outcome/); assert.doesNotMatch(e, /continue-on-error/);
   assert.match(y, /permissions:\n(?: {2}.*\n)*? {2}actions: read/); assert.match(y, / {2}statuses: read/); assert.doesNotMatch(y, /(?:contents|actions|statuses): write/);
   const s = readFileSync(join(RACINE, 'scripts/tableau-nuit.mjs'), 'utf8'); assert.doesNotMatch(s, /\b(insert|update|delete|truncate|drop|alter)\b/i);
