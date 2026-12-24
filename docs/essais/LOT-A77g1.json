@@ -1,6 +1,6 @@
 {
  "lot": "A77g1",
- "code": "207bd70ec040c310ba09ff0519830d5c76bd65a7",
+ "code": "70aa77dcd4a9404d7339c9a1e690e88fefe856db",
  "cas": [
   {
    "cas": "Vrai LMNP 2025 : un seul compte 408 d'ouverture (408100, sans auxiliaire), au crédit ; dans le FEC 2024 rangé (jeu « fec » de 2024), une seule écriture de clôture datée du 31/12/2024, journal du cabinet, hors journal d'ouverture, qui le crédite : honoraires (622600) au débit, 408100 au crédit, même montant ; libellé « FNP … BILAN 2024 ».",
@@ -75,7 +75,7 @@
   {
    "cas": "Année sans 408 d'ouverture.",
    "conforme": true,
-   "resultat": "tests/compta-lotA77g1.test.js « année sans 408 d'ouverture » : od et comptes vides ; tests existants du journal (suite voisine) verts : seuls changés tests/compta-lotA77d.test.js:132 (408100 → 401000, permis par la fiche) et :229 (11 → 12 versions, conséquence de l'entrée VERSIONS exigée par la fiche), plus tests/regles-choix.json (nouvelle ligne du choix, deux pannes recopiées avec le champ faits ajouté)."
+   "resultat": "tests/compta-lotA77g1.test.js « année sans 408 d'ouverture » : od et comptes vides ; après fusion de la recette (70aa77dc) : suite voisine 2917 réussis, 3 échecs connus Scans ; tests existants du journal verts : seuls changés tests/compta-lotA77d.test.js:132 (408100 → 401000, permis par la fiche) et :229 (11 → 12 versions, conséquence de l'entrée VERSIONS exigée par la fiche), plus tests/regles-choix.json (nouvelle ligne du choix, deux pannes recopiées avec le champ faits ajouté)."
   },
   {
    "cas": "Charge de l'an dernier extournée : ligne de banque de N classée sur un compte de charge que l'extourne crédite (paiement possible de la facture 408).",
