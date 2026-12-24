@@ -234,6 +234,9 @@
     ".journal.listes.extournes_ouverture.causes": {
      "vide": true
     },
+    ".lettrage.erreur": {
+     "absent": true
+    },
     ".journal.prets": {
      "liste": true
     },
@@ -800,6 +803,33 @@
     ".journal.sans_justificatif.total",
     ".journal.version",
     ".maj",
+    ".lettrage",
+    ".lettrage.comptes",
+    ".lettrage.comptes[]",
+    ".lettrage.comptes[].compte",
+    ".lettrage.comptes[].familles",
+    ".lettrage.comptes[].familles[]",
+    ".lettrage.comptes[].groupes",
+    ".lettrage.comptes[].groupes[]",
+    ".lettrage.comptes[].groupes[].date_versement",
+    ".lettrage.comptes[].groupes[].lettre",
+    ".lettrage.comptes[].groupes[].sources",
+    ".lettrage.comptes[].groupes[].sources[]",
+    ".lettrage.comptes[].raisons",
+    ".lettrage.comptes[].raisons[]",
+    ".lettrage.comptes[].raisons[].famille",
+    ".lettrage.comptes[].raisons[].raison",
+    ".lettrage.comptes[].sans_lettre",
+    ".lettrage.comptes[].sans_lettre.lignes",
+    ".lettrage.comptes[].sans_lettre.montant",
+    ".lettrage.comptes[].sans_lettre.raisons",
+    ".lettrage.comptes[].sans_lettre.raisons[]",
+    ".lettrage.comptes[].sans_lettre.raisons[].lignes",
+    ".lettrage.comptes[].sans_lettre.raisons[].montant",
+    ".lettrage.comptes[].sans_lettre.raisons[].raison",
+    ".lettrage.note",
+    ".lettrage.statut",
+    ".lettrage.version",
     ".ouverture.controle",
     ".ouverture.controle.compteurs",
     ".ouverture.controle.compteurs.cases",

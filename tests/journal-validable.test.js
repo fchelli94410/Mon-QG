@@ -271,6 +271,12 @@ test('extourne d\'ouverture : une cause gardée ou une liste absente bloque ; un
   assert.deepEqual(abime((v) => { delete v.journal.listes.extournes_ouverture; }), [`${C}=absent(1)`]);
 });
 
+test('lettrage provisoire : une donnée ; en erreur, il bloque', () => {
+  const bon = { version: 'x', statut: 'provisoire', note: 'x', comptes: [{ compte: 'x', familles: ['x'], raisons: [{ famille: 'x', raison: 'x' }], groupes: [{ lettre: 'AA', date_versement: null, sources: ['x'] }], sans_lettre: { lignes: 1, montant: 0, raisons: [{ raison: 'x', lignes: 1, montant: 0 }] } }] };
+  assert.deepEqual(abime((v) => { v.lettrage = bon; }), []);
+  assert.equal(abime((v) => { v.lettrage = { ...bon, erreur: 'calcul impossible', comptes: [] }; }).filter((x) => x.startsWith('.lettrage.erreur=')).length, 1);
+});
+
 test('réglages : lus dans la configuration, prêts et intérêts courus compris', () => {
   assert.equal(REGLAGES.journaux, req('../config/journal-entites.json')); assert.equal(REGLAGES.prets, req('../config/classement.json').prets); assert.equal(REGLAGES.courus, req('../config/fin-lmnp.json').regularisation.comptes['1648']);
 });
