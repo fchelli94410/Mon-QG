@@ -14,6 +14,7 @@
 // « Payé par un gérant » attend le lot 3 du plan (comptes rendus des gérants rangés en faits) : non produit ici.
 import { net, apresDe, AVANT_J, APRES_J, APRES_AVIS_J } from './joindre.js';
 import { jugerParContrat } from './contrat-loyer.js';
+import { pieceVerifiee } from './piece-verifiee.js';
 
 // verdicts-2 (lot A-16) : champs ajoutés pour le jeu « classement » : montant_ocr et biens (reliee), domaines (reliee, perso),
 // contrepartie (annule) ; un seul calcul : le classement lit ces champs, jamais les pièces
@@ -102,7 +103,7 @@ export function jugerLignes(lignes, liens, pieces, contrats = {}, reglage = null
       const cles = ps.map((p) => p.cle), autres = ps.filter((p) => p.domaine !== 'lmnp');
       const domaines = [...new Set(ps.map((p) => String(p.domaine)))].sort();
       // A-16 : montant_ocr = au moins une pièce dont le montant n'est lu que par OCR (lot 18), jamais vérifié sur son texte
-      if (!autres.length) return { ligne: l.id, verdict: 'reliee', raison: `pièce${ps.length > 1 ? 's' : ''} ${ps.map(decrit).join(' ; ')}`, pieces: cles, montant_ocr: ps.some((p) => p.montant_verifie !== true), biens: [...new Set(ps.map((p) => p.bien).filter((b) => b != null && b !== '').map(String))].sort(), domaines };
+      if (!autres.length) return { ligne: l.id, verdict: 'reliee', raison: `pièce${ps.length > 1 ? 's' : ''} ${ps.map(decrit).join(' ; ')}`, pieces: cles, montant_ocr: ps.some((p) => !pieceVerifiee(p)), biens: [...new Set(ps.map((p) => p.bien).filter((b) => b != null && b !== '').map(String))].sort(), domaines };
       if (autres.length === ps.length) return { ligne: l.id, verdict: 'perso', raison: `pièce ${[...new Set(autres.map((p) => p.domaine))].join('/')} : ${ps.map(decrit).join(' ; ')}`, pieces: cles, domaines };
       return { ligne: l.id, verdict: 'a-prouver', raison: `pièces de domaines différents reliées à la ligne (${[...new Set(ps.map((p) => p.domaine))].join(', ')})`, pieces: cles };
     }

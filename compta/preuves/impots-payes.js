@@ -11,6 +11,7 @@
 import { VERSION_IMMEUBLES } from './immeubles-cedes.js';
 import { dateOk } from './ligne-fec.js';
 import { VERSION_IMPOTS } from './impots-taxes.js';
+import { pieceVerifiee } from './piece-verifiee.js';
 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const sansAccent = (/** @type {any} */ s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -115,7 +116,7 @@ export function impotsPayes({ an, declares, taxes, pieces, ouvertures, deja, uni
     if (!(String(u.date) >= String(x.date))) return 'débit antérieur à l\'avis';
     if (x.avis !== -u.montant || x.montant !== x.avis) return 'montant de l\'avis différent du débit';
     const ps = pieces.parCle.get(String(x.piece)) || [], p = ps[0], siennes = (Array.isArray(u.pieces) ? u.pieces : []).map(String);
-    if (ps.length !== 1 || siennes.length !== 1 || siennes[0] !== String(x.piece) || p.domaine !== 'lmnp' || p.montant !== x.avis || p.montant_verifie !== true || p.date !== x.date || !p.empreinte_fichier) return 'pièce ou lien changé depuis le calcul de la liasse';
+    if (ps.length !== 1 || siennes.length !== 1 || siennes[0] !== String(x.piece) || p.domaine !== 'lmnp' || p.montant !== x.avis || !pieceVerifiee(p) || p.date !== x.date || !p.empreinte_fichier) return 'pièce ou lien changé depuis le calcul de la liasse';
     const b = bien(x.bien);
     if (!b || bien(p.bien) !== b) return 'avis d\'un autre bien';
     // seule réserve admise : pas de copropriété, sans effet sur la taxe

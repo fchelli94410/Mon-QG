@@ -27,6 +27,7 @@
 //  - règle « gerant-1:periode » : même période imprimée sur la pièce et sur la ligne du gérant, même montant, une ligne et une pièce.
 import { motsDuVendeur, net, TYPES_DEPENSE, libellesVendeurs, MOTS_VIDES } from './joindre.js';
 import { MOTS_METIER } from './ecarts.js';
+import { pieceVerifiee, pieceLueOcr } from './piece-verifiee.js';
 
 export const VERSION_GERANTS = 'gerants-4';
 // relecture du lot 26 : noms de métier, jamais seuls la preuve d'un vendeur (en plus des mots de métier du lot 23)
@@ -123,7 +124,7 @@ export function relierGerants({ pieces, liens, gerants, biens = [], fenetre = [-
     .filter((l) => l && l.controlee === true && l.classe === 'depense' && l.sens === 'debit' && Number.isInteger(l.montant) && l.fait && dateDe(l))
     .map((l) => ({ ...l, source: g.source, d: dateDe(l), b: cle(l.bien), lib: ` ${net(l.libelle)} ` })));
   const lienDe = new Map((liens || []).map((x) => [x.piece, x]));
-  const libres = (pieces || []).filter((p) => p && p.domaine === 'lmnp' && TYPES_DEPENSE.includes(String(p.type)) && (p.montant_verifie === true || p.montant_ocr === true) && Number.isInteger(p.montant) && p.montant > 0 && /^\d{4}-\d\d-\d\d$/.test(String(p.date || ''))
+  const libres = (pieces || []).filter((p) => p && p.domaine === 'lmnp' && TYPES_DEPENSE.includes(String(p.type)) && (pieceVerifiee(p) || pieceLueOcr(p)) && Number.isInteger(p.montant) && p.montant > 0 && /^\d{4}-\d\d-\d\d$/.test(String(p.date || ''))
     && (p.bien || p.bien_du_dossier) && lienDe.has(p.cle) && !lienDe.get(p.cle).ligne);
   const dansFenetre = (/** @type {any} */ l, /** @type {any} */ p) => jours(l.d, p.date) >= fenetre[0] && jours(l.d, p.date) <= fenetre[1];
   const cands = new Map(libres.map((p) => {
@@ -141,7 +142,7 @@ export function relierGerants({ pieces, liens, gerants, biens = [], fenetre = [-
   const prisAuMontant = new Map();
   for (const p of libres) for (const l of /** @type {any[]} */ (cands.get(p.cle))) if (l.montant === p.montant) prisAuMontant.set(l.fait, (prisAuMontant.get(l.fait) || 0) + 1);
   const res = new Map();
-  const poser = (/** @type {any} */ p, /** @type {any[]} */ ls, /** @type {string} */ regle, /** @type {number|null} */ part = null) => res.set(p.cle, { gerant: { source: ls[0].source, faits: ls.map((l) => l.fait), ...(part != null ? { part, reste: p.montant - part } : {}) }, regle: p.montant_verifie === true ? regle : `${regle}+ocr`, raison: null });
+  const poser = (/** @type {any} */ p, /** @type {any[]} */ ls, /** @type {string} */ regle, /** @type {number|null} */ part = null) => res.set(p.cle, { gerant: { source: ls[0].source, faits: ls.map((l) => l.fait), ...(part != null ? { part, reste: p.montant - part } : {}) }, regle: pieceVerifiee(p) ? regle : `${regle}+ocr`, raison: null });
   for (const p of libres) {
     const c = /** @type {any[]} */ (cands.get(p.cle));
     if (!c.length) continue;

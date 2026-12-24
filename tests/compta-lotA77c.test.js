@@ -109,7 +109,7 @@ test('intérêts courus : écriture reprise telle quelle, 164800 ou 168840 selon
 
 test('séjours à recevoir : net au 418, commission en charge, brut en produit ; commission nulle : deux lignes', () => {
   const r = F({ sejours: sej([os('s1', 24000, 6000), os('s2', 500, 0)]) });
-  assert.deepEqual(montants(r), [['regul-418-s1', ['418100', 24000, 0], ['622000', 6000, 0], ['706000', 0, 30000]], ['regul-418-s2', ['418100', 500, 0], ['706000', 0, 500]]]);
+  assert.deepEqual(montants(r), [['regul-418-s1', ['418100', 24000, 0], ['622620', 6000, 0], ['706000', 0, 30000]], ['regul-418-s2', ['418100', 500, 0], ['706000', 0, 500]]]);
   assert.deepEqual([fam(r, 'sejours-a-recevoir').etat, fam(r, 'sejours-a-recevoir').total], ['complete', 24500]);
 });
 

@@ -40,6 +40,7 @@ import { motsDuVendeur, net } from './joindre.js';
 import { MOTS_METIER } from './ecarts.js';
 import { DOMAINES } from '../../api/_pieces_taux.js';
 import { refusPart } from './quote-part.js';
+import { pieceVerifiee } from './piece-verifiee.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').regularisation;
@@ -230,7 +231,7 @@ function piecesRegul({ val, source, fin, debut, cfg, cause, elem, el, rsQp, pror
     const pa = paiementDe(p, n, { ligneDe, usage, gDe, liensDuFait, montantDe, fin, debut });
     const paye = pa.etat === 'paye';
     /** @type {string[]} */ const commun = [...rsQp(p.bien || p.bien_du_dossier)];
-    if (p.montant_verifie !== true) commun.push(R('montant-non-verifie'));
+    if (!pieceVerifiee(p)) commun.push(R('montant-non-verifie'));
     if (!immoLue) commun.push(R('source-non-fournie'));
     const base = { cle: p.cle, piece: p.cle, mots: motsDe([p.vendeur]), contrepartie: null };
     // lot A-5a-2b2b (MOYEN) : une immobilisation n'est jamais une charge constatée d'avance : cause sur le 486, jamais un élément
@@ -295,7 +296,7 @@ function piecesRegul({ val, source, fin, debut, cfg, cause, elem, el, rsQp, pror
     }
     // montant non vérifié sur le texte : cause même sans élément (jamais « egal » sur une pièce au montant non vérifié)
     const ici = p.date <= fin ? '401' : '408';
-    if (p.montant_verifie !== true && !el[ici].some((/** @type {any} */ x) => x.cle === p.cle)) cause(ici, R('montant-non-verifie'), { cle: p.cle });
+    if (!pieceVerifiee(p) && !el[ici].some((/** @type {any} */ x) => x.cle === p.cle)) cause(ici, R('montant-non-verifie'), { cle: p.cle });
   }
   return sansEffet;
 }

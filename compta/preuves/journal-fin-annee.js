@@ -10,15 +10,18 @@
 import { createRequire } from 'node:module';
 import { memeBien } from '../../api/_meme_bien.js';
 import { compteDette, contextePieces } from './compte-piece.js';
+import { compteLoyer } from './journal-plateformes.js';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const FIN = req('../../config/fin-lmnp.json'), REG = FIN.regularisation;
 /** @type {any} */ const PLAN = req('../../config/plan-comptable-lmnp.json');
-export const VERSION_FIN_ANNEE = 'journal-fin-annee-5'; // lot lmnp-date-piece-1 : date de pièce de la dette 401 (3) ; lot A77-b11 : jamais une dotation sans son immobilisation (4) ; lot A77-b12 : sorties de biens listées (5)
+export const VERSION_FIN_ANNEE = 'journal-fin-annee-6'; // lot lmnp-date-piece-1 : date de pièce de la dette 401 (3) ; lot A77-b11 : jamais une dotation sans son immobilisation (4) ; lot A77-b12 : sorties de biens listées (5) ; lot sejour-compte-bien-1 : séjour au compte de son logement (6)
 
 const NON_CALCULEES = [
   'part privée des biens à usage mixte', 'factures non parvenues (408)', 'produits constatés d\'avance (487)', 'versements de plateformes en transit', 'créances sur les gérants',
   'reprise des extournes et règlement des dettes (401) dans le journal de l\'exercice suivant', 'partage des échéances de prêt (intérêts, assurance)'];
+const COMMISSION = PLAN.charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions');
+const SANS_COMPTE = 'compte de loyer du logement non trouvé : compte général gardé';
 const TOTAL = 'total différent', DOUBLE = 'source en double';
 /** compte d'immobilisation → compte de ses amortissements et bien du plan ; un terrain n'en a pas */
 const AMORT = new Map(Object.values(PLAN.immobilisations).filter((c) => c && typeof c === 'object').flatMap((c) => Object.entries(c)).filter(([, /** @type {any} */ x]) => x && x.compte && x.amort).map(([bien, /** @type {any} */ x]) => [x.compte, { amort: x.amort, bien }]));
@@ -155,8 +158,19 @@ function oublis(r) {
     .sort((a, b) => parTexte(cle(a), cle(b)));
 }
 
-/** écritures déjà faites par regularisation.js (intérêts courus, séjours) @param {string} nom @param {string} c @param {any} r @param {number} an */
-function reprises(nom, c, r, an) {
+/**
+ * séjour à recevoir (lot sejour-compte-bien-1) : comptes du module → compte de loyer du logement et compte des commissions, comme les autres
+ * séjours ; logement non trouvé = compte général gardé, « à prouver » avec sa raison. Séjour retrouvé par sa source exacte, une seule fois
+ * @param {any} o écriture déjà contrôlée @param {any} r résultat du module @param {number} an @param {any} biensConnus @returns {{ comptes: Record<string, string>, raison: string | null }}
+ */
+function rangement(o, r, an, biensConnus) {
+  const d = REG.comptes['418'], siens = (Array.isArray(r.sejours) ? r.sejours : []).filter((/** @type {any} */ s) => objet(s) && o.source === `regul-418-recevoir-${an}-${s.plateforme}-${s.code}`);
+  const bien = siens.length === 1 && texte(siens[0].bien) ? siens[0].bien : null, loyer = bien && Array.isArray(biensConnus) ? compteLoyer(bien, biensConnus) : null;
+  return { comptes: { [d.compte_commission]: String(COMMISSION.compte), ...(loyer ? { [d.compte_produit]: loyer } : {}) }, raison: loyer ? null : SANS_COMPTE };
+}
+
+/** écritures déjà faites par regularisation.js (intérêts courus, séjours) @param {string} nom @param {string} c @param {any} r @param {number} an @param {any} [biensConnus] */
+function reprises(nom, c, r, an, biensConnus) {
   const f = nouvelle(nom);
   if (fermee(f, r, an)) return f;
   if (!Array.isArray(r.od) || !r.od.every(objet)) return fermer(f, 'refusee', ['écritures illisibles']);
@@ -177,11 +191,13 @@ function reprises(nom, c, r, an) {
     const d = defaut(o, a, an);
     if (texte(o.source)) f.recues.push(o.source);
     if (d) { ecarter(f, o.source, montant(o), d); continue; }
-    const prouve = entier && r.statut === 'prouve' && (o.statut === undefined || o.statut === 'prouve') && o.lignes.every((/** @type {any} */ l) => l.statut === 'prouve' && !l.raison);
+    const rang = c === '418' ? rangement(o, r, an, biensConnus) : { comptes: /** @type {Record<string, string>} */ ({}), raison: null };
+    const prouve = !rang.raison && entier && r.statut === 'prouve' && (o.statut === undefined || o.statut === 'prouve') && o.lignes.every((/** @type {any} */ l) => l.statut === 'prouve' && !l.raison);
     const rs = [...new Set(enClair(o.lignes.map((/** @type {any} */ l) => l.raison).filter(texte), REG.raisons))];
+    if (rang.raison) rs.push(rang.raison);
     const v = { statut: prouve ? 'prouve' : 'a-prouver', raison: prouve ? null : rs.join(' ; ') || 'montant à prouver selon le module d\'origine' };
     f.proposees.push({ montant: montant(o), regul: c, od: { journal: o.journal, date: o.date, piece: texte(o.piece) ? o.piece : o.source, source: o.source, lib: texte(o.lib) ? o.lib : REG.comptes[c].nom, statut: v.statut,
-      lignes: o.lignes.map((/** @type {any} */ l) => ({ compte: l.compte, debit: l.debit, credit: l.credit, ...v })) } });
+      lignes: o.lignes.map((/** @type {any} */ l) => ({ compte: rang.comptes[l.compte] || l.compte, debit: l.debit, credit: l.credit, ...v })) } });
   }
   return f;
 }
@@ -298,7 +314,7 @@ const extourne = (o, an) => ({ ...o, date: `${an + 1}-01-01`, source: `extourne-
 function assembler(e) {
   if (!e || !Number.isInteger(e.an)) throw new Error('exercice illisible');
   const { an } = e;
-  const fs = [dotations(e), reprises('interets-courus', '1648', e.interetsCourus, an), reprises('sejours-a-recevoir', '418', e.sejours, an), avances(e.chargesAvance, an), dettesFournisseurs(e), sorties(e)];
+  const fs = [dotations(e), reprises('interets-courus', '1648', e.interetsCourus, an), reprises('sejours-a-recevoir', '418', e.sejours, an, e.biensConnus), avances(e.chargesAvance, an), dettesFournisseurs(e), sorties(e)];
   /** @type {Map<string, number>} */ const vues = new Map();
   for (const s of fs.flatMap((f) => f.recues)) vues.set(s, (vues.get(s) || 0) + 1);
   /** @type {any[]} */ const od = [], extournes = [];
