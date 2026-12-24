@@ -1,11 +1,11 @@
 {
  "lot": "VR-1d",
- "code": "6cd3f457f80ea90d871508e42f96fc0b803d9774",
+ "code": "d4680549342156d81ba90c6d1eacd84834d5f158",
  "cas": [
   {
    "cas": "Un seul grand livre, inventaire refait depuis lui (la société concernée en 2025)",
    "conforme": true,
-   "resultat": "tests/inventaire-grand-livre.test.js, essai 1 : inventaire repris et cité, champ gl_docs = le document du grand livre, pièces d'inventaire présentes au journal"
+   "resultat": "tests/inventaire-grand-livre.test.js, essai 1 : inventaire repris et cité, champ gl_docs = le document du grand livre, points d'inventaire présents au journal"
   },
   {
    "cas": "Passage refait sans rien de neuf",
@@ -80,7 +80,7 @@
   {
    "cas": "Journal provisoire de l'année commencée, sans grand livre ni inventaire",
    "conforme": true,
-   "resultat": "Essais existants du journal provisoire, non modifiés, réussis (1 500 essais voisins, 0 échec)"
+   "resultat": "Essais existants du journal provisoire, non modifiés, réussis (essais des fichiers qui citent ces modules, 0 échec, rejoués sur la version fusionnée avec la recette)"
   },
   {
    "cas": "Passage depuis la base pendant la coupure",
