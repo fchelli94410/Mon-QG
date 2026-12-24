@@ -1,6 +1,6 @@
 {
  "lot": "cca-ouverture-1",
- "code": "e8c3779d092857e0e25afbc8ecd3518eb0c5c66a",
+ "code": "1f2a0d3cbf46b2e850ad1e537fae97de187d02ec",
  "cas": [
   {
    "cas": "FCI, vraie forme : un solde 486 à l'ouverture, une seule pièce au 31/12 qui débite le 486 et crédite deux comptes de classe 6",
@@ -20,12 +20,12 @@
   {
    "cas": "Pièce dont une autre ligne n'est pas en classe 6 (TVA, fournisseur, banque)",
    "conforme": true,
-   "resultat": "tests/cca-ouverture.test.js, données inventées : ligne de TVA, ligne de fournisseur : rien d'écrit, cause dite."
+   "resultat": "tests/cca-ouverture.test.js, données inventées : ligne de TVA, de fournisseur, compte de charge mal formé : rien d'écrit, cause dite."
   },
   {
    "cas": "Pièce déséquilibrée ou ligne de charge au débit dans la même pièce",
    "conforme": true,
-   "resultat": "tests/cca-ouverture.test.js, données inventées : pièce déséquilibrée, charge au débit : rien d'écrit, cause dite."
+   "resultat": "tests/cca-ouverture.test.js, données inventées : pièce déséquilibrée dans un sens ou dans l'autre, charge au débit : rien d'écrit, cause dite."
   },
   {
    "cas": "486 crédité au 31/12 (correction, annulation)",
@@ -140,7 +140,7 @@
   {
    "cas": "Plusieurs lignes d'ouverture sur le même 486",
    "conforme": true,
-   "resultat": "tests/cca-ouverture.test.js, données inventées : deux lignes sans tiers : reprises ensemble ; tiers imprimé : rien, cause dite."
+   "resultat": "tests/cca-ouverture.test.js, données inventées : deux lignes sans tiers : reprises ensemble ; tiers imprimé, même compensé : rien, cause dite."
   },
   {
    "cas": "486 débité un autre jour que le 31/12 et encore au solde",
