@@ -1,0 +1,67 @@
+{
+ "lot": "ecrans-lent-1",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant a9e37ef8651a9bc0c",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "b3f4f4216971861880e2e16b41846b0f5d87f08f",
+ "relu": "528deda95f205b673dc5644b37a2480ae0a77353",
+ "rapport": "docs/lots/LOT-ecrans-lent-1-relecture.md",
+ "rapport_sha256": "513997c91d09cbe184767c41c15680ae9a81fad8423eebf897bde6fd22c025f7",
+ "regles_comptables": "aucune : essais d’écran, aucun fichier de l’appli",
+ "fin": {
+  "points": [
+   {
+    "demande": "« Corrige la cause prouvée, sans retirer l'essai ni ajouter une simple attente plus longue » (coordinateur, 24/12 4 h 18 UTC). Il s’agit de l’essai d’écran de l’étape 49 qui a bloqué le passage de recette 51494975830.",
+    "fait": true,
+    "preuve": "tests/ecrans-gardes.test.js : l’horloge n’avance qu’une fois les réponses rendues ; aucun essai retiré, deux ajoutés ; tests/ecrans-gardes.test.js « ecrans-lent-1 : l’attente des réponses échoue clairement… » et « 49-1 : carte ouverte… (réponses en 700 ms) »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "réponses immédiates, comme aujourd’hui",
+    "fait": true,
+    "preuve": "fichier entier, réponses immédiates : 64 essais joués, 64 réussis, aucun sauté"
+   },
+   {
+    "cas": "réponses en 250 ms puis en 700 ms (machine GitHub chargée)",
+    "fait": true,
+    "preuve": "fichier entier avec toutes les réponses retardées de 250 ms, puis de 700 ms : 64 réussis sur 64 à chaque fois ; avant le lot, cinq rouges"
+   },
+   {
+    "cas": "lecture muette exprès pendant plus de 20 s",
+    "fait": true,
+    "preuve": "les essais « serveur muet » d’avant sont gardés tels quels et passent ; ils exigent toujours le bandeau après 20 s"
+   },
+   {
+    "cas": "lecture qui ne finit jamais sans être voulue",
+    "fait": true,
+    "preuve": "essai permanent : réponse retenue 3 s, attente bornée à 1 s, échec « réponses jamais rendues »"
+   },
+   {
+    "cas": "vrai défaut : une vue quittée compte encore",
+    "fait": true,
+    "preuve": "panne posée dans une copie (lectures quittées jamais oubliées) : les deux essais « vue quittée » échouent"
+   },
+   {
+    "cas": "fiche préparée en fond, 600 ms après l’affichage, muette",
+    "fait": true,
+    "preuve": "une demande de fiche muette arrive au serveur, puis aucun bandeau ; panne posée (fiche en fond surveillée) : l’essai échoue sur « préparée en fond »"
+   },
+   {
+    "cas": "page fermée ou rechargée avant la fin d’une réponse, ou avant qu’une réponse muette soit relâchée",
+    "fait": true,
+    "preuve": "essai permanent : page fermée puis réponse relâchée, compte à zéro ; panne posée (page fermée comptée) : quatre essais échouent"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "réponse coupée exprès : les essais « réponse coupée » d’avant passent, inchangés",
+   "service_sature": "tests/ecrans-gardes.test.js « ecrans-lent-1 : l’attente des réponses échoue clairement… » et « 49-1 : carte ouverte… (réponses en 700 ms) » : réponses retardées de 250 et 700 ms, 64 essais sur 64",
+   "donnee_absente": "Chromium absent : essais sautés ici, refusés en recette par scripts/tests-ecran.mjs, inchangé"
+  },
+  "tests": "npm test entier le 24/12/2026 sur le code de ce lot : 0 échec sur 9590 essais, 253 sautés (clé des vraies données absente sur ce poste, faits en recette) ; syntaxe, eslint et tsc à 0 ; écrans rejoués à 0, 250 et 700 ms",
+  "retour_arriere": "git revert du lot, un seul fichier d’essai",
+  "controle_en_ligne": "Pas encore fait : travail « ecrans » vert au passage de recette qui contient ce lot, puis aux suivants"
+ }
+}
