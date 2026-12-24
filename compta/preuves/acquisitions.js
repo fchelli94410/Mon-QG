@@ -72,7 +72,7 @@
 //    et par le contrôle ; preuves ET dates (ou ouverture) toutes faites = entree-illisible.
 //  - lot A-5a-5c (acquisitions-17) : seuls les mouvements de l'exercice sont lus (lignes de banque et faits des gérants reçus) ; aucun
 //    mouvement de N+1 (extension des lots A-5a-5 / A-5a-5b retirée) ; relevés prouvés au plus tard jusqu'au 31/12 (completude.js), donc
-//    releves-incomplets reste posé tant que le 31/12 + fenetre_jours n'est pas prouvable (voulu, prudence).
+//    releves-incomplets restait posé tant que le 31/12 + fenetre_jours n'était pas prouvable (remplacé au lot A23c : fenêtre par achat).
 //  - lot A-5a-6 (acquisitions-18) : bien d'une ligne du FEC lu par UNE fonction (acquisitions-biens.js › lecteurBienFec) : libellé ET autres
 //    lignes de la même écriture (journal + n°), en mots entiers ; abréviations St/Ste = Saint/Sainte des deux côtés (abreviations_noms) ;
 //    plusieurs biens = inconnu ; aucun montant ni proximité. Intitulé du compte (CompteLib) non lu : le lecteur fec-v1 ne le range pas.
@@ -90,14 +90,13 @@ import { ouverturePrise, entreesDesPreuves } from './acquisitions-preuves.js';
 import { lesBiens as lesBiensLus, lecteurBienFec } from './acquisitions-biens.js';
 import { dureeUsuelle } from './durees-usuelles.js';
 import { sommeSure, paiementAchat, totauxPaiements, ecartsPaiement } from './acquisitions-paiement.js';
-
+import { fenetreAchat } from './acquisitions-fenetre.js';
 export { figer };
-
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').acquisitions;
 //  - lot A23b (acquisitions-19) : paiement de chaque achat dit à part (verdict_paiement, acquisitions-paiement.js) ; aucun achat ne devient prouvé.
-//  - lot A23d (acquisitions-20) : facture du même jour reconnue sur un mot distinctif, bien du dossier de rangement, montant OCR confirmé par le paiement, ligne de gérant datée par son mois. Lot A23e (acquisitions-21) : plan.duree_usuelle, indicative (durees-usuelles.js).
-export const VERSION_ACQUISITIONS = 'acquisitions-22';
+//  - lot A23d (acquisitions-20) : facture du même jour reconnue sur un mot distinctif, bien du dossier de rangement, montant OCR confirmé par le paiement, ligne de gérant datée par son mois. Lot A23e (acquisitions-21) : plan.duree_usuelle, indicative (durees-usuelles.js). Lot A23c (acquisitions-23) : complétude exigée au 31/12, fenêtre de chaque achat (acquisitions-fenetre.js).
+export const VERSION_ACQUISITIONS = 'acquisitions-23';
 export { ouverturePrise };
 /** texte net de joindre.js, « œ »/« æ » lus « oe »/« ae » avant la découpe des mots (lot A-5a-2a2c, FAIBLE ; joindre.js inchangé) @param {any} x */
 const net = (x) => netJoindre(typeof x === 'string' ? x.replace(/[œŒ]/g, 'oe').replace(/[æÆ]/g, 'ae') : x);
@@ -122,7 +121,6 @@ const motsDans = (t, x, debut) => { const ws = net(t).split(' '), ms = net(x).sp
 const colle = (t) => net(t).replace(/ /g, '');
 /** date AAAA-MM-JJ lue en JJ/MM (texte de complétude) @param {string} d */
 const jjmm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-
 /** mots vides : MOTS_VIDES de joindre.js complétés par acquisitions.mots_vides_en_plus (articles, possessifs, points cardinaux… ; lot A-5a-2a2b) */
 const VIDES = new Set([...MOTS_VIDES, ...(CFG.mots_vides_en_plus || [])]);
 /** types de bien (studio, maison, lot…) : jamais distinctifs, complètent MOTS_METIER localement (correction de la 1re relecture du lot A-5a-2a2b) */
@@ -134,7 +132,6 @@ const distinctif = (m) => m.length >= 4 && /[a-z]/.test(m) && !MOTS_METIER.has(m
 const montantLu = (x) => (Number.isSafeInteger(x) ? x : typeof x === 'string' && /^-?\d+$/.test(x) && Number.isSafeInteger(Number(x)) ? Number(x) : null);
 /** biens (lot A-5a-6 : définition dans acquisitions-biens.js, abréviations St/Ste de acquisitions.abreviations_noms) @param {any[]} biens */
 export const lesBiens = (biens) => lesBiensLus(biens, { net, distinctif, abreviations: CFG.abreviations_noms });
-
 /** ligne qui ressemble à un à-nouveau (acquisitions.ressemble_a_nouveau : indice, jamais une décision) @param {any} l @param {number} an @param {any} cfg */
 const ressembleANouveau = (l, an, cfg) => ressembleParTexte(l, cfg) || ((cfg.ressemble_a_nouveau || {}).premier_jour === true && l.date === `${an}-01-01`);
 /** code de journal ou libellé qui ressemble à un à-nouveau (sans la date : indice porté sur la ligne, lot A-5a-2a1b) @param {any} l @param {any} cfg */
@@ -363,7 +360,8 @@ function contextePreuve({ an, pieces = [], liens = [], lignes = [], actes = [], 
       && loyer(t, m, achat, facture);
     /** @type {Set<string>} */ const r = new Set();
     for (const b of lignes || []) {
-      if (!b || !porte(b.date)) continue;
+      // lot A23c : part de carte ventilée dans la fenêtre par sa date de prélèvement OU sa date d'achat (illisible = dedans)
+      if (!b || !(porte(b.date) || (b.date_achat != null && porte(b.date_achat)))) continue;
       const m = montantLu(b.montant), bm = B.idDe(b.bien);
       if ((m != null && m <= 0) || ecarte(bm, b.libelle, b.pcg) || produit(bm, b.libelle, m != null && commence(b.pcg, MI.produits_comptes), m)) continue;
       r.add(m == null ? R('remboursement-montant-illisible') : R('remboursement-possible'));
@@ -498,10 +496,9 @@ export function acquisitionsLmnp(e) {
   const F = lireFecAcquisitions(fec, journauxOuverture, an, cfg, fecComplet, lire(ouvBrut, null));
   if (ambigu) F.raisons.push(R('entree-illisible'));
   if (illisible) F.raisons.push(R('entree-illisible'));
-  // lot A-5a-2a2e (MOYEN) : relevés et comptes rendus prouvés complets jusqu'au 31/12 + fenetre_jours (portée de mouvementsInverses),
-  // sinon un mouvement inverse peut manquer : raison globale et texte « … incomplets jusqu'au JJ/MM » ; date AAAA-MM-JJ réelle exigée
-  const fin = Number.isSafeInteger(an) && Number.isSafeInteger(cfg.fenetre_jours) ? Date.UTC(an, 11, 31) + cfg.fenetre_jours * 864e5 : NaN;
-  const exigee = Number.isFinite(fin) && Math.abs(fin) < 8.64e15 ? new Date(fin).toISOString().slice(0, 10) : null;
+  // lot A23c : relevés et comptes rendus de TOUS les gérants prouvés complets jusqu'au 31/12 (raison globale, texte « … incomplets
+  // jusqu'au JJ/MM ») ; la fenêtre de chaque achat (acquisitions-fenetre.js) doit finir au 31/12 et être couverte par les cartes lues
+  const exigee = Number.isSafeInteger(an) && an > 0 && an < 10000 ? `${an}-12-31` : null;
   const couvre = (/** @type {any} */ d) => !!exigee && typeof d === 'string' && dateOk(d) && d >= exigee;
   const jusqua = exigee ? jjmm(exigee) : '31/12 + délai (exercice ou délai illisible)';
   // lot A-5a-4 : aucune source de gérant (sansGerant === true) = aucun compte rendu exigé
@@ -519,6 +516,7 @@ export function acquisitionsLmnp(e) {
   const cs108 = (cfg.contrepartie_exploitant || {}).comptes_suivis || {};
   // correction de la 1re relecture (FAIBLE) : id du compte (compta_lignes.compte), jamais le nom de la banque (partagé entre entités)
   const BANQUES = new Set(cs108.fichier ? comptesSuivisEntite(req(`../../${cs108.fichier}`).comptes, cs108.entite, an).map((/** @type {any} */ c) => c.id) : []);
+  const ctxF = { an, cfg, lignes, lignesGerant, BANQUES, releves: pv && pv.releves, pieceDe: P.pieceDe, ligneDe: P.ligneDe, o: { dateOk } };
   const cands = new Map(F.debits.map((l) => [l.cle, P.candidates(l)]));
   const factures = new Map(F.debits.map((l) => [l.cle, /** @type {any[]} */ (cands.get(l.cle)).filter(P.estFacture)]));
   const usages = (/** @type {string} */ pc) => [...factures.values()].filter((xs) => xs.some((p) => p.cle === pc)).length;
@@ -581,6 +579,8 @@ export function acquisitionsLmnp(e) {
     // lot A-5a-4 : contrepartie 108 sans compte de banque au FEC : pas un apport seulement si payé par la banque d'un compte suivi
     const ke = cleEcriture(l);
     if (ke && F.apport108.has(ke) && !payeBanque) raisons.push(R('apport-paiement-a-prouver'));
+    /** @type {any} */ (a).fenetre = fenetreAchat(a, ctxF);
+    if (/** @type {any} */ (a).fenetre.raison !== null && !raisons.includes(R('releves-incomplets'))) raisons.push(R('releves-incomplets'));
     return a;
   };
   const acquisitions = F.debits.map(evaluer);
@@ -597,7 +597,7 @@ export function acquisitionsLmnp(e) {
     if (((a.paiement && a.paiement.lignes) || []).some((/** @type {string} */ i) => /** @type {number} */ (usage.get(i)) > 1) && !a.raisons.includes(R('paiement-ligne-reutilisee'))) a.raisons.push(R('paiement-ligne-reutilisee'));
     // lot A23b : verdict de paiement, après le filet ; ses raisons sont aussi celles de l'achat (seul durcissement)
     /** @type {any} */ (a).verdict_paiement = paiementAchat(a, { an, cfg, F, B, BANQUES, pieceDe: P.pieceDe, ligneDe: P.ligneDe, lignes, lignesGerant, pieces, illisible: illisible || ambigu,
-      relevesJusquau: relevesCompletsJusquau, crJusquau: comptesRendusCompletsJusquau, sansGerant, crDetail: detail && detail.comptes_rendus, declarations: pv && pv.declarations, releves: pv && pv.releves,
+      relevesJusquau: relevesCompletsJusquau, crJusquau: comptesRendusCompletsJusquau, sansGerant, releves: pv && pv.releves,
       o: { net, dateOk, ecartJ, commence, montantLu, motsVendeur, vendeurColleDans, motsDoublePassage, bienPiece } });
     a.statut = a.raisons.length ? 'a-prouver' : 'prouvee';
   }

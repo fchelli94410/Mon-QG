@@ -398,6 +398,10 @@ export function lireCartesDifferees(texte, { positions = false } = {}) {
   return blocs;
 }
 
+/** prélèvement (ou versement) d'une carte à débit différé, qui doit avoir son détail : motif strict, lu ici seulement (lot A23c,
+ * réutilisé par compta/preuves/acquisitions-fenetre.js) ; « Carte X… » seul est aussi un paiement immédiat */
+export const MOTIF_CARTE_DIFFEREE = /(D[ée]penses|Virement) Carte X\d/i;
+
 /**
  * Juge d'une carte à débit différé : Σ achats = montant prélevé imprimé, et le relevé porte une ligne de débit de même date et
  * même montant (la ligne ventilée). Raisons SANS montant (journal public).
@@ -414,7 +418,7 @@ export function jugerCartesDifferees(blocs, ops) {
     if (l.length !== 1) { ecarts.push(`carte ${i + 1} : ligne de prélèvement du relevé ${l.length ? 'en double' : 'introuvable'}`); ventilees.push(null); } else ventilees.push(l[0].rang);
   }
   // sens inverse : toute ligne « … Carte X… » de prélèvement ou de versement d'une carte différée a son détail
-  for (const o of ops) if (/(D[ée]penses|Virement) Carte X\d/i.test(o.libelle) && !ventilees.includes(o.rang)) ecarts.push(`ligne ${o.rang} : carte à débit différé sans détail lu`);
+  for (const o of ops) if (MOTIF_CARTE_DIFFEREE.test(o.libelle) && !ventilees.includes(o.rang)) ecarts.push(`ligne ${o.rang} : carte à débit différé sans détail lu`);
   // ventilees[i] = rang de la ligne ventilée par la carte i (null si non reliée)
   return { ok: !ecarts.length, ecarts, ventilees };
 }
