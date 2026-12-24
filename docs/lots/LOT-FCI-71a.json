@@ -1,0 +1,79 @@
+{
+ "lot": "FCI-71a",
+ "objet": "FEC brouillard FCI : date de pièce lue des ventes, frais sur titres et plus-values",
+ "auteur": "Claude, fil « Vérifier FCI et Chelsy 2025 »",
+ "relecteur": "agent indépendant a9429c9004e958f62",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "3821ab784faa9962b00e52005fc91ad5bda105ce",
+ "relu": "c6f204afaa71b7ae5478b59a6f14f29aff253fad",
+ "rapport": "docs/lots/LOT-FCI-71a-relecture.md",
+ "rapport_sha256": "f02c501c1ebea2804583a623b4cf508600659325f23034378fd7139d25fdfd79",
+ "refus": [],
+ "regles_comptables": "aucune : forme du FEC brouillard seulement (date de pièce, BOI-CF-IOR-60-40-20 § 190, règle du lot lmnp-date-piece-1), aucun montant, compte ni écriture changé",
+ "changements_methode": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 71 (ordre du coordinateur du 24/12/2026 3 h 39 UTC) : forme du FEC de FCI et Chelsy, en commençant par le type d'erreur le plus nombreux et le plus simple (date-piece-non-rangee), avec la règle du lot lmnp-date-piece-1.",
+    "fait": true,
+    "preuve": "Type date-piece-non-rangee traité en premier ; règle du lot lmnp-date-piece-1 reprise ; tests/fci-71a-date-piece.test.js"
+   },
+   {
+    "demande": "Écritures de ventes (VE), de frais sur titres et de plus-values de FCI : la date de pièce rangée est la date lue sur la pièce (facture émise, ligne de l'historique du compte-titres, relevé des cessions), jamais une date déduite.",
+    "fait": true,
+    "preuve": "compta/faits/journal-entite.js pose pieceDate = date lue (facture, historique, relevé des cessions) ; api/_compta_journal_entite.js › ecrituresRangees la garde ; tests/fci-71a-date-piece.test.js"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Facture émise de FCI lue avec sa date (vrai cas 2025 : 8 factures VE, 24 lignes).",
+    "fait": true,
+    "preuve": "Base réelle lue sans rien écrire (dernier jeu journal-fci 2025) : 8 écritures vente-, 24 lignes, toutes datées de l'exercice ; tests/fci-71a-date-piece.test.js cas 1 et chaîne complète"
+   },
+   {
+    "cas": "Frais sur titres lus dans l'historique du compte-titres (vrai cas : 10 écritures, 20 lignes) ; la pièce est la ligne de l'historique, pas un avis d'opéré.",
+    "fait": true,
+    "preuve": "Base réelle : 10 écritures titres-, 20 lignes ; pieceDate = date de l'opération de l'historique ; tests/fci-71a-date-piece.test.js cas 1"
+   },
+   {
+    "cas": "Plus-value de cession (vrai cas : 5 écritures, 10 lignes) : date de la cession du relevé, égale à la ligne de vente de l'historique (contrôle pairesCessions).",
+    "fait": true,
+    "preuve": "Base réelle : 5 écritures plus-value-, 10 lignes ; pieceDate = date de la cession ; tests/fci-71a-date-piece.test.js cas 1. Total 54 lignes = 91 − 37 attendu"
+   },
+   {
+    "cas": "Facture sans date certaine ou à prouver.",
+    "fait": true,
+    "preuve": "tests/fci-71a-date-piece.test.js cas 4 : aucune écriture, aucune date"
+   },
+   {
+    "cas": "Opération de titres ou cession datée hors de l'exercice.",
+    "fait": true,
+    "preuve": "tests/fci-71a-date-piece.test.js cas 5 : écartées, aucune pieceDate hors exercice"
+   },
+   {
+    "cas": "Écriture sans pieceDate (toutes les autres, et toute la société Chelsy aujourd'hui).",
+    "fait": true,
+    "preuve": "tests/fci-71a-date-piece.test.js cas 6 : rangée sans le champ, clés inchangées, forme date-piece-non-rangee ; Chelsy ne passe par aucun des 3 chemins"
+   },
+   {
+    "cas": "Date au format invalide portée par un fait.",
+    "fait": true,
+    "preuve": "tests/fci-71a-date-piece.test.js cas 7 : alerte date-piece-illisible, date gardée telle quelle"
+   },
+   {
+    "cas": "Clé du jeu journal-fci changée par le nouveau champ.",
+    "fait": true,
+    "preuve": "Le champ change la clé du jeu journal-fci : lecteurs « journal changé » jusqu'au prochain passage du robot (comportement existant des clés par empreinte, aucun code touché)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "sans objet : aucune lecture nouvelle ; date illisible = alerte date-piece-illisible (tests/fci-71a-date-piece.test.js cas 7)",
+   "service_sature": "Chemin existant inchangé : le robot n'écrit rien si une lecture échoue",
+   "donnee_absente": "tests/fci-71a-date-piece.test.js cas 4 et 6 : pas de date = pas de champ, forme date-piece-non-rangee"
+  },
+  "tests": "TZ=Europe/Paris node --test sur les 82 fichiers liés au journal des sociétés et à la forme du FEC : 1120 réussis, 0 échec ; eslint 0 ; la recette relance tout",
+  "retour_arriere": "git revert des commits du lot : le champ disparaît au passage suivant du robot",
+  "controle_en_ligne": "Après le robot « Journal de banque » puis la forme : base-fec-forme:fci:2025 date-piece-non-rangee 91 → 37 et date-piece-lue 54 ; Chelsy inchangé ; lecture seule"
+ }
+}
