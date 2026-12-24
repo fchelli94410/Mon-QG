@@ -1,0 +1,116 @@
+{
+ "lot": "A77lh",
+ "code": "37df29d6e259e390a94ee6845b9fc47c43b9a016",
+ "cas": [
+  {
+   "cas": "Virement imprimé et ligne de banque du même montant, 0 à 3 jours plus tard",
+   "conforme": true,
+   "resultat": "Conforme : ligne de banque « reliée ». Mesuré : copie de la vraie base : 10 lignes de banque et 24 lignes d'honoraires et de TVA. Essai : tests/compta-lotA77lh.test.js, test « virements imprimés, acompte du propriétaire et honoraires des mois soldés : reliés ; montants, comptes, dates et soldes identiques ; rien d'autre ne change »"
+  },
+  {
+   "cas": "Règlement du 2 janvier égal au solde précédent, qui vient de l'année d'avant",
+   "conforme": true,
+   "resultat": "Conforme : ligne de banque « reliée » ; aucun à-nouveau au 467 de ce gérant : l'ouverture reste à reprendre, cause toujours affichée. Essai : tests/compta-lotA77lh.test.js, test « règlement du solde de l'année d'avant : relié ; solde du 1er janvier ni nul ni réglé : aucun mois soldé, virements imprimés reliables ; solde nul : soldé »"
+  },
+  {
+   "cas": "Acompte versé par le propriétaire en novembre",
+   "conforme": true,
+   "resultat": "Conforme : ligne de banque « reliée ». Essai : tests/compta-lotA77lh.test.js, test « virements imprimés, acompte du propriétaire et honoraires des mois soldés : reliés ; montants, comptes, dates et soldes identiques ; rien d'autre ne change »"
+  },
+  {
+   "cas": "Deux virements du même montant à moins de dix jours, sur le papier ou en banque",
+   "conforme": true,
+   "resultat": "Conforme : rien n'est relié pour eux ; compte non soldé à partir de là. Essai : tests/compta-lotA77lh.test.js, test « deux virements du même montant à moins de dix jours, sur le papier ou en banque : aucun des deux, et compte non soldé à partir de là »"
+  },
+  {
+   "cas": "Un centime d'écart, onze jours d'écart, sens contraire",
+   "conforme": true,
+   "resultat": "Conforme : « à prouver ». Essai : tests/compta-lotA77lh.test.js, test « un centime d'écart, onze jours d'écart, sens contraire, date non lue, ligne non contrôlée : à prouver, et compte non soldé à partir de là »"
+  },
+  {
+   "cas": "Virement rendu dans les 45 jours",
+   "conforme": true,
+   "resultat": "Conforme : « à prouver » ; compte non soldé à partir de là. Essai : tests/compta-lotA77lh.test.js, test « virement rendu dans les 45 jours, sur un autre compte aussi : à prouver, compte non soldé à partir de là ; après : pas vu »"
+  },
+  {
+   "cas": "Soldes de janvier à mai payés par acomptes (mars en entier le 1er avril), solde de juin versé le 1er juillet",
+   "conforme": true,
+   "resultat": "Conforme : honoraires et TVA de janvier à juin « reliée ». Essai : tests/compta-lotA77lh.test.js, test « virements imprimés, acompte du propriétaire et honoraires des mois soldés : reliés ; montants, comptes, dates et soldes identiques ; rien d'autre ne change »"
+  },
+  {
+   "cas": "Solde de juillet débiteur, gardé contre les avances du gérant, jamais versé en 2025",
+   "conforme": true,
+   "resultat": "Conforme : honoraires et TVA de septembre à décembre « à prouver ». Essai : tests/compta-lotA77lh.test.js, test « virements imprimés, acompte du propriétaire et honoraires des mois soldés : reliés ; montants, comptes, dates et soldes identiques ; rien d'autre ne change »"
+  },
+  {
+   "cas": "Solde du 1er janvier ni nul ni réglé",
+   "conforme": true,
+   "resultat": "Conforme : aucun mois soldé ; les virements imprimés restent reliables. Essai : tests/compta-lotA77lh.test.js, test « règlement du solde de l'année d'avant : relié ; solde du 1er janvier ni nul ni réglé : aucun mois soldé, virements imprimés reliables ; solde nul : soldé »"
+  },
+  {
+   "cas": "Solde de fin de mois nul, sans virement ensuite",
+   "conforme": true,
+   "resultat": "Conforme : mois pas dit soldé par ce seul zéro (aucun virement ne le prouve). Essai : tests/compta-lotA77lh.test.js, test « règlement du solde de l'année d'avant : relié ; solde du 1er janvier ni nul ni réglé : aucun mois soldé, virements imprimés reliables ; solde nul : soldé »"
+  },
+  {
+   "cas": "Base des honoraires différente du total des recettes du mois, taux ou montant faux, mois ou année différents, libellé sans taux",
+   "conforme": true,
+   "resultat": "Conforme : honoraires et TVA « à prouver ». Essai : tests/compta-lotA77lh.test.js, test « honoraires : base, taux, montant, mois, année et libellé lus ; demi-centime vers le haut ; TVA au centime »"
+  },
+  {
+   "cas": "Demi-centime : taux sur base finissant par cinq millièmes",
+   "conforme": true,
+   "resultat": "Conforme : arrondi au centime supérieur accepté, un centime de plus ou de moins refusé. Essai : tests/compta-lotA77lh.test.js, test « honoraires : base, taux, montant, mois, année et libellé lus ; demi-centime vers le haut ; TVA au centime »"
+  },
+  {
+   "cas": "Loyers, appels de copropriété, déclaration, honoraires de location",
+   "conforme": true,
+   "resultat": "Conforme : inchangés : période du loyer non rangée dans les faits, ou réserve propre. Essai : tests/compta-lotA77lh.test.js, test « virements imprimés, acompte du propriétaire et honoraires des mois soldés : reliés ; montants, comptes, dates et soldes identiques ; rien d'autre ne change »"
+  },
+  {
+   "cas": "Un compte rendu manque, solde qui ne suit pas, ligne de compte de libellé inconnu",
+   "conforme": true,
+   "resultat": "Conforme : rien n'est relié. Essai : tests/compta-lotA77lh.test.js, test « compte rendu absent, solde qui ne suit pas, ligne de compte inconnue, jeu à prouver : rien n'est relié »"
+  },
+  {
+   "cas": "Ligne de banque découpée, en double, ou avec une autre raison",
+   "conforme": true,
+   "resultat": "Conforme : « à prouver » (contrôle du lot A77vg). Essai : tests/compta-lotA77lh.test.js, test « ligne de banque découpée ou en double : à prouver, compte non soldé à partir de là »"
+  },
+  {
+   "cas": "Bien avec part privée à répartir, ou pièce sans document connu",
+   "conforme": true,
+   "resultat": "Conforme : honoraires « à prouver ». Essai : tests/compta-lotA77lh.test.js, test « part privée à répartir : honoraires à prouver, virements reliés ; document inconnu : rien ; même fait en double : à prouver »"
+  },
+  {
+   "cas": "Gérant à récapitulatif (Montévrain), personne sans gérant",
+   "conforme": true,
+   "resultat": "Conforme : rien ne change. Mesuré : gérant à récapitulatif : essais du lot A77vg inchangés. Essai : tests/compta-lotA77lh.test.js, test « réponse illisible, classement ou banque absents, personne sans gérant : aucune ligne reliée, jamais une exception »"
+  },
+  {
+   "cas": "Deux lignes d'honoraires de gestion le même mois, chacune juste ; honoraires au crédit",
+   "conforme": true,
+   "resultat": "Conforme : « à prouver ». Essai : tests/compta-lotA77lh.test.js, test « deux honoraires de gestion le même mois, honoraires au crédit : à prouver »"
+  },
+  {
+   "cas": "Ligne de banque au nom du gérant non classée",
+   "conforme": true,
+   "resultat": "Conforme : rien n'est relié. Essai : tests/compta-lotA77lh.test.js, test « ligne de banque au nom du gérant non classée, douteuse ou absente du classement : rien n'est relié »"
+  },
+  {
+   "cas": "Virement du gérant en banque, non imprimé",
+   "conforme": true,
+   "resultat": "Conforme : aucun mois soldé à partir de là. Essai : tests/compta-lotA77lh.test.js, test « virement du gérant en banque, non imprimé : reste à prouver, aucun mois soldé à partir de là »"
+  },
+  {
+   "cas": "Document connu, page et ligne non lues (les 38 écritures du Havre)",
+   "conforme": true,
+   "resultat": "Conforme : reliable, page et ligne laissées vides. Essai : tests/compta-lotA77lh.test.js, test « virements imprimés, acompte du propriétaire et honoraires des mois soldés : reliés ; montants, comptes, dates et soldes identiques ; rien d'autre ne change »"
+  },
+  {
+   "cas": "Document inconnu",
+   "conforme": true,
+   "resultat": "Conforme : « à prouver ». Essai : tests/compta-lotA77lh.test.js, test « part privée à répartir : honoraires à prouver, virements reliés ; document inconnu : rien ; même fait en double : à prouver »"
+  }
+ ]
+}
