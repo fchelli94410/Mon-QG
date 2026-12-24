@@ -1,19 +1,18 @@
 Verdict : pro
 
-Choix correction-erreur-comptable : pro (expert-comptable, agent a95c941419a3ea918)
+Choix correction-erreur-comptable : pro (expert-comptable, agent aa674bcf3869f70f1)
 
 Relecture de la règle comptable du lot correction-erreurs-2 (24/12/2026), par un agent dans le rôle d'un expert-comptable (non inscrit à l'Ordre), distinct de l'auteur et du relecteur du code.
 
-Avis donné sous condition : « non en l'état ; pro si les mots exacts R1 à R4 sont changés ». Les neuf remplacements demandés (R1 à R9) sont recopiés mot pour mot dans le texte ci-dessous. L'expert n'a pas relu le texte une fois remplacé ; le relecteur du lot contrôle que chaque remplacement est exact.
+Deux experts. Le premier (agent a95c941419a3ea918) avait dit « non en l'état ; pro si les mots exacts R1 à R4 sont changés » : montants d'un prêt repris après une pause (calcul sur tout l'exercice, sinon une écriture équilibrée mais fausse), preuve de paiement qui écartait les doublons, ligne groupée corrigeable une fois par facture, amortissement arrêté à la clôture de l'exercice clos. Ses neuf remplacements (R1 à R9) sont recopiés mot pour mot. Le second (agent aa674bcf3869f70f1), neuf, a jugé le texte final tel quel : « pro », aucune écriture fausse trouvée, les 29 écarts prouvés rangés comme prévu (17 avec écriture, 12 sans).
 
-Ce que l'expert a corrigé : montants d'un prêt repris après une pause (calcul sur tout l'exercice, sinon une écriture équilibrée mais fausse) ; preuve de paiement non exigée pour un doublon ; ligne groupée corrigeable une fois par facture ; amortissement arrêté à la clôture de l'exercice clos ; liste des autres cas non complète ; charge de l'exercice clos seulement ; citation donnée avec son exception.
-
-Textes lus par l'expert, par extraits : PCG au 1er janvier 2026, art. 112-2, 122-6 (exact), 213-19, 321-4, 511-3 ; plan de comptes 2026, comptes 108, 164, 28, 672 et 772 ; BOI-BIC-CHG-50-20-10 § 40. Non lus : art. 513-5 consolidé, fonctionnement des comptes 108, 672 et 772, commentaires de l'ANC.
+Textes lus par les experts, par extraits : PCG au 1er janvier 2026, art. 112-2, 122-6 (exact), 213-19, 321-4, 511-3 ; plan de comptes 2026, comptes 108, 164, 28, 672 et 772 (premier expert) ; BOI-BIC-CHG-50-20-10 § 40. Non lus : art. 513-5 consolidé, fonctionnement des comptes, commentaires de l'ANC. Grand livre, banque et factures non rouverts : les faits viennent des fiches du dossier de travail.
 
 Réserves :
-1. Le sens du compte 108 dans chaque cas est une déduction ; aucun texte lu ne décrit ces cas mot pour mot.
+1. Les contreparties, montants et dates de chaque cas sont des déductions (pas seulement le compte 108, seul cité dans la source) : aucun texte lu ne décrit ces cas mot pour mot ; les comptes 672 et 772 sont permis, pas imposés.
 2. Solde des 672 et 772 à la clôture, limite 39 C, résultat fiscal et présentation sur une ligne séparée : hors de ce choix, à décider avant tout calcul.
 3. Classer une petite pièce en entretien reste un jugement.
+4. Cas 3 : la preuve d'une échéance non prélevée est le tableau de la banque et l'absence de prélèvement.
 
 Texte de la règle recopié tel qu'il est dans config/decisions-compta.json :
 
