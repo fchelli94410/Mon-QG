@@ -2,7 +2,7 @@
 // données rangées de l'exercice. POST /api/compta?op=journallmnp&an=AAAA, robot « Classement » seulement, après basebanque et taxefaits.
 // Rien n'est calculé ici : ce module lit la base et passe ses entrées à compta/preuves/journal-fin-annee.js, journal-lmnp.js et
 // fec-comptes.js. Aucun document relu. Écrit trois clés, toujours écrasées (aucun historique : base près de sa limite) :
-//   base-journal-lmnp:<an>  { calcul, sources, erreur? , journal, fin_annee, plateformes, autre_profil, gerants, ouverture }
+//   base-journal-lmnp:<an>  { calcul, sources, erreur? , journal, fin_annee, plateformes, autre_profil, gerants, conciergerie, tva_commissions, ouverture }
 //   base-fec-comptes:<an>   { calcul, sources, erreur? , comparaison }
 //   base-cases-lmnp:<an>    { calcul, sources, erreur? , liasse_maj, cases, … } (lot A26j-1, compta/preuves/cases-lmnp.js) ; liasse_maj = liasse
 //     du passage : réécrite seule quand la liasse est refaite et que le calcul ne change pas
@@ -32,6 +32,7 @@ import { CONFIG_PLATEFORMES, JEUX_PLATEFORMES, VERSION_PLATEFORMES, ecrituresPla
 import { CONFIG_GERANTS, JEUX_LUS_GERANTS, VERSION_JOURNAL_GERANTS, ecrituresGerants } from '../compta/preuves/journal-gerants.js';
 import { CONFIG_CONCIERGERIE, JEUX_CONCIERGERIE, VERSION_CONCIERGERIE, ecrituresConciergerie, piecesConciergerie } from '../compta/preuves/journal-conciergerie.js';
 import { CONFIG_AUTRE_PROFIL, VERSION_AUTRE_PROFIL, ecrituresAutreProfil, jeuxAutreProfil } from '../compta/preuves/journal-autre-profil.js';
+import { CONFIG_TVA_COMMISSIONS, VERSION_TVA_COMMISSIONS, ecrituresTvaCommissions, jeuxTvaCommissions, tvaInattendue } from '../compta/preuves/journal-tva-commissions.js';
 import { memeBien } from './_meme_bien.js';
 import { configTaxeTva, LECTEUR_TAXE } from './_compta_faits_taxe.js';
 import { casesDuJournal, VERSION_CASES_LMNP } from '../compta/preuves/cases-lmnp.js';
@@ -41,7 +42,7 @@ const req = createRequire(import.meta.url);
 const CLASSEMENT = req('../config/classement.json');
 const JOURNAL = req('../config/journal-entites.json').lmnp;
 const REGLES_CASES = req('../config/liasse_is.json').resultat;
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-13';
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-16';
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
@@ -50,11 +51,11 @@ const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeo
 const sha = (/** @type {any} */ v) => createHash('sha256').update(canon(v) ?? 'null').digest('hex');
 export { sha as empreinte };
 /** versions du code qui a calculé le journal */
-export const VERSIONS = [VERSION_JEU_CLASSEMENT, VERSION_PLATEFORMES, VERSION_AUTRE_PROFIL, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_JOURNAL_PRETS, VERSION_FIN_ANNEE, VERSION_FEC_COMPTES, VERSION_CASES_LMNP];
+export const VERSIONS = [VERSION_JEU_CLASSEMENT, VERSION_PLATEFORMES, VERSION_AUTRE_PROFIL, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_TVA_COMMISSIONS, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_JOURNAL_PRETS, VERSION_FIN_ANNEE, VERSION_FEC_COMPTES, VERSION_CASES_LMNP];
 /** id de ligne → libellé de base-banque @param {any[]} lignes @returns {Record<string, any>} */
 export const libellesDe = (lignes) => Object.fromEntries(lignes.filter((x) => x && x.id).map((x) => [String(x.id), x.libelle]));
 /** empreinte des réglages qui décident d'une dépense sans justificatif, sans les tableaux de prêt (lus sur des documents) @param {any} cfgClassement @param {any} cfg @param {any[]} biensConnus */
-export const empreinteReglages = (cfgClassement, cfg, biensConnus) => sha([cfgClassement, cfg, biensAPart(cfgClassement.quotesParts), biensConnus, CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS, CONFIG_CONCIERGERIE]);
+export const empreinteReglages = (cfgClassement, cfg, biensConnus) => sha([cfgClassement, cfg, biensAPart(cfgClassement.quotesParts), biensConnus, CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS, CONFIG_CONCIERGERIE, CONFIG_TVA_COMMISSIONS]);
 /** part de « sources » que l'écran refait pour savoir si le journal est à jour (lot SJ-2c) : une seule fonction pour l'écriture et la lecture
  * @param {{ cl: any, verdicts: any, choix: any, libelles: any, cfgClassement: any, cfg: any, biensConnus: any[] }} e cl : jeu « classement » actif */
 export const sourcesComparees = (e) => ({ classement: e.cl ? e.cl.cle : null, verdicts_sha: e.verdicts.sha ?? null, decisions_sha: sha(e.choix), lignes_sha: sha(e.libelles), reglages_sha: empreinteReglages(e.cfgClassement, e.cfg, e.biensConnus), versions: VERSIONS });
@@ -165,7 +166,7 @@ function comptesControles(j, cfg) {
  * Calcule et range ; réponse { ok, code?, deja?, ... } sans montant, compte ni nom ; jamais une exception.
  * @param {number} an
  * @param {{ depot?: any, faits?: any, banque?: (an: number) => Promise<any>, porte?: () => Promise<any>, maintenant?: () => string, cfgClassement?: any, cfg?: any, cfgTaxe?: any, biensConnus?: any[],
- *   modules?: { ecrituresFinAnnee?: any, journalLmnp?: any, comparerFec?: any, ecrituresPlateformes?: any, ecrituresAutreProfil?: any, ecrituresGerants?: any, ecrituresConciergerie?: any } }} [d] modules : remplacés par les tests seulement
+ *   modules?: { ecrituresFinAnnee?: any, journalLmnp?: any, comparerFec?: any, ecrituresPlateformes?: any, ecrituresAutreProfil?: any, ecrituresGerants?: any, ecrituresConciergerie?: any, ecrituresTvaCommissions?: any } }} [d] modules : remplacés par les tests seulement
  * @returns {Promise<any>}
  */
 export async function rangerJournalLmnp(an, d = {}) {
@@ -176,16 +177,17 @@ export async function rangerJournalLmnp(an, d = {}) {
 async function ranger(an, d) {
   if (!Number.isInteger(an) || an < 2000 || an > 2100) return { ok: false, code: 'annee-illisible' };
   const depot = d.depot || depotSupabase(), faits = d.faits || depot.faits || creerFaits(stockageQgEtat());
-  const cfgClassement = d.cfgClassement || CLASSEMENT, cfg = d.cfg || JOURNAL, cfgTaxe = d.cfgTaxe || configTaxeTva(), M = { ecrituresFinAnnee, journalLmnp, comparerFec, ecrituresPlateformes, ecrituresAutreProfil, ecrituresGerants, ecrituresConciergerie, ...(d.modules || {}) };
+  const cfgClassement = d.cfgClassement || CLASSEMENT, cfg = d.cfg || JOURNAL, cfgTaxe = d.cfgTaxe || configTaxeTva(), M = { ecrituresFinAnnee, journalLmnp, comparerFec, ecrituresPlateformes, ecrituresAutreProfil, ecrituresGerants, ecrituresConciergerie, ecrituresTvaCommissions, ...(d.modules || {}) };
   // par clé : la base rend les lignes sans ordre ; libellés lus avec la date de la même banque
   const lireTete = async () => { const ks = [`base-banque:${an}`, `base-liens:${an}`, CLE_DECISIONS(an)], m = await lireGroupe(depot, ks), [b, l, choix] = ks.map((k) => m.get(k) ?? null); return { banqueMaj: b ? b.maj ?? null : null, liensMaj: l ? l.maj ?? null : null, choix, lignes: b && Array.isArray(b.lignes) ? b.lignes : [] }; };
   const tete0 = await lireTete(), { banqueMaj, liensMaj } = tete0; // lue en premier, relue avant l'écriture
   const lues = lireDecisions(tete0.choix), libelles = libellesDe(tete0.lignes);
   const banque = d.banque || (async (/** @type {number} */ a) => (await import('./_compta_intermediaires.js')).lignesDuJournal(a));
   const avecFaits = Object.assign(Object.create(depot), { faits });
+  const idsTva = jeuxTvaCommissions(cfgTaxe.tva);
   /** @type {any} */ let fec = null;
   let fecFaux = false;
-  const [jb, cl, rl, vs, liasse, ouv, jeuFec, pf, jg, jc, ap] = await Promise.all([banque(an), faits.jeuActif('classement', an), faits.jeuActif('releves', an), depot.etatLire(`base-verdicts:${an}`), liasseFraiche(avecFaits, an, () => faits), aNouveaux(faits, an), faits.jeuActif('fec', an), lirePlateformes(faits, an), Promise.all(JEUX_LUS_GERANTS.map((id) => faits.jeuActif(id, an))), Promise.all(JEUX_CONCIERGERIE.map((id) => faits.jeuActif(id, an))), lireAutreProfil(faits, an, cfgTaxe),
+  const [jb, cl, rl, vs, liasse, ouv, jeuFec, pf, jg, jc, ap, jt] = await Promise.all([banque(an), faits.jeuActif('classement', an), faits.jeuActif('releves', an), depot.etatLire(`base-verdicts:${an}`), liasseFraiche(avecFaits, an, () => faits), aNouveaux(faits, an), faits.jeuActif('fec', an), lirePlateformes(faits, an), Promise.all(JEUX_LUS_GERANTS.map((id) => faits.jeuActif(id, an))), Promise.all(JEUX_CONCIERGERIE.map((id) => faits.jeuActif(id, an))), lireAutreProfil(faits, an, cfgTaxe), Promise.all(idsTva.map((id) => faits.jeuActif(id, an))),
     lignesFec(avecFaits, an).then((/** @type {any} */ x) => { fec = x; }, (/** @type {any} */ e) => { if (!/^FEC : /.test(String(e && e.message))) throw e; fecFaux = true; })]);
   if (jeuFec && (!fec || !Number.isInteger(jeuFec.valeur.lignes))) { fec = null; fecFaux = true; } // jeu sans document ou sans nombre de lignes : jamais « absent »
   const verdicts = verdictsDuJeu(vs, banqueMaj, liensMaj), lignes = jb && jb.ok && Array.isArray(jb.lignes) ? jb.lignes : null;
@@ -213,23 +215,25 @@ async function ranger(an, d) {
   const cles_gerants = jg.map((j) => (j ? j.cle : null)), ger = M.ecrituresGerants({ an, comptes: cfg.intermediaires || {}, exploitant: cfg.exploitant, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_LUS_GERANTS.map((id, i) => [id, jg[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, lignesAvecPiece: lignesAvecPiece(jeu, verdicts), ouvertures: ouv.ouvertures });
   // factures mensuelles de la conciergerie (lot A77L)
   const cles_conciergerie = jc.map((j) => (j ? j.cle : null)), con = M.ecrituresConciergerie({ an, comptes: cfg.intermediaires || {}, comptesPieces: cfg.comptes_pieces, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_CONCIERGERIE.map((id, i) => [id, jc[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, pieces: relues.conciergerie, piecesReliees: reliees, ouvertures: ouv.ouvertures });
+  // TVA due sur les commissions des plateformes étrangères (lot tva-commissions-1)
+  const cles_tva = jt.map((j) => (j ? j.cle : null)), tvaC = M.ecrituresTvaCommissions({ an, tva: cfgTaxe.tva, jeux: Object.fromEntries(idsTva.map((id, i) => [id, jt[i]])), versements: ap.pieces });
   const codesDe = (/** @type {string} */ quoi, /** @type {any} */ r) => { const nb = (/** @type {string[]} */ etats) => r.familles.filter((/** @type {any} */ x) => etats.includes(x.etat)).length, refusees = nb(['refusee']), incompletes = nb(['incomplete', 'absente']);
     return [...(r.erreur ? [{ code: `${quoi}-en-erreur` }] : []), ...(refusees ? [{ code: `${quoi}-refusees`, nombre: refusees }] : []), ...(incompletes ? [{ code: `${quoi}-incompletes`, nombre: incompletes }] : [])]; };
-  const codesPlat = [...codesDe('plateformes', plat), ...codesDe('autre-profil', aut), ...codesDe('gerants', ger), ...codesDe('conciergerie', con)];
+  const codesPlat = [...codesDe('plateformes', plat), ...codesDe('autre-profil', aut), ...codesDe('gerants', ger), ...codesDe('conciergerie', con), ...codesDe('tva-commissions', tvaC)];
   const sources = { ...sourcesComparees({ cl, verdicts, choix: tete0.choix, libelles, cfgClassement, cfg, biensConnus }), releves: rl ? rl.cle : null, fec: fec ? fec.jeu : null, fec_precedent: ouv.jeu, banque_sha: sha(lignes), pieces_sha, fin_sha: sha([fin.od, fin.codes, fin.resultat && fin.resultat.extournes]),
-    prets_sig: liasse.jr ? liasse.jr.sig ?? null : null, plateformes: pf.cles, plateformes_sha: sha(plat), autre_profil: ap.cles, autre_profil_sha: sha(aut), gerants: cles_gerants, gerants_sha: sha(ger), conciergerie: cles_conciergerie, conciergerie_sha: sha(con), config_sha: sha([cfgClassement, cfg, prets.tableaux, biens, biensConnus, CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS, CONFIG_CONCIERGERIE]) };
+    prets_sig: liasse.jr ? liasse.jr.sig ?? null : null, plateformes: pf.cles, plateformes_sha: sha(plat), autre_profil: ap.cles, autre_profil_sha: sha(aut), gerants: cles_gerants, gerants_sha: sha(ger), conciergerie: cles_conciergerie, conciergerie_sha: sha(con), tva_commissions: cles_tva, tva_commissions_sha: sha(tvaC), config_sha: sha([cfgClassement, cfg, prets.tableaux, biens, biensConnus, CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS, CONFIG_CONCIERGERIE, CONFIG_TVA_COMMISSIONS]) };
   if (arret || !rel) return finir({ erreur: arret }, { erreur: arret }, { ok: false, code: arret });
 
-  const j = M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od: fin.od, odPlateformes: [...plat.od, ...aut.od, ...ger.od, ...con.od], biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus, pieces, biensConnus, decisions: lues.ok ? lues.decisions : null, libelles });
+  const j = M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od: fin.od, odPlateformes: [...plat.od, ...aut.od, ...ger.od, ...con.od, ...tvaC.od], biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus, pieces, biensConnus, decisions: lues.ok ? lues.decisions : null, libelles });
   if (j.erreur) return finir({ erreur: 'journal-en-erreur', detail: j.erreur }, { erreur: 'journal-en-erreur' }, { ok: false, code: 'journal-en-erreur' });
   const fl = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp : null, manquantes = fl && fin.resultat ? dotationsManquantes({ an, tableau: fl.dotations, achatsLus: acquisitionsLues(fl.acquisitions, an), ecartees: fin.resultat.ecartees, refusees: j.listes && j.listes.refusees }) : null;
   const c = fec ? M.comparerFec({ an, cfg, journal: j, fec: fec.lignes, causes: null, calculees: true, dotationsEcartees: manquantes, biensQuotePart: biens }) : { erreur: fecFaux ? 'FEC du cabinet : jeu sans document ou nombre de lignes différent' : 'fec-absent' };
   const restes = restesIntermediaires(cfg.intermediaires, j.balance, [...plat.familles, ...ger.familles, ...con.familles]), inattendus = (/** @type {boolean} */ oui) => restes.filter((/** @type {any} */ x) => x.egal === false && JEUX_CONCIERGERIE.includes(x.famille) === oui).length;
-  const plus = [...fin.codes, ...codesPlat, ...[['gerants-solde-inattendu', inattendus(false)], ['conciergerie-solde-inattendu', inattendus(true)]].filter(([, n]) => n).map(([code, nombre]) => ({ code, nombre })), ...(ouv.code ? [{ code: ouv.code }] : []), ...(fec || fecFaux ? [] : [{ code: 'fec-absent' }])];
+  const plus = [...fin.codes, ...codesPlat, ...[['tva-inattendue', cfgTaxe.tva ? tvaInattendue(j.ecritures, cfgTaxe.tva) : 0], ['gerants-solde-inattendu', inattendus(false)], ['conciergerie-solde-inattendu', inattendus(true)]].filter(([, n]) => n).map(([code, nombre]) => ({ code, nombre })), ...(ouv.code ? [{ code: ouv.code }] : []), ...(fec || fecFaux ? [] : [{ code: 'fec-absent' }])];
   const code = j.raisons.some((/** @type {any} */ r) => r.code === 'moteur-faux') ? 'moteur-faux' : c.erreur && (fec || fecFaux) ? enErreur(c.erreur) : null;
   const liste = j.controles.a_prouver.length, o = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp.ouverture : null;
   // jambes à prouver déjà dans les écritures (statut, raison) : comptées seulement
-  return finir({ journal: { ...j, controles: { ...j.controles, a_prouver: liste } }, fin_annee: fin.resultat && { ...fin.resultat, od: fin.od ? fin.od.length : null }, plateformes: { ...plat, od: plat.od.length, restes }, autre_profil: { ...aut, od: aut.od.length, ecrits: aut.ecrits.length }, gerants: { ...ger, od: ger.od.length }, conciergerie: { ...con, od: con.od.length }, ouverture: { jeu: ouv.jeu, code: ouv.code, controle: o ? { statut: o.statut ?? null, compteurs: o.compteurs ?? null } : null }, raisons: plus },
+  return finir({ journal: { ...j, controles: { ...j.controles, a_prouver: liste } }, fin_annee: fin.resultat && { ...fin.resultat, od: fin.od ? fin.od.length : null }, plateformes: { ...plat, od: plat.od.length, restes }, autre_profil: { ...aut, od: aut.od.length, ecrits: aut.ecrits.length }, gerants: { ...ger, od: ger.od.length }, conciergerie: { ...con, od: con.od.length }, tva_commissions: { ...tvaC, od: tvaC.od.length }, ouverture: { jeu: ouv.jeu, code: ouv.code, controle: o ? { statut: o.statut ?? null, compteurs: o.compteurs ?? null } : null }, raisons: plus },
     c.erreur ? { erreur: c.erreur === 'fec-absent' ? c.erreur : enErreur(c.erreur), detail: c.erreur } : { comparaison: c },
     { ok: !code, ...(code ? { code } : {}), ecritures: j.ecritures.length, a_prouver: liste, raisons: codesPublics([...j.raisons, ...plus]),
       banque: { lignes: j.compteurs.imprimees, ecritures: j.compteurs.ecritures_banque, comptes_controles: comptesControles(j, cfg), comptes: Object.keys(cfg.comptes).length },
@@ -237,8 +241,8 @@ async function ranger(an, d) {
 
   /** mêmes jeux et même liasse qu'au calcul */
   async function plateformesInchangees() {
-    const [l, ...js] = await Promise.all([depot.etatLire(`base-liasse:${an}`), ...[...JEUX_PLATEFORMES, 'nuits', ...JEUX_LUS_GERANTS, ...JEUX_CONCIERGERIE, ...ap.ids].map((id) => faits.jeuActif(id, an))]);
-    return canon([l ? l.maj ?? null : null, js.map((j) => (j ? j.cle : null))]) === canon([liasse.l ? liasse.l.maj ?? null : null, [...pf.cles, ...cles_gerants, ...cles_conciergerie, ...ap.cles]]);
+    const [l, ...js] = await Promise.all([depot.etatLire(`base-liasse:${an}`), ...[...JEUX_PLATEFORMES, 'nuits', ...JEUX_LUS_GERANTS, ...JEUX_CONCIERGERIE, ...ap.ids, ...idsTva].map((id) => faits.jeuActif(id, an))]);
+    return canon([l ? l.maj ?? null : null, js.map((j) => (j ? j.cle : null))]) === canon([liasse.l ? liasse.l.maj ?? null : null, [...pf.cles, ...cles_gerants, ...cles_conciergerie, ...ap.cles, ...cles_tva]]);
   }
 
   /** range les trois clés sous le même identifiant de calcul, puis les relit */

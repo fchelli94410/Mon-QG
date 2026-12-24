@@ -194,13 +194,17 @@
           }
         }
       },
-      "_seuils": "Montants : service-public.gouv.fr, fiche F21746, lue le 22/12/2026 ; activité mixte : BOI-TVA-DECLA-40-10-10 § 160 (les deux limites s'appliquent). La loi ne compte que l'hébergement non exonéré par l'article 261 D 4° ; par prudence toutes les recettes du loueur sont additionnées. TVA reprise dans le CIBS depuis le 01/09/2026 (BOI-RES-TVA-000253)."
+      "_seuils": "Montants : service-public.gouv.fr, fiche F21746, lue le 22/12/2026 ; activité mixte : BOI-TVA-DECLA-40-10-10 § 160 (les deux limites s'appliquent). La loi ne compte que l'hébergement non exonéré par l'article 261 D 4° ; par prudence toutes les recettes du loueur sont additionnées. TVA reprise dans le CIBS au 01/01/2027, report du 01/09/2026 (BOFiP, ACTU-2026-00126 ; ordonnance n° 2026-671)."
     },
     "autoliquidation": {
-      "_source": "CGI art. 283, 2 ; BOI-TVA-DECLA-10-10-20 § 130 et 140 (09/09/2026) : la franchise n'a aucune incidence sur la TVA due par le preneur. regles = [{ regle (id de config/classement.json), jeu (factures rangées), etiquette (commission hors taxe) }], seulement pour une plateforme non établie en France qui facture sans TVA ; vide : rien n'est comptabilisé, la régularisation est la décision de l'utilisateur.",
+      "_source": "CGI art. 283, 2 ; BOI-TVA-DECLA-10-10-20 § 130 et 140 (09/09/2026) : la franchise n'a aucune incidence sur la TVA due par le preneur. regles = [{ regle (id de config/classement.json), jeu (factures rangées), etiquette (commission hors taxe) }], seulement pour une plateforme non établie en France qui facture sans TVA ; vide : aucune ligne de banque admise sur ce compte ; la régularisation est la décision de l'utilisateur.",
       "comptes": "^4452",
       "taux": 20,
-      "regles": []
+      "regles": [],
+      "compte": "445200",
+      "factures": [{ "jeu": "booking-saint-maurice", "etiquette": "commission" }],
+      "non_juges": ["airbnb", "abritel"],
+      "_factures": "Lot tva-commissions-1 (24/12/2026) : jeux de factures dont la TVA due par le preneur est écrite au journal par compta/preuves/journal-tva-commissions.js, statut « à prouver » (ni déclarée ni payée) ; etiquette = total dû hors taxe, frais de la plateforme compris. non_juges = plateformes dont aucune facture de frais n'est rangée : TVA dite non jugée."
     },
     "autres": [
       {
