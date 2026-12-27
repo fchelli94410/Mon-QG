@@ -2,19 +2,18 @@
   "lot": "g4-prets-1",
   "objet": "Codes de cause sur les jambes à prouver du partage des prêts LMNP (journal EP)",
   "auteur": "fil « Vérifier FCI 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
-  "relecteur": "agent a1381fe23b11ff155 (code), agent a6eefc8089f269aaa (recalage 51e)",
+  "relecteur": "agent a1381fe23b11ff155 (code), agent a6eefc8089f269aaa (recalage 51e), agent a44d1c3fd92e45c2b (essais)",
   "verdict": "pro",
   "graves": 0,
   "base": "3b9e24bb8a97ac12c0b80705c3d3364eab5e18f3",
-  "relu": "3664d5b3fc181967e6efc51c9929e5bc8b798bec",
+  "relu": "f6665a7e32b21cf6dcbe99b48cf120607d3846d3",
   "rapport": "docs/lots/LOT-g4-prets-1-relecture.md",
-  "rapport_sha256": "9944a2806051a7556ae7843630cd54f9b98c0ea33a9196348483b84f3bc8eb03",
+  "rapport_sha256": "494279ed4bccc8584fe8c036ae5042ef9062a3db0059d692d83482e92286af10",
   "refus": [
     {
       "relecteur": "agent a4de45bfe45b749f2",
       "relu": "7f128ee915ad33d554b3bc70293526387509d560",
-      "grave": "résumé du prêt attestation devenu objet",
-      "correction": "5cba2601"
+      "raison": "GRAVE : résumé du prêt « attestation » devenu un objet { texte, code }, champ inconnu de la forme du journal ; corrigé en 5cba2601 avec un test"
     }
   ],
   "regles_comptables": "aucune : seuls des codes de la liste fermée config/causes.json sont posés sur des lignes déjà à prouver ; montants, comptes, statuts inchangés",
