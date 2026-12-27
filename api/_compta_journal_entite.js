@@ -19,6 +19,7 @@ import { lireOuverture, REGLAGES } from '../compta/preuves/ouverture-lue.js';
 import { aJuger, jourDuPassage } from '../compta/preuves/annee-en-cours.js';
 import { etatGel, remettreValide, jugerReecriture } from '../compta/preuves/journal-fige.js';
 import { controleAnouveaux, controleAnouveauxActif } from '../compta/preuves/ouverture-entite.js';
+import { demandeTiers, LIMITE_TIERS } from '../compta/faits/notaire-tiers.js'; // lot chelsy-notaire-tiers-2
 
 const req = createRequire(import.meta.url);
 /** @type {{ pieces?: Record<string, { racine: string }> }} */
@@ -35,6 +36,18 @@ const CLASSEMENT = req('../config/classement-entites.json'), REGLES_LIASSE = req
 export function ecrituresRangees(ecritures) {
   return ecritures.map((x) => ({ journal: x.journal, num: x.num, date: x.date, piece: x.piece, lib: x.lib, source: x.source, origine: x.origine, ...(x.pieceDate ? { pieceDate: x.pieceDate } : {}), ...(x.pieceManque ? { pieceManque: x.pieceManque } : {}),
     lignes: x.lignes.map((/** @type {any} */ y) => ({ compte: y.compte, aux: y.aux, debit: y.debit, credit: y.credit, statut: y.statut, raison: y.raison, lettrage: y.lettrage || null, preuve: y.preuve || null })) }));
+}
+
+/**
+ * Lignes de banque d'un ou plusieurs comptes (table compta_lignes), version du lecteur de relevés en vigueur, de du à au compris ; une panne
+ * de la base remonte. Lot chelsy-notaire-tiers-2 : même requête pour les paiements de N+1 et pour la banque du tiers (montants exacts, et
+ * relevé, page, rang de chaque ligne pour sa preuve).
+ * @param {(c: string) => Promise<any>} base @param {{ comptes: string[], du: string, au: string, montants?: number[], preuve?: boolean, limite?: number }} q
+ */
+async function lignesBanque(base, { comptes, du, au, montants, preuve = false, limite = 1000 }) {
+  const v = encodeURIComponent(VERSION_LECTEUR);
+  const r = (await base(`compta_lignes?version_lecteur=eq.${v}&compte=in.(${comptes.join(',')})${montants ? `&montant=in.(${montants.join(',')})` : ''}&date_op=gte.${du}&date_op=lte.${au}&select=id,compte,date_op,montant,libelle${preuve ? ',releve,page,rang' : ''}&order=id&limit=${limite}`)) || [];
+  return r.map((/** @type {any} */ l) => ({ id: String(l.id), compte: l.compte, date: l.date_op, montant: Number(l.montant), libelle: l.libelle, ...(preuve ? { releve: l.releve, page: l.page, rang: l.rang } : {}) }));
 }
 
 /** marque de fin sans son jeu = jeu absent ; une panne de base reste une panne @param {any} x */
@@ -73,9 +86,16 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const fec = fe && fe.valeur && fe.valeur.doc ? (await faits.faitsDuDoc('fec', fe.valeur.doc)).map(([, v]) => v) : [];
   const cite = ouverture ? await glCite(an, e, cfg, ouverture, faits) : null; // lots detail-408-ouverture-1 et cca-ouverture-1
   // lignes de banque du 1er trimestre de N+1 (paiements d'après le 31/12) des comptes de l'entité, version du lecteur en vigueur
-  const v = encodeURIComponent(VERSION_LECTEUR), comptes = comptesDe(E).map((c) => c.id);
-  const suivants = comptes.length ? ((await base(`compta_lignes?version_lecteur=eq.${v}&compte=in.(${comptes.join(',')})&date_op=gte.${an + 1}-01-01&date_op=lte.${an + 1}-03-31&select=id,compte,date_op,montant,libelle&order=id&limit=1000`)) || [])
-    .map((/** @type {any} */ l) => ({ id: String(l.id), compte: l.compte, date: l.date_op, montant: Number(l.montant), libelle: l.libelle })) : [];
+  const comptes = comptesDe(E).map((c) => c.id);
+  const suivants = comptes.length ? await lignesBanque(base, { comptes, du: `${an + 1}-01-01`, au: `${an + 1}-03-31` }) : [];
+  // lot chelsy-notaire-tiers-2 : lignes de la banque du tiers qui a versé au notaire pour le compte de l'entité (même requête, version du
+  // lecteur en vigueur, comptes de config, montants exacts, fenêtre de dates) et relevés jugés qui couvrent la fenêtre ; aucune requête si
+  // le réglage, l'attestation ou le payeur ne le permettent (lignes null) ; réglage absent : paramètre absent (ancien comportement)
+  const N = cfg.od && cfg.od.notaire, dem = N && N.banque_tiers !== undefined ? demandeTiers({ N, not: not && not.valeur, jur: jur && jur.valeur, an }) : null;
+  const tiers = !N || N.banque_tiers === undefined ? undefined : !dem ? { lignes: null } : {
+    lignes: await lignesBanque(base, { comptes: dem.comptes, du: dem.du, au: dem.au, montants: dem.montants, preuve: true, limite: LIMITE_TIERS }),
+    releves: (await base(`compta_releves?version_lecteur=eq.${encodeURIComponent(VERSION_LECTEUR)}&compte=in.(${dem.comptes.join(',')})&du=lte.${dem.au}&au=gte.${dem.du}&select=compte,du,au&order=au&limit=${LIMITE_TIERS}`)) || [],
+    limite: LIMITE_TIERS };
   // fiches des pièces de l'entité (lues une fois, rangées dans qg_pieces) : sous la racine de l'entité en config
   const racine = JOURNAL.pieces && JOURNAL.pieces[E] ? JOURNAL.pieces[E].racine : null;
   const fiches = racine ? ((await base(`qg_pieces?dossier=like.${encodeURIComponent(racine)}*&select=id,type_doc,fournisseur,periode,date_piece,montant_centimes,source&limit=2000`)) || []) : [];
@@ -96,7 +116,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   // lot reprise-n1-2 : sans ouverture rangée, chaque solde de départ est jugé contre la plaquette N-1 et son texte rangés en base ; absents = à prouver
   const lN1 = ouverture ? null : await faits.jeuActif(`liasse-${e}`, an - 1);
   const repriseN1 = ouverture ? undefined : { liasse: lN1 && lN1.valeur, plaquette: await textePlaquette(lN1 && lN1.valeur, faits), libelles: Object.fromEntries(Object.entries((fe && fe.valeur && fe.valeur.totaux) || {}).map(([k, t]) => [k, t && t.lib])) };
-  const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: glSur && glSur.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: invSur && invSur.valeur, ventes, jur: jur && jur.valeur, assureurs, ecrituresGl, ouverture, gl408: cite ? cite.e408 : undefined, gl486: cite ? cite.e486 : undefined, glOuverture: cite ? cite.toutes : undefined, achats, ...(repriseN1 ? { repriseN1 } : {}) }); // lot FCI-B3-78a-2a-1
+  const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: glSur && glSur.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: invSur && invSur.valeur, ventes, jur: jur && jur.valeur, ...(tiers !== undefined ? { tiers } : {}), assureurs, ecrituresGl, ouverture, gl408: cite ? cite.e408 : undefined, gl486: cite ? cite.e486 : undefined, glOuverture: cite ? cite.toutes : undefined, achats, ...(repriseN1 ? { repriseN1 } : {}) }); // lot FCI-B3-78a-2a-1
   // lot VR-1d : le calcul dit « absent » ; un inventaire rangé mais écarté dit sa vraie raison, dans le même point
   if (ecarte) r.statuts = r.statuts.map((/** @type {any} */ s) => (s.quoi === 'écritures d\'inventaire' ? { ...s, raison: ecarte } : s));
   const j = r.journal, c = r.comparaison;
@@ -106,7 +126,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const contenu = {
     regle: `journal en partie double de l'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = ${ouverture ? 'ouverture rangée en base' : 'clôture du FEC de N-1'}, OD de fin d'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)`,
     version_code: VERSION_JOURNAL, entite: E, ...(d.provisoire ? { provisoire: true } : {}),
-    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, ...(repriseN1 ? { liasse_n1: lN1 ? lN1.cle : null } : {}), ...(ouverture ? { ouverture: { cle: ouverture.cle, calcul: ouverture.calcul, statut: ouverture.statut, raisons: ouverture.raisons, dits: ouverture.dits } } : {}), gl: gl ? gl.cle : null, ...(cite ? { gl_ouverture: cite.cle } : {}), ...(achats && achats.cle ? { achats: achats.cle } : {}), dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, inventaire: invSur ? invSur.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, suivants: suivants.length },
+    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, ...(repriseN1 ? { liasse_n1: lN1 ? lN1.cle : null } : {}), ...(ouverture ? { ouverture: { cle: ouverture.cle, calcul: ouverture.calcul, statut: ouverture.statut, raisons: ouverture.raisons, dits: ouverture.dits } } : {}), gl: gl ? gl.cle : null, ...(cite ? { gl_ouverture: cite.cle } : {}), ...(achats && achats.cle ? { achats: achats.cle } : {}), dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, inventaire: invSur ? invSur.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, suivants: suivants.length, ...(tiers && tiers.lignes ? { tiers: tiers.lignes.length } : {}) },
     ecritures: ecrituresRangees(j.ecritures),
     preuves_lignes: true, // lot e48-calc : preuve de chaque ligne gardée (preuve pièce + banque de chaque case, compta/preuves/preuve-case.js) ; absent = ancien rangement
     balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: doute ? [...r.statuts, { quoi: 'grand livre du cabinet', statut: 'a-prouver', raison: doute, comptes: [] }] : r.statuts, comparaison: d.provisoire ? null : c,

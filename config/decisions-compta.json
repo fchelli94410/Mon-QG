@@ -626,6 +626,19 @@
       "premiere_annee": "2025"
     },
     {
+      "id": "chelsy-notaire-tiers-preuve",
+      "date": "2026-12-27",
+      "choix": "Un paiement fait par un associé pour le compte de la société, prouvé par le reçu du tiers (relevé du notaire) et par la ligne de banque de l'associé (montant et date), se comptabilise au crédit du compte courant de cet associé (455, sous-compte 4551), sans convention : avance remboursable sans intérêts, tant qu'aucune décision d'augmentation de capital ni d'abandon n'est écrite. Qualité d'associé établie à la date du paiement (statuts en vigueur et attestation). Paiement de l'exercice précédent absent des comptes approuvés = correction d'erreur passée dans l'exercice où elle est constatée (PCG 122-6).",
+      "source": "PCG (ANC 2014-03 consolidé au 01/01/2025) art. 1214-45 ; décision d'augmentation de capital selon la forme de l'entité (C. civ. 1836 pour une société civile, C. com. L. 223-30 pour une SARL) : non vérifié tant que non lu",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant (agent aafd663af20843939)",
+      "rapport": "docs/lots/LOT-chelsy-notaire-tiers-2-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »",
+      "date_texte": "2025-01-01",
+      "passage": "Le compte 455 \"Associés - Comptes courants\" enregistre à son crédit le montant des fonds mis ou laissés temporairement à la disposition de l'entité par les associés",
+      "premiere_annee": "2025"
+    },
+    {
       "id": "lmnp-extourne-charges-a-payer",
       "date": "2026-12-24",
       "choix": "Au 1er janvier de l'exercice, les charges à payer de l'exercice précédent inscrites au compte 408 « Fournisseurs - Factures non parvenues » sont reprises en sens inverse (extourne) : 408 au débit, compte de charge d'origine au crédit, mêmes montants, journal des opérations diverses ; quand la facture arrive, la charge est passée normalement et son paiement solde la dette. Application de la règle lmnp-dette-facture-cloture (rattachements de fin d'année repris en sens inverse au 1er janvier suivant, moyen technique qui évite de compter deux fois la même charge ; aucun texte lu n'impose l'extourne). L'écriture d'origine est lue dans le FEC de l'exercice précédent (écriture datée du dernier jour, hors journaux d'ouverture, dont toutes les autres lignes sont des charges de classe 6) ; elle n'est reprise que si, par compte et tiers, sa somme égale le solde d'ouverture du 408 au centime ; sinon rien n'est écrit et la dette reste ouverte. L'extourne reste « à prouver » (montant du cabinet, règlement non vérifié) ; tant qu'elle l'est, toute dépense de l'exercice classée sur une charge qu'elle crédite reste à prouver. Les comptes 401, 1648, 1688, 418 et 486 ne sont pas traités par cette règle.",

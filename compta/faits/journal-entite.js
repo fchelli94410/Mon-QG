@@ -24,6 +24,7 @@ import { annuler, detailGrandLivre, rattacher408, causeSansDetail, RAISON_AVOIR_
 import { QUOI_CCA, reprisesCca, RAISON_CCA, RAISON_CCA_FEC } from './cca-ouverture.js';
 import { jugerRepriseN1, REPRIS } from '../preuves/reprise-n1.js'; // lot reprise-n1-2
 import { RESULTAT_ENTITE } from '../preuves/ouverture-entite.js';
+import { preuveTiers, SUIVIS_CONFIG } from './notaire-tiers.js'; // lot chelsy-notaire-tiers-2
 const req = createRequire(import.meta.url);
 const REGLES_LIASSE = req('../../config/liasse_is.json');
 export const RAISON_REPRIS = 'repris des comptes de l\'exercice précédent approuvés, égaux ; jamais une preuve';
@@ -367,7 +368,7 @@ export function journalEntite(e) {
     for (const s of r.statuts) statuts.push({ quoi: `quote-part SCI ${s.sci}`, statut: s.statut, raison: s.raison, comptes: s.comptes });
   }
   // notaire (lot Chelsy-37e) : lignes de banque de la règle reliées au relevé de compte du notaire lu (jeu « not-<e> »)
-  if (C.notaire) notaire(C.notaire, lignes, e.not || null, an, od, statuts, fecSur ? e.fec || [] : null); // null : FEC de N-1 différent de l'ouverture lue, jamais cru
+  if (C.notaire) notaire(C.notaire, lignes, e.not || null, an, od, statuts, fecSur ? e.fec || [] : null, { jur: e.jur || null, lu: e.tiers, suivis: e.suivis || SUIVIS_CONFIG }); // null : FEC de N-1 différent de l'ouverture lue, jamais cru ; lot chelsy-notaire-tiers-2 : banque du tiers
   // lot FCI-B3-78a-2a-1 : écritures d'inventaire de l'appli (jeu « inventaire-<e> », champ appli : construites depuis les valeurs
   // imprimées lues, jamais depuis les lignes du cabinet) ; toute autre pièce de l'exercice = statut « à prouver » avec ses comptes ;
   // jeu absent ou d'une autre version = statut « à prouver » (aucune OD), jamais vert silencieux
@@ -578,8 +579,9 @@ export function comptesCreesNotaire(cfg) {
  * reliées) : nulle = 467 soldé (prouvé) ; sinon frais du notaire par nature et par exercice (fraisNotaire, lot chelsy-notaire-v5).
  * Toutes les lignes doivent être reliées. Modifie lignes (statut, preuve), od et statuts.
  * @param {any} N @param {any[]} lignes @param {any} not @param {number} an @param {any[]} od @param {any[]} statuts @param {any[] | null} fecN1
+ * @param {{ jur: any, lu: any, suivis: any[] }} [bt] lot chelsy-notaire-tiers-2 : jeu jur, lignes de la banque du tiers lues, comptes suivis
  */
-function notaire(N, lignes, not, an, od, statuts, fecN1) {
+function notaire(N, lignes, not, an, od, statuts, fecN1, bt) {
   const comptes = [N.compte, ...(Array.isArray(N.natures) ? N.natures.map((/** @type {any} */ x) => x && x.compte) : []), N.correction, N.compte_cabinet].filter(Boolean).map(String);
   const nl = lignes.filter((l) => l.regle === N.regle);
   const rel = not && Array.isArray(not.releves) ? not.releves : [];
@@ -619,7 +621,7 @@ function notaire(N, lignes, not, an, od, statuts, fecN1) {
   const garde = recus.reduce((t, x) => t + x.credit, 0) - toutes.filter((x) => prises.has(x.fait) && x.debit).reduce((t, x) => t + x.debit, 0);
   if (!garde) { statuts.push({ quoi: 'notaire', statut: 'prouve', raison: null, comptes }); return; }
   if (not.a_prouver && not.a_prouver.length) { statuts.push({ quoi: 'frais du notaire', statut: 'a-prouver', raison: 'relevé du notaire refusé : le plus récent n\'est pas sûr', comptes }); return; }
-  fraisNotaire(N, rel, toutes, recus, prises, fecN1, an, od, statuts, comptes);
+  fraisNotaire(N, rel, toutes, recus, prises, fecN1, an, od, statuts, comptes, bt);
 }
 
 /**
@@ -635,8 +637,10 @@ function notaire(N, lignes, not, an, od, statuts, fecN1) {
  * Toute condition manquante : « à prouver » avec la raison, aucune OD.
  * @param {any} N @param {any[]} rel @param {any[]} toutes @param {any[]} recus @param {Set<string>} prises @param {any[] | null} fecN1
  * @param {number} an @param {any[]} od @param {any[]} statuts @param {string[]} comptes
+ * @param {{ jur: any, lu: any, suivis: any[] }} [bt] lot chelsy-notaire-tiers-2 : jambe du compte courant d'associé prouvée par la banque
+ *   du tiers (compta/faits/notaire-tiers.js › preuveTiers, règle chelsy-notaire-tiers-preuve) ; sinon « à prouver » avec la raison
  */
-function fraisNotaire(N, rel, toutes, recus, prises, fecN1, an, od, statuts, comptes) {
+function fraisNotaire(N, rel, toutes, recus, prises, fecN1, an, od, statuts, comptes, bt) {
   const pas = (/** @type {string} */ raison) => { statuts.push({ quoi: 'frais du notaire', statut: 'a-prouver', raison, comptes }); };
   const natures = Array.isArray(N.natures) && N.natures.length && N.natures.every((/** @type {any} */ x) => x && typeof x.motif === 'string' && /^6\d+$/.test(String(x.compte))) ? N.natures : null;
   if (!natures || !N.transfert || !N.pour_compte || !N.compte_associe || !N.correction || !N.libelle_fec) return pas('natures des frais du notaire non réglées');
@@ -682,7 +686,14 @@ function fraisNotaire(N, rel, toutes, recus, prises, fecN1, an, od, statuts, com
     // limites écrites : frais antérieurs sans contrôle de nature (le contrôle du solde imprimé les borne) ; « absent du FEC N-1 » vu par
     // compte du notaire, libellé de config et montants exacts seulement (un frais passé en 401/408 ou par fraction n'y est pas vu)
     /** @type {any[]} */ const l = [{ compte: String(N.correction), debit: sAnt, credit: 0, preuve: preuve(ant), statut: 'prouve', raison: 'frais imputés avant l\'exercice, absents du FEC N-1 (vu par compte du notaire, libellé et montants exacts ; un frais passé en 401/408 ou par fraction n\'y serait pas vu ; nature non contrôlée, montant borné par le solde imprimé)' }];
-    if (sTiers) l.push({ compte: String(N.compte_associe), debit: 0, credit: sTiers, preuve: preuve(tiers), statut: 'a-prouver', raison: 'versement au notaire par un tiers pour le compte de l\'entité : banque du tiers non lue' });
+    if (sTiers) {
+      const j = { compte: String(N.compte_associe), debit: 0, credit: sTiers, preuve: preuve(tiers), statut: 'a-prouver', raison: 'versement au notaire par un tiers pour le compte de l\'entité : banque du tiers non lue' };
+      // lot chelsy-notaire-tiers-2 : « prouve » seulement si toutes les conditions de la règle tiennent ; sinon la raison exacte
+      const p = preuveTiers({ N, tiers, lu: bt ? bt.lu : undefined, jur: bt ? bt.jur : null, suivis: bt ? bt.suivis : undefined });
+      j.raison = p.raison;
+      if (p.statut === 'prouve') Object.assign(j, { statut: 'prouve', preuve: `${p.preuve} ${j.preuve}` });
+      l.push(j);
+    }
     if (sAnt - sTiers) l.push({ compte: String(N.compte), debit: 0, credit: sAnt - sTiers, statut: 'prouve' });
     od.push({ journal: 'OD', date: dernier.date, piece: 'NOTAIRE-CORR', lib: `Correction d'erreur : frais du notaire imputés avant ${an}`, pieceDate: dernier.date, source: 'notaire-correction', statut: 'prouve', lignes: l });
   }

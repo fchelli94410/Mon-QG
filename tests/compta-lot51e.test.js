@@ -745,6 +745,28 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'sinon « à prouver », aucune écriture'
     ]
   },
+  'chelsy-notaire-tiers-preuve': {
+    essais: [
+      'payeur associé personne morale ou autre personne : à prouver',
+      'homonymes parmi les associés : payeur ambigu, à prouver',
+      'jambe prouvée : la ligne de banque de l\'associé est dans sa preuve',
+      'montant différent d\'un centime : à prouver',
+      'débit après le crédit du notaire ou avant la fenêtre : à prouver',
+      'deux lignes possibles : à prouver, jamais un choix',
+      'libellé sans le motif de config : à prouver',
+      'fenêtre non couverte par les relevés du compte du tiers : à prouver',
+      'une ligne pour deux crédits du notaire : à prouver',
+      'jambe prouvée : compte courant de l\'associé prouvé à la balance',
+      'statuts mis à jour après le débit : à prouver',
+      'associés des statuts différents de ceux de l\'attestation : à prouver',
+      'attestation non signée : à prouver'
+    ],
+    sans_code: [],
+    hors_regle: [
+      'sans convention : avance remboursable sans intérêts, tant qu\'aucune décision d\'augmentation de capital ni d\'abandon n\'est écrite.',
+      'Paiement de l\'exercice précédent absent des comptes approuvés = correction d\'erreur passée dans l\'exercice où elle est constatée (PCG 122-6).'
+    ]
+  },
   'lmnp-sejours-a-cheval': {
     essais: [
       'seule la part des nuits passées au 31/12 est retenue, pas le séjour entier',

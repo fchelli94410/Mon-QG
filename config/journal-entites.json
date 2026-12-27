@@ -276,7 +276,10 @@
           "compte_associe": "455100",
           "compte_cabinet": "635400",
           "correction": "678000",
-          "libelle_fec": "\\bnotaire|\\bPUV\\b|\\bCSI\\b|\\bINFOGREFFE\\b"
+          "libelle_fec": "\\bnotaire|\\bPUV\\b|\\bCSI\\b|\\bINFOGREFFE\\b",
+          "_banque_tiers": "Lot chelsy-notaire-tiers-2 (27/12/2026, règle chelsy-notaire-tiers-preuve de config/decisions-compta.json, avis d'expert « pro ») : versement « Reçu de <payeur> (CPTE DE <entité>) » prouvé par la ligne de la banque du payeur (compta/faits/notaire-tiers.js). payeur = motif du nom imprimé (un seul groupe de capture), comparé aux associés personnes physiques de l'attestation de détention rangée (jeu jur), jamais à un nom du dépôt ; banque_tiers.comptes = comptes suivis de l'utilisateur (config/comptes-suivis.json, entité perso) qui portent ce versement ; delai_jours = fenêtre avant le crédit du notaire ; libelle = motif du libellé de la ligne de banque ; titulaire_unique = compte au nom du seul associé. Retirer banque_tiers rend l'ancien comportement (« banque du tiers non lue »).",
+          "payeur": "^Reçu de (.+?) \\(CPTE DE STE CHELSY INVEST\\)",
+          "banque_tiers": { "comptes": ["ca-courant"], "delai_jours": 15, "libelle": "\\bnotair", "titulaire_unique": true }
         }
       },
       "correspondance": {
@@ -293,6 +296,7 @@
         "622700": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v5, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400", "od": "notaire-frais" },
         "622600": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v5, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400", "od": "notaire-frais" },
         "678000": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v5, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400 ; frais imputés avant l'exercice, oubliés au FEC N-1 : correction d'erreur", "od": "notaire-correction", "prouve_comptes": true },
+        "455100": { "cause": "explique", "article": "versement d'un associé au notaire pour le compte de l'entité, prouvé par la ligne de sa banque (lot chelsy-notaire-tiers-2, règle chelsy-notaire-tiers-preuve) : crédit du compte courant d'associé (PCG art. 1214-45), contrepartie de la correction d'erreur des frais imputés avant l'exercice (PCG art. 122-6) ; absent du grand livre du cabinet", "od": "notaire-correction", "prouve_comptes": true },
         "467000": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v5, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400 ; dette envers le notaire au 31/12 = solde imprimé de son dernier relevé", "si_od": "notaire-", "gl_nul": true, "solde_imprime": true },
         "518000": {
           "cause": "explique",
