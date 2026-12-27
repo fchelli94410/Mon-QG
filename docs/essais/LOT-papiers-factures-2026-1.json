@@ -1,0 +1,76 @@
+{
+ "lot": "papiers-factures-2026-1",
+ "code": "a8761830eff7e6aa35a1c1f64a13927ba50d2dde",
+ "cas": [
+  {
+   "cas": "Facture Cleerz ou Booking sous un nom nouveau (« Facture Cleerz », « Commission janvier », « Facture commission Booking novembre 2026 »)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-factures-2026-1.test.js, « noms à ouvrir », « rangement Booking » et « rangement Cleerz » ; même tri essayé à part, hors du dépôt, sur cinq vraies factures 2026 (trois Cleerz, deux Booking) : toutes au bon mois, toutes les valeurs attendues lues"
+  },
+  {
+   "cas": "Facture Booking d'Arles rangée dans le dossier de Saint-Maurice",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-factures-2026-1.test.js, « en-tête, établissement » et « rangement Booking » : « autre », aucune ligne ; essayé aussi sur une vraie facture d'Arles"
+  },
+  {
+   "cas": "Facture Booking d'un numéro d'établissement inconnu",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-factures-2026-1.test.js, « rangement Booking » : à prouver avec son document et son mois, aucun montant"
+  },
+  {
+   "cas": "Rapport de gestion ou relevé de versement Cleerz",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-factures-2026-1.test.js, « en-tête, établissement » et « rangement Cleerz » : « autre », aucune ligne ; essayé aussi sur un vrai rapport"
+  },
+  {
+   "cas": "Avoir ou note de crédit au même en-tête",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-factures-2026-1.test.js, « en-tête, établissement » et « rangement Booking » : à prouver, mois de l'avoir dit"
+  },
+  {
+   "cas": "Papier nommé facture, commission ou avoir, dont l'en-tête n'est pas reconnu",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-factures-2026-1.test.js, « en-tête, établissement » : trois noms, « en-tête non reconnu », à prouver"
+  },
+  {
+   "cas": "Facture de décembre émise en janvier et rangée dans le dossier de l'année suivante",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-factures-2026-1.test.js, « rangement Booking » et « décembre nommé en janvier » : lue en décembre ; l'illisible est à prouver dans l'année de décembre"
+  },
+  {
+   "cas": "Facture nommée du mois d'émission, imprimée du mois d'avant",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-factures-2026-1.test.js, « rangement Booking » et « rangement Cleerz » : mois imprimé pris, nom ignoré"
+  },
+  {
+   "cas": "Même facture en deux copies",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-factures-2026-1.test.js, « rangement Cleerz » : une ligne, une copie dite ; original supprimé, aucune relecture, mêmes totaux"
+  },
+  {
+   "cas": "Deux factures différentes pour le même mois",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-factures-2026-1.test.js, « rangement Cleerz » : une ligne et la 2e à prouver ; chez le juge, aucun montant"
+  },
+  {
+   "cas": "Deux factures réunies dans un PDF ; période sur deux mois, double ou impossible",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-factures-2026-1.test.js, « en-tête, établissement » : tous à prouver"
+  },
+  {
+   "cas": "Deuxième passage sans changement ; règles de tri ou numéros d'établissement changés",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-factures-2026-1.test.js, « rangement Booking » : 2e passage sans lecture ni écriture ; numéro ajouté à la configuration : tout relu ; « fichier sans date de modification » : rien relu"
+  },
+  {
+   "cas": "Lecteur monté de version, factures relues depuis la base",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-factures-2026-1.test.js, « relecture depuis la base » : même période, mêmes totaux, écartés gardés ; seule la copie est relue au passage suivant"
+  },
+  {
+   "cas": "Passage 2025, dossier 2026 plein de noms nouveaux",
+   "conforme": true,
+   "resultat": "Essai à part, hors du dépôt : robot entier, code d'avant les deux lots « papiers » et nouveau code devant le même OneDrive simulé, année 2025, dossier 2026 plein de noms nouveaux : mêmes appels, mêmes sorties, onze jeux identiques ; tests/compta-lot-papiers-factures-2026-1.test.js, « 2025 » : aucune clé neuve"
+  }
+ ]
+}
