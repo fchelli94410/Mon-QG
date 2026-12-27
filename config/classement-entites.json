@@ -620,7 +620,10 @@
           "id": "achats",
           "lecteur": "facture-recue",
           "compte": "fci-ca-courant",
-          "dossier": "214 - Factures fournisseurs et frais/ACHATS {an}",
+          "dossiers": [
+            { "dossier": "214 - Factures fournisseurs et frais/ACHATS {an}" },
+            { "dossier": "214 - Factures fournisseurs et frais/FRAIS {an}", "sousDossiers": true, "motifSeul": true }
+          ],
           "listerTout": true,
           "motif": "(Facture|Avoir) (N° |[A-Z][a-z]+ )?[A-Z]{0,4}\\d{6,8}\\b.*\\.pdf$",
           "familles": [],
@@ -629,9 +632,9 @@
           "nomsDouteux": ["facture", "avoir"],
           "siren": "societe",
           "taux": ["20", "10", "5.5", "2.1"],
-          "regle": "factures d’achat reçues par l’entité (dossier de l’exercice) lues une fois en faits ; une facture sert de preuve seulement si tous ses contrôles passent (n° de TVA du fournisseur et de l’entité derrière leur étiquette, n° et date lus une fois, lignes = HT, HT + TVA = TTC, TVA = HT × taux légal, net à payer = TTC) et si elle n’est ni un avoir, ni en double, ni doublon possible ; copie identique comptée une fois ; complet = au moins un document, tous lus et contrôlés, aucune facture au nom hors motif",
+          "regle": "factures d’achat reçues par l’entité (dossier des achats de l’exercice, et factures au motif du dossier des frais) lues une fois en faits ; une facture sert de preuve seulement si tous ses contrôles passent (n° de TVA du fournisseur et de l’entité derrière leur étiquette, n° et date lus une fois, lignes = HT, HT + TVA = TTC, TVA = HT × taux légal, net à payer = TTC) et si elle n’est ni un avoir, ni en double, ni doublon possible ; copie identique comptée une fois ; complet = au moins un document, tous lus et contrôlés, aucune facture au nom hors motif dans le dossier des achats (dans celui des frais, leur nombre est dit : noms_a_voir)",
           "raisonHorsMotif": "non lu : nom hors motif (autre papier, ou facture sans n° dans son nom)",
-          "_source": "Lot achats-fci-lecture-1 (fiche docs/lancements/LOT-achats-fci-lecture-1.json) : factures d’achat rangées dans ACHATS <an>, lues en faits (compta/faits/facture-recue.js) ; SIREN = config/fci.json ; taux légaux de TVA (CGI art. 278 à 281 nonies). familles vide : aucun lien à la banque dans ce lot. Les factures 2026, rangées dans FRAIS 2026, viendront dans CETTE entrée (un même PDF est dans les deux dossiers : deux entrées réécriraient sa fiche). Aucune écriture ne s’en sert encore."
+          "_source": "Lot achats-fci-lecture-1 (fiche docs/lancements/LOT-achats-fci-lecture-1.json) : factures d’achat rangées dans ACHATS <an>, lues en faits (compta/faits/facture-recue.js) ; SIREN = config/fci.json ; taux légaux de TVA (CGI art. 278 à 281 nonies). familles vide : aucun lien à la banque dans ce lot. Lot achats-fci-dossiers-1 : factures rangées dans FRAIS <an> et ses sous-dossiers prises dans CETTE entrée (un même PDF est dans les deux dossiers : deux entrées réécriraient sa fiche) ; les autres papiers de ce dossier restent à l’entrée « frais ». Aucune écriture ne s’en sert encore."
         },
         {
           "id": "assureur",

@@ -1,0 +1,111 @@
+{
+ "lot": "FCI-72c",
+ "demande": [
+  "Ordre du coordinateur du 24/12 8 h 05 UTC (texte gardé hors du dépôt public) : écart n° 5 du fichier refaire-zero/ecarts-sans-cause-fci-2025.md, dettes et avances d'ouverture jamais reprises au 1er janvier ; cas réels et avis avant code, un lot par sujet.",
+  "Ce lot traite seulement les charges constatées d'avance (486) d'ouverture d'une société dont l'ouverture n'est pas rangée en base (exercice 2025) : la fonction reprisesCca du lot cca-ouverture-1 est appelée, dans un « else » du bloc if (lue) (jamais touché), avec les lignes du FEC de l'exercice précédent : { compte: compte_fec, date, debit: champs.debit, credit: champs.credit, piece: champs.ecriture_num, journal: journal_fec, refus: false }, hors journal d'ouverture (cfg.ouverture.code), seulement si l'entité règle od.cca.",
+  "La règle config/decisions-compta.json › societe-reprise-charges-avance est élargie avec l'avis d'un expert-comptable : première année 2025, écriture d'origine lue au FEC de l'exercice précédent quand aucune ouverture n'est rangée.",
+  "Avis avant code (MOYEN pris) : pièce = n° d'écriture du FEC (jamais la référence de pièce) ; la raison finale est « RAISON_CCA du FEC ; extourne : <raison d'ouverture> » (marquage existant des sources « extourne- », gardé et testé mot pour mot) ; reprisesCca reçoit le nom du papier lu (défaut « grand livre », chemin de l'ouverture rangée inchangé) et le journal cite « FEC de l'exercice précédent » ; garde explicite sur od.cca ; changement de méthode déclaré (changements_methode) et nouveau rapport d'expert docs/lots/LOT-FCI-72c-regle.md recopiant choix, source, passage et « Première année : 2025 ».",
+  "Hors de ce lot : 438600 (charges à payer, autre fonction à écrire, lot suivant), 408100 (attend les factures d'achat, autre fil), 445863 (TVA en attente, sans effet sur le résultat)."
+ ],
+ "existant": "compta/faits/cca-ouverture.js › reprisesCca (lot cca-ouverture-1, fil « Auditer ce qui est déjà fait ») : fonction pure, lignes { compte, date, debit, credit, piece, journal, refus } ; appelée seulement dans le bloc if (lue) de compta/faits/journal-entite.js (ouverture rangée, 2026 et après). Sans ouverture rangée (2025), les à-nouveaux viennent du FEC de N-1 (aNouveauxDuFec(e.fec)) et aucun 486 n'est repris. Le FEC de N-1 est en base (faits « fec », champs debit/credit en centimes, compte_fec, journal_fec, reference). config/journal-entites.json : seule FCI règle od.cca. Base lue le 24/12 : le FEC de N-1 de FCI a deux pièces du dernier jour qui débitent le 486 (une cotisation, une prime d'assurance), équilibrées contre des crédits de classe 6 ; leur somme égale le solde d'ouverture du 486. Exercice civil supposé (dernier jour = 31/12 de N-1), comme dans reprisesCca.",
+ "preuve_de_fin": "Tests sur données inventées : (1) sans ouverture rangée, FEC de N-1 avec des pièces du dernier jour 486 ↔ crédits de classe 6 dont la somme égale le solde d'ouverture : écritures OD au 1er janvier, charges au débit, 486 au crédit, statut « à prouver » (RAISON_CCA) ; (2) chaque cause de refus de reprisesCca donne un statut « 486 d'ouverture » et rien d'écrit ; (3) entité sans od.cca : rien ne change (aucun statut nouveau) ; (4) ouverture rangée : résultat identique à avant (empreinte). Essai sur les vraies données hors dépôt : deux reprises, 486 soldé au 1er janvier, charges de cotisation et d'assurance augmentées du même total. Contrôle en ligne : idem après Journal FCI 2025, et le 486 du bilan de l'appli égal à 0 (sauf nouvelle charge d'avance au 31/12).",
+ "cas_reels": [
+  {
+   "cas": "FCI 2025 : 486 d'ouverture soldé par deux pièces du dernier jour de N-1 au FEC (une cotisation, une prime d'assurance), chacune équilibrée contre un crédit de classe 6.",
+   "attendu": "Deux OD de reprise au 1er janvier 2025, comptes de charge d'origine au débit, 486 au crédit, « à prouver » avec la raison du FEC puis la raison d'ouverture ; 486 soldé.",
+   "piege": false
+  },
+  {
+   "cas": "Ouverture rangée en base (2026 et après).",
+   "attendu": "Inchangé : bloc if (lue) intact, même résultat (test d'empreinte).",
+   "piege": true
+  },
+  {
+   "cas": "FEC de N-1 absent.",
+   "attendu": "Aucune reprise, aucun statut nouveau (le statut « FEC de l'exercice précédent non rangé » existe déjà).",
+   "piege": true
+  },
+  {
+   "cas": "Somme des débits du 486 du dernier jour différente du solde d'ouverture, ou 486 crédité ce jour-là.",
+   "attendu": "Rien d'écrit ; statut « 486 d'ouverture » avec la cause de reprisesCca.",
+   "piege": true
+  },
+  {
+   "cas": "Pièce du dernier jour qui débite le 486 et touche autre chose que des crédits de classe 6 (banque, fournisseur).",
+   "attendu": "Rien d'écrit pour ce compte ; statut avec la cause.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne du FEC à l'à-nouveau (journal d'ouverture) ou à une autre date que le dernier jour.",
+   "attendu": "Jamais prise comme écriture d'origine : lignes du journal d'ouverture exclues, et seules les lignes datées du dernier jour comptent.",
+   "piege": true
+  },
+  {
+   "cas": "Entité sans réglage od.cca (CHELSY) avec un 486 d'ouverture.",
+   "attendu": "Inchangé : aucun appel, aucun statut nouveau.",
+   "piege": true
+  },
+  {
+   "cas": "Compte 486 renommé par la table de reprise de l'entité.",
+   "attendu": "Même numéro des deux côtés (reprise appliquée par reprisesCca à chaque ligne et à l'ouverture).",
+   "piege": true
+  },
+  {
+   "cas": "Deux écritures différentes du FEC qui portent la même référence de pièce.",
+   "attendu": "Jamais mêlées : regroupement par journal et n° d'écriture.",
+   "piege": true
+  },
+  {
+   "cas": "Autre compte 486 que celui réglé dans od.cca.",
+   "attendu": "Statut « 486 d'ouverture » avec la cause « compte sans réglage », rien d'écrit pour lui.",
+   "piege": true
+  },
+  {
+   "cas": "Journal FCI 2025 figé (validé).",
+   "attendu": "Réécriture refusée comme avant ; le contrôle en ligne le dit et ne conclut pas « rien n'a changé ».",
+   "piege": true
+  },
+  {
+   "cas": "Comparaison avec le cabinet : ses écritures de 2025 reprennent-elles ces charges au 1er janvier ?",
+   "attendu": "Les comptes de charge touchés se rapprochent du cabinet ou l'écart reste signalé ; aucune égalité présentée comme preuve.",
+   "piege": true
+  },
+  {
+   "cas": "Dépôt public : aucune valeur réelle.",
+   "attendu": "Tests, fiches et rapport sans montant, nom, n° de pièce ni date réels.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Ligne du FEC sans compte : le calcul des à-nouveaux s'arrête déjà (« à-nouveaux : compte illisible ») ; date illisible : refusée au rangement du FEC ; pièce ou journal absents, ou montant illisible au dernier jour : cause de reprisesCca, rien d'écrit, statut.",
+  "service_sature": "sans objet : calcul pur sur les jeux déjà lus, aucun service appelé.",
+  "donnee_absente": "FEC de N-1 absent : aucune reprise, statut d'avant ; jamais un montant supposé."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a7635d9e2bc469b58 (expert-comptable et lead développeur, indépendant de l'auteur)",
+  "verdict": "pro",
+  "avis": "0 GRAVE. Reprise au 1er janvier des charges d'avance lues au FEC de N-1 correcte (PCG art. 112-3 et 211-8) ; élargissement à 2025 avec le FEC comme source acceptable, statut « à prouver » gardé. MOYEN pris dans la fiche : pièce = n° d'écriture du FEC (test même référence), raison combinée testée mot pour mot, nom du papier lu passé à reprisesCca et garde od.cca, changement de méthode déclaré avec un nouveau rapport d'expert. FAIBLE pris : texte des pannes, journal figé, autre 486 non réglé, journal d'ouverture exclu, exercice civil écrit, « cotisation » sans plus."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot cca-ouverture-1 en ligne (recette c9264570) ; lots 72a et 72b de ce fil en recette."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/faits/journal-entite.js (bloc des OD d'ouverture, hors if (lue)), compta/faits/cca-ouverture.js (paramètre du nom du papier, défaut inchangé) et config/decisions-compta.json (règle societe-reprise-charges-avance) : le fil Audit, auteur de cca-ouverture-1, a demandé cet élargissement le 24/12 et sera prévenu ; le fil VR-1d touche api/_compta_faits_inventaire.js et api/_compta_journal_entite.js, pas ces fichiers."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "FEC de N-1 en base, lu par clé le 24/12 ; essais sur données inventées ; essai hors dépôt sur les vraies lignes."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Écritures « à prouver » seulement, reprises en entier ou pas du tout (règle déjà relue « pro ») ; autres entités sans réglage : inchangées ; ouverture rangée : inchangée."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; journal recalculé au passage suivant."
+  }
+ }
+}

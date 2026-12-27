@@ -74,3 +74,33 @@ export function papierPasEncoreSorti(an, jour, r) {
   const limite = `${an + 1}-${r.papiers_fiscaux}`;
   return jour <= limite ? enFrancais(limite) : null;
 }
+
+/**
+ * Lot annee-sans-cabinet-1 : année tenue sans expert-comptable, donc sans FEC à comparer (config/lmnp.json › cabinet.dernierExercice).
+ * Réglage absent ou illisible = on suppose un cabinet : rien n'est excusé.
+ * @param {number} an @param {any} cabinet
+ */
+export const sansCabinet = (an, cabinet) => !!cabinet && Number.isInteger(cabinet.dernierExercice) && cabinet.dernierExercice >= 2000 && cabinet.dernierExercice <= 2999 && Number.isInteger(an) && an > cabinet.dernierExercice;
+
+/**
+ * Totaux non comparés, dit et non bloquant : aucun FEC servi au robot, le serveur a lu les dossiers sans en trouver, il n'a jamais été rangé et le serveur confirme
+ * que l'année est sans cabinet. Tout autre cas (panne, FEC disparu, trouvé ou abîmé) reste un écart.
+ * @param {any} f réponse de op=fec @param {any} faits réponse de op=fecfaits
+ */
+export const fecNonCompare = (f, faits) => !!f && f.ok === false && fecManquant(faits) && faits.sans_cabinet === true;
+
+export const SANS_CABINET = 'pas de cabinet cette année, totaux non comparés';
+/** « totaux = FEC 5/6 », ou « totaux non comparés » (jamais 0/6, qui se lit comme une comparaison) @param {boolean} nonCompare @param {number} egaux @param {number} total @param {boolean} [absent] */
+export const texteTotaux = (nonCompare, egaux, total, absent = false) => (nonCompare ? 'totaux non comparés' : `totaux = FEC ${egaux}/${total}${absent ? ' (FEC absent)' : ''}`);
+/** dernière ligne d'un robot @param {number} an @param {number} bloquants @param {boolean} nonCompare */
+export const texteFin = (an, bloquants, nonCompare) => `${an} : ${bloquants ? `${bloquants} ÉCART(S) non inscrit(s)` : 'OK, tous les écarts sont inscrits'}${nonCompare ? ` ; ${SANS_CABINET}` : ''}`;
+/**
+ * Ligne « comptes justes » du Classement ; sans FEC, seuls les virements internes sont jugés, dits à part.
+ * @param {{ parCompte: { compte: string, fecSeul: any[], banqueSeule: any[] }[], unites: number }} j @param {boolean} nonCompare
+ */
+export function texteJustes(j, nonCompare) {
+  const justes = j.parCompte.filter((c) => !c.fecSeul.length && !c.banqueSeule.length).map((c) => c.compte);
+  if (!nonCompare) return `comptes justes au centime : ${justes.length}/${j.parCompte.length} (${justes.join(', ') || 'aucun'})`;
+  const interne = j.parCompte.some((c) => c.compte === 'interne');
+  return `comptes et prêts non comparés : pas de cabinet cette année (${j.unites} lignes)${interne ? ` ; virements internes : ${justes.includes('interne') ? 'justes' : 'écart'}` : ''}`;
+}

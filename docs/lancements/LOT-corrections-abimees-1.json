@@ -1,0 +1,95 @@
+{
+ "lot": "corrections-abimees-1",
+ "demande": [
+  "Coordinateur, 24/12/2026, 9 h 36 UTC : « corrige le point 1 de ta liste » : une correction validée abîmée de la même façon dans ses lignes et dans la cible gardée passe la lecture de journal-corrections.js ; elle doit être refusée."
+ ],
+ "existant": "compta/preuves/journal-corrections.js (lot journal-corrections-2, pas branché) : chaine() contrôle le lien, le numéro, la vraie date et l'égalité entre les lignes et la cible gardée, mais pas que l'écriture est juste en elle-même. La fonction juste() du même fichier (équilibre, centimes entiers, deux lignes au moins, date dans l'exercice) sert déjà au journal validé, au recalcul et aux propositions : réutilisée. lire() ajoute comparerJournaux (compta/faits/validation.js : champs, comptes et tiers lisibles) : les deux mêmes contrôles sont appliqués à chaque correction, lue sans son champ « correction » ; aucune seconde règle. Point trouvé par la dernière relecture du lot cloture-exercice-1.",
+ "preuve_de_fin": "tests/journal-corrections.test.js : un essai par cas, abîmé sur l'écriture juste (l'inverse est déjà comparée à l'état net), vus rouges avant le code ; essais au hasard à graine fixe toujours verts (une chaîne produite par le module n'est jamais refusée). Suite complète à 0 échec. Rien à voir en ligne : module pas branché.",
+ "cas_reels": [
+  {
+   "cas": "Correction validée dont le même montant a été changé dans ses lignes et dans la cible gardée : écriture déséquilibrée.",
+   "attendu": "Refusée « corrections-illisibles », aucune proposition.",
+   "piege": true
+  },
+  {
+   "cas": "Montant en texte, montant à virgule ou montant absent, des deux côtés.",
+   "attendu": "Refusée « corrections-illisibles ».",
+   "piege": true
+  },
+  {
+   "cas": "Lignes vides des deux côtés, ou une seule ligne.",
+   "attendu": "Refusée « corrections-illisibles ».",
+   "piege": true
+  },
+  {
+   "cas": "Compte absent, vide ou pas un numéro, des deux côtés, sur l'écriture juste.",
+   "attendu": "Refusée « corrections-illisibles ». Aujourd'hui le module propose une écriture sur un compte qui n'existe pas.",
+   "piege": true
+  },
+  {
+   "cas": "Montant négatif, équilibré, des deux côtés.",
+   "attendu": "Accepté, comme dans le journal validé et le recalcul : la règle est la même partout. Le commentaire de juste(), qui dit « positifs », est corrigé.",
+   "piege": true
+  },
+  {
+   "cas": "Champ inconnu ou source vide dans une correction rangée.",
+   "attendu": "Refusée « corrections-illisibles », comme dans le journal validé. Le champ « correction » lui-même est mis de côté avant ce contrôle, sinon toute chaîne juste serait refusée.",
+   "piege": true
+  },
+  {
+   "cas": "Champ inconnu glissé dans la cible gardée d'une écriture juste (il serait recopié dans les écritures suivantes).",
+   "attendu": "Refusée « corrections-illisibles » dès la première lecture : l'écriture reprise de la cible passe les deux mêmes contrôles.",
+   "piege": true
+  },
+  {
+   "cas": "Date : la correction est datée du dernier jour de l'exercice, sa cible porte la vraie date.",
+   "attendu": "Aucun refus à tort : le contrôle porte sur la correction datée du dernier jour ; la vraie date de la cible reste contrôlée à part, comme avant.",
+   "piege": true
+  },
+  {
+   "cas": "Chaînes justes : changée, nouvelle, disparue avec raison, remplacée, revenue, sur plusieurs passages et sur les trois moteurs.",
+   "attendu": "Acceptées comme avant, mêmes propositions, au centime.",
+   "piege": false
+  },
+  {
+   "cas": "Paire entière retirée en base, ou correction équilibrée mais fausse des deux côtés.",
+   "attendu": "Toujours invisible ici : il faut la fiche de validation des corrections (empreinte), écrite en hors lot.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Correction illisible ou injuste : erreur nommée « corrections-illisibles », aucune écriture, jamais une exception.",
+  "service_sature": "sans objet : fonction pure, aucune lecture",
+  "donnee_absente": "Montant ou lignes absents dans une correction : erreur nommée « corrections-illisibles »."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a4910775c1299e7bf (neuf), après un premier « non » de a43ca9d54e6e2ccfd",
+  "verdict": "pro",
+  "avis": "Premier avis « non » : un compte absent ou illisible des deux côtés passait encore ; cas ajouté, deux contrôles réutilisés au lieu d’un. Second avis « pro » : ligne prévue essayée sur une copie, 29 essais sur 29 verts, trois moteurs acceptés. Son point moyen (champ inconnu dans la cible gardée) est ajouté aux cas."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot journal-corrections-2 relu « pro » et en recette."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/journal-corrections.js et son essai : écrits par ce fil, aucun autre fil ne les modifie."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Journaux inventés ; aucune lecture ni écriture en base."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Refuser à tort une chaîne juste : tenu par les essais au hasard et les trois moteurs ; module pas branché."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; rien n'est rangé."
+  }
+ },
+ "hors_lot": [
+  "Fiche de validation des corrections (date, auteur, empreinte de la liste) : lot de rangement."
+ ]
+}

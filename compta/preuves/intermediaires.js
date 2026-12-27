@@ -7,6 +7,7 @@
 // Aucune donnée ici (dépôt public, règle 11) ; montants en centimes ; raisons sans montant ni nom de fichier (un nom de
 // pièce peut citer un montant) : une pièce y est désignée par sa période AAAA-MM.
 import crypto from 'node:crypto';
+import { SANS_CABINET } from './annee-en-cours.js';
 
 /** @param {string} d AAAA-MM-JJ @param {number} n */
 export const plusJours = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
@@ -102,8 +103,9 @@ export function empreinteEcart(cleSecrete, source, cle, valeur) {
  * @param {{ source: string, cle: string, empreinte: string, statut?: string }[]} [inscrits] compta/ecarts-acceptes.json › ecarts
  * @param {string|((cle: string, valeur: string|number) => string)} [cleSecrete] clé des empreintes, ou fonction qui rend l'empreinte
  *   (le robot la fait calculer par le serveur, qui garde la clé)
+ * @param {boolean} [nonCompare] année sans cabinet, prouvée par fecNonCompare : note au lieu de l'écart « FEC absent », rien d'autre
  */
-export function jugerSource(source, docs, ops, fec, an, inscrits = [], cleSecrete = '') {
+export function jugerSource(source, docs, ops, fec, an, inscrits = [], cleSecrete = '', nonCompare = false) {
   const signer = typeof cleSecrete === 'function' ? cleSecrete : (/** @type {string} */ c, /** @type {string|number} */ v) => empreinteEcart(cleSecrete, source.id, c, v);
   /** @type {string[]} */ const ecarts = [];
   /** @type {string[]} */ const notes = [];
@@ -148,7 +150,8 @@ export function jugerSource(source, docs, ops, fec, an, inscrits = [], cleSecret
       const f = totalFec(fec, g, g.libelle ?? source.fec.libelle);
       if (lu === f) totauxOk++; else ecart(cle, lu - f, `${cle} : total des pièces ≠ FEC`);
     }
-  } else if (cles.length) ecart('fec-absent', 1, 'FEC de l\'année absent : totaux non jugés');
+  } else if (cles.length && nonCompare === true) notes.push(SANS_CABINET);
+  else if (cles.length) ecart('fec-absent', 1, 'FEC de l\'année absent : totaux non jugés');
   // montant lu qui n'a pas de total au FEC : jamais en silence ; la raison doit être écrite dans la config (nonJuges)
   const lus = [...new Set(del.flatMap((d) => Object.keys(d.montants || {})))].filter((k) => !cles.includes(k)).sort();
   const raisons = /** @type {Record<string, string>} */ (/** @type {any} */ (source).nonJuges || {});

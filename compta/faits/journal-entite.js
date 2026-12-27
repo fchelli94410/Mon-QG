@@ -19,7 +19,7 @@ import { versionPossible } from './ventes-entite.js'; // lot FCI-72a
 import { RAISONS_FACTURES } from './facture-emise.js';
 import { affectationSurOuverture, fecEgalOuverture, quatreCentHuit, reglementAmbigu, RAISON_408, RAISON_419, RAISON_CHARGE_N1, RAISON_REGLEMENT } from './ouverture-journal.js'; // lot ouverture-societes-1
 import { annuler, detailGrandLivre, rattacher408, causeSansDetail, RAISON_AVOIR_AMBIGU, RAISON_AVOIR_ANNULE, RAISON_AVOIR_ICI, RAISON_AVOIR_SEUL, RAISON_NON_RATTACHEE, RAISON_PARTAGE, RAISON_RESTE_408 } from './rattacher-408.js'; // lot detail-408-ouverture-1
-import { QUOI_CCA, reprisesCca, RAISON_CCA } from './cca-ouverture.js';
+import { QUOI_CCA, reprisesCca, RAISON_CCA, RAISON_CCA_FEC } from './cca-ouverture.js';
 const DOC_ASSUREUR = new RegExp(`^doc:[0-9a-f]{64}:${VERSION_ASSUREUR}$`); // lot FCI-B3-33-1c
 
 const date = (/** @type {number} */ an, /** @type {string} */ jjmm) => `${an}-${jjmm.slice(3, 5)}-${jjmm.slice(0, 2)}`;
@@ -171,6 +171,14 @@ export function journalEntite(e) {
   if (lue) {
     const cca = reprisesCca(e.gl486, ouv, { comptes: C.cca || [], reprise, an });
     for (const x of cca.ecritures) od.push({ journal: 'OD', piece: `EXT-486-${x.journal}-${x.piece}`, date: `${an}-01-01`, lib: 'Reprise des charges constatées d\'avance', source: `extourne-486-${x.journal}-${x.piece}`, statut: 'a-prouver', raison: RAISON_CCA, lignes: x.lignes });
+    for (const x of cca.causes) statuts.push({ quoi: QUOI_CCA, statut: 'a-prouver', raison: `compte ${x.compte} non repris, charges de l'exercice incomplètes : ${x.cause}` });
+  } else if ((C.cca || []).length && e.fec.length) {
+    // lot FCI-72c : sans ouverture rangée, même règle (societe-reprise-charges-avance) sur le FEC de N-1 ; une écriture = journal + n° d'écriture,
+    // jamais la référence de pièce ; lignes du journal d'ouverture écartées ; exercice civil (dernier jour = 31/12 de N-1, comme reprisesCca)
+    const code = String((cfg.ouverture || {}).code || '');
+    const lignesFec = e.fec.filter((/** @type {any} */ f) => f.journal_fec !== code).map((/** @type {any} */ f) => ({ compte: String(f.compte_fec || ''), date: f.date || null, debit: f.champs && Number.isSafeInteger(f.champs.debit) ? f.champs.debit : null, credit: f.champs && Number.isSafeInteger(f.champs.credit) ? f.champs.credit : null, piece: f.champs && f.champs.ecriture_num ? String(f.champs.ecriture_num) : null, journal: f.journal_fec || null, refus: false }));
+    const cca = reprisesCca(lignesFec, ouv, { comptes: C.cca, reprise, an, papier: 'FEC de l\'exercice précédent' });
+    for (const x of cca.ecritures) od.push({ journal: 'OD', piece: `EXT-486-${x.journal}-${x.piece}`, date: `${an}-01-01`, lib: 'Reprise des charges constatées d\'avance', source: `extourne-486-${x.journal}-${x.piece}`, statut: 'a-prouver', raison: RAISON_CCA_FEC, lignes: x.lignes });
     for (const x of cca.causes) statuts.push({ quoi: QUOI_CCA, statut: 'a-prouver', raison: `compte ${x.compte} non repris, charges de l'exercice incomplètes : ${x.cause}` });
   }
   // courus du DAT au 31/12 : montant imprimé par la banque (jeu dat-<e>)

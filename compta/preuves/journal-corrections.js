@@ -35,16 +35,19 @@ const docDe = (/** @type {Ecriture} */ e) => (objet(e.piece_ref) && texte(e.piec
 /** pièce vraiment lue : ni vide, ni la source recopiée, ni « sans pièce » */
 const pieceVraie = (/** @type {Ecriture} */ e) => (texte(e.piece) && e.piece !== e.source && !/^sans pi[eè]ce/i.test(e.piece) ? e.piece : null);
 
-/** écriture juste en elle-même : lignes équilibrées, centimes entiers positifs, dans l'exercice */
+/** écriture juste en elle-même : lignes équilibrées, centimes entiers, dans l'exercice */
 const juste = (/** @type {Ecriture} */ e, /** @type {number} */ an) => jourVrai(e.date) && e.date.startsWith(`${an}-`) && e.lignes.length >= 2
   && e.lignes.every((/** @type {any} */ y) => Number.isSafeInteger(y.debit) && Number.isSafeInteger(y.credit)) && e.lignes.reduce((/** @type {number} */ s, /** @type {any} */ y) => s + y.debit - y.credit, 0) === 0;
+
+/** écritures lisibles (champs, comptes, tiers) et justes : une seule règle pour le validé, le recalcul et les corrections */
+const saines = (/** @type {any[]} */ es, /** @type {number} */ an) => !comparerJournaux({ ecritures: es }, { ecritures: es }).erreur && es.every((e) => juste(e, an) && e.lignes.every((/** @type {any} */ y) => y.aux == null || texte(y.aux)));
 
 /** Écritures d'un journal reçu { entite, an, valeur rangée }. @param {any} j @param {string} E @param {number} an @param {string} code */
 function lire(j, E, an, code) {
   exiger(objet(j) && objet(j.valeur), code);
   exiger(String(j.entite || '').toUpperCase() === E && j.an === an && (j.valeur.an === undefined || j.valeur.an === an), 'autre-journal');
   const v = E === 'LMNP' ? j.valeur.journal : j.valeur, es = objet(v) ? v.ecritures : null;
-  exiger(Array.isArray(es) && !comparerJournaux({ ecritures: es }, { ecritures: es }).erreur && es.every((/** @type {Ecriture} */ e) => juste(e, an)), code);
+  exiger(Array.isArray(es) && saines(es, an), code);
   return { es, v };
 }
 
@@ -62,11 +65,14 @@ function chaine(valide, corrections, fin) {
   const code = 'corrections-illisibles';
   exiger(Array.isArray(corrections), code);
   /** @type {Set<string>} */ const attendues = new Set(); // sources dont la juste doit suivre une inverse
+  const an = Number(fin.slice(0, 4));
   for (const c of corrections) {
     exiger(objet(c) && objet(c.correction) && objet(c.correction.cible) && Array.isArray(c.lignes) && c.lignes.every(objet) && c.origine === 'correction' && c.date === fin, code);
     const { type, source, num, raison, cible } = c.correction;
     exiger(texte(source) && cible.source === source && cible.journal === c.journal && Array.isArray(cible.lignes) && cible.lignes.every(objet), code);
     exiger((num === null || nums.has(num)) && jourVrai(cible.date) && cible.date.startsWith(fin.slice(0, 5)), code); // vraie date dans l'exercice, numéro corrigé connu
+    const { correction: _c, ...seule } = c; // le lien est jugé ici, le reste comme une écriture du journal validé
+    exiger(saines([seule], an), code);
     numeroter(c, code);
     if (type === 'inverse') {
       const e = net.get(source);
@@ -82,7 +88,9 @@ function chaine(valide, corrections, fin) {
     } else {
       exiger(type === 'juste' && !net.has(source) && cleLignes(c.lignes) === cleLignes(cible.lignes), code);
       const { lignes: _l, ...tete } = cible;
-      net.set(source, { ...tete, num: c.num, lignes: c.lignes });
+      const reprise = { ...tete, num: c.num, lignes: c.lignes };
+      exiger(saines([reprise], an), code);
+      net.set(source, reprise);
       attendues.delete(source);
     }
   }

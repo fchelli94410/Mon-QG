@@ -1,0 +1,72 @@
+{
+ "lot": "FCI-72c",
+ "code": "4dc51c61f76a898cfd1aafe6e5d9925418bb9ce3",
+ "cas": [
+  {
+   "cas": "FCI 2025 : 486 d'ouverture soldé par deux pièces du dernier jour de N-1 au FEC (une cotisation, une prime d'assurance), chacune équilibrée contre un crédit de classe 6.",
+   "conforme": true,
+   "resultat": "Essai sur les vraies données (lignes du FEC de N-1 relues en base, script hors dépôt) : deux OD de reprise au 1er janvier 2025 (une cotisation, une assurance), charges au débit et 486 au crédit, mêmes montants que les écritures de clôture ; aucun statut « 486 d'ouverture » ; solde du 486 au FEC = somme des deux écritures (aucune autre ligne du 486 dans l'année). Test 72c-1."
+  },
+  {
+   "cas": "Ouverture rangée en base (2026 et après).",
+   "conforme": true,
+   "resultat": "Inchangé : bloc if (lue) intact ; tests/cca-ouverture.test.js (ouverture rangée) verts."
+  },
+  {
+   "cas": "FEC de N-1 absent.",
+   "conforme": true,
+   "resultat": "Aucune reprise, aucun statut nouveau (test 72c-6)."
+  },
+  {
+   "cas": "Somme des débits du 486 du dernier jour différente du solde d'ouverture, ou 486 crédité ce jour-là.",
+   "conforme": true,
+   "resultat": "Rien d'écrit ; statut avec la cause qui cite le FEC (test 72c-4)."
+  },
+  {
+   "cas": "Pièce du dernier jour qui débite le 486 et touche autre chose que des crédits de classe 6 (banque, fournisseur).",
+   "conforme": true,
+   "resultat": "Rien d'écrit pour ce compte ; statut « autre chose que des charges » (test 72c-3)."
+  },
+  {
+   "cas": "Ligne du FEC à l'à-nouveau (journal d'ouverture) ou à une autre date que le dernier jour.",
+   "conforme": true,
+   "resultat": "Lignes du journal d'ouverture écartées ; à-nouveaux datés du premier jour (test 72c-5)."
+  },
+  {
+   "cas": "Entité sans réglage od.cca (CHELSY) avec un 486 d'ouverture.",
+   "conforme": true,
+   "resultat": "Inchangé : aucun appel, aucun statut (test 72c-6 ; ancien test du FEC mis à jour pour l'entité réglée)."
+  },
+  {
+   "cas": "Compte 486 renommé par la table de reprise de l'entité.",
+   "conforme": true,
+   "resultat": "Table de reprise appliquée par reprisesCca à chaque ligne et à l'ouverture (inchangé, tests/cca-ouverture.test.js) ; FCI n'a pas de table de reprise."
+  },
+  {
+   "cas": "Deux écritures différentes du FEC qui portent la même référence de pièce.",
+   "conforme": true,
+   "resultat": "Regroupement par journal et n° d'écriture (test 72c-3)."
+  },
+  {
+   "cas": "Autre compte 486 que celui réglé dans od.cca.",
+   "conforme": true,
+   "resultat": "Statut « compte sans réglage » pour le 486 non réglé, le compte réglé repris (test 72c-7)."
+  },
+  {
+   "cas": "Journal FCI 2025 figé (validé).",
+   "conforme": true,
+   "resultat": "Sans effet sur le calcul : le journal figé reste refusé par le code d'avant ; à dire au contrôle en ligne."
+  },
+  {
+   "cas": "Comparaison avec le cabinet : ses écritures de 2025 reprennent-elles ces charges au 1er janvier ?",
+   "conforme": false,
+   "resultat": "Non vérifié ici : comparaison au cabinet seulement en ligne, après Journal FCI 2025 (aucune égalité présentée comme preuve)."
+  },
+  {
+   "cas": "Dépôt public : aucune valeur réelle.",
+   "conforme": true,
+   "resultat": "Aucune valeur réelle dans le code, les tests, la fiche, la règle et les essais."
+  }
+ ],
+ "tests": "tests/fci-72c-cca-fec.test.js 7/7, tests/cca-ouverture.test.js 21/21"
+}

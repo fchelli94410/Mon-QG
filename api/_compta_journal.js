@@ -74,13 +74,15 @@ export async function dossierExiste(at, dossier) {
 /** lot FCI-31c-2a : noms des SOUS-DOSSIERS d'un dossier (un niveau), triés ; dossier absent = [] */
 export async function sousDossiers(/** @type {string} */ at, /** @type {string} */ dossier) {
   /** @type {string[]} */ const out = [];
-  let url = `${GRAPH}/root:/${chemin(dossier)}:/children?$select=name,folder&$top=200`;
-  while (url) {
+  const debut = `${GRAPH}/root:/${chemin(dossier)}:/children?$select=name,folder&$top=200`;
+  for (let url = debut; url;) {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${at}` } });
-    if (r.status === 404) return out;
+    if (r.status === 404 && url === debut) return out;
     if (!r.ok) throw new Error(`OneDrive ${r.status} (liste ${dossier.split('/').slice(-2).join('/')})`);
-    const j = await r.json();
-    for (const x of j.value || []) if (x.folder && x.name !== '.' && x.name !== '..' && !x.name.includes('/')) out.push(x.name);
+    // lot achats-fci-dossiers-1 : comme lireDossier, une réponse anormale est une erreur, jamais une liste vide ou coupée
+    const j = await r.json().catch(() => null);
+    if (!j || !Array.isArray(j.value)) throw new Error('OneDrive : réponse illisible (liste des sous-dossiers)');
+    for (const x of j.value) if (x.folder && x.name !== '.' && x.name !== '..' && !x.name.includes('/')) out.push(x.name);
     url = j['@odata.nextLink'] || '';
   }
   return out.sort();
@@ -116,13 +118,19 @@ export async function listerReleves(at, an, entite = 'LMNP') {
   return { ok: true, an, entite, comptes };
 }
 
+/** dossier d'une entrée de documents, relatif à la racine du compte ; sousDossiers = ses sous-dossiers directs aussi @typedef {{ chemin: string, sousDossiers?: boolean }} DossierEntree */
+/** chemin relatif simple : ni vide, ni absolu, ni « . » ni « .. » @param {unknown} x */
+export const cheminSimple = (x) => typeof x === 'string' && !!x && !x.startsWith('/') && x.split('/').every((y) => y && y !== '..' && y !== '.');
+
 /** télécharge un relevé d'un compte suivi (refus si le fichier n'est pas sous la racine des banques ou ne suit pas le motif) */
 // lot FCI-31b-1 : motif = autre document suivi du même dossier (config/classement-entites.json › documents), au lieu du motif des relevés
-export async function telechargerReleve(/** @type {string} */ at, /** @type {string} */ compteId, /** @type {string} */ itemId, copie = false, /** @type {string | null} */ motif = null, /** @type {string | null} */ dossier = null, unNiveau = false, lien = false) {
+export async function telechargerReleve(/** @type {string} */ at, /** @type {string} */ compteId, /** @type {string} */ itemId, copie = false, /** @type {string | null} */ motif = null, /** @type {string | DossierEntree[] | null} */ dossier = null, unNiveau = false, lien = false) {
   const c = compteSuivi(compteId);
   // lot FCI-31c-1 : dossier d'une entrée de documents (config, relatif à la racine du compte) : le fichier doit être DANS ce dossier
   // exactement (ni sous-dossier, ni dossier des relevés) ; chemin relatif simple seulement
-  if (dossier !== null && (typeof dossier !== 'string' || !dossier || dossier.startsWith('/') || dossier.split('/').some((x) => !x || x === '..' || x === '.'))) throw new Error('dossier de documents invalide');
+  // lot achats-fci-dossiers-1 : plusieurs dossiers permis, chacun avec ou sans ses sous-dossiers directs
+  const permis = dossier === null ? null : Array.isArray(dossier) ? dossier : [{ chemin: dossier, sousDossiers: unNiveau }];
+  if (permis && (!permis.length || !permis.every((x) => x && cheminSimple(x.chemin)))) throw new Error('dossier de documents invalide');
   // lot Chelsy-35 : une copie (config copies) se télécharge seulement à la demande explicite (op=pdf&copie=1), jamais pour charger
   if (copie && !(c && c.copies)) throw new Error('compte sans copies suivies');
   if (!c) throw new Error('compte non suivi');
@@ -131,9 +139,11 @@ export async function telechargerReleve(/** @type {string} */ at, /** @type {str
   const meta = await m.json();
   const parent = parentDe(meta);
   // lot FCI-31c-2a : unNiveau = le dossier ou UN de ses sous-dossiers directs (segment non vide, ni « . » ni « .. »)
-  const baseDoc = dossier !== null ? `${c.racine || SUIVIS.racine}/${dossier}` : '';
-  const sous = dossier !== null && unNiveau && parent.startsWith(`${baseDoc}/`) ? parent.slice(baseDoc.length + 1) : null;
-  const dansDossier = dossier !== null ? parent === baseDoc || (sous !== null && !!sous && !sous.includes('/') && sous !== '.' && sous !== '..') : (parent.startsWith(`${dossierDe(c)}/`) || (c.annees === false && parent === dossierDe(c)));
+  const dans = (/** @type {DossierEntree} */ x) => {
+    const base = `${c.racine || SUIVIS.racine}/${x.chemin}`, sous = x.sousDossiers && parent.startsWith(`${base}/`) ? parent.slice(base.length + 1) : null;
+    return parent === base || (!!sous && !sous.includes('/') && sous !== '.' && sous !== '..');
+  };
+  const dansDossier = permis ? permis.some(dans) : (parent.startsWith(`${dossierDe(c)}/`) || (c.annees === false && parent === dossierDe(c)));
   if (!dansDossier || !new RegExp(copie ? String(c.copies) : motif || c.motif).test(meta.name)) throw new Error('fichier hors des relevés du compte suivi');
   if (lien) return { nom: meta.name, fichier: `${parent}/${meta.name}`, octets: Buffer.alloc(0), empreinte: '', ...(await lienFichier(at, itemId, meta)) }; // lot onedrive-direct : mêmes contrôles, contenu jamais lu ici
   const r = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}/content`, { headers: { Authorization: `Bearer ${at}` } });
