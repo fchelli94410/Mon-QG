@@ -91,12 +91,23 @@ export function totalOctets(texte) {
   return t;
 }
 
-/** Réglages des robots compta, ou erreur : un plafond absent n'est jamais « pas de plafond ». @param {any} config */
-export function reglagesCompta(config) {
+/** Plafond d'un seul jour (UTC), au plus : au-delà, il faut changer cette ligne et refaire le compte du mois. */
+export const JOUR_UNIQUE_MAX = 100;
+/**
+ * Réglages des robots compta, ou erreur : un plafond absent n'est jamais « pas de plafond ». compta.jour_unique { jour, jour_mo } relève le
+ * plafond d'UN jour UTC, et de lui seul ; mal écrit, il est refusé tous les jours. Sans `maintenant`, c'est le plafond ordinaire.
+ * @param {any} config @param {number} [maintenant]
+ */
+export function reglagesCompta(config, maintenant) {
   const r = config && config.compta;
   for (const k of ['passe_mo', 'jour_mo', 'nuit_mo', 'robots_de_nuit', 'appel_mo']) if (!r || !(Number.isFinite(r[k]) && r[k] > 0)) throw new Error('config/transfert.json : plafond compta absent ou illisible');
   if (r.appel_mo > r.passe_mo || r.passe_mo > r.jour_mo) throw new Error('config/transfert.json : plafonds compta dans le désordre');
-  return /** @type {{ passe_mo: number, jour_mo: number, nuit_mo: number, robots_de_nuit: number, appel_mo: number }} */ (r);
+  const u = r.jour_unique;
+  if (u === undefined) return /** @type {{ passe_mo: number, jour_mo: number, nuit_mo: number, robots_de_nuit: number, appel_mo: number }} */ ({ ...r });
+  const t = u && typeof u.jour === 'string' ? Date.parse(`${u.jour}T00:00:00Z`) : NaN;
+  // aller-retour : « 2026-02-30 » serait lu 2 mars
+  if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== u.jour || !(Number.isFinite(u.jour_mo) && u.jour_mo > r.jour_mo && u.jour_mo <= JOUR_UNIQUE_MAX)) throw new Error('config/transfert.json : plafond d’un jour illisible');
+  return { ...r, jour_mo: maintenant !== undefined && minuit(maintenant) === t ? u.jour_mo : r.jour_mo };
 }
 
 /** Passages compta comptés, lus dans les noms, main de ce dépôt seulement. @param {any[]} liste */
@@ -154,11 +165,11 @@ function fin(env) {
   return octets > prevu ? erreur('garde-fou : la sauvegarde a pris plus que sa taille prévue (config/transfert.json) ; la copie est gardée') : 0;
 }
 
-const lireReglagesCompta = () => reglagesCompta(JSON.parse(readFileSync(new URL('../config/transfert.json', import.meta.url), 'utf8')));
+const lireReglagesCompta = (/** @type {number | undefined} */ maintenant) => reglagesCompta(JSON.parse(readFileSync(new URL('../config/transfert.json', import.meta.url), 'utf8')), maintenant);
 
 /** @param {any} env @param {number} [maintenant] */
 async function debutCompta(env, maintenant = Date.now()) {
-  let r; try { r = lireReglagesCompta(); } catch { return erreur('garde-fou : config/transfert.json absent ou sans plafond compta, passage refusé'); }
+  let r; try { r = lireReglagesCompta(maintenant); } catch { return erreur('garde-fou : config/transfert.json absent ou sans plafond compta, passage refusé'); }
   // dans cet ordre : un passage qui finit entre les deux lectures est compté deux fois, jamais zéro
   const runs = await lireListe(env, 'runs?status=in_progress&', 'workflow_runs'), l = runs && await lireListe(env, 'artifacts?', 'artifacts');
   const enCours = runs && enCoursCompta(runs, env.GITHUB_RUN_ID), nuit = env.GITHUB_EVENT_NAME === 'schedule';
@@ -174,7 +185,7 @@ async function debutCompta(env, maintenant = Date.now()) {
 function finCompta(env) {
   if (!existsSync(env.GARDE_COMPTA)) { console.log('garde-fou : pas de place accordée au début, rien de pris, rien à compter'); return 0; }
   let a = null; try { a = lireAccord(readFileSync(env.GARDE_COMPTA, 'utf8')); } catch { /* compté en entier plus bas */ }
-  const nuit = a ? a.nuit : env.GITHUB_EVENT_NAME === 'schedule', octets = Math.round(a ? pris(a) : lireReglagesCompta().passe_mo * MO);
+  const nuit = a ? a.nuit : env.GITHUB_EVENT_NAME === 'schedule', octets = Math.round(a ? pris(a) : lireReglagesCompta(undefined).passe_mo * MO);
   if (octets || nuit) appendFileSync(env.GITHUB_OUTPUT, `nom=transfert-compta-${octets}-${nuit ? 'nuit' : 'main'}-${env.GITHUB_RUN_ATTEMPT || 1}\n`);
   console.log(`transfert compta de ce passage : ${mo(octets)} Mo${a ? ` pour ${mo(a.accorde)} accordés` : ''}`);
   if (!a) return erreur('garde-fou : compte du passage illisible, passage compté en entier');

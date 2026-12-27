@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import handler from '../api/compta.js';
 import { DEPOT } from '../api/_config.js';
 import { coutBase, lireAccord, plafond } from '../compta/preuves/plafond.js';
-import { deciderCompta, enCoursCompta, passagesCompta, passagesDe, reglages, reglagesCompta } from '../scripts/garde-fou.mjs';
+import { deciderCompta, enCoursCompta, passagesCompta, passagesDe, reglages, reglagesCompta, JOUR_UNIQUE_MAX } from '../scripts/garde-fou.mjs';
 
 const RACINE = fileURLToPath(new URL('..', import.meta.url)), MO = 1e6;
 const lire = (/** @type {string} */ f) => readFileSync(path.join(RACINE, f), 'utf8');
@@ -38,6 +38,24 @@ test('plafonds : ils tiennent dans les offres gratuites, avec la sauvegarde ; ab
   assert.ok((31 * r.jour_mo + 26 * s.nuit_mo + 5 * s.complete_mo) / 31 <= 160, 'la moyenne du cycle, dimanches compris');
   for (const faux of [null, {}, { compta: { ...config.compta, passe_mo: '25' } }, { compta: { ...config.compta, appel_mo: undefined } }, { compta: { ...config.compta, appel_mo: 26 } }, { compta: { ...config.compta, jour_mo: 20 } }]) assert.throws(() => reglagesCompta(faux), /transfert\.json/);
   assert.equal(ROBOTS.filter((w) => /cron: '\d+ \d+ \* \* \*'/.test(flux(w))).length, r.robots_de_nuit);
+});
+
+// lot plafond-jour-unique-1 (27/12/2026) : un seul jour UTC relevé, jamais par oubli un second
+test('plafond d’un seul jour : 100 le 27/12/2026 UTC, 60 avant et après, 25 par passage toujours ; mal écrit = refusé tous les jours', () => {
+  const mois = reglages(config), avant = JSON.stringify(config), le = (/** @type {string} */ quand) => reglagesCompta(config, T(quand));
+  for (const quand of ['2026-12-27T00:00:00Z', '2026-12-27T14:00:00Z', '2026-12-27T23:59:59Z']) assert.equal(le(quand).jour_mo, 100, quand);
+  for (const quand of ['2026-12-26T23:59:59Z', '2026-12-28T00:00:00Z', '2027-12-27T14:00:00Z']) assert.equal(le(quand).jour_mo, 60, quand);
+  assert.equal(r.jour_mo, 60, 'sans date : plafond ordinaire, même ce jour-là'); assert.equal(JSON.stringify(config), avant, 'réglage lu, jamais modifié');
+  assert.deepEqual({ ...le('2026-12-27T14:00:00Z'), jour_mo: 60 }, r, 'rien d’autre ne change');
+  assert.ok(31 * r.jour_mo + (JOUR_UNIQUE_MAX - r.jour_mo) + mois.cycle_mo <= config.supabase.limite_mo, 'le mois, ce jour compris');
+  const jour = '2026-12-27T14:00:00Z', pris = (/** @type {number} */ mo) => p(mo, false, '2026-12-27T09:00:00Z');
+  const place27 = (/** @type {number} */ mo, enCours = 0) => place(deciderCompta({ maintenant: T(jour), nuit: false, passages: [pris(mo)], enCours, r: le(jour) }));
+  assert.deepEqual([place27(54.2), Math.round(place27(54.2, 1) * 10) / 10, place27(54.2, 2), place27(80), place27(96)], [25, 20.8, 0, 20, 0]);
+  const { jour_unique, ...ordinaire } = config.compta; assert.equal(reglagesCompta({ compta: ordinaire }, T(jour)).jour_mo, 60);
+  for (const u of [null, {}, 100, '2026-12-27', { jour: '2026-12-27' }, { jour_mo: 100 }, ...['2026-02-30', '27/12/2026', '2026-12-27T00:00', '', null, 20261227].map((x) => ({ jour: x, jour_mo: 100 })),
+    ...['100', null, NaN, Infinity, 0, -1, 60, 40, 100.1, 1000].map((x) => ({ jour: '2026-12-27', jour_mo: x }))]) for (const quand of [undefined, T(jour), T('2027-03-01T10:00:00Z')]) {
+    assert.throws(() => reglagesCompta({ compta: { ...ordinaire, jour_unique: u } }, quand), /transfert\.json/, JSON.stringify(u));
+  }
 });
 
 test('jour : 25 par passage, puis ce qui reste, puis refus ; le lendemain UTC repart', () => {
@@ -136,6 +154,15 @@ const robot = (/** @type {string} */ code, plus = {}) => lancer(['--input-type=m
 const nom = () => (existsSync(sortie) ? /nom=(\S+)/.exec(readFileSync(sortie, 'utf8'))?.[1] || '' : '');
 const ARRET = /::error::arrêt avant la limite gratuite : (\d+\.\d) Mo pris sur 25\.0 accordés à ce passage, dont (\d+) réponse/;
 const BOUCLE = `for (let i = 0; i < 40; i++) await appli('op=etat').catch(() => ({ ok: false })); console.log('FINI');`;
+
+test('vrai robot : limite dite et place accordée le 26, le 27 et le 28/12/2026, 54,2 Mo déjà pris', async () => {
+  const s = (/** @type {string} */ x) => String(T(x) / 1000), attendus = [['2026-12-26T14:00:00Z', '2026-12-26T09:00:00Z', 60, '5.8'], ['2026-12-27T14:00:00Z', '2026-12-27T09:00:00Z', 100, '25.0'], ['2026-12-27T23:59:59Z', '2026-12-27T09:00:00Z', 100, '25.0'], ['2026-12-28T14:00:00Z', '2026-12-28T09:00:00Z', 60, '5.8'], ['2026-12-28T14:00:00Z', '2026-12-27T09:00:00Z', 60, '25.0']];
+  for (const [quand, prisLe, limite, accordee] of attendus) {
+    gh.pieces = [piece(1, 'transfert-compta-54200000-main-1', {}, String(prisLe))];
+    const d = await debut({ MAINTENANT: s(String(quand)) }); assert.equal(d.code, 0, d.dit);
+    assert.match(d.dit, new RegExp(`pris ce jour sur ${limite}, .* : ${String(accordee).replace('.', '\\.')} Mo`), String(quand));
+  }
+});
 
 test('LA PREUVE DE L’ARRÊT : un robot qui boucle s’arrête avant 25 Mo, l’appli ne voit plus aucun appel, l’étape suivante non plus', async () => {
   assert.equal((await debut()).code, 0); appli.mo = 4;

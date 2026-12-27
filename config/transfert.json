@@ -12,6 +12,7 @@
   "jour_mo": 60,
   "nuit_mo": 25,
   "robots_de_nuit": 3,
-  "appel_mo": 5
+  "appel_mo": 5,
+  "jour_unique": { "_note": "Accord de l’utilisateur du 27/12/2026, 15 h 40, pour ce seul jour (UTC) ; sans effet ensuite. Un autre jour demande un nouvel accord et un nouveau lot.", "jour": "2026-12-27", "jour_mo": 100 }
  }
 }
