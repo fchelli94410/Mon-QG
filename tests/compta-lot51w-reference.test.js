@@ -36,10 +36,10 @@ function phrasesReference(texte) {
   /** @type {Record<string, string>} */ const p = {}; let n = 0;
   assert.deepEqual([...texte.slice(a, f).matchAll(/^## (.*)$/gm)].map((m) => m[1].slice(0, 2)), ['A.', 'B.', 'C.', 'D.', 'E.'], 'docs/REFERENCE.md : parties A à E changées');
   for (const l of texte.slice(a, f).split('\n').filter((x) => x.trim() && !x.startsWith('## '))) {
-    const m = /^(\d+)\. (.*)$/.exec(l);
+    const m = /^(\d+)( bis)?\. (.*)$/.exec(l);
     assert.ok(m, `docs/REFERENCE.md : ligne sans numéro de règle : ${l.slice(0, 60)}`);
-    assert.equal(Number(m[1]), ++n, 'docs/REFERENCE.md : numéro de règle sauté ou en double');
-    phrasesDe(m[2]).forEach((x, i) => { p[`${n}.${i + 1}`] = x; });
+    assert.equal(Number(m[1]), m[2] ? n : ++n, 'docs/REFERENCE.md : numéro de règle sauté ou en double'); // « 7 bis » suit la règle 7 (lot reprise-n1-2)
+    phrasesDe(m[3]).forEach((x, i) => { const cle = `${n}${m[2] || ''}.${i + 1}`; assert.ok(!p[cle], 'docs/REFERENCE.md : numéro de règle en double'); p[cle] = x; });
   }
   return p;
 }
@@ -48,7 +48,7 @@ function phrasesReference(texte) {
 const empreinteAilleurs = (t) => empreinte(t.slice(0, t.indexOf('\n## A.')) + (t.match(/^## .*$/gm) || []).join('\n') + t.slice(t.indexOf('\n## F.')));
 
 // Seules phrases admises sans essai, ou avec une partie sans essai. En ajouter ou en retirer une se voit ici, à la relecture.
-const SANS_CODE = ['4.1', '5.2', '5.3', '5.4', '5.5', '5.6', '6.1', '6.2', '7.1', '8.1', '8.2', '8.3', '9.2', '9.3', '9.4', '10.1', '11.1', '11.2', '12.1', '12.2', '12.3', '12.5', '12.6', '13.1', '14.1', '14.3', '14.4', '15.1', '15.2', '15.3', '16.2', '17.1', '17.2', '18.1', '18.2'];
+const SANS_CODE = ['4.1', '5.2', '5.3', '5.4', '5.5', '5.6', '6.1', '6.2', '7.1', '7 bis.1', '8.1', '8.2', '8.3', '9.2', '9.3', '9.4', '10.1', '11.1', '11.2', '12.1', '12.2', '12.3', '12.5', '12.6', '13.1', '14.1', '14.3', '14.4', '15.1', '15.2', '15.3', '16.2', '17.1', '17.2', '18.1', '18.2'];
 const HORS_REGLE = ['1.1', '1.2', '2.1', '2.2', '3.1', '4.2', '16.1', '19.1', '19.2', '20.1', '21.1', '21.2', '21.3', '22.1', '22.2', '23.1', '23.2', '24.1', '24.2', '25.1', '26.1', '26.2', '27.1', '27.2'];
 
 /** écarts entre la référence et le tableau, sans rien lancer @param {Record<string, string>} ref @param {Record<string, any>} lignes */
@@ -88,6 +88,7 @@ test('référence : règle ajoutée, retirée, changée, coupée ou renuméroté
   assert.ok(vu('jamais recalculé :', 'parfois recalculé :') > 0);
   assert.throws(() => phrasesReference(TEXTE.replace('\n14. ', '\n')), /sans numéro|sauté/);
   assert.throws(() => phrasesReference(TEXTE.replace('\n14. ', '\n15. ')), /sauté/);
+  assert.throws(() => phrasesReference(TEXTE.replace('\n7 bis. ', '\n9 bis. ')), /sauté/); assert.throws(() => phrasesReference(TEXTE.replace('\n8. ', '\n7 bis. Encore.\n8. ')), /en double/);
   assert.throws(() => phrasesReference(TEXTE.replace('\n## F.', '\n28. Règle neuve.\n\nPhrase sans numéro.\n## F.')), /sans numéro/);
   assert.match(ecarts({ ...ref, '28.1': 'Règle neuve.' }, LIGNES).join(), /28\.1 : règle sans ligne/);
   assert.throws(() => phrasesReference(TEXTE.replace('\n14. ', '\n## Règle cachée.\n14. ')), /parties A à E/);
@@ -103,7 +104,7 @@ test('référence : règle ajoutée, retirée, changée, coupée ou renuméroté
 
 test('référence : chaque essai nommé réussit sans la panne et échoue avec elle', { timeout: 600000 }, async () => {
   const tous = Object.entries(LIGNES).flatMap(([n, l]) => (l.essais || []).map((/** @type {any} */ x) => ({ n, ...x }))), sains = new Map();
-  assert.equal(tous.length, 52, 'essais ajoutés ou retirés');
+  assert.equal(tous.length, 55, 'essais ajoutés ou retirés');
   const dits = await parPaquets(tous, 4, async (x) => { const r = await voitLaPanne(x, sains); return r && `${x.n} « ${x.prouve} » : ${r}`; });
   assert.deepEqual(dits.filter(Boolean), []);
 });

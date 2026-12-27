@@ -24,7 +24,8 @@ import { annuler, detailGrandLivre, rattacher408, causeSansDetail, RAISON_AVOIR_
 import { QUOI_CCA, reprisesCca, RAISON_CCA, RAISON_CCA_FEC } from './cca-ouverture.js';
 import { jugerRepriseN1, REPRIS } from '../preuves/reprise-n1.js'; // lot reprise-n1-2
 import { RESULTAT_ENTITE } from '../preuves/ouverture-entite.js';
-const REGLES_LIASSE = createRequire(import.meta.url)('../../config/liasse_is.json');
+const req = createRequire(import.meta.url);
+const REGLES_LIASSE = req('../../config/liasse_is.json');
 export const RAISON_REPRIS = 'repris des comptes de l\'exercice précédent approuvés, égaux ; jamais une preuve';
 const DOC_ASSUREUR = new RegExp(`^doc:[0-9a-f]{64}:${VERSION_ASSUREUR}$`); // lot FCI-B3-33-1c
 
@@ -449,6 +450,8 @@ export function journalEntite(e) {
   if (cfg.ventes) lettrerVentes(j, String(cfg.ventes.client), lettrables, lettrables.enc || []);
   // mode « a-comparer » : virement interne non soldé au 31/12 = toutes ses jambes « à prouver », aucune cause déduite
   if (cfg.comparaison === 'a-comparer' && j.controles.virement_interne_solde !== 0) marquerAProuver(j, (x, y) => String(y.compte) === String(cfg.virement_interne), 'virement interne non soldé au 31/12');
+  // lot reprise-n1-2 : la ligne d'ouverture reprise d'un compte déclaré « à prouver » (réglage, ou statut qui le cite) l'est aussi, et sort du compte des reprises
+  if (juge) for (const [c, raison] of [...Object.entries(cfg.comptes_a_prouver || {}), ...statuts.filter((s) => s.statut === 'a-prouver').flatMap((s) => (s.comptes || []).map((/** @type {any} */ x) => [String(x), s.raison]))]) if (j.ecritures.some((/** @type {any} */ x) => x.lignes.some((/** @type {any} */ y) => y.compte === c && y.statut === REPRIS))) marquerAProuver(j, (_x, y) => y.compte === c && y.statut === REPRIS, raison);
   // comptes « à prouver » par décision de config (ex. classement d'un compte selon une convention non rangée)
   for (const [c, raison] of Object.entries(cfg.comptes_a_prouver || {})) if (j.balance[c]) { j.balance[c].statut = 'a-prouver'; j.balance[c].raison = raison; }
   // un statut « à prouver » rend ses comptes « à prouver » (même à solde nul ou absents du journal : comparaison)

@@ -74,16 +74,16 @@ test('paiement d’une dette reprise, candidat unique au centime : relié ; la d
   const t = journal({ cfg, repriseN1: { ...repriseDe(dossier()), liasse: null }, banque: [['l1', '2025-03-03', -39100, 'paie', AP]] }); // dette à prouver : jamais reliée, inventé
   assert.equal(t.journal.ecritures.find((/** @type {any} */ x) => x.source === 'l1').lignes[1].statut, AP);
 });
-test('solde douteux par un réglage, une pièce ou un arrêté faux : à prouver avec cette raison, jamais « repris »', () => {
+test('solde douteux par un réglage, une pièce ou un virement interne non soldé : à prouver avec cette raison, jamais « repris »', () => {
   const r = journal({ cfg: cfgDe({ lignes_a_prouver: { 261001: 'relevé de titres absent' } }) }); assert.deepEqual([de(r, '261001').statut, de(r, '261001').raison], [AP, 'relevé de titres absent']); // inventé
   const p = journal({ cfg: cfgDe({ ouverture: { contredits: { 218100: 'facture de vente lue' } } }) }); assert.equal(de(p, '218100').statut, AP); assert.match(de(p, '218100').raison, /facture de vente lue/); // inventé
-  const c = journal({ cfg: cfgDe({ comptes_a_prouver: { 455001: 'nature incertaine' } }) }); assert.equal(c.journal.balance['455001'].statut, AP); // inventé
+  const c = journal({ cfg: cfgDe({ comptes_a_prouver: { 455001: 'nature incertaine' } }) }); assert.equal(c.journal.balance['455001'].statut, AP); assert.deepEqual([de(c, '455001').statut, de(c, '455001').raison], [AP, 'nature incertaine']); assert.equal(c.journal.controles.repris, journal().journal.controles.repris - 1); // inventé
   const d = dossier(); d.fec.push(f('580000', 90), f('706000', -90)); // inventé
   const v = journal({ d, cfg: cfgDe({ comparaison: 'a-comparer' }) }); assert.notEqual(de(v, '580000').statut, R); assert.match(de(v, '580000').raison, /virement interne non soldé/); // inventé
 });
-test('ligne de la clôture absente de l’ouverture, ou case de la plaquette différente : un point du journal bloque, sans compte cité', () => {
+test('case de la plaquette N-1 différente du solde de départ : un point du journal bloque, sans compte cité', () => {
   const d = dossier(); d.cases['040'] = 141; const r = journal({ d }), s = r.statuts.find((/** @type {any} */ x) => x.quoi === 'à-nouveaux'); // inventé
-  assert.equal(s.statut, AP); assert.match(s.raison, /040/); assert.equal(s.comptes, undefined);
+  assert.ok(s, 'écart dit'); assert.equal(s.statut, AP); assert.match(s.raison, /040/); assert.equal(s.comptes, undefined);
 });
 test('compte de banque 512 sans relevé suivi : jamais repris', () => {
   const d = dossier(); d.fec[12] = f('512001', 3000); d.fec.push(f('512002', 140)); Object.assign(d.libelles, { 512002: 'AUTRE' }); d.actif.push('AUTRE 140 1,00'); // inventé
@@ -203,6 +203,12 @@ test('contrôle de forme et validation : « repris-n-1 » accepté sur ligne, co
     const dit = (/** @type {string} */ s) => jugerJournal({ entite, an: 2031, jour: '2032-06-01', a_jour: true, journal: poser(s) }).raisons.map((x) => JSON.stringify(x)).sort();
     assert.deepEqual(dit(R), dit('prouve')); assert.ok(dit(AP).length > dit(R).length);
   }
+});
+test('validation : virement interne en route au 31 décembre, repris puis soldé : ne bloque pas ; à prouver : bloque', () => {
+  const dit = (/** @type {string} */ statut) => { const j = copie(journalJuste('societe', ATTENDU)), l = (/** @type {string} */ s, /** @type {number} */ debit, /** @type {number} */ credit) => ({ compte: '580000', aux: null, debit, credit, statut: s, raison: null });
+    j.ecritures[0].lignes.push(l(statut, 500, 0), l('reliee', 0, 500)); j.balance['580000'] = { debit: 500, credit: 500, solde: 0, statut, a_prouver: 0 }; // inventé
+    return JSON.stringify(jugerJournal({ entite: 'FCI', an: 2031, jour: '2032-06-01', a_jour: true, journal: j }).raisons); };
+  assert.doesNotMatch(dit(R), /virement interne à prouver/); assert.match(dit(AP), /virement interne à prouver/);
 });
 test('réglages réels de FCI et de Chelsy : soldes égaux repris, solde différent ou société sans plaquette bloqué', () => {
   for (const [E, banque] of [['FCI', '512001'], ['CHELSY', '512000']]) { // inventé
