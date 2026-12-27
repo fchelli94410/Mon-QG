@@ -1,0 +1,102 @@
+{
+  "lot": "prets-differes-2",
+  "objet": "Journal LMNP : le doute « frais dans les intérêts différés » tombe quand le tableau de la banque le prouve",
+  "auteur": "fil Claude « Rassembler les preuves Pinel Montévrain » (étape 64 et blocages L13)",
+  "relecteur": "agents a1f91811eb994e2cf et a758a50c7f31c1b06 (relecture complémentaire)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "01a1117fd6d28133b2dfa6a5805e18d5602ae458",
+  "relu": "a96c0383a3ba796e89d63c1740b5554930b7395c",
+  "rapport": "docs/lots/LOT-prets-differes-2-relecture.md",
+  "rapport_sha256": "dea640e27c240e696c22fe76bb41bf3959ac08b30f64ff41ce2ce3bf57cd2980",
+  "refus": [],
+  "regles_comptables": [
+    "lmnp-echeance-pret"
+  ],
+  "changements_methode": [
+    {
+      "id": "lmnp-echeance-pret",
+      "raison": "critère ajouté : le doute « frais » des intérêts reportés tombe si le tableau imprime des frais nuls et prouve chaque variation par la formule depuis une origine prouvée ; avis d'expert-comptable « pro » (docs/lots/LOT-prets-differes-2-regle.md, confirmé sur le texte final)",
+      "effet": "raisons des lignes 661 dans base-journal-lmnp:2025 (lignes à prouver en moins) ; aucun montant ni aucune écriture changés ; aucune déclaration déposée changée"
+    }
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Ordre du coordinateur (24/12/2026) : « reprends les prêts sous prets-differes-2, avec tes sept corrections et un relecteur neuf : ce sont 17 lignes. »",
+        "fait": true,
+        "preuve": "Lot fait sous ce nom, fiche jugée « pro » par un relecteur neuf, sept corrections du lot mis de côté intégrées (fiche, avis_avant_code)"
+      },
+      {
+        "demande": "Lever, seulement quand le tableau de la banque le prouve, le doute « des frais peuvent être compris dans les intérêts différés » sur les échéances de prêt du journal LMNP ; le reste demeure « à prouver ».",
+        "fait": true,
+        "preuve": "tests/compta-lot-prets-differes-2.test.js (13 tests) ; compta/preuves/prets-bilan.js › differesProuves ; journal-prets.js (journal-prets-6). Contrôle des 17 lignes en base : après le passage du journal LMNP (controle_en_ligne)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Deux prêts CA d'un même bien en pause six mois en 2025 : lignes ECHEANCE DIFFEREE, taux imprimé sur la ligne ; tableau titré « depuis son origine », en-têtes « Frais de gestion 0,0000 % » et « Frais réalisation différés 0 EUR ». Le premier tableau commence par une ligne ECHEANCE (restant = montant imprimé en tête, aucun capital), le second par une ligne REALISATION.",
+        "fait": true,
+        "preuve": "tests/compta-lot-prets-differes-2.test.js, « CA : origine par réalisation… » et « journal : doute « frais » levé sur la pause prouvée… » ; formule vérifiée en lecture seule sur les vrais tableaux (essais)"
+      },
+      {
+        "cas": "Prêt CA d'un autre bien : tableau commencé par deux lignes REALISATION (restant = montant imprimé), une échéance différée en 2025 puis l'échéance suivante (ECHEANCE, sans différé nouveau) qui la rembourse.",
+        "fait": true,
+        "preuve": "tests/compta-lot-prets-differes-2.test.js, « CA : origine par réalisation… » et « remboursement : des frais ajoutés… » ; vrais tableaux (essais)"
+      },
+      {
+        "cas": "Prêt LCL : deux échéances à zéro, différés hors restant dû qui montent, colonne frais à 0,00 sur toutes les lignes, taux lu une seule fois sous l'étiquette « Taux d'intérêt : » ; hausse = restant de la ligne d'avant × taux / 1200 ; puis rattrapage qui remet le stock à zéro.",
+        "fait": true,
+        "preuve": "tests/compta-lot-prets-differes-2.test.js, « LCL : taux de la liste fermée… » ; vrais tableaux (essais)"
+      },
+      {
+        "cas": "Prêt LCL réédité en cours d'année (taux sous « TAUX DEBITEUR EN COURS : », lignes « MENSUELLE x % » du tableau des périodes égales à ce taux) : différés prouvés, mais attestation d'intérêts de la banque contraire aux tableaux.",
+        "fait": true,
+        "preuve": "tests/compta-lot-prets-differes-2.test.js, « LCL : taux de la liste fermée… » (TAUX DEBITEUR + MENSUELLE) ; raison d'attestation inchangée (journal-prets.js, attestationContraire)"
+      },
+      {
+        "cas": "Piège origine : tableau CA dont la première ligne n'est ni une REALISATION (restant = montant réalisé) ni une ECHEANCE au restant égal au montant imprimé en tête sans capital, ou sans le titre « depuis son origine » (tableau réédité, stock né sur un tableau précédent).",
+        "fait": true,
+        "preuve": "tests/compta-lot-prets-differes-2.test.js, « CA : origine par une 1re échéance sans capital… » et « CA : en-tête de frais absent ou non nul… montant imprimé deux fois »"
+      },
+      {
+        "cas": "Piège formule : ligne différée dont le montant ne tombe pas exactement sur la formule (frais ajoutés, taux changé, demi-centime), taux illisible, ligne sans restant précédent, ou déblocage (REALISATION, DBL) entre deux différés.",
+        "fait": true,
+        "preuve": "tests/compta-lot-prets-differes-2.test.js, « CA : un différé hors formule garde le doute… » et « CA : déblocage pendant que des différés sont dus… »"
+      },
+      {
+        "cas": "Piège : ligne CA ECHEANCE qui diffère une partie de ses intérêts (différé nouveau non nul) et rembourse en même temps, y compris à net nul.",
+        "fait": true,
+        "preuve": "tests/compta-lot-prets-differes-2.test.js, « CA : différé nouveau sur une ligne ECHEANCE… »"
+      },
+      {
+        "cas": "Piège taux : tableau CA sans les deux en-têtes de frais ou avec un frais non nul ; tableau LCL avec deux taux différents, aucun taux sous une étiquette de la liste fermée (« Taux d'intérêt : », « TAUX DEBITEUR EN COURS : »), ligne « MENSUELLE x % » différente, ou seulement TAEG, TEG ou taux de retard.",
+        "fait": true,
+        "preuve": "tests/compta-lot-prets-differes-2.test.js, « CA : en-tête de frais absent ou non nul… » et « LCL : taux de la liste fermée… » (deux taux, MENSUELLE différente, TAEG seul, aucune étiquette)"
+      },
+      {
+        "cas": "Piège : tableau LCL avec frais non nuls sur une échéance.",
+        "fait": true,
+        "preuve": "Code de refus inchangé (journal-prets.js « frais dans l'échéance ») ; tests de prêts existants verts (tests/compta-lotA4.test.js, compta-lotA77m.test.js)"
+      },
+      {
+        "cas": "Piège : première échéance de l'exercice qui porte aussi un différé (deux raisons) ; écritures echeance-differee reconstruites (non débitées, ou hors restant dû).",
+        "fait": true,
+        "preuve": "Seule la condition « x.varie && !x.sansFrais » change dans journal-prets.js ; tests figés des prêts déjà partagés (tests/compta-lotA77m.test.js) verts"
+      },
+      {
+        "cas": "Piège origine LCL et années : tableau LCL sans DBL initial ni ligne antérieure imprimant des différés à 0, ou tableau réédité / successif ; hausse non prouvée une année d'avant puis baisse dans l'exercice.",
+        "fait": true,
+        "preuve": "tests/compta-lot-prets-differes-2.test.js, « LCL : 1re ligne lue avec des différés déjà dus… » et « CA : un différé hors formule… » (années d'avant)"
+      }
+    ],
+    "controle_en_ligne": "Après le passage du Journal LMNP 2025 avec journal-prets-6, lecture seule de base-journal-lmnp:2025 : 0 ligne avec « des frais peuvent être compris dans les intérêts différés » ; 17 lignes sans raison ; 3 avec seule la raison d'attestation ; mêmes écritures, comptes et montants que la version d'avant ; lignes à prouver − 17.",
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot-prets-differes-2.test.js, « autres lecteurs, tableau illisible : rien de prouvé » : tableau illisible = aucune date prouvée, doute gardé",
+      "service_sature": "sans objet : fonctions pures, aucun appel réseau",
+      "donnee_absente": "tests/compta-lot-prets-differes-2.test.js : en-tête, taux, titre ou montant absent = aucune date prouvée (« CA : en-tête de frais absent… », « LCL : taux de la liste fermée… »)"
+    },
+    "tests": "npm test complet : résultat ci-dessous au moment de l'envoi ; tests du lot 13/13 ; tests de prêts existants 265/265 ; tests/compta-lot51e.test.js 10/10 ; eslint sans erreur sur les fichiers du lot",
+    "retour_arriere": "git revert des commits du lot (fiche à part) ; le prochain passage du journal LMNP remet la raison « frais » (VERSION journal-prets-6 force le recalcul)"
+  }
+}

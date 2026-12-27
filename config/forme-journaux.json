@@ -1,6 +1,6 @@
 {
  "_source": "Lot forme-journaux-1 (action 77, 24/12/2026) : chaque champ rangé des journaux et ce qu'il doit valoir pour valider ; tableau des signaux écrit par un expert et corrigé par un second. B = empêche de valider, N = n'empêche pas. Lu par compta/preuves/forme-journaux.js ; programme : scripts/forme-journaux.mjs. « * » : clé qui est un compte, un tiers ou un texte.",
- "version": "forme-journaux-2",
+ "version": "forme-journaux-3",
  "journaux": {
   "lmnp": {
    "dictionnaires": [
@@ -370,6 +370,21 @@
     ".ouverture.controle.compteurs.juges_par_case": {
      "egale": 0,
      "pourquoi": "un compte jugé par sa case seule peut cacher un à-nouveau compensé dans la case (même règle : acquisitions-preuves.js)"
+    },
+    ".ouverture_banque.ok": {
+     "egale": true,
+     "pourquoi": "source de chaque solde d'ouverture de banque lue et refaite (compta/preuves/ouverture-source.js) ; relevé, solde imprimé et opérations d'avant le 1er janvier"
+    },
+    ".ouverture_banque.comptes": {
+     "plein": true
+    },
+    ".ouverture_banque.comptes[].etat": {
+     "valeurs": {
+      "bonne": "N",
+      "sans-ouverture": "N",
+      "inconnue": "B"
+     },
+     "pourquoi": "sans-ouverture : compte ouvert après le 1er janvier, prouvé par son premier relevé"
     },
     ".plateformes": {
      "plein": true
@@ -874,6 +889,28 @@
     ".ouverture.controle.compteurs.egaux_centime",
     ".ouverture.controle.compteurs.egaux_euro",
     ".ouverture.controle.compteurs.prouves",
+    ".ouverture_banque",
+    ".ouverture_banque.an",
+    ".ouverture_banque.comptes[]",
+    ".ouverture_banque.comptes[].arrete",
+    ".ouverture_banque.comptes[].banque",
+    ".ouverture_banque.comptes[].complete",
+    ".ouverture_banque.comptes[].compte",
+    ".ouverture_banque.comptes[].limites",
+    ".ouverture_banque.comptes[].limites[]",
+    ".ouverture_banque.comptes[].page_solde",
+    ".ouverture_banque.comptes[].pages",
+    ".ouverture_banque.comptes[].pages[]",
+    ".ouverture_banque.comptes[].piece",
+    ".ouverture_banque.comptes[].place_solde",
+    ".ouverture_banque.comptes[].raisons",
+    ".ouverture_banque.comptes[].raisons[]",
+    ".ouverture_banque.comptes[].rangs",
+    ".ouverture_banque.comptes[].rangs[]",
+    ".ouverture_banque.comptes[].releve",
+    ".ouverture_banque.jeu",
+    ".ouverture_banque.raisons",
+    ".ouverture_banque.raisons[]",
     ".plateformes.ecartees",
     ".plateformes.ecartees[]",
     ".plateformes.ecartees[].famille",

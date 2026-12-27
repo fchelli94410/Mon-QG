@@ -1,0 +1,107 @@
+{
+ "lot": "ouverture-source-2",
+ "demande": [
+  "Coordinateur, 24/12/2026, 10 h 26 UTC : « D'abord ton tour sur journal-lmnp.js, pour libérer la file » : brancher a3, la source de chaque ouverture de banque (module en ligne, pas branché). L'autre moitié, la dette de carte (a5), est mise de côté après deux avis « non » (règle 22)."
+ ],
+ "existant": "api/_compta_ouverture_source.js › ouvertureSourceDe, en ligne, lecture seule, appelé par personne. api/_compta_journal_lmnp.js › ranger lit déjà le jeu « releves » de l'exercice (rl), d'où viennent les soldes d'ouverture. Plan : 1. ranger appelle ouvertureSourceDe seulement si aucun arrêt, avec un lecteur qui lui rend le jeu déjà lu pour l'exercice (même jeu que le journal, une seule lecture) et lit celui de N-1. 2. La réponse est rangée telle quelle dans une rubrique neuve « ouverture_banque » de base-journal-lmnp:<an>. 3. config/forme-journaux.json (forme-journaux-3) : tous ses champs déclarés ; empêche de valider : « ok » autre que vrai, ou un compte dont l'état n'est ni « bonne » ni « sans-ouverture ». 4. finir relit les clés des jeux « releves » de N et N-1 avec les autres, juste avant l'écriture. Seulement si le module a été appelé : après un arrêt, rien de plus n'est lu. 5. sources : clé du jeu de N-1 et empreinte de la rubrique ; VERSIONS : version neuve de compta/preuves/ouverture-source.js (« ouverture-source-1 ») ; VERSION_BRANCHEMENT 38. compta/preuves/journal-lmnp.js, journal-message.js et la réponse du robot ne changent pas : aucun code neuf, aucune raison retirée. L'écriture d'ouverture garde sa source « passage-ouverture|<banque> » ; la rubrique dit, par banque, le relevé, l'arrêté, la place du solde, les rangs et les pages. Aucune écriture, aucun montant ne change.",
+ "preuve_de_fin": "tests/ouverture-source-branche.test.js : un essai par cas, vus rouges avant le code, sur le vrai rangerJournalLmnp avec une base en mémoire ; essais existants du journal verts, mêmes écritures ; suite complète à 0 échec. En ligne : prochain passage 2025, cinq ouvertures « bonne », nombre d'écritures inchangé.",
+ "cas_reels": [
+  {
+   "cas": "Location meublée 2025, cinq comptes suivis (sources contrôlées « bonne » en base le 24/12 au lot ouverture-source-1).",
+   "attendu": "ouverture_banque.ok vrai, une pièce lisible par compte ; la rubrique ne bloque pas la validation ; toutes les autres raisons restent.",
+   "piege": false
+  },
+  {
+   "cas": "Compte ouvert après le 1er janvier.",
+   "attendu": "« sans-ouverture » : ne bloque pas.",
+   "piege": true
+  },
+  {
+   "cas": "Le solde imprimé et les opérations d'avant le 1er janvier ne refont pas l'ouverture.",
+   "attendu": "« inconnue », ok faux : bloque la validation ; l'écriture d'ouverture reste celle d'aujourd'hui, le robot n'est pas rouge.",
+   "piege": true
+  },
+  {
+   "cas": "Jeu des relevés calculé avec d'autres règles ou d'autres comptes.",
+   "attendu": "ok faux avec la raison, aucun compte : bloque, jamais une liste vide prise pour juste.",
+   "piege": true
+  },
+  {
+   "cas": "Le jeu « releves » de N ou de N-1 change pendant le calcul.",
+   "attendu": "« entrees-changees », rien d'écrit ; le jeu de N donné au module est celui du journal.",
+   "piege": true
+  },
+  {
+   "cas": "Ancien journal rangé avant ce lot, sans la rubrique.",
+   "attendu": "champ absent : pas validable, jamais lu comme prouvé.",
+   "piege": true
+  },
+  {
+   "cas": "Vrai rangement jugé par la liste des champs, pour chaque état (bonne, sans ouverture, inconnue, jeu refusé).",
+   "attendu": "aucun champ inconnu dans la rubrique.",
+   "piege": true
+  },
+  {
+   "cas": "Arrêt du calcul (relevés absents ou illisibles, classement périmé…).",
+   "attendu": "même code et même valeur rangée qu'avant ; le module n'est pas appelé.",
+   "piege": true
+  },
+  {
+   "cas": "Rien n'a changé entre deux passages.",
+   "attendu": "« deja », aucune écriture en base.",
+   "piege": true
+  },
+  {
+   "cas": "Journal validé figé, puis rubrique différente et mêmes écritures.",
+   "attendu": "rangement habituel (règle du lot journal-fige-lmnp-1), écritures intactes.",
+   "piege": true
+  },
+  {
+   "cas": "Compte fermé avant l'exercice, sans relevé.",
+   "attendu": "absent de la rubrique comme du jeu ; le contrôle d'aujourd'hui « un relevé de l'exercice au moins par compte suivi » reste seul juge.",
+   "piege": true
+  },
+  {
+   "cas": "Une opération du relevé du 1er janvier est illisible dans la table, à chaque passage.",
+   "attendu": "ouverture « inconnue », journal rangé : un défaut durable d'un relevé bloque la validation, jamais le rangement. Une lecture ratée, elle, arrête tout.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Fait ou opération illisible : « inconnue » avec sa raison (api/_compta_ouverture_source.js levait pour une opération vide : corrigé dans ce lot) ; réponse du module sans liste de comptes ou sans « ok » vrai ou faux : « lecture-ratee », rien d'écrit.",
+  "service_sature": "Lecture ratée (jeu de N-1, faits, table des opérations) : « lecture-ratee », les trois clés gardent leur valeur d'avant ; motif d'échec de plus pour le robot, choisi. La table des opérations n'est pas relue avant l'écriture : elle ne change que par un nouveau relevé rangé.",
+  "donnee_absente": "Relevé du 1er janvier absent : « inconnue » ; jeu de N-1 absent : dit dans les limites par le module, comme aujourd'hui."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent acf2cd0638b5152e2 (neuf)",
+  "verdict": "pro",
+  "avis": "« Plan faisable et fail-closed : aucun journal devenant validable à tort au rangement. » Ses cinq points moyens sont repris dans la fiche : clé du jeu de N-1 et version du module dans ce qui dit « à jour », essai A77g1 à changer, opération illisible durable, relecture seulement si le module a été appelé."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "ouverture-source-1 sur main (6e9f4f10), relu « pro ». Lots A77ls, A77lc et A77vg du même fichier en recette (01a1117f), fusionnés dans cette branche ; journal-fige-lmnp-1 relu « pro », dans cette branche."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Le fil « Finir déficits » a rendu api/_compta_journal_lmnp.js et compta/preuves/journal-lmnp.js le 24/12, 10 h 25 UTC (versions journal-lmnp-base-37 et journal-lmnp-17). Le fil « Vérifier Chelsy 2025 » est prévenu : il peut prendre journal-lmnp.js, que ce lot ne touche pas ; base-38 est à ce lot."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lu en base le 24/12 : jeu 2025 avec la version et les règles d'aujourd'hui, cinq comptes, un par compte suivi, aucun doute rangé. Aucune écriture faite."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Transfert en plus par passage : le jeu de N-1 s'il existe, cinq fiches, leurs faits et leurs opérations ; aucun texte ni fichier. Les essais existants n'ont ni base ni réseau : l'appelant passe la lecture de la table et la liste des comptes (d.base, d.comptesReleves). Essais à changer, dit d'avance : tests/compta-lotA77n.test.js et tests/compta-lotA77g1.test.js (version 38), tests/ouverture-source.test.js (opération vide), tests/forme-journaux.test.js (valeurs admises et empreinte)."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; les rubriques en trop disparaissent au passage suivant ; aucun chiffre concerné."
+  }
+ },
+ "hors_lot": [
+  "Dette de carte au 31/12 (a5) : mise de côté, à reprendre seule.",
+  "Page du solde imprimé (demande une nouvelle lecture des relevés).",
+  "Montrer la source à l'écran du journal, et la citer dans la pièce de l'écriture d'ouverture."
+ ]
+}
