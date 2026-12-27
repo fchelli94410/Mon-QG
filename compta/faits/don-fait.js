@@ -11,13 +11,15 @@
 //   - fichier du reçu sous la racine (fiche qg_pieces), date de modification égale (instants, Date.parse) à celle de sa lecture
 //     (piece_lue:<empreinte>.fichiers[id]) ; fiche et fait d'accord (montant, date) ;
 //   - un seul débit de chèque (motif ANCRÉ de config) du même montant au centime, lignes non annulées de N et lignes du 1er trimestre
-//     de N+1 (version du lecteur en vigueur), daté du jour du reçu ou après ; relevés du compte de ce débit rangés sans trou jusqu'au
-//     31/03 de N+1 ; aucun crédit du même montant après lui sur le même compte ; aucune autre fiche ni autre dette au compte de tiers du
-//     même montant ; débit de N : ligne classée au compte de tiers, non reliée, sans autre auxiliaire.
+//     de N+1 (version du lecteur en vigueur), daté du jour du reçu ou après ; relevés rangés sans trou du lendemain du reçu au 31/03 de
+//     N+1 sur CHAQUE compte qui peut tirer un chèque (config od.don.comptes_cheques, absente ou vide = tous les comptes de l'entité) et
+//     sur celui du débit ; aucun crédit du même montant après lui sur le même compte ; aucune autre fiche ni autre dette au compte de
+//     tiers du même montant ; débit de N : ligne classée au compte de tiers, non reliée, sans autre auxiliaire ;
+//   - exercice au moins égal à la première année (premiere_annee) de la règle d'année.
 // Sinon « a-prouver » avec la raison exacte de la fiche (RAISONS_DON) ; l'OD reste passée dès que le montant et la date sont lus.
-// LIMITES ÉCRITES : date de remise du chèque = date imprimée par l'organisme ; un chèque n'imprime pas son bénéficiaire ; un rejet après le
-// 31/03 de N+1 n'est pas vu ; un second chèque sur un autre compte que celui du débit n'est vu que dans les lignes lues (relevés de ce
-// seul compte contrôlés en couverture).
+// LIMITES ÉCRITES (champ limite) : date de remise du chèque = date imprimée par l'organisme ; un chèque n'imprime pas son bénéficiaire ; un
+// rejet après le 31/03 de N+1 n'est pas vu ; chèques cherchés seulement sur les comptes de od.don.comptes_cheques ; donateur lu dans la
+// config désignée par od.don.donateurs (absent : à prouver).
 // Fonctions pures ; aucun nom ni montant réel ici : les noms viennent de la base et de config.
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
@@ -71,7 +73,13 @@ const PAPIERS = /** @type {Record<string, string>} */ ({
   'fiche-ia': 'reçu fiscal du don lu par deux agents (fait « recu-don »)',
   'aucun-recu': 'reçu fiscal du don de l\'exercice'
 });
-export const LIMITES_LOT = 'date de remise du chèque = date imprimée par l\'organisme ; chèque sans bénéficiaire imprimé ; rejet après le 31/03 de N+1 non vu';
+export const LIMITES_LOT = 'date de remise du chèque = date imprimée par l\'organisme ; chèque sans bénéficiaire imprimé ; rejet après le 31/03 de N+1 non vu ; chèques cherchés seulement sur les comptes de config od.don.comptes_cheques';
+/** limite du don : celles du lot, puis d'où vient le nom du donateur (références de config, jamais le nom) @param {any} C */
+export function limiteDon(C) {
+  const refs = (Array.isArray(C && C.donateurs) ? C.donateurs : []).map((/** @type {any} */ x) => /^([a-z0-9-]+\.json):(.+)$/.exec(String(objet(x) ? x.ref ?? '' : ''))).filter(Boolean)
+    .map((/** @type {any} */ m) => `config/${m[1]} (${m[2]})`);
+  return `${LIMITES_LOT} ; donateur lu dans ${refs.length ? refs.join(' ou ') : 'aucune config (od.don.donateurs vide)'} ; absent : à prouver (R-DONATEUR)`;
+}
 const EFFET = { borne_is: 'inchangée (charge réintégrée, CGI art. 238 bis, 8)', reduction: 'non calculée par ce lot (report possible, BOI-BIC-RICI-20-30-30 § 10)', impot_etabli: false };
 
 const vraieDate = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(`${d}T12:00:00Z`)) && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
@@ -116,7 +124,7 @@ export function entreeSansFait({ C, raison, cas, montant = null, date = null, so
   const regle = String(C.regle_annee || '');
   return { quoi: 'don', statut: 'a-prouver', raison, cas, comptes: [String(C.charge), String(C.dette)], montant, date, ecriture: source ? { num: null, source } : null, fait: null,
     banque: paye ? { id: String(paye.id), compte: paye.compte, date: paye.date, montant: paye.montant } : null, banque_candidats: candidats,
-    regle: { id: regle, verdict: !!regle && choix.some((c) => c && c.id === regle && c.verdict === 'pro') ? 'pro' : 'en attente' }, reste_a_prouver: null, limite: LIMITES_LOT,
+    regle: { id: regle, verdict: !!regle && choix.some((c) => c && c.id === regle && c.verdict === 'pro') ? 'pro' : 'en attente' }, reste_a_prouver: null, limite: limiteDon(C),
     effet_impot: { case_330: source ? montant : null, ...EFFET }, piece_manque: { cas, papier: PAPIERS[cas] } };
 }
 
@@ -126,9 +134,10 @@ export const ficheRecu = (f, C, an) => f && f.type_doc === C.type_doc && String(
 /**
  * Don d'une entité tiré du fait lu par deux agents.
  * @param {{ an: number, C: any, entite: string, dons: { faits: { cle: string, valeur: any }[], plafond?: boolean, pieces?: Record<string, any>, releves?: any[], limites?: Partial<typeof LIMITES_DON> },
- *   fiches: any[], lignes: any[], suivants: any[], autres: { compte: string, montant: number }[], contre: (l: any) => string, choix?: any[], resoudre?: (r: any) => string | null, maintenant?: Date }} e
+ *   fiches: any[], lignes: any[], suivants: any[], autres: { compte: string, montant: number }[], contre: (l: any) => string, choix?: any[], resoudre?: (r: any) => string | null, maintenant?: Date, comptes?: string[] }} e
  *   lignes : lignes de banque NON annulées de N (objets du classement) ; suivants : lignes du 1er trimestre de N+1 ; autres : crédits du compte de
- *   tiers déjà connus (à-nouveaux, OD, hors journal, attendus), hors cette OD ; contre : compte de contrepartie d'une ligne de banque
+ *   tiers déjà connus (à-nouveaux, OD, hors journal, attendus), hors cette OD ; contre : compte de contrepartie d'une ligne de banque ;
+ *   comptes : identifiants des comptes de banque de l'entité (couverture quand od.don.comptes_cheques est absente ou vide)
  * @returns {{ od: any[], statut: any, payeEnN: { id: string } | null }}
  */
 export function donParFait(e) {
@@ -155,7 +164,7 @@ export function donParFait(e) {
     return { od, payeEnN: o.payeEnN || null, statut: {
       quoi: 'don', statut, raison, cas, comptes, montant: lu.montant, date: lu.date, ecriture: od.length ? { num: null, source: od[0].source } : null,
       fait: lu.cle, banque, banque_candidats: candidats, regle: { id: regle, verdict: pro(regle) ? 'pro' : 'en attente' }, reste_a_prouver: reste,
-      limite: [lu.limite, LIMITES_LOT].filter(Boolean).join(' ; '), effet_impot: { case_330: od.length ? lu.montant : null, ...EFFET },
+      limite: [lu.limite, limiteDon(C)].filter(Boolean).join(' ; '), effet_impot: { case_330: od.length ? lu.montant : null, ...EFFET },
       ...(statut === 'prouve' ? {} : { piece_manque: { cas, papier: PAPIERS[cas] } }) } };
   };
   const non = (/** @type {string} */ raison, /** @type {string} */ cas) => fin('a-prouver', raison, cas);
@@ -183,7 +192,8 @@ export function donParFait(e) {
   if (!vraieDate(val.date_versement) || !val.date_versement.startsWith(`${an}-`)) return refuse('clé et date discordantes');
   Object.assign(lu, { montant: val.montant, date: val.date_versement, id: fid, reste: typeof v.reste_a_prouver === 'string' && v.reste_a_prouver.trim() ? v.reste_a_prouver : null, limite: r.limite || null });
   // année : règle « pro » ; reste à prouver clos seulement par l'empreinte exacte de son texte, vers une règle « pro »
-  if (!pro(regle)) return non(RAISONS_DON.annee(regle), 'annee');
+  const r1 = choix.find((c) => c && c.id === regle), premiere = r1 && /^\d{4}$/.test(String(r1.premiere_annee ?? '')) ? Number(r1.premiere_annee) : NaN;
+  if (!pro(regle) || !(an >= premiere)) return non(RAISONS_DON.annee(regle), 'annee'); // exercice avant la première année de la règle : non tranché
   const close = lu.reste ? (objet(C.reste_clos) && Object.hasOwn(C.reste_clos, sha(lu.reste)) ? String(C.reste_clos[sha(lu.reste)]) : null) : null;
   if (lu.reste && !(close && pro(close))) return non(RAISONS_DON.reste(lu.reste), 'reste');
   const o = close ? { clos: close } : {};
@@ -208,7 +218,10 @@ export function donParFait(e) {
   const { l: b, n: enN } = cand[0];
   banque = { id: String(b.id), compte: b.compte, date: b.date, montant: b.montant };
   if (b.date < date) return fin('a-prouver', RAISONS_DON.AVANT, 'banque-avant', o);
-  if (!couvert(dons.releves || [], b.compte, b.date, fin1T)) return fin('a-prouver', RAISONS_DON.COUVERTURE, 'banque-couverture', o);
+  // couverture : du lendemain du reçu au 31/03 de N+1, chaque compte qui peut tirer un chèque (liste fermée de config, sinon tous ceux de
+  // l'entité) et celui du débit : un second chèque ou un rejet sur un mois non rangé ne se voit pas
+  const cheques = Array.isArray(C.comptes_cheques) && C.comptes_cheques.length ? C.comptes_cheques.map(String) : (e.comptes || []).map(String);
+  if (![...new Set([...cheques, String(b.compte)])].every((c) => couvert(dons.releves || [], c, plusJours(date, 1), fin1T))) return fin('a-prouver', RAISONS_DON.COUVERTURE, 'banque-couverture', o);
   if (toutes.some(({ l }) => l !== b && l.compte === b.compte && l.montant === m && l.date >= b.date)) return fin('a-prouver', RAISONS_DON.REJET, 'banque-rejet', o);
   // autre pièce (fiche d'un autre fichier, toute date) ou autre dette au compte de tiers du même montant ; débit de N déjà pris ailleurs
   const autre = fiches.some((x) => x && String(x.id) !== fid && x.montant_centimes === m) || e.autres.some((x) => String(x.compte) === String(C.dette) && x.montant === m)

@@ -222,7 +222,9 @@
           "regle_annee": "chelsy-don-annee",
           "donateurs": [{ "ref": "chelsy.json:identite.nom" }],
           "reste_clos": { "2a073c13a382e74e8cf2a04dd0b18d4f02bb7d067c052d8544596e3697b7022e": "chelsy-don-annee" },
-          "max_faits": 20
+          "max_faits": 20,
+          "_comptes_cheques": "Relecture du lot chelsy-don-fait (27/12/2026) : liste FERMÉE des identifiants de compte de l'entité (clés de « comptes » ci-dessus) qui peuvent tirer un chèque ; leurs relevés doivent couvrir sans trou du lendemain du reçu au 31/03 de N+1 (sinon « à prouver »). Absente ou vide = tous les comptes de l'entité. Le dépôt à terme ne tire pas de chèque.",
+          "comptes_cheques": ["chelsy-ca-courant"]
         },
         "sci": {
           "produit": "761000",

@@ -21,30 +21,30 @@ const CFG0 = { ...journalDe('CHELSY'), arretes: false };
 const D = CFG0.od.don;
 const REGLE = D.regle_annee;
 const NOM = lire('config/chelsy.json').identite.nom; // dénomination de l'entité : lue, jamais écrite ici
-const AN = 2024;
+const AN = 2025;
 const E = 'e'.repeat(64); // inventé : empreinte du reçu
 const CLE = `enregistre:chelsy:${AN}:recu-don:${E}`;
 const RESTE = 'année du don non tranchée (essai)'; // inventé
 const sha = (/** @type {string} */ t) => createHash('sha256').update(t, 'utf8').digest('hex');
 const CFG = (/** @type {any} */ d = {}) => ({ ...CFG0, od: { ...CFG0.od, don: { ...D, reste_clos: { [sha(RESTE)]: REGLE }, ...d } } });
 const M = 40000; // inventé
-const VAL = (/** @type {any} */ o = {}) => ({ organisme: 'Association Essai', donateur: NOM, montant: M, date_versement: '2024-12-20', mode: 'cheque', articles: ['200', '238 bis'], signe: true, ...o }); // inventé
+const VAL = (/** @type {any} */ o = {}) => ({ organisme: 'Association Essai', donateur: NOM, montant: M, date_versement: '2025-12-20', mode: 'cheque', articles: ['200', '238 bis'], signe: true, ...o }); // inventé
 const cites = (/** @type {any} */ v) => Object.keys(v).flatMap((k) => [{ champ: k, page: 1, phrase: `phrase ${k}` }, { champ: k, page: 1, phrase: `phrase ${k}` }]);
 const FAIT = (/** @type {any} */ o = {}, /** @type {any} */ vals = {}) => {
   const valeurs = VAL(vals);
   return { sorte: 'recu-don', entite: 'CHELSY', exercice: AN, page: 1, fichier: { id: 'f-recu', nom: 'recu.pdf', empreinte: E }, valeurs, citations: cites(valeurs), // inventé
-    lu_par: [{ agent: 'agent-a', date: '2025-01-05T10:00:00Z' }, { agent: 'agent-b', date: '2025-01-05T11:00:00Z' }], accord: true, texte_verifie: false, reste_a_prouver: RESTE, limite: 'indépendance des lecteurs non prouvable', ...o }; // inventé
+    lu_par: [{ agent: 'agent-a', date: '2026-01-05T10:00:00Z' }, { agent: 'agent-b', date: '2026-01-05T11:00:00Z' }], accord: true, texte_verifie: false, reste_a_prouver: RESTE, limite: 'indépendance des lecteurs non prouvable', ...o }; // inventé
 };
-const FICHE = (/** @type {any} */ o = {}) => ({ id: 'f-recu', type_doc: D.type_doc, fournisseur: null, periode: '2024', date_piece: '2024-12-20', montant_centimes: M, source: 'contenu', modifie: '2025-01-02T08:00:00+00:00', ...o }); // inventé
-const PIECES = { [E]: { 'f-recu': '2025-01-02T08:00:00Z' } }; // inventé : même instant que la fiche, écrit autrement
-const COUV = [{ compte: 'chelsy-ca-courant', du: '2024-11-30', au: '2024-12-31' }, { compte: 'chelsy-ca-courant', du: '2024-12-31', au: '2025-01-31' }, { compte: 'chelsy-ca-courant', du: '2025-01-31', au: '2025-02-28' }, { compte: 'chelsy-ca-courant', du: '2025-02-28', au: '2025-03-31' }]; // inventé
+const FICHE = (/** @type {any} */ o = {}) => ({ id: 'f-recu', type_doc: D.type_doc, fournisseur: null, periode: '2025', date_piece: '2025-12-20', montant_centimes: M, source: 'contenu', modifie: '2026-01-02T08:00:00+00:00', ...o }); // inventé
+const PIECES = { [E]: { 'f-recu': '2026-01-02T08:00:00Z' } }; // inventé : même instant que la fiche, écrit autrement
+const COUV = [{ compte: 'chelsy-ca-courant', du: '2025-11-30', au: '2025-12-31' }, { compte: 'chelsy-ca-courant', du: '2025-12-31', au: '2026-01-31' }, { compte: 'chelsy-ca-courant', du: '2026-01-31', au: '2026-02-28' }, { compte: 'chelsy-ca-courant', du: '2026-02-28', au: '2026-03-31' }]; // inventé
 const S = (/** @type {string} */ id, /** @type {string} */ date, /** @type {number} */ montant, libelle = '12.01 Chèque 0000001', compte = 'chelsy-ca-courant') => ({ id, compte, date, montant, libelle }); // inventé
-const DEBIT = S('s1', '2025-01-12', -M); // inventé
+const DEBIT = S('s1', '2026-01-12', -M); // inventé
 const DONS = (/** @type {any} */ o = {}) => ({ faits: [{ cle: CLE, valeur: FAIT() }], plafond: false, pieces: PIECES, releves: COUV, ...o });
 const COL = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face'];
 const lc = (/** @type {string} */ id, /** @type {string} */ date, /** @type {number} */ montant, /** @type {string} */ libelle, regle = 'chelsy-fournisseurs', statut = 'a-prouver') => [id, 'chelsy-ca-courant', date, montant, libelle, regle, null, null, statut, statut === 'annulee' ? 'annulée' : 'r', null]; // inventé
 const CL = (/** @type {any[][]} */ l) => ({ colonnes: COL, lignes: l, compteurs: { lignes: l.length } });
-const run = (/** @type {any} */ o = {}) => journalEntite({ an: AN, cfg: CFG(), entite: 'CHELSY', classement: CL([]), fec: [], releves: null, suivants: [DEBIT], fiches: [FICHE()], dat: null, gl: null, dons: DONS(), maintenant: new Date('2025-06-01T00:00:00Z'), ...o });
+const run = (/** @type {any} */ o = {}) => journalEntite({ an: AN, cfg: CFG(), entite: 'CHELSY', classement: CL([]), fec: [], releves: null, suivants: [DEBIT], fiches: [FICHE()], dat: null, gl: null, dons: DONS(), maintenant: new Date('2026-06-01T00:00:00Z'), ...o });
 const st = (/** @type {any} */ r) => { const s = r.statuts.filter((/** @type {any} */ x) => x.quoi === 'don'); assert.equal(s.length, 1, 'une seule entrée « don »'); return s[0]; };
 const odDon = (/** @type {any} */ r) => r.journal.ecritures.filter((/** @type {any} */ x) => String(x.source).startsWith('don-'));
 /** à prouver avec la raison exacte ; OD passée, montants inchangés (sauf sans OD) */
@@ -67,26 +67,26 @@ test('réglage réel : libellé ancré = motif des chèques de chelsy-fournisseu
   const clos = Object.entries(D.reste_clos);
   assert.ok(clos.length >= 1 && clos.every(([h, id]) => /^[0-9a-f]{64}$/.test(h) && id === REGLE));
   const c = lire('config/decisions-compta.json').choix.find((/** @type {any} */ x) => x.id === REGLE);
-  assert.equal(c.verdict, 'pro'); assert.equal(c.premiere_annee, '2025');
+  assert.equal(c.verdict, 'pro'); assert.equal(c.premiere_annee, String(AN), 'les tests tournent sur la première année de la règle');
   assert.ok(Number.isInteger(D.max_faits) && D.max_faits > 1);
 });
 
 test('cas réel 1 : fait lu par deux agents, un débit de chèque ancré en N+1 : OD prouvée sans lettrage, statut don prouve avec tous ses champs, FDON créditeur, 623800 prouvé', () => {
   const r = run(), s = st(r), o = odDon(r);
   assert.equal(o.length, 1);
-  assert.equal(o[0].date, '2024-12-20'); assert.equal(o[0].source, 'don-f-recu');
+  assert.equal(o[0].date, '2025-12-20'); assert.equal(o[0].source, 'don-f-recu');
   const preuve = `${CLE} ligne-banque:s1`;
   assert.deepEqual(o[0].lignes.map((/** @type {any} */ y) => [y.compte, y.aux, y.debit, y.credit, y.statut, y.preuve, y.lettrage]), [[D.charge, null, M, 0, 'prouve', preuve, null], [D.dette, D.aux, 0, M, 'prouve', preuve, null]]);
   assert.equal(s.statut, 'prouve'); assert.equal(s.raison, RAISONS_DON.prouve(REGLE)); assert.equal(s.cas, 'prouve');
   assert.equal(s.raison, `reçu lu par deux agents (image), montant recoupé au centime par un seul débit de chèque de la banque ; année = date du versement imprimée sur le reçu (règle ${REGLE})`);
   assert.deepEqual(s.comptes, [D.charge, D.dette]);
-  assert.equal(s.montant, M); assert.equal(s.date, '2024-12-20'); assert.equal(s.fait, CLE);
+  assert.equal(s.montant, M); assert.equal(s.date, '2025-12-20'); assert.equal(s.fait, CLE);
   assert.deepEqual(s.ecriture, { num: o[0].num, source: 'don-f-recu' }); assert.match(String(o[0].num), /^OD-\d+$/);
-  assert.deepEqual(s.banque, { id: 's1', compte: 'chelsy-ca-courant', date: '2025-01-12', montant: -M });
+  assert.deepEqual(s.banque, { id: 's1', compte: 'chelsy-ca-courant', date: '2026-01-12', montant: -M });
   assert.equal(s.banque_candidats, 1);
   assert.deepEqual(s.regle, { id: REGLE, verdict: 'pro' });
   assert.equal(s.reste_a_prouver, `${RESTE} (clos par ${REGLE})`);
-  assert.match(s.limite, /^indépendance des lecteurs non prouvable ; date de remise du chèque = date imprimée par l'organisme ; chèque sans bénéficiaire imprimé ; rejet après le 31\/03 de N\+1 non vu$/);
+  assert.match(s.limite, /^indépendance des lecteurs non prouvable ; date de remise du chèque = date imprimée par l'organisme ; chèque sans bénéficiaire imprimé ; rejet après le 31\/03 de N\+1 non vu ; chèques cherchés seulement sur les comptes de config od\.don\.comptes_cheques ; donateur lu dans config\/chelsy\.json \(identite\.nom\) ; absent : à prouver \(R-DONATEUR\)$/);
   assert.deepEqual(s.effet_impot, { case_330: M, borne_is: 'inchangée (charge réintégrée, CGI art. 238 bis, 8)', reduction: 'non calculée par ce lot (report possible, BOI-BIC-RICI-20-30-30 § 10)', impot_etabli: false });
   assert.equal(s.piece_manque, undefined);
   assert.equal(r.journal.auxiliaires[D.dette][D.aux].solde, -M, 'dette au 31/12');
@@ -112,25 +112,25 @@ test('cas 2 : règle d\'année absente ou pas « pro », reste_a_prouver non lis
 
 test('cas 3 (GRAVE) : banque — aucun, deux, avant le reçu, même jour, libellé non ancré, rejet, autre fiche du même montant', () => {
   pas(run({ suivants: [] }), RAISONS_DON.BANQUE_0, 'banque-0');
-  const deux = pas(run({ suivants: [DEBIT, S('s2', '2025-02-03', -M, '03.02 Chèque 0000002')] }), '2 débits de chèque du même montant : lequel paie le don n\'est pas prouvé', 'banque-n'); // inventé
+  const deux = pas(run({ suivants: [DEBIT, S('s2', '2026-02-03', -M, '03.02 Chèque 0000002')] }), '2 débits de chèque du même montant : lequel paie le don n\'est pas prouvé', 'banque-n'); // inventé
   assert.equal(deux.banque_candidats, 2);
-  pas(run({ classement: CL([lc('c1', '2024-12-19', -M, '19.12 Chèque 0000001')]), suivants: [] }), RAISONS_DON.AVANT, 'banque-avant'); // inventé
-  assert.equal(st(run({ classement: CL([lc('c1', '2024-12-20', -M, '20.12 Chèque 0000001')]), suivants: [] })).statut, 'prouve', 'même jour que le reçu admis'); // inventé
-  pas(run({ suivants: [S('s1', '2025-01-12', -M, '12.01 Virement remise chèque 0000001')] }), RAISONS_DON.BANQUE_0, 'banque-0'); // inventé : mot au milieu
-  pas(run({ suivants: [DEBIT, S('s3', '2025-01-20', M, '20.01 Rejet chèque')] }), RAISONS_DON.REJET, 'banque-rejet'); // inventé
-  assert.equal(st(run({ suivants: [DEBIT, S('s3', '2025-01-20', M, '20.01 Rejet', 'chelsy-ca-excedent')] })).statut, 'prouve', 'crédit sur un autre compte : pas un rejet'); // inventé
-  pas(run({ fiches: [FICHE(), FICHE({ id: 'f-autre', type_doc: 'facture', date_piece: '2025-02-01' })] }), RAISONS_DON.AUTRE, 'banque-autre-piece'); // inventé
-  pas(run({ suivants: [S('s1', '2025-01-12', -(M + 1))] }), RAISONS_DON.BANQUE_0, 'banque-0'); // inventé : un centime d'écart
+  pas(run({ classement: CL([lc('c1', '2025-12-19', -M, '19.12 Chèque 0000001')]), suivants: [] }), RAISONS_DON.AVANT, 'banque-avant'); // inventé
+  assert.equal(st(run({ classement: CL([lc('c1', '2025-12-20', -M, '20.12 Chèque 0000001')]), suivants: [] })).statut, 'prouve', 'même jour que le reçu admis'); // inventé
+  pas(run({ suivants: [S('s1', '2026-01-12', -M, '12.01 Virement remise chèque 0000001')] }), RAISONS_DON.BANQUE_0, 'banque-0'); // inventé : mot au milieu
+  pas(run({ suivants: [DEBIT, S('s3', '2026-01-20', M, '20.01 Rejet chèque')] }), RAISONS_DON.REJET, 'banque-rejet'); // inventé
+  assert.equal(st(run({ suivants: [DEBIT, S('s3', '2026-01-20', M, '20.01 Rejet', 'chelsy-ca-excedent')] })).statut, 'prouve', 'crédit sur un autre compte : pas un rejet'); // inventé
+  pas(run({ fiches: [FICHE(), FICHE({ id: 'f-autre', type_doc: 'facture', date_piece: '2026-02-01' })] }), RAISONS_DON.AUTRE, 'banque-autre-piece'); // inventé
+  pas(run({ suivants: [S('s1', '2026-01-12', -(M + 1))] }), RAISONS_DON.BANQUE_0, 'banque-0'); // inventé : un centime d'écart
   // lignes hors période glissées dans les listes : jamais candidates (classement de N, 1er trimestre de N+1)
-  assert.equal(st(run({ classement: CL([lc('c0', '2023-12-28', -M, '28.12 Chèque 0000009')]) })).statut, 'prouve'); // inventé
-  assert.equal(st(run({ suivants: [S('s0', '2024-12-30', -M, '30.12 Chèque 0000009'), DEBIT] })).statut, 'prouve'); // inventé
+  assert.equal(st(run({ classement: CL([lc('c0', '2024-12-28', -M, '28.12 Chèque 0000009')]) })).statut, 'prouve'); // inventé
+  assert.equal(st(run({ suivants: [S('s0', '2025-12-30', -M, '30.12 Chèque 0000009'), DEBIT] })).statut, 'prouve'); // inventé
 });
 
 test('cas 4 (MOYEN 3) et 16 : chèque débité dans l\'exercice : OD passée, ligne de banque reliée aux FDON, même lettrage, auxiliaire soldé, une seule charge', () => {
-  const cl = CL([lc('c1', '2024-12-28', -M, '28.12 Chèque 0000001')]); // inventé
+  const cl = CL([lc('c1', '2025-12-28', -M, '28.12 Chèque 0000001')]); // inventé
   const r = run({ classement: cl, suivants: [] }), s = st(r), o = odDon(r);
   assert.equal(s.statut, 'prouve');
-  assert.deepEqual(s.banque, { id: 'c1', compte: 'chelsy-ca-courant', date: '2024-12-28', montant: -M });
+  assert.deepEqual(s.banque, { id: 'c1', compte: 'chelsy-ca-courant', date: '2025-12-28', montant: -M });
   const b = r.journal.ecritures.find((/** @type {any} */ x) => x.source === 'c1').lignes[1];
   assert.deepEqual([b.compte, b.aux, b.statut, b.debit], [D.dette, D.aux, 'reliee', M]);
   assert.equal(b.lettrage, 'f-recu'); assert.equal(o[0].lignes[1].lettrage, 'f-recu', 'même lettrage des deux côtés');
@@ -143,11 +143,11 @@ test('cas 4 (MOYEN 3) et 16 : chèque débité dans l\'exercice : OD passée, li
   const bn = n.journal.ecritures.find((/** @type {any} */ x) => x.source === 'c1').lignes[1];
   assert.deepEqual([bn.aux, bn.statut, bn.raison], [null, 'a-prouver', 'r']);
   // ligne de N classée ailleurs (attente) ou déjà reliée : une autre pièce peut la porter
-  pas(run({ classement: CL([lc('c1', '2024-12-28', -M, '28.12 Chèque 0000001', 'chelsy-loyer-bureau')]), suivants: [] }), RAISONS_DON.AUTRE, 'banque-autre-piece'); // inventé
+  pas(run({ classement: CL([lc('c1', '2025-12-28', -M, '28.12 Chèque 0000001', 'chelsy-loyer-bureau')]), suivants: [] }), RAISONS_DON.AUTRE, 'banque-autre-piece'); // inventé
 });
 
 test('cas 4 bis : débit de N déjà relié, d\'un autre auxiliaire lu (alias), ou jamais relié (sans réglage des règlements) : R-BANQUE-AUTRE ; autre dette passée en argument', () => {
-  const ch = (/** @type {string} */ lib, statut = 'a-prouver') => CL([lc('c1', '2024-12-28', -M, lib, 'chelsy-fournisseurs', statut)]); // inventé
+  const ch = (/** @type {string} */ lib, statut = 'a-prouver') => CL([lc('c1', '2025-12-28', -M, lib, 'chelsy-fournisseurs', statut)]); // inventé
   pas(run({ classement: ch('28.12 Chèque 0000001', 'reliee'), suivants: [] }), RAISONS_DON.AUTRE, 'banque-autre-piece'); // inventé
   const alias = Object.keys(CFG0.aux_libelle.alias)[0];
   pas(run({ classement: ch(`28.12 Chèque ${alias}`), suivants: [] }), RAISONS_DON.AUTRE, 'banque-autre-piece'); // inventé
@@ -156,12 +156,12 @@ test('cas 4 bis : débit de N déjà relié, d\'un autre auxiliaire lu (alias), 
   pas(r, RAISONS_DON.AUTRE, 'banque-autre-piece');
   assert.equal(r.journal.balance[D.charge].statut, 'a-prouver');
   // autre dette au compte de tiers passée par le journal (à-nouveau, OD, hors journal, attendue) : jamais prouvé
-  const d = donParFait({ an: AN, C: CFG().od.don, entite: 'CHELSY', dons: DONS(), fiches: [FICHE()], lignes: [], suivants: [DEBIT], autres: [{ compte: D.dette, montant: M }], contre: () => D.dette, maintenant: new Date('2025-06-01T00:00:00Z') });
+  const d = donParFait({ an: AN, C: CFG().od.don, entite: 'CHELSY', dons: DONS(), fiches: [FICHE()], lignes: [], suivants: [DEBIT], autres: [{ compte: D.dette, montant: M }], contre: () => D.dette, maintenant: new Date('2026-06-01T00:00:00Z') });
   assert.equal(d.statut.raison, RAISONS_DON.AUTRE);
-  const d2 = donParFait({ an: AN, C: CFG().od.don, entite: 'CHELSY', dons: DONS(), fiches: [FICHE()], lignes: [], suivants: [DEBIT], autres: [{ compte: '411000', montant: M }, { compte: D.dette, montant: M + 1 }], contre: () => D.dette, maintenant: new Date('2025-06-01T00:00:00Z') }); // inventé
+  const d2 = donParFait({ an: AN, C: CFG().od.don, entite: 'CHELSY', dons: DONS(), fiches: [FICHE()], lignes: [], suivants: [DEBIT], autres: [{ compte: '411000', montant: M }, { compte: D.dette, montant: M + 1 }], contre: () => D.dette, maintenant: new Date('2026-06-01T00:00:00Z') }); // inventé
   assert.equal(d2.statut.statut, 'prouve', 'autre compte ou autre montant : sans effet');
   // débit de N classé ailleurs que le compte de tiers du don : une autre pièce le porte
-  const n = (/** @type {string} */ c) => donParFait({ an: AN, C: CFG().od.don, entite: 'CHELSY', dons: DONS(), fiches: [FICHE()], lignes: [{ id: 'c1', compte: 'chelsy-ca-courant', date: '2024-12-28', montant: -M, libelle: '28.12 Chèque 0000001', statut: 'a-prouver' }], suivants: [], autres: [], contre: () => c, maintenant: new Date('2025-06-01T00:00:00Z') }).statut; // inventé
+  const n = (/** @type {string} */ c) => donParFait({ an: AN, C: CFG().od.don, entite: 'CHELSY', dons: DONS(), fiches: [FICHE()], lignes: [{ id: 'c1', compte: 'chelsy-ca-courant', date: '2025-12-28', montant: -M, libelle: '28.12 Chèque 0000001', statut: 'a-prouver' }], suivants: [], autres: [], contre: () => c, maintenant: new Date('2026-06-01T00:00:00Z') }).statut; // inventé
   assert.equal(n('471000').raison, RAISONS_DON.AUTRE);
   assert.deepEqual([n(D.dette).statut, n(D.dette).banque.id], ['prouve', 'c1']);
 });
@@ -186,12 +186,12 @@ test('cas 6 : reçu non signé, sans art. 238 bis, mode virement ou espèces : R
 
 test('cas 7 (FAIBLE) : fichier absent, date de modification différente, id absent de piece_lue, date illisible : R-FICHIER ; même instant écrit autrement : égal', () => {
   pas(run({ fiches: [] }), RAISONS_DON.FICHIER, 'fichier');
-  pas(run({ fiches: [FICHE({ modifie: '2025-01-02T08:00:01+00:00' })] }), RAISONS_DON.FICHIER, 'fichier'); // inventé : une seconde
-  pas(run({ dons: DONS({ pieces: { [E]: { autre: '2025-01-02T08:00:00Z' } } }) }), RAISONS_DON.FICHIER, 'fichier');
+  pas(run({ fiches: [FICHE({ modifie: '2026-01-02T08:00:01+00:00' })] }), RAISONS_DON.FICHIER, 'fichier'); // inventé : une seconde
+  pas(run({ dons: DONS({ pieces: { [E]: { autre: '2026-01-02T08:00:00Z' } } }) }), RAISONS_DON.FICHIER, 'fichier');
   pas(run({ dons: DONS({ pieces: {} }) }), RAISONS_DON.FICHIER, 'fichier');
   pas(run({ dons: DONS({ pieces: { [E]: { 'f-recu': 'hier' } } }) }), RAISONS_DON.FICHIER, 'fichier');
   pas(run({ fiches: [FICHE({ modifie: null })] }), RAISONS_DON.FICHIER, 'fichier');
-  assert.equal(st(run({ fiches: [FICHE({ modifie: '2025-01-02T09:00:00+01:00' })] })).statut, 'prouve', 'même instant, autre fuseau'); // inventé
+  assert.equal(st(run({ fiches: [FICHE({ modifie: '2026-01-02T09:00:00+01:00' })] })).statut, 'prouve', 'même instant, autre fuseau'); // inventé
 });
 
 test('cas 8 : deux faits, un fait et une fiche IA d\'un autre fichier : R-PLUSIEURS ; fait et fiche du même fichier en désaccord : R-DESACCORD', () => {
@@ -204,11 +204,11 @@ test('cas 8 : deux faits, un fait et une fiche IA d\'un autre fichier : R-PLUSIE
   const r = run({ dons: deux }), c = correctionsFiscales({ an: AN, cfg: CFG(), journal: { ...r.journal, statuts: r.statuts }, sci: null, sciCle: null }).lignes.find((l) => l.motif === 'don');
   assert.equal(c?.centimes, null);
   pas(run({ fiches: [FICHE({ montant_centimes: M + 100 })] }), RAISONS_DON.DESACCORD, 'desaccord'); // inventé
-  pas(run({ fiches: [FICHE({ date_piece: '2024-12-21' })] }), RAISONS_DON.DESACCORD, 'desaccord'); // inventé
+  pas(run({ fiches: [FICHE({ date_piece: '2025-12-21' })] }), RAISONS_DON.DESACCORD, 'desaccord'); // inventé
 });
 
 test('cas 9 : clé d\'un exercice et date de versement d\'un autre : R-FAIT, jamais ignoré', () => {
-  const r = run({ dons: DONS({ faits: [{ cle: CLE, valeur: FAIT({}, { date_versement: '2025-01-03' }) }] }), fiches: [] }); // inventé
+  const r = run({ dons: DONS({ faits: [{ cle: CLE, valeur: FAIT({}, { date_versement: '2026-01-03' }) }] }), fiches: [] }); // inventé
   pas(r, RAISONS_DON.fait('clé et date discordantes'), 'fait-refuse', false);
   const v = run({ dons: DONS({ faits: [{ cle: CLE, valeur: FAIT({ exercice: AN + 1 }) }] }) });
   assert.match(pas(v, st(v).raison, 'fait-refuse').raison, /^fait refusé à la lecture : .*clé et valeur du fait discordantes/);
@@ -219,8 +219,8 @@ test('cas 10 : fait invalide (clé ≠ valeur, accord absent, un seul agent ou d
   const motif = (/** @type {any} */ x, /** @type {RegExp} */ re) => { const s = st(x); assert.equal(s.statut, 'a-prouver'); assert.equal(s.cas, 'fait-refuse'); assert.match(s.raison, re); assert.ok(s.raison.startsWith('fait refusé à la lecture : ')); };
   motif(r(FAIT({ fichier: { id: 'f-recu', nom: 'x', empreinte: 'd'.repeat(64) } })), /discordantes/);
   motif(r(FAIT({ accord: false })), /accord absent/);
-  motif(r(FAIT({ lu_par: [{ agent: 'agent-a', date: '2025-01-05T10:00:00Z' }] })), /deux agents distincts/);
-  motif(r(FAIT({ lu_par: [{ agent: 'agent-a', date: '2025-01-05T10:00:00Z' }, { agent: 'Agent-A', date: '2025-01-05T11:00:00Z' }] })), /deux agents distincts/);
+  motif(r(FAIT({ lu_par: [{ agent: 'agent-a', date: '2026-01-05T10:00:00Z' }] })), /deux agents distincts/);
+  motif(r(FAIT({ lu_par: [{ agent: 'agent-a', date: '2026-01-05T10:00:00Z' }, { agent: 'Agent-A', date: '2026-01-05T11:00:00Z' }] })), /deux agents distincts/);
   const sans = FAIT(); delete sans.valeurs.organisme;
   motif(r(sans), /« organisme » absente/);
   motif(r(FAIT({}, { montant: 400.5 })), /montant/); // inventé
@@ -235,7 +235,7 @@ test('cas 10 : fait invalide (clé ≠ valeur, accord absent, un seul agent ou d
 });
 
 test('cas 11 (FAIBLE) : plafonds atteints (lignes de N+1, fiches, faits, relevés) : R-PLAFOND, jamais un prouvé sur une lecture coupée', () => {
-  const beaucoup = (/** @type {number} */ n) => Array.from({ length: n }, (_, i) => S(`x${i}`, '2025-02-01', -(i + 1), 'Prélèvement')); // inventé
+  const beaucoup = (/** @type {number} */ n) => Array.from({ length: n }, (_, i) => S(`x${i}`, '2026-02-01', -(i + 1), 'Prélèvement')); // inventé
   pas(run({ suivants: [DEBIT, ...beaucoup(LIMITES_DON.suivants - 1)] }), RAISONS_DON.PLAFOND, 'banque-plafond');
   pas(run({ fiches: [FICHE(), ...Array.from({ length: LIMITES_DON.fiches - 1 }, (_, i) => FICHE({ id: `g${i}`, type_doc: 'facture', montant_centimes: i + 1 }))] }), RAISONS_DON.PLAFOND, 'banque-plafond', false); // inventé
   pas(run({ dons: DONS({ plafond: true }) }), RAISONS_DON.PLAFOND, 'banque-plafond', false);
@@ -260,11 +260,11 @@ test('cas 12 et 17 (FAIBLE 4) : aucun fait, fiche IA seule : comportement actuel
   // mêmes champs que le chemin du fait, pour l'écran de validation
   const f = st(run({ dons: undefined }));
   assert.deepEqual(Object.keys(f).sort(), Object.keys(st(run())).concat('piece_manque').sort());
-  assert.deepEqual([f.fait, f.montant, f.date, f.banque?.id, f.banque_candidats, f.effet_impot.case_330, f.piece_manque.cas], [null, M, '2024-12-20', 's1', 1, M, 'fiche-ia']);
+  assert.deepEqual([f.fait, f.montant, f.date, f.banque?.id, f.banque_candidats, f.effet_impot.case_330, f.piece_manque.cas], [null, M, '2025-12-20', 's1', 1, M, 'fiche-ia']);
   assert.match(String(f.ecriture?.num), /^OD-\d+$/);
   const a = st(run({ dons: undefined, fiches: [] }));
   assert.deepEqual([a.cas, a.montant, a.ecriture, a.effet_impot.case_330], ['aucun-recu', null, null, null]);
-  const n = run({ dons: undefined, suivants: [S('s1', '2025-01-12', -M, '12.01 Virement remise chèque')] }); // inventé
+  const n = run({ dons: undefined, suivants: [S('s1', '2026-01-12', -M, '12.01 Virement remise chèque')] }); // inventé
   assert.equal(st(n).raison, `${FICHE_IA} ; paiement non vu en banque`);
 });
 
@@ -276,7 +276,7 @@ test('cas 13 : effets aval : 330 = débit 623800, raison sans « lu par IA » ; 
   assert.doesNotMatch(String(p?.raison), /lu par IA/); assert.match(String(p?.raison), /organisme éligible non vérifié/);
   assert.match(String(ligne330(run({ dons: undefined }))?.raison), /lu par IA/, 'fiche IA : raison inchangée');
   assert.match(String(ligne330(run({ cfg: CFG({ regle_annee: 'regle-absente' }) }))?.raison), /lu par IA/, 'OD « à prouver » : raison inchangée');
-  const cl = CL([lc('c1', '2024-12-28', -M, '28.12 Chèque 0000001')]); // inventé
+  const cl = CL([lc('c1', '2025-12-28', -M, '28.12 Chèque 0000001')]); // inventé
   assert.equal(ligne330(run({ classement: cl, suivants: [] }))?.centimes, M, 'débité dans l\'exercice : chiffré');
   assert.equal(ligne330(run({ classement: cl, suivants: [], dons: undefined }))?.centimes, null, 'avant (fiche IA) : aucune OD');
   // borne : résultat avant IS lu sur la balance (classes 6 et 7) ; la charge du don est rajoutée
@@ -292,14 +292,14 @@ test('cas 13 : effets aval : 330 = débit 623800, raison sans « lu par IA » ; 
 
 test('cas 14 (MOYEN 1 v3) : autre dette au compte de tiers du même montant, fiche de N-1 du même montant : R-BANQUE-AUTRE, auxiliaire jamais posé', () => {
   const ouverture = { lignes: [{ compte: D.dette, aux: 'FAUTRE', debit: 0, credit: M, statut: 'a-prouver', raison: 'ouverture' }, { compte: '101300', debit: M, credit: 0, statut: 'a-prouver', raison: 'ouverture' }] }; // inventé
-  const cl = CL([lc('c1', '2024-12-28', -M, '28.12 Chèque 0000001')]); // inventé
+  const cl = CL([lc('c1', '2025-12-28', -M, '28.12 Chèque 0000001')]); // inventé
   for (const o of [{}, { classement: cl, suivants: [] }]) {
     const r = run({ ...o, ouverture });
     pas(r, RAISONS_DON.AUTRE, 'banque-autre-piece');
     const b = r.journal.ecritures.find((/** @type {any} */ x) => x.source === 'c1');
     if (b) assert.equal(b.lignes[1].aux, null);
   }
-  pas(run({ fiches: [FICHE(), FICHE({ id: 'f-n1', type_doc: 'facture', date_piece: '2023-06-01' })] }), RAISONS_DON.AUTRE, 'banque-autre-piece'); // inventé
+  pas(run({ fiches: [FICHE(), FICHE({ id: 'f-n1', type_doc: 'facture', date_piece: '2024-06-01' })] }), RAISONS_DON.AUTRE, 'banque-autre-piece'); // inventé
   assert.equal(RAISONS_DON.AUTRE, 'une autre pièce ou dette de l\'entité porte le même montant (fiche de N-1, N ou N+1, ou crédit 401 d\'un autre tiers : à-nouveau, hors journal, attendue) : le chèque peut la payer');
 });
 
@@ -312,7 +312,7 @@ test('cas 15 (MOYEN 2 v3) : relevés avec un mois manquant jusqu\'au 31/03 de N+
 
 test('cas 18 (FAIBLE 5) : lignes de N annulées (« Opération annulée ») jamais candidates', () => {
   const cfg = { ...CFG(), annulation: '580000' };
-  const cl = CL([lc('c1', '2024-12-28', -M, '28.12 Chèque 0000001', 'chelsy-fournisseurs', 'annulee'), lc('c2', '2024-12-28', M, 'Opération annulée', 'chelsy-loyer-bureau', 'annulee')]); // inventé
+  const cl = CL([lc('c1', '2025-12-28', -M, '28.12 Chèque 0000001', 'chelsy-fournisseurs', 'annulee'), lc('c2', '2025-12-28', M, 'Opération annulée', 'chelsy-loyer-bureau', 'annulee')]); // inventé
   assert.equal(st(run({ cfg, classement: cl })).statut, 'prouve', 'seul le débit de N+1 compte');
   pas(run({ cfg, classement: cl, suivants: [] }), RAISONS_DON.BANQUE_0, 'banque-0');
   // chemin « fiche IA » : même règle, le débit annulé n'est pas un paiement
@@ -320,10 +320,83 @@ test('cas 18 (FAIBLE 5) : lignes de N annulées (« Opération annulée ») jama
 });
 
 test('cas 19 : chèque jamais débité jusqu\'au 31/03 de N+1 : R-BANQUE-0, dette à prouver ; débit d\'avril non lu', () => {
-  const r = run({ suivants: [S('s9', '2025-04-02', -M)] }); // inventé
+  const r = run({ suivants: [S('s9', '2026-04-02', -M)] }); // inventé
   pas(r, RAISONS_DON.BANQUE_0, 'banque-0');
   assert.equal(r.journal.balance[D.dette].statut, 'a-prouver');
   assert.equal(RAISONS_DON.BANQUE_0, 'paiement non vu en banque (aucun débit de chèque du même montant jusqu\'au 31/03 de N+1)');
+});
+
+// ---- corrections de la relecture du lot (MOYEN 1, MOYEN 2, FAIBLE 1, 2, 9) ----
+const COMPTES_E = Object.keys(CFG0.comptes); // comptes de banque de l'entité (config du journal)
+const sur = (/** @type {string} */ compte) => COUV.map((x) => ({ ...x, compte }));
+
+test('réglage réel : od.don.comptes_cheques = liste fermée d\'identifiants de compte de l\'entité (compte courant seul)', () => {
+  assert.deepEqual(D.comptes_cheques, ['chelsy-ca-courant']);
+  assert.ok(D.comptes_cheques.every((/** @type {string} */ c) => COMPTES_E.includes(c)), 'identifiant déjà présent dans la config du journal');
+});
+
+test('relecture MOYEN 1 : mois manquant AVANT le débit (second chèque possible en janvier de N+1) : R-BANQUE-COUVERTURE', () => {
+  const debit = S('s1', '2026-02-10', -M, '10.02 Chèque 0000001'); // inventé
+  pas(run({ suivants: [debit], dons: DONS({ releves: COUV.filter((_, i) => i !== 1) }) }), RAISONS_DON.COUVERTURE, 'banque-couverture');
+  assert.equal(st(run({ suivants: [debit] })).statut, 'prouve', 'couverture complète');
+  assert.equal(RAISONS_DON.COUVERTURE, 'relevés de la banque non rangés sur toute la période du débit au 31/03 de N+1 (version du lecteur en vigueur) : rejet ou second chèque non vérifiable');
+});
+
+test('relecture MOYEN 1 : couverture exigée du lendemain de la date du reçu (pas seulement du débit)', () => {
+  const debut = (/** @type {string} */ du) => [{ compte: 'chelsy-ca-courant', du, au: `${AN}-12-31` }, ...COUV.slice(1)];
+  assert.equal(st(run({ dons: DONS({ releves: debut(`${AN}-12-21`) }) })).statut, 'prouve', 'du lendemain du reçu au 31/03 de N+1');
+  pas(run({ dons: DONS({ releves: debut(`${AN}-12-22`) }) }), RAISONS_DON.COUVERTURE, 'banque-couverture');
+});
+
+test('relecture MOYEN 1 : autre compte de comptes_cheques sans relevé : à prouver ; relevés des deux comptes : prouvé', () => {
+  const cfg = CFG({ comptes_cheques: ['chelsy-ca-courant', 'chelsy-ca-excedent'] });
+  pas(run({ cfg }), RAISONS_DON.COUVERTURE, 'banque-couverture');
+  assert.equal(st(run({ cfg, dons: DONS({ releves: [...COUV, ...sur('chelsy-ca-excedent')] }) })).statut, 'prouve');
+});
+
+test('relecture MOYEN 1 : comptes_cheques absent ou vide : tous les comptes de l\'entité ; un compte d\'un autre fichier sans relevé : à prouver', () => {
+  for (const comptes_cheques of [undefined, []]) {
+    const cfg = CFG({ comptes_cheques });
+    pas(run({ cfg }), RAISONS_DON.COUVERTURE, 'banque-couverture');
+    assert.equal(st(run({ cfg, dons: DONS({ releves: COMPTES_E.flatMap(sur) }) })).statut, 'prouve');
+  }
+  pas(run({ cfg: CFG({ comptes_cheques: ['compte-inconnu'] }) }), RAISONS_DON.COUVERTURE, 'banque-couverture'); // inventé
+});
+
+test('relecture MOYEN 1 et FAIBLE 9 : limite écrite (comptes des chèques, donateur lu dans la config)', () => {
+  for (const s of [st(run()), st(run({ suivants: [] })), st(run({ dons: undefined }))]) {
+    assert.ok(s.limite.includes('chèques cherchés seulement sur les comptes de config od.don.comptes_cheques'), s.limite);
+    assert.ok(s.limite.includes('donateur lu dans config/chelsy.json (identite.nom) ; absent : à prouver (R-DONATEUR)'), s.limite);
+  }
+  // nom absent de la config (référence vide) : R-DONATEUR
+  pas(run({ cfg: CFG({ donateurs: [{ ref: 'chelsy.json:identite.absent' }] }) }), RAISONS_DON.DONATEUR, 'donateur');
+});
+
+test('relecture MOYEN 2 : exercice avant la première année de la règle d\'année (ou première année absente) : R-ANNEE', () => {
+  const choix = (/** @type {any} */ p) => lire('config/decisions-compta.json').choix.map((/** @type {any} */ c) => (c.id === REGLE ? { ...c, premiere_annee: p } : c));
+  pas(run({ choix: choix(String(AN + 1)) }), RAISONS_DON.annee(REGLE), 'annee');
+  pas(run({ choix: choix(undefined) }), RAISONS_DON.annee(REGLE), 'annee');
+  assert.equal(st(run({ choix: choix(String(AN)) })).statut, 'prouve', 'première année incluse');
+});
+
+test('relecture FAIBLE 1 : par le journal, facture au compte de tiers hors journal du même montant, ou dette attendue du même montant : R-BANQUE-AUTRE', () => {
+  const fac = { factures: [{ numero: 'F-1', date: `${AN}-06-01`, ht: 0, ttc: M, lignes: [{ ht: 0, cloture: null }] }], a_prouver: [] }; // inventé : facture refusée, donc hors journal
+  pas(run({ fac }), RAISONS_DON.AUTRE, 'banque-autre-piece');
+  assert.equal(st(run({ fac: { ...fac, factures: [{ ...fac.factures[0], ttc: M + 1 }] } })).statut, 'prouve', 'témoin : un centime d\'écart'); // inventé
+  const ouverture = { lignes: [{ compte: CFG0.od.fnp.compte, debit: 0, credit: M, statut: 'a-prouver', raison: 'ouverture' }, { compte: '101300', debit: M, credit: 0, statut: 'a-prouver', raison: 'ouverture' }] }; // inventé : 408 d'ouverture sans détail = dette attendue
+  pas(run({ ouverture }), RAISONS_DON.AUTRE, 'banque-autre-piece');
+  const temoin = { lignes: ouverture.lignes.map((l) => ({ ...l, debit: l.debit && M + 1, credit: l.credit && M + 1 })) }; // inventé
+  assert.equal(st(run({ ouverture: temoin })).statut, 'prouve', 'témoin : un centime d\'écart');
+});
+
+test('relecture FAIBLE 2 : débit de N non relié par relierReglements : auxiliaire du don retiré de la ligne de banque', () => {
+  const sansR = { ...CFG(), reglements: undefined };
+  const r = run({ cfg: sansR, classement: CL([lc('c1', `${AN}-12-28`, -M, '28.12 Chèque 0000001')]), suivants: [] }); // inventé
+  pas(r, RAISONS_DON.AUTRE, 'banque-autre-piece');
+  const b = r.journal.ecritures.find((/** @type {any} */ x) => x.source === 'c1').lignes[1];
+  assert.deepEqual([b.aux, b.statut, b.raison], [null, 'a-prouver', 'r']);
+  assert.equal(r.journal.auxiliaires[D.dette][D.aux].solde, -M, 'auxiliaire du don : seule la dette');
+  assert.equal(r.journal.auxiliaires[D.dette][D.aux].debit, 0);
 });
 
 // ---- serveur : lectures (api/_compta_journal_entite.js), sur un dépôt en mémoire ----

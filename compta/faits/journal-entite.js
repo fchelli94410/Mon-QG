@@ -438,12 +438,13 @@ export function journalEntite(e) {
   if (bc) od.push(...bc.od);
   // lot chelsy-don-fait : don du fait lu, après toutes les OD (une autre dette du même montant au compte de tiers le rend ambigu) ; l'auxiliaire
   // du don n'est posé sur la ligne de banque de N qu'avec toutes les conditions de « prouve » (raison du classement inchangée)
-  const donFait = donStatut ? donParFait({ an, C: C.don, entite: String(e.entite || ''), dons: /** @type {any} */ (e.dons), fiches: e.fiches, lignes: libres, suivants: e.suivants || [], choix: e.choix, maintenant: e.maintenant,
+  const donFait = donStatut ? donParFait({ an, C: C.don, entite: String(e.entite || ''), dons: /** @type {any} */ (e.dons), fiches: e.fiches, lignes: libres, suivants: e.suivants || [], choix: e.choix, maintenant: e.maintenant, comptes: Object.keys(cfg.comptes || {}),
     autres: [...ouv.filter((o) => o.credit > 0).map((o) => ({ compte: String(o.compte), montant: o.credit })), ...od.flatMap((x) => (x.lignes || []).filter((/** @type {any} */ y) => y.credit > 0).map((/** @type {any} */ y) => ({ compte: String(y.compte), montant: y.credit }))), ...horsJournal, ...attendues],
     contre: (l) => (l.contre !== undefined && l.contre !== null ? String(l.contre) : l.regle && (cfg.contreparties || {})[l.regle] ? String(cfg.contreparties[l.regle]) : String(cfg.attente)) }) : null;
   if (donFait) {
     od.push(...donFait.od); Object.assign(/** @type {any} */ (donStatut), donFait.statut);
-    if (donFait.payeEnN) for (const l of libres) if (String(l.id) === donFait.payeEnN.id) l.aux = C.don.aux;
+    // auxiliaire posé ici seulement (retiré par finirDon si la ligne n'est pas reliée)
+    if (donFait.payeEnN) for (const l of libres) if (String(l.id) === donFait.payeEnN.id && !l.aux) { l.aux = C.don.aux; /** @type {any} */ (donFait).auxPose = true; }
   }
   const j = construireJournal({ an, cfg, lignes, ouvertures: ouv, od, soldes, attendu: e.classement ? e.classement.compteurs.lignes : 0 });
   if (juge) { j.controles.repris = 0; recompter(j); } // lot reprise-n1-2 : troisième statut, compté à part (journal.js inchangé)
@@ -995,7 +996,8 @@ function recompter(j) {
 /**
  * Lot chelsy-don-fait : numéro de l'OD du don au journal ; débit de N : la ligne de banque doit être reliée à l'OD par relierReglements (même
  * lettrage des deux côtés), sinon l'OD repasse « à prouver » (une autre dette a pris le paiement).
- * @param {any} j journal construit @param {any} st entrée « don » des statuts @param {{ od: any[], payeEnN: { id: string } | null }} d
+ * Ligne de banque non reliée : l'auxiliaire du don que journalEntite y a posé (auxPose) est retiré.
+ * @param {any} j journal construit @param {any} st entrée « don » des statuts @param {{ od: any[], payeEnN: { id: string } | null, auxPose?: boolean }} d
  */
 function finirDon(j, st, d) {
   const x = st.ecriture ? j.ecritures.find((/** @type {any} */ y) => y.source === st.ecriture.source) : null;
@@ -1004,6 +1006,13 @@ function finirDon(j, st, d) {
   if (!paye || !x) return;
   const b = j.ecritures.find((/** @type {any} */ y) => y.origine === 'banque' && String(y.source) === paye.id);
   if (b && b.lignes[1] && b.lignes[1].statut === 'reliee') return;
+  // retour arrière : l'auxiliaire du don posé sur la ligne de banque est retiré (ligne et comptes auxiliaires)
+  const y = b && b.lignes[1];
+  if (d.auxPose && y && y.aux) {
+    const t = j.auxiliaires[y.compte], a = t && t[y.aux];
+    if (a) { a.debit -= y.debit; a.credit -= y.credit; a.solde = a.debit - a.credit; if (!a.debit && !a.credit) delete t[y.aux]; }
+    y.aux = null; y.auxLib = null;
+  }
   for (const y of x.lignes) Object.assign(y, { statut: 'a-prouver', raison: RAISONS_DON.AUTRE, preuve: null });
   Object.assign(st, { statut: 'a-prouver', raison: RAISONS_DON.AUTRE, cas: 'banque-autre-piece', piece_manque: { cas: 'banque-autre-piece', papier: 'copie ou talon du chèque (bénéficiaire) reliant le débit au don' } });
   recompter(j);
