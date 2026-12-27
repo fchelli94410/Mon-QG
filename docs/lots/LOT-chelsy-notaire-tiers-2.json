@@ -2,7 +2,7 @@
  "lot": "chelsy-notaire-tiers-2",
  "objet": "Chelsy 2025 : versement au notaire par l'associé pour le compte de l'entité prouvé par la ligne de sa banque et la liste des associés lue en base (jambe 455100 de NOTAIRE-CORR)",
  "auteur": "fil « Vérifier Chelsy 2025 » (code : agent af25b6096a17ed5b6 ; corrections : le fil)",
- "relecteur": "agent indépendant a1710a72ca868d9e4 (code) ; a284c9109f33d5183 (corrections) ; avant le code : a4bce07f212b42028 (fiche) ; règle : expert-comptable aafd663af20843939 (docs/lots/LOT-chelsy-notaire-tiers-2-expert.md)",
+ "relecteur": "agent indépendant a1710a72ca868d9e4 (code) ; a284c9109f33d5183 (corrections) ; avant le code : a4bce07f212b42028 (fiche)",
  "verdict": "pro",
  "graves": 0,
  "refus": [],
