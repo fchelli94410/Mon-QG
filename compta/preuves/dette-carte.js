@@ -10,7 +10,7 @@
 import { avecAnnee } from './releves.js';
 
 /** normal tant que l'exercice suivant n'est pas fini, ou pour un compte fermé pendant cet exercice (textes de jeuReleves) */
-const NORMAL_EN_COURS = new Set(['fin d\'année non couverte', 'solde au 31/12 non calculé : relevés de l\'année incomplets',
+export const NORMAL_EN_COURS = new Set(['fin d\'année non couverte', 'solde au 31/12 non calculé : relevés de l\'année incomplets',
   'compte ouvert ou fermé en cours d\'année : solde au 31/12 pas encore codé']);
 const GRAVITE = ['sans-carte', 'nulle', 'a-ecrire', 'inconnue'];
 const PORTEE = 'selon la date d\'achat imprimée par la banque ; un service de l\'exercice payé par carte ensuite relève des charges à payer';
