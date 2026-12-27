@@ -645,6 +645,7 @@
   "compta/preuves/journal-conciergerie.js": "moteur",
   "compta/preuves/lignes-conciergerie.js": "moteur",
   "compta/preuves/causes.js": "moteur",
+  "compta/preuves/causes-pieces.js": "moteur",
   "compta/preuves/paypal-lien.js": "moteur",
   "compta/preuves/piece-ecriture.js": "moteur",
   "compta/preuves/abonnements.js": "moteur",

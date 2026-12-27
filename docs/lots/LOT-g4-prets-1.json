@@ -1,0 +1,129 @@
+{
+  "lot": "g4-prets-1",
+  "objet": "Codes de cause sur les jambes à prouver du partage des prêts LMNP (journal EP)",
+  "auteur": "fil « Vérifier FCI 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent a1381fe23b11ff155 (code), agent a6eefc8089f269aaa (recalage 51e), agent a44d1c3fd92e45c2b (essais)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "3b9e24bb8a97ac12c0b80705c3d3364eab5e18f3",
+  "relu": "f6665a7e32b21cf6dcbe99b48cf120607d3846d3",
+  "rapport": "docs/lots/LOT-g4-prets-1-relecture.md",
+  "rapport_sha256": "494279ed4bccc8584fe8c036ae5042ef9062a3db0059d692d83482e92286af10",
+  "refus": [
+    {
+      "relecteur": "agent a4de45bfe45b749f2",
+      "relu": "7f128ee915ad33d554b3bc70293526387509d560",
+      "raison": "GRAVE : résumé du prêt « attestation » devenu un objet { texte, code }, champ inconnu de la forme du journal ; corrigé en 5cba2601 avec un test"
+    }
+  ],
+  "regles_comptables": "aucune : seuls des codes de la liste fermée config/causes.json sont posés sur des lignes déjà à prouver ; montants, comptes, statuts inchangés",
+  "fin": {
+    "points": [
+      {
+        "demande": "Demande du fil de l'étape 77 du 27/12, acceptée par le coordinateur (aide à l'étape 77 sans toucher à ses fichiers) : poser les codes de cause (config/causes.json, compta/preuves/causes.js) sur les lignes « à prouver » du journal des prêts LMNP (journal EP), dans compta/preuves/journal-prets.js seulement.",
+        "fait": true,
+        "preuve": "journal-prets.js seul (causesJambe, table D_* : frais → detail-a-sortir, première → periode-a-prouver, rendu → remboursement-possible, assurance → compte-a-confirmer après l'avis, attestation → montant-incertain, blocage → ouverture-non-soldee) ; tests/g4-prets-1.test.js."
+      },
+      {
+        "demande": "Code tiré de l'état et jamais d'un texte assemblé ; état non prévu = cause-inconnue. Codes proposés : frais dans les intérêts différés → detail-a-sortir ; assurance imposée → nature-non-lue ; attestation différente des tableaux → montant-incertain ; première échéance → periode-a-prouver (à faire juger avant code).",
+        "fait": true,
+        "preuve": "Code tiré de l'état (table état → {texte, code}, attestationContraire rend un état) ; code absent ou hors liste = cause-inconnue (test « état non prévu »). Assurance : compte-a-confirmer et non nature-non-lue (avis avant code, nature lue, compte non confirmé)."
+      },
+      {
+        "demande": "Ne pas toucher compta/preuves/journal-lmnp.js, verdicts.js ni causes-pieces.js ; test avant le code ; relecture par un autre agent ; aucun montant, nom ni compte réel dans le dépôt public.",
+        "fait": true,
+        "preuve": "journal-lmnp.js, verdicts.js, causes-pieces.js non touchés (git diff) ; tests écrits avant le code (rouges à l'import) ; 4 relectures, aucune donnée réelle."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Échéance dont la variation des intérêts différés n'est pas prouvée sans frais par le tableau (frais possibles dans les différés).",
+        "fait": true,
+        "preuve": "Test « frais possibles… detail-a-sortir » : 661 des mois 02, 03, 04 = detail-a-sortir (frais imprimés), aucun si différés prouvés. Base 2025 (lecture seule) : 17 lignes 661 « frais dans les différés » seules → detail-a-sortir."
+      },
+      {
+        "cas": "Jambe d'assurance du prêt (assurance imposée par le prêteur, à lire sur l'offre).",
+        "fait": true,
+        "preuve": "Test « assurance imposée » : chaque jambe 616 = [compte-a-confirmer]. Base 2025 : 12 lignes d'assurance → compte-a-confirmer."
+      },
+      {
+        "cas": "Attestation d'intérêts de la banque lue et différente des tableaux.",
+        "fait": true,
+        "preuve": "Test « attestation… » : différente = [montant-incertain], égale = aucune cause. Base 2025 : 7 lignes « attestation différente » → montant-incertain."
+      },
+      {
+        "cas": "Attestation d'intérêts déclarée mais non lue.",
+        "fait": true,
+        "preuve": "Test « attestation… » : attestation déclarée sans texte lu = [montant-incertain] ; état rendu par attestationContraire ({ texte, code }), jamais relu du texte."
+      },
+      {
+        "cas": "Première échéance de l'exercice qui porte des intérêts.",
+        "fait": true,
+        "preuve": "Test « première échéance » : 661 de janvier = [periode-a-prouver], février et mars reliés sans causes. Base 2025 : 4 lignes → periode-a-prouver."
+      },
+      {
+        "cas": "Plusieurs raisons sur la même jambe (attestation différente et frais dans les différés ; première échéance et attestation).",
+        "fait": true,
+        "preuve": "Tests : première + attestation = [periode-a-prouver, montant-incertain] ; blocage + première = [ouverture-non-soldee, periode-a-prouver] ; doublon fusionné (causesJambe). Base 2025 : 3 lignes attestation + frais → [montant-incertain, detail-a-sortir] ; 1 ligne première + attestation → [periode-a-prouver, montant-incertain]."
+      },
+      {
+        "cas": "Échéance peut-être rendue (crédit à prouver du même montant) : jambes intérêts, assurance, part privée, 164 et 1648.",
+        "fait": true,
+        "preuve": "Test « … peut-être rendue » : 661 et 164 = [remboursement-possible] ; 616 = [remboursement-possible, compte-a-confirmer] ; mois 08 en différés : chaque jambe à prouver commence par remboursement-possible."
+      },
+      {
+        "cas": "Intérêts gardés à prouver par le blocage reçu du journal (à-nouveaux non fournis, ou dette d'ouverture non soldée).",
+        "fait": true,
+        "preuve": "Test « à-nouveaux non fournis, ou dette d'ouverture non soldée » : les trois 661 portent ouverture-non-soldee (présence du blocage), raison texte inchangée."
+      },
+      {
+        "cas": "Jambe « reliee » (aucune raison).",
+        "fait": true,
+        "preuve": "Invariant de chaque test : jambe reliée = aucun champ causes."
+      },
+      {
+        "cas": "Jambe à prouver dont aucune raison connue n'a de code (état non prévu).",
+        "fait": true,
+        "preuve": "Test « état non prévu » : code absent ou hors liste = [cause-inconnue], bloque() vrai ; aucune raison = pas de causes."
+      },
+      {
+        "cas": "Échéance différée sans banque (source echeance-differee|…).",
+        "fait": true,
+        "preuve": "Test « frais possibles… » : une OD echeance-differee|… porte des causes dont la réf. = sa source ; invariant : réf. = source de l'OD partout."
+      },
+      {
+        "cas": "Montants, comptes, statuts et raisons texte des écritures.",
+        "fait": true,
+        "preuve": "Test « frais possibles… » : montants identiques ; test figé A77m (journal-prets-fige.json, non refait) égal une fois causes retirées ; version journal-prets-7 testée. Résumé du prêt : attestation = texte seul (différente, non lue) ou null, champ connu de la forme du journal (test « attestation… », ajouté après la 1re relecture)."
+      },
+      {
+        "cas": "Assurance d'une échéance peut-être rendue.",
+        "fait": true,
+        "preuve": "Test « assurance… peut-être rendue » : 616 = [remboursement-possible, compte-a-confirmer]."
+      },
+      {
+        "cas": "Jambes 1648 et 164 en mode différés hors du restant dû, et écriture « différé couru non débité » avec première échéance ou blocage.",
+        "fait": true,
+        "preuve": "Test « différés hors du restant dû… » : 1648 et 164 du prêt en mode différés, invariants tenus ; jambe nulle filtrée avant l'écriture (aucune ligne à 0)."
+      },
+      {
+        "cas": "Deuxième passe de partagePrets (crédits appariés retirés).",
+        "fait": true,
+        "preuve": "Test « différés… et seconde passe » (crédit du même montant) : causes recalculées à chaque écriture (ecrire), invariants tenus ; chaque code existe dans config/causes.json et bloque() vrai."
+      },
+      {
+        "cas": "Lignes de banque des prêts mises à prouver par le partage (raisons rendues au journal).",
+        "fait": true,
+        "preuve": "Test « prêt refusé » : aucune OD ; lignes de banque des prêts hors du lot, sans causes ajoutées par ce lot."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "État non prévu = cause-inconnue, qui bloque (test « état non prévu »).",
+      "service_sature": "Sans objet : aucun appel réseau dans le module.",
+      "donnee_absente": "Attestation non lue = montant-incertain ; à-nouveaux non fournis = ouverture-non-soldee ; chaque code posé existe dans config/causes.json (invariant des tests)."
+    },
+    "tests": "npm test complet : 10 763 réussis, 1 échec (51e, pannes recalées puis 10/10) ; fin de chaîne 0 échec ; tests/g4-prets-1.test.js 9/9.",
+    "retour_arriere": "git revert du lot : le champ causes disparaît au passage LMNP suivant (version journal-prets-6 rétablie).",
+    "controle_en_ligne": "Après la mise en ligne et le passage LMNP 2025 (fil Sécurité) : lecture seule de base-journal-lmnp:2025 : 0 jambe EP à prouver sans causes, 0 cause-inconnue, aucune cause sur une jambe reliée, résumé des prêts « attestation » en texte."
+  }
+}

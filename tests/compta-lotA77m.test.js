@@ -23,6 +23,8 @@ test('prêts déjà partagés : mêmes écritures, même résumé qu\'avant le l
   const avant = JSON.parse(readFileSync(new URL('./donnees/journal-prets-fige.json', import.meta.url), 'utf8'));
   for (const [k, f] of Object.entries(DEJA_PARTAGES)) {
     const apres = JSON.parse(JSON.stringify(fige(f())));
+    // lot g4-prets-1 : codes de cause ajoutés aux jambes à prouver, rien d'autre ; le fichier figé n'est jamais refait
+    for (const e of apres.ecritures) for (const l of e.lignes) delete l.causes;
     // lot A26j-1 : seule différence, une fois par prêt, l'intérêt de sa première échéance, désormais à prouver
     const premieres = apres.ecritures.flatMap((/** @type {any} */ e) => e.lignes.filter((/** @type {any} */ l) => /^première échéance/.test(l.raison || '')).map((/** @type {any} */ l) => ({ l, date: e.date })));
     assert.equal(premieres.length, apres.prets.length, k); for (const { l, date } of premieres) { assert.deepEqual([l.compte, l.statut, date], ['661900', 'a-prouver', '2031-01-05'], k); Object.assign(l, { statut: 'reliee', raison: null }); }
@@ -30,7 +32,7 @@ test('prêts déjà partagés : mêmes écritures, même résumé qu\'avant le l
   }
 });
 
-test('version du partage montée', () => assert.equal(VERSION_JOURNAL_PRETS, 'journal-prets-6'));
+test('version du partage montée', () => assert.equal(VERSION_JOURNAL_PRETS, 'journal-prets-7'));
 
 // Prêt A : report de deux échéances, montant à payer imprimé à zéro, différés hors du restant dû, soldés le mois suivant (inventé)
 const REPORT = [['2031-05-05', 1000, 100], ['2031-06-05', 0, 0, 0, 0, 98], ['2031-07-05', 0, 0, 0, 0, 195], ['2031-08-05', 1000, 291], APRES];

@@ -1,0 +1,124 @@
+{
+  "lot": "g4-prets-1",
+  "demande": [
+    "Demande du fil de l'étape 77 du 27/12, acceptée par le coordinateur (aide à l'étape 77 sans toucher à ses fichiers) : poser les codes de cause (config/causes.json, compta/preuves/causes.js) sur les lignes « à prouver » du journal des prêts LMNP (journal EP), dans compta/preuves/journal-prets.js seulement.",
+    "Code tiré de l'état et jamais d'un texte assemblé ; état non prévu = cause-inconnue. Codes proposés : frais dans les intérêts différés → detail-a-sortir ; assurance imposée → nature-non-lue ; attestation différente des tableaux → montant-incertain ; première échéance → periode-a-prouver (à faire juger avant code).",
+    "Ne pas toucher compta/preuves/journal-lmnp.js, verdicts.js ni causes-pieces.js ; test avant le code ; relecture par un autre agent ; aucun montant, nom ni compte réel dans le dépôt public."
+  ],
+  "existant": "compta/preuves/journal-prets.js (partagePrets, unPret, ecrire, jambe, raison661 : raisons jointes par « ; » depuis des constantes du module FRAIS_DIFFERES, PREMIERE, RENDU, ASSURANCE, le texte de blocage reçu de journal-lmnp.js et celui d'attestationContraire) ; compta/preuves/causes.js (causesDe, bloque : format { code, ref }) ; config/causes.json (liste fermée) ; config/forme-journaux.json porte déjà .journal.ecritures[].lignes[].causes[].code et .ref ; modèle : compta/preuves/causes-pieces.js (lot g4-verdicts-1) ; journal-gerants.js pose déjà causes sur ses jambes ; les OD des prêts sont poussées telles quelles dans le journal (journal-lmnp.js l. 398, propres.push(...prets.od)). Mesure : refaire-zero/preparation/action-77-g4-mesure.md (EP : 44 lignes à prouver sans cause en 2025). Cherché le 27/12 dans le code et la base (lecture seule).",
+  "preuve_de_fin": "Tests écrits avant le code (données inventées) pour chaque code et chaque cas piège ; npm test complet 0 échec ; essai hors du dépôt : toutes les jambes « a-prouver » des OD EP du journal LMNP 2025 recalculé ont des causes non vides, aucune cause-inconnue, aucune cause sur une jambe « reliee » ; relecture « pro » ; après mise en ligne et passage LMNP 2025 : 0 ligne EP à prouver sans causes dans base-journal-lmnp:2025 (lecture seule).",
+  "cas_reels": [
+    {
+      "cas": "Échéance dont la variation des intérêts différés n'est pas prouvée sans frais par le tableau (frais possibles dans les différés).",
+      "attendu": "Jambe des intérêts : cause detail-a-sortir, réf. = source de l'OD ; aucun texte relu.",
+      "piege": false
+    },
+    {
+      "cas": "Jambe d'assurance du prêt (assurance imposée par le prêteur, à lire sur l'offre).",
+      "attendu": "Cause compte-a-confirmer (nature lue sur le tableau, compte 616 non confirmé), et non nature-non-lue (avis avant code).",
+      "piege": false
+    },
+    {
+      "cas": "Attestation d'intérêts de la banque lue et différente des tableaux.",
+      "attendu": "Jambe des intérêts : montant-incertain.",
+      "piege": false
+    },
+    {
+      "cas": "Attestation d'intérêts déclarée mais non lue.",
+      "attendu": "montant-incertain (montant non lu), distinct par l'état rendu par attestationContraire, jamais par son texte.",
+      "piege": true
+    },
+    {
+      "cas": "Première échéance de l'exercice qui porte des intérêts.",
+      "attendu": "periode-a-prouver.",
+      "piege": false
+    },
+    {
+      "cas": "Plusieurs raisons sur la même jambe (attestation différente et frais dans les différés ; première échéance et attestation).",
+      "attendu": "Une cause par code, dans l'ordre des raisons, aucun doublon ; raison texte inchangée.",
+      "piege": true
+    },
+    {
+      "cas": "Échéance peut-être rendue (crédit à prouver du même montant) : jambes intérêts, assurance, part privée, 164 et 1648.",
+      "attendu": "remboursement-possible sur chaque jambe à prouver qui porte ce doute.",
+      "piege": true
+    },
+    {
+      "cas": "Intérêts gardés à prouver par le blocage reçu du journal (à-nouveaux non fournis, ou dette d'ouverture non soldée).",
+      "attendu": "ouverture-non-soldee, tiré de la présence du blocage (état ; soldesOuverts null ou non), jamais de son texte.",
+      "piege": true
+    },
+    {
+      "cas": "Jambe « reliee » (aucune raison).",
+      "attendu": "Aucun champ causes.",
+      "piege": true
+    },
+    {
+      "cas": "Jambe à prouver dont aucune raison connue n'a de code (état non prévu).",
+      "attendu": "cause-inconnue, qui bloque.",
+      "piege": true
+    },
+    {
+      "cas": "Échéance différée sans banque (source echeance-differee|…).",
+      "attendu": "Mêmes règles ; réf. = cette source.",
+      "piege": true
+    },
+    {
+      "cas": "Montants, comptes, statuts et raisons texte des écritures.",
+      "attendu": "Inchangés au centime (seul le champ causes s'ajoute) ; texte et code sortent d'une même table état → {texte, code} ; attestationContraire rend un état, le texte du résumé reste le même ; version journal-prets-7 ; test figé A77m comparé sans causes, fichier figé jamais refait.",
+      "piege": false
+    },
+    {
+      "cas": "Assurance d'une échéance peut-être rendue.",
+      "attendu": "[remboursement-possible, compte-a-confirmer] dans l'ordre des raisons.",
+      "piege": true
+    },
+    {
+      "cas": "Jambes 1648 et 164 en mode différés hors du restant dû, et écriture « différé couru non débité » avec première échéance ou blocage.",
+      "attendu": "Mêmes règles ; jambe nulle filtrée sans causes.",
+      "piege": true
+    },
+    {
+      "cas": "Deuxième passe de partagePrets (crédits appariés retirés).",
+      "attendu": "Causes recalculées à la 2e passe, jamais reprises de la 1re ; réf. jamais vide ni « ? » ; chaque code posé existe dans config/causes.json et bloque() est vrai.",
+      "piege": true
+    },
+    {
+      "cas": "Lignes de banque des prêts mises à prouver par le partage (raisons rendues au journal).",
+      "attendu": "Hors du lot : restent sans causes (dit dans la fiche de fin).",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Sans objet : fonction pure sur des entrées déjà lues ; un état non prévu donne cause-inconnue (bloque), jamais une cause devinée.",
+    "service_sature": "Sans objet : aucun appel réseau dans ce module ; le passage du robot garde son traitement d'erreur actuel.",
+    "donnee_absente": "Attestation non lue ou à-nouveaux non fournis : leurs causes (montant-incertain, ouverture-non-soldee) ; aucun code de la liste fermée manquant : test que chaque code posé existe dans config/causes.json."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a6cbb8328c5373976 (expert-comptable et lead développeur, indépendant de l'auteur)",
+    "verdict": "pro",
+    "avis": "Avis pro, aucun GRAVE. Assurance : compte-a-confirmer et non nature-non-lue (nature lue, compte 616 non confirmé). g4-verdicts-1 n'est pas sur main : seuls causes.js et causes.json en dépendent. Une table état → texte+code ; tests figés A77m sans causes, version 7. Blocage : ouverture-non-soldee, état soldesOuverts. Vérifier qu'aucune fiche journal-valide:lmnp:2025 n'existe. Corrections reprises dans cette fiche."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Dépend seulement de compta/preuves/causes.js et config/causes.json (lot A77cg, sur main) ; causes-pieces.js (g4-verdicts-1, pas encore sur main) lu comme modèle sur sa branche ; aucun fichier commun avec g4-verdicts-1."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Le fil de l'étape 77 confie journal-prets.js à ce lot et garde journal-lmnp.js, verdicts.js et causes-pieces.js."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "base-journal-lmnp:2025 lisible en base (lecture seule) ; 44 lignes EP à prouver sans cause ; aucune fiche journal-valide:* en base (vérifié le 27/12, lecture seule), donc le recalcul n'est pas refusé par le journal figé."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Montants et statuts inchangés ; version du partage montée (recalcul) ; aucune cause sur une jambe reliée ; code hors liste testé."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : le champ causes disparaît au passage suivant."
+    }
+  }
+}
