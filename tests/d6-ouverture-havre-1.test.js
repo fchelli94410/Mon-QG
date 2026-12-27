@@ -52,7 +52,7 @@ function rien(g, raison) {
   assert.ok(!f.causes.includes(RESERVE_OUVERTURE)); return f;
 }
 /** même calcul, texte gardé retiré : aucune ouverture possible, chiffres d'avant le lot */
-const avant = (b, x = {}) => famille(gerants({ ...b, textes: {} }, x));
+const avant = (b, x = {}) => famille(gerants(b, { ...x, exploitant: '' })); // lot d6-ouverture-havre-2 : calcul sans l'écriture d'ouverture (exploitant illisible : refusée), le texte gardé ne l'empêche plus
 
 test('cas réel : solde précédent dû par le gérant, versé début janvier, à-nouveaux sans lui : 467 débité, 108 crédité au 1er janvier, prouvée, pièce du compte rendu', () => {
   const b = monde(), { g, j } = calcul(b), f = famille(g), [o] = ouverture(g);
@@ -156,11 +156,12 @@ test('deux passages : calcul relancé = une seule écriture par gérant et par a
   assert.ok(j.listes.refusees.some((r) => r.source === SOURCE && r.raison === 'source absente ou en double')); assert.ok(!j.ecritures.some((e) => e.source === SOURCE));
 });
 
-test('page et ligne inconnues, compte de l\'exploitant absent ou illisible : aucune écriture, raison dite, jamais sans pièce', () => {
-  rien(gerants(monde({}, (b) => { b.textes = { [S]: { texte: 'autre' } }; })), 'page et ligne du solde précédent inconnues dans le texte gardé'); // texte gardé faux : document connu, page et ligne non lues
+test('lot d6-ouverture-havre-2 : texte gardé qui ne place pas la ligne = pièce au niveau du document ; document inconnu ou exploitant illisible : aucune écriture, jamais sans pièce', () => {
+  { const g = gerants(monde({}, (b) => { b.textes = { [S]: { texte: 'autre' } }; })), o = ouverture(g); assert.equal(o.length, 1); assert.equal(o[0].piece_ref.page, null); assert.equal(o[0].piece_ref.ligne, null); assert.ok(o[0].piece_ref.doc); } // texte gardé faux : document connu, page et ligne non lues
   const p = { classe: 'report', sens: 'credit', montant: DEBUT, controlee: true, fait: 'p', periode: mois(1) }, v = { imprime: { periode: mois(1) }, ligne: { montant: DEBUT } };
   const x = { an: AN, id: GERANT, compte: K, exploitant: X, janvier: [p], debuts: new Map([[mois(1), DEBUT]]), ouvertures: [], relies: [v], estOuverture: (l) => l.classe === 'report', piece: () => 'CR', journal: 'PG', journalLib: 'lib' };
-  for (const ref of [null, { type: 'compte-rendu', doc: 'CR', page: null, ligne: null }, { type: 'compte-rendu', doc: 'CR', page: 1, ligne: null }]) assert.deepEqual(ouvertureGerant({ ...x, place: () => ref }), { od: null, raison: 'page et ligne du solde précédent inconnues dans le texte gardé' });
+  for (const ref of [null, { type: 'compte-rendu', doc: '', page: 1, ligne: 2 }, { type: 'compte-rendu', page: 1, ligne: 2 }]) assert.deepEqual(ouvertureGerant({ ...x, place: () => ref }), { od: null, raison: 'document du solde précédent inconnu' });
+  for (const ref of [{ type: 'compte-rendu', doc: 'CR', page: null, ligne: null }, { type: 'compte-rendu', doc: 'CR', page: 1, ligne: null }]) { const r = ouvertureGerant({ ...x, place: () => ref }); assert.equal(r.raison, null); assert.deepEqual(r.od.piece_ref, ref); assert.equal(r.od.statut, 'prouve'); }
   const ref = { type: 'compte-rendu', doc: 'CR', page: 1, ligne: 2 };
   for (const exploitant of [undefined, '', 'abc', K]) assert.deepEqual(ouvertureGerant({ ...x, exploitant, place: () => ref }), { od: null, raison: 'compte de l\'exploitant absent ou illisible' });
   rien(gerants(monde(), { exploitant: '' }), 'compte de l\'exploitant absent ou illisible');

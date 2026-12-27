@@ -2,7 +2,7 @@
 // Règle : config/decisions-compta.json › lmnp-gerant-ouverture-passage. Fonction pure, centimes entiers.
 //  - montant = « Solde précédent » imprimé sur le compte rendu de janvier, contre le compte de l'exploitant (108), comme les comptes de passage ;
 //  - écrite seulement si ce solde est lu une fois, son versement relié au centime à une seule ligne de banque, les à-nouveaux lus et vides de lui,
-//    la page et la ligne connues et le compte de l'exploitant lisible ; sinon rien, avec la raison.
+//    le document connu (page et ligne si le texte gardé les place) et le compte de l'exploitant lisible ; sinon rien, avec la raison.
 // Cas : docs/lancements/LOT-d6-ouverture-havre-1.json.
 
 export const SOURCE_OUVERTURE = 'gerant-ouverture';
@@ -34,7 +34,9 @@ export function ouvertureGerant(x) {
   if (!/^\d{3,}$/.test(exploitant) || exploitant === String(x.compte)) return non('compte de l\'exploitant absent ou illisible');
   if (x.relies.filter((r) => r && r.imprime && r.ligne && r.imprime.periode === p && r.ligne.montant === debut).length !== 1) return non('versement du solde précédent non relié à la banque');
   const ref = x.place(l);
-  if (!ref || !ref.page || !ref.ligne) return non('page et ligne du solde précédent inconnues dans le texte gardé');
+  // lot d6-ouverture-havre-2 : la pièce peut être le document seul (texte gardé masqué : page et ligne non placées), comme les autres lignes des gérants ;
+  // document inconnu (ou clé du fait absente ou en double) : rien
+  if (!ref || typeof ref.doc !== 'string' || !ref.doc) return non('document du solde précédent inconnu');
   const ligne = (/** @type {string} */ c, /** @type {number} */ s) => ({ compte: c, debit: Math.max(s, 0), credit: Math.max(-s, 0), statut: 'prouve', raison: null });
   return { raison: null, od: { journal: x.journal, journalLib: x.journalLib, date: `${x.an}-01-01`, piece: x.piece(ref), piece_ref: ref, source: `${SOURCE_OUVERTURE}|${x.an}|${x.id}`,
     lib: 'Ouverture du compte du gérant : solde précédent du compte rendu de janvier', statut: 'prouve', ouverture_gerant: x.id, lignes: [ligne(String(x.compte), debut), ligne(exploitant, -debut)] } };
