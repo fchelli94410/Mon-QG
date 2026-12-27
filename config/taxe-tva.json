@@ -43,6 +43,8 @@
         "releve": "taxe-abritel",
         "paiements": "paiements-abritel",
         "typesPayes": ["Payé"],
+        "typeRembourse": "Remboursé",
+        "_typeRembourse": "Lot d7-abritel-rapports-2 : libellé de la colonne « Type de Paiement » d'une ligne remboursée du rapport de paiement. Lu seulement par le 418 (compta/preuves/sejours-a-recevoir.js) : lignes « Payé » et « Remboursé » d'une même réservation contrôlées chacune (signes inversés pour la ligne remboursée) ; somme des nets et des montants à régler nulle = rien au 418, sinon cause. preuvePaiement (taxe) ne le lit pas : une ligne remboursée y laisse toujours le séjour à prouver.",
         "_paiements": "Lot A-55d : rapport de paiement d'Abritel (une ligne par paiement). Taxe hors du brut prouvée si, sur chaque ligne du séjour, Vos Revenus − Taxe de séjour (négative) − Frais de transaction = Montant à régler, si la taxe égale le rapport officiel, et si revenus, commission + frais et paiement égalent l'export. typesPayes = liste fermée : une ligne « Remboursé » ou sans type laisse le séjour à prouver.",
         "_releve": "Lot A-55-56 : la preuve est le rapport officiel d'Abritel « taxe de séjour » : colonnes « Taxes perçues et versées par Abritel » et « Taxes perçues et versées par vous ». « champs » (export des revenus) reste sans rôle : ces deux colonnes ne prouvent pas la taxe versée ; non nulles, elles créent un doute (« Impôts retenus » : 706 à prouver ; « Owner Remits » : séjour à prouver)."
       },

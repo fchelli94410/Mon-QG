@@ -1,0 +1,56 @@
+{
+  "lot": "plafond-jour-unique-1",
+  "code": "66a8b3be62de38969d835fceb476a792cfacc826",
+  "cas": [
+    {
+      "cas": "27/12/2026, 54,2 Mo déjà pris, lancement à la main l'après-midi",
+      "conforme": true,
+      "resultat": "Vraie commande debut-compta, faux GitHub à 54,2 Mo : « sur 100 », 25,0 Mo accordés"
+    },
+    {
+      "cas": "28/12/2026 à 0 h 05 UTC",
+      "conforme": true,
+      "resultat": "Réglage lu à 0 h 00 le 28 UTC : 60 ; vraie commande le 28 : « sur 60 »"
+    },
+    {
+      "cas": "28/12/2026 à 0 h 30 heure de Paris (encore le 27 en UTC)",
+      "conforme": true,
+      "resultat": "23 h 59 min 59 s UTC le 27 (0 h 59 à Paris le 28) : 100, par la vraie commande"
+    },
+    {
+      "cas": "27/12/2026, 96 Mo déjà pris",
+      "conforme": true,
+      "resultat": "96 Mo pris : refus, place 0 (il reste moins de 5)"
+    },
+    {
+      "cas": "Passage du 27/12/2026 qui veut plus de 25 Mo",
+      "conforme": true,
+      "resultat": "Place jamais au-dessus de 25 ; l'arrêt en plein passage est tenu par les essais existants, rejoués"
+    },
+    {
+      "cas": "Départ le 27/12/2026 à 23 h 50 UTC, fin après minuit",
+      "conforme": true,
+      "resultat": "Départ jugé sur le 27 ; compté le 28 : règle existante (heure de la pièce jointe), lue dans le code, pas rejouée à cheval sur minuit"
+    },
+    {
+      "cas": "Lot mis en ligne après minuit UTC",
+      "conforme": true,
+      "resultat": "Vraie commande le 28 : 60 ; aucune option ne repousse la date"
+    },
+    {
+      "cas": "27/12/2026, 54,2 Mo pris et un autre passage en cours",
+      "conforme": true,
+      "resultat": "Un passage en cours : 20,8 ; deux : refus"
+    },
+    {
+      "cas": "Exception du 27/12 mal écrite, lue un autre jour",
+      "conforme": true,
+      "resultat": "16 écritures fausses, sans date, le 27 et le 01/03/2027 : toutes refusées"
+    },
+    {
+      "cas": "Relance (« Re-run ») d'un passage d'avant le lot",
+      "conforme": true,
+      "resultat": "Étudié sans essai : GitHub rejoue l'ancien commit ; on lance toujours un passage neuf"
+    }
+  ]
+}

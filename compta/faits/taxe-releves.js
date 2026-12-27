@@ -159,33 +159,51 @@ const repete = (f, x) => ['revenus', 'arrivee', 'depart', 'propriete', 'devise']
 function preuvePaiement(b, cfg, ctx, s, versee, exportees) {
   const pieces = (ctx.pieces || []).filter((/** @type {any} */ p) => p.sorte === cfg.paiements), prop = ctx.lecture.proprietes || {}, devise = ctx.lecture.devise;
   if (pieces.some((/** @type {any} */ p) => p.illisible && (!p.bien || memeBien(p.bien, b.id)))) return 'rapport de paiement illisible';
-  /** @type {Map<string, any>} */ const parOp = new Map(), ailleurs = new Set(), fidelites = /** @type {any[]} */ ([]), dit = (/** @type {any} */ v) => JSON.stringify([v.devise, Object.entries(v.champs).sort()]);
-  for (const p of pieces) {
-    const ici = new Set();
-    for (const [, v] of p.faits) {
-      const op = v.champs.operation;
-      // même n° d'opération sous une autre réservation : contradiction dite, même quand elle est lue avant ou après
-      if (v.reference !== s.reference) { if (op) ailleurs.add(op); continue; }
-      if (estFidelite(v.champs)) { fidelites.push({ devise: v.devise, ...v.champs }); continue; }
-      if (!op || ici.has(op) || (parOp.has(op) && dit(parOp.get(op)) !== dit(v))) return 'lignes du rapport de paiement sans n° d\'opération, en double ou contradictoires';
-      ici.add(op); parOp.set(op, v);
-    }
-  }
-  const l = [...parOp.values()].map((v) => ({ devise: v.devise, ...v.champs }));
-  if (!l.length) return 'rapport de paiement absent, ou sans ce séjour';
-  if (!fidelites.every((f) => l.some((x) => repete(f, x)))) return 'rapport de paiement : ligne sans n° d\'opération qui ne répète aucune ligne payée';
-  if (l.some((x) => ailleurs.has(x.operation))) return 'même n° d\'opération pour deux réservations au rapport de paiement';
-  if (l.some((x) => !(cfg.typesPayes || []).includes(x.type))) return 'rapport de paiement : ligne remboursée ou de type hors de la liste';
-  if (l.some((x) => !Object.hasOwn(prop, x.propriete) || !memeBien(prop[x.propriete], b.id) || x.arrivee !== s.arrivee || x.depart !== s.depart || x.devise !== devise)) return 'rapport de paiement : autre propriété, autres dates ou autre devise';
-  if (l.some((x) => x.inconnus || ['revenus', 'commission', 'frais', 'taxe', 'regler'].some((k) => !Number.isInteger(x[k])))) return 'rapport de paiement : montant vide ou inconnu';
-  if (l.some((x) => x.autre_taxe !== 0 || x.vous !== 0 || (x.tva !== null && x.tva !== 0))) return 'rapport de paiement : autre taxe, taxe à reverser ou TVA imprimée, ou non lue';
-  if (l.some((x) => x.taxe > 0 || x.commission > 0 || x.frais < 0 || x.revenus - x.taxe - x.frais !== x.regler)) return 'rapport de paiement : revenus + taxe − frais ≠ montant à régler';
+  const lu = lignesDuRapport(pieces, s, { bien: b.id, proprietes: prop, devise, typesPayes: cfg.typesPayes });
+  if (!lu.lignes) return /** @type {string} */ (lu.raison);
+  const l = lu.lignes;
   const somme = (/** @type {any[]} */ t, /** @type {string} */ k) => t.reduce((n, x) => n + x[k], 0), taxe = somme(l, 'taxe'), commission = somme(l, 'commission');
   if (-taxe !== versee) return 'rapport de paiement : taxe différente du rapport officiel de taxe';
   if (!exportees.length) return null;
   const e = exportees.map((v) => v.champs);
   if (exportees.some((v) => v.devise !== devise) || e.some((c) => ['brut', 'deductions', 'paiement'].some((k) => !Number.isInteger(c[k])) || taxeDite(c).remise || taxeDite(c).retenus)) return 'export des paiements : montant ou devise non lus, ou taxe imprimée';
   return somme(l, 'revenus') === somme(e, 'brut') && somme(l, 'frais') - commission === somme(e, 'deductions') && somme(l, 'regler') + taxe + commission === somme(e, 'paiement') ? null : 'rapport de paiement différent de l\'export des paiements';
+}
+
+/**
+ * Lignes d'une réservation au rapport de paiement d'Abritel (lot d7-abritel-rapports-2 : bloc sorti tel quel de preuvePaiement, qui le
+ * rappelle ; aussi lu par compta/preuves/sejours-a-recevoir.js) : dédoublonnées par n° d'opération ; ligne de fidélité qui répète une
+ * ligne payée écartée ; même opération sous deux réservations, type hors liste, autre propriété, autres dates ou autre devise, montant
+ * inconnu, autre taxe ou TVA, ou revenus − taxe − frais ≠ montant à régler = raison. rembourse : type de ligne « remboursé » admis en plus
+ * des types payés, contrôlé avec les signes inversés (taxe et commission positives ou nulles, frais négatifs ou nuls).
+ * @param {any[]} pieces pièces du rapport (illisibles déjà écartées par l'appelant) @param {{ reference: string, arrivee: string, depart: string }} s
+ * @param {{ bien: string, proprietes: Record<string, string>, devise: any, typesPayes?: string[], rembourse?: string | null }} o
+ * @returns {{ lignes?: any[], raison?: string }} lignes, ou raison
+ */
+export function lignesDuRapport(pieces, s, { bien, proprietes: prop, devise, typesPayes, rembourse = null }) {
+  const b = { id: bien }, cfg = { typesPayes: [...(typesPayes || []), ...(rembourse ? [rembourse] : [])] };
+  /** @type {Map<string, any>} */ const parOp = new Map(), ailleurs = new Set(), fidelites = /** @type {any[]} */ ([]), cles = /** @type {Map<string, string>} */ (new Map()), dit = (/** @type {any} */ v) => JSON.stringify([v.devise, Object.entries(v.champs).sort()]);
+  for (const p of pieces) {
+    const ici = new Set();
+    for (const [cle, v] of p.faits) {
+      const op = v.champs.operation;
+      // même n° d'opération sous une autre réservation : contradiction dite, même quand elle est lue avant ou après
+      if (v.reference !== s.reference) { if (op) ailleurs.add(op); continue; }
+      if (estFidelite(v.champs)) { fidelites.push({ devise: v.devise, ...v.champs }); continue; }
+      if (!op || ici.has(op) || (parOp.has(op) && dit(parOp.get(op)) !== dit(v))) return { raison: 'lignes du rapport de paiement sans n° d\'opération, en double ou contradictoires' };
+      ici.add(op); parOp.set(op, v); if (!cles.has(op)) cles.set(op, cle);
+    }
+  }
+  const l = [...parOp.entries()].map(([op, v]) => ({ devise: v.devise, ...v.champs, cle: cles.get(op) }));
+  if (!l.length) return { raison: 'rapport de paiement absent, ou sans ce séjour' };
+  if (!fidelites.every((f) => l.some((x) => repete(f, x)))) return { raison: 'rapport de paiement : ligne sans n° d\'opération qui ne répète aucune ligne payée' };
+  if (l.some((x) => ailleurs.has(x.operation))) return { raison: 'même n° d\'opération pour deux réservations au rapport de paiement' };
+  if (l.some((x) => !(cfg.typesPayes || []).includes(x.type))) return { raison: 'rapport de paiement : ligne remboursée ou de type hors de la liste' };
+  if (l.some((x) => !Object.hasOwn(prop, x.propriete) || !memeBien(prop[x.propriete], b.id) || x.arrivee !== s.arrivee || x.depart !== s.depart || x.devise !== devise)) return { raison: 'rapport de paiement : autre propriété, autres dates ou autre devise' };
+  if (l.some((x) => x.inconnus || ['revenus', 'commission', 'frais', 'taxe', 'regler'].some((k) => !Number.isInteger(x[k])))) return { raison: 'rapport de paiement : montant vide ou inconnu' };
+  if (l.some((x) => x.autre_taxe !== 0 || x.vous !== 0 || (x.tva !== null && x.tva !== 0))) return { raison: 'rapport de paiement : autre taxe, taxe à reverser ou TVA imprimée, ou non lue' };
+  if (l.some((x) => (rembourse && x.type === rembourse ? x.taxe < 0 || x.commission < 0 || x.frais > 0 : x.taxe > 0 || x.commission > 0 || x.frais < 0) || x.revenus - x.taxe - x.frais !== x.regler)) return { raison: 'rapport de paiement : revenus + taxe − frais ≠ montant à régler' };
+  return { lignes: l };
 }
 
 /** @param {any} b @param {string} pl @param {any} cfg @param {any} ctx */

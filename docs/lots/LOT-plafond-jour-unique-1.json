@@ -1,0 +1,82 @@
+{
+  "lot": "plafond-jour-unique-1",
+  "auteur": "Claude (fil Contrôler la sécurité des données)",
+  "relecteur": "agent a57653fca4c83bd54, indépendant",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "6d9e404a36cb480184784bf87c4ecb418575abac",
+  "relu": "cc9c7f2471979744f900f971368cfcb63639b490",
+  "rapport": "docs/lots/LOT-plafond-jour-unique-1-relecture.md",
+  "rapport_sha256": "a3545949d6d13fbe2a489f30e4cca3407e4c3eacda8ce122afd54f06ba05b8bd",
+  "refus": [],
+  "fin": {
+    "points": [
+      {
+        "demande": "Permettre les passages compta 2026 le 27/12/2026 sans attendre la nuit et sans payer : plafond du jour porté de 60 à 100 Mo pour ce seul jour",
+        "fait": true,
+        "preuve": "tests/arret-compta.test.js « plafond d’un seul jour » et « vrai robot »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "27/12/2026, 54,2 Mo déjà pris, lancement à la main l'après-midi",
+        "fait": true,
+        "preuve": "tests/arret-compta.test.js « vrai robot : limite dite et place accordée le 26, le 27 et le 28/12/2026 »"
+      },
+      {
+        "cas": "28/12/2026 à 0 h 05 UTC",
+        "fait": true,
+        "preuve": "tests/arret-compta.test.js « vrai robot : limite dite et place accordée le 26, le 27 et le 28/12/2026 »"
+      },
+      {
+        "cas": "28/12/2026 à 0 h 30 heure de Paris (encore le 27 en UTC)",
+        "fait": true,
+        "preuve": "tests/arret-compta.test.js « vrai robot : limite dite et place accordée le 26, le 27 et le 28/12/2026 »"
+      },
+      {
+        "cas": "27/12/2026, 96 Mo déjà pris",
+        "fait": true,
+        "preuve": "tests/arret-compta.test.js « plafond d’un seul jour »"
+      },
+      {
+        "cas": "Passage du 27/12/2026 qui veut plus de 25 Mo",
+        "fait": true,
+        "preuve": "tests/arret-compta.test.js « plafond d’un seul jour », et « LA PREUVE DE L’ARRÊT »"
+      },
+      {
+        "cas": "Départ le 27/12/2026 à 23 h 50 UTC, fin après minuit",
+        "fait": false,
+        "raison": "Règle existante lue dans le code ; passage à cheval sur minuit pas rejoué. Consigne : aucun lancement juste avant minuit UTC"
+      },
+      {
+        "cas": "Lot mis en ligne après minuit UTC",
+        "fait": true,
+        "preuve": "tests/arret-compta.test.js « vrai robot : limite dite et place accordée le 26, le 27 et le 28/12/2026 »"
+      },
+      {
+        "cas": "27/12/2026, 54,2 Mo pris et un autre passage en cours",
+        "fait": true,
+        "preuve": "tests/arret-compta.test.js « plafond d’un seul jour »"
+      },
+      {
+        "cas": "Exception du 27/12 mal écrite, lue un autre jour",
+        "fait": true,
+        "preuve": "tests/arret-compta.test.js « plafond d’un seul jour » (22 écritures fausses ; le fichier d'essais dit 16 par erreur)"
+      },
+      {
+        "cas": "Relance (« Re-run ») d'un passage d'avant le lot",
+        "fait": false,
+        "raison": "Pas essayé : GitHub rejoue l'ancien commit ; on lance toujours un passage neuf"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/arret-compta.test.js « plafond d’un seul jour » : toute exception mal écrite est refusée",
+      "service_sature": "Inchangé : tests/arret-compta.test.js « le vrai départ », listes muettes = refus",
+      "donnee_absente": "tests/arret-compta.test.js « plafond d’un seul jour » : sans exception, 60"
+    },
+    "tests": "npm test complet le 27/12 : tests 11108, pass 10855, fail 0, skipped 253",
+    "retour_arriere": "Aucun geste : 60 Mo dès le 28/12/2026 à 0 h UTC ; avant, git revert du lot",
+    "controle_en_ligne": "Premier passage compta du 27/12 après la mise en ligne : le journal dit « sur 100 » et accorde 25 Mo au plus ; premier passage du 28/12 UTC : « sur 60 »"
+  },
+  "regles_comptables": "aucune : limite de transfert des robots, aucun calcul"
+}

@@ -439,6 +439,8 @@
       "banque": {
         "sens": "credit",
         "libelle": "abritel",
+        "paypal": "paypal",
+        "_paypal": "Lot d7-abritel-rapports-2 : motif (sans casse) d'un libellé de banque d'un versement Abritel passé par PayPal. Séjour des rapports de paiement relié à une telle ligne : gardé au 418, cause non bloquante (date de réception sur PayPal non lue).",
         "avantJours": 0,
         "apresJours": 5,
         "toutRelier": true

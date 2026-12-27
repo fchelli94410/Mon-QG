@@ -1,0 +1,106 @@
+{
+  "lot": "d7-abritel-rapports-2",
+  "code": "e93f0d04c9e9b4d9d51288c3cee67899b1d2e732",
+  "cas": [
+    {
+      "cas": "Séjour d'un bien, arrivée le 31/12 de l'exercice, départ le 01/01 suivant (une nuit en N), absent de l'export « Revenus » et du jeu « nuits », deux lignes « Payé » (deux opérations) au rapport de paiement de l'exercice, sans date de versement ; crédit en banque le 2 janvier suivant, libellé avec le motif de la config et le n° d'annonce, montant = somme des nets des deux lignes",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 1 » (séjour d'une nuit, motif PayPal, n° entier) : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Même séjour : « montant à régler » du rapport supérieur au versement en banque ; l'écart égale la commission plus la taxe de séjour gardée par la plateforme",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 2 » : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Ligne de fidélité du rapport (ni opération ni type, commission, frais et taxe nuls, « à régler » inconnu) qui répète les revenus d'une ligne payée ; ou qui ne répète aucune ligne payée",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 3 » : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Séjour payé puis remboursé (même réservation, lignes « Payé » et « Remboursé ») : quatre réservations sur trois biens dans l'exercice, dont une arrivée fin décembre et partie en janvier ; remboursement non symétrique (commission non rendue)",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 4 » et test lignesDuRapport : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Séjour d'un bien arrivé avant le 1er janvier de l'exercice et parti début janvier, payé en décembre de l'an d'avant (rapport de l'an d'avant présent dans les pièces)",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 5 et 6 » : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Séjour de juillet de l'année suivante payé par le voyageur en décembre de l'exercice (ligne au rapport de l'exercice)",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 5 et 6 » : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Les sept séjours payés dans l'exercice sont à la fois dans l'export « Revenus » (jeu « nuits » et jeu « abritel ») et dans les rapports de paiement ; rapports de deux années et réexports qui répètent les mêmes opérations",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 7 » : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Réservation absente de l'export « Revenus » dont le versement est trouvé dans la banque de l'exercice, à n'importe quelle date de l'exercice (du 1er janvier au 31/12), prises comprises (export tiré trop tôt)",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 8 » : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Banque de l'exercice non prouvée complète (banqueComplete différent de true), alors qu'une ligne de janvier au bon montant existe",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 9 » : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Aucune ligne de banque de l'année suivante au montant du séjour : versement par lot couvrant plusieurs réservations, banque suivante non lue, ou lue seulement jusqu'à une date avant l'arrivée + apresJours",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 10 » : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Deux lignes de banque identiques (relevés qui se chevauchent), ou une même ligne de banque qui convient à deux séjours candidats (même montant, même annonce, fenêtres qui se croisent)",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 11 » : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Ligne de banque de janvier déjà prise par un séjour du jeu « nuits » (A77s) ou par un versement en transit, au même montant",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 12 » : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Libellé de banque tronqué juste après le n° d'annonce (le nom de la ville coupé)",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 1 et 13 » : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Ligne candidate avec TVA sur commission, « taxe versée par vous », colonne « Taxe » non nulle, devise autre que celle de la config, ou montant « Inconnu »",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 14 » : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Annonce absente de config/intermediaires.json › abritel.proprietes, ou bien de l'annonce différent du bien du dossier de la pièce",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 15 » : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Séjour candidat à cheval : arrivée fin décembre, plusieurs nuits en janvier, versé en janvier",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 16 et 17 » : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Séjour entièrement fini avant le 31/12, absent de l'export « Revenus », non payé dans l'exercice, payé début janvier",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 16 et 17 » : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Journal des plateformes de l'exercice calculé avec le nouveau 418 ; cause « Abritel : rien après le 31/12 » (couverture du jeu « nuits »)",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 18 » (clé reconnue par au418, cause de couverture inchangée) : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    },
+    {
+      "cas": "Exercice suivant : séjour du 418 parti le 01/01 écarté par journal-plateformes comme « entièrement de l'exercice précédent », extourne d'ouverture non émise par regularisation.js",
+      "conforme": false,
+      "resultat": "hors lot comme le dit la fiche : extourne d'ouverture du 418 non émise par regularisation.js, aucun test dans ce lot ; à traiter par un lot suivant (créance ouverte rend la famille incomplète, aucun produit N+1 en plus)"
+    },
+    {
+      "cas": "Bien dont les loyers Abritel peuvent passer par un gérant ou une conciergerie (bien cité dans nonJuges de la source abritel)",
+      "conforme": true,
+      "resultat": "tests/compta-lot-d7-abritel-rapports-2.test.js « d7 cas 20 » : attendu de la fiche obtenu sur montants inventés ; 21/21 verts ; voisins (96 fichiers) 1581/1582 réussis, 0 échec ; vrai séjour 2025 à voir en ligne après le passage de fin d'année LMNP 2025 (controle_en_ligne)"
+    }
+  ]
+}
