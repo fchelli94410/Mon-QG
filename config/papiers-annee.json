@@ -1,19 +1,22 @@
 {
-  "_source": "Lot papiers-gerants-2026-1 (27/12/2026, étape 76) : à partir de « depuis », les comptes rendus des gérants sont triés par ce qui est imprimé dessus (en-tête, période), plus par le nom du fichier. Clé = id d'une source de config/intermediaires.json (qui garde les motifs de nom des années d'avant, inchangés). candidats : noms à ouvrir (sans tenir compte des majuscules) ; entete : motifs qui doivent tous être imprimés ; periode : motif de la période, et façon de la lire (mois-lettres = « OCTOBRE 2026 » ; du-au = du premier au dernier jour d'un mois ; jour = date d'édition, prise seulement si le nom dit le même mois). Motifs comparés à un texte en minuscules, sans accents, espaces réduits.",
+  "_source": "Lot papiers-gerants-2026-1 (27/12/2026, étape 76) : à partir de « depuis », les comptes rendus des gérants sont triés par ce qui est imprimé dessus (en-tête, période), plus par le nom du fichier. Clé = id d'une source de config/intermediaires.json (qui garde les motifs de nom des années d'avant, inchangés). candidats : noms à ouvrir ; uniques : motifs imprimés une seule fois sur un papier seul (plus = plusieurs papiers réunis dans un PDF, à prouver) ; entete : motifs qui doivent tous être imprimés ; periode : motif de la période, et façon de la lire (mois-lettres = « OCTOBRE 2026 » ; du-au = du premier au dernier jour d'un mois ; jour = date d'édition, prise seulement si le nom dit le même mois). Motifs comparés à un nom ou un texte en minuscules, sans accents, espaces réduits.",
   "depuis": 2026,
   "sources": {
     "baltard-montevrain": {
-      "candidats": "(baltard|crgr?[_ ]).*\\.pdf$",
+      "candidats": "(baltard|crgr?[_ ]|gerance).*\\.pdf$",
+      "uniques": ["^ ?compte-rendu de gerance\\b", "\\breference : \\d"],
       "entete": ["^ ?compte-rendu de gerance ?$", "\\breference : 001 - 00433(?!\\d)"],
       "periode": { "motif": "\\bperiode : ([a-z]+) (\\d{4})(?!\\d)", "lire": "mois-lettres" }
     },
     "baltard-virements": {
-      "candidats": "(baltard|crgr?[_ ]).*\\.pdf$",
+      "candidats": "(baltard|crgr?[_ ]|gerance).*\\.pdf$",
+      "uniques": ["^ ?compte-rendu de gerance\\b", "\\breference : \\d"],
       "entete": ["^ ?compte-rendu de gerance ?$", "\\betat recapitulatif de vos comptes\\b", "\\breference : 001 00433(?!\\d)"],
       "periode": { "motif": "\\bfait le : (\\d\\d)/(\\d\\d)/(\\d{4})(?!\\d)", "lire": "jour" }
     },
     "poulet-le-havre": {
-      "candidats": "poulet.*\\.pdf$",
+      "candidats": "(poulet|gerance).*\\.pdf$",
+      "uniques": ["^ ?releve de gerance\\b", "^ ?periode du \\d"],
       "entete": ["^ ?releve de gerance( |$)", "^ ?periode du \\d"],
       "periode": { "motif": "\\bperiode du (\\d\\d)/(\\d\\d)/(\\d{4}) au (\\d\\d)/(\\d\\d)/(\\d{4})(?!\\d)", "lire": "du-au" }
     }

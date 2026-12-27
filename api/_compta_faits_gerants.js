@@ -10,10 +10,10 @@ import { creerFaits, stockageQgEtat } from './_faits.js';
 import { faitsGerant, jeuGerant, VERSION_GERANT } from '../compta/faits/gerant.js';
 import { INTERMEDIAIRES, listerPieces } from './_compta_intermediaires.js';
 import { periodeDuNom } from '../compta/preuves/pieces.js';
-import { identifier, nomDUneAutreAnnee, reglesPapier, separerCopies, sha } from '../compta/preuves/papier.js';
+import { MAX_TEXTE, identifier, moisDuNom, nomDUneAutreAnnee, reglesPapier, separerCopies, sha } from '../compta/preuves/papier.js';
 
 const canon = (/** @type {any} */ x) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
-export const MAX_TEXTE = 400000; // texte d'un compte rendu : quelques Ko ; au-delà, refusé (jamais coupé)
+export { MAX_TEXTE };
 
 /**
  * @param {string} at @param {number} an @param {string} id @param {{ fichiers?: { id: string, nom: string, modifie?: string, octetsSha: string, texte: string }[] }} corps
@@ -38,7 +38,7 @@ export async function rangerGerant(at, an, id, corps = {}, d = {}) {
   const dansExercice = (/** @type {{ nom: string }} */ f) => (periodeDuNom(f.nom) || '').startsWith(`${an}-`);
   const fichiers = /** @type {{ id: string, nom: string, modifie?: string }[]} */ ([
     ...(s0.annee || []).filter((/** @type {any} */ f) => P || dansExercice(f) || !periodeDuNom(f.nom)),
-    ...(s0.precedente || []).filter(dansExercice), ...(s1.annee || []).filter(dansExercice)
+    ...(s0.precedente || []).filter((/** @type {any} */ f) => dansExercice(f) || (P && moisDuNom(f.nom).some((x) => x.an === an))), ...(s1.annee || []).filter(dansExercice)
   ]).filter((f) => !vus.has(f.id) && vus.add(f.id));
   if (!fichiers.length) return { ok: false, erreur: 'aucun compte rendu de l\'exercice dans OneDrive' };
   const regles = P ? { faits: source.faits, papier: P } : { faits: source.faits };
@@ -67,10 +67,10 @@ export async function rangerGerant(at, an, id, corps = {}, d = {}) {
     if (P) {
       if (!/^[0-9a-f]{64}$/.test(String(e.octetsSha))) return { ok: false, erreur: 'empreinte d\'un compte rendu illisible : rien écrit' };
       const trace = { id: f.id, modifie: f.modifie || null, nom_sha: sha(f.nom), texte_sha: sha(e.texte) };
-      /** @type {any} */ let n = e.texte.length > MAX_TEXTE ? { nature: 'illisible', raison: 'texte trop long' } : identifier(e.texte, P, f.nom, source.motif);
+      /** @type {any} */ let n = identifier(e.texte, P, f.nom, source.motif);
       if (n.nature === 'oui' && !String(n.periode).startsWith(`${an}-`)) n = { ...n, nature: 'hors-exercice' };
       if (n.nature === 'oui') { try { lu = faitsGerant({ texte: e.texte, octetsSha: e.octetsSha, nom: f.nom, id: f.id, modifie: f.modifie }); } catch { n = { ...n, nature: 'illisible', raison: 'mise en page inconnue' }; } }
-      if (n.nature === 'illisible' && nomDUneAutreAnnee(f.nom, an)) n = { ...n, nature: 'hors-exercice' };
+      if (n.nature === 'illisible' && nomDUneAutreAnnee(f.nom, an, n.periode)) n = { ...n, nature: 'hors-exercice' };
       if (n.nature !== 'oui') { ecartes.push({ ...trace, ...n }); continue; }
       plus = { nom_sha: trace.nom_sha, periode_imprimee: n.periode };
     }

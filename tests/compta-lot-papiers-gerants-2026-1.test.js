@@ -56,7 +56,7 @@ const loyers = (/** @type {any} */ v) => v.lignes.filter((/** @type {any} */ l) 
 
 test('règles : rien avant 2026 ni pour une autre source ; noms à ouvrir', () => {
   assert.equal(reglesPapier(STUDIO, 2025), null); assert.equal(reglesPapier('booking', 2026), null); assert.equal(reglesPapier('toString', 2026), null);
-  for (const n of ['2026-05 - Immo Baltard - Compte-rendu de gérance studio mai.pdf', `2026-12-15 - Pièce jointe à classer (CRG_26-12_001-${LOT}).pdf`, '2026-12-15 - (CRGR_26-12_1).PDF']) assert.ok(candidat(R26(STUDIO), n), n);
+  for (const n of ['Compte rendu de gérance studio mai.pdf', '2026-05 - Immo Baltard - Compte-rendu de gérance studio mai.pdf', `2026-12-15 - Pièce jointe à classer (CRG_26-12_001-${LOT}).pdf`, '2026-12-15 - (CRGR_26-12_1).PDF']) assert.ok(candidat(R26(STUDIO), n), n);
   for (const n of ['2026-05 - Facture.pdf', '2026-05 - Baltard.msg']) assert.ok(!candidat(R26(STUDIO), n), n);
   assert.deepEqual(moisDuNom('2026-12-15 - Relevé août 2025 (CRG_26-11_1) mailing'), [{ an: 2026, mois: 12 }, { an: 2026, mois: 11 }, { an: 2025, mois: 8 }]);
 });
@@ -78,7 +78,7 @@ test('période : imprimée ou rien ; jamais celle du nom', () => {
   assert.deepEqual(identifier(havre(), R26(HAVRE), nom), { nature: 'oui', periode: '2026-11' });
   for (const [a, b] of [['01/11/2026', '31/12/2026'], ['01/11/2026', '31/11/2026'], ['02/11/2026', '30/11/2026'], ['01/13/2026', '31/13/2026'], ['01/11/2026', '30/11/2027']]) assert.equal(identifier(havre(a, b), R26(HAVRE), nom).nature, 'illisible', `${a} ${b}`);
   assert.equal(identifier(havre() + '\nPériode du 01/12/2026 au 31/12/2026\n', R26(HAVRE), nom).nature, 'illisible', 'deux périodes');
-  assert.equal(identifier(havre() + '\nPériode du 01/11/2026 au 30/11/2026\n', R26(HAVRE), nom).periode, '2026-11', 'même période redite');
+  assert.equal(identifier(havre() + '\nPériode du 01/11/2026 au 30/11/2026\n', R26(HAVRE), nom).nature, 'illisible', 'même période redite');
   assert.equal(identifier(studio('BRUMAIRE 2026'), R26(STUDIO), nom).nature, 'illisible');
   assert.equal(identifier(studio().replace('Période :', 'Mois'), R26(STUDIO), nom).nature, 'illisible');
   for (const t of ['', ' \n\f']) assert.equal(identifier(t, R26(STUDIO), nom).nature, 'illisible');
@@ -86,6 +86,15 @@ test('période : imprimée ou rien ; jamais celle du nom', () => {
   for (const n of ['2026-11-18 - CRG Baltard (CRGR_26-11_1).pdf', 'Récapitulatif de gérance studio novembre.pdf', '2026-11 - Récapitulatif Novembre 2026.pdf']) assert.equal(identifier(recap(), R26(RECAP), n).periode, '2026-11', n);
   for (const n of ['2026-12 - CRG Baltard.pdf', '2026-11-18 - CRG Baltard (CRGR_26-10_1).pdf', '2025-11 - Baltard.pdf', '2026-11 - Baltard octobre.pdf', 'Baltard.pdf']) assert.equal(identifier(recap(), R26(RECAP), n).nature, 'illisible', n);
   assert.equal(identifier(recap('31/02/2026'), R26(RECAP), '2026-02 - Baltard.pdf').nature, 'illisible');
+});
+
+test('plusieurs papiers réunis dans un PDF : jamais lus comme un seul', async () => {
+  const autre = studio(undefined, '900.00', '99999');
+  for (const t of [studio() + autre, autre + studio(), studio() + recap(), studio() + studio('OCTOBRE 2026'), studio() + studio()]) {
+    const l = [pap('a', '2026-11 - CRG.pdf', t)], b = banc(STUDIO); await b.passe(l); const v = await b.jeu();
+    assert.equal(v.lignes.length, 0); assert.match(raisons(v)[0], /plusieurs papiers réunis/); assert.deepEqual(juge(STUDIO, l).docs.map((x) => x.montants), [{}]);
+  }
+  assert.equal(identifier(recap() + autre, R26(RECAP), '2026-11 - x.pdf').nature, 'illisible'); assert.equal(identifier(havre() + havre('01/10/2026', '31/10/2026'), R26(HAVRE), 'x').nature, 'illisible');
 });
 
 test('rangement : bon mois, copies comptées une fois, autres papiers dits, 2e passage sans lecture', async () => {
@@ -116,7 +125,7 @@ test('rangement : relevé nommé décembre, imprimé novembre ; facture au nom d
 test('rangement et juge : rectificatif du même mois jamais compté en plus', async () => {
   const b = banc(STUDIO), l = [pap('a', '2026-11 - CRG a.pdf', studio()), pap('b', '2026-11 - CRG b.pdf', studio(undefined, '600.00'))];
   await b.passe(l); const v = await b.jeu(); assert.equal(loyers(v), 1); assert.match(raisons(v)[0], /même mois/);
-  const j = juge(STUDIO, l).docs; assert.equal(j.length, 2); assert.equal(j[0].montants.encaisse, 50000); assert.deepEqual([j[1].periode, j[1].montants], ['2026-11', {}]); assert.match(j[1].aProuver, /même mois/);
+  for (const o of [l, [l[1], l[0]], [...l, pap('c', '2026-01 - CRG.pdf', l[1].texte)]]) { const j = juge(STUDIO, o).docs; assert.deepEqual(j.map((x) => [x.periode, x.montants]), [['2026-11', {}]], 'juge : aucun des deux montants'); assert.match(j[0].aProuver, /même mois/); }
   assert.equal(juge(STUDIO, [l[0], { ...l[0], id: 'c' }]).copies, 1);
 });
 
@@ -127,6 +136,8 @@ test('rangement : autre année, nom changé, règles changées', async () => {
   assert.deepEqual((await b.passe(l.map((x) => (x.id === 'd' ? { ...x, nom: '2026-03 - CRG.pdf' } : x)))).demandes, ['d'], 'renommé : relu'); assert.match(raisons(await b.jeu())[0], /sans texte/);
   const regle = R26(STUDIO).regle, avant = regle.candidats; regle.candidats = `(?:${avant})`;
   try { assert.equal((await b.passe(l)).demandes.length, 4, 'règles changées : tout relu'); } finally { regle.candidats = avant; }
+  // date imprimée dans l'exercice, nom d'une autre année : à prouver, jamais écarté en silence
+  const c = banc(RECAP), m = [pap('a', '2025-11 - Baltard.pdf', recap())]; assert.equal((await c.passe(m)).papiers.illisibles, 1); assert.match(raisons(await c.jeu())[0], /autre mois/); assert.equal(juge(RECAP, m).illisibles, 1);
   const p = { ...pap('p', `2026-04 - Baltard - CRG détail lot ${LOT} - avril.pdf`, '') }, q = await banc(STUDIO).passe([], { precedente: [p, { ...p, id: 'q', nom: p.nom.replace('2026', '2025') }] });
   assert.match(q.erreur, /manque dans l'envoi/, 'papier 2026 rangé dans le dossier 2025 : demandé');
   const j = juge(STUDIO, l); assert.deepEqual(j.docs.map((x) => [x.periode, !!x.precedente]), [['2025-12', true], ['2026-12', false], ['2027-01', false]]);

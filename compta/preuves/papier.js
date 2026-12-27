@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 
 const CFG = createRequire(import.meta.url)('../../config/papiers-annee.json');
 export const VERSION_PAPIER = 'papier-v1';
+export const MAX_TEXTE = 400000; // texte d'un compte rendu : quelques Ko ; au-delà, refusé (jamais coupé)
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
 const deux = (/** @type {number} */ n) => String(n).padStart(2, '0');
 export const sha = (/** @type {string} */ t) => crypto.createHash('sha256').update(t).digest('hex');
@@ -22,7 +23,7 @@ export function reglesPapier(id, an) {
   return { version: VERSION_PAPIER, regle: CFG.sources[id], autres: Object.keys(CFG.sources).filter((k) => k !== id).map((k) => CFG.sources[k]) };
 }
 /** nom à ouvrir pour cette source @param {{ regle: any }} regles @param {string} nom */
-export const candidat = (regles, nom) => new RegExp(regles.regle.candidats, 'i').test(String(nom).normalize('NFC'));
+export const candidat = (regles, nom) => new RegExp(regles.regle.candidats).test(aplatir(nom));
 
 /** mois dits par un nom de fichier : date en tête, « CRG(R)_AA-MM », mois en lettres (année facultative) @param {string} nom */
 export function moisDuNom(nom) {
@@ -34,10 +35,13 @@ export function moisDuNom(nom) {
   for (const m of t.matchAll(new RegExp(`(?<![a-z])(${MOIS.join('|')})(?![a-z])(?: (\\d{4})(?!\\d))?`, 'g'))) l.push({ an: m[2] ? Number(m[2]) : null, mois: MOIS.indexOf(m[1]) + 1 });
   return l;
 }
-/** le nom ne parle que d'autres années que an (et en dit au moins une) @param {string} nom @param {number} an */
-export const nomDUneAutreAnnee = (nom, an) => { const ans = moisDuNom(nom).flatMap((x) => (x.an === null ? [] : [x.an])); return ans.length > 0 && !ans.includes(an); };
+/** papier illisible d'une autre année : son nom n'en dit que d'autres que an (au moins une), et aucune période imprimée ne tombe dans an
+ * @param {string} nom @param {number} an @param {string} [periode] */
+export const nomDUneAutreAnnee = (nom, an, periode = '') => { if (periode.startsWith(`${an}-`)) return false; const ans = moisDuNom(nom).flatMap((x) => (x.an === null ? [] : [x.an])); return ans.length > 0 && !ans.includes(an); };
 
 const reconnu = (/** @type {any} */ regle, /** @type {string} */ t) => regle.entete.every((/** @type {string} */ m) => new RegExp(m, 'm').test(t));
+
+const fois = (/** @type {string} */ motif, /** @type {string} */ t) => [...t.matchAll(new RegExp(motif, 'gm'))].length;
 
 /** périodes AAAA-MM imprimées, sans doublon ; null dans la liste = date impossible ou à cheval sur deux mois */
 function periodesImprimees(/** @type {any} */ p, /** @type {string} */ t) {
@@ -59,14 +63,17 @@ function periodesImprimees(/** @type {any} */ p, /** @type {string} */ t) {
  * @returns {{ nature: 'oui' | 'autre' | 'illisible', periode?: string, raison?: string }}
  */
 export function identifier(texte, regles, nom, ancien = '') {
+  if (texte.length > MAX_TEXTE) return { nature: 'illisible', raison: 'texte trop long' };
   const t = aplatir(texte), { regle } = regles;
   if (!t.trim()) return { nature: 'illisible', raison: 'papier sans texte lisible' };
   if (!reconnu(regle, t)) return ancien && new RegExp(ancien).test(nom) && !regles.autres.some((x) => reconnu(x, t)) ? { nature: 'illisible', raison: 'en-tête non reconnu' } : { nature: 'autre' };
+  // un PDF qui réunit deux papiers mêlerait deux lots ou deux mois sous une seule période : jamais lu
+  if (regle.uniques.some((/** @type {string} */ m) => fois(m, t) !== 1) || regles.autres.some((x) => reconnu(x, t))) return { nature: 'illisible', raison: 'plusieurs papiers réunis dans le même PDF' };
   const l = periodesImprimees(regle.periode, t), p = l[0];
   if (l.length !== 1 || !p) return { nature: 'illisible', raison: 'période imprimée absente, double ou impossible' };
   if (regle.periode.lire === 'jour') {
     const dits = moisDuNom(nom);
-    if (!dits.length || !dits.every((x) => x.mois === Number(p.slice(5)) && (x.an === null || x.an === Number(p.slice(0, 4))))) return { nature: 'illisible', raison: 'date imprimée d\'un autre mois que le nom du fichier' };
+    if (!dits.length || !dits.every((x) => x.mois === Number(p.slice(5)) && (x.an === null || x.an === Number(p.slice(0, 4))))) return { nature: 'illisible', periode: p, raison: 'date imprimée d\'un autre mois que le nom du fichier' };
   }
   return { nature: 'oui', periode: p };
 }
@@ -87,7 +94,7 @@ export function separerCopies(docs, retenus) {
 
 /**
  * Papiers d'une source pour le juge (compta/preuves/intermediaires.mjs) : même tri que le rangement. Le lecteur reçoit la période
- * imprimée en tête du nom ; un papier d'une année d'avant ne sert qu'à relier un paiement de janvier (precedente).
+ * imprimée en tête du nom ; deux textes différents pour un mois : aucun montant (le jeu, lui, en garde un) ; un papier d'une année d'avant ne sert qu'à relier un paiement de janvier (precedente).
  * @param {{ id: string, nom: string, texte: string, precedente?: boolean }[]} papiers @param {number} an @param {{ regle: any, autres: any[] }} regles
  * @param {string} ancien @param {(texte: string, nom: string) => any[]} lire
  */
@@ -99,13 +106,12 @@ export function papiersDuJuge(papiers, an, regles, ancien, lire) {
     const r = identifier(p.texte, regles, p.nom, ancien);
     if (r.nature === 'oui') oui.push({ ...p, periode: r.periode, texte_sha: sha(p.texte) });
     else if (r.nature === 'autre') autres++;
-    else if (!p.precedente && !nomDUneAutreAnnee(p.nom, an)) douteux(String(r.raison));
+    else if (!p.precedente && !nomDUneAutreAnnee(p.nom, an, r.periode)) douteux(String(r.raison));
   }
-  const { gardes, copies } = separerCopies(oui, new Set()), mois = new Set();
+  const { gardes, copies } = separerCopies(oui, new Set()), dits = new Set();
   for (const p of gardes) {
     const avant = Number(p.periode.slice(0, 4)) < an ? { precedente: true } : {};
-    if (mois.has(p.periode)) { if (p.periode.startsWith(`${an}-`)) douteux('deux papiers différents pour le même mois', p.periode); continue; }
-    mois.add(p.periode);
+    if (gardes.some((x) => x !== p && x.periode === p.periode)) { if (p.periode.startsWith(`${an}-`) && !dits.has(p.periode)) douteux('deux papiers différents pour le même mois', p.periode); dits.add(p.periode); continue; }
     try { docs.push(...lire(p.texte, `${p.periode} - ${p.nom}`).map((d) => ({ ...d, ...avant }))); } catch { if (p.periode.startsWith(`${an}-`)) douteux('mise en page inconnue', p.periode); }
   }
   return { docs, autres, illisibles, copies: copies.length };
