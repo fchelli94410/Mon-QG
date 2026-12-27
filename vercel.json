@@ -64,6 +64,10 @@
       "destination": "/papiers-a-valider.html"
     },
     {
+      "source": "/justificatifs",
+      "destination": "/justificatifs.html"
+    },
+    {
       "source": "/sans-justificatif",
       "destination": "/sans-justificatif.html"
     },

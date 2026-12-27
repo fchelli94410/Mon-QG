@@ -45,8 +45,8 @@ test('FCI32-1-3 : périodicité trimestrielle sourcée = « prouvée » possible
 test('FCI32-1-4 : encaissement partiel ou sur deux trimestres = à prouver', () => {
   let r = calculerCa3(base({ lignes: [L('a', '2025-07-10', 6000, 12, 'reliee', 'fa')] })); // inventé
   assert.equal(T(r, 3).collectee.statut, 'a-prouver');
-  assert.equal(T(r, 3).collectee.valeur, null);
-  assert.ok(T(r, 3).collectee.raisons.includes(RAISONS_CA3.partiel));
+  assert.equal(T(r, 3).collectee.valeur, 0, 'lot FCI-32-4 : part lue, facture partielle non comptée');
+  assert.ok(T(r, 3).collectee.raisons.some((x) => x.startsWith(RAISONS_CA3.partiel)));
   r = calculerCa3(base({ lignes: [L('a', '2025-06-20', 6000, 12, 'reliee', 'fa'), L('b', '2025-07-02', 6000, 12, 'reliee', 'fa')] })); // inventé
   assert.equal(T(r, 2).collectee.statut, 'a-prouver');
   assert.equal(T(r, 3).collectee.statut, 'a-prouver');
@@ -56,7 +56,7 @@ test('FCI32-1-5 : famille 12 non reliée, crédit famille 10 ou sans règle dans
   for (const l of [L('x', '2025-05-28', 9000, 12, 'a-prouver'), L('x', '2025-05-28', 9000, 10, 'a-prouver'), L('x', '2025-05-28', 9000, null, 'a-prouver')]) { // inventé
     const r = calculerCa3(base({ lignes: [L('a', '2025-06-20', 12000, 12, 'reliee', 'fa'), l] })); // inventé
     assert.equal(T(r, 2).collectee.statut, 'a-prouver', `famille ${l.famille}`);
-    assert.equal(T(r, 2).base_ht.valeur, null);
+    assert.equal(T(r, 2).base_ht.valeur, 10000, 'lot FCI-32-4 : part lue gardée');
     assert.equal(T(r, 3).collectee.statut, 'a-comparer');
   }
 });
@@ -78,7 +78,7 @@ test('FCI32-1-7 : déductible = TVA imprimée des frais bancaires reliés, avoir
   for (const l of [L('x', '2025-02-05', -300, 2, 'a-prouver'), L('x', '2025-02-05', 300, 2, 'a-prouver'), L('x', '2025-02-05', -300, 7, 'a-prouver'), L('x', '2025-02-05', -300, null, 'a-prouver'), L('x', '2025-02-05', -300, 11, 'a-prouver')]) { // inventé
     r = calculerCa3(base({ lignes: [l] }));
     assert.equal(T(r, 1).deductible.statut, 'a-prouver', `famille ${l.famille} ${l.montant}`);
-    assert.equal(T(r, 1).deductible.valeur, null);
+    assert.equal(T(r, 1).deductible.valeur, 0, 'lot FCI-32-4 : part lue');
   }
   r = calculerCa3(base({ lignes: [L('x', '2025-02-05', -300, 5, 'a-prouver'), L('y', '2025-02-05', -300, 9, 'annulee')] })); // inventé
   assert.equal(T(r, 1).deductible.statut, 'a-comparer', 'famille sans TVA (impôts) ou annulée : sans effet');
@@ -114,7 +114,7 @@ test('FCI32-1-9 : exigibilité absente ou « debits » = collectée à prouver ;
 test('FCI32-1-9 bis : société aux débits avec sa source, ou aux encaissements sans source : TVA collectée à prouver, sans montant', () => {
   for (const [ventes, raison] of [[{ exigibilite: 'debits', exigibiliteSource: 'inventé' }, RAISONS_CA3.debits], [{ exigibilite: 'encaissements' }, RAISONS_CA3.exigibilite]]) {
     const r = calculerCa3(base({ societe: { ...SOC, ventes }, lignes: [L('a', '2025-07-10', 12000, 12, 'reliee', 'fa')] })); // inventé
-    assert.deepEqual([T(r, 3).collectee.valeur, T(r, 3).collectee.statut], [null, 'a-prouver']);
+    assert.deepEqual([T(r, 3).collectee.valeur, T(r, 3).collectee.statut], [2000, 'a-prouver'], 'lot FCI-32-4 : part lue');
     assert.ok(T(r, 3).collectee.raisons.includes(raison));
   }
 });
@@ -127,7 +127,7 @@ test('FCI32-1-10 : totaux annuels, « déposée » écrite, comparaison liasse a
   for (const q of r.trimestres) assert.equal(q.deposee, 'introuvable (inventé)');
   const r2 = calculerCa3(base({ horsSuivi: [{ id: 'b', debut: null, fin: '2025-01-20', raison: 'inventé', source: 'inventé' }] }));
   assert.equal(r2.totaux.collectee.statut, 'a-prouver');
-  assert.equal(r2.totaux.collectee.valeur, null);
+  assert.equal(r2.totaux.collectee.valeur, 0, 'lot FCI-32-4 : part lue');
 });
 
 test('FCI32-1-11 : config FCI : familles TVA, compte BRED hors suivi daté, sans numéro ni montant', () => {
@@ -188,50 +188,49 @@ const P = (id, date, montant, ref, statut = 'a-prouver') => ({ ...L(id, date, mo
 const TRIM = { ...SOC, tva: { periodiciteLue: { 2025: { valeur: 'trimestrielle', source: 'inventé' } } } };
 const CI = { valeur: 0, statut: 'prouvee', raisons: [], preuves: [] };
 
-test('FCI32-2-1 : 7 cases ; sans périodicité lue, aucun débit rattaché, débits listés à part (débits non annulés seulement)', () => {
+test('FCI32-2-1 (lot FCI-32-4) : 7 cases ; sans périodicité lue, périodicité reconstituée ; janvier = exercice précédent ; remboursement soustrait', () => {
   const r = calculerCa3(base({ tvaCfg: TVA2, lignes: [P('p1', '2025-01-13', -51100, 'TVA1-012025-3310CA3'), P('p2', '2025-04-14', -33300, 'TVA1-042025-3310CA3'), P('p3', '2025-04-15', 33300, 'TVA1-042025-3310CA3'), { ...P('p4', '2025-05-02', -100, 'TVA1-042025-3310CA3'), statut: 'annulee' }] })); // inventé
-  assert.equal(VERSION_CA3, 'ca3-entite-2');
-  for (const q of r.trimestres) {
-    assert.ok('paiement' in q.cases);
-    assert.equal(q.cases.paiement.statut, 'a-prouver');
-    assert.equal(q.cases.paiement.valeur, null);
-    assert.ok(q.cases.paiement.raisons.includes(RAISONS_CA3.rattachement));
-  }
-  assert.deepEqual(r.debits_3310ca3_non_attribues.map((d) => [d.id, d.reference, d.montant]), [['p1', 'TVA1-012025-3310CA3', -51100], ['p2', 'TVA1-042025-3310CA3', -33300]]); // inventé
+  assert.equal(VERSION_CA3, 'ca3-entite-3');
+  assert.equal(r.periodicite.statut, 'a-comparer');
+  for (const q of r.trimestres) assert.ok('paiement' in q.cases);
+  assert.equal(T(r, 1).paiement.valeur, 0);
+  assert.deepEqual(T(r, 1).paiement.preuves, ['p2', 'p3']);
+  assert.equal(T(r, 1).paiement.statut, 'a-prouver');
+  assert.ok(T(r, 1).paiement.raisons.includes(RAISONS_CA3.plusieurs));
+  assert.deepEqual(r.paiements_exercice_precedent.map((d) => [d.id, d.reference, d.montant]), [['p1', 'TVA1-012025-3310CA3', -51100]]); // inventé
+  assert.deepEqual(r.debits_3310ca3_non_attribues, []);
   assert.equal(r.compteurs['a-prouver'] + r.compteurs['a-comparer'] + r.compteurs.prouvee, 28);
 });
 
-test('FCI32-2-2 : périodicité lue : T1 = dépôt du mois 04 ; montant = nette due → « a-comparer » (arrondi) ; différent, absent, plusieurs, T4 hors exercice', () => {
+test('FCI32-2-2 (lot FCI-32-4) : périodicité lue : T1 = dépôt du mois 04 ; montant lu en banque, écart à la nette due écrit ; absent = 0 ; plusieurs ; T4 sans exercice suivant', () => {
   const ded = L('d', '2025-02-03', -300, 2, 'reliee', 'k1 doc1'), enc = L('a', '2025-02-10', 12000, 12, 'reliee', 'fa'); // inventé
   let r = calculerCa3(base({ societe: TRIM, tvaCfg: TVA2, creditInitial: CI, lignes: [ded, enc, P('p', '2025-04-14', -1950, 'TVA1-042025-3310CA3')] })); // inventé
   assert.equal(T(r, 1).nette_due.valeur, 1950);
   assert.equal(T(r, 1).paiement.valeur, 1950, 'montant payé positif');
   assert.equal(T(r, 1).paiement.statut, 'a-comparer');
-  assert.ok(T(r, 1).paiement.raisons.includes(RAISONS_CA3.arrondi));
   assert.ok(T(r, 1).paiement.raisons.includes(RAISONS_CA3.ca3NonLue));
   assert.deepEqual(T(r, 1).paiement.preuves, ['p']);
+  assert.equal(r.trimestres[0].ecart_paiement, 0);
   assert.equal(r.debits_3310ca3_non_attribues.length, 0);
   r = calculerCa3(base({ societe: TRIM, tvaCfg: TVA2, creditInitial: CI, lignes: [ded, enc, P('p', '2025-04-14', -2000, 'TVA1-042025-3310CA3')] })); // inventé
-  assert.equal(T(r, 1).paiement.statut, 'a-prouver');
-  assert.equal(T(r, 1).paiement.valeur, null);
-  assert.ok(T(r, 1).paiement.raisons.some((x) => x.startsWith(RAISONS_CA3.montantPaye) && x.includes('arrondi')));
-  assert.deepEqual(T(r, 1).paiement.preuves, ['p'], 'débit rattaché gardé dans les preuves');
+  assert.equal(T(r, 1).paiement.statut, 'a-comparer');
+  assert.equal(T(r, 1).paiement.valeur, 2000);
+  assert.equal(r.trimestres[0].ecart_paiement, 50);
   r = calculerCa3(base({ societe: TRIM, tvaCfg: TVA2, creditInitial: CI, lignes: [ded, enc] }));
-  assert.ok(T(r, 1).paiement.raisons.includes(RAISONS_CA3.aucunPaiement));
+  assert.ok(T(r, 1).paiement.raisons.includes(RAISONS_CA3.aucunPrelevement));
+  assert.equal(T(r, 1).paiement.valeur, 0);
   r = calculerCa3(base({ societe: TRIM, tvaCfg: TVA2, creditInitial: CI, lignes: [ded, enc, P('p', '2025-04-14', -1950, 'TVA1-042025-3310CA3'), P('q', '2025-04-16', -1950, 'TVA1-042025-3310CA3')] })); // inventé
   assert.ok(T(r, 1).paiement.raisons.includes(RAISONS_CA3.plusieurs));
   assert.deepEqual(T(r, 1).paiement.preuves, ['p', 'q']);
-  assert.ok(T(r, 4).paiement.raisons.includes(RAISONS_CA3.horsExercice));
-  r = calculerCa3(base({ societe: TRIM, tvaCfg: TVA2, creditInitial: CI, lignes: [ded] }));
-  assert.ok(T(r, 1).paiement.raisons.includes(RAISONS_CA3.enCredit), 'trimestre en crédit : à comparer au grand livre (non lu)');
-  assert.equal(T(r, 1).paiement.statut, 'a-prouver');
+  assert.ok(T(r, 4).paiement.raisons.includes(RAISONS_CA3.suivantAbsent));
+  assert.equal(T(r, 4).paiement.statut, 'a-prouver');
 });
 
 test('FCI32-2-3 : OD du cabinet non lues = déductible à prouver (valeur null), raison sur la déductible, le total et la nette due', () => {
   const od = { ...TVA2, odCabinet: 'OD inventée non lue' };
   const r = calculerCa3(base({ societe: TRIM, tvaCfg: od, creditInitial: CI, lignes: [L('d', '2025-02-03', -300, 2, 'reliee', 'k1 doc1')] })); // inventé
   assert.equal(T(r, 1).deductible.statut, 'a-prouver');
-  assert.equal(T(r, 1).deductible.valeur, null);
+  assert.equal(T(r, 1).deductible.valeur, 50, 'lot FCI-32-4 : part lue');
   assert.ok(T(r, 1).deductible.raisons.includes('OD inventée non lue'));
   assert.ok(T(r, 1).nette_due.raisons.includes('OD inventée non lue'));
   assert.ok(r.totaux.deductible.raisons.includes('OD inventée non lue'));
@@ -248,7 +247,7 @@ test('FCI32-2-4 : config FCI : motif de paiement sans chiffre réel, OD du cabin
 test('FCI32-2-5 (relecture 1) : avec OD non lues, le débit rattaché reste dans les preuves ; paiement jamais « prouvée » (CA3 non lue)', () => {
   const cfg = { ...TVA2, odCabinet: 'OD inventée', arrondi: { regle: 'inventée', source: 'inventé' } };
   const r = calculerCa3(base({ societe: TRIM, tvaCfg: cfg, creditInitial: CI, lignes: [P('p', '2025-04-14', -100, 'TVA1-042025-3310CA3')] })); // inventé
-  assert.equal(T(r, 1).paiement.statut, 'a-prouver');
+  assert.equal(T(r, 1).paiement.statut, 'a-comparer', 'lot FCI-32-4 : montant lu en banque, CA3 introuvable');
   assert.deepEqual(T(r, 1).paiement.preuves, ['p']);
   const r2 = calculerCa3(base({ societe: TRIM, tvaCfg: { ...TVA2, arrondi: { regle: 'inventée', source: 'inventé' } }, creditInitial: CI, lignes: [L('a', '2025-02-10', 12000, 12, 'reliee', 'fa'), P('p', '2025-04-14', -2000, 'TVA1-042025-3310CA3')] })); // inventé
   assert.equal(T(r2, 1).paiement.valeur, 2000);

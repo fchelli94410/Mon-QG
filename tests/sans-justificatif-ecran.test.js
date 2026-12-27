@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import '../public/sans-justificatif-regles.js';
 import '../public/compta-mal-lus.js';
+import { CLES } from '../api/_compta_journal_lmnp.js';
 import { papiersAttendus } from '../compta/preuves/papiers-attendus.js';
 import { TOTAUX_NON_SURS } from '../compta/preuves/sans-justificatif-liste.js';
 import { AN, BIENS, CFG, D, IMPOT, LE, P, PLAFOND, SANS_PLAFOND, TOUTES, idDe, immeubles, monde } from './monde-sans-justificatif.js';
@@ -83,7 +84,7 @@ test('totaux : trois chiffres seulement à jour ; sinon une phrase, jamais 0 ; g
   assert.deepEqual(R.totaux(v), { phrase: null, nombre: 2, sans: 3490, prouve: 1000, deux: 4490, reste: 500 });
   assert.equal(R.totaux(vueDe({ charges: { prouve: -200, sans_justificatif: 100, a_prouver: 0, total: -100 } })).deux, -100);
   assert.match(R.totaux(vueDe({ charges: null })).phrase, /à vérifier/);
-  for (const [code, mot] of [['choix-a-calculer', /ils seront refaits au prochain calcul/], ['totaux-non-surs', /d’autres points des comptes/], ['pas-calcule', /pas encore calculés/], ['a-recalculer', /recalculés/], ['journal-en-erreur', /échoué/]]) assert.match(R.totaux(vueDe({ a_jour: false, code, charges: null })).phrase, mot);
+  for (const [code, mot] of [['choix-a-calculer', /ils seront refaits au prochain calcul/], ['appli-mise-a-jour', /mise à jour.*refaits au prochain calcul/], ['totaux-non-surs', /d’autres points des comptes/], ['pas-calcule', /pas encore calculés/], ['a-recalculer', /recalculés/], ['journal-en-erreur', /échoué/]]) assert.match(R.totaux(vueDe({ a_jour: false, code, charges: null })).phrase, mot);
   assert.doesNotMatch(R.etat('totaux-non-surs'), /prochain calcul/);
   const g = R.groupes(v, '2031-12-31');
   assert.deepEqual(g.map((/** @type {any} */ x) => [x.titre, x.lignes.length]), [['Compté, sans justificatif', 2], ['Pas encore calculé', 1], ['Pas compté', 1], ['À revoir', 2]]);
@@ -111,7 +112,7 @@ test('le serveur dit quel logement des réglages nomme la ligne, écrit autremen
 
 test('onglet Papiers : ligne d’entrée avec l’année, sans nombre ; absente pour une société ou sans année', async () => {
   const V = /** @type {any} */ (globalThis).ComptaVues, ui = { COUL: { gris: ['a', 'b'] }, row: (/** @type {any[]} */ ...a) => a.join('|') };
-  assert.match(V.sansJustificatif(AN, ui), new RegExp(`href="/sans-justificatif\\?an=${AN}".*Justificatifs manquants ${AN}`)); assert.equal(V.sansJustificatif('', ui), ''); assert.equal(V.sansJustificatif('"><i>', ui), '');
+  assert.match(V.sansJustificatif(AN, ui), new RegExp(`href="/justificatifs\\?an=${AN}".*Justificatifs manquants ${AN}`)); assert.equal(V.sansJustificatif('', ui), ''); assert.equal(V.sansJustificatif('"><i>', ui), '');
   assert.match(await lire('public/compta-papiers.js'), /ent\.id === 'lmnp' && racine\.ComptaVues\.sansJustificatif/);
 });
 
@@ -647,4 +648,18 @@ test('SJ-5 : une liste ouverte depuis les autres y revient ; une autre dépense 
     await appuyer('Sans justificatif'); await voir('Pas compté'); await x.attendreVerrou(); await p.getByRole('button', { name: /^Annuler : ZORGLUB 3/ }).click(); await x.attendreVerrou(); await p.getByRole('button', { name: /^Confirmer/ }).click(); await voir('Aucun choix enregistré');
     await appuyer('Retour à la liste'); await voir('81,00'); assert.equal(await compteur(x), '1 / 2'); assert.equal(await p.locator('h1').innerText(), 'Autres dépenses');
   } finally { await x.fin(); }
+});
+
+test('appli mise à jour : la liste reste ouverte ; à la fin, jamais « C’est terminé » ni « Aucun justificatif manquant »', saut, async () => {
+  const perimer = async (/** @type {any} */ m) => { const cle = CLES(AN)[0], v = structuredClone(await m.depot.etatLire(cle)); v.sources.versions[0] += '-ancienne'; await m.depot.etatEcrire(cle, v); };
+  for (const [l, h] of [[320, 568], [390, 844], [1440, 900]]) {
+    const x = await ouvrir({}, [l, h], true);
+    try {
+      await x.voir('34,90'); await perimer(x.m); await x.p.reload(); await x.voir('34,90'); await x.appuyer('Ne pas compter'); await x.voir('Rien d’autre à choisir'); await x.voir('La liste et les comptes seront refaits au prochain calcul.');
+      assert.doesNotMatch(await x.texte(), /C’est terminé|Aucun justificatif manquant/); assert.equal(Object.keys(await auServeur(x)).length, 1); await verifier(x.p, `maj-fin-${l}`);
+      await x.appuyer('Sans justificatif'); await x.voir('Totaux non affichés : l’application a été mise à jour'); assert.doesNotMatch(await x.texte(), /Prouvé/); await verifier(x.p, `maj-liste-${l}`);
+    } finally { await x.fin(); }
+  }
+  const x = await ouvrir({ avant: (/** @type {any} */ sc) => { sc.etat.get = { avant: [200, vueDe({ depenses: [], decisions: [], a_jour: false, code: 'appli-mise-a-jour', charges: null, attente: null })] }; } });
+  try { await x.voir('Rien d’autre à choisir'); await x.voir('La liste et les comptes seront refaits au prochain calcul.'); assert.doesNotMatch(await x.texte(), /C’est terminé|Aucun justificatif manquant/); } finally { await x.fin(); }
 });

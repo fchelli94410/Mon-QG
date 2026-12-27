@@ -1,0 +1,156 @@
+{
+ "lot": "82",
+ "code": "5f0df17f43128c33b5f76d81b5dfb18bbf43603b",
+ "cas": [
+  {
+   "cas": "2777, en production (aucun FEC branché) : FCI et Chelsy, aucun versement de décembre connu",
+   "conforme": true,
+   "resultat": "Calendrier rendu au 27/12/2026 : 2777-dec-fci-2026 et 2777-dec-chelsy-2026 au 15/01/2027, « à confirmer », toutes deux dans les rappels"
+  },
+  {
+   "cas": "2777 : intérêts de compte courant ou dividendes inscrits au crédit d'un compte courant le 31/12/2026, sans virement",
+   "conforme": true,
+   "resultat": "Condition lue : « payés, ou inscrits en compte courant » ; source § 80 et 120 ; dividendes, date de perception § 160"
+  },
+  {
+   "cas": "2777 : intérêts seulement courus au 31/12/2026, écrits en charges à payer, que l'associé ne peut pas retirer",
+   "conforme": true,
+   "resultat": "Raison lue : « charges à payer… ne vaut pas paiement (§ 140) »"
+  },
+  {
+   "cas": "2777 : bénéficiaire du versement qui est une société, ou une personne qui n'habite pas en France",
+   "conforme": true,
+   "resultat": "Condition « à une personne physique » ; raison : non-résident, retenue à la source à vérifier"
+  },
+  {
+   "cas": "2777 : FEC 2026 fourni un jour, dividende payé en mars seulement, ou versement en décembre",
+   "conforme": true,
+   "resultat": "FEC fictifs avec dividende en mars, en décembre, illisible et vide : ligne rendue identique ; sans le champ, le même FEC de mars la rend « s'applique » (contre-essai)"
+  },
+  {
+   "cas": "2777 : ligne de décembre écrite « sans objet » en configuration, sans preuve lue (source et date de lecture)",
+   "conforme": true,
+   "resultat": "Onze preuves absentes, mal écrites ou datées d'avant la fin de l'année : « à confirmer » ; preuve complète : « sans objet », aucun rappel"
+  },
+  {
+   "cas": "2777 : lignes de 2027 existantes",
+   "conforme": true,
+   "resultat": "Dividende fictif de mars 2027 : « s'applique » au 15/04/2027 comme avant ; plus aucun 1678 bis"
+  },
+  {
+   "cas": "TVA LMNP, 4e trimestre 2026 : factures d'octobre et de novembre lues, plateforme des Pays-Bas, sans TVA, mention d'autoliquidation",
+   "conforme": true,
+   "resultat": "Ligne au 15/01/2027, raison « la taxe est due », source 283, 2, date estimée"
+  },
+  {
+   "cas": "TVA LMNP : rythme 2026 mensuel, la CA3 du 15/01/2027 ne porte que sur décembre",
+   "conforme": true,
+   "resultat": "Titre lu à l'Agenda : « 4e trimestre 2026, ou décembre seul si le rythme est mensuel »"
+  },
+  {
+   "cas": "TVA LMNP : commission sur des séjours de décembre facturée début janvier 2027",
+   "conforme": true,
+   "resultat": "Raison : « services d'octobre à décembre, même facturés début janvier » ; même mot sur les trois lignes de 2027"
+  },
+  {
+   "cas": "TVA LMNP : pourquoi « à confirmer » alors que la taxe est due sur les factures lues",
+   "conforme": true,
+   "resultat": "Raison : numéro, rythme (4 000 €) et jour exact à confirmer ; aucun « peut-être »"
+  },
+  {
+   "cas": "TVA LMNP : rythme de 2027 différent de celui de 2026",
+   "conforme": true,
+   "resultat": "Trois lignes : trimestre jusqu'à 1 000 000 € et 1 100 000 €, mois au-delà ou sur option ; aucun 4 000 €"
+  },
+  {
+   "cas": "TVA LMNP : trimestre de 2027 sans aucune commission facturée sans TVA",
+   "conforme": true,
+   "resultat": "Condition et note d'écran commencent par « seulement si une commission… facturée sans TVA »"
+  },
+  {
+   "cas": "TVA LMNP, périodes de janvier à septembre 2026 : des factures existent dans chacun des trois trimestres, dates de dépôt passées ; si le rythme de 2026 est mensuel, octobre et novembre 2026 sont passés aussi",
+   "conforme": true,
+   "resultat": "Une ligne sans date dans « à confirmer », qui dit octobre et novembre si mensuel ; aucun total"
+  },
+  {
+   "cas": "TVA LMNP de 2025 : même taxe due, calculée au journal 2025, jamais déclarée",
+   "conforme": true,
+   "resultat": "Raison : 2025 écrite au journal, même décision ; avant 2025 pas examinées"
+  },
+  {
+   "cas": "TVA LMNP : sans date, une ligne n'est pas rappelée",
+   "conforme": true,
+   "resultat": "Ligne du 15/01 dite faite, au 20/03/2027 : celle du 15/04 est rappelée et sa note renvoie au numéro et aux périodes échues"
+  },
+  {
+   "cas": "TVA LMNP : numéro de TVA intracommunautaire, preneur en franchise ou exonéré",
+   "conforme": true,
+   "resultat": "Ligne à part « à demander sans attendre », source 286 ter et § 40 et 80"
+  },
+  {
+   "cas": "TVA LMNP : factures d'un bien établies avec le numéro de TVA de la conciergerie (comparé à la mention imprimée sur les factures de celle-ci)",
+   "conforme": true,
+   "resultat": "Raison : « pas comptées, preneur à prouver », sans nom ni numéro"
+  },
+  {
+   "cas": "TVA LMNP : plateforme qui facture déjà la TVA française",
+   "conforme": true,
+   "resultat": "Condition : une plateforme qui facture déjà la TVA française ne compte pas"
+  },
+  {
+   "cas": "TVA LMNP 2027 : 4e trimestre 2027, déposé en janvier 2028",
+   "conforme": true,
+   "resultat": "Aucune ligne ; raison de la ligne du 3e trimestre : se déclare en janvier 2028"
+  },
+  {
+   "cas": "TVA 2027 : articles de TVA du CGI recodifiés au CIBS au 01/01/2027",
+   "conforme": true,
+   "resultat": "Source des trois lignes de 2027 : CIBS à compter du 1er janvier 2027, nouvel article pas lu"
+  },
+  {
+   "cas": "TVA de FCI : 4 CA3 de 2027 « s'applique »",
+   "conforme": true,
+   "resultat": "Agenda FCI : quatre CA3 « s'applique », mêmes dates ; essai existant limité à FCI"
+  },
+  {
+   "cas": "DAS2 LMNP : des bénéficiaires dépassent 2 400 € en 2026 selon les factures lues, mais le bailleur n'est visé que si le versement est fait dans l'exercice de sa profession (CGI art. 240 ; BOI-BIC-DECLA-30-70-20 § 30 et § 70)",
+   "conforme": true,
+   "resultat": "Ligne au 29/01/2027, « à confirmer », raison : pas tranché ; source : § 400, avec la liasse"
+  },
+  {
+   "cas": "DAS2 LMNP : facture 2026 reçue mais pas payée",
+   "conforme": true,
+   "resultat": "Condition : versés en 2026, une facture impayée ne compte pas ; raison : TVA autoliquidée pas comptée"
+  },
+  {
+   "cas": "DAS2 LMNP : commission retenue par la plateforme sur le versement, sans virement",
+   "conforme": true,
+   "resultat": "Condition : sommes retenues sur les loyers comprises ; raison : § 200 ne vise pas les locations"
+  },
+  {
+   "cas": "DAS2 LMNP : bénéficiaire étranger (plateforme)",
+   "conforme": true,
+   "resultat": "Raison : compté, traitement à part à vérifier (182 B, § 170)"
+  },
+  {
+   "cas": "DAS2 LMNP : un FEC de la LMNP branché un jour, avec des comptes 622 au-dessus du seuil",
+   "conforme": true,
+   "resultat": "FEC fictif avec honoraires au-dessus du seuil : ligne rendue identique, « à confirmer »"
+  },
+  {
+   "cas": "Registre des mesures : LMNP CA3, LMNP DAS2, 2777 des deux sociétés",
+   "conforme": true,
+   "resultat": "Registre relu : échéances citées, plus aucune étape 82, periode2026 écrite pour la TVA et les deux 2777"
+  },
+  {
+   "cas": "Une nouvelle déclaration reprise sans ligne au calendrier",
+   "conforme": true,
+   "resultat": "Déclaration sans ligne ni application lue : refus de l'essai, aucune exception"
+  },
+  {
+   "cas": "Dépôt public : textes des nouvelles lignes",
+   "conforme": true,
+   "resultat": "Essai des montants de config vert : seuls des seuils de la loi, déclarés par chemin exact ; textes relus, aucun nom de personne, plateforme ou bien"
+  }
+ ]
+}

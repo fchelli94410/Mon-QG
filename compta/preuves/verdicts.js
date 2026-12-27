@@ -23,6 +23,8 @@ import { pieceVerifiee } from './piece-verifiee.js';
 // verdicts-4 (lot A26d) : une ligne sans pièce reliée, classée par une règle liée à un contrat, est jugée sur ce contrat
 // verdicts-5 (lot A26h) : contrat de nature « attestation » : ligne reliée à UN débit attesté (dates du tableau, fenêtre de 4 jours)
 // verdicts-6 (lot achat-rembourse-1) : achat par carte remboursé après plus de 10 jours, ou relié à sa facture : « annule »
+// un sens nouveau = un mot de verdict nouveau, jamais un ancien champ détourné : la liste des dépenses sans justificatif lit aussi les
+// verdicts d'une autre version (classement-verdicts.js) et ne contrôle que leur forme
 export const VERSION_VERDICTS = 'verdicts-6';
 /** types de ligne jugés : pièce attendue, et charge ou recette classée LMNP par sa règle (lot A26c) */
 export const TYPES_JUGES = ['piece', 'lmnp'];

@@ -35,6 +35,21 @@ export function verdictsDuJeu(bv, banqueMaj, liensMaj) {
   return { ok: true, sha: empreinteVerdicts(bv.verdicts), parLigne };
 }
 
+/** verdict de la forme que lit l'écran ; une ligne illisible rangée sans identifiant suffit à fermer sa liste @param {any} v */
+const lisible = (v) => !!v && typeof v === 'object' && typeof v.ligne === 'string' && v.ligne !== '' && VERDICTS.includes(v.verdict) && Array.isArray(v.pieces);
+/**
+ * Lot liste-ouverte-2 : verdicts pour l'écran « Valider sans justificatif » SEULEMENT, jamais pour un chiffre (classement, journal, grand
+ * livre : verdictsDuJeu). Écrits par une autre version du juge, ils sont lus s'ils ont la forme connue ici, avec la marque autre_version :
+ * l'écran garde alors sa liste, sans total, et compare leur empreinte à celle du journal rangé.
+ * @param {any} bv @param {any} banqueMaj @param {any} liensMaj @returns {ReturnType<typeof verdictsDuJeu> & { autre_version?: true }}
+ */
+export function verdictsDeLaListe(bv, banqueMaj, liensMaj) {
+  const v = verdictsDuJeu(bv, banqueMaj, liensMaj);
+  if (v.ok || !bv || typeof bv.version !== 'string' || !bv.version || !Array.isArray(bv.verdicts) || !bv.verdicts.every(lisible)) return v;
+  const lus = verdictsDuJeu({ ...bv, version: VERSION_VERDICTS }, banqueMaj, liensMaj);
+  return lus.ok ? { ...lus, autre_version: true } : lus;
+}
+
 const net = (/** @type {any} */ s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 /**

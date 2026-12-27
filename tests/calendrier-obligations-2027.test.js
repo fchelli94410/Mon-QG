@@ -71,7 +71,7 @@ test('action 75 : TVA 2027 de la société au trimestre, avec la loi pour source
   assert.equal(periodiciteTVA(FCI.tva, 2027, []).valeur, 'trimestrielle');
   assert.match(periodiciteTVA(FCI.tva, 2027, []).source, /impots\.gouv\.fr\/actualite\/le-regime-simplifie/);
   const r = vue(CALENDRIER, '2027-01-02');
-  const t = r.echeances.filter((e) => e.obligation === 'tva' && e.date);
+  const t = r.echeances.filter((e) => e.obligation === 'tva' && e.qui.includes('FCI') && e.date); // lot 82 : la LMNP a ses propres lignes
   assert.deepEqual(t.map((e) => [e.date, e.applicabilite]), [['2027-01-15', "s'applique"], ['2027-04-15', "s'applique"], ['2027-07-15', "s'applique"], ['2027-10-15', "s'applique"]]);
   assert.deepEqual(r.alertes.filter((a) => /TVA/.test(a.quoi)), []);
 });

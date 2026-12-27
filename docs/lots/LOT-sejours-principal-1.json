@@ -1,0 +1,170 @@
+{
+ "lot": "sejours-principal-1",
+ "auteur": "fil Claude « Avancer quand un papier manque »",
+ "relecteur": "agent a613eb242568da89f",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "cce05063940b493ddc6760527b469569871d24d1",
+ "relu": "f62d60fac2edcc4b3a2d848b7f54854c3e62ba1e",
+ "refus": [
+  {
+   "raison": "Agent ab571f298170d3cfe : raison fausse quand un versement daté d'avant l'exercice arrive en banque en janvier (elle disait que la part de l'exercice restait au compte) ; montants justes ; corrigé, essai ajouté"
+  }
+ ],
+ "rapport": "docs/lots/LOT-sejours-principal-1-relecture.md",
+ "rapport_sha256": "30331fffb8efefee23dc2f8447fd1fc621d02636d4848a7b32bad2e25e468b2a",
+ "regles_comptables": [
+  "lmnp-sejours-a-cheval"
+ ],
+ "changements_methode": [
+  {
+   "id": "lmnp-sejours-a-cheval",
+   "raison": "le partage par nuits à l'ouverture, déjà appliqué à l'autre profil, s'applique aussi aux séjours Airbnb et Abritel du profil principal",
+   "effet": "aucun montant de 2025 ne change : aucun séjour réel du profil principal n'est à cheval sur l'ouverture (jeu « nuits » 2025 lu le 27/12/2026)"
+  }
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Le loyer d'un séjour à cheval sur deux années est partagé par nuits : chaque année ne compte que ses nuits (oui de Franck le 24/12/2026).",
+    "fait": true,
+    "preuve": "tests/compta-sejours-principal.test.js : part de l'exercice seule au loyer et à la commission, part d'avant dans nuits_avant"
+   },
+   {
+    "demande": "Coordinateur, 27/12/2026 : les séjours Airbnb du profil principal, puis Abritel, dont la part reste « à prouver ».",
+    "fait": true,
+    "preuve": "tests/compta-sejours-principal.test.js : Airbnb relié si le versement l'est ; Abritel partagé, trois lignes toujours à prouver"
+   },
+   {
+    "demande": "La règle, ses essais bloquants et le code changent dans le même lot ; la même règle sert partout.",
+    "fait": true,
+    "preuve": "compta/preuves/partage-nuits.js sert aux deux journaux ; choix lmnp-sejours-a-cheval relu par un expert-comptable (docs/lots/LOT-sejours-principal-1-regle.md) ; essais dans tests/regles-choix.json et tests/regles-reference.json"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Airbnb principal : trois nuits avant le 1er janvier, deux après, versé en janvier et retrouvé en banque",
+    "fait": true,
+    "preuve": "Essai 1 : 4 000 sur 10 000 au loyer (inventé), commission et loyer reliés, compte de la plateforme à prouver avec la raison ; famille incomplète, prouvees 0, brut_prouve = part écrite"
+   },
+   {
+    "cas": "Même séjour, doute sur le seul paiement : introuvable, ambigu, export d'un autre profil non lu",
+    "fait": true,
+    "preuve": "Essai « doute sur le seul paiement » : quatre cas partagés, trois lignes à prouver, plus de réserve « nuits d'un autre exercice »"
+   },
+   {
+    "cas": "Même séjour, versé avant le 1er janvier",
+    "fait": true,
+    "preuve": "Essai « doute sur le seul paiement » : partagé, trois lignes à prouver ; la raison dit que la part qui reste dépend de la date du crédit en banque : la phrase prévue par la fiche était fausse quand un versement daté du 31 décembre arrive en banque en janvier (vu à la relecture, corrigé)"
+   },
+   {
+    "cas": "Montants impairs au centime, frais nuls, très petits montants, Airbnb et Abritel",
+    "fait": true,
+    "preuve": "Essai « centimes impairs » : 20 cas, brut et net redonnés au centime, commission jamais négative"
+   },
+   {
+    "cas": "Arrivée le 1er janvier ou séjour entièrement dans l'exercice",
+    "fait": true,
+    "preuve": "Essai « bornes » : trois jambes entières reliées, famille complète"
+   },
+   {
+    "cas": "Départ le 1er janvier de l'exercice",
+    "fait": true,
+    "preuve": "Essai « bornes » : écarté « entièrement de l'exercice précédent »"
+   },
+   {
+    "cas": "Départ le 1er janvier suivant, commencé avant l'exercice (Abritel)",
+    "fait": true,
+    "preuve": "Essai « bornes » : 3 nuits d'avant sur 368, partagé"
+   },
+   {
+    "cas": "À cheval sur la clôture, ou couvrant l'ouverture et la clôture",
+    "fait": true,
+    "preuve": "Essai « bornes » : deux cas Abritel entiers avec réserve ; Airbnb : tests/compta-lotA77h.test.js, produit manquant"
+   },
+   {
+    "cas": "Airbnb de 28 nuits ou plus",
+    "fait": true,
+    "preuve": "Essai « 28 nuits » : 28 entier, 27 partagé, Abritel de 28 partagé"
+   },
+   {
+    "cas": "Même numéro sur plusieurs lignes de séjour : tout l'export pour Airbnb, lignes du jeu pour Abritel",
+    "fait": true,
+    "preuve": "Essai « 28 nuits » (deux lignes, puis ligne d'une autre année) et essai Abritel : écrits en entier"
+   },
+   {
+    "cas": "Doute propre à la ligne : statut hors liste, somme reprise, commission négative, net nul, montant de ligne non imprimé, taxe peut-être comprise",
+    "fait": true,
+    "preuve": "Essai « doute propre à la ligne » : chaque doute laisse le séjour entier avec sa réserve"
+   },
+   {
+    "cas": "Somme de résolution positive du même numéro",
+    "fait": true,
+    "preuve": "Même essai : séjour partagé, somme de résolution entière ; seule : aucune part"
+   },
+   {
+    "cas": "Dates absentes du jeu « nuits », contradictoires, ou différentes de celles de la ligne ; numéro absent ; export Airbnb non lu",
+    "fait": true,
+    "preuve": "Essai « dates » : absentes, douteuses, arrivée ou départ différents, export null ou vide, numéro absent : en entier"
+   },
+   {
+    "cas": "Abritel : même séjour, payé en janvier",
+    "fait": true,
+    "preuve": "Essai « Abritel : partagé, toujours à prouver » : trois lignes à prouver, brut_prouve 0"
+   },
+   {
+    "cas": "Abritel payé avant l'exercice",
+    "fait": true,
+    "preuve": "Essai Abritel suivant : aucune écriture, séjour listé en produit manquant quand le jeu « nuits » le contient"
+   },
+   {
+    "cas": "Abritel : régularisation d'un séjour fini avant l'exercice précédent",
+    "fait": true,
+    "preuve": "Même essai : régularisation entière, raison inchangée"
+   },
+   {
+    "cas": "Facture Booking du mois avec un séjour à cheval",
+    "fait": true,
+    "preuve": "Essai « facture Booking » : entière avec réserve, aucune part"
+   },
+   {
+    "cas": "Autre séjour dans le même versement ; séjour déjà au 418 ; famille refusée ; créance ouverte dans les à-nouveaux",
+    "fait": true,
+    "preuve": "Même essai : autre séjour relié ; 418, famille refusée : aucune part ; créance dite, part de l'exercice seule écrite"
+   },
+   {
+    "cas": "Totaux de la famille",
+    "fait": true,
+    "preuve": "Contrôlé à chaque appel des essais, pour toutes les familles"
+   },
+   {
+    "cas": "Lettre du versement et somme due par la plateforme",
+    "fait": true,
+    "preuve": "Essai « lettre et somme due », trois cas : crédit en banque dans l'exercice, écart = part nette d'avant, même si le versement est daté du 31 décembre ; crédit d'avant, écart = part nette de l'exercice ; l'autre versement garde sa lettre"
+   },
+   {
+    "cas": "Export d'un autre profil non lu ET doute propre à la ligne (somme reprise du même numéro)",
+    "fait": true,
+    "preuve": "Essai « doute propre à la ligne » : reprise et export d'un autre profil non lu, séjour entier"
+   },
+   {
+    "cas": "Abritel payé en deux fois, avant puis dans l'exercice",
+    "fait": true,
+    "preuve": "Essai « Abritel : partagé » : la raison « autre versement d'un exercice précédent non lu » est sur les trois lignes ; un seul paiement lu, partagé seul"
+   },
+   {
+    "cas": "Brut d'un ou deux centimes dont la part de l'exercice tombe à zéro",
+    "fait": true,
+    "preuve": "Essai « part de l'exercice nulle » : un centime, écrit en entier avec sa réserve"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-sejours-principal.test.js, essais « dates » et « doute propre à la ligne » ; montants illisibles : tests/compta-lotA77h.test.js, ligne écartée",
+   "service_sature": "sans objet : fonctions pures, aucune lecture de la base ni d'un service dans ce lot",
+   "donnee_absente": "tests/compta-sejours-principal.test.js, essais « dates » (export null, jeu « nuits » vide) et « facture Booking » (famille refusée)"
+  },
+  "tests": "npm test complet sur la version relue : 10 824 essais, 10 571 réussis, 253 sautés, 0 échec",
+  "retour_arriere": "git revert : la version du module change, le journal est recalculé comme avant ; rien n'est supprimé en base",
+  "controle_en_ligne": "en lecture seule, après la mise en ligne et un calcul LMNP 2025 : familles airbnb et abritel avec nuits_avant vide, mêmes montants qu'avant"
+ }
+}

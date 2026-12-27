@@ -237,7 +237,7 @@ test('D109 (M3) : bouton « Ouvrir impots.gouv » lu dans le calendrier, nouvel 
   const c = r.calendrier.find((x) => /^Payer la CFE 2026/.test(x.quoi));
   assert.deepEqual(c.lien, { texte: 'Ouvrir impots.gouv', url: 'https://www.impots.gouv.fr' });
   // action 75 : chaque ligne porte exactement le lien de SA propre échéance (taxe de séjour : site de la ville), ou aucun
-  const attendu = [[/CFE/, 'https://www.impots.gouv.fr'], [/^Taxe de séjour/, 'https://taxe-sejour.arles.fr'], [/^Déclarer qui occupe/, 'https://www.impots.gouv.fr']];
+  const attendu = [[/CFE/, 'https://www.impots.gouv.fr'], [/^Taxe de séjour/, 'https://taxe-sejour.arles.fr'], [/^Déclarer qui occupe/, 'https://www.impots.gouv.fr'], [/^Déclarer (?:la TVA des commissions|les commissions et honoraires)/, 'https://www.impots.gouv.fr']]; // lot 82 : TVA et DAS2 de la location meublée
   for (const x of r.calendrier) assert.equal(x.lien ? x.lien.url : null, (attendu.find(([m]) => m.test(x.quoi)) || [null, null])[1], x.quoi);
   const h = agenda({ id: 'lmnp' }, { annee: 2026, _photo: { calendrier: [c, { date: '2099-01-01', quoi: 'Autre' }] } }, ui);
   const carte = (t) => h.split('class="ag2-it').find((x) => x.includes(t)) || '';

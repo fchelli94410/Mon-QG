@@ -1,0 +1,235 @@
+{
+ "lot": "choix-groupe-2",
+ "demande": [
+  "Franck, 27/12/2026, « oui » à la maquette « un choix par groupe » (les quatre écrans)",
+  "Règle dite à Franck avant son oui : un paiement différent se décoche et reste à trier ; rien n'est validé sans son clic ; « Annuler » remet le groupe à trier",
+  "Remarques de l'avis donné avant le code (27/12/2026), toutes reprises dans les cas"
+ ],
+ "existant": "Écran « Justificatifs manquants » (/sans-justificatif, lots SJ-3 et SJ-5) : une dépense à la fois, avec ses listes (choix, papiers attendus) et la gestion d'une réponse perdue ; feuille de style public/sans-justificatif.css ; règles public/sans-justificatif-regles.js (montants, dates, raisons, sens d'une réponse). Part serveur : lot choix-groupe-1 (groupe, tri, seul, motif, moyen, banque par dépense ; écriture d'un lot, tout ou rien)",
+ "methode": "Page neuve /justificatifs?an=AAAA (public/justificatifs.html, .css, .js et justificatifs-regles.js, règles pures) qui reprend la feuille de style et les règles existantes. Quatre écrans de la maquette : 1) À trier et À prouver (nombres), groupes à trier, puis « À prouver, rien à trier » ; 2) et 3) un groupe : lignes à cocher, total coché, et pour un groupe validable logement et nature choisis une fois ; 4) choix enregistrés, « Annuler » en deux appuis, « Groupe suivant ». Compte des groupes : ceux qui ont des lignes à trier et ceux qui ont un choix, chacun une fois ; un groupe est « trié » dès qu'il a un choix, ses lignes décochées restent « à trier ». Cochées d'avance : les lignes « cocher », sauf si le serveur dit « seul » ou si la ligne a un motif. Les lignes « lire » se voient sans case, avec « Un mail à lire avant » ou « Un document à lire avant » et mènent à l'écran d'une dépense ; les lignes « prouver » sans code y mènent aussi (un achat perso reste écartable) ; celles avec code disent leur raison. L'écran d'une dépense accepte &d=<ligne> : il s'ouvre dessus, et revient aux groupes après le choix. L'onglet Papiers mène à la page neuve ; « Une par une » garde l'accès à l'ancienne, avec ses listes et ses totaux. Année : phrase « Dépenses de AAAA seulement » au-dessus du bouton ; une dépense d'une autre année se décoche. Écartées : remplacer l'ancien écran (perte des papiers attendus et des totaux) ; retenir les cases cochées après une relecture où la ligne a changé. Deux phrases de la maquette sont précisées pour rester vraies : « ne seront pas comptés » à la place de « sortent des charges » (ces dépenses n'y sont pas encore) ; « justificatif à fournir » à la place de « recherche en cours », sauf si la recherche n'est pas finie. Les natures proposées sont celles du serveur : « Courrier » et « Autre » de la maquette n'ont pas de compte réglé, elles ne sont pas proposées dans ce lot",
+ "preuve_de_fin": "Règles pures et parcours complet dans Chromium sur téléphone, petit téléphone et ordinateur, branchés sur la vraie route et un monde inventé, un essai par cas ; captures comparées à la maquette ; npm test à 0 échec ; en ligne, en lecture seule : nombres de l'écran égaux à ceux de la base",
+ "cas_reels": [
+  {
+   "cas": "Première ouverture avec des groupes à trier et des dépenses à prouver",
+   "attendu": "les deux nombres, les groupes avec nombre de paiements et total, puis les groupes à prouver ; la somme des deux nombres = toutes les dépenses de la liste",
+   "piege": false
+  },
+  {
+   "cas": "Groupe de virements à une personne, aucun motif",
+   "attendu": "toutes les lignes cochées, « Ne pas compter les N » et « Plus tard », jamais « Valider sans justificatif »",
+   "piege": false
+  },
+  {
+   "cas": "Une ligne du groupe porte un motif imprimé",
+   "attendu": "motif montré, ligne non cochée ; les autres cochées",
+   "piege": true
+  },
+  {
+   "cas": "Chèques, services de paiement, paiements sans nom",
+   "attendu": "rien de coché d'avance ; bouton gris tant que rien n'est coché",
+   "piege": true
+  },
+  {
+   "cas": "Décocher une ligne puis « Ne pas compter »",
+   "attendu": "total et nombre changent aussitôt ; seules les lignes cochées partent ; la ligne décochée reste à trier",
+   "piege": false
+  },
+  {
+   "cas": "Groupe validable : logement et nature non dits",
+   "attendu": "« Valider » gris, ce qui manque est dit ; « Ne pas compter » reste possible",
+   "piege": true
+  },
+  {
+   "cas": "Groupe validable : logement et nature dits",
+   "attendu": "« Valider les N sans justificatif » ; phrase sur le contrôle fiscal et l'année ; un seul envoi",
+   "piege": false
+  },
+  {
+   "cas": "Nature permise pour une partie des lignes cochées seulement (au-dessus du plafond)",
+   "attendu": "seules les natures communes aux lignes cochées ; une nature devenue interdite est retirée du choix",
+   "piege": true
+  },
+  {
+   "cas": "Groupe dont les lignes nomment un logement",
+   "attendu": "ce logement seul, choisi d'avance ; non reconnu : dit, « Valider » impossible",
+   "piege": true
+  },
+  {
+   "cas": "Mail au même montant ou document possible dans le groupe",
+   "attendu": "ligne sans case, mot en clair, ouvre l'écran de cette dépense, puis retour aux groupes",
+   "piege": true
+  },
+  {
+   "cas": "Dépense à prouver sans papier possible (achat en ligne)",
+   "attendu": "visible dans son groupe à prouver avec sa raison, ouvre l'écran d'une dépense pour « Ne pas compter »",
+   "piege": false
+  },
+  {
+   "cas": "Dépense dont un papier existe déjà",
+   "attendu": "visible avec sa raison, aucun choix",
+   "piege": false
+  },
+  {
+   "cas": "Après un choix : écran des choix enregistrés",
+   "attendu": "groupes triés, reste à trier, deux parties (pas compté ; compté sans justificatif), « Groupe suivant » mène au premier groupe sans choix",
+   "piege": false
+  },
+  {
+   "cas": "« Plus tard » sur un groupe entier",
+   "attendu": "rien d'enregistré, groupe suivant ; après le dernier, retour à l'accueil",
+   "piege": false
+  },
+  {
+   "cas": "Annuler un groupe",
+   "attendu": "premier appui « Confirmer », second : tout le groupe revient à trier ; un appui ailleurs remet « Annuler »",
+   "piege": false
+  },
+  {
+   "cas": "Deux choix différents dans le même groupe (4 pas comptés puis 1 validé)",
+   "attendu": "deux lignes de choix, chacune annulable seule",
+   "piege": true
+  },
+  {
+   "cas": "Choix fait un par un avant ce lot, sans groupe",
+   "attendu": "montré au nom de la dépense, annulable",
+   "piege": true
+  },
+  {
+   "cas": "Choix que le dernier calcul a refusé",
+   "attendu": "« à revoir » avec la raison",
+   "piege": true
+  },
+  {
+   "cas": "Totaux pas à jour, appli mise à jour",
+   "attendu": "liste ouverte et utilisable ; phrase « comptes refaits au prochain calcul »",
+   "piege": true
+  },
+  {
+   "cas": "Année pas encore calculée (cas de 2026 aujourd'hui)",
+   "attendu": "la raison est dite, jamais « rien à trier » ni 0",
+   "piege": true
+  },
+  {
+   "cas": "Plus rien à trier",
+   "attendu": "« Rien à trier », les dépenses à prouver restent visibles",
+   "piege": false
+  },
+  {
+   "cas": "Refus du serveur (un autre onglet a choisi, groupe changé, mail trouvé entre-temps)",
+   "attendu": "dit rien enregistré, avec la raison et la dépense en cause ; liste relue ; coches gardées seulement pour les lignes encore à cocher",
+   "piege": true
+  },
+  {
+   "cas": "Réponse perdue, puis « Réessayer »",
+   "attendu": "« non confirmé », jamais « enregistré » ni « pas enregistré » ; le second envoi n'écrit rien en double",
+   "piege": true
+  },
+  {
+   "cas": "Double appui sur un bouton, touche tenue",
+   "attendu": "un seul envoi",
+   "piege": true
+  },
+  {
+   "cas": "Libellé avec des signes HTML, nom très long, montant long, 40 lignes",
+   "attendu": "texte montré tel quel, rien ne déborde, boutons du bas toujours visibles",
+   "piege": true
+  },
+  {
+   "cas": "Autre année et autre personne",
+   "attendu": "aucune année, aucun nom dans le code ; année de l'adresse, sinon l'année en cours",
+   "piege": true
+  },
+  {
+   "cas": "Lien de l'onglet Papiers",
+   "attendu": "ouvre la page neuve avec la bonne année ; l'ancienne page marche encore sans &d",
+   "piege": false
+  },
+  {
+   "cas": "Retour du navigateur, d'un groupe ou des choix enregistrés",
+   "attendu": "revient à l'écran d'avant de la page, sans quitter ni envoyer",
+   "piege": true
+  },
+  {
+   "cas": "Appui au même endroit juste après un changement d'écran",
+   "attendu": "sans effet pendant 0,6 seconde",
+   "piege": true
+  },
+  {
+   "cas": "Relecture : une ligne nouvelle arrive dans le groupe ouvert",
+   "attendu": "elle arrive décochée ; une ligne partie disparaît du nombre et du total",
+   "piege": true
+  },
+  {
+   "cas": "Groupe de plus de 200 lignes à cocher",
+   "attendu": "200 cochées d'avance au plus, et c'est dit ; annulation de plus de 200 lignes : par 200, le reste reste affiché",
+   "piege": true
+  },
+  {
+   "cas": "Deux groupes au même titre (logement différent, ou une partie validable et l'autre non)",
+   "attendu": "sous-titre qui les distingue : logement, ou « validation impossible »",
+   "piege": true
+  },
+  {
+   "cas": "Groupe fait seulement de lignes à lire",
+   "attendu": "compté dans « À trier », aucun bouton de choix, chaque ligne ouvre sa dépense",
+   "piege": false
+  },
+  {
+   "cas": "Groupe validable dont la recherche n'est pas faite",
+   "attendu": "« Valider » absent, raison dite ; « Ne pas compter » reste",
+   "piege": false
+  },
+  {
+   "cas": "Plusieurs bénéficiaires dans un groupe des réglages (restaurants)",
+   "attendu": "le nom imprimé est écrit sur chaque ligne",
+   "piege": true
+  },
+  {
+   "cas": "Date d'achat différente de la date de paiement",
+   "attendu": "les deux dates sont écrites",
+   "piege": false
+  },
+  {
+   "cas": "Lien vers une dépense déjà tranchée ou sortie de la liste (&d)",
+   "attendu": "dit, avec retour aux groupes ; jamais une autre dépense ouverte à la place",
+   "piege": true
+  },
+  {
+   "cas": "Lecteur d'écran et clavier",
+   "attendu": "cases annoncées cochées ou non, total coché annoncé, tout se fait au clavier",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "réponse d'une autre forme, groupe ou tri absents : « n'a pas pu être lue », bouton Réessayer, jamais une liste vide",
+  "service_sature": "délai de 21 s puis « non confirmé » pour un envoi, « Réessayer » pour une lecture ; session fermée : lien pour se reconnecter",
+  "donnee_absente": "code du serveur dit en mots ; nombre absent : phrase, jamais 0"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent add59d824123c919d (indépendant, lecture seule)",
+  "verdict": "pro",
+  "avis": "Aucun bloquant. Demandé et repris dans les cas : verrou entre deux écrans, ligne nouvelle décochée, lien vers une dépense déjà tranchée, plus de 200 lignes, raisons « choix-change » et « groupe-change », titres identiques, groupe de lignes à lire, « Plus tard » sauté par « Groupe suivant », retour du navigateur, cases annoncées, recherche pas faite, date d'achat ; deux phrases trompeuses de la maquette corrigées ; liste des fichiers où déclarer la page."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "maquette acceptée par Franck le 27/12/2026 ; part serveur choix-groupe-1 codée et essayée, relue avant l'envoi"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "fichiers neufs ; public/sans-justificatif.js et public/compta-mal-lus.js : aucun autre lot en recette, le fil Chelsy a dit ne pas y toucher"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune donnée ni accès nouveau : même route, même session que l'écran existant"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "un choix posé sans le vouloir : rien ne part sans appui, un seul envoi à la fois, tout s'annule ; aucun calcul comptable dans l'écran ; ancien écran gardé"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : l'onglet Papiers mène de nouveau à l'ancien écran, les choix pris en groupe y restent visibles et annulables un par un"
+  }
+ }
+}

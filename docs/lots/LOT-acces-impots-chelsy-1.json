@@ -1,0 +1,98 @@
+{
+ "lot": "acces-impots-chelsy-1",
+ "objet": "Une ligne au calendrier : code d'accès impôts de Chelsy, à taper au plus tard le 25/02/2027",
+ "auteur": "fil Ajouter les échéances oubliées au calendrier",
+ "relecteur": "agent a63e084fc929d8294",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "17f7a4237baccc9cbd8ccf19d6d1c30412ad9894",
+ "relu": "f72a1baae19792054dff928a4cb514f36ad057c8",
+ "rapport": "docs/lots/LOT-acces-impots-chelsy-1-relecture.md",
+ "rapport_sha256": "5ee6db786cd41a2a9798f9b8fcb872769f1ab04a9b89cf1ca103d63ed2690b55",
+ "refus": [],
+ "regles_comptables": "aucune : aucun compte, aucune écriture ni aucun montant ne change ; une seule date de démarche est ajoutée",
+ "fin": {
+  "points": [
+   {
+    "demande": "Pour l'étape 82, ajoute aussi au calendrier : code d'activation de l'accès impôts Chelsy, arrivé par courrier (demande du 27/12/2026), à saisir au plus tard le 25/02/2027 (60 jours après la demande)",
+    "fait": true,
+    "preuve": "tests/acces-impots-chelsy-1.test.js (trois essais) : ligne au 25/02/2027, soit 60 jours après le 27/12/2026, avec source, lien et étapes"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Au 27/12/2026, courrier pas encore ouvert dans l'appli",
+    "fait": true,
+    "preuve": "tests/acces-impots-chelsy-1.test.js, « l’Agenda de Chelsy dit « dès réception » » : Agenda de Chelsy rendu au 27/12/2026 : ligne au 25/02/2027, « à venir », lien impots.gouv, « toi »"
+   },
+   {
+    "cas": "À partir du 26/01/2027, code toujours pas saisi",
+    "fait": true,
+    "preuve": "tests/acces-impots-chelsy-1.test.js, « à venir, rappelée dès le 26/01/2027 » : Au 25/01/2027 : aucun rappel ; au 26/01/2027 : « proche » et rappelée"
+   },
+   {
+    "cas": "Le 26/02/2027, code pas saisi",
+    "fait": true,
+    "preuve": "tests/acces-impots-chelsy-1.test.js, « à venir, rappelée dès le 26/01/2027 » : Au 26/02/2027 : « en retard », rappelée ; quatrième étape : nouvelle demande après le 25/02/2027"
+   },
+   {
+    "cas": "Code saisi : la date est écrite dans « fait »",
+    "fait": true,
+    "preuve": "tests/acces-impots-chelsy-1.test.js, « à venir, rappelée dès le 26/01/2027 » : « fait » rempli : « faite », aucun rappel"
+   },
+   {
+    "cas": "25/02/2027 est un jeudi ouvré, mais le délai est un maximum : jamais reporté au jour ouvré suivant",
+    "fait": true,
+    "preuve": "tests/acces-impots-chelsy-1.test.js, « date = jour de la demande lu dans la source + 60 jours » : Date égale au jour de demande lu dans la source + 60 jours"
+   },
+   {
+    "cas": "Jour d'enregistrement de la demande par le service des impôts pas relu par ce fil",
+    "fait": true,
+    "preuve": "tests/acces-impots-chelsy-1.test.js, « date = jour de la demande lu dans la source + 60 jours » : confirmee false : date dite estimée ; la source dit d'où vient le jour de la demande"
+   },
+   {
+    "cas": "Dépôt public : numéro de la demande et code d'activation",
+    "fait": true,
+    "preuve": "tests/acces-impots-chelsy-1.test.js, « l’Agenda de Chelsy dit « dès réception » » : Ligne et règle quiFait contrôlées : aucun numéro ni code ; deux contre-exemples inventés refusés"
+   },
+   {
+    "cas": "Code reçu par courrier confondu avec le mot de passe",
+    "fait": true,
+    "preuve": "tests/acces-impots-chelsy-1.test.js, « l’Agenda de Chelsy dit « dès réception » » : Première étape : « ce n'est pas le mot de passe » ; aucun message ne demande le code"
+   },
+   {
+    "cas": "Obligations des sociétés suivies (liste fermée de quinze)",
+    "fait": true,
+    "preuve": "suite complète, dont tests/calendrier-obligations-2027.test.js : Essais de l'agenda des sociétés, du registre et des écrans : 0 échec avec cette ligne sans obligation"
+   },
+   {
+    "cas": "Courrier jamais reçu (perdu ou envoyé à une ancienne adresse du siège)",
+    "fait": true,
+    "preuve": "tests/acces-impots-chelsy-1.test.js, « l’Agenda de Chelsy dit « dès réception » » : Troisième étape : vérifier l'adresse du siège puis refaire la demande, aucun délai postal"
+   },
+   {
+    "cas": "La 2777 de décembre se dépose le 15/01/2027 depuis l'espace professionnel, avant le premier rappel de cette ligne",
+    "fait": true,
+    "preuve": "tests/acces-impots-chelsy-1.test.js, « l’Agenda de Chelsy dit « dès réception » » : Titre « dès réception », deuxième étape sur la 2777 du 15/01/2027"
+   },
+   {
+    "cas": "Qui le fait : ligne sans obligation",
+    "fait": true,
+    "preuve": "tests/acces-impots-chelsy-1.test.js, « l’Agenda de Chelsy dit « dès réception » » : Agenda : faitPar « toi », geste « taper le code reçu par courrier »"
+   },
+   {
+    "cas": "Demande refaite plus tard",
+    "fait": true,
+    "preuve": "tests/acces-impots-chelsy-1.test.js, « date = jour de la demande lu dans la source + 60 jours » : L'essai refuse deux lignes « acces-impots-chelsy »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "sans objet : aucune lecture de document par le code",
+   "service_sature": "sans objet : aucun appel réseau, la ligne vient de config/calendrier.json",
+   "donnee_absente": "tests/acces-impots-chelsy-1.test.js, « à venir, rappelée dès le 26/01/2027 » : date de saisie absente, la ligne reste à faire puis passe en retard"
+  },
+  "tests": "Suite complète sur la version finale, en trois parties, le 27/12/2026 : 10 571 réussis, 0 échec, plus les sept essais .mjs à 0 ; types : 0 erreur. La recette relance tout.",
+  "retour_arriere": "git revert du lot : une ligne de configuration et une règle « qui fait », aucune donnée en base",
+  "controle_en_ligne": "Après la mise en ligne, sans rien modifier : Agenda de Chelsy, ligne au 25/02/2027 « à venir », lien impots.gouv, quatre étapes, « toi »."
+ }
+}

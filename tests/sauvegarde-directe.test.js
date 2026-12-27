@@ -225,6 +225,21 @@ test('comparaison des deux voies : même contenu dans un autre ordre = identique
   assert.equal(comparer(a, [a[0]]).pareil, false); assert.equal(comparer(a, [...a, a[0]]).pareil, false);
 });
 
+test('dimanche, « sans_export » : copie ordinaire à la main ; sans la case, vide ou autre valeur : export gardé ; un autre jour : aucun effet', () => {
+  const y = lire('.github/workflows/sauvegarde.yml'), i = y.indexOf('- name: Jour de l'), etape = y.slice(i, y.indexOf('\n      - ', i));
+  const jour = (/** @type {string} */ quand, /** @type {Record<string, string>} */ env = {}) => {
+    const f = mkdtempSync(tmpdir() + '/j-') + '/o', p = spawnSync('bash', ['-e', '-c', etape.split('run: |\n')[1]], { encoding: 'utf8', env: { PATH: process.env.PATH, GITHUB_OUTPUT: f, MAINTENANT: String(Date.parse(quand) / 1000), ...env } });
+    assert.equal(p.status, 0); return [readFileSync(f, 'utf8').trim(), /export du dimanche sauté à la demande/.test(p.stdout)];
+  };
+  const DIM = '2026-12-27T08:00:00Z', LUN = '2026-12-28T08:00:00Z';
+  assert.deepEqual(jour(DIM, { SANS_EXPORT: 'true' }), ['dimanche=0', true]);
+  for (const v of ['', 'false', 'oui', 'TRUE']) assert.deepEqual(jour(DIM, { SANS_EXPORT: v }), ['dimanche=1', false], v);
+  assert.deepEqual(jour(DIM), ['dimanche=1', false], 'nuit prévue ou relancée : aucune case');
+  assert.deepEqual([jour(LUN, { SANS_EXPORT: 'true' }), jour(LUN)], [['dimanche=0', false], ['dimanche=0', false]]);
+  assert.match(etape, /env:\n\s+SANS_EXPORT: \$\{\{ inputs\.sans_export \}\}/);
+  assert.match(y, /\n {6}sans_export:\n {8}description: .*\n {8}type: boolean\n {8}default: false\n/);
+});
+
 test('robot : lectures par le relais, ancienne voie au choix ; appli en pause = avertissement ; export le dimanche de Paris', () => {
   const y = lire('.github/workflows/sauvegarde.yml');
   assert.match(y, /LIRE: \$\{\{ inputs\.voie == 'mon-qg' && 'bash scripts\/lire-qg\.sh' \|\| 'node scripts\/lire-base\.mjs' \}\}/);

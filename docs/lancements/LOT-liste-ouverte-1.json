@@ -1,0 +1,119 @@
+{
+ "lot": "liste-ouverte-1",
+ "demande": [
+  "Coordinateur, 24/12/2026 : maquette par groupe pour 2026 « avec la liste qui ne se ferme plus quand l'appli est mise à jour »",
+  "Coordinateur, 27/12/2026 : préparer le point « une mise à jour de l'appli ne ferme plus la liste », sans rien envoyer pendant le gel de 7 h"
+ ],
+ "existant": "compta/preuves/sans-justificatif-liste.js › etatDuJournal ferme la liste (code « a-recalculer ») dès que l'une des cinq sources du journal rangé diffère : jeu de classement, verdicts, libellés, réglages, versions du programme. vueSansJustificatif sait déjà montrer la liste sans totaux (code « choix-a-calculer », refusEncoreValables). api/_compta_sans_justificatif.js relit et recontrôle tout à chaque enregistrement. Le juge du journal (compta/preuves/sans-justificatif.js) rejuge chaque choix à chaque calcul et refuse ce qui n'est plus permis. Essayé sur le code actuel le 27/12 (monde d'essai inventé) : une seule version changée, une version ajoutée, plafond changé ou part privée ajoutée = liste fermée et enregistrement refusé (409)",
+ "methode": "Fermer seulement quand les données ont changé (classement, verdicts, libellés). Si elles sont identiques et que seuls les réglages ou les versions du programme diffèrent : nouveau code « appli-mise-a-jour », liste lisible, enregistrement et annulation permis, charges et attente toujours null, choix montrés comme pour « choix-a-calculer » (refus du dernier calcul gardés, le reste « pas-calculee »). Ce code passe avant « choix-a-calculer » et « totaux-non-surs ». La liste vient du dernier calcul ; logements proposés, natures et plafond viennent des réglages du jour (une dépense au-dessus du plafond du dernier calcul ou de celui du jour perd les natures à plafond). Un choix enregistré n'entre dans aucun total avant le prochain calcul, qui le rejuge avec le nouveau programme : s'il n'est plus permis, il est refusé et montré dans « à revoir », comme aujourd'hui. Garde-fou de forme : reglages_sha doit être une empreinte, versions une liste, et chaque ligne examinée doit avoir ligne, code, refus_compter et plafond de la bonne forme ; sinon « a-recalculer », comme aujourd'hui. Écran : une phrase de plus dans ETATS, et sur l'écran de fin jamais « C'est terminé » ni « Aucun justificatif manquant » dans cet état. Grand livre et cases LMNP inchangés : ils montrent des chiffres et restent fermés. Écartées : ne rien comparer du tout (un ancien total passerait pour juste) ; laisser la liste en lecture seule (on ne pourrait toujours pas avancer) ; relancer le calcul à l'ouverture (trop lourd pour l'hébergement gratuit) ; garder la liste ouverte quand la banque ou le classement a changé (une ligne disparue ou modifiée serait proposée). Limite écrite : si le calcul suivant est refusé (année validée, journal figé) ou échoue, la liste reste ouverte sans totaux ; les choix y restent « pas-calculee », jamais comptés",
+ "preuve_de_fin": "Un essai par cas et par panne, rouge avant le code, sur le vrai calcul du journal en mémoire ; l'écran de fin et la phrase essayés dans Chromium ; npm test à 0 échec ; en ligne, en lecture seule : après une mise à jour et avant le calcul suivant, la liste garde le même nombre de dépenses et aucun total",
+ "cas_reels": [
+  {
+   "cas": "Nouvelle version d'un module en ligne, même banque, même classement, mêmes verdicts, aucun choix",
+   "attendu": "code appli-mise-a-jour, mêmes dépenses et mêmes natures qu'avant, charges et attente null",
+   "piege": false
+  },
+  {
+   "cas": "Un module ajouté à la liste des versions",
+   "attendu": "même résultat : liste ouverte, totaux cachés",
+   "piege": false
+  },
+  {
+   "cas": "Réglage de plafond baissé par la mise à jour, mêmes données",
+   "attendu": "liste ouverte, totaux cachés ; une dépense au-dessus du nouveau plafond ne propose plus les petites fournitures, les choisir est refusé (nature-refusee)",
+   "piege": true
+  },
+  {
+   "cas": "Réglage changé : un logement reçoit une part privée",
+   "attendu": "liste ouverte, ce logement n'est plus proposé, le choisir est refusé (logement-a-dire), rien n'est écrit",
+   "piege": true
+  },
+  {
+   "cas": "Mise à jour, puis « Valider sans justificatif », « Ne pas compter » et « Annuler »",
+   "attendu": "chacun est enregistré comme avant, le choix est « pas-calculee », aucun total affiché",
+   "piege": false
+  },
+  {
+   "cas": "Choix enregistré pendant cet état, puis calcul refait avec un programme qui le refuse",
+   "attendu": "jamais compté : refusé avec sa raison et montré « à revoir »",
+   "piege": true
+  },
+  {
+   "cas": "Choix comptés au dernier calcul, puis mise à jour",
+   "attendu": "choix gardés, montrés « pas-calculee », jamais « comptee » ; un choix déjà refusé reste refusé avec sa raison",
+   "piege": true
+  },
+  {
+   "cas": "Mise à jour et choix nouveau en même temps",
+   "attendu": "code appli-mise-a-jour, totaux cachés, la dépense tranchée sort de la liste",
+   "piege": true
+  },
+  {
+   "cas": "Mise à jour alors que les totaux n'étaient déjà pas sûrs",
+   "attendu": "code appli-mise-a-jour, liste ouverte, totaux cachés",
+   "piege": true
+  },
+  {
+   "cas": "Mise à jour et classement, liens, verdicts ou libellés de banque refaits aussi",
+   "attendu": "a-recalculer, liste fermée, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Mise à jour, et le journal rangé a une ancienne forme (ligne examinée sans refus_compter, sources sans versions ou sans empreinte des réglages)",
+   "attendu": "a-recalculer, jamais une dépense montrée validable faute de l'information",
+   "piege": true
+  },
+  {
+   "cas": "Mise à jour, aucune dépense à trancher et aucun choix",
+   "attendu": "écran de fin « Rien d’autre à choisir », jamais « Aucun justificatif manquant » ni « C’est terminé » : le prochain calcul peut en trouver",
+   "piege": true
+  },
+  {
+   "cas": "Mise à jour, réglages sans le bloc des dépenses sans justificatif",
+   "attendu": "code reglages-absents, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Calcul refait après la mise à jour",
+   "attendu": "code et totaux redeviennent ceux du calcul, sans rien d'autre à faire",
+   "piege": false
+  },
+  {
+   "cas": "Grand livre et cases LMNP après une mise à jour",
+   "attendu": "inchangés : toujours fermés, aucun ancien chiffre montré",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "journal tronqué ou d'une autre forme : a-recalculer, liste fermée ; choix illisibles : decisions-illisibles, comme aujourd'hui",
+  "service_sature": "lecture de la base ratée : réponse 503 et bouton Réessayer, comme aujourd'hui ; écriture ratée : « rien n'est enregistré », comme aujourd'hui",
+  "donnee_absente": "journal, classement, verdicts ou banque absents : pas-calcule ou a-recalculer, jamais une liste vide ; versions ou empreinte des réglages absentes : a-recalculer"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent af26f79f2aba8268f (relecteur neuf)",
+  "verdict": "pro",
+  "avis": "Aucun bloquant. Au codage : réécrire les essais existants qui exigent « a-recalculer » pour réglages et versions ; plafond du jour (fiche corrigée) ; année validée ou calcul en échec (limite écrite) ; exiger chaque champ de la ligne examinée ; garder les refus du dernier calcul ; écran de fin essayé sans choix et avec choix, sans papier attendu"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "SJ-1 à SJ-5 sur main (86e9e611)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/sans-justificatif-liste.js, public/sans-justificatif*.js et leurs essais : lots de ce fil seulement ; branche partie d'origin/recette, égale à main (12115b9f5)"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune donnée ni accès nouveau : le journal rangé porte déjà les sources comparées"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "ancien total pris pour juste : charges et attente null dans cet état ; choix devenu interdit : rejugé et refusé au calcul suivant, jamais compté avant ; forme ancienne : fermée"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : la liste se referme à chaque mise à jour, aucun choix n'est perdu, aucune donnée en base à défaire"
+  }
+ }
+}

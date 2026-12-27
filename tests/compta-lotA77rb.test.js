@@ -63,8 +63,8 @@ test('dates absentes, illisibles, à l\'envers ou contradictoires : jamais une r
   ecarte(F([[l, ...V]], { connus: [connu(l, '2027-03-05', '2027-03-09', { douteux: true })] }), PRECEDENT);
 });
 
-test('séjour à cheval et séjour de l\'exercice : règles inchangées', () => {
-  const l = B('a', 4000, 0), r = F([[l, '29 décembre 2030', '4 janvier 2031']], { connus: [connu(l, '2030-12-29', '2031-01-04')] }); assert.match(r.od[0].lignes[0].raison, /nuits d'un autre exercice/); assert.equal(fam(r).brut_a_cheval, 4000); // inventé
+test('séjour à cheval sur l\'ouverture : partagé par nuits, jamais une régularisation', () => {
+  const l = B('a', 4000, 0), r = F([[l, '29 décembre 2030', '4 janvier 2031']], { connus: [connu(l, '2030-12-29', '2031-01-04')] }); assert.match(r.od[0].lignes[0].raison, /partagé par nuits/); assert.doesNotMatch(r.od[0].lignes[0].raison, /séjour ancien/); assert.deepEqual([fam(r).brut_a_cheval, fam(r).brut_ecrit, fam(r).nuits_avant[0].brut], [0, 2000, 2000]); // inventé
 });
 
 test('raisons et totaux : pas de brut à cheval, famille incomplète ; doutes du paiement et de la taxe gardés', () => {

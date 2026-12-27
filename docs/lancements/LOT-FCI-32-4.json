@@ -1,0 +1,165 @@
+{
+  "lot": "FCI-32-4",
+  "demande": [
+    "Ordre du coordinateur du 27/12 (Franck : « je veux arriver rapidement à 75 sur 82 ») : reprendre FCI 2025, étape 32 (TVA), puis 78 et 34.",
+    "Critère de l'étape 32 changé par Franck le 27/12 (« oui », texte gardé hors du dépôt public, feuille de route action 32) : les 28 cases ont une valeur et un statut, chaque trimestre « à comparer : CA3 introuvable » ; contrôle annuel au centime : collectée − déductible de l'appli sur l'année − crédit reporté d'ouverture + crédit à reporter final = somme des prélèvements DGFIP « 3310CA3 » rattachés à l'exercice lus en banque ; égal = prouvé, sinon écart chiffré avec sa cause ligne par ligne ou « à prouver ».",
+    "Reprise du lot 32-3 (mis de côté le 23/12 après deux avis « non », aucun code) sous ce nouveau critère, avec un relecteur neuf : périodicité reconstituée d'après les prélèvements, paiements rattachés par le mois du motif, valeur dans chaque case (part lue), contrôle annuel ; aucune case « prouvee » par la seule banque.",
+    "Test avant le code ; relecture du code par un autre agent ; essais sur les vraies données hors du dépôt ; aucun montant réel dans le dépôt."
+  ],
+  "existant": "compta/faits/ca3-entite.js (calculerCa3, ca3-entite-2 : 28 cases, raisons fermées, débits 3310CA3 non attribués) et api/_compta_faits_tva.js (rangerTvaEntite, jeu tva-<entité>, appelé par api/_compta_faits_releves.js après le classement) ; config/classement-entites.json › FCI.tva (motifPaiement, familles, comptes hors suivi) ; tests/fci32-1-ca3.test.js. Aucun autre lecteur du jeu tva-<entité> (grep api, compta, scripts, public, pc). Classement provisoire de l'exercice suivant : lot 2026-prov-2 sur main. Cherché le 27/12 dans le code, la feuille de route, refaire-zero/fci/chemin-32-78a.md, cas-32-3.md, tva-2025-trimestres.md, tva-deductible-2025.md.",
+  "preuve_de_fin": "Tests écrits avant le code sur données inventées, un par cas réel et par panne ; npm test complet 0 échec ; essai hors du dépôt sur les vraies lignes 2025 de FCI : 28 cases avec valeur non vide et statut, périodicité « a-comparer » reconstituée, prélèvement de janvier écarté, paiements du 2e et 3e trimestre rattachés, contrôle annuel calculé avec son écart et ses causes listées ; relecture du code « pro » ; après mise en ligne et passage FCI 2025 : jeu tva-fci 2025 lu en base en lecture seule.",
+  "cas_reels": [
+    {
+      "cas": "Trimestre dont la déclaration est payée par un prélèvement DGFIP imprimant « TVA1-MMAAAA-3310CA3 », MM = mois qui suit la fin du trimestre, sur un relevé lu de l'exercice.",
+      "attendu": "Case paiement du trimestre = montant du prélèvement (centimes), statut « a-comparer », raison « CA3 déposée introuvable », clé de la ligne dans les preuves.",
+      "piege": false
+    },
+    {
+      "cas": "Prélèvement de janvier de l'exercice dont le motif vise janvier de l'exercice : il paie la déclaration du dernier trimestre de l'exercice précédent.",
+      "attendu": "Jamais compté en paiement de l'exercice ; listé à part « paiement de l'exercice précédent » avec sa clé ; contrôle annuel sans lui.",
+      "piege": true
+    },
+    {
+      "cas": "Périodicité de l'exercice non lue dans une pièce, mais tous les prélèvements « 3310CA3 » de l'exercice et du début de l'exercice suivant tombent en janvier, avril, juillet ou octobre.",
+      "attendu": "Périodicité « trimestrielle » reconstituée d'après les prélèvements, statut « a-comparer », jamais « prouvee » ; un seul motif hors de ces mois = périodicité « à prouver », aucun rattachement.",
+      "piege": true
+    },
+    {
+      "cas": "Trimestre sans aucun prélèvement « 3310CA3 » au mois de dépôt, relevés lus sur toute la période et aucun compte hors suivi actif.",
+      "attendu": "Paiement = 0, « a-comparer » (« aucun prélèvement lu : trimestre en crédit ou à zéro, CA3 introuvable ») ; jamais « prouvee ».",
+      "piege": false
+    },
+    {
+      "cas": "Dernier trimestre de l'exercice : son prélèvement tombe en janvier de l'exercice suivant, lu dans le classement (définitif ou provisoire) de l'exercice suivant.",
+      "attendu": "Paiement du dernier trimestre lu dans ce classement ; classement de l'exercice suivant absent ou qui ne couvre pas le mois de dépôt = « à prouver : banque de l'exercice suivant non lue ».",
+      "piege": true
+    },
+    {
+      "cas": "Prélèvement « 3310CA3 » d'avril de l'exercice suivant (premier trimestre suivant), seul prélèvement lu en début d'exercice suivant.",
+      "attendu": "Jamais rattaché au dernier trimestre de l'exercice ; ignoré par l'exercice.",
+      "piege": true
+    },
+    {
+      "cas": "Encaissements de factures émises reliés et d'autres non reliés dans le même trimestre.",
+      "attendu": "Collectée et base HT : valeur = somme des factures reliées comptées, statut « a-prouver », chaque encaissement non relié écrit avec sa date et son montant dans un champ « manque » ; plus jamais de valeur vide.",
+      "piege": false
+    },
+    {
+      "cas": "Paiements de fournisseurs non reliés à une facture lue (famille bloquante) dans un trimestre où des frais bancaires ont leur TVA lue.",
+      "attendu": "Déductible : valeur = TVA lue des frais bancaires reliés, statut « a-prouver », chaque débit bloquant (fournisseurs, notes de frais, sans règle) écrit dans « manque » avec date et montant ; les factures d'achat ne sont pas lues par ce lot (lot achats à part) : leurs débits restent dans « manque ».",
+      "piege": false
+    },
+    {
+      "cas": "Période couverte par un compte hors suivi (compte sans relevé de l'exercice, jusqu'à sa date de fin).",
+      "attendu": "Cases des trimestres touchés « a-prouver » avec la raison du compte ; la valeur reste celle des lignes lues ; le contrôle annuel le cite comme cause possible, sans montant.",
+      "piege": true
+    },
+    {
+      "cas": "Crédit de TVA : collectée moins déductible négative dans un trimestre, reportée au suivant.",
+      "attendu": "Crédit à reporter = valeur positive, nette due = 0, crédit reporté du trimestre suivant = même valeur, statut le pire des composantes ; crédit reporté du premier trimestre = « à prouver » s'il n'est pas lu (prélèvement de janvier : voir cas 2).",
+      "piege": false
+    },
+    {
+      "cas": "Contrôle annuel quand toutes les composantes sont égales : collectée − déductible − crédit reporté d'ouverture + crédit à reporter final = somme des prélèvements rattachés à l'exercice.",
+      "attendu": "Contrôle « prouvee » seulement si l'écart vaut 0 ET qu'aucune entrée n'est « a-prouver » (collectée, déductible, crédit d'ouverture, crédit final, paiements, périodicité) ; sinon le pire statut des entrées. Les deux côtés et l'écart toujours écrits ; les cases trimestrielles restent « a-comparer » au mieux (CA3 introuvable).",
+      "piege": false
+    },
+    {
+      "cas": "Contrôle annuel avec écart (encaissements non reliés, débits sans facture, prélèvements non rattachés).",
+      "attendu": "Écart chiffré au centime ; causes = lignes lues des champs « manque » (date, montant, raison) et causes possibles sans montant (compte hors suivi, OD du cabinet non lues, ligne 29 non lue, facture comptée par l'appli mais non déclarée ou déclarée un autre trimestre, pénalité sous le même motif) ; jamais une sélection de lignes dont la somme tombe juste ; contrôle « a-prouver » ; jamais forcé à l'égalité.",
+      "piege": true
+    },
+    {
+      "cas": "Prélèvement DGFIP de famille impôt sans le motif « 3310CA3 » (impôt sur les sociétés, CFE, pénalité).",
+      "attendu": "Jamais compté en paiement de TVA ; hors contrôle annuel.",
+      "piege": true
+    },
+    {
+      "cas": "Deux prélèvements « 3310CA3 » au même mois de dépôt (rejet puis représentation, ou complément).",
+      "attendu": "Valeur = somme des deux, statut « a-prouver » (« plusieurs prélèvements »), les deux clés dans les preuves ; un remboursement DGFIP en crédit portant le même motif est soustrait et écrit.",
+      "piege": true
+    },
+    {
+      "cas": "Exercice tenu par Mon QG (au moins fec.premierExercice) ou société sans règles de TVA.",
+      "attendu": "Inchangé : sans objet ou refus, aucun jeu écrit.",
+      "piege": true
+    },
+    {
+      "cas": "Montants : tous en centimes entiers ; jeu classement et autres jeux non touchés.",
+      "attendu": "Aucun nombre à virgule ; classement, journal, liasse inchangés (seul le jeu tva-<entité> change, nouvelle version de code).",
+      "piege": false
+    },
+    {
+      "cas": "Case calculée dont une composante est « à prouver » (nette due, crédit à reporter, crédit reporté des trimestres 2 à 4), toujours vrai ici car les OD « TVA sur frais » et « régul » du cabinet ne sont pas lues.",
+      "attendu": "Valeur = même calcul sur les parts lues des composantes (jamais vide, jamais devinée), statut « a-prouver », raison « calculée sur des parts lues : composante à prouver » plus les raisons des composantes.",
+      "piege": true
+    },
+    {
+      "cas": "Crédit reporté du premier trimestre sans pièce qui le lise (déclaration du dernier trimestre de l'exercice précédent introuvable).",
+      "attendu": "Valeur 0 « part lue, aucune pièce », statut « a-prouver » ; le contrôle annuel qui l'utilise est « a-prouver » même si ses deux côtés sont égaux.",
+      "piege": true
+    },
+    {
+      "cas": "Couverture du mois de dépôt dans le classement de l'exercice suivant (définitif s'il existe, sinon provisoire).",
+      "attendu": "Vérifiée sur les dates des relevés lus (du 1er au dernier jour du mois de dépôt, tous comptes suivis), jamais sur le drapeau « complet » ; non couvert = paiement « à prouver : mois de dépôt non couvert » ; la clé du classement lu va dans les preuves et dans l'empreinte du jeu.",
+      "piege": true
+    },
+    {
+      "cas": "Prélèvement imprimant « 3310CA3 » rangé hors de la famille impôts (famille sans règle ou autre).",
+      "attendu": "Motif cherché dans toutes les familles ; une ligne trouvée hors de la famille impôts est listée « hors famille impôts » et rend la périodicité et le contrôle annuel « à prouver », sans être comptée en paiement.",
+      "piege": true
+    },
+    {
+      "cas": "Périodicité « à prouver » (un prélèvement au moins hors de janvier, avril, juillet, octobre).",
+      "attendu": "Aucun paiement rattaché, tous listés « non attribués », contrôle annuel « à prouver » avec cette raison.",
+      "piege": true
+    },
+    {
+      "cas": "Encaissement dont le libellé cite une facture déjà soldée, ou facture émise en deux versions sous le même numéro.",
+      "attendu": "Comportement du classement inchangé (la ligne est reliée à la preuve que donne le classement) ; si la somme reliée diffère du TTC imprimé, la facture n'est pas comptée et sa ligne va dans « manque » (raison « partiel »), jamais une version choisie par le calcul de TVA.",
+      "piege": true
+    },
+    {
+      "cas": "Statut de chaque trimestre.",
+      "attendu": "Champ « statut » du trimestre = « a-comparer : CA3 introuvable » si ses 7 cases sont au mieux « a-comparer », sinon « a-prouver » avec la liste des cases « a-prouver » ; écart entre paiement et nette due du trimestre écrit (champ « ecart_paiement »), sans changer les statuts.",
+      "piege": false
+    },
+    {
+      "cas": "Compte hors suivi actif pendant le mois de dépôt (pas seulement pendant le trimestre), ou dernier trimestre débité après le mois de son motif.",
+      "attendu": "La case paiement juge la présence d'un compte hors suivi sur le mois de dépôt et au-delà jusqu'à la date du débit lu ; couverture de l'exercice suivant vérifiée jusqu'à la date du débit ; motif cherché hors famille impôts aussi dans les lignes de l'exercice suivant, bornées à cette période.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Motif du prélèvement absent ou illisible : la ligne reste un impôt non rattaché, jamais devinée ; motif partiel (« 3310CA3 » sans « TVA1-MMAAAA ») : listé « non attribué » ; montant non entier : refus du calcul (erreur rendue), aucun jeu écrit.",
+    "service_sature": "Base injoignable en lisant le classement de l'exercice suivant ou en rangeant le jeu : erreur rendue au robot, qui la dit en rouge ; aucun jeu partiel ; le classement de l'exercice n'est pas touché (même try/catch qu'aujourd'hui).",
+    "donnee_absente": "Classement de l'exercice suivant absent : paiement du dernier trimestre « à prouver : banque de l'exercice suivant non lue » et contrôle annuel « à prouver » ; factures émises ou d'achat non lues : valeur de la part lue (0 possible) et chaque ligne écrite dans « manque » ; motif de config absent : comportement d'aujourd'hui (paiements « à prouver »)."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent abb4e4810f4cb199b (expert-comptable et lead développeur, indépendant de l'auteur ; 1er avis « non » de l'agent affcb54e4ca463519 sur la version précédente, GRAVE corrigé : valeur des cases calculées sur des parts lues)",
+    "verdict": "pro",
+    "avis": "Les cas réels couvrent les pièges connus : prélèvement de janvier de l'exercice, avril de l'exercice suivant, périodicité reconstituée sans jamais être prouvée, dernier trimestre lu dans le classement suivant avec sa couverture vérifiée sur les dates, valeurs de parts lues avec un champ « manque ». Les pannes sont traitées sans jeu partiel. Avant le code, il faut écrire la condition exacte du statut « prouvee » du contrôle annuel : écart nul et aucune entrée « à prouver ». Il faut aussi définir le statut de chaque trimestre. Les causes de l'écart sont des lignes lues ou des causes possibles sans montant, jamais une somme ajustée pour tomber juste. Pour la case paiement, la présence d'un compte hors suivi se juge sur le mois de dépôt. (Ces quatre points sont ajoutés aux cas 11, 12, 23 et 24 avant le code.)"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots 32-1a et 32-2 sur main (ca3-entite-2) ; classement FCI 2025 en base ; classement provisoire FCI 2026 en base depuis le 27/12 (lot 2026-prov-2) ; critère de 32 changé par Franck le 27/12."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Branches distantes regardées le 27/12 : aucune ne change compta/faits/ca3-entite.js ni api/_compta_faits_tva.js depuis 3 jours ; api/_compta_faits_releves.js : seule la ligne d'appel de la TVA change (l. 179)."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Jeux classement-fci 2025 et classement-provisoire-fci 2026 lisibles en base (outil Supabase, lecture seule) ; factures émises en faits ; essais hors du dépôt."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Seul le jeu tva-<entité> change (aucun autre lecteur) ; version de code nouvelle ; aucune case « prouvee » sans CA3 ; janvier de l'exercice écarté ; avril de l'exercice suivant jamais rattaché ; exercices tenus par Mon QG inchangés."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; l'ancien jeu tva-fci reste en base, le prochain passage réécrit l'ancien calcul."
+    }
+  }
+}

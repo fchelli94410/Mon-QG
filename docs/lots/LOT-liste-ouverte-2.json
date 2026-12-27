@@ -1,0 +1,107 @@
+{
+ "lot": "liste-ouverte-2",
+ "auteur": "fil Claude « Avancer quand un papier manque »",
+ "relecteur": "agent a1a1b48b1ad4aec96",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "cce05063940b493ddc6760527b469569871d24d1",
+ "relu": "7ee378c54655e0200117842d5ab967793151b4ca",
+ "refus": [],
+ "rapport": "docs/lots/LOT-liste-ouverte-2-relecture.md",
+ "rapport_sha256": "acf13a8b87afc6ed77ec573b5c1e0066a0ff57847eb4348c17f004eb83bd658a",
+ "regles_comptables": "aucune : affichage d'une liste ; aucun compte, montant ni refus ne change, le classement et le journal gardent leur contrôle de version",
+ "fin": {
+  "points": [
+   {
+    "demande": "Coordinateur, 27/12/2026 : le petit lot « une nouvelle version du contrôle des pièces ne ferme plus la liste »",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-liste-ouverte-2.test.js (8 essais) : verdicts d'une autre version, de même forme et sur les mêmes données : la liste reste ouverte, totaux cachés jusqu'au calcul suivant"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Nouvelle version du juge des pièces en ligne, mêmes verdicts rangés, même banque, aucun choix",
+    "fait": true,
+    "preuve": "Version plus ancienne posée sur les verdicts : mêmes dépenses, logements, natures et réserves qu'avant, charges et attente null (essai « plus ancienne ou plus récente »)"
+   },
+   {
+    "cas": "Retour à une version plus ancienne de l'appli (verdicts rangés par une version plus récente)",
+    "fait": true,
+    "preuve": "Version « verdicts-99 » : même résultat (même essai)"
+   },
+   {
+    "cas": "Nouvelle version du juge, puis « Valider sans justificatif », « Ne pas compter » et « Annuler »",
+    "fait": true,
+    "preuve": "Trois gestes acceptés (200), choix « pas-calculee », totaux null (essai « valider, ne pas compter, annuler »)"
+   },
+   {
+    "cas": "Choix enregistré dans cet état, puis la nouvelle version du juge trouve un papier, classement et journal refaits",
+    "fait": true,
+    "preuve": "Choix accepté puis, classement et journal refaits : charges sans justificatif à zéro, « refusee » avec papier-possible (pièce citée) et papier-retrouve (pièce reliée)"
+   },
+   {
+    "cas": "Choix comptés ou refusés au dernier calcul, puis nouvelle version du juge",
+    "fait": true,
+    "preuve": "Compté et pas compté montrés « pas-calculee » ; le refus garde papier-possible (essai « choix du dernier calcul »)"
+   },
+   {
+    "cas": "Dépense dont l'ancien juge citait une pièce",
+    "fait": true,
+    "preuve": "Code papier-possible gardé sur la ligne, la compter : 400 papier-possible (premier essai)"
+   },
+   {
+    "cas": "Nouvelle version du juge et verdicts refaits, mais journal pas encore recalculé",
+    "fait": true,
+    "preuve": "Verdicts refaits, journal ancien : a-recalculer, avant et après le nouveau classement (essai « papier trouvé »)"
+   },
+   {
+    "cas": "Autre version du juge et verdicts rangés pour une autre banque ou d'autres liens",
+    "fait": true,
+    "preuve": "Autre banque, autres liens : a-recalculer, enregistrer 409, rien écrit (essai « données différentes »)"
+   },
+   {
+    "cas": "Verdicts d'une autre version, d'une forme inconnue (mot de verdict nouveau, pieces absente ou pas une liste, ligne absente, verdict vide)",
+    "fait": true,
+    "preuve": "Mot nouveau ou vide, pieces absente ou texte, ligne absente, vide ou nombre, verdict null : a-recalculer, 409 ; refusés aussi quand l'empreinte ne bouge pas (essai « verdictsDeLaListe »)"
+   },
+   {
+    "cas": "Verdicts rangés sans version, version vide ou qui n'est pas un texte",
+    "fait": true,
+    "preuve": "Version absente, null, vide, nombre, liste : a-recalculer, 409 (même essai que les données différentes)"
+   },
+   {
+    "cas": "Même version du juge, verdicts à jour",
+    "fait": true,
+    "preuve": "Avant le changement : a_jour vrai ; verdictsDeLaListe rend exactement verdictsDuJeu, sans marque"
+   },
+   {
+    "cas": "Classement, journal et grand livre avec des verdicts d'une autre version",
+    "fait": true,
+    "preuve": "verdictsDuJeu dit non ; le journal s'arrête en classement-perime ; seul api/_compta_sans_justificatif.js lit la nouvelle fonction, donc grand livre et classement gardent leur code inchangé"
+   },
+   {
+    "cas": "Calcul refait après la nouvelle version du juge",
+    "fait": true,
+    "preuve": "Version remise et journal recalculé : vue identique à celle d'avant (premier essai)"
+   },
+   {
+    "cas": "Journal recalculé seul, avant que la nouvelle version du juge soit repassée",
+    "fait": true,
+    "preuve": "Calcul lancé avec des verdicts d'une autre version : classement-perime, puis journal-en-erreur, liste fermée, aucun chiffre"
+   },
+   {
+    "cas": "Autre version du juge et, en même temps, un choix nouveau ou des totaux déjà pas sûrs",
+    "fait": true,
+    "preuve": "Choix nouveau, puis totaux pas sûrs : appli-mise-a-jour dans les deux cas, liste ouverte, totaux null"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/sans-justificatif-liste-ouverte-2.test.js : verdicts de forme inconnue, liste fermée et enregistrement refusé (409)",
+   "service_sature": "tests/sans-justificatif-3.test.js « lecture ratée » (503) et tests/sans-justificatif-4.test.js « écriture ratée », inchangés et verts",
+   "donnee_absente": "tests/sans-justificatif-liste-ouverte-2.test.js : version absente ou vide ; verdicts absents : tests/sans-justificatif-liste-ouverte.test.js"
+  },
+  "tests": "npm test complet du 27/12/2026 sur la version relue : 10 820 essais, 10 567 réussis, 253 sautés, 0 échec",
+  "retour_arriere": "git revert du lot : la liste se referme à chaque nouvelle version du contrôle des pièces ; aucun choix perdu, rien à défaire en base",
+  "controle_en_ligne": "en lecture seule, après la mise en ligne : la page des dépenses sans justificatif 2025 montre le même nombre de dépenses qu'avant ; l'effet propre du lot ne se voit qu'à la prochaine version du contrôle des pièces"
+ }
+}

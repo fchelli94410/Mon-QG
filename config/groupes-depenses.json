@@ -1,0 +1,18 @@
+{
+  "_source": "Lot choix-groupe-1 (27/12/2026), maquette « un choix par groupe » acceptée le 27/12/2026 : ne sert qu'à ranger à l'écran les dépenses sans justificatif, jamais à classer ni à compter. groupes : le premier qui convient gagne ; regles = identifiants de config/classement.json, mots = mots entiers qui commencent le nom imprimé ; virement : accepte aussi les virements ; seul : le libellé ne dit pas qui est payé, rien n'est coché d'avance. mots_mode, encaisseurs : mots en tête du libellé qui ne nomment personne ; segments_vides : morceaux du libellé sans nom. Aucune donnée réelle ici.",
+  "groupes": [
+    { "id": "copropriete", "titre": "Charges de copropriété", "regles": ["copro-cbv", "copro-stm", "copro-mtv"], "mots": ["syndic", "sdc", "copropriete"], "virement": true },
+    { "id": "assurance-prets", "titre": "Assurance des prêts", "regles": ["assur-pret-caae", "assur-pret-mi", "assur-pret-kereis", "assur-pret-caci"], "mots": [] },
+    { "id": "prets", "titre": "Prêts", "regles": ["pret-lcl-autre"], "mots": [] },
+    { "id": "impots", "titre": "Impôts et amendes", "regles": ["tf", "th", "cfe"], "mots": ["impf", "impot", "impots", "dgfip", "finances publiques", "direction generale des finances", "amende", "amendes", "antai"] },
+    { "id": "amazon", "titre": "Amazon", "regles": ["amazon"], "mots": ["amazon", "amzn"] },
+    { "id": "service-paiement", "titre": "Services de paiement", "regles": ["paypal-prlv"], "mots": ["paypal", "wise", "revolut", "revolut me", "remitly", "mangopay", "leetchi", "lydia", "skrill", "western union", "moneygram"], "seul": true },
+    { "id": "poste", "titre": "La Poste", "regles": [], "mots": ["la poste", "laposte"] },
+    { "id": "bricolage", "titre": "Magasins de bricolage et maison", "regles": ["bricolage"], "mots": [] },
+    { "id": "restaurants", "titre": "Restaurants et cafés", "regles": [], "mots": ["restaurant", "resto", "brasserie", "pizzeria", "bistrot", "cafe", "snack", "boulangerie"] },
+    { "id": "abonnements", "titre": "Internet, téléphone, logiciels", "regles": [], "mots": ["sfr", "orange sa", "bouygues telecom", "free mobile", "ovh", "microsoft", "google", "apple com"] }
+  ],
+  "mots_mode": ["par", "carte", "cb", "achat", "paiement", "prlv", "prelevement", "sepa", "europeen", "core", "rcur", "facture"],
+  "encaisseurs": ["sumup", "zettle", "stripe", "adyen", "worldline", "mgp"],
+  "segments_vides": ["commerce electronique", "suite"]
+}

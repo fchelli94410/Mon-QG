@@ -104,7 +104,7 @@ test('référence : règle ajoutée, retirée, changée, coupée ou renuméroté
 
 test('référence : chaque essai nommé réussit sans la panne et échoue avec elle', { timeout: 600000 }, async () => {
   const tous = Object.entries(LIGNES).flatMap(([n, l]) => (l.essais || []).map((/** @type {any} */ x) => ({ n, ...x }))), sains = new Map();
-  assert.equal(tous.length, 56, 'essais ajoutés ou retirés');
+  assert.equal(tous.length, 58, 'essais ajoutés ou retirés');
   const dits = await parPaquets(tous, 4, async (x) => { const r = await voitLaPanne(x, sains); return r && `${x.n} « ${x.prouve} » : ${r}`; });
   assert.deepEqual(dits.filter(Boolean), []);
 });

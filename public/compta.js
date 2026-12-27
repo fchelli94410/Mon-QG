@@ -13,6 +13,23 @@
   const ongletDe = (o) => { const s = String(o == null ? '' : o).trim().toLowerCase(); const i = NOMS_ONGLETS.indexOf(s); return i >= 0 ? i : Math.min(4, Math.max(0, Number(s) || 0)); };
   const initiales = (nom) => String(nom || '?').split(/\s+/).filter(Boolean).map((m) => m[0]).join('').slice(0, 3).toUpperCase();
 
+  /**
+   * Lot agenda-calendrier-frais-1 : le calendrier lu à part (vue=calendrier, sans OneDrive) remplace celui de l'état des lieux,
+   * souvent une vieille copie quand la lecture des chiffres échoue. Calendrier non lu : dates de la copie gardées et dites « non lues » ;
+   * un état des lieux lu en direct garde le sien. Posé à l'affichage seulement, jamais rangé avec l'état des lieux.
+   * @param {any} photo @param {any} cal réponse de vue=calendrier, { calendrierErreur } si elle a échoué, ou rien (pas encore reçue)
+   */
+  function avecCalendrier(photo, cal) {
+    if (!cal) return photo;
+    const p = { ...(photo || { _enCours: true }) };
+    if (cal.calendrierErreur) return !photo || p.copie || p._echec || p._ratee ? { ...p, calendrierErreur: cal.calendrierErreur } : photo;
+    delete p.calendrierErreur;
+    return { ...p, calendrier: cal.calendrier, ...(cal.quiFait ? { quiFait: cal.quiFait } : {}) };
+  }
+
+  /** Copie d'une autre année que celle à l'écran (sans année dans l'adresse, la clé de la copie n'en a pas) : jamais montrée. */
+  const autreAnnee = (lue, an, anChoisi) => !anChoisi && Number(lue) !== Number(an);
+
   /** Page complète (pure, testée) : entites = [{id, nom}], ent = id choisi, onglet = 0..4 (VUES), d = état reçu (ou null pendant le chargement). */
   function page(entites, ent, onglet, d, an, menu) {
     const i = Math.max(0, entites.findIndex((e) => e.id === ent));
@@ -25,7 +42,12 @@
       + `<div class="lien-ent" data-action="menu">‹ Toutes mes entités</div><a class="regl" href="/reglages-compta">${ui.GEAR}Réglages</a>`;
     const liste = menu ? `<div class="card menu-ent">${entites.map((x, k) => ui.row(COULEURS[k % COULEURS.length] + '1A', COULEURS[k % COULEURS.length], 'home', ui.esc(x.nom), x.id === ent ? 'ouverte' : 'ouvrir', ` data-ent="${ui.esc(x.id)}"`)).join('')}<a class="row menu-regl" href="/reglages-compta">${ui.GEAR}<div><div class="t">Réglages</div><div class="s">comptes et collecte</div></div></a></div>` : ''; // D135 (REG3) : Réglages aussi sur téléphone
     let corps;
-    if (!d) corps = '<p class="charge">Lecture des relevés et des papiers…</p>';
+    // Lot agenda-calendrier-frais-1 : papiers pas (encore) lus : l'Agenda montre quand même les échéances du calendrier, et dit ce qui manque
+    const ph = (d && d._photo) || {}, seul = !!d && !!(d.erreur || d._lecture) && VUES[onglet] === 'agenda' && !ph.close && Array.isArray(ph.calendrier) && ph.calendrier.length > 0;
+    if (seul) {
+      const quoi = d.erreur ? `Relevés et papiers non lus : ${ui.esc(String(d.erreur).replace(/[.\s]+$/, ''))}. Ce qu’ils demandent n’est pas dans cette liste.` : 'Lecture des relevés et des papiers en cours : ce qu’ils demandent s’ajoutera à cette liste.';
+      try { corps = `<p class="copie">${quoi}</p>` + racine.ComptaVues.agenda(e, { annee: an, _photo: ph, _type: e.type, _sansPapiers: true }, ui); } catch (err) { corps = `<p class="err">Écran indisponible : ${ui.esc(err.message)}</p>`; }
+    } else if (!d || d._lecture) corps = '<p class="charge">Lecture des relevés et des papiers…</p>';
     else if (d.erreur) corps = `<p class="err">Écran indisponible : ${ui.esc(d.erreur)}</p>`;
     else {
       const vue = racine.ComptaVues && racine.ComptaVues[VUES[onglet]];
@@ -91,7 +113,7 @@
   racine.ComptaOngletDe = ongletDe;
   racine.ComptaHautVisible = hautVisible;
   racine.ComptaAJour = aJour; racine.ComptaHParis = hParis;
-  if (typeof module !== 'undefined') module.exports = { page, initiales, ongletDe, hautVisible, aJour, hParis };
+  if (typeof module !== 'undefined') module.exports = { page, avecCalendrier, autreAnnee, initiales, ongletDe, hautVisible, aJour, hParis };
   if (typeof document === 'undefined') return;
 
   const app = document.getElementById('app');
@@ -105,7 +127,24 @@
   const annees = () => { const e = entites.find((x) => x.id === ent); return e && Array.isArray(e.annees) ? e.annees : undefined; };
   // D110 (lot F1) : l'état des lieux chiffré dépend du type d'entité lu en config (liste des entités), jamais de son nom
   const avecPhoto = (s) => { const e = entites.find((x) => x.id === s); return !!e && (e.type === 'location' || e.type === 'societeIS' || e.type === 'foyer'); }; // D123 (P1) : perso (« foyer ») : calendrier et rendez-vous
-  const montrer = () => { if (dehors || !entites.length) return; app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (avecPhoto(ent) ? { _enCours: true } : undefined), _annees: annees(), _anChoisi: q.get('an') ? an : undefined, _fraicheur: fraiche, _ajOuvert: ajOuvert, _cases: casesP[`${ent}|${an}`], _casesOuvertes: casesOuvertes } : null, an, menu); guetter(); };
+  // Lot agenda-calendrier-frais-1 : calendrier de chaque entité, lu à part ; jamais pour une année close (écran figé)
+  const cals = /** @type {Record<string, any>} */ ({}), calTour = /** @type {Record<string, number>} */ ({});
+  const anneeClose = (s) => { const e = entites.find((x) => x.id === s); return !!((e && Array.isArray(e.annees) && e.annees.find((x) => x && x.an === an)) || {}).close; };
+  async function lireCalendrier(s) {
+    if (!avecPhoto(s) || anneeClose(s) || (cals[s] && !cals[s].calendrierErreur)) return;
+    const moi = calTour[s] = (calTour[s] || 0) + 1;
+    let c;
+    try {
+      const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&vue=calendrier`, options());
+      const j = r.status === 401 ? null : await r.json().catch(() => null);
+      if (moi !== calTour[s]) return; // un essai plus récent, ou une reconnexion, est passé depuis
+      if (r.status === 401) { connexion(); return; }
+      c = r.ok && j && Array.isArray(j.calendrier) && !j.calendrierErreur ? j : { calendrierErreur: (j && (j.calendrierErreur || j.erreur || j.message)) || (r.ok ? 'réponse illisible' : `Erreur ${r.status}`) };
+    } catch { if (moi !== calTour[s]) return; c = { calendrierErreur: 'réseau indisponible' }; }
+    cals[s] = c;
+    if (s === ent) montrer();
+  }
+  const montrer = () => { if (dehors || !entites.length) return; const lu = cache[ent] || (cals[ent] && !cals[ent].calendrierErreur ? { _lecture: true } : null); app.innerHTML = page(entites, ent, onglet, lu ? { ...lu, _photo: avecPhoto(ent) ? avecCalendrier(photos[ent], cals[ent]) || { _enCours: true } : photos[ent], _type: (entites.find((x) => x.id === ent) || {}).type, _annees: annees(), _anChoisi: q.get('an') ? an : undefined, _fraicheur: fraiche, _ajOuvert: ajOuvert, _cases: casesP[`${ent}|${an}`], _casesOuvertes: casesOuvertes } : null, an, menu); guetter(); };
   // Lot e48-carte : carte « X justes sur Y » des sociétés à l'IS (vue=cases-prouvees), lue à part : l'Accueil ne l'attend pas ;
   // réponse rangée sous sa société et son année (une réponse tardive n'est jamais affichée sous une autre) ; lot e48-carte-2 : erreur = phrase française seule
   const casesP = /** @type {Record<string, any>} */ ({}), casesOuvertes = new Set();
@@ -166,6 +205,7 @@
     if (parcours()) parcours().relancer();
     if (!c || c.erreur) { delete cache[s]; vivant[s] = false; copie(s).then(() => { if (s === ent) montrer(); }, () => {}); relire(s); }
     if (photo) { photoVive[s] = false; lirePhoto(s); }
+    lireCalendrier(s); // sans effet s'il est déjà lu
     montrer();
   }
   racine.ComptaGuetter = guetter; racine.ComptaSessionFinie = () => connexion();
@@ -195,7 +235,8 @@
       const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: f.querySelector('input').value }) });
       if (r.ok) {
         dehors = false; entites = [];
-        for (const x of [vivant, photoVive, affiches, cache, photos, echecs]) for (const k of Object.keys(x)) delete x[k];
+        for (const x of [vivant, photoVive, affiches, cache, photos, echecs, cals]) for (const k of Object.keys(x)) delete x[k];
+        for (const k of Object.keys(calTour)) calTour[k] += 1; // une réponse partie avant la reconnexion est ignorée
         if (parcours()) parcours().oublier();
         demarrer();
       } else connexion('Mot de passe incorrect.');
@@ -212,7 +253,7 @@
     delete echecs[s];
     const lireCopie = async () => {
       const rc = await fetch(base + '&copie=1', options()); const jc = rc.ok ? await rc.json().catch(() => null) : null;
-      if (jc && !jc.copieAbsente && jc.copie && (!photos[s] || photos[s]._ratee)) { photos[s] = { ...jc, _enCours: !echecs[s], ...(echecs[s] ? { _echec: true } : {}) }; if (s === ent) montrer(); }
+      if (jc && !jc.copieAbsente && jc.copie && !autreAnnee(jc.an, an, q.get('an')) && (!photos[s] || photos[s]._ratee)) { photos[s] = { ...jc, _enCours: !echecs[s], ...(echecs[s] ? { _echec: true } : {}) }; if (s === ent) montrer(); }
     };
     const ratee = (/** @type {string} */ m) => {
       if (moi !== essais[cle] || affiches[cle]) return; // un essai plus récent tourne, ou une lecture bonne est à l'écran
@@ -235,7 +276,7 @@
     const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&copie=1${qa()}`, options());
     if (r.status === 401) { connexion(); throw new Error('connexion'); }
     const j = await r.json().catch(() => null), e = cache[s] && cache[s].erreur; // lecture en direct déjà en échec : la copie datée la remplace
-    if (r.ok && j && !j.copieAbsente && !j.erreur && j.copie && !isNaN(new Date(j.copie).getTime()) && (!cache[s] || e)) cache[s] = { ...j, _enCours: !e, ...(e ? { _echec: e } : {}) };
+    if (r.ok && j && !j.copieAbsente && !j.erreur && j.copie && !autreAnnee(j.annee, an, q.get('an')) && !isNaN(new Date(j.copie).getTime()) && (!cache[s] || e)) cache[s] = { ...j, _enCours: !e, ...(e ? { _echec: e } : {}) };
   }
   async function relire(s) {
     if (vivant[s]) return;
@@ -257,7 +298,7 @@
   }
   async function lire(s) {
     if (cache[s] && cache[s].erreur) delete cache[s];
-    lirePhoto(s); lireCases(s);
+    lirePhoto(s); lireCases(s); lireCalendrier(s); // jamais attendu : l'écran ne dépend pas de lui
     if (!cache[s]) { montrer(); try { await copie(s); } catch (e) { if (e.message === 'connexion') throw e; } }
     if (cache[s] && cache[s].copie) { montrer(); relire(s); return; } // copie à l'écran, relecture derrière
     await relire(s);
