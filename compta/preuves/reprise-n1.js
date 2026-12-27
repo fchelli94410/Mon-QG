@@ -112,7 +112,7 @@ function juger(x, lignes, banques, finir, refus) {
   if (!Array.isArray(fec) || !fec.length) return refus('FEC de l\'exercice précédent absent');
   if (!objet(liasse) || !Array.isArray(liasse.a_prouver) || !objet(liasse.cases)) return refus('plaquette de l\'exercice précédent non rangée ou illisible');
   if (!objet(plaquette) || typeof plaquette.texte !== 'string' || plaquette.complet !== true || plaquette.tronque !== false) return refus('texte de la plaquette N-1 absent ou incomplet');
-  if (!plaquette.sha || !Array.isArray(liasse.docs) || liasse.docs.length !== 1 || !String(liasse.docs[0]).startsWith(`doc:${plaquette.sha}:`)) return refus('texte de la plaquette N-1 d\'un autre document que ses cases lues');
+  if (!plaquette.sha || !Array.isArray(liasse.docs) || liasse.docs.length !== 1 || !/^doc:[^:]+:./.test(String(liasse.docs[0])) || String(liasse.docs[0]).split(':')[1] !== plaquette.sha) return refus('texte de la plaquette N-1 d\'un autre document que ses cases lues');
   const detail = sectionsDuDetail(plaquette.texte, an);
   if (detail.raison) return refus(detail.raison);
   const nouveau = x.reprise, contredits = x.contredits;
