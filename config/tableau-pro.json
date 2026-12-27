@@ -151,7 +151,7 @@
       "minutes": 20
     }
   ],
-  "_baisses": "Baisses admises de cases « prouvée » de la liasse (api/_compta_liasse_suivi.js › nonRegression) : version visée, cases nommées une par une, choix comptable « pro » de config/decisions-compta.json. Lot A22a : les cases à 0 « prouvées » sur le seul FEC du cabinet (base-liasse:2025 du 23/12, mesure en base) passent « lu-cabinet ».",
+  "_baisses": "Baisses admises de cases « prouvée » de la liasse (api/_compta_liasse_suivi.js › nonRegression) : version visée, cases nommées une par une, choix comptable « pro » de config/decisions-compta.json. Lot A22a : les cases à 0 « prouvées » sur le seul FEC du cabinet (base-liasse:2025 du 23/12, mesure en base) passent « lu-cabinet ». Lot reprise-n1-2 : trois cases de Chelsy (capital, autres réserves, report à nouveau) étaient « justes » sur des soldes de départ lus au seul FEC du cabinet ; elles passent « repris-n-1 », ou « à prouver » tant que la plaquette 2024 n'est pas lue (rejeu du 27/12 sur le journal rangé).",
   "baisses": [
     {
       "version": "liasse-10",
@@ -284,6 +284,15 @@
         "2033-D|686"
       ],
       "choix": "lmnp-zero-cabinet"
+    },
+    {
+      "version": "liasse-entite-23",
+      "cases": [
+        "2033-A|120",
+        "2033-A|132",
+        "2033-A|134"
+      ],
+      "choix": "a-nouveau-repris-bilan-approuve"
     }
   ]
 }

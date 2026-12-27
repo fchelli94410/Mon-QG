@@ -14,10 +14,11 @@ import { ligneSci } from './od-fin.js';
 import { arrondiEuro } from './comptes-sci.js';
 import { VERSION_JOURNAL } from './journal.js';
 import { reintegrationNotaire } from './corrections-fiscales.js';
+import { REPRIS } from '../preuves/reprise-n1.js';
 
 /**
  * @param {{ an: number, cfg: any, journal: any, sci: { sci: any[], a_prouver: string[] } | null, sciCle: string | null }} e
- * @returns {{ borne: number | null, etabli: boolean, raison: string | null, detail: Record<string, number> | null }}
+ * @returns {{ borne: number | null, etabli: boolean, raison: string | null, detail: Record<string, number> | null, appui?: string }} appui : lot reprise-n1-2, la borne tient sur des soldes de départ repris
  */
 export function borneIs({ an, cfg, journal, sci, sciCle }) {
   const non = (/** @type {string} */ raison) => ({ borne: null, etabli: false, raison, detail: null });
@@ -83,5 +84,5 @@ export function borneIs({ an, cfg, journal, sci, sciCle }) {
   // lot chelsy-notaire-v5 : frais du notaire réintégrés (correction d'erreur et frais d'un autre dossier), même calcul que la ligne 330
   const notaire = reintegrationNotaire(journal) || 0;
   const borne = r.appli - qp + rf2072 + don + notaire;
-  return { borne: arrondiEuro(borne), etabli: borne <= 0, raison: borne <= 0 ? null : 'borne haute du résultat fiscal positive : un bénéfice est possible', detail: { rai: r.appli, quotes_parts: qp, part_fiscale_sci: rf2072, don, ...(notaire ? { notaire } : {}) } };
+  return { borne: arrondiEuro(borne), etabli: borne <= 0, raison: borne <= 0 ? null : 'borne haute du résultat fiscal positive : un bénéfice est possible', detail: { rai: r.appli, quotes_parts: qp, part_fiscale_sci: rf2072, don, ...(notaire ? { notaire } : {}) }, ...(Object.values(bal).some((/** @type {any} */ x) => x.statut === REPRIS) ? { appui: 'borne appuyée sur des soldes repris des comptes de l\'exercice précédent approuvés' } : {}) };
 }

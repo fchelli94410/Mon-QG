@@ -7,6 +7,7 @@
 import { createRequire } from 'node:module';
 import { centimesIS, classer, centimesAnnexes, ligneImmobilisation, ligneProvision } from '../../api/_liasse_is.js';
 import { arrondiEuro } from '../preuves/liasse.js';
+import { REPRIS } from '../preuves/reprise-n1.js';
 import { LIASSE_CASES, compterCases, idCase } from './liasse-cases.js';
 import { conditionsPme } from './pme.js';
 import { centimesFiscaux, pourcentFiscal } from '../../api/_fiscalite.js';
@@ -15,8 +16,8 @@ import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } fro
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-22'; // 22 : cause d'une case relue avec les conditions du notaire (chelsy-cause-case-2) ; 21 : cause écrite d'une case de solde en écart (chelsy-cause-case) ; 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
-export const STATUTS_R1 = ['juste', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-23'; // 23 : case appuyée sur un solde de départ repris, jamais juste (reprise-n1-2) ; 22 : cause d'une case relue avec les conditions du notaire (chelsy-cause-case-2) ; 21 : cause écrite d'une case de solde en écart (chelsy-cause-case) ; 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
+export const STATUTS_R1 = ['juste', REPRIS, 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** lot FCI-repris-depose-1 : source du montant repris de la plaquette (jamais une preuve ; l'accusé de dépôt n'est pas lu) */
 export const SOURCE_REPRIS_DEPOSE = 'repris de la plaquette du cabinet, dépôt non prouvé ; jamais une preuve';
 export const PHRASE_REPRIS_DEPOSE = 'montant de la plaquette du cabinet repris à part (repris_depose), dépôt non prouvé ; jamais compté juste ni prouvé : statuts et compteur des justes inchangés';
@@ -123,6 +124,9 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections, jur
   /** @type {Map<string, string[]>} */ const raisons = new Map();
   const marquer = (/** @type {string} */ id, /** @type {string} */ r) => { const l = raisons.get(id) || []; if (!l.includes(r)) l.push(r); raisons.set(id, l); };
   const contaminer = (/** @type {string} */ num, /** @type {string} */ r) => { for (const id of casesPossibles(num, regles)) marquer(id, r); };
+  // lot reprise-n1-2 : cases qui s'appuient sur un solde de départ repris : pas un doute, mais jamais « juste »
+  /** @type {Map<string, Set<string>>} */ const reprises = new Map();
+  const reprendre = (/** @type {string} */ id, /** @type {string} */ r) => { const s = reprises.get(id) || new Set(), n = s.size; reprises.set(id, s.add(r)); return s.size > n; };
 
   // montants (centimes) par la source unique
   /** @type {Record<string, { lib: string, debit: number, credit: number }>} */ const comptes = {};
@@ -171,8 +175,10 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections, jur
   if (journal) {
     const lignes = (journal.controles && journal.controles.a_prouver) || [];
     for (const [n, x] of Object.entries(balance)) {
-      if (x.statut === 'prouve' && !lignes.some((y) => y.compte === n)) continue;
+      const doute = lignes.some((y) => y.compte === n);
+      if (x.statut === 'prouve' && !doute) continue;
       if (!horsE(n, regles)) global.push(`compte ${n} à prouver sans case connue`);
+      if (x.statut === REPRIS && !doute) { for (const id of casesPossibles(n, regles)) reprendre(id, `compte ${n} repris des comptes de l'exercice précédent approuvés`); continue; }
       contaminer(n, `compte ${n} à prouver`);
     }
     for (const s of journal.statuts || []) {
@@ -262,7 +268,10 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections, jur
     change = false;
     for (const [id, d] of Object.entries(TOTAUX)) {
       const sources = [...(d.plus || []), ...(d.moins || [])].filter((x) => raisons.has(x) || !estCalculee(x));
-      if (d.comptes) for (const p of d.comptes) for (const [n, x] of Object.entries(balance)) if (n.startsWith(p) && x.statut !== 'prouve') sources.push(`compte ${n}`);
+      for (const x of [...(d.plus || []), ...(d.moins || [])]) if (reprises.has(x) && reprendre(id, `dépend de ${x} repris`)) change = true;
+      if (d.comptes) for (const p of d.comptes) for (const [n, x] of Object.entries(balance)) if (n.startsWith(p) && x.statut !== 'prouve') {
+        if (x.statut !== REPRIS) sources.push(`compte ${n}`); else if (reprendre(id, `dépend du compte ${n} repris`)) change = true;
+      }
       for (const s of sources) { const r = `dépend de ${s} à prouver`; if (!(raisons.get(id) || []).includes(r)) { marquer(id, r); change = true; } }
     }
   }
@@ -296,7 +305,8 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections, jur
     const appli = appliDe(id);
     if (r.length) { cases[id] = { ...base, appli, statut: 'a-prouver', raison: r.join(' ; ') }; continue; }
     if (!lisible) { cases[id] = { ...base, appli, statut: 'illisible', raison: liasse ? `case de la plaquette ${p ? p.etat : 'absente'} : non comparée` : 'plaquette de l\'exercice absente' }; continue; }
-    if (appli === imprime) cases[id] = { ...base, appli, statut: 'juste', raison: null };
+    const rep = reprises.get(id);
+    if (appli === imprime) cases[id] = rep ? { ...base, appli, statut: REPRIS, raison: `égal à la plaquette, jamais prouvé : ${[...rep].join(' ; ')}` } : { ...base, appli, statut: 'juste', raison: null };
     else cases[id] = { ...base, appli, statut: 'ecart', raison: `appli ${appli} €, plaquette ${imprime} € : écart sans cause écrite` };
   }
   // lots C2-2b3a / 2b3b-2 : cases nourries par les corrections fiscales (config liasse-dependances › corrections) : toujours « a-prouver » ;
@@ -379,10 +389,11 @@ export function resultatFiscal(cases, global) {
     const entrees = [...(d.plus || []).map((e) => [e, 1]), ...(d.moins || []).map((e) => [e, -1])];
     /** @type {string[]} */ const r = [...global];
     let somme = /** @type {number | null} */ (0);
+    /** @type {string[]} */ const rep = []; // lot reprise-n1-2
     for (const [e, s] of /** @type {[string, number][]} */ (entrees)) {
       const y = out[e];
       if (!y) { r.push(`${e} absente de la liste des cases`); somme = null; continue; }
-      if (y.statut !== 'juste') r.push(`dépend de ${e} à prouver`);
+      if (y.statut === REPRIS) rep.push(e); else if (y.statut !== 'juste') r.push(`dépend de ${e} à prouver`);
       if (!Number.isInteger(y.appli)) somme = null; else if (somme !== null) somme += s * y.appli;
     }
     let appli = somme === null ? null : d.signe === 'positif' ? Math.max(0, somme) : d.signe === 'negatif' ? Math.max(0, -somme) : somme;
@@ -390,7 +401,7 @@ export function resultatFiscal(cases, global) {
     const base = { ...x, appli, cause: null };
     if (r.length) out[id] = { ...base, statut: 'a-prouver', raison: [...new Set(r)].join(' ; ') };
     else if (!Number.isInteger(x.imprime)) out[id] = { ...base, statut: 'illisible', raison: 'case de la plaquette non lue : non comparée' };
-    else if (appli === x.imprime) out[id] = { ...base, statut: 'juste', raison: null };
+    else if (appli === x.imprime) out[id] = rep.length ? { ...base, statut: REPRIS, raison: `égal à la plaquette, jamais prouvé : dépend de ${rep.join(', ')} repris` } : { ...base, statut: 'juste', raison: null };
     else out[id] = { ...base, statut: 'ecart', raison: `appli ${appli} €, plaquette ${x.imprime} € : écart sans cause écrite` };
   }
   return out;
@@ -423,16 +434,16 @@ export function resultatAvantIsPlaquette(cases, journal) {
  * @param {Record<string, { statut: string, imprime?: number | null }>} cases @param {any} cfg @param {any} journal @param {any} [pme] @param {any} [borne]
  */
 export function statutImpot(cases, cfg, journal, pme = null, borne = null) {
-  const juste = (/** @type {string} */ id) => !!cases[id] && cases[id].statut === 'juste';
+  const juste = (/** @type {string} */ id) => !!cases[id] && (cases[id].statut === 'juste' || cases[id].statut === REPRIS);
   const n444 = cfg && cfg.od && cfg.od.is && cfg.od.is.compte ? String(cfg.od.is.compte) : null, b4 = n444 && journal && journal.balance ? journal.balance[n444] : null;
   const compte444 = !n444 ? { compte: null, centimes: null, statut: null, raison: 'compte d\'IS non réglé en config' } : !journal ? { compte: n444, centimes: null, statut: null, raison: 'journal absent' }
     : !b4 ? { compte: n444, centimes: null, statut: null, raison: 'compte absent du journal' }
-    : { compte: n444, centimes: b4.debit - b4.credit, statut: b4.statut, raison: b4.statut === 'prouve' ? null : `${b4.a_prouver || 0} ligne(s) à prouver au compte` };
+    : { compte: n444, centimes: b4.debit - b4.credit, statut: b4.statut, raison: b4.statut === 'prouve' ? null : b4.statut === REPRIS ? 'solde de départ repris des comptes de l\'exercice précédent approuvés' : `${b4.a_prouver || 0} ligne(s) à prouver au compte` };
   if (borne && borne.etabli === true && Number.isInteger(borne.borne)) {
     const imp = (/** @type {string} */ id) => (cases[id] && Number.isInteger(cases[id].imprime) ? /** @type {number} */ (cases[id].imprime) : null);
     const cab = imp('2033-B|354') !== null && imp('2033-B|352') !== null ? /** @type {number} */ (imp('2033-B|352')) - /** @type {number} */ (imp('2033-B|354')) : null;
     const texte = `impôt 0 € établi, résultat fiscal exact à prouver (${cab === null ? 'cabinet non lu' : `${cab} cabinet`}, ${borne.borne} appli)`;
-    return { centimes: 0, statut: 'etabli', texte, raison: `borne haute du résultat fiscal ${borne.borne} € ≤ 0 : résultat avant IS du journal − quotes-parts comptables des SCI + part fiscale imprimée aux 2072 + don réintégré (CGI art. 219 I, 238 bis K-I, 238 bis) ; réduction mécénat non imputée (report : CGI art. 220 E)`, borne_rf: borne.borne, detail: borne.detail, compte_444: compte444, pme };
+    return { centimes: 0, statut: 'etabli', texte, raison: `borne haute du résultat fiscal ${borne.borne} € ≤ 0 : résultat avant IS du journal − quotes-parts comptables des SCI + part fiscale imprimée aux 2072 + don réintégré (CGI art. 219 I, 238 bis K-I, 238 bis) ; réduction mécénat non imputée (report : CGI art. 220 E)${borne.appui ? ` ; ${borne.appui}` : ''}`, borne_rf: borne.borne, detail: borne.detail, compte_444: compte444, pme };
   }
   return { centimes: null, statut: 'a-prouver', ...(borne && borne.raison ? { borne_raison: borne.raison } : {}), raison: `${juste('2033-B|352') && juste('2033-B|354') ? 'calcul de l\'IS : lot C2-3b' : 'résultat fiscal à prouver (2033-B 352 / 354) : aucun IS calculé, aucune écriture 695 / 444 (plan C2-3)'} ; conditions PME : ${pme ? `${pme.statut} (${Object.entries(pme.conditions).filter(([, x]) => x.statut !== 'lue').map(([k, x]) => `${k} : ${x.raison}`).join(' ; ')})` : 'a-prouver (non jugées)'}`, compte_444: compte444, pme };
 }

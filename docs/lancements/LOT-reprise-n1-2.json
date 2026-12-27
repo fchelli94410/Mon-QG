@@ -1,0 +1,200 @@
+{
+ "lot": "reprise-n1-2",
+ "demande": [
+  "Franck, 24/12/2026 (règle 7 bis) : soldes de départ de 2025 repris des comptes 2024 signés, statut « repris de 2024 », affichés et comptés à part, jamais dits « prouvés »",
+  "Ils ne bloquent plus la validation de 2025",
+  "Un solde différent des comptes 2024 signés bloque toujours",
+  "Code et test bloquant pour les deux sociétés, dans le même lot que la copie de la règle dans docs/REFERENCE.md, refaite par scripts/feuille-de-route.mjs, jamais à la main"
+ ],
+ "existant": "compta/preuves/reprise-n1.js › jugerRepriseN1 (lot reprise-n1-1, relu « pro ») donne déjà un statut par ligne, pas branché. compta/faits/journal-entite.js pose aujourd'hui « prouve » sur tous les à-nouveaux d'une société, puis « a-prouver » sur ceux de FCI par un réglage à la raison périmée (ouverture.a_prouver). api/_compta_journal_entite.js lit déjà le FEC, le PV et, pour Chelsy seulement, la plaquette N-1. Tout lecteur du statut d'une ligne connaît deux familles : prouvé (« prouve », « reliee ») et le reste. Lecteurs revus un par un : journal.js (défaut « prouve », ensemble PROUVES, laissés tels quels) ; journal-entite.js (extourne, marquerAProuver, recompter, relierReglements, comparer et ses causes) ; liasse-entite.js (casesEntite, resultatFiscal, causeEcartCase, statutImpot, compteur, STATUTS_R1) ; liasse-format.js ; is-bornes.js ; pme.js ; preuve-case.js ; api/_compta_cases_prouvees.js ; config/forme-journaux.json ; forme-fec.js ; tableau-nuit.js et api/_compta_liasse_suivi.js (cases perdues) ; api/_outils_notes.js (liste des statuts)",
+ "preuve_de_fin": "Le journal FCI et le journal Chelsy 2025 rangent chaque à-nouveau jugé par jugerRepriseN1 ; la balance, la liasse, l'écran des cases, la comparaison et le contrôle de forme connaissent « repris-n-1 » ; ce statut ne bloque pas la validation et ne compte jamais comme juste ni prouvé ; essai bloquant avec les réglages de FCI et avec ceux de Chelsy ; docs/REFERENCE.md contrôlé par --verifier ; chaque cas ci-dessous a son essai, vu rouge avant le code. Après la mise en ligne et un passage (lancé par un autre fil), les nombres lus en base sont comparés au calcul fait hors dépôt : 33 reprises et 4 bloquées pour FCI, nombres recalculés avec le code de ce lot et ses réglages avant l'envoi",
+ "cas_reels": [
+  {
+   "cas": "FCI 2025 : PV, FEC, plaquette et texte de la plaquette 2024 en base",
+   "attendu": "Les lignes égales sont « repris-n-1 » avec leur raison ; les tiers dont seule la somme est imprimée restent « a-prouver » ; les comptes de banque suivis par relevé gardent « prouve »",
+   "piege": false
+  },
+  {
+   "cas": "Chelsy 2025 : plaquette 2024 pas encore rangée",
+   "attendu": "Toutes ses lignes hors banques passent de « prouve » à « a-prouver », raison « plaquette non rangée » ; elles deviendront « repris-n-1 » au passage qui aura la plaquette et son texte ; jamais « prouve » par défaut",
+   "piege": true
+  },
+  {
+   "cas": "Extourne au 1er janvier d'intérêts courus repris",
+   "attendu": "L'extourne et ses deux jambes prennent le statut de l'à-nouveau extourné : « repris-n-1 », ou « a-prouver » avec sa raison",
+   "piege": false
+  },
+  {
+   "cas": "Extourne des charges constatées d'avance (486) tirée du FEC",
+   "attendu": "Reste « a-prouver » avec sa raison : la ventilation par charge n'est pas dans les comptes signés",
+   "piege": false
+  },
+  {
+   "cas": "Compte avec un à-nouveau repris et des mouvements 2025 prouvés",
+   "attendu": "Statut du compte « repris-n-1 », zéro ligne à prouver",
+   "piege": false
+  },
+  {
+   "cas": "Compte avec un à-nouveau repris et un mouvement à prouver",
+   "attendu": "Statut du compte « a-prouver » : il l'emporte toujours",
+   "piege": true
+  },
+  {
+   "cas": "Case de la liasse égale à la plaquette 2025 qui dépend d'un compte repris",
+   "attendu": "Statut de case « repris-n-1 » avec sa raison, compté à part, y compris par les colonnes d'ouverture des 2033-C et 2033-D et par le compte de produit de l'extourne ; absent du nombre de cases justes",
+   "piege": true
+  },
+  {
+   "cas": "Case différente de la plaquette 2025 qui dépend d'un compte repris",
+   "attendu": "« ecart » comme avant, ou « a-prouver » s'il y a un autre doute ; jamais « repris-n-1 » ; une cause d'écart demande toujours des comptes « prouve » : sans cela, l'écart est dit sans cause",
+   "piege": true
+  },
+  {
+   "cas": "Total et résultat fiscal qui lisent une case reprise",
+   "attendu": "« repris-n-1 » s'ils sont égaux et sans autre doute ; « a-prouver » si une autre case lue l'est",
+   "piege": false
+  },
+  {
+   "cas": "Paiement 2025 d'une dette d'ouverture reprise, candidat unique au centime",
+   "attendu": "La ligne de banque est reliée ; la dette reste « repris-n-1 »",
+   "piege": false
+  },
+  {
+   "cas": "À-nouveau repris d'un compte que les réglages ou un arrêté de relevé faux déclarent douteux",
+   "attendu": "Passe « a-prouver » avec cette raison (réglage de ligne, arrêté faux, virement interne non soldé), jamais « repris-n-1 » avec une raison ajoutée",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de la clôture 2024 absente des à-nouveaux, ou case 2033-A 2024 différente",
+   "attendu": "Un point « à prouver » du journal le dit : la validation est bloquée",
+   "piege": true
+  },
+  {
+   "cas": "Contrôle de forme avant validation",
+   "attendu": "« repris-n-1 » accepté sur une ligne, un compte, une ligne de comparaison et le résultat ; « a-prouver » et toute valeur inconnue bloquent ; le nombre de reprises est rangé",
+   "piege": false
+  },
+  {
+   "cas": "Écran « preuve par case »",
+   "attendu": "Case reprise : « sans banque par nature », avec les mots « repris des comptes approuvés de l'an dernier » ; jamais « juste » ; aucun écran modifié",
+   "piege": true
+  },
+  {
+   "cas": "FEC de contrôle de la société",
+   "attendu": "Une ligne reprise n'est pas dite « à prouver » ; un compte rendu à part dit qu'il y en a",
+   "piege": false
+  },
+  {
+   "cas": "Grand livre du cabinet : compte repris au solde égal, ou différent",
+   "attendu": "Égal : statut « repris-n-1 » ; différent : l'écart et sa cause sont jugés comme pour un compte prouvé, plus jamais excusés par l'ouverture",
+   "piege": true
+  },
+  {
+   "cas": "Journal 2026, ouvert par la clé rangée en base",
+   "attendu": "Rien ne change : ses à-nouveaux gardent le statut de l'ouverture lue",
+   "piege": true
+  },
+  {
+   "cas": "Exercice avant 2025 recalculé sans ouverture rangée",
+   "attendu": "Aucune reprise : la décision porte sur 2025 seulement, les lignes hors banques sont « a-prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Compte de banque 512 sans relevé suivi, avec un solde de départ",
+   "attendu": "Jamais repris : « a-prouver », raison « banque sans relevé suivi » ; un compte de titres au relevé manquant reste « a-prouver » par son réglage",
+   "piege": true
+  },
+  {
+   "cas": "Affectation du résultat par le PV lu, sur un résultat 2024 repris",
+   "attendu": "L'écriture du PV reste prouvée ; à l'écran elle n'est pas « à prouver » pour ce seul motif ; le compte et sa case sont « repris-n-1 », jamais « juste »",
+   "piege": true
+  },
+  {
+   "cas": "Écran : case reprise dont une écriture 2025 n'a pas sa preuve",
+   "attendu": "« à prouver » ; et si l'écran ne voit que des écritures de banque, la case reprise n'est toujours pas « juste »",
+   "piege": true
+  },
+  {
+   "cas": "Compte à part à l'écran",
+   "attendu": "La réponse des cases rend le nombre de cases reprises à part ; la carte les range sous « sans banque par nature », sans compteur à elles : pas fait tant qu'une maquette n'est pas validée",
+   "piege": false
+  },
+  {
+   "cas": "Impôt nul établi par la borne haute, avec des à-nouveaux",
+   "attendu": "Repris : la borne tient et sa raison dit qu'elle s'appuie sur des soldes repris. Chelsy sans plaquette : un débit de départ « a-prouver » fait tomber l'impôt nul établi, voulu et annoncé",
+   "piege": true
+  },
+  {
+   "cas": "Conditions PME (capital, case 120) sur des comptes repris",
+   "attendu": "Restent « à prouver », comme pour tout compte non prouvé ; jamais remplies par accident",
+   "piege": true
+  },
+  {
+   "cas": "Cases justes perdues par le nouveau statut",
+   "attendu": "Chaque case est nommée dans config/tableau-pro.json › baisses, avec la version nouvelle et le choix comptable ; aucune case perdue hors liste",
+   "piege": true
+  },
+  {
+   "cas": "Pièce lue qui contredit un solde de départ",
+   "attendu": "La ligne reste « a-prouver » avec la raison du réglage ; le document gagne, et c'est dit au coordinateur pour Franck",
+   "piege": true
+  },
+  {
+   "cas": "Journal d'une société dont les seules lignes non prouvées sont reprises",
+   "attendu": "Le jugement de validation ne lui oppose aucune ligne ; une seule ligne « a-prouver » bloque ; essai pour les deux sociétés",
+   "piege": false
+  },
+  {
+   "cas": "Plaquette 2024 ou son texte rangés à nouveau",
+   "attendu": "Le journal cite la clé de la plaquette dans ses sources et le prochain passage le recalcule ; un journal figé n'est pas réécrit",
+   "piege": true
+  },
+  {
+   "cas": "Société dont le réglage des pièces qui contredisent un solde est absent",
+   "attendu": "Aucune reprise, raison dite ; contrôle de la configuration en erreur",
+   "piege": true
+  },
+  {
+   "cas": "Ligne imprimée par le robot",
+   "attendu": "Dit le nombre de soldes repris et de cases reprises, à côté du nombre à prouver ; aucun montant ni nom",
+   "piege": false
+  },
+  {
+   "cas": "Journal déjà validé et figé",
+   "attendu": "Pas réécrit : le gel existant refuse un nouveau statut",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Jeu de la plaquette, texte ou PV de forme inattendue : aucune reprise, raison sur chaque ligne ; le journal est rangé, bloqué",
+  "service_sature": "Une lecture de la base qui échoue arrête le passage avant toute écriture, comme aujourd'hui : l'ancien journal reste actif",
+  "donnee_absente": "Plaquette, texte, PV ou FEC absent : lignes hors banques « a-prouver » avec ce qui manque, jamais « prouve »"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a0ccdecef57a66c1c (expert-comptable et développeur), indépendant, lecture seule",
+  "verdict": "pro",
+  "avis": "Premier avis (agent a2822528096f29161) « non » : onze cas et la liste des lecteurs du statut ajoutés. Second avis « pro » : Les cas couvrent les reprises justes et les pièges qui comptent : doute posé après la reprise, banque sans relevé, extournes, cases dépendantes, écart, validation des deux sociétés, et Chelsy sans plaquette, qui recule au lieu de rester « prouvé ». Les trois pannes échouent fermées : aucune reprise ni « prouvé » par défaut, et une lecture ratée n'écrit rien. La perte de la cause écrite d'un écart de case qui dépend d'une reprise est acceptable : plus sévère, aucun chiffre changé, aucun écart masqué."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Module jugerRepriseN1 du lot reprise-n1-1 relu « pro » et envoyé ; règle a-nouveau-repris-bilan-approuve dans config/decisions-compta.json, en attente de ce branchement ; accord de Franck du 24/12/2026"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Le fil FCI a écrit le 27/12 qu'il n'a aucun lot en cours sur ces fichiers et passera après ; le fil Chelsy a répondu de même ; aucun fichier du journal LMNP n'est touché"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lu en base : pour FCI, jeux fec, jur et liasse 2024 et texte complet de la plaquette ; pour Chelsy, fec et jur présents, plaquette 2024 absente, dit dans les cas"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dire « juste » une case qui dépend d'un solde repris : statut de case distinct, essai dédié ; perdre un doute en ajoutant un troisième statut : « a-prouver » l'emporte partout, chaque lecteur du statut est revu. Chelsy recule tant que sa plaquette 2024 n'est pas rangée : voulu, dit au coordinateur avant tout passage"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert puis un passage : les jeux sont ajoutés, jamais écrasés ; l'ancien journal reste en base"
+  }
+ }
+}

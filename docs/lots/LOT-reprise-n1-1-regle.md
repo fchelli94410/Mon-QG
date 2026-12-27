@@ -1,6 +1,6 @@
 Verdict : pro
 
-Choix a-nouveau-repris-bilan-approuve : pro (expert-comptable, agent a4ea68eb5be6e7a06)
+Choix a-nouveau-repris-bilan-approuve : pro (expert-comptable, agent a4ea68eb5be6e7a06 (expert-comptable))
 
 Avis d'expert-comptable du lot reprise-n1-1 (24/12/2026), donné par un agent indépendant de l'auteur du choix et du relecteur du code. Premier avis « non en l'état » : deux phrases manquaient (aucun texte lu ne prévoit de dispense de recherche ; une erreur se corrige dans l'exercice où elle est découverte). Elles sont reprises mot pour mot dans le texte ci-dessous, condition écrite de son « pro ».
 

@@ -2,7 +2,7 @@
 // d'à-nouveau d'une société est « repris-n-1 » (reprise des comptes N-1 approuvés, jamais « prouve ») si A) le PV lu approuve ces comptes, B) elle
 // égale le FEC N-1, C) sa case 2033-A de la plaquette est égale à l'euro, D) sa ligne imprimée du « Détail de l'Actif » ou « du Passif » est égale
 // (ou aucune ligne à son libellé, et elle est seule dans sa case), E) elle n'est pas un tiers parmi plusieurs, F) aucune pièce ne la contredit.
-// Un doute = « a-prouver » avec sa raison. Fonction pure, jamais d'exception. Pas branché : lot reprise-n1-2. Cas : docs/lancements/LOT-reprise-n1-1.json.
+// Un doute = « a-prouver » avec sa raison. Fonction pure, jamais d'exception. Appelée par compta/faits/journal-entite.js (lot reprise-n1-2). Cas : docs/lancements/LOT-reprise-n1-1.json.
 import { aNouveauxDuFec } from '../faits/journal.js';
 import { liasseN1Entite } from '../faits/inventaire-entite.js';
 import { arrondiEuro } from './liasse.js';

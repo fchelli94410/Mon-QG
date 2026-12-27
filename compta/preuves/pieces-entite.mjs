@@ -119,7 +119,7 @@ export async function calculsEntite(an, entite, appel, log, cfg, { glEnErreur = 
   if (!j.ok) { log(`::error::journal ${entite} ${an} : ${sansChiffre(j.erreur)}`); return 1; }
   // lot journal-fige-1 : journal validé figé ; nombres seuls (dépôt public), le robot continue (forme du FEC, liasse)
   if (j.fige) log(ligneFige(an, entite, j));
-  log(`journal ${entite} ${an} : ${j.ecritures} écritures, lignes de banque ${j.lignesBanque}/${j.lignesAttendues}, équilibre ${j.equilibre ? 'oui' : 'NON'}, soldes de banque ${j.soldesEgaux}/${j.soldes}, ${j.arretes ? `arrêtés ${j.arretes.egaux}/${j.arretes.controles} égaux (${j.arretes.nonControles} non contrôlés sur ${j.arretes.total}), ` : ''}${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver ; grand livre : ${j.comptes} comptes, ${j.egaux} égaux, ${j.ecarts} écarts (${j.sansCause} sans cause)`);
+  log(`journal ${entite} ${an} : ${j.ecritures} écritures, lignes de banque ${j.lignesBanque}/${j.lignesAttendues}, équilibre ${j.equilibre ? 'oui' : 'NON'}, soldes de banque ${j.soldesEgaux}/${j.soldes}, ${j.arretes ? `arrêtés ${j.arretes.egaux}/${j.arretes.controles} égaux (${j.arretes.nonControles} non contrôlés sur ${j.arretes.total}), ` : ''}${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver${Number.isInteger(j.repris) ? `, ${j.repris} solde(s) de départ repris des comptes approuvés` : ''} ; grand livre : ${j.comptes} comptes, ${j.egaux} égaux, ${j.ecarts} écarts (${j.sansCause} sans cause)`);
   if (j.ventes) log(j.ventes.lu ? `ventes ${entite} ${an} : ${j.ventes.documents} documents = ${j.ventes.copies} copie(s) + ${j.ventes.sans_numero_date} sans n° ou date + ${j.ventes.factures} facture(s) ; ${j.ventes.exercice} de l'exercice (${j.ventes.hors_exercice} hors exercice), ${j.ventes.ecrites} écrite(s), ${j.ventes.a_prouver} à prouver` : `ventes ${entite} ${an} : non lues`);
   c = Math.max(c, j.controlesOk ? 0 : 1);
   const ln1 = ligneControleOuverture(an, entite, j, plaquetteN1EnErreur);
@@ -134,7 +134,7 @@ export async function calculsEntite(an, entite, appel, log, cfg, { glEnErreur = 
   const l = await appel(`op=liasseentite&an=${an}&entite=${entite}`, {});
   if (!l.ok) { log(`::error::liasse appli ${entite} ${an} : ${sansChiffre(l.erreur)}`); return 1; }
   const on = (/** @type {boolean} */ x) => (x ? 'oui' : 'non');
-  log(`liasse appli ${entite} ${an} : ${l.justes} justes sur ${l.total}, ${l.a_prouver} à prouver, ${l.ecarts} écart(s) (${l.sans_cause} sans cause), ${l.illisibles} illisible(s), ${l.causes_globales} cause(s) globale(s), journal ${on(l.journal)}, plaquette ${on(l.plaquette)}${l.deja ? ' (inchangé)' : ''}`);
+  log(`liasse appli ${entite} ${an} : ${l.justes} justes sur ${l.total}, ${l.a_prouver} à prouver${Number.isInteger(l.repris) ? `, ${l.repris} reprise(s) des comptes approuvés de l'an dernier` : ''}, ${l.ecarts} écart(s) (${l.sans_cause} sans cause), ${l.illisibles} illisible(s), ${l.causes_globales} cause(s) globale(s), journal ${on(l.journal)}, plaquette ${on(l.plaquette)}${l.deja ? ' (inchangé)' : ''}`);
   // lot e65-branche : ligne à part, seulement si l'appli rend le contrôle de format (serveur à jour) ; jamais bloquante
   if (typeof l.format === 'string') log(l.format === 'ok' ? `liasse appli ${entite} ${an} : format ok` : `::warning::liasse appli ${entite} ${an} : format : ${sansChiffre(l.format)}`);
   return c;

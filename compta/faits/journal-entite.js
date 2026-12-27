@@ -10,6 +10,7 @@
 //   comparaison compte par compte au grand livre du cabinet (jeu « gl-<e> ») par une table de correspondance fermée en config :
 //   égal, ou écart avec cause (explique + article / a-prouver), sinon « sans cause ».
 // Fonctions pures ; aucune donnée réelle dans ce fichier.
+import { createRequire } from 'node:module';
 import { construireJournal, aNouveauxDuFec } from './journal.js';
 import { VERSION_INVENTAIRE } from './inventaire-entite.js';
 import { partExercice, regles408, don, quotesPartsLues } from './od-fin.js';
@@ -21,6 +22,11 @@ import { affectationSurOuverture, fecEgalOuverture, quatreCentHuit, reglementAmb
 import { factures408 } from './fnp-tva.js';
 import { annuler, detailGrandLivre, rattacher408, causeSansDetail, RAISON_AVOIR_AMBIGU, RAISON_AVOIR_ANNULE, RAISON_AVOIR_ICI, RAISON_AVOIR_SEUL, RAISON_NON_RATTACHEE, RAISON_PARTAGE, RAISON_RESTE_408 } from './rattacher-408.js'; // lot detail-408-ouverture-1
 import { QUOI_CCA, reprisesCca, RAISON_CCA, RAISON_CCA_FEC } from './cca-ouverture.js';
+import { jugerRepriseN1, REPRIS } from '../preuves/reprise-n1.js'; // lot reprise-n1-2
+import { RESULTAT_ENTITE } from '../preuves/ouverture-entite.js';
+const req = createRequire(import.meta.url);
+const REGLES_LIASSE = req('../../config/liasse_is.json');
+export const RAISON_REPRIS = 'repris des comptes de l\'exercice précédent approuvés, égaux ; jamais une preuve';
 const DOC_ASSUREUR = new RegExp(`^doc:[0-9a-f]{64}:${VERSION_ASSUREUR}$`); // lot FCI-B3-33-1c
 
 const date = (/** @type {number} */ an, /** @type {string} */ jjmm) => `${an}-${jjmm.slice(3, 5)}-${jjmm.slice(0, 2)}`;
@@ -46,7 +52,9 @@ const moinsMois = (/** @type {string} */ d, /** @type {number} */ n) => { const 
  *   gl: { totaux: Record<string, { debit: number, credit: number, solde: number }>, a_prouver: string[] } | null,
  *   inventaire?: { version_code: string, pieces: any[] } | null,
  *   ouverture?: { lignes: any[] } | null,
- *   pvSci?: { cle: string, valeur: any }[], entite?: string, maintenant?: Date }} e lot chelsy-qp-ag : faits « pv-sci » lus par clé exacte, entité, date de calcul
+ *   repriseN1?: { liasse: any, plaquette: any, libelles: any },
+ *   pvSci?: { cle: string, valeur: any }[], entite?: string, maintenant?: Date }} e lot chelsy-qp-ag : faits « pv-sci » lus par clé exacte, entité, date de calcul ;
+ *   repriseN1 (lot reprise-n1-2) : jeu et texte de la plaquette N-1, libellés du FEC N-1, toujours donnés par le serveur quand l'ouverture vient du FEC
  */
 const FICHE_IA = 'fiche de la pièce remplie par IA (montant, date, exercice) : non relue par un lecteur par programme';
 // lot FCI-71j : ce qui manque pour dater la pièce (compta/preuves/forme-fec.js) ; jamais l'identifiant de la fiche dans le texte
@@ -159,13 +167,17 @@ export function journalEntite(e) {
   /** @type {any[]} */ const ouv = lue ? lue.lignes : aNouveauxDuFec(e.fec).map((o) => ({ ...o, compte: reprise[o.compte] || o.compte }));
   const fecSur = !lue || fecEgalOuverture(ouv, e.fec, reprise); // le FEC de N-1 est bien celui de l'ouverture
   if (!lue && !e.fec.length) statuts.push({ quoi: 'à-nouveaux', statut: 'a-prouver', raison: 'FEC de l\'exercice précédent non rangé' });
+  // lot reprise-n1-2 (règle 7 bis) : chaque à-nouveau tiré du FEC N-1 est repris des comptes approuvés, ou « à prouver » avec sa raison ; seules
+  // les banques suivies par relevé gardent « prouve » (leur solde est jugé sur les relevés)
+  const juge = !lue && !!e.repriseN1;
+  if (juge) reprendreN1(e, ouv, statuts);
   /** @type {any[]} */ const od = [];
   /** @type {{ compte: string, aux: string | null, montant: number }[]} */ const horsJournal = []; // factures connues mais pas écrites : un paiement du même montant est ambigu
   /** @type {{ compte: string, aux: string | null, montant: number }[]} */ const attendues = []; // lot detail-408-ouverture-1 : 408 pas encore soldé, sa facture peut être celle payée
   const C = cfg.od || {};
   // extourne des courus d'ouverture (comptes de config), au 1er jour
   for (const o of ouv.filter((x) => (C.extourne || []).includes(x.compte) && x.debit)) {
-    od.push({ journal: 'OD', date: `${an}-01-01`, piece: `EXT-${o.compte}`, lib: 'Extourne des intérêts courus', source: `extourne-${o.compte}`, ...(lue ? { statut: 'a-prouver', raison: `extourne : ${o.raison}` } : { statut: 'prouve' }), lignes: [{ compte: C.produit_interets, debit: o.debit, credit: 0 }, { compte: o.compte, debit: 0, credit: o.debit }] });
+    od.push({ journal: 'OD', date: `${an}-01-01`, piece: `EXT-${o.compte}`, lib: 'Extourne des intérêts courus', source: `extourne-${o.compte}`, ...(lue ? { statut: 'a-prouver', raison: `extourne : ${o.raison}` } : juge ? { statut: o.statut, raison: o.statut === 'a-prouver' ? `extourne : ${o.raison}` : o.raison } : { statut: 'prouve' }), lignes: [{ compte: C.produit_interets, debit: o.debit, credit: 0 }, { compte: o.compte, debit: 0, credit: o.debit }] });
   }
   // lot cca-ouverture-1 : charges constatées d'avance (486) d'une ouverture rangée, reprises au 1er jour sur les comptes de charge du grand livre
   // cité ; non reprises : statut sans compte cité, les charges de l'exercice sont incomplètes et les comptes touchés inconnus
@@ -385,9 +397,7 @@ export function journalEntite(e) {
   const compteVentes = cfg.ventes ? ventesDuJournal({ an, cfg, ventes: e.ventes || null, gl: e.gl || null, od, statuts, ouverture: ouv, lignes, fecAbsent: !lue && !e.fec.length, avoirsOuverts: !!lue, lettrables }) : null;
   // lot C2-AFF : affectation du résultat de N-1 depuis le PV d'AG lu (jeu « jur-<e> »), contrôlée contre les à-nouveaux (toutes lignes)
   if (C.affectation) {
-    /** @type {Record<string, number>} */ const solde = {};
-    for (const o of ouv) solde[o.compte] = (solde[o.compte] || 0) + o.debit - o.credit;
-    const lu = affectationN1({ an, cfg: C.affectation, jur: e.jur || null, ouverture: solde });
+    const lu = affectationN1({ an, cfg: C.affectation, jur: e.jur || null, ouverture: soldesParCompte(ouv) });
     const r = lue ? affectationSurOuverture(lu, e.jur && e.jur.pv_affectation) : lu;
     // lot FCI-71i : date de pièce = date de l'AG lue par programme sur le PV (jeu « jur-<e> »)
     const dateAg = e.jur && e.jur.pv_affectation && vraieDate(e.jur.pv_affectation.date_ag) ? e.jur.pv_affectation.date_ag : null;
@@ -419,6 +429,7 @@ export function journalEntite(e) {
   const bc = cfg.banque_cabinet && (cfg.banque_cabinet.exercices || []).includes(an) ? banqueCabinet({ an, cfg, ecrituresGl: e.ecrituresGl || null, gl: e.gl || null }) : null;
   if (bc) od.push(...bc.od);
   const j = construireJournal({ an, cfg, lignes, ouvertures: ouv, od, soldes, attendu: e.classement ? e.classement.compteurs.lignes : 0 });
+  if (juge) { j.controles.repris = 0; recompter(j); } // lot reprise-n1-2 : troisième statut, compté à part (journal.js inchangé)
   if (bc) controlerBanqueCabinet(j, bc, cfg, statuts, e.fec.length > 0, ouv);
   // lot FCI-B3-78a-2c : solde du journal à CHAQUE arrêté de relevé (option « arretes » ; journal.js inchangé)
   if (cfg.arretes === true) arretesDuJournal(j, e.releves, cfg, an, statuts);
@@ -431,6 +442,10 @@ export function journalEntite(e) {
   // lot FCI-B3-78a-2a-1 : extourne des courus d'ouverture = montant d'un à-nouveau « à prouver » : ses deux jambes « à prouver »
   if (!lue && cfg.ouverture && cfg.ouverture.a_prouver) marquerAProuver(j, (x) => String(x.source).startsWith('extourne-'), `extourne : ${cfg.ouverture.a_prouver}`);
   for (const [c, raison] of Object.entries(cfg.lignes_a_prouver || {})) marquerAProuver(j, (x, y) => String(y.compte) === c, /** @type {string} */ (raison));
+  // lot reprise-n1-2 : solde de départ repris d'un compte déclaré « à prouver » par un réglage : à prouver aussi, hors du compte des reprises
+  if (juge) for (const [c, raison] of Object.entries(cfg.comptes_a_prouver || {})) if (j.ecritures.some((/** @type {any} */ x) => x.lignes.some((/** @type {any} */ y) => y.compte === c && y.statut === REPRIS))) marquerAProuver(j, (_x, y) => y.compte === c && y.statut === REPRIS, String(raison));
+  // lot reprise-n1-2 : à-nouveau repris puis déclaré douteux par un réglage : les deux jambes de son extourne le suivent
+  if (juge) for (const y of j.ecritures.filter((/** @type {any} */ x) => x.origine === 'ouverture').flatMap((/** @type {any} */ x) => x.lignes)) if (y.statut === 'a-prouver' && (C.extourne || []).includes(y.compte)) marquerAProuver(j, (x) => x.source === `extourne-${y.compte}`, `extourne : ${y.raison}`);
   // lot chelsy-regl (option reglements) : paiement d'une dette déjà prouvée, après les marquages de config (à-nouveaux à prouver exclus)
   if (cfg.reglements) relierReglements(j, cfg.reglements, raisonsClassement, lue ? (compte, aux, m) => reglementAmbigu(ouv, horsJournal, compte, aux, m, attendues) : undefined);
   // lot FCI-71f : n° de facture sur les encaissements reliés qui la soldent, après tous les marquages (journal.js inchangé)
@@ -447,6 +462,32 @@ export function journalEntite(e) {
   for (const [app, gl] of Object.entries(cfg.correspondance || {})) if (aProuver.has(String(gl))) aProuver.add(app);
   for (const c of aProuver) if (j.balance[c]) j.balance[c].statut = 'a-prouver';
   return { journal: j, statuts, comparaison: comparer(j, e.gl, cfg, aProuver, { an, ecrituresGl: e.ecrituresGl || null, fecRange: e.fec.length > 0 && fecSur, anAppli: new Set(ouv.map((o) => String(o.compte))), notaire: statuts.find((s) => s.quoi === 'frais du notaire' && s.statut === 'prouve') || null }) }; // lot FCI-B3-33-1d-2 ; notaire : lot chelsy-notaire-v5
+}
+
+/** solde d'à-nouveau par compte (débit − crédit, centimes) @param {any[]} ouv @returns {Record<string, number>} */
+function soldesParCompte(ouv) {
+  /** @type {Record<string, number>} */ const solde = {};
+  for (const o of ouv) solde[o.compte] = (solde[o.compte] || 0) + o.debit - o.credit;
+  return solde;
+}
+
+/**
+ * Lot reprise-n1-2 : pose sur chaque ligne d'à-nouveau le statut de jugerRepriseN1. Compte 512 hors des comptes suivis par relevé : « à prouver ».
+ * Ligne de la clôture absente du journal ou case 2033-A différente : un point du journal sans compte cité, qui bloque.
+ * @param {any} e entrée de journalEntite @param {any[]} ouv lignes modifiées sur place @param {any[]} statuts
+ */
+function reprendreN1(e, ouv, statuts) {
+  const { an, cfg } = e, aff = (cfg.od || {}).affectation, x = e.repriseN1, banques = Object.values(cfg.comptes || {}).map(String);
+  const r = jugerRepriseN1({ an, lignes: ouv, fec: e.fec, libelles: x.libelles, reprise: cfg.reprise || {}, banques, liasse: x.liasse, plaquette: x.plaquette, regles: REGLES_LIASSE, resultat: RESULTAT_ENTITE,
+    affectation: aff ? affectationN1({ an, cfg: aff, jur: e.jur || null, ouverture: soldesParCompte(ouv) }).statut : null, contredits: (cfg.ouverture || {}).contredits });
+  ouv.forEach((o, i) => {
+    const s = r.lignes[i];
+    if (s.statut === 'non-jugee') return;
+    if (/^512/.test(String(o.compte))) { o.statut = 'a-prouver'; o.raison = 'banque sans relevé suivi'; return; }
+    o.statut = s.statut; o.raison = s.statut === REPRIS ? RAISON_REPRIS : s.raison;
+  });
+  const dit = [...(r.manques.length ? [`compte(s) de la clôture sans à-nouveau : ${r.manques.join(', ')}`] : []), ...(r.ecarts.length ? [`case(s) 2033-A différente(s) au bilan approuvé : ${r.ecarts.join(', ')}`] : [])];
+  if (dit.length) statuts.push({ quoi: 'à-nouveaux', statut: 'a-prouver', raison: dit.join(' ; ') });
 }
 
 /**
@@ -902,17 +943,24 @@ export function arretesDuJournal(j, rl, cfg, an, statuts) {
  */
 export function marquerAProuver(j, filtre, raison) {
   for (const x of j.ecritures) for (const y of x.lignes) if (filtre(x, y)) {
-    if (y.statut === 'prouve' || y.statut === 'reliee') { y.statut = 'a-prouver'; y.raison = raison; } // lot FCI-B3-78a-1b : raison ajoutée à une jambe déjà « à prouver »
+    if (y.statut === 'prouve' || y.statut === 'reliee' || y.statut === REPRIS) { y.statut = 'a-prouver'; y.raison = raison; } // lot FCI-B3-78a-1b : raison ajoutée à une jambe déjà « à prouver »
     else if (!String(y.raison || '').includes(raison)) y.raison = y.raison ? `${y.raison} ; ${raison}` : raison;
   }
   recompter(j);
 }
 
+/** le plus faible de deux statuts de compte : « à prouver » (et tout statut inconnu), puis repris, puis prouvé (lot reprise-n1-2) @param {string} a @param {string} b */
+const pire = (a, b) => ([a, b].some((x) => x !== 'prouve' && x !== REPRIS) ? 'a-prouver' : a === REPRIS || b === REPRIS ? REPRIS : 'prouve');
+/** jambe ni prouvée ni reprise des comptes approuvés @param {any} y */
+const douteuse = (y) => !(y.statut === 'prouve' || y.statut === 'reliee' || y.statut === REPRIS);
+
 /** Statut des comptes de la balance et liste des jambes « à prouver », recomptés après un changement de statut. @param {any} j */
 function recompter(j) {
   for (const b of Object.values(j.balance)) { /** @type {any} */ (b).statut = 'prouve'; /** @type {any} */ (b).a_prouver = 0; }
-  for (const x of j.ecritures) for (const y of x.lignes) if (!(y.statut === 'prouve' || y.statut === 'reliee')) { const b = j.balance[y.compte]; b.statut = 'a-prouver'; b.a_prouver++; }
-  j.controles.a_prouver = j.ecritures.flatMap((/** @type {any} */ x) => x.lignes.filter((/** @type {any} */ y) => !(y.statut === 'prouve' || y.statut === 'reliee')).map((/** @type {any} */ y) => ({ num: x.num, source: x.source, compte: y.compte, montant: y.debit - y.credit, raison: y.raison })));
+  for (const x of j.ecritures) for (const y of x.lignes) { const b = j.balance[y.compte]; if (douteuse(y)) { b.statut = 'a-prouver'; b.a_prouver++; } else if (y.statut === REPRIS) b.statut = pire(b.statut, REPRIS); }
+  j.controles.a_prouver = j.ecritures.flatMap((/** @type {any} */ x) => x.lignes.filter(douteuse).map((/** @type {any} */ y) => ({ num: x.num, source: x.source, compte: y.compte, montant: y.debit - y.credit, raison: y.raison })));
+  // soldes de départ repris : lignes d'ouverture seulement, dits à part (jamais prouvés)
+  if (j.controles.repris !== undefined) j.controles.repris = j.ecritures.filter((/** @type {any} */ x) => x.origine === 'ouverture').flatMap((/** @type {any} */ x) => x.lignes).filter((/** @type {any} */ y) => y.statut === REPRIS).length;
 }
 
 /**
@@ -947,7 +995,7 @@ export function relierReglements(j, R, raisons, ambigu = () => false) {
     if (!cs.length) continue;
     if (cs.length !== 1 || ds.length !== 1) { y.raison = `${y.raison} ; ${MULTI}`; change = true; continue; }
     const c = cs[0];
-    if (!(c.x.origine === 'ouverture' || c.x.origine === 'od') || c.y.statut !== 'prouve' || !(c.x.date <= x.date)) continue;
+    if (!(c.x.origine === 'ouverture' || c.x.origine === 'od') || !(c.y.statut === 'prouve' || (c.x.origine === 'ouverture' && c.y.statut === REPRIS)) || !(c.x.date <= x.date)) continue;
     if (ambigu(String(y.compte), y.aux || null, y.debit)) { y.raison = `${y.raison} ; ${RAISON_REGLEMENT}`; change = true; continue; } // lot ouverture-societes-1
     y.statut = 'reliee'; y.raison = null; y.preuve = `${c.x.num} ${c.x.piece}`;
     y.lettrage = c.y.lettrage || (c.x.origine === 'ouverture' ? `AN-${y.compte}${y.aux ? `-${y.aux}` : ''}` : String(c.x.num));
@@ -969,7 +1017,7 @@ export function comparer(j, gl, cfg, aProuver = new Set(), /** @type {any} */ op
   for (const [c, b] of Object.entries(j.balance)) {
     const g = vers[c] || c;
     const x = m.get(g) || { gl: g, appli: /** @type {string[]} */ ([]), debit: 0, credit: 0, solde: 0, statut: 'prouve' };
-    x.appli.push(c); x.debit += b.debit; x.credit += b.credit; x.solde += b.solde; if (b.statut !== 'prouve') x.statut = 'a-prouver';
+    x.appli.push(c); x.debit += b.debit; x.credit += b.credit; x.solde += b.solde; x.statut = pire(x.statut, b.statut);
     m.set(g, x);
   }
   // auxiliaires de l'appli comparés aux comptes auxiliaires du grand livre (non numériques)
@@ -977,7 +1025,7 @@ export function comparer(j, gl, cfg, aProuver = new Set(), /** @type {any} */ op
     if (!(cfg.comparer_aux || []).includes(c)) continue; // auxiliaires du grand livre : comptes de tiers listés en config seulement
     const g = (cfg.aux_gl || {})[a] || a;
     const x = m.get(g) || { gl: g, appli: /** @type {string[]} */ ([]), debit: 0, credit: 0, solde: 0, statut: 'prouve' };
-    if (!j.balance[c] || j.balance[c].statut !== 'prouve') x.statut = 'a-prouver'; // auxiliaire : statut du compte parent
+    x.statut = pire(x.statut, j.balance[c] ? j.balance[c].statut : 'a-prouver'); // auxiliaire : statut du compte parent
     x.appli.push(`${c}/${a}`); x.debit += /** @type {any} */ (v).debit; x.credit += /** @type {any} */ (v).credit; x.solde += /** @type {any} */ (v).solde;
     m.set(g, x);
   }
@@ -1038,5 +1086,5 @@ export function comparer(j, gl, cfg, aProuver = new Set(), /** @type {any} */ op
   const resultatTouche = (/** @type {string} */ c) => /^[67]\d{3,}$/.test(c) && !/^69[59]/.test(c);
   const horsSomme = lignes.some((l) => !l.egal && !l.cause && (resultatTouche(l.gl) || l.appli.some((/** @type {string} */ x) => resultatTouche(x.split('/')[0]))));
   const causeResultat = resultat.appli === resultat.gl ? null : !horsSomme && ecartsResultat.length && sommeEcarts === resultat.appli - resultat.gl && ecartsResultat.every((x) => x.cause) ? 'ecarts-des-comptes' : null;
-  return { lignes, egaux: lignes.filter((l) => l.egal).length, ecarts: lignes.filter((l) => !l.egal).length, sansCause: lignes.filter((l) => !l.egal && !l.cause).length, resultat_avant_is: { ...resultat, egal: resultat.appli === resultat.gl, cause: causeResultat, ecarts_comptes: resultat.appli === resultat.gl ? [] : ecartsResultat, statut: lignes.some((l) => /^[67]/.test(l.gl) && l.statut === 'a-prouver') ? 'a-prouver' : 'prouve' }, absent: false };
+  return { lignes, egaux: lignes.filter((l) => l.egal).length, ecarts: lignes.filter((l) => !l.egal).length, sansCause: lignes.filter((l) => !l.egal && !l.cause).length, resultat_avant_is: { ...resultat, egal: resultat.appli === resultat.gl, cause: causeResultat, ecarts_comptes: resultat.appli === resultat.gl ? [] : ecartsResultat, statut: lignes.filter((l) => /^[67]/.test(l.gl)).reduce((t, l) => pire(t, l.statut), 'prouve') }, absent: false };
 }
