@@ -459,14 +459,14 @@
     {
       "id": "lmnp-sejours-a-cheval",
       "date": "2026-12-27",
-      "choix": "Loyer d'un séjour de location meublée : produit acquis au fur et à mesure des nuits passées, quelle que soit la date de versement par la plateforme. Au 31/12, séjour versé après cette date : créance au compte 418 = net dû par la plateforme × nuits passées au 31/12 / nuits du séjour (arrivée incluse, départ exclu), arrondi une fois ; produit = brut × même fraction, arrondi une fois ; commission en charge = produit − créance. Séjour commencé avant le 1er janvier et fini dans l'exercice : seules les nuits de l'exercice sont écrites ; part de l'exercice = total imprimé − part arrondie des nuits d'avant, pour le brut et pour le net, sans centime perdu ; commission = brut − net. La part des nuits d'avant n'est ni un produit ni une charge de l'exercice : elle reste au compte de la plateforme, « à prouver » : loyer peut-être oublié ou déjà compté l'année d'avant ; les deux exercices ne redonnent le total que si le précédent a suivi le même partage. Elle y solde la créance de l'ouverture si elle y est ; créance au 418 : écriture non faite, comptes laissés ouverts. Séjour versé avant le 1er janvier : c'est la part de l'exercice qui reste au compte de la plateforme ; le 487 de l'ouverture n'est pas repris en produit pour ce séjour : il se solde avec ce compte, écriture non faite. Ce partage remplace l'extourne du 418 à l'ouverture : jamais les deux pour un même séjour. Brut et net hors taxe de séjour ; ménage compris dans le brut sans montant séparé : il suit les nuits, choix de méthode ; ménage facturé à part : non traité ici. Pas de partage, séjour écrit en entier et « à prouver » (produit peut-être trop fort), ou listé et non écrit (trop faible) : séjour Airbnb de 28 nuits ou plus, réservation sur plusieurs lignes, dates absentes ou contradictoires, régularisation, annulation ou autre doute sur la ligne, facture au mois sans le montant du séjour. Séjour versé avant le 31/12 avec des nuits après : produit constaté d'avance (487), signalé et non chiffré dans ce lot : tant qu'il n'est pas traité, le produit de l'exercice peut être faux (trop fort si le séjour est écrit en entier, trop faible s'il n'est pas écrit). Le partage par nuits est un choix de méthode : aucun texte lu n'impose la nuit comme unité. Le passage cité ne vise que les produits : partager la commission au même prorata est aussi un choix de méthode. Limites : versement de l'exercice suivant pas contrôlé en banque (montant « à prouver ») ; à l'ouverture, le partage n'est fait aujourd'hui que pour les séjours d'une annonce d'un autre profil et ses récapitulatifs Booking : pour les autres, des nuits de l'année précédente encaissées dans l'exercice peuvent rester comptées dans son produit",
+      "choix": "Loyer d'un séjour de location meublée : produit acquis au fur et à mesure des nuits passées, quelle que soit la date de versement par la plateforme. Au 31/12, séjour versé après cette date : créance au compte 418 = net dû par la plateforme × nuits passées au 31/12 / nuits du séjour (arrivée incluse, départ exclu), arrondi une fois ; produit = brut × même fraction, arrondi une fois ; commission en charge = produit − créance. Séjour commencé avant le 1er janvier et fini dans l'exercice : seules les nuits de l'exercice sont écrites ; part de l'exercice = total imprimé − part arrondie des nuits d'avant, pour le brut et pour le net, sans centime perdu ; commission = brut − net. La part des nuits d'avant n'est ni un produit ni une charge de l'exercice : elle reste au compte de la plateforme, « à prouver » : loyer peut-être oublié ou déjà compté l'année d'avant ; les deux exercices ne redonnent le total que si le précédent a suivi le même partage. Elle y solde la créance de l'ouverture si elle y est ; créance au 418 : écriture non faite, comptes laissés ouverts. Séjour versé avant le 1er janvier : c'est la part de l'exercice qui reste au compte de la plateforme ; le 487 de l'ouverture n'est pas repris en produit pour ce séjour : il se solde avec ce compte, écriture non faite. Ce partage remplace l'extourne du 418 à l'ouverture : jamais les deux pour un même séjour. Brut et net hors taxe de séjour ; ménage compris dans le brut sans montant séparé : il suit les nuits, choix de méthode ; ménage facturé à part : non traité ici. Pas de partage, séjour écrit en entier et « à prouver » (produit peut-être trop fort), ou listé et non écrit (trop faible) : séjour Airbnb de 28 nuits ou plus, réservation sur plusieurs lignes, dates absentes ou contradictoires, régularisation, annulation ou autre doute sur la ligne, facture au mois sans le montant du séjour, séjour Abritel payé avant l'exercice (absent des lignes de l'exercice ; listé seulement si un export lu le contient). Séjour versé avant le 31/12 avec des nuits après : produit constaté d'avance (487), signalé et non chiffré dans ce lot : tant qu'il n'est pas traité, le produit de l'exercice peut être faux (trop fort si le séjour est écrit en entier, trop faible s'il n'est pas écrit). Le partage par nuits est un choix de méthode : aucun texte lu n'impose la nuit comme unité. Le passage cité ne vise que les produits : partager la commission au même prorata est aussi un choix de méthode. Limites : versement de l'exercice suivant pas contrôlé en banque (montant « à prouver ») ; Abritel : un versement d'un exercice précédent n'est pas lu, le séjour partagé reste « à prouver » en entier et, payé en partie avant l'exercice, n'est partagé que sur le paiement lu (produit peut-être trop faible) ; facture Booking du mois : des nuits de l'année précédente encaissées dans l'exercice peuvent rester comptées dans son produit",
       "source": "CGI art. 38, 2 bis ; BOI-BIC-BASE-20-10, § 140 (prestations continues et prestations discontinues à échéances successives) ; PCG (règlement ANC n° 2014-03) art. 1121-1 : comptes 418 et 487",
       "date_texte": "2012-12-04",
       "passage": "Les produits correspondants doivent être pris en compte au fur et à mesure de l'exécution de ces prestations.",
       "premiere_annee": "2025",
       "verdict": "pro",
-      "relecteur": "agent abc5bbe2f7bb7d85f",
-      "rapport": "docs/lots/LOT-sejours-nuits-1-regle.md",
+      "relecteur": "agent ab4bf43147f61d66c",
+      "rapport": "docs/lots/LOT-sejours-principal-1-regle.md",
       "auteur": "fil Claude « Avancer quand un papier manque »"
     },
     {
@@ -623,6 +623,32 @@
       "auteur": "fil Claude « Vérifier Chelsy 2025 »",
       "date_texte": "2025-01-01",
       "passage": "Les corrections d’erreurs sont comptabilisées dans le résultat de l'exercice au cours duquel elles sont constatées sauf lorsqu'il s'agit de corriger une écriture ayant été directement imputée sur les capitaux propres. L’incidence des corrections d'erreurs significatives est présentée sur une ligne séparée du compte de résultat, en dehors du résultat courant tel que défini à l’article 821-4 du présent règlement ou, le cas échéant, sur une ligne séparée du report à nouveau.",
+      "premiere_annee": "2025"
+    },
+    {
+      "id": "chelsy-notaire-tiers-preuve",
+      "date": "2026-12-27",
+      "choix": "Un paiement fait par un associé pour le compte de la société, prouvé par le reçu du tiers (relevé du notaire) et par la ligne de banque de l'associé (montant et date), se comptabilise au crédit du compte courant de cet associé (455, sous-compte 4551), sans convention : avance remboursable sans intérêts, tant qu'aucune décision d'augmentation de capital ni d'abandon n'est écrite. Qualité d'associé établie à la date du paiement (statuts en vigueur et attestation). Paiement de l'exercice précédent absent des comptes approuvés = correction d'erreur passée dans l'exercice où elle est constatée (PCG 122-6).",
+      "source": "PCG (ANC 2014-03 consolidé au 01/01/2025) art. 1214-45 ; décision d'augmentation de capital selon la forme de l'entité (C. civ. 1836 pour une société civile, C. com. L. 223-30 pour une SARL) : non vérifié tant que non lu",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant (agent aafd663af20843939)",
+      "rapport": "docs/lots/LOT-chelsy-notaire-tiers-2-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »",
+      "date_texte": "2025-01-01",
+      "passage": "Le compte 455 \"Associés - Comptes courants\" enregistre à son crédit le montant des fonds mis ou laissés temporairement à la disposition de l'entité par les associés",
+      "premiere_annee": "2025"
+    },
+    {
+      "id": "chelsy-don-annee",
+      "date": "2026-12-27",
+      "choix": "Don à un organisme payé par chèque : l'exercice du don est celui de la date du versement imprimée par l'organisme sur le reçu fiscal (tenue pour la date de remise du chèque), jamais celle du débit en banque ; charge à cette date, dette envers l'organisme (401, auxiliaire du don) soldée par le débit du chèque, même après la clôture. Condition : débit du chèque vu en banque à cette date ou après (même jour admis), montant égal au centime. Limite : la date de remise n'est prouvée que par l'impression de l'organisme ; aucune autre preuve de remise rangée. Ne change ni le résultat fiscal ni l'impôt (charge réintégrée, chelsy-don-reintegre) ; fixe l'année de départ de la réduction.",
+      "source": "BOI-IR-RICI-250-20 § 20 (12/09/2012), dons des particuliers, appliqué par analogie (aucun texte IS lu ne dit autre chose) ; BOI-BIC-RICI-20-30-10-20 § 80 et § 93 (08/01/2025 : reçu exigé, un reçu ne couvre pas deux exercices) ; PCG (règlement ANC 2014-03) art. 112-3 (charges rattachées sans tenir compte de leur date de paiement) ; analyse lue : refaire-zero/chelsy/don-annee-2025.md",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant (agent af6fd617008b9fb2e)",
+      "rapport": "docs/lots/LOT-chelsy-don-fait-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »",
+      "date_texte": "2012-09-12",
+      "passage": "Lorsque le paiement intervient par chèque, la date à retenir est celle de remise du chèque",
       "premiere_annee": "2025"
     },
     {

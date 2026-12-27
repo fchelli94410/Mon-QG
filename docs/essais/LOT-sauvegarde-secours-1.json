@@ -1,0 +1,46 @@
+{
+  "lot": "sauvegarde-secours-1",
+  "code": "cc7464fb5ca63ed8e83fb076cc9a29913e299a2e",
+  "cas": [
+    {
+      "cas": "Vercel coupé (402 à chaque essai), secours en service",
+      "conforme": true,
+      "resultat": "Vrai texte de l'étape, faux serveurs : Vercel 402 six fois, secours appelé une fois, date rendue, pas d'avertissement, code 0"
+    },
+    {
+      "cas": "Vercel répond bien",
+      "conforme": true,
+      "resultat": "Vercel appelé une fois, secours zéro fois, date rendue"
+    },
+    {
+      "cas": "Vercel répond 200 mais sans « ok: true » (absent, faux, ou le texte « true »)",
+      "conforme": true,
+      "resultat": "ok absent, faux ou texte « true » : le secours est appelé une fois et note"
+    },
+    {
+      "cas": "Copie ou restauration ratée, ou secret trouvé : l'étape précédente est rouge",
+      "conforme": true,
+      "resultat": "Vérifié dans le fichier : ordre inchangé après restauration et contrôle des secrets, aucun « always() » sur l'étape ; essais controle-du-controle et secret-reglages verts"
+    },
+    {
+      "cas": "Secours endormi : une minute de réveil",
+      "conforme": true,
+      "resultat": "Réveil : délai de 70 s par essai, redemandé, 300 s au plus par adresse ; essayé avec une appli muette, l'essai s'arrête au temps prévu. Pas essayé sur le vrai secours endormi"
+    },
+    {
+      "cas": "Vercel et secours muets tous les deux",
+      "conforme": true,
+      "resultat": "Deux applis muettes, temps réduit à 2 s dans l'essai : un appel chacune, avertissement, code 0 ; 300 s relu dans le fichier"
+    },
+    {
+      "cas": "Vercel écrit la date mais sa réponse se perd",
+      "conforme": true,
+      "resultat": "Étudié sans essai à part : la réponse perdue vaut une panne de Vercel, le secours réécrit la même clé (sauvegardeFaite écrit une seule clé)"
+    },
+    {
+      "cas": "Robot lancé à la main hors de la branche main",
+      "conforme": true,
+      "resultat": "401 aux deux adresses : avertissement, code 0, rien de noté"
+    }
+  ]
+}

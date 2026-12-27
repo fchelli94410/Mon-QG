@@ -54,7 +54,7 @@ export const RAISONS_ECHEANCE = [R('paiement-echeance-non-controle'), R('interet
 /** lot A24b : seules raisons qu'une source peut joindre à un séjour (compta/preuves/sejours-a-recevoir.js) */
 export const RAISONS_SEJOUR = [R('versement-suivant-non-controle')];
 const jour = (/** @type {string} */ d) => Date.parse(`${d}T00:00:00Z`) / 864e5;
-/** part d'un montant pour les nuits passées, arrondie une fois ; même calcul à la clôture (418) et à l'ouverture (journal-autre-profil.js)
+/** part d'un montant pour les nuits passées, arrondie une fois ; même calcul à la clôture (418) et à l'ouverture (partage-nuits.js)
  * @param {number} m centimes @param {number} passees @param {number} total nuits du séjour */
 export const partNuits = (m, passees, total) => Math.floor((2 * m * passees + total) / (2 * total));
 const nom = (/** @type {any} */ x) => net(x).replace(/ /g, '');

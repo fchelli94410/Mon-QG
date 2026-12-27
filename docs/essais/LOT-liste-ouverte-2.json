@@ -1,0 +1,81 @@
+{
+ "lot": "liste-ouverte-2",
+ "code": "77343bffc7d6073179c898a122b6778f28b4abab",
+ "cas": [
+  {
+   "cas": "Nouvelle version du juge des pièces en ligne, mêmes verdicts rangés, même banque, aucun choix",
+   "conforme": true,
+   "resultat": "Version plus ancienne posée sur les verdicts : mêmes dépenses, logements, natures et réserves qu'avant, charges et attente null (essai « plus ancienne ou plus récente »)"
+  },
+  {
+   "cas": "Retour à une version plus ancienne de l'appli (verdicts rangés par une version plus récente)",
+   "conforme": true,
+   "resultat": "Version « verdicts-99 » : même résultat (même essai)"
+  },
+  {
+   "cas": "Nouvelle version du juge, puis « Valider sans justificatif », « Ne pas compter » et « Annuler »",
+   "conforme": true,
+   "resultat": "Trois gestes acceptés (200), choix « pas-calculee », totaux null (essai « valider, ne pas compter, annuler »)"
+  },
+  {
+   "cas": "Choix enregistré dans cet état, puis la nouvelle version du juge trouve un papier, classement et journal refaits",
+   "conforme": true,
+   "resultat": "Choix accepté puis, classement et journal refaits : charges sans justificatif à zéro, « refusee » avec papier-possible (pièce citée) et papier-retrouve (pièce reliée)"
+  },
+  {
+   "cas": "Choix comptés ou refusés au dernier calcul, puis nouvelle version du juge",
+   "conforme": true,
+   "resultat": "Compté et pas compté montrés « pas-calculee » ; le refus garde papier-possible (essai « choix du dernier calcul »)"
+  },
+  {
+   "cas": "Dépense dont l'ancien juge citait une pièce",
+   "conforme": true,
+   "resultat": "Code papier-possible gardé sur la ligne, la compter : 400 papier-possible (premier essai)"
+  },
+  {
+   "cas": "Nouvelle version du juge et verdicts refaits, mais journal pas encore recalculé",
+   "conforme": true,
+   "resultat": "Verdicts refaits, journal ancien : a-recalculer, avant et après le nouveau classement (essai « papier trouvé »)"
+  },
+  {
+   "cas": "Autre version du juge et verdicts rangés pour une autre banque ou d'autres liens",
+   "conforme": true,
+   "resultat": "Autre banque, autres liens : a-recalculer, enregistrer 409, rien écrit (essai « données différentes »)"
+  },
+  {
+   "cas": "Verdicts d'une autre version, d'une forme inconnue (mot de verdict nouveau, pieces absente ou pas une liste, ligne absente, verdict vide)",
+   "conforme": true,
+   "resultat": "Mot nouveau ou vide, pieces absente ou texte, ligne absente, vide ou nombre, verdict null : a-recalculer, 409 ; refusés aussi quand l'empreinte ne bouge pas (essai « verdictsDeLaListe »)"
+  },
+  {
+   "cas": "Verdicts rangés sans version, version vide ou qui n'est pas un texte",
+   "conforme": true,
+   "resultat": "Version absente, null, vide, nombre, liste : a-recalculer, 409 (même essai que les données différentes)"
+  },
+  {
+   "cas": "Même version du juge, verdicts à jour",
+   "conforme": true,
+   "resultat": "Avant le changement : a_jour vrai ; verdictsDeLaListe rend exactement verdictsDuJeu, sans marque"
+  },
+  {
+   "cas": "Classement, journal et grand livre avec des verdicts d'une autre version",
+   "conforme": true,
+   "resultat": "verdictsDuJeu dit non ; le journal s'arrête en classement-perime ; seul api/_compta_sans_justificatif.js lit la nouvelle fonction, donc grand livre et classement gardent leur code inchangé"
+  },
+  {
+   "cas": "Calcul refait après la nouvelle version du juge",
+   "conforme": true,
+   "resultat": "Version remise et journal recalculé : vue identique à celle d'avant (premier essai)"
+  },
+  {
+   "cas": "Journal recalculé seul, avant que la nouvelle version du juge soit repassée",
+   "conforme": true,
+   "resultat": "Calcul lancé avec des verdicts d'une autre version : classement-perime, puis journal-en-erreur, liste fermée, aucun chiffre"
+  },
+  {
+   "cas": "Autre version du juge et, en même temps, un choix nouveau ou des totaux déjà pas sûrs",
+   "conforme": true,
+   "resultat": "Choix nouveau, puis totaux pas sûrs : appli-mise-a-jour dans les deux cas, liste ouverte, totaux null"
+  }
+ ]
+}

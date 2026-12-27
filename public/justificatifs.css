@@ -1,0 +1,29 @@
+/* Écran « Justificatifs », un choix par groupe (lot choix-groupe-2) : s'ajoute à sans-justificatif.css. Maquette acceptée le 27/12/2026. */
+.cache{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.haut h1{min-width:0;text-align:center;padding:0 8px}
+.deux{display:grid;grid-template-columns:1fr 1fr;padding:12px 0}
+.deux>div{padding:2px 20px;min-width:0}
+.deux>div+div{border-left:1px solid #DFE2E8}
+.deux b{display:block;font-size:30px;line-height:1.2;letter-spacing:-.5px}
+.deux span{color:#4B5160}
+.rang{width:100%;text-align:left;background:#fff;border:1px solid #D5D8DF;border-radius:16px;min-height:60px;padding:8px 14px 8px 18px;display:flex;align-items:center;gap:12px}
+.rang+.rang{margin-top:12px}
+.rang>span{flex:1 1 0;min-width:0}
+.rang b,.rang small{display:block;overflow-wrap:anywhere}
+.rang b{font-weight:600}
+.rang small{font-size:16px;color:#4B5160}
+.rang small.a{color:#8A4B00}
+.rang strong{flex:none;white-space:nowrap}
+.rang svg{flex:none;color:#4B5160}
+.rang i{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid #A9AFBB;display:grid;place-items:center;color:#fff}
+.rang i.vide{border-color:transparent}
+.rang[aria-checked=true] i{background:#2463CF;border-color:#2463CF}
+.rang[aria-checked=true] i svg{color:#fff}
+.rang[aria-checked=false] i svg{display:none}
+.carte.cote{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px}
+.carte.cote>div:first-child{flex:1 1 150px;min-width:0}
+.carte.cote .v{font-size:30px;letter-spacing:-.5px;flex:none}
+.groupe .st{font-size:16px;letter-spacing:0;margin-bottom:10px}
+.o b{white-space:normal;overflow-wrap:anywhere}
+.groupe+.groupe{margin-top:10px}
+.q h2{font-size:17px;letter-spacing:0;margin-bottom:8px}

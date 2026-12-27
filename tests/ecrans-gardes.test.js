@@ -39,6 +39,7 @@ const CAS = {
   'public/index.html': { url: '/jour?tel=1', grand: '/jour?pc8=1', pret: 'Appeler le plombier' },
   'public/a-toi.html': { url: '/a-toi', pret: 'Demande inventée', rep: { ouvertes: [{ id: 'd1', texte: 'Demande inventée\nligne deux\nligne trois', lien: '/sites' }], compteur: { total: 1, faites: 0 } } },
   'public/papiers-a-valider.html': { url: '/papiers-a-valider?e=lmnp&an=2025', pret: /./, rep: LISTE_PAPIERS, propre: true },
+  'public/justificatifs.html': { url: '/justificatifs?an=2031', pret: 'Rien à trier', rep: SANS_JUSTIFICATIF, propre: true },
   'public/sans-justificatif.html': { url: '/sans-justificatif?an=2031', pret: 'Aucun justificatif manquant', rep: SANS_JUSTIFICATIF, propre: true },
   'public/ecarts-constates.html': { url: '/ecarts-constates?e=lmnp', pret: 'Aucun écart dans la liste', rep: { code: null, maj: '2031-01-01T00:00:00.000Z', illisibles: 0, groupes: [], lignes: [], partis: [], comptes: { a_voir: 0, validees: 0, pas_un_ecart: 0 } }, propre: true },
   'public/compta.html': { url: '/compta?e=lmnp&an=2031', pret: 'Voir le détail par appartement', rep: COMPTA },

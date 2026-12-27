@@ -142,3 +142,54 @@ test('sauvegarde.yml : chaque appel passe par scripts/lire-qg.sh ou, pour les le
   assert.equal(l.length, 2);
   for (const x of l) assert.match(x, /--une-fois .*\| jq -ce .*\|\| echo "::warning::/);
 });
+
+/** Lance le vrai texte de l'étape « Noter la sauvegarde réussie » contre un faux GitHub et deux fausses applis. Réponse null = ne répond jamais.
+ * @param {{ vercel: [number, string] | null, secours: [number, string] | null, budget?: string }} o */
+async function noter({ vercel, secours, budget }) {
+  const vus = { vercel: 0, secours: 0 }, jetons = /** @type {string[]} */ ([]);
+  const srv = http.createServer((q, r) => {
+    const u = new URL(String(q.url), 'http://x');
+    if (u.pathname === '/jeton') return void r.end('{"value":"jeton-valable"}');
+    const qui = u.pathname === '/vercel/api/home' ? 'vercel' : 'secours', rep = qui === 'vercel' ? vercel : secours;
+    assert.deepEqual([u.pathname, u.searchParams.get('op'), u.searchParams.get('quoi')], [`/${qui}/api/home`, 'garde', 'sauvegarde-faite']);
+    vus[qui]++; jetons.push(String(q.headers.authorization));
+    if (rep) { r.writeHead(rep[0]); r.end(rep[1]); }
+  });
+  await new Promise((ok) => srv.listen(0, '127.0.0.1', () => ok(null)));
+  const base = `http://127.0.0.1:${/** @type {any} */ (srv.address()).port}`;
+  const y = lire('.github/workflows/sauvegarde.yml'), i = y.indexOf('- name: Noter la sauvegarde réussie');
+  let script = y.slice(i, y.indexOf('\n      - ', i)).split('run: |\n')[1].replaceAll('https://mon-qg.vercel.app', base + '/vercel').replaceAll('https://mon-qg-secours.onrender.com', base + '/secours');
+  assert.ok(!script.includes('https://'), 'les deux adresses sont remplacées : aucun essai ne parle à la vraie appli');
+  if (budget) script = script.replace(/--budget \d+/, budget);
+  const p = spawn('bash', ['-e', '-c', script], { cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, no_proxy: '127.0.0.1', NO_PROXY: '127.0.0.1', [OIDC + 'URL']: base + '/jeton?v=1', [OIDC + 'TOKEN']: 'demande', LIRE_PAUSE: '0' } });
+  let sortie = ''; p.stdout.on('data', (d) => { sortie += d; });
+  const code = await new Promise((ok) => p.on('close', ok));
+  srv.closeAllConnections(); srv.close();
+  assert.ok(jetons.every((j) => j === 'Bearer jeton-valable')); assert.ok(!sortie.includes('jeton-valable'));
+  return { code, sortie, vus };
+}
+const NOTEE = /** @type {[number, string]} */ ([200, '{"ok":true,"quand":"2026-12-27T01:51:00Z"}']), COUPE = /** @type {[number, string]} */ ([402, 'Payment required']);
+
+test('sauvegarde notée par Vercel : le secours n’est pas appelé ; Vercel coupé (402) : notée une seule fois par le secours', async () => {
+  const a = await noter({ vercel: NOTEE, secours: NOTEE });
+  assert.deepEqual([a.code, a.vus], [0, { vercel: 1, secours: 0 }]); assert.match(a.sortie, /"quand":"2026-12-27T01:51:00Z"/); assert.match(a.sortie, /notée par https?:.*\/vercel/); assert.doesNotMatch(a.sortie, /::warning/);
+  const b = await noter({ vercel: COUPE, secours: NOTEE });
+  assert.deepEqual([b.code, b.vus], [0, { vercel: 6, secours: 1 }]); assert.match(b.sortie, /notée par https?:.*\/secours/); assert.doesNotMatch(b.sortie, /::warning/);
+});
+
+test('sauvegarde : une réponse sans « ok: true » n’est pas une réussite ; les deux applis refusent (coupure, robot hors de main) : averti, jamais rouge', async () => {
+  for (const faux of ['{"ok":false}', '{}', '{"ok":"true"}']) {
+    const r = await noter({ vercel: [200, faux], secours: NOTEE });
+    assert.deepEqual([r.code, r.vus.secours], [0, 1], faux); assert.match(r.sortie, /notée par https?:.*\/secours/);
+  }
+  for (const refus of [COUPE, /** @type {[number, string]} */ ([401, '{"error":"refusé"}'])]) {
+    const r = await noter({ vercel: refus, secours: refus });
+    assert.equal(r.code, 0); assert.match(r.sortie, /^::warning::sauvegarde bonne mais pas notée/m); assert.doesNotMatch(r.sortie, /notée par/);
+  }
+});
+
+test('sauvegarde : les deux applis muettes : temps borné pour chacune, averti, la copie partira quand même', async () => {
+  const t = Date.now(), r = await noter({ vercel: null, secours: null, budget: '--budget 2' });
+  assert.deepEqual([r.code, r.vus], [0, { vercel: 1, secours: 1 }]); assert.match(r.sortie, /::warning::/); assert.ok(Date.now() - t < 9000);
+  assert.match(lire('.github/workflows/sauvegarde.yml'), /--budget 300 .*quoi=sauvegarde-faite/);
+});

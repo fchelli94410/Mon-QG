@@ -1,0 +1,207 @@
+{
+ "lot": "chelsy-don-fait",
+ "version_fiche": "v3 (27/12/2026), répond point par point au 2e refus (fiche-chelsy-don-fait-v2.remarques.md) ; un 3e « non » = mis de côté pour de bon",
+ "demande": [
+  "Coordinateur 23/12 14 h 58 UTC : Don : vas-y pour le lot qui fait accepter au journal la lecture du reçu par deux agents, avec fiche, relecture et test.",
+  "Vérifie avant que tes fichiers ne gênent pas un autre lot (audit-existant/chantiers-qui-se-genent-2312.md).",
+  "Coordinateur 27/12/2026 : v3 qui répond à chaque point du 2e refus (1 GRAVE, 3 MOYEN, FAIBLE) ; règle d'année du don en règle « pro » de config/decisions-compta.json avec avis d'un expert-comptable obtenu avant le code ; effets en aval (case 330, is-bornes, balance 401000 / 623800) ; champs du jeu journal-<entité> pour la ligne du don, utiles à l'écran de validation d'un autre fil si elle reste « à prouver »."
+ ],
+ "existant": "Vérifié sur origin/main 147790ba (27/12/2026). (1) compta/faits/journal-entite.js l.348-360, bloc « don » : lit seulement les fiches qg_pieces de type_doc od.don.type_doc (source « contenu… »), cherche un débit de même montant dont le libellé suit od.don.libelle (« ch[eè]que », NON ancré, n'importe où dans le libellé) dans les lignes de N et e.suivants, et met toujours l'OD et le statut « a-prouver » (raison FICHE_IA). (2) compta/faits/od-fin.js › don l.97-103 : OD charge / dette au jour du reçu ; l.100 : chèque débité dans l'exercice = od: [] et « prouve » sans charge écrite (alors que la ligne de banque va en 401000 par la règle chelsy-fournisseurs) ; l.102 : lettrage = id du reçu posé sur le 401 avant tout paiement vu (défaut antérieur). (3) api/_compta_journal_entite.js l.75-78 : e.suivants = compta_lignes du 1er trimestre de N+1 (version_lecteur en vigueur releves-3, comptes de l'entité, limit=1000) avec id, compte, date, montant, libelle SEULEMENT : ni statut, ni rapprochement, ni classement (GRAVE du 2e avis). l.80-81 : fiches qg_pieces sous la racine (limit=2000) sans la colonne modifie. (4) Faits « enregistre:<e>:<an>:recu-don:<empreinte> » rangés par noter_fait_lu (api/_compta_fait_lu.js) ; contrôles compta/faits/fait-enregistre.js (normaliserNom l.44, faitEnregistre l.157 : deux agents distincts, accord, champs) et compta/faits/fait-lu.js ; champs obligatoires de la sorte : organisme, donateur, montant, date_versement, mode ; aucun calcul ne les lit encore. (5) api/_verite.js l.342-343 : piece_lue:<empreinte>.fichiers = { id OneDrive → date de modification lue }. (6) compta/faits/journal-entite.js › relierReglements l.977 (lot chelsy-regl, config reglements.comptes 401000 et 444000, auxiliaire obligatoire sur 401000) : relie un paiement à une dette déjà « prouve », candidat unique, même compte et même auxiliaire. (7) compta/faits/corrections-fiscales.js › donEtImpot l.92-110 et RAISON_DON l.36 (« reçu lu par IA ») ; compta/faits/is-bornes.js l.36, 55, 83 : statut « don » toléré, lignes « don-… » tolérées, charge du don rajoutée à la borne ; compta/faits/liasse-entite.js l.325 lit les lignes 330 « don ». (8) config/journal-entites.json › entites.CHELSY.od.don = { type_doc, charge 623800, dette 401000, aux FDON, libelle } ; config/classement-entites.json l.805-812 › chelsy-fournisseurs, libellé ancré ^(?:\\d\\d\\.\\d\\d )?ch[eè]que\\b. (9) config/decisions-compta.json : chelsy-don-charge (pro, 21/12 : reçu daté de l'exercice, chèque débité après la clôture = charge de l'exercice et dette au 31/12) et chelsy-don-reintegre (pro, 22/12 : 330). Aucune règle ne dit quelle date du reçu ou de la banque fixe l'exercice : c'est l'objet de la nouvelle règle chelsy-don-annee. (10) Branche origin/claude/project-thread-azga5x (lot chelsy-notaire-tiers-2, pas encore sur main) modifie journal-entite.js, api/_compta_journal_entite.js, journal-entites.json, decisions-compta.json : ce lot part de main APRÈS sa mise en ligne. LU EN BASE le 27/12/2026 (Supabase, lecture seule, par clé exacte ou début de clé, une requête à la fois) : (a) un seul fait enregistre:chelsy:2025:recu-don:<empreinte> ; forme : { sorte, entite, exercice (nombre), page (nombre), fichier { id, nom, empreinte } (PAS de dossier ni de version lue), valeurs { organisme, donateur, montant (nombre, centimes : le champ s'appelle montant, PAS montant_centimes), date_versement (AAAA-MM-JJ, dans l'exercice), mode « cheque », articles [« 200 », « 238 bis »], signe true }, citations [], lu_par [2], accord true, texte_verifie false (scan), reste_a_prouver (texte : année du don non tranchée), limite (texte : indépendance des lecteurs non prouvable) } ; donateur égal à la dénomination de l'entité (config/chelsy.json › identite.nom) après normaliserNom ; (b) piece_lue:<empreinte>.fichiers[<id du fait>] = texte d'instant, même instant que qg_pieces.modifie de ce fichier ; (c) qg_pieces : sous la racine de l'entité, une seule fiche de ce montant (le reçu, type_doc od.don.type_doc, même date et même montant que le fait) ; (d) compta_lignes releves-3, comptes de l'entité, de l'exercice au 31/03 de N+1, montant de même valeur absolue : UNE seule ligne, débit, libellé ancré « chèque », datée de N+1, après la date de versement ; aucun crédit du même montant (aucun rejet vu) ; la même ligne existe aussi en releves-2 (version ancienne, filtrée) ; (e) aucun jeu classement-chelsy de N+1 (0 marque fin:classement-chelsy:2026:) ; (f) dernier jeu journal-chelsy:2025 (fin du 24/12/2026) : OD source « don-<id du fichier> », date = date du reçu, 623800 débit et 401000 crédit aux FDON, lettrage = id du fichier, les deux lignes « a-prouver » raison FICHE_IA, preuve null ; statuts[] quoi « don » { statut a-prouver, raison FICHE_IA, comptes [623800, 401000] } ; balance 401000 et 623800 { debit, credit, solde, statut a-prouver, a_prouver } ; sources.suivants = 13 lignes, sources.fiches = 173.",
+ "regle_comptable_a_ajouter": {
+  "id": "chelsy-don-annee",
+  "ou": "config/decisions-compta.json › choix[] (champs id, date, choix, source, date_texte, passage, premiere_annee, verdict, relecteur, rapport, auteur), comme chelsy-don-charge",
+  "choix": "Don à un organisme payé par chèque : l'exercice du don est celui de la date du versement imprimée par l'organisme sur le reçu fiscal (tenue pour la date de remise du chèque), jamais celle du débit en banque ; charge à cette date, dette envers l'organisme (401, auxiliaire du don) soldée par le débit du chèque, même après la clôture. Condition : débit du chèque vu en banque à cette date ou après (même jour admis), montant égal au centime. Limite : la date de remise n'est prouvée que par l'impression de l'organisme ; aucune autre preuve de remise rangée. Ne change ni le résultat fiscal ni l'impôt (charge réintégrée, chelsy-don-reintegre) ; fixe l'année de départ de la réduction.",
+  "source": "BOI-IR-RICI-250-20 § 20 (12/09/2012), dons des particuliers, appliqué par analogie (aucun texte IS lu ne dit autre chose) ; BOI-BIC-RICI-20-30-10-20 § 80 et § 93 (08/01/2025 : reçu exigé, un reçu ne couvre pas deux exercices) ; PCG (règlement ANC 2014-03) art. 112-3 (charges rattachées sans tenir compte de leur date de paiement) ; analyse lue : refaire-zero/chelsy/don-annee-2025.md",
+  "date_texte": "2012-09-12",
+  "passage": "Lorsque le paiement intervient par chèque, la date à retenir est celle de remise du chèque",
+  "premiere_annee": "2025",
+  "verdict": "pro",
+  "si_non": "règle notée en regles_en_attente ; le code garde la ligne « a-prouver » avec la raison R-ANNEE (ci-dessous) : l'année n'est jamais tranchée par le code seul",
+  "lien": "précise chelsy-don-charge (date du reçu) sans la changer : aucun changements_methode ; si l'expert juge que c'est un changement, le dire dans changements_methode avec l'effet (résultat comptable N, aucun effet sur l'impôt N)",
+  "avis_expert": "Expert-comptable indépendant af6fd617008b9fb2e, 27/12/2026 : « pro ». Passages lus (BOFiP, WebFetch) : BOI-IR-RICI-250-20 § 20 « Lorsque le paiement intervient par chèque, la date à retenir est celle de remise du chèque » (IR, par analogie à l'IS) ; BOI-BIC-RICI-20-30-10-20 (08/01/2025) § 80 et § 93. PCG 112-3 non vérifié par l'expert. Première année : 2025. Réserves : 401 acceptable mais 467/4686 plus courant (présentation du bilan seulement, à noter) ; chèque posté = date de réception par l'organisme ; chèque jamais débité = « a-prouver » ; plafond et report de la réduction hors règle ; pas un changement de méthode."
+ },
+ "reglages_config": {
+  "fichier": "config/journal-entites.json › entites.<E>.od.don (aucune valeur de l'utilisateur dans le code)",
+  "libelle": "remplacé par le motif ANCRÉ de chelsy-fournisseurs : ^(?:\\d\\d\\.\\d\\d )?ch[eè]que\\b (« ch[eè]que » au milieu d'un libellé ne compte plus)",
+  "donateurs": "liste FERMÉE des noms acceptés comme donateur ; comparaison = égalité stricte après compta/faits/fait-enregistre.js › normaliserNom, jamais « contient » ; pour Chelsy : la seule dénomination de config/chelsy.json › identite.nom (lue, pas recopiée dans le code)",
+  "reste_clos": "{ <SHA-256 du texte exact de reste_a_prouver du fait> : « chelsy-don-annee » } : un reste_a_prouver n'est tenu pour clos que si son empreinte exacte est listée ET si la règle nommée est « pro » dans decisions-compta.json ; tout autre texte non vide = « a-prouver »",
+  "max_faits": "nombre maximal de faits lus par début de clé (enregistre:<e>:<an>:recu-don:) ; atteint = « a-prouver »"
+ },
+ "preuve_de_fin": "Avant le code : règle chelsy-don-annee « pro » dans config/decisions-compta.json, rapport de l'expert-comptable commité. Nouveau test bloquant tests/chelsy-don-fait.test.js (données inventées, ni le montant réel, ni l'écart réel de jours, ni nom ni numéro de chèque), pris par npm test, un test par cas réel et par piège ci-dessous, sur la FORME EN BASE du fait (valeurs.montant, fichier sans dossier). tests/chelsy-c1-journal.test.js (l.93, 122, 127, 153, 154, 305, 313), tests/chelsy-c2-2b3b1.test.js, tests/chelsy-c2-3a1.test.js, tests/chelsy-regl.test.js et tests/chelsy-c2-isb-bornes.test.js verts sans changement d'attendu (sauf le cas « débité dans l'exercice » qui écrit désormais l'OD : test changé déclaré). Suite entière 0 échec. En ligne, après un passage du robot « Journal de banque » CHELSY 2025 : jeu journal-chelsy:2025 lu par clé exacte : statuts[] quoi « don » statut « prouve », raison = R-PROUVE, fait = clé du fait, banque.id = id de la ligne de banque ; OD don : deux lignes « prouve » avec preuve ; même nombre d'écritures et mêmes montants partout ; balance 623800 « prouve » ; aucune autre ligne changée ; liasse : case 330 même montant, raison sans « lu par IA » ; borne IS (is-bornes) même valeur au centime qu'avant.",
+ "champs_jeu_journal_ligne_don": {
+  "ou": "jeu journal-<e>:<an> › statuts[] l'entrée quoi « don » (une seule) ; et la ligne de l'OD (ecritures[] source « don-<id> ») ; lecture seule par l'écran de validation d'un autre fil, aucun recalcul",
+  "champs": {
+   "quoi": "« don »",
+   "statut": "« prouve » ou « a-prouver »",
+   "raison": "texte exact, une des raisons R-… ci-dessous ; « prouve » porte R-PROUVE (jamais null)",
+   "cas": "code court : prouve | aucun-recu | plusieurs-recus | fait-refuse | donateur | annee | reste | fichier | desaccord | banque-0 | banque-n | banque-avant | banque-rejet | banque-autre-piece | banque-plafond | fiche-ia | banque-couverture",
+   "montant": "centimes entiers lus (fait, sinon fiche) ; null si aucun reçu",
+   "date": "date du versement imprimée (AAAA-MM-JJ) ; null si aucun reçu",
+   "ecriture": "{ num : numéro de l'OD au journal, rempli après construireJournal ; source : « don-<id> » } ; null si aucune OD",
+   "comptes": "[charge, dette] de config od.don",
+   "fait": "clé exacte enregistre:<e>:<an>:recu-don:<empreinte> ou null (fiche IA)",
+   "banque": "{ id, compte, date, montant } de la ligne de banque reliée, ou null",
+   "regle": "« chelsy-don-annee » et son verdict lu (« pro » ou « en attente »)",
+   "reste_a_prouver": "texte du fait recopié, avec « clos par chelsy-don-annee » seulement si reste_clos le dit",
+   "limite": "texte du fait recopié + limites du lot (date imprimée par l'organisme ; chèque sans bénéficiaire imprimé ; rejet après le 31/03 de N+1 non vu)",
+   "effet_impot": "{ case_330 : montant réintégré (centimes) ou null, borne_is : « inchangée (charge réintégrée, CGI art. 238 bis, 8) », reduction : « non calculée par ce lot (report possible, BOI-BIC-RICI-20-30-30 § 10) », impot_etabli : false } ; case_330 = débit 623800 de l'OD, repris tel quel par corrections-fiscales, aucun calcul de liasse dans le journal",
+   "piece_manque": "si « a-prouver » : { cas, papier } (ex. « relevé de banque montrant le débit du chèque », « reçu au nom de l'entité »)",
+   "banque_candidats": "nombre de lignes de chèque du même montant trouvées (champ à côté de banque)"
+  }
+ },
+ "raisons_exactes": {
+  "R-PROUVE": "reçu lu par deux agents (image), montant recoupé au centime par un seul débit de chèque de la banque ; année = date du versement imprimée sur le reçu (règle chelsy-don-annee)",
+  "R-ANNEE": "année du don non tranchée : règle chelsy-don-annee absente ou non « pro »",
+  "R-RESTE": "le fait garde un point à prouver non clos par une règle : <texte>",
+  "R-DONATEUR": "donateur du reçu différent des noms de config od.don.donateurs",
+  "R-CHAMPS": "reçu non signé, sans art. 238 bis, ou mode autre que chèque",
+  "R-FICHIER": "fichier du reçu introuvable sous la racine, ou changé depuis la lecture (date de modification différente)",
+  "R-DESACCORD": "fait et fiche du même fichier en désaccord (montant ou date)",
+  "R-PLUSIEURS": "plusieurs reçus de l'exercice : un par un à relier",
+  "R-BANQUE-0": "paiement non vu en banque (aucun débit de chèque du même montant jusqu'au 31/03 de N+1)",
+  "R-BANQUE-N": "<n> débits de chèque du même montant : lequel paie le don n'est pas prouvé",
+  "R-BANQUE-AVANT": "chèque débité avant la date du versement imprimée",
+  "R-BANQUE-REJET": "un crédit du même montant suit le débit sur le même compte (rejet ou annulation possible)",
+  "R-BANQUE-AUTRE": "une autre pièce ou dette de l'entité porte le même montant (fiche de N-1, N ou N+1, ou crédit 401 d'un autre tiers : à-nouveau, hors journal, attendue) : le chèque peut la payer",
+  "R-PLAFOND": "lecture incomplète (plafond de lignes, de fiches ou de faits atteint)",
+  "R-FAIT": "fait refusé à la lecture : <raison de faitEnregistre>",
+  "R-BANQUE-COUVERTURE": "relevés de la banque non rangés sur toute la période du débit au 31/03 de N+1 (version du lecteur en vigueur) : rejet ou second chèque non vérifiable"
+ },
+ "cas_reels": [
+  {
+   "cas": "Chelsy 2025 réelle (lue le 27/12) : un fait recu-don (scan, texte_verifie false, deux agents distincts, accord), donateur = dénomination de l'entité après normaliserNom, signé, articles 200 et 238 bis, mode chèque, date de versement dans l'exercice ; fichier sous la racine, piece_lue.fichiers[id] = qg_pieces.modifie (même instant) ; une seule fiche qg_pieces de ce montant (le reçu) ; un seul débit de chèque à libellé ancré du même montant, après la date du reçu, au 1er trimestre de N+1 (releves-3) ; aucun crédit inverse ; reste_a_prouver = « année non tranchée », listé dans reste_clos ; règle chelsy-don-annee « pro »",
+   "attendu": "OD don au jour du reçu : 623800 débit / 401000 crédit aux FDON, montant du fait, sans lettrage (paiement en N+1) ; les deux lignes « prouve », preuve = { fait : clé, banque : id de la ligne } ; statuts[] don « prouve », raison R-PROUVE, champs de champs_jeu_journal_ligne_don remplis ; FDON créditeur au 31/12 du montant (dette) ; balance 623800 « prouve » ; la fiche IA de ce fichier n'est plus la source ; clé du fait dans sources.don",
+   "piege": false
+  },
+  {
+   "cas": "Même cas, règle chelsy-don-annee absente ou pas encore « pro » ; ou reste_a_prouver dont l'empreinte n'est pas dans reste_clos (texte changé d'un caractère)",
+   "attendu": "OD passée, « a-prouver », raison R-ANNEE ou R-RESTE avec le texte du fait ; jamais « prouve »",
+   "piege": true
+  },
+  {
+   "cas": "GRAVE 2e avis : ligne de banque de N+1 — aucun candidat ; deux candidats ; débit avant la date du reçu ; débit le même jour que le reçu ; libellé « Virement … chèque … » (mot au milieu, non ancré) ; crédit du même montant sur le même compte après le débit (rejet) ; autre fiche qg_pieces sous la racine (hors fichier du reçu) du même montant datée de N ou N+1 ; ligne de même montant seulement en version de lecteur ancienne",
+   "attendu": "respectivement R-BANQUE-0, R-BANQUE-N (n écrit), R-BANQUE-AVANT, « prouve » (>= admis), R-BANQUE-0 (motif ancré seulement), R-BANQUE-REJET, R-BANQUE-AUTRE, R-BANQUE-0 (seule la version en vigueur est lue) ; OD toujours passée, montants inchangés",
+   "piege": true
+  },
+  {
+   "cas": "MOYEN 3 : chèque débité dans l'exercice même (od-fin.js:100 rend aujourd'hui « prouve » sans OD ; la ligne de banque va en 401000 par chelsy-fournisseurs)",
+   "attendu": "OD 623800 / 401000 aux FDON passée au jour du reçu, « prouve » ; la ligne de banque 401000 reçoit aux FDON, est reliée par relierReglements (lot chelsy-regl) avec le même lettrage des deux côtés, statut « prouve », preuve = fait + id de banque ; test : auxiliaire FDON soldé à 0 au 31/12, UNE seule ligne au débit de 623800, total de 401000 inchangé hors FDON",
+   "piege": true
+  },
+  {
+   "cas": "MOYEN 1 : donateur « <personne>, gérant de <dénomination> », « SAS <dénomination> » non listé, « <dénomination> Holding », nom vide",
+   "attendu": "R-DONATEUR, « a-prouver » (égalité stricte avec la liste fermée, jamais « contient »)",
+   "piege": true
+  },
+  {
+   "cas": "Reçu non signé, articles sans 238 bis, mode autre que chèque (virement, espèces)",
+   "attendu": "R-CHAMPS, « a-prouver », aucune charge « prouve » de ce fait",
+   "piege": true
+  },
+  {
+   "cas": "FAIBLE : fichier du fait absent de qg_pieces sous la racine ; qg_pieces.modifie différent de piece_lue.fichiers[id] (instants comparés par Date.parse, pas le texte : « …Z » et « …+00:00 » égaux) ; id absent de piece_lue.fichiers ; date illisible",
+   "attendu": "R-FICHIER, « a-prouver » ; deux écritures d'un même instant = égales",
+   "piege": true
+  },
+  {
+   "cas": "Deux faits recu-don de l'exercice ; un fait + une fiche IA d'un autre fichier ; fait et fiche du même fichier en désaccord sur le montant ou la date",
+   "attendu": "R-PLUSIEURS (cas plusieurs-recus, union faits + fiches d'autres id) ou R-DESACCORD",
+   "piege": true
+  },
+  {
+   "cas": "Clé du fait d'un exercice et date de versement d'un autre ; date de versement hors exercice",
+   "attendu": "fait non pris pour cet exercice, « a-prouver » raison R-FAIT (« clé et date discordantes ») ou « reçu daté d'un autre exercice », jamais ignoré en silence",
+   "piege": true
+  },
+  {
+   "cas": "Fait invalide (clé ≠ valeur, accord absent, un seul agent ou deux fois le même, champ obligatoire absent, valeurs.montant non entier ou ≤ 0, fait écrit avec montant_centimes au lieu de montant)",
+   "attendu": "R-FAIT avec la raison de faitEnregistre ou « montant illisible », « a-prouver »",
+   "piege": true
+  },
+  {
+   "cas": "FAIBLE : plafonds atteints (1000 lignes de N+1, 2000 fiches, max_faits faits)",
+   "attendu": "R-PLAFOND, « a-prouver », jamais un « prouve » sur une lecture coupée",
+   "piege": true
+  },
+  {
+   "cas": "Aucun fait (autre entité, autre année) ; fiche IA seule",
+   "attendu": "comportement actuel inchangé (FICHE_IA, « à prouver ») ; tests/chelsy-c1-journal.test.js:127 gardé",
+   "piege": true
+  },
+  {
+   "cas": "Effets aval : corrections-fiscales.js (330), is-bornes.js, liasse-entite.js:325, balance 401000 / 623800",
+   "attendu": "330 = débit de 623800 de l'OD, raison = R-PROUVE + RAISON_DON sans « lu par IA » (nouvelle constante, « organisme éligible non vérifié » gardé) ; cas débité dans l'exercice : 330 chiffré (avant : null) ; borne IS identique au centime avec ou sans le fait (la charge du don est rajoutée) et impot jamais « établi » par ce lot ; balance 623800 « prouve » si seules les lignes du don y sont ; 401000 garde « a-prouver » si une autre ligne l'est",
+   "piege": true
+  },
+  {
+   "cas": "Chèque débité dans l'exercice OU en N+1, et une autre dette 401000 du même montant existe pour un autre auxiliaire (à-nouveau de N-1, facture hors journal, dette attendue), ou une fiche qg_pieces de N-1 du même montant (MOYEN 1 de l'avis v3).",
+   "attendu": "« a-prouver », raison R-BANQUE-AUTRE, cas banque-autre-piece ; l'auxiliaire du don n'est jamais posé sur la ligne de banque. Deux tests : dette 401 d'un autre tiers du même montant ; fiche de N-1 du même montant.",
+   "piege": true
+  },
+  {
+   "cas": "Relevés de la version en vigueur qui ne couvrent pas toute la période du débit du chèque au 31/03 de N+1 (mois manquant), même si un seul débit est vu (MOYEN 2 de l'avis v3).",
+   "attendu": "« a-prouver », raison R-BANQUE-COUVERTURE, cas banque-couverture ; test avec un mois manquant et test avec couverture contiguë acceptée.",
+   "piege": true
+  },
+  {
+   "cas": "Chèque débité dans l'exercice même : statut de la ligne de banque (FAIBLE 1 de l'avis v3).",
+   "attendu": "L'auxiliaire du don n'est posé sur l'objet ligne, avant construireJournal, que si toutes les conditions de R-PROUVE tiennent ; la raison du classement n'est pas changée ; relierReglements met « reliee » sur la ligne de banque ; l'OD du don porte « prouve » ; auxiliaire soldé, une seule charge.",
+   "piege": true
+  },
+  {
+   "cas": "Chemin « fiche IA seule » (aucun fait) avec un libellé de chèque non ancré (FAIBLE 4).",
+   "attendu": "Comportement déclaré : raison FICHE_IA gardée, complétée de « ; paiement non vu en banque » si aucun débit ancré ; test existant changé déclaré dans la fiche de fin.",
+   "piege": true
+  },
+  {
+   "cas": "Lignes de N déjà annulées (paires « Opération annulée ») parmi les candidates (FAIBLE 5).",
+   "attendu": "Seules les lignes non annulées (libres) de N et N+1 sont candidates ; test.",
+   "piege": true
+  },
+  {
+   "cas": "Chèque jamais débité jusqu'au 31/03 de N+1 (perdu, annulé, rejeté) : réserve 3 de l'expert-comptable.",
+   "attendu": "« a-prouver », raison R-BANQUE-0 ; la dette 401 reste « à prouver », jamais « prouve » ; aucune reprise automatique dans ce lot (limite écrite).",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Valeur du fait illisible (montant non entier, date non AAAA-MM-JJ, champ manquant, forme inconnue) ou piece_lue illisible : fait refusé, raison R-FAIT ou R-FICHIER, « a-prouver », jamais présenté comme lu.",
+  "service_sature": "Lecture des faits, de piece_lue, de qg_pieces ou de compta_lignes en échec (erreur de la base) : l'erreur remonte, rien n'est rangé (comme jeuActif), l'ancien journal reste ; plafond atteint = R-PLAFOND.",
+  "donnee_absente": "Aucun fait : comportement actuel (fiche IA) ; fichier ou version lue absents : R-FICHIER ; banque de N+1 non chargée : R-BANQUE-0 ; règle absente : R-ANNEE ; jamais un 0 ni un vert."
+ },
+ "reponses_au_2e_refus": {
+  "GRAVE": "e.suivants n'a ni statut ni rapprochement : la v3 exige libellé ANCRÉ (od.don.libelle = motif de chelsy-fournisseurs), candidat unique au centime sur lignes N (après la date du reçu) + 1er trimestre N+1 de la version en vigueur, aucun crédit inverse sur le même compte après le débit, aucune autre fiche qg_pieces de même montant sous la racine ; le jeu classement de N+1 n'existe pas (lu : 0) donc il n'est pas lu, limite écrite ; tests sur chaque refus.",
+  "MOYEN-donateur": "od.don.donateurs, liste fermée, égalité normaliserNom ; pièges gérant / forme / holding testés.",
+  "MOYEN-annee": "nouvelle règle chelsy-don-annee « pro » d'un expert AVANT le code ; reste_a_prouver clos seulement par empreinte exacte listée en config ; sinon R-ANNEE / R-RESTE.",
+  "MOYEN-debite-N": "OD toujours écrite, aux FDON et lettrage posés sur la ligne de banque, reliée par relierReglements ; test auxiliaire soldé, une seule charge.",
+  "FAIBLE": "instants par Date.parse ; débit le même jour accepté ; plafonds = R-PLAFOND ; tests sur valeurs.montant (forme en base) ; od-fin.js:102 : lettrage posé seulement quand le paiement est dans l'exercice (défaut antérieur corrigé, déclaré)."
+ },
+ "avis_avant_code": {
+  "relecteur": "relecteur indépendant a28e1649fa1e06c64 (chef de projet, lead développeur, expert-comptable), 27/12/2026, fiche v3",
+  "verdict": "pro",
+  "avis": "0 GRAVE ; chaque point du 2e refus a sa réponse. MOYEN intégrés avant commit : autre dette 401 ou fiche de N-1 du même montant (R-BANQUE-AUTRE élargie), couverture des relevés jusqu'au 31/03 de N+1 (R-BANQUE-COUVERTURE). FAIBLE intégrés : statut « reliee » de la ligne de banque, banque_candidats, ecriture.num après construction, case_330 = débit 623800, od.don.donateurs par référence de config, chemin fiche IA déclaré, lignes annulées exclues."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot fait-lu-1 sur main ; fait recu-don rangé (lu le 27/12) ; règle chelsy-don-annee jugée « pro » par l'expert-comptable indépendant af6fd617008b9fb2e le 27/12/2026 (avis recopié dans regle_comptable_a_ajouter.avis_expert ; rapport commité avec le code dans docs/lots/LOT-chelsy-don-fait-expert.md, entrée de config/decisions-compta.json ajoutée par le lot)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Lot fait à la suite du lot chelsy-notaire-tiers-2, par le même fil, sur la même branche claude/project-thread-azga5x (base = 65e91cb7, fiche de fin du lot notaire commitée) : les fichiers qu'il touche ne sont modifiés par aucun autre fil ; aucune autre des 25 branches les plus récentes ne touche journal-entite.js, api/_compta_journal_entite.js, journal-entites.json, decisions-compta.json, od-fin.js, corrections-fiscales.js ni is-bornes.js. Les deux lots partent ensemble en recette à la levée du gel."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lu en base le 27/12 : fait, piece_lue.fichiers, qg_pieces, compta_lignes releves-3 du 1er trimestre de N+1, dernier jeu journal-chelsy:2025 (voir existant). Lecture des faits par début de clé enregistre:<e>:<an>:recu-don: (borné), jamais toute la table."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Risque : « prouve » faux sur un montant lu à l'image. Évité : chèque unique, ancré, après le reçu, sans rejet, sans autre pièce du même montant ; donateur en liste fermée ; fichier inchangé ; deux agents ; règle d'année « pro ». Limites écrites : un chèque ne nomme pas son bénéficiaire ; date de remise = impression de l'organisme ; rejet après le 31/03 de N+1 non vu. Impôt jamais « établi » par ce lot."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du commit de code (avec sa fiche), puis un passage du robot Journal CHELSY 2025 : le don revient à la fiche IA (« a-prouver ») ; la règle de config reste, sans effet."
+  }
+ },
+ "reglages_config_precision": "od.don.donateurs : liste fermée de références de config (ex. { \"ref\": \"chelsy.json:identite.nom\" }), jamais un nom recopié ; comparée par égalité stricte après normaliserNom."
+}

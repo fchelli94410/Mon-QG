@@ -1,10 +1,11 @@
 // Écran « Justificatifs manquants » (lot SJ-3 ; maquette validée le 23/12/2026) : /sans-justificatif?an=<année>.
 // Une dépense à la fois : valider sans justificatif, ne pas compter ou plus tard ; tout choix se voit et s'annule dans la liste.
 // Lot SJ-5 : les dépenses validables d'abord, seules comptées ; les autres derrière le lien « Autres dépenses ».
+// Lot choix-groupe-2 : ?d=<ligne> ouvre cette dépense seule, puis revient à l'écran des groupes (/justificatifs).
 // Règles pures : public/sans-justificatif-regles.js ; route : api/_compta_sans_justificatif.js. L'écran n'avance qu'après la réponse du
 // serveur ; une réponse perdue se dit « non confirmée » ; après un choix, les anciens totaux ne sont plus jamais montrés.
 (function () {
-  const R = window.SansJustificatif, app = document.getElementById('app'), voulue = new URLSearchParams(location.search).get('an') || '';
+  const R = window.SansJustificatif, app = document.getElementById('app'), voulue = new URLSearchParams(location.search).get('an') || '', seule = new URLSearchParams(location.search).get('d') || '';
   const aujourdhui = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
   const an = Number(/^20\d\d$/.test(voulue) ? voulue : aujourdhui().slice(0, 4));
   const API = '/api/home?op=sans-justificatif', RETOUR = `/compta?e=lmnp&o=2&an=${an}`, VERROU = 600, ATTENTE_MAX = 21000;
@@ -21,9 +22,9 @@
   let aRelire = false, verrou = 0, lecture = 0, envoi = /** @type {any} */ (null), nouveau = true;
   /** listes ouvertes par un bouton */
   const LISTES = ['liste', 'verifier', 'papiers'];
-  const restantes = () => R.file(S.vue, S.passees, S.partie), autrePartie = () => (S.partie === 'valider' ? 'autres' : 'valider');
+  const restantes = () => (seule ? R.file(S.vue, new Set()).filter((d) => d.id === seule) : R.file(S.vue, S.passees, S.partie)), autrePartie = () => (S.partie === 'valider' ? 'autres' : 'valider');
   /** dépenses non tranchées de l'autre groupe, « plus tard » comprises */
-  const enFace = () => R.file(S.vue, new Set(), autrePartie());
+  const enFace = () => (seule ? [] : R.file(S.vue, new Set(), autrePartie()));
   const NOMS = { valider: 'Dépenses à valider', autres: 'Autres dépenses' };
   /** dépenses de cet ensemble qui sont du groupe montré @param {Set<string>} e */
   const duGroupe = (e) => [...e].filter((id) => connues.get(id) === S.partie);
@@ -81,7 +82,9 @@
     return aller(S.d ? 'depense' : 'fin');
   }
   function questionner() { S.message = null; S.dernier = null; S.saisie = { bien: R.questions(S.vue, S.d).choisi, nature: null, annee: null }; aller('choix'); }
-  function plusTard() { S.message = null; S.dernier = null; S.passees.add(S.d.id); montrer(null); }
+  /** quitte l'écran : vers les groupes, tels qu'ils ont été laissés, si une seule dépense a été ouverte */
+  function sortir() { if (seule && history.length > 1 && /\/justificatifs\?/.test(document.referrer)) history.back(); else location.href = seule ? `/justificatifs?an=${an}` : RETOUR; }
+  function plusTard() { if (seule) return sortir(); S.message = null; S.dernier = null; S.passees.add(S.d.id); return montrer(null); }
   /** les listes sont toujours relues : un choix a pu passer dans un autre onglet, un calcul cette nuit */
   function ouvrir(ecran) { S.message = null; S.dernier = null; attendre(); return relire(ecran); }
   /** montre l'autre groupe, sur une liste relue ; la dépense en cours et le bandeau « Annuler » sont oubliés */
@@ -90,9 +93,8 @@
     S.message = null;
     if (S.ecran === 'choix') return montrer(S.d);
     if (LISTES.includes(S.ecran)) return montrer(S.d && restantes().find((x) => x.id === S.d.id));
-    if (S.partie === 'autres') return changer();
-    location.href = RETOUR;
-    return undefined;
+    if (!seule && S.partie === 'autres') return changer();
+    return sortir();
   }
 
   // ——— envoi : un seul à la fois
@@ -141,6 +143,7 @@
       S.d = x.d; S.vue.depenses = [x.d, ...(S.vue.depenses || []).filter((d) => d.id !== x.d.id)]; // annulée depuis le bandeau : elle revient tout de suite
       return montrer(x.d);
     }
+    if (seule) { attendre(); return sortir(); }
     choisir();
     S.dernier = { d: x.d, choix: x.quoi, titre: x.quoi === 'compter' ? 'Sans justificatif' : 'Pas compté' };
     return montrer(null);
@@ -176,7 +179,7 @@
   // ——— dessin
   const menu = () => `<nav class="menu" aria-label="Compta"><a href="/compta">‹ Toutes les entités</a>${['Accueil', 'Résultats', 'Papiers', 'Agenda', 'Bilan comptable'].map((t, i) => `<a href="/compta?e=lmnp&amp;o=${i}&amp;an=${an}"${i === 2 ? ' class="on" aria-current="page"' : ''}>${t}</a>`).join('')}<a href="/reglages-compta">Réglages</a></nav>`;
   function haut() {
-    const titre = S.ecran === 'liste' ? 'Sans justificatif' : S.ecran === 'verifier' ? 'À vérifier d’abord' : S.ecran === 'papiers' ? 'Papiers attendus' : S.partie === 'autres' ? NOMS.autres : 'Justificatifs manquants', fait = duGroupe(S.tranchees).length + duGroupe(S.passees).length, n = fait + restantes().length, compte = ['depense', 'choix'].includes(S.ecran);
+    const titre = S.ecran === 'liste' ? 'Sans justificatif' : S.ecran === 'verifier' ? 'À vérifier d’abord' : S.ecran === 'papiers' ? 'Papiers attendus' : S.partie === 'autres' ? NOMS.autres : 'Justificatifs manquants', fait = duGroupe(S.tranchees).length + duGroupe(S.passees).length, n = fait + restantes().length, compte = !seule && ['depense', 'choix'].includes(S.ecran);
     return `<div class="haut"><button class="rond" data-a="retour" aria-label="Retour">${svg(IC.retour)}</button><h1${compte ? '' : ' class="titre" tabindex="-1"'}>${titre}</h1><span class="compte">${compte ? `${fait + 1} / ${n}` : ''}</span></div>${compte ? `<div class="barre"><i style="width:${(100 * fait) / n}%"></i></div>` : ''}`;
   }
   /** un message sur une autre dépense que celle affichée la nomme toujours */
@@ -191,6 +194,7 @@
   const bandeau = () => (S.dernier ? `<div class="ann" role="status"><div><span>${esc(S.dernier.titre)}</span><em>${esc(R.libelle(S.dernier.d))}</em></div><button data-a="reprendre">Annuler</button></div>` : '');
   /** accès aux listes, visibles sur chaque dépense */
   function liens() {
+    if (seule) return '';
     const v = R.aVerifier(S.vue).length, revoir = R.aRevoir(S.vue).length, choix = (S.vue.decisions || []).length || S.tranchees.size, p = R.papiers(S.vue), n = enFace().length;
     return choix || v || !p || p.length || n ? `<div class="liens">${choix ? '<button class="lien" data-a="liste">Sans justificatif' + (revoir ? ` (${revoir} à revoir)` : '') + '</button>' : ''}${n ? `<button class="lien" data-a="changer">${NOMS[autrePartie()]} (${n})</button>` : ''}${v ? `<button class="lien" data-a="verifier">À vérifier d’abord (${v})</button>` : ''}${!p || p.length ? `<button class="lien" data-a="papiers">Papiers attendus${p ? ` (${p.length})` : ''}</button>` : ''}</div>` : '';
   }
@@ -212,11 +216,12 @@
       <div class="bas"><p class="aide">${manque.length ? `À préciser : ${esc(manque.join(', '))}.` : RISQUE}</p><button class="b oui" data-a="valider2"${R.pret(S.vue, d, s) ? '' : ' disabled'}>Valider sans justificatif</button><div class="duo"><button class="b" data-a="ne-pas">Perso ou inconnu</button><button class="b" data-a="tard">Plus tard</button></div></div>`;
   }
   function ecranFin() {
+    if (seule && S.vue.depenses) return `<div class="fin">${messageHtml()}<h2 class="titre" tabindex="-1">Rien à choisir ici</h2><p>${(S.vue.decisions || []).some((d) => d.id === seule) ? 'Un choix est déjà enregistré pour cette dépense.' : `${((d) => (d ? `Choix impossible pour cette dépense : ${esc(R.raison(d.code))}.` : 'Cette dépense n’est plus dans la liste.'))(S.vue.depenses.find((d) => d.id === seule))}`}</p></div><div class="bas"><button class="b oui" data-a="quitter">Retour aux groupes</button></div>`;
     const v = S.vue, liste = v.depenses !== null, n = duGroupe(S.passees).length, t = duGroupe(S.tranchees).length, face = enFace().length, bloquees = R.aVerifier(v).length, revoir = R.aRevoir(v).length, papiers = R.papiersDits(v), majAppli = v.code === 'appli-mise-a-jour';
     const titre = !liste ? 'Liste indisponible' : majAppli || n || face || bloquees || revoir || papiers || !v.decisions ? 'Rien d’autre à choisir' : v.decisions.length ? 'C’est terminé' : 'Aucun justificatif manquant';
     const textes = !liste ? [R.etat(v.code), papiers].filter(Boolean) : [t ? `${R.pl(t, 'choix').replace('choixs', 'choix')} ${t > 1 ? 'enregistrés' : 'enregistré'}.` : '', majAppli ? 'La liste et les comptes seront refaits au prochain calcul.' : v.code === 'choix-a-calculer' ? 'Les comptes seront refaits au prochain calcul.' : '', n ? `${R.pl(n, 'dépense')} ${n > 1 ? 'remises' : 'remise'} à plus tard : rien n’est enregistré pour ${n > 1 ? 'elles' : 'elle'}.` : '', !face ? '' : S.partie === 'valider' ? `${R.pl(face, 'autre dépense')} ne ${face > 1 ? 'peuvent pas être validées' : 'peut pas être validée'} sans justificatif.` : `${R.pl(face, 'dépense')} ${face > 1 ? 'peuvent être validées' : 'peut être validée'} sans justificatif.`, bloquees ? `${R.pl(bloquees, 'dépense')} à vérifier d’abord.` : '', revoir ? `${revoir} choix à revoir dans « Sans justificatif » : pas pris en compte.` : '', papiers].filter(Boolean);
     return `<div class="fin">${messageHtml()}<h2 class="titre" tabindex="-1">${titre}</h2>${textes.map((x) => `<p>${esc(x)}</p>`).join('')}</div>
-      <div class="bas">${bandeau()}<button class="b oui" data-a="quitter">Retour aux papiers</button>${liste && n ? `<button class="b" data-a="revoir">Revoir ${n > 1 ? `les ${n} dépenses` : 'la dépense'}</button>` : ''}${liens()}</div>`;
+      <div class="bas">${bandeau()}<button class="b oui" data-a="quitter">${seule ? 'Retour aux groupes' : 'Retour aux papiers'}</button>${liste && n ? `<button class="b" data-a="revoir">Revoir ${n > 1 ? `les ${n} dépenses` : 'la dépense'}</button>` : ''}${liens()}</div>`;
   }
   function chiffres() {
     const t = R.totaux(S.vue), points = t.phrase ? [] : R.reserves(S.vue.reserves);
@@ -255,7 +260,7 @@
     if (Date.now() < verrou || envoi) return undefined;
     if (a !== 'annuler' && S.confirme) S.confirme = '';
     if (a === 'retour') return reculer();
-    if (a === 'quitter') { location.href = RETOUR; return undefined; }
+    if (a === 'quitter') return sortir();
     if (a === 'ajouter') { location.href = '/'; return undefined; } // dépôt existant : bouton « + » de l'accueil
     if (a === 'valider1') return questionner();
     if (a === 'tard') return plusTard();

@@ -174,7 +174,14 @@
       "canal": "EFI",
       "source": "https://www.impots.gouv.fr/portail/professionnel/teleprocedures-efi-ou-edi",
       "sourceDit": "Page du 03/04/2024 : service « déclarer la TVA et les taxes assimilées » de l'espace professionnel en EFI (le numéro CA3 n'y est pas écrit)",
-      "echeances": [],
+      "echeances": [
+        "tva-lmnp-t4-2026",
+        "tva-lmnp-t1-2027",
+        "tva-lmnp-t2-2027",
+        "tva-lmnp-t3-2027",
+        "tva-lmnp-echues-2026",
+        "tva-lmnp-numero-2026"
+      ],
       "cases": {
         "fichier": "config/ca3-cases.json",
         "formulaires": [
@@ -185,10 +192,8 @@
         "empreinte": "nlpjhhaiclecebdabobdcjkfncgakoapolliklionkafdhionbllimafaidgimdo",
         "statut": "imprimé 3310-CA3-SD de 2026 (lu le 23/12/2026) ; à revérifier à la parution de l'imprimé 2027 ; lignes DOM, Corse, produits pétroliers, accise sur les énergies et groupe gardées (même imprimé pour tous), vides pour l'entité"
       },
-      "sansEcheance": "aucune ligne LMNP au calendrier : à écrire ou à dire « sans objet » à l'étape 82",
-      "raison": "TVA due par le preneur sur les commissions d'une plateforme étrangère facturées sans TVA, même en franchise en base (CGI art. 283, 2 ; BOI-TVA-DECLA-10-10-20 § 140) : dépend des factures de 2026, pas encore lues",
-      "periode2026": "périodes de 2026 (mois ou trimestre, CGI art. 287) peut-être déjà échues, donc en retard : à régulariser à l'étape 82, décision de l'utilisateur",
-      "etape": "82"
+      "raison": "TVA due par le preneur sur les commissions d'une plateforme étrangère facturées sans TVA, même en franchise en base (CGI art. 283, 2 ; BOI-TVA-DECLA-10-10-20 § 140) : due sur les factures de 2026 lues ; numéro de TVA, rythme et jour exact à confirmer dans l'espace professionnel",
+      "periode2026": "périodes de 2026 déjà échues (CGI art. 287) : ligne tva-lmnp-echues-2026 du calendrier, à régulariser, décision de l'utilisateur"
     },
     {
       "entite": "LMNP",
@@ -197,7 +202,9 @@
       "canal": "EFI",
       "source": "https://www.impots.gouv.fr/la-procedure-de-declaration-en-ligne-des-donnees-efi",
       "sourceDit": "Saisie en ligne EFI des tiers déclarants : « Honoraires seuls (DAS2) » et « RCM (IFU 2561) », après adhésion au service « Tiers déclarant » de l'espace professionnel",
-      "echeances": [],
+      "echeances": [
+        "das2-lmnp-2026"
+      ],
       "cases": {
         "fichier": "config/imprimes-2026.json",
         "formulaires": [
@@ -209,9 +216,7 @@
         "empreinte": "mpanfedllbnogmkcihndbmddllgcipghjmcolenjpdmbhlpjhoapglanlocbnmpa",
         "statut": "imprimé 01-2027 des sommes versées en 2026, à revérifier avant le dépôt ; DAS2-I : une série de cases par bénéficiaire"
       },
-      "sansEcheance": "aucune ligne LMNP au calendrier : à écrire ou à dire « sans objet » à l'étape 82",
-      "raison": "CGI art. 240 vise les versements faits dans l'exercice de la profession : pas tranché pour ce loueur ; commissions des conciergeries, des gérants et des plateformes, étrangères comprises, à totaliser par bénéficiaire",
-      "etape": "82"
+      "raison": "CGI art. 240 vise les versements faits dans l'exercice de la profession : pas tranché pour ce loueur ; commissions des conciergeries, des gérants et des plateformes, étrangères comprises, à totaliser par bénéficiaire"
     },
     {
       "entite": "FCI",
@@ -354,7 +359,10 @@
       "canal": "EFI",
       "source": "https://www.impots.gouv.fr/actualite/teledeclaration-et-telepaiement-obligatoires-de-la-declaration-ndeg-2777-compter-des",
       "sourceDit": "Actualité impots.gouv : 2777 télétransmise avec son paiement depuis l'espace professionnel (mode EFI) ou par un partenaire EDI",
-      "echeances": [],
+      "echeances": [
+        "2777-dec-fci-2026",
+        "2777-fci-2027"
+      ],
       "cases": {
         "fichier": "config/imprimes-2026.json",
         "formulaires": [
@@ -366,8 +374,7 @@
         "statut": "modèle 2026, à revoir au millésime 2027 ; aucun taux recopié (la seule notice parue est celle de 2024)"
       },
       "raison": "due seulement les mois où la société verse des revenus de capitaux mobiliers",
-      "sansEcheance": "versements de janvier à novembre 2026 : 2777 due en 2026, hors calendrier 2027 ; versement de décembre 2026 : 2777 due en janvier 2027, absente du calendrier (à ajouter à l'étape 82) ; la ligne 2777 du calendrier vise les versements de 2027",
-      "applicationLue": "2777-fci-2027"
+      "periode2026": "versements de janvier à novembre 2026 : 2777 due en 2026, hors calendrier 2027, non suivie par cette liste"
     },
     {
       "entite": "CHELSY",
@@ -510,7 +517,10 @@
       "canal": "EFI",
       "source": "https://www.impots.gouv.fr/actualite/teledeclaration-et-telepaiement-obligatoires-de-la-declaration-ndeg-2777-compter-des",
       "sourceDit": "Actualité impots.gouv : 2777 télétransmise avec son paiement depuis l'espace professionnel (mode EFI) ou par un partenaire EDI",
-      "echeances": [],
+      "echeances": [
+        "2777-dec-chelsy-2026",
+        "2777-chelsy-2027"
+      ],
       "cases": {
         "fichier": "config/imprimes-2026.json",
         "formulaires": [
@@ -522,8 +532,7 @@
         "statut": "modèle 2026, à revoir au millésime 2027 ; aucun taux recopié (la seule notice parue est celle de 2024)"
       },
       "raison": "due seulement les mois où la société verse des revenus de capitaux mobiliers",
-      "sansEcheance": "versements de janvier à novembre 2026 : 2777 due en 2026, hors calendrier 2027 ; versement de décembre 2026 : 2777 due en janvier 2027, absente du calendrier (à ajouter à l'étape 82) ; la ligne 2777 du calendrier vise les versements de 2027",
-      "applicationLue": "2777-chelsy-2027"
+      "periode2026": "versements de janvier à novembre 2026 : 2777 due en 2026, hors calendrier 2027, non suivie par cette liste"
     },
     {
       "entite": "FCI",

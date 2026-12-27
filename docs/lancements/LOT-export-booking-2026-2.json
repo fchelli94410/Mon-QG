@@ -1,0 +1,93 @@
+{
+ "lot": "export-booking-2026-2",
+ "demande": [
+  "Nouveau relevé Booking 2026, suite : quand un export plus récent de la même année est déposé, l'appli garde le bon toute seule au lieu de tout laisser à prouver",
+  "2025 inchangé au centime"
+ ],
+ "existant": "compta/faits/export-booking.js › versementsDesExports : dès que deux exports différents de la même année sont dans le dossier, aucun n'est retenu et tous les biens sont illisibles (limite écrite du lot export-booking-2026-1).",
+ "preuve_de_fin": "Essais d'abord : chaque cas ci-dessous, fichiers inventés à la forme réelle ; vrai export lu hors du dépôt, seul puis avec une copie coupée à une date : même résultat que seul ; ancien et nouveau code comparés sur 2025. En ligne : premier passage 2026 du Classement, puis le dépôt de l'export de janvier.",
+ "cas_reels": [
+  {
+   "cas": "Deux exports de l'année, le second contient tous les versements du premier et de nouveaux",
+   "attendu": "le plus complet est retenu, quel que soit l'ordre des fichiers ; aucun versement compté deux fois",
+   "piege": false
+  },
+  {
+   "cas": "Second export où un versement déjà imprimé a changé de montant, de statut ou de date",
+   "attendu": "aucun retenu, raison « aucun ne contient tous les versements des autres », tous les biens à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Second export où un versement connu a gagné ou perdu une ligne, dépôt ou ajustement compris",
+   "attendu": "aucun retenu, même raison",
+   "piege": true
+  },
+  {
+   "cas": "Deux exports de périodes différentes de la même année",
+   "attendu": "aucun retenu, même raison ; jamais réunis à la main",
+   "piege": true
+  },
+  {
+   "cas": "Même contenu sous deux noms, lignes dans un autre ordre",
+   "attendu": "un seul retenu, toujours le même",
+   "piege": true
+  },
+  {
+   "cas": "Trois exports emboîtés",
+   "attendu": "le plus complet retenu",
+   "piege": true
+  },
+  {
+   "cas": "Un des fichiers illisible à côté d'un bon",
+   "attendu": "aucun retenu, la raison du fichier illisible est dite, avec « un autre export est aussi dans le dossier »",
+   "piege": true
+  },
+  {
+   "cas": "Export le plus complet avec un établissement d'aucun bien de la configuration",
+   "attendu": "toutes les pièces illisibles, raison dite, comme avec un seul fichier",
+   "piege": true
+  },
+  {
+   "cas": "Un seul export dans le dossier",
+   "attendu": "résultat identique à celui du lot précédent",
+   "piege": false
+  },
+  {
+   "cas": "Passage 2025 du Classement",
+   "attendu": "aucun export Booking dans la liste : même configuration, même jeu octet pour octet",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "un export refusé par le lecteur rend tous les biens illisibles avec sa raison, aucun loyer pris",
+  "service_sature": "OneDrive ou base en erreur : erreur, rien écrit, l'ancien jeu reste",
+  "donnee_absente": "aucun export, ou un export sans ligne : à prouver, aucun montant déduit"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a04f466a9af4c4ad3",
+  "verdict": "pro",
+  "avis": "Deux avis avant le code. Le premier, « non », sur une version large (export de l'année suivante compris) : retiré. Le second, « pro », sur quatre règles, dont celle-ci : comparer par versement entier, mêmes lignes, même nombre, dépôts et ajustements compris, champs triés, sans empreinte ; même contenu sous deux noms = garder toujours le même document ; aucun loyer prouvé à tort, aucun double compte, 2025 inchangé. Ce lot ne garde que cette règle, la seule utile dès janvier : les trois autres (bien qui n'a qu'un dépôt, dépôt compté pour la taxe, ajustement dit pour un bien sans jeu de factures) touchent des fichiers d'un autre travail en cours et laissent aujourd'hui les lignes à prouver, donc sans chiffre faux."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot export-booking-2026-1 relu « pro » et en ligne ; ce lot part de la tête de recette qui le contient"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Un seul fichier de code, compta/faits/export-booking.js ; le travail en cours sur les séjours partagés n'y touche pas"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Vrai export 2026 lu hors du dépôt ; aucun montant, nom ni numéro nouveau dans le dépôt ; essais inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "En cas de doute, rien n'est retenu, comme aujourd'hui. Limite dite : si Booking corrige un ancien versement dans le nouvel export, l'année reste à prouver tant que l'ancien fichier est dans le dossier"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucune donnée rangée ne change de forme"
+  }
+ }
+}

@@ -1,0 +1,107 @@
+{
+  "lot": "acces-impots-chelsy-1",
+  "demande": [
+    "Pour l'étape 82, ajoute aussi au calendrier : code d'activation de l'accès impôts Chelsy, arrivé par courrier (demande du 27/12/2026), à saisir au plus tard le 25/02/2027 (60 jours après la demande)"
+  ],
+  "existant": "config/calendrier.json : aucune ligne sur l'accès à l'espace professionnel ; api/_calendrier.js › echeances rappelle une ligne datée à moins de 30 jours puis « en retard » ; quiFait.parId donne qui fait la tâche ; champ « etapes » déjà montré dans l'Agenda (modèle : emission-fci-2027). Étape 80 (démarche d'accès) suivie par un autre fil.",
+  "preuve_de_fin": "Ligne acces-impots-chelsy-2027 au 25/02/2027 dans l'Agenda de Chelsy, avec source, lien, étapes et « toi » ; test : 60 jours après le 27/12/2026 = date écrite ; aucun numéro de demande ni code dans le dépôt ; npm test à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "Au 27/12/2026, courrier pas encore ouvert dans l'appli",
+      "attendu": "ligne au 25/02/2027 dans l'Agenda de Chelsy, « à venir », avec le lien impots.gouv et qui la fait",
+      "piege": false
+    },
+    {
+      "cas": "À partir du 26/01/2027, code toujours pas saisi",
+      "attendu": "ligne « proche », rappelée dans Ma journée",
+      "piege": false
+    },
+    {
+      "cas": "Le 26/02/2027, code pas saisi",
+      "attendu": "« en retard » ; l'étape « Après le 25/02/2027 : refaire une demande » dit que l'ancien code ne vaut plus",
+      "piege": true
+    },
+    {
+      "cas": "Code saisi : la date est écrite dans « fait »",
+      "attendu": "« fait » rempli après activation constatée dans l'espace, pas à la simple saisie : ligne « faite », plus aucun rappel",
+      "piege": true
+    },
+    {
+      "cas": "25/02/2027 est un jeudi ouvré, mais le délai est un maximum : jamais reporté au jour ouvré suivant",
+      "attendu": "date fixe, égale au jour de demande écrit dans la source + 60 jours ; test sur ce calcul",
+      "piege": true
+    },
+    {
+      "cas": "Jour d'enregistrement de la demande par le service des impôts pas relu par ce fil",
+      "attendu": "date marquée estimée (confirmee false), la source dit d'où vient le jour de la demande",
+      "piege": true
+    },
+    {
+      "cas": "Dépôt public : numéro de la demande et code d'activation",
+      "attendu": "jamais écrits, ni dans config/, ni dans les fiches ; un test contrôle toute la ligne et sa règle quiFait, avec un contre-exemple inventé",
+      "piege": true
+    },
+    {
+      "cas": "Code reçu par courrier confondu avec le mot de passe",
+      "attendu": "les étapes disent que ce n'est pas le mot de passe ; Claude ne demande jamais le code par message",
+      "piege": true
+    },
+    {
+      "cas": "Obligations des sociétés suivies (liste fermée de quinze)",
+      "attendu": "liste inchangée : cette ligne est une démarche, pas une déclaration ; aucun autre écran cassé par une ligne sans obligation",
+      "piege": true
+    },
+    {
+      "cas": "Courrier jamais reçu (perdu ou envoyé à une ancienne adresse du siège)",
+      "attendu": "une étape dit : si rien n'est reçu, vérifier l'adresse du siège et refaire la demande ; aucun délai postal inventé",
+      "piege": true
+    },
+    {
+      "cas": "La 2777 de décembre se dépose le 15/01/2027 depuis l'espace professionnel, avant le premier rappel de cette ligne",
+      "attendu": "le titre dit « dès réception » : ne pas attendre le 25/02/2027",
+      "piege": true
+    },
+    {
+      "cas": "Qui le fait : ligne sans obligation",
+      "attendu": "quiFait.parId « acces-impots-chelsy » = « toi », geste : taper le code reçu par courrier ; jamais « à vérifier » à l'écran",
+      "piege": true
+    },
+    {
+      "cas": "Demande refaite plus tard",
+      "attendu": "la date de cette même ligne est remplacée, jamais deux lignes ouvertes",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "sans objet : aucune lecture de document par le code, une ligne de configuration",
+    "service_sature": "sans objet : aucun appel réseau, la ligne vient de config/calendrier.json",
+    "donnee_absente": "date de saisie absente (fait: null) : la ligne reste à faire, rappelée puis en retard, jamais dite faite"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a5c0d65b8d6e36cb2",
+    "verdict": "pro",
+    "avis": "Aucun GRAVE ; une ligne sans obligation ne casse rien (essayé sur copie). Quatre MOYEN intégrés avant ce commit : courrier jamais reçu, règle « qui fait » par identifiant, note invisible sur une ligne ferme (titre et étapes à la place), titre « dès réception » à cause de la 2777 du 15/01. FAIBLE intégrés : étape datée, « fait » après activation constatée, test sur toute la ligne, date de demande lue dans la source, demande refaite"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot 82 relu « pro » ; la demande d'accès est faite (dit par le coordinateur et le fil de l'étape 80 le 27/12/2026)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "27/12/2026 : origin/recette sans commit d'avance sur main ; config/calendrier.json seulement touché par ce fil"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "délai de 60 jours à compter de l'enregistrement de la demande : fiche impots.gouv « Créer un espace professionnel », lue le 27/12/2026 ; jour de la demande donné par le coordinateur"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "ligne sans obligation : suite complète relancée ; numéro de demande écrit par erreur : test"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : une ligne de configuration, aucune donnée en base"
+    }
+  }
+}

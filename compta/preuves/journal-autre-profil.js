@@ -14,8 +14,7 @@ import { compteLoyer, motifDe } from './journal-plateformes.js';
 import { versementsAirbnb } from './versements-airbnb.js';
 import { horsSejours, versementsBooking } from './versements-abritel-booking.js';
 import { dateOk } from './ligne-fec.js';
-import { partNuits } from './regularisation.js';
-import { LONG_SEJOUR } from './sejours-a-recevoir.js';
+import { PART_AVANT, partAvant } from './partage-nuits.js';
 
 const req = createRequire(import.meta.url);
 const AIRBNB = req('../../config/intermediaires.json').sources.find((/** @type {any} */ s) => s.id === 'airbnb'), TAXE = req('../../config/taxe-tva.json').taxeSejour;
@@ -51,16 +50,6 @@ function doutePaiement(v, credits, tous, rivaux, delai, an) {
   const dans = (/** @type {any} */ x, /** @type {any} */ l) => x.montant === l.montant && dateOk(x.date) && l.date >= x.date && l.date <= plusJours(x.date, delai), trouves = credits.filter((l) => dans(v, l));
   if (!trouves.length) return 'versement introuvable au centime en banque';
   return tous.filter((l) => dans(v, l)).length > 1 || rivaux.some((x) => x !== v && (dans(x, trouves[0]) || (x.montant === v.montant && !dateOk(x.date)) || (!entier(x.montant) && dans({ ...x, montant: v.montant }, trouves[0])))) ? 'rapprochement ambigu : plusieurs versements ou crédits du même montant' : null;
-}
-
-const PART_AVANT = 'séjour partagé par nuits : la part des nuits d\'avant reste au compte de la plateforme, à prouver';
-/** part des nuits d'avant l'exercice d'un séjour à cheval sur l'ouverture ; null = pas de partage : doute sur la ligne, numéro absent ou sur
- * plusieurs lignes de séjour, net nul ou négatif, long séjour Airbnb peut-être payé par mensualités
- * @param {any} l @param {any[]} lignes toutes les lignes du document @param {string} pf @param {string} debutAn */
-function partAvant(l, lignes, pf, debutAn) {
-  const jours = (/** @type {string} */ a, /** @type {string} */ b) => (Date.parse(b) - Date.parse(a)) / 864e5, avant = jours(l.debut, debutAn), nuits = jours(l.debut, l.fin);
-  if (avant <= 0 || l.doutes.length || !l.code || l.net <= 0 || lignes.some((x) => x !== l && x.code === l.code && x.sejour !== false) || (pf === 'airbnb' && nuits >= LONG_SEJOUR)) return null;
-  return { source: String(l.cle), brut: partNuits(l.brut, avant, nuits), net: partNuits(l.net, avant, nuits), nuits_avant: avant, nuits };
 }
 
 /** pourquoi rien ne peut être écrit pour ce bien, ou null @param {any} b @param {any} autre @param {any} e @param {any} ctx */

@@ -1,0 +1,194 @@
+{
+  "lot": "agenda-calendrier-frais-1",
+  "demande": [
+    "Fais que l'Agenda affiche le calendrier même si la lecture des chiffres échoue, sans ajouter de clé",
+    "Les 2777 FCI et Chelsy apparaissent deux fois (janvier et sans date) : que l'on voie que ce sont deux déclarations différentes",
+    "L'Agenda FCI garde la liasse au 04/05/2027 au lieu du 19/05 : date à jour"
+  ],
+  "existant": "Cause lue dans le code : public/compta.js › lirePhoto garde la dernière copie (qg_etat, ecran:compta-photo) quand la relecture rend photoErreur ou biensErreur ; la réponse fraîche, qui porte pourtant un calendrier juste, est jetée en entier. api/_compta_etat.js › calendrierDe lit seulement config/calendrier.json, sans réseau : réutilisée telle quelle, aucun second calcul. api/_copie_ecran.js inchangé. Écran : public/compta-agenda.js › datees. Calculé le 27/12/2026 avec le code de main : liasse FCI au 19/05/2027, 2777 de décembre au 15/01/2027, accès de Chelsy au 25/02/2027 : seule la copie est vieille.",
+  "preuve_de_fin": "Essais : page /compta jouée avec une copie ancienne et une relecture en panne = Agenda avec les dates de config/calendrier.json ; même chose sans aucune copie. Puis, sur l'appli de secours, Agendas LMNP, FCI et Chelsy : échéances de l'étape 82 visibles, liasse FCI au 19/05/2027. npm test à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "Agenda FCI, copie du 14/12, relecture en panne (photoErreur, réponse en erreur ou hors délai)",
+      "attendu": "échéances du calendrier d'aujourd'hui, liasse au 19/05/2027 ; chiffres de la copie gardés, avec leur date",
+      "piege": false
+    },
+    {
+      "cas": "Agenda LMNP, copie du 23/12, relecture en panne (biensErreur)",
+      "attendu": "mêmes chiffres de la copie, calendrier d'aujourd'hui : TVA au 15/01/2027, DAS2 au 29/01/2027",
+      "piege": false
+    },
+    {
+      "cas": "Agenda Chelsy, copie ancienne",
+      "attendu": "2777 de décembre au 15/01/2027 et code d'accès au 25/02/2027, avec étapes et « toi »",
+      "piege": false
+    },
+    {
+      "cas": "Au 01/01/2027, /compta ouverte sans année dans l'adresse : la copie gardée est celle de 2026 (sa clé n'a pas d'année)",
+      "attendu": "copie d'une autre année écartée : aucun chiffre de 2026 présenté comme 2027 ; calendrier frais affiché",
+      "piege": true
+    },
+    {
+      "cas": "01/01/2027 avec ?an=2027 : aucune copie de 2027 et lecture des papiers en panne",
+      "attendu": "l'Agenda montre quand même les échéances du calendrier, avec une phrase : papiers et relevés non lus ; jamais « Écran indisponible » seul",
+      "piege": true
+    },
+    {
+      "cas": "Le calendrier répond 200 mais avec calendrierErreur et une liste vide",
+      "attendu": "traité comme un échec : dates de la copie gardées, phrase « Calendrier des déclarations non lu »",
+      "piege": true
+    },
+    {
+      "cas": "Copie portant une ancienne erreur de calendrier, calendrier frais bon",
+      "attendu": "dates fraîches affichées, phrase d'erreur retirée",
+      "piege": true
+    },
+    {
+      "cas": "Calendrier vide et papiers non lus",
+      "attendu": "jamais « Aucun relevé manquant, papier attendu ni ligne à justifier » : la phrase dit que rien n'a été lu",
+      "piege": true
+    },
+    {
+      "cas": "Reconnexion après une session finie",
+      "attendu": "calendrier relu, celui d'avant effacé",
+      "piege": true
+    },
+    {
+      "cas": "« Réessayer » après un échec du calendrier",
+      "attendu": "le calendrier en échec est relu lui aussi",
+      "piege": true
+    },
+    {
+      "cas": "Perso, état des lieux pas encore lu",
+      "attendu": "type pris dans la liste des entités : jamais les tâches d'une société",
+      "piege": true
+    },
+    {
+      "cas": "Rendez-vous Outlook non lus",
+      "attendu": "l'Agenda le dit ; jamais une absence de rendez-vous supposée",
+      "piege": true
+    },
+    {
+      "cas": "Lecture des papiers encore en cours, calendrier déjà reçu",
+      "attendu": "échéances montrées tout de suite, phrase « lecture en cours » ; les tâches de papiers s'ajoutent quand elles arrivent",
+      "piege": true
+    },
+    {
+      "cas": "Papiers non lus : les tâches sans date (relevés, papiers, dépenses) sont inconnues",
+      "attendu": "jamais « 0 à faire » ni « rien » : la phrase dit que cette partie manque ; aucun nombre de tâches inventé",
+      "piege": true
+    },
+    {
+      "cas": "Lecture en direct réussie",
+      "attendu": "rien ne change : même calendrier, mêmes tâches, aucune ligne en double",
+      "piege": true
+    },
+    {
+      "cas": "Année close (2025)",
+      "attendu": "écran figé inchangé : pas de calendrier de l'année en cours ajouté",
+      "piege": true
+    },
+    {
+      "cas": "Calendrier lu en panne (réponse 500 ou réseau coupé) avec une copie à l'écran",
+      "attendu": "dates de la copie gardées et phrase « Calendrier des déclarations non lu » : une vieille date n'est jamais présentée comme fraîche sans le dire",
+      "piege": true
+    },
+    {
+      "cas": "Session finie (401) pendant la lecture du calendrier",
+      "attendu": "demande de mot de passe, comme les autres lectures ; aucun calendrier montré",
+      "piege": true
+    },
+    {
+      "cas": "Changement rapide de société pendant la lecture",
+      "attendu": "le calendrier d'une société n'est jamais affiché sous une autre",
+      "piege": true
+    },
+    {
+      "cas": "Accueil des sociétés et de la location, bloc des prochaines échéances",
+      "attendu": "même calendrier frais que l'Agenda (même champ), aucun autre chiffre changé",
+      "piege": true
+    },
+    {
+      "cas": "Perso dans /compta",
+      "attendu": "calendrier frais aussi ; tâches du foyer inchangées ; sans papiers lus, aucune tâche inventée",
+      "piege": true
+    },
+    {
+      "cas": "Les autres onglets quand l'état est en erreur",
+      "attendu": "message d'erreur inchangé : seuls l'Agenda et son calendrier s'affichent sans les papiers",
+      "piege": true
+    },
+    {
+      "cas": "Bouton « Réessayer » et limite d'attente de 20 s",
+      "attendu": "toujours proposés quand les papiers manquent : le calendrier affiché ne cache pas la panne",
+      "piege": true
+    },
+    {
+      "cas": "2777 en double à l'écran perso : décembre 2026 (15/01/2027) et versements de 2027 (sans date)",
+      "attendu": "deux lignes gardées, « quoi » (écran perso) et titre de l'Agenda distincts, pour FCI et Chelsy : « versés en décembre 2026 » et « versés en 2027 »",
+      "piege": true
+    },
+    {
+      "cas": "Calendrier reçu avant la copie ou la photo",
+      "attendu": "copie et photo s'affichent ensuite, dates fraîches gardées, « Réessayer » toujours proposé si la photo manque",
+      "piege": true
+    },
+    {
+      "cas": "Réponse du calendrier partie avant la reconnexion ou « Réessayer », arrivée après la nouvelle",
+      "attendu": "ignorée",
+      "piege": true
+    },
+    {
+      "cas": "Copie sans année lisible, adresse sans année",
+      "attendu": "écartée, jamais supposée de l'année affichée",
+      "piege": true
+    },
+    {
+      "cas": "État en erreur, photo lue",
+      "attendu": "Agenda : échéances et rendez-vous lus, papiers dits non lus, aucune tâche",
+      "piege": true
+    },
+    {
+      "cas": "Année close, état en erreur",
+      "attendu": "message d'erreur inchangé, aucun calendrier de l'année en cours",
+      "piege": true
+    },
+    {
+      "cas": "Session robot en lecture seule (contrôle d'écran)",
+      "attendu": "la lecture du calendrier lui est ouverte, en lecture seulement ; aucune donnée bancaire dedans",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "réponse du calendrier vide ou illisible : la copie reste, phrase « Calendrier des déclarations non lu »",
+    "service_sature": "calendrier : aucun service extérieur, lu dans config/ ; OneDrive ou base muets : le calendrier s'affiche seul avec la phrase qui dit ce qui manque ; serveur de l'appli muet : calendrier non lu aussi, copie déjà à l'écran gardée, sinon erreur et « Réessayer »",
+    "donnee_absente": "société absente du calendrier : message existant « entité absente du calendrier » ; papiers absents : dit, jamais un zéro"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a398379c3b97bb6b7",
+    "verdict": "pro",
+    "avis": "Un premier relecteur (agent aacc67fa4d4280d38) avait dit non : réponse 200 avec erreur, liste vide et copie de 2026 ouverte en 2027, tout intégré. Second avis : aucun GRAVE ; trois MOYEN intégrés : calendrier frais posé seulement à l'affichage, essais numérotés, titre et note de la 2777 de Chelsy ajoutés ; cinq cas ajoutés"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lots 82 et acces-impots-chelsy-1 sur main ; contrôle en ligne du 27/12/2026 par le fil des sites sur 65398866"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "27/12/2026 : aucune autre branche que main, recette et secours ne porte de changement de public/compta.js, public/compta-agenda.js, api/_compta_etat.js ni config/calendrier.json"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "calendrier dans le dépôt, aucune clé ajoutée ; contrôle final par le fil qui a accès au secours"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "une requête de plus par société ouverte, sans OneDrive ni base ; essais existants de /compta relancés ; année close exclue"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : une lecture et un affichage, aucune donnée en base"
+    }
+  }
+}

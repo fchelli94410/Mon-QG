@@ -392,6 +392,25 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'car le compte de banque suit le relevé'
     ]
   },
+  'chelsy-don-annee': {
+    essais: [
+      'date de versement d\'un autre exercice que la clé : à prouver, jamais une charge de l\'exercice',
+      'charge datée du versement imprimé, jamais du débit en banque',
+      'règle d\'année absente ou pas « pro » : à prouver',
+      'dette au compte de tiers, auxiliaire du don, au 31/12 quand le chèque est débité après la clôture',
+      'chèque débité dans l\'exercice : la ligne de banque solde la dette du don (reliée, même lettrage)',
+      'débit avant la date du versement : à prouver',
+      'montant égal au centime',
+      'débit vu seulement jusqu\'au 31/03 de N+1 : sinon à prouver',
+      'deux débits possibles : à prouver, jamais un choix',
+      'limite écrite dans l\'entrée du don : date de remise = impression de l\'organisme',
+      'borne de l\'impôt identique avec ou sans le fait : la charge du don est rajoutée'
+    ],
+    sans_code: [],
+    hors_regle: [
+      'fixe l\'année de départ de la réduction.'
+    ]
+  },
   'chelsy-don-reintegre': {
     essais: [
       'montant réintégré = débit du compte de don dans l\'écriture reliée au reçu',
@@ -745,6 +764,28 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'sinon « à prouver », aucune écriture'
     ]
   },
+  'chelsy-notaire-tiers-preuve': {
+    essais: [
+      'payeur associé personne morale ou autre personne : à prouver',
+      'homonymes parmi les associés : payeur ambigu, à prouver',
+      'jambe prouvée : la ligne de banque de l\'associé est dans sa preuve',
+      'montant différent d\'un centime : à prouver',
+      'débit après le crédit du notaire ou avant la fenêtre : à prouver',
+      'deux lignes possibles : à prouver, jamais un choix',
+      'libellé sans le motif de config : à prouver',
+      'fenêtre non couverte par les relevés du compte du tiers : à prouver',
+      'une ligne pour deux crédits du notaire : à prouver',
+      'jambe prouvée : compte courant de l\'associé prouvé à la balance',
+      'statuts mis à jour après le débit : à prouver',
+      'associés des statuts différents de ceux de l\'attestation : à prouver',
+      'attestation non signée : à prouver'
+    ],
+    sans_code: [],
+    hors_regle: [
+      'sans convention : avance remboursable sans intérêts, tant qu\'aucune décision d\'augmentation de capital ni d\'abandon n\'est écrite.',
+      'Paiement de l\'exercice précédent absent des comptes approuvés = correction d\'erreur passée dans l\'exercice où elle est constatée (PCG 122-6).'
+    ]
+  },
   'lmnp-sejours-a-cheval': {
     essais: [
       'seule la part des nuits passées au 31/12 est retenue, pas le séjour entier',
@@ -757,24 +798,31 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'la commission est la différence entre le produit et la créance, pas la commission du séjour entier',
       'séjour à cheval sur l\'ouverture (autre profil) : seule la nuit de l\'exercice est au loyer',
       'les nuits d\'avant sont comptées de l\'arrivée au 1er janvier, pas une de plus',
+      'profil principal, Airbnb : seules les nuits de l\'exercice sont au loyer',
       'la part d\'avant du brut est arrondie comme au 418, le reste est à l\'exercice',
       'le net est partagé par les mêmes nuits',
       'la commission de l\'exercice est la différence des deux parts, pas la commission entière',
       'la part d\'avant est listée à part, avec ses nuits',
       'la ligne du compte de la plateforme reste à prouver, même si le versement entier est retrouvé',
       'la famille est dite incomplète',
+      'profil principal : la ligne du compte de la plateforme reste à prouver',
       'versé avant l\'exercice : trois lignes à prouver, avec la raison du versement hors de l\'exercice',
+      'profil principal : versement daté d\'avant l\'exercice, la raison dit que la part qui reste dépend de la date du crédit en banque',
       'taxe Booking imprimée à zéro : montant hors taxe pas sûr, aucun partage',
       'sans partage, le séjour écrit en entier garde sa réserve « nuits d\'un autre exercice »',
       'Airbnb de 28 nuits : jamais partagé',
       'seuil propre à Airbnb : un séjour Booking de 28 nuits est partagé',
       'même numéro sur deux lignes de séjour, toutes années : jamais partagé',
       'ligne sans numéro de réservation : jamais partagée',
+      'profil principal : dates de la ligne différentes de celles du jeu « nuits » : jamais partagé',
+      'profil principal : doute propre à la ligne (statut, taxe, montant non imprimé) : jamais partagé',
+      'Abritel payé avant l\'exercice, connu du jeu « nuits » : listé sans loyer écrit',
       'séjour déjà versé avec des nuits après le 31/12 : signalé par une cause',
       'départ le 1er janvier : rien à signaler',
       'autre profil : séjour versé avant la clôture et fini après, listé « produit trop faible »',
       'la cause dit que le versement n\'est pas encore contrôlé en banque',
-      'le total est écrit « à prouver »'
+      'le total est écrit « à prouver »',
+      'Abritel : loyer et commission partagés restent à prouver, avec la raison'
     ],
     sans_code: [
       'Loyer d\'un séjour de location meublée : produit acquis au fur et à mesure des nuits passées, quelle que soit la date de versement par la plateforme.',
@@ -785,9 +833,9 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'Ce partage remplace l\'extourne du 418 à l\'ouverture : jamais les deux pour un même séjour.',
       'ménage compris dans le brut sans montant séparé : il suit les nuits, choix de méthode ;',
       'ménage facturé à part : non traité ici.',
-      'facture au mois sans le montant du séjour.',
+      'facture au mois sans le montant du séjour,',
       'tant qu\'il n\'est pas traité, le produit de l\'exercice peut être faux (trop fort si le séjour est écrit en entier, trop faible s\'il n\'est pas écrit).',
-      'à l\'ouverture, le partage n\'est fait aujourd\'hui que pour les séjours d\'une annonce d\'un autre profil et ses récapitulatifs Booking : pour les autres, des nuits de l\'année précédente encaissées dans l\'exercice peuvent rester comptées dans son produit'
+      'facture Booking du mois : des nuits de l\'année précédente encaissées dans l\'exercice peuvent rester comptées dans son produit'
     ],
     hors_regle: [
       'les deux exercices ne redonnent le total que si le précédent a suivi le même partage.',

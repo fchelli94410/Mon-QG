@@ -1,0 +1,159 @@
+{
+  "lot": "sejours-principal-1",
+  "demande": [
+    "Le loyer d'un séjour à cheval sur deux années est partagé par nuits : chaque année ne compte que ses nuits (oui de Franck le 24/12/2026).",
+    "Coordinateur, 27/12/2026 : les séjours Airbnb du profil principal, puis Abritel, dont la part reste « à prouver ».",
+    "La règle, ses essais bloquants et le code changent dans le même lot ; la même règle sert partout."
+  ],
+  "existant": "Le partage existe depuis le lot sejours-nuits-1 pour l'autre profil (compta/preuves/journal-autre-profil.js, partAvant) et à la clôture (compta/preuves/regularisation.js, partNuits). compta/preuves/journal-plateformes.js écrit encore en entier un séjour du profil principal commencé avant le 1er janvier. partAvant est déplacée dans un fichier commun (compta/preuves/partage-nuits.js) et sert aux deux journaux ; résultats de l'autre profil inchangés. Tous les cas ci-dessous ont été joués sur le code actuel (cce05063) avec des montants inventés : chacun est écrit en entier « à prouver », écarté ou absent. En base (lecture du 27/12/2026, jeu « nuits » 2025) : aucun séjour réel du profil principal à cheval sur l'ouverture de 2025 ; un séjour Airbnb fini le 1er janvier 2026, donc entièrement de 2025. Deux plateformes dans un seul lot : même fonction, une condition d'écart. Cherché dans compta/, api/, config/, tests/, docs/REFERENCE.md.",
+  "preuve_de_fin": "Essais rouges puis verts pour chaque cas ; essais existants de l'autre profil verts sans changement ; npm test à 0 échec ; en ligne, aucun montant du journal 2025 ne change (aucun cas réel), chaque famille porte une liste nuits_avant vide.",
+  "cas_reels": [
+    {
+      "cas": "Airbnb principal : trois nuits avant le 1er janvier, deux après, versé en janvier et retrouvé en banque",
+      "attendu": "Une écriture à la date de fin : deux cinquièmes du brut au loyer et du net au compte de la plateforme, commission = différence. Loyer et commission reliés, compte de la plateforme « à prouver » avec la raison du partage ; famille incomplète ; prouvees inchangé, brut_prouve = part écrite ; part d'avant dans nuits_avant",
+      "piege": false
+    },
+    {
+      "cas": "Même séjour, doute sur le seul paiement : introuvable, ambigu, export d'un autre profil non lu",
+      "attendu": "Partagé ; trois lignes à prouver avec la raison du paiement, plus jamais « nuits d'un autre exercice »",
+      "piege": true
+    },
+    {
+      "cas": "Même séjour, versé avant le 1er janvier",
+      "attendu": "Partagé, trois lignes à prouver ; la raison dit que c'est la part de l'exercice qui reste au compte de la plateforme",
+      "piege": true
+    },
+    {
+      "cas": "Montants impairs au centime, frais nuls, très petits montants, Airbnb et Abritel",
+      "attendu": "Part de l'exercice = total moins la part arrondie des nuits d'avant : les deux années redonnent le brut et le net imprimés ; commission jamais négative",
+      "piege": true
+    },
+    {
+      "cas": "Arrivée le 1er janvier ou séjour entièrement dans l'exercice",
+      "attendu": "Écriture inchangée au centime",
+      "piege": true
+    },
+    {
+      "cas": "Départ le 1er janvier de l'exercice",
+      "attendu": "Écarté « entièrement de l'exercice précédent », comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Départ le 1er janvier suivant, commencé avant l'exercice (Abritel)",
+      "attendu": "Partagé : toutes les nuits d'après l'ouverture sont de l'exercice",
+      "piege": true
+    },
+    {
+      "cas": "À cheval sur la clôture, ou couvrant l'ouverture et la clôture",
+      "attendu": "Écrit en entier, à prouver, réserve « nuits d'un autre exercice comprises », comme aujourd'hui ; le 487 est un autre lot ; Airbnb : hors du jeu de l'exercice, listé produit manquant",
+      "piege": true
+    },
+    {
+      "cas": "Airbnb de 28 nuits ou plus",
+      "attendu": "Écrit en entier, à prouver, réserve « nuits d'un autre exercice comprises », comme aujourd'hui ; 27 nuits : partagé ; le seuil ne vaut pas pour Abritel",
+      "piege": true
+    },
+    {
+      "cas": "Même numéro sur plusieurs lignes de séjour : tout l'export pour Airbnb, lignes du jeu pour Abritel",
+      "attendu": "Écrit en entier, à prouver, réserve « nuits d'un autre exercice comprises », comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Doute propre à la ligne : statut hors liste, somme reprise, commission négative, net nul, montant de ligne non imprimé, taxe peut-être comprise",
+      "attendu": "Écrit en entier, à prouver, réserve « nuits d'un autre exercice comprises », comme aujourd'hui, avec ses raisons d'aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Somme de résolution positive du même numéro",
+      "attendu": "Le séjour est partagé, cette somme reste écrite en entier avec sa réserve ; seule, elle n'est jamais partagée",
+      "piege": true
+    },
+    {
+      "cas": "Dates absentes du jeu « nuits », contradictoires, ou différentes de celles de la ligne ; numéro absent ; export Airbnb non lu",
+      "attendu": "Écrit en entier, à prouver, réserve « nuits d'un autre exercice comprises », comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Abritel : même séjour, payé en janvier",
+      "attendu": "Partagé ; les trois lignes restent à prouver : un versement d'un exercice précédent n'est pas dans le jeu ; brut_prouve inchangé",
+      "piege": true
+    },
+    {
+      "cas": "Abritel payé avant l'exercice",
+      "attendu": "Absent des lignes de l'exercice : listé en produit manquant si un export lu le contient (jeu « nuits »), sinon invisible, comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Abritel : régularisation d'un séjour fini avant l'exercice précédent",
+      "attendu": "Inchangée, jamais partagée",
+      "piege": true
+    },
+    {
+      "cas": "Facture Booking du mois avec un séjour à cheval",
+      "attendu": "Montant du séjour non imprimé : écrite en entier avec sa réserve, comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Autre séjour dans le même versement ; séjour déjà au 418 ; famille refusée ; créance ouverte dans les à-nouveaux",
+      "attendu": "L'autre séjour reste relié ; aucun partage au 418 ni en famille refusée ; créance dite, part de l'exercice seule écrite, aucune extourne ajoutée",
+      "piege": true
+    },
+    {
+      "cas": "Totaux de la famille",
+      "attendu": "Brut lu = brut écrit + brut écarté + bruts de nuits_avant ; brut_a_cheval ne compte que les séjours non partagés",
+      "piege": true
+    },
+    {
+      "cas": "Lettre du versement et somme due par la plateforme",
+      "attendu": "Versement qui paie un séjour partagé : plus de lettre, sa somme n'est plus nulle. Écart de la somme due, au signe près et hors à-nouveaux : part nette des nuits d'avant si le versement est de l'exercice, part nette de l'exercice s'il est d'avant ; montré, jamais passé en charge ni en produit",
+      "piege": true
+    },
+    {
+      "cas": "Export d'un autre profil non lu ET doute propre à la ligne (somme reprise du même numéro)",
+      "attendu": "Le contrôle du paiement ne rend alors aucun doute : le doute est lu directement dans l'export du profil principal ; séjour écrit en entier, réserve « nuits d'un autre exercice comprises »",
+      "piege": true
+    },
+    {
+      "cas": "Abritel payé en deux fois, avant puis dans l'exercice",
+      "attendu": "Seul le paiement lu est partagé : produit peut-être trop faible, dit par la raison « autre versement d'un exercice précédent non lu » ; à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Brut d'un ou deux centimes dont la part de l'exercice tombe à zéro",
+      "attendu": "Pas de partage : écrit en entier avec sa réserve, jamais une écriture sans loyer",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Montant ou date illisible : ligne écartée ou entière « à prouver » comme aujourd'hui, jamais une part calculée sur une valeur devinée",
+    "service_sature": "sans objet : fonctions pures, aucune lecture de la base ni d'un service dans ce lot",
+    "donnee_absente": "Export, jeu « nuits » ou faits absents : famille refusée ou séjour entier « à prouver », liste nuits_avant vide ; aucune part n'est écrite"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a312eab4b532dee56",
+    "verdict": "pro",
+    "avis": "Premier avis « non » (agent ab4bf43147f61d66c) : somme due selon la date du versement, doute propre perdu quand l'export d'un autre profil manque, essais à changer incomplets ; plus trois points faibles. Tout est repris ici ; second avis « pro », sans point bloquant : ajouter un essai de la lettre et de la somme due pour chaque date de versement"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "oui de Franck sur le partage par nuits (24/12/2026) ; ordre du coordinateur du 27/12/2026 ; lot sejours-nuits-1 sur main (cce05063)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "coordinateur : cinq fils au plus, lots Airbnb et Abritel confiés à ce fil ; départ d'origin/main cce05063 ; fusion refaite si ces fichiers changent avant l'envoi"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "dates, brut et net déjà rangés en base (jeux airbnb, abritel, nuits) ; essais sur montants inventés"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "seuls changent les séjours du profil principal commencés avant le 1er janvier. Fichiers : partage-nuits.js (nouveau), journal-autre-profil.js (fonction déplacée, résultats inchangés), journal-plateformes.js (version 10, en-tête et liste NON_CALCULEES qui disent encore que le partage n'est pas fait), config/forme-journaux.json, config/decisions-compta.json, index des fichiers. Essais existants à changer, aucun retiré : compta-lotA77h, compta-lotA77rb, compta-lotA26j-2 (séjour à cheval, désormais partagé), compta-lotA77n, compta-lot51e, regles-choix.json, regles-reference.json, forme-journaux. Montants du 418 et de l'autre profil inchangés"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; la version du module change, donc le journal est recalculé comme avant ; rien n'est supprimé en base"
+    }
+  }
+}

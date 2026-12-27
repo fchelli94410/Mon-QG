@@ -1,0 +1,196 @@
+{
+  "lot": "82",
+  "demande": [
+    "Étape 82 : 2777 des versements de décembre 2026 (deux sociétés) : ligne sourcée au calendrier",
+    "Étape 82 : CA3 de la LMNP pour la TVA due sur les commissions de plateformes étrangères (CGI art. 283, 2), selon les factures 2026, avec les périodes de 2026 déjà échues dites à régulariser (décision de l'utilisateur) et le numéro de TVA intracommunautaire à demander (CGI art. 286 ter)",
+    "Étape 82 : DAS2 de la LMNP (CGI art. 240, commissions des conciergeries, gérants et plateformes totalisées par bénéficiaire) : ligne sourcée au calendrier",
+    "Étape 82 : source des lignes 2777 de 2027 corrigée",
+    "Étape 82 : test bloquant"
+  ],
+  "existant": "config/calendrier.json : 44 échéances, aucune 2777 de décembre, aucune TVA ni DAS2 de la LMNP ; modèle das2-fci-2026 ; declarations.liste ; config/mesures-2026.json dit « à l'étape 82 » pour LMNP CA3, LMNP DAS2 et les deux 2777 ; api/_agenda_societes.js › applicabiliteRecalculee recalcule das2, 2777, ifu sur le FEC de l'année entière (aucun appelant ne passe de FEC en production) ; api/_calendrier.js › echeances rend les lignes « à confirmer » datées (rappelées à moins de 30 jours et une fois passées) et sans date (liste aConfirmer, jamais rappelée). config/taxe-tva.json › _seuils dit déjà la bonne date du CIBS (relu le 27/12 : rien à corriger). Fiche en pause depuis le 23/12 après un premier avis « non », ses remarques sont reprises ici ; ancienne fiche LOT-calendrier-2777-dec, refusée deux fois : ses deux avis aussi.",
+  "preuve_de_fin": "1) config/calendrier.json : 2777-dec-fci-2026 et 2777-dec-chelsy-2026 (2027-01-15) ; tva-lmnp-t4-2026 (2027-01-15), tva-lmnp-t1-2027, -t2-2027, -t3-2027 (15/04, 15/07, 15/10/2027) ; tva-lmnp-echues-2026 et tva-lmnp-numero-2026 sans date ; das2-lmnp-2026 (2027-01-29) ; toutes « à confirmer », avec condition, raison et source ; 2) lignes 2777 de 2027 : plus aucun « 1678 bis » ; 3) declarations.liste et config/mesures-2026.json citent chaque nouvelle ligne, plus aucun « étape 82 » en attente ; 4) champ « sansRecalcul » (2777 de décembre, DAS2 de la LMNP) : jamais recalculée sur un FEC ; « sans objet » gardé seulement avec preuveSansObjet { source, lu } ; 5) tests qui échouent si une ligne manque, si une source est fausse, si un versement de mars rend la ligne de décembre « s'applique », si un « sans objet » sans preuve est affiché comme sûr, si une DAS2, CA3 ou 2777 reprise n'a pas de ligne ; npm test à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "2777, en production (aucun FEC branché) : FCI et Chelsy, aucun versement de décembre connu",
+      "attendu": "une ligne par société, 15/01/2027 (vendredi), « à confirmer », condition « intérêts ou dividendes payés, ou inscrits en compte, en décembre 2026, à une personne physique » ; rappelée dès maintenant car à moins de 30 jours",
+      "piege": false
+    },
+    {
+      "cas": "2777 : intérêts de compte courant ou dividendes inscrits au crédit d'un compte courant le 31/12/2026, sans virement",
+      "attendu": "la condition le dit : l'inscription en compte vaut paiement (BOI-RPPM-RCM-20-10-10 § 80 et § 120 ; dividendes : BOI-RPPM-RCM-30-20-30 § 160), donc 2777 au 15/01/2027",
+      "piege": true
+    },
+    {
+      "cas": "2777 : intérêts seulement courus au 31/12/2026, écrits en charges à payer, que l'associé ne peut pas retirer",
+      "attendu": "la raison dit que cela ne vaut pas paiement (BOI-RPPM-RCM-20-10-10 § 140) : une écriture de clôture seule ne rend pas la 2777 due",
+      "piege": true
+    },
+    {
+      "cas": "2777 : bénéficiaire du versement qui est une société, ou une personne qui n'habite pas en France",
+      "attendu": "la condition limite la ligne aux personnes physiques ; la raison dit qu'un non-résident relève de la retenue à la source, à vérifier, jamais « sans objet » d'office",
+      "piege": true
+    },
+    {
+      "cas": "2777 : FEC 2026 fourni un jour, dividende payé en mars seulement, ou versement en décembre",
+      "attendu": "la ligne de décembre porte « sansRecalcul », contrôlé avant toute lecture du FEC : elle n'est jamais recalculée sur l'année entière ; elle reste « à confirmer », à trancher à la main",
+      "piege": true
+    },
+    {
+      "cas": "2777 : ligne de décembre écrite « sans objet » en configuration, sans preuve lue (source et date de lecture)",
+      "attendu": "affichée « à confirmer », jamais « sans objet » ; avec preuveSansObjet { source, lu AAAA-MM-JJ } : « sans objet » gardé, sans rappel",
+      "piege": true
+    },
+    {
+      "cas": "2777 : lignes de 2027 existantes",
+      "attendu": "recalcul sur FEC et date (15 du mois suivant le premier versement) inchangés ; seule la source change : intérêts CGI art. 125 A et 1678 quater (BOI-RPPM-RCM-30-20-60 § 10, relu le 27/12), dividendes CGI art. 117 quater et 1671 C (BOI-RPPM-RCM-30-20-50)",
+      "piege": true
+    },
+    {
+      "cas": "TVA LMNP, 4e trimestre 2026 : factures d'octobre et de novembre lues, plateforme des Pays-Bas, sans TVA, mention d'autoliquidation",
+      "attendu": "ligne au 15/01/2027, raison : taxe due par le preneur même exonéré ou en franchise (CGI art. 283, 2 ; BOI-TVA-DECLA-10-10-20 § 130-140) ; date estimée (jour exact et rythme dans l'espace professionnel)",
+      "piege": false
+    },
+    {
+      "cas": "TVA LMNP : rythme 2026 mensuel, la CA3 du 15/01/2027 ne porte que sur décembre",
+      "attendu": "le titre dit « 4e trimestre 2026, ou décembre seul si le rythme est mensuel »",
+      "piege": true
+    },
+    {
+      "cas": "TVA LMNP : commission sur des séjours de décembre facturée début janvier 2027",
+      "attendu": "la taxe se rattache à la période du service, pas à la date de la facture (BOI-TVA-BASE-20-20 § 110) : la ligne du 15/01/2027 dit « services d'octobre à décembre, même facturés début janvier » ; même mot sur les lignes de 2027",
+      "piege": true
+    },
+    {
+      "cas": "TVA LMNP : pourquoi « à confirmer » alors que la taxe est due sur les factures lues",
+      "attendu": "ce qui reste à confirmer est écrit : numéro de TVA pas demandé, rythme de 2026 (chaque mois ; trimestre admis si la taxe de l'année est sous 4 000 €, notice 3310-NOT-CA3) et jour exact pas lus dans l'espace professionnel ; la raison dit que la taxe est due, jamais « peut-être »",
+      "piege": true
+    },
+    {
+      "cas": "TVA LMNP : rythme de 2027 différent de celui de 2026",
+      "attendu": "les lignes d'avril, juillet et octobre 2027 disent : trimestre d'office jusqu'à 1 000 000 € de chiffre d'affaires l'année d'avant et 1 100 000 € l'année en cours, chaque mois au-delà ou sur option (source déjà citée par tva-fci-2027), jamais le seuil de 4 000 € qui ne vaut que pour 2026",
+      "piege": true
+    },
+    {
+      "cas": "TVA LMNP : trimestre de 2027 sans aucune commission facturée sans TVA",
+      "attendu": "la condition des lignes de 2027 dit « seulement si une commission facturée sans TVA porte sur le trimestre » (service-public.gouv.fr F37527)",
+      "piege": true
+    },
+    {
+      "cas": "TVA LMNP, périodes de janvier à septembre 2026 : des factures existent dans chacun des trois trimestres, dates de dépôt passées ; si le rythme de 2026 est mensuel, octobre et novembre 2026 sont passés aussi",
+      "attendu": "une seule ligne sans date « déjà échues, à régulariser : décision de l'utilisateur », qui dit aussi octobre et novembre si le rythme est mensuel ; jamais une date inventée ni une case « fait » ; aucun total écrit (dépôt public)",
+      "piege": true
+    },
+    {
+      "cas": "TVA LMNP de 2025 : même taxe due, calculée au journal 2025, jamais déclarée",
+      "attendu": "la ligne des périodes échues le dit, sans montant : même décision de l'utilisateur ; années d'avant 2025 : « pas examinées, à vérifier », rien d'affirmé",
+      "piege": true
+    },
+    {
+      "cas": "TVA LMNP : sans date, une ligne n'est pas rappelée",
+      "attendu": "les lignes sans date n'apparaissent pas dans l'Agenda de /compta : la note courte (noteEcran) de chacune des quatre lignes datées dit « Taxe due » ou « si commission sans TVA », et renvoie au numéro à demander et aux périodes échues ; quand celle du 15/01/2027 est faite, celle du 15/04/2027 prend le relais",
+      "piege": true
+    },
+    {
+      "cas": "TVA LMNP : numéro de TVA intracommunautaire, preneur en franchise ou exonéré",
+      "attendu": "ligne à part « à demander sans attendre : il aurait dû l'être avant le premier achat de services à une entreprise d'un autre pays de l'Union » ; source CGI art. 286 ter, BOI-TVA-DECLA-20-10-20 § 40 et 80 ; démarche : messagerie de l'espace professionnel (service-public.gouv.fr F37527)",
+      "piege": false
+    },
+    {
+      "cas": "TVA LMNP : factures d'un bien établies avec le numéro de TVA de la conciergerie (comparé à la mention imprimée sur les factures de celle-ci)",
+      "attendu": "la raison dit que ces factures ne sont pas comptées pour l'exploitant : preneur à prouver ; aucun numéro ni nom écrit",
+      "piege": true
+    },
+    {
+      "cas": "TVA LMNP : plateforme qui facture déjà la TVA française",
+      "attendu": "dit dans la condition : seulement les commissions facturées sans TVA",
+      "piege": true
+    },
+    {
+      "cas": "TVA LMNP 2027 : 4e trimestre 2027, déposé en janvier 2028",
+      "attendu": "pas de ligne (hors calendrier 2027), dit dans la raison de la ligne du 3e trimestre",
+      "piege": true
+    },
+    {
+      "cas": "TVA 2027 : articles de TVA du CGI recodifiés au CIBS au 01/01/2027",
+      "attendu": "la source des lignes de 2027 cite l'article du CGI et dit que la TVA rejoint le CIBS « à compter du 1er janvier 2027 » (BOI-RES-TVA-000253, version du 07/10/2026, relu le 27/12), numéro du nouvel article pas lu",
+      "piege": true
+    },
+    {
+      "cas": "TVA de FCI : 4 CA3 de 2027 « s'applique »",
+      "attendu": "inchangées ; le test existant est limité à FCI au lieu de toutes les lignes TVA",
+      "piege": true
+    },
+    {
+      "cas": "DAS2 LMNP : des bénéficiaires dépassent 2 400 € en 2026 selon les factures lues, mais le bailleur n'est visé que si le versement est fait dans l'exercice de sa profession (CGI art. 240 ; BOI-BIC-DECLA-30-70-20 § 30 et § 70)",
+      "attendu": "ligne au 29/01/2027 (le 31 est un dimanche), « à confirmer » : la raison dit que le statut 2026 n'est pas tranché ; jamais « s'applique » ni « sans objet » ; la source dit la dérogation : dépôt possible avec la liasse (BOI-BIC-DECLA-30-70-20 § 400), comme das2-fci-2026",
+      "piege": true
+    },
+    {
+      "cas": "DAS2 LMNP : facture 2026 reçue mais pas payée",
+      "attendu": "la condition dit « sommes versées en 2026, TVA facturée comprise, par bénéficiaire » : une facture impayée ne compte pas, la TVA autoliquidée non plus (jamais versée au bénéficiaire)",
+      "piege": true
+    },
+    {
+      "cas": "DAS2 LMNP : commission retenue par la plateforme sur le versement, sans virement",
+      "attendu": "la condition compte aussi les sommes retenues sur les loyers ; la dispense des commissions retenues sur bordereaux de vente (§ 200) est réservée aux négociants expéditeurs : la raison dit qu'elle ne vise pas les locations",
+      "piege": true
+    },
+    {
+      "cas": "DAS2 LMNP : bénéficiaire étranger (plateforme)",
+      "attendu": "compté dans les sommes par bénéficiaire et dit « traitement à part à vérifier » (retenue à la source, CGI art. 182 B ; BOI-BIC-DECLA-30-70-20 § 170), jamais écarté d'office",
+      "piege": true
+    },
+    {
+      "cas": "DAS2 LMNP : un FEC de la LMNP branché un jour, avec des comptes 622 au-dessus du seuil",
+      "attendu": "la ligne porte « sansRecalcul » : reste « à confirmer », car le seuil seul ne suffit pas (exercice de la profession à trancher)",
+      "piege": true
+    },
+    {
+      "cas": "Registre des mesures : LMNP CA3, LMNP DAS2, 2777 des deux sociétés",
+      "attendu": "echeances citées, sansEcheance et étape 82 retirés ; les versements de janvier à novembre 2026 (2777 due en 2026) et les périodes de TVA échues restent dits dans periode2026",
+      "piege": true
+    },
+    {
+      "cas": "Une nouvelle déclaration reprise sans ligne au calendrier",
+      "attendu": "le test échoue : plus aucune exception admise",
+      "piege": true
+    },
+    {
+      "cas": "Dépôt public : textes des nouvelles lignes",
+      "attendu": "aucun montant réel, nom de personne, de plateforme, de bien, numéro de TVA ni de compte ajouté",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "sans objet : aucune lecture de document par le code ; un FEC illisible branché un jour ne touche pas les lignes « sansRecalcul », et les autres lignes gardent leur règle (jamais « sans objet »)",
+    "service_sature": "sans objet : aucun appel réseau, les lignes viennent de config/calendrier.json",
+    "donnee_absente": "cas de la production : aucune donnée de versement, de rythme de TVA ni de statut 2026 ; les lignes restent « à confirmer » et disent ce qui manque ; preuveSansObjet incomplète (source ou date absente, date mal écrite) = « à confirmer »"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a85775c6a26dbe8fa",
+    "verdict": "pro",
+    "avis": "Aucun GRAVE. Huit MOYEN, tous intégrés avant ce commit : service de décembre facturé en janvier, rythme mensuel dans le titre, trimestre sans achat, numéro à demander sans attendre, années d'avant 2025, note courte à l'écran sur les quatre lignes, DAS2 (bénéficiaire étranger, TVA autoliquidée, dispense du § 200), intérêts courus non mis à disposition. FAIBLE intégrés aussi : § 160 pour les dividendes, seuil de 1 100 000 €, garde contrôlée avant la lecture du FEC. Pas lus par le relecteur : Légifrance et les factures"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "étape 65 (registre des mesures), action 75 (calendrier 2027) et étape 56 (TVA des commissions) en ligne ; l'étape 80 (accès, numéro de TVA) n'empêche pas d'écrire les lignes"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "27/12/2026 : origin/recette comparée à origin/main (cce0506) : aucun commit en attente ; fichiers touchés : config/calendrier.json, config/mesures-2026.json, api/_agenda_societes.js et leurs tests"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "factures de plateforme 2026 et factures de la conciergerie lues sur OneDrive le 23/12 ; textes lus sur bofip.impots.gouv.fr, impots.gouv.fr et service-public le 23/12, ceux du rythme de TVA, du CIBS et de la 2777 relus le 27/12"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "une ligne TVA de plus peut casser un test qui compte toutes les TVA (limité à FCI) ; le recalcul des autres lignes ne change pas (garde limitée à « sansRecalcul ») ; montants légaux déclarés dans tests/config-sans-montant.test.js ; suite complète avant envoi"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : configuration et une fonction, aucune donnée en base"
+    }
+  }
+}

@@ -1,7 +1,8 @@
 // Lot A77h (action 77, 23/12/2026) : loyers bruts et commissions des plateformes dans le journal LMNP, contre leur compte 467.
 // Règle : config/decisions-compta.json › lmnp-loyers-bruts-commissions. Une écriture recopie le brut et les frais d'une ligne d'un jeu de
 // faits (airbnb, abritel, booking) ; seul le net du 467 est calculé (brut − frais). Fonctions pures, montants en centimes.
-//  - date = celle de la source (tenue du journal) ; le partage d'un séjour par nuits n'est pas fait ici : réserve, famille incomplète ;
+//  - date = celle de la source (tenue du journal) ; un séjour commencé avant le 1er janvier est partagé par nuits (lmnp-sejours-a-cheval,
+//    partage-nuits.js, lot sejours-principal-1), Airbnb et Abritel ; sans partage possible, ou à cheval sur la clôture : en entier, réserve ;
 //  - double compte avec le 418 (sejours-a-recevoir.js) : jeux de même origine exigés, le séjour déjà au 418 n'est pas repris ;
 //  - une ligne est prouvée si son versement entier est payé (versements-airbnb.js, versements-abritel-booking.js), si la taxe de séjour du bien
 //    est reversée par la plateforme (jeu « taxe-tva ») et si aucune autre raison ne reste ; facture Booking : loyer et commission jugés à part ;
@@ -15,16 +16,17 @@ import { versionsMemesMontants } from '../faits/factures.js';
 import { dateLongue } from './pieces.js';
 import { dateOk } from './ligne-fec.js';
 import { VERSION_TAXE_TVA } from '../faits/taxe-tva.js';
-import { paiementsAirbnb, recusPaypal } from './versements-airbnb.js';
+import { PART_AVANT, PART_PAYEE_AVANT, partAvant } from './partage-nuits.js';
+import { paiementsAirbnb, recusPaypal, versementsAirbnb } from './versements-airbnb.js';
 import { CONFIG_VERSEMENTS, paiementsAbritel, paiementsBooking } from './versements-abritel-booking.js';
 
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
 export const DEVISE = SOURCES.find((/** @type {any} */ s) => s.id === 'abritel').devise;
-export const VERSION_PLATEFORMES = 'journal-plateformes-9';
+export const VERSION_PLATEFORMES = 'journal-plateformes-10';
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
-export const NON_CALCULEES = ['honoraires d\'une conciergerie à facture annuelle', 'TVA des commissions : écrite pour Booking seulement avec sa facture ; frais d\'Airbnb et d\'Abritel jugés à part d\'après leurs factures, sans écriture', 'partage par nuits des séjours à cheval sur deux exercices'];
+export const NON_CALCULEES = ['honoraires d\'une conciergerie à facture annuelle', 'TVA des commissions : écrite pour Booking seulement avec sa facture ; frais d\'Airbnb et d\'Abritel jugés à part d\'après leurs factures, sans écriture', 'partage par nuits : fait à l\'ouverture pour Airbnb et Abritel ; ni pour une facture Booking du mois, ni pour un séjour versé avant la clôture et fini après'];
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures (son empreinte va dans les sources du journal) */
 export const JEUX_PLATEFORMES = Object.freeze(['airbnb', 'abritel', 'booking-saint-maurice']);
@@ -109,10 +111,21 @@ const REGUL_ANCIENNE = 'régularisation d\'un séjour ancien, motif non lu', SOU
 const ouvertureDouteuse = (ouvertures) => (!Array.isArray(ouvertures) ? 'à-nouveaux non lus'
   : ouvertures.some((/** @type {any} */ o) => !o || (/^(411|418|419|467|468)/.test(String(o.compte)) && (o.debit || 0) !== (o.credit || 0))) ? 'créance ou dette ouverte dans les à-nouveaux' : null);
 
+const AUTRE_VERSEMENT = 'séjour partagé par nuits : autre versement d\'un exercice précédent non lu';
+/** part des nuits d'avant d'une ligne de séjour sans doute propre ; null = pas de partage. Les dates de la ligne et du jeu « nuits » sont les mêmes ;
+ * Airbnb : ligne relue dans tout l'export, avec ses doutes, même si le paiement n'est pas jugé ; Abritel : lignes du jeu, celles de l'exercice
+ * @param {any} p @param {any} l @param {any} connu @param {any[]} lignes @param {any} champs @param {any[]} principal @param {number} an */
+function partDuPrincipal(p, l, connu, lignes, champs, principal, an) {
+  const tous = p.id === 'airbnb' ? principal : lignes.map((x) => (x === l ? { ...x, debut: dateLongue(champs.arrivee), fin: dateLongue(champs.depart), net: x.brut - (x.frais || 0), doutes: [] } : x)), x = tous.find((y) => y.cle === l.cle);
+  if (!x || x.debut !== connu.arrivee || x.fin !== connu.depart || x.fin > `${an + 1}-01-01`) return null;
+  const a = partAvant(x, tous, p.pf, `${an}-01-01`);
+  return a && a.brut < l.brut ? { a, raison: x.versement && x.versement.date < `${an}-01-01` ? PART_PAYEE_AVANT : PART_AVANT } : null; // part de l'exercice nulle : rien à écrire, en entier
+}
+
 /** @param {any} p @param {any} e @param {any[]} connus */
 function famille(p, e, connus) {
   const { an } = e, fin = `${an}-12-31`, debut = `${an}-01-01`, lendemain = `${an + 1}-01-01`, jeu = (e.jeux || {})[p.id];
-  /** @type {any} */ const f = { famille: p.id, etat: 'complete', raisons: [], lignes: 0, brut: 0, ecrites: 0, brut_ecrit: 0, ecartees: 0, brut_ecarte: 0, brut_a_cheval: 0, prouvees: 0, brut_prouve: 0, produit_manquant: [], biens: [] };
+  /** @type {any} */ const f = { famille: p.id, etat: 'complete', raisons: [], lignes: 0, brut: 0, ecrites: 0, brut_ecrit: 0, ecartees: 0, brut_ecarte: 0, brut_a_cheval: 0, nuits_avant: [], prouvees: 0, brut_prouve: 0, produit_manquant: [], biens: [] };
   /** @type {any[]} */ const od = [], ecartees = [];
   const fermer = (/** @type {string} */ etat, /** @type {string} */ raison) => ({ f: { ...f, etat, raisons: [raison] }, od: [], ecartees: [] });
   const incomplet = (/** @type {string} */ r) => { f.etat = 'incomplete'; if (!f.raisons.includes(r)) f.raisons.push(r); };
@@ -134,6 +147,7 @@ function famille(p, e, connus) {
   /** @type {any[]} */ const ecrits = [];
   const commun = { an, jeu, classement: e.classement, banque: e.banque, motif: motifDe(p.id) };
   const paiements = p.id === 'airbnb' ? paiementsAirbnb({ ...commun, principal: e.airbnbPrincipal, autres: e.airbnbAutres, paypal: e.paypal }) : p.id === 'abritel' ? paiementsAbritel({ ...commun, faits }) : null;
+  const principal = p.id === 'airbnb' && Array.isArray(e.airbnbPrincipal) ? versementsAirbnb(e.airbnbPrincipal, SOURCES.find((/** @type {any} */ s) => s.id === p.id).devise).lignes : [];
   const facture = p.facture ? paiementsBooking({ ...commun, pieces: e.versementsBooking, devise: DEVISE }) : null, taxeReversee = (/** @type {any} */ l) => taxeParPlateforme(e.taxeTva, jeu, p, l);
 
   for (const l of lignes) {
@@ -155,26 +169,33 @@ function famille(p, e, connus) {
     const paiement = paiements ? paiements(l.cle) : /** @type {any} */ (facture)(l), taxeLue = taxeReversee(l);
     /** @type {string[]} */ const reserves = paiement.raison ? [`relevé de la plateforme, versement à rapprocher de la banque : ${paiement.raison}`] : [];
     const doute = (/** @type {string} */ r) => { reserves.push(r); incomplet(r); };
+    /** @type {any} */ let avant = null;
     if (p.facture) {
       if (paiement.raison) reserves.push('somme retenue par la plateforme non prouvée égale à la commission');
       if (paiement.raison || !taxeLue) reserves.push('taxe non lue sur la facture');
       if (paiement.cheval || connus.some((s) => s.plateforme === p.pf && memeBien(s.bien, l.bien) && s.arrivee < debut && s.depart > debut && s.depart.slice(0, 7) === l.periode)) { doute('nuits d\'un autre exercice comprises'); f.brut_a_cheval += l.brut; }
     } else {
+      const cheval = !ancien && ((arrivee && arrivee < debut) || (depart && depart > lendemain)), propres = [...paiement.doutes]; // doutes propres à la ligne, hors dates
+      if (champs.taxe_illisible || (!taxeLue && (p.id === 'abritel' || String(champs.colonnes_taxe || '').split(',').some((k) => k && champs[k])))) propres.push('taxe de séjour peut-être comprise dans le brut');
+      if (p.id === 'airbnb' && !entier(champs.montant_ligne)) propres.push('net calculé, montant de la ligne non imprimé');
+      if (p.id === 'airbnb' && !estSejour(l) && l.brut > 0) propres.push('nature non lue : loyer ou indemnité');
       if (ancien) doute(REGUL_ANCIENNE);
       else if (!connu) doute('séjour annulé ou dates du séjour non lues dans le jeu « nuits »');
       else if (connu.douteux) doute('dates du séjour contradictoires dans le jeu « nuits »');
-      if (!ancien && ((arrivee && arrivee < debut) || (depart && depart > lendemain))) { doute('nuits d\'un autre exercice comprises'); f.brut_a_cheval += l.brut; }
-      paiement.doutes.forEach(doute);
-      if (champs.taxe_illisible || (!taxeLue && (p.id === 'abritel' || String(champs.colonnes_taxe || '').split(',').some((k) => k && champs[k])))) doute('taxe de séjour peut-être comprise dans le brut');
-      if (p.id === 'airbnb' && !entier(champs.montant_ligne)) doute('net calculé, montant de la ligne non imprimé');
-      if (p.id === 'airbnb' && !estSejour(l) && l.brut > 0) doute('nature non lue : loyer ou indemnité');
+      else if (cheval && !propres.length) avant = partDuPrincipal(p, l, connu, lignes, champs, principal, an);
+      if (cheval && !avant) { doute('nuits d\'un autre exercice comprises'); f.brut_a_cheval += l.brut; }
+      if (avant && p.id === 'abritel') doute(AUTRE_VERSEMENT);
+      propres.forEach(doute);
     }
+    // séjour partagé : la part d'avant sort du loyer et de la commission ; le compte de la plateforme reste à prouver
+    if (avant) { f.nuits_avant.push(avant.a); incomplet(avant.raison); }
+    const brut = l.brut - (avant ? avant.a.brut : 0), net = l.brut - (frais || 0) - (avant ? avant.a.net : 0);
     // loyer prouvé, commission non : seuls la commission et le net du compte intermédiaire restent à prouver
     const ecart = !reserves.length && paiement.commission ? paiement.commission : null, statutDe = (/** @type {string[]} */ r) => ({ statut: r.length ? 'a-prouver' : 'reliee', raison: r.join(' ; ') || null });
-    const loyer = statutDe(reserves), reste = ecart ? statutDe([ecart]) : loyer, jambe = (/** @type {string} */ c, /** @type {number} */ m, x = reste) => ({ compte: c, debit: Math.max(m, 0), credit: Math.max(-m, 0), ...x });
-    od.push({ journal: PG.code, journalLib: PG.lib, date: l.date, piece: String(l.code || l.cle), source: `plateforme|${an}|${l.cle}`, lib: `Loyer et commission ${p.pf}${p.facture ? ` ${l.periode}` : ''}`, statut: reste.statut,
-      lignes: [jambe(e.comptes[p.id], l.brut - (frais || 0)), jambe(String(COMMISSION.compte), frais || 0), jambe(/** @type {string} */ (compte), -l.brut, loyer)].filter((y) => y.debit || y.credit) });
-    f.ecrites += 1; f.brut_ecrit += l.brut; if (!reserves.length) { f.brut_prouve += l.brut; if (!ecart) f.prouvees += 1; } if (estSejour(l) && (p.facture || l.brut > 0)) ecrits.push(l);
+    const loyer = statutDe(reserves), reste = ecart ? statutDe([ecart]) : loyer, duCompte = avant ? statutDe([...reserves, avant.raison]) : reste, jambe = (/** @type {string} */ c, /** @type {number} */ m, x = reste) => ({ compte: c, debit: Math.max(m, 0), credit: Math.max(-m, 0), ...x });
+    od.push({ journal: PG.code, journalLib: PG.lib, date: l.date, piece: String(l.code || l.cle), source: `plateforme|${an}|${l.cle}`, lib: `Loyer et commission ${p.pf}${p.facture ? ` ${l.periode}` : ''}`, statut: duCompte.statut,
+      lignes: [jambe(e.comptes[p.id], net, duCompte), jambe(String(COMMISSION.compte), brut - net), jambe(/** @type {string} */ (compte), -brut, loyer)].filter((y) => y.debit || y.credit) });
+    f.ecrites += 1; f.brut_ecrit += brut; if (!reserves.length) { f.brut_prouve += brut; if (!ecart && !avant) f.prouvees += 1; } if (estSejour(l) && (p.facture || l.brut > 0)) ecrits.push(l);
   }
 
   if (p.id === 'airbnb') recusDansJournal();

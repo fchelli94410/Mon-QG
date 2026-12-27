@@ -112,7 +112,7 @@ test('le serveur dit quel logement des réglages nomme la ligne, écrit autremen
 
 test('onglet Papiers : ligne d’entrée avec l’année, sans nombre ; absente pour une société ou sans année', async () => {
   const V = /** @type {any} */ (globalThis).ComptaVues, ui = { COUL: { gris: ['a', 'b'] }, row: (/** @type {any[]} */ ...a) => a.join('|') };
-  assert.match(V.sansJustificatif(AN, ui), new RegExp(`href="/sans-justificatif\\?an=${AN}".*Justificatifs manquants ${AN}`)); assert.equal(V.sansJustificatif('', ui), ''); assert.equal(V.sansJustificatif('"><i>', ui), '');
+  assert.match(V.sansJustificatif(AN, ui), new RegExp(`href="/justificatifs\\?an=${AN}".*Justificatifs manquants ${AN}`)); assert.equal(V.sansJustificatif('', ui), ''); assert.equal(V.sansJustificatif('"><i>', ui), '');
   assert.match(await lire('public/compta-papiers.js'), /ent\.id === 'lmnp' && racine\.ComptaVues\.sansJustificatif/);
 });
 
