@@ -1,10 +1,10 @@
 Verdict : pro
 Base : cce05063940b493ddc6760527b469569871d24d1
-Relu : 97bb575af08ded3c750b59987230607d3682436b
+Relu : b1a558e607c2f97052b8dfa77a40495df08175ad
 
 # Relecture du lot 82 (échéances oubliées au calendrier)
 
-Deux relectures par deux agents différents de l'auteur, toutes deux « pro », 0 GRAVE.
+Trois relectures par trois agents différents de l'auteur, toutes deux « pro », 0 GRAVE.
 
 ## Première relecture (agent afcc2055306430b93, version e0a5bc90840a89c314ee7b4559ac49b881d6b923)
 - MOYEN 1 : le § 160 de BOI-RPPM-RCM-30-20-30 dit la date de perception, pas l'inscription en compte. Corrigé.
@@ -18,6 +18,9 @@ Deux relectures par deux agents différents de l'auteur, toutes deux « pro », 
 - FAIBLE 2 : la phrase sur 2025 reste dans l'intitulé d'un cas de la fiche figée ; sans montant ni nom, à signaler à Franck.
 - Garde : sur les 53 lignes, résultat identique avant et après le déplacement ; avec un FEC fictif, seules les trois lignes « sansRecalcul » changent par rapport à la base.
 - Essais : 30 cas sur 30, mêmes intitulés que la fiche. Aucun assouplissement des tests existants.
+
+## Confirmation (agent a5c0d65b8d6e36cb2, version b1a558e607c2f97052b8dfa77a40495df08175ad)
+- Verdict : pro, 0 GRAVE, 0 MOYEN. Depuis 97bb575af08ded3c750b59987230607d3682436b (version de la relecture finale), seul un commentaire « // inventé » est ajouté dans un essai ; essais refaits sur 5f0df17f43128c33b5f76d81b5dfb18bbf43603b.
 
 ## Pas vérifié par les relecteurs
 Légifrance, les factures, les vraies données en ligne.
