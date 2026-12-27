@@ -1,6 +1,6 @@
 {
  "lot": "agenda-calendrier-frais-1",
- "code": "7048ce1cd1ece293881aa314ed9c8793b3830d59",
+ "code": "c58b15eb5fc66b9a6b37d2669ae5eaefe0c4337d",
  "cas": [
   {
    "cas": "Agenda FCI, copie du 14/12, relecture en panne (photoErreur, réponse en erreur ou hors délai)",
@@ -20,7 +20,7 @@
   {
    "cas": "Au 01/01/2027, /compta ouverte sans année dans l'adresse : la copie gardée est celle de 2026 (sa clé n'a pas d'année)",
    "conforme": true,
-   "resultat": "Copie de l'année d'avant écartée : aucune de ses tâches ni dates ; calendrier frais affiché, papiers dits non lus"
+   "resultat": "Copie de l'année d'avant écartée (état et état des lieux) : aucune de ses tâches, dates ni rendez-vous ; calendrier frais affiché, papiers dits non lus"
   },
   {
    "cas": "01/01/2027 avec ?an=2027 : aucune copie de 2027 et lecture des papiers en panne",
@@ -60,7 +60,7 @@
   {
    "cas": "Rendez-vous Outlook non lus",
    "conforme": true,
-   "resultat": "« Rendez-vous Outlook non relus : à vérifier dans ton agenda » affiché quand l'agenda est en erreur ou la relecture en échec"
+   "resultat": "« Rendez-vous Outlook non relus : à vérifier dans ton agenda » affiché quand l'agenda est en erreur ou la relecture en échec, aussi quand il n'y a aucune tâche ; en attente : « Lecture des rendez-vous Outlook en cours »"
   },
   {
    "cas": "Lecture des papiers encore en cours, calendrier déjà reçu",
@@ -130,7 +130,7 @@
   {
    "cas": "Réponse du calendrier partie avant la reconnexion ou « Réessayer », arrivée après la nouvelle",
    "conforme": true,
-   "resultat": "Ancienne réponse arrivée après la reconnexion : ignorée"
+   "resultat": "Ancienne réponse arrivée après la reconnexion : ignorée ; calendrier déjà reçu avant : effacé et relu"
   },
   {
    "cas": "Copie sans année lisible, adresse sans année",
