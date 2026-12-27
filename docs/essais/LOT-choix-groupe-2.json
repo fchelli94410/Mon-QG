@@ -1,6 +1,6 @@
 {
  "lot": "choix-groupe-2",
- "code": "82f74d0196e729e3a23965bf2b6f7a47254c45ff",
+ "code": "58038242f549d915839edb7de53e92125568aa49",
  "cas": [
   {
    "cas": "Première ouverture avec des groupes à trier et des dépenses à prouver",
@@ -105,17 +105,17 @@
   {
    "cas": "Plus rien à trier",
    "conforme": true,
-   "resultat": "Vu, tests/justificatifs-ecran.test.js : « à prouver » : « Rien à trier », la carte reste"
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « à prouver » : « Rien à trier », la carte reste ; liste indisponible : dite, jamais « rien »"
   },
   {
    "cas": "Refus du serveur (un autre onglet a choisi, groupe changé, mail trouvé entre-temps)",
    "conforme": true,
-   "resultat": "Vu, tests/justificatifs-ecran.test.js : « refus » et « mails trouvés entre-temps »"
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « refus », « mails trouvés entre-temps » et « refus parce que les comptes ont changé »"
   },
   {
    "cas": "Réponse perdue, puis « Réessayer »",
    "conforme": true,
-   "resultat": "Vu, tests/justificatifs-ecran.test.js : « réponse perdue » et « envoi muet 21 s » : quatre lignes d’historique, pas huit"
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « réponse perdue », « envoi muet 21 s » et « envoi en doute » : quatre lignes d’historique, pas huit ; « enregistré » dit seulement si le même choix est dans la liste"
   },
   {
    "cas": "Double appui sur un bouton, touche tenue",
@@ -140,7 +140,7 @@
   {
    "cas": "Retour du navigateur, d'un groupe ou des choix enregistrés",
    "conforme": true,
-   "resultat": "Vu, tests/justificatifs-ecran.test.js : « Plus tard » : retour puis avance"
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « Plus tard » et « rechargement, retour et Plus tard » : une ligne décochée ne revient jamais cochée"
   },
   {
    "cas": "Appui au même endroit juste après un changement d'écran",
@@ -165,7 +165,7 @@
   {
    "cas": "Groupe fait seulement de lignes à lire",
    "conforme": true,
-   "resultat": "Vu, tests/justificatifs-ecran.test.js : lu dans le code, compté dans « À trier » (règles) ; pas joué à l’écran pour un groupe entier"
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « liste devenue indisponible… » : un groupe d’un seul mail, ni case ni logement ni « Ne pas compter », joué à l’écran"
   },
   {
    "cas": "Groupe validable dont la recherche n'est pas faite",
