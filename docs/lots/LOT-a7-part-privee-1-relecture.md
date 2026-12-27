@@ -30,3 +30,13 @@ Règles du projet : aucune valeur réelle ajoutée au code ni aux tests ; toute 
 Relecture du dernier commit (agent a2f138b38ddb22a8e, lecture seule), a463e361721fe3c781c9ee8154ba0c7f17e182b6..60a298b3373325631313c5c21809a354b8992cc8 : Verdict : pro, 0 GRAVE, 0 MOYEN. Trois fichiers seulement (essais, tests/a7-part-privee-1.test.js, tests/compta-lotA77d.test.js), aucun code de production. M1 : ecrituresFinAnnee remplacé par un faux module en erreur, le test échoue si la garde avecPP est retirée. F6 : une seule famille part-privee rangée, nombre de fin-annee-incomplete égal aux familles non complètes (échoue sans le +1). F5 titre et F1, cas 14 des essais corrigés ; commentaire fini par « // inventé ». 80 tests, 0 échec. FAIBLE : l'état de la famille n'est pas vérifié explicitement à cet endroit (garanti par a7-part-privee-1.test.js:21) ; « 100/365 » reste dans le champ cas recopié de la fiche de lancement.
 
 Confirmation (agent a620af3d29b7fdc4e, lecture seule), a463e361721fe3c781c9ee8154ba0c7f17e182b6..40d659649ef95e008e193e4e215187d59c294cb2 : Verdict : pro. 60a298b3 et 40d65964 ne diffèrent que par le champ code des essais (af1410c2) ; af1410c2 ne touche que deux fichiers de tests, identiques à ceux relus ; aucun fichier api/, compta/, config/ ; 80 tests, 0 échec.
+
+## Fusion de main (élargissement de la fiche, même base, nouveau relu)
+
+Relu : 95d29e44062907c307ff2ade51415b1e4466ca6b (base inchangée 0b65ef4d4adb17664a6ce93338dd1bec8ebd388a). Fusion 0a842092 de origin/main 10f1b2c9 (lots d6-gerant-havre-1 et d7-abritel-rapports-2), 7 fichiers en conflit résolus à la main, relus par l'agent a62cb157d054a0c1c : Verdict : pro, 0 GRAVE, 0 MOYEN.
+- VERSION_BRANCHEMENT journal-lmnp-base-41 (main + 1), VERSION_JOURNAL_LMNP de main gardé ; tests de versions alignés.
+- sejours-a-recevoir.js : causes des rapports Abritel (d7) passées par un adaptateur sous le code « rapports-abritel », hors CAUSES_418 : familles de b9 incomplètes dès qu'une existe ; aucune cause perdue, 418 inchangé.
+- config/forme-journaux.json : union exacte des deux côtés ; empreinte recalculée.
+- 95d29e44 : essais reformatés, seul le champ « code » change.
+FAIBLE : version sejours-a-recevoir-3 qui désigne trois états (à monter à la prochaine retouche) ; aucun essai ne fige le croisement rapports Abritel / familles b9.
+Essais : 14 fichiers de tests liés relancés, 254 tests, 0 échec.
