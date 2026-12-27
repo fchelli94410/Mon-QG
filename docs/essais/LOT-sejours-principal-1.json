@@ -1,0 +1,121 @@
+{
+ "lot": "sejours-principal-1",
+ "code": "85d0bff391880444b9dcfbe1f02a77bc8f7c68b3",
+ "cas": [
+  {
+   "cas": "Airbnb principal : trois nuits avant le 1er janvier, deux après, versé en janvier et retrouvé en banque",
+   "conforme": true,
+   "resultat": "Essai 1 : 4 000 sur 10 000 au loyer (inventé), commission et loyer reliés, compte de la plateforme à prouver avec la raison ; famille incomplète, prouvees 0, brut_prouve = part écrite"
+  },
+  {
+   "cas": "Même séjour, doute sur le seul paiement : introuvable, ambigu, export d'un autre profil non lu",
+   "conforme": true,
+   "resultat": "Essai « doute sur le seul paiement » : quatre cas partagés, trois lignes à prouver, plus de réserve « nuits d'un autre exercice »"
+  },
+  {
+   "cas": "Même séjour, versé avant le 1er janvier",
+   "conforme": true,
+   "resultat": "Essai « doute sur le seul paiement » : partagé, trois lignes à prouver ; la raison dit que la part qui reste dépend de la date du crédit en banque : la phrase prévue par la fiche était fausse quand un versement daté du 31 décembre arrive en banque en janvier (vu à la relecture, corrigé)"
+  },
+  {
+   "cas": "Montants impairs au centime, frais nuls, très petits montants, Airbnb et Abritel",
+   "conforme": true,
+   "resultat": "Essai « centimes impairs » : 20 cas, brut et net redonnés au centime, commission jamais négative"
+  },
+  {
+   "cas": "Arrivée le 1er janvier ou séjour entièrement dans l'exercice",
+   "conforme": true,
+   "resultat": "Essai « bornes » : trois jambes entières reliées, famille complète"
+  },
+  {
+   "cas": "Départ le 1er janvier de l'exercice",
+   "conforme": true,
+   "resultat": "Essai « bornes » : écarté « entièrement de l'exercice précédent »"
+  },
+  {
+   "cas": "Départ le 1er janvier suivant, commencé avant l'exercice (Abritel)",
+   "conforme": true,
+   "resultat": "Essai « bornes » : 3 nuits d'avant sur 368, partagé"
+  },
+  {
+   "cas": "À cheval sur la clôture, ou couvrant l'ouverture et la clôture",
+   "conforme": true,
+   "resultat": "Essai « bornes » : deux cas Abritel entiers avec réserve ; Airbnb : tests/compta-lotA77h.test.js, produit manquant"
+  },
+  {
+   "cas": "Airbnb de 28 nuits ou plus",
+   "conforme": true,
+   "resultat": "Essai « 28 nuits » : 28 entier, 27 partagé, Abritel de 28 partagé"
+  },
+  {
+   "cas": "Même numéro sur plusieurs lignes de séjour : tout l'export pour Airbnb, lignes du jeu pour Abritel",
+   "conforme": true,
+   "resultat": "Essai « 28 nuits » (deux lignes, puis ligne d'une autre année) et essai Abritel : écrits en entier"
+  },
+  {
+   "cas": "Doute propre à la ligne : statut hors liste, somme reprise, commission négative, net nul, montant de ligne non imprimé, taxe peut-être comprise",
+   "conforme": true,
+   "resultat": "Essai « doute propre à la ligne » : chaque doute laisse le séjour entier avec sa réserve"
+  },
+  {
+   "cas": "Somme de résolution positive du même numéro",
+   "conforme": true,
+   "resultat": "Même essai : séjour partagé, somme de résolution entière ; seule : aucune part"
+  },
+  {
+   "cas": "Dates absentes du jeu « nuits », contradictoires, ou différentes de celles de la ligne ; numéro absent ; export Airbnb non lu",
+   "conforme": true,
+   "resultat": "Essai « dates » : absentes, douteuses, arrivée ou départ différents, export null ou vide, numéro absent : en entier"
+  },
+  {
+   "cas": "Abritel : même séjour, payé en janvier",
+   "conforme": true,
+   "resultat": "Essai « Abritel : partagé, toujours à prouver » : trois lignes à prouver, brut_prouve 0"
+  },
+  {
+   "cas": "Abritel payé avant l'exercice",
+   "conforme": true,
+   "resultat": "Essai Abritel suivant : aucune écriture, séjour listé en produit manquant quand le jeu « nuits » le contient"
+  },
+  {
+   "cas": "Abritel : régularisation d'un séjour fini avant l'exercice précédent",
+   "conforme": true,
+   "resultat": "Même essai : régularisation entière, raison inchangée"
+  },
+  {
+   "cas": "Facture Booking du mois avec un séjour à cheval",
+   "conforme": true,
+   "resultat": "Essai « facture Booking » : entière avec réserve, aucune part"
+  },
+  {
+   "cas": "Autre séjour dans le même versement ; séjour déjà au 418 ; famille refusée ; créance ouverte dans les à-nouveaux",
+   "conforme": true,
+   "resultat": "Même essai : autre séjour relié ; 418, famille refusée : aucune part ; créance dite, part de l'exercice seule écrite"
+  },
+  {
+   "cas": "Totaux de la famille",
+   "conforme": true,
+   "resultat": "Contrôlé à chaque appel des essais, pour toutes les familles"
+  },
+  {
+   "cas": "Lettre du versement et somme due par la plateforme",
+   "conforme": true,
+   "resultat": "Essai « lettre et somme due », trois cas : crédit en banque dans l'exercice, écart = part nette d'avant, même si le versement est daté du 31 décembre ; crédit d'avant, écart = part nette de l'exercice ; l'autre versement garde sa lettre"
+  },
+  {
+   "cas": "Export d'un autre profil non lu ET doute propre à la ligne (somme reprise du même numéro)",
+   "conforme": true,
+   "resultat": "Essai « doute propre à la ligne » : reprise et export d'un autre profil non lu, séjour entier"
+  },
+  {
+   "cas": "Abritel payé en deux fois, avant puis dans l'exercice",
+   "conforme": true,
+   "resultat": "Essai « Abritel : partagé » : la raison « autre versement d'un exercice précédent non lu » est sur les trois lignes ; un seul paiement lu, partagé seul"
+  },
+  {
+   "cas": "Brut d'un ou deux centimes dont la part de l'exercice tombe à zéro",
+   "conforme": true,
+   "resultat": "Essai « part de l'exercice nulle » : un centime, écrit en entier avec sa réserve"
+  }
+ ]
+}
