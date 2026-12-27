@@ -21,7 +21,7 @@ import { journalDe } from '../compta/faits/journal.js';
 import { VERSIONS } from '../compta/faits/pieces-entite.js';
 import { REGLES_JEU_RELEVES, VERSION_RELEVES } from '../compta/faits/releves.js';
 import { empreinteDuCode } from '../compta/preuves/empreinte-code.js';
-import { cleOuverture } from '../compta/preuves/ouverture-lue.js';
+import { cleOuverture, REGLAGES } from '../compta/preuves/ouverture-lue.js';
 
 const req = createRequire(import.meta.url);
 const JOURNAL = req('../config/journal-entites.json');
@@ -114,7 +114,8 @@ export function entreeSansEffet(entree, entrees, reglages) {
  */
 export async function trierAbsents(E, an, absents, faits, lireCle, d = {}) {
   const e = E.toLowerCase(), mot = (/** @type {{ nom: string, an: number }} */ x) => `${x.nom} ${x.an}`, tous = { neufs: [], refuses: absents.map(mot) };
-  const entrees = d.entrees || entreesDe(E), reglages = [{ ...reglesDe(E), documents: null }, journalDe(E)], n1 = (/** @type {any} */ x) => x.nom === `liasse-${e}` && x.an === an - 1;
+  // lot fnp-tva-1 : le réglage des factures à recevoir ne lit les achats qu'à partir du premier exercice ouvert par une clé
+  const entrees = d.entrees || entreesDe(E), { fnp_tva: tva, ...journal } = journalDe(E) || {}, reglages = [{ ...reglesDe(E), documents: null }, journal, an >= REGLAGES.premiereAnnee ? tva : null], n1 = (/** @type {any} */ x) => x.nom === `liasse-${e}` && x.an === an - 1;
   const possible = (/** @type {any} */ x) => (x.entree ? entreeSansEffet(entrees.find((y) => y.id === x.entree), entrees, reglages) : n1(x) && !(reglesDe(E) || {}).inventaire);
   if (!absents.some(possible)) return tous;
   // marque perdue avec son jeu = trace illisible, comme une trace obligatoire absente : aucun jeu n'est dit neuf

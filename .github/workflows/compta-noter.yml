@@ -1,0 +1,50 @@
+# Pièces déjà lues, rangées en base par l'appli de secours (lot noter-secours-1, 27/12/2026). Sans IA, gratuit, à la main seulement.
+# « essayer » : tous les contrôles, rien n'est écrit, donne l'empreinte de l'envoi. « ranger » : ajoute, si l'envoi est le même.
+# Journal public : des nombres, des codes d'une liste fermée et l'empreinte courte (compta/garde/noter.mjs) ; jamais un nom ni un montant.
+name: Ranger des pièces déjà lues
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'essayer (rien d’écrit) ou ranger'
+        required: true
+        default: essayer
+        type: choice
+        options: [essayer, ranger]
+      an:
+        description: 'année'
+        required: true
+        type: string
+      lot:
+        description: 'numéro de l’envoi déposé en base'
+        required: true
+        type: string
+      envoi:
+        description: 'pour ranger : empreinte donnée par l’essai (16 caractères)'
+        default: ''
+        type: string
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: compta-secours # avec les passages Journal et Classement par le secours : un seul à la fois
+  cancel-in-progress: false
+jobs:
+  noter:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Appli de secours prête, au même code
+        run: node scripts/secours.mjs --pret
+      - name: Essayer ou ranger
+        env:
+          MODE: ${{ inputs.mode }}
+          AN: ${{ inputs.an }}
+          LOT: ${{ inputs.lot }}
+          ENVOI: ${{ inputs.envoi }}
+        run: node compta/garde/noter.mjs --mode="$MODE" --an="$AN" --lot="$LOT" --envoi="$ENVOI"
