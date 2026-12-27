@@ -2,14 +2,14 @@
  "lot": "A77vi",
  "objet": "Virements internes prouvés quand l'autre moitié est imprimée sur les relevés lus",
  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
- "relecteur": "agents indépendants a668537aeb2309429 et a95309648f3ffc458",
+ "relecteur": "agents indépendants a668537aeb2309429, a95309648f3ffc458 et ad82af6f5638b0862",
  "verdict": "pro",
  "graves": 0,
  "refus": [],
  "base": "a4639debd7572eda6521535152d44043feca2f11",
- "relu": "76fdf0b879ddfaf4442dde3e576a08dadf78b697",
+ "relu": "4ea06aa9cc09ec9321deb8ad6601bb47cb22cd7e",
  "rapport": "docs/lots/LOT-A77vi-relecture.md",
- "rapport_sha256": "ef60410e56d4ba338c522707788ecb1f82d0d03cd2de1f31b2d84bca5fc18095",
+ "rapport_sha256": "7dc23376cdc2f930a0a6a441124018c3cc85d1c9c1c532b814f577d31ca53843",
  "regles_comptables": "aucune : les comptes 580 (virement entre deux comptes suivis), 471 (opération annulée) et 108 (compte de l'exploitant) et leur emploi existaient déjà ; le lot reconnaît seulement plus sûrement la ligne en face",
  "fin": {
   "points": [
@@ -181,7 +181,7 @@
    "service_sature": "Aucun appel ajouté : calcul pur sur des lignes déjà lues",
    "donnee_absente": "tests/compta-lotA77vi.test.js, test « A77vi-16 : réglages absents = calcul d'avant ; mal formés, règle inconnue ou motif illisible = rien de prouvé, raison dite »"
   },
-  "tests": "suite entière en quatre parts : 0 échec ; types, style et syntaxe : 0 erreur ; après l'essai refait : son fichier relancé, 22 réussis",
+  "tests": "suite entière en quatre parts : 0 échec ; types, style et syntaxe : 0 erreur ; après l'essai refait : son fichier relancé, 22 réussis ; après la réunion avec la recette : essais compta relancés avant l'envoi",
   "retour_arriere": "git revert du lot ; journal recalculé à chaque passage",
   "controle_en_ligne": "Après un recalcul de 2025, lecture seule : lignes « virement interne : compte en face absent » de 34 à 26 ; soldes des comptes 580 et 471 sans montant ajouté ; résultat inchangé au centime ; comparaison au cabinet : écart de solde nul au 471 attendu, sans autre écart nouveau"
  }
