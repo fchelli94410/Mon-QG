@@ -51,6 +51,11 @@ test('règles : un commerçant nouveau reste sans règle, même s’il finit com
   assert.equal(r('SG', '000001 VIR PERM | POUR: personne inventee | REF: 000 | MOTIF: autre'), 'null undefined');
 });
 
+test('règles : un prélèvement, un virement ou un prêt qui contient un mot de la vie privée reste sans règle', () => {
+  for (const [compte, l] of [['CA', '01.02 Prlv E LECLERC ENERGIES | 000 | Core'], ['SG', 'CARTE X0000 01/02 E LECLERC ENERGIES'], ['SG', '000001 VIR INST | POUR: artisan invente | MOTIF: bistrot'],
+    ['SG', '000001 VIR PERM | POUR: artisan invente | MOTIF: remplacement de la carte chaudiere'], ['CA', 'Intérêts intercalaires prêt habitat | t.e.g'], ['N26', 'ARTISAN INVENTE pharmacy']]) assert.equal(r(compte, l), 'null undefined', l);
+});
+
 test('règles nouvelles à la fin : aucune règle d’avant ne vient après elles, donc une ligne déjà classée ne change pas', () => {
   const ids = cfg.regles.map((/** @type {any} */ x) => x.id), n = ids.indexOf('frais-banque-2');
   assert.equal(ids[n - 1], 'proches');
@@ -117,7 +122,7 @@ test('ticket scanné déjà lu : jugé avant les liens, relié dans le même pas
 test('relecture avant les liens : appelée une fois, panne dite sans arrêter ; jamais pour une année comparée au cabinet', async () => {
   const net = (/** @type {any} */ t) => String(t).replace(/\d/g, '#');
   assert.match(await rejugerAvant(AN, async () => ({ ok: true, relues: 4, prouvees: 3 }), net), /4 pièce\(s\) en doute, 3 retrouvée\(s\)$/);
-  assert.match(await rejugerAvant(AN, async () => { throw new Error('délai 60'); }, net), /pas jugés avant les liens \(délai ##\)/);
+  assert.match(await rejugerAvant(AN, async () => { throw new Error('délai 60'); }, net), /jugement arrêté avant les liens \(délai ##\), ce qui est retrouvé est gardé/);
   for (const [an, attendus] of /** @type {[number, string[]][]} */ ([[2026, ['scansrobot', 'recalculbase']], [2025, ['recalculbase']]])) {
     /** @type {string[]} */ const ops = [];
     await passageDepuisLaBase(an, { code: 'c1', dire: () => {}, appel: async (q) => { ops.push(q.replace(/^op=(\w+).*/, '$1')); return { ok: false, erreur: 'arrêt' }; } });

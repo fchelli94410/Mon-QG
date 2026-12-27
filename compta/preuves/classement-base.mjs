@@ -40,11 +40,13 @@ export async function passageDepuisLaBase(an, d = {}) {
   const ecart = (/** @type {string} */ t) => { bloquants++; dire(`ÉCART ${t}`); };
   dire(`${an} : passage DEPUIS LA BASE, incomplet. ${NON_FAIT}`);
   for (const t of controlerConfig(cfg)) ecart(`règles : ${t}`);
-  if (sansCabinet(an, JSON.parse(readFileSync(new URL('../../config/lmnp.json', import.meta.url), 'utf8')).cabinet)) dire(await rejugerAvant(an, appel, sansChiffre));
+  const rejuges = sansCabinet(an, JSON.parse(readFileSync(new URL('../../config/lmnp.json', import.meta.url), 'utf8')).cabinet);
+  if (rejuges) dire(await rejugerAvant(an, appel, sansChiffre));
   const bb = await appel('op=recalculbase', { an, code: d.code || empreinteDuCode() }).catch((/** @type {any} */ e) => ({ ok: false, erreur: e.message }));
   if (!bb.ok) {
     ecart(`recalcul depuis la base pas abouti (${sansChiffre(bb.erreur)})${bb.code === 'journal-change' ? ` : ${bb.differentes} ligne(s) différente(s), ${bb.nouvelles} nouvelle(s), passage complet nécessaire` : ''}`);
     dire('taxe de séjour et journal LMNP : pas lancés');
+    if (rejuges) dire('scans retrouvés plus haut : gardés, liens refaits avec le classement déjà en base');
     return bloquants;
   }
   dire(`base : ${bb.lignes} lignes reclassées, ${bb.pieces} pièces notées, ${bb.reliees} reliées, ${bb.sans_lien} sans lien ; relevés lus le ${String(bb.releves_lus_le).slice(0, 10)}`);

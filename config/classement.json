@@ -900,7 +900,7 @@
   },
   {
    "id": "frais-banque-2",
-   "libelle": "^Int[ée]r[êe]ts .*\\bt\\.e\\.g\\b|Cotis \\*\\* Cotisation carte|Ristourne \\*\\* Cotisation carte|Prlv Frais annuels Investore|^Frais de virement$|REMPLACEMENT DE LA CARTE|LCL CREDIT SATISFACTION|^Cashback N26$",
+   "libelle": "^Int[ée]r[êe]ts i \\d+\\*? \\| t\\.e\\.g\\b|^\\d\\d\\.\\d\\d (Cotis|Ristourne) \\*\\* Cotisation carte|^\\d\\d\\.\\d\\d Prlv Frais annuels Investore|^Frais de virement$|^REMPLACEMENT DE LA CARTE \\||^LCL CREDIT SATISFACTION|^Cashback N26$",
    "categorie": {
     "type": "perso",
     "raison": "Frais et services bancaires des comptes mixtes : perso, comme le cabinet en 2025 (aucun compte 627 au FEC LMNP 2025) ; décision de Franck du 17/12/2026 12 h 21."
@@ -1001,7 +1001,7 @@
   {
    "id": "vie-cartes-3",
    "sens": "debit",
-   "libelle": "\\bMINIMART\\b|^7-11\\b|\\bBIG C\\b|\\bLOTUS[_']S\\b|\\bBOLT\\.EU|\\bPHARMACY\\b|\\bPHARMA SUFFREN\\b|\\bI\\.M\\.C FOOD\\b|\\bSTARBUCK\\b|\\bLUNETTESPRTOUS\\b|\\bMAGASIN N\\w{5}S\\b|\\bPLAYTOMIC|\\bSERVICE NAVIGO\\b|\\bMASTER POULET\\b|\\bSUPERMARCHE FRA\\b|\\bBAR A L HUITRE\\b|\\bPASTA BASTA\\b|\\bPHOTOMATON\\b|\\bG20 St\\b|\\bBUY PARIS DUTY\\b|\\bMONOP\\d|\\bBISTROT\\b|\\bMAXICOFFEE\\b|\\bALDI FR|\\bE LECLERC\\b|\\bAUSTRIAN \\d|\\bFROMAGERIE\\b|\\bU EXPRESS\\b|\\bDoctolib\\b|\\bR&K \\|",
+   "libelle": "^(24 MINIMART|7-11 |BIG C |LOTUS[_']S |BOLT\\.EU|GRASSY PHARMACY$|I\\.M\\.C FOOD$|KIOSQUE STARBUCK$|LUNETTESPRTOUS$|MAGASIN N\\w{5}S$|PHARMA SUFFREN$|PLAYTOMIC\\.IO|SERVICE NAVIGO$|SnP\\*MASTER POULET$)|^CARTE X\\d+ \\d\\d/\\d\\d (.*\\b)?(MINIMART|MASTER POULET|PHARMACY|MAGASIN N\\w{5}S|PLAYTOMIC|SUPERMARCHE FRA|BAR A L HUITRE|PASTA BASTA|PHOTOMATON|G20 St|BUY PARIS DUTY|MONOP\\d|BISTROT|MAXICOFFEE|ALDI FR|E LECLERC CH\\w+|AUSTRIAN \\d|FROMAGERIE|U EXPRESS|Doctolib|R&K \\|)",
    "categorie": {
     "type": "perso",
     "raison": "Dépense de la vie privée (alimentation, restaurant, santé, transport, loisirs, sport, habillement, voyage) : non engagée dans l'intérêt de la location meublée ; absente du FEC LMNP 2025 du cabinet et des grands livres FCI et Chelsy 2025. Le libellé dit lui-même l'activité (pharmacie, bistrot, supermarché) ou nomme une enseigne de la liste."
