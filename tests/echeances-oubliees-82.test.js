@@ -125,7 +125,7 @@ test('lot 82 : DAS2 de la LMNP au 29/01/2027, à confirmer, jamais jugée au seu
   assert.match(e.condition, /2 400 €.*versés en 2026/); assert.match(e.condition, /TVA facturée comprise/); assert.match(e.condition, /retenues sur les loyers/); assert.match(e.condition, /exercice de la profession/);
   assert.match(e.raison, /pas tranché/); assert.match(e.raison, /étranger.*182 B/); assert.match(e.raison, /autoliquidée/); assert.match(e.raison, /bordereaux de vente.*pas les locations/);
   assert.match(e.source, /§ 400.*avec la liasse/);
-  const fec = donneesAgendaFEC(['JournalCode\tEcritureNum\tEcritureDate\tCompteNum\tCompAuxNum\tCompAuxLib\tPieceRef\tDebit\tCredit', 'HA\t1\t20260301\t622600\t\t\tF1\t9000,00\t0,00', 'HA\t1\t20260301\t401000\tX\tFictif\tF1\t0,00\t9000,00'].join('\n'), { complet: true });
+  const fec = donneesAgendaFEC(['JournalCode\tEcritureNum\tEcritureDate\tCompteNum\tCompAuxNum\tCompAuxLib\tPieceRef\tDebit\tCredit', 'HA\t1\t20260301\t622600\t\t\tF1\t9000,00\t0,00', 'HA\t1\t20260301\t401000\tX\tFictif\tF1\t0,00\t9000,00'].join('\n'), { complet: true }); // inventé
   assert.ok(fec.das2.X > 240000, 'garde contre un essai vide');
   assert.deepEqual(applicabiliteRecalculee(e, { LMNP: { 2026: { fec } } }, jourOuvre), e);
 });
