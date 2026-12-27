@@ -258,13 +258,13 @@
     const urge = (x) => !x.retard && x.date && jour(x.date) - jour(x.ref) <= 1;
     const tout = [...L.filter((x) => x.retard), ...L.filter(urge).map((x) => ({ ...x, urgent: true })), ...S, ...L.filter((x) => !x.retard && !urge(x))];
     // Rendez-vous Outlook non lus (panne, copie pas rafraîchie, état des lieux absent) : dit, jamais supposés absents
-    const rdvNonLus = (p.agenda && p.agenda !== 'ok') || p._echec || p._ratee ? '<p class="copie">Rendez-vous Outlook non relus : à vérifier dans ton agenda.</p>' : '';
+    const rdvNonLus = (p.agenda && p.agenda !== 'ok') || p._echec || p._ratee ? '<p class="copie">Rendez-vous Outlook non relus : à vérifier dans ton agenda.</p>' : p._enCours && !p.copie ? '<p class="copie">Lecture des rendez-vous Outlook en cours.</p>' : '';
     if (!tout.length && d._sansPapiers) return `<p class="copie">Aucune échéance datée au calendrier ; relevés et papiers non lus.</p>${rdvNonLus}`;
     if (!tout.length) {
       const etatB = d.banque && d.banque.etat ? ui.esc(d.banque.etat) : '';
       let h = `<div class="card"><div class="ext"><span class="tago">À vérifier</span></div><div style="padding:0 16px 14px"><div class="t">Aucune tâche trouvée dans l’état reçu</div><div class="s">${etatB ? `Contrôle des relevés : ${etatB}` : 'Aucun relevé manquant, papier attendu ni ligne à justifier n’est listé.'}</div></div></div>`;
       if (p.calendrierErreur) h += `<p class="copie">Calendrier des déclarations non lu : ${ui.esc(p.calendrierErreur)}</p>`;
-      return h;
+      return h + rdvNonLus;
     }
     const sources = [];
     const courtTitre = (t) => String(t || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();

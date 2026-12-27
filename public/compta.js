@@ -144,7 +144,7 @@
     cals[s] = c;
     if (s === ent) montrer();
   }
-  const montrer = () => { if (dehors || !entites.length) return; const lu = cache[ent] || (cals[ent] && !cals[ent].calendrierErreur ? { _lecture: true } : null); app.innerHTML = page(entites, ent, onglet, lu ? { ...lu, _photo: avecPhoto(ent) ? avecCalendrier(photos[ent] || { _enCours: true }, cals[ent]) : photos[ent], _type: (entites.find((x) => x.id === ent) || {}).type, _annees: annees(), _anChoisi: q.get('an') ? an : undefined, _fraicheur: fraiche, _ajOuvert: ajOuvert, _cases: casesP[`${ent}|${an}`], _casesOuvertes: casesOuvertes } : null, an, menu); guetter(); };
+  const montrer = () => { if (dehors || !entites.length) return; const lu = cache[ent] || (cals[ent] && !cals[ent].calendrierErreur ? { _lecture: true } : null); app.innerHTML = page(entites, ent, onglet, lu ? { ...lu, _photo: avecPhoto(ent) ? avecCalendrier(photos[ent], cals[ent]) || { _enCours: true } : photos[ent], _type: (entites.find((x) => x.id === ent) || {}).type, _annees: annees(), _anChoisi: q.get('an') ? an : undefined, _fraicheur: fraiche, _ajOuvert: ajOuvert, _cases: casesP[`${ent}|${an}`], _casesOuvertes: casesOuvertes } : null, an, menu); guetter(); };
   // Lot e48-carte : carte « X justes sur Y » des sociétés à l'IS (vue=cases-prouvees), lue à part : l'Accueil ne l'attend pas ;
   // réponse rangée sous sa société et son année (une réponse tardive n'est jamais affichée sous une autre) ; lot e48-carte-2 : erreur = phrase française seule
   const casesP = /** @type {Record<string, any>} */ ({}), casesOuvertes = new Set();

@@ -44,7 +44,7 @@ async function jouer(adresse, r) {
   for (const s of SRC) vm.runInContext(s, w);
   const fin = async () => { for (let i = 0; i < 40; i++) await new Promise((x) => setImmediate(x)); };
   await fin();
-  return { app, urls, fin, attente, t: () => texte(app.innerHTML), form: () => form, clic: (attr, val) => clics.click({ target: { closest: (s) => (s === `[${attr}]` ? { getAttribute: (a) => (a === attr ? val : null) } : null) }, preventDefault() {} }) };
+  return { w, app, urls, fin, attente, t: () => texte(app.innerHTML), form: () => form, clic: (attr, val) => clics.click({ target: { closest: (s) => (s === `[${attr}]` ? { getAttribute: (a) => (a === attr ? val : null) } : null) }, preventDefault() {} }) };
 }
 
 test('vieille copie, chiffres en panne : dates fraîches, tâches et chiffres de la copie gardés (sociétés et location)', async () => {
@@ -101,6 +101,7 @@ test('copie d’une autre année, ou sans année, écartée quand l’adresse n�
   for (const an of [AN - 1, undefined]) {
     const p = await jouer('?e=socA&o=3', { copie: { ...ETAT, annee: an }, photoCopie: PHOTO('societeIS', { an }), photo: panne, calendrier: CAL });
     assert.doesNotMatch(p.t(), /Ranger 1 papier|vieille/); assert.match(p.t(), /date fraîche/); assert.match(p.t(), /papiers non lus/);
+    const r = await jouer('?e=socA&o=3', { photoCopie: PHOTO('societeIS', { an, rdv: [{ titre: 'Rendez-vous d’une autre année', debut: `${AN + 1}-01-20T15:00` }] }), photo: panne, calendrier: CAL }); assert.doesNotMatch(r.t(), /autre année/);
   }
   const p = await jouer(`?e=socA&o=3&an=${AN}`, { copie: { ...ETAT, annee: undefined }, photoCopie: PHOTO('societeIS', { an: undefined }), photo: panne, calendrier: CAL }); assert.match(p.t(), /Ranger 1 papier/);
 });
@@ -115,6 +116,8 @@ test('session finie : mot de passe demandé ; reconnexion : calendrier relu, ré
   const p = await jouer('?e=socA&o=3', { copie: () => (n ? ETAT : { __statut: 401 }), photoCopie: PHOTO('societeIS'), photo: panne, calendrier: () => (n ? CAL : ancienne.p) });
   assert.ok(p.form()); n = 1; await p.form().onsubmit({ preventDefault() {} }); await p.fin();
   assert.match(p.t(), /date fraîche/); ancienne.ok({ calendrier: [L('Réponse périmée', `${AN + 1}-03-03`)] }); await p.fin(); assert.doesNotMatch(p.t(), /périmée/);
+  let tour = 0; const z = await jouer('?e=socA&o=3', { etat: () => (tour ? panne : { __statut: 401 }), calendrier: () => (tour ? { calendrier: [L('Après reconnexion', `${AN + 1}-04-04`)] } : CAL) });
+  assert.ok(z.form()); tour = 1; await z.form().onsubmit({ preventDefault() {} }); await z.fin(); assert.match(z.t(), /Après reconnexion/); assert.doesNotMatch(z.t(), /date fraîche/);
   const s = await jouer('?e=socA&o=3', { calendrier: { __statut: 401 } }); assert.ok(s.form()); assert.doesNotMatch(s.t(), /Liasse/);
   let k = 0; const r = await jouer('?e=socA&o=3', { calendrier: () => (k++ ? CAL : panne) }); assert.doesNotMatch(r.t(), /date fraîche/); r.attente.relancer(); await r.fin(); assert.match(r.t(), /date fraîche/);
 });
@@ -124,6 +127,9 @@ test('changement de société pendant la lecture : jamais le calendrier de l’u
   const p = await jouer('?e=socA&o=3', { copie: ETAT, calendrier: (s) => (s === 'socA' ? a.p : { calendrier: [L('Échéance de la location', `${AN + 1}-06-06`)] }) });
   await p.clic('data-ent', 'loc'); await p.fin(); await p.clic('data-onglet', '3'); await p.fin();
   a.ok(CAL); await p.fin(); assert.match(p.t(), /Échéance de la location/); assert.doesNotMatch(p.t(), /date fraîche/);
+  const q = await jouer('?e=socA&o=3', { copie: ETAT, calendrier: (s) => (s === 'socA' ? CAL : { calendrier: [L('Échéance de la location', `${AN + 1}-06-06`)] }) });
+  assert.match(q.t(), /date fraîche/); await q.clic('data-ent', 'loc'); await q.fin(); await q.clic('data-onglet', '3'); await q.fin();
+  assert.match(q.t(), /Échéance de la location/); assert.doesNotMatch(q.t(), /date fraîche/);
 });
 
 test('Accueil : les prochaines échéances prennent le même calendrier frais ; perso sans état des lieux : tâches du foyer, jamais d’une société', async () => {
@@ -133,6 +139,13 @@ test('Accueil : les prochaines échéances prennent le même calendrier frais ; 
   g.ComptaVues.agenda({ id: 'foy' }, { ...ETAT, _type: 'foyer', _photo: { _enCours: true, calendrier: FRAIS } }, g.ComptaUI); assert.equal(foyer, 1);
   const h = g.ComptaVues.agenda({ id: 'foy' }, { _type: 'foyer', _sansPapiers: true, _photo: { calendrier: FRAIS } }, g.ComptaUI); assert.equal(foyer, 1); assert.match(h, /date fraîche/);
   assert.match(texte(g.ComptaVues.agenda({ id: 'socA' }, { _sansPapiers: true, _photo: { agenda: 'erreur', calendrier: [] } }, g.ComptaUI)), /relevés et papiers non lus.*Rendez-vous Outlook non relus/);
+});
+
+test('messages : erreur échappée ; rien à faire et rendez-vous non lus : dit ; photo en attente et calendrier en panne : dit ; type de la liste passé à l’Agenda', async () => {
+  const x = await jouer('?e=socA&o=3', { etat: { __statut: 500, erreur: '<img src=x>' }, calendrier: CAL }); assert.match(x.app.innerHTML, /non lus : &lt;img src=x&gt;/); assert.doesNotMatch(x.app.innerHTML, /<img src=x>/);
+  const v = await jouer('?e=socA&o=3', { copie: { ...ETAT, a_classer: [] }, calendrier: panne }); assert.match(v.t(), /Aucune tâche trouvée/); assert.match(v.t(), /Calendrier des déclarations non lu/); assert.match(v.t(), /Rendez-vous Outlook non relus/);
+  const a = promesse(), w = await jouer('?e=socA&o=3', { etat: ETAT, photo: a.p, calendrier: panne }); assert.match(w.t(), /Calendrier des déclarations non lu/); assert.match(w.t(), /Lecture des rendez-vous Outlook en cours/);
+  const f = await jouer('?e=foy&o=0', { etat: ETAT, photo: a.p, calendrier: CAL }); let vu = null; f.w.ComptaVues.agenda = (_e, d) => { vu = d._type; return ''; }; await f.clic('data-onglet', '3'); assert.equal(vu, 'foyer');
 });
 
 test('serveur : vue=calendrier rend le calendrier des réglages, protégé, ouvert en lecture à la session d’écran ; aucun OneDrive', async () => {
