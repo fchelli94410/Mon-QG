@@ -1152,6 +1152,8 @@
   },
   "dotations_reportees": {
     "version": "dotations-reportees-1",
+    "ecart_arrondi_centimes_par_annee": 1,
+    "ecart_arrondi_raison": "dernière année : le reste peut dépasser l'annuité des arrondis au centime de chaque annuité passée (au plus 1 centime par année de durée) ; il est alors pris en entier, au-delà la ligne est sans montant",
     "regle": "Lot dotations-report-1 : sans fichier du cabinet, dotation N de chaque ligne du tableau de début N repris (tableau_reporte) : dotationTheorique en jours réels (choix lmnp-prorata-jours ; biens entrés avant N : dotation pleine en linéaire ordinaire, BOI-BIC-AMT-20-10), plafonnée au reste à amortir. Base reprise du bilan déposé, non prouvée par ses pièces : chaque dotation est « à prouver » (REFERENCE.md règles 14 et 17), jamais « prouvée » ni « égale au cabinet ». Une ligne illisible ou à la durée dépassée avec un reste rend le total absent (null), jamais partiel. Terrain : jamais amorti.",
     "raisons": {
       "an-illisible": "exercice demandé qui n'est pas une année entière",
@@ -1159,6 +1161,7 @@
       "tableau-autre-exercice": "tableau de début d'un autre exercice que N",
       "ligne-illisible": "valeur, amortissements, durée (nombre entier d'années) ou date de la ligne illisibles ou incohérents",
       "duree-depassee-reste-non-nul": "durée d'amortissement finie avant le 01/01/N alors qu'il reste à amortir : aucune annuité ajoutée",
+      "reste-superieur-derniere-annuite": "dernière année : reste à amortir plus fort que l'annuité au-delà des arrondis annuels : aucune dotation inventée",
       "base-reprise-n-1": "valeur et amortissements de début repris du tableau et du bilan déposé de N-1, pas prouvés par leurs pièces"
     },
     "limites": {

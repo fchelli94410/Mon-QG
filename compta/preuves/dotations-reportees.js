@@ -4,12 +4,16 @@
 //    bien entré avant N : dotation pleine du linéaire ordinaire), plafonnée au reste à amortir ; un seul arrondi par ligne ;
 //  - statut « a-prouver », raison « base-reprise-n-1 » : la base vient du bilan déposé de N-1, pas des pièces (REFERENCE.md règles 14 et 17) ;
 //  - durée finie avant le 01/01/N avec un reste : dotation null, raison nommée (jamais une annuité de plus) ; une ligne null = total null ;
+//  - dernière année : reste exact (écart d'arrondi borné par la config), sinon null « reste-superieur-derniere-annuite » ;
 //  - durée en nombre entier d'années, sinon « ligne-illisible » (relecture : une durée non entière échappait à la durée dépassée) ;
 //  - raisons et limites en liste fermée (config/fin-lmnp.json › dotations_reportees) ; terrains jamais amortis, hors du total.
+import { createRequire } from 'node:module';
 import { dotationTheorique } from '../../api/_compta_plan_amortissement.js';
 import { VERSION_TABLEAU_REPORTE } from './tableau-reporte.js';
 import { dateOk } from './ligne-fec.js';
 
+const req = createRequire(import.meta.url);
+const CFG = req('../../config/fin-lmnp.json').dotations_reportees;
 export const VERSION_DOTATIONS_REPORTEES = 'dotations-reportees-1';
 /** raison de la liste fermée (test config ↔ code) @param {string} x */
 const R = (x) => x;
@@ -18,8 +22,9 @@ const LIM = (x) => x;
 const RECOPIEES = [LIM('controle-par-compte'), LIM('sorties-n-1-non-deduites'), LIM('sorties-n-1-non-lues')];
 const TOUJOURS = [LIM('sortie-dans-l-exercice-non-traitee'), LIM('achats-n-non-compris'), LIM('part-privee-non-repartie'), LIM('prouvee-n-1-redevenue-a-prouver'), LIM('dotation-comptable-seulement')];
 
-/** fin de la durée d'amortissement (début + durée en années, même jour) avant le 01/01/an @param {string} debut @param {number} duree @param {number} an */
-const dureeFinie = (debut, duree, an) => `${Number(debut.slice(0, 4)) + duree}${debut.slice(4)}` <= `${an}-01-01`;
+/** fin de la durée d'amortissement (début + durée en années, même jour) au plus tard le 01/01/an, comparée en nombres
+ * @param {string} debut @param {number} duree @param {number} an */
+const finAuPlusTard = (debut, duree, an) => { const f = Number(debut.slice(0, 4)) + duree; return f < an || (f === an && debut.slice(4) === '-01-01'); };
 
 /** @param {any} l ligne du tableau repris @param {number} an @returns {{ dotation: number | null, raisons: string[] }} */
 function dotationLigne(l, an) {
@@ -28,9 +33,15 @@ function dotationLigne(l, an) {
     || !dateOk(l.debut) || l.debut >= `${an}-01-01`) return { dotation: null, raisons: [R('ligne-illisible')] };
   const reste = v - a;
   if (reste === 0) return { dotation: 0, raisons: [R('base-reprise-n-1')] };
-  if (dureeFinie(l.debut, l.duree, an)) return { dotation: null, raisons: [R('duree-depassee-reste-non-nul')] };
+  if (finAuPlusTard(l.debut, l.duree, an)) return { dotation: null, raisons: [R('duree-depassee-reste-non-nul')] };
   const t = dotationTheorique({ valeur: v / 100, duree: l.duree, debut: l.debut }, an, { joursReels: true });
-  return t == null ? { dotation: null, raisons: [R('ligne-illisible')] } : { dotation: Math.min(t, reste), raisons: [R('base-reprise-n-1')] };
+  if (t == null) return { dotation: null, raisons: [R('ligne-illisible')] };
+  // dernière année (fin au plus tard le 01/01/N+1) : la dotation est le reste exact ; un reste plus fort que l'annuité n'est accepté
+  // que dans la limite des arrondis annuels (config › ecart_arrondi_centimes_par_annee × durée), sinon null nommé (2e relecture)
+  if (finAuPlusTard(l.debut, l.duree, an + 1) && reste > t) {
+    return reste - t <= CFG.ecart_arrondi_centimes_par_annee * l.duree ? { dotation: reste, raisons: [R('base-reprise-n-1')] } : { dotation: null, raisons: [R('reste-superieur-derniere-annuite')] };
+  }
+  return { dotation: Math.min(t, reste), raisons: [R('base-reprise-n-1')] };
 }
 
 /**

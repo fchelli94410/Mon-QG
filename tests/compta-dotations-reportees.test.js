@@ -102,3 +102,13 @@ test('DR1-10 : année bissextile : un bien entré avant N a la même dotation pl
   const l = L({ debut: '2023-03-01', valeur: 1000, duree: 10, amortDebut: 0, dotation: 400, amortFin: 400 });
   assert.equal(un(d(T([l], 2028), 2028)).dotation, un(d(T([l], 2027), 2027)).dotation);
 });
+
+test('DR1-11 (2e relecture) : fin de durée le 01/01/N+1 : dernière annuité = reste exact (arrondis), cumul = valeur ; écart trop fort = null nommé', () => {
+  const x = d(T([L({ debut: '2024-01-01', valeur: 1000, duree: 3, amortDebut: 333.33, dotation: 333.33, amortFin: 666.66 })]));
+  assert.equal(un(x).dotation, 33334); assert.equal(un(x).amort_fin_centimes, 100000); assert.deepEqual(un(x).raisons, ['base-reprise-n-1']);
+  const y = d(T([L({ debut: '2024-01-01', valeur: 1000, duree: 3, amortDebut: 300, dotation: 300, amortFin: 600 })]));
+  assert.equal(un(y).dotation, null); assert.deepEqual(un(y).raisons, ['reste-superieur-derniere-annuite']); assert.equal(y.sommes.total, null);
+  const z = d(T([L({ debut: '2021-04-23', valeur: 1000, duree: 5, amortDebut: 500, dotation: 200, amortFin: 700 })]));
+  assert.equal(un(z).dotation, null); assert.deepEqual(un(z).raisons, ['reste-superieur-derniere-annuite']); // fin dans N, reste 300 > annuité 200
+  assert.equal(un(d(T([L({ debut: '2020-01-01', valeur: 1000, duree: 9000, amortDebut: 1, dotation: 0, amortFin: 1 })]))).dotation, 11); // durée très longue : jamais « dépassée » par comparaison de textes
+});
