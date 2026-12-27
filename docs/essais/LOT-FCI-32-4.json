@@ -1,7 +1,7 @@
 {
   "lot": "FCI-32-4",
   "code": "94c90fa0f48c9b591c0c2e5a16be12d2cebab64e",
-  "essais": [
+  "cas": [
     {
       "cas": "Trimestre dont la déclaration est payée par un prélèvement DGFIP imprimant « TVA1-MMAAAA-3310CA3 », MM = mois qui suit la fin du trimestre, sur un relevé lu de l'exercice.",
       "conforme": true,
