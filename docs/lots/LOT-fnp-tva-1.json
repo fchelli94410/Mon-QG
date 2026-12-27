@@ -9,6 +9,7 @@
    "raison": "un avoir imprimé sans signe moins n'arrêtait pas la facture qu'il peut annuler : corrigé, relu"
   }
  ],
+ "tests_retires": "tests/societes-base.test.js : aucun essai retiré ; quatre essais passent par « essaiSansTva », qui les lance avec le même titre et le même contenu, sans le réglage fnp_tva de FCI le temps de l'essai (vu par les relecteurs)",
  "regles_comptables": [
   "societe-facture-soldant-408-tva"
  ],
@@ -232,12 +233,12 @@
    "service_sature": "tests/fnp-tva-1.test.js : « en base » : lecture en erreur, aucun journal rangé",
    "donnee_absente": "tests/fnp-tva-1.test.js : « achats pas lus », « grand livre » absent, facture pas trouvée : 408 laissé ouvert, cause dite"
   },
-  "tests": "Suite complète le 27/12/2026 sur la fusion (passage 52030841677) : 10183 réussis, 399 sautés, 0 échec",
+  "tests": "Suite complète le 27/12/2026 sur la fusion (passage 52030841677) : 10183 réussis, 399 sautés, 0 échec ; après la fusion des deux lots suivants de la recette, essais touchés rejoués, et la recette relance tout",
   "retour_arriere": "git revert du lot : le 408 reste ouvert comme avant ; le journal provisoire est recalculé au passage suivant",
   "controle_en_ligne": "Après un passage complet de FCI 2026 par le secours : une seule écriture dont la source commence par « fnp-tva- », 408 à zéro, 401 au T.T.C., et la liste des noms à voir du dossier des frais"
  },
  "base": "69d1fb302403f8a68b94a0735aa290628c1608ad",
  "relu": "c01ad3ad6b25b6e41db0aaa0f96f0883fd167d37",
  "rapport": "docs/lots/LOT-fnp-tva-1-relecture.md",
- "rapport_sha256": "e85814e20eb55fa5b9daa196ff2d673a0d7f1a7e06265dba4a310e0551d2ae2b"
+ "rapport_sha256": "2aba12702f2836cf7955732ae18c7892781c5134df84acb809a6ab8fc81fb5f1"
 }

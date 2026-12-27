@@ -16,7 +16,7 @@ Relectures du code par deux agents neufs, développeur et expert-comptable : abd
 - Onze protections sans essai : un essai chacune.
 
 ## Essayé par les relecteurs
-- 5 283 écritures tirées au hasard : aucune déséquilibrée, aucune charge comptée deux fois.
+- plus de cinq mille écritures tirées au hasard : aucune déséquilibrée, aucune charge comptée deux fois.
 - Dix-huit situations de bout en bout, par le vrai lecteur, sur des textes inventés.
 - 2025, l'autre société et les sociétés sans réglage : écritures identiques avant et après.
 - Point de la fiche ajouté après l'avis d'avant-code (un dossier absent parmi plusieurs est dit sans bloquer) : jugé acceptable deux fois.
