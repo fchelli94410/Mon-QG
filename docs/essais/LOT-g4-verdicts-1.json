@@ -1,0 +1,106 @@
+{
+  "lot": "g4-verdicts-1",
+  "code": "6721166ea32cca3fb52679ab57de96c015241684",
+  "cas": [
+    {
+      "cas": "Débit de ligne entière « pièce attendue », verdict du juge a-prouver, aucune pièce, texte du verdict « aucune pièce rangée au montant (…) » (cas le plus fréquent en 2025)",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 1 et 2 » : nature-non-lue, ref = source de l'écriture de banque, ligne de banque sans cause ; vraies données 2025 (base-journal-lmnp et base-verdicts du 24/12, lecture seule) : chaque ligne de ce verdict a un seul verdict et le code nature-non-lue"
+    },
+    {
+      "cas": "Crédit « pièce attendue » (recette) avec le même verdict a-prouver sans pièce",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 1 et 2 » : crédit inventé → nature-non-lue ; parmi les vraies lignes de ce verdict, les recettes ont le même code"
+    },
+    {
+      "cas": "Part de carte « pièce attendue » avec ce verdict, date d'achat lue",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 3, 4 et 5 » : part datée → nature-non-lue, ref = id de la part, sur l'écriture CB"
+    },
+    {
+      "cas": "Part de carte « pièce attendue », date d'achat absente ou après le prélèvement (raison qui commence par la date)",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 3, 4 et 5 » : causes [nature-non-lue, periode-a-prouver], raison qui commence par la date d'achat absente ; aucune vraie part de ce cas dans le journal 2025 du 24/12"
+    },
+    {
+      "cas": "Part « pièce attendue » d'un prélèvement de carte à zéro (achats et avoir qui s'annulent)",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 6 » : parts d'un prélèvement à zéro : nature-non-lue et remboursement-possible, ref = id de chaque part"
+    },
+    {
+      "cas": "Ligne de banque en double au classement, gardée une seule fois",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 7 » : une seule écriture, une seule cause"
+    },
+    {
+      "cas": "Part de carte d'un achat de l'exercice précédent (contrepartie remplacée par 108)",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 3, 4 et 5 » : part de l'exercice précédent au 108, aucune cause"
+    },
+    {
+      "cas": "Verdict a-prouver avec une pièce au montant non reliée (pièces non vides)",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 8 à 12 » : paiement-non-trouve ; vraies données : chaque ligne « pièce au montant non reliée » a le code paiement-non-trouve"
+    },
+    {
+      "cas": "Verdict a-prouver « pièces de domaines différents reliées à la ligne »",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 8 à 12 » : autre-regime ; aucune vraie ligne de ce cas en 2025"
+    },
+    {
+      "cas": "Verdict a-prouver « montant ou date de la ligne illisible » (pièces vides)",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 8 à 12 » : controle-non-fait ; aucune vraie ligne de ce cas en 2025"
+    },
+    {
+      "cas": "Verdict a-prouver d'un contrat de loyer, pièces vides, texte non prévu",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 8 à 12 » : cause-inconnue ; aucune vraie ligne de ce cas en 2025"
+    },
+    {
+      "cas": "Verdict a-prouver au texte « aucune pièce rangée au montant » mais pièces non vides sur l'unité ou le verdict",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 8 à 12 » : texte AUCUNE_PIECE avec pièces → controle-non-fait"
+    },
+    {
+      "cas": "Verdict reliee non vérifié selon verdictVerifie (montant lu par OCR seulement, ou contrôle du montant absent)",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 13 et 14 » : montant_ocr vrai ou absent → montant-incertain ; vraies données : chaque ligne reliée lue par OCR a le code montant-incertain"
+    },
+    {
+      "cas": "Verdict reliee vérifié selon verdictVerifie sur une unité restée « pièce attendue » (état incohérent)",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 13 et 14 » : vérifié → controle-non-fait"
+    },
+    {
+      "cas": "Verdict perso sans entité, verdict annule sans contrepartie retrouvée ou non réciproque",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 15 » : perso sans entité → controle-non-fait ; annule → remboursement-possible"
+    },
+    {
+      "cas": "Verdicts absents ou périmés (verdicts.ok faux), verdicts en double pour la ligne, verdict de l'unité null, verdict de l'unité différent de celui du jeu",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 16 » : sept états (périmés, absents, en double, verdict null, différent, pièces différentes ou null) → controle-non-fait"
+    },
+    {
+      "cas": "Unité « pièce attendue » d'un retrait PayPal (opération en face écrite, ligne prouvée)",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 17 » : avec le retrait PayPal, ligne reliee sans cause ; sans le retrait, nature-non-lue"
+    },
+    {
+      "cas": "Ligne « pièce attendue » interceptée par une décision écrite du propriétaire (sans-justificatif)",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 18 » : décision lue (1 comptée, 0 refusée), aucune cause sur la ligne"
+    },
+    {
+      "cas": "Ligne de banque classée par une règle LMNP, un virement, un prêt ou un intermédiaire, à prouver, et part de carte décidée ou classée par une règle à date d'achat absente",
+      "conforme": true,
+      "resultat": "tests/g4-verdicts-1.test.js « cas 19 » : ligne à règle LMNP à prouver sans champ causes ; égalité : script d'égalité A77b1 (copie hors dépôt, causes aussi écartées) tous les journaux rendus par les fichiers de test qui appellent journalLmnp égaux à la référence prise sur la fiche 98effd4f"
+    },
+    {
+      "cas": "Vrai journal LMNP 2025 refait depuis la base",
+      "conforme": false,
+      "resultat": "Vrai journal 2025 : pas refait en entier en local (base lue en SQL seulement, pas de passage lancé) ; essai fait sur toutes ses lignes « pièce attendue » et leurs verdicts réels : une cause par ligne (codes nature-non-lue, paiement-non-trouve, montant-incertain seulement), un verdict unique par ligne ; pièces de l'unité prises égales à celles du verdict (état écrit par le classement) ; empreinte du reste : prouvée sur tous les journaux d'essai, à revoir en ligne (controle_en_ligne) après le passage LMNP 2025"
+    }
+  ]
+}
