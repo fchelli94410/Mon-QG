@@ -78,6 +78,8 @@ test('solde douteux par un réglage, une pièce ou un virement interne non sold�
   const r = journal({ cfg: cfgDe({ lignes_a_prouver: { 261001: 'relevé de titres absent' } }) }); assert.deepEqual([de(r, '261001').statut, de(r, '261001').raison], [AP, 'relevé de titres absent']); // inventé
   const p = journal({ cfg: cfgDe({ ouverture: { contredits: { 218100: 'facture de vente lue' } } }) }); assert.equal(de(p, '218100').statut, AP); assert.match(de(p, '218100').raison, /facture de vente lue/); // inventé
   const c = journal({ cfg: cfgDe({ comptes_a_prouver: { 455001: 'nature incertaine' } }) }); assert.equal(c.journal.balance['455001'].statut, AP); assert.deepEqual([de(c, '455001').statut, de(c, '455001').raison], [AP, 'nature incertaine']); assert.equal(c.journal.controles.repris, journal().journal.controles.repris - 1); // inventé
+  const x = journal({ cfg: cfgDe({ comptes_a_prouver: { 518000: 'nature incertaine' } }) }); // l'extourne suit, par ses deux jambes
+  assert.deepEqual(x.journal.ecritures.find((/** @type {any} */ y) => y.source === 'extourne-518000').lignes.map((/** @type {any} */ y) => y.statut), [AP, AP]);
   const d = dossier(); d.fec.push(f('580000', 90), f('706000', -90)); // inventé
   const v = journal({ d, cfg: cfgDe({ comparaison: 'a-comparer' }) }); assert.notEqual(de(v, '580000').statut, R); assert.match(de(v, '580000').raison, /virement interne non soldé/); // inventé
 });

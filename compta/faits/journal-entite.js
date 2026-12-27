@@ -442,6 +442,8 @@ export function journalEntite(e) {
   // lot FCI-B3-78a-2a-1 : extourne des courus d'ouverture = montant d'un à-nouveau « à prouver » : ses deux jambes « à prouver »
   if (!lue && cfg.ouverture && cfg.ouverture.a_prouver) marquerAProuver(j, (x) => String(x.source).startsWith('extourne-'), `extourne : ${cfg.ouverture.a_prouver}`);
   for (const [c, raison] of Object.entries(cfg.lignes_a_prouver || {})) marquerAProuver(j, (x, y) => String(y.compte) === c, /** @type {string} */ (raison));
+  // lot reprise-n1-2 : solde de départ repris d'un compte déclaré « à prouver » par un réglage : à prouver aussi, hors du compte des reprises
+  if (juge) for (const [c, raison] of Object.entries(cfg.comptes_a_prouver || {})) if (j.ecritures.some((/** @type {any} */ x) => x.lignes.some((/** @type {any} */ y) => y.compte === c && y.statut === REPRIS))) marquerAProuver(j, (_x, y) => y.compte === c && y.statut === REPRIS, String(raison));
   // lot reprise-n1-2 : à-nouveau repris puis déclaré douteux par un réglage : les deux jambes de son extourne le suivent
   if (juge) for (const y of j.ecritures.filter((/** @type {any} */ x) => x.origine === 'ouverture').flatMap((/** @type {any} */ x) => x.lignes)) if (y.statut === 'a-prouver' && (C.extourne || []).includes(y.compte)) marquerAProuver(j, (x) => x.source === `extourne-${y.compte}`, `extourne : ${y.raison}`);
   // lot chelsy-regl (option reglements) : paiement d'une dette déjà prouvée, après les marquages de config (à-nouveaux à prouver exclus)
@@ -450,8 +452,6 @@ export function journalEntite(e) {
   if (cfg.ventes) lettrerVentes(j, String(cfg.ventes.client), lettrables, lettrables.enc || []);
   // mode « a-comparer » : virement interne non soldé au 31/12 = toutes ses jambes « à prouver », aucune cause déduite
   if (cfg.comparaison === 'a-comparer' && j.controles.virement_interne_solde !== 0) marquerAProuver(j, (x, y) => String(y.compte) === String(cfg.virement_interne), 'virement interne non soldé au 31/12');
-  // lot reprise-n1-2 : la ligne d'ouverture reprise d'un compte déclaré « à prouver » (réglage, ou statut qui le cite) l'est aussi, et sort du compte des reprises
-  if (juge) for (const [c, raison] of [...Object.entries(cfg.comptes_a_prouver || {}), ...statuts.filter((s) => s.statut === 'a-prouver').flatMap((s) => (s.comptes || []).map((/** @type {any} */ x) => [String(x), s.raison]))]) if (j.ecritures.some((/** @type {any} */ x) => x.lignes.some((/** @type {any} */ y) => y.compte === c && y.statut === REPRIS))) marquerAProuver(j, (_x, y) => y.compte === c && y.statut === REPRIS, raison);
   // comptes « à prouver » par décision de config (ex. classement d'un compte selon une convention non rangée)
   for (const [c, raison] of Object.entries(cfg.comptes_a_prouver || {})) if (j.balance[c]) { j.balance[c].statut = 'a-prouver'; j.balance[c].raison = raison; }
   // un statut « à prouver » rend ses comptes « à prouver » (même à solde nul ou absents du journal : comparaison)
