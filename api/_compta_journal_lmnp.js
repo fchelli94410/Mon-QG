@@ -54,7 +54,7 @@ import { codesPublics } from '../compta/preuves/journal-message.js';
 import { etatGelLmnp, refusLmnp, remettreLmnp } from '../compta/preuves/journal-fige-lmnp.js';
 import { amortissementsSuperieurs, immobilisationsDuJournal, immobilisationsOuvertes, VERSION_IMMOBILISATIONS } from '../compta/preuves/immobilisations-journal.js';
 import { CONFIG_EXTOURNES, VERSION_EXTOURNES_OUVERTURE, extournesOuverture } from '../compta/preuves/extournes-ouverture.js';
-import { controlePartPrivee, VERSION_PART_PRIVEE_CONTROLE } from '../compta/preuves/part-privee-controle.js';
+import { CONFIG_PART_PRIVEE, controlePartPrivee, VERSION_PART_PRIVEE_CONTROLE } from '../compta/preuves/part-privee-controle.js';
 
 const req = createRequire(import.meta.url);
 const CLASSEMENT = req('../config/classement.json');
@@ -75,7 +75,7 @@ const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeo
 const sha = (/** @type {any} */ v) => createHash('sha256').update(canon(v) ?? 'null').digest('hex');
 export { sha as empreinte };
 /** versions du code qui a calculé le journal */
-export const VERSIONS = [VERSION_JEU_CLASSEMENT, VERSION_PLATEFORMES, VERSION_AUTRE_PROFIL, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_TVA_COMMISSIONS, VERSION_LETTRAGE, VERSION_LETTRAGE_STATUT, VERSION_VIREMENTS_GERANTS, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_JOURNAL_PRETS, VERSION_FIN_ANNEE, VERSION_AFFECTATION, VERSION_FEC_COMPTES, VERSION_CASES_LMNP, VERSION_EXTOURNES_OUVERTURE, VERSION_IMMOBILISATIONS, VERSION_OUVERTURE_SOURCE];
+export const VERSIONS = [VERSION_JEU_CLASSEMENT, VERSION_PLATEFORMES, VERSION_AUTRE_PROFIL, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_TVA_COMMISSIONS, VERSION_LETTRAGE, VERSION_LETTRAGE_STATUT, VERSION_VIREMENTS_GERANTS, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_JOURNAL_PRETS, VERSION_FIN_ANNEE, VERSION_AFFECTATION, VERSION_FEC_COMPTES, VERSION_CASES_LMNP, VERSION_EXTOURNES_OUVERTURE, VERSION_IMMOBILISATIONS, VERSION_OUVERTURE_SOURCE, VERSION_PART_PRIVEE_CONTROLE];
 /** id de ligne → libellé de base-banque @param {any[]} lignes @returns {Record<string, any>} */
 export const libellesDe = (lignes) => Object.fromEntries(lignes.filter((x) => x && x.id).map((x) => [String(x.id), x.libelle]));
 /** empreinte des réglages qui décident d'une dépense sans justificatif, sans les tableaux de prêt (lus sur des documents) @param {any} cfgClassement @param {any} cfg @param {any[]} biensConnus */
@@ -336,7 +336,9 @@ async function ranger(an, d) {
   const fl = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp : null;
   // lot a7-part-privee-1 : part privée du bien à usage mixte contrôlée sur le journal rendu, sans écriture (famille de fin d'année + détail)
   const { detail: partPrivee, ...famillePP } = controlePartPrivee({ an, ecritures: j.ecritures, partPrivee: fl ? fl.part_privee || null : null, journalCarte: cfg.journal_carte ? cfg.journal_carte.code : null });
-  Object.assign(sources, { part_privee_sha: sha([VERSION_PART_PRIVEE_CONTROLE, fl ? fl.part_privee || null : null]) });
+  Object.assign(sources, { part_privee_sha: sha([VERSION_PART_PRIVEE_CONTROLE, CONFIG_PART_PRIVEE, fl ? fl.part_privee || null : null]) });
+  const avecPP = !!(fin.resultat && Array.isArray(fin.resultat.familles));
+  if (avecPP && famillePP.etat !== 'complete') { const k = fin.codes.find((/** @type {any} */ x) => x.code === 'fin-annee-incomplete'); if (k) k.nombre += 1; else fin.codes.push({ code: 'fin-annee-incomplete', nombre: 1 }); }
   const manquantes = fl && fin.resultat ? dotationsManquantes({ an, tableau: fl.dotations, achatsLus: acquisitionsLues(fl.acquisitions, an), ecartees: fin.resultat.ecartees, refusees: j.listes && j.listes.refusees }) : null;
   const c = fec ? M.comparerFec({ an, cfg, journal: j, fec: fec.lignes, causes: null, calculees: true, dotationsEcartees: manquantes, biensQuotePart: biens }) : { erreur: fecFaux ? 'FEC du cabinet : jeu sans document ou nombre de lignes différent' : 'fec-absent' };
   const lettrage = lettrer(rendu.j);
@@ -346,7 +348,7 @@ async function ranger(an, d) {
   const code = j.raisons.some((/** @type {any} */ r) => r.code === 'moteur-faux') ? 'moteur-faux' : c.erreur && (fec || fecFaux) ? enErreur(c.erreur) : null;
   const liste = j.controles.a_prouver.length, o = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp.ouverture : null;
   // jambes à prouver déjà dans les écritures (statut, raison) : comptées seulement
-  return finir({ journal: { ...j, controles: { ...j.controles, a_prouver: liste } }, controles_immobilisations: superieurs, part_privee: partPrivee, fin_annee: fin.resultat && { ...fin.resultat, familles: [...fin.resultat.familles, famillePP], od: fin.od ? fin.od.length : null }, plateformes: { ...plat, od: plat.od.length, restes }, autre_profil: { ...aut, od: aut.od.length, ecrits: aut.ecrits.length }, gerants: { ...ger, od: ger.od.length }, conciergerie: { ...con, od: con.od.length }, tva_commissions: { ...tvaC, od: tvaC.od.length }, lettrage, ouverture: { jeu: ouv.jeu, code: ouv.code, controle: o ? { statut: o.statut ?? null, compteurs: o.compteurs ?? null } : null }, ouverture_banque, raisons: plus },
+  return finir({ journal: { ...j, controles: { ...j.controles, a_prouver: liste } }, controles_immobilisations: superieurs, part_privee: partPrivee, fin_annee: fin.resultat && { ...fin.resultat, ...(avecPP ? { familles: [...fin.resultat.familles, famillePP] } : {}), od: fin.od ? fin.od.length : null }, plateformes: { ...plat, od: plat.od.length, restes }, autre_profil: { ...aut, od: aut.od.length, ecrits: aut.ecrits.length }, gerants: { ...ger, od: ger.od.length }, conciergerie: { ...con, od: con.od.length }, tva_commissions: { ...tvaC, od: tvaC.od.length }, lettrage, ouverture: { jeu: ouv.jeu, code: ouv.code, controle: o ? { statut: o.statut ?? null, compteurs: o.compteurs ?? null } : null }, ouverture_banque, raisons: plus },
     c.erreur ? { erreur: c.erreur === 'fec-absent' ? c.erreur : enErreur(c.erreur), detail: c.erreur } : { comparaison: c },
     { ok: !code, ...(code ? { code } : {}), ecritures: j.ecritures.length, a_prouver: liste, raisons: codesPublics([...j.raisons, ...plus]),
       banque: { lignes: j.compteurs.imprimees, ecritures: j.compteurs.ecritures_banque, comptes_controles: comptesControles(j, cfg), comptes: Object.keys(cfg.comptes).length },

@@ -9,10 +9,8 @@ const BIENS = { zz: { bien_nuits: 'mixte' } }; // inventé
 const COMMUNS = ['614000', '616120', '635120', '606100'];
 const CARTE = 'CB';
 const ban = (compte, debit, credit = 0, x = {}, autres = []) => ({ origine: 'banque', journal: 'BQ', source: `s${compte}${debit}${credit}`, lignes: [{ compte: '512000', debit: credit, credit: debit }, { compte, debit, credit, biens: ['mixte'], statut: 'prouvee', raison: 'part privée à retirer au 31/12', ...x }, ...autres] }); // inventé
-const pp = (x = {}) => ({ zz: { an: 2025, bien: 'zz', cle: { num: 100, den: 365, nuits: 100, jours: 365 }, cle_max: { num: 100, den: 365 }, statut: 'a-prouver', raisons: ['nuits-a-prouver', 'statut-loueur-a-prouver'], methode: { statut: 'LMP' }, ...x } });
+const pp = (x = {}) => ({ zz: { an: 2025, bien: 'zz', cle: { num: 90, den: 365, nuits: 90, jours: 365 }, cle_max: { num: 90, den: 365 } /* inventé */, statut: 'a-prouver', raisons: ['nuits-a-prouver', 'statut-loueur-a-prouver'], methode: { statut: 'LMP' }, ...x } });
 const C = (ecritures, partPrivee = pp(), x = {}) => controlePartPrivee({ an: 2025, ecritures, partPrivee, biens: BIENS, comptesCommuns: COMMUNS, journalCarte: CARTE, ...x });
-const fam = (r) => r; // la famille est le résultat
-const ligne = (r, compte) => r.non_comptes.filter((l) => l.cle === `mixte ${compte}`);
 
 test('version ; famille part-privee jamais complète, aucune écriture : amortissement-non-reparti toujours posé', () => {
   assert.equal(VERSION_PART_PRIVEE_CONTROLE, 'part-privee-controle-1');
@@ -21,11 +19,11 @@ test('version ; famille part-privee jamais complète, aucune écriture : amortis
   assert.ok(!('od' in r), 'jamais une OD');
 });
 
-test('bien mixte, clé 100/365, LMP à prouver : part privée par compte commun au centime, listée « à prouver » avec les raisons de la clé', () => {
+test('bien mixte, clé 90/365 (inventée), LMP à prouver : part privée par compte commun au centime, listée « à prouver » avec les raisons de la clé', () => {
   const r = C([ban('614000', 36500), ban('614000', 100), ban('616120', 999), ban('635120', 1)]);
-  // 614000 : (365 − 100) × 36 600 / 365 = 26 573,15… → 26 573 ; 616120 : 265 × 999 / 365 = 725,30… → 725 ; 635120 : 265 / 365 = 0,72… → 1 (inventé)
-  assert.deepEqual(r.non_comptes.filter((l) => l.raison === 'part-privee-a-prouver').map((l) => [l.cle, l.montant]), [['mixte 614000', 26573], ['mixte 616120', 725], ['mixte 635120', 1]]);
-  assert.deepEqual(r.detail.lignes.map((l) => [l.compte, l.solde, l.part, l.statut]), [['614000', 36600, 26573, 'a-prouver'], ['616120', 999, 725, 'a-prouver'], ['635120', 1, 1, 'a-prouver']]);
+  // 614000 : (365 − 90) × 36 600 / 365 = 27 575,34… → 27 575 ; 616120 : 275 × 999 / 365 = 752,67… → 753 ; 635120 : 275 / 365 = 0,75… → 1 (inventé)
+  assert.deepEqual(r.non_comptes.filter((l) => l.raison === 'part-privee-a-prouver').map((l) => [l.cle, l.montant]), [['mixte 614000', 27575], ['mixte 616120', 753], ['mixte 635120', 1]]);
+  assert.deepEqual(r.detail.lignes.map((l) => [l.compte, l.solde, l.part, l.statut]), [['614000', 36600, 27575, 'a-prouver'], ['616120', 999, 753, 'a-prouver'], ['635120', 1, 1, 'a-prouver']]);
   for (const l of r.detail.lignes) assert.deepEqual(l.raisons, ['nuits-a-prouver', 'statut-loueur-a-prouver']);
 });
 
@@ -33,7 +31,7 @@ test('arrondi demi vers le haut en valeur absolue ; deux clés : calcul sur la c
   const r = C([ban('614000', 2)], pp({ cle: { num: 1, den: 2 }, cle_max: { num: 3, den: 4 } }));
   assert.equal(r.detail.lignes[0].part, 1); // (2 − 1) × 2 / 2
   const t = C([ban('614000', 3)], pp({ cle: { num: 1, den: 2 } })); assert.equal(t.detail.lignes[0].part, 2); // 1,5 → 2
-  const b = C([ban('614000', 36600)], pp({ cle: { num: 100, den: 366 } })); assert.equal(b.detail.lignes[0].part, 26600);
+  const b = C([ban('614000', 36600)], pp({ cle: { num: 90, den: 366 } })); assert.equal(b.detail.lignes[0].part, 27600); // 276 × 36 600 / 366 (inventé)
 });
 
 test('entretien 615200 et autres comptes du bien marqués : entiers, hors base, part-privee-nature-non-tranchee', () => {
@@ -87,7 +85,7 @@ test('bureaux loués à l\'année : pieces-louees-a-l-annee bloquant ; amortisse
 });
 
 test('avoir sur un compte commun ; solde nul ou négatif : aucune part, part-privee-solde-non-positif', () => {
-  const r = C([ban('614000', 100), ban('614000', 0, 40)]); assert.deepEqual([r.detail.lignes[0].solde, r.detail.lignes[0].part], [60, 44]); // 265 × 60 / 365 = 43,56 → 44 (inventé)
+  const r = C([ban('614000', 100), ban('614000', 0, 40)]); assert.deepEqual([r.detail.lignes[0].solde, r.detail.lignes[0].part], [60, 45]); // 275 × 60 / 365 = 45,2 → 45 (inventé)
   for (const l of [[ban('614000', 100), ban('614000', 0, 100)], [ban('614000', 0, 5)]]) { const x = C(l); assert.equal(x.detail.lignes[0].part, null); assert.ok(x.raisons.includes('part-privee-solde-non-positif')); }
 });
 
@@ -109,6 +107,14 @@ test('calcul relancé : même résultat ; entrée illisible : famille refusée, 
   for (const x of [null, 'x', [null, 5], [{ lignes: null }]]) { const r = C(/** @type {any} */ (x)); assert.notEqual(r.etat, 'complete'); }
   assert.equal(C(null).etat, 'refusee');
   assert.equal(C([ban('614000', 100)], pp(), { biens: null }).etat, 'refusee');
+});
+
+test('relecture : montant illisible jamais lu comme zéro ; entrée de config illisible refusée ; deux biens mixtes : une ligne comptée une fois ; 3 lignes sans TVA = biens-non-fournis', () => {
+  const r = C([ban('614000', 100), ban('614000', 100.5)]); assert.ok(r.raisons.includes('ecriture-illisible')); assert.equal(r.detail.lignes[0].solde, 100);
+  for (const biens of [{ zz: { bien_nuits: '' } }, { zz: null }, { zz: { bien_nuits: 'mixte' }, yy: {} }]) assert.equal(C([ban('614000', 100)], pp(), { biens }).etat, 'refusee', JSON.stringify(biens));
+  const deuxBiens = C([ban('614000', 100), ban('615200', 9, 0, { biens: [] }), { origine: 'od', journal: 'OD', lignes: [{ compte: '681120', debit: 5, credit: 0, raison: 'part privée à répartir' }] }], { ...pp(), yy: pp().zz }, { biens: { zz: { bien_nuits: 'mixte' }, yy: { bien_nuits: 'mixte2' } } });
+  assert.deepEqual(deuxBiens.detail.compteurs, [{ code: 'part-privee-bien-non-lu', nombre: 1 }]); assert.deepEqual(deuxBiens.detail.non_couverts, [{ compte: '681120', nombre: 1 }]);
+  const trois = ban('614000', 100, 0, {}, [{ compte: '467000', debit: 1, credit: 0 }]); delete trois.lignes[1].biens; const t = C([trois]); assert.ok(t.raisons.includes('biens-non-fournis') && !t.raisons.includes('part-privee-tva-non-traitee'));
 });
 
 test('aucun bien à usage mixte en config : famille sans objet, rien à contrôler, jamais « complete » sans le dire', () => {

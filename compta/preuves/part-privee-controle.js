@@ -9,11 +9,12 @@
 import { createRequire } from 'node:module';
 
 const CFG = createRequire(import.meta.url)('../../config/fin-lmnp.json').part_privee;
+/** réglages lus par ce contrôle (biens à usage mixte, comptes communs) : leur empreinte entre dans les sources du journal */
+export const CONFIG_PART_PRIVEE = { biens: CFG.biens, comptes_communs: CFG.comptes_communs };
 export const VERSION_PART_PRIVEE_CONTROLE = 'part-privee-controle-1';
 const MARQUE = 'part privée à retirer au 31/12', A_REPARTIR = 'part privée à répartir';
 const LIMITES = ['échéances de prêt (journal des prêts)', 'charges constatées d\'avance (486) et charges à payer', 'TVA de la part privée'];
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
-const entier = (/** @type {any} */ n) => (Number.isSafeInteger(n) ? n : 0);
 const marque = (/** @type {any} */ l, /** @type {string} */ m) => typeof l.raison === 'string' && l.raison.split(' ; ').includes(m);
 /** marque du journal LMNP : part privée à retirer (bien à quote-part) ou possible (bien non lu, journal-lmnp.js l. 190-191) @param {any} l */
 const marquee = (l) => marque(l, MARQUE) || (typeof l.raison === 'string' && l.raison.split(' ; ').some((x) => x.endsWith(': part privée possible')));
@@ -35,13 +36,16 @@ const cleOk = (c) => objet(c) && Number.isSafeInteger(c.num) && Number.isSafeInt
 export function controlePartPrivee({ an, ecritures, partPrivee, biens = CFG.biens, comptesCommuns = CFG.comptes_communs, journalCarte }) {
   const f = sansObjet();
   if (!Array.isArray(ecritures) || !objet(biens) || !Array.isArray(comptesCommuns)) { f.etat = 'refusee'; f.raisons.push('entree-illisible'); return f; }
-  const entrees = Object.entries(biens).filter(([, b]) => objet(b) && typeof b.bien_nuits === 'string');
+  const entrees = Object.entries(biens);
+  if (entrees.some(([, b]) => !objet(b) || typeof b.bien_nuits !== 'string' || !b.bien_nuits)) { f.etat = 'refusee'; f.raisons.push('entree-illisible'); return f; }
   if (!entrees.length) return f;
   /** @type {Set<string>} */ const raisons = new Set(['amortissement-non-reparti', 'part-privee-partielle']);
   /** @type {Record<string, number>} */ const compteurs = {};
-  const compter = (/** @type {string} */ code) => { compteurs[code] = (compteurs[code] || 0) + 1; raisons.add(code); };
+  /** @type {Set<string>} */ const vues = new Set(); // une ligne comptée une fois par code, même avec plusieurs biens mixtes
+  const compter = (/** @type {string} */ code, /** @type {string} */ ou = '') => { raisons.add(code); if (ou && vues.has(`${code}|${ou}`)) return; vues.add(`${code}|${ou}`); compteurs[code] = (compteurs[code] || 0) + 1; };
   /** @type {any[]} */ const lignesOut = [];
   /** @type {Map<string, number>} */ const nonCouverts = new Map();
+  let premier = true;
   for (const [cle, b] of entrees) {
     const id = b.bien_nuits, pp = objet(partPrivee) && !partPrivee.erreur && objet(partPrivee[cle]) ? partPrivee[cle] : null;
     const cle1 = pp && pp.an === an && cleOk(pp.cle) ? pp.cle : null;
@@ -51,35 +55,38 @@ export function controlePartPrivee({ an, ecritures, partPrivee, biens = CFG.bien
     const deCle = pp && Array.isArray(pp.raisons) ? pp.raisons.filter((/** @type {any} */ x) => typeof x === 'string') : [];
     if (deCle.includes('pieces-louees-a-l-annee')) raisons.add('pieces-louees-a-l-annee');
     /** @type {Map<string, { solde: number, reserve: boolean }>} */ const base = new Map();
-    for (const e of ecritures) {
-      if (!objet(e) || !Array.isArray(e.lignes)) { compter('ecriture-illisible'); continue; }
+    for (const [ie, e] of ecritures.entries()) {
+      if (!objet(e) || !Array.isArray(e.lignes)) { compter('ecriture-illisible', `${ie}`); continue; }
       if (e.origine === 'ouverture') continue;
       const lue = e.origine === 'banque' || (e.origine === 'od' && e.journal === journalCarte);
-      for (const l of e.lignes) {
+      for (const [il, l] of e.lignes.entries()) {
         if (!objet(l)) continue;
-        if (marque(l, A_REPARTIR)) nonCouverts.set(String(l.compte), (nonCouverts.get(String(l.compte)) || 0) + 1);
+        const ou = `${ie}|${il}`;
+        if (premier && marque(l, A_REPARTIR)) nonCouverts.set(String(l.compte), (nonCouverts.get(String(l.compte)) || 0) + 1);
         const commun = comptesCommuns.includes(String(l.compte)), aBiens = Array.isArray(l.biens);
         if (!commun) {
           if (!marquee(l)) continue;
           // marquée hors des comptes communs : nature non tranchée si c'est ce bien, bien non lu si on ne sait pas lequel ; autre bien = sa quote-part
-          if (aBiens && l.biens.length === 1 && l.biens[0] === id) compter('part-privee-nature-non-tranchee');
-          else if (!aBiens || l.biens.length !== 1 || similaire(l.biens[0], id)) compter('part-privee-bien-non-lu');
+          if (aBiens && l.biens.length === 1 && l.biens[0] === id) compter('part-privee-nature-non-tranchee', ou);
+          else if (!aBiens || l.biens.length !== 1 || similaire(l.biens[0], id)) compter('part-privee-bien-non-lu', ou);
           continue;
         }
         if (!aBiens) {
-          if (lue && e.lignes.length === 2) compter('biens-non-fournis');
-          else if (lue) compter('part-privee-tva-non-traitee');
-          else compter('part-privee-od-non-lue');
+          if (lue && e.lignes.some((/** @type {any} */ y) => objet(y) && /^4456/.test(String(y.compte)))) compter('part-privee-tva-non-traitee', ou);
+          else if (lue) compter('biens-non-fournis', ou);
+          else compter('part-privee-od-non-lue', ou);
           continue;
         }
         if (l.biens.length === 1 && l.biens[0] === id) {
+          if (!Number.isSafeInteger(l.debit) || !Number.isSafeInteger(l.credit)) { compter('ecriture-illisible', ou); continue; } // jamais lu comme zéro
           const x = base.get(String(l.compte)) || { solde: 0, reserve: false };
-          x.solde += entier(l.debit) - entier(l.credit);
+          x.solde += l.debit - l.credit;
           if (l.statut === 'a-prouver') x.reserve = true;
           base.set(String(l.compte), x);
-        } else if (l.biens.length !== 1 || similaire(l.biens[0], id)) compter('part-privee-bien-non-lu');
+        } else if (l.biens.length !== 1 || similaire(l.biens[0], id)) compter('part-privee-bien-non-lu', ou);
       }
     }
+    premier = false;
     for (const [compte, { solde, reserve }] of [...base].sort(([a], [b2]) => parTexte(a, b2))) {
       const part = cle1 && solde > 0 ? division((cle1.den - cle1.num) * solde, cle1.den) : null;
       if (solde <= 0) raisons.add('part-privee-solde-non-positif');
