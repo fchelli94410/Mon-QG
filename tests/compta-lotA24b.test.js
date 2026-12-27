@@ -47,7 +47,7 @@ test('A24b : versement groupé de fin d’année : montant entier cherché en ba
   for (const l of [[], [L(24000), L(16000)], [L(40000, '2025-12-26')], [L(40000, '2025-12-30', 'VIR AUTRE')]]) {
     const r = calcul(b, v, { lignes: l });
     assert.equal(r.en_transit.length, 1); assert.deepEqual([r.en_transit[0].montant, r.en_transit[0].codes, r.total_lu, r.complet], [40000, ['H1', 'H2'], 0, true]);
-    assert.equal(dit(r, /en transit/).length, 1);
+    assert.deepEqual(r.b9.transit.map((x) => x.code), ['banque-suivante-non-lue']); // lot b9-transit-avance-1 : sorti des causes du 418
   }
   const deux = [...v, ...versement('2025-12-28', [resa('H3', '2025-12-27', '2025-12-29', 50000, 10000)])];
   assert.equal(calcul(b, deux, { lignes: [L(40000)] }).en_transit.length, 1);
@@ -56,11 +56,11 @@ test('A24b : versement groupé de fin d’année : montant entier cherché en ba
   assert.equal(ko.en_transit.length, 0); assert.equal(dit(ko, /non contrôlé en banque/).length, 1);
 });
 
-test('A24b : versé avant, nuits après le 31/12 : cause 487 ; départ le 01/01 : aucune cause', () => {
+test('A24b : versé avant, nuits après le 31/12 : avance 487 listée ; départ le 01/01 : rien', () => {
   const l = [{ id: 'k', compte: 'BQ', montant: 24000, date: '2025-12-31', libelle: 'AIRBNB' }]; // inventé
   const r = un(S('H1', '2025-12-29', '2026-01-03'), '2025-12-30', null, { lignes: l });
-  assert.equal(r.total_lu, 0); assert.equal(dit(r, /487/).length, 1);
-  assert.deepEqual(un(S('H1', '2025-12-29', '2026-01-01'), '2025-12-30', null, { lignes: l }).causes, []);
+  assert.equal(r.total_lu, 0); assert.deepEqual(r.b9.avances.map((x) => x.code), ['sejour-a-cheval-verse-avant']); // lot b9-transit-avance-1 : 487 listé hors des causes
+  const fini = un(S('H1', '2025-12-29', '2026-01-01'), '2025-12-30', null, { lignes: l }); assert.deepEqual([fini.causes, fini.b9.avances], [[], []]); // lot b9-transit-avance-1 : ni cause ni avance
 });
 
 test('A24b : versé en plusieurs fois, dont après : cause, jamais de prorata ; résolution après le 31/12 : cause et montant ; avant : sans effet', () => {
