@@ -66,7 +66,7 @@ test('ouverture prouvée : rubrique rangée avec le jeu du journal, une pièce p
   const e = v.journal.ecritures.find((x) => x.source === 'passage-ouverture|CA'); assert.equal(e.lignes.find((l) => l.compte === '512910').debit, 50400); // inventé
   assert.deepEqual(siens(v), []); assert.deepEqual(inconnus(v), []);
   assert.ok(!JSON.stringify(r).includes('relevé arrêté') && !('ouverture_banque' in r)); // réponse publique inchangée
-  assert.deepEqual([v.sources.releves_precedent, typeof v.sources.ouverture_banque_sha], [null, 'string']); assert.equal(VERSION_BRANCHEMENT, 'journal-lmnp-base-40'); /* lot lmnp-attente-en-face-1 : 38 → 39 ; lot d6-gerant-havre-1 : 39 → 40 */ assert.ok(VERSIONS.includes(VERSION_OUVERTURE_SOURCE));
+  assert.deepEqual([v.sources.releves_precedent, typeof v.sources.ouverture_banque_sha], [null, 'string']); assert.equal(VERSION_BRANCHEMENT, 'journal-lmnp-base-41'); /* lot lmnp-attente-en-face-1 : 38 → 39 ; lot d6-gerant-havre-1 : 39 → 40 ; lot d6-ouverture-havre-1 : 40 → 41 */ assert.ok(VERSIONS.includes(VERSION_OUVERTURE_SOURCE));
 });
 
 test('compte ouvert après le 1er janvier : « sans-ouverture », ne bloque pas', async () => {

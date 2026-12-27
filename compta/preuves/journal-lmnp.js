@@ -25,7 +25,7 @@ import { codePieceAttendue } from './causes-pieces.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */ const ENTITES = req('../../config/journal-entites.json'), CONFIG = ENTITES.lmnp;
 /** @type {string} */ const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-21'; // lot d6-gerant-havre-1 : lignes des gérants au compte d'attente ; lot g4-verdicts-1 : causes des lignes « pièce attendue »
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-22'; // lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant hors de « deja » ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente ; lot g4-verdicts-1 : causes des lignes « pièce attendue »
 /** lot A77g1 : ligne de charge sur un compte crédité par une extourne d'ouverture encore à prouver */
 const CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 const CODE = /^[A-Z0-9]{2,6}$/;
@@ -39,6 +39,15 @@ function attenteDuGerant(o, an, cfg) {
   return !!k && o.journal === CONFIG.journal_intermediaires.code && typeof o.source === 'string' && o.source.startsWith(`gerant|${an}|`) && l.length === 2
     && l.every((/** @type {any} */ y) => y && y.statut === 'a-prouver' && typeof y.raison === 'string' && y.raison.trim() !== '' && (y.debit === 0 || y.credit === 0))
     && String(l[0].compte) === String(k) && String(l[1].compte) === String(cfg.attente) && s(l[0]) !== 0 && s(l[0]) + s(l[1]) === 0;
+}
+
+/** lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant (journal-gerants-ouverture.js), forme fermée : journal PG, 1er janvier, source gerant-ouverture|an|gérant,
+ * deux jambes, 467 de CE gérant puis compte de l'exploitant, montants opposés entiers non nuls ; seule cette forme reste hors de « deja » @param {any} o @param {number} an @param {any} cfg */
+function ouvertureDuGerant(o, an, cfg) {
+  const l = Array.isArray(o && o.lignes) ? o.lignes : [], id = o && o.ouverture_gerant, k = cfg.intermediaires && typeof id === 'string' && GERANTS.has(id) && Object.hasOwn(cfg.intermediaires, id) ? cfg.intermediaires[id] : null;
+  const s = (/** @type {any} */ y) => (y && Number.isSafeInteger(y.debit) && Number.isSafeInteger(y.credit) && (y.debit === 0 || y.credit === 0) ? y.debit - y.credit : NaN);
+  return !!k && o.journal === CONFIG.journal_intermediaires.code && o.date === `${an}-01-01` && o.source === `gerant-ouverture|${an}|${id}` && l.length === 2
+    && String(l[0].compte) === String(k) && typeof cfg.exploitant === 'string' && String(l[1].compte) === cfg.exploitant && s(l[0]) !== 0 && s(l[0]) + s(l[1]) === 0;
 }
 
 /**
@@ -373,7 +382,7 @@ function construire(/** @type {any} */ e) {
   /** @type {any[]} */ const comptage = [];
   // écritures reçues, refusées comprises : une charge ou une dette de même montant arrête une dépense sans justificatif
   const recues = parCanon([...(Array.isArray(od) ? od : []), ...(Array.isArray(odPlateformes) ? odPlateformes : [])].filter(Boolean));
-  const deja = new Set([...recues.filter((o) => !marqueeAttente(o)).flatMap((o) => (Array.isArray(o.lignes) ? o.lignes : [])).filter(Boolean).map((/** @type {any} */ y) => (/^6/.test(String(y.compte)) ? y.debit : /^4/.test(String(y.compte)) ? y.credit : 0)), ...[...soldesAn].filter(([c]) => estDette(c)).map(([, s]) => Math.abs(s))].filter((m) => m > 0));
+  const deja = new Set([...recues.filter((o) => !marqueeAttente(o) && !ouvertureDuGerant(o, an, cfg)).flatMap((o) => (Array.isArray(o.lignes) ? o.lignes : [])).filter(Boolean).map((/** @type {any} */ y) => (/^6/.test(String(y.compte)) ? y.debit : /^4/.test(String(y.compte)) ? y.credit : 0)), ...[...soldesAn].filter(([c]) => estDette(c)).map(([, s]) => Math.abs(s))].filter((m) => m > 0));
   const contexte = contextePieces({ an, cfg: cfg.comptes_pieces, pieces, biensConnus, quotes, credits });
   const abonnements = ouvertures ? abonnementsPayes({ an, cfg, regles, unites: [...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : [])), verdicts, pieces: contexte, ouvertures: ouv, deja }) : new Map();
   const impots = impotsPayes({ an, declares: cfg.taxes_foncieres, taxes: ouvertures ? e.taxes : null, pieces: contexte, ouvertures: ouv, deja, unites: [...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : [])), biensConnus });
