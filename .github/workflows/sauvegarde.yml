@@ -10,7 +10,7 @@ name: Sauvegarde de la base
 # 22/12 (lot sauvegarde-directe, offre Vercel gratuite) : la base est lue par le relais Supabase (scripts/lire-base.mjs, jeton GitHub, lecture seule),
 # plus par l'appli Vercel ; mêmes pages, même masquage (api/_garde.js). « signaler » (écriture) passe encore par l'appli Vercel seule ;
 # « noter » y passe d'abord, puis par l'appli de secours. En pause ou en panne : un avertissement, et la sauvegarde reste bonne. Retour à l'ancienne voie : choix « voie » au lancement à la main.
-# Export complet : le dimanche (heure de Paris) ou à la demande, plus chaque nuit (5 Go par mois gratuits chez Supabase).
+# Export complet : le dimanche (heure de Paris, sauf « sans_export » à la main) ou à la demande, plus chaque nuit (5 Go par mois gratuits chez Supabase).
 # 07/12 : ce robot ne fait plus que copie, restauration et artefacts. Les contrôles compta (contrôle du contrôle V8, bout en
 # bout, papiers, RIB, texte des fonctions) sont dans .github/workflows/controles-nuit.yml (rouges chaque nuit, ils rendaient
 # la sauvegarde rouge alors qu'elle marchait).
@@ -26,6 +26,10 @@ on:
         default: relais
       export:
         description: 'Export complet aussi (sinon : le dimanche)'
+        type: boolean
+        default: false
+      sans_export:
+        description: "Le dimanche : copie ordinaire, sans l'export complet (à cocher seulement s'il a déjà été fait ; sinon le rattraper avec « export »)"
         type: boolean
         default: false
       comparer:
@@ -78,8 +82,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Jour de l'export complet (dimanche, heure de Paris)
         id: jour
+        env:
+          SANS_EXPORT: ${{ inputs.sans_export }} # lancement à la main seulement ; « export » et « allegement » gagnent
         run: |
           [ "$(TZ=Europe/Paris date -d "@${MAINTENANT:-$(date +%s)}" +%u)" = 7 ] && D=1 || D=0
+          if [ "$D" = 1 ] && [ "${SANS_EXPORT:-}" = true ]; then D=0; echo "export du dimanche sauté à la demande"; fi
           echo "dimanche=$D" >> "$GITHUB_OUTPUT"
           [ "${RETRAIT_SEUL:-}" != true ] || { echo '::error::« retrait » demande aussi « allegement » : rien n’est fait'; exit 1; }
           [ "${EFFACEMENT_SEUL:-}" != true ] || { echo '::error::« effacement » demande aussi « allegement » et « retrait » : rien n’est fait'; exit 1; }
