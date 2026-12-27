@@ -1,0 +1,214 @@
+{
+ "lot": "choix-groupe-1",
+ "demande": [
+  "Franck, 27/12/2026, « oui » à la maquette « un choix par groupe » (part du serveur) : les dépenses rangées par groupe, un seul choix pour les paiements cochés d'un groupe",
+  "Règle dite à Franck avant son oui : un paiement différent se décoche et reste à trier ; rien n'est validé sans son clic ; « Annuler » remet le groupe à trier"
+ ],
+ "existant": "api/_compta_sans_justificatif.js enregistre UN choix à la fois (relu et recontrôlé à chaque essai, historique jamais raccourci) ; compta/preuves/sans-justificatif-liste.js rend chaque dépense, ses refus, ses natures et sa recherche ; l'écran « écarts » enregistre déjà un groupe en une écriture, tout ou rien ({ lot: [demandes] }, compta/preuves/ecarts-constates.js). Aucun groupe de dépenses n'existe",
+ "methode": "Nouveau module pur compta/preuves/groupes-depenses.js et réglages config/groupes-depenses.json (titres, règles de classement et mots entiers du libellé ; aucun nom de personne). Lecture (GET) : chaque dépense reçoit en plus moyen (carte, virement, prélèvement, chèque, ou null si le libellé ne le dit pas), motif (imprimé, sinon null), banque, tri et groupe { cle, titre, genre }. Groupe, premier qui convient : règle ou mots des réglages (un virement n'y entre que si le groupe l'accepte : copropriété) ; chèque ; virement = nom imprimé après « POUR: », « vers » ou « Virement Web » ; sinon le nom imprimé du marchand, sans les mots de carte, dates ni numéros ; rien de lisible = le libellé entier. La clé sépare aussi les logements nommés par la ligne (nom imprimé au classement, même non reconnu) et les dépenses validables (aucun refus, recherche faite, au moins une nature) des autres. tri : « prouver » (code non nul ; refus nature-contraire, part-privee, livraison-inconnue, marchand-a-rembourse ; dont papier-possible ; ou refus sur une ligne qui nomme un logement), « lire » (code nul, mais la recherche cite un mail au même montant ou un document possible : à ouvrir seul), sinon « cocher ». seul : vrai si le bénéficiaire peut changer d'une ligne à l'autre (chèque, sans nom, service de paiement) ou si un motif est imprimé ; l'écran ne coche alors rien d'avance. Écriture (POST) : { an, lot: [{ ligne, vu }], choix, bien, nature, annee_charge } de 1 à 200 lignes différentes, ou { an, lot: [{ ligne, le }], annuler: true }. Tout ou rien, une seule écriture, une entrée d'historique par ligne. Chaque ligne passe par composerDecision, inchangée ; en plus toutes doivent être « cocher » et du même groupe, recalculé par le serveur, et aucune ne doit porter un choix différent (comparés : choix, logement, nature, année ; ni les dates, ni la recherche, ni le groupe). Chaque refus propre au lot a son message. La décision garde groupe { cle, titre } calculé par le serveur ; la lecture le rend. Le choix d'une seule dépense, le juge et le journal ne changent pas : le lot ne crée que les mêmes décisions qu'un clic par ligne. Écartées : envoyer un POST par ligne depuis l'écran (groupe à moitié enregistré si le réseau coupe) ; grouper dans l'écran (le serveur ne pourrait pas contrôler) ; groupes devinés par une IA. L'écran est le lot suivant",
+ "preuve_de_fin": "Un essai par cas et par panne, rouge avant le code, sur le vrai calcul du journal en mémoire ; npm test à 0 échec ; en ligne, en lecture seule : la liste lue rend un groupe à chaque dépense, mêmes nombres qu'avant",
+ "cas_reels": [
+  {
+   "cas": "Cinq virements au même nom imprimé, par virement instantané, Wero ou européen, avec des comptes et des dates différents",
+   "attendu": "un seul groupe, titre = le nom imprimé, genre virement",
+   "piege": false
+  },
+  {
+   "cas": "Même personne imprimée une fois en entier et une fois avec la seule initiale du nom",
+   "attendu": "deux groupes : jamais réunis par supposition",
+   "piege": true
+  },
+  {
+   "cas": "Même enseigne imprimée de plusieurs façons (attachée ou en deux mots, avec numéro de bureau ou ville)",
+   "attendu": "un seul groupe si les réglages donnent ses mots entiers ; sinon un groupe par nom imprimé",
+   "piege": false
+  },
+  {
+   "cas": "Virement dont le texte cite une enseigne des réglages (remboursement d'une erreur de commande)",
+   "attendu": "groupe du virement, pas celui de l'enseigne",
+   "piege": true
+  },
+  {
+   "cas": "Virement au syndic, reconnu par la règle de classement",
+   "attendu": "groupe copropriété, tri « prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Chèques numérotés, bénéficiaire inconnu",
+   "attendu": "un groupe « Chèques », numéro lisible dans le libellé",
+   "piege": false
+  },
+  {
+   "cas": "Paiement par un encaisseur commun suivi du nom du commerce, par carte ou libellé sans mode",
+   "attendu": "groupe au nom du commerce, jamais celui de l'encaisseur ; mode absent = null, pas deviné",
+   "piege": true
+  },
+  {
+   "cas": "Libellé vide, absent, ou fait seulement de chiffres et de signes",
+   "attendu": "groupe à part, titre « Paiement sans nom » ou le libellé, jamais mêlé à un marchand ; pas d'erreur",
+   "piege": true
+  },
+  {
+   "cas": "Mots des réglages contenus dans un autre mot (« ovhier », « laposter »)",
+   "attendu": "pas reconnus : mots entiers seulement",
+   "piege": true
+  },
+  {
+   "cas": "Deux dépenses du même marchand, une validable et une non (relevé sans mode de paiement, remboursement vu)",
+   "attendu": "deux groupes : un choix ne vaut jamais pour ce qui est interdit",
+   "piege": true
+  },
+  {
+   "cas": "Deux dépenses du même fournisseur nommant deux logements différents",
+   "attendu": "deux groupes",
+   "piege": true
+  },
+  {
+   "cas": "Impôt, assurance de prêt, part privée, achat en ligne sans adresse, marchand qui a remboursé, dépense dont un papier est possible",
+   "attendu": "tri « prouver », jamais dans un lot",
+   "piege": false
+  },
+  {
+   "cas": "Dépense avec un mail au même montant ou un document possible",
+   "attendu": "tri « lire » : hors du lot, choix seul comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "« Ne pas compter » quatre paiements cochés sur cinq",
+   "attendu": "quatre décisions, le cinquième reste dans la liste ; après le calcul les quatre sortent des charges",
+   "piege": false
+  },
+  {
+   "cas": "« Valider sans justificatif » deux paiements avec le même logement et la même nature",
+   "attendu": "deux décisions, comptées à part après le calcul, prouvé inchangé",
+   "piege": false
+  },
+  {
+   "cas": "Une ligne du lot refusée (nature interdite au-dessus du plafond, logement d'un autre bien, ligne partie, autre année)",
+   "attendu": "rien n'est enregistré, code du refus et ligne rendus",
+   "piege": true
+  },
+  {
+   "cas": "Lignes de deux groupes différents dans un même lot, ou ligne « lire » ou « prouver » glissée dedans",
+   "attendu": "refusé, rien d'enregistré",
+   "piege": true
+  },
+  {
+   "cas": "Même lot envoyé deux fois (réponse perdue, double appui)",
+   "attendu": "deuxième fois : déjà fait, aucune écriture ni historique en double",
+   "piege": true
+  },
+  {
+   "cas": "Lot sur une ligne déjà tranchée autrement dans un autre onglet",
+   "attendu": "refusé « choix-change », l'autre choix reste",
+   "piege": true
+  },
+  {
+   "cas": "Lot en partie déjà enregistré à l'identique",
+   "attendu": "le reste est enregistré, une entrée d'historique par ligne vraiment changée",
+   "piege": true
+  },
+  {
+   "cas": "Annuler un groupe",
+   "attendu": "toutes ses décisions retirées en une écriture, lignes de nouveau dans la liste, historique gardé",
+   "piege": false
+  },
+  {
+   "cas": "Annuler un groupe dont une ligne a été choisie de nouveau depuis",
+   "attendu": "refusé « choix-change », rien n'est retiré",
+   "piege": true
+  },
+  {
+   "cas": "Annulation envoyée deux fois, ou lignes en partie déjà annulées",
+   "attendu": "ligne sans choix = déjà fait ; les autres sont retirées",
+   "piege": true
+  },
+  {
+   "cas": "Mail au même montant trouvé entre l'affichage et le clic",
+   "attendu": "lot refusé, ligne rendue, rien d'enregistré",
+   "piege": true
+  },
+  {
+   "cas": "Service de paiement sans commerce imprimé, virement avec un numéro seul ou sans nom",
+   "attendu": "groupe signalé « seul » : bénéficiaires peut-être différents, rien de coché d'avance",
+   "piege": true
+  },
+  {
+   "cas": "Virement dont un motif est imprimé (travaux, matériel)",
+   "attendu": "motif rendu avec la ligne, signalé « seul »",
+   "piege": true
+  },
+  {
+   "cas": "Choix seul identique renvoyé sur une dépense tranchée en groupe",
+   "attendu": "déjà fait, le groupe rangé est gardé",
+   "piege": true
+  },
+  {
+   "cas": "Journal du serveur après un lot",
+   "attendu": "action, code et nombres seulement : ni nom, ni titre, ni clé",
+   "piege": true
+  },
+  {
+   "cas": "Annuler un groupe quand les comptes doivent être recalculés",
+   "attendu": "accepté, comme l'annulation d'une seule dépense",
+   "piege": true
+  },
+  {
+   "cas": "Deux envois au même moment, ou écriture concurrente entre la lecture et l'écriture",
+   "attendu": "tout est relu et recontrôlé, aucun choix perdu",
+   "piege": true
+  },
+  {
+   "cas": "Demande mal formée : lot vide, plus de 200 lignes, ligne en double, lot et ligne ensemble, choix absent, champs d'un autre type",
+   "attendu": "400 « demande-illisible », rien d'enregistré",
+   "piege": true
+  },
+  {
+   "cas": "Une seule dépense, choix ou annulation comme aujourd'hui, et choix déjà rangés sans groupe",
+   "attendu": "réponses et décisions identiques à avant ; groupe rendu null ; plus de 200 lignes dans un groupe : l'écran envoie au plus 200 à la fois",
+   "piege": true
+  },
+  {
+   "cas": "Montant, titre ou groupe envoyés par l'écran",
+   "attendu": "ignorés : seules les valeurs de la base sont écrites",
+   "piege": true
+  },
+  {
+   "cas": "Recalcul du journal avec des décisions prises en groupe",
+   "attendu": "écritures et totaux identiques à ceux de choix faits un par un",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "écriture dont la réponse se perd : relue, dite enregistrée seulement si toutes les entrées du lot sont dans l'historique ; sinon 503 et rien n'est dit enregistré",
+  "service_sature": "lecture ratée : 503 ; sauvegarde pas à jour : 423 ; écriture disputée cinq fois : 503 « occupe » ; jamais un lot à moitié",
+  "donnee_absente": "journal absent ou pas à jour : 409 avec son code ; réglages des groupes faux : un essai bloque la mise en ligne ; libellé absent : groupe à part"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ae493e7a13ce96995 (relecteur neuf)",
+  "verdict": "pro",
+  "avis": "Aucun bloquant : composerDecision, le juge et l'écriture conditionnelle restent la base. Précisé avant le code : papier-possible contre document possible, logement nommé même non reconnu, validable comme à l'écran, comparaison d'un choix identique, messages propres. Cas ajoutés : annulation répétée, mail trouvé entre-temps, bénéficiaires différents, motif imprimé, journal du serveur sans nom"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "maquette acceptée par Franck le 27/12/2026 ; liste-ouverte-2 et sejours-principal-1 relus « pro », sous ce lot dans la même branche"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/_compta_sans_justificatif.js, compta/preuves/sans-justificatif-liste.js : le fil Chelsy a dit ne pas y toucher ; aucun autre lot en recette"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "libellés réels de 2025 lus en base le 27/12 en lecture seule pour connaître les formes ; aucune donnée nouvelle ; 2026 pas encore calculé : l'écran dira « pas encore calculés »"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "chiffre : juge et journal inchangés, essai qui compare lot et choix un par un ; lot à moitié : une seule écriture conditionnelle ; mauvais groupe : le groupe ne fait que ranger, chaque ligne est contrôlée et décochable"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : les décisions prises en groupe restent lisibles une par une (champ groupe en plus, ignoré), rien à défaire en base"
+  }
+ }
+}
