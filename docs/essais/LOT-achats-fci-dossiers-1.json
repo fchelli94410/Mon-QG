@@ -1,0 +1,122 @@
+{
+ "lot": "achats-fci-dossiers-1",
+ "code": "b88586c33517a88778d832fdef4f1dd9421c9c8d",
+ "cas": [
+  {
+   "cas": "Facture rangée dans un sous-dossier mensuel des frais de l'exercice, nom au motif",
+   "conforme": true,
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-1 : listée ; dossiers-4 : téléchargée. Hors dépôt : motif passé le 24/12 sur la vraie liste des noms des frais 2025 et 2026 rangée en base, seules les factures des deux modèles sont prises."
+  },
+  {
+   "cas": "Le même PDF dans le dossier des achats d'une année et dans celui des frais de l'année suivante (vu sur une facture de décembre)",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, achats-16 : fiche déjà rangée reprise, jamais réécrite ; achats-13 : signal hors exercice."
+  },
+  {
+   "cas": "Le même PDF dans les deux dossiers du même exercice",
+   "conforme": true,
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-6 : un document, un doublon."
+  },
+  {
+   "cas": "Deux PDF différents de la même facture, un par dossier, mêmes valeurs",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, achats-13 : copie comptée une fois, quel que soit le dossier."
+  },
+  {
+   "cas": "Autre papier du dossier des frais (ticket, abonnement, relance)",
+   "conforme": true,
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-1 : ticket et relance ni lus ni hors motif ; l'entrée des frais n'est pas modifiée."
+  },
+  {
+   "cas": "Facture mal nommée dans le dossier des achats lui-même",
+   "conforme": true,
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-1 et achats-15 du premier lot."
+  },
+  {
+   "cas": "Fichier du dossier des frais dont le nom dit « facture » ou « avoir » mais hors du motif (« .PDF », « n° » manquant)",
+   "conforme": true,
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-1 : compté ; dossiers-6 : n'ajoute aucune cause d'incomplet."
+  },
+  {
+   "cas": "Dossier des achats absent mais factures trouvées dans les frais (2026)",
+   "conforme": true,
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-2 : introuvable dit, factures des frais listées ; dossiers-6 : à prouver = incomplet."
+  },
+  {
+   "cas": "Dossier des frais introuvable",
+   "conforme": true,
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-2."
+  },
+  {
+   "cas": "Ni dossier des achats, ni facture au motif dans les frais",
+   "conforme": true,
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-2 et dossiers-6."
+  },
+  {
+   "cas": "Facture dont le nom suit aussi le motif des notes de frais (« Note de frais Facture 00100001 »)",
+   "conforme": true,
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-1 : prise par l'entrée des achats ; achats-9 du premier lot : modèle inconnu = à prouver."
+  },
+  {
+   "cas": "Facture d'un autre fournisseur au motif, modèle inconnu",
+   "conforme": true,
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-6 : modèle inconnu, à prouver, jeu incomplet."
+  },
+  {
+   "cas": "Téléchargement demandé d'un fichier situé hors des dossiers de l'entrée, dans un sous-dossier de second niveau, dans un sous-dossier des achats, ou au nom hors motif",
+   "conforme": true,
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-4 : cinq dossiers refusés et un nom hors motif."
+  },
+  {
+   "cas": "Entrées à un seul dossier (ventes, frais, prêt, loyer…) et relevés de banque",
+   "conforme": true,
+   "resultat": "tests/fci31c1-pret.test.js, tests/fci31c2a-frais.test.js, tests/fci-b3-344.test.js, tests/chelsy35-releves.test.js, tests/onedrive-direct.test.js : verts ; seuls changent le texte attendu de deux appels et une aide d'essai."
+  },
+  {
+   "cas": "Réglage mal écrit : liste de dossiers vide, « dossier » et « dossiers » ensemble, chemin absolu, « .. »",
+   "conforme": true,
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-5 : neuf réglages refusés ; réglage vide essayé en vrai sur la liste et le rangement, aucune lecture OneDrive."
+  },
+  {
+   "cas": "Téléchargement sans l'année alors qu'un dossier porte « {an} »",
+   "conforme": true,
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-5 : dossierParAn, et l'appel de op=pdf lu dans le code."
+  },
+  {
+   "cas": "Deux dossiers qui se recouvrent",
+   "conforme": true,
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-7 : deux dossiers dont l'un contient l'autre, un fichier listé une fois."
+  },
+  {
+   "cas": "Réponse OneDrive sans liste, ou page suivante perdue, sur la liste des sous-dossiers",
+   "conforme": true,
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-3 : quatre réponses."
+  },
+  {
+   "cas": "Passage « depuis la base » après un changement des dossiers dans le réglage",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, « refus au début » : dossiers absents ou changés, jeu-perime ; dossiers-6 : champ rangé."
+  },
+  {
+   "cas": "Passage « depuis la base » avant tout passage complet",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, « pièce neuve » : réserve, toujours vert avec la nouvelle entrée."
+  },
+  {
+   "cas": "Autre exercice, autre société",
+   "conforme": true,
+   "resultat": "tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-2 : exercice 2027, autres dossiers ; aucun nom de société dans le code."
+  },
+  {
+   "cas": "Passage suivant sans rien de nouveau",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, achats-14 : second passage sans lecture ni écriture."
+  },
+  {
+   "cas": "Journal, TVA et liasse de la société",
+   "conforme": true,
+   "resultat": "Aucun fichier d'écriture, de TVA ni de liasse modifié."
+  }
+ ],
+ "limite": "Aucun passage sur le vrai OneDrive avant la mise en ligne : prévu au premier passage complet FCI 2026."
+}

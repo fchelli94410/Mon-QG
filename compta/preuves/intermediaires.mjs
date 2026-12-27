@@ -9,7 +9,7 @@
 // opération de l'intermédiaire a sa pièce, totaux de l'année = FEC, solde au 31/12 expliqué. Un écart ne bloque plus s'il est
 // inscrit dans compta/ecarts-acceptes.json avec la même empreinte.
 // Journal PUBLIC : aucun montant, aucun libellé de banque, aucun nom de fichier ; « OK » ou « ÉCART <source> : raison ».
-// Code de sortie 1 au moindre écart non inscrit, pièce injoignable ou FEC absent.
+// Code de sortie 1 au moindre écart non inscrit, pièce injoignable ou FEC absent (sauf année sans cabinet : totaux dits non comparés).
 
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -18,6 +18,7 @@ import { LECTEURS, VERSION_PIECES } from './pieces.js';
 import { ecartsDeLAnnee } from './annees.js';
 import { couvertureFec, jugerSource, lireFec } from './intermediaires.js';
 import { ligneDossiers } from './dossiers.js';
+import { SANS_CABINET, fecNonCompare, texteFin, texteTotaux } from './annee-en-cours.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
@@ -54,7 +55,10 @@ async function main() {
   let bloquants = 0;
   // lot base 2 : FEC rangé en faits (ajout seul) ; rien de téléchargé ni d'écrit s'il l'est déjà (2e passage = 0 lecture)
   const ff = await appli(`op=fecfaits&an=${AN}`, {});
-  if (!ff.ok) { bloquants++; console.log(`::error::FEC en faits : ${sansChiffre(ff.erreur)}`); }
+  // lot annee-sans-cabinet-1 : aucun cabinet cette année (dit par le serveur) = totaux non comparés, pas un écart ; toute panne en reste un
+  const nonCompare = fecNonCompare(f, ff);
+  if (nonCompare) console.log(`FEC ${AN} : ${SANS_CABINET}`);
+  else if (!ff.ok) { bloquants++; console.log(`::error::FEC en faits : ${sansChiffre(ff.erreur)}`); }
   else console.log(`FEC en faits : ${ff.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${ff.lignes} lignes, ${ff.ecrites} clés écrites, ${ff.ms} ms`);
   // lot A-5a-6 : FEC de l'exercice précédent, même lecteur et même config (année en paramètre), juge de l'ouverture (a-nouveaux.js) ;
   // absent = avertissement (l'ouverture reste jugée sans lui, « à prouver ») ; toute autre erreur = bloquant
@@ -66,7 +70,7 @@ async function main() {
   for (const id of cfg.sources.filter((/** @type {any} */ s) => s.faits && s.faits.type === 'plateforme').map((/** @type {any} */ s) => s.id)) {
     const fa = await appli(`op=plateformefaits&source=${encodeURIComponent(id)}&an=${AN}`, {});
     if (!fa.ok) { bloquants++; console.log(`::error::${id} en faits : ${sansChiffre(fa.erreur)}`); }
-    else console.log(`${id} en faits : ${fa.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${fa.fichiers} fichier(s), ${fa.lignes} lignes${fa.deja ? '' : `, ${fa.doublons} doublon(s), ${fa.aProuver} à prouver, ${fa.horsExercice} hors exercice, totaux = FEC ${fa.totauxEgauxFec}/${fa.totaux}${fa.fecAbsent ? ' (FEC absent)' : ''}`}, ${fa.ecrites} clés écrites, ${fa.ms} ms`);
+    else console.log(`${id} en faits : ${fa.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${fa.fichiers} fichier(s), ${fa.lignes} lignes${fa.deja ? '' : `, ${fa.doublons} doublon(s), ${fa.aProuver} à prouver, ${fa.horsExercice} hors exercice, ${texteTotaux(nonCompare, fa.totauxEgauxFec, fa.totaux, fa.fecAbsent)}`}, ${fa.ecrites} clés écrites, ${fa.ms} ms`);
   }
   // lot PP1 : versements Airbnb reçus sur PayPal, après le jeu « airbnb » ; pas de relevé = avertissement (compte facultatif)
   const pp = await appli(`op=paypalfaits&an=${AN}`, {});
@@ -97,7 +101,7 @@ async function main() {
     }
     if (!g.ok) { bloquants++; console.log(`::error::${s.id} en faits : ${sansChiffre(g.erreur)}`); continue; }
     // journal public : comptes seulement (aucun montant, aucun nom)
-    const detail = g.deja ? '' : facture ? `, ${g.lus} lu(s), ${g.relus} déjà en base, ${g.aProuver} à prouver, ${g.horsExercice} hors exercice, totaux = FEC ${g.totauxEgauxFec}/${g.totaux}${g.fecAbsent ? ' (FEC absent)' : ''}`
+    const detail = g.deja ? '' : facture ? `, ${g.lus} lu(s), ${g.relus} déjà en base, ${g.aProuver} à prouver, ${g.horsExercice} hors exercice, ${texteTotaux(nonCompare, g.totauxEgauxFec, g.totaux, g.fecAbsent)}`
       : `, ${g.lus} lu(s), ${g.relus} déjà en base, ${g.aProuver} à prouver, ${g.horsSection} hors section, ${g.sansSens} sans sens, ${g.horsColonne} hors colonne ou illisible, ${g.mentions} mention(s)`;
     console.log(`${s.id} en faits : ${g.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${g.fichiers} fichier(s)${detail}, ${g.lignes} lignes, ${g.ecrites} clés écrites, ${g.ms} ms`);
   }
@@ -120,16 +124,16 @@ async function main() {
     if (illisibles) { bloquants++; console.log(`ÉCART ${s.id} : ${illisibles} pièce(s) injoignable(s) ou illisible(s)`); }
     // 1er passage : relever les valeurs des écarts ; le serveur les signe (HMAC, clé gardée chez lui) ; 2e passage : juger
     /** @type {{ source: string, cle: string, valeur: string|number }[]} */ const valeurs = [];
-    jugerSource(s, docs, lignes.lignes, fec, AN, [], (c, v) => { valeurs.push({ source: s.id, cle: c, valeur: v }); return '0000000000000000'; });
+    jugerSource(s, docs, lignes.lignes, fec, AN, [], (c, v) => { valeurs.push({ source: s.id, cle: c, valeur: v }); return '0000000000000000'; }, nonCompare);
     const sig = valeurs.length ? await appli('op=empreintes', { valeurs }) : { ok: true, empreintes: [] };
     if (!sig.ok || !Array.isArray(sig.empreintes) || sig.empreintes.length !== valeurs.length || sig.empreintes.some((e) => !/^[0-9a-f]{16}$/.test(String(e)))) { bloquants++; console.log(`ÉCART ${s.id} : empreintes des écarts indisponibles (${sansChiffre(sig.erreur)})`); continue; }
     const table = new Map(valeurs.map((v, i) => [JSON.stringify([v.cle, v.valeur]), sig.empreintes[i]]));
-    const j = jugerSource(s, docs, lignes.lignes, fec, AN, inscrits, (c, v) => /** @type {string} */ (table.get(JSON.stringify([c, v]))));
+    const j = jugerSource(s, docs, lignes.lignes, fec, AN, inscrits, (c, v) => /** @type {string} */ (table.get(JSON.stringify([c, v]))), nonCompare);
     vus[s.id] = j.inscrits;
     // raisons et notes du juge : sans montant par construction (périodes, nombres de lignes, empreintes)
     for (const e of j.ecarts) { bloquants++; console.log(`ÉCART ${s.id} : ${e}`); }
     for (const n of j.notes) console.log(`  ${s.id} : ${n}`);
-    console.log(`${s.id} : ${j.ok && !illisibles ? 'OK' : 'ÉCART'} — ${nb} fichier(s), ${j.pieces} pièce(s) ${AN}, mouvements reliés ${j.relies}/${j.attendus}, totaux = FEC ${j.totauxOk}/${j.totaux}, écarts inscrits ${j.inscrits.length}`);
+    console.log(`${s.id} : ${j.ok && !illisibles ? 'OK' : 'ÉCART'} — ${nb} fichier(s), ${j.pieces} pièce(s) ${AN}, mouvements reliés ${j.relies}/${j.attendus}, ${texteTotaux(nonCompare, j.totauxOk, j.totaux)}, écarts inscrits ${j.inscrits.length}`);
   }
   if (fec) {
     const c = couvertureFec(fec, cfg.sources, AN);
@@ -137,7 +141,7 @@ async function main() {
     console.log(`couverture du FEC : écritures hors des sources de l'étape 3 (classement jugé à l'étape 4) : ${Object.entries(c.horsSources).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucune'}`);
   }
   for (const o of inscritsOrphelins(inscrits, vus)) { bloquants++; console.log(`ÉCART registre : écart inscrit ${o.source} › ${o.cle} disparu (à retirer de compta/ecarts-acceptes.json)`); }
-  console.log(`${AN} : ${bloquants ? `${bloquants} ÉCART(S) non inscrit(s)` : 'OK, tous les écarts sont inscrits'}`);
+  console.log(texteFin(AN, bloquants, nonCompare));
   process.exit(bloquants ? 1 : 0);
 }
 

@@ -5,8 +5,10 @@
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { createRequire } from 'node:module';
 import { faitsDuFec, jeuDuFec, VERSION_FEC, VERSION_FEC_ENTITE } from '../compta/faits/fec.js';
-import { choisirFec, telechargerItem, FecAmbigu } from './_compta_intermediaires.js';
+import { INTERMEDIAIRES, SIREN_LMNP, choisirFec, telechargerItem, FecAmbigu } from './_compta_intermediaires.js';
+import { sansCabinet } from '../compta/preuves/annee-en-cours.js';
 import { dossierExiste, enfants } from './_compta_journal.js';
+import { LMNP } from './_config.js';
 
 const req = createRequire(import.meta.url);
 /** @type {{ fec: Record<string, { racine: string, dossier: string, sous_dossier: string, motif: string }> }} */
@@ -53,8 +55,30 @@ export async function choisirFecEntite(at, an, entite, d = {}) {
 }
 
 /**
+ * Lot annee-sans-cabinet-1 : FEC du loueur pour une année sans cabinet : cherché, jamais rangé (l'appli ne se compare pas à elle-même).
+ * Dossiers des échanges et de l'archive regardés tous les deux ; introuvable = erreur, jamais « absent ». Tout fichier qui se dit
+ * FEC de l'année est à vérifier, sauf celui d'une autre société (autre SIREN dans son nom, ou nom d'une entité suivie).
+ * @param {string} at @param {number} an @param {{ lister?: typeof enfants, existe?: typeof dossierExiste, siren?: string | null }} [d]
+ * @returns {Promise<string | null>} erreur, ou null si aucun FEC de l'année
+ */
+export async function fecSansCabinet(at, an, d = {}) {
+  const siren = d.siren !== undefined ? d.siren : SIREN_LMNP, sources = [INTERMEDIAIRES.fec, ...(INTERMEDIAIRES.fec.archives || [])];
+  // nom convenu d'un autre exercice = pas celui-ci ; sinon tout nom qui porte « FEC » et l'année, où qu'elle soit (date de rangement en tête ôtée)
+  const convenus = sources.map((x) => new RegExp(x.motif.replace('{an}', '(?<an>\\d{4})')));
+  const dit = (/** @type {string} */ nom) => { const a = convenus.map((re) => re.exec(nom)?.groups?.an).find(Boolean), n = nom.replace(/^\d{4}-\d\d-\d\d/, ''); return a ? a === String(an) : /(?<!\p{L})FEC/iu.test(n) && n.includes(String(an)); };
+  const autres = Object.keys(JOURNAL.fec || {}).map((e) => new RegExp(`(^|[^A-Z])${e}([^A-Z]|$)`, 'i'));
+  const dUneAutre = (/** @type {string} */ nom) => { const s = (/(?<!\d)(\d{9})(?=FEC)/i.exec(nom) || [])[1]; return s ? siren != null && s !== String(siren) : !/LMNP/i.test(nom) && autres.some((re) => re.test(nom)); };
+  for (const x of sources) {
+    const dossier = `${INTERMEDIAIRES.racine}/${x.dossier}`, l = await (d.lister || enfants)(at, dossier);
+    if (!l.length && !(await (d.existe || dossierExiste)(at, dossier))) return 'dossier des FEC introuvable';
+    if (l.some((f) => dit(f.nom) && !dUneAutre(f.nom))) return 'FEC trouvé pour une année sans cabinet : à vérifier, rien rangé';
+  }
+  return null;
+}
+
+/**
  * @param {string} at jeton OneDrive @param {number} an
- * @param {{ faits?: ReturnType<typeof creerFaits>, choisir?: (at: string, an: number) => Promise<any>, telecharger?: typeof telechargerItem, maintenant?: Date, entite?: string }} [d]
+ * @param {{ faits?: ReturnType<typeof creerFaits>, choisir?: (at: string, an: number) => Promise<any>, telecharger?: typeof telechargerItem, maintenant?: Date, entite?: string, cabinet?: any, dossiers?: Parameters<typeof fecSansCabinet>[2] }} [d]
  *   entite : FEC d'une entité (jeu « fec-<entité> », version fec-entite, CompteLib et CompAux gardés) ; absent = FEC LMNP (jeu « fec »)
  */
 export async function rangerFec(at, an, d = {}) {
@@ -64,6 +88,12 @@ export async function rangerFec(at, an, d = {}) {
   const ent = d.entite ? String(d.entite).toUpperCase() : null;
   if (ent && !/^[A-Z][A-Z0-9]{1,19}$/.test(ent)) throw new Error('entité illisible');
   const mot = ent ? `fec-${ent.toLowerCase()}` : 'fec', version = ent ? VERSION_FEC_ENTITE : VERSION_FEC;
+  // lot annee-sans-cabinet-1 : avant tout téléchargement et tout rangement
+  if (!ent && sansCabinet(an, d.cabinet === undefined ? LMNP.cabinet : d.cabinet)) {
+    const erreur = await fecSansCabinet(at, an, d.dossiers);
+    if (erreur) return { ok: false, sans_cabinet: true, erreur };
+    return { ok: false, absent: true, sans_cabinet: true, ...(await faits.jeuActif(mot, an) ? {} : { jamais_range: true }), erreur: 'aucun FEC du cabinet : année sans cabinet' };
+  }
   /** @type {any} */ let f;
   // lot A-5a-6 (G1) : FEC ambigu dans l'archive (plusieurs SIREN ou contenus) = rien rangé, erreur bloquante (jamais « absent »)
   try { f = await (d.choisir || (ent ? (/** @type {string} */ a, /** @type {number} */ n) => choisirFecEntite(a, n, ent) : choisirFec))(at, an); }

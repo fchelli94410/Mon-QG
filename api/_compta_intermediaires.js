@@ -15,7 +15,7 @@ const req = createRequire(import.meta.url);
 /** @type {{ racine: string, fec: { dossier: string, motif: string, archives?: { dossier: string, motif: string, source: string }[] }, sources: { id: string, dossier?: string, motif?: string, export?: boolean }[] }} */
 export const INTERMEDIAIRES = req('../config/intermediaires.json');
 /** SIREN de l'activité LMNP (config/plan-comptable-lmnp.json › siren ; null = non écrit) : FEC des archives (lot A-5a-6, G1) */
-const SIREN_LMNP = req('../config/plan-comptable-lmnp.json').siren ?? null;
+export const SIREN_LMNP = req('../config/plan-comptable-lmnp.json').siren ?? null;
 const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive';
 
 /** dossier d'année d'une source : <racine>/LMNP<aa>/<dossier> */
