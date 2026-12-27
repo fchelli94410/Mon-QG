@@ -1,0 +1,61 @@
+{
+  "lot": "sauvegarde-dimanche-1",
+  "code": "599bc3c9a0c0039f35ff2d1a13b1e5e570da95ea",
+  "cas": [
+    {
+      "cas": "Dimanche, lancement à la main, case cochée",
+      "conforme": true,
+      "resultat": "Vrai texte de l'étape, date d'un dimanche, case à « true » : dimanche=0, saut écrit au journal. Copie et comparaison : code inchangé ; vrai passage après la mise en ligne"
+    },
+    {
+      "cas": "Dimanche, passage prévu de la nuit (aucune case)",
+      "conforme": true,
+      "resultat": "Vrai texte de l'étape sans la case : dimanche=1"
+    },
+    {
+      "cas": "Dimanche, lancement à la main sans la case",
+      "conforme": true,
+      "resultat": "Case vide, « false » ou autre texte : dimanche=1, rien au journal"
+    },
+    {
+      "cas": "Un autre jour, case cochée",
+      "conforme": true,
+      "resultat": "Lundi avec et sans la case : dimanche=0, rien au journal"
+    },
+    {
+      "cas": "Case cochée avec « export » ou « allegement »",
+      "conforme": true,
+      "resultat": "Relu dans le fichier et gardé par les essais existants : « complète » = dimanche, export ou allegement ; la case ne change que le premier"
+    },
+    {
+      "cas": "Case cochée, mais le plafond du jour est trop bas même pour une copie ordinaire",
+      "conforme": true,
+      "resultat": "Garde-fou, dimanche après 101 Mo : copie ordinaire accordée, export complet refusé « plafond du jour » ; plafonds inchangés"
+    },
+    {
+      "cas": "La nuit du dimanche a raté et la case est cochée à la main",
+      "conforme": true,
+      "resultat": "Étudié sans essai : c'est dit dans le texte de la case ; le rattrapage se fait par « export »"
+    },
+    {
+      "cas": "Case cochée avant le passage de la nuit du dimanche",
+      "conforme": true,
+      "resultat": "Garde-fou à 0 h 30 UTC : accordé, place de la nuit gardée ; refusé si une copie a déjà pris 31 Mo"
+    },
+    {
+      "cas": "Second lancement avec la case, le même dimanche, après l'export et une copie",
+      "conforme": true,
+      "resultat": "Garde-fou, 101 puis 31 Mo pris : refus « plafond du jour »"
+    },
+    {
+      "cas": "Case cochée avec « comparer »",
+      "conforme": true,
+      "resultat": "Garde-fou, « comparer » après l'export : refus « plafond du jour »"
+    },
+    {
+      "cas": "Relance du passage prévu de la nuit",
+      "conforme": true,
+      "resultat": "Aucune case dans l'essai : dimanche=1. La relance GitHub elle-même n'a pas été essayée"
+    }
+  ]
+}
