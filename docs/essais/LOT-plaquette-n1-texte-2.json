@@ -1,0 +1,86 @@
+{
+ "lot": "plaquette-n1-texte-2",
+ "code": "7fa132a72b8877cf7e5f82ec914c4bdc3899a3b4",
+ "cas": [
+  {
+   "cas": "Plaquette 2024 de CHELSY (31 pages, vrai texte, page 19 intercalaire de 13 lettres sans image), doc et jeu liasse déjà rangés, texte absent : passage du robot Journal 2025, piecesentite&precedente=1.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-2.test.js « plaquette-n1-texte-2 cas 1 : plaquette de 31 pages à vrai texte, page 19 intercalaire courte sans image, jeu déjà rangé sans texte … » : PDF inventé de 31 pages, page 19 courte sans image ; textePDF rend null (cause du constat), textePDFSansScan rend les 31 pages ; avec le lecteur par défaut (sans d.textePDF) : textes 1, textes_non_lus 0, texte-piece:<empreinte> complet true, tronque false, texte = pages.join ; même jeu liasse, seule la clé texte-piece s'ajoute. Essai du 27/12/2026 sur 7fa132a7 (TZ=Europe/Paris node --test tests/plaquette-n1-texte-2.test.js tests/plaquette-n1-texte-1.test.js : 29 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "FCI : texte-piece:97056b4b… déjà rangé complet le 23/12.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-2.test.js « plaquette-n1-texte-2 cas 2 : texte déjà rangé complet (comme FCI) … » : aucun appel du lecteur, aucune écriture, « le » identique, textes 0, textes_deja 1. Essai du 27/12/2026 sur 7fa132a7 (TZ=Europe/Paris node --test tests/plaquette-n1-texte-2.test.js tests/plaquette-n1-texte-1.test.js : 29 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège page courte SANS image (page de titre, intercalaire) dans un PDF à vrai texte.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-2.test.js « plaquette-n1-texte-2 cas 3 (piège) : page courte SANS image (titre) … » : PDF accepté, la page courte figure telle quelle dans pages.join('\\n') ; textes 1, texte rangé égal. Essai du 27/12/2026 sur 7fa132a7 (TZ=Europe/Paris node --test tests/plaquette-n1-texte-2.test.js tests/plaquette-n1-texte-1.test.js : 29 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège page courte AVEC une image (page scannée glissée dans un PDF à vrai texte, ancien cas 5/12 du lot 1 adapté).",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-2.test.js « plaquette-n1-texte-2 cas 4 (piège) : page courte AVEC image … » et tests/plaquette-n1-texte-1.test.js « cas 5 et 12 » adapté (la page piège porte une image) : textePDFSansScan null, rien rangé, textes_non_lus 1, textePlaquette null, jugerRepriseN1 raison « texte de la plaquette N-1 absent ou incomplet », 0 repris. Essai du 27/12/2026 sur 7fa132a7 (TZ=Europe/Paris node --test tests/plaquette-n1-texte-2.test.js tests/plaquette-n1-texte-1.test.js : 29 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège page entièrement vide (aucune lettre, aucune opération d'image).",
+   "conforme": false,
+   "resultat": "Plus strict que la fiche, volontairement (relecture 1, remarque M1) : tests/plaquette-n1-texte-2.test.js « plaquette-n1-texte-2 cas 5 (piège, relecture M1 : plus strict que la fiche) … » : page entièrement vide (flux vide ou save/restore seul) : textePDFSansScan null, rien rangé, textes_non_lus 1 ; document tout blanc : null. L'attendu de la fiche (page blanche acceptée) n'est pas suivi : un flux abîmé que pdf.js ne signale pas (FlateDecode tronqué, /Contents absent ou vers un objet inexistant) donne aussi une page de 0 lettre, impossible à distinguer d'une vraie page blanche ; l'accepter rangerait comme complet un texte où des lignes du détail peuvent manquer. Une page de 0 lettre est donc refusée (null, à prouver), jamais un faux « repris ». La vraie plaquette n'a pas de page blanche (essai local, page la plus courte 13 lettres). Essai du 27/12/2026 sur 7fa132a7 (TZ=Europe/Paris node --test tests/plaquette-n1-texte-2.test.js tests/plaquette-n1-texte-1.test.js : 29 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège image dessinée par un motif de remplissage (TilingPattern) ou dans une forme (Form XObject), page courte.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-2.test.js « plaquette-n1-texte-2 cas 6 (piège) : image dans un motif de remplissage ou dans une forme, page courte : null » : motif (TilingPattern portant une image) et forme (Form XObject portant une image) : null, textes 0, textes_non_lus 1, rien rangé. Essai du 27/12/2026 sur 7fa132a7 (TZ=Europe/Paris node --test tests/plaquette-n1-texte-2.test.js tests/plaquette-n1-texte-1.test.js : 29 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège image en ligne (BI … ID … EI), masque d'image ou image répétée / groupée par l'optimiseur de pdf.js, page courte.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-2.test.js « plaquette-n1-texte-2 cas 7 (piège) : image en ligne, masque d'image, masque en ligne … » : les trois PDF : null ; images répétées ou groupées par l'optimiseur de pdf.js (non fabricables ici) : opsTexteEtEtat rend false pour chacune des opérations d'image de pdf.js (fonction de jugement seulement). Essai du 27/12/2026 sur 7fa132a7 (TZ=Europe/Paris node --test tests/plaquette-n1-texte-2.test.js tests/plaquette-n1-texte-1.test.js : 29 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège page longue (≥ 40 lettres) qui porte aussi une image (logo du cabinet).",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-2.test.js « plaquette-n1-texte-2 cas 8 (piège) : page longue (≥ 40 lettres) qui porte aussi une image ou un filet … » : acceptée, même résultat que textePDF. Essai du 27/12/2026 sur 7fa132a7 (TZ=Europe/Paris node --test tests/plaquette-n1-texte-2.test.js tests/plaquette-n1-texte-1.test.js : 29 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège autres appelants de textePDF (lire_piece_jointe, boîte mail, compta, cibler).",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-2.test.js « plaquette-n1-texte-2 cas 9 (piège, F3) : textePDF inchangé … » : textePDF rend toujours null pour une page courte sans image ; api/_boite.js, api/_compta.js, api/_compta_cibler.js et lireContenu appellent toujours textePDF, jamais textePDFSansScan ; tests existants des autres appelants non modifiés (npm test entier vert). Essai du 27/12/2026 sur 7fa132a7 (TZ=Europe/Paris node --test tests/plaquette-n1-texte-2.test.js tests/plaquette-n1-texte-1.test.js : 29 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège chaîne complète (comme M3 du lot 1) avec une page intercalaire courte sans image au milieu du détail.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-2.test.js « plaquette-n1-texte-2 cas 10 (piège) : chaîne complète avec une page intercalaire courte au milieu du détail … » : rangé, relu par textePlaquette (complet true, tronque false), sectionsDuDetail sans raison, jugerRepriseN1 : raison null, aucune ligne « texte … absent ou incomplet », des lignes reprises ; mêmes lignes, statuts et montants que le même détail sans la page intercalaire. Essai du 27/12/2026 sur 7fa132a7 (TZ=Europe/Paris node --test tests/plaquette-n1-texte-2.test.js tests/plaquette-n1-texte-1.test.js : 29 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège texte masqué (M1) ou contenant NUL dans un PDF désormais accepté.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-2.test.js « plaquette-n1-texte-2 cas 11 (piège) : texte masqué (M1) ou avec NUL … » : ligne à secret : textes 0, textes_masques 1, rien rangé ; caractère NUL : textes 0, textes_non_lus 1, rien rangé. Essai du 27/12/2026 sur 7fa132a7 (TZ=Europe/Paris node --test tests/plaquette-n1-texte-2.test.js tests/plaquette-n1-texte-1.test.js : 29 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège journal public du robot.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-2.test.js « plaquette-n1-texte-2 cas 12 (piège) : journal public du robot … » : ligne liasse avec les cinq compteurs en nombres entiers ; un texte (nom de fichier) ou un nombre non entier n'est jamais écrit ; ligne gl sans compteur textes. Essai du 27/12/2026 sur 7fa132a7 (TZ=Europe/Paris node --test tests/plaquette-n1-texte-2.test.js tests/plaquette-n1-texte-1.test.js : 29 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège (avis M1) texte dessiné en tracés : page de moins de 40 lettres, sans image, qui porte un tracé (constructPath, remplissage ou trait, ex. chiffres vectorisés ou simple filet), un dégradé (shadingFill), un motif, une forme ou un setGState.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-2.test.js « plaquette-n1-texte-2 cas 13 (piège, M1) : page courte avec tracé, filet, dégradé, motif, forme ou setGState … » : six PDF (filet, chiffres vectorisés, dégradé, motif sans image, forme sans image, setGState) : null, textes 0, textes_non_lus 1 ; jugerRepriseN1 sans plaquette : raison « texte … absent ou incomplet », aucune ligne « repris-n-1 ». Essai du 27/12/2026 sur 7fa132a7 (TZ=Europe/Paris node --test tests/plaquette-n1-texte-2.test.js tests/plaquette-n1-texte-1.test.js : 29 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège (avis M1) page courte dont le contenu est dans une annotation ou un champ de formulaire (beginAnnotation dans la liste).",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-2.test.js « plaquette-n1-texte-2 cas 14 (piège, M1) : page courte dont le contenu est dans une annotation : null » : annotation FreeText avec apparence : null. Essai du 27/12/2026 sur 7fa132a7 (TZ=Europe/Paris node --test tests/plaquette-n1-texte-2.test.js tests/plaquette-n1-texte-1.test.js : 29 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège (avis M2) flux de contenu d'une page courte abîmé : pdf.js le sauterait en silence et la page paraîtrait blanche.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-2.test.js « plaquette-n1-texte-2 cas 15 (piège, M2) … » et « cas 15 bis (relecture M1) … » : police absente ou image appelée mais absente : null avec stopAtErrors, page acceptée sans l'option (preuve que l'option sert) ; opérateur sans arguments, FlateDecode tronqué ou corrompu, /Contents absent ou vers un objet inexistant, ASCIIHex invalide : null ; témoin : le même flux entier passe ; « pas un PDF » : null. Essai du 27/12/2026 sur 7fa132a7 (TZ=Europe/Paris node --test tests/plaquette-n1-texte-2.test.js tests/plaquette-n1-texte-1.test.js : 29 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège (avis M3) coût : getOperatorList appelé seulement pour les pages de moins de 40 lettres.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-2.test.js « plaquette-n1-texte-2 cas 16 (piège, M3) … » : PDF de 6 pages dont une courte : getOperatorList appelé une seule fois ; PDF de 31 pages : 31 pages lues sous 5 s. Essai du 27/12/2026 sur 7fa132a7 (TZ=Europe/Paris node --test tests/plaquette-n1-texte-2.test.js tests/plaquette-n1-texte-1.test.js : 29 réussis, 0 échec ; données inventées)."
+  }
+ ]
+}
