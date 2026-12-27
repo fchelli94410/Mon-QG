@@ -2,13 +2,13 @@
   "lot": "d6-ouverture-havre-1",
   "objet": "Étape 77, suite de d6 : ouverture au 1er janvier du 467 du gérant sans récapitulatif contre le compte de l'exploitant (108), pour le « Solde précédent » imprimé absent des à-nouveaux",
   "auteur": "session_01Veurioioo6HnbMKp4TJQF2",
-  "relecteur": "a1a8c2e909ce66631 (code) ; avis avant code a5e1e5b83726870dd (pro)",
+  "relecteur": "a1a8c2e909ce66631 (code) ; a59dc2a78172872cf (complément : inventaire) ; avis avant code a5e1e5b83726870dd (pro)",
   "verdict": "pro",
   "graves": 0,
   "base": "10f1b2c976e36abc2e9a9f896fe4841619b58f48",
-  "relu": "3e0b7222d8fda89853d95714077ca91f47834720",
+  "relu": "ccf4c5e7e86389dbef7ec25b9caad1ddb49f6e17",
   "rapport": "docs/lots/LOT-d6-ouverture-havre-1-relecture.md",
-  "rapport_sha256": "0cfeffa6a42670863eef6de1171a98413409d4695f8d33d6787323ccc4c72984",
+  "rapport_sha256": "dcbdce70d6db457ac08a1a9299327cf226ab98bf6f3d176c15dd98e11c3f42c0",
   "refus": [],
   "regles_comptables": [
     "lmnp-gerant-ouverture-passage"
@@ -163,7 +163,7 @@
         "preuve": "voir points, cas et tests ci-dessus"
       }
     ],
-    "tests": "tests/d6-ouverture-havre-1.test.js 16/16 ; 7 fichiers voisins (d6-ouverture-havre-1, d6-gerant-havre-1, compta-lotA77n, compta-lotA77g1, lmnp-attente-en-face-1, ouverture-source-branche, compta-lot51e) 113/113 (TZ=Europe/Paris node --test, 27/12/2026) ; npm test complet : 3 échecs PDF du poste (pdfjs-dist absent), aucun lié au lot",
+    "tests": "tests/d6-ouverture-havre-1.test.js 16/16 ; 7 fichiers voisins (d6-ouverture-havre-1, d6-gerant-havre-1, compta-lotA77n, compta-lotA77g1, lmnp-attente-en-face-1, ouverture-source-branche, compta-lot51e) 113/113 (TZ=Europe/Paris node --test, 27/12/2026) ; npm test complet (11 202 tests) : 4 échecs PDF du poste (pdfjs-dist absent) ; 1 échec lié au lot (inventaire du nouveau module) corrigé en e9442655 et relu",
     "fusion": "bc658eb9 : fusion de claude/lot-a7-1 (lots a7 et b9) dans la branche ; versions réglées à la main (journal-lmnp-base-42), relue avec le lot : seulement les 5 lignes de version, le reste est la fusion automatique",
     "retour_arriere": "git revert du commit de code 0ebefc8f et des lignes de version de la fusion bc658eb9 (avec sa propre fiche) : l'écriture d'ouverture disparaît au prochain passage, la cause « ouverture à reprendre des à-nouveaux » revient ; aucune donnée en base réécrite",
     "controle_en_ligne": "après le prochain passage LMNP 2025, lire base-journal-lmnp:2025 en lecture seule, sans rien modifier ni envoyer : l'écriture source gerant-ouverture|2025|<gérant> est au journal PG (01/01, 467 du gérant contre 108, prouvée) ; la balance du 467 du gérant égale le solde imprimé de fin (au reste près, dit à part : lignes listées, virements non rapprochés) ; la cause « ouverture à reprendre des à-nouveaux » a disparu ; résultat inchangé"
