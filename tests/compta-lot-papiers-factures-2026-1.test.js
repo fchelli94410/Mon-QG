@@ -57,6 +57,10 @@ test('en-tête, établissement et période imprimés', () => {
   for (const n of ['2026-10 - Facture Cleerz.pdf', '2026-10 - Cleerz - Avoir.pdf', '2026-10 - Cleerz - Commission.pdf']) assert.match(String(c(RAPPORT, n).raison), /en-tête non reconnu/, n);
   assert.deepEqual(c(booking(), '2026-10 - Facture Cleerz Booking.pdf'), { nature: 'autre' }, 'reconnu par une autre source');
   for (const t of [cleerz().replace('Facture   ', 'Avoir     '), booking(undefined, undefined, undefined, 'NOTE DE CRÉDIT')]) { const r = t.includes('Booking') ? b(t) : c(t); assert.equal(r.nature, 'illisible'); assert.match(String(r.raison), /avoir/); }
+  // relecture : un avoir dont les montants sont imprimés positifs n'est jamais une facture, même si le mot « Facture » est imprimé seul
+  for (const [x, n] of [[cleerz().replace('Facture   ', "Facture d'avoir "), nom], [cleerz().replace('Numéro  ', "Facture d’origine F-0\nNuméro  ").replace('Facture   ', 'Avoir     '), nom], [cleerz(), '2026-10 - Cleerz - Avoir.pdf'], [cleerz().replace('Type de vente', 'Annule et remplace la facture F-0\nType de vente'), nom]]) assert.match(String(c(x, n).raison), /avoir/, n);
+  for (const [x, n] of [[booking().replace('FACTURE', 'FACTURE\n  Note de crédit'), nom], [booking(), '2026-12 - Booking - Note de crédit.pdf']]) assert.match(String(b(x, n).raison), /avoir/, n);
+  assert.equal(c('CLEERZ\nAvoir de prestation - octobre 2026\n', '2026-10 - Cleerz.pdf').nature, 'illisible', 'titre d\'avoir sous un nom neutre'); assert.deepEqual(b(booking(undefined, undefined, ARLES, 'AVOIR')), { nature: 'autre' });
   assert.match(String(b(booking() + booking('01/10/2026', '31/10/2026', ARLES)).raison), /plusieurs papiers/); assert.match(String(c(cleerz() + cleerz('novembre 2026')).raison), /plusieurs papiers/);
   for (const [du, au] of [['01/11/2026', '31/12/2026'], ['02/11/2026', '30/11/2026'], ['31/02/2026', '31/02/2026']]) assert.equal(b(booking(du, au)).nature, 'illisible');
   for (const m of ['brumaire 2026', 'octobre']) assert.notEqual(c(cleerz(m), '2026-10 - Facture Cleerz.pdf').nature, 'oui', m);

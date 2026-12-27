@@ -138,7 +138,7 @@ function famille(source, e) {
       f.ecartees += 1; f.ttc_ecarte += ttc || 0; if (r.non === DEJA) f.deja_au_401 += 1; else incomplet('factures listées, non écrites : voir la liste');
       ecartees.push({ famille: id, source: String(l.doc || '?'), periode: l.periode ?? null, montant: ttc, raison: r.non, ...(r.non === DEJA ? {} : { causes: causesDe([r.non], l.doc) }) }); continue;
     }
-    const u = paye.get(l.doc), reserves = [PAIEMENT, ...(v.config && v.config.papier ? [] : ['mois lu dans le nom du fichier']), ...r.reserves]; // lot papiers-factures-2026-1 : dès 2026 le mois est imprimé
+    const u = paye.get(l.doc), reserves = v.config && v.config.papier ? [PAIEMENT, ...r.reserves] : [PAIEMENT, 'mois lu dans le nom du fichier', ...r.reserves]; // lot papiers-factures-2026-1 : dès 2026 le mois est imprimé
     if (u) regles.add(u); else { reserves.push('paiement non trouvé ou non unique en banque : dette fournisseur (401) à établir'); f.factures_sans_paiement.push({ source: l.doc, periode: l.periode, montant: ttc }); incomplet('factures écrites sans paiement rapproché dans l\'exercice'); }
     if (!r.lue) incomplet('contenu d\'une facture non lu : aucune pièce notée');
     const p = preuveFacture({ facture: l, paiement: u, lu: lus.get(l.doc) || null, titres, emission: emissionDe(source.faits.lecteur), banque: e.banque, classement: e.classement, delai: e.comptesPieces.delai_remboursement_jours, recus: bq.recus.length, ouvertures: e.ouvertures, autresBiens, reserves: r.reserves.filter((x) => x && !levees.includes(x)) });

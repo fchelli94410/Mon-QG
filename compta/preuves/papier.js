@@ -78,7 +78,8 @@ export function identifier(texte, regles, nom, ancien = '') {
   if (texte.length > MAX_TEXTE) return { nature: 'illisible', raison: 'texte trop long' };
   const t = aplatir(texte), { regle } = regles;
   if (!t.trim()) return { nature: 'illisible', raison: 'papier sans texte lisible' };
-  const annonce = (!!ancien && new RegExp(ancien).test(nom)) || (!!regle.sensibles && new RegExp(regle.sensibles).test(aplatir(nom)));
+  const avoir = !!regle.avoirs && [aplatir(nom), t].some((x) => new RegExp(regle.avoirs, 'm').test(x));
+  const annonce = avoir || (!!ancien && new RegExp(ancien).test(nom)) || (!!regle.sensibles && new RegExp(regle.sensibles).test(aplatir(nom)));
   if (!reconnu(regle, t)) return annonce && !regles.autres.some((x) => reconnu(x, t)) ? { nature: 'illisible', raison: 'en-tête non reconnu' } : { nature: 'autre' };
   const l = periodesImprimees(regle.periode, t), p = l[0], imprimees = regle.periode.lire === 'mois-lettres' ? /** @type {string[]} */ (l.filter(Boolean)) : moisCites(regle.periode, t);
   // un PDF qui réunit deux papiers mêlerait deux lots ou deux mois sous une seule période : jamais lu
@@ -89,7 +90,8 @@ export function identifier(texte, regles, nom, ancien = '') {
     if (!Object.hasOwn(connus, n)) return { nature: 'illisible', raison: 'numéro d\'établissement inconnu de la configuration (proprietes)', imprimees };
     if (connus[n] !== regle.etablissement.bien) return { nature: 'autre' };
   }
-  if (nb.includes(0)) return { nature: 'illisible', raison: 'mention attendue absente (avoir, note de crédit ou autre présentation)', imprimees };
+  if (avoir) return { nature: 'illisible', raison: 'avoir, note de crédit ou facture rectificative : à trancher', imprimees };
+  if (nb.includes(0)) return { nature: 'illisible', raison: 'mention attendue absente (autre présentation)', imprimees };
   if (l.length !== 1 || !p) return { nature: 'illisible', raison: 'période imprimée absente, double ou impossible', imprimees };
   if (regle.periode.lire === 'jour') {
     const dits = moisDuNom(nom);
