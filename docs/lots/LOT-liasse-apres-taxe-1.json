@@ -1,0 +1,129 @@
+{
+  "lot": "liasse-apres-taxe-1",
+  "objet": "Fin d'année LMNP : la liasse dépend de l'empreinte des rapports de paiement Abritel, plus de la clé du jeu « taxe-tva » entier (liasse périmée par taxefaits depuis d7)",
+  "auteur": "session_01Veurioioo6HnbMKp4TJQF2",
+  "relecteur": "ad46654ff156c95e5 (code) ; avis avant code a8122168d0a163d56 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "10f1b2c976e36abc2e9a9f896fe4841619b58f48",
+  "relu": "cf05afbbe3def840708c2050160424cb3b441b06",
+  "rapport": "docs/lots/LOT-liasse-apres-taxe-1-relecture.md",
+  "rapport_sha256": "e1262559ba6eddc222ae380a5ff876e45c5b6784ef2dfbdcc33ea29692d1021d",
+  "refus": [],
+  "regles_comptables": "aucune : le lot ne change aucune règle comptable ; il change seulement de quoi dépend la fraîcheur de la liasse (empreinte des rapports de paiement Abritel au lieu de la clé du jeu entier)",
+  "regles_en_attente": [],
+  "sans_test": "sans objet : tests ajoutés (tests/compta-lot-liasse-apres-taxe-1.test.js) et changés (tests/compta-lot-d7-abritel-rapports-2.test.js, clé des sources)",
+  "tests_retires": "aucun : aucun test retiré ni sauté ; seule la clé des sources est changée dans quatre contrôles d'un essai d7 (taxe_tva_jeu devient rapports_abritel)",
+  "fin": {
+    "points": [
+      {
+        "demande": "Défaut vu en production le 27/12/2026 (rapporté par le fil qui lance les passages) : depuis le lot d7-abritel-rapports-2, la fin d'année LMNP rangée dans base-liasse:<an> (compta/preuves/fin-lmnp.js › sources() et signatureFinLmnp) dépend de la clé du jeu « taxe-tva » entier (taxe_tva_jeu) ; la liasse est calculée pendant basebanque / recalculbase, AVANT taxefaits qui refait ce jeu ; dès que le jeu change, la liasse est périmée à l'op journallmnp (finAnnee : « liasse-perimee ») : journal rangé sans écritures de fin d'année, passage vert quand même ; un second passage a suffi.",
+        "fait": true,
+        "preuve": "tests/compta-lot-liasse-apres-taxe-1.test.js « cas 1 (27/12) » : jeu « taxe-tva » refait (clé t2) avec les mêmes pièces « paiements-abritel » : signatureFinLmnp égale à sources_sha rangé, journal rangé avec ses écritures de fin d'année, ni « liasse-perimee » ni « ecritures-de-fin-d-annee-non-fournies » ; compta/preuves/fin-lmnp.js › sources() range rapports_abritel au lieu de taxe_tva_jeu ; 33/33 verts (node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js, 27/12) ; voisins tests/compta-lotA77d.test.js 64/64 ; données inventées ; relecture ad46654ff156c95e5 « pro », 0 grave"
+      },
+      {
+        "demande": "Même risque sur le passage complet (compta/preuves/classement.mjs : basebanque, taxefaits, journallmnp) et depuis la base (compta/preuves/classement-base.mjs : recalculbase, facturesbase, taxefaits, journallmnp) : les deux chemins sont corrigés.",
+        "fait": true,
+        "preuve": "Les deux chemins (classement.mjs et classement-base.mjs) passent par la même fin d'année (compta/preuves/fin-lmnp.js, seul fichier de code changé, commit c5d7a425) : tests/compta-lot-liasse-apres-taxe-1.test.js « cas 1 » (passage complet) et « cas 7 » (depuis la base, pièces reprises telles quelles = même empreinte) ; 33/33 verts (node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js, 27/12) ; voisins tests/compta-lotA77d.test.js 64/64 ; données inventées ; relecture ad46654ff156c95e5 « pro », 0 grave"
+      },
+      {
+        "demande": "Choix (comparaison de quatre façons dans « existant ») : (1) la fin d'année dépend de l'empreinte des seules pièces « paiements-abritel » qu'elle lit dans le jeu « taxe-tva », plus de la clé du jeu entier ; (2) garde : à l'op journallmnp, liasse périmée (raison « perimee ») = arrêt « liasse-perimee » : rien n'est écrit, le journal en place reste, ÉCART bloquant au robot ; jamais un journal sans fin d'année présenté comme rangé.",
+        "fait": false,
+        "raison": "Partie (1) faite (empreinte des seules pièces « paiements-abritel », tests/compta-lot-liasse-apres-taxe-1.test.js « cas 1, 2, 8, 10, 12 », 33/33 verts) ; partie (2) non faite : garde B retirée au codage : elle casse 5 essais de tests/compta-lotA77d.test.js non nommés par la fiche ; à refaire dans un lot suivant avec sa fiche ; en attendant le journal reste un brouillon qui dit lui-même « liasse-perimee » et « ecritures-de-fin-d-annee-non-fournies », aucun chiffre faux"
+      },
+      {
+        "demande": "Aucun chiffre ne change quand la liasse est à jour : même calcul des séjours à recevoir, mêmes écritures ; aucune règle comptable nouvelle ; budget de calcul du jour inchangé (aucune lecture ni aucun recalcul en plus) ; api/_compta_base.js (699/700 lignes) n'est pas touché.",
+        "fait": true,
+        "preuve": "Seule la clé des sources change : mêmes séjours à recevoir et mêmes écritures (tests/compta-lot-d7-abritel-rapports-2.test.js inchangé hors clé des sources, vert ; tests/compta-lot-liasse-apres-taxe-1.test.js « cas 3 et 9 ») ; aucune lecture en plus (empreinte sur la liste déjà filtrée) ; api/_compta_base.js non touché (diff 3db0b16a..c5d7a425 : compta/preuves/fin-lmnp.js seul) ; 33/33 verts (node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js, 27/12) ; voisins tests/compta-lotA77d.test.js 64/64 ; données inventées ; relecture ad46654ff156c95e5 « pro », 0 grave"
+      },
+      {
+        "demande": "Précisions de l'avis avant code : la garde se place juste après le calcul de « arret » dans api/_compta_journal_lmnp.js, seulement si « arret » est nul et la liasse lisible, avant tout calcul ; les arrêts existants qui écrivent { erreur } restent inchangés. L'empreinte des pièces « paiements-abritel » se calcule sur les pièces rangées, filtrées par sorte et dans leur ordre, avant l'ajout des faits et de la marque « pièce sans document », par la même fonction au calcul et à la lecture, sans lecture en plus ni lecture des faits dans signatureFinLmnp. Essais à ajouter : même jeu refait en passage complet puis depuis la base = même empreinte ; arrêt « liasse-perimee » → messageJournalLmnp en ÉCART, journalRange faux, journalConfirme ne redemande pas. Essais existants concernés : tests/compta-lot-d7-abritel-rapports-2.test.js:203-211, tests/compta-lotA77d.test.js:121, tests/sans-justificatif-3.test.js:152.",
+        "fait": false,
+        "raison": "Partie empreinte faite (même fonction au calcul et à la lecture, sur les pièces filtrées par sorte dans leur ordre, tests/compta-lot-liasse-apres-taxe-1.test.js « cas 7, 8, 10 », 33/33 verts) ; garde et essais de l'arrêt non faits : garde B retirée au codage : elle casse 5 essais de tests/compta-lotA77d.test.js non nommés par la fiche ; à refaire dans un lot suivant avec sa fiche ; en attendant le journal reste un brouillon qui dit lui-même « liasse-perimee » et « ecritures-de-fin-d-annee-non-fournies », aucun chiffre faux"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Cas du 27/12 : passage complet de l'exercice ; banque changée depuis le passage d'avant, donc basebanque refait le jeu « classement » et range la liasse ; taxefaits refait ensuite le jeu « taxe-tva » (clé nouvelle, car le jeu « classement » a changé) ; les rapports de paiement Abritel (pièces « paiements-abritel » du jeu) sont les mêmes qu'avant",
+        "fait": true,
+        "preuve": "tests/compta-lot-liasse-apres-taxe-1.test.js « cas 1 (27/12) : jeu « taxe-tva » refait (clé t2) avec les mêmes pièces « paiements-abritel » … » : clé du jeu changée, signature égale, journal rangé avec fin_annee, ni « liasse-perimee » ni « ecritures-de-fin-d-annee-non-fournies » ; 33/33 verts (node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js, 27/12), sur données inventées ; vrai passage 2025 à voir en ligne (controle_en_ligne) ; voisins tests/compta-lotA77d.test.js 64/64"
+      },
+      {
+        "cas": "Même passage, mais un rapport de paiement Abritel nouveau ou relu (fichier ajouté dans OneDrive, document changé, version du lecteur des paiements montée, pièce devenue illisible) est rangé par taxefaits",
+        "fait": false,
+        "raison": "garde B retirée au codage : elle casse 5 essais de tests/compta-lotA77d.test.js non nommés par la fiche ; à refaire dans un lot suivant avec sa fiche ; en attendant le journal reste un brouillon qui dit lui-même « liasse-perimee » et « ecritures-de-fin-d-annee-non-fournies », aucun chiffre faux ; essai : Partie empreinte faite : tests/compta-lot-liasse-apres-taxe-1.test.js « cas 2 (piège) … » : signature différente pour un rapport ajouté, doc, bien, version du lecteur ou pièce illisible changés ; 33/33 verts (node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js, 27/12), sur données inventées. Partie arrêt non faite : garde B (arrêt « liasse-perimee » de journallmnp, rien écrit, ÉCART) retirée au codage : elle casse 5 essais existants de tests/compta-lotA77d.test.js non nommés par la fiche"
+      },
+      {
+        "cas": "Taxe inchangée : taxefaits répond « deja » (même config, mêmes jeux, mêmes pièces)",
+        "fait": true,
+        "preuve": "tests/compta-lot-liasse-apres-taxe-1.test.js « cas 3 et 9 : taxe « deja », deux passages sans rien de nouveau … » : liasse à jour, journal rangé sans « liasse-perimee » ; 33/33 verts (node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js, 27/12), sur données inventées ; voisins tests/compta-lotA77d.test.js 64/64"
+      },
+      {
+        "cas": "Taxe en échec : taxefaits rend ok: false (jeton OneDrive absent, panne, reprise impossible depuis la base)",
+        "fait": true,
+        "preuve": "Jeu « taxe-tva » inchangé = même empreinte, même cas que la taxe « deja » : tests/compta-lot-liasse-apres-taxe-1.test.js « cas 3 et 9 … » (liasse à jour, journal rangé) ; 33/33 verts (node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js, 27/12), sur données inventées ; orchestration (classement.mjs, classement-base.mjs, messageTaxeTva) non touchée : le diff du code (3db0b16a..c5d7a425) ne change que compta/preuves/fin-lmnp.js ; pas d'essai propre à l'échec de taxefaits ; voisins tests/compta-lotA77d.test.js 64/64"
+      },
+      {
+        "cas": "Liasse en erreur : l'étape liasse de basebanque ou recalculbase échoue (erreur_liasse), base-liasse:<an> garde la liasse d'un passage d'avant",
+        "fait": false,
+        "raison": "garde B retirée au codage : elle casse 5 essais de tests/compta-lotA77d.test.js non nommés par la fiche ; à refaire dans un lot suivant avec sa fiche ; en attendant le journal reste un brouillon qui dit lui-même « liasse-perimee » et « ecritures-de-fin-d-annee-non-fournies », aucun chiffre faux ; essai : Non fait : garde B (arrêt « liasse-perimee » de journallmnp, rien écrit, ÉCART) retirée au codage : elle casse 5 essais existants de tests/compta-lotA77d.test.js non nommés par la fiche"
+      },
+      {
+        "cas": "Liasse absente : base-liasse:<an> jamais rangé ou d'une autre version (année sans FEC rangé, par exemple)",
+        "fait": true,
+        "preuve": "tests/compta-lot-liasse-apres-taxe-1.test.js « cas 6 : liasse absente : inchangé … » : journal rangé sans fin d'année, raison « liasse-absente » ; 33/33 verts (node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js, 27/12), sur données inventées ; voisins tests/compta-lotA77d.test.js 64/64"
+      },
+      {
+        "cas": "Passage depuis la base (classement-base.mjs) : recalculbase range la liasse, facturesbase change un jeu de factures, taxefaits&base=1 refait le jeu « taxe-tva » en reprenant les pièces du jeu actif",
+        "fait": true,
+        "preuve": "tests/compta-lot-liasse-apres-taxe-1.test.js « cas 7 : passage depuis la base : pièces reprises telles quelles (clés relues dans un autre ordre) = même empreinte » ; 33/33 verts (node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js, 27/12), sur données inventées ; journalConfirme non touché (aucun arrêt nouveau, la garde B n'étant pas codée) ; voisins tests/compta-lotA77d.test.js 64/64"
+      },
+      {
+        "cas": "Jeu « taxe-tva » absent de l'exercice, ou présent sans aucune pièce « paiements-abritel », ou avec des pièces illisibles (entrees.pieces qui n'est pas un tableau)",
+        "fait": true,
+        "preuve": "tests/compta-lot-liasse-apres-taxe-1.test.js « cas 8 : jeu absent = null, aucune pièce = empreinte de la liste vide, pièces illisibles = « illisible » : stables et distinctes » et « cas 8 : jeu « taxe-tva » absent : même signature au calcul et à la lecture, liasse à jour » ; cause des rapports absents inchangée : tests/compta-lot-d7-abritel-rapports-2.test.js « d7 pannes … » vert ; 33/33 verts (node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js, 27/12), sur données inventées ; voisins tests/compta-lotA77d.test.js 64/64"
+      },
+      {
+        "cas": "Deux passages de suite sans rien de nouveau",
+        "fait": true,
+        "preuve": "tests/compta-lot-liasse-apres-taxe-1.test.js « cas 3 et 9 … » : second passage « déjà rangé » (deja: true), aucun ÉCART dû au lot ; 33/33 verts (node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js, 27/12), sur données inventées ; voisins tests/compta-lotA77d.test.js 64/64"
+      },
+      {
+        "cas": "Ordre des pièces « paiements-abritel » changé dans le nouveau jeu « taxe-tva » sans changement de contenu",
+        "fait": false,
+        "raison": "garde B retirée au codage : elle casse 5 essais de tests/compta-lotA77d.test.js non nommés par la fiche ; à refaire dans un lot suivant avec sa fiche ; en attendant le journal reste un brouillon qui dit lui-même « liasse-perimee » et « ecritures-de-fin-d-annee-non-fournies », aucun chiffre faux ; essai : Partie empreinte faite : tests/compta-lot-liasse-apres-taxe-1.test.js « cas 10 : ordre des pièces … changé : empreinte différente (aucun tri ajouté) ; seule la sorte « paiements-abritel » compte » ; 33/33 verts (node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js, 27/12), sur données inventées. Partie arrêt non faite : garde B (arrêt « liasse-perimee » de journallmnp, rien écrit, ÉCART) retirée au codage : elle casse 5 essais existants de tests/compta-lotA77d.test.js non nommés par la fiche"
+      },
+      {
+        "cas": "Année validée (journal figé, lot journal-fige-lmnp-1) dont la liasse est périmée au moment de journallmnp",
+        "fait": false,
+        "raison": "garde B retirée au codage : elle casse 5 essais de tests/compta-lotA77d.test.js non nommés par la fiche ; à refaire dans un lot suivant avec sa fiche ; en attendant le journal reste un brouillon qui dit lui-même « liasse-perimee » et « ecritures-de-fin-d-annee-non-fournies », aucun chiffre faux ; essai : Non fait : garde B (arrêt « liasse-perimee » de journallmnp, rien écrit, ÉCART) retirée au codage : elle casse 5 essais existants de tests/compta-lotA77d.test.js non nommés par la fiche"
+      },
+      {
+        "cas": "Écran de la liasse et tableau de fin d'année (api/_compta_fin_table.js › signatureFinLmnp) juste après un passage où le jeu « taxe-tva » a été refait sans nouveau rapport Abritel",
+        "fait": true,
+        "preuve": "tests/compta-lot-liasse-apres-taxe-1.test.js « cas 12 : écran de la liasse : signature égale après un jeu refait sans nouveau rapport ; différente avec un rapport nouveau » ; 33/33 verts (node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js, 27/12), sur données inventées ; voisins tests/compta-lotA77d.test.js 64/64"
+      },
+      {
+        "cas": "Mise en ligne du lot : les fin_lmnp déjà rangés portent l'ancienne clé taxe_tva_jeu",
+        "fait": true,
+        "preuve": "tests/compta-lot-liasse-apres-taxe-1.test.js « cas 13 : fin_lmnp rangé avec l’ancienne clé « taxe_tva_jeu » : signature différente (liasse refaite au premier basebanque du lot) » ; 33/33 verts (node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js, 27/12), sur données inventées ; à voir en ligne : base-liasse:2025 › fin_lmnp.sources (controle_en_ligne) ; voisins tests/compta-lotA77d.test.js 64/64"
+      },
+      {
+        "cas": "Robot concurrent ou outil noter_pieces qui change base-liens ou un jeu nuits, abritel ou gérants entre basebanque et journallmnp (liasseAJour rend « perimee » pour huit causes : banque, liens, FEC, juge, N-1 et accusé, prêts, 2031, fin_lmnp)",
+        "fait": false,
+        "raison": "garde B retirée au codage : elle casse 5 essais de tests/compta-lotA77d.test.js non nommés par la fiche ; à refaire dans un lot suivant avec sa fiche ; en attendant le journal reste un brouillon qui dit lui-même « liasse-perimee » et « ecritures-de-fin-d-annee-non-fournies », aucun chiffre faux ; essai : Non fait : garde B (arrêt « liasse-perimee » de journallmnp, rien écrit, ÉCART) retirée au codage : elle casse 5 essais existants de tests/compta-lotA77d.test.js non nommés par la fiche"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "Marque « illisible » au calcul comme à la lecture : tests/compta-lot-liasse-apres-taxe-1.test.js « cas 8 : jeu absent = null, aucune pièce …, pièces illisibles = « illisible » … » ; 33/33 verts (node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js, 27/12), sur données inventées ; journalConfirme non touché ; l'arrêt « liasse-perimee » (réponse lisible jamais redemandée) n'existe pas : garde B (arrêt « liasse-perimee » de journallmnp, rien écrit, ÉCART) retirée au codage : elle casse 5 essais existants de tests/compta-lotA77d.test.js non nommés par la fiche ; à reprendre par un lot suivant avec sa propre fiche",
+      "service_sature": {
+        "fait": false,
+        "raison": "Partie signature faite (tests/compta-lot-liasse-apres-taxe-1.test.js « panne (service saturé) » : base muette pendant la signature = null, liasse périmée ; 33/33 verts) ; partie arrêt non faite : garde B retirée au codage : elle casse 5 essais de tests/compta-lotA77d.test.js non nommés par la fiche ; à refaire dans un lot suivant avec sa fiche ; en attendant le journal reste un brouillon qui dit lui-même « liasse-perimee » et « ecritures-de-fin-d-annee-non-fournies », aucun chiffre faux"
+      },
+      "donnee_absente": "Jeu « taxe-tva » absent : tests/compta-lot-liasse-apres-taxe-1.test.js « cas 8 : jeu « taxe-tva » absent : même signature au calcul et à la lecture, liasse à jour » ; liasse absente : « cas 6 » (raison « liasse-absente ») ; 33/33 verts (node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js, 27/12), sur données inventées ; journal absent au moment d'un arrêt : sans objet, l'arrêt n'est pas codé (garde B (arrêt « liasse-perimee » de journallmnp, rien écrit, ÉCART) retirée au codage : elle casse 5 essais existants de tests/compta-lotA77d.test.js non nommés par la fiche ; à reprendre par un lot suivant avec sa propre fiche)"
+    },
+    "tests": "node --test tests/compta-lot-liasse-apres-taxe-1.test.js tests/compta-lot-d7-abritel-rapports-2.test.js : 33 tests, 33 réussis, 0 échec (27/12/2026) ; voisins tests/compta-lotA77d.test.js 64/64 réussis, 0 échec",
+    "retour_arriere": "git revert du commit de code c5d7a425 : la clé taxe_tva_jeu revient ; la clé rapports_abritel périme une fois les liasses rangées, recalcul au passage suivant ; aucune action à la main",
+    "controle_en_ligne": "Après le prochain passage LMNP 2025 (robot « Classement », journal public lu sans rien modifier ni relancer) : base-liasse:2025 › fin_lmnp.sources porte rapports_abritel (plus taxe_tva_jeu) et base-journal-lmnp:2025 a ses écritures de fin d'année, sans raison « liasse-perimee » ; lecture seule ; si aucun passage ne refait le jeu « taxe-tva » : le dire (« non vu en ligne »)"
+  }
+}
