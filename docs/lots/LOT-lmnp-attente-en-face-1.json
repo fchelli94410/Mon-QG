@@ -2,13 +2,13 @@
  "lot": "lmnp-attente-en-face-1",
  "objet": "Compte d'attente LMNP : les paires « Opération annulée » réciproques sont lettrées ; leurs lignes ne bloquent plus la validation du journal, toutes les autres lignes d'attente bloquent comme avant",
  "auteur": "fil Vérifier Chelsy 2025 (agent ab3772ebb0586ae83 puis le fil)",
- "relecteur": "agents a2df1a0c3b84d78b6 (code), a6305914cef16f46c (1re fusion), a8344ad17fc375542 et ad8558c45c5ef53dc (2e fusion)",
+ "relecteur": "agents a2df1a0c3b84d78b6 (code), a6305914cef16f46c (1re fusion), a8344ad17fc375542 et ad8558c45c5ef53dc (2e fusion), a84f9e8df547d9be2 (3e fusion)",
  "verdict": "pro",
  "graves": 0,
  "base": "764cbb0c2c38e59df21b47061ba2688dc7438d6c",
- "relu": "6abc3ce72ccfa4cb499a5c168e7a643b4e38f914",
+ "relu": "b5ee2c3c1198f3b24664bdc6f8bbf3f0d83b88b8",
  "rapport": "docs/lots/LOT-lmnp-attente-en-face-1-relecture.md",
- "rapport_sha256": "638686b979af686fe33f463fd1657658a39614534ea56f7b4888db0393edbd33",
+ "rapport_sha256": "4792c7722f3cbe9ac924d09a90ee908962310e23b57d4388d429f0f8e0f8ba88",
  "refus": [
   {
    "raison": "2e fusion de la recette (a1c7e865) : un commentaire « // » rendait inactive une assertion de tests/ouverture-source-branche.test.js:69 ; corrigé (601f176a) et relu « pro »"
@@ -75,7 +75,7 @@
    "service_sature": "sans objet : calcul en mémoire sur le journal ; base injoignable = cas illisible",
    "donnee_absente": "tests/lmnp-attente-en-face-1.test.js, « panne : base partielle » et « panne : compte d'attente absent du réglage » : aucune annulation ni groupe, blocage comme avant"
   },
-  "tests": "npm test complet sur e429fb01 : 10503 tests, 0 échec ; sur la 2e fusion a1c7e865 : 10613 tests, 10360 réussis, 0 échec (sautés : hors poste), sorties .mjs OK ; correctif 601f176a : assertion rétablie, verte",
+  "tests": "npm test complet sur la 3e fusion 97ac3a08 : 10673 tests, 10420 réussis, 0 échec (sautés : hors poste), sorties .mjs OK",
   "retour_arriere": "git revert du commit de code e429fb01 (avec sa fiche) ; aucune donnée en base n'est modifiée par le lot, le robot Classement réécrit le jeu au passage suivant",
   "controle_en_ligne": "Après le prochain passage du robot Classement LMNP 2025, lecture seule par clé exacte base-journal-lmnp:2025 : lettrage du compte d'attente = 5 groupes de 2 sources, somme nulle chacun ; les autres lignes sans lettre avec la raison de leur ligne au journal ; journal sans champ annulations ; jugement du journal : les 10 lignes ne comptent plus dans « référence de la ligne en face non rangée », les autres oui ; attente-non-soldee présente ; journaux FCI et Chelsy inchangés"
  }
