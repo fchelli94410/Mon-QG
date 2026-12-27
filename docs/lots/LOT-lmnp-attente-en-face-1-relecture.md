@@ -3,7 +3,7 @@ Verdict : pro
 Lot lmnp-attente-en-face-1 (étape 77 g7) : paires « Opération annulée » du compte d'attente LMNP lettrées.
 Relecteur indépendant : agent a2df1a0c3b84d78b6 (expert-comptable et lead développeur), lecture seule, 27/12/2026. Auteur : fil « Vérifier Chelsy 2025 » (agent ab3772ebb0586ae83 puis le fil).
 base : 764cbb0c2c38e59df21b47061ba2688dc7438d6c
-relu : a0fb1e683c780e10f553c552980f3d54adcc0326 (code e429fb013e2c08d732035c32894f6c13b2cf9714, fusion de la recette d807238c9e0c1b1c50b0d92f1d83daeef075bc59, essais refaits)
+relu : 6abc3ce72ccfa4cb499a5c168e7a643b4e38f914 (code e429fb013e2c08d732035c32894f6c13b2cf9714, fusions de la recette d807238c9e0c1b1c50b0d92f1d83daeef075bc59 et a1c7e865122feda7c3c00e0919c919269c8a2550, correctif 601f176a608aed94e4ce3ca1c205ac0299b89a50, essais refaits)
 Essais relus : docs/essais/LOT-lmnp-attente-en-face-1.json (c14221840353f709bc367e6e6c019a5ac70f89a1).
 
 Lancé par le relecteur : bash tests/syntaxe.sh OK ; node --test sur lmnp-attente-en-face-1, journal-validable, forme-journaux, compta-lotA77ls, compta-lotA77lc, compta-lotA77g1, compta-lotA77n : 130 réussis, 0 échec ; script jetable sur le monde d'essai tests/monde-sans-justificatif.js : journal rangé sans champ annulations, lettrage rangé avec le compte d'attente et la famille annulations.
@@ -32,3 +32,9 @@ Fusion de origin/recette (relecteur indépendant agent a6305914cef16f46c, lectur
 - Pas de conflit logique : le gel du journal LMNP (journal-fige-lmnp) ne lit que les écritures et l'empreinte, inchangées ; aucune liste figée ne cite les anciennes versions.
 - Tests : syntaxe OK ; 141 réussis, 0 échec (lot, A77n, A77g1, journal-validable, forme-journaux, journal-fige-lmnp, journal-fige).
 - FAIBLE : titre de tests/compta-lotA77g1.test.js:73 dit encore 17 et 37.
+
+2e fusion de origin/recette (66d54ba7 : ouverture-source-2, prets-differes-2), commit a1c7e865122feda7c3c00e0919c919269c8a2550 :
+- Relecteur agent a8344ad17fc375542 : « non », 1 GRAVE : tests/ouverture-source-branche.test.js:69, un commentaire « // » ajouté rendait inactive l'assertion assert.ok(VERSIONS.includes(VERSION_OUVERTURE_SOURCE)). Le reste jugé bon (écart avec la fusion automatique limité aux versions base-39 / journal-lmnp-18 ; code d'ouverture-source-2 et branchement du lot présents ; 216 tests verts).
+- Correctif 601f176a608aed94e4ce3ca1c205ac0299b89a50 : commentaire fermé « /* … */ », assertion rétablie. Essais refaits 6abc3ce72ccfa4cb499a5c168e7a643b4e38f914.
+- Relecteur agent ad8558c45c5ef53dc : « pro », 0 GRAVE, 0 MOYEN, 0 FAIBLE ; aucune assertion retirée ni affaiblie ; 106 tests verts sur les 5 fichiers touchés.
+- npm test complet sur a1c7e865 : 10613 tests, 10360 réussis, 0 échec ; le correctif ne fait que rétablir une assertion, verte (10 réussis sur ouverture-source-branche).
