@@ -8,8 +8,8 @@ name: Sauvegarde de la base
 # 05/12 (faille A14) : chaque nuit, la copie est restaurée dans une base vide et comparée ; restauration ratée = robot en échec.
 # 22/12 (panne du passage 44) : chaque lecture de Mon QG passe par scripts/lire-qg.sh (jeton et réponse redemandés, 6 essais) : une réponse ratée n'arrête plus tout. Signalements : pas répétés.
 # 22/12 (lot sauvegarde-directe, offre Vercel gratuite) : la base est lue par le relais Supabase (scripts/lire-base.mjs, jeton GitHub, lecture seule),
-# plus par l'appli Vercel ; mêmes pages, même masquage (api/_garde.js). Seuls « noter » et « signaler » (écritures) passent encore par l'appli :
-# en pause ou en panne, ils donnent un avertissement et la sauvegarde reste bonne. Retour à l'ancienne voie : choix « voie » au lancement à la main.
+# plus par l'appli Vercel ; mêmes pages, même masquage (api/_garde.js). « signaler » (écriture) passe encore par l'appli Vercel seule ;
+# « noter » y passe d'abord, puis par l'appli de secours. En pause ou en panne : un avertissement, et la sauvegarde reste bonne. Retour à l'ancienne voie : choix « voie » au lancement à la main.
 # Export complet : le dimanche (heure de Paris) ou à la demande, plus chaque nuit (5 Go par mois gratuits chez Supabase).
 # 07/12 : ce robot ne fait plus que copie, restauration et artefacts. Les contrôles compta (contrôle du contrôle V8, bout en
 # bout, papiers, RIB, texte des fonctions) sont dans .github/workflows/controles-nuit.yml (rouges chaque nuit, ils rendaient
@@ -179,7 +179,13 @@ jobs:
       - name: Noter la sauvegarde réussie (porte d'écriture compta, 26 h au plus ; SEC1)
         run: |
           set -o pipefail
-          bash scripts/lire-qg.sh --budget 300 --data-urlencode op=garde --data-urlencode quoi=sauvegarde-faite | jq -ce 'select(.ok) | {ok, quand}' || echo "::warning::sauvegarde bonne mais pas notée dans l'appli (en pause ou en panne)"
+          # lot sauvegarde-secours-1 (27/12/2026) : Vercel coupé ou muet = l'appli de secours, qui écrit dans la même base ; 5 min au plus chacune
+          for SITE in https://mon-qg.vercel.app https://mon-qg-secours.onrender.com; do
+            if QG_URL="$SITE/api/home" bash scripts/lire-qg.sh --budget 300 --data-urlencode op=garde --data-urlencode quoi=sauvegarde-faite | jq -ce 'select(.ok == true) | {ok, quand}'; then
+              echo "sauvegarde notée par $SITE"; exit 0
+            fi
+          done
+          echo "::warning::sauvegarde bonne mais pas notée dans l'appli (en pause ou en panne), ni dans l'appli de secours"
       # texte des fonctions gardé avec la sauvegarde ; sa comparaison à docs/fonctions-memoire.sql est dans controles-nuit.yml
       - name: Texte des fonctions de la base (gardé avec la sauvegarde)
         if: always() && steps.copie.outcome != 'skipped'
