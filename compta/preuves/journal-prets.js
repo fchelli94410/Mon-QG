@@ -16,8 +16,9 @@ import { LECTEURS_ATTESTATION, dansPeriode, differesProuves, entreeInvalide, len
 import { interetsTableau, lireAttestationInterets } from './prets-interets.js';
 import { partCentimes, refusPart } from './quote-part.js';
 import { apparierCredits, fenetre, refusVigueur, sousCompte } from './prets-echeances.js';
+import { CODES } from './causes.js';
 
-export const VERSION_JOURNAL_PRETS = 'journal-prets-6';
+export const VERSION_JOURNAL_PRETS = 'journal-prets-7';
 /** débuts de source réservés à ces écritures (refusés dans les écritures reçues) */
 export const SOURCES_PRETS = ['echeance|', 'echeance-differee|'];
 const SANS_DEBIT = 'échéance imprimée non nulle sans débit à la règle du prêt : non débitée dans l\'exercice';
@@ -60,13 +61,13 @@ function periodeLisible(/** @type {any} */ x) {
   return Object.values(x).every(dateOk) && !(x.du && x.au && x.du > x.au);
 }
 
-/** attestation d'intérêts déclarée : null si elle confirme les tableaux (ou s'il n'y en a pas), sinon la raison */
+/** attestation d'intérêts déclarée : null si elle confirme les tableaux (ou s'il n'y en a pas), sinon { texte, code } (lot g4-prets-1) */
 function attestationContraire(/** @type {any[]} */ ts, /** @type {any} */ lus, /** @type {number} */ an, /** @type {number} */ interets) {
   for (const t of ts.filter((x) => LECTEURS_ATTESTATION.includes(x.lecteur))) {
     const l = lus[t.pret], bloc = t.bloc_debut || t.bloc_pret ? { debut: t.bloc_debut, pret: t.bloc_pret } : null;
     const a = l && typeof l.texte === 'string' && !entreeInvalide(t, lus, {}, true) ? lireAttestationInterets(l, an, t.libelle_interets, t.libelle_montant, bloc) : null;
-    if (!a || !a.ok) return 'attestation d\'intérêts de la banque non lue';
-    if (a.interets !== interets) return 'attestation d\'intérêts de la banque différente des tableaux';
+    if (!a || !a.ok) return { texte: 'attestation d\'intérêts de la banque non lue', code: 'montant-incertain' };
+    if (a.interets !== interets) return { texte: 'attestation d\'intérêts de la banque différente des tableaux', code: 'montant-incertain' };
   }
   return null;
 }
@@ -137,7 +138,20 @@ function partager(/** @type {any[]} */ ech, /** @type {any} */ q, hors = false, 
 /** solde d'ouverture d'un compte (débit − crédit, tous auxiliaires) ; null = à-nouveaux non fournis */
 const soldeOuvert = (/** @type {Map<string, number> | null | undefined} */ m, /** @type {string} */ c) => (m ? [...m].filter(([k]) => k.split('|')[0] === c).reduce((t, [, s]) => t + s, 0) : null);
 
-const jambe = (/** @type {string} */ compte, /** @type {number} */ m, /** @type {string | null} */ raison = null) => ({ compte, debit: Math.max(m, 0), credit: Math.max(-m, 0), statut: raison ? 'a-prouver' : 'reliee', raison });
+/** lot g4-prets-1 : chaque doute d'une jambe = { texte, code } d'une même table ; codes sans doublon, dans l'ordre ; code absent ou hors
+ * de config/causes.json = cause-inconnue (bloque) ; aucun doute = pas de causes @param {{ texte: string, code?: string }[]} doutes @param {string} ref */
+export const causesJambe = (doutes, ref) => {
+  if (!doutes.length) return undefined;
+  const codes = doutes.map((d) => (d.code && CODES.has(d.code) ? d.code : 'cause-inconnue'));
+  return [...new Set(codes)].map((code) => ({ code, ref }));
+};
+const D_FRAIS = { texte: FRAIS_DIFFERES, code: 'detail-a-sortir' }, D_PREMIERE = { texte: PREMIERE, code: 'periode-a-prouver' }, D_RENDU = { texte: RENDU, code: 'remboursement-possible' }, D_ASSURANCE = { texte: ASSURANCE, code: 'compte-a-confirmer' };
+/** @param {string} compte @param {number} m @param {{ texte: string, code?: string }[]} doutes @param {string} ref source de l'OD */
+const jambe = (compte, m, doutes, ref) => {
+  const raison = doutes.map((d) => d.texte).join(' ; ') || null, j = /** @type {any} */ ({ compte, debit: Math.max(m, 0), credit: Math.max(-m, 0), statut: raison ? 'a-prouver' : 'reliee', raison });
+  if (raison) j.causes = causesJambe(doutes, ref);
+  return j;
+};
 
 function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {any} */ e) {
   const { cfg, blocage } = e, c164 = p.comptes[0], out = { od: /** @type {any[]} */ ([]), partagees: /** @type {string[]} */ ([]), raisons: /** @type {[string, string][]} */ ([]) };
@@ -170,12 +184,12 @@ function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {an
   const premiere = (ech.find((/** @type {any} */ x) => x.charge) || {}).date;
   let nonDebitees = 0, rendues = 0;
   out.partagees.push(...apparies);
-  const lib = 'Partage de l\'échéance de prêt', raison661 = (/** @type {any} */ x) => [blocage, x.date === premiere ? PREMIERE : null, x.rendu ? RENDU : null, r.raison661, x.varie && !x.sansFrais ? FRAIS_DIFFERES : null].filter(Boolean).join(' ; ') || null;
+  const lib = 'Partage de l\'échéance de prêt', raison661 = (/** @type {any} */ x) => [blocage ? { texte: blocage, code: 'ouverture-non-soldee' } : null, x.date === premiere ? D_PREMIERE : null, x.rendu ? D_RENDU : null, r.raison661, x.varie && !x.sansFrais ? D_FRAIS : null].filter(Boolean);
   // paye : montant de banque écrit au 164 pour cette échéance (0 sans banque) ; différés hors du restant dû : 1648 du prêt
   const ecrire = (/** @type {string} */ source, /** @type {any} */ x, /** @type {any} */ y, /** @type {number} */ prive, /** @type {number} */ paye) => {
-    const doute = x.rendu ? RENDU : null, jambes = [jambe(cfg.interets, y.charge, raison661(x)), jambe(cfg.assurance_pret, y.assurance, [doute, ASSURANCE].filter(Boolean).join(' ; ')), jambe(cfg.exploitant, prive, doute)];
-    if (hors) jambes.push(jambe(cd, -y.varie, doute), jambe(c164, -(paye - y.capital), doute));
-    else jambes.push(jambe(c164, -(y.charge + y.assurance + prive), doute));
+    const doute = x.rendu ? [D_RENDU] : [], jambes = [jambe(cfg.interets, y.charge, raison661(x), source), jambe(cfg.assurance_pret, y.assurance, [...doute, D_ASSURANCE], source), jambe(cfg.exploitant, prive, doute, source)];
+    if (hors) jambes.push(jambe(cd, -y.varie, doute, source), jambe(c164, -(paye - y.capital), doute, source));
+    else jambes.push(jambe(c164, -(y.charge + y.assurance + prive), doute, source));
     const ok = jambes.filter((j) => j.debit || j.credit);
     if (ok.length) out.od.push({ journal: cfg.journal_prets.code, journalLib: cfg.journal_prets.lib, date: x.date, piece: source, source, lib, lignes: ok });
     t.interets += y.charge; t.assurance += y.assurance; t.capital += y.capital; t.part_privee += prive;
