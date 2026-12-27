@@ -4,9 +4,10 @@
 import { partNuits } from './regularisation.js';
 import { LONG_SEJOUR } from './sejours-a-recevoir.js';
 
-/** raison portée par la ligne du compte de la plateforme : ce qui y reste après le versement entier, ou sans versement dans l'exercice */
+/** raison portée par la ligne du compte de la plateforme : ce qui y reste après le versement entier ; un versement daté
+ * d'avant l'exercice peut arriver en banque avant ou après le 1er janvier */
 export const PART_AVANT = 'séjour partagé par nuits : la part des nuits d\'avant reste au compte de la plateforme, à prouver';
-export const PART_PAYEE_AVANT = 'séjour partagé par nuits : versé avant l\'exercice, la part de l\'exercice reste au compte de la plateforme, à prouver';
+export const PART_PAYEE_AVANT = 'séjour partagé par nuits, versement daté d\'avant l\'exercice : la part d\'avant ou celle de l\'exercice reste au compte de la plateforme, selon la date du crédit en banque, à prouver';
 
 /** part des nuits d'avant l'exercice d'un séjour à cheval sur l'ouverture ; null = pas de partage : doute sur la ligne, numéro absent ou sur
  * plusieurs lignes de séjour, net nul ou négatif, long séjour Airbnb peut-être payé par mensualités

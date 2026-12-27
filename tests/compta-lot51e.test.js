@@ -766,7 +766,7 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'la famille est dite incomplète',
       'profil principal : la ligne du compte de la plateforme reste à prouver',
       'versé avant l\'exercice : trois lignes à prouver, avec la raison du versement hors de l\'exercice',
-      'profil principal : la raison dit que c\'est la part de l\'exercice qui reste',
+      'profil principal : versement daté d\'avant l\'exercice, la raison dit que la part qui reste dépend de la date du crédit en banque',
       'taxe Booking imprimée à zéro : montant hors taxe pas sûr, aucun partage',
       'sans partage, le séjour écrit en entier garde sa réserve « nuits d\'un autre exercice »',
       'Airbnb de 28 nuits : jamais partagé',

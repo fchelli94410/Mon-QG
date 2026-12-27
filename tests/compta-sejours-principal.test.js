@@ -13,7 +13,7 @@ import { lecteurFacture } from '../compta/faits/factures.js';
 
 const req = createRequire(import.meta.url), LMNP = req('../config/journal-entites.json').lmnp, PLAN = req('../config/plan-comptable-lmnp.json').recettes, AN = 2031;
 const [N1, N2] = Object.keys(PLAN), C1 = PLAN[N1].compte, C2 = PLAN[N2].compte, BK = 'booking-saint-maurice', { airbnb: KA, abritel: KB } = LMNP.intermediaires, REPRISE = 'Régularisation de la résolution';
-const PART = 'séjour partagé par nuits : la part des nuits d\'avant reste au compte de la plateforme, à prouver', PAYE_AVANT = 'séjour partagé par nuits : versé avant l\'exercice, la part de l\'exercice reste au compte de la plateforme, à prouver';
+const PART = 'séjour partagé par nuits : la part des nuits d\'avant reste au compte de la plateforme, à prouver', PAYE_AVANT = 'séjour partagé par nuits, versement daté d\'avant l\'exercice : la part d\'avant ou celle de l\'exercice reste au compte de la plateforme, selon la date du crédit en banque, à prouver';
 const AUTRES = 'séjour partagé par nuits : autre versement d\'un exercice précédent non lu', ENTIER = /nuits d'un autre exercice comprises/;
 const PAY = (date, lignes) => [{ date, devise: 'EUR', champs: { type: 'Payout', verse: lignes.reduce((t, l) => t + l[3] - (l[4] || 0), 0) } }, ...lignes.map(([code, debut, fin, brut, frais, x = {}]) => ({ date, devise: 'EUR', reference: code, champs: { type: 'Réservation', statut: 'Ancien voyageur', debut, fin, revenus_bruts: brut, frais_service: frais, montant_ligne: brut - (frais || 0), colonnes_taxe: 'taxes_reversees', taxes_reversees: 120, ...x } }))]; // inventé
 const EXPORT = (v) => v.flat().map((x, i) => [`fait:airbnb:${'a'.repeat(64)}:o${i + 1}:v`, x]).reverse(); // la base ne rend pas l'ordre du texte
@@ -57,7 +57,7 @@ test('Airbnb : trois nuits avant, deux après, versement en banque : part de l\'
   assert.deepEqual(f.nuits_avant, [{ source: r.od[0].source.split('|')[2], brut: 6000, net: 5400, nuits_avant: 3, nuits: 5 }]); assert.deepEqual(fam(r, 'abritel').nuits_avant, []); // inventé
 });
 
-test('doute sur le seul paiement : partagé, trois lignes à prouver ; versé avant l\'exercice : le compte garde la part de l\'exercice', () => {
+test('doute sur le seul paiement : partagé, trois lignes à prouver ; versement daté d\'avant l\'exercice : la raison ne dit pas laquelle des deux parts reste', () => {
   const cas = [[{ banque: [] }, /introuvable/, PART], [{ banque: [CR('2031-01-05', 9000), CR('2031-01-06', 9000)] }, /ambigu|plusieurs/, PART], [{ x: { airbnbAutres: null } }, /autre profil non lus/, PART], [{ air: [PAY('2030-12-30', [HA()])] }, /hors de l'exercice/, PAYE_AVANT]]; // inventé
   for (const [o, re, fin] of cas) { const r = R({ ...OK, ...o }), l = jambes(r, 'HA'); assert.deepEqual(l.map((y) => y.slice(0, 3)), [[KA, 3600, 'a-prouver'], ['622620', 400, 'a-prouver'], [C1, -4000, 'a-prouver']]); for (const y of l) { assert.match(y[3], re); assert.doesNotMatch(y[3], ENTIER); assert.equal(y[3].endsWith(fin), y[0] === KA); } assert.equal(fam(r).brut_prouve, 0); assert.ok(fam(r).raisons.includes(fin)); } // inventé
 });
@@ -127,13 +127,13 @@ test('facture Booking du mois : jamais partagée ; l\'autre séjour du versement
   r = R({ ...OK, x: { ouvertures: [{ compte: '418100', debit: 5400, credit: 0 }] } }); assert.deepEqual(montants(r, 'HA'), [3600, 400, -4000]); assert.ok(fam(r).raisons.some((x) => /créance ouverte/.test(x))); // inventé
 });
 
-test('lettre et somme due : versé dans l\'exercice, l\'écart est la part nette d\'avant ; versé avant, la part nette de l\'exercice ; l\'autre versement garde sa lettre', () => {
+test('lettre et somme due : crédit en banque dans l\'exercice, l\'écart est la part nette d\'avant, même si le versement est daté d\'avant ; crédit d\'avant, la part nette de l\'exercice ; l\'autre versement garde sa lettre', () => {
   const autre = PAY('2031-05-16', [['H1', '2031-05-12', '2031-05-15', 5000, 500]]), ligne = (rang, date, montant) => ({ compte: 'X', releve: 'r', rang, date, montant, libelle: 'VIR airbnb' }); // inventé
-  for (const [paye, lignes, ecart] of [['2031-01-04', [ligne(1, '2031-01-05', 9000), ligne(2, '2031-05-17', 4500)], -5400], ['2030-12-30', [ligne(2, '2031-05-17', 4500)], 3600]]) { // inventé
+  for (const [paye, lignes, ecart] of [['2031-01-04', [ligne(1, '2031-01-05', 9000), ligne(2, '2031-05-17', 4500)], -5400], ['2030-12-31', [ligne(1, '2031-01-02', 9000), ligne(2, '2031-05-17', 4500)], -5400], ['2030-12-30', [ligne(2, '2031-05-17', 4500)], 3600]]) { // inventé
     const e = E({ air: [PAY(paye, [HA()]), autre], x: { banque: lignes } }); e.classement = lignes.map((l) => ({ ...CR(l.date, l.montant), id: `X|r|${l.rang}#0` }));
     const od = ecrituresPlateformes(e).od, banque = lignes.map((l) => ({ source: `X|r|${l.rang}`, date: l.date, piece: '', origine: 'banque', lignes: [{ compte: KA, debit: 0, credit: l.montant }] }));
     const ecritures = [...od, ...banque], solde = ecritures.flatMap((x) => x.lignes).filter((l) => l.compte === KA).reduce((t, l) => t + l.debit - l.credit, 0), balance = { [KA]: { solde } }, journal = { ecritures, balance, raisons: [] };
     const t = lettrageLmnp({ ...e, comptes: { airbnb: KA }, journal }); assert.equal(t.erreur, undefined); assert.deepEqual(t.comptes[0].groupes.map((g) => g.sources), [[od.find((o) => o.piece === 'H1').source, 'X|r|2']]);
-    const [d] = avecSommesDues(restesIntermediaires({ airbnb: KA }, balance, []), { ...e, journal }); assert.deepEqual([d.du, d.ecart], [0, ecart]); // inventé
+    const [d] = avecSommesDues(restesIntermediaires({ airbnb: KA }, balance, []), { ...e, journal }); assert.deepEqual([d.du, d.ecart], [0, ecart]); assert.match(od.find((o) => o.piece === 'HA').lignes[0].raison, paye < '2031' ? /selon la date du crédit en banque/ : /la part des nuits d'avant reste/); // inventé
   }
 });
