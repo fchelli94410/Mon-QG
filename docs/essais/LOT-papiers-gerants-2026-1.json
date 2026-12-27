@@ -1,11 +1,11 @@
 {
  "lot": "papiers-gerants-2026-1",
- "code": "57a94ef69fa0c402a61a3cd50686fce1add5824f",
+ "code": "2939a0caff65f5c801242ea3fc675ec98895095c",
  "cas": [
   {
    "cas": "Compte rendu du studio sous un nom nouveau, ou sans le nom du gérant",
    "conforme": true,
-   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « en-tête » et « règles » : noms nouveaux ouverts et lus au mois imprimé ; même tri essayé à part sur 13 vrais papiers 2026, tous au bon endroit et au bon mois"
+   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « en-tête » et « règles » : noms nouveaux ouverts et lus au mois imprimé ; même tri essayé à part, hors du dépôt, sur 13 vrais papiers 2026, tous au bon endroit et au bon mois"
   },
   {
    "cas": "Compte rendu du studio qui porte le nom du récapitulatif, et l'inverse",
@@ -65,7 +65,7 @@
   {
    "cas": "Période imprimée absente, impossible, double ou sur deux mois",
    "conforme": true,
-   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « période » : absente, impossible, double, à cheval = à prouver. Limite : une période de plusieurs mois au nom d'une autre année est écartée sans être dite, les mois restent dits absents"
+   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « période » : absente, impossible, double, à cheval = à prouver ; « rangement : autre année » : période de plusieurs mois qui touche l'exercice, au nom d'une autre année, à prouver dans le jeu et chez le juge"
   },
   {
    "cas": "Tous les papiers écartés",
@@ -75,7 +75,7 @@
   {
    "cas": "Passage 2025, dossier 2026 plein de noms nouveaux",
    "conforme": true,
-   "resultat": "Robot entier, ancien et nouveau code devant le même OneDrive simulé, année 2025, dossier 2026 plein de noms nouveaux : mêmes appels, mêmes sorties, six jeux identiques ; tests/compta-lot-papiers-gerants-2026-1.test.js, « 2025 » : aucune clé neuve"
+   "resultat": "Essai à part, hors du dépôt : robot entier, ancien et nouveau code devant le même OneDrive simulé, année 2025, dossier 2026 plein de noms nouveaux : mêmes appels, mêmes sorties, six jeux identiques ; tests/compta-lot-papiers-gerants-2026-1.test.js, « 2025 » : aucune clé neuve"
   }
  ]
 }
