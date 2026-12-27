@@ -1,6 +1,6 @@
 {
   "lot": "tableau-report-1",
-  "code": "661300408bb5cc72823283cff217ea9330066d49",
+  "code": "00a3aba976ced9a8a6e2bc33fb032a27c374651d",
   "cas": [
     {
       "cas": "Vrai tableau du cabinet au 31/12/2025 et vraie ouverture 2026 « egal-depose » (exercice clos 2025, date 2026-01-01) : chaque compte d'immobilisation amortissable égal en valeur (débit − crédit de l'ouverture), chaque compte d'amortissement égal en cumul (crédit − débit), terrains égaux, égalité stricte au centime et des chaînes de compte exactes",
@@ -55,7 +55,7 @@
     {
       "cas": "Autre compte de classe 2 dans l'ouverture (20, 23 en cours, 26, 27, 29, ou 21/28 hors des paires)",
       "conforme": true,
-      "resultat": "Test TR1-7 : comptes 20, 23, 27, 29 et 21/28 hors paires refusés avec le compte ; vraie ouverture : aucun autre compte de classe 2"
+      "resultat": "Test TR1-7 (comptes inventés raccourcis après le contrôle des valeurs de branche) : comptes 205, 231, 271, 291, 219, 289 refusés avec le compte ; vraie ouverture : aucun autre compte de classe 2"
     },
     {
       "cas": "Résultat donné tel quel à dotationsJours (lot A28a)",
