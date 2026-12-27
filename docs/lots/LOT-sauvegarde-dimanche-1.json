@@ -1,0 +1,87 @@
+{
+  "lot": "sauvegarde-dimanche-1",
+  "auteur": "Claude (fil Contrôler la sécurité des données)",
+  "relecteur": "agent aa972c96974207622, indépendant",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "0b0949a4b014a3aaf40f5558bb294a6dbaec97da",
+  "relu": "e69375a3e4791f9aba682d3ee22043545e532516",
+  "rapport": "docs/lots/LOT-sauvegarde-dimanche-1-relecture.md",
+  "rapport_sha256": "7c640455c1b68567c5b46b0fcc27fae2c91fde19f2d5d68d8e7bddfce920841d",
+  "refus": [],
+  "fin": {
+    "points": [
+      {
+        "demande": "Pouvoir lancer à la main, un dimanche, la sauvegarde ordinaire sans refaire l'export complet déjà fait la nuit",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js « dimanche, sans_export » et tests/garde-fou-transfert.test.js « dimanche après l'export »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Dimanche, lancement à la main, case cochée",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js « dimanche, sans_export »"
+      },
+      {
+        "cas": "Dimanche, passage prévu de la nuit (aucune case)",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js « dimanche, sans_export »"
+      },
+      {
+        "cas": "Dimanche, lancement à la main sans la case",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js « dimanche, sans_export »"
+      },
+      {
+        "cas": "Un autre jour, case cochée",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js « dimanche, sans_export »"
+      },
+      {
+        "cas": "Case cochée avec « export » ou « allegement »",
+        "fait": true,
+        "preuve": "Relu ; tests/garde-fou-transfert.test.js « robot : décision après le jour »"
+      },
+      {
+        "cas": "Case cochée, mais le plafond du jour est trop bas même pour une copie ordinaire",
+        "fait": true,
+        "preuve": "tests/garde-fou-transfert.test.js « dimanche après l'export », refus après une seconde copie"
+      },
+      {
+        "cas": "La nuit du dimanche a raté et la case est cochée à la main",
+        "fait": false,
+        "raison": "Étudié seulement ; c'est dit dans le texte de la case"
+      },
+      {
+        "cas": "Case cochée avant le passage de la nuit du dimanche",
+        "fait": true,
+        "preuve": "tests/garde-fou-transfert.test.js « dimanche après l'export »"
+      },
+      {
+        "cas": "Second lancement avec la case, le même dimanche, après l'export et une copie",
+        "fait": true,
+        "preuve": "tests/garde-fou-transfert.test.js « dimanche après l'export »"
+      },
+      {
+        "cas": "Case cochée avec « comparer »",
+        "fait": true,
+        "preuve": "tests/garde-fou-transfert.test.js « dimanche après l'export »"
+      },
+      {
+        "cas": "Relance du passage prévu de la nuit",
+        "fait": false,
+        "raison": "Étape essayée sans la case ; une vraie relance GitHub n'a pas été faite"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/sauvegarde-directe.test.js « dimanche, sans_export » : vide ou autre texte, export gardé",
+      "service_sature": "Inchangé : garde-fou, liste illisible = refus à la main (tests/garde-fou-transfert.test.js)",
+      "donnee_absente": "Inchangé : état de la veille absent = lecture entière, comprise dans les 42 Mo"
+    },
+    "tests": "npm test complet le 27/12 : tests 10848,pass 10595,fail 0,skipped 253",
+    "retour_arriere": "git revert du lot, ou ne pas cocher la case",
+    "controle_en_ligne": "Passage à la main ce dimanche avec la case : accordé, restauration identique, date « sauvegarde » notée par l'appli de secours"
+  },
+  "regles_comptables": "aucune : robot de sauvegarde, aucun calcul"
+}

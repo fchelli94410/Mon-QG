@@ -150,6 +150,14 @@ test('fin : plus gros que prévu = rouge mais compté ; compte abîmé = rouge, 
   writeFileSync(dossier + '/sortie', ''); f = await fin({ COPIE: 'skipped' }); assert.equal(f.code, 0); assert.match(f.texte, /arrêté avant la copie/); assert.equal(readFileSync(dossier + '/sortie', 'utf8'), '', 'accord, puis panne avant la copie : rien n’est compté');
 });
 
+test('dimanche après l’export : une copie ordinaire de plus tient, un second export, une seconde copie ou « comparer » non ; avant la nuit, sa place reste gardée', () => {
+  const nuit = /** @type {[string, number, boolean]} */ (['2026-12-27T02:05:00Z', 101, true]), quand = '2026-12-27T08:30:00Z';
+  assert.equal(juger(quand, {}, [nuit]).ok, true);
+  for (const o of [{ complete: true }, { comparer: true }]) assert.equal(juger(quand, o, [nuit]).raison, 'plafond du jour');
+  assert.equal(juger('2026-12-27T10:00:00Z', {}, [nuit, ['2026-12-27T08:40:00Z', 31]]).raison, 'plafond du jour');
+  assert.equal(juger('2026-12-27T00:30:00Z').ok, true); assert.equal(juger('2026-12-27T00:30:00Z', {}, [['2026-12-27T00:10:00Z', 31]]).raison, 'plafond du jour');
+});
+
 test('le vrai départ : relance d’une nuit refusée quand le jour est plein ; comparer ajouté au compte', async () => {
   faux.liste = [piece(1, 'transfert-supabase-130000000-nuit-1')];
   assert.equal((await debut({ GITHUB_RUN_ATTEMPT: '2' })).code, 1); assert.equal((await debut()).code, 0);

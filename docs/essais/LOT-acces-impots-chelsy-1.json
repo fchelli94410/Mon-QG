@@ -1,0 +1,71 @@
+{
+ "lot": "acces-impots-chelsy-1",
+ "code": "41793b5606f96f29fdf38b92ea7c560e4c06132a",
+ "cas": [
+  {
+   "cas": "Au 27/12/2026, courrier pas encore ouvert dans l'appli",
+   "conforme": true,
+   "resultat": "Agenda de Chelsy rendu au 27/12/2026 : ligne au 25/02/2027, « à venir », lien impots.gouv, « toi »"
+  },
+  {
+   "cas": "À partir du 26/01/2027, code toujours pas saisi",
+   "conforme": true,
+   "resultat": "Au 25/01/2027 : aucun rappel ; au 26/01/2027 : « proche » et rappelée"
+  },
+  {
+   "cas": "Le 26/02/2027, code pas saisi",
+   "conforme": true,
+   "resultat": "Au 26/02/2027 : « en retard », rappelée ; quatrième étape : nouvelle demande après le 25/02/2027"
+  },
+  {
+   "cas": "Code saisi : la date est écrite dans « fait »",
+   "conforme": true,
+   "resultat": "« fait » rempli : « faite », aucun rappel"
+  },
+  {
+   "cas": "25/02/2027 est un jeudi ouvré, mais le délai est un maximum : jamais reporté au jour ouvré suivant",
+   "conforme": true,
+   "resultat": "Date égale au jour de demande lu dans la source + 60 jours"
+  },
+  {
+   "cas": "Jour d'enregistrement de la demande par le service des impôts pas relu par ce fil",
+   "conforme": true,
+   "resultat": "confirmee false : date dite estimée ; la source dit d'où vient le jour de la demande"
+  },
+  {
+   "cas": "Dépôt public : numéro de la demande et code d'activation",
+   "conforme": true,
+   "resultat": "Ligne et règle quiFait contrôlées : aucun numéro ni code ; deux contre-exemples inventés refusés"
+  },
+  {
+   "cas": "Code reçu par courrier confondu avec le mot de passe",
+   "conforme": true,
+   "resultat": "Première étape : « ce n'est pas le mot de passe » ; aucun message ne demande le code"
+  },
+  {
+   "cas": "Obligations des sociétés suivies (liste fermée de quinze)",
+   "conforme": true,
+   "resultat": "Essais de l'agenda des sociétés, du registre et des écrans : 0 échec avec cette ligne sans obligation"
+  },
+  {
+   "cas": "Courrier jamais reçu (perdu ou envoyé à une ancienne adresse du siège)",
+   "conforme": true,
+   "resultat": "Troisième étape : vérifier l'adresse du siège puis refaire la demande, aucun délai postal"
+  },
+  {
+   "cas": "La 2777 de décembre se dépose le 15/01/2027 depuis l'espace professionnel, avant le premier rappel de cette ligne",
+   "conforme": true,
+   "resultat": "Titre « dès réception », deuxième étape sur la 2777 du 15/01/2027"
+  },
+  {
+   "cas": "Qui le fait : ligne sans obligation",
+   "conforme": true,
+   "resultat": "Agenda : faitPar « toi », geste « taper le code reçu par courrier »"
+  },
+  {
+   "cas": "Demande refaite plus tard",
+   "conforme": true,
+   "resultat": "L'essai refuse deux lignes « acces-impots-chelsy »"
+  }
+ ]
+}
