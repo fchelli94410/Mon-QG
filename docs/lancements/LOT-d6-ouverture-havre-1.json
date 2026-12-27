@@ -1,0 +1,123 @@
+{
+  "lot": "d6-ouverture-havre-1",
+  "demande": [
+    "Étape 77, suite du morceau d6 (avis d'expert du 27/12, relayé par le coordinateur) : le 467 du gérant sans récapitulatif diffère au 31/12 du solde imprimé de fin exactement du « Solde précédent » imprimé sur le premier compte rendu de l'exercice, parce que les à-nouveaux (bilan déposé de l'année d'avant) ne portent aucun compte du gérant : le cabinet passe le net au 108. Écart de méthode, pas une erreur : les à-nouveaux ne sont pas touchés.",
+    "Correction : une écriture d'ouverture au 1er janvier, 467 de ce gérant contre le compte de l'exploitant (cfg.exploitant, 108), comme les écritures de passage des comptes bancaires (règle lmnp-journal-passage, compta/preuves/journal-lmnp.js › passage) ; montant = « Solde précédent » lu sur le compte rendu de janvier (s.debuts du mois <an>-01), sens selon son signe (dû par le gérant : débit du 467 ; dû par le propriétaire : crédit du 467) ; pièce = ce compte rendu, page et ligne de la ligne lue. Aucun effet sur le résultat.",
+    "Écrite (statut prouvé) seulement si : le solde de janvier est lu, contrôlé, entier et non nul ; les à-nouveaux sont lus et ne portent ni le compte de ce gérant ni, en 411, 467 ou 512, une ligne de ce même montant ; le compte rendu lu est celui dont la période commence le 1er janvier de l'exercice (sinon rien n'est écrit) ; un seul virement imprimé de janvier est relié par virementsRelies (mêmes refus) à une seule ligne de banque dont le montant égale au centime le solde précédent de janvier (s.debuts du mois <an>-01, même test que le premier mois de dernierMoisSolde ; même signe : début positif = dû par le gérant = débit du 467) ; la page et la ligne du compte rendu sont connues ; le compte de l'exploitant est un numéro lisible. Sinon rien n'est écrit : la cause d'aujourd'hui « ouverture à reprendre des à-nouveaux » reste, avec une cause de plus qui dit la raison (« ouverture du compte du gérant non passée : <raison> »).",
+    "Seulement pour un gérant sans récapitulatif (g.autres_lots === false) aux soldes imprimés suivis sur douze mois (branche qui calcule f.attendu) ; le gérant à récapitulatif n'est pas touché. Une fois l'écriture faite, f.attendu ne retire plus le solde de début (comme si les à-nouveaux l'avaient repris), et la balance du 467 reste égale à f.attendu ; la cause « ouverture à reprendre des à-nouveaux » n'est plus dite.",
+    "Journal LMNP : seule une écriture marquée ouverture_gerant de forme fermée (journal PG, date du 1er janvier de l'exercice, source gerant-ouverture|<an>|<id> d'un gérant de cfg.intermediaires, deux jambes : 467 de ce gérant et cfg.exploitant, montants opposés entiers non nuls) reste hors de « deja » ; toute autre écriture marquée y entre comme avant (un crédit du 467 dans le sens inverse ne doit arrêter aucune dépense de banque) ; elle est reçue par la liste fermée existante (journal PG des intermédiaires, compte 108 non réservé) ; source unique gerant-ouverture|<an>|<gérant> (une source en double reste refusée comme avant).",
+    "Réserve de l'expert dite dans la famille, sans écriture : si le solde précédent contenait des loyers de l'année d'avant oubliés par le cabinet, c'est une omission de cette année-là (règle correction-erreur-fiscale) ; comptes rendus de l'année d'avant absents de la base : contrôle non fait, dit dans une cause.",
+    "Nouvelle règle comptable lmnp-gerant-ouverture-passage dans config/decisions-compta.json, relue par un expert-comptable distinct de l'auteur et des relecteurs du code ; la phrase « aucune ouverture du 467 absente des à-nouveaux n'est créée ici » de lmnp-gerant-attente est remplacée par un renvoi à la nouvelle règle (changement d'une règle existante, déclaré dans changements_methode à la fin) ; tests/regles-choix.json : empreinte de lmnp-gerant-attente mise à jour et une ligne neuve (test et panne) pour la nouvelle règle."
+  ],
+  "existant": "Cherché dans compta/preuves/journal-gerants.js (soldesImprimes : debuts par mois, debut, fin ; branche sans récapitulatif vers la ligne 343 : repris, f.attendu, cause « ouverture à reprendre des à-nouveaux » ; compteCourant ; placeDuFait), compta/preuves/journal-gerants-solde.js (virementsRelies, dernierMoisSolde qui relie déjà le premier mois au solde de début), compta/preuves/journal-lmnp.js (passage vers la ligne 289, liste fermée recevables, reserve, attenteDuGerant, deja vers la ligne 376), api/_compta_journal_lmnp.js:291 (ecrituresGerants reçoit déjà exploitant et ouvertures : aucun argument nouveau), config/decisions-compta.json (lmnp-journal-passage, lmnp-gerant-compte-courant, lmnp-gerant-brut, lmnp-gerant-attente). Réutilisé tel quel : virementsRelies, placeDuFait, pieceDite, journal PG et sa réception, 108 de cfg.exploitant. Choix du journal : PG et non PS, car PS n'est pas dans la liste fermée des journaux reçus (l'élargir serait un changement de plus) ; l'écriture garde la forme de passage (01/01, 467 contre 108). Fichiers de code prévus : compta/preuves/journal-gerants.js, compta/preuves/journal-lmnp.js (deja seulement), api/_compta_journal_lmnp.js (version seulement), config/decisions-compta.json, tests/regles-choix.json, test neuf tests/d6-ouverture-havre-1.test.js. Versions montées (valeur de la recette + 1 à l'envoi) : VERSION_JOURNAL_GERANTS, VERSION_JOURNAL_LMNP, VERSION_BRANCHEMENT ; lignes de test de version changées, seules lignes existantes touchées : tests/compta-lotA77n.test.js:93, tests/compta-lotA77g1.test.js:74, tests/lmnp-attente-en-face-1.test.js:227, tests/ouverture-source-branche.test.js:69 si elle porte la version, tests/regles-choix.json:1076 (empreinte). Tests qui attendent aujourd'hui la cause d'ouverture (tests/d6-gerant-havre-1.test.js:103, tests/compta-lotA77lh.test.js:32, tests/compta-lotA77j.test.js:148) : leurs jeux n'ont pas de versement de janvier relié à la banque, ils doivent rester verts tels quels ; si l'essai montre le contraire, la ligne est nommée avant le premier commit de code avec l'effet voulu. Contrôle de l'avis d'expert sur le FEC de l'année d'avant : fait sur les à-nouveaux qui en sont tirés (aNouveauxDuFec), car une ligne réglée dans cette année-là ne laisse rien au bilan d'ouverture.",
+  "preuve_de_fin": "Tests écrits avant le code, à 0 échec (tests/d6-ouverture-havre-1.test.js) : cas du Havre inventé (écriture au 1er janvier 467 contre 108, prouvée, balance du 467 = f.attendu = solde imprimé de fin moins lignes écartées et virements non rapprochés), chaque piège de la liste ; tests existants des gérants et du journal verts sans autre ligne changée que celles nommées ; test de bout en bout ecrituresGerants → journalLmnp : écriture gardée (absente de refusees), résultat et charges identiques au journal sans elle, sens inverse sans effet sur « deja » ; essai sur le vrai jeu 2025 en lecture seule : 467 du gérant du Havre au 31/12 égal au solde imprimé de fin (au reste près, dit à part : lignes listées, virements non rapprochés), résultat inchangé ; règle lmnp-gerant-ouverture-passage « pro » par un expert-comptable.",
+  "cas_reels": [
+    {
+      "cas": "Le Havre : compte rendu de janvier avec un « Solde précédent » dû par le gérant, versé à la banque début janvier (une ligne, même montant), à-nouveaux sans compte du gérant ni ce montant en 411, 467 ou 512",
+      "attendu": "une écriture PG au 1er janvier, débit 467 du gérant, crédit 108, prouvée, pièce = compte rendu de janvier (page, ligne) ; balance du 467 = f.attendu ; cause « ouverture à reprendre des à-nouveaux » retirée ; résultat inchangé",
+      "piege": false
+    },
+    {
+      "cas": "Solde précédent de janvier nul",
+      "attendu": "aucune écriture, aucune cause d'ouverture, comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Compte rendu de janvier absent, sans ligne de solde précédent, ou avec deux",
+      "attendu": "aucune écriture ; soldes non suivis comme avant (f.attendu non calculé), cause d'aujourd'hui gardée",
+      "piege": true
+    },
+    {
+      "cas": "Solde précédent illisible : ligne non contrôlée, montant non entier ou sens non lu",
+      "attendu": "aucune écriture ; cause d'ouverture gardée avec la raison",
+      "piege": true
+    },
+    {
+      "cas": "Versement du solde précédent absent de la banque, d'un autre montant, hors délai, ou ligne de banque non vérifiée au classement",
+      "attendu": "aucune écriture ; « ouverture du compte du gérant non passée : versement du solde précédent non relié à la banque » ; f.attendu et cause d'aujourd'hui inchangés",
+      "piege": true
+    },
+    {
+      "cas": "Versement relié à deux lignes de banque du même montant, ou deux virements imprimés pour une seule ligne",
+      "attendu": "aucune écriture (virementsRelies refuse) ; raison dite",
+      "piege": true
+    },
+    {
+      "cas": "À-nouveaux portant déjà le compte du gérant",
+      "attendu": "aucune écriture : déjà repris, comportement d'avant (f.attendu ne retire pas le début)",
+      "piege": true
+    },
+    {
+      "cas": "À-nouveaux portant ce même montant en 411, 467 ou 512 sur un autre compte",
+      "attendu": "aucune écriture ; raison « à-nouveaux portant peut-être déjà ce solde »",
+      "piege": true
+    },
+    {
+      "cas": "À-nouveaux absents (non lus)",
+      "attendu": "aucune écriture ; raison « à-nouveaux absents » ; famille incomplète comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Gérant à récapitulatif (plusieurs lots)",
+      "attendu": "aucune écriture d'ouverture, causes et chiffres identiques à ceux d'avant le lot",
+      "piege": true
+    },
+    {
+      "cas": "Sens inverse : solde précédent dû par le propriétaire, payé par lui en janvier",
+      "attendu": "écriture crédit 467, débit 108, prouvée ; elle n'entre pas dans « deja » : aucune dépense de banque du même montant arrêtée, charges et résultat identiques",
+      "piege": true
+    },
+    {
+      "cas": "Deux passages : le calcul relancé, ou une écriture reçue avec la même source",
+      "attendu": "une seule écriture par gérant et par an (source gerant-ouverture|<an>|<gérant>) ; une source en double est refusée par le journal comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Page et ligne du solde précédent inconnues dans le texte gardé, ou compte de l'exploitant absent ou illisible",
+      "attendu": "aucune écriture ; raison dite ; jamais une écriture sans pièce",
+      "piege": true
+    },
+    {
+      "cas": "Comptes rendus de l'année d'avant absents de la base (réserve de l'expert : loyers oubliés possibles)",
+      "attendu": "écriture faite si les conditions sont remplies, réserve dite dans les causes de la famille, aucune correction de l'année d'avant écrite",
+      "piege": true
+    },
+    {
+      "cas": "Écriture reçue marquée ouverture_gerant mais d'une autre forme (autre journal, autre date, autre compte, trois jambes)",
+      "attendu": "elle entre dans « deja » comme avant ; une dépense de banque du même montant reste arrêtée",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "jeu de faits illisible ou d'une autre version : famille refusée comme avant, aucune écriture d'ouverture ; ligne de solde précédent illisible : rien d'écrit, raison dite",
+    "service_sature": "sans objet : fonctions pures sans réseau ; l'API lit les données déjà chargées, aucun appel nouveau",
+    "donnee_absente": "à-nouveaux, ligne de banque, texte du compte rendu ou compte de l'exploitant absents : aucune écriture, cause « ouverture à reprendre des à-nouveaux » gardée avec la raison ; comptes rendus de l'année d'avant absents : réserve dite, rien deviné"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a5e1e5b83726870dd (relecteur neuf, avant code)",
+    "verdict": "pro",
+    "avis": "Pro, 0 GRAVE, 2 MOYEN repris dans la demande avant commit. L'écriture 467 du gérant contre 108 au 1er janvier, de montant égal au solde précédent imprimé du compte rendu de janvier, est une écriture de l'exercice sans effet sur le résultat. Elle laisse les à-nouveaux intacts et ramène la balance du 467 sur f.attendu. Les gardes suffisent pour éviter une double ouverture : rien n'est écrit si les à-nouveaux portent le compte du gérant ou ce montant en 411, 467 ou 512, et une source en double est refusée. Le gérant à récapitulatif n'est pas touché. À tenir au codage : (1) la sortie de « deja » vaut seulement pour la forme fermée ; (2) le versement relié doit égaler au centime s.debuts du mois <an>-01, même test que le premier mois de dernierMoisSolde ; (3) les à-nouveaux tiennent lieu du FEC de l'année d'avant. FAIBLE : jeux de test inventés sans nom de ville ; essai sur le vrai jeu noté égal oui/non sans montant ; garder la ligne du solde précédent pour placeDuFait."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot d6-gerant-havre-1 sur main (10f1b2c976e36abc2e9a9f896fe4841619b58f48) : versions journal-gerants-11, journal-lmnp-21, journal-lmnp-base-40 ; règles lmnp-gerant-attente et lmnp-gerant-compte-courant en place"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "git diff origin/main...branche sur les 40 branches les plus récentes : journal-gerants.js et decisions-compta.json libres ; api/_compta_journal_lmnp.js et tests/regles-choix.json touchés par lot-g6a-1 et lot-a7-1 (regles-choix.json aussi par lot-b9-1), journal-lmnp.js par g4-banque-2 : seules la ligne de version et des lignes ajoutées en fin de liste se recoupent, fusion à l'envoi, versions reprises à la valeur de la recette + 1"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "base-journal-lmnp:2025 lisible en lecture seule pour l'essai ; texte du PCG lu (/tmp/pcg_txt/pcg.txt) pour la règle"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "chiffre faux : écriture seulement si le versement est relié au centime et les à-nouveaux vides de ce solde, sinon rien ; résultat : 467 contre 108, test du résultat inchangé ; dépense arrêtée à tort : marque hors de « deja » ; Montévrain : branche à récapitulatif non touchée, test ; double ouverture : source unique et refus de la source en double"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot avec sa propre fiche ; aucune donnée en base n'est réécrite (le calcul est refait à la lecture, versions montées)"
+    }
+  }
+}
