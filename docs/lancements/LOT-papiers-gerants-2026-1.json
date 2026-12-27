@@ -1,0 +1,118 @@
+{
+ "lot": "papiers-gerants-2026-1",
+ "demande": [
+  "Papiers de recettes 2026 que l'appli ne reconnaît pas à leur nom : comptes rendus des gérants (studio, récapitulatif des virements, Le Havre), triés par ce qui est imprimé dessus",
+  "2025 inchangé au centime"
+ ],
+ "existant": "api/_compta_intermediaires.js choisit les pièces d'un gérant par un motif de nom (config/intermediaires.json) et le mois est lu dans le nom ; presque aucun nom de 2026 ne suit ces motifs. Les lecteurs (compta/preuves/pieces.js, compta/faits/gerant.js) lisent déjà ces mises en page. Factures des plateformes et de la conciergerie : lots suivants. Cherché dans compta, api, tests et les branches ouvertes : aucun tri par l'en-tête pour ces sources.",
+ "preuve_de_fin": "Essais d'abord : chaque cas ci-dessous, textes inventés à la mise en page réelle ; lecteurs lancés à part sur les vrais papiers 2026, sans rien garder dans le dépôt ; ancien et nouveau code comparés sur 2025, dossier 2026 plein de noms nouveaux. En ligne : passage 2025 avec les mêmes jeux, puis premier passage 2026 du robot « Comptes intermédiaires ».",
+ "cas_reels": [
+  {
+   "cas": "Compte rendu du studio sous un nom nouveau, ou sans le nom du gérant",
+   "attendu": "rangé dans la source du studio, au mois imprimé",
+   "piege": false
+  },
+  {
+   "cas": "Compte rendu du studio qui porte le nom du récapitulatif, et l'inverse",
+   "attendu": "chacun dans sa source selon l'en-tête, jamais dans l'autre",
+   "piege": true
+  },
+  {
+   "cas": "Compte rendu d'un autre lot, ou numéro de lot plus long qui commence pareil",
+   "attendu": "jamais lu comme le studio ; compté « autre papier »",
+   "piege": true
+  },
+  {
+   "cas": "Relevé nommé décembre, imprimé novembre",
+   "attendu": "rangé en novembre ; décembre reste absent",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'artisan ou régularisation de syndic nommée « relevé de gérance »",
+   "attendu": "comptée « autre papier », rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "Trois copies aux mêmes octets, et une copie aux octets différents mais au même texte",
+   "attendu": "un seul mois compté une fois, copies dites ; l'original supprimé, une copie prend sa place sans relecture",
+   "piege": true
+  },
+  {
+   "cas": "Deux textes différents pour le même mois (rectificatif)",
+   "attendu": "le premier compté, le 2e « à prouver », jamais deux loyers, dans le jeu et chez le juge",
+   "piege": true
+  },
+  {
+   "cas": "Récapitulatif dont la date imprimée est d'un autre mois que son nom, ou dont le nom ne dit aucun mois",
+   "attendu": "à prouver, aucun mois choisi",
+   "piege": true
+  },
+  {
+   "cas": "Papier de décembre rangé dans le dossier de l'année suivante ; dossier suivant absent",
+   "attendu": "lu en décembre ; dossier absent permis et pas dit introuvable",
+   "piege": true
+  },
+  {
+   "cas": "Papier de 2025 rangé dans le dossier 2026, ou papier 2027 dans le dossier 2027",
+   "attendu": "hors exercice, gardé en trace, aucune ligne en 2026",
+   "piege": true
+  },
+  {
+   "cas": "Papier renommé après lecture, même date de modification",
+   "attendu": "relu une fois, jugé avec son nouveau nom",
+   "piege": true
+  },
+  {
+   "cas": "Deuxième passage sans changement ; règles de tri changées",
+   "attendu": "rien relu ; tout relu",
+   "piege": true
+  },
+  {
+   "cas": "Période imprimée absente, impossible, double ou sur deux mois",
+   "attendu": "à prouver, jamais le mois du nom",
+   "piege": true
+  },
+  {
+   "cas": "Tous les papiers écartés",
+   "attendu": "jeu rangé sans ligne, mois absents dits, juge en écart « aucune pièce »",
+   "piege": true
+  },
+  {
+   "cas": "Passage 2025, dossier 2026 plein de noms nouveaux",
+   "attendu": "mêmes fichiers lus, jeux identiques octet pour octet, mêmes sorties du robot",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "PDF cassé, scan sans texte, texte trop long ou mise en page refusée par le lecteur : ce papier seul est à prouver, les autres sont rangés",
+  "service_sature": "OneDrive en erreur, dossier de l'année suivante compris (sauf dossier absent) : erreur, rien écrit ; outil de lecture des PDF absent : le robot s'arrête",
+  "donnee_absente": "mois sans papier : « mois absent », à prouver ; aucun montant déduit"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a566fdaefe078a127",
+  "verdict": "pro",
+  "avis": "Avis : pro (agent a566fdaefe078a127, 27/12/2026 ; deux avis « non » avaient été donnés avant sur une version plus large, avec les factures des plateformes, retirées de ce lot). GRAVE : aucun. 2025 ne bouge pas si VERSION_GERANT et config/intermediaires.json restent inchangés et si config.papier, ecartes, periode_imprimee et nom_sha sont absents avant 2026. journal-gerants.js ignore ces clés. MOYEN 1 : enregistrer periode_imprimee et nom_sha dans jeu.docs et les reprendre au 2e passage ; dès 2026, période absente = « à prouver », jamais le nom. MOYEN 2 : une copie au même texte mais aux octets différents a un autre doc ; ranger aussi les faits de la copie, ou la relire. MOYEN 3 : un PDF illisible arrête tout le robot ; attraper l'erreur et envoyer un texte vide ; texte trop long : « illisible » pour ce papier seul. MOYEN 4 : un papier illisible de l'année suivante rendrait l'année « à prouver » ; si le nom dit l'autre année seulement, l'écarter avec trace. MOYEN 5 : deux textes différents du même mois sont tous deux comptés par le juge ; garder le premier, le 2e à prouver, sans montants. MOYEN 6 : motif large à écrire ; il doit accepter un nom sans le nom du gérant. FAIBLE : papier de l'année rangé dans le dossier de l'année d'avant plus lu ; dossier de l'année suivante absent, ne pas le dire introuvable ; borner le numéro de lot. Tests à ajouter : 2e passage, original supprimé, PDF cassé, dossier suivant absent, rectificatif, jeu 2025 identique octet pour octet. Limite : conception relue, aucun test lancé. Toutes ces remarques sont reprises dans la conception."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Liste des vrais noms 2026 faite et relue le 27/12 ; lots cleerz-recu-1 et annee-sans-cabinet-1 en ligne"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "30 dernières branches comparées à main le 27/12 : aucune ne change _compta_faits_gerants.js, _compta_intermediaires.js, faits/gerant.js ni preuves/intermediaires.mjs"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Papiers 2026 lus ; aucun montant, nom ni numéro nouveau dans le dépôt ; essais inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Règles nouvelles dans un fichier à part (config/papiers-annee.json), à partir de 2026 seulement : config/intermediaires.json et les versions des lecteurs ne changent pas, donc aucune empreinte de 2025 ne bouge. Limite dite : un papier illisible dont le mois est inconnu laisse toute l'année du gérant à prouver, exprès"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; les jeux 2026 rangés restent en base et ne servent plus"
+  }
+ }
+}
