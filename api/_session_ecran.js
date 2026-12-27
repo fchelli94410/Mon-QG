@@ -12,7 +12,7 @@ export const DUREE_S = 1800;
 const LECTURES = /** @type {Record<string, Record<string, (string | undefined)[]>>} */ ({
   coeur: { vue: ['huit', 'fiche8'] },
   'a-toi': {}, 'papiers-a-valider': {}, 'pieces-recherche': {},
-  'compta-etat': { s: ['liste', 'lmnp', 'perso', ...IDS_SOCIETES], vue: [undefined, 'photo', 'fraicheur'] }
+  'compta-etat': { s: ['liste', 'lmnp', 'perso', ...IDS_SOCIETES], vue: [undefined, 'photo', 'fraicheur', 'calendrier'] }
 });
 /** Adresses que vercel.json réécrit vers /api/home, avec l'opération servie. */
 const REECRITES = new Map([['/api/compta-etat', 'compta-etat']]);

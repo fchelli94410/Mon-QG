@@ -251,11 +251,15 @@
     // Relecture D109 : le retard reste mesuré au dernier calcul (un papier dû depuis a pu être déposé : rien déduit d'un état ancien)
     for (const x of L) { x.date = x.date.slice(0, 10); x.retard = /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.date < x.ref ? jour(x.ref) - jour(x.date) : 0; }
     L.sort((a, b) => (b.retard > 0) - (a.retard > 0) || a.date.localeCompare(b.date));
-    const S = (p.type === 'foyer' ? tachesPerso(ent, d, ui) : taches(d, ui)).map((x) => ({ ...x, t: x.titre, date: '' }));
+    // Lot agenda-calendrier-frais-1 : papiers non lus = aucune tâche (inconnues, dit par la page) ; type de la liste des entités si l'état des lieux manque
+    const S = (d._sansPapiers ? [] : (p.type || d._type) === 'foyer' ? tachesPerso(ent, d, ui) : taches(d, ui)).map((x) => ({ ...x, t: x.titre, date: '' }));
     // D115 (F5) : les tâches sans date (les vraies actions du moment) viennent juste après les retards, sous « À faire maintenant »
     // D116 (G-2) : une échéance d'aujourd'hui ou de demain passe en tête de « À faire maintenant » (la vraie urgence d'abord)
     const urge = (x) => !x.retard && x.date && jour(x.date) - jour(x.ref) <= 1;
     const tout = [...L.filter((x) => x.retard), ...L.filter(urge).map((x) => ({ ...x, urgent: true })), ...S, ...L.filter((x) => !x.retard && !urge(x))];
+    // Rendez-vous Outlook non lus (panne, copie pas rafraîchie, état des lieux absent) : dit, jamais supposés absents
+    const rdvNonLus = (p.agenda && p.agenda !== 'ok') || p._echec || p._ratee ? '<p class="copie">Rendez-vous Outlook non relus : à vérifier dans ton agenda.</p>' : '';
+    if (!tout.length && d._sansPapiers) return `<p class="copie">Aucune échéance datée au calendrier ; relevés et papiers non lus.</p>${rdvNonLus}`;
     if (!tout.length) {
       const etatB = d.banque && d.banque.etat ? ui.esc(d.banque.etat) : '';
       let h = `<div class="card"><div class="ext"><span class="tago">À vérifier</span></div><div style="padding:0 16px 14px"><div class="t">Aucune tâche trouvée dans l’état reçu</div><div class="s">${etatB ? `Contrôle des relevés : ${etatB}` : 'Aucun relevé manquant, papier attendu ni ligne à justifier n’est listé.'}</div></div></div>`;
@@ -305,7 +309,7 @@
     h += G.map((g) => `<section class="ag2-g" data-groupe="${ui.esc(g.k)}"><div class="ag2-gh${g.k === 'retard' ? ' r' : ''}"><span>${titre(g.k)}</span><em>${g.l.length}</em></div><div class="card">${g.l.join('')}</div></section>`).join('');
     if (sources.length) h += `<details class="ag2-aide ag2-sources"><summary>Sources</summary><ul>${sources.map((e) => `<li>${e}</li>`).join('')}</ul></details>`;
     if (p.calendrierErreur) h += `<p class="copie">Calendrier des déclarations non lu : ${ui.esc(p.calendrierErreur)}</p>`;
-    return h;
+    return h + rdvNonLus;
   };
   if (typeof module !== 'undefined') module.exports = racine.ComptaVues.agenda;
 })(typeof window !== 'undefined' ? window : globalThis);

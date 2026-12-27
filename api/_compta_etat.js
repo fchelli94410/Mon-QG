@@ -116,6 +116,9 @@ export async function opComptaEtat(req, res, { send, guard }) {
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(`Tableau des preuves ${an}.xlsx`)}`);
     return res.end(P.xlsxSimple(P.feuillesPreuves(e)));
   }
+  // Lot agenda-calendrier-frais-1 (27/12/2026) : calendrier seul, lu dans config/calendrier.json (ni OneDrive, ni base) : l'Agenda reste juste
+  // quand la lecture des chiffres échoue et que l'écran garde une vieille copie.
+  if (q.get('vue') === 'calendrier') return send(res, 200, await calendrierDe(s));
   if (q.get('vue') === 'photo') return send(res, 200, await photo(s, q, send)); // D53 : état des lieux (appartements, rendez-vous)
   // Copie datée de la dernière lecture réussie (D43, D52) : renvoyée tout de suite, la relecture en direct (OneDrive, lente) suit.
   const ce = await import('./_copie_ecran.js');
