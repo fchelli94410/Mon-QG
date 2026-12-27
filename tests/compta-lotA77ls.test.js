@@ -45,7 +45,7 @@ const REGLES = { regles: [...CFGC.regles, { id: 'airbnb', sens: 'credit', catego
 const cfg = { ...CFG, intermediaires: { airbnb: K } };
 /** lignes = [[règle, date, montant]] */
 const journal = (lignes, lettres, o = {}) => J(lignes.map((x) => ['charge', ...x.slice(1)]), o.tableaux || [], o.textes || {}, { cfg, cfgClassement: { ...CFGC, ...REGLES }, classe: (i) => { const r = REGLES.regles.find((x) => x.id === lignes[i][0]); return { regle: r.id, type: r.categorie.type, pcg: r.categorie.compte ?? null, bien: null, ...(o.unite ? o.unite(i) : {}) }; }, ...(lettres === undefined ? {} : { lettres }), ...(o.x || {}) });
-const sansStatuts = (j) => ({ e: j.ecritures.map((e) => ({ ...e, lignes: e.lignes.map(({ statut, raison, ...y }) => y), statut: null })), soldes: Object.fromEntries(Object.entries(j.balance).map(([c, b]) => [c, [b.debit, b.credit, b.solde]])) });
+const sansStatuts = (j) => ({ e: j.ecritures.map((e) => ({ ...e, lignes: e.lignes.map(({ statut, raison, causes, ...y }) => y), statut: null })), soldes: Object.fromEntries(Object.entries(j.balance).map(([c, b]) => [c, [b.debit, b.credit, b.solde]])) });
 const DEUX = [['airbnb', '2031-05-18', 8500], ['airbnb', '2031-06-18', 700]]; // inventé
 
 test('journal : seule la ligne lettrée devient reliée, sans raison ; montants, comptes et soldes identiques', () => {
