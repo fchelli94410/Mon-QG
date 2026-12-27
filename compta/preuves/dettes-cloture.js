@@ -80,7 +80,8 @@ export function dettesCloture({ an, fec, soldes, journauxOuverture, pieces: piec
   /** @type {Map<string, any[]>} */ const liensDe = new Map();
   for (const l of liens || []) liensDe.set(l.piece, [...(liensDe.get(l.piece) || []), l]);
   /** @type {Map<string, number>} */ const nbFichier = new Map();
-  for (const p of pieces) nbFichier.set(`${p.suite ? 1 : 0}|${p.fichier}`, (nbFichier.get(`${p.suite ? 1 : 0}|${p.fichier}`) || 0) + 1);
+  // pièces par fichier comptées avant le retrait des doubles : une pièce restante d'un fichier à plusieurs pièces garde sa page
+  for (const p of [...piecesN, ...(piecesSuivantes || []).map((q) => ({ ...q, suite: true }))]) nbFichier.set(`${p.suite ? 1 : 0}|${p.fichier}`, (nbFichier.get(`${p.suite ? 1 : 0}|${p.fichier}`) || 0) + 1);
   const apres = (suivantes || []).filter((l) => l && dateOk(l.date) && l.date > fin);
   /** @type {Record<string, string>} */ const lusJusquau = {};
   for (const l of apres) if (!lusJusquau[l.compte] || l.date > lusJusquau[l.compte]) lusJusquau[l.compte] = l.date;

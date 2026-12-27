@@ -63,13 +63,13 @@ const nbParFichier = (ps) => { /** @type {Map<string, number>} */ const m = new 
 
 /**
  * @param {{ an: number, maintenant: string, suivantes: any[] | null, listes: Record<string, any> | null, ranges: Record<string, any> | null,
- *   pieces: any[], piecesSuivantes: any[] | null, textes: Map<string, any> | null, dossiers: Record<string, string[]>, lisible: (nom: string) => boolean, comptes?: any[],
+ *   pieces: any[], piecesSuivantes: any[] | null, textes: Map<string, any> | null, dossiers: Record<string, string[]>, lisible: (nom: string) => boolean, comptes?: any[], fenetre?: string,
  *   locataire: (f: any) => boolean, erreur?: string | null }} e
  *   comptes : comptes suivis de l'entité { id, debut, fin } ; suivantes : lignes de banque de N+1 { compte, date } ; listes : { [année]: { valeur, maj } | null } ;
  *   ranges : { [année]: fichiers rangés (clés base-pieces) | null } ; pieces / piecesSuivantes : pièces rangées sous N / N+1 ; textes : textes gardés par empreinte ;
  *   dossiers : { [année]: dossiers annuels de cette année } ; erreur : panne de la lecture (cause dite)
  */
-export function rechercheDettes({ an, maintenant, comptes = COMPTES, suivantes, listes, ranges, pieces, piecesSuivantes, textes, dossiers, lisible, locataire, erreur = null }) {
+export function rechercheDettes({ an, maintenant, comptes = COMPTES, suivantes, listes, ranges, pieces, piecesSuivantes, textes, dossiers, lisible, locataire, erreur = null, fenetre = CFG.fenetre_banque }) {
   const fin = `${an}-12-31`, debut = `${an}-01-01`, seuil = plus(fin, DC.delai_facture + DC.recul), jour = String(maintenant).slice(0, 10), max = CFG.cles_max;
   /** @type {any[]} */ const causes = [];
   const dire = (/** @type {string} */ code, /** @type {any} */ x = {}) => {
@@ -78,7 +78,7 @@ export function rechercheDettes({ an, maintenant, comptes = COMPTES, suivantes, 
   };
   if (erreur) dire('pieces-suivantes-non-lues', { detail: erreur });
   if (jour < seuil) dire('seuil-pas-passe', { detail: seuil });
-  if (seuil > `${an + 1}-${CFG.fenetre_banque}`) dire('seuil-apres-fenetre', { detail: `${an + 1}-${CFG.fenetre_banque}` });
+  if (seuil > `${an + 1}-${fenetre}`) dire('seuil-apres-fenetre', { detail: `${an + 1}-${fenetre}` });
 
   // banque : chaque compte suivi attendu, une ligne par mois de janvier jusqu'à min(fin, seuil), lu jusqu'au seuil s'il est ouvert au seuil
   /** @type {Record<string, any>} */ const banque = {};

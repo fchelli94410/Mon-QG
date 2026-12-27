@@ -93,6 +93,8 @@ test('A77g6a-1 : banque : mois sans ligne, lue jusqu\'à la veille du seuil, jam
 
 test('A77g6a-1 : seuil après la fenêtre de lecture, ou pas encore passé (exercice en cours) : jamais close', () => {
   assert.ok(codes(R({ maintenant: '2032-03-01T00:00:00Z' })).includes('seuil-pas-passe'));
+  assert.equal(avec(R({ fenetre: '04-30' }), 'seuil-apres-fenetre').detail, '2032-04-30'); assert.equal(R({ fenetre: '04-30' }).close, false); // réglage raccourci
+  assert.equal(R({ fenetre: '05-04' }).close, true); // fenêtre au jour du seuil : passe
   assert.equal(rechercheDettesSur(null).causes[0].code, 'preuve-absente'); assert.equal(rechercheDettesSur(null).close, false);
 });
 
@@ -166,6 +168,11 @@ test('A77g6a-1 : pièce de N+1 qui imprime l\'exercice : citée dans annee_suiva
   const q = P('t', { date: '2032-02-01', montant: 77 });
   assert.equal(dettes([], [q], [], { textes: new Map([['et', { texte: 'consommation 2031', complet: true }]]) }).annee_suivante.length, 1);
   const r = dettes([], [q], []); assert.deepEqual([r.annee_suivante, r.annee_suivante_non_lues], [[], 1]);
+  const tard = P('u', { date: '2032-09-01', montant: 78 }); assert.equal(dettes([], [tard], []).annee_suivante_non_lues, 1); // datée après le seuil, sans texte : jamais oubliée
+  // fichier de N+1 à deux pièces dont une double de N : la seconde, sans page, n'hérite jamais du texte entier du fichier
+  const n1 = P('d', { cle: 'd#1', date: '2031-06-01', montant: 79 }), n2 = P('d', { cle: 'd#2', rang: 2, page: null, date: '2032-02-01', montant: 80 });
+  const m = dettes([n1], [{ ...n1 }, n2], [], { textes: new Map([['ed', { texte: 'consommation 2031', complet: true }]]) });
+  assert.deepEqual([m.annee_suivante.length, m.annee_suivante_non_lues], [0, 1]);
 });
 
 test('A77g6a-1 : lecteur : domaine lmnp seulement, fichiers rangés par préfixe, listes avec leur date ; base sans lecture par préfixe : fichiers rangés non lus', async () => {
@@ -194,5 +201,14 @@ test('A77g6a-1 : fin d\'année : recherche rangée à part ; lecteur absent = pr
   const panne = await finLmnpBase({ ...e, lireSuite: async () => { throw new Error('saturée'); } });
   assert.deepEqual([panne.recherche_dettes.close, panne.recherche_dettes.causes[0].code], [false, 'pieces-suivantes-non-lues']); assert.deepEqual(panne.dettes_cloture, avant.dettes_cloture);
   let n = 0; const textesN1 = await finLmnpBase({ ...e, lireSuite: async () => lu, lireTextes: async () => { n += 1; if (n > 1) throw new Error('saturée'); return new Map(); } });
+  assert.equal(ok.recherche_dettes.pieces.regardees, 1); // la pièce de N+1 passe dans la recherche par le vrai chemin
+  const ill = await finLmnpBase({ ...e, lireSuite: async () => ({ ...lu, pieces: [...lu.pieces, PD('k', { date: null })] }) });
+  assert.equal(ill.recherche_dettes.close, false); assert.ok(avec(ill.recherche_dettes, 'pieces-illisibles').cles.includes('k#1'));
+  const dbl = await finLmnpBase({ ...e, lireSuite: async () => ({ ...lu, pieces: [PD('a', { date: '2032-01-05', vendeur: 'Autre Nom' })] }) });
+  assert.ok(codes(dbl.recherche_dettes).includes('cle-en-double-entre-annees')); assert.equal(dbl.recherche_dettes.close, false);
+  const trop = await finLmnpBase({ ...e, lireSuite: async () => { throw new Error('etatPrefixe base-pieces:lmnp:2032: : plus de 50 000 lignes, lecture incomplète refusée'); } }); // inventé
+  assert.deepEqual([trop.recherche_dettes.close, trop.recherche_dettes.causes[0].code], [false, 'pieces-suivantes-non-lues']); assert.deepEqual(trop.dettes_cloture, avant.dettes_cloture);
+  const vide = await finLmnpBase({ ...e, lireTextes: async (/** @type {string[]} */ es) => new Map(es.map((x) => [x, x === 'ea' ? { texte: 'facture', complet: true } : undefined])), lireSuite: async () => lu });
+  assert.ok(vide.dettes_cloture); // un texte de N déjà lu n'est jamais écrasé par une lecture vide de N+1
   assert.deepEqual(textesN1.dettes_cloture, avant.dettes_cloture); assert.equal(textesN1.recherche_dettes.close, false); assert.ok(textesN1.recherche_dettes.causes.some((/** @type {any} */ c) => c.code === 'pieces-suivantes-non-lues'));
 });

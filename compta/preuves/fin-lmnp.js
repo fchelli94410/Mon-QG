@@ -239,11 +239,11 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
     const entreesTextes = { an, fec, journauxOuverture, pieces, liens, lignes, biens: biensLmnp, quotePart: quotePartLmnp, textes, immobilisations };
     const charges_avance = textes ? chargesAvanceSur({ ...entreesTextes, lignesGerant: ger.lignes }) : { erreur: 'textes des pièces non lus' };
     // lot A24g (action 24) : dettes fournisseurs (401, 408), soldes du FEC repris de charges_avance
-    const tousTextes = textes && textesSuite ? new Map([...textes, ...textesSuite]) : textes;
+    const tousTextes = textes && textesSuite ? new Map([...textesSuite, ...textes].filter(([, v]) => v)) /* un texte de N déjà lu passe toujours */ : textes;
     const dettes_cloture = !textes ? { erreur: 'textes des pièces non lus' } : suivantesEnPanne ? { erreur: 'banque de l\'année suivante non lue' } : dettesClotureSur({ ...entreesTextes, textes: tousTextes, suivantes, banqueComplete, ...(suite && textesSuite ? { piecesSuivantes: suite.pieces } : {}) }, charges_avance);
     // lot A77g6a-1 : preuve de la recherche des dettes, rangée à part ; jamais lue comme une dette
     const recherche_dettes = !lireSuite ? rechercheDettesSur(null) : !suite ? rechercheImpossible('pieces-suivantes-non-lues', suiteEnPanne || undefined)
-      : rechercheDettesSur({ ...suite, an, pieces, textes: textesSuite ? tousTextes : null, suivantes: suivantesEnPanne ? null : suivantes, erreur: suiteEnPanne || (!textes ? 'textes des pièces non lus' : null) });
+      : rechercheDettesSur({ ...suite, an, pieces, piecesSuivantes: suite.pieces, textes: textesSuite ? tousTextes : null, suivantes: suivantesEnPanne ? null : suivantes, erreur: suiteEnPanne || (!textes ? 'textes des pièces non lus' : null) });
     // lot A28a (action 28) : dotations en jours réels, statut de chaque achat repris des acquisitions contrôlées ; panne à part
     const dotations = dotationsDe({ an, immos: LMNP.immobilisations, acquisitions });
     if (dotations.erreur) erreurs.push(dotations.erreur);
