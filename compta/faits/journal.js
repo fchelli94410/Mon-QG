@@ -31,7 +31,7 @@ const PROUVES = new Set(['prouve', 'reliee']);
 export const journalDe = (entite) => CONFIG.entites[entite] || null;
 
 /** erreurs de forme d'une configuration (liste vide = valide) @param {any} c */
-export function controlerConfigJournal(c) {
+export function controlerConfigJournal(c, societe = false) {
   const err = [];
   const num = (/** @type {any} */ x) => typeof x === 'string' && /^\d{6,}$/.test(x);
   if (!c || typeof c !== 'object') return ['config absente'];
@@ -68,6 +68,9 @@ export function controlerConfigJournal(c) {
   if (c.plan_comptes !== undefined && typeof c.plan_comptes !== 'boolean') err.push('plan_comptes : vrai ou faux attendu');
   if (c.lignes_a_prouver !== undefined && !(c.lignes_a_prouver && typeof c.lignes_a_prouver === 'object' && Object.entries(c.lignes_a_prouver).every(([k, r]) => num(k) && typeof r === 'string' && r.length >= 10))) err.push('lignes_a_prouver : compte → raison attendus');
   if (c.ouverture && c.ouverture.a_prouver !== undefined && !(typeof c.ouverture.a_prouver === 'string' && c.ouverture.a_prouver.length >= 10)) err.push('ouverture.a_prouver : raison attendue');
+  // lot reprise-n1-2 : soldes de départ contredits par une pièce lue (compte → raison), écrit même vide : absent = personne n'a cherché ; sociétés seulement (la location meublée ne reprend rien ainsi)
+  const kd = c.ouverture && c.ouverture.contredits;
+  if ((societe || kd !== undefined) && !(kd && typeof kd === 'object' && !Array.isArray(kd) && Object.entries(kd).every(([k, r]) => num(k) && typeof r === 'string' && r.length >= 10))) err.push('ouverture.contredits : compte → raison attendus (vide si aucune pièce ne contredit un solde)');
   if (c.comparaison !== undefined && c.comparaison !== 'a-comparer') err.push('comparaison : « a-comparer » ou absent');
   if (c.aux_libelle && c.aux_libelle.obligatoire !== undefined && typeof c.aux_libelle.obligatoire !== 'boolean') err.push('aux_libelle.obligatoire : vrai ou faux attendu');
   return err;

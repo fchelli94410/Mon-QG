@@ -14,6 +14,8 @@
 // Case : « juste » si toutes ses écritures sont « banque » ; « calcul » (groupe « sans banque par nature ») si toutes sont « banque »,
 // « calcul », « reprise » ou « pv » avec au moins une qui n'est pas « banque » ; « zero » (à 0 sans écriture, compté à part, jamais juste) si aucune écriture et montant 0 ; sinon « a-prouver ».
 
+import { REPRIS } from './reprise-n1.js';
+
 /** sources des écritures « par calcul » (liste fermée, compta/faits/journal-entite.js) */
 export const SOURCES_CALCUL = [/^courus-/, /^extourne-/, /^inv-/];
 /** lecteurs de documents dont la preuve n'est pas lue par cet écran (formes à ajouter dans un lot suivant) */
@@ -50,7 +52,7 @@ export function classerEcriture(e, o) {
     // lot e48-carte-5 : jugé par compte (etatPourCase) ; ligne non « prouve » = à prouver pour les cases de ce compte seulement
     if (!lignes.length) return { etat: 'a-prouver', raison: 'à-nouveau illisible (aucune ligne)', pieces: [] };
     /** @type {Map<string, string>} */ const nonProuves = new Map();
-    for (const l of lignes) if (l.statut !== 'prouve' && !nonProuves.has(String(l.compte))) nonProuves.set(String(l.compte), `à-nouveau non prouvé${l.raison ? ` : ${l.raison}` : ' (ligne non prouvée)'}`);
+    for (const l of lignes) if (l.statut !== 'prouve' && l.statut !== REPRIS && !nonProuves.has(String(l.compte))) nonProuves.set(String(l.compte), `à-nouveau non prouvé${l.raison ? ` : ${l.raison}` : ' (ligne non prouvée)'}`);
     return { etat: 'reprise', raison: null, pieces: [], nonProuves };
   }
   if (src === 'affectation-n1') {
@@ -65,7 +67,7 @@ export function classerEcriture(e, o) {
     return { etat: 'pv', raison: null, pieces: docs };
   }
   if (SOURCES_CALCUL.some((r) => r.test(src))) {
-    const non = lignes.find((/** @type {any} */ l) => l.statut !== 'prouve' && l.statut !== 'reliee');
+    const non = lignes.find((/** @type {any} */ l) => l.statut !== 'prouve' && l.statut !== 'reliee' && l.statut !== REPRIS);
     if (non) return { etat: 'a-prouver', raison: `écriture de calcul non prouvée${non.raison ? ` : ${non.raison}` : ''}`, pieces: [] };
     return { etat: 'calcul', raison: null, pieces: lignes.flatMap((/** @type {any} */ l) => docsDe(l.preuve)) };
   }
@@ -75,7 +77,7 @@ export function classerEcriture(e, o) {
 }
 
 /** mots de chaque écriture sans banque par nature (raison de la case) */
-const NATURE = /** @type {Record<string, string>} */ ({ calcul: 'calcul', reprise: 'à-nouveau repris de la clôture de l\'an dernier', pv: 'affectation prouvée par le procès-verbal' });
+const NATURE = /** @type {Record<string, string>} */ ({ calcul: 'calcul', reprise: 'à-nouveau repris de la clôture de l\'an dernier', repris: 'repris des comptes approuvés de l\'an dernier', pv: 'affectation prouvée par le procès-verbal' });
 
 /**
  * État d'une écriture pour une case : un à-nouveau est jugé sur les seules lignes des comptes de la case (lot e48-carte-5).
@@ -91,7 +93,7 @@ export function etatPourCase(k, comptes) {
 /**
  * Classe les cases d'une liasse de société d'après les écritures du journal.
  * @param {{ ecritures: any[], preuves_lignes?: boolean }} journal @param {Record<string, { comptes?: string[], statut?: string }>} casesJeu cases du jeu de la liasse
- *   (seule une case « juste » au calcul peut être classée)
+ *   (seule une case « juste », ou « repris-n-1 » jamais montrée juste, peut être classée)
  * @param {{ docs: Set<string>, virement: string | null }} o
  * @param {Map<string, number | null>} montants montant de chaque case (euros, null = sans valeur)
  * @returns {{ cases: Map<string, { etat: 'juste' | 'calcul' | 'zero' | 'a-prouver', raison: string | null, ecritures: number[] }>, classes: ReturnType<typeof classerEcriture>[] }}
@@ -103,7 +105,7 @@ export function classerCases(journal, casesJeu, o, montants) {
   const sansComptes = !Object.values(casesJeu).some((c) => Array.isArray(c && c.comptes));
   const sansPreuves = !(journal && journal.preuves_lignes === true);
   /** @type {Set<string>} */ const ouvNon = new Set();
-  for (const e of ecr) if (e && e.origine === 'ouverture') for (const l of e.lignes || []) if (l.statut !== 'prouve') ouvNon.add(String(l.compte));
+  for (const e of ecr) if (e && e.origine === 'ouverture') for (const l of e.lignes || []) if (l.statut !== 'prouve' && l.statut !== REPRIS) ouvNon.add(String(l.compte));
   const classes = ecr.map((e) => classerEcriture(e, { ...o, ouvNon }));
   /** @type {Map<string, number[]>} */ const parCompte = new Map();
   ecr.forEach((e, i) => { for (const l of e.lignes || []) { const k = String(l.compte); const t = parCompte.get(k) || []; if (!t.includes(i)) t.push(i); parCompte.set(k, t); } });
@@ -111,12 +113,12 @@ export function classerCases(journal, casesJeu, o, montants) {
   const idxDe = (/** @type {any} */ c) => [...new Set(((c && c.comptes) || []).flatMap((/** @type {any} */ n) => parCompte.get(String(n)) || []))].sort((a, b) => a - b);
   for (const [id, c] of Object.entries(casesJeu)) {
     // lot e48-carte-3 : case non juste au calcul = toujours « a-prouver » (jamais juste, calcul ni zéro), avec ses écritures pour les montrer
-    if (!c || c.statut !== 'juste') { out.set(id, { etat: 'a-prouver', raison: `case à prouver au calcul${c && c.statut ? ` (statut « ${c.statut} »)` : ''}`, ecritures: sansPreuves ? [] : idxDe(c) }); continue; }
+    if (!c || (c.statut !== 'juste' && c.statut !== REPRIS)) { out.set(id, { etat: 'a-prouver', raison: `case à prouver au calcul${c && c.statut ? ` (statut « ${c.statut} »)` : ''}`, ecritures: sansPreuves ? [] : idxDe(c) }); continue; }
     if (sansComptes) { out.set(id, { etat: 'a-prouver', raison: 'comptes par case non rangés (calcul d\'une ancienne version) : passage du robot « Journal de banque » à faire', ecritures: [] }); continue; }
     if (sansPreuves) { out.set(id, { etat: 'a-prouver', raison: 'preuves non rangées dans le journal : passage du robot « Journal de banque » à faire', ecritures: [] }); continue; }
     const idx = idxDe(c);
     if (!idx.length) {
-      out.set(id, montants.get(id) === 0 ? { etat: 'zero', raison: 'à 0 sans écriture (ni banque ni pièce : compté à part)', ecritures: [] }
+      out.set(id, montants.get(id) === 0 && c.statut === 'juste' ? { etat: 'zero', raison: 'à 0 sans écriture (ni banque ni pièce : compté à part)', ecritures: [] }
         : { etat: 'a-prouver', raison: 'aucune écriture du journal sur les comptes de la case', ecritures: [] });
       continue;
     }
@@ -124,7 +126,9 @@ export function classerCases(journal, casesJeu, o, montants) {
     const non = eff.filter((k) => k.etat === 'a-prouver');
     if (non.length) { out.set(id, { etat: 'a-prouver', raison: `${non.length} écriture(s) sur ${idx.length} sans banque + pièce, dont : ${non[0].raison}`, ecritures: idx }); continue; }
     const sansB = eff.filter((k) => k.etat !== 'banque'), reste = sansB.length < eff.length ? ', le reste banque + pièce' : '';
-    out.set(id, sansB.length ? { etat: 'calcul', raison: `sans banque par nature (${[...new Set(sansB.map((k) => NATURE[k.etat]))].join(', ')})${reste}`, ecritures: idx } : { etat: 'juste', raison: null, ecritures: idx });
+    // lot reprise-n1-2 : une case reprise n'est jamais « juste », même si l'écran ne voit que des écritures de banque
+    const rep = c.statut === REPRIS, natures = [...new Set([...sansB.map((k) => NATURE[rep && k.etat === 'reprise' ? 'repris' : k.etat]), ...(rep ? [NATURE.repris] : [])])];
+    out.set(id, natures.length ? { etat: 'calcul', raison: `sans banque par nature (${natures.join(', ')})${reste}`, ecritures: idx } : { etat: 'juste', raison: null, ecritures: idx });
   }
   return { cases: out, classes };
 }

@@ -12,6 +12,7 @@
 import { genererFEC } from '../../api/_fec.js';
 import { controleConformiteFEC } from '../../api/_fec_conformite.js';
 import { comptesCreesNotaire } from '../faits/journal-entite.js';
+import { REPRIS } from './reprise-n1.js';
 
 // Lot FCI-71j : écriture sans date lue ni nature, qui dit ce qui manque (pieceManque { cas, papier }, posé par journal-entite.js) : erreur
 // date-piece-<cas> au lieu de date-piece-non-rangee, et une entrée { journal, num, cas, papier } dans pieces_a_relier (ni source, ni compte,
@@ -203,7 +204,8 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
         const k = `${c}|${y.aux || ''}|${y.lettrage}`, g = lettres.get(k) || { s: 0, n: 0, nonNul: false };
         g.s += (y.debit || 0) - (y.credit || 0); g.n++; if (y.debit || y.credit) g.nonNul = true; lettres.set(k, g);
       }
-      if (!PROUVES.has(y.statut)) plus(dits, 'lignes-a-prouver');
+      if (y.statut === REPRIS) plus(dits, 'reprises-n-1'); // lot reprise-n1-2
+      else if (!PROUVES.has(y.statut)) plus(dits, 'lignes-a-prouver');
       return { ...y, compteLib, auxLib, lettrage: '' };
     }) };
   });

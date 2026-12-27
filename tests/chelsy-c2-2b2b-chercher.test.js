@@ -48,7 +48,7 @@ test('C2-2b2b-1 : lignes dans l\'ordre de la liste, champs exacts, aucune somme 
   assert.ok(r.lignes.every((/** @type {any} */ x) => !('montant' in x)));
   for (const k of ['somme', 'somme_centimes', 'somme_non_verifiee', 'somme_non_verifiee_centimes', 'nombre_non_verifie']) assert.equal(r[k], null, k);
   assert.match(r.montants, /euros arrondis/); assert.match(r.montants, /aucune somme/);
-  assert.equal(r.a_jour, true); assert.equal(r.raison_juge, RJ); assert.deepEqual(r.ordre_statuts, ['juste', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible']);
+  assert.equal(r.a_jour, true); assert.equal(r.raison_juge, RJ); assert.deepEqual(r.ordre_statuts, ['juste', 'repris-n-1', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible']);
   const c = await ch({}, faits);
   assert.equal(c.lignes.length, 200); assert.equal(c.nombre, N); assert.ok(c.coupe && !/somme/.test(c.coupe), c.coupe);
 });
