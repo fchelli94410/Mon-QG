@@ -1,6 +1,6 @@
 {
  "lot": "reprise-n1-1",
- "code": "b09bbb616b7f9cb21d7d8062035ec259bbd4719e",
+ "code": "3279ee7f749fb9182cc55dba09ea018616b45da8",
  "cas": [
   {
    "cas": "Compte seul dans sa case du bilan (capital, réserve légale, autres réserves, résultat), case égale à l'euro, PV lu et approuvé",
@@ -10,7 +10,7 @@
   {
    "cas": "Six participations dans la même case, chacune imprimée sur sa ligne du Détail de l'Actif",
    "conforme": true,
-   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : les participations sont reprises chacune sur sa ligne (deux dans l'essai, six dans le calcul sur les vraies lignes)"
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : les participations sont reprises chacune sur sa ligne (deux dans l'essai)"
   },
   {
    "cas": "Comptes courants d'associés de sens contraires : débiteurs à l'actif, créditeurs au passif, chacun imprimé dans sa section",
@@ -70,7 +70,7 @@
   {
    "cas": "Nombres collés dans le texte : le montant attendu suivi de trois chiffres peut être le début d'un nombre plus grand",
    "conforme": true,
-   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : accepté si c'est le seul doute de la case et que tout le reste est trouvé. Accepté aussi, ce que la fiche ne disait pas, quand le nombre plus grand dépasse le total égal de la case et qu'aucun montant de la case n'est négatif : il est alors impossible. Sinon à prouver"
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : accepté si c'est le seul doute de la case et que tout le reste est trouvé, ou si le nombre plus grand dépasse le total égal de la case, sans montant négatif dans la case ni ligne négative inexpliquée dans la section ; sinon à prouver"
   },
   {
    "cas": "Deux comptes au même libellé et au même montant dans la même section, imprimés une seule fois",
@@ -110,7 +110,7 @@
   {
    "cas": "Compte seul dans sa case égale, mais ligne du Détail à son libellé avec un autre montant",
    "conforme": true,
-   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : à prouver, raison « autre montant » ; sans aucune ligne à son libellé, il est repris"
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : à prouver, raison « autre montant », aussi quand le nombre est collé au libellé, précédé d'un tiret ou absent ; sans aucune ligne à son libellé, il est repris"
   },
   {
    "cas": "Montant attendu suivi d'un chiffre ou d'une virgule collés (attendu quinze, imprimé cent cinquante), ou ligne imprimée qui convient à deux comptes de libellés différents",
@@ -130,7 +130,7 @@
   {
    "cas": "Plaquette absente, deux plaquettes, plaquette d'une autre société (cases différentes), page de détail d'un autre exercice, texte coupé ou d'un autre document que la liasse lue",
    "conforme": true,
-   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : onze essais, zéro reprise à chaque fois. Plus sévère que la fiche : une page d'un autre exercice ou un texte coupé refuse tout, même les comptes seuls dans leur case"
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : onze pannes et la plaquette d'une autre société au même capital (total du bilan différent) : zéro reprise à chaque fois. Plus sévère que la fiche : un total du bilan différent ou non lu refuse tout ; une page d'un autre exercice ou un texte coupé refuse tout, même les comptes seuls dans leur case"
   },
   {
    "cas": "Compte 47 (attente), compte des classes 6 à 9 ; et compte 467 (débiteurs et créditeurs divers), qui n'est pas un compte 47",
@@ -140,12 +140,12 @@
   {
    "cas": "Une pièce lue contredit le solde (compte signalé par l'appelant)",
    "conforme": true,
-   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : à prouver avec la raison de la pièce"
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : à prouver avec la raison de la pièce ; liste illisible : zéro reprise"
   },
   {
    "cas": "Solde N-1 illisible (montant non entier) ou libellé du compte absent du FEC",
    "conforme": true,
-   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : à prouver, douze entrées illisibles sans exception"
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : à prouver ; dix-sept entrées illisibles sans exception, zéro reprise"
   },
   {
    "cas": "Ouverture d'un exercice après 2025",
