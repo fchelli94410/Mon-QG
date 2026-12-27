@@ -1,6 +1,6 @@
 {
  "lot": "sejours-principal-1",
- "code": "adb46e0a45050792174a10e1214ed0a5f468a71a",
+ "code": "85d0bff391880444b9dcfbe1f02a77bc8f7c68b3",
  "cas": [
   {
    "cas": "Airbnb principal : trois nuits avant le 1er janvier, deux après, versé en janvier et retrouvé en banque",
@@ -15,7 +15,7 @@
   {
    "cas": "Même séjour, versé avant le 1er janvier",
    "conforme": true,
-   "resultat": "Même essai : raison « versé avant l'exercice, la part de l'exercice reste au compte »"
+   "resultat": "Essai « doute sur le seul paiement » : partagé, trois lignes à prouver ; la raison dit que la part qui reste dépend de la date du crédit en banque : la phrase prévue par la fiche était fausse quand un versement daté du 31 décembre arrive en banque en janvier (vu à la relecture, corrigé)"
   },
   {
    "cas": "Montants impairs au centime, frais nuls, très petits montants, Airbnb et Abritel",
@@ -100,7 +100,7 @@
   {
    "cas": "Lettre du versement et somme due par la plateforme",
    "conforme": true,
-   "resultat": "Essai « lettre et somme due » : écart = part nette d'avant, ou part nette de l'exercice si versé avant ; l'autre versement garde sa lettre"
+   "resultat": "Essai « lettre et somme due », trois cas : crédit en banque dans l'exercice, écart = part nette d'avant, même si le versement est daté du 31 décembre ; crédit d'avant, écart = part nette de l'exercice ; l'autre versement garde sa lettre"
   },
   {
    "cas": "Export d'un autre profil non lu ET doute propre à la ligne (somme reprise du même numéro)",
