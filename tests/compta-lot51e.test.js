@@ -770,8 +770,13 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'décision à prouver : réglage inchangé (rien n\'est renvoyé)',
       'écart au grand livre « expliqué » (présentation) seulement à solde égal',
       'liasse lue sur les décisions du jeu journal : le compte décidé ne rend plus « à prouver » les cases du bilan, 173 vers 175',
+      'solde nul : rien dérivé (réglage brut), 2033-C identique avec et sans la décision',
       'borne IS identique quel que soit l\'état du point « compte SCI »',
-      'compte courant de SCI en 2674 jamais lu comme un titre hors SCI'
+      'compte courant de SCI en 2674 jamais lu comme un titre hors SCI',
+      'résultat différent entre les deux passages : premier passage gardé, R-PASSAGES',
+      'solde des comptes d\'une SCI différent entre les deux passages : premier passage gardé, R-PASSAGES',
+      'SCI décidée : alternatives du compte du cabinet gardées pour l\'anti-doublon de la quote-part',
+      'anti-doublon de la quote-part : alternative du compte du cabinet surveillée après la décision'
     ],
     sans_code: [],
     hors_regle: [

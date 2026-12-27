@@ -168,7 +168,7 @@ export function quotePartSci(x, champ) {
  * courant « a-prouver » (nature du compte : raison de comptes_a_prouver). Sinon : aucune écriture (lot chelsy-qp-ag2).
  * LIMITES ÉCRITES : l'empreinte actuelle du PV n'est pas relue (fichier remplacé = changer la config) ; un PV rectificatif non listé
  * n'est pas vu ; une quote-part passée en N-1 pour un autre montant (estimation) n'est pas vue par l'anti-doublon.
- * @param {{ an: number, comptes: { produit: string, charge: string }, sci: { id: string, compte_courant: string, siren?: string, statuts?: any, pv?: any, decide?: boolean, compte_cabinet?: string }[],
+ * @param {{ an: number, comptes: { produit: string, charge: string }, sci: { id: string, compte_courant: string, siren?: string, statuts?: any, pv?: any, decide?: boolean, compte_cabinet?: string, alternatives_cabinet?: string[] }[],
  *   jeu: { sci: any[], a_prouver: string[] } | null, rattachement?: string | null, pvSci?: { cle: string, valeur: any }[], entite?: string,
  *   fecN1?: { compte_fec: string, champs: { debit: number, credit: number } }[] | null, alternatives?: Record<string, string[]>,
  *   raisonCompte?: Record<string, string>, maintenant?: Date, fecEcarte?: string | null }} e fecEcarte : raison dite quand un FEC N-1 existe mais n'est pas celui de l'ouverture (lot ouverture-societes-1)
@@ -249,8 +249,9 @@ export function preuvePvSci({ an, s, x, qp, pvSci, entite, fecN1, alternatives, 
   if (v.quote_part !== qp) return non('quote-part du PV ≠ quote-part calculée sur les comptes lus (au centime)');
   if (qp <= 0) return non('perte : mise à la charge définitive des associés non lue (jamais prouvée ici)');
   if (!Array.isArray(fecN1) || !fecN1.length) return non(fecEcarte || 'FEC N-1 absent : doublon non exclu');
-  // lot chelsy-sci-compte-2 : compte courant renvoyé au compte choisi : l'anti-doublon voit aussi le compte du cabinet du FEC N-1
-  const surveilles = [s.compte_courant, ...(s.compte_cabinet ? [s.compte_cabinet] : []), ...((alternatives || {})[s.compte_courant] || [])].map(String);
+  // lot chelsy-sci-compte-2 : compte courant renvoyé au compte choisi : l'anti-doublon voit aussi le compte du cabinet du FEC N-1 et ses
+  // alternatives (retirées du réglage dérivé, gardées dans alternatives_cabinet ; 3e relecture, MOYEN 1)
+  const surveilles = [s.compte_courant, ...(s.compte_cabinet ? [s.compte_cabinet, ...((alternatives || {})[s.compte_cabinet] || [])] : []), ...(Array.isArray(s.alternatives_cabinet) ? s.alternatives_cabinet : []), ...((alternatives || {})[s.compte_courant] || [])].map(String);
   const prefixes = [...PREFIXES_QP, String(comptes.produit).slice(0, 3), String(comptes.charge).slice(0, 3)];
   const doublon = fecN1.some((l) => {
     const n = String(l.compte_fec || ''), m = Math.abs((l.champs && l.champs.debit || 0) - (l.champs && l.champs.credit || 0));

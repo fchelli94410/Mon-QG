@@ -82,7 +82,7 @@ const sciCfg = (/** @type {any} */ o = {}) => ({ id: 's1', compte_courant: '4550
 const lu = (/** @type {any} */ o = {}) => ({ id: 's1', fait: 'fait:x', exercice: '2030-12-31', resultat_n1: 100000, ir: true, parts: 25, parts_total: 100, affectation_lue: true, ...o });
 const FEC = [{ compte_fec: '761000', champs: { debit: 0, credit: 12345 } }, { compte_fec: '455010', champs: { debit: 54321, credit: 0 } }]; // inventé
 const q = (/** @type {any} */ o = {}) => quotesPartsLues({ an: 2030, comptes: C, sci: [o.sci || sciCfg()], jeu: { sci: [o.lu || lu()], a_prouver: [] }, rattachement: 'rattachement' in o ? o.rattachement : 'decision-ag',
-  pvSci: o.pvSci || [fait()], entite: 'ENT', fecN1: 'fec' in o ? o.fec : FEC, alternatives: { 455010: ['267010'] }, raisonCompte: { 455010: 'nature du compte courant à prouver (inventé)' }, maintenant: MAINTENANT });
+  pvSci: o.pvSci || [fait()], entite: 'ENT', fecN1: 'fec' in o ? o.fec : FEC, alternatives: o.alternatives || { 455010: ['267010'] }, raisonCompte: { 455010: 'nature du compte courant à prouver (inventé)' }, maintenant: MAINTENANT });
 
 test('qp-ag-3 : tout lu → OD datée du jour de l\'AG, produit « prouve », compte courant et écriture « a-prouver », statut prouvé sur le produit seul, réserve et limite affichées', () => {
   const r = q({ sci: sciCfg({ pv: { 2029: [{ ...PV[2029][0], reserve: 'feuille de présence datée autrement (inventé)' }] } }), pvSci: [fait({ limite: 'date de signature non imprimée' })] });
@@ -216,4 +216,13 @@ test('qp-ag-9 : liasse sans l\'écriture de perte (lot chelsy-qp-ag2) : cases de
   for (const id of ['2033-B|330', '2033-B|350']) assert.equal(r.cases[id].appli, null, id);
   assert.match(r.cases['2033-B|262'].raison, /quote-part SCI .* : aucune écriture/);
   assert.equal(Object.values(r.cases).filter((/** @type {any} */ x) => x.statut === 'juste' || x.statut === 'ecart').length, 0);
+});
+
+test('qp-ag-sci-compte-2b (lot chelsy-sci-compte-2, MOYEN 1 de la 3e relecture) : SCI décidée (alternative du cabinet retirée du réglage) : l\'anti-doublon surveille encore l\'alternative du compte du cabinet', () => {
+  const fec = [{ compte_fec: '267010', champs: { debit: 25000, credit: 0 } }]; // inventé : quote-part passée en N-1 sur l'alternative
+  const sci = sciCfg({ compte_courant: '467010', compte_cabinet: '455010', decide: true, alternatives_cabinet: ['267010'] }); // inventé
+  const r = q({ sci, fec, alternatives: { 455020: ['267020'] } }); // inventé : réglage dérivé, plus d'alternative pour 455010
+  assert.equal(r.od.length, 0); assert.match(String(r.statuts[0].raison), /doublon/);
+  // sans montant égal sur l'alternative : écrite
+  assert.equal(q({ sci, fec: [{ compte_fec: '267010', champs: { debit: 1000, credit: 0 } }], alternatives: { 455020: ['267020'] } }).od.length, 1); // inventé
 });

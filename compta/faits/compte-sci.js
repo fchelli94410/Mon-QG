@@ -17,7 +17,10 @@
 // compte du cabinet + ses subdivisions. Sinon R-HISTO, quel que soit le sens du solde.
 // Le montant ne change jamais : seul le numéro de compte (renvoi par cfgDerive : reprise, noms des libellés, contreparties, comptes
 // courants de od.sci.liste, comptes à prouver et alternatives retirés ENSEMBLE, correspondance et cause de présentation au grand livre).
-// LIMITES ÉCRITES : partage min(S, fonds versés) de l'expert non appliqué (réserve (a)) ; pertes portées au compte prises telles que passées
+// Garde des deux passages (3e relecture) : résultat ou solde des comptes d'une SCI différent entre les deux journaux = premier passage
+// gardé, R-PASSAGES (passagesSci). Solde nul : rien dérivé.
+// LIMITES ÉCRITES (aussi dans LIMITE_SCI) : code d'à-nouveau tiré de cfg.ouverture.code ; une ligne illisible du FEC N-1 = R-HISTO pour
+// toutes les SCI ; partage min(S, fonds versés) de l'expert non appliqué (réserve (a)) ; pertes portées au compte prises telles que passées
 // (réserve (b)) ; comptes 17 et numéro 2675 non lus ; nom d'une SCI seulement par une source nommée en config (aucun nom dans le code).
 // Fonctions pures ; aucune donnée réelle ici.
 import { createRequire } from 'node:module';
@@ -48,11 +51,13 @@ export const RAISONS_SCI = {
   REGLE: (/** @type {string} */ id) => `règle ${id} absente ou non « pro » : classement du cabinet gardé, « à prouver »`,
   PLAFOND: (/** @type {string} */ detail) => `lecture incomplète : ${detail}`,
   SOLDE: 'solde du compte de la SCI illisible (montant non entier en centimes)',
-  NUL: 'solde nul au 31/12 : rien à classer, compte du cabinet gardé'
+  NUL: 'solde nul au 31/12 : rien à classer, compte du cabinet gardé',
+  PASSAGES: (/** @type {string} */ detail) => `à prouver : journal refait avec le compte choisi différent du premier passage (${detail}) : premier passage gardé, compte du cabinet gardé`
 };
 
 /** limites écrites dans chaque décision (champ limite) @param {string[]} banquesAProuver */
 export const LIMITE_SCI = (banquesAProuver) => [
+  'code du journal d\'à-nouveau tiré de cfg.ouverture.code (« AN » s\'il manque) : des à-nouveaux du FEC portés sous un autre code sont lus comme des écritures ; une seule ligne illisible du FEC N-1 (débit ou crédit non entier en centimes, compte vide, écriture sans numéro ni journal), sur n\'importe quel compte, met toutes les SCI en R-HISTO',
   'écritures d\'un même jour rangées par code journal puis numéro d\'écriture (ordre arbitraire, le FEC ne donne pas l\'heure) : le repère (dernier solde ≤ 0) peut dépendre de cet ordre quand plusieurs écritures du compte tombent le même jour',
   ...(banquesAProuver.length ? [`banques_fec contient ${banquesAProuver.join(', ')}, compte(s) dont la nature est encore « à prouver » (comptes_a_prouver, ex. dépôt à terme du cabinet) : un débit du compte de la SCI contre lui est compté comme fonds versés`] : [])
 ].join(' ; ');
@@ -288,17 +293,57 @@ export function classerComptesSci(e) {
     if (/** @type {number} */ (h.fonds) >= solde) return vers('267', 'R-267', RAISONS_SCI.R267(/** @type {string} */ (h.repere), /** @type {number} */ (h.n), fec), plus);
     return pas('R-MIXTE', RAISONS_SCI.MIXTE, plus);
   });
-  return { decisions, cfgDerive: deriverCfg(cfg, decisions), change: decisions.some((/** @type {any} */ d) => d.statut === 'prouve') };
+  return { decisions, cfgDerive: deriverCfg(cfg, decisions), change: decisions.some((/** @type {any} */ d) => d.statut === 'prouve' && d.cas !== 'nul') };
+}
+
+/** résultat d'une balance (classes 6 et 7, produit positif) @param {Record<string, any>} b */
+const resultatBalance = (b) => Object.entries(b || {}).filter(([c]) => /^[67]/.test(c)).reduce((t, [, v]) => t - ((v && v.solde) || 0), 0);
+
+/**
+ * Garde des deux passages (3e relecture, MOYEN 1) : le renvoi au compte choisi ne change que des numéros de compte. Rend null si le
+ * résultat (classes 6 et 7) et, pour chaque SCI jugée, le solde total de ses comptes (compte du cabinet, subdivisions, alternatives du
+ * compte du cabinet, compte choisi) sont égaux au centime dans les deux passages ; sinon le premier écart, en mots.
+ * @param {{ cfg: any, decisions: any[], b1: Record<string, any>, b2: Record<string, any> }} e cfg : réglage brut ; b1, b2 : balances
+ */
+export function ecartPassages({ cfg, decisions, b1, b2 }) {
+  const r1 = resultatBalance(b1), r2 = resultatBalance(b2);
+  if (r1 !== r2) return `résultat ${r1} centimes au premier passage, ${r2} au second`;
+  const alt = (cfg && cfg.alternatives) || {}, liste = ((cfg && cfg.od && cfg.od.sci) || {}).liste || [];
+  for (const d of decisions || []) {
+    const s = liste.find((/** @type {any} */ x) => x.id === d.sci) || {}, cab = String(d.compte_cabinet);
+    const comptes = [...new Set([cab, ...Object.values(s.sous_comptes || {}).filter(texte).map(String), ...((alt[cab] || []).map(String)), ...(texte(d.compte) ? [String(d.compte)] : [])])];
+    const somme = (/** @type {Record<string, any>} */ b) => comptes.reduce((t, c) => t + ((b && b[c] && b[c].solde) || 0), 0);
+    if (somme(b1) !== somme(b2)) return `solde des comptes de la SCI ${d.sci} (${comptes.join(', ')}) : ${somme(b1)} centimes au premier passage, ${somme(b2)} au second`;
+  }
+  return null;
+}
+
+/**
+ * Choix du passage (journalEntite) : rien de décidé = premier passage ; sinon journal refait avec le réglage dérivé, gardé seulement si
+ * ecartPassages ne trouve aucun écart ; écart = premier passage gardé et chaque décision « prouve » (hors solde nul, qui ne dérive rien)
+ * rendue « à prouver » R-PASSAGES, compte du cabinet gardé avec ses alternatives.
+ * @param {{ cfg: any, k: { decisions: any[], cfgDerive: any, change: boolean }, r1: any, refaire: (cfg: any) => any }} e
+ */
+export function passagesSci({ cfg, k, r1, refaire }) {
+  if (!k.change) return { r: r1, decisions: k.decisions };
+  const r2 = refaire(k.cfgDerive);
+  const ecart = ecartPassages({ cfg, decisions: k.decisions, b1: r1.journal.balance, b2: r2.journal.balance });
+  if (!ecart) return { r: r2, decisions: k.decisions };
+  const alt = (cfg && cfg.alternatives) || {};
+  return { r: r1, decisions: k.decisions.map((d) => (d.statut === 'prouve' && d.cas !== 'nul' ? { ...d, compte: d.compte_cabinet, cas: 'R-PASSAGES', statut: 'a-prouver', raison: RAISONS_SCI.PASSAGES(ecart), comptes: [String(d.compte_cabinet), ...((alt[d.compte_cabinet] || []).map(String))] } : d)) };
 }
 
 /**
  * Réglage de l'entité avec les décisions « prouve » appliquées : compte du cabinet renvoyé au compte choisi (reprise de l'à-nouveau,
  * noms des libellés, contreparties, compte courant de od.sci.liste), retiré ENSEMBLE des comptes à prouver et des alternatives ;
- * correspondance compte choisi → compte du cabinet et cause « explique » de présentation (seulement à solde égal). Copie : cfg inchangé.
+ * correspondance compte choisi → compte du cabinet et cause « explique » de présentation (seulement à solde égal) ; alternatives du compte
+ * du cabinet gardées dans od.sci.liste (alternatives_cabinet, vues par l'anti-doublon de la quote-part). Solde nul : rien dérivé.
+ * Copie : cfg inchangé.
  * @param {any} cfg @param {any[]} decisions
  */
 export function deriverCfg(cfg, decisions) {
-  const ds = (decisions || []).filter((d) => d && d.statut === 'prouve' && texte(d.compte) && texte(d.compte_cabinet));
+  // solde nul (3e relecture, MOYEN 2) : rien à classer, donc rien dérivé (réglage brut pour ce compte)
+  const ds = (decisions || []).filter((d) => d && d.statut === 'prouve' && d.cas !== 'nul' && texte(d.compte) && texte(d.compte_cabinet));
   if (!ds.length) return cfg;
   const c = structuredClone(cfg);
   const regle = String(((c.od || {}).sci || {}).regle_compte || '');
@@ -306,7 +351,7 @@ export function deriverCfg(cfg, decisions) {
     const cab = String(d.compte_cabinet), k = String(d.compte);
     if (c.comptes_a_prouver) delete c.comptes_a_prouver[cab];
     if (c.alternatives) delete c.alternatives[cab];
-    if (c.od && c.od.sci && Array.isArray(c.od.sci.liste)) c.od.sci.liste = c.od.sci.liste.map((/** @type {any} */ s) => (s.id === d.sci ? { ...s, compte_courant: k, compte_cabinet: cab, decide: true } : s));
+    if (c.od && c.od.sci && Array.isArray(c.od.sci.liste)) c.od.sci.liste = c.od.sci.liste.map((/** @type {any} */ s) => (s.id === d.sci ? { ...s, compte_courant: k, compte_cabinet: cab, decide: true, alternatives_cabinet: ((cfg.alternatives || {})[cab] || []).map(String) } : s));
     if (k === cab) continue;
     c.reprise = { ...(c.reprise || {}), [cab]: k };
     for (const T of Array.isArray(c.compte_libelle) ? c.compte_libelle : c.compte_libelle ? [c.compte_libelle] : []) for (const n of Object.keys(T.noms || {})) if (String(T.noms[n]) === cab) T.noms[n] = k;

@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { classerComptesSci, deriverCfg, cfgSelonJournal, RAISONS_SCI, QUOI_SCI, LIMITE_SCI } from '../compta/faits/compte-sci.js';
+import { classerComptesSci, deriverCfg, cfgSelonJournal, RAISONS_SCI, QUOI_SCI, LIMITE_SCI, ecartPassages, passagesSci } from '../compta/faits/compte-sci.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
 import { journalDe } from '../compta/faits/journal.js';
 import { refConfig } from '../compta/faits/don-fait.js';
@@ -158,8 +158,9 @@ test('cas 9 : parts non lues (jeu absent, SCI absente, parts nulles) : R-PARTS ;
   }
   const d = d1({ journal: JN([]) });
   assert.deepEqual([d.statut, d.cas, d.compte, d.raison], ['prouve', 'nul', '455000', RAISONS_SCI.NUL]);
-  const c = deriverCfg(CFGT(), [d]);
-  assert.equal(c.comptes_a_prouver['455000'], undefined); assert.equal(c.alternatives['455000'], undefined); assert.equal(c.reprise['455000'], undefined);
+  // MOYEN 2 (relecture 3) : un solde nul ne dérive rien : réglage brut pour ce compte (comptes à prouver et alternatives gardés)
+  const C = CFGT();
+  assert.equal(deriverCfg(C, [d]), C);
 });
 
 test('cas 10 : sens qui change : ouverture créditrice puis versements (repère dans N) ; ouverture débitrice, clôture créditrice : 468 jamais 267 ; solde ≤ 0 au milieu de N = repère', () => {
@@ -292,7 +293,7 @@ test('cas 5 et 12 : décision « prouve » : compte du cabinet retiré ENSEMBLE 
   const c = deriverCfg(C, [dec]);
   assert.equal(c.comptes_a_prouver['455000'], undefined); assert.equal(c.alternatives['455000'], undefined);
   assert.equal(c.reprise['455000'], SC[468]); assert.equal(c.compte_libelle.noms.ESSAI, SC[468]); assert.equal(c.contreparties.r, SC[468]);
-  assert.deepEqual(c.od.sci.liste[0], { ...C.od.sci.liste[0], compte_courant: SC[468], compte_cabinet: '455000', decide: true });
+  assert.deepEqual(c.od.sci.liste[0], { ...C.od.sci.liste[0], compte_courant: SC[468], compte_cabinet: '455000', decide: true, alternatives_cabinet: ['267000'] });
   assert.equal(c.correspondance[SC[468]], '455000'); assert.equal(c.causes['455000'].cause, 'explique'); assert.equal(c.causes['455000'].meme_solde, true);
   assert.equal(C.comptes_a_prouver['455000'], 'nature à prouver (essai)', 'réglage d\'origine inchangé');
   const n = deriverCfg(C, [{ ...dec, statut: 'a-prouver' }]);
@@ -570,4 +571,67 @@ test('51t : max_fec du réglage réel : douze exercices de FEC avant l\'exercice
   const h = async (/** @type {number} */ an) => /** @type {any} */ (await fecHistorique(f, CFG0, 'chelsy', an, null, [], { sci: sci(an) }));
   assert.deepEqual(await h(2028), { lus: {}, cles: [], coupe: null });
   assert.deepEqual(await h(2029), { lus: {}, cles: [], coupe: 'max_fec dépassé (13 exercices de FEC pour 12)' });
+});
+
+// ---------- 3e relecture (MOYEN 1, MOYEN 2, FAIBLE 4) ----------
+test('MOYEN 1 (relecture 3) : SCI décidée : alternatives du compte du cabinet gardées dans od.sci.liste (alternatives_cabinet), surveillées par l\'anti-doublon ; non décidée : rien ajouté', () => {
+  const dec = { quoi: QUOI_SCI('sci-1'), sci: 'sci-1', compte_cabinet: '455000', compte: SC[467], cas: 'R-467', statut: 'prouve' };
+  const c = deriverCfg(CFGT(), [dec]);
+  assert.equal(c.alternatives['455000'], undefined);
+  assert.deepEqual(c.od.sci.liste[0].alternatives_cabinet, ['267000']);
+  // réglage réel : chaque SCI décidée garde ses alternatives du cabinet
+  const r = deriverCfg(CFG0, S0.liste.map((/** @type {any} */ s) => ({ ...dec, sci: s.id, quoi: QUOI_SCI(s.id), compte_cabinet: s.compte_courant, compte: s.sous_comptes['467'] })));
+  for (const [i, s] of S0.liste.entries()) assert.deepEqual(r.od.sci.liste[i].alternatives_cabinet, CFG0.alternatives[s.compte_courant].map(String), s.id);
+});
+
+test('MOYEN 1 (relecture 3) : garde des deux passages : résultat ou solde des comptes d\'une SCI différent : premier passage gardé, décisions « prouve » rendues « à prouver » R-PASSAGES ; égaux : second passage', () => {
+  const B = (/** @type {Record<string, number>} */ m) => Object.fromEntries(Object.entries(m).map(([c, v]) => [c, { debit: Math.max(v, 0), credit: Math.max(-v, 0), solde: v }]));
+  const C = CFGT();
+  const dec = { quoi: QUOI_SCI('sci-1'), sci: 'sci-1', compte_cabinet: '455000', compte: SC[467], cas: 'R-467', statut: 'prouve', comptes: [SC[467]] };
+  const b1 = B({ 455000: 3000, 761000: -3000, 512000: 0 }); // inventé
+  // même résultat, même solde : montant passé de 455000 à la subdivision
+  assert.equal(ecartPassages({ cfg: C, decisions: [dec], b1, b2: B({ [SC[467]]: 3000, 761000: -3000, 512000: 0 }) }), null);
+  // quote-part refusée au 1er passage, passée au 2e : résultat et solde de la SCI changent
+  const b2 = B({ [SC[467]]: 5000, 761000: -5000, 512000: 0 }); // inventé
+  assert.match(String(ecartPassages({ cfg: C, decisions: [dec], b1, b2 })), /^résultat /);
+  // résultat égal mais solde de la SCI différent (alternative 267000 vidée au 2e passage)
+  const b3 = B({ 455000: 3000, 267000: 1000, 512000: -1000, 761000: -3000 }), b4 = B({ [SC[467]]: 3000, 512000: 0, 761000: -3000 }); // inventé
+  assert.match(String(ecartPassages({ cfg: C, decisions: [dec], b1: b3, b2: b4 })), /SCI sci-1/);
+  // passagesSci : écart = premier passage gardé, décision R-PASSAGES ; sans écart = second passage
+  const k = { decisions: [dec, { ...dec, sci: 'sci-9', quoi: QUOI_SCI('sci-9'), cas: 'nul', compte: '455900', compte_cabinet: '455900' }], cfgDerive: deriverCfg(C, [dec]), change: true };
+  const r1 = { journal: { balance: b1 }, statuts: [] }, r2 = { journal: { balance: b2 }, statuts: [] };
+  const p = passagesSci({ cfg: C, k, r1, refaire: () => r2 });
+  assert.equal(p.r, r1);
+  assert.deepEqual([p.decisions[0].statut, p.decisions[0].cas, p.decisions[0].compte, p.decisions[0].comptes], ['a-prouver', 'R-PASSAGES', '455000', ['455000', '267000']]);
+  assert.equal(p.decisions[0].raison, RAISONS_SCI.PASSAGES(/** @type {string} */ (ecartPassages({ cfg: C, decisions: k.decisions, b1, b2 }))));
+  assert.equal(p.decisions[1].cas, 'nul', 'solde nul : rien dérivé, rien à rendre');
+  const r3 = { journal: { balance: B({ [SC[467]]: 3000, 761000: -3000, 512000: 0 }) }, statuts: [] };
+  const q = passagesSci({ cfg: C, k, r1, refaire: () => r3 });
+  assert.equal(q.r, r3); assert.equal(q.decisions, k.decisions);
+  // rien de décidé : un seul passage
+  let n = 0;
+  assert.equal(passagesSci({ cfg: C, k: { ...k, change: false }, r1, refaire: () => { n++; return r2; } }).r, r1); assert.equal(n, 0);
+});
+
+test('MOYEN 2 (relecture 3) : solde nul : rien dérivé, un seul passage ; 2033-C identique avec et sans la décision « nul »', () => {
+  const k = juger({ journal: JN([]) });
+  assert.deepEqual([k.decisions[0].cas, k.change], ['nul', false]);
+  assert.deepEqual(k.cfgDerive, CFGT());
+  // réglage réel : les trois SCI à solde nul ; liasse lue avec et sans ces décisions
+  const r = sans();
+  const nuls = S0.liste.map((/** @type {any} */ s) => ({ quoi: QUOI_SCI(s.id), sci: s.id, compte_cabinet: s.compte_courant, compte: s.compte_courant, cas: 'nul', statut: 'prouve', raison: RAISONS_SCI.NUL, comptes: [s.compte_courant] }));
+  const J = (/** @type {any[]} */ st) => ({ balance: r.journal.balance, statuts: [...r.statuts, ...st], ecritures: r.journal.ecritures, sources: {}, controles: r.journal.controles });
+  const L = (/** @type {any[]} */ st) => casesEntite({ an: AN, cfg: CFG0, journal: J(st), liasse: null, regles: LIASSE_IS, corrections: undefined });
+  const C2 = (/** @type {any} */ x) => Object.fromEntries(Object.entries(x.cases).filter(([id]) => id.startsWith('2033-C|')));
+  const avec = L(nuls), sansD = L([]);
+  assert.ok(Object.keys(C2(sansD)).length > 0);
+  assert.deepEqual(C2(avec), C2(sansD));
+  for (const id of ['480', '482', '484', '486']) assert.deepEqual(avec.cases[`2033-C|${id}`], sansD.cases[`2033-C|${id}`], id);
+});
+
+test('FAIBLE 4 (relecture 3) : limite écrite : code d\'à-nouveau tiré de cfg.ouverture.code ; une ligne illisible du FEC N-1 met toutes les SCI en R-HISTO', () => {
+  assert.match(LIMITE_SCI([]), /cfg\.ouverture\.code/); assert.match(LIMITE_SCI([]), /ligne illisible du FEC N-1/);
+  const fec = [...FEC(AN_F(AN - 1, 5000)), { journal_fec: 'OD', date: `${AN - 1}-05-05`, compte_fec: '606000', libelle_imprime: 'x', champs: { ecriture_num: '7', debit: 10.5, credit: 0 } }]; // inventé : ligne d'un autre compte
+  const d = d1({ fec });
+  assert.deepEqual([d.statut, d.cas, d.raison], ['a-prouver', 'R-HISTO', RAISONS_SCI.HISTO(`FEC ${AN - 1} illisible pour le compte 455000`)]);
 });

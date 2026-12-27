@@ -26,7 +26,7 @@ import { jugerRepriseN1, REPRIS } from '../preuves/reprise-n1.js'; // lot repris
 import { RESULTAT_ENTITE } from '../preuves/ouverture-entite.js';
 import { preuveTiers, SUIVIS_CONFIG } from './notaire-tiers.js'; // lot chelsy-notaire-tiers-2
 import { donParFait, entreeSansFait, RAISONS_DON } from './don-fait.js'; // lot chelsy-don-fait
-import { classerComptesSci } from './compte-sci.js'; // lot chelsy-sci-compte-2
+import { classerComptesSci, passagesSci } from './compte-sci.js'; // lot chelsy-sci-compte-2
 const req = createRequire(import.meta.url);
 const REGLES_LIASSE = req('../../config/liasse_is.json');
 export const RAISON_REPRIS = 'repris des comptes de l\'exercice précédent approuvés, égaux ; jamais une preuve';
@@ -112,9 +112,10 @@ export function journalEntite(e) {
   const r1 = journalCalcule(e);
   const k = classerComptesSci({ an: e.an, cfg: e.cfg, journal: r1.journal, fec: e.fec || [], fecHisto: e.fecHisto || null, sci: e.sci || null, jur: e.jur || null, choix: e.choix, ouvertureLue: !!e.ouverture });
   if (!k) return r1;
-  const r = k.change ? journalCalcule({ ...e, cfg: k.cfgDerive }) : r1;
-  r.statuts.push(...k.decisions);
-  return { ...r, comptes_sci: k.decisions.map((/** @type {any} */ d) => d.compte) };
+  // 3e relecture (MOYEN 1) : second passage gardé seulement si résultat et soldes des comptes des SCI sont inchangés, sinon R-PASSAGES
+  const { r, decisions } = passagesSci({ cfg: e.cfg, k, r1, refaire: (cfg) => journalCalcule({ ...e, cfg }) });
+  r.statuts.push(...decisions);
+  return { ...r, comptes_sci: decisions.map((/** @type {any} */ d) => d.compte) };
 }
 
 /** journal d'une passe (voir journalEntite) @param {Parameters<typeof journalEntite>[0]} e */
@@ -381,7 +382,7 @@ function journalCalcule(e) {
   // quotes-parts des SCI (lot C2-SCI-C) : comptes annuels des SCI lus par programme (jeu « sci-<e> »), sinon « à prouver » par SCI
   if (C.sci) {
     // lot chelsy-qp-ag : option rattachement « decision-ag » (PV de l'AG de la SCI lu, fait « pv-sci ») ; statut d'une SCI = comptes de son sens
-    const r = quotesPartsLues({ an, comptes: { produit: C.sci.produit, charge: C.sci.charge }, sci: C.sci.liste.map((/** @type {any} */ s) => ({ id: s.id, compte_courant: s.compte_courant, siren: s.siren, statuts: s.statuts, pv: s.pv, ...(s.decide ? { decide: true, compte_cabinet: s.compte_cabinet } : {}) })), jeu: e.sci || null,
+    const r = quotesPartsLues({ an, comptes: { produit: C.sci.produit, charge: C.sci.charge }, sci: C.sci.liste.map((/** @type {any} */ s) => ({ id: s.id, compte_courant: s.compte_courant, siren: s.siren, statuts: s.statuts, pv: s.pv, ...(s.decide ? { decide: true, compte_cabinet: s.compte_cabinet, alternatives_cabinet: s.alternatives_cabinet || [] } : {}) })), jeu: e.sci || null,
       rattachement: C.sci.rattachement || null, pvSci: e.pvSci || [], entite: String(e.entite || ''), fecN1: fecSur ? e.fec : null, ...(fecSur || !e.fec.length ? {} : { fecEcarte: 'FEC N-1 différent de l\'ouverture rangée : doublon non exclu' }), alternatives: cfg.alternatives || {}, raisonCompte: cfg.comptes_a_prouver || {}, maintenant: e.maintenant || new Date() });
     // lot FCI-71i : date de pièce = date de décision du PV de l'AG (lu à deux, citation contrôlée sur le texte du PDF), date de l'écriture
     od.push(...r.od.map((x) => (/^qp-/.test(String(x.source)) && vraieDate(x.date) ? { ...x, pieceDate: x.date } : x)));
