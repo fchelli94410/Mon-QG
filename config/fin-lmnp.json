@@ -1122,5 +1122,31 @@
       "Report non réparti par bien (§ 100) : le report de l'an dernier par bien n'est pas dans les liasses déposées ; utile seulement à une vente.",
       "Résultat après amortissements : avant tout autre retraitement fiscal (notamment cases 316, 322, 324, 330, 342 et autres déductions de la 350)."
     ]
+  },
+  "tableau_reporte": {
+    "version": "tableau-reporte-1",
+    "regle": "Lot tableau-report-1 : sans fichier du cabinet, le tableau des immobilisations de début N reprend ligne à ligne le tableau au 31/12/N-1, seulement si chaque compte d'immobilisation, d'amortissement et de terrain est égal au centime à l'ouverture N rangée « egal-depose » (repris du bilan déposé). Lignes « repris », comptées à part, jamais « prouvées » ; amortissements de début N = amortissements de fin N-1 ; dotation N non calculée ici (null). Un seul écart = refus entier, jamais un tableau partiel. Référence : REFERENCE.md règles 14 et 17 (les pièces restent juges).",
+    "raisons": {
+      "tableau-absent": "tableau des immobilisations de N-1 absent ou sans ligne",
+      "tableau-pas-n-1": "tableau arrêté à une autre date que le 31/12/N-1",
+      "ouverture-absente": "ouverture de N absente ou sans lignes",
+      "ouverture-illisible": "ligne d'ouverture sans compte ou avec un débit ou un crédit qui n'est pas un nombre entier de centimes",
+      "ouverture-pas-n": "ouverture d'un autre exercice (exercice clos différent de N-1 ou date différente du 01/01/N)",
+      "ouverture-non-egale": "ouverture de N pas égale au bilan déposé (statut écart ou à prouver)",
+      "ligne-illisible": "valeur, durée ou amortissements illisibles ou incohérents (début + dotation différent de fin, cumul supérieur à la valeur, valeur nulle ou négative, cumul au début d'un bien entré en N-1, terrain parmi les biens amortis)",
+      "date-impossible": "date de début absente ou inexistante",
+      "debut-apres-exercice": "date de début après le 31/12/N-1",
+      "numero-absent-ou-double": "numéro de ligne absent ou porté par plusieurs lignes",
+      "compte-sans-paire": "compte absent des paires du plan comptable (config/plan-comptable-lmnp.json › immobilisations), comparé en chaîne exacte",
+      "compte-double-ouverture": "compte de classe 2 présent plusieurs fois dans l'ouverture",
+      "compte-classe-2-non-traite": "compte de classe 2 de l'ouverture que ce tableau ne connaît pas (en cours, financier, dépréciation, ou hors des paires) : jamais laissé de côté en silence",
+      "compte-different-ouverture": "total d'un compte du tableau différent du solde de l'ouverture (valeur = débit − crédit, cumul d'amortissement = crédit − débit)"
+    },
+    "limites": {
+      "controle-par-compte": "contrôle par total de compte : deux écarts de lignes qui s'annulent dans un même compte ne se voient pas",
+      "sorties-n-1-non-deduites": "biens sortis en N-1 dont l'ancienne valeur n'est pas identifiée : leurs lignes restent au tableau, aucune n'est retirée ni devinée",
+      "sorties-n-1-non-lues": "sorties de N-1 non lues : un bien jeté ou vendu en N-1 peut rester au tableau",
+      "repris-non-prouve": "valeurs et amortissements repris du tableau et du bilan déposé de N-1, pas prouvés par leurs pièces"
+    }
   }
 }

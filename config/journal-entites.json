@@ -230,10 +230,18 @@
           "produit": "761000",
           "charge": "655000",
           "rattachement": "decision-ag",
+          "_regle_compte": "Lot chelsy-sci-compte-2 (27/12/2026, fiche docs/lancements/LOT-chelsy-sci-compte-2.json, règle chelsy-sci-compte-2 de config/decisions-compta.json, avis d'expert « pro », règle (A)) : compte courant de chaque SCI de la liste jugé au 31/12 (compta/faits/compte-sci.js). regle_compte = règle lue dans decisions-compta.json (absente ou non « pro » : classement du cabinet gardé, « à prouver ») ; premier_fec = premier exercice dont le FEC du cabinet est cherché (borne basse de lecture seulement) ; max_fec = nombre maximal d'exercices de FEC lus (dépassé : « à prouver ») ; banques_fec = liste FERMÉE des comptes de banque de l'entité au FEC (valeurs de « comptes » et compte du dépôt à terme du cabinet repris en 512200) : un débit du compte de la SCI ne compte comme fonds versés que si tous les crédits de la même écriture y sont ; contreparties_admises = liste FERMÉE des comptes admis en crédit d'un débit du compte de la SCI après le dernier solde ≤ 0 sans être des fonds versés (quote-part : produit de od.sci ; intérêts : produit_interets) ; toute autre = « à prouver » ; associes_non_sci = liste FERMÉE de références de config ({ ref : <fichier>.json:<chemin>, forme : forme sociale imprimée devant le nom }, jamais un nom recopié) : personne morale associée de l'entité qui n'est pas une SCI réglée ; liste[].sous_comptes = { 467, 468, 267 } subdivisions propres à chaque SCI (distinctes entre SCI et de 467000) ; liste[].nom_source = { ref, source } nom de la SCI lu dans une source nommée (absent : une personne morale associée non identifiée reste « à prouver »).",
+          "regle_compte": "chelsy-sci-compte-2",
+          "premier_fec": 2016,
+          "max_fec": 12,
+          "banques_fec": ["512000", "512100", "512200", "503000"],
+          "contreparties_admises": ["761000", "768000"],
+          "associes_non_sci": [{ "ref": "fci.json:identite.nom", "forme": "SARL à associé unique" }],
           "_source_rattachement": "Lot chelsy-qp-ag (23/12/2026) : quote-part N-1 = produit de l'exercice où l'AG de la SCI l'attribue, à la date de l'AG, montant du PV (choix chelsy-qp-sci-decision-ag ; sans PV prouvé, aucune écriture : chelsy-qp-sci-sans-pv, Cass. com. 13/09/2017 n° 16-13.674, PCG 621-3/621-4 par analogie) ; pv = PV par exercice approuvé (empreinte, page et source de la signature vue à l'image, réserve) ; statuts = statuts lus sans clause d'attribution à la clôture (source, date). Freeriders : statuts introuvables, aucun PV listé.",
           "liste": [
             {
               "id": "sci-1",
+              "sous_comptes": { "467": "467110", "468": "468110", "267": "267411" },
               "compte_courant": "455000",
               "siren": "533577706",
               "statuts": { "lus": true, "clause_cloture": false, "date": "2011", "source": "statuts de 2011 lus (archives, scan lu par OCR local le 22/12/2026), art. 20 « Affectation et répartition des résultats » sans attribution automatique à la clôture" },
@@ -241,6 +249,7 @@
             },
             {
               "id": "sci-2",
+              "sous_comptes": { "467": "467120", "468": "468120", "267": "267412" },
               "compte_courant": "455001",
               "siren": "504931528",
               "statuts": { "lus": true, "clause_cloture": false, "date": "2017-07-03", "source": "statuts du 03/07/2017 lus (archives, scan lu par OCR local le 22/12/2026), art. 20 « Affectation et répartition des résultats » sans attribution automatique à la clôture" },
@@ -248,6 +257,7 @@
             },
             {
               "id": "sci-3",
+              "sous_comptes": { "467": "467130", "468": "468130", "267": "267413" },
               "compte_courant": "455002",
               "siren": "532430808"
             }

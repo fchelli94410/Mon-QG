@@ -20,11 +20,12 @@ import { comptePiece, contextePieces, erreursComptesPieces } from './compte-piec
 import { attenteParCause, chargesParStatut, erreursSansJustificatif, jugeDecisions } from './sans-justificatif.js';
 import { jugeVirements } from './virements-internes.js';
 import { PREFIXE_EXTOURNE, REGLEMENT, est408 } from './extournes-ouverture.js';
+import { codePieceAttendue } from './causes-pieces.js';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const ENTITES = req('../../config/journal-entites.json'), CONFIG = ENTITES.lmnp;
 /** @type {string} */ const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-19';
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-20'; // lot g4-verdicts-1 : causes des lignes « pièce attendue »
 /** lot A77g1 : ligne de charge sur un compte crédité par une extourne d'ouverture encore à prouver */
 const CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 const CODE = /^[A-Z0-9]{2,6}$/;
@@ -148,7 +149,8 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   const prive = (/** @type {boolean} */ prouve) => ({ contre: cfg.exploitant, prouve, raison: prouve ? null : 'recette à justifier', lib: PRIVE });
   if (u.statut === 'hors-lmnp' || u.statut === 'perso') return prive(debit);
   if (u.statut === 'piece-attendue' && x.retraitsPaypal.has(String(u.id))) return { ...prive(true), lib: `Virement du compte PayPal, opération ${x.retraitsPaypal.get(String(u.id))}` }; // lot PP4 : l'opération en face est écrite
-  if (u.statut === 'piece-attendue') return aJustifier(u.raison || 'pièce attendue');
+  // lot g4-verdicts-1 : code de cause posé dans ce seul chemin (jamais tiré du statut relu après coup)
+  if (u.statut === 'piece-attendue') return { ...aJustifier(u.raison || 'pièce attendue'), codes: [/** @type {string} */ (codePieceAttendue(u, verdicts))] };
   if (u.statut === 'piece-reliee') {
     const p = comptePiece(u, vs, dateOk(u.date_achat) && u.date_achat <= u.date ? u.date_achat : u.date, x.pieces);
     x.comptage.push(dateOk(u.date_achat) && u.date_achat < `${x.an}-01-01` ? { raison: 'achat de l\'exercice précédent' } : p);
@@ -238,13 +240,13 @@ function compterPieces(/** @type {any[]} */ l) {
 /** achat de carte : son compte contre celui de la carte, à la date d'achat (exercice d'avant : 1er janvier contre 108) */
 function achatCarte(/** @type {any} */ u, /** @type {any} */ l, /** @type {any} */ x) {
   let c = x.decisions.contrepartie(u, l.date) || contrepartie(u, x), date = u.date_achat;
-  if (!dateOk(date) || date > l.date) { date = l.date; c = { ...c, prouve: false, raison: ['date d\'achat absente ou postérieure au prélèvement', c.raison].filter(Boolean).join(' ; ') }; } else if (date < `${x.an}-01-01`) {
+  if (!dateOk(date) || date > l.date) { date = l.date; c = { ...c, prouve: false, raison: ['date d\'achat absente ou postérieure au prélèvement', c.raison].filter(Boolean).join(' ; '), ...(c.codes ? { codes: [...c.codes, 'periode-a-prouver'] } : {}) }; } else if (date < `${x.an}-01-01`) {
     date = `${x.an}-01-01`; c = { contre: x.cfg.exploitant, prouve: false, raison: 'achat de l\'exercice précédent : jamais une charge de l\'exercice', lib: 'Achat de l\'exercice précédent' };
   }
   const m = Math.abs(u.montant), d = u.montant < 0;
   return { journal: x.cfg.journal_carte.code, journalLib: x.cfg.journal_carte.lib, date, piece: u.id, source: u.id, lib: c.lib || String(l.libelle || '').slice(0, 200), lignes: [
     { compte: x.cfg.carte, debit: d ? 0 : m, credit: d ? m : 0, statut: 'prouve' },
-    { compte: c.contre, debit: d ? m : 0, credit: d ? 0 : m, statut: c.prouve ? 'reliee' : 'a-prouver', raison: c.raison }] };
+    { compte: c.contre, debit: d ? m : 0, credit: d ? 0 : m, statut: c.prouve ? 'reliee' : 'a-prouver', raison: c.raison, ...(!c.prouve && c.codes ? { causes: c.codes.map((code) => ({ code, ref: String(u.id) })) } : {}) }] };
 }
 
 /** contrôle de chaque relevé imprimé : début + lignes = fin, et fin = début du suivant du même compte */
@@ -370,6 +372,7 @@ function construire(/** @type {any} */ e) {
   const pretsDe = (/** @type {any} */ l) => new Set((parLigne.get(cleDe(l)) || []).map((y) => { const k = (regles.get(y.regle) || {}).categorie; return k && k.type === 'pret' ? k.pret : null; }).filter(Boolean));
   const lettres = new Set(Array.isArray(e.lettres) ? e.lettres : []);
   /** @type {Map<string, { autre: string, compte: string }>} */ const annulees = new Map();
+  /** @type {Map<string, string[]>} */ const codesParSource = new Map();
   for (const { l, u } of jugees) {
     const c0 = u.raison ? { contre: cfg.attente, prouve: false, raison: u.raison, lib: A_JUSTIFIER } : u.entiere ? x.decisions.contrepartie(u.entiere, l.date) || contrepartie(u.entiere, x) : { contre: cfg.carte, prouve: true, raison: null, lib: 'Prélèvement de la carte' };
     // lot A77ls : virement d'une plateforme lettré avec son document déjà relié (lettrage-statut.js) ; aucune autre raison n'est levée
@@ -377,6 +380,7 @@ function construire(/** @type {any} */ e) {
     // lot lmnp-attente-en-face-1 : ligne entière au compte d'attente par le chemin « annulée » (jamais une décision, une part de carte ni une ligne en double)
     if (u.entiere && c.annule && c.contre === cfg.attente && c.annule.endsWith('#0') && !tri.doubles.includes(cleDe(l))) annulees.set(cleDe(l), { autre: c.annule.replace(/#0$/, ''), compte: l.compte });
     lignes.push({ id: cleDe(l), compte: l.compte, date: l.date, montant: l.montant, libelle: c.lib || l.libelle, regle: null, contre: c.contre, statut: c.prouve ? 'reliee' : 'a-prouver', raison: c.raison });
+    if (!c.prouve && c.codes) codesParSource.set(cleDe(l), c.codes); // lot g4-verdicts-1 : posés après le moteur (il ne les recopie pas pour la banque)
     // toute ligne qui porte la règle d'un prêt compte, même « à prouver » : un crédit ou un deuxième débit n'est jamais ignoré
     for (const id of pretsDe(l)) echeances.push({ id: cleDe(l), pret: id, date: l.date, montant: l.montant, ecrite: c.pret === id, libelle: l.libelle, compte: l.compte });
     if (l.montant > 0 && !c0.prouve) creditsAProuver.push({ id: cleDe(l), montant: l.montant, date: l.date, libelle: l.libelle }); // lot A77m : id = retrait d'un crédit apparié ; date et libellé : virement d'un tiers ; lot A77ls : un crédit lettré y reste, le doute d'une échéance rendue aussi
@@ -428,6 +432,7 @@ function construire(/** @type {any} */ e) {
   for (const { l, u } of jugees) { biensParSource.set(cleDe(l), u.entiere ? biensDe(u.entiere, x) : []); for (const p of u.parts || []) biensParSource.set(String(p.id), biensDe(p, x)); }
   for (const { u } of zeros) for (const p of u.parts || []) biensParSource.set(String(p.id), biensDe(p, x));
   for (const e of fin.ecritures) if ((e.origine === 'banque' || (e.origine === 'od' && e.journal === cfg.journal_carte.code)) && biensParSource.has(String(e.source)) && e.lignes.length === 2) e.lignes[1].biens = biensParSource.get(String(e.source));
+  for (const e of fin.ecritures) if (e.origine === 'banque' && codesParSource.has(String(e.source)) && e.lignes.length === 2 && e.lignes[1].statut === 'a-prouver') e.lignes[1].causes = /** @type {string[]} */ (codesParSource.get(String(e.source))).map((code) => ({ code, ref: String(e.source) }));
   const solde = (/** @type {string} */ c) => (fin.balance[c] ? fin.balance[c].solde : 0), lb = fin.controles.lignes_banque, aProuver = fin.controles.a_prouver.length;
   const sans = x.decisions.bilan(), choisies = sans.comptees.length + sans.non_comptees.length;
   // lot SJ-2a : ce que l'écran montre, calculé ici une seule fois

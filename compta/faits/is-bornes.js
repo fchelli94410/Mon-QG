@@ -15,6 +15,7 @@ import { arrondiEuro } from './comptes-sci.js';
 import { VERSION_JOURNAL } from './journal.js';
 import { reintegrationNotaire } from './corrections-fiscales.js';
 import { REPRIS } from '../preuves/reprise-n1.js';
+import { QUOI_SCI } from './compte-sci.js'; // lot chelsy-sci-compte-2
 
 /**
  * @param {{ an: number, cfg: any, journal: any, sci: { sci: any[], a_prouver: string[] } | null, sciCle: string | null }} e
@@ -33,7 +34,8 @@ export function borneIs({ an, cfg, journal, sci, sciCle }) {
   const bal = journal.balance || {}, mvt = (/** @type {string} */ n) => !!bal[n] && (bal[n].debit !== 0 || bal[n].credit !== 0);
   // statuts : liste fermée
   const sciIds = S ? S.liste.map((/** @type {any} */ x) => x.id) : [];
-  const permis = new Set(['don', ...sciIds.map((/** @type {string} */ i) => `quote-part SCI ${i}`)]);
+  // lot chelsy-sci-compte-2 : classement du compte courant d'une SCI (bilan seulement, aucun effet sur le résultat)
+  const permis = new Set(['don', ...sciIds.map((/** @type {string} */ i) => `quote-part SCI ${i}`), ...sciIds.map(QUOI_SCI)]);
   const st = (journal.statuts || []).filter((/** @type {any} */ x) => x.statut !== 'prouve' && !permis.has(x.quoi));
   if (st.length) return non(`statut non prouvé hors don et SCI : ${st.map((/** @type {any} */ x) => x.quoi).join(', ')}`);
   // comptes de charge : liste blanche (+ comptes du don et des SCI)
@@ -45,11 +47,12 @@ export function borneIs({ an, cfg, journal, sci, sciCle }) {
   const vmp = Object.keys(bal).filter((n) => /^50/.test(n) && mvt(n));
   if (vmp.length) return non(`valeurs mobilières de placement mouvementées (${vmp.join(', ')}) : écart de valeur liquidative non géré (CGI art. 209-0 A)`);
   if (imp.length) return non(`compte ${imp.join(', ')} mouvementé : non géré`);
-  // titres : seulement ceux des SCI réglées (liste des SCI présumée complète : limite écrite)
-  const titres = Object.keys(bal).filter((n) => /^26/.test(n) && mvt(n) && !B.titres_sci.map(String).includes(n));
+  // lot chelsy-sci-compte-2 : comptes courants des SCI du jeu journal (compte choisi, 2674 compris) ; ancien journal : réglage brut
+  const cc = new Set(Array.isArray(journal.comptes_sci) ? journal.comptes_sci.map(String) : S ? S.liste.map((/** @type {any} */ x) => String(x.compte_courant)) : []);
+  // titres : seulement ceux des SCI réglées (liste des SCI présumée complète : limite écrite) ; un compte courant de SCI n'est pas un titre
+  const titres = Object.keys(bal).filter((n) => /^26/.test(n) && mvt(n) && !B.titres_sci.map(String).includes(n) && !cc.has(n));
   if (titres.length) return non(`titres hors SCI réglées : ${titres.join(', ')}`);
   // lignes à prouver
-  const cc = new Set(S ? S.liste.map((/** @type {any} */ x) => String(x.compte_courant)) : []);
   const mauvaises = (journal.controles.a_prouver || []).filter((/** @type {any} */ l) => {
     const src = String(l.source || ''), c = String(l.compte);
     if (src.startsWith('don-') || sciIds.some((/** @type {string} */ i) => src === `qp-${i}`)) return false;

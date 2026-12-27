@@ -1,0 +1,247 @@
+{
+ "lot": "chelsy-sci-compte-2",
+ "version_fiche": "v2 (27/12/2026), rédigée sans code ; reprend le plan MIS DE CÔTÉ refaire-zero/chelsy/plan-cc-sci.md (2 refus) et répond à chaque remarque (reponses_aux_relectures) ; intègre le complément de l'expert du 27/12 (règle (A), repère du dernier solde ≤ 0) et les remarques MOYEN / FAIBLE du relecteur avant code a335fce1a55373191. Dépôt à terme HORS du lot (reste « à prouver »).",
+ "demande": [
+  "Coordinateur 27/12/2026 07:50 UTC : les choix de compte (455 ou 267, 512 ou 508) restent à l'expert-comptable, avec leur texte officiel (consigne 7), sans question à Franck.",
+  "Coordinateur 27/12/2026 : appliquer au journal d'entité de Chelsy les choix de compte de l'expert-comptable (note refaire-zero/chelsy/choix-compte-sci-dat-2712.md, verdict « pro » pour les trois comptes courants de SCI) : aujourd'hui 455000 / 455001 / 455002, « à prouver » par le choix chelsy-sci-compte.",
+  "Règles d'application par programme, sans papier de plus (règle (A) du complément de l'expert du 27/12) : pour le compte d'une SCI dont l'entité a des parts, repère = dernière ligne de l'historique lu où le solde cumulé est ≤ 0 ; fonds versés = débits du compte contre une banque de l'entité APRÈS ce repère ; solde débiteur S : fonds versés nuls ⇒ 467 (subdivision par SCI) ; fonds versés ≥ S ⇒ 267 (2674) ; fonds versés > 0 et < S ⇒ « à prouver » (cas mixte, aucun découpage) ; solde créditeur envers une SCI qui n'est pas associée de l'entité (associés lus dans le jeu jur-<entité>:<an> en base, attestation signée + statuts) ⇒ 468, jamais 267 ; premier exercice lu ouvert débiteur sans solde ≤ 0 ensuite ⇒ « à prouver : historique du compte depuis son ouverture ».",
+  "Le dépôt à terme est HORS du lot : 512200 garde « à prouver » (choix 4 de la note : verdict « non », contrat absent).",
+  "La fiche répond à chaque remarque des relecteurs de plan-cc-sci.md ; effets aval écrits (liasse, comparaison au grand livre du cabinet : écart de présentation 455 à dire, consigne 17).",
+  "Coordinateur 27/12/2026 : intégrer à la fiche, avant tout code, le complément de l'expert (SCI 3 et passage créditeur : résultat attendu sci-3 ⇒ 467) et les remarques MOYEN et FAIBLE du relecteur avant code, chacune en cas réel testable."
+ ],
+ "existant": "Vérifié sur origin/main 3b9e24bb (27/12/2026), lecture seule. (1) config/journal-entites.json › entites.CHELSY : alternatives l.175-181 (455000, 455001, 455002 → [267000]) ; comptes_a_prouver l.182-188 (raisons « 455 ou 267 … convention non rangée ») ; reprise l.170-174 (compte du FEC N-1 → compte de l'appli, statique : 503000 → 512200) ; od.sci.liste l.234-253 (sci-1 compte_courant 455000, sci-2 455001, sci-3 455002, SIREN, statuts, PV) ; compte_libelle.noms l.343-346 (nom imprimé de la SCI dans le libellé de banque → 455000/1/2) ; contreparties.chelsy-avances l.159 (455001 par défaut) ; correspondance l.292-299 (statique, appli → grand livre) et causes l.300+ (467000 déjà pris par le notaire). (2) compta/faits/journal-entite.js : à-nouveaux l.165-171 = clôture du seul FEC de N-1 (aNouveauxDuFec + reprise) ; quotes-parts l.371-372 (quotesPartsLues reçoit s.compte_courant, alternatives et raisonCompte = comptes_a_prouver) ; comparaison au grand livre › comparer l.1067+ (correspondance fermée, causes par compte du grand livre) ; l.479-482 correspondance des comptes « à prouver ». (3) compta/faits/od-fin.js : quotesPartsLues l.176-212 (ligne du compte courant « a-prouver » avec la raison de comptes_a_prouver, l.196-199) ; preuvePvSci l.229+ (anti-doublon sur le compte courant et ses alternatives, l.251). (4) api/_compta_journal_entite.js l.106 : jeux classement, releves, fec (an-1 SEULEMENT), gl, dat, fac, not, sci, inventaire, jur ; l.112 faits du FEC N-1 par faitsDuDoc. (5) compta/faits/liasse-entite.js l.191-195 : chaque compte de comptes_a_prouver contamine ses cases et celles de ses alternatives ; alternative vide = cause GLOBALE « classement incertain sans alternative » (GRAVE du 2e refus) ; l.199 comptes connus = balance + statuts + comptes_a_prouver + alternatives ; l.240-245 crédit d'un compte de classe 2 (ou d'un compte dont une alternative est en classe 2) = 2033-C cadre III « sortie d'actif possible ». (6) config/liasse_is.json : 2033-A 040 = préfixes 26, 27 (l.67-72) ; 072 = 40-48 soldes débiteurs (l.158-170) ; 173 = 455 créditeur (l.312-318) ; 175 = 41, 45-48, 50 créditeurs (l.320-332) ; 199 « dont comptes courants d'associés débiteurs » = 455 débiteur (l.344-350) ; 2033-C 480-486 = 26, 27 (l.718-728). (7) compta/faits/is-bornes.js l.52-61 : lignes « à prouver » tolérées sur les comptes courants de od.sci.liste (Set cc) ; une ligne de crédit « à prouver » sur un autre compte de bilan annule la borne. (8) compta/faits/comptes-sci.js (lot C2-SCI-A) : parts de l'entité lues au bloc 2072-AN2 de chaque SCI (jeu sci-<e>:<an>) ; compta/faits/juridique.js l.35-101 et 111-183 : associés de l'attestation et des statuts (forme physique / morale, nom, parts, SANS SIREN). (9) api/_compta_faits_fec.js l.39-56 choisirFecEntite(at, an, entite) et api/compta.js l.223 (POST op=fecfaits&an=AAAA&entite=E, robots compta-intermediaires / compta-journal) : range le FEC d'une année quelconque, config/journal-entites.json › fec.CHELSY l.396-401 (dossier d'archive des FEC 2016-2024). (10) config/decisions-compta.json l.328-340 : chelsy-sci-compte (pro, 21/12) ; tests/compta-lot51e.test.js l.731-745 et tests/regles-choix.json l.349+ (empreinte du choix, parties sans code). LU EN BASE le 27/12/2026 (Supabase, lecture seule) : (a) FEC rangés pour l'entité : SEUL fec-chelsy:2024 (fin du 21/12, doc fec-entite-v1) ; aucun doc, fait ni fiche qg_pieces des FEC 2016-2023 ; (b) FEC 2024 en base : à-nouveaux des trois comptes et des trois comptes de titres 261000/261001/261002, mouvements 2024 (journal BQ sur le compte créditeur, OD sur les trois) ; (c) relevés de banque compta_lignes de l'entité : à partir du 03/01/2025 seulement (releves-2 et releves-3) ; (d) jeu sci-chelsy:2025 : sci-1, sci-2, sci-3 avec parts lues > 0 et affectation_lue ; (e) jeu jur-chelsy:2025 : attestation et statuts, deux associés (une personne physique, une personne morale), a_prouver vide, limites « signature des statuts certifiés non contrôlée » ; (f) gl-chelsy:2025 et journal-chelsy:2025 rangés. CE QUI MANQUE EN BASE : l'historique 2016-2023 (FEC du cabinet) ; il est sur OneDrive dans le dossier que le robot existant lit (refaire-zero/chelsy/c1-prets-sci-2412.md : empreintes identiques à Microsoft 365) ; sans lui, la règle « sur tout l'historique lu » ne peut juger ni sci-2 ni sci-3. AJOUTS v2 (lecture seule, 27/12) : (11) compta/faits/is-bornes.js l.35-37 : statuts non prouvés admis = liste fermée `permis` (« don », « quote-part SCI <id> ») ; l.50-51 : tout compte 26 mouvementé hors titres_sci annule la borne (un 2674 dérivé y tomberait) ; l.53-61 : Set cc des comptes courants lu dans od.sci.liste (config brute). (12) compta/faits/od-fin.js l.192 : raison de l'OD de quote-part = raison de comptes_a_prouver du compte courant + raison de rattachement. (13) api/_compta_base.js l.496 (lignesFec) : nombre de faits lus comparé à valeur.lignes du jeu FEC, erreur sinon (modèle pour R-PLAFOND). (14) PCG lu dans /tmp/pcg2025.txt (version au 1er janvier 2025) : art. 1212-26, 1011-5, 1214-46 dernier alinéa (passages recopiés dans regle_comptable_a_ajouter).",
+ "regle_comptable_a_ajouter": {
+  "id": "chelsy-sci-compte-2",
+  "remplace": "chelsy-sci-compte (pro, 21/12/2026) : déclarée dans changements_methode de la fiche de fin",
+  "ou": "config/decisions-compta.json › choix[] (champs id, date, choix, source, date_texte, passage, premiere_annee, verdict, relecteur, rapport, auteur) ; l'ancienne entrée reste, marquée « remplacée par chelsy-sci-compte-2 »",
+  "choix": "Compte courant d'une SCI réglée (od.sci.liste) dont l'entité détient des parts lues pour l'exercice, jugé au 31/12 sur le solde du journal de l'appli, règle (A) de l'expert : (1) historique du compte ligne par ligne (FEC du cabinet lus + journal de l'année), solde cumulé après chaque écriture ; (2) repère = date de la dernière écriture où le solde cumulé est ≤ 0 (à défaut, dernier à-nouveau ≤ 0 lu ; ouverture du compte à 0 si elle est lue) ; (3) fonds versés = somme des débits du compte dont toutes les contreparties de l'écriture sont des banques de l'entité (banques_fec), APRÈS le repère ; (4) solde de clôture débiteur S : fonds versés = 0 → subdivision de 467 propre à la SCI (2033-A 072) ; fonds versés ≥ S → 2674 propre à la SCI (2033-A 040, 2033-C cadre I) ; 0 < fonds versés < S → « à prouver » R-MIXTE (le partage min(S, fonds versés) / reste de l'expert n'est PAS appliqué dans ce lot : convention sans texte, réserve (a)) ; solde créditeur → subdivision de 468 propre à la SCI (2033-A 175) si la SCI n'est pas associée de l'entité, jamais 267 ; (5) premier exercice lu ouvert débiteur et aucun solde ≤ 0 ensuite → « à prouver : historique du compte depuis son ouverture » (R-HISTO). Jamais 455 pour une SCI qui n'est pas associée de l'entité ; jamais 451 ni 458. Parts ou associés non lus → compte du cabinet gardé, « à prouver » avec la raison. Le montant ne change pas : seul le numéro de compte (et donc la case du bilan) change ; aucun effet sur le résultat ni l'IS.",
+  "source": "PCG (règlement ANC 2014-03, version au 1er janvier 2025, texte lu dans /tmp/pcg2025.txt) art. 1212-26 (267), art. 1011-5 (compte selon la nature), art. 1214-45 (451, 455, 458), art. 1214-46 dernier alinéa (467 / 468), liste des comptes (2674, 467, 468) ; notice 2033-NOT-SD 2026 (lignes 040 et 072) ; avis d'expert refaire-zero/chelsy/choix-compte-sci-dat-2712.md (27/12/2026, choix 1 et 3, choix 2 remplacé par le « Complément 27/12 : SCI 3 et passage créditeur », règle (A))",
+  "date_texte": "2025-01-01",
+  "passage": "Les opérations dont le solde peut être indifféremment soit débiteur, soit créditeur sont comptabilisées à des subdivisions ouvertes sous le compte 467 « Divers comptes débiteurs et produits à recevoir » ou le compte 468 « Divers comptes créditeurs et charges à payer ». (art. 1214-46, dernier alinéa)",
+  "passage_2": "Le compte 267 « Créances rattachées à des participations » regroupe les créances nées à l'occasion de prêts octroyés à des entités dans lesquelles le prêteur détient une participation. (art. 1212-26)",
+  "premiere_annee": "2025",
+  "verdict": "pro",
+  "avis_expert": "Note de l'expert-comptable du 27/12/2026 et son complément du même jour (refaire-zero/chelsy/choix-compte-sci-dat-2712.md ; agents a2d53e35a981326df et a31ee7ba8f6c37cd1, verdict « pro ») : choix 1 « pro » (467), choix 3 « pro » sous condition « SCI non associée de l'entité » (condition lue en base, jur-chelsy:2025) ; choix 2 REMPLACÉ par la règle (A) : 267 seulement pour une créance née de fonds versés après le dernier solde ≤ 0 (mot « nées » de l'art. 1212-26) ; sinon nature de la créance = quotes-parts (art. 1011-5) et solde tantôt débiteur tantôt créditeur (art. 1214-46) ⇒ 467 / 468. Textes 1212-26, 1011-5 et 1214-46 vérifiés le 27/12 (PDF du PCG rangé). Rapport à commiter avec le lot : docs/lots/LOT-chelsy-sci-compte-2-expert.md (copie sans montant ni nom de la note et du complément, choix, source, passages, « Première année : 2025 »).",
+  "si_non": "règle notée en regles_en_attente ; le code garde l'état d'aujourd'hui (455000/1/2 « à prouver », alternatives 267000) : aucun reclassement sans règle « pro ».",
+  "passage_3": "Les opérations sont enregistrées dans les comptes dont l'intitulé correspond à leur nature. (art. 1011-5)",
+  "reserves": [
+   "(a) Le partage « 267 = min(S, fonds versés), 467 = le reste » est une convention d'expert : aucun texte lu ne fixe l'ordre d'imputation des pertes ; ce lot ne l'applique pas (cas mixte = « à prouver » R-MIXTE).",
+   "(b) La décision suit les imputations du compte telles que passées (pertes portées au compte courant) ; une pièce montrant que ces pertes n'auraient pas dû y être portées fait disparaître le repère : question à rouvrir (limite écrite, non jugée par programme).",
+   "(c) Intérêts portés au débit du compte, sans pièce : suivent le compte choisi (467), aucune subdivision de 267 ; leur compte de produit est dans la liste fermée des contreparties admises (contreparties_admises).",
+   "(d) Dépréciation éventuelle de la créance (SCI déficitaire certaines années) : hors lot.",
+   "(e) Écart de présentation avec le cabinet (455, ligne 040 si utilisée) dit à Franck (consigne 17), sans effet sur le résultat.",
+   "Non vérifiés et écrits en limite : contenu des comptes 17 (171/174), numéro 2675 (appel de fonds, même compte 267 et même case)."
+  ]
+ },
+ "reglages_config": {
+  "fichier": "config/journal-entites.json › entites.<E>.od.sci (aucune valeur de l'utilisateur dans le code)",
+  "regle": "« chelsy-sci-compte-2 » : nom de la règle lue dans decisions-compta.json ; absente ou non « pro » = rien ne change",
+  "sous_comptes": "par SCI de od.sci.liste : { \"467\": <subdivision>, \"468\": <subdivision>, \"267\": <subdivision de 2674> } ; numéros distincts entre SCI et distincts de 467000 (notaire) ; un numéro absent = « à prouver » pour ce cas",
+  "premier_fec": "premier exercice dont le FEC du cabinet est cherché (année de début de l'historique de l'entité) ; sert seulement de borne basse de lecture : l'historique n'a pas à partir de zéro, il doit contenir un repère (solde ≤ 0) dans sa partie contiguë jusqu'à N",
+  "banques_fec": "liste FERMÉE des comptes de banque de l'entité au FEC (par défaut les valeurs de « comptes » et les clés de « reprise » qui y mènent) ; un débit du compte de la SCI ne compte comme « fonds versés » que si TOUTES les contreparties de la même écriture (JournalCode + EcritureNum) sont sur ces comptes",
+  "associes_non_sci": "liste FERMÉE de références de config (ex. { \"ref\": \"<autre entité>.json:identite.nom\" }) : seule une personne morale associée dont le nom, après normaliserNom, est égal à l'une d'elles est tenue pour « pas une SCI réglée » ; toute autre personne morale = « à prouver » ; le nom de chaque SCI réglée est lu dans une source nommée (od.sci.liste[].nom_source : jeu sci ou statuts de la SCI), absente ⇒ R-ASSOCIES",
+  "max_fec": "nombre maximal d'exercices de FEC lus pour cette règle (borne de lecture, Vercel gratuit) ; dépassé = « à prouver »",
+  "contreparties_admises": "liste FERMÉE des contreparties admises pour un débit du compte de la SCI après le repère quand le cas jugé est 467 : od.sci.produit (préfixe 761 au FEC) et le compte de produit d'intérêts lu en config (réserve (c) de l'expert) ; toute autre contrepartie (51 / 53 / 58 hors banques_fec, 471, 580, compte d'associé, autre) ⇒ R-ECRITURE"
+ },
+ "conception": {
+  "ou": "une fonction pure nouvelle (compta/faits/compte-sci.js › classerComptesSci) appelée tôt par journalEntite ; elle rend { decisions: [{ sci, compte_cabinet, compte, cas, raison, statut }], cfgDerive } ; cfgDerive = cfg avec reprise[compte_cabinet] = compte, compte_libelle.noms et od.sci.liste[].compte_courant renvoyés au compte choisi, compte_cabinet retiré ENSEMBLE de comptes_a_prouver et d'alternatives (jamais une alternative vidée seule), correspondance[compte] = compte_cabinet et causes[compte_cabinet] = « explique » (présentation)",
+  "lecture": "api/_compta_journal_entite.js : jeux fec-<e>:<k> pour k de premier_fec à an-1 (jeuActif puis faitsDuDoc, borné par max_fec), en plus de fec N-1 déjà lu ; jur et sci déjà lus",
+  "historique": "jugeable seulement si : la partie contiguë des exercices lus jusqu'à N contient un repère (solde cumulé ≤ 0 après une écriture, ou à-nouveau ≤ 0) ; à-nouveau de N (FEC N-1 ou ouverture) = clôture de N-1 ; puis lignes du journal de N. Sinon R-HISTO « à prouver : historique du compte depuis son ouverture » avec les années lues et l'année de rupture",
+  "un_seul_compte": "toutes les lignes de l'exercice de la SCI (à-nouveau, banque, OD de quote-part) passent sur le compte choisi ; 467 ou 468 selon le solde au 31/12 ; la liasse place le solde par son sens (config/liasse_is.json, règles « solde »)",
+  "jeu_journal": "statuts[] une entrée par SCI : { quoi : « compte SCI <id> », sci, compte_cabinet, compte, cas, statut, raison, repere (date ou null), fonds_verses (centimes ou null), historique : { de, a, manque[] } } ; sources.fec_historique = clés des jeux fec lus ; comptes_sci = ensemble des comptes courants dérivés ; lecture seule par la liasse et is-bornes (aucun recalcul)",
+  "aval": "liasse-entite.js et is-bornes.js lisent les décisions du jeu journal (comptes_a_prouver / alternatives / compte_courant dérivés, comptes_sci), jamais la config brute seule ; jeu journal sans décisions (ancienne version) ⇒ config brute, jamais présenté « décidé »",
+  "ordre": "Deux passages (remarque 4 du relecteur) : (1) premier calcul du journal avec les comptes du cabinet (config brute) pour obtenir le solde et le sens au 31/12 de chaque compte de SCI ; (2) classerComptesSci juge sur ce solde, puis le journal est refait avec cfgDerive (renvoi au compte choisi). Test : solde jugé = solde du compte du cabinet dans un journal calculé sans le lot (même jeu de faits).",
+  "repere": "ordre des lignes = ordre du FEC (date d'écriture, puis JournalCode + EcritureNum), lignes d'une même écriture sur le compte cumulées ensemble ; repère cherché dans la partie CONTIGUË des exercices lus qui finit à N (à-nouveau de k = clôture de k-1 au centime) ; une rupture AVANT le repère est sans effet, une rupture APRÈS le repère ou l'absence de repère ⇒ R-HISTO",
+  "is_bornes": "permis += « compte SCI <id> » pour chaque SCI de od.sci.liste ; Set cc = comptes_sci du jeu journal (dérivés) ; ces comptes exclus du contrôle des titres (/^26/ hors titres_sci) ; aucun autre changement de la borne",
+  "od_fin": "od-fin.js l.192 : pour un compte décidé (statut « prouve » du classement), raison de l'OD = raison de rattachement seule (plus la raison « nature du compte ») ; compte non décidé : inchangé"
+ },
+ "raisons_exactes": {
+  "R-467": "Créance sur une société dont l'entité est associée, née de quotes-parts de résultat attribuées sans fonds versés par l'entité depuis le dernier solde nul ou créditeur du compte (<repère>, FEC <de>-<a> et journal <an>) : pas un prêt (PCG art. 1212-26), nature quotes-parts (art. 1011-5), solde tantôt débiteur tantôt créditeur (art. 1214-46) : compte 467, autres créances.",
+  "R-267": "Créance née de fonds versés par l'entité depuis sa banque après le dernier solde nul ou créditeur du compte (<repère>, <n> versements, FEC <années>) à une société dont elle détient des parts, au moins égaux au solde : créance rattachée à une participation (PCG art. 1212-26), compte 2674, immobilisations financières.",
+  "R-468": "Dette envers une société dont l'entité est associée (solde créditeur) : pas une créance 267 (art. 1212-26), la société n'est pas associée de l'entité (associés lus : attestation et statuts <an>) donc pas 455 (art. 1214-45), aucun emprunt prouvé : compte 468, autres dettes (art. 1214-46).",
+  "R-HISTO": "à prouver : historique du compte depuis son ouverture (FEC de <années> non rangés, chaîne des à-nouveaux rompue en <année> après le dernier solde ≤ 0, ou premier exercice lu ouvert débiteur sans solde ≤ 0 ensuite) : classement 467 / 267 non jugé (compte du cabinet gardé)",
+  "R-PARTS": "parts de l'entité dans la SCI non lues pour l'exercice (jeu sci absent, SCI absente ou parts nulles)",
+  "R-ASSOCIES": "associés de l'entité non lus ou discordants (attestation / statuts), personne morale associée non identifiée (liste associes_non_sci), ou nom de la SCI sans source nommée",
+  "R-ASSOCIEE": "la SCI est associée de l'entité (nom de la SCI lu dans <source nommée>, égal après normaliserNom à un associé lu) : compte 455 gardé (art. 1214-45)",
+  "R-MIXTE": "fonds versés par l'entité après le dernier solde ≤ 0 non nuls mais inférieurs au solde : part versée et part de quotes-parts non séparées (partage de l'expert non appliqué, réserve (a))",
+  "R-ECRITURE": "écriture qui débite le compte de la SCI après le dernier solde ≤ 0 avec une contrepartie hors banques_fec et hors contreparties_admises (ex. 51 / 53 / 58 hors liste, 471, 580, compte d'associé) : fonds versés non établis, nature non établie",
+  "R-SOUS-COMPTE": "subdivision du compte choisi absente de la config pour cette SCI",
+  "R-REGLE": "règle chelsy-sci-compte-2 absente ou non « pro » : classement du cabinet gardé, « à prouver »",
+  "R-PLAFOND": "lecture incomplète : max_fec dépassé, ou nombre de faits lus ≠ valeur.lignes du jeu FEC (modèle api/_compta_base.js l.496)"
+ },
+ "preuve_de_fin": "Avant le code : règle chelsy-sci-compte-2 « pro » dans config/decisions-compta.json et rapport docs/lots/LOT-chelsy-sci-compte-2-expert.md commités ; l'ancienne chelsy-sci-compte déclarée dans changements_methode (effet : 2033-A 072, 173, 175, 199, et 040 / 2033-C 480-486 seulement si un cas 267 apparaît, sans montant). Nouveau test bloquant tests/chelsy-sci-compte-2.test.js (données inventées : ni montant réel, ni nom, ni SIREN), pris par npm test, un test par cas réel et par piège ci-dessous ; tests changés déclarés (tests/compta-lot51e.test.js l.731, tests/regles-choix.json l.349, et tout test qui attend 455000 « à prouver » sur la config réelle). Suite entière 0 échec. En ligne, état réel tant que les FEC 2016-2023 ne sont pas en base (après un passage du robot Journal CHELSY 2025, jeu journal-chelsy:2025 lu par clé exacte) : sci-1 → 468 « prouve » R-468 ; sci-2 et sci-3 « à prouver » R-HISTO avec les années, compte du cabinet gardé, liasse de ces deux comptes inchangée, borne IS inchangée au centime. Après le lot séparé « FEC seul » et un nouveau passage du robot : sci-2 → 467 « prouve » R-467 ; sci-3 → 467 « prouve » R-467 (repère fin 2019 / fin 2020 : compte créditeur ; aucun fonds versé ensuite). Dans les deux états : mêmes montants et même nombre d'écritures qu'avant, total de la balance inchangé ; comparaison au grand livre : comptes du cabinet « explique » (présentation), jamais « sans cause » ; liasse : 173 sans le compte de sci-1, 175 du même montant en plus, 072 inchangé en total et 199 en moins pour les comptes passés en 467, aucune cause globale « classement incertain sans alternative » ; borne IS (is-bornes) même valeur au centime ; Franck averti de l'écart de présentation (consigne 17) dans le compte rendu de mise en ligne.",
+ "cas_reels": [
+  {
+   "cas": "sci-1 réelle (lue le 27/12) : solde créditeur à l'ouverture, après chaque ligne et au 31/12/2025 ; associés de l'entité lus dans jur-chelsy:2025 (une personne physique, une personne morale qui est l'autre entité de config) ; aucune SCI parmi eux.",
+   "attendu": "toutes les lignes de 2025 de cette SCI (à-nouveau, banque, OD de quote-part) sur la subdivision 468 de la SCI ; statut du classement « prouve », raison R-468 ; montants inchangés ; 2033-A : sort de 173, entre en 175 ; comparaison : compte du cabinet 455000 « explique » (présentation, le cabinet le présentait en emprunts et dettes financières divers).",
+   "piege": false
+  },
+  {
+   "cas": "sci-2 réelle : solde débiteur au 31/12/2025 ; parts lues (jeu sci) ; FEC 2016-2024 rangés ; aucun débit du compte contre la banque de l'entité de 2016 à 2025 ; une OD de 2022 vers le compte courant de l'associé (sans banque) ; remboursements reçus en banque en 2025.",
+   "attendu": "subdivision 467 de la SCI, « prouve », raison R-467 (repère et historique cités) ; l'OD de 2022 ne compte pas comme fonds versés ; 2033-A 072 même montant, 199 sans ce compte.",
+   "piege": false
+  },
+  {
+   "cas": "sci-3 réelle (complément de l'expert du 27/12) : solde débiteur au 31/12/2025 ; parts lues ; versements depuis la banque de l'entité en 2016-2017 (dont une écriture qui débite aussi les titres de la SCI, crédits tous en banque) ; pertes imputées au compte jusqu'à le rendre créditeur fin 2019 et fin 2020 (repère) ; ensuite quotes-parts bénéficiaires (contre 761), intérêts 2024 au débit (contre le compte d'intérêts), pertes 2024-2025 ; aucun fonds versé après 2017 ; quote-part de perte 2025 sans PV (aucune OD, règle chelsy-qp-sci-sans-pv).",
+   "attendu": "subdivision 467 de la SCI (plus 2674), « prouve », raison R-467 avec le repère (dernier solde ≤ 0) ; fonds versés après le repère = 0 ; les versements 2016-2017 ne comptent pas (avant le repère) ; intérêts 2024 gardés dans le solde 467 (réserve (c)) ; 2033-A 072 même montant, 199 en moins ; 040 et 2033-C inchangés.",
+   "piege": false
+  },
+  {
+   "cas": "FEC 2016-2023 non rangés (état réel du 27/12) ; ou exercice manquant APRÈS le dernier solde ≤ 0 ; ou premier exercice lu ouvert débiteur sans solde ≤ 0 ensuite ; ou à-nouveau d'un FEC ≠ clôture du FEC précédent après le repère.",
+   "attendu": "sci-2 et sci-3 : compte du cabinet gardé, « à prouver », raison R-HISTO (« historique du compte depuis son ouverture ») avec les années ou l'année de rupture ; sci-1 jugée quand même (cas créditeur, n'utilise pas l'historique) ; jamais 467 ni 267 sur un historique sans repère ; une rupture AVANT le repère est sans effet (test).",
+   "piege": true
+  },
+  {
+   "cas": "GRAVE du 2e refus : décision prise pour un compte puis liasse.",
+   "attendu": "compte décidé retiré ENSEMBLE de comptes_a_prouver et d'alternatives (cfgDerive) ; compte non décidé garde les deux ; test : aucune cause globale « classement incertain sans alternative » dans aucun cas ; test : la liasse lit les décisions du jeu journal.",
+   "piege": true
+  },
+  {
+   "cas": "Écriture du FEC après le repère : débit du compte de la SCI avec crédit banque + crédit d'un autre compte (ex. compte d'associé) ; débit contre une banque dans un autre journal que BQ ; débit contre un compte de banque hors banques_fec.",
+   "attendu": "R-ECRITURE pour l'écriture mêlée et pour la banque hors liste (jamais « pas des fonds versés ») ; journal sans effet (seuls les comptes comptent) ; tests.",
+   "piege": true
+  },
+  {
+   "cas": "Fonds versés après le repère présents mais inférieurs au solde débiteur (quotes-parts laissées en plus) ; fonds versés après le repère ≥ solde ; fonds versés AVANT le repère seulement.",
+   "attendu": "premier : « à prouver », raison R-MIXTE, aucun découpage 267 / 467 (réserve (a)) ; deuxième : 2674 « prouve » R-267 (2033-A 040, 2033-C cadre I) ; troisième : 467 R-467 (fonds éteints par le repère) ; tests.",
+   "piege": true
+  },
+  {
+   "cas": "Solde créditeur et associés illisibles : jeu jur absent ; attestation et statuts aux listes différentes ; a_prouver non vide ; personne morale associée absente de associes_non_sci ; nom égal à une SCI réglée.",
+   "attendu": "R-ASSOCIES (« à prouver ») ; nom égal à la SCI = R-ASSOCIEE, 455 gardé « prouve » ; égalité stricte après normaliserNom, jamais « contient ».",
+   "piege": true
+  },
+  {
+   "cas": "Solde débiteur sans parts lues (jeu sci absent, SCI absente, parts 0) ; solde nul au 31/12.",
+   "attendu": "R-PARTS, « à prouver » ; solde nul : rien reclassé, compte du cabinet gardé sans raison de nature (aucune case touchée).",
+   "piege": true
+  },
+  {
+   "cas": "Solde qui change de sens : ouverture créditeur puis versements depuis la banque, clôture débiteur ; ouverture débiteur, clôture créditeur ; solde ≤ 0 atteint au milieu de l'exercice N.",
+   "attendu": "premier : repère dans l'exercice, fonds versés après lui comparés au solde (267, R-MIXTE ou 467 selon la règle (A)) ; deuxième : 468 si la SCI n'est pas associée, jamais 267 ; troisième : repère = cette écriture de N ; tests.",
+   "piege": true
+  },
+  {
+   "cas": "Règle chelsy-sci-compte-2 absente ou non « pro » ; subdivision absente de la config pour une SCI.",
+   "attendu": "R-REGLE : état d'aujourd'hui (455000/1/2, alternatives 267000, mêmes raisons) ; R-SOUS-COMPTE pour la SCI seule ; tests.",
+   "piege": true
+  },
+  {
+   "cas": "Remboursement de banque d'une SCI (nom imprimé dans le libellé) et OD de quote-part prouvée par PV : lignes envoyées au compte choisi ; anti-doublon de preuvePvSci (od-fin.js l.251) sur le compte choisi ET le compte du cabinet du FEC N-1.",
+   "attendu": "compte_libelle.noms et od.sci.liste[].compte_courant dérivés ; anti-doublon toujours vu sur le FEC N-1 (compte du cabinet) ; tests.",
+   "piege": true
+  },
+  {
+   "cas": "Effets aval : reprise-n1 (à-nouveau repris des comptes approuvés N-1) ; comparaison au grand livre (correspondance et causes).",
+   "attendu": "jugement REPRIS fait sur le compte du FEC avant renvoi, gardé ; comparer : compte choisi → compte du cabinet, cause « explique » avec l'article (présentation, aucun effet sur le résultat) ; jamais « sans cause ».",
+   "piege": true
+  },
+  {
+   "cas": "Autre entité de config ou autre année ; entité sans od.sci.",
+   "attendu": "comportement inchangé ; tests existants des autres entités verts sans changement d'attendu.",
+   "piege": true
+  },
+  {
+   "cas": "Lecture bornée : plus d'exercices que max_fec ; nombre de faits lus d'un FEC différent de valeur.lignes de son jeu (plafond des faits atteint).",
+   "attendu": "R-PLAFOND, « à prouver » ; jamais un classement sur une lecture coupée ; même contrôle que api/_compta_base.js l.496 (test).",
+   "piege": true
+  },
+  {
+   "cas": "Remarque 1 du relecteur (cas 467) : après le repère, un débit du compte de la SCI dont la contrepartie est 761 (od.sci.produit) ou une banque de banques_fec ; un débit contre 51 / 53 / 58 hors banques_fec ; un débit contre 471, 580 ou un compte d'associé ; un débit contre le compte d'intérêts admis.",
+   "attendu": "761 : quote-part, 467 possible ; banque de la liste : fonds versés ; 51 / 53 / 58 hors liste, 471, 580, compte d'associé : R-ECRITURE « à prouver », jamais « pas des fonds » ; compte d'intérêts de contreparties_admises : suit 467 (réserve (c)) ; un test par contrepartie.",
+   "piege": true
+  },
+  {
+   "cas": "Remarque 3 du relecteur (borne IS) : statut « compte SCI <id> » à prouver (R-HISTO) dans le jeu journal ; puis statut « prouve » avec un compte dérivé 467 / 468 / 2674 ; compte 26 hors titres_sci qui n'est pas un compte SCI dérivé.",
+   "attendu": "is-bornes : « compte SCI <id> » dans permis pour chaque SCI de od.sci.liste ; comptes_sci du jeu journal dans le Set cc et exclus du contrôle des titres ; borne identique au centime dans l'état R-HISTO et dans l'état « prouve » (test) ; un vrai compte 26 hors liste annule toujours la borne.",
+   "piege": true
+  },
+  {
+   "cas": "Remarque 4 du relecteur (ordre de calcul) : le solde jugé doit être celui des comptes du cabinet, pas celui d'un compte déjà renvoyé.",
+   "attendu": "premier passage avec la config brute (solde et sens), puis renvoi au compte choisi et second passage ; test : solde jugé = solde du compte du cabinet dans un journal calculé sans le lot, au centime ; jamais un jugement fait sur le compte déjà renvoyé.",
+   "piege": true
+  },
+  {
+   "cas": "Remarque 5 du relecteur (état réel du 27/12, FEC 2016-2023 absents de la base) : jeu fec-chelsy:2024 seul, jur et sci 2025 rangés.",
+   "attendu": "sci-2 et sci-3 : « à prouver » R-HISTO, compte du cabinet gardé, liasse de ces comptes inchangée, borne IS inchangée au centime ; sci-1 : 468 « prouve » R-468 ; test sur données inventées de même forme.",
+   "piege": true
+  },
+  {
+   "cas": "Remarque FAIBLE (od-fin.js l.192) : OD de quote-part prouvée par PV sur un compte décidé ; puis sur un compte non décidé.",
+   "attendu": "compte décidé : raison de l'OD = raison de rattachement seule ; compte non décidé : raison « nature du compte » + rattachement, inchangée ; tests.",
+   "piege": true
+  },
+  {
+   "cas": "Remarque FAIBLE (liasse) : jeu journal d'une version sans décisions de compte SCI (ancien passage du robot).",
+   "attendu": "liasse et is-bornes lisent la config brute (455000/1/2 « à prouver », alternatives 267000), jamais « décidé » ; test.",
+   "piege": true
+  },
+  {
+   "cas": "Remarque FAIBLE (R-ASSOCIEE) : nom de la SCI lu dans une source nommée égal à un associé ; nom de la SCI sans source nommée.",
+   "attendu": "premier : R-ASSOCIEE, 455 gardé, la raison cite la source du nom ; second : R-ASSOCIES « à prouver » ; tests.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Fait du FEC illisible (débit / crédit non entier, compte vide, écriture sans numéro) ou jeu jur / sci de forme inconnue : la SCI concernée reste au compte du cabinet, « à prouver » (R-HISTO, R-ASSOCIES ou R-PARTS), jamais présentée comme lue.",
+  "service_sature": "Lecture d'un jeu fec, jur ou sci en échec (erreur de la base) : l'erreur remonte, rien n'est rangé (comme jeuActif), l'ancien journal reste ; nombre de faits lus ≠ valeur.lignes ou max_fec dépassé = R-PLAFOND.",
+  "donnee_absente": "FEC d'un exercice absent après le repère, ou aucun repère : R-HISTO avec l'année ; jur absent ou nom de SCI sans source : R-ASSOCIES ; sci absent : R-PARTS ; règle absente : R-REGLE ; subdivision absente : R-SOUS-COMPTE ; jamais un 0 ni un vert."
+ },
+ "effets_aval": {
+  "liasse_2033A": "sci-1 : 173 → 175 (passif, même montant) ; sci-2 et sci-3 (une fois l'historique lu) : 072 inchangé en total, 199 (dont comptes courants d'associés) en moins ; 040 seulement si un cas 267 apparaît un jour (aucun dans les cas réels) ; total du bilan inchangé ; état réel sans FEC 2016-2023 : sci-2 et sci-3 inchangés.",
+  "liasse_2033C": "aucun effet dans les cas réels (plus de 2674) ; si un cas 267 apparaît : cadre I 480 (début) = à-nouveau de 2674, 486 (fin) = solde ; un crédit sur 2674 marque le cadre III « sortie d'actif possible » (règle existante l.240-245) : dit, pas contourné.",
+  "comparaison_grand_livre": "écart de PRÉSENTATION à dire (consigne 17) : le cabinet garde 455000 / 455001 / 455002 (et présentait le solde créditeur en emprunts et dettes financières divers) ; l'appli : 468 / 467 / 467 ; même solde au centime ; cause « explique », article = règle chelsy-sci-compte-2 ; Franck averti à la mise en ligne.",
+  "resultat_impot": "aucun : comptes de bilan seulement ; borne IS identique au centime (test)."
+ },
+ "reponses_aux_relectures": {
+  "R1-GRAVE-releve-tiers": "Les soldes des SCI ne sont pas « prouvés » par ce lot : il ne change que le compte ; les montants gardent leurs preuves et raisons actuelles (relevé tiers hors lot).",
+  "R1-GRAVE-455": "455 exclu pour une SCI non associée de l'entité (art. 1214-45, fonds mis à disposition PAR les associés de l'entité) ; gardé seulement si la SCI est associée (R-ASSOCIEE).",
+  "R1-GRAVE-17-451": "451 exclu (pas de groupe : expert, art. 1214-45) ; 17 / 16 : aucun emprunt prouvé, texte des comptes 17 non lu = limite écrite ; dette → 468 (art. 1214-46 lu), créance → 467 ou 2674.",
+  "R1-GRAVE-L123-17": "La permanence (C. com. L123-17) n'est plus invoquée ; le changement est déclaré (changements_methode) et l'écart avec le cabinet dit, pas validé.",
+  "R1-GRAVE-plaquette-2024": "Présentation du cabinet en emprunts et dettes financières divers notée comme écart de présentation (effets_aval.comparaison_grand_livre).",
+  "R1-GRAVE-OD-quote-part": "Le rattachement des quotes-parts reste aux règles chelsy-qp-sci-* ; ce lot n'enlève que la raison « nature du compte », jamais la raison de rattachement.",
+  "R1-MOYEN-SIREN-455003": "Hors lot (aucune preuve par relevé du tiers) ; la SCI est identifiée par od.sci.liste (SIREN) et le jeu sci lu.",
+  "R1-MOYEN-2033C-III": "Cadres I-II calculés pour 2674 ; cadre III marqué par la règle existante si 2674 est crédité ; tests.",
+  "R2-GRAVE-alternative-vide": "Compte décidé retiré ENSEMBLE de comptes_a_prouver et d'alternatives ; jamais une alternative vide ; test « aucune cause globale ».",
+  "R2-MOYEN-convention": "Le critère n'est plus la convention mais les fonds versés lus en banque au FEC (prêt écrit ou non).",
+  "R2-MOYEN-455100-2022": "Lu (c1-prets-sci-2412.md § 4) : OD sans banque ; ne compte pas comme fonds versés ; cas réel sci-2.",
+  "R2-MOYEN-quote-part-pas-pret": "Conforme : quotes-parts laissées sans fonds versés = 467, jamais 267.",
+  "R2-MOYEN-appel-de-fonds": "Un appel de fonds non capitalisé (2675) reste dans 267, même case : fonds versés → 2674 ; numéro 2675 non vérifié, limite écrite.",
+  "R2-reprise-un-seul-lot": "Un seul lot pour les trois comptes ; sci-3 tranché par le complément de l'expert du 27/12 (règle (A), 467) ; 455100 lu.",
+  "expert-23-12-papiers": "L'expert du 27/12 tranche sans ces papiers (réserves (a)-(e) écrites) ; intérêts 2024 de sci-3 laissés dans le solde 467 (réserve (c)).",
+  "expert-complement-27-12": "Choix 2 remplacé : 267 seulement pour des fonds versés après le dernier solde ≤ 0 ; sci-3 ⇒ 467 ; partage min(S, fonds versés) NON appliqué (cas mixte gardé « à prouver », décision de la fiche v1, réserve (a)) ; historique sans repère ⇒ R-HISTO.",
+  "R3-MOYEN-1-contreparties-467": "Liste fermée contreparties_admises (761, intérêts) + banques_fec ; toute autre contrepartie ⇒ R-ECRITURE ; cas réel ajouté.",
+  "R3-MOYEN-2-sci-3": "Réglé par le complément de l'expert (règle (A)) : sci-3 ⇒ 467.",
+  "R3-MOYEN-3-borne-IS": "permis += « compte SCI <id> », Set cc = comptes dérivés, exclus du contrôle des titres ; test au centime dans les deux états ; cas réel ajouté.",
+  "R3-MOYEN-4-ordre": "Deux passages (conception.ordre) ; test solde jugé = solde du cabinet ; cas réel ajouté.",
+  "R3-MOYEN-5-etat-reel": "État réel sans FEC 2016-2023 écrit (preuve_de_fin, cas réel) ; FEC rangés par un lot séparé « FEC seul ».",
+  "R3-FAIBLE": "od-fin l.192, liasse sans décisions, R-PLAFOND = valeur.lignes, source du nom de la SCI pour R-ASSOCIEE : chacun en cas réel testable."
+ },
+ "avis_avant_code": {
+  "relecteur": "relecteur indépendant a335fce1a55373191 (chef de projet, lead développeur, expert-comptable), 27/12/2026",
+  "verdict": "pro",
+  "avis": "0 GRAVE, 5 MOYEN et 4 FAIBLE, tous intégrés avant commit de la fiche : (M1) contreparties d'un débit après le repère en liste fermée, sinon R-ECRITURE ; (M2) sci-3 réglé par la règle (A) de l'expert, 467 ; (M3) borne IS : statuts « compte SCI » permis, comptes dérivés dans cc et hors contrôle des titres, test au centime ; (M4) deux passages, solde jugé = solde du cabinet ; (M5) état réel sans FEC 2016-2023 : sci-2 / sci-3 R-HISTO, sci-1 468 ; (F) od-fin l.192 raison de rattachement seule ; liasse sans décisions = config brute ; R-PLAFOND = valeur.lignes ; R-ASSOCIEE avec source du nom. Cas réels, pièges et pannes jugés complets après ces ajouts."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots C2-SCI-A/B/C, chelsy-qp-ag, chelsy-don-fait et chelsy-notaire-tiers-2 sur main (3b9e24bb) ; note d'expert « pro » du 27/12 (choix 1 et 3) et son complément « pro » (règle (A), choix 2 remplacé) avec textes 1212-26, 1011-5, 1214-46 vérifiés ; jur-chelsy:2025 et sci-chelsy:2025 rangés. Les FEC 2016-2023 seront rangés par un lot séparé « FEC seul » (robot existant op=fecfaits) : le code de ce lot n'en dépend pas (sans eux, sci-2 et sci-3 restent R-HISTO, comportement voulu et testé)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "origin/main = 3b9e24bb (27/12) ; aucune des 25 branches distantes les plus récentes ne modifie journal-entites.json, decisions-compta.json, journal-entite.js, od-fin.js, liasse-entite.js, is-bornes.js, api/_compta_journal_entite.js ni classement-entites.json (git diff origin/main...<branche>, 27/12)."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "En base (27/12) : FEC 2024, jur 2025, sci 2025, gl 2025, journal 2025. Manquent en base : FEC 2016-2023 (présents sur OneDrive dans le dossier lu par fec.CHELSY), rangés par le lot séparé « FEC seul » ; sans eux le lot rend sci-2 et sci-3 « à prouver » R-HISTO, ce qui est son comportement voulu (preuve_de_fin le dit)."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Risques : compte décidé sur un historique coupé (évité : repère cherché dans la partie contiguë, sinon R-HISTO) ; alternative vidée → cause globale (évité : retrait conjoint, test) ; borne IS annulée par un compte renommé ou un 2674 (évité : permis, cc dérivés, exclusion des titres, test au centime) ; jugement sur un compte déjà renvoyé (évité : deux passages) ; reprise-n1 cassée par le renommage (évité : jugement sur le compte du FEC) ; contrepartie inconnue comptée comme quote-part (évité : liste fermée, R-ECRITURE) ; associé personne morale mal reconnu (liste fermée, source du nom). Limites : comptes 17 et 2675 non lus ; partage du cas mixte non appliqué ; réserve (b) (pertes portées au compte) non jugée par programme."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du commit de code (avec sa fiche) puis un passage du robot Journal CHELSY 2025 : retour à 455000/1/2 « à prouver » ; ou retirer la règle chelsy-sci-compte-2 de la config (R-REGLE, même effet) ; les jeux fec rangés restent, sans effet."
+  }
+ }
+}
