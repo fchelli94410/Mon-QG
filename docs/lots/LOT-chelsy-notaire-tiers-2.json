@@ -1,0 +1,177 @@
+{
+ "lot": "chelsy-notaire-tiers-2",
+ "objet": "Chelsy 2025 : versement au notaire par l'associé pour le compte de l'entité prouvé par la ligne de sa banque et la liste des associés lue en base (jambe 455100 de NOTAIRE-CORR)",
+ "auteur": "fil « Vérifier Chelsy 2025 » (code : agent af25b6096a17ed5b6 ; corrections : le fil)",
+ "relecteur": "agent indépendant a1710a72ca868d9e4 (code) ; a284c9109f33d5183 (corrections) ; avant le code : a4bce07f212b42028 (fiche) ; règle : expert-comptable aafd663af20843939 (docs/lots/LOT-chelsy-notaire-tiers-2-expert.md)",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "regles_comptables": [
+  "chelsy-notaire-tiers-preuve"
+ ],
+ "base": "e76a77a5d887a9f47e1bc223b9a13afbfb373b72",
+ "relu": "2b14a57a8fda398ebffc1584fb9bc34099092be9",
+ "rapport": "docs/lots/LOT-chelsy-notaire-tiers-2-relecture.md",
+ "rapport_sha256": "38c4a8a834c53d44b44f14476a3c0d1a73f82ce3fae2154a05a51e881ec12647",
+ "changements_methode": [
+  {
+   "id": "chelsy-notaire-frais",
+   "raison": "Complétée par chelsy-notaire-tiers-preuve : la contrepartie 455100 des versements d'un tiers pour le compte de l'entité, « à prouver » dans chelsy-notaire-frais, passe « prouve » quand la ligne de banque de l'associé et sa qualité d'associé sont lues (PCG art. 1214-45, expert « pro »).",
+   "effet": "Journal CHELSY : jambe 455100 de NOTAIRE-CORR prouvée ou à prouver avec une raison plus précise ; aucun montant changé ; comparaison au grand livre : cause 455100 « explique » ; borne d'impôt chiffrable."
+  }
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Coordinateur, 24/12/2026 10:22 UTC (blocage C2 de refaire-zero/preparation/validation-journaux-2025-blocages.md) : finir la ligne « versement au notaire fait par un tiers » du journal Chelsy 2025, aujourd'hui « à prouver » avec la raison « banque du tiers non lue ».",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js : jambe 455100 de NOTAIRE-CORR prouvée seulement si toutes les conditions tiennent, sinon « à prouver » avec la raison exacte de la fiche ; vraies données : controle_en_ligne"
+   },
+   {
+    "demande": "Le versement du tiers (associé) au notaire pour le compte de l'entité est prouvé par la ligne de débit de la banque de l'associé, déjà rangée en base (lignes de banque lues par le lecteur de relevés en vigueur), reliée au crédit « Reçu de … (CPTE DE <entité>) » du relevé du notaire : même montant au centime, date de la banque au plus tard celle du crédit du notaire et pas plus de délai_jours avant, libellé au motif de config ; une seule ligne possible, sinon « à prouver ».",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js « cas réel 1 et 17 », « cas 3 » à « cas 15 », « cas 2 et requête du serveur », « 51t » : même montant au centime, fenêtre [crédit − délai, crédit], motif de config, une seule ligne, lecteur en vigueur"
+   },
+   {
+    "demande": "Coordinateur, 24/12/2026 10:24 et 10:37 UTC, puis 27/12/2026 06:47 UTC : reprise v3 permise si elle répond à chaque point des deux refus ; la qualité d'associé du payeur est lue dans la liste des associés rangée en base (attestation de détention signée, statuts) ; un nouveau « non » = de côté pour de bon.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js « cas réel 1 et 17 », « cas 18 », « cas 19 », « cas 23 » : associé lu dans l'attestation signée et les statuts du jeu jur en base ; relu « pro » 0 GRAVE (rapport) ; aucun nom dans le dépôt"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Cas réel : relevé du notaire, crédit « Reçu de <associé> (CPTE DE <entité>) » daté de l'exercice précédent ; banque de l'associé (compte de config) : un débit du même montant deux jours avant, libellé « Virement Web <étude> Notair comprom | compromis vente ».",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas réel 1 et 17 : payeur associé personne physique, une ligne de banque… » : jambe 455 prouvée, preuve attestation + notaire + ligne, aucun autre montant changé. npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Piège réel : la même ligne de banque de l'associé existe deux fois en base, sous deux versions du lecteur de relevés.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 2 et requête du serveur : version du lecteur en vigueur seulement… » : requête filtrée sur la version du lecteur en vigueur, une seule ligne. npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Aucune ligne de la banque de l'associé du même montant dans la fenêtre (montant différent d'un centime, ou compte non lu).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 3 : aucune ligne du même montant… » : à un centime près, liste vide, paramètre absent = ancienne raison. npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Deux débits du même montant au motif du notaire dans la fenêtre (paiement en double, ou deux dossiers).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 4 : deux débits du même montant… » : plusieurs lignes possibles. npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Débit du bon montant daté APRÈS le crédit du notaire, ou plus de délai_jours avant.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 5 : débit après le crédit du notaire… » et « 51t : débit du tiers jusqu'à… » : bords de la fenêtre testés. npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Débit du bon montant dans la fenêtre, mais libellé sans le motif de config (virement à une autre personne).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 6 : bon montant dans la fenêtre, libellé sans le motif… ». npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Plusieurs crédits « pour le compte de » l'entité sur le relevé du notaire (somme sur une seule jambe).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 7 : plusieurs crédits du tiers… » : chacun sa ligne distincte. npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Réglage od.notaire.banque_tiers absent (autre entité, ou config d'avant ce lot).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 8 : réglage banque_tiers absent… » et « serveur : entité sans réglage banque_tiers… » : aucune requête. npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Débit de la banque de l'associé déjà relié ailleurs comme dépense de l'associé (location meublée, compte d'attente).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 9 et 22 : la ligne de l'associé sert de preuve seulement… ». npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Le crédit du notaire porte « Reçu de <personne> (CPTE DE <entité>) » : la personne n'est pas un associé personne physique de l'attestation de détention de l'exercice rangée en base (autre personne, associé personne morale, ou nom lu différent après normalisation).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 10 : payeur imprimé qui n'est pas un associé… » : comparaison sur les noms lus en base, aucun nom dans le dépôt. npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Compte de config qui n'est pas un compte de l'utilisateur (comptes-suivis : entité « perso » absente), identifiant hors motif fermé ^[a-z0-9-]+$, ou compte absent de comptes-suivis.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 11 : compte de config illisible, hors liste des comptes suivis… ». npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Ligne de banque de l'associé datée à partir de la date de début de suivi du compte (comptes-suivis › debut) : elle peut être classée dans une autre comptabilité de l'utilisateur (location meublée).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 12 : ligne datée à partir du début de suivi du compte… » : veille du début prise, jour du début refusé. npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Un crédit payé en deux débits, ou un débit qui couvre deux crédits.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 13 : un crédit payé en deux débits… ». npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Deux crédits du même montant dont les fenêtres se croisent, une seule ligne candidate pour les deux (ou deux lignes candidates pour chacun).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 14 : deux crédits du même montant, fenêtres croisées… ». npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Réponse de la base à la limite de lignes (requête filtrée par comptes, montants exacts et fenêtre de dates : du plus ancien crédit tiers moins délai_jours au plus récent crédit tiers).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 15 : réponse à la limite de lignes : lecture partielle ». npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Journal de l'exercice déjà validé et figé (clé journal-valide:<e>:<an>) au moment du passage.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, Comportement existant du lot journal-fige-1, inchangé : tests/journal-fige.test.js vert (npm test complet) ; aucun code de ce lot ne réécrit un journal figé. npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Cas réel (GRAVE A) : le payeur imprimé après « Reçu de » est, après normaliserNom, égal au nom d'un seul associé personne physique de l'attestation de détention de l'exercice (jeu jur-<entité>:<an>, champ attestation.associes, signature vue), et le même nom figure dans statuts.associes.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas réel 1 et 17 … » : payeur égal, après normaliserNom, à un seul associé personne physique de l'attestation (deux associés inventés, physique et morale). npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Attestation de l'exercice absente du jeu jur, non signée (signature_vue_le absent), en désaccord avec les statuts (jur.a_prouver non vide), ou jeu jur absent.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 18 : attestation absente, non signée, jeu jur en désaccord… » et « serveur : attestation non lue : aucune requête… ». npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Deux associés personnes physiques dont les noms normalisés sont égaux (homonymes), ou nom imprimé égal à plusieurs associés.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 19 : homonymes parmi les associés personnes physiques : payeur ambigu ». npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Banque du tiers : compte de config dont les relevés jugés (compta_releves) ne couvrent pas toute la fenêtre [crédit − délai_jours, crédit] (FAIBLE d).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 20 : relevés du compte du tiers qui ne couvrent pas toute la fenêtre… » : relevés contigus acceptés, trou refusé. npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Effets en aval (MOYEN C) : compte 455100 de la balance, cause de 455100 à la comparaison au grand livre, borne d'impôt (is-bornes.js).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 21 (1) » balance 455100, « cas 21 (2) » cause 455100 « explique » (config CHELSY), « cas 21 (3) » borne d'impôt chiffrée sans 455100 ; test « cas 19 » du lot chelsy-notaire-v5 inchangé et vert. npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Ligne de banque du tiers déjà classée dans une autre comptabilité de l'utilisateur (FAIBLE c).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 9 et 22 … » : ligne prise seulement si datée avant le début de suivi de son compte (limite écrite dans la raison) ; aucun classement lu ligne à ligne. npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Date de la qualité d'associé : le débit est de l'exercice précédent, l'attestation est celle de l'exercice.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 23 : qualité d'associé à la date du débit… » : statuts postérieurs, payeur absent, parts différentes. npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Compte de la banque du tiers dont le titulaire n'est pas un seul associé (compte joint).",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 24 : titulaire_unique absent ou faux… » ; limite écrite dans la raison prouvée : titulaire = payeur déclaré en config (relecture M1). npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   },
+   {
+    "cas": "Nom du payeur lu sur le relevé du notaire.",
+    "fait": true,
+    "preuve": "tests/chelsy-notaire-tiers.test.js, « cas 25 : motif du payeur absent, sans groupe de capture ou à deux groupes… ». npm test complet 0 échec sur f4725d718058af6810c840a13ec6ebe778331c5a."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/chelsy-notaire-tiers.test.js « pannes : ligne de base sans date… », « cas 11 », « cas 25 », « cas 15 » (limite) et « relecture f1 » : ignorée ou « à prouver », jamais une preuve, aucune requête sur réglage illisible",
+   "service_sature": "tests/chelsy-notaire-tiers.test.js « panne service saturé : requête des lignes du tiers en échec… » : l'erreur remonte comme pour les paiements de N+1 ; vide = « à prouver »",
+   "donnee_absente": "tests/chelsy-notaire-tiers.test.js « cas 3 » (liste vide), « cas 8 », « serveur : attestation non lue… » ; relevé du notaire absent : inchangé (tests/chelsy-notaire-v5.test.js vert)"
+  },
+  "tests": "suite entière le 27/12/2026 sur f4725d718058af6810c840a13ec6ebe778331c5a : 10 811 essais, 10 558 réussis, 0 échec, 253 sautés (clé des vraies données absente) ; tests/chelsy-notaire-tiers.test.js 32 essais ; tables tests/regles-choix.json, tests/compta-lot51e.test.js, tests/regles-reglages-valeurs.json complétées",
+  "retour_arriere": "git revert du lot (fiche propre) ; journal Chelsy recalculé au passage suivant (jeu rangé par empreinte du contenu), rien d'effacé ; sans réglage banque_tiers, ancienne raison",
+  "controle_en_ligne": "après le robot Journal de banque CHELSY 2025, par clé exacte journal-chelsy:2025:<empreinte> : jambe 455100 de NOTAIRE-CORR « prouve » avec preuve = fait de l'attestation + faits du relevé du notaire + ligne-banque:<id>, ou « à prouver » avec une raison de la fiche (civilité imprimée par le notaire possible) ; sources.tiers rangé ; comparaison au grand livre : cause 455100 ; borne d'impôt (impot.borne, raison) chiffrée ou raison sans 455100 ; aucun autre montant du journal changé"
+ }
+}
