@@ -1,0 +1,56 @@
+{
+ "lot": "export-booking-2026-2",
+ "code": "296b9d50d7b626301c87959732e18b0e6ed565ab",
+ "cas": [
+  {
+   "cas": "Deux exports de l'année, le second contient tous les versements du premier et de nouveaux",
+   "conforme": true,
+   "resultat": "tests/compta-lot-export-booking-2026-2.test.js, « second export qui contient » : lui seul, dans les deux ordres. Essai à part, hors du dépôt, sur le vrai export coupé à trois dates : résultat égal à l'export entier seul, à chaque fois"
+  },
+  {
+   "cas": "Second export où un versement déjà imprimé a changé de montant, de statut ou de date",
+   "conforme": true,
+   "resultat": "tests/compta-lot-export-booking-2026-2.test.js, « versement déjà imprimé qui a changé » : montant, statut, date, puis taxe : aucun retenu, tous les biens illisibles, raison dite"
+  },
+  {
+   "cas": "Second export où un versement connu a gagné ou perdu une ligne, dépôt ou ajustement compris",
+   "conforme": true,
+   "resultat": "tests/compta-lot-export-booking-2026-2.test.js, « versement connu qui gagne ou perd une ligne » : séjour, dépôt, ajustement, deux ajustements qui s'annulent, ajustement en double : aucun retenu"
+  },
+  {
+   "cas": "Deux exports de périodes différentes de la même année",
+   "conforme": true,
+   "resultat": "tests/compta-lot-export-booking-2026-2.test.js, « deux périodes différentes » : aucun retenu, avec ou sans versement commun. Même essai sur le vrai export coupé en deux moitiés"
+  },
+  {
+   "cas": "Même contenu sous deux noms, lignes dans un autre ordre",
+   "conforme": true,
+   "resultat": "tests/compta-lot-export-booking-2026-2.test.js, « même contenu sous deux noms » : un seul, toujours le même"
+  },
+  {
+   "cas": "Trois exports emboîtés",
+   "conforme": true,
+   "resultat": "tests/compta-lot-export-booking-2026-2.test.js, « trois exports emboîtés » : le plus complet dans les six ordres ; un quatrième qui contredit : aucun"
+  },
+  {
+   "cas": "Un des fichiers illisible à côté d'un bon",
+   "conforme": true,
+   "resultat": "tests/compta-lot-export-booking-2026-2.test.js, « un fichier illisible » : raison du fichier et présence de l'autre export dites, aucun séjour pris"
+  },
+  {
+   "cas": "Export le plus complet avec un établissement d'aucun bien de la configuration",
+   "conforme": true,
+   "resultat": "tests/compta-lot-export-booking-2026-2.test.js, « le plus complet porte » : toutes les pièces illisibles, raison dite, comme avec un seul fichier"
+  },
+  {
+   "cas": "Un seul export dans le dossier",
+   "conforme": true,
+   "resultat": "tests/compta-lot-export-booking-2026-1.test.js : les treize essais du lot précédent passent ; seul le cas des deux exports y change, voulu. Vrai export, hors du dépôt : versements et loyers égaux au lecteur de l'écran"
+  },
+  {
+   "cas": "Passage 2025 du Classement",
+   "conforme": true,
+   "resultat": "Essai à part, hors du dépôt : code d'avant le lot et nouveau code, année 2025 : jeu, factures jugées et groupes de lettrage identiques"
+  }
+ ]
+}
