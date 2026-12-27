@@ -2,7 +2,7 @@
  "lot": "ouverture-source-2",
  "objet": "Source de chaque ouverture de banque rangée dans le journal de la location meublée",
  "auteur": "fil Mettre la référence compta dans le dépôt",
- "relecteur": "agent a7955749547fd6de7 (pro), indépendant, lecture seule",
+ "relecteur": "agents a7955749547fd6de7 (pro, code) puis a79781905043cffff (pro, version fusionnée), indépendants, lecture seule",
  "verdict": "pro",
  "graves": 0,
  "refus": [
@@ -12,9 +12,9 @@
  ],
  "regles_comptables": "aucune : le lot range la source d'un solde déjà lu ; aucune écriture ni aucun chiffre ne change",
  "base": "95d1a3d0d94e88e2d573a08b5b30c62131c1c81a",
- "relu": "77dca02393dda16f9669868ad7081005036a1c78",
+ "relu": "7d2cabb2496960c081a56863d999cbd4b7b63b3e",
  "rapport": "docs/lots/LOT-ouverture-source-2-relecture.md",
- "rapport_sha256": "f378b72cce0f4cd29f74fbc525a8415efc9069f2567e10a33337211739db9804",
+ "rapport_sha256": "2cf930993bbe843efd521c1e535c183a067fde6a13f20a440138936175b383f2",
  "fin": {
   "points": [
    {
@@ -90,7 +90,7 @@
    "service_sature": "Lecture ratée (jeu de N-1, faits, table des opérations) : « lecture-ratee », les trois clés gardent leur valeur d'avant ; motif d'échec de plus pour le robot, choisi. La table des opérations n'est pas relue avant l'écriture : elle ne change que par un nouveau relevé rangé.",
    "donnee_absente": "tests/ouverture-source-branche.test.js : Relevé du 1er janvier absent : « inconnue » ; jeu de N-1 absent : dit dans les limites par le module, comme aujourd'hui."
   },
-  "tests": "sur 77dca02393dda16f9669868ad7081005036a1c78, le 24/12/2026 : suite complète, dix mille deux cent soixante-huit réussis, 0 échec",
+  "tests": "sur 7d2cabb2496960c081a56863d999cbd4b7b63b3e, le 27/12/2026 : suite complète, dix mille trois cent vingt-cinq réussis, 0 échec",
   "retour_arriere": "git revert ; un journal déjà rangé garde une rubrique que personne d’autre ne lit",
   "controle_en_ligne": "au prochain passage du Classement LMNP 2025 : cinq ouvertures « bonne », même nombre d’écritures qu’avant"
  }
