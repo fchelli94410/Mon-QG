@@ -12,7 +12,7 @@ const req = createRequire(import.meta.url);
 /** journaux : comptes et familles par entité ; prets : prêts déclarés ; courus : comptes des intérêts courus de fin d'année */
 export const REGLAGES = Object.freeze({ journaux: req('../../config/journal-entites.json'), prets: req('../../config/classement.json').prets, courus: req('../../config/fin-lmnp.json').regularisation.comptes['1648'] });
 /** rubriques de fin d'année écrites par journal-fin-annee.js : une rubrique qui manque peut cacher une dette ou une dotation */
-const RUBRIQUES = ['dotations', 'interets-courus', 'sejours-a-recevoir', 'charges-d-avance', 'dettes-fournisseurs', 'sorties', 'produits-constates-avance', 'versements-en-transit']; // 2 dernières : lot b9-transit-avance-1
+const RUBRIQUES = ['dotations', 'interets-courus', 'sejours-a-recevoir', 'charges-d-avance', 'dettes-fournisseurs', 'sorties', 'produits-constates-avance', 'versements-en-transit', 'part-privee']; // lot b9-transit-avance-1 (2), lot a7-part-privee-1 (part-privee)
 /** comptes transitoires ou d'attente (PCG, comptes 471 à 475), quel que soit le numéro des réglages : des à-nouveaux repris peuvent en porter un autre */
 const ATTENTE = /^47[1-5]/, VIREMENT = /^58/, EMPRUNT = /^(164|1688)/;
 /** valeur que la liste ne connaît pas : dite seulement si c'est un code écrit dans le code ; un texte rangé qui en a l'air (« nom-prenom ») n'est pas recopié */

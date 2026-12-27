@@ -19,7 +19,7 @@ const req = createRequire(import.meta.url);
 export const VERSION_FIN_ANNEE = 'journal-fin-annee-7'; // lot b9-transit-avance-1 : produits constatés d'avance et versements en transit contrôlés, sans écriture (7) ; lot lmnp-date-piece-1 : date de pièce de la dette 401 (3) ; lot A77-b11 : jamais une dotation sans son immobilisation (4) ; lot A77-b12 : sorties de biens listées (5) ; lot sejour-compte-bien-1 : séjour au compte de son logement (6)
 
 const NON_CALCULEES = [
-  'part privée des biens à usage mixte', 'factures non parvenues (408)', 'produits constatés d\'avance des gérants (487)', 'extourne des produits constatés d\'avance d\'ouverture (487)',
+  'part privée des amortissements et des prêts des biens à usage mixte', 'factures non parvenues (408)', 'produits constatés d\'avance des gérants (487)', 'extourne des produits constatés d\'avance d\'ouverture (487)',
   'avances reçues sur locations directes (4191/487)', 'créances sur les gérants',
   'reprise des extournes et règlement des dettes (401) dans le journal de l\'exercice suivant', 'partage des échéances de prêt (intérêts, assurance)'];
 const COMMISSION = PLAN.charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions');
