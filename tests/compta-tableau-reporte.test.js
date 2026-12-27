@@ -78,7 +78,7 @@ test('TR1-7 : comptes en chaîne exacte, paires du plan comptable, doubles et au
   assert.deepEqual(r(I([L({ compte: 218400 })]), O(OK())).raisons.filter((/** @type {any} */ y) => y.code === 'compte-sans-paire').length, 1); // nombre ≠ chaîne
   assert.deepEqual(r(I([L({})], { terrains: [{ compte: '211999', bien: 'b1', valeur: 700 }] }), O(OK())).raisons.filter((/** @type {any} */ y) => y.code === 'compte-sans-paire'), [{ code: 'compte-sans-paire', compte: '211999' }]);
   assert.deepEqual(codes(r(I([L({})]), O([...OK(), D('218400', 0)]))), ['compte-double-ouverture']);
-  for (const c of ['205000', '231000', '275000', '291000', '218999', '281999']) assert.deepEqual(r(I([L({})]), O([...OK(), D(c, 100)])).raisons, [{ code: 'compte-classe-2-non-traite', compte: c }]);
+  for (const c of ['205', '231', '271', '291', '219', '289']) assert.deepEqual(r(I([L({})]), O([...OK(), D(c, 100)])).raisons, [{ code: 'compte-classe-2-non-traite', compte: c }]);
 });
 
 test('TR1-8 : lignes incohérentes : refus', () => {
