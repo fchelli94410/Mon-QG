@@ -1,0 +1,71 @@
+{
+  "lot": "tableau-report-1",
+  "code": "661300408bb5cc72823283cff217ea9330066d49",
+  "cas": [
+    {
+      "cas": "Vrai tableau du cabinet au 31/12/2025 et vraie ouverture 2026 « egal-depose » (exercice clos 2025, date 2026-01-01) : chaque compte d'immobilisation amortissable égal en valeur (débit − crédit de l'ouverture), chaque compte d'amortissement égal en cumul (crédit − débit), terrains égaux, égalité stricte au centime et des chaînes de compte exactes",
+      "conforme": true,
+      "resultat": "Essai sur le vrai tableau et la vraie ouverture (copie hors dépôt, empreinte md5 des lignes égale à celle de la base, effacée après) : statut « repris », aucune raison, chaque compte 21/28/211 égal, amortissements de début = fin 2025 sur toutes les lignes, dotation null partout, statut « repris » seul ; test TR1-1"
+    },
+    {
+      "cas": "Lignes entrées pendant l'exercice N-1 (un bien entré en N-1 et des achats N-1 sur quatre comptes), amorties pour la première fois en N-1",
+      "conforme": true,
+      "resultat": "Vraies lignes entrées en 2025 reportées avec leur date de début, statut « repris » ; test TR1-2"
+    },
+    {
+      "cas": "Lignes déjà entièrement amorties fin 2025 (cumul = valeur)",
+      "conforme": true,
+      "resultat": "Vraies lignes entièrement amorties gardées, amortissements de début = valeur ; test TR1-1 (ligne A2)"
+    },
+    {
+      "cas": "Équipements jetés en N-1 (sorties de l'action 58, ancienne valeur non identifiée), lus en entrée depuis le résultat des sorties de la liasse N-1, jamais un nombre écrit dans le code",
+      "conforme": true,
+      "resultat": "Vraies sorties 2025 données en entrée : aucune ligne retirée, limite « sorties-n-1-non-deduites », sorties recopiées sans montant ; sorties non lues : « sorties-n-1-non-lues » ; test TR1-3"
+    },
+    {
+      "cas": "Tableau d'un autre exercice que N-1 (au 31/12/2024, ou déjà au 31/12/2026)",
+      "conforme": true,
+      "resultat": "Vraies données avec an = 2027 : refus « tableau-pas-n-1 » (et « ouverture-pas-n ») ; test TR1-4"
+    },
+    {
+      "cas": "Ouverture N absente, illisible, de statut « ecart » / « a-prouver », ou d'un autre exercice (exercice clos ≠ N-1 ou date ≠ N-01-01)",
+      "conforme": true,
+      "resultat": "Test TR1-5 : absente, vide, autre exercice (exercice clos, date), statuts ecart / a-prouver / absent, débit à virgule, compte absent : refus, aucune ligne"
+    },
+    {
+      "cas": "Un compte d'immobilisation ou d'amortissement du tableau différent de l'ouverture, même d'un centime, ou de sens contraire (solde créditeur sur un 21, débiteur sur un 28)",
+      "conforme": true,
+      "resultat": "Vraies données avec une valeur augmentée d'un centime : refus « compte-different-ouverture » sur le compte en cause, aucune ligne ; sens contraire et compte manquant : test TR1-6"
+    },
+    {
+      "cas": "Un compte 21 ou 28 de l'ouverture sans ligne au tableau ; un compte du tableau absent des paires du plan comptable ou écrit autrement (égalité exacte des chaînes, jamais par préfixe) ; un compte en double dans l'ouverture",
+      "conforme": true,
+      "resultat": "Test TR1-7 : compte écrit autrement ou en nombre = « compte-sans-paire » ; compte de l'ouverture sans ligne = « compte-different-ouverture » (TR1-6) ; double = « compte-double-ouverture »"
+    },
+    {
+      "cas": "Ligne incohérente : amortissements de début + dotation ≠ amortissements de fin, cumul > valeur, valeur ≤ 0 ou durée illisible, date de début illisible ou après le 31/12/N-1, cumul non nul au début sur un bien entré en N-1 le 1er jour de l'exercice, numéro absent ou en double, terrain parmi les lignes amorties, terrain de valeur ≤ 0 ou illisible",
+      "conforme": true,
+      "resultat": "Test TR1-8 : chaque incohérence listée donne son refus, aucune ligne"
+    },
+    {
+      "cas": "Montants à virgule du tableau (euros)",
+      "conforme": true,
+      "resultat": "Test TR1-8 : 1000,001 € refusé ; vraies valeurs à virgule converties sans écart (contrôle par compte égal au centime)"
+    },
+    {
+      "cas": "Autre compte de classe 2 dans l'ouverture (20, 23 en cours, 26, 27, 29, ou 21/28 hors des paires)",
+      "conforme": true,
+      "resultat": "Test TR1-7 : comptes 20, 23, 27, 29 et 21/28 hors paires refusés avec le compte ; vraie ouverture : aucun autre compte de classe 2"
+    },
+    {
+      "cas": "Résultat donné tel quel à dotationsJours (lot A28a)",
+      "conforme": true,
+      "resultat": "Test TR1-9 : dotationsJours répond « tableau-autre-exercice », total null ; avec une date forcée, lignes illisibles, total null"
+    },
+    {
+      "cas": "Deux écarts de lignes qui s'annulent dans un même compte",
+      "conforme": true,
+      "resultat": "Limite « controle-par-compte » toujours écrite dans le résultat repris ; test TR1-1"
+    }
+  ]
+}
