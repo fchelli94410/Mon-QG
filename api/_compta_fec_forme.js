@@ -20,6 +20,7 @@ import { VERSION_FORME_FEC, formeFec } from '../compta/preuves/forme-fec.js';
 import { lireGroupe } from './_compta_base.js';
 import { CLES as CLES_JOURNAL_LMNP } from './_compta_journal_lmnp.js';
 import { SOURCES_PRETS } from '../compta/preuves/journal-prets.js';
+import { cfgSelonJournal } from '../compta/faits/compte-sci.js'; // lot chelsy-sci-compte-2 : comptes courants des SCI décidés au journal
 
 const req = createRequire(import.meta.url);
 const COMMUNS = req('../config/journal-entites.json').journaux_communs;
@@ -102,7 +103,7 @@ async function ranger(an, entite, d) {
   const soc = chiffresSociete(e), siren = d.siren !== undefined ? d.siren : (soc && soc.identite && soc.identite.siren) || null;
   const gl = glPourForme(g.jeu); // grand livre ignoré (autre version, illisible) = sources.gl null
   const sources = { journal: j.jeu ? j.jeu.cle : null, fec_avant: f.jeu ? f.jeu.cle : null, gl: gl ? /** @type {any} */ (g.jeu).cle : null, config_sha: sha([cfg, COMMUNS, siren, PCG]), version: VERSION_FORME_FEC };
-  const contenu = erreur ? { sources, erreur } : { sources, forme: formeFec({ an, journal: v, cfg, communs: COMMUNS, fecAvant: avant, siren, gl, libellesPcg: PCG }) };
+  const contenu = erreur ? { sources, erreur } : { sources, forme: formeFec({ an, journal: v, cfg: cfgSelonJournal(cfg, v), communs: COMMUNS, fecAvant: avant, siren, gl, libellesPcg: PCG }) };
   return ecrire({ an, E, cle, contenu, ancien, depot, d });
 }
 

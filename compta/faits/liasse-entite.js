@@ -4,6 +4,7 @@
 // l'écriture d'IS sont toujours « a-prouver » (lot C2-3). Fonction pure, sans IA ni réseau, aucune donnée propre à une société.
 // Montants : api/_liasse_is.js › centimesIS (même calcul que liasseIS), arrondis par compta/preuves/liasse.js › arrondiEuro.
 // Statuts R1, liste FERMÉE : juste, a-prouver, ecart, erreur-cabinet (jamais produit ici), illisible. Juge : champ séparé.
+import { cfgSelonJournal } from './compte-sci.js'; // lot chelsy-sci-compte-2
 import { createRequire } from 'node:module';
 import { centimesIS, classer, centimesAnnexes, ligneImmobilisation, ligneProvision } from '../../api/_liasse_is.js';
 import { arrondiEuro } from '../preuves/liasse.js';
@@ -118,7 +119,9 @@ function raisonHors(/** @type {{ formulaire: string, cadre: string, case?: strin
  *   corrections?: { lignes: { sci?: string, motif: string, case: string | null, centimes: number | null, raison: string }[] }, jur?: any,
  *   borne?: { borne: number | null, etabli: boolean, raison: string | null, detail: Record<string, number> | null } | null, raisonPlaquette?: string[] | null }} e
  */
-export function casesEntite({ an, cfg, journal, liasse, regles, corrections, jur = null, borne = null, raisonPlaquette = null }) {
+export function casesEntite({ an, cfg: brut, journal, liasse, regles, corrections, jur = null, borne = null, raisonPlaquette = null }) {
+  // lot chelsy-sci-compte-2 : comptes courants des SCI décidés lus dans le jeu journal (jamais recalculés) ; journal sans décision : réglage brut
+  const cfg = cfgSelonJournal(brut, journal);
   const balance = (journal && journal.balance) || {};
   /** @type {string[]} */ const global = [];
   /** @type {Map<string, string[]>} */ const raisons = new Map();

@@ -26,6 +26,7 @@ import { jugerRepriseN1, REPRIS } from '../preuves/reprise-n1.js'; // lot repris
 import { RESULTAT_ENTITE } from '../preuves/ouverture-entite.js';
 import { preuveTiers, SUIVIS_CONFIG } from './notaire-tiers.js'; // lot chelsy-notaire-tiers-2
 import { donParFait, entreeSansFait, RAISONS_DON } from './don-fait.js'; // lot chelsy-don-fait
+import { classerComptesSci, passagesSci } from './compte-sci.js'; // lot chelsy-sci-compte-2
 const req = createRequire(import.meta.url);
 const REGLES_LIASSE = req('../../config/liasse_is.json');
 export const RAISON_REPRIS = 'repris des comptes de l\'exercice précédent approuvés, égaux ; jamais une preuve';
@@ -106,6 +107,19 @@ function titresDuJournal({ T, ta, pva, lignes, cfg, od, statuts, journal }) {
 }
 
 export function journalEntite(e) {
+  // lot chelsy-sci-compte-2 : comptes courants des SCI jugés sur le premier passage (comptes du cabinet), puis journal refait avec le compte
+  // choisi (cfgDerive) ; réglage absent (od.sci.regle_compte) ou exercice avant la règle : un seul passage, rien ne change
+  const r1 = journalCalcule(e);
+  const k = classerComptesSci({ an: e.an, cfg: e.cfg, journal: r1.journal, fec: e.fec || [], fecHisto: e.fecHisto || null, sci: e.sci || null, jur: e.jur || null, choix: e.choix, ouvertureLue: !!e.ouverture });
+  if (!k) return r1;
+  // 3e relecture (MOYEN 1) : second passage gardé seulement si résultat et soldes des comptes des SCI sont inchangés, sinon R-PASSAGES
+  const { r, decisions } = passagesSci({ cfg: e.cfg, k, r1, refaire: (cfg) => journalCalcule({ ...e, cfg }) });
+  r.statuts.push(...decisions);
+  return { ...r, comptes_sci: decisions.map((/** @type {any} */ d) => d.compte) };
+}
+
+/** journal d'une passe (voir journalEntite) @param {Parameters<typeof journalEntite>[0]} e */
+function journalCalcule(e) {
   const { an, cfg } = e;
   /** @type {{ quoi: string, statut: string, raison: string | null, cas?: string, comptes?: string[] }[]} */ const statuts = [];
   // lignes de banque
@@ -368,7 +382,7 @@ export function journalEntite(e) {
   // quotes-parts des SCI (lot C2-SCI-C) : comptes annuels des SCI lus par programme (jeu « sci-<e> »), sinon « à prouver » par SCI
   if (C.sci) {
     // lot chelsy-qp-ag : option rattachement « decision-ag » (PV de l'AG de la SCI lu, fait « pv-sci ») ; statut d'une SCI = comptes de son sens
-    const r = quotesPartsLues({ an, comptes: { produit: C.sci.produit, charge: C.sci.charge }, sci: C.sci.liste.map((/** @type {any} */ s) => ({ id: s.id, compte_courant: s.compte_courant, siren: s.siren, statuts: s.statuts, pv: s.pv })), jeu: e.sci || null,
+    const r = quotesPartsLues({ an, comptes: { produit: C.sci.produit, charge: C.sci.charge }, sci: C.sci.liste.map((/** @type {any} */ s) => ({ id: s.id, compte_courant: s.compte_courant, siren: s.siren, statuts: s.statuts, pv: s.pv, ...(s.decide ? { decide: true, compte_cabinet: s.compte_cabinet, alternatives_cabinet: s.alternatives_cabinet || [] } : {}) })), jeu: e.sci || null,
       rattachement: C.sci.rattachement || null, pvSci: e.pvSci || [], entite: String(e.entite || ''), fecN1: fecSur ? e.fec : null, ...(fecSur || !e.fec.length ? {} : { fecEcarte: 'FEC N-1 différent de l\'ouverture rangée : doublon non exclu' }), alternatives: cfg.alternatives || {}, raisonCompte: cfg.comptes_a_prouver || {}, maintenant: e.maintenant || new Date() });
     // lot FCI-71i : date de pièce = date de décision du PV de l'AG (lu à deux, citation contrôlée sur le texte du PDF), date de l'écriture
     od.push(...r.od.map((x) => (/^qp-/.test(String(x.source)) && vraieDate(x.date) ? { ...x, pieceDate: x.date } : x)));
@@ -1116,7 +1130,7 @@ export function comparer(j, gl, cfg, aProuver = new Set(), /** @type {any} */ op
     // prouve_comptes = seules les lignes des comptes de l'appli de ce compte doivent être prouvées (od)
     const odsDe = (/** @type {string} */ p) => j.ecritures.filter((/** @type {any} */ x) => String(x.source).startsWith(p));
     const nt = opts && opts.notaire && Number.isInteger(opts.notaire.garde) && Number.isInteger(opts.notaire.solde_imprime) ? opts.notaire : null;
-    const condOk = !!k && (!k.si_od || odsDe(k.si_od).length > 0) && (!k.gl_nul || c.solde === 0)
+    const condOk = !!k && (!k.si_od || odsDe(k.si_od).length > 0) && (!k.gl_nul || c.solde === 0) && (!k.meme_solde || (a.appli.length > 0 && a.solde === c.solde)) // lot chelsy-sci-compte-2 : présentation seulement
       && (!k.garde_exacte || (!!nt && nt.garde !== 0 && c.solde - a.solde === nt.garde))
       && (!k.solde_imprime || (!!nt && a.solde === -nt.solde_imprime));
     const odProuveIci = !!k && !!k.od && odsDe(k.od).every((/** @type {any} */ x) => x.lignes.filter((/** @type {any} */ y) => a.appli.includes(y.compte)).every((/** @type {any} */ y) => y.statut === 'prouve'));

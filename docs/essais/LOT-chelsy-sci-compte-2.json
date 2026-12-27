@@ -1,0 +1,116 @@
+{
+ "lot": "chelsy-sci-compte-2",
+ "code": "b8af6500a99e03f73b5674aca52e40403a47af30",
+ "cas": [
+  {
+   "cas": "sci-1 réelle (lue le 27/12) : solde créditeur à l'ouverture, après chaque ligne et au 31/12/2025 ; associés de l'entité lus dans jur-chelsy:2025 (une personne physique, une personne morale qui est l'autre entité de config) ; aucune SCI parmi eux.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 1, 8, 21 : solde créditeur : 468 si la SCI n'est pas associée… », « cas 18 (état réel du 27/12) et cas 1 : … sci-1 créditeur 468 prouvé ; toutes ses lignes sur la subdivision, montants inchangés » et « cas 5 (GRAVE du 2e refus) et 13 : … 173 → 175 pour sci-1… » ; comparaison 455000 « explique » : « cas 13 : comparaison au grand livre… ». Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "sci-2 réelle : solde débiteur au 31/12/2025 ; parts lues (jeu sci) ; FEC 2016-2024 rangés ; aucun débit du compte contre la banque de l'entité de 2016 à 2025 ; une OD de 2022 vers le compte courant de l'associé (sans banque) ; remboursements reçus en banque en 2025.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 2 (sci-2) : solde débiteur, aucun fonds versé depuis la banque, OD vers le compte d'un associé sans banque : 467 prouvé, R-467 avec le repère » et « cas 2 et 3 en réel : historique complet rangé (FEC 2016-2024, chaîne juste, repère) : sci-2 et sci-3 en 467 prouvé » (072 même montant, 199 sans ce compte : « cas 5 (GRAVE du 2e refus) et 13 »). Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "sci-3 réelle (complément de l'expert du 27/12) : solde débiteur au 31/12/2025 ; parts lues ; versements depuis la banque de l'entité en 2016-2017 (dont une écriture qui débite aussi les titres de la SCI, crédits tous en banque) ; pertes imputées au compte jusqu'à le rendre créditeur fin 2019 et fin 2020 (repère) ; ensuite quotes-parts bénéficiaires (contre 761), intérêts 2024 au débit (contre le compte d'intérêts), pertes 2024-2025 ; aucun fonds versé après 2017 ; quote-part de perte 2025 sans PV (aucune OD, règle chelsy-qp-sci-sans-pv).",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 3 (sci-3) : versements anciens (une écriture débite aussi les titres), pertes jusqu'au solde créditeur, puis quotes-parts, intérêts et pertes : 467, versements avant le repère sans effet » et « cas 2 et 3 en réel… ». Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "FEC 2016-2023 non rangés (état réel du 27/12) ; ou exercice manquant APRÈS le dernier solde ≤ 0 ; ou premier exercice lu ouvert débiteur sans solde ≤ 0 ensuite ; ou à-nouveau d'un FEC ≠ clôture du FEC précédent après le repère.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 4 et 19 : FEC anciens non rangés, exercice manquant ou chaîne rompue après le repère, premier exercice ouvert débiteur : R-HISTO ; rupture avant le repère sans effet » et les trois tests « GRAVE 1 : … » (ouverture rangée 2026, FEC N-1 du cabinet : R-HISTO, jamais « prouve »). Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "GRAVE du 2e refus : décision prise pour un compte puis liasse.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 5 et 12 : décision « prouve » : compte du cabinet retiré ENSEMBLE des comptes à prouver et des alternatives… » et « cas 5 (GRAVE du 2e refus) et 13 : liasse lue sur les décisions du jeu journal : aucune cause globale « classement incertain sans alternative »… ». Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Écriture du FEC après le repère : débit du compte de la SCI avec crédit banque + crédit d'un autre compte (ex. compte d'associé) ; débit contre une banque dans un autre journal que BQ ; débit contre un compte de banque hors banques_fec.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 6 et 15 : contreparties d'un débit après le repère : banque de la liste = fonds versés (journal sans effet), 761 et 768 admis, banque hors liste, 471, 580, compte d'associé ou écriture mêlée : R-ECRITURE ». Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Fonds versés après le repère présents mais inférieurs au solde débiteur (quotes-parts laissées en plus) ; fonds versés après le repère ≥ solde ; fonds versés AVANT le repère seulement.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 7 : fonds versés après le repère inférieurs au solde : R-MIXTE sans découpage ; au moins égaux : 2674 R-267 ; avant le repère seulement : 467 ». Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Solde créditeur et associés illisibles : jeu jur absent ; attestation et statuts aux listes différentes ; a_prouver non vide ; personne morale associée absente de associes_non_sci ; nom égal à une SCI réglée.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 1, 8, 21 : … jur absent, listes différentes, réserve, personne morale non listée : R-ASSOCIES ; nom de la SCI d'une source nommée égal : R-ASSOCIEE, 455 gardé » (égalité stricte après normaliserNom). Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Solde débiteur sans parts lues (jeu sci absent, SCI absente, parts 0) ; solde nul au 31/12.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 9 : parts non lues (jeu absent, SCI absente, parts nulles) : R-PARTS ; solde nul : compte du cabinet gardé, aucune case touchée » et « MOYEN 2 (relecture 3) : solde nul : rien dérivé, un seul passage ; 2033-C identique avec et sans la décision « nul » ». Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Solde qui change de sens : ouverture créditeur puis versements depuis la banque, clôture débiteur ; ouverture débiteur, clôture créditeur ; solde ≤ 0 atteint au milieu de l'exercice N.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 10 : sens qui change : ouverture créditrice puis versements (repère dans N) ; ouverture débitrice, clôture créditrice : 468 jamais 267 ; solde ≤ 0 au milieu de N = repère ». Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Règle chelsy-sci-compte-2 absente ou non « pro » ; subdivision absente de la config pour une SCI.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 11 : règle absente ou non « pro » : R-REGLE, état d'aujourd'hui ; subdivision absente : R-SOUS-COMPTE pour cette SCI seule » et « FAIBLE 6 et 8 : … première année de la règle illisible : R-REGLE ». Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Remboursement de banque d'une SCI (nom imprimé dans le libellé) et OD de quote-part prouvée par PV : lignes envoyées au compte choisi ; anti-doublon de preuvePvSci (od-fin.js l.251) sur le compte choisi ET le compte du cabinet du FEC N-1.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 5 et 12 : … renvoyé au compte choisi (reprise, noms, contreparties, od.sci.liste) » et « MOYEN 1 (relecture 3) : SCI décidée : alternatives du compte du cabinet gardées dans od.sci.liste (alternatives_cabinet), surveillées par l'anti-doublon » ; tests/chelsy-qp-ag.test.js « qp-ag-sci-compte-2 (… cas 19 et 12) : … anti-doublon vu sur le compte du cabinet du FEC N-1 » et « qp-ag-sci-compte-2b (… MOYEN 1 de la 3e relecture) ». Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Effets aval : reprise-n1 (à-nouveau repris des comptes approuvés N-1) ; comparaison au grand livre (correspondance et causes).",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 13 (MOYEN 3 du refus) : à-nouveau repris des comptes approuvés N-1 (reprise-n1)… même raison que le jugement fait sur le compte du cabinet » et « cas 13 : comparaison au grand livre : compte choisi renvoyé au compte du cabinet ; même solde = égal ou « explique » (présentation), jamais « sans cause »… ». Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Autre entité de config ou autre année ; entité sans od.sci.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 14 : réglage absent (autre entité) ou exercice avant la première année de la règle : rien ne change » et « serveur (FAIBLE 4) : FEC anciens lus seulement si nécessaire… » ; tests des autres entités verts sans changement d'attendu (npm test complet). Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Lecture bornée : plus d'exercices que max_fec ; nombre de faits lus d'un FEC différent de valeur.lignes de son jeu (plafond des faits atteint).",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 15 : lecture coupée (max_fec dépassé ou faits ≠ lignes du jeu) : R-PLAFOND, jamais un classement… », « serveur (cas 15) : faits lus ≠ lignes du jeu (N-1 ou plus ancien), ou max_fec dépassé : coupe dite, lecture arrêtée » et « 51t : max_fec du réglage réel… ». Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Remarque 1 du relecteur (cas 467) : après le repère, un débit du compte de la SCI dont la contrepartie est 761 (od.sci.produit) ou une banque de banques_fec ; un débit contre 51 / 53 / 58 hors banques_fec ; un débit contre 471, 580 ou un compte d'associé ; un débit contre le compte d'intérêts admis.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 6 et 15 : contreparties d'un débit après le repère… » : un essai par contrepartie (761 quote-part, banque de la liste = fonds versés, 51 / 53 / 58 hors liste, 471, 580 et compte d'associé = R-ECRITURE, compte d'intérêts admis = suit 467). Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Remarque 3 du relecteur (borne IS) : statut « compte SCI <id> » à prouver (R-HISTO) dans le jeu journal ; puis statut « prouve » avec un compte dérivé 467 / 468 / 2674 ; compte 26 hors titres_sci qui n'est pas un compte SCI dérivé.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 16 : borne IS identique au centime avec le point « compte SCI » à prouver (R-HISTO) ou prouvé (467 / 468 / 2674) ; 2674 hors contrôle des titres ; vrai 26 hors liste : borne nulle ». Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Remarque 4 du relecteur (ordre de calcul) : le solde jugé doit être celui des comptes du cabinet, pas celui d'un compte déjà renvoyé.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 17 : deux passages : solde jugé = solde du compte du cabinet du journal calculé sans le lot (même jeu de faits), au centime » et « MOYEN 1 (relecture 3) : garde des deux passages… R-PASSAGES ». Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Remarque 5 du relecteur (état réel du 27/12, FEC 2016-2023 absents de la base) : jeu fec-chelsy:2024 seul, jur et sci 2025 rangés.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 18 (état réel du 27/12) et cas 1 : FEC N-1 seul : sci-2 et sci-3 R-HISTO (compte du cabinet gardé), sci-1 créditeur 468 prouvé… », « cas 5 (GRAVE du 2e refus) et 13 : … cases de sci-2 et sci-3 toujours « à prouver » » et « cas 16 : borne IS identique au centime… » (données inventées de même forme). Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Remarque FAIBLE (od-fin.js l.192) : OD de quote-part prouvée par PV sur un compte décidé ; puis sur un compte non décidé.",
+   "conforme": true,
+   "resultat": "tests/chelsy-qp-ag.test.js « qp-ag-sci-compte-2 (lot chelsy-sci-compte-2, cas 19 et 12) : compte courant décidé → raison de rattachement seule, sur le compte choisi ; non décidé → nature + rattachement ». Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Remarque FAIBLE (liasse) : jeu journal d'une version sans décisions de compte SCI (ancien passage du robot).",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 20 et 21 : liasse et borne sur un jeu journal SANS décision (ancien passage) : réglage brut, jamais « décidé » ; avec décision : réglage dérivé ». Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  },
+  {
+   "cas": "Remarque FAIBLE (R-ASSOCIEE) : nom de la SCI lu dans une source nommée égal à un associé ; nom de la SCI sans source nommée.",
+   "conforme": true,
+   "resultat": "tests/chelsy-sci-compte-2.test.js « cas 1, 8, 21 : … nom de la SCI d'une source nommée égal : R-ASSOCIEE, 455 gardé » (la raison cite la source du nom) ; nom sans source nommée : R-ASSOCIES dans le même test. Essai du 27/12/2026 (TZ=Europe/Paris) : tests/chelsy-sci-compte-2.test.js, tests/chelsy-qp-ag.test.js, tests/compta-lot51e.test.js, tests/forme-journaux.test.js : 74 essais, 74 réussis, 0 échec ; npm test complet sur b8af6500 : 11 045 essais, 10 792 réussis, 0 échec, 253 sautés (clé des vraies données absente)."
+  }
+ ]
+}
