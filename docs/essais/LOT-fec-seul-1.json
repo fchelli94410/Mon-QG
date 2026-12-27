@@ -1,0 +1,106 @@
+{
+ "lot": "fec-seul-1",
+ "code": "6fd93bb367f17317b7175c58aa64859f01943ff9",
+ "cas": [
+  {
+   "cas": "Essai : entite=CHELSY, fec_seul=2023 ; un seul fichier du motif pour 2023 dans le sous-dossier d'archive le plus récent, SIREN du nom = celui de la config, lignes datées de 2023, équilibré, jamais rangé.",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR1 essai : FEC 2023 jamais rangé, SIREN et année justes = jeu fec-chelsy:2023 et sa fin, rien d'autre », « CR1 CR2 un appel POST op=fecfaits&seul=1 par année, ordre croissant, corps {} ; une ligne par année ; vert », « CR1 CR15 étapes jouées : FEC seul = garde-fou, refus, FEC seul, compte ; passage ordinaire = mêmes étapes qu'avant » : un appel op=fecfaits&an=2023&entite=CHELSY&seul=1, jeu fec-chelsy:2023 et sa fin seuls écrits, ligne « FEC CHELSY 2023 : 4 lignes », code 0 (données inventées ; le vrai fichier est lu en ligne, controle_en_ligne). Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "Plage 2016-2022 après l'essai réussi, chaque FEC présent et juste.",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR1 CR2 un appel POST op=fecfaits&seul=1 par année, ordre croissant, corps {} ; une ligne par année ; vert », « CR1 CR15 étapes jouées : FEC seul = garde-fou, refus, FEC seul, compte ; passage ordinaire = mêmes étapes qu'avant » : 2016-2022 : sept appels dans l'ordre croissant, sept lignes, code 0 ; seules les étapes garde-fou, refus, FEC seul et compte tournent. Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "FEC absent sur OneDrive pour une année de la plage (ou rangé seulement dans un sous-dossier d'archive plus ancien que le plus récent).",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR3 FEC absent : réponse absent, rien écrit », « CR3 CR4 CR6 CR13 CR14 année absente ou refusée : dite, les autres continuent, rouge à la fin » : réponse absent, 0 clé écrite ; robot : « FEC CHELSY 2017 : absent du dossier », années suivantes appelées, code 1 (rouge) ; seul le sous-dossier le plus récent est lu (limite écrite). Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "FEC mal nommé : un fichier dit « FEC <an> » hors du motif, ou deux sous-dossiers/deux fichiers du motif pour la même année.",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR4 FEC mal nommé (« FEC <an> » hors motif) = « à vérifier », rien écrit », « CR3 CR4 CR6 CR13 CR14 année absente ou refusée : dite, les autres continuent, rouge à la fin » : FecAmbigu « FEC à vérifier », 0 clé écrite, année dite en échec, code 1 ; deux fichiers du motif : le dernier par nom, comportement existant de choisirFecEntite inchangé (tests/compta-faits-fec.test.js vert). Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "Déjà rangé : même fichier (id et date de modification) que le jeu actif, ou fec-chelsy:2024 compris dans la plage.",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR5 déjà rangé (même fichier, même version) : « déjà », rien téléchargé, 0 clé écrite », « CR5 déjà rangé : dit « déjà rangé, rien relu », vert » : deja: true, 0 téléchargement, 0 clé écrite ; robot « … (déjà rangé, rien relu) », code 0. Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "Déjà rangé depuis un AUTRE fichier (fichier redéposé, autre id ou autre date de modification) avec seul=1.",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR6 seul=1 : jeu actif venu d'un AUTRE fichier (autre id ou autre date) = refus avant téléchargement, aucune nouvelle fin », « CR3 CR4 CR6 CR13 CR14 année absente ou refusée : dite, les autres continuent, rouge à la fin » : autre id ou autre date de modification avec seul=1 : 0 téléchargement, aucune nouvelle fin, jeu actif inchangé, « déjà rangé depuis un autre fichier : à regarder », code 1. Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "Plage invalide : « 2023-2016 », « 2O23 », « 2016-2023-2024 », vide avec un autre choix, plus de 10 années.",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR7 CR9 CR17 plage : bornes, forme, saisie piégée ; refus avant tout appel » : « 2023-2016 », « 2O23 », « 2016-2023-2024 », plus de 10 années, vide avec un autre choix : refusés avant tout appel (0 appel), message fixe, code 1. Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "Entité inconnue ou mal tapée (« chelsy », « CHELSI », vide, LMNP) avec fec_seul.",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR8 CR20 entité inconnue, mal tapée, LMNP ; autre choix du robot = refus » : « chelsy », « CHELSI », vide, LMNP : refus avant tout appel (clé de config/journal-entites.json › fec à la lettre près), code 1. Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "Année hors plage permise : avant 2000, année du jour ou future (2026, 2027).",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR7 CR9 CR17 plage : bornes, forme, saisie piégée ; refus avant tout appel », « CR9 année < 2000 refusée par le serveur aussi » : 1999, année du jour et suivante refusées avant tout appel ; rangerFec refuse aussi < 2000 (« année illisible »), 0 clé écrite. Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "Appel op=fecfaits par un autre que le robot : workflow d'une autre branche, autre workflow, PC, navigateur.",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR10 op=fecfaits réservée aux robots compta de main ; seul=1 ne change rien au contrôle ; la route passe seul à rangerFec » : opAutorisee('fecfaits', …) faux pour une autre branche, un autre workflow, sans jeton ; vrai pour compta-journal.yml sur refs/heads/main ; seul=1 transmis à rangerFec. Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "Quota de transfert atteint : place du jour refusée au départ, ou plafond du passage atteint entre deux années.",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR11 CR12 appel par appli() de charger.mjs (garde-fou, octets comptés, relances) ; seul op : fecfaits, permis au Journal de banque » : fec-seul.mjs passe par appli() de charger.mjs (garde-fou, octets comptés) ; tests/arret-compta.test.js « les vrais programmes des quatre robots, place déjà prise… » : fec-seul.mjs --entite=CHELSY --annees=2023 s'arrête à son premier appel, code 1, l'appli ne voit rien. Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "Fichier plus gros que prévu : FEC volumineux, réponse de l'appli au-delà de appel_mo, ou fonction coupée par le délai.",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR11 CR12 appel par appli() de charger.mjs (garde-fou, octets comptés, relances) ; seul op : fecfaits, permis au Journal de banque », « CR19 réponse 504 ou coupure de délai : arrêt de la plage aussitôt, suivantes « non tentées », rouge », « CR1 essai : FEC 2023 jamais rangé, SIREN et année justes = jeu fec-chelsy:2023 et sa fin, rien d'autre » : appel par appli() (octets mesurés, finCompta compte le passage) ; coupure = année « coupé », rouge, jamais dite rangée ; écriture par faits.ajouter (ajout seul, fin en dernier) inchangée : une coupure ne laisse aucun jeu actif. Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "FEC d'une autre entité dans le dossier : préfixe SIREN du nom différent de pieces.CHELSY.jur.siren_entite, ou SIREN absent de la config.",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR13 FEC d'une autre société : SIREN du nom différent, ou absent de la config = rien téléchargé ni écrit, avec ou sans seul », « CR13 SIREN lu dans config/journal-entites.json › pieces.<E>.jur.siren_entite (aucun SIREN dans le code) » : SIREN du nom différent ou SIREN absent de la config : 0 téléchargement, 0 clé écrite, avec ou sans seul, raison dite, rouge ; SIREN lu en config, aucun dans le code. Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "FEC d'une autre année sous le nom de l'année demandée (ex. FEC 2022 nommé FEC20231231).",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR14 FEC d'une autre année sous le nom demandé = rien écrit ; premier exercice long (fin dans l'année) accepté » : date de ligne la plus tardive hors de l'année demandée : 0 clé écrite, « lignes hors de l'exercice demandé » ; premier exercice long finissant dans l'année : accepté. Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "Passage ordinaire (nuit, ou à la main sans fec_seul), autre entité (FCI), LMNP.",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR15 passage ordinaire (sans seul) : un autre fichier remplace comme avant (comportement inchangé) », « CR15 CR17 entrée fec_seul : 8 entrées, passée par env: seulement, jamais dans une commande », « CR1 CR15 étapes jouées : FEC seul = garde-fou, refus, FEC seul, compte ; passage ordinaire = mêmes étapes qu'avant », « tests existants : DATE reste passée 6 fois, aucune à l'étape FEC seul (tests/annee-en-cours.test.js inchangé) » : passage ordinaire : mêmes étapes qu'avant, titre sans « · FEC », un autre fichier remplace comme avant ; tests existants du robot verts (tests/compta-journal, annee-en-cours, compta-annees, compta-garde, compta-intermediaires, compta-faits-fec) ; attendus changés déclarés dans la fiche de fin (tests_changes). Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "Titre du passage (avis M1) : passage FEC seul CHELSY 2023 rouge, puis passage ordinaire CHELSY vert, ou l'inverse.",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR16 titre du passage « · FEC <plage> », distinct du passage ordinaire de la même société (alertes séparées) » : titre « … · CHELSY · FEC 2023 » distinct de « … · CHELSY » ; passage ordinaire inchangé. Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "Saisie piégée (avis F1) : fec_seul = « 2023; rm -rf / », « $(id) », « 2023`x` » ou avec retour à la ligne.",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR7 CR9 CR17 plage : bornes, forme, saisie piégée ; refus avant tout appel », « CR17 contrôle de la saisie en ligne de commande (étape de refus) : code 1, saisie jamais recopiée ; juste = code 0 », « CR15 CR17 entrée fec_seul : 8 entrées, passée par env: seulement, jamais dans une commande », « CR17 CR20 étape de refus juste après « Garde-fou », avant le secours et le recalcul ; contrôle par regex fixe » : « 2023; rm -rf / », « $(id) », « 2023`x` », retour à la ligne : code 1, saisie jamais recopiée, 0 appel ; inputs.fec_seul jamais dans un run: (env: seulement) ; étape de refus juste après « Garde-fou ». Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "Même fichier (id et date de modification) que le jeu actif mais version_code différente, avec seul=1 (avis F2).",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR18 seul=1 : même fichier (id et date) mais version_code différente = refusé comme un autre fichier » : même id et date, version_code différente, seul=1 : 0 téléchargement, aucune nouvelle fin, « à regarder ». Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "Réponse 504 ou coupure de délai sur une année au milieu de la plage (avis F4).",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR19 réponse 504 ou coupure de délai : arrêt de la plage aussitôt, suivantes « non tentées », rouge » : HTTP 504, réponse illisible (504), TimeoutError, UND_ERR_HEADERS_TIMEOUT sur 2018 : appels 2016-2018 seulement, 2019 et 2020 « non tentée », bilan « 2 rangée(s), 0 déjà rangée(s), 1 en échec, 2 non tentée(s) », code 1. Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  },
+  {
+   "cas": "fec_seul avec par_le_secours=oui ou depuis_la_base=oui (avis F6).",
+   "conforme": true,
+   "resultat": "tests/fec-seul-1.test.js « CR8 CR20 entité inconnue, mal tapée, LMNP ; autre choix du robot = refus », « CR17 CR20 étape de refus juste après « Garde-fou », avant le secours et le recalcul ; contrôle par regex fixe », « CR1 CR15 étapes jouées : FEC seul = garde-fou, refus, FEC seul, compte ; passage ordinaire = mêmes étapes qu'avant » : fec_seul avec par_le_secours=oui, depuis_la_base=oui, charger=oui ou date : refusé par l'étape de refus avant tout appel, secours et recalcul non lancés (refus rouge), code 1. Essai du 27/12/2026 sur 6fd93bb3 (TZ=Europe/Paris) : node --test tests/fec-seul-1.test.js : 28 essais, 28 réussis, 0 échec ; avec les 10 fichiers liés (alertes-justes, arret-compta, chelsy-c1-journal, compta-annees, societes-base, compta-journal, annee-en-cours, compta-garde, compta-intermediaires, compta-faits-fec) : 178 essais, 177 réussis, 0 échec, 1 sauté (clé des vraies données absente)."
+  }
+ ]
+}
