@@ -10,7 +10,7 @@ export const RAISON_TVA = 'TVA des factures reçues laissée en attente (44586) 
 const ABSENTES = 'factures d\'achat pas encore lues';
 
 /** @typedef {{ compte: string, date: string | null, debit: number | null, credit: number | null, libelle: string | null, piece: string | null, journal: string | null, refus: boolean }} LigneGl */
-/** @typedef {{ id: string, libelle: string, charge: string, ht: number, tva: number, ttc: number }} Provision */
+/** @typedef {{ id: string, piece: string, libelle: string, charge: string, ht: number, tva: number, ttc: number }} Provision */
 /** @typedef {{ cle: string, etiquette: string | null, numero: string | null, date: string | null, fournisseurTva: string | null, ht: number | null, tva: number | null, ttc: number | null, taux: number | null, mention: string | null, lignes: { libelle: string, ht: number, au: string | null }[], raisons: string[], avoirOppose: boolean }} Achat */
 /** @typedef {{ lu: boolean, factures: Achat[], bloque: string[], dits: string[] }} Achats */
 
@@ -52,7 +52,7 @@ export function provisions408(gl, ouverture, { compte, tva, reprise, an }) {
       const paires = libres.filter((x) => numero(x) !== tva).flatMap((c) => libres.filter((x) => numero(x) === tva && Number(x.debit) + Number(c.debit) === d.credit).map((t) => ({ c, t })));
       if (new Set(paires.map(({ c, t }) => JSON.stringify([c.compte, c.debit, t.debit]))).size !== 1) return non('408, charge et TVA du grand livre impossibles à réunir sans doute');
       const { c, t } = paires[0]; pris.add(c); pris.add(t);
-      provisions.push({ id: `fnp-${provisions.length + 1}`, libelle: net(d.libelle), charge: c.compte, ht: Number(c.debit), tva: Number(t.debit), ttc: Number(d.credit) });
+      provisions.push({ id: `fnp-${provisions.length + 1}`, piece: k, libelle: net(d.libelle), charge: c.compte, ht: Number(c.debit), tva: Number(t.debit), ttc: Number(d.credit) });
     }
     if (pris.size !== debits.length) return non('408, charge et TVA du grand livre impossibles à réunir sans doute');
   }
@@ -72,23 +72,25 @@ export function apparier408(provisions, factures, { an, fournisseurs, nomme }) {
   const avant = `${an - 1}-12-31`, clos = `${an}-12-31`;
   const mien = (/** @type {Achat} */ f) => !f.fournisseurTva || fournisseurs.includes(String(empreinteTva(f.fournisseurTva)));
   const estAvoir = (/** @type {Achat} */ f) => f.etiquette === 'avoir' || Number(f.ttc) < 0, avoirs = factures.filter((f) => mien(f) && estAvoir(f));
-  /** @type {{ f: Achat, cause: string }[]} */ const refusees = [];
+  /** @type {{ f: Achat, cause: string }[]} */ const refusees = [], montants = (/** @type {Achat} */ f) => JSON.stringify(f.lignes.map((l) => l.ht).sort((a, b) => a - b));
   /** @type {{ f: Achat, prises: Provision[], libres: Achat['lignes'], cause: string | null }[]} */ const vues = [];
   for (const f of factures.filter((x) => mien(x) && !estAvoir(x) && String(x.date).startsWith(`${an}-`) && x.lignes.some((l) => l.au === avant))) {
     const libres = [...f.lignes].sort((a, b) => Number(b.au === avant) - Number(a.au === avant)); /** @type {Provision[]} */ const prises = [];
-    let nommee = false, taux = false;
+    const nommees = new Set(); let taux = false;
     for (const p of provisions) {
       const i = libres.findIndex((l) => l.ht === p.ht);
       if (i < 0) continue;
       if (Math.abs(Math.round((p.ht * Number(f.taux)) / 10000) - p.tva) > 1) { taux = true; continue; }
-      nommee = nommee || (nomme(p.libelle) && libres[i].au === avant); prises.push(p); libres.splice(i, 1);
+      if (nomme(p.libelle) && libres[i].au === avant) nommees.add(p.piece);
+      prises.push(p); libres.splice(i, 1);
     }
     const jumelle = provisions.some((q) => !prises.includes(q) && prises.some((p) => p.ht === q.ht && (p.ttc !== q.ttc || p.libelle !== q.libelle || p.charge !== q.charge)));
     const tva = Number(f.tva) - prises.reduce((s, p) => s + p.tva, 0), prevue = Math.round((libres.reduce((s, l) => s + l.ht, 0) * Number(f.taux)) / 10000);
-    const oppose = avoirs.some((a) => a.lignes.some((l) => l.au === avant || f.lignes.some((x) => x.ht === -l.ht)) || a.ttc === -Number(f.ttc));
+    const oppose = avoirs.some((a) => a.lignes.some((l) => l.au === avant || f.lignes.some((x) => Math.abs(x.ht) === Math.abs(l.ht))) || Math.abs(Number(a.ttc)) === Math.abs(Number(f.ttc))); // un avoir s'imprime avec ou sans signe moins
     const cause = taux ? 'taux de TVA différent de celui de la facture à recevoir' : !prises.length ? 'montant différent de la facture à recevoir'
       : f.raisons.length ? `facture à prouver (${f.raisons[0]})` : !f.fournisseurTva ? 'fournisseur non lu' : !f.numero || ![f.ht, f.tva, f.ttc, f.taux].every((m) => Number.isSafeInteger(m)) ? 'n° ou montants non lus'
-        : f.avoirOppose || oppose ? 'un avoir peut annuler tout ou partie de cette facture' : !nommee ? 'fournisseur ou clôture d\'avant absents de la ligne reconnue'
+        : f.avoirOppose || oppose ? 'un avoir peut annuler tout ou partie de cette facture' : !nommees.size ? 'fournisseur ou clôture d\'avant absents de la ligne reconnue' : prises.some((x) => !nommees.has(x.piece)) ? 'ligne reconnue dans une autre pièce du grand livre'
+          : factures.some((x) => x !== f && mien(x) && !estAvoir(x) && montants(x) === montants(f)) ? 'autre facture du fournisseur avec les mêmes lignes'
           : jumelle ? 'deux factures à recevoir différentes du même montant H.T.' : f.lignes.some((l) => l.au && l.au !== avant && l.au !== clos) ? 'ligne d\'une autre clôture'
             : f.lignes.some((l) => !positif(l.ht)) ? 'ligne nulle ou négative' : tva < 0 || Math.abs(tva - prevue) > prises.length + 1 || Number(f.ht) + Number(f.tva) !== f.ttc || f.lignes.reduce((s, l) => s + l.ht, 0) !== f.ht ? 'TVA ou total de la facture différents des lignes' : null;
     vues.push({ f, prises, libres, cause });
@@ -124,14 +126,18 @@ export function factures408({ an, R, reprise, ouverture, gl, achats }) {
   if (!lues) return rien(ABSENTES);
   for (const x of lues.dits) dire(x, 'factures d\'achat');
   if (lues.bloque.length) return rien(`factures d'achat incomplètes : ${lues.bloque.join(' ; ')}`);
-  const a = apparier408(p.provisions, vues, { an, fournisseurs: R.fournisseur_tva_sha256, nomme: (l) => net(l).includes(net(R.nom)) });
+  const nomme = (/** @type {string} */ l) => net(l).includes(net(R.nom)), mien = (/** @type {Achat} */ f) => Number(f.ttc) > 0 && (!f.fournisseurTva || R.fournisseur_tva_sha256.includes(empreinteTva(f.fournisseurTva)));
+  const a = apparier408(p.provisions, vues, { an, fournisseurs: R.fournisseur_tva_sha256, nomme });
   for (const { f, prises, libres } of a.soldees) {
     const ht = libres.reduce((s, l) => s + l.ht, 0), tva = Number(f.tva) - prises.reduce((s, x) => s + x.tva, 0), D = (/** @type {string} */ compte, /** @type {number} */ debit) => ({ compte, debit, credit: 0 });
     od.push({ journal: 'AC', date: f.date, pieceDate: f.date, piece: f.numero, lib: 'Facture reçue soldant des factures à recevoir', source: `fnp-tva-${f.numero}`, statut: 'a-prouver', raison: RAISON_FNP,
       lignes: [D(R.compte, prises.reduce((s, x) => s + x.ttc, 0)), ...(ht ? [D(R.charge, ht)] : []), ...(tva ? [D(R.tva_attente, tva)] : []), { ...tiers, debit: 0, credit: Number(f.ttc), lettrage: f.numero }] });
     dire(`${RAISON_TVA} ; mention imprimée : ${f.mention || 'aucune'}`, `facture ${f.numero}`);
+    for (const x of prises.filter((y) => !nomme(y.libelle))) dire(`ligne du 408 « ${x.libelle} » reconnue par son seul montant : le fournisseur n'y est pas nommé, une autre ligne de la facture l'est`, `facture ${f.numero}`);
+    if (vues.some((x) => x !== f && mien(x) && x.lignes.some((l) => prises.some((y) => y.ht === l.ht)))) dire('une autre facture du fournisseur porte le même montant qu\'une de ces lignes', `facture ${f.numero}`);
     if (libres.some((l) => l.au === `${an - 1}-12-31`)) dire('ligne de la clôture d\'avant non provisionnée, passée en charge de l\'exercice', `facture ${f.numero}`);
   }
+  if (a.soldees.length) dire('avoirs et copies rangés avec un autre exercice pas cherchés', 'factures d\'achat');
   for (const { f, cause } of a.refusees) dire(`pas écrite : ${cause}`, `facture ${f.numero || 'sans n°'}`);
   if (a.avoirs.length) dire(`${a.avoirs.length} avoir(s) du fournisseur pas écrit(s)`, 'factures d\'achat');
   if (a.restes.length) dire(`non soldé : ${a.restes.length} facture(s) à recevoir encore ouverte(s), ${a.refusees.length ? 'facture reconnue mais pas écrite' : 'facture pas trouvée dans les achats de l\'exercice'}`);

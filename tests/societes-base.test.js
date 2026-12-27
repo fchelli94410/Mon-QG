@@ -26,9 +26,9 @@ import compta from '../api/compta.js';
 import { DEPOT } from '../api/_config.js';
 import { ACCES_COMPTA, opAutorisee } from '../api/_compta_acces.js';
 
-// Lot fnp-tva-1 : ce réglage se sert des achats dès le premier exercice ouvert par une clé ; ici les achats servent d'exemple de pièce
-// sans aucun effet, donc essayée sans lui. Avec lui : tests/fnp-tva-1.test.js.
-delete /** @type {any} */ (journalDe('FCI')).fnp_tva;
+// Lot fnp-tva-1 : ce réglage se sert des achats dès le premier exercice ouvert par une clé ; ces essais prennent les achats comme exemple
+// de pièce sans aucun effet, donc sans lui. Avec lui : tests/fnp-tva-1.test.js.
+const essaiSansTva = (/** @type {string} */ nom, /** @type {() => Promise<void>} */ f) => test(nom, async () => { const c = /** @type {any} */ (journalDe('FCI')), tva = c.fnp_tva; delete c.fnp_tva; try { await f(); } finally { c.fnp_tva = tva; } });
 
 const req = createRequire(import.meta.url), JOURNAL = req('../config/journal-entites.json');
 const lire = (/** @type {string} */ f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
@@ -306,7 +306,7 @@ async function avantAjout(n, plus = {}) {
   } finally { remettre(); }
 }
 
-test('pièce neuve (achats de FCI, plaquette N-1 de Chelsy) : réserve, mêmes résultats que sans elle dans les réglages, redite sans rien écrire, retirée une fois rangée', async () => {
+essaiSansTva('pièce neuve (achats de FCI, plaquette N-1 de Chelsy) : réserve, mêmes résultats que sans elle dans les réglages, redite sans rien écrire, retirée une fois rangée', async () => {
   for (const n of NEUFS) {
     const b = await avantAjout(n), avant = await resultats(n.E, b), mot = `${n.nom} ${n.an}`;
     assert.ok(avant.classement && avant.journal && avant.journal.ecritures.length && avant['liasse-appli'] && Object.keys(avant).some((k) => k.startsWith('base-ouverture')) && Object.keys(avant).some((k) => k.startsWith('base-fec-forme')), `${n.E} : calculs d'avant présents`);
@@ -323,7 +323,7 @@ test('pièce neuve (achats de FCI, plaquette N-1 de Chelsy) : réserve, mêmes r
   }
 });
 
-test('pièce disparue ou douteuse : refus sans rien écrire, quelle que soit la trace qui reste', async () => {
+essaiSansTva('pièce disparue ou douteuse : refus sans rien écrire, quelle que soit la trace qui reste', async () => {
   for (const n of NEUFS) {
     const e = n.E.toLowerCase(), mot = `${n.nom} ${n.an}`, cle = `jeu:${n.nom}:${n.an}:${'d'.repeat(64)}`;
     const non = async (/** @type {any} */ b, /** @type {string} */ quoi, plus = {}) => { b.ecrits.length = 0; const r = await passe(n.E, b, CODE, plus); assert.deepEqual([r.ok, r.code, r.jeux], [false, 'jeu-absent', [mot]], `${n.E} ${quoi}`); assert.deepEqual(b.ecrits, [], quoi); };
@@ -366,7 +366,7 @@ test('pièce disparue ou douteuse : refus sans rien écrire, quelle que soit la 
   }
 });
 
-test('chaque autre jeu réglé, disparu sans marque ni jeu après des calculs : refus, avec ou sans pièce neuve à côté', async () => {
+essaiSansTva('chaque autre jeu réglé, disparu sans marque ni jeu après des calculs : refus, avec ou sans pièce neuve à côté', async () => {
   for (const n of NEUFS) {
     const b = await avantAjout(n), f = b.options.faits, neufs = NEUFS.map((x) => `${x.nom} ${x.an}`);
     for (const x of jeuxAttendus(n.E, AN)) {
@@ -394,7 +394,7 @@ test('robot : réserve dite, passage vert, rappel en fin ; aucune ligne sans ré
   assert.equal(sans.n, 0); assert.doesNotMatch(sans.texte, /réserve/i);
 });
 
-test('deux pièces neuves : deux réserves ; une neuve et une disparue : la disparue seule est nommée ; dat, fac, not, sci, jur, plaquette de l’année ou N-1 avec inventaire : jamais une réserve', async () => {
+essaiSansTva('deux pièces neuves : deux réserves ; une neuve et une disparue : la disparue seule est nommée ; dat, fac, not, sci, jur, plaquette de l’année ou N-1 avec inventaire : jamais une réserve', async () => {
   const n = NEUFS[0], b = await avantAjout(n), attendus = jeuxAttendus('FCI', AN), entrees = REGLES.FCI.documents, bis = { nom: 'documents-fci-bis', an: AN, version: 'v1', entree: 'bis' };
   const plus = { attendus: [...attendus, bis], entrees: [...entrees, { id: 'bis', lecteur: 'autre', compte: 'c' }] };
   assert.deepEqual((await passe('FCI', b, CODE, plus)).neufs, [`${n.nom} ${AN}`, `${bis.nom} ${AN}`]);
