@@ -205,6 +205,9 @@ export function donneesAgendaFEC(texte, { complet = false } = {}) {
 /** Année des données qui décident d'une échéance (id « …-AAAA » ; acompte de CFE : CFE de l'année d'avant). */
 const anDonnees = (/** @type {any} */ e) => { const an = Number(e.annee ?? (/-(\d{4})$/.exec(String(e.id)) || [])[1]); return e.obligation === 'acompteCFE' ? an - 1 : an; };
 
+/** Preuve lue d'un « sans objet » (lot 82) : une source et une vraie date de lecture AAAA-MM-JJ. @param {any} p */
+const preuveLue = (p) => Boolean(p && typeof p.source === 'string' && p.source.trim() && /^\d{4}-\d\d-\d\d$/.test(p.lu) && new Date(`${p.lu}T00:00:00Z`).toJSON()?.slice(0, 10) === p.lu);
+
 /**
  * Applicabilité recalculée d'une échéance (das2, 2777, ifu, acompteCFE, urssaf, revenusGerant) ; les autres sont rendues telles quelles.
  * @param {any} e échéance de config/calendrier.json
@@ -213,6 +216,9 @@ const anDonnees = (/** @type {any} */ e) => { const an = Number(e.annee ?? (/-(\
  */
 export function applicabiliteRecalculee(e, donnees = {}, jourOuvre = (x) => x) {
   if (!OBLIGATIONS_RECALCULEES.has(e.obligation) || e.regle) return e;
+  if (e.sansRecalcul) { // lot 82 : jamais jugée sur l'année entière (2777 d'un seul mois, DAS2 dont le seuil ne suffit pas) ; « sans objet » seulement avec une preuve lue
+    return e.applicabilite === 'sans objet' && !preuveLue(e.preuveSansObjet) ? { ...e, applicabilite: 'à confirmer', raison: `« sans objet » écrit sans preuve lue (source et date) : ${e.raison || 'aucune raison'}` } : e;
+  }
   const soc = e.societe || (e.qui || []).find((/** @type {string} */ q) => q in SOCIETES) || (e.qui || [])[0];
   const an = anDonnees(e), d = ((donnees || {})[soc] || {})[an] || {}, fec = d.fec, avis = d.cfeAvis;
   const { noteEcran: _n, ...e0 } = e; // D115 (F5) : la note courte de la config ne vaut que pour la raison de la config

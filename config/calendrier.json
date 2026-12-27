@@ -1,5 +1,5 @@
 {
-  "note": "Dates limites des déclarations de Franck, du LMNP, de FCI et de Chelsy (faille A12). « regle » « mensuelle » : un dépôt par mois au « jour » dit, « {mois} » = mois déclaré, « faits » = mois déjà déposés (action 75). « regle » = date calculée par api/_calendrier.js ; « date » = date fixe. « confirmee » = date publiée par impots.gouv pour cette année ; sinon c'est une estimation, à confirmer dès la publication du calendrier fiscal. « fait » = date du dépôt ou du paiement. « lien » = bouton de l'Agenda de /compta (texte et adresse https), D109. « delaiEnLignePublie » = années où la DGFiP a publié les 15 jours du dépôt en ligne (sinon date légale visée, R3).",
+  "note": "Dates limites des déclarations de Franck, du LMNP, de FCI et de Chelsy (faille A12). « regle » « mensuelle » : un dépôt par mois au « jour » dit, « {mois} » = mois déclaré, « faits » = mois déjà déposés (action 75). « regle » = date calculée par api/_calendrier.js ; « date » = date fixe. « confirmee » = date publiée par impots.gouv pour cette année ; sinon c'est une estimation, à confirmer dès la publication du calendrier fiscal. « fait » = date du dépôt ou du paiement. « lien » = bouton de l'Agenda de /compta (texte et adresse https), D109. « delaiEnLignePublie » = années où la DGFiP a publié les 15 jours du dépôt en ligne (sinon date légale visée, R3). « sansRecalcul » (lot 82) = ligne jamais jugée sur le FEC de l'année entière ; écrite « sans objet », elle ne l'est que si « preuveSansObjet » dit la source lue et sa date (« lu », AAAA-MM-JJ).",
   "echeances": [
     {
       "id": "cfe-2026",
@@ -303,6 +303,128 @@
       "fait": null
     },
     {
+      "id": "tva-lmnp-t4-2026",
+      "quoi": "TVA de la location meublée : CA3 du 4e trimestre 2026, ou de décembre seul si le rythme est mensuel (commissions de plateformes étrangères facturées sans TVA)",
+      "qui": [
+        "LMNP"
+      ],
+      "obligation": "tva",
+      "date": "2027-01-15",
+      "applicabilite": "à confirmer",
+      "condition": "commission de plateforme étrangère facturée sans TVA (autoliquidation) pour un service d'octobre à décembre 2026 ; une plateforme qui facture déjà la TVA française ne compte pas",
+      "raison": "la taxe est due : des factures d'octobre et de novembre 2026, sans TVA, sont lues ; services d'octobre à décembre, même facturés début janvier ; restent à confirmer le numéro de TVA, pas encore demandé, le rythme de 2026 (chaque mois ; trimestre admis si la taxe de l'année est sous 4 000 €) et le jour exact ; factures d'un bien établies avec le numéro de TVA de sa conciergerie : pas comptées, preneur à prouver",
+      "confirmee": false,
+      "source": "CGI art. 283, 2 (preneur redevable) et 287 ; BOI-TVA-DECLA-10-10-20 § 130 et 140 (dû même exonéré ou en franchise) ; BOI-TVA-BASE-20-20 § 110 (période du service) ; rythme 2026 : notice 3310-NOT-CA3-SD ; jour exact dans l'espace professionnel : l'outil vise le 15",
+      "fait": null,
+      "titreEcran": "Déclarer la TVA des commissions de plateformes, 4e trimestre 2026, ou décembre seul si le rythme est mensuel (CA3)",
+      "noteEcran": "Taxe due ; avant : numéro de TVA à demander et périodes déjà échues à régulariser",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
+    },
+    {
+      "id": "tva-lmnp-t1-2027",
+      "quoi": "TVA de la location meublée : CA3 du 1er trimestre 2027 (commissions de plateformes étrangères facturées sans TVA)",
+      "qui": [
+        "LMNP"
+      ],
+      "obligation": "tva",
+      "date": "2027-04-15",
+      "applicabilite": "à confirmer",
+      "condition": "seulement si une commission de plateforme étrangère, facturée sans TVA (autoliquidation), porte sur un service de janvier à mars 2027",
+      "raison": "services de janvier à mars 2027, même facturés plus tard ; rythme de 2027 : trimestre d'office jusqu'à 1 000 000 € de chiffre d'affaires l'année d'avant et 1 100 000 € l'année en cours, chaque mois au-delà ou sur option ; à confirmer dans l'espace professionnel",
+      "confirmee": false,
+      "source": "CGI art. 283, 2 (preneur redevable) et 287 ; BOI-TVA-DECLA-10-10-20 § 130 et 140 (dû même exonéré ou en franchise) ; BOI-TVA-BASE-20-20 § 110 (période du service) ; service-public.gouv.fr F37527 (périodes avec achat) ; rythme 2027 : impots.gouv.fr/actualite/le-regime-simplifie-dimposition-la-tva-est-supprime-compter-du-1er-janvier-2027 ; entreprendre.service-public.gouv.fr/actualites/A19171 ; la TVA rejoint le CIBS à compter du 1er janvier 2027 (BOI-RES-TVA-000253) : numéro du nouvel article pas lu ; jour exact dans l'espace professionnel : l'outil vise le 15",
+      "fait": null,
+      "titreEcran": "Déclarer la TVA des commissions de plateformes du 1er trimestre 2027 (CA3)",
+      "noteEcran": "Seulement si une commission est facturée sans TVA ; si pas encore fait : numéro de TVA à demander et périodes déjà échues à régulariser",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
+    },
+    {
+      "id": "tva-lmnp-t2-2027",
+      "quoi": "TVA de la location meublée : CA3 du 2e trimestre 2027 (commissions de plateformes étrangères facturées sans TVA)",
+      "qui": [
+        "LMNP"
+      ],
+      "obligation": "tva",
+      "date": "2027-07-15",
+      "applicabilite": "à confirmer",
+      "condition": "seulement si une commission de plateforme étrangère, facturée sans TVA (autoliquidation), porte sur un service d'avril à juin 2027",
+      "raison": "services d'avril à juin 2027, même facturés plus tard ; rythme de 2027 : trimestre d'office jusqu'à 1 000 000 € de chiffre d'affaires l'année d'avant et 1 100 000 € l'année en cours, chaque mois au-delà ou sur option ; à confirmer dans l'espace professionnel",
+      "confirmee": false,
+      "source": "CGI art. 283, 2 (preneur redevable) et 287 ; BOI-TVA-DECLA-10-10-20 § 130 et 140 (dû même exonéré ou en franchise) ; BOI-TVA-BASE-20-20 § 110 (période du service) ; service-public.gouv.fr F37527 (périodes avec achat) ; rythme 2027 : impots.gouv.fr/actualite/le-regime-simplifie-dimposition-la-tva-est-supprime-compter-du-1er-janvier-2027 ; entreprendre.service-public.gouv.fr/actualites/A19171 ; la TVA rejoint le CIBS à compter du 1er janvier 2027 (BOI-RES-TVA-000253) : numéro du nouvel article pas lu ; jour exact dans l'espace professionnel : l'outil vise le 15",
+      "fait": null,
+      "titreEcran": "Déclarer la TVA des commissions de plateformes du 2e trimestre 2027 (CA3)",
+      "noteEcran": "Seulement si une commission est facturée sans TVA ; si pas encore fait : numéro de TVA à demander et périodes déjà échues à régulariser",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
+    },
+    {
+      "id": "tva-lmnp-t3-2027",
+      "quoi": "TVA de la location meublée : CA3 du 3e trimestre 2027 (commissions de plateformes étrangères facturées sans TVA)",
+      "qui": [
+        "LMNP"
+      ],
+      "obligation": "tva",
+      "date": "2027-10-15",
+      "applicabilite": "à confirmer",
+      "condition": "seulement si une commission de plateforme étrangère, facturée sans TVA (autoliquidation), porte sur un service de juillet à septembre 2027",
+      "raison": "services de juillet à septembre 2027, même facturés plus tard ; rythme de 2027 : trimestre d'office jusqu'à 1 000 000 € de chiffre d'affaires l'année d'avant et 1 100 000 € l'année en cours, chaque mois au-delà ou sur option ; à confirmer dans l'espace professionnel ; le 4e trimestre 2027 se déclare en janvier 2028, hors de ce calendrier",
+      "confirmee": false,
+      "source": "CGI art. 283, 2 (preneur redevable) et 287 ; BOI-TVA-DECLA-10-10-20 § 130 et 140 (dû même exonéré ou en franchise) ; BOI-TVA-BASE-20-20 § 110 (période du service) ; service-public.gouv.fr F37527 (périodes avec achat) ; rythme 2027 : impots.gouv.fr/actualite/le-regime-simplifie-dimposition-la-tva-est-supprime-compter-du-1er-janvier-2027 ; entreprendre.service-public.gouv.fr/actualites/A19171 ; la TVA rejoint le CIBS à compter du 1er janvier 2027 (BOI-RES-TVA-000253) : numéro du nouvel article pas lu ; jour exact dans l'espace professionnel : l'outil vise le 15",
+      "fait": null,
+      "titreEcran": "Déclarer la TVA des commissions de plateformes du 3e trimestre 2027 (CA3)",
+      "noteEcran": "Seulement si une commission est facturée sans TVA ; si pas encore fait : numéro de TVA à demander et périodes déjà échues à régulariser",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
+    },
+    {
+      "id": "tva-lmnp-echues-2026",
+      "quoi": "TVA de la location meublée : périodes de 2026 déjà échues, à régulariser (décision de l’utilisateur)",
+      "qui": [
+        "LMNP"
+      ],
+      "obligation": "tva",
+      "applicabilite": "à confirmer",
+      "condition": "commissions de plateformes étrangères facturées sans TVA pour des services de janvier à septembre 2026",
+      "raison": "des factures sans TVA existent dans chacun des trois premiers trimestres 2026 et leurs dates de dépôt sont passées ; octobre et novembre 2026 aussi si le rythme est mensuel ; même taxe pour 2025, écrite au journal et jamais déclarée ; années d'avant 2025 : pas examinées, à vérifier ; aucune date inventée, rien n'est déposé sans décision",
+      "confirmee": false,
+      "source": "CGI art. 283, 2 (preneur redevable) et 287 ; BOI-TVA-DECLA-10-10-20 § 130 et 140 (dû même exonéré ou en franchise) ; BOI-TVA-BASE-20-20 § 110 (période du service)",
+      "fait": null,
+      "titreEcran": "Régulariser la TVA des commissions de plateformes, périodes déjà échues (CA3)",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
+    },
+    {
+      "id": "tva-lmnp-numero-2026",
+      "quoi": "Numéro de TVA intracommunautaire de la location meublée : à demander sans attendre au service des impôts",
+      "qui": [
+        "LMNP"
+      ],
+      "obligation": "tva",
+      "applicabilite": "à confirmer",
+      "condition": "achat de services à une entreprise d'un autre pays de l'Union, même en franchise ou exonéré",
+      "raison": "il aurait dû être demandé avant le premier achat ; il n'est pas attribué d'office ; demande par la messagerie de l'espace professionnel ; aucun délai de réponse lu dans un texte",
+      "confirmee": false,
+      "source": "CGI art. 286 ter ; BOI-TVA-DECLA-20-10-20 § 40 et 80 ; service-public.gouv.fr F37527",
+      "fait": null,
+      "titreEcran": "Demander le numéro de TVA intracommunautaire de la location meublée",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
+    },
+    {
       "id": "acomptes-is-fci-2027",
       "quoi": "Acomptes d'IS 2027 de FCI (2571)",
       "qui": [
@@ -375,6 +497,72 @@
       "titreEcran": "Déclarer les honoraires versés en 2026 (DAS2)"
     },
     {
+      "id": "das2-lmnp-2026",
+      "quoi": "DAS2 de la location meublée : commissions et honoraires versés en 2026 (conciergeries, gérants, plateformes)",
+      "qui": [
+        "LMNP"
+      ],
+      "obligation": "das2",
+      "date": "2027-01-29",
+      "sansRecalcul": true,
+      "applicabilite": "à confirmer",
+      "condition": "plus de 2 400 € versés en 2026 à un même bénéficiaire, TVA facturée comprise, sommes retenues sur les loyers comprises, dans l'exercice de la profession ; une facture impayée ne compte pas",
+      "raison": "des bénéficiaires dépassent le seuil selon les factures 2026 lues, mais l'exercice de la profession n'est pas tranché pour ce loueur (un patrimoine privé n'est pas visé, BOI-BIC-DECLA-30-70-20 § 70) ; bénéficiaire étranger : compté, traitement à part à vérifier (retenue à la source, CGI art. 182 B ; § 170) ; la TVA autoliquidée n'est jamais versée au bénéficiaire, donc pas comptée ; la dispense des commissions retenues sur bordereaux de vente (§ 200) vise les négociants expéditeurs, pas les locations",
+      "confirmee": false,
+      "source": "CGI art. 240 et 89 A ; BOI-BIC-DECLA-30-70-20 § 30 et 70 (profession), § 140 (seuil 2 400 €) et § 400 (courant janvier ; par dérogation avec la liasse si elle n'est pas déposée par la DSN) : le 31/01/2027 est un dimanche, l’outil vise le vendredi 29",
+      "fait": null,
+      "titreEcran": "Déclarer les commissions et honoraires versés en 2026 (DAS2)",
+      "noteEcran": "À confirmer : un bailleur n’est visé que s’il agit dans l’exercice de sa profession",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
+    },
+    {
+      "id": "2777-dec-fci-2026",
+      "quoi": "2777 de FCI : prélèvement sur intérêts de compte courant ou dividendes versés en décembre 2026",
+      "qui": [
+        "FCI"
+      ],
+      "obligation": "2777",
+      "date": "2027-01-15",
+      "sansRecalcul": true,
+      "applicabilite": "à confirmer",
+      "condition": "intérêts ou dividendes payés, ou inscrits en compte courant, par FCI en décembre 2026, à une personne physique",
+      "raison": "aucun versement de décembre 2026 lu à ce jour : à trancher sur le journal de décembre ; l'inscription en compte vaut paiement, mais des intérêts seulement courus, écrits en charges à payer et que l'associé ne peut pas retirer : cela ne vaut pas paiement (BOI-RPPM-RCM-20-10-10 § 140) ; bénéficiaire non-résident : retenue à la source, à vérifier",
+      "confirmee": false,
+      "source": "intérêts : CGI art. 125 A et 1678 quater ; BOI-RPPM-RCM-30-20-60 § 10 (quinze premiers jours du mois suivant) ; dividendes : CGI art. 117 quater et 1671 C ; BOI-RPPM-RCM-30-20-50 ; inscription en compte : BOI-RPPM-RCM-20-10-10 § 80 et 120, BOI-RPPM-RCM-30-20-30 § 160",
+      "fait": null,
+      "titreEcran": "Déclarer l'impôt sur les intérêts ou dividendes versés en décembre 2026 (2777)",
+      "noteEcran": "Seulement si la société en a versé, ou inscrit en compte courant, en décembre 2026",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
+    },
+    {
+      "id": "2777-dec-chelsy-2026",
+      "quoi": "2777 de Chelsy : prélèvement sur intérêts de compte courant ou dividendes versés en décembre 2026",
+      "qui": [
+        "Chelsy"
+      ],
+      "obligation": "2777",
+      "date": "2027-01-15",
+      "sansRecalcul": true,
+      "applicabilite": "à confirmer",
+      "condition": "intérêts ou dividendes payés, ou inscrits en compte courant, par Chelsy en décembre 2026, à une personne physique",
+      "raison": "aucun versement de décembre 2026 lu à ce jour : à trancher sur le journal de décembre ; l'inscription en compte vaut paiement, mais des intérêts seulement courus, écrits en charges à payer et que l'associé ne peut pas retirer : cela ne vaut pas paiement (BOI-RPPM-RCM-20-10-10 § 140) ; bénéficiaire non-résident : retenue à la source, à vérifier",
+      "confirmee": false,
+      "source": "intérêts : CGI art. 125 A et 1678 quater ; BOI-RPPM-RCM-30-20-60 § 10 (quinze premiers jours du mois suivant) ; dividendes : CGI art. 117 quater et 1671 C ; BOI-RPPM-RCM-30-20-50 ; inscription en compte : BOI-RPPM-RCM-20-10-10 § 80 et 120, BOI-RPPM-RCM-30-20-30 § 160",
+      "fait": null,
+      "titreEcran": "Déclarer l'impôt sur les intérêts ou dividendes versés en décembre 2026 (2777)",
+      "noteEcran": "Seulement si la société en a versé, ou inscrit en compte courant, en décembre 2026",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
+    },
+    {
       "id": "2777-fci-2027",
       "quoi": "2777 de FCI : prélèvement sur intérêts de compte courant ou dividendes versés",
       "qui": [
@@ -385,7 +573,7 @@
       "condition": "FCI verse des intérêts de compte courant ou des dividendes en 2027",
       "raison": "aucune donnée de distribution ni d’intérêts versés dans config/fci.json ; si un versement a lieu : 2777 en ligne dans les 15 premiers jours du mois suivant",
       "confirmee": false,
-      "source": "CGI art. 125 A et 1678 bis ; impots.gouv.fr/fiche-focus-declarer-et-payer-les-revenus-de-capitaux-mobiliers",
+      "source": "intérêts : CGI art. 125 A et 1678 quater ; BOI-RPPM-RCM-30-20-60 § 10 (quinze premiers jours du mois suivant) ; dividendes : CGI art. 117 quater et 1671 C ; BOI-RPPM-RCM-30-20-50 ; impots.gouv.fr/fiche-focus-declarer-et-payer-les-revenus-de-capitaux-mobiliers",
       "fait": null,
       "titreEcran": "Déclarer l'impôt sur les intérêts ou dividendes versés (2777)",
       "noteEcran": "Seulement si la société verse des intérêts ou des dividendes en 2027",
@@ -405,7 +593,7 @@
       "condition": "Chelsy verse des intérêts de compte courant ou des dividendes en 2027",
       "raison": "aucune donnée de distribution ni d’intérêts versés dans config/chelsy.json ; si un versement a lieu : 2777 en ligne dans les 15 premiers jours du mois suivant",
       "confirmee": false,
-      "source": "CGI art. 125 A et 1678 bis ; impots.gouv.fr/fiche-focus-declarer-et-payer-les-revenus-de-capitaux-mobiliers",
+      "source": "intérêts : CGI art. 125 A et 1678 quater ; BOI-RPPM-RCM-30-20-60 § 10 (quinze premiers jours du mois suivant) ; dividendes : CGI art. 117 quater et 1671 C ; BOI-RPPM-RCM-30-20-50 ; impots.gouv.fr/fiche-focus-declarer-et-payer-les-revenus-de-capitaux-mobiliers",
       "fait": null
     },
     {
@@ -1082,7 +1270,13 @@
       {
         "formulaire": "CA3",
         "echeances": [
-          "tva-fci-2027"
+          "tva-fci-2027",
+          "tva-lmnp-t4-2026",
+          "tva-lmnp-t1-2027",
+          "tva-lmnp-t2-2027",
+          "tva-lmnp-t3-2027",
+          "tva-lmnp-echues-2026",
+          "tva-lmnp-numero-2026"
         ]
       },
       {
@@ -1096,12 +1290,15 @@
         "formulaire": "DAS2",
         "echeances": [
           "das2-fci-2026",
-          "das2-chelsy-2026"
+          "das2-chelsy-2026",
+          "das2-lmnp-2026"
         ]
       },
       {
         "formulaire": "2777",
         "echeances": [
+          "2777-dec-fci-2026",
+          "2777-dec-chelsy-2026",
           "2777-fci-2027",
           "2777-chelsy-2027"
         ]
