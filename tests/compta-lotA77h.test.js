@@ -130,8 +130,8 @@ test('crédit de plateforme déjà classé en recette 706 : famille refusée', (
 
 test('A77tx : TVA des commissions : la phrase suit ce que le module de TVA écrit (Booking) et ne juge pas (Airbnb, Abritel) ; honoraires de la conciergerie annuelle et partage par nuits restent dits ; mêmes phrases en erreur', () => {
   const a = req('../config/taxe-tva.json').tva.autoliquidation, dites = F().non_calculees; assert.deepEqual(a.non_juges, ['airbnb', 'abritel']); assert.ok(a.factures.every((x) => /booking/i.test(x.jeu)));
-  assert.deepEqual(dites, ['honoraires d\'une conciergerie à facture annuelle', 'TVA des commissions : écrite pour Booking seulement avec sa facture ; frais d\'Airbnb et d\'Abritel jugés à part d\'après leurs factures, sans écriture', 'partage par nuits des séjours à cheval sur deux exercices']);
-  const x = ecrituresPlateformes(/** @type {any} */ (null)); assert.ok(x.erreur); assert.deepEqual(x.non_calculees, dites); assert.equal(VERSION_PLATEFORMES, 'journal-plateformes-9');
+  assert.deepEqual(dites, ['honoraires d\'une conciergerie à facture annuelle', 'TVA des commissions : écrite pour Booking seulement avec sa facture ; frais d\'Airbnb et d\'Abritel jugés à part d\'après leurs factures, sans écriture', 'partage par nuits : fait à l\'ouverture pour Airbnb et Abritel ; ni pour une facture Booking du mois, ni pour un séjour versé avant la clôture et fini après']);
+  const x = ecrituresPlateformes(/** @type {any} */ (null)); assert.ok(x.erreur); assert.deepEqual(x.non_calculees, dites); assert.equal(VERSION_PLATEFORMES, 'journal-plateformes-10');
 });
 
 test('ce que le lot ne fait pas est dit : conciergerie et « encaissé », gérants, TVA des commissions, partage par nuits', () => {
