@@ -1,6 +1,6 @@
 {
   "lot": "b9-transit-avance-1",
-  "code": "fe6ca9affb46e46ebe273e4b484511f8941caa4e",
+  "code": "81276cc8fe272197c593af564dd899d0f5a9deb0",
   "cas": [
     {
       "cas": "Séjour Airbnb ou Abritel arrivé avant le 31/12, parti après le 1er janvier, versé avant le 31/12.",
@@ -35,7 +35,7 @@
     {
       "cas": "Résultat des séjours absent, en erreur, d'un autre exercice ou d'une version d'avant ce lot.",
       "conforme": true,
-      "resultat": "tests/b9-transit-avance-1.test.js « résultat absent, en erreur, autre exercice, version d'avant » : null/erreur/version sans b9 = absente, autre an = refusee ; jamais complete. Via l'API : version sejours-a-recevoir-3 change signatureFinLmnp, la liasse 2025 devient périmée (non vérifié en ligne : gel des envois)."
+      "resultat": "tests/b9-transit-avance-1.test.js « résultat absent, en erreur, autre exercice, version d'avant » : null/erreur/version sans b9 = absente, autre an = refusee ; jamais complete. Via l'API : version sejours-a-recevoir-3 change signatureFinLmnp, la liasse 2025 devient périmée (non vérifié en ligne : gel des envois). Liste b9 illisible (avances, transit ou limites non tableau) = les deux familles « refusee », jamais une exception (test « chaque autre code de cause »)."
     },
     {
       "cas": "Produits constatés d'avance des gérants (loyers d'avance dans les comptes rendus).",
@@ -85,7 +85,7 @@
     {
       "cas": "Toute cause du module des séjours, avec ou sans plateforme (séjour à cheval sans ligne lue, séjour douteux, nuits à prouver, versements des plateformes non lus, plateformes non rangées en faits, montant illisible ou autre devise, export arrêté avant le 31/12).",
       "conforme": true,
-      "resultat": "tests/b9-transit-avance-1.test.js « toute cause hors de la liste fermée » (6 causes, un test chacune, sans Booking) et « liste fermée du 418 » : CAUSES_418 de 7 codes, sans plusieurs fois ni long séjour ; cause sans code = cause-sans-code."
+      "resultat": "tests/b9-transit-avance-1.test.js « toute cause hors de la liste fermée » (6 causes, un test chacune, sans Booking) et « liste fermée du 418 » : CAUSES_418 de 7 codes, sans plusieurs fois ni long séjour ; cause sans code = cause-sans-code. Plus 14 autres codes un par un, et plateformes-non-rangees, directes-a-prouver, releve-annuel-incomplet posés par le module (test « chaque autre code de cause »)."
     },
     {
       "cas": "Versement de l'exercice parti plus de 5 jours avant le 31/12 (hors de la fenêtre apresJours) et absent de la banque de l'exercice.",
