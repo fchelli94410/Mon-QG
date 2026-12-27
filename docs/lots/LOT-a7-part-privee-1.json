@@ -1,0 +1,124 @@
+{
+  "lot": "a7-part-privee-1",
+  "objet": "Part privée des biens à usage mixte au 31/12 : contrôle sans écriture, montants « à prouver »",
+  "auteur": "fil « Vérifier FCI 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent ad62b94fc26b4528c (code jusqu'à a463e361, après le « non » de ae744f723ce6f2740), agent a2f138b38ddb22a8e (tests et essais, 60a298b3) et agent a620af3d29b7fdc4e (confirmation af1410c2..40d65964)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "0b65ef4d4adb17664a6ce93338dd1bec8ebd388a",
+  "relu": "40d659649ef95e008e193e4e215187d59c294cb2",
+  "rapport": "docs/lots/LOT-a7-part-privee-1-relecture.md",
+  "rapport_sha256": "2f5f10bd8b8562bfd01432fe3b36cb53f922474e421ad6702cf6a4e807fd5333",
+  "refus": [
+    {
+      "relecteur": "agent ae744f723ce6f2740",
+      "relu": "1800e916cc8533f70bfe57e630dffe908952366d",
+      "raison": "GRAVE : famille ajoutée sur un résultat de fin d'année en erreur sans familles (exception) ; vraie clé dans les tests. Corrigés en 0cdbc711, 5e37f20c, a463e361, af1410c2."
+    }
+  ],
+  "regles_comptables": "aucune : contrôle et liste « à prouver » seulement (choix lmnp-cle-part-privee appliqué : aucune écriture avant la répartition de l'amortissement), aucune OD",
+  "fin": {
+    "points": [
+      {
+        "demande": "Demande du fil de l'étape 77 du 27/12 (Franck veut finir les 24 morceaux restants de l'étape 77, un par un, sans mise de côté) : morceau a7, « part privée des biens à usage mixte », encore dans non_calculees du journal LMNP.",
+        "fait": true,
+        "preuve": "Famille « part-privee » ajoutée aux familles de fin d'année du journal LMNP (compta/preuves/part-privee-controle.js › controlePartPrivee, branchée dans api/_compta_journal_lmnp.js) ; NON_CALCULEES ne garde que « part privée des amortissements et des prêts des biens à usage mixte »."
+      },
+      {
+        "demande": "Texte validé par le coordinateur le 24/12 (1 h 44 UTC) : statut du loueur lu en base (jeu « statutbic », via fin_lmnp.part_privee) ; professionnel = OD au compte de l'exploitant (108) pour charges communes × (1 − clé) ; statut absent = aucune OD et un signal bloquant ; part des pièces louées en bureaux « à prouver » ; bien de chaque charge lu sur la ligne du journal (champ biens du lot A77b1). Avis avant code : sans OD dans ce lot (choix lmnp-cle-part-privee appliqué à la lettre), contrôle et montants « à prouver » seulement.",
+        "fait": true,
+        "preuve": "Selon l'avis avant code (a9797d4008e755af2) : aucune OD 108 ; statut lu de fin_lmnp.part_privee (absent = part-privee-statut-absent, bloquant) ; pièces louées en bureaux = pieces-louees-a-l-annee ; bien lu sur le champ biens de la ligne (A77b1) ; part (1 − clé) × solde calculée et listée « à prouver » (tests/a7-part-privee-1.test.js)."
+      },
+      {
+        "demande": "Aucun chiffre inventé, rien d'incertain présenté comme sûr (Franck, 27/12 14 h 44 UTC) : toute ligne de l'OD reste « à prouver » avec ses raisons tant que la clé ou le statut sont « à prouver » ; aucune donnée réelle dans le dépôt public ; test avant le code ; relecture indépendante.",
+        "fait": true,
+        "preuve": "Chaque ligne a statut a-prouver ; famille jamais complete avec un bien mixte (amortissement-non-reparti, part-privee-partielle) ; tests sur clés inventées (90/365) ; tests avant le code ; relecture « pro » ad62b94fc26b4528c après un « non » corrigé."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Bien à usage mixte loué en entier une partie de 2025 (clé lue 100/365, statut LMP « à prouver ») : copropriété (3 lignes), assurance (1), taxe foncière (1) au biens du bien seul.",
+        "fait": true,
+        "preuve": "Essai hors dépôt sur les lignes du vrai journal 2025 (lecture seule) : aucune OD, famille « incomplete », codes amortissement-non-reparti, pieces-louees-a-l-annee, part-privee-nature-non-tranchee, part-privee-od-non-lue, part-privee-partielle ; trois comptes communs listés (solde, part (den − num) × solde / den, « à prouver », raisons de la clé). tests/a7-part-privee-1.test.js « bien mixte, clé 100/365 » au centime sur données inventées."
+      },
+      {
+        "cas": "Entretien 615200 du bien mixte marqué « part privée » (vrai cas 2025).",
+        "fait": true,
+        "preuve": "tests/a7-part-privee-1.test.js « entretien 615200 » : entier, hors base, part-privee-nature-non-tranchee compté ; essai réel : 615200 du bien mixte compté."
+      },
+      {
+        "cas": "Lignes marquées « part privée » d'un autre bien (vrai cas : lot à quote-part d'un autre logement, copropriété, assurance, taxe foncière, petits achats).",
+        "fait": true,
+        "preuve": "tests/a7-part-privee-1.test.js « lignes d'un autre bien » : hors du contrôle, sans code ; essai réel : lignes d'un autre lot hors base."
+      },
+      {
+        "cas": "Lignes marquées sans bien lu (biens = [], vrai cas 2025 : 615200, 622600, 635100), à plusieurs biens, ou identifiant voisin non égal.",
+        "fait": true,
+        "preuve": "tests/a7-part-privee-1.test.js « bien non lu ([]), plusieurs biens, identifiant voisin » : hors base, part-privee-bien-non-lu ; marque « part privée possible » du journal comptée."
+      },
+      {
+        "cas": "Champ biens absent des lignes de banque d'un compte commun (journal calculé avant A77b1).",
+        "fait": true,
+        "preuve": "tests/a7-part-privee-1.test.js « champ biens absent » : biens-non-fournis, distinct de [] (banque et carte)."
+      },
+      {
+        "cas": "Statut du loueur absent, illisible, LMNP.",
+        "fait": true,
+        "preuve": "tests/a7-part-privee-1.test.js « statut absent, illisible, LMNP » : trois cas, codes part-privee-statut-absent et valeur-locative-a-prouver."
+      },
+      {
+        "cas": "Clé absente (nuits non prouvées), ou cle et cle_max différentes.",
+        "fait": true,
+        "preuve": "tests/a7-part-privee-1.test.js « clé absente… » : clé null, part_privee absent, en erreur, autre exercice, illisible, num > den, non entier : part-privee-cle-absente, aucune part."
+      },
+      {
+        "cas": "Dotations, amortissements et échéances de prêt du bien mixte ; charges constatées d'avance ou à payer d'un compte commun ; bureaux loués à l'année.",
+        "fait": true,
+        "preuve": "tests/a7-part-privee-1.test.js « bureaux loués à l'année » : pieces-louees-a-l-annee ; amortissements comptés dans non_couverts, limites prêt et 486/408 dites, part-privee-partielle."
+      },
+      {
+        "cas": "Avoir ou remboursement sur un compte commun du bien ; solde nul ou négatif.",
+        "fait": true,
+        "preuve": "tests/a7-part-privee-1.test.js « avoir sur un compte commun » : base = solde ; nul ou négatif = part null, part-privee-solde-non-positif."
+      },
+      {
+        "cas": "Taxe foncière du bien avec sa réserve propre non levée ; écriture à 3 lignes avec TVA 44566 sur un compte commun.",
+        "fait": true,
+        "preuve": "tests/a7-part-privee-1.test.js « réserve propre… 44566 » : ligne-de-base-a-prouver recopiée ; écriture dont une ligne est en 4456… et sans biens = part-privee-tva-non-traitee, hors base ; test « relecture » : 3 lignes sans 4456 = biens-non-fournis (corrigé après la relecture)."
+      },
+      {
+        "cas": "Calcul relancé deux fois ; année de 366 jours ; à-nouveaux et OD de fin d'année du compte commun.",
+        "fait": true,
+        "preuve": "tests/a7-part-privee-1.test.js « arrondi… 366 jours » et « calcul relancé » : clé lue de part_privee (366) ; même résultat ; à-nouveaux hors base (test « autre OD »)."
+      },
+      {
+        "cas": "fin_lmnp.part_privee absent, en erreur, d'un autre exercice, ou liasse périmée.",
+        "fait": true,
+        "preuve": "tests/a7-part-privee-1.test.js « clé absente… » : part_privee absent, en erreur, autre exercice : part-privee-cle-absente ; api/_compta_journal_lmnp.js passe fl.part_privee ou null (liasse non fraîche) ; le journal reste rangé."
+      },
+      {
+        "cas": "Ligne d'un compte commun passée par une OD de gérant, de conciergerie, d'un autre profil ou de plateforme (sans champ biens).",
+        "fait": true,
+        "preuve": "tests/a7-part-privee-1.test.js « ligne d'un compte commun passée par une autre OD » : part-privee-od-non-lue ; essai réel : OD du gérant comptée."
+      },
+      {
+        "cas": "Intérêts (661) et assurance du prêt du bien mixte (journal-prets) ; deuxième taxe foncière et deuxième assurance dont le bien est « à prouver ».",
+        "fait": false,
+        "raison": "Écart avec l'attendu : les lignes du journal des prêts (661, assurance du prêt) n'ont pas de bien lu ; elles ne sont pas listées une par une avec leur compte dans non_couverts, seulement dites par la limite « échéances de prêt (journal des prêts) » (tests/a7-part-privee-1.test.js « bureaux… prêt »). Sans risque : la famille reste incomplète (part-privee-partielle) et aucune écriture n'est faite ; le rattachement du prêt au bien mixte est à faire dans un lot suivant. Les autres lignes sans bien lu sont bien comptées « part-privee-bien-non-lu »."
+      },
+      {
+        "cas": "config/fin-lmnp.json changé par ce lot (comptes_communs).",
+        "fait": false,
+        "raison": "Écart avec l'attendu, sans risque : la signature de la liasse (compta/preuves/fin-lmnp.js › sources) ne porte que les versions des modules et les jeux, pas config/fin-lmnp.json ; comptes_communs n'est lu que par le contrôle du journal. La liasse 2025 n'est donc PAS périmée ; le journal est recalculé au passage suivant par VERSION_BRANCHEMENT journal-lmnp-base-40. Depuis la relecture, l'empreinte des sources du journal (part_privee_sha) porte aussi les biens mixtes et les comptes communs du réglage (test ouverture-source-branche)."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "fin_lmnp.part_privee illisible, en erreur, d'un autre exercice ou sans clé : aucune part, part-privee-cle-absente ; écriture ou montant illisible : ecriture-illisible, jamais lu comme zéro ; entrée de biens illisible : famille refusee (tests « clé absente… » et « relecture »).",
+      "service_sature": "Sans objet : calcul pur sur le journal déjà en mémoire, aucun appel extérieur.",
+      "donnee_absente": "Statut, clé, nature ou biens absents : ligne exclue de la base et code nommé (part-privee-statut-absent, part-privee-cle-absente, part-privee-nature-non-tranchee, biens-non-fournis) ; famille incomplete ; le journal reste rangé ; fin d'année en erreur : famille non ajoutée, pas d'exception (garde Array.isArray, test compta-lotA77d « fin d'année en erreur sans familles »)."
+    },
+    "tests": "npm test complet sur a463e361 : 10 886 réussis, 0 échec (FIN 0) ; puis af1410c2 et 40d65964 (tests et essais seulement) : compta-lotA77d, a7-part-privee-1, compta-lot51e relancés, 0 échec ; tests/a7-part-privee-1.test.js 16/16.",
+    "retour_arriere": "git revert du lot : la famille part-privee disparaît, VERSION_BRANCHEMENT revient à la version d'avant, le journal LMNP est recalculé au passage suivant ; aucune écriture à défaire.",
+    "controle_en_ligne": "Après la mise en ligne et le passage LMNP 2025 (fil Sécurité), lecture seule : base-journal-lmnp:2025 › fin_annee.familles contient « part-privee », état incomplete, raisons amortissement-non-reparti et part-privee-partielle ; detail.lignes des comptes communs du bien mixte avec part « à prouver » ; sources.part_privee_sha présent ; aucune OD part privée dans journal.ecritures."
+  }
+}
