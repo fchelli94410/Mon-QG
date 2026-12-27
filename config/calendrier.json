@@ -519,6 +519,28 @@
       }
     },
     {
+      "id": "acces-impots-chelsy-2027",
+      "quoi": "Accès de Chelsy à l'espace professionnel des impôts : taper le code d'activation reçu par courrier",
+      "qui": [
+        "Chelsy"
+      ],
+      "date": "2027-02-25",
+      "confirmee": false,
+      "source": "demande du 27/12/2026 (jour donné par le fil qui l'a faite) ; 60 jours au plus à compter de l'enregistrement de la demande : fiche « Créer un espace professionnel », www.impots.gouv.fr",
+      "fait": null,
+      "titreEcran": "Taper dès réception le code d’accès impôts de Chelsy, arrivé par courrier",
+      "etapes": [
+        "Ouvrir l’espace professionnel sur impots.gouv et taper le code du courrier : ce n’est pas le mot de passe.",
+        "Ne pas attendre la date limite : si une 2777 est due le 15/01/2027, elle se dépose depuis cet espace.",
+        "Si rien n’est reçu : vérifier l’adresse du siège, puis refaire la demande.",
+        "Après le 25/02/2027 : le code ne vaut plus, il faut une nouvelle demande."
+      ],
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
+    },
+    {
       "id": "2777-dec-fci-2026",
       "quoi": "2777 de FCI : prélèvement sur intérêts de compte courant ou dividendes versés en décembre 2026",
       "qui": [
@@ -1112,6 +1134,10 @@
       "solde-ir": {
         "faitPar": "toi",
         "geste": "payer le solde : prélèvement automatique sur le compte du prélèvement à la source"
+      },
+      "acces-impots-chelsy": {
+        "faitPar": "toi",
+        "geste": "taper le code reçu par courrier"
       }
     },
     "parObligation": {
