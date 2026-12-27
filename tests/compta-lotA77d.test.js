@@ -449,12 +449,12 @@ test('GER-1 : jeu du gérant plus récent que la liasse, ou liasse absente : gé
   for (const x of [b, await (async () => { const c = await base(); await gerant(c); return c; })()]) {
     const r = await lancerG(x), g = (await lu(x))[0].gerants; assert.equal(r.ok, true); assert.equal(g.od, 0); assert.ok(codes(r).includes('gerants-refusees') && !codes(r).includes('gerants-en-erreur')); assert.match(g.familles.find((f) => f.famille === GERANT).raisons[0], /fin d'année non lues/);
   }
-  await gerant(b, 2130, '2026-01-02'); const r = await lancerG(b); assert.equal((await lu(b))[0].gerants.od, 1); assert.ok(!codes(r).includes('gerants-refusees')); // inventé
+  await gerant(b, 2130, '2026-01-02'); const r = await lancerG(b); assert.equal((await lu(b))[0].gerants.od, 2); assert.ok(!codes(r).includes('gerants-refusees')); // inventé
 });
 test('A77j : dépense du gérant écrite depuis son jeu, reste du 467 dit ; réponse sans montant ni nom ; mêmes sources = rien réécrit ; nouveau jeu = refait', async () => {
-  const b = await base({ liasse: true }), k = await gerant(b), r = await lancerG(b), [j] = await lu(b), g = j.gerants; assert.equal(r.ok, true); assert.equal(g.od, 1); assert.deepEqual(g.familles.map((f) => f.etat).sort(), ['absente', 'incomplete']); assert.match(g.ecartees[0].raison, /nature à lire/);
-  assert.equal(j.journal.controles.equilibre, true); assert.equal(j.journal.balance['616120'].solde, 2130); assert.equal(j.journal.balance['467030'].solde, -2130); assert.ok(j.sources.gerants.includes(k)); assert.match(j.sources.gerants_sha, /^[0-9a-f]{64}$/); // inventé
-  const reste = j.plateformes.restes.find((x) => x.famille === GERANT); assert.deepEqual([reste.solde, reste.attendu, reste.egal], [-2130, null, null]); assert.ok(reste.causes.length); // inventé
+  const b = await base({ liasse: true }), k = await gerant(b), r = await lancerG(b), [j] = await lu(b), g = j.gerants; assert.equal(r.ok, true); assert.equal(g.od, 2); assert.deepEqual(g.familles.map((f) => f.etat).sort(), ['absente', 'incomplete']); assert.match(g.attente[0].raison, /nature à lire/);
+  assert.equal(j.journal.controles.equilibre, true); assert.equal(j.journal.balance['616120'].solde, 2130); assert.equal(j.journal.balance['467030'].solde, -2130 - 98765); assert.ok(j.sources.gerants.includes(k)); assert.match(j.sources.gerants_sha, /^[0-9a-f]{64}$/); // inventé
+  const reste = j.plateformes.restes.find((x) => x.famille === GERANT); assert.deepEqual([reste.solde, reste.attendu, reste.egal], [-2130 - 98765, null, null]); assert.ok(reste.causes.length); // inventé
   assert.doesNotMatch(JSON.stringify(r), /ZORGLUB|2130|98765|616120|467030|poulet/i); assert.ok(codes(r).includes('gerants-incompletes')); assert.ok(!codes(r).includes('autre')); assert.ok(!codes(r).includes('ecritures-refusees')); assert.equal((await lancerG(b)).deja, true);
   await gerant(b, 2140, '2026-01-03'); assert.equal((await lancerG(b)).deja, false);
 });

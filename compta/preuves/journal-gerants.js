@@ -2,7 +2,8 @@
 // Règle : config/decisions-compta.json › lmnp-gerant-brut. Libellés : config/journal-gerants.json (liste fermée). Fonctions pures, centimes.
 //  - lignes d'un jeu « gerant » recopiées, jamais recalculées ; montant signé = crédit − débit du compte rendu (+ : dû au propriétaire) ;
 //  - le loyer n'est écrit que si sa nature est lue : lignes « détail » placées avant leur total, ou lignes « pour mémoire » du mois, au centime ;
-//  - nature non lue, travaux, double compte non exclu : rien d'écrit, ligne listée dans « ecartees » avec sa raison ;
+//  - nature non lue, travaux, double compte non exclu : rien d'écrit, ligne listée dans « ecartees » avec sa raison ; avec le compte d'attente
+//    du réglage (lot d6-gerant-havre-1) : écrite contre lui, à prouver, listée dans « attente » ;
 //  - dépense sans nature dans son libellé : écrite seulement par un lien rangé, achat au bilan ou facture reliée (lot A26j-11, journal-gerants-pieces.js) ;
 //  - gérant à récapitulatif : lignes d'un mois payé en banque au centime « reliée » (lot A26j-4, journal-gerants-mois.js) ;
 //  - gérant sans récapitulatif : virements imprimés reliés à la banque, honoraires des mois soldés « reliée » (lot A77lh, journal-gerants-solde.js) ;
@@ -24,14 +25,16 @@ const req = createRequire(import.meta.url);
 const CFG = req('../../config/journal-gerants.json'), SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles;
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
-export const VERSION_JOURNAL_GERANTS = 'journal-gerants-10';
+// lot d6-gerant-havre-1 : compte d'attente, une seule source (le réglage) ; l'appelant le passe pour l'activer
+const ATTENTE = req('../../config/journal-entites.json').lmnp.attente;
+export const VERSION_JOURNAL_GERANTS = 'journal-gerants-11'; // lot d6-gerant-havre-1 : lignes de nature non lue au compte d'attente
 export const JEUX_GERANTS = Object.freeze(Object.keys(CFG.gerants));
 /** jeux à lire : comptes rendus, puis récapitulatifs des virements (lot A77k) */
 export const JEUX_LUS_GERANTS = Object.freeze([...JEUX_GERANTS, ...JEUX_GERANTS.flatMap((id) => (CFG.gerants[id].recapitulatif ? [CFG.gerants[id].recapitulatif.jeu] : []))]);
 /** règles de classement d'un virement du gérant : leurs lignes de banque sont à son 467 */
 const reglesDe = (/** @type {string} */ id) => new Set(REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id).map((/** @type {any} */ r) => r.id));
 /** part de la configuration qui décide des écritures (son empreinte va dans les sources du journal) */
-export const CONFIG_GERANTS = [CFG, SOURCES.filter((/** @type {any} */ s) => JEUX_LUS_GERANTS.includes(s.id)), JEUX_GERANTS.map((id) => [...reglesDe(id)]), CONFIG_CAUSES, PG.code, PG.lib];
+export const CONFIG_GERANTS = [CFG, SOURCES.filter((/** @type {any} */ s) => JEUX_LUS_GERANTS.includes(s.id)), JEUX_GERANTS.map((id) => [...reglesDe(id)]), CONFIG_CAUSES, ATTENTE, PG.code, PG.lib];
 /** documents dont le texte gardé donne la page et la ligne @param {any[]} jeux */
 export const empreintesGerants = (jeux) => empreintesDocs(jeux);
 
@@ -41,6 +44,7 @@ const COMPTE = Object.fromEntries(Object.entries(CFG.compte).map(([k, v]) => [k,
 const NATURES = CFG.natures.map((/** @type {any} */ n) => ({ ...n, motif: n.motif && re(n.motif), exclus: n.exclus && re(n.exclus) }));
 const IGNORES = new Set([...CFG.appel.syndics, ...CFG.appel.mots]);
 
+const VIR = 'compte rendu du gérant, virement à rapprocher de la banque', EN_ATTENTE = 'lignes au compte d\'attente : nature à lire sur la pièce';
 const LOYER_ECRIT = 'loyer', REFACTURE = 'charge refacturée au locataire', TVA_ECRITE = 'TVA sur honoraires', GESTION = 'gestion';
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
@@ -179,10 +183,10 @@ function compteCourant({ aStatuer, jeu, parMois, soldes, bq, e, id, partPrivee, 
 /** @param {string} id @param {any} e */
 function famille(id, e) {
   const { an } = e, g = CFG.gerants[id], source = SOURCES.find((/** @type {any} */ s) => s.id === id), jeu = (e.jeux || {})[id];
-  /** @type {any} */ const f = { famille: id, gerant: true, etat: 'complete', raisons: [], lignes: 0, net: 0, ecrites: 0, partagees: 0, compensees: 0, deja_au_467: 0, ecartees: 0, net_ecrit: 0, net_deja: 0, net_ecarte: 0,
+  /** @type {any} */ const f = { famille: id, gerant: true, etat: 'complete', raisons: [], lignes: 0, net: 0, ecrites: 0, partagees: 0, compensees: 0, deja_au_467: 0, ecartees: 0, en_attente: 0, net_ecrit: 0, net_deja: 0, net_ecarte: 0, net_attente: 0,
     lectures: 0, soldes: null, attendu: null, causes: [], biens: [String((source && source.faits.bien) || id)] };
   /** @type {any[]} */ const od = [], ecartees = [], aStatuer = [];
-  const fermer = (/** @type {string} */ etat, /** @type {string} */ raison) => ({ f: { ...f, etat, raisons: [raison], causes: ['comptes rendus du gérant non écrits'] }, od: [], ecartees: [] });
+  const fermer = (/** @type {string} */ etat, /** @type {string} */ raison) => ({ f: { ...f, etat, raisons: [raison], causes: ['comptes rendus du gérant non écrits'] }, od: [], ecartees: [], attente: [] });
   const incomplet = (/** @type {string} */ r) => { f.etat = 'incomplete'; if (!f.raisons.includes(r)) f.raisons.push(r); };
   if (jeu === null || jeu === undefined) return fermer('absente', 'jeu de faits absent');
   const v = jeu.valeur;
@@ -202,8 +206,12 @@ function famille(id, e) {
 
   const lister = (/** @type {any} */ l, /** @type {string} */ raison, m = entier(l.montant) ? (l.sens === 'debit' ? -l.montant : l.montant) : null) => { f.net_ecarte += m || 0; ecartees.push({ famille: id, source: String(l.fait || '?'), periode: l.periode ?? null, montant: m, raison, causes: causesDe([raison], l.fait) }); return ecartees[ecartees.length - 1]; };
   const ecarter = (/** @type {any} */ l, /** @type {string} */ raison) => { f.ecartees += 1; lister(l, raison); };
+  // lot d6-gerant-havre-1 : lignes contrôlées de nature non lue, choisies à l'endroit de l'appel (jamais par leur texte seul)
+  /** @type {{ e: any, l: any, laisse?: boolean }[]} */ const candidats = [];
+  const ecarterA = (/** @type {any} */ l, /** @type {string} */ raison) => { ecarter(l, raison); candidats.push({ e: ecartees[ecartees.length - 1], l }); };
+  /** @type {any[]} */ const attente = [];
   const ecrire = (/** @type {any} */ l, /** @type {string} */ contre, /** @type {number} */ m, /** @type {string} */ quoi, /** @type {(string | undefined)[]} */ reserves) => {
-    const ref = placeDuFait(l.fait, l.montant, v.docs, e.textes), raisons = ['compte rendu du gérant, virement à rapprocher de la banque', ...reserves, partPrivee ? 'part privée à répartir' : '', ref ? '' : DOCUMENT_INCONNU].filter(Boolean);
+    const ref = placeDuFait(l.fait, l.montant, v.docs, e.textes), raisons = [VIR, ...reserves, partPrivee ? 'part privée à répartir' : '', ref ? '' : DOCUMENT_INCONNU].filter(Boolean);
     const x = { statut: 'a-prouver', raison: raisons.join(' ; ') };
     const jambe = (/** @type {string} */ c, /** @type {number} */ s) => ({ compte: c, debit: Math.max(s, 0), credit: Math.max(-s, 0), ...x, causes: causesDe(raisons, l.fait) });
     od.push({ journal: PG.code, journalLib: PG.lib, date: finDeMois(l.periode), piece: pieceDite(ref, 'Compte rendu du gérant', l.periode, nomDuBien(biens, f.biens[0])), piece_ref: ref, source: `gerant|${an}|${l.fait}`, lib: `Compte rendu du gérant ${l.periode} : ${quoi}`, statut: 'a-prouver', lignes: [jambe(e.comptes[id], m), jambe(contre, -m)] });
@@ -221,9 +229,9 @@ function famille(id, e) {
   /** total de loyer dont la nature est lue sur « lus » @param {any} l @param {any[]} lus @param {boolean} partage */
   const loyer = (l, lus, partage) => {
     const m = signe(l), bons = lus.filter((d) => LOYER.test(libelle(d)));
-    if (!compte) return ecarter(l, 'bien sans compte de loyer unique');
-    if (!lus.length || !lus.every((d) => entier(d.montant) && cle(d)) || somme(lus, (d) => d.montant) !== m) return ecarter(l, 'nature du loyer non lue : aucun détail, ou somme des détails différente du total');
-    if (bons.length !== lus.length && (!partage || !bons.length)) return ecarter(l, 'nature d\'un détail non lue : dépôt de garantie, indemnité ou frais refacturés possibles');
+    if (!compte) return ecarterA(l, 'bien sans compte de loyer unique');
+    if (!lus.length || !lus.every((d) => entier(d.montant) && cle(d)) || somme(lus, (d) => d.montant) !== m) return ecarterA(l, 'nature du loyer non lue : aucun détail, ou somme des détails différente du total');
+    if (bons.length !== lus.length && (!partage || !bons.length)) return ecarterA(l, 'nature d\'un détail non lue : dépôt de garantie, indemnité ou frais refacturés possibles');
     const s = somme(bons, (d) => d.montant);
     if (bons.length === lus.length) f.ecrites += 1; else { f.partagees += 1; for (const d of lus) if (!bons.includes(d)) laisses.push({ d, e: lister({ ...d, sens: 'credit' }, 'détail d\'un total écrit en partie, nature non lue : dépôt de garantie, indemnité ou frais refacturés possibles') }); }
     if (s) ecrire(l, compte, s, LOYER_ECRIT, ['provisions et charges refacturées comprises']);
@@ -257,15 +265,15 @@ function famille(id, e) {
       if (raison) { ecarter(l.sens === 'credit' || l.sens === 'debit' ? l : { ...l, montant: null }, raison); continue; }
       const t = libelle(l), m = signe(l), n = natureDe(t);
       if (estEncaisse(l)) {
-        if (g.loyer === 'detail') { if (TOTAL.test(t)) loyer(l, lus, true); else ecarter(l, 'recette de nature non lue'); }
-        else if (encaisses.length !== 1) ecarter(l, 'plusieurs encaissements pour une même liste « pour mémoire » : nature non lue ligne par ligne');
-        else if (!t.startsWith(`${periode.slice(5)} ${periode.slice(0, 4)}`)) ecarter(l, 'mois du loyer différent du mois du compte rendu, ou non lu');
-        else if (LOYER_EXCLUS.test(t)) ecarter(l, 'recette de nature non lue');
+        if (g.loyer === 'detail') { if (TOTAL.test(t)) loyer(l, lus, true); else ecarterA(l, 'recette de nature non lue'); }
+        else if (encaisses.length !== 1) ecarterA(l, 'plusieurs encaissements pour une même liste « pour mémoire » : nature non lue ligne par ligne');
+        else if (!t.startsWith(`${periode.slice(5)} ${periode.slice(0, 4)}`)) ecarterA(l, 'mois du loyer différent du mois du compte rendu, ou non lu');
+        else if (LOYER_EXCLUS.test(t)) ecarterA(l, 'recette de nature non lue');
         else loyer(l, memoire, false);
         continue;
       }
       if (taxes.includes(l)) {
-        if (!taxesOk) { ecarter(l, 'taxe payée par le propriétaire : débits et crédits du mois, ou années, différents'); continue; }
+        if (!taxesOk) { ecarterA(l, 'taxe payée par le propriétaire : débits et crédits du mois, ou années, différents'); continue; }
         f.compensees += 1; const a = anneeDe(t);
         if (a !== String(an)) incomplet('taxe d\'une autre année, ou d\'année non lue, payée par le propriétaire : rien d\'écrit ici');
         else if (!bq.debits.some((/** @type {any} */ u) => /^6351/.test(u.compte) && memeBien(u.bien, bien))) incomplet('taxe foncière de l\'exercice payée par le propriétaire : à retrouver en banque');
@@ -279,9 +287,9 @@ function famille(id, e) {
       const tva = n ? null : tvaDe(t, Math.abs(m), precedente), nature = n || tva;
       const lien = n ? null : reliees.get(String(l.fait));
       if (lien && !lien.raison) { f.ecrites += 1; if (lien.charge) chargesReliees.push({ montant: -m, jour: jourDe(l) }); ecrire(l, lien.compte, m, lien.quoi, [lien.reserve]); continue; }
-      if (!nature || lien) { ecarter(l, lien ? lien.raison : TRAVAUX.test(t) ? 'travaux : charge ou immobilisation, part courante possible' : TVA.test(t) ? 'TVA sans honoraires écrits juste avant' : 'nature à lire sur la facture'); continue; }
+      if (!nature || lien) { (lien ? ecarter : ecarterA)(l, lien ? lien.raison : TRAVAUX.test(t) ? 'travaux : charge ou immobilisation, part courante possible' : TVA.test(t) ? 'TVA sans honoraires écrits juste avant' : 'nature à lire sur la facture'); continue; }
       const double = bq.charges.some((/** @type {any} */ u) => Math.abs(u.montant) === Math.abs(m) && memeOuNonLu(u.bien) && jours(u.date, jourDe(l)) <= CFG.delai_banque_jours) || fins.includes(Math.abs(m));
-      if (double) { ecarter(l, 'charge du même montant en banque ou en fin d\'année : double compte non exclu'); continue; }
+      if (double) { ecarterA(l, 'charge du même montant en banque ou en fin d\'année : double compte non exclu'); continue; }
       f.ecrites += 1; if (n) avant = { nature: n, montant: Math.abs(m), libelle: t };
       ecrire(l, nature.compte, m, tva ? TVA_ECRITE : nature.id, [nature.reserve, nature.appel && copro ? 'appels peut-être payés aussi en banque' : '']);
     }
@@ -291,6 +299,21 @@ function famille(id, e) {
   // refacturation d'une charge écrite plus haut : produit à part, son détail quitte la liste (lot A26j-11)
   const refacture = compte ? refacturations({ lignes: v.lignes, details: laisses.map((x) => x.d), charges: chargesReliees, bien, ouvertures: e.ouvertures, comptesBanque: bq.lus.filter((/** @type {any} */ u) => memeOuNonLu(u.bien)).map((/** @type {any} */ u) => u.compte), libelle, finDe: finDeMois }) : new Set();
   for (const x of laisses) if (refacture.has(x.d)) { ecartees.splice(ecartees.indexOf(x.e), 1); f.net_ecarte -= x.d.montant; ecrire({ ...x.d, sens: 'credit' }, /** @type {string} */ (compte), x.d.montant, REFACTURE, [RESERVE_REFACTURE]); }
+
+  // lot d6-gerant-havre-1 : au compte d'attente contre le 467, à prouver, jamais en charge ni en produit ; après la refacturation ; hors aStatuer
+  const att = e.attente === undefined || e.attente === null ? null : typeof e.attente === 'string' && e.attente === ATTENTE && /^\d{3,}$/.test(ATTENTE) && ATTENTE !== e.comptes[id] ? ATTENTE : false;
+  if (att === false) incomplet('compte d\'attente différent du réglage : lignes seulement listées');
+  if (att) for (const c of [...candidats, ...laisses.filter((x) => !refacture.has(x.d)).map((x) => ({ e: x.e, l: { ...x.d, sens: 'credit' }, laisse: true }))]) {
+    const m = c.e.montant, i = ecartees.indexOf(c.e);
+    if (!entier(m) || !m || i < 0) continue;
+    ecartees.splice(i, 1); attente.push(c.e); f.net_ecarte -= m; f.net_attente += m; if (!c.laisse) { f.ecartees -= 1; f.en_attente += 1; }
+    const l = c.l, ref = placeDuFait(l.fait, l.montant, v.docs, e.textes), raisons = [c.e.raison, VIR, ref ? '' : DOCUMENT_INCONNU].filter(Boolean), x = { statut: 'a-prouver', raison: raisons.join(' ; ') };
+    const jambe = (/** @type {string} */ k, /** @type {number} */ s) => ({ compte: k, debit: Math.max(s, 0), credit: Math.max(-s, 0), ...x, causes: causesDe(raisons, l.fait) });
+    const jour = finDeMois(l.periode), lib = `Compte rendu du gérant ${l.periode} : en attente de la pièce`;
+    od.push({ journal: PG.code, journalLib: PG.lib, date: jour, piece: pieceDite(ref, 'Compte rendu du gérant', l.periode, nomDuBien(biens, f.biens[0])), piece_ref: ref, source: `gerant|${an}|${l.fait}`,
+      lib, statut: 'a-prouver', attente_gerant: id, lignes: [jambe(e.comptes[id], m), jambe(att, -m)] });
+  }
+  if (attente.length) { incomplet(EN_ATTENTE); f.causes.push('lignes du compte rendu au compte d\'attente, nature à lire sur la pièce'); }
 
   const s = soldesImprimes(parMois, an), ouverte = (/** @type {any} */ o, /** @type {RegExp} */ r) => o && r.test(String(o.compte)) && (o.debit || 0) !== (o.credit || 0);
   for (const l of s.inconnues) ecartees.push({ famille: id, source: String(l.fait || '?'), periode: l.periode, montant: signe(l), raison: 'ligne de compte de libellé inconnu : à lire, jamais écrite', causes: causesDe(['ligne de compte de libellé inconnu : à lire, jamais écrite'], l.fait) });
@@ -335,21 +358,22 @@ function famille(id, e) {
   else if (e.ouvertures.some((/** @type {any} */ o) => ouverte(o, /^(401|408|411|467)/))) incomplet('créance ou dette ouverte dans les à-nouveaux : un produit ou une charge déjà comptés l\'an dernier sont possibles');
   incomplet('loyers d\'un autre exercice possibles ; impayés (411) et avances (487) au 31/12 non constatés ; charges payées pour une autre période (408, 486) et factures non encore payées par le gérant non constatées');
   f.causes.push('règlement de l\'exercice précédent ou de l\'exercice suivant');
-  return { f, od, ecartees };
+  return { f, od, ecartees, attente };
 }
 
 /**
  * Écritures des comptes rendus des gérants ; jamais une exception ({ od: [], erreur }).
  * @param {{ an: number, comptes: Record<string, string>, biensConnus: any[] | null, biensQuotePart: string[] | null, jeux: Record<string, { cle: string, valeur: any } | null>, od: any[] | null, classement: any[], banque: any[],
- *   lignesAvecPiece: string[] | null, ouvertures: any[] | null, exploitant?: string, textes?: Record<string, any> | null, liens?: any, pieces?: any, acquisitions?: any }} e
+ *   lignesAvecPiece: string[] | null, ouvertures: any[] | null, exploitant?: string, textes?: Record<string, any> | null, liens?: any, pieces?: any, acquisitions?: any, attente?: any }} e
  *   comptes : config/journal-entites.json › lmnp.intermediaires ; exploitant : son compte 108 ; od : écritures de fin d'année gardées (null = non lues : gérants refusés, lot GER-1) ; lignesAvecPiece : lignes de banque reliées à une pièce (null = non lues) ;
  *   liens, pieces, acquisitions : liens rangés, pièces reliées à un gérant, achats de l'exercice de la liasse (lot A26j-11 ; absents = rien d'écrit par un lien) ;
  *   textes : texte gardé de chaque compte rendu, par empreinte du PDF (absent = page et ligne non dites)
- * @returns {{ version: string, od: any[], familles: any[], ecartees: any[], erreur?: string }}
+ *   attente : compte d'attente du réglage (lot d6-gerant-havre-1) ; absent = lignes de nature non lue seulement listées ; autre valeur = listées, dit
+ * @returns {{ version: string, od: any[], familles: any[], ecartees: any[], attente: any[], erreur?: string }}
  */
 export function ecrituresGerants(e) {
   try {
     const r = JEUX_GERANTS.map((id) => famille(id, e));
-    return { version: VERSION_JOURNAL_GERANTS, od: r.flatMap((x) => x.od).sort((a, b) => parTexte(a.source, b.source)), familles: r.map((x) => x.f), ecartees: r.flatMap((x) => x.ecartees) };
-  } catch (x) { return { version: VERSION_JOURNAL_GERANTS, od: [], familles: [], ecartees: [], erreur: String((x && /** @type {any} */ (x).message) || x) }; }
+    return { version: VERSION_JOURNAL_GERANTS, od: r.flatMap((x) => x.od).sort((a, b) => parTexte(a.source, b.source)), familles: r.map((x) => x.f), ecartees: r.flatMap((x) => x.ecartees), attente: r.flatMap((x) => x.attente) };
+  } catch (x) { return { version: VERSION_JOURNAL_GERANTS, od: [], familles: [], ecartees: [], attente: [], erreur: String((x && /** @type {any} */ (x).message) || x) }; }
 }
