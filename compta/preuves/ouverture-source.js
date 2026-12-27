@@ -8,6 +8,8 @@
 // Jamais de montant, de libellé ni de numéro de compte dans la réponse. Fonctions pures.
 import { VERSION_RELEVES, REGLES_JEU_RELEVES } from '../faits/releves.js';
 
+/** à changer avec les règles de ce module : le journal qui range sa réponse se dit alors périmé (lot ouverture-source-2) */
+export const VERSION_OUVERTURE_SOURCE = 'ouverture-source-1';
 const LIMITES = ['place du solde imprimé dans le texte lu : page non rangée', 'dates des opérations non vérifiées autrement'];
 // doutes normaux d'un compte ouvert en cours d'année (textes exacts du jeu ; un autre texte = « inconnue », jamais « sans ouverture »)
 const PARTIEL = ['début d\'année non couvert', 'compte ouvert ou fermé en cours d\'année : solde au 31/12 pas encore codé'];
