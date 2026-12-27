@@ -7,7 +7,9 @@
  "base": "cce05063940b493ddc6760527b469569871d24d1",
  "relu": "f62d60fac2edcc4b3a2d848b7f54854c3e62ba1e",
  "refus": [
-  "Agent ab571f298170d3cfe : raison fausse quand un versement daté d'avant l'exercice arrive en banque en janvier (elle disait que la part de l'exercice restait au compte) ; montants justes ; corrigé, essai ajouté"
+  {
+   "raison": "Agent ab571f298170d3cfe : raison fausse quand un versement daté d'avant l'exercice arrive en banque en janvier (elle disait que la part de l'exercice restait au compte) ; montants justes ; corrigé, essai ajouté"
+  }
  ],
  "rapport": "docs/lots/LOT-sejours-principal-1-relecture.md",
  "rapport_sha256": "30331fffb8efefee23dc2f8447fd1fc621d02636d4848a7b32bad2e25e468b2a",
