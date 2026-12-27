@@ -1,0 +1,221 @@
+{
+  "lot": "A77g6a-1",
+  "demande": [
+    "Étape 77, g6a, version 6 coupée en deux après l'avis « non » du 27/12 (a4f5c466cce946182) : morceau 1, côté calcul. La preuve que la recherche des dettes au 31/12 est faite (401 et 408) est calculée et rangée dans la liasse (fin_lmnp.recherche_dettes), avec les corrections de la version 5.",
+    "Pièces rangées sous l'année suivante : elles entrent dans le calcul des dettes (dettes-cloture-4) ; une pièce de N+1 peut retirer une dette, jamais en ajouter.",
+    "Rangement prouvé fichier par fichier (listes des fichiers suivis comparées aux clés rangées) et banque prouvée compte par compte et mois par mois.",
+    "Hors de ce morceau : le journal (ligne 401, famille 408, périmé, versions du journal) = A77g6a-2, après l'arrivée du lot d6 sur la recette ; le 486 = g6b."
+  ],
+  "existant": "journal-fin-annee.js écrit en dur « total provisoire : d'autres dettes peuvent manquer » (401) et « factures non parvenues (408) » non calculées : rien ne peut le lever et la vraie raison n'est pas dite. dettes-cloture.js ne voit que les pièces rangées sous l'exercice. Lu en base le 24/12/2026, lecture seule : banque de janvier à mai suivants lue pour les cinq comptes suivis, chaque mois a des lignes ; listes des fichiers suivis de l'exercice et de l'année suivante présentes, faites les 20 et 22/12/2026, qui se recouvrent en grande partie ; plusieurs centaines de fichiers datés de l'exercice ou de la fenêtre jamais rangés. Mis à jour le 27/12/2026 (lecture seule) : des pièces LMNP sont maintenant rangées sous l'année suivante (190 fichiers, rangés le 27/12 au matin) ; union des deux listes : 1 613 fichiers, 405 rangés, environ 500 fichiers lisibles non rangés datés de l'exercice, de la fenêtre ou sans date (avant le tri des papiers de locataires). Lu le 27/12 : lireSuivantes est déjà la banque de N+1 (lot A24g, fin-lmnp.js:211, _compta_base.js:437) ; la fenêtre du 31/05 est écrite en dur dans api/_compta_lignes_suivantes.js:12. Réutilisés : piecesDeLAnnee, lireTextes, texteDe, lignesSuivantes, estLocataire, LISIBLE, etatLireMaj, empreinteCanonique.",
+  "preuve_de_fin": "Essais écrits avant le code et vus en échec. Vraies données jouées hors dépôt : la recherche de l'exercice sort NON close, avec le nombre exact de fichiers à ranger, à relire et de pièces illisibles, et les comptes de banque tous bons. Le journal ne change pas de code mais lit dettes_cloture-4. Seules changent, et chaque différence est listée dans les essais sur vraies données : les dettes 401 retirées (écriture 401 en moins, jamais en plus), les lignes non_comptes et les textes « factures mises à part : n » et « factures de l'année suivante qui citent l'exercice : n », et la cause de la case 166 de la 2033-A. Tout autre écart = échec. La montée de version rend la liasse périmée jusqu'au Classement suivant (journal « liasse-perimee », voulu). Effets mécaniques permis d'une dette retirée : total de la famille dettes-fournisseurs, total des OD et résultat, en moins seulement, du montant des dettes retirées.",
+  "conception": {
+    "module": "compta/preuves/recherche-dettes.js, pur : rechercheDettes({ an, comptes, suivantes, listes, ranges, pieces, textes, maintenant }) → { version, an, seuil, close, causes: [{ code, nombre?, detail? }], banque: { <compte>: { lu_jusquau, mois_sans_ligne } }, pieces: { regardees, illisibles }, inventaire: { a_ranger, a_relire, sans_piece, apres_seuil, avant_exercice, locataires, listes_du } }. Codes en liste fermée, textes en config. Sa version VERSION_RECHERCHE_DETTES entre dans sources().versions de fin-lmnp.js (une ancienne liasse n'est plus à jour). Appelé par fin-lmnp.js, rangé dans fin_lmnp.recherche_dettes ; toute exception devient { erreur }.",
+    "seuil": "31/12 + delai_facture + recul (config, 90 + 35 jours : soit 125 jours). Choix de contrôle de l'appli, pas un texte ; dit dans la sortie. La borne du 31/03 qui juge le débit d'une dette ne change pas.",
+    "source_banque": "chaque compte de config/comptes-suivis.json de l'entité LMNP actif entre le 31/12 et le seuil : dernière ligne lue ≥ seuil, et au moins une ligne par mois de janvier jusqu'au mois du seuil. Le texte dit « lignes de banque lues jusqu'au », pas « relevés ». Seuil après la fenêtre de lecture (31/05, mise en config et relue par le lecteur) = jamais close. Compte attendu jusqu'à min(fin, seuil), une ligne par mois de janvier jusqu'au mois de cette date ; fin < 01/01/N+1 ou debut > seuil = non attendu ; fin vide = ouvert. Compte fermé entre le 01/01 et le seuil : une ligne par mois de janvier jusqu'au mois de sa fin ; « dernière ligne ≥ seuil » ne s'applique qu'aux comptes ouverts au seuil. La fenêtre est en dur dans api/_compta_lignes_suivantes.js:12, mise en config.",
+    "source_fichiers": "inventaire réel, à la place de « lu_le ≥ seuil » qui ne prouvait rien : union, par identifiant, des DEUX listes de fichiers suivis (pieces-liste:lmnp:<N> et <N+1>) comparée aux clés base-pieces de N et N+1 (fichiers, pas pièces). Un fichier lisible, hors papiers de locataire, est « à ranger » s'il est absent de la base et si la date de son nom (année, année-mois ou jour) touche la période du 01/01/N au seuil, ou s'il n'a pas de date en tête de son nom (AAAA, AAAA-MM ou AAAA-MM-JJ, reconnue seulement en tête : « Facture 2019-0045 » est sans date), quel que soit son dossier. Dans le dossier annuel de l'exercice, tout fichier non rangé bloque, quelle que soit sa date. Un fichier rangé mais modifié après sa lecture (instants comparés, pas des textes), ou dont une des deux dates est absente ou illisible, est « à relire » et bloque aussi. Un papier sans pièce comptable se range avec 0 pièce : compté et dit ; il bloque comme illisible si son texte gardé est absent ou incomplet. Clés rangées lues par etatPrefixe(base-pieces:lmnp:<an>:) : fichier, lu_le, empreinte, pièces ; jamais par l'index seul. Fichier présent dans les deux listes avec deux dates de modification différentes : la plus récente est prise. Dossier annuel de l'année a = dossiers des biens qui dépendent de l'année (api/_lmnp.js › dossiersLus, d(a)) ; « LMNP{aa} » n'est qu'un exemple, jamais écrit dans le code. Limite dite : un fichier de d(N) rangé sous N-1 bloque toujours (prudent). lu_le de base-pieces est l'instant du rangement, pas de la lecture du fichier : la comparaison est « modifié de la liste > lu_le du rangement » ; prudent, un simple renommage peut donner « à relire » (limite dite).",
+    "listes": "chacune des deux listes doit exister, porter au moins un fichier du dossier annuel LMNP{aa} de son année (dossier OneDrive introuvable = liste sans lui, sans alerte), avoir été faite après le seuil (maj de la clé, etatLireMaj), et dater de 7 jours au plus au moment du calcul (réglage liste_jours : la liste d'un exercice n'est plus refaite chaque nuit après le 30/06). Sinon non close, cause dite. L'âge est compté le jour du calcul de la liasse ; le revoir le jour du journal est au morceau 2.",
+    "limites_dites": "ne bloquent pas, écrites avec leur nombre quand il existe : fichiers non rangés datés après le seuil dans le dossier de l'année suivante (la date du nom est souvent celle du scan), fichiers datés avant l'exercice, papiers de locataires (jamais ouverts ni nommés), factures restées dans les mails, factures reçues après le seuil (honoraires, régularisation de copropriété), dettes payées par un gérant (étape 77 d6), formats non lus par l'appli (nombre), fichiers jamais listés (dossiers « Archive », plus de cinq niveaux), types non cherchés (assurance, avis d'impôt, avoir). CFG.provisoire et la raison des natures de la liasse gardent « d'autres dettes peuvent manquer », même recherche close : voulu, à cause de ces limites.",
+    "pieces": "regardées : domaine lmnp, types facture, ticket, appel-fonds, datées après le 31/12 et ≤ seuil, rangées sous N ou N+1. Illisible : texteDe sans texte (absent, incomplet, page inconnue) ou date de pièce non lue (tout rangement, mêmes types). Une seule = non close.",
+    "lecture": "api/_compta_pieces_suivantes.js › lireSuite(depot, an) : pièces de N+1 par piecesDeLAnnee(depot, an + 1, 'lmnp') (jamais tous les domaines), clés rangées de N et N+1 par etatPrefixe (base sans etatPrefixe = « clés rangées non lues »), les deux listes avec leur maj (etatLireMaj). Textes des pièces de N+1 lus à part : leur panne ne touche ni le 401 ni le 486 d'aujourd'hui, elle rend seulement la recherche non close. Nouvelle clé lireSuite sur l'objet « plus » de api/_compta_base.js:437 (même ligne, aucune ligne ajoutée) ; lireSuivantes (banque de N+1) inchangé. Empreintes de textes lues pour N+1 = toutes les pièces de N+1 des types_suivants datées au plus tard le 31/12/N+1, plus les pièces regardées par la recherche. Textes de N+1 en panne = piecesSuivantes non passé à dettes-cloture (résultat d'aujourd'hui), recherche non close.",
+    "dettes_cloture": "dettes-cloture-4 reçoit piecesSuivantes (absent = résultat d'aujourd'hui). Union sans double par clé, puis par empreinte de fichier + rang (même fichier copié) : seules des pièces de N+1 sont retirées, une empreinte absente n'est jamais un doublon. annee_suivante (408) est cherchée sur l'union ; une pièce de N+1 du même vendeur au même montant compte comme double (raison « récurrent » existante) : elle peut retirer une dette, jamais en ajouter. Facture de l'exercice, ou appel de fonds de décembre, rangé sous N+1 : mis à part « rangée sous l'année suivante, lien de paiement non vérifié », jamais écrite (base-liens de N l'ignore). Une pièce de N+1 sans date est seulement illisible dans la recherche, jamais dans a_part. VERSION_DETTES_CLOTURE → dettes-cloture-4. dettes-cloture-4 rend annee_suivante_non_lues : le nombre de pièces de N+1 des types_suivants sans texte (texteDe), jamais un oubli silencieux. Clé de pièce = fichier#rang, sans l'année : même clé sous N et N+1 = un seul exemplaire seulement si même empreinte_fichier, même montant, même date et même vendeur ; sinon la pièce de N+1 est « clé en double entre années » : illisible dans la recherche (non close), jamais retirée en silence ni reliée aux liens de N. Nombre de pièces d'un fichier = pièces rangées de ce fichier dans son année de rangement, compté avant dédoublonnage (texteDe ne prend jamais le texte entier d'un fichier à plusieurs pièces). Dans dettes-cloture-4, pareil, liensDe et immobilisations comparent l'identité (année de rangement, clé), jamais la clé seule ; les liens et immobilisations de N ne s'appliquent qu'aux pièces rangées sous N.",
+    "journal": "journal-fin-annee.js, journal-validable.js et api/_compta_journal_lmnp.js ne changent pas (ligne 401 en dur, famille 408, périmé : A77g6a-2). Le journal ne change pas de code mais lit dettes_cloture-4. Seules changent, et chaque différence est listée dans les essais sur vraies données : les dettes 401 retirées (écriture 401 en moins, jamais en plus), les lignes non_comptes et les textes « factures mises à part : n » et « factures de l'année suivante qui citent l'exercice : n », et la cause de la case 166 de la 2033-A. Tout autre écart = échec. La montée de version rend la liasse périmée jusqu'au Classement suivant (journal « liasse-perimee », voulu). Effets mécaniques permis d'une dette retirée : total de la famille dettes-fournisseurs, total des OD et résultat, en moins seulement, du montant des dettes retirées.",
+    "perime": "Hors de ce morceau (A77g6a-2) : marque (avec la version du module), relecture par le journal, âge des listes revu le jour du journal, dettes 401 écartées si périmée. Ici : une pièce de N+1 rangée après le calcul n'est vue qu'au calcul suivant de la liasse : limite dite.",
+    "hors_lot": "486 (g6b) : avances() ne change pas. Journal (A77g6a-2). Ranger les pièces manquantes : lot de données à part, sans lequel la recherche reste « pas close ».",
+    "config": "Nouveaux réglages dans config/fin-lmnp.json › dettes_cloture, lus par req() : fenetre_banque (mois-jour de fin de la lecture de N+1, aujourd'hui 05-31, relu aussi par api/_compta_lignes_suivantes.js), liste_jours (7), codes et textes des causes de la recherche. Nouveaux fichiers inscrits dans config/inventaire.json et docs/INDEX-FICHIERS.md.",
+    "taille": "Clés de pièces citées dans les causes et détails plafonnées (50 clés, plus le nombre total) : la liasse rangée reste bornée."
+  },
+  "cas_reels": [
+    {
+      "cas": "Papier scanné tard, daté après le seuil ou avant l'exercice, non rangé dans le dossier annuel de l'exercice",
+      "attendu": "bloque : tout fichier non rangé de ce dossier est à ranger",
+      "piege": true
+    },
+    {
+      "cas": "Nom « Facture 2019-0045 » non rangé",
+      "attendu": "sans date en tête : bloque",
+      "piege": true
+    },
+    {
+      "cas": "Liste de l'exercice faite après le seuil mais vieille de plus de 7 jours",
+      "attendu": "non close, cause dite avec la date du jeu (l'âge est compté le jour du calcul)",
+      "piege": true
+    },
+    {
+      "cas": "Fichier rangé avec 0 pièce et un texte absent ou incomplet ; fichier rangé dont la date de modification manque",
+      "attendu": "le premier est illisible, le second à relire ; les deux bloquent",
+      "piege": true
+    },
+    {
+      "cas": "Deux pièces de l'exercice au même rang et à la même empreinte (copie rangée deux fois sous N)",
+      "attendu": "« récurrent » reste dit comme aujourd'hui : aucune dette créée",
+      "piege": true
+    },
+    {
+      "cas": "Appel de fonds de décembre rangé sous N+1",
+      "attendu": "à part, jamais écrit",
+      "piege": true
+    },
+    {
+      "cas": "Vrai cas de l'exercice (27/12/2026) : banque lue chaque mois au-delà du seuil, une partie des pièces rangée sous l'année suivante, des centaines de fichiers jamais rangés dans les deux listes, listes faites les 20 et 22/12",
+      "attendu": "non close ; causes : le nombre de fichiers à ranger, le nombre de fichiers à relire, les pièces illisibles avec leur nombre, et l'âge des listes seulement si l'une a plus de 7 jours le jour du calcul (mesurés hors dépôt sur la base, dits dans les essais) ; aucune cause de banque ; au journal, seules les différences permises (dettes retirées, mises à part, année suivante, case 166) et chacune listée",
+      "piege": true
+    },
+    {
+      "cas": "Facture de l'exercice présente dans la liste de l'exercice mais jamais rangée, tout le reste rangé",
+      "attendu": "non close, 1 fichier à ranger (faute grave de la version 5)",
+      "piege": true
+    },
+    {
+      "cas": "Même fichier présent dans les deux listes",
+      "attendu": "compté une fois",
+      "piege": true
+    },
+    {
+      "cas": "Un compte suivi sans ligne en mars, lu ensuite jusqu'en mai",
+      "attendu": "non close, le compte et le mois sont dits",
+      "piege": true
+    },
+    {
+      "cas": "Un compte lu jusqu'à la veille du seuil, un autre jamais lu, un compte fermé avant le 31/12, un compte ouvert après le seuil",
+      "attendu": "les deux premiers bloquent chacun ; les deux derniers ne sont pas attendus",
+      "piege": true
+    },
+    {
+      "cas": "Seuil après la fenêtre de lecture de la banque (réglage allongé)",
+      "attendu": "jamais close, cause dite",
+      "piege": true
+    },
+    {
+      "cas": "Facture de l'année suivante rangée sous N+1 qui imprime l'exercice (service rendu avant la clôture)",
+      "attendu": "citée dans annee_suivante (cherchée sur toute l'année suivante, comme aujourd'hui : plus prudent, faux positifs possibles), jamais écrite",
+      "piege": true
+    },
+    {
+      "cas": "La même pièce rangée sous N et sous N+1 ; le même fichier copié sous un autre identifiant",
+      "attendu": "comptée une fois ; la dette prouvée reste prouvée",
+      "piege": true
+    },
+    {
+      "cas": "Même fichier rangé sous N et sous N+1 avec des pièces différentes au même rang (même clé fichier#rang)",
+      "attendu": "la pièce de N+1 est « clé en double entre années » : illisible, recherche non close ; jamais retirée en silence, jamais reliée aux liens de N",
+      "piege": true
+    },
+    {
+      "cas": "Pièces de N+1 passées mais lecture de leurs textes en panne ; pièce de N+1 datée après le seuil sans texte",
+      "attendu": "panne : dettes comme aujourd'hui, recherche non close ; sans texte : comptée dans annee_suivante_non_lues, jamais oubliée en silence",
+      "piege": true
+    },
+    {
+      "cas": "Abonnement mensuel : facture de décembre et facture de janvier au même prix, un seul débit en janvier, la seconde rangée sous N+1",
+      "attendu": "dette retirée : raison « récurrent »",
+      "piege": true
+    },
+    {
+      "cas": "Copie d'une facture de l'exercice rangée sous N+1 sans empreinte de fichier",
+      "attendu": "dette retirée, raison « récurrent » (prudent : une empreinte absente n'est jamais prise pour une copie, mais le même vendeur au même montant retire la dette)",
+      "piege": true
+    },
+    {
+      "cas": "Facture de décembre rangée sous N+1, payée en janvier par virement au nom du vendeur",
+      "attendu": "à part « rangée sous l'année suivante, lien de paiement non vérifié » ; aucune dette, aucune écriture",
+      "piege": true
+    },
+    {
+      "cas": "Pièce de N+1 sans date lue, sans texte, au texte incomplet, ou page inconnue",
+      "attendu": "non close, illisible avec sa cause et sa clé ; une pièce de N+1 sans date ne va jamais dans a_part",
+      "piege": true
+    },
+    {
+      "cas": "Pièce datée après le seuil sans texte ; avis d'impôt, contrat ou avoir de N+1 sans texte",
+      "attendu": "hors de la recherche, ne bloque pas",
+      "piege": true
+    },
+    {
+      "cas": "Fichiers nommés « AAAA-05 - … » (mois du seuil), « AAAA - … » (année seule), « AAAA-12 » rangé dans le dossier de l'année suivante",
+      "attendu": "tous trois à ranger",
+      "piege": true
+    },
+    {
+      "cas": "Fichier sans date dans son nom, dans le dossier annuel puis dans un dossier fixe",
+      "attendu": "les deux bloquent",
+      "piege": true
+    },
+    {
+      "cas": "Fichier non rangé daté après le seuil dans le dossier de l'année suivante (scan tardif d'une facture de janvier)",
+      "attendu": "ne bloque pas, nombre dit dans les limites",
+      "piege": true
+    },
+    {
+      "cas": "Fichier rangé avec 0 pièce (relevé de gérance) ; fichier rangé puis modifié après sa lecture",
+      "attendu": "le premier ne bloque pas et est compté ; le second est « à relire » et bloque",
+      "piege": true
+    },
+    {
+      "cas": "Papier de locataire et export .csv dans la liste",
+      "attendu": "locataire compté sans être nommé ; .csv ignoré : pas un format de facture suivi, comme partout dans l'appli",
+      "piege": true
+    },
+    {
+      "cas": "Liste absente, vide, sans aucun fichier du dossier annuel de son année, ou faite avant le seuil",
+      "attendu": "non close, cause dite pour chaque liste ; jamais « rien à ranger »",
+      "piege": true
+    },
+    {
+      "cas": "Exercice en cours, seuil pas encore passé",
+      "attendu": "non close : banque et listes trop anciennes",
+      "piege": true
+    },
+    {
+      "cas": "Tout est rangé et lisible, banque lue chaque mois, listes faites après le seuil et de 7 jours au plus",
+      "attendu": "recherche close, rangée dans fin_lmnp.recherche_dettes ; le journal ne lit pas encore la recherche (lot A77g6a-2) : sa ligne 401 en dur et ses non calculées restent",
+      "piege": false
+    },
+    {
+      "cas": "Montants, écritures et raisons du journal LMNP et de la liasse des vraies données, avant et après le lot",
+      "attendu": "identiques, sauf les différences permises, chacune listée : dettes 401 retirées (jamais ajoutées), non_comptes et textes « factures mises à part » et « factures de l'année suivante qui citent l'exercice », cause de la case 166, et leurs effets mécaniques (total de la famille, total des OD, résultat, en moins seulement) ; tout autre écart = échec",
+      "piege": true
+    },
+    {
+      "cas": "Vie privée : causes, détails et limites de la recherche",
+      "attendu": "aucun nom de fichier, de vendeur ni montant : des nombres, des comptes suivis, des mois et des clés de pièces",
+      "piege": true
+    },
+    {
+      "cas": "Base sans lecture par préfixe, ou plus de 50 000 lignes de pièces de N+1",
+      "attendu": "non close, cause « clés rangées non lues » ou « pièces de l'année suivante non lues » ; dettes calculées comme aujourd'hui",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "liste, clés rangées ou pièces de N+1 d'une autre forme : cause « … illisible », non close ; jamais zéro fichier à ranger",
+    "service_sature": "lecture des pièces, des listes ou des textes de N+1 en panne : recherche non close, cause « pièces de l'année suivante non lues » ; 401 et 486 calculés comme aujourd'hui ; refait au passage suivant",
+    "donnee_absente": "dettes_cloture absente ou en erreur : recherche rangée quand même ou { erreur } ; lecteur non fourni (ancien appelant) = non close, « preuve absente » ; base sans lecture par préfixe ou lecture au-delà de 50 000 lignes = non close avec la cause"
+  },
+  "avis_avant_code": {
+    "relecteur": "ac181530f3604a9cf",
+    "verdict": "pro",
+    "avis": "Pro, 0 GRAVE, 0 MOYEN, après deux avis « non » avant code (a4f5c466cce946182 : 7 MOYEN, lot coupé en deux ; a30dabc5b4e8ba78d : 3 MOYEN, journal pas identique, textes de N+1 sans oubli silencieux, clé sans l'année), tous recopiés ; règle 22 levée par Franck pour l'étape 77. Ses 7 FAIBLE sont recopiés ici : nombre de pièces par fichier avant dédoublonnage, identité (année, clé) dans pareil, liens et immobilisations, dossier annuel par la config, ligne 12 de la fenêtre, compte fermé avant le seuil, clés plafonnées, effets mécaniques d'une dette retirée."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lots A24g, A77g et A77g1 (401, 408 d'ouverture) en ligne ; g6b attend l'autre fil et ne gêne pas"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "neufs : compta/preuves/recherche-dettes.js, api/_compta_pieces_suivantes.js ; changés : compta/preuves/dettes-cloture.js, compta/preuves/fin-lmnp.js, une ligne de api/_compta_base.js (objet « plus »), api/_compta_lignes_suivantes.js (fenêtre lue en config), config/fin-lmnp.json, config/inventaire.json, docs/INDEX-FICHIERS.md ; aucun fichier du lot d6 du fil de l'étape 77 (api/_compta_journal_lmnp.js, journal-gerants) ni de journal-fin-annee.js."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "base lue en lecture seule le 24/12/2026 : relevés de N+1 par compte et par mois, clés des pièces rangées, liste des fichiers suivis ; relu le 27/12/2026 : 190 fichiers LMNP rangés sous l'année suivante, listes inchangées depuis les 20 et 22/12."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "risque : une recherche dite faite à tort. Tout doute bloque, et même close elle ne rend aucune famille « complete » ni aucune écriture prouvée"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; dettes-cloture-3 rétabli, la liasse est refaite au Classement suivant, le journal relit les dettes d'avant."
+    }
+  }
+}
