@@ -1,6 +1,6 @@
 {
   "lot": "a7-part-privee-1",
-  "code": "04be2ff96273915764d4b87a25c5acaeeaf15b4f",
+  "code": "5e37f20ca125b25ae2419d513a2d4329d78b5639",
   "cas": [
     {
       "cas": "Bien à usage mixte loué en entier une partie de 2025 (clé lue 100/365, statut LMP « à prouver ») : copropriété (3 lignes), assurance (1), taxe foncière (1) au biens du bien seul.",
@@ -50,7 +50,7 @@
     {
       "cas": "Taxe foncière du bien avec sa réserve propre non levée ; écriture à 3 lignes avec TVA 44566 sur un compte commun.",
       "conforme": true,
-      "resultat": "tests/a7-part-privee-1.test.js « réserve propre… 44566 » : ligne-de-base-a-prouver recopiée ; écriture à 3 lignes sans biens = part-privee-tva-non-traitee, hors base."
+      "resultat": "tests/a7-part-privee-1.test.js « réserve propre… 44566 » : ligne-de-base-a-prouver recopiée ; écriture dont une ligne est en 4456… et sans biens = part-privee-tva-non-traitee, hors base ; test « relecture » : 3 lignes sans 4456 = biens-non-fournis (corrigé après la relecture)."
     },
     {
       "cas": "Calcul relancé deux fois ; année de 366 jours ; à-nouveaux et OD de fin d'année du compte commun.",
@@ -69,13 +69,13 @@
     },
     {
       "cas": "Intérêts (661) et assurance du prêt du bien mixte (journal-prets) ; deuxième taxe foncière et deuxième assurance dont le bien est « à prouver ».",
-      "conforme": true,
-      "resultat": "tests/a7-part-privee-1.test.js « bureaux… prêt » : limite « échéances de prêt (journal des prêts) » ; « bien non lu » pour les lignes sans bien lu."
+      "conforme": false,
+      "resultat": "Écart avec l'attendu : les lignes du journal des prêts (661, assurance du prêt) n'ont pas de bien lu ; elles ne sont pas listées une par une avec leur compte dans non_couverts, seulement dites par la limite « échéances de prêt (journal des prêts) » (tests/a7-part-privee-1.test.js « bureaux… prêt »). Sans risque : la famille reste incomplète (part-privee-partielle) et aucune écriture n'est faite ; le rattachement du prêt au bien mixte est à faire dans un lot suivant. Les autres lignes sans bien lu sont bien comptées « part-privee-bien-non-lu »."
     },
     {
       "cas": "config/fin-lmnp.json changé par ce lot (comptes_communs).",
       "conforme": false,
-      "resultat": "Écart avec l'attendu, sans risque : la signature de la liasse (compta/preuves/fin-lmnp.js › sources) ne porte que les versions des modules et les jeux, pas config/fin-lmnp.json ; comptes_communs n'est lu que par le contrôle du journal. La liasse 2025 n'est donc PAS périmée ; le journal est recalculé au passage suivant par VERSION_BRANCHEMENT journal-lmnp-base-40."
+      "resultat": "Écart avec l'attendu, sans risque : la signature de la liasse (compta/preuves/fin-lmnp.js › sources) ne porte que les versions des modules et les jeux, pas config/fin-lmnp.json ; comptes_communs n'est lu que par le contrôle du journal. La liasse 2025 n'est donc PAS périmée ; le journal est recalculé au passage suivant par VERSION_BRANCHEMENT journal-lmnp-base-40. Depuis la relecture, l'empreinte des sources du journal (part_privee_sha) porte aussi les biens mixtes et les comptes communs du réglage (test ouverture-source-branche)."
     }
   ]
 }
