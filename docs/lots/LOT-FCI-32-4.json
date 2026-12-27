@@ -6,11 +6,11 @@
   "verdict": "pro",
   "graves": 0,
   "base": "cce05063940b493ddc6760527b469569871d24d1",
-  "relu": "f393be77f35e706a7f29c1e92984dcae791fe05b",
+  "relu": "9a5cb250d4a9f2a9b1c2d55c563f5715547533fb",
   "rapport": "docs/lots/LOT-FCI-32-4-relecture.md",
-  "rapport_sha256": "6cf69d9e5940d853d176b0fab053b31c611e52137fa7e9a3569e2e6a31a1327d",
+  "rapport_sha256": "45372dc5d81393dc9c4ffef320eeeab08ead689e3199b630b4b27f59153a5764",
   "refus": [],
-  "regles_comptables": "aucune règle de config/decisions-compta.json ne change ; TVA sur les encaissements pour les services (CGI art. 269-2-c), comme avant.",
+  "regles_comptables": "aucune : aucune règle de config/decisions-compta.json ne change ; TVA sur les encaissements pour les services (CGI art. 269-2-c), comme avant.",
   "fin": {
     "points": [
       {
@@ -156,23 +156,11 @@
         "preuve": "Essai réel : 1er trimestre : paiement « a-prouver » (compte hors suivi au mois de dépôt) ; 2e trimestre non touché. Tests FCI32-4-5 et FCI32-4-9."
       }
     ],
-    "pannes": [
-      {
-        "panne": "reponse_illisible",
-        "fait": true,
-        "preuve": "Tests FCI32-4-10 (motif partiel listé non attribué) et FCI32-4-16 (montant non entier refusé, aucun jeu)."
-      },
-      {
-        "panne": "service_sature",
-        "fait": true,
-        "preuve": "Lecture du classement suivant dans le même try/catch que le rangement du jeu (api/_compta_faits_tva.js, inchangé) : erreur rendue au robot, aucun jeu partiel."
-      },
-      {
-        "panne": "donnee_absente",
-        "fait": true,
-        "preuve": "Tests FCI32-4-5 et FCI32-4-17 (suivant absent = suivantAbsent, contrôle à prouver) ; FCI32-4-6 (factures non lues : part lue et lignes dans « manque »)."
-      }
-    ],
+    "pannes": {
+      "reponse_illisible": "Tests FCI32-4-10 (motif partiel listé non attribué) et FCI32-4-16 (montant non entier refusé, aucun jeu).",
+      "service_sature": "Lecture du classement suivant dans le même try/catch que le rangement du jeu (api/_compta_faits_tva.js, inchangé) : erreur rendue au robot, aucun jeu partiel.",
+      "donnee_absente": "Tests FCI32-4-5 et FCI32-4-17 (suivant absent = suivantAbsent, contrôle à prouver) ; FCI32-4-6 (factures non lues : part lue et lignes dans « manque »)."
+    },
     "tests": "npm test complet avant la recette ; tests ciblés 43/0 à la relecture.",
     "retour_arriere": "git revert du commit de code (94c90fa0) : le jeu tva-<entité> revient à ca3-entite-2 au passage suivant ; aucun autre lecteur du jeu.",
     "controle_en_ligne": "Après le passage FCI 2025 : lire le jeu tva-fci:2025 en base (version ca3-entite-3, 28 cases non nulles, contrôle annuel présent, clé du classement 2026 lue), sans rien modifier."
