@@ -1,0 +1,146 @@
+{
+  "lot": "g4-verdicts-1",
+  "demande": [
+    "Étape 77, morceau g4, premier des deux lots plus petits (ordre du coordinateur du 27/12) : poser causes [{ code, ref }] (liste fermée config/causes.json) sur les lignes du journal LMNP dont le signal « à prouver » vient du chemin « pièce attendue » de compta/preuves/journal-lmnp.js › contrepartie (statut d'unité piece-attendue, hors retrait PayPal), ligne de banque entière ou part de carte ; tous les autres chemins (règles LMNP, virements, prêts, intermédiaires, décisions, OD, plateformes, sociétés) restent sans causes, comme avant : lot suivant",
+    "Code tiré de l'état lu, jamais du texte assemblé : verdict de l'unité (u.verdict) et verdict du jeu de verdicts de la ligne (un seul, même nom) ; seuls textes lus : trois débuts ou textes fixes du juge (AUCUNE_PIECE, LIGNE_ILLISIBLE, DOMAINES), exportés par compta/preuves/verdicts.js et comparés par égalité ; tout autre état = controle-non-fait, jamais un code deviné",
+    "Table (code tiré de l'état) : verdicts absents ou périmés (verdicts.ok faux), plusieurs verdicts pour la ligne, verdict de l'unité absent ou différent de celui du jeu, verdict ou pièces illisibles = controle-non-fait ; pièces de l'unité différentes de celles du verdict = controle-non-fait ; a-prouver, pièces du verdict vides, texte commençant par AUCUNE_PIECE (« aucune pièce rangée au montant ») = nature-non-lue (règle de type pièce : compte à lire sur la pièce absente) ; a-prouver, pièces vides, texte égal à LIGNE_ILLISIBLE = controle-non-fait ; a-prouver, texte AUCUNE_PIECE avec des pièces = controle-non-fait ; a-prouver, pièces du verdict (égales à celles de l'unité) non vides, texte commençant par DOMAINES (« pièces de domaines différents ») = autre-regime ; a-prouver, pièces non vides, autre texte (pièce au montant non reliée, verdicts.js l. 121) = paiement-non-trouve (choix par élimination : un test garde, écrit avant le code, compte les retours verdict 'a-prouver' de verdicts.js et les appels non( de contrat-loyer.js et casse si ce nombre change) ; a-prouver, pièces vides, autre texte (verdict d'un contrat de loyer, contrat-loyer.js l. 50) = cause-inconnue ; reliee et non vérifiée selon verdictVerifie (compta/preuves/piece-verifiee.js) = montant-incertain (contrôle du montant absent compris : choix, faute de lire montant_ocr ; les deux bloquent) ; reliee vérifiée sur une unité restée « pièce attendue » = controle-non-fait ; perso (sans entité) = controle-non-fait ; annule = remboursement-possible ; jamais piece-seule. Les trois textes AUCUNE_PIECE, LIGNE_ILLISIBLE, DOMAINES deviennent des constantes exportées de compta/preuves/verdicts.js, utilisées par le juge lui-même (textes et VERSION_VERDICTS inchangés) ; aucune lecture nouvelle de montant_ocr (seulement verdictVerifie)",
+    "Mécanisme : la cause vient du seul retour de la branche « pièce attendue » de contrepartie (champ causes posé dans ce chemin), jamais de u.statut relu après coup : une décision sans-justificatif (prise avant contrepartie) et le retrait PayPal (branche d'avant) n'en reçoivent pas ; la pose relit le statut final « a-prouver » de la ligne ; ordre des codes fixe : code du verdict d'abord, periode-a-prouver ensuite ; ligne de test changée : seulement la version du journal dans tests/compta-lotA77g1.test.js:74, tests/compta-lotA77n.test.js:93 et tests/lmnp-attente-en-face-1.test.js:227, aucune autre ligne de test commitée ne change",
+    "ref = source de l'écriture : cleDe(l) pour une ligne de banque entière (identifiant de la ligne, sans #0), identifiant de la part pour une part de carte, jamais vide, jamais un nom ni un montant ; une ligne reliée n'a aucune cause ; part de carte à date d'achat absente ou postérieure : periode-a-prouver ajoutée après le code du verdict, seulement si la branche « pièce attendue » a déjà donné un code ; parts d'un prélèvement de carte à zéro : même règle (même chemin achatCarte) ; part de carte d'un achat de l'exercice précédent (contrepartie remplacée) : aucune cause de ce lot ; causes posées après le moteur sur la ligne de contrepartie des écritures de banque (le moteur ne les recopie pas pour la banque) et sur la ligne de l'achat de carte, avant l'empreinte ; VERSION_JOURNAL_LMNP montée d'un cran (VERSION_BRANCHEMENT inchangé : VERSIONS de api/_compta_journal_lmnp.js contient déjà VERSION_JOURNAL_LMNP)"
+  ],
+  "existant": "config/causes.json (19 codes dont controle-non-fait et cause-inconnue) et compta/preuves/causes.js (lot A77cg) ; 1er avis avant code « non » (montant_ocr interdit par tests/compta-lot-piece-verifiee-2.test.js, codes controle-non-fait trop larges, lignes de test de version, ordre des codes, mécanisme d'exclusion) pris en compte ; config/forme-journaux.json liste déjà lignes[].causes, code, ref ; compta/faits/classement-verdicts.js › trancherPieces met verdict et pieces sur l'unité « pièce attendue » ; compta/preuves/verdicts.js l. 123 écrit le texte « aucune pièce rangée au montant (…) » ; journal-lmnp.js › contrepartie (branche piece-attendue), achatCarte, construire (pose des biens après le moteur, l. 426-430, modèle de la pose) ; compta/faits/journal.js recopie causes pour les écritures OD, pas pour la banque ; mesure : refaire-zero/preparation/action-77-g4-mesure.md ; lot g4-banque-1 (2 avis non) découpé : ce lot ne prend que la pièce attendue",
+  "preuve_de_fin": "Tests à 0 échec (nouveaux tests écrits avant le code, un par ligne de la table et par piège) ; essai sur le vrai journal LMNP 2025 refait en local depuis la base, hors dépôt : chaque ligne dont la raison contient « pièce attendue » (y compris les parts de carte dont la raison commence par la date d'achat absente) a au moins une cause, aucune autre ligne n'en a ; balance, statuts, raisons, contreparties, compteurs identiques à avant (empreinte calculée sans causes) ; nombre de lignes par code donné sans montant ni nom",
+  "cas_reels": [
+    {
+      "cas": "Débit de ligne entière « pièce attendue », verdict du juge a-prouver, aucune pièce, texte du verdict « aucune pièce rangée au montant (…) » (cas le plus fréquent en 2025)",
+      "attendu": "une cause nature-non-lue, ref = id de la ligne de banque, sur la ligne de contrepartie de l'écriture de banque",
+      "piege": false
+    },
+    {
+      "cas": "Crédit « pièce attendue » (recette) avec le même verdict a-prouver sans pièce",
+      "attendu": "nature-non-lue, même règle que le débit",
+      "piege": false
+    },
+    {
+      "cas": "Part de carte « pièce attendue » avec ce verdict, date d'achat lue",
+      "attendu": "nature-non-lue, ref = id de la part, sur la ligne d'achat de l'écriture CB",
+      "piege": false
+    },
+    {
+      "cas": "Part de carte « pièce attendue », date d'achat absente ou après le prélèvement (raison qui commence par la date)",
+      "attendu": "nature-non-lue puis periode-a-prouver (ordre fixe des codes, pas celui des raisons)",
+      "piege": true
+    },
+    {
+      "cas": "Part « pièce attendue » d'un prélèvement de carte à zéro (achats et avoir qui s'annulent)",
+      "attendu": "même règle que les autres parts : code du verdict, ref = id de la part",
+      "piege": true
+    },
+    {
+      "cas": "Ligne de banque en double au classement, gardée une seule fois",
+      "attendu": "la ligne gardée reçoit la même cause que les autres, une seule fois",
+      "piege": false
+    },
+    {
+      "cas": "Part de carte d'un achat de l'exercice précédent (contrepartie remplacée par 108)",
+      "attendu": "aucune cause de ce lot (chemin autre que la pièce attendue)",
+      "piege": true
+    },
+    {
+      "cas": "Verdict a-prouver avec une pièce au montant non reliée (pièces non vides)",
+      "attendu": "paiement-non-trouve, jamais nature-non-lue",
+      "piege": true
+    },
+    {
+      "cas": "Verdict a-prouver « pièces de domaines différents reliées à la ligne »",
+      "attendu": "autre-regime",
+      "piege": true
+    },
+    {
+      "cas": "Verdict a-prouver « montant ou date de la ligne illisible » (pièces vides)",
+      "attendu": "controle-non-fait",
+      "piege": true
+    },
+    {
+      "cas": "Verdict a-prouver d'un contrat de loyer, pièces vides, texte non prévu",
+      "attendu": "cause-inconnue (bloque), jamais nature-non-lue",
+      "piege": true
+    },
+    {
+      "cas": "Verdict a-prouver au texte « aucune pièce rangée au montant » mais pièces non vides sur l'unité ou le verdict",
+      "attendu": "controle-non-fait (état que le juge ne produit pas), jamais nature-non-lue",
+      "piege": true
+    },
+    {
+      "cas": "Verdict reliee non vérifié selon verdictVerifie (montant lu par OCR seulement, ou contrôle du montant absent)",
+      "attendu": "montant-incertain",
+      "piege": false
+    },
+    {
+      "cas": "Verdict reliee vérifié selon verdictVerifie sur une unité restée « pièce attendue » (état incohérent)",
+      "attendu": "controle-non-fait",
+      "piege": true
+    },
+    {
+      "cas": "Verdict perso sans entité, verdict annule sans contrepartie retrouvée ou non réciproque",
+      "attendu": "perso : controle-non-fait ; annule : remboursement-possible",
+      "piege": false
+    },
+    {
+      "cas": "Verdicts absents ou périmés (verdicts.ok faux), verdicts en double pour la ligne, verdict de l'unité null, verdict de l'unité différent de celui du jeu",
+      "attendu": "controle-non-fait",
+      "piege": true
+    },
+    {
+      "cas": "Unité « pièce attendue » d'un retrait PayPal (opération en face écrite, ligne prouvée)",
+      "attendu": "aucune cause",
+      "piege": true
+    },
+    {
+      "cas": "Ligne « pièce attendue » interceptée par une décision écrite du propriétaire (sans-justificatif)",
+      "attendu": "aucune cause de ce lot : la décision donne la contrepartie",
+      "piege": true
+    },
+    {
+      "cas": "Ligne de banque classée par une règle LMNP, un virement, un prêt ou un intermédiaire, à prouver, et part de carte décidée ou classée par une règle à date d'achat absente",
+      "attendu": "aucune cause (inchangé, lot suivant), pas même periode-a-prouver seule",
+      "piege": false
+    },
+    {
+      "cas": "Vrai journal LMNP 2025 refait depuis la base",
+      "attendu": "toutes les lignes « pièce attendue » ont une cause, les autres aucune ; tout le reste identique à l'empreinte sans causes",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "verdict ou unité illisible (verdict non texte, pièces non liste, raison non texte) : controle-non-fait, jamais une ligne « pièce attendue » sans cause",
+    "service_sature": "sans objet : fonctions pures, sans réseau",
+    "donnee_absente": "jeu de verdicts absent ou périmé : controle-non-fait sur chaque ligne « pièce attendue » ; config/causes.json illisible : erreur au chargement du module, jamais une liste vide"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant aa2aa1a7a0d66176b (2e avis ; le 1er, a1b5b5e60fd861ba4, était non)",
+    "verdict": "pro",
+    "avis": "Fiche complète et juste pour un petit lot. Chaque issue de trancherPieces sur une unité « pièce attendue » a exactement une cause de la liste fermée, plus periode-a-prouver pour la date d'achat. La cause est tirée de l'état lu (u.verdict, verdict unique du jeu, pièces, constantes exportées du juge), sans lire montant_ocr hors de verdictVerifie. Les décisions, le retrait PayPal, les achats de l'exercice précédent et les lignes reliées restent sans cause ; les codes ont un sens comptable juste et bloquent tous. Trois précisions demandées avant le commit (état incohérent = controle-non-fait ; test garde du nombre de chemins « a-prouver » du juge ; periode-a-prouver seulement derrière un code de la branche « pièce attendue ») : intégrées. L'essai sur le vrai journal 2025 avec une empreinte calculée sans causes est la bonne preuve."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "config/causes.json et compta/preuves/causes.js sur main (lot A77cg) ; derniers lots sur journal-lmnp.js (lmnp-attente-en-face-1, A77vi) sur main cce05063"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "aucun lot ouvert connu sur journal-lmnp.js, verdicts.js ni causes.js (g4-banque-1 et g6b mis de côté sans commit) ; à revérifier sur origin avant le commit du code"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "base-journal-lmnp:2025 et ses entrées lisibles en SQL, lecture seule ; journal refait en local hors dépôt, effacé après"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "changer un statut, une raison ou la balance : essai à l'empreinte sans causes ; code deviné : seul un préfixe fixe exporté est lu, le reste = controle-non-fait ; forme : causes déjà listées dans config/forme-journaux.json"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot (fiche propre) ; causes seulement ajoutées, aucun lecteur des lignes de banque n'en dépend encore"
+    }
+  }
+}
