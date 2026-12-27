@@ -1,0 +1,164 @@
+{
+  "lot": "d6-gerant-havre-1",
+  "demande": [
+    "Étape 77, morceau d6, ordre de Franck relayé par le coordinateur le 27/12 : « Alors corrige la paix tout de suite » : corriger maintenant le solde du compte 467 du gérant sans récapitulatif ; le papier du gérant l'emporte (solde imprimé de fin d'exercice).",
+    "Moyen choisi : chaque ligne d'un compte rendu aujourd'hui écartée avec l'une de ces raisons, texte exact, liste fermée : « nature à lire sur la facture » ; « travaux : charge ou immobilisation, part courante possible » ; « TVA sans honoraires écrits juste avant » ; « détail d'un total écrit en partie, nature non lue : dépôt de garantie, indemnité ou frais refacturés possibles » ; « recette de nature non lue » ; « nature du loyer non lue : aucun détail, ou somme des détails différente du total » ; « nature d'un détail non lue : dépôt de garantie, indemnité ou frais refacturés possibles » ; « plusieurs encaissements pour une même liste « pour mémoire » : nature non lue ligne par ligne » ; « mois du loyer différent du mois du compte rendu, ou non lu » ; « bien sans compte de loyer unique » ; « charge du même montant en banque ou en fin d'année : double compte non exclu » ; « taxe payée par le propriétaire : débits et crédits du mois, ou années, différents ». Ces textes ne sont produits qu'après le contrôle de la ligne (contrôlée par les soldes imprimés, fait unique, montant entier non nul, sens lu, mois de l'exercice). Le choix se fait À L'ENDROIT DE L'APPEL, jamais par le texte seul : seuls les appels d'ecarter de ces branches de famille() (loyer(), encaissements, taxes, nature/travaux/TVA, double compte de la branche nature) et les détails laissés par loyer() vont en attente ; un lien de depensesReliees, même avec le texte « double compte non exclu » de journal-gerants-pieces.js, reste seulement listé. La ligne est écrite au journal des intermédiaires (PG) : 467 du gérant contre le compte d'attente (config/journal-entites.json › lmnp.attente, passé par l'appelant), à prouver ; raisons des deux jambes, liste exacte : la raison de la ligne, « compte rendu du gérant, virement à rapprocher de la banque », et « document de la ligne inconnu : pièce à retrouver » si la page et la ligne ne sont pas connues (codes existants, jamais cause-inconnue) ; jamais en charge ni en produit. Toute autre raison, dont celles des liens (depensesReliees), reste seulement listée. Le compte d'attente passé par l'appelant doit être égal à celui de config/journal-entites.json › lmnp.attente (une seule source, aussi dans CONFIG_GERANTS) ; sinon rien n'est mis en attente et la famille le dit.",
+    "Compteurs : nouvelle case « en_attente » et « net_attente » ; invariants lignes = écrites + partagées + compensées + déjà au 467 + écartées + en attente, et net = net écrit + net déjà + net écarté + net en attente (net écrit inchangé) ; « en_attente » ne compte que les lignes passées par ecarter ; un détail laissé (passé par lister, son total compté « partagée ») ne compte qu'au net_attente, et seulement si son montant est entier non nul, sinon il reste listé. Les lignes d'attente sortent de la liste « ecartees » vers une liste « attente » (même forme) ; message et cause propres (« lignes au compte d'attente : nature à lire sur la pièce »), jamais « listées, non écrites ». Le solde attendu du 467 (f.attendu) garde sa formule (moins le seul net écarté, les virements imprimés et la banque du gérant) ; la balance du 467 est comparée à f.attendu ; elle n'égale « solde imprimé de fin moins ouverture absente des à-nouveaux » que si les virements imprimés et la banque se rapprochent et s'il ne reste aucune ligne listée : chaque écart restant (virements, lignes listées) est dit à part, jamais annoncé « papier égal » sans cette preuve. La famille reste « incomplete » avec la raison propre « lignes au compte d'attente : nature à lire sur la pièce » tant qu'une ligne d'attente existe ; ce texte n'est jamais une raison de jambe. L'ouverture reste « ouverture à reprendre », à prouver (aucun chiffre inventé).",
+    "Journal : compta/preuves/journal-lmnp.js refuse aujourd'hui toute écriture reçue qui touche le compte d'attente (filtre « libre »). Exception fermée : écriture du journal PG, source « gerant|<an>|<fait> » avec <an> égal à l'exercice, champ attente_gerant = id d'un gérant de config/journal-gerants.json › gerants, exactement deux lignes : l'une au compte d'attente réglé, l'autre au 467 de CE gérant (cfg.intermediaires[id]), montants entiers opposés non nuls, les deux jambes « a-prouver » avec une raison non vide. Toute autre écriture touchant l'attente reste refusée comme avant. Toute écriture qui porte attente_gerant, gardée OU refusée, est hors de « deja » ; les autres écritures qui touchent l'attente gardent le comportement d'avant. Ainsi les écritures d'attente n'entrent pas dans « deja » (ni le crédit au 467, ni le crédit au compte d'attente) : aucune dépense de banque n'est arrêtée par elles, le résultat ne change pas (comme avant le lot, où ces lignes n'étaient pas reçues). Le compte d'attente non soldé bloque la validation (attente-non-soldee et règle permanente de journal-validable) : voulu. Sortie de l'attente : lot futur, après lecture de la pièce. Source en double entre deux gérants (même fait) : refusée comme avant (source en double), dite dans refusees, non traitée ici.",
+    "Les écritures d'attente n'entrent jamais dans aStatuer (ni statuer, ni compteCourant) : jamais « reliée » ; attenteParCause les range en « autre », jamais en « annulee ». Versions : VERSION_JOURNAL_GERANTS, VERSION_JOURNAL_LMNP et VERSION_BRANCHEMENT montées (valeur de la recette + 1 au moment de l'envoi) ; compte d'attente ajouté à CONFIG_GERANTS AVANT les deux derniers éléments (PG.code, PG.lib), pour garder tests/compta-lotA77n.test.js:94 tel quel. Lignes de test de version changées, seules lignes existantes touchées : tests/compta-lotA77n.test.js:93, tests/compta-lotA77g1.test.js:74, tests/lmnp-attente-en-face-1.test.js:227, tests/ouverture-source-branche.test.js:69 (si elle porte la version), plus les lignes de version d'un lot fusionné entre-temps.",
+    "Restent non écrites et listées comme avant : période illisible ou hors exercice, fait absent ou en double, ligne non contrôlée, sens ou montant illisible ou nul, section inconnue, acompte du propriétaire sans son débit de banque, ligne de compte de libellé inconnu.",
+    "Nouvelle règle comptable lmnp-gerant-attente dans config/decisions-compta.json, relue par un expert-comptable distinct de l'auteur et des relecteurs du code ; lmnp-gerant-brut inchangée (sans compte d'attente fourni, rien ne change : les tests existants restent tels quels).",
+    "Contrôler sur les comptes rendus 2026 que le gérant retient sur les loyers jusqu'au règlement : lecture seule, si ces comptes rendus sont en base ; sinon le dire, sans ouvrir les PDF du gérant."
+  ],
+  "existant": "compta/preuves/journal-gerants.js (lot A77j et suivants) : fonctions ecarter/lister/ecrire, solde attendu des gérants sans récapitulatif ; compte d'attente déjà employé par compta/preuves/journal-lmnp.js pour la banque à justifier (aJustifier) et lu à part par lettrage-lmnp.js (famille annulations) ; attenteParCause (sans-justificatif.js) compte les lignes d'attente par raison ; journal-validable.js bloque tant que l'attente n'est pas soldée (attente-non-soldee). Cherché : grep des usages d'ecrituresGerants, de cfg.attente et des sources gerant| dans compta/ et api/. 1er avis avant code (agent ab702d64c03a32e4f) « non » : filtre « libre » de journal-lmnp.js, liste fermée des raisons, compteurs séparés, hors aStatuer, versions ; pris en compte ci-dessus. 2e avis (agent a62917815ea4602c4) « non » : choix à l'endroit de l'appel (texte DOUBLE partagé avec les liens), détail laissé compté au net seulement, A77n:94, exception limitée au 467 du gérant, à l'année et aux jambes à prouver, deja ; pris en compte.",
+  "preuve_de_fin": "Tests écrits avant le code, à 0 échec ; tests existants des gérants et du journal inchangés et verts (compta-lotA77j, A77k, A77lh, A77vg, A26j4, A26j11, A77cg, A77d, A77n, A77g1, lmnp-attente-en-face-1, sans-justificatif-3, compta-lot51e pour regles-choix) ; test de bout en bout ecrituresGerants → journalLmnp : écriture gardée (pas dans refusees), balance du 467 et du compte d'attente, résultat et charges identiques à ceux d'avant le lot (même journal sans le compte d'attente) ; essai sur le vrai jeu 2025 en lecture seule : balance du 467 du gérant sans récapitulatif = f.attendu, puis écart au solde imprimé de fin décomposé à part (ouverture absente des à-nouveaux, virements non rapprochés, lignes encore listées), aucune charge ni produit de plus ; règle lmnp-gerant-attente « pro » par un expert-comptable.",
+  "cas_reels": [
+    {
+      "cas": "Dépense du compte rendu « nature à lire sur la facture » (libellé de fournisseur sans nature), mois de l'exercice, contrôlée",
+      "attendu": "une écriture PG : 467 du gérant au crédit, compte d'attente au débit, même montant, à prouver, causes nature-non-lue et paiement-non-trouve ; ligne listée avec attente: true ; net écarté diminué d'autant",
+      "piege": false
+    },
+    {
+      "cas": "Dépense « travaux » (plombier, peinture) retenue par le gérant",
+      "attendu": "467 contre attente, à prouver, cause charge-ou-immobilisation ; aucune charge ni immobilisation écrite",
+      "piege": false
+    },
+    {
+      "cas": "Total de recette dont un détail n'est pas un loyer (frais refacturés possibles) : le loyer est écrit, le détail restant listé",
+      "attendu": "le détail restant va au compte d'attente contre le 467, sens recette ; le loyer écrit ne change pas",
+      "piege": false
+    },
+    {
+      "cas": "Détail laissé que la refacturation (lot A26j-11) reprend en produit",
+      "attendu": "écrit une seule fois en produit, jamais aussi au compte d'attente",
+      "piege": true
+    },
+    {
+      "cas": "Ligne non contrôlée par un solde imprimé, fait en double, montant nul ou illisible, période hors exercice",
+      "attendu": "rien d'écrit, listée comme avant, sans attente: true",
+      "piege": true
+    },
+    {
+      "cas": "Acompte du propriétaire sans son débit de banque unique",
+      "attendu": "rien d'écrit, listé comme avant (le débit de banque peut être écrit ailleurs : double non exclu)",
+      "piege": true
+    },
+    {
+      "cas": "Ligne de compte de libellé inconnu",
+      "attendu": "jamais écrite, listée, solde attendu non calculé comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Appel sans compte d'attente (tests existants, autre appelant)",
+      "attendu": "comportement d'avant au centime : aucune écriture d'attente, mêmes familles et mêmes listes",
+      "piege": true
+    },
+    {
+      "cas": "Compte d'attente fourni mais illisible (vide, non numérique) ou égal au compte du gérant",
+      "attendu": "rien d'écrit en attente, comportement d'avant, raison dite dans la famille",
+      "piege": true
+    },
+    {
+      "cas": "Dépense « double compte non exclu » (même montant en banque)",
+      "attendu": "467 contre attente seulement : aucune charge de plus, le doublon possible reste dit par la cause double-possible",
+      "piege": true
+    },
+    {
+      "cas": "Gérant à récapitulatif (plusieurs lots) avec une ligne écartée",
+      "attendu": "même écriture d'attente ; mois payé : la ligne d'attente reste à prouver, jamais reliée",
+      "piege": true
+    },
+    {
+      "cas": "Solde du 1er janvier imprimé mais absent des à-nouveaux",
+      "attendu": "balance du 467 = solde imprimé de fin moins ce solde de début ; cause « ouverture à reprendre des à-nouveaux » gardée ; aucun à-nouveau inventé",
+      "piege": true
+    },
+    {
+      "cas": "Détail laissé d'un total partagé",
+      "attendu": "source gerant|an|<fait du détail>, jamais celle du total ; contrôle par son total contrôlé et son fait unique ; aucune source deux fois dans od, refacturation comprise",
+      "piege": true
+    },
+    {
+      "cas": "Écriture d'attente reçue par le journal LMNP",
+      "attendu": "gardée (exception fermée), 467 et attente mouvementés ; une écriture d'attente d'une autre forme (trois lignes, autre journal, autre source, compte non intermédiaire, sans marque) : refusée comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Ligne écartée par un lien (raison de depensesReliees)",
+      "attendu": "seulement listée, pas d'attente ; l'écart restant du 467 est dit",
+      "piege": true
+    },
+    {
+      "cas": "Comptage des lignes d'attente par attenteParCause et lettrage du compte d'attente",
+      "attendu": "rangées en « autre » avec leurs raisons ; lettrage : aucune lettre, aucune erreur",
+      "piege": true
+    },
+    {
+      "cas": "Dépense reliée par un lien de facture, raison « charge du même montant en banque ou en fin d'année : double compte non exclu » venue de journal-gerants-pieces.js",
+      "attendu": "seulement listée, jamais en attente, même texte que la branche nature",
+      "piege": true
+    },
+    {
+      "cas": "Détail laissé de montant nul",
+      "attendu": "seulement listé, pas d'écriture d'attente",
+      "piege": true
+    },
+    {
+      "cas": "Dépense bancaire sans justificatif, abonnement ou impôt du même montant qu'une ligne d'attente",
+      "attendu": "jamais arrêtée par la ligne d'attente (hors deja) : charges et résultat identiques à ceux d'avant le lot",
+      "piege": true
+    },
+    {
+      "cas": "Écriture marquée attente mais au 467 d'une plateforme, d'une autre année, d'un autre gérant que sa marque, ou avec une jambe sans raison",
+      "attendu": "refusée comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Écriture marquée attente_gerant mais refusée par le journal (autre 467, autre année, jambe sans raison)",
+      "attendu": "hors de « deja » quand même : charges et résultat identiques à ceux d'avant le lot",
+      "piege": true
+    },
+    {
+      "cas": "Ligne d'attente au sens recette (crédit du compte d'attente)",
+      "attendu": "écrite à prouver ; attenteParCause ne compte que les débits du compte d'attente : elle n'y figure pas, comme les autres crédits d'attente",
+      "piege": true
+    },
+    {
+      "cas": "Virements imprimés du gérant non rapprochés de la banque",
+      "attendu": "balance du 467 = f.attendu ; l'écart au solde imprimé dû aux virements est dit à part, jamais mis au compte des lignes d'attente",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "jeu de faits illisible ou d'une autre version : famille refusée comme avant, aucune écriture d'attente ; raison écartée hors de la liste choisie : ligne seulement listée",
+    "service_sature": "sans objet : fonctions pures sans réseau ; l'appel de l'API lit le réglage déjà chargé",
+    "donnee_absente": "compte d'attente absent des réglages : comportement d'avant (lignes seulement listées) ; comptes rendus 2026 absents de la base : contrôle des retenues dit non fait, rien deviné"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant a866aca57398f7332 (3e avis ; ab702d64c03a32e4f et a62917815ea4602c4 : non, points repris)",
+    "verdict": "pro",
+    "avis": "Pro. Vérifié dans le code : choix à l'appel (lien.raison à part), détail laissé via lister compté au net seul, attente posée après la refacturation, hors aStatuer (ecrire non réutilisé), exception fermée nécessaire (filtre « libre » et fixes contiennent le compte d'attente), lignes de version et A77n:94 justes. Les effets sur le moteur, attenteParCause, le lettrage, partsReliees, les restes et les cases sont sans chiffre faux. Précisions MOYEN écrites dans la fiche avant le code : toute écriture marquée attente_gerant, gardée ou refusée, hors de deja, avec un test du résultat inchangé ; la balance du 467 comparée à f.attendu, écart des virements dit à part. FAIBLE écrits aussi : raisons exactes des jambes, famille incomplete, compte d'attente égal au réglage."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lots A77j, A77lh, A26j-11, A77cg sur main (6d9e404a) ; compte d'attente déjà réglé (lmnp.attente)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "aucune branche distante récente ne change journal-gerants.js, journal-lmnp.js (sauf ma branche g4-banque-2, même auteur, fusion à l'envoi), api/_compta_journal_lmnp.js, decisions-compta.json ni regles-choix.json (git diff origin/main...branche, 40 branches) ; fil FCI prévenu pour l'appel dans l'API ; seul argument ajouté à l'appel de api/_compta_journal_lmnp.js:291 : attente: cfg.attente"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "base-journal-lmnp:2025 lisible en SQL, lecture seule, pour l'essai"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "charge ou produit en trop : seules les lignes au 467 et au compte d'attente changent, test du résultat inchangé ; double écriture d'un détail refacturé : attente posée après la refacturation ; tests existants : option absente = comportement d'avant ; recette gelée : lot préparé sans envoi ; exception du journal trop large : forme exacte exigée, tests des formes refusées"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot (fiche propre) ; retirer l'option dans l'appel suffit à revenir au comportement d'avant"
+    }
+  }
+}
