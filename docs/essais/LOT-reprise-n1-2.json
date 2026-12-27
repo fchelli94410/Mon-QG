@@ -1,0 +1,161 @@
+{
+ "lot": "reprise-n1-2",
+ "code": "4b039a6ad5f18ab10789df159c513cf7e422290d",
+ "cas": [
+  {
+   "cas": "FCI 2025 : PV, FEC, plaquette et texte de la plaquette 2024 en base",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : soldes égaux repris avec leur raison, tiers à la seule somme imprimée à prouver, banque suivie prouvée. Vrais comptes, hors dépôt : le jugement rejoué avec les réglages réels sur le FEC, la plaquette et le texte 2024 de la base donne 33 lignes reprises, 4 à prouver, 3 banques jugées ailleurs ; aucune case juste perdue (il n'y en avait aucune)"
+  },
+  {
+   "cas": "Chelsy 2025 : plaquette 2024 pas encore rangée",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : « serveur : Chelsy sans plaquette 2024 » : tout à prouver hors banques. Vrais comptes : la plaquette 2024 de Chelsy n'est toujours pas en base, donc aucun solde n'y sera repris avant sa lecture"
+  },
+  {
+   "cas": "Extourne au 1er janvier d'intérêts courus repris",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : extourne au même statut que son à-nouveau, repris ou à prouver"
+  },
+  {
+   "cas": "Extourne des charges constatées d'avance (486) tirée du FEC",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : reste à prouver, raison gardée"
+  },
+  {
+   "cas": "Compte avec un à-nouveau repris et des mouvements 2025 prouvés",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : compte repris, zéro ligne à prouver"
+  },
+  {
+   "cas": "Compte avec un à-nouveau repris et un mouvement à prouver",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : le compte devient à prouver"
+  },
+  {
+   "cas": "Case de la liasse égale à la plaquette 2025 qui dépend d'un compte repris",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : participations, colonnes d'ouverture et produit de l'extourne : repris, raison écrite, hors du nombre de justes ; les autres réserves (procès-verbal seul) restent justes. Vrais comptes de Chelsy, statuts posés à la main sur le journal rangé : 3 cases passent de juste à repris, 200 justes deviennent 197"
+  },
+  {
+   "cas": "Case différente de la plaquette 2025 qui dépend d'un compte repris",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : écart sans cause écrite, jamais repris"
+  },
+  {
+   "cas": "Total et résultat fiscal qui lisent une case reprise",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : résultat fiscal et totaux : repris si égaux, à prouver si une autre case l'est"
+  },
+  {
+   "cas": "Paiement 2025 d'une dette d'ouverture reprise, candidat unique au centime",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : ligne de banque reliée, dette toujours reprise"
+  },
+  {
+   "cas": "À-nouveau repris d'un compte que les réglages ou un arrêté de relevé faux déclarent douteux",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : réglage, pièce, arrêté faux : à prouver avec cette raison"
+  },
+  {
+   "cas": "Ligne de la clôture 2024 absente des à-nouveaux, ou case 2033-A 2024 différente",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : un point du journal sans compte cité, la validation est bloquée"
+  },
+  {
+   "cas": "Contrôle de forme avant validation",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : accepté aux quatre endroits ; à prouver et valeur inconnue bloquent ; nombre rangé"
+  },
+  {
+   "cas": "Écran « preuve par case »",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : classée « sans banque par nature » avec ses mots ; aucun écran modifié"
+  },
+  {
+   "cas": "FEC de contrôle de la société",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : compté à part sous « reprises-n-1 »"
+  },
+  {
+   "cas": "Grand livre du cabinet : compte repris au solde égal, ou différent",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : égal : repris ; différent : jugé comme un compte prouvé. Vrais comptes : dix comptes de FCI différents du grand livre du cabinet étaient excusés par l'ouverture et seront dits sans cause ; ils bloquaient déjà comme « à prouver ». Chelsy : aucun de plus"
+  },
+  {
+   "cas": "Journal 2026, ouvert par la clé rangée en base",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : ouverture rangée en base : rien ne change"
+  },
+  {
+   "cas": "Exercice avant 2025 recalculé sans ouverture rangée",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : autre exercice : aucune reprise"
+  },
+  {
+   "cas": "Compte de banque 512 sans relevé suivi, avec un solde de départ",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : compte 512 sans relevé suivi : à prouver, « banque sans relevé suivi »"
+  },
+  {
+   "cas": "Affectation du résultat par le PV lu, sur un résultat 2024 repris",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : écriture du procès-verbal prouvée, compte et case repris, pas à prouver pour ce motif"
+  },
+  {
+   "cas": "Écran : case reprise dont une écriture 2025 n'a pas sa preuve",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : écriture sans preuve : à prouver ; que des écritures de banque : jamais juste (aussi dans tests/e48-carte.test.js)"
+  },
+  {
+   "cas": "Compte à part à l'écran",
+   "conforme": true,
+   "resultat": "tests/e48-carte.test.js : nombre de cases reprises rendu à part ; écran inchangé, son compteur attend une maquette validée"
+  },
+  {
+   "cas": "Impôt nul établi par la borne haute, avec des à-nouveaux",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : la borne tient et le dit ; un débit de départ à prouver la fait tomber. Vrais comptes de Chelsy : l'impôt y est déjà « à prouver » avant ce lot, rien ne tombe"
+  },
+  {
+   "cas": "Conditions PME (capital, case 120) sur des comptes repris",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : jamais remplies sur un capital repris"
+  },
+  {
+   "cas": "Cases justes perdues par le nouveau statut",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : trois cases de Chelsy nommées dans config/tableau-pro.json, trouvées en rejouant la liasse sur le vrai journal rangé ; une autre case perdue est refusée"
+  },
+  {
+   "cas": "Pièce lue qui contredit un solde de départ",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : à prouver avec la raison du réglage"
+  },
+  {
+   "cas": "Journal d'une société dont les seules lignes non prouvées sont reprises",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : zéro blocage de forme avec des lignes reprises ; une seule ligne à prouver bloque, pour les deux sociétés"
+  },
+  {
+   "cas": "Plaquette 2024 ou son texte rangés à nouveau",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : clé de la plaquette dans les sources du journal ; plaquette refaite : journal refait ; journal figé gardé"
+  },
+  {
+   "cas": "Société dont le réglage des pièces qui contredisent un solde est absent",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : aucune reprise et raison dite ; configuration en erreur"
+  },
+  {
+   "cas": "Ligne imprimée par le robot",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : nombres dits, ni montant ni nom ; ancien journal : rien"
+  },
+  {
+   "cas": "Journal déjà validé et figé",
+   "conforme": true,
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : le gel refuse le nouveau statut, rien n'est réécrit"
+  }
+ ]
+}
