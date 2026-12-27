@@ -1,0 +1,185 @@
+{
+  "lot": "d6-gerant-havre-1",
+  "objet": "Étape 77, d6 : solde du 467 du gérant selon son compte rendu, lignes de nature non lue au compte d'attente",
+  "auteur": "session_01Veurioioo6HnbMKp4TJQF2",
+  "relecteur": "aa970bf58b7950bd8 (code) ; avis avant code ab702d64c03a32e4f (non), a62917815ea4602c4 (non), a866aca57398f7332 (pro), complément a4dcfc836a6780343 (non), a6e3bb039287b9423 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "6d9e404a36cb480184784bf87c4ecb418575abac",
+  "relu": "8795b9f5f0b659a7299c70ece237f480ede24876",
+  "rapport": "docs/lots/LOT-d6-gerant-havre-1-relecture.md",
+  "rapport_sha256": "f62ceb43dfa465d5e6eaaa97c4f41ab7ad079bb3e9cd7bd4594a9f5c02e61830",
+  "refus": [],
+  "regles_comptables": [
+    "lmnp-gerant-attente"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 77, morceau d6, ordre de Franck relayé par le coordinateur le 27/12 : « Alors corrige la paix tout de suite » : corriger maintenant le solde du compte 467 du gérant sans récapitulatif ; le papier du gérant l'emporte (solde imprimé de fin d'exercice).",
+        "fait": true,
+        "preuve": "le solde du 467 du gérant suit le papier : les lignes de nature non lue vont au 467 contre le compte d'attente (tests « solde attendu », « gérant sans récapitulatif ») ; base du 24/12 : solde attendu + net écarté = fin − début pour Le Havre ; à voir en ligne après le passage LMNP 2025"
+      },
+      {
+        "demande": "Moyen choisi : chaque ligne d'un compte rendu aujourd'hui écartée avec l'une de ces raisons, texte exact, liste fermée : « nature à lire sur la facture » ; « travaux : charge ou immobilisation, part courante possible » ; « TVA sans honoraires écrits juste avant » ; « détail d'un total écrit en partie, nature non lue : dépôt de garantie, indemnité ou frais refacturés possibles » ; « recette de nature non lue » ; « nature du loyer non lue : aucun détail, ou somme des détails différente du total » ; « nature d'un détail non lue : dépôt de garantie, indemnité ou frais refacturés possibles » ; « plusieurs encaissements pour une même liste « pour mémoire » : nature non lue ligne par ligne » ; « mois du loyer différent du mois du compte rendu, ou non lu » ; « bien sans compte de loyer unique » ; « charge du même montant en banque ou en fin d'année : double compte non exclu » ; « taxe payée par le propriétaire : débits et crédits du mois, ou années, différents ». Ces textes ne sont produits qu'après le contrôle de la ligne (contrôlée par les soldes imprimés, fait unique, montant entier non nul, sens lu, mois de l'exercice). Le choix se fait À L'ENDROIT DE L'APPEL, jamais par le texte seul : seuls les appels d'ecarter de ces branches de famille() (loyer(), encaissements, taxes, nature/travaux/TVA, double compte de la branche nature) et les détails laissés par loyer() vont en attente ; un lien de depensesReliees, même avec le texte « double compte non exclu » de journal-gerants-pieces.js, reste seulement listé. La ligne est écrite au journal des intermédiaires (PG) : 467 du gérant contre le compte d'attente (config/journal-entites.json › lmnp.attente, passé par l'appelant), à prouver ; raisons des deux jambes, liste exacte : la raison de la ligne, « compte rendu du gérant, virement à rapprocher de la banque », et « document de la ligne inconnu : pièce à retrouver » si la page et la ligne ne sont pas connues (codes existants, jamais cause-inconnue) ; jamais en charge ni en produit. Toute autre raison, dont celles des liens (depensesReliees), reste seulement listée. Le compte d'attente passé par l'appelant doit être égal à celui de config/journal-entites.json › lmnp.attente (une seule source, aussi dans CONFIG_GERANTS) ; sinon rien n'est mis en attente et la famille le dit.",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js : 13 tests ; liste fermée des raisons, choix au lieu d'appel (ecarterA), lien DOUBLE seulement listé (test « lien de facture »)"
+      },
+      {
+        "demande": "Compteurs : nouvelle case « en_attente » et « net_attente » ; invariants lignes = écrites + partagées + compensées + déjà au 467 + écartées + en attente, et net = net écrit + net déjà + net écarté + net en attente (net écrit inchangé) ; « en_attente » ne compte que les lignes passées par ecarter ; un détail laissé (passé par lister, son total compté « partagée ») ne compte qu'au net_attente, et seulement si son montant est entier non nul, sinon il reste listé. Les lignes d'attente sortent de la liste « ecartees » vers une liste « attente » (même forme) ; message et cause propres (« lignes au compte d'attente : nature à lire sur la pièce »), jamais « listées, non écrites ». Le solde attendu du 467 (f.attendu) garde sa formule (moins le seul net écarté, les virements imprimés et la banque du gérant) ; la balance du 467 est comparée à f.attendu ; elle n'égale « solde imprimé de fin moins ouverture absente des à-nouveaux » que si les virements imprimés et la banque se rapprochent et s'il ne reste aucune ligne listée : chaque écart restant (virements, lignes listées) est dit à part, jamais annoncé « papier égal » sans cette preuve. La famille reste « incomplete » avec la raison propre « lignes au compte d'attente : nature à lire sur la pièce » tant qu'une ligne d'attente existe ; ce texte n'est jamais une raison de jambe. L'ouverture reste « ouverture à reprendre », à prouver (aucun chiffre inventé).",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js : chaque test vérifie les invariants des compteurs (complet())"
+      },
+      {
+        "demande": "Journal : compta/preuves/journal-lmnp.js refuse aujourd'hui toute écriture reçue qui touche le compte d'attente (filtre « libre »). Exception fermée : écriture du journal PG, source « gerant|<an>|<fait> » avec <an> égal à l'exercice, champ attente_gerant = id d'un gérant de config/journal-gerants.json › gerants, exactement deux lignes : l'une au compte d'attente réglé, l'autre au 467 de CE gérant (cfg.intermediaires[id]), montants entiers opposés non nuls, les deux jambes « a-prouver » avec une raison non vide. Toute autre écriture touchant l'attente reste refusée comme avant. Toute écriture qui porte attente_gerant, gardée OU refusée, est hors de « deja » ; les autres écritures qui touchent l'attente gardent le comportement d'avant. Ainsi les écritures d'attente n'entrent pas dans « deja » (ni le crédit au 467, ni le crédit au compte d'attente) : aucune dépense de banque n'est arrêtée par elles, le résultat ne change pas (comme avant le lot, où ces lignes n'étaient pas reçues). Le compte d'attente non soldé bloque la validation (attente-non-soldee et règle permanente de journal-validable) : voulu. Sortie de l'attente : lot futur, après lecture de la pièce. Source en double entre deux gérants (même fait) : refusée comme avant (source en double), dite dans refusees, non traitée ici.",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « journal : écriture d'attente gardée » et « autre forme refusée » (12 formes)"
+      },
+      {
+        "demande": "Les écritures d'attente n'entrent jamais dans aStatuer (ni statuer, ni compteCourant) : jamais « reliée » ; attenteParCause les range en « autre », jamais en « annulee ». Versions : VERSION_JOURNAL_GERANTS, VERSION_JOURNAL_LMNP et VERSION_BRANCHEMENT montées (valeur de la recette + 1 au moment de l'envoi) ; compte d'attente ajouté à CONFIG_GERANTS AVANT les deux derniers éléments (PG.code, PG.lib), pour garder tests/compta-lotA77n.test.js:94 tel quel. Lignes de test de version changées, seules lignes existantes touchées : tests/compta-lotA77n.test.js:93, tests/compta-lotA77g1.test.js:74, tests/lmnp-attente-en-face-1.test.js:227, tests/ouverture-source-branche.test.js:69 (si elle porte la version), plus les lignes de version d'un lot fusionné entre-temps. Complément avant tout commit de code (essai des tests voisins) : l'appel de l'API active l'attente, donc six lignes de tests de l'API changent, et seulement elles : tests/compta-lotA26j11-branchement.test.js:87 et :88 (le compte d'attente s'ajoute aux comptes des écritures du gérant), tests/compta-lotA77d.test.js:452 et :455 (une écriture de plus, la ligne « nature à lire » lue dans la liste « attente »), :456 et :457 (le solde du 467 inclut la ligne mise en attente : changement de chiffre voulu, le 467 suit le compte rendu) ; la forme du journal rangé (config/forme-journaux.json) reçoit les champs gerants.attente[] (même forme que gerants.ecartees[]), familles[].en_attente et familles[].net_attente, et l'empreinte de tests/forme-journaux.test.js:88 change avec elle ; tests/regles-choix.json reçoit une ligne neuve pour la règle lmnp-gerant-attente (test et panne), sans toucher les lignes existantes ; le code de l'écriture d'attente ne recopie aucun morceau de panne existant (lmnp-gerant-brut).",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « gérant sans récapitulatif » (jamais reliée), attenteParCause « autre » ; versions gerants-11, lmnp-21, base-40 (test « versions »)"
+      },
+      {
+        "demande": "Restent non écrites et listées comme avant : période illisible ou hors exercice, fait absent ou en double, ligne non contrôlée, sens ou montant illisible ou nul, section inconnue, acompte du propriétaire sans son débit de banque, ligne de compte de libellé inconnu.",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « lignes non contrôlées, en double, nulles… » : seulement listées"
+      },
+      {
+        "demande": "Nouvelle règle comptable lmnp-gerant-attente dans config/decisions-compta.json, relue par un expert-comptable distinct de l'auteur et des relecteurs du code ; lmnp-gerant-brut inchangée (sans compte d'attente fourni, rien ne change : les tests existants restent tels quels).",
+        "fait": true,
+        "preuve": "règle lmnp-gerant-attente : expert-comptable a5c6c03e53449f87e « pro » après corrections du texte (docs/lots/LOT-d6-gerant-havre-1-regle.md) ; tests/regles-choix.json et compta-lot51e verts ; lmnp-gerant-brut inchangée"
+      },
+      {
+        "demande": "Contrôler sur les comptes rendus 2026 que le gérant retient sur les loyers jusqu'au règlement : lecture seule, si ces comptes rendus sont en base ; sinon le dire, sans ouvrir les PDF du gérant.",
+        "fait": false,
+        "raison": "aucun compte rendu 2026 du gérant en base (ni jeu, ni texte de pièce, lecture SQL du 27/12) ; PDF du gérant interdits ; possible après le Classement LMNP 2026"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Dépense du compte rendu « nature à lire sur la facture » (libellé de fournisseur sans nature), mois de l'exercice, contrôlée",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « dépense nature à lire » : attendu de la fiche obtenu (une écriture PG : 467 du gérant au crédit, compte d'attente au débit, même montant, à prouver, causes nature-non-lue et ) ; vraies données (base-journal-lmnp:2025 du 24/12, lecture seule SQL) : les lignes écartées du gérant du Havre ont toutes une raison de la liste fermée (nature à lire, travaux, détail écrit en partie) et, pour sa famille, solde attendu + net écarté = solde imprimé de fin − solde de début : après le lot, la balance du 467 suit le papier du gérant ; journal 2025 non refait en entier en local, à revoir en ligne (controle_en_ligne) après le passage LMNP 2025"
+      },
+      {
+        "cas": "Dépense « travaux » (plombier, peinture) retenue par le gérant",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « travaux, TVA… » : attendu de la fiche obtenu (467 contre attente, à prouver, cause charge-ou-immobilisation ; aucune charge ni immobilisation écrite) ; vraies données (base-journal-lmnp:2025 du 24/12, lecture seule SQL) : les lignes écartées du gérant du Havre ont toutes une raison de la liste fermée (nature à lire, travaux, détail écrit en partie) et, pour sa famille, solde attendu + net écarté = solde imprimé de fin − solde de début : après le lot, la balance du 467 suit le papier du gérant ; journal 2025 non refait en entier en local, à revoir en ligne (controle_en_ligne) après le passage LMNP 2025"
+      },
+      {
+        "cas": "Total de recette dont un détail n'est pas un loyer (frais refacturés possibles) : le loyer est écrit, le détail restant listé",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « détail laissé d'un total partagé » : attendu de la fiche obtenu (le détail restant va au compte d'attente contre le 467, sens recette ; le loyer écrit ne change pas) ; vraies données (base-journal-lmnp:2025 du 24/12, lecture seule SQL) : les lignes écartées du gérant du Havre ont toutes une raison de la liste fermée (nature à lire, travaux, détail écrit en partie) et, pour sa famille, solde attendu + net écarté = solde imprimé de fin − solde de début : après le lot, la balance du 467 suit le papier du gérant ; journal 2025 non refait en entier en local, à revoir en ligne (controle_en_ligne) après le passage LMNP 2025"
+      },
+      {
+        "cas": "Détail laissé que la refacturation (lot A26j-11) reprend en produit",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « détail laissé… » et journal : refacturation reprise en produit une seule fois, aucune attente pour ce détail : attendu de la fiche obtenu (écrit une seule fois en produit, jamais aussi au compte d'attente)"
+      },
+      {
+        "cas": "Ligne non contrôlée par un solde imprimé, fait en double, montant nul ou illisible, période hors exercice",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « lignes non contrôlées, en double, nulles… » : attendu de la fiche obtenu (rien d'écrit, listée comme avant, sans attente: true)"
+      },
+      {
+        "cas": "Acompte du propriétaire sans son débit de banque unique",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « lignes non contrôlées… acompte sans banque » : attendu de la fiche obtenu (rien d'écrit, listé comme avant (le débit de banque peut être écrit ailleurs : double non exclu))"
+      },
+      {
+        "cas": "Ligne de compte de libellé inconnu",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « ligne de compte inconnue » : attendu de la fiche obtenu (jamais écrite, listée, solde attendu non calculé comme avant)"
+      },
+      {
+        "cas": "Appel sans compte d'attente (tests existants, autre appelant)",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « sans compte d'attente… » : od, ecartees et familles égaux à ceux d'avant : attendu de la fiche obtenu (comportement d'avant au centime : aucune écriture d'attente, mêmes familles et mêmes listes)"
+      },
+      {
+        "cas": "Compte d'attente fourni mais illisible (vide, non numérique) ou égal au compte du gérant",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « compte d'attente illisible, égal au 467 ou différent du réglage » : attendu de la fiche obtenu (rien d'écrit en attente, comportement d'avant, raison dite dans la famille)"
+      },
+      {
+        "cas": "Dépense « double compte non exclu » (même montant en banque)",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « travaux, TVA, double compte de la branche nature » : attendu de la fiche obtenu (467 contre attente seulement : aucune charge de plus, le doublon possible reste dit par la cause double-possible)"
+      },
+      {
+        "cas": "Gérant à récapitulatif (plusieurs lots) avec une ligne écartée",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « gérant à récapitulatif » : attendu de la fiche obtenu (même écriture d'attente ; mois payé : la ligne d'attente reste à prouver, jamais reliée)"
+      },
+      {
+        "cas": "Solde du 1er janvier imprimé mais absent des à-nouveaux",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « solde attendu : formule gardée… ouverture absente » : attendu de la fiche obtenu (balance du 467 = solde imprimé de fin moins ce solde de début ; cause « ouverture à reprendre des à-nouveaux » gardée ; ) ; vraies données (base-journal-lmnp:2025 du 24/12, lecture seule SQL) : les lignes écartées du gérant du Havre ont toutes une raison de la liste fermée (nature à lire, travaux, détail écrit en partie) et, pour sa famille, solde attendu + net écarté = solde imprimé de fin − solde de début : après le lot, la balance du 467 suit le papier du gérant ; journal 2025 non refait en entier en local, à revoir en ligne (controle_en_ligne) après le passage LMNP 2025"
+      },
+      {
+        "cas": "Détail laissé d'un total partagé",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « détail laissé d'un total partagé » : source du détail, aucune source deux fois : attendu de la fiche obtenu (source gerant|an|<fait du détail>, jamais celle du total ; contrôle par son total contrôlé et son fait unique ; aucune s)"
+      },
+      {
+        "cas": "Écriture d'attente reçue par le journal LMNP",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « journal : écriture d'attente gardée » et « autre forme refusée » : attendu de la fiche obtenu (gardée (exception fermée), 467 et attente mouvementés ; une écriture d'attente d'une autre forme (trois lignes, autre jo)"
+      },
+      {
+        "cas": "Ligne écartée par un lien (raison de depensesReliees)",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « lien de facture… » et liste ecartees : attendu de la fiche obtenu (seulement listée, pas d'attente ; l'écart restant du 467 est dit)"
+      },
+      {
+        "cas": "Comptage des lignes d'attente par attenteParCause et lettrage du compte d'attente",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « journal : écriture d'attente gardée » : attenteParCause « autre », lettrage sans erreur : attendu de la fiche obtenu (rangées en « autre » avec leurs raisons ; lettrage : aucune lettre, aucune erreur)"
+      },
+      {
+        "cas": "Dépense reliée par un lien de facture, raison « charge du même montant en banque ou en fin d'année : double compte non exclu » venue de journal-gerants-pieces.js",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « lien de facture avec la raison double compte » : attendu de la fiche obtenu (seulement listée, jamais en attente, même texte que la branche nature)"
+      },
+      {
+        "cas": "Détail laissé de montant nul",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « détail laissé… montant nul » : attendu de la fiche obtenu (seulement listé, pas d'écriture d'attente)"
+      },
+      {
+        "cas": "Dépense bancaire sans justificatif, abonnement ou impôt du même montant qu'une ligne d'attente",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « deja » : attendu de la fiche obtenu (jamais arrêtée par la ligne d'attente (hors deja) : charges et résultat identiques à ceux d'avant le lot)"
+      },
+      {
+        "cas": "Écriture marquée attente mais au 467 d'une plateforme, d'une autre année, d'un autre gérant que sa marque, ou avec une jambe sans raison",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « journal : autre forme refusée » (12 formes) : attendu de la fiche obtenu (refusée comme avant)"
+      },
+      {
+        "cas": "Écriture marquée attente_gerant mais refusée par le journal (autre 467, autre année, jambe sans raison)",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « deja » : marquée et refusée, hors de deja : attendu de la fiche obtenu (hors de « deja » quand même : charges et résultat identiques à ceux d'avant le lot)"
+      },
+      {
+        "cas": "Ligne d'attente au sens recette (crédit du compte d'attente)",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « journal : écriture d'attente gardée » (sens recette) : attendu de la fiche obtenu (écrite à prouver ; attenteParCause ne compte que les débits du compte d'attente : elle n'y figure pas, comme les autres )"
+      },
+      {
+        "cas": "Virements imprimés du gérant non rapprochés de la banque",
+        "fait": true,
+        "preuve": "tests/d6-gerant-havre-1.test.js « solde attendu… » : virements gardés dans la formule : attendu de la fiche obtenu (balance du 467 = f.attendu ; l'écart au solde imprimé dû aux virements est dit à part, jamais mis au compte des lignes d) ; vraies données (base-journal-lmnp:2025 du 24/12, lecture seule SQL) : les lignes écartées du gérant du Havre ont toutes une raison de la liste fermée (nature à lire, travaux, détail écrit en partie) et, pour sa famille, solde attendu + net écarté = solde imprimé de fin − solde de début : après le lot, la balance du 467 suit le papier du gérant ; journal 2025 non refait en entier en local, à revoir en ligne (controle_en_ligne) après le passage LMNP 2025"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/d6-gerant-havre-1.test.js « sans compte d'attente, ou illisible… » et jeu illisible : comportement d'avant",
+      "service_sature": "sans objet : fonctions pures sans réseau ; l'API lit le réglage déjà chargé",
+      "donnee_absente": "compte d'attente absent : comportement d'avant (test) ; comptes rendus 2026 absents : point 8 dit non fait"
+    },
+    "tests": "tests/d6-gerant-havre-1.test.js 13/13 ; voisins (journal LMNP, gérants, A77*, forme-journaux, journal-validable, lot51e…) verts sauf 3 tests d'image/polices PDF (pdfjs-dist absent du poste, sans lien) ; relecteur : 144/144 sur six fichiers ; eslint et tsc sans erreur",
+    "retour_arriere": "git revert des commits du lot : versions remises, les lignes reviennent seulement listées au prochain passage",
+    "controle_en_ligne": "après le prochain passage LMNP 2025, lire base-journal-lmnp:2025 en lecture seule : version journal-lmnp-21 ; famille du gérant du Havre : ecartees 0, en_attente > 0, net_ecarte 0, attendu = fin − début (moins virements et banque) ; écritures PG attente_gerant à 2 jambes 467/471000 à prouver ; balance du 467 = attendu ; charges et produits inchangés hors lignes déjà écrites ; validation toujours bloquée (attente non soldée)"
+  }
+}

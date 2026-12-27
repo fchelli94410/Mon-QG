@@ -25,10 +25,21 @@ import { codePieceAttendue } from './causes-pieces.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */ const ENTITES = req('../../config/journal-entites.json'), CONFIG = ENTITES.lmnp;
 /** @type {string} */ const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-20'; // lot g4-verdicts-1 : causes des lignes « pièce attendue »
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-21'; // lot d6-gerant-havre-1 : lignes des gérants au compte d'attente ; lot g4-verdicts-1 : causes des lignes « pièce attendue »
 /** lot A77g1 : ligne de charge sur un compte crédité par une extourne d'ouverture encore à prouver */
 const CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 const CODE = /^[A-Z0-9]{2,6}$/;
+// lot d6-gerant-havre-1 : écriture d'un compte rendu au compte d'attente (journal-gerants.js) : seule exception au refus du compte d'attente
+const GERANTS = new Set(Object.keys(req('../../config/journal-gerants.json').gerants));
+const marqueeAttente = (/** @type {any} */ o) => !!o && o.attente_gerant !== undefined && o.attente_gerant !== null;
+/** forme fermée : journal PG, source gerant|an|, deux jambes à prouver avec raison, compte d'attente et 467 de CE gérant, montants opposés non nuls @param {any} o @param {number} an @param {any} cfg */
+function attenteDuGerant(o, an, cfg) {
+  const l = Array.isArray(o.lignes) ? o.lignes : [], id = o.attente_gerant, k = cfg.intermediaires && typeof id === 'string' && GERANTS.has(id) && Object.hasOwn(cfg.intermediaires, id) ? cfg.intermediaires[id] : null;
+  const s = (/** @type {any} */ y) => (y && Number.isSafeInteger(y.debit) && Number.isSafeInteger(y.credit) ? y.debit - y.credit : NaN);
+  return !!k && o.journal === CONFIG.journal_intermediaires.code && typeof o.source === 'string' && o.source.startsWith(`gerant|${an}|`) && l.length === 2
+    && l.every((/** @type {any} */ y) => y && y.statut === 'a-prouver' && typeof y.raison === 'string' && y.raison.trim() !== '' && (y.debit === 0 || y.credit === 0))
+    && String(l[0].compte) === String(k) && String(l[1].compte) === String(cfg.attente) && s(l[0]) !== 0 && s(l[0]) + s(l[1]) === 0;
+}
 
 /**
  * Lot A77n (action 77, c1) : liste fermée des journaux LMNP, dérivée de cfg (aucune liste à part). OD : config/fin-lmnp.json seul ;
@@ -362,7 +373,7 @@ function construire(/** @type {any} */ e) {
   /** @type {any[]} */ const comptage = [];
   // écritures reçues, refusées comprises : une charge ou une dette de même montant arrête une dépense sans justificatif
   const recues = parCanon([...(Array.isArray(od) ? od : []), ...(Array.isArray(odPlateformes) ? odPlateformes : [])].filter(Boolean));
-  const deja = new Set([...recues.flatMap((o) => (Array.isArray(o.lignes) ? o.lignes : [])).filter(Boolean).map((/** @type {any} */ y) => (/^6/.test(String(y.compte)) ? y.debit : /^4/.test(String(y.compte)) ? y.credit : 0)), ...[...soldesAn].filter(([c]) => estDette(c)).map(([, s]) => Math.abs(s))].filter((m) => m > 0));
+  const deja = new Set([...recues.filter((o) => !marqueeAttente(o)).flatMap((o) => (Array.isArray(o.lignes) ? o.lignes : [])).filter(Boolean).map((/** @type {any} */ y) => (/^6/.test(String(y.compte)) ? y.debit : /^4/.test(String(y.compte)) ? y.credit : 0)), ...[...soldesAn].filter(([c]) => estDette(c)).map(([, s]) => Math.abs(s))].filter((m) => m > 0));
   const contexte = contextePieces({ an, cfg: cfg.comptes_pieces, pieces, biensConnus, quotes, credits });
   const abonnements = ouvertures ? abonnementsPayes({ an, cfg, regles, unites: [...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : [])), verdicts, pieces: contexte, ouvertures: ouv, deja }) : new Map();
   const impots = impotsPayes({ an, declares: cfg.taxes_foncieres, taxes: ouvertures ? e.taxes : null, pieces: contexte, ouvertures: ouv, deja, unites: [...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : [])), biensConnus });
@@ -410,7 +421,7 @@ function construire(/** @type {any} */ e) {
     if (!bienFormee(o)) { refusees.push({ source: String(o.source || '?'), raison: 'écriture mal formée' }); return false; }
     if (!recevables.has(o.journal)) { refusees.push({ source: String(o.source || '?'), raison: 'journal hors liste' }); return false; }
     const unique = typeof o.source === 'string' && o.source !== '' && !prises.has(o.source) && ![...SOURCES_PRETS, 'ouverture-', PREFIXE_EXTOURNE].some((d) => o.source.startsWith(d)) && recues.filter((y) => y.source === o.source).length === 1;
-    const libre = !(o.lignes || []).some((/** @type {any} */ y) => y && reserve(y.compte));
+    const libre = !(o.lignes || []).some((/** @type {any} */ y) => y && reserve(y.compte)) || attenteDuGerant(o, an, cfg);
     if (!unique || !libre) refusees.push({ source: String(o.source || '?'), raison: unique ? 'compte de banque, de virement, d\'attente ou de carte dans une écriture de fin d\'année' : 'source absente ou en double' });
     return unique && libre;
   });

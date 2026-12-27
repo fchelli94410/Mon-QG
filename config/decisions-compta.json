@@ -716,6 +716,19 @@
       "relecteur": "agent a4ea68eb5be6e7a06 (expert-comptable)",
       "rapport": "docs/lots/LOT-reprise-n1-1-regle.md",
       "auteur": "fil Claude « Mettre la référence compta dans le dépôt »"
+    },
+    {
+      "id": "lmnp-gerant-attente",
+      "date": "2026-12-27",
+      "choix": "Ligne d'un compte rendu de gérant que lmnp-gerant-brut laisse non écrite faute de nature lue (nature à lire sur la facture, travaux, TVA sans honoraires, détail d'un total écrit en partie, recette de nature non lue, loyer ou détail de nature non lue, encaissements multiples, mois du loyer différent, bien sans compte de loyer unique, double compte non exclu, taxe aux débits et crédits différents), quand elle est contrôlée par les soldes imprimés, unique, de montant entier non nul et datée dans l'exercice : elle est écrite au compte du gérant (467) contre le compte d'attente (471), au dernier jour du mois du compte rendu, à prouver, avec sa raison ; jamais en charge, en immobilisation ni en produit. Ainsi le 467 suit le compte rendu, qui l'emporte, sans deviner une nature. Une ligne reliée par un lien de facture, une ligne d'une autre période, non contrôlée, en double, illisible ou nulle, l'acompte du propriétaire sans son débit de banque et la ligne de compte de libellé inconnu restent seulement listées. Une ligne d'attente n'arrête jamais une dépense de banque et ne change ni le résultat ni les charges ; elle n'est jamais reliée. Le compte d'attente n'est jamais soldé d'office (ni en charge, ni en produit, ni contre un autre compte) : le journal ne peut pas être validé tant que chaque ligne n'est pas reclassée au compte définitif après lecture de sa pièce (lot à venir) ; aucune ouverture du 467 absente des à-nouveaux n'est créée ici. Exception à lmnp-gerant-brut (« ne sont pas écrits ») pour ces seules lignes : elles sont écrites au 467 contre le 471, jamais en charge ni en produit ; leur reclassement refait les contrôles de lmnp-gerant-brut, double compte compris, et le solde du 467 n'en devient pas pour autant une créance ou une dette prouvée.",
+      "source": "PCG (règlement ANC n° 2014-03), version consolidée au 1er janvier 2025 : art. 1214-47 (compte 47, comptes transitoires ou d'attente), lu en entier ; art. 1121-1 (plan de comptes), intitulés lus : 467 « Divers comptes débiteurs et produits à recevoir », 471 à 473 « Comptes d'attente » ; art. 112-3 (non-compensation des charges et des produits). Compte 467 du gérant et lignes de son compte rendu : voir lmnp-gerant-brut, dont cette règle est l'exception pour les lignes de nature non lue.",
+      "date_texte": "2025-01-01",
+      "passage": "« Les opérations qui ne peuvent pas être imputées de façon certaine à un compte déterminé au moment où elles sont enregistrées ou qui exigent une information complémentaire, sont inscrites provisoirement dans les subdivisions 471 à 473 du compte 47 […]. Toute opération portée au compte 47 sera imputée au compte définitif dans les moindres délais possibles. […] Les opérations inscrites dans ces comptes sont reclassées en fin d'exercice parmi les comptes figurant au modèle de bilan. »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a5c6c03e53449f87e (expert-comptable)",
+      "rapport": "docs/lots/LOT-d6-gerant-havre-1-regle.md",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     }
   ]
 }
