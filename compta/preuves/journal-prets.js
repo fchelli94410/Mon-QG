@@ -9,13 +9,15 @@
 // Lot A77m : différés hors du restant dû (tableaux « lcl ») au sous-compte 1648 du prêt (charge sans banque, reclassée au 164 quand
 // l'échéance les paie) ; débit rendu par un crédit « ECHE jjmmaaaa » = paire neutre ; échéance payée en plusieurs débits dans le délai
 // de retard déclaré (prets-echeances.js) ; refus par échéance, listés au résumé (echeances_non_partagees : { date, raison }).
+// Lot prets-differes-2 : la raison « frais dans les différés » tombe quand le tableau prouve la variation (frais nuls imprimés, formule
+// depuis une origine prouvée, prets-bilan.js › differesProuves) ; montants et écritures inchangés.
 // Lot prets-credit-tiers-1 : un virement reçu d'un tiers au plus tard le jour du débit a pu servir à le payer, jamais le rendre : il ne met pas l'échéance en doute.
-import { LECTEURS_ATTESTATION, dansPeriode, entreeInvalide, lendemain, lireEcheances, tableauxDuPret } from './prets-bilan.js';
+import { LECTEURS_ATTESTATION, dansPeriode, differesProuves, entreeInvalide, lendemain, lireEcheances, tableauxDuPret } from './prets-bilan.js';
 import { interetsTableau, lireAttestationInterets } from './prets-interets.js';
 import { partCentimes, refusPart } from './quote-part.js';
 import { apparierCredits, fenetre, refusVigueur, sousCompte } from './prets-echeances.js';
 
-export const VERSION_JOURNAL_PRETS = 'journal-prets-5';
+export const VERSION_JOURNAL_PRETS = 'journal-prets-6';
 /** débuts de source réservés à ces écritures (refusés dans les écritures reçues) */
 export const SOURCES_PRETS = ['echeance|', 'echeance-differee|'];
 const SANS_DEBIT = 'échéance imprimée non nulle sans débit à la règle du prêt : non débitée dans l\'exercice';
@@ -98,6 +100,8 @@ function echeancesDuPret(/** @type {any} */ p, /** @type {any} */ e) {
     let dus = premier > 0 ? l.lignes[premier - 1].differes : 0;
     if (avant && avant.differes !== dus) return { refus: 'intérêts différés non raccordés d\'un tableau au suivant' };
     if (dus0 === null) dus0 = dus;
+    // lot prets-differes-2 : variations de différés prouvées sans frais par ce tableau, depuis son origine (prets-bilan.js › differesProuves)
+    const prouves = differesProuves(texte, t.lecteur);
     for (const x of l.lignes.filter((/** @type {any} */ y) => y.date >= r.du && y.date <= r.au)) {
       if (t.lecteur !== 'ca' && x.capitalises) return { refus: 'intérêts différés capitalisés dans l\'exercice' };
       // lot A77m : différés hors du restant dû (total = restant + différés) : au sous-compte 1648 du prêt, déclaré
@@ -106,7 +110,7 @@ function echeancesDuPret(/** @type {any} */ p, /** @type {any} */ e) {
         hors = true;
       }
       if (x.frais) return { refus: 'frais dans l\'échéance, à classer' };
-      ech.push({ date: x.date, capital: x.capital, payes: x.interets, assurance: x.assurance || 0, varie: x.differes - dus, charge: x.interets + x.differes - dus, differes: x.differes });
+      ech.push({ date: x.date, capital: x.capital, payes: x.interets, assurance: x.assurance || 0, varie: x.differes - dus, charge: x.interets + x.differes - dus, differes: x.differes, sansFrais: prouves.has(x.date) });
       dus = x.differes;
     }
     interets += r.interets; avant = r.fin_;
@@ -166,7 +170,7 @@ function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {an
   const premiere = (ech.find((/** @type {any} */ x) => x.charge) || {}).date;
   let nonDebitees = 0, rendues = 0;
   out.partagees.push(...apparies);
-  const lib = 'Partage de l\'échéance de prêt', raison661 = (/** @type {any} */ x) => [blocage, x.date === premiere ? PREMIERE : null, x.rendu ? RENDU : null, r.raison661, x.varie ? FRAIS_DIFFERES : null].filter(Boolean).join(' ; ') || null;
+  const lib = 'Partage de l\'échéance de prêt', raison661 = (/** @type {any} */ x) => [blocage, x.date === premiere ? PREMIERE : null, x.rendu ? RENDU : null, r.raison661, x.varie && !x.sansFrais ? FRAIS_DIFFERES : null].filter(Boolean).join(' ; ') || null;
   // paye : montant de banque écrit au 164 pour cette échéance (0 sans banque) ; différés hors du restant dû : 1648 du prêt
   const ecrire = (/** @type {string} */ source, /** @type {any} */ x, /** @type {any} */ y, /** @type {number} */ prive, /** @type {number} */ paye) => {
     const doute = x.rendu ? RENDU : null, jambes = [jambe(cfg.interets, y.charge, raison661(x)), jambe(cfg.assurance_pret, y.assurance, [doute, ASSURANCE].filter(Boolean).join(' ; ')), jambe(cfg.exploitant, prive, doute)];
