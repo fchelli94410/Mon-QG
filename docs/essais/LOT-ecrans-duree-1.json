@@ -1,0 +1,46 @@
+{
+ "lot": "ecrans-duree-1",
+ "code": "7042f246d102a4eddc6fa04a03a50ae3ecdf19ae",
+ "cas": [
+  {
+   "cas": "Tous les fichiers d'écran réussis, deux à la fois",
+   "conforme": true,
+   "resultat": "Programme entier lancé ici le 27/12/2026 : 209 réussis, 0 sauté, 334 s, sur quatre cœurs ; la durée en recette reste à lire"
+  },
+  {
+   "cas": "Un essai rouge dans un des deux fichiers lancés ensemble",
+   "conforme": true,
+   "resultat": "Vrai lancement d'un petit fichier inventé avec un essai rouge : refus « 1 test(s) d’écran en échec », nom dit ; tests/tests-ecran.test.js, essai « résultat : tout réussi = vert… »"
+  },
+  {
+   "cas": "Essais coupés par la limite de 9 minutes, avec ou sans essai déjà rouge",
+   "conforme": true,
+   "resultat": "Vrai lancement coupé à 3 s : ETIMEDOUT, « arrêtés par la limite de 9 minutes », essai rouge nommé ; tests/tests-ecran.test.js, essai « essais coupés : la limite de temps dite seulement quand c’est elle… », résumé vert compris"
+  },
+  {
+   "cas": "Durée de 7 minutes ou plus, tout réussi",
+   "conforme": true,
+   "resultat": "tests/tests-ecran.test.js, essai « deux fichiers d’écran à la fois… » : rien juste sous 7 minutes, avertissement à 7 minutes avec durée et limite, jamais un refus"
+  },
+  {
+   "cas": "QG_ECRANS_PARALLELE posé à 1, à 0, négatif, décimal ou illisible",
+   "conforme": true,
+   "resultat": "tests/tests-ecran.test.js, essai « deux fichiers d’écran à la fois… » : 1 et 3 suivis ; absent, vide, 0, -1, 1.5 et texte = deux"
+  },
+  {
+   "cas": "Deux fichiers ouverts ensemble, chacun avec son serveur local et ses données inventées",
+   "conforme": true,
+   "resultat": "Programme entier lancé deux fois ici à deux fichiers à la fois : 209 réussis les deux fois, comme l'un après l'autre ; ports et dossiers vérifiés par le relecteur de la fiche"
+  },
+  {
+   "cas": "Programme arrêté par autre chose que la limite (mémoire, arrêt extérieur, sortie trop longue)",
+   "conforme": true,
+   "resultat": "Vrai lancement dont la sortie dépasse la place permise : ENOBUFS, « arrêtés avant la fin », sans parler de limite de temps, essai rouge nommé"
+  },
+  {
+   "cas": "Machine chargée : un essai qui mesure un délai court (anti-double-appui, attente de 5 s) devient rouge",
+   "conforme": true,
+   "resultat": "Pas provoqué ici ; un essai rouge, quelle qu'en soit la cause, donne un refus avec son nom et n'est jamais relancé (cas « un essai rouge » ci-dessus)"
+  }
+ ]
+}
