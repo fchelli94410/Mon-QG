@@ -1,0 +1,97 @@
+{
+ "lot": "ouverture-source-2",
+ "objet": "Source de chaque ouverture de banque rangée dans le journal de la location meublée",
+ "auteur": "fil Mettre la référence compta dans le dépôt",
+ "relecteur": "agent a7955749547fd6de7 (pro), indépendant, lecture seule",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "Première relecture du code (agent a5fdfc84a94d78d48) : docs/essais citait un essai du compte fermé qui n'existait pas, et l'essai « le module reçoit le jeu du journal » ne prouvait rien. Les deux essais sont écrits, le second vu rouge en changeant le code."
+  }
+ ],
+ "regles_comptables": "aucune : le lot range la source d'un solde déjà lu ; aucune écriture ni aucun chiffre ne change",
+ "base": "95d1a3d0d94e88e2d573a08b5b30c62131c1c81a",
+ "relu": "77dca02393dda16f9669868ad7081005036a1c78",
+ "rapport": "docs/lots/LOT-ouverture-source-2-relecture.md",
+ "rapport_sha256": "f378b72cce0f4cd29f74fbc525a8415efc9069f2567e10a33337211739db9804",
+ "fin": {
+  "points": [
+   {
+    "demande": "Coordinateur, 24/12/2026, 10 h 26 UTC : « D'abord ton tour sur journal-lmnp.js, pour libérer la file » : brancher a3, la source de chaque ouverture de banque (module en ligne, pas branché). L'autre moitié, la dette de carte (a5), est mise de côté après deux avis « non » (règle 22).",
+    "fait": true,
+    "preuve": "api/_compta_journal_lmnp.js › rubrique ouverture_banque ; tests/ouverture-source-branche.test.js : un essai par cas"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Location meublée 2025, cinq comptes suivis (sources contrôlées « bonne » en base le 24/12 au lot ouverture-source-1).",
+    "fait": true,
+    "preuve": "tests/ouverture-source-branche.test.js, réussi le 24/12, un compte en base en mémoire : ok vrai, une pièce par banque, écriture d'ouverture inchangée. Les cinq vrais comptes ont été lus « bonne » en base au lot ouverture-source-1 par la même fonction ; pas relus dans ce lot, à voir après le prochain passage"
+   },
+   {
+    "cas": "Compte ouvert après le 1er janvier.",
+    "fait": true,
+    "preuve": "tests/ouverture-source-branche.test.js, réussi le 24/12 : état « sans-ouverture », aucune raison de plus à la validation"
+   },
+   {
+    "cas": "Le solde imprimé et les opérations d'avant le 1er janvier ne refont pas l'ouverture.",
+    "fait": true,
+    "preuve": "tests/ouverture-source-branche.test.js, réussi le 24/12 : état « inconnue », ok faux, journal rangé, écriture d'ouverture inchangée, validation bloquée"
+   },
+   {
+    "cas": "Jeu des relevés calculé avec d'autres règles ou d'autres comptes.",
+    "fait": true,
+    "preuve": "tests/ouverture-source-branche.test.js, réussi le 24/12 : ok faux avec sa raison, aucun compte, validation bloquée"
+   },
+   {
+    "cas": "Le jeu « releves » de N ou de N-1 change pendant le calcul.",
+    "fait": true,
+    "preuve": "tests/ouverture-source-branche.test.js, réussi le 24/12 : « entrees-changees » pour l'une et l'autre année, rien d'écrit ; le module reçoit les jeux déjà lus par le journal (essai vu rouge si le module relit la base)"
+   },
+   {
+    "cas": "Ancien journal rangé avant ce lot, sans la rubrique.",
+    "fait": true,
+    "preuve": "tests/ouverture-source-branche.test.js, réussi le 24/12 : rubrique retirée : champ absent, pas validable"
+   },
+   {
+    "cas": "Vrai rangement jugé par la liste des champs, pour chaque état (bonne, sans ouverture, inconnue, jeu refusé).",
+    "fait": true,
+    "preuve": "tests/ouverture-source-branche.test.js, réussi le 24/12 : aucun champ inconnu pour chaque état"
+   },
+   {
+    "cas": "Arrêt du calcul (relevés absents ou illisibles, classement périmé…).",
+    "fait": true,
+    "preuve": "tests/ouverture-source-branche.test.js, réussi le 24/12 : même valeur rangée, module pas appelé"
+   },
+   {
+    "cas": "Rien n'a changé entre deux passages.",
+    "fait": true,
+    "preuve": "tests/ouverture-source-branche.test.js, réussi le 24/12 : « deja », aucune écriture"
+   },
+   {
+    "cas": "Journal validé figé, puis rubrique différente et mêmes écritures.",
+    "fait": true,
+    "preuve": "tests/ouverture-source-branche.test.js, réussi le 24/12 : année validée : écritures intactes, rubrique rangée"
+   },
+   {
+    "cas": "Compte fermé avant l'exercice, sans relevé.",
+    "fait": true,
+    "preuve": "tests/ouverture-source-branche.test.js, essai « compte fermé avant l'exercice », réussi le 24/12 : absent de la rubrique, ok vrai, rien de bloquant"
+   },
+   {
+    "cas": "Une opération du relevé du 1er janvier est illisible dans la table, à chaque passage.",
+    "fait": true,
+    "preuve": "tests/ouverture-source-branche.test.js, réussi le 24/12 : opération illisible : « inconnue », journal rangé ; lecture ratée : rien d'écrit"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/ouverture-source-branche.test.js : Fait ou opération illisible : « inconnue » avec sa raison (api/_compta_ouverture_source.js levait pour une opération vide : corrigé dans ce lot) ; réponse du module sans liste de comptes ou sans « ok » vrai ou faux : « lecture-ratee », rien d'écrit.",
+   "service_sature": "Lecture ratée (jeu de N-1, faits, table des opérations) : « lecture-ratee », les trois clés gardent leur valeur d'avant ; motif d'échec de plus pour le robot, choisi. La table des opérations n'est pas relue avant l'écriture : elle ne change que par un nouveau relevé rangé.",
+   "donnee_absente": "tests/ouverture-source-branche.test.js : Relevé du 1er janvier absent : « inconnue » ; jeu de N-1 absent : dit dans les limites par le module, comme aujourd'hui."
+  },
+  "tests": "sur 77dca02393dda16f9669868ad7081005036a1c78, le 24/12/2026 : suite complète, dix mille deux cent soixante-huit réussis, 0 échec",
+  "retour_arriere": "git revert ; un journal déjà rangé garde une rubrique que personne d’autre ne lit",
+  "controle_en_ligne": "au prochain passage du Classement LMNP 2025 : cinq ouvertures « bonne », même nombre d’écritures qu’avant"
+ }
+}
