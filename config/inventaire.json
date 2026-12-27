@@ -722,6 +722,7 @@
   "compta/preuves/relier.js": "moteur",
   "compta/preuves/scans.mjs": "moteur",
   "compta/preuves/sejours-a-recevoir.js": "moteur",
+  "compta/preuves/part-privee-controle.js": "moteur",
   "compta/preuves/tableau-nuit.js": "moteur",
   "compta/preuves/tableau-reporte.js": "a-brancher",
   "compta/preuves/preuve-case.js": "moteur",

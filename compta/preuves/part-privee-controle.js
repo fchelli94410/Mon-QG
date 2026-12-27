@@ -8,7 +8,8 @@
 
 import { createRequire } from 'node:module';
 
-const CFG = createRequire(import.meta.url)('../../config/fin-lmnp.json').part_privee;
+const req = createRequire(import.meta.url);
+const CFG = req('../../config/fin-lmnp.json').part_privee;
 /** réglages lus par ce contrôle (biens à usage mixte, comptes communs) : leur empreinte entre dans les sources du journal */
 export const CONFIG_PART_PRIVEE = { biens: CFG.biens, comptes_communs: CFG.comptes_communs };
 export const VERSION_PART_PRIVEE_CONTROLE = 'part-privee-controle-1';
