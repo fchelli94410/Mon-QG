@@ -1,0 +1,112 @@
+{
+ "lot": "liste-ouverte-1",
+ "auteur": "fil Claude « Avancer quand un papier manque »",
+ "relecteur": "agent a8d0abf164ff71715",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "fa9b686a7e90d96ce929634dfbab21f84f45806f",
+ "relu": "6a70fbac8be4d41af0c9f0425a047d71aeb413c8",
+ "refus": [],
+ "rapport": "docs/lots/LOT-liste-ouverte-1-relecture.md",
+ "rapport_sha256": "2dc1c1b034342f7a9070e8a84b3fa1812330e616731dceb43e494754382a0fbd",
+ "regles_comptables": "aucune : affichage d'une liste ; aucun compte, montant ni refus ne change, le calcul du journal n'est pas touché",
+ "fin": {
+  "points": [
+   {
+    "demande": "Coordinateur, 24/12/2026 : maquette par groupe pour 2026 « avec la liste qui ne se ferme plus quand l'appli est mise à jour »",
+    "fait": false,
+    "raison": "seule la seconde partie est dans ce lot : la liste ne se ferme plus à une mise à jour de l'appli ; la maquette par groupe attend le oui de Franck, aucun code dessus. Limite : une nouvelle version du juge des pièces ferme encore la liste jusqu'au calcul suivant"
+   },
+   {
+    "demande": "Coordinateur, 27/12/2026 : préparer le point « une mise à jour de l'appli ne ferme plus la liste », sans rien envoyer pendant le gel de 7 h",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-liste-ouverte.test.js (10 essais) et l'essai « appli mise à jour » de tests/sans-justificatif-ecran.test.js ; envoi seulement après le signal du fil sécurité"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Nouvelle version d'un module en ligne, même banque, même classement, mêmes verdicts, aucun choix",
+    "fait": true,
+    "preuve": "Liste ouverte, mêmes dépenses et natures qu'avant, charges et attente null (essai « version changée ou module ajouté »)"
+   },
+   {
+    "cas": "Un module ajouté à la liste des versions",
+    "fait": true,
+    "preuve": "Même résultat avec un module de plus que le journal rangé (même essai)"
+   },
+   {
+    "cas": "Réglage de plafond baissé par la mise à jour, mêmes données",
+    "fait": true,
+    "preuve": "Au-dessus du plafond du jour : natures à plafond retirées, « fournitures » refusées (nature-refusee), rien écrit ; plafond relevé : celui du calcul reste (essai « plafond baissé »)"
+   },
+   {
+    "cas": "Réglage changé : un logement reçoit une part privée",
+    "fait": true,
+    "preuve": "Logement plus proposé ; le choisir : 400 logement-a-dire, rien écrit ; même chose s'il sort des réglages (essai « logement qui reçoit une part privée »)"
+   },
+   {
+    "cas": "Mise à jour, puis « Valider sans justificatif », « Ne pas compter » et « Annuler »",
+    "fait": true,
+    "preuve": "Trois gestes acceptés (200), choix « pas-calculee », puis compté par le calcul suivant (essai « valider, ne pas compter, annuler »)"
+   },
+   {
+    "cas": "Choix enregistré pendant cet état, puis calcul refait avec un programme qui le refuse",
+    "fait": true,
+    "preuve": "Accepté, jamais compté, puis « refusee / nature-contraire » au calcul, charges sans justificatif à zéro (essai « choix que le nouveau programme n'accepte plus »)"
+   },
+   {
+    "cas": "Choix comptés au dernier calcul, puis mise à jour",
+    "fait": true,
+    "preuve": "Comptés et pas comptés deviennent « pas-calculee » ; le refus garde sa raison, sauf si le choix est refait (essai « choix du dernier calcul »)"
+   },
+   {
+    "cas": "Mise à jour et choix nouveau en même temps",
+    "fait": true,
+    "preuve": "Code appli-mise-a-jour, dépense tranchée sortie de la liste, totaux null (essai « valider, ne pas compter, annuler »)"
+   },
+   {
+    "cas": "Mise à jour alors que les totaux n'étaient déjà pas sûrs",
+    "fait": true,
+    "preuve": "totaux-non-surs avant, appli-mise-a-jour ensuite, liste ouverte, totaux null (essai « totaux déjà pas sûrs »)"
+   },
+   {
+    "cas": "Mise à jour et classement, liens, verdicts ou libellés de banque refaits aussi",
+    "fait": true,
+    "preuve": "Liens, libellé, classement ou verdicts changés : a-recalculer, dépenses null, enregistrer 409 (essai « données changées »)"
+   },
+   {
+    "cas": "Mise à jour, et le journal rangé a une ancienne forme (ligne examinée sans refus_compter, sources sans versions ou sans empreinte des réglages)",
+    "fait": true,
+    "preuve": "Chaque champ retiré ou d'une autre forme, empreinte ou versions absentes, vides ou illisibles : a-recalculer (essai « journal d'une ancienne forme »)"
+   },
+   {
+    "cas": "Mise à jour, aucune dépense à trancher et aucun choix",
+    "fait": true,
+    "preuve": "Dans Chromium : « Rien d’autre à choisir » et « La liste et les comptes seront refaits au prochain calcul. », sans et avec choix, 320, 390 et 1440 points ; captures regardées"
+   },
+   {
+    "cas": "Mise à jour, réglages sans le bloc des dépenses sans justificatif",
+    "fait": true,
+    "preuve": "Code reglages-absents, liste fermée (essai « codes plus graves d'abord »)"
+   },
+   {
+    "cas": "Calcul refait après la mise à jour",
+    "fait": true,
+    "preuve": "Après le calcul : réponse identique à celle d'avant la mise à jour (essai « version changée ou module ajouté »)"
+   },
+   {
+    "cas": "Grand livre et cases LMNP après une mise à jour",
+    "fait": true,
+    "preuve": "Fichiers api/_compta_grand_livre.js et api/_compta_cases_lmnp.js non modifiés ; leurs essais A77gm et A26j verts, codes a-recalculer gardés"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/sans-justificatif-liste-ouverte.test.js, essais « journal d'une ancienne forme » et « codes plus graves d'abord »",
+   "service_sature": "tests/sans-justificatif-3.test.js « lecture ratée » (503) et tests/sans-justificatif-4.test.js « écriture ratée », inchangés et verts",
+   "donnee_absente": "tests/sans-justificatif-liste-ouverte.test.js, essais « codes plus graves d'abord » (journal absent) et « données changées » (verdicts absents)"
+  },
+  "tests": "npm test complet du 27/12/2026, version finale réunie avec main et recette (12115b9f) : 10 805 essais, 10 552 réussis, 253 sautés, 0 échec",
+  "retour_arriere": "git revert du lot : la liste se referme à chaque mise à jour ; aucun choix perdu, rien à défaire en base",
+  "controle_en_ligne": "en lecture seule, après la mise à jour du secours et avant le calcul suivant : la page des dépenses sans justificatif 2025 montre le même nombre de dépenses qu'avant et aucun total ; après le calcul, les totaux reviennent"
+ }
+}

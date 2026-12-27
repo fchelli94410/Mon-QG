@@ -110,12 +110,13 @@ test('entrées refaites depuis le calcul : a-recalculer, aucune dépense ni tota
   m = await neuf(); await m.ranger(MAJ, [{ ...p, libelle: 'AUTRE' }]); juste(await m.vue()); m = await neuf(); await m.ranger(MAJ, []); juste(await m.vue());
   m = await neuf(); await m.jeu('classement', AN, { version_code: 'z', lignes: m.us }, '2026-02-02'); juste(await m.vue());
   m = await neuf(); await m.depot.etatEcrire(`base-verdicts:${AN}`, { maj: MAJ, banque_maj: MAJ, version: VERSION_VERDICTS, verdicts: [{ ...m.vs[0], pieces: ['p'] }] }); juste(await m.vue());
-  // réglages changés sans nouvelle version du code ; même banque à une nouvelle date = toujours à jour
-  m = await neuf(); for (const x of [{ cfg: { ...CFG, comptes_pieces: { ...CFG.comptes_pieces, plafond_consommable: 1 } } }, { cfgClassement: { ...CFGC, quotesParts: { 'Bien Un': 1 } } }, { biensConnus: BIENS.slice(1) }]) juste(await m.vue(x)); await m.ranger('2032-01-01T01:00:00.000Z'); assert.equal((await m.vue()).a_jour, true);
+  // réglages ou version du code changés, mêmes données : liste ouverte, totaux tus (lot liste-ouverte-1) ; même banque à une nouvelle date = toujours à jour
+  const ouverte = (/** @type {any} */ v) => { refuse(v, 'appli-mise-a-jour'); assert.deepEqual(v.depenses, []); assert.deepEqual(v.decisions.map((/** @type {any} */ x) => [x.id, x.etat]), [[idDe(1), 'pas-calculee']]); };
+  m = await neuf(); for (const x of [{ cfg: { ...CFG, comptes_pieces: { ...CFG.comptes_pieces, plafond_consommable: 1 } } }, { cfgClassement: { ...CFGC, quotesParts: { 'Bien Un': 1 } } }, { biensConnus: BIENS.slice(1) }]) ouverte(await m.vue(x)); await m.ranger('2032-01-01T01:00:00.000Z'); assert.equal((await m.vue()).a_jour, true);
   // journal d'une autre version, d'avant SJ-2a, ou d'une autre forme
   const cle = CLES(AN)[0], bon = await m.depot.etatLire(cle), essai = async (/** @type {(x: any) => any} */ f) => { await m.depot.etatEcrire(cle, f(structuredClone(bon))); juste(await m.vue()); };
   for (const k of ['classement', 'verdicts_sha', 'lignes_sha', 'reglages_sha', 'versions']) { await essai((x) => { delete x.sources[k]; return x; }); await essai((x) => { x.sources[k] = 'autre'; return x; }); }
-  assert.ok(bon.sources.versions.includes(VERSION_JEU_CLASSEMENT)); for (const i of bon.sources.versions.keys()) await essai((x) => { x.sources.versions[i] += '-ancien'; return x; });
+  assert.ok(bon.sources.versions.includes(VERSION_JEU_CLASSEMENT)); for (const i of bon.sources.versions.keys()) { const x = structuredClone(bon); x.sources.versions[i] += '-ancien'; await m.depot.etatEcrire(cle, x); ouverte(await m.vue()); }
   for (const k of ['comptees', 'non_comptees', 'refusees']) await essai((x) => { delete x.journal.sans_justificatif[k]; return x; }); await essai((x) => { delete x.journal.sans_justificatif.examinees; return x; }); await essai((x) => { delete x.raisons; return x; }); await essai((x) => { delete x.journal; return x; }); await essai(() => 'illisible'); await essai(() => []);
   assert.equal(empreinteReglages(CFGC, CFG, BIENS), empreinteConfig([CFGC, CFG, biensAPart({}), BIENS, CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS, CONFIG_CONCIERGERIE, CONFIG_TVA_COMMISSIONS]));
   // ligne examinée sans sa ligne au classement, ou en banque
