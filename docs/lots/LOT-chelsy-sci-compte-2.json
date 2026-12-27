@@ -13,6 +13,12 @@
  "regles_comptables": [
   "chelsy-sci-compte-2"
  ],
+ "regles_en_attente": [
+  {
+   "id": "chelsy-sci-compte",
+   "raison": "Plus appliquée : remplacée par chelsy-sci-compte-2 (champ remplacee_par ajouté à son entrée de config/decisions-compta.json, contenu inchangé) ; gardée pour l'historique, voir changements_methode."
+  }
+ ],
  "changements_methode": [
   {
    "id": "chelsy-sci-compte",
