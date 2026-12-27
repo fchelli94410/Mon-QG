@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { partsCompletes, recalculerBase } from '../api/_compta_recalcul.js';
 import { empreinteDuCode, fichiersDuCode } from '../compta/preuves/empreinte-code.js';
+import { compterLignes } from '../compta/preuves/compteur-lignes.js';
 import { passageDepuisLaBase } from '../compta/preuves/classement-base.mjs';
 import { rangerBanque, chercherBase } from '../api/_compta_base.js';
 import { REGLES } from '../api/_compta_faits_classement.js';
@@ -191,7 +192,7 @@ test('taxe de séjour depuis la base : aucun appel à OneDrive, marque « liste 
 });
 
 test('robot : trois opérations dans l’ordre, dit ce qui n’est pas relu, jamais « OK » ; refus ou jeu en erreur = la suite ne part pas', async () => {
-  const bon = { ok: true, lignes: 100, pieces: 1, reliees: 1, sans_lien: 0, sans_regle: 0, exceptions: 5, releves_lus_le: COMPLET, classement: { ecrites: 0, deja: true, lignes: 100, a_prouver: 0, sans_classement: 0 } };
+  const bon = { ok: true, lignes: 100, pieces: 1, reliees: 1, sans_lien: 0, sans_regle: 0, exceptions: 5, releves_lus_le: COMPLET, classement: { ecrites: 0, deja: true, lignes: 100, a_prouver: 0, sans_classement: 0 }, compteur_lignes: compterLignes([{ id: 'a', montant: -1, regle: 'r', type: 'perso' }], []) };
   const cfg = { regles: [] };
   const passer = async (/** @type {any} */ bb) => {
     /** @type {string[]} */ const ops = [], dits = [];

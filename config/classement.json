@@ -897,6 +897,126 @@
     "raison": "virement avec un particulier ou une association : objet lu sur une pièce (reçu, facture, bail), sinon perso par règle de prudence à l'étape 5"
    },
    "source": "Un virement à une personne ne dit pas son objet : jamais deviné (règle 2)."
+  },
+  {
+   "id": "frais-banque-2",
+   "libelle": "^Int[ée]r[êe]ts .*\\bt\\.e\\.g\\b|Cotis \\*\\* Cotisation carte|Ristourne \\*\\* Cotisation carte|Prlv Frais annuels Investore|^Frais de virement$|REMPLACEMENT DE LA CARTE|LCL CREDIT SATISFACTION|^Cashback N26$",
+   "categorie": {
+    "type": "perso",
+    "raison": "Frais et services bancaires des comptes mixtes : perso, comme le cabinet en 2025 (aucun compte 627 au FEC LMNP 2025) ; décision de Franck du 17/12/2026 12 h 21."
+   },
+   "source": "Frais et services bancaires des comptes mixtes : perso, comme le cabinet en 2025 (aucun compte 627 au FEC LMNP 2025) ; décision de Franck du 17/12/2026 12 h 21."
+  },
+  {
+   "id": "frais-attestation",
+   "sens": "debit",
+   "libelle": "^Frais attestation d.int[ée]r[êe]ts",
+   "categorie": {
+    "type": "piece",
+    "raison": "frais d'une attestation d'intérêts : prêt et bien lus sur l'attestation"
+   },
+   "source": "L'attestation peut servir au prêt d'un bien : la pièce tranche (règle 2, jamais deviné)."
+  },
+  {
+   "id": "dab-2",
+   "sens": "debit",
+   "libelle": "^GAB DAB\\b",
+   "categorie": {
+    "type": "perso",
+    "raison": "Retrait d'espèces sans pièce : même traitement que la règle « dab »."
+   },
+   "source": "Retrait d'espèces sans pièce : même traitement que la règle « dab »."
+  },
+  {
+   "id": "paypal-prlv-2",
+   "sens": "debit",
+   "libelle": "Prlv Paypal \\(europe\\)|DE: PayPal Europe",
+   "categorie": {
+    "type": "piece",
+    "raison": "paiement PayPal : marchand et objet lus sur l'historique PayPal"
+   },
+   "source": "Le libellé PayPal ne dit pas le marchand : même traitement que la règle « paypal-prlv »."
+  },
+  {
+   "id": "energie-a-lire",
+   "sens": "debit",
+   "libelle": "\\bohm.?energie\\b|\\bEDF PARTICULIER\\b",
+   "categorie": {
+    "type": "piece",
+    "raison": "électricité : bien lu sur la facture du fournisseur"
+   },
+   "source": "Le même fournisseur sert plusieurs biens et le libellé ne dit pas lequel : la facture tranche (règle 2, jamais deviné)."
+  },
+  {
+   "id": "orange-fibre",
+   "comptes": [
+    "CA"
+   ],
+   "sens": "debit",
+   "libelle": "Prlv Orange SA \\| Votre abonnement fibre",
+   "categorie": {
+    "type": "piece",
+    "raison": "abonnement à la fibre : bien lu sur l'adresse de la facture"
+   },
+   "source": "Le libellé ne dit pas l'adresse de la ligne : la facture tranche (règle 2, jamais deviné)."
+  },
+  {
+   "id": "equipement-2",
+   "sens": "debit",
+   "libelle": "\\bfoir fouille\\b|\\bcentrakor\\b|\\bdecor discount\\b|\\bdeco bazars\\b|\\bedb arles\\b|\\bentreprise ditch\\b|\\bla compagnie de la f(en)?\\b|\\bbureau valle\\b|\\bback market\\b",
+   "categorie": {
+    "type": "piece",
+    "raison": "magasin d'équipement, de décoration ou de travaux : bien lu sur le ticket ou la facture"
+   },
+   "source": "Achat qui peut servir un bien ou la vie privée : la pièce tranche (règle 2), comme la règle « bricolage »."
+  },
+  {
+   "id": "outils-en-ligne",
+   "libelle": "\\bpricelabs|\\banthropic\\b|\\bnotion \\w|\\bbankin premium\\b|\\binfosociete\\b|\\bfree mobile\\b|\\bhellosafe\\b|\\bDE: ALBA UP\\b|^mammouth\\b|\\betsy\\.com\\b",
+   "categorie": {
+    "type": "piece",
+    "raison": "abonnement ou service en ligne : objet et activité lus sur la facture"
+   },
+   "source": "Outil qui peut servir la location, une société ou la vie privée : la facture tranche (règle 2, jamais deviné)."
+  },
+  {
+   "id": "virements-autre-compte",
+   "libelle": "VIR PERM \\|.*\\| MOTIF: (mam|parc)$|^VIR INST F\\.S\\. |^\\*>BNP$|^bunq$|^CASH SERVICES$|^CE ILE DE FRANCE$|^fr\\w{4} ch\\w{4}( TR)?$|^ed\\w{2} bo\\w{8}$|^Revenus$",
+   "categorie": {
+    "type": "piece",
+    "raison": "virement ou mouvement avec un compte ou une personne que les relevés suivis ne montrent pas : objet lu sur le relevé de l'autre compte ou sur une pièce"
+   },
+   "source": "Aucune ligne en face sur les comptes suivis et le libellé ne dit pas l'objet : jamais deviné (règles 2 et 10)."
+  },
+  {
+   "id": "remboursements-2",
+   "sens": "credit",
+   "libelle": "^UBER$|\\bLAZADA\\b|\\bPLAYTOMIC",
+   "categorie": {
+    "type": "piece",
+    "raison": "remboursement d'un achat par carte : suit l'achat remboursé (même pièce)"
+   },
+   "source": "Un remboursement suit l'achat qu'il annule, comme la règle « vie-rembt-carte »."
+  },
+  {
+   "id": "vie-cartes-3",
+   "sens": "debit",
+   "libelle": "\\bMINIMART\\b|^7-11\\b|\\bBIG C\\b|\\bLOTUS[_']S\\b|\\bBOLT\\.EU|\\bPHARMACY\\b|\\bPHARMA SUFFREN\\b|\\bI\\.M\\.C FOOD\\b|\\bSTARBUCK\\b|\\bLUNETTESPRTOUS\\b|\\bMAGASIN N\\w{5}S\\b|\\bPLAYTOMIC|\\bSERVICE NAVIGO\\b|\\bMASTER POULET\\b|\\bSUPERMARCHE FRA\\b|\\bBAR A L HUITRE\\b|\\bPASTA BASTA\\b|\\bPHOTOMATON\\b|\\bG20 St\\b|\\bBUY PARIS DUTY\\b|\\bMONOP\\d|\\bBISTROT\\b|\\bMAXICOFFEE\\b|\\bALDI FR|\\bE LECLERC\\b|\\bAUSTRIAN \\d|\\bFROMAGERIE\\b|\\bU EXPRESS\\b|\\bDoctolib\\b|\\bR&K \\|",
+   "categorie": {
+    "type": "perso",
+    "raison": "Dépense de la vie privée (alimentation, restaurant, santé, transport, loisirs, sport, habillement, voyage) : non engagée dans l'intérêt de la location meublée ; absente du FEC LMNP 2025 du cabinet et des grands livres FCI et Chelsy 2025. Le libellé dit lui-même l'activité (pharmacie, bistrot, supermarché) ou nomme une enseigne de la liste."
+   },
+   "source": "Dépense de la vie privée (alimentation, restaurant, santé, transport, loisirs, sport, habillement, voyage) : non engagée dans l'intérêt de la location meublée ; absente du FEC LMNP 2025 du cabinet et des grands livres FCI et Chelsy 2025. Le libellé dit lui-même l'activité (pharmacie, bistrot, supermarché) ou nomme une enseigne de la liste."
+  },
+  {
+   "id": "commercants-muets",
+   "sens": "debit",
+   "libelle": "^(CARTE X\\d+ \\d\\d/\\d\\d )?(M\\.S|KBL|YM|TDE|Charenton-le-Pont|ah\\w{6} f\\w{4}|a\\w{4} m\\w{4}-p\\w{5} v|m\\w{5} fa\\w{6})( \\||$)|\\bAUTOROUTES ASF\\b|\\bASF (SAINT M\\w{5}|ARLES)\\b|\\bESSO DAC\\b|\\bSHELL BOUTIQUE\\b|\\bSTATION AVIA\\b|\\b2 C AUTO CONTROLE\\b|\\bSPEEDY\\b|\\bCORNER PUB\\b|\\bCORDONNERIE\\b|\\bAGM BELLEVUE\\b|\\bARLES TRINQUETAILLE\\b|\\bBANGKOK SARL\\b|\\bBEAM\\*|\\bBOSPHORE\\b|\\bCOTE TAPONAS\\b|\\bDU COTE DE CHEZ\\b|\\bHARRIE INTERNATIONAL\\b|\\bL AUBRAC\\b|\\bLA BELLA ROSA\\b|\\bLAMAI PLAZA\\b|\\bLE CELTIQUE\\b|\\bLE GRAZIE\\b|\\bLE PRESLES\\b|\\bLEGACY MUSCLE\\b|\\bLES COUSTOUBIS\\b|\\bOH LA LA\\b|\\bOTYPO\\b|\\bProvenc.halles\\b|\\bSDG FLEUR\\b|\\bSECA GAITE\\b|\\bSECRET OVEN\\b|\\bSODIPLEXI\\b|\\bLAZADA\\b|\\bKP SUFFREN\\b|\\bLAMAISONLYOVEL\\b|\\bGRAND PACIFIC\\b|\\bPPG\\*OGOES\\b|\\bLA BORNE BLEUE\\b|\\bLE MISTRAL\\b|\\bCONSULAT GENERAL\\b|\\bLa Tour de Pise\\b|\\bCREOLE AV\\w+ VSG\\b|\\bCHEUVRY\\b|\\bIVS France\\b|\\bHARMONIE DU GOUT\\b|\\bSEUCOM\\b|\\bFORF P\\.STAT\\b|\\bLE REFUGE\\b|\\bLE VENDOME\\b|\\bTAM CT\\b|\\bSTAN DOG\\b|CARTE X\\d+ .*\\bBooking\\.com\\b|\\bCAMPANILE\\b|\\bLA BOLEE D ARVO\\b|\\bAU BUREAU\\b|\\bFORESTIER\\b|\\bLA MUCHACHA\\b|\\bLA VITA AL DENTE\\b|\\bOPA HDL\\b|\\bLE PULP\\b|\\bLPT PARIS\\b|\\bNOGENT EXOTIQUE\\b|\\bSCARAMOUCHE\\b|\\bhokkaido v\\b|\\bLE QUAI\\b|\\bNONNA PIAZZA\\b|\\bCHANG XIN\\b|\\bBABA ZULU\\b|\\bRECONNECT\\b|\\bLE MICHELET\\b",
+   "categorie": {
+    "type": "piece",
+    "raison": "le libellé ne dit pas l'objet de la dépense, ou c'est un trajet, un véhicule ou un double de clés qui peut servir un bien : ticket ou facture attendu"
+   },
+   "source": "Commerçant au libellé muet, absent des règles déjà écrites : jamais deviné (règle 2). Liste fermée de commerçants ; un commerçant nouveau reste « à classer »."
   }
  ]
 }

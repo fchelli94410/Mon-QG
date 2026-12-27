@@ -710,6 +710,7 @@
   "compta/preuves/prets-interets.js": "moteur",
   "compta/preuves/prets-plus-un-an.js": "moteur",
   "compta/preuves/quote-part.js": "moteur",
+  "compta/preuves/compteur-lignes.js": "moteur",
   "compta/preuves/raisons.js": "moteur",
   "compta/preuves/regularisation.js": "a-brancher",
   "compta/preuves/format-decrit.js": "moteur",
