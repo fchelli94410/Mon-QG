@@ -1,0 +1,109 @@
+{
+  "lot": "tableau-report-1",
+  "demande": [
+    "Tableau des immobilisations 2026, sans le fichier du cabinet, en petits morceaux, en partant de l'ouverture 2026 rangée (base-ouverture:2026)",
+    "Un achat 2026 sans facture lue reste « à prouver » (lots suivants : aucun achat 2026 n'entre dans ce lot)",
+    "Statut des lignes reportées : « repris » (ouverture 2026 « egal-depose » = repris du bilan déposé, compta/preuves/ouverture-lue.js), compté à part, jamais « prouvé » ni dans un total prouvé ; règle 17 de REFERENCE.md : les pièces restent juges, lots suivants"
+  ],
+  "existant": "Tableau du cabinet au 31/12/N-1 (réglage privé lu par api/_brut.js › IMMOS_LMNP, lignes { numero, compte, bien, designation, debut, duree, valeur, amortDebut, dotation, amortFin }, terrains { compte, bien, valeur }) ; ouverture N rangée par compta/preuves/ouverture-suivante.js (base-ouverture:<an> › ouverture { statut, lignes { compte, debit, credit } }) ; paires compte d'immobilisation → compte d'amortissement : config/plan-comptable-lmnp.json › immobilisations ; dotations-jours.js refuse un tableau d'un autre exercice (« tableau-autre-exercice ») ; cherché par git grep sur origin/recette (report, tableau, amortFin) : aucun report N-1 → N n'existe ; statut « egal-depose » de l'ouverture = « repris du bilan déposé » (compta/preuves/ouverture-lue.js) ; sorties N-1 : base-liasse:<N-1> › fin_lmnp.sorties (compta/preuves/fin-lmnp.js)",
+  "preuve_de_fin": "Fonction pure compta/preuves/tableau-reporte.js, non branchée : tests à 0 échec sur données inventées ; essai sur le vrai tableau 2025 et la vraie ouverture 2026 (lecture seule, rien écrit en base, montants gardés hors du dépôt) : statut « repris », chaque compte 21/28 égal, amortissements de début 2026 = amortissements de fin 2025 ligne à ligne, aucune ligne « prouvée »",
+  "cas_reels": [
+    {
+      "cas": "Vrai tableau du cabinet au 31/12/2025 et vraie ouverture 2026 « egal-depose » (exercice clos 2025, date 2026-01-01) : chaque compte d'immobilisation amortissable égal en valeur (débit − crédit de l'ouverture), chaque compte d'amortissement égal en cumul (crédit − débit), terrains égaux, égalité stricte au centime et des chaînes de compte exactes",
+      "attendu": "statut « repris » (jamais « prouvé »), date de situation N-01-01, une ligne N par ligne N-1, même numéro, valeur et durée, amortissements de début = amortissements de fin N-1, dotation null (ni 0 ni vide), terrains repris sans dotation ; résultat avec version, an et empreintes des deux sources",
+      "piege": false
+    },
+    {
+      "cas": "Lignes entrées pendant l'exercice N-1 (un bien entré en N-1 et des achats N-1 sur quatre comptes), amorties pour la première fois en N-1",
+      "attendu": "reportées comme les autres, date de début gardée, aucune marque « prouvée »",
+      "piege": false
+    },
+    {
+      "cas": "Lignes déjà entièrement amorties fin 2025 (cumul = valeur)",
+      "attendu": "gardées au tableau, reste à amortir 0",
+      "piege": false
+    },
+    {
+      "cas": "Équipements jetés en N-1 (sorties de l'action 58, ancienne valeur non identifiée), lus en entrée depuis le résultat des sorties de la liasse N-1, jamais un nombre écrit dans le code",
+      "attendu": "aucune ligne retirée ni devinée : les lignes restent ; limite « sorties-n-1-non-deduites » (code de la liste fermée de config/fin-lmnp.json) avec les sorties lues ; les lots de dotation devront en tenir compte",
+      "piege": true
+    },
+    {
+      "cas": "Tableau d'un autre exercice que N-1 (au 31/12/2024, ou déjà au 31/12/2026)",
+      "attendu": "refus « tableau-pas-n-1 », aucune ligne",
+      "piege": true
+    },
+    {
+      "cas": "Ouverture N absente, illisible, de statut « ecart » / « a-prouver », ou d'un autre exercice (exercice clos ≠ N-1 ou date ≠ N-01-01)",
+      "attendu": "refus « ouverture-absente », « ouverture-non-egale » ou « ouverture-pas-n », aucune ligne",
+      "piege": true
+    },
+    {
+      "cas": "Un compte d'immobilisation ou d'amortissement du tableau différent de l'ouverture, même d'un centime, ou de sens contraire (solde créditeur sur un 21, débiteur sur un 28)",
+      "attendu": "refus « compte-different-ouverture » avec le compte en cause, aucune ligne (jamais un tableau partiel)",
+      "piege": true
+    },
+    {
+      "cas": "Un compte 21 ou 28 de l'ouverture sans ligne au tableau ; un compte du tableau absent des paires du plan comptable ou écrit autrement (égalité exacte des chaînes, jamais par préfixe) ; un compte en double dans l'ouverture",
+      "attendu": "refus « compte-different-ouverture » ou « compte-sans-paire » avec le compte en cause",
+      "piege": true
+    },
+    {
+      "cas": "Ligne incohérente : amortissements de début + dotation ≠ amortissements de fin, cumul > valeur, valeur ≤ 0 ou durée illisible, date de début illisible ou après le 31/12/N-1, cumul non nul au début sur un bien entré en N-1 le 1er jour de l'exercice, numéro absent ou en double, terrain parmi les lignes amorties, terrain de valeur ≤ 0 ou illisible",
+      "attendu": "refus « ligne-illisible » ou « numero-absent-ou-double », aucune ligne",
+      "piege": true
+    },
+    {
+      "cas": "Montants à virgule du tableau (euros)",
+      "attendu": "convertis en centimes entiers ; un montant non convertible = « ligne-illisible »",
+      "piege": true
+    },
+    {
+      "cas": "Autre compte de classe 2 dans l'ouverture (20, 23 en cours, 26, 27, 29, ou 21/28 hors des paires)",
+      "attendu": "refus « compte-classe-2-non-traite » avec le compte : jamais ignoré en silence",
+      "piege": true
+    },
+    {
+      "cas": "Résultat donné tel quel à dotationsJours (lot A28a)",
+      "attendu": "refusé (« tableau-autre-exercice » ou ligne illisible), dotation jamais calculée avant le lot des dotations",
+      "piege": true
+    },
+    {
+      "cas": "Deux écarts de lignes qui s'annulent dans un même compte",
+      "attendu": "non vus : contrôle par total de compte, limite « controle-par-compte » écrite dans le résultat (acceptable pour du « repris »)",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "tableau ou ouverture tronqués, sans lignes ou mal formés : refus avec sa raison, lignes vides, jamais un tableau partiel présenté comme complet",
+    "service_sature": "sans objet : fonction pure, sans réseau ni base (le branchement qui lit la base est un lot suivant)",
+    "donnee_absente": "tableau N-1 absent : « tableau-absent » ; ouverture N absente : « ouverture-absente » ; aucune valeur remplacée par 0"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant a651b98a1888e4003 (expert-comptable et développeur, n'a pas écrit la fiche)",
+    "verdict": "pro",
+    "avis": "Cas et pannes couvrent l'essentiel : refus total, jamais de tableau partiel, aucune ligne prouvée, pas de 0 de remplacement, aucune valeur déduite. 0 GRAVE. MOYEN intégrés : sens des soldes et égalité stricte ; ouverture d'un autre exercice ; autres comptes de classe 2 refusés ; égalité exacte des chaînes de compte ; dates illisibles ou après N-1 ; sorties N-1 en code de liste fermée lues en entrée ; source du statut « repris » et comptage à part ; date de situation, dotation null, test de refus par dotationsJours. FAIBLE intégrés : bien réel retiré de la fiche, compte en double et terrain illisible, version et empreintes, limite du contrôle par compte."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "ouverture 2026 rangée et confirmée (base-ouverture:2026, statut egal-depose) ; tableau 2025 en réglage privé, au 31/12/2025 ; ouverture 2026 : aucun autre compte de classe 2, aucun compte en double (SQL 27/12)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "fichier neuf compta/preuves/tableau-reporte.js, config/fin-lmnp.json (section neuve), test neuf ; 40 branches claude/ récentes regardées : aucune ne touche ces fichiers ni dotations-jours.js"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "tableau et ouverture lisibles en lecture seule (SQL) ; comparaison faite le 27/12 : tous égaux"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "rien n'est branché : 2025 inchangée ; montants réels jamais écrits dans le dépôt (essais en empreinte)"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit (fichier neuf, non appelé)"
+    }
+  }
+}
