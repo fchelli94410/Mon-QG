@@ -1,6 +1,6 @@
 {
  "lot": "export-booking-2026-1",
- "code": "446ac5abbfb8109cb58750e64002d6bf8813dd65",
+ "code": "0b9d30e686e2548e7858e61a9b0df8b4fa729ba8",
  "cas": [
   {
    "cas": "Export 2026 avec trois établissements",
@@ -20,7 +20,7 @@
   {
    "cas": "Ajustement de commission sans dates ni statut",
    "conforme": true,
-   "resultat": "tests/compta-lot-export-booking-2026-1.test.js, « ajustement sans date » : jamais un loyer, jamais lettré ; l'autre versement du bien reste prouvé"
+   "resultat": "tests/compta-lot-export-booking-2026-1.test.js, « ajustement sans date » : jamais un loyer, jamais lettré ; l’autre versement du bien reste prouvé ; TVA des commissions : liste des factures dite à prouver (tests/compta-lot-tva-plateformes-1.test.js, « lot export-booking-2026-1 »)"
   },
   {
    "cas": "Réservation annulée payée",
