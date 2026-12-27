@@ -1,0 +1,46 @@
+{
+ "lot": "lmnp-attente-en-face-1",
+ "code": "e429fb013e2c08d732035c32894f6c13b2cf9714",
+ "cas": [
+  {
+   "cas": "5 paires « Opération annulée » (N26 3, SG 2), même compte bancaire, même montant, sens opposés, verdicts réciproques, statut reliee.",
+   "conforme": true,
+   "resultat": "tests/lmnp-attente-en-face-1.test.js, « cas 1 : paire réciproque… » et « cas 1 : la paire est lettrée… » et « cas 1 : location meublée… validable » : une annulation, sources sans « #0 », un groupe lettré de deux sources à somme nulle, journal validable pour ces deux lignes. Champ en_face par ligne retiré par le plan (MOYEN de l avis avant code) : l autre ligne en face = l autre source du groupe. Les 5 vraies paires : à voir en ligne (controle_en_ligne)."
+  },
+  {
+   "cas": "239 lignes « à justifier », aucune pièce au montant (banque 220, carte 19).",
+   "conforme": true,
+   "resultat": "tests/lmnp-attente-en-face-1.test.js, « cas 2 et 3 : … jamais dans la liste » et « cas 2, 3 et 4 : ligne sans lettre = raison de sa ligne au journal » : aucune lettre, raison de la ligne au journal, la ligne bloque (« toute autre ligne d attente bloque comme avant »)."
+  },
+  {
+   "cas": "25 lignes, pièce reliée mais compte non tranché ; 27 montant lu par OCR seulement ; 9 « à prouver » selon le juge.",
+   "conforme": true,
+   "resultat": "tests/lmnp-attente-en-face-1.test.js, mêmes tests que le cas 2 : pièce reliée sans compte et à prouver jamais dans la liste, raison de la ligne gardée, bloque."
+  },
+  {
+   "cas": "Paire non réciproque (un seul verdict « annule »), ou autre ligne hors exercice, ou sur un autre compte bancaire.",
+   "conforme": true,
+   "resultat": "tests/lmnp-attente-en-face-1.test.js, « cas 4 : verdict non réciproque, autre compte bancaire » : aucune annulation ; « toute autre ligne d attente bloque comme avant » (autre compte) : bloque."
+  },
+  {
+   "cas": "Trois lignes « Opération annulée » au même montant, ou la même source deux fois au 471.",
+   "conforme": true,
+   "resultat": "tests/lmnp-attente-en-face-1.test.js, « cas 5 : trois lignes au même montant » et « cas 5 : même source deux fois au compte d attente » et « même source deux fois… bloque, même lettrée » : pas de lettre, bloque."
+  },
+  {
+   "cas": "Annulation à cheval sur l'exercice précédent.",
+   "conforme": true,
+   "resultat": "tests/lmnp-attente-en-face-1.test.js, « cas 6 : annulation à cheval sur l exercice précédent » : au 108, hors de la liste, inchangé."
+  },
+  {
+   "cas": "Une décision (x.decisions.contrepartie, journal-lmnp.js:373) envoie une ligne de la paire ailleurs ; l autre reste au 471.",
+   "conforme": true,
+   "resultat": "tests/lmnp-attente-en-face-1.test.js, « cas 7 : une ligne de la paire envoyée ailleurs » : aucune lettre, la ligne restante garde sa raison et bloque."
+  },
+  {
+   "cas": "Ligne en double au relevé (tri.doubles) ou part de carte au même montant.",
+   "conforme": true,
+   "resultat": "tests/lmnp-attente-en-face-1.test.js, « cas 8 : parts de carte…, ligne en double au relevé » : jamais dans une paire."
+  }
+ ]
+}
