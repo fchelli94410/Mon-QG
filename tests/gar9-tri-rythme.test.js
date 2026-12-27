@@ -21,7 +21,7 @@ function heures(champ) {
 }
 const heureA = (h, fuseau, mois = '01') => Number(new Intl.DateTimeFormat('en-GB', { timeZone: fuseau, hour: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(`2026-${mois}-15T${String(h).padStart(2, '0')}:05:00Z`)).find((p) => p.type === 'hour').value);
 
-test('GAR9 critère 1 : le robot du tri passe 7 fois par jour, toutes les 3 h de 0 h à 18 h UTC (même ligne dans le robot et les réglages)', () => {
+test('GAR9 critère 1 : le robot du tri passe 1 fois par jour, à 7 h UTC (28/12, demande de Franck ; même ligne dans le robot et les réglages)', () => {
   const y = lire('.github/workflows/tri-mails.yml');
   const crons = [...y.matchAll(/^\s*- cron: '([^']+)'/gm)].map((m) => m[1]);
   assert.equal(crons.length, 1, 'une seule ligne cron');
@@ -29,11 +29,11 @@ test('GAR9 critère 1 : le robot du tri passe 7 fois par jour, toutes les 3 h de
   const [min, h, jm, mois, js] = crons[0].split(' ');
   assert.equal(min, '5'); assert.deepEqual([jm, mois, js], ['*', '*', '*'], 'tous les jours');
   const hs = heures(h);
-  assert.equal(hs.length, 7, '7 passages par jour');
-  assert.deepEqual(hs, [0, 3, 6, 9, 12, 15, 18]);
+  assert.equal(hs.length, 1, '1 passage par jour');
+  assert.deepEqual(hs, [7]);
   // de 1 h à 19 h à Paris l'hiver, de 7 h à 1 h en Thaïlande (cahier GAR9)
-  assert.deepEqual(hs.map((x) => heureA(x, 'Europe/Paris')), [1, 4, 7, 10, 13, 16, 19]);
-  assert.deepEqual(hs.map((x) => heureA(x, 'Asia/Bangkok')), [7, 10, 13, 16, 19, 22, 1]);
+  assert.deepEqual(hs.map((x) => heureA(x, 'Europe/Paris')), [8]);
+  assert.deepEqual(hs.map((x) => heureA(x, 'Asia/Bangkok')), [14]);
   assert.match(y, /workflow_dispatch:/, 'lancement à la main possible');
   assert.match(y, /api\/tri\?passage=robot/, 'chaque passage appelle le tri du serveur');
 });

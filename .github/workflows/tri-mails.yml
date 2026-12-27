@@ -1,4 +1,4 @@
-# Tri des mails de Mon QG : 7 passages par jour, toutes les 3 h de 0 h à 18 h UTC (1 h, 4 h … 19 h à Paris l'hiver ; 7 h, 10 h … 1 h en Thaïlande),
+# Tri des mails de Mon QG : 1 passage par jour, à 7 h UTC (8 h à Paris l'hiver, 14 h en Thaïlande). 28/12/2026 (demande de Franck, « pour le moment ») : passait 7 fois par jour (G58),
 # heures lues dans config/organisation.json › robots (G58, spec technique § 3, MAI2 et MAI3). Toutes les 10 min dépassait les 2 000 minutes
 # gratuites de GitHub (robots bloqués du 27/11 au 01/12, aucun paiement en plus). Le serveur ignore un appel trop rapproché.
 # 08/12 (MES4, spec technique § 9) : prévient lui-même si l'appel au serveur échoue (comme memoire.yml) ; le serveur note
@@ -6,7 +6,7 @@
 name: Tri des mails
 on:
   schedule:
-    - cron: '5 0-18/3 * * *' # 08/12 (G58) : toutes les 3 h de 0 h à 18 h UTC, le matin en Thaïlande compris
+    - cron: '5 7 * * *' # 28/12 : une fois par jour à 7 h UTC (demande de Franck). Avant : '5 0-18/3 * * *' (G58)
   workflow_dispatch:
 permissions:
   id-token: write

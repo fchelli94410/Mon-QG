@@ -17,9 +17,9 @@ test('MAI3 : chaque robot prévu passe exactement aux heures de config/organisat
   for (const n of noms) assert.deepEqual(crons(lire('.github/workflows/' + n)), [ROBOTS[n]], n);
 });
 
-test('MAI3 : le tri couvre le matin en Thaïlande (passage à 0 h UTC = 7 h à Bangkok), le jour reste celui de Paris (G58)', () => {
+test('MAI3 : le tri passe à 7 h UTC (8 h à Paris, 14 h à Bangkok) ; un passage par jour depuis le 28/12/2026', () => {
   // C197 : la mémoire passe une fois par jour, le soir (tests/memoire-un-passage.test.js)
-  assert.match(ROBOTS['tri-mails.yml'].split(' ')[1], /^0-\d+\/3$/, 'premier passage à 0 h UTC, puis toutes les 3 h');
+  assert.match(ROBOTS['tri-mails.yml'].split(' ')[1], /^\d+$/, 'un seul passage par jour');
 });
 
 test('MAI2 : l’en-tête de tri-mails.yml dit les mêmes heures que sa ligne cron', () => {
@@ -27,11 +27,9 @@ test('MAI2 : l’en-tête de tri-mails.yml dit les mêmes heures que sa ligne cr
   const e = entete(y);
   assert.doesNotMatch(e, /30 minutes|7 h à 23 h/, 'ancien horaire dans l’en-tête');
   const [min, h] = crons(y)[0].split(' ');
-  const [de, a] = h.split('/')[0].split('-').map(Number);
-  const pas = Number(h.split('/')[1]);
-  const passages = Math.floor((a - de) / pas) + 1;
-  assert.match(e, new RegExp(`\\b${passages} passages\\b`), 'nombre de passages par jour');
-  assert.match(e, new RegExp(`toutes les ${pas} h de ${de} h à ${a} h UTC`), 'plage et pas');
+  assert.equal(h, '7', 'une heure par jour : 7 h UTC');
+  assert.match(e, /\b1 passage par jour\b/, 'nombre de passages par jour');
+  assert.match(e, /à 7 h UTC/, 'heure');
   assert.equal(min, '5');
 });
 
