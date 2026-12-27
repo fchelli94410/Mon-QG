@@ -742,6 +742,58 @@
       "relecteur": "agent a8f229bacdd47ed84 (expert-comptable)",
       "rapport": "docs/lots/LOT-d6-ouverture-havre-1-regle.md",
       "auteur": "fil Claude « Refaire l'appli compta de zéro »"
+    },
+    {
+      "id": "chelsy-societe-is",
+      "date": "2026-12-28",
+      "choix": "La société est soumise à l'impôt sur les sociétés : charge d'impôt au compte 695, dette ou créance d'impôt au compte 444 (od.is.compte), acomptes et solde lus sur les relevés ; aucune écriture d'impôt en C1 (lot C2). Pour une société civile à activité civile, l'impôt sur les sociétés vient d'une option (CGI art. 206-3 et 239) : le fait « soumise à l'IS » reste « à prouver : option non lue » tant que la clause d'option des statuts, la lettre d'option au service des impôts ou la case cochée au dépôt de création n'est pas lue avec sa date",
+      "source": "PCG (règlement ANC 2014-03, version au 1er janvier 2025, texte lu dans /tmp/pcg2025.txt) art. 1214-44 (compte 444) et art. 1221-69 (compte 695) ; CGI art. 206 et art. 239 lus par BOI-IS-CHAMP-10-30 (04/07/2018) § 1, 10, 20 et BOI-IS-CHAMP-40 (23/11/2022) § 1, 110 à 190 ; avis d'expert /mnt/project-files/refaire-zero/chelsy/expert-chelsy-c1-choix.md (27/12/2026, choix 1)",
+      "passage": "Le compte 444 « État - Impôts sur les bénéfices » est crédité du montant des impôts sur les bénéfices dus à l'État par le débit du compte 695 « Impôts sur les bénéfices ». Il est débité du montant des acomptes et du solde des règlements effectués par le crédit d'un compte de trésorerie. (art. 1214-44)",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant a47458b6a2ab3ca2f",
+      "rapport": "docs/lots/LOT-chelsy-c1-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 » (lot chelsy-c1)",
+      "date_texte": "2025-01-01",
+      "premiere_annee": "2025"
+    },
+    {
+      "id": "chelsy-banques-512",
+      "date": "2026-12-28",
+      "choix": "Un compte bancaire = une subdivision distincte de 512 : 512000 compte courant (journal BQ1), 512100 compte excédent (journal BQ2) ; le dépôt à terme reste au choix chelsy-dat-classement ; titulaire de chaque compte (la société) à prouver sur le relevé",
+      "source": "PCG (règlement ANC 2014-03, version au 1er janvier 2025, texte lu dans /tmp/pcg2025.txt) art. 1215-51 (compte 512) ; avis d'expert /mnt/project-files/refaire-zero/chelsy/expert-chelsy-c1-choix.md (27/12/2026, choix 2)",
+      "passage": "Pour chaque compte bancaire dont elle est titulaire, l'entité utilise une subdivision distincte du compte 512 « Banques ». Aucune compensation ne peut être opérée entre les comptes à solde créditeur et les comptes à solde débiteur. (art. 1215-51)",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant a47458b6a2ab3ca2f",
+      "rapport": "docs/lots/LOT-chelsy-c1-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 » (lot chelsy-c1)",
+      "date_texte": "2025-01-01",
+      "premiere_annee": "2025"
+    },
+    {
+      "id": "chelsy-virement-580",
+      "date": "2026-12-28",
+      "choix": "Virement entre deux comptes de l'entité : deux écritures, une par journal de banque, chacune contre 580000, rapprochées par la règle « ligne inverse » de l'action 36 (la contrepartie inverse sur un compte de la société est exigée) ; 580000 soldé au 31/12, sinon lignes non rapprochées listées : un solde du 580 au 31/12 est une anomalie (moitié manquante ou ligne mal classée), jamais gardé au bilan sans pièce",
+      "source": "PCG (règlement ANC 2014-03, version au 1er janvier 2025, texte lu dans /tmp/pcg2025.txt) art. 1215-58 (comptes 58) ; avis d'expert /mnt/project-files/refaire-zero/chelsy/expert-chelsy-c1-choix.md (27/12/2026, choix 3)",
+      "passage": "Les comptes 58 « Virements internes » sont des comptes de passage utilisés pour la comptabilisation pratique d'opérations au terme desquelles ils sont soldés. Ces comptes sont notamment destinés à permettre la centralisation, sans risque de double emploi : • des virements de fonds d'un compte de caisse ou de banque à un autre compte de banque ou de caisse ; (art. 1215-58)",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant a47458b6a2ab3ca2f",
+      "rapport": "docs/lots/LOT-chelsy-c1-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 » (lot chelsy-c1)",
+      "date_texte": "2025-01-01",
+      "premiere_annee": "2025"
+    },
+    {
+      "id": "chelsy-sans-tva",
+      "date": "2026-12-28",
+      "choix": "Règle : une société non assujettie à la TVA compte ses charges et immobilisations toutes taxes comprises, aucun compte 445 au journal (test bloquant). Fait : « non assujettie » (détention de parts de SCI et intérêts de placements bancaires, hors du champ de la TVA) lu sur une pièce nommée (confirmation du service des impôts, absence de numéro de TVA et de déclaration) ; tant qu'aucune pièce n'est lue, le fait reste « à prouver : confirmation du SIE » (config/chelsy.json › tva.aConfirmer), jamais prouvé par la balance du cabinet ; la règle et le test s'appliquent quand même",
+      "source": "CGI art. 256 A lu par BOI-TVA-CHAMP-10-10-20 (22/10/2025) § 10 et BOI-TVA-CHAMP-10-10-30 (15/02/2013) § 280, 300 et 350 ; PCG (règlement ANC 2014-03, version au 1er janvier 2025, texte lu dans /tmp/pcg2025.txt) art. 213-8 (coût d'acquisition) ; avis d'expert /mnt/project-files/refaire-zero/chelsy/expert-chelsy-c1-choix.md (27/12/2026, choix 4)",
+      "passage": "son prix d'achat, y compris les droits de douane et taxes non récupérables, après déduction des remises, rabais commerciaux et escomptes de règlement (PCG art. 213-8, coût d'acquisition d'une immobilisation corporelle)",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant a47458b6a2ab3ca2f",
+      "rapport": "docs/lots/LOT-chelsy-c1-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 » (lot chelsy-c1)",
+      "date_texte": "2025-01-01",
+      "premiere_annee": "2025"
     }
   ]
 }

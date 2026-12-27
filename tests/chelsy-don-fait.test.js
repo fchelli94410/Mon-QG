@@ -475,3 +475,54 @@ test('juge de forme : entrée « don » prouvée, à prouver (fait ou fiche IA) 
     assert.deepEqual(j.inconnus, []); assert.ok(j.bloquants.some((/** @type {any} */ x) => x.champ === '.statuts[].statut' && x.vu === 'a-prouver'));
   }
 });
+
+// ---- lot chelsy-c1 (28/12/2026, fiche docs/lancements/LOT-chelsy-c1.json) : date de pièce de l'OD du don (77 c) ----
+import { formeFec } from '../compta/preuves/forme-fec.js';
+const formeDon = (/** @type {any} */ r) => formeFec({ an: AN, journal: r.journal, cfg: CFG(), communs: {}, fecAvant: [], siren: '000000000' }); // inventé : SIREN
+
+test('chelsy-c1 date de pièce 1 : don « prouve » (fait recu-don lu) : pieceDate = date de versement imprimée sur le reçu ; forme date-piece-lue, aucune date-piece-non-rangee', () => {
+  const r = run(), o = odDon(r);
+  assert.equal(st(r).statut, 'prouve');
+  assert.equal(o.length, 1);
+  assert.equal(o[0].pieceDate, VAL().date_versement);
+  assert.equal(o[0].pieceDate, FICHE().date_piece, 'égale à la date de la fiche du même fichier (contrôle R-DESACCORD)');
+  assert.equal(o[0].pieceManque, undefined);
+  const f = formeDon(r);
+  assert.equal(f.erreurs['date-piece-non-rangee'], undefined, JSON.stringify(f.erreurs));
+  assert.ok((f.dits['date-piece-lue'] || 0) >= 2, JSON.stringify(f.dits));
+  assert.equal(f.alertes['piece-manque-et-date'], undefined);
+  // relancé deux fois : même OD, même date de pièce
+  assert.deepEqual(odDon(run()), o);
+});
+
+test('chelsy-c1 date de pièce 2 (pièges) : don « à prouver », date illisible ou hors calendrier, fiche IA seule : aucune pieceDate, jamais une date de la banque', () => {
+  const sans = (/** @type {any} */ r, /** @type {string} */ cas) => {
+    const o = odDon(r);
+    assert.equal(st(r).statut, 'a-prouver', cas);
+    for (const x of o) { assert.equal(x.pieceDate, null, cas); assert.equal(x.pieceManque.cas, cas); }
+    return o;
+  };
+  // à prouver : donateur, fichier changé, règle d'année non « pro »
+  sans(run({ dons: DONS({ faits: [{ cle: CLE, valeur: FAIT({}, { donateur: 'Autre Essai' }) }] }) }), 'donateur'); // inventé
+  sans(run({ fiches: [FICHE({ modifie: '2026-01-02T08:00:01+00:00' })] }), 'fichier'); // inventé
+  sans(run({ choix: [] }), 'annee');
+  // date illisible ou hors calendrier : fait refusé, aucune date déduite (ni de la banque, ni de la fiche IA)
+  for (const d of ['2025-02-30', '20/12/2025', '', null]) { // inventé
+    const o = sans(run({ dons: DONS({ faits: [{ cle: CLE, valeur: FAIT({}, { date_versement: d }) }] }) }), 'fait-refuse');
+    assert.ok(o.every((x) => x.date !== DEBIT.date));
+  }
+  // fiche IA seule (aucun fait lu) : comme le test 71i-2, aucune date
+  for (const dons of [undefined, { faits: [] }]) sans(run({ dons }), 'lecture-ia');
+  const f = formeDon(run({ dons: undefined }));
+  assert.equal(f.erreurs['date-piece-non-rangee'], undefined);
+  assert.ok(f.erreurs['date-piece-lecture-ia'] >= 2, JSON.stringify(f.erreurs));
+});
+
+test('chelsy-c1 date de pièce 3 : don prouvé puis repassé « à prouver » par la banque (débit de N non relié) : la pièce (reçu) reste lue, date de pièce gardée, aucune pièce manquante inventée', () => {
+  const r = run({ cfg: { ...CFG(), reglements: undefined }, classement: CL([lc('c1', `${AN}-12-28`, -M, '28.12 Chèque 0000001')]), suivants: [] }); // inventé
+  const o = odDon(r);
+  assert.equal(st(r).cas, 'banque-autre-piece');
+  assert.ok(o.length === 1 && o[0].lignes.every((/** @type {any} */ y) => y.statut === 'a-prouver'));
+  assert.equal(o[0].pieceDate, VAL().date_versement);
+  assert.equal(formeDon(r).erreurs['date-piece-non-rangee'], undefined);
+});

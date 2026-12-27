@@ -149,12 +149,14 @@ export function donParFait(e) {
   /** @type {{ cle: string | null, montant: number | null, date: string | null, id: string | null, reste: string | null, limite: string | null }} */
   const lu = { cle: null, montant: null, date: null, id: null, reste: null, limite: null };
   let banque = /** @type {any} */ (null), candidats = 0;
+  // lot chelsy-c1 (77 c) : don « prouve » = date de pièce = date de versement imprimée sur le reçu (fait recu-don lu, égale à la date de la fiche
+  // du même fichier) ; « à prouver » : aucune date, la pièce qui manque
   /** OD du don ; statut et raison sur chaque jambe @param {string} statut @param {string} raison @param {string} cas @param {string | null} [lettrage] @param {string | null} [preuve] */
   const ecriture = (statut, raison, cas, lettrage = null, preuve = null) => {
     if (lu.montant === null || lu.date === null || !lu.date.startsWith(`${an}-`)) return [];
     const id = String(lu.id || (lu.cle || '').split(':').pop());
     const y = { statut, raison, preuve };
-    return [{ journal: 'OD', date: lu.date, piece: id, lib: 'Don (reçu fiscal)', source: `don-${id}`, statut, raison, ...(statut === 'prouve' ? {} : { pieceManque: { cas, papier: PAPIERS[cas] } }),
+    return [{ journal: 'OD', date: lu.date, piece: id, lib: 'Don (reçu fiscal)', source: `don-${id}`, statut, raison, ...(statut !== 'prouve' ? { pieceManque: { cas, papier: PAPIERS[cas] } } : vraieDate(lu.date) ? { pieceDate: lu.date } : {}),
       lignes: [{ compte: String(C.charge), debit: lu.montant, credit: 0, ...y }, { compte: String(C.dette), ...(C.aux ? { aux: String(C.aux) } : {}), debit: 0, credit: lu.montant, ...y, ...(lettrage ? { lettrage } : {}) }] }];
   };
   /** @param {string} statut @param {string} raison @param {string} cas @param {any} [o] */

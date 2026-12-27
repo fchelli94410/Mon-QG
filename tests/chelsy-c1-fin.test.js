@@ -1,0 +1,126 @@
+// Lot chelsy-c1 (28/12/2026, fiche docs/lancements/LOT-chelsy-c1.json, avis avant code « pro ») : sous-points de l'étape 79 sans test
+// sur main avant ce lot. (a′) aucun compte 445 au journal de l'entité non assujettie (choix chelsy-sans-tva), réglage sans ventes ni
+// factures à recevoir avec TVA ; (c′) aucune écriture d'IS en C1 ; (d′) virement interne non soldé = contrôles faux et lignes listées ;
+// compte de solde nul qui porte des lignes « à prouver » = compte, case et cases du résultat « à prouver » ; (b′) FEC de N-1 qui porte
+// l'écriture de détermination du résultat : résultat repris une seule fois. Réglage réel de l'entité lu dans la config ; montants, dates,
+// libellés inventés : aucune donnée réelle dans le dépôt.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { journalEntite } from '../compta/faits/journal-entite.js';
+import { journalDe, aNouveauxDuFec } from '../compta/faits/journal.js';
+import { casesEntite } from '../compta/faits/liasse-entite.js';
+import { LIASSE_IS } from '../api/_config.js';
+
+const BRUT = JSON.parse(fs.readFileSync('config/journal-entites.json', 'utf8')).entites.CHELSY;
+const CFG = { ...journalDe('CHELSY'), arretes: false };
+const AN = 2029;
+const COL = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face'];
+const lc = (/** @type {string} */ id, /** @type {string} */ compte, /** @type {string} */ date, /** @type {number} */ montant, /** @type {string} */ libelle, /** @type {string | null} */ regle, statut = 'a-prouver') => [id, compte, date, montant, libelle, regle, null, null, statut, statut === 'reliee' ? null : 'r', null];
+const CL = (/** @type {any[][]} */ l) => ({ colonnes: COL, compteurs: { lignes: l.length }, lignes: l });
+// charges payées par la banque : loyer, frais, fournisseur, impôt ; virement interne relié des deux côtés ; intérêts
+const LIGNES = [
+  lc('a1', 'chelsy-ca-courant', `${AN}-02-10`, -10000, '10.02 Virement Web X | Lyr Msel', 'chelsy-loyer-bureau'), // inventé
+  lc('a2', 'chelsy-ca-courant', `${AN}-03-01`, -50000, '01.03 Virement Web Chelsy Invest', 'chelsy-interne', 'reliee'), // inventé
+  lc('a3', 'chelsy-ca-excedent', `${AN}-03-01`, 50000, '01.03 Virement De Chelsy Invest', 'chelsy-interne', 'reliee'), // inventé
+  lc('a4', 'chelsy-ca-courant', `${AN}-04-05`, -1200, '05.04 Virement Web Capex Facture', 'chelsy-fournisseurs'), // inventé
+  lc('a5', 'chelsy-ca-courant', `${AN}-04-30`, -350, '30.04 Frais Tenue De Compte', 'chelsy-frais-banque'), // inventé
+  lc('a6', 'chelsy-ca-courant', `${AN}-06-15`, -2000, '15.06 Prlv Dgfip Impot', 'chelsy-impots'), // inventé
+  lc('a7', 'chelsy-ca-excedent', `${AN}-05-01`, 300, '01.05 Intérêts Du Trimestre 1', 'chelsy-interets')]; // inventé
+const fecL = (/** @type {string} */ compte, /** @type {number} */ debit, /** @type {number} */ credit, aux = /** @type {string | null} */ (null)) => ({ compte_fec: compte, date: `${AN - 1}-12-31`, libelle_imprime: 'x', journal_fec: 'AN', champs: { debit, credit, aux_num: aux, aux_lib: null } });
+const FEC = [fecL('512000', 100000, 0), fecL('512100', 20000, 0), fecL('401', 0, 1200, 'FCAPEX'), fecL('101300', 0, 118800)]; // inventé
+const run = (/** @type {any[][]} */ lignes = LIGNES) => journalEntite({ an: AN, cfg: CFG, classement: CL(lignes), fec: FEC, releves: null, suivants: [], fiches: [], dat: null, gl: null });
+
+/** Lignes d'un journal portées à un compte 445 (TVA) : la liste doit rester vide pour une entité non assujettie. @param {any} j */
+const lignes445 = (j) => j.ecritures.flatMap((/** @type {any} */ e) => e.lignes.filter((/** @type {any} */ y) => /^445/.test(String(y.compte))).map((/** @type {any} */ y) => `${e.num || e.source} ${y.compte}`));
+
+test('C1-TVA-1 (bloquant, choix chelsy-sans-tva) : aucun compte 445 au journal Chelsy construit depuis la config réelle ; charges payées en banque au montant entier (T.T.C.)', () => {
+  const j = run().journal;
+  assert.ok(j.ecritures.length >= LIGNES.length, 'journal construit');
+  assert.deepEqual(lignes445(j), []);
+  assert.deepEqual(Object.keys(j.balance).filter((c) => /^445/.test(c)), []);
+  // charge T.T.C. : la charge reçoit le montant entier de la ligne de banque, aucune part de taxe séparée
+  for (const [id, n] of [['a1', 10000], ['a5', 350]]) { // inventé
+    const e = j.ecritures.find((/** @type {any} */ x) => x.source === id);
+    assert.equal(e.lignes.length, 2, `${id} : deux jambes seulement`);
+    assert.equal(e.lignes.filter((/** @type {any} */ y) => /^6/.test(y.compte)).reduce((/** @type {number} */ s, /** @type {any} */ y) => s + y.debit, 0), n, id);
+  }
+});
+
+test('C1-TVA-2 (bloquant) : réglage réel de l\'entité sans ventes, sans factures à recevoir avec TVA, sans aucun compte 445 ; le contrôle mord sur un journal inventé qui en porte un', () => {
+  for (const k of ['ventes', 'fnp_tva']) { assert.equal(Object.hasOwn(BRUT, k), false, k); assert.equal(Object.hasOwn(CFG, k), false, k); }
+  assert.deepEqual(JSON.stringify(BRUT).match(/"445\d*"/g) || [], [], 'aucun compte 445 dans le réglage de l\'entité');
+  const j = run().journal;
+  const faux = { ...j, ecritures: [...j.ecritures, { num: 'OD-999999', source: 'essai-tva', lignes: [{ compte: '622600', debit: 1000, credit: 0 }, { compte: '445660', debit: 200, credit: 0 }, { compte: '401000', debit: 0, credit: 1200 }] }] }; // inventé
+  assert.deepEqual(lignes445(faux), ['OD-999999 445660']);
+});
+
+test('C1-IS-0 (c′) : aucune écriture d\'impôt sur les sociétés ni de réduction en C1 : aucune ligne 695 ou 699, impôt payé en banque contre la seule dette 444', () => {
+  const j = run().journal;
+  assert.deepEqual(j.ecritures.flatMap((/** @type {any} */ e) => e.lignes).filter((/** @type {any} */ y) => /^69[59]/.test(String(y.compte))), []);
+  const is = j.ecritures.find((/** @type {any} */ x) => x.source === 'a6');
+  assert.deepEqual(is.lignes.map((/** @type {any} */ y) => y.compte).sort(), [BRUT.comptes['chelsy-ca-courant'], BRUT.od.is.compte].sort());
+});
+
+test('C1-512-1 (choix chelsy-banques-512) : un compte bancaire = une subdivision distincte de 512 et un journal à lui ; courant 512000 (BQ1), excédent 512100 (BQ2), jamais compensés', () => {
+  const ids = Object.keys(BRUT.comptes), nums = ids.map((k) => BRUT.comptes[k]);
+  assert.ok(nums.every((n) => /^512\d{3}$/.test(n)), nums.join(' '));
+  assert.equal(new Set(nums).size, nums.length, 'une subdivision par compte bancaire');
+  assert.deepEqual([BRUT.comptes['chelsy-ca-courant'], BRUT.comptes['chelsy-ca-excedent']], ['512000', '512100']);
+  assert.deepEqual([BRUT.journaux['chelsy-ca-courant'].code, BRUT.journaux['chelsy-ca-excedent'].code], ['BQ1', 'BQ2']);
+  const j = run().journal;
+  // à-nouveau, virement interne et intérêts : chaque compte garde son solde propre
+  assert.equal(j.balance['512000'].solde, 100000 - 10000 - 50000 - 1200 - 350 - 2000); // inventé
+  assert.equal(j.balance['512100'].solde, 20000 + 50000 + 300); // inventé
+});
+
+test('C1-580-1 (d′) : virement sans ligne inverse dans l\'exercice : 580 non soldé, contrôles faux, la ligne est listée « à prouver », jamais soldée à la main', () => {
+  const ok = run().journal;
+  assert.equal(BRUT.virement_interne, '580000');
+  assert.deepEqual(ok.ecritures.filter((/** @type {any} */ e) => e.source === 'a2' || e.source === 'a3').map((/** @type {any} */ e) => [e.journal, e.lignes[1].compte, e.lignes[1].statut]), [['BQ1', '580000', 'reliee'], ['BQ2', '580000', 'reliee']]);
+  assert.equal(ok.controles.virement_interne_solde, 0);
+  // moitié du virement passée l'année suivante : seule la sortie du compte courant est de l'exercice, non reliée
+  const seule = LIGNES.filter((l) => l[0] !== 'a3').map((l) => (l[0] === 'a2' ? lc('a2', 'chelsy-ca-courant', `${AN}-12-31`, -50000, '31.12 Virement Web Chelsy Invest', 'chelsy-interne') : l)); // inventé
+  const j = run(seule).journal;
+  assert.equal(j.controles.virement_interne_solde, 50000); // inventé
+  assert.equal(j.controles.ok, false);
+  assert.equal(j.balance[BRUT.virement_interne].statut, 'a-prouver');
+  assert.ok(j.controles.a_prouver.some((/** @type {any} */ x) => x.source === 'a2' && x.compte === BRUT.virement_interne), JSON.stringify(j.controles.a_prouver));
+  assert.equal(j.ecritures.filter((/** @type {any} */ e) => e.lignes.some((/** @type {any} */ y) => y.compte === BRUT.virement_interne)).length, 1, 'aucune écriture qui solde le 580');
+});
+
+test('C1-NUL-1 (d′) : compte de solde nul qui porte des lignes « à prouver » : compte « à prouver » au journal, sa case, ses totaux et les cases du résultat « à prouver » en 38', () => {
+  const compte = BRUT.contreparties['chelsy-loyer-bureau'];
+  // un loyer payé puis remboursé le même mois : solde nul, deux lignes « à prouver »
+  const nul = [lc('n1', 'chelsy-ca-courant', `${AN}-09-10`, -7000, '10.09 Virement Web X | Lyr Msel', 'chelsy-loyer-bureau'), lc('n2', 'chelsy-ca-courant', `${AN}-09-20`, 7000, '20.09 Remboursement Lyr Msel', 'chelsy-loyer-bureau')]; // inventé
+  const sans = LIGNES.filter((l) => l[0] !== 'a1');
+  const j0 = run(sans).journal, j1 = run([...sans, ...nul]).journal;
+  assert.equal(j0.balance[compte], undefined, 'compte absent sans les deux lignes');
+  assert.equal(j1.balance[compte].solde, 0);
+  assert.equal(j1.balance[compte].statut, 'a-prouver');
+  assert.equal(j1.balance[compte].a_prouver, 2);
+  const cases = (/** @type {any} */ j) => casesEntite({ an: AN, cfg: CFG, journal: j, liasse: null, regles: LIASSE_IS }).cases;
+  const c0 = cases(j0), c1 = cases(j1);
+  const propre = (/** @type {any} */ c) => Object.keys(c).filter((id) => String(c[id].raison || '').includes(`compte ${compte} à prouver`));
+  assert.deepEqual(propre(c0), []);
+  const [k] = propre(c1);
+  assert.ok(k && c1[k].statut === 'a-prouver', `case du compte de solde nul : ${propre(c1).join(' ')}`);
+  // totaux qui lisent la case, puis cases du résultat (résultat comptable, résultat fiscal, bilan) et 2065 : « à prouver »
+  const tot = Object.keys(c1).filter((id) => c1[id].statut === 'a-prouver' && String(c1[id].raison).includes(`dépend de ${k} à prouver`));
+  assert.ok(tot.length >= 1, `totaux de ${k}`);
+  assert.ok(tot.some((t) => String(c1['2033-B|310'].raison).includes(`dépend de ${t} à prouver`)), c1['2033-B|310'].raison);
+  for (const id of ['2033-B|310', '2033-B|312', '2033-B|352', '2033-A|136']) assert.equal(c1[id].statut, 'a-prouver', id);
+  for (const id of Object.keys(c1).filter((x) => x.startsWith('2065|'))) assert.equal(c1[id].statut, 'a-prouver', id);
+});
+
+test('C1-AN-12 (b′) : FEC de N-1 avec l\'écriture de détermination du résultat : 12x repris du FEC, aucun second résultat calculé', () => {
+  const f = (/** @type {string} */ compte, /** @type {number} */ debit, /** @type {number} */ credit) => ({ compte_fec: compte, champs: { debit, credit, aux_num: null, aux_lib: null } });
+  // exercice : produit 900, charge 300 ; détermination : 7 et 6 soldés contre 120 (bénéfice 600)
+  const fec = [f('512000', 160000, 0), f('101300', 0, 100000), f('706000', 0, 90000), f('613200', 30000, 0), f('706000', 90000, 0), f('613200', 0, 30000), f('120000', 0, 60000)]; // inventé
+  const an = aNouveauxDuFec(fec);
+  assert.deepEqual(an.map((x) => [x.compte, x.debit, x.credit, x.resultat_n1 || false]), [['101300', 0, 100000, false], ['120000', 0, 60000, false], ['512000', 160000, 0, false]]); // inventé
+  assert.equal(an.reduce((s, x) => s + x.debit - x.credit, 0), 0);
+  // sans l'écriture de détermination : résultat Σ7 − Σ6 au 120, marqué resultat_n1
+  const sansDet = aNouveauxDuFec(fec.slice(0, 4));
+  assert.deepEqual(sansDet.filter((x) => x.resultat_n1).map((x) => [x.compte, x.credit]), [['120000', 60000]]); // inventé
+});
