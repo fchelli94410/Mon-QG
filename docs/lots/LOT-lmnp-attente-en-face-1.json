@@ -71,7 +71,7 @@
    "service_sature": "sans objet : calcul en mémoire sur le journal ; base injoignable = cas illisible",
    "donnee_absente": "tests/lmnp-attente-en-face-1.test.js, « panne : base partielle » et « panne : compte d'attente absent du réglage » : aucune annulation ni groupe, blocage comme avant"
   },
-  "tests": "npm test complet sur e429fb01 : 10503 tests, 10250 réussis, 0 échec (sautés : hors poste), sorties .mjs OK ; après la fusion de la recette : voir le commit suivant",
+  "tests": "npm test complet sur e429fb01 : 10503 tests, 10250 réussis, 0 échec ; après la fusion de la recette (d807238c) : 10590 tests, 10337 réussis, 0 échec (sautés : hors poste), sorties .mjs OK",
   "retour_arriere": "git revert du commit de code e429fb01 (avec sa fiche) ; aucune donnée en base n'est modifiée par le lot, le robot Classement réécrit le jeu au passage suivant",
   "controle_en_ligne": "Après le prochain passage du robot Classement LMNP 2025, lecture seule par clé exacte base-journal-lmnp:2025 : lettrage du compte d'attente = 5 groupes de 2 sources, somme nulle chacun ; les autres lignes sans lettre avec la raison de leur ligne au journal ; journal sans champ annulations ; jugement du journal : les 10 lignes ne comptent plus dans « référence de la ligne en face non rangée », les autres oui ; attente-non-soldee présente ; journaux FCI et Chelsy inchangés"
  }
