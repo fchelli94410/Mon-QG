@@ -1,0 +1,203 @@
+{
+ "lot": "82",
+ "objet": "Neuf échéances oubliées au calendrier : 2777 de décembre 2026, TVA et DAS2 de la location meublée ; source des 2777 de 2027 corrigée",
+ "auteur": "fil Ajouter les échéances oubliées au calendrier",
+ "relecteur": "agents afcc2055306430b93 et a995ad43f66e2a94f",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "cce05063940b493ddc6760527b469569871d24d1",
+ "relu": "97bb575af08ded3c750b59987230607d3682436b",
+ "rapport": "docs/lots/LOT-82-relecture.md",
+ "rapport_sha256": "872e4d2ccf9fc24f5a802e49332417cae40e1b80ef13df21d5917c2c279f82cb",
+ "refus": [],
+ "regles_comptables": "aucune : aucun compte, aucune écriture ni aucun montant ne change ; seules des dates, conditions et sources du calendrier sont ajoutées",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 82 : 2777 des versements de décembre 2026 (deux sociétés) : ligne sourcée au calendrier",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « 2777 des versements de décembre » : deux lignes au 15/01/2027, sourcées et rappelées"
+   },
+   {
+    "demande": "Étape 82 : CA3 de la LMNP pour la TVA due sur les commissions de plateformes étrangères (CGI art. 283, 2), selon les factures 2026, avec les périodes de 2026 déjà échues dites à régulariser (décision de l'utilisateur) et le numéro de TVA intracommunautaire à demander (CGI art. 286 ter)",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « TVA de la LMNP » et « périodes échues et numéro de TVA » : quatre lignes datées, deux sans date"
+   },
+   {
+    "demande": "Étape 82 : DAS2 de la LMNP (CGI art. 240, commissions des conciergeries, gérants et plateformes totalisées par bénéficiaire) : ligne sourcée au calendrier",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « DAS2 de la LMNP au 29/01/2027 »"
+   },
+   {
+    "demande": "Étape 82 : source des lignes 2777 de 2027 corrigée",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « 2777 de 2027 » : 1678 quater et 1671 C, plus aucun 1678 bis"
+   },
+   {
+    "demande": "Étape 82 : test bloquant",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js (onze essais) et tests/mesures-2026.test.js, « lot 82 » : une ligne retirée, une source fausse ou une déclaration sans ligne = échec"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "2777, en production (aucun FEC branché) : FCI et Chelsy, aucun versement de décembre connu",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « 2777 des versements de décembre » : Calendrier rendu au 27/12/2026 : 2777-dec-fci-2026 et 2777-dec-chelsy-2026 au 15/01/2027, « à confirmer », toutes deux dans les rappels"
+   },
+   {
+    "cas": "2777 : intérêts de compte courant ou dividendes inscrits au crédit d'un compte courant le 31/12/2026, sans virement",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « 2777 des versements de décembre » : Condition lue : « payés, ou inscrits en compte courant » ; source § 80 et 120 ; dividendes, date de perception § 160"
+   },
+   {
+    "cas": "2777 : intérêts seulement courus au 31/12/2026, écrits en charges à payer, que l'associé ne peut pas retirer",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « 2777 des versements de décembre » : Raison lue : « charges à payer… ne vaut pas paiement (§ 140) »"
+   },
+   {
+    "cas": "2777 : bénéficiaire du versement qui est une société, ou une personne qui n'habite pas en France",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « 2777 des versements de décembre » : Condition « à une personne physique » ; raison : non-résident, retenue à la source à vérifier"
+   },
+   {
+    "cas": "2777 : FEC 2026 fourni un jour, dividende payé en mars seulement, ou versement en décembre",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « jamais jugée sur le FEC » : FEC fictifs avec dividende en mars, en décembre, illisible et vide : ligne rendue identique ; sans le champ, le même FEC de mars la rend « s'applique » (contre-essai)"
+   },
+   {
+    "cas": "2777 : ligne de décembre écrite « sans objet » en configuration, sans preuve lue (source et date de lecture)",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « « sans objet » sans recalcul » : Onze preuves absentes, mal écrites ou datées d'avant la fin de l'année : « à confirmer » ; preuve complète : « sans objet », aucun rappel"
+   },
+   {
+    "cas": "2777 : lignes de 2027 existantes",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « 2777 de 2027 » : Dividende fictif de mars 2027 : « s'applique » au 15/04/2027 comme avant ; plus aucun 1678 bis"
+   },
+   {
+    "cas": "TVA LMNP, 4e trimestre 2026 : factures d'octobre et de novembre lues, plateforme des Pays-Bas, sans TVA, mention d'autoliquidation",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « TVA de la LMNP sur les commissions » : Ligne au 15/01/2027, raison « la taxe est due », source 283, 2, date estimée"
+   },
+   {
+    "cas": "TVA LMNP : rythme 2026 mensuel, la CA3 du 15/01/2027 ne porte que sur décembre",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « TVA de la LMNP sur les commissions » : Titre lu à l'Agenda : « 4e trimestre 2026, ou décembre seul si le rythme est mensuel »"
+   },
+   {
+    "cas": "TVA LMNP : commission sur des séjours de décembre facturée début janvier 2027",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « TVA de la LMNP sur les commissions » : Raison : « services d'octobre à décembre, même facturés début janvier » ; même mot sur les trois lignes de 2027"
+   },
+   {
+    "cas": "TVA LMNP : pourquoi « à confirmer » alors que la taxe est due sur les factures lues",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « TVA de la LMNP sur les commissions » : Raison : numéro, rythme (4 000 €) et jour exact à confirmer ; aucun « peut-être »"
+   },
+   {
+    "cas": "TVA LMNP : rythme de 2027 différent de celui de 2026",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « TVA de la LMNP sur les commissions » : Trois lignes : trimestre jusqu'à 1 000 000 € et 1 100 000 €, mois au-delà ou sur option ; aucun 4 000 €"
+   },
+   {
+    "cas": "TVA LMNP : trimestre de 2027 sans aucune commission facturée sans TVA",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « TVA de la LMNP sur les commissions » : Condition et note d'écran commencent par « seulement si une commission… facturée sans TVA »"
+   },
+   {
+    "cas": "TVA LMNP, périodes de janvier à septembre 2026 : des factures existent dans chacun des trois trimestres, dates de dépôt passées ; si le rythme de 2026 est mensuel, octobre et novembre 2026 sont passés aussi",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « périodes échues et numéro de TVA » : Une ligne sans date dans « à confirmer », qui dit octobre et novembre si mensuel ; aucun total"
+   },
+   {
+    "cas": "TVA LMNP de 2025 : même taxe due, calculée au journal 2025, jamais déclarée",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « périodes échues et numéro de TVA » : Raison : 2025 écrite au journal, même décision ; avant 2025 pas examinées"
+   },
+   {
+    "cas": "TVA LMNP : sans date, une ligne n'est pas rappelée",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « quand la ligne du 15/01 est faite » : Ligne du 15/01 dite faite, au 20/03/2027 : celle du 15/04 est rappelée et sa note renvoie au numéro et aux périodes échues"
+   },
+   {
+    "cas": "TVA LMNP : numéro de TVA intracommunautaire, preneur en franchise ou exonéré",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « périodes échues et numéro de TVA » : Ligne à part « à demander sans attendre », source 286 ter et § 40 et 80"
+   },
+   {
+    "cas": "TVA LMNP : factures d'un bien établies avec le numéro de TVA de la conciergerie (comparé à la mention imprimée sur les factures de celle-ci)",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « TVA de la LMNP sur les commissions » : Raison : « pas comptées, preneur à prouver », sans nom ni numéro"
+   },
+   {
+    "cas": "TVA LMNP : plateforme qui facture déjà la TVA française",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « TVA de la LMNP sur les commissions » : Condition : une plateforme qui facture déjà la TVA française ne compte pas"
+   },
+   {
+    "cas": "TVA LMNP 2027 : 4e trimestre 2027, déposé en janvier 2028",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « TVA de la LMNP sur les commissions » : Aucune ligne ; raison de la ligne du 3e trimestre : se déclare en janvier 2028"
+   },
+   {
+    "cas": "TVA 2027 : articles de TVA du CGI recodifiés au CIBS au 01/01/2027",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « TVA de la LMNP sur les commissions » : Source des trois lignes de 2027 : CIBS à compter du 1er janvier 2027, nouvel article pas lu"
+   },
+   {
+    "cas": "TVA de FCI : 4 CA3 de 2027 « s'applique »",
+    "fait": true,
+    "preuve": "tests/calendrier-obligations-2027.test.js, « TVA 2027 de la société au trimestre » : Agenda FCI : quatre CA3 « s'applique », mêmes dates ; essai existant limité à FCI"
+   },
+   {
+    "cas": "DAS2 LMNP : des bénéficiaires dépassent 2 400 € en 2026 selon les factures lues, mais le bailleur n'est visé que si le versement est fait dans l'exercice de sa profession (CGI art. 240 ; BOI-BIC-DECLA-30-70-20 § 30 et § 70)",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « DAS2 de la LMNP » : Ligne au 29/01/2027, « à confirmer », raison : pas tranché ; source : § 400, avec la liasse"
+   },
+   {
+    "cas": "DAS2 LMNP : facture 2026 reçue mais pas payée",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « DAS2 de la LMNP » : Condition : versés en 2026, une facture impayée ne compte pas ; raison : TVA autoliquidée pas comptée"
+   },
+   {
+    "cas": "DAS2 LMNP : commission retenue par la plateforme sur le versement, sans virement",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « DAS2 de la LMNP » : Condition : sommes retenues sur les loyers comprises ; raison : § 200 ne vise pas les locations"
+   },
+   {
+    "cas": "DAS2 LMNP : bénéficiaire étranger (plateforme)",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « DAS2 de la LMNP » : Raison : compté, traitement à part à vérifier (182 B, § 170)"
+   },
+   {
+    "cas": "DAS2 LMNP : un FEC de la LMNP branché un jour, avec des comptes 622 au-dessus du seuil",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « DAS2 de la LMNP » : FEC fictif avec honoraires au-dessus du seuil : ligne rendue identique, « à confirmer »"
+   },
+   {
+    "cas": "Registre des mesures : LMNP CA3, LMNP DAS2, 2777 des deux sociétés",
+    "fait": true,
+    "preuve": "tests/echeances-oubliees-82.test.js, « liste des déclarations et registre » : Registre relu : échéances citées, plus aucune étape 82, periode2026 écrite pour la TVA et les deux 2777"
+   },
+   {
+    "cas": "Une nouvelle déclaration reprise sans ligne au calendrier",
+    "fait": true,
+    "preuve": "tests/mesures-2026.test.js, « lot 82 » : Déclaration sans ligne ni application lue : refus de l'essai, aucune exception"
+   },
+   {
+    "cas": "Dépôt public : textes des nouvelles lignes",
+    "fait": true,
+    "preuve": "tests/config-sans-montant.test.js : Essai des montants de config vert : seuls des seuils de la loi, déclarés par chemin exact ; textes relus, aucun nom de personne, plateforme ou bien"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/echeances-oubliees-82.test.js, « jamais jugée sur le FEC » : un FEC illisible laisse la ligne identique",
+   "service_sature": "sans objet : aucun appel réseau, les lignes viennent de config/calendrier.json",
+   "donnee_absente": "tests/echeances-oubliees-82.test.js, « chaque nouvelle ligne est à confirmer » et « sans objet sans recalcul » : donnée ou preuve absente = « à confirmer »"
+  },
+  "tests": "Suite complète en trois parties le 27/12/2026 : 10 568 réussis, 0 échec, plus les sept essais .mjs ; lancée pendant les corrections de relecture, puis les fichiers touchés et voisins relancés sur la version finale : 195 réussis, 0 échec. eslint et types : 0 erreur. La recette relance tout.",
+  "retour_arriere": "git revert du lot : configuration et une fonction, aucune donnée en base",
+  "controle_en_ligne": "Après la mise en ligne, sans rien modifier : Agenda de la location meublée (TVA au 15/01, DAS2 au 29/01), de FCI et de Chelsy (2777 au 15/01), notes courtes lisibles ; écran perso : les deux lignes de TVA sans date dans « À confirmer »."
+ }
+}
