@@ -4,6 +4,7 @@
 //    bien entré avant N : dotation pleine du linéaire ordinaire), plafonnée au reste à amortir ; un seul arrondi par ligne ;
 //  - statut « a-prouver », raison « base-reprise-n-1 » : la base vient du bilan déposé de N-1, pas des pièces (REFERENCE.md règles 14 et 17) ;
 //  - durée finie avant le 01/01/N avec un reste : dotation null, raison nommée (jamais une annuité de plus) ; une ligne null = total null ;
+//  - durée en nombre entier d'années, sinon « ligne-illisible » (relecture : une durée non entière échappait à la durée dépassée) ;
 //  - raisons et limites en liste fermée (config/fin-lmnp.json › dotations_reportees) ; terrains jamais amortis, hors du total.
 import { dotationTheorique } from '../../api/_compta_plan_amortissement.js';
 import { VERSION_TABLEAU_REPORTE } from './tableau-reporte.js';
@@ -14,16 +15,16 @@ export const VERSION_DOTATIONS_REPORTEES = 'dotations-reportees-1';
 const R = (x) => x;
 /** limite de la liste fermée (test config ↔ code) @param {string} x */
 const LIM = (x) => x;
-const SORTIES = [LIM('sorties-n-1-non-deduites'), LIM('sorties-n-1-non-lues')];
+const RECOPIEES = [LIM('controle-par-compte'), LIM('sorties-n-1-non-deduites'), LIM('sorties-n-1-non-lues')];
 const TOUJOURS = [LIM('sortie-dans-l-exercice-non-traitee'), LIM('achats-n-non-compris'), LIM('part-privee-non-repartie'), LIM('prouvee-n-1-redevenue-a-prouver'), LIM('dotation-comptable-seulement')];
 
 /** fin de la durée d'amortissement (début + durée en années, même jour) avant le 01/01/an @param {string} debut @param {number} duree @param {number} an */
-const dureeFinie = (debut, duree, an) => Number.isInteger(duree) && `${Number(debut.slice(0, 4)) + duree}${debut.slice(4)}` <= `${an}-01-01`;
+const dureeFinie = (debut, duree, an) => `${Number(debut.slice(0, 4)) + duree}${debut.slice(4)}` <= `${an}-01-01`;
 
 /** @param {any} l ligne du tableau repris @param {number} an @returns {{ dotation: number | null, raisons: string[] }} */
 function dotationLigne(l, an) {
   const v = l && l.valeur_centimes, a = l && l.amort_debut_centimes;
-  if (!l || !Number.isSafeInteger(v) || !Number.isSafeInteger(a) || v <= 0 || a < 0 || a > v || typeof l.duree !== 'number' || !Number.isFinite(l.duree) || l.duree <= 0
+  if (!l || !Number.isSafeInteger(v) || !Number.isSafeInteger(a) || v <= 0 || a < 0 || a > v || !Number.isInteger(l.duree) || l.duree <= 0
     || !dateOk(l.debut) || l.debut >= `${an}-01-01`) return { dotation: null, raisons: [R('ligne-illisible')] };
   const reste = v - a;
   if (reste === 0) return { dotation: 0, raisons: [R('base-reprise-n-1')] };
@@ -39,6 +40,7 @@ function dotationLigne(l, an) {
 export function dotationsReportees({ an, tableau }) {
   const base = { version: VERSION_DOTATIONS_REPORTEES, an };
   const vide = (/** @type {string} */ code) => ({ ...base, raisons: [code], lignes: [], terrains: [], sommes: { prouve: 0, a_prouver: null, total: null }, limites: [] });
+  if (!Number.isInteger(an)) return vide(R('an-illisible'));
   if (!tableau || typeof tableau !== 'object' || tableau.statut !== 'repris' || tableau.version !== VERSION_TABLEAU_REPORTE || !tableau.sources || !Array.isArray(tableau.lignes) || !tableau.lignes.length) return vide(R('tableau-non-repris'));
   if (tableau.an !== an) return vide(R('tableau-autre-exercice'));
   const lignes = tableau.lignes.map((/** @type {any} */ l) => {
@@ -47,7 +49,7 @@ export function dotationsReportees({ an, tableau }) {
       amort_fin_centimes: dotation == null ? null : l.amort_debut_centimes + dotation, statut: 'a-prouver', raisons };
   });
   const total = lignes.reduce((/** @type {number | null} */ s, /** @type {any} */ x) => (s == null || x.dotation == null ? null : s + x.dotation), 0);
-  const limites = Array.isArray(tableau.limites) ? SORTIES.filter((c) => tableau.limites.includes(c)) : [];
+  const limites = Array.isArray(tableau.limites) ? RECOPIEES.filter((c) => tableau.limites.includes(c)) : [];
   return {
     ...base, raisons: [], lignes,
     terrains: (Array.isArray(tableau.terrains) ? tableau.terrains : []).map((/** @type {any} */ t) => ({ compte: t?.compte ?? null, bien: t?.bien ?? null, dotation: 0 })),

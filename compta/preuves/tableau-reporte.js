@@ -70,7 +70,7 @@ export function tableauReporte({ an, immos, ouverture, sorties = null }) {
     if (ouverture.statut !== 'egal-depose') raisons.push({ code: R('ouverture-non-egale') });
     // lot dotations-report-1 : compte en chiffres seulement, débit et crédit présents, entiers et positifs (jamais un absent lu comme 0)
     const entier = (/** @type {any} */ n) => Number.isSafeInteger(n) && n >= 0;
-    if (ol.some((/** @type {any} */ x) => !x || typeof x.compte !== 'string' || !/^\d+$/.test(x.compte) || !entier(x.debit) || !entier(x.credit))) raisons.push({ code: R('ouverture-illisible') });
+    if (ol.some((/** @type {any} */ x) => !x || typeof x.compte !== 'string' || !x.compte || x.compte.trim() !== x.compte || (/^2/.test(x.compte) && !/^\d+$/.test(x.compte)) || !entier(x.debit) || !entier(x.credit))) raisons.push({ code: R('ouverture-illisible') });
   }
   if (raisons.length) return refus();
 
@@ -103,7 +103,7 @@ export function tableauReporte({ an, immos, ouverture, sorties = null }) {
   if (raisons.length) return refus();
 
   // lot dotations-report-1 : un élément illisible = sorties non lues, jamais « aucune sortie »
-  const lues = Array.isArray(sorties) && sorties.every((x) => x && typeof x === 'object') ? sorties : null;
+  const lues = Array.isArray(sorties) && sorties.every((x) => x && typeof x === 'object' && typeof x.date === 'string' && x.date !== '') ? sorties : null;
   return {
     ...base, statut: 'repris', raisons,
     lignes: brutes.map((/** @type {any} */ l) => ({ numero: l.numero, compte: l.compte, bien: l.bien ?? null, designation: l.designation ?? null, debut: l.debut, duree: l.duree,

@@ -128,3 +128,11 @@ test('TR1-11 (lot dotations-report-1) : débit ou crédit absent ou négatif, co
   const x = r(t, O(OK()), { sorties: [null, 5] });
   assert.equal(x.statut, 'repris'); assert.ok(x.limites.includes('sorties-n-1-non-lues')); assert.deepEqual(x.sorties_n_1, []);
 });
+
+test('TR1-12 (relecture lot dotations-report-1) : compte auxiliaire alphanumérique hors classe 2 accepté, classe 2 non numérique refusée, sortie sans date = non lue', () => {
+  const t = I([L({})]);
+  assert.ok(!codes(r(t, O([...OK(), D('401ABC', 0, 0)]))).includes('ouverture-illisible'));
+  assert.ok(codes(r(t, O([...OK(), D('21841O', 0)]))).includes('ouverture-illisible'));
+  const x = r(t, O(OK()), { sorties: [{}] });
+  assert.ok(x.limites.includes('sorties-n-1-non-lues')); assert.deepEqual(x.sorties_n_1, []);
+});

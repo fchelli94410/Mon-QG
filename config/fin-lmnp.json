@@ -1131,7 +1131,7 @@
       "tableau-absent": "tableau des immobilisations de N-1 absent ou sans ligne",
       "tableau-pas-n-1": "tableau arrêté à une autre date que le 31/12/N-1",
       "ouverture-absente": "ouverture de N absente ou sans lignes",
-      "ouverture-illisible": "ligne d'ouverture sans compte en chiffres, ou avec un débit ou un crédit absent, négatif ou qui n'est pas un nombre entier de centimes",
+      "ouverture-illisible": "ligne d'ouverture sans compte, compte avec un espace, compte de classe 2 pas tout en chiffres, ou avec un débit ou un crédit absent, négatif ou qui n'est pas un nombre entier de centimes",
       "ouverture-pas-n": "ouverture d'un autre exercice (exercice clos différent de N-1 ou date différente du 01/01/N)",
       "ouverture-non-egale": "ouverture de N pas égale au bilan déposé (statut écart ou à prouver)",
       "ligne-illisible": "valeur, durée ou amortissements illisibles ou incohérents (début + dotation différent de fin, cumul supérieur à la valeur, valeur nulle ou négative, cumul au début d'un bien entré en N-1, terrain parmi les biens amortis)",
@@ -1146,7 +1146,7 @@
     "limites": {
       "controle-par-compte": "contrôle par total de compte : deux écarts de lignes qui s'annulent dans un même compte ne se voient pas",
       "sorties-n-1-non-deduites": "biens sortis en N-1 dont l'ancienne valeur n'est pas identifiée : leurs lignes restent au tableau, aucune n'est retirée ni devinée",
-      "sorties-n-1-non-lues": "sorties de N-1 non lues ou illisibles : un bien jeté ou vendu en N-1 peut rester au tableau",
+      "sorties-n-1-non-lues": "sorties de N-1 non lues ou illisibles (élément sans date) : un bien jeté ou vendu en N-1 peut rester au tableau",
       "repris-non-prouve": "valeurs et amortissements repris du tableau et du bilan déposé de N-1, pas prouvés par leurs pièces"
     }
   },
@@ -1154,13 +1154,15 @@
     "version": "dotations-reportees-1",
     "regle": "Lot dotations-report-1 : sans fichier du cabinet, dotation N de chaque ligne du tableau de début N repris (tableau_reporte) : dotationTheorique en jours réels (choix lmnp-prorata-jours ; biens entrés avant N : dotation pleine en linéaire ordinaire, BOI-BIC-AMT-20-10), plafonnée au reste à amortir. Base reprise du bilan déposé, non prouvée par ses pièces : chaque dotation est « à prouver » (REFERENCE.md règles 14 et 17), jamais « prouvée » ni « égale au cabinet ». Une ligne illisible ou à la durée dépassée avec un reste rend le total absent (null), jamais partiel. Terrain : jamais amorti.",
     "raisons": {
+      "an-illisible": "exercice demandé qui n'est pas une année entière",
       "tableau-non-repris": "tableau de début N absent, refusé, d'une autre version ou sans ses sources",
       "tableau-autre-exercice": "tableau de début d'un autre exercice que N",
-      "ligne-illisible": "valeur, amortissements, durée ou date de la ligne illisibles ou incohérents",
+      "ligne-illisible": "valeur, amortissements, durée (nombre entier d'années) ou date de la ligne illisibles ou incohérents",
       "duree-depassee-reste-non-nul": "durée d'amortissement finie avant le 01/01/N alors qu'il reste à amortir : aucune annuité ajoutée",
       "base-reprise-n-1": "valeur et amortissements de début repris du tableau et du bilan déposé de N-1, pas prouvés par leurs pièces"
     },
     "limites": {
+      "controle-par-compte": "tableau repris contrôlé par total de compte : deux écarts de lignes qui s'annulent dans un compte faussent la base de leurs dotations",
       "sorties-n-1-non-deduites": "biens sortis en N-1 encore au tableau : leur dotation est comptée, le total peut être trop fort",
       "sorties-n-1-non-lues": "sorties de N-1 non lues : un bien jeté ou vendu en N-1 peut être amorti à tort",
       "sortie-dans-l-exercice-non-traitee": "sortie ou cession pendant N non traitée : dotation pleine (lot des achats et mises en service)",

@@ -87,3 +87,18 @@ test('DR1-8 : terrains jamais amortis, hors du total ; entrées non modifiées ;
   assert.equal(CFG.version, VERSION_DOTATIONS_REPORTEES);
   assert.doesNotThrow(() => dotationsReportees(/** @type {any} */ ({ an: 2026 })));
 });
+
+test('DR1-9 (relecture) : durée non entière = ligne illisible (jamais une annuité en silence) ; an non entier ; contrôle par compte recopié', () => {
+  const t = T([L({}), L({ numero: 'D1', debut: '2020-01-01', valeur: 1000, duree: 10, amortDebut: 990, dotation: 0, amortFin: 990 })]);
+  for (const duree of [2.5, 1e-9, 10.5]) {
+    const x = d({ ...t, lignes: [t.lignes[0], { ...t.lignes[1], duree }] });
+    assert.equal(x.lignes[1].dotation, null, String(duree)); assert.deepEqual(x.lignes[1].raisons, ['ligne-illisible']); assert.equal(x.sommes.total, null);
+  }
+  for (const an of /** @type {any[]} */ (['2026', null, 2026.5])) { const x = dotationsReportees({ an, tableau: { ...t, an } }); assert.deepEqual(x.raisons, ['an-illisible']); assert.equal(x.sommes.total, null); assert.deepEqual(x.lignes, []); }
+  assert.ok(d(t).limites.includes('controle-par-compte'));
+});
+
+test('DR1-10 : année bissextile : un bien entré avant N a la même dotation pleine qu’une année de 365 jours (366/366 = 365/365)', () => {
+  const l = L({ debut: '2023-03-01', valeur: 1000, duree: 10, amortDebut: 0, dotation: 400, amortFin: 400 });
+  assert.equal(un(d(T([l], 2028), 2028)).dotation, un(d(T([l], 2027), 2027)).dotation);
+});
