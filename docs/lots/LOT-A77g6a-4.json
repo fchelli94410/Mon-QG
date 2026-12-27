@@ -2,13 +2,13 @@
  "lot": "A77g6a-4",
  "objet": "Preuve de la recherche des dettes au 31/12 (LMNP), recherche-dettes-2 : reprise durcie de A77g6a-3, toute entrée mal formée = non close ; relevés de N+1 enchaînés jusqu'au seuil ; garde-fou 401",
  "auteur": "fil « Vérifier FCI 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
- "relecteur": "agent a29b6c09651941b3c",
+ "relecteur": "agent a29b6c09651941b3c (code) ; agent a9464790c7daa0de7 (fusion de main 256089fb)",
  "verdict": "pro",
  "graves": 0,
  "base": "dc0d195781281d1714e8daef46ccf61a678c7a12",
- "relu": "331a6b3172df1eda85340927a2b4092ca2b2f16e",
+ "relu": "7b54f8fe92e88b64401300f46244979cd319f02d",
  "rapport": "docs/lots/LOT-A77g6a-4-relecture.md",
- "rapport_sha256": "31bffd160de09f8c92b277afc4ed53245f4bcdfcb63afd72f91e29141d4797ad",
+ "rapport_sha256": "10e397e60b8f09b2fc5ce2d4c044c433e33ea34583c9be0f5e2abc5add82cea6",
  "refus": [],
  "regles_comptables": "aucune : contrôle de la recherche des dettes et retrait prudent d'une dette (jamais d'ajout) ; aucune écriture nouvelle, aucun choix comptable nouveau",
  "fin": {
@@ -381,7 +381,7 @@
    "service_sature": "lecture des pièces, des listes ou des textes de N+1 en panne : recherche non close, cause « pièces de l'année suivante non lues » ; 401 et 486 calculés comme aujourd'hui ; refait au passage suivant — prouvé par tests/g6a-recherche-dettes-1.test.js et -4.test.js",
    "donnee_absente": "dettes_cloture absente ou en erreur : recherche rangée quand même ou { erreur } ; lecteur non fourni (ancien appelant) = non close, « preuve absente » ; base sans lecture par préfixe ou lecture au-delà de 50 000 lignes = non close avec la cause — prouvé par tests/g6a-recherche-dettes-1.test.js et -4.test.js"
   },
-  "tests": "npm test complet sur le code 2ff6d039 : 11 198 tests, 0 échec ; relecteur : 922 tests des 58 fichiers qui touchent dettes-cloture, fin-lmnp ou recherche-dettes, 0 échec, mutation du garde-fou 401 détectée.",
+  "tests": "npm test complet sur le code 2ff6d039 : 11 198 tests, 0 échec ; relecteur : 922 tests des 58 fichiers qui touchent dettes-cloture, fin-lmnp ou recherche-dettes, 0 échec, mutation du garde-fou 401 détectée. ; après fusion de main (7b54f8fe) : npm test complet 0 échec.",
   "retour_arriere": "git revert du lot : recherche_dettes revient à la version de main (absente), dettes-cloture à la version 3, recalcul au passage suivant ; aucune écriture à défaire.",
   "controle_en_ligne": "CONDITION D'ENVOI : avant le push sur recette, mesurer hors dépôt sur les vraies données le journal LMNP et la liasse 2025 avant et après (cas 7 partie journal, cas 30, cas 38 sur vraies données) ; seuls écarts permis ceux du cas 30. Après mise en ligne : lire fin_lmnp.recherche_dettes de base-liasse:2025 (version recherche-dettes-2, close false attendu tant que des fichiers restent à ranger), sans rien modifier."
  }
