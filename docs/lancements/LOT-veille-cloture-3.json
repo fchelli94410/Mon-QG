@@ -1,0 +1,195 @@
+{
+  "lot": "veille-cloture-3",
+  "demande": [
+    "Action 77, reste de g3 (coordinateur, 24/12/2026, 6 h 50 UTC) : les achats de carte imprimés au 31/12 de l'exercice clos et débités en janvier ; un seul a une facture et une livraison au 31/12, les autres restent « à prouver » ou ont une facture datée de l'année suivante.",
+    "Module à part, sans branchement : le branchement dans journal-lmnp.js passe en fin de file, après le fil Référence. Il doit permettre de lever la raison « achats-de-decembre-non-lus » seulement si tous les relevés de janvier sont lus.",
+    "Reprise du 28/12/2026 (fil « Planifier la livraison », relayant Franck : avancer à fond ; étape 77) : lever la raison permanente « achats-de-decembre-non-lus », qui empêche toute validation du journal LMNP 2025 (mesure jugerJournal du 28/12, 0 h 40). Règle de Franck du 28/12 0 h 32 : un papier manquant ne bloque la fin d'aucune étape, il reste « à prouver »."
+  ],
+  "existant": "Base main aa8f2368. Reprend veille-cloture-2 (mise de côté le 24/12 après deux « non » avant code, aucun code ; fiche et remarques : refaire-zero/preparation/lot-veille-cloture-2-*, lot-veille-cloture-1-remarques.md). Les deux GRAVE du 2e avis sont réglés ici : (1) compta_lignes porte releve et rang : l'appelant passe TOUTES les lignes de chaque relevé qui touche janvier (toutes dates), avec releve et rang, et le module exige, relevé par relevé, nombre de lignes reçues = operations du jeu « releves » de l'année suivante, rangs 1..n sans trou ni double ; sinon « inconnu » ; (2) le contrat du branchement est une fonction pure du module, signalAchatsDecembre(etat, nombre), testée sur les quatre combinaisons (inconnu → « achats-de-decembre-non-lus » ; lu et nombre > 0 → « achats-de-decembre-a-prouver » avec le nombre ; lu et 0 → aucun code ; entrée illisible → « achats-de-decembre-non-lus »). MOYEN repris : tout janvier (1er au 31), plus seulement 10 jours ; formes de date en liste fermée par banque (config/veille-cloture.json) ; les trois textes de NORMAL_EN_COURS de dette-carte.js réutilisés : la constante y est exportée (seul changement de dette-carte.js, aucun comportement changé), jamais recopiée ; sans égalité exacte, toute pièce du même vendeur dans la fenêtre donne « a-prouver » et est citée ; pièces de l'exercice clos ET de l'année suivante exigées (absentes = « inconnu ») ; chaque achat rendu par dette-carte.js est compté ; le prélèvement mensuel d'une carte à débit différé est reconnu « pas une carte ». FAIBLE repris : compte ouvert ou fermé en janvier (dates de comptes-suivis.json), pièce sans devise = a-prouver, mot commun exige aussi le montant, motsDuVendeur et vendeurDans réutilisés (joindre.js), date du jour illisible = inconnu, version du lecteur vérifiée par le module (pas seulement filtrée par l'appelant). Module pur, NON branché dans ce lot (journal-lmnp.js inchangé, aucun montant ni écriture ne change) ; branchement = lot suivant, qui n'aura qu'à appeler signalAchatsDecembre. Réutilisés : dette-carte.js, avecAnnee (compta/preuves/releves.js), chaine (compta/faits/releves.js), contextePieces (compte-piece.js), config/comptes-suivis.json. Relevés pris : ceux qui touchent janvier dans le jeu « releves » de l'exercice clos ET dans celui de l'année suivante (un relevé à cheval du 15/12 au 14/01 est dans le premier), une seule fois par relevé ; correspondance des clés : compta_lignes.releve = empreinte du PDF (api/_compta_journal.js:233), le jeu nomme le relevé doc = « x:empreinte » (compta/faits/releves.js:166) ; le champ operations du jeu étant compté sur les lignes elles-mêmes, un relevé que le jeu marque « lignes du journal de banque incomplètes » donne aussi « inconnu ».",
+  "preuve_de_fin": "tests/veille-cloture.test.js, données inventées, écrit avant le code ; fichiers de tests voisins à 0 échec. Vraies données 2025, lecture seule hors dépôt : sur le compte qui imprime le jour d'achat, sept débits de janvier datés « 31/12 » ; une facture de l'exercice citée, une facture datée de l'année suivante citée, un débit égal à une somme de deux factures (« a-prouver », factures citées), quatre « aucune facture trouvée » ; état « lu » seulement si les relevés de janvier de chaque compte suivi sont couverts, équilibrés et concordent avec les lignes ; nombre_a_prouver = 7 + les achats de décembre rendus par dette-carte.js, lus et comptés. Aucun montant ni écriture ne change (module non branché). Ce nombre n'est connu d'avance que pour les comptes qui impriment le jour d'achat ; un compte réglé « jour non imprimé » liste tous ses débits et crédits de janvier non reconnus : nombre écrit compte par compte à l'essai, pas annoncé d'avance.",
+  "cas_reels": [
+    {
+      "cas": "Débit de carte de début janvier dont le libellé imprime « 31/12 », avec une seule facture de la location au même montant au centime, datée du 31/12, dont le texte imprime une livraison au 31/12.",
+      "attendu": "« facture-de-l-exercice », toujours « à prouver », comptée dans nombre_a_prouver : la facture est citée (clé), aucune charge n'est décidée ni écrite ; livraison non jugée dans ce lot.",
+      "piege": false
+    },
+    {
+      "cas": "Débit de carte de début janvier imprimé « 31/12 », facture de la location datée du 2 janvier suivant.",
+      "attendu": "« facture-annee-suivante », à prouver, livraison non lue : ni passée en charge ni exclue de l'exercice clos ; facture citée.",
+      "piege": true
+    },
+    {
+      "cas": "Un débit égal à la somme de deux factures du même vendeur datées de début janvier.",
+      "attendu": "« a-prouver », les deux factures citées ; aucune somme devinée, aucun choix.",
+      "piege": true
+    },
+    {
+      "cas": "Débit de carte imprimé « 31/12 » sans facture de la location parmi les pièces fournies.",
+      "attendu": "« aucune-facture-trouvee » (jamais « sans facture » affirmé), à prouver, compté ; une pièce illisible, sans montant vérifié ou d'une autre devise du même vendeur dans la fenêtre donne « a-prouver ».",
+      "piege": true
+    },
+    {
+      "cas": "Facture candidate : définition.",
+      "attendu": "Pièce de type facture ou ticket de la location, montant vérifié en euros égal au centime au débit, datée du 21/12 de l'exercice clos au 10/01 suivant, avec un mot commun entre vendeur et libellé ; le montant seul ne suffit jamais. Une pièce déjà reliée à un autre paiement donne « a-prouver » ; liens non fournis : « a-prouver » avec la raison « liens non lus ».",
+      "piege": true
+    },
+    {
+      "cas": "Deux factures candidates, ou deux débits du même montant pour une facture, ou une facture ancienne au même montant hors fenêtre.",
+      "attendu": "Deux candidates ou deux débits : « a-prouver », tout est cité, aucun choix ; une pièce hors fenêtre n'est jamais citée.",
+      "piege": true
+    },
+    {
+      "cas": "Date « jj/mm » sans année sur un débit de janvier.",
+      "attendu": "Année donnée par avecAnnee (règle du lecteur des relevés, jamais présentée comme lue : champ « annee » = « regle-du-lecteur ») ; une année imprimée prime ; date inexistante (« 31/02 ») ou plus de 31 jours avant le débit = « a-prouver ».",
+      "piege": true
+    },
+    {
+      "cas": "Date imprimée sous une autre forme (« 3112 », « 31.12 », « 31/12/25 », « 31DEC »), deux dates, libellé tronqué ou sans date, sur un débit des du 1er au 31 janvier d'un compte « jour imprimé ».",
+      "attendu": "« a-prouver » : dans cette fenêtre, tout débit ou crédit qui n'est pas reconnu positivement « pas une carte » (réglages) ou « carte datée de janvier » est listé à prouver ; rien ne disparaît.",
+      "piege": true
+    },
+    {
+      "cas": "Avoir ou remboursement de carte (crédit) imprimé en décembre, reçu en janvier.",
+      "attendu": "Listé, sens gardé, « a-prouver ».",
+      "piege": true
+    },
+    {
+      "cas": "Ligne d'intérêts débiteurs préfixée « [date imprimée : 31/12/aaaa] » par releves.js, débitée en janvier.",
+      "attendu": "Pas un achat de carte : hors de la liste des achats, comptée à part dans « interets » ; son traitement reste celui du classement (règle des frais bancaires) ; aucune nouvelle source de « compte personnel ».",
+      "piege": true
+    },
+    {
+      "cas": "Prélèvement, virement ou échéance qui imprime une date ou une période de décembre.",
+      "attendu": "Reconnu « pas une carte » par les formes écrites dans config/veille-cloture.json pour la banque du compte ; laissé à dettes-cloture.js ; forme non reconnue = règle du cas 8.",
+      "piege": true
+    },
+    {
+      "cas": "Compte réglé « jour non imprimé ».",
+      "attendu": "Tout débit et tout crédit des du 1er au 31 janvier non reconnu « pas une carte » = « a-prouver ».",
+      "piege": true
+    },
+    {
+      "cas": "Compte réglé « sans carte » qui montre une forme de carte, ou compte suivi LMNP absent des réglages, ou compte vu dans les lignes et absent de comptes-suivis.json.",
+      "attendu": "État « inconnu », compte nommé ; jamais « rien ».",
+      "piege": true
+    },
+    {
+      "cas": "Couverture des relevés de janvier d'un compte suivi : relevés absents, trou, dernier relevé finissant avant le 31/01, relevé non équilibré, ou relevé « à prouver » pour une autre raison que la fin d'année non couverte.",
+      "attendu": "État « inconnu », compte nommé. Couvert = début couvert au 1er janvier, relevés enchaînés (chaine), dernier « au » ≥ 31/01, chaque relevé equilibre === true. Aucun relevé de janvier ne doit porter une raison qui le nomme (doc) ; les trois textes de NORMAL_EN_COURS (dette-carte.js, exporté) sont des raisons du compte entier (doc nul), admises seulement dans le jeu de l'année suivante ; dans le jeu de l'exercice clos (relevé à cheval), « relevés de l'année incomplets » ou toute raison du compte donne « inconnu ». Toute autre raison, dont « lignes du journal de banque incomplètes », donne « inconnu ».",
+      "piege": true
+    },
+    {
+      "cas": "Lignes reçues vides, tronquées ou d'une autre version du lecteur pour un compte couvert.",
+      "attendu": "État « inconnu », compte et relevé nommés : pour chaque relevé du jeu « releves » de l'année suivante qui touche janvier, le nombre de lignes reçues (toutes dates) doit égaler son nombre d'opérations, rangs 1..n sans trou ni double, version du lecteur égale à VERSION_LECTEUR ; jamais « lu, aucun achat ». Les deux jeux « releves » doivent aussi porter les versions en vigueur (REGLES_JEU_RELEVES, VERSION_RELEVES), sinon « inconnu ».",
+      "piege": true
+    },
+    {
+      "cas": "Compte ouvert après le 31/12 de l'exercice clos ou fermé avant le 1er janvier suivant (dates debut / fin de comptes-suivis.json).",
+      "attendu": "Hors du contrôle, dit comme tel : il ne reste pas « inconnu » pour toujours.",
+      "piege": true
+    },
+    {
+      "cas": "Module appelé avant le 31/01 de l'année suivante, ou avant la fin de l'exercice.",
+      "attendu": "État « inconnu », raison « janvier pas fini » ; jamais « lu ».",
+      "piege": true
+    },
+    {
+      "cas": "Achat de décembre débité en février.",
+      "attendu": "Hors de la fenêtre lue : la réponse dit la période réellement lue (1er au 31 janvier) ; les achats débités après ne sont pas affirmés absents.",
+      "piege": true
+    },
+    {
+      "cas": "Carte à débit différé.",
+      "attendu": "Résultat de dette-carte.js repris, jamais rejugé : « inconnue », non fourni ou en erreur donne « inconnu » ; « a-ecrire » donne « a-prouver » ; « nulle » ou « sans-carte » ne bloque pas.",
+      "piege": true
+    },
+    {
+      "cas": "Appel du module : exercice et effet.",
+      "attendu": "Appelé seulement avec l'exercice clos ; sa sortie n'ajoute ni ne retire aucune charge, ni dans l'exercice clos ni dans le suivant.",
+      "piege": true
+    },
+    {
+      "cas": "État et nombre rendus pour le branchement futur.",
+      "attendu": "« inconnu » d'abord, sinon « lu » ; nombre_a_prouver = toutes les opérations listées (tous statuts). Contrat testé par signalAchatsDecembre(etat, nombre) sur quatre combinaisons : inconnu → « achats-de-decembre-non-lus » ; lu et nombre > 0 → « achats-de-decembre-a-prouver » (nombre) ; lu et 0 → aucun code ; entrée illisible → « achats-de-decembre-non-lus ». « lu » seul ne supprime jamais le signal.",
+      "piege": true
+    },
+    {
+      "cas": "Données privées dans la réponse.",
+      "attendu": "Réponse : identifiant de l'opération, date, sens, statut, clés de pièces ; ni libellé, ni vendeur, ni montant ; un journal public ne reçoit que l'état et des nombres. Tests en données inventées.",
+      "piege": true
+    },
+    {
+      "cas": "Achat de carte à débit différé daté de décembre, compris dans le prélèvement mensuel de janvier.",
+      "attendu": "Compté par le résultat de dette-carte.js (un par achat, jamais rejugé) ; le prélèvement mensuel lui-même est reconnu « pas une carte » (forme écrite pour la banque) et n'est pas listé une seconde fois.",
+      "piege": true
+    },
+    {
+      "cas": "Pièce du même vendeur dans la fenêtre, montant différent du débit.",
+      "attendu": "« a-prouver », pièce citée : sans égalité au centime, aucun choix ni rejet.",
+      "piege": true
+    },
+    {
+      "cas": "Pièces de l'exercice clos ou de l'année suivante non fournies (jeu absent), ou date du jour illisible.",
+      "attendu": "État « inconnu », raison dite ; jamais « aucune-facture-trouvee ».",
+      "piege": true
+    },
+    {
+      "cas": "Relevé à cheval sur deux années (du 15/12 au 14/01), rangé dans le jeu « releves » de l'exercice clos.",
+      "attendu": "Pris une seule fois ; ses lignes du 1er au 14/01 sont lues ; jeu de l'exercice clos absent alors qu'un relevé à cheval est attendu = « inconnu », compte nommé.",
+      "piege": true
+    },
+    {
+      "cas": "Même ligne présente sous deux version_code (même relevé, même rang).",
+      "attendu": "Doublon de rang : relevé « inconnu », nommé ; jamais comptée deux fois.",
+      "piege": true
+    },
+    {
+      "cas": "Achat en devise étrangère daté de décembre, avec les frais de change sur une ligne à part.",
+      "attendu": "Les deux lignes listées « a-prouver » (frais reconnus seulement par une forme écrite en config pour la banque, sinon règle du cas 8) ; aucun montant converti ni deviné.",
+      "piege": true
+    },
+    {
+      "cas": "Ligne dont le relevé est absent des deux jeux, ou dont releve est vide.",
+      "attendu": "« inconnu », relevé ou ligne nommés.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "ligne, relevé, pièce, réglage ou résultat de dette-carte.js illisible, vide, tronqué ou d'une autre version du lecteur : état « inconnu » avec le compte et la raison, jamais « lu » ; aucune exception pour une valeur rangée ; signalAchatsDecembre rend alors « achats-de-decembre-non-lus »",
+    "service_sature": "sans objet : fonction pure sans réseau ; l'appelant lit compta_lignes et les pièces, et une panne de lecture lui fait passer null, qui donne « inconnu »",
+    "donnee_absente": "relevés de janvier, lignes, pièces de l'exercice clos ou de l'année suivante, ou résultat de dette-carte.js absents : état « inconnu », compte nommé ; le signal bloquant reste ; jeu « releves » de l'exercice clos absent quand un relevé à cheval est attendu, ou ligne sans relevé connu : « inconnu », nommé"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent adc4e50c758587761 (relecteur neuf, avant code ; 1er avis ad4a7182c6eccb537 « non », remarques reprises)",
+    "verdict": "pro",
+    "avis": "Pro, 0 GRAVE. Remarques du premier avis vérifiées une à une et réglées (classe N engagée au branchement, export de NORMAL_EN_COURS annoncé, relevé à cheval lu dans les deux jeux sans doublon, clés de relevé, operations circulaire, preuve de fin, quatre cas ajoutés). Deux MOYEN intégrés avant commit : NORMAL_EN_COURS = raisons du compte entier, admises seulement dans le jeu de l'année suivante, aucun relevé de janvier nommé par une raison ; nombre de la preuve de fin non connu d'avance pour un compte « jour non imprimé ». FAIBLE intégrés : versions des deux jeux vérifiées ; question « non-lus » bloquant ou non renvoyée au branchement. Pannes : réponse illisible, service saturé (sans objet, pur), donnée absente couvertes, chacune en « inconnu »."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lectures en base des 24/12 et 28/12 (lecture seule) : relevés 2026 rangés pour les cinq comptes LMNP (jeu:releves:2026), compta_lignes porte releve et rang (schéma lu le 28/12) ; mesure jugerJournal du 28/12 (refaire-zero/preparation/action-77-blocages-validation-2812.md)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fichiers neufs : compta/preuves/veille-cloture.js, config/veille-cloture.json, tests/veille-cloture.test.js (et leurs lignes d'inventaire). compta/preuves/dette-carte.js : seulement l'export de NORMAL_EN_COURS. journal-lmnp.js et dettes-cloture.js ne sont pas touchés."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Tout est déjà en base ; le module ne lit rien lui-même (l'appelant lui passe les données)."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Pas branché et aucune charge décidée : aucun chiffre ne peut changer. Risque restant : lever le signal à tort ; le contrat dit que « lu » seul ne le lève jamais (raison « achats-de-decembre-a-prouver » tant qu'il reste une opération)."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; rien n'est rangé ni branché."
+    }
+  },
+  "hors_lot": [
+    "Décider une charge de l'exercice clos (contre 108, à la date d'achat) : lot à part, avec la livraison lue, après le branchement.",
+    "Branchement dans journal-lmnp.js (lot suivant) : appeler signalAchatsDecembre ; « achats-de-decembre-a-prouver » (nouveau code dans config/forme-journaux.json) y sera de classe N, non bloquante, nombre affiché, chiffres « à prouver » (règle du propriétaire du 28/12/2026 0 h 32 : un papier manquant ne bloque la fin d'aucune étape) ; « achats-de-decembre-non-lus » (état inconnu) reste bloquant ; le classement N est écrit avec l'avis d'un expert au lot de branchement.",
+    "Factures payées par virement ou prélèvement : dettes-cloture.js.",
+    "Au lot de branchement, à trancher avec l'expert : « achats-de-decembre-non-lus » (état inconnu, relevé de janvier manquant) reste-t-il bloquant au regard de la règle du 28/12 (papier manquant non bloquant) ?"
+  ]
+}
