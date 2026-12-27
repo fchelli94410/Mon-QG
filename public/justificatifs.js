@@ -10,14 +10,26 @@
   const svg = (d, t = 20) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const IC = { retour: '<path d="M15 5l-7 7 7 7"/>', oui: '<path d="M5 13l4 4L19 7"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>', suite: '<path d="M9 5l7 7-7 7"/>' };
 
-  /** ecran : accueil, groupe, prouver, choix ; cle : groupe ouvert ; saisies : par groupe, lignes cochées, logement et nature ; passes : « Plus tard » */
-  const S = { vue: /** @type {any} */ (null), ecran: 'accueil', cle: '', ordre: /** @type {string[]} */ ([]), saisies: new Map(), passes: new Set(), confirme: '', message: /** @type {any} */ (null) };
+  /** ecran : accueil, groupe, prouver, choix ; cle : groupe ouvert ; saisies : par groupe, lignes cochées, logement et nature ;
+   *  laissees : lignes décochées à la main, jamais recochées d'avance ; passes : « Plus tard ». Les trois sont gardées par l'onglet : un rechargement ne recoche rien */
+  const S = { vue: /** @type {any} */ (null), ecran: 'accueil', cle: '', ordre: /** @type {string[]} */ ([]), saisies: new Map(), laissees: new Set(), passes: new Set(), confirme: '', message: /** @type {any} */ (null) };
   let verrou = 0, lecture = 0, envoi = /** @type {any} */ (null), nouveau = true;
   const groupe = () => G.groupes(S.vue).find((g) => g.cle === S.cle) || null;
   /** saisie du groupe ouvert, créée à sa première ouverture */
   function saisie(g) {
-    if (!S.saisies.has(g.cle)) S.saisies.set(g.cle, { coches: G.cocheesDavance(S.vue, g), bien: R.questions(S.vue, g.lignes[0]).choisi, nature: null });
+    if (!S.saisies.has(g.cle)) S.saisies.set(g.cle, { coches: G.cocheesDavance(S.vue, g, S.laissees), bien: R.questions(S.vue, g.lignes[0]).choisi, nature: null });
     return S.saisies.get(g.cle);
+  }
+
+  const MEMOIRE = `justificatifs:${an}`;
+  function garder() {
+    try { sessionStorage.setItem(MEMOIRE, JSON.stringify({ saisies: [...S.saisies].map(([c, s]) => [c, { ...s, coches: [...s.coches] }]), laissees: [...S.laissees], passes: [...S.passes] })); } catch { /* mémoire de l'onglet refusée : la saisie vit le temps de la page */ }
+  }
+  function retrouver() {
+    try {
+      const m = JSON.parse(sessionStorage.getItem(MEMOIRE) || 'null');
+      if (m) { S.saisies = new Map(m.saisies.map(([c, s]) => [c, { coches: new Set(s.coches), bien: s.bien, nature: s.nature }])); S.laissees = new Set(m.laissees); S.passes = new Set(m.passes); }
+    } catch { /* mémoire illisible : groupes rouverts comme la première fois */ }
   }
 
   // ——— lecture
@@ -50,8 +62,8 @@
   async function relire() {
     if (!await charger()) return;
     const m = S.message;
-    if (m && m.de && m.de.corps.lot.every((x) => (S.vue.decisions || []).some((d) => d.id === x.ligne)) === !m.de.corps.annuler) S.message = { titre: m.de.corps.annuler ? 'Choix annulé' : 'Choix enregistré', texte: '' };
-    if (S.ecran === 'groupe' && !groupe()) S.ecran = 'accueil';
+    if (m && m.de && S.vue.decisions && G.abouti(S.vue, m.de.corps)) S.message = { titre: m.de.corps.annuler ? 'Choix annulé' : 'Choix enregistré', texte: '' };
+    if ((S.ecran === 'groupe' && !groupe()) || (S.ecran === 'prouver' && !G.aProuver(S.vue).length)) { S.ecran = 'accueil'; S.cle = ''; } // plus rien ici, ou liste indisponible : l'accueil le dit
     montrer();
   }
 
@@ -63,15 +75,10 @@
   /** écran gardé par le navigateur : accueil si le groupe n'est plus là */
   function reprendre(etat) {
     const e = etat && ['groupe', 'prouver', 'choix'].includes(etat.e) ? etat.e : 'accueil', g = e === 'groupe' && S.vue ? G.groupes(S.vue).find((x) => x.cle === etat.c) : null;
-    S.ecran = e === 'groupe' && S.vue && !g ? 'accueil' : e; S.cle = e === 'groupe' ? String(etat.c) : '';
+    S.ecran = S.vue && ((e === 'groupe' && !g) || (e === 'prouver' && !G.aProuver(S.vue).length)) ? 'accueil' : e; S.cle = e === 'groupe' ? String(etat.c) : '';
   }
   function accueil() { S.message = null; const p = profondeur(); if (p) { history.go(-p); return; } S.ecran = 'accueil'; S.cle = ''; montrer(); }
   function suite() { S.message = null; const c = G.suivant(S.vue, S.ordre, S.passes); return c === null ? accueil() : aller('groupe', c); }
-  /** garde la saisie du groupe quand on quitte la page : au retour, une ligne décochée reste décochée */
-  function garderSaisie() {
-    const s = S.ecran === 'groupe' && S.saisies.get(S.cle);
-    if (s) { try { history.replaceState({ ...history.state, e: 'groupe', c: S.cle, s: { coches: [...s.coches], bien: s.bien, nature: s.nature } }, ''); } catch { /* trop gros pour le navigateur : la saisie sera à refaire */ } }
-  }
 
   // ——— envoi : un seul à la fois
   /** nom : ce que l'envoi vise, pour le dire ; cle : son groupe, dont la saisie est oubliée une fois le choix enregistré */
@@ -98,7 +105,7 @@
     x.fini = true; envoi = null; retirerBandeau(); attendre();
     if (r.type === 'refus') refuser(x, r, j && j.ligne);
     else {
-      const c = x.cle; S.saisies = new Map([...S.saisies].filter(([k]) => k !== c)); S.passes = new Set([...S.passes].filter((k) => k !== c));
+      const c = x.cle; S.saisies = new Map([...S.saisies].filter(([k]) => k !== c)); S.passes = new Set([...S.passes].filter((k) => k !== c)); garder();
       if (S.ecran !== 'choix') pas('choix');
     }
     relire();
@@ -107,7 +114,9 @@
   function refuser(x, r, id) {
     const d = [...(S.vue.depenses || []), ...(S.vue.decisions || [])].find((y) => y.id === id), s = S.saisies.get(S.cle), otee = !!(s && s.coches.has(id) && x.corps.lot.length > 1);
     if (otee) s.coches = new Set([...s.coches].filter((y) => y !== id));
-    S.message = { titre: 'Rien n’est enregistré', visee: d ? `${R.libelle(d)}, ${R.eur(Math.abs(d.montant))}, ${R.dateFr(d.date)}` : '', texte: `Raison : ${R.raison(r.code)}.${otee ? ' Ce paiement est décoché.' : ''}` };
+    garder();
+    const etat = Object.hasOwn(R.ETATS, r.code);
+    S.message = { titre: 'Rien n’est enregistré', visee: d ? `${R.libelle(d)}, ${R.eur(Math.abs(d.montant))}, ${R.dateFr(d.date)}` : '', texte: `${etat ? R.etat(r.code) : `Raison : ${R.raison(r.code)}.`}${otee ? ' Ce paiement est décoché.' : ''}` };
   }
   const retirerBandeau = () => { const b = document.querySelector('.erreur'); if (b) b.remove(); };
   function prevenir(x, r) {
@@ -154,12 +163,12 @@
     const virement = g.cle.startsWith('virement|'), pourquoi = g.valider ? '' : G.raisons(g);
     return `${haut(G.titreEcran(g), S.ordre.indexOf(g.cle) + 1, S.ordre.length)}<div class="q">${messageHtml()}<div class="carte${g.valider ? ' cote' : ''}">${g.valider ? `<div>${titre}${compte}</div><div class="v">${esc(montant)}</div>` : `${titre}<div class="v${montant.length > 12 ? ' long' : ''}">${esc(montant)}</div>${compte}`}</div>
       <section>${lignes}</section>${aCocher > G.LOT_MAX ? `<p class="gris">${G.LOT_MAX} paiements au plus à la fois : les autres restent à trier.</p>` : ''}
-      ${g.valider ? `<section><h2>Logement concerné</h2>${q.refus ? `<div class="alerte">${esc(q.refus)}</div>` : `<div class="puces">${q.biens.map((b) => puce('bien', b.id, b.nom)).join('')}</div>`}</section>
+      ${!aCocher ? '' : g.valider ? `<section><h2>Logement concerné</h2>${q.refus ? `<div class="alerte">${esc(q.refus)}</div>` : `<div class="puces">${q.biens.map((b) => puce('bien', b.id, b.nom)).join('')}</div>`}</section>
       <section><h2>Nature de la dépense</h2><div class="puces">${q.natures.map((x) => puce('nature', x.id, x.lib)).join('')}</div><p class="gris">Meuble, travaux importants ou autre : ne pas compter, la facture est nécessaire.</p></section>
       ${note(`Comptées à part, pour ${an} seulement. En cas de contrôle, l’administration fiscale peut les refuser. Décocher une dépense d’une autre année.`)}` : `${pourquoi && !virement ? `<div class="alerte"><b>Validation sans justificatif impossible</b>Raison : ${esc(pourquoi)}.</div>` : ''}${note('Les paiements cochés ne seront pas comptés. Décocher un artisan ou un achat pour un logement.')}`}</div>
       <div class="bas">${manque && aCocher ? `<p class="aide">${esc(manque)}</p>` : ''}${!aCocher ? '<button class="b oui" data-a="tard">Plus tard</button>' : g.valider ? `<button class="b oui" data-a="valider"${n && G.pret(q, s) ? '' : ' disabled'}>${n > 1 ? `Valider les ${n} sans justificatif` : 'Valider sans justificatif'}</button><div class="duo"><button class="b" data-a="ne-pas"${n ? '' : ' disabled'}>Ne pas compter</button><button class="b" data-a="tard">Plus tard</button></div>` : `<button class="b oui" data-a="ne-pas"${n ? '' : ' disabled'}>${n > 1 ? `Ne pas compter les ${n}` : 'Ne pas compter'}</button><button class="b" data-a="tard">Plus tard</button>`}</div>`;
   }
-  const ecranProuver = () => `${haut('À prouver')}<div class="q">${messageHtml()}${G.prouver(S.vue).map((x) => `<section class="groupe"><h2 class="st">${esc(x.titre)}</h2>${x.lignes.map((d) => { const t = `${petit(R.dateFr(d.date))}${petit(`Raison : ${G.raison(d)}.`, 'a')}`, m = R.eur(Math.abs(d.montant)); return d.code ? `<div class="rang"><span><b>${esc(R.libelle(d))}</b>${t}</span><strong>${esc(m)}</strong></div>` : rang(`data-a="ouvrir" data-id="${esc(d.id)}"`, '', R.libelle(d), t, m); }).join('')}</section>`).join('') || '<p class="gris">Rien à prouver.</p>'}</div>
+  const ecranProuver = () => `${haut('À prouver')}<div class="q">${messageHtml()}${G.prouver(S.vue).map((x) => `<section class="groupe"><h2 class="st">${esc(x.titre)}</h2>${x.lignes.map((d) => { const t = `${petit(R.dateFr(d.date))}${petit(`Raison : ${G.raison(d)}.`, 'a')}`, m = R.eur(Math.abs(d.montant)); return d.code ? `<div class="rang"><span><b>${esc(R.libelle(d))}</b>${t}</span><strong>${esc(m)}</strong></div>` : rang(`data-a="ouvrir" data-id="${esc(d.id)}"`, '', R.libelle(d), t, m); }).join('')}</section>`).join('')}</div>
       <div class="bas"><button class="b oui" data-a="retour">Retour aux groupes</button></div>`;
   function ecranChoix() {
     const v = S.vue, l = G.choix(v), c = G.compte(v), reste = G.suivant(v, S.ordre, S.passes) !== null, etat = G.etat(v);
@@ -181,8 +190,9 @@
   // ——— gestes
   function cocher(id) {
     const g = groupe(), s = saisie(g);
-    if (s.coches.has(id)) s.coches = new Set([...s.coches].filter((x) => x !== id));
-    else if (s.coches.size < G.LOT_MAX) s.coches = new Set([...s.coches, id]);
+    if (s.coches.has(id)) { s.coches = new Set([...s.coches].filter((x) => x !== id)); S.laissees.add(id); }
+    else if (s.coches.size < G.LOT_MAX) { s.coches = new Set([...s.coches, id]); S.laissees = new Set([...S.laissees].filter((x) => x !== id)); }
+    garder();
     const l = G.cochees(g, s.coches);
     dit.textContent = `${R.pl(l.length, 'paiement coché')} sur ${g.lignes.length}, ${R.eur(G.total(l))}`;
     dessiner();
@@ -198,11 +208,11 @@
     if (a !== 'annuler') S.confirme = '';
     if (a === 'retour') { if (S.ecran !== 'accueil') return accueil(); location.href = RETOUR; return undefined; }
     if (a === 'une') { location.href = `/sans-justificatif?an=${an}`; return undefined; }
-    if (a === 'ouvrir') { garderSaisie(); location.href = `/sans-justificatif?an=${an}&d=${encodeURIComponent(id)}`; return undefined; }
+    if (a === 'ouvrir') { location.href = `/sans-justificatif?an=${an}&d=${encodeURIComponent(id)}`; return undefined; }
     if (a === 'cocher') return cocher(id);
-    if (a === 'dire') { saisie(groupe())[b.dataset.c] = b.dataset.v; return dessiner(); }
+    if (a === 'dire') { saisie(groupe())[b.dataset.c] = b.dataset.v; garder(); return dessiner(); }
     if (a === 'valider' || a === 'ne-pas') return choisir(a === 'valider');
-    if (a === 'tard') { S.passes.add(S.cle); return suite(); }
+    if (a === 'tard') { S.passes.add(S.cle); garder(); return suite(); }
     if (a === 'suivant') return suite();
     if (a === 'annuler') {
       if (S.confirme !== id) { S.confirme = id; verrou = Date.now() + VERROU; return dessiner(); }
@@ -222,11 +232,9 @@
   });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.repeat) ev.preventDefault(); }); // touche tenue : un seul appui
   addEventListener('popstate', (ev) => { if (envoi) return; S.message = null; reprendre(ev.state); if (S.vue && app.querySelector('.panneau')) montrer(); });
-  addEventListener('pagehide', garderSaisie);
   addEventListener('pageshow', (ev) => { if (ev.persisted) location.reload(); });
 
-  const garde = history.state;
-  reprendre(garde);
-  if (garde && garde.e === 'groupe' && garde.s && Array.isArray(garde.s.coches)) S.saisies.set(garde.c, { coches: new Set(garde.s.coches), bien: garde.s.bien ?? null, nature: garde.s.nature ?? null });
+  retrouver();
+  reprendre(history.state);
   relire();
 })();

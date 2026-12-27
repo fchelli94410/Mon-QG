@@ -62,8 +62,10 @@
   /** premier groupe sans choix ni « Plus tard », ou null */
   const suivant = (vue, ordreVu, passes) => { const t = tries(vue), l = groupes(vue); return ordreVu.find((c) => !t.has(c) && !passes.has(c) && l.some((g) => g.cle === c)) ?? null; };
 
-  /** lignes cochées à l'ouverture d'un groupe : jamais un motif imprimé ni un bénéficiaire que le libellé ne dit pas ; aucune si le groupe a déjà un choix : ce qui reste a été décoché */
-  const cocheesDavance = (vue, g) => new Set(g.lignes.filter((d) => d.tri === 'cocher' && !d.seul && !tries(vue).has(g.cle)).slice(0, LOT_MAX).map((d) => d.id));
+  /** lignes cochées à l'ouverture d'un groupe : jamais un motif imprimé ni un bénéficiaire que le libellé ne dit pas ; aucune si le groupe a déjà un choix
+   *  (même devenu validable ou non depuis) : ce qui reste a été décoché ; ni une ligne décochée à la main pendant la visite (laissees) */
+  const sansFin = (cle) => cle.slice(0, cle.lastIndexOf('|'));
+  const cocheesDavance = (vue, g, laissees = new Set()) => new Set(g.lignes.filter((d) => d.tri === 'cocher' && !d.seul && !laissees.has(d.id) && ![...tries(vue)].some((c) => sansFin(c) === sansFin(g.cle))).slice(0, LOT_MAX).map((d) => d.id));
   /** coches gardées après une relecture : seulement les lignes encore à cocher ; une ligne nouvelle reste décochée */
   const garder = (g, coches) => new Set(g.lignes.filter((d) => d.tri === 'cocher' && coches.has(d.id)).slice(0, LOT_MAX).map((d) => d.id));
   const cochees = (g, coches) => g.lignes.filter((d) => coches.has(d.id));
@@ -77,14 +79,14 @@
 
   const MOYENS = { carte: 'Carte', virement: 'Virement', prelevement: 'Prélèvement', cheque: 'Chèque' };
   const lettres = (t) => String(t || '').toLowerCase().split(/\s+/).filter((m) => !/\d/.test(m)).join(' ');
-  /** libellés de la banque écrits sur chaque ligne quand ils ne disent pas tous la même chose, ou pour un numéro de chèque */
-  const libellesUtiles = (g) => ['cheque', 'sans-nom', 'reglage'].includes(genre(g.cle)) || new Set(g.lignes.map((d) => lettres(d.libelle))).size > 1;
+  /** libellés de la banque écrits sur chaque ligne : bénéficiaire pas reconnu, groupe des réglages, ou libellés qui ne disent pas tous la même chose */
+  const libellesUtiles = (g) => genre(g.cle) === 'reglage' || !g.cle.split('|')[1] || (genre(g.cle) !== 'virement' && new Set(g.lignes.map((d) => lettres(d.libelle))).size > 1);
   const jour = (iso, an) => { const t = R.dateFr(iso); return t.endsWith(` ${an}`) ? t.slice(0, -5) : t; };
   /** textes d'une ligne : date, détail, et ce qu'il faut lire avant */
   function ligne(d, g, an) {
     const moyen = Object.hasOwn(MOYENS, d.moyen || '') ? MOYENS[d.moyen] : 'Paiement';
     return { date: jour(d.date, an), detail: [moyen, d.motif ? `motif : ${d.motif}` : d.banque, d.date_achat && d.date_achat !== d.date ? `achat du ${jour(d.date_achat, an)}` : ''].filter(Boolean).join(', '),
-      libelle: libellesUtiles(g) && genre(g.cle) !== 'virement' ? R.libelle(d) : '', avant: d.tri === 'lire' ? (d.recherche.mails === 'montant-trouve' ? 'Un mail à lire avant' : 'Un document à lire avant') : '' };
+      libelle: libellesUtiles(g) ? R.libelle(d) : '', avant: d.tri === 'lire' ? (d.recherche.mails === 'montant-trouve' ? 'Un mail à lire avant' : 'Un document à lire avant') : '' };
   }
   const TITRES = { virement: 'Virements', cheque: 'Chèques', 'sans-nom': 'Paiements sans nom' };
   const titreEcran = (g) => (g.valider ? 'Dépenses à valider' : Object.hasOwn(TITRES, genre(g.cle)) ? TITRES[genre(g.cle)] : 'Dépenses à trier');
@@ -98,6 +100,9 @@
   }
   /** corps d'une annulation, 200 lignes au plus ; le : date du choix affiché, un choix plus récent n'est jamais annulé */
   const corpsAnnuler = (an, ids) => ({ an, lot: ids.slice(0, LOT_MAX).map((x) => ({ ligne: x.id, le: x.le })), annuler: true });
+
+  /** l'envoi resté en doute se voit dans la liste relue : même choix, même logement, même nature pour toutes ses lignes ; annulation : plus aucun de ces choix */
+  const abouti = (vue, c) => c.lot.every((x) => { const d = vue.decisions.find((y) => y.id === x.ligne); return c.annuler ? !d || d.le !== x.le : !!d && ['choix', 'bien', 'nature'].every((k) => (d[k] ?? null) === (c[k] ?? null)); });
 
   const VUS = ['comptee', 'pas-comptee', 'pas-calculee'];
   /** choix enregistrés, un rang par groupe et par choix ; ce que le calcul a refusé, ou un état inconnu, va dans « À revoir » @param {any} vue */
@@ -119,5 +124,5 @@
   /** état des comptes, vide s'ils sont à jour */
   const etat = (vue) => (vue.a_jour ? '' : ['appli-mise-a-jour', 'choix-a-calculer'].includes(vue.code) ? 'Les comptes seront refaits au prochain calcul.' : R.etat(vue.code));
 
-  racine.Justificatifs = { LOT_MAX, lire, total, groupes, nomEnListe, nomTrie, aProuver, carteProuver, prouver, raison, compte, ordre, suivant, cocheesDavance, garder, cochees, questions, manque, pret, ligne, titreEcran, raisons, corpsChoix, corpsAnnuler, choix, etat };
+  racine.Justificatifs = { LOT_MAX, lire, total, groupes, nomEnListe, nomTrie, aProuver, carteProuver, prouver, raison, compte, ordre, suivant, cocheesDavance, garder, cochees, questions, manque, pret, ligne, titreEcran, raisons, corpsChoix, corpsAnnuler, abouti, choix, etat };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -47,6 +47,7 @@ test('groupes : gros total d’abord, lignes par date ; à trier + à prouver = 
 test('coches : motif ou bénéficiaire pas dit jamais cochés, rien dans un groupe déjà trié ; relecture : ligne nouvelle décochée ; 200 au plus', () => {
   const v = vueDe({ depenses: [vir('a'), vir('b', { motif: 'peinture', seul: true }), vir('c', { tri: 'lire' }), vir('d')] }), [g] = G.groupes(v);
   assert.deepEqual(ids(G.cocheesDavance(v, g)), ['a', 'd']); assert.deepEqual(ids(G.cocheesDavance({ ...v, decisions: [dec('z')] }, g)), [], 'ce qui reste a été décoché');
+  assert.deepEqual(ids(G.cocheesDavance({ ...v, decisions: [dec('z', { groupe: { cle: V.replace(/n$/, 'v'), titre: 'X' } })] }, g)), [], 'même groupe devenu validable depuis'); assert.deepEqual(ids(G.cocheesDavance(v, g, new Set(['a']))), ['d'], 'décochée à la main');
   assert.deepEqual(ids(G.garder(g, new Set(['a', 'c', 'parti']))), ['a']);
   const w = vueDe({ depenses: Array.from({ length: LOT_MAX + 5 }, (_, i) => vir(String(i))) }), [h] = G.groupes(w); assert.equal(G.cocheesDavance(w, h).size, LOT_MAX); assert.equal(G.corpsAnnuler(AN, h.lignes.map((/** @type {any} */ x) => ({ id: x.id, le: LE }))).lot.length, LOT_MAX);
 });
@@ -64,10 +65,17 @@ test('lignes : date sans l’année en cours, motif, date d’achat, papier à l
   const l = (/** @type {any} */ d, autres = [d]) => G.ligne(d, G.groupes(vueDe({ depenses: autres }))[0], AN);
   assert.deepEqual(l(dep('a', { date: '2031-01-12' })), { date: '12 janvier', detail: 'Carte, Banque A', libelle: '', avant: '' });
   assert.equal(l(dep('a', { date: '2030-12-30' })).date, '30 décembre 2030'); assert.equal(l(dep('a', { date_achat: '2031-03-08' })).detail, 'Carte, Banque A, achat du 8 mars'); assert.equal(l(dep('a', { moyen: null, banque: null })).detail, 'Paiement');
+  const sans = vir('s', { libelle: 'VIREMENT EMIS WEB ZORGLUB', groupe: { cle: 'virement|||n', titre: 'Virements sans nom' } }); assert.equal(l(sans).libelle, sans.libelle); assert.equal(l(vir('b')).libelle, '');
   assert.equal(l(vir('b', { motif: 'peinture' })).detail, 'Virement, motif : peinture');
   assert.equal(l(dep('a', { tri: 'lire', recherche: { ...RIEN, mails: 'montant-trouve' } })).avant, 'Un mail à lire avant'); assert.equal(l(dep('a', { tri: 'lire', recherche: { ...RIEN, documents: 'possible' } })).avant, 'Un document à lire avant');
   const a = dep('a', { libelle: 'CARTE 10/03 DUPLO 12 MENUISERIE' }), b = dep('b', { libelle: 'CARTE 11/03 DUPLO 14 PLOMBERIE' }), c = dep('c', { libelle: 'CARTE 12/03 DUPLO 12 MENUISERIE' });
   assert.equal(l(a, [a, b]).libelle, a.libelle); assert.equal(l(a, [a, c]).libelle, ''); assert.equal(l(dep('x', { moyen: 'cheque', libelle: 'CHEQUE 12', groupe: { cle: 'cheque|||n', titre: 'Chèques' } })).libelle, 'CHEQUE 12');
+});
+
+test('envoi en doute : « enregistré » seulement si le même choix est dans la liste pour toutes ses lignes', () => {
+  const c = G.corpsChoix(AN, [dep('a'), dep('b')], { bien: 'b1', nature: 'internet' }), o = { choix: 'compter', bien: 'b1', nature: 'internet' }, vu = (/** @type {any[]} */ l, corps = c) => G.abouti(vueDe({ decisions: l }), corps);
+  assert.deepEqual([vu([dec('a', o), dec('b', o)]), vu([dec('a', o)]), vu([dec('a', o), dec('b')]), vu([dec('a', o), dec('b', { ...o, bien: 'b2' })])], [true, false, false, false]);
+  const r = G.corpsAnnuler(AN, [{ id: 'a', le: LE }]); assert.deepEqual([vu([], r), vu([dec('a')], r), vu([dec('a', { le: 'plus tard' })], r)], [true, false, true]);
 });
 
 test('ordre et compteurs : groupe entamé = trié, ses lignes restent à trier ; suivant saute choix et « Plus tard »', () => {
@@ -177,6 +185,31 @@ test('« Plus tard » : rien d’enregistré, groupe suivant, puis l’accueil ;
     await x.appuyer(PERSONNE); await x.titre('Virements'); await x.p.getByRole('button', { name: 'Plus tard' }).click({ delay: 0 }); await x.p.waitForTimeout(50); await x.titre('Virements'); // encore verrouillé
     await x.appuyer('Plus tard'); await x.titre('Dépenses à valider'); await x.p.goBack(); await x.titre('Virements'); await x.p.goForward(); await x.titre('Dépenses à valider');
     await x.appuyer('Plus tard'); await x.titre(`Justificatifs ${AN}`); assert.match(await x.texte(), /À trier\s+8/); assert.equal(x.posts.length, 0); await x.appuyer('Retour'); await x.voir('ailleurs');
+  } finally { await x.fin(); }
+});
+
+test('rechargement, retour et « Plus tard » : une ligne décochée ne revient jamais cochée', saut, async () => {
+  const x = await ouvrir(MAQUETTE);
+  try {
+    await x.appuyer(PERSONNE); await x.titre('Virements'); await x.cocher(0); await x.voir('3 paiements cochés sur 5'); await x.p.reload(); await x.titre('Virements'); assert.deepEqual(await x.cases(), [false, true, false, true, true]);
+    await x.appuyer('Plus tard'); await x.titre('Dépenses à valider'); await x.appuyer(/^9 juin/); await x.voir('un mail au même montant'); await x.appuyer('Plus tard'); await x.titre('Dépenses à valider'); await x.p.goBack(); await x.titre('Virements'); assert.deepEqual(await x.cases(), [false, true, false, true, true]);
+    await x.appuyer('Ne pas compter les 3'); await x.titre('Choix enregistrés'); assert.deepEqual(x.posts[0].lot.map((/** @type {any} */ y) => y.ligne), [2, 4, 5].map(idDe)); await x.appuyer(/^Annuler/); await x.appuyer(/^Confirmer/); await x.voir('0 sur 2'); await x.appuyer('Retour'); await x.appuyer(PERSONNE); assert.deepEqual(await x.cases(), [false, true, false, true, true]);
+  } finally { await x.fin(); }
+});
+
+test('liste devenue indisponible sur « À prouver » : dit, jamais « rien » ; groupe fait seulement d’un mail à lire ; dépense ouverte avec un papier possible : raison dite', saut, async () => {
+  const x = await ouvrir({ lignes: [P(1, -900, { regle: IMPOT }), achat(2, '2031-02-06', -720), P(3, -700, { verdict: { pieces: ['p'] } })], recherche: { 2: { etat: 'montant-dans-un-mail', complet: false, avec: 1 } } });
+  try {
+    await x.appuyer(/^POULPE/); await x.titre('Dépenses à valider'); assert.deepEqual([await x.cases(), await x.p.locator('.puce').count(), await x.bouton('Ne pas compter').count()], [[], 0, 0]); await x.appuyer('Plus tard');
+    await x.appuyer(/^Impôts/); await x.titre('À prouver'); x.etat.get = { avant: [200, { an: AN, a_jour: false, code: 'a-recalculer', depenses: null, decisions: [], charges: null, biens: [], natures: [] }] }; await x.p.reload(); await x.voir('Les comptes ont changé, ils doivent être recalculés.'); assert.doesNotMatch(await x.texte(), /[Rr]ien à/);
+    await x.p.goto(`${x.base}/sans-justificatif?an=${AN}&d=${encodeURIComponent(idDe(3))}`); x.etat.get = null; await x.p.reload(); await x.voir('Choix impossible pour cette dépense : un justificatif possible est à relier.');
+  } finally { await x.fin(); }
+});
+
+test('refus parce que les comptes ont changé : la vraie raison, jamais « à vérifier »', saut, async () => {
+  const x = await ouvrir(MAQUETTE);
+  try {
+    await x.appuyer(PERSONNE); await x.titre('Virements'); x.etat.post = { avant: [409, { ok: false, code: 'a-recalculer' }] }; await x.appuyer('Ne pas compter les 4'); await x.voir('Rien n’est enregistré'); await x.voir('Les comptes ont changé, ils doivent être recalculés.'); assert.doesNotMatch(await x.texte(), /à vérifier/);
   } finally { await x.fin(); }
 });
 
