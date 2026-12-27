@@ -1,6 +1,6 @@
 {
  "lot": "A77g6a-3",
- "code": "ce1cf0d2a5bdcc2920e3b3ced61ece84b79ad4d6",
+ "code": "fec3b71b97e9577b66248324dc06e7123bbbf4f4",
  "cas": [
   {
    "cas": "Papier scanné tard, daté après le seuil ou avant l'exercice, non rangé dans le dossier annuel de l'exercice",
@@ -135,7 +135,7 @@
   {
    "cas": "Liste absente, vide, sans aucun fichier du dossier annuel de son année, ou faite avant le seuil",
    "conforme": true,
-   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « liste … absente, illisible, vide, sans dossier annuel, faite avant le seuil : non close, cause par liste » : une cause par liste."
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « liste … absente, illisible, vide, sans dossier annuel, faite avant le seuil : non close, cause par liste » : une cause par liste. Essai « liste dont un fichier n'a pas de nom ou de dossier en texte … » : liste-illisible, non close ; fichier rangé sans tableau de pièces : cles-rangees-illisibles."
   },
   {
    "cas": "Exercice en cours, seuil pas encore passé",
@@ -180,7 +180,7 @@
   {
    "cas": "Pièce de l'exercice sans texte dans la lecture de l'exercice, dont le texte n'arrive que par la lecture de l'année suivante",
    "conforme": true,
-   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « texte d'une pièce de N venu seulement de la lecture de N+1 : jamais donné aux dettes » : dettes, à part et citations de la pièce identiques à un calcul sans la lecture de N+1 (vu rouge avant la correction)."
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « texte d'une pièce de N venu seulement de la lecture de N+1 : jamais donné aux dettes » : dettes, à part et citations de la pièce identiques à un calcul sans la lecture de N+1 (vu rouge avant la correction). Limite : si une pièce de N et un fichier de N+1 ont la même empreinte, le texte lu pour N+1 passe ; sans effet sur le 401 (le jugement des dettes ne lit aucun texte), seulement sur la liste de l'année suivante (408), écart permis."
   },
   {
    "cas": "Ticket de décembre rangé sous l'année suivante",
