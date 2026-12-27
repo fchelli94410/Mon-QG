@@ -1,0 +1,101 @@
+{
+ "lot": "g4-banque-2",
+ "code": "49af6fd6f99eb7ed1c81115ddafadfbcc14e3bed",
+ "cas": [
+  {
+   "cas": "Crédit sur une ligne classée perso ou hors LMNP, « recette à justifier » (cas fréquent en 2025)",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js « recette à justifier … » : crédit perso, hors LMNP et règle perso au crédit → nature-non-lue, ref = source ; vraies données 2025 (base-journal-lmnp du 24/12, lecture seule) : toutes les lignes « recette à justifier » sortent de cette branche, donc nature-non-lue"
+  },
+  {
+   "cas": "Débit sur une ligne perso : prouvé contre le 108",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js même test : débit perso reliee, sans champ causes"
+  },
+  {
+   "cas": "Virement interne dont l'autre moitié manque, texte par défaut",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js « virement interne … » : sans autre moitié → controle-non-fait ; vraies données : toutes les lignes « virement interne : compte en face absent » portent le texte par défaut → controle-non-fait"
+  },
+  {
+   "cas": "Virement interne apparié, vers un livret ou annulé",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js même test : paire entre deux comptes suivis reliee, sans cause ; livret et annulé passent par le même chemin prouvé (inchangé)"
+  },
+  {
+   "cas": "Réglage des virements illisible (REGLAGE_ILLISIBLE) ; autre texte rendu par le juge des virements",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js « table des virements internes » et « garde » : REGLAGE_ILLISIBLE et texte par défaut → controle-non-fait, autre texte → cause-inconnue ; deux sorties de raison comptées dans virements-internes.js ; réglage illisible injecté dans le journal → controle-non-fait"
+  },
+  {
+   "cas": "Virement d'une plateforme à lettrer, relevé de l'intermédiaire à lettrer",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js « intermédiaire … » : à lettrer → controle-non-fait ; vraies données : toutes les lignes « relevé de l'intermédiaire à lettrer » → controle-non-fait"
+  },
+  {
+   "cas": "Même virement lettré avec son document (lettrage-statut.js)",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js même test : ligne citée dans lettres → reliee sans cause ; tests/compta-lotA77ls.test.js (ligne 48 déclarée) vert"
+  },
+  {
+   "cas": "Échéance d'un prêt hors bilan (prêt sans compte)",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js « prêts : … » : comptes: [] → autre-regime, raison « prêt hors bilan » inchangée ; vraies données : le seul prêt déclaré sans compte dans config/classement.json a comptes: [] → autre-regime pour ses lignes"
+  },
+  {
+   "cas": "Prêt déclaré sans champ comptes (donnée absente)",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js même test : prêt sans champ comptes → controle-non-fait"
+  },
+  {
+   "cas": "Prêt à plusieurs comptes ou comptes illisibles : le partage des prêts refuse et ajoute son texte à la raison",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js « prêts refusés par le partage » : plusieurs comptes → detail-a-sortir puis cause-inconnue ; comptes illisibles → controle-non-fait puis cause-inconnue ; raison complétée par « ; »"
+  },
+  {
+   "cas": "Ligne absente du classement ou classement différent, dont le classement porte une règle de prêt : raison complétée par le partage (débit pas écrit à son compte, aucune échéance ce jour-là)",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js « ligne au classement différent portant une règle de prêt » : raison complétée par « échéanciers non fournis » → controle-non-fait puis cause-inconnue"
+  },
+  {
+   "cas": "Achat de carte classé perso au crédit (remboursement), interne, prêt ou intermédiaire",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js « achats de carte … » : parts perso au crédit, interne, prêt hors bilan, intermédiaire → a-prouver sans champ causes"
+  },
+  {
+   "cas": "Échéance entière d'un prêt au bilan, partagée ou non par journal-prets.js",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js « échéance entière d'un prêt au bilan, partage refusé » : a-prouver sans cause"
+  },
+  {
+   "cas": "Prêt inconnu, comptes du prêt illisibles, intermédiaire sans compte, règle sans compte, classement différent des règles",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js « prêts : … » et « règle sans compte … » : prêt inconnu, comptes illisibles, intermédiaire sans compte, règle sans compte (lmnp sans compte, type piece classé), règle inconnue et compte différent → controle-non-fait"
+  },
+  {
+   "cas": "Prêt à plusieurs comptes",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js « prêts refusés par le partage » : detail-a-sortir en premier"
+  },
+  {
+   "cas": "Ligne absente du classement, identifiant en double au classement, classement différent de la ligne imprimée (montant, date, parts ou numéros)",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js « unitesDe … » : les quatre textes → controle-non-fait, ref = source, bloque ; vraies données 2025 : aucune ligne de ces textes au 24/12"
+  },
+  {
+   "cas": "Unité a-prouver du classement (raison venue du classement), ligne à règle LMNP avec réserves, pièce reliée, annulée, décision, part de carte",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js « hors lot inchangé » : a-prouver du classement, règle LMNP, annulée → aucune cause ; égalité des journaux hors causes (copie hors dépôt du script d'égalité) : égal à la référence prise sur la fiche"
+  },
+  {
+   "cas": "Ligne « pièce attendue » (lot g4-verdicts-1)",
+   "conforme": true,
+   "resultat": "tests/g4-banque-2.test.js « ligne pièce attendue » : nature-non-lue seul ; tests/g4-verdicts-1.test.js vert"
+  },
+  {
+   "cas": "Vraies lignes 2025 de ces branches (base du dernier passage, lecture seule)",
+   "conforme": true,
+   "resultat": "lecture seule de base-journal-lmnp:2025 (24/12, journal-lmnp-17) : les lignes de banque à prouver de ces branches portent quatre textes (recette à justifier, virement interne compte en face absent, relevé de l'intermédiaire à lettrer, prêt hors bilan) ; aucune ligne des textes de unitesDe, des prêts inconnus, illisibles ou à plusieurs comptes ; avec la table du lot chacune a une cause : nature-non-lue, controle-non-fait, controle-non-fait, autre-regime ; nombres réels hors du dépôt"
+  }
+ ]
+}
