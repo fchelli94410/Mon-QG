@@ -1,6 +1,6 @@
 // Lot ouverture-source-1 : lit en base, en lecture seule, ce qu'il faut pour citer la source des ouvertures de banque
-// (compta/preuves/ouverture-source.js). Une lecture ratée remonte à l'appelant. Pas encore branché : l'écriture d'ouverture du journal
-// de la location meublée la citera.
+// (compta/preuves/ouverture-source.js). Une lecture ratée remonte à l'appelant. Rangé avec le journal de la location meublée,
+// rubrique « ouverture_banque » (lot ouverture-source-2, api/_compta_journal_lmnp.js).
 import { rest, comptesDe } from './_compta_journal.js';
 import { configReleves, nomJeu } from './_compta_faits_releves.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
@@ -11,8 +11,9 @@ async function lignesDuReleve(sha, base) {
   const out = [];
   for (let o = 0; ; o += 1000) {
     const p = await base(`compta_lignes?releve=eq.${sha}&version_lecteur=eq.${encodeURIComponent(VERSION_LECTEUR)}&select=page,rang,date_op,montant&order=rang&limit=1000&offset=${o}`);
-    if (!Array.isArray(p) || p.some((l) => !l)) throw new Error('opérations du relevé illisibles');
-    out.push(...p.map((l) => ({ page: l.page ?? null, rang: Number(l.rang), date: String(l.date_op), montant: l.montant == null ? NaN : Number(l.montant) })));
+    if (!Array.isArray(p)) throw new Error('opérations du relevé illisibles');
+    // opération vide : illisible pour ce compte (« inconnue »), jamais une panne qui empêche de ranger le journal
+    out.push(...p.map((l) => ({ page: l?.page ?? null, rang: Number(l?.rang), date: String(l?.date_op), montant: l?.montant == null ? NaN : Number(l.montant) })));
     if (p.length < 1000) return out;
   }
 }
