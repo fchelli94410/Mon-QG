@@ -13,8 +13,10 @@ test('PLAN-RECONSTRUCTION : le plan existe et les consignes (CLAUDE.md, lire_en_
   }
 });
 
-test('PLAN-RECONSTRUCTION : aucun montant au centime dans le plan (dépôt public)', () => {
-  assert.doesNotMatch(lire('docs/PLAN-RECONSTRUCTION.md'), /\d,\d\d\s*€/);
+test('PLAN-RECONSTRUCTION : aucun montant au centime dans le plan ni dans son journal (dépôt public)', () => {
+  for (const f of ['docs/PLAN-RECONSTRUCTION.md', 'docs/PLAN-RECONSTRUCTION-AVANCEMENT.md']) {
+    assert.doesNotMatch(lire(f), /\d,\d\d\s*€/, f);
+  }
 });
 
 test('PLAN-RECONSTRUCTION étape 0 : le connecteur n’annonce ni n’accepte aucun outil d’écriture compta', async () => {
