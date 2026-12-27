@@ -1,11 +1,11 @@
 {
  "lot": "ecrans-duree-1",
- "code": "7042f246d102a4eddc6fa04a03a50ae3ecdf19ae",
+ "code": "e95d0b46e6d026a8f204fc8628cd033b03ea812b",
  "cas": [
   {
    "cas": "Tous les fichiers d'écran réussis, deux à la fois",
    "conforme": true,
-   "resultat": "Programme entier lancé ici le 27/12/2026 : 209 réussis, 0 sauté, 334 s, sur quatre cœurs ; la durée en recette reste à lire"
+   "resultat": "Programme entier lancé ici le 27/12/2026 : 209 réussis, 0 sauté, 336 s sur la version fusionnée avec la recette, sur quatre cœurs ; la durée en recette reste à lire"
   },
   {
    "cas": "Un essai rouge dans un des deux fichiers lancés ensemble",
@@ -30,7 +30,7 @@
   {
    "cas": "Deux fichiers ouverts ensemble, chacun avec son serveur local et ses données inventées",
    "conforme": true,
-   "resultat": "Programme entier lancé deux fois ici à deux fichiers à la fois : 209 réussis les deux fois, comme l'un après l'autre ; ports et dossiers vérifiés par le relecteur de la fiche"
+   "resultat": "Programme entier lancé trois fois ici à deux fichiers à la fois : 209 réussis à chaque fois, comme l'un après l'autre ; ports et dossiers vérifiés par le relecteur de la fiche"
   },
   {
    "cas": "Programme arrêté par autre chose que la limite (mémoire, arrêt extérieur, sortie trop longue)",
