@@ -12,6 +12,7 @@ const INTERMEDIAIRES = robots('intermediaires');
 const GARDE = robots('garde');
 const ARCHIVE = robots('archive');
 const ACCES = robots('acces');
+const NOTER = robots('noter');
 
 /** op → workflows permis ; une op absente de la table est refusée */
 export const ACCES_COMPTA = Object.freeze({
@@ -42,6 +43,7 @@ export const ACCES_COMPTA = Object.freeze({
   // lot 9.1 : garde compta (lecture seule, mesure) ; le garde n'ouvre aucune autre op
   gardecompta: GARDE,
   lecturecode: ACCES, // lot secours-lecture-2 : connexion en lecture de l'appli de secours (api/_ms_lecture.js) ; ce robot n'ouvre aucune autre op
+  noterattente: NOTER, // lot noter-secours-1 : pièces déjà lues, rangées par ajout (api/_compta_noter_attente.js) ; ce robot n'ouvre aucune autre op
   archive: ARCHIVE // lot 74a-archive : copies de sécurité des pièces, robot « Archive des pièces » ; ce robot n'ouvre aucune autre op
 });
 
