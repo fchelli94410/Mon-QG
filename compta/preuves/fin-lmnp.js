@@ -45,6 +45,9 @@
 // les cessions, rangé dans completude.fec. Lignes de banque reçues rapprochées du jeu « releves » (completude.js › banqueDuJeu : somme
 // des lignes de chaque compte = solde au 31/12 − solde d'ouverture) : une banque vide ou partielle n'est jamais « complète ». Les pages du juge sont suivies par liasseAJour (juge_sha), la version entre dans les sources.
 // Lot A-26-impots (22/12/2026, action 26) : impôts et taxes depuis les avis (impots-taxes.js) rangés dans fin_lmnp.impots ; panne à part.
+// Lot d7-abritel-rapports-2 (27/12/2026, étape 77) : rapports de paiement Abritel (pièces du jeu actif « taxe-tva » de l'exercice, faits
+// déjà rangés) et n° de tous les faits des documents du jeu actif « abritel » (export « Revenus ») passés aux séjours à recevoir ; clés
+// des deux jeux dans les sources (taxe_tva_jeu, abritel_jeu) ; panne de lecture = « non-lu », le reste calculé comme avant.
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { aNouveauxLmnp, VERSION_OUVERTURE } from './a-nouveaux.js';
@@ -67,6 +70,7 @@ import { BIENS_LMNP, QUOTE_PART_A_PROUVER } from './config-lmnp.js';
 import { FIN_LMNP_BRUT, LMNP_BRUT as LMNP } from '../../api/_brut.js';
 import { siLu } from '../../api/_prive.js';
 import { lireLignesCodes, lireRenvois, RANGEES_2033C, CODES_RENVOIS } from './liasse-pages.js';
+import { LECTEUR_TAXE } from '../../api/_compta_faits_taxe.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json');
@@ -87,6 +91,8 @@ export function texteErreur(x, defaut) {
 }
 const JEU_RELEVES = 'releves'; // = api/_compta_faits_releves.js › nomJeu('LMNP') (test tests/compta-lotA5a1e.test.js)
 const JEU_STATUT = 'statutbic'; // jeu du statut du loueur (compta/faits/statut-bic.js)
+// lot d7-abritel-rapports-2 : jeu des relevés de taxe (api/_compta_faits_taxe.js) et sorte des rapports de paiement Abritel (config/taxe-tva.json)
+const JEU_TAXE = 'taxe-tva', JEU_ABRITEL = 'abritel', SORTE_PAIEMENTS = req('../../config/taxe-tva.json').taxeSejour.plateformes.abritel.paiements;
 const INTER = req('../../config/intermediaires.json');
 const REGLES_LIASSE = req('../../config/liasse_is.json'); // règles des cases (fec-complet.js)
 const EMPREINTE_CFG = siLu(() => empreinteCanonique([FIN_LMNP_BRUT, REGLES_LIASSE, INTER, LMNP, req('../../config/comptes-suivis.json')]));
@@ -97,10 +103,21 @@ const GERANTS = /** @type {string[]} */ (SOURCES_G.map((/** @type {any} */ s) =>
 const CR = CFG.acquisitions.completude.comptes_rendus, TYPES_EXCLUS = /** @type {string[]} */ (CR.types_exclus || []);
 // correction de la 1re relecture « non » (M1) : définition partagée (config-lmnp.js) ; absente = undefined (quote-part-non-fournie)
 
-/** signature des sources de fin_lmnp (aucun montant) @param {{ fecPrecJeu: string | null, nuitsJeu: string | null, statutJeu: string | null, relevesJeu: string | null, precA: string | null, gerants: Record<string, string | null> }} e */
-function sources({ fecPrecJeu, nuitsJeu, statutJeu, relevesJeu, precA, gerants }) {
+/** signature des sources de fin_lmnp (aucun montant) @param {{ fecPrecJeu: string | null, nuitsJeu: string | null, statutJeu: string | null, relevesJeu: string | null, precA: string | null, gerants: Record<string, string | null>,
+ *   taxeJeu?: string | null, abritelJeu?: string | null }} e */
+function sources({ fecPrecJeu, nuitsJeu, statutJeu, relevesJeu, precA, gerants, taxeJeu = null, abritelJeu = null }) {
   return { versions: [VERSION_OUVERTURE, VERSION_CESSIONS, VERSION_PART_PRIVEE, VERSION_ACQUISITIONS, VERSION_COMPLETUDE, VERSION_FEC_COMPLET, VERSION_IMPOTS, VERSION_SEJOURS_A_RECEVOIR, VERSION_DOTATIONS, VERSION_CHARGES_AVANCE, VERSION_DETTES_CLOTURE, VERSION_LIMITE_39C, VERSION_SORTIES, VERSION_IMMEUBLES], config: EMPREINTE_CFG, fec_prec_jeu: fecPrecJeu, nuits_jeu: nuitsJeu, statut_jeu: statutJeu, releves_jeu: relevesJeu,
-    page_2033a: typeof precA === 'string' ? sha(precA) : null, gerants };
+    page_2033a: typeof precA === 'string' ? sha(precA) : null, gerants, taxe_tva_jeu: taxeJeu, abritel_jeu: abritelJeu };
+}
+/** lot d7-abritel-rapports-2 : rapports de paiement Abritel du jeu « taxe-tva » (faits relus en base, jamais le fichier) et n° des faits du
+ * jeu « abritel » ; jeu absent = null (dit par le calcul) ; panne = exception (« non-lu ») @param {any} fx @param {number} an */
+async function rapportsAbritelDe(fx, an) {
+  const [t, a] = await Promise.all([fx.jeuActif(JEU_TAXE, an), fx.jeuActif(JEU_ABRITEL, an)]);
+  const ps = t && t.valeur && t.valeur.entrees && Array.isArray(t.valeur.entrees.pieces) ? t.valeur.entrees.pieces.filter((/** @type {any} */ p) => p && p.sorte === SORTE_PAIEMENTS) : null;
+  const pieces = ps ? await Promise.all(ps.map(async (/** @type {any} */ p) => ({ ...p, illisible: p.illisible || (p.doc ? null : 'pièce sans document'), faits: p.doc && !p.illisible ? await fx.faitsDuDoc(LECTEUR_TAXE.typeDe(p.sorte), p.doc, { max: 50000 }) : [] }))) : null;
+  const docs = a && a.valeur ? (Array.isArray(a.valeur.docs) ? a.valeur.docs : null) : null;
+  const numeros = docs ? (await Promise.all(docs.map((/** @type {any} */ d) => fx.faitsDuDoc(JEU_ABRITEL, d.doc, { max: 50000 })))).flat().map((/** @type {any} */ x) => String((x && x[1] && x[1].reference) || '')).filter(Boolean) : null;
+  return { jeux: { taxe: t ? t.cle : null, abritel: a ? a.cle : null }, entree: { pieces, numeros } };
 }
 /** lot A-5a-3 : lignes des comptes rendus des gérants (jeux actifs) ; jeu sans tableau de lignes ou panne = illisible (null), jamais [] en silence ;
  * lot A-5a-4 : valeur de chaque jeu actif (complétude), prise seulement si c'est le même jeu que celui des lignes (sinon null : non prouvé)
@@ -145,8 +162,8 @@ export function erreurAcquisitions(f) {
 export async function signatureFinLmnp({ fx, an, precA }) {
   if (!fx) return empreinteCanonique(sources({ fecPrecJeu: null, nuitsJeu: null, statutJeu: null, relevesJeu: null, precA, gerants: (await gerantsDe(null, an)).jeux }));
   try {
-    const [a, n, s, r, g] = await Promise.all([fx.jeuActif('fec', an - 1), fx.jeuActif('nuits', an), fx.jeuActif(JEU_STATUT, an), fx.jeuActif(JEU_RELEVES, an), gerantsDe(fx, an)]);
-    return empreinteCanonique(sources({ fecPrecJeu: a ? a.cle : null, nuitsJeu: n ? n.cle : null, statutJeu: s ? s.cle : null, relevesJeu: r ? r.cle : null, precA, gerants: g.jeux }));
+    const [a, n, s, r, g, t, ab] = await Promise.all([fx.jeuActif('fec', an - 1), fx.jeuActif('nuits', an), fx.jeuActif(JEU_STATUT, an), fx.jeuActif(JEU_RELEVES, an), gerantsDe(fx, an), fx.jeuActif(JEU_TAXE, an), fx.jeuActif(JEU_ABRITEL, an)]);
+    return empreinteCanonique(sources({ fecPrecJeu: a ? a.cle : null, nuitsJeu: n ? n.cle : null, statutJeu: s ? s.cle : null, relevesJeu: r ? r.cle : null, precA, gerants: g.jeux, taxeJeu: t ? t.cle : null, abritelJeu: ab ? ab.cle : null }));
   } catch { return null; }
 }
 
@@ -178,7 +195,8 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
   declarationsGerants = CR.biens, plusRecentes = [], impotsDe = impotsSur, dotationsDe = dotationsSur, controler = controlerAcquisitions, lireTextes = null, lireSuivantes = null }) {
   /** @type {string[]} */ const erreurs = [];
   let fecPrec = null, nuits = null, statut = null;
-  /** @type {string | null} */ let fecPrecJeu = null, nuitsJeu = null, statutJeu = null, relevesJeu = null;
+  /** @type {string | null} */ let fecPrecJeu = null, nuitsJeu = null, statutJeu = null, relevesJeu = null, taxeJeu = null, abritelJeu = null;
+  /** @type {any} */ let rapportsAbritel = null; // lot d7-abritel-rapports-2 : null = non lu (panne), dit par le calcul
   let banqueComplete = false;
   /** @type {any} */ let faitsSejours = null;
   /** @type {any} */ let relevesValeur = null;
@@ -196,6 +214,8 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
     try { const n = await fx.jeuActif('nuits', an); nuitsJeu = n ? n.cle : null; nuits = n && n.valeur ? n.valeur : null; } catch { nuitsJeu = 'non-lu'; erreurs.push('jeu « nuits » non lu'); }
     // lot A24b : versements des séjours ; panne = empreinte « non-lu », refait au passage suivant
     try { faitsSejours = await lireFaitsSejours(fx, nuits); } catch { nuitsJeu = 'non-lu'; erreurs.push('versements des séjours non lus'); }
+    // lot d7-abritel-rapports-2 : panne = empreintes « non-lu », refait au passage d'après ; les séjours du jeu « nuits » restent calculés
+    try { const x = await rapportsAbritelDe(fx, an); taxeJeu = x.jeux.taxe; abritelJeu = x.jeux.abritel; rapportsAbritel = x.entree; } catch { taxeJeu = 'non-lu'; abritelJeu = 'non-lu'; erreurs.push('rapports de paiement Abritel non lus'); }
     // lot A25 : statut du loueur, dont dépend la méthode de la part privée
     try { const s = await fx.jeuActif(JEU_STATUT, an); statutJeu = s ? s.cle : null; statut = s && s.valeur ? s.valeur : null; } catch { statutJeu = 'non-lu'; erreurs.push('jeu du statut du loueur non lu'); }
   }
@@ -209,7 +229,7 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
   // lot A24g : mouvements d'après la clôture, relus à chaque passage ; panne ou absence = aucune dette affirmée
   /** @type {any[] | null} */ let suivantes = null; let suivantesEnPanne = false;
   try { suivantes = lireSuivantes ? await lireSuivantes() : null; } catch { suivantesEnPanne = true; erreurs.push('banque de l\'année suivante non lue'); }
-  const src = { ...sources({ fecPrecJeu, nuitsJeu, statutJeu, relevesJeu, precA, gerants: ger.jeux }), ...(lireTextes && !textes ? { textes_pieces: 'non-lu' } : {}) }, sources_sha = empreinteCanonique(src);
+  const src = { ...sources({ fecPrecJeu, nuitsJeu, statutJeu, relevesJeu, precA, gerants: ger.jeux, taxeJeu, abritelJeu }), ...(lireTextes && !textes ? { textes_pieces: 'non-lu' } : {}) }, sources_sha = empreinteCanonique(src);
   try {
     const ouverture = aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec, pagePrec: precA });
     const part_privee = Object.fromEntries(Object.entries(biens).map(([b, cfg]) => [b, partPriveeLmnp({ an, bien: b, nuits, fec, statut, cfg })]));
@@ -227,7 +247,7 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
     const acquisitions = !ac ? { erreur: 'faits des gérants illisibles ou base des faits absente : acquisitions non calculées' } : ac.erreur ? ac : { ...ac, gerants_sans_jeu: sansJeu };
     const impots = impotsDe({ an, pieces, liens, lignes, fec, journauxOuverture, biens: (Array.isArray(biensLmnp) ? biensLmnp : []).filter((/** @type {any} */ b) => b && !TYPES_EXCLUS.includes(b.type)), quotePart: quotePartLmnp, banqueComplete });
     if (impots.erreur) erreurs.push(impots.erreur);
-    const sejours_a_recevoir = faitsSejours ? sejoursARecevoirSur({ an, fec, journauxOuverture, nuits, faits: faitsSejours, lignes, banqueComplete, suivantes }) /* lot A77s */ : { erreur: 'versements des séjours non lus' }; // lot A24b (action 24)
+    const sejours_a_recevoir = faitsSejours ? sejoursARecevoirSur({ an, fec, journauxOuverture, nuits, faits: faitsSejours, lignes, banqueComplete, suivantes, rapportsAbritel }) /* lot A77s */ : { erreur: 'versements des séjours non lus' }; // lot A24b (action 24)
     // lot A24d (action 24) : charges payées d'avance (486) ; immobilisations = pièces des acquisitions contrôlées, sinon aucun total
     const immobilisations = Array.isArray(acquisitions.acquisitions) ? acquisitions.acquisitions.map((/** @type {any} */ a) => a.piece).filter(Boolean) : null;
     const entreesTextes = { an, fec, journauxOuverture, pieces, liens, lignes, biens: biensLmnp, quotePart: quotePartLmnp, textes, immobilisations };

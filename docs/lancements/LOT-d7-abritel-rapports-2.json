@@ -1,0 +1,145 @@
+{
+  "lot": "d7-abritel-rapports-2",
+  "demande": [
+    "Coordinateur, étape 77, morceau d7 (24/12/2026) : somme due par les plateformes au 31/12 de l'exercice ; un séjour Abritel d'un bien, une nuit en N, versé en N+1, est absent des recettes et du 418 de l'appli : le faire entrer.",
+    "Coordinateur : faire entrer les séjours des rapports de paiement Abritel (déjà en base) dans le calcul existant des séjours à recevoir, sans second calcul du même chiffre.",
+    "Coordinateur : aucun double compte avec l'export « Revenus » (dédoublonnage par numéro de réservation) ; remboursé = net nul ; banque de l'année suivante incomplète = rien au 418, cause dite ; ambigu = rien.",
+    "Coordinateur : reprendre tous les restes exigés par le 2e relecteur du lot abritel-rapports-1 (mis de côté après deux « non » avant code) : date de versement = date de la ligne de banque, banque de l'exercice non prouvée complète = rien au 418, recherche après A77s et la boucle en_transit avec le même ensemble « prises », deux candidats pour une ligne = ambigu ; clé du jeu abritel dans les sources ; exclure les numéros de tous les faits « Revenus », à prouver compris."
+  ],
+  "existant": "Cherché dans compta/, api/, config/, tests/ et les fichiers privés de préparation du projet (cas réels d7 et abritel-rapports, fiche mise de côté). Réutilisé sans changer le résultat : faits « paiement-abritel » (compta/faits/releves-taxe.js › faitsPaiementsAbritel, lot A-55d ; ligne « Paiement par lot » déjà écartée à la lecture) des pièces de sorte « paiements-abritel » du jeu actif « taxe-tva » de l'exercice (entrees.pieces, avec leur bien de dossier ; rapports de l'exercice et de l'an d'avant, config/taxe-tva.json › pieces) ; règles du rapport déjà écrites dans compta/faits/taxe-releves.js › preuvePaiement (lot tva-commissions-1 : n° d'opération unique, ligne de fidélité qui répète une ligne payée, même opération sous deux réservations, types payés, propriété/dates/devise, montants inconnus, autres taxes et TVA, revenus − taxe − frais = à régler) : ce bloc est sorti tel quel dans une fonction exportée (lignesDuRapport) que preuvePaiement rappelle, jamais recopiée ; compta/preuves/sejours-a-recevoir.js (418 : ligneDe, ensemble « prises » partagé avec A77s et en_transit, causes, appel de regularisation.js) ; compta/preuves/regularisation.js (partage par nuits du 418, contrôle bloquant ; jamais refait) ; compta/preuves/fin-lmnp.js (lecture, empreinte sources(), signatureFinLmnp, banqueComplete, banque de l'année suivante) ; config/intermediaires.json › abritel (proprietes, banque.libelle, apresJours, devise). Lot sejours-principal-1 (sur main) : journal-plateformes.js partage par nuits un séjour commencé avant le 1er janvier ; il n'écrit jamais un séjour déjà au 418 (source regul-418-recevoir-…) ; il n'est pas touché. Aucun nouveau lecteur, aucun changement du jeu « nuits », du jeu « abritel », du jeu « taxe-tva » ni de journal-plateformes.js.",
+  "preuve_de_fin": "Essais rouges avant le code puis verts, sur montants inventés, pour chaque cas ci-dessous ; essais existants de taxe-tva (A-55d, tva-commissions-1) verts sans changement (sortie de lignesDuRapport sans effet) ; tests/compta-lotA77s.test.js:26 passe à la version sejours-a-recevoir-3, seul essai existant changé ; npm test à 0 échec. En ligne, au passage suivant du robot de fin d'année (exercice 2025), lu sans rien modifier : fin_lmnp.sejours_a_recevoir en version 3 contient le séjour Abritel d'un bien arrivé le 31/12 et parti le 01/01, relié à la ligne de banque de janvier suivant (id cité, montant égal au net au centime), brut = revenus imprimés, frais = frais de transaction − commission imprimée (négative) ; aucun autre séjour Abritel ajouté ; sources.taxe_tva_jeu et sources.abritel_jeu remplis ; écart au FEC du cabinet dit (le cabinet ne l'a pas non plus : Franck averti, consigne 17). Si banqueComplete n'est pas vrai au passage, la preuve en ligne attendue est la cause « banque de l'exercice non prouvée complète ».",
+  "cas_reels": [
+    {
+      "cas": "Séjour d'un bien, arrivée le 31/12 de l'exercice, départ le 01/01 suivant (une nuit en N), absent de l'export « Revenus » et du jeu « nuits », deux lignes « Payé » (deux opérations) au rapport de paiement de l'exercice, sans date de versement ; crédit en banque le 2 janvier suivant, libellé avec le motif de la config et le n° d'annonce, montant = somme des nets des deux lignes",
+      "attendu": "Un séjour au 418 : brut = somme des revenus ; frais = somme des frais de transaction − somme des commissions imprimées (négatives), soit frais de transaction + valeur absolue de la commission (même règle que preuvePaiement : frais − commission = déductions) ; net = brut − frais = montant de la ligne de banque ; verse_le = date de cette ligne ; banque = son id ; partage et OD par regularisation.js ; aucune cause bloquante pour ce séjour Libellé de banque qui porte le motif PayPal lu dans config/intermediaires.json › abritel.banque.paypal (clé ajoutée) : cause non bloquante (incomplet: false) « versement passé par PayPal : date de réception sur PayPal non lue ; s'il a été reçu au plus tard le 31/12, le montant est encaissé (lmnp-plateforme-recu-exploitant) et le classement 418 n'est pas prouvé, résultat inchangé ». Le n° d'annonce est cherché dans le libellé comme numéro entier (aucun chiffre juste avant ni juste après). Le champ fait d'un séjour à deux lignes porte la liste des clés des lignes du rapport.",
+      "piege": false
+    },
+    {
+      "cas": "Même séjour : « montant à régler » du rapport supérieur au versement en banque ; l'écart égale la commission plus la taxe de séjour gardée par la plateforme",
+      "attendu": "Net jamais lu sur « à régler » ; chaque ligne contrôlée par la règle partagée (revenus − taxe − frais = à régler, taxe et commission négatives ou nulles, frais positifs ou nuls), sinon séjour non pris, cause incomplet ; la taxe n'entre ni dans le brut ni dans les frais",
+      "piege": true
+    },
+    {
+      "cas": "Ligne de fidélité du rapport (ni opération ni type, commission, frais et taxe nuls, « à régler » inconnu) qui répète les revenus d'une ligne payée ; ou qui ne répète aucune ligne payée",
+      "attendu": "Répète : écartée par lignesDuRapport, loyer jamais compté deux fois, séjour gardé par ses lignes payées. Ne répète rien : séjour non pris, cause incomplet plateforme abritel",
+      "piege": true
+    },
+    {
+      "cas": "Séjour payé puis remboursé (même réservation, lignes « Payé » et « Remboursé ») : quatre réservations sur trois biens dans l'exercice, dont une arrivée fin décembre et partie en janvier ; remboursement non symétrique (commission non rendue)",
+      "attendu": "Jamais au 418 ; lignes « Payé » et « Remboursé » du n° lues hors du filtre typesPayes (type remboursé lu dans config/taxe-tva.json à côté de typesPayes, jamais écrit dans le code ; ce champ entre dans canon(v.config) du jeu « taxe-tva » (api/_compta_faits_taxe.js:91) : un nouveau jeu est fait au passage suivant, sans monter VERSION_TAXE_TVA), chacune contrôlée par la règle partagée (revenus − taxe − frais = à régler) ; somme des nets (revenus − frais + commission) nulle ET somme des « à régler » nulle : rien de dit ; sinon (commission non rendue comprise) cause incomplet « remboursement partiel ou indemnité, non calculé » avec plateforme abritel et n° Pour une ligne « Remboursé », l'égalité revenus − taxe − frais = à régler est contrôlée avec les signes inversés (taxe ≥ 0, commission ≥ 0, frais ≤ 0). Une réservation avec une ligne « Remboursé » est jugée ici avant la cause « payé dans l'exercice, absent de l'export ».",
+      "piege": true
+    },
+    {
+      "cas": "Séjour d'un bien arrivé avant le 1er janvier de l'exercice et parti début janvier, payé en décembre de l'an d'avant (rapport de l'an d'avant présent dans les pièces)",
+      "attendu": "Jamais candidat : arrivée avant le 1er janvier de l'exercice ; rien de dit",
+      "piege": true
+    },
+    {
+      "cas": "Séjour de juillet de l'année suivante payé par le voyageur en décembre de l'exercice (ligne au rapport de l'exercice)",
+      "attendu": "Jamais au 418 : arrivée après le 31/12 ; avance (487) hors de ce lot ; rien de dit",
+      "piege": true
+    },
+    {
+      "cas": "Les sept séjours payés dans l'exercice sont à la fois dans l'export « Revenus » (jeu « nuits » et jeu « abritel ») et dans les rapports de paiement ; rapports de deux années et réexports qui répètent les mêmes opérations",
+      "attendu": "N° présent dans le jeu « nuits » ou dans un fait de n'importe quel document du jeu « abritel » (lignes et à prouver) : jamais repris ; lignes du rapport dédoublonnées par n° d'opération ; même opération avec des montants différents : cause incomplet, séjour non pris. N° dans l'export mais absent du jeu « nuits » : non repris, cause incomplet",
+      "piege": true
+    },
+    {
+      "cas": "Réservation absente de l'export « Revenus » dont le versement est trouvé dans la banque de l'exercice, à n'importe quelle date de l'exercice (du 1er janvier au 31/12), prises comprises (export tiré trop tôt)",
+      "attendu": "Pas au 418 : cause incomplet « payé dans l'exercice, absent de l'export Revenus » Recherche sur toutes les lignes de l'exercice, prises comprises (motif de la config + n° d'annonce + montant net) ; un versement reçu sur PayPal dans l'exercice n'est pas exclu : limite écrite. Ligne du rapport datée d'un versement dans l'exercice, réservation absente de l'export : même cause, sans recherche en banque. Ligne du rapport payée avant le 1er janvier de l'exercice (avance), réservation absente de l'export : non prise, cause incomplet.",
+      "piege": true
+    },
+    {
+      "cas": "Banque de l'exercice non prouvée complète (banqueComplete différent de true), alors qu'une ligne de janvier au bon montant existe",
+      "attendu": "Aucun séjour des rapports au 418 ; cause incomplet « banque de l'exercice non prouvée complète : versement dans l'exercice non exclu » (sinon export tiré trop tôt + montant jumeau = double compte)",
+      "piege": true
+    },
+    {
+      "cas": "Aucune ligne de banque de l'année suivante au montant du séjour : versement par lot couvrant plusieurs réservations, banque suivante non lue, ou lue seulement jusqu'à une date avant l'arrivée + apresJours",
+      "attendu": "Aucun élément au 418 (ni total ni OD) ; cause incomplet avec plateforme abritel, bien et n° de réservation, et la date jusqu'à laquelle la banque est lue",
+      "piege": true
+    },
+    {
+      "cas": "Deux lignes de banque identiques (relevés qui se chevauchent), ou une même ligne de banque qui convient à deux séjours candidats (même montant, même annonce, fenêtres qui se croisent)",
+      "attendu": "« Ambigu » : aucun des séjours concernés au 418, cause incomplet pour chacun ; la ligne n'est pas mise dans « prises » Pour les séjours des rapports, deux lignes distinctes (dates ou comptes différents) qui conviennent au même séjour = ambigu aussi, jamais la plus ancienne (ligneDe étendu par son paramètre de filtre ou appel dédié, comportement d'A77s inchangé).",
+      "piege": true
+    },
+    {
+      "cas": "Ligne de banque de janvier déjà prise par un séjour du jeu « nuits » (A77s) ou par un versement en transit, au même montant",
+      "attendu": "Recherche des séjours des rapports faite après ces deux boucles, avec le même ensemble « prises » : ligne jamais reprise ; séjour non pris, cause incomplet",
+      "piege": true
+    },
+    {
+      "cas": "Libellé de banque tronqué juste après le n° d'annonce (le nom de la ville coupé)",
+      "attendu": "Ligne trouvée par le motif de la config ET le n° d'annonce imprimé au rapport, jamais par la ville ; libellé sans le n° d'annonce : non retenu",
+      "piege": true
+    },
+    {
+      "cas": "Ligne candidate avec TVA sur commission, « taxe versée par vous », colonne « Taxe » non nulle, devise autre que celle de la config, ou montant « Inconnu »",
+      "attendu": "Séjour non pris, cause incomplet : seul le cas lu (ces colonnes nulles, devise de la config) est calculé",
+      "piege": true
+    },
+    {
+      "cas": "Annonce absente de config/intermediaires.json › abritel.proprietes, ou bien de l'annonce différent du bien du dossier de la pièce",
+      "attendu": "Séjour non pris, cause incomplet « annonce sans bien unique » ; jamais un bien deviné",
+      "piege": true
+    },
+    {
+      "cas": "Séjour candidat à cheval : arrivée fin décembre, plusieurs nuits en janvier, versé en janvier",
+      "attendu": "Montant de l'exercice partagé par nuits par regularisation.js (jamais refait ici) ; l'extourne d'ouverture de l'an suivant suit la règle déjà en place",
+      "piege": true
+    },
+    {
+      "cas": "Séjour entièrement fini avant le 31/12, absent de l'export « Revenus », non payé dans l'exercice, payé début janvier",
+      "attendu": "Même traitement que le cas courant : au 418 si la ligne de janvier est trouvée entre l'arrivée et l'arrivée + apresJours ; sinon cause incomplet, rien au 418",
+      "piege": true
+    },
+    {
+      "cas": "Journal des plateformes de l'exercice calculé avec le nouveau 418 ; cause « Abritel : rien après le 31/12 » (couverture du jeu « nuits »)",
+      "attendu": "Séjour pas écrit en loyer par journal-plateformes.js (absent du jeu « abritel ») ; chaque cause nouvelle porte plateforme abritel, donc la famille Abritel reste incomplète tant qu'il en reste une (voulu) ; la cause de couverture reste, inchangée",
+      "piege": true
+    },
+    {
+      "cas": "Exercice suivant : séjour du 418 parti le 01/01 écarté par journal-plateformes comme « entièrement de l'exercice précédent », extourne d'ouverture non émise par regularisation.js",
+      "attendu": "hors lot, le 418 reste ouvert en N+1 et rend la famille incomplète (créance ouverte dans les à-nouveaux) ; aucun produit N+1 compté en plus ; suivi noté pour un lot suivant",
+      "piege": true
+    },
+    {
+      "cas": "Bien dont les loyers Abritel peuvent passer par un gérant ou une conciergerie (bien cité dans nonJuges de la source abritel)",
+      "attendu": "bien dont la source abritel de config/intermediaires.json porte nonJuges « brut:<bien> » (loyers passés par un gérant) : séjour non pris, cause incomplet « bien avec gérant : double compte non exclu », sans exception ; bien dont « brut:<bien> » n'est ni dans les totaux fec de la source abritel ni dans ses nonJuges : même cause ; une source non plateforme du bien qui n'est pas citée dans ces nonJuges (conciergerie qui facture ses services, total « perçu » jamais écrit en loyer par l'appli) n'exclut pas ; config illisible : même cause pour tous les biens.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Fait sans montant lisible, type hors « Payé »/« Remboursé » (fidélité exceptée), dates illisibles, pièce marquée illisible dans le jeu « taxe-tva », colonnes non nulles non traitées : séjour non pris, cause « incomplet » avec plateforme abritel et n° ; jamais un montant deviné ni un faux zéro. ; config de la source abritel illisible : tous les séjours des rapports non pris, cause.",
+    "service_sature": "Lecture en base en panne (jeuActif « taxe-tva » ou « abritel », faitsDuDoc des pièces) : empreinte « non-lu » dans sources (recalcul au passage suivant), cause « rapports de paiement Abritel non lus » (incomplet, plateforme abritel) ; le reste des séjours à recevoir est calculé comme avant, aucune exception.",
+    "donnee_absente": "Jeu « taxe-tva » absent ou sans pièce « paiements-abritel » pour un bien Abritel : cause « rapports de paiement Abritel absents » (incomplet) ; jeu « abritel » absent : aucun candidat (double compte non exclu), cause incomplet ; banque de l'année suivante non lue : aucun élément au 418, cause ; rapport de l'année suivante absent : sans effet (lignes sans date lues dans le rapport de l'exercice) ; deux lignes candidates : « ambigu », non relié."
+  },
+  "avis_avant_code": {
+    "relecteur": "a09c166f63395ad43 (4e relecteur neuf ; avant lui a12a410ce23df2a07, a76453e5de0c73566, a35fd24753c960aa6 : non, corrections faites)",
+    "verdict": "pro",
+    "avis": "Relecteur neuf, avis avant code : les cas et les pannes sont complets et cohérents ; aucun chiffre deviné ni second calcul (règle du rapport sortie de preuvePaiement, partage par nuits laissé à regularisation.js), et le double compte est exclu par les numéros des jeux « nuits » et « abritel », la banque de l'exercice prouvée complète, l'ensemble « prises » partagé et « ambigu » pour deux candidats. Les corrections demandées sont présentes : bien à gérant lu dans les nonJuges « brut:<bien> » de la source abritel (le total perçu de la conciergerie ne couvre qu'Airbnb et Booking), PayPal en cause non bloquante (lmnp-plateforme-recu-exploitant, résultat inchangé), type « Remboursé » lu dans config/taxe-tva.json, frais = frais de transaction − commission imprimée (vérifié au centime sur les montants des cas réels), ligne datée dans l'exercice = cause de l'export tiré trop tôt. Aucune règle comptable nouvelle : lmnp-somme-due-plateforme et lmnp-sejours-a-cheval s'appliquent. Points faibles (signes inversés des lignes « Remboursé », cas 4 jugé avant le cas 8, clé de config du motif PayPal, fichiers de config et empreintes, numéro d'annonce entier, avance payée avant l'exercice) repris dans la fiche avant le code."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Sur main (d8336d1c) : faits paiement-abritel rangés (lot A-55d), règle de la ligne de fidélité (tva-commissions-1), banque de l'année suivante lue pour le 418 (A77s), partage par nuits du profil principal (sejours-principal-1, adb46e0a et 4bcf0e39 ancêtres de main). Cas réels lus en base le 24/12 (fichiers privés de préparation)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "40 branches distantes les plus récentes regardées le 27/12 (refs locales du worktree) : aucune ne touche sejours-a-recevoir.js, fin-lmnp.js, taxe-releves.js ni tests/compta-lotA77s.test.js ; le lecteur Abritel est laissé à ce fil par le coordinateur ; fusion de main refaite avant l'envoi si l'un d'eux change."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Pièces « paiements-abritel » des trois biens dans le jeu actif « taxe-tva » de l'exercice (rapports de l'exercice et de l'an d'avant), faits rangés ; jeu « abritel » et ses documents en base ; banque de janvier suivant lue (releves-3) ; essais sur montants inventés seulement. Lu en base le 27/12 (lecture seule) : le jeu « releves » 2025 le plus récent porte complet = true (banqueDuJeu vrai en production, lot A23c) ; si au passage banqueComplete n'est pas vrai, la preuve en ligne attendue est la cause « banque de l'exercice non prouvée complète », pas le séjour au 418."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Fichiers de code prévus : compta/preuves/sejours-a-recevoir.js (entrée rapportsAbritel, étape après en_transit, VERSION_SEJOURS_A_RECEVOIR → sejours-a-recevoir-3) ; compta/preuves/fin-lmnp.js (lecture des pièces du jeu « taxe-tva » et des documents du jeu « abritel », sources() et signatureFinLmnp avec taxe_tva_jeu et abritel_jeu, sinon jamais recalculé) ; compta/faits/taxe-releves.js (lignesDuRapport sortie de preuvePaiement, résultat identique, VERSION_TAXE_TVA inchangée) ; nouveau tests/compta-lot-d7-abritel-rapports-2.test.js ; tests/compta-lotA77s.test.js:26 (version). Garde : tests/compta-lotA5a5c-sans-suivant.test.js:66-76 interdit « suivant », « suivantes » et « an + 1 » dans fin-lmnp.js hors lignes permises : nouvelles lignes écrites sans ces mots. Double compte : n° exclu s'il est dans le jeu « nuits » ou dans un fait du jeu « abritel » ; banque de l'exercice prouvée complète exigée ; « prises » partagé. Aucune règle comptable nouvelle (418 : lmnp-somme-due-plateforme et lmnp-sejours-a-cheval déjà « pro ») : regles_comptables = « aucune : » avec la raison. Clé de l'élément recevoir-<an>-abritel-<n°>, reconnue par journal-plateformes (au418). Fenêtre de banque = arrivée → arrivée + apresJours, choix lu sur les cas réels (versement 1 à 3 jours après l'arrivée), pas le sens de la config. Un séjour versé en deux virements séparés n'est pas relié : cause incomplet, voulu. Config touchée : config/taxe-tva.json (type remboursé : nouveau jeu « taxe-tva » au passage suivant) et config/intermediaires.json (motif PayPal de la source abritel : CONFIG_PLATEFORMES change, journal des plateformes recalculé)."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code (avec sa fiche) ; la version du module et l'empreinte des sources changent, donc le passage suivant de fin d'année rend l'état d'avant ; rien n'est supprimé en base."
+    }
+  }
+}

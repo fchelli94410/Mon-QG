@@ -14,14 +14,18 @@ import { lignesUniques } from '../faits/abritel.js';
 import { PAYOUT } from '../faits/airbnb.js';
 import { jourSuivant } from '../../api/_lmnp_nuits.js';
 import { cleDoc } from '../../api/_faits.js';
+import { memeBien } from '../../api/_meme_bien.js';
+import { lignesDuRapport } from '../faits/taxe-releves.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').regularisation;
 const SOURCES = req('../../config/intermediaires.json').sources;
 const COMPTE = '418', LUES = ['airbnb', 'abritel'];
+// lot d7-abritel-rapports-2 : règles du rapport de paiement d'Abritel (sorte de pièce, types payé et remboursé), lues dans la config
+const RAPPORT = req('../../config/taxe-tva.json').taxeSejour.plateformes.abritel;
 /** nuits à partir desquelles Airbnb peut payer un séjour par mensualités : jamais partagé */
 export const LONG_SEJOUR = 28;
-export const VERSION_SEJOURS_A_RECEVOIR = 'sejours-a-recevoir-2';
+export const VERSION_SEJOURS_A_RECEVOIR = 'sejours-a-recevoir-3';
 const entier = (/** @type {any} */ n) => (Number.isSafeInteger(n) ? n : null);
 const plus = (/** @type {string} */ d, /** @type {number} */ n) => { let x = d; for (let i = 0; i < n; i += 1) x = jourSuivant(x); return x; };
 const fr = (/** @type {string} */ d) => d.split('-').reverse().join('/');
@@ -112,14 +116,112 @@ function ligneDe(v, s, banque, prises, quand) {
   return k.some((l) => l !== k[0] && l.compte === k[0].compte && l.date === k[0].date) ? 'ambigu' : k[0];
 }
 
+/** config de la source abritel utile aux rapports de paiement ; illisible = null @param {any} s */
+function configRapports(s) {
+  const o = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x), b = s && s.banque;
+  if (!o(s) || !o(s.proprietes) || !Object.keys(s.proprietes).length || !Object.values(s.proprietes).every((x) => typeof x === 'string' && x) || !o(b) || typeof b.libelle !== 'string' || !b.libelle
+    || !Number.isInteger(b.apresJours) || b.apresJours < 0 || (b.paypal !== undefined && (typeof b.paypal !== 'string' || !b.paypal)) || (b.comptes !== undefined && !Array.isArray(b.comptes)) || typeof s.devise !== 'string'
+    || (s.nonJuges !== undefined && !o(s.nonJuges)) || (s.fec !== undefined && (!o(s.fec) || (s.fec.totaux !== undefined && !o(s.fec.totaux))))
+    || !RAPPORT || !Array.isArray(RAPPORT.typesPayes) || typeof RAPPORT.typeRembourse !== 'string' || typeof RAPPORT.paiements !== 'string') return null;
+  try { return { s, motif: new RegExp(b.libelle, 'i'), paypal: b.paypal ? new RegExp(b.paypal, 'i') : null, comptes: b.comptes || null }; } catch { return null; }
+}
+const somme = (/** @type {any[]} */ l, /** @type {(x: any) => number} */ f) => l.reduce((t, x) => t + f(x), 0);
+const PAYPAL = 'versement passé par PayPal : date de réception sur PayPal non lue ; s’il a été reçu au plus tard le 31/12, le montant est encaissé (lmnp-plateforme-recu-exploitant) et le classement 418 n’est pas prouvé, résultat inchangé';
+
+/**
+ * Lot d7-abritel-rapports-2 : séjours Abritel des rapports de paiement (pièces « paiements-abritel » du jeu « taxe-tva »), absents de
+ * l'export « Revenus » et du jeu « nuits », arrivés dans l'exercice et versés dans la banque de l'année suivante. Lignes jugées par la
+ * règle partagée (taxe-releves.js › lignesDuRapport) ; brut = revenus, frais = frais de transaction − commission imprimée (négative),
+ * net = brut − frais, jamais « à régler ». Cherché APRÈS A77s et les versements en transit, avec le même ensemble « prises » ; une ligne
+ * pour deux séjours, ou deux lignes pour un séjour = « ambigu ». Rien deviné : tout doute = cause avec plateforme abritel, rien au 418.
+ * Limite : un versement reçu sur PayPal dans l'exercice (sans ligne de banque de l'exercice) n'est pas exclu.
+ * @param {{ an: number, r: any, nuits: any, biens: any[], src: any, lignes: any[] | null, banqueComplete: boolean, lue: any[] | null, jusqua: string,
+ *   prises: Set<any>, dire: (cause: string, x?: any, incomplet?: boolean) => void }} e @returns {any[]}
+ */
+function sejoursDesRapports({ an, r, nuits, biens, src, lignes, banqueComplete, lue, jusqua, prises, dire }) {
+  const pf = 'abritel', debut = `${an}-01-01`, fin = `${an}-12-31`, tous = { plateforme: pf };
+  if (!r || r.erreur) { dire('rapports de paiement Abritel non lus (base en panne) : séjours des rapports non pris', tous); return []; }
+  const cf = configRapports(src);
+  if (!cf) { dire('configuration de la source abritel illisible : séjours des rapports de paiement non pris', tous); return []; }
+  const prop = cf.s.proprietes, nj = cf.s.nonJuges || {}, tot = (cf.s.fec && cf.s.fec.totaux) || {};
+  if (!Array.isArray(r.pieces)) { dire('rapports de paiement Abritel absents (jeu « taxe-tva » absent)', tous); return []; }
+  const pieces = r.pieces.filter((/** @type {any} */ p) => p && p.sorte === RAPPORT.paiements);
+  for (const b of [...new Set(Object.values(prop))].sort()) if (!pieces.some((/** @type {any} */ p) => memeBien(p.bien, b))) dire('rapports de paiement Abritel absents pour ce bien', { plateforme: pf, bien: b });
+  const illisibles = pieces.filter((/** @type {any} */ p) => p.illisible || !Array.isArray(p.faits)), lisibles = pieces.filter((/** @type {any} */ p) => !illisibles.includes(p));
+  for (const p of illisibles) dire('rapport de paiement Abritel illisible', { plateforme: pf, bien: p.bien || null });
+  if (!Array.isArray(r.numeros)) { dire('jeu « abritel » absent : double compte avec l’export « Revenus » non exclu, séjours des rapports non pris', tous); return []; }
+  if (!nuits) return []; // jeu « nuits » absent : déjà dit, double compte non exclu
+  const revenus = new Set(r.numeros.map(String)), duJeu = new Set(sejoursDuJeu(nuits).map((s) => String(s.code)));
+  /** @type {Map<string, any[]>} */ const parRef = new Map();
+  for (const p of lisibles) for (const x of p.faits) { const v = x && x[1]; if (v && v.reference) parRef.set(String(v.reference), [...(parRef.get(String(v.reference)) || []), { p, v }]); }
+  /** @type {any[]} */ const candidats = [];
+  for (const [ref, fs] of [...parRef].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const qui = { plateforme: pf, bien: /** @type {string | null} */ (null), codes: [ref] }, c0 = fs[0].v.champs || {};
+    if (!dateOk(c0.arrivee) || !dateOk(c0.depart)) { dire('rapport de paiement : dates du séjour illisibles', qui); continue; }
+    if (c0.arrivee < debut || c0.arrivee > fin) continue; // séjour d'un autre exercice (avance comprise : hors de ce lot)
+    if (duJeu.has(ref)) continue; // déjà dans le jeu « nuits » : jamais repris
+    const annonces = [...new Set(fs.map((x) => String((x.v.champs || {}).propriete)))], bien = annonces.length === 1 && Object.hasOwn(prop, annonces[0]) ? prop[annonces[0]] : null;
+    if (!bien || fs.some((x) => !memeBien(x.p.bien, bien))) { dire('annonce sans bien unique (absente de la configuration, ou autre bien que celui du dossier) : séjour du rapport non pris', qui); continue; }
+    qui.bien = biens.map((b) => b.bien).find((b) => memeBien(b, bien)) || bien;
+    if (illisibles.some((p) => !p.bien || memeBien(p.bien, bien))) { dire('rapport de paiement Abritel illisible pour ce bien : séjour du rapport non pris', qui); continue; }
+    const lu = lignesDuRapport(lisibles, { reference: ref, arrivee: c0.arrivee, depart: c0.depart }, { bien, proprietes: prop, devise: cf.s.devise, typesPayes: RAPPORT.typesPayes, rembourse: RAPPORT.typeRembourse });
+    if (!lu.lignes) { dire(`séjour du rapport non pris : ${lu.raison}`, qui); continue; }
+    const l = lu.lignes;
+    // payé puis remboursé : jugé avant l'export ; nets et montants à régler nuls = rien, sinon non calculé
+    if (l.some((x) => x.type === RAPPORT.typeRembourse)) {
+      if (somme(l, (x) => x.revenus - x.frais + x.commission) !== 0 || somme(l, (x) => x.regler) !== 0) dire('remboursement partiel ou indemnité, non calculé', qui);
+      continue;
+    }
+    if (revenus.has(ref)) { dire('réservation de l’export « Revenus » absente du jeu « nuits » : séjour du rapport non repris', qui); continue; }
+    const dates = fs.map((x) => x.v.date).filter((d) => d != null && d !== '');
+    if (dates.some((d) => !dateOk(d))) { dire('rapport de paiement : date de versement illisible', qui); continue; }
+    if (dates.some((d) => d < debut)) { dire('payé avant le 1er janvier de l’exercice (avance), réservation absente de l’export « Revenus » : non pris', qui); continue; }
+    if (dates.some((d) => d <= fin)) { dire('payé dans l’exercice, absent de l’export « Revenus » (export tiré trop tôt) : non pris', qui); continue; }
+    // bien dont les loyers Abritel passent par un gérant (nonJuges), ou ni jugé ni dit : double compte non exclu
+    const cle = (/** @type {Record<string, any>} */ o) => Object.keys(o).some((k) => k.startsWith('brut:') && memeBien(k.slice(5), bien));
+    if (cle(nj) || !cle(tot)) { dire('bien avec gérant : double compte non exclu', qui); continue; }
+    const brut = somme(l, (x) => x.revenus), frais = somme(l, (x) => x.frais) - somme(l, (x) => x.commission), net = brut - frais;
+    if (!Number.isSafeInteger(net) || net <= 0 || brut < net) { dire('séjour du rapport au montant nul ou négatif : jamais un produit à recevoir', qui); continue; }
+    candidats.push({ ref, qui, bien: qui.bien, annonce: annonces[0], arrivee: c0.arrivee, depart: c0.depart, brut, net, faits: l.map((x) => x.cle) });
+  }
+  if (!candidats.length) return [];
+  if (banqueComplete !== true) { for (const x of candidats) dire('banque de l’exercice non prouvée complète : versement dans l’exercice non exclu', x.qui); return []; }
+  const echappe = (/** @type {string} */ t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  /** ligne de banque du séjour : montant net, motif de la config, n° d'annonce entier dans le libellé @param {any} x @param {any} l */
+  const convient = (x, l) => l && l.montant === x.net && dateOk(l.date) && (!cf.comptes || cf.comptes.includes(l.compte)) && cf.motif.test(String(l.libelle || ''))
+    && new RegExp(`(^|[^0-9])${echappe(x.annonce)}([^0-9]|$)`).test(String(l.libelle || ''));
+  /** @type {Map<any, any[]>} */ const usage = new Map();
+  const restants = [];
+  for (const x of candidats) {
+    // versement trouvé dans la banque de l'exercice (prises comprises) : export tiré trop tôt
+    if ((lignes || []).some((l) => convient(x, l) && l.date >= debut && l.date <= fin)) { dire('payé dans l’exercice, absent de l’export « Revenus » (versement lu en banque de l’exercice) : non pris', { ...x.qui, montant: x.net }); continue; }
+    if (!lue) { dire('banque de l’année suivante non lue : séjour du rapport non relié', x.qui); continue; }
+    x.lignes = lue.filter((l) => convient(x, l) && !prises.has(l) && l.date > fin && l.date >= x.arrivee && l.date <= plus(x.arrivee, cf.s.banque.apresJours));
+    for (const l of x.lignes) usage.set(l, [...(usage.get(l) || []), x]);
+    restants.push(x);
+  }
+  /** @type {any[]} */ const out = [];
+  for (const x of restants) {
+    if (!x.lignes.length) { dire(jusqua ? `versement du séjour du rapport non trouvé dans la banque lue jusqu’au ${fr(jusqua)}` : 'versement du séjour du rapport non contrôlé : aucune ligne lue dans la banque de l’année suivante', x.qui); continue; }
+    if (x.lignes.length > 1 || (usage.get(x.lignes[0]) || []).length > 1) { dire('ambigu : plusieurs lignes de banque pour ce séjour, ou une ligne pour plusieurs séjours : non relié', x.qui); continue; }
+    const k = x.lignes[0];
+    prises.add(k);
+    if (cf.paypal && cf.paypal.test(String(k.libelle || ''))) dire(PAYPAL, { ...x.qui, montant: x.net }, false);
+    out.push({ cle: `recevoir-${an}-${pf}-${x.ref}`, bien: x.bien, plateforme: pf, code: x.ref, debut: x.arrivee, fin: x.depart, net: x.net, brut: x.brut, verse_le: k.date, fait: x.faits, lu: true, raisons: [], banque: k.id });
+  }
+  return out;
+}
+
 /**
  * Produits à recevoir au 31/12, séjour par séjour, comparés au FEC. total_lu : somme des montants calculés (tous « à prouver »), null si
  * rien n'est lu et que les sources sont incomplètes ; complet : false dès qu'une cause peut cacher un montant ; en_transit : versements
  * partis avant le 31/12 et pas lus en banque, hors du total (« prouve » s'ils sont lus dans la banque de l'année suivante) ; od : écritures de clôture seules, sans l'extourne d'ouverture.
  * @param {{ an: number, fec: any[] | null, journauxOuverture: string[], nuits: any, faits: Record<string, [string, any][][]> | null, lignes: any[] | null,
- *   banqueComplete: boolean, suivantes?: any[] | null, sources?: any[] }} e suivantes : banque des premiers mois de l'année suivante (null = non lue)
+ *   banqueComplete: boolean, suivantes?: any[] | null, sources?: any[], rapportsAbritel?: any }} e suivantes : banque des premiers mois de l'année suivante (null = non lue) ;
+ *   rapportsAbritel (lot d7-abritel-rapports-2) : { pieces : pièces du jeu « taxe-tva » avec leurs faits (null = jeu absent), numeros : n° des faits
+ *   du jeu « abritel » (null = jeu absent) } ; { erreur } ou null = base en panne ; absent = étape non faite (appels d'avant)
  */
-export function sejoursARecevoir({ an, fec, journauxOuverture, nuits, faits, lignes, banqueComplete, suivantes = null, sources = SOURCES }) {
+export function sejoursARecevoir({ an, fec, journauxOuverture, nuits, faits, lignes, banqueComplete, suivantes = null, sources = SOURCES, rapportsAbritel = undefined }) {
   const fin = `${an}-12-31`, lendemain = `${an + 1}-01-01`;
   /** @type {any[]} */ const causes = [];
   /** @param {string} cause @param {any} [x] @param {boolean} [incomplet] un montant peut manquer au total */
@@ -192,6 +294,9 @@ export function sejoursARecevoir({ an, fec, journauxOuverture, nuits, faits, lig
     en_transit.push({ ...qui, statut: 'a-prouver', banque: null });
     dire('versement parti avant le 31/12 et pas lu en banque à cette date : en transit ou versé sur un autre compte, hors du total', qui, false);
   }
+
+  // lot d7-abritel-rapports-2 : séjours des rapports de paiement Abritel, après A77s et les versements en transit (même « prises »)
+  if (rapportsAbritel !== undefined) sejours.push(...sejoursDesRapports({ an, r: rapportsAbritel, nuits, biens, src: sources.find((/** @type {any} */ s) => s && s.id === 'abritel'), lignes, banqueComplete, lue, jusqua, prises, dire }));
 
   // complétude des sources, bien par bien
   for (const b of biens) {

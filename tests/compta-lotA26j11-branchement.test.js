@@ -84,8 +84,8 @@ test('journal rangé : réparation en charge par sa facture, achat de la liasse 
 
 test('lien absent ou facture à vérifier : la réparation reste listée, le reste du journal est écrit', async () => {
   const b = await monde(); await b.depot.etatEcrire(`base-pieces:lmnp:${AN}:F1`, { fichier: 'F1', nom: 'f.pdf', pieces: [{ ...FACTURE, montant_verifie: false }] });
-  assert.equal((await lancer(b, { biensConnus: BIENS })).ok, true); assert.deepEqual((await duGerant(b)).map((x) => x[1][0]), ['218410']);
-  const c = await monde(); await c.depot.etatEcrire(`base-liens:${AN}`, { maj: MAJ, liens: [] }); assert.equal((await lancer(c, { biensConnus: BIENS })).ok, true); assert.deepEqual((await duGerant(c)).map((x) => x[1][0]), ['218410']);
+  assert.equal((await lancer(b, { biensConnus: BIENS })).ok, true); assert.deepEqual((await duGerant(b)).map((x) => x[1][0]).sort(), ['218410', '471000']);
+  const c = await monde(); await c.depot.etatEcrire(`base-liens:${AN}`, { maj: MAJ, liens: [] }); assert.equal((await lancer(c, { biensConnus: BIENS })).ok, true); assert.deepEqual((await duGerant(c)).map((x) => x[1][0]).sort(), ['218410', '471000']);
 });
 
 test('facture ou liens changés pendant le calcul : rien d\'écrit', async () => {
