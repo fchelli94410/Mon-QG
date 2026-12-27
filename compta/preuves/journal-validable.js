@@ -37,8 +37,30 @@ function comparer(vues, voulues) {
 }
 const cle = (/** @type {any[]} */ ...x) => JSON.stringify(x.map((y) => (y === undefined ? null : y)));
 
-/** écritures : dates, compte d'attente, virements internes @param {any} j partie qui porte les écritures @param {string} racine @param {any} cfg @param {any} an @param {(champ: string, exige: string, vu: string, n: number, permanent?: boolean) => void} non */
-function lignesEtDates(j, racine, cfg, an, non) {
+/**
+ * Lot lmnp-attente-en-face-1 : lignes d'attente dont l'autre ligne en face est rangée, location meublée seulement : clé compte|source de
+ * chaque ligne d'un groupe lettré (lettrage-lmnp.js) du même compte, de deux sources différentes, chacune une seule fois au journal sur ce
+ * compte et dans un seul groupe, somme nulle, vérifiée ici sur les écritures. Lettrage absent, en erreur ou illisible : aucune.
+ * @param {any} lettrage @param {any[]} ecritures @returns {Set<string>}
+ */
+function enFaceRangee(lettrage, ecritures) {
+  const ok = new Set();
+  if (!objet(lettrage) || lettrage.erreur !== undefined) return ok;
+  for (const c of liste(lettrage.comptes)) {
+    if (!objet(c) || !compteOk(c.compte)) continue;
+    /** @type {Map<string, number[]>} */ const par = new Map();
+    for (const e of ecritures) for (const l of liste(champDe(e, 'lignes'))) if (champDe(l, 'compte') === c.compte) { const s = String(champDe(e, 'source')); par.set(s, [...(par.get(s) || []), Number.isSafeInteger(l.debit) && Number.isSafeInteger(l.credit) ? l.debit - l.credit : NaN]); }
+    const groupes = liste(c.groupes).map((g) => liste(champDe(g, 'sources'))), vues = groupes.flat();
+    for (const g of groupes) {
+      const m = g.map((s) => par.get(s) || []);
+      if (g.length === 2 && g.every((s) => typeof s === 'string') && g[0] !== g[1] && g.every((s) => vues.filter((y) => y === s).length === 1) && m.every((x) => x.length === 1) && m[0][0] + m[1][0] === 0) for (const s of g) ok.add(cle(c.compte, s));
+    }
+  }
+  return ok;
+}
+
+/** écritures : dates, compte d'attente, virements internes @param {any} j partie qui porte les écritures @param {string} racine @param {any} cfg @param {any} an @param {(champ: string, exige: string, vu: string, n: number, permanent?: boolean) => void} non @param {Set<string>} [enFace] location meublée : lignes d'attente lettrées en paire */
+function lignesEtDates(j, racine, cfg, an, non, enFace = new Set()) {
   const ecritures = liste(j.ecritures), dates = { absent: 0, illisible: 0, 'autre année': 0 };
   for (const e of ecritures) {
     const d = champDe(e, 'date');
@@ -55,7 +77,9 @@ function lignesEtDates(j, racine, cfg, an, non) {
   // compte d'attente : une ligne n'est réglée que par l'opération qui lui répond, et aucune ligne du journal n'en range la référence ; ni un
   // solde nul, ni un montant égal, ni un statut ne la remplace
   const attente = (/** @type {string} */ c) => ATTENTE.test(c) || c === cfg.attente;
-  non(C, 'aucune ligne au compte d\'attente', 'compte d\'attente, référence de la ligne en face non rangée', lisibles.filter((l) => attente(l.compte)).length, true);
+  // lot lmnp-attente-en-face-1 : seule exception, location meublée : ligne d'une paire lettrée du même compte, deux lignes, somme nulle
+  const deLigne = ecritures.flatMap((e) => liste(champDe(e, 'lignes')).filter((l) => compteOk(champDe(l, 'compte'))).map((l) => ({ l, s: String(champDe(e, 'source')) })));
+  non(C, 'aucune ligne au compte d\'attente', 'compte d\'attente, référence de la ligne en face non rangée', deLigne.filter(({ l, s }) => attente(l.compte) && !enFace.has(cle(l.compte, s))).length, true);
   non(B, 'aucun compte d\'attente', 'compte d\'attente sans ligne vue', cles.filter((c) => attente(c) && !vus.has(c)).length);
 
   // virements internes : dans chaque compte, chaque montant autant de fois au débit qu'au crédit
@@ -145,7 +169,7 @@ export function jugerJournal(e, R = REGLAGES, formes = LISTE) {
     const non = (/** @type {string} */ champ, /** @type {string} */ exige, /** @type {string} */ vu, /** @type {number} */ n, permanent = false) => noter('journal', champ, exige, vu, n, permanent);
     const racine = lmnp ? '.journal' : '', j = lmnp ? v.journal : v, suivis = objet(cfg.comptes) ? Object.entries(cfg.comptes) : [];
     if (objet(j)) {
-      const comptes = lignesEtDates(j, racine, cfg, an, non), S = lmnp ? '.journal.controles_banque.soldes' : '.controles.soldes_banque', soldes = liste(lmnp ? champDe(j.controles_banque, 'soldes') : champDe(j.controles, 'soldes_banque'));
+      const comptes = lignesEtDates(j, racine, cfg, an, non, lmnp ? enFaceRangee(v.lettrage, liste(j.ecritures)) : new Set()), S = lmnp ? '.journal.controles_banque.soldes' : '.controles.soldes_banque', soldes = liste(lmnp ? champDe(j.controles_banque, 'soldes') : champDe(j.controles, 'soldes_banque'));
       if (!suivis.length) non('comptes suivis', 'dits dans les réglages', 'attendu non fourni', 1);
       for (const [vu, n] of Object.entries(comparer(soldes.map((s) => cle(champDe(s, 'compte'), champDe(s, 'num'))), suivis.map(([c, num]) => cle(c, num))))) non(`${S}[].compte`, 'chaque compte suivi, une fois, avec son numéro', vu, n);
       if (lmnp) locationMeublee(v, cfg, R, an, comptes, non);

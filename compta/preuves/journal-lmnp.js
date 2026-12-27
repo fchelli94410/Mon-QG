@@ -23,7 +23,7 @@ import { PREFIXE_EXTOURNE, REGLEMENT, est408 } from './extournes-ouverture.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */ const ENTITES = req('../../config/journal-entites.json'), CONFIG = ENTITES.lmnp;
 /** @type {string} */ const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-17';
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-18';
 /** lot A77g1 : ligne de charge sur un compte crédité par une extourne d'ouverture encore à prouver */
 const CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 const CODE = /^[A-Z0-9]{2,6}$/;
@@ -151,7 +151,8 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
     const os = o ? verdicts.parLigne.get(String(o.id)) || [] : [];
     const ok = !!o && o.id !== u.id && o.statut === 'annulee' && o.montant === -u.montant && os.length === 1 && String(os[0].contrepartie) === String(u.id);
     if ([u, o].some((y) => y && dateOk(y.date_achat) && y.date_achat < `${x.an}-01-01`)) return { contre: cfg.exploitant, prouve: false, raison: 'annulation à cheval sur l\'exercice précédent', lib: 'Opération annulée' };
-    return { contre: cfg.attente, prouve: ok, raison: ok ? null : 'annulation dont l\'autre ligne manque dans l\'exercice', lib: 'Opération annulée' };
+    // lot lmnp-attente-en-face-1 : l'autre ligne de la paire, pour la liste des annulations (seule source de la paire)
+    return { contre: cfg.attente, prouve: ok, raison: ok ? null : 'annulation dont l\'autre ligne manque dans l\'exercice', lib: 'Opération annulée', ...(ok ? { annule: String(/** @type {any} */ (o).id) } : {}) };
   }
   const prive = (/** @type {boolean} */ prouve) => ({ contre: cfg.exploitant, prouve, raison: prouve ? null : 'recette à justifier', lib: PRIVE });
   if (u.statut === 'hors-lmnp' || u.statut === 'perso') return prive(debit);
@@ -371,10 +372,13 @@ function construire(/** @type {any} */ e) {
   /** @type {any[]} */ const lignes = [], propres = [], echeances = [], creditsAProuver = [];
   const pretsDe = (/** @type {any} */ l) => new Set((parLigne.get(cleDe(l)) || []).map((y) => { const k = (regles.get(y.regle) || {}).categorie; return k && k.type === 'pret' ? k.pret : null; }).filter(Boolean));
   const lettres = new Set(Array.isArray(e.lettres) ? e.lettres : []);
+  /** @type {Map<string, { autre: string, compte: string }>} */ const annulees = new Map();
   for (const { l, u } of jugees) {
     const c0 = u.raison ? { contre: cfg.attente, prouve: false, raison: u.raison, lib: A_JUSTIFIER } : u.entiere ? x.decisions.contrepartie(u.entiere, l.date) || contrepartie(u.entiere, x) : { contre: cfg.carte, prouve: true, raison: null, lib: 'Prélèvement de la carte' };
     // lot A77ls : virement d'une plateforme lettré avec son document déjà relié (lettrage-statut.js) ; aucune autre raison n'est levée
     const lettre = c0.aLettrer === true && lettres.has(cleDe(l)), c = lettre ? { ...c0, prouve: true, raison: null } : c0;
+    // lot lmnp-attente-en-face-1 : ligne entière au compte d'attente par le chemin « annulée » (jamais une décision, une part de carte ni une ligne en double)
+    if (u.entiere && c.annule && c.contre === cfg.attente && c.annule.endsWith('#0') && !tri.doubles.includes(cleDe(l))) annulees.set(cleDe(l), { autre: c.annule.replace(/#0$/, ''), compte: l.compte });
     lignes.push({ id: cleDe(l), compte: l.compte, date: l.date, montant: l.montant, libelle: c.lib || l.libelle, regle: null, contre: c.contre, statut: c.prouve ? 'reliee' : 'a-prouver', raison: c.raison });
     // toute ligne qui porte la règle d'un prêt compte, même « à prouver » : un crédit ou un deuxième débit n'est jamais ignoré
     for (const id of pretsDe(l)) echeances.push({ id: cleDe(l), pret: id, date: l.date, montant: l.montant, ecrite: c.pret === id, libelle: l.libelle, compte: l.compte });
@@ -382,6 +386,8 @@ function construire(/** @type {any} */ e) {
     for (const p of u.parts || []) propres.push(achatCarte(p, l, x));
   }
   for (const { l, u } of zeros) for (const p of u.parts || []) propres.push(achatCarte(p, l, x));
+  // lot lmnp-attente-en-face-1 : paires réciproques, même compte bancaire, deux lignes entières de l'exercice ; sources triées
+  const annulations = [...annulees].filter(([a, y]) => { const b = annulees.get(y.autre); return a < y.autre && !!b && b.autre === a && b.compte === y.compte; }).map(([a, y]) => ({ sources: [a, y.autre] })).sort((p, q) => parTexte(p.sources.join(), q.sources.join()));
   // prêt touché par une ligne qui n'est pas écrite telle quelle : illisible, répétée, classée sans ligne de banque, ou part d'une carte à
   // zéro. Règle générale : une telle ligne met en doute le prêt de sa règle ; sans règle connue qui dise autre chose, tous les prêts (« * »)
   /** @type {Map<string, string>} */ const pretsDouteux = new Map();
@@ -464,7 +470,7 @@ function construire(/** @type {any} */ e) {
   si(true, 'operations-hors-comptes-suivis-non-lues');
   si(true, 'validation-dans-un-autre-lot');
   return {
-    version: VERSION_JOURNAL_LMNP, moteur: fin.version, an, statut: 'brouillon', raisons, ecritures: fin.ecritures, balance: fin.balance, controles: fin.controles,
+    version: VERSION_JOURNAL_LMNP, moteur: fin.version, an, statut: 'brouillon', raisons, annulations, ecritures: fin.ecritures, balance: fin.balance, controles: fin.controles,
     controles_banque: { ...chaine, soldes: sb }, prets: restes, sans_justificatif: { ...sans, attente, charges }, empreinte: createHash('sha256').update(canon(fin.ecritures)).digest('hex'),
     listes: { zeros: tri.zeros.map(cleDe), details_illisibles: zerosFaux, doubles: tri.doubles, illisibles: tri.illisibles, classement_en_trop: enTrop, dettes_ouvertes: dettes, refusees, extournes_ouverture: { ecrites: ext.gardees.map((o) => ({ source: o.source, comptes: [...new Set(o.lignes.filter((/** @type {any} */ y) => est408(y.compte)).map((/** @type {any} */ y) => String(y.compte)))], reglement: REGLEMENT })), causes: Array.isArray(e.causesExtournes) ? e.causesExtournes : [] } },
     compteurs: { imprimees: tri.imprimees, ecritures_banque: lb.ecritures, achats_carte: achats, pieces_reliees: compterPieces(comptage), a_prouver: aProuver, sans_justificatif: choisies, cloture: banqueJuste }
