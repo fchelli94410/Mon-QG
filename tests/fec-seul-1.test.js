@@ -257,7 +257,7 @@ test('panne service saturé (coupure réseau après les relances d\'appli()) : a
 test('journal public : aucun montant ni suite de chiffres venue de l\'appli', async () => {
   const r = robot({ 2016: { ok: false, erreur: 'total 1 234,56 compte 123456789' } }); // inventé
   await r.lancer([2016]);
-  assert.ok(r.dits.every((d) => !/1 234,56|123456789/.test(d)), r.dits.join('|'));
+  assert.ok(r.dits.every((d) => !/1 234,56|123456789/.test(d)), r.dits.join('|')); // inventé
 });
 
 test('CR11 CR12 appel par appli() de charger.mjs (garde-fou, octets comptés, relances) ; seul op : fecfaits, permis au Journal de banque', () => {
