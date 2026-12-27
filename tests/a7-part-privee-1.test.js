@@ -21,7 +21,7 @@ test('version ; famille part-privee jamais complète, aucune écriture : amortis
 
 test('bien mixte, clé 90/365 (inventée), LMP à prouver : part privée par compte commun au centime, listée « à prouver » avec les raisons de la clé', () => {
   const r = C([ban('614000', 36500), ban('614000', 100), ban('616120', 999), ban('635120', 1)]);
-  // 614000 : (365 − 90) × 36 600 / 365 = 27 575,34… → 27 575 ; 616120 : 275 × 999 / 365 = 752,67… → 753 ; 635120 : 275 / 365 = 0,75… → 1 (inventé)
+  // 614000 : (365 − 90) × 36 600 / 365 = 27 575,34… → 27 575 ; 616120 : 275 × 999 / 365 = 752,67… → 753 ; 635120 : 275 / 365 = 0,75… → 1 // inventé
   assert.deepEqual(r.non_comptes.filter((l) => l.raison === 'part-privee-a-prouver').map((l) => [l.cle, l.montant]), [['mixte 614000', 27575], ['mixte 616120', 753], ['mixte 635120', 1]]);
   assert.deepEqual(r.detail.lignes.map((l) => [l.compte, l.solde, l.part, l.statut]), [['614000', 36600, 27575, 'a-prouver'], ['616120', 999, 753, 'a-prouver'], ['635120', 1, 1, 'a-prouver']]);
   for (const l of r.detail.lignes) assert.deepEqual(l.raisons, ['nuits-a-prouver', 'statut-loueur-a-prouver']);
@@ -75,7 +75,7 @@ test('clé absente, part_privee absent, en erreur, autre exercice, illisible : p
   }
 });
 
-test('bureaux loués à l\'année : pieces-louees-a-l-annee bloquant ; amortissements, prêts, 486/408 : listés non couverts', () => {
+test('bureaux loués à l\'année : pieces-louees-a-l-annee bloquant ; amortissements listés non couverts ; prêts et 486/408 dits en limites', () => {
   const r = C([ban('614000', 100)], pp({ raisons: ['pieces-louees-a-l-annee'] })); assert.ok(r.raisons.includes('pieces-louees-a-l-annee'));
   const dot = { origine: 'od', journal: 'OD', source: 'dot', lignes: [{ compte: '681120', debit: 5, credit: 0, raison: 'part privée à répartir' }, { compte: '281330', debit: 0, credit: 5, raison: 'part privée à répartir' }] };
   const pret = { origine: 'od', journal: 'EP', source: 'ep', lignes: [{ compte: '661100', debit: 5, credit: 0, raison: 'quote-part non prouvée' }, { compte: '164000', debit: 0, credit: 5 }] };

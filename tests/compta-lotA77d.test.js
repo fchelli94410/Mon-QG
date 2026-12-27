@@ -122,6 +122,11 @@ test('liasse absente, périmée, en erreur : pas de fin d\'année, jamais une li
   let b = await base({ liasse: true }), l = await b.depot.etatLire(`base-liasse:${AN}`); r = await lancer(b); let [j] = await lu(b);
   assert.ok(!codes(r).includes('liasse-perimee')); assert.equal(codes(r).includes(SANS), false); assert.ok(r.raisons.find((x) => x.code === 'fin-annee-incomplete').nombre >= 1); assert.ok(Array.isArray(j.fin_annee.familles)); assert.equal(typeof j.fin_annee.od, 'number'); assert.deepEqual(j.ouverture.controle, { statut: 'lu-cabinet', compteurs: { ecarts: 0 } });
   b = await base({ liasse: { fin_lmnp: { ...l.fin_lmnp, erreur: 'x' } } }); r = await lancer(b); assert.ok(codes(r).includes('fin-annee-en-erreur') && codes(r).includes(SANS));
+  // a7 (relecture M1, F6) : la famille part-privee est rangée et comptée ; fin d'année en erreur sans familles : rien ne plante, famille non ajoutée
+  b = await base({ liasse: true }); r = await lancer(b); [j] = await lu(b);
+  assert.deepEqual(j.fin_annee.familles.filter((x) => x.famille === 'part-privee').length, 1); assert.equal(r.raisons.find((x) => x.code === 'fin-annee-incomplete').nombre, j.fin_annee.familles.filter((x) => x.etat !== 'complete').length);
+  b = await base({ liasse: true }); r = await lancer(b, { modules: { ecrituresFinAnnee: () => ({ erreur: 'x', od: [] }) } }); [j] = await lu(b);
+  assert.ok(codes(r).includes('fin-annee-en-erreur')); assert.equal(r.raisons.some((x) => x.code === 'fin-annee-incomplete'), false); assert.equal(j.fin_annee.familles, undefined); assert.equal(j.part_privee.version, 'part-privee-controle-1');
 });
 
 test('acquisitionsLues : vrai seulement sans aucune réserve', () => {
