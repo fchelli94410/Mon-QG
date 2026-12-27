@@ -1,0 +1,76 @@
+{
+  "lot": "dotations-report-1",
+  "code": "0b740babdcccdbea55c33075f18dcb9be5851c3d",
+  "cas": [
+    {
+      "cas": "Vraie ligne entrée avant N-1, amortie toute l'année N (ni début ni fin dans l'année)",
+      "conforme": true,
+      "resultat": "Essai sur le vrai tableau au 31/12/2025 et la vraie ouverture 2026 (copie hors dépôt, effacée après ; tableau repris sans raison, chaque compte égal) : les lignes pleines déjà en cours en 2025 ont une dotation 2026 égale à celle de 2025 au centime, statut « a-prouver », raison « base-reprise-n-1 » seule ; test DR1-1"
+    },
+    {
+      "cas": "Vraies lignes déjà entièrement amorties fin N-1 (reste 0)",
+      "conforme": true,
+      "resultat": "Essai sur le vrai tableau au 31/12/2025 et la vraie ouverture 2026 (copie hors dépôt, effacée après ; tableau repris sans raison, chaque compte égal) : chaque ligne entièrement amortie fin 2025 a une dotation 0, comptée pour 0 ; test DR1-2"
+    },
+    {
+      "cas": "Vraies lignes dont la durée finit pendant l'année N (dernière année)",
+      "conforme": true,
+      "resultat": "Essai sur le vrai tableau au 31/12/2025 et la vraie ouverture 2026 (copie hors dépôt, effacée après ; tableau repris sans raison, chaque compte égal) : les lignes dont la durée finit en 2026 prennent le reste exact, amortissements de fin = valeur, aucune ligne au-delà de sa valeur ; test DR1-2"
+    },
+    {
+      "cas": "Vraies lignes entrées en N-1 (deuxième année d'amortissement)",
+      "conforme": true,
+      "resultat": "Essai sur le vrai tableau au 31/12/2025 et la vraie ouverture 2026 (copie hors dépôt, effacée après ; tableau repris sans raison, chaque compte égal) : les lignes entrées en 2025 ont toutes une dotation 2026 positive, plafonnée au reste ; test DR1-2"
+    },
+    {
+      "cas": "Lignes des équipements jetés en N-1 (sorties à prouver)",
+      "conforme": true,
+      "resultat": "Essai sur le vrai tableau au 31/12/2025 et la vraie ouverture 2026 (copie hors dépôt, effacée après ; tableau repris sans raison, chaque compte égal) : aucune ligne retirée, limite « sorties-n-1-non-deduites » recopiée ; avec sorties absentes « sorties-n-1-non-lues » ; test DR1-5"
+    },
+    {
+      "cas": "Tableau refusé, absent, d'une autre année que N ou sans le statut « repris »",
+      "conforme": true,
+      "resultat": "Vrai tableau avec an 2027 : raison « tableau-autre-exercice », aucune ligne ; tableau refusé (crédit absent dans la vraie ouverture) : « tableau-non-repris » ; test DR1-6"
+    },
+    {
+      "cas": "Ligne du tableau illisible (valeur, cumul, durée ou date)",
+      "conforme": true,
+      "resultat": "Vraie ligne rendue illisible (durée 0) : dotation null, raison « ligne-illisible », total null ; test DR1-7"
+    },
+    {
+      "cas": "Année bissextile N avec une ligne dont la durée finit pendant N",
+      "conforme": true,
+      "resultat": "Données inventées (aucun exercice bissextile réel avant 2028) : 366 jours, plafonnée au reste exact ; test DR1-3"
+    },
+    {
+      "cas": "Terrains du tableau repris",
+      "conforme": true,
+      "resultat": "Essai sur le vrai tableau au 31/12/2025 et la vraie ouverture 2026 (copie hors dépôt, effacée après ; tableau repris sans raison, chaque compte égal) : les terrains ont une dotation 0, hors du total ; test DR1-8"
+    },
+    {
+      "cas": "Ouverture N dont une ligne de classe 2 a un débit ou un crédit absent ou négatif",
+      "conforme": true,
+      "resultat": "Vraie ouverture avec un crédit retiré : refus « ouverture-illisible » ; débit négatif ou absent : idem ; test TR1-11"
+    },
+    {
+      "cas": "Sorties N-1 avec un élément illisible (non objet)",
+      "conforme": true,
+      "resultat": "Sorties [null, 5] : tableau repris, limite « sorties-n-1-non-lues », aucune sortie lue ; test TR1-11"
+    },
+    {
+      "cas": "Compte de l'ouverture non numérique (espace, lettre) ou an non entier",
+      "conforme": true,
+      "resultat": "Compte avec espace : « ouverture-illisible » ; an '2026' (texte) : « an-illisible » ; test TR1-11"
+    },
+    {
+      "cas": "Ligne dont début + durée tombe avant le 01/01/N mais dont le reste à amortir est supérieur à 0 (arrondi du cabinet, durée changée)",
+      "conforme": true,
+      "resultat": "Données inventées (aucune vraie ligne dans ce cas) : dotation null, raison « duree-depassee-reste-non-nul », total null, autres lignes gardées ; test DR1-4"
+    },
+    {
+      "cas": "Ligne illisible dans le tableau repris : durée non finie ou nulle, version du tableau autre que tableau-reporte-1, sources absentes",
+      "conforme": true,
+      "resultat": "Durée 0 ou infinie : « ligne-illisible » ; version autre ou sources absentes : « tableau-non-repris » ; total null ; tests DR1-6 et DR1-7"
+    }
+  ]
+}
