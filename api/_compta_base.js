@@ -565,7 +565,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
       const l = parPiece.get(p.cle);
       return { ...p, reliee: !!(l && l.ligne), ligne_banque: (l && l.ligne) || null, ...(l && Array.isArray(l.lignes) ? { lignes_banque: l.lignes } : {}), ...(l && l.ligne ? { regle_lien: l.regle } : { raison: l ? l.raison : 'liens pas encore calculés (robot « Classement »)' }) };
     });
-  } else if (table === 'banque' && domaine && !['lmnp', 'perso'].includes(String(domaine))) { const r = await (await import('./_compta_faits_releves.js')).chercherBanqueEntite(an, String(domaine).toUpperCase(), a, q, faits || faitsDe(depot)); if (r.erreur) return { table, an, erreur: r.erreur, ms: Date.now() - t0 }; lignes = /** @type {any[]} */ (r.lignes); Object.assign(enPlus, r.enPlus); // lot FCI-31a : jeu « classement-<entité> »
+  } else if (table === 'banque' && domaine && !['lmnp', 'perso'].includes(String(domaine))) { const r = await (await import('./_compta_faits_releves.js')).chercherBanqueEntite(an, String(domaine).toUpperCase(), a, q, faits || faitsDe(depot), { provisoire: true }); /* lot 2026-prov-2 : jeu provisoire montré ici seulement */ if (r.erreur) return { table, an, erreur: r.erreur, ms: Date.now() - t0 }; lignes = /** @type {any[]} */ (r.lignes); Object.assign(enPlus, r.enPlus); // lot FCI-31a : jeu « classement-<entité> »
   } else if (table === 'banque') {
     const [b, vs, li] = await Promise.all([depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-verdicts:${an}`), depot.etatLire(`base-liens:${an}`)]);
     // relecture 1 (MOYEN) : verdicts rendus seulement s'ils ont été calculés avec CES lignes et CES liens ; relecture 2 (GRAVE) :
