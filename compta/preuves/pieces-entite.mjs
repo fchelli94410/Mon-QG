@@ -18,6 +18,7 @@ import { createRequire } from 'node:module';
 
 const JOURNAL = createRequire(import.meta.url)('../../config/journal-entites.json'), CLASSEMENT = createRequire(import.meta.url)('../../config/classement-entites.json');
 
+const TEXTES = ['textes', 'textes_deja', 'textes_non_lus', 'textes_masques', 'textes_non_gardes'];
 export const SORTES = ['gl', 'dat', 'fac', 'not', 'liasse', 'sci', 'jur'];
 /** sortes facultatives : sans réglage pour l'entité, sautées avec une ligne de journal (lot C2-2a4b) ; les autres sans réglage = erreur */
 const FACULTATIVES = ['liasse', 'sci', 'dat', 'fac', 'not', 'jur']; // jur : lot C2-FG1a-1 (attestation de détention du capital) ; sci : lot C2-SCI-A (comptes annuels des SCI dont l'entité est associée) ; dat, fac, not : lot FCI-B3-78a-1b (entité sans DAT, factures du cabinet ni notaire réglés)
@@ -41,7 +42,9 @@ export async function rangerPieces(an, entite, sorte, appel = appli, log = conso
   }
   if (!r.ok) { log(`::error::${sorte} ${entite} ${an} : ${sansChiffre(r.erreur)}`); return 1; }
   if (r.aLire && r.aLire.length) { log(`::error::${sorte} ${an} : pièces encore à lire après 10 lots`); return 1; }
-  log(`${sorte} ${entite} ${an} : ${r.pieces} pièce(s), ${r.faits} faits, ${r.aProuver} à prouver${r.deja ? ' (déjà rangé, rien relu)' : `, ${r.ecrites} clé(s) écrite(s)`}`);
+  // lot plaquette-n1-texte-2 : compteurs du texte de la plaquette (sorte liasse), entiers seuls : jamais de texte ni de nom de fichier (journal public)
+  const textes = TEXTES.filter((k) => Number.isInteger(r[k])).map((k) => `${k} ${r[k]}`).join(', ');
+  log(`${sorte} ${entite} ${an} : ${r.pieces} pièce(s), ${r.faits} faits, ${r.aProuver} à prouver${r.deja ? ' (déjà rangé, rien relu)' : `, ${r.ecrites} clé(s) écrite(s)`}${textes ? ` ; ${textes}` : ''}`);
   return 0;
 }
 

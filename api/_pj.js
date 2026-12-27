@@ -361,7 +361,48 @@ export async function textePDFBrut(buf) {
     return (Array.isArray(text) ? text : [text]).map((t) => String(t || '').replace(/[ \t]+/g, ' ').trim());
   } catch { return []; }
 }
-export const lettres = (t) => (String(t || '').match(/[A-Za-zÀ-ÿ]/g) || []).length;
+// Lot plaquette-n1-texte-2 (fiche docs/lancements/LOT-plaquette-n1-texte-2.json, avis « pro » M1-M3, F1-F2) : texte du PDF page par page pour
+// ranger une plaquette, plus strict que textePDF sur les pages longues (aucune différence) et plus large sur les pages courtes : une page de
+// moins de 40 lettres (texteVrai) n'est acceptée que si TOUTES les opérations de sa liste pdf.js sont des opérations de texte ou d'état de la
+// liste fermée OPS_TEXTE_ETAT (une page de titre ou blanche) ; toute autre opération (image de toute sorte, tracé, motif, forme, dégradé,
+// annotation, setGState, opération inconnue) ou une police Type 3 (glyphes dessinés) la refuse. Une page refusée, une erreur de lecture
+// (document ouvert avec stopAtErrors) ou aucune page : null, jamais des pages partielles. textePDF, textePDFBrut et texteVrai ne changent pas.
+export const OPS_TEXTE_ETAT = new Set(['save', 'restore', 'transform', 'dependency', 'beginText', 'endText', 'setFont', 'setTextMatrix', 'moveText',
+  'setLeadingMoveText', 'nextLine', 'setLeading', 'setCharSpacing', 'setWordSpacing', 'setHScale', 'setTextRise', 'setTextRenderingMode', 'showText',
+  'showSpacedText', 'nextLineShowText', 'nextLineSetSpacingShowText', 'setFillRGBColor', 'setStrokeRGBColor', 'setFillGray', 'setStrokeGray',
+  'setFillCMYKColor', 'setStrokeCMYKColor', 'beginMarkedContent', 'beginMarkedContentProps', 'endMarkedContent']);
+/** vrai si chaque opération (nom pdf.js) est dans la liste fermée @param {string[]} noms */
+export const opsTexteEtEtat = (noms) => noms.every((n) => OPS_TEXTE_ETAT.has(n));
+/** Pages d'un document déjà ouvert (le test y compte les appels à getOperatorList) ; lève en cas d'erreur. @param {any} doc @returns {Promise<string[] | null>} */
+export async function pagesSansScan(doc) {
+  const { extractText, getResolvedPDFJS } = await import('unpdf');
+  const { OPS } = await getResolvedPDFJS();
+  /** @type {Record<number, string>} */ const nom = Object.fromEntries(Object.entries(OPS).map(([k, v]) => [v, k]));
+  const { text } = await extractText(doc, { mergePages: false });
+  const pages = (Array.isArray(text) ? text : [text]).map((t) => String(t || '').replace(/[ \t]+/g, ' ').trim());
+  if (!pages.length || pages.length !== doc.numPages) return null;
+  for (let i = 0; i < pages.length; i++) {
+    if (texteVrai(pages[i])) continue; // page longue : comme textePDF, sans liste d'opérations (M3)
+    const page = await doc.getPage(i + 1);
+    const ol = await page.getOperatorList();
+    if (!opsTexteEtEtat(ol.fnArray.map((/** @type {number} */ f) => nom[f] || '?'))) return null;
+    for (let j = 0; j < ol.fnArray.length; j++) {
+      if (ol.fnArray[j] !== OPS.setFont) continue;
+      const police = page.commonObjs.get(ol.argsArray[j][0]); // lève si la police n'est pas chargée : null plus haut
+      if (!police || police.isType3Font !== false) return null; // F1 : Type 3 (ou drapeau absent) refusé
+    }
+  }
+  return pages;
+}
+export async function textePDFSansScan(buf) {
+  /** @type {any} */ let doc = null;
+  try {
+    const { getDocumentProxy } = await import('unpdf');
+    doc = await getDocumentProxy(new Uint8Array(buf), { stopAtErrors: true }); // M2 : une erreur du flux lève au lieu d'une page blanche
+    return await pagesSansScan(doc);
+  } catch { return null; } finally { if (doc) { try { await doc.loadingTask.destroy(); } catch { /* F2 : mémoire libérée au mieux */ } } }
+}
+export const lettres = (t) =>(String(t || '').match(/[A-Za-zÀ-ÿ]/g) || []).length;
 /** @param {string[]} brut @param {any} r */
 export const garderTextePdf = (brut, r) => { const n = lettres(brut.join('\n')); return n >= 40 && (!r || lettres(r.texte_complet || r.texte) < n); };
 export const texteVrai = (t) => (String(t || '').match(/[A-Za-zÀ-ÿ]/g) || []).length >= 40;

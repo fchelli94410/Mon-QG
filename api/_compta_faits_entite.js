@@ -111,7 +111,7 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
 /**
  * Lot plaquette-n1-texte-1 (fiche docs/lancements/LOT-plaquette-n1-texte-1.json, avis « pro » M1-M5) : texte de chaque PDF de la plaquette
  * gardé UNE fois sous texte-piece:<empreinte> (garderTextes, même forme que lire_piece_jointe), tiré par unpdf (textePDF) des octets déjà
- * re-téléchargés : aucun téléchargement de plus. Texte = pages.join('\n') exactement. Jamais rangé : doc lu par OCR (unpdf non appelé), PDF de
+ * re-téléchargés : aucun téléchargement de plus (lot plaquette-n1-texte-2 : par textePDFSansScan). Texte = pages.join('\n') exactement. Jamais rangé : doc lu par OCR (unpdf non appelé), PDF de
  * plus de 3 Mo, page sans vrai texte (textePDF null), texte que le masquage des secrets changerait (M1). Texte complet déjà là : ni lu ni
  * réécrit. Ne lève jamais ; réponse en nombres seuls (journal public du robot).
  * @param {{ octets: Buffer, empreinte: string, nom: string }[]} pdfs @param {(x: { empreinte: string }) => any} docDe fiche doc:<sha>:<version> rangée
@@ -125,7 +125,7 @@ async function rangerTextesPlaquette(pdfs, docDe, d) {
   try {
     const { garderTextes, lireGroupe, CLE_TEXTE } = await import('./_compta_base.js');
     const { masquerTexte } = await import('./_secret.js');
-    const lire = d.textePDF || (await import('./_pj.js')).textePDF;
+    const lire = d.textePDF || (await import('./_pj.js')).textePDFSansScan; // lot plaquette-n1-texte-2 : page courte acceptée si texte et état seulement
     for (const x of uniques) {
       const doc = docDe(x);
       if (!doc || doc.origine === 'ocr' || x.octets.length > MAX_PDF) n.textes_non_lus++; else candidats.push(x);

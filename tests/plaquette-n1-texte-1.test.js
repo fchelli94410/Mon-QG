@@ -9,7 +9,7 @@ import { rangerPiecesEntite } from '../api/_compta_faits_entite.js';
 import { creerFaits } from '../api/_faits.js';
 import { textePlaquette } from '../api/_compta_journal_entite.js';
 import { sectionsDuDetail, jugerRepriseN1 } from '../compta/preuves/reprise-n1.js';
-import { textePDF } from '../api/_pj.js';
+import { textePDF, textePDFSansScan } from '../api/_pj.js';
 import { page2033A, page2033B, V, NET, VB } from './chelsy-c2-pages.js';
 import { page, dossier, lignesDe, liasseDe, REGLES, RES } from './aide-reprise-n1.js';
 
@@ -17,15 +17,18 @@ const ABSENT = 'texte de la plaquette N-1 absent ou incomplet';
 const TEXTE_ROBOT = [page2033A(V, { net: NET }), page2033B(VB)].join('\f'); // inventé
 const REGLAGES = { dossier: 'dossier inventé', motif: /Bilan/ };
 
-/** PDF à vrai texte (Helvetica, WinAnsi), une page par liste de lignes @param {string[][]} pages */
-function pdfPages(pages) {
+/** PDF à vrai texte (Helvetica, WinAnsi), une page par liste de lignes ; lot plaquette-n1-texte-2 : les pages de numéro (base 0) listé
+ * dans « images » portent en plus une petite image (page scannée glissée) @param {string[][]} pages @param {number[]} [images] */
+function pdfPages(pages, images = []) {
   const esc = (/** @type {string} */ s) => s.replace(/[\\()]/g, (c) => '\\' + c);
   /** @type {(string | null)[]} */ const objs = ['<< /Type /Catalog /Pages 2 0 R >>', null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];
   /** @type {string[]} */ const kids = [];
-  for (const lignes of pages) {
-    const flux = 'BT /F1 10 Tf 14 TL 40 800 Td ' + lignes.map((l) => `(${esc(l)}) Tj T*`).join(' ') + ' ET';
+  for (const [i, lignes] of pages.entries()) {
+    const image = images.includes(i);
+    if (image) objs.push('<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\nstream\n0\nendstream');
+    const flux = 'BT /F1 10 Tf 14 TL 40 800 Td ' + lignes.map((l) => `(${esc(l)}) Tj T*`).join(' ') + ' ET' + (image ? ' q 50 0 0 50 0 0 cm /Im1 Do Q' : '');
     objs.push(`<< /Length ${Buffer.byteLength(flux, 'latin1')} >>\nstream\n${flux}\nendstream`);
-    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${objs.length} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`);
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${objs.length} 0 R /Resources << /Font << /F1 3 0 R >> ${image ? `/XObject << /Im1 ${objs.length - 1} 0 R >> ` : ''}>> >>`);
     kids.push(`${objs.length} 0 R`);
   }
   objs[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${kids.length} >>`;
@@ -62,8 +65,8 @@ function base(o = {}) {
   };
   return { m, faits: creerFaits(stockage), depot, ecrits };
 }
-/** textePDF compté @param {(b: Buffer) => Promise<string[] | null>} [f] */
-function lecteur(f = textePDF) {
+/** lecteur compté ; lot plaquette-n1-texte-2 : par défaut celui de la plaquette, textePDFSansScan @param {(b: Buffer) => Promise<string[] | null>} [f] */
+function lecteur(f = textePDFSansScan) {
   const appels = { n: 0 };
   return { appels, textePDF: async (/** @type {Buffer} */ b) => { appels.n++; return f(b); } };
 }
@@ -134,9 +137,10 @@ test('plaquette-n1-texte-1 cas 5 et 12 (pièges) : scan lu par OCR (doc d\'origi
   assert.equal(r2.textes, 0); assert.equal(r2.textes_non_lus, 1); assert.equal(b.m.has(`texte-piece:${SHA_PDF}`), false);
   const jeu = await b.faits.jeuActif('liasse-ent', 2024);
   assert.equal(await textePlaquette(jeu && jeu.valeur, b.faits), null);
-  // PDF dont une page n'a pas de vrai texte (moins de 40 lettres) : textePDF null, aucun repli
-  const scan = pdfPages([PAGES[0], ['12 34 56']]), b2 = base(), l2 = lecteur();
-  assert.equal(await textePDF(scan), null);
+  // PDF dont une page de moins de 40 lettres porte une image (lot plaquette-n1-texte-2 : sans image, elle serait désormais rangée) : null, aucun repli
+  const scan = pdfPages([PAGES[0], ['12 34 56']], [1]), b2 = base(), l2 = lecteur();
+  assert.equal(await textePDFSansScan(scan), null); assert.equal(await textePDF(scan), null);
+  assert.notEqual(await textePDFSansScan(pdfPages([PAGES[0], ['12 34 56']])), null, 'la même page sans image est acceptée');
   const { r2: s } = await deuxTemps({ faits: b2.faits, depot: b2.depot, textePDF: l2.textePDF, ...un(scan) }, { pdf: scan });
   assert.equal(s.ok, true); assert.equal(s.textes, 0); assert.equal(s.textes_non_lus, 1); assert.equal(l2.appels.n, 1);
   assert.equal(b2.m.has(`texte-piece:${sha(scan)}`), false);
