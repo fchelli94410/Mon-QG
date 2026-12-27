@@ -45,13 +45,13 @@ const PERMISES = {
     '.comparaison.causes_non_calculees[].famille': 'interets-courus' },
   'societe': {
     '.ecritures[].origine': 'banque od ouverture piece',
-    '.ecritures[].lignes[].statut': 'prouve reliee',
-    '.balance.*.statut': 'prouve',
+    '.ecritures[].lignes[].statut': 'prouve repris-n-1 reliee',
+    '.balance.*.statut': 'prouve repris-n-1',
     '.statuts[].statut': 'prouve',
     '.comparaison.lignes[].cause': 'null explique solde-egal an-solde-nul repris-cabinet',
-    '.comparaison.lignes[].statut': 'prouve',
+    '.comparaison.lignes[].statut': 'prouve repris-n-1',
     '.comparaison.resultat_avant_is.cause': 'ecarts-des-comptes',
-    '.comparaison.resultat_avant_is.statut': 'prouve' } };
+    '.comparaison.resultat_avant_is.statut': 'prouve repris-n-1' } };
 const juste = (/** @type {string} */ nom) => journalJuste(nom, ATTENDU);
 const champs = (/** @type {any} */ r) => r.bloquants.map((/** @type {any} */ x) => `${x.champ}=${x.vu}`);
 
@@ -85,7 +85,7 @@ test('liste figée : valeurs permises, et empreinte de toutes les exigences et d
   const vues = Object.fromEntries(FORMES.map((n) => [n, Object.fromEntries(Object.entries(LISTE.journaux[n].exigences).filter(([, r]) => r.valeurs).map(([c, r]) => [c, Object.keys(r.valeurs).filter((k) => r.valeurs[k] === 'N').join(' ')]))]));
   assert.deepEqual(vues, PERMISES);
   const nu = FORMES.map((n) => [n, LISTE.journaux[n].arret || null, LISTE.journaux[n].dictionnaires, LISTE.journaux[n].donnees, Object.entries(LISTE.journaux[n].exigences).map(([c, { pourquoi: _p, ...r }]) => [c, r])]);
-  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '6c3afce38f3c882d', 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
+  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '2acf5de971bb928a', 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
 });
 
 test('chaque exigence de la liste a sa panne : un journal juste passe, chaque champ abîmé ou retiré bloque', () => {

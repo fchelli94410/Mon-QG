@@ -12,6 +12,7 @@
 // nombre d'écritures, aucune écriture) ; écritures d'UNE case à la demande (caseDemandee + jeuDemande), même calcul que la liste ;
 // raisons rendues sans empreinte ni clé (sansEmpreinte) ; jeuActif mémorisé pendant la requête (journal lu une seule fois).
 import { classerCases, docsDe, etatPourCase } from '../compta/preuves/preuve-case.js';
+import { REPRIS } from '../compta/preuves/reprise-n1.js';
 import { LIASSE_CASES, idCase } from '../compta/faits/liasse-cases.js';
 import { createRequire } from 'node:module';
 
@@ -134,7 +135,7 @@ async function lireCasesProuvees(s, an, d) {
       const id = idCase(c.formulaire, c.case), x = /** @type {any} */ (cases.get(id)), jeu = casesJeu[id], l = lignesParId.get(id) || {};
       let etat = x.etat, raison = x.raison;
       if (!jeu) { etat = 'a-prouver'; raison = 'case absente du jeu (liste commune changée depuis le calcul) : relancer le robot'; }
-      else if (jeu.statut !== 'juste') raison = `statut « ${jeu.statut || 'aucun'} » au calcul de la liasse${jeu.raison ? ` : ${jeu.raison}` : ''}`;
+      else if (jeu.statut !== 'juste' && jeu.statut !== REPRIS) raison = `statut « ${jeu.statut || 'aucun'} » au calcul de la liasse${jeu.raison ? ` : ${jeu.raison}` : ''}`;
       else if ((etat === 'juste' || etat === 'calcul') && sansCompte.has(id)) { etat = 'a-prouver'; raison = 'une part de la case ne vient d\'aucun compte (corrections fiscales ou résultat fiscal) : pas de pièce ni de banque montrées'; }
       return { case: id, formulaire: c.formulaire, code: c.case, libelle: c.libelle, etat, raison: sansEmpreinte(raison, noms), appli: l.appli ?? null, type_valeur: l.type_valeur || c.type || 'montant',
         n_ecritures: x.ecritures.length, _idx: /** @type {number[]} */ (x.ecritures), _comptes: new Set((jeu && jeu.comptes) || []) };
@@ -155,7 +156,8 @@ async function lireCasesProuvees(s, an, d) {
     }
     const compte = { juste: 0, calcul: 0, zero: 0, a_prouver: 0 };
     for (const c of liste) compte[c.etat === 'a-prouver' ? 'a_prouver' : /** @type {'juste' | 'calcul' | 'zero'} */ (c.etat)]++;
-    return { ...base, total: liste.length, compte, cases: liste.map(sortie), montants: 'appli = euros arrondis de la liasse de l\'appli (valeur telle que lue si la case n\'est pas un montant) ; écritures d\'une case : case=<case>&jeu=<jeu>' };
+    const reprises = Object.values(casesJeu).filter((/** @type {any} */ c) => c && c.statut === REPRIS).length; // lot reprise-n1-2 : égales, appuyées sur un solde repris ; rangées dans « calcul » ou « à prouver », jamais « juste »
+    return { ...base, total: liste.length, compte, reprises, cases: liste.map(sortie), montants: 'appli = euros arrondis de la liasse de l\'appli (valeur telle que lue si la case n\'est pas un montant) ; écritures d\'une case : case=<case>&jeu=<jeu>' };
   } catch (x) {
     return erreurCases(s, an, sorteErreur(x), `lecture impossible : ${String((x && /** @type {any} */ (x).message) || x)}`);
   }

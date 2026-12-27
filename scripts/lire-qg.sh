@@ -13,7 +13,7 @@
 # Rendue seulement si elle est entière, en 200 et en JSON (écrite dans un fichier d'abord). Un « ok: false » est rendu tel quel : c'est
 # au robot de devenir rouge ; seul « indisponible » (OneDrive) est redemandé, sauf --une-fois. 400, 403, 404, 405, 409, 422 : arrêt.
 # Échec = code 1 (28 : délai dépassé). Journaux publics : code HTTP et phrase fixe, jamais le jeton, la réponse ni son message. LIRE_PAUSE : secondes
-# entre deux essais ; QG_URL, QG_SITE : adresses (tests).
+# entre deux essais ; QG_URL, QG_SITE : adresses (tests ; QG_URL : aussi l'appli de secours, sauvegarde.yml).
 # QG_CAUSES=1 (posé par les robots, jamais par les tests ; lot causes-chiffrees-1, 23/12/2026) : ce que Mon QG a répondu à chaque essai, réussi
 # ou non, est gardé dans $RUNNER_TEMP/qg-causes, que .github/actions/causes chiffre puis envoie. Rien n'est trié : l'appli dit ses échecs
 # de dizaines de façons. Jamais le jeton, la réponse du service de jetons, ni ce que le robot envoie. Garder raté = rien ne change.

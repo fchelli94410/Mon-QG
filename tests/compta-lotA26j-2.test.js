@@ -113,7 +113,7 @@ test('taxe de séjour : levée seulement par le jeu « taxe-tva » du même expo
 
 test('séjour annulé, dates contradictoires, à cheval, inconnu du jeu nuits : jamais levés par le paiement', () => {
   non(R({ air: [PAY('2031-05-16', [[...S1, { statut: 'Annulée par le voyageur' }]])] }), 'H1', /^nature non lue/); non(R({ douteux: ['H1'] }), 'H1', /^dates du séjour contradictoires/);
-  non(R({ air: [PAY('2031-01-03', [['H1', '2030-12-30', '2031-01-03', 10000, 1500]])], banque: [CR('2031-01-05', 8500)] }), 'H1', /^nuits d'un autre exercice/); // inventé
+  non(R({ air: [PAY('2031-01-03', [['H1', '2030-12-05', '2031-01-03', 10000, 1500]])], banque: [CR('2031-01-05', 8500)] }), 'H1', /^nuits d'un autre exercice/); // 29 nuits : jamais partagé (inventé)
   const e = E(); e.nuits.valeur.biens = []; const r = ecrituresPlateformes(e); non(r, 'H1', /^séjour annulé ou dates/);
 });
 

@@ -5,6 +5,7 @@
 // public du robot) : aucun montant ni nom.
 import { creerFaits, stockageQgEtat, cleJeu, cleFin } from './_faits.js';
 import { journalDe } from '../compta/faits/journal.js';
+import { REPRIS } from '../compta/preuves/reprise-n1.js';
 import { casesEntite, VERSION_LIASSE_ENTITE, STATUTS_R1, PHRASE_REPRIS_DEPOSE } from '../compta/faits/liasse-entite.js';
 import { LIASSE_CASES, FORMULAIRES_LIASSE_IS, idCase } from '../compta/faits/liasse-cases.js';
 import { LIASSE_IS } from './_config.js';
@@ -41,7 +42,7 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
   const format = controleFormat({ cases: r.cases }, an);
   const aProuverPlaquette = lv && !lue && Array.isArray(lv.a_prouver) && lv.a_prouver.length ? [...lv.a_prouver] : r.a_prouver_plaquette;
   const contenu = {
-    regle: 'cases de la liasse IS calculées depuis la balance du journal de l\'entité (casesEntite), comparées à la plaquette du cabinet (à comparer, jamais une preuve) ; statuts juste, a-prouver, ecart, erreur-cabinet, illisible',
+    regle: 'cases de la liasse IS calculées depuis la balance du journal de l\'entité (casesEntite), comparées à la plaquette du cabinet (à comparer, jamais une preuve) ; statuts juste, repris-n-1 (égal, appuyé sur un solde de départ repris des comptes approuvés, jamais prouvé), a-prouver, ecart, erreur-cabinet, illisible',
     version_code: VERSION_LIASSE_ENTITE, entite: E, sources: { journal: jo ? jo.cle : null, liasse: li ? li.cle : null, jur: ju ? ju.cle : null, ...(corrections && cfg.od && cfg.od.sci ? { sci: sc ? sc.cle : null } : {}) },
     controles: r.controles, causes_globales: r.causes_globales, cases: r.cases, compteur: r.compteur, a_prouver_plaquette: aProuverPlaquette,
     ...(r.corrections ? { corrections: r.corrections } : {}), impot: r.impot, resultat_avant_is: r.resultat_avant_is, format
@@ -53,7 +54,7 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
   const ecrites = deja ? 0 : (await faits.ajouter([jeu, [cleFin(mot, an, d.maintenant || new Date()), { jeu: jeu[0], version_code: VERSION_LIASSE_ENTITE, cases: Object.keys(r.cases).length }]])).ecrites;
   const p = r.compteur.par_statut;
   return {
-    ok: true, deja, total: Object.keys(r.cases).length, justes: r.compteur.justes, a_prouver: p['a-prouver'], ecarts: p.ecart, illisibles: p.illisible,
+    ok: true, deja, total: Object.keys(r.cases).length, justes: r.compteur.justes, a_prouver: p['a-prouver'], repris: p[REPRIS], ecarts: p.ecart, illisibles: p.illisible,
     sans_cause: r.compteur.sans_cause, causes_globales: r.causes_globales.length, journal: !!journal, plaquette: lue, ecrites, format: texteFormat(format)
   };
 }

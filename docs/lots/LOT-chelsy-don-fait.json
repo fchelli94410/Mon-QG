@@ -1,0 +1,140 @@
+{
+ "lot": "chelsy-don-fait",
+ "objet": "Chelsy 2025 : don par chèque prouvé par le reçu lu par deux agents, un seul chèque de même montant en banque et la règle d'année du don (date du versement imprimée)",
+ "auteur": "fil « Vérifier Chelsy 2025 » (fiche : agent a2ad43fc885e23e01 ; code : acd8da35eb418cf6f ; corrections : aee713a9aa104c389)",
+ "relecteur": "agent indépendant a61e12bb542ac6970 (code) ; a80e688918d5fc650 (corrections) ; avant le code : a28e1649fa1e06c64 (fiche) ; a9d7821c5103205fe (fusion de la recette)",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "regles_comptables": [
+  "chelsy-don-annee"
+ ],
+ "base": "cea8c4bab66cd8e5fa50926503cb2ce6006df104",
+ "relu": "b7b6af6263d3f627a62363e3ca00c86feb5d0c7c",
+ "rapport": "docs/lots/LOT-chelsy-don-fait-relecture.md",
+ "rapport_sha256": "276b75e2136a9f7697da6e5410bd249e8a22caa6b60f8bbe882504f3f59e737e",
+ "fin": {
+  "points": [
+   {
+    "demande": "Coordinateur 23/12 14 h 58 UTC : Don : vas-y pour le lot qui fait accepter au journal la lecture du reçu par deux agents, avec fiche, relecture et test.",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js : l'OD du don et l'entrée « don » passent « prouve » seulement avec le reçu lu par deux agents (fait enregistre:<e>:<an>:recu-don en base) et toutes les conditions de la fiche ; relu « pro » 0 GRAVE (rapport)"
+   },
+   {
+    "demande": "Vérifie avant que tes fichiers ne gênent pas un autre lot (audit-existant/chantiers-qui-se-genent-2312.md).",
+    "fait": true,
+    "preuve": "Fichiers du lot touchés par aucun autre fil (contrôle fichiers_libres de la fiche) ; lot à la suite de chelsy-notaire-tiers-2 sur la même branche"
+   },
+   {
+    "demande": "Coordinateur 27/12/2026 : v3 qui répond à chaque point du 2e refus (1 GRAVE, 3 MOYEN, FAIBLE) ; règle d'année du don en règle « pro » de config/decisions-compta.json avec avis d'un expert-comptable obtenu avant le code ; effets en aval (case 330, is-bornes, balance 401000 / 623800) ; champs du jeu journal-<entité> pour la ligne du don, utiles à l'écran de validation d'un autre fil si elle reste « à prouver ».",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js : 19 cas, règle chelsy-don-annee « pro » dans config/decisions-compta.json (expert af6fd617008b9fb2e) ; effets aval « cas 13 » ; champs de l'entrée « don » du jeu journal (statut, raison, cas, montant, date, ecriture, fait, banque, banque_candidats, regle, reste_a_prouver, limite, effet_impot, piece_manque)"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Chelsy 2025 réelle (lue le 27/12) : un fait recu-don (scan, texte_verifie false, deux agents distincts, accord), donateur = dénomination de l'entité après normaliserNom, signé, articles 200 et 238 bis, mode chèque, date de versement dans l'exercice ; fichier sous la racine, piece_lue.fichiers[id] = qg_pieces.modifie (même instant) ; une seule fiche qg_pieces de ce montant (le reçu) ; un seul débit de chèque à libellé ancré du même montant, après la date du reçu, au 1er trimestre de N+1 (releves-3) ; aucun crédit inverse ; reste_a_prouver = « année non tranchée », listé dans reste_clos ; règle chelsy-don-annee « pro »",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas réel 1 : fait lu par deux agents, un débit de chèque ancré en N+1… » et « réglage réel : libellé ancré… ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "Même cas, règle chelsy-don-annee absente ou pas encore « pro » ; ou reste_a_prouver dont l'empreinte n'est pas dans reste_clos (texte changé d'un caractère)",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 2 : règle d'année absente ou pas « pro », reste_a_prouver non listé… » et « relecture MOYEN 2 : exercice avant la première année… ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "GRAVE 2e avis : ligne de banque de N+1 — aucun candidat ; deux candidats ; débit avant la date du reçu ; débit le même jour que le reçu ; libellé « Virement … chèque … » (mot au milieu, non ancré) ; crédit du même montant sur le même compte après le débit (rejet) ; autre fiche qg_pieces sous la racine (hors fichier du reçu) du même montant datée de N ou N+1 ; ligne de même montant seulement en version de lecteur ancienne",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 3 (GRAVE) : banque — aucun, deux, avant le reçu, même jour, libellé non ancré, rejet, autre fiche du même montant ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "MOYEN 3 : chèque débité dans l'exercice même (od-fin.js:100 rend aujourd'hui « prouve » sans OD ; la ligne de banque va en 401000 par chelsy-fournisseurs)",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 4 (MOYEN 3) et 16 : chèque débité dans l'exercice… » et « cas 4 bis : débit de N déjà relié… ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "MOYEN 1 : donateur « <personne>, gérant de <dénomination> », « SAS <dénomination> » non listé, « <dénomination> Holding », nom vide",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 5 (MOYEN 1) : donateur gérant de l'entité, forme ajoutée, holding, vide : R-DONATEUR… ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "Reçu non signé, articles sans 238 bis, mode autre que chèque (virement, espèces)",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 6 : reçu non signé, sans art. 238 bis, mode virement ou espèces : R-CHAMPS… ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "FAIBLE : fichier du fait absent de qg_pieces sous la racine ; qg_pieces.modifie différent de piece_lue.fichiers[id] (instants comparés par Date.parse, pas le texte : « …Z » et « …+00:00 » égaux) ; id absent de piece_lue.fichiers ; date illisible",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 7 (FAIBLE) : fichier absent, date de modification différente… : R-FICHIER ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "Deux faits recu-don de l'exercice ; un fait + une fiche IA d'un autre fichier ; fait et fiche du même fichier en désaccord sur le montant ou la date",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 8 : deux faits, un fait et une fiche IA d'un autre fichier : R-PLUSIEURS ; … R-DESACCORD ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "Clé du fait d'un exercice et date de versement d'un autre ; date de versement hors exercice",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 9 : clé d'un exercice et date de versement d'un autre : R-FAIT ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "Fait invalide (clé ≠ valeur, accord absent, un seul agent ou deux fois le même, champ obligatoire absent, valeurs.montant non entier ou ≤ 0, fait écrit avec montant_centimes au lieu de montant)",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 10 : fait invalide… : R-FAIT ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "FAIBLE : plafonds atteints (1000 lignes de N+1, 2000 fiches, max_faits faits)",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 11 (FAIBLE) : plafonds atteints… : R-PLAFOND » et « max_faits : vingt faits lus = plafond… ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "Aucun fait (autre entité, autre année) ; fiche IA seule",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 12 et 17 (FAIBLE 4) : aucun fait, fiche IA seule… » et « serveur : aucun fait en base… ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "Effets aval : corrections-fiscales.js (330), is-bornes.js, liasse-entite.js:325, balance 401000 / 623800",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 13 : effets aval : 330 = débit 623800, raison sans « lu par IA »… ; borne IS identique avec ou sans le fait ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "Chèque débité dans l'exercice OU en N+1, et une autre dette 401000 du même montant existe pour un autre auxiliaire (à-nouveau de N-1, facture hors journal, dette attendue), ou une fiche qg_pieces de N-1 du même montant (MOYEN 1 de l'avis v3).",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 14 (MOYEN 1 v3) : autre dette au compte de tiers du même montant, fiche de N-1… » et « relecture FAIBLE 1 : par le journal, facture… hors journal… dette attendue… ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "Relevés de la version en vigueur qui ne couvrent pas toute la période du débit du chèque au 31/03 de N+1 (mois manquant), même si un seul débit est vu (MOYEN 2 de l'avis v3).",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 15 (MOYEN 2 v3) : relevés avec un mois manquant… » et les quatre tests « relecture MOYEN 1 : … » (mois avant le débit, lendemain du reçu, autre compte, liste absente ou vide). npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "Chèque débité dans l'exercice même : statut de la ligne de banque (FAIBLE 1 de l'avis v3).",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 4 (MOYEN 3) et 16 … » : ligne de banque « reliee », OD « prouve », auxiliaire soldé, une charge ; « relecture FAIBLE 2 : débit de N non relié… auxiliaire retiré ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "Chemin « fiche IA seule » (aucun fait) avec un libellé de chèque non ancré (FAIBLE 4).",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 12 et 17 (FAIBLE 4) … » : FICHE_IA gardée, « ; paiement non vu en banque » ajouté (comportement déclaré). npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "Lignes de N déjà annulées (paires « Opération annulée ») parmi les candidates (FAIBLE 5).",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 18 (FAIBLE 5) : lignes de N annulées jamais candidates ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   },
+   {
+    "cas": "Chèque jamais débité jusqu'au 31/03 de N+1 (perdu, annulé, rejeté) : réserve 3 de l'expert-comptable.",
+    "fait": true,
+    "preuve": "tests/chelsy-don-fait.test.js, « cas 19 : chèque jamais débité jusqu'au 31/03 de N+1 : R-BANQUE-0, dette à prouver ». npm test complet 0 échec sur 65c32324 (10 592 réussis)."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/chelsy-don-fait.test.js « cas 10 » (fait invalide), « cas 7 » (date illisible), « cas 11 » (plafonds) : « à prouver », jamais un prouvé",
+   "service_sature": "tests/chelsy-don-fait.test.js « panne service saturé : lecture des faits du don en échec : l'erreur remonte, rien n'est rangé »",
+   "donnee_absente": "tests/chelsy-don-fait.test.js « cas 12 et 17 », « serveur : aucun fait en base… », « serveur : ligne de même montant seulement en version de lecteur ancienne : R-BANQUE-0 », « cas 19 »"
+  },
+  "tests": "suite entière le 27/12/2026 sur 65c32324beb0803684c1ac288d52c140bcf188c9 : 10 592 réussis, 0 échec, 253 sautés (clé des vraies données absente) ; tests/chelsy-don-fait.test.js 34 essais ; tables tests/regles-choix.json, tests/compta-lot51e.test.js, tests/regles-reglages-valeurs.json complétées ; tests/forme-journaux.test.js : empreinte de la liste figée changée (25 champs de l'entrée « don » ajoutés, relu) ; refait sur la fusion de la recette a7379cff : 11 007 essais, 10 754 réussis, 0 échec",
+  "retour_arriere": "git revert du lot (fiche propre) ; journal Chelsy recalculé au passage suivant (jeu rangé par empreinte du contenu), rien d'effacé ; sans fait en base, chemin fiche IA comme avant",
+  "controle_en_ligne": "après le robot Journal de banque CHELSY 2025 complet, par clé exacte journal-chelsy:2025:<empreinte> : entrée statuts « don » avec statut « prouve » et raison R-PROUVE (ou « à prouver » avec une raison de la fiche), fait = clé enregistre:chelsy:2025:recu-don:<empreinte>, banque = ligne du chèque de N+1, banque_candidats 1 ; OD 623800 / 401000 aux FDON prouvée, montants inchangés ; sources.don ; liasse 330 = débit 623800 ; borne d'impôt inchangée"
+ }
+}

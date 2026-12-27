@@ -1,0 +1,108 @@
+{
+ "lot": "papiers-factures-2026-1",
+ "objet": "À partir de 2026, les factures de Cleerz (Courbevoie) et de Booking (Saint-Maurice) sont reconnues à leur en-tête, à leur établissement et à leur période imprimés, plus à leur nom",
+ "auteur": "fil Prouver les recettes et la TVA LMNP",
+ "relecteur": "agents ae596cb316b93c720 et a505af133c1f2f78f",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "88145afdef698b87a5ec55321abdea0befa72d69",
+ "relu": "b1e43d12108afa145b8a0d4180efc2c8ee2c70bf",
+ "rapport": "docs/lots/LOT-papiers-factures-2026-1-relecture.md",
+ "rapport_sha256": "4d7eeb6b9b66212749807adea90d2617bb13999b4b2afde16f68bec95e409f0a",
+ "refus": [],
+ "regles_comptables": "aucune : aucun compte, lecteur ni écriture ne change ; seul le choix des papiers lus à partir de 2026 change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Papiers de recettes 2026 que l'appli ne reconnaît pas à leur nom : factures de Cleerz (Courbevoie) et de Booking (Saint-Maurice), triées par ce qui est imprimé dessus",
+    "fait": true,
+    "preuve": "compta/preuves/papier.js › identifier, trierPapier ; api/_compta_faits_factures.js › rangerFacture ; compta/faits/factures.js › jeuFacture ; tests/compta-lot-papiers-factures-2026-1.test.js, huit essais"
+   },
+   {
+    "demande": "2025 inchangé au centime",
+    "fait": true,
+    "preuve": "Essai à part, hors du dépôt : robot entier, code d'avant les deux lots « papiers » et nouveau code devant le même OneDrive simulé, année 2025, dossier 2026 plein de noms nouveaux : mêmes appels, mêmes sorties, onze jeux identiques ; tests/compta-lot-papiers-factures-2026-1.test.js, « 2025 » : aucune clé neuve"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Facture Cleerz ou Booking sous un nom nouveau (« Facture Cleerz », « Commission janvier », « Facture commission Booking novembre 2026 »)",
+    "fait": true,
+    "preuve": "tests/compta-lot-papiers-factures-2026-1.test.js, « noms à ouvrir », « rangement Booking » et « rangement Cleerz » ; même tri essayé à part, hors du dépôt, sur cinq vraies factures 2026 (trois Cleerz, deux Booking) : toutes au bon mois, toutes les valeurs attendues lues"
+   },
+   {
+    "cas": "Facture Booking d'Arles rangée dans le dossier de Saint-Maurice",
+    "fait": true,
+    "preuve": "tests/compta-lot-papiers-factures-2026-1.test.js, « en-tête, établissement » et « rangement Booking » : « autre », aucune ligne ; essayé aussi sur une vraie facture d'Arles"
+   },
+   {
+    "cas": "Facture Booking d'un numéro d'établissement inconnu",
+    "fait": true,
+    "preuve": "tests/compta-lot-papiers-factures-2026-1.test.js, « rangement Booking » : à prouver avec son document et son mois, aucun montant"
+   },
+   {
+    "cas": "Rapport de gestion ou relevé de versement Cleerz",
+    "fait": true,
+    "preuve": "tests/compta-lot-papiers-factures-2026-1.test.js, « en-tête, établissement » et « rangement Cleerz » : « autre », aucune ligne ; essayé aussi sur un vrai rapport"
+   },
+   {
+    "cas": "Avoir ou note de crédit au même en-tête",
+    "fait": true,
+    "preuve": "tests/compta-lot-papiers-factures-2026-1.test.js, « en-tête, établissement » et « rangement Booking » : à prouver, mois de l'avoir dit ; montants positifs, titre « Facture d'avoir », rectificatif ou mot dans le nom seul compris"
+   },
+   {
+    "cas": "Papier nommé facture, commission ou avoir, dont l'en-tête n'est pas reconnu",
+    "fait": true,
+    "preuve": "tests/compta-lot-papiers-factures-2026-1.test.js, « en-tête, établissement » : trois noms, « en-tête non reconnu », à prouver"
+   },
+   {
+    "cas": "Facture de décembre émise en janvier et rangée dans le dossier de l'année suivante",
+    "fait": true,
+    "preuve": "tests/compta-lot-papiers-factures-2026-1.test.js, « rangement Booking » et « décembre nommé en janvier » : lue en décembre ; l'illisible est à prouver dans l'année de décembre"
+   },
+   {
+    "cas": "Facture nommée du mois d'émission, imprimée du mois d'avant",
+    "fait": true,
+    "preuve": "tests/compta-lot-papiers-factures-2026-1.test.js, « rangement Booking » et « rangement Cleerz » : mois imprimé pris, nom ignoré"
+   },
+   {
+    "cas": "Même facture en deux copies",
+    "fait": true,
+    "preuve": "tests/compta-lot-papiers-factures-2026-1.test.js, « rangement Cleerz » : une ligne, une copie dite ; original supprimé, aucune relecture, mêmes totaux"
+   },
+   {
+    "cas": "Deux factures différentes pour le même mois",
+    "fait": true,
+    "preuve": "tests/compta-lot-papiers-factures-2026-1.test.js, « rangement Cleerz » : une ligne et la 2e à prouver ; chez le juge, aucun montant"
+   },
+   {
+    "cas": "Deux factures réunies dans un PDF ; période sur deux mois, double ou impossible",
+    "fait": true,
+    "preuve": "tests/compta-lot-papiers-factures-2026-1.test.js, « en-tête, établissement » : tous à prouver"
+   },
+   {
+    "cas": "Deuxième passage sans changement ; règles de tri ou numéros d'établissement changés",
+    "fait": true,
+    "preuve": "tests/compta-lot-papiers-factures-2026-1.test.js, « rangement Booking » : 2e passage sans lecture ni écriture ; numéro ajouté à la configuration : tout relu ; « fichier sans date de modification » : rien relu"
+   },
+   {
+    "cas": "Lecteur monté de version, factures relues depuis la base",
+    "fait": true,
+    "preuve": "tests/compta-lot-papiers-factures-2026-1.test.js, « relecture depuis la base » : même période, mêmes totaux, écartés gardés ; seule la copie est relue au passage suivant"
+   },
+   {
+    "cas": "Passage 2025, dossier 2026 plein de noms nouveaux",
+    "fait": true,
+    "preuve": "Essai à part, hors du dépôt : robot entier, code d'avant les deux lots « papiers » et nouveau code devant le même OneDrive simulé, année 2025, dossier 2026 plein de noms nouveaux : mêmes appels, mêmes sorties, onze jeux identiques ; tests/compta-lot-papiers-factures-2026-1.test.js, « 2025 » : aucune clé neuve"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lot-papiers-factures-2026-1.test.js, « rangement Booking » : scan sans texte à prouver, les autres rangés",
+   "service_sature": "tests/compta-lot-papiers-gerants-2026-1.test.js, « liste » : dossier en panne = erreur ; « pannes » : outil de lecture absent = arrêt (même liste, même robot)",
+   "donnee_absente": "tests/compta-lot-papiers-factures-2026-1.test.js, « rangement Cleerz » : dix mois dits absents ; « rangement Booking » : complétude non prouvée"
+  },
+  "tests": "Suite complète en quatre parties après réunion avec la recette : 0 échec. Types : 0 erreur.",
+  "retour_arriere": "git revert du lot ; les jeux 2026 rangés restent en base et ne servent plus",
+  "controle_en_ligne": "Après la mise en ligne, sans rien modifier : passage 2025 du robot « Comptes intermédiaires », Cleerz et Booking « déjà rangé, rien relu ». Puis premier passage 2026 : lignes « papiers triés par leur en-tête » des deux sources, mois trouvés comparés à la liste des papiers."
+ }
+}

@@ -305,6 +305,14 @@
         "motif": "^{an+1}-0[12] - Booking - Récapitulatif des versements - .*\\.csv$"
       },
       {
+        "id": "export-booking",
+        "sorte": "export-booking",
+        "plateforme": "booking",
+        "depuis": 2026,
+        "dossier": "LMNP{aa}/Saint-Maurice",
+        "motif": "^Booking - Relevé de versements {an}(?: \\(export \\d{4}-\\d\\d-\\d\\d\\))?(?: \\(\\d\\))?\\.csv$"
+      },
+      {
         "id": "airbnb-autre-profil-arles",
         "sorte": "airbnb-autre-profil",
         "plateforme": "airbnb",

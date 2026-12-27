@@ -530,6 +530,13 @@
     ".autre_profil.familles[].ecrites",
     ".autre_profil.familles[].famille",
     ".autre_profil.familles[].lignes",
+    ".autre_profil.familles[].nuits_avant",
+    ".autre_profil.familles[].nuits_avant[]",
+    ".autre_profil.familles[].nuits_avant[].brut",
+    ".autre_profil.familles[].nuits_avant[].net",
+    ".autre_profil.familles[].nuits_avant[].nuits",
+    ".autre_profil.familles[].nuits_avant[].nuits_avant",
+    ".autre_profil.familles[].nuits_avant[].source",
     ".autre_profil.familles[].produit_manquant",
     ".autre_profil.familles[].produit_manquant[]",
     ".autre_profil.familles[].produit_manquant[].arrivee",
@@ -929,6 +936,13 @@
     ".plateformes.familles[].ecrites",
     ".plateformes.familles[].famille",
     ".plateformes.familles[].lignes",
+    ".plateformes.familles[].nuits_avant",
+    ".plateformes.familles[].nuits_avant[]",
+    ".plateformes.familles[].nuits_avant[].brut",
+    ".plateformes.familles[].nuits_avant[].net",
+    ".plateformes.familles[].nuits_avant[].nuits",
+    ".plateformes.familles[].nuits_avant[].nuits_avant",
+    ".plateformes.familles[].nuits_avant[].source",
     ".plateformes.familles[].paypal",
     ".plateformes.familles[].paypal.montant",
     ".plateformes.familles[].paypal.recus",
@@ -1235,11 +1249,12 @@
     ".ecritures[].lignes[].statut": {
      "valeurs": {
       "prouve": "N",
+      "repris-n-1": "N",
       "reliee": "N",
       "a-prouver": "B",
       "repris-cabinet": "B"
      },
-     "pourquoi": "« à prouver » : pièce seule ou montant douteux, aucun code fermé ne le dit encore ; mouvement repris du cabinet : jamais une preuve"
+     "pourquoi": "« à prouver » : pièce seule ou montant douteux, aucun code fermé ne le dit encore ; mouvement repris du cabinet : jamais une preuve ; « repris-n-1 » : solde de départ repris des comptes approuvés, compté à part (règle 7 bis)"
     },
     ".balance": {
      "plein": true
@@ -1247,9 +1262,10 @@
     ".balance.*.statut": {
      "valeurs": {
       "prouve": "N",
+      "repris-n-1": "N",
       "a-prouver": "B"
      },
-     "pourquoi": "« à prouver » : pièce seule ou montant douteux, aucun code fermé ne le dit encore"
+     "pourquoi": "« à prouver » : pièce seule ou montant douteux, aucun code fermé ne le dit encore ; « repris-n-1 » : solde de départ repris des comptes approuvés, compté à part (règle 7 bis)"
     },
     ".statuts": {
      "liste": true
@@ -1369,9 +1385,10 @@
     ".comparaison.lignes[].statut": {
      "valeurs": {
       "prouve": "N",
+      "repris-n-1": "N",
       "a-prouver": "B"
      },
-     "pourquoi": "« à prouver » : pièce seule ou montant douteux, aucun code fermé ne le dit encore"
+     "pourquoi": "« à prouver » : pièce seule ou montant douteux, aucun code fermé ne le dit encore ; « repris-n-1 » : solde de départ repris des comptes approuvés, compté à part (règle 7 bis)"
     },
     ".comparaison.resultat_avant_is.cause": {
      "valeurs": {
@@ -1390,9 +1407,10 @@
     ".comparaison.resultat_avant_is.statut": {
      "valeurs": {
       "prouve": "N",
+      "repris-n-1": "N",
       "a-prouver": "B"
      },
-     "pourquoi": "« à prouver » : pièce seule ou montant douteux, aucun code fermé ne le dit encore"
+     "pourquoi": "« à prouver » : pièce seule ou montant douteux, aucun code fermé ne le dit encore ; « repris-n-1 » : solde de départ repris des comptes approuvés, compté à part (règle 7 bis)"
     },
     ".preuves_lignes": {
      "egale": true,
@@ -1458,6 +1476,7 @@
     ".controles.refusees[]",
     ".controles.refusees[].raison",
     ".controles.refusees[].source",
+    ".controles.repris",
     ".controles.soldes_banque[]",
     ".controles.soldes_banque[].attendu",
     ".controles.soldes_banque[].compte",
@@ -1497,12 +1516,37 @@
     ".sources.*.statut",
     ".sources.*[]",
     ".statuts[]",
+    ".statuts[].banque",
+    ".statuts[].banque.compte",
+    ".statuts[].banque.date",
+    ".statuts[].banque.id",
+    ".statuts[].banque.montant",
+    ".statuts[].banque_candidats",
     ".statuts[].cas",
     ".statuts[].comptes",
     ".statuts[].comptes[]",
+    ".statuts[].date",
+    ".statuts[].ecriture",
+    ".statuts[].ecriture.num",
+    ".statuts[].ecriture.source",
+    ".statuts[].effet_impot",
+    ".statuts[].effet_impot.borne_is",
+    ".statuts[].effet_impot.case_330",
+    ".statuts[].effet_impot.impot_etabli",
+    ".statuts[].effet_impot.reduction",
+    ".statuts[].fait",
     ".statuts[].garde",
+    ".statuts[].limite",
+    ".statuts[].montant",
+    ".statuts[].piece_manque",
+    ".statuts[].piece_manque.cas",
+    ".statuts[].piece_manque.papier",
     ".statuts[].quoi",
     ".statuts[].raison",
+    ".statuts[].regle",
+    ".statuts[].regle.id",
+    ".statuts[].regle.verdict",
+    ".statuts[].reste_a_prouver",
     ".statuts[].solde_imprime",
     ".version_code"
    ]

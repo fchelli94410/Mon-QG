@@ -34,6 +34,8 @@ const RAISON_N = 'ligne 28 de la 2072 de la SCI (résultat fiscal de l\'associé
 const RAISON_N1 = 'imposition en N-1 non contrôlée (2033-B N-1 non lue)';
 const raisonPv = (/** @type {number} */ an) => `PV de l'AG ${an} sur les comptes ${an - 1} de la SCI non lu (exercice de rattachement)`;
 const RAISON_DON = 'charge réintégrée : versement susceptible d\'ouvrir la réduction de CGI art. 238 bis, non déductible (art. 238 bis, 8) ; organisme éligible non vérifié (reçu lu par IA) ; parrainage déductible (CGI art. 39-1-7°) non exclu par lecture ; un second reçu non lu sur son contenu serait écarté par le journal';
+// lot chelsy-don-fait : reçu lu par deux agents et recoupé par la banque (jambe de charge « prouve ») : plus « lu par IA »
+export const RAISON_DON_LU = 'charge réintégrée : versement susceptible d\'ouvrir la réduction de CGI art. 238 bis, non déductible (art. 238 bis, 8) ; organisme éligible non vérifié ; parrainage déductible (CGI art. 39-1-7°) non exclu par lecture ; un second reçu non lu sur son contenu serait écarté par le journal';
 const RAISON_REDUC = 'aucune réduction d\'impôt trouvée en 695 / 699 au journal de l\'appli (aucun mouvement créditeur) : rien à déduire en 350';
 const RAISON_REDUC_DON = 'l\'appli ne passe pas encore l\'écriture de réduction (lot C2-3b) ; imputation de la réduction sur l\'IS de l\'exercice ou report du solde (CGI art. 220 E ; BOI-BIC-RICI-20-30-30 § 10) : à déterminer quand le résultat fiscal sera prouvé';
 /** @typedef {{ motif: string, case: '330' | '350' | null, centimes: number | null, raison: string, sci?: string }} Ligne */
@@ -106,7 +108,7 @@ export function donEtImpot(cfg, journal) {
     else {
       const d = ods[0].lignes.filter((/** @type {any} */ x) => x.compte === D.charge && x.debit > 0);
       if (d.length !== 1) don(null, 'écriture de don sans débit unique du compte de charge');
-      else don(d[0].debit - d[0].credit, `${(ods[0].lignes.find((/** @type {any} */ x) => x.raison) || {}).raison || 'écriture de don'} ; ${RAISON_DON}`);
+      else don(d[0].debit - d[0].credit, `${(ods[0].lignes.find((/** @type {any} */ x) => x.raison) || {}).raison || 'écriture de don'} ; ${d[0].statut === 'prouve' && st[0].statut === 'prouve' ? RAISON_DON_LU : RAISON_DON}`);
     }
     const R = (/** @type {number | null} */ c, /** @type {string} */ r) => l.push({ motif: 'reduction-mecenat', case: '350', centimes: c, raison: r });
     if (journal && !journal.balance) R(null, 'balance du journal absente : réduction mécénat non lue');

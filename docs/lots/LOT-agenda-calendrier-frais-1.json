@@ -1,0 +1,193 @@
+{
+ "lot": "agenda-calendrier-frais-1",
+ "objet": "Agenda de /compta : le calendrier est lu à part, à jour même quand la lecture des chiffres échoue ; titres des 2777 distincts",
+ "auteur": "fil Ajouter les échéances oubliées au calendrier",
+ "relecteur": "agents a58b602fbe260dc99 et a539d228e8b651838",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "65398866da0089d8e8d00c5a221d4aa03bd52cd7",
+ "relu": "7e071b76c31bef6cfc864beb8b22d9885878fa0c",
+ "rapport": "docs/lots/LOT-agenda-calendrier-frais-1-relecture.md",
+ "rapport_sha256": "733528e10f1d51eb1fb52d9f37a6898540a6d6d25568a92d20dd61dd54197c3c",
+ "refus": [],
+ "regles_comptables": "aucune : aucun compte, aucune écriture ni aucun montant ne change ; lecture et affichage du calendrier, deux titres précisés",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fais que l'Agenda affiche le calendrier même si la lecture des chiffres échoue, sans ajouter de clé",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js, « vieille copie, chiffres en panne » et « aucune copie et papiers en panne » : échéances du jour affichées ; aucune clé ajoutée"
+   },
+   {
+    "demande": "Les 2777 FCI et Chelsy apparaissent deux fois (janvier et sans date) : que l'on voie que ce sont deux déclarations différentes",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js, « 2777 : décembre 2026 et versements de 2027 ont des titres distincts » : quatre lignes, quatre textes"
+   },
+   {
+    "demande": "L'Agenda FCI garde la liasse au 04/05/2027 au lieu du 19/05 : date à jour",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js, « vieille copie, chiffres en panne » : l'ancienne date disparaît ; calendrier FCI calculé le 27/12/2026 : liasse au 19/05/2027"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Agenda FCI, copie du 14/12, relecture en panne (photoErreur, réponse en erreur ou hors délai)",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Page jouée, relecture refusée, coupée ou en erreur : date fraîche affichée, ancienne date absente ; tâche de la copie gardée, bandeau « mise à jour impossible ». Vrai calendrier FCI calculé : liasse au 19/05/2027"
+   },
+   {
+    "cas": "Agenda LMNP, copie du 23/12, relecture en panne (biensErreur)",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Même essai avec biensErreur : date fraîche, copie gardée. Vrai calendrier LMNP : TVA au 15/01/2027, DAS2 au 29/01/2027"
+   },
+   {
+    "cas": "Agenda Chelsy, copie ancienne",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Vrai calendrier de Chelsy vu dans un navigateur à 390 px : 2777 de décembre au 15/01/2027 ; ligne du 25/02/2027 rendue par vue=calendrier avec étapes et « toi »"
+   },
+   {
+    "cas": "Au 01/01/2027, /compta ouverte sans année dans l'adresse : la copie gardée est celle de 2026 (sa clé n'a pas d'année)",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Copie de l'année d'avant écartée (état et état des lieux) : aucune de ses tâches, dates ni rendez-vous ; calendrier frais affiché, papiers dits non lus"
+   },
+   {
+    "cas": "01/01/2027 avec ?an=2027 : aucune copie de 2027 et lecture des papiers en panne",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Avec l'année dans l'adresse et sans copie : échéances affichées, « Relevés et papiers non lus », pas d'« Écran indisponible »"
+   },
+   {
+    "cas": "Le calendrier répond 200 mais avec calendrierErreur et une liste vide",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Réponse 200 avec calendrierErreur : date de la copie gardée, « Calendrier des déclarations non lu »"
+   },
+   {
+    "cas": "Copie portant une ancienne erreur de calendrier, calendrier frais bon",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Copie avec ancienne erreur : date fraîche, phrase d'erreur retirée"
+   },
+   {
+    "cas": "Calendrier vide et papiers non lus",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Calendrier vide : page, « Écran indisponible » comme avant ; vue seule, « relevés et papiers non lus » ; jamais « Aucun relevé manquant »"
+   },
+   {
+    "cas": "Reconnexion après une session finie",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Après le mot de passe : calendrier relu ; celui d'avant n'apparaît pas"
+   },
+   {
+    "cas": "« Réessayer » après un échec du calendrier",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Calendrier en échec puis « Réessayer » : relu, date fraîche affichée"
+   },
+   {
+    "cas": "Perso, état des lieux pas encore lu",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Perso avec le type de la liste : tâches du foyer appelées ; sans papiers lus, aucune tâche appelée"
+   },
+   {
+    "cas": "Rendez-vous Outlook non lus",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : « Rendez-vous Outlook non relus : à vérifier dans ton agenda » affiché quand l'agenda est en erreur ou la relecture en échec, aussi quand il n'y a aucune tâche ; en attente : « Lecture des rendez-vous Outlook en cours »"
+   },
+   {
+    "cas": "Lecture des papiers encore en cours, calendrier déjà reçu",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Échéances affichées avec « Lecture des relevés et des papiers en cours » ; la tâche de papier s'ajoute à l'arrivée de la copie"
+   },
+   {
+    "cas": "Papiers non lus : les tâches sans date (relevés, papiers, dépenses) sont inconnues",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Aucun « à faire maintenant », « Aucune tâche » ni nombre de tâches quand les papiers manquent ; phrase présente"
+   },
+   {
+    "cas": "Lecture en direct réussie",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Échéance présente une seule fois dans la liste (et une fois dans les sources), tâche présente, aucun message ; essai déjà vert avant le code"
+   },
+   {
+    "cas": "Année close (2025)",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Année close : aucune lecture de vue=calendrier ; essai déjà vert avant le code"
+   },
+   {
+    "cas": "Calendrier lu en panne (réponse 500 ou réseau coupé) avec une copie à l'écran",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Réponse 500, réseau coupé, illisible ou sans liste : date de la copie gardée et phrase « non lu » ; état lu en direct : aucune phrase"
+   },
+   {
+    "cas": "Session finie (401) pendant la lecture du calendrier",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Réponse 401 du calendrier : mot de passe demandé, aucune échéance affichée"
+   },
+   {
+    "cas": "Changement rapide de société pendant la lecture",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Réponse de la première société arrivée après le changement : seule l'échéance de la seconde est affichée"
+   },
+   {
+    "cas": "Accueil des sociétés et de la location, bloc des prochaines échéances",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Accueil de la location : date fraîche, ancienne date absente"
+   },
+   {
+    "cas": "Perso dans /compta",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Perso : fonction des tâches du foyer inchangée, aucune tâche sans papiers lus"
+   },
+   {
+    "cas": "Les autres onglets quand l'état est en erreur",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Onglet Papiers en erreur : « Écran indisponible » inchangé, aucune échéance"
+   },
+   {
+    "cas": "Bouton « Réessayer » et limite d'attente de 20 s",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : « Réessayer » affiché dans le navigateur au-dessus du calendrier seul ; panne toujours suivie dans la page jouée"
+   },
+   {
+    "cas": "2777 en double à l'écran perso : décembre 2026 (15/01/2027) et versements de 2027 (sans date)",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Quatre lignes 2777 : « versés en décembre 2026 » ou « versés en 2027 » dans « quoi » et dans le titre, quatre textes différents"
+   },
+   {
+    "cas": "Calendrier reçu avant la copie ou la photo",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Calendrier reçu en premier, copie et photo ensuite : date fraîche gardée, tâche de la copie ajoutée ; l'essai « Réessayer » couvre la photo absente"
+   },
+   {
+    "cas": "Réponse du calendrier partie avant la reconnexion ou « Réessayer », arrivée après la nouvelle",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Ancienne réponse arrivée après la reconnexion : ignorée ; calendrier déjà reçu avant : effacé et relu"
+   },
+   {
+    "cas": "Copie sans année lisible, adresse sans année",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Copie sans année, adresse sans année : écartée ; gardée quand l'adresse porte l'année"
+   },
+   {
+    "cas": "État en erreur, photo lue",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Rendez-vous et échéances affichés, « papiers non lus », aucune tâche"
+   },
+   {
+    "cas": "Année close, état en erreur",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : Année close avec état en erreur : « Écran indisponible » inchangé, aucune échéance"
+   },
+   {
+    "cas": "Session robot en lecture seule (contrôle d'écran)",
+    "fait": true,
+    "preuve": "tests/agenda-calendrier-frais-1.test.js : GET permis à la session d'écran, POST refusé ; la réponse ne contient que le calendrier et ses règles"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/agenda-calendrier-frais-1.test.js, « calendrier en panne » : réponse illisible ou sans liste : copie gardée et phrase « non lu »",
+   "service_sature": "tests/agenda-calendrier-frais-1.test.js, « aucune copie et papiers en panne » : calendrier seul, manque dit ; réseau coupé : copie gardée",
+   "donnee_absente": "tests/agenda-calendrier-frais-1.test.js, « messages » et « serveur » : papiers absents dits, entité inconnue refusée, jamais un zéro"
+  },
+  "tests": "Suite complète le 27/12/2026 en trois parties : 10 606 réussis, 0 échec, essais d'écran sautés ici et lancés par la recette ; sept essais .mjs à 0. Lancée pendant les corrections de relecture ; ensuite, sur la version finale, tous les fichiers liés : 714 réussis, 0 échec. eslint et types : 0 erreur.",
+  "retour_arriere": "git revert du lot : une lecture et un affichage, aucune donnée en base",
+  "controle_en_ligne": "Sur l'appli de secours mise à ce code, sans rien modifier : Agendas LMNP (TVA au 15/01/2027, DAS2 au 29/01/2027), FCI (2777 au 15/01/2027, liasse au 19/05/2027) et Chelsy (2777 au 15/01/2027, accès impôts au 25/02/2027)."
+ }
+}

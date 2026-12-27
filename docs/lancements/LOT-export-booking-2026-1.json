@@ -1,0 +1,108 @@
+{
+ "lot": "export-booking-2026-1",
+ "demande": [
+  "Nouveau relevé Booking 2026 : lire l'export « Relevé de versements 2026 » (un seul fichier pour plusieurs biens) à la place des récapitulatifs mensuels, pour relier les virements aux séjours et aux factures",
+  "2025 inchangé au centime"
+ ],
+ "existant": "compta/faits/releves-taxe.js lit les récapitulatifs mensuels de 2025 (un dossier par bien) ; leurs lignes servent à versements-abritel-booking.js, journal-autre-profil.js, taxe-releves.js et journal-tva-commissions.js. api/_compta_releve_booking.js lit déjà l'export, mais seulement pour un écran du registre, sans rien ranger en faits. Le nouvel export est refusé par le lecteur de 2025 : colonnes absentes.",
+ "preuve_de_fin": "Essais d'abord : chaque cas ci-dessous, fichier inventé à la forme réelle ; lecteur lancé à part sur le vrai export, sans rien garder dans le dépôt, sommes égales à celles du lecteur de l'écran ; ancien et nouveau code comparés sur 2025. En ligne : passage 2025 du Classement avec le même jeu « taxe-tva », puis premier passage 2026.",
+ "cas_reels": [
+  {
+   "cas": "Export 2026 avec trois établissements",
+   "attendu": "une ligne par séjour, chaque ligne au bien de son établissement, versements égaux à la somme de leurs lignes",
+   "piege": false
+  },
+  {
+   "cas": "Lignes « (Payout) »",
+   "attendu": "servent au contrôle de la somme, jamais comptées comme un séjour",
+   "piege": true
+  },
+  {
+   "cas": "Dépôt de garantie, avec le même numéro qu'un séjour",
+   "attendu": "compte dans le versement, jamais un loyer ; les séjours du même versement restent à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Ajustement de commission sans dates ni statut",
+   "attendu": "admis, compte dans le versement, jamais un loyer ; le reste du bien n'est pas bloqué",
+   "piege": true
+  },
+  {
+   "cas": "Réservation annulée payée",
+   "attendu": "lue, à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Taxe de séjour imprimée « - »",
+   "attendu": "contrôlée comme 0, gardée vide : séjour à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Établissement d'aucun bien de la configuration",
+   "attendu": "toutes les pièces de l'export illisibles, raison dite, aucun loyer",
+   "piege": true
+  },
+  {
+   "cas": "Deux exports de la même année",
+   "attendu": "illisibles tous les deux, raison dite : jamais deux fois le même versement",
+   "piege": true
+  },
+  {
+   "cas": "Séjours du mois égaux à la facture Booking, versement égal à un crédit de banque",
+   "attendu": "facture prouvée ; un versement qui contient un dépôt : à prouver",
+   "piege": false
+  },
+  {
+   "cas": "Colonne absente ou en double, apostrophe droite ou courbe",
+   "attendu": "fichier refusé si absente ou en double ; les deux apostrophes admises",
+   "piege": true
+  },
+  {
+   "cas": "Somme du versement fausse, versement sans « (Payout) » ou en double, deux dates ou deux établissements dans un versement, brut + taxe + commission + frais différent du montant payable",
+   "attendu": "fichier entier refusé, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "TVA ou taxes non nulles, devise autre que l'euro, taux autre que 1, type inconnu, date ou montant illisible, ligne coupée",
+   "attendu": "fichier entier refusé, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Passage 2025, export 2026 déjà dans le dossier",
+   "attendu": "source 2026 jamais listée, même configuration, même jeu octet pour octet, rien relu",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "export refusé en entier : pièce dite illisible avec sa raison, aucun loyer pris",
+  "service_sature": "OneDrive ou base en erreur : erreur, rien écrit, l'ancien jeu reste",
+  "donnee_absente": "aucun export, ou bien sans ligne dans l'export : « aucun récapitulatif de versements », à prouver ; aucun montant déduit"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ab2ab1276c74681f5",
+  "verdict": "pro",
+  "avis": "Verdict : pro, après un premier « non » dont les quatre points graves sont repris. Les 110 lignes du vrai export passent les règles de lecture. Pas de double revenu (Booking s'écrit par facture), pas de dépôt pris pour un loyer, 2025 inchangé si le filtre d'année précède la comparaison de la configuration. Conception trop large : ce lot est le morceau minimal conseillé (lecteur et faits, source de l'année seule dès 2026, répartition par bien aux deux entrées, plusieurs exports = illisible, dépôt et ajustement à part). Repris : ajustement sans dates mais avec référence, taxe « - », sorte déclarée et gardée à la lecture du journal. Lot suivant : export de l'année d'après, choix entre deux exports, export arrêté avant le 31/12, dépôts pour la taxe, commissions par mois."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot papiers-factures-2026-1 (factures Booking de Saint-Maurice reconnues) relu « pro » et envoyé en recette ; ce lot part de lui"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Tête de recette du 27/12 = départ de ce lot ; aucun autre lot en attente ne change taxe-tva, versements-abritel-booking.js ni journal-autre-profil.js"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Vrai export 2026 lu hors du dépôt ; aucun montant, nom ni numéro nouveau dans le dépôt ; essais inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Source nouvelle à partir de 2026 seulement, écartée avant toute comparaison pour les années d'avant. Limites dites : versements partis vers une conciergerie ou une autre banque non suivie = introuvables, donc à prouver ; export arrêté avant la fin de l'année = séjours suivants absents, donc à prouver"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; les faits rangés restent en base et ne servent plus"
+  }
+ }
+}

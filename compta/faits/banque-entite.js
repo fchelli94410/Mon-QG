@@ -466,3 +466,64 @@ function jugerAnnuels({ an, it, pris, statut, annuels }) {
   }
   return { raisons, preuves, parTotal, notes, sansLigne };
 }
+
+/** Lot 2026-prov-2 : jeu à part du classement d'une année dont il ne manque que la fin (aucun lecteur du jeu « classement-<e> » ne le trouve) @param {string} entite */
+export const nomJeuClassementProvisoire = (entite) => `classement-provisoire-${String(entite).toLowerCase()}`;
+/** statut du jeu provisoire : vrai aussi en janvier tant que le relevé de décembre n'est pas lu */
+export const STATUT_PROVISOIRE = 'provisoire : relevés de fin d\'exercice pas encore tous lus';
+/** mentions ajoutées à la raison d'une ligne « à prouver » d'un classement provisoire (faits du jeu des relevés, jamais tirés des lignes) */
+export const MENTIONS_PROVISOIRES = {
+  commune: (/** @type {string} */ d) => `provisoire : un compte de la société n'est lu que jusqu'au ${d}`,
+  sansReleve: 'provisoire : un compte de la société n\'a aucun relevé de l\'exercice',
+  autres: 'provisoire : jambe en face cherchée dans les comptes d\'autres entités tels qu\'en base',
+  totaux: 'provisoire : total ou historique comparé sur une année pas finie'
+};
+const NOTE_PROVISOIRE = 'documents sans ligne de banque et créances : pas jugés avant la fin de l\'exercice ; lignes reliées ou annulées proches de la date commune peuvent encore changer';
+/** jour AAAA-MM-JJ moins n jours */
+const moinsJours = (/** @type {string} */ d, /** @type {number} */ n) => new Date(Date.parse(`${d}T12:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
+
+/**
+ * Lot 2026-prov-2 : comptes du jeu des relevés (dernier relevé lu et relevés de l'exercice, lus dans comptes[].releves[].au) et date commune
+ * (plus petit dernier relevé parmi les comptes qui ont un relevé de l'exercice ; null s'il n'y en a aucun).
+ * @param {number} an @param {any} releves valeur du jeu des relevés
+ */
+export function couvertureProvisoire(an, releves) {
+  const debut = `${an}-01-01`, jour = (/** @type {any} */ x) => /^\d{4}-\d\d-\d\d$/.test(String(x));
+  const comptes = ((releves && releves.comptes) || []).map((/** @type {any} */ c) => {
+    const aus = (c.releves || []).map((/** @type {any} */ r) => r && r.au).filter(jour).sort();
+    return { compte: c.compte, dernier: aus.length ? aus[aus.length - 1] : null, releves_exercice: aus.filter((/** @type {string} */ a) => a >= debut).length };
+  });
+  const lus = comptes.filter((/** @type {any} */ c) => c.releves_exercice > 0).map((/** @type {any} */ c) => c.dernier).sort();
+  return { comptes, date_commune: lus.length ? lus[0] : null, sans_releve: comptes.some((/** @type {any} */ c) => c.releves_exercice === 0) };
+}
+
+/** mentions d'une ligne « à prouver » d'un classement provisoire @param {any} l ligne jugée @param {{ date_commune: string | null, sans_releve: boolean }} k */
+function mentionsDe(l, k) {
+  const m = [], f = l.famille;
+  if (k.date_commune && (l.date > k.date_commune || ((f === 8 || f === 9) && l.date > moinsJours(k.date_commune, VIREMENT_J)))) m.push(MENTIONS_PROVISOIRES.commune(k.date_commune));
+  if (f === 8 && k.sans_releve) m.push(MENTIONS_PROVISOIRES.sansReleve);
+  if (f === 6 || f === 10 || f === 11) m.push(MENTIONS_PROVISOIRES.autres);
+  if (f === 4 || f === 13 || f === 14) m.push(MENTIONS_PROVISOIRES.totaux);
+  return m;
+}
+
+/**
+ * Lot 2026-prov-2 : classement provisoire d'une année dont il ne manque que la fin (même calcul que jeuBanqueEntite, inchangé) ;
+ * jamais complet ; aucune liste « sans ligne » ni créance jugée ; mention ajoutée à la raison des lignes « à prouver » concernées.
+ * @param {string} entite @param {number} an @param {any} e mêmes entrées que jeuBanqueEntite @param {Date} maintenant @param {any} releves valeur du jeu des relevés
+ */
+export function jeuBanqueProvisoire(entite, an, e, maintenant, releves) {
+  const { jeu, juge } = jeuBanqueEntite(entite, an, e, maintenant);
+  const k = couvertureProvisoire(an, releves), d = jeu[1], iS = COLONNES.indexOf('statut'), iR = COLONNES.indexOf('raison'), iF = COLONNES.indexOf('famille'), iD = COLONNES.indexOf('date');
+  const lignes = d.lignes.map((/** @type {any[]} */ r) => {
+    if (r[iS] !== 'a-prouver') return r;
+    const m = mentionsDe({ famille: r[iF], date: r[iD] }, k);
+    return m.length ? r.map((x, i) => (i === iR ? `${x} ; ${m.join(' ; ')}` : x)) : r;
+  });
+  const nom = nomJeuClassementProvisoire(entite);
+  const contenu = { ...d, lignes, sans_ligne: [], compteurs: { ...d.compteurs, factures_sans_ligne: null, sans_ligne: null }, complet: false,
+    provisoire: { statut: STATUT_PROVISOIRE, comptes: k.comptes, date_commune: k.date_commune, note: NOTE_PROVISOIRE } };
+  const j = /** @type {[string, any]} */ ([cleJeu(nom, an, contenu), contenu]);
+  const fin = /** @type {[string, any]} */ ([cleFin(nom, an, maintenant), { jeu: j[0], version_code: VERSION_BANQUE_ENTITE, lignes: juge.total, a_prouver: juge.parStatut['a-prouver'].lignes, provisoire: true }]);
+  return { jeu: j, fin, juge };
+}

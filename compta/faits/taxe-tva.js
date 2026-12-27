@@ -17,6 +17,7 @@ import { createRequire } from 'node:module';
 import { cleJeu, cleFin } from '../../api/_faits.js';
 import { memeBien } from '../../api/_meme_bien.js';
 import { plateformesDe } from './nuits.js';
+import { versementsDesExports } from './export-booking.js';
 import { biensLus, depuisRapportTaxe, depuisVersements, entreeAutreProfil, exportTropTot, lignesACheval, sejoursDirects } from './taxe-releves.js';
 
 const req = createRequire(import.meta.url);
@@ -225,7 +226,7 @@ export function jeuTaxeTva(an, entrees, config, maintenant) {
   const classement = entrees.classement || null;
   /** @type {any[]} */ const dans706 = [], aProuver706 = [];
   const ctx = {
-    an, exports: entrees, pieces: entrees.pieces || [], nuits: (entrees.nuits && entrees.nuits.pieces) || [], nuitsVoisines: entrees.nuits_voisines || [], lecture: config.lecture || {},
+    an, exports: entrees, pieces: versementsDesExports(entrees.pieces || [], config.biens), nuits: (entrees.nuits && entrees.nuits.pieces) || [], nuitsVoisines: entrees.nuits_voisines || [], lecture: config.lecture || {},
     etablissements: config.biens.flatMap((b) => ((b.nuits && b.nuits.booking) || []).map(String)),
     autresProfils: taxe.autresProfils || [], sansObjet: taxe.sansObjet || [],
     versions: config.versions, factures: entrees.factures || {}, classement, regles: (taxe.reversement && taxe.reversement.regles) || [],

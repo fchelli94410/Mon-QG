@@ -32,7 +32,7 @@ async function base(/** @type {{ j?: any, l?: any, jN1?: boolean }} */ o) {
   if (p.length) await faits.ajouter(p);
   return faits;
 }
-const CLES = ['ok', 'deja', 'total', 'justes', 'a_prouver', 'ecarts', 'illisibles', 'sans_cause', 'causes_globales', 'journal', 'plaquette', 'ecrites', 'format'];
+const CLES = ['ok', 'deja', 'total', 'justes', 'a_prouver', 'repris', 'ecarts', 'illisibles', 'sans_cause', 'causes_globales', 'journal', 'plaquette', 'ecrites', 'format'];
 const run = (/** @type {any} */ faits, /** @type {any} */ cfg = CFG, t = '2026-01-03T00:00:00Z') => rangerLiasseEntite(AN, 'CHELSY', { faits, cfg, maintenant: new Date(t) });
 
 test('C2-2b2-1 : jeu écrit, statuts exacts, réponse sans montant, journal N-1 ignoré', async () => {
@@ -48,7 +48,7 @@ test('C2-2b2-1 : jeu écrit, statuts exacts, réponse sans montant, journal N-1 
   assert.equal(c.cases['2033-B|218'].statut, 'ecart');
   assert.equal(r.justes, c.compteur.justes); assert.equal(r.ecarts, c.compteur.par_statut.ecart); assert.equal(r.sans_cause, c.compteur.sans_cause);
   assert.equal(r.a_prouver, c.compteur.par_statut['a-prouver']); assert.equal(r.illisibles, c.compteur.par_statut.illisible);
-  assert.equal(r.justes + r.a_prouver + r.ecarts + r.illisibles, r.total);
+  assert.equal(r.justes + r.a_prouver + r.repris + r.ecarts + r.illisibles, r.total);
   assert.ok(c.sources.journal.startsWith(`jeu:journal-chelsy:${AN}:`));
   assert.ok(c.sources.liasse.startsWith(`jeu:liasse-chelsy:${AN}:`));
 });

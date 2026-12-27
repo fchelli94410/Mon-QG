@@ -1,0 +1,118 @@
+{
+ "lot": "liste-ouverte-2",
+ "demande": [
+  "Coordinateur, 27/12/2026 : le petit lot « une nouvelle version du contrôle des pièces ne ferme plus la liste »"
+ ],
+ "existant": "Lot liste-ouverte-1 (en ligne) : version du programme ou réglages différents, mêmes données = code « appli-mise-a-jour », liste lisible, totaux null. Reste fermé : compta/faits/classement-verdicts.js › verdictsDuJeu rend « périmés » des verdicts écrits par une autre version du juge des pièces (VERSION_VERDICTS), même s'ils n'ont pas bougé. Essayé sur le code actuel le 27/12 (monde d'essai inventé) : version du juge changée = a-recalculer, aucune dépense, enregistrement refusé (409). En base (lecture seule, 27/12) : les 407 verdicts de 2025 ont tous ligne (texte), verdict (un des quatre mots) et pieces (liste), qui sont les seuls champs que la liste lit",
+ "methode": "Une fonction à part dans compta/faits/classement-verdicts.js, verdictsDeLaListe, employée seulement par l'écran « Valider sans justificatif ». Elle rend verdictsDuJeu ; si celui-ci dit non, que la version rangée est un texte non vide, différent de celle du programme et que chaque verdict rangé a la forme lue ici (ligne : texte non vide ; verdict : un des quatre mots connus ; pieces : liste), elle rappelle verdictsDuJeu avec la version du programme (même banque, mêmes liens, aucun contrôle recopié) et rend les verdicts avec la marque autre_version. etatDuJournal compare toujours leur empreinte à celle du journal rangé (différente = a-recalculer) ; la marque donne « appli-mise-a-jour » : totaux null, choix « pas-calculee ». Le calcul suivant rejuge pièces, puis choix : un papier trouvé par la nouvelle version fait refuser le choix, jamais compté avant. verdictsDuJeu ne change pas : classement, journal et grand livre refusent toujours des verdicts d'une autre version ; les cases LMNP ne regardent pas la version du juge, défaut déjà présent, hors de ce lot, signalé au coordinateur. Aucun changement d'écran : la phrase de ce code existe déjà. Écartées : retirer la version de verdictsDuJeu (le classement compterait sur un ancien jugement) ; ajouter la version du juge à la liste du journal (rendrait périmés tous les journaux rangés, sans ouvrir la liste). Limite écrite : si le journal est recalculé seul avant que le juge soit repassé, il s'arrête en « classement-perime » et la liste se ferme (journal-en-erreur), sans aucun chiffre",
+ "preuve_de_fin": "Un essai par cas et par panne, rouge avant le code, sur le vrai calcul du journal en mémoire ; npm test à 0 échec ; en ligne, en lecture seule, à la prochaine version du juge : la liste garde le même nombre de dépenses, aucun total",
+ "cas_reels": [
+  {
+   "cas": "Nouvelle version du juge des pièces en ligne, mêmes verdicts rangés, même banque, aucun choix",
+   "attendu": "code appli-mise-a-jour, mêmes dépenses, natures et recherches qu'avant, charges et attente null",
+   "piege": false
+  },
+  {
+   "cas": "Retour à une version plus ancienne de l'appli (verdicts rangés par une version plus récente)",
+   "attendu": "même résultat : liste ouverte, totaux cachés",
+   "piege": true
+  },
+  {
+   "cas": "Nouvelle version du juge, puis « Valider sans justificatif », « Ne pas compter » et « Annuler »",
+   "attendu": "chacun est enregistré, « pas-calculee », aucun total affiché",
+   "piege": false
+  },
+  {
+   "cas": "Choix enregistré dans cet état, puis la nouvelle version du juge trouve un papier, classement et journal refaits",
+   "attendu": "jamais compté, refusé avec sa raison et montré à revoir : papier cité mais non relié = papier-possible, papier relié = papier-retrouve",
+   "piege": true
+  },
+  {
+   "cas": "Choix comptés ou refusés au dernier calcul, puis nouvelle version du juge",
+   "attendu": "comptés montrés « pas-calculee » ; refus gardé avec sa raison",
+   "piege": true
+  },
+  {
+   "cas": "Dépense dont l'ancien juge citait une pièce",
+   "attendu": "toujours refusée pour papier-possible, jamais validable",
+   "piege": true
+  },
+  {
+   "cas": "Nouvelle version du juge et verdicts refaits, mais journal pas encore recalculé",
+   "attendu": "a-recalculer, liste fermée",
+   "piege": true
+  },
+  {
+   "cas": "Autre version du juge et verdicts rangés pour une autre banque ou d'autres liens",
+   "attendu": "a-recalculer, liste fermée",
+   "piege": true
+  },
+  {
+   "cas": "Verdicts d'une autre version, d'une forme inconnue (mot de verdict nouveau, pieces absente ou pas une liste, ligne absente, verdict vide)",
+   "attendu": "a-recalculer, jamais une dépense montrée sans papier faute de l'information",
+   "piege": true
+  },
+  {
+   "cas": "Verdicts rangés sans version, version vide ou qui n'est pas un texte",
+   "attendu": "a-recalculer",
+   "piege": true
+  },
+  {
+   "cas": "Même version du juge, verdicts à jour",
+   "attendu": "inchangé : code et totaux du calcul",
+   "piege": false
+  },
+  {
+   "cas": "Classement, journal et grand livre avec des verdicts d'une autre version",
+   "attendu": "inchangés : verdicts refusés, aucun ancien chiffre montré ; seul l'écran des dépenses sans justificatif lit la nouvelle fonction",
+   "piege": true
+  },
+  {
+   "cas": "Calcul refait après la nouvelle version du juge",
+   "attendu": "code et totaux redeviennent ceux du calcul",
+   "piege": false
+  },
+  {
+   "cas": "Journal recalculé seul, avant que la nouvelle version du juge soit repassée",
+   "attendu": "journal-en-erreur, liste fermée, aucun chiffre, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Autre version du juge et, en même temps, un choix nouveau ou des totaux déjà pas sûrs",
+   "attendu": "code appli-mise-a-jour, liste ouverte, totaux cachés",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "verdicts tronqués ou d'une autre forme : a-recalculer, liste fermée, rien d'enregistré",
+  "service_sature": "lecture de la base ratée : réponse 503 et bouton Réessayer, comme aujourd'hui ; écriture ratée : « rien n'est enregistré »",
+  "donnee_absente": "verdicts absents : a-recalculer, comme aujourd'hui, jamais une liste vide"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent aedbb738fc660485c (relecteur neuf)",
+  "verdict": "pro",
+  "avis": "Méthode essayée dans une copie jetable : juste et sûre, aucun bloquant. Fiche corrigée avant le code : les cases LMNP ne regardent pas la version du juge (défaut déjà présent, à part), codes de refus selon le papier trouvé, journal recalculé seul, combinaisons. Au codage : rappeler verdictsDuJeu, version non vide, un seul fichier lit la nouvelle fonction"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "liste-ouverte-1 sur main (70792b58), sejours-nuits-1 aussi (cce05063)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/faits/classement-verdicts.js, compta/preuves/sans-justificatif-liste.js, api/_compta_sans_justificatif.js : branche partie d'origin/main égale à origin/recette (cce05063), aucun autre lot en attente"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune donnée ni accès nouveau ; forme des verdicts de 2025 regardée en base, en lecture seule"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "ancien jugement pris pour bon : totaux null et choix rejugés au calcul suivant ; chiffres comptables : verdictsDuJeu inchangé, essai qui l'exige ; forme inconnue : fermée"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : la liste se referme à chaque nouvelle version du juge, aucun choix perdu, rien à défaire en base"
+  }
+ }
+}

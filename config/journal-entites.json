@@ -27,6 +27,16 @@
     "cases_journal": ["218", "230", "242", "254", "262", "294"],
     "intermediaires": { "cleerz-courbevoie": "467010", "baltard-montevrain": "467020", "poulet-le-havre": "467030", "booking-saint-maurice": "467040", "airbnb": "467050", "abritel": "467060" },
     "delai_virement_jours": 5, "delai_rapprochement_jours": 45,
+    "virements_internes": {
+      "_source": "Lot A77vi (étape 77, 24/12/2026) : où est l'autre moitié d'un virement interne quand elle est imprimée sur les relevés lus (compta/preuves/virements-internes.js). marque_livret : texte ajouté par le lecteur en tête du libellé (lot A26e) ; hors_suivis : règles de config/classement.json dont le motif dit épargne ou placement ; retour : mots d'un crédit qui rend un virement ; annulations : liste fermée des formes (débit, crédit), lues sans accents ni majuscules, avant la première barre, avec le bénéficiaire entre parenthèses. Une forme nouvelle s'ajoute ici.",
+      "marque_livret": "^\\[poste annexe : [^\\]]+\\] \\|",
+      "hors_suivis": ["epargne-virement"],
+      "retour": "annul|rejet|retour|extourne|rappel",
+      "annulations": [
+        { "debit": "^\\d\\d\\.\\d\\d virement vir inst vers (\\S.*)$", "credit": "^\\d\\d\\.\\d\\d annul\\. vir inst vers (\\S.*)$" },
+        { "debit": "^\\d\\d\\.\\d\\d virement web (\\S.*)$", "credit": "^\\d\\d\\.\\d\\d rejet (?:rejet )?recu virt sepa (\\S.*)$" }
+      ]
+    },
     "credit_tiers": {
       "_source": "Lot prets-credit-tiers-1 (24/12/2026) : un crédit du même montant qu'un débit de prêt met l'échéance en doute (rendue par la banque ?), sauf un virement reçu d'un tiers au plus tard le jour du débit. Motifs lus sur le libellé en minuscules, sans accent ni ponctuation. motif = virement reçu ; sauf = mot de retour, d'échéance ou de prêt ; banques = noms de la banque qui tient le compte débité. Un doute garde l'échéance à prouver.",
       "motif": "^(\\d\\d \\d\\d )?vir(ement)?\\b(?!.*\\b(vers|emis|emise|permanent)\\b)",
@@ -153,7 +163,9 @@
       "virement_interne": "580000",
       "ouverture": {
         "code": "AN",
-        "lib": "A-nouveaux"
+        "lib": "A-nouveaux",
+        "_contredits": "Lot reprise-n1-2 : comptes dont le solde de départ est contredit par une pièce lue (compte → raison) : le document gagne, le solde reste « à prouver ». Vide = aucun cas connu.",
+        "contredits": {}
       },
       "reprise": {
         "503000": "512200",
@@ -205,7 +217,14 @@
           "charge": "623800",
           "dette": "401000",
           "aux": "FDON",
-          "libelle": "ch[eè]que"
+          "_libelle": "Lot chelsy-don-fait (27/12/2026, fiche docs/lancements/LOT-chelsy-don-fait.json, règle d'année regle_annee de config/decisions-compta.json, avis d'expert « pro ») : libelle = motif ANCRÉ du débit du chèque (même motif que la règle de classement des chèques émis : « chèque » au milieu d'un libellé ne compte plus). Fait « recu-don » lu par deux agents (compta/faits/don-fait.js) : donateurs = liste FERMÉE de références de config (<fichier>.json:<chemin>, jamais un nom recopié), comparée par égalité après normaliserNom ; reste_clos = { SHA-256 du texte exact de reste_a_prouver du fait : règle qui le clôt (« pro ») } ; max_faits = nombre de faits lus au plus par début de clé (atteint = à prouver). Retirer donateurs ou regle_annee laisse le don « à prouver ».",
+          "libelle": "^(?:\\d\\d\\.\\d\\d )?ch[eè]que\\b",
+          "regle_annee": "chelsy-don-annee",
+          "donateurs": [{ "ref": "chelsy.json:identite.nom" }],
+          "reste_clos": { "2a073c13a382e74e8cf2a04dd0b18d4f02bb7d067c052d8544596e3697b7022e": "chelsy-don-annee" },
+          "max_faits": 20,
+          "_comptes_cheques": "Relecture du lot chelsy-don-fait (27/12/2026) : liste FERMÉE des identifiants de compte de l'entité (clés de « comptes » ci-dessus) qui peuvent tirer un chèque ; leurs relevés doivent couvrir sans trou du lendemain du reçu au 31/03 de N+1 (sinon « à prouver »). Absente ou vide = tous les comptes de l'entité. Le dépôt à terme ne tire pas de chèque.",
+          "comptes_cheques": ["chelsy-ca-courant"]
         },
         "sci": {
           "produit": "761000",
@@ -264,7 +283,10 @@
           "compte_associe": "455100",
           "compte_cabinet": "635400",
           "correction": "678000",
-          "libelle_fec": "\\bnotaire|\\bPUV\\b|\\bCSI\\b|\\bINFOGREFFE\\b"
+          "libelle_fec": "\\bnotaire|\\bPUV\\b|\\bCSI\\b|\\bINFOGREFFE\\b",
+          "_banque_tiers": "Lot chelsy-notaire-tiers-2 (27/12/2026, règle chelsy-notaire-tiers-preuve de config/decisions-compta.json, avis d'expert « pro ») : versement « Reçu de <payeur> (CPTE DE <entité>) » prouvé par la ligne de la banque du payeur (compta/faits/notaire-tiers.js). payeur = motif du nom imprimé (un seul groupe de capture), comparé aux associés personnes physiques de l'attestation de détention rangée (jeu jur), jamais à un nom du dépôt ; banque_tiers.comptes = comptes suivis de l'utilisateur (config/comptes-suivis.json, entité perso) qui portent ce versement ; delai_jours = fenêtre avant le crédit du notaire ; libelle = motif du libellé de la ligne de banque ; titulaire_unique = compte au nom du seul associé. Retirer banque_tiers rend l'ancien comportement (« banque du tiers non lue »).",
+          "payeur": "^Reçu de (.+?) \\(CPTE DE STE CHELSY INVEST\\)",
+          "banque_tiers": { "comptes": ["ca-courant"], "delai_jours": 15, "libelle": "\\bnotair", "titulaire_unique": true }
         }
       },
       "correspondance": {
@@ -281,6 +303,7 @@
         "622700": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v5, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400", "od": "notaire-frais" },
         "622600": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v5, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400", "od": "notaire-frais" },
         "678000": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v5, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400 ; frais imputés avant l'exercice, oubliés au FEC N-1 : correction d'erreur", "od": "notaire-correction", "prouve_comptes": true },
+        "455100": { "cause": "explique", "article": "versement d'un associé au notaire pour le compte de l'entité, prouvé par la ligne de sa banque (lot chelsy-notaire-tiers-2, règle chelsy-notaire-tiers-preuve) : crédit du compte courant d'associé (PCG art. 1214-45), contrepartie de la correction d'erreur des frais imputés avant l'exercice (PCG art. 122-6) ; absent du grand livre du cabinet", "od": "notaire-correction", "prouve_comptes": true },
         "467000": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v5, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400 ; dette envers le notaire au 31/12 = solde imprimé de son dernier relevé", "si_od": "notaire-", "gl_nul": true, "solde_imprime": true },
         "518000": {
           "cause": "explique",
@@ -342,7 +365,7 @@
       "annulation": "580000",
       "_annulation": "Virement rejeté et son annulation (statut « annulee » du classement, même compte, montants opposés au centime) : passés par le compte de transit 580000 (Plan de comptes du PCG : 58 virements internes), soldé à 0 ; le cabinet ne passe pas ces deux lignes.",
       "banque_cabinet": { "exercices": [2025], "compte": "512002", "journal": "BR", "delai_jours": 5, "mention": "Non prouvé : calculé avec des mouvements BRED repris du grand livre du cabinet, sans relevé BRED après le 10/01/2025. D'autres mouvements ne sont pas exclus. Une égalité avec le cabinet ne prouve rien : le montant vient de lui.", "_source": "Lot FCI-B3-34-8 (cas fci/cas-B3-34-8.md v4 relu « pro » sous conditions) : compte BRED fermé, aucun relevé après celui du 10/01 ; mouvements repris du journal de banque BR du grand livre 2025 du cabinet, jamais prouvés (C. com. art. L123-14 al. 1 : comptes réguliers et sincères ; la tenue du cabinet n'est pas une pièce)." },
-      "ouverture": { "code": "AN", "lib": "A-nouveaux", "an_solde_nul": true, "a_prouver": "à-nouveau = solde de clôture du FEC de l'exercice précédent ; décision d'affectation et liasse de l'exercice précédent non lues (action 32 ter)" },
+      "ouverture": { "code": "AN", "lib": "A-nouveaux", "an_solde_nul": true, "_contredits": "Lot reprise-n1-2 : comptes dont le solde de départ est contredit par une pièce lue (compte → raison) : le document gagne, le solde reste « à prouver ». Vide = aucun cas connu.", "contredits": {} },
       "plan_comptes": true,
       "comparaison": "a-comparer",
       "lignes_a_prouver": {
@@ -357,6 +380,8 @@
       "ventes": { "journal": "VE", "journal_tva": "OD", "regles": ["fci-ventes"], "client": "411000", "tva_attente": "445863", "tva_collectee": "445712", "produits": { "CALTED": "706000", "CDATAL": "706003", "CPANDA": "706004", "CUP": "706005", "CSYLOLAB": "706006" },
         "_clients_repris": "Lot ventes-tup-1 (22/12/2026) : société absorbée par un client (transmission universelle de patrimoine, C. civ. art. 1844-5 al. 3) : décision de l'associé unique du 07/10/2024, publiée le 16/10/2024 (synthèse du guichet unique du 17/01/2025). La créance est due par le client absorbant au paiement et à la clôture, quelle que soit la date d'effet (30 jours après la publication, ou 01/02/2025 selon un mail) : date exacte à prouver. « depuis » = périmètre choisi (exercice 2025), pas la date d'effet. Factures émises seulement : ni banque, ni fournisseurs, ni à-nouveaux.",
         "clients_repris": { "STIMLOG": { "code": "CALTED", "depuis": "2025-01-01" } } },
+      "_fnp_tva": "Lot fnp-tva-1 (24/12/2026) : factures à recevoir (408) de l'ouverture soldées par la facture reçue, TVA laissée en attente ; règle societe-facture-soldant-408-tva. Numéros de comptes = plan de comptes de la société (grand livre 2025 du cabinet). nom : cherché dans le libellé du 408 ; fournisseur_tva_sha256 : empreintes du n° de TVA imprimé sur ses factures, jamais le numéro ; entree : entrée de config/classement-entites.json. Jamais avec od.fnp (société sans TVA récupérable).",
+      "fnp_tva": { "entree": "achats", "compte": "408100", "tva_attente": "445860", "tva_deductible": "445660", "charge": "622601", "fournisseur": "401000", "aux": "FCAPEX", "nom": "CAPEX", "fournisseur_tva_sha256": ["a3e58f51ec369146f50ff554380e3e24f0731469178278fab1df56d7408fbc99"] },
       "compte_libelle": [
         { "regles": ["fci-avances"], "verifier_gl": true, "noms": { "OTHENYS": "455006", "FREERIDERS": "455003", "LE TRIDENT": "455004", "SLEEPING PARIS": "455005", "DORMEZ BIEN": "455005", "BOOST INVEST": "455009", "LES 5 FANTASTIQUES": "455007" } },
         { "regles": ["fci-pret"], "noms": { "CAPITAL": "164100", "INTERETS": "661160", "COM GAR ETA": "627503" } },

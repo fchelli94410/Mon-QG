@@ -168,8 +168,10 @@ export function faitsGerant(f) {
  * à part (hors_section, sans_sens), un document sans période lisible est « à prouver ».
  * @param {number} an @param {{ doc: string, id: string, modifie: string | null, nom: string, texte_sha?: string | null, faits: [string, any][] }[]} docs
  * @param {any} source config/intermediaires.json › sources[i] @param {Date} maintenant
+ * @param {{ regles: any, ecartes: any[] } | null} [papiers] lot papiers-gerants-2026-1 : papiers triés par ce qui est imprimé ; la
+ *   période est alors periode_imprimee de chaque document, jamais le nom ; ecartes : papiers lus mais pas comptés, avec leur raison
  */
-export function jeuGerant(an, docs, source, maintenant) {
+export function jeuGerant(an, docs, source, maintenant, papiers = null) {
   const r = source.faits || {};
   if (r.annee !== 'periode' || !r.bien || !r.sections || !Array.isArray(r.colonnes)) throw new Error(`${source.id} : règles des faits absentes de la configuration (annee, bien, sections, colonnes)`);
   const re = (/** @type {string} */ x, f = '') => new RegExp(x, 'i' + f);
@@ -183,8 +185,8 @@ export function jeuGerant(an, docs, source, maintenant) {
   for (const d of tries) {
     if (vus.has(d.doc)) continue; // même PDF rangé sous deux noms : une seule fois
     vus.add(d.doc);
-    const periode = periodeDuNom(d.nom);
-    if (!periode || !PERIODE.test(periode)) { aProuver.push({ doc: d.doc, raison: 'période AAAA-MM absente ou illisible dans le nom du fichier' }); continue; }
+    const periode = papiers ? /** @type {any} */ (d).periode_imprimee : periodeDuNom(d.nom);
+    if (!periode || !PERIODE.test(periode)) { aProuver.push({ doc: d.doc, raison: papiers ? 'période imprimée absente' : 'période AAAA-MM absente ou illisible dans le nom du fichier' }); continue; }
     if (!periode.startsWith(`${an}-`)) { horsExercice++; continue; }
     // mois en double : signalé, et ses lignes ne sont pas prises (jamais un total doublé)
     if (mois.has(periode)) { aProuver.push({ doc: d.doc, periode, raison: 'deux comptes rendus pour le même mois (doublon ou rectificatif à trancher), le 2e non compté' }); continue; }
@@ -227,6 +229,7 @@ export function jeuGerant(an, docs, source, maintenant) {
     // contrôlée = débit ou crédit d'un compte rendu dont chaque solde imprimé égale les lignes lues
     if (aProuver.length === nAvant) for (const l of duDoc) l.controlee = true;
   }
+  if (papiers) for (const x of papiers.ecartes) if (x.nature === 'illisible') aProuver.push({ doc: null, periode: null, raison: x.raison });
   if (r.frequence === 'mensuelle') for (let m = 1; m <= 12; m++) { const p = `${an}-${String(m).padStart(2, '0')}`; if (!mois.has(p)) aProuver.push({ doc: null, periode: p, raison: 'mois absent (aucun compte rendu lu dans les dossiers de l\'exercice, de l\'année précédente et suivante)' }); }
   /** @type {Record<string, Record<string, number>>} */ const totaux = {};
   for (const l of lignes) { const t = totaux[l.classe] || (totaux[l.classe] = {}); t[l.sens] = (t[l.sens] || 0) + l.montant; }
@@ -234,8 +237,9 @@ export function jeuGerant(an, docs, source, maintenant) {
   /** @type {Record<string, Record<string, number>>} */ const totauxControles = {};
   for (const l of lignes) if (l.controlee) { const t = totauxControles[l.classe] || (totauxControles[l.classe] = {}); t[l.sens] = (t[l.sens] || 0) + l.montant; }
   const contenu = {
-    regle: 'compte rendu de gérant : exercice = période AAAA-MM du nom du fichier ; classe = dernier titre imprimé qui correspond à une section de la config (ou « report » / « solde » / exclu selon le libellé) ; sens = titre de la colonne imprimée (config) ; un même PDF compté une fois ; chaque solde imprimé = crédits − débits lus depuis le précédent, sinon à prouver ; mois absent ou en double = à prouver ; montant hors colonne, illisible ou masqué = compté (hors_colonne), sauf le montant qui est, à sa place imprimée, le groupe 1 du motif « mention » de la config (compté mentions, jamais une ligne) ; ligne « controlee » = débit ou crédit d\'un compte rendu dont les soldes imprimés égalent les lignes lues',
-    version_code: VERSION_GERANT, source: source.id, config: { faits: r }, docs: tries.map((d) => ({ doc: d.doc, id: d.id, modifie: d.modifie, texte_sha: d.texte_sha || null })),
+    regle: `compte rendu de gérant : exercice = période ${papiers ? 'imprimée sur le papier' : 'AAAA-MM du nom du fichier'} ; classe = dernier titre imprimé qui correspond à une section de la config (ou « report » / « solde » / exclu selon le libellé) ; sens = titre de la colonne imprimée (config) ; un même PDF compté une fois ; chaque solde imprimé = crédits − débits lus depuis le précédent, sinon à prouver ; mois absent ou en double = à prouver ; montant hors colonne, illisible ou masqué = compté (hors_colonne), sauf le montant qui est, à sa place imprimée, le groupe 1 du motif « mention » de la config (compté mentions, jamais une ligne) ; ligne « controlee » = débit ou crédit d'un compte rendu dont les soldes imprimés égalent les lignes lues`,
+    version_code: VERSION_GERANT, source: source.id, config: papiers ? { faits: r, papier: papiers.regles } : { faits: r },
+    docs: tries.map((d) => ({ doc: d.doc, id: d.id, modifie: d.modifie, texte_sha: d.texte_sha || null, ...(papiers ? { nom_sha: /** @type {any} */ (d).nom_sha, periode_imprimee: /** @type {any} */ (d).periode_imprimee } : {}) })), ...(papiers ? { ecartes: papiers.ecartes } : {}),
     lignes, totaux, totaux_controles: totauxControles, a_prouver: aProuver, hors_section: horsSection, sans_sens: sansSens, hors_colonne: horsColonne, mentions, exclus, hors_exercice: horsExercice
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu(source.id, an, contenu), contenu]);

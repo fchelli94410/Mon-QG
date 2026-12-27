@@ -29,7 +29,7 @@
     'beneficiaire-inconnu': 'la banque ne prouve pas qui est payé ni pour quoi : la facture ou le reçu est nécessaire', 'marchand-a-rembourse': 'ce marchand a fait un remboursement ensuite : la facture et l’avoir sont nécessaires',
     'livraison-inconnue': 'l’adresse de livraison n’est pas connue : la commande ou la facture est nécessaire',
     'deja-en-charge-possible': 'une charge du même montant est déjà comptée', 'a-immobiliser-possible': 'le montant est trop élevé pour cette nature : la facture est nécessaire', 'nature-sans-compte': 'la facture est nécessaire pour cette nature',
-    'nature-refusee': 'cette nature n’est pas permise pour cette dépense', 'a-regarder': 'la recherche du justificatif a changé', 'reglages-absents': 'les réglages comptables manquent'
+    'nature-refusee': 'cette nature n’est pas permise pour cette dépense', 'a-regarder': 'la recherche du justificatif a changé', 'choix-change': 'un autre choix est déjà enregistré pour cette dépense', 'groupe-change': 'la dépense a changé de groupe', 'demande-illisible': 'la demande est illisible', 'reglages-absents': 'les réglages comptables manquent'
   };
   const raison = (code) => (Object.hasOwn(RAISONS, code) ? RAISONS[code] : INCONNU);
 
@@ -37,6 +37,7 @@
   const ETATS = {
     'pas-calcule': 'Les comptes de cette année ne sont pas encore calculés.', 'a-recalculer': 'Les comptes ont changé, ils doivent être recalculés.', 'journal-en-erreur': 'Le calcul des comptes a échoué.',
     'reglages-absents': 'Les réglages comptables des dépenses sans justificatif manquent.', 'decisions-illisibles': 'Les choix enregistrés sont illisibles.',
+    'appli-mise-a-jour': 'Totaux non affichés : l’application a été mise à jour, ils seront refaits au prochain calcul.',
     'choix-a-calculer': 'Totaux non affichés : ils seront refaits au prochain calcul.', 'totaux-non-surs': 'Totaux non affichés : d’autres points des comptes sont à régler d’abord.'
   };
   const etat = (code) => (Object.hasOwn(ETATS, code) ? ETATS[code] : 'Les comptes de cette année sont à vérifier.');
@@ -61,8 +62,10 @@
     return j;
   }
 
-  /** dépenses à montrer une par une, sans celles passées pendant la visite @param {any} vue @param {Set<string>} passees */
-  const file = (vue, passees) => (vue.depenses || []).filter((d) => d.code === null && !passees.has(d.id));
+  /** groupe d'une dépense (lot SJ-5) : « valider » si rien n'interdit de la valider, sinon « autres » */
+  const partie = (d) => (refusValider(d) ? 'autres' : 'valider');
+  /** dépenses à montrer une par une, sans celles passées pendant la visite ; un groupe seul s'il est demandé @param {any} vue @param {Set<string>} passees @param {string} [groupe] */
+  const file = (vue, passees, groupe) => (vue.depenses || []).filter((d) => d.code === null && !passees.has(d.id) && (!groupe || partie(d) === groupe));
   const aVerifier = (vue) => (vue.depenses || []).filter((d) => d.code !== null);
 
   /** papiers que le contrôle de l'année attend encore ; absents ou de forme inattendue = null, « pas encore contrôlés » (lot A58q) @param {any} vue @returns {{ papier: string, detail: string, pour: string }[] | null} */
@@ -128,7 +131,7 @@
 
   /** refus rendus par la route avant toute écriture : les seuls où « pas enregistré » est sûr */
   const AVANT_ECRITURE = ['sauvegarde', 'decisions-illisibles', 'occupe'];
-  const CHANGEE = ['a-regarder', 'ligne-inconnue'];
+  const CHANGEE = ['a-regarder', 'ligne-inconnue', 'choix-change', 'groupe-change'];
   /**
    * Ce que veut dire une réponse à un envoi. « ko » : le serveur dit que rien n'est enregistré ; « incertain » : on ne sait pas.
    * @param {number} statut 0 = pas de réponse @param {any} j corps lu, ou null
@@ -146,5 +149,5 @@
   /** réponse arrivée alors qu'un autre essai du même envoi est resté sans réponse sûre : seul un « ok » lève le doute */
   const douter = (r) => (r.type === 'ok' ? r : { type: 'incertain', titre: 'Enregistrement non confirmé', texte: r.type === 'login' ? 'Reconnectez-vous à Mon QG, puis réessayez.' : 'L’envoi a peut-être été enregistré. « Fermer » montre l’état actuel.', ...(r.type === 'login' ? { login: true } : {}) });
 
-  racine.SansJustificatif = { eur, dateFr, dateCourte, pl, libelle, raison, etat, reserves, lire, file, aVerifier, papiers, papiersDits, recherche, sous, refusValider, questions, pret, manque, corpsChoix, corpsAnnuler, totaux, groupes, aRevoir, trouveDepuis, reponse, douter, RAISONS, ETATS, RESERVES };
+  racine.SansJustificatif = { eur, dateFr, dateCourte, pl, libelle, raison, etat, reserves, lire, partie, file, aVerifier, papiers, papiersDits, recherche, sous, refusValider, questions, pret, manque, corpsChoix, corpsAnnuler, totaux, groupes, aRevoir, trouveDepuis, reponse, douter, RAISONS, ETATS, RESERVES };
 })(typeof window !== 'undefined' ? window : globalThis);

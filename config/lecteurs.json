@@ -22,6 +22,7 @@
   "taxe-tva": "taxe-tva-v5",
   "taxe-abritel": "taxe-abritel-v1",
   "versement-booking": "versement-booking-v1",
+  "export-booking": "export-booking-v1",
   "paiement-abritel": "paiement-abritel-v1",
   "avis": "avis-v2",
   "declaration": "declaration-v1",

@@ -11,11 +11,17 @@
 //     « a-comparer » au plus tant que la règle d'arrondi n'est pas sourcée (lot 32-2).
 // Fonction pure, aucune lecture réseau.
 
-export const VERSION_CA3 = 'ca3-entite-2'; // lot FCI-32-2 : 7e case « paiement », débits 3310CA3 non attribués, OD du cabinet
+// Lot FCI-32-4 (27/12/2026, fiche docs/lancements/LOT-FCI-32-4.json, nouveau critère de l'étape 32) : chaque case garde la valeur
+// de sa part lue (lignes manquantes écrites dans « manque »), périodicité reconstituée d'après les prélèvements « 3310CA3 »
+// (« a-comparer », jamais prouvée), paiements rattachés par le mois du motif, dernier trimestre lu dans le classement de l'exercice
+// suivant, contrôle annuel au centime (collectée − déductible − crédit d'ouverture + crédit final = prélèvements rattachés).
+export const VERSION_CA3 = 'ca3-entite-3'; // lot FCI-32-4 (ca3-entite-2 : lot FCI-32-2)
 export const STATUTS_CA3 = ['prouvee', 'a-comparer', 'a-prouver'];
 export const CASES = ['base_ht', 'collectee', 'deductible', 'credit_reporte', 'nette_due', 'credit_a_reporter', 'paiement'];
 export const RAISONS_CA3 = {
   periodicite: 'périodicité de l\'exercice non lue dans une pièce (trimestres civils pris par défaut)',
+  reconstituee: 'périodicité trimestrielle reconstituée d\'après les prélèvements « 3310CA3 » (janvier, avril, juillet, octobre), jamais lue',
+  periodiciteDouteuse: 'prélèvement « 3310CA3 » hors de janvier, avril, juillet, octobre, ou hors de la famille impôts : périodicité non reconstituée',
   mensuelle: 'périodicité mensuelle : non traitée',
   exigibilite: 'exigibilité de la TVA collectée non écrite en config avec sa source',
   debits: 'option pour les débits : non traitée',
@@ -27,7 +33,9 @@ export const RAISONS_CA3 = {
   fraisInconnus: 'frais bancaires reliés à une facture sans TVA lue',
   debit: 'débit sans facture reliée (TVA non lue)',
   creditT1: 'crédit du dernier trimestre de l\'exercice précédent non lu (CA3 introuvable)',
+  partLue: 'part lue : 0, aucune pièce',
   composante: 'composante à prouver',
+  calculPartiel: 'calculée sur des parts lues : composante à prouver',
   arrondi: 'règle d\'arrondi des cases de la CA3 non sourcée',
   liasse: 'à comparer : liasse non lue (2033-D cases 374 et 378 ; jeu liasse-<entité> absent)',
   vide: 'aucune ligne prouvée dans le trimestre : zéro non prouvé par une pièce',
@@ -35,20 +43,25 @@ export const RAISONS_CA3 = {
   option: 'mention « option pour les débits » non lue sur les factures émises : exigibilité de chaque facture non contrôlée',
   rattachement: 'périodicité non lue : rattachement d\'un débit de TVA au trimestre non prouvé',
   motif: 'motif de la référence de paiement absent de la config',
-  netteAProuver: 'nette due à prouver',
-  enCredit: 'trimestre en crédit : à comparer au grand livre (non lu, action 78a)',
-  nulle: 'nette due nulle : aucun débit attendu, à comparer au grand livre (non lu, action 78a)',
-  horsExercice: 'débit de TVA déposé le mois suivant la fin de l\'exercice : relevé hors de l\'exercice',
-  aucunPaiement: 'aucun débit de TVA imprimant la référence du mois de dépôt',
-  plusieurs: 'plusieurs débits de TVA imprimant la référence du mois de dépôt',
-  montantPaye: 'montant payé différent de la nette due',
-  ca3NonLue: 'CA3 déposée non lue : montant payé comparé à la nette due recalculée, jamais prouvé par la seule banque'
+  aucunPrelevement: 'aucun prélèvement « 3310CA3 » lu au mois de dépôt : trimestre en crédit ou à zéro, CA3 introuvable',
+  plusieurs: 'plusieurs prélèvements de TVA au même mois de dépôt',
+  suivantAbsent: 'banque de l\'exercice suivant non lue (aucun classement de l\'exercice suivant)',
+  moisNonCouvert: 'mois de dépôt non couvert par les relevés lus de l\'exercice suivant (jusqu\'à la date du débit)',
+  ca3NonLue: 'CA3 déposée introuvable : montant lu en banque, jamais prouvé par la seule banque',
+  centimes: 'montant non entier : les montants sont en centimes entiers',
+  causeHorsSuivi: 'compte hors suivi : mouvements de TVA possibles non lus',
+  causeOd: 'OD « TVA sur frais » et « régul » du cabinet non lues',
+  causeLigne29: 'taxes assimilées de la déclaration (ligne 29) non lues',
+  causeNonDeclaree: 'facture comptée par l\'appli mais non déclarée ou déclarée un autre trimestre (CA3 introuvable)',
+  causePenalite: 'pénalité ou majoration possible sous le même motif'
 };
 
 const rang = (/** @type {string} */ s) => STATUTS_CA3.indexOf(s);
 const pire = (/** @type {string[]} */ ss) => ss.reduce((a, b) => (rang(b) > rang(a) ? b : a), 'prouvee');
-/** @typedef {{ valeur: number | null, statut: string, raisons: string[], preuves: string[] }} Case */
-const aProuver = (/** @type {string[]} */ raisons) => /** @type {Case} */ ({ valeur: null, statut: 'a-prouver', raisons: [...new Set(raisons)], preuves: [] });
+/** @typedef {{ id: string, date: string, montant: number, raison: string }} Manque */
+/** @typedef {{ valeur: number | null, statut: string, raisons: string[], preuves: string[], manque?: Manque[] }} Case */
+const aProuver = (/** @type {string[]} */ raisons, /** @type {number | null} */ valeur = null, /** @type {Manque[]} */ manque = []) =>
+  /** @type {Case} */ ({ valeur, statut: 'a-prouver', raisons: [...new Set(raisons)], preuves: [], manque });
 
 /** trimestres civils de l'exercice */
 export function trimestres(/** @type {number} */ an) {
@@ -57,124 +70,170 @@ export function trimestres(/** @type {number} */ an) {
 
 /** famille d'une ligne pour les listes de config (« sans-regle » si aucune règle) */
 const fam = (/** @type {any} */ l) => (l.famille === null || l.famille === undefined ? 'sans-regle' : l.famille);
+const finMois = (/** @type {string} */ aaaa, /** @type {string} */ mm) => new Date(Date.UTC(Number(aaaa), Number(mm), 0)).toISOString().slice(0, 10);
+const MOIS_TRIM = new Set(['01', '04', '07', '10']);
 
 /**
  * @param {{ an: number, lignes: any[], ventes: { cle: string, ht: number | null, tva: number | null, ttc: number | null }[],
  *   factures: { cle: string, tva: number | null, avoir: boolean }[], societe: any, tvaCfg: any,
  *   horsSuivi?: { id: string, debut: string | null, fin: string | null, raison: string, source: string }[], relevesComplet: boolean,
- *   creditInitial?: Case | null, deposee?: string | null, liasse?: { collectee: number, deductible: number } | null }} e
+ *   creditInitial?: Case | null, deposee?: string | null, liasse?: { collectee: number, deductible: number } | null,
+ *   suivant?: { cle: string, lignes: any[], couvertJusqu: string | null } | null }} e
  */
 export function calculerCa3(e) {
   const { an, lignes, ventes, factures, societe, tvaCfg } = e;
   const premier = societe && societe.fec && Number(societe.fec.premierExercice);
   if (!premier) return { erreur: RAISONS_CA3.premier };
   if (an >= premier) return { erreur: `exercice tenu par Mon QG (fec.premierExercice) : TVA calculée par api/_compta_tva_ventes.js` };
+  const suivant = e.suivant || null;
+  for (const l of [...lignes, ...(suivant ? suivant.lignes : [])]) if (!Number.isInteger(l.montant)) return { erreur: `${RAISONS_CA3.centimes} (${l.id})` };
+  const vivantes = lignes.filter((l) => l.statut !== 'annulee');
+  const vivantesSuiv = suivant ? suivant.lignes.filter((l) => l.statut !== 'annulee') : [];
+  // prélèvements « 3310CA3 » : motif complet (mois et année de dépôt) ou partiel, cherchés dans toutes les familles
+  const motif = tvaCfg.motifPaiement ? new RegExp(tvaCfg.motifPaiement) : null;
+  const lireDebit = (/** @type {any} */ l) => {
+    const lib = String(l.libelle || ''), m = motif ? motif.exec(lib) : null;
+    if (m) return { id: l.id, date: l.date, reference: m[0], mois: m[1], annee: m[2], montant: l.montant, famille: fam(l), complet: true };
+    if (/3310CA3/i.test(lib)) return { id: l.id, date: l.date, reference: '3310CA3', mois: null, annee: null, montant: l.montant, famille: fam(l), complet: false };
+    return null;
+  };
+  const tous = motif ? vivantes.map(lireDebit).filter((d) => d !== null) : [];
+  const tousSuiv = motif ? vivantesSuiv.map(lireDebit).filter((d) => d !== null) : [];
+  const horsFamille = [...tous, ...tousSuiv].filter((d) => /** @type {any} */ (d).famille !== 5);
+  const debits = /** @type {any[]} */ (tous.filter((d) => /** @type {any} */ (d).famille === 5 && /** @type {any} */ (d).complet));
+  const debitsSuiv = /** @type {any[]} */ (tousSuiv.filter((d) => /** @type {any} */ (d).famille === 5 && /** @type {any} */ (d).complet));
+  const precedent0 = debits.filter((d) => d.mois === '01' && d.annee === String(an));
+  // périodicité : lue en config, sinon reconstituée d'après les prélèvements de l'exercice et le premier de l'exercice suivant
   const lue = societe && societe.tva && societe.tva.periodiciteLue ? societe.tva.periodiciteLue[an] : null;
+  const recon = debits.filter((d) => !precedent0.includes(d));
+  const douteux = horsFamille.length > 0 || tous.some((d) => !(/** @type {any} */ (d).complet)) || recon.some((d) => !MOIS_TRIM.has(d.mois));
   const periodicite = lue && lue.valeur === 'trimestrielle' && lue.source ? { valeur: 'trimestrielle', statut: 'prouvee', raison: null, source: lue.source }
     : lue && lue.valeur === 'mensuelle' && lue.source ? { valeur: 'mensuelle', statut: 'a-prouver', raison: RAISONS_CA3.mensuelle, source: lue.source }
-    : { valeur: null, statut: 'a-prouver', raison: RAISONS_CA3.periodicite, source: null };
+    : recon.length && !douteux ? { valeur: 'trimestrielle', statut: 'a-comparer', raison: RAISONS_CA3.reconstituee, source: null }
+    : { valeur: null, statut: 'a-prouver', raison: recon.length || douteux ? RAISONS_CA3.periodiciteDouteuse : RAISONS_CA3.periodicite, source: null };
   const mensuelle = periodicite.valeur === 'mensuelle';
   const plafond = periodicite.statut === 'prouvee' ? 'prouvee' : 'a-comparer';
-  const rPlafond = plafond === 'prouvee' ? [] : [RAISONS_CA3.periodicite];
+  const rPlafond = plafond === 'prouvee' ? [] : [/** @type {string} */ (periodicite.raison)];
   const plafondNette = tvaCfg && tvaCfg.arrondi && tvaCfg.arrondi.source ? plafond : 'a-comparer';
   const rNette = plafondNette === plafond ? rPlafond : [...rPlafond, RAISONS_CA3.arrondi];
   const exig = societe && societe.ventes && societe.ventes.exigibiliteSource ? societe.ventes.exigibilite : null;
   const dans = (/** @type {any} */ l, /** @type {any} */ q) => String(l.date) >= q.du && String(l.date) <= q.au;
-  const vivantes = lignes.filter((l) => l.statut !== 'annulee');
   const collFam = new Set(tvaCfg.collectee), dedFam = new Set(tvaCfg.deductible);
   const bloqueC = new Set(tvaCfg.bloquentCollectee), bloqueD = new Set(tvaCfg.bloquentDeductible);
-  // lignes reliées de chaque facture émise sur l'exercice (pour « toutes dans T » et « somme = TTC »)
   /** @type {Map<string, any[]>} */ const parFacture = new Map();
   for (const l of vivantes) if (collFam.has(l.famille) && l.statut === 'reliee' && l.preuve) parFacture.set(String(l.preuve), [...(parFacture.get(String(l.preuve)) || []), l]);
-  // lot FCI-32-2 : débits de TVA lus (famille 5, référence imprimée « TVA1-MMAAAA-… », motif en config), non annulés
-  const motif = tvaCfg.motifPaiement ? new RegExp(tvaCfg.motifPaiement) : null;
-  const debits = motif ? vivantes.filter((l) => l.famille === 5 && l.montant < 0 && motif.test(String(l.libelle || ''))).map((l) => {
-    const m = /** @type {RegExpExecArray} */ (motif.exec(String(l.libelle)));
-    return { id: l.id, date: l.date, reference: m[0], mois: m[1], annee: m[2], montant: l.montant };
-  }) : [];
+  const horsSuiviSur = (/** @type {string} */ du, /** @type {string} */ au) => (e.horsSuivi || []).filter((h) => (!h.debut || h.debut <= au) && (!h.fin || h.fin >= du)).map((h) => `compte ${h.id} non couvert (${h.raison})`);
   /** @type {Set<string>} */ const attribues = new Set();
-  /** rattachement au trimestre q : mois de dépôt imprimé = mois suivant la fin de q (forme de la CA3 T1 2024, config › tva.periodiciteLue) */
-  const payer = (/** @type {any} */ q, /** @type {Case} */ nette, /** @type {Case} */ credit) => {
+  /** paiement du trimestre q : prélèvements imprimant le mois qui suit la fin de q (dernier trimestre : exercice suivant) */
+  const payer = (/** @type {any} */ q) => {
     if (!motif) return aProuver([RAISONS_CA3.motif]);
-    if (periodicite.valeur !== 'trimestrielle') return aProuver([RAISONS_CA3.rattachement]);
-    if (q.t === 4) return aProuver([RAISONS_CA3.horsExercice]);
-    const mm = String(q.t * 3 + 1).padStart(2, '0');
-    const cands = debits.filter((d) => d.mois === mm && d.annee === String(an));
+    const mm = q.t === 4 ? '01' : String(q.t * 3 + 1).padStart(2, '0'), aaaa = String(q.t === 4 ? an + 1 : an);
+    const source = q.t === 4 ? debitsSuiv : debits;
+    const cands = source.filter((d) => d.mois === mm && d.annee === aaaa);
+    const valeur = cands.reduce((s, d) => s - d.montant, 0), preuves = cands.map((d) => d.id);
+    const ap = (/** @type {string[]} */ r) => ({ ...aProuver(r, valeur), preuves });
+    if (periodicite.valeur !== 'trimestrielle') return ap([periodicite.raison || RAISONS_CA3.rattachement]);
     for (const d of cands) attribues.add(d.id);
-    // relecture 1 du lot : un débit rattaché garde sa clé dans les preuves de la case, même « à prouver » (jamais perdu du jeu)
-    const ap = (/** @type {string} */ r) => ({ ...aProuver([r]), preuves: cands.map((d) => d.id) });
-    if (nette.statut === 'a-prouver') return ap(RAISONS_CA3.netteAProuver);
-    if (nette.valeur === 0 && !cands.length) return ap(credit.valeur ? RAISONS_CA3.enCredit : RAISONS_CA3.nulle);
-    if (!cands.length) return ap(RAISONS_CA3.aucunPaiement);
-    if (cands.length > 1) return ap(RAISONS_CA3.plusieurs);
-    const paye = -cands[0].montant;
-    if (paye !== nette.valeur) return ap(`${RAISONS_CA3.montantPaye} (${RAISONS_CA3.arrondi})`);
-    return { valeur: paye, statut: pire([nette.statut, plafondNette, 'a-comparer']), raisons: [...new Set([...nette.raisons, ...rNette, RAISONS_CA3.ca3NonLue])], preuves: [cands[0].id] };
+    const fin = cands.reduce((m, d) => (String(d.date) > m ? String(d.date) : m), finMois(aaaa, mm));
+    /** @type {string[]} */ const r = horsSuiviSur(`${aaaa}-${mm}-01`, fin);
+    if (q.t === 4 && !suivant) r.push(RAISONS_CA3.suivantAbsent);
+    else if (q.t === 4 && (!suivant || !suivant.couvertJusqu || suivant.couvertJusqu < fin)) r.push(RAISONS_CA3.moisNonCouvert);
+    if (cands.length > 1) r.push(RAISONS_CA3.plusieurs);
+    if (r.length) return ap(r);
+    return { valeur, statut: pire([plafond, 'a-comparer']), raisons: [...new Set([...rPlafond, cands.length ? RAISONS_CA3.ca3NonLue : RAISONS_CA3.aucunPrelevement])], preuves, manque: [] };
   };
   const out = [];
-  /** @type {Case | null} */ let precedent = e.creditInitial || null;
+  /** @type {Case} */ let precedent = e.creditInitial || aProuver([RAISONS_CA3.creditT1, RAISONS_CA3.partLue], 0);
   for (const q of trimestres(an)) {
     const ici = vivantes.filter((l) => dans(l, q));
     /** @type {string[]} */ const communs = [];
     if (!e.relevesComplet) communs.push(RAISONS_CA3.releves);
     if (mensuelle) communs.push(RAISONS_CA3.mensuelle);
-    for (const h of e.horsSuivi || []) if ((!h.debut || h.debut <= q.au) && (!h.fin || h.fin >= q.du)) communs.push(`compte ${h.id} non couvert (${h.raison})`);
-    // collectée
-    /** @type {string[]} */ const rc = [...communs];
+    communs.push(...horsSuiviSur(q.du, q.au));
+    // collectée : part lue = factures reliées entières dans T ; le reste écrit dans « manque »
+    /** @type {string[]} */ const rc = [...communs]; /** @type {Manque[]} */ const mc = [];
     if (!exig) rc.push(RAISONS_CA3.exigibilite); else if (exig !== 'encaissements') rc.push(RAISONS_CA3.debits);
+    const manqueC = (/** @type {any} */ l, /** @type {string} */ r) => { rc.push(`${r} le ${l.date}`); mc.push({ id: l.id, date: l.date, montant: l.montant, raison: r }); };
     for (const l of ici) {
-      if (collFam.has(l.famille) && l.statut !== 'reliee') rc.push(`${RAISONS_CA3.encaissement} le ${l.date}`);
-      else if (l.montant > 0 && bloqueC.has(fam(l))) rc.push(`${RAISONS_CA3.credit} le ${l.date}`);
+      if (collFam.has(l.famille) && l.statut !== 'reliee') manqueC(l, RAISONS_CA3.encaissement);
+      else if (l.montant > 0 && bloqueC.has(fam(l))) manqueC(l, RAISONS_CA3.credit);
     }
     let ht = 0, tc = 0; /** @type {string[]} */ const pc = [];
     for (const cle of new Set(ici.filter((l) => collFam.has(l.famille) && l.statut === 'reliee' && l.preuve).map((l) => String(l.preuve)))) {
       const ls = /** @type {any[]} */ (parFacture.get(cle)), f = ventes.find((v) => v.cle === cle);
-      if (!f || f.ht === null || f.tva === null || f.ttc === null) { rc.push(RAISONS_CA3.factureInconnue); continue; }
-      if (!ls.every((l) => dans(l, q)) || ls.reduce((s, l) => s + l.montant, 0) !== f.ttc) { rc.push(RAISONS_CA3.partiel); continue; }
+      if (!f || f.ht === null || f.tva === null || f.ttc === null) { for (const l of ls.filter((x) => dans(x, q))) manqueC(l, RAISONS_CA3.factureInconnue); continue; }
+      if (!ls.every((l) => dans(l, q)) || ls.reduce((s, l) => s + l.montant, 0) !== f.ttc) { for (const l of ls.filter((x) => dans(x, q))) manqueC(l, RAISONS_CA3.partiel); continue; }
       ht += f.ht; tc += f.tva; pc.push(cle, ...ls.map((l) => l.id));
     }
-    const ok = (/** @type {number} */ v, /** @type {string[]} */ p) => /** @type {Case} */ (p.length ? { valeur: v, statut: plafond, raisons: rPlafond, preuves: p }
-      : { valeur: v, statut: pire([plafond, 'a-comparer']), raisons: [...rPlafond, RAISONS_CA3.vide], preuves: p });
-    // lot FCI-32-1a (relecture 2) : la mention d'option pour les débits n'est pas encore lue sur les factures (lot 32-1b) :
-    // collectée et base HT au plus « a-comparer », raison écrite
+    const ok = (/** @type {number} */ v, /** @type {string[]} */ p) => /** @type {Case} */ (p.length ? { valeur: v, statut: plafond, raisons: rPlafond, preuves: p, manque: [] }
+      : { valeur: v, statut: pire([plafond, 'a-comparer']), raisons: [...rPlafond, RAISONS_CA3.vide], preuves: p, manque: [] });
     const okC = (/** @type {number} */ v) => { const c = ok(v, pc); return { ...c, statut: pire([c.statut, 'a-comparer']), raisons: [...c.raisons, RAISONS_CA3.option] }; };
-    const collectee = rc.length ? aProuver(rc) : okC(tc), base_ht = rc.length ? aProuver(rc) : okC(ht);
-    // déductible
-    /** @type {string[]} */ const rd = [...communs];
+    const collectee = rc.length ? { ...aProuver(rc, tc, mc), preuves: pc } : okC(tc), base_ht = rc.length ? { ...aProuver(rc, ht, mc), preuves: pc } : okC(ht);
+    // déductible : part lue = TVA imprimée des frais reliés ; débits bloquants écrits dans « manque »
+    /** @type {string[]} */ const rd = [...communs]; /** @type {Manque[]} */ const md = [];
+    const manqueD = (/** @type {any} */ l, /** @type {string} */ r) => { rd.push(`${r} le ${l.date}`); md.push({ id: l.id, date: l.date, montant: l.montant, raison: r }); };
     let td = 0; /** @type {string[]} */ const pd = [];
     for (const l of ici) {
       if (dedFam.has(l.famille)) {
-        if (l.statut !== 'reliee' || !l.preuve) { rd.push(`${RAISONS_CA3.debit} le ${l.date}`); continue; }
+        if (l.statut !== 'reliee' || !l.preuve) { manqueD(l, RAISONS_CA3.debit); continue; }
         const f = factures.find((x) => x.cle === String(l.preuve).split(' ')[0]);
-        if (!f || f.tva === null || f.tva === undefined) { rd.push(RAISONS_CA3.fraisInconnus); continue; }
+        if (!f || f.tva === null || f.tva === undefined) { manqueD(l, RAISONS_CA3.fraisInconnus); continue; }
         td += Math.sign(-l.montant) * Math.abs(f.tva); pd.push(f.cle, l.id);
-      } else if (bloqueD.has(fam(l)) && (l.montant < 0 || fam(l) === 'sans-regle')) rd.push(`${RAISONS_CA3.debit} le ${l.date}`);
+      } else if (bloqueD.has(fam(l)) && (l.montant < 0 || fam(l) === 'sans-regle')) manqueD(l, RAISONS_CA3.debit);
     }
-    if (tvaCfg.odCabinet) rd.push(String(tvaCfg.odCabinet)); // lot FCI-32-2 : OD « TVA sur frais » / « régul » non lues : déductible jamais complète
-    const deductible = rd.length ? aProuver(rd) : ok(td, pd);
-    // crédit reporté, nette due, crédit à reporter
-    const credit_reporte = q.t === 1 ? (precedent || aProuver([RAISONS_CA3.creditT1])) : /** @type {Case} */ (precedent);
+    if (tvaCfg.odCabinet) rd.push(String(tvaCfg.odCabinet));
+    const deductible = rd.length ? { ...aProuver(rd, td, md), preuves: pd } : ok(td, pd);
+    // crédit reporté, nette due, crédit à reporter : même calcul sur les parts lues, « a-prouver » si une composante l'est
+    const credit_reporte = precedent;
     const comp = [collectee, deductible, credit_reporte];
-    let nette_due, credit_a_reporter;
+    const d = /** @type {number} */ (collectee.valeur) - /** @type {number} */ (deductible.valeur) - Number(credit_reporte.valeur || 0);
     const rOd = tvaCfg.odCabinet ? [String(tvaCfg.odCabinet)] : [];
-    if (comp.some((c) => c.statut === 'a-prouver')) { nette_due = aProuver([RAISONS_CA3.composante, ...rOd]); credit_a_reporter = aProuver([RAISONS_CA3.composante, ...rOd]); } else {
-      const d = /** @type {number} */ (collectee.valeur) - /** @type {number} */ (deductible.valeur) - /** @type {number} */ (credit_reporte.valeur);
+    let nette_due, credit_a_reporter;
+    if (comp.some((c) => c.statut === 'a-prouver')) {
+      nette_due = aProuver([RAISONS_CA3.calculPartiel, ...rOd], d > 0 ? d : 0);
+      credit_a_reporter = aProuver([RAISONS_CA3.calculPartiel, ...rOd], d < 0 ? -d : 0);
+    } else {
       const s = pire([...comp.map((c) => c.statut), plafondNette]), r = [...new Set([...comp.flatMap((c) => c.raisons), ...rNette])];
-      nette_due = { valeur: d > 0 ? d : 0, statut: s, raisons: r, preuves: [] };
-      credit_a_reporter = { valeur: d < 0 ? -d : 0, statut: s, raisons: r, preuves: [] };
+      nette_due = { valeur: d > 0 ? d : 0, statut: s, raisons: r, preuves: [], manque: [] };
+      credit_a_reporter = { valeur: d < 0 ? -d : 0, statut: s, raisons: r, preuves: [], manque: [] };
     }
-    precedent = { ...credit_a_reporter, preuves: [] };
-    const paiement = payer(q, /** @type {Case} */ (nette_due), /** @type {Case} */ (credit_a_reporter));
-    out.push({ t: q.t, du: q.du, au: q.au, deposee: e.deposee || null, cases: { base_ht, collectee, deductible, credit_reporte, nette_due, credit_a_reporter, paiement } });
+    precedent = { ...credit_a_reporter, preuves: [], manque: [] };
+    const paiement = payer(q);
+    const cases = { base_ht, collectee, deductible, credit_reporte, nette_due, credit_a_reporter, paiement };
+    const ap = CASES.filter((c) => /** @type {any} */ (cases)[c].statut === 'a-prouver');
+    out.push({ t: q.t, du: q.du, au: q.au, deposee: e.deposee || null, statut: ap.length ? 'a-prouver' : 'a-comparer : CA3 introuvable', a_prouver: ap,
+      ecart_paiement: paiement.valeur === null ? null : paiement.valeur - /** @type {number} */ (nette_due.valeur), cases });
   }
   const total = (/** @type {'collectee' | 'deductible'} */ c) => {
     const cs = out.map((q) => q.cases[c]);
     const comparaison = e.liasse ? `liasse : ${e.liasse[c]}` : RAISONS_CA3.liasse;
-    if (cs.some((x) => x.statut === 'a-prouver')) return { ...aProuver([RAISONS_CA3.composante, ...(c === 'deductible' && tvaCfg.odCabinet ? [String(tvaCfg.odCabinet)] : [])]), comparaison };
-    return { valeur: cs.reduce((s, x) => s + /** @type {number} */ (x.valeur), 0), statut: pire(cs.map((x) => x.statut)), raisons: [...new Set(cs.flatMap((x) => x.raisons))], preuves: [], comparaison };
+    const valeur = cs.reduce((s, x) => s + Number(x.valeur || 0), 0);
+    if (cs.some((x) => x.statut === 'a-prouver')) return { ...aProuver([RAISONS_CA3.composante, ...(c === 'deductible' && tvaCfg.odCabinet ? [String(tvaCfg.odCabinet)] : [])], valeur), comparaison };
+    return { valeur, statut: pire(cs.map((x) => x.statut)), raisons: [...new Set(cs.flatMap((x) => x.raisons))], preuves: [], comparaison };
   };
+  const totaux = { collectee: total('collectee'), deductible: total('deductible') };
   /** @type {Record<string, number>} */ const compteurs = Object.fromEntries(STATUTS_CA3.map((s) => [s, 0]));
   for (const q of out) for (const c of CASES) compteurs[/** @type {any} */ (q.cases)[c].statut]++;
-  const debits_3310ca3_non_attribues = debits.filter((d) => !attribues.has(d.id)).map(({ id, date, reference, montant }) => ({ id, date, reference, montant }));
-  return { version: VERSION_CA3, an, periodicite, exigibilite: exig, trimestres: out, debits_3310ca3_non_attribues, totaux: { collectee: total('collectee'), deductible: total('deductible') }, compteurs };
+  const cle = (/** @type {any} */ x) => ({ id: x.id, date: x.date, reference: x.reference, montant: x.montant });
+  const debits_3310ca3_non_attribues = [...tous, ...tousSuiv].filter((x) => !attribues.has(/** @type {any} */ (x).id) && !precedent0.includes(x) && /** @type {any} */ (x).famille === 5)
+    .filter((x) => tous.includes(x) || /** @type {any} */ (x).mois === null).map(cle);
+  // contrôle annuel (critère de l'étape 32, 27/12/2026)
+  const ouverture = out[0].cases.credit_reporte, final = out[3].cases.credit_a_reporter, paiements = out.map((q) => q.cases.paiement);
+  const entrees = [...out.map((q) => q.cases.collectee), ...out.map((q) => q.cases.deductible), ouverture, final, ...paiements];
+  const lisible = entrees.every((x) => x.valeur !== null);
+  const gauche = lisible ? totaux.collectee.valeur - totaux.deductible.valeur - Number(ouverture.valeur) + Number(final.valeur) : null;
+  const droite = lisible ? paiements.reduce((s, x) => s + Number(x.valeur), 0) : null;
+  const ecart = lisible ? /** @type {number} */ (gauche) - /** @type {number} */ (droite) : null;
+  /** @type {string[]} */ const rCtl = [];
+  if (periodicite.statut === 'a-prouver') rCtl.push(/** @type {string} */ (periodicite.raison));
+  if (horsFamille.length) rCtl.push(RAISONS_CA3.periodiciteDouteuse);
+  const sCtl = !lisible || ecart !== 0 || horsFamille.length ? 'a-prouver' : pire([...entrees.map((x) => x.statut), periodicite.statut]);
+  const possibles = [...((e.horsSuivi || []).length ? [RAISONS_CA3.causeHorsSuivi] : []), ...(tvaCfg.odCabinet ? [RAISONS_CA3.causeOd] : []),
+    RAISONS_CA3.causeLigne29, RAISONS_CA3.causeNonDeclaree, RAISONS_CA3.causePenalite];
+  const controle_annuel = { regle: 'collectée − déductible − crédit reporté d\'ouverture + crédit à reporter final = somme des prélèvements « 3310CA3 » rattachés à l\'exercice',
+    gauche, droite, ecart, statut: sCtl, raisons: [...new Set([...rCtl, ...entrees.filter((x) => x.statut === 'a-prouver').flatMap((x) => x.raisons)])],
+    causes: { lignes: out.flatMap((q) => [...(q.cases.collectee.manque || []), ...(q.cases.deductible.manque || [])]), non_attribues: debits_3310ca3_non_attribues, possibles } };
+  return { version: VERSION_CA3, an, periodicite, exigibilite: exig, trimestres: out, debits_3310ca3_non_attribues,
+    paiements_exercice_precedent: precedent0.map(cle), hors_famille_impots: horsFamille.map(cle), paiement_suivant_cle: suivant ? suivant.cle : null,
+    totaux, controle_annuel, compteurs };
 }

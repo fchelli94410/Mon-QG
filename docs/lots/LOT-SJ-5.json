@@ -1,0 +1,112 @@
+{
+ "lot": "SJ-5",
+ "objet": "Page des justificatifs manquants : les dépenses validables d'abord, seules comptées ; les autres derrière un lien",
+ "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
+ "relecteur": "agent indépendant ae57767f5bd5db949",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "fiche refusée une fois avant le code : nombre des liens, dépense qui change de groupe et réponse tardive non fermés ; fiche corrigée, puis avis « pro »"
+  }
+ ],
+ "regles_comptables": "aucune : affichage seulement, aucun calcul ni refus changé",
+ "base": "e29be7809efbdf1597af13844c3ccf30349f9256",
+ "relu": "5bbb883d1ad880294c4826534eae397bca9c93e2",
+ "rapport": "docs/lots/LOT-SJ-5-relecture.md",
+ "rapport_sha256": "e6dff55e95ec82cd51181be8dc45b87f7ea228f1b53795ddee764b1e130896ca",
+ "fin": {
+  "points": [
+   {
+    "demande": "Coordinateur, 24/12/2026 : la page /sans-justificatif montre d'abord et compte seulement les dépenses validables (« 1 / 48 »), jamais « 1 / 193 »",
+    "fait": true,
+    "preuve": "Compteur, barre, écran de fin et « Revoir » ne comptent que le groupe montré ; essais SJ-5 sur trois tailles ; le nombre réel se contrôle en ligne après l'envoi"
+   },
+   {
+    "demande": "Coordinateur, 24/12/2026 : les autres sont rangées derrière un lien « Autres dépenses (145) »",
+    "fait": true,
+    "preuve": "Lien « Autres dépenses (N) » sur la dépense et sur l'écran de fin ; essai « la première montrée est validable »"
+   },
+   {
+    "demande": "Coordinateur, 24/12/2026 : aucune règle de refus ne change, aucun choix déjà fait n'est touché",
+    "fait": true,
+    "preuve": "refusValider et la route inchangées, vérifié par le relecteur ; la liste des choix faits se montre et s'annule comme avant"
+   },
+   {
+    "demande": "Coordinateur, 24/12/2026 : même dessin que la maquette validée, tests, relecture rapide (affichage)",
+    "fait": true,
+    "preuve": "Mêmes écrans et boutons, captures regardées en trois tailles ; relecture rapide « pro », 0 grave"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Une dépense refusée (impôt ou virement à une personne) placée avant des dépenses validables dans la liste du serveur",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js, essai « SJ-5, 390 × 844 : la première montrée est validable ; autres derrière le lien, retour par la flèche et par le lien » (aussi 360 × 640 et 1440 × 900) : passe ; vu : la première montrée est validable ; compteur sur les validables seules ; lien « Autres dépenses (1) »"
+   },
+   {
+    "cas": "Lien « Autres dépenses (N) »",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js, essai « SJ-5, 390 × 844 : la première montrée est validable ; autres derrière le lien, retour par la flèche et par le lien » (aussi 360 × 640 et 1440 × 900) : passe ; vu : les dépenses refusées une par une, titre « Autres dépenses », compteur 1 / N, raison dite, pas de bouton « Valider sans justificatif », « Ne pas compter » enregistre comme avant"
+   },
+   {
+    "cas": "Retour depuis les autres dépenses, par le bouton du haut et par le lien « Dépenses à valider (N) »",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js, essai « SJ-5, 390 × 844 : la première montrée est validable ; autres derrière le lien, retour par la flèche et par le lien » (aussi 360 × 640 et 1440 × 900) : passe ; vu : revient à la première validable qui reste, compteur du groupe gardé, la page n'est pas quittée"
+   },
+   {
+    "cas": "Toutes les validables traitées ou remises à plus tard, des autres restent",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js, essai « SJ-5 : fin d’un groupe, l’autre reste dit ; plus tard compris dans le nombre ; « Revoir » n’ouvre que son groupe » : passe ; vu : écran de fin « Rien d’autre à choisir », nombre des autres dit, lien présent ; jamais « C’est terminé »"
+   },
+   {
+    "cas": "Aucune dépense validable, seulement des autres",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js, essai « SJ-5 : aucune dépense validable = écran de fin avec le lien ; aucune autre = pas de lien » : passe ; vu : écran de fin avec le lien, jamais « Aucun justificatif manquant », jamais une page vide"
+   },
+   {
+    "cas": "Plus tard dans un groupe, puis changement de groupe",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js, essai « SJ-5 : fin d’un groupe, l’autre reste dit ; plus tard compris dans le nombre ; « Revoir » n’ouvre que son groupe » : passe ; vu : chaque groupe garde son compte ; « Revoir » ne rouvre que le groupe affiché"
+   },
+   {
+    "cas": "Dépense affichée devenue refusée pendant la visite : refus du serveur au moment de valider, même deux fois de suite, ou liste relue",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js, essai « SJ-5 : dépense refusée au moment de valider, puis à la relecture : dite dans les autres, comptée une fois ; l’inverse aussi » : passe ; vu : elle passe dans les autres et l'écran le dit (« maintenant dans “Autres dépenses” »), jamais « n'est plus à choisir ici » ni cachée à plus tard ; les deux nombres sont refaits, aucune n'est comptée deux fois ; réserve : si elle change de groupe pendant qu'une liste est ouverte, elle est bien rangée et comptée mais sans message (silence d'avant le lot, reporté)"
+   },
+   {
+    "cas": "Toutes les autres remises à plus tard, puis retour aux validables et fin",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js, essai « SJ-5 : fin d’un groupe, l’autre reste dit ; plus tard compris dans le nombre ; « Revoir » n’ouvre que son groupe » : passe ; vu : le lien « Autres dépenses (N) » reste avec le même N ; jamais « C’est terminé »"
+   },
+   {
+    "cas": "Envoi muet, « Fermer », changement de groupe, puis la réponse arrive",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js, essai « SJ-5 : envoi muet, « Fermer », changement de groupe, puis la réponse arrive : le groupe reste, les nombres sont refaits » : passe ; vu : le groupe affiché reste, la liste est relue, les deux nombres sont refaits"
+   },
+   {
+    "cas": "Recherche du justificatif pas encore faite, sans refus du serveur",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js, essai « deux groupes : validables ou autres, décidé par la raison du refus déjà affichée ; sans groupe demandé, tout » : passe ; vu : rangée dans les autres : la règle existante interdit déjà de la valider"
+   },
+   {
+    "cas": "Choix enregistrés avant ce lot, puis « Annuler » dans la liste « Sans justificatif » ou au bandeau",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js, essai « SJ-5 : une liste ouverte depuis les autres y revient ; une autre dépense annulée depuis la liste rejoint son groupe ; panne au changement de groupe » : passe ; vu : choix gardés et montrés comme avant ; la dépense annulée revient dans son groupe"
+   },
+   {
+    "cas": "Aucune dépense refusée",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js, essai « SJ-5 : aucune dépense validable = écran de fin avec le lien ; aucune autre = pas de lien » : passe ; vu : pas de lien « Autres dépenses » ; écran identique à avant"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "inchangé, vrai aussi au changement de groupe : essai « une liste ouverte depuis les autres y revient… panne au changement de groupe » et essais de panne existants",
+   "service_sature": "même essai : panne 503 au changement de groupe, « Réessayer » ouvre le groupe voulu ; envoi muet : essai « envoi muet, « Fermer », changement de groupe »",
+   "donnee_absente": "essais existants de l'écran « Liste indisponible » : raison dite, ni lien ni nombre inventé"
+  },
+  "tests": "npm test complet le 27/12/2026 : 10577 essais, 10324 réussis, 0 échec, 253 sautés",
+  "retour_arriere": "git revert du lot : écran seulement, aucune donnée en base",
+  "controle_en_ligne": "en lecture seule, sur les vraies données : nombre de dépenses sans refus en base égal au compteur de la page ; aucune dépense validée ni modifiée"
+ }
+}

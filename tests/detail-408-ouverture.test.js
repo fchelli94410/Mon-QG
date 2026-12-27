@@ -11,6 +11,7 @@ import { VERSION_OUVERTURE_ENTITE } from '../compta/preuves/ouverture-entite.js'
 import { attenduDe, jugerForme } from '../compta/preuves/forme-journaux.js';
 import { rangerJournalEntite } from '../api/_compta_journal_entite.js';
 import { cleDoc, cleFait, cleFin, cleJeu, creerFaits, stockageMemoire } from '../api/_faits.js';
+import { journalDe } from '../compta/faits/journal.js';
 
 const AN = 2030, N1 = `${AN - 1}-12-31`, N = `${AN}-12-31`;
 const FNP = { compte: '408100', charge: '622600', fournisseur: '401000', type_doc: 'cab', aux_factures: 'FTRUC', alias: { TRUC: 'FTRUC' } };
@@ -265,7 +266,10 @@ test('serveur : lit le grand livre cité par sa clé exacte, une seule version d
 
 test('serveur : clé absente, d\'une autre société, d\'une autre année ; aucun 408 ; société sans réglage ; 2025 : rien de lu, champ absent', async () => {
   for (const gl of [null, GL.replace('chelsy', 'fci'), GL.replace('2025', '2024')]) { const x = await serveur({ gl }); assert.ok(!detaille(x)); assert.match(x.j.statuts.find((s) => RIEN.test(s.quoi)).raison, /fournisseur non reconnu/); assert.ok(!('gl_ouverture' in x.j.sources)); assert.ok(!x.lues.some((c) => c.startsWith('jeu:gl-'))); }
-  for (const o of [{ sans408: true }, { entite: 'FCI', gl: GL.replace('chelsy', 'fci') }, { an: 2025 }]) { const x = await serveur(o); assert.equal(x.r.ok, true); assert.ok(!('gl_ouverture' in x.j.sources)); assert.ok(!x.lues.some((c) => /^(jeu:gl-|doc:)/.test(c))); }
+  const fci = /** @type {any} */ (journalDe('FCI')), tva = fci.fnp_tva; delete fci.fnp_tva; // société sans aucun réglage du 408 ; avec : tests/fnp-tva-1.test.js
+  try {
+    for (const o of [{ sans408: true }, { entite: 'FCI', gl: GL.replace('chelsy', 'fci') }, { an: 2025 }]) { const x = await serveur(o); assert.equal(x.r.ok, true); assert.ok(!('gl_ouverture' in x.j.sources)); assert.ok(!x.lues.some((c) => /^(jeu:gl-|doc:)/.test(c))); }
+  } finally { fci.fnp_tva = tva; }
 });
 
 test('serveur, pannes : jeu ou document absent, autre texte, écriture refusée (même sans compte lu) = aucun détail ; base saturée = rien de rangé', async () => {

@@ -149,3 +149,10 @@ test('Booking : jeu des nuits ou récapitulatif absent, incomplet ou douteux : c
   doute(nuits(SEJ), [], /absent ou illisible/); doute(nuits(SEJ), recap([], { illisible: 'x' }), /absent ou illisible/); doute(nuits(SEJ), recap([C('2031-06-26'), C('2031-07-07', null)]), /illisible/); doute(nuits(SEJ), recap([C('2031-06-26'), C('2031-07-07'), C('?')]), /illisible/);
   assert.match(K(DEUX(), nuits(SEJ), VERS(), [{ doc: null, periode: null, raison: PAR }, /** @type {any} */ ({ doc: 'z', periode: null, raison: 'x' })]).f.raisons.join(), /factures à prouver dans le jeu : 1$/);
 });
+
+test('lot export-booking-2026-1 : ajustement de commission au relevé des versements = factures dites non complètes ; dépôt de garantie : sans effet ; mêmes écritures', () => {
+  const de = (/** @type {string} */ type) => { const v = VERS(); v[0] = { ...v[0], hors: [{ type, versement: 'v9', date: '2031-08-01', net: 300 }] }; return K(DEUX(), nuits(SEJ), v).r; }, sain = K(DEUX(), nuits(SEJ), VERS()).r; // inventé
+  assert.equal(fam(sain, ID).etat, 'complete');
+  const a = de('Ajustement de la commission'); assert.equal(fam(a, ID).etat, 'incomplete'); assert.match(fam(a, ID).raisons.join(), /ajustement de la commission/); assert.deepEqual(a.od, sain.od);
+  assert.equal(fam(de('Dépôt de garantie'), ID).etat, 'complete');
+});

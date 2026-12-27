@@ -1,0 +1,103 @@
+{
+ "lot": "export-booking-2026-1",
+ "objet": "À partir de 2026, l'export annuel des versements Booking, un fichier pour plusieurs biens, est lu et rendu bien par bien comme les récapitulatifs mensuels de 2025",
+ "auteur": "fil Prouver les recettes et la TVA LMNP",
+ "relecteur": "agents aa21dc3fb65516ffa et a4a22d82daf9c7d93",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "b3444389cbc102ec477c2b229962c4a3c7a04ddb",
+ "relu": "a1d07d5f3a3160e95f31e93e9115ceb6039e8873",
+ "rapport": "docs/lots/LOT-export-booking-2026-1-relecture.md",
+ "rapport_sha256": "ff99e38223ed70a63100e2e7312a0040860523c3bb0b628bc9db7588284d63f1",
+ "refus": [],
+ "regles_comptables": "aucune : aucun compte ni aucune écriture nouvelle ; seule la lecture d'un papier de 2026 est ajoutée, un doute de plus est dit",
+ "fin": {
+  "points": [
+   {
+    "demande": "Nouveau relevé Booking 2026 : lire l'export « Relevé de versements 2026 » (un seul fichier pour plusieurs biens) à la place des récapitulatifs mensuels, pour relier les virements aux séjours et aux factures",
+    "fait": true,
+    "preuve": "compta/faits/export-booking.js › faitsExportBooking, versementsDesExports ; compta/preuves/versements-abritel-booking.js › versementsBooking ; tests/compta-lot-export-booking-2026-1.test.js, treize essais"
+   },
+   {
+    "demande": "2025 inchangé au centime",
+    "fait": true,
+    "preuve": "tests/compta-lot-export-booking-2026-1.test.js, « robot » et tests/compta-lot-export-booking-2026-1.test.js, « vraie configuration » : 2025 ne liste pas l'export, même configuration, même jeu. Essai à part, hors du dépôt : code d'avant le lot et nouveau code, année 2025, 61 séjours : jeu, 20 factures jugées et 19 groupes de lettrage identiques"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Export 2026 avec trois établissements",
+    "fait": true,
+    "preuve": "tests/compta-lot-export-booking-2026-1.test.js, « trois établissements » : chaque séjour à son bien. Lecteur essayé à part, hors du dépôt, sur le vrai export : 71 lignes gardées, 39 versements contrôlés, sommes des versements et des loyers égales à celles du lecteur de l'écran"
+   },
+   {
+    "cas": "Lignes « (Payout) »",
+    "fait": true,
+    "preuve": "tests/compta-lot-export-booking-2026-1.test.js, « trois établissements » : deux séjours lus pour deux séjours et deux « (Payout) » ; tests/compta-lot-export-booking-2026-1.test.js, « versement : somme fausse »"
+   },
+   {
+    "cas": "Dépôt de garantie, avec le même numéro qu'un séjour",
+    "fait": true,
+    "preuve": "tests/compta-lot-export-booking-2026-1.test.js, « dépôt de garantie » : gardé à part, un seul loyer, facture et lettrage à prouver ; lu en base et transmis au journal à part : tests/compta-lot-arles-brut-1.test.js, « robot, lot export-booking-2026-1 »"
+   },
+   {
+    "cas": "Ajustement de commission sans dates ni statut",
+    "fait": true,
+    "preuve": "tests/compta-lot-export-booking-2026-1.test.js, « ajustement sans date » : jamais un loyer, jamais lettré ; l’autre versement du bien reste prouvé ; TVA des commissions : liste des factures dite à prouver (tests/compta-lot-tva-plateformes-1.test.js, « lot export-booking-2026-1 »)"
+   },
+   {
+    "cas": "Réservation annulée payée",
+    "fait": true,
+    "preuve": "tests/compta-lot-export-booking-2026-1.test.js, « réservation annulée payée » : lue, à prouver"
+   },
+   {
+    "cas": "Taxe de séjour imprimée « - »",
+    "fait": true,
+    "preuve": "tests/compta-lot-export-booking-2026-1.test.js, « réservation annulée payée » : taxe vide dans le fait, facture à prouver"
+   },
+   {
+    "cas": "Établissement d'aucun bien de la configuration",
+    "fait": true,
+    "preuve": "tests/compta-lot-export-booking-2026-1.test.js, « établissement inconnu » : trois pièces illisibles, raison dite, aucun loyer"
+   },
+   {
+    "cas": "Deux exports de la même année",
+    "fait": true,
+    "preuve": "tests/compta-lot-export-booking-2026-1.test.js, « établissement inconnu » : deux exports = illisibles ; même fichier copié deux fois = un seul"
+   },
+   {
+    "cas": "Séjours du mois égaux à la facture Booking, versement égal à un crédit de banque",
+    "fait": true,
+    "preuve": "tests/compta-lot-export-booking-2026-1.test.js, « séjours égaux à la facture » : facture, commission et lettrage prouvés avec le crédit, à prouver sans lui ; tests/compta-lot-export-booking-2026-1.test.js, « dépôt de garantie »"
+   },
+   {
+    "cas": "Colonne absente ou en double, apostrophe droite ou courbe",
+    "fait": true,
+    "preuve": "tests/compta-lot-export-booking-2026-1.test.js, « colonnes » : refusé si absente ou en double, les deux apostrophes admises"
+   },
+   {
+    "cas": "Somme du versement fausse, versement sans « (Payout) » ou en double, deux dates ou deux établissements dans un versement, brut + taxe + commission + frais différent du montant payable",
+    "fait": true,
+    "preuve": "tests/compta-lot-export-booking-2026-1.test.js, « versement : somme fausse » : fichier entier refusé, raison dite"
+   },
+   {
+    "cas": "TVA ou taxes non nulles, devise autre que l'euro, taux autre que 1, type inconnu, date ou montant illisible, ligne coupée",
+    "fait": true,
+    "preuve": "tests/compta-lot-export-booking-2026-1.test.js, « TVA, devise, taux » : fichier entier refusé, raison dite"
+   },
+   {
+    "cas": "Passage 2025, export 2026 déjà dans le dossier",
+    "fait": true,
+    "preuve": "tests/compta-lot-export-booking-2026-1.test.js, « robot » et tests/compta-lot-export-booking-2026-1.test.js, « vraie configuration » : 2025 ne liste pas l'export, même configuration, même jeu. Essai à part, hors du dépôt : code d'avant le lot et nouveau code, année 2025, 61 séjours : jeu, 20 factures jugées et 19 groupes de lettrage identiques"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lot-export-booking-2026-1.test.js, « établissement inconnu » et « jeu « taxe-tva » » : pièces illisibles, raison dite, aucun loyer",
+   "service_sature": "tests/compta-lot-export-booking-2026-1.test.js, « robot » : OneDrive en panne = erreur, rien d'écrit",
+   "donnee_absente": "tests/compta-lot-export-booking-2026-1.test.js, « bien sans ligne » : aucune pièce, à prouver, rien de déduit"
+  },
+  "tests": "Suite complète en quatre parties après réunion avec la recette : 0 échec. Types : 0 erreur.",
+  "retour_arriere": "git revert du lot ; les faits rangés restent en base et ne servent plus",
+  "controle_en_ligne": "Après la mise en ligne, sans rien modifier : passage 2025 du robot « Classement », taxe de séjour et TVA « déjà rangé, rien relu ». Puis premier passage 2026 : l'export Booking lu une fois, versements comparés aux crédits de la banque."
+ }
+}

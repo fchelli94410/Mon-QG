@@ -127,7 +127,7 @@ export function fusionnerLectures(a, b, maintenant = new Date()) {
  * @param {{ cle: string, valeur: any }[]} faits @param {string} entite @param {number} exercice @param {string} sorte @param {any} empreinte @param {Date} maintenant
  */
 function trouver(faits, entite, exercice, sorte, empreinte, maintenant) {
-  const nom = sorte === 'plaquette' ? 'plaquette' : sorte === 'pv-sci' ? 'PV de la SCI' : 'PV d\'approbation';
+  const nom = sorte === 'plaquette' ? 'plaquette' : sorte === 'pv-sci' ? 'PV de la SCI' : sorte === 'recu-don' ? 'reçu du don' : 'PV d\'approbation';
   const miens = (faits || []).map((f) => ({ f, k: lireCle(f && f.cle) })).filter((x) => x.k && x.k.entite === entite.toLowerCase() && x.k.exercice === exercice && x.k.sorte === sorte);
   if (!miens.length) return { raison: `${nom} : fait enregistré absent` };
   if (typeof empreinte !== 'string' || !HEX.test(empreinte)) return { raison: `${nom} : empreinte actuelle du fichier absente` };

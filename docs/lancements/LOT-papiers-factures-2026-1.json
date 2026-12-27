@@ -1,0 +1,113 @@
+{
+ "lot": "papiers-factures-2026-1",
+ "demande": [
+  "Papiers de recettes 2026 que l'appli ne reconnaît pas à leur nom : factures de Cleerz (Courbevoie) et de Booking (Saint-Maurice), triées par ce qui est imprimé dessus",
+  "2025 inchangé au centime"
+ ],
+ "existant": "Le tri par l'en-tête existe pour les comptes rendus des gérants (compta/preuves/papier.js, config/papiers-annee.json, lot papiers-gerants-2026-1). api/_compta_faits_factures.js choisit encore les factures par un motif de nom que les noms de 2026 ne suivent pas, et le mois de Cleerz est lu dans le nom. Les lecteurs (compta/faits/factures.js, compta/preuves/pieces.js) lisent déjà ces mises en page.",
+ "preuve_de_fin": "Essais d'abord : chaque cas ci-dessous, textes inventés à la mise en page réelle ; lecteurs lancés à part sur les vraies factures 2026, sans rien garder dans le dépôt ; ancien et nouveau code comparés sur 2025. En ligne : passage 2025 avec les mêmes jeux, puis premier passage 2026 du robot « Comptes intermédiaires ».",
+ "cas_reels": [
+  {
+   "cas": "Facture Cleerz ou Booking sous un nom nouveau (« Facture Cleerz », « Commission janvier », « Facture commission Booking novembre 2026 »)",
+   "attendu": "rangée au mois imprimé, montants lus",
+   "piege": false
+  },
+  {
+   "cas": "Facture Booking d'Arles rangée dans le dossier de Saint-Maurice",
+   "attendu": "comptée « autre papier », aucune ligne : jamais en double du total perçu de la conciergerie",
+   "piege": true
+  },
+  {
+   "cas": "Facture Booking d'un numéro d'établissement inconnu",
+   "attendu": "à prouver, son mois attend, aucun montant",
+   "piege": true
+  },
+  {
+   "cas": "Rapport de gestion ou relevé de versement Cleerz",
+   "attendu": "ouvert, compté « autre papier », rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "Avoir ou note de crédit au même en-tête",
+   "attendu": "à prouver avec son document et son mois ; jamais lu comme une facture",
+   "piege": true
+  },
+  {
+   "cas": "Papier nommé facture, commission ou avoir, dont l'en-tête n'est pas reconnu",
+   "attendu": "à prouver, jamais « autre papier » en silence",
+   "piege": true
+  },
+  {
+   "cas": "Facture de décembre émise en janvier et rangée dans le dossier de l'année suivante",
+   "attendu": "lue en décembre ; illisible et nommée « décembre » : à prouver dans l'année de décembre",
+   "piege": true
+  },
+  {
+   "cas": "Facture nommée du mois d'émission, imprimée du mois d'avant",
+   "attendu": "rangée au mois imprimé",
+   "piege": true
+  },
+  {
+   "cas": "Même facture en deux copies",
+   "attendu": "comptée une fois, copie dite ; original supprimé : la copie prend sa place sans relecture",
+   "piege": true
+  },
+  {
+   "cas": "Deux factures différentes pour le même mois",
+   "attendu": "la première comptée, la 2e à prouver ; chez le juge, aucun montant",
+   "piege": true
+  },
+  {
+   "cas": "Deux factures réunies dans un PDF ; période sur deux mois, double ou impossible",
+   "attendu": "à prouver, jamais le mois du nom",
+   "piege": true
+  },
+  {
+   "cas": "Deuxième passage sans changement ; règles de tri ou numéros d'établissement changés",
+   "attendu": "rien relu ; tout relu",
+   "piege": true
+  },
+  {
+   "cas": "Lecteur monté de version, factures relues depuis la base",
+   "attendu": "même période imprimée, mêmes lignes, papiers écartés gardés",
+   "piege": true
+  },
+  {
+   "cas": "Passage 2025, dossier 2026 plein de noms nouveaux",
+   "attendu": "mêmes fichiers lus, jeux identiques octet pour octet",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "PDF cassé, scan sans texte, texte trop long ou valeur absente : cette facture seule est à prouver, les autres sont rangées",
+  "service_sature": "OneDrive en erreur : erreur, rien écrit ; outil de lecture des PDF absent : le robot s'arrête",
+  "donnee_absente": "Cleerz : mois sans facture dit « mois absent » ; Booking : complétude dite non prouvée ; aucun montant déduit"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a0b94485fbf4288cd",
+  "verdict": "pro",
+  "avis": "Verdict : pro. Aucun point grave : le doublon d'Arles est réglé, pas de double revenu en aval, 2025 inchangé si toute clé neuve dépend de l'année, relecture depuis la base juste. Quatre points moyens repris : mot « Facture » de Cleerz jamais seul sur sa ligne ; motif de noms 2026 pour qu'une facture à l'en-tête changé soit à prouver ; nom daté de janvier disant décembre rattaché à l'année d'avant ; facture illisible portée avec son document et sa période pour que son mois attende. Faible repris : réserve « mois lu dans le nom du fichier » retirée dès 2026 ; essais demandés ajoutés."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Liste des vrais noms 2026 faite et relue ; lot papiers-gerants-2026-1 relu « pro » et envoyé en recette, ce lot part de lui"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Tête de recette du 27/12 = départ de ce lot ; aucun autre lot en attente ne change _compta_faits_factures.js, faits/factures.js ni preuves/papier.js"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Vraies factures 2026 lues hors du dépôt ; aucun montant, nom ni numéro nouveau dans le dépôt ; essais inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Règles dans config/papiers-annee.json à partir de 2026 seulement ; config/intermediaires.json et les versions des lecteurs ne changent pas. Limite dite : une facture Booking illisible sans période fait attendre tous les mois, exprès. Les comptes rendus 2026 des gérants sont relus une fois"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; les jeux 2026 rangés restent en base et ne servent plus"
+  }
+ }
+}

@@ -32,6 +32,8 @@ const PERMIS = {
     'echeances.id=acomptes-is-chelsy-2027.source': [LOI, 3000], 'echeances.id=das2-fci-2026.condition': [LOI, 1200, 2400], 'echeances.id=das2-fci-2026.source': [LOI, 2400], 'echeances.id=das2-chelsy-2026.condition': [LOI, 2400],
     'echeances.id=das2-chelsy-2026.raison': [LOI, 2400], 'echeances.id=acompte-cfe-fci-2027.condition': [LOI, 3000], 'echeances.id=acompte-cfe-fci-2027.raison': [LOI, 3000], 'echeances.id=acompte-cfe-fci-2027.source': [LOI, 3000], 'echeances.id=acompte-cfe-fci-2027.noteEcran': [LOI, 3000],
     'echeances.id=acompte-cfe-chelsy-2027.condition': [LOI, 3000], 'echeances.id=acompte-cfe-chelsy-2027.raison': [LOI, 3000], 'finRegimeSimplifieTVA.source': [LOI, 1000000],
+    'echeances.id=tva-lmnp-t4-2026.raison': [LOI, 4000], 'echeances.id=tva-lmnp-t1-2027.raison': [LOI, 1000000, 1100000], 'echeances.id=tva-lmnp-t2-2027.raison': [LOI, 1000000, 1100000], 'echeances.id=tva-lmnp-t3-2027.raison': [LOI, 1000000, 1100000],
+    'echeances.id=das2-lmnp-2026.condition': [LOI, 2400], 'echeances.id=das2-lmnp-2026.source': [LOI, 2400],
   },
   'classement.json': {
     fenetreJours: [JOURS, 366], 'quotesParts.montevrain-pret.den': [PART, 315],
@@ -183,6 +185,7 @@ const PRENOMS_PERMIS = {
     'motsCompta.re': ['maurice'], // la commune, sans « saint »
   },
   'perso.json': { 'releves.dons.organismes7UD.3': ['pierre'] }, // nom d'une fondation
+  'groupes-depenses.json': { 'groupes.id=service-paiement.mots.7': ['lydia'] }, // service de paiement
   'journal-entites.json': { 'lmnp.sans_justificatif.beneficiaire_inconnu.mots.15': ['lydia'] }, // service de paiement
   'pointage.json': { 'entrees.emetteursGeneriques.re': ['lydia'] }, // service de paiement
 };
@@ -227,7 +230,7 @@ test('72i-3 : formes de montants vues, et formes laissées (cas inventés)', () 
 
 test('72i-4 : un montant ajouté à une phrase permise, ou mis à la place d’un seuil permis, est refusé', () => {
   const c = reglage('calendrier.json'), f = reglage('fci.json');
-  c.echeances[26].raison += ' ; payé 1 111 € en 2025'; // inventé
+  c.echeances.find((/** @type {any} */ e) => e.id === 'acompte-cfe-fci-2027').raison += ' ; payé 1 111 € en 2025'; // inventé
   f.greffe.seuils.micro.ca = 987654; // inventé
   assert.deepEqual(controler('calendrier.json', c).fautes, ['calendrier.json › echeances.id=acompte-cfe-fci-2027.raison']);
   assert.deepEqual(controler('fci.json', f).fautes, ['fci.json › greffe.seuils.micro.ca']);

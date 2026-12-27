@@ -28,7 +28,8 @@ const refuse = (/** @type {any} */ v, /** @type {string} */ code) => { assert.eq
 test('tout est à jour : une dépense sans facture, recherche finie, natures permises, totaux et limites', async () => {
   const m = await monde(), v = await m.vue();
   assert.deepEqual([v.an, v.a_jour, v.code], [AN, true, null]); assert.deepEqual(v.limites, [...LIMITES]);
-  assert.deepEqual(v.depenses, [{ id: idDe(1), date: '2031-03-10', date_achat: null, montant: -3490, libelle: 'ZORGLUB 1', bien: null, logement_id: null, code: null, refus_compter: null, natures: TOUTES, recherche: { le: LE, mails: 'rien', documents: 'rien' } }]);
+  assert.deepEqual(v.depenses, [{ id: idDe(1), date: '2031-03-10', date_achat: null, montant: -3490, libelle: 'ZORGLUB 1', bien: null, logement_id: null, code: null, refus_compter: null, natures: TOUTES, recherche: { le: LE, mails: 'rien', documents: 'rien' },
+    nom: 'ZORGLUB 1', moyen: null, motif: null, banque: 'Banque A', tri: 'cocher', seul: false, groupe: { cle: 'marchand|zorglub1||v', titre: 'ZORGLUB 1', genre: 'marchand' } }]);
   assert.deepEqual(v.charges, { prouve: 0, sans_justificatif: 0, a_prouver: 0, total: 0 }); assert.equal(v.attente.examinee.total, 3490); assert.deepEqual(v.decisions, []);
   assert.deepEqual(v.biens, [{ id: 'b1', nom: 'Bien Un' }, { id: 'b2', nom: 'Bien Deux' }]); assert.deepEqual(v.natures, CFG0.sans_justificatif.natures.map((/** @type {any} */ n) => ({ id: n.id, lib: n.lib })));
   const j = await m.depot.etatLire(CLES(AN)[0]); assert.match(j.sources.reglages_sha, /^[0-9a-f]{64}$/); assert.ok(v.reserves.every((/** @type {any} */ x) => RAISONS.includes(x.code) && !TOTAUX_NON_SURS.includes(x.code)));
@@ -93,7 +94,7 @@ test('décision comptée, pas comptée, refusée : lue dans le journal ; sortie 
   const ps = [P(1, -3490), P(2, -4000), P(3, -5000, { verdict: { pieces: ['p'] } }), P(4, -6000)];
   const m = await monde({ lignes: ps, decisions: { [idDe(1)]: D(ps[0]), [idDe(2)]: D(ps[1], { choix: 'ne-pas-compter' }), [idDe(3)]: D(ps[2]) } }), v = await m.vue();
   assert.equal(v.a_jour, true); assert.deepEqual(v.depenses.map((/** @type {any} */ x) => x.id), [idDe(4)]); assert.deepEqual(v.decisions.map((/** @type {any} */ x) => [x.id, x.etat, x.code]), [[idDe(1), 'comptee', null], [idDe(2), 'pas-comptee', null], [idDe(3), 'refusee', 'papier-possible']]);
-  assert.deepEqual(v.decisions[0], { id: idDe(1), ...D(ps[0]), recherche: null, recherche_du_jour: { le: LE, mails: 'rien', documents: 'rien' }, etat: 'comptee', code: null }); assert.deepEqual(v.charges, { prouve: 0, sans_justificatif: 3490, a_prouver: 0, total: 3490 });
+  assert.deepEqual(v.decisions[0], { id: idDe(1), ...D(ps[0]), groupe: null, recherche: null, recherche_du_jour: { le: LE, mails: 'rien', documents: 'rien' }, etat: 'comptee', code: null }); assert.deepEqual(v.charges, { prouve: 0, sans_justificatif: 3490, a_prouver: 0, total: 3490 });
   // annulée mais pas encore recalculée : revient dans la liste, rien n'est dit « compté »
   await decider(m.depot, { [idDe(2)]: D(ps[1], { choix: 'ne-pas-compter' }) }); const a = await m.vue(); refuse(a, 'choix-a-calculer'); assert.deepEqual(a.depenses.map((/** @type {any} */ x) => x.id), [4, 1, 3].map(idDe)); assert.deepEqual(a.decisions.map((/** @type {any} */ x) => x.etat), ['pas-calculee']);
 });
@@ -110,12 +111,13 @@ test('entrées refaites depuis le calcul : a-recalculer, aucune dépense ni tota
   m = await neuf(); await m.ranger(MAJ, [{ ...p, libelle: 'AUTRE' }]); juste(await m.vue()); m = await neuf(); await m.ranger(MAJ, []); juste(await m.vue());
   m = await neuf(); await m.jeu('classement', AN, { version_code: 'z', lignes: m.us }, '2026-02-02'); juste(await m.vue());
   m = await neuf(); await m.depot.etatEcrire(`base-verdicts:${AN}`, { maj: MAJ, banque_maj: MAJ, version: VERSION_VERDICTS, verdicts: [{ ...m.vs[0], pieces: ['p'] }] }); juste(await m.vue());
-  // réglages changés sans nouvelle version du code ; même banque à une nouvelle date = toujours à jour
-  m = await neuf(); for (const x of [{ cfg: { ...CFG, comptes_pieces: { ...CFG.comptes_pieces, plafond_consommable: 1 } } }, { cfgClassement: { ...CFGC, quotesParts: { 'Bien Un': 1 } } }, { biensConnus: BIENS.slice(1) }]) juste(await m.vue(x)); await m.ranger('2032-01-01T01:00:00.000Z'); assert.equal((await m.vue()).a_jour, true);
+  // réglages ou version du code changés, mêmes données : liste ouverte, totaux tus (lot liste-ouverte-1) ; même banque à une nouvelle date = toujours à jour
+  const ouverte = (/** @type {any} */ v) => { refuse(v, 'appli-mise-a-jour'); assert.deepEqual(v.depenses, []); assert.deepEqual(v.decisions.map((/** @type {any} */ x) => [x.id, x.etat]), [[idDe(1), 'pas-calculee']]); };
+  m = await neuf(); for (const x of [{ cfg: { ...CFG, comptes_pieces: { ...CFG.comptes_pieces, plafond_consommable: 1 } } }, { cfgClassement: { ...CFGC, quotesParts: { 'Bien Un': 1 } } }, { biensConnus: BIENS.slice(1) }]) ouverte(await m.vue(x)); await m.ranger('2032-01-01T01:00:00.000Z'); assert.equal((await m.vue()).a_jour, true);
   // journal d'une autre version, d'avant SJ-2a, ou d'une autre forme
   const cle = CLES(AN)[0], bon = await m.depot.etatLire(cle), essai = async (/** @type {(x: any) => any} */ f) => { await m.depot.etatEcrire(cle, f(structuredClone(bon))); juste(await m.vue()); };
   for (const k of ['classement', 'verdicts_sha', 'lignes_sha', 'reglages_sha', 'versions']) { await essai((x) => { delete x.sources[k]; return x; }); await essai((x) => { x.sources[k] = 'autre'; return x; }); }
-  assert.ok(bon.sources.versions.includes(VERSION_JEU_CLASSEMENT)); for (const i of bon.sources.versions.keys()) await essai((x) => { x.sources.versions[i] += '-ancien'; return x; });
+  assert.ok(bon.sources.versions.includes(VERSION_JEU_CLASSEMENT)); for (const i of bon.sources.versions.keys()) { const x = structuredClone(bon); x.sources.versions[i] += '-ancien'; await m.depot.etatEcrire(cle, x); ouverte(await m.vue()); }
   for (const k of ['comptees', 'non_comptees', 'refusees']) await essai((x) => { delete x.journal.sans_justificatif[k]; return x; }); await essai((x) => { delete x.journal.sans_justificatif.examinees; return x; }); await essai((x) => { delete x.raisons; return x; }); await essai((x) => { delete x.journal; return x; }); await essai(() => 'illisible'); await essai(() => []);
   assert.equal(empreinteReglages(CFGC, CFG, BIENS), empreinteConfig([CFGC, CFG, biensAPart({}), BIENS, CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS, CONFIG_CONCIERGERIE, CONFIG_TVA_COMMISSIONS]));
   // ligne examinée sans sa ligne au classement, ou en banque

@@ -29,11 +29,11 @@ const ECR = [
 ];
 const casesJeu = () => ({ [CJ]: { statut: 'juste', comptes: ['627000'] }, [CC]: { statut: 'juste', comptes: ['661100'] }, [CZ]: { statut: 'juste', comptes: [] },
   [CA]: { statut: 'juste', comptes: ['606000'] }, [CP]: { statut: 'juste', comptes: ['627000', '606000'] }, [CE]: { statut: 'ecart', raison: 'écart avec la plaquette X', comptes: ['627000'] } });
-/** @param {{ an?: number, aJour?: boolean, raisons?: string[], journal?: any, sources?: any, lireErr?: boolean, jeuLiasse?: string }} o */
+/** @param {{ an?: number, aJour?: boolean, raisons?: string[], journal?: any, sources?: any, lireErr?: boolean, jeuLiasse?: string, cases?: any }} o */
 function deps(o = {}) {
   const an = o.an ?? AN;
   const journal = o.journal ?? { ecritures: ECR, preuves_lignes: true };
-  const liasse = { cle: o.jeuLiasse ?? 'jeu:liasse-appli-soc:L', valeur: { cases: casesJeu(), sources: o.sources ?? { journal: 'jeu:journal-soc:J' } } };
+  const liasse = { cle: o.jeuLiasse ?? 'jeu:liasse-appli-soc:L', valeur: { cases: { ...casesJeu(), ...o.cases }, sources: o.sources ?? { journal: 'jeu:journal-soc:J' } } };
   /** @type {string[]} */ const lus = [];
   return { lus, d: {
     estSociete: (/** @type {string} */ s) => s === 'soc',
@@ -43,6 +43,16 @@ function deps(o = {}) {
     journalDe: () => ({ virement_interne: '580000' })
   } };
 }
+
+test('lot reprise-n1-2 : case reprise des comptes N-1 : comptée à part, « sans banque par nature », jamais « juste » ni « zéro », même au seul relevé de banque', async () => {
+  const R = 'repris-n-1', J = { preuves_lignes: true, ecritures: [banque('627000', { statut: 'reliee', preuve: `fait:x ${DOC}` }), ECR[1]] };
+  const juste = /** @type {any} */ (await etatCasesProuvees('soc', AN, deps({ journal: J }).d));
+  assert.equal(juste.reprises, 0); assert.equal(juste.cases.find((/** @type {any} */ x) => x.case === CJ).etat, 'juste', 'même journal, case non reprise');
+  const r = /** @type {any} */ (await etatCasesProuvees('soc', AN, deps({ journal: J, cases: Object.fromEntries([[CJ, ['627000']], [CC, ['661100']], [CZ, []]].map(([id, comptes]) => [id, { statut: R, raison: 'compte repris', comptes }])) }).d));
+  assert.equal(r.reprises, 3); assert.equal(r.compte.juste, juste.compte.juste - 1);
+  for (const id of [CJ, CC]) { const c = r.cases.find((/** @type {any} */ x) => x.case === id); assert.equal(c.etat, 'calcul', c.raison); assert.match(c.raison, /repris des comptes approuvés de l'an dernier/); }
+  assert.notEqual(r.cases.find((/** @type {any} */ x) => x.case === CZ).etat, 'zero');
+});
 
 test('E48K-1 : compteurs = classerCases sur les jeux lus ; somme = cases de la liste ; détail lu', async () => {
   const r = /** @type {any} */ (await etatCasesProuvees('soc', AN, deps().d));

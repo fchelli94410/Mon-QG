@@ -1,0 +1,176 @@
+{
+ "lot": "chelsy-notaire-tiers-2",
+ "demande": [
+  "Coordinateur, 24/12/2026 10:22 UTC (blocage C2 de refaire-zero/preparation/validation-journaux-2025-blocages.md) : finir la ligne « versement au notaire fait par un tiers » du journal Chelsy 2025, aujourd'hui « à prouver » avec la raison « banque du tiers non lue ».",
+  "Le versement du tiers (associé) au notaire pour le compte de l'entité est prouvé par la ligne de débit de la banque de l'associé, déjà rangée en base (lignes de banque lues par le lecteur de relevés en vigueur), reliée au crédit « Reçu de … (CPTE DE <entité>) » du relevé du notaire : même montant au centime, date de la banque au plus tard celle du crédit du notaire et pas plus de délai_jours avant, libellé au motif de config ; une seule ligne possible, sinon « à prouver ».",
+  "Coordinateur, 24/12/2026 10:24 et 10:37 UTC, puis 27/12/2026 06:47 UTC : reprise v3 permise si elle répond à chaque point des deux refus ; la qualité d'associé du payeur est lue dans la liste des associés rangée en base (attestation de détention signée, statuts) ; un nouveau « non » = de côté pour de bon."
+ ],
+ "existant": "Vérifié sur df214ce1a2bf349287bf28646f715e942c80e4ad (origin/main du 24/12). compta/faits/journal-entite.js › fraisNotaire (lot chelsy-notaire-v5) écrit l'OD NOTAIRE-CORR avec une jambe crédit od.notaire.compte_associe « à prouver » (raison « banque du tiers non lue », l.631) ; les lignes « tiers » du relevé du notaire (crédit, motif od.notaire.pour_compte) y sont déjà isolées. api/_compta_journal_entite.js lit déjà la table compta_lignes (lignes de banque, version du lecteur VERSION_LECTEUR) pour les paiements de N+1 (suivants, l.74) : même requête réutilisée, autres comptes et autres dates. La ligne réelle de la banque de l'associé est en base (compta_lignes, version en vigueur, lue par SELECT le 24/12). config/journal-entites.json › entites.CHELSY.od.notaire porte les réglages du notaire. Rien d'autre ne lit la banque d'un tiers. config/decisions-compta.json › chelsy-notaire-frais (« pro ») dit « contrepartie compte courant d'associé « à prouver » » : ce lot change cette règle (changements_methode) et ajoute une règle de preuve (nouvel identifiant chelsy-notaire-tiers-preuve, PCG art. 1214-45, expert-comptable qui n'est ni l'auteur ni le relecteur du code). config/comptes-suivis.json (lu, jamais modifié) dit pour chaque compte ses entités et sa date de début de suivi. compta/faits/fait-enregistre.js › normaliserNom (réutilisé pour comparer le payeur). V3 (27/12/2026, main 86e9e611) : le jeu jur-<entité>:<an> rangé en base (lecteur jur-entite-v4, compta/faits/juridique.js) porte attestation.associes et statuts.associes ({ nom, forme, parts }) lus par programme, signature de l'attestation vue à l'image (champ signature_vue_le) ; pour Chelsy 2025 : deux associés, une personne physique et une personne morale, mêmes noms et mêmes parts dans l'attestation et les statuts (lu par clé exacte le 27/12). C'est la pièce qui nomme le payeur associé (GRAVE A du 2e avis) : le nom imprimé après « Reçu de » sur le relevé du notaire est comparé, après compta/faits/fait-enregistre.js › normaliserNom, au nom d'un associé personne physique de l'attestation ; aucun nom en clair ni empreinte de nom dans le dépôt (FAIBLE e). La requête des lignes de banque de N+1 (api/_compta_journal_entite.js) et la table compta_releves (relevés jugés, avec période) existent.",
+ "preuve_de_fin": "Nouveau test bloquant tests/chelsy-notaire-tiers.test.js (données inventées, ni le montant réel ni l'écart réel de jours), pris par npm test : chaque cas réel et piège ci-dessous vert. tests/chelsy-notaire-v5.test.js, tests/chelsy37e-notaire.test.js et tests/fci-71h-pcg-notaire.test.js verts sans changement (contrat : lignes du tiers non passées = ancienne raison « banque du tiers non lue »). Règle chelsy-notaire-tiers-preuve « pro » d'un expert-comptable neuf dans config/decisions-compta.json, rapport recopié ; changements_methode pour chelsy-notaire-frais. Suite entière 0 échec. En ligne, après le robot Journal de banque CHELSY 2025 : jeu journal-chelsy:2025 lu par clé exacte : OD NOTAIRE-CORR, jambe du compte courant d'associé « prouve », preuve = faits du relevé du notaire + ligne de banque (identifiant, empreinte du relevé, page, rang) ; aucune autre écriture changée (même nombre d'écritures, mêmes montants) ; une ligne « à prouver » de moins ; sources.tiers = nombre de lignes lues. Contrôle en ligne : borne d'impôt Chelsy 2025 (jeu journal ou liasse, impot.borne et borne_raison) lue par clé exacte : chiffrée ou raison sans 455100.",
+ "cas_reels": [
+  {
+   "cas": "Cas réel : relevé du notaire, crédit « Reçu de <associé> (CPTE DE <entité>) » daté de l'exercice précédent ; banque de l'associé (compte de config) : un débit du même montant deux jours avant, libellé « Virement Web <étude> Notair comprom | compromis vente ».",
+   "attendu": "Jambe crédit du compte courant d'associé de l'OD NOTAIRE-CORR : statut « prouve », preuve = faits du relevé du notaire + ligne de banque de l'associé (identifiant, empreinte du relevé, page, rang) ; raison = limite écrite (nature prêt ou apport non tranchée ; relevé de l'associé non contrôlé en solde, la ligne imprimée suffit à prouver ce paiement) ; montants et autres jambes inchangés. Montant de la banque = − crédit du notaire, en centimes entiers.",
+   "piege": false
+  },
+  {
+   "cas": "Piège réel : la même ligne de banque de l'associé existe deux fois en base, sous deux versions du lecteur de relevés.",
+   "attendu": "Seule la version du lecteur en vigueur est lue (filtre de la requête) : une seule ligne, jamais comptée deux fois ; essai sur une version ancienne seule = « à prouver ».",
+   "piege": true
+  },
+  {
+   "cas": "Aucune ligne de la banque de l'associé du même montant dans la fenêtre (montant différent d'un centime, ou compte non lu).",
+   "attendu": "Jambe « à prouver », raison « versement au notaire par un tiers : aucune ligne de la banque du tiers (comptes de config) du même montant dans les N jours avant le crédit du notaire » ; aucune autre écriture changée. Contrat : liste de lignes vide = cette raison ; paramètre absent (undefined) = ancienne raison « banque du tiers non lue ».",
+   "piege": true
+  },
+  {
+   "cas": "Deux débits du même montant au motif du notaire dans la fenêtre (paiement en double, ou deux dossiers).",
+   "attendu": "Jambe « à prouver », raison « plusieurs lignes possibles » : jamais un choix au hasard.",
+   "piege": true
+  },
+  {
+   "cas": "Débit du bon montant daté APRÈS le crédit du notaire, ou plus de délai_jours avant.",
+   "attendu": "Pas relié (un virement arrive après son départ, jamais avant) : « à prouver ».",
+   "piege": true
+  },
+  {
+   "cas": "Débit du bon montant dans la fenêtre, mais libellé sans le motif de config (virement à une autre personne).",
+   "attendu": "Pas relié : « à prouver ».",
+   "piege": true
+  },
+  {
+   "cas": "Plusieurs crédits « pour le compte de » l'entité sur le relevé du notaire (somme sur une seule jambe).",
+   "attendu": "Chaque crédit doit avoir sa propre ligne de banque, distincte ; un seul sans ligne = toute la jambe « à prouver » (preuve partielle jamais présentée comme complète).",
+   "piege": true
+  },
+  {
+   "cas": "Réglage od.notaire.banque_tiers absent (autre entité, ou config d'avant ce lot).",
+   "attendu": "Comportement inchangé : jambe « à prouver », raison « banque du tiers non lue » ; aucune requête de lignes de tiers.",
+   "piege": false
+  },
+  {
+   "cas": "Débit de la banque de l'associé déjà relié ailleurs comme dépense de l'associé (location meublée, compte d'attente).",
+   "attendu": "Sans effet sur ce lot : la ligne sert de preuve, aucune écriture de la banque de l'associé n'est ajoutée au journal de l'entité ; limite écrite.",
+   "piege": true
+  },
+  {
+   "cas": "Le crédit du notaire porte « Reçu de <personne> (CPTE DE <entité>) » : la personne n'est pas un associé personne physique de l'attestation de détention de l'exercice rangée en base (autre personne, associé personne morale, ou nom lu différent après normalisation).",
+   "attendu": "Pas relié : « à prouver », raison « payeur imprimé par le notaire absent de la liste des associés (attestation de détention) » ; comparaison faite sur les noms lus en base, jamais sur un nom ou une empreinte du dépôt.",
+   "piege": true
+  },
+  {
+   "cas": "Compte de config qui n'est pas un compte de l'utilisateur (comptes-suivis : entité « perso » absente), identifiant hors motif fermé ^[a-z0-9-]+$, ou compte absent de comptes-suivis.",
+   "attendu": "« à prouver », raison « réglage banque_tiers illisible », aucune requête (l'identifiant entre dans l'adresse de la requête).",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque de l'associé datée à partir de la date de début de suivi du compte (comptes-suivis › debut) : elle peut être classée dans une autre comptabilité de l'utilisateur (location meublée).",
+   "attendu": "« à prouver », raison « ligne suivie par une autre comptabilité : double usage non contrôlé » ; la ligne réelle est datée avant ce début (hors de tout journal de l'appli).",
+   "piege": true
+  },
+  {
+   "cas": "Un crédit payé en deux débits, ou un débit qui couvre deux crédits.",
+   "attendu": "Pas relié (montant exact ligne à ligne) : « à prouver ».",
+   "piege": true
+  },
+  {
+   "cas": "Deux crédits du même montant dont les fenêtres se croisent, une seule ligne candidate pour les deux (ou deux lignes candidates pour chacun).",
+   "attendu": "Ambigu : « à prouver », jamais une attribution au premier trouvé.",
+   "piege": true
+  },
+  {
+   "cas": "Réponse de la base à la limite de lignes (requête filtrée par comptes, montants exacts et fenêtre de dates : du plus ancien crédit tiers moins délai_jours au plus récent crédit tiers).",
+   "attendu": "Nombre de lignes = limite : « à prouver », raison « lecture partielle des lignes du tiers » (unicité non prouvée).",
+   "piege": true
+  },
+  {
+   "cas": "Journal de l'exercice déjà validé et figé (clé journal-valide:<e>:<an>) au moment du passage.",
+   "attendu": "Le robot refuse de réécrire comme pour tout lot (journal-fige-1) ; contrôle en ligne alors noté « impossible : journal figé » dans la fiche de fin. Vu le 24/12 : pas de clé de validation pour Chelsy 2025.",
+   "piege": false
+  },
+  {
+   "cas": "Cas réel (GRAVE A) : le payeur imprimé après « Reçu de » est, après normaliserNom, égal au nom d'un seul associé personne physique de l'attestation de détention de l'exercice (jeu jur-<entité>:<an>, champ attestation.associes, signature vue), et le même nom figure dans statuts.associes.",
+   "attendu": "Qualité d'associé lue : la jambe peut passer « prouve » si toutes les autres conditions tiennent ; preuve = fait de l'attestation (clé du fait) + faits du relevé du notaire + ligne de banque. Test inventé avec deux associés (physique et morale).",
+   "piege": false
+  },
+  {
+   "cas": "Attestation de l'exercice absente du jeu jur, non signée (signature_vue_le absent), en désaccord avec les statuts (jur.a_prouver non vide), ou jeu jur absent.",
+   "attendu": "« à prouver », raison « liste des associés non lue (attestation de détention) » ; aucune requête de lignes de tiers.",
+   "piege": true
+  },
+  {
+   "cas": "Deux associés personnes physiques dont les noms normalisés sont égaux (homonymes), ou nom imprimé égal à plusieurs associés.",
+   "attendu": "« à prouver », raison « payeur ambigu dans la liste des associés ».",
+   "piege": true
+  },
+  {
+   "cas": "Banque du tiers : compte de config dont les relevés jugés (compta_releves) ne couvrent pas toute la fenêtre [crédit − délai_jours, crédit] (FAIBLE d).",
+   "attendu": "« à prouver », raison « relevés du compte du tiers non lus sur toute la fenêtre » : l'unicité n'est jamais affirmée sur une période non lue.",
+   "piege": true
+  },
+  {
+   "cas": "Effets en aval (MOYEN C) : compte 455100 de la balance, cause de 455100 à la comparaison au grand livre, borne d'impôt (is-bornes.js).",
+   "attendu": "Tests : (1) statut balance 455100 « prouve » seulement si toutes ses lignes sont prouvées (test v5 l.241-244 adapté, nommé dans la fin) ; (2) comparaison au grand livre : nouvelle cause 455100 dans config/journal-entites.json (comptes CHELSY, { cause: « explique », od: « notaire-correction », prouve_comptes: true, article }) et test « cabinet sans cette jambe ⇒ explique » ; jambe à prouver ⇒ « a-prouver » comme aujourd'hui ; (3) is-bornes : effet « borne refusée → borne chiffrée possible » : test jambe 455 prouvée ⇒ borne = résultat avant IS + réintégration du notaire, raison sans 455100 ; cas 19 du lot v5 gardé tel quel (jambe à prouver ⇒ refus).",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque du tiers déjà classée dans une autre comptabilité de l'utilisateur (FAIBLE c).",
+   "attendu": "Limite écrite et contrôle par date seulement : la ligne n'est prise que si elle est datée avant la date de début de suivi du compte (config/comptes-suivis.json › debut), donc hors de tout journal de l'appli ; aucun jeu de classement n'est lu ligne à ligne (hors lot).",
+   "piege": true
+  },
+  {
+   "cas": "Date de la qualité d'associé : le débit est de l'exercice précédent, l'attestation est celle de l'exercice.",
+   "attendu": "Qualité établie à la date du débit seulement si les statuts rangés (statuts.maj ≤ date du débit) nomment le payeur associé personne physique ET l'attestation de l'exercice donne les mêmes associés et les mêmes parts (aucune cession entre les deux) ; sinon « à prouver », raison « qualité d'associé non établie à la date du paiement ».",
+   "piege": true
+  },
+  {
+   "cas": "Compte de la banque du tiers dont le titulaire n'est pas un seul associé (compte joint).",
+   "attendu": "Réglage banque_tiers : champ titulaire_unique obligatoire à true ; absent ou faux ⇒ « à prouver », raison « compte du tiers non réservé à l'associé ».",
+   "piege": true
+  },
+  {
+   "cas": "Nom du payeur lu sur le relevé du notaire.",
+   "attendu": "Motif de config od.notaire.payeur avec un seul groupe de capture, entre « Reçu de » et « (CPTE DE … ) » ; motif absent ou sans groupe de capture ⇒ « réglage banque_tiers illisible », aucune requête.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Ligne de base sans date, sans montant entier ou sans libellé : ignorée (jamais une preuve) ; si c'est la seule candidate, « à prouver ». Réglage banque_tiers mal formé (comptes non liste, motif absent, délai non entier) : « à prouver » avec la raison « réglage banque_tiers illisible », aucune requête. Réponse à la limite de lignes : « à prouver », raison « lecture partielle des lignes du tiers ».",
+  "service_sature": "Requête de la base en échec : même traitement que la requête des paiements de N+1 juste au-dessus (l'erreur remonte, le robot Journal de banque échoue et sera relancé) ; jamais un « prouvé » sur une réponse vide ou tronquée : vide = « à prouver », à la limite = « à prouver » (lecture partielle).",
+  "donnee_absente": "Aucune ligne de banque de l'associé rangée pour la période : « à prouver » avec la raison ; relevé du notaire absent : comme avant (« relevé de compte du notaire non lu »)."
+ },
+ "avis_avant_code": {
+  "relecteur": "relecteur indépendant a4bce07f212b42028 (chef de projet, lead développeur, expert-comptable), 27/12/2026, fiche v3",
+  "verdict": "pro",
+  "avis": "0 GRAVE. Points du 2e refus réglés : GRAVE A (associé lu dans l'attestation et les statuts en base), MOYEN B (règle d'expert), FAIBLE c, d, e. MOYEN intégrés : cause 455100 à la comparaison (nouvelle cause config + test), borne d'impôt refusée → chiffrée possible (test, cas 19 gardé, contrôle en ligne). FAIBLE intégrés : sources de la règle (augmentation de capital selon la forme), qualité d'associé à la date du débit, FAIBLE c ramené à une limite par date, restes d'empreinte retirés et compte joint, motif de capture du nom du payeur."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot chelsy-notaire-v5 sur main (df214ce1) ; ligne réelle de la banque de l'associé rangée en base (compta_lignes, version en vigueur) ; ordre du coordinateur 24/12 10:24 UTC « Lance C2 ». Gel : clé journal-valide:chelsy:2025 absente (lue par clé exacte le 24/12 ~10 h 45 UTC)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "git diff origin/main...<branche> sur les 30 branches distantes les plus récentes (24/12 ~10 h 35 UTC) : aucune ne touche compta/faits/journal-entite.js ni config/journal-entites.json ; api/_compta_journal_entite.js est touché par plusieurs branches (recette, jeu-neuf-societes-1…) : changement limité à un ajout de quelques lignes après la requête des suivants, fusion à refaire avant l'envoi."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lecture SELECT de compta_lignes faite le 24/12 (ligne trouvée, deux versions du lecteur) ; jeu not-chelsy:2025 en base ; tests sur données inventées seulement."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Risques : relier une mauvaise ligne (autre dossier, autre payeur) → montant exact ligne à ligne, fenêtre, motif, ligne unique et distincte par crédit ; double usage dans une autre comptabilité → refus à partir du début de suivi ; lecture tronquée → limite = à prouver ; règle « pro » changée → nouvelle règle d'expert + changements_methode ; dépôt public : identifiant de compte seulement ; le nom du payeur est comparé aux noms lus en base, jamais écrit ni haché dans le dépôt, aucun montant ni nom réel dans le code, la config ou les tests."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "Retirer od.notaire.banque_tiers de config/journal-entites.json rend l'ancien comportement (cas « réglage absent ») ; sinon git revert du lot avec sa fiche."
+  }
+ },
+ "hors_lot": "Lecture d'une banque de l'associé non rangée en base ; contrôle de solde du relevé de l'associé pour cette période ; lecture du classement d'une autre comptabilité ligne à ligne ; comptes courants des SCI (blocage C1) ; don (C3).",
+ "regle_expert": {
+  "id": "chelsy-notaire-tiers-preuve",
+  "texte": "Un paiement fait par un associé pour le compte de la société, prouvé par le reçu du tiers (relevé du notaire) et par la ligne de banque de l'associé (montant et date), se comptabilise au crédit du compte courant de cet associé (455, sous-compte 4551), sans convention : avance remboursable sans intérêts, tant qu'aucune décision d'augmentation de capital ni d'abandon n'est écrite. Qualité d'associé établie à la date du paiement (statuts en vigueur et attestation). Paiement de l'exercice précédent absent des comptes approuvés = correction d'erreur passée dans l'exercice où elle est constatée (PCG 122-6). Sources lues : PCG (ANC 2014-03 consolidé au 01/01/2025) art. 1214-45 « Le compte 455 \"Associés - Comptes courants\" enregistre à son crédit le montant des fonds mis ou laissés temporairement à la disposition de l'entité par les associés » ; décision d'augmentation de capital selon la forme de l'entité (C. civ. 1836 pour une société civile, C. com. L. 223-30 pour une SARL) : non vérifié tant que non lu.",
+  "expert": "expert-comptable neuf, ni auteur ni relecteur du code, verdict « pro » avant le code, rapport recopié dans config/decisions-compta.json",
+  "avis": "Expert-comptable indépendant aafd663af20843939, 27/12/2026 : « pro » (455/4551, art. 1214-45 lu, Première année : 2025 ; réserves : exercice de la dette = correction PCG 122-6, 455 et non 467, qualité d'associé à la date du paiement, rapprochement montant + date, pas d'intérêts)."
+ }
+}

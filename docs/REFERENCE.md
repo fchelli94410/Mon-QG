@@ -13,12 +13,13 @@ Ce document REMPLACE, pour l'appli compta, tous les autres : cahier des charges 
 5. Juges : relevés de banque (toujours) ; pièces ; pour 2025 seulement, papiers du cabinet (FEC, liasses, CA3) et déclarations déposées. Si le chiffre de l'expert-comptable est différent du document, le document gagne ; Franck est averti à chaque fois (Franck 22/12). Le cabinet n'est pas la vérité : une erreur prouvée par une pièce et une règle officielle (PCG, BOFiP, CGI) est dite « erreur du cabinet », jamais recopiée.
 6. Sans preuve : « à prouver », avec la raison, compté dans aucun total. Jamais « probable », jamais deviné, jamais un chiffre tapé à la main.
 7. Tout résultat dit contre quoi il est vérifié (banque, pièce, ou papiers du cabinet).
+7 bis. (Franck, 24/12/2026, 11 h 40, exception aux règles 4 et 6) Soldes de départ de 2025 : repris des comptes 2024 signés, statut « repris de 2024 », affichés et comptés à part, jamais dits « prouvés ». Ils ne bloquent plus la validation de 2025. Un solde différent des comptes 2024 signés bloque toujours.
 
 ## C. Règles de compta (expert-comptable)
 8. Une opération de banque = une ligne, une seule fois ; elle a une entité, ou des parts dont la somme = la ligne au centime. Ligne perso sur un compte qui porte du LMNP : compte de l'exploitant 108.
 9. Rien par défaut : sans règle écrite, une ligne est « à classer ». Règles sur le libellé, le compte, l'IBAN ; jamais sur un montant ou une date. Exception d'une seule ligne : seulement avec sa pièce.
 10. Lu, jamais recalculé : brut et commission des plateformes, travaux payés par un gérant, échéances de prêt (capital, intérêts, assurance), TVA d'une facture.
-11. Année : date d'opération ; loyer = date de fin du séjour (BOI-BIC-BASE-20-10) ; solde au 31/12 de chaque compte prouvé par ses relevés.
+11. Année : date d'opération ; loyer = réparti par nuits entre les deux exercices, quelle que soit la date de paiement (CGI art. 38, 2 bis ; BOI-BIC-BASE-20-10 § 140 ; par nuits : choix de méthode) ; solde au 31/12 de chaque compte prouvé par ses relevés.
 12. Quote-part d'un bien mixte : seulement prouvée par un acte ou un papier imprimé. Montévrain : [montant] % (acte de vente) pour le prêt ; pour un appel de fonds, la part imprimée sur l'appel. Saint-Maurice 2025 : « à prouver » (nuits Booking 2025 absentes des documents rangés) ; le 33 % du cabinet est affiché comme comparaison seulement, jamais comme preuve (Franck 21/12 : « le but est de vérifier le bilan ») ; 2026 : nuits prouvées.
 13. Nuits louées d'un bien = Booking + Abritel + Airbnb + location directe s'il l'indique + baux de plus d'un mois (Franck 21/12).
 14. Immobilisations = pièces ; terrain jamais amorti ; une seule fonction d'amortissement ; durées écrites avec leur source.
