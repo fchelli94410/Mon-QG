@@ -1,0 +1,98 @@
+{
+  "lot": "prets-differes-2",
+  "demande": [
+    "Ordre du coordinateur (24/12/2026) : « reprends les prêts sous prets-differes-2, avec tes sept corrections et un relecteur neuf : ce sont 17 lignes. »",
+    "Lever, seulement quand le tableau de la banque le prouve, le doute « des frais peuvent être compris dans les intérêts différés » sur les échéances de prêt du journal LMNP ; le reste demeure « à prouver »."
+  ],
+  "existant": "Reprise de prets-differes-1 (mis de côté, deux « non » avant code ; restes dans le dossier privé refaire-zero/lots-de-cote). compta/preuves/prets-bilan.js › lireEcheances, seul lecteur des tableaux : « ca » part de prec = null (ligne 120) et suppose aucun différé dû avant la première ligne (ligne 158 : r = 0 si p0 === null) ; une ligne ECHEANCE peut porter un différé nouveau « nouveau » et un remboursement « r » dont seul le net sort (ligne 164) ; REALISATION et DBL changent le restant (lignes 136, 192). « lcl » lit la colonne frais de l'échéance et les différés hors restant dû. compta/preuves/journal-prets.js (journal-prets-5) : frais non nuls = prêt entier refusé (ligne 108) ; raison661 ajoute FRAIS_DIFFERES dès que x.varie ≠ 0 (ligne 169) ; écritures echeance-differee lignes 183 et 209. Règle config/decisions-compta.json › lmnp-echeance-pret : « à prouver si des frais peuvent y être compris ». Fichiers changés : prets-bilan.js (lecteur ca et lcl : chaque ligne expose taux, différé nouveau, remboursement, restant précédent ; origine du stock prouvée), journal-prets.js (journal-prets-6), decisions-compta.json (critère ajouté à lmnp-echeance-pret, avis d'un expert-comptable indépendant), tests. Mesure privée : refaire-zero/preparation/L10-L12-L13-mesure.md.",
+  "preuve_de_fin": "Avant le code, sur base-journal-lmnp:2025 : 20 lignes 661 portent la raison « des frais peuvent être compris dans les intérêts différés » : 12 sur les deux prêts CA d'un même bien (6 chacun), 2 sur un prêt CA d'un autre bien (une échéance différée puis l'échéance qui la rembourse), 3 sur un prêt LCL (deux échéances différées, puis le rattrapage), 3 sur un autre prêt LCL qui portent aussi « attestation d'intérêts de la banque différente des tableaux ». Après le passage du journal avec journal-prets-6 : 0 ligne avec cette raison ; les 17 premières sans raison (« reliee ») ; les 3 dernières gardent seulement la raison d'attestation ; nombre d'écritures, comptes et montants identiques (comparaison ligne à ligne des deux jeux en base) ; lignes à prouver baissées de 17 exactement. npm test à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "Deux prêts CA d'un même bien en pause six mois en 2025 : lignes ECHEANCE DIFFEREE, taux imprimé sur la ligne ; tableau titré « depuis son origine », en-têtes « Frais de gestion 0,0000 % » et « Frais réalisation différés 0 EUR ». Le premier tableau commence par une ligne ECHEANCE (restant = montant imprimé en tête, aucun capital), le second par une ligne REALISATION.",
+      "attendu": "Origine prouvée (stock de différés nul) ; chaque différé = (restant précédent − différés dus) × taux / 1200, demi-centime vers le haut, calcul en entiers, égal exactement : doute levé sur les 12 lignes ; écritures et montants inchangés.",
+      "piege": false
+    },
+    {
+      "cas": "Prêt CA d'un autre bien : tableau commencé par deux lignes REALISATION (restant = montant imprimé), une échéance différée en 2025 puis l'échéance suivante (ECHEANCE, sans différé nouveau) qui la rembourse.",
+      "attendu": "Doute levé sur les deux lignes : hausse prouvée par la formule, baisse d'un stock dont toutes les hausses depuis l'origine sont prouvées.",
+      "piege": false
+    },
+    {
+      "cas": "Prêt LCL : deux échéances à zéro, différés hors restant dû qui montent, colonne frais à 0,00 sur toutes les lignes, taux lu une seule fois sous l'étiquette « Taux d'intérêt : » ; hausse = restant de la ligne d'avant × taux / 1200 ; puis rattrapage qui remet le stock à zéro.",
+      "attendu": "Doute levé sur les trois lignes.",
+      "piege": false
+    },
+    {
+      "cas": "Prêt LCL réédité en cours d'année (taux sous « TAUX DEBITEUR EN COURS : », lignes « MENSUELLE x % » du tableau des périodes égales à ce taux) : différés prouvés, mais attestation d'intérêts de la banque contraire aux tableaux.",
+      "attendu": "Doute frais levé ; « attestation d'intérêts de la banque différente des tableaux » reste ; la ligne reste à prouver.",
+      "piege": true
+    },
+    {
+      "cas": "Piège origine : tableau CA dont la première ligne n'est ni une REALISATION (restant = montant réalisé) ni une ECHEANCE au restant égal au montant imprimé en tête sans capital, ou sans le titre « depuis son origine » (tableau réédité, stock né sur un tableau précédent).",
+      "attendu": "Doute gardé sur toutes les hausses et toutes les baisses de ce tableau (la formule d'une hausse utilise les différés dus, inconnus sans origine) ; aucun stock nul supposé ; « Montant … EUR » absent ou imprimé plusieurs fois = origine non prouvée.",
+      "piege": true
+    },
+    {
+      "cas": "Piège formule : ligne différée dont le montant ne tombe pas exactement sur la formule (frais ajoutés, taux changé, demi-centime), taux illisible, ligne sans restant précédent, ou déblocage (REALISATION, DBL) entre deux différés.",
+      "attendu": "Doute gardé sur cette ligne et sur toutes les baisses suivantes jusqu'au retour du stock à zéro.",
+      "piege": true
+    },
+    {
+      "cas": "Piège : ligne CA ECHEANCE qui diffère une partie de ses intérêts (différé nouveau non nul) et rembourse en même temps, y compris à net nul.",
+      "attendu": "Le lecteur expose différé nouveau et remboursement ; différé nouveau prouvé par la formule ou doute gardé sur la ligne et les baisses suivantes ; une ligne à net nul avec différé nouveau non prouvé garde le doute.",
+      "piege": true
+    },
+    {
+      "cas": "Piège taux : tableau CA sans les deux en-têtes de frais ou avec un frais non nul ; tableau LCL avec deux taux différents, aucun taux sous une étiquette de la liste fermée (« Taux d'intérêt : », « TAUX DEBITEUR EN COURS : »), ligne « MENSUELLE x % » différente, ou seulement TAEG, TEG ou taux de retard.",
+      "attendu": "Doute gardé sur tout le tableau ; TAEG, TEG et taux de retard jamais lus comme taux.",
+      "piege": true
+    },
+    {
+      "cas": "Piège : tableau LCL avec frais non nuls sur une échéance.",
+      "attendu": "Comportement actuel inchangé : prêt entier refusé (journal-prets.js ligne 108).",
+      "piege": true
+    },
+    {
+      "cas": "Piège : première échéance de l'exercice qui porte aussi un différé (deux raisons) ; écritures echeance-differee reconstruites (non débitées, ou hors restant dû).",
+      "attendu": "Seule la raison frais part si le tableau la prouve ; « première échéance … part à séparer » reste ; la preuve suit les écritures des lignes 183 et 209.",
+      "piege": true
+    },
+    {
+      "cas": "Piège origine LCL et années : tableau LCL sans DBL initial ni ligne antérieure imprimant des différés à 0, ou tableau réédité / successif ; hausse non prouvée une année d'avant puis baisse dans l'exercice.",
+      "attendu": "Doute gardé ; la preuve parcourt toutes les lignes du tableau depuis l'origine, années d'avant comprises, jamais le « 0 » par défaut de journal-prets.js (dus du premier tableau) ; test dédié.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Tableau illisible ou ligne non reconnue : lireEcheances refuse déjà le tableau entier ; aucune écriture, rien de levé.",
+    "service_sature": "sans objet : fonctions pures, aucun appel réseau ; le passage du robot garde ses propres reprises.",
+    "donnee_absente": "Taux, restant précédent, titre d'origine, en-tête de frais ou colonne absents : le doute reste (jamais levé par défaut). Hors périmètre, dit : le même doute sur les intérêts courus de fin d'année n'est pas traité ici. Arrondi commun aux lecteurs ca et lcl : taux à 6 décimales, calcul en entiers, demi-centime vers le haut. Les 17 lignes sont un attendu : une ligne qui ne tombe pas juste garde le doute, la règle n'est jamais ajustée pour la faire passer."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant (sonnet), lecture seule, n'a pas écrit la fiche",
+    "verdict": "pro",
+    "avis": "0 GRAVE ; les 7 points du lot mis de côté sont traités (origine prouvée, différé nouveau exposé, restant précédent du lecteur, liste fermée des taux, arrondi, règle avec expert). Cas et pannes jugés suffisants après ajouts : doute gardé aussi sur les hausses sans origine, origine LCL non supposée (jamais le 0 par défaut), preuve sur toutes les lignes depuis l'origine avec test, changements_methode pour la règle déjà pro, « Montant » unique exigé, arrondi commun ca et lcl, 17 lignes = attendu jamais forcé, tour sur les fichiers écrit."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots A77b, A77m, prets-montevrain-1 et prets-credit-tiers-1 en ligne (journal-prets-5) ; tableaux en base (base-juge-prets:2025), origine vérifiée en lecture seule : deux tableaux CA commencent par REALISATION, le troisième par une ECHEANCE au restant égal au montant imprimé, tous titrés « depuis son origine »."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Tour pris le 24/12 vers 13 h Paris : message au fil « Refaire l'appli compta de zéro » (qui travaille sur VS1, L18, L20, sans prêts), lui demandant de le dire avant d'y toucher ; aucune branche distante ne touche journal-prets.js ni prets-bilan.js. Une réponse contraire arrête le lot avant le code."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Textes des tableaux et journal LMNP 2025 lus en base (lecture seule)."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Seule la raison des lignes change, jamais un montant ; VERSION_JOURNAL_PRETS passe à journal-prets-6 (test de version, VERSIONS du branchement) ; égalité des montants avant / après ; refus par défaut si une donnée manque. regles_comptables : lmnp-echeance-pret, critère ajouté (« frais prouvés absents si le tableau imprime des frais nuls et chaque différé égale la formule depuis une origine prouvée ») avec l'avis « pro » d'un expert-comptable qui n'est ni l'auteur ni le relecteur, avant la mise en ligne. La règle étant déjà « pro » en ligne, la fiche de fin porte « changements_methode » { id, raison, effet } et le nouveau rapport d'expert reprend source, passage, « Première année » et la ligne de verdict."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot (fiche à part) ; le prochain passage du journal remet les raisons."
+    }
+  }
+}
