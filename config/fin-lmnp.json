@@ -1024,7 +1024,8 @@
       "debit_partage": "à prouver : le même débit irait à deux factures",
       "trop_tard": "à prouver : débit trop éloigné de la date de la facture",
       "recul": "à prouver : relevés pas encore lus assez loin",
-      "service": "pièce de l'année suivante qui imprime l'exercice : service de l'exercice à prouver"
+      "service": "pièce de l'année suivante qui imprime l'exercice : service de l'exercice à prouver",
+      "suite": "rangée sous l'année suivante, lien de paiement non vérifié"
     },
     "causes": {
       "appli": "dette non passée par le cabinet, ou passée comme payée par l'exploitant : à prouver",
@@ -1041,7 +1042,68 @@
       "liens": "liens de paiement non lus : aucun total",
       "fec": "FEC de l'exercice absent, vide ou illisible : solde non comparé"
     },
-    "anterieures": "paiement non relié : datées plus tôt dans l'exercice, jamais dites dues"
+    "anterieures": "paiement non relié : datées plus tôt dans l'exercice, jamais dites dues",
+    "recherche": {
+      "regle": "Lot A77g6a-1 (27/12/2026) : preuve que la recherche des dettes au 31/12 est faite, compta/preuves/recherche-dettes.js. Choix de contrôle de l'appli, pas un texte : seuil = 31/12 + delai_facture + recul ; tout doute = recherche non close ; même close, aucune dette n'est dite complète. Lot A77g6a-4 : entrée mal formée = non close ; an_min = plus petite année plausible en tête d'un nom de fichier (au-dessous : sans date) ; types_piece = types de pièce de l'appli (égale à api/_compta_base.js › TYPES_PIECE, tenue par un test).",
+      "fenetre_banque": "05-31",
+      "an_min": 1990,
+      "types_piece": ["facture", "ticket", "avoir", "devis", "appel-fonds", "avis-impot", "tableau-pret", "attestation", "assurance", "contrat", "autre"],
+      "liste_jours": 7,
+      "cles_max": 50,
+      "causes": {
+        "preuve-absente": "recherche des dettes : preuve absente (lecture de l'année suivante non fournie)",
+        "pieces-suivantes-non-lues": "pièces de l'année suivante non lues",
+        "cles-rangees-non-lues": "fichiers rangés non lus",
+        "cles-rangees-illisibles": "fichiers rangés illisibles",
+        "banque-non-lue": "lignes de banque de l'année suivante non lues",
+        "seuil-apres-fenetre": "seuil après la fenêtre de lecture de la banque",
+        "seuil-pas-passe": "seuil pas encore passé",
+        "banque-lue-trop-tot": "lignes de banque lues seulement jusqu'au",
+        "banque-mois-sans-ligne": "mois sans ligne de banque lue",
+        "liste-absente": "liste des fichiers suivis absente",
+        "liste-illisible": "liste des fichiers suivis illisible",
+        "liste-vide": "liste des fichiers suivis vide",
+        "liste-sans-dossier-annuel": "liste sans aucun fichier du dossier annuel",
+        "liste-avant-seuil": "liste faite avant le seuil",
+        "liste-trop-vieille": "liste faite il y a trop longtemps (plus de liste_jours jours)",
+        "fichiers-a-ranger": "fichiers jamais rangés",
+        "fichiers-a-relire": "fichiers modifiés après leur rangement, ou date absente : à relire",
+        "fichiers-illisibles": "fichiers rangés sans pièce, au texte absent ou incomplet",
+        "pieces-illisibles": "pièces illisibles",
+        "cle-en-double-entre-annees": "clé en double entre années",
+        "date-calcul-illisible": "date du calcul ou exercice illisible",
+        "comptes-illisibles": "comptes suivis illisibles",
+        "reglages-illisibles": "réglages de la recherche illisibles",
+        "dossiers-annuels-illisibles": "dossiers annuels illisibles",
+        "dossier-annuel-sans-fichier": "dossier annuel sans fichier dans la liste",
+        "rangement-change-pendant-calcul": "rangement changé pendant le calcul",
+        "banque-releve-manquant": "relevés de banque de l'année suivante non enchaînés jusqu'au seuil"
+      },
+      "limites": {
+        "apres_seuil": "fichiers non rangés datés après le seuil, hors du dossier de l'exercice (la date du nom est souvent celle du scan)",
+        "avant_exercice": "fichiers non rangés datés avant l'exercice, hors du dossier de l'exercice",
+        "locataires": "papiers de locataires, jamais ouverts",
+        "formats": "fichiers dans un format non lu par l'appli",
+        "sans_piece": "fichiers rangés sans pièce comptable",
+        "types_non_cherches": "pièces de l'année suivante de la période, de types non cherchés",
+        "autres_domaines": "pièces d'un autre domaine dans les fichiers rangés LMNP (choix fait au rangement)",
+        "pieces_apres_seuil": "pièces de l'exercice datées après le seuil, ni regardées ni comptées",
+        "fixes": [
+          "factures restées dans les mails non rangés : non vues",
+          "factures reçues après le seuil (honoraires, régularisation de copropriété) : non cherchées",
+          "dettes payées par un gérant sur ses comptes rendus : étape 77 d6",
+          "fichiers jamais listés (dossiers d'archive, plus de cinq niveaux) : non vus",
+          "un simple renommage après le rangement donne « à relire » (date de modification comparée à l'instant du rangement)",
+          "un fichier du dossier de l'exercice rangé sous l'année d'avant bloque toujours",
+          "une pièce rangée après le calcul n'est vue qu'au calcul suivant de la liasse", "compte ouvert en cours d'exercice : une ligne attendue dès janvier (bloque, prudent)", "papier de locataire rangé puis modifié : jamais « à relire » (vie privée)",
+          "un dossier fixe d'un bien renommé ou supprimé n'est plus lu : ses fichiers sortent de la liste sans alerte",
+          "un numéro en tête du nom qui ressemble à une année plausible passée reste pris pour une date",
+          "un fichier déposé entre la liste et le calcul n'est pas vu",
+          "un trou à l'intérieur d'un mois de banque, ou une page perdue d'un relevé dont les totaux collent, n'est pas vu",
+          "le jeu des relevés de l'année suivante n'est refait qu'au passage lancé pour cette année"
+        ]
+      }
+    }
   },
   "dotations": {
     "version": "dotations-4",
