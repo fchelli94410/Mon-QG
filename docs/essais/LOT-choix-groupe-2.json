@@ -1,0 +1,196 @@
+{
+ "lot": "choix-groupe-2",
+ "code": "82f74d0196e729e3a23965bf2b6f7a47254c45ff",
+ "cas": [
+  {
+   "cas": "Première ouverture avec des groupes à trier et des dépenses à prouver",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : parcours sur trois tailles, premier écran : 8 à trier, 1 à prouver, 9 dépenses dans la liste"
+  },
+  {
+   "cas": "Groupe de virements à une personne, aucun motif",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : parcours sur trois tailles, écran « Virements » : aucun mot « Valider »"
+  },
+  {
+   "cas": "Une ligne du groupe porte un motif imprimé",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : parcours sur trois tailles : la ligne au motif reste décochée, les quatre autres cochées"
+  },
+  {
+   "cas": "Chèques, services de paiement, paiements sans nom",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « chèques et paiements sans nom » et « coches » : rien de coché, bouton gris ; un virement vers un service de paiement est essayé dans le lot choix-groupe-1"
+  },
+  {
+   "cas": "Décocher une ligne puis « Ne pas compter »",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : parcours sur trois tailles : 240 devient 180 puis 240 ; quatre lignes envoyées, la cinquième reste"
+  },
+  {
+   "cas": "Groupe validable : logement et nature non dits",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : parcours sur trois tailles : « À préciser : le logement, la nature », « Ne pas compter » reste possible"
+  },
+  {
+   "cas": "Groupe validable : logement et nature dits",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : parcours sur trois tailles : un envoi, 2 lignes, année dite dans la phrase"
+  },
+  {
+   "cas": "Nature permise pour une partie des lignes cochées seulement (au-dessus du plafond)",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « natures communes seulement »"
+  },
+  {
+   "cas": "Groupe dont les lignes nomment un logement",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « natures communes seulement » : logement choisi d’avance ; non reconnu : dans « À prouver » avec sa raison, sans bouton « Valider »"
+  },
+  {
+   "cas": "Mail au même montant ou document possible dans le groupe",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « mail à lire » : la dépense s’ouvre seule, retour au groupe, ligne décochée gardée"
+  },
+  {
+   "cas": "Dépense à prouver sans papier possible (achat en ligne)",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « à prouver » : raison dite, dépense ouverte, « Ne pas compter » enregistré"
+  },
+  {
+   "cas": "Dépense dont un papier existe déjà",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « à prouver » : raison dite, aucun bouton"
+  },
+  {
+   "cas": "Après un choix : écran des choix enregistrés",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : parcours sur trois tailles, quatrième écran"
+  },
+  {
+   "cas": "« Plus tard » sur un groupe entier",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « Plus tard »"
+  },
+  {
+   "cas": "Annuler un groupe",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : parcours sur trois tailles, fin : deux appuis, appui ailleurs sans effet"
+  },
+  {
+   "cas": "Deux choix différents dans le même groupe (4 pas comptés puis 1 validé)",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « choix fait dépense par dépense », fin : deux rangs POULPE"
+  },
+  {
+   "cas": "Choix fait un par un avant ce lot, sans groupe",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « choix fait dépense par dépense » : au nom de la ligne, annulé"
+  },
+  {
+   "cas": "Choix que le dernier calcul a refusé",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « choix enregistrés » (règles) : « À revoir » avec la raison"
+  },
+  {
+   "cas": "Totaux pas à jour, appli mise à jour",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : parcours sur trois tailles : après un choix, liste ouverte et phrase dite ; état « appli-mise-a-jour » essayé dans les règles"
+  },
+  {
+   "cas": "Année pas encore calculée (cas de 2026 aujourd'hui)",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « lecture : pas calculée » : raison dite, ni « Rien à trier » ni 0"
+  },
+  {
+   "cas": "Plus rien à trier",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « à prouver » : « Rien à trier », la carte reste"
+  },
+  {
+   "cas": "Refus du serveur (un autre onglet a choisi, groupe changé, mail trouvé entre-temps)",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « refus » et « mails trouvés entre-temps »"
+  },
+  {
+   "cas": "Réponse perdue, puis « Réessayer »",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « réponse perdue » et « envoi muet 21 s » : quatre lignes d’historique, pas huit"
+  },
+  {
+   "cas": "Double appui sur un bouton, touche tenue",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : parcours (double appui) et « textes hostiles » (Entrée tenue) : un seul envoi"
+  },
+  {
+   "cas": "Libellé avec des signes HTML, nom très long, montant long, 40 lignes",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « textes hostiles », 360 et 1440 points de large"
+  },
+  {
+   "cas": "Autre année et autre personne",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : année du monde d’essai 2031, prise dans l’adresse ; sans année, celle du jour (lu dans le code, pas essayé) ; aucun nom dans les fichiers"
+  },
+  {
+   "cas": "Lien de l'onglet Papiers",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : essai de l’onglet Papiers et essais de l’ancien écran (tests/sans-justificatif-ecran.test.js), tous verts"
+  },
+  {
+   "cas": "Retour du navigateur, d'un groupe ou des choix enregistrés",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « Plus tard » : retour puis avance"
+  },
+  {
+   "cas": "Appui au même endroit juste après un changement d'écran",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « Plus tard » : appui 0,05 s après le changement, sans effet"
+  },
+  {
+   "cas": "Relecture : une ligne nouvelle arrive dans le groupe ouvert",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « coches » (règles) et « mails trouvés » : ligne qui change ; ligne nouvelle essayée dans les règles seulement"
+  },
+  {
+   "cas": "Groupe de plus de 200 lignes à cocher",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « coches » (règles) : 200 cochées, 200 annulées ; pas joué à l’écran"
+  },
+  {
+   "cas": "Deux groupes au même titre (logement différent, ou une partie validable et l'autre non)",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « groupes » (règles) : « Bien Un », « validation impossible »"
+  },
+  {
+   "cas": "Groupe fait seulement de lignes à lire",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : lu dans le code, compté dans « À trier » (règles) ; pas joué à l’écran pour un groupe entier"
+  },
+  {
+   "cas": "Groupe validable dont la recherche n'est pas faite",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « chèques… » : « la recherche du justificatif n’est pas encore faite »"
+  },
+  {
+   "cas": "Plusieurs bénéficiaires dans un groupe des réglages (restaurants)",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « lignes » (règles) : libellé entier sur chaque ligne d’un groupe des réglages ou quand les libellés diffèrent"
+  },
+  {
+   "cas": "Date d'achat différente de la date de paiement",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « lignes » (règles) : « achat du 8 mars »"
+  },
+  {
+   "cas": "Lien vers une dépense déjà tranchée ou sortie de la liste (&d)",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : « mail à lire », fin : « Un choix est déjà enregistré pour cette dépense. »"
+  },
+  {
+   "cas": "Lecteur d'écran et clavier",
+   "conforme": true,
+   "resultat": "Vu, tests/justificatifs-ecran.test.js : parcours (total annoncé) et « textes hostiles » (barre d’espace, Entrée)"
+  }
+ ]
+}
