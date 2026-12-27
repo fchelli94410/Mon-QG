@@ -2,13 +2,13 @@
  "lot": "lmnp-attente-en-face-1",
  "objet": "Compte d'attente LMNP : les paires « Opération annulée » réciproques sont lettrées ; leurs lignes ne bloquent plus la validation du journal, toutes les autres lignes d'attente bloquent comme avant",
  "auteur": "fil Vérifier Chelsy 2025 (agent ab3772ebb0586ae83 puis le fil)",
- "relecteur": "agent a2df1a0c3b84d78b6",
+ "relecteur": "agents a2df1a0c3b84d78b6 (code) et a6305914cef16f46c (fusion de la recette)",
  "verdict": "pro",
  "graves": 0,
  "base": "764cbb0c2c38e59df21b47061ba2688dc7438d6c",
- "relu": "c14221840353f709bc367e6e6c019a5ac70f89a1",
+ "relu": "a0fb1e683c780e10f553c552980f3d54adcc0326",
  "rapport": "docs/lots/LOT-lmnp-attente-en-face-1-relecture.md",
- "rapport_sha256": "fc0b7f4e252672946de9a8435dbd8a39406baed3d6a6dcfb3d0723d31a56272a",
+ "rapport_sha256": "559fee28c9282b666d4d45f7aac318a9d2246d2c88f1461a59b3a5691846e380",
  "refus": [],
  "regles_comptables": "aucune : aucune écriture, aucun solde ni compte ne change ; le lettrage est rangé à côté du journal et une ligne d'attente ne passe que si sa paire annulée réciproque est lettrée ; attente-non-soldee reste (PCG : compte 47 soldé à la clôture)",
  "fin": {
@@ -71,7 +71,7 @@
    "service_sature": "sans objet : calcul en mémoire sur le journal ; base injoignable = cas illisible",
    "donnee_absente": "tests/lmnp-attente-en-face-1.test.js, « panne : base partielle » et « panne : compte d'attente absent du réglage » : aucune annulation ni groupe, blocage comme avant"
   },
-  "tests": "npm test complet sur e429fb01 : 10 503 tests, 10 250 réussis, 0 échec (sautés : hors poste), sorties .mjs OK",
+  "tests": "npm test complet sur e429fb01 : 10503 tests, 10250 réussis, 0 échec (sautés : hors poste), sorties .mjs OK ; après la fusion de la recette : voir le commit suivant",
   "retour_arriere": "git revert du commit de code e429fb01 (avec sa fiche) ; aucune donnée en base n'est modifiée par le lot, le robot Classement réécrit le jeu au passage suivant",
   "controle_en_ligne": "Après le prochain passage du robot Classement LMNP 2025, lecture seule par clé exacte base-journal-lmnp:2025 : lettrage du compte d'attente = 5 groupes de 2 sources, somme nulle chacun ; les autres lignes sans lettre avec la raison de leur ligne au journal ; journal sans champ annulations ; jugement du journal : les 10 lignes ne comptent plus dans « référence de la ligne en face non rangée », les autres oui ; attente-non-soldee présente ; journaux FCI et Chelsy inchangés"
  }
