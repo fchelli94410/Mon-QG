@@ -11,6 +11,8 @@ export const REPRIS = 'repris-n-1';
 /** la décision porte sur une seule ouverture */
 export const EXERCICES_REPRIS = Object.freeze([2025]);
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
+/** objet simple dont chaque valeur est un texte non vide (vide permis : rien à dire) @param {any} x */
+const textes = (x) => objet(x) && Object.getPrototypeOf(x) === Object.prototype && Object.values(x).every((v) => typeof v === 'string' && v.trim() !== '');
 /** lettres et chiffres seuls, sans accent ni casse : le texte du PDF coupe des mots et perd des accents @param {any} t */
 const serre = (t) => String(t || '').normalize('NFD').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
 const milliers = (/** @type {number} */ n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
@@ -18,6 +20,9 @@ const milliers = (/** @type {number} */ n) => String(n).replace(/\B(?=(\d{3})+$)
 const imprime = (n) => (n < 0 ? `(${milliers(-n)})` : milliers(n));
 /** 2033-A : cases de l'actif avant 120, du passif à partir de 120 @param {string} k */
 const cote = (k) => (Number(k) < 120 ? 'actif' : 'passif');
+
+/** « 700 -100,00(700)… » : compte soldé dans l'année, le montant imprimé est celui de l'an d'avant @param {string} reste */
+const soldee = (reste) => { const m = /^(\d[\d ]*?) -100,00 ?\((\d[\d ]*)\)/.exec(reste); return !!m && m[1] === m[2]; };
 
 /** suite d'une ligne après un libellé (espaces, accents et ponctuation ignorés dans le libellé seulement), ou null @param {string} ligne @param {string} lib libellé serré */
 function apresLibelle(ligne, lib) {
@@ -28,24 +33,27 @@ function apresLibelle(ligne, lib) {
 
 /**
  * Lignes imprimées d'un compte dans une section du détail. trouvees : rangs des lignes au montant attendu ; autres : rangs des lignes au même
- * libellé suivi d'un autre montant ; doute : nombre plus grand que la ligne pourrait imprimer (« 583583 » imprimé en deux groupes), null sans doute.
+ * libellé suivi d'un autre montant ; soldees : rangs des lignes d'un compte soldé dans l'année (seul l'an d'avant est imprimé) ; doute : nombre plus grand que la ligne pourrait imprimer (« 583583 » imprimé en deux groupes), null sans doute.
  * @param {{ lib: string, montant: number, collectif: boolean }} k montant en euros, signé comme imprimé @param {string[]} lignes
- * @returns {{ trouvees: number[], autres: number[], doute: number | null }}
+ * @returns {{ trouvees: number[], autres: number[], soldees: number[], doute: number | null }}
  */
 export function chercherAuDetail(k, lignes) {
-  const lib = serre(k.lib), attendu = imprime(k.montant), r = { trouvees: /** @type {number[]} */ ([]), autres: /** @type {number[]} */ ([]), doute: /** @type {number | null} */ (null) };
+  const lib = serre(k.lib), attendu = imprime(k.montant), r = { trouvees: /** @type {number[]} */ ([]), autres: /** @type {number[]} */ ([]), soldees: /** @type {number[]} */ ([]), doute: /** @type {number | null} */ (null) };
   if (!lib) return r;
   lignes.forEach((l, rang) => {
-    let suite = apresLibelle(l.normalize('NFC'), lib);
+    let suite = apresLibelle(l.normalize('NFC').replace(/\s+/g, ' '), lib);
     if (suite === null) return;
     // seul écart permis au libellé d'un compte collectif : pluriel, puis sens et monnaie
     if (k.collectif) suite = suite.replace(/^S/i, '').replace(/^\s+(?:CREDIT|DEBIT)(?:\s+EURS?)?(?=\s)/i, '');
-    if (!/^\s+\(?\d/.test(suite)) return;
+    if (/^[^\d]*[A-Za-z]/.test(suite)) return; // autre libellé, plus long
+    if (!/^ \(?\d/.test(suite)) { r.autres.push(rang); return; } // nombre collé, précédé d'un tiret ou absent
     const reste = suite.trimStart();
-    // variation de cent pour cent : le montant peut être celui de l'année d'avant
-    if (!reste.startsWith(attendu) || !/^(?:\s|$)/.test(reste.slice(attendu.length)) || /100,00/.test(reste)) { r.autres.push(rang); return; }
+    // variation de cent pour cent, ou montant suivi de son opposé : il peut être celui de l'année d'avant, colonne de l'année vide
+    const apres = reste.slice(attendu.length), oppose = imprime(-k.montant);
+    const videe = /100,00/.test(reste) || apres.startsWith(` ${oppose}`);
+    if (!reste.startsWith(attendu) || !/^(?: |$)/.test(apres) || videe) { (soldee(reste) ? r.soldees : r.autres).push(rang); return; }
     r.trouvees.push(rang);
-    const colle = k.montant < 0 ? null : /^ (\d{3})(?![\d,])|^ (\d{3})(?=\d)/.exec(reste.slice(attendu.length));
+    const colle = k.montant < 0 ? null : /^ (\d{3})(?![\d,])|^ (\d{3})(?=\d)/.exec(apres);
     if (colle) r.doute = Number(`${k.montant}${colle[1] || colle[2]}`);
   });
   return r;
@@ -97,7 +105,8 @@ export function jugerRepriseN1(e) {
 function juger(x, lignes, banques, finir, refus) {
   const { an, fec, plaquette, liasse } = x;
   if (!EXERCICES_REPRIS.includes(an)) return refus('reprise des comptes N-1 décidée pour l\'ouverture 2025 seulement');
-  if (!Array.isArray(x.banques) || !objet(x.libelles) || !objet(x.regles) || !objet(x.resultat)) return refus('réglages de la reprise N-1 illisibles');
+  if (!Array.isArray(x.banques) || !objet(x.libelles) || !objet(x.regles) || !objet(x.resultat) || !textes(x.reprise)) return refus('réglages de la reprise N-1 illisibles');
+  if (!textes(x.contredits)) return refus('liste des pièces qui contredisent un solde illisible : aucun solde repris');
   // A : comptes N-1 approuvés (PV lu, résultat égal à celui de l'ouverture)
   if (!objet(x.affectation) || x.affectation.statut !== 'prouve') return refus(`comptes N-1 non reconnus approuvés : ${(objet(x.affectation) && x.affectation.raison) || 'PV non lu'}`);
   if (!Array.isArray(fec) || !fec.length) return refus('FEC de l\'exercice précédent absent');
@@ -106,11 +115,13 @@ function juger(x, lignes, banques, finir, refus) {
   if (!plaquette.sha || !Array.isArray(liasse.docs) || liasse.docs.length !== 1 || !String(liasse.docs[0]).startsWith(`doc:${plaquette.sha}:`)) return refus('texte de la plaquette N-1 d\'un autre document que ses cases lues');
   const detail = sectionsDuDetail(plaquette.texte, an);
   if (detail.raison) return refus(detail.raison);
-  const nouveau = objet(x.reprise) ? x.reprise : {}, contredits = objet(x.contredits) ? x.contredits : {};
+  const nouveau = x.reprise, contredits = x.contredits;
   const nom = (/** @type {string} */ c) => String(nouveau[c] || c);
   const cloture = aNouveauxDuFec(fec);
   const bilan = liasseN1Entite([...cloture.map((o) => ({ general: o.compte, solde: o.debit - o.credit }))], liasse, x.regles, { resultat: x.resultat });
   if (!bilan.lue) return refus(`plaquette de l'exercice précédent non lue : ${bilan.raison}`);
+  // total du passif (180) : différent ou non lu, ce ne sont peut-être pas les comptes de cette société, même si son capital est égal
+  if (!bilan.cases.some((/** @type {any} */ y) => y.case === '180' && y.etat === 'egale')) return refus('total du bilan N-1 (case 180) différent du FEC, ou non lu : peut-être les comptes d\'une autre société');
 
   // comptes généraux de la clôture : solde, tiers, case, ligne imprimée
   /** @type {Map<string, any>} */ const comptes = new Map();
@@ -135,14 +146,17 @@ function juger(x, lignes, banques, finir, refus) {
     for (const r of c.lu.trouvees) prises.set(`${c.cote}|${r}`, (prises.get(`${c.cote}|${r}`) || new Set()).add(cle(c)));
   }
   for (const c of comptes.values()) if (c.case) c.trouve = c.montant !== 0 && c.lu.trouvees.length >= /** @type {number} */ (semblables.get(cle(c))) && c.lu.trouvees.every((/** @type {number} */ r) => /** @type {Set<string>} */ (prises.get(`${c.cote}|${r}`)).size === 1);
-  /** ligne du même libellé, à un autre montant, qu'aucun compte n'explique @param {any} c */
-  const autreMontant = (c) => c.lu.autres.some((/** @type {number} */ r) => !prises.has(`${c.cote}|${r}`));
+  /** montant entre parenthèses, premier de sa ligne, qu'aucun compte n'explique : des lignes de la section peuvent se compenser @param {string} s */
+  const negatifInconnu = (s) => /** @type {any} */ (detail)[s].some((/** @type {string} */ l, /** @type {number} */ r) => /[^\d\s(]\s*\(\d/.test(l) && !prises.has(`${s}|${r}`));
+  /** ligne du même libellé, à un autre montant, qu'aucun compte n'explique (celle d'un autre compte soldé dans l'année ne gêne pas un compte trouvé) @param {any} c */
+  const autreMontant = (c) => [...c.lu.autres, ...(c.trouve ? [] : c.lu.soldees)].some((/** @type {number} */ r) => !prises.has(`${c.cote}|${r}`));
 
   const comptesResultat = new Set([x.resultat.benefice, x.resultat.perte].map(String));
 
+  const ATTENTE = 'compte 47 : jamais repris, chaque ligne se juge à part';
   /** raison qui empêche la reprise d'un compte de la clôture, null = égal partout @param {any} c */
   const raisonCompte = (c) => {
-    if (/^47/.test(c.compte)) return 'compte 47 : jamais repris, chaque ligne se juge à part';
+    if (/^47/.test(c.compte)) return ATTENTE;
     if (!/^[1-5]/.test(c.compte)) return 'compte hors des classes du bilan';
     if (!c.case) return 'compte sans case unique au bilan N-1';
     const k = bilan.cases.find((/** @type {any} */ y) => y.case === c.case);
@@ -152,13 +166,13 @@ function juger(x, lignes, banques, finir, refus) {
     const voisins = /** @type {any[]} */ (parCase.get(c.case));
     // résultat calculé des classes 6 et 7 : pas de libellé au FEC, sa case suffit s'il y est seul
     if (!serre(c.lib)) return comptesResultat.has(c.compte) && voisins.length === 1 ? null : 'libellé du compte absent du FEC N-1';
+    if (autreMontant(c)) return `ligne « ${c.lib} » imprimée au détail du bilan N-1 avec un autre montant, ou sans montant lisible`;
     if (!c.trouve) {
-      if (autreMontant(c)) return `ligne « ${c.lib} » imprimée au détail du bilan N-1 avec un autre montant`;
       return voisins.length === 1 && !c.lu.trouvees.length ? null : `ligne « ${c.lib} » absente du détail du bilan N-1, ou pas à ce compte seul`;
     }
     // « 583583 » imprimé en deux groupes : nombre plus grand possible ; exclu s'il dépasse la case (comptes de même signe), sinon permis pour un seul compte de la case
     if (c.lu.doute === null) return null;
-    const possible = (/** @type {any} */ y) => y.lu.doute !== null && !(voisins.every((z) => z.montant >= 0) && y.lu.doute > Math.abs(k.liasse));
+    const possible = (/** @type {any} */ y) => y.lu.doute !== null && !(voisins.every((z) => z.montant >= 0) && !negatifInconnu(c.cote) && y.lu.doute > Math.abs(k.liasse));
     if (!possible(c) || (voisins.filter(possible).length === 1 && voisins.every((y) => y.trouve))) return null;
     return `ligne « ${c.lib} » du détail du bilan N-1 lisible de deux façons`;
   };
@@ -177,6 +191,7 @@ function juger(x, lignes, banques, finir, refus) {
   const ecarts = bilan.cases.filter((/** @type {any} */ c) => c.etat === 'ecart').map((/** @type {any} */ c) => c.case).sort();
   return finir((/** @type {any} */ l) => {
     const c = String(l.compte);
+    if (/^47/.test(c)) return ATTENTE;
     if (!/^[1-5]/.test(c)) return 'compte hors des classes du bilan (classe 6 à 9 ou illisible)';
     if (faux.has(c)) return 'à-nouveau différent du FEC de l\'exercice précédent';
     if (contredits[c]) return `contredit par une pièce lue : ${contredits[c]}`;
