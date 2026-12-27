@@ -540,6 +540,7 @@
   "compta/faits/interets-entite.js": "moteur",
   "compta/faits/inventaire-entite.js": "moteur",
   "compta/faits/is-bornes.js": "moteur",
+  "compta/faits/don-fait.js": "moteur",
   "compta/faits/notaire-tiers.js": "moteur",
   "compta/faits/grand-livre.js": "moteur",
   "compta/faits/journal-entite.js": "moteur",

@@ -217,7 +217,12 @@
           "charge": "623800",
           "dette": "401000",
           "aux": "FDON",
-          "libelle": "ch[eè]que"
+          "_libelle": "Lot chelsy-don-fait (27/12/2026, fiche docs/lancements/LOT-chelsy-don-fait.json, règle d'année regle_annee de config/decisions-compta.json, avis d'expert « pro ») : libelle = motif ANCRÉ du débit du chèque (même motif que la règle de classement des chèques émis : « chèque » au milieu d'un libellé ne compte plus). Fait « recu-don » lu par deux agents (compta/faits/don-fait.js) : donateurs = liste FERMÉE de références de config (<fichier>.json:<chemin>, jamais un nom recopié), comparée par égalité après normaliserNom ; reste_clos = { SHA-256 du texte exact de reste_a_prouver du fait : règle qui le clôt (« pro ») } ; max_faits = nombre de faits lus au plus par début de clé (atteint = à prouver). Retirer donateurs ou regle_annee laisse le don « à prouver ».",
+          "libelle": "^(?:\\d\\d\\.\\d\\d )?ch[eè]que\\b",
+          "regle_annee": "chelsy-don-annee",
+          "donateurs": [{ "ref": "chelsy.json:identite.nom" }],
+          "reste_clos": { "2a073c13a382e74e8cf2a04dd0b18d4f02bb7d067c052d8544596e3697b7022e": "chelsy-don-annee" },
+          "max_faits": 20
         },
         "sci": {
           "produit": "761000",

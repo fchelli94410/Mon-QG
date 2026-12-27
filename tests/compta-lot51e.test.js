@@ -392,6 +392,25 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'car le compte de banque suit le relevé'
     ]
   },
+  'chelsy-don-annee': {
+    essais: [
+      'date de versement d\'un autre exercice que la clé : à prouver, jamais une charge de l\'exercice',
+      'charge datée du versement imprimé, jamais du débit en banque',
+      'règle d\'année absente ou pas « pro » : à prouver',
+      'dette au compte de tiers, auxiliaire du don, au 31/12 quand le chèque est débité après la clôture',
+      'chèque débité dans l\'exercice : la ligne de banque solde la dette du don (reliée, même lettrage)',
+      'débit avant la date du versement : à prouver',
+      'montant égal au centime',
+      'débit vu seulement jusqu\'au 31/03 de N+1 : sinon à prouver',
+      'deux débits possibles : à prouver, jamais un choix',
+      'limite écrite dans l\'entrée du don : date de remise = impression de l\'organisme',
+      'borne de l\'impôt identique avec ou sans le fait : la charge du don est rajoutée'
+    ],
+    sans_code: [],
+    hors_regle: [
+      'fixe l\'année de départ de la réduction.'
+    ]
+  },
   'chelsy-don-reintegre': {
     essais: [
       'montant réintégré = débit du compte de don dans l\'écriture reliée au reçu',

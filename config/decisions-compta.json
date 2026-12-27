@@ -639,6 +639,19 @@
       "premiere_annee": "2025"
     },
     {
+      "id": "chelsy-don-annee",
+      "date": "2026-12-27",
+      "choix": "Don à un organisme payé par chèque : l'exercice du don est celui de la date du versement imprimée par l'organisme sur le reçu fiscal (tenue pour la date de remise du chèque), jamais celle du débit en banque ; charge à cette date, dette envers l'organisme (401, auxiliaire du don) soldée par le débit du chèque, même après la clôture. Condition : débit du chèque vu en banque à cette date ou après (même jour admis), montant égal au centime. Limite : la date de remise n'est prouvée que par l'impression de l'organisme ; aucune autre preuve de remise rangée. Ne change ni le résultat fiscal ni l'impôt (charge réintégrée, chelsy-don-reintegre) ; fixe l'année de départ de la réduction.",
+      "source": "BOI-IR-RICI-250-20 § 20 (12/09/2012), dons des particuliers, appliqué par analogie (aucun texte IS lu ne dit autre chose) ; BOI-BIC-RICI-20-30-10-20 § 80 et § 93 (08/01/2025 : reçu exigé, un reçu ne couvre pas deux exercices) ; PCG (règlement ANC 2014-03) art. 112-3 (charges rattachées sans tenir compte de leur date de paiement) ; analyse lue : refaire-zero/chelsy/don-annee-2025.md",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant (agent af6fd617008b9fb2e)",
+      "rapport": "docs/lots/LOT-chelsy-don-fait-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »",
+      "date_texte": "2012-09-12",
+      "passage": "Lorsque le paiement intervient par chèque, la date à retenir est celle de remise du chèque",
+      "premiere_annee": "2025"
+    },
+    {
       "id": "lmnp-extourne-charges-a-payer",
       "date": "2026-12-24",
       "choix": "Au 1er janvier de l'exercice, les charges à payer de l'exercice précédent inscrites au compte 408 « Fournisseurs - Factures non parvenues » sont reprises en sens inverse (extourne) : 408 au débit, compte de charge d'origine au crédit, mêmes montants, journal des opérations diverses ; quand la facture arrive, la charge est passée normalement et son paiement solde la dette. Application de la règle lmnp-dette-facture-cloture (rattachements de fin d'année repris en sens inverse au 1er janvier suivant, moyen technique qui évite de compter deux fois la même charge ; aucun texte lu n'impose l'extourne). L'écriture d'origine est lue dans le FEC de l'exercice précédent (écriture datée du dernier jour, hors journaux d'ouverture, dont toutes les autres lignes sont des charges de classe 6) ; elle n'est reprise que si, par compte et tiers, sa somme égale le solde d'ouverture du 408 au centime ; sinon rien n'est écrit et la dette reste ouverte. L'extourne reste « à prouver » (montant du cabinet, règlement non vérifié) ; tant qu'elle l'est, toute dépense de l'exercice classée sur une charge qu'elle crédite reste à prouver. Les comptes 401, 1648, 1688, 418 et 486 ne sont pas traités par cette règle.",
