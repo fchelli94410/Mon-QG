@@ -200,14 +200,14 @@ test('d7 fin d’année : pièces du jeu « taxe-tva » et faits du jeu « abrit
     faitsDuDoc: async (/** @type {string} */ type, /** @type {string} */ doc) => { lus.push(`${type}|${doc}`); if (panne && type !== 'airbnb') throw new Error('base en panne'); return type === 'abritel' ? [['k', { reference: 'HA-E' }]] : type === 'paiement-abritel' ? [P('HA-X'), P2('HA-X')] : []; } });
   const calculer = (/** @type {any} */ f) => finLmnpBase({ fx: f, an: 2025, fec: FEC, lignes: [], precA: null, pages: null, journauxOuverture: ['AN'], reglesBilan: [], biens: {}, biensLmnp: [], quotePartLmnp: [] });
   const ok = /** @type {any} */ (await calculer(fx(jeux())));
-  assert.deepEqual([ok.sources.taxe_tva_jeu, ok.sources.abritel_jeu], ['jeu:taxe-tva:2025:t1', 'jeu:abritel:2025:a1']);
+  assert.deepEqual([ok.sources.rapports_abritel, ok.sources.abritel_jeu], [(await import('../compta/preuves/fin-lmnp.js')).empreinteRapportsAbritel(jeux()['taxe-tva']), 'jeu:abritel:2025:a1']); // lot liasse-apres-taxe-1 : empreinte des pièces « paiements-abritel »
   assert.ok(lus.includes('paiement-abritel|dp1') && lus.includes('abritel|da1') && !lus.some((x) => x.endsWith('|dt1')));
   assert.equal(ok.sejours_a_recevoir.version, 'sejours-a-recevoir-3'); assert.equal(dit(ok.sejours_a_recevoir, /non lus/).length, 0);
   assert.equal(await signatureFinLmnp({ fx: fx(jeux()), an: 2025, precA: null }), ok.sources_sha);
-  assert.notEqual(await signatureFinLmnp({ fx: fx(jeux('jeu:taxe-tva:2025:t2')), an: 2025, precA: null }), ok.sources_sha);
+  assert.equal(await signatureFinLmnp({ fx: fx(jeux('jeu:taxe-tva:2025:t2')), an: 2025, precA: null }), ok.sources_sha); // lot liasse-apres-taxe-1 : jeu refait, mêmes pièces = même signature
   const sans = /** @type {any} */ (await calculer(fx({ nuits: jeux().nuits })));
-  assert.deepEqual([sans.sources.taxe_tva_jeu, sans.sources.abritel_jeu], [null, null]); assert.equal(dit(sans.sejours_a_recevoir, /rapports de paiement Abritel absents \(jeu « taxe-tva » absent\)/).length, 1);
+  assert.deepEqual([sans.sources.rapports_abritel, sans.sources.abritel_jeu], [null, null]); assert.equal(dit(sans.sejours_a_recevoir, /rapports de paiement Abritel absents \(jeu « taxe-tva » absent\)/).length, 1);
   const ko = /** @type {any} */ (await calculer(fx(jeux(), true)));
-  assert.deepEqual([ko.sources.taxe_tva_jeu, ko.sources.abritel_jeu], ['non-lu', 'non-lu']); assert.ok(ko.erreurs.includes('rapports de paiement Abritel non lus'));
+  assert.deepEqual([ko.sources.rapports_abritel, ko.sources.abritel_jeu], ['non-lu', 'non-lu']); assert.ok(ko.erreurs.includes('rapports de paiement Abritel non lus'));
   assert.equal(dit(ko.sejours_a_recevoir, /rapports de paiement Abritel non lus/).length, 1); assert.ok(Array.isArray(ko.sejours_a_recevoir.sejours));
 });
