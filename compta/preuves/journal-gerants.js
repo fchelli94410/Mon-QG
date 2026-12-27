@@ -28,7 +28,7 @@ const CFG = req('../../config/journal-gerants.json'), SOURCES = req('../../confi
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
 // lot d6-gerant-havre-1 : compte d'attente, une seule source (le réglage) ; l'appelant le passe pour l'activer
 const ATTENTE = req('../../config/journal-entites.json').lmnp.attente;
-export const VERSION_JOURNAL_GERANTS = 'journal-gerants-12'; // lot d6-ouverture-havre-1 : ouverture du 467 au 1er janvier ; lot d6-gerant-havre-1 : lignes de nature non lue au compte d'attente
+export const VERSION_JOURNAL_GERANTS = 'journal-gerants-13'; // lot d6-ouverture-havre-2 : pièce de l'ouverture au niveau du document ; lot d6-ouverture-havre-1 : ouverture du 467 au 1er janvier ; lot d6-gerant-havre-1 : lignes de nature non lue au compte d'attente
 export const JEUX_GERANTS = Object.freeze(Object.keys(CFG.gerants));
 /** jeux à lire : comptes rendus, puis récapitulatifs des virements (lot A77k) */
 export const JEUX_LUS_GERANTS = Object.freeze([...JEUX_GERANTS, ...JEUX_GERANTS.flatMap((id) => (CFG.gerants[id].recapitulatif ? [CFG.gerants[id].recapitulatif.jeu] : []))]);

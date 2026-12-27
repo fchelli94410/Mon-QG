@@ -1,0 +1,81 @@
+{
+  "lot": "d6-ouverture-havre-2",
+  "demande": [
+    "Constat en production (passage LMNP 2025, lecture seule de la base) : l'ouverture du compte du gérant n'est pas écrite, raison « page et ligne du solde précédent inconnues dans le texte gardé ». placeDuFait rend le document (type compte-rendu, doc = identifiant) avec page et ligne null quand le texte gardé ne permet pas de placer le montant ; c'est le cas d'environ la moitié des lignes des gérants en base, qui sont pourtant écrites (reliées ou à prouver) avec cette pièce au niveau du document.",
+    "Demande : l'ouverture accepte une pièce au niveau du document (document connu, page et ligne null) au lieu d'exiger page et ligne ; la pièce de l'écriture est alors ce compte rendu, piece_ref recopiée telle que placeDuFait la rend.",
+    "Si placeDuFait rend null (document inconnu), rien n'est écrit : la raison actuelle est gardée pour ce cas, reformulée « document du solde précédent inconnu » (cause « ouverture du compte du gérant non passée : document du solde précédent inconnu »).",
+    "Le montant reste celui lu (fait du compte rendu, solde précédent de janvier) ; toutes les autres conditions du lot d6-ouverture-havre-1 sont inchangées (solde lu, contrôlé, entier, non nul ; période du 1er janvier ; à-nouveaux lus et vides de ce solde ; versement relié au centime à une seule ligne de banque ; compte de l'exploitant lisible ; source unique ; statut prouvé ; forme fermée hors de « deja »).",
+    "Aucune règle comptable changée (voir existant pour la phrase « (page et ligne) » de lmnp-gerant-ouverture-passage). Versions : VERSION_JOURNAL_GERANTS et VERSION_BRANCHEMENT = valeur sur origin/main + 1 ; VERSION_JOURNAL_LMNP non touchée."
+  ],
+  "existant": "Cherché dans compta/preuves/journal-gerants-ouverture.js (ouvertureGerant, ligne 37 : seul endroit qui exige page et ligne ; la condition devient « document connu »), compta/preuves/piece-ecriture.js:33 (placeDuFait : null si le fait ou le document est inconnu, sinon le document avec page et ligne null quand le texte gardé manque, a une autre empreinte ou ne porte pas le montant à la position du fait ; réutilisé tel quel), compta/preuves/journal-gerants.js:215 et :311 (lignes des gérants déjà écrites avec une pièce au niveau du document, même placeDuFait, cause DOCUMENT_INCONNU seulement si null) et :352 (place passée à ouvertureGerant), pieceDite (nom de pièce sans page ni ligne : inchangé), compta/preuves/journal-lmnp.js:47 (forme fermée de l'ouverture : ne regarde pas piece_ref ; non touché). Règle config/decisions-compta.json › lmnp-gerant-ouverture-passage lue en entier : aucune condition ni garde sur la page ou la ligne ; seule mention, une parenthèse descriptive « pièce = ce compte rendu (page et ligne) » ; la pièce reste ce compte rendu, aucune règle changée, aucun avis d'expert neuf ; point soumis au relecteur avant code (s'il juge la parenthèse normative : changement de méthode déclaré avec avis d'expert, ou lot arrêté). Fichiers de code prévus : compta/preuves/journal-gerants-ouverture.js (condition et raison, en-tête), compta/preuves/journal-gerants.js:31 (version seulement), api/_compta_journal_lmnp.js:69 (version seulement), tests/d6-ouverture-havre-1.test.js. Lignes de test existantes qui changeront : tests/d6-ouverture-havre-1.test.js:159 (titre), :160 (texte gardé faux : écriture attendue avec pièce au niveau du document, au lieu de rien), :163 (null : raison « document du solde précédent inconnu » ; les deux références au niveau du document : écriture attendue) ; versions : tests/compta-lotA77n.test.js:93 (journal-gerants-12 → 13, journal-lmnp-base-42 → 43), tests/compta-lotA77g1.test.js:74, tests/lmnp-attente-en-face-1.test.js:227, tests/ouverture-source-branche.test.js:70 (journal-lmnp-base-42 → 43). tests/d6-gerant-havre-1.test.js:156 (notEqual) reste vert tel quel. Aucune autre ligne existante touchée ; si l'essai montre le contraire, elle est nommée avant le premier commit de code. Ajout avant le premier commit de code (essai du 27/12 20 h 25) : deux autres essais supposent qu'un texte gardé absent empêche l'ouverture et changent donc aussi : tests/d6-ouverture-havre-1.test.js:55 (aide « avant » = calcul sans texte gardé ; devient le calcul sans l'écriture d'ouverture, par filtre sur sa source) et tests/compta-lotA77lh.test.js:32 (jeu dont les pièces n'ont ni page ni ligne : attendait la cause « ouverture à reprendre des à-nouveaux » ; attend désormais, si son versement de janvier est relié, l'écriture d'ouverture au niveau du document et l'absence de cette cause, sinon la cause comme avant).",
+  "preuve_de_fin": "Tests écrits avant le code, à 0 échec (tests/d6-ouverture-havre-1.test.js, cas neufs et lignes nommées) : document connu sans page ni ligne → écriture prouvée au 1er janvier, piece_ref = document avec page et ligne null, montant = solde précédent lu, balance du 467 = f.attendu ; document inconnu → rien, raison « document du solde précédent inconnu » ; page et ligne connues → écriture identique à celle d'avant le lot ; tests du lot 1 et des gérants verts sans autre ligne changée que celles nommées ; essai sur le vrai jeu LMNP 2025 en lecture seule : ouverture du gérant écrite (oui/non), 467 au 31/12 égal au solde imprimé de fin au reste près dit à part, résultat inchangé, sans montant dans le dépôt ; après mise en ligne, controle_en_ligne : cause « page et ligne … » absente du passage.",
+  "cas_reels": [
+    {
+      "cas": "Cas réel : compte rendu de janvier du gérant sans récapitulatif connu en base, texte gardé qui ne place pas le solde précédent (placeDuFait rend le document, page et ligne null), toutes les autres conditions du lot 1 remplies",
+      "attendu": "une écriture PG au 1er janvier, 467 du gérant contre 108, prouvée, pièce = ce compte rendu au niveau du document (page et ligne null), montant lu ; cause « ouverture à reprendre des à-nouveaux » retirée ; résultat inchangé",
+      "piege": false
+    },
+    {
+      "cas": "Document connu sans page : texte gardé absent pour ce compte rendu",
+      "attendu": "écriture faite, pièce au niveau du document, comme les autres lignes de ce compte rendu",
+      "piege": true
+    },
+    {
+      "cas": "Document inconnu : fait mal formé ou document absent de la base (placeDuFait rend null)",
+      "attendu": "aucune écriture ; « ouverture du compte du gérant non passée : document du solde précédent inconnu » ; cause d'aujourd'hui gardée ; jamais une écriture sans pièce",
+      "piege": true
+    },
+    {
+      "cas": "Page et ligne connues comme avant",
+      "attendu": "écriture identique à celle d'avant le lot (même pièce, page, ligne, montant, source)",
+      "piege": true
+    },
+    {
+      "cas": "Texte gardé qui ne correspond pas : empreinte différente de texte_sha, ou montant écrit à la position du fait différent du montant lu",
+      "attendu": "placeDuFait rend le document sans page ni ligne : écriture faite au niveau du document avec le montant lu ; jamais un montant pris dans le texte gardé",
+      "piege": true
+    },
+    {
+      "cas": "Deux passages : calcul relancé, ou même écriture reçue deux fois",
+      "attendu": "une seule écriture par gérant et par an (source gerant-ouverture|<an>|<gérant>) ; la source en double est refusée par le journal comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Document connu mais une autre condition du lot 1 manque (versement non relié, à-nouveaux portant le solde, compte de l'exploitant illisible…)",
+      "attendu": "aucune écriture, même raison qu'avant le lot ; l'ordre des refus du lot 1 est gardé",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "jeu de faits illisible ou d'une autre version : famille refusée comme avant, aucune écriture ; texte gardé illisible : placeDuFait rend le document sans page ni ligne, écriture au niveau du document, jamais présentée avec une page ou une ligne devinée",
+    "service_sature": "sans objet : fonctions pures sans réseau ; l'API lit les données déjà chargées, aucun appel nouveau",
+    "donnee_absente": "document du compte rendu absent de la base : rien d'écrit, raison « document du solde précédent inconnu » ; texte gardé absent : pièce au niveau du document ; autres données absentes : raisons du lot 1 inchangées, rien deviné"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a58f81e54596b20b9 (relecteur neuf, avant code)",
+    "verdict": "pro",
+    "avis": "Pro, 0 GRAVE, 0 MOYEN. La pièce au niveau du document est sûre pour l'ouverture. Le montant reste le fait lu : il est contrôlé par la suite des soldes imprimés et relié au centime à une seule ligne de banque, et le texte gardé ne sert qu'à placer, jamais à donner un montant. La parenthèse « pièce = ce compte rendu (page et ligne) » de lmnp-gerant-ouverture-passage est descriptive et non normative : la règle ne met aucune condition sur la page ou la ligne. La méthode déjà adoptée (lot A77cg : « sinon le document seul ») et le code en ligne passent déjà « reliée » des lignes de gérant dont la pièce n'a ni page ni ligne ; ce n'est donc pas un changement de méthode. FAIBLE à tenir au codage : condition « document connu » écrite !ref || typeof ref.doc !== 'string' || !ref.doc ; piece_ref recopiée telle quelle."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot d6-ouverture-havre-1 sur main (256089fb) : ouvertureGerant, versions journal-gerants-12, journal-lmnp-22, journal-lmnp-base-42 ; règle lmnp-gerant-ouverture-passage pro"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "git diff origin/main...branche sur les 40 branches distantes les plus récentes : aucune ne touche journal-gerants-ouverture.js, journal-gerants.js ni tests/d6-ouverture-havre-1.test.js ; lignes de version reprises à la valeur de la recette + 1 à l'envoi"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "base-journal-lmnp:2025 lisible en lecture seule pour l'essai, comme au lot 1 ; aucune donnée nouvelle"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "écriture sans pièce : refusée si placeDuFait rend null ; montant faux : le montant reste le fait lu, contrôlé et relié au centime à la banque, le texte gardé ne sert qu'à placer ; règle : aucune condition sur page ou ligne, la parenthèse « (page et ligne) » est soumise au relecteur avant code ; résultat : 467 contre 108, test inchangé"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot avec sa propre fiche ; aucune donnée en base réécrite (calcul refait à la lecture, versions montées)"
+    }
+  }
+}

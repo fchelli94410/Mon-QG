@@ -224,5 +224,5 @@ test('chemin des sociétés (FCI, Chelsy) inchangé : une paire bloque, même av
 // ——— versions ———
 
 test('versions montées', () => {
-  assert.equal(VERSION_JOURNAL_LMNP, 'journal-lmnp-22'); assert.equal(VERSION_LETTRAGE, 'lettrage-lmnp-4'); assert.equal(VERSION_BRANCHEMENT, 'journal-lmnp-base-42');
+  assert.equal(VERSION_JOURNAL_LMNP, 'journal-lmnp-22'); assert.equal(VERSION_LETTRAGE, 'lettrage-lmnp-4'); assert.equal(VERSION_BRANCHEMENT, 'journal-lmnp-base-43');
 });

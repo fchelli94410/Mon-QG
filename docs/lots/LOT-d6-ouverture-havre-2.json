@@ -1,0 +1,106 @@
+{
+  "lot": "d6-ouverture-havre-2",
+  "objet": "Étape 77, d6 : pièce de l'ouverture du compte du gérant au niveau du document quand le texte gardé (masqué) ne place pas la ligne",
+  "auteur": "session_01Veurioioo6HnbMKp4TJQF2",
+  "relecteur": "ae91ba7f6301ce338 (code) ; avis avant code a58f81e54596b20b9 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "256089fbf8136bc415c1013f908afcb43adab516",
+  "relu": "a30758c08fe213445b8ea930efa89fb62706dae0",
+  "rapport": "docs/lots/LOT-d6-ouverture-havre-2-relecture.md",
+  "rapport_sha256": "bdd0a0dc166e0d021c1e20faa4cb69b0e63888713edd2c168b527ceb55f2efbf",
+  "refus": [],
+  "regles_comptables": "aucune : la règle lmnp-gerant-ouverture-passage ne pose aucune condition de page ou de ligne (parenthèse descriptive, avis avant code et relecture) ; méthode A77cg déjà en place (« sinon le document seul »)",
+  "regles_en_attente": [],
+  "sans_test": "sans objet : chaque cas a son essai ou est noté non fait",
+  "tests_retires": "aucun ; lignes changées nommées par la fiche : tests/d6-ouverture-havre-1.test.js:55, 159-163, tests/compta-lotA77lh.test.js:32 et quatre lignes de version",
+  "fin": {
+    "points": [
+      {
+        "demande": "Constat en production (passage LMNP 2025, lecture seule de la base) : l'ouverture du compte du gérant n'est pas écrite, raison « page et ligne du solde précédent inconnues dans le texte gardé ». placeDuFait rend le document (type compte-rendu, doc = identifiant) avec page et ligne null quand le texte gardé ne permet pas de placer le montant ; c'est le cas d'environ la moitié des lignes des gérants en base, qui sont pourtant écrites (reliées ou à prouver) avec cette pièce au niveau du document.",
+        "fait": true,
+        "preuve": "code 1896f50a ; tests/d6-ouverture-havre-1.test.js, compta-lotA77lh, d6-gerant-havre-1, compta-lot51e : 56/56 (essais) ; 11 fichiers voisins 176/176 ; relecteur 43/43 ; relecture ae91ba7f6301ce338 « pro », 0 grave"
+      },
+      {
+        "demande": "Demande : l'ouverture accepte une pièce au niveau du document (document connu, page et ligne null) au lieu d'exiger page et ligne ; la pièce de l'écriture est alors ce compte rendu, piece_ref recopiée telle que placeDuFait la rend.",
+        "fait": true,
+        "preuve": "code 1896f50a ; tests/d6-ouverture-havre-1.test.js, compta-lotA77lh, d6-gerant-havre-1, compta-lot51e : 56/56 (essais) ; 11 fichiers voisins 176/176 ; relecteur 43/43 ; relecture ae91ba7f6301ce338 « pro », 0 grave"
+      },
+      {
+        "demande": "Si placeDuFait rend null (document inconnu), rien n'est écrit : la raison actuelle est gardée pour ce cas, reformulée « document du solde précédent inconnu » (cause « ouverture du compte du gérant non passée : document du solde précédent inconnu »).",
+        "fait": true,
+        "preuve": "code 1896f50a ; tests/d6-ouverture-havre-1.test.js, compta-lotA77lh, d6-gerant-havre-1, compta-lot51e : 56/56 (essais) ; 11 fichiers voisins 176/176 ; relecteur 43/43 ; relecture ae91ba7f6301ce338 « pro », 0 grave"
+      },
+      {
+        "demande": "Le montant reste celui lu (fait du compte rendu, solde précédent de janvier) ; toutes les autres conditions du lot d6-ouverture-havre-1 sont inchangées (solde lu, contrôlé, entier, non nul ; période du 1er janvier ; à-nouveaux lus et vides de ce solde ; versement relié au centime à une seule ligne de banque ; compte de l'exploitant lisible ; source unique ; statut prouvé ; forme fermée hors de « deja »).",
+        "fait": true,
+        "preuve": "code 1896f50a ; tests/d6-ouverture-havre-1.test.js, compta-lotA77lh, d6-gerant-havre-1, compta-lot51e : 56/56 (essais) ; 11 fichiers voisins 176/176 ; relecteur 43/43 ; relecture ae91ba7f6301ce338 « pro », 0 grave"
+      },
+      {
+        "demande": "Aucune règle comptable changée (voir existant pour la phrase « (page et ligne) » de lmnp-gerant-ouverture-passage). Versions : VERSION_JOURNAL_GERANTS et VERSION_BRANCHEMENT = valeur sur origin/main + 1 ; VERSION_JOURNAL_LMNP non touchée.",
+        "fait": true,
+        "preuve": "code 1896f50a ; tests/d6-ouverture-havre-1.test.js, compta-lotA77lh, d6-gerant-havre-1, compta-lot51e : 56/56 (essais) ; 11 fichiers voisins 176/176 ; relecteur 43/43 ; relecture ae91ba7f6301ce338 « pro », 0 grave"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Cas réel : compte rendu de janvier du gérant sans récapitulatif connu en base, texte gardé qui ne place pas le solde précédent (placeDuFait rend le document, page et ligne null), toutes les autres conditions du lot 1 remplies",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « lot d6-ouverture-havre-2 : texte gardé qui ne place pas la ligne = pièce au niveau du document ; document inconnu ou exploitant illisible : aucune écriture, jamais sans pièce » (texte gardé faux : une écriture, piece_ref.doc rempli, page et ligne null) et tests/compta-lotA77lh.test.js « virements imprimés, acompte du propriétaire et honoraires des mois soldés : reliés ; montants, comptes, dates et soldes identiques ; rien d'autre ne change » (pièces sans page ni ligne : une écriture gerant-ouverture, cause « ouverture à reprendre des à-nouveaux » absente) : réussis ; 56/56 verts (TZ=Europe/Paris node --test, 4 fichiers, 27/12/2026), sur données inventées ; balance du 467 = attendu et résultat inchangé prouvés par tests/d6-ouverture-havre-1.test.js « cas réel : solde précédent dû par le gérant, versé début janvier, à-nouveaux sans lui : 467 débité, 108 crédité au 1er janvier, prouvée, pièce du compte rendu » pour la même écriture ; vrai jeu LMNP 2025 non essayé ici : à voir en ligne (controle_en_ligne), aucun montant dans le dépôt"
+      },
+      {
+        "cas": "Document connu sans page : texte gardé absent pour ce compte rendu",
+        "fait": true,
+        "preuve": "tests/compta-lotA77lh.test.js « virements imprimés, acompte du propriétaire et honoraires des mois soldés : reliés ; montants, comptes, dates et soldes identiques ; rien d'autre ne change » : jeu sans texte gardé (textes: {}), une écriture d'ouverture, pièce au niveau du document (page null) : réussi ; 56/56 verts (TZ=Europe/Paris node --test, 4 fichiers, 27/12/2026), sur données inventées ; essai ponctuel hors dépôt (/tmp/d6c-adhoc/essai.mjs, mêmes aides que les tests, 27/12/2026) : textes absents → 1 écriture, piece_ref doc CR, page et ligne null, statut prouvé"
+      },
+      {
+        "cas": "Document inconnu : fait mal formé ou document absent de la base (placeDuFait rend null)",
+        "fait": false,
+        "raison": "tests/d6-ouverture-havre-1.test.js « lot d6-ouverture-havre-2 : texte gardé qui ne place pas la ligne = pièce au niveau du document ; document inconnu ou exploitant illisible : aucune écriture, jamais sans pièce » : place null, doc vide ou absent → aucune écriture, raison « document du solde précédent inconnu » : réussi ; 56/56 verts (TZ=Europe/Paris node --test, 4 fichiers, 27/12/2026), sur données inventées. essai ponctuel hors dépôt (/tmp/d6c-adhoc/essai.mjs, mêmes aides que les tests, 27/12/2026) : fait mal formé → aucune écriture, causes « ouverture à reprendre des à-nouveaux » et « ouverture du compte du gérant non passée : document du solde précédent inconnu » : conforme ; MAIS document absent de la base (docs du jeu vidés) → aucune écriture, cause d'aujourd'hui gardée, raison dite « versement du solde précédent non relié à la banque » et non « document du solde précédent inconnu » (le refus du versement, plus tôt dans l'ordre du lot 1, passe avant) : la raison attendue mot pour mot n'est pas donnée pour ce sous-cas ; jamais d'écriture sans pièce — document absent de la base : rien n'est écrit (aucun chiffre faux), mais la raison dite est « versement du solde précédent non relié à la banque » (ordre des refus du lot 1 gardé, cas 7) au lieu de « document du solde précédent inconnu » ; FAIBLE de la relecture, à reprendre au lot de fond (page et ligne notées à la lecture)"
+      },
+      {
+        "cas": "Page et ligne connues comme avant",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « cas réel : solde précédent dû par le gérant, versé début janvier, à-nouveaux sans lui : 467 débité, 108 crédité au 1er janvier, prouvée, pièce du compte rendu » : écriture avec piece_ref = placeDuFait (page et ligne remplies), journal, date, source, statut, montants inchangés : réussi (test du lot 1, non modifié) ; 56/56 verts (TZ=Europe/Paris node --test, 4 fichiers, 27/12/2026), sur données inventées"
+      },
+      {
+        "cas": "Texte gardé qui ne correspond pas : empreinte différente de texte_sha, ou montant écrit à la position du fait différent du montant lu",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « lot d6-ouverture-havre-2 : texte gardé qui ne place pas la ligne = pièce au niveau du document ; document inconnu ou exploitant illisible : aucune écriture, jamais sans pièce » : texte gardé faux (empreinte différente de texte_sha) → écriture au niveau du document : réussi ; 56/56 verts (TZ=Europe/Paris node --test, 4 fichiers, 27/12/2026), sur données inventées ; essai ponctuel hors dépôt (/tmp/d6c-adhoc/essai.mjs, mêmes aides que les tests, 27/12/2026) : montant écrit à la position du fait différent (empreinte refaite) → placeDuFait rend doc CR page et ligne null, une écriture, montants = solde précédent lu (12300 inventé), jamais celui du texte"
+      },
+      {
+        "cas": "Deux passages : calcul relancé, ou même écriture reçue deux fois",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « deux passages : calcul relancé = une seule écriture par gérant et par an ; même source reçue deux fois : refusée par le journal » : réussi (non modifié) ; 56/56 verts (TZ=Europe/Paris node --test, 4 fichiers, 27/12/2026), sur données inventées"
+      },
+      {
+        "cas": "Document connu mais une autre condition du lot 1 manque (versement non relié, à-nouveaux portant le solde, compte de l'exploitant illisible…)",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « versement du solde précédent absent de la banque, d'un autre montant, hors délai, non vérifié au classement : aucune écriture, raison dite, solde attendu inchangé », « à-nouveaux portant ce montant en 411, 467 ou 512 sur un autre compte : aucune écriture, raison dite », « à-nouveaux absents (non lus) : aucune écriture, raison dite, famille incomplète comme avant » et « lot d6-ouverture-havre-2 : texte gardé qui ne place pas la ligne = pièce au niveau du document ; document inconnu ou exploitant illisible : aucune écriture, jamais sans pièce » (exploitant illisible) : réussis, raisons du lot 1 inchangées ; 56/56 verts (TZ=Europe/Paris node --test, 4 fichiers, 27/12/2026), sur données inventées"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/d6-ouverture-havre-1.test.js « pannes : jeu illisible ou d'une autre version : famille refusée comme avant, aucune écriture d'ouverture » et « lot d6-ouverture-havre-2 : texte gardé qui ne place pas la ligne = pièce au niveau du document ; document inconnu ou exploitant illisible : aucune écriture, jamais sans pièce » (texte gardé illisible → pièce au niveau du document, page et ligne null) : réussis ; 56/56 verts (TZ=Europe/Paris node --test, 4 fichiers, 27/12/2026), sur données inventées",
+      "service_sature": "sans objet, comme le dit la fiche : fonctions pures sans réseau, aucun appel nouveau ; rien à essayer",
+      "donnee_absente": {
+        "fait": false,
+        "raison": "texte gardé absent : tests/compta-lotA77lh.test.js « virements imprimés, acompte du propriétaire et honoraires des mois soldés : reliés ; montants, comptes, dates et soldes identiques ; rien d'autre ne change » réussi, écriture au niveau du document ; autres données absentes : tests/d6-ouverture-havre-1.test.js « à-nouveaux absents (non lus) … » réussi, raisons du lot 1 ; 56/56 verts (TZ=Europe/Paris node --test, 4 fichiers, 27/12/2026), sur données inventées. essai ponctuel hors dépôt (/tmp/d6c-adhoc/essai.mjs, mêmes aides que les tests, 27/12/2026) : document du compte rendu absent de la base → rien d'écrit, mais la raison dite est « versement du solde précédent non relié à la banque », pas « document du solde précédent inconnu » (ordre des refus du lot 1) — même raison que le cas « document inconnu » : rien écrit, raison moins précise"
+      }
+    },
+    "preuve_de_fin": [
+      {
+        "point": "Tests écrits avant le code, à 0 échec (tests/d6-ouverture-havre-1.test.js, cas neufs et lignes nommées) : document connu sans page ni ligne → écriture prouvée au 1er janvier, piece_ref = document avec page et ligne null, montant = solde précédent lu, balance du 467 = f.attendu ; document inconnu → rien, raison « document du solde précédent inconnu » ; page et ligne connues → écriture identique à celle d'avant le lot ; tests du lot 1 et des gérants verts sans autre ligne changée que celles nommées ; essai sur le vrai jeu LMNP 2025 en lecture seule : ouverture du gérant écrite (oui/non), 467 au 31/12 égal au solde imprimé de fin au reste près dit à part, résultat inchangé, sans montant dans le dépôt ; après mise en ligne, controle_en_ligne : cause « page et ligne … » absente du passage.",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js, compta-lotA77lh, d6-gerant-havre-1, compta-lot51e : 56/56 (essais) ; 11 fichiers voisins 176/176 ; relecteur 43/43 ; npm test complet : voir tests"
+      },
+      {
+        "point": "vrai jeu 2025",
+        "fait": false,
+        "raison": "à voir en ligne après le prochain passage LMNP 2025 (controle_en_ligne), aucun montant dans le dépôt"
+      }
+    ],
+    "tests": "tests/d6-ouverture-havre-1.test.js, compta-lotA77lh, d6-gerant-havre-1, compta-lot51e : 56/56 (essais) ; 11 fichiers voisins 176/176 ; relecteur 43/43 ; npm test complet : 4 échecs PDF du poste (pdfjs-dist absent), aucun lié au lot",
+    "retour_arriere": "git revert de 1896f50a (code et lignes de version) avec sa fiche ; aucune donnée en base réécrite, le calcul suivant refait le journal",
+    "controle_en_ligne": "après le prochain passage LMNP 2025, lecture seule : base-journal-lmnp:2025 porte une écriture de source gerant-ouverture|2025|<gérant> au journal PG, pièce = compte rendu de janvier (page et ligne possiblement null) ; la balance du 467 du gérant égale le solde imprimé de fin ; la cause « ouverture à reprendre des à-nouveaux » disparaît ; résultat inchangé"
+  }
+}

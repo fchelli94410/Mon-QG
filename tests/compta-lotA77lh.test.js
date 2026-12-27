@@ -29,7 +29,8 @@ test('virements imprimés, acompte du propriétaire et honoraires des mois sold�
   const nus = (j) => j.ecritures.map((e) => [e.source, e.date, e.journal, e.lignes.map((l) => [l.compte, l.debit, l.credit])]), soldes = (j) => Object.entries(j.balance).map(([k, y]) => [k, y.debit, y.credit, y.solde]); assert.deepEqual(nus(c.j), nus(c.j0)); assert.deepEqual(soldes(c.j), soldes(c.j0));
   const autres = c.j.ecritures.filter((e) => e.source.startsWith('gerant|') && !/gestion$|honoraires$/.test(e.lib)); assert.equal(autres.length, 12); assert.ok(autres.every((e) => e.lignes.every((l) => l.statut === 'a-prouver' && /virement à rapprocher/.test(l.raison))));
   for (const l of c.g.od.filter((o) => o.statut === 'reliee').flatMap((o) => o.lignes)) { assert.equal(l.raison, null); assert.equal('causes' in l, false); }
-  assert.ok(famille(c).causes.includes('ouverture à reprendre des à-nouveaux')); assert.ok(c.g.od.every((o) => o.piece_ref.page === null)); // document connu, page et ligne non lues
+  { const ouv = c.g.od.filter((o) => o.source.startsWith('gerant-ouverture|')); assert.equal(ouv.length, 1); assert.ok(!famille(c).causes.includes('ouverture à reprendre des à-nouveaux')); } // lot d6-ouverture-havre-2 : ouverture au niveau du document
+  assert.ok(c.g.od.every((o) => o.piece_ref.page === null)); // document connu, page et ligne non lues
 });
 
 test('règlement du solde de l\'année d\'avant : relié ; solde du 1er janvier ni nul ni réglé : aucun mois soldé, virements imprimés reliables ; 1er janvier à zéro : soldé', () => {
