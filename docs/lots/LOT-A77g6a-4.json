@@ -6,9 +6,9 @@
  "verdict": "pro",
  "graves": 0,
  "base": "dc0d195781281d1714e8daef46ccf61a678c7a12",
- "relu": "7b54f8fe92e88b64401300f46244979cd319f02d",
+ "relu": "bb636c7237cfaa743b5ecf744a55ff670aceaffb",
  "rapport": "docs/lots/LOT-A77g6a-4-relecture.md",
- "rapport_sha256": "10e397e60b8f09b2fc5ce2d4c044c433e33ea34583c9be0f5e2abc5add82cea6",
+ "rapport_sha256": "bfa3be191a3fc165c8d47005098c3d6124dcb93e3ba9490e719b0ee1f031897c",
  "refus": [],
  "regles_comptables": "aucune : contrôle de la recherche des dettes et retrait prudent d'une dette (jamais d'ajout) ; aucune écriture nouvelle, aucun choix comptable nouveau",
  "fin": {
