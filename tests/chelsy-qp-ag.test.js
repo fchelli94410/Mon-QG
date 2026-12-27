@@ -95,6 +95,19 @@ test('qp-ag-3 : tout lu → OD datée du jour de l\'AG, produit « prouve », co
   assert.deepEqual(r.statuts, [{ sci: 's1', statut: 'prouve', raison: o.lignes[1].raison, comptes: ['761000'] }]);
 });
 
+test('qp-ag-sci-compte-2 (lot chelsy-sci-compte-2, cas 19 et 12) : compte courant décidé → raison de rattachement seule, sur le compte choisi ; non décidé → nature + rattachement ; anti-doublon vu sur le compte du cabinet du FEC N-1', () => {
+  const d = q({ sci: sciCfg({ compte_courant: '467010', compte_cabinet: '455010', decide: true }) }); // inventé
+  assert.equal(d.od.length, 1);
+  assert.match(d.od[0].raison, /^PV de l'AG du 2030-05-15 lu/); assert.doesNotMatch(d.od[0].raison, /nature du compte courant/);
+  assert.deepEqual(d.od[0].lignes.map((/** @type {any} */ l) => [l.compte, l.raison]), [['467010', d.od[0].raison], ['761000', d.od[0].raison]]);
+  // non décidé : la raison de nature reste en tête
+  assert.match(q().od[0].raison, /^nature du compte courant à prouver \(inventé\) ; PV de l'AG/);
+  // même montant passé en N-1 sur le compte du cabinet : vu même quand le compte courant est renvoyé au compte choisi
+  const fec = [{ compte_fec: '455010', champs: { debit: 25000, credit: 0 } }]; // inventé
+  const r = q({ sci: sciCfg({ compte_courant: '467010', compte_cabinet: '455010', decide: true }), fec });
+  assert.equal(r.od.length, 0); assert.equal(q({ sci: sciCfg({ compte_courant: '467010', decide: true }), fec }).od.length, 1);
+});
+
 test('qp-ag-4 : chaque condition manquante → aucune écriture (lot chelsy-qp-ag2), « a-prouver » avec la raison nommée', () => {
   const pas = (/** @type {any} */ o, /** @type {RegExp} */ re) => {
     const r = q(o);

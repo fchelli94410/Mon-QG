@@ -76,6 +76,33 @@ async function donsLus(base, cfg, e, an, comptes) {
 /** clé du fait du don rangée dans les sources du journal @param {any[]} statuts */
 const donLu = (statuts) => { const s = (statuts || []).find((/** @type {any} */ x) => x && x.quoi === 'don' && typeof x.fait === 'string'); return s ? s.fait : null; };
 
+/**
+ * Lot chelsy-sci-compte-2 : FEC du cabinet des exercices od.sci.premier_fec à N-2 (jeux « fec-<e> » actifs, faits du document), pour
+ * l'historique des comptes courants des SCI ; N-1 est déjà lu. Lecture coupée (plus de od.sci.max_fec exercices, ou nombre de faits lus
+ * différent de valeur.lignes du jeu, N-1 compris) : coupe = raison, aucun classement par l'historique. undefined sans réglage
+ * (od.sci.regle_compte) ; jeu absent : exercice manquant (jamais une panne) ; une panne de la base remonte.
+ * @param {any} faits @param {any} cfg @param {string} e @param {number} an @param {any} fe jeu FEC N-1 @param {any[]} fecN1 faits lus de N-1
+ */
+export async function fecHistorique(faits, cfg, e, an, fe, fecN1) {
+  const S = cfg.od && cfg.od.sci;
+  if (!S || typeof S.regle_compte !== 'string' || !S.regle_compte) return undefined;
+  const premier = Number.isInteger(S.premier_fec) ? S.premier_fec : an - 1, max = Number.isInteger(S.max_fec) && S.max_fec > 0 ? S.max_fec : 1;
+  /** @type {Record<string, any[]>} */ const lus = {};
+  /** @type {string[]} */ const cles = fe ? [fe.cle] : [];
+  const n1 = fe && fe.valeur && Number.isInteger(fe.valeur.lignes) && fecN1.length !== fe.valeur.lignes ? `FEC ${an - 1} : ${fecN1.length} faits lus pour ${fe.valeur.lignes} lignes du jeu` : null;
+  if (an - premier > max) return { lus, cles, coupe: `max_fec dépassé (${an - premier} exercices de FEC pour ${max})` };
+  if (n1) return { lus, cles, coupe: n1 };
+  for (let k = an - 2; k >= premier; k--) {
+    const j = await faits.jeuActif(`fec-${e}`, k).catch(jeuPerdu);
+    if (!j || !j.valeur || !j.valeur.doc) continue;
+    const fs = (await faits.faitsDuDoc('fec', j.valeur.doc, { max: LIGNES_FEC_MAX })).map(([, v]) => v);
+    if (!Number.isInteger(j.valeur.lignes) || fs.length !== j.valeur.lignes) return { lus, cles: [...cles, j.cle], coupe: `FEC ${k} : ${fs.length} faits lus pour ${j.valeur.lignes} lignes du jeu` };
+    lus[String(k)] = fs; cles.push(j.cle);
+  }
+  return { lus, cles, coupe: null };
+}
+const LIGNES_FEC_MAX = 50000; // même plafond que api/_compta_base.js › lignesFec
+
 /** marque de fin sans son jeu = jeu absent ; une panne de base reste une panne @param {any} x */
 const jeuPerdu = (x) => { if (/: jeu .* introuvable$/.test(String(x && x.message))) return null; throw x; };
 
@@ -110,6 +137,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const vu = d.controle ? await d.controle(an, E, { releves: rl, classement: cl }) : null; // lot provisoire-depuis-base-2 : sur les jeux lus ici, avant tout calcul
   if (vu && !vu.ok) return vu;
   const fec = fe && fe.valeur && fe.valeur.doc ? (await faits.faitsDuDoc('fec', fe.valeur.doc)).map(([, v]) => v) : [];
+  const fecHisto = await fecHistorique(faits, cfg, e, an, fe, fec); // lot chelsy-sci-compte-2
   const cite = ouverture ? await glCite(an, e, cfg, ouverture, faits) : null; // lots detail-408-ouverture-1 et cca-ouverture-1
   // lignes de banque du 1er trimestre de N+1 (paiements d'après le 31/12) des comptes de l'entité, version du lecteur en vigueur
   const comptes = comptesDe(E).map((c) => c.id);
@@ -143,7 +171,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   // lot reprise-n1-2 : sans ouverture rangée, chaque solde de départ est jugé contre la plaquette N-1 et son texte rangés en base ; absents = à prouver
   const lN1 = ouverture ? null : await faits.jeuActif(`liasse-${e}`, an - 1);
   const repriseN1 = ouverture ? undefined : { liasse: lN1 && lN1.valeur, plaquette: await textePlaquette(lN1 && lN1.valeur, faits), libelles: Object.fromEntries(Object.entries((fe && fe.valeur && fe.valeur.totaux) || {}).map(([k, t]) => [k, t && t.lib])) };
-  const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: glSur && glSur.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: invSur && invSur.valeur, ventes, jur: jur && jur.valeur, ...(tiers !== undefined ? { tiers } : {}), ...(dons ? { dons } : {}), assureurs, ecrituresGl, ouverture, gl408: cite ? cite.e408 : undefined, gl486: cite ? cite.e486 : undefined, glOuverture: cite ? cite.toutes : undefined, achats, ...(repriseN1 ? { repriseN1 } : {}) }); // lot FCI-B3-78a-2a-1
+  const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: glSur && glSur.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: invSur && invSur.valeur, ventes, jur: jur && jur.valeur, ...(tiers !== undefined ? { tiers } : {}), ...(dons ? { dons } : {}), ...(fecHisto ? { fecHisto } : {}), assureurs, ecrituresGl, ouverture, gl408: cite ? cite.e408 : undefined, gl486: cite ? cite.e486 : undefined, glOuverture: cite ? cite.toutes : undefined, achats, ...(repriseN1 ? { repriseN1 } : {}) }); // lot FCI-B3-78a-2a-1
   // lot VR-1d : le calcul dit « absent » ; un inventaire rangé mais écarté dit sa vraie raison, dans le même point
   if (ecarte) r.statuts = r.statuts.map((/** @type {any} */ s) => (s.quoi === 'écritures d\'inventaire' ? { ...s, raison: ecarte } : s));
   const j = r.journal, c = r.comparaison;
@@ -153,11 +181,12 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const contenu = {
     regle: `journal en partie double de l'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = ${ouverture ? 'ouverture rangée en base' : 'clôture du FEC de N-1'}, OD de fin d'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)`,
     version_code: VERSION_JOURNAL, entite: E, ...(d.provisoire ? { provisoire: true } : {}),
-    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, ...(repriseN1 ? { liasse_n1: lN1 ? lN1.cle : null } : {}), ...(ouverture ? { ouverture: { cle: ouverture.cle, calcul: ouverture.calcul, statut: ouverture.statut, raisons: ouverture.raisons, dits: ouverture.dits } } : {}), gl: gl ? gl.cle : null, ...(cite ? { gl_ouverture: cite.cle } : {}), ...(achats && achats.cle ? { achats: achats.cle } : {}), dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, inventaire: invSur ? invSur.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, ...(donLu(r.statuts) ? { don: donLu(r.statuts) } : {}), suivants: suivants.length, ...(tiers && tiers.lignes ? { tiers: tiers.lignes.length } : {}) },
+    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, ...(repriseN1 ? { liasse_n1: lN1 ? lN1.cle : null } : {}), ...(ouverture ? { ouverture: { cle: ouverture.cle, calcul: ouverture.calcul, statut: ouverture.statut, raisons: ouverture.raisons, dits: ouverture.dits } } : {}), gl: gl ? gl.cle : null, ...(cite ? { gl_ouverture: cite.cle } : {}), ...(achats && achats.cle ? { achats: achats.cle } : {}), dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, inventaire: invSur ? invSur.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, ...(donLu(r.statuts) ? { don: donLu(r.statuts) } : {}), ...(fecHisto ? { fec_historique: fecHisto.cles } : {}), suivants: suivants.length, ...(tiers && tiers.lignes ? { tiers: tiers.lignes.length } : {}) },
     ecritures: ecrituresRangees(j.ecritures),
     preuves_lignes: true, // lot e48-calc : preuve de chaque ligne gardée (preuve pièce + banque de chaque case, compta/preuves/preuve-case.js) ; absent = ancien rangement
     balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: doute ? [...r.statuts, { quoi: 'grand livre du cabinet', statut: 'a-prouver', raison: doute, comptes: [] }] : r.statuts, comparaison: d.provisoire ? null : c,
-    ...(controleOuverture ? { controle_ouverture: controleOuverture } : {})
+    ...(controleOuverture ? { controle_ouverture: controleOuverture } : {}),
+    ...(Array.isArray(r.comptes_sci) ? { comptes_sci: r.comptes_sci } : {}) // lot chelsy-sci-compte-2 : compte courant de chaque SCI (choisi ou du cabinet)
   };
   const mot = d.provisoire ? `journal-provisoire-${e}` : `journal-${e}`; // provisoire : jeu à part, aucun lecteur du journal ne le trouve
   const jeu = /** @type {[string, any]} */ ([cleJeu(mot, an, contenu), contenu]);

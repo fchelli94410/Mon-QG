@@ -336,6 +336,20 @@
       "auteur": "fil Claude « Vérifier Chelsy 2025 »",
       "date_texte": "2025-01-01",
       "passage": "Le compte 455 « Associés - Comptes courants » enregistre à son crédit le montant des fonds mis ou laissés temporairement à la disposition de l'entité par les associés.",
+      "premiere_annee": "2025",
+      "remplacee_par": "chelsy-sci-compte-2"
+    },
+    {
+      "id": "chelsy-sci-compte-2",
+      "date": "2026-12-27",
+      "choix": "Compte courant d'une SCI réglée (od.sci.liste) dont l'entité détient des parts lues pour l'exercice, jugé au 31/12 sur le solde du journal de l'appli, règle (A) de l'expert : (1) historique du compte ligne par ligne (FEC du cabinet lus + journal de l'année), solde cumulé après chaque écriture ; (2) repère = date de la dernière écriture où le solde cumulé est ≤ 0 (à défaut, dernier à-nouveau ≤ 0 lu ; ouverture du compte à 0 si elle est lue) ; (3) fonds versés = somme des débits du compte dont toutes les contreparties de l'écriture sont des banques de l'entité (banques_fec), APRÈS le repère ; (4) solde de clôture débiteur S : fonds versés = 0 → subdivision de 467 propre à la SCI (2033-A 072) ; fonds versés ≥ S → 2674 propre à la SCI (2033-A 040, 2033-C cadre I) ; 0 < fonds versés < S → « à prouver » R-MIXTE (le partage min(S, fonds versés) / reste de l'expert n'est PAS appliqué dans ce lot : convention sans texte, réserve (a)) ; solde créditeur → subdivision de 468 propre à la SCI (2033-A 175) si la SCI n'est pas associée de l'entité, jamais 267 ; (5) premier exercice lu ouvert débiteur et aucun solde ≤ 0 ensuite → « à prouver : historique du compte depuis son ouverture » (R-HISTO). Jamais 455 pour une SCI qui n'est pas associée de l'entité ; jamais 451 ni 458. Parts ou associés non lus → compte du cabinet gardé, « à prouver » avec la raison. Le montant ne change pas : seul le numéro de compte (et donc la case du bilan) change ; aucun effet sur le résultat ni l'IS.",
+      "source": "PCG (règlement ANC 2014-03, version au 1er janvier 2025, texte lu dans /tmp/pcg2025.txt) art. 1212-26 (267), art. 1011-5 (compte selon la nature), art. 1214-45 (451, 455, 458), art. 1214-46 dernier alinéa (467 / 468), liste des comptes (2674, 467, 468) ; notice 2033-NOT-SD 2026 (lignes 040 et 072) ; avis d'expert refaire-zero/chelsy/choix-compte-sci-dat-2712.md (27/12/2026, choix 1 et 3, choix 2 remplacé par le « Complément 27/12 : SCI 3 et passage créditeur », règle (A))",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant (agents a2d53e35a981326df et a31ee7ba8f6c37cd1)",
+      "rapport": "docs/lots/LOT-chelsy-sci-compte-2-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »",
+      "date_texte": "2025-01-01",
+      "passage": "Les opérations dont le solde peut être indifféremment soit débiteur, soit créditeur sont comptabilisées à des subdivisions ouvertes sous le compte 467 « Divers comptes débiteurs et produits à recevoir » ou le compte 468 « Divers comptes créditeurs et charges à payer ». (art. 1214-46, dernier alinéa)",
       "premiere_annee": "2025"
     },
     {

@@ -728,6 +728,46 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     ],
     hors_regle: []
   },
+  'chelsy-sci-compte-2': {
+    essais: [
+      'parts de l\'entité non lues pour l\'exercice : compte du cabinet gardé, R-PARTS',
+      'solde jugé = solde du compte au journal de l\'appli (balance du premier passage)',
+      'chaîne des à-nouveaux rompue entre deux FEC lus : historique coupé, R-HISTO',
+      'solde de départ de N ni tiré du FEC N-1 ni d\'une ouverture rangée : R-HISTO, jamais un 0 pris pour repère',
+      'solde de l\'historique différent du solde jugé : R-HISTO',
+      'repère = la DERNIÈRE écriture au solde cumulé ≤ 0, jamais la première',
+      'sans écriture ≤ 0, repère = dernier à-nouveau ≤ 0 lu',
+      'à-nouveau de chaque exercice lu compté (le dernier à-nouveau ≤ 0, pas le premier)',
+      'débit dont la contrepartie est une banque de la liste = fonds versés',
+      'TOUTES les contreparties créditrices sur une banque : écriture mêlée ou banque hors liste, R-ECRITURE',
+      'débit contre un compte hors banques et hors contreparties admises : R-ECRITURE',
+      'fonds versés comptés APRÈS le repère seulement',
+      'fonds versés nuls : subdivision 467 de la SCI, R-467',
+      'fonds versés égaux au solde : 2674 de la SCI (≥, pas >)',
+      'fonds versés entre 0 et le solde : à prouver R-MIXTE, aucun partage',
+      'solde créditeur, SCI non associée : subdivision 468 de la SCI, R-468',
+      'solde créditeur jamais jugé par les fonds versés (jamais 267)',
+      'SCI associée de l\'entité (nom d\'une source nommée, égal après normaliserNom) : 455 gardé, R-ASSOCIEE',
+      'personne morale associée hors de la liste fermée associes_non_sci : R-ASSOCIES',
+      'nom d\'associé comparé à égalité stricte, jamais « commence par »',
+      'premier exercice lu ouvert débiteur sans solde ≤ 0 ensuite : R-HISTO avec ce qui manque',
+      'compte choisi : toutes les lignes du compte du cabinet (455) renvoyées à la subdivision, plus rien en 455',
+      'compte décidé retiré ENSEMBLE des comptes à prouver et des alternatives',
+      'subdivisions réglées en 467, 468 et 2674 seulement (jamais 451 ni 458)',
+      'associés des statuts différents de ceux de l\'attestation : compte du cabinet gardé, R-ASSOCIES',
+      'attestation non signée : R-ASSOCIES',
+      'à prouver : compte du cabinet gardé avec ses autres comptes possibles',
+      'décision à prouver : réglage inchangé (rien n\'est renvoyé)',
+      'écart au grand livre « expliqué » (présentation) seulement à solde égal',
+      'liasse lue sur les décisions du jeu journal : le compte décidé ne rend plus « à prouver » les cases du bilan, 173 vers 175',
+      'borne IS identique quel que soit l\'état du point « compte SCI »',
+      'compte courant de SCI en 2674 jamais lu comme un titre hors SCI'
+    ],
+    sans_code: [],
+    hors_regle: [
+      'règle (A) de l\'expert :'
+    ]
+  },
   'chelsy-sci-compte': {
     essais: [
       'le réglage inscrit le 455000 (compte courant d\'une SCI) aux comptes à prouver',
