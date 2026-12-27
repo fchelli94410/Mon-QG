@@ -2,7 +2,7 @@ Verdict : pro
 
 Lot g4-banque-2 (étape 77, morceau g4, second petit lot), relu par un agent indépendant (a3d7b51a84f3a15a6) en lecture seule.
 Base : c31aceb3913b905550569d7be7644215af60fc9a
-Relu : 49af6fd6f99eb7ed1c81115ddafadfbcc14e3bed (essais ensuite dans 0a0c07c0, docs seulement)
+Relu : 0a0c07c057a431b8ad3d37d1037ab75184d79932 (essais, docs seulement ; code relu 49af6fd6f99eb7ed1c81115ddafadfbcc14e3bed)
 
 GRAVE : aucun. MOYEN : aucun.
 FAIBLE :
