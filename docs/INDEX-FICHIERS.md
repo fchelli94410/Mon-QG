@@ -543,6 +543,10 @@
 | `public/ecarts-constates.css` | 23/12 (lot EC-2) : s'ajoute à `sans-justificatif.css` : libellés entiers, filtre par entité |
 | `public/ecarts-constates.js` | 23/12 (lot EC-2) : écran « Écarts constatés » : un écart à la fois, valider malgré l'écart, pas un écart ou plus tard ; liste des choix, annulables ; liste relue après chaque envoi |
 | `public/ecarts-constates-regles.js` | 23/12 (lot EC-2) : règles pures de cet écran : file, titres, phrase de risque, corps envoyé, message après un envoi, groupes, fin |
+| `public/justificatifs.html` | 27/12 (lot choix-groupe-2) : page `/justificatifs?an=` : charge les règles, l'écran et ses feuilles de style |
+| `public/justificatifs.css` | 27/12 (lot choix-groupe-2) : s'ajoute à `sans-justificatif.css` : lignes à cocher, deux nombres côte à côte (maquette acceptée le 27/12) |
+| `public/justificatifs.js` | 27/12 (lot choix-groupe-2) : écran « Justificatifs » : dépenses à trier par groupe, un choix pour les lignes cochées, « Plus tard », choix enregistrés annulables groupe par groupe ; liste relue après chaque envoi |
+| `public/justificatifs-regles.js` | 27/12 (lot choix-groupe-2) : règles pures de cet écran : groupes, ordre, lignes cochées d'avance, natures communes, corps envoyé, choix enregistrés |
 | `public/sans-justificatif.html` | 23/12 (lot SJ-3) : page `/sans-justificatif?an=` : charge les règles, l'écran et sa feuille de style |
 | `public/sans-justificatif.css` | 23/12 (lot SJ-3) : style de l'écran « Justificatifs manquants » (maquette validée, même charte que « Papiers à valider ») |
 | `public/sans-justificatif.js` | 23/12 (lot SJ-3) : écran « Justificatifs manquants » : une dépense à la fois, valider sans justificatif, ne pas compter ou plus tard ; liste des choix, annulables ; envoi non confirmé dit |
@@ -944,6 +948,7 @@
 | `tests/compta-accueil.test.js` | Page /compta, onglet accueil : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
 | `tests/compta-papiers.test.js` | Page /compta, onglet papiers : chaque chiffre égal à sa liste, actions et décisions, « à vérifier » si champ absent, détails repliés (tests de l'ex-onglet Comptes repris), texte échappé |
 | `tests/ecarts-constates-ecran.test.js` | 23/12 (lot EC-2) : règles de l'écran « Écarts constatés », puis parcours dans Chromium sur trois tailles avec la vraie route et des écarts inventés |
+| `tests/justificatifs-ecran.test.js` | 27/12 (lot choix-groupe-2) : règles de l'écran « Justificatifs », puis parcours dans Chromium sur trois tailles avec la vraie route et un monde inventé |
 | `tests/sans-justificatif-ecran.test.js` | 23/12 (lot SJ-3) : règles de l'écran « Justificatifs manquants », puis parcours dans Chromium sur trois tailles avec la vraie route et un monde inventé |
 | `tests/ecarts-constates.test.js` | 23/12 (lot EC-1) : écarts constatés, choix, refus et pannes, sur une base en mémoire et des lignes inventées |
 | `tests/compta-lotA77g5.test.js` | 24/12 (lot A77g5) : comptes non suivis : réponses, refus, sessions des robots, dates, liste changée ou mal faite, pannes, cohérence de la vraie liste ; tout est inventé |

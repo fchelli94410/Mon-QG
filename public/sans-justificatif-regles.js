@@ -29,7 +29,7 @@
     'beneficiaire-inconnu': 'la banque ne prouve pas qui est payé ni pour quoi : la facture ou le reçu est nécessaire', 'marchand-a-rembourse': 'ce marchand a fait un remboursement ensuite : la facture et l’avoir sont nécessaires',
     'livraison-inconnue': 'l’adresse de livraison n’est pas connue : la commande ou la facture est nécessaire',
     'deja-en-charge-possible': 'une charge du même montant est déjà comptée', 'a-immobiliser-possible': 'le montant est trop élevé pour cette nature : la facture est nécessaire', 'nature-sans-compte': 'la facture est nécessaire pour cette nature',
-    'nature-refusee': 'cette nature n’est pas permise pour cette dépense', 'a-regarder': 'la recherche du justificatif a changé', 'reglages-absents': 'les réglages comptables manquent'
+    'nature-refusee': 'cette nature n’est pas permise pour cette dépense', 'a-regarder': 'la recherche du justificatif a changé', 'choix-change': 'un autre choix est déjà enregistré pour cette dépense', 'groupe-change': 'la dépense a changé de groupe', 'demande-illisible': 'la demande est illisible', 'reglages-absents': 'les réglages comptables manquent'
   };
   const raison = (code) => (Object.hasOwn(RAISONS, code) ? RAISONS[code] : INCONNU);
 
@@ -131,7 +131,7 @@
 
   /** refus rendus par la route avant toute écriture : les seuls où « pas enregistré » est sûr */
   const AVANT_ECRITURE = ['sauvegarde', 'decisions-illisibles', 'occupe'];
-  const CHANGEE = ['a-regarder', 'ligne-inconnue'];
+  const CHANGEE = ['a-regarder', 'ligne-inconnue', 'choix-change', 'groupe-change'];
   /**
    * Ce que veut dire une réponse à un envoi. « ko » : le serveur dit que rien n'est enregistré ; « incertain » : on ne sait pas.
    * @param {number} statut 0 = pas de réponse @param {any} j corps lu, ou null
