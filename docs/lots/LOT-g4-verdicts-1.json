@@ -2,13 +2,13 @@
   "lot": "g4-verdicts-1",
   "objet": "Étape 77, g4 : causes des lignes « pièce attendue » du journal LMNP",
   "auteur": "session_01Veurioioo6HnbMKp4TJQF2",
-  "relecteur": "acc8231a117e387d9 (code) ; avis avant code a1b5b5e60fd861ba4 (non), aa2aa1a7a0d66176b (pro)",
+  "relecteur": "acc8231a117e387d9 (code), a05cb43ec4fad555b (fusion de la recette) ; avis avant code a1b5b5e60fd861ba4 (non), aa2aa1a7a0d66176b (pro)",
   "verdict": "pro",
   "graves": 0,
   "base": "cce05063940b493ddc6760527b469569871d24d1",
-  "relu": "300dd9e55c8ef4e1aa027c7c5ac807c5ee3dc55a",
+  "relu": "204e4658bc62c4605eaac3af357e38c79e1a80f9",
   "rapport": "docs/lots/LOT-g4-verdicts-1-relecture.md",
-  "rapport_sha256": "831c3155938eb25e856bdd9c17bbb4012f6def67ae247828cdfa67fb543a3e3c",
+  "rapport_sha256": "b2582fec23c6740cc5254cb0a06f68728449a08a6b5216c9ae0c1d21eab4b12b",
   "refus": [],
   "regles_comptables": "aucune : le lot ne change ni compte, ni montant, ni statut ; il nomme par un code de la liste fermée config/causes.json la raison déjà écrite d'une ligne à prouver",
   "fin": {
@@ -146,7 +146,7 @@
       "service_sature": "sans objet : fonctions pures, sans réseau",
       "donnee_absente": "tests/g4-verdicts-1.test.js cas 16 : verdicts absents ou périmés → controle-non-fait sur chaque ligne « pièce attendue » ; config/causes.json lu au chargement de compta/preuves/causes.js (inchangé)"
     },
-    "tests": "npm test sur ce poste : tout vert sauf 4 tests d'image et de polices PDF (paquet pdfjs-dist absent du poste, sans lien avec le lot, joués en recette) ; tests/g4-verdicts-1.test.js 14/14 ; eslint et tsc sans erreur ; égalité des journaux d'essai hors causes (copie hors dépôt de scripts/egalite-journal-lmnp.mjs)",
+    "tests": "npm test sur ce poste : tout vert sauf 4 tests d'image et de polices PDF (paquet pdfjs-dist absent du poste, sans lien avec le lot, joués en recette) ; tests/g4-verdicts-1.test.js 14/14 ; eslint et tsc sans erreur ; égalité des journaux d'essai hors causes (copie hors dépôt de scripts/egalite-journal-lmnp.mjs) ; après la fusion de la recette : 138 fichiers de test liés au journal LMNP, aux verdicts et aux causes, 2207 réussis, 0 échec ; eslint, tsc et scripts tests/*.mjs verts",
     "retour_arriere": "git revert des commits du lot : le champ causes est seulement ajouté, aucun lecteur ne dépend encore de lui pour les lignes de banque",
     "controle_en_ligne": "après le prochain passage LMNP 2025 du robot, lire base-journal-lmnp:2025 en lecture seule : version journal-lmnp-20 ; chaque ligne dont la raison contient « pièce attendue » a une cause (nature-non-lue, paiement-non-trouve ou montant-incertain), aucune autre ligne de banque n'a de cause ; balance et raisons égales au passage d'avant"
   }
