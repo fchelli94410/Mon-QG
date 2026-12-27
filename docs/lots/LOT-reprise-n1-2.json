@@ -5,6 +5,7 @@
  "relecteur": "agents a615ef1af120bb3e4, af19ca920004293d2 et a74e3c780e459a5fd (pro), indépendants, lecture seule",
  "verdict": "pro",
  "graves": 0,
+ "refus": [],
  "regles_comptables": [
   "a-nouveau-repris-bilan-approuve"
  ],
