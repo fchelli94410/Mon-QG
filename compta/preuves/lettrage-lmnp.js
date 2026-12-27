@@ -7,7 +7,10 @@
 //  - rangé à côté du journal, par la source de chaque ligne : aucune écriture, aucun solde ne change ; statut de la ligne de banque : lettrage-statut.js ;
 //  - Booking : un séjour compris dans une facture et écrit aussi à part = pas de lettre ; gérants : pas encore lettrés, dit ;
 //  - conciergerie : une facture reliée et la ligne de banque qui la règle, lien rendu par journal-conciergerie.js, jamais refait ici.
-// Cas : docs/lancements/LOT-A77lg.json, LOT-A77lk.json et LOT-A77lc.json.
+//  - lot lmnp-attente-en-face-1 : compte d'attente, famille « annulations » : une paire « Opération annulée » rendue par journal-lmnp.js (seule
+//    source de la paire) = un groupe ; mêmes gardes (chaque source une fois au journal sur ce compte, dans un seul groupe, somme nulle) ;
+//    l'autre ligne en face = l'autre source du groupe (aucun champ par ligne) ; ligne sans lettre : la raison de sa ligne au journal.
+// Cas : docs/lancements/LOT-A77lg.json, LOT-A77lk.json, LOT-A77lc.json et LOT-lmnp-attente-en-face-1.json.
 import { createRequire } from 'node:module';
 import { VERSION_ABRITEL } from '../faits/abritel.js';
 import { VERSION_AIRBNB } from '../faits/airbnb.js';
@@ -18,7 +21,7 @@ import { BANQUE_INCOMPLETE } from './somme-due-plateformes.js';
 import { groupesAbritel, groupesBooking } from './versements-abritel-booking.js';
 import { groupesAirbnb } from './versements-airbnb.js';
 
-export const VERSION_LETTRAGE = 'lettrage-lmnp-3';
+export const VERSION_LETTRAGE = 'lettrage-lmnp-4';
 const req = createRequire(import.meta.url);
 /** jeux de factures Booking (réglage de la taxe de séjour) */
 const BOOKING = /** @type {string[]} */ (req('../../config/taxe-tva.json').taxeSejour.plateformes.booking.jeux);
@@ -48,9 +51,14 @@ function groupesConciergerie(id, e) {
   return { raison: null, groupes: f.reglees.map((/** @type {any} */ x) => ({ date: x.date, lignes: [x.source], credits: [x.ligne], recus: [], raison: null })) };
 }
 
+/** famille des paires annulées du compte d'attente */
+export const ANNULATIONS = 'annulations';
+const SANS_RAISON = 'ligne sans raison au journal : rien de lettré en face';
+
 /** groupes d'une plateforme, ou pourquoi il n'y en a pas @param {string} id @param {any} e @returns {{ raison: string | null, groupes: any[] }} */
 function groupesDe(id, e) {
   const non = (/** @type {string} */ raison) => ({ raison, groupes: [] }), jeu = (e.jeux || {})[id];
+  if (id === ANNULATIONS) return Array.isArray(e.annulations) ? { raison: null, groupes: e.annulations.map((/** @type {any} */ a) => ({ date: null, paire: Array.isArray(a && a.sources) ? a.sources.map(String) : [], lignes: [], credits: [], recus: [], raison: null })) } : non('paires annulées non fournies');
   if (JEUX_CONCIERGERIE.includes(id)) return groupesConciergerie(id, e);
   if (!Object.hasOwn(LETTRABLES, id)) return non(PAS_ENCORE);
   if (!jeu) return non('aucun document lu');
@@ -69,8 +77,9 @@ function groupesDe(id, e) {
 /** lettrage d'un compte @param {string} compte @param {string[]} familles @param {any} e */
 function duCompte(compte, familles, e) {
   const { an, journal } = e;
-  /** @type {{ source: string, montant: number, repere: string }[]} */
-  const lignes = journal.ecritures.flatMap((/** @type {any} */ x) => x.lignes.filter((/** @type {any} */ y) => y.compte === compte).map((/** @type {any} */ y) => ({ source: String(x.source), montant: y.debit - y.credit, repere: `${x.date}|${y.debit - y.credit}|${x.piece}`, ouverture: x.origine === 'ouverture' })));
+  /** @type {{ source: string, montant: number, repere: string, date: string, ouverture: boolean, raison: string | null }[]} */
+  const lignes = journal.ecritures.flatMap((/** @type {any} */ x) => x.lignes.filter((/** @type {any} */ y) => y.compte === compte).map((/** @type {any} */ y) => ({ source: String(x.source), montant: y.debit - y.credit, repere: `${x.date}|${y.debit - y.credit}|${x.piece}`, date: String(x.date), ouverture: x.origine === 'ouverture', raison: typeof y.raison === 'string' && y.raison ? y.raison : null })));
+  const annulations = familles.includes(ANNULATIONS);
   const parSource = new Map();
   for (const l of lignes) parSource.set(l.source, [...(parSource.get(l.source) || []), l]);
   const toutes = familles.map((id) => ({ id, ...groupesDe(id, e) })), raisons = new Map();
@@ -78,6 +87,13 @@ function duCompte(compte, familles, e) {
   const prets = [], proprietaires = new Map();
   for (const g of toutes.flatMap((t) => t.groupes)) {
     const manque = /** @type {string[]} */ ([]), trouver = (/** @type {string[]} */ cles, /** @type {string} */ quoi) => { const l = cles.filter((k) => parSource.has(k)); if (l.length !== 1) manque.push(l.length ? 'ligne du versement écrite deux fois' : quoi); return l; };
+    if (g.paire) { // lot lmnp-attente-en-face-1 : paire annulée, deux lignes entières au compte d'attente
+      const sources = g.paire.flatMap((/** @type {string} */ s) => trouver([s], 'autre ligne de l\'annulation absente du journal sur ce compte')), siennes = sources.flatMap((s) => parSource.get(s));
+      const raison = manque[0] || (g.paire.length !== 2 ? 'annulation qui n\'est pas une paire' : new Set(sources).size !== sources.length || siennes.length !== sources.length ? 'ligne en double au journal' : siennes.reduce((t, l) => t + l.montant, 0) === 0 ? null : 'somme de l\'annulation différente de zéro');
+      prets.push({ date: siennes.map((l) => l.date).sort(parTexte)[0] ?? null, sources, raison, ordre: '' });
+      if (!raison) for (const s of new Set(sources)) proprietaires.set(s, (proprietaires.get(s) || 0) + 1);
+      continue;
+    }
     const loyers = g.lignes.flatMap((/** @type {string} */ c) => trouver([`plateforme|${an}|${c}`, `autre-profil|${an}|${c}`, `conciergerie|${an}|${c}`], 'ligne du versement absente du journal sur ce compte'));
     const paiements = [...g.credits.flatMap((/** @type {string} */ c) => trouver([c.replace(/#\d+$/, '')], 'paiement absent du journal sur ce compte')), ...g.recus.flatMap((/** @type {string} */ r) => trouver([`plateforme-paypal|${an}|${r}`], 'paiement absent du journal sur ce compte'))];
     const sources = [...loyers, ...paiements], siennes = sources.flatMap((s) => parSource.get(s));
@@ -98,7 +114,7 @@ function duCompte(compte, familles, e) {
   /** @type {Map<string, { raison: string, lignes: number, montant: number }>} */ const restes = new Map();
   for (const l of /** @type {any[]} */ (lignes)) {
     if (lettrees.has(l.source)) continue;
-    const raison = l.ouverture ? 'à-nouveau : pas relié à un versement de l\'exercice' : raisons.get(l.source) || general || (familles.some((id) => JEUX_CONCIERGERIE.includes(id)) ? SANS_FACTURE : SANS_VERSEMENT), r = restes.get(raison) || { raison, lignes: 0, montant: 0 };
+    const raison = l.ouverture ? 'à-nouveau : pas relié à un versement de l\'exercice' : annulations ? l.raison || raisons.get(l.source) || SANS_RAISON : raisons.get(l.source) || general || (familles.some((id) => JEUX_CONCIERGERIE.includes(id)) ? SANS_FACTURE : SANS_VERSEMENT), r = restes.get(raison) || { raison, lignes: 0, montant: 0 };
     r.lignes += 1; r.montant += l.montant; restes.set(raison, r);
   }
   const sans = [...restes.values()].sort((a, b) => parTexte(a.raison, b.raison)), montant = sans.reduce((t, x) => t + x.montant, 0), solde = journal.balance[compte] ? journal.balance[compte].solde : 0;
@@ -108,8 +124,9 @@ function duCompte(compte, familles, e) {
 
 /**
  * Groupes lettrés de chaque compte d'intermédiaire mouvementé, et ses lignes sans lettre ; jamais une exception.
- * @param {{ an: number, journal: any, comptes: Record<string, string> | null | undefined, jeux: Record<string, { cle: string, valeur: any } | null>, airbnbPrincipal: [string, any][] | null, airbnbAutres: [string, any][][] | null, paypal: any, versementsBooking?: any[] | null, conciergerie?: any[] | null, classement: any[], banque: any[] }} e
- *   journal : résultat de journalLmnp ; comptes : famille → compte 467 ; les autres champs : mêmes entrées que journal-plateformes.js › ecrituresPlateformes ; conciergerie : familles rendues par ecrituresConciergerie
+ * @param {{ an: number, journal: any, comptes: Record<string, string> | null | undefined, jeux: Record<string, { cle: string, valeur: any } | null>, airbnbPrincipal: [string, any][] | null, airbnbAutres: [string, any][][] | null, paypal: any, versementsBooking?: any[] | null, conciergerie?: any[] | null, attente?: any, annulations?: { sources: string[] }[] | null, classement: any[], banque: any[] }} e
+ *   journal : résultat de journalLmnp ; comptes : famille → compte 467 ; les autres champs : mêmes entrées que journal-plateformes.js › ecrituresPlateformes ; conciergerie : familles rendues par ecrituresConciergerie ;
+ *   attente : compte d'attente (cfg.attente) ; annulations : journalLmnp().annulations, paires lettrées sur ce compte
  * @returns {{ version: string, statut: 'provisoire', note: string, erreur?: string, comptes: any[] }}
  */
 export function lettrageLmnp(e) {
@@ -117,6 +134,8 @@ export function lettrageLmnp(e) {
   try {
     const par = new Map();
     for (const [famille, compte] of Object.entries(e.comptes || {}).sort(([a], [b]) => parTexte(a, b))) par.set(String(compte), [...(par.get(String(compte)) || []), famille]);
+    // lot lmnp-attente-en-face-1 : compte d'attente lu à part (cfg.attente), jamais mêlé aux comptes des intermédiaires ; absent ou illisible : rien
+    if (typeof e.attente === 'string' && /^\d{3,}$/.test(e.attente) && !par.has(e.attente)) par.set(e.attente, [ANNULATIONS]);
     const mouvementes = new Set(e.journal.ecritures.flatMap((/** @type {any} */ x) => x.lignes.map((/** @type {any} */ y) => String(y.compte))));
     return { ...tete, comptes: [...par].filter(([c]) => mouvementes.has(c)).sort(([a], [b]) => parTexte(a, b)).map(([compte, familles]) => {
       try { return duCompte(compte, familles, e); } catch { return { compte, familles, raisons: familles.map((/** @type {string} */ famille) => ({ famille, raison: 'calcul impossible' })), groupes: [], sans_lettre: null }; }

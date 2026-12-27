@@ -1,0 +1,156 @@
+{
+ "lot": "reprise-n1-1",
+ "code": "5ce1c9262f312d2f7e6fec5dda17a649073d9e15",
+ "cas": [
+  {
+   "cas": "Compte seul dans sa case du bilan (capital, réserve légale, autres réserves, résultat), case égale à l'euro, PV lu et approuvé",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : capital, réserve et résultat repris ; aucun « prouve » dans la réponse"
+  },
+  {
+   "cas": "Six participations dans la même case, chacune imprimée sur sa ligne du Détail de l'Actif",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : les participations sont reprises chacune sur sa ligne (deux dans l'essai)"
+  },
+  {
+   "cas": "Comptes courants d'associés de sens contraires : débiteurs à l'actif, créditeurs au passif, chacun imprimé dans sa section",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : débiteur jugé à l'actif, créditeur au passif ; la même ligne imprimée dans l'autre section ne suffit pas"
+  },
+  {
+   "cas": "Immobilisation et son amortissement : l'amortissement est imprimé entre parenthèses, dans une autre case que le brut",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : brut et amortissement repris ; amortissement imprimé sans parenthèses refusé"
+  },
+  {
+   "cas": "Report à nouveau débiteur : au passif, montant négatif imprimé entre parenthèses",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : seul dans sa case : repris ; ligne entre parenthèses : repris ; même ligne sans parenthèses : à prouver"
+  },
+  {
+   "cas": "Plusieurs comptes de TVA et de dettes sociales dans la même case, tous imprimés",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : repris ; une ligne de TVA ou de dette absente du détail : à prouver"
+  },
+  {
+   "cas": "Deux fournisseurs (ou deux clients) sous le même compte général : seule la somme est imprimée",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : les deux tiers à prouver avec leur raison ; les autres comptes de la case restent repris"
+  },
+  {
+   "cas": "Un seul fournisseur sous le compte général, à côté des factures non parvenues dans la même case ; la plaquette écrit « collectif fournisseurs » avec un mot de plus que le FEC",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : repris avec le pluriel et le sens ; un autre mot est refusé"
+  },
+  {
+   "cas": "Comptes de banque et placement suivis par un relevé, dans la même case que les intérêts courus",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : banque « non-jugee » ; intérêts courus repris sur leur ligne, à prouver si elle diffère"
+  },
+  {
+   "cas": "Compte renommé entre le cabinet et l'appli (réglage « reprise »)",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : comparé sous l'ancien numéro, rendu sous le nouveau"
+  },
+  {
+   "cas": "Deux comptes du cabinet renommés vers le même compte de l'appli, un seul égal au bilan",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : l'un ou l'autre faux : les deux lignes à prouver ; un des deux absent du journal : à prouver"
+  },
+  {
+   "cas": "Deux comptes de la même case faux de montants opposés : la case est égale, les lignes ne le sont pas",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : les deux à prouver ; c'est aussi l'essai et la panne de la règle dans tests/regles-choix.json"
+  },
+  {
+   "cas": "Montant imprimé seulement dans la colonne de l'année d'avant (compte soldé, variation de cent pour cent), égal par hasard au montant attendu",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : variation de cent pour cent imprimée de deux façons : à prouver"
+  },
+  {
+   "cas": "Nombres collés dans le texte : le montant attendu suivi de trois chiffres peut être le début d'un nombre plus grand",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : accepté si c'est le seul doute de la case et que tout le reste est trouvé, ou si le nombre plus grand dépasse le total égal de la case, sans montant négatif dans la case ni ligne négative inexpliquée dans la section ; sinon à prouver"
+  },
+  {
+   "cas": "Deux comptes au même libellé et au même montant dans la même section, imprimés une seule fois",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : une seule ligne : aucun ; deux lignes : les deux"
+  },
+  {
+   "cas": "Même libellé en participation et en compte courant, montants différents, dans la même section",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : chacun trouvé par son libellé et son montant"
+  },
+  {
+   "cas": "Libellé court qui commence comme un autre (TVA et TVA sur factures)",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : la ligne « TVA sur factures » ne compte pas pour « TVA »"
+  },
+  {
+   "cas": "À-nouveau du journal différent du solde du FEC N-1, ou ligne du journal sans compte au FEC",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : « différent du FEC de l'exercice précédent » dans les deux cas"
+  },
+  {
+   "cas": "Compte du FEC N-1 avec un solde, absent des à-nouveaux du journal",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : dit dans les manques"
+  },
+  {
+   "cas": "Case imprimée au bilan N-1 sans aucun à-nouveau, ou case différente",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : les deux dites dans les écarts ; les comptes de la case différente à prouver"
+  },
+  {
+   "cas": "Compte sans case unique, ou case absente, non lue ou non comparée",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : case absente, case illisible et compte sans case : à prouver, chacun avec sa raison"
+  },
+  {
+   "cas": "Compte seul dans sa case égale, mais ligne du Détail à son libellé avec un autre montant",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : à prouver, raison « autre montant », aussi quand le nombre est collé au libellé, précédé d'un tiret ou absent ; sans aucune ligne à son libellé, il est repris"
+  },
+  {
+   "cas": "Montant attendu suivi d'un chiffre ou d'une virgule collés (attendu quinze, imprimé cent cinquante), ou ligne imprimée qui convient à deux comptes de libellés différents",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : cinq formes refusées (chiffre, virgule, sans espace, espace dans le nombre, signe moins) ; trois formes propres acceptées"
+  },
+  {
+   "cas": "Montant de moins d'un demi-euro, imprimé zéro ou rien",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : à prouver, raison « moins d'un demi-euro »"
+  },
+  {
+   "cas": "PV absent, non signé, d'un autre exercice ou au résultat différent",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : PV absent, refusé, d'un autre exercice ou illisible : zéro reprise, raison du PV. La signature et le résultat sont jugés par affectationN1, dont ce module lit le statut"
+  },
+  {
+   "cas": "Plaquette absente, deux plaquettes, plaquette d'une autre société (cases différentes), page de détail d'un autre exercice, texte coupé ou d'un autre document que la liasse lue",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : onze pannes et la plaquette d'une autre société au même capital (total du bilan différent) : zéro reprise à chaque fois. Plus sévère que la fiche : un total du bilan différent ou non lu refuse tout ; une page d'un autre exercice ou un texte coupé refuse tout, même les comptes seuls dans leur case"
+  },
+  {
+   "cas": "Compte 47 (attente), compte des classes 6 à 9 ; et compte 467 (débiteurs et créditeurs divers), qui n'est pas un compte 47",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : 47 et classe 6 refusés avec leur raison ; 467 repris sur sa ligne"
+  },
+  {
+   "cas": "Une pièce lue contredit le solde (compte signalé par l'appelant)",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : à prouver avec la raison de la pièce ; liste illisible : zéro reprise"
+  },
+  {
+   "cas": "Solde N-1 illisible (montant non entier) ou libellé du compte absent du FEC",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : à prouver ; dix-sept entrées illisibles sans exception, zéro reprise"
+  },
+  {
+   "cas": "Ouverture d'un exercice après 2025",
+   "conforme": true,
+   "resultat": "tests/reprise-n1.test.js, réussi le 27/12 : 2024, 2026 et année absente : zéro reprise"
+  }
+ ]
+}
