@@ -1,0 +1,118 @@
+{
+ "lot": "annee-sans-cabinet-1",
+ "objet": "Une année sans expert-comptable n'est plus en échec faute de FEC du cabinet : totaux dits non comparés, banque et pièces toujours exigées",
+ "auteur": "fil Prouver les recettes et la TVA LMNP",
+ "relecteur": "agents a7a2777256a83dad3, a824434b3b44f2a14, a513423c945de2c72 et aa160d2c51d9e41e6",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "680538b1ee04519622b7c4dbd2ca52597b05a347",
+ "relu": "7ec0cac9ed1074f9c55cfd99e7f74a3347d497f8",
+ "rapport": "docs/lots/LOT-annee-sans-cabinet-1-relecture.md",
+ "rapport_sha256": "cc3e48e61cdc4a58981ed4c873aeaf592dfd44525d5c488c1afb982947ae55b4",
+ "refus": [],
+ "regles_comptables": "aucune : aucun compte, montant ni statut ne change ; seule la comparaison avec un cabinet qui n'existe plus n'est plus exigée",
+ "fin": {
+  "points": [
+   {
+    "demande": "« Année sans cabinet » : une année sans expert-comptable ne reste plus en échec pour la seule raison que ses comptes du cabinet manquent",
+    "fait": true,
+    "preuve": "compta/preuves/annee-en-cours.js › fecNonCompare, api/_compta_faits_fec.js › fecSansCabinet ; tests/compta-lot-annee-sans-cabinet-1.test.js, « robot … en entier »"
+   },
+   {
+    "demande": "2025 ne bouge pas : comparaison au cabinet toujours exigée",
+    "fait": true,
+    "preuve": "Ancien et nouveau code lancés devant la même appli simulée, année 2025, FEC lu : appels, textes, écarts et valeurs signées identiques dans les deux robots ; tests/compta-lot-annee-sans-cabinet-1.test.js, « un FEC lu est toujours comparé »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Année sans cabinet, dossiers lus, aucun FEC, jamais rangé en base",
+    "fait": true,
+    "preuve": "tests/compta-lot-annee-sans-cabinet-1.test.js, « robot … en entier » : la ligne « totaux non comparés » sort dans les deux robots, sans écart sur le FEC, jamais « totaux = FEC »"
+   },
+   {
+    "cas": "Année sans cabinet : mouvement d'une pièce sans opération de banque, opération de banque sans pièce, montant lu sans total ni raison écrite",
+    "fait": true,
+    "preuve": "tests/compta-lot-annee-sans-cabinet-1.test.js, « juge d'une source » : les trois écarts sortent encore"
+   },
+   {
+    "cas": "Année sans cabinet : source sans aucune pièce, ou pièce illisible",
+    "fait": true,
+    "preuve": "tests/compta-lot-annee-sans-cabinet-1.test.js, « robot … en entier » : « aucune pièce rangée » reste un écart ; la lecture d'une pièce illisible n'est pas changée par le lot"
+   },
+   {
+    "cas": "2025 avec le FEC du cabinet",
+    "fait": true,
+    "preuve": "Ancien et nouveau code lancés devant la même appli simulée, année 2025, FEC lu : appels, textes, écarts et valeurs signées identiques dans les deux robots ; tests/compta-lot-annee-sans-cabinet-1.test.js, « un FEC lu est toujours comparé »"
+   },
+   {
+    "cas": "2025, FEC absent alors qu'un cabinet tenait les comptes",
+    "fait": true,
+    "preuve": "tests/compta-lot-annee-sans-cabinet-1.test.js, « robot … en entier » : écart « FEC absent » pour la dernière année tenue par le cabinet ; ancien et nouveau code identiques avec FEC absent, abîmé et en panne"
+   },
+   {
+    "cas": "Année sans cabinet, dossier des échanges ou de l'archive renommé ou introuvable",
+    "fait": true,
+    "preuve": "tests/compta-lot-annee-sans-cabinet-1.test.js, « serveur » : dossier des échanges ou de l'archive introuvable = erreur"
+   },
+   {
+    "cas": "Année sans cabinet, FEC rangé un jour puis disparu du dossier",
+    "fait": true,
+    "preuve": "tests/compta-lot-annee-sans-cabinet-1.test.js, « serveur » et tests/compta-lot-annee-sans-cabinet-1.test.js, « robot … en entier » : bloquant ; « juge d'une source » : sans la preuve complète, l'écart « FEC absent » reste"
+   },
+   {
+    "cas": "Année sans cabinet, un FEC de cette année est trouvé (produit par l'appli ou déposé par erreur), au nom attendu ou non, dans l'un des deux dossiers, déjà rangé ou non",
+    "fait": true,
+    "preuve": "tests/compta-lot-annee-sans-cabinet-1.test.js, « serveur » : dix-huit noms différents reconnus (année collée, suivie d'un mois, en fin de nombre), dans les deux dossiers, déjà rangé ou non ; rien écrit ni téléchargé. Limite : un nom sans « FEC » ou sans l'année en quatre chiffres n'est pas reconnu"
+   },
+   {
+    "cas": "Même dossier, FEC d'une autre société (autre SIREN, ou nom de la société)",
+    "fait": true,
+    "preuve": "tests/compta-lot-annee-sans-cabinet-1.test.js, « serveur » : autre SIREN, ou nom d'une société suivie, ne compte pas. Limite : le SIREN du loueur n'est pas dans les réglages, donc en vrai un FEC au SIREN d'une autre société rangé dans son archive bloque, du côté sûr"
+   },
+   {
+    "cas": "Les deux lectures du FEC se contredisent, ou l'empreinte est fausse",
+    "fait": true,
+    "preuve": "tests/compta-lot-annee-sans-cabinet-1.test.js, « non comparé » et tests/compta-lot-annee-sans-cabinet-1.test.js, « robot … en entier » : bloquant dans les deux robots"
+   },
+   {
+    "cas": "Réglage du dernier exercice absent, texte, non entier ou hors de 2000 à 2999",
+    "fait": true,
+    "preuve": "tests/compta-lot-annee-sans-cabinet-1.test.js, « année sans cabinet » : huit réglages illisibles, cabinet supposé"
+   },
+   {
+    "cas": "Deuxième année sans cabinet : FEC de l'année d'avant absent, puis trouvé",
+    "fait": true,
+    "preuve": "tests/compta-lot-annee-sans-cabinet-1.test.js, « robot … en entier » : avertissement quand il est absent, écart quand il est trouvé ; tests/compta-lot-annee-sans-cabinet-1.test.js, « serveur » : rien écrit"
+   },
+   {
+    "cas": "Année sans cabinet, exercice devenu « à juger »",
+    "fait": true,
+    "preuve": "Lecture du code, pas d'essai daté : sansCabinet et fecNonCompare ne reçoivent ni la date du jour ni la liste des exercices à juger"
+   },
+   {
+    "cas": "Classement d'une année sans cabinet : ligne « comptes justes », où les virements internes faisaient « 1/1 »",
+    "fait": true,
+    "preuve": "tests/compta-lot-annee-sans-cabinet-1.test.js, « textes » et tests/compta-lot-annee-sans-cabinet-1.test.js, « robot … en entier » : comptes et prêts non comparés, virements internes à part, un seul écart sur le FEC"
+   },
+   {
+    "cas": "Classement d'une année sans cabinet : lignes sans règle, lignes qui attendent leur pièce, virements internes sans l'autre côté",
+    "fait": true,
+    "preuve": "tests/compta-lot-annee-sans-cabinet-1.test.js, « robot … en entier » : trois lignes inventées, vraies règles : une sans règle, une qui attend sa pièce, un virement interne seul ; trois écarts, passage en échec"
+   },
+   {
+    "cas": "Fin d'un passage sans autre écart",
+    "fait": true,
+    "preuve": "tests/compta-lot-annee-sans-cabinet-1.test.js, « textes » : « OK » suivi de « totaux non comparés »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lot-annee-sans-cabinet-1.test.js, « non comparé » : dix réponses incomplètes, toutes bloquantes",
+   "service_sature": "tests/compta-lot-annee-sans-cabinet-1.test.js, « serveur » : OneDrive en panne = erreur ; ancien et nouveau robots identiques en panne sur 2025",
+   "donnee_absente": "tests/compta-lot-annee-sans-cabinet-1.test.js, « année sans cabinet » et « robot … en entier »"
+  },
+  "tests": "Suite complète en quatre parties après réunion avec la recette : 0 échec. Types : 0 erreur.",
+  "retour_arriere": "git revert du lot ; aucune donnée écrite par ce lot",
+  "controle_en_ligne": "Après la mise en ligne, sans rien modifier : au prochain passage 2025 des deux robots, mêmes lignes sur le FEC qu'avant. Au premier passage 2026 : « totaux non comparés » au journal du robot et aucun FEC 2026 rangé en base."
+ }
+}
