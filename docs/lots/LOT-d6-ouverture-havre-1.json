@@ -67,11 +67,6 @@
         "demande": "Nouvelle règle comptable lmnp-gerant-ouverture-passage dans config/decisions-compta.json, relue par un expert-comptable distinct de l'auteur et des relecteurs du code ; la phrase « aucune ouverture du 467 absente des à-nouveaux n'est créée ici » de lmnp-gerant-attente est remplacée par un renvoi à la nouvelle règle (changement d'une règle existante, déclaré dans changements_methode à la fin) ; tests/regles-choix.json : empreinte de lmnp-gerant-attente mise à jour et une ligne neuve (test et panne) pour la nouvelle règle.",
         "fait": true,
         "preuve": "règle lmnp-gerant-ouverture-passage : expert-comptable agent a8f229bacdd47ed84 « pro », 0 GRAVE, MOYEN (date du solde) et FAIBLE (sens, analogie) repris dans le texte (docs/lots/LOT-d6-ouverture-havre-1-regle.md) ; lmnp-gerant-attente : phrase remplacée par le renvoi, empreinte de tests/regles-choix.json mise à jour ; ligne neuve tests/regles-choix.json:1077 (test et panne)"
-      },
-      {
-        "demande": "Preuve de fin (fiche de lancement) : essai sur le vrai jeu 2025 en lecture seule : 467 du gérant du Havre au 31/12 égal au solde imprimé de fin (au reste près, dit à part : lignes listées, virements non rapprochés), résultat inchangé",
-        "fait": false,
-        "raison": "à voir en ligne après le prochain passage LMNP 2025 (controle_en_ligne), aucun montant dans le dépôt"
       }
     ],
     "cas": [
@@ -156,6 +151,18 @@
       "service_sature": "sans objet, comme le dit la fiche : fonctions pures sans réseau, aucun appel nouveau ; rien à essayer (fiche : sans objet : fonctions pures sans réseau ; l'API lit les données déjà chargées, aucun appel nouveau)",
       "donnee_absente": "tests/d6-ouverture-havre-1.test.js « à-nouveaux absents (non lus) : aucune écriture, raison dite, famille incomplète comme avant », « versement du solde précédent absent de la banque, d'un autre montant, hors délai, non vérifié au classement : aucune écriture, raison dite, solde attendu inchangé », « page et ligne inconnues, compte de l'exploitant absent ou illisible : aucune écriture, raison dite, jamais sans pièce » et « comptes rendus de l'année d'avant absents : écriture faite, réserve dite dans les causes, aucune correction de l'année d'avant » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées (fiche : à-nouveaux, ligne de banque, texte du compte rendu ou compte de l'exploitant absents : aucune écriture, cause « ouverture à reprendre des à-nouveaux » gardée avec la raison ; comptes rendus de l'année d'avant absents : réserve dite, rien deviné)"
     },
+    "preuve_de_fin": [
+      {
+        "point": "essai sur le vrai jeu 2025 en lecture seule : 467 du gérant du Havre au 31/12 égal au solde imprimé de fin (au reste près, dit à part : lignes listées, virements non rapprochés), résultat inchangé",
+        "fait": false,
+        "raison": "à voir en ligne après le prochain passage LMNP 2025 (controle_en_ligne), aucun montant dans le dépôt"
+      },
+      {
+        "point": "tests écrits avant le code à 0 échec, tests existants verts sans autre ligne changée que celles nommées, bout en bout ecrituresGerants → journalLmnp, règle « pro » par un expert-comptable",
+        "fait": true,
+        "preuve": "voir points, cas et tests ci-dessus"
+      }
+    ],
     "tests": "tests/d6-ouverture-havre-1.test.js 16/16 ; 7 fichiers voisins (d6-ouverture-havre-1, d6-gerant-havre-1, compta-lotA77n, compta-lotA77g1, lmnp-attente-en-face-1, ouverture-source-branche, compta-lot51e) 113/113 (TZ=Europe/Paris node --test, 27/12/2026) ; npm test complet : 3 échecs PDF du poste (pdfjs-dist absent), aucun lié au lot",
     "fusion": "bc658eb9 : fusion de claude/lot-a7-1 (lots a7 et b9) dans la branche ; versions réglées à la main (journal-lmnp-base-42), relue avec le lot : seulement les 5 lignes de version, le reste est la fusion automatique",
     "retour_arriere": "git revert du commit de code 0ebefc8f et des lignes de version de la fusion bc658eb9 (avec sa propre fiche) : l'écriture d'ouverture disparaît au prochain passage, la cause « ouverture à reprendre des à-nouveaux » revient ; aucune donnée en base réécrite",
