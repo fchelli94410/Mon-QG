@@ -3,7 +3,7 @@ Verdict : pro
 Lot lmnp-attente-en-face-1 (étape 77 g7) : paires « Opération annulée » du compte d'attente LMNP lettrées.
 Relecteur indépendant : agent a2df1a0c3b84d78b6 (expert-comptable et lead développeur), lecture seule, 27/12/2026. Auteur : fil « Vérifier Chelsy 2025 » (agent ab3772ebb0586ae83 puis le fil).
 base : 764cbb0c2c38e59df21b47061ba2688dc7438d6c
-relu : e429fb013e2c08d732035c32894f6c13b2cf9714
+relu : c14221840353f709bc367e6e6c019a5ac70f89a1 (code e429fb013e2c08d732035c32894f6c13b2cf9714 + essais relus)
 Essais relus : docs/essais/LOT-lmnp-attente-en-face-1.json (c14221840353f709bc367e6e6c019a5ac70f89a1).
 
 Lancé par le relecteur : bash tests/syntaxe.sh OK ; node --test sur lmnp-attente-en-face-1, journal-validable, forme-journaux, compta-lotA77ls, compta-lotA77lc, compta-lotA77g1, compta-lotA77n : 130 réussis, 0 échec ; script jetable sur le monde d'essai tests/monde-sans-justificatif.js : journal rangé sans champ annulations, lettrage rangé avec le compte d'attente et la famille annulations.

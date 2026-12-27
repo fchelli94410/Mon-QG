@@ -6,9 +6,9 @@
  "verdict": "pro",
  "graves": 0,
  "base": "764cbb0c2c38e59df21b47061ba2688dc7438d6c",
- "relu": "e429fb013e2c08d732035c32894f6c13b2cf9714",
+ "relu": "c14221840353f709bc367e6e6c019a5ac70f89a1",
  "rapport": "docs/lots/LOT-lmnp-attente-en-face-1-relecture.md",
- "rapport_sha256": "6e1139ccbcfe5b83c0824f37b2d9ce6a320b56f5cb113747216078682c2fe6b2",
+ "rapport_sha256": "fc0b7f4e252672946de9a8435dbd8a39406baed3d6a6dcfb3d0723d31a56272a",
  "refus": [],
  "regles_comptables": "aucune : aucune écriture, aucun solde ni compte ne change ; le lettrage est rangé à côté du journal et une ligne d'attente ne passe que si sa paire annulée réciproque est lettrée ; attente-non-soldee reste (PCG : compte 47 soldé à la clôture)",
  "fin": {
