@@ -1,0 +1,165 @@
+{
+ "lot": "papiers-manquants-1",
+ "demande": [
+  "Franck, au téléphone, 27/12/2026 à 15 h 43 : « Quand il y a un document qui manque, tu me le dis et je te dis qu'on avance quand même ou pas »",
+  "Franck, au téléphone, 27/12/2026 à 15 h 44 : « Tu n'inventes rien, tu ne fais rien, qui ne soit pas sûr à 100. Tu me demandes à moi et c'est moi qui dira provisoire »",
+  "Coordinateur, 27/12/2026, règle dite à Franck : son chiffre est marqué « provisoire », jamais compté comme prouvé, jamais dans une déclaration ni envoyé aux impôts, puis remplacé par le vrai papier ; à coder avec son test bloquant"
+ ],
+ "existant": "Cherché (« provisoire », « piece_manque », « papiers_attendus », « chiffres_connus » dans api, compta, config, public) : aucun endroit où l'utilisateur décide pour un papier manquant. chiffres_connus (api/_gestion.js) garde des chiffres notés que l'écran du foyer reprend : pas réutilisé, pour qu'un provisoire n'y passe jamais. Réutilisés sans les changer : api/_compta_ecriture_personne.js (enregistrer ce qu'une personne a choisi : sauvegarde contrôlée, écriture si rien n'a bougé, réponse perdue relue) et la forme de l'écran « écarts » (liste rangée d'un côté, choix de l'autre, empreinte de la ligne vue). « Valider sans justificatif » est autre chose : là le paiement est lu en banque ; ici aucun chiffre n'est lu, il est donné par l'utilisateur",
+ "methode": "Deux clés : provisoire-papiers (la liste, préparée après fouille et relue, comme celle des écarts : une ligne = un papier, { id, entite, annee, papier, pour, attendu, cherche: [où], trouve: null ou { reference, le, retire? } }, jamais de montant) et provisoire-papiers-choix (les choix de l'utilisateur et leur historique). Module pur compta/preuves/papiers-manquants.js, route api/_compta_papiers_manquants.js (op=papiers-manquants). Pour chaque papier, trois réponses possibles : « avancer » avec un montant donné par l'utilisateur et le mot « provisoire » exigé dans la demande ; « attendre » le papier ; annuler. L'appli ne propose jamais de montant. Aucune somme n'est rendue. Étanchéité : ces deux clés ne sont lues que par la route ; aucun calcul, journal, FEC, liasse, déclaration, robot ni outil de conversation ne les lit. Écartées : 1) accrocher le chiffre à une case « à prouver » : cet état couvre aussi les écarts, les pièces illisibles et les totaux, le provisoire passerait devant une vraie pièce (refus du premier avis) ; 2) un état « provisoire » dans la liasse ou une écriture au journal : le chiffre entrerait dans les totaux et les déclarations. Hors de ce lot, dit : l'écran (maquette à montrer à Franck avant), le remplissage automatique de la liste par les calculs, l'usage d'un provisoire dans un résultat affiché à part. Le nombre de cases justes ne change pas : un provisoire ne rend aucune case juste. La sauvegarde et l'export brut des tables contiennent les deux clés, comme toute la base, avec le mot « provisoire » ; aucun récapitulatif ne les reprend. Règle 6 de docs/REFERENCE.md (« jamais un chiffre tapé à la main ») : respectée pour les comptes, puisque compté dans aucun total ; sa phrase est à compléter par le coordinateur avec l'accord de Franck, avant la mise en ligne de l'écran. Règle 5 du plan (aucune saisie à la main) : ce chiffre n'est pas une écriture. Ce lot range seulement : sans l'écran, Franck ne peut pas encore répondre, et rien n'avance avec un provisoire ; ne pas lui dire « fait ». Chaque ligne porte « attendu » (TTC, HT, TVA, solde, capital, intérêts, ou « aucun montant » pour un contrat, un procès-verbal, des statuts) ; absent = illisible. Un papier trouvé puis retiré garde sa référence avec la date du retrait (« retire »), jamais remis à null",
+ "preuve_de_fin": "Un essai par cas et par panne, rouge avant le code. Test bloquant en deux parties : 1) un montant repère rangé dans une base en mémoire est absent des sorties du journal, de la liasse, du FEC, de chercher_base et des récapitulatifs de l'export ; montant repère absent aussi de chiffres-connus.csv, decisions-base.csv, export-compta.pdf et compta/ ; 2) clés en base provisoire-papiers et provisoire-papiers-choix, différentes du nom de l'opération (papiers-manquants) : seuls la route et ses essais les nomment ; home.js importe la route, _lib.js nomme l'opération ; recherche étendue à public, config, supabase, .github, docs/*.sql, imports à la demande compris ; préfixes écrits en clair contrôlés ; pour les autres, la base en mémoire échoue si une sortie de la partie 1 lit ces clés ; lectures entières admises, liste fermée : sauvegarde, restauration, export brut. npm test à 0 échec. En ligne, lecture seule : la liste répond « pas encore de liste », aucune clé écrite",
+ "cas_reels": [
+  {
+   "cas": "Papier manquant après fouille, rien décidé",
+   "attendu": "rendu avec ce qui manque, à quoi il sert et où il a été cherché ; choix = null ; aucun montant proposé",
+   "piege": false
+  },
+  {
+   "cas": "L'utilisateur donne un montant et dit « provisoire »",
+   "attendu": "rangé en centimes, tel que donné, avec la date et la ligne vue ; rendu avec la mention « provisoire »",
+   "piege": false
+  },
+  {
+   "cas": "L'utilisateur dit d'attendre le papier",
+   "attendu": "rangé « attendre », sans montant",
+   "piege": false
+  },
+  {
+   "cas": "Montant envoyé sans dire « provisoire » (champ absent, false, ou texte), ou « avancer » sans montant, ou « attendre » avec un montant",
+   "attendu": "refusé, rien d'écrit : c'est l'utilisateur qui le dit",
+   "piege": true
+  },
+  {
+   "cas": "Sans session, robot, jeton de service : enregistrer",
+   "attendu": "401, rien lu ni écrit : aucun programme ne pose un chiffre provisoire",
+   "piege": true
+  },
+  {
+   "cas": "Session de lecture ou robot d'écran : lire la liste",
+   "attendu": "403 : api/_lib.js, liste des lectures interdites, complétée",
+   "piege": true
+  },
+  {
+   "cas": "Montant provisoire rangé, puis journal, liasse, FEC, recherche en base et récapitulatifs relus",
+   "attendu": "le montant n'y est nulle part, sorties identiques à celles d'avant",
+   "piege": true
+  },
+  {
+   "cas": "Un autre fichier nomme une des clés, importe le module ou lit un préfixe qui les couvre",
+   "attendu": "le test bloquant échoue et nomme le fichier",
+   "piege": true
+  },
+  {
+   "cas": "Le vrai papier est trouvé (la ligne porte sa référence et sa date)",
+   "attendu": "le provisoire ne s'applique plus, sans clic : rendu « remplacé », gardé à l'historique ; plus aucun choix possible sur cette ligne",
+   "piege": true
+  },
+  {
+   "cas": "La ligne change après le choix (autre papier, autre usage, autre année)",
+   "attendu": "« à redire » : le chiffre n'est plus présenté comme accepté tant que l'utilisateur ne l'a pas redit",
+   "piege": true
+  },
+  {
+   "cas": "Seul l'endroit où l'on a cherché change",
+   "attendu": "le choix tient : ce n'est pas un autre papier",
+   "piege": false
+  },
+  {
+   "cas": "La ligne disparaît de la liste, ou devient illisible",
+   "attendu": "le choix reste visible à part, avec la ligne vue, et annulable ; jamais effacé en silence",
+   "piege": true
+  },
+  {
+   "cas": "Montant à zéro, négatif, à virgule, en texte, vide, énorme",
+   "attendu": "zéro et négatif admis (l'utilisateur le dit) ; tout ce qui n'est pas un entier de centimes sûr est refusé",
+   "piege": true
+  },
+  {
+   "cas": "La liste a changé depuis l'affichage, ou un autre onglet a choisi autre chose",
+   "attendu": "409, rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "Papier inconnu, nom piégé (__proto__, constructor), plusieurs papiers dans une demande, champ en trop",
+   "attendu": "refusé, rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "Une ligne de la liste contient un montant, une société vide, une année illisible, aucun endroit de recherche, ou deux lignes ont le même nom",
+   "attendu": "ligne en défaut comptée « illisible », jamais montrée comme à décider ; deux lignes du même nom : liste illisible",
+   "piege": true
+  },
+  {
+   "cas": "Même demande envoyée deux fois",
+   "attendu": "« déjà fait », une seule ligne d'historique",
+   "piege": true
+  },
+  {
+   "cas": "Changer d'avis, annuler, annuler sans rien de rangé, annuler quand la liste est illisible",
+   "attendu": "la dernière décision seule, historique complet ; annuler reste possible ; sans rien de rangé, rien n'est écrit",
+   "piege": false
+  },
+  {
+   "cas": "Plusieurs sociétés, la location meublée, le foyer, plusieurs années",
+   "attendu": "chaque ligne porte son entité et son année, prises dans la liste ; aucune écrite dans le code ; comptes par état, jamais en euros",
+   "piege": false
+  },
+  {
+   "cas": "Même papier, montant corrigé",
+   "attendu": "nouveau choix rangé, l'ancien à l'historique ; jamais « déjà fait »",
+   "piege": true
+  },
+  {
+   "cas": "Papier trouvé, puis référence retirée",
+   "attendu": "« à redire », jamais réappliqué seul",
+   "piege": true
+  },
+  {
+   "cas": "Deux noms pour les mêmes société, année, papier et usage",
+   "attendu": "les deux lignes illisibles",
+   "piege": true
+  },
+  {
+   "cas": "Montant écrit dans un texte de la liste",
+   "attendu": "ligne illisible",
+   "piege": true
+  },
+  {
+   "cas": "Papier qui ne porte aucun chiffre attendu (contrat, procès-verbal, statuts)",
+   "attendu": "« avancer », dit « provisoire », sans montant ; un montant envoyé quand même est refusé",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "choix rangés illisibles ou d'une autre version : dit, jamais « aucun choix », rien d'écrit par-dessus (500) ; liste illisible : dite, jamais « aucun papier manquant » ; demande illisible : 400",
+  "service_sature": "base lente ou en échec : 503, jamais une liste vide ; écriture disputée : relue et recontrôlée, cinq essais puis « occupé » ; réponse perdue : relue, dite faite seulement si elle est dans l'historique ; sauvegarde en retard : 423, rien d'écrit",
+  "donnee_absente": "liste absente : « pas encore de liste », différent de « aucun papier manquant » ; choix absents : aucun choix ; trouvé sans référence ou sans date : ligne illisible, jamais « remplacé »"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a9c0aa1296dfcde95 (et agent ac057a80d1500b77d sur la première méthode)",
+  "verdict": "pro",
+  "avis": "Première méthode (chiffre accroché à une case de liasse) refusée : « à prouver » couvre aussi écarts, pièces illisibles et totaux ; méthode changée. Seconde version : méthode bonne, aucune fuite actuelle trouvée ; « non en l'état, pro si les textes ci-dessous sont ajoutés avant le commit » : clés différentes du nom de l'opération, test réalisable, montant compris dans la comparaison des choix, nature du montant, papier trouvé puis retiré, deux noms pour un papier, montant dans un texte, limites dites. Tous ces textes sont ajoutés ici. Ajouté après l'avis et avant tout code, sur les premiers cas donnés par les autres fils : papier sans chiffre attendu ; à regarder par le relecteur du code"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Façon d'enregistrer un choix (lots EC-1, EC-4 et 63h) sur main ; branche au niveau de main c31aceb39"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Deux fichiers neufs, une ligne dans api/home.js, un mot dans api/_lib.js ; douze branches les plus récentes comparées à main : aucune ne touche api/home.js ; le coordinateur a dit aux autres fils de ne pas faire un second mécanisme; plus config/inventaire.json, tests/lot2-plafonds.test.js, tests/lot4-agenda.test.js"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Essais sur une base en mémoire ; la vraie liste se prépare à part, relue, posée à Franck par le coordinateur ; aucune lecture de la vraie base avant la mise en ligne ; envoi en recette gelé, dit par le coordinateur"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Le chiffre finit dans une déclaration : clés connues de la route seulement, test bloquant sur les sorties et sur le code ; pris pour prouvé : champ à part, mention fixe, aucun total ; chiffre posé par un programme : personne connectée et mot « provisoire » exigés ; lecture lourde de la base : deux petites clés par affichage"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : rien d'autre ne lit la clé ; les chiffres rangés restent en base sans effet"
+  }
+ }
+}
