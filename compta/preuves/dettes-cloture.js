@@ -8,11 +8,15 @@
 // l'exercice sont citées. Soldes du FEC : ceux de charges-avance.js, jamais refaits ici. Aucune case de la liasse ne change.
 // Lot A24h : le nom court est accepté si un autre débit du même compte du client, vers le même compte et la même banque du bénéficiaire, porte le nom entier.
 // Réglages : config/fin-lmnp.json › dettes_cloture.
+// Lot A77g6a-1 : pièces rangées sous l'année suivante (piecesSuivantes) : une pièce de N+1 peut retirer une dette (« récurrent »), jamais en
+// ajouter ; facture de l'exercice ou appel de fonds de décembre rangé sous N+1 = à part, jamais écrit ; sans date = jamais à part (dit par la
+// recherche) ; identité (année de rangement, clé) ; pièces de l'année suivante sans texte comptées (annee_suivante_non_lues).
 import { createRequire } from 'node:module';
 import { biensPartages, bienDe, texteDe } from './charges-avance.js';
 import { motsDuVendeur, vendeurDans, net } from './joindre.js';
 import { dateOk, lireLigneFec, codeJournal } from './ligne-fec.js';
 import { pieceVerifiee } from './piece-verifiee.js';
+import { piecesSuivantesUtiles } from './recherche-dettes.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').dettes_cloture, R = CFG.raisons;
@@ -23,7 +27,7 @@ const SUIVIS = /** @type {any[]} */ (req('../../config/comptes-suivis.json').com
 /** la banque de l'exercice écrit le nom de la banque, celle de l'année suivante l'identifiant du compte : même identifiant si l'entité n'a qu'un compte à cette banque @param {any} c */
 const idCompte = (c) => { const m = SUIVIS.filter((x) => x.banque === c); return m.length === 1 ? m[0].id : String(c); };
 const COMPTES = ['401', '408'], TRANSFERT = new RegExp(CFG.transfert);
-export const VERSION_DETTES_CLOTURE = 'dettes-cloture-3';
+export const VERSION_DETTES_CLOTURE = 'dettes-cloture-4';
 const [COMPTE_B, BANQUE_B, NOM_B] = [CFG.beneficiaire.compte, CFG.beneficiaire.banque, CFG.beneficiaire.nom].map((x) => new RegExp(x, 'g'));
 /** valeur imprimée une seule fois dans le libellé, sinon null @param {RegExp} re @param {any} libelle */
 const seule = (re, libelle) => { const v = [...String(libelle || '').matchAll(re)].map((m) => m[1]); return v.length === 1 ? v[0] : null; };
@@ -62,17 +66,22 @@ function comparer(c, siennes, solde, libres, fin) {
 
 /**
  * @param {{ an: number, fec: any[] | null, soldes: Record<string, number | null>, journauxOuverture: string[], pieces: any[], liens: any[] | null, lignes: any[] | null, suivantes: any[] | null,
- *   biens: any[], quotePart: any, immobilisations: any[] | null, textes: Map<string, any>, banqueComplete: boolean, parts?: Record<string, any> }} e
+ *   biens: any[], quotePart: any, immobilisations: any[] | null, textes: Map<string, any>, banqueComplete: boolean, parts?: Record<string, any>, piecesSuivantes?: any[] | null }} e
+ *   piecesSuivantes : pièces rangées sous l'année suivante (absent = résultat d'avant le lot A77g6a-1) ;
  *   lignes : banque de l'exercice ; suivantes : banque des premiers mois suivants { id, compte, date, montant, libelle } (null = non lue) ;
  *   soldes : solde créditeur du FEC par compte (null = non lu) ; immobilisations : clés des pièces des acquisitions contrôlées (null = non lue)
  */
-export function dettesCloture({ an, fec, soldes, journauxOuverture, pieces, liens, lignes, suivantes, biens, quotePart, immobilisations, textes, banqueComplete, parts = PARTS }) {
+export function dettesCloture({ an, fec, soldes, journauxOuverture, pieces: piecesN, liens, lignes, suivantes, biens, quotePart, immobilisations, textes, banqueComplete, parts = PARTS, piecesSuivantes = null }) {
+  // identité = (année de rangement, clé) : les pièces de N+1 portent « suite » ; leurs doublons de N sont retirés avant
+  const pieces = [...piecesN, ...piecesSuivantesUtiles(piecesN, piecesSuivantes || []).gardees.map((q) => ({ ...q, suite: true }))];
+  const ident = (/** @type {any} */ p) => `${p.suite ? 1 : 0}|${p.cle}`;
   const debut = `${an}-01-01`, fin = `${an}-12-31`, dernierMois = `${an}-12-01`, borne = `${an + 1}-03-31`;
   const partages = biensPartages(biens, quotePart, parts), immos = new Set(immobilisations || []);
   /** @type {Map<string, any[]>} */ const liensDe = new Map();
   for (const l of liens || []) liensDe.set(l.piece, [...(liensDe.get(l.piece) || []), l]);
   /** @type {Map<string, number>} */ const nbFichier = new Map();
-  for (const p of pieces) nbFichier.set(String(p.fichier), (nbFichier.get(String(p.fichier)) || 0) + 1);
+  // pièces par fichier comptées avant le retrait des doubles : une pièce restante d'un fichier à plusieurs pièces garde sa page
+  for (const p of [...piecesN, ...(piecesSuivantes || []).map((q) => ({ ...q, suite: true }))]) nbFichier.set(`${p.suite ? 1 : 0}|${p.fichier}`, (nbFichier.get(`${p.suite ? 1 : 0}|${p.fichier}`) || 0) + 1);
   const apres = (suivantes || []).filter((l) => l && dateOk(l.date) && l.date > fin);
   /** @type {Record<string, string>} */ const lusJusquau = {};
   for (const l of apres) if (!lusJusquau[l.compte] || l.date > lusJusquau[l.compte]) lusJusquau[l.compte] = l.date;
@@ -85,7 +94,7 @@ export function dettesCloture({ an, fec, soldes, journauxOuverture, pieces, lien
     if (memes.some((x) => !vendeurDans(mots, seule(NOM_B, x.libelle) || ''))) return null;
     return memes.find((x) => x.id !== l.id && idCompte(x.compte) === idCompte(l.compte) && tousDans(mots, seule(NOM_B, x.libelle))) || null;
   };
-  const pareil = (/** @type {any} */ a, /** @type {any} */ b) => a.cle !== b.cle && a.montant === b.montant && motsDuVendeur(a.vendeur).some((m) => motsDuVendeur(b.vendeur).includes(m));
+  const pareil = (/** @type {any} */ a, /** @type {any} */ b) => ident(a) !== ident(b) && a.montant === b.montant && motsDuVendeur(a.vendeur).some((m) => motsDuVendeur(b.vendeur).includes(m));
 
   /** facture de l'exercice : raisons qui l'écartent (vide = dette prouvée) et ligne de banque trouvée après la clôture @param {any} p @param {any} b */
   const juger = (p, b) => {
@@ -109,18 +118,21 @@ export function dettesCloture({ an, fec, soldes, journauxOuverture, pieces, lien
   };
 
   /** @type {any[]} */ const dettes = []; /** @type {any[]} */ const aPart = []; /** @type {any[]} */ const suivante = [];
-  const anterieures = { nb: 0, total: 0, cause: CFG.anterieures };
+  const anterieures = { nb: 0, total: 0, cause: CFG.anterieures }; let nonLues = 0;
   for (const p of pieces) {
     if (!p || p.domaine !== 'lmnp') continue;
     const b = bienDe(p, biens) || null, ligne = { cle: p.cle, vendeur: p.vendeur, type: p.type, date: p.date, bien: b ? b.id : null, montant: p.montant };
-    if (!dateOk(p.date)) { if (p.type === 'facture') aPart.push({ ...ligne, raisons: [R.date] }); continue; }
+    if (!dateOk(p.date)) { if (p.type === 'facture' && !p.suite) aPart.push({ ...ligne, raisons: [R.date] }); continue; } // N+1 sans date : dite par la recherche
     if (p.date > fin) {
       // 408 : pièce de l'année suivante dont le texte imprime l'exercice, citée, jamais comptée
       if (!CFG.types_suivants.includes(p.type) || p.date > `${an + 1}-12-31`) continue;
-      const t = texteDe(p, textes.get(String(p.empreinte_fichier)), nbFichier.get(String(p.fichier)) || 1);
+      const t = texteDe(p, textes.get(String(p.empreinte_fichier)), nbFichier.get(`${p.suite ? 1 : 0}|${p.fichier}`) || 1);
+      if (t.texte === null) nonLues += 1;
       if (t.texte !== null && new RegExp(`(?<!\\d)${an}(?!\\d)`).test(t.texte)) suivante.push({ ...ligne, raisons: [R.service] });
       continue;
     }
+    // rangée sous N+1 : jamais écrite ; facture de l'exercice, ou appel de fonds et ticket de décembre (lot A77g6a-3) : à part
+    if (p.suite) { if (p.date >= debut && (p.type === 'facture' || (['appel-fonds', 'ticket'].includes(p.type) && p.date >= dernierMois))) aPart.push({ ...ligne, raisons: [R.suite] }); continue; }
     if (p.date < debut || (p.type !== 'facture' && p.type !== 'appel-fonds')) continue;
     const ls = liensDe.get(p.cle) || [];
     if (ls.length === 1 && (ls[0].gerant || ls[0].ligne || (Array.isArray(ls[0].lignes) && ls[0].lignes.length))) continue; // déjà reliée à un paiement, entier ou partiel
@@ -135,8 +147,12 @@ export function dettesCloture({ an, fec, soldes, journauxOuverture, pieces, lien
     !Array.isArray(liens) || !Array.isArray(lignes) ? CFG.sans_total.liens : ''].filter(Boolean);
   // une source non lue, ou un même débit pour deux factures : rien n'est dit prouvé
   const partagee = (/** @type {any} */ d) => dettes.filter((x) => x.paiement.ligne === d.paiement.ligne).length > 1;
-  const gardees = sans.length ? [] : dettes.filter((d) => !partagee(d));
-  for (const d of dettes.filter((x) => !gardees.includes(x))) { const { compte: _c, statut: _s, ...vue } = d; aPart.push({ ...vue, raisons: [...sans, ...(partagee(d) ? [R.debit_partage] : [])] }); }
+  // une pièce de N+1 retire une dette, jamais n'en ajoute : seules restent les dettes déjà prouvées sans elle (un débit partagé reste partagé)
+  const sansSuite = piecesSuivantes && piecesSuivantes.length ? dettesCloture({ an, fec, soldes, journauxOuverture, pieces: piecesN, liens, lignes, suivantes, biens, quotePart, immobilisations, textes, banqueComplete, parts }) : null;
+  const avant = sansSuite ? new Set(sansSuite.dettes.map((/** @type {any} */ d) => d.cle)) : null;
+  /** @type {(d: any) => string[]} */ const raisonsAvant = (d) => ((sansSuite && sansSuite.a_part.find((/** @type {any} */ x) => x.cle === d.cle)) || { raisons: [R.debit_partage] }).raisons;
+  const gardees = sans.length ? [] : dettes.filter((d) => !partagee(d) && (!avant || avant.has(d.cle)));
+  for (const d of dettes.filter((x) => !gardees.includes(x))) { const { compte: _c, statut: _s, ...vue } = d; aPart.push({ ...vue, raisons: [...sans, ...(partagee(d) ? [R.debit_partage] : !sans.length && avant && !avant.has(d.cle) ? raisonsAvant(d) : [])] }); }
   const comptes = COMPTES.map((c) => {
     const siennes = gardees.filter((d) => d.compte === c), calcul = sans.length ? null : siennes.reduce((t, d) => t + d.montant, 0);
     const solde = Number.isSafeInteger(soldes[c]) ? /** @type {number} */ (soldes[c]) : null;
@@ -144,7 +160,7 @@ export function dettesCloture({ an, fec, soldes, journauxOuverture, pieces, lien
     if (calcul === null || solde === null) return { ...base, ecart: null, causes: [], rapprochees: [] };
     return { ...base, ...comparer(c, siennes, solde, solde ? ouvertesDe(fec, c, an, journauxOuverture) : [], fin) };
   });
-  return { version: VERSION_DETTES_CLOTURE, an, statut: 'a-prouver', dettes: gardees, comptes, a_part: aPart, annee_suivante: suivante, anterieures, releves_lus_jusquau: lusJusquau };
+  return { version: VERSION_DETTES_CLOTURE, an, statut: 'a-prouver', dettes: gardees, comptes, a_part: aPart, annee_suivante: suivante, annee_suivante_non_lues: nonLues, anterieures, releves_lus_jusquau: lusJusquau };
 }
 
 /** appel de la fin d'année (fin-lmnp.js) : soldes repris de charges_avance ; panne = { erreur }, le reste est rangé comme avant
