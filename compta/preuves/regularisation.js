@@ -54,6 +54,9 @@ export const RAISONS_ECHEANCE = [R('paiement-echeance-non-controle'), R('interet
 /** lot A24b : seules raisons qu'une source peut joindre à un séjour (compta/preuves/sejours-a-recevoir.js) */
 export const RAISONS_SEJOUR = [R('versement-suivant-non-controle')];
 const jour = (/** @type {string} */ d) => Date.parse(`${d}T00:00:00Z`) / 864e5;
+/** part d'un montant pour les nuits passées, arrondie une fois ; même calcul à la clôture (418) et à l'ouverture (journal-autre-profil.js)
+ * @param {number} m centimes @param {number} passees @param {number} total nuits du séjour */
+export const partNuits = (m, passees, total) => Math.floor((2 * m * passees + total) / (2 * total));
 const nom = (/** @type {any} */ x) => net(x).replace(/ /g, '');
 const cleOk = (/** @type {any} */ k) => typeof k === 'string' && k.trim() !== '';
 const ILLISIBLE = Symbol('illisible');
@@ -418,7 +421,7 @@ export function regularisationLmnp(e) {
     if (s.fin <= debut || (s.fin > lendemain && !nonVerse)) { cause('418', R('sejour-hors-cas'), { cle: s.cle, montant: s.net }); continue; }
     if (!nonVerse) continue; // versé au plus tard le 31/12 : pas de produit à recevoir
     const total = s.debut == null ? 1 : jour(s.fin) - jour(s.debut), passees = s.fin <= lendemain ? total : jour(lendemain) - jour(s.debut);
-    const partDe = (/** @type {number} */ m) => Math.floor((2 * m * passees + total) / (2 * total)), montant = partDe(s.net), produit = brutLu ? partDe(s.brut) : null;
+    const partDe = (/** @type {number} */ m) => partNuits(m, passees, total), montant = partDe(s.net), produit = brutLu ? partDe(s.brut) : null;
     elem('418', { cle: s.cle, piece: s.cle, montant, mots: mots418(s.bien), contrepartie: brutLu ? d418.compte_produit : null,
       ...(s.debut == null ? {} : { nuits_passees: passees, nuits_total: total }), ...(produit === null ? {} : { produit, commission: produit - montant }) },
     [...rsQp(s.bien), ...(passees === total || prorataLu || d418.prorata_lu === true ? [] : [R('prorata-source-non-lue')]), ...rx.v]);

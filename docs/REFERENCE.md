@@ -19,7 +19,7 @@ Ce document REMPLACE, pour l'appli compta, tous les autres : cahier des charges 
 8. Une opération de banque = une ligne, une seule fois ; elle a une entité, ou des parts dont la somme = la ligne au centime. Ligne perso sur un compte qui porte du LMNP : compte de l'exploitant 108.
 9. Rien par défaut : sans règle écrite, une ligne est « à classer ». Règles sur le libellé, le compte, l'IBAN ; jamais sur un montant ou une date. Exception d'une seule ligne : seulement avec sa pièce.
 10. Lu, jamais recalculé : brut et commission des plateformes, travaux payés par un gérant, échéances de prêt (capital, intérêts, assurance), TVA d'une facture.
-11. Année : date d'opération ; loyer = date de fin du séjour (BOI-BIC-BASE-20-10) ; solde au 31/12 de chaque compte prouvé par ses relevés.
+11. Année : date d'opération ; loyer = réparti par nuits entre les deux exercices, quelle que soit la date de paiement (CGI art. 38, 2 bis ; BOI-BIC-BASE-20-10 § 140 ; par nuits : choix de méthode) ; solde au 31/12 de chaque compte prouvé par ses relevés.
 12. Quote-part d'un bien mixte : seulement prouvée par un acte ou un papier imprimé. Montévrain : [montant] % (acte de vente) pour le prêt ; pour un appel de fonds, la part imprimée sur l'appel. Saint-Maurice 2025 : « à prouver » (nuits Booking 2025 absentes des documents rangés) ; le 33 % du cabinet est affiché comme comparaison seulement, jamais comme preuve (Franck 21/12 : « le but est de vérifier le bilan ») ; 2026 : nuits prouvées.
 13. Nuits louées d'un bien = Booking + Abritel + Airbnb + location directe s'il l'indique + baux de plus d'un mois (Franck 21/12).
 14. Immobilisations = pièces ; terrain jamais amorti ; une seule fonction d'amortissement ; durées écrites avec leur source.

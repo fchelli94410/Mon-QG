@@ -57,9 +57,7 @@ test('deux séjours Booking de mêmes montants dans un versement, un seul crédi
   assert.equal(fam(r, 'booking').brut_prouve, 34600); assert.equal(new Set(r.od.map((o) => o.source)).size, 3); // inventé
 });
 
-test('à cheval sur l\'ouverture : écrit en entier, à prouver ; fini le 1er janvier ou avant : écarté', () => {
-  const r = R({ bk: [BK('B1', '2030-12-31', '2031-01-02', '2031-01-08', 'v1', 21700, 3900)], banque: [L('airbnb', '2031-05-17', 60000), L('booking', '2031-01-08', 17800)] }); // inventé
-  assert.equal(statut(r, 'B1'), 'a-prouver'); assert.match(raison(r, 'B1'), /nuits d'un autre exercice/); assert.deepEqual([fam(r, 'booking').etat, fam(r, 'booking').brut_a_cheval, fam(r, 'booking').prouvees], ['incomplete', 21700, 0]); assert.equal(statut(r, 'HA1'), 'reliee'); // inventé
+test('fini le 1er janvier ou avant : écarté', () => {
   const s = R({ bk: [BK('B1', '2030-12-30', '2031-01-01', '2031-01-08', 'v1', 21700, 3900)] }); assert.equal(de(s, 'B1').length, 0); assert.match(ecarte(s), /entièrement de l'exercice précédent/); assert.equal(s.ecartees[0].montant, 21700); // inventé
 });
 
@@ -219,4 +217,65 @@ test('lot A77n : écritures de l\'autre profil au journal PG, reçues par le jou
   assert.ok(r.od.length > 0); for (const o of r.od) assert.deepEqual([o.journal, o.journalLib], [PG.code, PG.lib]);
   const j = journalLmnp({ an: AN, banque: [], classement: e.classement, cfgClassement: req('../config/classement.json'), cfg: LMNP, od: [], odPlateformes: r.od, ouvertures: [], biensConnus: e.biensConnus, pieces: [] });
   assert.equal(j.erreur, undefined); assert.deepEqual(j.listes.refusees, []); assert.equal(j.ecritures.filter((x) => x.journal === PG.code && x.journalLib === PG.lib).length, r.od.length);
+});
+
+// Lot sejours-nuits-1 (27/12/2026) : séjour à cheval sur l'ouverture partagé par nuits. Cas : docs/lancements/LOT-sejours-nuits-1.json.
+const PART = 'séjour partagé par nuits : la part des nuits d\'avant reste au compte de la plateforme, à prouver', ENTIER = /nuits d'un autre exercice comprises/;
+const bA = L('airbnb', '2031-05-17', 60000), bB = L('booking', '2031-06-21', 28400); // inventé
+const jambes = (r, code) => de(r, code)[0].lignes.map((l) => [l.compte, l.debit - l.credit, l.statut, l.raison]);
+/** séjour Booking à cheval sur l'ouverture, seul dans son versement */
+const CH = (depart = '2031-01-02', arrivee = '2030-12-31', brut = 21700, com = 3900, x = {}, date = '2031-01-08') => ({ bk: [BK('B0', arrivee, depart, date, 'v0', brut, com, x)], banque: [bA, L('booking', '2031-01-08', brut - com)] }); // inventé
+const juste = (r) => { for (const f of r.familles) { assert.equal(f.brut, f.brut_ecrit + f.brut_ecarte + f.nuits_avant.reduce((t, x) => t + x.brut, 0)); assert.ok(f.brut_a_cheval <= f.brut_ecrit); } return r; };
+const entier = (r, code, montant, cheval = montant) => { juste(r); const l = jambes(r, code); assert.equal(l.at(-1)[1], -montant); assert.ok(l.every((y) => y[2] === 'a-prouver' && ENTIER.test(y[3]))); assert.equal(r.familles.reduce((t, y) => t + y.brut_a_cheval, 0), cheval); assert.deepEqual(r.familles.flatMap((y) => y.nuits_avant), []); };
+
+test('partage par nuits : deux nuits, une par année ; loyer et commission reliés, compte de la plateforme à prouver', () => {
+  const r = juste(R(CH())), [o] = de(r, 'B0'), f = fam(r, 'booking');
+  assert.deepEqual([o.date, o.statut], ['2031-01-02', 'a-prouver']);
+  assert.deepEqual(jambes(r, 'B0'), [[KB, 8900, 'a-prouver', PART], ['622620', 1950, 'reliee', null], [C1, -10850, 'reliee', null]]); // inventé
+  assert.deepEqual([f.etat, f.raisons, f.brut, f.brut_ecrit, f.ecrites, f.prouvees, f.brut_prouve, f.brut_a_cheval], ['incomplete', [PART], 21700, 10850, 1, 0, 10850, 0]); // inventé
+  assert.deepEqual(f.nuits_avant, [{ source: 'k0', brut: 10850, net: 8900, nuits_avant: 1, nuits: 2 }]); assert.deepEqual(fam(r, 'airbnb').nuits_avant, []); // inventé
+});
+
+test('partage par nuits : doute de paiement, taxe du couple ou profil principal non lu : partagé, trois lignes à prouver', () => {
+  const b = CH(), cas = [[{ ...b, banque: [bA] }, /introuvable au centime/], [{ ...b, valeur: { taxe_sejour: [{ bien: 'b1', plateforme: 'autres', statut: 'plateforme' }, { bien: 'b1', plateforme: 'booking', statut: 'a-prouver' }] } }, /taxe de séjour à prouver/], [{ ...b, banque: [bA, L('booking', '2031-01-08', 17800), L('booking', '2031-01-09', 17800)] }, /ambigu/], [CH('2031-01-02', '2030-12-31', 21700, 3900, {}, '2030-12-31'), /hors de l'exercice/], [CH('2031-01-02', '2030-12-31', 21700, 3900, {}, '2032-01-04'), /hors de l'exercice/]]; // inventé
+  for (const [o, re] of cas) { const r = juste(R(o)), l = jambes(r, 'B0'); assert.deepEqual(l.map((y) => y.slice(0, 3)), [[KB, 8900, 'a-prouver'], ['622620', 1950, 'a-prouver'], [C1, -10850, 'a-prouver']]); for (const y of l) { assert.match(y[3], re); assert.doesNotMatch(y[3], ENTIER); assert.equal(y[3].includes(PART), y[0] === KB); } assert.equal(fam(r, 'booking').brut_prouve, 0); } // inventé
+  const air = AIR(...SA, PAY('2031-01-04', [['HA5', '2030-12-29', '2031-01-03', 10000, 1000]])), r = juste(R({ air, x: { airbnbPrincipal: null } })); assert.match(raison(r, 'HA5'), /profil principal non lus/); assert.equal(jambes(r, 'HA5').at(-1)[1], -4000); // inventé
+});
+
+test('partage par nuits : Airbnb, trois nuits avant et deux après ; montants impairs : les deux années redonnent le total', () => {
+  const r = juste(R({ air: AIR(...SA, PAY('2031-01-04', [['HA5', '2030-12-29', '2031-01-03', 10000, 1000]])), banque: [bA, bB, L('airbnb', '2031-01-05', 9000)] })); // inventé
+  assert.deepEqual(jambes(r, 'HA5').map((l) => l.slice(0, 3)), [[KA, 3600, 'a-prouver'], ['622620', 400, 'reliee'], [C1, -4000, 'reliee']]); assert.deepEqual([fam(r, 'airbnb').prouvees, fam(r, 'airbnb').brut_prouve], [1, 75000]); // inventé
+  for (const [brut, com] of [[21701, 3900], [21700, 3901], [21703, 50], [10001, 9999]]) for (const debut of ['2030-12-31', '2030-12-29']) { // inventé
+    const s = juste(R(CH('2031-01-02', debut, brut, com))), n = debut === '2030-12-31' ? [1, 2] : [3, 4], [a] = fam(s, 'booking').nuits_avant, l = Object.fromEntries(jambes(s, 'B0').map((y) => [y[0], y[1]]));
+    assert.deepEqual([a.nuits_avant, a.nuits], n); assert.equal(a.brut, Math.round((brut * n[0]) / n[1])); assert.equal(a.net, Math.round(((brut - com) * n[0]) / n[1])); assert.equal(a.brut - l[C1], brut); assert.equal(a.net + (l[KB] || 0), brut - com); assert.ok((l['622620'] || 0) >= 0);
+  }
+});
+
+test('partage par nuits : arrivée le 1er janvier, clôture, année entière : jamais partagé', () => {
+  let r = juste(R({ ...CH('2031-01-03', '2031-01-01'), })); assert.deepEqual(jambes(r, 'B0').map((l) => l.slice(1, 3)), [[17800, 'reliee'], [3900, 'reliee'], [-21700, 'reliee']]); // inventé
+  for (const [a, d] of [['2031-12-30', '2032-01-03'], ['2030-12-31', '2032-01-02']]) { r = juste(R({ bk: [...SB, BK('B0', a, d, '2031-12-29', 'v0', 9000, 900)] })); assert.equal(de(r, 'B0').length, 0); assert.match(ecarte(r), /à cheval sur la clôture/); assert.deepEqual(fam(r, 'booking').nuits_avant, []); } // inventé
+});
+
+test('pas de partage : Airbnb de 28 nuits, plusieurs lignes du même numéro ; Booking de 28 nuits : partagé', () => {
+  const air = (...v) => R({ air: AIR(...SA, ...v) }), P = (date, debut, fin, brut = 10000) => PAY(date, [['HA5', debut, fin, brut, 1000]]); // inventé
+  entier(air(P('2031-01-04', '2030-12-15', '2031-01-12')), 'HA5', 10000); assert.equal(fam(juste(air(P('2031-01-04', '2030-12-16', '2031-01-12'))), 'airbnb').nuits_avant[0].nuits, 27); // inventé
+  entier(air(P('2031-01-04', '2030-12-29', '2031-01-03'), P('2031-01-14', '2030-12-29', '2031-01-03', 4000)), 'HA5', 10000, 14000); // inventé
+  entier(air(P('2030-12-10', '2030-12-01', '2030-12-29'), P('2031-01-04', '2030-12-29', '2031-01-03')), 'HA5', 10000); // ligne d'une autre année (inventé)
+  assert.deepEqual(fam(juste(R(CH('2031-01-12', '2030-12-15'))), 'booking').nuits_avant.map((x) => x.nuits), [28]);
+});
+
+test('pas de partage : doute de la ligne, numéro absent, net nul ; résolution du même numéro : séjour partagé, résolution entière', () => {
+  entier(R(CH('2031-01-02', '2030-12-31', 21700, 3900, { taxe: 0 })), 'B0', 21700); entier(R(CH('2031-01-02', '2030-12-31', 21700, 21700)), 'B0', 21700); entier(R(CH('2031-01-02', '2030-12-31', 21700, 3900, { champs: { statut: 'autre' } })), 'B0', 21700); // inventé
+  const sans = CH(); sans.bk[0].reference = null; entier(R(sans), 'k0', 21700); // inventé
+  const air = (...l) => R({ air: AIR(...SA, PAY('2031-01-04', l)) }), H = ['HA5', '2030-12-29', '2031-01-03', 10000, 1000]; // inventé
+  entier(air([...H, { statut: 'Annulée par le voyageur' }]), 'HA5', 10000); entier(air(H, ['HA5', '2030-12-29', '2031-01-03', -2000, null, { type: 'Régularisation de la résolution' }]), 'HA5', 10000, 8000); // inventé
+  const r = juste(air(H, ['HA5', '2030-12-29', '2031-01-03', 2000, null, { type: 'Régularisation de la résolution' }])); assert.deepEqual(de(r, 'HA5').map((o) => o.lignes.at(-1).credit).sort((a, b) => a - b), [2000, 4000]); assert.equal(fam(r, 'airbnb').brut_a_cheval, 2000); // inventé
+  const e = E(CH()); e.pieces[1].hors = [{ type: 'd', versement: 'v0', date: '2031-01-08', net: 100 }]; const h = ecrituresAutreProfil(e); assert.match(raison(h, 'B0'), /dépôt de garantie/); entier(h, 'B0', 21700); // inventé
+});
+
+test('partage par nuits : l\'autre séjour du versement reste relié ; séjour au 418 ou déjà lu : écarté ; famille refusée : liste vide', () => {
+  const o = CH(); let r = juste(R({ bk: [...o.bk, BK('B9', '2031-01-02', '2031-01-04', '2031-01-08', 'v0', 10000, 1000)], banque: [bA, L('booking', '2031-01-08', 26800)] })); // inventé
+  assert.ok(jambes(r, 'B9').every((l) => l[2] === 'reliee')); assert.ok(jambes(r, 'B0').filter((l) => l[0] !== KB).every((l) => l[2] === 'reliee')); assert.deepEqual([fam(r, 'booking').prouvees, fam(r, 'booking').brut_prouve], [1, 20850]); // inventé
+  r = juste(R({ ...o, x: { sejoursARecevoir: { an: AN, causes: [], sejours: [{ plateforme: 'booking', code: 'B0' }] } } })); assert.equal(de(r, 'B0').length, 0); assert.match(ecarte(r), /418/); assert.deepEqual(fam(r, 'booking').nuits_avant, []);
+  r = R({ ...o, percu: 1 }); refuse(r, /total perçu/); assert.deepEqual(r.familles.map((f) => f.nuits_avant), [[], []]);
 });

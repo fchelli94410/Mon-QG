@@ -18,7 +18,9 @@ import { cleDoc } from '../../api/_faits.js';
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').regularisation;
 const SOURCES = req('../../config/intermediaires.json').sources;
-const COMPTE = '418', LUES = ['airbnb', 'abritel'], LONG_SEJOUR = 28;
+const COMPTE = '418', LUES = ['airbnb', 'abritel'];
+/** nuits à partir desquelles Airbnb peut payer un séjour par mensualités : jamais partagé */
+export const LONG_SEJOUR = 28;
 export const VERSION_SEJOURS_A_RECEVOIR = 'sejours-a-recevoir-2';
 const entier = (/** @type {any} */ n) => (Number.isSafeInteger(n) ? n : null);
 const plus = (/** @type {string} */ d, /** @type {number} */ n) => { let x = d; for (let i = 0; i < n; i += 1) x = jourSuivant(x); return x; };
