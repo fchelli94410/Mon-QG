@@ -1,6 +1,6 @@
 {
  "lot": "82",
- "code": "5ecac2ad245149d2f26eccf30c45926619856055",
+ "code": "86ec5244abc350f23cc68a7ebd63b7ac90bf9e60",
  "cas": [
   {
    "cas": "2777, en production (aucun FEC branché) : FCI et Chelsy, aucun versement de décembre connu",
@@ -10,7 +10,7 @@
   {
    "cas": "2777 : intérêts de compte courant ou dividendes inscrits au crédit d'un compte courant le 31/12/2026, sans virement",
    "conforme": true,
-   "resultat": "Condition lue : « payés, ou inscrits en compte courant » ; source § 80 et 120, dividendes § 160"
+   "resultat": "Condition lue : « payés, ou inscrits en compte courant » ; source § 80 et 120 ; dividendes, date de perception § 160"
   },
   {
    "cas": "2777 : intérêts seulement courus au 31/12/2026, écrits en charges à payer, que l'associé ne peut pas retirer",
@@ -30,7 +30,7 @@
   {
    "cas": "2777 : ligne de décembre écrite « sans objet » en configuration, sans preuve lue (source et date de lecture)",
    "conforme": true,
-   "resultat": "Neuf preuves absentes ou mal écrites : « à confirmer » ; preuve complète : « sans objet », aucun rappel"
+   "resultat": "Onze preuves absentes, mal écrites ou datées d'avant la fin de l'année : « à confirmer » ; preuve complète : « sans objet », aucun rappel"
   },
   {
    "cas": "2777 : lignes de 2027 existantes",
@@ -75,7 +75,7 @@
   {
    "cas": "TVA LMNP de 2025 : même taxe due, calculée au journal 2025, jamais déclarée",
    "conforme": true,
-   "resultat": "Raison : 2025 écrite au journal et jamais déclarée ; avant 2025 pas examinées"
+   "resultat": "Raison : 2025 écrite au journal, même décision ; avant 2025 pas examinées"
   },
   {
    "cas": "TVA LMNP : sans date, une ligne n'est pas rappelée",
