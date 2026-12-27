@@ -1,0 +1,82 @@
+{
+  "lot": "sauvegarde-secours-1",
+  "demande": [
+    "La sauvegarde de nuit note sa date auprès de l'appli de secours quand Vercel est coupé"
+  ],
+  "existant": "Étape « Noter la sauvegarde réussie » de .github/workflows/sauvegarde.yml : un seul appel, à l'appli de Vercel, par scripts/lire-qg.sh (adresse réglable par QG_URL). L'appli de secours sert le même api/home.js et écrit dans la même base ; les robots compta lui parlent déjà avec le même jeton GitHub. Cherché dans .github, scripts, api et tests : rien d'autre n'écrit cette date.",
+  "preuve_de_fin": "Essai du texte exact de l'étape avec deux faux serveurs : Vercel répond 402, la date est notée une fois par le secours, sans avertissement ; Vercel bon, le secours n'est pas appelé. En ligne : après la nuit suivante, la clé « sauvegarde » de la base porte l'heure de ce passage et l'étape n'a plus d'avertissement.",
+  "cas_reels": [
+    {
+      "cas": "Vercel coupé (402 à chaque essai), secours en service",
+      "attendu": "date notée une fois par le secours, étape verte sans avertissement",
+      "piege": false
+    },
+    {
+      "cas": "Vercel répond bien",
+      "attendu": "date notée par Vercel comme avant, le secours n'est pas appelé",
+      "piege": false
+    },
+    {
+      "cas": "Vercel répond 200 mais sans « ok: true » (absent, faux, ou le texte « true »)",
+      "attendu": "pas pris pour une réussite : le secours est essayé",
+      "piege": true
+    },
+    {
+      "cas": "Copie ou restauration ratée, ou secret trouvé : l'étape précédente est rouge",
+      "attendu": "l'étape ne tourne pas, aucune date notée nulle part, comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Secours endormi : une minute de réveil",
+      "attendu": "attendu ou redemandé, dans un temps borné, date notée",
+      "piege": true
+    },
+    {
+      "cas": "Vercel et secours muets tous les deux",
+      "attendu": "avertissement, étape verte en 10 min au plus, copie gardée et envoyée ; la porte d'écriture se ferme après 26 h",
+      "piege": true
+    },
+    {
+      "cas": "Vercel écrit la date mais sa réponse se perd",
+      "attendu": "le secours réécrit la même clé : une seule ligne, date plus tardive de quelques minutes, dans le temps borné",
+      "piege": true
+    },
+    {
+      "cas": "Robot lancé à la main hors de la branche main",
+      "attendu": "401 aux deux adresses, aucune date notée, avertissement, étape verte",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Réponse vide, page HTML ou sans « ok: true » : jamais une réussite ; l'adresse suivante est essayée, puis l'avertissement est écrit.",
+    "service_sature": "Essais bornés par le temps de lire-qg.sh (300 s par adresse) ; au bout, avertissement, la copie reste bonne et part.",
+    "donnee_absente": "Aucune des deux applis ne note : l'ancienne date reste, la porte refuse les écritures compta après 26 h, comme aujourd'hui."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a0b2356f8df09292e",
+    "verdict": "pro",
+    "avis": "Le secours laisse passer l'appel (même route, même jeton GitHub, main seulement) et écrit dans la même base. Ajoutés avant le code : réponse perdue de Vercel, lancement hors main, durée si les deux sont muets, « ok » en texte refusé. Demandé pour le code : dire au journal qui a noté, une seule ligne lire-qg.sh, en-tête corrigé."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "L'appli de secours est en service et reçoit déjà les robots compta avec le jeton GitHub (passages du 27/12)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Gel des envois en cours ; le coordinateur confirme qu'aucun autre fil ne touche à la sauvegarde."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Même route, même contrôle du jeton GitHub, même base ; aucune clé nouvelle."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Risque : noter une date sans copie bonne. L'étape garde sa place après la restauration comparée et le contrôle des secrets, sans « always() ». Défaut ancien, hors de ce lot : la date est notée avant la dernière relecture et l'envoi de la copie."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : l'étape reparle à Vercel seul ; aucune donnée à reprendre."
+    }
+  }
+}

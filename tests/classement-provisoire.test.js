@@ -134,6 +134,12 @@ test('PROV-6 : journal, TVA, contrôle du passage depuis la base, tableau de nui
   for (const f of ['api/_compta_journal_entite.js', 'api/_compta_societe_base.js', 'api/_compta_faits_tva.js', 'compta/preuves/tableau-nuit.js', 'api/_compta_liasse_entite.js', 'compta/faits/journal-entite.js']) {
     if (!fs.existsSync(f)) continue;
     const t = fs.readFileSync(f, 'utf8');
+    if (f === 'api/_compta_faits_tva.js') { // lot FCI-32-4 : seul le paiement du dernier trimestre lit le classement (provisoire) de l'exercice SUIVANT
+      assert.doesNotMatch(t, /classement-provisoire|jeuBanqueProvisoire/, f);
+      assert.equal((t.match(/nomJeuClassementProvisoire\(/g) || []).length, 1, f);
+      assert.match(t, /lireSuivant\(d\.faits, entite, an \+ 1\)/, f);
+      continue;
+    }
     assert.doesNotMatch(t, /classement-provisoire|nomJeuClassementProvisoire|jeuBanqueProvisoire/, f);
   }
 });
