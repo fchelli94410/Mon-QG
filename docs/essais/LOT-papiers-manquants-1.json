@@ -1,0 +1,126 @@
+{
+ "lot": "papiers-manquants-1",
+ "code": "75c64a64bf28dd1a10de3ee2198485a9dd350ae3",
+ "cas": [
+  {
+   "cas": "Papier manquant après fouille, rien décidé",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : papier manquant, rien décidé"
+  },
+  {
+   "cas": "L'utilisateur donne un montant et dit « provisoire »",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : avancer : le montant donné, en centimes"
+  },
+  {
+   "cas": "L'utilisateur dit d'attendre le papier",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : attendre : rangé sans montant"
+  },
+  {
+   "cas": "Montant envoyé sans dire « provisoire » (champ absent, false, ou texte), ou « avancer » sans montant, ou « attendre » avec un montant",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : corps illisible, « provisoire » pas dit ; montant manquant : attendre"
+  },
+  {
+   "cas": "Sans session, robot, jeton de service : enregistrer",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : accès"
+  },
+  {
+   "cas": "Session de lecture ou robot d'écran : lire la liste",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : accès (403 pour les deux sessions) ; tests/session-ecran.test.js"
+  },
+  {
+   "cas": "Montant provisoire rangé, puis journal, liasse, FEC, recherche en base et récapitulatifs relus",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants-etanche.test.js : journal, cases, FEC, grand livre et recherche en base, identiques avec et sans ; export mensuel"
+  },
+  {
+   "cas": "Un autre fichier nomme une des clés, importe le module ou lit un préfixe qui les couvre",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants-etanche.test.js : seule la route connaît les clés ; aucune lecture par début de clé"
+  },
+  {
+   "cas": "Le vrai papier est trouvé (la ligne porte sa référence et sa date)",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : le vrai papier trouvé remplace le provisoire"
+  },
+  {
+   "cas": "La ligne change après le choix (autre papier, autre usage, autre année)",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : ligne changée après le choix"
+  },
+  {
+   "cas": "Seul l'endroit où l'on a cherché change",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : ligne changée après le choix (endroit cherché)"
+  },
+  {
+   "cas": "La ligne disparaît de la liste, ou devient illisible",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : ligne partie ou devenue illisible"
+  },
+  {
+   "cas": "Montant à zéro, négatif, à virgule, en texte, vide, énorme",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : corps illisible, montant douteux (zéro, négatif, virgule, texte, vide, énorme)"
+  },
+  {
+   "cas": "La liste a changé depuis l'affichage, ou un autre onglet a choisi autre chose",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : onglet ancien ; ligne changée ; deux appareils"
+  },
+  {
+   "cas": "Papier inconnu, nom piégé (__proto__, constructor), plusieurs papiers dans une demande, champ en trop",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : corps illisible, plusieurs papiers, champ en trop, nom piégé"
+  },
+  {
+   "cas": "Une ligne de la liste contient un montant, une société vide, une année illisible, aucun endroit de recherche, ou deux lignes ont le même nom",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : liste absente, illisible ou vide ; montant écrit dans un texte"
+  },
+  {
+   "cas": "Même demande envoyée deux fois",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : montant corrigé ; même demande deux fois"
+  },
+  {
+   "cas": "Changer d'avis, annuler, annuler sans rien de rangé, annuler quand la liste est illisible",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : changer d'avis, annuler ; annuler liste illisible"
+  },
+  {
+   "cas": "Plusieurs sociétés, la location meublée, le foyer, plusieurs années",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : plusieurs sociétés et années"
+  },
+  {
+   "cas": "Même papier, montant corrigé",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : montant corrigé"
+  },
+  {
+   "cas": "Papier trouvé, puis référence retirée",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : le vrai papier trouvé, retiré ensuite"
+  },
+  {
+   "cas": "Deux noms pour les mêmes société, année, papier et usage",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : deux noms pour le même papier"
+  },
+  {
+   "cas": "Montant écrit dans un texte de la liste",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : montant écrit dans un texte"
+  },
+  {
+   "cas": "Papier qui ne porte aucun chiffre attendu (contrat, procès-verbal, statuts)",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/papiers-manquants.test.js : attendre : papier sans chiffre"
+  }
+ ]
+}
