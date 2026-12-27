@@ -2,13 +2,13 @@
   "lot": "tableau-report-1",
   "objet": "Tableau des immobilisations de début N repris du tableau au 31/12/N-1, contrôlé au centime contre l'ouverture N « egal-depose » (fonction pure, non branchée)",
   "auteur": "session_01Veurioioo6HnbMKp4TJQF2",
-  "relecteur": "a0328851293bc994e",
+  "relecteur": "a0328851293bc994e (lot) et a2af94ee68c68bff4 (correctif du test)",
   "verdict": "pro",
   "graves": 0,
   "base": "d699a4b737218c3b552aa4a2d4d5ecb352d6629b",
-  "relu": "c52abc76f6e38b471b318264ba4395961e2270c7",
+  "relu": "0f4b6d94b39babeb4f753d1e25e2d4ef1390428a",
   "rapport": "docs/lots/LOT-tableau-report-1-relecture.md",
-  "rapport_sha256": "20ec9a4f1d5dc151d50045905272b5dfc2d2474a4d83d5330c286e6d2cbe34b8",
+  "rapport_sha256": "2316c6b899f1cd99c5b2dd6ea86cff22c27f88a0932387378ce99d277090dc7c",
   "regles_comptables": "aucune : fonction non branchée, aucun chiffre, aucune écriture ni aucune case ne change ; la règle de report N-1 → N passera en décision comptable avec avis d'expert au lot du branchement",
   "regles_en_attente": [
     {
@@ -89,7 +89,7 @@
       {
         "cas": "Autre compte de classe 2 dans l'ouverture (20, 23 en cours, 26, 27, 29, ou 21/28 hors des paires)",
         "fait": true,
-        "preuve": "Test TR1-7 : comptes 20, 23, 27, 29 et 21/28 hors paires refusés avec le compte ; vraie ouverture : aucun autre compte de classe 2"
+        "preuve": "Test TR1-7 (comptes inventés raccourcis après le contrôle des valeurs de branche) : comptes 205, 231, 271, 291, 219, 289 refusés avec le compte ; vraie ouverture : aucun autre compte de classe 2"
       },
       {
         "cas": "Résultat donné tel quel à dotationsJours (lot A28a)",
