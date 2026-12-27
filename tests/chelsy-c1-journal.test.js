@@ -32,7 +32,7 @@ test('C1-FEC-1 : FEC d\'une entité = CompteLib et CompAux gardés ; FEC LMNP in
 test('C1-FEC-2 : rangerFec d\'une entité range le jeu « fec-<entité> », 2e passage = rien lu', async () => {
   const faits = creerFaits(stockageMemoire());
   let lus = 0;
-  const d = { faits, entite: 'CHELSY', choisir: async () => F, telecharger: async () => { lus++; return Buffer.from(FEC); }, maintenant: new Date('2026-02-02T00:00:00Z') };
+  const d = { faits, entite: 'CHELSY', siren: '000000000', choisir: async () => F, telecharger: async () => { lus++; return Buffer.from(FEC); }, maintenant: new Date('2026-02-02T00:00:00Z') };
   const r1 = await rangerFec('jeton', 2029, d);
   assert.equal(r1.ok, true); assert.equal(r1.lignes, 2);
   assert.ok(await faits.jeuActif('fec-chelsy', 2029));

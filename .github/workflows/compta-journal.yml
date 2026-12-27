@@ -4,7 +4,8 @@
 # jugés justes qui manquent (ajout seul). Journal public : aucun montant, aucun libellé (dépôt public).
 name: Journal de banque (compta)
 # 22/12 (C9) : la cible est dans le nom du passage ; surveillance.yml ne ferme que l'alerte de la même cible (tests/alerte-par-cible.test.js)
-run-name: ${{ github.workflow }}${{ inputs.entite && inputs.entite != 'LMNP' && format(' · {0}', inputs.entite) || '' }}${{ inputs.an && format(' · {0}', inputs.an) || '' }}${{ inputs.charger == 'oui' && ' · charge' || '' }}${{ inputs.date && ' · essai' || '' }}${{ inputs.depuis_la_base == 'oui' && ' · depuis la base' || '' }}
+# lot fec-seul-1 : « · FEC <plage> » pour un passage FEC seul, jamais mêlé à l'alerte du journal ordinaire de la société (tests/fec-seul-1.test.js)
+run-name: ${{ github.workflow }}${{ inputs.entite && inputs.entite != 'LMNP' && format(' · {0}', inputs.entite) || '' }}${{ inputs.an && format(' · {0}', inputs.an) || '' }}${{ inputs.fec_seul && format(' · FEC {0}', inputs.fec_seul) || '' }}${{ inputs.charger == 'oui' && ' · charge' || '' }}${{ inputs.date && ' · essai' || '' }}${{ inputs.depuis_la_base == 'oui' && ' · depuis la base' || '' }}
 on:
   schedule:
     - cron: '40 5 * * *' # chaque nuit : juge rejouable de l'année écrite dans config/annees-jugees.json (lecture seule)
@@ -36,6 +37,9 @@ on:
         type: choice
         options: ['non', 'oui']
         default: 'non'
+      fec_seul:
+        description: 'FEC seul (lot fec-seul-1) : AAAA ou AAAA-AAAA, FEC du cabinet de l’entité rangés en base, en ajout seul, rien d’autre ; avec « entite », sans aucun autre choix (vide = passage ordinaire)'
+        required: false
 permissions:
   contents: read
   id-token: write
@@ -64,19 +68,36 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/garde-fou.mjs debut-compta
+      - name: FEC seul, saisie contrôlée avant tout appel
+        # lot fec-seul-1 : saisie par env: seulement, contrôlée par une forme fixe avant tout appel ; aucun autre choix du robot avec le FEC seul
+        if: inputs.fec_seul != ''
+        env:
+          FEC_SEUL: ${{ inputs.fec_seul }}
+          ENTITE: ${{ inputs.entite }}
+          AUTRE_CHOIX: ${{ (inputs.depuis_la_base == 'oui' || inputs.par_le_secours == 'oui' || inputs.charger == 'oui' || inputs.date != '' || inputs.an != '' || inputs.comparer != '') && 'oui' || 'non' }}
+        run: node compta/preuves/fec-seul.mjs --controle
+      - name: FEC seul d'une entité, en ajout seul
+        # lot fec-seul-1 : FEC d'une entité sur une plage d'années, op=fecfaits&seul=1 seulement, par l'appli principale (garde-fou compris) ;
+        # sans jour simulé ; étapes suivantes sautées (inputs.fec_seul == ''), sauf « Compter ce passage »
+        if: inputs.fec_seul != ''
+        env:
+          FEC_SEUL: ${{ inputs.fec_seul }}
+          ENTITE: ${{ inputs.entite }}
+        run: node compta/preuves/fec-seul.mjs --entite="$ENTITE" --annees="$FEC_SEUL"
       - name: Appli de secours prête, au même code
         # lot passages-secours-1 (24/12/2026) : contrôle réussi = MONQG_URL et SECOURS_VERSION pour les étapes suivantes ; avant l'étape « Année »,
         # que les étapes always() attendent : un refus ne laisse rien partir
         if: inputs.par_le_secours == 'oui' && inputs.depuis_la_base != 'oui'
         run: node scripts/secours.mjs --pret
       - name: Année à juger (config/annees-jugees.json, jamais la date du jour)
+        if: inputs.fec_seul == ''
         id: annee
         env:
           AN: ${{ inputs.an }}
           DATE: ${{ inputs.date }}
           ENTITE: ${{ inputs.entite }}
         run: node compta/preuves/annees.mjs --an="$AN" --date="$DATE" --entite="$ENTITE" >> "$GITHUB_OUTPUT"
-      - if: inputs.depuis_la_base != 'oui'
+      - if: inputs.depuis_la_base != 'oui' && inputs.fec_seul == ''
         run: sudo apt-get install -y -qq poppler-utils tesseract-ocr tesseract-ocr-fra catdoc >/dev/null && pdftotext -v 2>&1 | head -1 && tesseract --version | head -1 && command -v catdoc # lot FCI-30 : OCR des relevés scannés ; lot FCI-31c-2a : catdoc (notes de frais .doc)
       - name: Recalculer la société depuis la base
         if: inputs.depuis_la_base == 'oui'
@@ -90,7 +111,7 @@ jobs:
       # lot memoire-journal-1 : ce que le robot a déjà lu, gardé chiffré d'un passage à l'autre (gratuit). Absent ou en panne = tout est repris
       # et relu, comme avant. Un cache ne se réécrit pas : un nom par passage
       - name: Mémoire sur place (chiffrée)
-        if: inputs.depuis_la_base != 'oui'
+        if: inputs.depuis_la_base != 'oui' && inputs.fec_seul == ''
         continue-on-error: true
         timeout-minutes: 5
         uses: actions/cache/restore@v4
@@ -99,7 +120,7 @@ jobs:
           key: memoire-journal-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: memoire-journal-
       - name: Juger (et charger si demandé)
-        if: inputs.depuis_la_base != 'oui'
+        if: inputs.depuis_la_base != 'oui' && inputs.fec_seul == ''
         id: juger
         env:
           MEMOIRE_JOURNAL: ${{ runner.temp }}/memoire-journal/memoire.bin
@@ -120,20 +141,20 @@ jobs:
           path: ${{ runner.temp }}/memoire-journal
           key: memoire-journal-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Pièces et journal en partie double d'une entité (lot C1)
-        if: always() && steps.annee.outputs.an != '' && inputs.depuis_la_base != 'oui' && inputs.entite != '' && inputs.entite != 'LMNP'
+        if: always() && steps.annee.outputs.an != '' && inputs.depuis_la_base != 'oui' && inputs.entite != '' && inputs.entite != 'LMNP' && inputs.fec_seul == ''
         env:
           AN: ${{ steps.annee.outputs.an }}
           ENTITE: ${{ inputs.entite }}
           DATE: ${{ inputs.date }}
         run: node compta/preuves/pieces-entite.mjs --an="$AN" --date="$DATE" --entite="$ENTITE"
       - name: Avis d'impôt, déclaration déposée, IFU des banques et cases de l'action 41 en faits (actions 39, 41a, 41b et 41c)
-        if: always() && steps.annee.outputs.an != '' && inputs.depuis_la_base != 'oui'
+        if: always() && steps.annee.outputs.an != '' && inputs.depuis_la_base != 'oui' && inputs.fec_seul == ''
         env:
           AN: ${{ steps.annee.outputs.an }}
           DATE: ${{ inputs.date }}
         run: node compta/preuves/avis.mjs --an="$AN" --date="$DATE"
       - name: Exercice clos toujours pas jugé après son jour limite = rouge (lot C3-1)
-        if: always() && inputs.depuis_la_base != 'oui'
+        if: always() && inputs.depuis_la_base != 'oui' && inputs.fec_seul == ''
         env:
           DATE: ${{ inputs.date }}
         run: node compta/preuves/annees.mjs --limite --date="$DATE"

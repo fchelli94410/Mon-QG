@@ -278,7 +278,7 @@ test('passage de nuit sans rien prendre : compté quand même, sa place est rend
 });
 
 test('les vrais programmes des quatre robots, place déjà prise : chacun s’arrête à son premier appel, code 1, l’appli ne voit rien', async () => {
-  const PROGRAMMES = [['classement.mjs', '--an=2025'], ['classement-base.mjs', '--an=2025'], ['charger.mjs', '--an=2025'], ['societe-base.mjs', '--an=2025', '--entite=CHELSY'], ['pieces-entite.mjs', '--an=2025', '--entite=CHELSY'], ['avis.mjs', '--an=2025'], ['intermediaires.mjs', '--an=2025'], ['../archive/archive.mjs', '--an=2025']];
+  const PROGRAMMES = [['classement.mjs', '--an=2025'], ['classement-base.mjs', '--an=2025'], ['charger.mjs', '--an=2025'], ['societe-base.mjs', '--an=2025', '--entite=CHELSY'], ['pieces-entite.mjs', '--an=2025', '--entite=CHELSY'], ['avis.mjs', '--an=2025'], ['intermediaires.mjs', '--an=2025'], ['../archive/archive.mjs', '--an=2025'], ['fec-seul.mjs', '--entite=CHELSY', '--annees=2023']];
   for (const [f, ...args] of PROGRAMMES) {
     writeFileSync(accord, JSON.stringify({ accorde: 25 * MO, appel: 5 * MO, hebergement: 0, base: 21 * MO, enVol: 0, nuit: false }));
     const x = await lancer([`compta/preuves/${f}`, ...args]); assert.equal(x.code, 1, f + x.dit); assert.match(x.dit, ARRET, f); assert.equal(appli.appels, 0, f);

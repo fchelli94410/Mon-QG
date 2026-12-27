@@ -219,8 +219,8 @@ async function repondre(req, res) {
     if (op === 'ouverturelmnp' && req.method === 'POST') return send(res, 200, await (await import('./_compta_ouverture_lmnp.js')).rangerOuvertureLmnp(Number(u.get('an')), await corps(req)));
     // lot C1 : pièces d'une entité (grand livre du cabinet, relevé annuel de DAT) en faits ; comptes seulement
     if (op === 'piecesentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_entite.js')).rangerPiecesEntite(at, Number(u.get('an')), String(u.get('entite') || ''), String(u.get('sorte') || ''), await corps(req), { precedente: u.get('precedente') === '1' }));
-    // lot base 2 : FEC rangé en faits (ajout seul) ; comptes seulement
-    if (op === 'fecfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_fec.js')).rangerFec(at, Number(u.get('an')), u.get('entite') ? { entite: String(u.get('entite')) } : {}));
+    // lot base 2 : FEC rangé en faits (ajout seul) ; comptes seulement ; lot fec-seul-1 : seul=1 = jamais un jeu actif remplacé
+    if (op === 'fecfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_fec.js')).rangerFec(at, Number(u.get('an')), { ...(u.get('entite') ? { entite: String(u.get('entite')) } : {}), ...(u.get('seul') === '1' ? { seul: true } : {}) }));
     // lot base 3 : exports d'une plateforme de l'exercice rangés en faits, jeu comparé au FEC ; comptes seulement
     if (op === 'plateformefaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_plateformes.js')).rangerPlateforme(at, Number(u.get('an')), String(u.get('source') || '')));
     if (op === 'paypalfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_paypal.js')).rangerPaypal(at, Number(u.get('an'))));

@@ -47,7 +47,7 @@ const GL = ['Compte 101300                 CAPITAL', '01/01/2029 0001   AN    A 
 async function apresComplet(E, plus = /** @type {Record<string, any>} */ ({})) {
   const stock = stockageMemoire(), faits = creerFaits(stock), pdf = Buffer.from('%PDF inventé');
   const poser = async (/** @type {string} */ nom, /** @type {number} */ an, /** @type {any} */ v, quand = MATIN) => { const k = cleJeu(nom, an, v); await faits.ajouter([[k, v], [cleFin(nom, an, quand), { jeu: k }]]); };
-  const f = await rangerFec('jeton', AN - 1, { faits, entite: E, choisir: async () => ({ id: 'F', nom: 'x.txt', modifie: 'm' }), telecharger: async () => Buffer.from(FEC), maintenant: MATIN });
+  const f = await rangerFec('jeton', AN - 1, { faits, entite: E, siren: '000000000', choisir: async () => ({ id: 'F', nom: `000000000FEC${AN - 1}1231.txt`, modifie: 'm' }), telecharger: async () => Buffer.from(FEC), maintenant: MATIN });
   assert.ok(f.ok, JSON.stringify(f));
   for (const x of jeuxAttendus(E, AN)) {
     if (x.nom.startsWith('fec-') || x.nom.startsWith('gl-')) continue;
