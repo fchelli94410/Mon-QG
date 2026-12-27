@@ -1,6 +1,6 @@
 {
   "lot": "g4-prets-1",
-  "code": "fc1cf7aa282e7bd2b543ff6d9014a6d562d1e029",
+  "code": "5cba2601df4b772e6f6eae8e20db96dcdf987d77",
   "cas": [
     {
       "cas": "Échéance dont la variation des intérêts différés n'est pas prouvée sans frais par le tableau (frais possibles dans les différés).",
@@ -60,7 +60,7 @@
     {
       "cas": "Montants, comptes, statuts et raisons texte des écritures.",
       "conforme": true,
-      "resultat": "Test « frais possibles… » : montants identiques ; test figé A77m (journal-prets-fige.json, non refait) égal une fois causes retirées ; version journal-prets-7 testée."
+      "resultat": "Test « frais possibles… » : montants identiques ; test figé A77m (journal-prets-fige.json, non refait) égal une fois causes retirées ; version journal-prets-7 testée. Résumé du prêt : attestation = texte seul (différente, non lue) ou null, champ connu de la forme du journal (test « attestation… », ajouté après la 1re relecture)."
     },
     {
       "cas": "Assurance d'une échéance peut-être rendue.",
