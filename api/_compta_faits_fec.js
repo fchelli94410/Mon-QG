@@ -11,7 +11,7 @@ import { dossierExiste, enfants } from './_compta_journal.js';
 import { LMNP } from './_config.js';
 
 const req = createRequire(import.meta.url);
-/** @type {{ fec: Record<string, { racine: string, dossier: string, sous_dossier: string, motif: string }> }} */
+/** @type {{ fec: Record<string, { racine: string, dossier: string, sous_dossier: string, motif: string }>, pieces?: Record<string, { jur?: { siren_entite?: string } }> }} */
 const JOURNAL = req('../config/journal-entites.json');
 const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive';
 const chemin = (/** @type {string} */ c) => c.split('/').map(encodeURIComponent).join('/');
@@ -78,8 +78,10 @@ export async function fecSansCabinet(at, an, d = {}) {
 
 /**
  * @param {string} at jeton OneDrive @param {number} an
- * @param {{ faits?: ReturnType<typeof creerFaits>, choisir?: (at: string, an: number) => Promise<any>, telecharger?: typeof telechargerItem, maintenant?: Date, entite?: string, cabinet?: any, dossiers?: Parameters<typeof fecSansCabinet>[2] }} [d]
+ * @param {{ faits?: ReturnType<typeof creerFaits>, choisir?: (at: string, an: number) => Promise<any>, telecharger?: typeof telechargerItem, maintenant?: Date, entite?: string, cabinet?: any, dossiers?: Parameters<typeof fecSansCabinet>[2], seul?: boolean, siren?: string | null }} [d]
  *   entite : FEC d'une entité (jeu « fec-<entité> », version fec-entite, CompteLib et CompAux gardés) ; absent = FEC LMNP (jeu « fec »)
+ *   seul : lot fec-seul-1, choix « FEC seul » du Journal de banque : ne remplace jamais un jeu actif (autre fichier ou autre version)
+ *   siren : SIREN attendu de l'entité (essais) ; absent = config/journal-entites.json › pieces.<E>.jur.siren_entite
  */
 export async function rangerFec(at, an, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
@@ -105,6 +107,14 @@ export async function rangerFec(at, an, d = {}) {
   if (v && v.version_code === version && v.fichier && v.fichier.id === f.id && f.modifie && v.fichier.modifie === f.modifie) {
     return { ok: true, deja: true, lignes: v.lignes, telecharge: false, ecrites: 0, ms: Date.now() - t0 };
   }
+  // lot fec-seul-1, avant tout téléchargement : (c) « FEC seul » = ajout seul, jamais un jeu actif remplacé (autre fichier, autre date de
+  // modification ou autre version de code) ; (a) FEC d'une entité : SIREN en tête du nom = celui de la config, pour tous les passages
+  if (d.seul && ent && actif) return { ok: false, erreur: 'déjà rangé depuis un autre fichier : à regarder, rien écrit' };
+  if (ent) {
+    const attendu = d.siren !== undefined ? d.siren : (((JOURNAL.pieces || {})[ent] || {}).jur || {}).siren_entite;
+    if (!attendu || !/^\d{9}$/.test(String(attendu))) return { ok: false, erreur: 'SIREN de l\'entité absent de la config : rien écrit' };
+    if ((/^(\d{9})/.exec(String(f.nom || '')) || [])[1] !== String(attendu)) return { ok: false, erreur: 'FEC d\'une autre société (SIREN du nom) : rien écrit' };
+  }
   const octets = f.octets || await (d.telecharger || telechargerItem)(at, f.id);
   const { doc, faits: lignes } = faitsDuFec({ octets, nom: f.nom, id: f.id, modifie: f.modifie }, { version });
   // § 7.7 : document sans aucun fait = étape non tenue, rien n'est écrit (le robot le compte bloquant)
@@ -112,6 +122,8 @@ export async function rangerFec(at, an, d = {}) {
   // lot A-5a-6 : FEC LMNP (dossier d'archive compris) : toute ligne datée hors de l'exercice demandé = rien écrit (jamais le FEC d'une
   // autre année rangé sous cette année) ; exercice civil (config/intermediaires.json › fec.archives)
   if (!ent && lignes.some(([, v]) => !String(v.date).startsWith(`${an}-`))) return { ok: false, erreur: 'FEC avec des lignes hors de l\'exercice demandé : rien écrit' };
+  // lot fec-seul-1 (b) : FEC d'une entité = date la plus tardive dans l'année demandée (un premier exercice long reste accepté)
+  if (ent && !String(lignes.reduce((m, [, v]) => (String(v.date) > m ? String(v.date) : m), '')).startsWith(`${an}-`)) return { ok: false, erreur: 'FEC avec des lignes hors de l\'exercice demandé (date la plus tardive) : rien écrit' };
   // FEC équilibré (total débit = total crédit) : sinon une colonne est mal lue, rien n'est écrit
   const sommes = lignes.reduce((t, [, v]) => [t[0] + v.champs.debit, t[1] + v.champs.credit], [0, 0]);
   if (sommes[0] !== sommes[1]) return { ok: false, erreur: 'FEC déséquilibré (total débit différent du total crédit) : rien écrit' };
