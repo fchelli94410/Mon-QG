@@ -1,0 +1,71 @@
+{
+  "lot": "sauvegarde-secours-1",
+  "auteur": "Claude (fil Contrôler la sécurité des données)",
+  "relecteur": "agent a80c0bee8008f0ceb, indépendant",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "cce05063940b493ddc6760527b469569871d24d1",
+  "relu": "cc7464fb5ca63ed8e83fb076cc9a29913e299a2e",
+  "rapport": "docs/lots/LOT-sauvegarde-secours-1-relecture.md",
+  "rapport_sha256": "7837485fb28d93ada376486ffa89f403802ea75d20e597ca98ceb6cb8b799ab1",
+  "refus": [],
+  "fin": {
+    "points": [
+      {
+        "demande": "La sauvegarde de nuit note sa date auprès de l'appli de secours quand Vercel est coupé",
+        "fait": true,
+        "preuve": "tests/lire-qg.test.js, essai « Vercel coupé (402) : notée une seule fois par le secours », sur le vrai texte de l'étape"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Vercel coupé (402 à chaque essai), secours en service",
+        "fait": true,
+        "preuve": "tests/lire-qg.test.js, essai « Vercel coupé (402) : notée une seule fois par le secours »"
+      },
+      {
+        "cas": "Vercel répond bien",
+        "fait": true,
+        "preuve": "tests/lire-qg.test.js, essai « notée par Vercel : le secours n'est pas appelé »"
+      },
+      {
+        "cas": "Vercel répond 200 mais sans « ok: true » (absent, faux, ou le texte « true »)",
+        "fait": true,
+        "preuve": "tests/lire-qg.test.js, essai « une réponse sans ok: true n'est pas une réussite »"
+      },
+      {
+        "cas": "Copie ou restauration ratée, ou secret trouvé : l'étape précédente est rouge",
+        "fait": true,
+        "preuve": "Relu : étape sans « always() », placée après restauration et contrôle des secrets ; tests controle-du-controle et secret-reglages"
+      },
+      {
+        "cas": "Secours endormi : une minute de réveil",
+        "fait": false,
+        "raison": "Temps borné essayé avec une appli muette ; le vrai secours endormi reste à voir la nuit suivante"
+      },
+      {
+        "cas": "Vercel et secours muets tous les deux",
+        "fait": true,
+        "preuve": "tests/lire-qg.test.js, essai « les deux applis muettes »"
+      },
+      {
+        "cas": "Vercel écrit la date mais sa réponse se perd",
+        "fait": false,
+        "raison": "Relu seulement : même clé réécrite par sauvegardeFaite ; pas d'essai propre"
+      },
+      {
+        "cas": "Robot lancé à la main hors de la branche main",
+        "fait": true,
+        "preuve": "tests/lire-qg.test.js, essai « les deux applis refusent »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/lire-qg.test.js, essai « une réponse sans ok: true n'est pas une réussite »",
+      "service_sature": "tests/lire-qg.test.js, essai « les deux applis muettes »",
+      "donnee_absente": "tests/lire-qg.test.js, essai « les deux applis refusent » : avertissement, rien de noté"
+    }
+  },
+  "tests": "npm test complet : 0 échec le 27/12",
+  "retour_arriere": "git revert du lot",
+  "controle_en_ligne": "Après la nuit suivante : clé « sauvegarde » à l'heure du passage, étape sans avertissement, journal « notée par » l'appli de secours"
+}
