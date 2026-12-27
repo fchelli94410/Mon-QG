@@ -1,0 +1,239 @@
+{
+ "lot": "fnp-tva-1",
+ "demande": [
+  "Étape 66d, morceau 2b (relais du coordinateur du 24/12/2026 : « Ensuite, les factures à recevoir avec leur TVA ») : à partir de l'exercice ouvert par l'ouverture rangée, la facture reçue de FCI qui correspond ligne à ligne aux factures à recevoir (408) de l'ouverture les solde à sa date, au crédit du 401 du fournisseur pour son T.T.C. ; aucune charge n'est comptée deux fois",
+  "La TVA des factures à recevoir reste au compte d'attente où le cabinet l'a mise (44586) ; celle des lignes de la facture qui n'étaient pas provisionnées y est ajoutée. Elle n'est PAS passée en TVA déductible par ce lot : la facture est « TVA sur les encaissements », la déduction naît au paiement, et le rattachement du paiement est un lot à part ; c'est dit",
+  "Au moindre doute rien n'est écrit, le 408 reste ouvert et la cause est dite ; tout ce qui est écrit est « à prouver » (soldes repris du cabinet)"
+ ],
+ "existant": "compta/faits/journal-entite.js, bloc « if (C.fnp) » : règle du 408 de la société sœur, sans TVA séparée, sur le jeu « fac-<e> » ; pas réutilisable tel quel (408 au T.T.C. et charge au T.T.C.) et pas modifié. compta/faits/cca-ouverture.js : lecture des pièces entières du 31/12 du grand livre cité par l'ouverture, même méthode reprise ici. api/_compta_journal_entite.js › glCite rend déjà toutes les lignes de ce grand livre quand un 486 est réglé. compta/faits/facture-recue.js (lots achats-fci-lecture-1 et achats-fci-dossiers-1) lit les factures d'achat et les range dans le jeu documents-fci-achats : lignes avec libellé, H.T. et clôture imprimée, T.V.A., taux, T.T.C., raisons de doute, signaux d'avoir. api/_compta_faits_documents.js › ventesDuJeu : même lecture pour les ventes, modèle pour lire les achats",
+ "preuve_de_fin": "Essais sur données inventées, un par cas et par panne ; suite complète à 0 échec ; essai en mémoire, hors du dépôt, avec les vraies lignes du grand livre 2025 et la vraie facture de juin 2026 lue par le lecteur : 408 à zéro, 401 crédité du T.T.C., seule la ligne non provisionnée en charge, attente de TVA = TVA de la facture (plus le petit reste ancien) ; journal de l'autre société et de 2025 : mêmes écritures qu'avant. En ligne : dès que le jeu des achats sera rangé (passage complet), un passage 2026 de FCI, écriture dont la source commence par « fnp-tva- » ; avant cela, un statut dit « factures d'achat pas encore lues »",
+ "cas_reels": [
+  {
+   "cas": "Vraie forme de FCI : une pièce au 31/12 du grand livre, deux 408 au crédit (T.T.C.), deux charges au débit (H.T.) et deux 44586 au débit (TVA), même libellé par trio ; facture de juin N à trois lignes dont les deux premières ont ces deux H.T., la première imprime la clôture N-1",
+   "attendu": "Une écriture au journal des achats, à la date de la facture : 408 débité des deux lignes, compte de charge réglé débité du H.T. de la troisième, 44586 débité de la seule TVA de la troisième, 401 du fournisseur crédité du T.T.C. ; 408 à zéro ; « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Libellé de la deuxième ligne du 408 sans nom de fournisseur (frais de greffe)",
+   "attendu": "Accepté seulement parce qu'elle est dans la même facture qu'une ligne qui nomme le fournisseur réglé et porte la clôture N-1 ; seule, elle ne désigne personne : rien n'est écrit",
+   "piege": true
+  },
+  {
+   "cas": "Facture N sans aucune ligne égale au 408 (honoraires trimestriels)",
+   "attendu": "Pas écrite par ce lot : charge de l'exercice, dite « pas encore écrite » avec les autres achats ; le 408 n'est pas touché",
+   "piege": true
+  },
+  {
+   "cas": "Facture N qui imprime la clôture N-1 mais dont le H.T. diffère de la provision, même d'un centime",
+   "attendu": "Rien d'écrit, cause dite : montant différent de la provision ; jamais un écart passé en charge ou en produit par ce lot",
+   "piege": true
+  },
+  {
+   "cas": "Facture qui ne correspond qu'à une partie des lignes du 408",
+   "attendu": "Admis seulement si toutes ses lignes sont reconnues : les lignes reconnues sont soldées, le reste demeure au 408 et est dit. S'il reste une ligne du 408 sans facture (toutes les factures vues) ET une ligne non reconnue sur cette facture, rien n'est écrit pour elle, cause dite : la même prestation compterait deux fois en charge",
+   "piege": true
+  },
+  {
+   "cas": "Deux factures qui correspondent chacune à la même ligne du 408 (copie, n° différent, facture refaite)",
+   "attendu": "Aucune n'est écrite, cause dite",
+   "piege": true
+  },
+  {
+   "cas": "Deux factures différentes, chacune pour une ligne différente du 408, toutes deux nommant le fournisseur",
+   "attendu": "Deux écritures",
+   "piege": true
+  },
+  {
+   "cas": "Deux lignes du 408 de même H.T. pour une seule ligne de facture",
+   "attendu": "Une seule est soldée si leurs T.T.C. et leur libellé sont les mêmes ; sinon rien, cause dite",
+   "piege": true
+  },
+  {
+   "cas": "Une ligne de la facture égale par hasard au H.T. d'une provision, sans clôture N-1 imprimée nulle part sur la facture",
+   "attendu": "Rien d'écrit : l'égalité d'un montant seule ne prouve pas l'objet, cause dite",
+   "piege": true
+  },
+  {
+   "cas": "Facture reconnue mais douteuse pour le lecteur (n° en double, TVA fausse, scan…), sans numéro, sans date, ou signalée par un avoir de montants opposés",
+   "attendu": "Rien d'écrit, cause dite",
+   "piege": true
+  },
+  {
+   "cas": "Avoir du même fournisseur sans lien avec cette facture (autres montants de lignes, aucune clôture N-1 imprimée)",
+   "attendu": "La facture est écrite et le statut dit « avoir pas écrit »",
+   "piege": true
+  },
+  {
+   "cas": "Facture datée de N-1 ou de N+1",
+   "attendu": "Jamais prise : N-1, elle serait déjà au 401 ; N+1, exercice suivant",
+   "piege": true
+  },
+  {
+   "cas": "Taux de la facture différent de celui de la provision (TVA provisionnée différente de H.T. × taux, à un centime près)",
+   "attendu": "Rien d'écrit, cause dite",
+   "piege": true
+  },
+  {
+   "cas": "Arrondis : TVA de la troisième ligne",
+   "attendu": "TVA de la facture − TVA des lignes provisionnées, donc écriture équilibrée au centime ; négative : rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "44586 d'ouverture plus grand que la TVA des provisions (petit reste de plusieurs années)",
+   "attendu": "Accepté : le solde du 44586 n'est pas exigé égal, l'écart est dit ; aucun arrondi passé",
+   "piege": true
+  },
+  {
+   "cas": "44586 d'ouverture plus petit que la TVA des provisions, ou absent",
+   "attendu": "Rien d'écrit, cause dite : la TVA a déjà été reprise ailleurs",
+   "piege": true
+  },
+  {
+   "cas": "Somme des 408 du 31/12 au grand livre différente du 408 de l'ouverture, 408 débité ce jour-là, ou tiers imprimé à l'ouverture",
+   "attendu": "Rien d'écrit, cause dite",
+   "piege": true
+  },
+  {
+   "cas": "Pièce du 31/12 déséquilibrée, avec un autre compte qu'une charge ou le 44586 réglé, ou dont les trios ne se reforment pas (libellé différent, ou H.T. + TVA différent du T.T.C.)",
+   "attendu": "Rien d'écrit pour aucune ligne, cause dite",
+   "piege": true
+  },
+  {
+   "cas": "Trios de même libellé dans la même pièce (deux fois « honoraires »)",
+   "attendu": "Rien d'écrit, sauf si une seule façon de reformer les trios existe",
+   "piege": true
+  },
+  {
+   "cas": "Reprise au 1er janvier N-1 et à-nouveaux du même compte dans le grand livre",
+   "attendu": "Ignorés : seules les écritures du 31/12 comptent, le solde d'ouverture reste le contrôle",
+   "piege": true
+  },
+  {
+   "cas": "Ligne illisible au grand livre (refus sans compte, sans date, au 31/12, ou sur un 408)",
+   "attendu": "Rien d'écrit, cause dite",
+   "piege": true
+  },
+  {
+   "cas": "Jeu des achats absent (jamais rangé), d'une autre version du lecteur, ou incomplet",
+   "attendu": "Absent ou autre version : rien d'écrit, « factures d'achat pas encore lues ». Fichier non envoyé, non lu, ou au nom douteux (champ « incomplet », vrai aussi quand aucun document n'est trouvé) : rien d'écrit, nombre dit. Un des dossiers réglés n'existe pas alors que l'autre a des documents (vrai cas : pas de dossier des achats en 2026, tout est dans celui des frais) : dit, sans bloquer. Le champ « complet » n'est pas utilisé (tout avoir le rend faux). Papiers hors motif sans doute et noms à voir : dits, sans bloquer",
+   "piege": true
+  },
+  {
+   "cas": "Facture déjà payée en banque dans l'exercice (vrai cas : un virement unique solde quatre factures)",
+   "attendu": "Le paiement reste au 401 par la ligne de banque ; ce lot ne le relie pas, ne lettre rien et ne passe pas la TVA en déductible : 445660 est cité « à prouver », trop bas tant que le paiement n'est pas relié ; dit même quand la facture est écrite",
+   "piege": true
+  },
+  {
+   "cas": "Mention lue sur la TVA : encaissements, débits, ou aucune ; mention inconnue ou contradictoire",
+   "attendu": "Les trois premières : même écriture, la TVA reste en attente, la mention est recopiée dans le statut sans conclusion. Inconnue ou contradictoire : facture douteuse pour le lecteur, rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "Facture dont toutes les lignes sont provisionnées",
+   "attendu": "408 débité, 401 crédité, aucune charge ; aucun mouvement de TVA si les TVA sont égales ; un centime de TVA en plus va au 44586, un centime en moins : rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "Exercice ouvert par le FEC (2025), ou société sans ce réglage",
+   "attendu": "Aucun changement : mêmes écritures et mêmes statuts qu'avant, aucun jeu d'achats lu",
+   "piege": true
+  },
+  {
+   "cas": "Société avec à la fois l'ancien réglage du 408 et le nouveau",
+   "attendu": "Réglage refusé par un essai : jamais les deux",
+   "piege": true
+  },
+  {
+   "cas": "Aucun 408 à l'ouverture",
+   "attendu": "Aucune écriture, aucun statut",
+   "piege": true
+  },
+  {
+   "cas": "Statut « achats non écrits par l'appli » déjà posé",
+   "attendu": "Gardé : les autres factures de l'exercice ne sont toujours pas écrites, les comptes de charge restent « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Même passage lancé deux fois",
+   "attendu": "Même contenu, « déjà rangé »",
+   "piege": true
+  },
+  {
+   "cas": "Date de pièce au FEC et compte de charge de la ligne non provisionnée",
+   "attendu": "Date de la facture lue ; compte réglé pour ce fournisseur, « à prouver » : le libellé n'est pas interprété",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'un autre fournisseur : mêmes H.T. et même clôture, autre n° de TVA",
+   "attendu": "Rien d'écrit : le fournisseur est celui dont l'empreinte du n° de TVA est réglée pour la société (empreinte seulement : aucun numéro dans le dépôt public), en plus du nom cherché dans le libellé du 408",
+   "piege": true
+  },
+  {
+   "cas": "Avoir partiel du même fournisseur : une de ses lignes opposée à une ligne de la facture, ou clôture N-1 imprimée sur l'avoir",
+   "attendu": "Rien d'écrit pour la facture, cause dite",
+   "piege": true
+  },
+  {
+   "cas": "Document envoyé et lu, mais douteux, modèle reconnu : fournisseur non lu ou égal au fournisseur réglé, et n°, date, montants ou lignes non lus",
+   "attendu": "Rien d'écrit : ce peut être une copie ou un avoir de la facture ; modèle non reconnu : ne bloque pas, nombre dit ; document d'un autre fournisseur sûr : sans effet",
+   "piege": true
+  },
+  {
+   "cas": "Ligne non provisionnée qui imprime une clôture",
+   "attendu": "Clôture N-1 et rien ne reste au 408 : charge de l'exercice, dite « non provisionnée ». Clôture autre que N-1 ou N : rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "Deux lignes de facture de même H.T. pour une seule ligne du 408",
+   "attendu": "Celle qui porte la clôture N-1 est prise d'abord ; l'écriture est la même",
+   "piege": true
+  },
+  {
+   "cas": "408 à l'ouverture sans aucun 486 (le grand livre n'est lu aujourd'hui que pour un 486 réglé)",
+   "attendu": "Le nouveau réglage déclenche lui-même la lecture du grand livre cité",
+   "piege": true
+  },
+  {
+   "cas": "Paiement de banque du même montant qu'une facture reconnue mais pas écrite, ou que le 408 resté ouvert",
+   "attendu": "Facture ajoutée aux factures connues non écrites, 408 ouvert aux dettes attendues, comme pour la société sœur : jamais reliée à tort",
+   "piege": true
+  },
+  {
+   "cas": "Facture de N rangée dans le dossier de N-1",
+   "attendu": "Pas dans le jeu de N : 408 ouvert, « facture pas trouvée dans les achats de l'exercice »",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Montant, date ou ligne illisible au grand livre ou à la facture : rien d'écrit pour le 408, cause dite, le reste du journal est calculé",
+  "service_sature": "Lecture en base qui échoue : erreur, aucun journal rangé, comme aujourd'hui ; relancer suffit",
+  "donnee_absente": "Grand livre cité, jeu des achats ou facture absents : 408 laissé ouvert, cause dite, jamais une charge ni une TVA supposées"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ad252ae0186c5725a (développeur et expert-comptable)",
+  "verdict": "pro",
+  "avis": "Premier avis « non », et « pro » avec cinq corrections bloquantes, toutes recopiées dans cette fiche avant le code : correspondance partielle qui compterait une charge deux fois, fournisseur identifié par son n° de TVA, mention de TVA contradictoire, jeu incomplet mieux défini, avoir partiel. Ses compléments non bloquants sont aussi dans les cas. Fait vu ensuite dans le vrai rangement, avant tout commit de code : le dossier des achats de 2026 n'existe pas ; un dossier absent est donc dit sans bloquer, point à juger par le relecteur du code."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots cca-ouverture-1, detail-408-ouverture-1 et achats-fci-lecture-1 en ligne ; achats-fci-dossiers-1 (dossier des frais) en recette, commit 69d1fb30"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Module neuf ; accord écrit de « Vérifier FCI 2025 » le 24/12 à 10 h 54 UTC pour l'appel après « if (C.fnp) » dans journal-entite.js, la clé étant mise à la fin de l'objet od de FCI"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lus le 24/12/2026 : ouverture 2026, pièce du 31/12/2025 au grand livre rangé, facture de juin 2026 lue en entier par le lecteur. Le jeu des achats n'est pas encore rangé en base : il le sera au premier passage complet ; d'ici là le lot dit « pas encore lues » et ne change aucun chiffre"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Charge ou TVA en double : égalité ligne à ligne, clôture imprimée, une seule facture possible. 2025 ou l'autre société changés : comparaison avec l'ancien programme"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le 408 reste ouvert comme avant ; le journal provisoire est recalculé au passage suivant"
+  }
+ }
+}

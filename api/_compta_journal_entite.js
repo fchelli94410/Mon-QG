@@ -12,7 +12,8 @@ import { raisonInventaireEcarte } from './_compta_faits_inventaire.js';
 import { QUOI_CCA } from '../compta/faits/cca-ouverture.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
 import { journalDe, VERSION_JOURNAL } from '../compta/faits/journal.js';
-import { annuelsControles, ventesDuJeu } from './_compta_faits_documents.js';
+import { annuelsControles, achatsDuJeu, ventesDuJeu } from './_compta_faits_documents.js';
+import { empreinteTva } from '../compta/faits/fnp-tva.js';
 import { depotSupabase } from './_pieces.js';
 import { lireOuverture, REGLAGES } from '../compta/preuves/ouverture-lue.js';
 import { aJuger, jourDuPassage } from '../compta/preuves/annee-en-cours.js';
@@ -84,13 +85,15 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const it = ann && ann.lecture && ann.lecture.interets;
   const epargne = ann ? { doc: ann.doc, icne: it && Number.isInteger(it.icne) ? it.icne : null, icneAu: it ? it.icneAu : null } : null;
   const ventes = cfg.ventes ? await ventesDuJeu(an, E, faits) : null; // lot FCI-B3-78a-3a
+  // lot fnp-tva-1 : factures reçues, lues seulement s'il y a un 408 d'ouverture à solder
+  const T = cfg.fnp_tva, achats = T && ouverture && ouverture.lignes.some((/** @type {any} */ l) => l.compte.startsWith('408')) ? await achatsDuJeu(an, E, T.entree, (no) => !no || T.fournisseur_tva_sha256.includes(empreinteTva(no)), faits) : null;
   // lot FCI-B3-33-1c : type de contrat lu sur chaque document d'assureur contrôlé de l'exercice (faits rangés, aucune relecture)
   const assureurs = await assureursDe(an, E, cfg, faits);
   const ecrituresGl = await ecrituresGlDe(cfg, glSur && glSur.valeur, faits); // lot FCI-B3-33-1d-2
   // lot chelsy-qp-ag : faits « pv-sci » des PV listés en config (od.sci.liste[].pv[N-1]), lus par clé EXACTE (jamais un balayage)
   const clesPv = cfg.od && cfg.od.sci && cfg.od.sci.rattachement ? (cfg.od.sci.liste || []).flatMap((/** @type {any} */ s) => (s.pv && Array.isArray(s.pv[String(an - 1)]) ? s.pv[String(an - 1)] : []).map((/** @type {any} */ p) => p && p.sha256)).filter((/** @type {any} */ h) => typeof h === 'string' && /^[0-9a-f]{64}$/.test(h)).map((/** @type {string} */ h) => `enregistre:${e}:${an - 1}:pv-sci:${h}`) : [];
   const pvSci = clesPv.length ? [...(await faits.lire(clesPv))].map(([cle, valeur]) => ({ cle, valeur })) : [];
-  const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: glSur && glSur.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: invSur && invSur.valeur, ventes, jur: jur && jur.valeur, assureurs, ecrituresGl, ouverture, gl408: cite ? cite.e408 : undefined, gl486: cite ? cite.e486 : undefined }); // lot FCI-B3-78a-2a-1
+  const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: glSur && glSur.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: invSur && invSur.valeur, ventes, jur: jur && jur.valeur, assureurs, ecrituresGl, ouverture, gl408: cite ? cite.e408 : undefined, gl486: cite ? cite.e486 : undefined, glOuverture: cite ? cite.toutes : undefined, achats }); // lot FCI-B3-78a-2a-1
   // lot VR-1d : le calcul dit « absent » ; un inventaire rangé mais écarté dit sa vraie raison, dans le même point
   if (ecarte) r.statuts = r.statuts.map((/** @type {any} */ s) => (s.quoi === 'écritures d\'inventaire' ? { ...s, raison: ecarte } : s));
   const j = r.journal, c = r.comparaison;
@@ -101,7 +104,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const contenu = {
     regle: `journal en partie double de l'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = ${ouverture ? 'ouverture rangée en base' : 'clôture du FEC de N-1'}, OD de fin d'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)`,
     version_code: VERSION_JOURNAL, entite: E, ...(d.provisoire ? { provisoire: true } : {}),
-    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, ...(ouverture ? { ouverture: { cle: ouverture.cle, calcul: ouverture.calcul, statut: ouverture.statut, raisons: ouverture.raisons, dits: ouverture.dits } } : {}), gl: gl ? gl.cle : null, ...(cite ? { gl_ouverture: cite.cle } : {}), dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, inventaire: invSur ? invSur.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, suivants: suivants.length },
+    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, ...(ouverture ? { ouverture: { cle: ouverture.cle, calcul: ouverture.calcul, statut: ouverture.statut, raisons: ouverture.raisons, dits: ouverture.dits } } : {}), gl: gl ? gl.cle : null, ...(cite ? { gl_ouverture: cite.cle } : {}), ...(achats && achats.cle ? { achats: achats.cle } : {}), dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, inventaire: invSur ? invSur.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, suivants: suivants.length },
     ecritures: ecrituresRangees(j.ecritures),
     preuves_lignes: true, // lot e48-calc : preuve de chaque ligne gardée (preuve pièce + banque de chaque case, compta/preuves/preuve-case.js) ; absent = ancien rangement
     balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: doute ? [...r.statuts, { quoi: 'grand livre du cabinet', statut: 'a-prouver', raison: doute, comptes: [] }] : r.statuts, comparaison: d.provisoire ? null : c,
@@ -181,13 +184,15 @@ async function gelEntite(faits, E, an, maintenant, jeu, cfg, apres = false) {
  * Lot cca-ouverture-1 : même lecture pour un 486 réglé. e408 : écritures du 408 ; e486 : toutes les lignes, la pièce entière d'un 486 est
  * nécessaire ; absents sans objet ; null = jeu ou document absent, ou ligne d'un autre texte : aucun détail plutôt qu'une liste partielle.
  * @param {number} an @param {string} e @param {any} cfg @param {any} ouverture @param {any} faits
- * @returns {Promise<{ cle: string, e408?: any[] | null, e486?: any[] | null } | null>}
+ * Lot fnp-tva-1 : toutes : mêmes lignes pour un 408 à solder avec sa TVA.
+ * @returns {Promise<{ cle: string, e408?: any[] | null, e486?: any[] | null, toutes?: any[] | null } | null>}
  */
 async function glCite(an, e, cfg, ouverture, faits) {
   const cle = ouverture.gl, od = cfg.od || {}, a = (/** @type {(c: string) => boolean} */ f) => ouverture.lignes.some((/** @type {any} */ l) => f(l.compte));
   const v408 = !!od.fnp && a((c) => c.startsWith('408')), v486 = a((c) => c.startsWith('486') && (od.cca || []).includes(c));
-  if (!(v408 || v486) || !new RegExp(`^jeu:gl-${e}:${an - 1}:[0-9a-f]{64}$`).test(String(cle))) return null;
-  const rend = (/** @type {any[] | null} */ q, /** @type {any[] | null} */ t) => ({ cle, ...(v408 ? { e408: q } : {}), ...(v486 ? { e486: t } : {}) });
+  const vTva = !!cfg.fnp_tva && a((c) => c.startsWith('408'));
+  if (!(v408 || v486 || vTva) || !new RegExp(`^jeu:gl-${e}:${an - 1}:[0-9a-f]{64}$`).test(String(cle))) return null;
+  const rend = (/** @type {any[] | null} */ q, /** @type {any[] | null} */ t) => ({ cle, ...(v408 ? { e408: q } : {}), ...(v486 ? { e486: t } : {}), ...(vTva ? { toutes: t } : {}) });
   const jeu = (await faits.lire([cle])).get(cle), docs = jeu && Array.isArray(jeu.docs) && jeu.docs.length ? jeu.docs : null;
   if (!docs || grandsLivresEnDoute(jeu)) return rend(null, null); // lot robot-dit-ouverture-1 : plusieurs grands livres, aucun ne fait foi
   const lus = await faits.lire(docs), reprise = cfg.reprise || {}, /** @type {any[]} */ lignes = [];

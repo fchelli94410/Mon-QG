@@ -174,5 +174,6 @@ test('lecture de la base ratée ou réponse illisible : l\'erreur remonte', asyn
   const m = await monde({ 2025: { x: [CHEVAL, FIN] } });
   await assert.rejects(ouvertureSourceDe(m.faits, 2025, { ...m.d, base: async () => { throw new Error('saturé'); } }), /saturé/);
   await assert.rejects(ouvertureSourceDe(m.faits, 2025, { ...m.d, base: async () => null }), /illisibles/);
-  await assert.rejects(ouvertureSourceDe(m.faits, 2025, { ...m.d, base: async () => [null] }), /illisibles/);
+  // lot ouverture-source-2 : une opération vide ne lève plus, le compte est « inconnue »
+  assert.deepEqual((await ouvertureSourceDe(m.faits, 2025, { ...m.d, base: async () => [null] })).comptes.map((/** @type {any} */ c) => c.etat), ['inconnue']);
 });

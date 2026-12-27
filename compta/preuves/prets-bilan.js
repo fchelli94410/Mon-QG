@@ -108,19 +108,22 @@ function situer(lignes, i, fin) {
  * premierControle : restant de la 1re échéance contrôlé (déblocage ou montant débloqué avant elle) ; deblocages : dates des
  * déblocages (un déblocage après la dernière échéance retenue change le restant).
  * @param {string} texte @param {string} lecteur
- * @returns {{ ok: true, lignes: Ligne[], debloque: number|null, premierControle: boolean, deblocages: string[] } | { ok: false, raison: string }}
+ * @returns {{ ok: true, lignes: Ligne[], debloque: number|null, premierControle: boolean, deblocages: string[], details: any[] } | { ok: false, raison: string }}
  */
 export function lireEcheances(texte, lecteur) {
   if (!LECTEURS.includes(lecteur)) return { ok: false, raison: 'mise en page de tableau inconnue' };
   /** @type {Ligne[]} */ const lignes = [];
   /** @type {string[]} */ const deblocages = [];
+  // lot prets-differes-2 : détail de chaque échéance lue (même ordre que lignes) : restant d'avant (prec du lecteur), taux de la ligne
+  // en millionièmes de point (ca), différé nouveau et remboursement de différés (ca), type de ligne ; deblocagesAvant : restant d'avant
+  /** @type {any[]} */ const details = [];
   const debloque = lecteur === 'lcl-num' ? montantDebloque(texte) : lecteur === 'bred' ? montantPretBred(texte) : null;
   const capImprime = lecteur === 'lcl' ? interetsCapitalises(texte) : null;
   let capVue = false, montantEch = /** @type {number|null} */ (null), charges = /** @type {number|null} */ (null);
   /** @type {number|null} */ let prec = debloque, premierControle = debloque !== null;
   let dus = 0; // ca : intérêts différés dus (somme des différés moins les remboursements)
   const ko = (/** @type {string} */ d, /** @type {string} */ r) => ({ ok: /** @type {false} */ (false), raison: `échéance du ${d} : ${r} : tableau illisible` });
-  const echeance = (/** @type {Ligne} */ x) => { if (!lignes.length) premierControle = prec !== null; lignes.push(x); prec = x.crd; };
+  const echeance = (/** @type {Ligne} */ x, /** @type {any} */ det = {}) => { if (!lignes.length) premierControle = prec !== null; details.push({ prec, ...det }); lignes.push(x); prec = x.crd; };
   const lignesTexte = String(texte || '').split('\n');
   for (let numero = 0; numero < lignesTexte.length; numero++) {
     const l = lignesTexte[numero];
@@ -140,7 +143,7 @@ export function lireEcheances(texte, lecteur) {
       if (m[1] === 'ECHEANCE DIFFEREE') {
         if (mil.length !== 1) return ko(d, 'échéance différée sans un seul montant');
         if (prec !== null && crd !== prec + mil[0]) return ko(d, 'restant ≠ précédent + différé');
-        dus += mil[0]; echeance({ date: d, capital: 0, interets: 0, differes: dus, crd }); continue;
+        dus += mil[0]; echeance({ date: d, capital: 0, interets: 0, differes: dus, crd }, { type: 'differee', taux: tauxCa(l) }); continue;
       }
       /** @type {Array<[number, number]>} */ let lectures;
       let nouveau = 0; // intérêts de l'échéance différés à nouveau (colonne « intérêts et frais différés » d'une ligne ECHEANCE)
@@ -161,7 +164,7 @@ export function lireEcheances(texte, lecteur) {
         ok = c ? ok.filter((x) => (c.capital ? x.k : x.i) !== 0) : ok;
       }
       if (ok.length !== 1) return ko(d, ok.length ? 'capital ou intérêts : lecture ambiguë' : 'restant non enchaîné à l’échéance d’avant');
-      dus += nouveau - ok[0].r; echeance({ date: d, capital: ok[0].k, interets: ok[0].i, differes: dus, crd }); continue;
+      dus += nouveau - ok[0].r; echeance({ date: d, capital: ok[0].k, interets: ok[0].i, differes: dus, crd }, { type: 'echeance', taux: tauxCa(l), nouveau, rembourse: ok[0].r }); continue;
     }
     if (lecteur === 'bred') {
       const me = MONTANT_ECHEANCE_BRED.exec(l);
@@ -209,7 +212,86 @@ export function lireEcheances(texte, lecteur) {
   for (let i = 1; i < lignes.length; i++) if (lignes[i].date < lignes[i - 1].date) return { ok: false, raison: 'échéances lues hors de l’ordre des dates' };
   // lot A-4b (MOYEN 2) : deux échéances à la même date seraient comptées deux fois (intérêts, capital) : jamais additionnées
   for (let i = 1; i < lignes.length; i++) if (lignes[i].date === lignes[i - 1].date) return { ok: false, raison: `deux échéances à la même date (${lignes[i].date}) : tableau illisible` };
-  return { ok: true, lignes, debloque, premierControle, deblocages };
+  return { ok: true, lignes, debloque, premierControle, deblocages, details };
+}
+/** lot prets-differes-2 : taux imprimé après la date d'une ligne « ca » (4 décimales), en millionièmes de point ; null s'il manque */
+function tauxCa(/** @type {string} */ l) {
+  const m = /^\s*(?:ECHEANCE DIFFEREE|ECHEANCE DE|ECHEANCE|REALISATION)\s+\d\d\/\d\d\/\d{4}\s+(\d{1,2}),(\d{4})(?=\s)/.exec(l);
+  return m ? Number(m[1]) * 1000000 + Number(m[2]) * 100 : null;
+}
+/** taux écrit « e,dddddd » en millionièmes de point @param {string} e @param {string} d */
+const millioniemes = (e, d) => Number(e) * 1000000 + Number(d);
+/**
+ * lot prets-differes-2 : intérêts d'un mois sur une base (centimes) à un taux annuel (millionièmes de point) : base × taux / 1200, au
+ * centime le plus proche, demi-centime vers le haut, calcul en entiers (règle lmnp-echeance-pret, critère « frais »).
+ * @param {number} base @param {number} taux
+ */
+export const interetsDuMois = (base, taux) => Math.floor((2 * base * taux + 1200000000) / 2400000000);
+const NOMBRE = String.raw`\d{1,3}(?:[ \u00a0]\d{3})*,\d{2}`;
+/** taux unique d'un tableau « lcl » : étiquettes de la liste fermée (« Taux d'intérêt : », « TAUX DEBITEUR EN COURS : »), toutes égales,
+ * et chaque période « MENSUELLE x % » égale ; TAEG, TEG, taux de retard jamais lus ; null sinon @param {string} texte */
+function tauxLcl(texte) {
+  const lus = [...texte.matchAll(/(?:Taux d['’]intérêt\s*:|TAUX DEBITEUR EN COURS\s*:)\s*(\d{1,2}),(\d{6})(?!\d)/g)].map((m) => millioniemes(m[1], m[2]));
+  const periodes = [...texte.matchAll(/MENSUELLE\s+(\d{1,2}),(\d{6})\s*%/g)].map((m) => millioniemes(m[1], m[2]));
+  if (!lus.length || lus.some((t) => t !== lus[0]) || periodes.some((t) => t !== lus[0])) return null;
+  return lus[0];
+}
+/** tableau « ca » : en-têtes de frais présents et nuls, titre « depuis son origine », montant du prêt imprimé une seule fois ; sinon null
+ * @param {string} texte @returns {{ montant: number } | null} */
+function enTeteCa(texte) {
+  const gestion = [...texte.matchAll(/Frais de gestion\s+(\S+)\s*%/g)].map((m) => m[1]);
+  const realisation = [...texte.matchAll(/Frais réalisation différés\s+(\S+)\s*EUR/g)].map((m) => m[1]);
+  if (!gestion.length || gestion.some((x) => x !== '0,0000') || !realisation.length || realisation.some((x) => x !== '0')) return null;
+  if (!/TABLEAU D['’]AMORTISSEMENT DEPUIS SON ORIGINE/i.test(texte)) return null;
+  const montants = [...texte.matchAll(new RegExp(`Montant\\s+(${NOMBRE})\\s*EUR`, 'g'))].map((m) => cent(m[1]));
+  return montants.length === 1 ? { montant: montants[0] } : null;
+}
+/**
+ * lot prets-differes-2 : dates des échéances dont la variation des intérêts différés est prouvée sans frais par le tableau lui-même :
+ * origine du stock prouvée (ca : 1re ligne REALISATION, ou ECHEANCE sans capital au restant égal au montant imprimé ; lcl : différés
+ * imprimés à 0), chaque hausse égale à interetsDuMois(restant d'avant hors différés, taux) et chaque baisse d'un stock dont toutes les
+ * hausses depuis le dernier zéro sont prouvées, lignes des années d'avant comprises ; différé nouveau d'une ligne ECHEANCE (ca) prouvé si
+ * intérêts du mois (exigibles − différés remboursés + différé nouveau) = interetsDuMois ; une ligne qui rembourse des différés aussi
+ * (avis de l'expert, réserve 1 : des frais ajoutés au remboursement passeraient sinon) ; une hausse non prouvée, un différé nouveau non
+ * prouvé ou un déblocage pendant que des différés sont dus garde le doute jusqu'au retour du stock à zéro (jamais sans origine).
+ * Rien n'est supposé : en-tête, taux ou montant absent = aucune date.
+ * @param {string} texte @param {string} lecteur @returns {Set<string>}
+ */
+export function differesProuves(texte, lecteur) {
+  /** @type {Set<string>} */ const out = new Set();
+  if (lecteur !== 'ca' && lecteur !== 'lcl') return out;
+  const t = String(texte || ''), r = /** @type {any} */ (lireEcheances(t, lecteur));
+  if (!r.ok) return out;
+  const tete = lecteur === 'ca' ? enTeteCa(t) : null, taux = lecteur === 'lcl' ? tauxLcl(t) : null;
+  if (lecteur === 'ca' ? !tete : taux === null) return out;
+  const { lignes, details, deblocages } = r;
+  let origine = false;
+  if (lecteur === 'ca') {
+    const d0 = details[0], x0 = lignes[0];
+    origine = d0.prec !== null || (d0.type === 'echeance' && x0.capital === 0 && d0.rembourse === 0 && d0.nouveau === 0 && x0.crd === /** @type {any} */ (tete).montant);
+  }
+  let doute = !origine;
+  lignes.forEach((/** @type {any} */ x, /** @type {number} */ i) => {
+    const d = details[i], avant = i ? lignes[i - 1].differes : (lecteur === 'ca' ? 0 : null), dateAvant = i ? lignes[i - 1].date : '';
+    if (lecteur === 'lcl') {
+      if (avant === null) { doute = x.differes !== 0; if (!doute) out.add(x.date); return; }
+      if (deblocages.some((/** @type {string} */ b) => b > dateAvant && b <= x.date) && avant > 0) doute = true;
+      const hausse = x.differes - avant;
+      if (hausse > 0 && !(x.capital === 0 && x.interets === 0 && x.frais === 0 && d.prec !== null && interetsDuMois(d.prec, /** @type {number} */ (taux)) === hausse)) doute = true;
+      if (hausse < 0 && (d.prec === null || interetsDuMois(d.prec, /** @type {number} */ (taux)) !== x.interets + hausse)) doute = true;
+      if (x.frais) doute = true;
+      if (!doute) out.add(x.date);
+      if (x.differes === 0) doute = false;
+      return;
+    }
+    if (deblocages.some((/** @type {string} */ b) => b > dateAvant && b <= x.date) && /** @type {number} */ (avant) > 0) doute = true;
+    const base = d.prec === null ? null : d.prec - /** @type {number} */ (avant), mois = base === null || d.taux === null ? null : interetsDuMois(base, d.taux);
+    if (d.type === 'differee' && (mois === null || mois !== x.differes - /** @type {number} */ (avant))) doute = true;
+    if (d.type === 'echeance' && (d.nouveau > 0 || d.rembourse > 0) && (mois === null || mois !== x.interets - d.rembourse + d.nouveau)) doute = true;
+    if (!doute) out.add(x.date);
+    if (x.differes === 0 && origine) doute = false;
+  });
+  return out;
 }
 /**
  * lot A-4 : tableaux déclarés d'un prêt (config/liasses-deposees.json › prets) : l'entrée du prêt lui-même (pret = id) ou ses

@@ -35,7 +35,7 @@ import { faitsNoteFrais, lectureNoteFrais, VERSION_NOTE_FRAIS } from '../compta/
 import { faitsConventionLoyer, lectureConventionLoyer, VERSION_CONVENTION_LOYER } from '../compta/faits/convention-loyer.js';
 import { faitsAttestationLoyer, lectureAttestationLoyer, VERSION_ATTESTATION_LOYER } from '../compta/faits/attestation-loyer.js';
 import { anneeImprimee, controlesEnsemble, faitsFactureEmise, lectureFactureEmise, nomFactureEmise, RAISONS_FACTURES, VERSION_FACTURE_EMISE } from '../compta/faits/facture-emise.js';
-import { controlesEnsembleRecues, faitsFactureRecue, lectureFactureRecue, nomFactureRecue, VERSION_FACTURE_RECUE } from '../compta/faits/facture-recue.js';
+import { controlesEnsembleRecues, faitsFactureRecue, lectureFactureRecue, nomFactureRecue, RAISONS_RECUES, SIGNAUX_RECUES, VERSION_FACTURE_RECUE } from '../compta/faits/facture-recue.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
 import { chiffresSociete } from './_config.js';
 import { marquerSansDate } from '../compta/faits/facture-emise.js'; // lot FCI-72b
@@ -437,6 +437,32 @@ export async function ventesDuJeu(an, entite, faits) {
   // bloquées par la raison distincte du lot FCI-72b (même règle que ventesControlees)
   marquerSansDate(factures, sansDate);
   return { lu: true, factures, manques, copies, sansNumeroDate };
+}
+
+/**
+ * Lot fnp-tva-1 : factures reçues de l'exercice (jeu actif de l'entrée « facture-recue ») pour solder le 408 d'ouverture, avec ce qui
+ * empêche de conclure (« bloque » : une copie ou un avoir a pu échapper à la lecture) et ce qui est seulement dit (« dits »). Aucun fichier relu.
+ * @param {number} an @param {string} entite @param {string} id entrée de documents @param {(tva: string | null) => boolean} mien n° de TVA du fournisseur cherché, ou non lu
+ * @param {any} faits
+ * @returns {Promise<{ cle: string | null, lu: boolean, factures: import('../compta/faits/fnp-tva.js').Achat[], bloque: string[], dits: string[] }>}
+ */
+export async function achatsDuJeu(an, entite, id, mien, faits) {
+  const e = entreesDe(entite).find((x) => x.id === id && x.lecteur === 'facture-recue'), actif = e ? await faits.jeuActif(nomJeuDocuments(entite, id), an) : null;
+  if (!e || !actif || !actif.valeur || actif.valeur.version_code !== LECTEURS[e.lecteur].version) return { cle: null, lu: false, factures: [], bloque: [], dits: [] };
+  const L = LECTEURS[e.lecteur], v = actif.valeur, /** @type {string[]} */ bloque = [], /** @type {string[]} */ dits = [], /** @type {any[]} */ factures = [];
+  const compter = (/** @type {string[]} */ l, /** @type {any} */ x, /** @type {string} */ quoi) => { const n = Array.isArray(x) ? x.length : Number(x) || 0; if (n) l.push(`${n} ${quoi}`); };
+  compter(bloque, v.manquants, 'fichier(s) non envoyé(s)'); compter(bloque, v.non_lus, 'fichier(s) non lu(s)'); bloque.push(...(v.incomplet || []));
+  let illisibles = 0, inconnus = 0, avoirs = 0;
+  for (const x of /** @type {any[]} */ (v.docs || []).filter((y) => !y.copie)) {
+    const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter((/** @type {any} */ [, y]) => y.texte_sha === x.texte_sha)), raisons = x.a_prouver || [];
+    if (!lu.modele) { if (!raisons.includes(RAISONS_RECUES.modele)) illisibles++; else { inconnus++; if (/avoir/i.test(String(x.nom))) avoirs++; } continue; }
+    if (!mien(lu.fournisseurTva)) continue;
+    if (!lu.numero || !lu.date || [lu.ht, lu.tva, lu.ttc].some((m) => m === null) || !lu.lignes.length) { illisibles++; continue; }
+    factures.push({ cle: x.doc, etiquette: lu.etiquette, numero: lu.numero, date: lu.date, fournisseurTva: lu.fournisseurTva, ht: lu.ht, tva: lu.tva, ttc: lu.ttc, taux: lu.taux, mention: lu.mention, lignes: lu.lignes, raisons, avoirOppose: (x.signaux || []).some((/** @type {any} */ s) => s.signal === SIGNAUX_RECUES.avoir) });
+  }
+  compter(bloque, illisibles, 'papier(s) dont le n°, la date, un montant ou les lignes ne sont pas lus');
+  compter(dits, v.introuvables, 'dossier(s) de factures introuvable(s)'); compter(dits, inconnus, 'papier(s) de modèle non reconnu, pas utilisés : copie ou avoir possible'); compter(dits, avoirs, 'papier(s) de modèle non reconnu au nom d\'avoir : peut annuler une facture'); compter(dits, (v.hors_motif || []).filter((/** @type {any} */ x) => x.autre !== true), 'fichier(s) hors motif de nom, pas lus'); compter(dits, v.noms_a_voir, 'nom(s) de fichier à voir dans le dossier des frais : copie ou avoir possible');
+  return { cle: actif.cle, lu: true, factures, bloque, dits };
 }
 
 /**
