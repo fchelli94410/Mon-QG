@@ -1,0 +1,96 @@
+{
+  "lot": "d6-ouverture-havre-1",
+  "code": "e94426551cb97bdcfa96ec6e93c80c7a672db1fe",
+  "cas": [
+    {
+      "cas": "Le Havre : compte rendu de janvier avec un « Solde précédent » dû par le gérant, versé à la banque début janvier (une ligne, même montant), à-nouveaux sans compte du gérant ni ce montant en 411, 467 ou 512",
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « cas réel : solde précédent dû par le gérant, versé début janvier, à-nouveaux sans lui : 467 débité, 108 crédité au 1er janvier, prouvée, pièce du compte rendu » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées ; vrai jeu 2025 non essayé ici : à voir en ligne après le prochain passage LMNP 2025 (controle_en_ligne), aucun montant dans le dépôt"
+    },
+    {
+      "cas": "Solde précédent de janvier nul",
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « solde précédent de janvier nul : aucune écriture, aucune cause d'ouverture » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées"
+    },
+    {
+      "cas": "Compte rendu de janvier absent, sans ligne de solde précédent, ou avec deux",
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « compte rendu de janvier absent, sans solde précédent, ou avec deux : aucune écriture, soldes non suivis comme avant » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées"
+    },
+    {
+      "cas": "Solde précédent illisible : ligne non contrôlée, montant non entier ou sens non lu",
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « solde précédent illisible (non contrôlé, montant non entier, sens non lu, en double) : aucune écriture, cause gardée avec la raison » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées"
+    },
+    {
+      "cas": "Versement du solde précédent absent de la banque, d'un autre montant, hors délai, ou ligne de banque non vérifiée au classement",
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « versement du solde précédent absent de la banque, d'un autre montant, hors délai, non vérifié au classement : aucune écriture, raison dite, solde attendu inchangé » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées"
+    },
+    {
+      "cas": "Versement relié à deux lignes de banque du même montant, ou deux virements imprimés pour une seule ligne",
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « versement relié à deux lignes de banque du même montant, ou deux virements imprimés pour une ligne : aucune écriture (virementsRelies refuse), raison dite » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées"
+    },
+    {
+      "cas": "À-nouveaux portant déjà le compte du gérant",
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « à-nouveaux portant déjà le compte du gérant : aucune écriture, comportement d'avant (début non retiré, aucune cause d'ouverture) » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées"
+    },
+    {
+      "cas": "À-nouveaux portant ce même montant en 411, 467 ou 512 sur un autre compte",
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « à-nouveaux portant ce montant en 411, 467 ou 512 sur un autre compte : aucune écriture, raison dite » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées"
+    },
+    {
+      "cas": "À-nouveaux absents (non lus)",
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « à-nouveaux absents (non lus) : aucune écriture, raison dite, famille incomplète comme avant » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées"
+    },
+    {
+      "cas": "Gérant à récapitulatif (plusieurs lots)",
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « gérant à récapitulatif : aucune écriture d'ouverture, aucune cause nouvelle » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées"
+    },
+    {
+      "cas": "Sens inverse : solde précédent dû par le propriétaire, payé par lui en janvier",
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « sens inverse : solde dû par le propriétaire, payé par lui en janvier : 467 crédité, 108 débité, prouvée, résultat identique » et « « deja » : l'ouverture de forme fermée n'arrête aucune dépense de banque ; marquée d'une autre forme, ou sans marque, elle l'arrête comme avant » (sens inverse sans effet sur « deja ») : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées"
+    },
+    {
+      "cas": "Deux passages : le calcul relancé, ou une écriture reçue avec la même source",
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « deux passages : calcul relancé = une seule écriture par gérant et par an ; même source reçue deux fois : refusée par le journal » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées"
+    },
+    {
+      "cas": "Page et ligne du solde précédent inconnues dans le texte gardé, ou compte de l'exploitant absent ou illisible",
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « page et ligne inconnues, compte de l'exploitant absent ou illisible : aucune écriture, raison dite, jamais sans pièce » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées"
+    },
+    {
+      "cas": "Comptes rendus de l'année d'avant absents de la base (réserve de l'expert : loyers oubliés possibles)",
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « comptes rendus de l'année d'avant absents : écriture faite, réserve dite dans les causes, aucune correction de l'année d'avant » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées"
+    },
+    {
+      "cas": "Écriture reçue marquée ouverture_gerant mais d'une autre forme (autre journal, autre date, autre compte, trois jambes)",
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « « deja » : l'ouverture de forme fermée n'arrête aucune dépense de banque ; marquée d'une autre forme, ou sans marque, elle l'arrête comme avant » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": {
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « pannes : jeu illisible ou d'une autre version : famille refusée comme avant, aucune écriture d'ouverture » et « solde précédent illisible (non contrôlé, montant non entier, sens non lu, en double) : aucune écriture, cause gardée avec la raison » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées"
+    },
+    "service_sature": {
+      "conforme": true,
+      "resultat": "sans objet, comme le dit la fiche : fonctions pures sans réseau, aucun appel nouveau ; rien à essayer"
+    },
+    "donnee_absente": {
+      "conforme": true,
+      "resultat": "tests/d6-ouverture-havre-1.test.js « à-nouveaux absents (non lus) : aucune écriture, raison dite, famille incomplète comme avant », « versement du solde précédent absent de la banque, d'un autre montant, hors délai, non vérifié au classement : aucune écriture, raison dite, solde attendu inchangé », « page et ligne inconnues, compte de l'exploitant absent ou illisible : aucune écriture, raison dite, jamais sans pièce » et « comptes rendus de l'année d'avant absents : écriture faite, réserve dite dans les causes, aucune correction de l'année d'avant » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées"
+    }
+  },
+  "tests": "TZ=Europe/Paris node --test tests/d6-ouverture-havre-1.test.js tests/d6-gerant-havre-1.test.js tests/compta-lotA77n.test.js tests/compta-lotA77g1.test.js tests/lmnp-attente-en-face-1.test.js tests/ouverture-source-branche.test.js tests/compta-lot51e.test.js : 113 tests, 113 réussis, 0 échec (27/12/2026)"
+}

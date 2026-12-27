@@ -200,7 +200,7 @@
         "pieces_annee": "des pièces du même logement sont aussi louées toute l'année comme bureaux à deux sociétés : leur part des charges n'est pas tranchée"
       }
     },
-    "regle_codee": "nuits_sur_jours",
+    "regle_codee": "nuits_sur_jours", "comptes_communs": ["614000", "616120", "635120", "606100"], "comptes_communs_source": "lot a7-part-privee-1 (27/12/2026) : charges communes au logement (copropriété, assurance du logement, taxe foncière, eau et énergie) au sens du choix lmnp-cle-part-privee (BOI-BIC-CHAMP-40-20 § 59) ; tout autre compte (entretien, frais propres aux voyageurs) reste entier, sa nature à trancher",
     "motifs_taux": {
       "motifs": ["(?<![\\d.,])(?<taux>0[.,]\\d{1,4})(?![\\d.,%])", "(?<![\\d.,/])(?<taux>\\d{1,3}/36[56])(?!\\d)", "\\b(?:qp|q\\.p\\.|quote[- ]part|prorata|part privee|part pro|usage prive)\\s*:?\\s*(?<taux>\\d{1,3}(?:[.,]\\d{1,2})? ?%)"],
       "source": "relecture 1 du lot A-5a-1a (21/12/2026, FAIBLE) : « NN % » seul n'est pas un taux du cabinet (TVA 20 %, 5,5 %). Formes lues, sur le libellé en minuscules sans accents : quote-part décimale (0,33 ou 0.33), jours sur l'année (120/365, 120/366), pourcentage seulement derrière un mot de quote-part (QP, quote-part, prorata, part privée, part pro, usage privé). Groupe nommé « taux » = valeur lue. Forme non listée = non lue (rien n'est deviné) : à compléter avec sa source quand un libellé réel du cabinet en montre une autre"

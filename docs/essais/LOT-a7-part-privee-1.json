@@ -1,0 +1,81 @@
+{
+ "lot": "a7-part-privee-1",
+ "code": "0a842092aee332301663eec2fcc0e3351b12b809",
+ "cas": [
+  {
+   "cas": "Bien à usage mixte loué en entier une partie de 2025 (clé lue 100/365, statut LMP « à prouver ») : copropriété (3 lignes), assurance (1), taxe foncière (1) au biens du bien seul.",
+   "conforme": true,
+   "resultat": "Essai hors dépôt sur les lignes du vrai journal 2025 (lecture seule) : aucune OD, famille « incomplete », codes amortissement-non-reparti, pieces-louees-a-l-annee, part-privee-nature-non-tranchee, part-privee-od-non-lue, part-privee-partielle ; trois comptes communs listés (solde, part (den − num) × solde / den, « à prouver », raisons de la clé). tests/a7-part-privee-1.test.js « bien mixte, clé 90/365 (inventée) » au centime sur données inventées."
+  },
+  {
+   "cas": "Entretien 615200 du bien mixte marqué « part privée » (vrai cas 2025).",
+   "conforme": true,
+   "resultat": "tests/a7-part-privee-1.test.js « entretien 615200 » : entier, hors base, part-privee-nature-non-tranchee compté ; essai réel : 615200 du bien mixte compté."
+  },
+  {
+   "cas": "Lignes marquées « part privée » d'un autre bien (vrai cas : lot à quote-part d'un autre logement, copropriété, assurance, taxe foncière, petits achats).",
+   "conforme": true,
+   "resultat": "tests/a7-part-privee-1.test.js « lignes d'un autre bien » : hors du contrôle, sans code ; essai réel : lignes d'un autre lot hors base."
+  },
+  {
+   "cas": "Lignes marquées sans bien lu (biens = [], vrai cas 2025 : 615200, 622600, 635100), à plusieurs biens, ou identifiant voisin non égal.",
+   "conforme": true,
+   "resultat": "tests/a7-part-privee-1.test.js « bien non lu ([]), plusieurs biens, identifiant voisin » : hors base, part-privee-bien-non-lu ; marque « part privée possible » du journal comptée."
+  },
+  {
+   "cas": "Champ biens absent des lignes de banque d'un compte commun (journal calculé avant A77b1).",
+   "conforme": true,
+   "resultat": "tests/a7-part-privee-1.test.js « champ biens absent » : biens-non-fournis, distinct de [] (banque et carte)."
+  },
+  {
+   "cas": "Statut du loueur absent, illisible, LMNP.",
+   "conforme": true,
+   "resultat": "tests/a7-part-privee-1.test.js « statut absent, illisible, LMNP » : trois cas, codes part-privee-statut-absent et valeur-locative-a-prouver."
+  },
+  {
+   "cas": "Clé absente (nuits non prouvées), ou cle et cle_max différentes.",
+   "conforme": true,
+   "resultat": "tests/a7-part-privee-1.test.js « clé absente… » : clé null, part_privee absent, en erreur, autre exercice, illisible, num > den, non entier : part-privee-cle-absente, aucune part."
+  },
+  {
+   "cas": "Dotations, amortissements et échéances de prêt du bien mixte ; charges constatées d'avance ou à payer d'un compte commun ; bureaux loués à l'année.",
+   "conforme": true,
+   "resultat": "tests/a7-part-privee-1.test.js « bureaux loués à l'année » : pieces-louees-a-l-annee ; amortissements comptés dans non_couverts, limites prêt et 486/408 dites, part-privee-partielle."
+  },
+  {
+   "cas": "Avoir ou remboursement sur un compte commun du bien ; solde nul ou négatif.",
+   "conforme": true,
+   "resultat": "tests/a7-part-privee-1.test.js « avoir sur un compte commun » : base = solde ; nul ou négatif = part null, part-privee-solde-non-positif."
+  },
+  {
+   "cas": "Taxe foncière du bien avec sa réserve propre non levée ; écriture à 3 lignes avec TVA 44566 sur un compte commun.",
+   "conforme": true,
+   "resultat": "tests/a7-part-privee-1.test.js « réserve propre… 44566 » : ligne-de-base-a-prouver recopiée ; écriture dont une ligne est en 4456… et sans biens = part-privee-tva-non-traitee, hors base ; test « relecture » : 3 lignes sans 4456 = biens-non-fournis (corrigé après la relecture)."
+  },
+  {
+   "cas": "Calcul relancé deux fois ; année de 366 jours ; à-nouveaux et OD de fin d'année du compte commun.",
+   "conforme": true,
+   "resultat": "tests/a7-part-privee-1.test.js « arrondi… 366 jours » et « calcul relancé » : clé lue de part_privee (366) ; même résultat ; à-nouveaux hors base (test « autre OD »)."
+  },
+  {
+   "cas": "fin_lmnp.part_privee absent, en erreur, d'un autre exercice, ou liasse périmée.",
+   "conforme": true,
+   "resultat": "tests/a7-part-privee-1.test.js « clé absente… » : part_privee absent, en erreur, autre exercice : part-privee-cle-absente ; api/_compta_journal_lmnp.js passe fl.part_privee ou null (liasse non fraîche) ; le journal reste rangé."
+  },
+  {
+   "cas": "Ligne d'un compte commun passée par une OD de gérant, de conciergerie, d'un autre profil ou de plateforme (sans champ biens).",
+   "conforme": true,
+   "resultat": "tests/a7-part-privee-1.test.js « ligne d'un compte commun passée par une autre OD » : part-privee-od-non-lue ; essai réel : OD du gérant comptée."
+  },
+  {
+   "cas": "Intérêts (661) et assurance du prêt du bien mixte (journal-prets) ; deuxième taxe foncière et deuxième assurance dont le bien est « à prouver ».",
+   "conforme": false,
+   "resultat": "Écart avec l'attendu : les lignes du journal des prêts (661, assurance du prêt) n'ont pas de bien lu ; elles ne sont pas listées une par une avec leur compte dans non_couverts, seulement dites par la limite « échéances de prêt (journal des prêts) » (tests/a7-part-privee-1.test.js « bureaux loués à l'année… prêts et 486/408 dits en limites »). Sans risque : la famille reste incomplète (part-privee-partielle) et aucune écriture n'est faite ; le rattachement du prêt au bien mixte est à faire dans un lot suivant. Les autres lignes sans bien lu sont bien comptées « part-privee-bien-non-lu »."
+  },
+  {
+   "cas": "config/fin-lmnp.json changé par ce lot (comptes_communs).",
+   "conforme": false,
+   "resultat": "Écart avec l'attendu, sans risque : la signature de la liasse (compta/preuves/fin-lmnp.js › sources) ne porte que les versions des modules et les jeux, pas config/fin-lmnp.json ; comptes_communs n'est lu que par le contrôle du journal. La liasse 2025 n'est donc PAS périmée ; le journal est recalculé au passage suivant par VERSION_BRANCHEMENT journal-lmnp-base-40. Depuis la relecture, l'empreinte des sources du journal (part_privee_sha) porte aussi les biens mixtes et les comptes communs du réglage (test ouverture-source-branche)."
+  }
+ ]
+}

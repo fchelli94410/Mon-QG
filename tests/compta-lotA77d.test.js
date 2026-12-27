@@ -122,6 +122,11 @@ test('liasse absente, périmée, en erreur : pas de fin d\'année, jamais une li
   let b = await base({ liasse: true }), l = await b.depot.etatLire(`base-liasse:${AN}`); r = await lancer(b); let [j] = await lu(b);
   assert.ok(!codes(r).includes('liasse-perimee')); assert.equal(codes(r).includes(SANS), false); assert.ok(r.raisons.find((x) => x.code === 'fin-annee-incomplete').nombre >= 1); assert.ok(Array.isArray(j.fin_annee.familles)); assert.equal(typeof j.fin_annee.od, 'number'); assert.deepEqual(j.ouverture.controle, { statut: 'lu-cabinet', compteurs: { ecarts: 0 } });
   b = await base({ liasse: { fin_lmnp: { ...l.fin_lmnp, erreur: 'x' } } }); r = await lancer(b); assert.ok(codes(r).includes('fin-annee-en-erreur') && codes(r).includes(SANS));
+  // a7 (relecture M1, F6) : la famille part-privee est rangée et comptée ; fin d'année en erreur sans familles : rien ne plante, famille non ajoutée
+  b = await base({ liasse: true }); r = await lancer(b); [j] = await lu(b);
+  assert.deepEqual(j.fin_annee.familles.filter((x) => x.famille === 'part-privee').length, 1); assert.equal(r.raisons.find((x) => x.code === 'fin-annee-incomplete').nombre, j.fin_annee.familles.filter((x) => x.etat !== 'complete').length);
+  b = await base({ liasse: true }); r = await lancer(b, { modules: { ecrituresFinAnnee: () => ({ erreur: 'x', od: [] }) } }); [j] = await lu(b);
+  assert.ok(codes(r).includes('fin-annee-en-erreur')); assert.equal(r.raisons.some((x) => x.code === 'fin-annee-incomplete'), false); assert.equal(j.fin_annee.familles, undefined); assert.equal(j.part_privee.version, 'part-privee-controle-1');
 });
 
 test('acquisitionsLues : vrai seulement sans aucune réserve', () => {
@@ -234,7 +239,7 @@ test('à-nouveau égal au compte du cabinet : égal, jamais prouvé', async () =
 
 test('sources rangées : chacune change l\'identifiant de calcul', async () => {
   const b = await base({ liasse: true }); await lancer(b); const [j] = await lu(b), s = j.sources;
-  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 19); /* lot ouverture-source-2 : + VERSION_OUVERTURE_SOURCE ; lot A77ls : + VERSION_LETTRAGE_STATUT ; lots A77g1 et A77lg : + VERSION_EXTOURNES_OUVERTURE, + VERSION_LETTRAGE ; lot A77-b11 : + VERSION_IMMOBILISATIONS */ assert.ok(s.versions.every((v) => typeof v === 'string' && v));
+  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 20); /* lot a7-part-privee-1 : + VERSION_PART_PRIVEE_CONTROLE ; lot ouverture-source-2 : + VERSION_OUVERTURE_SOURCE ; lot A77ls : + VERSION_LETTRAGE_STATUT ; lots A77g1 et A77lg : + VERSION_EXTOURNES_OUVERTURE, + VERSION_LETTRAGE ; lot A77-b11 : + VERSION_IMMOBILISATIONS */ assert.ok(s.versions.every((v) => typeof v === 'string' && v));
   // même résultat (journal figé), une seule entrée changée : réécrit
   const fige = { modules: { journalLmnp: () => j.journal && { ...journalLmnp(null), erreur: 'fige' } } }; await lancer(b, fige); assert.equal((await lancer(b, fige)).deja, true);
   for (const o of [{ banque: async () => ({ ok: true, lignes: BANQUE.slice(1) }) }, { cfg: { ...CFG, delai_rapprochement_jours: 9 } }]) { assert.equal((await lancer(b, { ...fige, ...o })).deja, false); await lancer(b, fige); }

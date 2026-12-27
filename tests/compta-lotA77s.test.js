@@ -72,7 +72,7 @@ test('A77s : en transit au 31/12 retrouvé en banque N+1 : transit prouvé, lign
   assert.deepEqual([r.en_transit.length, r.en_transit[0].statut, r.en_transit[0].banque, r.total_lu], [1, 'prouve', '24000-2026-01-02', 0]);
   assert.equal(dit(r, /en transit/).length, 0);
   const sans = calcul([bien('bx', [T])], v, { suivantes: [] });
-  assert.deepEqual([sans.en_transit[0].statut, sans.en_transit[0].banque, dit(sans, /en transit/).length], ['a-prouver', null, 1]);
+  assert.deepEqual([sans.en_transit[0].statut, sans.en_transit[0].banque, dit(sans, /en transit/).length, sans.b9.transit[0].code], ['a-prouver', null, 0, 'transit-a-prouver']); // lot b9-transit-avance-1 : hors des causes
   const deux = calcul([bien('bx', [T, H1])], [...v, ...versement('2026-01-01', [resa('H1', H1.arrivee, H1.depart)])], { suivantes: [L(24000, '2026-01-02')] });
   assert.equal(deux.sejours[0].statut, 'prouve'); assert.equal(deux.en_transit[0].statut, 'a-prouver');
   const nonPr = calcul([bien('bx', [T])], v, { suivantes: [L(24000, '2026-01-02')], banqueComplete: false });

@@ -1,0 +1,159 @@
+{
+  "lot": "b9-transit-avance-1",
+  "demande": [
+    "Demande du fil de l'étape 77 du 27/12 (Franck veut finir les 24 morceaux restants de l'étape 77, un par un, sans mise de côté) : morceau b9, reste : « produits constatés d'avance (487) » et « versements de plateformes en transit » sont encore dans non_calculees du journal LMNP.",
+    "Avis d'expert du 24/12 (agent afa7eedc) : b9 = CONTRÔLE, pas d'écriture : 487 des plateformes prouvé à zéro ou à prouver ; transit = versements partis avant le 31/12, rapprochés de la banque de janvier ; 487 des gérants listé « non calculé ».",
+    "Aucun chiffre inventé, rien d'incertain présenté comme sûr (Franck, 27/12 14 h 44 UTC) ; aucune donnée réelle dans le dépôt public ; test avant le code ; relecture indépendante."
+  ],
+  "existant": "compta/preuves/sejours-a-recevoir.js (lots A24b, A77s) : séjours à cheval versés avant le 31/12 dits seulement en texte (« produit constaté d'avance (487)… non traité ») ; versements partis avant le 31/12 cherchés en banque de l'exercice puis de janvier (en_transit, statut prouve/a-prouver) ; causes Booking « versement non lu » en texte. compta/preuves/journal-fin-annee.js : NON_CALCULEES (texte fixe), familles {famille, etat, raisons, total, ecrit, ecarte, zeros, non_comptes} ; journal-validable.js RUBRIQUES exige chaque famille une fois ; config/forme-journaux.json : .fin_annee.familles[].etat (complete N, incomplete B). Base 2025 lue (lecture seule, 27/12) : sejours_a_recevoir version 2, en_transit vide, aucune cause 487, causes Booking « versement non lu » sur deux biens, complet false. Notes hors du dépôt : refaire-zero/preparation/a77-b9-a7-cas.md (dossier partagé du projet). Liste structurée : calculée par compta/preuves/fin-lmnp.js (l. 230) et rangée dans base-liasse › fin_lmnp.sejours_a_recevoir ; api/_compta_journal_lmnp.js la transmet déjà (aucun branchement à changer). Transit = versements partis avant le 31/12 seulement : le solde 467 au 31/12 reste jugé par restesIntermediaires (journal-plateformes).",
+  "preuve_de_fin": "Tests écrits avant le code (données inventées) pour chaque cas ; npm test 0 échec ; essai hors du dépôt sur les vrais jeux 2025 (lecture seule) : deux familles nouvelles « produits-constates-avance » et « versements-en-transit » rangées, état et raisons dits par codes, aucune écriture, les deux textes retirés de non_calculees, « produits constatés d'avance des gérants (487) » toujours dit ; relecture « pro » ; après mise en ligne et passage LMNP 2025 : même contrôle en lecture seule dans base-journal-lmnp:2025.",
+  "cas_reels": [
+    {
+      "cas": "Séjour Airbnb ou Abritel arrivé avant le 31/12, parti après le 1er janvier, versé avant le 31/12.",
+      "attendu": "Famille 487 incomplète, raison par code « sejour-a-cheval-verse-avant » posée dans sejours-a-recevoir.js (jamais tirée d'un texte), séjour listé (plateforme, bien, code) ; aucune écriture 487 (part non calculée).",
+      "piege": false
+    },
+    {
+      "cas": "Aucun séjour à cheval ni versement de 2025 pour un séjour de 2026 sur les plateformes lues (cas réel 2025 Airbnb et Abritel).",
+      "attendu": "Rien listé pour ces plateformes seulement si l'export couvre au moins jusqu'au 31/12 et que le balayage de toutes les lignes versées au plus tard le 31/12 est fait ; la famille reste incomplète tant qu'une autre source manque (Booking : permanent en 2025, dit). La raison permanente « exports-non-cites-non-lus » garde de toute façon les deux familles incomplètes dans ce lot.",
+      "piege": false
+    },
+    {
+      "cas": "Booking (versements non lus séjour par séjour, cas réel 2025) ou autre plateforme hors Airbnb/Abritel avec des séjours dans l'exercice.",
+      "attendu": "Famille 487 et famille transit incomplètes, raison « plateforme-non-lue » avec la plateforme ; jamais « néant ». Booking rend les deux familles incomplètes en permanence tant que ses versements ne sont pas lus séjour par séjour : dit dans la fiche de fin.",
+      "piege": true
+    },
+    {
+      "cas": "Versement parti avant le 31/12 retrouvé dans la banque de janvier.",
+      "attendu": "Famille transit : versement listé « prouve » avec la ligne de banque ; ne rend pas la famille incomplète.",
+      "piege": false
+    },
+    {
+      "cas": "Versement parti avant le 31/12, ni dans la banque de l'exercice ni dans celle de janvier.",
+      "attendu": "Famille transit incomplète, raison « transit-a-prouver », nombre dit.",
+      "piege": false
+    },
+    {
+      "cas": "Relevés de l'exercice non prouvés complets, ou banque de l'année suivante non lue.",
+      "attendu": "Famille transit incomplète, raison « banque-non-complete » ou « banque-suivante-non-lue » ; jamais « néant ».",
+      "piege": true
+    },
+    {
+      "cas": "Résultat des séjours absent, en erreur, d'un autre exercice ou d'une version d'avant ce lot.",
+      "attendu": "Les deux familles « absente » ou « refusee », raison dite ; en pratique, via l'API, une ancienne version donne « liasse-perimee » (journal sans OD) jusqu'à la liasse refaite.",
+      "piege": true
+    },
+    {
+      "cas": "Produits constatés d'avance des gérants (loyers d'avance dans les comptes rendus).",
+      "attendu": "Toujours dits dans non_calculees, nouveau texte « produits constatés d'avance des gérants (487) » ; hors du lot (d6 et gérants).",
+      "piege": true
+    },
+    {
+      "cas": "Tous les cas : montants, OD et autres familles du journal.",
+      "attendu": "Montants, OD et extournes identiques avant et après (test) ; seule la famille sejours-a-recevoir voit son champ non_comptes changer (textes 487 et transit sortis des causes, jamais listés deux fois) ; versions sejours-a-recevoir-3 et journal-fin-annee-7 : la liasse 2025 devient périmée (signatureFinLmnp), le journal rend « liasse-perimee » jusqu'à la liasse refaite, puis le journal ; journal-validable connaît les deux familles.",
+      "piege": false
+    },
+    {
+      "cas": "Lien avec les produits à recevoir (418) : séjour versé seulement après le 31/12.",
+      "attendu": "Reste dans la famille sejours-a-recevoir (418), jamais compté en 487 ni en transit.",
+      "piege": true
+    },
+    {
+      "cas": "Ligne de séjour versée au plus tard le 31/12 pour un séjour qui arrive après le 31/12, ou dont le code manque au jeu « nuits » (acompte, paiement Abritel ou VRBO avant l'arrivée).",
+      "attendu": "Listée « à prouver » dans la famille 487 (au sens du PCG : avance reçue 4191 ou produit constaté d'avance 487, libellé « 487/4191 »), raison « verse-avant-sejour-suivant » ou « sejour-absent-des-nuits » ; jamais un « néant » (GRAVE de l'avis avant code).",
+      "piege": true
+    },
+    {
+      "cas": "Export d'une plateforme qui ne couvre pas jusqu'au 31/12 (dernier versement lu avant la clôture).",
+      "attendu": "Famille 487 incomplète, raison « export-incomplet » avec la plateforme.",
+      "piege": true
+    },
+    {
+      "cas": "Séjour à cheval payé en partie avant et en partie après le 31/12 (versé en plusieurs fois).",
+      "attendu": "Listé « à prouver » dans la famille 418 (comme aujourd'hui) ET dans la famille 487, jamais dans une seule.",
+      "piege": true
+    },
+    {
+      "cas": "Séjour de l'année suivante payé avant le 31/12 puis annulé ou remboursé en janvier ; indemnité d'annulation gardée.",
+      "attendu": "Listé « à prouver » dans la famille 487, raison « annulation-a-juger » (487, dette ou produit acquis non tranché) ; jamais écrit.",
+      "piege": true
+    },
+    {
+      "cas": "Booking Arles encaissé par la conciergerie (lot arles-brut-1).",
+      "attendu": "Raison « plateforme-non-lue » avec la plateforme et le bien (le module ne lit pas la config taxe qui dit « encaissé par la conciergerie » ; aucun branchement changé) ; jamais « néant ».",
+      "piege": true
+    },
+    {
+      "cas": "Argent Abritel laissé sur PayPal au 31/12, viré en janvier (cas réel du 02/01/2026).",
+      "attendu": "Le module ne lit pas PayPal : un versement Abritel parti vers PayPal et absent de la banque reste « transit-a-prouver » ; le solde 467 et PayPal restent jugés par restesIntermediaires (après le journal), jamais par ces familles ; limite dite.",
+      "piege": true
+    },
+    {
+      "cas": "Toute cause du module des séjours, avec ou sans plateforme (séjour à cheval sans ligne lue, séjour douteux, nuits à prouver, versements des plateformes non lus, plateformes non rangées en faits, montant illisible ou autre devise, export arrêté avant le 31/12).",
+      "attendu": "Règle inversée : une famille n'est « complete » que si le module ne porte AUCUNE cause, hors d'une liste fermée de causes propres au 418 écrite dans le code et testée ; chaque cause rend les deux familles incomplètes avec son code ; un test par cause, sans Booking. Liste fermée des causes propres au 418 (les seules qui ne touchent pas les deux familles) : versement après le 31/12 dans une autre devise ; montants du versement après le 31/12 absents ou contradictoires ; versement après le 31/12 nul ou négatif ; ajustement du séjour après le 31/12 ; versement après le 31/12 illisible ou non retrouvé ; deux lignes de banque identiques pour un versement après le 31/12 ; export Airbnb trop tôt pour les versements de janvier. Exclues de la liste : séjour versé en plusieurs fois et séjour de 28 nuits ou plus (une mensualité de décembre peut couvrir janvier). Une cause sans code = hors liste = famille incomplète.",
+      "piege": true
+    },
+    {
+      "cas": "Versement de l'exercice parti plus de 5 jours avant le 31/12 (hors de la fenêtre apresJours) et absent de la banque de l'exercice.",
+      "attendu": "Cherché aussi : tous les versements de l'exercice lus dans les exports sont rapprochés de la banque ; absent de la banque de l'exercice et de janvier = « transit-a-prouver », jamais ignoré. La règle « ambigu » (deux lignes identiques possibles) s'applique aussi à la banque de l'exercice : ambigu = « transit-a-prouver », test dédié.",
+      "piege": true
+    },
+    {
+      "cas": "Produits constatés d'avance d'ouverture (nuits de l'exercice encaissées l'année d'avant, à extourner).",
+      "attendu": "Dits dans non_calculees : « extourne des produits constatés d'avance d'ouverture (487) » ; hors du lot.",
+      "piege": true
+    },
+    {
+      "cas": "Export Airbnb ou Abritel qui n'est cité par aucun séjour de l'exercice (lireFaitsSejours ne lit que les documents cités par les séjours).",
+      "attendu": "Limite permanente des DEUX familles (487 et transit) : raison « exports-non-cites-non-lus » ; aucune des deux ne peut être « complete » tant qu'un lot suivant ne lit pas tous les documents des jeux actifs (aucun néant faux).",
+      "piege": true
+    },
+    {
+      "cas": "Jeu « nuits » de l'exercice absent (le module ne tombe pas en erreur : faits vides, aucun versement trouvé).",
+      "attendu": "Les deux familles incomplètes, raison « nuits-absentes » ; test dédié.",
+      "piege": true
+    },
+    {
+      "cas": "Acompte reçu en décembre pour une location directe (hors plateforme) de l'année suivante.",
+      "attendu": "Dit dans non_calculees : « avances reçues sur locations directes (4191/487) » ; hors du lot.",
+      "piege": true
+    },
+    {
+      "cas": "Versement en transit prouvé par la banque de janvier.",
+      "attendu": "Aucune écriture : le solde du compte de la plateforme (467) porte déjà le transit, jugé par restesIntermediaires ; la famille le dit (raison non bloquante absente, listé « prouve »). Nouveaux codes de raison déclarés là où le journal validable et ses messages les attendent (jamais « hors liste »). Les raisons des familles ne passent pas dans RAISONS du journal (seul « fin-annee-incomplete » y est compté) : aucun code ajouté à RAISONS ; texte « pourquoi » de .fin_annee.familles[].etat (config/forme-journaux.json) complété des deux familles toujours incomplètes.",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Résultat des séjours illisible ou d'une autre version : familles « refusee » avec la raison, jamais complètes.",
+    "service_sature": "Sans objet : fonctions pures sur des jeux déjà rangés ; aucun appel réseau.",
+    "donnee_absente": "Jeu des séjours, banque de janvier ou relevés complets absents : raison par code, famille incomplète, jamais « néant »."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a525f14472919c33b (4e relecteur, neuf ; avant lui « non » de a6e2fc655dcb71399, aebf89546eac420fa, a6370b2f9b0af10b1, corrections reprises)",
+    "verdict": "pro",
+    "avis": "Relecteur neuf : pro, 0 GRAVE. Un néant faux n'est plus possible : la raison permanente exports-non-cites-non-lus, les versions, erreurs, nuits et banques donnent un code. MOYEN : nommer la liste fermée des causes du 418, sans « plusieurs fois » ni longs séjours ; règle « ambigu » sur la banque de l'exercice. FAIBLE : cas 2, codes hors RAISONS, note absente du dépôt, texte « pourquoi » de forme-journaux. Tous repris dans cette fiche avant son commit."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot A77s (transit lu dans la banque suivante) sur main ; familles de fin d'année et forme des journaux sur main."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "journal-fin-annee.js confié à ce fil par le fil de l'étape 77 le 27/12 (b9, a7, g6a) ; sejours-a-recevoir.js : aucun lot ouvert ; journal-validable.js et config/forme-journaux.json : ajout des deux familles seulement, fil 77 prévenu."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "base-liasse:2025 › fin_lmnp.sejours_a_recevoir et base-journal-lmnp:2025 lisibles en lecture seule ; aucune fiche journal-valide en base."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Aucune écriture : seul le contrôle change ; un 487 calculé serait un chiffre déduit, exclu ; versions montées. Branche claude/dotations-report-1 change aussi config/fin-lmnp.json (périme la liasse) : passer l'un après l'autre."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; les deux textes reviennent dans non_calculees au passage suivant."
+    }
+  }
+}

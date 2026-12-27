@@ -230,7 +230,7 @@ test('A77g6a-1 : fin d\'année : recherche rangée à part ; lecteur absent = pr
 test('A77g6a-3 : sources de la liasse : version de la recherche, et jeux taxe et Abritel toujours dits (conflit avec d7-abritel résolu)', async () => {
   const { finLmnpBase } = await import('../compta/preuves/fin-lmnp.js');
   const r = await finLmnpBase({ fx: null, an: AN, fec: [], lignes: [], precA: null, pages: null, journauxOuverture: ['AN'], reglesBilan: [], pieces: [], liens: [] });
-  assert.ok(r.sources.versions.includes('recherche-dettes-2')); assert.ok('taxe_tva_jeu' in r.sources && 'abritel_jeu' in r.sources);
+  assert.ok(r.sources.versions.includes('recherche-dettes-2')); assert.ok('rapports_abritel' in r.sources && 'abritel_jeu' in r.sources);
 });
 
 test('A77g6a-3 : ticket de décembre rangé sous N+1 : à part, jamais écrit', () => {

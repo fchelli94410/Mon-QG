@@ -1,0 +1,116 @@
+{
+ "lot": "plaquette-n1-texte-1",
+ "version_fiche": "v1 (27/12/2026), rédigée sans code, lecture seule de origin/main d8336d1c92e01a0efb3997f433399a3e42ded598 et de la base (Supabase, SELECT par clé exacte ou début de clé). avis_avant_code laissé vide : un autre agent le donne.",
+ "demande": [
+  "Coordinateur 27/12/2026 : problème vu en ligne (passage 52134946444) : op=piecesentite&precedente=1 range le jeu de la plaquette N-1 de l'entité (jeu liasse-<e>:<an-1>) mais pas son texte (texte-piece:<empreinte>) ; reprise-n1 rend alors « texte de la plaquette N-1 absent ou incomplet » pour tous les à-nouveaux (dont 2033-A 120, 132, 134, 768000 / 518800) et la condition PME « libéré ».",
+  "Ranger le texte de la plaquette au moment de la lecture, une seule fois (règle « lu une fois = rangé en base »), sans relire les pièces déjà lues et sans rien changer au jeu liasse déjà rangé.",
+  "Coût Vercel borné (offre gratuite) : aucune lecture en masse, une plaquette déjà dotée de son texte n'est jamais relue.",
+  "Une panne (texte illisible, plaquette scannée, base saturée) donne « à prouver », jamais un faux juste.",
+  "Contrôle en ligne : relancer le passage de l'entité pour 2025 après l'envoi : 120 / 132 / 134 jugées par reprise-n1 sur le texte rangé ; résultat et IS inchangés."
+ ],
+ "existant": "Lu le 27/12/2026 sur origin/main d8336d1c (lecture seule). (1) api/_compta_faits_entite.js rangerPiecesEntite (107 lignes) : l.55 réglage liasse_precedente si precedente ; l.66-67 re-télécharge TOUS les PDF trouvés à chaque appel et refait l'empreinte (octets en mémoire) ; l.71-72 « lu une fois » par la clé doc:<sha>:<version> ; l.78 le texte envoyé par le robot (e.texte) ne va qu'à faitsPiece (cases lues, texte_sha) ; AUCUN appel à garderTextes ni écriture de CLE_TEXTE dans ce fichier : c'est le trou. (2) api/_compta_base.js l.68-69 MAX_TEXTE = 200000, CLE_TEXTE = 'texte-piece:' ; l.677-700 garderTextes(r, depot) : écrit texte-piece:<sha> { nom, le, origine, complet, texte (masqué, api/_secret.js), tronque, longueur } UNE fois, sous enFile, ne réécrit jamais un texte complet, ne lève jamais (erreur rendue). Appelé par api/_outils_notes.js l.38-40 (lire_piece_jointe). (3) api/_compta_pieces_robot.js l.53-56 : autre chemin (robot Classement) qui range texte-piece:<sha> seulement s'il n'y est pas. (4) api/_pj.js l.341-362 textePDF / textePDFBrut (unpdf, texte par page, blancs fusionnés) = lecteur de lire_piece_jointe. (5) api/_compta_journal_entite.js l.176-178 et l.217-225 textePlaquette : lit jeuActif(liasse-<e>, an-1), exige docs.length === 1, extrait l'empreinte de doc:<sha>:<version>, lit texte-piece:<sha> et rend { sha, texte, complet, tronque }. (6) compta/preuves/reprise-n1.js l.114-116 : refus si texte non chaîne, complet !== true ou tronque !== false (« texte de la plaquette N-1 absent ou incomplet ») ou si le sha diffère du doc unique du jeu ; l.63-74 sectionsDuDetail : coupe le texte en lignes, cherche « Détail de l'Actif / du Passif », « TOTAL DU BILAN ACTIF / PASSIF » et « exprimé en euros 31/12/<an-1> » (format testé : tests/aide-reprise-n1.js, texte façon unpdf). (7) compta/preuves/pieces-entite.mjs l.26-36 : le robot lit le PDF par pdftotext -layout (OCR si scanné) et envoie { id, empreinte, texte, origine } ; l.67 plaquette N-1 demandée avec precedente=1 si le contrôle des à-nouveaux est actif ; lancé par .github/workflows/compta-journal.yml l.149. (8) config/journal-entites.json › pieces.<E>.liasse et liasse_precedente réglés pour deux entités (CHELSY et FCI). Tests qui appellent rangerPiecesEntite : tests/fci-32ter-1.test.js, chelsy-c1-journal, chelsy-c2-*, deux-grands-livres, societes-base. LU EN BASE (27/12, lecture seule) : (a) texte-piece:c167269e% : AUCUNE ligne ; (b) jeu:liasse-chelsy:2024:b12c51fe… : docs = [doc:c167269e…:juge-is-a3k.liasse-cases-2026-v4] (un seul document), a_prouver vide ; (c) doc:c167269e…:… : champs nom, pages, modifie, origine « texte » (PDF à vrai texte, pas un scan), sources, texte_sha, version_code ; (d) plaquette qui marche : FCI, jeu:liasse-fci:2024:* (7 jeux, tous sur le même doc 97056b4b…) ; texte-piece:97056b4b… présent : origine « texte », complet true, tronque false, longueur environ 55 000 caractères, écrit le 23/12 SANS champ « par » (forme de garderTextes, donc venu d'une lecture lire_piece_jointe, pas du robot) ; jeu:journal-fci:2025 (source liasse_n1 = jeu FCI 2024) : controles.repris = 33 ; (e) jeu:journal-chelsy:2025:8ff8aa19… (liasse_n1 = jeu CHELSY 2024) : controles.repris = 0. Conclusion : FCI ne marche que parce qu'un agent a lu sa plaquette à la main ; le chemin du robot ne range le texte pour aucune entité.",
+ "conception": {
+  "ou": "api/_compta_faits_entite.js seulement (plus ses tests) : après le re-téléchargement (l.66-67, octets déjà en mémoire, aucun téléchargement de plus), pour la sorte « liasse » seulement (exercice ou précédente), pour chaque PDF dont texte-piece:<empreinte> est absent ou incomplet (une seule lecture groupée des clés, lireGroupe) : texte extrait sur le serveur par textePDF (api/_pj.js, unpdf, même lecteur que lire_piece_jointe, format déjà jugé par reprise-n1 sur FCI), puis garderTextes({ empreinte, nom, _texte: true, _texteEntier: pages.join('\\n') }, depot).",
+  "une_fois": "texte-piece présent et complet : ni lecture du PDF ni écriture (garderTextes ne réécrit jamais un texte complet) ; présent mais incomplet (OCR partiel d'un autre chemin) : remplacé seulement par un texte complet, comme garderTextes le fait déjà.",
+  "jeu_inchange": "faitsPiece, jeuPieces, la clé du jeu liasse, le doc et ses faits, la réponse « deja » ne changent pas ; seule une clé texte-piece:<sha> s'ajoute ; la réponse au robot gagne un compteur « textes » (nombres seuls, journal public), jamais de texte ni de nom.",
+  "borne": "au plus les PDF de la sorte liasse trouvés pour l'entité et l'exercice (aujourd'hui 1) ; PDF > MAX_PDF (3 Mo) non lu pour le texte ; aucune OCR sur Vercel (scan = pas de texte rangé) ; aucun autre appel à la base que la lecture groupée des clés texte et l'écriture d'une clé.",
+  "pas_d_ocr": "textePDF rend null (page sans vrai texte, scan) : rien n'est rangé, reprise-n1 reste « texte de la plaquette N-1 absent ou incomplet » ; le texte OCR envoyé par le robot n'est jamais rangé comme complet."
+ },
+ "preuve_de_fin": "Avant l'envoi : tests bloquants (données inventées, aucun montant réel, nom ni SIREN) dans tests/fci-32ter-1.test.js ou un nouveau tests/plaquette-n1-texte-1.test.js pris par npm test, un test par cas réel et par panne ci-dessous (texte rangé une fois, déjà présent non réécrit, scan sans texte, PDF trop gros, base en erreur, jeu liasse identique au centime et à la clé près avant / après) ; suite entière npm test à 0 échec. En ligne, après la mise en ligne puis un passage du robot Journal pour l'entité et 2025 (lecture seule par clé exacte) : texte-piece:c167269e… présent, complet true, tronque false, origine « texte » ; jeu:liasse-chelsy:2024 toujours la même clé b12c51fe… (aucun nouveau jeu) ; nouveau jeu journal-chelsy:2025 dont aucune ligne d'à-nouveau ne porte la raison « texte de la plaquette N-1 absent ou incomplet » ; 120, 132, 134 (et 768000 / 518800) jugées par reprise-n1 (« repris-n-1 » ou « à prouver » avec une AUTRE raison, écrite) ; résultat et IS de l'entité 2025 égaux au centime à ceux d'avant ; FCI : texte-piece:97056b4b… inchangé (même « le »), journal FCI 2025 toujours repris = 33.",
+ "cas_reels": [
+  {
+   "cas": "Plaquette 2024 de CHELSY (PDF à vrai texte, déjà rangée en jeu liasse le 27/12, texte absent en base) : passage du robot Journal 2025, appel piecesentite&precedente=1.",
+   "attendu": "le PDF n'est pas relu par le lecteur de cases (doc déjà rangé) ; son texte est extrait une fois par unpdf et rangé sous texte-piece:<empreinte> complet, non tronqué ; jeu liasse inchangé (même clé) ; le journal 2025 juge ensuite les à-nouveaux sur ce texte.",
+   "piege": false
+  },
+  {
+   "cas": "Plaquette d'une entité jamais rangée (premier passage) : le robot envoie le texte pdftotext, le serveur range le doc, les faits et le jeu.",
+   "attendu": "même passage : texte-piece rangé depuis le PDF re-téléchargé (unpdf), en plus des cases ; un second passage n'écrit plus rien (deja true, textes 0).",
+   "piege": false
+  },
+  {
+   "cas": "Piège texte déjà présent : FCI, texte-piece:97056b4b… déjà rangé complet le 23/12 par lire_piece_jointe.",
+   "attendu": "aucune lecture unpdf, aucune écriture ; « le » inchangé ; journal FCI 2025 toujours repris = 33.",
+   "piege": true
+  },
+  {
+   "cas": "Piège texte présent mais incomplet (OCR partiel rangé avant par un autre chemin).",
+   "attendu": "remplacé par le texte complet du PDF (règle de garderTextes) ; jamais l'inverse : un texte complet n'est jamais écrasé.",
+   "piege": true
+  },
+  {
+   "cas": "Piège plaquette scannée (aucun vrai texte, robot passé en OCR).",
+   "attendu": "rien n'est rangé sous texte-piece ; reprise-n1 rend « texte de la plaquette N-1 absent ou incomplet » (à prouver), jamais le texte OCR présenté comme complet.",
+   "piege": true
+  },
+  {
+   "cas": "Piège empreinte différente : la plaquette a été remplacée sur OneDrive (nouveau PDF, nouvelle empreinte) après un premier rangement.",
+   "attendu": "nouveau doc, nouveau jeu (comportement actuel) et texte rangé sous la NOUVELLE empreinte ; l'ancien texte reste ; textePlaquette lit l'empreinte du doc du jeu actif, jamais un texte d'un autre document.",
+   "piege": true
+  },
+  {
+   "cas": "Piège deux PDF passent le motif pour la même année (deux versions de la plaquette).",
+   "attendu": "texte rangé pour chacun (une fois), mais le jeu a deux documents : textePlaquette rend null, reprise-n1 « à prouver » (inchangé), aucun choix d'un des deux.",
+   "piege": true
+  },
+  {
+   "cas": "Piège texte plus long que MAX_TEXTE (200 000 caractères) ou masqué par la règle des secrets (api/_secret.js) sur une ligne du détail.",
+   "attendu": "texte plus long que MAX_TEXTE : rangé avec tronque true, reprise-n1 « texte … absent ou incomplet » (à prouver). Texte que masquerTexte (api/_secret.js) modifie : RIEN rangé (compteur textes_masques), à prouver ; jamais un texte masqué rangé complet (avis avant code M1 : une ligne masquée absente du détail peut donner « repris » pour un compte seul dans sa case).",
+   "piege": true
+  },
+  {
+   "cas": "Piège sorte autre que liasse (gl, dat, fac, not, sci, jur) passée par le même chemin.",
+   "attendu": "aucun texte rangé, aucune lecture unpdf de plus : comportement et coût inchangés pour ces sortes.",
+   "piege": true
+  },
+  {
+   "cas": "Piège panne pendant l'étape texte (unpdf lève, lecture ou écriture de la clé en erreur) alors que le jeu liasse est à ranger (avis M2).",
+   "attendu": "étape texte faite APRÈS l'écriture du jeu liasse, sous try/catch : ok, deja, ecrites et le jeu sont identiques à ceux d'un passage sans l'étape ; la réponse dit seulement « texte non gardé » (nombres).",
+   "piege": true
+  },
+  {
+   "cas": "Piège chaîne complète (avis M3) : texte rangé par rangerPiecesEntite puis relu par textePlaquette (même dépôt de test) et jugé par jugerRepriseN1.",
+   "attendu": "textePlaquette rend { sha, texte, complet: true, tronque: false } ; aucune ligne ne porte « texte de la plaquette N-1 absent ou incomplet » ; texte = pages.join('\\n') sans en-tête de page, lu par sectionsDuDetail (M5).",
+   "piege": true
+  },
+  {
+   "cas": "Piège doc liasse déjà rangé avec origine « ocr » (scan lu par le robot) ou textePDF null (une page sans vrai texte) (avis M4).",
+   "attendu": "aucun texte rangé, compteur textes_non_lus ; doc d'origine ocr : aucun appel unpdf ; aucun repli textePDFBrut ni OCR dans ce lot ; en ligne pour CHELSY : fin fait:false avec cette raison si c'est le cas.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "unpdf échoue ou rend un texte vide / une page sans vrai texte (textePDF null) : aucun texte rangé, la réponse le compte (textes_non_lus), le jeu liasse est rangé comme aujourd'hui ; reprise-n1 rend « texte … absent ou incomplet » : à prouver, jamais repris. Avis M4 : doc d'origine « ocr » = unpdf non appelé ; aucun repli textePDFBrut/OCR. Avis M1 : texte modifié par masquerTexte = non rangé (textes_masques).",
+  "service_sature": "Lecture des clés texte ou écriture en échec (base saturée, erreur 5xx) : garderTextes ne lève pas et rend l'erreur, la réponse du robot dit « texte non gardé » (nombres seuls) ; le jeu liasse n'est pas touché ; au passage suivant le texte est retenté (clé toujours absente) ; reprise-n1 reste à prouver entre-temps. Avis M2 : l'étape texte vient après l'écriture du jeu, sous try/catch ; une erreur ne change ni ok ni deja.",
+  "donnee_absente": "Plaquette absente du dossier, PDF de plus de 3 Mo, ou plusieurs PDF : aucun texte rangé (ou plusieurs documents) ; textePlaquette rend null ; reprise-n1 « à prouver » avec sa raison ; jamais un 0 ni un vert."
+ },
+ "effets_aval": "Aucun montant ne change : seul le statut des lignes d'à-nouveau (« repris-n-1 » au lieu de « à prouver ») et la condition PME « libéré » peuvent changer pour l'entité ; résultat, IS et totaux de balance inchangés au centime (contrôle en ligne). FCI : rien ne change (texte déjà là).",
+ "avis_avant_code": {
+  "relecteur": "relecteur indépendant avis avant code 27/12 (chef de projet, lead développeur, expert-comptable), 27/12/2026",
+  "verdict": "pro",
+  "avis": "Lu sur origin/main d8336d1c. Décisions : (1) texte tiré par le serveur (textePDF, unpdf, strict : null si une page n'a pas de vrai texte), jamais le pdftotext du robot : format différent de celui testé, et le robot n'envoie aucun texte pour un doc déjà rangé (cas CHELSY, aLire vide) ; texte = pages.join('\\n') exactement, sans « === Page n === ». (2) Sorte liasse seulement (exercice et précédente). (3) Scan : rien rangé, à prouver ; doc rangé d'origine « ocr » = aucun appel unpdf. (4) garderTextes garde son masquage, MAIS un texte que masquerTexte modifie n'est pas rangé (compteur) : reprise-n1 rend « repris » pour un compte seul dans sa case dont la ligne est absente du détail (l.~170), une ligne masquée pourrait cacher une contradiction ; l'attendu « jamais repris » de la fiche était inexact. (5) Preuve de fin : à-nouveaux jugés sans la raison « texte absent », « repris » non promis ; si textePDF rend null sur la vraie plaquette, fin = fait:false avec la raison, aucun repli textePDFBrut/OCR dans ce lot. (6) Retour arrière : les clés texte-piece restent, même forme que lire_piece_jointe, sans effet nuisible. Fausse empreinte impossible : texte et empreinte viennent des mêmes octets re-téléchargés. FCI : texte présent complet, ni lu ni écrit. Coût : 1 PDF ≤ 3 Mo déjà en mémoire, unpdf une fois (re-tenté chaque nuit seulement tant qu'il manque), maxDuration 120 s. Aucun GRAVE. MOYEN intégrés : M1 masquage ci-dessus ; M2 étape texte APRÈS l'écriture du jeu liasse et sous try/catch (réponse ok/deja et écritures inchangées en panne) ; M3 test bout en bout : texte rangé par rangerPiecesEntite relu par textePlaquette (même dépôt) puis jugerRepriseN1 sans « texte … absent ou incomplet » ; M4 doc d'origine ocr ou textePDF null = rien rangé, compté ; M5 format pages.join('\\n') testé par sectionsDuDetail. FAIBLE : un texte-piece complet déjà rangé par le robot Classement (pdftotext -layout) n'est jamais remplacé ; reprise-n1 peut alors refuser sur le format (à prouver, sûr)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots reprise-n1-1, reprise-n1-2 et chelsy-an-controle-1 sur main (d8336d1c, 27/12) : jeu liasse-chelsy:2024 rangé (un seul doc), journal 2025 rangé avec source liasse_n1 ; seul le texte manque (lu en base le 27/12)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "git diff origin/main...<branche> sur les 25 branches distantes les plus récentes (27/12) : aucune ne touche api/_compta_faits_entite.js, api/_compta_base.js, compta/preuves/pieces-entite.mjs, api/_compta_journal_entite.js ni compta/preuves/reprise-n1.js."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "PDF de la plaquette sur OneDrive, déjà re-téléchargé par le serveur à chaque appel (l.66-67) ; doc rangé avec origine « texte » (vrai texte, unpdf suffit) ; module unpdf déjà dans package.json (api/_pj.js) : aucune bibliothèque ajoutée ; table qg_etat accessible au serveur."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Format du texte différent de celui que reprise-n1 sait lire (évité : unpdf, même lecteur que le texte FCI qui donne 33 repris) ; jeu liasse modifié par erreur (évité : aucune ligne de faitsPiece / jeuPieces touchée, test clé avant / après) ; coût Vercel (borné : sorte liasse seule, une fois par empreinte, pas d'OCR, 3 Mo au plus) ; texte complet écrasé (évité : garderTextes, test) ; faux « repris » (impossible par ce lot : reprise-n1 inchangé, il garde tous ses contrôles)."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du commit de code (avec sa propre fiche) ; les clés texte-piece rangées restent sans effet nuisible (texte de la pièce, lu une fois, comme lire_piece_jointe) ; aucune donnée existante modifiée, aucun jeu remplacé."
+  }
+ },
+ "controle_en_ligne_prevu": "Après la mise en ligne, lecture seule, sans rien modifier ni envoyer : relancer (ou attendre) le passage du robot Journal pour l'entité et 2025 ; puis SELECT par clé exacte : texte-piece:c167269e… (complet, tronque, origine, longueur, sans lire le texte) ; jeu:liasse-chelsy:2024 toujours une seule clé b12c51fe… ; nouveau jeu journal-chelsy:2025 : compteurs de reprise et raisons des lignes 120 / 132 / 134 / 768000 / 518800 (aucune « texte … absent ou incomplet ») ; résultat et IS 2025 égaux à ceux d'avant ; texte FCI et repris FCI = 33 inchangés."
+}

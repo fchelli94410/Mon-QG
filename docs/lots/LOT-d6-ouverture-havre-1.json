@@ -1,0 +1,171 @@
+{
+  "lot": "d6-ouverture-havre-1",
+  "objet": "Étape 77, suite de d6 : ouverture au 1er janvier du 467 du gérant sans récapitulatif contre le compte de l'exploitant (108), pour le « Solde précédent » imprimé absent des à-nouveaux",
+  "auteur": "session_01Veurioioo6HnbMKp4TJQF2",
+  "relecteur": "a1a8c2e909ce66631 (code) ; a59dc2a78172872cf (complément : inventaire) ; avis avant code a5e1e5b83726870dd (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "10f1b2c976e36abc2e9a9f896fe4841619b58f48",
+  "relu": "ccf4c5e7e86389dbef7ec25b9caad1ddb49f6e17",
+  "rapport": "docs/lots/LOT-d6-ouverture-havre-1-relecture.md",
+  "rapport_sha256": "dcbdce70d6db457ac08a1a9299327cf226ab98bf6f3d176c15dd98e11c3f42c0",
+  "refus": [],
+  "regles_comptables": [
+    "lmnp-gerant-ouverture-passage"
+  ],
+  "regles_en_attente": [
+    {
+      "id": "lmnp-gerant-attente",
+      "raison": "changée par ce lot d'une seule phrase : « aucune ouverture du 467 absente des à-nouveaux n'est créée ici » remplacée par le renvoi à lmnp-gerant-ouverture-passage, le reste inchangé ; son rapport d'expert (docs/lots/LOT-d6-gerant-havre-1-regle.md, agent a5c6c03e53449f87e) recopie l'ancien texte et n'a pas été refait : la règle n'est pas présentée comme relue sous sa forme nouvelle (voir changements_methode)"
+    }
+  ],
+  "changements_methode": [
+    {
+      "id": "lmnp-gerant-attente",
+      "raison": "la phrase qui excluait toute ouverture du 467 absente des à-nouveaux est remplacée par un renvoi à lmnp-gerant-ouverture-passage, qui fait désormais cette ouverture dans les seules conditions qu'elle fixe ; la mise en attente des lignes de nature non lue ne change pas",
+      "effet": "journal LMNP de l'exercice : une écriture PG au 1er janvier (source gerant-ouverture|<an>|<gérant>), 467 du gérant contre 108, sans effet sur le résultat ; chiffré par les essais inventés (docs/essais/LOT-d6-ouverture-havre-1.json) et en ligne au jeu base-journal-lmnp de l'exercice, sans montant dans le dépôt"
+    },
+    {
+      "id": "lmnp-gerant-ouverture-passage",
+      "raison": "règle neuve ; point FAIBLE 3 de l'expert-comptable : le bilan de clôture pourra porter un 467 du gérant absent du bilan déposé l'année d'avant (le cabinet passait le net au 108), écart de présentation entre deux bilans successifs à expliquer à la reprise",
+      "effet": "bilan de clôture : 467 du gérant présent ; à-nouveaux et résultat inchangés ; chiffré en ligne au jeu base-journal-lmnp de l'exercice après le prochain passage, sans montant dans le dépôt"
+    }
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 77, suite du morceau d6 (avis d'expert du 27/12, relayé par le coordinateur) : le 467 du gérant sans récapitulatif diffère au 31/12 du solde imprimé de fin exactement du « Solde précédent » imprimé sur le premier compte rendu de l'exercice, parce que les à-nouveaux (bilan déposé de l'année d'avant) ne portent aucun compte du gérant : le cabinet passe le net au 108. Écart de méthode, pas une erreur : les à-nouveaux ne sont pas touchés.",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « cas réel : solde précédent dû par le gérant… » : écriture de l'exercice au 1er janvier, à-nouveaux non changés ; essais docs/essais/LOT-d6-ouverture-havre-1.json 16/16 conformes sur données inventées"
+      },
+      {
+        "demande": "Correction : une écriture d'ouverture au 1er janvier, 467 de ce gérant contre le compte de l'exploitant (cfg.exploitant, 108), comme les écritures de passage des comptes bancaires (règle lmnp-journal-passage, compta/preuves/journal-lmnp.js › passage) ; montant = « Solde précédent » lu sur le compte rendu de janvier (s.debuts du mois <an>-01), sens selon son signe (dû par le gérant : débit du 467 ; dû par le propriétaire : crédit du 467) ; pièce = ce compte rendu, page et ligne de la ligne lue. Aucun effet sur le résultat.",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « cas réel… » (débit 467, crédit 108, prouvée, pièce = page et ligne du compte rendu de janvier) et « sens inverse… » (crédit 467, débit 108, résultat identique) : réussis ; essais docs/essais/LOT-d6-ouverture-havre-1.json"
+      },
+      {
+        "demande": "Écrite (statut prouvé) seulement si : le solde de janvier est lu, contrôlé, entier et non nul ; les à-nouveaux sont lus et ne portent ni le compte de ce gérant ni, en 411, 467 ou 512, une ligne de ce même montant ; le compte rendu lu est celui dont la période commence le 1er janvier de l'exercice (sinon rien n'est écrit) ; un seul virement imprimé de janvier est relié par virementsRelies (mêmes refus) à une seule ligne de banque dont le montant égale au centime le solde précédent de janvier (s.debuts du mois <an>-01, même test que le premier mois de dernierMoisSolde ; même signe : début positif = dû par le gérant = débit du 467) ; la page et la ligne du compte rendu sont connues ; le compte de l'exploitant est un numéro lisible. Sinon rien n'est écrit : la cause d'aujourd'hui « ouverture à reprendre des à-nouveaux » reste, avec une cause de plus qui dit la raison (« ouverture du compte du gérant non passée : <raison> »).",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js : un test par condition (solde nul, compte rendu absent ou en double, solde illisible, versement non relié au centime ou hors délai, deux lignes de banque, à-nouveaux portant le compte ou ce montant en 411/467/512, à-nouveaux absents, page ou ligne inconnues, exploitant illisible) : aucune écriture, cause « ouverture à reprendre des à-nouveaux » gardée avec « ouverture du compte du gérant non passée : <raison> » ; essais docs/essais/LOT-d6-ouverture-havre-1.json"
+      },
+      {
+        "demande": "Seulement pour un gérant sans récapitulatif (g.autres_lots === false) aux soldes imprimés suivis sur douze mois (branche qui calcule f.attendu) ; le gérant à récapitulatif n'est pas touché. Une fois l'écriture faite, f.attendu ne retire plus le solde de début (comme si les à-nouveaux l'avaient repris), et la balance du 467 reste égale à f.attendu ; la cause « ouverture à reprendre des à-nouveaux » n'est plus dite.",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « gérant à récapitulatif : aucune écriture d'ouverture, aucune cause nouvelle » et « cas réel… » (balance du 467 = f.attendu sans le début, cause d'ouverture retirée) : réussis"
+      },
+      {
+        "demande": "Journal LMNP : seule une écriture marquée ouverture_gerant de forme fermée (journal PG, date du 1er janvier de l'exercice, source gerant-ouverture|<an>|<id> d'un gérant de cfg.intermediaires, deux jambes : 467 de ce gérant et cfg.exploitant, montants opposés entiers non nuls) reste hors de « deja » ; toute autre écriture marquée y entre comme avant (un crédit du 467 dans le sens inverse ne doit arrêter aucune dépense de banque) ; elle est reçue par la liste fermée existante (journal PG des intermédiaires, compte 108 non réservé) ; source unique gerant-ouverture|<an>|<gérant> (une source en double reste refusée comme avant).",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « « deja » : l'ouverture de forme fermée n'arrête aucune dépense de banque ; marquée d'une autre forme, ou sans marque, elle l'arrête comme avant » et « deux passages… même source reçue deux fois : refusée par le journal » : réussis"
+      },
+      {
+        "demande": "Réserve de l'expert dite dans la famille, sans écriture : si le solde précédent contenait des loyers de l'année d'avant oubliés par le cabinet, c'est une omission de cette année-là (règle correction-erreur-fiscale) ; comptes rendus de l'année d'avant absents de la base : contrôle non fait, dit dans une cause.",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « comptes rendus de l'année d'avant absents : écriture faite, réserve dite dans les causes, aucune correction de l'année d'avant » : réussi"
+      },
+      {
+        "demande": "Nouvelle règle comptable lmnp-gerant-ouverture-passage dans config/decisions-compta.json, relue par un expert-comptable distinct de l'auteur et des relecteurs du code ; la phrase « aucune ouverture du 467 absente des à-nouveaux n'est créée ici » de lmnp-gerant-attente est remplacée par un renvoi à la nouvelle règle (changement d'une règle existante, déclaré dans changements_methode à la fin) ; tests/regles-choix.json : empreinte de lmnp-gerant-attente mise à jour et une ligne neuve (test et panne) pour la nouvelle règle.",
+        "fait": true,
+        "preuve": "règle lmnp-gerant-ouverture-passage : expert-comptable agent a8f229bacdd47ed84 « pro », 0 GRAVE, MOYEN (date du solde) et FAIBLE (sens, analogie) repris dans le texte (docs/lots/LOT-d6-ouverture-havre-1-regle.md) ; lmnp-gerant-attente : phrase remplacée par le renvoi, empreinte de tests/regles-choix.json mise à jour ; ligne neuve tests/regles-choix.json:1077 (test et panne)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Le Havre : compte rendu de janvier avec un « Solde précédent » dû par le gérant, versé à la banque début janvier (une ligne, même montant), à-nouveaux sans compte du gérant ni ce montant en 411, 467 ou 512",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « cas réel : solde précédent dû par le gérant, versé début janvier, à-nouveaux sans lui : 467 débité, 108 crédité au 1er janvier, prouvée, pièce du compte rendu » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées ; vrai jeu 2025 non essayé ici : à voir en ligne après le prochain passage LMNP 2025 (controle_en_ligne), aucun montant dans le dépôt : attendu de la fiche obtenu (une écriture PG au 1er janvier, débit 467 du gérant, crédit 108, prouvée, pièce = compte rendu de janvier (page, ligne) ; balance du 467 = f.attendu ; cause « ouverture à reprendre des à-nouveaux » retirée ; résultat inchangé)"
+      },
+      {
+        "cas": "Solde précédent de janvier nul",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « solde précédent de janvier nul : aucune écriture, aucune cause d'ouverture » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées : attendu de la fiche obtenu (aucune écriture, aucune cause d'ouverture, comme avant)"
+      },
+      {
+        "cas": "Compte rendu de janvier absent, sans ligne de solde précédent, ou avec deux",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « compte rendu de janvier absent, sans solde précédent, ou avec deux : aucune écriture, soldes non suivis comme avant » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées : attendu de la fiche obtenu (aucune écriture ; soldes non suivis comme avant (f.attendu non calculé), cause d'aujourd'hui gardée)"
+      },
+      {
+        "cas": "Solde précédent illisible : ligne non contrôlée, montant non entier ou sens non lu",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « solde précédent illisible (non contrôlé, montant non entier, sens non lu, en double) : aucune écriture, cause gardée avec la raison » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées : attendu de la fiche obtenu (aucune écriture ; cause d'ouverture gardée avec la raison)"
+      },
+      {
+        "cas": "Versement du solde précédent absent de la banque, d'un autre montant, hors délai, ou ligne de banque non vérifiée au classement",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « versement du solde précédent absent de la banque, d'un autre montant, hors délai, non vérifié au classement : aucune écriture, raison dite, solde attendu inchangé » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées : attendu de la fiche obtenu (aucune écriture ; « ouverture du compte du gérant non passée : versement du solde précédent non relié à la banque » ; f.attendu et cause d'aujourd'hui inchangés)"
+      },
+      {
+        "cas": "Versement relié à deux lignes de banque du même montant, ou deux virements imprimés pour une seule ligne",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « versement relié à deux lignes de banque du même montant, ou deux virements imprimés pour une ligne : aucune écriture (virementsRelies refuse), raison dite » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées : attendu de la fiche obtenu (aucune écriture (virementsRelies refuse) ; raison dite)"
+      },
+      {
+        "cas": "À-nouveaux portant déjà le compte du gérant",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « à-nouveaux portant déjà le compte du gérant : aucune écriture, comportement d'avant (début non retiré, aucune cause d'ouverture) » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées : attendu de la fiche obtenu (aucune écriture : déjà repris, comportement d'avant (f.attendu ne retire pas le début))"
+      },
+      {
+        "cas": "À-nouveaux portant ce même montant en 411, 467 ou 512 sur un autre compte",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « à-nouveaux portant ce montant en 411, 467 ou 512 sur un autre compte : aucune écriture, raison dite » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées : attendu de la fiche obtenu (aucune écriture ; raison « à-nouveaux portant peut-être déjà ce solde »)"
+      },
+      {
+        "cas": "À-nouveaux absents (non lus)",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « à-nouveaux absents (non lus) : aucune écriture, raison dite, famille incomplète comme avant » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées : attendu de la fiche obtenu (aucune écriture ; raison « à-nouveaux absents » ; famille incomplète comme avant)"
+      },
+      {
+        "cas": "Gérant à récapitulatif (plusieurs lots)",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « gérant à récapitulatif : aucune écriture d'ouverture, aucune cause nouvelle » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées : attendu de la fiche obtenu (aucune écriture d'ouverture, causes et chiffres identiques à ceux d'avant le lot)"
+      },
+      {
+        "cas": "Sens inverse : solde précédent dû par le propriétaire, payé par lui en janvier",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « sens inverse : solde dû par le propriétaire, payé par lui en janvier : 467 crédité, 108 débité, prouvée, résultat identique » et « « deja » : l'ouverture de forme fermée n'arrête aucune dépense de banque ; marquée d'une autre forme, ou sans marque, elle l'arrête comme avant » (sens inverse sans effet sur « deja ») : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées : attendu de la fiche obtenu (écriture crédit 467, débit 108, prouvée ; elle n'entre pas dans « deja » : aucune dépense de banque du même montant arrêtée, charges et résultat identiques)"
+      },
+      {
+        "cas": "Deux passages : le calcul relancé, ou une écriture reçue avec la même source",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « deux passages : calcul relancé = une seule écriture par gérant et par an ; même source reçue deux fois : refusée par le journal » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées : attendu de la fiche obtenu (une seule écriture par gérant et par an (source gerant-ouverture|<an>|<gérant>) ; une source en double est refusée par le journal comme avant)"
+      },
+      {
+        "cas": "Page et ligne du solde précédent inconnues dans le texte gardé, ou compte de l'exploitant absent ou illisible",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « page et ligne inconnues, compte de l'exploitant absent ou illisible : aucune écriture, raison dite, jamais sans pièce » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées : attendu de la fiche obtenu (aucune écriture ; raison dite ; jamais une écriture sans pièce)"
+      },
+      {
+        "cas": "Comptes rendus de l'année d'avant absents de la base (réserve de l'expert : loyers oubliés possibles)",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « comptes rendus de l'année d'avant absents : écriture faite, réserve dite dans les causes, aucune correction de l'année d'avant » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées : attendu de la fiche obtenu (écriture faite si les conditions sont remplies, réserve dite dans les causes de la famille, aucune correction de l'année d'avant écrite)"
+      },
+      {
+        "cas": "Écriture reçue marquée ouverture_gerant mais d'une autre forme (autre journal, autre date, autre compte, trois jambes)",
+        "fait": true,
+        "preuve": "tests/d6-ouverture-havre-1.test.js « « deja » : l'ouverture de forme fermée n'arrête aucune dépense de banque ; marquée d'une autre forme, ou sans marque, elle l'arrête comme avant » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées : attendu de la fiche obtenu (elle entre dans « deja » comme avant ; une dépense de banque du même montant reste arrêtée)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/d6-ouverture-havre-1.test.js « pannes : jeu illisible ou d'une autre version : famille refusée comme avant, aucune écriture d'ouverture » et « solde précédent illisible (non contrôlé, montant non entier, sens non lu, en double) : aucune écriture, cause gardée avec la raison » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées (fiche : jeu de faits illisible ou d'une autre version : famille refusée comme avant, aucune écriture d'ouverture ; ligne de solde précédent illisible : rien d'écrit, raison dite)",
+      "service_sature": "sans objet, comme le dit la fiche : fonctions pures sans réseau, aucun appel nouveau ; rien à essayer (fiche : sans objet : fonctions pures sans réseau ; l'API lit les données déjà chargées, aucun appel nouveau)",
+      "donnee_absente": "tests/d6-ouverture-havre-1.test.js « à-nouveaux absents (non lus) : aucune écriture, raison dite, famille incomplète comme avant », « versement du solde précédent absent de la banque, d'un autre montant, hors délai, non vérifié au classement : aucune écriture, raison dite, solde attendu inchangé », « page et ligne inconnues, compte de l'exploitant absent ou illisible : aucune écriture, raison dite, jamais sans pièce » et « comptes rendus de l'année d'avant absents : écriture faite, réserve dite dans les causes, aucune correction de l'année d'avant » : réussi ; 113/113 verts (TZ=Europe/Paris node --test, 7 fichiers, 27/12/2026), sur données inventées (fiche : à-nouveaux, ligne de banque, texte du compte rendu ou compte de l'exploitant absents : aucune écriture, cause « ouverture à reprendre des à-nouveaux » gardée avec la raison ; comptes rendus de l'année d'avant absents : réserve dite, rien deviné)"
+    },
+    "preuve_de_fin": [
+      {
+        "point": "essai sur le vrai jeu 2025 en lecture seule : 467 du gérant du Havre au 31/12 égal au solde imprimé de fin (au reste près, dit à part : lignes listées, virements non rapprochés), résultat inchangé",
+        "fait": false,
+        "raison": "à voir en ligne après le prochain passage LMNP 2025 (controle_en_ligne), aucun montant dans le dépôt"
+      },
+      {
+        "point": "tests écrits avant le code à 0 échec, tests existants verts sans autre ligne changée que celles nommées, bout en bout ecrituresGerants → journalLmnp, règle « pro » par un expert-comptable",
+        "fait": true,
+        "preuve": "voir points, cas et tests ci-dessus"
+      }
+    ],
+    "tests": "tests/d6-ouverture-havre-1.test.js 16/16 ; 7 fichiers voisins (d6-ouverture-havre-1, d6-gerant-havre-1, compta-lotA77n, compta-lotA77g1, lmnp-attente-en-face-1, ouverture-source-branche, compta-lot51e) 113/113 (TZ=Europe/Paris node --test, 27/12/2026) ; npm test complet (11 202 tests) : 4 échecs PDF du poste (pdfjs-dist absent) ; 1 échec lié au lot (inventaire du nouveau module) corrigé en e9442655 et relu",
+    "fusion": "bc658eb9 : fusion de claude/lot-a7-1 (lots a7 et b9) dans la branche ; versions réglées à la main (journal-lmnp-base-42), relue avec le lot : seulement les 5 lignes de version, le reste est la fusion automatique",
+    "retour_arriere": "git revert du commit de code 0ebefc8f et des lignes de version de la fusion bc658eb9 (avec sa propre fiche) : l'écriture d'ouverture disparaît au prochain passage, la cause « ouverture à reprendre des à-nouveaux » revient ; aucune donnée en base réécrite",
+    "controle_en_ligne": "après le prochain passage LMNP 2025, lire base-journal-lmnp:2025 en lecture seule, sans rien modifier ni envoyer : l'écriture source gerant-ouverture|2025|<gérant> est au journal PG (01/01, 467 du gérant contre 108, prouvée) ; la balance du 467 du gérant égale le solde imprimé de fin (au reste près, dit à part : lignes listées, virements non rapprochés) ; la cause « ouverture à reprendre des à-nouveaux » a disparu ; résultat inchangé"
+  }
+}

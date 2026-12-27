@@ -215,9 +215,10 @@ export async function rangerJournalEntite(an, entite, d = {}) {
 
 /**
  * Lot reprise-n1-2 : texte rangé de la seule plaquette N-1 lue (texte-piece:<empreinte>) ; null = jeu ou texte absent, ou plusieurs documents.
+ * Exporté (lot plaquette-n1-texte-1) pour le test de bout en bout : texte rangé par rangerPiecesEntite, relu ici.
  * @param {any} liasse jeu de la plaquette N-1 @param {any} faits
  */
-async function textePlaquette(liasse, faits) {
+export async function textePlaquette(liasse, faits) {
   const m = liasse && Array.isArray(liasse.docs) && liasse.docs.length === 1 ? /^doc:([0-9a-f]{64}):/.exec(String(liasse.docs[0])) : null;
   if (!m) return null;
   const cle = `texte-piece:${m[1]}`, v = (await faits.lire([cle])).get(cle);

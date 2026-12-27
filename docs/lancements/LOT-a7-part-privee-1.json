@@ -1,0 +1,136 @@
+{
+  "lot": "a7-part-privee-1",
+  "demande": [
+    "Demande du fil de l'étape 77 du 27/12 (Franck veut finir les 24 morceaux restants de l'étape 77, un par un, sans mise de côté) : morceau a7, « part privée des biens à usage mixte », encore dans non_calculees du journal LMNP.",
+    "Texte validé par le coordinateur le 24/12 (1 h 44 UTC) : statut du loueur lu en base (jeu « statutbic », via fin_lmnp.part_privee) ; professionnel = OD au compte de l'exploitant (108) pour charges communes × (1 − clé) ; statut absent = aucune OD et un signal bloquant ; part des pièces louées en bureaux « à prouver » ; bien de chaque charge lu sur la ligne du journal (champ biens du lot A77b1). Avis avant code : sans OD dans ce lot (choix lmnp-cle-part-privee appliqué à la lettre), contrôle et montants « à prouver » seulement.",
+    "Aucun chiffre inventé, rien d'incertain présenté comme sûr (Franck, 27/12 14 h 44 UTC) : toute ligne de l'OD reste « à prouver » avec ses raisons tant que la clé ou le statut sont « à prouver » ; aucune donnée réelle dans le dépôt public ; test avant le code ; relecture indépendante."
+  ],
+  "existant": "compta/preuves/part-privee.js (partPriveeLmnp : clé cle et cle_max en fraction nuits/jours, méthode LMP ou LMNP lue du jeu statutbic, statut, raisons) rangé dans base-liasse › fin_lmnp.part_privee.<bien> par compta/preuves/fin-lmnp.js l. 215. Choix lmnp-cle-part-privee (config/decisions-compta.json, verdict pro, BOI-BIC-CHAMP-40-20 § 59) : professionnel = charges communes × clé déduites ; frais propres aux voyageurs entiers ; « l'amortissement est aussi à répartir, avant toute écriture de charge ». journal-lmnp.js l. 189 marque « part privée à retirer au 31/12 » les débits d'un bien à quote-part ; lot A77b1 (sur main) pose biens sur la ligne de contrepartie des écritures de banque et de carte (lignes[1].biens), [] = inconnu, champ absent sur les OD et à-nouveaux. api/_compta_journal_lmnp.js : journal calculé par calculer(od) avec la passe d'affectation (compta/preuves/affectation.js › journalAvecAffectation) ; le fil 77 autorise une passe après le journal dans ce fichier (27/12 15 h 46 UTC). Base 2025 lue (lecture seule, 27/12) : part_privee du bien mixte = clé 100/365, méthode LMP, « à prouver » (nuits-a-prouver, statut-loueur-a-prouver, pieces-louees-a-l-annee) ; lignes du journal au bien mixte : copropriété (3), assurance (1), taxe foncière (1), entretien 615200 (1) ; lignes marquées sans bien lu ([]) : 615200, 622600, 635100 ; dotations 681120 et amortissements 2813xx marqués « part privée à répartir » sans champ biens. Notes hors du dépôt : refaire-zero/preparation/a77-b9-a7-cas.md et lot-A77u-fiche-brouillon.json (v2, deux « non » avant code, 8 corrections reprises ici).",
+  "regles_du_calcul": {
+    "bien": "Une ligne entre seulement si son champ biens vaut exactement [id] et que id est égal (égalité stricte) au bien_nuits d'une entrée de config/fin-lmnp.json › part_privee.biens ; jamais depuis le libellé.",
+    "nature": "Liste fermée lue en config (part_privee.comptes_communs, ajoutée par ce lot, avec sa source BOI-BIC-CHAMP-40-20 § 59) : copropriété 614000, assurance du logement 616120, taxe foncière 635120, eau et énergie 606100. Une ligne d'un de ces comptes au biens [id] entre, marquée ou non, débits et crédits. Tout autre compte du bien (entretien 615200, frais propres aux voyageurs, commissions, petits achats) reste entier, hors OD, listé « part-privee-nature-non-tranchee » s'il est marqué (bloquant : sa nature n'est pas tranchée). 615200 : nature à trancher par Franck (le § 59 ne le classe pas), entier et bloquant d'ici là.",
+    "cle": "Part privée = (den − num) / den de la clé basse « cle » (nuits prouvées seulement) : la part retirée est la plus forte (prudence), jamais cle_max.",
+    "arrondi": "Base = solde du compte pour ce bien (débits − crédits portés au compte de charge), centimes entiers ; part = arrondi au centime le plus proche de (den − num) × base / den, en entiers (demi vers le haut en valeur absolue), une fois par compte ; débit 108 = somme exacte des crédits. Solde nul ou négatif : aucune ligne pour ce compte, code « part-privee-solde-non-positif ».",
+    "comptes": "Compte de l'exploitant (cfg.exploitant) seulement nommé dans le contrôle ; aucune OD dans ce lot.",
+    "statut": "Lu dans fin_lmnp.part_privee.<bien>.methode.statut : 'LMP' = OD ; 'LMNP' = aucune OD, code bloquant « valeur-locative-a-prouver » ; absent ou autre = aucune OD, code bloquant « part-privee-statut-absent ». Raison statut-loueur-a-prouver = OD « à prouver ».",
+    "reserves": "Chaque ligne de l'OD est « a-prouver » avec les raisons de la clé (fin_lmnp.part_privee.<bien>.raisons) et, si une ligne de base porte une réserve propre (taxe foncière « bien à prouver », 44566 de la même écriture), cette réserve passe sur la ligne de l'OD de ce compte. La marque « part privée à retirer » reste sur les lignes tant que la clé est « à prouver ».",
+    "couverture": "L'OD est toujours dite partielle (code « part-privee-partielle ») : dotations et amortissements du bien (marqués « part privée à répartir »), échéances de prêt (journal-prets), charges constatées d'avance (486) et charges à payer (408/4686) d'un compte commun du bien, pièces louées en bureaux à l'année (pieces_annee) : listés non couverts. Le texte « part privée des biens à usage mixte » reste dans non_calculees, complété : « part privée des amortissements et des prêts des biens à usage mixte ».",
+    "biens_non_fournis": "Champ biens absent sur une ligne de banque ou de carte d'un compte commun (journal d'avant A77b1) = aucune OD, code bloquant « biens-non-fournis » ; [] ou plusieurs biens sur un compte commun = ligne hors OD, compteur « part-privee-bien-non-lu » (bloquant).",
+    "unicite": "Un seul contrôle par exercice et par bien, calculé sur les lignes du journal après le lettrage (une passe, sans recalcul du journal : rien n'est écrit) ; relancer donne le même résultat.",
+    "question_ouverte": "Tranchée par l'avis avant code (agent a9797d4008e755af2) : aucun texte ne fixe l'ordre ; le choix validé lmnp-cle-part-privee (« l'amortissement est aussi à répartir, avant toute écriture de charge ») s'applique à la lettre : pas d'OD des charges tant que la part privée des amortissements n'est pas écrite (code bloquant « amortissement-non-reparti »). Écrire une OD partielle demande une décision de Franck. Les pièces louées en bureaux à l'année (raison pieces-louees-a-l-annee) bloquent aussi l'OD (MOYEN 3). Ce lot est donc un CONTRÔLE : aucune OD n'est écrite ; base et montant de chaque compte commun sont listés « à prouver » avec les codes bloquants. L'écriture viendra dans un lot suivant, après le lot des amortissements, le partage des bureaux et, si besoin, la décision de Franck.",
+    "tva": "Une écriture avec une ligne 44566 a 3 lignes : A77b1 ne pose pas biens (journal-lmnp.js l. 432) : comptée « part-privee-tva-non-traitee » (bloquant) si elle porte un compte commun ; en LMP la TVA de la part privée n'est pas déductible : jamais traitée dans ce lot.",
+    "od_non_lues": "Ligne d'un compte commun sans champ biens venue d'une OD autre que la carte (gérants, conciergerie, autre profil, plateformes, fin d'année), hors à-nouveaux : compteur bloquant « part-privee-od-non-lue ».",
+    "bloquants": "Chaque code bloquant (amortissement-non-reparti, pieces-louees-a-l-annee, part-privee-bien-non-lu, part-privee-nature-non-tranchee, part-privee-tva-non-traitee, part-privee-od-non-lue, biens-non-fournis, part-privee-statut-absent, valeur-locative-a-prouver, part-privee-cle-absente) empêche toute OD du bien et rend le contrôle « incomplet » ; jamais « complet » dans ce lot (amortissement-non-reparti tant que le lot des amortissements n'est pas fait).",
+    "fraicheur": "Le journal garde dans sources la version et l'empreinte de fin_lmnp.part_privee : clé ou statut changés = journal à refaire."
+  },
+  "preuve_de_fin": "Tests écrits avant le code sur un journal inventé, un par cas, au centime ; aucune OD ajoutée (test) ; npm test 0 échec ; essai hors du dépôt sur le vrai journal 2025 (lecture seule) : contrôle du bien mixte avec ses codes et montants « à prouver » ; relecture « pro » ; après mise en ligne et passage LMNP 2025 : même contrôle en lecture seule dans base-journal-lmnp:2025.",
+  "cas_reels": [
+    {
+      "cas": "Bien à usage mixte loué en entier une partie de 2025 (clé lue 100/365, statut LMP « à prouver ») : copropriété (3 lignes), assurance (1), taxe foncière (1) au biens du bien seul.",
+      "attendu": "Aucune OD : contrôle du bien « incomplet », codes amortissement-non-reparti et pieces-louees-a-l-annee ; pour chaque compte commun : solde, part privée (den − num) × solde / den arrondie, listés « à prouver » avec les raisons de la clé.",
+      "piege": false
+    },
+    {
+      "cas": "Entretien 615200 du bien mixte marqué « part privée » (vrai cas 2025).",
+      "attendu": "Entier, hors OD, listé « part-privee-nature-non-tranchee » (bloquant).",
+      "piege": true
+    },
+    {
+      "cas": "Lignes marquées « part privée » d'un autre bien (vrai cas : lot à quote-part d'un autre logement, copropriété, assurance, taxe foncière, petits achats).",
+      "attendu": "Hors de l'OD (quote-part d'un lot, pas un usage mixte) ; la ligne garde sa raison.",
+      "piege": true
+    },
+    {
+      "cas": "Lignes marquées sans bien lu (biens = [], vrai cas 2025 : 615200, 622600, 635100), à plusieurs biens, ou identifiant voisin non égal.",
+      "attendu": "Hors de l'OD, comptées « part-privee-bien-non-lu » (bloquant) ; jamais réparties.",
+      "piege": true
+    },
+    {
+      "cas": "Champ biens absent des lignes de banque d'un compte commun (journal calculé avant A77b1).",
+      "attendu": "Aucune OD, « biens-non-fournis » (bloquant), distinct de [].",
+      "piege": true
+    },
+    {
+      "cas": "Statut du loueur absent, illisible, LMNP.",
+      "attendu": "Absent ou illisible : aucune OD, « part-privee-statut-absent » ; LMNP : aucune OD, « valeur-locative-a-prouver » ; trois tests.",
+      "piege": true
+    },
+    {
+      "cas": "Clé absente (nuits non prouvées), ou cle et cle_max différentes.",
+      "attendu": "Sans clé : aucune OD, « part-privee-cle-absente » ; deux clés : calcul sur cle.",
+      "piege": true
+    },
+    {
+      "cas": "Dotations, amortissements et échéances de prêt du bien mixte ; charges constatées d'avance ou à payer d'un compte commun ; bureaux loués à l'année.",
+      "attendu": "Non touchés par l'OD, listés non couverts ; « part-privee-partielle » toujours posé.",
+      "piege": true
+    },
+    {
+      "cas": "Avoir ou remboursement sur un compte commun du bien ; solde nul ou négatif.",
+      "attendu": "Base = solde ; nul ou négatif : aucune ligne pour ce compte, « part-privee-solde-non-positif ».",
+      "piege": true
+    },
+    {
+      "cas": "Taxe foncière du bien avec sa réserve propre non levée ; écriture à 3 lignes avec TVA 44566 sur un compte commun.",
+      "attendu": "La réserve est recopiée sur la ligne listée du compte ; écriture à 3 lignes : sans biens, comptée « part-privee-tva-non-traitee » (bloquant), jamais dans la base.",
+      "piege": true
+    },
+    {
+      "cas": "Calcul relancé deux fois ; année de 366 jours ; à-nouveaux et OD de fin d'année du compte commun.",
+      "attendu": "Même résultat ; clé sur 366 jours (lue de part_privee) ; à-nouveaux et OD de fin d'année hors base.",
+      "piege": true
+    },
+    {
+      "cas": "fin_lmnp.part_privee absent, en erreur, d'un autre exercice, ou liasse périmée.",
+      "attendu": "Aucune OD, « part-privee-cle-absente » ; le journal reste rangé.",
+      "piege": true
+    },
+    {
+      "cas": "Ligne d'un compte commun passée par une OD de gérant, de conciergerie, d'un autre profil ou de plateforme (sans champ biens).",
+      "attendu": "Comptée « part-privee-od-non-lue » (bloquant) ; jamais une base trop basse sans le dire.",
+      "piege": true
+    },
+    {
+      "cas": "Intérêts (661) et assurance du prêt du bien mixte (journal-prets) ; deuxième taxe foncière et deuxième assurance dont le bien est « à prouver ».",
+      "attendu": "Listés non couverts avec leur compte ; ceux sans bien lu comptés « part-privee-bien-non-lu ».",
+      "piege": true
+    },
+    {
+      "cas": "config/fin-lmnp.json changé par ce lot (comptes_communs).",
+      "attendu": "Liasse 2025 périmée jusqu'au passage LMNP suivant (journal « liasse-perimee »), dit dans la fiche de fin.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "fin_lmnp.part_privee illisible ou sans clé : aucune OD, « part-privee-cle-absente » ; jamais une OD partielle présentée comme complète.",
+    "service_sature": "Sans objet : calcul pur sur le journal déjà en mémoire, aucun appel extérieur.",
+    "donnee_absente": "Statut, clé, nature ou biens absents : aucune OD (ou ligne exclue) et code nommé, bloquant ; le journal reste rangé."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a9797d4008e755af2 (expert-comptable et développeur, neuf)",
+    "verdict": "pro",
+    "avis": "Pro, 0 GRAVE. Question de l'ordre : aucun texte ne la fixe, le choix validé s'applique à la lettre : pas d'OD des charges tant que l'amortissement n'est pas réparti. MOYEN : TVA à 3 lignes sans biens ; OD non lues sans signal ; bureaux à l'année bloquants ; portée des bloquants ; fraîcheur par sources. FAIBLE : liasse périmée, prêt, 615200 à trancher par Franck. Tous repris dans cette fiche avant son commit ; le lot devient un contrôle sans écriture."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot A77b1 (biens sur les lignes) sur main ; part_privee rangée dans la liasse 2025 ; statut lu (jeu statutbic)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Module neuf compta/preuves/part-privee-controle.js ; api/_compta_journal_lmnp.js : une passe après le lettrage, autorisée par le fil 77 le 27/12 15 h 46 UTC ; config/fin-lmnp.json › part_privee.comptes_communs ; config/forme-journaux.json (champ neuf) ; journal-validable.js si une raison neuve est rangée."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "base-journal-lmnp:2025 et base-liasse:2025 lisibles en lecture seule (comptes, biens et marques lus le 27/12)."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Aucune écriture : seuls des montants « à prouver » sont listés ; config/fin-lmnp.json périme la liasse : envoi après b9, un seul passage."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : l'OD disparaît au passage LMNP suivant (version du branchement d'avant)."
+    }
+  }
+}

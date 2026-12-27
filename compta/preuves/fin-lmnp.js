@@ -48,6 +48,9 @@
 // Lot d7-abritel-rapports-2 (27/12/2026, étape 77) : rapports de paiement Abritel (pièces du jeu actif « taxe-tva » de l'exercice, faits
 // déjà rangés) et n° de tous les faits des documents du jeu actif « abritel » (export « Revenus ») passés aux séjours à recevoir ; clés
 // des deux jeux dans les sources (taxe_tva_jeu, abritel_jeu) ; panne de lecture = « non-lu », le reste calculé comme avant.
+// Lot liasse-apres-taxe-1 (27/12/2026) : la clé du jeu « taxe-tva » entier est remplacée dans les sources par l'empreinte des seules
+// pièces « paiements-abritel » rangées (rapports_abritel, empreinteRapportsAbritel), même fonction au calcul et à la lecture : un jeu
+// refait pour une autre entrée ne périme plus la liasse ; aucun calcul changé.
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { aNouveauxLmnp, VERSION_OUVERTURE } from './a-nouveaux.js';
@@ -108,17 +111,27 @@ const CR = CFG.acquisitions.completude.comptes_rendus, TYPES_EXCLUS = /** @type 
  *   taxeJeu?: string | null, abritelJeu?: string | null }} e */
 function sources({ fecPrecJeu, nuitsJeu, statutJeu, relevesJeu, precA, gerants, taxeJeu = null, abritelJeu = null }) {
   return { versions: [VERSION_OUVERTURE, VERSION_CESSIONS, VERSION_PART_PRIVEE, VERSION_ACQUISITIONS, VERSION_COMPLETUDE, VERSION_FEC_COMPLET, VERSION_IMPOTS, VERSION_SEJOURS_A_RECEVOIR, VERSION_DOTATIONS, VERSION_CHARGES_AVANCE, VERSION_DETTES_CLOTURE, VERSION_RECHERCHE_DETTES, VERSION_LIMITE_39C, VERSION_SORTIES, VERSION_IMMEUBLES], config: EMPREINTE_CFG, fec_prec_jeu: fecPrecJeu, nuits_jeu: nuitsJeu, statut_jeu: statutJeu, releves_jeu: relevesJeu,
-    page_2033a: typeof precA === 'string' ? sha(precA) : null, gerants, taxe_tva_jeu: taxeJeu, abritel_jeu: abritelJeu };
+    page_2033a: typeof precA === 'string' ? sha(precA) : null, gerants, rapports_abritel: taxeJeu, abritel_jeu: abritelJeu };
+}
+/** lot liasse-apres-taxe-1 : pièces « paiements-abritel » rangées dans le jeu « taxe-tva », dans leur ordre ; valeur illisible = null
+ * @param {any} t jeu actif « taxe-tva » @returns {any[] | null} */
+const piecesPaiements = (t) => (t && t.valeur && t.valeur.entrees && Array.isArray(t.valeur.entrees.pieces) ? t.valeur.entrees.pieces.filter((/** @type {any} */ p) => p && p.sorte === SORTE_PAIEMENTS) : null);
+/** lot liasse-apres-taxe-1 : empreinte des pièces « paiements-abritel » telles que rangées (sans faits ni marque ajoutée), aucun tri ;
+ * jeu absent = null, pièces illisibles = « illisible » @param {any} t jeu actif « taxe-tva » ou null @returns {string | null} */
+export function empreinteRapportsAbritel(t) {
+  if (!t) return null;
+  const ps = piecesPaiements(t);
+  return ps ? empreinteCanonique(ps) : 'illisible';
 }
 /** lot d7-abritel-rapports-2 : rapports de paiement Abritel du jeu « taxe-tva » (faits relus en base, jamais le fichier) et n° des faits du
  * jeu « abritel » ; jeu absent = null (dit par le calcul) ; panne = exception (« non-lu ») @param {any} fx @param {number} an */
 async function rapportsAbritelDe(fx, an) {
   const [t, a] = await Promise.all([fx.jeuActif(JEU_TAXE, an), fx.jeuActif(JEU_ABRITEL, an)]);
-  const ps = t && t.valeur && t.valeur.entrees && Array.isArray(t.valeur.entrees.pieces) ? t.valeur.entrees.pieces.filter((/** @type {any} */ p) => p && p.sorte === SORTE_PAIEMENTS) : null;
+  const ps = piecesPaiements(t);
   const pieces = ps ? await Promise.all(ps.map(async (/** @type {any} */ p) => ({ ...p, illisible: p.illisible || (p.doc ? null : 'pièce sans document'), faits: p.doc && !p.illisible ? await fx.faitsDuDoc(LECTEUR_TAXE.typeDe(p.sorte), p.doc, { max: 50000 }) : [] }))) : null;
   const docs = a && a.valeur ? (Array.isArray(a.valeur.docs) ? a.valeur.docs : null) : null;
   const numeros = docs ? (await Promise.all(docs.map((/** @type {any} */ d) => fx.faitsDuDoc(JEU_ABRITEL, d.doc, { max: 50000 })))).flat().map((/** @type {any} */ x) => String((x && x[1] && x[1].reference) || '')).filter(Boolean) : null;
-  return { jeux: { taxe: t ? t.cle : null, abritel: a ? a.cle : null }, entree: { pieces, numeros } };
+  return { jeux: { taxe: empreinteRapportsAbritel(t), abritel: a ? a.cle : null }, entree: { pieces, numeros } };
 }
 /** lot A-5a-3 : lignes des comptes rendus des gérants (jeux actifs) ; jeu sans tableau de lignes ou panne = illisible (null), jamais [] en silence ;
  * lot A-5a-4 : valeur de chaque jeu actif (complétude), prise seulement si c'est le même jeu que celui des lignes (sinon null : non prouvé)
@@ -164,7 +177,7 @@ export async function signatureFinLmnp({ fx, an, precA }) {
   if (!fx) return empreinteCanonique(sources({ fecPrecJeu: null, nuitsJeu: null, statutJeu: null, relevesJeu: null, precA, gerants: (await gerantsDe(null, an)).jeux }));
   try {
     const [a, n, s, r, g, t, ab] = await Promise.all([fx.jeuActif('fec', an - 1), fx.jeuActif('nuits', an), fx.jeuActif(JEU_STATUT, an), fx.jeuActif(JEU_RELEVES, an), gerantsDe(fx, an), fx.jeuActif(JEU_TAXE, an), fx.jeuActif(JEU_ABRITEL, an)]);
-    return empreinteCanonique(sources({ fecPrecJeu: a ? a.cle : null, nuitsJeu: n ? n.cle : null, statutJeu: s ? s.cle : null, relevesJeu: r ? r.cle : null, precA, gerants: g.jeux, taxeJeu: t ? t.cle : null, abritelJeu: ab ? ab.cle : null }));
+    return empreinteCanonique(sources({ fecPrecJeu: a ? a.cle : null, nuitsJeu: n ? n.cle : null, statutJeu: s ? s.cle : null, relevesJeu: r ? r.cle : null, precA, gerants: g.jeux, taxeJeu: empreinteRapportsAbritel(t), abritelJeu: ab ? ab.cle : null }));
   } catch { return null; }
 }
 

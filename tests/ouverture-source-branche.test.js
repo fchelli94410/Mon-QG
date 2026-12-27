@@ -64,9 +64,10 @@ test('ouverture prouvée : rubrique rangée avec le jeu du journal, une pièce p
   assert.equal(r.ok, true); assert.equal(o.ok, true); assert.equal(o.jeu, v.sources.releves); assert.deepEqual(o.comptes.map((c) => [c.banque, c.etat, c.rangs]), [['CA', 'bonne', [1, 2]]]);
   assert.equal(o.comptes[0].piece, 'CA, relevé arrêté le 20/01/2025, solde imprimé + opérations 1 à 2 (opérations p. 1)');
   const e = v.journal.ecritures.find((x) => x.source === 'passage-ouverture|CA'); assert.equal(e.lignes.find((l) => l.compte === '512910').debit, 50400); // inventé
+  assert.match(v.sources.part_privee_sha, /^[0-9a-f]{16,}$/); assert.ok(VERSIONS.includes('part-privee-controle-1')); // a7 branché : empreinte de la part privée dans les sources
   assert.deepEqual(siens(v), []); assert.deepEqual(inconnus(v), []);
   assert.ok(!JSON.stringify(r).includes('relevé arrêté') && !('ouverture_banque' in r)); // réponse publique inchangée
-  assert.deepEqual([v.sources.releves_precedent, typeof v.sources.ouverture_banque_sha], [null, 'string']); assert.equal(VERSION_BRANCHEMENT, 'journal-lmnp-base-40'); /* lot lmnp-attente-en-face-1 : 38 → 39 ; lot d6-gerant-havre-1 : 39 → 40 */ assert.ok(VERSIONS.includes(VERSION_OUVERTURE_SOURCE));
+  assert.deepEqual([v.sources.releves_precedent, typeof v.sources.ouverture_banque_sha], [null, 'string']); assert.equal(VERSION_BRANCHEMENT, 'journal-lmnp-base-42'); /* lot lmnp-attente-en-face-1 : 38 → 39 ; lot d6-gerant-havre-1 : 39 → 40 ; lot a7-part-privee-1 : 40 → 41 ; lot d6-ouverture-havre-1 : 41 → 42 */ assert.ok(VERSIONS.includes(VERSION_OUVERTURE_SOURCE));
 });
 
 test('compte ouvert après le 1er janvier : « sans-ouverture », ne bloque pas', async () => {
