@@ -101,9 +101,20 @@ test('toute cause hors de la liste fermée du 418 rend les DEUX familles incompl
 
 test('liste fermée du 418 : ses causes ne touchent pas les deux familles ; elle n\'a ni « plusieurs fois » ni « long séjour »', () => {
   assert.ok(Array.isArray(CAUSES_418) && CAUSES_418.length === 7); assert.ok(!CAUSES_418.includes('verse-en-plusieurs-fois') && !CAUSES_418.includes('long-sejour'));
-  const fx = { an: 2025, statut: 'a-prouver', complet: true, causes: [{ code: CAUSES_418[0], cause: 'x', incomplet: false }], b9: { avances: [], transit: [] }, sejours: [], od: [], version: VERSION_SEJOURS_A_RECEVOIR };
+  const fx = { an: 2025, statut: 'a-prouver', complet: true, causes: [{ code: CAUSES_418[0], cause: 'x', incomplet: false }], b9: { avances: [], transit: [], limites: [] }, sejours: [], od: [], version: VERSION_SEJOURS_A_RECEVOIR };
   for (const f of deux(fx)) assert.deepEqual(f.raisons, ['exports-non-cites-non-lus']);
   const sans = { ...fx, causes: [{ cause: 'texte sans code', incomplet: true }] }; for (const f of deux(sans)) assert.ok(f.raisons.includes('cause-sans-code'));
+});
+
+test('chaque autre code de cause posé par le module rend les deux familles incomplètes ; liste illisible : familles refusées, jamais une exception', () => {
+  const autres = ['versements-non-lus', 'reservation-absente-apres', 'regularisation-apres', 'versement-apres-non-trouve', 'banque-suivante-non-lue', 'long-sejour', 'plateformes-non-rangees', 'directes-a-prouver', 'directes-non-declarees', 'releve-annuel-incomplet', 'banque-non-complete', 'export-incomplet', 'nuits-a-prouver', 'verse-en-plusieurs-fois'];
+  for (const code of autres) { const r = { ...base(), causes: [{ code, cause: 'x', incomplet: true }] }; for (const f of deux(r)) assert.ok(f.raisons.includes(code), `${f.famille} : ${code}`); }
+  const r = calcul([bien('bx', [A], ['airbnb', 'gite'])], vA, { lignes: [bA] }); assert.ok(codes(r).includes('plateformes-non-rangees')); for (const f of deux(r)) assert.ok(f.raisons.includes('plateformes-non-rangees'));
+  const d = calcul([{ ...bien('bx', [A]), nuits_a_prouver: 2 }], vA, { lignes: [bA] }); assert.ok(codes(d).includes('directes-a-prouver'));
+  const p = calcul([{ ...bien('bx', [A]), preuves_annuelles: [] }], vA, { lignes: [bA] }); assert.ok(codes(p).includes('releve-annuel-incomplet'));
+  for (const b9 of [{ avances: null, transit: [], limites: [] }, { avances: [], transit: {}, limites: [] }, { avances: [], transit: [] }]) {
+    const x = F({ ...base(), b9 }); assert.ok(!x.erreur, 'jamais une exception'); for (const f of [fam(x, 'produits-constates-avance'), fam(x, 'versements-en-transit')]) assert.equal(f.etat, 'refusee');
+  }
 });
 
 test('Booking et autres plateformes non lues séjour par séjour : plateforme-non-lue (avec le bien), jamais néant', () => {
@@ -122,7 +133,7 @@ test('résultat absent, en erreur, autre exercice, version d\'avant (sans b9) : 
 });
 
 test('aucune écriture : OD et extournes identiques ; textes de non_calculees à jour', () => {
-  const r = F(base()), avant = F({ ...base(), b9: { avances: [{ code: 'sejour-a-cheval-verse-avant' }], transit: [{ statut: 'a-prouver', code: 'transit-a-prouver' }] } });
+  const r = F(base()), avant = F({ ...base(), b9: { avances: [{ code: 'sejour-a-cheval-verse-avant' }], transit: [{ statut: 'a-prouver', code: 'transit-a-prouver' }], limites: [] } });
   assert.deepEqual([r.od, r.extournes], [avant.od, avant.extournes]);
   assert.ok(!r.non_calculees.includes('produits constatés d\'avance (487)') && !r.non_calculees.includes('versements de plateformes en transit'));
   for (const t of ['produits constatés d\'avance des gérants (487)', 'extourne des produits constatés d\'avance d\'ouverture (487)', 'avances reçues sur locations directes (4191/487)']) assert.ok(r.non_calculees.includes(t), t);

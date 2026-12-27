@@ -56,7 +56,7 @@ test('A24b : versement groupé de fin d’année : montant entier cherché en ba
   assert.equal(ko.en_transit.length, 0); assert.equal(dit(ko, /non contrôlé en banque/).length, 1);
 });
 
-test('A24b : versé avant, nuits après le 31/12 : cause 487 ; départ le 01/01 : aucune cause', () => {
+test('A24b : versé avant, nuits après le 31/12 : avance 487 listée ; départ le 01/01 : rien', () => {
   const l = [{ id: 'k', compte: 'BQ', montant: 24000, date: '2025-12-31', libelle: 'AIRBNB' }]; // inventé
   const r = un(S('H1', '2025-12-29', '2026-01-03'), '2025-12-30', null, { lignes: l });
   assert.equal(r.total_lu, 0); assert.deepEqual(r.b9.avances.map((x) => x.code), ['sejour-a-cheval-verse-avant']); // lot b9-transit-avance-1 : 487 listé hors des causes

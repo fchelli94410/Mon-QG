@@ -309,7 +309,6 @@ function dettesFournisseurs({ an, dettes: r, pieces, biensConnus, comptesPieces,
   return f;
 }
 
-/** écriture inverse au 1er janvier suivant : mêmes comptes, statut et raison de l'origine @param {any} o @param {number} an */
 /**
  * lot b9-transit-avance-1 : produits constatés d'avance des plateformes (487/4191) et versements de l'exercice en transit au 31/12, contrôlés
  * sans écriture à partir de sejours-a-recevoir.js (b9). Jamais complètes : les exports que les séjours ne citent pas ne sont pas lus
@@ -319,6 +318,7 @@ function dettesFournisseurs({ an, dettes: r, pieces, biensConnus, comptesPieces,
 function controlesPlateformes(r, an) {
   const fs = [nouvelle('produits-constates-avance'), nouvelle('versements-en-transit')];
   for (const f of fs) if (!fermee(f, r, an) && !objet(r.b9)) fermer(f, 'absente', ['contrôle des avances et du transit absent (calcul d\'avant ce lot)']);
+  if (fs[0].etat === 'complete' && !['avances', 'transit', 'limites'].every((k) => Array.isArray(r.b9[k]))) for (const f of fs) fermer(f, 'refusee', ['contrôle des avances et du transit illisible']);
   if (fs[0].etat !== 'complete') return fs;
   const b9 = r.b9, causes = (Array.isArray(r.causes) ? r.causes : []).map((/** @type {any} */ c) => (objet(c) && texte(c.code) ? c.code : 'cause-sans-code')).filter((/** @type {string} */ c) => !CAUSES_418.includes(c));
   const codes = (/** @type {any} */ l) => (Array.isArray(l) ? l : []).map((/** @type {any} */ x) => (objet(x) ? x.code : 'ligne-illisible')).filter((/** @type {any} */ c) => c !== null).map((/** @type {any} */ c) => (texte(c) ? c : 'ligne-illisible'));
@@ -335,6 +335,7 @@ function controlesPlateformes(r, an) {
   return fs;
 }
 
+/** écriture inverse au 1er janvier suivant : mêmes comptes, statut et raison de l'origine @param {any} o @param {number} an */
 const extourne = (o, an) => ({ ...o, date: `${an + 1}-01-01`, source: `extourne-${o.source}`, lib: `Extourne : ${o.lib}`, lignes: o.lignes.map((/** @type {any} */ l) => ({ ...l, debit: l.credit, credit: l.debit })) });
 
 /** @param {any} e */
