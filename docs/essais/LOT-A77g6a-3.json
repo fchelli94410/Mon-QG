@@ -1,0 +1,196 @@
+{
+ "lot": "A77g6a-3",
+ "code": "ce1cf0d2a5bdcc2920e3b3ced61ece84b79ad4d6",
+ "cas": [
+  {
+   "cas": "Papier scanné tard, daté après le seuil ou avant l'exercice, non rangé dans le dossier annuel de l'exercice",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « papier non rangé du dossier de l'exercice, quelle que soit sa date » : fichier du dossier annuel daté après le seuil et avant l'exercice, non rangé : à ranger, non close."
+  },
+  {
+   "cas": "Nom « Facture 2019-0045 » non rangé",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « « Facture 2019-0045 » sans date en tête : à ranger » : à ranger, non close."
+  },
+  {
+   "cas": "Liste de l'exercice faite après le seuil mais vieille de plus de 7 jours",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « liste vieille de plus de 7 jours » : cause liste-trop-vieille avec la date du jeu ; 7 jours tout juste : close ; 8 jours : bloque (âge compté le jour du calcul)."
+  },
+  {
+   "cas": "Fichier rangé avec 0 pièce et un texte absent ou incomplet ; fichier rangé dont la date de modification manque",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « rangé sans pièce au texte absent ou incomplet » : le premier dans fichiers-illisibles, le second (date de modification absente) dans fichiers-a-relire ; non close."
+  },
+  {
+   "cas": "Deux pièces de l'exercice au même rang et à la même empreinte (copie rangée deux fois sous N)",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « même pièce sous N et N+1, ou même fichier copié sous un autre identifiant » : identité = (année de rangement, clé), inchangée pour les pièces de N ; pas d'essai propre à deux copies sous N (comportement de dettes-cloture-3 gardé, tests/compta-lotA24g.test.js et A24h verts)."
+  },
+  {
+   "cas": "Appel de fonds de décembre rangé sous N+1",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « facture de décembre ou appel de fonds de décembre rangé sous N+1 » : à part, raison « rangée sous l'année suivante, lien de paiement non vérifié », jamais une écriture."
+  },
+  {
+   "cas": "Vrai cas de l'exercice (27/12/2026) : banque lue chaque mois au-delà du seuil, une partie des pièces rangée sous l'année suivante, des centaines de fichiers jamais rangés dans les deux listes, listes faites les 20 et 22/12",
+   "conforme": false,
+   "resultat": "Essai hors dépôt refait sur le code de ce lot (lecture seule de la base, 27/12/2026, mêmes données que pour A77g6a-1) : non close ; causes : fichiers-a-ranger (447), pieces-illisibles (2 « date de la pièce non lue », 54 « texte incomplet ») ; 0 fichier à relire ; aucune cause de liste (moins de 7 jours) ; aucune cause de banque ; 208 pièces regardées. Partie « au journal » NON mesurée : voir cas 30."
+  },
+  {
+   "cas": "Facture de l'exercice présente dans la liste de l'exercice mais jamais rangée, tout le reste rangé",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « fichier présent dans la liste mais jamais rangé, tout le reste rangé » : non close, 1 fichier à ranger."
+  },
+  {
+   "cas": "Même fichier présent dans les deux listes",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « même fichier dans les deux listes : compté une fois » : nombre 1."
+  },
+  {
+   "cas": "Un compte suivi sans ligne en mars, lu ensuite jusqu'en mai",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « banque : mois sans ligne » : non close, cause banque-mois-sans-ligne « <compte> : <mois> »."
+  },
+  {
+   "cas": "Un compte lu jusqu'à la veille du seuil, un autre jamais lu, un compte fermé avant le 31/12, un compte ouvert après le seuil",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « banque : … lue jusqu'à la veille du seuil, jamais lue ; compte fermé avant le 31/12 ou ouvert après le seuil : non attendu » : deux causes banque-lue-trop-tot ; les deux autres comptes absents de banque."
+  },
+  {
+   "cas": "Seuil après la fenêtre de lecture de la banque (réglage allongé)",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « seuil après la fenêtre de lecture » : fenêtre raccourcie au 30/04 : cause seuil-apres-fenetre « 2032-04-30 », non close ; fenêtre au jour du seuil : close."
+  },
+  {
+   "cas": "Facture de l'année suivante rangée sous N+1 qui imprime l'exercice (service rendu avant la clôture)",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « pièce de N+1 qui imprime l'exercice : citée dans annee_suivante » : citée, aucune écriture."
+  },
+  {
+   "cas": "La même pièce rangée sous N et sous N+1 ; le même fichier copié sous un autre identifiant",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « même pièce sous N et N+1, ou même fichier copié sous un autre identifiant : une fois, la dette prouvée reste » : conforme. Essai « une pièce de N+1 ne crée jamais de dette » : débit partagé, une facture dite « récurrent » par N+1, l'autre reste à part, calcul du 401 inchangé."
+  },
+  {
+   "cas": "Même fichier rangé sous N et sous N+1 avec des pièces différentes au même rang (même clé fichier#rang)",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « même clé avec une autre pièce » (appel direct) et essai « fin d'année » par finLmnpBase : cle-en-double-entre-annees, non close ; jamais retirée en silence."
+  },
+  {
+   "cas": "Pièces de N+1 passées mais lecture de leurs textes en panne ; pièce de N+1 datée après le seuil sans texte",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « fin d'année » : textes de N+1 en panne : dettes comme avant, recherche non close ; essai « pièce de N+1 qui imprime l'exercice » : sans texte, datée avant ou après le seuil : comptée dans annee_suivante_non_lues."
+  },
+  {
+   "cas": "Abonnement mensuel : facture de décembre et facture de janvier au même prix, un seul débit en janvier, la seconde rangée sous N+1",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « abonnement : facture de janvier au même prix rangée sous N+1 : dette retirée, raison « récurrent » » : conforme."
+  },
+  {
+   "cas": "Copie d'une facture de l'exercice rangée sous N+1 sans empreinte de fichier",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « copie sans empreinte : récurrent aussi » : dette retirée, raison « récurrent »."
+  },
+  {
+   "cas": "Facture de décembre rangée sous N+1, payée en janvier par virement au nom du vendeur",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « facture de décembre … rangé sous N+1 : à part « rangée sous l'année suivante » » : à part, aucune dette, aucune écriture."
+  },
+  {
+   "cas": "Pièce de N+1 sans date lue, sans texte, au texte incomplet, ou page inconnue",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « pièce de N+1 sans date, sans texte, texte incomplet, page inconnue » (appel direct) et essai « fin d'année » par le vrai chemin (finLmnpBase) : pièce de N+1 sans date illisible avec sa clé, non close ; une seule pièce de N+1 datée : regardée ; sans date : jamais à part."
+  },
+  {
+   "cas": "Pièce datée après le seuil sans texte ; avis d'impôt, contrat ou avoir de N+1 sans texte",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « après le seuil ou type non suivi : hors » : ni comptée ni bloquante."
+  },
+  {
+   "cas": "Fichiers nommés « AAAA-05 - … » (mois du seuil), « AAAA - … » (année seule), « AAAA-12 » rangé dans le dossier de l'année suivante",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « « AAAA-05 », « AAAA », « AAAA-12 » dans le dossier de l'année suivante : à ranger » : les trois à ranger."
+  },
+  {
+   "cas": "Fichier sans date dans son nom, dans le dossier annuel puis dans un dossier fixe",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « papier non rangé du dossier de l'exercice » et « sans date en tête » : les deux bloquent (dossier annuel et dossier fixe)."
+  },
+  {
+   "cas": "Fichier non rangé daté après le seuil dans le dossier de l'année suivante (scan tardif d'une facture de janvier)",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « daté après le seuil : limite, ne bloque pas » : compté dans inventaire.apres_seuil et dit dans les limites."
+  },
+  {
+   "cas": "Fichier rangé avec 0 pièce (relevé de gérance) ; fichier rangé puis modifié après sa lecture",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « sans pièce lisible : compté seulement » et « date de modification après le rangement : à relire » : le premier compté (sans_piece), le second bloque."
+  },
+  {
+   "cas": "Papier de locataire et export .csv dans la liste",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « papier de locataire compté sans être nommé ; .csv et format non lu ignorés, comptés » : conforme."
+  },
+  {
+   "cas": "Liste absente, vide, sans aucun fichier du dossier annuel de son année, ou faite avant le seuil",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « liste … absente, illisible, vide, sans dossier annuel, faite avant le seuil : non close, cause par liste » : une cause par liste."
+  },
+  {
+   "cas": "Exercice en cours, seuil pas encore passé",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « seuil … pas encore passé (exercice en cours) : jamais close » : cause seuil-pas-passe."
+  },
+  {
+   "cas": "Tout est rangé et lisible, banque lue chaque mois, listes faites après le seuil et de 7 jours au plus",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « tout rangé et lisible, banque lue chaque mois, listes faites après le seuil et récentes : close » ; essai « fin d'année : recherche rangée à part » : rangée dans fin_lmnp.recherche_dettes ; le journal n'est pas touché par ce lot (lot A77g6a-2)."
+  },
+  {
+   "cas": "Montants, écritures et raisons du journal LMNP et de la liasse des vraies données, avant et après le lot",
+   "conforme": false,
+   "resultat": "Non mesuré : « avant » = main au SHA de base de ce lot, « après » = ce main plus le lot, journal LMNP et liasse 2025 ; calcul complet hors dépôt impossible depuis ce fil (pas d'accès direct à la base pour faire tourner le calcul). À faire avant l'envoi en recette."
+  },
+  {
+   "cas": "Vie privée : causes, détails et limites de la recherche",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « vie privée : aucun nom de fichier ni de vendeur ; clés plafonnées à 50 avec le nombre en plus » : causes, détails et limites sans nom ni montant."
+  },
+  {
+   "cas": "Base sans lecture par préfixe, ou plus de 50 000 lignes de pièces de N+1",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « lecteur » (base sans lecture par préfixe : cles-rangees-non-lues) et essai « fin d'année » : lecture en panne, et erreur « plus de 50 000 lignes » levée par le lecteur (comme api/_pieces.js etatPrefixe) : pieces-suivantes-non-lues, non close, dettes comme avant."
+  },
+  {
+   "cas": "Pièces rangées sous l'année suivante passées par le vrai chemin (fin-lmnp.js, finLmnpBase) : une sans date, une même clé qu'une pièce de l'exercice avec une autre pièce",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « fin d'année » (finLmnpBase) : pièce de N+1 sans date illisible avec sa clé, clé en double entre années ; non close."
+  },
+  {
+   "cas": "Deux factures de décembre de vendeurs différents, même montant, payées par un seul débit de janvier ; une facture de janvier du premier vendeur rangée sous l'année suivante",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « une pièce de N+1 ne crée jamais de dette : débit partagé … » : aucune dette, la seconde à part, calcul du 401 inchangé."
+  },
+  {
+   "cas": "Texte d'un fichier déjà lu pour l'exercice, relu vide pour l'année suivante",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « fin d'année » : texte de N gardé, la facture de N+1 qui imprime l'exercice reste citée ; l'essai échoue avec la fusion inverse."
+  },
+  {
+   "cas": "Pièce de l'exercice sans texte dans la lecture de l'exercice, dont le texte n'arrive que par la lecture de l'année suivante",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « texte d'une pièce de N venu seulement de la lecture de N+1 : jamais donné aux dettes » : dettes, à part et citations de la pièce identiques à un calcul sans la lecture de N+1 (vu rouge avant la correction)."
+  },
+  {
+   "cas": "Ticket de décembre rangé sous l'année suivante",
+   "conforme": true,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « ticket de décembre rangé sous N+1 : à part, jamais écrit » (vu rouge avant la correction)."
+  },
+  {
+   "cas": "Toutes les données d'essai du lot et les vraies données : dettes calculées avec et sans les pièces de l'année suivante (et avec les textes de l'exercice seuls contre les textes fusionnés)",
+   "conforme": false,
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « 401 jamais en plus : 600 tirages inventés » : chaque dette gardée existait sans les pièces de N+1, même montant et même compte, calcul jamais plus haut. Vraies données : NON mesuré (voir cas 30)."
+  }
+ ]
+}
