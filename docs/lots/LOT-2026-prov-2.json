@@ -121,7 +121,7 @@
    "service_sature": "Exception pendant le rangement (base ou lignes des autres entités) : rattrapée par classementApres et la fin des documents, ok faux, écart rouge du robot (relecture, api/_compta_faits_releves.js et api/_compta_faits_documents.js).",
    "donnee_absente": "Jeu des relevés absent : refus (annee-en-cours) ; jeux de documents absents : listes vides, lignes à prouver avec la raison de leur famille (essai réel sans documents) ; compte sans relevé de l'exercice : 0 relevé dit, hors date commune (PROV-3)."
   },
-  "tests": "tests/classement-provisoire.test.js (PROV-1 à PROV-7) ; tests/annee-en-cours.test.js adapté ; npm test complet : 10 323 réussis, 0 échec (inventé)",
+  "tests": "tests/classement-provisoire.test.js (PROV-1 à PROV-7) ; tests/annee-en-cours.test.js adapté ; npm test complet : 0 échec (journal du passage)",
   "retour_arriere": "git revert du lot ; les jeux classement-provisoire-<e> restent en base sans lecteur (sauf archive, sans effet).",
   "controle_en_ligne": "Après la mise en ligne, sans rien modifier : passage Journal de banque 2026 FCI puis Chelsy ; en base, jeu actif classement-provisoire-fci:2026 et classement-provisoire-chelsy:2026 présents, complet faux, statut, comptes et date commune lus ; aucun classement-fci:2026 ; ligne du robot « classement : provisoire… ». Reporté (MOYEN de la relecture) : garde sur l'année à juger ; journal provisoire qui lit ce jeu ; écran papiers à valider ; compte à terme."
  }
