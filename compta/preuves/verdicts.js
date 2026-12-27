@@ -28,6 +28,8 @@ export const VERSION_VERDICTS = 'verdicts-6';
 export const TYPES_JUGES = ['piece', 'lmnp'];
 export const VERDICTS = ['reliee', 'perso', 'annule', 'a-prouver'];
 export const ANNULE_J = 10;
+/** lot g4-verdicts-1 : textes fixes du juge, lus par compta/preuves/causes-pieces.js (code de cause), jamais recopiés ailleurs */
+export const AUCUNE_PIECE = 'aucune pièce rangée au montant', LIGNE_ILLISIBLE = 'montant ou date de la ligne illisible', DOMAINES = 'pièces de domaines différents reliées à la ligne';
 /** lot achat-rembourse-1 : réglages déjà choisis (délai de retour, libellés qui cachent le vendeur, comptes sans mode de paiement) */
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/journal-entites.json').lmnp, CACHES = CFG.sans_justificatif.beneficiaire_inconnu;
@@ -98,7 +100,7 @@ export function jugerLignes(lignes, liens, pieces, contrats = {}, reglage = null
   const pris = new Set([...proches].flat()), rembourses = achatsRembourses(ls.filter((l) => !pris.has(l)), versLigne, contrats, reglage);
   // relecture 1 (MOYEN) : une ligne « pièce attendue » illisible a aussi son verdict
   const illisibles = (lignes || []).filter((l) => l && TYPES_JUGES.includes(String(l.type)) && !lisible(l))
-    .map((l) => ({ ligne: String(l.id ?? ''), verdict: 'a-prouver', raison: 'montant ou date de la ligne illisible', pieces: [] }));
+    .map((l) => ({ ligne: String(l.id ?? ''), verdict: 'a-prouver', raison: LIGNE_ILLISIBLE, pieces: [] }));
   const verdicts = ls.filter((l) => TYPES_JUGES.includes(String(l.type))).map((l) => {
     const ps = versLigne.get(l.id) || [], face = proches.get(l) || rembourses.get(l);
     if (face) {
@@ -112,7 +114,7 @@ export function jugerLignes(lignes, liens, pieces, contrats = {}, reglage = null
       // A-16 : montant_ocr = au moins une pièce dont le montant n'est lu que par OCR (lot 18), jamais vérifié sur son texte
       if (!autres.length) return { ligne: l.id, verdict: 'reliee', raison: `pièce${ps.length > 1 ? 's' : ''} ${ps.map(decrit).join(' ; ')}`, pieces: cles, montant_ocr: ps.some((p) => !pieceVerifiee(p)), biens: [...new Set(ps.map((p) => p.bien).filter((b) => b != null && b !== '').map(String))].sort(), domaines };
       if (autres.length === ps.length) return { ligne: l.id, verdict: 'perso', raison: `pièce ${[...new Set(autres.map((p) => p.domaine))].join('/')} : ${ps.map(decrit).join(' ; ')}`, pieces: cles, domaines };
-      return { ligne: l.id, verdict: 'a-prouver', raison: `pièces de domaines différents reliées à la ligne (${[...new Set(ps.map((p) => p.domaine))].join(', ')})`, pieces: cles };
+      return { ligne: l.id, verdict: 'a-prouver', raison: `${DOMAINES} (${[...new Set(ps.map((p) => p.domaine))].join(', ')})`, pieces: cles };
     }
     // lot A26d : règle liée à un contrat (aucune pièce reliée) : le contrat seul juge, jamais le chemin des pièces
     if (l.regle && contrats && Object.prototype.hasOwnProperty.call(contrats, l.regle)) return jugerParContrat(l, contrats[l.regle], ls);
@@ -120,7 +122,7 @@ export function jugerLignes(lignes, liens, pieces, contrats = {}, reglage = null
     const au = (pieces || []).filter((p) => Number.isInteger(p.montant) && p.montant === -l.montant && p.date && raisonLien.has(p.cle)
       && (() => { const j = jour(l.date_achat || l.date) - jour(String(p.date)); return j >= -AVANT_J && j <= apresDe(p); })());
     if (au.length) return { ligne: l.id, verdict: 'a-prouver', raison: au.map((p) => `pièce ${decrit(p)} non reliée : ${raisonLien.get(p.cle)}`).join(' ; '), pieces: au.map((p) => p.cle) };
-    return { ligne: l.id, verdict: 'a-prouver', raison: `aucune pièce rangée au montant (date de la ligne entre −${AVANT_J} jours et le délai de paiement de la pièce : +${APRES_J} jours, +${APRES_AVIS_J} pour un avis d’impôt)`, pieces: [] };
+    return { ligne: l.id, verdict: 'a-prouver', raison: `${AUCUNE_PIECE} (date de la ligne entre −${AVANT_J} jours et le délai de paiement de la pièce : +${APRES_J} jours, +${APRES_AVIS_J} pour un avis d’impôt)`, pieces: [] };
   }).concat(illisibles);
   /** @type {Record<string, number>} */ const compte = Object.fromEntries(VERDICTS.map((v) => [v, 0]));
   for (const v of verdicts) compte[v.verdict]++;
