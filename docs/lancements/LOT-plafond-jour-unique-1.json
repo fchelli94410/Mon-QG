@@ -1,0 +1,92 @@
+{
+  "lot": "plafond-jour-unique-1",
+  "demande": [
+    "Permettre les passages compta 2026 le 27/12/2026 sans attendre la nuit et sans payer : plafond du jour porté de 60 à 100 Mo pour ce seul jour"
+  ],
+  "existant": "scripts/garde-fou.mjs (deciderCompta, reglagesCompta) et config/transfert.json : 60 Mo par jour UTC, 25 Mo par passage, arrêt avant dépassement par compta/preuves/plafond.js. Aucun réglage pour un seul jour.",
+  "preuve_de_fin": "Essais : 100 Mo le 27/12/2026 UTC, 60 la veille et le lendemain ; toute exception mal écrite refuse le passage. En ligne : un passage du 27/12 est accordé et le journal dit la limite du jour.",
+  "cas_reels": [
+    {
+      "cas": "27/12/2026, 54,2 Mo déjà pris, lancement à la main l'après-midi",
+      "attendu": "accordé, 25 Mo au plus pour le passage",
+      "piege": false
+    },
+    {
+      "cas": "28/12/2026 à 0 h 05 UTC",
+      "attendu": "60 Mo, comme avant, sans rien changer à la main",
+      "piege": true
+    },
+    {
+      "cas": "28/12/2026 à 0 h 30 heure de Paris (encore le 27 en UTC)",
+      "attendu": "100 Mo : le jour du compte est le jour UTC",
+      "piege": true
+    },
+    {
+      "cas": "27/12/2026, 96 Mo déjà pris",
+      "attendu": "refus, plafond du jour",
+      "piege": true
+    },
+    {
+      "cas": "Passage du 27/12/2026 qui veut plus de 25 Mo",
+      "attendu": "arrêt à la place accordée, plafond d'un passage inchangé",
+      "piege": true
+    },
+    {
+      "cas": "Départ le 27/12/2026 à 23 h 50 UTC, fin après minuit",
+      "attendu": "place accordée selon le 27 ; compté le 28 (heure de la pièce jointe), comme avant : 25 Mo au plus par passage à cheval",
+      "piege": true
+    },
+    {
+      "cas": "Lot mis en ligne après minuit UTC",
+      "attendu": "aucun effet : 60 Mo ; la date n'est jamais repoussée, un autre jour demande un autre lot et un autre oui",
+      "piege": true
+    },
+    {
+      "cas": "27/12/2026, 54,2 Mo pris et un autre passage en cours",
+      "attendu": "20,8 Mo accordés ; deux autres en cours : refus",
+      "piege": true
+    },
+    {
+      "cas": "Exception du 27/12 mal écrite, lue un autre jour",
+      "attendu": "refusée tous les jours, pas seulement ce jour-là : « 2026-02-30 », null, texte, 60 ou moins, plus de 100",
+      "piege": true
+    },
+    {
+      "cas": "Relance (« Re-run ») d'un passage d'avant le lot",
+      "attendu": "ancien code, 60 Mo : toujours un lancement neuf",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Exception sans date, date mal écrite, valeur absente, non numérique ou au-dessus de 100 : réglage refusé, aucun passage ne part.",
+    "service_sature": "Liste des passages GitHub illisible : refus, inchangé.",
+    "donnee_absente": "Aucune exception écrite : plafond ordinaire de 60 Mo."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent ac419e9bfe380f49f (après un premier avis « non » de l'agent a4a8c308023f678de, points ajoutés)",
+    "verdict": "pro",
+    "avis": "Les six manques sont comblés ; calculs vérifiés dans le code. Essais exigés : vrai debut-compta à 100 le 27 et 60 le 26 et le 28 ; réglage lu sans date = 60 ; config non modifiée ; exception invalide refusée tous les jours ; passage toujours à 25 au plus ; mois plus 40 Mo sous 5 000."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot arret-compta-2 (garde-fou des robots compta) en ligne depuis le 24/12/2026."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Gel des envois demandé au coordinateur le 27/12 ; aucun autre fil ne touche au garde-fou."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Accord de Franck le 27/12 à 15 h 40 (Paris) pour ce seul jour ; aucune donnée ni clé nouvelle."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "40 Mo de plus au total dans le mois. L'offre gratuite de la base a déjà dépassé ses 5 Go de lecture de ce cycle : elle peut être restreinte, risque dit à Franck et accepté. Au dernier passage le plus lourd, moins de 4 Mo sur 21 venaient de la base. Les mêmes passages auraient lieu la nuit suivante. Aucun moyen de paiement : jamais de facture."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Aucun geste : 60 Mo dès le 28/12/2026 à 0 h UTC. Avant : git revert du lot."
+    }
+  }
+}
