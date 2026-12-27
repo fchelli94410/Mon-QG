@@ -1,0 +1,106 @@
+{
+ "lot": "SJ-5",
+ "demande": [
+  "Coordinateur, 24/12/2026 : la page /sans-justificatif montre d'abord et compte seulement les dépenses validables (« 1 / 48 »), jamais « 1 / 193 »",
+  "Coordinateur, 24/12/2026 : les autres sont rangées derrière un lien « Autres dépenses (145) »",
+  "Coordinateur, 24/12/2026 : aucune règle de refus ne change, aucun choix déjà fait n'est touché",
+  "Coordinateur, 24/12/2026 : même dessin que la maquette validée, tests, relecture rapide (affichage)"
+ ],
+ "existant": "public/sans-justificatif-regles.js › file (dépenses au code null, une par une, validables ou non) et refusValider (raison qui interdit de valider, déjà affichée sur la dépense) ; public/sans-justificatif.js › restantes, haut (compteur), liens (listes ouvertes par un lien), ecranFin ; la route ne change pas et donne déjà tout. Franck, 24/12/2026 : première page « 1 sur 193 », un virement à une personne, impossible à valider",
+ "methode": "Affichage seulement, dans les deux fichiers de public/. file reçoit un troisième paramètre : « valider » (refusValider rend null) ou « autres » (refusValider rend une raison) ; aucune nouvelle règle, une seule fonction décide. L'écran a un groupe en cours, « valider » à l'ouverture ; compteur, barre, écran de fin et « Revoir » ne comptent que ce groupe. Lien « Autres dépenses (N) » avec les liens existants, sur la dépense, et sur l'écran de fin ; il ouvre les mêmes écrans, titre « Autres dépenses », avec les mêmes boutons (ajouter, ne pas compter, plus tard) et la raison du refus ; retour : bouton du haut et lien « Dépenses à valider (N) ». Chaque changement de groupe relit la liste, comme les autres listes. Écran de fin : jamais « C'est terminé » ni « Aucun justificatif manquant » s'il reste une dépense dans un groupe. Écartées : liste simple comme « À vérifier d'abord » (on ne pourrait plus dire « Ne pas compter »), tri seul sans changer le compteur (toujours « 1 / 193 »). Nombre N des liens : toutes les dépenses non tranchées du groupe, celles remises à plus tard comprises. Le groupe d'une dépense est son dernier groupe lu (gardé quand elle est tranchée) ; si une relecture le change, elle n'est plus « à plus tard ». Changer de groupe, retour compris, oublie la dépense en cours et le bandeau « Annuler ». Recharger la page rouvre « valider » ; le retour du téléphone quitte la page, comme avant",
+ "preuve_de_fin": "Un essai par cas ci-dessous, rouge avant le code, dans Chromium sur trois tailles ; captures regardées ; npm test à 0 échec ; en ligne, en lecture seule : compteur égal au nombre de dépenses sans refus en base",
+ "cas_reels": [
+  {
+   "cas": "Une dépense refusée (impôt ou virement à une personne) placée avant des dépenses validables dans la liste du serveur",
+   "attendu": "la première montrée est validable ; compteur sur les validables seules ; lien « Autres dépenses (1) »",
+   "piege": false
+  },
+  {
+   "cas": "Lien « Autres dépenses (N) »",
+   "attendu": "les dépenses refusées une par une, titre « Autres dépenses », compteur 1 / N, raison dite, pas de bouton « Valider sans justificatif », « Ne pas compter » enregistre comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Retour depuis les autres dépenses, par le bouton du haut et par le lien « Dépenses à valider (N) »",
+   "attendu": "revient à la première validable qui reste, compteur du groupe gardé, la page n'est pas quittée",
+   "piege": true
+  },
+  {
+   "cas": "Toutes les validables traitées ou remises à plus tard, des autres restent",
+   "attendu": "écran de fin « Rien d’autre à choisir », nombre des autres dit, lien présent ; jamais « C’est terminé »",
+   "piege": true
+  },
+  {
+   "cas": "Aucune dépense validable, seulement des autres",
+   "attendu": "écran de fin avec le lien, jamais « Aucun justificatif manquant », jamais une page vide",
+   "piege": true
+  },
+  {
+   "cas": "Plus tard dans un groupe, puis changement de groupe",
+   "attendu": "chaque groupe garde son compte ; « Revoir » ne rouvre que le groupe affiché",
+   "piege": true
+  },
+  {
+   "cas": "Dépense affichée devenue refusée pendant la visite : refus du serveur au moment de valider, même deux fois de suite, ou liste relue",
+   "attendu": "elle passe dans les autres et l'écran le dit (« maintenant dans “Autres dépenses” »), jamais « n'est plus à choisir ici » ni cachée à plus tard ; les deux nombres sont refaits, aucune n'est comptée deux fois",
+   "piege": true
+  },
+  {
+   "cas": "Toutes les autres remises à plus tard, puis retour aux validables et fin",
+   "attendu": "le lien « Autres dépenses (N) » reste avec le même N ; jamais « C’est terminé »",
+   "piege": true
+  },
+  {
+   "cas": "Envoi muet, « Fermer », changement de groupe, puis la réponse arrive",
+   "attendu": "le groupe affiché reste, la liste est relue, les deux nombres sont refaits",
+   "piege": true
+  },
+  {
+   "cas": "Recherche du justificatif pas encore faite, sans refus du serveur",
+   "attendu": "rangée dans les autres : la règle existante interdit déjà de la valider",
+   "piege": true
+  },
+  {
+   "cas": "Choix enregistrés avant ce lot, puis « Annuler » dans la liste « Sans justificatif » ou au bandeau",
+   "attendu": "choix gardés et montrés comme avant ; la dépense annulée revient dans son groupe",
+   "piege": true
+  },
+  {
+   "cas": "Aucune dépense refusée",
+   "attendu": "pas de lien « Autres dépenses » ; écran identique à avant",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "inchangé : phrase « la réponse est illisible » et bouton Réessayer, jamais une liste vide ; vrai aussi quand le lien des autres dépenses relit la liste",
+  "service_sature": "inchangé : lecture muette ou en panne dite avec Réessayer, qui revient au groupe voulu ; un choix non confirmé reste « non confirmé »",
+  "donnee_absente": "liste absente (comptes non calculés) : écran « Liste indisponible » avec sa raison, sans lien ni nombre inventé"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a58697a9895d55c7b (relecteur neuf), après un « non » avant code (a1bee02482bc6ea7a), fiche corrigée",
+  "verdict": "pro",
+  "avis": "Aucun bloquant ; nombre des liens, dépense qui change de groupe et réponse tardive sont fermés. Au codage : essai inverse (une autre dépense devenue validable), fin des autres alors qu'il reste des validables, listes ouvertes depuis les autres puis retour dans le même groupe, compteur en ligne comparé au résultat complet de refusValider"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "SJ-1 à SJ-4 en ligne (SJ-4 sur main le 24/12, PR 211) ; écran ouvert par Franck le 24/12 sur l'appli de secours"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "public/sans-justificatif.js, public/sans-justificatif-regles.js et leur essai : lots de ce fil seulement ; branche partie d'origin/recette (516c60a3)"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "la route donne déjà code, refus_compter, natures et recherche de chaque dépense ; aucune donnée nouvelle"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "cacher une dépense à traiter : le lien et l'écran de fin en disent le nombre ; aucun choix n'est écrit autrement, la route et ses contrôles ne changent pas"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : deux fichiers d'écran, aucune donnée en base"
+  }
+ }
+}

@@ -1,0 +1,244 @@
+{
+ "lot": "fnp-tva-1",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "agents abd682e866881bfe4, a95bcafa62cf049eb et a0583dab2b8ea3f3a",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "un avoir imprimé sans signe moins n'arrêtait pas la facture qu'il peut annuler : corrigé, relu"
+  }
+ ],
+ "tests_retires": "tests/societes-base.test.js : aucun essai retiré ; quatre essais passent par « essaiSansTva », qui les lance avec le même titre et le même contenu, sans le réglage fnp_tva de FCI le temps de l'essai (vu par les relecteurs)",
+ "regles_comptables": [
+  "societe-facture-soldant-408-tva"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 66d, morceau 2b (relais du coordinateur du 24/12/2026 : « Ensuite, les factures à recevoir avec leur TVA ») : à partir de l'exercice ouvert par l'ouverture rangée, la facture reçue de FCI qui correspond ligne à ligne aux factures à recevoir (408) de l'ouverture les solde à sa date, au crédit du 401 du fournisseur pour son T.T.C. ; aucune charge n'est comptée deux fois",
+    "fait": true,
+    "preuve": "tests/fnp-tva-1.test.js : « vraie forme », « journal entier » et « correspondance partielle » ; essai en mémoire sur la vraie facture : 408 à zéro"
+   },
+   {
+    "demande": "La TVA des factures à recevoir reste au compte d'attente où le cabinet l'a mise (44586) ; celle des lignes de la facture qui n'étaient pas provisionnées y est ajoutée. Elle n'est PAS passée en TVA déductible par ce lot : la facture est « TVA sur les encaissements », la déduction naît au paiement, et le rattachement du paiement est un lot à part ; c'est dit",
+    "fait": true,
+    "preuve": "tests/fnp-tva-1.test.js : « vraie forme », « TVA » (en attente, jamais déduite, et dit)"
+   },
+   {
+    "demande": "Au moindre doute rien n'est écrit, le 408 reste ouvert et la cause est dite ; tout ce qui est écrit est « à prouver » (soldes repris du cabinet)",
+    "fait": true,
+    "preuve": "tests/fnp-tva-1.test.js : tous les essais de refus ; statut « à prouver » partout"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Vraie forme de FCI : une pièce au 31/12 du grand livre, deux 408 au crédit (T.T.C.), deux charges au débit (H.T.) et deux 44586 au débit (TVA), même libellé par trio ; facture de juin N à trois lignes dont les deux premières ont ces deux H.T., la première imprime la clôture N-1",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « vraie forme » et « journal entier » : 408 à zéro, 401 au T.T.C., journal équilibré. Essai en mémoire, hors du dépôt, sur les vraies lignes et la vraie facture : une seule écriture, 408 à zéro, même forme."
+   },
+   {
+    "cas": "Libellé de la deuxième ligne du 408 sans nom de fournisseur (frais de greffe)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « vraie forme » et « ligne sans nom » (acceptée et dite avec l'autre ligne) et « correspondance partielle » (seule : rien)."
+   },
+   {
+    "cas": "Facture N sans aucune ligne égale au 408 (honoraires trimestriels)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « sans clôture d'avant imprimée » : facture d'honoraires pas prise, 408 laissé ouvert."
+   },
+   {
+    "cas": "Facture N qui imprime la clôture N-1 mais dont le H.T. diffère de la provision, même d'un centime",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « sans clôture d'avant imprimée » : un centime de plus ou de moins, rien."
+   },
+   {
+    "cas": "Facture qui ne correspond qu'à une partie des lignes du 408",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « correspondance partielle » : permise si tout est reconnu, refusée sinon, même quand un refus rouvre une ligne."
+   },
+   {
+    "cas": "Deux factures qui correspondent chacune à la même ligne du 408 (copie, n° différent, facture refaite)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « deux factures pour la même ligne » et « ligne sans nom » (facture refaite aux mêmes lignes, sans clôture) : aucune."
+   },
+   {
+    "cas": "Deux factures différentes, chacune pour une ligne différente du 408, toutes deux nommant le fournisseur",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « correspondance partielle » : deux factures, deux écritures, ordre sans effet."
+   },
+   {
+    "cas": "Deux lignes du 408 de même H.T. pour une seule ligne de facture",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « deux lignes du 408 de même H.T. » : pareilles, une seule soldée ; différentes, rien."
+   },
+   {
+    "cas": "Une ligne de la facture égale par hasard au H.T. d'une provision, sans clôture N-1 imprimée nulle part sur la facture",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « sans clôture d'avant imprimée » : rien."
+   },
+   {
+    "cas": "Facture reconnue mais douteuse pour le lecteur (n° en double, TVA fausse, scan…), sans numéro, sans date, ou signalée par un avoir de montants opposés",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « facture douteuse, sans n° » et « avoirs » ; sans date : « jeu des achats » (bloque)."
+   },
+   {
+    "cas": "Avoir du même fournisseur sans lien avec cette facture (autres montants de lignes, aucune clôture N-1 imprimée)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « avoirs » : facture écrite, avoir dit."
+   },
+   {
+    "cas": "Facture datée de N-1 ou de N+1",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « facture douteuse, sans n° » : N-1 et N+1 jamais prises."
+   },
+   {
+    "cas": "Taux de la facture différent de celui de la provision (TVA provisionnée différente de H.T. × taux, à un centime près)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « TVA » : autre taux, rien."
+   },
+   {
+    "cas": "Arrondis : TVA de la troisième ligne",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « TVA » et « vraie forme » : équilibre au centime ; négative, rien."
+   },
+   {
+    "cas": "44586 d'ouverture plus grand que la TVA des provisions (petit reste de plusieurs années)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « grand livre », fin : reste ancien accepté et dit."
+   },
+   {
+    "cas": "44586 d'ouverture plus petit que la TVA des provisions, ou absent",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « grand livre » : TVA courte ou absente, rien."
+   },
+   {
+    "cas": "Somme des 408 du 31/12 au grand livre différente du 408 de l'ouverture, 408 débité ce jour-là, ou tiers imprimé à l'ouverture",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « grand livre » : somme, débit, tiers, rien."
+   },
+   {
+    "cas": "Pièce du 31/12 déséquilibrée, avec un autre compte qu'une charge ou le 44586 réglé, ou dont les trios ne se reforment pas (libellé différent, ou H.T. + TVA différent du T.T.C.)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « grand livre » : déséquilibre, autre compte, libellé, somme du trio, rien."
+   },
+   {
+    "cas": "Trios de même libellé dans la même pièce (deux fois « honoraires »)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « grand livre » : deux façons de réunir, rien ; « deux lignes du 408 » : trios égaux, réunis."
+   },
+   {
+    "cas": "Reprise au 1er janvier N-1 et à-nouveaux du même compte dans le grand livre",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « grand livre », fin : à-nouveaux et reprise du 1er janvier sans effet."
+   },
+   {
+    "cas": "Ligne illisible au grand livre (refus sans compte, sans date, au 31/12, ou sur un 408)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « grand livre » : refus au 31/12 et refus sans compte, rien ; refus d'un autre jour avec un compte connu, sans effet."
+   },
+   {
+    "cas": "Jeu des achats absent (jamais rangé), d'une autre version du lecteur, ou incomplet",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « achats pas lus ou incomplets » et « jeu des achats » : absent, autre version, non envoyé, non lu, nom douteux ; dossier absent, dit sans bloquer."
+   },
+   {
+    "cas": "Facture déjà payée en banque dans l'exercice (vrai cas : un virement unique solde quatre factures)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « vraie forme » : 445660 cité, statut dit même quand la facture est écrite. Aucun paiement relié : vérifié à la lecture du code, sans ligne de banque dans cet essai."
+   },
+   {
+    "cas": "Mention lue sur la TVA : encaissements, débits, ou aucune ; mention inconnue ou contradictoire",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « TVA » : trois mentions, même écriture ; « facture douteuse » : mention inconnue, rien."
+   },
+   {
+    "cas": "Facture dont toutes les lignes sont provisionnées",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « TVA » : toutes provisionnées, aucune charge ; un centime de plus en attente, un de moins, rien."
+   },
+   {
+    "cas": "Exercice ouvert par le FEC (2025), ou société sans ce réglage",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « journal entier » : par le FEC, même résultat avec et sans réglage ; tests/detail-408-ouverture.test.js, société sans réglage et 2025 : rien de lu."
+   },
+   {
+    "cas": "Société avec à la fois l'ancien réglage du 408 et le nouveau",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « réglages » : jamais les deux."
+   },
+   {
+    "cas": "Aucun 408 à l'ouverture",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « journal entier » et « en base », ouverture sans 408 : aucun statut, achats et grand livre pas lus."
+   },
+   {
+    "cas": "Statut « achats non écrits par l'appli » déjà posé",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : config/journal-entites.json › od.a_prouver de FCI non modifié ; tests/fnp-tva-1.test.js, données inventées, « journal entier » : compte de charge « à prouver » par l'écriture."
+   },
+   {
+    "cas": "Même passage lancé deux fois",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « en base » : deux passages sur la même base puis sur une base neuve, même clé."
+   },
+   {
+    "cas": "Date de pièce au FEC et compte de charge de la ligne non provisionnée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « vraie forme » : date et date de pièce de la facture, compte réglé, « à prouver »."
+   },
+   {
+    "cas": "Facture d'un autre fournisseur : mêmes H.T. et même clôture, autre n° de TVA",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « deux factures pour la même ligne » : autre n° de TVA sûr, sans effet."
+   },
+   {
+    "cas": "Avoir partiel du même fournisseur : une de ses lignes opposée à une ligne de la facture, ou clôture N-1 imprimée sur l'avoir",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « avoirs » : partiel, imprimé avec ou sans signe moins, ou d'une clôture d'avant, rien."
+   },
+   {
+    "cas": "Document envoyé et lu, mais douteux, modèle reconnu : fournisseur non lu ou égal au fournisseur réglé, et n°, date, montants ou lignes non lus",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « jeu des achats » : n°, date, montant ou lignes non lus bloquent ; modèle inconnu dit ; autre fournisseur sans effet."
+   },
+   {
+    "cas": "Ligne non provisionnée qui imprime une clôture",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « ligne non provisionnée » (dite) et « facture douteuse » (autre clôture, rien)."
+   },
+   {
+    "cas": "Deux lignes de facture de même H.T. pour une seule ligne du 408",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « ligne non provisionnée » : une seule prise, même écriture."
+   },
+   {
+    "cas": "408 à l'ouverture sans aucun 486 (le grand livre n'est lu aujourd'hui que pour un 486 réglé)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « en base, vrai réglage » : ouverture sans 486, grand livre lu."
+   },
+   {
+    "cas": "Paiement de banque du même montant qu'une facture reconnue mais pas écrite, ou que le 408 resté ouvert",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « sans clôture d'avant imprimée », « correspondance partielle » et « grand livre » : facture ajoutée aux connues non écrites, 408 aux dettes attendues ; la règle de rapprochement qui s'en sert, inchangée, a ses essais dans tests/detail-408-ouverture.test.js."
+   },
+   {
+    "cas": "Facture de N rangée dans le dossier de N-1",
+    "fait": true,
+    "preuve": "docs/essais/LOT-fnp-tva-1.json : tests/fnp-tva-1.test.js, données inventées, « correspondance partielle » et « en base » : « pas trouvée dans les achats »."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/fnp-tva-1.test.js : « grand livre » (ligne illisible) et « jeu des achats » (champ non lu) : rien d'écrit, cause dite",
+   "service_sature": "tests/fnp-tva-1.test.js : « en base » : lecture en erreur, aucun journal rangé",
+   "donnee_absente": "tests/fnp-tva-1.test.js : « achats pas lus », « grand livre » absent, facture pas trouvée : 408 laissé ouvert, cause dite"
+  },
+  "tests": "Suite complète le 27/12/2026 sur la fusion (passage 52030841677) : 10183 réussis, 399 sautés, 0 échec ; après la fusion des deux lots suivants de la recette, essais touchés rejoués, et la recette relance tout",
+  "retour_arriere": "git revert du lot : le 408 reste ouvert comme avant ; le journal provisoire est recalculé au passage suivant",
+  "controle_en_ligne": "Après un passage complet de FCI 2026 par le secours : une seule écriture dont la source commence par « fnp-tva- », 408 à zéro, 401 au T.T.C., et la liste des noms à voir du dossier des frais"
+ },
+ "base": "69d1fb302403f8a68b94a0735aa290628c1608ad",
+ "relu": "c01ad3ad6b25b6e41db0aaa0f96f0883fd167d37",
+ "rapport": "docs/lots/LOT-fnp-tva-1-relecture.md",
+ "rapport_sha256": "2aba12702f2836cf7955732ae18c7892781c5134df84acb809a6ab8fc81fb5f1"
+}

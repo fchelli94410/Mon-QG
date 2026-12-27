@@ -1,0 +1,194 @@
+{
+ "lot": "A77vi",
+ "demande": [
+  "Étape 77 : prendre les virements internes du journal LMNP dits « compte en face absent » et prouver ceux dont l'autre moitié est déjà imprimée sur les relevés lus",
+  "Ajouter l'intitulé du compte 445200 au grand livre"
+ ],
+ "existant": "compta/preuves/journal-lmnp.js › pairesInternes (débit et crédit de même montant, deux comptes suivis différents, 5 jours) et contrepartie (580 « reliée », sinon 108 « à prouver ») ; compta/preuves/releves.js › marquerPosteAnnexe (lot A26e : livret imprimé sur le même relevé) ; compta/preuves/classement.js admet déjà les annulations et rejets sur un même compte ; config/grand-livre.json › intitules_pcg (lot A77gm)",
+ "preuve_de_fin": "Tests verts, relecture indépendante ; après mise en ligne et recalcul de 2025 : huit lignes de moins à prouver parmi les 34 (quatre annulations ou rejets, quatre virements avec le livret du même relevé), une ligne prouvée à tort remplacée par la bonne, comptes 580 et 471 : aucun solde ajouté, résultat inchangé",
+ "methode": "Module pur compta/preuves/virements-internes.js, appelé par journal-lmnp.js (seulement après l'envoi des lots en cours d'un autre fil sur ce fichier) ; réglages dans config/journal-entites.json › lmnp.virements_internes. N'entrent que les lignes entières classées par une règle « interne » et cohérentes avec elle (comme aujourd'hui) : jamais une charge, une pièce reliée, une échéance ni une ligne déjà annulée. Trois règles, dans cet ordre, chaque ligne prise une seule fois. 1. Livret imprimé sur le même relevé : règle de classement dont la jambe est « poste-annexe » ET libellé qui porte en tête la marque du lecteur : 108, prouvé. La règle ou la marque seule : à prouver, et jamais dans une paire. 2. Annulation ou rejet sur le même compte : liste fermée de couples de formes de libellé (virement instantané et son annulation ; virement et rejet SEPA) ; un crédit et un débit du même compte, même montant, débit du même jour ou d'avant, dans le délai déjà réglé, même bénéficiaire (non vide, lu avant la première barre, comparé sans casse ni accents) : les deux lignes au compte d'attente 471, « Opération annulée », prouvées, comme les annulations déjà écrites par le journal. Débits candidats de libellés différents (date imprimée comprise) : rien n'est choisi, tout reste à prouver ; débits de même libellé : le plus proche. Ordre écrit : crédits par date puis identifiant, candidats comptés parmi les débits pas encore pris. 3. Deux comptes suivis (580) : règle d'aujourd'hui, mais jamais un crédit d'annulation ou de rejet non apparié (tout libellé avec annul, rejet, retour, extourne, rappel, sans casse ni accents), ni les débits qu'il peut viser (même compte, même montant, du même jour ou d'avant dans le délai, quels que soient bénéficiaire et forme), ni une ligne dont le libellé répond au motif d'une règle listée hors suivi (épargne, placement), quelle que soit la règle qui l'a classée ; à distance égale le choix d'aujourd'hui est gardé, car les écritures sont les mêmes quel que soit le candidat. Bloc de réglages absent : calcul d'aujourd'hui, rien de plus prouvé ; bloc mal formé, règle listée inconnue ou motif illisible : aucune paire, raison « réglage des virements illisible ». Libellés d'écriture fixes, sans nom de livret ni de banque. Intitulé 4452 au grand livre",
+ "pannes": {
+  "reponse_illisible": "Libellé absent ou date illisible : aucune paire, la ligne reste « à prouver » au 108",
+  "service_sature": "Aucun appel ajouté : calcul pur sur des lignes déjà lues",
+  "donnee_absente": "Ligne en face absente ou bloc de réglages absent : aucune ligne prouvée en plus ; bloc mal formé ou règle inconnue : aucune paire"
+ },
+ "cas_reels": [
+  {
+   "cas": "Virement instantané débité puis « Annul. » le même jour, même bénéficiaire",
+   "attendu": "les deux lignes au 471, « Opération annulée », prouvées, solde nul",
+   "piege": false
+  },
+  {
+   "cas": "Virement SEPA débité puis « Rejet » quelques jours après, même bénéficiaire, à côté d'un virement instantané annulé de même montant",
+   "attendu": "chaque crédit avec son débit ; les quatre lignes au 471, solde nul",
+   "piege": true
+  },
+  {
+   "cas": "« Annul. » ou « Rejet » vers un autre bénéficiaire, un autre montant, un autre compte ou hors délai",
+   "attendu": "à prouver, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Crédit « Annul. » daté avant le débit",
+   "attendu": "à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Deux débits de même libellé pour un seul rejet",
+   "attendu": "un seul pris, l'autre reste à prouver, jamais apparié à un autre compte",
+   "piege": true
+  },
+  {
+   "cas": "Deux débits candidats de libellés différents pour un seul rejet",
+   "attendu": "aucun choisi : tout reste à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Deux annulations pour un seul débit",
+   "attendu": "une seule prise, l'autre à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Crédit d'annulation ou de rejet resté seul, et débit de même montant sur un autre compte suivi",
+   "attendu": "jamais apparié au 580 : à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Virement, annulation, nouveau virement, arrivée sur l'autre compte suivi",
+   "attendu": "une annulation au 471 et une paire au 580",
+   "piege": true
+  },
+  {
+   "cas": "Débit du 30 décembre et rejet en janvier, ou l'inverse",
+   "attendu": "sans autre candidat : à prouver, une seule des deux lignes est dans l'exercice",
+   "piege": true
+  },
+  {
+   "cas": "Rejet d'un prélèvement, d'un chèque ou d'une carte, frais de rejet, montant rendu en partie",
+   "attendu": "jamais appariés par cette règle",
+   "piege": true
+  },
+  {
+   "cas": "Débit classé en charge, en pièce reliée, en prêt ou déjà annulé",
+   "attendu": "jamais pris par cette règle : son traitement ne change pas",
+   "piege": true
+  },
+  {
+   "cas": "Bénéficiaire vide, coupé, ou forme de libellé inconnue ; suite de signes après la barre",
+   "attendu": "vide, coupé ou inconnu : aucune paire ; la suite après la barre ne gêne pas",
+   "piege": true
+  },
+  {
+   "cas": "Libellé « épargne » classé par la règle générale des virements",
+   "attendu": "reconnu par le motif : jamais apparié",
+   "piege": true
+  },
+  {
+   "cas": "« Annul. » d'un virement SEPA ou « Rejet » d'un instantané face à l'autre sorte",
+   "attendu": "à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Virement avec le livret imprimé sur le même relevé",
+   "attendu": "108, prouvé",
+   "piege": false
+  },
+  {
+   "cas": "Règle « poste annexe » sans la marque du lecteur, ou marque sans la règle",
+   "attendu": "à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Virement avec le livret de même montant qu'un virement vers un autre compte suivi",
+   "attendu": "le livret reste au 108 ; l'autre moitié du virement suivi n'est pas volée",
+   "piege": true
+  },
+  {
+   "cas": "Virement mensuel reçu quatre jours après, et sortie vers l'épargne de même montant deux jours après",
+   "attendu": "la paire est le virement mensuel ; la sortie vers l'épargne reste à prouver au 108",
+   "piege": true
+  },
+  {
+   "cas": "Virement vers l'épargne sans aucune autre ligne",
+   "attendu": "108, à prouver, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Deux comptes suivis, même montant, dans le délai",
+   "attendu": "580, prouvé, comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Annulation qui porte un débit déjà pris par une paire entre deux comptes suivis de même montant",
+   "attendu": "l'annulation passe d'abord ; la paire restante se fait avec un autre débit ou reste à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Annulation au libellé inconnu ou au bénéficiaire vide, débit de même montant avant, crédit égal sur un autre compte suivi",
+   "attendu": "les trois lignes à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Deux virements vers le même bénéficiaire, chacun annulé, même montant",
+   "attendu": "deux annulations, dans l'ordre des dates",
+   "piege": true
+  },
+  {
+   "cas": "Crédit « Retour », « Extourne » ou « Rappel » de virement",
+   "attendu": "jamais apparié au 580",
+   "piege": true
+  },
+  {
+   "cas": "Dernier jour du délai ; lendemain",
+   "attendu": "admis ; refusé",
+   "piege": true
+  },
+  {
+   "cas": "Libellé vide, date illisible, montant nul",
+   "attendu": "aucune paire",
+   "piege": true
+  },
+  {
+   "cas": "Bloc de réglages absent, mal formé, règle listée inconnue, motif illisible",
+   "attendu": "absent : calcul d'aujourd'hui ; sinon aucune paire",
+   "piege": true
+  },
+  {
+   "cas": "Grand livre : compte 445200",
+   "attendu": "intitulé officiel de 4452 affiché, à la place d'une case vide",
+   "piege": false
+  },
+  {
+   "cas": "Autre exercice, autre banque, autre personne",
+   "attendu": "même règle ; aucun nom, montant ni numéro réel dans le code ou les essais",
+   "piege": true
+  }
+ ],
+ "avis_avant_code": {
+  "relecteur": "agent a661fe302911be267 (indépendant ; premier avis : agent ab6a4cbcc3922a647, « non »)",
+  "verdict": "pro",
+  "avis": "Premier avis « non », quatre points graves : annulation seule prise dans une paire entre comptes, nature des lignes, liste fermée des formes et bénéficiaire vide, épargne reconnue par son libellé ; annulation au 471 et non au 580 ; tous écrits dans la fiche. Deuxième avis « pro », aucun grave ; quatre points moyens intégrés avant le code : débits visés par une annulation, ordre écrit, choix à distance égale expliqué, retours sous un autre mot ; bornes du délai et raison lisible ajoutées."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots A77a, A26e et A77gm en ligne ; les 34 lignes et leurs libellés lus en base le 24/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Module neuf ; journal-lmnp.js touché seulement après l'envoi des trois lots du fil « Finir déficits », accord écrit du 24/12"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "base-banque:2025 et base-journal-lmnp:2025 lus en base le 24/12, lecture seule"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Prouver à tort : bénéficiaire, sorte de virement, sens, délai et unicité exigés ; casser une bonne paire : les paires actuelles de 2025 rejouées hors dépôt"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; le journal est recalculé à chaque passage"
+  }
+ }
+}

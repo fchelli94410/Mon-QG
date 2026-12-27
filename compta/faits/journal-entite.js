@@ -18,6 +18,7 @@ import { VERSION_ASSUREUR } from './releve-assureur.js';
 import { versionPossible } from './ventes-entite.js'; // lot FCI-72a
 import { RAISONS_FACTURES } from './facture-emise.js';
 import { affectationSurOuverture, fecEgalOuverture, quatreCentHuit, reglementAmbigu, RAISON_408, RAISON_419, RAISON_CHARGE_N1, RAISON_REGLEMENT } from './ouverture-journal.js'; // lot ouverture-societes-1
+import { factures408 } from './fnp-tva.js';
 import { annuler, detailGrandLivre, rattacher408, causeSansDetail, RAISON_AVOIR_AMBIGU, RAISON_AVOIR_ANNULE, RAISON_AVOIR_ICI, RAISON_AVOIR_SEUL, RAISON_NON_RATTACHEE, RAISON_PARTAGE, RAISON_RESTE_408 } from './rattacher-408.js'; // lot detail-408-ouverture-1
 import { QUOI_CCA, reprisesCca, RAISON_CCA, RAISON_CCA_FEC } from './cca-ouverture.js';
 const DOC_ASSUREUR = new RegExp(`^doc:[0-9a-f]{64}:${VERSION_ASSUREUR}$`); // lot FCI-B3-33-1c
@@ -326,6 +327,10 @@ export function journalEntite(e) {
     }
     od.push(...(parProgramme ? r.od.map((x) => (datesFac.has(String(x.source)) ? { ...x, pieceDate: datesFac.get(String(x.source)) } : x)) : r.od.map((x) => ({ ...x, statut: 'a-prouver', raison: FICHE_IA, pieceManque: MANQUE_FACTURE_IA }))));
     for (const s of r.statuts) statuts.push({ quoi: `408 ${s.cle}`, statut: parProgramme ? s.statut : 'a-prouver', raison: s.statut === 'prouve' && !parProgramme ? FICHE_IA : s.raison, cas: s.cas, comptes: [C.fnp.compte, C.fnp.charge, C.fnp.fournisseur] });
+  }
+  if (lue && cfg.fnp_tva) { // lot fnp-tva-1 : factures à recevoir d'une société assujettie à la TVA
+    const r = factures408({ an, R: cfg.fnp_tva, reprise, ouverture: ouv, gl: e.glOuverture, achats: e.achats || null });
+    od.push(...r.od); statuts.push(...r.statuts); horsJournal.push(...r.horsJournal); attendues.push(...r.attendues);
   }
   // don : fiche du reçu lu ; paiement de banque (même montant) en N ou N+1
   if (C.don) {

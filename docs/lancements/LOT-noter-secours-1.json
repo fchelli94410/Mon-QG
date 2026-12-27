@@ -1,0 +1,140 @@
+{
+ "lot": "noter-secours-1",
+ "demande": [
+  "Ranger en base les factures LMNP 2026 déjà lues, par l'appli de secours, sans nouvelle clé et sans geste de l'utilisateur, avec les contrôles de noterPieces",
+  "Essai à blanc avant la vraie écriture ; ajout seulement, rien remplacé ni effacé",
+  "Clé d'attente fermée à l'appli publique ; aucune donnée privée dans le journal GitHub ni dans le dépôt"
+ ],
+ "existant": "noterPieces (api/_compta_base.js) fait déjà tous les contrôles : fichier suivi, empreinte de la lecture de la version actuelle, montant et date retrouvés dans le texte, biens connus, doublon dans le lot, écriture relue, index tenu. Il est réutilisé tel quel. etatEcrireSi et etatLireMaj (api/_etat_conditionnel.js, date nulle = insertion) écrivent sous condition. Table des robots permis : api/_compta_acces.js. Contrôle « appli de secours prête, au même code » : scripts/secours.mjs --pret. Modèle de robot à mots fixes : compta/garde/acces.mjs. Le connecteur Claude ne peut pas servir : il vise l'adresse coupée et le secours n'a pas sa clé. Cherché dans api, compta, scripts et .github : aucun robot ne sait donner une liste de pièces à ranger",
+ "preuve_de_fin": "npm test à 0 échec ; essai à blanc sur la vraie base : nombres de fichiers et de pièces égaux à l'essai hors ligne du 24/12 (190 fichiers acceptés), et aucune clé de pièces créée ; puis vraie écriture : mêmes nombres, relus en base ; second passage : tout « déjà rangé », aucune ligne changée (mêmes dates en base). Journal du robot relu : des mots fixes et des nombres seulement",
+ "cas_reels": [
+  {
+   "cas": "Un envoi de 40 fichiers déjà lus par le robot Classement, essai à blanc",
+   "attendu": "Mêmes contrôles et mêmes nombres que la vraie écriture, aucune écriture en base, pas même l'index",
+   "piege": false
+  },
+  {
+   "cas": "Le même envoi pour de vrai",
+   "attendu": "Chaque fichier accepté est rangé puis relu, index complété, nombres rendus",
+   "piege": false
+  },
+  {
+   "cas": "L'envoi est relancé, ou coupé au milieu puis relancé",
+   "attendu": "Un fichier déjà rangé est compté « déjà » et n'est ni réécrit ni redaté ; les autres sont ajoutés",
+   "piege": true
+  },
+  {
+   "cas": "Un fichier rangé avant la coupure mais absent de l'index",
+   "attendu": "La pièce n'est pas réécrite ; l'index est complété avec le vrai nombre de pièces lu en base, sans perdre un seul fichier déjà inscrit",
+   "piege": true
+  },
+  {
+   "cas": "Une autre écriture range le même fichier entre le contrôle et l'écriture",
+   "attendu": "Écriture conditionnelle : l'autre valeur reste, ce fichier est compté refusé, jamais remplacé",
+   "piege": true
+  },
+  {
+   "cas": "Une autre écriture change l'index au même moment",
+   "attendu": "Index relu et complété, trois essais ; jamais écrit par-dessus un index plus récent",
+   "piege": true
+  },
+  {
+   "cas": "Le fichier a changé dans OneDrive depuis la lecture, ou n'a jamais été lu, ou sa date est illisible ; la liste suivie gardée en base est peut-être ancienne",
+   "attendu": "La date de chaque fichier est relue dans OneDrive au moment du passage et comparée à celle de la lecture du robot, jamais à la liste gardée ; écart ou date illisible = refusé avec un code court, les autres fichiers continuent, robot rouge",
+   "piege": true
+  },
+  {
+   "cas": "Un montant ou une date ne se retrouve pas dans le texte d'une facture",
+   "attendu": "Même décision que l'outil d'origine, sans assouplir ; nombre de montants vérifiés rendu",
+   "piege": true
+  },
+  {
+   "cas": "Le même fichier est déjà rangé sous l'année d'avant ou d'après",
+   "attendu": "Pas rangé une deuxième fois : compté « autre année »",
+   "piege": true
+  },
+  {
+   "cas": "L'envoi déposé est tronqué, vide, d'une autre année, d'un autre domaine ou trop long",
+   "attendu": "Refusé en entier avant toute écriture : le dépôt annonce ses nombres de fichiers et de pièces, comparés au contenu",
+   "piege": true
+  },
+  {
+   "cas": "Les liens entre pièces et banque et les verdicts existent déjà pour l'année",
+   "attendu": "Pas touchés par ce robot : seules les pièces et l'index sont écrits ; les liens sont refaits au prochain Classement, et le robot le dit",
+   "piege": true
+  },
+  {
+   "cas": "Un autre robot, une autre branche ou un inconnu appelle cette opération",
+   "attendu": "Refusé avant toute lecture de la base ; le robot n'ouvre aucune autre opération",
+   "piege": true
+  },
+  {
+   "cas": "Le journal du robot est public et une erreur contient un nom de fichier, un vendeur ou un montant",
+   "attendu": "Codes d'une liste fermée, nombres entiers et empreinte courte de l'envoi (16 caractères hexadécimaux) seulement ; tout autre texte devient « autre »",
+   "piege": true
+  },
+  {
+   "cas": "L'appli de secours n'a pas le même code que main",
+   "attendu": "Refus avant tout envoi",
+   "piege": true
+  },
+  {
+   "cas": "Un fichier est déjà rangé, mais avec une autre empreinte ou d'autres pièces que l'envoi",
+   "attendu": "Compté « différent », robot rouge, jamais « déjà » ; rien n'est réécrit",
+   "piege": true
+  },
+  {
+   "cas": "La même facture est présente sous deux fichiers, dans un envoi ou déjà rangée (même année, année d'avant ou d'après) : même empreinte, ou un scan et son PDF (même date et même montant, empreintes différentes, numéro absent ou écrit autrement d'un côté)",
+   "attendu": "Le deuxième fichier n'est pas rangé, quel que soit l'ordre : « copie » si même empreinte ; « copie-possible » si même date et même montant, sauf quand les deux numéros existent et diffèrent une fois réduits à leurs lettres et chiffres ; robot rouge. Les pièces sans numéro sont comptées à part",
+   "piege": true
+  },
+  {
+   "cas": "Un envoi contient une empreinte donnée à la main",
+   "attendu": "Envoi refusé en entier : seule la lecture du robot, relue en base, fait foi",
+   "piege": true
+  },
+  {
+   "cas": "Un envoi a des refus connus d'avance",
+   "attendu": "L'essai à blanc donne les refus par code ; un passage avec au moins un refus, un « différent » ou une « copie » reste rouge. L'essai hors ligne du 24/12 a donné 190 fichiers acceptés et aucun refus : tout refus est donc une nouveauté à lire",
+   "piege": true
+  },
+  {
+   "cas": "L'envoi déposé change entre l'essai à blanc et la vraie écriture",
+   "attendu": "L'essai rend une empreinte courte de l'envoi ; la vraie écriture l'exige et refuse « envoi-change » si elle diffère",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Réponse vide, coupée ou d'une autre forme : le robot s'arrête en rouge « reponse-inconnue », sans dire « rangé » ; relancer est sans danger, un fichier déjà rangé n'est jamais réécrit",
+  "service_sature": "Base ou secours muet : essai à blanc et écriture s'arrêtent avec « base-muette » ou « secours-muet », deux nouveaux essais espacés, puis rouge ; un envoi coupé se reprend par le même lancement. Secours changé de version pendant le passage : la version servie est comparée à chaque réponse, arrêt « version-changee ». OneDrive muet, saturé ou accès expiré : les dates de tous les fichiers de l'envoi sont lues d'abord, deux nouveaux essais espacés, puis arrêt « onedrive-muet » avant toute écriture",
+  "donnee_absente": "Aucun envoi déposé sous ce numéro : « rien-a-ranger », rouge, rien d'écrit. Sauvegarde de la base trop ancienne : refus de la porte d'écriture, code « sauvegarde ». Liste suivie de l'année absente : « liste-absente », rien d'écrit"
+ },
+ "avis_avant_code": {
+  "relecteur": "Quatre agents indépendants l'un après l'autre, différents de l'auteur, avant le code (27/12/2026)",
+  "verdict": "pro",
+  "avis": "Trois « non » avant le code, tous suivis dans la fiche : 1) fichier déjà rangé mais différent, même facture sous deux fichiers, liste suivie ancienne, refus attendus, envoi changé après l'essai, liste absente, changement de version ; 2) scan et PDF d'une même facture, OneDrive muet ; 3) doublon à sens unique quand un numéro manque, années voisines. Quatrième avis « pro », à respecter au codage : dépôt enveloppé (ajout seulement, clés de pièces et index), essai que liens et verdicts restent intacts, date OneDrive comparée d'abord, pièces sans date comptées."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Accès en lecture du secours branché le 24/12 et relu le 27/12 ; lot passages-secours-1 en ligne ; factures lues et contrôlées hors ligne le 24/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/_compta_base.js n'est pas modifié ; fichiers neufs, plus une ligne dans api/_compta_acces.js, api/compta.js et les listes. Les autres fils ont suspendu leurs envois compta jusqu'à la fin des passages 2026"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Les cinq envois sont prêts hors du dépôt ; table fermée au public vérifiée en base le 27/12 : aucun droit de lecture anonyme ni connecté, protection par ligne active, aucune règle d'ouverture"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Remplacer une pièce ou un index : écritures conditionnelles et liste fermée des clés permises, tout autre nom de clé lève une erreur ; fuite dans le journal : liste fermée, essai avec une erreur qui contient un nom"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "Le robot ne part qu'à la main ; avant : aucune pièce 2026 en base, donc les clés ajoutées se reconnaissent à leur nom et à leur date ; leur retrait demanderait l'accord de l'utilisateur ; code : git revert"
+  }
+ },
+ "donnees_privees": "L'envoi est déposé dans la table fermée qg_etat (clé a-noter), par la voie d'administration déjà connectée, jamais par GitHub ; il y reste après rangement, rien n'est effacé sans l'accord de l'utilisateur. Contrôle du 27/12 sur les cinq envois prêts : aucune facture en double (242 pièces, 17 sans numéro)"
+}
