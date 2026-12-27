@@ -102,10 +102,10 @@ export function versementsDesExports(pieces, biens) {
   const lus = pieces.filter((p) => p.sorte === 'export-booking');
   if (!lus.length) return pieces;
   const autres = pieces.filter((p) => p.sorte !== 'export-booking'), uns = lus.filter((p, i) => !p.doc || lus.findIndex((x) => x.doc === p.doc) === i);
-  const mauvais = uns.find((p) => p.illisible || !p.faits.length), un = mauvais || lePlusComplet(uns);
+  const mauvais = uns.filter((p) => p.illisible || !p.faits.length), un = mauvais.length ? null : lePlusComplet(uns);
   const etablissements = (/** @type {any} */ b) => ((b.nuits && b.nuits.booking) || []).map(String), avec = biens.filter((b) => etablissements(b).length);
   const siens = (/** @type {any} */ v) => avec.filter((b) => etablissements(b).includes(v.champs.etablissement));
-  const raison = mauvais ? [mauvais.illisible || SANS_LIGNE, ...(uns.length > 1 ? [AUTRE] : [])].join(' ; ') : !un ? PLUSIEURS : un.faits.some((/** @type {[string, any]} */ [, v]) => siens(v).length !== 1) ? INCONNU : null;
+  const raison = mauvais.length ? [...new Set([...mauvais.map((p) => p.illisible || SANS_LIGNE).sort(), ...(uns.length > 1 ? [AUTRE] : [])])].join(' ; ') : !un ? PLUSIEURS : un.faits.some((/** @type {[string, any]} */ [, v]) => siens(v).length !== 1) ? INCONNU : null;
   const piece = (/** @type {any} */ b, /** @type {any} */ x) => ({ ...(un || uns[0]), sorte: 'versements-booking', bien: b.id, ...x });
   if (raison) return [...autres, ...avec.map((b) => piece(b, { doc: null, illisible: raison, faits: [] }))];
   return [...autres, ...avec.flatMap((b) => {

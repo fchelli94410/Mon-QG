@@ -39,6 +39,9 @@ test('versement déjà imprimé qui a changé (montant, statut, date, taxe) : au
   change([sejour('V1', '111', '2026-05-14', '9001', '2026-05-01', '2026-05-03', [12000, -1000, -1500, -100]), payout('V1', '111', '2026-05-14', 9400)]); // inventé
   change([sejour('V1', '111', '2026-05-14', '9001', '2026-05-01', '2026-05-03', [11000, -1000, -1500, -100], { 'Statut de la réservation': 'CANCELLED' }), P1]); // inventé
   change([sejour('V1', '111', '2026-05-15', '9001', '2026-05-01', '2026-05-03', [11000, -1000, -1500, -100]), payout('V1', '111', '2026-05-15', 8400)]); // inventé
+  change([sejour('V1', '111', '2026-05-14', '9001', '2026-04-30', '2026-05-03', [11000, -1000, -1500, -100]), P1]); // inventé
+  change([sejour('V1', '111', '2026-05-14', '9001', '2026-05-01', '2026-06-03', [11000, -1000, -1500, -100]), P1]); // inventé
+  change([sejour('V1', '111', '2026-05-14', '9001', '2026-05-01', '2026-05-03', [11000, -1000, -1500, -100], { 'Prestataire de paiement': 'Autre' }), P1]); // inventé
   change([sejour('V1', '111', '2026-05-14', '9001', '2026-05-01', '2026-05-03', [11000, -900, -1600, -100]), P1]); // inventé
 });
 
@@ -49,6 +52,7 @@ test('versement connu qui gagne ou perd une ligne, dépôt ou ajustement compris
     const avec = [S1, ...plus, payout('V1', '111', '2026-05-14', m), S2, P2];
     refuse([piece(TOT, 'd1'), piece([...avec, S3, P3], 'd2')], CONTREDIT); refuse([piece(avec, 'd1'), piece(TARD, 'd2')], CONTREDIT);
   }
+  const V = (/** @type {typeof depot} */ f) => [...TOT, f('V9', '111', '2026-05-28', '8001', 300), payout('V9', '111', '2026-05-28', 300)]; refuse([piece(V(depot), 'd1'), piece(V(ajustement), 'd2')], CONTREDIT); // inventé
   const deux = (/** @type {number} */ n, /** @type {number} */ m) => [...TOT, ...Array(n).fill(ajustement('V9', '111', '2026-05-28', '8001', 300)), payout('V9', '111', '2026-05-28', m)]; // inventé
   refuse([piece(deux(1, 300), 'd1'), piece(deux(2, 600), 'd2')], CONTREDIT); // inventé
 });
@@ -58,6 +62,10 @@ test('deux périodes différentes de la même année, même avec un versement co
 });
 
 test('même contenu sous deux noms, lignes dans un autre ordre : un seul, toujours le même', () => {
+  const x = sejour('V1', '111', '2026-05-14', '9004', '2026-05-04', '2026-05-06', [1000, 0, 0, 0]), p = payout('V1', '111', '2026-05-14', 9400), u = piece([S1, x, p], 'd1'), w = piece([x, S1, p], 'd2'); // inventé
+  assert.deepEqual(developper([u, w]), developper([u])); assert.deepEqual(developper([w, u]), developper([u]));
+  // relu de la base, l'ordre des champs peut changer
+  const relu = { ...w, faits: w.faits.map(([k, v]) => [k, { ...v, champs: Object.fromEntries(Object.entries(v.champs).reverse()) }]) }; assert.deepEqual(developper([u, relu]), developper([u]));
   const a = piece(TOT, 'd1'), b = piece([S2, P2, S1, P1], 'd2');
   assert.deepEqual(developper([a, b]), developper([a])); assert.deepEqual(developper([b, a]), developper([a]));
 });
@@ -71,6 +79,7 @@ test('trois exports emboîtés : le plus complet dans tous les ordres ; un quatr
 test('un fichier illisible ou sans ligne à côté d\'un bon : aucun retenu, sa raison et l\'autre fichier dits', () => {
   refuse([piece(TARD), { sorte: 'export-booking', id: 'z', doc: null, illisible: 'fichier coupé', faits: [] }], /^fichier coupé ; un autre export de l'année est aussi dans le dossier$/);
   refuse([piece(TARD), { sorte: 'export-booking', id: 'z', doc: 'dz', illisible: null, faits: [] }], /sans ligne ; un autre export/);
+  const abime = (/** @type {string} */ id, /** @type {string} */ r) => ({ sorte: 'export-booking', id, doc: null, illisible: r, faits: [] }); refuse([abime('y', 'somme fausse'), abime('z', 'fichier coupé')], /^fichier coupé ; somme fausse ; un autre export/);
   refuse([{ sorte: 'export-booking', id: 'z', doc: null, illisible: 'fichier coupé', faits: [] }], /^fichier coupé$/);
 });
 
