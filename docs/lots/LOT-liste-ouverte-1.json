@@ -105,7 +105,7 @@
    "service_sature": "tests/sans-justificatif-3.test.js « lecture ratée » (503) et tests/sans-justificatif-4.test.js « écriture ratée », inchangés et verts",
    "donnee_absente": "tests/sans-justificatif-liste-ouverte.test.js, essais « codes plus graves d'abord » (journal absent) et « données changées » (verdicts absents)"
   },
-  "tests": "npm test du 27/12/2026 : 10 795 essais, 10 541 réussis, 253 sautés, 1 échec (fichier d'essais du lot SJ-4 écrasé par erreur) ; remis tel quel, essai en échec relancé vert, puis syntaxe, eslint, tsc, essais sans-justificatif et les sept scripts restants : 0 échec",
+  "tests": "npm test complet du 27/12/2026, version finale réunie avec main et recette (12115b9f) : 10 805 essais, 10 552 réussis, 253 sautés, 0 échec",
   "retour_arriere": "git revert du lot : la liste se referme à chaque mise à jour ; aucun choix perdu, rien à défaire en base",
   "controle_en_ligne": "en lecture seule, après la mise à jour du secours et avant le calcul suivant : la page des dépenses sans justificatif 2025 montre le même nombre de dépenses qu'avant et aucun total ; après le calcul, les totaux reviennent"
  }
