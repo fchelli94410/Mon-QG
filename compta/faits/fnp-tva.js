@@ -135,6 +135,7 @@ export function factures408({ an, R, reprise, ouverture, gl, achats }) {
     dire(`${RAISON_TVA} ; mention imprimée : ${f.mention || 'aucune'}`, `facture ${f.numero}`);
     for (const x of prises.filter((y) => !nomme(y.libelle))) dire(`ligne du 408 « ${x.libelle} » reconnue par son seul montant : le fournisseur n'y est pas nommé, une autre ligne de la facture l'est`, `facture ${f.numero}`);
     if (vues.some((x) => x !== f && mien(x) && x.lignes.some((l) => prises.some((y) => y.ht === l.ht)))) dire('une autre facture du fournisseur porte le même montant qu\'une de ces lignes', `facture ${f.numero}`);
+    if (vues.some((x) => x !== f && mien(x) && x.ttc === f.ttc)) dire('une autre facture du fournisseur a le même total : elle peut la remplacer', `facture ${f.numero}`);
     if (libres.some((l) => l.au === `${an - 1}-12-31`)) dire('ligne de la clôture d\'avant non provisionnée, passée en charge de l\'exercice', `facture ${f.numero}`);
   }
   if (a.soldees.length) dire('avoirs et copies rangés avec un autre exercice pas cherchés', 'factures d\'achat');

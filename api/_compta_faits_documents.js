@@ -461,7 +461,7 @@ export async function achatsDuJeu(an, entite, id, mien, faits) {
     factures.push({ cle: x.doc, etiquette: lu.etiquette, numero: lu.numero, date: lu.date, fournisseurTva: lu.fournisseurTva, ht: lu.ht, tva: lu.tva, ttc: lu.ttc, taux: lu.taux, mention: lu.mention, lignes: lu.lignes, raisons, avoirOppose: (x.signaux || []).some((/** @type {any} */ s) => s.signal === SIGNAUX_RECUES.avoir) });
   }
   compter(bloque, illisibles, 'papier(s) dont le n°, la date, un montant ou les lignes ne sont pas lus');
-  compter(dits, v.introuvables, 'dossier(s) de factures introuvable(s)'); compter(dits, inconnus, 'papier(s) de modèle non reconnu, pas utilisés'); compter(dits, avoirs, 'papier(s) de modèle non reconnu au nom d\'avoir : peut annuler une facture'); compter(dits, (v.hors_motif || []).filter((/** @type {any} */ x) => x.autre !== true), 'fichier(s) hors motif de nom, pas lus'); compter(dits, v.noms_a_voir, 'nom(s) de fichier à voir dans le dossier des frais');
+  compter(dits, v.introuvables, 'dossier(s) de factures introuvable(s)'); compter(dits, inconnus, 'papier(s) de modèle non reconnu, pas utilisés : copie ou avoir possible'); compter(dits, avoirs, 'papier(s) de modèle non reconnu au nom d\'avoir : peut annuler une facture'); compter(dits, (v.hors_motif || []).filter((/** @type {any} */ x) => x.autre !== true), 'fichier(s) hors motif de nom, pas lus'); compter(dits, v.noms_a_voir, 'nom(s) de fichier à voir dans le dossier des frais : copie ou avoir possible');
   return { cle: actif.cle, lu: true, factures, bloque, dits };
 }
 
