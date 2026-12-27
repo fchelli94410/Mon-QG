@@ -11,14 +11,16 @@ import { createRequire } from 'node:module';
 import { memeBien } from '../../api/_meme_bien.js';
 import { compteDette, contextePieces } from './compte-piece.js';
 import { compteLoyer } from './journal-plateformes.js';
+import { CAUSES_418 } from './sejours-a-recevoir.js';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const FIN = req('../../config/fin-lmnp.json'), REG = FIN.regularisation;
 /** @type {any} */ const PLAN = req('../../config/plan-comptable-lmnp.json');
-export const VERSION_FIN_ANNEE = 'journal-fin-annee-6'; // lot lmnp-date-piece-1 : date de pièce de la dette 401 (3) ; lot A77-b11 : jamais une dotation sans son immobilisation (4) ; lot A77-b12 : sorties de biens listées (5) ; lot sejour-compte-bien-1 : séjour au compte de son logement (6)
+export const VERSION_FIN_ANNEE = 'journal-fin-annee-7'; // lot b9-transit-avance-1 : produits constatés d'avance et versements en transit contrôlés, sans écriture (7) ; lot lmnp-date-piece-1 : date de pièce de la dette 401 (3) ; lot A77-b11 : jamais une dotation sans son immobilisation (4) ; lot A77-b12 : sorties de biens listées (5) ; lot sejour-compte-bien-1 : séjour au compte de son logement (6)
 
 const NON_CALCULEES = [
-  'part privée des biens à usage mixte', 'factures non parvenues (408)', 'produits constatés d\'avance (487)', 'versements de plateformes en transit', 'créances sur les gérants',
+  'part privée des biens à usage mixte', 'factures non parvenues (408)', 'produits constatés d\'avance des gérants (487)', 'extourne des produits constatés d\'avance d\'ouverture (487)',
+  'avances reçues sur locations directes (4191/487)', 'créances sur les gérants',
   'reprise des extournes et règlement des dettes (401) dans le journal de l\'exercice suivant', 'partage des échéances de prêt (intérêts, assurance)'];
 const COMMISSION = PLAN.charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions');
 const SANS_COMPTE = 'compte de loyer du logement non trouvé : compte général gardé';
@@ -308,13 +310,37 @@ function dettesFournisseurs({ an, dettes: r, pieces, biensConnus, comptesPieces,
 }
 
 /** écriture inverse au 1er janvier suivant : mêmes comptes, statut et raison de l'origine @param {any} o @param {number} an */
+/**
+ * lot b9-transit-avance-1 : produits constatés d'avance des plateformes (487/4191) et versements de l'exercice en transit au 31/12, contrôlés
+ * sans écriture à partir de sejours-a-recevoir.js (b9). Jamais complètes : les exports que les séjours ne citent pas ne sont pas lus
+ * (exports-non-cites-non-lus) ; toute cause du 418 hors de sa liste fermée (CAUSES_418), ou sans code, les rend aussi incomplètes.
+ * @param {any} r résultat de sejoursARecevoir @param {number} an @returns {any[]}
+ */
+function controlesPlateformes(r, an) {
+  const fs = [nouvelle('produits-constates-avance'), nouvelle('versements-en-transit')];
+  for (const f of fs) if (!fermee(f, r, an) && !objet(r.b9)) fermer(f, 'absente', ['contrôle des avances et du transit absent (calcul d\'avant ce lot)']);
+  if (fs[0].etat !== 'complete') return fs;
+  const b9 = r.b9, causes = (Array.isArray(r.causes) ? r.causes : []).map((/** @type {any} */ c) => (objet(c) && texte(c.code) ? c.code : 'cause-sans-code')).filter((/** @type {string} */ c) => !CAUSES_418.includes(c));
+  const codes = (/** @type {any} */ l) => (Array.isArray(l) ? l : []).map((/** @type {any} */ x) => (objet(x) ? x.code : 'ligne-illisible')).filter((/** @type {any} */ c) => c !== null).map((/** @type {any} */ c) => (texte(c) ? c : 'ligne-illisible'));
+  const communes = ['exports-non-cites-non-lus', ...causes, ...(Array.isArray(b9.raisons) ? b9.raisons.filter(texte) : [])];
+  for (const c of [...communes, ...codes(b9.avances)]) incomplet(fs[0], c);
+  for (const c of [...communes, ...codes(b9.transit)]) incomplet(fs[1], c);
+  // chaque ligne nommée avec son montant, comme les causes du 418 (sans écriture : montant à prouver)
+  const nom = (/** @type {any} */ x) => [x.plateforme, x.bien, ...(Array.isArray(x.codes) ? x.codes : [])].filter(texte).join(' ') || '?';
+  const lignes = (/** @type {any} */ l) => (Array.isArray(l) ? l : []).filter((/** @type {any} */ x) => objet(x) && x.code !== null)
+    .map((/** @type {any} */ x) => ({ cle: nom(x), montant: Number.isSafeInteger(x.montant) ? x.montant : null, raison: texte(x.code) ? x.code : 'ligne-illisible', incomplet: true }))
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => parTexte(JSON.stringify([a.cle, a.raison, a.montant]), JSON.stringify([b.cle, b.raison, b.montant])));
+  fs[0].non_comptes = lignes(b9.avances); fs[1].non_comptes = lignes(b9.transit);
+  return fs;
+}
+
 const extourne = (o, an) => ({ ...o, date: `${an + 1}-01-01`, source: `extourne-${o.source}`, lib: `Extourne : ${o.lib}`, lignes: o.lignes.map((/** @type {any} */ l) => ({ ...l, debit: l.credit, credit: l.debit })) });
 
 /** @param {any} e */
 function assembler(e) {
   if (!e || !Number.isInteger(e.an)) throw new Error('exercice illisible');
   const { an } = e;
-  const fs = [dotations(e), reprises('interets-courus', '1648', e.interetsCourus, an), reprises('sejours-a-recevoir', '418', e.sejours, an, e.biensConnus), avances(e.chargesAvance, an), dettesFournisseurs(e), sorties(e)];
+  const fs = [dotations(e), reprises('interets-courus', '1648', e.interetsCourus, an), reprises('sejours-a-recevoir', '418', e.sejours, an, e.biensConnus), avances(e.chargesAvance, an), dettesFournisseurs(e), sorties(e), ...controlesPlateformes(e.sejours, an)];
   /** @type {Map<string, number>} */ const vues = new Map();
   for (const s of fs.flatMap((f) => f.recues)) vues.set(s, (vues.get(s) || 0) + 1);
   /** @type {any[]} */ const od = [], extournes = [];
