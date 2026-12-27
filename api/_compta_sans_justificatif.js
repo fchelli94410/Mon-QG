@@ -1,7 +1,7 @@
 // /api/home?op=sans-justificatif, pour l'écran « Valider sans justificatif » (compta/preuves/sans-justificatif-liste.js).
 // GET &an=AAAA (lot SJ-2c) : lit les clés rangées de l'exercice et le jeu « classement », rien d'écrit ; lecture ratée = 503, jamais une
 // liste vide ; papiers_attendus (lot A58q) : ce que le contrôle des immeubles attend encore, null = pas contrôlé. POST (lot SJ-2d) : enregistre ou annule UN choix de l'utilisateur connecté, dans une seule clé, sans-justificatif:<an>
-// = { version, decisions, historique }, historique jamais raccourci ; aucun calcul lancé : le journal le compte à son prochain calcul.
+// = { version, decisions, historique }, ou un groupe entier en une seule écriture, tout ou rien (lot choix-groupe-1), historique jamais raccourci ; aucun calcul lancé : le journal le compte à son prochain calcul.
 // Aucun robot n'écrit cette clé. Journal du serveur : codes et nombres seulement.
 import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat } from './_faits.js';
@@ -14,6 +14,7 @@ import { CLE_RECHERCHE } from './_compta_recherche.js';
 import { verdictsDeLaListe } from '../compta/faits/classement-verdicts.js';
 import { BIENS_LMNP } from '../compta/preuves/config-lmnp.js';
 import { CHOIX, VERSION_DECISIONS, lireDecisions } from '../compta/preuves/sans-justificatif.js';
+import { appliquerLot, lotLu } from '../compta/preuves/groupes-depenses.js';
 import { papiersAttendus } from '../compta/preuves/papiers-attendus.js';
 import { composerDecision, vueSansJustificatif } from '../compta/preuves/sans-justificatif-liste.js';
 
@@ -21,12 +22,15 @@ const req = createRequire(import.meta.url);
 const CLASSEMENT = req('../config/classement.json');
 const JOURNAL = req('../config/journal-entites.json').lmnp;
 const JUGE = req('../config/pieces-juge.json');
+const GROUPES = req('../config/groupes-depenses.json');
 
 const ESSAIS = 5;
 const ECRITURE_RATEE = 'Le choix n’a pas pu être enregistré, réessayez.';
 /** messages de l'écran, en mots fixes, par statut */
 const MESSAGES = /** @type {Record<number, string>} */ ({ 400: 'Choix refusé, rien n’est enregistré.', 409: 'Les comptes doivent d’abord être recalculés, rien n’est enregistré.', 423: 'La sauvegarde n’est pas à jour, rien n’est enregistré.', 500: 'Les choix rangés sont illisibles, rien n’est enregistré.', 503: ECRITURE_RATEE });
 
+/** refus propres à un groupe */
+const MESSAGES_LOT = /** @type {Record<string, string>} */ ({ 'choix-change': 'Un autre choix existe déjà pour un de ces paiements, rien n’est enregistré.', 'a-regarder': 'Un de ces paiements est à regarder seul, rien n’est enregistré.', 'groupe-change': 'Le groupe a changé depuis l’affichage, rien n’est enregistré.' });
 const ERREUR = 'Le choix n’a pas pu être préparé, rien n’est enregistré.';
 /** une lecture de la base en échec se distingue d'une erreur du programme @template T @param {Promise<T>} p @returns {Promise<T>} */
 const lecture = (p) => p.catch(() => { throw Object.assign(new Error('lecture'), { lecture: true }); });
@@ -49,39 +53,55 @@ async function lireEntrees(an, o, choixLu) {
 function entreesDeVue(an, { journal, banque, liens, bruts, rangee, cl, choix }, o) {
   const cfgClassement = o.cfgClassement || CLASSEMENT, cfg = o.cfg || JOURNAL, biensConnus = o.biensConnus || BIENS_LMNP;
   const verdicts = verdictsDeLaListe(bruts, banque ? banque.maj ?? null : null, liens ? liens.maj ?? null : null), libelles = libellesDe(banque && Array.isArray(banque.lignes) ? banque.lignes : []);
-  return { an, journal, tete: sourcesComparees({ cl, verdicts, choix, libelles, cfgClassement, cfg, biensConnus }), jeu: cl ? cl.valeur : null, banque, verdicts, decisions: lireDecisions(choix), rangee, juge: JUGE, cfg, biens: biensConnus, aPart: biensAPart(cfgClassement.quotesParts) };
+  return { an, journal, tete: sourcesComparees({ cl, verdicts, choix, libelles, cfgClassement, cfg, biensConnus }), jeu: cl ? cl.valeur : null, banque, verdicts, decisions: lireDecisions(choix), rangee, juge: JUGE, cfg, biens: biensConnus, aPart: biensAPart(cfgClassement.quotesParts), groupes: GROUPES };
 }
 
-/** demande lisible, ou null @param {any} b */
+/** demande lisible, ou null : une ligne, ou un groupe (lot) @param {any} b @returns {any} */
 function demandeLue(b) {
   const an = b && typeof b === 'object' && !Array.isArray(b) ? anneeLue(b.an) : null;
+  if (an && b.lot !== undefined) { const lot = lotLu(b, CHOIX); return lot && { an, ...lot }; }
   if (!an || typeof b.ligne !== 'string' || !b.ligne || !(b.annuler === undefined ? CHOIX.includes(b.choix) : b.annuler === true && b.choix === undefined)) return null;
   return { an, ligne: b.ligne, annuler: b.annuler === true, choix: b.choix, bien: b.bien, nature: b.nature, annee_charge: b.annee_charge, vu: b.vu };
 }
 
-/** Enregistre ou annule un choix : tout est relu et recontrôlé à chaque essai @param {any} q demandeLue @param {any} o
- * @returns {Promise<{ statut: number, code: string | null, deja?: boolean, essais: number }>} */
+/** choix pareils, dates et rangement mis à part @param {any} a @param {any} b */
+const pareils = (a, b) => { const sans = (/** @type {any} */ d) => trie({ ...d, le: null, groupe: null, recherche: { ...d.recherche, le: null } }); return sans(a) === sans(b); };
+
+/** Changements à écrire pour une demande, une ligne ou un groupe ; vides = déjà fait @param {any} q demandeLue @param {any} o @param {any} lu décisions rangées, avec leur date @param {Record<string, any>} decisions les mêmes, lues @param {string} le
+ * @returns {Promise<{ statut: number, code: string, ligne?: string } | { entrees: { le: string, ligne: string, avant: any, apres: any }[], code?: undefined }>} */
+async function preparer(q, o, lu, decisions, le) {
+  const { an, ligne } = q;
+  /** @type {any[] | null} */ let depenses = null;
+  /** @type {(demande: any) => any} */ let composer = () => ({ code: 'ligne-inconnue' });
+  if (!q.annuler) {
+    const e = entreesDeVue(an, await lecture(lireEntrees(an, o, lu ? lu.valeur : null)), o), vue = vueSansJustificatif(e, { toutes: true });
+    if (!vue.depenses) return { statut: 409, code: String(vue.code) };
+    depenses = vue.depenses; composer = (demande) => composerDecision({ demande, an, depenses: vue.depenses || [], jeu: e.jeu, biens: e.biens, proposes: vue.biens, le });
+  }
+  if (q.lot) { const r = appliquerLot({ q, decisions, depenses, composer, le }); return r.code === undefined ? r : { statut: 400, ...r }; }
+  const avant = Object.hasOwn(decisions, ligne) ? decisions[ligne] : null;
+  if (q.annuler) return { entrees: avant ? [{ le, ligne, avant, apres: null }] : [] };
+  const r = composer(q);
+  if (r.code !== undefined) return { statut: 400, code: r.code };
+  return { entrees: avant && pareils(avant, r.decision) ? [] : [{ le, ligne, avant, apres: r.decision }] };
+}
+
+/** Enregistre ou annule un choix, ou tout un groupe : tout est relu et recontrôlé à chaque essai, une seule écriture @param {any} q demandeLue @param {any} o
+ * @returns {Promise<{ statut: number, code: string | null, ligne?: string, deja?: boolean, essais: number }>} */
 async function ranger(q, o) {
-  const { an, ligne } = q, cle = CLE_DECISIONS(an), depot = depotDe(o), sansLe = (/** @type {any} */ d) => trie({ ...d, le: null, recherche: { ...d.recherche, le: null } });
+  const cle = CLE_DECISIONS(q.an), depot = depotDe(o);
   for (let essais = 1; essais <= ESSAIS; essais++) {
     const lu = await lecture(depot.etatLireMaj(cle)), lues = lireDecisions(lu ? lu.valeur : null);
     if (!lues.ok) return { statut: 500, code: 'decisions-illisibles', essais };
-    const avant = Object.hasOwn(lues.decisions, ligne) ? lues.decisions[ligne] : null, le = (o.maintenant || (() => new Date().toISOString()))();
-    /** @type {any} */ let apres = null;
-    if (!q.annuler) {
-      const e = entreesDeVue(an, await lecture(lireEntrees(an, o, lu ? lu.valeur : null)), o), vue = vueSansJustificatif(e, { toutes: true });
-      if (!vue.depenses) return { statut: 409, code: vue.code, essais };
-      const r = composerDecision({ demande: q, an, depenses: vue.depenses, jeu: e.jeu, biens: e.biens, proposes: vue.biens, le });
-      if (r.code !== undefined) return { statut: 400, code: r.code, essais };
-      apres = r.decision;
-    }
-    if (apres ? avant && sansLe(avant) === sansLe(apres) : !avant) return { statut: 200, code: null, deja: true, essais };
-    const { [ligne]: _avant, ...autres } = lues.decisions, entree = { le, ligne, avant, apres };
-    const valeur = { version: VERSION_DECISIONS, decisions: apres ? { ...autres, [ligne]: apres } : autres, historique: [...(lu?.valeur?.historique || []), entree] };
+    const r = await preparer(q, o, lu, lues.decisions, (o.maintenant || (() => new Date().toISOString()))());
+    if (r.code !== undefined) return { ...r, essais };
+    if (!r.entrees.length) return { statut: 200, code: null, deja: true, essais };
+    const touchees = new Set(r.entrees.map((x) => x.ligne)), decisions = Object.fromEntries([...Object.entries(lues.decisions).filter(([id]) => !touchees.has(id)), ...r.entrees.filter((x) => x.apres).map((x) => [x.ligne, x.apres])]);
+    const valeur = { version: VERSION_DECISIONS, decisions, historique: [...(lu?.valeur?.historique || []), ...r.entrees] };
     let ecrit;
-    try { ecrit = await depot.etatEcrireSi(cle, valeur, lu ? lu.maj : null); } catch { // réponse perdue ? notre changement est dans l'historique, ou rien n'est dit enregistré
-      const relu = await lecture(depot.etatLireMaj(cle));
-      ecrit = !!relu && Array.isArray(relu.valeur?.historique) && relu.valeur.historique.some((/** @type {any} */ x) => trie(x) === trie(entree));
+    try { ecrit = await depot.etatEcrireSi(cle, valeur, lu ? lu.maj : null); } catch { // réponse perdue ? tous nos changements sont dans l'historique, ou rien n'est dit enregistré
+      const relu = await lecture(depot.etatLireMaj(cle)), connus = new Set(Array.isArray(relu?.valeur?.historique) ? relu.valeur.historique.map(trie) : []);
+      ecrit = r.entrees.every((x) => connus.has(trie(x)));
       if (!ecrit) return { statut: 503, code: 'ecriture-ratee', essais };
     }
     if (ecrit) return { statut: 200, code: null, deja: false, essais };
@@ -99,8 +119,8 @@ async function enregistrer(requete, res, { send, isLoggedIn, ...o }) {
   /** @type {any} */ let r;
   try { await (o.porte || porteEcriture)(); } catch { r = { statut: 423, code: 'sauvegarde', essais: 0 }; }
   if (!r) try { r = await enFile(CLE_DECISIONS(q.an), () => ranger(q, o)); } catch (e) { r = /** @type {any} */ (e)?.lecture ? { statut: 503, code: 'lecture-ratee', essais: 0 } : { statut: 500, code: 'erreur', essais: 0 }; }
-  console.log('sans-justificatif', q.an, q.annuler ? 'annuler' : 'enregistrer', r.code || (r.deja ? 'deja' : 'ok'), r.essais);
-  return send(res, r.statut, r.statut === 200 ? { ok: true, code: null, deja: r.deja } : { ok: false, code: r.code, message: r.code === 'erreur' ? ERREUR : MESSAGES[r.statut] });
+  console.log('sans-justificatif', q.an, (q.annuler ? 'annuler' : 'enregistrer') + (q.lot ? `-groupe ${q.lot.length}` : ''), r.code || (r.deja ? 'deja' : 'ok'), r.essais);
+  return send(res, r.statut, r.statut === 200 ? { ok: true, code: null, deja: r.deja } : { ok: false, code: r.code, ...(q.lot ? { ligne: r.ligne || null } : {}), message: r.code === 'erreur' ? ERREUR : (q.lot && MESSAGES_LOT[r.code]) || MESSAGES[r.statut] });
 }
 
 /**

@@ -1,0 +1,176 @@
+{
+ "lot": "choix-groupe-1",
+ "code": "39b87b7929e7461f746a68462733d1d9bbb66c1e",
+ "cas": [
+  {
+   "cas": "Cinq virements au même nom imprimé, par virement instantané, Wero ou européen, avec des comptes et des dates différents",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : virements : même nom imprimé"
+  },
+  {
+   "cas": "Même personne imprimée une fois en entier et une fois avec la seule initiale du nom",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : virements : même nom imprimé (dernière ligne)"
+  },
+  {
+   "cas": "Même enseigne imprimée de plusieurs façons (attachée ou en deux mots, avec numéro de bureau ou ville)",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : enseigne écrite de plusieurs façons"
+  },
+  {
+   "cas": "Virement dont le texte cite une enseigne des réglages (remboursement d'une erreur de commande)",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : virement qui cite une enseigne"
+  },
+  {
+   "cas": "Virement au syndic, reconnu par la règle de classement",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : virement qui cite une enseigne (syndic)"
+  },
+  {
+   "cas": "Chèques numérotés, bénéficiaire inconnu",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : chèques, encaisseur commun"
+  },
+  {
+   "cas": "Paiement par un encaisseur commun suivi du nom du commerce, par carte ou libellé sans mode",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : chèques, encaisseur commun (nom du commerce, mode null)"
+  },
+  {
+   "cas": "Libellé vide, absent, ou fait seulement de chiffres et de signes",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : chèques, encaisseur commun (libellé vide, absent, chiffres)"
+  },
+  {
+   "cas": "Mots des réglages contenus dans un autre mot (« ovhier », « laposter »)",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : enseigne écrite de plusieurs façons (mots entiers)"
+  },
+  {
+   "cas": "Deux dépenses du même marchand, une validable et une non (relevé sans mode de paiement, remboursement vu)",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : un groupe ne mêle jamais validable et interdit"
+  },
+  {
+   "cas": "Deux dépenses du même fournisseur nommant deux logements différents",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : un groupe ne mêle jamais … ni deux logements"
+  },
+  {
+   "cas": "Impôt, assurance de prêt, part privée, achat en ligne sans adresse, marchand qui a remboursé, dépense dont un papier est possible",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : tri : à prouver, à lire, à cocher"
+  },
+  {
+   "cas": "Dépense avec un mail au même montant ou un document possible",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : tri, et « deux groupes, ligne à lire… » : lot refusé même en disant l'avoir vue, choix seul accepté"
+  },
+  {
+   "cas": "« Ne pas compter » quatre paiements cochés sur cinq",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : « Ne pas compter » quatre paiements sur cinq : une seule écriture"
+  },
+  {
+   "cas": "« Valider sans justificatif » deux paiements avec le même logement et la même nature",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : « Valider » deux paiements : comptés à part, prouvé inchangé"
+  },
+  {
+   "cas": "Une ligne du lot refusée (nature interdite au-dessus du plafond, logement d'un autre bien, ligne partie, autre année)",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : une ligne refusée = rien d'enregistré"
+  },
+  {
+   "cas": "Lignes de deux groupes différents dans un même lot, ou ligne « lire » ou « prouver » glissée dedans",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : deux groupes, ligne à lire ou à prouver glissée"
+  },
+  {
+   "cas": "Même lot envoyé deux fois (réponse perdue, double appui)",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : même lot deux fois"
+  },
+  {
+   "cas": "Lot sur une ligne déjà tranchée autrement dans un autre onglet",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : ligne déjà tranchée autrement"
+  },
+  {
+   "cas": "Lot en partie déjà enregistré à l'identique",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : même lot deux fois (en partie déjà enregistré)"
+  },
+  {
+   "cas": "Annuler un groupe",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : « Ne pas compter » quatre paiements (annulation)"
+  },
+  {
+   "cas": "Annuler un groupe dont une ligne a été choisie de nouveau depuis",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : ligne … choisie de nouveau avant l'annulation"
+  },
+  {
+   "cas": "Annulation envoyée deux fois, ou lignes en partie déjà annulées",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : « Ne pas compter » quatre paiements : deuxième annulation = déjà fait, rien de changé"
+  },
+  {
+   "cas": "Mail au même montant trouvé entre l'affichage et le clic",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : mail trouvé entre l'affichage et le clic"
+  },
+  {
+   "cas": "Service de paiement sans commerce imprimé, virement avec un numéro seul ou sans nom",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : chèques, encaisseur commun, service de paiement : seul = vrai"
+  },
+  {
+   "cas": "Virement dont un motif est imprimé (travaux, matériel)",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : motif imprimé : rendu, seul = vrai"
+  },
+  {
+   "cas": "Choix seul identique renvoyé sur une dépense tranchée en groupe",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : même lot deux fois… choix seul identique : groupe gardé"
+  },
+  {
+   "cas": "Journal du serveur après un lot",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : « Ne pas compter » quatre paiements : ni nom ni titre au journal du serveur"
+  },
+  {
+   "cas": "Annuler un groupe quand les comptes doivent être recalculés",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : comptes à recalculer ou jamais calculés"
+  },
+  {
+   "cas": "Deux envois au même moment, ou écriture concurrente entre la lecture et l'écriture",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : écriture concurrente ; disputée cinq fois ; deux envois ensemble"
+  },
+  {
+   "cas": "Demande mal formée : lot vide, plus de 200 lignes, ligne en double, lot et ligne ensemble, choix absent, champs d'un autre type",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : demande mal formée : quinze formes, 401 si non connecté"
+  },
+  {
+   "cas": "Une seule dépense, choix ou annulation comme aujourd'hui, et choix déjà rangés sans groupe",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : tests/sans-justificatif-1 à 5 : verts ; seuls deux essais du lot SJ-2c complétés des champs nouveaux ; groupe null"
+  },
+  {
+   "cas": "Montant, titre ou groupe envoyés par l'écran",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : « Ne pas compter » quatre paiements : titre, groupe et montant envoyés ignorés"
+  },
+  {
+   "cas": "Recalcul du journal avec des décisions prises en groupe",
+   "conforme": true,
+   "resultat": "Vu, essai de tests/groupes-depenses.test.js : « Valider » deux paiements : journal identique à deux choix un par un"
+  }
+ ]
+}

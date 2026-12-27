@@ -28,7 +28,8 @@ const refuse = (/** @type {any} */ v, /** @type {string} */ code) => { assert.eq
 test('tout est à jour : une dépense sans facture, recherche finie, natures permises, totaux et limites', async () => {
   const m = await monde(), v = await m.vue();
   assert.deepEqual([v.an, v.a_jour, v.code], [AN, true, null]); assert.deepEqual(v.limites, [...LIMITES]);
-  assert.deepEqual(v.depenses, [{ id: idDe(1), date: '2031-03-10', date_achat: null, montant: -3490, libelle: 'ZORGLUB 1', bien: null, logement_id: null, code: null, refus_compter: null, natures: TOUTES, recherche: { le: LE, mails: 'rien', documents: 'rien' } }]);
+  assert.deepEqual(v.depenses, [{ id: idDe(1), date: '2031-03-10', date_achat: null, montant: -3490, libelle: 'ZORGLUB 1', bien: null, logement_id: null, code: null, refus_compter: null, natures: TOUTES, recherche: { le: LE, mails: 'rien', documents: 'rien' },
+    nom: 'ZORGLUB 1', moyen: null, motif: null, banque: 'Banque A', tri: 'cocher', seul: false, groupe: { cle: 'marchand|zorglub1||v', titre: 'ZORGLUB 1', genre: 'marchand' } }]);
   assert.deepEqual(v.charges, { prouve: 0, sans_justificatif: 0, a_prouver: 0, total: 0 }); assert.equal(v.attente.examinee.total, 3490); assert.deepEqual(v.decisions, []);
   assert.deepEqual(v.biens, [{ id: 'b1', nom: 'Bien Un' }, { id: 'b2', nom: 'Bien Deux' }]); assert.deepEqual(v.natures, CFG0.sans_justificatif.natures.map((/** @type {any} */ n) => ({ id: n.id, lib: n.lib })));
   const j = await m.depot.etatLire(CLES(AN)[0]); assert.match(j.sources.reglages_sha, /^[0-9a-f]{64}$/); assert.ok(v.reserves.every((/** @type {any} */ x) => RAISONS.includes(x.code) && !TOTAUX_NON_SURS.includes(x.code)));
@@ -93,7 +94,7 @@ test('décision comptée, pas comptée, refusée : lue dans le journal ; sortie 
   const ps = [P(1, -3490), P(2, -4000), P(3, -5000, { verdict: { pieces: ['p'] } }), P(4, -6000)];
   const m = await monde({ lignes: ps, decisions: { [idDe(1)]: D(ps[0]), [idDe(2)]: D(ps[1], { choix: 'ne-pas-compter' }), [idDe(3)]: D(ps[2]) } }), v = await m.vue();
   assert.equal(v.a_jour, true); assert.deepEqual(v.depenses.map((/** @type {any} */ x) => x.id), [idDe(4)]); assert.deepEqual(v.decisions.map((/** @type {any} */ x) => [x.id, x.etat, x.code]), [[idDe(1), 'comptee', null], [idDe(2), 'pas-comptee', null], [idDe(3), 'refusee', 'papier-possible']]);
-  assert.deepEqual(v.decisions[0], { id: idDe(1), ...D(ps[0]), recherche: null, recherche_du_jour: { le: LE, mails: 'rien', documents: 'rien' }, etat: 'comptee', code: null }); assert.deepEqual(v.charges, { prouve: 0, sans_justificatif: 3490, a_prouver: 0, total: 3490 });
+  assert.deepEqual(v.decisions[0], { id: idDe(1), ...D(ps[0]), groupe: null, recherche: null, recherche_du_jour: { le: LE, mails: 'rien', documents: 'rien' }, etat: 'comptee', code: null }); assert.deepEqual(v.charges, { prouve: 0, sans_justificatif: 3490, a_prouver: 0, total: 3490 });
   // annulée mais pas encore recalculée : revient dans la liste, rien n'est dit « compté »
   await decider(m.depot, { [idDe(2)]: D(ps[1], { choix: 'ne-pas-compter' }) }); const a = await m.vue(); refuse(a, 'choix-a-calculer'); assert.deepEqual(a.depenses.map((/** @type {any} */ x) => x.id), [4, 1, 3].map(idDe)); assert.deepEqual(a.decisions.map((/** @type {any} */ x) => x.etat), ['pas-calculee']);
 });
