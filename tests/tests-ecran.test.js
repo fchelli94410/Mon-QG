@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ouvreNavigateur, fichiersEcran, juger, versionPlaywright, preparer, environnement } from '../scripts/tests-ecran.mjs';
+import { ouvreNavigateur, fichiersEcran, juger, versionPlaywright, preparer, environnement, ensemble, lent } from '../scripts/tests-ecran.mjs';
 
 const lire = (/** @type {string} */ f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const P = ['play', 'wright'].join(''); // ce fichier parle du navigateur sans l'ouvrir : le nom n'y est pas chargé
@@ -35,6 +35,19 @@ test('résultat : tout réussi = vert ; sauté, échec, annulé, à faire, zéro
   assert.match(juger(`ok 1 - tests/vide.test.js\n${FIN()}`, 0).join('\n'), /vide\.test\.js/, 'fichier sans aucun test : node le compte réussi');
   assert.ok(juger(FIN(), 1).length, 'code de sortie en erreur malgré un résumé vert');
   assert.ok(juger(FIN(), null).length, 'arrêté par la limite de temps');
+});
+
+test('essais coupés : la limite de temps dite seulement quand c’est elle, essais rouges déjà lus nommés, jamais vert', () => {
+  const debut = 'TAP version 13\nok 1 - a\nnot ok 2 - parcours\n';
+  assert.match(juger(debut, null, 'ETIMEDOUT')[0], /limite de 9 minutes/); assert.match(juger(debut, null, 'ETIMEDOUT').join('\n'), /parcours/);
+  for (const e of ['', 'ENOBUFS']) { const r = juger(debut, null, e).join('\n'); assert.match(r, /arrêtés avant la fin/); assert.doesNotMatch(r, /limite/); assert.match(r, /parcours/); }
+  assert.match(juger(FIN(), null, 'ETIMEDOUT').join('\n'), /limite de 9 minutes/, 'limite atteinte après un résumé vert'); assert.match(juger(FIN(), null).join('\n'), /arrêtés avant la fin/);
+});
+
+test('deux fichiers d’écran à la fois ; un nombre entier choisi est suivi, tout le reste = deux ; durée proche de la limite dite', () => {
+  assert.deepEqual([undefined, '', '0', '-1', '1.5', 'x', '1', '3'].map(ensemble), [2, 2, 2, 2, 2, 2, 1, 3]);
+  assert.equal(lent(7 * 60e3 - 1), ''); assert.match(lent(7 * 60e3), /^::warning::.*420 s.*9 minutes/);
+  const s = lire('scripts/tests-ecran.mjs'); assert.match(s, /--test-concurrency=\$\{ensemble\(process\.env\.QG_ECRANS_PARALLELE\)\}/); assert.match(s, /juger\(r\.stdout \|\| '', r\.status, \/\*\* @type \{any\} \*\/ \(r\.error\)\?\.code\)/); assert.match(s, /timeout: LIMITE \* MINUTE/); assert.match(s, /lent\(Date\.now\(\) - t\)/);
 });
 
 test('installation : rien si le navigateur démarre déjà ; sinon 3 essais, puis refus avec la raison', async () => {

@@ -1,0 +1,83 @@
+{
+ "lot": "ecrans-duree-1",
+ "demande": [
+  "Fil sécurité, 27/12/2026 : la recette repasse au vert avant 7 h, sans retirer ni sauter aucun essai d'écran"
+ ],
+ "existant": "scripts/tests-ecran.mjs : lance les huit fichiers d'écran l'un après l'autre, coupe à 9 minutes, option QG_ECRANS_PARALLELE déjà là (1 par défaut) ; tests/tests-ecran.test.js ; npm test lance déjà trois fichiers à la fois (lot tests-ensemble-1 ; sans navigateur en recette, les écrans y sont sautés). Mesuré dans les journaux : 532 s au passage 52031855951 (réussi), coupé à 540 s aux passages 52035258773 et 52038115234, aucun essai rouge",
+ "methode": "Deux fichiers à la fois par défaut au lieu d'un. Résultat coupé par la limite : dit « arrêtés par la limite de 9 minutes », plus « résultat illisible ». Avertissement au journal (jamais un refus) dès 7 minutes, pour agir avant la coupure. recette.yml n'est pas touché. Écartés : allonger seulement la limite (chaque publication attendrait plus, et la mise en ligne relance ces essais) ; trois à la fois (une marge de machine gardée) ; couper des essais (interdit). Le commentaire du programme est mis à jour. Le processus coupé qui survit un moment est noté, pas traité : la tâche s'arrête alors en échec",
+ "preuve_de_fin": "Le programme entier lancé ici : même nombre d'essais, 0 sauté, 0 échec, durée nettement sous 9 minutes ; en recette : tâche « ecrans » verte avec sa durée au journal",
+ "cas_reels": [
+  {
+   "cas": "Tous les fichiers d'écran réussis, deux à la fois",
+   "attendu": "vert, tous les essais comptés dans un seul total, 0 sauté ; durée sous 7 minutes, à mesurer en recette (334 s ici, sur quatre cœurs)",
+   "piege": false
+  },
+  {
+   "cas": "Un essai rouge dans un des deux fichiers lancés ensemble",
+   "attendu": "refus, avec le nom de l'essai",
+   "piege": true
+  },
+  {
+   "cas": "Essais coupés par la limite de 9 minutes, avec ou sans essai déjà rouge",
+   "attendu": "refus ; la raison dit la limite de temps, seulement quand c'est elle (ETIMEDOUT), et nomme les essais rouges déjà lus",
+   "piege": true
+  },
+  {
+   "cas": "Durée de 7 minutes ou plus, tout réussi",
+   "attendu": "vert, avec un avertissement au journal qui donne la durée et la limite",
+   "piege": true
+  },
+  {
+   "cas": "QG_ECRANS_PARALLELE posé à 1, à 0, négatif, décimal ou illisible",
+   "attendu": "un nombre entier de 1 ou plus est suivi ; tout le reste = la valeur par défaut, deux",
+   "piege": true
+  },
+  {
+   "cas": "Deux fichiers ouverts ensemble, chacun avec son serveur local et ses données inventées",
+   "attendu": "aucun port ni fichier partagé : même résultat que l'un après l'autre",
+   "piege": true
+  },
+  {
+   "cas": "Programme arrêté par autre chose que la limite (mémoire, arrêt extérieur, sortie trop longue)",
+   "attendu": "refus « arrêtés avant la fin », sans parler de limite de temps ; essais rouges déjà lus nommés",
+   "piege": true
+  },
+  {
+   "cas": "Machine chargée : un essai qui mesure un délai court (anti-double-appui, attente de 5 s) devient rouge",
+   "attendu": "refus avec le nom de l'essai, jamais relancé en silence ; si cela se répète, retour à un fichier à la fois par le réglage",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "résumé absent sans coupure : refus « résultat illisible ou coupé », inchangé",
+  "service_sature": "machine lente : coupée à 9 minutes, refus avec la raison ; avertissement avant, dès 7 minutes",
+  "donnee_absente": "aucun fichier d'écran trouvé ou fichier sans essai : refus, inchangé"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a4c722c531f3bc38f (relecteur neuf), après un « non » avant code (a0d163d87d040f063), fiche corrigée",
+  "verdict": "pro",
+  "avis": "Aucun manque ne permet un faux vert ; attendus réalisables. Réserves : seule la durée en recette fait preuve ; revenir à un fichier à la fois ramène à la coupure et demanderait un nouveau lot ; tester la limite atteinte après un résumé vert ; seuls les rouges déjà lus sont promis"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot ecrans-recette et lot tests-ensemble-1 sur main ; cause lue dans trois journaux de recette"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "fil sécurité prévenu le 27/12, il laisse ce lot ; recette.yml, tenu par un autre fil, n'est pas touché"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "essai fait ici avant le code avec QG_ECRANS_PARALLELE=2 : 209 réussis, 0 sauté, 334 s"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "essais qui se gênent : chaque fichier ouvre son serveur sur un port libre et ses propres dossiers (vérifié fichier par fichier par le relecteur) ; un faux rouge reste un refus nommé, jamais un faux vert ; en recette, npm test saute les écrans, il ne prouve donc rien ici"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot, ou QG_ECRANS_PARALLELE=1 ; aucune donnée touchée"
+  }
+ }
+}

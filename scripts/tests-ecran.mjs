@@ -3,14 +3,14 @@
 // Avant : Playwright n'est pas dans package.json (D201), donc ces tests étaient sautés en recette et comptés comme réussis.
 // Trouve seul les fichiers de tests/ qui chargent le navigateur ; l'installe s'il ne démarre pas (version du robot du PC, sans rien
 // écrire dans package.json) ; un test sauté, en échec, annulé ou à faire, aucun test, ou un résultat coupé = code 1.
-// Marche aussi sous Windows, sans droits d'administrateur. QG_ECRANS_PARALLELE : nombre de fichiers lancés ensemble (1 par défaut).
+// Marche aussi sous Windows, sans droits d'administrateur. QG_ECRANS_PARALLELE : nombre de fichiers lancés ensemble (2 par défaut : l'un après l'autre, 9 minutes ne suffisaient plus le 27/12/2026).
 import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
-const MINUTE = 60e3;
+const MINUTE = 60e3, LIMITE = 9, ALERTE = 7; // LIMITE : les essais d'écran sont coupés ; ALERTE : durée dite au journal (minutes)
 const CHARGE = /(?:\b(?:from|import)\s*|[\w)]\s*\(\s*)['"`](?:playwright(?:-core|\/test)?|@playwright\/test|puppeteer(?:-core)?)['"`]/;
 
 /** Le texte d'un test charge-t-il un navigateur ? @param {string} t */
@@ -25,21 +25,27 @@ export function environnement(env) {
   return /** @type {Record<string, string | undefined>} */ (e);
 }
 
-/** Raisons de refuser (vide = vert). @param {string} tap sortie TAP de node --test @param {number | null} code code de sortie, null = arrêté @returns {string[]} */
-export function juger(tap, code) {
+/** Fichiers lancés ensemble : le nombre entier demandé, sinon deux. @param {string | undefined} v */
+export const ensemble = (v) => (/^[1-9]\d*$/.test(v || '') ? Number(v) : 2);
+/** Avertissement au journal, jamais un refus, avant que la limite ne coupe. @param {number} ms */
+export const lent = (ms) => (ms >= ALERTE * MINUTE ? `::warning::Tests d’écran en ${Math.round(ms / 1000)} s : ils sont coupés à ${LIMITE} minutes, à accélérer.` : '');
+
+/** Raisons de refuser (vide = vert). @param {string} tap sortie TAP de node --test @param {number | null} code code de sortie, null = arrêté @param {string} [arret] code de l'arrêt, ETIMEDOUT = la limite @returns {string[]} */
+export function juger(tap, code, arret) {
   const n = (/** @type {string} */ k) => { const m = [...tap.matchAll(new RegExp(`^# ${k} (\\d+)$`, 'gm'))].pop(); return m ? Number(m[1]) : NaN; };
   const c = Object.fromEntries(['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'].map((k) => [k, n(k)]));
-  if (Object.values(c).some(Number.isNaN)) return ['résultat illisible ou coupé : pas compté comme réussi'];
-  const noms = (/** @type {RegExp} */ re) => [...tap.matchAll(re)].map((m) => `  - ${m[1].trim()}`), r = /** @type {string[]} */ ([]);
+  const noms = (/** @type {RegExp} */ re) => [...tap.matchAll(re)].map((m) => `  - ${m[1].trim()}`), r = /** @type {string[]} */ ([]), ROUGES = /^\s*not ok \d+ - (.*)$/gm;
+  const coupe = code !== null ? '' : arret === 'ETIMEDOUT' ? `tests d’écran arrêtés par la limite de ${LIMITE} minutes` : `tests d’écran arrêtés avant la fin (${arret || 'arrêt extérieur'})`;
+  if (Object.values(c).some(Number.isNaN)) { const rouges = noms(ROUGES); return [coupe || 'résultat illisible ou coupé : pas compté comme réussi', ...(rouges.length ? ['en échec avant l’arrêt :', ...rouges] : [])]; }
   if (!c.tests) r.push('aucun test d’écran lancé');
   // node compte réussi un fichier qui ne contient aucun test (ou qui s'arrête avant) : son nom est alors celui du fichier
   const vides = noms(/^\s*ok \d+ - (\S+\.test\.js)$/gm);
   if (vides.length) r.push('fichier(s) sans aucun test lancé :', ...vides);
-  if (c.fail) r.push(`${c.fail} test(s) d’écran en échec :`, ...noms(/^\s*not ok \d+ - (.*)$/gm));
+  if (c.fail) r.push(`${c.fail} test(s) d’écran en échec :`, ...noms(ROUGES));
   if (c.skipped) r.push(`${c.skipped} test(s) d’écran sauté(s) :`, ...noms(/^\s*ok \d+ - (.*?) # SKIP/gm));
   if (c.cancelled) r.push(`${c.cancelled} test(s) d’écran annulé(s)`);
   if (c.todo) r.push(`${c.todo} test(s) d’écran marqué(s) « à faire »`);
-  if (!r.length && code !== 0) r.push(code === null ? 'tests d’écran arrêtés par la limite de temps' : `tests d’écran sortis en erreur (code ${code})`);
+  if (!r.length && code !== 0) r.push(coupe || `tests d’écran sortis en erreur (code ${code})`);
   return r;
 }
 
@@ -77,10 +83,11 @@ async function principal() {
   if (!pret) return 1;
   console.log(`Navigateur prêt en ${Math.round((Date.now() - debut) / 1000)} s. Fichiers : ${fichiers.join(', ')}`);
   if (!lancer(process.execPath, ['scripts/reglages-prives.mjs', '--essais', '--exemple'])) return 1; // étape 72 : réglages privés inventés
-  const t = Date.now(), parallele = Math.max(1, Number(process.env.QG_ECRANS_PARALLELE) || 1);
-  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', `--test-concurrency=${parallele}`, ...fichiers], { cwd: RACINE, env, encoding: 'utf8', timeout: 9 * MINUTE, killSignal: 'SIGKILL', maxBuffer: 1 << 28 });
-  const refus = juger(r.stdout || '', r.status);
-  if (refus.length) { console.log(r.stdout || '', r.stderr || ''); console.log(`::error::Tests d’écran refusés : ${refus[0]}`); console.log(refus.join('\n')); return 1; }
+  const t = Date.now();
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', `--test-concurrency=${ensemble(process.env.QG_ECRANS_PARALLELE)}`, ...fichiers], { cwd: RACINE, env, encoding: 'utf8', timeout: LIMITE * MINUTE, killSignal: 'SIGKILL', maxBuffer: 1 << 28 });
+  const refus = juger(r.stdout || '', r.status, /** @type {any} */ (r.error)?.code);
+  if (refus.length) { console.log(r.stdout || '', r.stderr || ''); console.log(`::error::Tests d’écran refusés après ${Math.round((Date.now() - t) / 1000)} s : ${refus[0]}`); console.log(refus.join('\n')); return 1; }
+  if (lent(Date.now() - t)) console.log(lent(Date.now() - t));
   console.log(`Tests d’écran : ${/^# pass (\d+)$/m.exec(r.stdout)?.[1]} réussis, 0 sauté, en ${Math.round((Date.now() - t) / 1000)} s.`);
   return 0;
 }
