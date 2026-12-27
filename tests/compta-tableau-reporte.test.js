@@ -117,3 +117,14 @@ test('TR1-10 : raisons et limites en liste fermée (config ↔ code), entrées j
   assert.doesNotThrow(() => tableauReporte(/** @type {any} */ ({ an: 2026 })));
   assert.equal(tableauReporte(/** @type {any} */ ({ an: 2026, immos: 'x', ouverture: 5 })).statut, 'refuse');
 });
+
+test('TR1-11 (lot dotations-report-1) : débit ou crédit absent ou négatif, compte non numérique, an non entier, sorties illisibles', () => {
+  const t = I([L({})]);
+  assert.ok(codes(r(t, O([...OK(), { compte: '218410' }]))).includes('ouverture-illisible')); // absent, jamais lu comme 0
+  assert.ok(codes(r(t, O([...OK(), { compte: '108000', debit: 0 }]))).includes('ouverture-illisible'));
+  assert.ok(codes(r(t, O([...OK(), D('218410', -5, -5)]))).includes('ouverture-illisible'));
+  assert.ok(codes(r(t, O([...OK(), D(' 218410', 0)]))).includes('ouverture-illisible'));
+  assert.ok(codes(tableauReporte({ an: /** @type {any} */ ('2026'), immos: t, ouverture: O(OK()), sorties: [] })).includes('an-illisible'));
+  const x = r(t, O(OK()), { sorties: [null, 5] });
+  assert.equal(x.statut, 'repris'); assert.ok(x.limites.includes('sorties-n-1-non-lues')); assert.deepEqual(x.sorties_n_1, []);
+});

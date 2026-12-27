@@ -58,6 +58,7 @@ function ligneFausse(l, an, nb) {
 export function tableauReporte({ an, immos, ouverture, sorties = null }) {
   const base = { version: VERSION_TABLEAU_REPORTE, an, date: `${an}-01-01`, sources: { immos_sha: sha(immos), ouverture_sha: sha(ouverture) } };
   /** @type {{ code: string, compte?: string }[]} */ const raisons = [];
+  if (!Number.isInteger(an)) raisons.push({ code: R('an-illisible') }); // lot dotations-report-1 (relecture de tableau-report-1)
   const refus = () => ({ ...base, statut: 'refuse', raisons, lignes: [], terrains: [], controle: [], limites: [], sorties_n_1: [] });
   const brutes = immos && typeof immos === 'object' && Array.isArray(immos.lignes) ? immos.lignes : [];
   if (!brutes.length) raisons.push({ code: R('tableau-absent') });
@@ -67,7 +68,9 @@ export function tableauReporte({ an, immos, ouverture, sorties = null }) {
   else {
     if (ouverture.exercice_clos !== an - 1 || ouverture.date !== `${an}-01-01`) raisons.push({ code: R('ouverture-pas-n') });
     if (ouverture.statut !== 'egal-depose') raisons.push({ code: R('ouverture-non-egale') });
-    if (ol.some((/** @type {any} */ x) => !x || !texte(x.compte) || !Number.isSafeInteger(x.debit ?? 0) || !Number.isSafeInteger(x.credit ?? 0))) raisons.push({ code: R('ouverture-illisible') });
+    // lot dotations-report-1 : compte en chiffres seulement, débit et crédit présents, entiers et positifs (jamais un absent lu comme 0)
+    const entier = (/** @type {any} */ n) => Number.isSafeInteger(n) && n >= 0;
+    if (ol.some((/** @type {any} */ x) => !x || typeof x.compte !== 'string' || !/^\d+$/.test(x.compte) || !entier(x.debit) || !entier(x.credit))) raisons.push({ code: R('ouverture-illisible') });
   }
   if (raisons.length) return refus();
 
@@ -84,7 +87,7 @@ export function tableauReporte({ an, immos, ouverture, sorties = null }) {
   for (const x of ol) {
     if (!/^2/.test(x.compte)) continue;
     if (solde.has(x.compte)) { raisons.push({ code: R('compte-double-ouverture'), compte: x.compte }); continue; }
-    solde.set(x.compte, (x.debit ?? 0) - (x.credit ?? 0));
+    solde.set(x.compte, x.debit - x.credit);
     if (!PAIRES.has(x.compte) && !AMORTS.has(x.compte) && !TERRAINS.has(x.compte)) raisons.push({ code: R('compte-classe-2-non-traite'), compte: x.compte });
   }
   if (raisons.length) return refus();
@@ -99,7 +102,8 @@ export function tableauReporte({ an, immos, ouverture, sorties = null }) {
   for (const c of controle) if (c.tableau_centimes !== c.ouverture_centimes) raisons.push({ code: R('compte-different-ouverture'), compte: c.compte });
   if (raisons.length) return refus();
 
-  const lues = Array.isArray(sorties) ? sorties.filter((x) => x && typeof x === 'object') : null;
+  // lot dotations-report-1 : un élément illisible = sorties non lues, jamais « aucune sortie »
+  const lues = Array.isArray(sorties) && sorties.every((x) => x && typeof x === 'object') ? sorties : null;
   return {
     ...base, statut: 'repris', raisons,
     lignes: brutes.map((/** @type {any} */ l) => ({ numero: l.numero, compte: l.compte, bien: l.bien ?? null, designation: l.designation ?? null, debut: l.debut, duree: l.duree,
