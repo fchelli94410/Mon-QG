@@ -1,0 +1,163 @@
+{
+ "lot": "journal-fige-lmnp-1",
+ "demande": [
+  "Coordinateur, 24/12/2026, 9 h 36 UTC : « prends le journal figé de la location meublée (e2, action 29), puisque c'est lui qui bloque la fermeture de 2025 et la validation de 2026 » ; « passe par un module à part si tu peux ». Règle 15 de docs/REFERENCE.md : une écriture validée ne se modifie plus."
+ ],
+ "existant": "compta/preuves/journal-fige.js (lot journal-fige-1) fige les sociétés : fiche « journal-valide:<entité>:<an> » qui désigne un jeu rangé en ajout seul ; il répond « gel pas encore branché » pour la location meublée. Celle-ci range son journal autrement (api/_compta_journal_lmnp.js › finir) : trois clés toujours écrasées (journal, comparaison au FEC, cases), liées par un même « calcul » ; et une entrée absente ou périmée écrase le journal par une erreur. Réutilisés sans les changer : cleValidation, lireFiche, empreinteEcritures (journal-fige.js), creerFaits (ajout seul), lireGroupe et ecrireGroupe. Aval déjà prêt à lire { journal: { ecritures } } : journal-corrections.js (e3), cloture-exercice.js (e5).",
+ "preuve_de_fin": "tests/journal-fige-lmnp.test.js : un essai par cas, vus rouges avant le code, sur le vrai rangerJournalLmnp avec une base en mémoire ; essais existants du journal inchangés et verts (sans fiche de validation, mêmes valeurs rangées et même réponse). Suite complète à 0 échec. En ligne : prochain passage 2025 identique, aucune fiche de validation en base.",
+ "cas_reels": [
+  {
+   "cas": "Aucune fiche de validation (cas de 2025 et 2026 aujourd'hui).",
+   "attendu": "Rangement et réponse strictement inchangés, erreurs comprises ; une seule petite lecture de plus par contrôle.",
+   "piege": false
+  },
+  {
+   "cas": "Validation : journal rangé, jugé validable, auteur « utilisateur ».",
+   "attendu": "Le module rend une copie complète et la fiche : copie = jeu « journal-lmnp » de l'exercice, en ajout seul, avec les trois valeurs entières (journal, comparaison, cases) du même calcul, gardées en texte JSON ; fiche = date, auteur, clé de la copie, empreinte et nombre des écritures. Rien n'est écrit par le module : la route de validation, lot à part, rangera la copie puis la fiche.",
+   "piege": false
+  },
+  {
+   "cas": "Validation refusée : journal en erreur, trois clés de calculs différents ou « à recalculer », jugement absent ou négatif, auteur autre, date absente, déjà validé, fiche illisible, calcul montré à l'utilisateur différent du calcul lu.",
+   "attendu": "Refus nommé, ni copie ni fiche.",
+   "piege": true
+  },
+  {
+   "cas": "Journal validé, mêmes papiers : recalcul aux mêmes écritures.",
+   "attendu": "Accepté : rangement habituel (rien d'écrit si le calcul est le même).",
+   "piege": true
+  },
+  {
+   "cas": "Journal validé, mêmes écritures, mais version du code, liasse, comparaison au FEC ou cases changées.",
+   "attendu": "Accepté et rangé comme d'habitude : les écritures n'ont pas bougé, la copie validée reste intacte ; les écrans restent à jour.",
+   "piege": true
+  },
+  {
+   "cas": "Journal validé, papier nouveau ou règle changée : au moins une écriture, une preuve, un numéro ou un lettrage porté par une ligne différent, moteur ou FEC en erreur compris.",
+   "attendu": "Refusé, et ce refus passe avant tout autre code : code « journal-fige-refuse », aucune des trois clés n'est écrite, nombres d'écritures nouvelles, disparues et changées dits au robot, jamais un montant ; journaux pas comparables, ou aucune différence comptée = « écarts non comptés », jamais trois zéros.",
+   "piege": true
+  },
+  {
+   "cas": "Journal validé, entrée absente ou périmée au passage suivant (banque, classement, relevés, ouverture) ou moteur en erreur.",
+   "attendu": "L'erreur est dite par son code, aucune des trois clés n'est écrasée, y compris par le raccourci qui réécrit seulement les cases : aujourd'hui le journal serait remplacé par l'erreur.",
+   "piege": true
+  },
+  {
+   "cas": "Journal vivant changé, effacé ou en erreur alors que la fiche existe (écriture hors programme, ou validation arrivée pendant un calcul).",
+   "attendu": "Faux = clé absente, journal en erreur, écritures d'une autre empreinte, ou calculs des trois clés nuls ou différents ; rien d'autre n'est comparé à la copie (une comparaison « fec-absent » est normale). Remis depuis la copie, dans l'ordre de finir (cases « à recalculer », puis les trois clés, puis relecture), les trois clés sous leur calcul, avant tout calcul ; code « journal-valide-remis » ; passage suivant normal.",
+   "piege": true
+  },
+  {
+   "cas": "Écriture coupée entre les trois clés : le journal est le bon, les cases disent « à recalculer ».",
+   "attendu": "Trois clés pas du même calcul : remises depuis la copie, même code.",
+   "piege": true
+  },
+  {
+   "cas": "Validation arrivée pendant le calcul : fiche absente au début, présente juste avant l'écriture.",
+   "attendu": "Fiche relue juste avant l'écriture : écritures différentes = refus, rien d'écrit.",
+   "piege": true
+  },
+  {
+   "cas": "Validation arrivée entre cette relecture et l'écriture.",
+   "attendu": "Fiche relue après toute écriture, celle des cases seules comprise : si les écritures rangées ne sont pas les validées, remises depuis la copie, code « journal-valide-remis ».",
+   "piege": true
+  },
+  {
+   "cas": "Fiche présente mais illisible (null, autre version, autre entité, autre année, clé d'une autre forme).",
+   "attendu": "Erreur « journal-valide-illisible » avant tout calcul, rien d'écrit ; jamais traitée comme absente.",
+   "piege": true
+  },
+  {
+   "cas": "Copie absente, changée, ou d'empreinte ou de nombre différents de la fiche.",
+   "attendu": "Erreur « journal-valide-illisible », rien d'écrit, rien remis.",
+   "piege": true
+  },
+  {
+   "cas": "Remise en place refusée par la porte (sauvegarde de plus de 26 heures) ou écriture ratée.",
+   "attendu": "« ecriture-refusee » ou « ecriture-ratee », jamais annoncé remis.",
+   "piege": true
+  },
+  {
+   "cas": "Fiche de 2025 et passage de 2026, ou fiche d'une société.",
+   "attendu": "Sans effet : la clé porte l'entité et l'exercice.",
+   "piege": true
+  },
+  {
+   "cas": "Après un refus, le robot (compta/preuves/journal-message.js, dans ce lot).",
+   "attendu": "Trois codes neufs dans la liste fermée (« journal-fige-refuse », « journal-valide-remis », « journal-valide-illisible ») et une ligne en nombres : nouvelles, disparues, changées. Écart bloquant. Après « journal-fige-refuse », la forme du FEC se calcule quand même, sur le journal validé toujours en place ; après les deux autres codes, elle attend le passage suivant. La liste RANGE_AVEC_ECRITURES, figée par un essai, ne change pas : le refus est ajouté à part dans journalRange.",
+   "piege": true
+  },
+  {
+   "cas": "Champ « biens » des lignes, ajouté par le lot « biens » (liste des logements d'une ligne).",
+   "attendu": "Connu de compta/faits/validation.js comme une preuve : aucune écriture de correction pour lui seul ; sinon les nombres du refus manqueraient, et la correction et la clôture jugeraient le journal validé illisible.",
+   "piege": true
+  },
+  {
+   "cas": "Lecture de la fiche ratée après l'écriture.",
+   "attendu": "« lecture-ratee » : la réponse ne dit pas « rien d'écrit » ; le passage suivant contrôle le journal vivant avant tout calcul et le remet s'il le faut.",
+   "piege": true
+  },
+  {
+   "cas": "Journal validé refusé : grand livre, écran « sans justificatif », cases.",
+   "attendu": "Le grand livre montre le journal validé ou « à recalculer » ; les deux autres disent « à recalculer », comme aujourd'hui quand un choix a changé après le calcul. Aucun montant faux. Le texte « validé, correction nécessaire » viendra avec le bouton.",
+   "piege": true
+  },
+  {
+   "cas": "Base qui rend les clés d'un objet dans un autre ordre, ou valeurs relues depuis JSON.",
+   "attendu": "Même empreinte : écritures comparées après un aller-retour JSON, clés triées.",
+   "piege": true
+  },
+  {
+   "cas": "Lecture par etatGel des sociétés, avec l'entité « LMNP ».",
+   "attendu": "Pas employée pour la location meublée : etatGelLmnp seul la lit. etatGel y répond « journal validé modifié » (aucune liste d'écritures à la racine), donc jamais « non validé ».",
+   "piege": true
+  },
+  {
+   "cas": "Étapes suivantes : correction (e3) et clôture (e5) sur le journal validé rendu par ce module.",
+   "attendu": "Lu tel quel : proposerCorrections et jugerCloture acceptent l'état rendu, essai avec les deux vrais modules.",
+   "piege": true
+  },
+  {
+   "cas": "Champ futur du journal nommé comme un montant mais qui n'est pas un entier (la base des faits le refuse).",
+   "attendu": "Sans effet : les trois valeurs sont gardées en texte. La comparaison de 2025 a déjà un tel champ (lu en base le 24/12).",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Fiche, copie ou clé illisible : « journal-valide-illisible », rien d'écrit.",
+  "service_sature": "Lecture de la fiche ou de la copie ratée : « lecture-ratee », rien d'écrit, jamais « pas validé » ; écriture ratée : « ecriture-ratee ».",
+  "donnee_absente": "Seule une clé de fiche absente veut dire « pas validé » ; copie absente : « journal-valide-illisible »."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent acb961df83c4e30a9 (neuf), après un premier « non » de a6a36fa6476c789b8",
+  "verdict": "pro",
+  "avis": "Premier avis « non » : la forme du FEC n’aurait pas suivi après un refus, codes et nombres non dits, copie incomplète ; repris. Second avis « pro » : sans fiche rien ne change, aucun journal validé perdu ni modifié. Ses quatre points moyens (champ « biens », définition du journal vivant faux, liste figée des codes, ordre de la remise) sont écrits dans les cas."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "journal-fige-1 (sociétés) sur main ; journal-corrections-2 et cloture-exercice-1 relus « pro »."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Module et essai neufs. Dans api/_compta_journal_lmnp.js, seulement le début de « ranger » et « finir » : le fil « Refaire l'appli compta de zéro » a répondu le 24/12, 9 h 42 UTC, que son lot « biens » n'y touche pas ; il ajoute un champ « biens » aux lignes, que ce lot ajoute aussi à compta/faits/validation.js. compta/preuves/journal-message.js et config/forme-journaux.json : quelques codes. compta/preuves/journal-lmnp.js et journal-fige.js pas touchés."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lecture seule en base le 24/12 : forme et taille des trois clés de 2025 (environ 1,7 million de caractères), aucune fiche de validation. Aucune écriture."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Bloquer le robot à tort : sans fiche, rien ne change, et aucune fiche n'existe. Transfert : copie et journal relus une fois par passage, seulement pour une année validée."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; les trois clés gardent leur forme ; une copie déjà rangée ne gêne rien."
+  }
+ },
+ "hors_lot": [
+  "Route et bouton de validation (rangent la copie, puis la fiche, puis relisent le journal vivant et appellent la remise exportée par ce module si besoin).",
+  "Rangement des corrections (e3) et de la clôture (e5) ; après un refus le nouveau calcul n'est gardé nulle part : le lot qui branchera e3 le refera ou le rangera à part.",
+  "Texte d'écran pour un journal validé dont le recalcul est refusé (grand livre compris).",
+  "Verrou du choix « sans justificatif » sur une année validée."
+ ]
+}
