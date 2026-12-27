@@ -1,0 +1,213 @@
+{
+ "lot": "reprise-n1-1",
+ "objet": "Juger si un à-nouveau 2025 d'une société est repris des comptes N-1 approuvés",
+ "auteur": "fil Mettre la référence compta dans le dépôt",
+ "relecteur": "agents a613acc5aff896041 puis ad2422864c5baf721 (pro), indépendants, lecture seule",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "Première relecture du code (agent ac4fe554e57c6ccd9) : une liste de pièces contraires illisible était ignorée, et la plaquette d'une autre société au même capital laissait reprendre deux lignes. Les deux refus sont écrits, avec leurs essais ; les sept autres remarques aussi."
+  }
+ ],
+ "regles_comptables": "aucune : règle nouvelle écrite et jugée par un module pas encore branché, citée en attente ; aucun calcul en ligne ne change",
+ "regles_en_attente": [
+  {
+   "id": "a-nouveau-repris-bilan-approuve",
+   "raison": "jugée par compta/preuves/reprise-n1.js, pas encore branchée dans les journaux des sociétés : lot suivant"
+  }
+ ],
+ "base": "f3ee98995834fcd27b92965d332f8f3e94d4fd5f",
+ "relu": "6515ea733d5eebb4e03c4bdf9558bc06b55f6646",
+ "rapport": "docs/lots/LOT-reprise-n1-1-relecture.md",
+ "rapport_sha256": "4dcc2de1721c96ce4582c0af3f98d8307fdb6a46804f3172060fad5293d78e5e",
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 24/12/2026 (règle 7 bis de docs/REFERENCE.md, copie au lot suivant) : les soldes de départ de 2025 sont repris des comptes 2024 signés, sans rechercher tous les vieux papiers",
+    "fait": true,
+    "preuve": "compta/preuves/reprise-n1.js ; tests/reprise-n1.test.js : un essai par condition"
+   },
+   {
+    "demande": "Statut « repris-n-1 » (repris de 2024), affiché et compté à part, jamais dit « prouvé »",
+    "fait": false,
+    "raison": "le module donne le statut et le nombre à part ; l'affichage et le compte à part dans les journaux viennent au branchement (lot suivant)"
+   },
+   {
+    "demande": "Un solde différent des comptes 2024 signés bloque toujours",
+    "fait": true,
+    "preuve": "compta/preuves/reprise-n1.js ; tests/reprise-n1.test.js : un essai par condition"
+   },
+   {
+    "demande": "Les lignes de fournisseurs et de clients dont seule la somme est imprimée restent bloquantes tant que leur détail n'est pas égal",
+    "fait": true,
+    "preuve": "compta/preuves/reprise-n1.js ; tests/reprise-n1.test.js : un essai par condition"
+   },
+   {
+    "demande": "Mêmes conditions pour les deux sociétés",
+    "fait": true,
+    "preuve": "compta/preuves/reprise-n1.js ; tests/reprise-n1.test.js : un essai par condition"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Compte seul dans sa case du bilan (capital, réserve légale, autres réserves, résultat), case égale à l'euro, PV lu et approuvé",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : capital, réserve et résultat repris ; aucun « prouve » dans la réponse"
+   },
+   {
+    "cas": "Six participations dans la même case, chacune imprimée sur sa ligne du Détail de l'Actif",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : les participations sont reprises chacune sur sa ligne (deux dans l'essai)"
+   },
+   {
+    "cas": "Comptes courants d'associés de sens contraires : débiteurs à l'actif, créditeurs au passif, chacun imprimé dans sa section",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : débiteur jugé à l'actif, créditeur au passif ; la même ligne imprimée dans l'autre section ne suffit pas"
+   },
+   {
+    "cas": "Immobilisation et son amortissement : l'amortissement est imprimé entre parenthèses, dans une autre case que le brut",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : brut et amortissement repris ; amortissement imprimé sans parenthèses refusé"
+   },
+   {
+    "cas": "Report à nouveau débiteur : au passif, montant négatif imprimé entre parenthèses",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : seul dans sa case : repris ; ligne entre parenthèses : repris ; même ligne sans parenthèses : à prouver"
+   },
+   {
+    "cas": "Plusieurs comptes de TVA et de dettes sociales dans la même case, tous imprimés",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : repris ; une ligne de TVA ou de dette absente du détail : à prouver"
+   },
+   {
+    "cas": "Deux fournisseurs (ou deux clients) sous le même compte général : seule la somme est imprimée",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : les deux tiers à prouver avec leur raison ; les autres comptes de la case restent repris"
+   },
+   {
+    "cas": "Un seul fournisseur sous le compte général, à côté des factures non parvenues dans la même case ; la plaquette écrit « collectif fournisseurs » avec un mot de plus que le FEC",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : repris avec le pluriel et le sens ; un autre mot est refusé"
+   },
+   {
+    "cas": "Comptes de banque et placement suivis par un relevé, dans la même case que les intérêts courus",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : banque « non-jugee » ; intérêts courus repris sur leur ligne, à prouver si elle diffère"
+   },
+   {
+    "cas": "Compte renommé entre le cabinet et l'appli (réglage « reprise »)",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : comparé sous l'ancien numéro, rendu sous le nouveau"
+   },
+   {
+    "cas": "Deux comptes du cabinet renommés vers le même compte de l'appli, un seul égal au bilan",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : l'un ou l'autre faux : les deux lignes à prouver ; un des deux absent du journal : à prouver"
+   },
+   {
+    "cas": "Deux comptes de la même case faux de montants opposés : la case est égale, les lignes ne le sont pas",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : les deux à prouver ; c'est aussi l'essai et la panne de la règle dans tests/regles-choix.json"
+   },
+   {
+    "cas": "Montant imprimé seulement dans la colonne de l'année d'avant (compte soldé, variation de cent pour cent), égal par hasard au montant attendu",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : variation de cent pour cent imprimée de deux façons : à prouver"
+   },
+   {
+    "cas": "Nombres collés dans le texte : le montant attendu suivi de trois chiffres peut être le début d'un nombre plus grand",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : accepté si c'est le seul doute de la case et que tout le reste est trouvé, ou si le nombre plus grand dépasse le total égal de la case, sans montant négatif dans la case ni ligne négative inexpliquée dans la section ; sinon à prouver"
+   },
+   {
+    "cas": "Deux comptes au même libellé et au même montant dans la même section, imprimés une seule fois",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : une seule ligne : aucun ; deux lignes : les deux"
+   },
+   {
+    "cas": "Même libellé en participation et en compte courant, montants différents, dans la même section",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : chacun trouvé par son libellé et son montant"
+   },
+   {
+    "cas": "Libellé court qui commence comme un autre (TVA et TVA sur factures)",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : la ligne « TVA sur factures » ne compte pas pour « TVA »"
+   },
+   {
+    "cas": "À-nouveau du journal différent du solde du FEC N-1, ou ligne du journal sans compte au FEC",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : « différent du FEC de l'exercice précédent » dans les deux cas"
+   },
+   {
+    "cas": "Compte du FEC N-1 avec un solde, absent des à-nouveaux du journal",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : dit dans les manques"
+   },
+   {
+    "cas": "Case imprimée au bilan N-1 sans aucun à-nouveau, ou case différente",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : les deux dites dans les écarts ; les comptes de la case différente à prouver"
+   },
+   {
+    "cas": "Compte sans case unique, ou case absente, non lue ou non comparée",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : case absente, case illisible et compte sans case : à prouver, chacun avec sa raison"
+   },
+   {
+    "cas": "Compte seul dans sa case égale, mais ligne du Détail à son libellé avec un autre montant",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : à prouver, raison « autre montant », aussi quand le nombre est collé au libellé, précédé d'un tiret ou absent ; sans aucune ligne à son libellé, il est repris"
+   },
+   {
+    "cas": "Montant attendu suivi d'un chiffre ou d'une virgule collés (attendu quinze, imprimé cent cinquante), ou ligne imprimée qui convient à deux comptes de libellés différents",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : cinq formes refusées (chiffre, virgule, sans espace, espace dans le nombre, signe moins) ; trois formes propres acceptées"
+   },
+   {
+    "cas": "Montant de moins d'un demi-euro, imprimé zéro ou rien",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : à prouver, raison « moins d'un demi-euro »"
+   },
+   {
+    "cas": "PV absent, non signé, d'un autre exercice ou au résultat différent",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : PV absent, refusé, d'un autre exercice ou illisible : zéro reprise, raison du PV. La signature et le résultat sont jugés par affectationN1, dont ce module lit le statut"
+   },
+   {
+    "cas": "Plaquette absente, deux plaquettes, plaquette d'une autre société (cases différentes), page de détail d'un autre exercice, texte coupé ou d'un autre document que la liasse lue",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : onze pannes et la plaquette d'une autre société au même capital (total du bilan différent) : zéro reprise à chaque fois. Plus sévère que la fiche : un total du bilan différent ou non lu refuse tout ; une page d'un autre exercice ou un texte coupé refuse tout, même les comptes seuls dans leur case"
+   },
+   {
+    "cas": "Compte 47 (attente), compte des classes 6 à 9 ; et compte 467 (débiteurs et créditeurs divers), qui n'est pas un compte 47",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : 47 et classe 6 refusés avec leur raison ; 467 repris sur sa ligne"
+   },
+   {
+    "cas": "Une pièce lue contredit le solde (compte signalé par l'appelant)",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : à prouver avec la raison de la pièce ; liste illisible : zéro reprise"
+   },
+   {
+    "cas": "Solde N-1 illisible (montant non entier) ou libellé du compte absent du FEC",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : à prouver ; dix-sept entrées illisibles sans exception, zéro reprise"
+   },
+   {
+    "cas": "Ouverture d'un exercice après 2025",
+    "fait": true,
+    "preuve": "tests/reprise-n1.test.js, réussi le 27/12 : 2024, 2026 et année absente : zéro reprise"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/reprise-n1.test.js : Jeu, texte ou ligne de forme inattendue : aucune ligne reprise, raison dite ; le module ne lève jamais d'exception",
+   "service_sature": "sans objet : module pur, aucune lecture ni écriture ; l'appelant du lot suivant dira une lecture ratée",
+   "donnee_absente": "tests/reprise-n1.test.js : FEC, PV, plaquette ou texte absent : toutes les lignes restent « a-prouver » avec la raison de ce qui manque"
+  },
+  "tests": "le 27/12/2026 : suite complète sur 5981711b, dix mille trois cent quarante-deux réussis, un échec corrigé en une ligne ; sur 6515ea733d5eebb4e03c4bdf9558bc06b55f6646, cet essai et ceux du module relancés, 0 échec",
+  "retour_arriere": "git revert ; module non branché, rien écrit en base",
+  "controle_en_ligne": "aucun : module non branché ; à contrôler au branchement, sur le journal de chaque société"
+ }
+}
