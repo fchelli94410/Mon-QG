@@ -1,0 +1,120 @@
+{
+  "lot": "sejours-nuits-1",
+  "demande": [
+    "Le loyer d'un séjour à cheval sur deux années est partagé par nuits : chaque année ne compte que ses nuits (oui de Franck le 24/12/2026).",
+    "Premier petit lot demandé par le coordinateur le 27/12/2026 : seulement les séjours de l'autre profil, où se trouve le seul cas réel de 2025 ; le profil principal Airbnb puis Abritel sont deux lots suivants.",
+    "La règle, sa référence et ses essais bloquants changent dans le même lot.",
+    "Coordinateur, 27/12/2026 : reprise du lot sejours-autre-profil-1 sous un nouveau nom, ses deux refus et leur raison dits clairement, chaque phrase du fichier des essais de règles relue face au texte officiel et au code, un relecteur neuf, une seule relecture complète."
+  ],
+  "existant": "Reprise du lot sejours-autre-profil-1, arrêté le 27/12/2026 après DEUX REFUS du relecteur du code, tous deux sur des phrases de tests/regles-choix.json, le calcul étant jugé juste : (1) « aucune écriture au 487 n'est codée » était faux, l'ancien calcul abandonné en écrit une ; (2) « le séjour reste entier dans le produit » était faux pour Airbnb et l'autre profil, vrai pour Abritel seulement. Même code, phrases relues une à une et précisées. Le partage par nuits existe à la clôture (compta/preuves/regularisation.js, calcul partDe). À l'ouverture, compta/preuves/journal-autre-profil.js écrit le séjour en entier avec la raison « nuits d'un autre exercice comprises… ». Tous les cas ci-dessous ont été joués sur le code actuel (12115b9f) avec des montants inventés : aucun séjour à cheval n'est partagé, chacun est écrit en entier « à prouver » ou écarté ; les séjours entièrement dans l'exercice sont reliés. Cherché dans compta/, api/, config/, tests/ et docs/REFERENCE.md.",
+  "preuve_de_fin": "Essais rouges puis verts pour chaque cas ; npm test à 0 échec ; en ligne, le seul séjour de 2025 concerné (deux nuits, une par année) n'a plus que sa nuit de 2025 en loyer et en commission, aucun autre montant du journal ne change, et seule la lettre de son versement peut disparaître.",
+  "cas_reels": [
+    {
+      "cas": "Récapitulatif Booking de l'autre profil : séjour de deux nuits, arrivé le 31 décembre d'avant, parti le 2 janvier, versé en entier en janvier et retrouvé en banque",
+      "attendu": "Aujourd'hui écrit en entier, à prouver. Ensuite : une écriture à la date de fin, moitié du brut au loyer, moitié du net au compte de la plateforme, commission = la différence. Loyer et commission reliés ; l'écriture elle-même « a-prouver » ; la ligne du compte de la plateforme reste à prouver, raison « séjour partagé par nuits : la part des nuits d'avant reste au compte de la plateforme, à prouver » ; famille incomplète avec cette raison ; prouvees n'augmente pas (l'écriture n'est pas prouvée en entier), brut_prouve augmente de la part de loyer reliée",
+      "piege": false
+    },
+    {
+      "cas": "Même séjour, tout doute de paiement (versement introuvable en banque, ambigu, illisible, absent, différent de la somme de ses lignes, daté d'un autre exercice), taxe du couple à prouver, ou versements du profil principal non lus",
+      "attendu": "Partagé aussi ; les trois lignes restent à prouver avec les raisons d'aujourd'hui, sauf « nuits d'un autre exercice comprises », qui n'est plus vraie",
+      "piege": true
+    },
+    {
+      "cas": "Séjour Airbnb de l'autre profil, trois nuits avant le 1er janvier et deux après, versé dans l'exercice",
+      "attendu": "Même partage par la même fonction : deux cinquièmes du brut et du net. La part d'avant reste au crédit du 467 : l'écart avec la somme due peut sortir en « plateformes-solde-different », ce qui est juste et jamais masqué",
+      "piege": false
+    },
+    {
+      "cas": "Brut ou net impair au centime",
+      "attendu": "Part de l'exercice = total moins la part arrondie des nuits d'avant, arrondie comme au 418 par la même fonction : les deux années redonnent le total au centime, l'écriture est équilibrée, la commission jamais négative",
+      "piege": true
+    },
+    {
+      "cas": "Séjour à cheval sur l'ouverture, versé avant le 1er janvier",
+      "attendu": "Partagé, les trois lignes à prouver avec la raison d'aujourd'hui « versement hors de l'exercice » ; aucune écriture au 487",
+      "piege": true
+    },
+    {
+      "cas": "Séjour parti le 1er janvier",
+      "attendu": "Écarté comme aujourd'hui, « séjour entièrement de l'exercice précédent »",
+      "piege": true
+    },
+    {
+      "cas": "Séjour arrivé le 1er janvier, ou entièrement dans l'exercice",
+      "attendu": "Écriture inchangée au centime, mêmes statuts",
+      "piege": true
+    },
+    {
+      "cas": "Séjour versé avant le 31 décembre et fini après, ou qui couvre l'ouverture et la clôture",
+      "attendu": "Écarté et listé comme aujourd'hui, jamais partagé",
+      "piege": true
+    },
+    {
+      "cas": "Séjour Airbnb de 28 nuits ou plus, ou même numéro sur plusieurs lignes de séjour de l'export, toutes années",
+      "attendu": "Jamais partagé : écrit en entier, à prouver, avec les raisons d'aujourd'hui. Le seuil de 28 nuits est celui de la clôture, lu au même endroit, Airbnb seulement ; un séjour Booking de 28 nuits ou plus sur une seule ligne est partagé",
+      "piege": true
+    },
+    {
+      "cas": "Ligne qui porte son propre doute : statut hors liste, réservation annulée, régularisation, somme reprise, taxe Booking imprimée à zéro, versement qui contient un dépôt de garantie, dates inattendues",
+      "attendu": "Jamais partagée : écrite en entier, à prouver, raisons d'aujourd'hui gardées. Résolution positive du même numéro qu'un séjour : la ligne de résolution reste entière, le séjour est partagé",
+      "piege": true
+    },
+    {
+      "cas": "Ligne sans numéro de réservation, ou net nul ou négatif, à cheval sur l'ouverture",
+      "attendu": "Jamais partagée : traitement d'aujourd'hui, raison « nuits d'un autre exercice comprises… » gardée",
+      "piege": true
+    },
+    {
+      "cas": "Dates illisibles, net différent de brut moins commission, même numéro Booking sur deux lignes, séjour déjà au 418 ou déjà lu sur le profil principal",
+      "attendu": "Écarté et listé avec sa raison, comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Versement qui paie le séjour partagé et un autre séjour",
+      "attendu": "L'autre séjour reste relié ; le versement perd sa lettre, sa somme n'étant plus nulle ; aucune ligne de banque ne change de statut, car aujourd'hui déjà un groupe qui contient une ligne à prouver ne prouve pas la banque",
+      "piege": true
+    },
+    {
+      "cas": "Totaux de contrôle de la famille",
+      "attendu": "La part d'avant est dans une liste à part, nuits_avant (source, brut, net, nuits d'avant, nuits du séjour), vide sans partage et sur une famille refusée ; brut lu = brut écrit + brut écarté + bruts de nuits_avant ; brut_a_cheval ne compte plus que les séjours à cheval écrits en entier",
+      "piege": true
+    },
+    {
+      "cas": "Profil principal Airbnb, Abritel, factures Booking du mois et 418 de clôture",
+      "attendu": "Aucun montant, statut ni texte ne change dans ce lot ; le 418 est calculé par la fonction commune et donne les mêmes montants",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Montant ou date illisible : la ligne reste écartée ou entière « à prouver » comme aujourd'hui, jamais une part calculée sur une valeur devinée",
+    "service_sature": "sans objet : fonctions pures, aucune lecture de la base ni d'un service dans ce lot",
+    "donnee_absente": "Jeu « taxe-tva », pièces ou classement absents : famille refusée ou absente comme aujourd'hui, liste nuits_avant vide ; aucune part n'est écrite"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent ad9da9e30a36724b8",
+    "verdict": "pro",
+    "avis": "28 scénarios joués sur le code actuel, aucun point bloquant ; ses huit remarques sont reprises : écart possible de la somme due pour Airbnb, tout doute de paiement, séjour au 418 ou déjà lu, résolution du même numéro, statut de l'écriture, phrase « existant », copie de la référence refaite par son programme, forme déclarée champ par champ. Avis donné avant le code du lot d'origine ; cas réels et pannes recopiés sans changement ici"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "oui de Franck sur le partage par nuits (24/12/2026) ; signal du coordinateur le 27/12/2026 ; en base, un seul séjour de 2025 concerné ; lot export-booking-2026-1, qui touche le même fichier, déjà pris comme départ"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "fil des recettes et de la TVA et fil Pinel interrogés le 27/12/2026 : aucun lot en cours sur ces fichiers ; départ d'origin/recette 12115b9f ; fusion refaite si ces fichiers changent avant l'envoi"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "dates, brut et net de chaque séjour déjà rangés en base (jeu « taxe-tva ») ; essais sur montants inventés"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "seules les écritures d'un séjour de l'autre profil commencé avant le 1er janvier changent. Fichiers : journal-autre-profil.js (version relevée à 5), regularisation.js et sejours-a-recevoir.js (fonction de partage et seuil exportés, calcul inchangé), config/forme-journaux.json (nuits_avant et chacun de ses champs), config/decisions-compta.json, docs/REFERENCE.md (refait par scripts/feuille-de-route.mjs, jamais à la main). Essais existants à changer, aucun retiré : compta-lot-arles-brut-1 (à cheval sur l'ouverture), compta-lotA77n (version), compta-lot51e et regles-choix.json (parties de la règle), regles-reference.json. Montants du 418 de compta-lotA24b inchangés"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; la version du module change, donc le journal est recalculé comme avant ; rien n'est supprimé en base"
+    }
+  }
+}

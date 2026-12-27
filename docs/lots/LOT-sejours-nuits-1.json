@@ -1,0 +1,135 @@
+{
+ "lot": "sejours-nuits-1",
+ "auteur": "fil Claude « Avancer quand un papier manque »",
+ "relecteur": "agent adc1150646673ac86",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "44793a59596bf0d25c22c3430cfafc488feb2c73",
+ "relu": "f290672ea0e5a21723f7c19b8608969674be2fe2",
+ "refus": [
+  {
+   "raison": "Reprise du lot sejours-autre-profil-1, arrêté après DEUX REFUS du relecteur du code, qui comptent et ne sont pas cachés par le nouveau nom : (1) tests/regles-choix.json disait « aucune écriture au 487 n'est codée », faux : l'ancien calcul abandonné en écrit une et l'extourne ; (2) la correction disait « le séjour reste entier dans le produit », faux pour Airbnb et l'autre profil, vrai pour Abritel seulement, et l'extourne du 418 était mal décrite. Calcul jugé juste les deux fois. Aucun refus sous le nouveau nom"
+  }
+ ],
+ "rapport": "docs/lots/LOT-sejours-nuits-1-relecture.md",
+ "rapport_sha256": "ce2af34e1e3757a79619f5cc647c6efcee26b60b65169bfa5a29e183ae04290e",
+ "regles_comptables": [
+  "lmnp-sejours-a-cheval"
+ ],
+ "changements_methode": [
+  {
+   "id": "lmnp-sejours-a-cheval",
+   "raison": "Franck a validé le 24/12/2026 le partage du loyer par nuits entre deux exercices ; avant, l'ouverture n'était pas traitée et le séjour restait entier dans l'exercice de sa fin",
+   "effet": "un seul séjour de 2025 concerné, chiffré en base au contrôle en ligne (journal rangé, nuits_avant) : sa part de nuits d'avant sort du loyer et de la commission de 2025 ; aucun autre montant ne change"
+  }
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Le loyer d'un séjour à cheval sur deux années est partagé par nuits : chaque année ne compte que ses nuits (oui de Franck le 24/12/2026).",
+    "fait": true,
+    "preuve": "tests/compta-lot-arles-brut-1.test.js, sept essais neufs ; pour les séjours de l'autre profil seulement ; profil principal : lots suivants, dits dans la règle"
+   },
+   {
+    "demande": "Premier petit lot demandé par le coordinateur le 27/12/2026 : seulement les séjours de l'autre profil, où se trouve le seul cas réel de 2025 ; le profil principal Airbnb puis Abritel sont deux lots suivants.",
+    "fait": true,
+    "preuve": "Seuls l'export Airbnb de l'autre profil et ses récapitulatifs Booking sont partagés ; le profil principal n'est pas modifié"
+   },
+   {
+    "demande": "La règle, sa référence et ses essais bloquants changent dans le même lot.",
+    "fait": true,
+    "preuve": "config/decisions-compta.json (lmnp-sejours-a-cheval), docs/REFERENCE.md règle 11 refaite par son programme, tests/regles-choix.json et tests/regles-reference.json, chaque essai rouge avec sa panne"
+   },
+   {
+    "demande": "Coordinateur, 27/12/2026 : reprise du lot sejours-autre-profil-1 sous un nouveau nom, ses deux refus et leur raison dits clairement, chaque phrase du fichier des essais de règles relue face au texte officiel et au code, un relecteur neuf, une seule relecture complète.",
+    "fait": true,
+    "preuve": "Nouveau nom, deux refus dits dans la fiche et dans « refus », phrases comparées au BOI-BIC-BASE-20-10 § 140 et au code (neuf textes précisés), relecteur neuf : pro"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Récapitulatif Booking de l'autre profil : séjour de deux nuits, arrivé le 31 décembre d'avant, parti le 2 janvier, versé en entier en janvier et retrouvé en banque",
+    "fait": true,
+    "preuve": "Essai « deux nuits, une par année » : moitié du brut et du net, commission par différence, loyer et commission reliés, compte de la plateforme à prouver avec la raison dite, écriture « a-prouver », prouvees inchangé, brut_prouve = la part"
+   },
+   {
+    "cas": "Même séjour, tout doute de paiement (versement introuvable en banque, ambigu, illisible, absent, différent de la somme de ses lignes, daté d'un autre exercice), taxe du couple à prouver, ou versements du profil principal non lus",
+    "fait": true,
+    "preuve": "Essai « doute de paiement… » : introuvable, ambigu, taxe du couple, versement d'avant ou d'après l'exercice, profil principal non lu : partagé, trois lignes à prouver, la raison « nuits d'un autre exercice » a disparu. Versement illisible, absent ou différent de la somme de ses lignes : joué par un script à part pour le lot d'origine, même calcul, pas rejoué ici"
+   },
+   {
+    "cas": "Séjour Airbnb de l'autre profil, trois nuits avant le 1er janvier et deux après, versé dans l'exercice",
+    "fait": true,
+    "preuve": "Essai « trois nuits avant et deux après » : deux cinquièmes du brut et du net ; écart de la somme due non joué, calcul non touché"
+   },
+   {
+    "cas": "Brut ou net impair au centime",
+    "fait": true,
+    "preuve": "Même essai : quatre couples de montants, deux durées : les deux parts redonnent le total, écriture équilibrée, commission jamais négative ; montants du 418 (compta-lotA24b) inchangés"
+   },
+   {
+    "cas": "Séjour à cheval sur l'ouverture, versé avant le 1er janvier",
+    "fait": true,
+    "preuve": "Essai « doute de paiement… », versement du 31 décembre d'avant : partagé, trois lignes à prouver, raison « hors de l'exercice », aucun compte 487"
+   },
+   {
+    "cas": "Séjour parti le 1er janvier",
+    "fait": true,
+    "preuve": "Essai « fini le 1er janvier ou avant : écarté » : inchangé"
+   },
+   {
+    "cas": "Séjour arrivé le 1er janvier, ou entièrement dans l'exercice",
+    "fait": true,
+    "preuve": "Essai « arrivée le 1er janvier… » : écriture entière, trois lignes reliées, liste nuits_avant vide"
+   },
+   {
+    "cas": "Séjour versé avant le 31 décembre et fini après, ou qui couvre l'ouverture et la clôture",
+    "fait": true,
+    "preuve": "Même essai : écarté « à cheval sur la clôture », dans les deux cas"
+   },
+   {
+    "cas": "Séjour Airbnb de 28 nuits ou plus, ou même numéro sur plusieurs lignes de séjour de l'export, toutes années",
+    "fait": true,
+    "preuve": "Essai « Airbnb de 28 nuits… » : 28 nuits en entier, 27 partagé ; deux lignes du même numéro, y compris une d'une autre année : en entier ; Booking de 28 nuits partagé"
+   },
+   {
+    "cas": "Ligne qui porte son propre doute : statut hors liste, réservation annulée, régularisation, somme reprise, taxe Booking imprimée à zéro, versement qui contient un dépôt de garantie, dates inattendues",
+    "fait": true,
+    "preuve": "Essai « doute de la ligne… » : statut, annulation, somme reprise, taxe à zéro, dépôt de garantie : en entier, raisons gardées ; résolution positive entière à côté du séjour partagé"
+   },
+   {
+    "cas": "Ligne sans numéro de réservation, ou net nul ou négatif, à cheval sur l'ouverture",
+    "fait": true,
+    "preuve": "Même essai : numéro absent, net nul : en entier avec la réserve d'aujourd'hui"
+   },
+   {
+    "cas": "Dates illisibles, net différent de brut moins commission, même numéro Booking sur deux lignes, séjour déjà au 418 ou déjà lu sur le profil principal",
+    "fait": true,
+    "preuve": "Essais du fichier inchangés pour dates et même numéro ; séjour au 418 rejoué pour le lot d'origine avec un séjour à cheval : écarté, liste vide"
+   },
+   {
+    "cas": "Versement qui paie le séjour partagé et un autre séjour",
+    "fait": true,
+    "preuve": "Essai « l'autre séjour du versement reste relié » : vu sur les écritures ; perte de la lettre lue dans lettrage-lmnp.js (somme différente de zéro), non rejouée"
+   },
+   {
+    "cas": "Totaux de contrôle de la famille",
+    "fait": true,
+    "preuve": "Contrôle « juste » appelé dans chaque nouvel essai : brut lu = écrit + écarté + nuits d'avant ; famille refusée : liste vide"
+   },
+   {
+    "cas": "Profil principal Airbnb, Abritel, factures Booking du mois et 418 de clôture",
+    "fait": true,
+    "preuve": "Fichiers du profil principal non touchés ; compta-lotA24b, A77h, A77rb, A26j-2 et A26j-3 verts sans changement"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lot-arles-brut-1.test.js, essais « dates illisibles » et « doute de la ligne » : écarté ou en entier, à prouver",
+   "service_sature": "sans objet : fonctions pures, aucune lecture",
+   "donnee_absente": "tests/compta-lot-arles-brut-1.test.js, familles absentes ou refusées : liste nuits_avant vide, rien d'écrit"
+  },
+  "tests": "npm test complet du 27/12/2026 sur 653766a9 : 10 801 essais, 10 548 réussis, 253 sautés, 0 échec",
+  "retour_arriere": "git revert du lot : la version du module change, le journal est recalculé comme avant ; rien n'est supprimé en base",
+  "controle_en_ligne": "en lecture seule, après le prochain calcul LMNP 2025 : le seul séjour concerné n'a plus que sa nuit de 2025 en loyer et commission, sa part d'avant est dans nuits_avant, aucun autre montant du journal ne change"
+ }
+}
