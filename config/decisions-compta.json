@@ -650,6 +650,19 @@
       "relecteur": "agent aca61c17cbf67b056 (expert-comptable)",
       "rapport": "docs/lots/LOT-FCI-72c-regle.md",
       "auteur": "fil Claude « Vérifier FCI 2025 » (règle d'origine : fil « Auditer ce qui est déjà fait »)"
+    },
+    {
+      "id": "societe-facture-soldant-408-tva",
+      "date": "2026-12-24",
+      "choix": "La facture reçue dans l'exercice par une société assujettie à la TVA solde les factures à recevoir (408) de l'ouverture auxquelles elle correspond ligne à ligne : fournisseur identifié par son numéro de TVA et nommé au 408, H.T. égal au centime, même taux, clôture de l'exercice précédent imprimée sur la facture. À la date de la facture : 408 au débit pour le T.T.C. provisionné ; compte de charge réglé au débit pour le H.T. des seules lignes non provisionnées ; 401 du fournisseur au crédit pour le T.T.C. de la facture ; la différence, qui est la TVA des lignes non provisionnées, au débit du compte d'attente 44586. La TVA provisionnée reste à ce compte. Aucune TVA n'est déduite par cette règle : pour une prestation de services sans option du prestataire pour les débits, le droit à déduction naît au paiement, qui n'est pas relié ici ; pour un bien ou une option pour les débits, il peut naître plus tôt, et la TVA déductible est alors incomplète, ce qui est dit. Garder cette TVA au 44586 après réception est une convention provisoire (l'intitulé du compte vise les factures non parvenues) : le total du 4458 et le résultat n'en sont pas changés. Si une ligne du 408 reste sans facture alors que la facture porte une ligne non reconnue, si l'égalité manque ou au moindre doute, rien n'est écrit et le 408 reste ouvert. Tout reste « à prouver ».",
+      "source": "PCG (règlement ANC n° 2014-03), version consolidée au 1er janvier 2026, art. 112-3 et art. 322-7 ; plan de comptes du PCG 2025 (art. 1121-1), comptes 408, 4458 et 44586 ; CGI art. 269-2-c et 271-I-2 (base, non lus) ; articles de fonctionnement des comptes 408 et 44 non lus",
+      "date_texte": "2026-01-01",
+      "passage": "(art. 112-3) « sans qu'il soit tenu compte de leur date de paiement ou d'encaissement »",
+      "premiere_annee": "2026",
+      "verdict": "pro",
+      "relecteur": "agent ad252ae0186c5725a (expert-comptable)",
+      "rapport": "docs/lots/LOT-fnp-tva-1-regle.md",
+      "auteur": "fil Claude « Auditer ce qui est déjà fait »"
     }
   ]
 }

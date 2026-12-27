@@ -21,9 +21,14 @@ import { configReleves, rangerClassementEntite } from '../api/_compta_faits_rele
 import { comptesDe } from '../api/_compta_journal.js';
 import { REGLES_JEU_RELEVES, VERSION_RELEVES } from '../compta/faits/releves.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
+import { journalDe } from '../compta/faits/journal.js';
 import compta from '../api/compta.js';
 import { DEPOT } from '../api/_config.js';
 import { ACCES_COMPTA, opAutorisee } from '../api/_compta_acces.js';
+
+// Lot fnp-tva-1 : ce réglage se sert des achats dès le premier exercice ouvert par une clé ; ici les achats servent d'exemple de pièce
+// sans aucun effet, donc essayée sans lui. Avec lui : tests/fnp-tva-1.test.js.
+delete /** @type {any} */ (journalDe('FCI')).fnp_tva;
 
 const req = createRequire(import.meta.url), JOURNAL = req('../config/journal-entites.json');
 const lire = (/** @type {string} */ f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
