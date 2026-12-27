@@ -104,7 +104,7 @@ export function rechercheDettes({ an, maintenant, comptes = COMPTES, suivantes, 
     listesDu[String(a)] = l && typeof l.maj === 'string' ? l.maj : null;
     if (!l) { dire('liste-absente', { detail: String(a) }); continue; }
     const fs = objet(l.valeur) && Array.isArray(l.valeur.fichiers) ? l.valeur.fichiers : null;
-    if (!fs || !fs.every((f) => objet(f) && typeof f.id === 'string')) { dire('liste-illisible', { detail: String(a) }); continue; }
+    if (!fs || !fs.every((f) => objet(f) && typeof f.id === 'string' && typeof f.nom === 'string' && typeof f.dossier === 'string')) { dire('liste-illisible', { detail: String(a) }); continue; }
     if (!fs.length) { dire('liste-vide', { detail: String(a) }); continue; }
     if (!fs.some((f) => dansAnnuel(f, a))) dire('liste-sans-dossier-annuel', { detail: String(a) });
     const maj = instant(l.maj);
@@ -122,7 +122,7 @@ export function rechercheDettes({ an, maintenant, comptes = COMPTES, suivantes, 
   for (const a of annees) {
     const r = ranges ? ranges[String(a)] : null;
     if (r == null) { dire('cles-rangees-non-lues', { detail: String(a) }); continue; }
-    if (!Array.isArray(r) || !r.every((g) => objet(g) && g.fichier != null)) { dire('cles-rangees-illisibles', { detail: String(a) }); continue; }
+    if (!Array.isArray(r) || !r.every((g) => objet(g) && g.fichier != null && Array.isArray(g.pieces))) { dire('cles-rangees-illisibles', { detail: String(a) }); continue; }
     for (const g of r) rangesPar.set(String(g.fichier), g);
   }
 

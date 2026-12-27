@@ -258,3 +258,12 @@ test('A77g6a-3 : 401 jamais en plus : 600 tirages inventés, avec et sans les pi
     for (const c of r1.comptes) { const c0 = r0.comptes.find((/** @type {any} */ x) => x.compte === c.compte); assert.ok(c.calcul === null ? c0.calcul === null : c0.calcul !== null && c.calcul <= c0.calcul, `tirage ${t} : calcul ${c.compte}`); }
   }
 });
+
+test('A77g6a-3 : liste dont un fichier n\'a pas de nom ou de dossier en texte, fichier rangé sans tableau de pièces : illisible, jamais close (1re relecture de A77g6a-3)', () => {
+  for (const x of [{ nom: null }, { nom: 12 }, { dossier: null }]) {
+    const r = R({ listes: { 2031: LISTE([F('f1'), F('f9', x)]), 2032: base().listes[2032] } });
+    assert.equal(r.close, false); assert.equal(avec(r, 'liste-illisible').detail, '2031');
+  }
+  const g = R({ ranges: { 2031: [G('f1', { pieces: 'x' })], 2032: [G('f2')] } });
+  assert.equal(g.close, false); assert.equal(avec(g, 'cles-rangees-illisibles').detail, '2031');
+});
