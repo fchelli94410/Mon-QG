@@ -1,6 +1,6 @@
 {
  "lot": "A77g6a-1",
- "code": "178980ea39cf7db58765cae1abd0f970e950d694",
+ "code": "ccbb5529b4b3a4721a50c931c8de7966cda915ad",
  "cas": [
   {
    "cas": "Papier scanné tard, daté après le seuil ou avant l'exercice, non rangé dans le dossier annuel de l'exercice",
@@ -70,7 +70,7 @@
   {
    "cas": "La même pièce rangée sous N et sous N+1 ; le même fichier copié sous un autre identifiant",
    "conforme": true,
-   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « même pièce sous N et N+1, ou même fichier copié sous un autre identifiant : une fois, la dette prouvée reste » : conforme."
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « même pièce sous N et N+1, ou même fichier copié sous un autre identifiant : une fois, la dette prouvée reste » : conforme. Essai « une pièce de N+1 ne crée jamais de dette » : débit partagé, une facture dite « récurrent » par N+1, l'autre reste à part, calcul du 401 inchangé."
   },
   {
    "cas": "Même fichier rangé sous N et sous N+1 avec des pièces différentes au même rang (même clé fichier#rang)",
@@ -150,7 +150,7 @@
   {
    "cas": "Montants, écritures et raisons du journal LMNP et de la liasse des vraies données, avant et après le lot",
    "conforme": false,
-   "resultat": "Non mesuré sur les vraies données : la comparaison du journal LMNP et de la liasse avant et après le lot demande un calcul complet hors dépôt, pas fait. Preuve seulement par les essais (dettes-cloture-4 sans pièces de N+1 : même dette qu'avant ; les pièces de N+1 ne font que retirer ou mettre à part). À mesurer au passage LMNP 2025 qui suit la mise en ligne (controle_en_ligne de la fiche)."
+   "resultat": "Non mesuré sur les vraies données : la comparaison du journal LMNP et de la liasse avant et après le lot demande un calcul complet hors dépôt, pas fait ; à faire AVANT l'envoi en recette. Preuve par les essais seulement : tests/g6a-recherche-dettes-1.test.js « dettes-cloture-4 sans pièces de N+1 : même dette qu'avant » et « une pièce de N+1 ne crée jamais de dette : débit partagé … » (les dettes gardées sont toujours une partie de celles prouvées sans les pièces de N+1)."
   },
   {
    "cas": "Vie privée : causes, détails et limites de la recherche",
