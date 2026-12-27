@@ -1,0 +1,115 @@
+{
+  "lot": "dotations-report-1",
+  "demande": [
+    "Dotations aux amortissements 2026 sans le fichier du cabinet, en petits morceaux, sur le tableau de début 2026 repris (lot tableau-report-1)",
+    "Un chiffre non prouvé par ses pièces reste « à prouver » : dotation calculée sur une base reprise = « à prouver », jamais « prouvée » ni « égale au cabinet »",
+    "Remarques MOYEN et FAIBLE de la relecture de tableau-report-1 : débit ou crédit absent ou négatif de l'ouverture refusé, sorties N-1 illisibles écrites « non lues », compte de classe 2 non numérique refusé, an vérifié",
+    "Limites écrites dans le résultat : sortie ou cession pendant N non traitée (dotation pleine), part privée non répartie, ligne « prouvée » en N-1 redevenue « à prouver », dotation comptable seulement (part déductible 39 C ailleurs) ; renvoyées aux lots suivants"
+  ],
+  "existant": "compta/preuves/tableau-reporte.js (tableau de début N, lignes valeur_centimes, amort_debut_centimes, duree, debut, statut « repris ») ; api/_compta_plan_amortissement.js › dotationTheorique, seule fonction de dotation (option joursReels, choix lmnp-prorata-jours de config/decisions-compta.json, utilisée par dotations-jours.js en 2025) ; dotations-jours.js plafonne au reste à amortir ; config/fin-lmnp.json › tableau_reporte (liste fermée) ; cherché par git grep : aucune dotation sans tableau du cabinet",
+  "preuve_de_fin": "Fonction pure non branchée (dans compta/preuves/tableau-reporte.js ou un module voisin), tests à 0 échec sur données inventées ; essai sur le vrai tableau repris : une dotation par ligne, plafonnée au reste, 0 pour les lignes finies, total « à prouver » égal à la somme des lignes, aucune « prouvée » ; montants gardés hors du dépôt",
+  "cas_reels": [
+    {
+      "cas": "Vraie ligne entrée avant N-1, amortie toute l'année N (ni début ni fin dans l'année)",
+      "attendu": "dotation = dotationTheorique en jours réels (valeur / durée), statut « a-prouver », raison « base-reprise-n-1 » ; dotation pleine en linéaire ordinaire (BOI-BIC-AMT-20-10), jours réels selon lmnp-prorata-jours, égale à valeur / durée ; valeur passée à dotationTheorique en euros (centimes / 100), un seul arrondi",
+      "piege": false
+    },
+    {
+      "cas": "Vraies lignes déjà entièrement amorties fin N-1 (reste 0)",
+      "attendu": "dotation 0, statut « a-prouver » (base reprise), comptées dans le total pour 0",
+      "piege": false
+    },
+    {
+      "cas": "Vraies lignes dont la durée finit pendant l'année N (dernière année)",
+      "attendu": "dotation = reste à amortir exactement (plafond), jamais plus ; amortissements de fin = valeur",
+      "piege": true
+    },
+    {
+      "cas": "Vraies lignes entrées en N-1 (deuxième année d'amortissement)",
+      "attendu": "dotation pleine en jours réels, plafonnée au reste",
+      "piege": false
+    },
+    {
+      "cas": "Lignes des équipements jetés en N-1 (sorties à prouver)",
+      "attendu": "dotation calculée comme les autres (aucune ligne retirée, aucun rapprochement par bien), limites « sorties-n-1-non-deduites » ou « sorties-n-1-non-lues » recopiées dans le résultat des dotations : total peut-être trop fort",
+      "piege": true
+    },
+    {
+      "cas": "Tableau refusé, absent, d'une autre année que N ou sans le statut « repris »",
+      "attendu": "aucune dotation, raison « tableau-non-repris » ou « tableau-autre-exercice », total null",
+      "piege": true
+    },
+    {
+      "cas": "Ligne du tableau illisible (valeur, cumul, durée ou date)",
+      "attendu": "dotation null pour la ligne, raison « ligne-illisible », total null (jamais un total partiel)",
+      "piege": true
+    },
+    {
+      "cas": "Année bissextile N avec une ligne dont la durée finit pendant N",
+      "attendu": "jours réels sur 366 jours, plafonnée au reste exact",
+      "piege": true
+    },
+    {
+      "cas": "Terrains du tableau repris",
+      "attendu": "jamais de dotation (0), hors du total des dotations",
+      "piege": false
+    },
+    {
+      "cas": "Ouverture N dont une ligne de classe 2 a un débit ou un crédit absent ou négatif",
+      "attendu": "tableau refusé « ouverture-illisible » (aucune valeur remplacée par 0)",
+      "piege": true
+    },
+    {
+      "cas": "Sorties N-1 avec un élément illisible (non objet)",
+      "attendu": "limite « sorties-n-1-non-lues », jamais lu comme « aucune sortie »",
+      "piege": true
+    },
+    {
+      "cas": "Compte de l'ouverture non numérique (espace, lettre) ou an non entier",
+      "attendu": "refus « ouverture-illisible » ou « an-illisible », jamais ignoré en silence",
+      "piege": true
+    },
+    {
+      "cas": "Ligne dont début + durée tombe avant le 01/01/N mais dont le reste à amortir est supérieur à 0 (arrondi du cabinet, durée changée)",
+      "attendu": "dotation null, raison « duree-depassee-reste-non-nul », total null : jamais une annuité ajoutée en silence",
+      "piege": true
+    },
+    {
+      "cas": "Ligne illisible dans le tableau repris : durée non finie ou nulle, version du tableau autre que tableau-reporte-1, sources absentes",
+      "attendu": "raison « ligne-illisible » ou « tableau-non-repris », total null",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "tableau ou ligne mal formés : raison, dotation null, total null, jamais présenté comme complet",
+    "service_sature": "sans objet : fonction pure, sans réseau ni base",
+    "donnee_absente": "tableau repris absent : aucune dotation, raison « tableau-non-repris » ; aucune valeur remplacée par 0"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant a19deefcf064a9ef3 (expert-comptable et développeur, n'a pas écrit la fiche)",
+    "verdict": "pro",
+    "avis": "0 GRAVE. Statut « a-prouver » + « base-reprise-n-1 » juste (egal-cabinet sans objet sans cabinet ; règles 14 et 17). Jours réels conformes à lmnp-prorata-jours ; dotation pleine des biens anciens = linéaire ordinaire (BOI-BIC-AMT-20-10), écrit. MOYEN intégrés : durée dépassée avec reste non nul (dotation null, raison nommée) ; limites des sorties N-1 recopiées ; limites sortie en N, part privée. FAIBLE intégrés : passage des champs à dotationTheorique, durée finie, contrôle version et sources du tableau, limite « prouvée » N-1, dotation comptable seulement, bissextile avec fin de durée. Restent hors lot : compteur des lignes reprises, compte 26."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot tableau-report-1 relu « pro », sur sa branche (envoi en recette en attente) ; ce lot part de sa branche"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "tableau-reporte.js et la section tableau_reporte de config/fin-lmnp.json sont à ce fil ; aucun autre fil n'y touche"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "tableau 2025 et ouverture 2026 lisibles en lecture seule (SQL)"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "non branché : 2025 inchangée ; montants réels hors du dépôt ; comptes inventés courts dans les tests (contrôle des valeurs de branche)"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert des commits du lot"
+    }
+  }
+}
