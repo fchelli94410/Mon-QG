@@ -363,16 +363,21 @@ export async function textePDFBrut(buf) {
 }
 // Lot plaquette-n1-texte-2 (fiche docs/lancements/LOT-plaquette-n1-texte-2.json, avis « pro » M1-M3, F1-F2) : texte du PDF page par page pour
 // ranger une plaquette, plus strict que textePDF sur les pages longues (aucune différence) et plus large sur les pages courtes : une page de
-// moins de 40 lettres (texteVrai) n'est acceptée que si TOUTES les opérations de sa liste pdf.js sont des opérations de texte ou d'état de la
-// liste fermée OPS_TEXTE_ETAT (une page de titre ou blanche) ; toute autre opération (image de toute sorte, tracé, motif, forme, dégradé,
-// annotation, setGState, opération inconnue) ou une police Type 3 (glyphes dessinés) la refuse. Une page refusée, une erreur de lecture
-// (document ouvert avec stopAtErrors) ou aucune page : null, jamais des pages partielles. textePDF, textePDFBrut et texteVrai ne changent pas.
-export const OPS_TEXTE_ETAT = new Set(['save', 'restore', 'transform', 'dependency', 'beginText', 'endText', 'setFont', 'setTextMatrix', 'moveText',
+// moins de 40 lettres (texteVrai) n'est acceptée que si elle a au moins une lettre et si TOUTES les opérations de sa liste pdf.js sont des
+// opérations de texte ou d'état de la liste fermée OPS_TEXTE_ETAT (une page de titre) ; une page de 0 lettre (blanche, ou dont le flux est
+// abîmé, tronqué ou absent : pdf.js rend alors une page vide sans lever) est refusée (relecture M1, plus strict que le cas 5 de la fiche) ;
+// toute autre opération (image de toute sorte, tracé, motif, forme, dégradé, annotation, setGState, opération inconnue) ou une police Type 3
+// (glyphes dessinés) la refuse. Une page refusée, une erreur levée par pdf.js (document ouvert avec stopAtErrors) ou aucune page : null.
+// Limite (comme les pages longues, et comme textePDF) : une page dont /Contents est un tableau et dont une partie seulement est abîmée peut
+// rendre une page partielle acceptée si ce qui reste a au moins une lettre. textePDF, textePDFBrut et texteVrai ne changent pas.
+const OPS_FERMEES = new Set(['save', 'restore', 'transform', 'dependency', 'beginText', 'endText', 'setFont', 'setTextMatrix', 'moveText',
   'setLeadingMoveText', 'nextLine', 'setLeading', 'setCharSpacing', 'setWordSpacing', 'setHScale', 'setTextRise', 'setTextRenderingMode', 'showText',
   'showSpacedText', 'nextLineShowText', 'nextLineSetSpacingShowText', 'setFillRGBColor', 'setStrokeRGBColor', 'setFillGray', 'setStrokeGray',
   'setFillCMYKColor', 'setStrokeCMYKColor', 'beginMarkedContent', 'beginMarkedContentProps', 'endMarkedContent']);
+/** liste fermée en lecture seule (relecture F3 : le Set lui-même n'est pas exporté) */
+export const OPS_TEXTE_ETAT = Object.freeze({ /** @param {string} n */ has: (n) => OPS_FERMEES.has(n) });
 /** vrai si chaque opération (nom pdf.js) est dans la liste fermée @param {string[]} noms */
-export const opsTexteEtEtat = (noms) => noms.every((n) => OPS_TEXTE_ETAT.has(n));
+export const opsTexteEtEtat = (noms) => noms.every((n) => OPS_FERMEES.has(n));
 /** Pages d'un document déjà ouvert (le test y compte les appels à getOperatorList) ; lève en cas d'erreur. @param {any} doc @returns {Promise<string[] | null>} */
 export async function pagesSansScan(doc) {
   const { extractText, getResolvedPDFJS } = await import('unpdf');
@@ -383,6 +388,7 @@ export async function pagesSansScan(doc) {
   if (!pages.length || pages.length !== doc.numPages) return null;
   for (let i = 0; i < pages.length; i++) {
     if (texteVrai(pages[i])) continue; // page longue : comme textePDF, sans liste d'opérations (M3)
+    if (!lettres(pages[i])) return null; // relecture M1 : page de 0 lettre (blanche ou flux abîmé rendu vide) refusée
     const page = await doc.getPage(i + 1);
     const ol = await page.getOperatorList();
     if (!opsTexteEtEtat(ol.fnArray.map((/** @type {number} */ f) => nom[f] || '?'))) return null;
@@ -398,11 +404,11 @@ export async function textePDFSansScan(buf) {
   /** @type {any} */ let doc = null;
   try {
     const { getDocumentProxy } = await import('unpdf');
-    doc = await getDocumentProxy(new Uint8Array(buf), { stopAtErrors: true }); // M2 : une erreur du flux lève au lieu d'une page blanche
+    doc = await getDocumentProxy(new Uint8Array(buf), { stopAtErrors: true }); // M2 : les erreurs que pdf.js signale (opérateur sans arguments, image absente) lèvent ; un flux abîmé rendu vide sans erreur est refusé plus haut (0 lettre)
     return await pagesSansScan(doc);
   } catch { return null; } finally { if (doc) { try { await doc.loadingTask.destroy(); } catch { /* F2 : mémoire libérée au mieux */ } } }
 }
-export const lettres = (t) =>(String(t || '').match(/[A-Za-zÀ-ÿ]/g) || []).length;
+export const lettres = (t) => (String(t || '').match(/[A-Za-zÀ-ÿ]/g) || []).length;
 /** @param {string[]} brut @param {any} r */
 export const garderTextePdf = (brut, r) => { const n = lettres(brut.join('\n')); return n >= 40 && (!r || lettres(r.texte_complet || r.texte) < n); };
 export const texteVrai = (t) => (String(t || '').match(/[A-Za-zÀ-ÿ]/g) || []).length >= 40;

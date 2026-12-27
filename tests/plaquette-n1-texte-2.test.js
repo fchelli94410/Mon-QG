@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { deflateSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { getDocumentProxy } from 'unpdf';
 import { rangerPiecesEntite } from '../api/_compta_faits_entite.js';
@@ -28,7 +29,8 @@ const MASQUE = { dict: '/Type /XObject /Subtype /Image /Width 8 /Height 1 /Image
 const texte = (lignes) => 'BT /F1 10 Tf 14 TL 40 800 Td ' + lignes.map((l) => `(${l.replace(/[\\()]/g, (c) => '\\' + c)}) Tj T*`).join(' ') + ' ET';
 /**
  * PDF fait main : une page par entrée ; une liste de lignes = page de texte ; sinon { lignes, plus (flux ajouté), extra (objets, numérotés
- * par n(i)), res (ressources), police (polices en plus), page (entrées de la page), dict (dictionnaire du flux), flux (flux brut) }.
+ * par n(i)), res (ressources), police (polices en plus), page (entrées de la page), dict (dictionnaire du flux), flux (flux brut),
+ * contents (entrée /Contents de la page à la place de la normale, '' = absente) }.
  * @param {any[]} pages
  */
 function pdfDe(pages) {
@@ -41,7 +43,7 @@ function pdfDe(pages) {
     const flux = q.flux !== undefined ? q.flux : `${q.lignes ? texte(q.lignes) : ''}${q.plus ? ' ' + q.plus : ''}`;
     objs.push({ dict: q.dict || '', flux });
     const contenu = objs.length;
-    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${contenu} 0 R /Resources << /Font << /F1 3 0 R ${q.police ? q.police(n) : ''} >> ${q.res ? q.res(n) : ''} >> ${q.page ? q.page(n) : ''} >>`);
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] ${q.contents !== undefined ? q.contents : `/Contents ${contenu} 0 R`} /Resources << /Font << /F1 3 0 R ${q.police ? q.police(n) : ''} >> ${q.res ? q.res(n) : ''} >> ${q.page ? q.page(n) : ''} >>`);
     kids.push(`${objs.length} 0 R`);
   }
   objs[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${kids.length} >>`;
@@ -155,17 +157,15 @@ test('plaquette-n1-texte-2 cas 4 (piège) : page courte AVEC image (page scanné
   assert.equal(j.raison, ABSENT); assert.equal(j.compteurs.reprises, 0);
 });
 
-test('plaquette-n1-texte-2 cas 5 (piège) : page entièrement vide (flux vide ou save/restore seul) : page blanche acceptée ; document tout blanc : non lu', async () => {
+test('plaquette-n1-texte-2 cas 5 (piège, relecture M1 : plus strict que la fiche) : page entièrement vide (flux vide ou save/restore seul) : null, rien rangé ; document tout blanc : null', async () => {
   for (const vide of [{ flux: '' }, { flux: 'q Q' }]) {
-    const pages = await textePDFSansScan(pdfDe([LONGUE, vide, LONGUE]));
-    assert.deepEqual(pages, [LONGUE.join('\n'), '', LONGUE.join('\n')], JSON.stringify(vide));
+    assert.equal(await textePDFSansScan(pdfDe([LONGUE, vide, LONGUE])), null, JSON.stringify(vide));
   }
   const pdf = pdfDe([ACTIF, { flux: '' }, PASSIF]), b = base();
   const r = await deuxTemps({ faits: b.faits, depot: b.depot }, pdf);
-  assert.equal(r.textes, 1); assert.equal(b.m.get(`texte-piece:${sha(pdf)}`).texte, `${ACTIF.join('\n')}\n\n${PASSIF.join('\n')}`, 'aucune lettre ajoutée');
-  // avis (2) : un texte entièrement vide reste refusé (texte.trim())
+  assert.equal(r.textes, 0); assert.equal(r.textes_non_lus, 1); assert.equal(b.m.has(`texte-piece:${sha(pdf)}`), false);
   const blanc = pdfDe([{ flux: '' }]), b2 = base();
-  assert.deepEqual(await textePDFSansScan(blanc), ['']);
+  assert.equal(await textePDFSansScan(blanc), null);
   const r2 = await deuxTemps({ faits: b2.faits, depot: b2.depot }, blanc);
   assert.equal(r2.textes, 0); assert.equal(r2.textes_non_lus, 1);
 });
@@ -275,7 +275,7 @@ test('plaquette-n1-texte-2 cas 14 (piège, M1) : page courte dont le contenu est
 
 test('plaquette-n1-texte-2 cas 15 (piège, M2) : flux d\'une page courte abîmé : stopAtErrors lève, null ; sans l\'option la page passerait', async () => {
   const abimes = /** @type {[string, any][]} */ ([
-    ['opérateur sans ses arguments', { flux: 'BT /F1 Tf 100 Td (Annexe) Tj ET' }],
+    ['police absente après du texte', { flux: 'BT /F1 10 Tf 100 700 Td (Annexe) Tj /F9 10 Tf (B) Tj ET' }], // inventé
     ['image appelée mais absente', { lignes: TITRE, plus: '/Im9 Do' }]
   ]);
   for (const [nom, p] of abimes) {
@@ -285,7 +285,22 @@ test('plaquette-n1-texte-2 cas 15 (piège, M2) : flux d\'une page courte abîmé
     assert.notEqual(await pagesSansScan(proxy), null, `${nom} : sans stopAtErrors, pdf.js saute l'erreur en silence`);
     await doc.loadingTask.destroy();
   }
+  // opérateur sans ses arguments : stopAtErrors lève ; sans l'option la page serait vide, donc refusée aussi (0 lettre, relecture M1)
+  assert.equal(await textePDFSansScan(pdfDe([LONGUE, { flux: 'BT /F1 Tf 100 Td (Annexe) Tj ET' }])), null);  // inventé
   assert.equal(await textePDFSansScan(Buffer.from('pas un PDF')), null, 'unpdf lève : null');
+});
+
+test('plaquette-n1-texte-2 cas 15 bis (relecture M1) : flux FlateDecode abîmé ou tronqué, /Contents absent ou vers un objet inexistant, ASCIIHex invalide, page courte : null (page de 0 lettre refusée)', async () => {
+  const plein = deflateSync(Buffer.from(texte(TITRE), 'latin1'));
+  const abimes = /** @type {[string, any][]} */ ([
+    ['FlateDecode tronqué', { dict: '/Filter /FlateDecode', flux: plein.subarray(0, 6) }],
+    ['FlateDecode corrompu', { dict: '/Filter /FlateDecode', flux: Buffer.from('ceci n est pas du zlib', 'latin1') }], // inventé
+    ['/Contents absent', { lignes: TITRE, contents: '' }],
+    ['/Contents vers un objet inexistant', { lignes: TITRE, contents: '/Contents 999 0 R' }],
+    ['ASCIIHex invalide', { dict: '/Filter /ASCIIHexDecode', flux: 'zz qq xx >' }] // inventé
+  ]);
+  for (const [nom, p] of abimes) assert.equal(await textePDFSansScan(pdfDe([LONGUE, p, LONGUE])), null, nom);
+  assert.deepEqual(await textePDFSansScan(pdfDe([LONGUE, { dict: '/Filter /FlateDecode', flux: plein }, LONGUE])), [LONGUE.join('\n'), TITRE.join('\n'), LONGUE.join('\n')], 'témoin : le même flux entier passe');
 });
 
 test('plaquette-n1-texte-2 cas 16 (piège, M3) : getOperatorList appelé seulement pour les pages de moins de 40 lettres ; 31 pages lues sous la seconde', async () => {
@@ -306,4 +321,8 @@ test('plaquette-n1-texte-2 F1 : police Type 3 (glyphes dessinés) sur une page c
   assert.equal(await textePDFSansScan(pdfDe([LONGUE, t3])), null);
   assert.ok(['showText', 'setFont', 'save', 'restore'].every((o) => OPS_TEXTE_ETAT.has(o)));
   for (const o of ['constructPath', 'shadingFill', 'setFillColorN', 'setStrokeColorN', 'paintFormXObjectBegin', 'beginAnnotation', 'setGState', 'setCharWidth', 'setCharWidthAndBounds', 'beginGroup', 'rawFillPath', '?']) assert.equal(OPS_TEXTE_ETAT.has(o), false, o);
+  // relecture F3 : la liste fermée ne se modifie pas depuis un autre module
+  assert.throws(() => /** @type {any} */ (OPS_TEXTE_ETAT).add('constructPath'));
+  assert.throws(() => { /** @type {any} */ (OPS_TEXTE_ETAT).has = () => true; });
+  assert.equal(OPS_TEXTE_ETAT.has('constructPath'), false);
 });

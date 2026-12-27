@@ -138,9 +138,10 @@ test('plaquette-n1-texte-1 cas 5 et 12 (pièges) : scan lu par OCR (doc d\'origi
   const jeu = await b.faits.jeuActif('liasse-ent', 2024);
   assert.equal(await textePlaquette(jeu && jeu.valeur, b.faits), null);
   // PDF dont une page de moins de 40 lettres porte une image (lot plaquette-n1-texte-2 : sans image, elle serait désormais rangée) : null, aucun repli
-  const scan = pdfPages([PAGES[0], ['12 34 56']], [1]), b2 = base(), l2 = lecteur();
+  const scan = pdfPages([PAGES[0], ['Total 12 34 56']], [1]), b2 = base(), l2 = lecteur(); // inventé
   assert.equal(await textePDFSansScan(scan), null); assert.equal(await textePDF(scan), null);
-  assert.notEqual(await textePDFSansScan(pdfPages([PAGES[0], ['12 34 56']])), null, 'la même page sans image est acceptée');
+  assert.notEqual(await textePDFSansScan(pdfPages([PAGES[0], ['Total 12 34 56']])), null, 'la même page sans image est acceptée'); // inventé
+  assert.equal(await textePDFSansScan(pdfPages([PAGES[0], ['12 34 56']])), null, 'page de chiffres seuls, 0 lettre : refusée (relecture M1)'); // inventé
   const { r2: s } = await deuxTemps({ faits: b2.faits, depot: b2.depot, textePDF: l2.textePDF, ...un(scan) }, { pdf: scan });
   assert.equal(s.ok, true); assert.equal(s.textes, 0); assert.equal(s.textes_non_lus, 1); assert.equal(l2.appels.n, 1);
   assert.equal(b2.m.has(`texte-piece:${sha(scan)}`), false);

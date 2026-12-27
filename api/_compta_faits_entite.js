@@ -112,7 +112,8 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
  * Lot plaquette-n1-texte-1 (fiche docs/lancements/LOT-plaquette-n1-texte-1.json, avis « pro » M1-M5) : texte de chaque PDF de la plaquette
  * gardé UNE fois sous texte-piece:<empreinte> (garderTextes, même forme que lire_piece_jointe), tiré par unpdf (textePDF) des octets déjà
  * re-téléchargés : aucun téléchargement de plus (lot plaquette-n1-texte-2 : par textePDFSansScan). Texte = pages.join('\n') exactement. Jamais rangé : doc lu par OCR (unpdf non appelé), PDF de
- * plus de 3 Mo, page sans vrai texte (textePDF null), texte que le masquage des secrets changerait (M1). Texte complet déjà là : ni lu ni
+ * plus de 3 Mo, PDF refusé par textePDFSansScan (null : page de moins de 40 lettres avec une opération hors de la liste fermée,
+ * ou sans aucune lettre ; erreur de lecture), texte que le masquage des secrets changerait (M1). Texte complet déjà là : ni lu ni
  * réécrit. Ne lève jamais ; réponse en nombres seuls (journal public du robot).
  * @param {{ octets: Buffer, empreinte: string, nom: string }[]} pdfs @param {(x: { empreinte: string }) => any} docDe fiche doc:<sha>:<version> rangée
  * @param {{ depot?: any, textePDF?: (b: Buffer) => Promise<string[] | null> }} d
