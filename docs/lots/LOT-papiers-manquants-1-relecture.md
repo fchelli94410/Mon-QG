@@ -1,21 +1,21 @@
 Verdict : pro
 
 base : bd79492947dc2c87c514826cad5d5e4396aa3a2e
-relu : 75c64a64bf28dd1a10de3ee2198485a9dd350ae3
+relu : 0fd62e0cf3126af7c6a65de73e90b7f655be8141
 
-Relecture indépendante : agent abb0ee139550b21d1.
+Deux relectures indépendantes, toutes deux « pro » : agent abb0ee139550b21d1 jusqu'à 75c64a64, agent a25b074ab1f745cd9 sur les corrections et l'ensemble.
 
 GRAVE : aucun. Aucune fuite actuelle du provisoire, aucun montant proposé ni sommé.
 
+Corrigé après la première : recherche des lectures larges, surveillance d'etatPlusieurs, taux en %, « TTC », « HT », apostrophes, essais manquants.
+
 MOYEN (restent, à traiter dans le lot de l'écran, avant qu'une vraie liste soit rangée)
-1. Provisoire réappliqué seul si la liste revient à « trouve: null » après un papier trouvé, ou si une ligne change puis revient (compta/preuves/papiers-manquants.js:41-43). La fiche l'interdit à celui qui prépare la liste, le code ne le contrôle pas.
-2. L'essai bloquant se contourne par des lectures larges écrites autrement (requête sans « select », « neq », « gte », expression SQL, clé fabriquée en morceaux). Les journaux et liasses des sociétés ne sont protégés que par la recherche dans le code, pas par un calcul rejoué.
+1. Provisoire réappliqué seul si la liste revient à « trouve: null » après un papier trouvé, ou si une ligne change puis revient. La fiche l'interdit à celui qui prépare la liste, le code ne le contrôle pas.
+2. L'essai bloquant laisse passer des lectures larges sous d'autres formes : etatPrefixe(''), nom de table ajouté par « + », .from('qg_etat'), début de clé dans une boucle, SQL « ilike » en majuscules. Aucune dans le code actuel. Les journaux et liasses des sociétés ne sont protégés que par cette recherche.
+3. Un texte comme « Formulaire 2042 K » ou « Facture 2031 HT » rend la ligne illisible, dite en nombre seulement. Aucun chiffre faux.
 
 FAIBLE
-3. La surveillance de l'essai ignore etatPlusieurs ; il est trop strict sur un simple commentaire ; le lot de l'écran devra compléter la liste des noms, à préciser dans son en-tête.
-4. « 1 500 TTC », « 200k » dans un texte passent ; « 5,55 % » ou « le 15.12 » rendent la ligne illisible, dite en nombre seulement.
-5. Apostrophe droite ou courbe : deux papiers au lieu d'un.
-6. Quatre mutations survivent (borne haute de l'année, accents, hasOwn de la vue, source d'une annulation).
+4. Montants non vus dans un texte : « 1500 H.T. », « prêt de 200 000 ». Code innocent parfois bloqué, échec visible.
 
-Essayé : 24 essais du lot, 33 mutations dont 29 attrapées, 25 ajouts de code contre l'essai bloquant, retours en arrière de la liste.
-Non vérifié par le relecteur : npm test complet (lancé par l'auteur, 0 échec), vraie base, écran, « rouge avant le code » : l'auteur dit que le module a été écrit avant les essais, contrôlés ensuite par 25 pannes provoquées, toutes vues.
+Essayé : 24 essais du lot, 43 mutations du module et 72 ajouts de code contre l'essai bloquant, au total des deux relectures.
+Non vérifié par les relecteurs : npm test complet (lancé par l'auteur après la fusion de main), vraie base, écran, « rouge avant le code » : l'auteur dit que le module a été écrit avant les essais, contrôlés ensuite par 25 pannes provoquées, toutes vues.

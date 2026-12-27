@@ -1,14 +1,14 @@
 {
  "lot": "papiers-manquants-1",
  "auteur": "fil Claude « Avancer quand un papier manque »",
- "relecteur": "agent abb0ee139550b21d1",
+ "relecteur": "agents abb0ee139550b21d1 puis a25b074ab1f745cd9",
  "verdict": "pro",
  "graves": 0,
  "base": "bd79492947dc2c87c514826cad5d5e4396aa3a2e",
- "relu": "75c64a64bf28dd1a10de3ee2198485a9dd350ae3",
+ "relu": "0fd62e0cf3126af7c6a65de73e90b7f655be8141",
  "refus": [],
  "rapport": "docs/lots/LOT-papiers-manquants-1-relecture.md",
- "rapport_sha256": "6d74523472b7acaf2f4d068d2e11f096c9b08a6bf2b951054da878ff221c60fc",
+ "rapport_sha256": "345d591e9a6844fdf218c10f16fa1bb5c2cf6ded86e55a601e043b3ea411e9ed",
  "regles_comptables": "aucune : aucun calcul, case, écriture ni total ne change ; un chiffre provisoire n'est lu que par sa route",
  "fin": {
   "points": [
@@ -155,7 +155,7 @@
    "service_sature": "503, 423, « occupe » après cinq essais, réponse perdue relue (tests/papiers-manquants.test.js)",
    "donnee_absente": "liste absente différente de vide, trouvé sans référence ou date illisible (tests/papiers-manquants.test.js)"
   },
-  "tests": "npm test : 11 102 essais, 0 échec, 27/12/2026",
+  "tests": "npm test : 11 130 essais, 0 échec, 27/12/2026",
   "retour_arriere": "git revert du lot : rien d'autre ne lit les deux clés ; les choix restent en base sans effet",
   "controle_en_ligne": "À faire après la publication (envois gelés le 27/12/2026) : la liste répond « pas encore de liste », aucune clé écrite"
  }
