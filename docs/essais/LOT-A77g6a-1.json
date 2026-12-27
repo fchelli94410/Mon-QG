@@ -1,6 +1,6 @@
 {
  "lot": "A77g6a-1",
- "code": "a90f4f5c40232d0d6ebdc630836d9c0e4e225217",
+ "code": "178980ea39cf7db58765cae1abd0f970e950d694",
  "cas": [
   {
    "cas": "Papier scanné tard, daté après le seuil ou avant l'exercice, non rangé dans le dossier annuel de l'exercice",
@@ -25,7 +25,7 @@
   {
    "cas": "Deux pièces de l'exercice au même rang et à la même empreinte (copie rangée deux fois sous N)",
    "conforme": true,
-   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « même pièce sous N et N+1 comptée une fois » et « abonnement » : copie de N au même rang et à la même empreinte : « récurrent » inchangé, aucune dette créée (dettes-cloture-4 sans pièces de N+1 : même dette qu'avant)."
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « même pièce sous N et N+1, ou même fichier copié sous un autre identifiant » : identité = (année de rangement, clé), inchangée pour les pièces de N ; pas d'essai propre à deux copies sous N (comportement de dettes-cloture-3 gardé, tests/compta-lotA24g.test.js et A24h verts)."
   },
   {
    "cas": "Appel de fonds de décembre rangé sous N+1",
@@ -35,7 +35,7 @@
   {
    "cas": "Vrai cas de l'exercice (27/12/2026) : banque lue chaque mois au-delà du seuil, une partie des pièces rangée sous l'année suivante, des centaines de fichiers jamais rangés dans les deux listes, listes faites les 20 et 22/12",
    "conforme": false,
-   "resultat": "Essai hors dépôt (lecture seule de la base, 27/12/2026, calcul recherche-dettes-1 sur les 405 fichiers rangés 2025 et 2026, les deux listes et l'état des textes ; banque : chaque compte LMNP a des lignes chaque mois de janvier à mai 2026, dernière date le 14/05 ou après, reprise en lignes mensuelles) : non close ; causes : fichiers-a-ranger (447), pieces-illisibles (2 « date de la pièce non lue », 54 « texte incomplet ») ; aucun fichier à relire (0, donc pas de cause) ; aucune cause de liste (listes du 20/12 et du 22/12, moins de 7 jours) ; aucune cause de banque. Limites dites : 391 fichiers datés après le seuil, 137 avant l'exercice, 149 papiers de locataires, 84 formats non lus. Essai approché : pages des textes reprises par nombre (deux fichiers seulement ont moins de pages que de pièces), pages blanches non reproduites. Partie « au journal » NON mesurée : voir cas 30."
+   "resultat": "Essai hors dépôt, entrées passées comme le fait désormais fin-lmnp.js (pièces de N et de N+1) (lecture seule de la base, 27/12/2026, calcul recherche-dettes-1 sur les 405 fichiers rangés 2025 et 2026, les deux listes et l'état des textes ; banque : chaque compte LMNP a des lignes chaque mois de janvier à mai 2026, dernière date le 14/05 ou après, reprise en lignes mensuelles) : non close ; causes : fichiers-a-ranger (447), pieces-illisibles (2 « date de la pièce non lue », 54 « texte incomplet ») ; aucun fichier à relire (0, donc pas de cause) ; aucune cause de liste (listes du 20/12 et du 22/12, moins de 7 jours) ; aucune cause de banque. Limites dites : 391 fichiers datés après le seuil, 137 avant l'exercice, 149 papiers de locataires, 84 formats non lus. Essai approché : pages des textes reprises par nombre (deux fichiers seulement ont moins de pages que de pièces), pages blanches non reproduites. Partie « au journal » NON mesurée : voir cas 30."
   },
   {
    "cas": "Facture de l'exercice présente dans la liste de l'exercice mais jamais rangée, tout le reste rangé",
@@ -60,7 +60,7 @@
   {
    "cas": "Seuil après la fenêtre de lecture de la banque (réglage allongé)",
    "conforme": true,
-   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « seuil après la fenêtre de lecture » : cause seuil-apres-fenetre, jamais close."
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « seuil après la fenêtre de lecture » : fenêtre raccourcie au 30/04 : cause seuil-apres-fenetre « 2032-04-30 », non close ; fenêtre au jour du seuil : close."
   },
   {
    "cas": "Facture de l'année suivante rangée sous N+1 qui imprime l'exercice (service rendu avant la clôture)",
@@ -75,12 +75,12 @@
   {
    "cas": "Même fichier rangé sous N et sous N+1 avec des pièces différentes au même rang (même clé fichier#rang)",
    "conforme": true,
-   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « même clé avec une autre pièce : clé en double entre années, non close » et « jamais retirée en silence » : conforme."
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « même clé avec une autre pièce » (appel direct) et essai « fin d'année » par finLmnpBase : cle-en-double-entre-annees, non close ; jamais retirée en silence."
   },
   {
    "cas": "Pièces de N+1 passées mais lecture de leurs textes en panne ; pièce de N+1 datée après le seuil sans texte",
    "conforme": true,
-   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « lecteur ou textes de N+1 en panne : non close, dettes comme avant » et « sans texte : comptée dans annee_suivante_non_lues » : conforme."
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « fin d'année » : textes de N+1 en panne : dettes comme avant, recherche non close ; essai « pièce de N+1 qui imprime l'exercice » : sans texte, datée avant ou après le seuil : comptée dans annee_suivante_non_lues."
   },
   {
    "cas": "Abonnement mensuel : facture de décembre et facture de janvier au même prix, un seul débit en janvier, la seconde rangée sous N+1",
@@ -100,7 +100,7 @@
   {
    "cas": "Pièce de N+1 sans date lue, sans texte, au texte incomplet, ou page inconnue",
    "conforme": true,
-   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « pièce de N+1 sans date, sans texte, texte incomplet, page inconnue : illisible avec sa cause et sa clé » et « sans date : jamais à part » : conforme."
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « pièce de N+1 sans date, sans texte, texte incomplet, page inconnue » (appel direct) et essai « fin d'année » par le vrai chemin (finLmnpBase) : pièce de N+1 sans date illisible avec sa clé, non close ; une seule pièce de N+1 datée : regardée ; sans date : jamais à part."
   },
   {
    "cas": "Pièce datée après le seuil sans texte ; avis d'impôt, contrat ou avoir de N+1 sans texte",
@@ -160,7 +160,7 @@
   {
    "cas": "Base sans lecture par préfixe, ou plus de 50 000 lignes de pièces de N+1",
    "conforme": true,
-   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « lecteur : … base sans lecture par préfixe : fichiers rangés non lus » (cause cles-rangees-non-lues) et « lecteur … en panne » (cause pieces-suivantes-non-lues, dettes comme avant) ; plus de 50 000 lignes : etatPrefixe (api/_pieces.js) lève une erreur, donc même chemin que la panne."
+   "resultat": "tests/g6a-recherche-dettes-1.test.js, essai « lecteur » (base sans lecture par préfixe : cles-rangees-non-lues) et essai « fin d'année » : lecture en panne, et erreur « plus de 50 000 lignes » levée par le lecteur (comme api/_pieces.js etatPrefixe) : pieces-suivantes-non-lues, non close, dettes comme avant."
   }
  ]
 }
