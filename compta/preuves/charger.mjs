@@ -216,7 +216,8 @@ export function bilanInventaire(an, entite, inv, log) {
 }
 
 /** phrases du journal public, communes au passage complet et au passage depuis la base (lot societes-base) @param {any} c */
-export const phraseClassement = (c) => (c.ok ? `${c.reliees} reliée(s) dont ${c.relieesParTotal ?? 0} par total annuel, ${c.aProuver} à prouver dont ${c.notesReliees ?? 0} note(s) de frais reliée(s) à leur document, ${c.ventesReliees ?? 0} encaissement(s) relié(s) à une facture émise, ${c.sansLigne ?? c.facturesSansLigne} document(s) sans ligne` : sansChiffre(c.erreur));
+export const phraseClassement = (c) => (c.ok && c.provisoire ? `${sansChiffre(String(c.statut))} ; ${c.reliees} reliée(s) dont ${c.relieesParTotal ?? 0} par total annuel, ${c.aProuver} à prouver dont ${c.notesReliees ?? 0} note(s) de frais reliée(s) à leur document, ${c.ventesReliees ?? 0} encaissement(s) relié(s) à une facture émise, documents sans ligne : pas jugés avant la fin de l'exercice` // lot 2026-prov-2
+  : c.ok ? `${c.reliees} reliée(s) dont ${c.relieesParTotal ?? 0} par total annuel, ${c.aProuver} à prouver dont ${c.notesReliees ?? 0} note(s) de frais reliée(s) à leur document, ${c.ventesReliees ?? 0} encaissement(s) relié(s) à une facture émise, ${c.sansLigne ?? c.facturesSansLigne} document(s) sans ligne` : sansChiffre(c.erreur));
 /** @param {any} t */
 export const phraseTva = (t) => (t.sansObjet ? `TVA : ${sansChiffre(t.sansObjet)}` : t.ok ? `TVA par trimestre : ${Object.entries(t.parTrimestre || {}).map(([m, n]) => `${m} ${Object.entries(/** @type {any} */ (n)).map(([s, k]) => `${k} ${s}`).join(', ')}`).join(' ; ')}${t.debitsNonAttribues ? ` ; ${t.debitsNonAttribues} débit(s) de TVA non attribué(s) à un trimestre` : ''}` : `TVA non calculée : ${sansChiffre(t.erreur || '')}`);
 

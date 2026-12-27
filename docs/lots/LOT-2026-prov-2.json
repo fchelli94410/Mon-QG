@@ -1,0 +1,128 @@
+{
+ "lot": "2026-prov-2",
+ "objet": "Banque des sociétés classée en provisoire quand seule la fin d'année manque",
+ "auteur": "Claude, fil « Vérifier FCI 2025 »",
+ "relecteur": "agent indépendant a89bbd4e25e799195 (avis avant code : a03cc363c9ad1e1de)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "d699a4b737218c3b552aa4a2d4d5ecb352d6629b",
+ "relu": "e603335a58cd24c1c609cdb7f5e16150e03b27da",
+ "rapport": "docs/lots/LOT-2026-prov-2-relecture.md",
+ "rapport_sha256": "f349b5d3db76a54236a02aef562b37ec5d6b58d4dcf760d09c35bcc2cafd2785",
+ "refus": [],
+ "regles_comptables": "aucune : aucune règle comptable de config/decisions-compta.json ne change ; même classement qu'une année finie, rangé à part et marqué provisoire.",
+ "fin": {
+  "points": [
+   {
+    "demande": "Ordre du coordinateur du 27/12 (texte gardé hors du dépôt public) : point 1 de refaire-zero/preparation/2026-ce-qui-manque.md. Le code refuse de classer la banque des sociétés tant que les relevés ne vont pas au 31/12 (api/_compta_faits_releves.js › rangerClassementEntite) ; constat vérifié dans le code et la base.",
+    "fait": true,
+    "preuve": "Constat vérifié dans le code de main d699a4b7 (api/_compta_faits_releves.js, refus fin-annee) et dans la base (jeux des relevés 2026 des deux sociétés : seule la fin manque)."
+   },
+   {
+    "demande": "Reprise du lot 2026-prov-1 (mis de côté après deux avis « non » avant code, aucun code écrit), plus petite sur ordre du coordinateur du 27/12 : seulement le classement provisoire des lignes de banque jusqu'au dernier relevé lu, avec sa mention, pour FCI et Chelsy. Journal provisoire, écran « papiers à valider » et compte à terme sans relevé de l'exercice : hors du lot, nommés pour la suite. Les six remarques du 2e avis appliquées, relecteur neuf.",
+    "fait": true,
+    "preuve": "Lot réduit comme demandé : seul le classement provisoire (compta/faits/banque-entite.js › jeuBanqueProvisoire, api/_compta_faits_releves.js) ; journal provisoire, écran papiers à valider et compte à terme hors lot ; remarques du 2e avis dans la fiche ; relecteur neuf avant code (a03cc363) et pour le code (a89bbd4e)."
+   },
+   {
+    "demande": "2025 inchangé au centime ; aucune validation possible avant l'année complète ; test avant le code ; relecture du code par un autre agent.",
+    "fait": true,
+    "preuve": "PROV-1 (clés d'une année complète = celles d'avant le lot), PROV-4 (relevés complets : chemin d'avant), PROV-6 (journal, gel, TVA ne lisent pas le jeu provisoire) ; tests écrits avant le code ; relecture « pro » docs/lots/LOT-2026-prov-2-relecture.md."
+   },
+   {
+    "demande": "Choix de construction : quand il ne manque QUE la fin d'année (manqueSeulementLaFin, déjà en ligne), même calcul de classement que pour une année finie, rangé dans un jeu à part « classement-provisoire-<entité> » (comparé au jeu actif de ce nom pour ne rien réécrire). Contenu : complet toujours faux ; statut « provisoire : relevés de fin d'exercice pas encore tous lus » (vrai aussi en janvier tant que décembre n'est pas lu ; c'est la mention « provisoire, année non finie » demandée) ; note : lignes reliées ou annulées proches de la date commune peuvent encore changer ; pour chaque compte, le jour du dernier relevé lu et le nombre de relevés de l'exercice, lus dans comptes[].releves[].au du jeu des relevés (relevé de l'exercice = au ≥ 1er janvier de l'exercice ; jamais tiré des lignes) ; date commune = plus petit des derniers jours parmi les comptes qui ont un relevé de l'exercice. Aucune liste « sans ligne de banque » ni créance jugée avant la fin de l'année (liste vide, compteurs null, note qui le dit). Mention « provisoire : … » ajoutée à la raison d'une ligne « à prouver » : datée après la date commune ; de famille 8 ou 9 datée après (date commune − 5 jours, l'écart de VIREMENT_J) ; de famille 8 si un compte suivi de la société n'a aucun relevé de l'exercice ; de famille 6, 10 ou 11 (jambe cherchée dans les comptes d'autres entités) ; de famille 4, 13 ou 14 (total annuel ou historique comparé sur une année partielle). Aucune TVA. Statut visible : chercher_base table banque, par un paramètre à part (jamais une clé des arguments de l'outil) posé seulement par api/_compta_base.js (sans jeu définitif, jeu provisoire rendu avec enPlus.provisoire) ; et la phrase du robot (phraseClassement). chercherBanqueEntite sans l'option (écran « papiers à valider ») : inchangé. Journal provisoire et définitif, controlerProvisoire, TVA, liasse, tableau de nuit et validation (journal figé) : inchangés, ne lisent jamais ce jeu.",
+    "fait": true,
+    "preuve": "PROV-2 à PROV-7 ; essai réel hors dépôt : FCI et Chelsy rangeables en provisoire, mêmes statuts que le calcul définitif, mentions présentes."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "FCI 2026 : relevés des comptes courant et excédent lus jusqu'à fin novembre, compte titres jusqu'à fin octobre ; il ne manque que la fin d'année.",
+    "fait": true,
+    "preuve": "Essai hors dépôt sur les vraies lignes 2026 (jeu des relevés actif lu par clé, lignes du journal de banque, sans les jeux de documents) : jeu classement-provisoire-fci rangeable, complet faux, statut, trois comptes avec dernier relevé et relevés de l'exercice lus dans le jeu, date commune = dernier relevé du compte titres ; mêmes statuts que le calcul définitif. Visible : PROV-5 (chercher_base) et PROV-7 (phrase du robot). Le passage réel (avec les jeux de documents) est fait après la mise en ligne : controle_en_ligne."
+   },
+   {
+    "cas": "Chelsy 2026 : comptes courant et excédent lus jusqu'à fin novembre ; compte à terme avec un seul relevé annuel daté du 31/12 de l'année d'avant.",
+    "fait": true,
+    "preuve": "Essai hors dépôt sur les vraies lignes : compte à terme rendu avec son dernier relevé de l'année d'avant et 0 relevé de l'exercice, hors date commune ; aucune ligne inventée. PROV-3 : avec un compte sans relevé de l'exercice, ligne de famille 8 avec la mention « aucun relevé de l'exercice »."
+   },
+   {
+    "cas": "FCI 2026 : compte titres arrêté un mois plus tôt que les comptes courant et excédent ; virements entre comptes de la société et lignes dont la jambe en face est dans le compte arrêté plus tôt.",
+    "fait": true,
+    "preuve": "PROV-3 : ligne à prouver après la date commune et ligne de famille 8 dans les 5 jours avant : mention « n'est lu que jusqu'au <date commune> » ; famille 8 loin de la date commune : raison inchangée ; statuts et montants identiques au calcul définitif. Essai réel FCI : 13 lignes portent cette mention."
+   },
+   {
+    "cas": "Factures émises ou reçues, échéances et opérations annuelles datées après le dernier relevé lu (créances, factures sans ligne).",
+    "fait": true,
+    "preuve": "PROV-2 et PROV-4 : sans_ligne vide, compteurs sans_ligne et factures_sans_ligne null, note « pas jugés avant la fin de l'exercice » ; réponse du serveur sansLigne null."
+   },
+   {
+    "cas": "Lignes de famille 6, 10 ou 11 dont la jambe en face est cherchée dans les comptes d'autres entités, lus à leur propre date.",
+    "fait": true,
+    "preuve": "PROV-3 : ligne de famille 10 à prouver avec la mention « jambe en face cherchée dans les comptes d'autres entités tels qu'en base ». Essai réel : FCI 27 lignes, Chelsy 15."
+   },
+   {
+    "cas": "FCI et Chelsy 2025, années complètes (classements actifs en base).",
+    "fait": true,
+    "preuve": "PROV-1 : clés du classement d'une année complète identiques à celles calculées sur main avant le lot (2025 et 2026), version banque-entite-11 inchangée ; jeuBanqueEntite et jugerBanqueEntite non modifiés (code ajouté à la fin du fichier seulement) ; PROV-4 : relevés complets = chemin d'avant, jeu classement-fci, aucun nouveau jeu provisoire."
+   },
+   {
+    "cas": "Relevé de l'année en retard (le robot sait qu'un relevé attendu n'est pas arrivé).",
+    "fait": true,
+    "preuve": "PROV-7 : la réponse ok provisoire ne fait pas d'écart dans rangerFaitsDocuments ; l'écart d'un relevé en retard vient de finDAnnee (couverte, ligne vérifiée par le test), indépendant du classement, et rend le passage rouge."
+   },
+   {
+    "cas": "Il manque autre chose que la fin : début d'année non couvert, relevé absent du journal de banque, document sans fait, relevé manquant.",
+    "fait": true,
+    "preuve": "PROV-4 (début d'année non couvert) et tests/annee-en-cours.test.js (autre raison, jeu absent) : refus, code absent, aucun jeu provisoire écrit."
+   },
+   {
+    "cas": "Janvier de l'année suivante : derniers relevés reçus, jeu des relevés complet.",
+    "fait": true,
+    "preuve": "PROV-4 et PROV-5 : relevés complets = classement définitif écrit ; chercher_base rend le définitif seul (sans enPlus.provisoire) ; le jeu provisoire reste en historique."
+   },
+   {
+    "cas": "Demande de journal définitif ou de validation (journal figé) d'une année pas finie.",
+    "fait": true,
+    "preuve": "PROV-6 : journal d'entité, journal-entite, contrôle du passage depuis la base, TVA, liasse, tableau de nuit ne citent pas le jeu provisoire ; demanderJournal et gel inchangés (fichier non modifié)."
+   },
+   {
+    "cas": "Même relevés relus au passage suivant sans changement.",
+    "fait": true,
+    "preuve": "PROV-2 (même clé) et PROV-4 (second passage : 0 écriture, comparé au jeu actif provisoire)."
+   },
+   {
+    "cas": "Nouveau relevé de décembre arrivé en cours de mois (année toujours pas finie).",
+    "fait": true,
+    "preuve": "PROV-2 : un relevé de plus dans le jeu des relevés = autre clé de jeu provisoire."
+   },
+   {
+    "cas": "Passage « depuis la base » du journal provisoire (controlerProvisoire).",
+    "fait": true,
+    "preuve": "PROV-6 : api/_compta_societe_base.js et api/_compta_journal_entite.js inchangés et sans lecture du jeu provisoire : repris reste faux."
+   },
+   {
+    "cas": "Entité LMNP ou entité sans règles de classement.",
+    "fait": true,
+    "preuve": "PROV-4 : rangerClassementEntite(2026, 'LMNP') refusé."
+   },
+   {
+    "cas": "Lignes classées sans aucun « à prouver » dans une année pas finie.",
+    "fait": true,
+    "preuve": "PROV-2 : complet toujours faux dans le contenu provisoire, quel que soit le nombre de lignes à prouver."
+   },
+   {
+    "cas": "Tableau de nuit, liasse, TVA, journal (provisoire ou définitif) et écran « papiers à valider » d'une année pas finie.",
+    "fait": true,
+    "preuve": "PROV-5 : chercherBanqueEntite sans le paramètre à part rend comme avant (écran papiers à valider, aucun « provisoire: true » dans api/_compta_a_valider.js) ; PROV-6 pour les autres lecteurs ; archive : derniersJeux cite aussi le jeu provisoire, sans effet (à prouver dans fin)."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "couvertureProvisoire ne garde que les jours AAAA-MM-JJ lus ; jeu des relevés sans champs = manqueSeulementLaFin faux, refus (tests/annee-en-cours.test.js, PROV-4).",
+   "service_sature": "Exception pendant le rangement (base ou lignes des autres entités) : rattrapée par classementApres et la fin des documents, ok faux, écart rouge du robot (relecture, api/_compta_faits_releves.js et api/_compta_faits_documents.js).",
+   "donnee_absente": "Jeu des relevés absent : refus (annee-en-cours) ; jeux de documents absents : listes vides, lignes à prouver avec la raison de leur famille (essai réel sans documents) ; compte sans relevé de l'exercice : 0 relevé dit, hors date commune (PROV-3)."
+  },
+  "tests": "tests/classement-provisoire.test.js (PROV-1 à PROV-7) ; tests/annee-en-cours.test.js adapté ; npm test complet : 0 échec (journal du passage)",
+  "retour_arriere": "git revert du lot ; les jeux classement-provisoire-<e> restent en base sans lecteur (sauf archive, sans effet).",
+  "controle_en_ligne": "Après la mise en ligne, sans rien modifier : passage Journal de banque 2026 FCI puis Chelsy ; en base, jeu actif classement-provisoire-fci:2026 et classement-provisoire-chelsy:2026 présents, complet faux, statut, comptes et date commune lus ; aucun classement-fci:2026 ; ligne du robot « classement : provisoire… ». Reporté (MOYEN de la relecture) : garde sur l'année à juger ; journal provisoire qui lit ce jeu ; écran papiers à valider ; compte à terme."
+ }
+}
