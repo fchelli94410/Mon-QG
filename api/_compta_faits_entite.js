@@ -44,7 +44,7 @@ export function reglagesPiece(/** @type {string} */ entite, /** @type {number} *
 /**
  * @param {string} at @param {number} an @param {string} entite @param {string} sorte
  * @param {{ pieces?: { id: string, empreinte: string, texte: string, origine?: string }[] }} corps
- * @param {{ faits?: ReturnType<typeof creerFaits>, lister?: typeof enfants, telecharger?: (at: string, id: string) => Promise<Buffer>, maintenant?: Date, precedente?: boolean, reglages?: { dossier: string | null, motif: { test: (s: string) => boolean } | null, siren_entite?: string, liste?: { sci: string, siren_sci: string, dossier: string, motif: RegExp }[], jur?: any } | null }} [d]
+ * @param {{ faits?: ReturnType<typeof creerFaits>, lister?: typeof enfants, telecharger?: (at: string, id: string) => Promise<Buffer>, maintenant?: Date, precedente?: boolean, depot?: any, textePDF?: (b: Buffer) => Promise<string[] | null>, reglages?: { dossier: string | null, motif: { test: (s: string) => boolean } | null, siren_entite?: string, liste?: { sci: string, siren_sci: string, dossier: string, motif: RegExp }[], jur?: any } | null }} [d]
  */
 export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
@@ -103,5 +103,51 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
   // lot FCI-B2-1a-1 : inventaire de l'entité (si réglé) recalculé depuis les écritures en faits, à chaque passage, « déjà rangé » compris
   /** @type {any} */ let inventaire = null;
   if (sorte === 'gl') { try { inventaire = await rangerInventaireEntite(an, E, { faits, lus, gl: jeu[1], maintenant: d.maintenant }); } catch { inventaire = { ok: false, erreurs: ['inventaire : erreur du serveur'] }; } }
-  return { ok: true, deja: !!deja, pieces: trouves.length, lus: nouveaux.size, faits: lus.reduce((s, x) => s + x.faits.length, 0), aProuver: jeu[1].a_prouver.length, ...(sorte === 'gl' ? { comptes: Object.keys(jeu[1].totaux || {}).length, ecritures: jeu[1].ecritures ? jeu[1].ecritures.lues : 0, ecrituresAProuver: jeu[1].ecritures ? jeu[1].ecritures.a_prouver.length : 0 } : {}), ...(inventaire ? { inventaire } : {}), ecrites, ms: Date.now() - t0 };
+  // lot plaquette-n1-texte-1 : texte de la plaquette rangé APRÈS le jeu (avis M2) ; une panne ne change ni ok, ni deja, ni les écritures
+  const textes = sorte === 'liasse' ? await rangerTextesPlaquette(pdfs, (x) => { const n = nouveaux.get(x.empreinte); return n ? n.doc[1] : existants.get(cle(x.empreinte)); }, d) : null;
+  return { ok: true, deja: !!deja, pieces: trouves.length, lus: nouveaux.size, faits: lus.reduce((s, x) => s + x.faits.length, 0), aProuver: jeu[1].a_prouver.length, ...(sorte === 'gl' ? { comptes: Object.keys(jeu[1].totaux || {}).length, ecritures: jeu[1].ecritures ? jeu[1].ecritures.lues : 0, ecrituresAProuver: jeu[1].ecritures ? jeu[1].ecritures.a_prouver.length : 0 } : {}), ...(inventaire ? { inventaire } : {}), ...(textes || {}), ecrites, ms: Date.now() - t0 };
+}
+
+/**
+ * Lot plaquette-n1-texte-1 (fiche docs/lancements/LOT-plaquette-n1-texte-1.json, avis « pro » M1-M5) : texte de chaque PDF de la plaquette
+ * gardé UNE fois sous texte-piece:<empreinte> (garderTextes, même forme que lire_piece_jointe), tiré par unpdf (textePDF) des octets déjà
+ * re-téléchargés : aucun téléchargement de plus. Texte = pages.join('\n') exactement. Jamais rangé : doc lu par OCR (unpdf non appelé), PDF de
+ * plus de 3 Mo, page sans vrai texte (textePDF null), texte que le masquage des secrets changerait (M1). Texte complet déjà là : ni lu ni
+ * réécrit. Ne lève jamais ; réponse en nombres seuls (journal public du robot).
+ * @param {{ octets: Buffer, empreinte: string, nom: string }[]} pdfs @param {(x: { empreinte: string }) => any} docDe fiche doc:<sha>:<version> rangée
+ * @param {{ depot?: any, textePDF?: (b: Buffer) => Promise<string[] | null> }} d
+ */
+async function rangerTextesPlaquette(pdfs, docDe, d) {
+  const n = { textes: 0, textes_deja: 0, textes_non_lus: 0, textes_masques: 0, textes_non_gardes: 0 };
+  // un document par empreinte (deux copies exactes = un seul texte)
+  const uniques = pdfs.filter((x, i) => pdfs.findIndex((y) => y.empreinte === x.empreinte) === i);
+  /** @type {typeof pdfs} */ let candidats = [];
+  try {
+    const { garderTextes, lireGroupe, CLE_TEXTE } = await import('./_compta_base.js');
+    const { masquerTexte } = await import('./_secret.js');
+    const lire = d.textePDF || (await import('./_pj.js')).textePDF;
+    for (const x of uniques) {
+      const doc = docDe(x);
+      if (!doc || doc.origine === 'ocr' || x.octets.length > MAX_PDF) n.textes_non_lus++; else candidats.push(x);
+    }
+    if (!candidats.length) return n;
+    const depot = d.depot || (await import('./_pieces.js')).depotSupabase();
+    const deja = await lireGroupe(depot, candidats.map((x) => CLE_TEXTE + x.empreinte));
+    const restants = candidats.filter((x) => { const v = deja.get(CLE_TEXTE + x.empreinte); return !(v && typeof v.texte === 'string' && v.complet === true); });
+    n.textes_deja += candidats.length - restants.length;
+    candidats = restants;
+    while (candidats.length) {
+      const x = /** @type {typeof pdfs[number]} */ (candidats.shift());
+      try {
+        const pages = await lire(x.octets);
+        if (!Array.isArray(pages) || !pages.length) { n.textes_non_lus++; continue; }
+        const texte = pages.join('\n');
+        if (!texte.trim() || texte.includes('\u0000')) { n.textes_non_lus++; continue; }
+        if (masquerTexte(texte).texte !== texte) { n.textes_masques++; continue; }
+        const g = await garderTextes({ empreinte: x.empreinte, nom: x.nom, _texte: true, _texteEntier: texte }, depot);
+        if (g.erreur) n.textes_non_gardes++; else if (g.gardes) n.textes += g.gardes; else n.textes_deja++;
+      } catch { n.textes_non_gardes++; }
+    }
+  } catch { n.textes_non_gardes += uniques.length - n.textes - n.textes_deja - n.textes_non_lus - n.textes_masques - n.textes_non_gardes; } // panne : chaque PDF pas encore compté
+  return n;
 }

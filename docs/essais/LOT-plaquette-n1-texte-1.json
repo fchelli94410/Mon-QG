@@ -1,0 +1,66 @@
+{
+ "lot": "plaquette-n1-texte-1",
+ "code": "8450e93eed5866c3cacab1bc817f5bf1e73380cc",
+ "cas": [
+  {
+   "cas": "Plaquette 2024 de CHELSY (PDF à vrai texte, déjà rangée en jeu liasse le 27/12, texte absent en base) : passage du robot Journal 2025, appel piecesentite&precedente=1.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-1.test.js « plaquette-n1-texte-1 cas 1 : plaquette déjà rangée sans texte : texte tiré une fois par unpdf, jeu liasse inchangé (même clé), cases non relues » : avant, jeu rangé et texte-piece absent ; après, texte-piece:<empreinte> complet, non tronqué, un seul appel unpdf, même clé de jeu liasse, cases non relues. Essai du 27/12/2026 sur 8450e93e (TZ=Europe/Paris node --test tests/plaquette-n1-texte-1.test.js : 11 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Plaquette d'une entité jamais rangée (premier passage) : le robot envoie le texte pdftotext, le serveur range le doc, les faits et le jeu.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-1.test.js « plaquette-n1-texte-1 cas 2 : premier passage : doc, faits, jeu et texte rangés au 2e temps ; passage suivant : rien écrit » : texte rangé au même passage que le doc, les faits et le jeu ; passage suivant deja true, textes 0, rien écrit ; compteurs textes* en nombres seuls. Essai du 27/12/2026 sur 8450e93e (TZ=Europe/Paris node --test tests/plaquette-n1-texte-1.test.js : 11 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège texte déjà présent : FCI, texte-piece:97056b4b… déjà rangé complet le 23/12 par lire_piece_jointe.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-1.test.js « plaquette-n1-texte-1 cas 3 (piège) : texte complet déjà rangé : ni lu ni réécrit, « le » inchangé » : aucun appel unpdf, aucune écriture de la clé texte, « le » identique. Essai du 27/12/2026 sur 8450e93e (TZ=Europe/Paris node --test tests/plaquette-n1-texte-1.test.js : 11 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège texte présent mais incomplet (OCR partiel rangé avant par un autre chemin).",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-1.test.js « plaquette-n1-texte-1 cas 4 (piège) : texte incomplet (OCR partiel) remplacé par le texte complet du PDF » : texte incomplet remplacé par le texte complet (garderTextes) ; un texte complet n'est jamais écrasé (cas 3). Essai du 27/12/2026 sur 8450e93e (TZ=Europe/Paris node --test tests/plaquette-n1-texte-1.test.js : 11 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège plaquette scannée (aucun vrai texte, robot passé en OCR).",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-1.test.js « plaquette-n1-texte-1 cas 5 et 12 (pièges) … » : PDF dont une page n'a pas de vrai texte : textePDF null, rien rangé (textes_non_lus 1), aucun repli ; jugerRepriseN1 avec plaquette null : 0 repris, à prouver. Essai du 27/12/2026 sur 8450e93e (TZ=Europe/Paris node --test tests/plaquette-n1-texte-1.test.js : 11 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège empreinte différente : la plaquette a été remplacée sur OneDrive (nouveau PDF, nouvelle empreinte) après un premier rangement.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-1.test.js « plaquette-n1-texte-1 cas 6 (piège) : plaquette remplacée (autre empreinte) … » : nouveau doc, nouveau jeu, texte sous la nouvelle empreinte ; l'ancien texte reste ; textePlaquette lit l'empreinte du doc du jeu actif. Essai du 27/12/2026 sur 8450e93e (TZ=Europe/Paris node --test tests/plaquette-n1-texte-1.test.js : 11 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège deux PDF passent le motif pour la même année (deux versions de la plaquette).",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-1.test.js « plaquette-n1-texte-1 cas 7 (piège) : deux PDF pour la même année … » : textes 2 (un par PDF), jeu à deux documents, textePlaquette null : aucun choix d'un des deux. Essai du 27/12/2026 sur 8450e93e (TZ=Europe/Paris node --test tests/plaquette-n1-texte-1.test.js : 11 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège texte plus long que MAX_TEXTE (200 000 caractères) ou masqué par la règle des secrets (api/_secret.js) sur une ligne du détail.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-1.test.js « plaquette-n1-texte-1 cas 8 (piège) : texte plus long que MAX_TEXTE : tronqué, à prouver ; texte modifié par le masquage : rien rangé (M1) » : texte long rangé tronque true, reprise-n1 « texte de la plaquette N-1 absent ou incomplet » ; ligne à secret : textes 0, textes_masques 1, rien rangé. Essai du 27/12/2026 sur 8450e93e (TZ=Europe/Paris node --test tests/plaquette-n1-texte-1.test.js : 11 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège sorte autre que liasse (gl, dat, fac, not, sci, jur) passée par le même chemin.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-1.test.js « plaquette-n1-texte-1 cas 9 (piège) : autres sortes … » : gl, dat, fac, not : aucun appel unpdf, aucune clé texte-piece, aucun compteur textes* dans la réponse. Essai du 27/12/2026 sur 8450e93e (TZ=Europe/Paris node --test tests/plaquette-n1-texte-1.test.js : 11 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège panne pendant l'étape texte (unpdf lève, lecture ou écriture de la clé en erreur) alors que le jeu liasse est à ranger (avis M2).",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-1.test.js « plaquette-n1-texte-1 cas 10 (piège, M2) : panne pendant l'étape texte … » : lecture de la clé, écriture de la clé, unpdf qui lève, dépôt absent : réponse (hors textes*) et clés de faits, jeu et fin identiques à un passage réussi ; textes_non_gardes 1 ; passage suivant deja true, texte retenté. Essai du 27/12/2026 sur 8450e93e (TZ=Europe/Paris node --test tests/plaquette-n1-texte-1.test.js : 11 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège chaîne complète (avis M3) : texte rangé par rangerPiecesEntite puis relu par textePlaquette (même dépôt de test) et jugé par jugerRepriseN1.",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-1.test.js « plaquette-n1-texte-1 cas 11 (piège, M3 et M5) : chaîne complète … » : texte rangé par rangerPiecesEntite, relu par textePlaquette (complet true, tronque false), texte = pages.join('\\n') lu par sectionsDuDetail, jugé par jugerRepriseN1 : aucune ligne avec « texte de la plaquette N-1 absent ou incomplet ». Essai du 27/12/2026 sur 8450e93e (TZ=Europe/Paris node --test tests/plaquette-n1-texte-1.test.js : 11 réussis, 0 échec ; données inventées)."
+  },
+  {
+   "cas": "Piège doc liasse déjà rangé avec origine « ocr » (scan lu par le robot) ou textePDF null (une page sans vrai texte) (avis M4).",
+   "conforme": true,
+   "resultat": "tests/plaquette-n1-texte-1.test.js « plaquette-n1-texte-1 cas 5 et 12 (pièges) : scan lu par OCR (doc d'origine ocr) : unpdf jamais appelé ; PDF sans vrai texte : rien rangé, compté ; à prouver » : doc d'origine ocr : 0 appel unpdf, textes 0, textes_non_lus 1, aucune clé texte-piece, textePlaquette null ; textePDF null : rien rangé, compté ; aucun repli textePDFBrut ni OCR. Essai du 27/12/2026 sur 8450e93e (TZ=Europe/Paris node --test tests/plaquette-n1-texte-1.test.js : 11 réussis, 0 échec ; données inventées)."
+  }
+ ]
+}
