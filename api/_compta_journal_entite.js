@@ -21,6 +21,7 @@ import { etatGel, remettreValide, jugerReecriture } from '../compta/preuves/jour
 import { controleAnouveaux, controleAnouveauxActif } from '../compta/preuves/ouverture-entite.js';
 import { demandeTiers, LIMITE_TIERS } from '../compta/faits/notaire-tiers.js'; // lot chelsy-notaire-tiers-2
 import { LIMITES_DON } from '../compta/faits/don-fait.js'; // lot chelsy-don-fait
+import { sciAJuger } from '../compta/faits/compte-sci.js'; // lot chelsy-sci-compte-2 (refus du 27/12, FAIBLE 4)
 
 const req = createRequire(import.meta.url);
 /** @type {{ pieces?: Record<string, { racine: string }> }} */
@@ -78,23 +79,27 @@ const donLu = (statuts) => { const s = (statuts || []).find((/** @type {any} */ 
 
 /**
  * Lot chelsy-sci-compte-2 : FEC du cabinet des exercices od.sci.premier_fec à N-2 (jeux « fec-<e> » actifs, faits du document), pour
- * l'historique des comptes courants des SCI ; N-1 est déjà lu. Lecture coupée (plus de od.sci.max_fec exercices, ou nombre de faits lus
- * différent de valeur.lignes du jeu, N-1 compris) : coupe = raison, aucun classement par l'historique. undefined sans réglage
- * (od.sci.regle_compte) ; jeu absent : exercice manquant (jamais une panne) ; une panne de la base remonte.
+ * l'historique des comptes courants des SCI ; N-1 est déjà lu. Lus seulement si utile (sciAJuger : règle « pro » applicable, pas
+ * d'ouverture rangée, une SCI aux parts lues) et seulement jusqu'au premier exercice manquant (arret : les plus anciens ne servent pas, la
+ * chaîne des à-nouveaux y est rompue). Lecture coupée (plus de od.sci.max_fec exercices, ou nombre de faits lus différent de valeur.lignes
+ * du jeu, lignes illisibles comprises) : coupe = raison ; coupeN1 = la coupe touche le FEC N-1 (à-nouveaux de N douteux : aucun
+ * classement). undefined sans réglage (od.sci.regle_compte) ; jeu absent : exercice manquant (jamais une panne) ; une panne de la base remonte.
  * @param {any} faits @param {any} cfg @param {string} e @param {number} an @param {any} fe jeu FEC N-1 @param {any[]} fecN1 faits lus de N-1
+ * @param {{ sci?: any, ouverture?: boolean, choix?: any[] }} [o] jeu sci de l'exercice, ouverture rangée reçue, règles (tests)
  */
-export async function fecHistorique(faits, cfg, e, an, fe, fecN1) {
+export async function fecHistorique(faits, cfg, e, an, fe, fecN1, o = {}) {
   const S = cfg.od && cfg.od.sci;
   if (!S || typeof S.regle_compte !== 'string' || !S.regle_compte) return undefined;
-  const premier = Number.isInteger(S.premier_fec) ? S.premier_fec : an - 1, max = Number.isInteger(S.max_fec) && S.max_fec > 0 ? S.max_fec : 1;
   /** @type {Record<string, any[]>} */ const lus = {};
   /** @type {string[]} */ const cles = fe ? [fe.cle] : [];
-  const n1 = fe && fe.valeur && Number.isInteger(fe.valeur.lignes) && fecN1.length !== fe.valeur.lignes ? `FEC ${an - 1} : ${fecN1.length} faits lus pour ${fe.valeur.lignes} lignes du jeu` : null;
+  if (!sciAJuger({ an, cfg, sci: o.sci || null, ouverture: !!o.ouverture, ...(o.choix ? { choix: o.choix } : {}) })) return { lus, cles, coupe: null };
+  const premier = Number.isInteger(S.premier_fec) ? S.premier_fec : an - 1, max = Number.isInteger(S.max_fec) && S.max_fec > 0 ? S.max_fec : 1;
   if (an - premier > max) return { lus, cles, coupe: `max_fec dépassé (${an - premier} exercices de FEC pour ${max})` };
-  if (n1) return { lus, cles, coupe: n1 };
+  if (!fe || !fe.valeur || !fe.valeur.doc) return { lus, cles, coupe: null }; // FEC N-1 absent : le classement dit « solde de départ non lu »
+  if (!Number.isInteger(fe.valeur.lignes) || fecN1.length !== fe.valeur.lignes) return { lus, cles, coupe: `FEC ${an - 1} : ${fecN1.length} faits lus pour ${fe.valeur.lignes} lignes du jeu`, coupeN1: true };
   for (let k = an - 2; k >= premier; k--) {
     const j = await faits.jeuActif(`fec-${e}`, k).catch(jeuPerdu);
-    if (!j || !j.valeur || !j.valeur.doc) continue;
+    if (!j || !j.valeur || !j.valeur.doc) return { lus, cles, coupe: null, arret: k };
     const fs = (await faits.faitsDuDoc('fec', j.valeur.doc, { max: LIGNES_FEC_MAX })).map(([, v]) => v);
     if (!Number.isInteger(j.valeur.lignes) || fs.length !== j.valeur.lignes) return { lus, cles: [...cles, j.cle], coupe: `FEC ${k} : ${fs.length} faits lus pour ${j.valeur.lignes} lignes du jeu` };
     lus[String(k)] = fs; cles.push(j.cle);
@@ -137,7 +142,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const vu = d.controle ? await d.controle(an, E, { releves: rl, classement: cl }) : null; // lot provisoire-depuis-base-2 : sur les jeux lus ici, avant tout calcul
   if (vu && !vu.ok) return vu;
   const fec = fe && fe.valeur && fe.valeur.doc ? (await faits.faitsDuDoc('fec', fe.valeur.doc)).map(([, v]) => v) : [];
-  const fecHisto = await fecHistorique(faits, cfg, e, an, fe, fec); // lot chelsy-sci-compte-2
+  const fecHisto = await fecHistorique(faits, cfg, e, an, fe, fec, { sci: sci && sci.valeur, ouverture: !!ouverture }); // lot chelsy-sci-compte-2
   const cite = ouverture ? await glCite(an, e, cfg, ouverture, faits) : null; // lots detail-408-ouverture-1 et cca-ouverture-1
   // lignes de banque du 1er trimestre de N+1 (paiements d'après le 31/12) des comptes de l'entité, version du lecteur en vigueur
   const comptes = comptesDe(E).map((c) => c.id);

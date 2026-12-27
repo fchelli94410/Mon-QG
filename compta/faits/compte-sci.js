@@ -11,6 +11,10 @@
 //     les banques et la liste fermée od.sci.contreparties_admises → « à prouver » ;
 //   - sinon (règle absente ou pas « pro », parts non lues, historique sans repère, lecture coupée, subdivision absente) : compte du
 //     cabinet gardé, « à prouver » avec la raison exacte de la fiche (RAISONS_SCI).
+// Solde jugé SEULEMENT quand son point de départ est lu (refus de la relecture du 27/12, GRAVE 1) : à-nouveaux de N tirés du FEC N-1 du
+// cabinet (jamais d'une ouverture rangée, qui peut porter la SCI sur une subdivision ou l'omettre), compte du cabinet présent dans ce FEC
+// et à-nouveau du journal égal à sa clôture, aucune subdivision de la SCI ni alternative du compte mouvementée dans l'exercice ; solde =
+// compte du cabinet + ses subdivisions. Sinon R-HISTO, quel que soit le sens du solde.
 // Le montant ne change jamais : seul le numéro de compte (renvoi par cfgDerive : reprise, noms des libellés, contreparties, comptes
 // courants de od.sci.liste, comptes à prouver et alternatives retirés ENSEMBLE, correspondance et cause de présentation au grand livre).
 // LIMITES ÉCRITES : partage min(S, fonds versés) de l'expert non appliqué (réserve (a)) ; pertes portées au compte prises telles que passées
@@ -43,8 +47,15 @@ export const RAISONS_SCI = {
   SOUS_COMPTE: (/** @type {string} */ k) => `subdivision du compte choisi (${k}) absente de la config pour cette SCI`,
   REGLE: (/** @type {string} */ id) => `règle ${id} absente ou non « pro » : classement du cabinet gardé, « à prouver »`,
   PLAFOND: (/** @type {string} */ detail) => `lecture incomplète : ${detail}`,
+  SOLDE: 'solde du compte de la SCI illisible (montant non entier en centimes)',
   NUL: 'solde nul au 31/12 : rien à classer, compte du cabinet gardé'
 };
+
+/** limites écrites dans chaque décision (champ limite) @param {string[]} banquesAProuver */
+export const LIMITE_SCI = (banquesAProuver) => [
+  'écritures d\'un même jour rangées par code journal puis numéro d\'écriture (ordre arbitraire, le FEC ne donne pas l\'heure) : le repère (dernier solde ≤ 0) peut dépendre de cet ordre quand plusieurs écritures du compte tombent le même jour',
+  ...(banquesAProuver.length ? [`banques_fec contient ${banquesAProuver.join(', ')}, compte(s) dont la nature est encore « à prouver » (comptes_a_prouver, ex. dépôt à terme du cabinet) : un débit du compte de la SCI contre lui est compté comme fonds versés`] : [])
+].join(' ; ');
 
 const centimes = (/** @type {any} */ x) => Number.isSafeInteger(x);
 const texte = (/** @type {any} */ x) => typeof x === 'string' && x.trim() !== '';
@@ -91,10 +102,10 @@ const cloture = (x, compte) => x.ouverture + x.ecritures.reduce((t, e) => t + e.
 
 /**
  * Règle (A) sur un compte débiteur. Rend { cas, ... } : 'histo' (detail), 'ecriture' (ou), ou { fonds, n, repere, de, a }.
- * @param {{ an: number, compte: string, journal: any, fecs: Record<string, any[]>, premier: number, code: string, banques: Set<string>, admises: Set<string>, ouvertureLue: boolean }} e
- *   ouvertureLue : à-nouveaux de N lus dans une ouverture rangée (sans FEC N-1 contigu, sinon l'à-nouveau de N n'est pas lu)
+ * @param {{ an: number, compte: string, journal: any, fecs: Record<string, any[]>, premier: number, code: string, banques: Set<string>, admises: Set<string>, arret: number | null }} e
+ *   arret : premier exercice manquant où le serveur a arrêté la lecture (les plus anciens ne sont pas lus)
  */
-function regleA({ an, compte, journal, fecs, premier, code, banques, admises, ouvertureLue }) {
+function regleA({ an, compte, journal, fecs, premier, code, banques, admises, arret }) {
   const n = exerciceJournal(journal, compte);
   /** @type {{ an: number, x: { ouverture: number, ecritures: any[] } }[]} */ const segment = [{ an, x: n }];
   let rupture = null;
@@ -109,6 +120,7 @@ function regleA({ an, compte, journal, fecs, premier, code, banques, admises, ou
   const lus = segment.filter((s) => s.an < an).map((s) => s.an);
   const manque = [];
   for (let k = premier; k < an; k++) if (!Array.isArray(fecs[String(k)])) manque.push(k);
+  const nonRanges = () => (arret !== null && manque.includes(arret) ? `FEC ${arret} non rangé${arret > premier ? ` ; FEC de ${premier}${arret - 1 > premier ? `-${arret - 1}` : ''} non lus (lecture arrêtée au premier exercice manquant)` : ''}` : `FEC de ${manque.length > 1 ? `${manque[0]}-${manque[manque.length - 1]}` : manque[0]} non rangés`);
   // points de l'historique : à-nouveau de chaque exercice contigu (égal à la clôture du précédent), puis une valeur par écriture
   /** @type {{ quand: string, solde: number, e: any }[]} */ const points = [];
   let solde = segment[0].x.ouverture;
@@ -120,8 +132,8 @@ function regleA({ an, compte, journal, fecs, premier, code, banques, admises, ou
     points.push({ quand: e.date, solde, e });
     }
   }
-  // à-nouveau de N ni tiré d'un FEC N-1 contigu ni d'une ouverture rangée : solde de départ inconnu, aucun point n'est sûr
-  if (segment[0].an === an && !ouvertureLue) return { cas: 'histo', detail: `${manque.includes(an - 1) ? `FEC ${an - 1} non rangé` : rupture || `FEC ${an - 1} sans lien avec le journal`} : solde de départ de ${an} non lu`, de: null, a: null, manque };
+  // à-nouveau de N non tiré d'un FEC N-1 contigu : solde de départ inconnu, aucun point n'est sûr (défense : déjà refusé par l'appelant)
+  if (segment[0].an === an) return { cas: 'histo', detail: `${manque.includes(an - 1) ? `FEC ${an - 1} non rangé` : rupture || `FEC ${an - 1} sans lien avec le journal`} : solde de départ de ${an} non lu`, de: null, a: null, manque };
   // repère (règle, point 2) : dernière écriture au solde cumulé ≤ 0 ; à défaut, dernier à-nouveau ≤ 0 lu (mêmes fonds versés ensuite)
   let i = -1;
   points.forEach((p, k) => { if (p.solde <= 0 && p.e) i = k; });
@@ -129,7 +141,7 @@ function regleA({ an, compte, journal, fecs, premier, code, banques, admises, ou
   const de = lus.length ? lus[0] : null, a = lus.length ? lus[lus.length - 1] : null;
   if (i < 0) {
     const d = [];
-    if (manque.length) d.push(`FEC de ${manque.length > 1 ? `${manque[0]}-${manque[manque.length - 1]}` : manque[0]} non rangés`);
+    if (manque.length) d.push(nonRanges());
     if (rupture) d.push(`${rupture} après le dernier solde ≤ 0`);
     d.push(`premier exercice lu (${segment[0].an}) ouvert débiteur sans solde ≤ 0 ensuite`);
     return { cas: 'histo', detail: d.join(' ; '), de, a, manque };
@@ -184,38 +196,79 @@ function sciAssociee({ s, S, jur, resoudre }) {
 }
 
 /**
+ * Règle lue : « pro » seulement avec une première année lisible (4 chiffres) ; avant = exercice antérieur à cette année (rien ne change).
+ * @param {any} S od.sci @param {any[]} choix @param {number} an
+ */
+function regleLue(S, choix, an) {
+  const r = choix.find((c) => c && c.id === S.regle_compte), lue = r && /^\d{4}$/.test(String(r.premiere_annee ?? '')) ? Number(r.premiere_annee) : NaN;
+  const pro = !!r && r.verdict === 'pro' && Number.isInteger(lue);
+  return { pro, avant: pro && an < lue };
+}
+
+/**
+ * Lecture des FEC anciens utile (serveur, FAIBLE 4 du refus) : réglage présent, règle « pro » applicable à l'exercice, à-nouveaux tirés du
+ * FEC N-1 (pas d'ouverture rangée) et au moins une SCI de la liste aux parts lues. Sinon aucun classement ne peut être « prouve » par
+ * l'historique : rien n'est lu. Jeu sci illisible : lu (le classement dira la raison).
+ * @param {{ an: number, cfg: any, sci: any, ouverture?: boolean, choix?: any[] }} e
+ */
+export function sciAJuger({ an, cfg, sci, ouverture = false, choix = CHOIX_SCI }) {
+  const S = cfg && cfg.od && cfg.od.sci;
+  if (!S || !texte(S.regle_compte) || !Array.isArray(S.liste) || ouverture) return false;
+  const r = regleLue(S, choix, an);
+  if (!r.pro || r.avant) return false;
+  try { return S.liste.some((/** @type {any} */ s) => { const g = ligneSci(sci || null, s.id, an); return !!g.x && Number.isInteger(g.x.parts) && g.x.parts > 0; }); } catch { return true; }
+}
+
+/** une ligne du journal (ou de la balance) porte ce compte @param {any} journal @param {string} c */
+const mouvemente = (journal, c) => !!(journal && journal.balance && journal.balance[c]) || ((journal && journal.ecritures) || []).some((/** @type {any} */ x) => (x.lignes || []).some((/** @type {any} */ y) => String(y.compte) === c));
+
+/**
  * Classement des comptes courants des SCI. Rend null si le réglage est absent (od.sci.regle_compte) ou l'exercice avant la première
  * année de la règle (rien ne change) ; sinon { decisions, cfgDerive, change }.
- * @param {{ an: number, cfg: any, journal: any, fec: any[], fecHisto?: { lus?: Record<string, any[]>, coupe?: string | null } | null,
+ * @param {{ an: number, cfg: any, journal: any, fec: any[], fecHisto?: { lus?: Record<string, any[]>, coupe?: string | null, coupeN1?: boolean, arret?: number } | null,
  *   sci?: any, jur?: any, choix?: any[], resoudre?: (r: any) => string | null, ouvertureLue?: boolean }} e journal : premier passage (comptes du cabinet)
  */
 export function classerComptesSci(e) {
   const { an, cfg } = e, S = cfg && cfg.od && cfg.od.sci;
   if (!S || !texte(S.regle_compte) || !Array.isArray(S.liste)) return null;
   const choix = e.choix || CHOIX_SCI, resoudre = e.resoudre || refConfig;
-  const r = choix.find((c) => c && c.id === S.regle_compte), premiere = r && /^\d{4}$/.test(String(r.premiere_annee ?? '')) ? Number(r.premiere_annee) : NaN;
-  if (r && r.verdict === 'pro' && an < premiere) return null;
-  const pro = !!r && r.verdict === 'pro';
+  const { pro, avant } = regleLue(S, choix, an);
+  if (avant) return null;
   const bal = (e.journal && e.journal.balance) || {};
   const alt = cfg.alternatives || {};
   // FEC lus : N-1 (déjà lu par le journal) et les plus anciens (fecHisto) ; aucun = historique vide
   /** @type {Record<string, any[]>} */ const fecs = { ...((e.fecHisto && e.fecHisto.lus) || {}) };
   if (Array.isArray(e.fec) && e.fec.length) fecs[String(an - 1)] = e.fec;
-  const coupe = e.fecHisto && texte(e.fecHisto.coupe) ? String(e.fecHisto.coupe) : null;
+  const coupe = e.fecHisto && texte(e.fecHisto.coupe) ? String(e.fecHisto.coupe) : null, coupeN1 = !!coupe && !!e.fecHisto && e.fecHisto.coupeN1 === true;
+  const arret = e.fecHisto && Number.isInteger(e.fecHisto.arret) ? /** @type {number} */ (e.fecHisto.arret) : null;
+  const fecN1 = Array.isArray(e.fec) ? e.fec : [];
   const premier = Number.isInteger(S.premier_fec) && S.premier_fec < an ? S.premier_fec : an - 1;
   const banques = new Set([...(Array.isArray(S.banques_fec) ? S.banques_fec : [...Object.values(cfg.comptes || {}), ...Object.entries(cfg.reprise || {}).filter(([, v]) => Object.values(cfg.comptes || {}).includes(v)).map(([k]) => k)]), ...Object.values(cfg.comptes || {})].map(String));
   const admises = new Set((Array.isArray(S.contreparties_admises) ? S.contreparties_admises : []).map(String));
   const code = String((cfg.ouverture || {}).code || 'AN');
+  const cap = cfg.comptes_a_prouver || {}, rep = cfg.reprise || {};
+  const limite = LIMITE_SCI([...banques].filter((b) => cap[b] !== undefined || (rep[b] !== undefined && cap[String(rep[b])] !== undefined)));
   const decisions = S.liste.map((/** @type {any} */ s) => {
     const cab = String(s.compte_courant), sc = s.sous_comptes && typeof s.sous_comptes === 'object' ? s.sous_comptes : {};
-    const base = { quoi: QUOI_SCI(s.id), sci: s.id, compte_cabinet: cab, repere: null, fonds_verses: null, historique: null };
+    const base = { quoi: QUOI_SCI(s.id), sci: s.id, compte_cabinet: cab, repere: null, fonds_verses: null, historique: null, limite };
     const pas = (/** @type {string} */ cas, /** @type {string} */ raison, /** @type {any} */ plus = {}) => ({ ...base, compte: cab, cas, statut: 'a-prouver', raison, comptes: [cab, ...((alt[cab] || []).map(String))], ...plus });
     const vers = (/** @type {string} */ k, /** @type {string} */ cas, /** @type {string} */ raison, /** @type {any} */ plus = {}) => (texte(sc[k]) ? { ...base, compte: String(sc[k]), cas, statut: 'prouve', raison, comptes: [String(sc[k])], ...plus } : pas('R-SOUS-COMPTE', RAISONS_SCI.SOUS_COMPTE(k), plus));
     if (!pro) return pas('R-REGLE', RAISONS_SCI.REGLE(S.regle_compte));
     const g = ligneSci(e.sci || null, s.id, an);
     if (!g.x || !Number.isInteger(g.x.parts) || g.x.parts <= 0) return pas('R-PARTS', RAISONS_SCI.PARTS);
-    const solde = bal[cab] ? bal[cab].solde : 0;
-    if (!centimes(solde)) return pas('R-PARTS', RAISONS_SCI.PARTS);
+    // GRAVE 1 du refus : point de départ du solde lu, sinon aucun jugement, quel que soit le sens (solde nul compris)
+    if (e.ouvertureLue === true) return pas('R-HISTO', RAISONS_SCI.HISTO(`à-nouveaux de ${an} lus dans l'ouverture rangée, pas dans le FEC ${an - 1} du cabinet : solde de départ du compte et de ses subdivisions non rapproché`));
+    if (coupeN1) return pas('R-PLAFOND', RAISONS_SCI.PLAFOND(/** @type {string} */ (coupe)));
+    const subs = [...new Set(Object.values(sc).filter(texte).map(String))].filter((c) => c !== cab);
+    for (const c of [...subs, ...((alt[cab] || []).map(String))]) if (mouvemente(e.journal, c)) return pas('R-HISTO', RAISONS_SCI.HISTO(subs.includes(c) ? `subdivision ${c} de la SCI déjà mouvementée dans l'exercice : solde de la SCI réparti, non jugé` : `compte ${c}, autre classement possible du compte ${cab}, mouvementé dans l'exercice : solde de la SCI peut-être réparti, non jugé`));
+    if (!fecN1.length) return pas('R-HISTO', RAISONS_SCI.HISTO(`FEC ${an - 1} non rangé : solde de départ de ${an} non lu`));
+    if (!fecN1.some((f) => f && String(f.compte_fec) === cab)) return pas('R-HISTO', RAISONS_SCI.HISTO(`compte ${cab} absent du FEC ${an - 1} du cabinet : solde de départ non lu`));
+    const x1 = exerciceFec(fecN1, cab, code);
+    if (!x1) return pas('R-HISTO', RAISONS_SCI.HISTO(`FEC ${an - 1} illisible pour le compte ${cab}`));
+    if (cloture(x1, cab) !== exerciceJournal(e.journal, cab).ouverture) return pas('R-HISTO', RAISONS_SCI.HISTO(`à-nouveau ${an} du journal différent de la clôture du FEC ${an - 1} pour le compte ${cab}`));
+    // solde de la SCI = compte du cabinet + ses subdivisions (nulles ici : une subdivision mouvementée a déjà été refusée)
+    const solde = [cab, ...subs].reduce((t, c) => t + (bal[c] ? bal[c].solde : 0), 0);
+    if (!centimes(solde)) return pas('R-SOLDE', RAISONS_SCI.SOLDE);
     if (solde === 0) return { ...base, compte: cab, cas: 'nul', statut: 'prouve', raison: RAISONS_SCI.NUL, comptes: [cab] };
     if (solde < 0) {
       const q = sciAssociee({ s, S, jur: e.jur || null, resoudre });
@@ -224,7 +277,7 @@ export function classerComptesSci(e) {
       return vers('468', 'R-468', RAISONS_SCI.R468(an));
     }
     if (coupe) return pas('R-PLAFOND', RAISONS_SCI.PLAFOND(coupe));
-    const h = regleA({ an, compte: cab, journal: e.journal, fecs, premier, code, banques, admises, ouvertureLue: e.ouvertureLue === true });
+    const h = regleA({ an, compte: cab, journal: e.journal, fecs, premier, code, banques, admises, arret });
     const historique = { de: h.de, a: h.a, manque: h.manque };
     if (h.cas === 'histo') return pas('R-HISTO', RAISONS_SCI.HISTO(/** @type {string} */ (h.detail)), { historique });
     if (h.cas === 'ecriture') return pas('R-ECRITURE', RAISONS_SCI.ECRITURE(/** @type {string} */ (h.ou)), { historique });

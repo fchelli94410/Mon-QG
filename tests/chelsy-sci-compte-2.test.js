@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { classerComptesSci, deriverCfg, cfgSelonJournal, RAISONS_SCI, QUOI_SCI } from '../compta/faits/compte-sci.js';
+import { classerComptesSci, deriverCfg, cfgSelonJournal, RAISONS_SCI, QUOI_SCI, LIMITE_SCI } from '../compta/faits/compte-sci.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
 import { journalDe } from '../compta/faits/journal.js';
 import { refConfig } from '../compta/faits/don-fait.js';
@@ -15,6 +15,11 @@ import { borneIs } from '../compta/faits/is-bornes.js';
 import { LIASSE_IS } from '../api/_config.js';
 import { creerFaits, stockageMemoire, cleJeu, cleFin } from '../api/_faits.js';
 import { rangerJournalEntite, fecHistorique } from '../api/_compta_journal_entite.js';
+import { rangerFormeFec } from '../api/_compta_fec_forme.js';
+import { depotMemoire } from '../api/_pieces.js';
+import { cleDoc, cleFait } from '../api/_faits.js';
+import { RAISON_REPRIS } from '../compta/faits/journal-entite.js';
+import { CFG as CFGR, dossier, journal as journalR, ouverture as ouvertureR } from './aide-reprise-n1.js';
 
 const req = createRequire(import.meta.url);
 const VJUR = req('../config/lecteurs.json')['jur-entite'];
@@ -43,7 +48,10 @@ const AN_N = (/** @type {number} */ s) => ({ journal: 'AN', num: 'AN-1', date: `
 /** faits d'un FEC : [journal, num, date, compte, débit, crédit] */
 const FEC = (/** @type {any[][]} */ l) => l.map(([journal_fec, n, date, compte_fec, debit, credit]) => ({ journal_fec, date, compte_fec, libelle_imprime: 'x', champs: { ecriture_num: String(n), debit, credit } }));
 const AN_F = (/** @type {number} */ k, /** @type {number} */ s) => [['AN', 1, `${k}-01-01`, '455000', Math.max(s, 0), Math.max(-s, 0)], ['AN', 1, `${k}-01-01`, '101300', Math.max(-s, 0), Math.max(s, 0)]]; // inventé
-const juger = (/** @type {any} */ o = {}) => /** @type {any} */ (classerComptesSci({ an: AN, cfg: CFGT(), journal: JN([AN_N(5000)]), fec: [], fecHisto: { lus: {}, coupe: null }, sci: SCI(), jur: JUR(), choix: CHOIX, resoudre, ouvertureLue: false, ...o })); // inventé
+/** à-nouveau du compte du cabinet dans un journal (lignes d'ouverture) @param {any} j */
+const ouvDe = (j, c = '455000') => j.ecritures.filter((/** @type {any} */ x) => x.origine === 'ouverture').flatMap((/** @type {any} */ x) => x.lignes).filter((/** @type {any} */ y) => y.compte === c).reduce((t, /** @type {any} */ y) => t + y.debit - y.credit, 0);
+// par défaut, FEC N-1 du cabinet dont la clôture du compte est l'à-nouveau du journal (seul point de départ lu ; GRAVE 1 du refus)
+const juger = (/** @type {any} */ o = {}) => { const journal = o.journal || JN([AN_N(5000)]); return /** @type {any} */ (classerComptesSci({ an: AN, cfg: CFGT(), journal, fec: FEC(AN_F(AN - 1, ouvDe(journal))), fecHisto: { lus: {}, coupe: null }, sci: SCI(), jur: JUR(), choix: CHOIX, resoudre, ouvertureLue: false, ...o })); }; // inventé
 const d1 = (/** @type {any} */ o = {}) => juger(o).decisions[0];
 /** FEC des exercices k (lus) : { k: faits } ; historique standard : 2023 et 2024 rangés, chaîne juste */
 const fecs = (/** @type {Record<string, any[][]>} */ m) => Object.fromEntries(Object.entries(m).map(([k, l]) => [k, FEC(l)]));
@@ -94,15 +102,15 @@ test('cas 4 et 19 : FEC anciens non rangés, exercice manquant ou chaîne rompue
   assert.equal(d.cas, 'R-HISTO'); assert.match(d.raison, /solde de départ de 2025 non lu/);
   // solde de l'historique différent du solde jugé (balance du journal) : jamais un classement
   const jx = JN([{ journal: 'OD', num: 'OD-1', date: '2025-06-30', lignes: [['455000', 4000, 0], ['761000', 0, 4000]] }]); // inventé
-  d = d1({ journal: { ...jx, balance: { ...jx.balance, 455000: { debit: 4001, credit: 0, solde: 4001 } } }, fec: [], ouvertureLue: true }); // inventé
+  d = d1({ journal: { ...jx, balance: { ...jx.balance, 455000: { debit: 4001, credit: 0, solde: 4001 } } } }); // inventé
   assert.equal(d.cas, 'R-HISTO'); assert.equal(d.raison, RAISONS_SCI.HISTO('solde de l\'historique différent du solde du journal'));
-  // le même avec une ouverture rangée (à-nouveau 0 lu) : jugé
-  d = d1({ journal: JN([{ journal: 'OD', num: 'OD-1', date: '2025-06-30', lignes: [['455000', 4000, 0], ['761000', 0, 4000]] }]), fec: [], ouvertureLue: true });
+  // le même avec le FEC N-1 du cabinet (à-nouveau 0 lu) : jugé
+  d = d1({ journal: JN([{ journal: 'OD', num: 'OD-1', date: '2025-06-30', lignes: [['455000', 4000, 0], ['761000', 0, 4000]] }]) });
   assert.equal(d.cas, 'R-467');
 });
 
 test('cas 6 et 15 : contreparties d\'un débit après le repère : banque de la liste = fonds versés (journal sans effet), 761 et 768 admis, banque hors liste, 471, 580, compte d\'associé ou écriture mêlée : R-ECRITURE', () => {
-  const avec = (/** @type {any[][]} */ lignes, journal = 'OD') => d1({ journal: JN([AN_N(0), { journal, num: 'X-1', date: '2025-04-01', lignes }]), ouvertureLue: true, fec: [] });
+  const avec = (/** @type {any[][]} */ lignes, journal = 'OD') => d1({ journal: JN([AN_N(0), { journal, num: 'X-1', date: '2025-04-01', lignes }]) });
   assert.equal(avec([['455000', 4000, 0], ['761000', 0, 4000]]).cas, 'R-467');
   assert.equal(avec([['455000', 4000, 0], ['768000', 0, 4000]]).cas, 'R-467');
   for (const j of ['BQ1', 'OD', 'ZZ']) { const d = avec([['455000', 4000, 0], ['512000', 0, 4000]], j); assert.deepEqual([d.cas, d.fonds_verses, d.compte], ['R-267', 4000, SC[267]], j); }
@@ -117,12 +125,12 @@ test('cas 6 et 15 : contreparties d\'un débit après le repère : banque de la 
 
 test('cas 7 : fonds versés après le repère inférieurs au solde : R-MIXTE sans découpage ; au moins égaux : 2674 R-267 ; avant le repère seulement : 467', () => {
   const j = (/** @type {number} */ v) => JN([AN_N(0), { journal: 'BQ1', num: 'B-1', date: '2025-02-01', lignes: [['455000', v, 0], ['512000', 0, v]] }, { journal: 'OD', num: 'O-1', date: '2025-06-30', lignes: [['455000', 3000, 0], ['761000', 0, 3000]] }]); // inventé
-  let d = d1({ journal: j(1000), ouvertureLue: true });
+  let d = d1({ journal: j(1000) });
   assert.deepEqual([d.statut, d.cas, d.compte, d.fonds_verses], ['a-prouver', 'R-MIXTE', '455000', 1000]); assert.equal(d.raison, RAISONS_SCI.MIXTE);
-  d = d1({ journal: JN([AN_N(0), { journal: 'BQ1', num: 'B-1', date: '2025-02-01', lignes: [['455000', 5000, 0], ['512000', 0, 5000]] }, { journal: 'OD', num: 'O-2', date: '2025-07-01', lignes: [['455000', 0, 1000], ['655000', 1000, 0]] }]), ouvertureLue: true });
+  d = d1({ journal: JN([AN_N(0), { journal: 'BQ1', num: 'B-1', date: '2025-02-01', lignes: [['455000', 5000, 0], ['512000', 0, 5000]] }, { journal: 'OD', num: 'O-2', date: '2025-07-01', lignes: [['455000', 0, 1000], ['655000', 1000, 0]] }]) });
   assert.deepEqual([d.statut, d.cas, d.compte, d.fonds_verses], ['prouve', 'R-267', SC[267], 5000]);
-  assert.equal(d.raison, RAISONS_SCI.R267('à-nouveau 2025', 1, 'aucun FEC'));
-  d = d1({ journal: JN([AN_N(0), { journal: 'BQ1', num: 'B-1', date: '2025-02-01', lignes: [['455000', 5000, 0], ['512000', 0, 5000]] }, { journal: 'OD', num: 'O-2', date: '2025-03-01', lignes: [['455000', 0, 6000], ['655000', 6000, 0]] }, { journal: 'OD', num: 'O-3', date: '2025-06-30', lignes: [['455000', 3000, 0], ['761000', 0, 3000]] }]), ouvertureLue: true });
+  assert.equal(d.raison, RAISONS_SCI.R267('à-nouveau 2025', 1, 'FEC 2024'));
+  d = d1({ journal: JN([AN_N(0), { journal: 'BQ1', num: 'B-1', date: '2025-02-01', lignes: [['455000', 5000, 0], ['512000', 0, 5000]] }, { journal: 'OD', num: 'O-2', date: '2025-03-01', lignes: [['455000', 0, 6000], ['655000', 6000, 0]] }, { journal: 'OD', num: 'O-3', date: '2025-06-30', lignes: [['455000', 3000, 0], ['761000', 0, 3000]] }]) });
   assert.deepEqual([d.cas, d.repere, d.fonds_verses], ['R-467', '2025-03-01', 0]);
 });
 
@@ -155,11 +163,11 @@ test('cas 9 : parts non lues (jeu absent, SCI absente, parts nulles) : R-PARTS ;
 });
 
 test('cas 10 : sens qui change : ouverture créditrice puis versements (repère dans N) ; ouverture débitrice, clôture créditrice : 468 jamais 267 ; solde ≤ 0 au milieu de N = repère', () => {
-  let d = d1({ journal: JN([AN_N(-1000), { journal: 'BQ1', num: 'B-1', date: '2025-05-01', lignes: [['455000', 3000, 0], ['512000', 0, 3000]] }]), ouvertureLue: true });
+  let d = d1({ journal: JN([AN_N(-1000), { journal: 'BQ1', num: 'B-1', date: '2025-05-01', lignes: [['455000', 3000, 0], ['512000', 0, 3000]] }]) });
   assert.deepEqual([d.cas, d.repere, d.fonds_verses], ['R-267', 'à-nouveau 2025', 3000]);
   d = d1({ journal: JN([AN_N(4000), { journal: 'BQ1', num: 'B-1', date: '2025-05-01', lignes: [['512000', 6000, 0], ['455000', 0, 6000]] }]) });
   assert.deepEqual([d.cas, d.compte], ['R-468', SC[468]]);
-  d = d1({ journal: JN([AN_N(1000), { journal: 'BQ1', num: 'B-1', date: '2025-03-01', lignes: [['512000', 1500, 0], ['455000', 0, 1500]] }, { journal: 'OD', num: 'O-1', date: '2025-09-01', lignes: [['455000', 2000, 0], ['761000', 0, 2000]] }]), ouvertureLue: true });
+  d = d1({ journal: JN([AN_N(1000), { journal: 'BQ1', num: 'B-1', date: '2025-03-01', lignes: [['512000', 1500, 0], ['455000', 0, 1500]] }, { journal: 'OD', num: 'O-1', date: '2025-09-01', lignes: [['455000', 2000, 0], ['761000', 0, 2000]] }]) });
   assert.deepEqual([d.cas, d.repere], ['R-467', '2025-03-01']);
 });
 
@@ -181,11 +189,100 @@ test('cas 14 : réglage absent (autre entité) ou exercice avant la première an
   assert.equal(classerComptesSci({ an: AN, cfg: fci, journal: JN([]), fec: [] }), null);
 });
 
-test('cas 15 : lecture coupée (max_fec dépassé ou faits ≠ lignes du jeu) : R-PLAFOND, jamais un classement ; sans effet sur un solde créditeur', () => {
+test('cas 15 : lecture coupée (max_fec dépassé ou faits ≠ lignes du jeu) : R-PLAFOND, jamais un classement ; sans effet sur un solde créditeur sauf coupe du FEC N-1', () => {
   let d = d1({ fecHisto: { lus: {}, coupe: 'max_fec dépassé (essai)' } });
   assert.deepEqual([d.cas, d.statut, d.raison], ['R-PLAFOND', 'a-prouver', RAISONS_SCI.PLAFOND('max_fec dépassé (essai)')]);
   d = d1({ journal: JN([AN_N(-5)]), fecHisto: { lus: {}, coupe: 'x' } });
   assert.equal(d.cas, 'R-468');
+  // FAIBLE 5 : lecture du FEC N-1 coupée (faits ≠ lignes, ou lignes du jeu illisibles) : l'à-nouveau de N n'est pas sûr, même un solde créditeur
+  for (const j of [JN([AN_N(-5)]), JN([AN_N(5)]), JN([])]) {
+    d = d1({ journal: j, fecHisto: { lus: {}, coupe: 'FEC 2024 : lignes du jeu illisibles', coupeN1: true } });
+    assert.deepEqual([d.cas, d.statut, d.raison], ['R-PLAFOND', 'a-prouver', RAISONS_SCI.PLAFOND('FEC 2024 : lignes du jeu illisibles')]);
+  }
+});
+
+// ---------- refus de la relecture du 27/12 (GRAVE 1, FAIBLE 6, 7, 8, 9) ----------
+// an 2026 : à-nouveaux de l'ouverture rangée (lot ouverture-lue-1), qui peut porter la SCI sur sa subdivision décidée en 2025
+const AN26 = AN + 1;
+const ouv26 = (/** @type {any[][]} */ l) => ({ journal: 'AN', num: 'AN-1', date: `${AN26}-01-01`, origine: 'ouverture', lignes: l }); // inventé
+const j26 = (/** @type {any} */ o = {}) => ({ an: AN26, sci: SCI({ exercice: `${AN26}-12-31` }), ouvertureLue: true, fec: FEC(AN_F(AN, 0)), ...o }); // inventé
+
+test('GRAVE 1 : an 2026, ouverture rangée portant la subdivision 468 venue de 2025 : jamais « prouve » (ni 468 sur le seul mouvement de 455000, ni 467 sur un faux à-nouveau 0)', () => {
+  const rembourse = JN([ouv26([[SC[468], 0, 5000], ['512000', 5000, 0]]), { journal: 'BQ1', num: 'B-1', date: `${AN26}-03-01`, origine: 'banque', lignes: [['512000', 700, 0], ['455000', 0, 700]] }]); // inventé
+  const quotePart = JN([ouv26([[SC[468], 0, 5000], ['512000', 5000, 0]]), { journal: 'OD', num: 'O-1', date: `${AN26}-06-30`, lignes: [['455000', 4000, 0], ['761000', 0, 4000]] }]); // inventé
+  for (const journal of [rembourse, quotePart]) {
+    const d = d1(j26({ journal }));
+    assert.deepEqual([d.statut, d.cas, d.compte], ['a-prouver', 'R-HISTO', '455000']);
+    assert.equal(d.raison, RAISONS_SCI.HISTO(`à-nouveaux de ${AN26} lus dans l'ouverture rangée, pas dans le FEC ${AN} du cabinet : solde de départ du compte et de ses subdivisions non rapproché`));
+    assert.deepEqual(d.comptes, ['455000', '267000']);
+    // même sans le drapeau d'ouverture, la subdivision mouvementée suffit à refuser
+    const e = d1(j26({ journal, ouvertureLue: false }));
+    assert.deepEqual([e.statut, e.cas], ['a-prouver', 'R-HISTO']);
+  }
+});
+
+test('GRAVE 1 : an 2026, ouverture rangée portant 455000 (débiteur ou créditeur) : R-HISTO, jamais « prouve » ; solde nul : jamais « prouve » non plus', () => {
+  for (const s of [4000, -4000]) {
+    const journal = JN([ouv26([['455000', Math.max(s, 0), Math.max(-s, 0)], ['512000', Math.max(-s, 0), Math.max(s, 0)]]), { journal: 'OD', num: 'O-1', date: `${AN26}-06-30`, lignes: [['455000', 300, 0], ['761000', 0, 300]] }]); // inventé
+    const d = d1(j26({ journal, fec: FEC(AN_F(AN, s)) }));
+    assert.deepEqual([d.statut, d.cas, d.compte], ['a-prouver', 'R-HISTO', '455000'], String(s));
+  }
+  const d = d1(j26({ journal: JN([]) }));
+  assert.deepEqual([d.statut, d.cas], ['a-prouver', 'R-HISTO']);
+});
+
+test('GRAVE 1 : FEC N-1 du cabinet : subdivision ou alternative de la SCI avec un à-nouveau ou une ligne, compte absent du FEC N-1, à-nouveau du journal différent de la clôture du FEC : R-HISTO, jamais « prouve »', () => {
+  // subdivision avec à-nouveau (le cabinet l'a déjà utilisée) : jamais jugé, quel que soit le sens
+  for (const [k, s] of /** @type {any[]} */ ([['468', -2000], ['467', 2000], ['267', 2000]])) {
+    const journal = JN([AN_N(3000), { journal: 'AN', num: 'AN-2', date: `${AN}-01-01`, origine: 'ouverture', lignes: [[SC[k], Math.max(s, 0), Math.max(-s, 0)], ['101300', Math.max(-s, 0), Math.max(s, 0)]] }]); // inventé
+    const d = d1({ journal });
+    assert.deepEqual([d.statut, d.cas, d.compte], ['a-prouver', 'R-HISTO', '455000'], k);
+    assert.equal(d.raison, RAISONS_SCI.HISTO(`subdivision ${SC[k]} de la SCI déjà mouvementée dans l'exercice : solde de la SCI réparti, non jugé`));
+  }
+  // subdivision avec une ligne de l'exercice (sans à-nouveau), solde créditeur du compte du cabinet
+  let d = d1({ journal: JN([AN_N(-3000), { journal: 'OD', num: 'O-1', date: '2025-05-05', lignes: [[SC[467], 10, 0], ['761000', 0, 10]] }]) });
+  assert.deepEqual([d.statut, d.cas], ['a-prouver', 'R-HISTO']);
+  // alternative du compte (267000) mouvementée : solde peut-être porté ailleurs par le cabinet
+  d = d1({ journal: JN([AN_N(-3000), { journal: 'AN', num: 'AN-2', date: `${AN}-01-01`, origine: 'ouverture', lignes: [['267000', 500, 0], ['101300', 0, 500]] }]) });
+  assert.deepEqual([d.statut, d.cas], ['a-prouver', 'R-HISTO']); assert.match(d.raison, /267000/);
+  // compte du cabinet absent du FEC N-1 (aucun à-nouveau lu, pas un 0 lu)
+  const sansCompte = FEC([['AN', 1, `${AN - 1}-01-01`, '512000', 100, 0], ['AN', 1, `${AN - 1}-01-01`, '101300', 0, 100]]); // inventé
+  for (const s of [-500, 500]) {
+    d = d1({ journal: JN([{ journal: 'OD', num: 'O-1', date: '2025-05-05', lignes: [['455000', Math.max(s, 0), Math.max(-s, 0)], ['761000', Math.max(-s, 0), Math.max(s, 0)]] }]), fec: sansCompte }); // inventé
+    assert.deepEqual([d.statut, d.cas], ['a-prouver', 'R-HISTO'], String(s));
+    assert.equal(d.raison, RAISONS_SCI.HISTO(`compte 455000 absent du FEC ${AN - 1} du cabinet : solde de départ non lu`));
+  }
+  d = d1({ journal: JN([]), fec: sansCompte });
+  assert.deepEqual([d.statut, d.cas], ['a-prouver', 'R-HISTO']);
+  // à-nouveau du journal différent de la clôture du FEC N-1 (compte créditeur : jamais jugé sur un autre départ)
+  d = d1({ journal: JN([AN_N(-5000)]), fec: FEC(AN_F(AN - 1, -4000)) });
+  assert.deepEqual([d.statut, d.cas], ['a-prouver', 'R-HISTO']);
+  assert.equal(d.raison, RAISONS_SCI.HISTO(`à-nouveau ${AN} du journal différent de la clôture du FEC ${AN - 1} pour le compte 455000`));
+  // FEC N-1 absent : même un solde créditeur n'est pas jugé
+  d = d1({ journal: JN([AN_N(-5000)]), fec: [] });
+  assert.deepEqual([d.statut, d.cas], ['a-prouver', 'R-HISTO']); assert.match(d.raison, /solde de départ de 2025 non lu/);
+});
+
+test('FAIBLE 6 et 8 : solde non entier : R-SOLDE (raison propre) ; première année de la règle illisible : R-REGLE', () => {
+  const jx = JN([AN_N(5000)]);
+  const d = d1({ journal: { ...jx, balance: { ...jx.balance, 455000: { debit: 5000.5, credit: 0, solde: 5000.5 } } } }); // inventé
+  assert.deepEqual([d.statut, d.cas, d.raison], ['a-prouver', 'R-SOLDE', RAISONS_SCI.SOLDE]);
+  for (const premiere_annee of ['x', '', null, 2025.5, '20255']) {
+    const e = d1({ choix: [{ id: 'r-essai', verdict: 'pro', premiere_annee }], journal: JN([AN_N(-10)]) });
+    assert.deepEqual([e.statut, e.cas], ['a-prouver', 'R-REGLE'], String(premiere_annee));
+  }
+});
+
+test('FAIBLE 7 et 9 : limite écrite dans chaque décision : ordre arbitraire des écritures du même jour ; banques_fec qui contient un compte encore « à prouver »', () => {
+  const d = d1();
+  assert.equal(d.limite, LIMITE_SCI([])); assert.match(d.limite, /même jour/);
+  const c = CFGT(); c.comptes_a_prouver['512000'] = 'nature à prouver (essai)'; // inventé
+  assert.equal(d1({ cfg: c }).limite, LIMITE_SCI(['512000']));
+  // réglage réel : le compte du dépôt à terme (repris) est cité
+  const r = /** @type {any} */ (classerComptesSci({ an: AN, cfg: journalDe('CHELSY'), journal: JN([]), fec: [], sci: SCI0(), jur: JUR0() }));
+  const cites = journalDe('CHELSY').od.sci.banques_fec.filter((/** @type {string} */ b) => journalDe('CHELSY').comptes_a_prouver[b] || journalDe('CHELSY').comptes_a_prouver[journalDe('CHELSY').reprise[b]]);
+  assert.ok(cites.length >= 2);
+  for (const x of r.decisions) assert.equal(x.limite, LIMITE_SCI(cites));
 });
 
 // ---------- dérivation du réglage ----------
@@ -257,6 +354,19 @@ test('cas 18 (état réel du 27/12) et cas 1 : FEC N-1 seul : sci-2 et sci-3 R-H
   assert.equal(r.journal.ecritures.length, a.journal.ecritures.length);
   assert.deepEqual([r.journal.controles.total_debit, r.journal.controles.total_credit], [a.journal.controles.total_debit, a.journal.controles.total_credit]);
   for (const s of [S2, S3]) assert.deepEqual(r.journal.balance[s.compte_courant], a.journal.balance[s.compte_courant]);
+});
+
+test('GRAVE 1 en réel : journal 2026 de l\'entité, à-nouveaux de l\'ouverture rangée (sci-1 sur sa subdivision 468, sci-2 et sci-3 sur le compte du cabinet) : aucune décision « prouve », comptes du cabinet gardés', () => {
+  const L = (/** @type {string} */ compte, /** @type {number} */ m) => ({ compte, aux: null, auxLib: null, debit: m > 0 ? m : 0, credit: m < 0 ? -m : 0, statut: 'prouve' }); // inventé
+  const ouverture = { lignes: [L(S1.sous_comptes['468'], -20000), L(S2.compte_courant, 3000), L(S3.compte_courant, 6000), L('512000', 11000)] }; // inventé
+  const sci = { sci: S0.liste.map((/** @type {any} */ s) => ({ id: s.id, exercice: `${AN + 1}-12-31`, ir: true, parts: 10, parts_total: 100 })), a_prouver: [] }; // inventé
+  const r = run({ an: AN + 1, classement: null, fec: [], sci, ouverture, maintenant: new Date('2027-01-02T00:00:00Z') });
+  for (const s of S0.liste) {
+    const p = point(r, s.id);
+    assert.deepEqual([p.statut, p.cas, p.compte], ['a-prouver', 'R-HISTO', s.compte_courant], s.id);
+    assert.match(p.raison, /lus dans l'ouverture rangée/);
+  }
+  assert.deepEqual(r.comptes_sci, S0.liste.map((/** @type {any} */ s) => s.compte_courant));
 });
 
 test('cas 17 : deux passages : solde jugé = solde du compte du cabinet du journal calculé sans le lot (même jeu de faits), au centime', () => {
@@ -333,19 +443,64 @@ test('cas 16 : borne IS identique au centime avec le point « compte SCI » à p
   assert.match(String(borneIs({ an: AN, cfg: B, journal: jo(run(), { balance: bal, comptes_sci: undefined }), sci, sciCle: 'k' }).raison), /titres hors SCI réglées/);
 });
 
+test('cas 13 (MOYEN 3 du refus) : à-nouveau repris des comptes approuvés N-1 (reprise-n1) : ligne d\'ouverture sur la subdivision 467 « repris-n-1 », même raison que le jugement fait sur le compte du cabinet', () => {
+  const d = dossier();
+  // FEC 2024 de la société inventée sous forme de journal d'à-nouveaux (même soldes) ; 2023 : quote-part portée au compte courant depuis 0
+  d.fec = d.fec.map((/** @type {any} */ x) => ({ ...x, journal_fec: 'AN', date: '2024-01-01', champs: { ...x.champs, ecriture_num: '1' } })); // inventé
+  const h23 = FEC([['AN', 1, '2023-01-01', '455001', 0, 0], ['OD', 4, '2023-06-30', '455001', 521800, 0], ['OD', 4, '2023-06-30', '761000', 0, 521800]]); // inventé
+  const sc = { 467: '467120', 468: '468120', 267: '267412' }; // inventé
+  const cfg = { ...CFGR, comptes_a_prouver: { 455001: 'nature à prouver (essai)' }, alternatives: { 455001: ['267000'] }, // inventé
+    od: { ...CFGR.od, sci: { produit: '761000', charge: '655000', regle_compte: 'r-essai', premier_fec: 2023, max_fec: 5, banques_fec: ['512001'], contreparties_admises: ['761000'], associes_non_sci: [], liste: [{ id: 'sci-1', compte_courant: '455001', sous_comptes: sc }] } } }; // inventé
+  const r = /** @type {any} */ (journalR({ d, cfg, sci: SCI(), choix: CHOIX, fecHisto: { lus: { 2023: h23 }, coupe: null } }));
+  const p = r.statuts.find((/** @type {any} */ x) => x.quoi === QUOI_SCI('sci-1'));
+  assert.deepEqual([p.statut, p.cas, p.compte], ['prouve', 'R-467', sc[467]]);
+  const l = ouvertureR(r).lignes.find((/** @type {any} */ y) => y.compte === sc[467]);
+  assert.ok(l, 'à-nouveau renvoyé à la subdivision'); assert.equal(ouvertureR(r).lignes.find((/** @type {any} */ y) => y.compte === '455001'), undefined);
+  // jugement de la reprise fait sur le compte du FEC (455001) avant renvoi : même statut et même raison que sans le lot et sans réglage douteux
+  const t = /** @type {any} */ (journalR({ d, cfg: CFGR })), l0 = ouvertureR(t).lignes.find((/** @type {any} */ y) => y.compte === '455001');
+  assert.deepEqual([l0.statut, l0.raison], ['repris-n-1', RAISON_REPRIS]);
+  assert.deepEqual([l.statut, l.raison, l.debit, l.credit], [l0.statut, l0.raison, l0.debit, l0.credit]);
+  assert.equal(r.journal.controles.repris, t.journal.controles.repris);
+});
+
+// ---------- forme du FEC (api/_compta_fec_forme.js, MOYEN 2 du refus) ----------
+test('forme du FEC (MOYEN 2) : compte décidé au jeu journal : libellé repris du compte du cabinet au FEC N-1 (libelle-correspondance), jamais « compte-sans-libelle » ; jeu sans décision : libellé absent', async () => {
+  const H = (/** @type {string} */ c) => c.repeat(64);
+  const monterForme = async (/** @type {any[]} */ statuts) => {
+    const depot = depotMemoire([]), faits = creerFaits(stockageMemoire()); depot.faits = faits;
+    const doc = cleDoc(H('d'), 'fec-1'), avant = FEC([['AN', 1, '2024-01-01', '455000', 0, 500000], ['AN', 1, '2024-01-01', '512000', 500000, 0]]).map((x, i) => ({ ...x, champs: { ...x.champs, compte_lib: ['C/C ESSAI', 'Banque essai'][i] } })); // inventé
+    await faits.ajouter([[doc, { nom: 'fec.txt', sources: ['x'], modifie: null, pages: null, origine: 'tableur', version_code: 'fec-1', texte_sha: H('d') }], ...avant.map((v, i) => [cleFait({ type: 'fec', sha: H('d'), position: i, version: 'fec-1' }), { ...v, texte_sha: H('d') }])]);
+    const jeu = async (/** @type {string} */ mot, /** @type {number} */ an, /** @type {any} */ v) => { const k = cleJeu(mot, an, v); await faits.ajouter([[k, v], [cleFin(mot, an, MT), { jeu: k, version_code: 'x' }]]); };
+    await jeu('fec-chelsy', AN - 1, { doc, lignes: avant.length });
+    const L = (/** @type {string} */ compte, /** @type {number} */ m) => ({ compte, aux: null, debit: m > 0 ? m : 0, credit: m < 0 ? -m : 0, statut: 'prouve' });
+    await jeu('journal-chelsy', AN, { ecritures: [{ journal: 'AN', num: 'AN-0001', date: `${AN}-01-01`, piece: 'P1', lib: 'A-nouveaux', source: 's', origine: 'ouverture', lignes: [L(S1.sous_comptes['468'], -500000), L('512000', 500000)] }], statuts }); // inventé
+    return rangerFormeFec(AN, 'CHELSY', { depot, faits, porte: async () => {}, maintenant: () => '2026-12-27T00:00:00.000Z', siren: '000000000' });
+  };
+  const dec = { quoi: QUOI_SCI(S1.id), sci: S1.id, compte_cabinet: S1.compte_courant, compte: S1.sous_comptes['468'], cas: 'R-468', statut: 'prouve' };
+  const avec = await monterForme([dec]), brut = await monterForme([]);
+  assert.equal(avec.ok, true); assert.equal(brut.ok, true);
+  assert.equal(avec.dits['libelle-correspondance'], 1, JSON.stringify(avec));
+  assert.equal(avec.erreurs['compte-sans-libelle'], undefined, JSON.stringify(avec.erreurs));
+  assert.equal(brut.dits['libelle-correspondance'], undefined);
+  assert.ok(brut.erreurs['compte-sans-libelle'] === 1 || brut.dits['libelle-pcg'] === 1, JSON.stringify(brut));
+  assert.equal(S1.compte_courant, '455000', 'compte du cabinet de sci-1 lu en config (FEC N-1 inventé ci-dessus)');
+});
+
 // cas 19 (raison de l'OD sur un compte décidé) et anti-doublon sur le compte du cabinet : tests/chelsy-qp-ag.test.js › qp-ag-sci-compte-2
 
 // ---------- serveur : lecture des FEC anciens (api/_compta_journal_entite.js) ----------
 const MT = new Date('2026-12-27T00:00:00Z');
 const SHA = (/** @type {number} */ k) => String(k % 10).repeat(64);
-async function monter(/** @type {number[]} */ annees, /** @type {Record<string, number>} */ lignes = {}) {
+async function monter(/** @type {number[]} */ annees, /** @type {Record<string, any>} */ lignes = {}, sansSci = false) {
   const faits = creerFaits(stockageMemoire());
   const poser = async (/** @type {string} */ mot, /** @type {number} */ an, /** @type {any} */ v) => { const k = cleJeu(mot, an, v); await faits.ajouter([[k, v], [cleFin(mot, an, MT), { jeu: k }]]); };
   await poser('classement-chelsy', AN, CL([])); await poser('releves-chelsy', AN, { comptes: [] });
+  if (!sansSci) await poser('sci-chelsy', AN, SCI0());
   for (const k of annees) {
     const fs = FEC([['AN', 1, `${k}-01-01`, '101300', 0, 0], ['OD', 2, `${k}-02-01`, '101300', 0, 0]]); // inventé
     await faits.ajouter(fs.map((f, i) => [`fait:fec:${SHA(k)}:o${i}:fec-entite-v1`, { ...f, texte_sha: SHA(k) }]));
-    await poser('fec-chelsy', k, { doc: `doc:${SHA(k)}:fec-entite-v1`, lignes: lignes[String(k)] ?? fs.length });
+    const l = String(k) in lignes ? lignes[String(k)] : fs.length; // « absent » : jeu sans nombre de lignes
+    await poser('fec-chelsy', k, { doc: `doc:${SHA(k)}:fec-entite-v1`, ...(l === 'absent' ? {} : { lignes: l }) });
   }
   return faits;
 }
@@ -354,32 +509,65 @@ const ranger = async (/** @type {any} */ faits, /** @type {any} */ cfg = undefin
 test('serveur : FEC de premier_fec à N-2 lus par jeu actif (N-1 déjà lu), exercices absents manquants ; clés rangées dans sources.fec_historique ; comptes_sci rangés', async () => {
   const faits = await monter([2019, 2022, 2023, 2024]);
   const { vu } = await ranger(faits);
-  assert.deepEqual(Object.keys(vu.fecHisto.lus).sort(), ['2019', '2022', '2023']); assert.equal(vu.fecHisto.coupe, null);
+  // FAIBLE 4 : lecture arrêtée au premier exercice manquant (2021) : 2019 n'est pas lu
+  assert.deepEqual(Object.keys(vu.fecHisto.lus).sort(), ['2022', '2023']); assert.equal(vu.fecHisto.coupe, null); assert.equal(vu.fecHisto.arret, 2021);
   assert.equal(vu.fec.length, 2);
   const jj = (await faits.jeuActif('journal-chelsy', AN)).valeur;
-  assert.equal(jj.sources.fec_historique.length, 4);
+  assert.equal(jj.sources.fec_historique.length, 3);
   assert.ok(jj.sources.fec_historique.every((/** @type {string} */ k) => k.startsWith('jeu:fec-chelsy:')));
   assert.deepEqual(jj.comptes_sci, S0.liste.map((/** @type {any} */ s) => s.compte_courant));
   assert.equal(jj.statuts.filter((/** @type {any} */ x) => String(x.quoi).startsWith('compte SCI')).length, 3);
+  // arrêt dit dans la raison : FEC de l'année d'arrêt non rangé, les plus anciens non lus
+  const h = await fecHistorique(faits, CFG0, 'chelsy', AN, await faits.jeuActif('fec-chelsy', AN - 1), vu.fec, { sci: SCI0() });
+  assert.deepEqual([Object.keys(h.lus).sort(), h.arret], [['2022', '2023'], 2021]);
+  const j = JN([AN_N(4000)]); // inventé
+  const d = /** @type {any} */ (classerComptesSci({ an: AN, cfg: CFGT({ premier_fec: 2016 }), journal: j, fec: FEC([...AN_F(2024, 4000)]), fecHisto: { lus: { 2023: FEC(AN_F(2023, 4000)), 2022: FEC(AN_F(2022, 4000)) }, coupe: null, arret: 2021 }, sci: SCI(), jur: JUR(), choix: CHOIX, resoudre })).decisions[0];
+  assert.equal(d.raison, RAISONS_SCI.HISTO('FEC 2021 non rangé ; FEC de 2016-2020 non lus (lecture arrêtée au premier exercice manquant) ; premier exercice lu (2022) ouvert débiteur sans solde ≤ 0 ensuite'));
+});
+
+test('serveur (FAIBLE 4) : FEC anciens lus seulement si nécessaire : aucune SCI aux parts lues, ouverture rangée, règle non « pro » ou exercice avant la règle : aucun FEC ancien lu', async () => {
+  const faits = await monter([2022, 2023, 2024], {}, true);
+  const { vu } = await ranger(faits);
+  assert.deepEqual([vu.fecHisto.lus, vu.fecHisto.coupe], [{}, null]);
+  assert.equal(vu.fecHisto.cles.length, 1, 'seul le FEC N-1, déjà lu par le journal');
+  const f = await monter([2022, 2023, 2024]);
+  const fe = await f.jeuActif('fec-chelsy', AN - 1), n1 = (await f.faitsDuDoc('fec', fe.valeur.doc)).map(([, v]) => v);
+  /** @type {any[]} */ const lus = [];
+  const espion = { ...f, faitsDuDoc: async (/** @type {any[]} */ ...a) => { lus.push(a[1]); return f.faitsDuDoc(...a); } };
+  for (const o of [{ sci: SCI0(), ouverture: true }, { sci: SCI0(), choix: [] }, { sci: SCI0(), choix: [{ id: S0.regle_compte, verdict: 'en attente', premiere_annee: '2025' }] }, { sci: SCI0(), choix: [{ id: S0.regle_compte, verdict: 'pro', premiere_annee: '2026' }] }, { sci: null }, { sci: { sci: SCI0().sci.map((/** @type {any} */ x) => ({ ...x, parts: 0 })), a_prouver: [] } }]) {
+    const h = /** @type {any} */ (await fecHistorique(espion, CFG0, 'chelsy', AN, fe, n1, o));
+    assert.deepEqual([h.lus, h.coupe], [{}, null], JSON.stringify(o).slice(0, 80));
+  }
+  assert.deepEqual(lus, []);
+  const h = /** @type {any} */ (await fecHistorique(espion, CFG0, 'chelsy', AN, fe, n1, { sci: SCI0() }));
+  assert.deepEqual(Object.keys(h.lus).sort(), ['2022', '2023']); assert.equal(lus.length, 2);
 });
 
 test('serveur (cas 15) : faits lus ≠ lignes du jeu (N-1 ou plus ancien), ou max_fec dépassé : coupe dite, lecture arrêtée', async () => {
   let { vu } = await ranger(await monter([2023, 2024], { 2023: 9 }));
   assert.equal(vu.fecHisto.coupe, 'FEC 2023 : 2 faits lus pour 9 lignes du jeu');
   ({ vu } = await ranger(await monter([2024], { 2024: 3 })));
-  assert.equal(vu.fecHisto.coupe, 'FEC 2024 : 2 faits lus pour 3 lignes du jeu');
+  assert.equal(vu.fecHisto.coupe, 'FEC 2024 : 2 faits lus pour 3 lignes du jeu'); assert.equal(vu.fecHisto.coupeN1, true);
+  // FAIBLE 5 : nombre de lignes du jeu N-1 illisible : même contrôle que pour les anciens (jamais lu sans contrôle)
+  for (const l of [null, 'absent']) { // la base refuse un nombre de lignes non entier : seul un nombre nul ou absent peut arriver
+    ({ vu } = await ranger(await monter([2023, 2024], { 2024: l })));
+    assert.deepEqual([vu.fecHisto.coupe, vu.fecHisto.coupeN1, vu.fecHisto.lus], [`FEC 2024 : 2 faits lus pour ${l === 'absent' ? undefined : l} lignes du jeu`, true, {}], String(l));
+  }
+  ({ vu } = await ranger(await monter([2023, 2024], { 2023: null })));
+  assert.equal(vu.fecHisto.coupe, 'FEC 2023 : 2 faits lus pour null lignes du jeu'); assert.equal(vu.fecHisto.coupeN1, undefined);
   const f = await monter([2023, 2024]);
   const fe = await f.jeuActif('fec-chelsy', AN - 1);
   const n1 = (await f.faitsDuDoc('fec', fe.valeur.doc)).map(([, v]) => v);
-  const h = await fecHistorique(f, { ...CFG0, od: { ...CFG0.od, sci: { ...S0, max_fec: 3 } } }, 'chelsy', AN, fe, n1);
+  const h = await fecHistorique(f, { ...CFG0, od: { ...CFG0.od, sci: { ...S0, max_fec: 3 } } }, 'chelsy', AN, fe, n1, { sci: SCI0() });
   assert.deepEqual([h.coupe, h.lus], [`max_fec dépassé (${AN - S0.premier_fec} exercices de FEC pour 3)`, {}]);
-  assert.equal(await fecHistorique(f, { ...CFG0, od: { ...CFG0.od, sci: { ...S0, regle_compte: undefined } } }, 'chelsy', AN, fe, n1), undefined);
-  assert.deepEqual(Object.keys((await fecHistorique(f, CFG0, 'chelsy', AN, fe, n1)).lus), ['2023']);
+  assert.equal(await fecHistorique(f, { ...CFG0, od: { ...CFG0.od, sci: { ...S0, regle_compte: undefined } } }, 'chelsy', AN, fe, n1, { sci: SCI0() }), undefined);
+  assert.deepEqual(Object.keys((await fecHistorique(f, CFG0, 'chelsy', AN, fe, n1, { sci: SCI0() })).lus), ['2023']);
 });
 
 test('51t : max_fec du réglage réel : douze exercices de FEC avant l\'exercice lus, treize coupés (R-PLAFOND)', async () => {
   const f = creerFaits(stockageMemoire());
-  const h = async (/** @type {number} */ an) => /** @type {any} */ (await fecHistorique(f, CFG0, 'chelsy', an, null, []));
+  const sci = (/** @type {number} */ an) => ({ sci: S0.liste.map((/** @type {any} */ s) => ({ id: s.id, exercice: `${an}-12-31`, ir: true, parts: 10, parts_total: 100 })), a_prouver: [] }); // inventé
+  const h = async (/** @type {number} */ an) => /** @type {any} */ (await fecHistorique(f, CFG0, 'chelsy', an, null, [], { sci: sci(an) }));
   assert.deepEqual(await h(2028), { lus: {}, cles: [], coupe: null });
   assert.deepEqual(await h(2029), { lus: {}, cles: [], coupe: 'max_fec dépassé (13 exercices de FEC pour 12)' });
 });
