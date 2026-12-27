@@ -1,6 +1,6 @@
 {
  "lot": "papiers-factures-2026-1",
- "code": "a8761830eff7e6aa35a1c1f64a13927ba50d2dde",
+ "code": "9abff7b1b99c2741be70cdd98eac989b26a2ebbe",
  "cas": [
   {
    "cas": "Facture Cleerz ou Booking sous un nom nouveau (« Facture Cleerz », « Commission janvier », « Facture commission Booking novembre 2026 »)",
@@ -25,7 +25,7 @@
   {
    "cas": "Avoir ou note de crédit au même en-tête",
    "conforme": true,
-   "resultat": "tests/compta-lot-papiers-factures-2026-1.test.js, « en-tête, établissement » et « rangement Booking » : à prouver, mois de l'avoir dit"
+   "resultat": "tests/compta-lot-papiers-factures-2026-1.test.js, « en-tête, établissement » et « rangement Booking » : à prouver, mois de l'avoir dit ; montants positifs, titre « Facture d'avoir », rectificatif ou mot dans le nom seul compris"
   },
   {
    "cas": "Papier nommé facture, commission ou avoir, dont l'en-tête n'est pas reconnu",
