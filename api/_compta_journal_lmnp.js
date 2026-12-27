@@ -2,7 +2,7 @@
 // données rangées de l'exercice. POST /api/compta?op=journallmnp&an=AAAA, robot « Classement » seulement, après basebanque et taxefaits.
 // Rien n'est calculé ici : ce module lit la base et passe ses entrées à compta/preuves/journal-fin-annee.js, journal-lmnp.js et
 // fec-comptes.js. Aucun document relu. Écrit trois clés, toujours écrasées (aucun historique : base près de sa limite) :
-//   base-journal-lmnp:<an>  { calcul, sources, erreur? , journal, fin_annee, plateformes, autre_profil, gerants, conciergerie, tva_commissions, lettrage, ouverture }
+//   base-journal-lmnp:<an>  { calcul, sources, erreur? , journal, fin_annee, plateformes, autre_profil, gerants, conciergerie, tva_commissions, lettrage, ouverture, ouverture_banque }
 //   base-fec-comptes:<an>   { calcul, sources, erreur? , comparaison }
 //   base-cases-lmnp:<an>    { calcul, sources, erreur? , liasse_maj, cases, … } (lot A26j-1, compta/preuves/cases-lmnp.js) ; liasse_maj = liasse
 //     du passage : réécrite seule quand la liasse est refaite et que le calcul ne change pas
@@ -45,6 +45,8 @@ import { CONFIG_AUTRE_PROFIL, VERSION_AUTRE_PROFIL, ecrituresAutreProfil, export
 import { CONFIG_TVA_COMMISSIONS, VERSION_TVA_COMMISSIONS, ecrituresTvaCommissions, jeuxTvaCommissions, nomDeFacture, nomsFactures, tvaInattendue } from '../compta/preuves/journal-tva-commissions.js';
 import { NOM_COMPLET } from './_config.js';
 import { memeBien } from './_meme_bien.js';
+import { ouvertureSourceDe } from './_compta_ouverture_source.js';
+import { VERSION_OUVERTURE_SOURCE } from '../compta/preuves/ouverture-source.js';
 import { configTaxeTva, LECTEUR_TAXE } from './_compta_faits_taxe.js';
 import { casesDuJournal, VERSION_CASES_LMNP } from '../compta/preuves/cases-lmnp.js';
 import { codesPublics } from '../compta/preuves/journal-message.js';
@@ -62,7 +64,7 @@ const CASE_DOTATIONS = (REGLES_CASES.find((/** @type {any} */ r) => r.p.some((/*
 const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || [];
 /** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */
 const JEUX_LUS_PLATEFORMES = [...JEUX_PLATEFORMES, 'nuits', 'paypal', 'taxe-tva', 'paypal-banque'];
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-39'; // lot lmnp-attente-en-face-1 : paires annulées du compte d'attente lettrées (39 ; 38 réservé à un autre fil) ; lot A77vg : virements d'un gérant et parts des autres lots reliés, mois payés (37) ; lot A77lc : factures réglées de la conciergerie passées au lettrage (36) ; lot A77ls : virements lettrés des plateformes dits reliés (35) ; lot A77b1 : biens sur les lignes de banque et de carte (34) ; lot A26j-11 : liens, factures et achats du gérant (33) ; lot ouverture-lmnp-2 : marque du résultat de la clé (31) ; lot A77n3 : journal PG des intermédiaires (30) ; lot ouverture-lmnp-1 : à-nouveaux de la clé d'ouverture à partir de la première année réglée (29) ; lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28) ; lot tva-plateformes-1 : TVA des frais des plateformes jugée d'après leurs factures (32)
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-39'; // lot lmnp-attente-en-face-1 : paires annulées du compte d'attente lettrées (39) ; lot ouverture-source-2 : source de chaque ouverture de banque (38) ; lot A77vg : virements d'un gérant et parts des autres lots reliés, mois payés (37) ; lot A77lc : factures réglées de la conciergerie passées au lettrage (36) ; lot A77ls : virements lettrés des plateformes dits reliés (35) ; lot A77b1 : biens sur les lignes de banque et de carte (34) ; lot A26j-11 : liens, factures et achats du gérant (33) ; lot ouverture-lmnp-2 : marque du résultat de la clé (31) ; lot A77n3 : journal PG des intermédiaires (30) ; lot ouverture-lmnp-1 : à-nouveaux de la clé d'ouverture à partir de la première année réglée (29) ; lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28) ; lot tva-plateformes-1 : TVA des frais des plateformes jugée d'après leurs factures (32)
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
@@ -71,7 +73,7 @@ const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeo
 const sha = (/** @type {any} */ v) => createHash('sha256').update(canon(v) ?? 'null').digest('hex');
 export { sha as empreinte };
 /** versions du code qui a calculé le journal */
-export const VERSIONS = [VERSION_JEU_CLASSEMENT, VERSION_PLATEFORMES, VERSION_AUTRE_PROFIL, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_TVA_COMMISSIONS, VERSION_LETTRAGE, VERSION_LETTRAGE_STATUT, VERSION_VIREMENTS_GERANTS, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_JOURNAL_PRETS, VERSION_FIN_ANNEE, VERSION_AFFECTATION, VERSION_FEC_COMPTES, VERSION_CASES_LMNP, VERSION_EXTOURNES_OUVERTURE, VERSION_IMMOBILISATIONS];
+export const VERSIONS = [VERSION_JEU_CLASSEMENT, VERSION_PLATEFORMES, VERSION_AUTRE_PROFIL, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_TVA_COMMISSIONS, VERSION_LETTRAGE, VERSION_LETTRAGE_STATUT, VERSION_VIREMENTS_GERANTS, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_JOURNAL_PRETS, VERSION_FIN_ANNEE, VERSION_AFFECTATION, VERSION_FEC_COMPTES, VERSION_CASES_LMNP, VERSION_EXTOURNES_OUVERTURE, VERSION_IMMOBILISATIONS, VERSION_OUVERTURE_SOURCE];
 /** id de ligne → libellé de base-banque @param {any[]} lignes @returns {Record<string, any>} */
 export const libellesDe = (lignes) => Object.fromEntries(lignes.filter((x) => x && x.id).map((x) => [String(x.id), x.libelle]));
 /** empreinte des réglages qui décident d'une dépense sans justificatif, sans les tableaux de prêt (lus sur des documents) @param {any} cfgClassement @param {any} cfg @param {any[]} biensConnus */
@@ -227,7 +229,7 @@ async function calculer(an, d) {
 async function ranger(an, d) {
   if (!Number.isInteger(an) || an < 2000 || an > 2100) return { ok: false, code: 'annee-illisible' };
   const depot = d.depot || depotSupabase(), faits = d.faits || depot.faits || creerFaits(stockageQgEtat());
-  const cfgClassement = d.cfgClassement || CLASSEMENT, cfg = d.cfg || JOURNAL, cfgTaxe = d.cfgTaxe || configTaxeTva(), M = { ecrituresFinAnnee, journalLmnp, comparerFec, ecrituresPlateformes, ecrituresAutreProfil, ecrituresGerants, ecrituresConciergerie, ecrituresTvaCommissions, odAffectation, extournesOuverture, ...(d.modules || {}) };
+  const cfgClassement = d.cfgClassement || CLASSEMENT, cfg = d.cfg || JOURNAL, cfgTaxe = d.cfgTaxe || configTaxeTva(), M = { ecrituresFinAnnee, journalLmnp, comparerFec, ecrituresPlateformes, ecrituresAutreProfil, ecrituresGerants, ecrituresConciergerie, ecrituresTvaCommissions, odAffectation, extournesOuverture, ouvertureSourceDe, ...(d.modules || {}) };
   // lot journal-fige-lmnp-1 : année validée ? fiche et journal vivant contrôlés avant tout calcul ; un journal vivant faux est remis
   const illisible = { ok: false, code: 'journal-valide-illisible', fige: true }, remettre = (/** @type {any} */ g) => remettreLmnp(an, g, { cles: CLES(an), lire: (c) => lireGroupe(depot, c), ecrire: (p) => ecrireGroupe(depot, p), porte: d.porte || porteEcriture, maj: (d.maintenant || (() => new Date().toISOString()))() });
   const gel0 = await etatGelLmnp(faits, an);
@@ -241,6 +243,7 @@ async function ranger(an, d) {
   const avecFaits = Object.assign(Object.create(depot), { faits });
   const idsTva = jeuxTvaCommissions(cfgTaxe.tva);
   /** @type {any} */ let fec = null;
+  /** @type {(string | null)[] | null} */ let clesReleves = null; // jeux des relevés de N et N-1 qui ont jugé les ouvertures
   let fecFaux = false;
   // lot ouverture-lmnp-1 : dès la première année réglée, l'ouverture rangée en base est la seule source des à-nouveaux ; base muette = lecture ratée (rien d'écrit)
   const reglagesOuverture = d.premiereAnnee === undefined ? REGLAGES_OUVERTURE : { ...REGLAGES_OUVERTURE, premiereAnnee: d.premiereAnnee };
@@ -305,6 +308,12 @@ async function ranger(an, d) {
   const sources = { ...sourcesComparees({ cl, verdicts, choix: tete0.choix, libelles, cfgClassement, cfg, biensConnus }), releves: rl ? rl.cle : null, fec: fec ? fec.jeu : null, fec_precedent: ouv.jeu, ...(ouv.cle ? { ouverture: ouv.cle, ouverture_calcul: ouv.calcul, fec_precedent_ouverture: ouv.fecOuverture } : {}), banque_sha: sha(lignes), pieces_sha, fin_sha: sha([fin.od, fin.codes, fin.resultat && fin.resultat.extournes]),
     prets_sig: liasse.jr ? liasse.jr.sig ?? null : null, plateformes: pf.cles, plateformes_sha: sha(plat), autre_profil: ap.cles, autre_profil_sha: sha(aut), gerants: cles_gerants, gerants_sha: sha(ger), conciergerie: cles_conciergerie, conciergerie_sha: sha(con), tva_commissions: cles_tva, tva_commissions_sha: sha(tvaC), extournes_sha: sha(ext), config_sha: sha([cfgClassement, cfg, prets.tableaux, biens, biensConnus, CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS, CONFIG_CONCIERGERIE, CONFIG_TVA_COMMISSIONS, CONFIG_EXTOURNES, CONFIG_PAYPAL_LIEN, jo]) };
   if (arret || !rel) return finir({ erreur: arret }, { erreur: arret }, { ok: false, code: arret });
+  // lot ouverture-source-2 : source de chaque ouverture de banque, jugée sur le jeu des relevés du journal lui-même ; une lecture ratée ou une réponse illisible lève
+  const relevesDAvant = await faits.jeuActif('releves', an - 1), memesJeux = Object.assign(Object.create(faits), { jeuActif: async (/** @type {string} */ n, /** @type {number} */ a) => (n !== 'releves' ? faits.jeuActif(n, a) : a === an ? rl : relevesDAvant) });
+  const ouverture_banque = await M.ouvertureSourceDe(memesJeux, an, { ...(d.base ? { base: d.base } : {}), ...(d.comptesReleves ? { comptes: d.comptesReleves } : {}) });
+  if (!ouverture_banque || typeof ouverture_banque.ok !== 'boolean' || !Array.isArray(ouverture_banque.comptes) || !Array.isArray(ouverture_banque.raisons)) throw new Error('source des ouvertures illisible');
+  clesReleves = [rl ? rl.cle : null, relevesDAvant ? relevesDAvant.cle : null];
+  Object.assign(sources, { releves_precedent: clesReleves[1], ouverture_banque_sha: sha(ouverture_banque) });
 
   // lot A77t (étape 77, a11) : affectation du résultat de N-1 en OD du 1er janvier ; à-nouveaux écartés par le journal = calcul refait sans elle
   const journal = (/** @type {any[]} */ od, /** @type {string[]} */ lettres = [], /** @type {any[]} */ duGerant = ger.od) => journalAvecAffectation({ an, affectation: M.odAffectation({ an, ouvertures: ouv.ouvertures, exploitant: cfg.exploitant }),
@@ -331,7 +340,7 @@ async function ranger(an, d) {
   const code = j.raisons.some((/** @type {any} */ r) => r.code === 'moteur-faux') ? 'moteur-faux' : c.erreur && (fec || fecFaux) ? enErreur(c.erreur) : null;
   const liste = j.controles.a_prouver.length, o = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp.ouverture : null;
   // jambes à prouver déjà dans les écritures (statut, raison) : comptées seulement
-  return finir({ journal: { ...j, controles: { ...j.controles, a_prouver: liste } }, controles_immobilisations: superieurs, fin_annee: fin.resultat && { ...fin.resultat, od: fin.od ? fin.od.length : null }, plateformes: { ...plat, od: plat.od.length, restes }, autre_profil: { ...aut, od: aut.od.length, ecrits: aut.ecrits.length }, gerants: { ...ger, od: ger.od.length }, conciergerie: { ...con, od: con.od.length }, tva_commissions: { ...tvaC, od: tvaC.od.length }, lettrage, ouverture: { jeu: ouv.jeu, code: ouv.code, controle: o ? { statut: o.statut ?? null, compteurs: o.compteurs ?? null } : null }, raisons: plus },
+  return finir({ journal: { ...j, controles: { ...j.controles, a_prouver: liste } }, controles_immobilisations: superieurs, fin_annee: fin.resultat && { ...fin.resultat, od: fin.od ? fin.od.length : null }, plateformes: { ...plat, od: plat.od.length, restes }, autre_profil: { ...aut, od: aut.od.length, ecrits: aut.ecrits.length }, gerants: { ...ger, od: ger.od.length }, conciergerie: { ...con, od: con.od.length }, tva_commissions: { ...tvaC, od: tvaC.od.length }, lettrage, ouverture: { jeu: ouv.jeu, code: ouv.code, controle: o ? { statut: o.statut ?? null, compteurs: o.compteurs ?? null } : null }, ouverture_banque, raisons: plus },
     c.erreur ? { erreur: c.erreur === 'fec-absent' ? c.erreur : enErreur(c.erreur), detail: c.erreur } : { comparaison: c },
     { ok: !code, ...(code ? { code } : {}), ecritures: j.ecritures.length, a_prouver: liste, raisons: codesPublics([...j.raisons, ...plus]),
       banque: { lignes: j.compteurs.imprimees, ecritures: j.compteurs.ecritures_banque, comptes_controles: comptesControles(j, cfg), comptes: Object.keys(cfg.comptes).length },
@@ -342,6 +351,11 @@ async function ranger(an, d) {
   async function ouvertureInchangee() {
     const l2 = await lireOuv();
     return (l2.erreur ?? null) === (lue.erreur ?? null) && l2.source === lue.source && (l2.calcul ?? null) === (lue.calcul ?? null);
+  }
+  /** lot ouverture-source-2 : jeux des relevés de N et N-1, relus seulement s'ils ont servi à juger les ouvertures */
+  async function relevesInchanges() {
+    if (!clesReleves) return true;
+    return canon((await Promise.all([an, an - 1].map((a) => faits.jeuActif('releves', a)))).map((j) => (j ? j.cle : null))) === canon(clesReleves);
   }
   async function plateformesInchangees() {
     const [l, ...js] = await Promise.all([depot.etatLire(`base-liasse:${an}`), ...[...JEUX_LUS_PLATEFORMES, ...JEUX_LUS_GERANTS, ...JEUX_CONCIERGERIE, ...ap.ids, ...idsTva].map((id) => faits.jeuActif(id, an))]);
@@ -370,7 +384,7 @@ async function ranger(an, d) {
     try { await (d.porte || porteEcriture)(); } catch { return { ok: false, code: 'ecriture-refusee' }; }
     if (deja) { try { await depot.etatEcrire(cles[2], cases); } catch { return { ok: false, code: 'ecriture-ratee' }; } return ecrit(true); }
     const tete1 = await lireTete();
-    if (canon([tete1.banqueMaj, tete1.liensMaj, tete1.choix]) !== canon([banqueMaj, liensMaj, tete0.choix]) || sha(await lirePieces()) !== pieces_sha || !(await plateformesInchangees()) || !(await ouvertureInchangee())) return { ok: false, code: 'entrees-changees' };
+    if (canon([tete1.banqueMaj, tete1.liensMaj, tete1.choix]) !== canon([banqueMaj, liensMaj, tete0.choix]) || sha(await lirePieces()) !== pieces_sha || !(await plateformesInchangees()) || !(await ouvertureInchangee()) || !(await relevesInchanges())) return { ok: false, code: 'entrees-changees' };
     // écriture en plusieurs requêtes possible : la clé des cases dit d'abord « à recalculer » ; coupée ensuite, aucun ancien montant n'est rendu
     try { await depot.etatEcrire(cles[2], { an, maj, calcul: null }); await ecrireGroupe(depot, [[cles[0], { ...tete, ...a }], [cles[1], { ...tete, ...b }], [cles[2], cases]]); if (!pareils(await lireGroupe(depot, cles))) return { ok: false, code: 'ecriture-ratee' }; } catch { return { ok: false, code: 'ecriture-ratee' }; }
     return ecrit(false);
