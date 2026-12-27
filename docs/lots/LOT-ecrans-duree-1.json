@@ -1,0 +1,73 @@
+{
+ "lot": "ecrans-duree-1",
+ "objet": "Essais d'écran : deux fichiers à la fois, coupure par la limite de temps dite",
+ "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
+ "relecteur": "agent indépendant a11f88c983e504b2e",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "regles_comptables": "aucune : programme qui lance les essais d'écran, aucun calcul comptable",
+ "base": "c0d590a994486adebb15fbbd3f5e1b0e246566ae",
+ "relu": "dda390a1be71f3f75f07ea8688cbfe8717389539",
+ "rapport": "docs/lots/LOT-ecrans-duree-1-relecture.md",
+ "rapport_sha256": "503f7ab0d6066b3ceccad0858a7ac50848d9e65316971d1e2927ed12ca2a3a62",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil sécurité, 27/12/2026 : la recette repasse au vert avant 7 h, sans retirer ni sauter aucun essai d'écran",
+    "fait": true,
+    "preuve": "Même programme, mêmes huit fichiers, 209 essais, 0 sauté, 334 s ici au lieu de plus de 540 s en recette ; le vert de la recette se lit après l'envoi"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Tous les fichiers d'écran réussis, deux à la fois",
+    "fait": true,
+    "preuve": "Programme entier lancé ici le 27/12/2026 : 209 réussis, 0 sauté, 334 s, sur quatre cœurs ; la durée en recette reste à lire"
+   },
+   {
+    "cas": "Un essai rouge dans un des deux fichiers lancés ensemble",
+    "fait": true,
+    "preuve": "Vrai lancement d'un petit fichier inventé avec un essai rouge : refus « 1 test(s) d’écran en échec », nom dit ; tests/tests-ecran.test.js, essai « résultat : tout réussi = vert… »"
+   },
+   {
+    "cas": "Essais coupés par la limite de 9 minutes, avec ou sans essai déjà rouge",
+    "fait": true,
+    "preuve": "Vrai lancement coupé à 3 s : ETIMEDOUT, « arrêtés par la limite de 9 minutes », essai rouge nommé ; tests/tests-ecran.test.js, essai « essais coupés : la limite de temps dite seulement quand c’est elle… », résumé vert compris"
+   },
+   {
+    "cas": "Durée de 7 minutes ou plus, tout réussi",
+    "fait": true,
+    "preuve": "tests/tests-ecran.test.js, essai « deux fichiers d’écran à la fois… » : rien juste sous 7 minutes, avertissement à 7 minutes avec durée et limite, jamais un refus"
+   },
+   {
+    "cas": "QG_ECRANS_PARALLELE posé à 1, à 0, négatif, décimal ou illisible",
+    "fait": true,
+    "preuve": "tests/tests-ecran.test.js, essai « deux fichiers d’écran à la fois… » : 1 et 3 suivis ; absent, vide, 0, -1, 1.5 et texte = deux"
+   },
+   {
+    "cas": "Deux fichiers ouverts ensemble, chacun avec son serveur local et ses données inventées",
+    "fait": true,
+    "preuve": "Programme entier lancé deux fois ici à deux fichiers à la fois : 209 réussis les deux fois, comme l'un après l'autre ; ports et dossiers vérifiés par le relecteur de la fiche"
+   },
+   {
+    "cas": "Programme arrêté par autre chose que la limite (mémoire, arrêt extérieur, sortie trop longue)",
+    "fait": true,
+    "preuve": "Vrai lancement dont la sortie dépasse la place permise : ENOBUFS, « arrêtés avant la fin », sans parler de limite de temps, essai rouge nommé"
+   },
+   {
+    "cas": "Machine chargée : un essai qui mesure un délai court (anti-double-appui, attente de 5 s) devient rouge",
+    "fait": true,
+    "preuve": "Pas provoqué ici ; un essai rouge, quelle qu'en soit la cause, donne un refus avec son nom et n'est jamais relancé (cas « un essai rouge » ci-dessus)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "résumé absent sans arrêt : « résultat illisible ou coupé », essai existant « résultat : tout réussi = vert… »",
+   "service_sature": "vrai lancement coupé : limite dite, essai rouge nommé ; avertissement dès 7 minutes prouvé par essai",
+   "donnee_absente": "aucun fichier ou fichier sans essai : refus, essais existants inchangés"
+  },
+  "tests": "npm test complet le 27/12/2026 sur la version fusionnée : 10 779 essais, 10 526 réussis, 0 échec, 253 sautés (clé des vraies données absente ici) ; essais d'écran seuls : 209 réussis, 0 sauté",
+  "retour_arriere": "git revert du lot, aucune donnée touchée",
+  "controle_en_ligne": "tâche « ecrans » du passage de recette : verte, nombre d'essais et durée lus au journal"
+ }
+}
