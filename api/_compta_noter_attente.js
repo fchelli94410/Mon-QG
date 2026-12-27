@@ -159,10 +159,11 @@ export async function noterAttente(demande, { depot, porte = porteEcriture, lire
     // épreuve en mémoire de tous les fichiers : les pièces telles qu'elles seraient rangées
     const epreuve = depotFerme(base, { an, dates, reel: false });
     /** @type {Map<string, any>} */ const lignes = new Map();
+    /** @type {Map<string, number>} */ const verifies = new Map(); // montants retrouvés dans le texte, comptés par noterPieces
     if (lisibles.length) {
       const r = /** @type {any} */ (await noterPieces({ domaine: DOMAINE, an, fichiers: lisibles }, { depot: epreuve, porte: async () => {}, maintenant, relireModifie: async (id) => String(dates.get(id)) }));
       if (r.erreur || !Array.isArray(r.resultats) || r.erreur_index) throw new Error('épreuve refusée');
-      for (const x of r.resultats) { if (x.ok) lignes.set(x.id, epreuve.memoire.get(`base-pieces:${DOMAINE}:${an}:${x.id}`)); else refus.set(x.id, codeRefus(x.raison)); }
+      for (const x of r.resultats) { if (x.ok) { lignes.set(x.id, epreuve.memoire.get(`base-pieces:${DOMAINE}:${an}:${x.id}`)); verifies.set(x.id, x.montants_verifies); } else refus.set(x.id, codeRefus(x.raison)); }
     }
     // déjà rangé (même année ou années voisines), puis copies
     const [avant, meme, apres] = await Promise.all([an - 1, an, an + 1].map((a) => base.etatPrefixe(`base-pieces:${DOMAINE}:${a}:`)));
@@ -198,7 +199,7 @@ export async function noterAttente(demande, { depot, porte = porteEcriture, lire
     }
     const prets = neufs.filter((f) => lignes.has(f.id)), vues = prets.flatMap((f) => lignes.get(f.id).pieces);
     Object.assign(n, { fichiers: fichiers.length, pieces: valeur.nb_pieces, prets: prets.length, pieces_pretes: vues.length, deja: deja.size,
-      montants_verifies: vues.filter((p) => p.montant_verifie).length, sans_numero: vues.filter((p) => !reduit(p.numero)).length, sans_date: vues.filter((p) => !p.date).length });
+      montants_verifies: prets.reduce((s, f) => s + (verifies.get(f.id) || 0), 0), sans_numero: vues.filter((p) => !reduit(p.numero)).length, sans_date: vues.filter((p) => !p.date).length });
     /** @type {Record<string, number>} */ const parCode = {};
     for (const c of refus.values()) parCode[c] = (parCode[c] || 0) + 1;
     return { ok: !refus.size, etat: reel ? 'range' : 'essai', envoi: empreinte, nombres: n, refus: parCode };

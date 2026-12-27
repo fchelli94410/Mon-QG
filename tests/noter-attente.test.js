@@ -10,19 +10,19 @@ import * as serveur from '../api/_compta_noter_attente.js';
 import * as robot from '../compta/garde/noter.mjs';
 
 const { noterAttente, empreinteEnvoi, codeRefus, ARRETS, REFUS, NOMBRES } = serveur;
-const DATE = '2026-03-02T10:00:00Z', SECRET = 'VendeurSecret', K = (/** @type {string} */ id, an = 2026) => `base-pieces:lmnp:${an}:${id}`, INDEX = 'base-pieces-index:lmnp:2026';
+const DATE = '2026-03-02T10:00:00Z', TEMOIN = 'VendeurTemoin', K = (/** @type {string} */ id, an = 2026) => `base-pieces:lmnp:${an}:${id}`, INDEX = 'base-pieces-index:lmnp:2026';
 const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('hex');
-const piece = (/** @type {number} */ i, plus = {}) => ({ type: 'facture', vendeur: SECRET, preuve: `Facture ${i} total payé`, numero: `F-${i}`, date: '2026-02-10', montant: `${100 + i},00`, devise: 'EUR', theme: 'entretien', remarque: null, page: 1, ...plus });
+const piece = (/** @type {number} */ i, plus = {}) => ({ type: 'facture', vendeur: TEMOIN, preuve: `Facture ${i} total payé`, numero: `F-${i}`, date: '2026-02-10', montant: `${100 + i},00`, devise: 'EUR', theme: 'entretien', remarque: null, page: 1, ...plus });
 
 /** base jouée : fichiers lus par le robot, liste suivie, envoi 1 @param {{ id: string, pieces: any[], sha?: string, texte?: string }[]} fichiers */
 function monde(fichiers, { deposer = true } = {}) {
   const d = depotMemoire(), dates = new Map(fichiers.map((f) => [f.id, DATE]));
-  d.etat.set('pieces-liste:lmnp:2026', { fichiers: fichiers.map((f) => ({ id: f.id, nom: `${SECRET} ${f.id}.pdf`, dossier: 'X/BienB/2026', modifie: DATE, bien: 'bienb' })), docs: {}, biens: [{ id: 'bienb', nom: 'Bien B' }] });
+  d.etat.set('pieces-liste:lmnp:2026', { fichiers: fichiers.map((f) => ({ id: f.id, nom: `${TEMOIN} ${f.id}.pdf`, dossier: 'X/BienB/2026', modifie: DATE, bien: 'bienb' })), docs: {}, biens: [{ id: 'bienb', nom: 'Bien B' }] });
   for (const f of fichiers) {
     const e = f.sha || sha(f.id), cents = f.pieces.map((p) => Math.round(Number(String(p.montant).replace(',', '.')) * 100));
     d.etat.set('piece-robot:' + f.id, { sha: e });
     const p = d.etat.get(clePiece(e)) || { sha: e, noms: [], texte: true, montants: [], fichiers: {}, robot: {} };
-    p.montants.push(...cents); p.noms.push(`${SECRET} ${f.id}.pdf`); p.fichiers[f.id] = DATE; p.robot[f.id] = DATE; d.etat.set(clePiece(e), p);
+    p.montants.push(...cents); p.noms.push(`${TEMOIN} ${f.id}.pdf`); p.fichiers[f.id] = DATE; p.robot[f.id] = DATE; d.etat.set(clePiece(e), p);
     d.etat.set('texte-piece:' + e, { origine: 'texte', texte: f.texte || f.pieces.map((x) => `Facture ${x.numero} du ${String(x.date).split('-').reverse().join('/')} total ${x.montant} EUR`).join('\n') });
   }
   const envoi = { domaine: 'lmnp', an: 2026, nb_fichiers: fichiers.length, nb_pieces: fichiers.reduce((n, f) => n + f.pieces.length, 0), fichiers: fichiers.map(({ id, pieces }) => ({ id, pieces })) };
@@ -62,7 +62,7 @@ test('relancé : déjà rangé, ni réécrit ni redaté ; coupé au milieu : la 
   assert.deepEqual(m.d.etat.get(K('A1')), a1); assert.deepEqual(m.d.etat.get(INDEX).ids.sort(), ['A1', 'A2', 'Z9']); assert.deepEqual(m.d.etat.get(INDEX).nb, { Z9: 4, A2: 2, A1: 1 });
   // base qui coupe après la première pièce : erreur dite, puis reprise
   const c = monde(n2()), vrai = c.d.etatEcrireSi; let k = 0;
-  c.d.etatEcrireSi = async (/** @type {any} */ ...a) => { if (++k === 2) throw new Error(SECRET); return /** @type {any} */ (vrai)(...a); };
+  c.d.etatEcrireSi = async (/** @type {any} */ ...a) => { if (++k === 2) throw new Error(TEMOIN); return /** @type {any} */ (vrai)(...a); };
   assert.deepEqual(await c.lancer('ranger'), { ok: false, etat: 'base-muette' }); assert.ok(c.d.etat.has(K('A1'))); assert.ok(!c.d.etat.has(INDEX));
   const t = /** @type {any} */ (await c.lancer('ranger')); assert.deepEqual([t.ok, t.nombres.deja, t.nombres.ranges], [true, 1, 1]); assert.deepEqual(c.d.etat.get(INDEX).ids.sort(), ['A1', 'A2']);
 });
@@ -131,7 +131,7 @@ test('envoi tronqué, vide, d’une autre année ou d’un autre domaine, trop l
 
 test('pannes : sauvegarde ancienne, liste absente, OneDrive muet, base muette : arrêt avant toute écriture, sans message', async () => {
   const arret = async (/** @type {string} */ code, /** @type {any} */ options, /** @type {(m: any) => void} */ prep = () => {}) => { const m = monde(n2()); prep(m); const avant = m.photo(); for (const mode of ['essayer', 'ranger']) assert.deepEqual(await m.lancer(mode, {}, options), { ok: false, etat: code }); assert.equal(m.photo(), avant); return m; };
-  const panne = async () => { throw new Error(SECRET); };
+  const panne = async () => { throw new Error(TEMOIN); };
   await arret('sauvegarde', { porte: panne }); await arret('liste-absente', {}, (m) => m.d.etat.delete('pieces-liste:lmnp:2026'));
   const m = await arret('onedrive-muet', { lireDate: panne }); assert.ok(m.pauses.length >= 2);
   await arret('base-muette', {}, (x) => { x.d.etatPrefixe = panne; });
@@ -139,9 +139,9 @@ test('pannes : sauvegarde ancienne, liste absente, OneDrive muet, base muette : 
 });
 
 test('réponse : codes et nombres des listes fermées, jamais un nom, un id ni un montant', async () => {
-  const m = monde([...n2(), { id: 'IDPRIVE', pieces: [piece(77, { bien: SECRET })] }]);
-  for (const mode of ['essayer', 'ranger']) { const t = JSON.stringify(await m.lancer(mode)); for (const x of [SECRET, 'IDPRIVE', 'A1', '10100', 'pdf']) assert.ok(!t.includes(x), x); }
-  assert.equal(codeRefus(`${SECRET} imprévu`), 'autre'); assert.equal(codeRefus(`pièce 1 : type hors liste (${SECRET})`), 'autre');
+  const m = monde([...n2(), { id: 'IDPRIVE', pieces: [piece(77, { bien: TEMOIN })] }]);
+  for (const mode of ['essayer', 'ranger']) { const t = JSON.stringify(await m.lancer(mode)); for (const x of [TEMOIN, 'IDPRIVE', 'A1', '10100', 'pdf']) assert.ok(!t.includes(x), x); }
+  assert.equal(codeRefus(`${TEMOIN} imprévu`), 'autre'); assert.equal(codeRefus(`pièce 1 : type hors liste (${TEMOIN})`), 'autre');
   assert.deepEqual([robot.ARRETS, robot.REFUS, robot.NOMBRES], [ARRETS, REFUS, NOMBRES]);
 });
 
@@ -168,10 +168,10 @@ test('robot : secours pas prêt, version changée, réponse coupée ou inconnue,
   assert.deepEqual(await lancer([{ corps: bon }], {}, ''), { code: 1, l: 'refus : secours-pas-pret', n: 0 });
   assert.equal((await lancer([{ corps: bon, version: 'b'.repeat(40) }])).l, 'refus : version-changee');
   assert.equal((await lancer([{ corps: bon }], { mode: 'ranger', envoi: 'x' })).l, 'refus : demande-inconnue');
-  assert.deepEqual(await lancer([{ corps: null }]), { code: 1, l: 'refus : secours-muet', n: 3 }); assert.equal((await lancer([new Error(SECRET), { corps: { etat: 'onedrive-muet' } }, { corps: bon }])).code, 0);
+  assert.deepEqual(await lancer([{ corps: null }]), { code: 1, l: 'refus : secours-muet', n: 3 }); assert.equal((await lancer([new Error(TEMOIN), { corps: { etat: 'onedrive-muet' } }, { corps: bon }])).code, 0);
   assert.deepEqual(await lancer([{ corps: { ok: false, etat: 'envoi-tronque' } }]), { code: 1, l: 'refus : envoi-tronque', n: 1 });
-  for (const c of [{ ...bon, etat: SECRET }, { ...bon, etat: 'range' }, { ...bon, envoi: SECRET }, { ...bon, nombres: { ...nombres, prets: SECRET } }, { ...bon, refus: { montant: SECRET } }, { ok: true }, [], 'x']) assert.equal((await lancer([{ corps: c }])).l, 'refus : reponse-inconnue');
-  const r = await lancer([{ corps: { ...bon, ok: false, nombres: { ...nombres, prets: 1 }, refus: { [SECRET]: 1 } } }]); assert.equal(r.code, 1); assert.match(r.l, /refuses autre : 1/); assert.ok(!r.l.includes(SECRET));
+  for (const c of [{ ...bon, etat: TEMOIN }, { ...bon, etat: 'range' }, { ...bon, envoi: TEMOIN }, { ...bon, nombres: { ...nombres, prets: TEMOIN } }, { ...bon, refus: { montant: TEMOIN } }, { ok: true }, [], 'x']) assert.equal((await lancer([{ corps: c }])).l, 'refus : reponse-inconnue');
+  const r = await lancer([{ corps: { ...bon, ok: false, nombres: { ...nombres, prets: 1 }, refus: { [TEMOIN]: 1 } } }]); assert.equal(r.code, 1); assert.match(r.l, /refuses autre : 1/); assert.ok(!r.l.includes(TEMOIN));
   assert.equal((await lancer([{ corps: { ...bon, nombres: { ...nombres, prets: 1 } } }])).code, 1, 'un fichier non compté ne passe jamais en vert');
   assert.equal((await lancer([{ statut: 400, corps: {} }])).l, 'refus : secours-pas-a-jour'); assert.equal((await lancer([{ statut: 403, corps: {} }])).l, 'refus : robot-refuse');
 });
