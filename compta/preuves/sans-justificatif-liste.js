@@ -1,7 +1,7 @@
 // Lot SJ-2c (23/12/2026) : ce que l'écran « Valider sans justificatif » peut montrer, à partir du journal LMNP déjà rangé. Rien n'est
 // recalculé ni jugé ici : refus, causes et totaux viennent du journal (sans-justificatif.js), la trace de la recherche du robot
 // « Classement » (recherche-papier.js). Un journal qui n'est plus à jour donne un code, jamais un ancien total ni une liste vide.
-// Appli mise à jour depuis le calcul, mêmes données (lot liste-ouverte-1) : la liste reste ouverte, totaux tus ; le calcul suivant rejuge tout.
+// Appli mise à jour depuis le calcul, juge des pièces compris, mêmes données (lots liste-ouverte-1 et 2) : la liste reste ouverte, totaux tus ; le calcul suivant rejuge tout.
 // Une dépense = une ligne de banque : deux paiements pareils ne sont jamais réunis. Fonctions pures. Cas : docs/lancements/LOT-SJ-2c.json.
 import { net } from './sans-justificatif.js';
 import { cleLigne, controlerRecherche } from './recherche-papier.js';
@@ -45,7 +45,7 @@ export function etatDuJournal({ journal: v, tete, jeu, verdicts, decisions, regl
   if (!objet(s) || !objet(src) || ![s.examinees, s.comptees, s.non_comptees, s.refusees, j.raisons, v.raisons].every(Array.isArray) || !s.examinees.every(examineeOk) || !programmeDit(src)) return non('a-recalculer');
   if (!objet(jeu) || !Array.isArray(jeu.lignes) || !verdicts.ok || !['classement', 'verdicts_sha', 'lignes_sha'].every((k) => memes(src[k], tete[k]))) return non('a-recalculer');
   const raisons = [...j.raisons, ...v.raisons], reserves = raisons.filter((x) => !TOTAUX_NON_SURS.includes(x?.code)).map((x) => ({ code: String(x?.code), ...(Number.isSafeInteger(x?.nombre) ? { nombre: x.nombre } : {}) }));
-  if (!memes(src.reglages_sha, tete.reglages_sha) || !memes(src.versions, tete.versions)) return non('appli-mise-a-jour', reserves);
+  if (verdicts.autre_version || !memes(src.reglages_sha, tete.reglages_sha) || !memes(src.versions, tete.versions)) return non('appli-mise-a-jour', reserves);
   if (!memes(src.decisions_sha, tete.decisions_sha)) return non('choix-a-calculer', reserves);
   if (reserves.length !== raisons.length || !objet(s.charges) || !objet(s.attente)) return non('totaux-non-surs', reserves);
   return { a_jour: true, code: null, reserves };
@@ -62,7 +62,7 @@ export function lireRecherche(r, juge) {
 /**
  * Recherche effectuée pour une ligne. « rien » seulement si elle est finie. Une pièce citée par le juge des pièces passe avant le robot :
  * il regarde aussi les documents des sociétés et du perso.
- * @param {{ id: string, date: string, montant: number, libelle: string }} ligne @param {any} verdicts verdictsDuJeu @param {ReturnType<typeof lireRecherche>} r
+ * @param {{ id: string, date: string, montant: number, libelle: string }} ligne @param {any} verdicts verdictsDeLaListe @param {ReturnType<typeof lireRecherche>} r
  * @returns {{ le: string | null, mails: 'montant-trouve' | 'rien' | 'pas-finie' | 'pas-faite', documents: 'possible' | 'rien' | 'pas-tous-lus' | 'pas-faite' }}
  */
 export function recherche(ligne, verdicts, r) {

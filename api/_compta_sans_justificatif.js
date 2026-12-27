@@ -11,7 +11,7 @@ import { readBody } from './_lib.js';
 import { lireGroupe } from './_compta_base.js';
 import { CLES, CLE_DECISIONS, biensAPart, libellesDe, sourcesComparees } from './_compta_journal_lmnp.js';
 import { CLE_RECHERCHE } from './_compta_recherche.js';
-import { verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
+import { verdictsDeLaListe } from '../compta/faits/classement-verdicts.js';
 import { BIENS_LMNP } from '../compta/preuves/config-lmnp.js';
 import { CHOIX, VERSION_DECISIONS, lireDecisions } from '../compta/preuves/sans-justificatif.js';
 import { papiersAttendus } from '../compta/preuves/papiers-attendus.js';
@@ -48,7 +48,7 @@ async function lireEntrees(an, o, choixLu) {
 /** @param {number} an @param {Awaited<ReturnType<typeof lireEntrees>>} l @param {any} o réglages remplacés par les tests */
 function entreesDeVue(an, { journal, banque, liens, bruts, rangee, cl, choix }, o) {
   const cfgClassement = o.cfgClassement || CLASSEMENT, cfg = o.cfg || JOURNAL, biensConnus = o.biensConnus || BIENS_LMNP;
-  const verdicts = verdictsDuJeu(bruts, banque ? banque.maj ?? null : null, liens ? liens.maj ?? null : null), libelles = libellesDe(banque && Array.isArray(banque.lignes) ? banque.lignes : []);
+  const verdicts = verdictsDeLaListe(bruts, banque ? banque.maj ?? null : null, liens ? liens.maj ?? null : null), libelles = libellesDe(banque && Array.isArray(banque.lignes) ? banque.lignes : []);
   return { an, journal, tete: sourcesComparees({ cl, verdicts, choix, libelles, cfgClassement, cfg, biensConnus }), jeu: cl ? cl.valeur : null, banque, verdicts, decisions: lireDecisions(choix), rangee, juge: JUGE, cfg, biens: biensConnus, aPart: biensAPart(cfgClassement.quotesParts) };
 }
 
