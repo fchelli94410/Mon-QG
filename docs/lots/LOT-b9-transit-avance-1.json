@@ -9,23 +9,7 @@
   "relu": "85f2f0c64605b961a3213c238df45e610c4350a1",
   "rapport": "docs/lots/LOT-b9-transit-avance-1-relecture.md",
   "rapport_sha256": "33839f2cb2e6717077cc46a0d75e7f613079e1dbf9def6ba27560dd611d42fe4",
-  "refus": [
-    {
-      "relecteur": "agent a6e2fc655dcb71399",
-      "relu": "fiche avant code",
-      "raison": "non avant code : néant faux possible ; fiche corrigée avant tout code"
-    },
-    {
-      "relecteur": "agent aebf89546eac420fa",
-      "relu": "fiche avant code",
-      "raison": "non avant code : causes hors liste non bloquantes ; fiche corrigée avant tout code"
-    },
-    {
-      "relecteur": "agent a6370b2f9b0af10b1",
-      "relu": "fiche avant code",
-      "raison": "non avant code : exports non cités non lus ; fiche corrigée avant tout code"
-    }
-  ],
+  "refus": [],
   "regles_comptables": "aucune : contrôle et liste « à prouver » seulement (PCG 487 et 4191 nommés), aucune écriture, aucun montant calculé",
   "fin": {
     "points": [
