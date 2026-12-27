@@ -65,9 +65,9 @@ test('réservation annulée payée, taxe « - » : lues, à prouver ; la taxe ab
   const e = E([sans, P1], [credit('1', '2026-05-15', 8400, 'b1')]); assert.equal(e.pieces[0].faits[0][1].champs.taxe, null); assert.match(String(paiementsBooking(e)(F1).raison), /taxe de séjour absente/); // inventé
 });
 
-test('établissement inconnu ou de deux biens, deux exports, export illisible : toutes les pièces illisibles, raison dite ; même fichier copié = un seul', () => {
+test('établissement inconnu ou de deux biens, deux exports sans rien de commun, export illisible : toutes les pièces illisibles, raison dite ; même fichier copié = un seul', () => {
   const inconnu = piece([S1, P1, sejour('V7', '777', '2026-05-14', '9007', '2026-05-01', '2026-05-03', [11000, -1000, -1500, -100]), payout('V7', '777', '2026-05-14', 8400)]); // inventé
-  for (const [pieces, raison] of /** @type {[any[], RegExp][]} */ ([[[inconnu], /aucun bien/], [[piece(TOUT), piece([S1, P1], 'd2')], /plusieurs exports/], [[piece(TOUT), { sorte: 'export-booking', id: 'z', doc: null, illisible: 'coupé', faits: [] }], /plusieurs exports/], [[{ sorte: 'export-booking', id: 'z', doc: null, illisible: 'coupé', faits: [] }], /^coupé$/]])) {
+  for (const [pieces, raison] of /** @type {[any[], RegExp][]} */ ([[[inconnu], /aucun bien/], [[piece([S2, P2]), piece([S1, P1], 'd2')], /plusieurs exports/], [[piece(TOUT), { sorte: 'export-booking', id: 'z', doc: null, illisible: 'coupé', faits: [] }], /^coupé ; un autre export/], [[{ sorte: 'export-booking', id: 'z', doc: null, illisible: 'coupé', faits: [] }], /^coupé$/]])) {
     const l = developper(pieces); assert.deepEqual(l.map((p) => [p.bien, p.faits.length, p.doc]), [['b1', 0, null], ['b2', 0, null], ['b3', 0, null]]); for (const p of l) assert.match(p.illisible, raison);
     assert.match(String(paiementsBooking({ an: AN, pieces: l, devise: 'EUR', classement: [], banque: [], motif: /rejet/ })(F1).raison), /illisible ou vide/);
   }

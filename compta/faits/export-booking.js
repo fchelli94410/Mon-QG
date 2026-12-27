@@ -72,24 +72,41 @@ export function faitsExportBooking(f) {
   return lu;
 }
 
-const PLUSIEURS = 'plusieurs exports des versements Booking pour l\'année : aucun retenu', INCONNU = 'établissement de l\'export Booking d\'aucun bien de la configuration, ou de deux biens';
+const PLUSIEURS = 'plusieurs exports des versements Booking pour l\'année, aucun ne contient tous les versements des autres : aucun retenu', AUTRE = 'un autre export de l\'année est aussi dans le dossier', SANS_LIGNE = 'export des versements Booking sans ligne', INCONNU = 'établissement de l\'export Booking d\'aucun bien de la configuration, ou de deux biens';
 /** ligne de l'export dans la forme d'un récapitulatif mensuel (valeurs attendues : config/taxe-tva.json › taxeSejour.plateformes.booking.attendu) @param {any} v */
 const enRecap = (v) => ({ ...v, champs: { ...v.champs, statut: v.champs.statut === 'OK' ? 'ok' : v.champs.statut, statut_paiement: /^Booking\.com( |$)/.test(v.champs.prestataire) ? 'by_booking' : v.champs.prestataire } });
 
+/** versements d'un export, chacun avec TOUTES ses lignes telles qu'imprimées (dépôts et ajustements compris), sans leur ordre ni l'empreinte du fichier @param {any} p @returns {Map<string, string>} */
+function versementsEntiers(p) {
+  /** @type {Map<string, string[]>} */ const par = new Map();
+  for (const [, v] of p.faits) {
+    const ligne = JSON.stringify([v.reference, v.date, v.montant, v.devise, Object.entries(v.champs).sort(([a], [b]) => (a < b ? -1 : 1))]);
+    par.set(v.champs.versement, [...(par.get(v.champs.versement) || []), ligne]);
+  }
+  return new Map([...par].map(([k, l]) => [k, l.sort().join('\n')]));
+}
+/** lot export-booking-2026-2 : l'export qui contient, à l'identique, tous les versements de chaque autre ; null = aucun. Le nom et sa date ne décident
+ * jamais ; même contenu sous deux noms : toujours le même des deux @param {any[]} exports documents différents */
+function lePlusComplet(exports) {
+  const l = [...exports].sort((a, b) => (String(a.doc) < String(b.doc) ? -1 : 1)).map((p) => ({ p, v: versementsEntiers(p) }));
+  return (l.find((x) => l.every((y) => [...y.v].every(([k, lignes]) => x.v.get(k) === lignes))) || { p: null }).p;
+}
+
 /**
  * Pièces du jeu « taxe-tva », chaque export Booking remplacé par une pièce « versements-booking » par bien ; sans export, la liste rendue est la
- * même. Un bien sans ligne n'a pas de pièce : rien n'est lu pour lui, tout reste à prouver.
+ * même ; plusieurs exports de l'année : le plus complet, ou aucun (lePlusComplet). Un bien sans ligne n'a pas de pièce : rien n'est lu pour lui, tout reste à prouver.
  * @param {any[]} pieces avec leurs faits @param {{ id: string, nuits?: any }[]} biens configTaxeTva().biens
  * @returns {any[]} « hors » = sommes des versements du bien qui ne sont pas un séjour
  */
 export function versementsDesExports(pieces, biens) {
   const lus = pieces.filter((p) => p.sorte === 'export-booking');
   if (!lus.length) return pieces;
-  const autres = pieces.filter((p) => p.sorte !== 'export-booking'), uns = lus.filter((p, i) => !p.doc || lus.findIndex((x) => x.doc === p.doc) === i), un = uns[0];
+  const autres = pieces.filter((p) => p.sorte !== 'export-booking'), uns = lus.filter((p, i) => !p.doc || lus.findIndex((x) => x.doc === p.doc) === i);
+  const mauvais = uns.filter((p) => p.illisible || !p.faits.length), un = mauvais.length ? null : lePlusComplet(uns);
   const etablissements = (/** @type {any} */ b) => ((b.nuits && b.nuits.booking) || []).map(String), avec = biens.filter((b) => etablissements(b).length);
   const siens = (/** @type {any} */ v) => avec.filter((b) => etablissements(b).includes(v.champs.etablissement));
-  const raison = uns.length > 1 ? PLUSIEURS : un.illisible || (!un.faits.length ? 'export des versements Booking sans ligne' : un.faits.some((/** @type {[string, any]} */ [, v]) => siens(v).length !== 1) ? INCONNU : null);
-  const piece = (/** @type {any} */ b, /** @type {any} */ x) => ({ ...un, sorte: 'versements-booking', bien: b.id, ...x });
+  const raison = mauvais.length ? [...new Set([...mauvais.map((p) => p.illisible || SANS_LIGNE).sort(), ...(uns.length > 1 ? [AUTRE] : [])])].join(' ; ') : !un ? PLUSIEURS : un.faits.some((/** @type {[string, any]} */ [, v]) => siens(v).length !== 1) ? INCONNU : null;
+  const piece = (/** @type {any} */ b, /** @type {any} */ x) => ({ ...(un || uns[0]), sorte: 'versements-booking', bien: b.id, ...x });
   if (raison) return [...autres, ...avec.map((b) => piece(b, { doc: null, illisible: raison, faits: [] }))];
   return [...autres, ...avec.flatMap((b) => {
     const l = un.faits.filter((/** @type {[string, any]} */ [, v]) => siens(v)[0] === b);
