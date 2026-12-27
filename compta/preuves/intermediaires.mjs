@@ -107,15 +107,16 @@ async function main() {
     }
     if (!g.ok) { bloquants++; console.log(`::error::${s.id} en faits : ${sansChiffre(g.erreur)}`); continue; }
     // journal public : comptes seulement (aucun montant, aucun nom)
-    const detail = g.deja ? '' : facture ? `, ${g.lus} lu(s), ${g.relus} déjà en base, ${g.aProuver} à prouver, ${g.horsExercice} hors exercice, ${texteTotaux(nonCompare, g.totauxEgauxFec, g.totaux, g.fecAbsent)}`
-      : `, ${g.lus} lu(s), ${g.relus} déjà en base, ${g.aProuver} à prouver, ${g.horsSection} hors section, ${g.sansSens} sans sens, ${g.horsColonne} hors colonne ou illisible, ${g.mentions} mention(s)${g.papiers ? `, ${g.papiers.autres} autre(s) papier(s), ${g.papiers.illisibles} illisible(s), ${g.papiers.copies} copie(s), ${g.papiers.horsExercice} d'une autre année` : ''}`;
+    const tri = g.papiers ? `, ${g.papiers.autres} autre(s) papier(s), ${g.papiers.illisibles} illisible(s), ${g.papiers.copies} copie(s), ${g.papiers.horsExercice} d'une autre année` : '';
+    const detail = g.deja ? '' : facture ? `, ${g.lus} lu(s), ${g.relus} déjà en base, ${g.aProuver} à prouver, ${g.horsExercice} hors exercice, ${texteTotaux(nonCompare, g.totauxEgauxFec, g.totaux, g.fecAbsent)}${tri}`
+      : `, ${g.lus} lu(s), ${g.relus} déjà en base, ${g.aProuver} à prouver, ${g.horsSection} hors section, ${g.sansSens} sans sens, ${g.horsColonne} hors colonne ou illisible, ${g.mentions} mention(s)${tri}`;
     console.log(`${s.id} en faits : ${g.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${g.fichiers} fichier(s)${detail}, ${g.lignes} lignes, ${g.ecrites} clés écrites, ${g.ms} ms`);
   }
   /** @type {Record<string, { cle: string }[]>} */ const vus = {};
   for (const s of cfg.sources) {
     const lire = LECTEURS[s.lecteur];
     if (!lire) { bloquants++; console.log(`ÉCART ${s.id} : lecteur inconnu`); continue; }
-    /** @type {any[]} */ const docs = [], /** @type {any[]} */ papiers = [], P = reglesPapier(s.id, AN);
+    /** @type {any[]} */ const docs = [], /** @type {any[]} */ papiers = [], P = reglesPapier(s.id, AN, s.proprietes);
     let illisibles = 0, nb = 0;
     const liste = pieces.sources.find((/** @type {any} */ x) => x.id === s.id) || { annee: [], precedente: [] };
     for (const [f, precedente] of [...liste.precedente.map((/** @type {any} */ x) => [x, true]), ...liste.annee.map((/** @type {any} */ x) => [x, false])]) {

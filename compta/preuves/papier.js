@@ -1,12 +1,12 @@
-// Lot papiers-gerants-2026-1 (27/12/2026, étape 76) : à partir de config/papiers-annee.json › depuis, un compte rendu de gérant
-// est reconnu par ce qui est IMPRIMÉ dessus (en-tête, période), jamais par son nom. Avant cette année : rien ne change (null).
+// Lots papiers-gerants-2026-1 et papiers-factures-2026-1 (27/12/2026, étape 76) : à partir de config/papiers-annee.json › depuis, un
+// compte rendu de gérant ou une facture (Cleerz, Booking) est reconnu par ce qui est IMPRIMÉ dessus (en-tête, période), jamais par son nom. Avant cette année : rien ne change (null).
 // Fonctions pures, sans montant ; rien n'est deviné : période absente, double, impossible ou à cheval sur deux mois = illisible.
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/papiers-annee.json');
-export const VERSION_PAPIER = 'papier-v1';
+export const VERSION_PAPIER = 'papier-v2';
 export const MAX_TEXTE = 400000; // texte d'un compte rendu : quelques Ko ; au-delà, refusé (jamais coupé)
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
 const deux = (/** @type {number} */ n) => String(n).padStart(2, '0');
@@ -17,11 +17,13 @@ const aplatir = (/** @type {string} */ t) => String(t).normalize('NFD').replace(
 /**
  * Règles de tri d'une source pour l'année d'un dossier, ou null (année d'avant, ou source sans règle).
  * autres : règles des autres sources (un papier qu'une autre source reconnaît n'est jamais « illisible » ici).
- * @param {string} id @param {number} an @returns {{ version: string, regle: any, autres: any[] } | null}
+ * etablissements : biens des numéros d'établissement connus (config/intermediaires.json › proprietes), gardés avec les règles : changés = tout relu.
+ * @param {string} id @param {number} an @param {any} [proprietes] @returns {{ version: string, regle: any, autres: any[], etablissements?: Record<string, string> } | null}
  */
-export function reglesPapier(id, an) {
+export function reglesPapier(id, an, proprietes) {
   if (!Number.isInteger(an) || an < CFG.depuis || !Object.hasOwn(CFG.sources, id)) return null;
-  return { version: VERSION_PAPIER, regle: CFG.sources[id], autres: Object.keys(CFG.sources).filter((k) => k !== id).map((k) => CFG.sources[k]) };
+  const regle = CFG.sources[id];
+  return { version: VERSION_PAPIER, regle, ...(regle.etablissement ? { etablissements: proprietes || {} } : {}), autres: Object.keys(CFG.sources).filter((k) => k !== id).map((k) => CFG.sources[k]) };
 }
 /** nom à ouvrir pour cette source @param {{ regle: any }} regles @param {string} nom */
 export const candidat = (regles, nom) => new RegExp(regles.regle.candidats).test(aplatir(nom));
@@ -36,9 +38,10 @@ export function moisDuNom(nom) {
   for (const m of t.matchAll(new RegExp(`(?<![a-z])(${MOIS.join('|')})(?![a-z])(?: (\\d{4})(?!\\d))?`, 'g'))) l.push({ an: m[2] ? Number(m[2]) : null, mois: MOIS.indexOf(m[1]) + 1 });
   return l;
 }
-/** papier illisible d'une autre année : son nom n'en dit que d'autres que an (au moins une), et aucune période imprimée ne tombe dans an
+/** papier illisible d'une autre année : son nom n'en dit que d'autres que an (au moins une), et aucune période imprimée ne tombe dans an ;
+ * « 2027-01-03 - … décembre » : un mois sans année, plus tard dans l'année que la date en tête, peut être de l'année d'avant
  * @param {string} nom @param {number} an @param {string[]} [imprimees] */
-export const nomDUneAutreAnnee = (nom, an, imprimees = []) => { if (imprimees.some((x) => x.startsWith(`${an}-`))) return false; const ans = moisDuNom(nom).flatMap((x) => (x.an === null ? [] : [x.an])); return ans.length > 0 && !ans.includes(an); };
+export const nomDUneAutreAnnee = (nom, an, imprimees = []) => { if (imprimees.some((x) => x.startsWith(`${an}-`))) return false; const l = moisDuNom(nom), tete = l.find((x) => x.an !== null), ans = l.flatMap((x) => (x.an !== null ? [x.an] : tete && tete.an !== null && x.mois > tete.mois ? [tete.an - 1] : [])); return ans.length > 0 && !ans.includes(an); };
 
 const reconnu = (/** @type {any} */ regle, /** @type {string} */ t) => regle.entete.every((/** @type {string} */ m) => new RegExp(m, 'm').test(t));
 
@@ -67,7 +70,7 @@ function moisCites(/** @type {any} */ p, /** @type {string} */ t) {
 
 /**
  * Nature d'un papier pour une source : « oui » avec sa période imprimée, « autre » (papier d'une autre nature), « illisible » (à prouver).
- * @param {string} texte texte « -layout » @param {{ regle: any, autres: any[] }} regles @param {string} nom
+ * @param {string} texte texte « -layout » @param {{ regle: any, autres: any[], etablissements?: Record<string, string> }} regles @param {string} nom
  * @param {string} [ancien] motif de nom des années d'avant : un nom à ce motif dont l'en-tête n'est reconnu par aucune source est illisible
  * @returns {{ nature: 'oui' | 'autre' | 'illisible', periode?: string, raison?: string, imprimees?: string[] }} imprimees : périodes lues sur un papier illisible
  */
@@ -75,10 +78,20 @@ export function identifier(texte, regles, nom, ancien = '') {
   if (texte.length > MAX_TEXTE) return { nature: 'illisible', raison: 'texte trop long' };
   const t = aplatir(texte), { regle } = regles;
   if (!t.trim()) return { nature: 'illisible', raison: 'papier sans texte lisible' };
-  if (!reconnu(regle, t)) return ancien && new RegExp(ancien).test(nom) && !regles.autres.some((x) => reconnu(x, t)) ? { nature: 'illisible', raison: 'en-tête non reconnu' } : { nature: 'autre' };
+  const avoir = !!regle.avoirs && [aplatir(nom), t].some((x) => new RegExp(regle.avoirs, 'm').test(x));
+  const annonce = avoir || (!!ancien && new RegExp(ancien).test(nom)) || (!!regle.sensibles && new RegExp(regle.sensibles).test(aplatir(nom)));
+  if (!reconnu(regle, t)) return annonce && !regles.autres.some((x) => reconnu(x, t)) ? { nature: 'illisible', raison: 'en-tête non reconnu' } : { nature: 'autre' };
   const l = periodesImprimees(regle.periode, t), p = l[0], imprimees = regle.periode.lire === 'mois-lettres' ? /** @type {string[]} */ (l.filter(Boolean)) : moisCites(regle.periode, t);
   // un PDF qui réunit deux papiers mêlerait deux lots ou deux mois sous une seule période : jamais lu
-  if (regle.uniques.some((/** @type {string} */ m) => fois(m, t) !== 1) || regles.autres.some((x) => reconnu(x, t))) return { nature: 'illisible', raison: 'plusieurs papiers réunis dans le même PDF', imprimees };
+  const nb = regle.uniques.map((/** @type {string} */ m) => fois(m, t));
+  if (nb.some((/** @type {number} */ n) => n > 1) || regles.autres.some((x) => reconnu(x, t))) return { nature: 'illisible', raison: 'plusieurs papiers réunis dans le même PDF', imprimees };
+  if (regle.etablissement) {
+    const n = String((new RegExp(regle.etablissement.motif).exec(t) || [])[1]), connus = regles.etablissements || {};
+    if (!Object.hasOwn(connus, n)) return { nature: 'illisible', raison: 'numéro d\'établissement inconnu de la configuration (proprietes)', imprimees };
+    if (connus[n] !== regle.etablissement.bien) return { nature: 'autre' };
+  }
+  if (avoir) return { nature: 'illisible', raison: 'avoir, note de crédit ou facture rectificative : à trancher', imprimees };
+  if (nb.includes(0)) return { nature: 'illisible', raison: 'mention attendue absente (autre présentation)', imprimees };
   if (l.length !== 1 || !p) return { nature: 'illisible', raison: 'période imprimée absente, double ou impossible', imprimees };
   if (regle.periode.lire === 'jour') {
     const dits = moisDuNom(nom);
@@ -86,6 +99,22 @@ export function identifier(texte, regles, nom, ancien = '') {
   }
   return { nature: 'oui', periode: p };
 }
+
+/**
+ * Papier envoyé par le robot, trié pour le rangement d'un exercice : « oui » avec sa lecture (lu), sinon « autre », « illisible » ou « hors-exercice ».
+ * @param {{ texte: string, nom: string }} e @param {{ regle: any, autres: any[] }} regles @param {number} an @param {string} ancien @param {() => any} lire lecteur ; erreur = mise en page inconnue
+ * @returns {{ n: { nature: string, periode?: string, raison?: string, imprimees?: string[] }, lu?: any }}
+ */
+export function trierPapier(e, regles, an, ancien, lire) {
+  /** @type {{ nature: string, periode?: string, raison?: string, imprimees?: string[] }} */ let n = identifier(e.texte, regles, e.nom, ancien);
+  if (n.nature === 'oui' && !String(n.periode).startsWith(`${an}-`)) n = { ...n, nature: 'hors-exercice' };
+  if (n.nature === 'oui') { try { return { n, lu: lire() }; } catch { n = { ...n, nature: 'illisible', raison: 'mise en page inconnue' }; } }
+  if (n.nature === 'illisible' && nomDUneAutreAnnee(e.nom, an, n.imprimees || (n.periode ? [n.periode] : []))) n = { ...n, nature: 'hors-exercice' };
+  return { n };
+}
+
+/** nombres de papiers écartés, par nature, pour la réponse au robot @param {{ nature: string }[]} ecartes */
+export const compterEcartes = (ecartes) => { const nb = (/** @type {string} */ x) => ecartes.filter((y) => y.nature === x).length; return { autres: nb('autre'), illisibles: nb('illisible'), copies: nb('copie'), horsExercice: nb('hors-exercice') }; };
 
 const parNom = (/** @type {{ nom: string, id?: string }} */ a, /** @type {{ nom: string, id?: string }} */ b) => a.nom.localeCompare(b.nom) || String(a.id || '').localeCompare(String(b.id || ''));
 
