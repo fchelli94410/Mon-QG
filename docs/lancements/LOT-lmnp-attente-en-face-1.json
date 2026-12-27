@@ -1,0 +1,97 @@
+{
+ "lot": "lmnp-attente-en-face-1",
+ "demande": [
+  "Étape 77 g7 (coordinateur, 24/12/2026 4 h 53 UTC) : pour chaque ligne laissée au compte d'attente (471 à 475) du journal LMNP, ranger la référence de l'opération en face ; une ligne sans opération en face trouvée le dit et bloque toujours, jamais une référence devinée.",
+  "Le nouveau champ va aussi dans config/forme-journaux.json, après le lot e1b ; calcul sans deuxième logique ; branché dans journal-lmnp.js après A77n, « biens » et la ligne du fil « Prouver les recettes et la TVA LMNP ». FCI (13 lignes) hors du lot (étape 78)."
+ ],
+ "existant": "Lu sur le journal en base base-journal-lmnp:2025 (24/12, 3 h 05 UTC) et le code : compta/preuves/journal-lmnp.js:113-118 apparie déjà les paires « Opération annulée » (verdict « annule » réciproque, compta/preuves/verdicts.js:51-53 et 68-71 : même compte, achat puis remboursement sous 10 jours, même marchand, lien unique) et les écrit au 471, statut reliee ; compta/preuves/journal-validable.js (lot journal-validable-2, 9a346f83) bloque toute ligne d'attente ; remarque GRAVE 1 de lot-journal-validable-1-remarques.md : en location meublée seules les paires « Opération annulée » peuvent passer. AJOUT v2 (24/12 ~11 h Paris, fusion d essai sur claude/a77b1 8765e3be, journal-lmnp-16) : le bloc est en journal-lmnp.js:149-155 ; un module de lettrage existe déjà, compta/preuves/lettrage-lmnp.js (lettrage-lmnp-2, lots A77lg/A77lk : lettres AA, AB… rangées à côté du journal par la source de chaque ligne, groupe formé par les documents, somme nulle exigée, raison de chaque ligne sans lettre), appelé par api/_compta_journal_lmnp.js:311 pour les comptes cfg.intermediaires ; compta/preuves/journal-validable.js:55-58 bloque toute ligne d attente (permanent) ; compta/faits/journal.js:111 ne recopie que preuve et lettrage d une ligne de banque (fichier commun FCI/Chelsy, non touché).",
+ "preuve_de_fin": "Tests inventés (npm test, 0 échec) pour chaque cas et panne. Sur le vrai journal 2025 après passage du robot Classement, lecture seule par clé exacte : lettrage du compte d attente = 5 groupes de 2 sources (les 10 lignes « Opération annulée »), somme nulle chacun ; les 300 autres lignes sans lettre, chacune avec la raison de sa ligne au journal (jamais recalculée) ; journal-validable ne bloque plus ces 10 lignes, bloque toujours les 300 ; attente-non-soldee toujours présente ; journaux FCI et Chelsy inchangés. Export FEC : aucune EcritureLet sans DateLet (lettre provisoire non exportée, forme-fec.js:199).",
+ "cas_reels": [
+  {
+   "cas": "5 paires « Opération annulée » (N26 3, SG 2), même compte bancaire, même montant, sens opposés, verdicts réciproques, statut reliee.",
+   "attendu": "Chaque ligne porte en_face = source de l'autre (format sans « #0 », fixé une fois) et la même lettre ; journal-validable la laisse passer.",
+   "piege": false
+  },
+  {
+   "cas": "239 lignes « à justifier », aucune pièce au montant (banque 220, carte 19).",
+   "attendu": "en_face null, en_face_raison « aucune pièce » ; bloque.",
+   "piege": false
+  },
+  {
+   "cas": "25 lignes, pièce reliée mais compte non tranché ; 27 montant lu par OCR seulement ; 9 « à prouver » selon le juge.",
+   "attendu": "en_face null avec la raison de la liste fermée ; bloque.",
+   "piege": false
+  },
+  {
+   "cas": "Paire non réciproque (un seul verdict « annule »), ou autre ligne hors exercice, ou sur un autre compte bancaire.",
+   "attendu": "en_face null ; bloque.",
+   "piege": true
+  },
+  {
+   "cas": "Trois lignes « Opération annulée » au même montant, ou la même source deux fois au 471.",
+   "attendu": "aucune en_face ; bloque.",
+   "piege": true
+  },
+  {
+   "cas": "Annulation à cheval sur l'exercice précédent.",
+   "attendu": "déjà au 108 (journal-lmnp.js:116), hors du 471 ; inchangé.",
+   "piege": true
+  },
+  {
+   "cas": "Une décision (x.decisions.contrepartie, journal-lmnp.js:373) envoie une ligne de la paire ailleurs ; l autre reste au 471.",
+   "attendu": "aucune lettre ; la ligne restante bloque.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne en double au relevé (tri.doubles) ou part de carte au même montant.",
+   "attendu": "jamais dans une paire ; bloque.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "verdicts absents ou illisibles (verdicts.ok faux) : aucune en_face, toutes les lignes bloquent",
+  "service_sature": "sans objet : calcul en mémoire sur le journal ; base injoignable = cas illisible",
+  "donnee_absente": "base partielle (un compte bancaire manquant) : l'autre ligne absente, en_face null, bloque ; compte d attente absent du réglage : aucune famille, aucun groupe, blocage comme aujourd hui (journal-validable.js:53)."
+ },
+ "avis_avant_code": {
+  "relecteur": "relecteur indépendant a691f6b397448de24 (expert-comptable et développeur), 24/12/2026",
+  "verdict": "pro",
+  "avis": "0 GRAVE. 4 MOYEN intégrés dans cette version : en_face par ligne retiré (nom pris par banque-entite.js:27), raisons sans lettre = raison de la ligne au journal, exception de journal-validable limitée au chemin LMNP, piège décision qui déplace une ligne. FAIBLE intégrés : compte d attente absent, parts de carte, ordre des lettres, test FEC EcritureLet/DateLet, tri.doubles. PCG : compte 47 soldé à la clôture ; paire lettrée à somme nulle acceptable, attente-non-soldee reste."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "24/12/2026 ~10 h 30 UTC : le fil a5/a3 (« Refaire l'appli compta de zéro ») libère journal-lmnp.js (« tu peux prendre compta/preuves/journal-lmnp.js dès maintenant ») ; « biens » (A77b1), A77ls, A77lc et la file du fil Recettes sont dans origin/recette 01a1117fd6d28133b2dfa6a5805e18d5602ae458 (journal-lmnp-17, lettrage-lmnp-3) ; ce lot prend journal-lmnp-18, lettrage-lmnp-4 et, si api/_compta_journal_lmnp.js change, journal-lmnp-base-39 (38 pris par le fil a5/a3). Le lot e1b n'est pas requis : config/forme-journaux.json n'est touché que si la forme ne suffit pas (plan point 5)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "git diff origin/recette...<branche> sur les 40 branches distantes les plus récentes (24/12 ~10 h 50 UTC) : aucune ne touche journal-lmnp.js, lettrage-lmnp.js, journal-validable.js, api/_compta_journal_lmnp.js ni config/forme-journaux.json. Le fil a5/a3 annonce journal-lmnp-base-38 dans api/_compta_journal_lmnp.js et six codes dans compta/preuves/journal-message.js (non touché ici) : fusion à refaire avant l'envoi."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Journal 2025 lisible en base par clé exacte ; verdicts dans le jeu du robot Classement."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Aucune ligne reclassée : seuls deux champs ajoutés ; une ligne sans en_face bloque comme avant ; empreinte du journal change (lettrage) : vérifier que la liasse ne se périme pas sans raison."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot (avec sa fiche) ; le robot recalcule le journal au passage suivant."
+  }
+ },
+ "plan": [
+  "1. journal-lmnp.js, bloc annulee (seule source de la paire) : rend aussi, à côté du journal, la liste annulations [{ sources: [a, b] }] des seules paires ok (réciproques, même compte, même exercice, montants opposés), sources au format de la clé de ligne sans « #n ». Seulement des lignes entières (jamais une part de carte « #n »), jamais une ligne de tri.doubles.",
+  "2. lettrage-lmnp.js : famille « annulations » du compte d attente, passé en argument à part (cfg.attente), sans toucher cfg.intermediaires : un groupe par paire de la liste du point 1 ; mêmes gardes (chaque source une seule fois au journal sur ce compte et dans un seul groupe, somme nulle). L autre ligne en face = l autre source du groupe (champ sources du groupe) : AUCUN champ en_face par ligne (nom déjà pris par banque-entite.js:27 pour FCI). Ligne sans lettre : raison = la raison de sa ligne au journal (liste fermée : celles de journal-lmnp.js pour le 471), jamais « aucun versement imprimé en face ». Ordre des lettres : date de la 1re ligne de la paire, puis sources triées.",
+  "3. api/_compta_journal_lmnp.js:311 : ajoute le compte d attente à la liste des comptes lettrés, famille annulations, avec la liste du point 1.",
+  "4. journal-validable.js : exception seulement dans le chemin location meublée (lmnp, lettrage du journal) : une ligne d attente passe si sa source est dans un groupe lettré du même compte, à somme nulle, de deux lignes ; le chemin des sociétés (lignesEtDates l. 148) reste identique, test à l appui ; attente-non-soldee inchangé.",
+  "5. config/forme-journaux.json : champs du groupe déjà listés (.lettrage.comptes[]…) ; rien à ajouter si la forme suffit, sinon après le lot e1b.",
+  "6. Tests inventés écrits avant le code (un par cas réel et par panne) ; essais sur copie du vrai journal 2025 en lecture seule ; versions journal-lmnp et lettrage-lmnp montées."
+ ],
+ "hors_lot": [
+  "FCI (13 lignes, étape 78)",
+  "les 300 autres lignes d attente (groupes dans lot-77g7-300-groupes.md)",
+  "compta/faits/journal.js (commun aux sociétés)",
+  "toute ligne reclassée hors du 471"
+ ]
+}
