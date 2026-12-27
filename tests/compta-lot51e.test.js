@@ -36,6 +36,33 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     sans_code: [],
     hors_regle: []
   },
+  'lmnp-gerant-compte-courant': {
+    essais: [
+      'un virement imprimé et sa ligne de banque sont reliés',
+      'un centime ou onze jours d\'écart, date non lue : à prouver',
+      'deux virements égaux et proches ne sont jamais reliés',
+      'un virement rendu, même sur un autre compte, reste à prouver',
+      'une ligne de banque découpée ou lue deux fois n\'est jamais reliée',
+      'l\'acompte versé par le propriétaire est relié, dans l\'autre sens',
+      'un compte rendu absent, un solde rompu ou un libellé de compte inconnu : rien n\'est relié',
+      'une ligne de banque au nom du gérant à éclaircir : rien n\'est relié',
+      'solde du 1er janvier ni nul ni réglé, ou solde débiteur : aucun mois soldé',
+      'un solde payé en partie, ou par un virement d\'un autre mois, n\'est pas soldé',
+      'un virement que le journal garde à prouver ne solde aucun mois',
+      'un virement en banque sans virement imprimé arrête les mois soldés',
+      'les mois payés par acomptes sont soldés par le dernier solde versé, ceux d\'après non',
+      'deux honoraires de gestion le même mois restent à prouver',
+      'base, taux, montant, mois et année des honoraires sont contrôlés',
+      'des honoraires au crédit ne sont jamais reliés',
+      'une TVA différente de 20 % au centime reste à prouver',
+      'les honoraires sont reliés sans attendre la période du loyer',
+      'part privée à répartir ou document inconnu : honoraires à prouver',
+      'les loyers restent à prouver, avec leurs raisons',
+      'montants, comptes, dates et soldes identiques avec et sans la règle'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
   'lmnp-gerant-virement-rapproche': {
     essais: [
       'un mois payé relie son virement et la part des autres lots',
