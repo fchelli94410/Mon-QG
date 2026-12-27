@@ -8,7 +8,7 @@
  "base": "c31aceb3913b905550569d7be7644215af60fc9a",
  "relu": "0a0c07c057a431b8ad3d37d1037ab75184d79932",
  "rapport": "docs/lots/LOT-g4-banque-2-relecture.md",
- "rapport_sha256": "806e5d46aced872761bef9b582907679964fd1893d4a38d20bbc6cfa65008533",
+ "rapport_sha256": "714419d164de44db72c90804b0219f0e90ad012d72d3db09937642920b72a407",
  "refus": [],
  "regles_comptables": "aucune : le lot ne change ni compte, ni montant, ni statut ; il nomme par un code de la liste fermée config/causes.json la raison déjà écrite d'une ligne à prouver",
  "fin": {

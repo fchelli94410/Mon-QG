@@ -11,5 +11,5 @@ FAIBLE :
 - tests/compta-lotA77g1.test.js:73 : titre « journal-lmnp-19 » antérieur au lot.
 
 Vérifié : achatCarte ne lit que c.codes (aucune fuite des codesBanque vers les achats de carte) ; lignes lettrées, partagées et prouvées sans cause ; chaque code vient de sa branche, jamais du texte relu ; cause-inconnue ajoutée aux seules lignes de ce lot, sans doublon ; statut, raison, compte en face, montants et balance inchangés ; seules les 4 lignes de tests déclarées changent ; fichiers sous 700 lignes ; aucune valeur réelle dans le dépôt.
-Commandes du relecteur : tests du lot, de A77ls et de g4-verdicts-1 38/38 ; controle-lot --fiche complet ; tsc et eslint 0 erreur ; tests du journal LMNP 1 149 réussis, 0 échec.
+Commandes du relecteur : tests du lot, de A77ls et de g4-verdicts-1 38/38 ; controle-lot --fiche complet ; tsc et eslint 0 erreur ; tous les tests du journal LMNP réussis, 0 échec.
 Avis complémentaire sur la ligne A77ls:48 ajoutée à la fiche avant le code (acb6835e2730a4969) : « pro ».
