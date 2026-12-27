@@ -1,0 +1,126 @@
+{
+ "lot": "lignes-lmnp-2026-1",
+ "demande": [
+  "Étapes 43 et 76 : chaque débit et chaque crédit des comptes de la location meublée 2026 a un statut : relié, hors location, interne, prêt, annulé, ou « à prouver » avec une vraie raison ; « sans règle » n'en est pas une",
+  "Classer les lignes sans règle par groupes de même vendeur, avec une règle et sa source, sans rien déduire",
+  "Factures scannées au montant non vérifié : corriger si c'est un petit manque de code",
+  "Compteur N sur N écrit par programme, avec son test bloquant",
+  "2025 inchangé au centime"
+ ],
+ "existant": "config/classement.json : aucune règle ne couvre ces vendeurs, nouveaux en 2026 (2025 : 0 ligne sans règle). api/_compta_scans.js › rejugerScans sait déjà retrouver le montant et la date dans les deux lectures d'un scan, mais n'est appelé qu'à la toute fin du passage complet : un passage arrêté avant ne juge jamais les scans déjà lus. api/_compta_base.js › rangerBanque : liens et verdicts, comptés sans total par sens ni preuve que chaque ligne a son statut.",
+ "preuve_de_fin": "Essais d'abord, libellés inventés à la forme réelle. Règles contrôlées en lecture sur les vraies lignes 2026 : toutes les lignes sans règle sont prises par une règle ; aucune règle existante n'est modifiée ni déplacée. En ligne : un passage « depuis la base » 2026, compteur sans ligne sans statut ; passage 2025 : mêmes totaux.",
+ "cas_reels": [
+  {
+   "cas": "Débit d'un fournisseur d'électricité qui sert plusieurs biens, sans adresse au libellé",
+   "attendu": "pièce attendue ; aucun bien choisi, aucune charge LMNP comptée",
+   "piege": true
+  },
+  {
+   "cas": "Abonnement à la fibre alors que la règle « orange » donne un bien à l'abonnement internet",
+   "attendu": "pièce attendue : la règle « orange » ne prend pas cette ligne, le bien n'est pas recopié",
+   "piege": true
+  },
+  {
+   "cas": "Supermarché, péage, pharmacie dont le libellé dit l'activité",
+   "attendu": "hors location (vie privée), comme les mêmes dépenses de 2025",
+   "piege": false
+  },
+  {
+   "cas": "Commerçant au libellé muet",
+   "attendu": "pièce attendue avec la raison « le libellé ne dit pas l'objet » ; jamais perso par défaut",
+   "piege": true
+  },
+  {
+   "cas": "Commerçant nouveau, dans aucune liste",
+   "attendu": "reste sans règle, compté « sans statut », écart bloquant : aucune règle fourre-tout",
+   "piege": true
+  },
+  {
+   "cas": "Virement permanent vers un compte qui n'est pas suivi, sans ligne en face",
+   "attendu": "pièce attendue, objet jamais deviné ; pas « interne »",
+   "piege": true
+  },
+  {
+   "cas": "Crédit d'un remboursement en ligne, même marchand que l'achat",
+   "attendu": "pièce attendue ; l'achat et son remboursement s'annulent seulement par la règle déjà écrite",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de 2025 déjà prise par une règle existante et qui répond aussi à une règle nouvelle",
+   "attendu": "l'ancienne règle gagne : les règles nouvelles sont à la fin",
+   "piege": true
+  },
+  {
+   "cas": "Ticket scanné, montant et date retrouvés par un des deux lecteurs, passage arrêté avant la dernière étape",
+   "attendu": "pièce jugée avant les liens, reliée dans le même passage si une seule ligne convient",
+   "piege": true
+  },
+  {
+   "cas": "Ticket scanné dont la date ne se lit chez aucun lecteur",
+   "attendu": "reste « montant non vérifié », ligne à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Passage 2025, année comparée au cabinet, avec un scan encore en doute",
+   "attendu": "aucune relecture ajoutée avant les liens : même ordre et mêmes résultats qu'avant",
+   "piege": true
+  },
+  {
+   "cas": "Péage ou carburant près d'un bien, double de clés, frais d'attestation d'intérêts",
+   "attendu": "pièce attendue, jamais perso : la dépense peut servir un bien",
+   "piege": true
+  },
+  {
+   "cas": "Achat d'une carte à débit différé ventilé en parts, montant nul, deux verdicts pour une ligne, verdict d'une ligne absente",
+   "attendu": "chaque part comptée une fois ; montant nul compté avec les crédits ; deux verdicts = sans statut ; verdict orphelin ignoré",
+   "piege": true
+  },
+  {
+   "cas": "Virement interne, prêt, versement de plateforme",
+   "attendu": "comptés à part, sans être dits prouvés : jugés sur leur propre relevé",
+   "piege": true
+  },
+  {
+   "cas": "Ligne « pièce attendue » sans verdict, ou verdict « à prouver » sans raison",
+   "attendu": "comptée sans statut, écart bloquant ; jamais rangée avec les autres",
+   "piege": true
+  },
+  {
+   "cas": "Factures d'un même vendeur au même montant, plusieurs lignes possibles",
+   "attendu": "rien de changé : « ambigu », à prouver ; l'appariement par date est laissé de côté car il toucherait 2025",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "compteur absent de la réponse : écart bloquant dit au journal, jamais un « N sur N » inventé",
+  "service_sature": "relecture des scans en erreur ou trop longue : demande à part, avant celle des liens, dite au journal, les pièces restent comme elles étaient, les liens et verdicts se calculent quand même",
+  "donnee_absente": "verdicts non calculés : toutes les lignes à juger comptées sans statut ; texte d'un scan absent : pièce inchangée"
+ },
+ "avis_avant_code": {
+  "relecteur": "agents a676d53193e89fee9 puis a57f27f7a5953df62",
+  "verdict": "pro",
+  "avis": "Deux avis. Le premier, « non », sur les règles proposées et le plan : péages, carburant, cordonnerie et frais d'attestation à passer en pièce attendue ; motifs courts à ancrer ; relecture des scans à sortir du calcul des liens (délai) et à ne pas ajouter pour 2025 ; virements internes et plateformes à compter à part. Tout est corrigé. Le second, « pro », sans GRAVE, sur les cas, les pannes et les règles corrigées, rendu alors qu'une ébauche du code et des essais existait déjà, pas encore commitée : stations-service, garage et contrôle technique passés aussi en pièce attendue ; raison de la règle des dépenses privées réécrite."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lignes de banque 2026 des comptes suivis rangées en base ; liens et verdicts calculés le 27/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "config/classement.json, api/_compta_base.js (deux lignes), compta/preuves/scans.mjs, compta/preuves/classement.mjs et classement-base.mjs : vérifié sur la tête de main ; réunion avec recette avant l'envoi"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lignes lues en base, en lecture ; aucun montant, numéro de contrat ni nom de personne lisible dans le dépôt"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "En cas de doute, la ligne reste à prouver. Limite dite : les nouvelles lignes « pièce attendue » seront cherchées dans les mails au prochain passage complet, donc un passage plus long ; le passage « depuis la base » n'en fait pas"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot puis un passage depuis la base ; aucune donnée rangée ne change de forme"
+  }
+ }
+}
