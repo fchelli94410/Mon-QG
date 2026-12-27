@@ -1,6 +1,6 @@
 {
  "lot": "fnp-tva-1",
- "code": "cbf7527a25f7190553215d21dee9474fce271a12",
+ "code": "094a4987be4e65b096f5c43273f0a9954aa3ffb1",
  "cas": [
   {
    "cas": "Vraie forme de FCI : une pièce au 31/12 du grand livre, deux 408 au crédit (T.T.C.), deux charges au débit (H.T.) et deux 44586 au débit (TVA), même libellé par trio ; facture de juin N à trois lignes dont les deux premières ont ces deux H.T., la première imprime la clôture N-1",
@@ -10,7 +10,7 @@
   {
    "cas": "Libellé de la deuxième ligne du 408 sans nom de fournisseur (frais de greffe)",
    "conforme": true,
-   "resultat": "tests/fnp-tva-1.test.js, données inventées, « vraie forme » (acceptée avec l'autre ligne) et « correspondance partielle » (seule : rien)."
+   "resultat": "tests/fnp-tva-1.test.js, données inventées, « vraie forme » et « ligne sans nom » (acceptée et dite avec l'autre ligne) et « correspondance partielle » (seule : rien)."
   },
   {
    "cas": "Facture N sans aucune ligne égale au 408 (honoraires trimestriels)",
@@ -30,7 +30,7 @@
   {
    "cas": "Deux factures qui correspondent chacune à la même ligne du 408 (copie, n° différent, facture refaite)",
    "conforme": true,
-   "resultat": "tests/fnp-tva-1.test.js, données inventées, « deux factures pour la même ligne » : aucune."
+   "resultat": "tests/fnp-tva-1.test.js, données inventées, « deux factures pour la même ligne » et « ligne sans nom » (facture refaite aux mêmes lignes, sans clôture) : aucune."
   },
   {
    "cas": "Deux factures différentes, chacune pour une ligne différente du 408, toutes deux nommant le fournisseur",
@@ -150,7 +150,7 @@
   {
    "cas": "Même passage lancé deux fois",
    "conforme": true,
-   "resultat": "tests/fnp-tva-1.test.js, données inventées, « en base » : deux passages, même clé."
+   "resultat": "tests/fnp-tva-1.test.js, données inventées, « en base » : deux passages sur la même base puis sur une base neuve, même clé."
   },
   {
    "cas": "Date de pièce au FEC et compte de charge de la ligne non provisionnée",
@@ -165,7 +165,7 @@
   {
    "cas": "Avoir partiel du même fournisseur : une de ses lignes opposée à une ligne de la facture, ou clôture N-1 imprimée sur l'avoir",
    "conforme": true,
-   "resultat": "tests/fnp-tva-1.test.js, données inventées, « avoirs » : partiel ou d'une clôture d'avant, rien."
+   "resultat": "tests/fnp-tva-1.test.js, données inventées, « avoirs » : partiel, imprimé avec ou sans signe moins, ou d'une clôture d'avant, rien."
   },
   {
    "cas": "Document envoyé et lu, mais douteux, modèle reconnu : fournisseur non lu ou égal au fournisseur réglé, et n°, date, montants ou lignes non lus",
@@ -190,7 +190,7 @@
   {
    "cas": "Paiement de banque du même montant qu'une facture reconnue mais pas écrite, ou que le 408 resté ouvert",
    "conforme": true,
-   "resultat": "tests/fnp-tva-1.test.js, données inventées, « sans clôture d'avant imprimée » et « grand livre » : facture ajoutée aux connues non écrites, 408 aux dettes attendues ; la règle de rapprochement qui s'en sert, inchangée, a ses essais dans tests/detail-408-ouverture.test.js."
+   "resultat": "tests/fnp-tva-1.test.js, données inventées, « sans clôture d'avant imprimée », « correspondance partielle » et « grand livre » : facture ajoutée aux connues non écrites, 408 aux dettes attendues ; la règle de rapprochement qui s'en sert, inchangée, a ses essais dans tests/detail-408-ouverture.test.js."
   },
   {
    "cas": "Facture de N rangée dans le dossier de N-1",
