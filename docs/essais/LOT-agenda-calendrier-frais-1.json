@@ -1,0 +1,156 @@
+{
+ "lot": "agenda-calendrier-frais-1",
+ "code": "7048ce1cd1ece293881aa314ed9c8793b3830d59",
+ "cas": [
+  {
+   "cas": "Agenda FCI, copie du 14/12, relecture en panne (photoErreur, réponse en erreur ou hors délai)",
+   "conforme": true,
+   "resultat": "Page jouée, relecture refusée, coupée ou en erreur : date fraîche affichée, ancienne date absente ; tâche de la copie gardée, bandeau « mise à jour impossible ». Vrai calendrier FCI calculé : liasse au 19/05/2027"
+  },
+  {
+   "cas": "Agenda LMNP, copie du 23/12, relecture en panne (biensErreur)",
+   "conforme": true,
+   "resultat": "Même essai avec biensErreur : date fraîche, copie gardée. Vrai calendrier LMNP : TVA au 15/01/2027, DAS2 au 29/01/2027"
+  },
+  {
+   "cas": "Agenda Chelsy, copie ancienne",
+   "conforme": true,
+   "resultat": "Vrai calendrier de Chelsy vu dans un navigateur à 390 px : 2777 de décembre au 15/01/2027 ; ligne du 25/02/2027 rendue par vue=calendrier avec étapes et « toi »"
+  },
+  {
+   "cas": "Au 01/01/2027, /compta ouverte sans année dans l'adresse : la copie gardée est celle de 2026 (sa clé n'a pas d'année)",
+   "conforme": true,
+   "resultat": "Copie de l'année d'avant écartée : aucune de ses tâches ni dates ; calendrier frais affiché, papiers dits non lus"
+  },
+  {
+   "cas": "01/01/2027 avec ?an=2027 : aucune copie de 2027 et lecture des papiers en panne",
+   "conforme": true,
+   "resultat": "Avec l'année dans l'adresse et sans copie : échéances affichées, « Relevés et papiers non lus », pas d'« Écran indisponible »"
+  },
+  {
+   "cas": "Le calendrier répond 200 mais avec calendrierErreur et une liste vide",
+   "conforme": true,
+   "resultat": "Réponse 200 avec calendrierErreur : date de la copie gardée, « Calendrier des déclarations non lu »"
+  },
+  {
+   "cas": "Copie portant une ancienne erreur de calendrier, calendrier frais bon",
+   "conforme": true,
+   "resultat": "Copie avec ancienne erreur : date fraîche, phrase d'erreur retirée"
+  },
+  {
+   "cas": "Calendrier vide et papiers non lus",
+   "conforme": true,
+   "resultat": "Calendrier vide : page, « Écran indisponible » comme avant ; vue seule, « relevés et papiers non lus » ; jamais « Aucun relevé manquant »"
+  },
+  {
+   "cas": "Reconnexion après une session finie",
+   "conforme": true,
+   "resultat": "Après le mot de passe : calendrier relu ; celui d'avant n'apparaît pas"
+  },
+  {
+   "cas": "« Réessayer » après un échec du calendrier",
+   "conforme": true,
+   "resultat": "Calendrier en échec puis « Réessayer » : relu, date fraîche affichée"
+  },
+  {
+   "cas": "Perso, état des lieux pas encore lu",
+   "conforme": true,
+   "resultat": "Perso avec le type de la liste : tâches du foyer appelées ; sans papiers lus, aucune tâche appelée"
+  },
+  {
+   "cas": "Rendez-vous Outlook non lus",
+   "conforme": true,
+   "resultat": "« Rendez-vous Outlook non relus : à vérifier dans ton agenda » affiché quand l'agenda est en erreur ou la relecture en échec"
+  },
+  {
+   "cas": "Lecture des papiers encore en cours, calendrier déjà reçu",
+   "conforme": true,
+   "resultat": "Échéances affichées avec « Lecture des relevés et des papiers en cours » ; la tâche de papier s'ajoute à l'arrivée de la copie"
+  },
+  {
+   "cas": "Papiers non lus : les tâches sans date (relevés, papiers, dépenses) sont inconnues",
+   "conforme": true,
+   "resultat": "Aucun « à faire maintenant », « Aucune tâche » ni nombre de tâches quand les papiers manquent ; phrase présente"
+  },
+  {
+   "cas": "Lecture en direct réussie",
+   "conforme": true,
+   "resultat": "Échéance présente une seule fois dans la liste (et une fois dans les sources), tâche présente, aucun message ; essai déjà vert avant le code"
+  },
+  {
+   "cas": "Année close (2025)",
+   "conforme": true,
+   "resultat": "Année close : aucune lecture de vue=calendrier ; essai déjà vert avant le code"
+  },
+  {
+   "cas": "Calendrier lu en panne (réponse 500 ou réseau coupé) avec une copie à l'écran",
+   "conforme": true,
+   "resultat": "Réponse 500, réseau coupé, illisible ou sans liste : date de la copie gardée et phrase « non lu » ; état lu en direct : aucune phrase"
+  },
+  {
+   "cas": "Session finie (401) pendant la lecture du calendrier",
+   "conforme": true,
+   "resultat": "Réponse 401 du calendrier : mot de passe demandé, aucune échéance affichée"
+  },
+  {
+   "cas": "Changement rapide de société pendant la lecture",
+   "conforme": true,
+   "resultat": "Réponse de la première société arrivée après le changement : seule l'échéance de la seconde est affichée"
+  },
+  {
+   "cas": "Accueil des sociétés et de la location, bloc des prochaines échéances",
+   "conforme": true,
+   "resultat": "Accueil de la location : date fraîche, ancienne date absente"
+  },
+  {
+   "cas": "Perso dans /compta",
+   "conforme": true,
+   "resultat": "Perso : fonction des tâches du foyer inchangée, aucune tâche sans papiers lus"
+  },
+  {
+   "cas": "Les autres onglets quand l'état est en erreur",
+   "conforme": true,
+   "resultat": "Onglet Papiers en erreur : « Écran indisponible » inchangé, aucune échéance"
+  },
+  {
+   "cas": "Bouton « Réessayer » et limite d'attente de 20 s",
+   "conforme": true,
+   "resultat": "« Réessayer » affiché dans le navigateur au-dessus du calendrier seul ; panne toujours suivie dans la page jouée"
+  },
+  {
+   "cas": "2777 en double à l'écran perso : décembre 2026 (15/01/2027) et versements de 2027 (sans date)",
+   "conforme": true,
+   "resultat": "Quatre lignes 2777 : « versés en décembre 2026 » ou « versés en 2027 » dans « quoi » et dans le titre, quatre textes différents"
+  },
+  {
+   "cas": "Calendrier reçu avant la copie ou la photo",
+   "conforme": true,
+   "resultat": "Calendrier reçu en premier, copie et photo ensuite : date fraîche gardée, tâche de la copie ajoutée ; l'essai « Réessayer » couvre la photo absente"
+  },
+  {
+   "cas": "Réponse du calendrier partie avant la reconnexion ou « Réessayer », arrivée après la nouvelle",
+   "conforme": true,
+   "resultat": "Ancienne réponse arrivée après la reconnexion : ignorée"
+  },
+  {
+   "cas": "Copie sans année lisible, adresse sans année",
+   "conforme": true,
+   "resultat": "Copie sans année, adresse sans année : écartée ; gardée quand l'adresse porte l'année"
+  },
+  {
+   "cas": "État en erreur, photo lue",
+   "conforme": true,
+   "resultat": "Rendez-vous et échéances affichés, « papiers non lus », aucune tâche"
+  },
+  {
+   "cas": "Année close, état en erreur",
+   "conforme": true,
+   "resultat": "Année close avec état en erreur : « Écran indisponible » inchangé, aucune échéance"
+  },
+  {
+   "cas": "Session robot en lecture seule (contrôle d'écran)",
+   "conforme": true,
+   "resultat": "GET permis à la session d'écran, POST refusé ; la réponse ne contient que le calendrier et ses règles"
+  }
+ ]
+}
