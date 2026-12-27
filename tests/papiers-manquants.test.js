@@ -124,19 +124,20 @@ test('liste absente, illisible ou vide : trois réponses ; une ligne en défaut 
   }
   await accepte(m, await m.annuler('A1')); await m.charger([]); assert.deepEqual([(await m.vue()).code, (await m.vue()).lignes, (await m.vue()).comptes], [null, [], ZERO]);
   const sans = (/** @type {string} */ k) => { const { [k]: _, ...l } = /** @type {any} */ (L('Z9')); return l; };
-  const faux = [null, 5, [], ...Object.keys(L('Z9')).map(sans), ...[{ montant: 5 }, { id: '' }, { entite: '' }, { entite: ' ' }, { annee: '2031' }, { annee: 20.5 }, { annee: 1999 }, { annee: null }, { papier: '' }, { pour: null }, { attendu: null }, { attendu: 'autre' }, { cherche: [] }, { cherche: 'OneDrive' }, { cherche: [''] }, { trouve: 'x' }, { trouve: {} }, { trouve: { le: TROUVE.le } }, { trouve: { reference: 'x' } }, { trouve: { ...TROUVE, le: '2032-02-30' } }, { trouve: { ...TROUVE, le: 'hier' } }, { trouve: { ...TROUVE, retire: null } }, { trouve: { ...TROUVE, retire: '2031-01-01' } }, { trouve: { ...TROUVE, montant: 5 } }].map((o) => L('Z9', o))];
+  const faux = [null, 5, [], ...Object.keys(L('Z9')).map(sans), ...[{ montant: 5 }, { id: '' }, { entite: '' }, { entite: ' ' }, { annee: '2031' }, { annee: 20.5 }, { annee: 1999 }, { annee: 2101 }, { annee: null }, { papier: '' }, { pour: null }, { attendu: null }, { attendu: 'autre' }, { cherche: [] }, { cherche: 'OneDrive' }, { cherche: [''] }, { trouve: 'x' }, { trouve: {} }, { trouve: { le: TROUVE.le } }, { trouve: { reference: 'x' } }, { trouve: { ...TROUVE, le: '2032-02-30' } }, { trouve: { ...TROUVE, le: 'hier' } }, { trouve: { ...TROUVE, retire: null } }, { trouve: { ...TROUVE, retire: '2031-01-01' } }, { trouve: { ...TROUVE, montant: 5 } }].map((o) => L('Z9', o))];
   for (const f of faux) { const l = lireListe({ ...base, lignes: [TROIS[0], f] }); assert.ok(l.ok, JSON.stringify(f)); assert.deepEqual([l.lignes.length, l.illisibles], [1, 1], JSON.stringify(f)); }
 });
 
 test('deux noms pour le même papier et le même usage : les deux illisibles ; autre usage ou autre année : deux lignes', async () => {
   const dit = (/** @type {any[]} */ ...ls) => { const l = lireListe({ version: VERSION_LISTE, maj: QUAND, lignes: ls }); assert.ok(l.ok); return [l.lignes.map((x) => x.id), l.illisibles]; };
-  for (const o of [{}, { papier: '  facture  a1 ' }, { entite: 'Zorglub' }, { pour: 'CHARGE DE L’ANNÉE' }, { attendu: 'HT' }, { trouve: TROUVE }, { cherche: [] }]) assert.deepEqual(dit(L('A1'), L('Z9', { papier: 'Facture A1', ...o }), L('B2')), [['B2'], 2], JSON.stringify(o));
+  for (const o of [{}, { papier: '  facture  a1 ' }, { entite: 'Zorglub' }, { pour: 'CHARGE DE L’ANNÉE' }, { pour: "charge de l'annee" }, { attendu: 'HT' }, { trouve: TROUVE }, { cherche: [] }]) assert.deepEqual(dit(L('A1'), L('Z9', { papier: 'Facture A1', ...o }), L('B2')), [['B2'], 2], JSON.stringify(o));
   for (const o of [{ pour: 'autre' }, { annee: 2030 }, { entite: 'PLOUC' }]) assert.deepEqual(dit(L('A1'), L('Z9', { papier: 'Facture A1', ...o })), [['A1', 'Z9'], 0], JSON.stringify(o));
 });
 
 test('montant écrit dans un texte : ligne illisible, où qu\'il soit ; dates, articles et numéros ne sont pas des montants', async () => {
-  for (const t of ['12 €', '€ 12', '1 234,56', 'x 12,50.', '1.234,56 dus', '12 345 euros', '100 EUR', '5 k€', '500 centimes', '1234.56', '1\u202f234,56']) { assert.ok(porteMontant(t), t); for (const o of [{ papier: t }, { pour: t }, { entite: t }, { cherche: ['OneDrive', t] }, { trouve: { ...TROUVE, reference: t } }]) { const l = lireListe({ version: VERSION_LISTE, maj: QUAND, lignes: [L('A1', o)] }); assert.ok(l.ok); assert.equal(l.illisibles, 1, t); } }
-  for (const t of ['Avis du 31.12.2031', 'échéance du 05/04/2031', 'article 39-1-1°', 'facture n° 123456', 'version 2.1', 'CA3 T1 à T4', 'compte 486', 'lot 11', 'compte en euros', 'Europe 2031', 'taux de 5,5 %']) assert.ok(!porteMontant(t), t);
+  for (const t of ['12 €', '€ 12', '1 234,56', 'x 12,50.', '1.234,56 dus', '12 345 euros', '100 EUR', '5 k€', '500 centimes', '1234.56', '1\u202f234,56', '1 500 TTC', '90 HT', 'prêt 200k']) { // inventé
+    assert.ok(porteMontant(t), t); for (const o of [{ papier: t }, { pour: t }, { entite: t }, { cherche: ['OneDrive', t] }, { trouve: { ...TROUVE, reference: t } }]) { const l = lireListe({ version: VERSION_LISTE, maj: QUAND, lignes: [L('A1', o)] }); assert.ok(l.ok); assert.equal(l.illisibles, 1, t); } }
+  for (const t of ['Avis du 31.12.2031', 'échéance du 05/04/2031', 'article 39-1-1°', 'facture n° 123456', 'version 2.1', 'CA3 T1 à T4', 'compte 486', 'lot 11', 'compte en euros', 'Europe 2031', 'taux de 5,5 %', 'taux 5,55 %', 'compte 486 HTVA']) assert.ok(!porteMontant(t), t); // inventé
 });
 
 test('plusieurs sociétés et années : chacune porte les siennes, prises dans la liste, dans l\'ordre de la liste', async () => {

@@ -1,7 +1,8 @@
 // Lot papiers-manquants-1 (27/12/2026), ESSAI BLOQUANT : un chiffre provisoire n'est jamais prouvé, jamais dans une déclaration. Première
 // partie : un montant repère rangé en base n'est dans aucune sortie (journal, cases, FEC, grand livre, recherche en base, récapitulatifs de
 // l'export), et lire sa clé fait échouer l'essai. Seconde partie : dans tout le code, seule la route de l'écran connaît ces clés. Pour s'en
-// servir ailleurs un jour, il faut d'abord l'accord écrit de l'utilisateur, jamais corriger cet essai pour qu'il passe. Tout est inventé.
+// servir ailleurs un jour, il faut d'abord l'accord écrit de l'utilisateur, jamais corriger cet essai pour qu'il passe ; seul l'écran de cette route
+// complétera la liste des noms. Limite : une clé cachée exprès dans le code passe ; la relecture la cherche. Tout est inventé.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
@@ -32,6 +33,7 @@ function surveiller(depot) {
   const lus = /** @type {string[]} */ ([]), couvre = (/** @type {any} */ c) => [CLE_LISTE, CLE_CHOIX].some((k) => k === c), debut = (/** @type {any} */ p) => [CLE_LISTE, CLE_CHOIX].some((k) => k.startsWith(String(p)));
   for (const m of ['etatLire', 'etatLireMaj']) { const vrai = depot[m]; depot[m] = async (/** @type {any[]} */ ...a) => { if (couvre(a[0])) lus.push(`${m} ${a[0]}`); return vrai.apply(depot, a); }; }
   for (const m of ['etatPrefixe', 'etatNoms']) { const vrai = depot[m]; depot[m] = async (/** @type {any[]} */ ...a) => { if (debut(a[0])) lus.push(`${m} ${a[0]}`); return vrai.apply(depot, a); }; }
+  if (depot.etatPlusieurs) { const vrai = depot.etatPlusieurs; depot.etatPlusieurs = async (/** @type {any[]} */ ...a) => { for (const c of a[0]) if (couvre(c)) lus.push(`etatPlusieurs ${c}`); return vrai.apply(depot, a); }; }
   return lus;
 }
 /** tout ce que les comptes rendent, après un vrai calcul @param {boolean} avec le provisoire est rangé avant le calcul */
@@ -58,9 +60,9 @@ test('BLOQUANT : journal, cases, FEC, grand livre et recherche en base : identiq
 });
 
 test('le repère et la surveillance attrapent bien une fuite', async () => {
-  for (const t of ['987654321', '9876543,21', '9876543.21', '9 876 543,21', '9\u202f876\u202f543,21', '9.876.543,21', '9876543', '9 876 543', '9876544', '-9876543,21']) assert.match(t, ECRIT, t);
-  const { depot } = await monde({ lignes: LIGNES, sansCalcul: true }); await ranger(depot); const lus = surveiller(depot);
-  await depot.etatLire(CLE_CHOIX); await depot.etatLireMaj(CLE_LISTE); await depot.etatPrefixe('prov'); await depot.etatNoms('', 'x'); await depot.etatLire(`base-banque:${AN}`); await depot.etatPrefixe('base-'); assert.equal(lus.length, 4);
+  for (const t of ['987654321', '9876543,21', '9876543.21', '9 876 543,21', '9\u202f876\u202f543,21', '9.876.543,21', '9876543', '9 876 543', '9876544', '-9876543,21']) assert.match(t, ECRIT, t); // inventé
+  const { depot } = await monde({ lignes: LIGNES, sansCalcul: true }); await ranger(depot); /** @type {any} */ (depot).etatPlusieurs = async () => new Map(); const lus = surveiller(depot);
+  await depot.etatLire(CLE_CHOIX); await depot.etatLireMaj(CLE_LISTE); await depot.etatPrefixe('prov'); await depot.etatNoms('', 'x'); await depot.etatLire(`base-banque:${AN}`); await depot.etatPrefixe('base-'); await /** @type {any} */ (depot).etatPlusieurs(['x', CLE_CHOIX]); assert.equal(lus.length, 5);
 });
 
 test('BLOQUANT : export mensuel : le provisoire n\'est que dans la copie brute de la base, avec le mot ; absent des chiffres, décisions, PDF et comptes', async () => {
@@ -85,28 +87,46 @@ const FICHIERS = [...sous(''), ...readdirSync(new URL('docs/', RACINE)).filter((
 const quiDit = (/** @type {RegExp} */ re, code = CODE) => [...code].filter(([, t]) => re.test(t)).map(([f]) => f).sort();
 const CLES = /provisoire-papiers/, NOMS = /papiers-manquants|_compta_papiers_manquants|opPapiersManquants/;
 
+const MORCEAUX = /provisoire-?['"`]\s*(?:\+|,\s*['"`]papiers)|['"`]provisoire-(?!papiers)|['"`]-papiers/;
+
 test('BLOQUANT : seule la route connaît les clés ; seul home.js appelle la route ; seule la route lit le module', () => {
   for (const d of ['api/home.js', 'public/', 'config/', 'supabase/', '.github/workflows/', 'robots/', 'scripts/', 'pc/', 'docs/schema-memoire.sql']) assert.ok(FICHIERS.some((f) => f.startsWith(d)), `${d} regardé`);
-  assert.deepEqual(quiDit(CLES), [ROUTE], 'un autre fichier nomme les clés du provisoire'); assert.deepEqual(quiDit(/provisoire-?['"`]\s*\+|['"`]-papiers/), [], 'clé fabriquée en morceaux');
+  assert.deepEqual(quiDit(CLES), [ROUTE], 'un autre fichier nomme les clés du provisoire'); assert.deepEqual(quiDit(MORCEAUX), [], 'clé fabriquée en morceaux');
   assert.deepEqual(quiDit(NOMS), ['api/_lib.js', ROUTE, 'api/home.js', MODULE, 'config/inventaire.json'].sort(), 'un autre fichier appelle l’opération, la route ou le module');
   assert.deepEqual(quiDit(/(?:from|import\(?)\s*\(?['"`][^'"`]*preuves\/papiers-manquants/), [ROUTE]); assert.deepEqual(quiDit(/import\(\s*['"`][^'"`]*_compta_papiers_manquants/), ['api/home.js']); assert.equal((CODE.get('api/home.js') || '').split('_compta_papiers_manquants').length, 2);
   assert.doesNotMatch(CODE.get('api/_lib.js') || '', /import[^;]*papiers.manquants/);
+  for (const t of ["['provisoire','papiers','choix'].join('-')", '`provisoire-${x}`', "'provisoire' + '-papiers'"]) assert.match(t, MORCEAUX, t);
   // la règle attrape un fichier de plus, quel que soit son dossier
   assert.deepEqual(quiDit(CLES, new Map([...CODE, ['supabase/functions/x/index.ts', `lire('${CLE_CHOIX}')`]])), [ROUTE, 'supabase/functions/x/index.ts']);
 });
 
 /** début de clé écrit en clair dans une lecture par préfixe @param {string} t @returns {string[]} */
 const prefixes = (t) => [...t.matchAll(/cle=like\.([^'"`$*&\s]+)|(?:cle=like\.\$\{encodeURIComponent\(|etatPrefixe\(|etatNoms\()\s*['"`]([^'"`$*]*)/g)].map((m) => m[1] ?? m[2]);
-/** lecture de toute la base : une requête sur qg_etat sans clé @param {string} t */
-const entiere = (t) => [...t.matchAll(/qg_etat\?select[^'"\n]*|(?:from|join)\s+(?:public\.)?qg_etat\b[^;\n]*/gi)].some(([q]) => !/\bcle\s*(?:=|>=|~|in\b|like\b)/i.test(q));
+/** requête sur qg_etat sans clé exacte ni début de clé écrit : elle peut rendre toute la base (« on_conflict » : écriture) @param {string} t */
+const requeteLarge = (t) => [...t.matchAll(/qg_etat\?[^'"`\n]*/g)].some(([q]) => !/[?&](?:cle=(?:eq|in)\.|cle=like\.[^*%\s]|on_conflict=)/.test(q));
+/** requête sur une table dont le nom est calculé : peut être qg_etat @param {string} t */
+const tableCalculee = (t) => /\$\{[\w.]+\}\?[^'"`\n]*(?<!\$)\b(?:select|order|limit)=/.test(t);
+/** SQL : table entière, ou condition sur la clé qui laisse passer le provisoire @param {string} t */
+const sqlLarge = (t) => [...t.matchAll(/(?:from|join)\s+(?:public\.)?qg_etat\b[^;\n]*/gi)].some(([q]) => {
+  if (/\bcle\s*(?:=|in\b)/i.test(q)) return false;
+  const re = /\bcle\s*~\*?\s*'([^']*)'/i.exec(q), like = /\bcle\s+i?like\s+'([^'%_]*)/i.exec(q), avant = /\bcle\s*<=?\s*'([^']*)'/i.exec(q), apres = /\bcle\s*>=?\s*'([^']*)'/i.exec(q);
+  if (re) return new RegExp(re[1], 'i').test(CLE_CHOIX) || new RegExp(re[1], 'i').test(CLE_LISTE);
+  if (like) return CLE_CHOIX.startsWith(like[1]);
+  return !((avant && avant[1] <= CLE_LISTE) || (apres && apres[1] > CLE_CHOIX));
+});
+const quiLit = (/** @type {(t: string) => boolean} */ f) => [...CODE].filter(([, t]) => f(t)).map(([n]) => n).sort();
 test('BLOQUANT : aucune lecture par début de clé ne couvre le provisoire ; lectures entières de la base : liste fermée', () => {
   const couvre = [...CODE].flatMap(([f, t]) => prefixes(t).filter((p) => p && CLE_CHOIX.startsWith(p)).map((p) => `${f} : ${p}`)); assert.deepEqual(couvre, []);
   // constantes données comme début de clé : leur valeur, là où elle est écrite
   const noms = new Set([...CODE.values()].flatMap((t) => [...t.matchAll(/etat(?:Prefixe|Noms)\(\s*(?:[A-Z]\w*\.)?([A-Z][A-Z_0-9]+)/g), ...t.matchAll(/cle=like\.\$\{encodeURIComponent\(\s*(?:\w+\.)?([A-Za-z_][\w.]*)/g)].map((m) => String(m[1].split('.').pop()))));
   const valeurs = [...CODE.values()].flatMap((t) => [...t.matchAll(/\b([A-Za-z_]\w*)\s*[:=]\s*['"`]([^'"`$]*)/g)].filter((m) => noms.has(m[1])).map((m) => m[2])); assert.ok(noms.size > 2 && valeurs.length > 2); assert.deepEqual(valeurs.filter((v) => v && CLE_CHOIX.startsWith(v)), []);
   // chacune copie la base telle quelle, ou n'en rend aucun montant (regardées le 27/12/2026)
-  assert.deepEqual([...CODE].filter(([, t]) => entiere(t)).map(([f]) => f).sort(), ['api/_fichiers_annees.js', 'docs/fonctions-memoire.sql']);
-  assert.ok(entiere("rest('qg_etat?select=cle,valeur&order=cle')")); assert.ok(entiere('select valeur from qg_etat where maj > now()')); assert.ok(!entiere("rest('qg_etat?select=valeur&cle=eq.x')"));
+  assert.deepEqual(quiLit(requeteLarge), ['api/_fichiers_annees.js']); assert.deepEqual(quiLit(sqlLarge), ['docs/fonctions-memoire.sql']);
+  assert.deepEqual(quiLit(tableCalculee), ['api/_coeur/base.js', 'api/_garde.js', 'api/_pieces.js']); // fiches du cœur, sauvegarde et export brut, fiches des pièces
+  for (const q of ['select=cle,valeur&order=cle', 'order=cle', 'select=valeur&cle=neq.x', 'select=valeur&cle=like.*choix', 'select=valeur&cle=gte.p&cle=lt.q', 'select=valeur&maj=gt.x']) assert.ok(requeteLarge(`rest('qg_etat?${q}')`), q);
+  for (const q of ['select=valeur&cle=eq.x', 'on_conflict=cle', 'select=cle&cle=like.base-*']) assert.ok(!requeteLarge(`rest('qg_etat?${q}')`), q);
+  assert.ok(tableCalculee('rest(`${T}?select=cle,valeur`)')); for (const c of ['', ' where maj > now()', " where cle ~ '^prov'", " where cle ~ 'choix$'", " where cle like 'prov%'", " where cle >= 'p'", " where cle not like 'x%'"]) assert.ok(sqlLarge(`select valeur from qg_etat${c}`), c);
+  for (const c of [" where cle = 'x'", " where cle ~ '^base-'", " where cle like 'base-%'", " where cle >= 'fin:' and cle < 'fin.'"]) assert.ok(!sqlLarge(`select valeur from qg_etat${c}`), c);
   assert.deepEqual(prefixes("depot.etatPrefixe('provisoire-') ; `qg_etat?cle=like.${encodeURIComponent('prov')}*`"), ['provisoire-', 'prov']);
   assert.ok(existsSync(new URL(ROUTE, RACINE)));
 });

@@ -20,10 +20,11 @@ const centimes = (/** @type {any} */ x) => Number.isSafeInteger(x);
 const seulement = (x, champs, facultatifs = []) => objet(x) && champs.every((k) => Object.hasOwn(x, k)) && Object.keys(x).every((k) => champs.includes(k) || facultatifs.includes(k));
 const jour = (/** @type {any} */ x) => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x)) && new Date(x).toISOString().startsWith(x);
 
-/** Un montant écrit dans un texte : « euro » à côté d'un chiffre, ou deux décimales (une date « 31.12.2031 » n'en est pas un) */
+/** Un montant écrit dans un texte : « euro » à côté d'un chiffre, « TTC », « HT » ou « k » après un chiffre, ou deux décimales (ni une
+ * date « 31.12.2031 » ni un taux en % n'en sont un) */
 const AVEC_EUROS = /€|(?<!\p{L})(?:eur|euros?|centimes?)(?!\p{L})/iu;
-const AVEC_DECIMALES = /(?<!\d|\d[.,])\d+[.,]\d{2}(?!\d|[.,]\d)|\d[ .\u00a0\u202f]\d{3}[.,]\d{2}(?!\d|[.,]\d)/;
-export const porteMontant = (/** @type {string} */ t) => (AVEC_EUROS.test(t) && /\d/.test(t)) || AVEC_DECIMALES.test(t);
+const AVEC_DECIMALES = /(?<!\d|\d[.,])\d+[.,]\d{2}(?!\d|[.,]\d)|\d[ .\u00a0\u202f]\d{3}[.,]\d{2}(?!\d|[.,]\d)|\d\s*(?:TTC|HT|k)(?!\p{L})/iu;
+export const porteMontant = (/** @type {string} */ t) => (AVEC_EUROS.test(t) && /\d/.test(t)) || AVEC_DECIMALES.test(t.replace(/\d+[.,]\d+\s*%/g, ''));
 
 /** papier trouvé : sa référence et la date ; « retire » : la référence ne valait pas, gardée avec la date du retrait @param {any} t */
 const trouveLisible = (t) => seulement(t, ['reference', 'le'], ['retire']) && texte(t.reference) && jour(t.le) && (t.retire === undefined || (jour(t.retire) && t.retire >= t.le));
@@ -33,7 +34,7 @@ function ligneLisible(l) {
   if (!ATTENDUS.includes(l.attendu) || !Array.isArray(l.cherche) || !l.cherche.length || !l.cherche.every(texte) || !ouNul(l.trouve, trouveLisible)) return false;
   return ![l.id, l.entite, l.papier, l.pour, ...l.cherche, ...(l.trouve ? [l.trouve.reference] : [])].some(porteMontant);
 }
-const net = (/** @type {any} */ t) => String(t).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const net = (/** @type {any} */ t) => String(t).normalize('NFKD').replace(/\p{M}/gu, '').replace(/[‘’]/g, "'").toLowerCase().replace(/\s+/g, ' ').trim();
 /** même papier pour le même usage, quel que soit son nom dans la liste @param {any} l */
 const memePapier = (l) => trie([l.entite, l.annee, l.papier, l.pour].map(net));
 
