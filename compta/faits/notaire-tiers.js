@@ -36,11 +36,11 @@ export const RAISONS_TIERS = {
   QUALITE: `${P}qualité d'associé non établie à la date du paiement`,
   /** @param {number} n */
   aucune: (n) => `${P}aucune ligne de la banque du tiers (comptes de config) du même montant dans les ${n} jours avant le crédit du notaire`,
-  PROUVE: 'versement au notaire par un associé pour le compte de l\'entité, prouvé par la ligne de sa banque ; limites : nature prêt ou apport non tranchée ; relevé de l\'associé non contrôlé en solde, la ligne imprimée suffit à prouver ce paiement ; ligne prise seulement si datée avant le début de suivi de son compte (aucun classement d\'une autre comptabilité lu) ; aucune écriture de la banque de l\'associé dans ce journal'
+  PROUVE: 'versement au notaire par un associé pour le compte de l\'entité, prouvé par la ligne de sa banque ; limites : nature prêt ou apport non tranchée ; relevé de l\'associé non contrôlé en solde, la ligne imprimée suffit à prouver ce paiement ; ligne prise seulement si datée avant le début de suivi de son compte (aucun classement d\'une autre comptabilité lu) ; aucune écriture de la banque de l\'associé dans ce journal ; titulaire du compte = payeur : déclaré en config (comptes de l\'utilisateur), non lu sur le relevé'
 };
 
 const JOUR = /^\d{4}-\d\d-\d\d$/;
-const vraieDate = (/** @type {any} */ d) => typeof d === 'string' && JOUR.test(d) && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
+const vraieDate = (/** @type {any} */ d) => { if (typeof d !== 'string' || !JOUR.test(d)) return false; const t = new Date(`${d}T12:00:00Z`); return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d; };
 const plusJours = (/** @type {string} */ d, /** @type {number} */ n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const motif = (/** @type {any} */ s) => { if (typeof s !== 'string' || !s) return null; try { return new RegExp(s, 'i'); } catch { return null; } };
 const groupes = (/** @type {RegExp} */ r) => (/** @type {RegExpExecArray} */ (new RegExp(`${r.source}|`).exec(''))).length - 1; // « |» : le motif vide répond toujours
@@ -165,6 +165,7 @@ export function preuveTiers({ N, tiers, lu, jur, suivis = SUIVIS_CONFIG }) {
   const lignes = lu.lignes.filter(lisible).filter((l) => R.comptes.includes(l.compte) && R.libelle.test(l.libelle));
   /** @type {any[]} */ const choisies = [];
   for (const c of tiers) {
+    if (!vraieDate(c.date) || !Number.isInteger(c.credit)) return non(RAISONS_TIERS.aucune(R.delai));
     const du = plusJours(c.date, -R.delai);
     if (!R.comptes.every((k) => couvert(releves, k, du, c.date))) return non(RAISONS_TIERS.COUVERTURE);
     const cand = lignes.filter((l) => l.montant === -c.credit && l.date >= du && l.date <= c.date);

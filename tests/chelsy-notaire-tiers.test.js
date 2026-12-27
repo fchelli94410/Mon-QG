@@ -61,7 +61,7 @@ const PH = { forme: 'physique', nom: 'Associé Invente', parts: 60 }, MO = { for
 const JUR = (/** @type {any} */ o = {}) => ({ version_code: VJUR, a_prouver: [], limites: [],
   attestation: { associes: [{ ...PH, pct: 600 }, { ...MO, pct: 400 }], signature_vue_le: '2026-02-01', doc: 'doc:att', fait: 'fait:attestation-inventee' }, // inventé
   statuts: { maj: '2020-06-01', associes: [{ ...PH, nom: 'ASSOCIE INVENTE' }, MO], doc: 'doc:stat', fait: 'fait:statuts-inventes' }, ...o }); // inventé
-const SHA = 'a'.repeat(64);
+const SHA = 'a'.repeat(64); // inventé
 const bq = (/** @type {string} */ id, /** @type {string} */ date, /** @type {number} */ montant, /** @type {any} */ o = {}) => ({ id, compte: CPT, date, montant, libelle: 'Virement Web ETUDE X Notair comprom | compromis vente', releve: SHA, page: 2, rang: Number(id) || 1, ...o }); // inventé
 const COUV = [{ compte: CPT, du: '2024-11-01', au: '2024-12-31' }]; // inventé
 const TIERS = (/** @type {any[]} */ lignes, /** @type {any} */ o = {}) => ({ lignes, releves: COUV, limite: LIMITE_TIERS, ...o });
@@ -167,9 +167,9 @@ test('cas 11 : compte de config illisible, hors liste des comptes suivis, ou pas
 });
 
 test('cas 12 : ligne datée à partir du début de suivi du compte : double usage non contrôlé', () => {
-  const suivis = SUIVIS.map((/** @type {any} */ s) => (s.id === CPT ? { ...s, debut: '2024-12-15' } : s));
+  const suivis = SUIVIS.map((/** @type {any} */ s) => (s.id === CPT ? { ...s, debut: '2024-12-15' } : s)); // inventé
   pas(run({ suivis }), `${P}ligne suivie par une autre comptabilité : double usage non contrôlé`);
-  assert.equal(j455(run({ suivis: SUIVIS.map((/** @type {any} */ s) => (s.id === CPT ? { ...s, debut: '2024-12-16' } : s)) })).statut, 'prouve', 'veille du début : prise');
+  assert.equal(j455(run({ suivis: SUIVIS.map((/** @type {any} */ s) => (s.id === CPT ? { ...s, debut: '2024-12-16' } : s)) })).statut, 'prouve', 'veille du début : prise'); // inventé
 });
 
 test('cas 13 : un crédit payé en deux débits, ou un débit pour deux crédits : pas relié', () => {
@@ -200,7 +200,7 @@ test('cas 18 : attestation absente, non signée, jeu jur en désaccord, d\'une a
 
 test('cas 19 : homonymes parmi les associés personnes physiques : payeur ambigu', () => {
   const att = JUR().attestation;
-  pas(run({ jur: JUR({ attestation: { ...att, associes: [...att.associes, { forme: 'physique', nom: 'ASSOCIE-INVENTE', parts: 0, pct: 0 }] } }) }), `${P}payeur ambigu dans la liste des associés`);
+  pas(run({ jur: JUR({ attestation: { ...att, associes: [...att.associes, { forme: 'physique', nom: 'ASSOCIE-INVENTE', parts: 0, pct: 0 }] } }) }), `${P}payeur ambigu dans la liste des associés`); // inventé
 });
 
 test('cas 20 : relevés du compte du tiers qui ne couvrent pas toute la fenêtre : à prouver', () => {
@@ -247,8 +247,8 @@ test('cas 21 (3) : borne de l\'impôt : jambe 455 prouvée ⇒ borne chiffrée =
 test('cas 23 : qualité d\'associé à la date du débit : statuts postérieurs, payeur absent des statuts, parts différentes : non établie', () => {
   const QUALITE = `${P}qualité d'associé non établie à la date du paiement`;
   const st = JUR().statuts;
-  pas(run({ jur: JUR({ statuts: { ...st, maj: '2024-12-16' } }) }), QUALITE);
-  assert.equal(j455(run({ jur: JUR({ statuts: { ...st, maj: '2024-12-15' } }) })).statut, 'prouve', 'statuts du jour du débit');
+  pas(run({ jur: JUR({ statuts: { ...st, maj: '2024-12-16' } }) }), QUALITE); // inventé
+  assert.equal(j455(run({ jur: JUR({ statuts: { ...st, maj: '2024-12-15' } }) })).statut, 'prouve', 'statuts du jour du débit'); // inventé
   pas(run({ jur: JUR({ statuts: { ...st, associes: [MO, { ...PH, nom: 'AUTRE PERSONNE' }] } }) }), QUALITE);
   pas(run({ jur: JUR({ statuts: { ...st, associes: [{ ...PH, parts: 59 }, { ...MO, parts: 41 }] } }) }), QUALITE); // inventé : cession entre les deux
   pas(run({ jur: JUR({ statuts: { ...st, associes: [{ ...PH, forme: 'morale' }, MO] } }) }), QUALITE);
@@ -349,4 +349,15 @@ test('51t : débit du tiers jusqu\'à quinze jours avant le crédit du notaire, 
   const tout = { releves: [{ compte: CPT, du: '2024-11-01', au: '2024-12-31' }] }; // inventé
   assert.equal(j455(run({ tiers: TIERS([bq('7', '2024-12-05', -30000)], tout) })).statut, 'prouve'); // inventé : quinze jours avant le 20/12
   assert.equal(j455(run({ tiers: TIERS([bq('7', '2024-12-04', -30000)], tout) })).statut, 'a-prouver'); // inventé : seize jours avant
+});
+
+test('relecture f1 : un crédit du notaire à date illisible à côté d\'un crédit valide : « à prouver », jamais une exception', () => {
+  const nt = jeuNot([R]);
+  const lignesNot = nt.releves.flatMap((/** @type {any} */ r) => r.lignes);
+  const t = lignesNot.find((/** @type {any} */ x) => x.credit > 0 && !new RegExp(N.recu, 'i').test(x.libelle));
+  assert.ok(t, 'crédit du tiers dans le relevé inventé');
+  const tiers = [t, { ...t, date: '2024-13-45', fait: 'fait:date-illisible' }]; // inventé
+  const r = preuveTiers({ N, tiers, lu: TIERS(UNE), jur: JUR() });
+  assert.equal(r.statut, 'a-prouver');
+  assert.equal(r.raison, RAISONS_TIERS.aucune(BT.delai_jours));
 });
