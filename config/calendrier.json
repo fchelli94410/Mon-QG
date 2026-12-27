@@ -586,7 +586,7 @@
     },
     {
       "id": "2777-fci-2027",
-      "quoi": "2777 de FCI : prélèvement sur intérêts de compte courant ou dividendes versés",
+      "quoi": "2777 de FCI : prélèvement sur intérêts de compte courant ou dividendes versés en 2027",
       "qui": [
         "FCI"
       ],
@@ -597,7 +597,7 @@
       "confirmee": false,
       "source": "intérêts : CGI art. 125 A et 1678 quater ; BOI-RPPM-RCM-30-20-60 § 10 (quinze premiers jours du mois suivant) ; dividendes : CGI art. 117 quater et 1671 C ; BOI-RPPM-RCM-30-20-50 ; impots.gouv.fr/fiche-focus-declarer-et-payer-les-revenus-de-capitaux-mobiliers",
       "fait": null,
-      "titreEcran": "Déclarer l'impôt sur les intérêts ou dividendes versés (2777)",
+      "titreEcran": "Déclarer l'impôt sur les intérêts ou dividendes versés en 2027 (2777)",
       "noteEcran": "Seulement si la société verse des intérêts ou des dividendes en 2027",
       "lien": {
         "texte": "Ouvrir impots.gouv",
@@ -606,7 +606,7 @@
     },
     {
       "id": "2777-chelsy-2027",
-      "quoi": "2777 de Chelsy : prélèvement sur intérêts de compte courant ou dividendes versés",
+      "quoi": "2777 de Chelsy : prélèvement sur intérêts de compte courant ou dividendes versés en 2027",
       "qui": [
         "Chelsy"
       ],
@@ -616,7 +616,13 @@
       "raison": "aucune donnée de distribution ni d’intérêts versés dans config/chelsy.json ; si un versement a lieu : 2777 en ligne dans les 15 premiers jours du mois suivant",
       "confirmee": false,
       "source": "intérêts : CGI art. 125 A et 1678 quater ; BOI-RPPM-RCM-30-20-60 § 10 (quinze premiers jours du mois suivant) ; dividendes : CGI art. 117 quater et 1671 C ; BOI-RPPM-RCM-30-20-50 ; impots.gouv.fr/fiche-focus-declarer-et-payer-les-revenus-de-capitaux-mobiliers",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Déclarer l'impôt sur les intérêts ou dividendes versés en 2027 (2777)",
+      "noteEcran": "Seulement si la société verse des intérêts ou des dividendes en 2027",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
     },
     {
       "id": "ifu-fci-2026",
