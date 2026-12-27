@@ -164,6 +164,13 @@ test('A77g6a-1 : même pièce sous N et N+1, ou même fichier copié sous un aut
   const r = dettes([a], [{ ...a, date: '2032-01-05', vendeur: 'Autre Nom' }]); assert.equal(r.dettes.length, 1);
 });
 
+test('A77g6a-1 : une pièce de N+1 ne crée jamais de dette : débit partagé par deux factures, l\'une dite « récurrent » par N+1 : l\'autre reste à part', () => {
+  const deux = D('L1', '2032-01-19', { libelle: 'VIR EMIS POUR: Alphaco Gammaco dec' }), A = PD('a', { vendeur: 'Alphaco' }), B = PD('b', { vendeur: 'Gammaco' }); // inventé
+  const r0 = dettes([A, B], null, [deux]), r1 = dettes([A, B], [PD('q', { vendeur: 'Alphaco', date: '2032-01-05' })], [deux]);
+  assert.deepEqual([r0.dettes, r1.dettes], [[], []]);
+  assert.ok(r1.a_part.find((/** @type {any} */ x) => x.cle === 'b#1').raisons.length > 0); assert.equal(r1.comptes[0].calcul, 0);
+});
+
 test('A77g6a-1 : pièce de N+1 qui imprime l\'exercice : citée dans annee_suivante ; sans texte : comptée dans annee_suivante_non_lues', () => {
   const q = P('t', { date: '2032-02-01', montant: 77 });
   assert.equal(dettes([], [q], [], { textes: new Map([['et', { texte: 'consommation 2031', complet: true }]]) }).annee_suivante.length, 1);
@@ -208,7 +215,9 @@ test('A77g6a-1 : fin d\'année : recherche rangée à part ; lecteur absent = pr
   assert.ok(codes(dbl.recherche_dettes).includes('cle-en-double-entre-annees')); assert.equal(dbl.recherche_dettes.close, false);
   const trop = await finLmnpBase({ ...e, lireSuite: async () => { throw new Error('etatPrefixe base-pieces:lmnp:2032: : plus de 50 000 lignes, lecture incomplète refusée'); } }); // inventé
   assert.deepEqual([trop.recherche_dettes.close, trop.recherche_dettes.causes[0].code], [false, 'pieces-suivantes-non-lues']); assert.deepEqual(trop.dettes_cloture, avant.dettes_cloture);
-  const vide = await finLmnpBase({ ...e, lireTextes: async (/** @type {string[]} */ es) => new Map(es.map((x) => [x, x === 'ea' ? { texte: 'facture', complet: true } : undefined])), lireSuite: async () => lu });
-  assert.ok(vide.dettes_cloture); // un texte de N déjà lu n'est jamais écrasé par une lecture vide de N+1
+  // un texte de N déjà lu n'est jamais écrasé par une lecture vide de N+1 : la facture de N+1 qui imprime l'exercice reste citée
+  const t1 = { ...lu, pieces: [PD('t', { date: '2032-02-01', montant: 77, empreinte_fichier: 'ea', rang: 2, cle: 't#2' })] };
+  let k = 0; const vide = await finLmnpBase({ ...e, lireSuite: async () => t1, lireTextes: async (/** @type {string[]} */ es) => { k += 1; return new Map(es.map((x) => [x, k === 1 ? { texte: 'consommation 2031', complet: true } : undefined])); } });
+  assert.equal(vide.dettes_cloture.annee_suivante.length, 1);
   assert.deepEqual(textesN1.dettes_cloture, avant.dettes_cloture); assert.equal(textesN1.recherche_dettes.close, false); assert.ok(textesN1.recherche_dettes.causes.some((/** @type {any} */ c) => c.code === 'pieces-suivantes-non-lues'));
 });

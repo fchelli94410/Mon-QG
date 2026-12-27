@@ -1084,7 +1084,7 @@
           "types non cherchés : assurance, avis d'impôt, contrat, avoir",
           "un simple renommage après le rangement donne « à relire » (date de modification comparée à l'instant du rangement)",
           "un fichier du dossier de l'exercice rangé sous l'année d'avant bloque toujours",
-          "une pièce rangée après le calcul n'est vue qu'au calcul suivant de la liasse"
+          "une pièce rangée après le calcul n'est vue qu'au calcul suivant de la liasse", "compte ouvert en cours d'exercice : une ligne attendue dès janvier (bloque, prudent)", "papier de locataire rangé puis modifié : jamais « à relire » (vie privée)"
         ]
       }
     }

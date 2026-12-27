@@ -146,8 +146,12 @@ export function dettesCloture({ an, fec, soldes, journauxOuverture, pieces: piec
     !Array.isArray(liens) || !Array.isArray(lignes) ? CFG.sans_total.liens : ''].filter(Boolean);
   // une source non lue, ou un même débit pour deux factures : rien n'est dit prouvé
   const partagee = (/** @type {any} */ d) => dettes.filter((x) => x.paiement.ligne === d.paiement.ligne).length > 1;
-  const gardees = sans.length ? [] : dettes.filter((d) => !partagee(d));
-  for (const d of dettes.filter((x) => !gardees.includes(x))) { const { compte: _c, statut: _s, ...vue } = d; aPart.push({ ...vue, raisons: [...sans, ...(partagee(d) ? [R.debit_partage] : [])] }); }
+  // une pièce de N+1 retire une dette, jamais n'en ajoute : seules restent les dettes déjà prouvées sans elle (un débit partagé reste partagé)
+  const sansSuite = piecesSuivantes && piecesSuivantes.length ? dettesCloture({ an, fec, soldes, journauxOuverture, pieces: piecesN, liens, lignes, suivantes, biens, quotePart, immobilisations, textes, banqueComplete, parts }) : null;
+  const avant = sansSuite ? new Set(sansSuite.dettes.map((/** @type {any} */ d) => d.cle)) : null;
+  /** @type {(d: any) => string[]} */ const raisonsAvant = (d) => ((sansSuite && sansSuite.a_part.find((/** @type {any} */ x) => x.cle === d.cle)) || { raisons: [R.debit_partage] }).raisons;
+  const gardees = sans.length ? [] : dettes.filter((d) => !partagee(d) && (!avant || avant.has(d.cle)));
+  for (const d of dettes.filter((x) => !gardees.includes(x))) { const { compte: _c, statut: _s, ...vue } = d; aPart.push({ ...vue, raisons: [...sans, ...(partagee(d) ? [R.debit_partage] : !sans.length && avant && !avant.has(d.cle) ? raisonsAvant(d) : [])] }); }
   const comptes = COMPTES.map((c) => {
     const siennes = gardees.filter((d) => d.compte === c), calcul = sans.length ? null : siennes.reduce((t, d) => t + d.montant, 0);
     const solde = Number.isSafeInteger(soldes[c]) ? /** @type {number} */ (soldes[c]) : null;
