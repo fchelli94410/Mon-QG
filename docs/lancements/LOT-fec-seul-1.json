@@ -1,0 +1,152 @@
+{
+ "lot": "fec-seul-1",
+ "version_fiche": "v2 (27/12/2026), rédigée sans code ; avis avant code du relecteur indépendant a83cea4d256b7dae5 intégré (M1, M2, F1 à F6)",
+ "demande": [
+  "Fil « Contrôler la sécurité des données », 27/12/2026 10:18 UTC : « La voie propre est un petit lot de ton côté : un choix « FEC seul » dans le Journal de banque, avec entité et plage d'années, qui n'appelle que fecfaits, en ajout seul, compté par le garde-fou de transfert. Essai sur 2023 d'abord. »",
+  "But (coordinateur, 27/12/2026) : ranger en base les FEC du cabinet de l'entité Chelsy pour 2016 à 2023 (fichiers sur OneDrive, dossier lu par config/journal-entites.json › fec.CHELSY), dont le lot chelsy-sci-compte-2 a besoin pour l'historique des comptes courants des SCI."
+ ],
+ "existant": "Lu sur la branche claude/project-thread-azga5x (bc17ac3c), origin/main = 3b9e24bb, 27/12/2026, lecture seule. (1) Robot « Journal de banque » = .github/workflows/compta-journal.yml : entrées workflow_dispatch l.12-38 (comparer, an, date, charger, entite, depuis_la_base, par_le_secours : 7 entrées) ; concurrency compta-journal l.44 ; garde-fou « debut-compta » l.63-66 (avant tout appel) ; année l.72-80 (compta/preuves/annees.mjs : entité inconnue des comptes suivis = SAISIE_REFUSEE, annees.mjs l.15 et l.22) ; juger/charger l.101-113 (compta/preuves/charger.mjs) ; pièces et journal d'une entité l.122-128 (compta/preuves/pieces-entite.mjs) ; avis l.129-134 ; exercice clos l.135-140 ; « Compter ce passage » l.141-143 (always(), .github/actions/compte-compta/action.yml : garde-fou fin-compta, octets dans le nom d'une pièce jointe). (2) Aujourd'hui le FEC de N-1 n'est rangé que dans un passage complet de N : compta/preuves/pieces-entite.mjs l.51 (journalEntite, op=fecfaits&an=N-1&entite) et compta/preuves/charger.mjs l.173-174 (rangerGrandLivre, entités fec.<E>.journal === false ou avec inventaire). (3) compta/preuves/charger.mjs › appli l.45-60 (op=fecfaits relancée 2 fois sur coupure réseau, l.52) et appliUneFois l.67+ : garde.place() avant l'appel puis garde.rendre() (octets mesurés par api/_octets.js, en-tête x-qg-base-octets) ; plafond : compta/preuves/plafond.js (place(), arrêt rouge avant la limite, l.62-72 ; sans GARDE_COMPTA : aucun contrôle) ; plafonds dans config/transfert.json › compta (passe_mo, jour_mo, nuit_mo, robots_de_nuit, appel_mo), lus par scripts/garde-fou.mjs › reglagesCompta l.95-100, deciderCompta l.121-128, debutCompta l.160-171, finCompta l.174-182 (limite Vercel gratuite 10 Go / 30 jours, CLAUDE.md). (4) api/compta.js l.106-108 : op fecfaits réservée aux workflows compta-intermediaires, compta-journal, compta-classement sur refs/heads/main (sinon 403) ; l.223 : POST op=fecfaits&an&entite → api/_compta_faits_fec.js › rangerFec. (5) api/_compta_faits_fec.js : choisirFecEntite l.39-57 (sous-dossier le PLUS RÉCENT seulement, l.48 ; fichier suivant fec.<E>.motif, le dernier par nom ; dossier introuvable = FecAmbigu ; fichier « FEC <an> » hors motif = FecAmbigu « à vérifier ») ; rangerFec l.84-125 : année < 2000 refusée, entité ^[A-Z][A-Z0-9]{1,19}$ ; absent = { ok:false, absent, jamais_range } ; même fichier (id + date de modification) déjà actif = { deja:true }, rien téléchargé ni écrit (l.105) ; FEC sans ligne = rien écrit ; contrôle « lignes hors de l'exercice » pour le FEC LMNP SEULEMENT (l.114, !ent) ; FEC déséquilibré = rien écrit (l.117) ; écriture par faits.ajouter (l.123). (6) api/_faits.js › ajouter l.172-199 : ajout seul (clé existante au contenu différent = rien écrit), fins en dernier ; jeuActif l.160-169 = dernière clé fin:<robot>:<an>:… ; clés : cleJeu l.138 « jeu:fec-<e>:<an>:<empreinte> », cleFin l.143 « fin:fec-<e>:<an>:<instant> ». (7) Aucun contrôle du SIREN du nom de fichier pour un FEC d'entité ; SIREN de l'entité lu en config : config/journal-entites.json › pieces.<E>.jur.siren_entite (présent pour CHELSY et FCI). (8) config/journal-entites.json › fec.CHELSY : sous_dossier « ^\\d{4}-\\d\\d - Archive comptable FEC\\b », motif « ^\\d{9}FEC{an}1231\\.txt$ ». (9) Tests qui lisent le workflow ou fecfaits : tests/compta-journal.test.js l.231, tests/annee-en-cours.test.js l.217, tests/compta-annees.test.js l.92, tests/compta-garde.test.js l.15-39, tests/compta-intermediaires.test.js l.321, tests/compta-faits-fec.test.js. Rien de neuf à inventer : le lot ajoute une entrée et une étape au robot existant, un petit script qui appelle op=fecfaits année par année par appli() de charger.mjs, et deux gardes dans rangerFec.",
+ "conception": {
+  "entree": "compta-journal.yml : nouvelle entrée « fec_seul » (texte, vide = passage ordinaire inchangé) : « AAAA » ou « AAAA-AAAA » ; l'entité vient de l'entrée « entite » existante (obligatoire avec fec_seul). 8 entrées au total. Titre du passage (run-name, avis M1) : « · FEC <plage> » ajouté au titre quand fec_seul est rempli (ex. « Journal de banque (compta) · CHELSY · FEC 2023 »), pour que surveillance.yml, qui lie ses alertes par « robot · cible » (l.102-103 et l.147-148), ne ferme ni n'ouvre une alerte du journal ordinaire de l'entité sur un passage FEC seul ; test.",
+  "etapes": "fec_seul non vide : seules tournent « Garde-fou » (l.63), la nouvelle étape de refus, la nouvelle étape « FEC seul » et « Compter ce passage » (l.141) ; toutes les autres étapes reçoivent la condition inputs.fec_seul == '' (secours, recalcul, année, mémoire, juger, pièces et journal, avis, exercice clos). Avis F1 : fec_seul et entite passent à la commande SEULEMENT par env: (FEC_SEUL: ${{ inputs.fec_seul }}, ENTITE: ${{ inputs.entite }}), jamais par ${{ }} dans un run: ; une étape de refus placée JUSTE APRÈS « Garde-fou » et AVANT « Appli de secours prête » et « Recalculer la société depuis la base » contrôle par regex fixe (^\\d{4}(-\\d{4})?$ ou vide) et refuse, avant tout appel, fec_seul avec depuis_la_base=oui, par_le_secours=oui, charger=oui ou date. La nouvelle étape « FEC seul » ne reçoit pas DATE (inputs.date) : aucune date simulée.",
+  "script": "compta/preuves/fec-seul.mjs --entite=E --annees=AAAA[-AAAA] : contrôle la saisie, puis pour chaque année de la plage, dans l'ordre croissant, UN appel POST appli('op=fecfaits&an=<a>&entite=<E>&seul=1', {}) par appli() de compta/preuves/charger.mjs, même forme que compta/preuves/pieces-entite.mjs l.51 (avis F3 ; garde-fou et mesure d'octets compris) ; aucun autre op. Avis F4 : une réponse 504 ou une coupure de délai arrête la plage aussitôt (années suivantes non tentées, dites « non tentées », rouge), sans relance au-delà de celles d'appli(). Journal public : année, nombre de lignes, « déjà rangé » ou la raison, jamais un montant ni un nom.",
+  "serveur": "api/compta.js l.223 : passe seul=1 à rangerFec. api/_compta_faits_fec.js › rangerFec, FEC d'entité, AVANT le téléchargement (nom et id lus dans la liste du dossier) : (c) avec seul=1 seulement (avis F2) : un jeu fec-<e>:<an> déjà actif qui n'est pas exactement le même fichier ET la même version (autre id, autre date de modification ou version_code différente) = rien téléchargé, rien écrit, aucune nouvelle fin:, « déjà rangé depuis un autre fichier : à regarder » (le passage complet garde son comportement actuel) ; (a) préfixe SIREN du nom de fichier ≠ pieces.<E>.jur.siren_entite (ou SIREN absent de la config) = rien écrit. APRÈS le téléchargement et AVANT toute écriture : (b) date de ligne la plus tardive hors de l'année demandée = rien écrit. Vérification F5 faite avant code (lecture seule, Supabase anhlphraaqccbymctahl, une requête à la fois par clé exacte ou début de clé, 27/12/2026) : le nom de fichier des jeux déjà rangés fec-chelsy:2024 et fec-fci:2024 (seuls jeux fec-fci présents) commence par le SIREN de la config de son entité : OUI pour les deux (comparé par empreinte, aucun SIREN recopié) ; la garde SIREN (a) s'applique donc à tous les passages, pas seulement avec seul=1.",
+  "bornes": "plage : 2000 ≤ début ≤ fin ≤ année du jour − 1, au plus 10 années par passage (constante du code, pas une valeur de l'utilisateur) ; entité : clé de config/journal-entites.json › fec, à la lettre près."
+ },
+ "preuve_de_fin": "Avant la mise en ligne : nouveau test bloquant tests/fec-seul-1.test.js (données inventées, aucun SIREN, nom ni montant réels), pris par npm test, un test par cas réel et par piège ci-dessous ; tests existants qui lisent compta-journal.yml ou fecfaits verts (tests/compta-journal.test.js, tests/annee-en-cours.test.js, tests/compta-annees.test.js, tests/compta-garde.test.js, tests/compta-intermediaires.test.js, tests/compta-faits-fec.test.js), avec DEUX attendus changés, cités et justifiés (avis M2) : tests/compta-annees.test.js l.93 (forme du if: de l'étape « Exercice clos », qui reçoit « && inputs.fec_seul == '' » : l'attendu accepte cette condition en plus, rien d'autre) et tests/annee-en-cours.test.js l.219 (exactement 6 « DATE: ${{ inputs.date }} » : reste 6, la nouvelle étape « FEC seul » ne reçoit pas DATE ; l'attendu ne change que si une condition déplace le compte, à dire dans la fiche de fin) ; tout autre attendu changé = refus de la relecture ; npm test à 0 échec. En ligne, ESSAI 2023 SEUL D'ABORD : un passage du robot « Journal de banque », entite=CHELSY, fec_seul=2023 ; journal du passage : une seule ligne « FEC CHELSY 2023 : <n> lignes », aucune autre étape lancée, « Compter ce passage » vert avec ses octets sous la place accordée. Puis, lu en base (Supabase, lecture seule, sans rien modifier) : une seule clé fin:fec-chelsy:2023:… (début de clé exact), dont le jeu est lu par sa clé exacte jeu:fec-chelsy:2023:<empreinte> ; ce jeu : version_code fec-entite, fichier.id = id OneDrive du FEC 2023, lignes = nombre de faits du doc lus par faitsDuDoc ; aucune autre clé fin: écrite pendant le passage (fin:fec-chelsy:<autre année> et toutes les autres fins inchangées, comptées avant et après) ; jeu fec-chelsy:2024 toujours le même. Ensuite seulement : fec_seul=2016-2022 (une seule fin par année trouvée ; absente = dite, rouge), puis un second passage 2016-2023 qui rend « déjà rangé, rien relu » pour chaque année rangée et 0 clé écrite.",
+ "cas_reels": [
+  {
+   "cas": "Essai : entite=CHELSY, fec_seul=2023 ; un seul fichier du motif pour 2023 dans le sous-dossier d'archive le plus récent, SIREN du nom = celui de la config, lignes datées de 2023, équilibré, jamais rangé.",
+   "attendu": "Un appel op=fecfaits (an=2023, entite=CHELSY, seul=1) ; jeu fec-chelsy:2023 et sa fin écrits, rien d'autre ; journal « FEC CHELSY 2023 : <n> lignes » ; passage vert.",
+   "piege": false
+  },
+  {
+   "cas": "Plage 2016-2022 après l'essai réussi, chaque FEC présent et juste.",
+   "attendu": "Sept appels, un par année croissante, une fin par année ; aucune autre étape du robot ne tourne.",
+   "piege": false
+  },
+  {
+   "cas": "FEC absent sur OneDrive pour une année de la plage (ou rangé seulement dans un sous-dossier d'archive plus ancien que le plus récent).",
+   "attendu": "Réponse absent : « FEC CHELSY <an> : absent du dossier », rien écrit pour cette année, les autres années continuent, passage ROUGE à la fin (jamais « vert » avec un trou). Chercher dans les anciens sous-dossiers = autre lot.",
+   "piege": true
+  },
+  {
+   "cas": "FEC mal nommé : un fichier dit « FEC <an> » hors du motif, ou deux sous-dossiers/deux fichiers du motif pour la même année.",
+   "attendu": "FecAmbigu existant : « FEC à vérifier », rien écrit pour cette année, rouge ; pour deux fichiers du motif, le dernier par nom est pris comme aujourd'hui (limite dite).",
+   "piege": true
+  },
+  {
+   "cas": "Déjà rangé : même fichier (id et date de modification) que le jeu actif, ou fec-chelsy:2024 compris dans la plage.",
+   "attendu": "« déjà rangé, rien relu », rien téléchargé, 0 clé écrite (ajout seul), vert.",
+   "piege": true
+  },
+  {
+   "cas": "Déjà rangé depuis un AUTRE fichier (fichier redéposé, autre id ou autre date de modification) avec seul=1.",
+   "attendu": "Rien écrit, « déjà rangé depuis un autre fichier : à regarder », rouge ; le jeu actif ne change pas.",
+   "piege": true
+  },
+  {
+   "cas": "Plage invalide : « 2023-2016 », « 2O23 », « 2016-2023-2024 », vide avec un autre choix, plus de 10 années.",
+   "attendu": "Refus avant tout appel à l'appli, message fixe, rouge ; aucune place prise au garde-fou au-delà du départ.",
+   "piege": true
+  },
+  {
+   "cas": "Entité inconnue ou mal tapée (« chelsy », « CHELSI », vide, LMNP) avec fec_seul.",
+   "attendu": "Refus avant tout appel : entité absente de config/journal-entites.json › fec, à la lettre près ; rouge.",
+   "piege": true
+  },
+  {
+   "cas": "Année hors plage permise : avant 2000, année du jour ou future (2026, 2027).",
+   "attendu": "Refus avant tout appel, rouge ; rangerFec refuse aussi < 2000 (« année illisible »).",
+   "piege": true
+  },
+  {
+   "cas": "Appel op=fecfaits par un autre que le robot : workflow d'une autre branche, autre workflow, PC, navigateur.",
+   "attendu": "403 « réservé au robot » (api/compta.js l.106-108, inchangé) ; seul=1 ne change rien à ce contrôle ; test.",
+   "piege": true
+  },
+  {
+   "cas": "Quota de transfert atteint : place du jour refusée au départ, ou plafond du passage atteint entre deux années.",
+   "attendu": "Départ refusé = aucun appel (garde-fou debut-compta). En cours : plafond.js arrête avant l'appel suivant, rouge, années déjà rangées gardées ; relancer plus tard la suite de la plage (les années rangées rendent « déjà rangé »).",
+   "piege": true
+  },
+  {
+   "cas": "Fichier plus gros que prévu : FEC volumineux, réponse de l'appli au-delà de appel_mo, ou fonction coupée par le délai.",
+   "attendu": "Coupure : pas de fin écrite, donc aucun jeu actif ; relance = mêmes clés au même contenu, acceptées par l'ajout seul. Octets au-delà de la place : finCompta rouge « a pris plus que sa place ». Jamais présenté comme rangé.",
+   "piege": true
+  },
+  {
+   "cas": "FEC d'une autre entité dans le dossier : préfixe SIREN du nom différent de pieces.CHELSY.jur.siren_entite, ou SIREN absent de la config.",
+   "attendu": "Rien écrit, « FEC d'une autre société (SIREN du nom) » ou « SIREN de l'entité absent de la config », rouge.",
+   "piege": true
+  },
+  {
+   "cas": "FEC d'une autre année sous le nom de l'année demandée (ex. FEC 2022 nommé FEC20231231).",
+   "attendu": "Date de ligne la plus tardive hors de l'année demandée = rien écrit, « lignes hors de l'exercice demandé », rouge.",
+   "piege": true
+  },
+  {
+   "cas": "Passage ordinaire (nuit, ou à la main sans fec_seul), autre entité (FCI), LMNP.",
+   "attendu": "Comportement inchangé : toutes les étapes comme avant, titre du passage identique (aucun « · FEC ») ; tests existants verts, seuls les deux attendus cités dans preuve_de_fin changés (avis M2).",
+   "piege": true
+  },
+  {
+   "cas": "Titre du passage (avis M1) : passage FEC seul CHELSY 2023 rouge, puis passage ordinaire CHELSY vert, ou l'inverse.",
+   "attendu": "Titre « … · CHELSY · FEC 2023 » distinct de « … · CHELSY » : surveillance.yml ouvre et ferme leurs alertes séparément ; un passage FEC seul ne ferme jamais l'alerte du journal ordinaire ; test sur le run-name.",
+   "piege": true
+  },
+  {
+   "cas": "Saisie piégée (avis F1) : fec_seul = « 2023; rm -rf / », « $(id) », « 2023`x` » ou avec retour à la ligne.",
+   "attendu": "Passé par env: seulement, jamais par ${{ }} dans un run: ; refusé par la regex de l'étape de refus juste après « Garde-fou », avant « Appli de secours prête » et « Recalculer… », aucun appel, rouge ; test qui lit le workflow (aucun inputs.fec_seul dans un run:).",
+   "piege": true
+  },
+  {
+   "cas": "Même fichier (id et date de modification) que le jeu actif mais version_code différente, avec seul=1 (avis F2).",
+   "attendu": "Refusé avant téléchargement comme un autre fichier : rien écrit, aucune nouvelle fin:, « à regarder », rouge.",
+   "piege": true
+  },
+  {
+   "cas": "Réponse 504 ou coupure de délai sur une année au milieu de la plage (avis F4).",
+   "attendu": "Arrêt de la plage aussitôt : années suivantes « non tentées », années déjà rangées gardées, rouge ; relance plus tard = « déjà rangé » pour celles-ci.",
+   "piege": true
+  },
+  {
+   "cas": "fec_seul avec par_le_secours=oui ou depuis_la_base=oui (avis F6).",
+   "attendu": "Refus avant tout appel par l'étape de refus, rouge : le FEC seul ne passe que par l'appli principale.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Réponse vide, non JSON ou sans ok (appliUneFois : « réponse illisible (<statut>) ») : l'année est dite « non rangée : réponse illisible », comptée en échec, le passage finit rouge ; jamais « rangé ». Le robot lit ok, lignes, deja et erreur seulement.",
+  "service_sature": "Appli ou base saturée, 5xx, 402 Vercel coupé, coupure réseau : op=fecfaits relancée 2 fois (charger.mjs l.52, rejouable car ajout seul), puis l'année est en échec, les suivantes sont tentées tant que le garde-fou donne une place, rouge à la fin. Une écriture coupée n'a pas de fin : aucun jeu actif.",
+  "donnee_absente": "FEC absent, dossier introuvable, SIREN de l'entité absent de la config : « absent » ou « à vérifier » avec l'année, rien écrit, rouge ; jamais une année sautée en silence."
+ },
+ "avis_avant_code": {
+  "relecteur": "relecteur indépendant a83cea4d256b7dae5 (chef de projet, lead développeur, sécurité), 27/12/2026",
+  "verdict": "pro",
+  "avis": "Pro, 0 GRAVE. À intégrer avant code, fait dans cette version : M1 titre « · FEC <plage> » pour ne pas mêler les alertes de surveillance ; M2 deux attendus de tests existants changés, cités et justifiés ; F1 fec_seul par env: seulement, refus par regex juste après « Garde-fou » ; F2 garde (c) avant téléchargement, version_code différente refusée aussi ; F3 appel POST comme pieces-entite.mjs ; F4 arrêt de la plage sur 504 ou délai ; F5 SIREN des jeux rangés vérifié en base (oui) ; F6 limites écrites."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Aucune étape à attendre : op=fecfaits, garde-fou compta (lot arret-compta-2), plafond.js, mesure des octets et autorisation par workflow sont sur origin/main 3b9e24bb (lus le 27/12/2026). Le lot chelsy-sci-compte-2 n'attend pas ce lot pour son code (R-HISTO sans les FEC, sa fiche l'écrit)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Ce lot touche : .github/workflows/compta-journal.yml, compta/preuves/fec-seul.mjs (nouveau), api/_compta_faits_fec.js (rangerFec), api/compta.js (l.223, un paramètre), tests/fec-seul-1.test.js (nouveau). Le lot chelsy-sci-compte-2, codé en même temps sur la même branche claude/project-thread-azga5x par le même fil, touche (sa fiche docs/lancements/LOT-chelsy-sci-compte-2.json) : config/journal-entites.json, config/decisions-compta.json, compta/faits/journal-entite.js, compta/faits/od-fin.js, compta/faits/compte-sci.js (nouveau), api/_compta_journal_entite.js, liasse/is-bornes si besoin, tests/chelsy-sci-compte-2.test.js ; il ne fait que CITER api/_compta_faits_fec.js l.39-56 et api/compta.js l.223. Aucun fichier modifié en commun. Condition : les commits de code des deux lots ne s'entremêlent pas (bases et relus distincts, contrôlés par scripts/controle-lot.mjs) ; config/journal-entites.json n'est PAS changé par ce lot (plafond d'années en constante, SIREN lu tel quel). Branches distantes : aucune autre ne modifie ces cinq fichiers à vérifier par git diff origin/main...<branche> juste avant le premier code."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Accès : le robot obtient son jeton OIDC (id-token: write, déjà dans compta-journal.yml) ; l'appli lit OneDrive et écrit la base comme pour le FEC 2024 déjà rangé. Données : FEC 2016-2023 présents sur OneDrive dans le dossier lu par fec.CHELSY (dit par le coordinateur, non vérifié par ce rédacteur : l'essai 2023 le montre, et une année absente est dite, jamais devinée) ; SIREN de l'entité en config (pieces.CHELSY.jur.siren_entite). Avis F5 vérifié le 27/12/2026 en lecture seule (Supabase, une requête à la fois, clé exacte ou début de clé) : le nom du fichier des jeux fec-chelsy:2024 et fec-fci:2024 commence par le SIREN de pieces.<E>.jur.siren_entite : oui (aucun SIREN recopié ici)."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Casser le passage ordinaire (évité : condition inputs.fec_seul == '' sur chaque étape, tests du workflow verts, deux attendus seulement changés et justifiés (M2), titre « · FEC » distinct (M1)) ; ranger le FEC d'une autre année ou d'une autre société (évité : gardes SIREN et année avant écriture) ; remplacer un jeu actif (évité : seul=1 refuse un autre fichier) ; dépasser la limite gratuite (évité : garde-fou au départ, plafond.js avant chaque appel, octets comptés) ; nouvelles gardes qui refusent un FEC FCI ou CHELSY 2024 déjà rangé (sans effet : « déjà rangé » répond avant le téléchargement, l.105) ; un premier exercice long (lignes de l'année précédente) reste accepté car seule la date la plus tardive est jugée. Saisie piégée : fec_seul par env: seulement et regex avant tout appel (F1)."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du commit de code (avec sa propre fiche, CLAUDE.md lot 15a) : l'entrée fec_seul disparaît, le robot redevient celui d'avant. Les jeux fec-chelsy:<an> rangés restent (ajout seul), lus seulement par le lot chelsy-sci-compte-2 ; à ne plus lire : retirer leur lecture dans ce lot-là, jamais effacer la base."
+  }
+ },
+ "limites_acceptees": "Avis F6, limites écrites : seul le sous-dossier d'archive le plus récent est lu (un FEC rangé seulement dans un plus ancien = « absent », autre lot) ; par_le_secours et depuis_la_base refusés avec fec_seul ; présence des FEC 2016-2023 sur OneDrive non vérifiée avant code, montrée par l'essai 2023 puis la plage ; année absente = rouge, jamais sautée en silence."
+}
