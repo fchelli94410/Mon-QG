@@ -1,0 +1,137 @@
+{
+ "lot": "plaquette-n1-texte-2",
+ "version_fiche": "v1 (27/12/2026), rédigée sans code, lecture seule de origin/main 256089fbf8136bc415c1013f908afcb43adab516 (code du passage en ligne). avis_avant_code laissé vide : un autre agent le donne avant le code.",
+ "demande": [
+  "Coordinateur 27/12/2026 : constat en ligne (passage CHELSY 2025 52157629531, 27/12 20 h 11, code 256089fb) : le lot plaquette-n1-texte-1 n'a rien rangé ; texte-piece de la plaquette 2024 toujours absent, à-nouveaux toujours « texte de la plaquette N-1 absent ou incomplet ».",
+  "Cause prouvée (diagnostic a60955f94153d8cb0, PDF réel 31 pages, empreinte conforme, origine « texte ») : la page 19 est une page intercalaire de titre de 13 lettres, sans image ; textePDF (api/_pj.js l.341-352, texteVrai ≥ 40 lettres par page, l.367) rend null, donc rangerTextesPlaquette (api/_compta_faits_entite.js l.120-160) compte textes_non_lus et ne range rien, à chaque passage.",
+  "Ne pas toucher textePDF (utilisé par lireContenu, _boite, _compta, _compta_cibler) : nouvelle fonction stricte dans api/_pj.js (nom proposé textePDFSansScan) qui rend les pages seulement si chaque page a au moins 40 lettres OU ne porte aucune opération d'image (images directes, en ligne, masques, groupes, répétées, dans un motif de remplissage ou une forme), sinon null ; appelée à la place de textePDF à api/_compta_faits_entite.js l.128 ; le reste inchangé (pages.join('\\n'), refus du caractère NUL, masquage M1).",
+  "Écrire au journal du robot (compta/preuves/pieces-entite.mjs l.44) les compteurs textes, textes_deja, textes_non_lus, textes_masques, textes_non_gardes : nombres seuls, jamais de texte ni de nom de fichier.",
+  "Tests : adapter le cas 5/12 du lot 1 (la page piège doit porter une image) ; nouveaux cas : page courte sans image = rangé complet ; page courte avec image = non lu ; page entièrement vide ; PDF dont l'image est dans un motif de remplissage.",
+  "Preuve de fin : dès que texte-piece:c167269e… existe, reprise-n1 juge les à-nouveaux CHELSY 2025 contre ce texte (101300, 106800, 119000, cases 2033-A 120 / 132 / 134, 768000 / 518800) : chaque case reprise doit être vérifiée juste (égale à la plaquette approuvée) au contrôle en ligne ; FCI (texte déjà rangé) inchangée ; résultat et IS inchangés.",
+  "Dépôt public : aucun montant, nom de personne ni SIREN réel dans le code, les tests ou les fiches."
+ ],
+ "existant": "Lu le 27/12/2026 sur origin/main 256089fb (lecture seule). (1) api/_pj.js l.341-352 textePDF : unpdf (getDocumentProxy + extractText mergePages:false), blancs fusionnés, rend null si une page a moins de 40 lettres (texteVrai l.367) ; appelé par lireContenu (l.396), api/_boite.js l.166, api/_compta.js l.225-226, api/_compta_cibler.js l.261 et tests cibler, compta-juger-pieces, export-complet, v5-fin, plaquette-n1-texte-1 : il ne change pas. l.356-365 textePDFBrut : pages sans filtre (non utilisé ici). (2) api/_compta_faits_entite.js l.107 : étape texte pour la sorte liasse seulement, APRÈS l'écriture du jeu (M2) ; l.120-160 rangerTextesPlaquette : doc d'origine ocr ou PDF > MAX_PDF (3 000 000 octets, l.23) = textes_non_lus ; lecture groupée des clés texte-piece ; texte complet déjà là = textes_deja ; l.128 lecteur = d.textePDF (tests) sinon textePDF de _pj.js : c'est la seule ligne à rebrancher ; puis join('\\n'), NUL refusé, masquerTexte (M1), garderTextes ; ne lève jamais. (3) compta/preuves/pieces-entite.mjs l.44 : une ligne de journal par sorte (pièces, faits, à prouver, déjà rangé / clés écrites) ; les compteurs textes* rendus par le serveur ne sont pas écrits. (4) unpdf ^2.2.1 (package.json) expose getResolvedPDFJS ; pdf.js livré (node_modules/unpdf/dist/pdfjs.mjs) nomme les opérations paintImageXObject, paintInlineImageXObject, paintImageMaskXObject, paintImageMaskXObjectGroup, paintInlineImageXObjectGroup, paintImageXObjectRepeat, paintImageMaskXObjectRepeat, paintSolidColorImageMask ; paintJpegXObject n'existe PAS dans cette version (à ne pas citer seul) ; les formes (paintFormXObjectBegin/End) sont dépliées dans la liste de la page ; un motif de remplissage (setFillColorN / shadingFill de type TilingPattern) porte sa propre liste d'opérations, à parcourir aussi. (5) tests/plaquette-n1-texte-1.test.js : constructeur de PDF fait main pdfPages (l.21), cas 5 et 12 l.130-145 dont la page piège ['12 34 56'] SANS image attendue null (l.138-142) : à adapter (elle serait désormais rangée). (6) Lot 1 en ligne : docs/lots/LOT-plaquette-n1-texte-1.json (controle_en_ligne : si textePDF null sur la vraie plaquette, fait false, aucun repli dans ce lot) : c'est ce cas qui s'est produit. (7) compta/preuves/reprise-n1.js et api/_compta_journal_entite.js textePlaquette : inchangés.",
+ "conception": {
+  "ou": "api/_pj.js : nouvelle fonction exportée textePDFSansScan(buf) (textePDF, textePDFBrut et texteVrai inchangés) ; api/_compta_faits_entite.js l.128 : lecteur par défaut = textePDFSansScan ; compta/preuves/pieces-entite.mjs l.44 : compteurs textes* ajoutés à la ligne de journal quand ils existent ; tests/plaquette-n1-texte-1.test.js (cas 5/12) et un nouveau tests/plaquette-n1-texte-2.test.js.",
+  "regle": "Une même ouverture du document par unpdf, avec l'option stopAtErrors: true (avis M2) : texte de chaque page (comme textePDF : blancs fusionnés). Page d'au moins 40 lettres (texteVrai) : acceptée comme aujourd'hui, sans liste d'opérations. Page de moins de 40 lettres : page.getOperatorList() (avis M3 : seulement pour ces pages) et acceptée seulement si CHAQUE opération de sa liste appartient à une liste fermée d'opérations de texte et d'état (save, restore, transform, dependency, beginText, endText, setFont, setTextMatrix, moveText, setLeadingMoveText, nextLine, setLeading, setCharSpacing, setWordSpacing, setHScale, setTextRise, setTextRenderingMode, showText, showSpacedText, nextLineShowText, nextLineSetSpacingShowText, couleurs unies setFillRGBColor / setStrokeRGBColor / setFillGray / setStrokeGray / setFillCMYKColor / setStrokeCMYKColor, beginMarkedContent, beginMarkedContentProps, endMarkedContent) (avis M1) : toute autre opération (image de toute sorte, tracé constructPath / remplissage / trait / découpe, shadingFill, motif setFillColorN / setStrokeColorN, forme paintFormXObjectBegin, annotation beginAnnotation, setGState, police Type 3 si détectable) refuse la page. Une seule page refusée = null (tout le PDF). Toute erreur (unpdf, liste d'opérations illisible) = null. Page sans aucune lettre dont la liste ne porte que des opérations de la liste fermée (ou aucune) = page blanche acceptée, texte vide pour cette page. Mesure sur la vraie plaquette (27/12, relecteur) : page 19 = save, transform, beginText, setTextMatrix, dependency, setFont, setTextRise, setFillRGBColor, moveText, showText, endText, restore : acceptée par cette liste ; aucune autre page de moins de 40 lettres.",
+  "inchange": "join('\\n'), refus du NUL, masquage M1 (textes_masques), garderTextes (un texte complet n'est jamais réécrit), étape après l'écriture du jeu liasse sous try/catch, sorte liasse seulement, doc d'origine ocr jamais lu, MAX_PDF, réponse en nombres seuls.",
+  "cout": "Même PDF déjà en mémoire, une seule lecture par empreinte tant que le texte manque (aujourd'hui 1 PDF de 31 pages pour CHELSY) ; getOperatorList ajoute le décodage des pages sur Vercel : durée mesurée en test sur un PDF de 31 pages avant l'envoi, sous maxDuration ; aucune OCR."
+ },
+ "preuve_de_fin": "Avant l'envoi : tests bloquants (données inventées, aucun montant réel, nom ni SIREN) dans tests/plaquette-n1-texte-2.test.js et tests/plaquette-n1-texte-1.test.js adapté, pris par npm test : un test par cas réel et par panne ci-dessous ; textePDF inchangé (mêmes résultats sur les PDF de test de cibler, compta-juger-pieces, export-complet, v5-fin) ; npm test entier à 0 échec. En ligne, après la mise en ligne puis un passage du robot Journal pour CHELSY 2025 (lecture seule, clés exactes, sans rien modifier ni envoyer) : texte-piece:c167269e… présent, complet true, tronque false ; journal du robot avec la ligne « textes 1 » (ou « textes_deja 1 » au passage suivant) ; jeu:liasse-chelsy:2024 même clé ; nouveau jeu journal-chelsy:2025 dont aucune ligne d'à-nouveau ne porte « texte de la plaquette N-1 absent ou incomplet » ; pour 101300, 106800, 119000, 2033-A 120 / 132 / 134 et 768000 / 518800 : chaque ligne « repris-n-1 » a un montant égal à celui de la plaquette 2024 approuvée (comparé ligne à ligne par le contrôleur, rien deviné) ; une ligne « à prouver » garde sa raison écrite ; aucune ligne reprise fausse ; FCI : texte-piece:97056b4b… inchangé (même « le »), journal FCI 2025 repris inchangé ; résultat et IS CHELSY 2025 égaux au centime à ceux d'avant. Une case reprise fausse = fait false, retour arrière.",
+ "cas_reels": [
+  {
+   "cas": "Plaquette 2024 de CHELSY (31 pages, vrai texte, page 19 intercalaire de 13 lettres sans image), doc et jeu liasse déjà rangés, texte absent : passage du robot Journal 2025, piecesentite&precedente=1.",
+   "attendu": "textePDFSansScan rend les 31 pages ; texte rangé une fois sous texte-piece:<empreinte>, complet, non tronqué ; jeu liasse inchangé (même clé) ; journal du robot : textes 1 ; les à-nouveaux sont jugés sur ce texte.",
+   "piege": false
+  },
+  {
+   "cas": "FCI : texte-piece:97056b4b… déjà rangé complet le 23/12.",
+   "attendu": "aucune lecture unpdf, aucune écriture, « le » inchangé ; textes_deja 1 au journal ; repris FCI 2025 inchangé.",
+   "piege": false
+  },
+  {
+   "cas": "Piège page courte SANS image (page de titre, intercalaire) dans un PDF à vrai texte.",
+   "attendu": "PDF accepté, texte rangé complet ; la page courte figure telle quelle dans pages.join('\\n').",
+   "piege": true
+  },
+  {
+   "cas": "Piège page courte AVEC une image (page scannée glissée dans un PDF à vrai texte, ancien cas 5/12 du lot 1 adapté).",
+   "attendu": "textePDFSansScan null ; rien rangé ; textes_non_lus 1 ; reprise-n1 « texte … absent ou incomplet » (à prouver).",
+   "piege": true
+  },
+  {
+   "cas": "Piège page entièrement vide (aucune lettre, aucune opération d'image).",
+   "attendu": "acceptée comme page blanche, texte rangé complet ; aucune lettre ajoutée.",
+   "piege": true
+  },
+  {
+   "cas": "Piège image dessinée par un motif de remplissage (TilingPattern) ou dans une forme (Form XObject), page courte.",
+   "attendu": "image détectée (liste du motif parcourue, forme dépliée) : null, rien rangé, textes_non_lus.",
+   "piege": true
+  },
+  {
+   "cas": "Piège image en ligne (BI … ID … EI), masque d'image ou image répétée / groupée par l'optimiseur de pdf.js, page courte.",
+   "attendu": "toutes ces opérations comptent comme image : null, rien rangé.",
+   "piege": true
+  },
+  {
+   "cas": "Piège page longue (≥ 40 lettres) qui porte aussi une image (logo du cabinet).",
+   "attendu": "acceptée comme aujourd'hui (règle texteVrai inchangée pour les pages longues).",
+   "piege": true
+  },
+  {
+   "cas": "Piège autres appelants de textePDF (lire_piece_jointe, boîte mail, compta, cibler).",
+   "attendu": "comportement identique au centime près : textePDF ni changé ni remplacé ailleurs ; tests existants verts sans modification.",
+   "piege": true
+  },
+  {
+   "cas": "Piège chaîne complète (comme M3 du lot 1) avec une page intercalaire courte sans image au milieu du détail.",
+   "attendu": "rangé par rangerPiecesEntite, relu par textePlaquette (complet, non tronqué), lu par sectionsDuDetail, jugé par jugerRepriseN1 : aucune ligne « texte … absent ou incomplet », montants repris égaux au dossier inventé.",
+   "piege": true
+  },
+  {
+   "cas": "Piège texte masqué (M1) ou contenant NUL dans un PDF désormais accepté.",
+   "attendu": "inchangé depuis le lot 1 : rien rangé (textes_masques / textes_non_lus), à prouver.",
+   "piege": true
+  },
+  {
+   "cas": "Piège journal public du robot.",
+   "attendu": "la ligne porte seulement des nombres (textes, textes_deja, textes_non_lus, textes_masques, textes_non_gardes) ; jamais de texte, nom de fichier ni montant ; absente pour les autres sortes.",
+   "piege": true
+  },
+  {
+   "cas": "Piège (avis M1) texte dessiné en tracés : page de moins de 40 lettres, sans image, qui porte un tracé (constructPath, remplissage ou trait, ex. chiffres vectorisés ou simple filet), un dégradé (shadingFill), un motif, une forme ou un setGState.",
+   "attendu": "page refusée : textePDFSansScan null, rien rangé, textes_non_lus 1 ; reprise-n1 « texte de la plaquette N-1 absent ou incomplet » (à prouver), jamais « repris » sur un texte où des lignes du détail pourraient manquer.",
+   "piege": true
+  },
+  {
+   "cas": "Piège (avis M1) page courte dont le contenu est dans une annotation ou un champ de formulaire (beginAnnotation dans la liste).",
+   "attendu": "page refusée : null, rien rangé, textes_non_lus.",
+   "piege": true
+  },
+  {
+   "cas": "Piège (avis M2) flux de contenu d'une page courte abîmé : pdf.js le sauterait en silence et la page paraîtrait blanche.",
+   "attendu": "ouverture avec stopAtErrors: true : erreur levée, null, rien rangé, textes_non_lus ; la vraie plaquette (31 pages) passe avec cette option (mesuré le 27/12).",
+   "piege": true
+  },
+  {
+   "cas": "Piège (avis M3) coût : getOperatorList appelé seulement pour les pages de moins de 40 lettres.",
+   "attendu": "test : sur un PDF de plusieurs pages longues et une courte, getOperatorList appelé une seule fois ; durée mesurée sur la vraie plaquette au relecteur : 150 à 400 ms en tout (texte compris) contre environ 260 ms pour le texte seul.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "unpdf lève, liste d'opérations d'une page illisible, page avec image et moins de 40 lettres, texte vide ou avec NUL : textePDFSansScan rend null (jamais des pages partielles), rien rangé, textes_non_lus compté et écrit au journal ; jeu liasse rangé comme avant ; reprise-n1 « texte … absent ou incomplet » : à prouver, jamais repris. Avis M1-M2 : page courte portant une opération hors de la liste fermée, ou flux de contenu illisible (stopAtErrors: true) = null, comme une image.",
+  "service_sature": "Lecture des clés texte ou écriture en échec (base saturée, 5xx), ou durée de lecture trop longue : comme au lot 1, garderTextes ne lève pas, textes_non_gardes compté et écrit au journal, ok / deja / écritures du jeu inchangés, nouvel essai au passage suivant (clé toujours absente) ; reprise-n1 à prouver entre-temps.",
+  "donnee_absente": "Plaquette absente, PDF > 3 Mo, doc d'origine ocr, plusieurs PDF : inchangé depuis le lot 1 : rien rangé ou textePlaquette null, reprise-n1 « à prouver » avec sa raison ; jamais un 0 ni un vert."
+ },
+ "effets_aval": "Aucun montant calculé ne change : seul le statut des lignes d'à-nouveau CHELSY 2025 (« repris-n-1 » au lieu de « à prouver ») et la condition PME « libéré » peuvent changer ; résultat, IS et totaux inchangés au centime (contrôle en ligne). FCI et toute entité dont le texte est déjà rangé : rien ne change. Autres appelants de textePDF : rien ne change.",
+ "avis_avant_code": {
+  "relecteur": "relecteur indépendant, avis avant code 27/12/2026 (chef de projet, lead développeur, expert-comptable)",
+  "verdict": "pro",
+  "avis": "Décisions. (1) Texte en tracés : règle sans seuil inventé : une page de moins de 40 lettres (seuil existant de texteVrai, inchangé) n'est acceptée que si toutes ses opérations sont dans une liste FERMÉE d'opérations de texte et d'état (liste écrite dans conception.regle) ; tout tracé, image, motif, forme, dégradé, annotation ou setGState la refuse. Liste fermée plutôt que liste d'images : les motifs et formes n'ont plus à être parcourus, une opération nouvelle de pdf.js refuse au lieu d'accepter. Mesuré sur la vraie page 19 : 15 showText et seulement des opérations de texte et d'état, aucun constructPath : acceptée ; la règle « aucune autre page ne manque » est écartée (ne protège rien). (2) Page entièrement vide acceptée, texte vide, si sa liste ne porte que des opérations de la liste fermée ; un texte entièrement vide reste refusé (contrôle existant texte.trim()). (3) Retour arrière accepté tel qu'écrit : la clé texte-piece est la copie fidèle du texte du PDF et reste ; son effacement est une écriture en base, accord de Franck par le coordinateur. (4) Coût mesuré (node local, unpdf 2.2.3, vraie plaquette 31 pages, 0,75 Mo) : texte seul 264 ms ; texte + getOperatorList des 31 pages 372 ms ; texte + getOperatorList de la seule page courte, stopAtErrors: true : 400 / 212 / 148 ms sur trois essais : coût négligeable sous maxDuration. (5) Noms d'entités, comptes et débuts d'empreinte : déjà publics sur main (fiche, essai et relecture du lot 1) ; aucun montant, nom de personne ni SIREN dans cette fiche : accepté. (6) Nom textePDFSansScan accepté, commentaire de la fonction disant la règle exacte (page courte = texte et état seulement). Autre chemin de faux « repris » cherché : reprise-n1 rend « repris » pour un compte seul dans sa case absent du détail (règle du lot reprise-n1-1, inchangée) ; un texte complet à tort le rendrait possible : c'est ce que M1-M2 ferment ; une page de 40 lettres ou plus en partie vectorisée reste acceptée comme aujourd'hui par textePDF (FAIBLE, contrôle en ligne case par case). GRAVE : 0. MOYEN (intégrés dans conception.regle, cas_reels et pannes) : M1 liste fermée au lieu de la seule détection d'images ; M2 ouverture avec stopAtErrors: true (sinon un flux abîmé donne une page blanche acceptée) ; M3 getOperatorList seulement pour les pages de moins de 40 lettres, test qui le prouve. FAIBLE : F1 police Type 3 (glyphes dessinés) non vue dans la liste : refuser si détectable, sinon l'écrire en sans_test ; F2 doc.destroy() après lecture (mémoire Vercel) ; F3 test de non-régression : textePDF rend toujours null pour une page courte sans image (autres appelants inchangés)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot plaquette-n1-texte-1 en ligne (origin/main 256089fb) ; passage en ligne 52157629531 et diagnostic a60955f94153d8cb0 faits (cause prouvée : page 19 de 13 lettres sans image)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "git diff --name-only origin/main...<branche> sur les 25 branches distantes les plus récentes (27/12) : aucune ne touche api/_pj.js, api/_compta_faits_entite.js, compta/preuves/pieces-entite.mjs ni tests/plaquette-n1-texte-*."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "PDF de la plaquette re-téléchargé par le serveur à chaque appel (déjà en mémoire) ; unpdf déjà présent (getResolvedPDFJS exporté, opérations d'image lues dans node_modules/unpdf/dist/pdfjs.mjs) : aucune bibliothèque ajoutée ; table qg_etat accessible au serveur."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Page scannée acceptée à tort (évité : toute opération d'image, motifs et formes compris, refuse la page courte ; tests par sorte d'image) ; autres lecteurs changés (évité : textePDF intact, nouvelle fonction) ; faux « repris » (reprise-n1 inchangé ; contrôle en ligne case par case contre la plaquette approuvée, retour arrière sinon) ; coût Vercel (une lecture par empreinte tant que le texte manque, durée mesurée en test) ; journal public (nombres seuls)."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du commit de code (avec sa propre fiche). La clé texte-piece:c167269e… rangée resterait et reprise-n1 continuerait à s'en servir : si une case reprise est fausse, la retirer de la base demande l'accord de Franck (écriture en base), à demander par le coordinateur ; aucune autre donnée modifiée, aucun jeu remplacé."
+  }
+ },
+ "controle_en_ligne_prevu": "Après la mise en ligne, lecture seule, sans rien modifier ni envoyer : passage du robot Journal entite=CHELSY pour 2025 ; journal du passage : ligne liasse avec les compteurs textes* (textes 1 attendu) ; SELECT par clé exacte texte-piece:c167269e% (complet true, tronque false, origine, longueur, sans lire ni recopier le texte) ; jeu:liasse-chelsy:2024 même clé ; jeu journal-chelsy:2025 actif : lignes 101300 / 106800 / 119000, 2033-A 120 / 132 / 134, 768000 / 518800 jugées sans « texte de la plaquette N-1 absent ou incomplet », chaque « repris-n-1 » égal à la plaquette approuvée ; résultat et IS 2025 égaux à ceux d'avant ; texte FCI (même « le ») et repris FCI inchangés."
+}
