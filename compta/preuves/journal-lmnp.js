@@ -18,14 +18,14 @@ import { impotsPayes } from './impots-payes.js';
 import { creditsPaypal } from './paypal-lien.js';
 import { comptePiece, contextePieces, erreursComptesPieces } from './compte-piece.js';
 import { attenteParCause, chargesParStatut, erreursSansJustificatif, jugeDecisions } from './sans-justificatif.js';
-import { jugeVirements } from './virements-internes.js';
+import { jugeVirements, REGLAGE_ILLISIBLE } from './virements-internes.js';
 import { PREFIXE_EXTOURNE, REGLEMENT, est408 } from './extournes-ouverture.js';
 import { codePieceAttendue } from './causes-pieces.js';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const ENTITES = req('../../config/journal-entites.json'), CONFIG = ENTITES.lmnp;
 /** @type {string} */ const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-20'; // lot g4-verdicts-1 : causes des lignes « pièce attendue »
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-21'; // lot g4-banque-2 : causes des lignes de banque à texte fixe
 /** lot A77g1 : ligne de charge sur un compte crédité par une extourne d'ouverture encore à prouver */
 const CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 const CODE = /^[A-Z0-9]{2,6}$/;
@@ -107,14 +107,19 @@ function trierBanque(/** @type {any[]} */ banque, /** @type {number} */ an, /** 
   return { imprimees, retenues, zeros, doubles: [...doubles].sort(parTexte), illisibles: parCanon(illisibles) };
 }
 
+// lot g4-banque-2 : codes (config/causes.json) des branches à texte fixe, tirés de la branche, jamais du texte relu
+const NON_FAIT = 'controle-non-fait';
+/** code d'un virement interne non apparié : texte par défaut ou réglage illisible = contrôle non fait ; tout autre texte du juge = inconnu */
+export const codeVirementInterne = (/** @type {string | null} */ raison) => (raison === null || raison === REGLAGE_ILLISIBLE ? NON_FAIT : 'cause-inconnue');
+
 /** classement d'une ligne : { entiere } (une seule unité #0), { parts } (carte détaillée) ou { raison } (à justifier) */
 function unitesDe(/** @type {any} */ l, /** @type {any[] | undefined} */ g) {
-  if (!g || !g.length) return { raison: 'ligne absente du classement' };
+  if (!g || !g.length) return { raison: 'ligne absente du classement', code: NON_FAIT };
   const ids = g.map((x) => String(x.id));
-  if (new Set(ids).size !== ids.length) return { raison: 'identifiant en double au classement' };
-  if (!g.every((x) => x.compte === l.compte && x.date === l.date && x.journal_ok === true && Number.isInteger(x.montant)) || g.reduce((s, x) => s + x.montant, 0) !== l.montant) return { raison: 'classement différent de la ligne imprimée (montant, date ou parts)' };
+  if (new Set(ids).size !== ids.length) return { raison: 'identifiant en double au classement', code: NON_FAIT };
+  if (!g.every((x) => x.compte === l.compte && x.date === l.date && x.journal_ok === true && Number.isInteger(x.montant)) || g.reduce((s, x) => s + x.montant, 0) !== l.montant) return { raison: 'classement différent de la ligne imprimée (montant, date ou parts)', code: NON_FAIT };
   if (g.length === 1 && ids[0].endsWith('#0')) return { entiere: g[0] };
-  if (!ids.every((i) => /#[1-9]\d*$/.test(i))) return { raison: 'classement différent de la ligne imprimée (numéros de parts)' };
+  if (!ids.every((i) => /#[1-9]\d*$/.test(i))) return { raison: 'classement différent de la ligne imprimée (numéros de parts)', code: NON_FAIT };
   return { parts: g.filter((x) => x.montant !== 0) };
 }
 
@@ -136,6 +141,8 @@ function reserveRegle(/** @type {any} */ liste, /** @type {string} */ regle) {
 function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   const { cfg, regles, prets, quotes, verdicts, unites, virements, blocage, extournees } = x, debit = u.montant < 0;
   const aJustifier = (/** @type {string} */ raison) => ({ contre: cfg.attente, prouve: false, raison, lib: A_JUSTIFIER });
+  // lot g4-banque-2 : champ codesBanque (lignes de banque entières seulement ; achatCarte ne lit que codes)
+  const aJustifierC = (/** @type {string} */ raison, code = NON_FAIT) => ({ ...aJustifier(raison), codesBanque: [code] });
   const vs = verdicts && verdicts.ok ? verdicts.parLigne.get(String(u.id)) || [] : [], v = vs.length === 1 ? vs[0] : null;
   if (u.statut === 'a-prouver') return aJustifier(u.raison || 'à prouver selon le classement');
   if (u.statut === 'annulee') {
@@ -146,7 +153,7 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
     // lot lmnp-attente-en-face-1 : l'autre ligne de la paire, pour la liste des annulations (seule source de la paire)
     return { contre: cfg.attente, prouve: ok, raison: ok ? null : 'annulation dont l\'autre ligne manque dans l\'exercice', lib: 'Opération annulée', ...(ok ? { annule: String(/** @type {any} */ (o).id) } : {}) };
   }
-  const prive = (/** @type {boolean} */ prouve) => ({ contre: cfg.exploitant, prouve, raison: prouve ? null : 'recette à justifier', lib: PRIVE });
+  const prive = (/** @type {boolean} */ prouve) => ({ contre: cfg.exploitant, prouve, raison: prouve ? null : 'recette à justifier', lib: PRIVE, ...(prouve ? {} : { codesBanque: ['nature-non-lue'] }) });
   if (u.statut === 'hors-lmnp' || u.statut === 'perso') return prive(debit);
   if (u.statut === 'piece-attendue' && x.retraitsPaypal.has(String(u.id))) return { ...prive(true), lib: `Virement du compte PayPal, opération ${x.retraitsPaypal.get(String(u.id))}` }; // lot PP4 : l'opération en face est écrite
   // lot g4-verdicts-1 : code de cause posé dans ce seul chemin (jamais tiré du statut relu après coup)
@@ -162,25 +169,25 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
     return { contre: p.compte, prouve: false, raison: [...reserves, non && `taxe foncière : ${non}`].filter(Boolean).join(' ; '), lib: null };
   }
   const r = regles.get(u.regle), k = (r && r.categorie) || {};
-  if (!coherent(u, r)) return aJustifier('classement différent des règles');
+  if (!coherent(u, r)) return aJustifierC('classement différent des règles');
   if (k.type === 'perso') return prive(debit || (r.sens === 'credit' && typeof k.raison === 'string' && k.raison !== ''));
   if (k.type === 'interne') { // lot A77vi : où est l'autre moitié (compta/preuves/virements-internes.js)
     const sort = virements.sort.get(String(u.id).replace(/#0$/, ''));
     if (sort === 'paire') return { contre: cfg.virement_interne, prouve: true, raison: null, lib: 'Virement entre comptes suivis' };
     if (sort === 'livret') return { contre: cfg.exploitant, prouve: true, raison: null, lib: 'Virement avec un livret de l\'exploitant' };
     if (sort === 'annule') return { contre: cfg.attente, prouve: true, raison: null, lib: 'Opération annulée' };
-    return { contre: cfg.exploitant, prouve: false, raison: virements.raison || 'virement interne : compte en face absent', lib: 'Virement interne' };
+    return { contre: cfg.exploitant, prouve: false, raison: virements.raison || 'virement interne : compte en face absent', lib: 'Virement interne', codesBanque: [codeVirementInterne(virements.raison)] };
   }
   if (k.type === 'pret') {
     const p = prets.get(k.pret);
-    if (!p) return aJustifier('prêt inconnu');
-    if (p.illisible) return aJustifier('comptes du prêt illisibles');
-    if (!(p.comptes || []).length) return { contre: cfg.exploitant, prouve: false, raison: 'prêt hors bilan', lib: 'Prêt hors bilan' };
-    if (p.comptes.length > 1) return aJustifier('prêt à plusieurs comptes');
+    if (!p) return aJustifierC('prêt inconnu');
+    if (p.illisible) return aJustifierC('comptes du prêt illisibles');
+    if (!(p.comptes || []).length) return { contre: cfg.exploitant, prouve: false, raison: 'prêt hors bilan', lib: 'Prêt hors bilan', codesBanque: [Array.isArray(p.comptes) ? 'autre-regime' : NON_FAIT] }; // comptes: [] déclaré ; champ absent : contrôle non fait
+    if (p.comptes.length > 1) return aJustifierC('prêt à plusieurs comptes', 'detail-a-sortir');
     return { contre: p.comptes[0], prouve: false, raison: 'échéance entière : intérêts, assurance et part privée à sortir depuis l\'échéancier', lib: null, pret: k.pret };
   }
-  if (k.type === 'intermediaire') return Object.hasOwn(cfg.intermediaires, k.source) ? { contre: cfg.intermediaires[k.source], prouve: false, raison: 'relevé de l\'intermédiaire à lettrer', lib: null, aLettrer: true } : aJustifier('intermédiaire sans compte');
-  if (k.type !== 'lmnp' || !k.compte) return aJustifier('règle sans compte');
+  if (k.type === 'intermediaire') return Object.hasOwn(cfg.intermediaires, k.source) ? { contre: cfg.intermediaires[k.source], prouve: false, raison: 'relevé de l\'intermédiaire à lettrer', lib: null, aLettrer: true, codesBanque: [NON_FAIT] } : aJustifierC('intermédiaire sans compte');
+  if (k.type !== 'lmnp' || !k.compte) return aJustifierC('règle sans compte');
   /** @type {string[]} */ const raisons = [];
   if (blocage && /^[267]/.test(k.compte)) raisons.push(blocage);
   if (extournees.has(String(k.compte))) raisons.push(CHARGE_EXTOURNEE);
@@ -372,15 +379,16 @@ function construire(/** @type {any} */ e) {
   const pretsDe = (/** @type {any} */ l) => new Set((parLigne.get(cleDe(l)) || []).map((y) => { const k = (regles.get(y.regle) || {}).categorie; return k && k.type === 'pret' ? k.pret : null; }).filter(Boolean));
   const lettres = new Set(Array.isArray(e.lettres) ? e.lettres : []);
   /** @type {Map<string, { autre: string, compte: string }>} */ const annulees = new Map();
-  /** @type {Map<string, string[]>} */ const codesParSource = new Map();
+  /** @type {Map<string, string[]>} */ const codesParSource = new Map(), /** @type {Set<string>} */ codesBanque = new Set();
   for (const { l, u } of jugees) {
-    const c0 = u.raison ? { contre: cfg.attente, prouve: false, raison: u.raison, lib: A_JUSTIFIER } : u.entiere ? x.decisions.contrepartie(u.entiere, l.date) || contrepartie(u.entiere, x) : { contre: cfg.carte, prouve: true, raison: null, lib: 'Prélèvement de la carte' };
+    const c0 = /** @type {any} */ (u.raison ? { contre: cfg.attente, prouve: false, raison: u.raison, lib: A_JUSTIFIER, codesBanque: [u.code] } : u.entiere ? x.decisions.contrepartie(u.entiere, l.date) || contrepartie(u.entiere, x) : { contre: cfg.carte, prouve: true, raison: null, lib: 'Prélèvement de la carte' });
     // lot A77ls : virement d'une plateforme lettré avec son document déjà relié (lettrage-statut.js) ; aucune autre raison n'est levée
     const lettre = c0.aLettrer === true && lettres.has(cleDe(l)), c = lettre ? { ...c0, prouve: true, raison: null } : c0;
     // lot lmnp-attente-en-face-1 : ligne entière au compte d'attente par le chemin « annulée » (jamais une décision, une part de carte ni une ligne en double)
     if (u.entiere && c.annule && c.contre === cfg.attente && c.annule.endsWith('#0') && !tri.doubles.includes(cleDe(l))) annulees.set(cleDe(l), { autre: c.annule.replace(/#0$/, ''), compte: l.compte });
     lignes.push({ id: cleDe(l), compte: l.compte, date: l.date, montant: l.montant, libelle: c.lib || l.libelle, regle: null, contre: c.contre, statut: c.prouve ? 'reliee' : 'a-prouver', raison: c.raison });
     if (!c.prouve && c.codes) codesParSource.set(cleDe(l), c.codes); // lot g4-verdicts-1 : posés après le moteur (il ne les recopie pas pour la banque)
+    else if (!c.prouve && c.codesBanque) { codesParSource.set(cleDe(l), c.codesBanque); codesBanque.add(cleDe(l)); } // lot g4-banque-2
     // toute ligne qui porte la règle d'un prêt compte, même « à prouver » : un crédit ou un deuxième débit n'est jamais ignoré
     for (const id of pretsDe(l)) echeances.push({ id: cleDe(l), pret: id, date: l.date, montant: l.montant, ecrite: c.pret === id, libelle: l.libelle, compte: l.compte });
     if (l.montant > 0 && !c0.prouve) creditsAProuver.push({ id: cleDe(l), montant: l.montant, date: l.date, libelle: l.libelle }); // lot A77m : id = retrait d'un crédit apparié ; date et libellé : virement d'un tiers ; lot A77ls : un crédit lettré y reste, le doute d'une échéance rendue aussi
@@ -400,7 +408,12 @@ function construire(/** @type {any} */ e) {
   for (const { l, u } of zeros) if (u.raison || u.parts) for (const id of pretsDe(l)) pretsDouteux.set(String(id), 'part d\'un prélèvement de carte à zéro');
   const achats = propres.length, prets = partagePrets({ an, cfg, prets: declares, lignes: echeances, creditsAProuver, pretsDouteux, biensQuotePart, comptesOuverts: new Set(ouv.map((o) => String(o.compte))), soldesOuverts: ouvertures ? soldesAn : null, tableaux, lus, quotesParts: cfgClassement.quotesParts, blocage: blocagePrets });
   propres.push(...prets.od);
-  for (const l of lignes) if (prets.partagees.has(l.id)) Object.assign(l, { statut: 'reliee', raison: null }); else if (prets.raisons.has(l.id)) l.raison = `${l.raison} ; ${prets.raisons.get(l.id)}`;
+  for (const l of lignes) if (prets.partagees.has(l.id)) Object.assign(l, { statut: 'reliee', raison: null }); else if (prets.raisons.has(l.id)) {
+    l.raison = `${l.raison} ; ${prets.raisons.get(l.id)}`;
+    // lot g4-banque-2 : raison complétée par un texte sans code de ce lot ; jamais sur les causes de g4-verdicts-1 ni l'échéance entière
+    const cs = codesParSource.get(l.id);
+    if (cs && codesBanque.has(l.id) && !cs.includes('cause-inconnue')) codesParSource.set(l.id, [...cs, 'cause-inconnue']);
+  }
   const comptes = Object.keys(cfg.comptes).sort(parTexte);
   for (const id of comptes) { const s = (soldesOuverture || {})[id]; if (Number.isInteger(s) && s !== 0) propres.push(passage(cfg, id, `${an}-01-01`, s, 'Solde d\'ouverture du compte suivi', `passage-ouverture|${id}`)); }
   // écritures reçues : une source en double, absente ou déjà prise n'est jamais écrite

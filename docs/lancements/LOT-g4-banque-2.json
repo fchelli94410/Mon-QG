@@ -1,0 +1,139 @@
+{
+  "lot": "g4-banque-2",
+  "demande": [
+    "Étape 77, morceau g4, deuxième petit lot (ordre du coordinateur du 27/12, suite de g4-verdicts-1) : poser causes [{ code, ref }] (liste fermée config/causes.json) sur les lignes de banque entières du journal LMNP dont le signal « à prouver » vient d'une branche à texte fixe de compta/preuves/journal-lmnp.js : unitesDe (ligne absente du classement, identifiant en double, classement différent de la ligne imprimée), contrepartie (classement différent des règles, recette à justifier, virement interne non apparié, prêt inconnu, comptes du prêt illisibles, prêt à plusieurs comptes, prêt hors bilan, relevé de l'intermédiaire à lettrer, intermédiaire sans compte, règle sans compte) ; les autres chemins (règle LMNP et ses réserves, pièce reliée, annulée, a-prouver du classement, échéance entière de prêt, décisions, parts de carte, OD, plateformes) restent sans causes, comme avant : lots suivants",
+    "Code tiré de la branche qui pose le signal, jamais du texte assemblé relu : unitesDe rend un code avec sa raison ; contrepartie rend un champ codesBanque distinct du champ codes de g4-verdicts-1, que achatCarte ne lit pas : les codes de ce lot ne vont que sur les lignes de banque entières (boucle des lignes jugées), jamais sur un achat de carte ; table : ligne absente du classement, identifiant en double, classement différent de la ligne imprimée (montant, date, parts ou numéros), classement différent des règles, prêt inconnu, comptes du prêt illisibles, intermédiaire sans compte, règle sans compte = controle-non-fait ; prêt à plusieurs comptes = detail-a-sortir (le partage des prêts répète alors son refus : la ligne a detail-a-sortir puis cause-inconnue, les deux bloquent) ; règle sans compte couvre aussi tout type de règle non prévu (ex. piece avec un statut classee) ; recette à justifier (crédit sur une unité perso ou hors LMNP, ou règle perso au crédit sans raison écrite) = nature-non-lue ; virement interne non apparié : texte par défaut « compte en face absent » ou réglage des virements illisible (REGLAGE_ILLISIBLE exporté de virements-internes.js) = controle-non-fait, tout autre texte du juge des virements = cause-inconnue (garde : jugeVirements ne rend aujourd'hui que null ou REGLAGE_ILLISIBLE ; un test compte les « raison: » de virements-internes.js et casse si ce nombre change, et la table texte → code est une petite fonction exportée testée seule) ; prêt hors bilan : branche « comptes vides » de la config de classement (comptes: [] déclaré) = autre-regime, sans dire qu'une décision de l'exercice s'applique (le code ne la lit pas ; les deux codes bloquent), champ comptes absent ou non liste = controle-non-fait ; relevé de l'intermédiaire à lettrer = controle-non-fait",
+    "ref = cleDe(l), source de l'écriture de banque, jamais vide ; causes posées après le moteur sur la contrepartie, seulement si le statut final est « a-prouver » (une ligne lettrée ou partagée par les prêts n'en a aucune) ; ligne déjà codée par ce lot dont la raison est complétée par le partage des prêts (raisons de journal-prets.js) : cause-inconnue ajoutée après le code de la branche, jamais un code de prêt deviné ; jamais ajoutée à une ligne sans code de ce lot (échéance entière) ni aux causes de g4-verdicts-1 ; ordre fixe : code de la branche puis cause-inconnue, sans doublon (une seule cause-inconnue si la branche l'a déjà donnée) ; VERSION_JOURNAL_LMNP montée d'un cran (VERSION_BRANCHEMENT inchangé, VERSIONS de api/_compta_journal_lmnp.js contient déjà VERSION_JOURNAL_LMNP) ; lignes de test changées : seulement la version du journal dans tests/compta-lotA77g1.test.js:74, tests/compta-lotA77n.test.js:93 et tests/lmnp-attente-en-face-1.test.js:227 ; et tests/compta-lotA77ls.test.js:48 (sansStatuts retire aussi causes : une ligne lettrée perd la cause « relevé à lettrer » en même temps que son statut et sa raison, comportement voulu par ce lot ; la ligne lettrée sans cause est testée dans tests/g4-banque-2.test.js)"
+  ],
+  "existant": "1er avis avant code « non » (achatCarte recopiait les codes, prêt sans champ comptes, cas impossible du hors bilan partagé, cause-inconnue limitée aux lignes de ce lot) pris en compte ; lot g4-verdicts-1 sur main (compta/preuves/causes-pieces.js, champ codes de la branche « pièce attendue », pose après le moteur dans construire) : même mécanisme ; config/causes.json (19 codes) ; compta/preuves/causes.js ; journal-lmnp.js › unitesDe (l. 110), contrepartie (l. 136-200), boucle des lignes jugées (l. ~375), pose (l. ~435) ; virements-internes.js › REGLAGE_ILLISIBLE ; journal-prets.js › partagePrets (partagees, raisons) ; lot g4-prets-1 (fil FCI) a posé les causes des écritures EP, pas des lignes de banque ; mesure : refaire-zero/preparation/action-77-g4-mesure.md",
+  "preuve_de_fin": "Tests à 0 échec (un par ligne de la table, par piège et par panne, écrits avant le code) ; égalité de tous les journaux rendus par les tests hors causes (copie hors dépôt du script d'égalité) ; essai sur les vraies lignes 2025 de ces branches (base lue en lecture seule) : chaque ligne a une cause, codes comptés sans nombre réel dans le dépôt",
+  "cas_reels": [
+    {
+      "cas": "Crédit sur une ligne classée perso ou hors LMNP, « recette à justifier » (cas fréquent en 2025)",
+      "attendu": "nature-non-lue, ref = source de l'écriture de banque",
+      "piege": false
+    },
+    {
+      "cas": "Débit sur une ligne perso : prouvé contre le 108",
+      "attendu": "aucune cause (ligne prouvée)",
+      "piege": true
+    },
+    {
+      "cas": "Virement interne dont l'autre moitié manque, texte par défaut",
+      "attendu": "controle-non-fait",
+      "piege": false
+    },
+    {
+      "cas": "Virement interne apparié, vers un livret ou annulé",
+      "attendu": "aucune cause (prouvé)",
+      "piege": true
+    },
+    {
+      "cas": "Réglage des virements illisible (REGLAGE_ILLISIBLE) ; autre texte rendu par le juge des virements",
+      "attendu": "controle-non-fait ; autre texte : cause-inconnue",
+      "piege": true
+    },
+    {
+      "cas": "Virement d'une plateforme à lettrer, relevé de l'intermédiaire à lettrer",
+      "attendu": "controle-non-fait",
+      "piege": false
+    },
+    {
+      "cas": "Même virement lettré avec son document (lettrage-statut.js)",
+      "attendu": "aucune cause : la ligne passe prouvée",
+      "piege": true
+    },
+    {
+      "cas": "Échéance d'un prêt hors bilan (prêt sans compte)",
+      "attendu": "autre-regime",
+      "piege": false
+    },
+    {
+      "cas": "Prêt déclaré sans champ comptes (donnée absente)",
+      "attendu": "controle-non-fait, jamais autre-regime",
+      "piege": true
+    },
+    {
+      "cas": "Prêt à plusieurs comptes ou comptes illisibles : le partage des prêts refuse et ajoute son texte à la raison",
+      "attendu": "detail-a-sortir (ou controle-non-fait) puis cause-inconnue",
+      "piege": true
+    },
+    {
+      "cas": "Ligne absente du classement ou classement différent, dont le classement porte une règle de prêt : raison complétée par le partage (débit pas écrit à son compte, aucune échéance ce jour-là)",
+      "attendu": "controle-non-fait puis cause-inconnue",
+      "piege": true
+    },
+    {
+      "cas": "Achat de carte classé perso au crédit (remboursement), interne, prêt ou intermédiaire",
+      "attendu": "aucune cause de ce lot (achats de carte hors lot)",
+      "piege": true
+    },
+    {
+      "cas": "Échéance entière d'un prêt au bilan, partagée ou non par journal-prets.js",
+      "attendu": "aucune cause de ce lot (chemin échéance entière, hors lot)",
+      "piege": true
+    },
+    {
+      "cas": "Prêt inconnu, comptes du prêt illisibles, intermédiaire sans compte, règle sans compte, classement différent des règles",
+      "attendu": "controle-non-fait",
+      "piege": false
+    },
+    {
+      "cas": "Prêt à plusieurs comptes",
+      "attendu": "detail-a-sortir",
+      "piege": false
+    },
+    {
+      "cas": "Ligne absente du classement, identifiant en double au classement, classement différent de la ligne imprimée (montant, date, parts ou numéros)",
+      "attendu": "controle-non-fait",
+      "piege": false
+    },
+    {
+      "cas": "Unité a-prouver du classement (raison venue du classement), ligne à règle LMNP avec réserves, pièce reliée, annulée, décision, part de carte",
+      "attendu": "aucune cause de ce lot (inchangé)",
+      "piege": true
+    },
+    {
+      "cas": "Ligne « pièce attendue » (lot g4-verdicts-1)",
+      "attendu": "causes du lot g4-verdicts-1 inchangées",
+      "piege": true
+    },
+    {
+      "cas": "Vraies lignes 2025 de ces branches (base du dernier passage, lecture seule)",
+      "attendu": "chaque ligne de ces branches a une cause, aucune autre ligne nouvelle n'en a",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "texte du juge des virements non prévu : cause-inconnue (bloque), jamais un code deviné ; unité ou règle illisible : déjà « classement différent des règles », controle-non-fait",
+    "service_sature": "sans objet : fonctions pures, sans réseau",
+    "donnee_absente": "classement ou réglage absent : branches « ligne absente du classement » ou réglage illisible, controle-non-fait ; config/causes.json illisible : erreur au chargement de compta/preuves/causes.js (inchangé)"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant a3734b0a5b6ea52c9 (2e avis ; le 1er, a4b0b431ec9f4a470, était non)",
+    "verdict": "pro",
+    "avis": "Fiche complète pour coder proprement. Le champ codesBanque, distinct du champ codes que recopie achatCarte, ferme la fuite vers les achats de carte. La pose après le moteur, seulement sur le statut final « a-prouver », exclut les lignes lettrées et partagées, paires ECHE comprises. La cause-inconnue est ajoutée après le code de la branche quand le partage des prêts complète la raison, et jamais aux causes de g4-verdicts-1 ni à l'échéance entière. Les codes ont un sens comptable défendable et bloquent tous. Réserves réglées avant le commit de la fiche : le prêt hors bilan ne prétend plus appliquer une décision de l'exercice, cause-inconnue est dédoublonnée, et le texte inattendu du juge des virements est gardé par une table exportée et un comptage des sorties de virements-internes.js."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "g4-verdicts-1 et g4-prets-1 sur main (c31aceb3) ; causes.json et causes.js sur main"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "journal-prets.js rendu libre par le fil FCI (27/12) ; aucun autre lot connu sur journal-lmnp.js ; à revérifier sur origin avant le commit du code"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "base-journal-lmnp:2025 lisible en SQL, lecture seule, pour l'essai"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "changer un statut, une raison ou la balance : égalité des journaux d'essai hors causes ; code deviné : code rendu par la branche seule, texte étranger = cause-inconnue ; recette gelée ce soir : lot préparé sans envoi"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot (fiche propre) ; causes seulement ajoutées"
+    }
+  }
+}
