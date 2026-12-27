@@ -57,6 +57,14 @@ function periodesImprimees(/** @type {any} */ p, /** @type {string} */ t) {
   return [...new Set(l)];
 }
 
+/** mois des dates d'une période, même à cheval : sert seulement à savoir si un papier illisible touche l'exercice (du-au : tous les mois couverts, 24 au plus) */
+function moisCites(/** @type {any} */ p, /** @type {string} */ t) {
+  return [...new Set([...t.matchAll(new RegExp(p.motif, 'gm'))].flatMap((m) => {
+    const n = m.slice(1).map(Number), rang = (/** @type {number} */ i) => n[i + 1] * 12 + n[i] - 1, fin = p.lire === 'du-au' ? rang(4) : rang(1);
+    return Array.from({ length: Math.min(24, Math.max(1, fin - rang(1) + 1)) }, (_, k) => `${Math.floor((rang(1) + k) / 12)}-${deux((rang(1) + k) % 12 + 1)}`);
+  }))];
+}
+
 /**
  * Nature d'un papier pour une source : « oui » avec sa période imprimée, « autre » (papier d'une autre nature), « illisible » (à prouver).
  * @param {string} texte texte « -layout » @param {{ regle: any, autres: any[] }} regles @param {string} nom
@@ -68,7 +76,7 @@ export function identifier(texte, regles, nom, ancien = '') {
   const t = aplatir(texte), { regle } = regles;
   if (!t.trim()) return { nature: 'illisible', raison: 'papier sans texte lisible' };
   if (!reconnu(regle, t)) return ancien && new RegExp(ancien).test(nom) && !regles.autres.some((x) => reconnu(x, t)) ? { nature: 'illisible', raison: 'en-tête non reconnu' } : { nature: 'autre' };
-  const l = periodesImprimees(regle.periode, t), p = l[0], imprimees = /** @type {string[]} */ (l.filter(Boolean));
+  const l = periodesImprimees(regle.periode, t), p = l[0], imprimees = regle.periode.lire === 'mois-lettres' ? /** @type {string[]} */ (l.filter(Boolean)) : moisCites(regle.periode, t);
   // un PDF qui réunit deux papiers mêlerait deux lots ou deux mois sous une seule période : jamais lu
   if (regle.uniques.some((/** @type {string} */ m) => fois(m, t) !== 1) || regles.autres.some((x) => reconnu(x, t))) return { nature: 'illisible', raison: 'plusieurs papiers réunis dans le même PDF', imprimees };
   if (l.length !== 1 || !p) return { nature: 'illisible', raison: 'période imprimée absente, double ou impossible', imprimees };

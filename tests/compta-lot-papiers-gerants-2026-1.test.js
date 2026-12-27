@@ -140,6 +140,9 @@ test('rangement : autre année, nom changé, règles changées', async () => {
   const c = banc(RECAP), m = [pap('a', '2025-11 - Baltard.pdf', recap())]; assert.equal((await c.passe(m)).papiers.illisibles, 1); assert.match(raisons(await c.jeu())[0], /autre mois/); assert.equal(juge(RECAP, m).illisibles, 1);
   // PDF qui réunit deux mois, dont un de l'exercice, au nom de l'année suivante : à prouver des deux côtés
   const g = banc(STUDIO), h = [pap('a', '2027-01-10 - CRG.pdf', studio('DÉCEMBRE 2026') + studio('JANVIER 2027'))]; assert.equal((await g.passe(h)).papiers.illisibles, 1); assert.equal(juge(STUDIO, h).illisibles, 1);
+  for (const [du, au, dit] of /** @type {[string, string, number][]} */ ([['01/10/2026', '31/12/2026', 1], ['01/12/2026', '31/01/2027', 1], ['01/12/2025', '31/01/2027', 1], ['01/01/2027', '31/03/2027', 0]])) {
+    const q = banc(HAVRE), t = [pap('a', '2027-01 - Poulet.pdf', havre(du, au))]; assert.equal((await q.passe(t)).papiers.illisibles, dit, `${du} ${au}`); assert.equal(juge(HAVRE, t).illisibles, dit, `juge ${du} ${au}`);
+  }
   assert.match((await banc(STUDIO).passe([], { precedente: [pap('a', 'CRG_26-01.pdf', '')] })).erreur, /manque dans l'envoi/, 'année dite sans date en tête');
   const p = { ...pap('p', `2026-04 - Baltard - CRG détail lot ${LOT} - avril.pdf`, '') }, q = await banc(STUDIO).passe([], { precedente: [p, { ...p, id: 'q', nom: p.nom.replace('2026', '2025') }] });
   assert.match(q.erreur, /manque dans l'envoi/, 'papier 2026 rangé dans le dossier 2025 : demandé');
