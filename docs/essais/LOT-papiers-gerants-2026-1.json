@@ -1,0 +1,81 @@
+{
+ "lot": "papiers-gerants-2026-1",
+ "code": "57a94ef69fa0c402a61a3cd50686fce1add5824f",
+ "cas": [
+  {
+   "cas": "Compte rendu du studio sous un nom nouveau, ou sans le nom du gérant",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « en-tête » et « règles » : noms nouveaux ouverts et lus au mois imprimé ; même tri essayé à part sur 13 vrais papiers 2026, tous au bon endroit et au bon mois"
+  },
+  {
+   "cas": "Compte rendu du studio qui porte le nom du récapitulatif, et l'inverse",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « en-tête » : dans les deux sens"
+  },
+  {
+   "cas": "Compte rendu d'un autre lot, ou numéro de lot plus long qui commence pareil",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « en-tête » : autre lot et numéro plus long = « autre » ; « plusieurs papiers réunis » : un PDF qui réunit le studio et un autre lot est à prouver, jamais lu"
+  },
+  {
+   "cas": "Relevé nommé décembre, imprimé novembre",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « rangement : relevé nommé décembre » : rangé en novembre, décembre dit absent"
+  },
+  {
+   "cas": "Facture d'artisan ou régularisation de syndic nommée « relevé de gérance »",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « rangement : relevé nommé décembre » : compté « autre », aucune ligne"
+  },
+  {
+   "cas": "Trois copies aux mêmes octets, et une copie aux octets différents mais au même texte",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « rangement : bon mois » : deux copies dites, un seul loyer ; original supprimé, aucune relecture, mêmes totaux"
+  },
+  {
+   "cas": "Deux textes différents pour le même mois (rectificatif)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « rangement et juge : rectificatif » : le jeu compte le premier, le 2e à prouver ; plus prudent que prévu chez le juge, qui n'en compte aucun et le dit"
+  },
+  {
+   "cas": "Récapitulatif dont la date imprimée est d'un autre mois que son nom, ou dont le nom ne dit aucun mois",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « période » et « rangement : autre année » : à prouver, même quand le nom dit une autre année"
+  },
+  {
+   "cas": "Papier de décembre rangé dans le dossier de l'année suivante ; dossier suivant absent",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « liste » et « rangement : autre année » : lu en décembre ; dossier suivant absent permis, pas dit introuvable"
+  },
+  {
+   "cas": "Papier de 2025 rangé dans le dossier 2026, ou papier 2027 dans le dossier 2027",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « rangement : autre année » : trois papiers hors exercice en trace, aucune ligne"
+  },
+  {
+   "cas": "Papier renommé après lecture, même date de modification",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « rangement : autre année » : seul le papier renommé est relu"
+  },
+  {
+   "cas": "Deuxième passage sans changement ; règles de tri changées",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « rangement : bon mois » : 2e passage sans lecture ni écriture ; « rangement : autre année » : règles changées, tout relu"
+  },
+  {
+   "cas": "Période imprimée absente, impossible, double ou sur deux mois",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « période » : absente, impossible, double, à cheval = à prouver. Limite : une période de plusieurs mois au nom d'une autre année est écartée sans être dite, les mois restent dits absents"
+  },
+  {
+   "cas": "Tous les papiers écartés",
+   "conforme": true,
+   "resultat": "tests/compta-lot-papiers-gerants-2026-1.test.js, « pannes » : jeu sans ligne, douze mois absents, aucune pièce chez le juge, écart du robot"
+  },
+  {
+   "cas": "Passage 2025, dossier 2026 plein de noms nouveaux",
+   "conforme": true,
+   "resultat": "Robot entier, ancien et nouveau code devant le même OneDrive simulé, année 2025, dossier 2026 plein de noms nouveaux : mêmes appels, mêmes sorties, six jeux identiques ; tests/compta-lot-papiers-gerants-2026-1.test.js, « 2025 » : aucune clé neuve"
+  }
+ ]
+}
