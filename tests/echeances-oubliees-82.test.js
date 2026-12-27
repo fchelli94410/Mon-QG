@@ -62,13 +62,14 @@ test('lot 82 : « sans objet » sans recalcul gardé seulement avec une preuve l
   for (const id of ['2777-dec-fci-2026', 'das2-lmnp-2026']) {
     const e = (/** @type {any} */ preuveSansObjet) => ({ ...ligne(id), applicabilite: 'sans objet', raison: 'aucun versement', ...(preuveSansObjet === undefined ? {} : { preuveSansObjet }) });
     const source = 'journal de décembre, comptes 455 et 457';
-    for (const faux of [undefined, null, {}, { source }, { lu: '2027-01-05' }, { source: '  ', lu: '2027-01-05' }, { source, lu: '05/01/2027' }, { source, lu: '2027-02-30' }, { source, lu: '2027-13-01' }]) {
+    for (const faux of [undefined, null, {}, { source }, { lu: '2027-01-05' }, { source: '  ', lu: '2027-01-05' }, { source, lu: '05/01/2027' }, { source, lu: '2027-02-30' }, { source, lu: '2027-13-01' }, { source, lu: '2026-12-31' }, { source, lu: 20270105 }]) {
       const x = applicabiliteRecalculee(e(faux));
       assert.equal(x.applicabilite, 'à confirmer', JSON.stringify(faux)); assert.match(x.raison, /preuve/);
       assert.equal(x.date, ligne(id).date);
     }
     const bon = e({ source, lu: '2027-01-05' });
     assert.equal(applicabiliteRecalculee(bon).applicabilite, 'sans objet');
+    assert.equal(applicabiliteRecalculee({ ...e(undefined), obligation: 'tva' }).applicabilite, 'à confirmer', 'la garde vaut pour toute obligation');
     const r = vue({ ...CALENDRIER, echeances: [bon] });
     assert.deepEqual([r.sansObjet.map((/** @type {any} */ x) => x.id), r.aRappeler.filter((/** @type {any} */ x) => x.id === id)], [[id], []]);
   }
@@ -106,7 +107,7 @@ test('lot 82 : périodes échues et numéro de TVA : sans date inventée, dits �
   for (const id of TVA_SANS_DATE) { assert.ok(!('date' in ligne(id)), id); assert.ok(dits.includes(id), id); }
   const e = ligne('tva-lmnp-echues-2026');
   assert.match(e.quoi, /régulariser.*décision de l’utilisateur/);
-  assert.match(e.raison, /octobre et novembre.*mensuel/); assert.match(e.raison, /2025.*jamais déclarée/); assert.match(e.raison, /avant 2025.*pas examinées/);
+  assert.match(e.raison, /octobre et novembre.*mensuel/); assert.match(e.raison, /pour 2025.*même décision/); assert.match(e.raison, /avant 2025.*pas examinées/);
   const n = ligne('tva-lmnp-numero-2026');
   assert.match(n.quoi, /sans attendre/); assert.match(n.source, /286 ter/); assert.match(n.source, /BOI-TVA-DECLA-20-10-20 § 40 et 80/);
 });
