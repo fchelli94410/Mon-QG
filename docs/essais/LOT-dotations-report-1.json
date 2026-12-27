@@ -1,11 +1,11 @@
 {
   "lot": "dotations-report-1",
-  "code": "0b740babdcccdbea55c33075f18dcb9be5851c3d",
+  "code": "38a8f7dd1737b6c5460168800d2c2d6ff5b1063e",
   "cas": [
     {
       "cas": "Vraie ligne entrée avant N-1, amortie toute l'année N (ni début ni fin dans l'année)",
       "conforme": true,
-      "resultat": "Essai sur le vrai tableau au 31/12/2025 et la vraie ouverture 2026 (copie hors dépôt, effacée après ; tableau repris sans raison, chaque compte égal) : les lignes pleines déjà en cours en 2025 ont une dotation 2026 égale à celle de 2025 au centime, statut « a-prouver », raison « base-reprise-n-1 » seule ; test DR1-1"
+      "resultat": "Essai sur le vrai tableau au 31/12/2025 et la vraie ouverture 2026 (copie hors dépôt, effacée après ; tableau repris sans raison, chaque compte égal) : les lignes pleines déjà en cours en 2025 ont une dotation 2026 égale à celle de 2025 au centime, statut « a-prouver », raison « base-reprise-n-1 » seule ; test DR1-1 ; après correctifs de relecture, mesuré en base : 0 durée non entière, 0 compte d'ouverture non numérique, 0 sortie sans date, donc mêmes résultats ; limite « controle-par-compte » recopiée (DR1-9)"
     },
     {
       "cas": "Vraies lignes déjà entièrement amorties fin N-1 (reste 0)",
@@ -35,12 +35,12 @@
     {
       "cas": "Ligne du tableau illisible (valeur, cumul, durée ou date)",
       "conforme": true,
-      "resultat": "Vraie ligne rendue illisible (durée 0) : dotation null, raison « ligne-illisible », total null ; test DR1-7"
+      "resultat": "Vraie ligne rendue illisible (durée 0) : dotation null, raison « ligne-illisible », total null ; test DR1-7 ; durée non entière (2,5 ans, 1e-9) : « ligne-illisible », total null (test DR1-9)"
     },
     {
       "cas": "Année bissextile N avec une ligne dont la durée finit pendant N",
       "conforme": true,
-      "resultat": "Données inventées (aucun exercice bissextile réel avant 2028) : 366 jours, plafonnée au reste exact ; test DR1-3"
+      "resultat": "Données inventées (aucun exercice bissextile réel avant 2028) : 366 jours, plafonnée au reste exact ; test DR1-3 ; un bien entré avant N a la même dotation pleine qu'en année de 365 jours (366/366), le nombre de jours ne change rien pour ces lignes : test DR1-10"
     },
     {
       "cas": "Terrains du tableau repris",
@@ -55,17 +55,17 @@
     {
       "cas": "Sorties N-1 avec un élément illisible (non objet)",
       "conforme": true,
-      "resultat": "Sorties [null, 5] : tableau repris, limite « sorties-n-1-non-lues », aucune sortie lue ; test TR1-11"
+      "resultat": "Sorties [null, 5] : tableau repris, limite « sorties-n-1-non-lues », aucune sortie lue ; test TR1-11 ; sortie sans date ({}) : non lue (TR1-12)"
     },
     {
       "cas": "Compte de l'ouverture non numérique (espace, lettre) ou an non entier",
       "conforme": true,
-      "resultat": "Compte avec espace : « ouverture-illisible » ; an '2026' (texte) : « an-illisible » ; test TR1-11"
+      "resultat": "Compte avec espace : « ouverture-illisible » ; an '2026' (texte) : « an-illisible » ; test TR1-11 ; compte auxiliaire alphanumérique hors classe 2 accepté, classe 2 non numérique refusée (TR1-12) ; an non entier dans dotationsReportees : « an-illisible » (DR1-9)"
     },
     {
       "cas": "Ligne dont début + durée tombe avant le 01/01/N mais dont le reste à amortir est supérieur à 0 (arrondi du cabinet, durée changée)",
       "conforme": true,
-      "resultat": "Données inventées (aucune vraie ligne dans ce cas) : dotation null, raison « duree-depassee-reste-non-nul », total null, autres lignes gardées ; test DR1-4"
+      "resultat": "Données inventées (aucune vraie ligne dans ce cas) : dotation null, raison « duree-depassee-reste-non-nul », total null, autres lignes gardées ; test DR1-4 ; durée non entière finie avant N : « ligne-illisible », jamais une annuité (DR1-9)"
     },
     {
       "cas": "Ligne illisible dans le tableau repris : durée non finie ou nulle, version du tableau autre que tableau-reporte-1, sources absentes",
