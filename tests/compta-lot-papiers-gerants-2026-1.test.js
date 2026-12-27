@@ -56,8 +56,8 @@ const loyers = (/** @type {any} */ v) => v.lignes.filter((/** @type {any} */ l) 
 
 test('règles : rien avant 2026 ni pour une autre source ; noms à ouvrir', () => {
   assert.equal(reglesPapier(STUDIO, 2025), null); assert.equal(reglesPapier('booking', 2026), null); assert.equal(reglesPapier('toString', 2026), null);
-  for (const n of ['Compte rendu de gérance studio mai.pdf', '2026-05 - Immo Baltard - Compte-rendu de gérance studio mai.pdf', `2026-12-15 - Pièce jointe à classer (CRG_26-12_001-${LOT}).pdf`, '2026-12-15 - (CRGR_26-12_1).PDF']) assert.ok(candidat(R26(STUDIO), n), n);
-  for (const n of ['2026-05 - Facture.pdf', '2026-05 - Baltard.msg']) assert.ok(!candidat(R26(STUDIO), n), n);
+  for (const n of ['Compte rendu de gérance studio mai.pdf', 'Compte rendu gérant studio.pdf', '2026-05 - CRG.pdf', 'CRG-26-05.pdf', '2026-05 - Immo Baltard - Compte-rendu de gérance studio mai.pdf', `2026-12-15 - Pièce jointe à classer (CRG_26-12_001-${LOT}).pdf`, '2026-12-15 - (CRGR_26-12_1).PDF']) assert.ok(candidat(R26(STUDIO), n), n);
+  for (const n of ['2026-05 - Facture.pdf', '2026-05 - Compte rendu AG.pdf', '2026-05 - Baltard.msg']) assert.ok(!candidat(R26(STUDIO), n), n);
   assert.deepEqual(moisDuNom('2026-12-15 - Relevé août 2025 (CRG_26-11_1) mailing'), [{ an: 2026, mois: 12 }, { an: 2026, mois: 11 }, { an: 2025, mois: 8 }]);
 });
 
@@ -90,7 +90,7 @@ test('période : imprimée ou rien ; jamais celle du nom', () => {
 
 test('plusieurs papiers réunis dans un PDF : jamais lus comme un seul', async () => {
   const autre = studio(undefined, '900.00', '99999');
-  for (const t of [studio() + autre, autre + studio(), studio() + recap(), studio() + studio('OCTOBRE 2026'), studio() + studio()]) {
+  for (const t of [studio() + autre, autre + studio(), studio() + recap(), studio() + studio('OCTOBRE 2026'), studio() + studio(), studio() + havre()]) {
     const l = [pap('a', '2026-11 - CRG.pdf', t)], b = banc(STUDIO); await b.passe(l); const v = await b.jeu();
     assert.equal(v.lignes.length, 0); assert.match(raisons(v)[0], /plusieurs papiers réunis/); assert.deepEqual(juge(STUDIO, l).docs.map((x) => x.montants), [{}]);
   }
@@ -138,6 +138,9 @@ test('rangement : autre année, nom changé, règles changées', async () => {
   try { assert.equal((await b.passe(l)).demandes.length, 4, 'règles changées : tout relu'); } finally { regle.candidats = avant; }
   // date imprimée dans l'exercice, nom d'une autre année : à prouver, jamais écarté en silence
   const c = banc(RECAP), m = [pap('a', '2025-11 - Baltard.pdf', recap())]; assert.equal((await c.passe(m)).papiers.illisibles, 1); assert.match(raisons(await c.jeu())[0], /autre mois/); assert.equal(juge(RECAP, m).illisibles, 1);
+  // PDF qui réunit deux mois, dont un de l'exercice, au nom de l'année suivante : à prouver des deux côtés
+  const g = banc(STUDIO), h = [pap('a', '2027-01-10 - CRG.pdf', studio('DÉCEMBRE 2026') + studio('JANVIER 2027'))]; assert.equal((await g.passe(h)).papiers.illisibles, 1); assert.equal(juge(STUDIO, h).illisibles, 1);
+  assert.match((await banc(STUDIO).passe([], { precedente: [pap('a', 'CRG_26-01.pdf', '')] })).erreur, /manque dans l'envoi/, 'année dite sans date en tête');
   const p = { ...pap('p', `2026-04 - Baltard - CRG détail lot ${LOT} - avril.pdf`, '') }, q = await banc(STUDIO).passe([], { precedente: [p, { ...p, id: 'q', nom: p.nom.replace('2026', '2025') }] });
   assert.match(q.erreur, /manque dans l'envoi/, 'papier 2026 rangé dans le dossier 2025 : demandé');
   const j = juge(STUDIO, l); assert.deepEqual(j.docs.map((x) => [x.periode, !!x.precedente]), [['2025-12', true], ['2026-12', false], ['2027-01', false]]);

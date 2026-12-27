@@ -36,8 +36,8 @@ export function moisDuNom(nom) {
   return l;
 }
 /** papier illisible d'une autre année : son nom n'en dit que d'autres que an (au moins une), et aucune période imprimée ne tombe dans an
- * @param {string} nom @param {number} an @param {string} [periode] */
-export const nomDUneAutreAnnee = (nom, an, periode = '') => { if (periode.startsWith(`${an}-`)) return false; const ans = moisDuNom(nom).flatMap((x) => (x.an === null ? [] : [x.an])); return ans.length > 0 && !ans.includes(an); };
+ * @param {string} nom @param {number} an @param {string[]} [imprimees] */
+export const nomDUneAutreAnnee = (nom, an, imprimees = []) => { if (imprimees.some((x) => x.startsWith(`${an}-`))) return false; const ans = moisDuNom(nom).flatMap((x) => (x.an === null ? [] : [x.an])); return ans.length > 0 && !ans.includes(an); };
 
 const reconnu = (/** @type {any} */ regle, /** @type {string} */ t) => regle.entete.every((/** @type {string} */ m) => new RegExp(m, 'm').test(t));
 
@@ -60,20 +60,20 @@ function periodesImprimees(/** @type {any} */ p, /** @type {string} */ t) {
  * Nature d'un papier pour une source : « oui » avec sa période imprimée, « autre » (papier d'une autre nature), « illisible » (à prouver).
  * @param {string} texte texte « -layout » @param {{ regle: any, autres: any[] }} regles @param {string} nom
  * @param {string} [ancien] motif de nom des années d'avant : un nom à ce motif dont l'en-tête n'est reconnu par aucune source est illisible
- * @returns {{ nature: 'oui' | 'autre' | 'illisible', periode?: string, raison?: string }}
+ * @returns {{ nature: 'oui' | 'autre' | 'illisible', periode?: string, raison?: string, imprimees?: string[] }} imprimees : périodes lues sur un papier illisible
  */
 export function identifier(texte, regles, nom, ancien = '') {
   if (texte.length > MAX_TEXTE) return { nature: 'illisible', raison: 'texte trop long' };
   const t = aplatir(texte), { regle } = regles;
   if (!t.trim()) return { nature: 'illisible', raison: 'papier sans texte lisible' };
   if (!reconnu(regle, t)) return ancien && new RegExp(ancien).test(nom) && !regles.autres.some((x) => reconnu(x, t)) ? { nature: 'illisible', raison: 'en-tête non reconnu' } : { nature: 'autre' };
+  const l = periodesImprimees(regle.periode, t), p = l[0], imprimees = /** @type {string[]} */ (l.filter(Boolean));
   // un PDF qui réunit deux papiers mêlerait deux lots ou deux mois sous une seule période : jamais lu
-  if (regle.uniques.some((/** @type {string} */ m) => fois(m, t) !== 1) || regles.autres.some((x) => reconnu(x, t))) return { nature: 'illisible', raison: 'plusieurs papiers réunis dans le même PDF' };
-  const l = periodesImprimees(regle.periode, t), p = l[0];
-  if (l.length !== 1 || !p) return { nature: 'illisible', raison: 'période imprimée absente, double ou impossible' };
+  if (regle.uniques.some((/** @type {string} */ m) => fois(m, t) !== 1) || regles.autres.some((x) => reconnu(x, t))) return { nature: 'illisible', raison: 'plusieurs papiers réunis dans le même PDF', imprimees };
+  if (l.length !== 1 || !p) return { nature: 'illisible', raison: 'période imprimée absente, double ou impossible', imprimees };
   if (regle.periode.lire === 'jour') {
     const dits = moisDuNom(nom);
-    if (!dits.length || !dits.every((x) => x.mois === Number(p.slice(5)) && (x.an === null || x.an === Number(p.slice(0, 4))))) return { nature: 'illisible', periode: p, raison: 'date imprimée d\'un autre mois que le nom du fichier' };
+    if (!dits.length || !dits.every((x) => x.mois === Number(p.slice(5)) && (x.an === null || x.an === Number(p.slice(0, 4))))) return { nature: 'illisible', raison: 'date imprimée d\'un autre mois que le nom du fichier', imprimees };
   }
   return { nature: 'oui', periode: p };
 }
@@ -106,7 +106,7 @@ export function papiersDuJuge(papiers, an, regles, ancien, lire) {
     const r = identifier(p.texte, regles, p.nom, ancien);
     if (r.nature === 'oui') oui.push({ ...p, periode: r.periode, texte_sha: sha(p.texte) });
     else if (r.nature === 'autre') autres++;
-    else if (!p.precedente && !nomDUneAutreAnnee(p.nom, an, r.periode)) douteux(String(r.raison));
+    else if (!p.precedente && !nomDUneAutreAnnee(p.nom, an, r.imprimees)) douteux(String(r.raison));
   }
   const { gardes, copies } = separerCopies(oui, new Set()), dits = new Set();
   for (const p of gardes) {

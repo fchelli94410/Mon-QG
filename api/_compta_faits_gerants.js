@@ -70,7 +70,7 @@ export async function rangerGerant(at, an, id, corps = {}, d = {}) {
       /** @type {any} */ let n = identifier(e.texte, P, f.nom, source.motif);
       if (n.nature === 'oui' && !String(n.periode).startsWith(`${an}-`)) n = { ...n, nature: 'hors-exercice' };
       if (n.nature === 'oui') { try { lu = faitsGerant({ texte: e.texte, octetsSha: e.octetsSha, nom: f.nom, id: f.id, modifie: f.modifie }); } catch { n = { ...n, nature: 'illisible', raison: 'mise en page inconnue' }; } }
-      if (n.nature === 'illisible' && nomDUneAutreAnnee(f.nom, an, n.periode)) n = { ...n, nature: 'hors-exercice' };
+      if (n.nature === 'illisible' && nomDUneAutreAnnee(f.nom, an, n.imprimees || (n.periode ? [n.periode] : []))) n = { ...n, nature: 'hors-exercice' };
       if (n.nature !== 'oui') { ecartes.push({ ...trace, ...n }); continue; }
       plus = { nom_sha: trace.nom_sha, periode_imprimee: n.periode };
     }
