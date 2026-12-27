@@ -1,0 +1,97 @@
+{
+  "lot": "sauvegarde-dimanche-1",
+  "demande": [
+    "Pouvoir lancer à la main, un dimanche, la sauvegarde ordinaire sans refaire l'export complet déjà fait la nuit"
+  ],
+  "existant": "Étape « Jour de l'export complet » de .github/workflows/sauvegarde.yml : le dimanche (heure de Paris), l'export complet est ajouté à tout passage, même lancé à la main ; le garde-fou (scripts/garde-fou.mjs, config/transfert.json) prévoit alors 110 Mo au lieu de 42 et refuse un second passage du jour. Aucune option ne permet de s'en passer.",
+  "preuve_de_fin": "Essai du texte exact de l'étape à une date de dimanche : case cochée, pas d'export et 42 Mo prévus ; sans la case, comme avant. En ligne : un passage lancé à la main un dimanche est accordé, la copie restaurée est identique et sa date est notée.",
+  "cas_reels": [
+    {
+      "cas": "Dimanche, lancement à la main, case cochée",
+      "attendu": "pas d'export complet, copie ordinaire restaurée et comparée comme en semaine",
+      "piege": false
+    },
+    {
+      "cas": "Dimanche, passage prévu de la nuit (aucune case)",
+      "attendu": "export complet fait, comme avant",
+      "piege": false
+    },
+    {
+      "cas": "Dimanche, lancement à la main sans la case",
+      "attendu": "export complet, comme avant",
+      "piege": false
+    },
+    {
+      "cas": "Un autre jour, case cochée",
+      "attendu": "aucun effet",
+      "piege": true
+    },
+    {
+      "cas": "Case cochée avec « export » ou « allegement »",
+      "attendu": "l'export demandé exprès est fait et compté : la case n'enlève que celui du dimanche",
+      "piege": true
+    },
+    {
+      "cas": "Case cochée, mais le plafond du jour est trop bas même pour une copie ordinaire",
+      "attendu": "refus avant de lire quoi que ce soit : le plafond n'est ni changé ni contourné",
+      "piege": true
+    },
+    {
+      "cas": "La nuit du dimanche a raté et la case est cochée à la main",
+      "attendu": "copie ordinaire bonne, sans export de la semaine : dit dans le texte de la case ; à rattraper par « export » à la main, le lendemain si le plafond du jour refuse",
+      "piege": true
+    },
+    {
+      "cas": "Case cochée avant le passage de la nuit du dimanche",
+      "attendu": "accordé si la place de la nuit reste réservée ; la nuit fait son export",
+      "piege": true
+    },
+    {
+      "cas": "Second lancement avec la case, le même dimanche, après l'export et une copie",
+      "attendu": "refus avant de lire : plafond du jour",
+      "piege": true
+    },
+    {
+      "cas": "Case cochée avec « comparer »",
+      "attendu": "une copie de plus prévue ; refusé si elle ne tient pas sous le plafond du jour",
+      "piege": true
+    },
+    {
+      "cas": "Relance du passage prévu de la nuit",
+      "attendu": "aucune case : export gardé",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Case absente, vide ou d'une autre valeur que « true » : comme avant, export complet le dimanche.",
+    "service_sature": "Liste des passages GitHub illisible : le garde-fou refuse le lancement à la main, inchangé.",
+    "donnee_absente": "État de la veille absent : la copie ordinaire relit tout, cas déjà compté dans les 42 Mo prévus ; inchangé."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a6f5c5f2844ed5425",
+    "verdict": "pro",
+    "avis": "Copie aussi sûre qu'en semaine ; usage prévu du plafond, pas un contournement : 42 Mo prévus et réellement lus. Ajoutés avant le code : nuit ratée, case avant la nuit, second lancement, « comparer », relance. Demandé pour le code : case passée par env, comparée à « true », saut écrit au journal."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot sauvegarde-secours-1 sur main (0b0949a4)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Gel des envois en cours ; aucun autre fil ne touche à la sauvegarde."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucune donnée ni clé nouvelle : un choix de lancement."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Risque : sauter l'export de la semaine. Le passage prévu n'a pas de case et le garde toujours ; copie, restauration, comparaison et contrôle des secrets ne changent pas ; plafonds inchangés."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot, ou ne pas cocher la case."
+    }
+  }
+}
