@@ -4,7 +4,8 @@
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 
-const CFG = createRequire(import.meta.url)('../../config/papiers-annee.json');
+const req = createRequire(import.meta.url);
+const CFG = req('../../config/papiers-annee.json');
 export const VERSION_PAPIER = 'papier-v1';
 export const MAX_TEXTE = 400000; // texte d'un compte rendu : quelques Ko ; au-delà, refusé (jamais coupé)
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];

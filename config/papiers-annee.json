@@ -3,19 +3,19 @@
   "depuis": 2026,
   "sources": {
     "baltard-montevrain": {
-      "candidats": "(baltard|(^|[^a-z])crgr?[^a-z]|gerance|compte.?rendu.{0,10}gerant).*\\.pdf$|crgr?\\.pdf$",
+      "candidats": "(baltard|(^|[^a-z])crgr?[^a-z]|gerance|compte.?rendu.*gerant).*\\.pdf$|crgr?\\.pdf$",
       "uniques": ["^ ?compte-rendu de gerance\\b", "\\breference : \\d"],
       "entete": ["^ ?compte-rendu de gerance ?$", "\\breference : 001 - 00433(?!\\d)"],
       "periode": { "motif": "\\bperiode : ([a-z]+) (\\d{4})(?!\\d)", "lire": "mois-lettres" }
     },
     "baltard-virements": {
-      "candidats": "(baltard|(^|[^a-z])crgr?[^a-z]|gerance|compte.?rendu.{0,10}gerant).*\\.pdf$|crgr?\\.pdf$",
+      "candidats": "(baltard|(^|[^a-z])crgr?[^a-z]|gerance|compte.?rendu.*gerant).*\\.pdf$|crgr?\\.pdf$",
       "uniques": ["^ ?compte-rendu de gerance\\b", "\\breference : \\d"],
       "entete": ["^ ?compte-rendu de gerance ?$", "\\betat recapitulatif de vos comptes\\b", "\\breference : 001 00433(?!\\d)"],
       "periode": { "motif": "\\bfait le : (\\d\\d)/(\\d\\d)/(\\d{4})(?!\\d)", "lire": "jour" }
     },
     "poulet-le-havre": {
-      "candidats": "(poulet|gerance|compte.?rendu.{0,10}gerant).*\\.pdf$",
+      "candidats": "(poulet|gerance|compte.?rendu.*gerant).*\\.pdf$",
       "uniques": ["^ ?releve de gerance\\b", "^ ?periode du \\d"],
       "entete": ["^ ?releve de gerance( |$)", "^ ?periode du \\d"],
       "periode": { "motif": "\\bperiode du (\\d\\d)/(\\d\\d)/(\\d{4}) au (\\d\\d)/(\\d\\d)/(\\d{4})(?!\\d)", "lire": "du-au" }
