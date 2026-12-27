@@ -180,7 +180,7 @@ for (const [l, h] of [[390, 844], [360, 640], [1440, 900]]) test(`écran ${l} ×
   try {
     await voir('Justificatif disponible ?'); await verifier(p, `${t}-1-depense`);
     let s = await x.texte();
-    assert.match(s, /1 \/ 4/); assert.match(s, /99,00/); assert.match(s, /<b>GRAS<\/b>/); assert.match(s, /Payé le 10 mars 2031/); assert.match(s, /Mails\s+rien, le 31 déc/); assert.match(s, /l’administration fiscale peut la refuser/);
+    assert.match(s, /1 \/ 3/); assert.match(s, /99,00/); assert.match(s, /<b>GRAS<\/b>/); assert.match(s, /Payé le 10 mars 2031/); assert.match(s, /Mails\s+rien, le 31 déc/); assert.match(s, /l’administration fiscale peut la refuser/);
     assert.equal(await p.evaluate(() => /** @type {any} */ (window).pirate), undefined);
     await appuyer('Valider sans justificatif'); await voir('Logement concerné'); await verifier(p, `${t}-2-choix`);
     assert.equal(await p.locator('.puce[aria-pressed=true]').count(), 0, 'rien de coché d’avance');
@@ -193,16 +193,16 @@ for (const [l, h] of [[390, 844], [360, 640], [1440, 900]]) test(`écran ${l} ×
     await x.attendreVerrou(); await valider.dblclick(); // double appui : un seul envoi
     await voir('34,90'); await verifier(p, `${t}-4-suivante`);
     assert.equal(posts.length, 1); assert.deepEqual([posts[0].ligne, posts[0].bien, posts[0].nature, posts[0].annee_charge, posts[0].vu], [idDe(1), 'b2', 'internet', AN, RIEN]);
-    s = await x.texte(); assert.match(s, /2 \/ 4/); assert.match(s, /Sans justificatif\s+ZORGLUB/); assert.match(s, /Bien Un/);
+    s = await x.texte(); assert.match(s, /2 \/ 3/); assert.match(s, /Sans justificatif\s+ZORGLUB/); assert.match(s, /Bien Un/);
     await appuyer('Valider sans justificatif'); await voir('Logement concerné');
     assert.deepEqual(await p.locator('.puce[data-c=bien]').allInnerTexts(), ['Bien Un'], 'logement de la ligne seul'); assert.equal(await p.locator('.puce[data-c=bien]').getAttribute('aria-pressed'), 'true');
     await appuyer('Perso ou inconnu'); await voir('12,50'); assert.equal(posts[1].choix, 'ne-pas-compter'); assert.equal(posts[1].bien, undefined);
-    await appuyer('Plus tard'); await voir('8,00'); await voir('Validation sans justificatif impossible'); assert.equal(await p.getByRole('button', { name: 'Valider sans justificatif' }).count(), 0); await verifier(p, `${t}-5-impot`);
+    await appuyer('Plus tard'); await voir('1 autre dépense ne peut pas être validée sans justificatif.'); await verifier(p, `${t}-5-fin-et-autres`); await appuyer('Autres dépenses (1)'); await voir('8,00'); assert.match(await x.texte(), /1 \/ 1/); await voir('Validation sans justificatif impossible'); assert.equal(await p.getByRole('button', { name: 'Valider sans justificatif' }).count(), 0); await verifier(p, `${t}-5-impot`);
     await appuyer('À vérifier d’abord (1)'); await voir('un justificatif possible est à relier'); await verifier(p, `${t}-6-verifier`); await appuyer('Retour à la liste'); await voir('8,00');
     await appuyer('Sans justificatif'); await voir('ils seront refaits au prochain calcul'); await verifier(p, `${t}-7-liste`);
     s = await x.texte(); assert.match(s, /Pas encore calculé/); assert.doesNotMatch(s, /Prouvé|0,00/);
     await appuyer('Retour à la liste'); await voir('8,00'); await appuyer('Plus tard'); await voir('Rien d’autre à choisir'); assert.equal(posts.length, 2, '« Plus tard » n’enregistre rien'); await verifier(p, `${t}-8-fin`);
-    await appuyer('Revoir les 2 dépenses'); await voir('12,50');
+    await appuyer('Dépenses à valider (1)'); await voir('Revoir la dépense'); await appuyer('Revoir la dépense'); await voir('12,50');
     // calcul de la nuit, puis la page rouverte
     await m.calculer(); await p.reload(); await voir('12,50'); await appuyer('Sans justificatif'); await voir(`Sans justificatif en ${AN}, 1 paiement`); await verifier(p, `${t}-9-totaux`);
     s = await x.texte(); assert.match(s, /99,00/); assert.match(s, /Total avec les deux\s+99,00/); assert.match(s, /Compté, sans justificatif/); assert.match(s, /Pas compté/); assert.match(s, /Totaux du dernier calcul/);
@@ -577,4 +577,74 @@ test('papiers attendus à l’écran : bouton sur la dépense, liste, écran de 
       await x.appuyer('Retour à la liste'); await x.voir(oui);
     } finally { await x.fin(); }
   }
+});
+
+// ——— lot SJ-5 : les dépenses validables d'abord, les autres derrière un lien. Cas : docs/lancements/LOT-SJ-5.json. Tout est inventé.
+const IMP = (/** @type {number} */ r, /** @type {number} */ m) => P(r, m, { regle: IMPOT });
+const compteur = (/** @type {any} */ x) => x.p.locator('.compte').innerText();
+
+test('deux groupes : validables ou autres, décidé par la raison du refus déjà affichée ; sans groupe demandé, tout', () => {
+  const v = vueDe({ depenses: [dep({ id: 'a', refus_compter: 'beneficiaire-inconnu' }), dep({ id: 'b' }), dep({ id: 'c', recherche: { ...RIEN, mails: 'pas-faite' } }), dep({ id: 'd', natures: [] }), dep({ id: 'e', code: 'papier-possible' })] }), ids = (/** @type {any[]} */ l) => l.map((d) => d.id).join('');
+  assert.deepEqual([ids(R.file(v, new Set(), 'valider')), ids(R.file(v, new Set(), 'autres')), ids(R.file(v, new Set(['c']), 'autres')), ids(R.file(v, new Set())), ids(R.aVerifier(v))], ['b', 'acd', 'ad', 'abcd', 'e']);
+  for (const d of v.depenses.slice(0, 4)) assert.equal(R.partie(d), R.refusValider(d) ? 'autres' : 'valider');
+});
+
+for (const [l, h] of [[390, 844], [360, 640], [1440, 900]]) test(`SJ-5, ${l} × ${h} : la première montrée est validable ; autres derrière le lien, retour par la flèche et par le lien`, saut, async () => {
+  const x = await ouvrir({ lignes: [IMP(1, -8100), IMP(2, -8000), P(3, -3490), P(4, -1250)] }, [l, h]), { p, appuyer, voir } = x, t = `sj5-${l}x${h}`;
+  try {
+    await voir('34,90'); assert.equal(await compteur(x), '1 / 2'); await verifier(p, `${t}-1`);
+    await appuyer('Plus tard'); await voir('12,50'); assert.equal(await compteur(x), '2 / 2');
+    await appuyer('Autres dépenses (2)'); await voir('81,00'); await voir('Validation sans justificatif impossible'); assert.equal(await compteur(x), '1 / 2'); assert.equal(await p.locator('h1').innerText(), 'Autres dépenses'); assert.equal(await p.getByRole('button', { name: 'Valider sans justificatif' }).count(), 0); await verifier(p, `${t}-2`);
+    await appuyer('Retour'); await voir('12,50'); assert.equal(await compteur(x), '2 / 2', 'compte du groupe gardé'); assert.match(p.url(), /sans-justificatif/);
+    await appuyer('Autres dépenses (2)'); await voir('81,00'); await appuyer('Ne pas compter'); await voir('80,00'); assert.equal(await compteur(x), '2 / 2'); assert.deepEqual([x.posts.length, x.posts[0].ligne, x.posts[0].choix], [1, idDe(1), 'ne-pas-compter']);
+    await appuyer('Annuler'); await voir('81,00'); assert.equal(await compteur(x), '1 / 2'); assert.equal((await x.m.vue()).decisions.length, 0);
+    await appuyer('Dépenses à valider (2)'); await voir('12,50'); assert.equal(await p.locator('h1').innerText(), 'Justificatifs manquants'); assert.equal(await p.locator('.ann').count(), 0);
+  } finally { await x.fin(); }
+});
+
+test('SJ-5 : fin d’un groupe, l’autre reste dit ; plus tard compris dans le nombre ; « Revoir » n’ouvre que son groupe', saut, async () => {
+  const x = await ouvrir({ lignes: [IMP(1, -8100), P(2, -3490)] }), { appuyer, voir } = x;
+  try {
+    await voir('34,90'); await appuyer('Autres dépenses (1)'); await voir('81,00'); await appuyer('Plus tard'); await voir('1 dépense peut être validée sans justificatif.'); assert.doesNotMatch(await x.texte(), /C’est terminé|Aucun justificatif/);
+    await appuyer('Dépenses à valider (1)'); await voir('34,90'); assert.equal(await compteur(x), '1 / 1'); await x.p.getByRole('button', { name: 'Autres dépenses (1)' }).waitFor();
+    await appuyer('Ne pas compter'); await voir('Rien d’autre à choisir'); await voir('1 autre dépense ne peut pas être validée sans justificatif.'); assert.equal(await x.p.getByRole('button', { name: /^Revoir/ }).count(), 0);
+    await appuyer('Autres dépenses (1)'); await voir('1 dépense remise à plus tard'); await appuyer('Revoir la dépense'); await voir('81,00'); await appuyer('Retour'); await voir('Rien d’autre à choisir');
+  } finally { await x.fin(); }
+});
+
+test('SJ-5 : aucune dépense validable = écran de fin avec le lien ; aucune autre = pas de lien', saut, async () => {
+  let x = await ouvrir({ lignes: [IMP(1, -8100), IMP(2, -8000)] });
+  try { await x.voir('Rien d’autre à choisir'); await x.voir('2 autres dépenses ne peuvent pas être validées sans justificatif.'); assert.doesNotMatch(await x.texte(), /C’est terminé|Aucun justificatif/); await verifier(x.p, 'sj5-rien-a-valider'); await x.appuyer('Autres dépenses (2)'); await x.voir('81,00'); } finally { await x.fin(); }
+  x = await ouvrir({ lignes: [P(1, -3490)] });
+  try { await x.voir('34,90'); assert.equal(await x.p.getByRole('button', { name: /^Autres dépenses/ }).count(), 0); } finally { await x.fin(); }
+});
+
+test('SJ-5 : dépense refusée au moment de valider, puis à la relecture : dite dans les autres, comptée une fois ; l’inverse aussi', saut, async () => {
+  const x = await ouvrir({ lignes: [P(1, -3490), P(2, -1250)] }), { appuyer, voir } = x;
+  try {
+    await voir('34,90'); const v = await x.m.vue(), avec = (/** @type {string | null} */ code) => ({ ...v, depenses: v.depenses.map((/** @type {any} */ d) => (d.id === idDe(1) ? { ...d, refus_compter: code } : d)) }), refus = { avant: [400, { ok: false, code: 'part-privee', message: 'M' }], une: true };
+    x.etat.post = refus; await appuyer('Ne pas compter'); await voir('Choix refusé'); await voir('34,90'); // premier refus, liste inchangée
+    x.etat.post = { ...refus }; x.etat.get = { avant: [200, avec('part-privee')] }; await appuyer('Ne pas compter'); await voir('12,50');
+    const dit = await x.p.locator('.alerte').innerText(); assert.match(dit, /ZORGLUB 1, 34,90/); assert.match(dit, /Elle est maintenant dans « Autres dépenses »\./); assert.doesNotMatch(dit, /plus tard|plus à choisir/); assert.equal(await compteur(x), '1 / 1');
+    await appuyer('Autres dépenses (1)'); await voir('34,90'); assert.equal(await compteur(x), '1 / 1', 'pas cachée à plus tard');
+    x.etat.post = { ...refus, avant: [400, { ok: false, code: 'a-regarder', message: 'M' }] }; x.etat.get = { avant: [200, avec(null)] }; await appuyer('Ne pas compter'); await voir('Elle est maintenant dans « Dépenses à valider ».'); await appuyer('Dépenses à valider (2)'); await voir('34,90'); assert.equal(await compteur(x), '1 / 2');
+  } finally { await x.fin(); }
+});
+
+test('SJ-5 : envoi muet, « Fermer », changement de groupe, puis la réponse arrive : le groupe reste, les nombres sont refaits', saut, async () => {
+  const x = await ouvrir({ lignes: [IMP(1, -8100), P(2, -3490), P(3, -1250)] }, [390, 844], true);
+  try {
+    await x.voir('34,90'); const tenir = /** @type {any[]} */ ([]); x.etat.post = { tenir, une: true }; await x.appuyer('Ne pas compter'); await x.p.waitForTimeout(200); await x.p.clock.fastForward(21500); await x.voir('Enregistrement non confirmé');
+    await x.p.getByRole('button', { name: 'Fermer' }).click(); await x.voir('34,90'); await x.appuyer('Autres dépenses (1)'); await x.voir('81,00'); await x.p.getByRole('button', { name: 'Dépenses à valider (2)' }).waitFor();
+    tenir[0](); await x.p.getByRole('button', { name: 'Dépenses à valider (1)' }).waitFor(); assert.match(await x.texte(), /81,00/); assert.equal(await x.p.locator('h1').innerText(), 'Autres dépenses'); assert.equal(await compteur(x), '1 / 1');
+  } finally { await x.fin(); }
+});
+
+test('SJ-5 : une liste ouverte depuis les autres y revient ; une autre dépense annulée depuis la liste rejoint son groupe ; panne au changement de groupe', saut, async () => {
+  const x = await ouvrir({ lignes: [IMP(1, -8100), P(2, -3490), IMP(3, -8300)], decisions: { [idDe(3)]: D(IMP(3, -8300), { choix: 'ne-pas-compter', bien: undefined, nature: undefined }) } }), { p, appuyer, voir } = x;
+  try {
+    await voir('34,90'); x.etat.get = { avant: [503, { message: 'La base ne répond pas.' }] }; await appuyer('Autres dépenses (1)'); await voir('La base ne répond pas'); x.etat.get = null; await p.getByRole('button', { name: 'Réessayer' }).click(); await voir('81,00');
+    await appuyer('Sans justificatif'); await voir('Pas compté'); await x.attendreVerrou(); await p.getByRole('button', { name: /^Annuler : ZORGLUB 3/ }).click(); await x.attendreVerrou(); await p.getByRole('button', { name: /^Confirmer/ }).click(); await voir('Aucun choix enregistré');
+    await appuyer('Retour à la liste'); await voir('81,00'); assert.equal(await compteur(x), '1 / 2'); assert.equal(await p.locator('h1').innerText(), 'Autres dépenses');
+  } finally { await x.fin(); }
 });

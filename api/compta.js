@@ -96,6 +96,8 @@ async function repondre(req, res) {
     }
     // lot secours-lecture-2 : connexion en lecture de l'appli de secours ; mots d'une liste fermée, jamais un message ni une valeur
     if (op === 'lecturecode') return req.method === 'POST' ? send(res, 200, await (await import('./_ms_lecture.js')).repondreLecture(await corps(req)).catch(() => ({ ok: false, etat: 'base-muette' }))) : send(res, 405, { ok: false, etat: 'demande-inconnue' });
+    // lot noter-secours-1 : pièces déjà lues rangées par ajout ; nombres et codes d'une liste fermée, jamais un message
+    if (op === 'noterattente') return req.method === 'POST' ? send(res, 200, await (await import('./_compta_noter_attente.js')).noterAttente(await corps(req).catch(() => null))) : send(res, 405, { ok: false, etat: 'demande-inconnue' });
     if (op === 'etat') return send(res, 200, await j.etatJournal(undefined, u.get('fins') === '1'));
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
     if (op === 'clejournal') return send(res, 200, (await import('./_compta_cle_journal.js')).repondreCleJournal()); // lot memoire-journal-1, robot vérifié par opAutorisee

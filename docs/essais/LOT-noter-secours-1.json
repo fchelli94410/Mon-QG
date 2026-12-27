@@ -1,0 +1,101 @@
+{
+ "lot": "noter-secours-1",
+ "code": "ecfc12ed6dab4c1788515961531dc21d5fc52179",
+ "cas": [
+  {
+   "cas": "Un envoi de 40 fichiers déjà lus par le robot Classement, essai à blanc",
+   "conforme": true,
+   "resultat": "Essai 1 : base entière identique avant et après ; mêmes nombres que l'écriture. Les cinq vrais envois essayés sur une base en mémoire : 190 fichiers, 242 pièces, aucun refus"
+  },
+  {
+   "cas": "Le même envoi pour de vrai",
+   "conforme": true,
+   "resultat": "Essai 1 : pièces rangées, relues, index égal ; les cinq vrais envois en mémoire : 190 fichiers et 242 pièces rangés"
+  },
+  {
+   "cas": "L'envoi est relancé, ou coupé au milieu puis relancé",
+   "conforme": true,
+   "resultat": "Essai 2 : relance, base identique au caractère près (deja 2) ; base coupée après la première pièce, puis relance : la seconde s'ajoute"
+  },
+  {
+   "cas": "Un fichier rangé avant la coupure mais absent de l'index",
+   "conforme": true,
+   "resultat": "Essai 2 : pièce inchangée, index complété avec son vrai nombre, l'autre fichier déjà inscrit reste"
+  },
+  {
+   "cas": "Une autre écriture range le même fichier entre le contrôle et l'écriture",
+   "conforme": true,
+   "resultat": "Essai 3 : l'autre valeur reste, fichier compté « concurrent »"
+  },
+  {
+   "cas": "Une autre écriture change l'index au même moment",
+   "conforme": true,
+   "resultat": "Essai 3 : index changé entre lecture et écriture : relu, les deux entrées présentes ; index illisible : arrêt sans écriture"
+  },
+  {
+   "cas": "Le fichier a changé dans OneDrive depuis la lecture, ou n'a jamais été lu, ou sa date est illisible ; la liste suivie gardée en base est peut-être ancienne",
+   "conforme": true,
+   "resultat": "Essai 4 : liste gardée ancienne et date OneDrive différente : « modifie » ; jamais lu, effacé : refusés ; l'autre fichier rangé"
+  },
+  {
+   "cas": "Un montant ou une date ne se retrouve pas dans le texte d'une facture",
+   "conforme": true,
+   "resultat": "Essai 5 : « montant » et « date-piece », décision de noterPieces appelée telle quelle"
+  },
+  {
+   "cas": "Le même fichier est déjà rangé sous l'année d'avant ou d'après",
+   "conforme": true,
+   "resultat": "Essai 6 : années 2025 et 2027 : « autre-annee », rien d'écrit"
+  },
+  {
+   "cas": "L'envoi déposé est tronqué, vide, d'une autre année, d'un autre domaine ou trop long",
+   "conforme": true,
+   "resultat": "Essai 7 : onze envois faux, refusés dans les deux modes, base identique"
+  },
+  {
+   "cas": "Les liens entre pièces et banque et les verdicts existent déjà pour l'année",
+   "conforme": true,
+   "resultat": "Essai 1 : liens, verdicts et toutes les autres clés inchangés, banque présente"
+  },
+  {
+   "cas": "Un autre robot, une autre branche ou un inconnu appelle cette opération",
+   "conforme": true,
+   "resultat": "Essai 10 : table entière des opérations ; branche autre, autres robots : refusés, contrôle placé avant la base et OneDrive"
+  },
+  {
+   "cas": "Le journal du robot est public et une erreur contient un nom de fichier, un vendeur ou un montant",
+   "conforme": true,
+   "resultat": "Essais 9 et 11 : nom, montant et identifiant témoins absents ; texte inconnu rendu « autre » ou « reponse-inconnue »"
+  },
+  {
+   "cas": "L'appli de secours n'a pas le même code que main",
+   "conforme": true,
+   "resultat": "Essai 11 : sans la version posée par le contrôle du secours, aucun appel ; contrôle lancé avant le robot (essai 10)"
+  },
+  {
+   "cas": "Un fichier est déjà rangé, mais avec une autre empreinte ou d'autres pièces que l'envoi",
+   "conforme": true,
+   "resultat": "Essai 6 : montant changé en base : « different », rien de réécrit"
+  },
+  {
+   "cas": "La même facture est présente sous deux fichiers, dans un envoi ou déjà rangée (même année, année d'avant ou d'après) : même empreinte, ou un scan et son PDF (même date et même montant, empreintes différentes, numéro absent ou écrit autrement d'un côté)",
+   "conforme": true,
+   "resultat": "Essai 6 : même empreinte, numéro absent d'un côté puis de l'autre, numéro écrit autrement, année voisine : refusé ; numéros différents : rangés"
+  },
+  {
+   "cas": "Un envoi contient une empreinte donnée à la main",
+   "conforme": true,
+   "resultat": "Essai 7 : « envoi-invalide »"
+  },
+  {
+   "cas": "Un envoi a des refus connus d'avance",
+   "conforme": true,
+   "resultat": "Essais 4 et 11 : refus par code, sortie rouge ; un fichier ni rangé ni refusé est rouge aussi"
+  },
+  {
+   "cas": "L'envoi déposé change entre l'essai à blanc et la vraie écriture",
+   "conforme": true,
+   "resultat": "Essai 7 : « envoi-change », rien d'écrit"
+  }
+ ]
+}

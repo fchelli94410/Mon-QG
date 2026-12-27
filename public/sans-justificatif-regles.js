@@ -61,8 +61,10 @@
     return j;
   }
 
-  /** dépenses à montrer une par une, sans celles passées pendant la visite @param {any} vue @param {Set<string>} passees */
-  const file = (vue, passees) => (vue.depenses || []).filter((d) => d.code === null && !passees.has(d.id));
+  /** groupe d'une dépense (lot SJ-5) : « valider » si rien n'interdit de la valider, sinon « autres » */
+  const partie = (d) => (refusValider(d) ? 'autres' : 'valider');
+  /** dépenses à montrer une par une, sans celles passées pendant la visite ; un groupe seul s'il est demandé @param {any} vue @param {Set<string>} passees @param {string} [groupe] */
+  const file = (vue, passees, groupe) => (vue.depenses || []).filter((d) => d.code === null && !passees.has(d.id) && (!groupe || partie(d) === groupe));
   const aVerifier = (vue) => (vue.depenses || []).filter((d) => d.code !== null);
 
   /** papiers que le contrôle de l'année attend encore ; absents ou de forme inattendue = null, « pas encore contrôlés » (lot A58q) @param {any} vue @returns {{ papier: string, detail: string, pour: string }[] | null} */
@@ -146,5 +148,5 @@
   /** réponse arrivée alors qu'un autre essai du même envoi est resté sans réponse sûre : seul un « ok » lève le doute */
   const douter = (r) => (r.type === 'ok' ? r : { type: 'incertain', titre: 'Enregistrement non confirmé', texte: r.type === 'login' ? 'Reconnectez-vous à Mon QG, puis réessayez.' : 'L’envoi a peut-être été enregistré. « Fermer » montre l’état actuel.', ...(r.type === 'login' ? { login: true } : {}) });
 
-  racine.SansJustificatif = { eur, dateFr, dateCourte, pl, libelle, raison, etat, reserves, lire, file, aVerifier, papiers, papiersDits, recherche, sous, refusValider, questions, pret, manque, corpsChoix, corpsAnnuler, totaux, groupes, aRevoir, trouveDepuis, reponse, douter, RAISONS, ETATS, RESERVES };
+  racine.SansJustificatif = { eur, dateFr, dateCourte, pl, libelle, raison, etat, reserves, lire, partie, file, aVerifier, papiers, papiersDits, recherche, sous, refusValider, questions, pret, manque, corpsChoix, corpsAnnuler, totaux, groupes, aRevoir, trouveDepuis, reponse, douter, RAISONS, ETATS, RESERVES };
 })(typeof window !== 'undefined' ? window : globalThis);
