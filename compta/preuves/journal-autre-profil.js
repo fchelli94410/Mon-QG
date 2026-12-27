@@ -10,7 +10,7 @@ import { VERSION_TAXE_TVA } from '../faits/taxe-tva.js';
 import { entreeAutreProfil, exportTropTot, lignesVersements, loyerPercu, versementsDe } from '../faits/taxe-releves.js';
 import { compteLoyer, motifDe } from './journal-plateformes.js';
 import { versementsAirbnb } from './versements-airbnb.js';
-import { versementsBooking } from './versements-abritel-booking.js';
+import { horsSejours, versementsBooking } from './versements-abritel-booking.js';
 import { dateOk } from './ligne-fec.js';
 
 const req = createRequire(import.meta.url);
@@ -79,7 +79,7 @@ function familles(b, autre, e) {
   const { entree } = entreeAutreProfil(b, autre, ctx), principal = Array.isArray(e.airbnbPrincipal) ? versementsAirbnb(e.airbnbPrincipal, config.lecture.devise) : null, compte = compteLoyer(b.id, e.biensConnus);
   const possible = (/** @type {string[]} */ regles) => e.classement.filter((/** @type {any} */ l) => l && regles.includes(l.regle) && l.montant > 0 && (!l.bien || memeBien(l.bien, b.id)));
   const sure = (/** @type {any} */ l) => l && l.statut === 'classee' && l.journal_ok === true && /#0$/.test(String(l.id)) && l.montant > 0 && dateOk(l.date);
-  const a = versementsAirbnb(entree.tous, config.lecture.devise), k = versementsBooking(lignesVersements(versementsDe(ctx, b.id)), booking, config.lecture.devise);
+  const a = versementsAirbnb(entree.tous, config.lecture.devise), siennes = versementsDe(ctx, b.id), k = versementsBooking(lignesVersements(siennes), booking, config.lecture.devise, horsSejours(siennes));
   const plateformes = [
     { pf: 'airbnb', nom: autre.nom, compte: e.comptes.airbnb, delai: AIRBNB.banque.apresJours, ...a, rivaux: principal && [...a.versements, ...principal.versements], pris: new Set((principal ? principal.lignes : []).map((x) => x.code)), tous: possible([autre.regle]), credits: possible([autre.regle]).filter(sure) },
     { pf: 'booking', nom: 'booking', compte: e.comptes['booking-saint-maurice'], delai: booking.delaiBanque, ...k, rivaux: k.versements, pris: new Set(), tous: possible(booking.reglesBanque), credits: possible(booking.reglesBanque).filter((/** @type {any} */ l) => sure(l) && l.bien) }

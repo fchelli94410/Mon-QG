@@ -8,6 +8,7 @@
 // L'export Airbnb d'un autre profil se lit avec le lecteur existant (compta/faits/airbnb.js).
 // Valeurs IMPRIMÉES seulement ; le nom du voyageur et l'adresse ne sont JAMAIS gardés. Colonne absente, ligne coupée, date ou montant
 // illisible = fichier entier refusé (erreur), jamais une ligne perdue ni 0. Fonctions pures.
+// Même lecture de CSV pour l'export de l'année de Booking (compta/faits/export-booking.js).
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { cleDoc, cleFait } from '../../api/_faits.js';
@@ -28,13 +29,13 @@ function dateLue(s, quoi) {
   if (!d || new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) !== d) throw new Error(`${quoi} illisible`);
   return d;
 }
-const cts = (/** @type {string} */ s, /** @type {string} */ quoi) => { const m = montant(s); if (m == null || !Number.isInteger(m)) throw new Error(`${quoi} illisible`); return m; };
+export const cts = (/** @type {string} */ s, /** @type {string} */ quoi) => { const m = montant(s); if (m == null || !Number.isInteger(m)) throw new Error(`${quoi} illisible`); return m; };
 
 /**
  * Lit un CSV en faits. @param {Fichier} f @param {string} type @param {string} version @param {string} sep @param {string} quoi
  * @param {Record<string, string>} colonnes @param {(lire: (k: string) => string) => any} fait @param {(cells: string[], lire: (k: string) => string) => boolean} [note] ligne de note, écartée
  */
-function lireCsv(f, type, version, sep, quoi, colonnes, fait, note = () => false) {
+export function lireCsv(f, type, version, sep, quoi, colonnes, fait, note = () => false) {
   const s = sha(f.octets), texte = texteDesOctets(f.octets), texteSha = sha(texte), l = lignesCsv(texte, sep);
   const tete = (l.shift() || { cells: [] }).cells.map((x) => x.replace(/^\uFEFF/, '').trim());
   const manque = Object.values(colonnes).filter((c) => tete.filter((x) => x === c).length !== 1);

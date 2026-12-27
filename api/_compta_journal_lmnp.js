@@ -48,6 +48,7 @@ import { memeBien } from './_meme_bien.js';
 import { ouvertureSourceDe } from './_compta_ouverture_source.js';
 import { VERSION_OUVERTURE_SOURCE } from '../compta/preuves/ouverture-source.js';
 import { configTaxeTva, LECTEUR_TAXE } from './_compta_faits_taxe.js';
+import { versementsDesExports } from '../compta/faits/export-booking.js';
 import { casesDuJournal, VERSION_CASES_LMNP } from '../compta/preuves/cases-lmnp.js';
 import { codesPublics } from '../compta/preuves/journal-message.js';
 import { etatGelLmnp, refusLmnp, remettreLmnp } from '../compta/preuves/journal-fige-lmnp.js';
@@ -177,8 +178,8 @@ async function lirePlateformes(faits, an) {
 async function lireAutreProfil(faits, an, config) {
   const autres = config.taxe.autresProfils || [], ids = autres.length ? ['taxe-tva', 'nuits', ...jeuxAutreProfil(config.taxe)] : ['taxe-tva'];
   const lus = await Promise.all(ids.map((id) => faits.jeuActif(id, an))), jeux = Object.fromEntries(ids.map((id, i) => [id, lus[i]])), v = jeux['taxe-tva'] && jeux['taxe-tva'].valeur;
-  const siennes = ((v && v.entrees && v.entrees.pieces) || []).filter((/** @type {any} */ p) => p.sorte === 'versements-booking' || autres.some((/** @type {any} */ x) => memeBien(p.bien, x.bien) && p.sorte === x.releve));
-  const pieces = await Promise.all(siennes.map(async (/** @type {any} */ p) => ({ ...p, faits: p.doc ? await faits.faitsDuDoc(LECTEUR_TAXE.typeDe(p.sorte), p.doc, { max: 50000 }) : [] })));
+  const siennes = ((v && v.entrees && v.entrees.pieces) || []).filter((/** @type {any} */ p) => ['versements-booking', 'export-booking'].includes(p.sorte) || autres.some((/** @type {any} */ x) => memeBien(p.bien, x.bien) && p.sorte === x.releve));
+  const lues = await Promise.all(siennes.map(async (/** @type {any} */ p) => ({ ...p, faits: p.doc ? await faits.faitsDuDoc(LECTEUR_TAXE.typeDe(p.sorte), p.doc, { max: 50000 }) : [] }))), pieces = versementsDesExports(lues, config.biens);
   return { ids, jeux, pieces, exports: exportsAutresProfils(an, autres, pieces), cles: lus.map((j) => (j ? j.cle : null)) };
 }
 

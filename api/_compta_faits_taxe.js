@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { jeuTaxeTva, VERSION_TAXE_TVA } from '../compta/faits/taxe-tva.js';
 import { faitsPaiementsAbritel, faitsTaxeAbritel, faitsVersementsBooking, VERSION_PAIEMENT_ABRITEL, VERSION_TAXE_ABRITEL, VERSION_VERSEMENT_BOOKING } from '../compta/faits/releves-taxe.js';
+import { faitsExportBooking, VERSION_EXPORT_BOOKING } from '../compta/faits/export-booking.js';
 import { faitsAirbnb, VERSION_AIRBNB } from '../compta/faits/airbnb.js';
 import { LMNP_BRUT as LMNP } from './_brut.js';
 import { listerPiecesNuits, lirePiecesNuits, memesPieces, typeDe } from './_compta_pieces_nuits.js';
@@ -26,6 +27,7 @@ const SORTES = /** @type {Record<string, { type: string, version: string, lire: 
   'taxe-abritel': { type: 'taxe-abritel', version: VERSION_TAXE_ABRITEL, lire: faitsTaxeAbritel },
   'paiements-abritel': { type: 'paiement-abritel', version: VERSION_PAIEMENT_ABRITEL, lire: faitsPaiementsAbritel },
   'versements-booking': { type: 'versement-booking', version: VERSION_VERSEMENT_BOOKING, lire: faitsVersementsBooking },
+  'export-booking': { type: 'export-booking', version: VERSION_EXPORT_BOOKING, lire: faitsExportBooking },
   'airbnb-autre-profil': { type: 'airbnb', version: VERSION_AIRBNB, lire: faitsAirbnb }
 });
 /** lecteur donné à api/_compta_pieces_nuits.js ; garde le bien du dossier et la date écrite dans le nom (motif « jour », groupe 1) */
@@ -34,15 +36,16 @@ export const LECTEUR_TAXE = {
   garder: (/** @type {any} */ s, /** @type {string} */ nom) => ({ ...(s.bien ? { bien: s.bien } : {}), ...(s.jour ? { jour: (new RegExp(s.jour).exec(nom) || [])[1] || null } : {}) })
 };
 
-/** règles lues dans la config (gardées dans le jeu : il se refait depuis son seul contenu) */
-export function configTaxeTva(lmnp = LMNP, cfg = TAXE_TVA, lecteurs = LECTEURS, inter = INTER) {
+/** règles lues dans la config (gardées dans le jeu : il se refait depuis son seul contenu) ; an : une source qui commence plus tard (« depuis ») est
+ * écartée, la configuration d'une année d'avant ne bouge pas @param {any} [lmnp] @param {any} [cfg] @param {any} [lecteurs] @param {any} [inter] @param {number} [an] */
+export function configTaxeTva(lmnp = LMNP, cfg = TAXE_TVA, lecteurs = LECTEURS, inter = INTER, an = 0) {
   const src = (/** @type {string} */ id) => (inter.sources || []).find((/** @type {any} */ s) => s.id === id) || {}, ab = src('abritel'), pn = inter.piecesNuits || {};
   return {
     biens: (lmnp.biens || []).filter((/** @type {any} */ b) => b.type === 'bien').map((/** @type {any} */ b) => ({ id: b.id, nom: b.nomCourt || b.nom || b.id, ...(b.nuits ? { nuits: Object.fromEntries(['abritel', 'airbnb', 'booking', 'conciergerie', 'manque', 'directs'].filter((k) => b.nuits[k] !== undefined).map((k) => [k, b.nuits[k]])) } : {}) })),
     taxe: cfg.taxeSejour, tva: cfg.tva, versions: { airbnb: lecteurs.airbnb, abritel: lecteurs.abritel },
     // règles déjà écrites pour les nuits et les exports, réutilisées telles quelles
     lecture: { devise: ab.devise ?? null, proprietes: ab.proprietes ?? {}, statutsAbritel: (ab.nuits && ab.nuits.statuts) || {}, statutsBooking: pn.statuts || {}, codes_postaux: pn.codes_postaux || {}, typesAirbnb: src('airbnb').types || {} },
-    pieces: cfg.pieces ? { sources: cfg.pieces.sources } : null
+    pieces: cfg.pieces ? { sources: cfg.pieces.sources.filter((/** @type {any} */ s) => !s.depuis || an >= s.depuis) } : null
   };
 }
 
@@ -66,7 +69,7 @@ export async function rangerTaxeTva(an, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
   const t0 = Date.now();
   const faits = d.faits || creerFaits(stockageQgEtat());
-  const config = d.config || configTaxeTva();
+  const config = d.config || configTaxeTva(undefined, undefined, undefined, undefined, an);
   const exportsCfg = Object.values(config.taxe.plateformes).filter((/** @type {any} */ p) => p.type === 'export').map((/** @type {any} */ p) => String(p.jeu));
   const ids = [...new Set([...exportsCfg, ...jeuxFactures(config.taxe, config.tva), 'classement', 'fec', 'nuits', 'taxe-tva'])];
   const actifs = Object.fromEntries(await Promise.all(ids.map(async (id) => /** @type {[string, any]} */ ([id, await faits.jeuActif(id, an)]))));

@@ -564,6 +564,7 @@
   "compta/faits/releve-epargne-pro.js": "moteur",
   "compta/faits/releve-factures.js": "moteur",
   "compta/faits/releves-nuits.js": "moteur",
+  "compta/faits/export-booking.js": "moteur",
   "compta/faits/releves-taxe.js": "moteur",
   "compta/faits/releves.js": "moteur",
   "compta/faits/statut-bic.js": "moteur",

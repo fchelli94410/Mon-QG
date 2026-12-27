@@ -192,6 +192,14 @@ test('robot : jeux et faits lus en base et passés au module, écritures au jour
   assert.equal((await b.lancer({ modules })).deja, true); assert.doesNotMatch(JSON.stringify(r), /HA1|B1|b1/);
 });
 
+test('robot, lot export-booking-2026-1 : export Booking de l\'année relu en base, donné bien par bien au journal ; dépôt à part', async () => {
+  const b = await base(), L1 = (type, etablissement, net, x = {}) => ({ reference: '9001', devise: 'EUR', date: '2031-06-20', montant: net, champs: { type, etablissement, statut: 'OK', prestataire: 'Booking.com B.V.', arrivee: '2031-06-10', depart: '2031-06-11', versement: `v${etablissement}`, taxe: 0, commission: 0, frais: 0, net, ...x } });
+  const d = await b.faits, e = cleDoc('e'.repeat(64), 'export-booking-v1'); await d.ajouter([[e, { nom: 'x.csv', sources: ['x'], modifie: null, pages: null, origine: 'tableur', version_code: 'export-booking-v1', texte_sha: 'e'.repeat(64) }], ...[L1('Réservation', '111', 4000), L1('Dépôt de garantie', '111', 500), L1('Réservation', '222', 700)].map((v, i) => [cleFait({ type: 'export-booking', sha: 'e'.repeat(64), position: i + 1, version: 'export-booking-v1' }), { ...v, texte_sha: 'e'.repeat(64) }])]); // inventé
+  await b.jeu('taxe-tva', { ...b.taxe, entrees: { pieces: [b.taxe.entrees.pieces[0], { sorte: 'export-booking', doc: e, illisible: null }] } }, '2026-01-04');
+  let vu; const r = await b.lancer({ cfgTaxe: { ...CONFIG, biens: [{ id: 'b1', nuits: { booking: ['111'] } }, { id: 'b2', nuits: { booking: ['222'] } }] }, modules: { ecrituresAutreProfil: (x) => { vu = x; return { od: [], familles: [], ecartees: [], ecrits: [] }; } } });
+  assert.equal(r.ok, true, JSON.stringify(r)); assert.deepEqual(vu.pieces.map((p) => [p.sorte, p.bien, p.faits.length, p.hors]), [['airbnb-autre-profil', 'b1', 2, undefined], ['versements-booking', 'b1', 1, [{ versement: 'v111', date: '2031-06-20', net: 500 }]], ['versements-booking', 'b2', 1, []]]); // inventé
+});
+
 test('robot : liasse absente = familles refusées et dites ; jeu changé pendant le passage ou base muette : rien d\'écrit', async () => {
   const b = await base(), r = await b.lancer(); assert.equal(r.ok, true); assert.ok(r.raisons.some((x) => x.code === 'autre-profil-refusees' && x.nombre === 2)); assert.equal((await b.lu()).autre_profil.od, 0);
   const c = await base(); assert.equal((await c.lancer({ porte: async () => { await c.jeu('taxe-tva', { ...c.taxe, neuf: 1 }, '2026-01-03'); } })).code, 'entrees-changees'); assert.equal(await c.lu(), null);
