@@ -229,7 +229,7 @@ function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {an
   const autreJour = lignes.filter((l) => !vues.has(l.id));
   for (const l of autreJour) out.raisons.push([l.id, 'aucune échéance imprimée ce jour-là']);
   const complet = r.couvert && !nonDebitees && !out.raisons.length;
-  return { ...out, credits: ap.paires.map((x) => x.credit.id), resume: { pret: p.id, compte: c164, etat: complet ? 'partage' : 'incomplet', complet, ...t, echeances_non_debitees: nonDebitees, echeances_peut_etre_rendues: rendues, debits_autre_jour: autreJour.length, restant_du: q ? partCentimes(r.restant, q) : r.restant, attestation: r.raison661, ...(nonPartagees.length ? { echeances_non_partagees: nonPartagees } : {}) } };
+  return { ...out, credits: ap.paires.map((x) => x.credit.id), resume: { pret: p.id, compte: c164, etat: complet ? 'partage' : 'incomplet', complet, ...t, echeances_non_debitees: nonDebitees, echeances_peut_etre_rendues: rendues, debits_autre_jour: autreJour.length, restant_du: q ? partCentimes(r.restant, q) : r.restant, attestation: r.raison661 ? r.raison661.texte : null, ...(nonPartagees.length ? { echeances_non_partagees: nonPartagees } : {}) } };
 }
 
 /**

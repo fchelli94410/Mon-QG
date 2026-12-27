@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CODES, bloque } from '../compta/preuves/causes.js';
 import { causesJambe } from '../compta/preuves/journal-prets.js';
+import { formeDe } from '../compta/preuves/forme-journaux.js';
 import { J, T, LCL, APRES, AN, CFGC, CA, ep, pret, eu } from './aide-journal-prets.js';
 
 const MOIS = [['2031-01-05', 1000, 100], ['2031-02-05', 1000, 90], ['2031-03-05', 1000, 80]], DEBITS = [['p1', '2031-01-05', -1100], ['p1', '2031-02-05', -1090], ['p1', '2031-03-05', -1080]];
@@ -46,6 +47,11 @@ test('attestation d\'intérêts différente ou non lue : montant-incertain ; ég
   assert.deepEqual(fev(J(l, t, { p1: tx, 'p1-att': att('121,00') })), ['montant-incertain']);
   assert.deepEqual(fev(J(l, t, { p1: tx })), ['montant-incertain']);
   const j = J(l, t, { p1: tx, 'p1-att': att('121,00') }); assert.deepEqual(de(j, '661900')[0][3], ['periode-a-prouver', 'montant-incertain']);
+  // relecture du lot : le résumé du prêt garde le texte seul (jamais l'objet { texte, code }), champ connu de la forme du journal
+  for (const [x, a] of [[J(l, t, { p1: tx, 'p1-att': att('121,00') }), 'attestation d\'intérêts de la banque différente des tableaux'], [J(l, t, { p1: tx }), 'attestation d\'intérêts de la banque non lue'], [J(l, t, { p1: tx, 'p1-att': att('120,00') }), null]]) {
+    assert.equal(pret(x).attestation, a);
+    assert.deepEqual(formeDe({ journal: x }, 'lmnp').filter((c) => c.champ.startsWith('.journal.prets[].attestation') && !c.connu), []);
+  }
 });
 
 test('assurance imposée : compte-a-confirmer ; échéance peut-être rendue : remboursement-possible sur chaque jambe, avant l\'assurance', () => {
