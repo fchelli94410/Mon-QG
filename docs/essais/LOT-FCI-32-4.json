@@ -1,0 +1,126 @@
+{
+  "lot": "FCI-32-4",
+  "code": "94c90fa0f48c9b591c0c2e5a16be12d2cebab64e",
+  "essais": [
+    {
+      "cas": "Trimestre dont la déclaration est payée par un prélèvement DGFIP imprimant « TVA1-MMAAAA-3310CA3 », MM = mois qui suit la fin du trimestre, sur un relevé lu de l'exercice.",
+      "conforme": true,
+      "resultat": "Essai réel : les prélèvements d'avril et de juillet sont rattachés au 1er et au 2e trimestre par le mois du motif ; leur clé est dans les preuves ; statut « a-comparer » (2e trimestre) ou « a-prouver » (1er : compte hors suivi au mois de dépôt). Test FCI32-4-3."
+    },
+    {
+      "cas": "Prélèvement de janvier de l'exercice dont le motif vise janvier de l'exercice : il paie la déclaration du dernier trimestre de l'exercice précédent.",
+      "conforme": true,
+      "resultat": "Essai réel : le prélèvement de janvier 2025 est listé dans « paiements_exercice_precedent », absent des paiements et du contrôle annuel. Test FCI32-4-3."
+    },
+    {
+      "cas": "Périodicité de l'exercice non lue dans une pièce, mais tous les prélèvements « 3310CA3 » de l'exercice et du début de l'exercice suivant tombent en janvier, avril, juillet ou octobre.",
+      "conforme": true,
+      "resultat": "Essai réel : périodicité « trimestrielle », statut « a-comparer » (aucune pièce). Test FCI32-4-2 : un motif de septembre rend la périodicité « a-prouver » et aucun paiement n'est rattaché."
+    },
+    {
+      "cas": "Trimestre sans aucun prélèvement « 3310CA3 » au mois de dépôt, relevés lus sur toute la période et aucun compte hors suivi actif.",
+      "conforme": true,
+      "resultat": "Essai réel : 3e trimestre sans prélèvement au mois de dépôt : paiement 0, « a-comparer », raison « aucun prélèvement lu… CA3 introuvable ». Test FCI32-4-4."
+    },
+    {
+      "cas": "Dernier trimestre de l'exercice : son prélèvement tombe en janvier de l'exercice suivant, lu dans le classement (définitif ou provisoire) de l'exercice suivant.",
+      "conforme": true,
+      "resultat": "Essai réel : dernier trimestre lu dans le classement provisoire 2026 (couvert jusqu'au dernier relevé du compte le moins avancé, après janvier) : aucun prélèvement de janvier, paiement 0 « a-comparer ». Tests FCI32-4-5 (absent, non couvert, débité après le mois du motif) et FCI32-4-17."
+    },
+    {
+      "cas": "Prélèvement « 3310CA3 » d'avril de l'exercice suivant (premier trimestre suivant), seul prélèvement lu en début d'exercice suivant.",
+      "conforme": true,
+      "resultat": "Essai réel : le prélèvement d'avril 2026 n'est rattaché à aucun trimestre de 2025. Test FCI32-4-5."
+    },
+    {
+      "cas": "Encaissements de factures émises reliés et d'autres non reliés dans le même trimestre.",
+      "conforme": true,
+      "resultat": "Essai réel : collectée et base HT des 4 trimestres = factures reliées seules ; encaissements non reliés dans « manque » (date, montant, raison) ; statut « a-prouver ». Test FCI32-4-6."
+    },
+    {
+      "cas": "Paiements de fournisseurs non reliés à une facture lue (famille bloquante) dans un trimestre où des frais bancaires ont leur TVA lue.",
+      "conforme": true,
+      "resultat": "Essai réel : déductible = TVA lue des frais bancaires (un seul frais avec TVA dans l'année) ; débits de fournisseurs, notes de frais et sans règle dans « manque » ; « a-prouver ». Test FCI32-4-6."
+    },
+    {
+      "cas": "Période couverte par un compte hors suivi (compte sans relevé de l'exercice, jusqu'à sa date de fin).",
+      "conforme": true,
+      "resultat": "Essai réel : compte BRED hors suivi jusqu'en avril : cases du 1er et du 2e trimestre « a-prouver » avec sa raison, valeurs gardées ; cause possible écrite au contrôle annuel. Test FCI32-4-9."
+    },
+    {
+      "cas": "Crédit de TVA : collectée moins déductible négative dans un trimestre, reportée au suivant.",
+      "conforme": true,
+      "resultat": "Test FCI32-4-8 : crédit à reporter positif, nette due 0, reporté au trimestre suivant ; crédit d'ouverture non lu = 0 « a-prouver ». Essai réel : aucun trimestre en crédit avec les parts lues (déductible incomplète)."
+    },
+    {
+      "cas": "Contrôle annuel quand toutes les composantes sont égales : collectée − déductible − crédit reporté d'ouverture + crédit à reporter final = somme des prélèvements rattachés à l'exercice.",
+      "conforme": true,
+      "resultat": "Test FCI32-4-13 : écart 0 avec entrées à prouver = « a-prouver » ; écart 0 avec périodicité lue, arrondi sourcé et crédit d'ouverture prouvé = « a-comparer » (collectée plafonnée), jamais « prouvee » sans pièce."
+    },
+    {
+      "cas": "Contrôle annuel avec écart (encaissements non reliés, débits sans facture, prélèvements non rattachés).",
+      "conforme": true,
+      "resultat": "Essai réel : écart annuel chiffré au centime, statut « a-prouver », 63 lignes lues listées comme causes et 5 causes possibles sans montant. Test FCI32-4-14."
+    },
+    {
+      "cas": "Prélèvement DGFIP de famille impôt sans le motif « 3310CA3 » (impôt sur les sociétés, CFE, pénalité).",
+      "conforme": true,
+      "resultat": "Essai réel : le prélèvement d'impôt de fin décembre sans motif « 3310CA3 » n'est compté nulle part. Test FCI32-4-12."
+    },
+    {
+      "cas": "Deux prélèvements « 3310CA3 » au même mois de dépôt (rejet puis représentation, ou complément).",
+      "conforme": true,
+      "resultat": "Test FCI32-4-11 : deux prélèvements au même mois = somme, « a-prouver », deux clés ; remboursement sous le même motif soustrait. Aucun cas dans les vraies lignes."
+    },
+    {
+      "cas": "Exercice tenu par Mon QG (au moins fec.premierExercice) ou société sans règles de TVA.",
+      "conforme": true,
+      "resultat": "Test FCI32-4-16 : exercice tenu par Mon QG = erreur « tenu par Mon QG », inchangé. Test FCI32-1 « rangerTvaEntite » : sans objet pour 2026."
+    },
+    {
+      "cas": "Montants : tous en centimes entiers ; jeu classement et autres jeux non touchés.",
+      "conforme": true,
+      "resultat": "Test FCI32-4-16 : montant non entier refusé. Seul le jeu tva-<entité> change (version ca3-entite-3) ; npm test complet sans autre écart que les trois tests mis à jour (PROV-6, registre des pannes, valeurs en dur)."
+    },
+    {
+      "cas": "Case calculée dont une composante est « à prouver » (nette due, crédit à reporter, crédit reporté des trimestres 2 à 4), toujours vrai ici car les OD « TVA sur frais » et « régul » du cabinet ne sont pas lues.",
+      "conforme": true,
+      "resultat": "Essai réel : nette due, crédit à reporter et crédits reportés ont une valeur calculée sur les parts lues, « a-prouver », raison « calculée sur des parts lues ». Test FCI32-4-8."
+    },
+    {
+      "cas": "Crédit reporté du premier trimestre sans pièce qui le lise (déclaration du dernier trimestre de l'exercice précédent introuvable).",
+      "conforme": true,
+      "resultat": "Essai réel : crédit reporté du 1er trimestre = 0, « a-prouver », raisons « non lu » et « part lue : 0, aucune pièce » ; contrôle annuel « a-prouver ». Tests FCI32-4-8 et FCI32-4-13."
+    },
+    {
+      "cas": "Couverture du mois de dépôt dans le classement de l'exercice suivant (définitif s'il existe, sinon provisoire).",
+      "conforme": true,
+      "resultat": "Test FCI32-4-5 : couverture lue sur le jour du dernier relevé du compte le moins avancé, jusqu'à la date du débit ; FCI32-4-17 : définitif gagne sur le provisoire, clé du classement lu dans « paiement_suivant_cle » et dans l'empreinte."
+    },
+    {
+      "cas": "Prélèvement imprimant « 3310CA3 » rangé hors de la famille impôts (famille sans règle ou autre).",
+      "conforme": true,
+      "resultat": "Test FCI32-4-10 : prélèvement « 3310CA3 » hors famille impôts listé, jamais compté, périodicité et contrôle « a-prouver ». Essai réel : aucun."
+    },
+    {
+      "cas": "Périodicité « à prouver » (un prélèvement au moins hors de janvier, avril, juillet, octobre).",
+      "conforme": true,
+      "resultat": "Test FCI32-4-2 : périodicité « a-prouver » : aucun paiement rattaché, débits listés « non attribués », contrôle « a-prouver »."
+    },
+    {
+      "cas": "Encaissement dont le libellé cite une facture déjà soldée, ou facture émise en deux versions sous le même numéro.",
+      "conforme": true,
+      "resultat": "Comportement du classement inchangé ; test FCI32-4-7 : facture encaissée en partie non comptée, sa ligne dans « manque » avec la raison « partiel »."
+    },
+    {
+      "cas": "Statut de chaque trimestre.",
+      "conforme": true,
+      "resultat": "Essai réel : statut de chaque trimestre « a-prouver » avec la liste de ses cases à prouver ; écart paiement / nette due écrit pour chaque trimestre. Test FCI32-4-15."
+    },
+    {
+      "cas": "Compte hors suivi actif pendant le mois de dépôt (pas seulement pendant le trimestre), ou dernier trimestre débité après le mois de son motif.",
+      "conforme": true,
+      "resultat": "Essai réel : 1er trimestre : paiement « a-prouver » (compte hors suivi au mois de dépôt) ; 2e trimestre non touché. Tests FCI32-4-5 et FCI32-4-9."
+    }
+  ]
+}
