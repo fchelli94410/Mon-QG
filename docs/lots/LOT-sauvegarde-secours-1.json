@@ -1,13 +1,13 @@
 {
   "lot": "sauvegarde-secours-1",
   "auteur": "Claude (fil Contrôler la sécurité des données)",
-  "relecteur": "agent a80c0bee8008f0ceb, indépendant",
+  "relecteur": "agents a80c0bee8008f0ceb (code) et a44922f425b931a7b (version entière avec les essais), indépendants",
   "verdict": "pro",
   "graves": 0,
   "base": "cce05063940b493ddc6760527b469569871d24d1",
-  "relu": "cc7464fb5ca63ed8e83fb076cc9a29913e299a2e",
+  "relu": "93abd0130440b50eb77498bed722c12f787b90a1",
   "rapport": "docs/lots/LOT-sauvegarde-secours-1-relecture.md",
-  "rapport_sha256": "7837485fb28d93ada376486ffa89f403802ea75d20e597ca98ceb6cb8b799ab1",
+  "rapport_sha256": "01b33e4b847fecec36a6ae14a032ed2a5328838a82adcce7a2ea8be5cfe0c7cb",
   "refus": [],
   "fin": {
     "points": [
@@ -63,9 +63,9 @@
       "reponse_illisible": "tests/lire-qg.test.js, essai « une réponse sans ok: true n'est pas une réussite »",
       "service_sature": "tests/lire-qg.test.js, essai « les deux applis muettes »",
       "donnee_absente": "tests/lire-qg.test.js, essai « les deux applis refusent » : avertissement, rien de noté"
-    }
-  },
-  "tests": "npm test complet : 0 échec le 27/12",
-  "retour_arriere": "git revert du lot",
-  "controle_en_ligne": "Après la nuit suivante : clé « sauvegarde » à l'heure du passage, étape sans avertissement, journal « notée par » l'appli de secours"
+    },
+    "tests": "npm test complet le 27/12 : 10 815 essais, 10 562 réussis, 0 échec, 253 sautés ; tsc et eslint sans erreur",
+    "retour_arriere": "git revert du lot : l'étape ne parle plus qu'à Vercel, la copie de nuit n'en dépend pas",
+    "controle_en_ligne": "Après la nuit suivante : clé « sauvegarde » à l'heure du passage, étape sans avertissement, journal « notée par » l'appli de secours"
+  }
 }
