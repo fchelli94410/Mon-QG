@@ -18,6 +18,7 @@ import { LECTEURS, VERSION_PIECES } from './pieces.js';
 import { ecartsDeLAnnee } from './annees.js';
 import { couvertureFec, jugerSource, lireFec } from './intermediaires.js';
 import { ligneDossiers } from './dossiers.js';
+import { papiersDuJuge, reglesPapier } from './papier.js';
 import { SANS_CABINET, fecNonCompare, texteFin, texteTotaux } from './annee-en-cours.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
@@ -30,6 +31,11 @@ export function texteBrut(/** @type {Buffer} */ octets) {
 }
 /** texte d'une pièce : PDF lu par pdftotext -layout, CSV ou texte en UTF-8 (sinon Windows-1252) */
 export const texteDePiece = (/** @type {string} */ nom, /** @type {Buffer} */ octets) => (/\.pdf$/i.test(nom) ? texteDuPdf(octets) : texteBrut(octets));
+
+/** lot papiers-gerants-2026-1 : texte d'un papier trié par ce qui est imprimé ; PDF cassé = '' (illisible, dit) ; outil de lecture absent = erreur */
+export function textePapier(/** @type {Buffer} */ octets, lire = texteDuPdf) {
+  try { return lire(octets); } catch (e) { if (/** @type {any} */ (e).code === 'ENOENT') throw e; return ''; }
+}
 
 /**
  * écarts inscrits qui ne correspondent plus à aucun écart du juge (à retirer du registre : jamais silencieux)
@@ -95,21 +101,21 @@ async function main() {
         const octets = p.ok ? Buffer.from(p.contenu, 'base64') : null;
         const octetsSha = octets ? crypto.createHash('sha256').update(octets).digest('hex') : null;
         if (!octets || octetsSha !== p.empreinte) { g = { ok: false, erreur: `${facture ? 'facture' : 'compte rendu'} injoignable ou empreinte fausse` }; break; }
-        fichiers.push({ id: f.id, nom: f.nom, modifie: f.modifie, octetsSha, texte: texteDuPdf(octets) });
+        fichiers.push({ id: f.id, nom: f.nom, modifie: f.modifie, octetsSha, texte: reglesPapier(s.id, AN) ? textePapier(octets) : texteDuPdf(octets) });
       }
       if (g.ok) g = await appli(q, { fichiers });
     }
     if (!g.ok) { bloquants++; console.log(`::error::${s.id} en faits : ${sansChiffre(g.erreur)}`); continue; }
     // journal public : comptes seulement (aucun montant, aucun nom)
     const detail = g.deja ? '' : facture ? `, ${g.lus} lu(s), ${g.relus} déjà en base, ${g.aProuver} à prouver, ${g.horsExercice} hors exercice, ${texteTotaux(nonCompare, g.totauxEgauxFec, g.totaux, g.fecAbsent)}`
-      : `, ${g.lus} lu(s), ${g.relus} déjà en base, ${g.aProuver} à prouver, ${g.horsSection} hors section, ${g.sansSens} sans sens, ${g.horsColonne} hors colonne ou illisible, ${g.mentions} mention(s)`;
+      : `, ${g.lus} lu(s), ${g.relus} déjà en base, ${g.aProuver} à prouver, ${g.horsSection} hors section, ${g.sansSens} sans sens, ${g.horsColonne} hors colonne ou illisible, ${g.mentions} mention(s)${g.papiers ? `, ${g.papiers.autres} autre(s) papier(s), ${g.papiers.illisibles} illisible(s), ${g.papiers.copies} copie(s), ${g.papiers.horsExercice} d'une autre année` : ''}`;
     console.log(`${s.id} en faits : ${g.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${g.fichiers} fichier(s)${detail}, ${g.lignes} lignes, ${g.ecrites} clés écrites, ${g.ms} ms`);
   }
   /** @type {Record<string, { cle: string }[]>} */ const vus = {};
   for (const s of cfg.sources) {
     const lire = LECTEURS[s.lecteur];
     if (!lire) { bloquants++; console.log(`ÉCART ${s.id} : lecteur inconnu`); continue; }
-    /** @type {any[]} */ const docs = [];
+    /** @type {any[]} */ const docs = [], /** @type {any[]} */ papiers = [], P = reglesPapier(s.id, AN);
     let illisibles = 0, nb = 0;
     const liste = pieces.sources.find((/** @type {any} */ x) => x.id === s.id) || { annee: [], precedente: [] };
     for (const [f, precedente] of [...liste.precedente.map((/** @type {any} */ x) => [x, true]), ...liste.annee.map((/** @type {any} */ x) => [x, false])]) {
@@ -117,10 +123,17 @@ async function main() {
       const octets = p.ok ? Buffer.from(p.contenu, 'base64') : null;
       if (!octets || crypto.createHash('sha256').update(octets).digest('hex') !== p.empreinte) { illisibles++; continue; }
       nb++;
+      // lot papiers-gerants-2026-1 : chaque dossier garde les règles de son année
+      if (reglesPapier(s.id, precedente ? AN - 1 : AN)) { papiers.push({ id: f.id, nom: f.nom, precedente, texte: textePapier(octets) }); continue; }
       // pièce du dossier de l'année d'avant : sert seulement à relier un paiement de janvier (jamais jugée ici)
       try { docs.push(...lire(texteDePiece(f.nom, octets), f.nom, s).map((d) => (precedente ? { ...d, precedente: true } : d))); } catch { illisibles++; }
     }
-    if (!liste.annee.length) { bloquants++; console.log(`ÉCART ${s.id} : aucune pièce ${AN} rangée`); continue; }
+    if (P) {
+      const t = papiersDuJuge(papiers, AN, P, s.motif, (x, n) => lire(x, n, s));
+      docs.push(...t.docs);
+      console.log(`  ${s.id} : papiers triés par leur en-tête : ${t.autres} autre(s), ${t.illisibles} à prouver, ${t.copies} copie(s)`);
+    }
+    if (!liste.annee.length || (P && !docs.some((d) => !d.precedente && (d.periode.startsWith(`${AN}-`) || d.aProuver)))) { bloquants++; console.log(`ÉCART ${s.id} : aucune pièce ${AN} rangée`); continue; }
     if (illisibles) { bloquants++; console.log(`ÉCART ${s.id} : ${illisibles} pièce(s) injoignable(s) ou illisible(s)`); }
     // 1er passage : relever les valeurs des écarts ; le serveur les signe (HMAC, clé gardée chez lui) ; 2e passage : juger
     /** @type {{ source: string, cle: string, valeur: string|number }[]} */ const valeurs = [];

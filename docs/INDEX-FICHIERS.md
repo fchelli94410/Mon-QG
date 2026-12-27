@@ -93,6 +93,7 @@
 | `compta/preuves/virements-internes.js` | Lot A77vi (étape 77) : autre moitié d'un virement interne quand elle est imprimée sur les relevés lus (livret du même relevé, annulation ou rejet sur le même compte, autre compte suivi) ; tout doute reste « à prouver » |
 | `compta/preuves/journal-message.js` | Lot A77d : codes publics (liste fermée) et lignes du robot « Classement » pour le journal LMNP et la comparaison au FEC ; jamais un montant, un compte ni un nom |
 | `config/journal-gerants.json` | Natures lues sur les comptes rendus des gérants (motifs de libellé → compte), mots d'un appel de fonds courant, gérants dont le virement couvre d'autres lots (lot A77j) |
+| `config/papiers-annee.json` | 27/12 (lot papiers-gerants-2026-1) : à partir de 2026, noms à ouvrir, en-tête et période imprimés de chaque compte rendu de gérant ; config/intermediaires.json garde les motifs de nom des années d'avant |
 | `compta/preuves/journal-conciergerie.js` | Factures mensuelles de la conciergerie écrites dans le journal LMNP (honoraires contre leur compte 467), sans double compte avec le 401 ni une charge de banque ; reste attendu et listes (lot A77L) |
 | `compta/preuves/lignes-conciergerie.js` | Lot A26j-5 (étape 26) : détail imprimé d'une facture de la conciergerie lu ligne par ligne dans le texte gardé, et ce qui est prouvé (services d'une liste fermée, facture payée) |
 | `compta/preuves/causes.js` | Lot A77cg (étape 77, g4) : code de cause de chaque raison « à prouver » des gérants et de la conciergerie, liste fermée ; dit si la validation attend |
@@ -777,6 +778,7 @@
 | `compta/preuves/annee-en-cours.js` | 23/12 (lot annee-en-cours-1) : exercice pas encore à juger = relevé pas encore attendu, FEC d'avant jamais rangé, papier fiscal pas encore sorti ; toute autre absence reste un échec |
 | `config/rythmes-releves.json` | 23/12 (lot annee-en-cours-1) : plus long intervalle entre deux relevés de chaque compte suivi, délai d'arrivée, date limite des papiers fiscaux |
 | `compta/preuves/dossiers.js` | 23/12 (lot C3-2-a0) : ligne d'information des robots « Journal de banque » et « Comptes intermédiaires » sur les dossiers OneDrive introuvables (différents d'un dossier vide), jamais comptée |
+| `compta/preuves/papier.js` | 27/12 (lot papiers-gerants-2026-1) : à partir de 2026, reconnaît un compte rendu de gérant par son en-tête et sa période imprimés, jamais par son nom ; copies comptées une fois ; mêmes règles pour le rangement et pour le juge (config/papiers-annee.json) |
 | `compta/preuves/empreinte-code.js` | 24/12 (lot recalcul-base) : empreinte de tout le code de l'appli et de ses réglages, calculée par le robot et par le serveur pour refuser un code en retard |
 | `compta/preuves/classement-base.mjs` | 24/12 (lot recalcul-base) : robot « Classement » depuis la base, à la main seulement ; dit ce qui n'est pas relu, n'est jamais un passage complet |
 | `compta/preuves/societe-base.mjs` | 24/12 (lot societes-base) : robot « Journal de banque » d’une société depuis la base, à la main seulement ; mêmes calculs et mêmes phrases que le passage complet, dit ce qui n’est pas relu ; exercice en cours : journal provisoire seulement |

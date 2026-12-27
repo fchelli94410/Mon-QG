@@ -10,6 +10,7 @@ import { enfants, introuvables, lireDossier, rest, SUIVIS, comptesDe } from './_
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 import { lienFichier, urlFiche } from './_onedrive_lien.js';
 import { estCopieArchive } from './_archive_nom.js'; // lot 74a-archive : une copie de sécurité n'est jamais un document
+import { candidat, reglesPapier } from '../compta/preuves/papier.js';
 
 const req = createRequire(import.meta.url);
 /** @type {{ racine: string, fec: { dossier: string, motif: string, archives?: { dossier: string, motif: string, source: string }[] }, sources: { id: string, dossier?: string, motif?: string, export?: boolean }[] }} */
@@ -25,9 +26,11 @@ export const dossierAnnee = (/** @type {string} */ dossier, /** @type {number} *
  * Pièces de chaque source rangée dans OneDrive, dossiers de l'année et de l'année précédente (rapprochement d'un paiement de
  * janvier). Source « export » : un seul fichier, le plus récent des dossiers de l'année et de l'année suivante.
  * introuvables : dossiers que OneDrive ne trouve pas (lot C3-2-a0).
- * @param {string} at jeton OneDrive @param {number} an
+ * Lot papiers-gerants-2026-1 : source triée par ce qui est imprimé (config/papiers-annee.json) = tous les noms à ouvrir, dossier de
+ * l'année suivante compris (absent permis) ; un dossier garde les motifs de son année. anRegle : exercice qui demande la liste.
+ * @param {string} at jeton OneDrive @param {number} an @param {number} [anRegle]
  */
-export async function listerPieces(at, an) {
+export async function listerPieces(at, an, anRegle = an) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
   const sources = [];
   for (const s of INTERMEDIAIRES.sources) {
@@ -42,7 +45,9 @@ export async function listerPieces(at, an) {
       continue;
     }
     const [annee, precedente] = await Promise.all([lireDossier(at, dossierAnnee(s.dossier, an)), lireDossier(at, dossierAnnee(s.dossier, an - 1))]);
-    sources.push({ id: s.id, annee: garder(annee.fichiers), precedente: garder(precedente.fichiers), introuvables: introuvables({ annee, precedente }) });
+    const trier = (/** @type {{nom:string,id:string}[]} */ l, /** @type {number} */ a) => { const p = reglesPapier(s.id, Math.min(a, anRegle)); return p ? l.filter((x) => candidat(p, x.nom) && !estCopieArchive(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom)) : garder(l); };
+    const suivante = reglesPapier(s.id, Math.min(an, anRegle)) ? (await lireDossier(at, dossierAnnee(s.dossier, an + 1))).fichiers : [];
+    sources.push({ id: s.id, annee: trier([...annee.fichiers, ...suivante], an), precedente: trier(precedente.fichiers, an - 1), introuvables: introuvables({ annee, precedente }) });
   }
   return { ok: true, an, sources };
 }
@@ -57,7 +62,8 @@ export async function telechargerPiece(/** @type {string} */ at, /** @type {stri
   const parent = decodeURIComponent(String(meta.parentReference && meta.parentReference.path || '')).replace(/^\/drive\/root:\/?/, '');
   const bon = parent.startsWith(`${INTERMEDIAIRES.racine}/LMNP`) && /^LMNP\d\d$/.test(parent.slice(INTERMEDIAIRES.racine.length + 1).split('/')[0])
     && parent.endsWith(`/${s.dossier}`) && parent.split('/').length === INTERMEDIAIRES.racine.split('/').length + 2;
-  if (!bon || !new RegExp(s.motif).test(meta.name)) throw new Error('fichier hors des pièces de la source');
+  const p = bon ? reglesPapier(s.id, 2000 + Number(parent.slice(INTERMEDIAIRES.racine.length + 5).slice(0, 2))) : null; // lot papiers-gerants-2026-1
+  if (!bon || !(new RegExp(s.motif).test(meta.name) || (p && candidat(p, meta.name)))) throw new Error('fichier hors des pièces de la source');
   if (lien) return { nom: meta.name, octets: Buffer.alloc(0), empreinte: '', ...(await lienFichier(at, itemId, meta)) }; // lot onedrive-direct
   const r = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}/content`, { headers: { Authorization: `Bearer ${at}` } });
   if (!r.ok) throw new Error(`OneDrive ${r.status} (contenu de la pièce)`);
