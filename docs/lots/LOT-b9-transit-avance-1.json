@@ -1,0 +1,174 @@
+{
+  "lot": "b9-transit-avance-1",
+  "objet": "Produits constatés d'avance (487/4191) des plateformes et versements en transit au 31/12 : contrôle sans écriture",
+  "auteur": "fil « Vérifier FCI 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent affafb83685cf14c8 (code), agent ae7a8767300f83142 (corrections)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "6d9e404a36cb480184784bf87c4ecb418575abac",
+  "relu": "85f2f0c64605b961a3213c238df45e610c4350a1",
+  "rapport": "docs/lots/LOT-b9-transit-avance-1-relecture.md",
+  "rapport_sha256": "33839f2cb2e6717077cc46a0d75e7f613079e1dbf9def6ba27560dd611d42fe4",
+  "refus": [
+    {
+      "relecteur": "agent a6e2fc655dcb71399",
+      "relu": "fiche avant code",
+      "raison": "non avant code : néant faux possible ; fiche corrigée avant tout code"
+    },
+    {
+      "relecteur": "agent aebf89546eac420fa",
+      "relu": "fiche avant code",
+      "raison": "non avant code : causes hors liste non bloquantes ; fiche corrigée avant tout code"
+    },
+    {
+      "relecteur": "agent a6370b2f9b0af10b1",
+      "relu": "fiche avant code",
+      "raison": "non avant code : exports non cités non lus ; fiche corrigée avant tout code"
+    }
+  ],
+  "regles_comptables": "aucune : contrôle et liste « à prouver » seulement (PCG 487 et 4191 nommés), aucune écriture, aucun montant calculé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Demande du fil de l'étape 77 du 27/12 (Franck veut finir les 24 morceaux restants de l'étape 77, un par un, sans mise de côté) : morceau b9, reste : « produits constatés d'avance (487) » et « versements de plateformes en transit » sont encore dans non_calculees du journal LMNP.",
+        "fait": true,
+        "preuve": "Deux familles de fin d'année ajoutées (produits-constates-avance, versements-en-transit) dans compta/preuves/journal-fin-annee.js et RUBRIQUES de journal-validable.js ; les deux textes retirés de non_calculees (tests « aucune écriture », compta-lotA77c)."
+      },
+      {
+        "demande": "Avis d'expert du 24/12 (agent afa7eedc) : b9 = CONTRÔLE, pas d'écriture : 487 des plateformes prouvé à zéro ou à prouver ; transit = versements partis avant le 31/12, rapprochés de la banque de janvier ; 487 des gérants listé « non calculé ».",
+        "fait": true,
+        "preuve": "Contrôle seul : aucune OD (test « aucune écriture ») ; 487 à prouver par code, transit rapproché de la banque de l'exercice puis de janvier ; 487 des gérants dit dans non_calculees."
+      },
+      {
+        "demande": "Aucun chiffre inventé, rien d'incertain présenté comme sûr (Franck, 27/12 14 h 44 UTC) ; aucune donnée réelle dans le dépôt public ; test avant le code ; relecture indépendante.",
+        "fait": true,
+        "preuve": "Aucun chiffre écrit : tout est listé « à prouver » ou « prouve » par une ligne de banque lue ; données des tests inventées ; tests écrits avant le code ; deux relectures indépendantes « pro »."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Séjour Airbnb ou Abritel arrivé avant le 31/12, parti après le 1er janvier, versé avant le 31/12.",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « séjour à cheval versé avant le 31/12 » : avances [{code: sejour-a-cheval-verse-avant, plateforme, bien, codes}] posé par sejours-a-recevoir.js ; famille produits-constates-avance incomplète avec ce code ; aucune OD (test « aucune écriture »)."
+      },
+      {
+        "cas": "Aucun séjour à cheval ni versement de 2025 pour un séjour de 2026 sur les plateformes lues (cas réel 2025 Airbnb et Abritel).",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « export Airbnb fait avant le 31/12 » et « base propre » : rien listé quand tout est lu ; export ≤ 31/12 = export-incomplet ; les deux familles gardent exports-non-cites-non-lus (jamais complètes)."
+      },
+      {
+        "cas": "Booking (versements non lus séjour par séjour, cas réel 2025) ou autre plateforme hors Airbnb/Abritel avec des séjours dans l'exercice.",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « Booking et autres plateformes » : limites {plateforme-non-lue, plateforme, bien} sur les deux familles, ligne « booking bx » dans non_comptes ; jamais néant."
+      },
+      {
+        "cas": "Versement parti avant le 31/12 retrouvé dans la banque de janvier.",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « transit » : versement de fin d'année vu en janvier = statut prouve, ligne de banque citée, listé « prouve-banque-suivante » (incomplet false) sans raison ajoutée."
+      },
+      {
+        "cas": "Versement parti avant le 31/12, ni dans la banque de l'exercice ni dans celle de janvier.",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « transit » : absent des deux banques = transit-a-prouver, raison de la famille ; chaque versement listé dans non_comptes (nombre = longueur de la liste)."
+      },
+      {
+        "cas": "Relevés de l'exercice non prouvés complets, ou banque de l'année suivante non lue.",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « transit » : banqueComplete false = banque-non-complete ; suivantes null = banque-suivante-non-lue ; famille incomplète."
+      },
+      {
+        "cas": "Résultat des séjours absent, en erreur, d'un autre exercice ou d'une version d'avant ce lot.",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « résultat absent, en erreur, autre exercice, version d'avant » : null/erreur/version sans b9 = absente, autre an = refusee ; jamais complete. Via l'API : version sejours-a-recevoir-3 change signatureFinLmnp, la liasse 2025 devient périmée (non vérifié en ligne : gel des envois). Liste b9 illisible (avances, transit ou limites non tableau) = les deux familles « refusee », jamais une exception (test « chaque autre code de cause »)."
+      },
+      {
+        "cas": "Produits constatés d'avance des gérants (loyers d'avance dans les comptes rendus).",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « aucune écriture » : non_calculees contient « produits constatés d'avance des gérants (487) »."
+      },
+      {
+        "cas": "Tous les cas : montants, OD et autres familles du journal.",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « aucune écriture » : OD et extournes identiques ; tests/compta-lotA77c.test.js : seul non_comptes de sejours-a-recevoir change (transit nommé par sa famille) ; versions -3 et -7 testées ; journal-validable RUBRIQUES avec les 2 familles (tests/journal-validable.test.js vert)."
+      },
+      {
+        "cas": "Lien avec les produits à recevoir (418) : séjour versé seulement après le 31/12.",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « séjour versé seulement après le 31/12 » : reste au 418 (sejours.length 1), avances et transit vides."
+      },
+      {
+        "cas": "Ligne de séjour versée au plus tard le 31/12 pour un séjour qui arrive après le 31/12, ou dont le code manque au jeu « nuits » (acompte, paiement Abritel ou VRBO avant l'arrivée).",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « versé en 2025 pour un séjour de 2026, ou code absent » : verse-avant-sejour-suivant ou sejour-absent-des-nuits, famille 487 incomplète."
+      },
+      {
+        "cas": "Export d'une plateforme qui ne couvre pas jusqu'au 31/12 (dernier versement lu avant la clôture).",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « export Airbnb fait avant le 31/12, ou Abritel sans versement après » : export-incomplet (cause Abritel l. existante, limite Airbnb) sur les deux familles."
+      },
+      {
+        "cas": "Séjour à cheval payé en partie avant et en partie après le 31/12 (versé en plusieurs fois).",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « versé en plusieurs fois » : cause verse-en-plusieurs-fois au 418 ET avance 487 ; les deux familles portent le code."
+      },
+      {
+        "cas": "Séjour de l'année suivante payé avant le 31/12 puis annulé ou remboursé en janvier ; indemnité d'annulation gardée.",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « annulation en janvier » : avances [annulation-a-juger, verse-avant-sejour-suivant] ; aucune écriture."
+      },
+      {
+        "cas": "Booking Arles encaissé par la conciergerie (lot arles-brut-1).",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « Booking et autres plateformes » : plateforme-non-lue avec plateforme et bien ; config taxe non lue, aucun branchement changé (diff : aucun fichier api/ touché)."
+      },
+      {
+        "cas": "Argent Abritel laissé sur PayPal au 31/12, viré en janvier (cas réel du 02/01/2026).",
+        "fait": true,
+        "preuve": "Limite : PayPal non lu par sejours-a-recevoir.js ; un versement vers PayPal absent de la banque reste transit-a-prouver (même chemin que le test « transit » absent) ; 467 jugé par restesIntermediaires, non modifié."
+      },
+      {
+        "cas": "Toute cause du module des séjours, avec ou sans plateforme (séjour à cheval sans ligne lue, séjour douteux, nuits à prouver, versements des plateformes non lus, plateformes non rangées en faits, montant illisible ou autre devise, export arrêté avant le 31/12).",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « toute cause hors de la liste fermée » (6 causes, un test chacune, sans Booking) et « liste fermée du 418 » : CAUSES_418 de 7 codes, sans plusieurs fois ni long séjour ; cause sans code = cause-sans-code. Plus 14 autres codes un par un, et plateformes-non-rangees, directes-a-prouver, releve-annuel-incomplet posés par le module (test « chaque autre code de cause »)."
+      },
+      {
+        "cas": "Versement de l'exercice parti plus de 5 jours avant le 31/12 (hors de la fenêtre apresJours) et absent de la banque de l'exercice.",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « hors de la fenêtre de 5 jours » : versement de juin absent de la banque = transit-a-prouver ; « règle ambigu » : deux lignes identiques de l'exercice = transit-a-prouver (ambigu true)."
+      },
+      {
+        "cas": "Produits constatés d'avance d'ouverture (nuits de l'exercice encaissées l'année d'avant, à extourner).",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « aucune écriture » : non_calculees contient « extourne des produits constatés d'avance d'ouverture (487) »."
+      },
+      {
+        "cas": "Export Airbnb ou Abritel qui n'est cité par aucun séjour de l'exercice (lireFaitsSejours ne lit que les documents cités par les séjours).",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « base propre » : raisons = [exports-non-cites-non-lus] sur les deux familles, état incomplete."
+      },
+      {
+        "cas": "Jeu « nuits » de l'exercice absent (le module ne tombe pas en erreur : faits vides, aucun versement trouvé).",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « toute cause hors de la liste fermée » : nuits null = nuits-absentes sur les deux familles."
+      },
+      {
+        "cas": "Acompte reçu en décembre pour une location directe (hors plateforme) de l'année suivante.",
+        "fait": true,
+        "preuve": "tests/b9-transit-avance-1.test.js « aucune écriture » : non_calculees contient « avances reçues sur locations directes (4191/487) »."
+      },
+      {
+        "cas": "Versement en transit prouvé par la banque de janvier.",
+        "fait": true,
+        "preuve": "Aucune OD ajoutée (test « aucune écriture ») ; transit prouvé listé sans raison ; RAISONS de journal-validable inchangé (diff) ; texte « pourquoi » de .fin_annee.familles[].etat complété dans config/forme-journaux.json ; tests/forme-journaux.test.js et journal-validable.test.js verts."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "Résultat des séjours illisible, d'un autre exercice, sans b9 ou avec une liste b9 non tableau : familles « absente » ou « refusee » avec la raison, jamais une exception (tests « résultat absent… » et « chaque autre code de cause »).",
+      "service_sature": "Sans objet : fonctions pures sur des jeux déjà rangés ; aucun appel réseau.",
+      "donnee_absente": "Jeu « nuits », banque de janvier ou relevés complets absents : nuits-absentes, banque-suivante-non-lue, banque-non-complete ; familles incomplètes, jamais « néant » (tests dédiés)."
+    },
+    "tests": "npm test complet : 10 869 réussis, 0 échec (FIN 0) ; après corrections, 72 fichiers concernés relancés : 0 échec (51e 10/10) ; tests/b9-transit-avance-1.test.js 16/16.",
+    "retour_arriere": "git revert du lot : versions sejours-a-recevoir-2 et journal-fin-annee-6 rétablies, les deux familles disparaissent, la liasse est recalculée au passage LMNP suivant.",
+    "controle_en_ligne": "Après la mise en ligne et le passage LMNP 2025 (fil Sécurité), lecture seule : base-liasse:2025 › fin_lmnp.sejours_a_recevoir en version sejours-a-recevoir-3 avec b9 (avances, transit, limites) ; base-journal-lmnp:2025 › fin_annee.familles avec les deux familles, état incomplete, raison exports-non-cites-non-lus et plateforme-non-lue (Booking) ; non_calculees sans les deux anciens textes ; OD de fin d'année identiques à celles d'avant."
+  }
+}
