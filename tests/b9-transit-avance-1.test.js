@@ -67,6 +67,7 @@ test('séjour versé seulement après le 31/12 : reste au 418, jamais en 487 ni 
 test('transit : versement de fin d\'année vu en janvier = prouvé ; absent = transit-a-prouver ; banque suivante non lue ; banque non complète', () => {
   const T = S('T1', '2025-12-26', '2025-12-28'), v = [...vA, ...versement('2025-12-29', [resa('T1', T.arrivee, T.depart)])], b = [bien('bx', [A, T])];
   const ok = calcul(b, v, { lignes: [bA], suivantes: [L(24000, '2026-01-02')] }); assert.deepEqual(ok.b9.transit.map((/** @type {any} */ x) => [x.statut, x.code]), [['prouve', null]]);
+  assert.deepEqual(deux(ok)[1].non_comptes.map((/** @type {any} */ x) => [x.cle, x.montant, x.raison, x.incomplet]), [['airbnb T1', 24000, 'prouve-banque-suivante', false]], 'listé « prouve »');
   assert.ok(!deux(ok)[1].raisons.includes('transit-a-prouver'));
   const non = calcul(b, v, { lignes: [bA], suivantes: [] }); assert.deepEqual(non.b9.transit.map((/** @type {any} */ x) => x.code), ['transit-a-prouver']); assert.ok(deux(non)[1].raisons.includes('transit-a-prouver'));
   assert.equal(non.causes.some((/** @type {any} */ c) => /en transit/.test(c.cause)), false, 'texte sorti des causes du 418');
@@ -79,9 +80,9 @@ test('transit : versement de l\'année hors de la fenêtre de 5 jours, absent de
   assert.deepEqual(r.b9.transit.map((/** @type {any} */ x) => [x.verse_le, x.code]), [['2025-06-11', 'transit-a-prouver']]);
 });
 
-test('règle « ambigu » sur la banque de l\'exercice : deux lignes identiques = banque-ambigue, jamais prouvé', () => {
+test('règle « ambigu » sur la banque de l\'exercice : deux lignes identiques = transit-a-prouver (ambigu), jamais prouvé', () => {
   const r = calcul([bien('bx', [A])], vA, { lignes: [L(24000, '2025-06-12', 'VIR AIRBNB PAYMENTS', 'a'), L(24000, '2025-06-12', 'VIR AIRBNB PAYMENTS', 'b')] });
-  assert.deepEqual(r.b9.transit.map((/** @type {any} */ x) => x.code), ['banque-ambigue']);
+  assert.deepEqual(r.b9.transit.map((/** @type {any} */ x) => [x.code, x.ambigu]), [['transit-a-prouver', true]]); assert.ok(deux(r)[1].raisons.includes('transit-a-prouver'));
 });
 
 test('toute cause hors de la liste fermée du 418 rend les DEUX familles incomplètes, avec son code (sans Booking)', () => {
@@ -107,7 +108,13 @@ test('liste fermée du 418 : ses causes ne touchent pas les deux familles ; elle
 
 test('Booking et autres plateformes non lues séjour par séjour : plateforme-non-lue (avec le bien), jamais néant', () => {
   const r = calcul([bien('bx', [A], ['airbnb', 'booking'])], vA, { lignes: [bA] });
-  for (const f of deux(r)) assert.ok(f.raisons.includes('plateforme-non-lue'));
+  for (const f of deux(r)) { assert.ok(f.raisons.includes('plateforme-non-lue')); assert.ok(f.non_comptes.some((/** @type {any} */ x) => x.cle === 'booking bx' && x.raison === 'plateforme-non-lue'), 'plateforme et bien'); }
+});
+
+test('export Airbnb fait avant le 31/12, ou Abritel sans versement après : export-incomplet sur les deux familles', () => {
+  const tot = sejoursARecevoir({ an: 2025, fec: FEC, journauxOuverture: ['AN'], nuits: { ...nuits([bien('bx', [A])]), couverture: { airbnb: { export_le: '2025-12-20', marge: 6 } } }, faits: { airbnb: [vA], abritel: [] }, lignes: [bA], banqueComplete: true, suivantes: [] });
+  for (const f of deux(tot)) assert.ok(f.raisons.includes('export-incomplet'));
+  const nA = nuits([bien('bx', [A], ['airbnb', 'abritel'])]), ab = sejoursARecevoir({ an: 2025, fec: FEC, journauxOuverture: ['AN'], nuits: { ...nA, couverture: { ...nA.couverture, abritel: { paiement_max: '2025-11-01' } } }, faits: { airbnb: [vA], abritel: [] }, lignes: [bA], banqueComplete: true, suivantes: [] }); assert.ok(codes(ab).includes('export-incomplet')); for (const f of deux(ab)) assert.ok(f.raisons.includes('export-incomplet'));
 });
 
 test('résultat absent, en erreur, autre exercice, version d\'avant (sans b9) : familles fermées, jamais complètes', () => {

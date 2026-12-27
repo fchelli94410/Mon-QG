@@ -205,24 +205,24 @@ export function sejoursARecevoir({ an, fec, journauxOuverture, nuits, faits, lig
     const passe = (/** @type {string} */ code, statut = 'a-prouver', banque = null) => transit.push({ ...qui, statut, code, banque });
     if (v.montant === null || v.montant < 0 || v.devise !== s.devise) { passe('versement-illisible'); if (recent) dire('versement-illisible', 'versement de fin d’année au montant non lu, négatif ou dans une autre devise', qui, false); continue; }
     const k = ligneDe(v, s, lignes || [], prises, exercice);
-    if (k === 'ambigu') { passe('banque-ambigue'); continue; }
+    if (k === 'ambigu') { transit.push({ ...qui, statut: 'a-prouver', code: 'transit-a-prouver', banque: null, ambigu: true }); continue; } // deux lignes identiques : jamais prouvé
     if (k) { prises.add(k); continue; }
     if (banqueComplete !== true) { passe('banque-non-complete'); if (recent) dire('banque-non-complete', 'versement de fin d’année non contrôlé en banque (relevés non prouvés complets)', qui, false); continue; }
     if (!recent) { passe('transit-a-prouver'); continue; } // trop ancien pour arriver en janvier
     if (!lue) { passe('banque-suivante-non-lue'); en_transit.push({ ...qui, statut: 'a-prouver', banque: null }); continue; }
     const t = ligneDe(v, s, lue, prises, apres);
     if (t && t !== 'ambigu') { prises.add(t); passe(/** @type {any} */ (null), 'prouve', t.id); en_transit.push({ ...qui, statut: 'prouve', banque: t.id }); continue; } // lot A77s : lu dans la banque suivante
-    passe(t === 'ambigu' ? 'banque-ambigue' : 'transit-a-prouver');
+    if (t === 'ambigu') transit.push({ ...qui, statut: 'a-prouver', code: 'transit-a-prouver', banque: null, ambigu: true }); else passe('transit-a-prouver');
     en_transit.push({ ...qui, statut: 'a-prouver', banque: null });
   }
 
   // complétude des sources, bien par bien
-  /** @type {Set<string>} */ const limites = new Set(); // lot b9-transit-avance-1 : avances et transit non contrôlés, sans toucher au 418
+  /** @type {any[]} */ const limites = []; // lot b9-transit-avance-1 : avances et transit non contrôlés, sans toucher au 418
   for (const b of biens) {
     const bk = resas.filter((s) => s.plateforme === 'booking' && s.bien === b.bien), tard = bk.filter((s) => s.depart >= `${an}-12-01`);
     if (tard.length) dire('plateforme-non-lue', `Booking : ${tard.length} séjour(s) partis en décembre ou après, versement non lu (relevé des réservations sans versement)`, { plateforme: 'booking', bien: b.bien, codes: tard.map((s) => s.code) });
     if (bk.length > tard.length) dire('plateforme-non-lue', 'Booking : versements des séjours partis avant décembre non lus un par un', { plateforme: 'booking', bien: b.bien });
-    if (b.plateformes.some((/** @type {string} */ p) => !LUES.includes(p))) limites.add('plateforme-non-lue');
+    for (const p of b.plateformes.filter((/** @type {string} */ x) => !LUES.includes(x))) limites.push({ code: 'plateforme-non-lue', plateforme: p, bien: b.bien });
     const autres = b.plateformes.filter((/** @type {string} */ p) => ![...LUES, 'booking'].includes(p));
     if (autres.length) dire('plateformes-non-rangees', `séjours non rangés en faits : ${autres.join(', ')}`, { bien: b.bien });
     if (b.nuits_a_prouver !== 0) dire(b.nuits_a_prouver ? 'directes-a-prouver' : 'directes-non-declarees', b.nuits_a_prouver ? `${b.nuits_a_prouver} nuit(s) en direct à prouver` : 'locations directes de l’exercice non déclarées', { bien: b.bien });
@@ -238,7 +238,8 @@ export function sejoursARecevoir({ an, fec, journauxOuverture, nuits, faits, lig
   if (a('airbnb')) {
     const { export_le: le, marge } = cv.airbnb || {}, seuil = Number.isInteger(marge) ? plus(fin, marge) : null;
     if (!dateOk(le) || !seuil) dire('export-date-non-lue', 'Airbnb : date de l’export ou délai de versement non lus', { plateforme: 'airbnb' });
-    else if (le < seuil) dire('export-trop-tot', `Airbnb : export du ${fr(le)}, trop tôt pour contenir les versements de janvier (il en faut un du ${fr(seuil)} ou après)`, { plateforme: 'airbnb' });
+    if (dateOk(le) && le <= fin) limites.push({ code: 'export-incomplet', plateforme: 'airbnb' }); // lot b9-transit-avance-1 : versements de décembre non tous lus
+    if (dateOk(le) && seuil && le < seuil) dire('export-trop-tot', `Airbnb : export du ${fr(le)}, trop tôt pour contenir les versements de janvier (il en faut un du ${fr(seuil)} ou après)`, { plateforme: 'airbnb' });
   }
   if (a('abritel')) {
     const max = (cv.abritel || {}).paiement_max;
@@ -263,7 +264,7 @@ export function sejoursARecevoir({ an, fec, journauxOuverture, nuits, faits, lig
   const dites = [fecKo ? 'FEC de l’exercice absent, vide ou illisible : produits à recevoir du cabinet non comparés' : ecart === null || ecart === 0 ? ''
     : fecLu === 0 ? 'aucun produit à recevoir au FEC du cabinet (compte 418 vide au 31/12)' : 'produits à recevoir du FEC différents du calcul sur les séjours',
   complet ? '' : 'total incomplet, écart provisoire (voir les causes)'].filter(Boolean);
-  return { version: VERSION_SEJOURS_A_RECEVOIR, an, compte: COMPTE, sejours: recevoir, total_lu, complet, en_transit, b9: { avances, transit, raisons: [...limites].sort() }, statut: 'a-prouver', fec: fecLu, ecart, cause_ecart: dites.length ? dites.join(' ; ') : null, causes,
+  return { version: VERSION_SEJOURS_A_RECEVOIR, an, compte: COMPTE, sejours: recevoir, total_lu, complet, en_transit, b9: { avances, transit, limites }, statut: 'a-prouver', fec: fecLu, ecart, cause_ecart: dites.length ? dites.join(' ; ') : null, causes,
     hors_perimetre: ['loyers encaissés par les gérants (solde dû par le gérant)', 'produits à recevoir à l’ouverture de l’exercice'], od: r.od.filter((/** @type {any} */ o) => o.source.startsWith(`regul-${COMPTE}-`)) };
 }
 

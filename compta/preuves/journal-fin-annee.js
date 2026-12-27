@@ -322,15 +322,16 @@ function controlesPlateformes(r, an) {
   if (fs[0].etat !== 'complete') return fs;
   const b9 = r.b9, causes = (Array.isArray(r.causes) ? r.causes : []).map((/** @type {any} */ c) => (objet(c) && texte(c.code) ? c.code : 'cause-sans-code')).filter((/** @type {string} */ c) => !CAUSES_418.includes(c));
   const codes = (/** @type {any} */ l) => (Array.isArray(l) ? l : []).map((/** @type {any} */ x) => (objet(x) ? x.code : 'ligne-illisible')).filter((/** @type {any} */ c) => c !== null).map((/** @type {any} */ c) => (texte(c) ? c : 'ligne-illisible'));
-  const communes = ['exports-non-cites-non-lus', ...causes, ...(Array.isArray(b9.raisons) ? b9.raisons.filter(texte) : [])];
+  const communes = ['exports-non-cites-non-lus', ...causes, ...codes(b9.limites)];
   for (const c of [...communes, ...codes(b9.avances)]) incomplet(fs[0], c);
   for (const c of [...communes, ...codes(b9.transit)]) incomplet(fs[1], c);
   // chaque ligne nommée avec son montant, comme les causes du 418 (sans écriture : montant à prouver)
   const nom = (/** @type {any} */ x) => [x.plateforme, x.bien, ...(Array.isArray(x.codes) ? x.codes : [])].filter(texte).join(' ') || '?';
-  const lignes = (/** @type {any} */ l) => (Array.isArray(l) ? l : []).filter((/** @type {any} */ x) => objet(x) && x.code !== null)
-    .map((/** @type {any} */ x) => ({ cle: nom(x), montant: Number.isSafeInteger(x.montant) ? x.montant : null, raison: texte(x.code) ? x.code : 'ligne-illisible', incomplet: true }))
+  const lignes = (/** @type {any} */ l) => (Array.isArray(l) ? l : []).filter(objet)
+    .map((/** @type {any} */ x) => ({ cle: nom(x), montant: Number.isSafeInteger(x.montant) ? x.montant : null, raison: x.code === null && x.statut === 'prouve' ? 'prouve-banque-suivante' : texte(x.code) ? x.code : 'ligne-illisible', incomplet: !(x.code === null && x.statut === 'prouve') }))
     .sort((/** @type {any} */ a, /** @type {any} */ b) => parTexte(JSON.stringify([a.cle, a.raison, a.montant]), JSON.stringify([b.cle, b.raison, b.montant])));
-  fs[0].non_comptes = lignes(b9.avances); fs[1].non_comptes = lignes(b9.transit);
+  const limites = (Array.isArray(b9.limites) ? b9.limites : []).filter(objet).map((/** @type {any} */ x) => ({ ...x, codes: [] }));
+  fs[0].non_comptes = lignes([...b9.avances, ...limites]); fs[1].non_comptes = lignes([...b9.transit, ...limites]);
   return fs;
 }
 
