@@ -1,0 +1,114 @@
+{
+  "lot": "tableau-report-1",
+  "objet": "Tableau des immobilisations de début N repris du tableau au 31/12/N-1, contrôlé au centime contre l'ouverture N « egal-depose » (fonction pure, non branchée)",
+  "auteur": "session_01Veurioioo6HnbMKp4TJQF2",
+  "relecteur": "a0328851293bc994e",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "d699a4b737218c3b552aa4a2d4d5ecb352d6629b",
+  "relu": "c52abc76f6e38b471b318264ba4395961e2270c7",
+  "rapport": "docs/lots/LOT-tableau-report-1-relecture.md",
+  "rapport_sha256": "20ec9a4f1d5dc151d50045905272b5dfc2d2474a4d83d5330c286e6d2cbe34b8",
+  "regles_comptables": "aucune : fonction non branchée, aucun chiffre, aucune écriture ni aucune case ne change ; la règle de report N-1 → N passera en décision comptable avec avis d'expert au lot du branchement",
+  "regles_en_attente": [
+    {
+      "id": "lmnp-tableau-report",
+      "raison": "report du tableau des immobilisations N-1 en début N sans fichier du cabinet : écrite dans config/fin-lmnp.json › tableau_reporte, appliquée à aucun chiffre tant que non branchée"
+    }
+  ],
+  "refus": [],
+  "fin": {
+    "points": [
+      {
+        "demande": "Tableau des immobilisations 2026, sans le fichier du cabinet, en petits morceaux, en partant de l'ouverture 2026 rangée (base-ouverture:2026)",
+        "fait": true,
+        "preuve": "compta/preuves/tableau-reporte.js (fonction pure, non branchée) ; tests/compta-tableau-reporte.test.js : « TR1-1 » ; essai sur les vraies données : docs/essais/LOT-tableau-report-1.json, cas 1"
+      },
+      {
+        "demande": "Un achat 2026 sans facture lue reste « à prouver » (lots suivants : aucun achat 2026 n'entre dans ce lot)",
+        "fait": true,
+        "preuve": "aucun achat de l'exercice n'entre dans ce tableau : lignes N-1 seulement, refus « debut-apres-exercice » (tests/compta-tableau-reporte.test.js : « TR1-8 ») ; achats 2026 = lot suivant"
+      },
+      {
+        "demande": "Statut des lignes reportées : « repris » (ouverture 2026 « egal-depose » = repris du bilan déposé, compta/preuves/ouverture-lue.js), compté à part, jamais « prouvé » ni dans un total prouvé ; règle 17 de REFERENCE.md : les pièces restent juges, lots suivants",
+        "fait": true,
+        "preuve": "tests/compta-tableau-reporte.test.js : « TR1-1 » : statut « repris » seul sur lignes et terrains, limite « repris-non-prouve », aucun « prouvé »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Vrai tableau du cabinet au 31/12/2025 et vraie ouverture 2026 « egal-depose » (exercice clos 2025, date 2026-01-01) : chaque compte d'immobilisation amortissable égal en valeur (débit − crédit de l'ouverture), chaque compte d'amortissement égal en cumul (crédit − débit), terrains égaux, égalité stricte au centime et des chaînes de compte exactes",
+        "fait": true,
+        "preuve": "Essai sur le vrai tableau et la vraie ouverture (copie hors dépôt, empreinte md5 des lignes égale à celle de la base, effacée après) : statut « repris », aucune raison, chaque compte 21/28/211 égal, amortissements de début = fin 2025 sur toutes les lignes, dotation null partout, statut « repris » seul ; test TR1-1"
+      },
+      {
+        "cas": "Lignes entrées pendant l'exercice N-1 (un bien entré en N-1 et des achats N-1 sur quatre comptes), amorties pour la première fois en N-1",
+        "fait": true,
+        "preuve": "Vraies lignes entrées en 2025 reportées avec leur date de début, statut « repris » ; test TR1-2"
+      },
+      {
+        "cas": "Lignes déjà entièrement amorties fin 2025 (cumul = valeur)",
+        "fait": true,
+        "preuve": "Vraies lignes entièrement amorties gardées, amortissements de début = valeur ; test TR1-1 (ligne A2)"
+      },
+      {
+        "cas": "Équipements jetés en N-1 (sorties de l'action 58, ancienne valeur non identifiée), lus en entrée depuis le résultat des sorties de la liasse N-1, jamais un nombre écrit dans le code",
+        "fait": true,
+        "preuve": "Vraies sorties 2025 données en entrée : aucune ligne retirée, limite « sorties-n-1-non-deduites », sorties recopiées sans montant ; sorties non lues : « sorties-n-1-non-lues » ; test TR1-3"
+      },
+      {
+        "cas": "Tableau d'un autre exercice que N-1 (au 31/12/2024, ou déjà au 31/12/2026)",
+        "fait": true,
+        "preuve": "Vraies données avec an = 2027 : refus « tableau-pas-n-1 » (et « ouverture-pas-n ») ; test TR1-4"
+      },
+      {
+        "cas": "Ouverture N absente, illisible, de statut « ecart » / « a-prouver », ou d'un autre exercice (exercice clos ≠ N-1 ou date ≠ N-01-01)",
+        "fait": true,
+        "preuve": "Test TR1-5 : absente, vide, autre exercice (exercice clos, date), statuts ecart / a-prouver / absent, débit à virgule, compte absent : refus, aucune ligne"
+      },
+      {
+        "cas": "Un compte d'immobilisation ou d'amortissement du tableau différent de l'ouverture, même d'un centime, ou de sens contraire (solde créditeur sur un 21, débiteur sur un 28)",
+        "fait": true,
+        "preuve": "Vraies données avec une valeur augmentée d'un centime : refus « compte-different-ouverture » sur le compte en cause, aucune ligne ; sens contraire et compte manquant : test TR1-6"
+      },
+      {
+        "cas": "Un compte 21 ou 28 de l'ouverture sans ligne au tableau ; un compte du tableau absent des paires du plan comptable ou écrit autrement (égalité exacte des chaînes, jamais par préfixe) ; un compte en double dans l'ouverture",
+        "fait": true,
+        "preuve": "Test TR1-7 : compte écrit autrement ou en nombre = « compte-sans-paire » ; compte de l'ouverture sans ligne = « compte-different-ouverture » (TR1-6) ; double = « compte-double-ouverture »"
+      },
+      {
+        "cas": "Ligne incohérente : amortissements de début + dotation ≠ amortissements de fin, cumul > valeur, valeur ≤ 0 ou durée illisible, date de début illisible ou après le 31/12/N-1, cumul non nul au début sur un bien entré en N-1 le 1er jour de l'exercice, numéro absent ou en double, terrain parmi les lignes amorties, terrain de valeur ≤ 0 ou illisible",
+        "fait": true,
+        "preuve": "Test TR1-8 : chaque incohérence listée donne son refus, aucune ligne"
+      },
+      {
+        "cas": "Montants à virgule du tableau (euros)",
+        "fait": true,
+        "preuve": "Test TR1-8 : 1000,001 € refusé ; vraies valeurs à virgule converties sans écart (contrôle par compte égal au centime)"
+      },
+      {
+        "cas": "Autre compte de classe 2 dans l'ouverture (20, 23 en cours, 26, 27, 29, ou 21/28 hors des paires)",
+        "fait": true,
+        "preuve": "Test TR1-7 : comptes 20, 23, 27, 29 et 21/28 hors paires refusés avec le compte ; vraie ouverture : aucun autre compte de classe 2"
+      },
+      {
+        "cas": "Résultat donné tel quel à dotationsJours (lot A28a)",
+        "fait": true,
+        "preuve": "Test TR1-9 : dotationsJours répond « tableau-autre-exercice », total null ; avec une date forcée, lignes illisibles, total null"
+      },
+      {
+        "cas": "Deux écarts de lignes qui s'annulent dans un même compte",
+        "fait": true,
+        "preuve": "Limite « controle-par-compte » toujours écrite dans le résultat repris ; test TR1-1"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-tableau-reporte.test.js : « TR1-5 », « TR1-8 », « TR1-10 » : entrée illisible = refus avec raison, lignes vides",
+      "service_sature": "sans objet : fonction pure, sans réseau ni base",
+      "donnee_absente": "tests/compta-tableau-reporte.test.js : « TR1-4 », « TR1-5 » : tableau ou ouverture absents = « tableau-absent » / « ouverture-absente », aucune valeur à 0 ; sorties non lues = limite « sorties-n-1-non-lues » (« TR1-3 »)"
+    },
+    "tests": "tests/compta-tableau-reporte.test.js : 10 tests verts ; tests/inventaire.test.js vert ; suite complète locale : 5 échecs hors lot (4 dus à pdfjs-dist absent du poste, 1 inventaire corrigé dans le lot)",
+    "retour_arriere": "git revert des commits du lot : fichier neuf non appelé, section de config neuve",
+    "controle_en_ligne": "rien à regarder en base : fonction non branchée ; après envoi, vérifier sur main que compta/preuves/tableau-reporte.js est présent et que base-liasse:2025 et base-journal-lmnp:2025 sont inchangés"
+  }
+}
