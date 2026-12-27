@@ -1,6 +1,6 @@
 {
  "lot": "fnp-tva-1",
- "code": "094a4987be4e65b096f5c43273f0a9954aa3ffb1",
+ "code": "2b19122b001725a7177ed23911cfa27abb30a7a7",
  "cas": [
   {
    "cas": "Vraie forme de FCI : une pièce au 31/12 du grand livre, deux 408 au crédit (T.T.C.), deux charges au débit (H.T.) et deux 44586 au débit (TVA), même libellé par trio ; facture de juin N à trois lignes dont les deux premières ont ces deux H.T., la première imprime la clôture N-1",
@@ -115,7 +115,7 @@
   {
    "cas": "Facture déjà payée en banque dans l'exercice (vrai cas : un virement unique solde quatre factures)",
    "conforme": true,
-   "resultat": "tests/fnp-tva-1.test.js, données inventées, « vraie forme » : 445660 cité, statut dit même quand la facture est écrite ; aucun lettrage de paiement ajouté."
+   "resultat": "tests/fnp-tva-1.test.js, données inventées, « vraie forme » : 445660 cité, statut dit même quand la facture est écrite. Aucun paiement relié : vérifié à la lecture du code, sans ligne de banque dans cet essai."
   },
   {
    "cas": "Mention lue sur la TVA : encaissements, débits, ou aucune ; mention inconnue ou contradictoire",

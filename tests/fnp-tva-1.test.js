@@ -85,7 +85,8 @@ test('ligne sans nom : même pièce exigée, et dite ; facture refaite aux même
   const r = lancer([achat(VRAIE)]); assert.match(dit(r), /« FRAIS GREFFE » reconnue par son seul montant/); assert.match(dit(r), /autre exercice pas cherchés/); assert.doesNotMatch(dit(r), /porte le même montant/);
   rien(lancer([achat(VRAIE)], { gl: [...trio('FNP TRUC JURID', 1000, 200), ...trio('FNP EDF', 50, 10, { piece: 'P2' })] }), /autre pièce du grand livre/);
   rien(lancer([achat(VRAIE), achat([L(40), L(50), L(1000)], { numero: 'F2' })]), /mêmes lignes/);
-  const m = lancer([achat(VRAIE), achat([L(50)], { numero: 'F2' })]); assert.equal(m.od.length, 1); assert.match(dit(m), /porte le même montant/);
+  const m = lancer([achat(VRAIE), achat([L(50)], { numero: 'F2' })]); assert.equal(m.od.length, 1); assert.match(dit(m), /porte le même montant/); assert.doesNotMatch(dit(m), /même total/);
+  const g = lancer([achat(VRAIE), achat([L(1050), L(40)], { numero: 'F2' })]); assert.equal(g.od.length, 1); assert.match(dit(g), /même total : elle peut la remplacer/); assert.doesNotMatch(dit(lancer([achat(VRAIE), achat([L(1050), L(40)], { numero: 'F2', fournisseurTva: AUTRE })])), /même total|même montant/);
   assert.equal(lancer([achat(VRAIE), achat([L(40), L(50), L(1000)], { numero: 'F2', fournisseurTva: AUTRE })]).od.length, 1);
 });
 
