@@ -116,6 +116,7 @@ function douteComplet(e, source, plateforme, lignes, etiquette) {
   if (!b || !Array.isArray(b.mois) || b.mois.length !== 12) return 'aucune liste des mois attendus (séjours du bien absents du jeu des nuits)';
   if (b.mois.some((/** @type {any} */ m) => m.etat !== 'ok' || m.incomplet || m.trop || m.aVerifier || (m.aFournir || []).length || !Array.isArray(m.reservations) || m.reservations.some((/** @type {any} */ r) => r.douteux))) return 'séjours du bien incomplets ou douteux dans le jeu des nuits';
   if (!pieces.length || pieces.some(pieceVide)) return 'récapitulatif des versements absent ou illisible';
+  if (pieces.some((/** @type {any} */ p) => (p.hors || []).some((/** @type {any} */ h) => /^Ajustement/.test(h.type)))) return 'ajustement de la commission au relevé des versements, sans mois : facture ou avoir à lire';
   const recap = moisRecap(e, source.bien), siennes = lignes.filter((l) => memeBien(l.bien, source.bien));
   const sejours = b.mois.flatMap((/** @type {any} */ m) => m.reservations).filter((/** @type {any} */ r) => r.plateforme === plateforme).map((/** @type {any} */ r) => String(r.depart).slice(0, 7)).filter((/** @type {string} */ m) => m.startsWith(`${an}-`));
   for (const m of [...new Set([...sejours, ...recap.keys(), ...siennes.map((l) => String(l.periode))])].sort()) {

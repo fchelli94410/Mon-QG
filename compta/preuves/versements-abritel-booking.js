@@ -79,7 +79,7 @@ export function paiementsAbritel({ an, jeu, faits, classement, banque, motif }) 
 }
 
 const HORS = 'versement qui contient un dépôt de garantie ou un ajustement : à prouver';
-/** dépôts et ajustements des pièces d'un bien (compta/faits/export-booking.js) @param {any[]} pieces @returns {{ versement: string, date: string, net: number }[]} */
+/** dépôts et ajustements des pièces d'un bien (compta/faits/export-booking.js) @param {any[]} pieces @returns {{ type: string, versement: string, date: string, net: number }[]} */
 export const horsSejours = (pieces) => pieces.flatMap((p) => p.hors || []);
 /** récapitulatifs Booking, même forme que les autres plateformes : un versement = un identifiant de paiement
  * @param {any[]} lus @param {any} cfg config/taxe-tva.json › taxeSejour.plateformes.booking @param {any} devise @param {any[]} [hors] sommes d'un versement qui ne sont pas un séjour (horsSejours) */

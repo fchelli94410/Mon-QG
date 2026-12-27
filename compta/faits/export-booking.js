@@ -11,7 +11,8 @@ import { lignesCsv } from './abritel.js';
 import { texteDesOctets } from './fec.js';
 import { cts, lireCsv } from './releves-taxe.js';
 
-export const VERSION_EXPORT_BOOKING = createRequire(import.meta.url)('../../config/lecteurs.json')['export-booking'];
+const req = createRequire(import.meta.url);
+export const VERSION_EXPORT_BOOKING = req('../../config/lecteurs.json')['export-booking'];
 const QUOI = 'Export Booking', VIREMENT = '(Payout)', SEJOUR = 'Réservation', HORS = ['Dépôt de garantie', 'Ajustement de la commission'], DEVISE = 'EUR';
 const COLONNES = { type: 'Type/Type de transaction', versement: 'Libellé de relevé', numero: 'Numéro de référence', arrivee: "Date d'arrivée", depart: 'Date de départ', statut: 'Statut de la réservation', etablissement: "Identifiant de l'établissement",
   brut: 'Montant brut', taxe: 'Taxe de séjour', commission: 'Commission', frais: 'Frais de service de paiement', tva: 'TVA', taxes: 'Taxes', devise: 'Devise de la transaction', taux: 'Taux de change', net: 'Montant payable', verse: 'Montant du versement',
@@ -94,6 +95,6 @@ export function versementsDesExports(pieces, biens) {
     const l = un.faits.filter((/** @type {[string, any]} */ [, v]) => siens(v)[0] === b);
     if (!l.length) return [];
     return [piece(b, { faits: l.filter((/** @type {[string, any]} */ [, v]) => v.champs.type === SEJOUR).map((/** @type {[string, any]} */ [k, v]) => [k, enRecap(v)]),
-      hors: l.filter((/** @type {[string, any]} */ [, v]) => v.champs.type !== SEJOUR).map((/** @type {[string, any]} */ [, v]) => ({ versement: v.champs.versement, date: v.date, net: v.champs.net })) })];
+      hors: l.filter((/** @type {[string, any]} */ [, v]) => v.champs.type !== SEJOUR).map((/** @type {[string, any]} */ [, v]) => ({ type: v.champs.type, versement: v.champs.versement, date: v.date, net: v.champs.net })) })];
   })];
 }

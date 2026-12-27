@@ -47,7 +47,7 @@ test('séjours égaux à la facture, versement égal à un crédit : facture pro
 
 test('dépôt de garantie au même numéro qu\'un séjour : dans le versement, jamais un loyer ; séjours du versement à prouver', () => {
   const l = [S1, depot('V1', '111', '2026-05-14', '9001', 5000), payout('V1', '111', '2026-05-14', 13400)], e = E(l, [credit('1', '2026-05-15', 13400, 'b1')]), p = e.pieces[0]; // inventé
-  assert.deepEqual(p.faits.map((/** @type {any} */ [, v]) => v.montant), [11000]); assert.deepEqual(p.hors, [{ versement: 'V1', date: '2026-05-14', net: 5000 }]); // inventé
+  assert.deepEqual(p.faits.map((/** @type {any} */ [, v]) => v.montant), [11000]); assert.deepEqual(p.hors, [{ type: 'Dépôt de garantie', versement: 'V1', date: '2026-05-14', net: 5000 }]); // inventé
   assert.match(String(paiementsBooking(e)(F1).raison), /dépôt de garantie/);
   assert.match(String(groupesBooking({ ...e, factures: [{ doc: 'F', bien: 'b1', periode: '2026-05', ventes: 10000, commission: 1600 }] })[0].raison), /dépôt de garantie/); // inventé
 });
