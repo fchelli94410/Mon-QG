@@ -2,28 +2,28 @@
  "lot": "ecrans-duree-1",
  "objet": "Essais d'écran : deux fichiers à la fois, coupure par la limite de temps dite",
  "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
- "relecteur": "agent indépendant a11f88c983e504b2e",
+ "relecteur": "agents indépendants a11f88c983e504b2e puis aa065ee9948b3ab1f (version fusionnée)",
  "verdict": "pro",
  "graves": 0,
  "refus": [],
  "regles_comptables": "aucune : programme qui lance les essais d'écran, aucun calcul comptable",
  "base": "c0d590a994486adebb15fbbd3f5e1b0e246566ae",
- "relu": "dda390a1be71f3f75f07ea8688cbfe8717389539",
+ "relu": "0824dccee7fcdd4a4710d67404c2d734e3774881",
  "rapport": "docs/lots/LOT-ecrans-duree-1-relecture.md",
- "rapport_sha256": "503f7ab0d6066b3ceccad0858a7ac50848d9e65316971d1e2927ed12ca2a3a62",
+ "rapport_sha256": "718acf7d9dd0bca10834a902e6a2a85448a1d618243bcfe012cb805da9a337cd",
  "fin": {
   "points": [
    {
     "demande": "Fil sécurité, 27/12/2026 : la recette repasse au vert avant 7 h, sans retirer ni sauter aucun essai d'écran",
     "fait": true,
-    "preuve": "Même programme, mêmes huit fichiers, 209 essais, 0 sauté, 334 s ici au lieu de plus de 540 s en recette ; le vert de la recette se lit après l'envoi"
+    "preuve": "Même programme, mêmes huit fichiers, 209 essais, 0 sauté, 336 s ici au lieu de plus de 540 s en recette ; le vert de la recette se lit après l'envoi"
    }
   ],
   "cas": [
    {
     "cas": "Tous les fichiers d'écran réussis, deux à la fois",
     "fait": true,
-    "preuve": "Programme entier lancé ici le 27/12/2026 : 209 réussis, 0 sauté, 334 s, sur quatre cœurs ; la durée en recette reste à lire"
+    "preuve": "Programme entier lancé ici le 27/12/2026 : 209 réussis, 0 sauté, 336 s sur la version fusionnée avec la recette, sur quatre cœurs ; la durée en recette reste à lire"
    },
    {
     "cas": "Un essai rouge dans un des deux fichiers lancés ensemble",
@@ -48,7 +48,7 @@
    {
     "cas": "Deux fichiers ouverts ensemble, chacun avec son serveur local et ses données inventées",
     "fait": true,
-    "preuve": "Programme entier lancé deux fois ici à deux fichiers à la fois : 209 réussis les deux fois, comme l'un après l'autre ; ports et dossiers vérifiés par le relecteur de la fiche"
+    "preuve": "Programme entier lancé trois fois ici à deux fichiers à la fois : 209 réussis à chaque fois, comme l'un après l'autre ; ports et dossiers vérifiés par le relecteur de la fiche"
    },
    {
     "cas": "Programme arrêté par autre chose que la limite (mémoire, arrêt extérieur, sortie trop longue)",

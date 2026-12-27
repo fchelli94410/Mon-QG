@@ -1,8 +1,8 @@
 Verdict : pro
 
-Lot ecrans-duree-1. Relecteur : agent a11f88c983e504b2e, indépendant de l'auteur, lecture seule.
+Lot ecrans-duree-1. Relecteurs : agent a11f88c983e504b2e (code), puis agent aa065ee9948b3ab1f (version fusionnée, « pro », 0 grave) ; indépendants de l'auteur, lecture seule.
 Base : c0d590a994486adebb15fbbd3f5e1b0e246566ae
-Relu : dda390a1be71f3f75f07ea8688cbfe8717389539
+Relu : 0824dccee7fcdd4a4710d67404c2d734e3774881
 0 GRAVE, 0 MOYEN, 4 FAIBLE.
 
 1. FAIBLE : la durée mesurée ici l'est sur quatre cœurs ; sous 7 minutes en recette reste à lire au journal.
