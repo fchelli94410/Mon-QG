@@ -18,12 +18,13 @@ import { impotsPayes } from './impots-payes.js';
 import { creditsPaypal } from './paypal-lien.js';
 import { comptePiece, contextePieces, erreursComptesPieces } from './compte-piece.js';
 import { attenteParCause, chargesParStatut, erreursSansJustificatif, jugeDecisions } from './sans-justificatif.js';
+import { jugeVirements } from './virements-internes.js';
 import { PREFIXE_EXTOURNE, REGLEMENT, est408 } from './extournes-ouverture.js';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const ENTITES = req('../../config/journal-entites.json'), CONFIG = ENTITES.lmnp;
 /** @type {string} */ const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-17';
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-18';
 /** lot A77g1 : ligne de charge sur un compte crédité par une extourne d'ouverture encore à prouver */
 const CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 const CODE = /^[A-Z0-9]{2,6}$/;
@@ -119,16 +120,6 @@ function unitesDe(/** @type {any} */ l, /** @type {any[] | undefined} */ g) {
 /** la règle et son compte sont bien ceux que porte l'unité classée */
 const coherent = (/** @type {any} */ u, /** @type {any} */ r) => !!r && !!r.categorie && u.statut === 'classee' && r.categorie.type === u.type && (r.categorie.compte || null) === (u.pcg || null);
 
-/** paires de virements entre deux comptes suivis : lignes entières, la plus proche d'abord, puis l'identifiant */
-function pairesInternes(/** @type {any[]} */ lignes, /** @type {number} */ delai) {
-  const c = [];
-  for (const a of lignes) if (a.montant < 0) for (const b of lignes) if (b.montant === -a.montant && b.compte !== a.compte && jours(a.date, b.date) <= delai) c.push({ a: cleDe(a), b: cleDe(b), j: jours(a.date, b.date) });
-  c.sort((x, y) => x.j - y.j || parTexte(x.a, y.a) || parTexte(x.b, y.b));
-  /** @type {Set<string>} */ const pris = new Set();
-  for (const { a, b } of c) if (!pris.has(a) && !pris.has(b)) { pris.add(a); pris.add(b); }
-  return pris;
-}
-
 const CHOISI = 'compte choisi sur la pièce', APRES_CLOTURE = 'remboursement après le 31/12 non vérifié';
 /** réserve propre d'une règle (lot A26j-10), ou null ; liste ou texte illisible, règle en double = à prouver, jamais ignoré */
 function reserveRegle(/** @type {any} */ liste, /** @type {string} */ regle) {
@@ -142,7 +133,7 @@ function reserveRegle(/** @type {any} */ liste, /** @type {string} */ regle) {
 
 /** contrepartie d'une unité classée (ligne entière ou achat de carte) : { contre, prouve, raison, lib } */
 function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
-  const { cfg, regles, prets, quotes, verdicts, unites, paires, blocage, extournees } = x, debit = u.montant < 0;
+  const { cfg, regles, prets, quotes, verdicts, unites, virements, blocage, extournees } = x, debit = u.montant < 0;
   const aJustifier = (/** @type {string} */ raison) => ({ contre: cfg.attente, prouve: false, raison, lib: A_JUSTIFIER });
   const vs = verdicts && verdicts.ok ? verdicts.parLigne.get(String(u.id)) || [] : [], v = vs.length === 1 ? vs[0] : null;
   if (u.statut === 'a-prouver') return aJustifier(u.raison || 'à prouver selon le classement');
@@ -170,7 +161,13 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   const r = regles.get(u.regle), k = (r && r.categorie) || {};
   if (!coherent(u, r)) return aJustifier('classement différent des règles');
   if (k.type === 'perso') return prive(debit || (r.sens === 'credit' && typeof k.raison === 'string' && k.raison !== ''));
-  if (k.type === 'interne') return paires.has(String(u.id).replace(/#0$/, '')) ? { contre: cfg.virement_interne, prouve: true, raison: null, lib: 'Virement entre comptes suivis' } : { contre: cfg.exploitant, prouve: false, raison: 'virement interne : compte en face absent', lib: 'Virement interne' };
+  if (k.type === 'interne') { // lot A77vi : où est l'autre moitié (compta/preuves/virements-internes.js)
+    const sort = virements.sort.get(String(u.id).replace(/#0$/, ''));
+    if (sort === 'paire') return { contre: cfg.virement_interne, prouve: true, raison: null, lib: 'Virement entre comptes suivis' };
+    if (sort === 'livret') return { contre: cfg.exploitant, prouve: true, raison: null, lib: 'Virement avec un livret de l\'exploitant' };
+    if (sort === 'annule') return { contre: cfg.attente, prouve: true, raison: null, lib: 'Opération annulée' };
+    return { contre: cfg.exploitant, prouve: false, raison: virements.raison || 'virement interne : compte en face absent', lib: 'Virement interne' };
+  }
   if (k.type === 'pret') {
     const p = prets.get(k.pret);
     if (!p) return aJustifier('prêt inconnu');
@@ -353,7 +350,7 @@ function construire(/** @type {any} */ e) {
   const declares = (cfgClassement.prets || []).filter((/** @type {any} */ p) => p && typeof p === 'object').map((/** @type {any} */ p) => (p.comptes === undefined || (Array.isArray(p.comptes) && p.comptes.every((/** @type {any} */ c) => /^\d{3,}$/.test(String(c)))) ? p : { ...p, comptes: [], illisible: true }));
   const regles = new Map(cfgClassement.regles.map((/** @type {any} */ r) => [r.id, r]));
   const unites = new Map([...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : u.parts || [])).map((x) => [String(x.id), x]));
-  const internes = jugees.filter(({ u }) => u.entiere && u.entiere.type === 'interne' && coherent(u.entiere, regles.get(u.entiere.regle))).map(({ l }) => l);
+  const internes = jugees.filter(({ u }) => u.entiere && u.entiere.type === 'interne' && coherent(u.entiere, regles.get(u.entiere.regle))).map(({ l, u }) => ({ id: cleDe(l), compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, regle: u.entiere.regle }));
   const quotes = Array.isArray(biensQuotePart) ? new Set([...biensQuotePart, ...Object.keys(cfgClassement.quotesParts || {})].map(net)) : null;
   // crédit qui peut rembourser un achat : tout sauf un loyer (classe 7), un prêt ou un virement classé par sa règle, ou une annulation déjà appariée
   const remboursable = (/** @type {any} */ y) => y.statut !== 'annulee' && !(coherent(y, regles.get(y.regle)) && (['interne', 'intermediaire', 'pret'].includes(y.type) || /^7/.test(String(y.pcg))));
@@ -366,7 +363,7 @@ function construire(/** @type {any} */ e) {
   const contexte = contextePieces({ an, cfg: cfg.comptes_pieces, pieces, biensConnus, quotes, credits });
   const abonnements = ouvertures ? abonnementsPayes({ an, cfg, regles, unites: [...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : [])), verdicts, pieces: contexte, ouvertures: ouv, deja }) : new Map();
   const impots = impotsPayes({ an, declares: cfg.taxes_foncieres, taxes: ouvertures ? e.taxes : null, pieces: contexte, ouvertures: ouv, deja, unites: [...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : [])), biensConnus });
-  const x = { an, cfg, abonnements, impots, regles, prets: new Map(declares.map((/** @type {any} */ p) => [p.id, p])), verdicts, unites, blocage, extournees: ext.charges, paires: pairesInternes(internes, cfg.delai_virement_jours),
+  const x = { an, cfg, abonnements, impots, regles, prets: new Map(declares.map((/** @type {any} */ p) => [p.id, p])), verdicts, unites, blocage, extournees: ext.charges, virements: jugeVirements({ lignes: internes, delai: cfg.delai_virement_jours, reglages: cfg.virements_internes, regles }),
     retraitsPaypal: creditsPaypal({ an, jeu: e.paypalBanque, classement }), quotes, comptage, pieces: contexte, decisions: jugeDecisions({ an, cfg, decisions, libelles, verdicts, biens: contexte.biens, quotes, credits, deja, verifiable: !!ouvertures && Array.isArray(od), blocage, doubles: new Set(tri.doubles), regles }) };
   /** @type {any[]} */ const lignes = [], propres = [], echeances = [], creditsAProuver = [];
   const pretsDe = (/** @type {any} */ l) => new Set((parLigne.get(cleDe(l)) || []).map((y) => { const k = (regles.get(y.regle) || {}).categorie; return k && k.type === 'pret' ? k.pret : null; }).filter(Boolean));
