@@ -1,0 +1,137 @@
+{
+ "lot": "noter-secours-1",
+ "auteur": "Claude (fil Contrôler la sécurité des données)",
+ "relecteur": "agents a5ed67b325546d91f (lot entier) et ae23b5abbb80b039a (correction), indépendants",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "d699a4b737218c3b552aa4a2d4d5ecb352d6629b",
+ "relu": "6158b710aa472ec7577e3309908b12172f746753",
+ "rapport": "docs/lots/LOT-noter-secours-1-relecture.md",
+ "rapport_sha256": "abfa3de82f4434557e94eb3ffec986e7e4e01ea2d3f5890231ef8263fc85844c",
+ "refus": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Ranger en base les factures LMNP 2026 déjà lues, par l'appli de secours, sans nouvelle clé et sans geste de l'utilisateur, avec les contrôles de noterPieces",
+    "fait": false,
+    "raison": "Robot prêt et relu ; les vraies factures seront rangées après la mise en ligne et la mise à jour du secours"
+   },
+   {
+    "demande": "Essai à blanc avant la vraie écriture ; ajout seulement, rien remplacé ni effacé",
+    "fait": true,
+    "preuve": "tests/noter-attente.test.js, essais 1, 2, 3 et 6 ; vrai dépôt devant une fausse base par le relecteur. L'essai à blanc sur la vraie base reste à faire en ligne"
+   },
+   {
+    "demande": "Clé d'attente fermée à l'appli publique ; aucune donnée privée dans le journal GitHub ni dans le dépôt",
+    "fait": true,
+    "preuve": "Table fermée vérifiée en base le 27/12 ; réponses et journal limités à des listes fermées : essais 9, 10 et 11"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Un envoi de 40 fichiers déjà lus par le robot Classement, essai à blanc",
+    "fait": true,
+    "preuve": "Essai 1 : base entière identique avant et après ; mêmes nombres que l'écriture. Les cinq vrais envois essayés sur une base en mémoire : 190 fichiers, 242 pièces, aucun refus"
+   },
+   {
+    "cas": "Le même envoi pour de vrai",
+    "fait": true,
+    "preuve": "Essai 1 : pièces rangées, relues, index égal ; les cinq vrais envois en mémoire : 190 fichiers et 242 pièces rangés"
+   },
+   {
+    "cas": "L'envoi est relancé, ou coupé au milieu puis relancé",
+    "fait": true,
+    "preuve": "Essai 2 : relance, base identique au caractère près (deja 2) ; base coupée après la première pièce, puis relance : la seconde s'ajoute"
+   },
+   {
+    "cas": "Un fichier rangé avant la coupure mais absent de l'index",
+    "fait": true,
+    "preuve": "Essai 2 : pièce inchangée, index complété avec son vrai nombre, l'autre fichier déjà inscrit reste"
+   },
+   {
+    "cas": "Une autre écriture range le même fichier entre le contrôle et l'écriture",
+    "fait": true,
+    "preuve": "Essai 3 : l'autre valeur reste, fichier compté « concurrent »"
+   },
+   {
+    "cas": "Une autre écriture change l'index au même moment",
+    "fait": true,
+    "preuve": "Essai 3 : index changé entre lecture et écriture : relu, les deux entrées présentes ; index illisible : arrêt sans écriture"
+   },
+   {
+    "cas": "Le fichier a changé dans OneDrive depuis la lecture, ou n'a jamais été lu, ou sa date est illisible ; la liste suivie gardée en base est peut-être ancienne",
+    "fait": true,
+    "preuve": "Essai 4 : liste gardée ancienne et date OneDrive différente : « modifie » ; jamais lu, effacé : refusés ; l'autre fichier rangé"
+   },
+   {
+    "cas": "Un montant ou une date ne se retrouve pas dans le texte d'une facture",
+    "fait": true,
+    "preuve": "Essai 5 : « montant » et « date-piece », décision de noterPieces appelée telle quelle"
+   },
+   {
+    "cas": "Le même fichier est déjà rangé sous l'année d'avant ou d'après",
+    "fait": true,
+    "preuve": "Essai 6 : années 2025 et 2027 : « autre-annee », rien d'écrit"
+   },
+   {
+    "cas": "L'envoi déposé est tronqué, vide, d'une autre année, d'un autre domaine ou trop long",
+    "fait": true,
+    "preuve": "Essai 7 : onze envois faux, refusés dans les deux modes, base identique"
+   },
+   {
+    "cas": "Les liens entre pièces et banque et les verdicts existent déjà pour l'année",
+    "fait": true,
+    "preuve": "Essai 1 : liens, verdicts et toutes les autres clés inchangés, banque présente"
+   },
+   {
+    "cas": "Un autre robot, une autre branche ou un inconnu appelle cette opération",
+    "fait": true,
+    "preuve": "Essai 10 : table entière des opérations ; branche autre, autres robots : refusés, contrôle placé avant la base et OneDrive"
+   },
+   {
+    "cas": "Le journal du robot est public et une erreur contient un nom de fichier, un vendeur ou un montant",
+    "fait": true,
+    "preuve": "Essais 9 et 11 : nom, montant et identifiant témoins absents ; texte inconnu rendu « autre » ou « reponse-inconnue »"
+   },
+   {
+    "cas": "L'appli de secours n'a pas le même code que main",
+    "fait": true,
+    "preuve": "Essai 11 : sans la version posée par le contrôle du secours, aucun appel ; contrôle lancé avant le robot (essai 10)"
+   },
+   {
+    "cas": "Un fichier est déjà rangé, mais avec une autre empreinte ou d'autres pièces que l'envoi",
+    "fait": true,
+    "preuve": "Essai 6 : montant changé en base : « different », rien de réécrit"
+   },
+   {
+    "cas": "La même facture est présente sous deux fichiers, dans un envoi ou déjà rangée (même année, année d'avant ou d'après) : même empreinte, ou un scan et son PDF (même date et même montant, empreintes différentes, numéro absent ou écrit autrement d'un côté)",
+    "fait": true,
+    "preuve": "Essai 6 : même empreinte, numéro absent d'un côté puis de l'autre, numéro écrit autrement, année voisine : refusé ; numéros différents : rangés"
+   },
+   {
+    "cas": "Un envoi contient une empreinte donnée à la main",
+    "fait": true,
+    "preuve": "Essai 7 : « envoi-invalide »"
+   },
+   {
+    "cas": "Un envoi a des refus connus d'avance",
+    "fait": true,
+    "preuve": "Essais 4 et 11 : refus par code, sortie rouge ; un fichier ni rangé ni refusé est rouge aussi"
+   },
+   {
+    "cas": "L'envoi déposé change entre l'essai à blanc et la vraie écriture",
+    "fait": true,
+    "preuve": "Essai 7 : « envoi-change », rien d'écrit"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Essai 11 : réponse vide, coupée ou d'une autre forme : rouge, jamais « rangé »",
+   "service_sature": "Essais 2, 8 et 11 : base, OneDrive ou secours muets, nouveaux essais puis arrêt ; coupure puis reprise sans doublon",
+   "donnee_absente": "Essais 7 et 8 : envoi ou liste absents, sauvegarde ancienne : arrêt avant toute écriture"
+  },
+  "tests": "Suite complète sans clé : 10 579 essais, 10 324 réussis, 253 sautés faute de clé, 2 échecs (source unique des montants vérifiés, constante d'essai prise pour un secret), corrigés puis rejoués avec les essais du lot : 45 sur 45 ; sept suites .mjs, tsc et eslint sans erreur",
+  "retour_arriere": "Robot lancé à la main seulement : ne plus le lancer suffit ; code : git revert. Les clés ajoutées se reconnaissent à leur nom et à leur date ; les retirer demande l'accord de l'utilisateur",
+  "controle_en_ligne": "À faire après la mise en ligne et la mise à jour du secours : essai à blanc des cinq envois (190 fichiers, 242 pièces attendus, aucune clé créée), puis écriture, relecture en base, second passage tout « déjà rangé » ; journal du robot relu"
+ },
+ "regles_comptables": "aucune : rangement de pièces déjà lues avec les contrôles existants, aucun calcul"
+}

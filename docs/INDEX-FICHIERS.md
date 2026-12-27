@@ -43,6 +43,7 @@
 | `tests/e48-calc.test.js` | Lot e48-calc : comptes de chaque case (liasse-entite-17), preuve gardée sur chaque ligne du journal rangé, classement pièce + banque des écritures et des cases (données inventées) |
 | `tests/compta-lotA55-56.test.js` | Taxe de séjour par relevé de plateforme, franchise en base et TVA autoliquidée (données inventées) |
 | `api/_compta_acces.js` | Lot 9.1 (21/12, étape 9) : `opAutorisee(op, job_workflow_ref)`, fonction pure : quel workflow de main peut appeler quelle op de /api/compta (etat, journal, releves, pdf : les 3 robots compta ; gardecompta : compta-garde.yml seul) ; appelée par api/compta.js avant OneDrive et la base |
+| `api/_compta_noter_attente.js` | Lot noter-secours-1 (27/12) : `noterAttente` : pièces déjà lues déposées en base (clé a-noter) rangées par ajout seulement, avec les contrôles de noterPieces ; épreuve en mémoire d'abord ; nombres et codes seulement |
 | `api/_ms_lecture.js` | Lot secours-lecture-2 (24/12) : connexion de l'appli de secours à OneDrive et Outlook en lecture seule, acceptée par un code tapé une fois ; droits admis en liste fermée, connexion chiffrée en base, ouverte par le seul calcul à part |
 | `api/_compta_archive.js` | Étape 74 (23/12), op archive : copie de sécurité OneDrive de chaque pièce notée d’un exercice (demandée à OneDrive, l’appli ne transporte rien), liens temporaires, note des copies relues justes (archive-pieces:<an>) ; rien n’est supprimé |
 | `api/_archive_nom.js` | Étape 74 (23/12) : nom d’une copie de sécurité (archive-<empreinte>.<ext>) et test « est une copie » : écartée de l’index, des recherches et des dossiers des biens |
@@ -51,6 +52,7 @@
 | `api/_compta_garde.js` | Lot 9.1 (21/12, étape 9) : op gardecompta, lecture seule : modes version (VERCEL_GIT_COMMIT_SHA) et mesure (clés, octets, ms par préfixe de la base des faits, un appel par préfixe, plafond explicite = code « plafond ») ; réponse en schéma fermé contrôlé avant l'envoi |
 | `compta/garde/garde.mjs` | Lot 9.1 (21/12, étape 9) : robot « Garde compta » (mesure) : appelle gardecompta préfixe par préfixe ; journal public limité aux noms de la liste fermée, entiers et codes |
 | `compta/garde/acces.mjs` | Lot secours-lecture-2 (24/12) : robot « Accès du secours » : demande le code, attend qu'il soit tapé, essaie une lecture ; journal limité à des mots fixes |
+| `compta/garde/noter.mjs` | Lot noter-secours-1 (27/12) : robot « Ranger des pièces déjà lues » : essaie ou range un envoi par l'appli de secours ; journal limité à des nombres et des codes |
 | `tests/compta-garde.test.js` | Lot 9.1 (21/12) : tests de l'op gardecompta (schéma fermé, mesure sur stockageMemoire, plafond), de la table des accès aux ops compta et du journal du garde (données inventées) |
 | `tests/ms-lecture.test.js` | Lot secours-lecture-2 (24/12) : les 28 cas de la fiche et les pannes, Microsoft, base et Graph joués (données inventées) |
 | `tests/archive-pieces.test.js` | Étape 74 (23/12) : cas réels et pannes de docs/lancements/LOT-74a-archive.json et LOT-74b-archive-societes.json, vrai robot et vraie appli contre un faux OneDrive (contenus inventés) |
@@ -818,6 +820,7 @@
 | `.github/workflows/compta-intermediaires.yml` | 20/12 (plan de reconstruction, étape 3) : robot « Comptes intermédiaires », sans IA, chaque nuit, lecture seule : pièces des intermédiaires ↔ journal de banque au centime, totaux = FEC, écarts inscrits dans compta/ecarts-acceptes.json (compta/preuves/intermediaires.mjs) |
 | `.github/workflows/compta-garde.yml` | Lot 9.1 (21/12, étape 9) : robot « Garde compta », lancé à la main seulement (workflow_dispatch), jeton OIDC en lecture : mesure de la base des faits par l'op gardecompta, rien d'écrit, journal sans valeur |
 | `.github/workflows/compta-acces.yml` | Lot secours-lecture-2 (24/12) : robot « Accès du secours », lancé à la main seulement : branche ou essaie la lecture de l'appli de secours |
+| `.github/workflows/compta-noter.yml` | Lot noter-secours-1 (27/12) : robot « Ranger des pièces déjà lues », lancé à la main seulement, par l'appli de secours au même code |
 | `.github/workflows/compta-archive.yml` | Étape 74 (23/12) : robot « Archive des pièces », le 3 de chaque mois et à la main ; jeton OIDC, aucun secret |
 | `.github/workflows/chiffrer-donnees-test.yml` | D120 (13/12) : à la demande, chiffre chez GitHub un fichier de vraies données de test, retire la copie en clair et pousse sur une branche claude/… |
 | `.github/workflows/lmnp-pointage.yml` | Pointage bancaire, le 10 du mois |
