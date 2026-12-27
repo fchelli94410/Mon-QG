@@ -149,9 +149,13 @@ const FIN = ['fin d\'année non couverte', 'solde au 31/12 non calculé : relev�
 test('classement : code « fin-annee » seulement si rien d\'autre ne manque', async () => {
   assert.equal(manqueSeulementLaFin(JEU(FIN)), true);
   for (const v of [JEU([]), JEU([FIN[1]]), JEU([...FIN, 'début d\'année non couvert']), JEU([...FIN, 'relevé absent du journal de banque (compta_releves)']), JEU(FIN, { docs_sans_fait: 1 }), JEU(FIN, { manquants: [{}] }), {}]) assert.equal(manqueSeulementLaFin(v), false);
-  const cl = (v) => rangerClassementEntite(2026, 'FCI', { faits: /** @type {any} */ ({ jeuActif: async () => v && { cle: 'k', valeur: v } }) });
-  assert.equal((await cl(JEU(FIN))).code, 'fin-annee');
-  assert.equal((await cl(JEU([...FIN, 'autre']))).code, undefined);
+  // lot 2026-prov-2 : seule la fin manque = classement provisoire rangé à part (ok, code fin-annee) ; autre manque ou jeu absent = refus
+  const cl = (v) => rangerClassementEntite(2026, 'FCI', { journal: async () => new Map(), autres: async () => [], maintenant: new Date('2026-12-26T10:00:00Z'),
+    faits: /** @type {any} */ ({ jeuActif: async (/** @type {string} */ n) => (n === 'releves-fci' && v ? { cle: 'k', valeur: v } : null), ajouter: async () => ({ ecrites: 2 }) }) });
+  const p = await cl(JEU(FIN));
+  assert.equal(p.code, 'fin-annee'); assert.equal(p.ok, true); assert.equal(p.provisoire, true); assert.equal(p.jeu, 'classement-provisoire-fci');
+  const autre = await cl(JEU([...FIN, 'autre']));
+  assert.equal(autre.ok, false); assert.equal(autre.code, undefined);
   assert.equal((await cl(null)).code, undefined, 'jeu absent');
 });
 

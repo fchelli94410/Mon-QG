@@ -14,6 +14,7 @@ import { faitsReleve, jeuReleves, jeuJournalBanque, VERSION_RELEVES, REGLES_JEU_
 import { comptesDe, ENTITES, SUIVIS, listerReleves, telechargerReleve, rest } from './_compta_journal.js';
 import { facturesControlees, annuelsControles, fraisControles, ventesControlees, entreesDe, nomJeuDocuments } from './_compta_faits_documents.js';
 import { jeuBanqueEntite, reglesDe, nomJeuClassement, STATUTS } from '../compta/faits/banque-entite.js';
+import { jeuBanqueProvisoire, nomJeuClassementProvisoire, STATUT_PROVISOIRE } from '../compta/faits/banque-entite.js'; // lot 2026-prov-2
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 import { rangerTvaEntite } from './_compta_faits_tva.js';
 
@@ -150,10 +151,13 @@ export const manqueSeulementLaFin = (/** @type {any} */ v) => Array.isArray(v.a_
  */
 export async function rangerClassementEntite(an, entite, d = {}) {
   if (entite === 'LMNP' || !reglesDe(entite)) return { ok: false, erreur: 'entité sans règles de classement' };
-  const faits = d.faits || creerFaits(stockageQgEtat()), nom = nomJeuClassement(entite);
-  const [rel, actif] = await Promise.all([faits.jeuActif(nomJeu(entite), an), faits.jeuActif(nom, an)]);
+  const faits = d.faits || creerFaits(stockageQgEtat());
+  const rel = await faits.jeuActif(nomJeu(entite), an);
   // lot annee-en-cours-1 : code fermé quand il ne manque QUE la fin d'année (le robot décide si elle est déjà attendue)
-  if (!rel || !rel.valeur.complet) return { ok: false, erreur: 'relevés de l\'exercice incomplets : classement non calculé', ...(rel && manqueSeulementLaFin(rel.valeur) ? { code: 'fin-annee' } : {}) };
+  // lot 2026-prov-2 : dans ce seul cas, classement rangé dans un jeu provisoire à part (jamais lu par le journal, la TVA ni la validation)
+  const prov = !!rel && !rel.valeur.complet && manqueSeulementLaFin(rel.valeur);
+  if (!rel || (!rel.valeur.complet && !prov)) return { ok: false, erreur: 'relevés de l\'exercice incomplets : classement non calculé' };
+  const nom = prov ? nomJeuClassementProvisoire(entite) : nomJeuClassement(entite), actif = await faits.jeuActif(nom, an);
   const docs = /** @type {any[]} */ (rel.valeur.docs);
   const journal = await (d.journal || journalDesReleves)(docs.map((x) => x.doc.split(':')[1]));
   if (docs.some((x) => !journal.has(x.doc.split(':')[1]))) return { ok: false, erreur: 'relevé absent du journal de banque : classement non calculé' };
@@ -166,8 +170,10 @@ export async function rangerClassementEntite(an, entite, d = {}) {
   // clés des jeux de documents lus, par entrée (une nouvelle clé d'un seul jeu change la clé du classement) ; null sans entrée
   const entrees = entreesDe(entite);
   const documents = entrees.length ? Object.fromEntries(await Promise.all(entrees.map(async (x) => [x.id, x.id === 'factures' ? docs2.documents : (annuels.find((a) => a.id === x.id) || { jeu: (await faits.jeuActif(nomJeuDocuments(entite, x.id), an))?.cle ?? null }).jeu]))) : null;
-  const { jeu, fin, juge } = jeuBanqueEntite(entite, an, { lignes, autres, releves: rel.cle, ...docs2, documents, annuels, frais, ventes }, d.maintenant || new Date());
+  const entrees2 = { lignes, autres, releves: rel.cle, ...docs2, documents, annuels, frais, ventes };
+  const { jeu, fin, juge } = prov ? jeuBanqueProvisoire(entite, an, entrees2, d.maintenant || new Date(), rel.valeur) : jeuBanqueEntite(entite, an, entrees2, d.maintenant || new Date());
   const ecrites = actif && actif.cle === jeu[0] ? 0 : (await faits.ajouter([jeu, fin])).ecrites;
+  if (prov) return { ok: true, provisoire: true, code: 'fin-annee', statut: STATUT_PROVISOIRE, jeu: nom, lignes: juge.total, aProuver: juge.parStatut['a-prouver'].lignes, reliees: juge.parStatut.reliee.lignes, annulees: juge.parStatut.annulee.lignes, sansRegle: juge.sansRegle, facturesSansLigne: null, sansLigne: null, relieesParTotal: juge.parTotal, notesReliees: juge.notesReliees, ventesReliees: juge.ventesReliees, ecrites };
   // lot FCI-32-1 : cases de TVA par trimestre, depuis ce classement (erreur rendue, jamais bloquante pour le classement)
   let tva;
   if (reglesDe(entite).tva) try { tva = await rangerTvaEntite(an, entite, { faits, classement: jeu, ventes, factures: docs2.factures, maintenant: d.maintenant }); } catch (e) { tva = { ok: false, erreur: String(/** @type {any} */ (e).message || e).slice(0, 200) }; }
@@ -206,15 +212,16 @@ export async function lignesSoldes(an, faits = creerFaits(stockageQgEtat()), ent
 
 /**
  * Lot FCI-31a, chercher_base table « banque » d'une entité : lignes du jeu actif « classement-<entité> », aucun calcul ici.
- * @param {number} an @param {string} entite @param {{ statut?: string, mois?: string }} a @param {string} q @param {ReturnType<typeof creerFaits>} faits
+ * @param {number} an @param {string} entite @param {{ statut?: string, mois?: string }} a @param {string} q @param {ReturnType<typeof creerFaits>} faits @param {{ provisoire?: boolean }} [o]
  */
-export async function chercherBanqueEntite(an, entite, a, q, faits) {
+export async function chercherBanqueEntite(an, entite, a, q, faits, o = {}) {
   if (!reglesDe(entite)) return { erreur: `domaine sans règles de classement (connus : lmnp, perso, ${ENTITES.filter((x) => reglesDe(x)).map((x) => x.toLowerCase()).join(', ')})` };
   if (a.statut && !STATUTS.includes(a.statut)) return { erreur: `statut inconnu (${STATUTS.join(', ')})` };
-  const actif = await faits.jeuActif(nomJeuClassement(entite), an);
+  // lot 2026-prov-2 : o.provisoire (paramètre à part, posé par chercher_base seulement) : sans jeu définitif, le jeu provisoire, dit comme tel
+  const actif = (await faits.jeuActif(nomJeuClassement(entite), an)) || (o.provisoire === true ? await faits.jeuActif(nomJeuClassementProvisoire(entite), an) : null);
   if (!actif) return { lignes: [], enPlus: { jeu: null, complet: false, note: 'aucun passage complet du robot « Journal de banque » pour cette entité et cet exercice' } };
   const j = actif.valeur, bas = (/** @type {any} */ x) => String(x ?? '').toLowerCase();
   const lignes = j.lignes.map((/** @type {any[]} */ r) => Object.fromEntries(j.colonnes.map((/** @type {string} */ c, /** @type {number} */ i) => [c, r[i]])))
     .filter((/** @type {any} */ l) => (!a.statut || l.statut === a.statut) && (!a.mois || String(l.date).startsWith(`${an}-${String(a.mois).padStart(2, '0')}`)) && (!q || [l.libelle, l.regle, l.raison, l.compte].some((x) => bas(x).includes(bas(q)))));
-  return { lignes, enPlus: { jeu: actif.cle, complet: j.complet, compteurs: j.compteurs, montants: j.montants, montant_est: 'montant signé de la ligne de banque (centimes, débit < 0) ; statut fermé reliee / annulee / a-prouver + raison (compta/faits/banque-entite.js)' } };
+  return { lignes, enPlus: { jeu: actif.cle, complet: j.complet, ...(j.provisoire ? { provisoire: j.provisoire } : {}), compteurs: j.compteurs, montants: j.montants, montant_est: 'montant signé de la ligne de banque (centimes, débit < 0) ; statut fermé reliee / annulee / a-prouver + raison (compta/faits/banque-entite.js)' } };
 }
