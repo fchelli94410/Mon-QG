@@ -1,6 +1,6 @@
 {
   "lot": "dotations-report-1",
-  "code": "38a8f7dd1737b6c5460168800d2c2d6ff5b1063e",
+  "code": "699193c83f2037c111858fd7c7e4fdaadaa0abaf",
   "cas": [
     {
       "cas": "Vraie ligne entrée avant N-1, amortie toute l'année N (ni début ni fin dans l'année)",
@@ -15,7 +15,7 @@
     {
       "cas": "Vraies lignes dont la durée finit pendant l'année N (dernière année)",
       "conforme": true,
-      "resultat": "Essai sur le vrai tableau au 31/12/2025 et la vraie ouverture 2026 (copie hors dépôt, effacée après ; tableau repris sans raison, chaque compte égal) : les lignes dont la durée finit en 2026 prennent le reste exact, amortissements de fin = valeur, aucune ligne au-delà de sa valeur ; test DR1-2"
+      "resultat": "Essai sur le vrai tableau au 31/12/2025 et la vraie ouverture 2026 (copie hors dépôt, effacée après ; tableau repris sans raison, chaque compte égal) : les lignes dont la durée finit en 2026 prennent le reste exact, amortissements de fin = valeur, aucune ligne au-delà de sa valeur ; test DR1-2 ; après la 2e relecture : fin de durée au plus tard le 01/01/N+1 = reste exact si l'écart avec l'annuité tient dans les arrondis (1 centime par année de durée), sinon null « reste-superieur-derniere-annuite » (test DR1-11) ; vraies données : les 26 lignes qui finissent en 2026 avaient déjà un reste au plus égal à l'annuité, résultat inchangé"
     },
     {
       "cas": "Vraies lignes entrées en N-1 (deuxième année d'amortissement)",
@@ -65,7 +65,7 @@
     {
       "cas": "Ligne dont début + durée tombe avant le 01/01/N mais dont le reste à amortir est supérieur à 0 (arrondi du cabinet, durée changée)",
       "conforme": true,
-      "resultat": "Données inventées (aucune vraie ligne dans ce cas) : dotation null, raison « duree-depassee-reste-non-nul », total null, autres lignes gardées ; test DR1-4 ; durée non entière finie avant N : « ligne-illisible », jamais une annuité (DR1-9)"
+      "resultat": "Données inventées (aucune vraie ligne dans ce cas) : dotation null, raison « duree-depassee-reste-non-nul », total null, autres lignes gardées ; test DR1-4 ; durée non entière finie avant N : « ligne-illisible », jamais une annuité (DR1-9) ; fin de durée comparée en nombres, jamais en texte (DR1-11)"
     },
     {
       "cas": "Ligne illisible dans le tableau repris : durée non finie ou nulle, version du tableau autre que tableau-reporte-1, sources absentes",
