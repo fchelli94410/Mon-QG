@@ -1,109 +1,95 @@
-// Lot SJ-4 (24/12/2026) : ce qui ne peut pas être compté sans justificatif : bénéficiaire inconnu, marchand qui a remboursé ensuite,
-// livraison non lue, logement à part privée nommé par la règle. Un essai au moins par cas de docs/lancements/LOT-SJ-4.json. Tout est inventé.
+// Lot liste-ouverte-1 (27/12/2026) : une mise à jour de l'appli (versions du code, réglages) ne ferme plus la liste « Valider sans
+// justificatif » ; ses totaux restent tus jusqu'au calcul suivant, qui rejuge chaque choix. Le journal est celui du vrai calcul, sur une
+// base en mémoire ; un essai au moins par cas et par panne de docs/lancements/LOT-liste-ouverte-1.json. Tout est inventé.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
-import { erreursSansJustificatif } from '../compta/preuves/sans-justificatif.js';
+import { CLES, CLE_DECISIONS } from '../api/_compta_journal_lmnp.js';
+import { etatDuJournal } from '../compta/preuves/sans-justificatif-liste.js';
+import { AN, BIENS, CFG, CFGC, D, MAJ, P, PLAFOND, SANS_PLAFOND, TOUTES, decider, idDe, monde } from './monde-sans-justificatif.js';
 
-const req = createRequire(import.meta.url), CFG0 = req('../config/journal-entites.json').lmnp, CLASSEMENT = req('../config/classement.json'), B = CFG0.sans_justificatif;
-const AN = 2031, ATTENTE = '471000', EXPLOITANT = '108000', SITE = B.livraison_inconnue.regles[0], SANS_MODE = B.beneficiaire_inconnu.comptes_sans_mode[0], DELAI = B.remboursement_marchand.delai_jours;
-const CFG = { ...CFG0, comptes: { A: '512910', B: '512920', [SANS_MODE]: '512930' }, journaux: { A: { code: 'BA', lib: 'A' }, B: { code: 'BB', lib: 'B' }, [SANS_MODE]: { code: 'BC', lib: 'C' } }, intermediaires: {} };
-const SYNDIC = { type: 'lmnp', compte: '614000', bien: 'b2', quotePart: 'b2' };
-const CFGC = { prets: [], quotesParts: {}, regles: [...['piece', 'enseigne', SITE].map((id) => ({ id, categorie: { type: 'piece' } })), { id: 'syndic', categorie: SYNDIC }, { id: 'syndic-entier', categorie: { type: 'lmnp', compte: '614000', bien: 'b1' } }] };
-const BIENS = [{ id: 'b1', nom: 'Bien Un', type: 'bien' }, { id: 'b2', nom: 'Bien Deux', type: 'bien' }];
-const jourApres = (/** @type {number} */ n) => new Date(Date.UTC(AN, 2, 10) + n * 86400000).toISOString().slice(0, 10);
-const ACHAT = 'CARTE X1 10/03 ZORGLUB SHOP | COMMERCE ELECTRONIQUE', RETOUR = 'CARTE X1 REMBT 20/03 ZORGLUB SHOP | COMMERCE ELECTRONIQUE', AUTRE = 'CARTE X1 REMBT 20/03 PLOUC | COMMERCE ELECTRONIQUE';
+const CLE = CLES(AN)[0], options = { isLoggedIn: () => true, porte: async () => {}, maintenant: () => '2032-02-01T08:00:00.000Z' };
+/** journal rangé retouché ; son identifiant de calcul change avec ses sources, comme en vrai @param {any} m @param {(v: any) => void} f */
+const retoucher = async (m, f) => { const v = structuredClone(await m.depot.etatLire(CLE)); f(v); await m.depot.etatEcrire(CLE, { ...v, calcul: `${v.calcul}-x` }); return m; };
+const ancienne = (/** @type {any} */ v) => { v.sources.versions[0] += '-ancienne'; };
+const maj = async (/** @type {any} */ o = {}) => retoucher(await monde(o), ancienne);
+const poste = async (/** @type {any} */ m, /** @type {any} */ b, x = {}) => { const r = await m.appel({ method: 'POST', body: { an: AN, ...b } }, { ...options, ...x }); return [r.s, r.c.code]; };
+const C = (/** @type {number} */ rang, o = {}) => ({ ligne: idDe(rang), choix: 'compter', bien: 'b1', nature: 'internet', annee_charge: AN, ...o });
+const ids = (/** @type {any} */ v) => v.depenses.map((/** @type {any} */ d) => d.id), etats = (/** @type {any} */ v) => v.decisions.map((/** @type {any} */ d) => [d.id, d.etat, d.code]);
+const ouverte = (/** @type {any} */ v) => { assert.deepEqual([v.a_jour, v.code, v.charges, v.attente], [false, 'appli-mise-a-jour', null, null]); assert.ok(Array.isArray(v.depenses)); return v; };
+const fermee = (/** @type {any} */ v, code = 'a-recalculer') => assert.deepEqual([v.a_jour, v.code, v.depenses, v.charges, v.attente], [false, code, null, null, null]);
 
-/** une dépense de 34,90 € ; credits : [jours après, montant, libellé, compte, unité] ; rend { code, compte, examen, raison, j } */
-function essai(/** @type {string} */ libelle, /** @type {any[][]} */ credits = [], o = /** @type {any} */ ({})) {
-  const { choix = 'compter', regle = 'piece', compte = 'A', date = jourApres(0), bien = 'b1', unite = {}, verdict = {}, sansChoix = false, pieces = [] } = o;
-  const L = (/** @type {number} */ rang, /** @type {any} */ x) => ({ releve: 'r1', rang, ...x }), U = (/** @type {any} */ l, x = {}) => ({ id: `${l.compte}|r1|${l.rang}#0`, compte: l.compte, date: l.date, date_achat: null, montant: l.montant, regle: 'piece', type: 'piece', pcg: null, bien: null, statut: 'piece-attendue', raison: 'pièce attendue : aucune', journal_ok: true, pieces: [], ...x });
-  const l = L(1, { compte, date, montant: -3490, libelle }), u = U(l, { regle, ...unite }), cs = credits.map(([n, montant, lib, c = 'A', x = {}], i) => { const y = L(i + 2, { compte: c, date: jourApres(n), montant, libelle: lib }); return { l: y, u: U(y, x) }; });
-  const us = [u, ...cs.map((c) => c.u)], decision = { compte, date, date_achat: null, montant: -3490, libelle, choix, bien, nature: 'reparation', annee_charge: AN, le: '2032-01-02T10:00:00.000Z' };
-  const j = /** @type {any} */ (journalLmnp({ an: AN, banque: [l, ...cs.map((c) => c.l)], classement: us, cfgClassement: CFGC, cfg: CFG, ouvertures: [{ compte: '213000', debit: 5000, credit: 0 }, { compte: '108000', debit: 0, credit: 5000 }], od: [], biensQuotePart: [], biensConnus: BIENS, pieces,
-    verdicts: /** @type {any} */ ({ ok: true, sha: 'x', parLigne: new Map(us.map((x) => [x.id, [{ ligne: x.id, verdict: 'a-prouver', raison: 'aucune pièce', pieces: [], ...(x === u ? verdict : {}) }]])) }), decisions: sansChoix ? null : { [u.id]: decision }, libelles: Object.fromEntries([[u.id, libelle], ...cs.map((c) => [c.u.id, c.l.libelle])]) }));
-  assert.equal(j.erreur, undefined); const s = j.sans_justificatif, x = j.ecritures.find((/** @type {any} */ e) => e.source === `${compte}|r1|1`).lignes.find((/** @type {any} */ y) => !/^512/.test(y.compte));
-  return { code: s.refusees.length ? s.refusees[0].code : null, compte: x.compte, examen: s.examinees.find((/** @type {any} */ y) => y.ligne === u.id), raison: x.raison, j, total: s.total };
-}
-/** « compter » refusé avec ce code, à l'examen comme chez le juge ; « ne pas compter » accepté */
-const bloque = (/** @type {string} */ code, /** @type {string} */ libelle, /** @type {any[][]} */ credits = [], o = {}) => {
-  const r = essai(libelle, credits, o); assert.deepEqual([r.code, r.compte, r.total, r.examen.code, r.examen.refus_compter], [code, ATTENTE, 0, null, code], libelle);
-  const n = essai(libelle, credits, { ...o, choix: 'ne-pas-compter' }); assert.deepEqual([n.code, n.compte], [null, EXPLOITANT], libelle);
-};
-const passe = (/** @type {string} */ libelle, /** @type {any[][]} */ credits = [], o = {}) => { const r = essai(libelle, credits, o); assert.deepEqual([r.code, r.compte, r.examen.code, r.examen.refus_compter], [null, '615200', null, null], libelle); return r; };
-
-test('marchand qui a remboursé ensuite : tard, en deux fois, en partie ou avec un autre achat : « compter » refusé', () => {
-  for (const credits of [[[92, 3490, RETOUR]], [[11, 1000, RETOUR], [13, 2490, RETOUR]], [[11, 1554, RETOUR]], [[11, 9000, RETOUR]]]) bloque('marchand-a-rembourse', ACHAT, credits);
+test('version changée ou module ajouté, mêmes données : mêmes dépenses qu\'avant, totaux tus ; calcul refait = comme avant', async () => {
+  const m = await monde({ lignes: [P(1, -3490), P(2, -1250), P(3, -700, { verdict: { pieces: ['p'] } })] }), avant = await m.vue(); assert.equal(avant.a_jour, true);
+  for (const f of [ancienne, (/** @type {any} */ v) => { v.sources.versions.pop(); }]) {
+    await retoucher(m, f); const v = ouverte(await m.vue()); assert.deepEqual([v.depenses, v.biens, v.natures, v.reserves], [avant.depenses, avant.biens, avant.natures, avant.reserves]);
+    assert.equal((await m.calculer()).ok, true); assert.deepEqual(await m.vue(), avant);
+  }
 });
 
-test('délai : 0 et 180 jours juste refusés ; 181 jours et la veille comptés', () => {
-  assert.equal(DELAI, 180); for (const n of [0, DELAI]) bloque('marchand-a-rembourse', ACHAT, [[n, 1000, RETOUR]]);
-  for (const n of [DELAI + 1, -1]) passe(ACHAT, [[n, 1000, RETOUR]]);
+test('plafond baissé par la mise à jour : les natures à plafond ne sont plus proposées ni acceptées ; relevé : celui du calcul reste', async () => {
+  const m = await monde({ lignes: [P(1, -3490), P(2, -PLAFOND - 1)] }), regle = (/** @type {number} */ n) => ({ cfg: { ...CFG, comptes_pieces: { ...CFG.comptes_pieces, plafond_consommable: n } } });
+  const natures = async (/** @type {any} */ x) => Object.fromEntries(ouverte(await m.vue(x)).depenses.map((/** @type {any} */ d) => [d.id, d.natures]));
+  assert.deepEqual(await natures(regle(3489)), { [idDe(1)]: SANS_PLAFOND, [idDe(2)]: SANS_PLAFOND });
+  assert.deepEqual(await natures(regle(3490)), { [idDe(1)]: TOUTES, [idDe(2)]: SANS_PLAFOND });
+  assert.deepEqual(await natures(regle(PLAFOND * 9)), { [idDe(1)]: TOUTES, [idDe(2)]: SANS_PLAFOND });
+  assert.deepEqual(await poste(m, C(1, { nature: 'fournitures' }), regle(3489)), [400, 'nature-refusee']); assert.equal(await m.depot.etatLire(CLE_DECISIONS(AN)), null);
+  assert.deepEqual(await poste(m, C(1), regle(3489)), [200, null]);
 });
 
-test('aucun montant marié par hasard : autres marchands dont la somme égale l\'achat, autre compte, crédit déjà apparié', () => {
-  passe(ACHAT, [[11, 1000, AUTRE], [13, 2490, AUTRE]]); passe(ACHAT, [[11, 1000, RETOUR, 'B']]); passe(ACHAT, [[11, 1000, RETOUR, 'A', { statut: 'annulee' }]]);
-  assert.equal(essai(ACHAT, [[11, 3490, AUTRE]]).code, 'remboursement-possible', 'même montant sous 90 jours : refus d\'avant, inchangé');
+test('logement qui reçoit une part privée ou sort des réglages : plus proposé, le choisir est refusé, rien n\'est écrit', async () => {
+  for (const x of [{ cfgClassement: { ...CFGC, quotesParts: { 'Bien Un': 1 } } }, { biensConnus: BIENS.slice(1) }]) {
+    const m = await monde(); assert.deepEqual(ouverte(await m.vue(x)).biens.map((/** @type {any} */ b) => b.id), ['b2']);
+    assert.deepEqual(await poste(m, C(1), x), [400, 'logement-a-dire']); assert.equal(await m.depot.etatLire(CLE_DECISIONS(AN)), null);
+  }
 });
 
-test('même marchand : reconnu sous d\'autres mots de banque, après « DE: » et si le classement du crédit est douteux ; encaisseur commun, mot de banque ou libellé absent : pas un marchand', () => {
-  bloque('marchand-a-rembourse', 'PRLV SEPA Zorglub 10.03.31', [[20, 500, 'VIR RECU 123S | DE: SOCIETE ZÔRGLUB | MOTIF: X']]); bloque('marchand-a-rembourse', ACHAT, [[20, 500, RETOUR, 'A', { compte: 'B' }]]);
-  passe('CARTE X1 SUMUP *ZORGLUB', [[20, 500, 'CARTE X1 REMBT SUMUP *PLOUC']]); passe('CARTE X1 10/03 AB 12', [[20, 500, 'CARTE X1 REMBT AB 12']]);
-  for (const lib of [null, undefined, '', '12 | 34']) passe(ACHAT, [[20, 500, lib]]);
+test('valider, ne pas compter, annuler pendant la mise à jour : enregistrés, « pas-calculee », puis comptés par le calcul', async () => {
+  const m = await maj({ lignes: [P(1, -3490), P(2, -1250), P(3, -990)] });
+  assert.deepEqual(await poste(m, C(1)), [200, null]); assert.deepEqual(await poste(m, { ligne: idDe(2), choix: 'ne-pas-compter' }), [200, null]);
+  let v = ouverte(await m.vue()); assert.deepEqual(ids(v), [idDe(3)]); assert.deepEqual(etats(v), [[idDe(1), 'pas-calculee', null], [idDe(2), 'pas-calculee', null]]);
+  assert.deepEqual(await poste(m, { ligne: idDe(2), annuler: true }), [200, null]); v = ouverte(await m.vue()); assert.deepEqual(ids(v), [idDe(2), idDe(3)]);
+  await m.calculer(); v = await m.vue(); assert.deepEqual([v.a_jour, v.charges.sans_justificatif, etats(v)], [true, 3490, [[idDe(1), 'comptee', null]]]);
 });
 
-test('carte à paiement différé : le remboursement se lit au libellé de la part, et le délai part de la date d\'achat', () => {
-  const l = { compte: 'A', releve: 'r1', rang: 1, date: '2031-04-04', montant: -2490, libelle: 'PRELEVEMENT CARTE' }, part = (/** @type {number} */ n, /** @type {number} */ montant, /** @type {string} */ date_achat) => ({ id: `A|r1|1#${n}`, compte: 'A', date: l.date, date_achat, montant, regle: 'piece', type: 'piece', pcg: null, bien: null, statut: 'piece-attendue', raison: 'x', journal_ok: true, pieces: [] });
-  const faire = (/** @type {string} */ retour, /** @type {string} */ quand) => {
-    const us = [part(1, -3490, '2031-03-10'), part(2, 1000, quand)], j = /** @type {any} */ (journalLmnp({ an: AN, banque: [l], classement: us, cfgClassement: CFGC, cfg: CFG, ouvertures: [{ compte: '213000', debit: 5000, credit: 0 }, { compte: '108000', debit: 0, credit: 5000 }], od: [], biensQuotePart: [], biensConnus: BIENS, pieces: [], libelles: { [us[0].id]: 'ZORGLUB SHOP', [us[1].id]: retour },
-      verdicts: /** @type {any} */ ({ ok: true, sha: 'x', parLigne: new Map(us.map((x) => [x.id, [{ ligne: x.id, verdict: 'a-prouver', raison: 'aucune pièce', pieces: [] }]])) }) }));
-    return j.sans_justificatif.examinees.find((/** @type {any} */ y) => y.ligne === us[0].id).refus_compter;
-  };
-  assert.equal(faire('ZORGLUB SHOP', '2031-03-20'), 'marchand-a-rembourse', 'avant le prélèvement, après l\'achat'); assert.equal(faire('PLOUC', '2031-03-20'), null); assert.equal(faire('ZORGLUB SHOP', '2031-03-09'), null);
+test('choix que le nouveau programme n\'accepte plus : jamais compté, refusé avec sa raison au calcul suivant', async () => {
+  const m = await maj(), strict = { cfg: { ...CFG, sans_justificatif: { ...CFG.sans_justificatif, mots_refuses: [...CFG.sans_justificatif.mots_refuses, 'zorglub'] } } };
+  assert.deepEqual(await poste(m, C(1), strict), [200, null]); assert.deepEqual(etats(ouverte(await m.vue(strict))), [[idDe(1), 'pas-calculee', null]]);
+  assert.equal((await m.calculer(strict)).ok, true); const v = await m.vue(strict);
+  assert.deepEqual([v.code, v.charges.sans_justificatif, etats(v)], [null, 0, [[idDe(1), 'refusee', 'nature-contraire']]]);
 });
 
-test('site de vente dont la livraison n\'est pas lue : « compter » refusé même sans remboursement', () => { bloque('livraison-inconnue', 'ZORGLUB PAYMENTS', [], { regle: SITE }); });
-
-test('virement à une personne, chèque, service de paiement ou d\'envoi d\'argent : refusé quelle que soit la règle de classement', () => {
-  for (const lib of ['VIR INSTANTANE EMIS WERO | POUR: Jeanne Z', '01.04 Virement Vir Inst vers Jeanne Z', 'CHEQUE 12', '10.11 Chèque 12', '02.12 Prlv Paypal Europe', 'PAYPAL *ZORGLUB', 'CARTE X1 Wise | COMMERCE', 'CARTE X1 revolut.me/jeanne', 'CARTE X1 Remitly', 'CARTE X1 MGP*Leetchi SA', 'WESTERN UNION 12', 'CARTE X1 LYDIA APP']) bloque('beneficiaire-inconnu', lib);
-  for (const lib of ['Virement 123456 vers Jeanne Z', 'VIR EMIS Jeanne Bricozor']) bloque('beneficiaire-inconnu', lib, [], { regle: 'enseigne' });
+test('choix du dernier calcul, puis mise à jour : jamais « comptee » ; un refus garde sa raison tant que le choix n\'est pas refait', async () => {
+  const p = [P(1, -3490), P(2, -1250), P(3, -700, { verdict: { pieces: ['p'] } })], le = '2031-12-30T10:00:00.000Z';
+  const m = await monde({ lignes: p, decisions: { [idDe(1)]: D(p[0], { le }), [idDe(2)]: D(p[1], { le, choix: 'ne-pas-compter' }), [idDe(3)]: D(p[2], { le }) } });
+  assert.deepEqual(etats(await m.vue()), [[idDe(1), 'comptee', null], [idDe(2), 'pas-comptee', null], [idDe(3), 'refusee', 'papier-possible']]);
+  await retoucher(m, ancienne); const attendus = [[idDe(1), 'pas-calculee', null], [idDe(2), 'pas-calculee', null], [idDe(3), 'refusee', 'papier-possible']];
+  assert.deepEqual(etats(ouverte(await m.vue())), attendus);
+  await decider(m.depot, { [idDe(1)]: D(p[0], { le }), [idDe(3)]: D(p[2]) }); assert.deepEqual(etats(ouverte(await m.vue())), [attendus[0], [idDe(3), 'pas-calculee', null]]);
 });
 
-test('commerçant nommé derrière un encaisseur, poste, hébergeur, eau : toujours comptés ; un mot entier seulement', () => {
-  for (const lib of ['CARTE X1 SUMUP *ZORGLUB', 'CARTE X1 LA POSTE.FR', 'Zorgheb SAS 59', 'PRELEVEMENT EUROPEEN 12 | DE: ZORGLUB EAU', 'CARTE X1 VIRGULE', 'CARTE X1 OTHERWISE']) passe(lib);
+test('totaux déjà pas sûrs avant la mise à jour : liste ouverte, totaux tus', async () => {
+  const m = await monde({ ecartBanque: 1 }); assert.equal((await m.vue()).code, 'totaux-non-surs'); await retoucher(m, ancienne); assert.deepEqual(ids(ouverte(await m.vue())), [idDe(1)]);
 });
 
-test('compte dont le relevé ne garde pas le mode de paiement : un nom seul ne prouve pas un achat', () => {
-  bloque('beneficiaire-inconnu', 'Jeanne Z', [], { compte: SANS_MODE }); bloque('beneficiaire-inconnu', 'Jeanne Bricozor', [], { compte: SANS_MODE, regle: 'enseigne' });
+test('données changées avec la mise à jour : liste fermée, enregistrer refusé', async () => {
+  const p = P(1, -3490);
+  for (const f of /** @type {((m: any) => Promise<any>)[]} */ ([(m) => m.depot.etatEcrire(`base-liens:${AN}`, { maj: 'autre', liens: [] }), (m) => m.ranger(MAJ, [{ ...p, libelle: 'AUTRE' }]), (m) => m.jeu('classement', AN, { version_code: 'z', lignes: m.us }, '2026-02-02')])) {
+    const m = await maj({ lignes: [p] }); await f(m); fermee(await m.vue()); assert.deepEqual(await poste(m, C(1)), [409, 'a-recalculer']);
+  }
+  const m = await maj({ lignes: [p] }); await m.depot.etatEcrire(`base-verdicts:${AN}`, null); fermee(await m.vue());
 });
 
-test('syndic nommé par sa règle : part privée quel que soit le logement choisi ; jamais « bénéficiaire inconnu »', () => {
-  for (const bien of ['b1', 'b2']) bloque('part-privee', 'VIR EMIS | POUR: SYNDIC ZORG', [], { regle: 'syndic', bien });
-  passe('VIR EMIS | POUR: SYNDIC ZORG', [], { regle: 'syndic-entier' });
+test('journal d\'une ancienne forme : fermé, jamais une dépense validable faute de l\'information', async () => {
+  const essai = async (/** @type {(v: any) => void} */ f) => fermee(await (await retoucher(await maj(), f)).vue());
+  for (const k of ['ligne', 'code', 'refus_compter', 'plafond']) { await essai((v) => { delete v.journal.sans_justificatif.examinees[0][k]; }); await essai((v) => { v.journal.sans_justificatif.examinees[0][k] = 7; }); }
+  await essai((v) => { v.journal.sans_justificatif.examinees.push(null); });
+  for (const x of [undefined, null, '', 'autre', 7]) { await essai((v) => { v.sources.reglages_sha = x; }); await essai((v) => { v.sources.versions = x; }); }
+  await essai((v) => { v.sources.versions = []; }); await essai((v) => { v.sources.versions[1] = null; });
 });
 
-test('plusieurs motifs : même code à l\'examen et chez le juge', () => {
-  bloque('beneficiaire-inconnu', 'PAYPAL *ZORGLUB', [[5, 100, RETOUR]], { regle: SITE }); bloque('marchand-a-rembourse', ACHAT, [[5, 100, RETOUR]], { regle: SITE });
-  bloque('livraison-inconnue', 'ZORGLUB', [], { regle: SITE, compte: SANS_MODE });
-});
-
-test('fin d\'exercice : réserve sur les 180 derniers jours ; avant, aucune', () => {
-  const r = (/** @type {string} */ date) => passe(ACHAT, [], { date }).raison; assert.match(r('2031-09-01'), /remboursement après le 31\/12 non vérifié/); assert.match(r('2031-07-05'), /31\/12/); assert.doesNotMatch(r('2031-07-04'), /31\/12/);
-});
-
-test('papier relié depuis : la pièce gagne, pour un virement comme pour un site de vente', () => {
-  for (const o of [{ regle: SITE }, {}]) assert.equal(essai('VIR EMIS Jeanne Z', [], { ...o, unite: { statut: 'piece-reliee', pieces: ['p1'] }, verdict: { verdict: 'reliee', pieces: ['p1'] } }).code, 'papier-retrouve');
-});
-
-test('sans décision : la dépense reste en attente ; seul l\'examen dit le motif', () => {
-  const r = essai('CHEQUE 12', [], { sansChoix: true }), t = essai('ZORGLUB 12', [], { sansChoix: true }); assert.deepEqual([r.compte, r.total, r.examen.refus_compter, r.examen.tranchee], [ATTENTE, 0, 'beneficiaire-inconnu', false]);
-  const sansSource = (/** @type {any} */ j) => j.ecritures.map((/** @type {any} */ e) => e.lignes.map((/** @type {any} */ y) => [y.compte, y.debit, y.credit, y.statut])); assert.deepEqual(sansSource(r.j), sansSource(t.j)); assert.deepEqual(r.j.balance, t.j.balance);
-});
-
-test('réglages : bloc absent, vide ou mal formé = erreur nommée ; vrai réglage bon, chaque règle citée existe au classement', () => {
-  assert.deepEqual(erreursSansJustificatif(B), []); const ids = new Set(CLASSEMENT.regles.map((/** @type {any} */ r) => r.id)); for (const r of B.livraison_inconnue.regles) assert.ok(ids.has(r), r);
-  for (const [cle, v] of /** @type {[string, any][]} */ ([['beneficiaire_inconnu', undefined], ['beneficiaire_inconnu', { ...B.beneficiaire_inconnu, mots: [] }], ['beneficiaire_inconnu', { mots: ['x'] }], ['livraison_inconnue', undefined], ['livraison_inconnue', { regles: [3] }],
-    ['remboursement_marchand', undefined], ['remboursement_marchand', { ...B.remboursement_marchand, delai_jours: 0 }], ['remboursement_marchand', { ...B.remboursement_marchand, delai_jours: 400 }], ['remboursement_marchand', { delai_jours: 180, mots_vides: [''] }]])) assert.match(erreursSansJustificatif({ ...B, [cle]: v }).join(), new RegExp(cle), cle);
-  assert.match(String(/** @type {any} */ (journalLmnp({ an: AN, banque: [], classement: [], cfgClassement: CFGC, cfg: { ...CFG, sans_justificatif: { ...B, livraison_inconnue: null } } })).erreur || JSON.stringify(journalLmnp({ an: AN, banque: [], classement: [], cfgClassement: CFGC, cfg: { ...CFG, sans_justificatif: { ...B, livraison_inconnue: null } } }))), /livraison_inconnue/);
+test('codes plus graves d\'abord : réglages sans le bloc, journal en erreur ou absent, choix illisibles', async () => {
+  const { sans_justificatif: _bloc, ...cfg } = CFG; let m = await maj(); fermee(await m.vue({ cfg }), 'reglages-absents');
+  await decider(m.depot, {}); await m.depot.etatEcrire(CLE_DECISIONS(AN), { version: 'z' }); fermee(await m.vue(), 'decisions-illisibles');
+  m = await maj(); await retoucher(m, (v) => { v.erreur = 'x'; }); fermee(await m.vue(), 'journal-en-erreur');
+  assert.equal(etatDuJournal({ journal: null, tete: {}, jeu: null, verdicts: { ok: false }, decisions: { ok: true }, reglages: true }).code, 'pas-calcule');
 });
