@@ -1,0 +1,270 @@
+{
+ "lot": "FCI-32-achats-2",
+ "demande": [
+  "Reprise du lot FCI-32-achats-1, mis de côté après deux avis « non » avant code (a350b60cf425483d5, a964a541976101ab4 ; règle 22) : même demande, branche repartie de main, fiche corrigée de toutes les remarques du 2e avis (règle « aurait pu payer » par somme exacte, définition d'une solution, noms à voir du dossier, effets réels sur la CA3, garde du journal à la source).",
+  "Étape 32 (TVA FCI 2025), manque de code A trouvé le 28/12 : les débits de la famille 15 (fci-fournisseurs) du classement FCI de l'exercice ne sont jamais reliés aux factures d'achat déjà lues (jeu documents-<entité>-achats), donc la TVA déductible de ces factures manque à la CA3 reconstituée.",
+  "Relier chaque débit famille 15 à la ou aux factures d'achat lues et contrôlées qu'il paie, seulement quand une seule affectation est possible ; sinon « à prouver » avec la raison.",
+  "Compter dans la case « déductible » de ca3-entite la TVA imprimée de ces factures (services : à la date du paiement si la mention « encaissements » est lue, CGI art. 269-2-c et 271-I-2) ; mention absente, « débits » ou nature non prouvée : à prouver.",
+  "Sans écriture AC et sans rendre un 401 « prouvé » dans le journal de l'entité : le lien sert la TVA seulement dans ce lot (point 3 de la préparation 78-AC-1)."
+ ],
+ "existant": "Cherché dans le dépôt et la base le 28/12 : lecteur compta/faits/facture-recue.js (jeu documents-fci-achats, faits facture-recue : TTC, HT, TVA, n°, date, n° de TVA du fournisseur et du client, mention_tva) ; entrée « achats » de config/classement-entites.json (familles [] : aucun lien) ; modèle de lien à recopier : compta/faits/ventes-entite.js › jugerVentes (famille 12 ↔ factures émises, appelé par compta/faits/banque-entite.js) ; ca3-entite.js › déductible (famille 2 reliée aux relevés de factures de frais, TVA imprimée ; familles 15, 6, 7, 10, 11 bloquantes par config entites.FCI.tva) ; api/_compta_faits_documents.js › entrée facture-recue (l. 450) ; journal-entite.js : règle fci-fournisseurs → compte 401000 (config/journal-entites.json l. 371), aux par alias de libellé. Préparation et cas : /mnt/project-files/refaire-zero/fci/lot-78-ac-1-preparation.md, cas-achats-2025.md, cas-achats-ecritures.md (remarques du 2e avis du 22/12).",
+ "preuve_de_fin": "Tests bloquants (données inventées) pour chaque cas ; essai sur les vraies données FCI 2025 hors dépôt (lecture seule) : tant que les 2 « noms à voir » du dossier des frais ne sont pas lus, aucun lien, toutes les lignes famille 15 à prouver avec cette raison et déductible inchangée ; essai complémentaire hors dépôt avec ces 2 noms supposés absents (dit comme tel, jamais rangé) : 03/06, 18/06, 21/07 et 16/09 reliés, 02/01, 24/01, 24/06, 18/07 et 28/04 à prouver avec leur raison, déductible augmentée exactement de la TVA imprimée des factures reliées de nature services prouvée, nette due, crédits et contrôle annuel recalculés en conséquence, collectée, base HT et paiement inchangés ; journal FCI : mêmes écritures, comptes, montants et statuts avant/après (seule la raison du 401 peut changer), 401 rangé « a-prouver » ; npm test 0 échec ; relecture « pro ».",
+ "conception": {
+  "lien": "nouveau module compta/faits/achats-entite.js › jugerAchats, appelé par banque-entite.js comme jugerVentes, pour les lignes des familles listées dans l'entrée « achats » (familles [15] en config). Factures candidates : faits facture-recue du jeu de l'exercice SEULEMENT (une facture de l'exercice précédent n'est jamais candidate dans ce lot : due à l'ouverture non prouvée, risque de double déduction), contrôlées (aucune raison du lecteur), datées au plus tard le jour du débit, pas un avoir, client = l'entité. Candidate seulement si sa date imprimée est dans l'exercice (début ≤ date ≤ fin) ; une facture qui porte le signal du lecteur « datée d'un autre exercice que le dossier » (compta/faits/facture-recue.js) n'est jamais candidate, et tous les débits de son fournisseur sont à prouver (« facture d'un autre exercice dans le dossier »).",
+  "fournisseur": "fournisseur d'une ligne = motif du libellé (config, par entrée) → empreinte sha256 du n° de TVA du fournisseur (config) : simple identifiant de comparaison, pas un secret (un n° de TVA se retrouve par essai et le nom est déjà dans le motif public) ; aucun n° de TVA en clair dans le dépôt ; une facture n'est candidate que si l'empreinte de son n° de TVA imprimé est celle du motif reconnu ; ligne sans motif ou deux motifs : à prouver.",
+  "combinaisons": "par fournisseur, jugement global indépendant de l'ordre des débits. Étape 1 : un débit sans aucune facture candidate, ni seule ni en sous-ensemble de somme TTC égale au centime, est retiré et mis à prouver. Étape 2 : on cherche toutes les « solutions », c'est-à-dire les affectations où CHAQUE débit restant reçoit une facture exacte au centime ou un sous-ensemble de somme égale au centime, chaque facture étant payée une fois au plus. Un débit n'est relié que s'il existe au moins une solution et qu'il reçoit la même affectation dans toutes ; sinon à prouver. Même facture seule candidate de deux débits : les deux à prouver (aucun « premier servi »). Une facture dont le n° est imprimé sur un débit non relié à elle n'est jamais reliée à un autre débit par le montant seul. Un débit à prouver d'un fournisseur (étape 1 exclue si aucune candidate, ou n° cité différent) rend à prouver tout lien vers une facture qui figure dans au moins un sous-ensemble de factures candidates dont la somme TTC égale ce débit au centime (jamais « toute facture plus petite »). N° de facture cité dans le libellé différent de celui de la seule facture du montant = à prouver. Borne : au-delà de N factures ouvertes par fournisseur (config entrée achats › max_factures_combinaisons), aucune recherche, tous ses débits à prouver « trop de factures ouvertes pour une affectation sûre ». Borne de calcul : compteur de nœuds explorés borné en config (entrée achats › max_noeuds_combinaisons) ; au-delà, tous les débits du fournisseur à prouver « recherche d'affectation trop longue », jamais une solution partielle.",
+  "tva": "ca3-entite : famille 15 ajoutée aux familles « deductible » de config entites.FCI.tva, retirée des bloquantes ; ligne reliée à une ou plusieurs factures : TVA imprimée de CHAQUE facture additionnée (ca3-entite ne lit plus seulement la première preuve), comptée à la date du débit seulement si mention « encaissements » lue ET nature « services » du fournisseur prouvée en config (entrée achats › fournisseurs[].nature = « services », avec la source lue : pièce et page) ; nature absente, « biens », mention « débits » ou absente : la TVA reste dans « manque » (à prouver) avec la raison (CGI art. 269-2-a et c, 271-I-2 : biens déduits à la facture ou livraison). Format de preuve d'une ligne reliée à plusieurs factures : clés de faits séparées par une espace (« clé1 clé2 … »), sans doublon ; ca3-entite lit toutes les clés de la famille 15 et additionne leurs TVA, chacune comptée une fois ; la lecture de la famille 2 (preuve « clé doc ») est inchangée et testée. Nature « services » en config : source = clé du document lu (doc:…) et page, jamais un nom de fichier. Nature : si le lecteur donne la nature sur les lignes lues de la facture reliée, elle doit être « services » ; sinon la nature « services » du fournisseur en config (source = clé doc:…) s'applique, limite dite.",
+  "journal": "garde posée à la source : compta/faits/journal-entite.js range la ligne 401 d'un débit famille 15 « reliee » avec le statut « a-prouver » (raison « écriture AC non écrite ») tant qu'aucune écriture AC n'existe ; tests sur classerEcriture et sur les lecteurs qui prennent « reliee » pour prouvé (compta/preuves/preuve-case.js, compta/faits/journal.js, lettrage-statut.js, sans-justificatif.js, forme-fec.js, fec-comptes.js) : la ligne n'est jamais comptée prouvée. Essai avant/après sur le jeu rangé : mêmes écritures, comptes, montants et statuts ; seule la raison du 401 peut changer.",
+  "versions": "version du code de classement et ca3-entite montées (passage complet FCI nécessaire, dit dans la fiche de fin)",
+  "condition_lien": "Lien par le montant permis seulement si : (1) le jeu documents-<entité>-achats de l'exercice est complet, sans fichier non lu, hors motif, introuvable, ni « nom à voir » (noms_a_voir > 0 : un fichier du dossier des frais non lu, copie ou avoir possible, dont on ne sait pas de quel fournisseur il est : il bloque tous les liens, faute de règle sourcée qui permettrait de l'écarter ; le nom d'un fichier n'est jamais une source, facture-recue.js l. 3) ; (2) aucune facture ni aucun avoir du même fournisseur n'est à prouver. Pourquoi le montant suffit ici alors que les ventes ne se relient jamais par le montant seul (ventes-entite.js l. 3) : les achats ont un fournisseur identifié par son n° de TVA imprimé et un ensemble de factures lu en entier ; sans cette complétude, aucun lien.",
+  "essai_reel": "Sur les vraies données FCI 2025 (lecture seule, hors dépôt) : le jeu documents-fci-achats:2025 porte 2 « noms à voir » non lus ; attendu : RIEN de relié, toutes les lignes famille 15 à prouver avec cette raison, déductible et toutes les cases de la CA3 inchangées, tant que ces 2 fichiers ne sont pas lus (papier en attente, pas du code)."
+ },
+ "cas_reels": [
+  {
+   "cas": "Débit du 03/06 au fournisseur A, du montant exact d'une seule facture ouverte de A, mention « encaissements »",
+   "attendu": "reliée à cette facture ; sa TVA imprimée comptée au T2 dans « deductible »",
+   "piege": false
+  },
+  {
+   "cas": "Débit du 18/06 au fournisseur A, libellé citant le mois de la facture, montant exact d'une seule facture ouverte",
+   "attendu": "reliée ; TVA comptée au T2",
+   "piege": false
+  },
+  {
+   "cas": "Débit du 18/07 au fournisseur A, montant exact d'une seule facture ouverte, dont le n° est imprimé sur le débit non tranché du 24/06",
+   "attendu": "à prouver : facture citée par un autre débit non relié, jamais reliée par le montant seul ; aucune TVA comptée",
+   "piege": true
+  },
+  {
+   "cas": "Débit du 21/07 au fournisseur A, montant exact d'une seule facture ouverte",
+   "attendu": "reliée ; TVA comptée au T3",
+   "piege": false
+  },
+  {
+   "cas": "Débit du 16/09 au fournisseur B égal à la somme de quatre factures ouvertes (une de mars, deux de juin, une de septembre), seul sous-ensemble possible",
+   "attendu": "reliée aux quatre ; TVA des quatre comptée au T3 ; la facture de décembre non payée reste ouverte",
+   "piege": true
+  },
+  {
+   "cas": "Débit du 24/06 au fournisseur A dont le libellé cite le n° d'une autre facture que celle du montant",
+   "attendu": "à prouver : n° cité différent de la facture du montant ; aucune TVA comptée",
+   "piege": true
+  },
+  {
+   "cas": "Débit du 24/01 au fournisseur B qui paie une facture de l'exercice précédent non lue",
+   "attendu": "à prouver : aucune facture candidate ; aucune TVA",
+   "piege": true
+  },
+  {
+   "cas": "Débit du 28/04 de courtage, aucune facture lue",
+   "attendu": "à prouver : aucune facture candidate",
+   "piege": false
+  },
+  {
+   "cas": "Chèque du 02/01 (note de frais de l'exercice précédent), sans fournisseur reconnu",
+   "attendu": "à prouver : fournisseur non reconnu",
+   "piege": true
+  },
+  {
+   "cas": "Deux sous-ensembles de factures ouvertes du même fournisseur donnent le montant du débit",
+   "attendu": "à prouver : plusieurs affectations possibles",
+   "piege": true
+  },
+  {
+   "cas": "Deux factures ouvertes du même montant, un seul débit",
+   "attendu": "à prouver : plusieurs affectations",
+   "piege": true
+  },
+  {
+   "cas": "Facture lue avec une raison du lecteur (scan, somme fausse, doublon possible)",
+   "attendu": "jamais candidate ; tous les débits de son fournisseur à prouver (raison « facture du fournisseur à prouver »)",
+   "piege": true
+  },
+  {
+   "cas": "Avoir du fournisseur lu",
+   "attendu": "jamais candidate dans ce lot ; un fournisseur qui a un avoir non tranché garde ses débits à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'un autre fournisseur du même montant exact",
+   "attendu": "jamais candidate (empreinte du n° de TVA différente)",
+   "piege": true
+  },
+  {
+   "cas": "Facture datée après le débit (acompte)",
+   "attendu": "jamais candidate ; débit à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Facture sans mention de TVA lue, ou mention « débits »",
+   "attendu": "débit relié, mais TVA laissée dans « manque » (à prouver), raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Facture de l'exercice précédent lue et contrôlée, payée dans l'exercice",
+   "attendu": "jamais candidate dans ce lot ; débit à prouver (due à l'ouverture non prouvée)",
+   "piege": true
+  },
+  {
+   "cas": "Paiement partiel d'une facture",
+   "attendu": "à prouver (aucune somme exacte)",
+   "piege": false
+  },
+  {
+   "cas": "Même facture visée par deux débits",
+   "attendu": "les deux débits à prouver (jugement indépendant de l'ordre, aucun « premier servi »)",
+   "piege": true
+  },
+  {
+   "cas": "Virement rejeté puis repassé (paire annulée)",
+   "attendu": "la paire annulée ne relie rien ; le passage valide est jugé seul",
+   "piege": false
+  },
+  {
+   "cas": "Journal FCI de l'exercice avant et après le lot",
+   "attendu": "identique : 401 des débits reliés toujours « à prouver », aucune écriture AC",
+   "piege": true
+  },
+  {
+   "cas": "Cases de la CA3 avant et après le lot",
+   "attendu": "changent : déductible (TVA des factures reliées, nature services), nette due, crédits à reporter et crédits reportés des trimestres suivants, contrôle annuel (gauche et écart) ; inchangées : collectée, base HT, paiement",
+   "piege": false
+  },
+  {
+   "cas": "Jeu des achats de l'exercice non complet (un fichier non lu, hors motif ou introuvable) ou portant un « nom à voir » (fichier du dossier des frais non lu)",
+   "attendu": "aucun lien ; toutes les lignes famille 15 à prouver « factures d'achat incomplètes ou illisibles »",
+   "piege": true
+  },
+  {
+   "cas": "Débit à prouver d'un fournisseur (montant sans facture exacte), puis un débit plus tard du montant exact d'une facture que le premier aurait pu payer",
+   "attendu": "le second à prouver seulement si sa facture figure dans un sous-ensemble de factures candidates dont la somme égale le premier débit au centime ; sinon jugé normalement",
+   "piege": true
+  },
+  {
+   "cas": "Facture de biens du fournisseur portant la mention « encaissements », ou fournisseur sans nature « services » en config",
+   "attendu": "débit relié si l'affectation est unique, mais TVA laissée dans « manque » : nature services non prouvée",
+   "piege": true
+  },
+  {
+   "cas": "Débit relié à plusieurs factures (somme exacte)",
+   "attendu": "TVA imprimée de chaque facture additionnée dans « deductible », pas seulement la première",
+   "piege": true
+  },
+  {
+   "cas": "Deux débits du même fournisseur se disputent les mêmes factures (chaque débit pourrait payer l'une ou l'autre combinaison)",
+   "attendu": "jugement indépendant de l'ordre des débits : relié seulement si l'affectation est la même dans toutes les solutions, sinon les deux à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque famille 15 « reliee » dans le journal FCI, le FEC et les comptes (forme-fec, fec-comptes)",
+   "attendu": "jamais comptée prouvée : 401 « à prouver », écriture AC non écrite",
+   "piege": true
+  },
+  {
+   "cas": "Vrai cas : débit du 24/06 au fournisseur A à prouver (n° cité différent) ; facture payée le 03/06 datée avant et de TTC inférieur au débit du 24/06, mais dans aucun sous-ensemble de somme égale à ce débit",
+   "attendu": "le 03/06 reste relié (la règle « aurait pu payer » ne vise que les factures d'un sous-ensemble de somme exacte) ; test bloquant sur ces données inventées de même forme",
+   "piege": true
+  },
+  {
+   "cas": "Débit du fournisseur B sans aucune candidate (facture de l'exercice précédent) et débit du 16/09 du même fournisseur égal à la somme de quatre factures",
+   "attendu": "le premier retiré et à prouver à l'étape 1 ; le 16/09 relié aux quatre (une seule solution pour les débits restants)",
+   "piege": true
+  },
+  {
+   "cas": "Vrai jeu des achats 2025 : complet, 10 factures, mais 2 « noms à voir » dans le dossier des frais",
+   "attendu": "aucun lien tant que ces 2 fichiers ne sont pas lus : toutes les lignes famille 15 à prouver « nom de fichier à voir dans le dossier des frais : copie ou avoir possible » ; déductible inchangée sur les vraies données (effet dit dans la fiche de fin)",
+   "piege": true
+  },
+  {
+   "cas": "Fournisseur avec plus de factures ouvertes que la borne de config",
+   "attendu": "aucune recherche ; tous ses débits à prouver « trop de factures ouvertes pour une affectation sûre »",
+   "piege": false
+  },
+  {
+   "cas": "Ligne famille 2 (frais bancaires) à preuve « clé doc » et ligne famille 15 reliée à deux factures",
+   "attendu": "famille 2 lue comme aujourd'hui (même TVA) ; famille 15 : TVA des deux factures additionnée, chacune une fois",
+   "piege": false
+  },
+  {
+   "cas": "classerEcriture et lecteurs preuve-case, journal, lettrage-statut, sans-justificatif sur une ligne famille 15 « reliee »",
+   "attendu": "401 rangé « a-prouver » à la source (journal-entite.js) ; jamais compté prouvé par aucun lecteur",
+   "piege": true
+  },
+  {
+   "cas": "Facture datée de l'exercice précédent placée dans le dossier de l'exercice (signal « autre exercice » du lecteur), même montant qu'un débit de l'exercice",
+   "attendu": "jamais candidate ; tous les débits de son fournisseur à prouver ; test bloquant",
+   "piege": true
+  },
+  {
+   "cas": "Facture reliée dont le lecteur donne la nature « biens » sur ses lignes, fournisseur noté « services » en config",
+   "attendu": "TVA non déduite au paiement : reste dans « manque », raison « nature biens lue sur la facture »",
+   "piege": true
+  },
+  {
+   "cas": "Douze factures égales et douze débits du même fournisseur (explosion des affectations)",
+   "attendu": "compteur de nœuds dépassé : tous les débits du fournisseur à prouver « recherche d'affectation trop longue » ; test bloquant, durée bornée",
+   "piege": true
+  },
+  {
+   "cas": "Lecteurs grand-livre.js, journal-validable.js et api/_compta_archive.js sur une ligne famille 15 « reliee »",
+   "attendu": "jamais comptée prouvée ; cités dans le test des lecteurs",
+   "piege": false
+  },
+  {
+   "cas": "Essai sur les vraies données FCI 2025 avec les 2 noms à voir non lus",
+   "attendu": "rien de relié, déductible et CA3 inchangées ; raison dite sur chaque ligne famille 15",
+   "piege": false
+  },
+  {
+   "cas": "Copie d'une facture du dossier (marquée copie par le lecteur) et débit égal à deux fois le TTC",
+   "attendu": "la copie n'est jamais candidate (une candidate au plus par couple fournisseur et n°) : débit à prouver ; test bloquant",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "jeu documents-<entité>-achats illisible, d'une autre forme, incomplet ou partiellement illisible (fichier non lu, hors motif, introuvable, facture avec raison du même fournisseur) : aucun lien pour les fournisseurs touchés (tous si le jeu n'est pas complet), lignes famille 15 à prouver avec la raison « factures d'achat incomplètes ou illisibles », TVA dans « manque » comme aujourd'hui ; jamais un lien partiel présenté comme complet",
+  "service_sature": "lecture des faits en panne pendant le classement : le classement lève comme aujourd'hui pour les autres documents (rien de rangé), refait au passage suivant ; recherche de combinaisons bornée (config max_factures_combinaisons) : au-delà, débits du fournisseur à prouver, jamais de calcul long",
+  "donnee_absente": "jeu des achats absent pour l'exercice : aucune facture candidate, lignes famille 15 à prouver « aucune facture d'achat lue », déductible inchangée"
+ },
+ "limites_dites": [
+  "Aucune écriture AC (journal des achats) ni lettrage 401 : lot suivant (78a)",
+  "Factures payées par carte, chèque ou compensation : non reliées",
+  "Avoirs : jamais imputés dans ce lot ; un avoir non tranché rend à prouver les débits de son fournisseur",
+  "Factures de l'exercice précédent payées dans l'exercice : jamais candidates dans ce lot (à prouver)",
+  "Paiements partiels et acomptes : jamais reliés (à prouver)",
+  "Biens : TVA jamais comptée dans ce lot ; seule la nature « services » prouvée en config permet la date du paiement",
+  "Coefficient de déduction (CGI ann. II art. 206 : opérations exonérées comme intérêts ou titres) non appliqué, comme pour la famille 2 : TVA déduite à 100 %",
+  "Jeu « complet » = dossier lu en entier, pas preuve que toutes les factures reçues y sont : une facture absente du dossier, de même montant qu'une facture ouverte, donnerait un faux lien (peu probable : le grand livre du cabinet concorde)",
+  "Noms à voir du dossier des frais : tant qu'ils ne sont pas lus, aucun lien (cas réel 2025 : 2 fichiers) ; les lire est un papier à lire, pas du code",
+  "Nature « services » prouvée par fournisseur (config) quand le lecteur ne la donne pas sur les lignes : une facture de biens d'un fournisseur de services serait déduite au paiement (au plus un trimestre de décalage, total de l'exercice inchangé)",
+  "La nature « services » en config atteste aussi que la dépense n'est pas exclue du droit à déduction (CGI ann. II art. 206-IV : hébergement, véhicule de tourisme, cadeaux…) ; non contrôlé facture par facture",
+  "Le futur lot des notes de frais devra exclure toute facture déjà reliée à un débit famille 15, et inversement (aujourd'hui la famille 7 est bloquante, sans effet)"
+ ],
+ "avis_avant_code": {
+  "relecteur": "agent a6f603eee663bdb8d (avis précédents « non » : a350b60cf425483d5, a964a541976101ab4 sur -1 ; a0f210ee5d66b3b90 sur -2)",
+  "verdict": "pro",
+  "avis": "Je n'ai trouvé aucun chemin concret vers un lien deviné, une TVA déduite à tort ou deux fois, un effet sur le journal ou une donnée réelle dans le dépôt public. Les garde-fous sont posés au bon endroit : dossier complet sans « nom à voir », empreinte du n° de TVA, affectation identique dans toutes les solutions, factures de l'exercice seulement, nature « services » prouvée avec la mention « encaissements », et 401 « a-prouver » posé dans journal-entite. Il reste quatre points FAIBLES à reprendre dans le code et les tests, sans blocage : copies, nature déductible, dossier des frais, factures absentes (repris en cas 40 et limites)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lecteur des achats en ligne (achats-fci-lecture-1, achats-fci-dossiers-1) et jeu documents-fci-achats:2025 rangé le 27/12 (10 factures lues sans raison) ; classement FCI 2025 rangé"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "branche neuve depuis origin/main du 28/12 ; aucun autre fil sur ca3-entite.js, banque-entite.js ni l'entrée achats (lot 78-AC-1 mis de côté, jamais commité)"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "jeux en base lus en lecture seule par le MCP Supabase ; PDF déjà lus, aucune relecture"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "faux lien (montant égal d'un autre) évité par l'empreinte du n° de TVA et l'unicité de l'affectation ; 401 dit prouvé évité par la garde du journal et l'essai avant/après ; vrais n° et montants hors dépôt"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot puis passage FCI : la famille 15 redevient bloquante, aucune écriture à défaire"
+  }
+ }
+}
