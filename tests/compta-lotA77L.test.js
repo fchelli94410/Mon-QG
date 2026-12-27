@@ -28,6 +28,7 @@ test('facture payée : honoraires contre le 467, au dernier jour du mois factur�
   const { r, f } = faire(); assert.equal(r.od.length, 2);
   const [a] = r.od; assert.deepEqual([a.date, a.source, a.statut], [`${AN}-01-31`, `conciergerie|${AN}|${doc(1)}`, 'a-prouver']);
   assert.deepEqual(a.lignes.map((x) => [x.compte, x.debit, x.credit, x.statut]), [['622620', 1100, 0, 'a-prouver'], [C467, 0, 1100, 'a-prouver']]); assert.match(a.lignes[0].raison, /mois lu dans le nom du fichier.*ménage, fournitures/);
+  const imprime = faire({ jeu: { config: { papier: {} } } }).r.od[0]; assert.equal(imprime.statut, 'a-prouver'); assert.doesNotMatch(imprime.lignes[0].raison, /nom du fichier/); // lot papiers-factures-2026-1 : mois imprimé
   assert.doesNotMatch(JSON.stringify(r), /99999|"70/); assert.deepEqual([f.lignes, f.ecrites, f.ecartees, f.deja_au_401, f.ttc, f.ttc_ecrit, f.ttc_ecarte], [3, 2, 1, 1, 6600, 3300, 3300]); // inventé
 });
 

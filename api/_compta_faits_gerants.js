@@ -10,7 +10,7 @@ import { creerFaits, stockageQgEtat } from './_faits.js';
 import { faitsGerant, jeuGerant, VERSION_GERANT } from '../compta/faits/gerant.js';
 import { INTERMEDIAIRES, listerPieces } from './_compta_intermediaires.js';
 import { periodeDuNom } from '../compta/preuves/pieces.js';
-import { MAX_TEXTE, identifier, moisDuNom, nomDUneAutreAnnee, reglesPapier, separerCopies, sha } from '../compta/preuves/papier.js';
+import { MAX_TEXTE, compterEcartes, moisDuNom, reglesPapier, separerCopies, sha, trierPapier } from '../compta/preuves/papier.js';
 
 const canon = (/** @type {any} */ x) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 export { MAX_TEXTE };
@@ -67,11 +67,9 @@ export async function rangerGerant(at, an, id, corps = {}, d = {}) {
     if (P) {
       if (!/^[0-9a-f]{64}$/.test(String(e.octetsSha))) return { ok: false, erreur: 'empreinte d\'un compte rendu illisible : rien écrit' };
       const trace = { id: f.id, modifie: f.modifie || null, nom_sha: sha(f.nom), texte_sha: sha(e.texte) };
-      /** @type {any} */ let n = identifier(e.texte, P, f.nom, source.motif);
-      if (n.nature === 'oui' && !String(n.periode).startsWith(`${an}-`)) n = { ...n, nature: 'hors-exercice' };
-      if (n.nature === 'oui') { try { lu = faitsGerant({ texte: e.texte, octetsSha: e.octetsSha, nom: f.nom, id: f.id, modifie: f.modifie }); } catch { n = { ...n, nature: 'illisible', raison: 'mise en page inconnue' }; } }
-      if (n.nature === 'illisible' && nomDUneAutreAnnee(f.nom, an, n.imprimees || (n.periode ? [n.periode] : []))) n = { ...n, nature: 'hors-exercice' };
-      if (n.nature !== 'oui') { ecartes.push({ ...trace, ...n }); continue; }
+      const t = trierPapier({ texte: e.texte, nom: f.nom }, P, an, source.motif, () => faitsGerant({ texte: e.texte, octetsSha: e.octetsSha, nom: f.nom, id: f.id, modifie: f.modifie })), n = t.n;
+      if (!t.lu) { ecartes.push({ ...trace, ...n }); continue; }
+      lu = t.lu;
       plus = { nom_sha: trace.nom_sha, periode_imprimee: n.periode };
     }
     const { doc, faits: l } = lu || faitsGerant({ texte: e.texte, octetsSha: e.octetsSha, nom: f.nom, id: f.id, modifie: f.modifie });
@@ -103,8 +101,8 @@ export async function rangerGerant(at, an, id, corps = {}, d = {}) {
   paires.set(jeu[0], jeu[1]);
   if (!(actif && actif.cle === jeu[0])) paires.set(fin[0], fin[1]);
   const r = await faits.ajouter([...paires]);
-  const j = jeu[1], nb = (/** @type {string} */ n) => ecartes.filter((x) => x.nature === n).length;
-  return { ok: true, deja: false, fichiers: fichiers.length, ...(P ? { papiers: { autres: nb('autre'), illisibles: nb('illisible'), copies: nb('copie'), horsExercice: nb('hors-exercice') } } : {}), lus: aLire.length, relus: ranges.length, lignes: j.lignes.length, aProuver: j.a_prouver.length,
+  const j = jeu[1];
+  return { ok: true, deja: false, fichiers: fichiers.length, ...(P ? { papiers: compterEcartes(ecartes) } : {}), lus: aLire.length, relus: ranges.length, lignes: j.lignes.length, aProuver: j.a_prouver.length,
     horsSection: j.hors_section, sansSens: j.sans_sens, horsColonne: j.hors_colonne, mentions: j.mentions, horsExercice: j.hors_exercice, aLire: [], ecrites: r.ecrites, ms: Date.now() - t0 };
 }
 

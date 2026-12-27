@@ -16,6 +16,8 @@
 // hébergement et périodes égales ou qui se chevauchent = la 2e à prouver (aussi d'un exercice à l'autre) ; période illisible
 // (date impossible, fin avant début) = à prouver. Conciergerie : exercice = année IMPRIMÉE « LOCATIONS année AAAA » (fait à sa
 // position, règle d'année « imprimee » imposée par le lecteur, conciergerie-v2), jamais la date d'émission ; absente = à prouver.
+// Lot papiers-factures-2026-1 (27/12/2026) : factures triées par ce qui est imprimé (papiers) : période = celle lue sur la facture, jamais le nom ;
+// une facture illisible est « à prouver » avec son document et, si une seule est imprimée, sa période : son mois attend.
 // Fonctions pures.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -108,8 +110,9 @@ export function faitsFacture(nomLecteur, f) {
  * @param {number} an @param {{ doc: string, id: string, modifie: string | null, nom: string, texte_sha?: string | null, faits: [string, any][] }[]} docs
  * @param {any} source config/intermediaires.json › sources[i] (faits : type « facture », lecteur, annee, bien, frequence ;
  *   proprietes ; fec) @param {{ fec: [string, any][] | null, jeuFec: string | null }} fec @param {Date} maintenant
+ * @param {{ regles: any, ecartes: any[] } | null} [papiers] papiers triés par ce qui est imprimé : periode_imprimee de chaque document ; ecartes : lus, pas comptés, avec leur raison
  */
-export function jeuFacture(an, docs, source, fec, maintenant) {
+export function jeuFacture(an, docs, source, fec, maintenant, papiers = null) {
   const r = source.faits || {};
   const L = lecteurFacture(r.lecteur);
   if (!L) throw new Error(`${source.id} : lecteur de facture absent de la configuration`);
@@ -132,11 +135,12 @@ export function jeuFacture(an, docs, source, fec, maintenant) {
     if (!d.faits.length) { aProuver.push({ doc: d.doc, periode: null, raison: 'aucune valeur lue (texte vide ou mise en page inconnue)' }); continue; }
     const un = (/** @type {string} */ k) => { const l = par.get(k) || []; return l.length === 1 && !l[0][1].champs.illisible ? l[0][1] : null; };
     let periode = null;
-    if (r.annee === 'nom') periode = periodeDuNom(d.nom);
+    if (papiers) periode = /** @type {any} */ (d).periode_imprimee || null;
+    else if (r.annee === 'nom') periode = periodeDuNom(d.nom);
     else if (r.annee === 'date') periode = un('date') ? String(un('date').date).slice(0, 7) : null;
     else if (r.annee === 'imprimee') periode = un('annee') ? String(un('annee').periode_imprimee) : null;
     else { const m = /^(\d\d)\/(\d\d)\/(\d{4})/.exec(String(un('periode')?.periode_imprimee || '')); periode = m && +m[2] >= 1 && +m[2] <= 12 ? `${m[3]}-${m[2]}` : null; }
-    if (!periode || !(r.annee === 'imprimee' ? /^\d{4}$/ : /^\d{4}-(0[1-9]|1[0-2])$/).test(periode)) { aProuver.push({ doc: d.doc, periode: null, raison: `période absente ou illisible (règle « ${r.annee} »)` }); continue; }
+    if (!periode || !(r.annee === 'imprimee' ? /^\d{4}$/ : /^\d{4}-(0[1-9]|1[0-2])$/).test(periode)) { aProuver.push({ doc: d.doc, periode: null, raison: papiers ? 'période imprimée absente' : `période absente ou illisible (règle « ${r.annee} »)` }); continue; }
     const dansExercice = periode.slice(0, 4) === String(an);
     if (L.bienPar === 'hebergement') {
       // lot base 3h : période comparée sur ses dates lues, avant le tri par exercice (un chevauchement entre deux exercices compte)
@@ -176,6 +180,7 @@ export function jeuFacture(an, docs, source, fec, maintenant) {
       frais: (par.get('frais_paiement') || []).reduce((/** @type {number | null} */ n, [, v]) => (n === null || !Number.isInteger(v.montant) ? null : n + v.montant), 0) } } : {};
     lignes.push({ doc: d.doc, faits: d.faits.map(([k]) => k).sort(), bien, periode, date: un('date').date, montants, montant: montants[L.revenu], ...tva });
   }
+  if (papiers) for (const x of papiers.ecartes) if (x.nature === 'illisible') aProuver.push({ doc: cleDoc(x.octets_sha, L.version), periode: x.periode || (x.imprimees && x.imprimees.length === 1 ? x.imprimees[0] : null), raison: x.raison });
   if (r.frequence === 'annuelle' && !annuelles) aProuver.push({ doc: null, periode: null, raison: 'aucune facture de l\'exercice (facture annuelle attendue, aucune datée de l\'exercice dans le dossier)' });
   if (r.frequence === undefined) aProuver.push({ doc: null, periode: null, raison: 'complétude non prouvée (aucune liste des mois attendus)' });
   if (r.frequence === 'mensuelle') for (let m = 1; m <= 12; m++) { const p = `${an}-${String(m).padStart(2, '0')}`; if (!mois.has(p)) aProuver.push({ doc: null, periode: p, raison: 'mois absent (aucune facture lue dans le dossier de l\'exercice)' }); }
@@ -192,9 +197,9 @@ export function jeuFacture(an, docs, source, fec, maintenant) {
   }
   const biens = L.bienPar === 'hebergement' ? [...new Set(Object.values(source.proprietes || {}).map(String))].sort() : [String(r.bien)];
   const contenu = {
-    regle: `facture ${r.lecteur} : une valeur imprimée par étiquette (motifs des lecteurs de l'étape 3) ; exercice = règle « ${r.annee} » de la config ; bien = ${L.bienPar === 'hebergement' ? 'identifiant d\'hébergement imprimé → proprietes de la config' : 'config'} ; même PDF compté une fois ; valeur absente, en double ou illisible, bien inconnu${L.bienPar === 'hebergement' ? ', même hébergement et périodes (dates lues) égales ou qui se chevauchent sur deux factures, période illisible' : ''}${r.frequence === 'mensuelle' ? ', mois absent ou en double' : r.frequence === 'annuelle' ? ', aucune ou plusieurs factures dans l\'exercice' : ', complétude non prouvée (aucune liste des mois attendus)'} = à prouver, hors des totaux ; totaux comparés aux faits « fec » du jeu actif (comptes et libellé de la config)`,
-    version_code: L.version, source: source.id, revenu: L.revenu, libelle_revenu: L.libelle_revenu,
-    config: { faits: r, proprietes: source.proprietes ?? null, fec: source.fec ?? null }, docs: tries.map((d) => ({ doc: d.doc, id: d.id, modifie: d.modifie, texte_sha: d.texte_sha || null, faits: d.faits.length })), jeu_fec: fec.jeuFec,
+    regle: `facture ${r.lecteur} : une valeur imprimée par étiquette (motifs des lecteurs de l'étape 3) ; exercice = ${papiers ? 'période imprimée sur la facture' : `règle « ${r.annee} » de la config`} ; bien = ${L.bienPar === 'hebergement' ? 'identifiant d\'hébergement imprimé → proprietes de la config' : 'config'} ; même PDF compté une fois ; valeur absente, en double ou illisible, bien inconnu${L.bienPar === 'hebergement' ? ', même hébergement et périodes (dates lues) égales ou qui se chevauchent sur deux factures, période illisible' : ''}${r.frequence === 'mensuelle' ? ', mois absent ou en double' : r.frequence === 'annuelle' ? ', aucune ou plusieurs factures dans l\'exercice' : ', complétude non prouvée (aucune liste des mois attendus)'} = à prouver, hors des totaux ; totaux comparés aux faits « fec » du jeu actif (comptes et libellé de la config)`,
+    version_code: L.version, source: source.id, revenu: L.revenu, libelle_revenu: papiers ? `${L.libelle_revenu.split(' ; exercice =')[0]} ; exercice = période imprimée` : L.libelle_revenu,
+    config: { faits: r, proprietes: source.proprietes ?? null, fec: source.fec ?? null, ...(papiers ? { papier: papiers.regles } : {}) }, docs: tries.map((d) => ({ doc: d.doc, id: d.id, modifie: d.modifie, texte_sha: d.texte_sha || null, faits: d.faits.length, ...(papiers ? { nom_sha: /** @type {any} */ (d).nom_sha, periode_imprimee: /** @type {any} */ (d).periode_imprimee } : {}) })), ...(papiers ? { ecartes: papiers.ecartes } : {}), jeu_fec: fec.jeuFec,
     lignes, totaux, comparaison, a_prouver: aProuver, hors_exercice: horsExercice, biens
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu(source.id, an, contenu), contenu]);
