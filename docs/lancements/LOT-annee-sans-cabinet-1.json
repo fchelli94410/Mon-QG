@@ -1,0 +1,123 @@
+{
+ "lot": "annee-sans-cabinet-1",
+ "demande": [
+  "« Année sans cabinet » : une année sans expert-comptable ne reste plus en échec pour la seule raison que ses comptes du cabinet manquent",
+  "2025 ne bouge pas : comparaison au cabinet toujours exigée"
+ ],
+ "existant": "Les robots « Comptes intermédiaires » et « Classement » comptent l'absence du FEC du cabinet comme un écart bloquant, quelle que soit l'année. config/lmnp.json › cabinet.dernierExercice dit déjà le dernier exercice tenu par un cabinet (décision D01). annee-en-cours.js › fecManquant sait déjà distinguer « jamais reçu » d'une panne. api/_lmnp_recoupements.js a la même règle pour l'écran. Cherché dans compta, api, tests et les branches ouvertes : aucune autre exception.",
+ "preuve_de_fin": "Essais d'abord : chaque cas ci-dessous, chiffres inventés. Après la mise en ligne : passage 2025 des deux robots avec les mêmes lignes de FEC qu'avant ; premier passage 2026, lancé quand le coordinateur le décide : la ligne « totaux non comparés » est au journal, aucun FEC 2026 écrit en base, les autres écarts restent dits.",
+ "cas_reels": [
+  {
+   "cas": "Année sans cabinet, dossiers lus, aucun FEC, jamais rangé en base",
+   "attendu": "dit « totaux non comparés : pas de cabinet cette année », pas bloquant pour cette raison ; jamais « totaux = FEC 0/6 » ; le passage peut rester rouge pour d'autres raisons",
+   "piege": false
+  },
+  {
+   "cas": "Année sans cabinet : mouvement d'une pièce sans opération de banque, opération de banque sans pièce, montant lu sans total ni raison écrite",
+   "attendu": "mêmes écarts bloquants qu'avant",
+   "piege": true
+  },
+  {
+   "cas": "Année sans cabinet : source sans aucune pièce, ou pièce illisible",
+   "attendu": "mêmes écarts bloquants qu'avant",
+   "piege": true
+  },
+  {
+   "cas": "2025 avec le FEC du cabinet",
+   "attendu": "mêmes appels, mêmes textes, mêmes écarts et mêmes empreintes, au mot près",
+   "piege": true
+  },
+  {
+   "cas": "2025, FEC absent alors qu'un cabinet tenait les comptes",
+   "attendu": "écart bloquant inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Année sans cabinet, dossier des échanges ou de l'archive renommé ou introuvable",
+   "attendu": "bloquant : dossier introuvable, jamais « pas de cabinet »",
+   "piege": true
+  },
+  {
+   "cas": "Année sans cabinet, FEC rangé un jour puis disparu du dossier",
+   "attendu": "bloquant ; le juge des totaux garde son écart « FEC absent »",
+   "piege": true
+  },
+  {
+   "cas": "Année sans cabinet, un FEC de cette année est trouvé (produit par l'appli ou déposé par erreur), au nom attendu ou non, dans l'un des deux dossiers, déjà rangé ou non",
+   "attendu": "bloquant, « à vérifier », rien écrit en base : l'appli ne se compare jamais à elle-même",
+   "piege": true
+  },
+  {
+   "cas": "Même dossier, FEC d'une autre société (autre SIREN, ou nom de la société)",
+   "attendu": "ne compte pas comme un FEC du loueur ; ne bloque pas",
+   "piege": true
+  },
+  {
+   "cas": "Les deux lectures du FEC se contredisent, ou l'empreinte est fausse",
+   "attendu": "bloquant",
+   "piege": true
+  },
+  {
+   "cas": "Réglage du dernier exercice absent, texte, non entier ou hors de 2000 à 2999",
+   "attendu": "on suppose un cabinet : bloquant comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Deuxième année sans cabinet : FEC de l'année d'avant absent, puis trouvé",
+   "attendu": "absent = avertissement inchangé ; trouvé = bloquant, rien écrit",
+   "piege": true
+  },
+  {
+   "cas": "Année sans cabinet, exercice devenu « à juger »",
+   "attendu": "toujours pas bloquant pour cette raison : ce FEC n'existera jamais",
+   "piege": true
+  },
+  {
+   "cas": "Classement d'une année sans cabinet : ligne « comptes justes », où les virements internes faisaient « 1/1 »",
+   "attendu": "« comptes et prêts non comparés » avec le nombre de lignes ; virements internes dits à part ; un seul écart, jamais deux, quand c'est bloquant",
+   "piege": true
+  },
+  {
+   "cas": "Classement d'une année sans cabinet : lignes sans règle, lignes qui attendent leur pièce, virements internes sans l'autre côté",
+   "attendu": "bloquants comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Fin d'un passage sans autre écart",
+   "attendu": "« OK » toujours suivi de « non comparés »",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "réponse vide, ou sans la preuve « jamais rangé » : bloquant, jamais pris pour « pas de cabinet »",
+  "service_sature": "OneDrive ou la base en erreur : bloquant, comme aujourd'hui",
+  "donnee_absente": "FEC absent : non comparé seulement si le réglage dit qu'il n'y a pas de cabinet cette année-là ; sinon bloquant"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a3f4cfea8d436def5",
+  "verdict": "pro",
+  "avis": "Avis : pro. Lu dans le code, rien exécuté. Conception juste, assez petite pour un lot. 2025 inchangé si chaque branche teste sansCabinet (config/lmnp.json:1686 = 2025). Le reste garde ses écarts : interne et pièces sont jugés sans FEC (classement.js:134-141, 248). À écrire dans la fiche : 1. jugerSource (D) reçoit le résultat de fecNonCompare(f, ff), jamais sansCabinet(an) seul. Sinon FEC disparu ou empreinte fausse perd l'écart « fec-absent » (intermediaires.js:151). Le passer aux DEUX appels (intermediaires.mjs:123 et 127), sinon empreintes incohérentes. 2. rangerFec : garde limitée au FEC LMNP (`!ent`), placée avant « déjà rangé » et tout téléchargement (_compta_faits_fec.js:71-78). Un FEC 2026 déjà rangé et présent = bloquant aussi. 3. B ne cherche le nom inattendu que dans les échanges. L'étendre à l'archive : un « FEC 2026 » hors motif y serait dit « absent » (_compta_intermediaires.js:170-171). 4. Ce contrôle de nom ne doit pas prendre le FEC d'une autre société pour celui de LMNP : cas à tester. 5. classement.mjs:59 : remplacer cet écart, ne pas en compter un second. Ligne 208 : « interne » est toujours dans parCompte, donc « 1/1 juste » sans FEC. À retirer du compte, comme prévu. 6. Fin (intermediaires.mjs:140, classement.mjs:219) : « OK » toujours suivi de « non comparés ». Test sur ce texte. Limite à dire : 2026 n'a alors aucun contrôle externe des totaux. (Premier avis, agent a8bc8f7e61ef41985 : « non », six points repris avant ce second avis.)"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Préparation de l'étape 76 finie le 24/12 : ce manque y est écrit ; lot « année en cours » en ligne"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "40 dernières branches comparées à main le 24/12 : aucune ne change intermediaires.js, intermediaires.mjs, classement.mjs, annee-en-cours.js ni _compta_faits_fec.js"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée nouvelle ; essais avec des chiffres inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Faux vert : exception ouverte seulement par une réponse complète du serveur (absent, jamais rangé, année sans cabinet). Limite dite : une année sans cabinet n'a aucun contrôle extérieur des totaux ; restent la banque, les pièces et les récapitulatifs annuels. Hors du lot : acquisitions, limite 39 C et liasse 2026, encore calculées depuis le FEC de l'année ; validation du journal, qui exige encore la comparaison ; FCI et Chelsy"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucune donnée écrite par ce lot"
+  }
+ }
+}

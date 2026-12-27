@@ -1,0 +1,154 @@
+{
+ "lot": "A77lh",
+ "demande": [
+  "Un morceau libre et utile : les 947 lignes LMNP 2025 « à prouver ». […] papier ET paiement déjà en base mais pas reliés par le programme. Ce dernier groupe est le plus rentable : classe-le par montant, avec les cas réels, et prends le premier lot si ses fichiers sont libres. (suite, rang 5 du tri : gérant du Havre)"
+ ],
+ "existant": "compta/preuves/journal-gerants.js : pour un gérant sans récapitulatif, toute ligne garde « virement à rapprocher de la banque » ; rapprocher() compte déjà les virements imprimés sans leur ligne de banque et l'inverse (0 et 0 en 2025), sans rien relier ; soldesImprimes() contrôle la suite des douze soldes. Lot A77vg : la famille rend « virements_payes », que virements-gerants.js transforme en lignes de banque « reliées » si elles existent une seule fois, entières, au 467 de ce gérant et sans autre raison.",
+ "preuve_de_fin": "Copie de la vraie base : 10 lignes de banque et les 12 écritures d'honoraires et de TVA de janvier à juin (24 lignes) passent à « reliée » = 34 de moins, liste donnée ; aucune autre ligne ne change de statut ; montants, comptes, dates, soldes et nombre d'écritures identiques ; Montévrain, plateformes et conciergerie identiques.",
+ "regle_proposee": "Compte tenu par un gérant pour un seul lot, sans récapitulatif par lot : un virement imprimé, de date lue, et la ligne de banque du même montant et du même sens, à dix jours au plus, sont reliés si chacun est le seul candidat de l'autre, si le document du compte rendu est connu (page et ligne notées quand elles sont lues), si la ligne de banque est entière, unique et sans autre raison, et si aucun mouvement contraire du même montant n'est vu, sur aucun compte en base, dans les 45 jours qui suivent (un retour plus tardif ou pas encore importé n'est pas vu). L'acompte versé par le propriétaire suit la même règle, dans l'autre sens. Les douze comptes rendus de l'exercice sont lus et contrôlés, leurs soldes se suivent, chaque ligne de compte est de libellé connu et aucune ligne de banque au nom du gérant n'est à éclaircir ; sinon rien n'est relié. Le compte est soldé à la fin d'un mois quand ce solde est créditeur et qu'un virement relié, imprimé le mois suivant, lui est égal, quand le solde du 1er janvier est nul ou réglé en janvier par un virement relié, et quand, jusqu'à ce virement compris, tous les virements imprimés sont reliés et toutes les lignes de banque du gérant ont leur virement imprimé. Le dernier mois ainsi soldé solde aussi les mois d'avant, même payés par acomptes ; décembre ne l'est jamais sans le compte rendu de janvier. Jusqu'au dernier mois soldé, les honoraires de gestion sont reliés s'ils sont au débit, seuls de leur nature dans le mois, si leur libellé porte ce mois et cette année, un taux et une base égale au total des recettes du mois, et si le taux appliqué à la base donne le montant au centime ; leur TVA l'est avec eux si elle est de 20 % (CGI, art. 278), au centime. Leur pièce est le compte rendu, établi par le gérant qui facture ces honoraires : leur preuve est ce calcul, elle ne dépend pas de la période du loyer. Une part privée à répartir ou un document inconnu les laisse à prouver. Les loyers et les autres lignes restent à prouver, avec leurs raisons ; après le dernier mois soldé, tous les honoraires aussi. Aucun montant, compte ni solde ne change ; relié ne veut pas dire que le 467 est soldé dans le journal : son solde et son ouverture restent régis par lmnp-gerant-brut.",
+ "cas_reels": [
+  {
+   "cas": "Virement imprimé et ligne de banque du même montant, 0 à 3 jours plus tard",
+   "attendu": "ligne de banque « reliée »",
+   "piege": false
+  },
+  {
+   "cas": "Règlement du 2 janvier égal au solde précédent, qui vient de l'année d'avant",
+   "attendu": "ligne de banque « reliée » ; aucun à-nouveau au 467 de ce gérant : l'ouverture reste à reprendre, cause toujours affichée",
+   "piege": true
+  },
+  {
+   "cas": "Acompte versé par le propriétaire en novembre",
+   "attendu": "ligne de banque « reliée »",
+   "piege": false
+  },
+  {
+   "cas": "Deux virements du même montant à moins de dix jours, sur le papier ou en banque",
+   "attendu": "rien n'est relié pour eux ; compte non soldé à partir de là",
+   "piege": true
+  },
+  {
+   "cas": "Un centime d'écart, onze jours d'écart, sens contraire",
+   "attendu": "« à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Virement rendu dans les 45 jours",
+   "attendu": "« à prouver » ; compte non soldé à partir de là",
+   "piege": true
+  },
+  {
+   "cas": "Soldes de janvier à mai payés par acomptes (mars en entier le 1er avril), solde de juin versé le 1er juillet",
+   "attendu": "honoraires et TVA de janvier à juin « reliée »",
+   "piege": false
+  },
+  {
+   "cas": "Solde de juillet débiteur, gardé contre les avances du gérant, jamais versé en 2025",
+   "attendu": "honoraires et TVA de septembre à décembre « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Solde du 1er janvier ni nul ni réglé",
+   "attendu": "aucun mois soldé ; les virements imprimés restent reliables",
+   "piege": true
+  },
+  {
+   "cas": "Solde de fin de mois nul, sans virement ensuite",
+   "attendu": "mois pas dit soldé par ce seul zéro (aucun virement ne le prouve)",
+   "piege": true
+  },
+  {
+   "cas": "Base des honoraires différente du total des recettes du mois, taux ou montant faux, mois ou année différents, libellé sans taux",
+   "attendu": "honoraires et TVA « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Demi-centime : taux sur base finissant par cinq millièmes",
+   "attendu": "arrondi au centime supérieur accepté, un centime de plus ou de moins refusé",
+   "piege": true
+  },
+  {
+   "cas": "Loyers, appels de copropriété, déclaration, honoraires de location",
+   "attendu": "inchangés : période du loyer non rangée dans les faits, ou réserve propre",
+   "piege": true
+  },
+  {
+   "cas": "Un compte rendu manque, solde qui ne suit pas, ligne de compte de libellé inconnu",
+   "attendu": "rien n'est relié",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque découpée, en double, ou avec une autre raison",
+   "attendu": "« à prouver » (contrôle du lot A77vg)",
+   "piege": true
+  },
+  {
+   "cas": "Bien avec part privée à répartir, ou pièce sans document connu",
+   "attendu": "honoraires « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Gérant à récapitulatif (Montévrain), personne sans gérant",
+   "attendu": "rien ne change",
+   "piege": false
+  },
+  {
+   "cas": "Deux lignes d'honoraires de gestion le même mois, chacune juste ; honoraires au crédit",
+   "attendu": "« à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque au nom du gérant non classée",
+   "attendu": "rien n'est relié",
+   "piege": true
+  },
+  {
+   "cas": "Virement du gérant en banque, non imprimé",
+   "attendu": "aucun mois soldé à partir de là",
+   "piege": true
+  },
+  {
+   "cas": "Document connu, page et ligne non lues (les 38 écritures du Havre)",
+   "attendu": "reliable, page et ligne laissées vides",
+   "piege": true
+  },
+  {
+   "cas": "Document inconnu",
+   "attendu": "« à prouver »",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Date ou montant illisible sur une ligne : elle n'est jamais candidate ; erreur dans le calcul : aucun virement relié, lignes comme aujourd'hui.",
+  "service_sature": "Aucune lecture nouvelle : tout vient du calcul déjà fait en mémoire.",
+  "donnee_absente": "Compte rendu ou banque absents : rien n'est relié, comme aujourd'hui."
+ },
+ "methode": "1) nouveau compta/preuves/journal-gerants-solde.js, fonctions pures : virementsImprimes(imprimés, lignes du gérant, mouvements, délais) rend les paires uniques dans les deux sens ; moisSoldes(soldes, paires) rend le dernier mois soldé ; honorairesProuves(ligne, recettes du mois) contrôle le libellé et le calcul. 2) journal-gerants.js, gérant sans récapitulatif et soldes suivis : la famille rend virements_payes (part nulle) et passe « reliée » les honoraires et TVA prouvés des mois soldés, seulement s'ils n'ont aucune réserve ; version suivante. virements-gerants.js inchangé. 3) règle lmnp-gerant-compte-courant. Solde de fin d'un mois = solde d'ouverture imprimé du mois suivant (debuts), jamais fins, vide quand deux soldes sont imprimés. Date du virement = date imprimée, jamais jourDe. L'acompte du propriétaire, classé en dépense, est ajouté aux virements imprimés. Calcul en centimes entiers. Erreur du nouveau module attrapée dans la famille.",
+ "avis_avant_code": {
+  "relecteur": "agent a7b2250c3fd1818ab (relecteur neuf, développeur et expert-comptable)",
+  "verdict": "pro",
+  "avis": "« pro » si ses textes GRAVE et MOYEN sont repris tels quels ; ils le sont ici : honoraires seuls dans le mois, ligne de banque du gérant à éclaircir ou non imprimée, référence du document, définition du mois soldé, soldes de début, date imprimée. Vrais faits vérifiés par lui : 10 virements, soldes suivis, juin soldé, 34 lignes."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot A77vg relu « pro » (branche de départ)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "« Préparer les prochains calculs LMNP 2025 » a répondu le 24/12 : lettrage des gérants et de la conciergerie, prenez-le"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "journal et comptes rendus 2025 lus en base le 24/12, copie hors du dépôt"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot puis nouveau calcul ; aucune donnée source modifiée"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "dire reliée une ligne douteuse : paires uniques dans les deux sens, essais de chaque refus"
+  }
+ }
+}

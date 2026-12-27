@@ -786,6 +786,26 @@
    "source": "Virement vers ou depuis un compte d'épargne ou de placement de Franck : interne ; l'autre jambe doit être sur un compte suivi, sinon écart (règle 10)."
   },
   {
+   "id": "interets-placement",
+   "sens": "credit",
+   "libelle": "^(?:\\d\\d\\.\\d\\d )?Int[ée]r[êe]ts (?:Dat|Cl)(?: |$)",
+   "categorie": {
+    "type": "perso",
+    "raison": "Intérêts versés par la banque sur un placement privé de l'exploitant : ni loyer ni recette de la location meublée."
+   },
+   "source": "Lot A77ep (24/12/2026, étape 77) : nature imprimée par la banque en tête du libellé. CGI art. 155, II ; BOI-BIC-PDSTK-10-20 § 15 (lu le 24/12/2026 sur bofip.impots.gouv.fr) : les produits et placements sans lien avec l'activité sont exclus du bénéfice de l'exploitant individuel ; ces placements ne sont pas dans les comptes de l'activité (aucun compte 27, 50 ni 76 dans la comparaison au cabinet, relue le 24/12/2026). Compte 108, comme avant."
+  },
+  {
+   "id": "operateur-agree-recu",
+   "sens": "credit",
+   "libelle": "^(?:VIR RECU|VIR INST RE) \\S+ \\| DE: SPS BETTING FRANCE(?: \\||$)",
+   "categorie": {
+    "type": "perso",
+    "raison": "Versement reçu à titre privé, étranger à l'activité : ni loyer ni recette de la location meublée."
+   },
+   "source": "Lot A77ep (24/12/2026, étape 77) : émetteur imprimé par la banque, à sa place dans le libellé, jamais un mot du motif ; société sans lien avec la location (registre public de son autorité, lu le 24/12/2026). Compte 108, comme avant."
+  },
+  {
    "id": "epargne",
    "libelle": "Int[ée]r[êe]ts Dat|Int[ée]r[êe]ts Cl|Contribution Sociale|Pr[ée]l[èe]vement Solidarit[ée]|Servant D.acompte|Remboursement Dette Sociale|xtb|SPS BETTING|[ÉE]PARGNE EXPRESS|MOTIF: Epargne",
    "categorie": {

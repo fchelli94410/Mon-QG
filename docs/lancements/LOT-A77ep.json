@@ -1,0 +1,108 @@
+{
+ "lot": "A77ep",
+ "demande": [
+  "Étape 77 : justifier les onze crédits classés privés par la règle « epargne », dits « recette à justifier » au compte de l'exploitant"
+ ],
+ "existant": "config/classement.json › regles « epargne » (débit et crédit, un seul motif pour des crédits privés de natures différentes) ; compta/preuves/journal-lmnp.js › contrepartie (lot A77a) : un crédit privé est prouvé au 108 seulement si une règle propre au crédit (sens « credit ») dit sa nature (déjà le cas de sante, vinted, sncf-rmbt) ; tests/regles-classement.json (lot A51a) : tableau règle et test",
+ "preuve_de_fin": "Tests verts, relecture indépendante ; après mise en ligne et recalcul de 2025 : onze lignes de moins dites « recette à justifier », toujours au compte 108, résultat, balance et total des recettes inchangés au centime",
+ "methode": "Deux règles propres au crédit, placées juste avant « epargne », dans config/classement.json. « interets-placement » : libellé qui commence (après la date imprimée éventuelle) par « Intérêts Dat » ou « Intérêts Cl » : intérêts versés par la banque sur un placement privé. « operateur-agree-recu » : virement reçu dont l'émetteur imprimé, à sa place dans le libellé, est la société « SPS BETTING FRANCE », déjà nommée par la règle « epargne », sans lien avec la location. Même type « perso » et même compte 108 qu'avant ; la raison écrite dit la nature ; pour les intérêts, le texte officiel lu le 24/12 : article 155, II du CGI, BOI-BIC-PDSTK-10-20 § 15 (produits et placements sans lien avec l'activité exclus du bénéfice) ; pour l'autre règle : versement privé, étranger à l'activité, sans citer de texte. La règle « epargne » n'est pas changée : débits, prélèvements sociaux et placements gardent leur sort. Aucun code changé",
+ "pannes": {
+  "reponse_illisible": "Libellé vide, coupé ou inconnu : aucune des deux règles, sort d'avant",
+  "service_sature": "Aucun appel : règles lues dans un fichier",
+  "donnee_absente": "Aucune ligne de ce genre dans l'exercice : rien ne change"
+ },
+ "cas_reels": [
+  {
+   "cas": "Intérêts d'un dépôt à terme reçus, date imprimée devant",
+   "attendu": "règle « interets-placement », 108, prouvé",
+   "piege": false
+  },
+  {
+   "cas": "Intérêts reçus « Intérêts Cl », avec ou sans suite après la barre",
+   "attendu": "règle « interets-placement », 108, prouvé",
+   "piege": false
+  },
+  {
+   "cas": "Virement reçu ou virement instantané reçu, émetteur imprimé = la société nommée",
+   "attendu": "règle « operateur-agree-recu », 108, prouvé",
+   "piege": false
+  },
+  {
+   "cas": "Même libellé au débit (reprise d'intérêts, virement envoyé)",
+   "attendu": "règle « epargne » comme avant, 108, prouvé",
+   "piege": true
+  },
+  {
+   "cas": "Le mot « intérêts » ou le nom de la société écrit par un tiers dans son motif de virement",
+   "attendu": "même règle qu'avant le lot, jamais prouvé par ces deux règles",
+   "piege": true
+  },
+  {
+   "cas": "Loyer ou remboursement dont l'émetteur est un particulier, ou nom d'émetteur presque pareil",
+   "attendu": "même règle qu'avant le lot",
+   "piege": true
+  },
+  {
+   "cas": "« Intérêts Clôture », « Intérêts Dater » ou autre mot qui commence pareil",
+   "attendu": "même règle qu'avant le lot",
+   "piege": true
+  },
+  {
+   "cas": "Intérêts débiteurs, frais, « intérêts de retard » reçus d'un locataire",
+   "attendu": "même règle qu'avant le lot",
+   "piege": true
+  },
+  {
+   "cas": "Remboursement de contribution sociale, de prélèvement de solidarité ou d'acompte au crédit",
+   "attendu": "règle « epargne » comme avant : recette à justifier",
+   "piege": true
+  },
+  {
+   "cas": "Virement reçu de l'épargne ou d'un courtier",
+   "attendu": "règle « epargne-virement » comme avant : ce lot ne dit rien de l'autre moitié",
+   "piege": true
+  },
+  {
+   "cas": "Journal avec et sans les deux règles",
+   "attendu": "mêmes écritures, mêmes comptes et mêmes montants ; seuls le statut et la raison de ces lignes changent",
+   "piege": true
+  },
+  {
+   "cas": "Pied de page collé au libellé, minuscules ou majuscules, avec ou sans accents",
+   "attendu": "même règle",
+   "piege": true
+  },
+  {
+   "cas": "Autre banque, autre année, autre personne",
+   "attendu": "mêmes règles ; aucun nom de personne, montant ni numéro réel dans le code ou les essais",
+   "piege": true
+  }
+ ],
+ "avis_avant_code": {
+  "relecteur": "agent a9e937e13e1c8c57a (indépendant)",
+  "verdict": "pro",
+  "avis": "Aucun grave. Intégrés à la fiche : motifs sans anticipation ; « Clôture » et mots voisins de « Cl » écartés ; raison propre à la seconde règle, sans citer un texte qui n'en parle pas ; exemples désormais pris avant « epargne » écrits au tableau des règles. Faible gardé : autres formes de libellé, sort d'avant."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots A77a (crédit privé prouvé si la règle dit sa nature) et A51a en ligne ; les onze lignes lues en base le 24/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "config/classement.json : lot cleerz-recu-1 déjà en recette ; fil des lignes « societe » prévenu le 24/12"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "base-banque:2025 et base-journal-lmnp:2025 lues en base le 24/12, lecture seule"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Cacher une recette de location : motif accroché au début du libellé ou à l'émetteur imprimé ; compte 108 inchangé, donc aucun effet sur le résultat"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; le classement et le journal sont recalculés à chaque passage"
+  }
+ }
+}

@@ -1,0 +1,156 @@
+{
+ "lot": "achats-fci-dossiers-1",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "agents adc3f821fb9e8b529 et a86ec6735bfbe0981",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "Première relecture : l'essai du réglage illisible modifiait une copie du réglage, donc échouait ; le code était bon. Essai corrigé, et trois ajouts demandés faits"
+  }
+ ],
+ "regles_comptables": "aucune : le lot dit seulement où chercher les factures d'achat ; aucune écriture, aucun compte, aucun montant n'en dépend",
+ "fin": {
+  "points": [
+   {
+    "demande": "Les factures d'achat rangées dans le dossier des frais de l'exercice (2026) sont lues dans la même entrée que celles du dossier des achats, sans qu'un même PDF rangé aux deux endroits pose problème",
+    "fait": true,
+    "preuve": "tests/achats-fci-dossiers-1.test.js : dossiers-1, 2, 4, 6 et 7 ; reprise d'une fiche déjà rangée : tests/achats-fci-lecture-1.test.js, achats-16"
+   },
+   {
+    "demande": "Lecteur seul : aucune écriture comptable, aucun chiffre existant changé",
+    "fait": true,
+    "preuve": "Aucun fichier d'écriture, de TVA ou de liasse modifié ; suite complète verte"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Facture rangée dans un sous-dossier mensuel des frais de l'exercice, nom au motif",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-1 : listée ; dossiers-4 : téléchargée. Hors dépôt : motif passé le 24/12 sur la vraie liste des noms des frais 2025 et 2026 rangée en base, seules les factures des deux modèles sont prises."
+   },
+   {
+    "cas": "Le même PDF dans le dossier des achats d'une année et dans celui des frais de l'année suivante (vu sur une facture de décembre)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-lecture-1.test.js, achats-16 : fiche déjà rangée reprise, jamais réécrite ; achats-13 : signal hors exercice."
+   },
+   {
+    "cas": "Le même PDF dans les deux dossiers du même exercice",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-6 : un document, un doublon."
+   },
+   {
+    "cas": "Deux PDF différents de la même facture, un par dossier, mêmes valeurs",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-lecture-1.test.js, achats-13 : copie comptée une fois, quel que soit le dossier."
+   },
+   {
+    "cas": "Autre papier du dossier des frais (ticket, abonnement, relance)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-1 : ticket et relance ni lus ni hors motif ; l'entrée des frais n'est pas modifiée."
+   },
+   {
+    "cas": "Facture mal nommée dans le dossier des achats lui-même",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-1 et achats-15 du premier lot."
+   },
+   {
+    "cas": "Fichier du dossier des frais dont le nom dit « facture » ou « avoir » mais hors du motif (« .PDF », « n° » manquant)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-1 : compté ; dossiers-6 : n'ajoute aucune cause d'incomplet."
+   },
+   {
+    "cas": "Dossier des achats absent mais factures trouvées dans les frais (2026)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-2 : introuvable dit, factures des frais listées ; dossiers-6 : à prouver = incomplet."
+   },
+   {
+    "cas": "Dossier des frais introuvable",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-2."
+   },
+   {
+    "cas": "Ni dossier des achats, ni facture au motif dans les frais",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-2 et dossiers-6."
+   },
+   {
+    "cas": "Facture dont le nom suit aussi le motif des notes de frais (« Note de frais Facture 00100001 »)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-1 : prise par l'entrée des achats ; achats-9 du premier lot : modèle inconnu = à prouver."
+   },
+   {
+    "cas": "Facture d'un autre fournisseur au motif, modèle inconnu",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-6 : modèle inconnu, à prouver, jeu incomplet."
+   },
+   {
+    "cas": "Téléchargement demandé d'un fichier situé hors des dossiers de l'entrée, dans un sous-dossier de second niveau, dans un sous-dossier des achats, ou au nom hors motif",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-4 : cinq dossiers refusés et un nom hors motif."
+   },
+   {
+    "cas": "Entrées à un seul dossier (ventes, frais, prêt, loyer…) et relevés de banque",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/fci31c1-pret.test.js, tests/fci31c2a-frais.test.js, tests/fci-b3-344.test.js, tests/chelsy35-releves.test.js, tests/onedrive-direct.test.js : verts ; seuls changent le texte attendu de deux appels et une aide d'essai."
+   },
+   {
+    "cas": "Réglage mal écrit : liste de dossiers vide, « dossier » et « dossiers » ensemble, chemin absolu, « .. »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-5 : neuf réglages refusés ; réglage vide essayé en vrai sur la liste et le rangement, aucune lecture OneDrive."
+   },
+   {
+    "cas": "Téléchargement sans l'année alors qu'un dossier porte « {an} »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-5 : dossierParAn, et l'appel de op=pdf lu dans le code."
+   },
+   {
+    "cas": "Deux dossiers qui se recouvrent",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-7 : deux dossiers dont l'un contient l'autre, un fichier listé une fois."
+   },
+   {
+    "cas": "Réponse OneDrive sans liste, ou page suivante perdue, sur la liste des sous-dossiers",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-3 : quatre réponses."
+   },
+   {
+    "cas": "Passage « depuis la base » après un changement des dossiers dans le réglage",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/societes-base.test.js, « refus au début » : dossiers absents ou changés, jeu-perime ; dossiers-6 : champ rangé."
+   },
+   {
+    "cas": "Passage « depuis la base » avant tout passage complet",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/societes-base.test.js, « pièce neuve » : réserve, toujours vert avec la nouvelle entrée."
+   },
+   {
+    "cas": "Autre exercice, autre société",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-dossiers-1.test.js, noms inventés, dossiers-2 : exercice 2027, autres dossiers ; aucun nom de société dans le code."
+   },
+   {
+    "cas": "Passage suivant sans rien de nouveau",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : tests/achats-fci-lecture-1.test.js, achats-14 : second passage sans lecture ni écriture."
+   },
+   {
+    "cas": "Journal, TVA et liasse de la société",
+    "fait": true,
+    "preuve": "docs/essais/LOT-achats-fci-dossiers-1.json : Aucun fichier d'écriture, de TVA ni de liasse modifié."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/achats-fci-dossiers-1.test.js : dossiers-3, réponse sans liste, illisible ou page perdue = erreur, rien écrit",
+   "service_sature": "tests/achats-fci-dossiers-1.test.js : dossiers-3 ; fichier injoignable compté manquant par le rangement commun, inchangé",
+   "donnee_absente": "tests/achats-fci-dossiers-1.test.js : dossiers-2 et dossiers-6, dossier absent dit, aucun document = jeu incomplet"
+  },
+  "tests": "Suite complète sur GitHub le 24/12/2026 (passage 51567399872, commit relu) : 10 484 essais, 10 085 réussis, 0 échec, 399 sautés (vraies données absentes)",
+  "retour_arriere": "git revert du lot : l'entrée disparaît, les faits rangés ne servent plus à rien, aucun chiffre à refaire",
+  "controle_en_ligne": "Premier passage complet FCI 2026 : factures du dossier des frais lues, avoirs à prouver, nombre de noms à voir dit, mêmes écritures qu'avant"
+ },
+ "base": "01a1117fd6d28133b2dfa6a5805e18d5602ae458",
+ "relu": "249affc0c74a75ceef87cdec81b65b53eb304e04",
+ "rapport": "docs/lots/LOT-achats-fci-dossiers-1-relecture.md",
+ "rapport_sha256": "3515dd586426bb60d7dd00d615cfa5d56cd444a36b14130b1a813b9022c60c17"
+}

@@ -22,7 +22,7 @@
 // (redemandé au passage suivant) ; lecteur « note-frais » (compta/faits/note-frais.js). Contrat (MOYEN 31c-1) : document à prouver
 // dont l'année est illisible = touche l'exercice ; entrée contrat sans AUCUN fichier = trou « document absent ».
 import { creerFaits, stockageQgEtat, cleDoc, cleJeu, cleFin } from './_faits.js';
-import { compteSuivi, enfants, sousDossiers, telechargerReleve, SUIVIS } from './_compta_journal.js';
+import { cheminSimple, compteSuivi, enfants, lireDossier, sousDossiers, telechargerReleve, SUIVIS } from './_compta_journal.js';
 import { faitsReleveFactures, lectureFactures, VERSION_FACTURES } from '../compta/faits/releve-factures.js';
 import { faitsReleveDat, lectureDat, VERSION_DAT } from '../compta/faits/releve-dat.js';
 import { faitsReleveEpargne, lectureEpargne, VERSION_EPARGNE } from '../compta/faits/releve-epargne-pro.js';
@@ -113,8 +113,20 @@ export const LECTEURS = {
 };
 /** lot FCI-31c-2a : raisons fermées d'un fichier que le robot n'a pas pu lire */
 export const NON_LUS = ['format non lu', 'outil absent', 'fichier illisible'];
-/** dossier d'une entrée pour l'exercice (« {an} » remplacé) ; null si l'entrée n'a pas de dossier propre */
-export const dossierEntree = (/** @type {any} */ cfg, /** @type {number} */ an) => (cfg && cfg.dossier ? String(cfg.dossier).replace(/\{an\}/g, String(an)) : null);
+/**
+ * Dossiers d'une entrée pour l'exercice (« {an} » remplacé) : « dossier » (un seul) ou, lot achats-fci-dossiers-1, « dossiers » (liste
+ * { dossier, sousDossiers, motifSeul } ; motifSeul = ses autres papiers sont ceux d'une autre entrée, ils ne sont pas listés ici).
+ * null : l'entrée n'a pas de dossier propre (dossiers des relevés) ; false : réglage illisible, jamais les relevés à la place.
+ * @param {any} cfg @param {number} an @returns {(import('./_compta_journal.js').DossierEntree & { motifSeul: boolean })[] | null | false}
+ */
+export function dossiersEntree(cfg, an) {
+  if (!cfg || (cfg.dossier === undefined && cfg.dossiers === undefined)) return null;
+  if (cfg.dossiers !== undefined && (cfg.dossier !== undefined || cfg.sousDossiers !== undefined || !Array.isArray(cfg.dossiers) || !cfg.dossiers.length)) return false;
+  const l = (cfg.dossiers || [cfg]).map((/** @type {any} */ x) => ({ chemin: x && typeof x.dossier === 'string' ? x.dossier.replace(/\{an\}/g, String(an)) : '', sousDossiers: !!(x && x.sousDossiers), motifSeul: !!(cfg.dossiers && x && x.motifSeul) }));
+  return l.every((/** @type {any} */ x) => cheminSimple(x.chemin)) ? l : false;
+}
+/** un dossier de l'entrée porte « {an} » : l'exercice est obligatoire @param {any} cfg */
+export const dossierParAn = (cfg) => /\{an\}/.test(JSON.stringify([cfg && cfg.dossier, cfg && cfg.dossiers]));
 /** lot B2-3-5a : somme de chacun des deux nombres d'intérêts des documents (rapports des conventions seulement ; absent sinon) */
 const interetsDe = (/** @type {any[]} */ docs) => (docs.some((x) => Number.isInteger(x.interets))
   ? { interets: docs.reduce((t, x) => t + (x.interets || 0), 0), interetsAProuver: docs.reduce((t, x) => t + (x.interets_a_prouver || 0), 0) } : {});
@@ -135,7 +147,7 @@ export function autresDe(cfg) {
 }
 
 /** fichiers du motif d'une entrée dans les dossiers AAAA-1, AAAA, AAAA+1 de son compte suivi @param {string} at @param {number} an @param {string} entite
- * @returns {Promise<{ ok: boolean, erreur?: string, an?: number, entite?: string, entree?: string, compte?: string, fichiers?: import('./_compta_journal.js').FichierListe[], horsMotif?: { id: string, nom: string }[] }>} */
+ * @returns {Promise<{ ok: boolean, erreur?: string, an?: number, entite?: string, entree?: string, compte?: string, fichiers?: import('./_compta_journal.js').FichierListe[], horsMotif?: { id: string, nom: string }[], introuvables?: string[], nomsAVoir?: number }>} */
 export async function listerDocuments(at, an, entite, entree = 'factures') {
   if (!Number.isInteger(an) || an < 2000) return { ok: false, erreur: 'année illisible' };
   const cfg = entreeDe(entite, entree), c = cfg && compteSuivi(cfg.compte);
@@ -146,16 +158,31 @@ export async function listerDocuments(at, an, entite, entree = 'factures') {
   const autres = autresDe(cfg);
   if (autres === false) return { ok: false, erreur: 'réglage illisible : autresPieces (expression non vide attendue)' };
   const estAutre = (/** @type {string} */ nom) => !!autres && autres.test(nom) && !/rapp|conv/.test(String(nom).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
-  const re = new RegExp(cfg.motif), base = `${c.racine}/${c.dossier}`, dossier = `${c.racine || SUIVIS.racine}/${dossierEntree(cfg, an)}`;
+  const re = new RegExp(cfg.motif), base = `${c.racine}/${c.dossier}`, propres = dossiersEntree(cfg, an);
+  if (propres === false) return { ok: false, erreur: 'réglage illisible : dossiers (liste non vide de chemins relatifs, sans « dossier » à côté)' };
+  const lus = await Promise.all((propres || []).map(async (x) => {
+    const dossier = `${c.racine || SUIVIS.racine}/${x.chemin}`, d = await lireDossier(at, dossier);
+    return { ...x, trouve: d.trouve, fichiers: [...d.fichiers, ...(x.sousDossiers && d.trouve ? (await Promise.all((await sousDossiers(at, dossier)).map((y) => enfants(at, `${dossier}/${y}`)))).flat() : [])] };
+  }));
+  // dossiers qui se recouvrent : un fichier listé une seule fois
+  const parId = (/** @type {any[]} */ l) => [...new Map(l.map((x) => [x.id, x])).values()];
   // compte sans sous-dossier d'année (config annees: false, lot Chelsy-35) : un seul dossier, l'année est celle du nom (AAAA en tête)
-  const l = cfg.dossier
-    ? [...await enfants(at, dossier), ...(cfg.sousDossiers ? (await Promise.all((await sousDossiers(at, dossier)).map((x) => enfants(at, `${dossier}/${x}`)))).flat() : [])]
+  const l = propres
+    ? parId(lus.flatMap((x) => (x.motifSeul ? x.fichiers.filter((y) => re.test(y.nom)) : x.fichiers)))
     : c.annees === false
     ? (await enfants(at, base)).filter((x) => { const y = Number(String(x.nom).slice(0, 4)); return y >= an - 1 && y <= an + 1; })
     : (await Promise.all([an - 1, an, an + 1].map((a) => enfants(at, `${base}/${a}`)))).flat();
   const tri = (/** @type {any} */ x, /** @type {any} */ y) => x.nom.localeCompare(y.nom) || String(x.id).localeCompare(String(y.id));
   return { ok: true, an, entite, entree: cfg.id, compte: cfg.compte, fichiers: l.filter((x) => re.test(x.nom)).sort(tri),
-    ...(cfg.listerTout ? { horsMotif: l.filter((x) => !re.test(x.nom)).map((x) => ({ id: x.id, nom: x.nom, ...(estAutre(x.nom) ? { autre: true } : {}) })).sort(tri) } : {}) };
+    ...(cfg.listerTout ? { horsMotif: l.filter((x) => !re.test(x.nom)).map((x) => ({ id: x.id, nom: x.nom, ...(estAutre(x.nom) ? { autre: true } : {}) })).sort(tri) } : {}),
+    // lot achats-fci-dossiers-1 : dossier introuvable, et noms douteux d'un dossier partagé (listés par son autre entrée) : dits dans le jeu
+    ...(cfg.dossiers ? { introuvables: lus.filter((x) => !x.trouve).map((x) => x.chemin), nomsAVoir: parId(lus.filter((x) => x.motifSeul).flatMap((x) => x.fichiers)).filter((x) => !re.test(x.nom) && nomDouteux(cfg, x.nom)).length } : {}) };
+}
+
+/** le nom d'un fichier hors motif porte un des mots nomsDouteux de l'entrée (sans accent ni majuscule) @param {any} cfg @param {string} nom */
+function nomDouteux(cfg, nom) {
+  const s = (/** @type {string} */ m) => String(m).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return (cfg.nomsDouteux || []).some((/** @type {string} */ m) => s(nom).includes(s(m)));
 }
 
 /** op=documents : toutes les entrées de l'entité et leurs fichiers @param {string} at @param {number} an @param {string} entite */
@@ -238,7 +265,9 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
     return { ok: true, deja: false, aLire: aLire.map((e) => e.empreinte), ecrites: 0, ms: Date.now() - t0 };
   }
   for (const e of avecTexte) if (/** @type {string} */ (e.texte).length > MAX_TEXTE_DOC) return { ok: false, erreur: 'texte d\'un document trop long : rien écrit' };
-  const pdfs = await Promise.all(avecTexte.map((e) => (d.telecharger || ((a, id) => telechargerReleve(a, cfg.compte, id, false, cfg.motif, dossierEntree(cfg, an), !!cfg.sousDossiers)))(at, e.id)));
+  const propres = dossiersEntree(cfg, an);
+  if (propres === false) return { ok: false, erreur: 'réglage illisible : dossiers' };
+  const pdfs = await Promise.all(avecTexte.map((e) => (d.telecharger || ((a, id) => telechargerReleve(a, cfg.compte, id, false, cfg.motif, propres)))(at, e.id)));
   if (pdfs.some((p, i) => p.empreinte !== avecTexte[i].empreinte)) return { ok: false, erreur: 'empreinte envoyée différente du PDF re-téléchargé : rien écrit' };
   /** @type {[string, any][]} */ const nouveaux = [];
   /** @type {Map<string, [string, any][]>} */ const faitsDe = new Map();
@@ -285,8 +314,7 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   const touche = (/** @type {any} */ x) => aucune || (contrat && x.a_prouver.length && x.annee === null) || (illisible(x) && !autreAnnee(x)) || (!illisible(x) && (annuelle ? x.annee === String(an) : x.du <= `${an}-12-31` && x.au >= `${an}-01-01`));
   // lot achats-fci-lecture-1 : réglages d'une entrée : attendu = dossier sans aucun document : jamais complet ; nomsDouteux = mots qui,
   // dans le nom d'un fichier hors motif, rendent le jeu incomplet (une facture mal nommée n'est jamais ignorée en silence)
-  const sansAccent = (/** @type {string} */ m) => String(m).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const douteux = (cfg.nomsDouteux || []).length ? horsMotif.filter((f) => cfg.nomsDouteux.some((/** @type {string} */ m) => sansAccent(f.nom).includes(sansAccent(m)))).length : 0;
+  const douteux = horsMotif.filter((f) => nomDouteux(cfg, f.nom)).length;
   const incomplet = [...(cfg.attendu && !fichiers.length ? ['aucun document : dossier vide ou absent'] : []), ...(douteux ? [`${douteux} fichier(s) au nom hors motif qui peuvent être des documents attendus`] : [])];
   const contenu = {
     regle: cfg.regle ? String(cfg.regle) : aucune
@@ -296,7 +324,7 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
       : annuelle
       ? 'documents annuels de banque de l\'entité lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; année = celle du « au » ; deux documents de la même année : en double ; complet = tous les fichiers listés lus, ceux de l\'exercice (ou de période illisible) contrôlés, un document contrôlé couvre l\'exercice du 01/01 au 31/12'
       : 'documents de banque de l\'entité (relevés de factures) lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; complet = tous les fichiers listés lus, ceux qui touchent l\'exercice (ou de période illisible) contrôlés, exercice couvert sans trou',
-    version_code: L.version, entite, ...(cfg.id === 'factures' ? {} : { entree: cfg.id, lecteur: cfg.lecteur }), motif: cfg.motif, docs, manquants, doublons, couverture: periodes, trous, ...(ensemble ? { copies: ensemble.copies, numeros_manquants: ensemble.manquants } : {}),
+    version_code: L.version, entite, ...(cfg.id === 'factures' ? {} : { entree: cfg.id, lecteur: cfg.lecteur }), motif: cfg.motif, ...(cfg.dossiers ? { dossiers: cfg.dossiers, introuvables: liste.introuvables || [], noms_a_voir: liste.nomsAVoir || 0 } : {}), docs, manquants, doublons, couverture: periodes, trous, ...(ensemble ? { copies: ensemble.copies, numeros_manquants: ensemble.manquants } : {}),
     ...(aucune || nonLus.length ? { non_lus: nonLus } : {}), ...(cfg.listerTout ? { hors_motif: horsMotif } : {}),
     // un document des années voisines en échec ne prouve rien mais ne rend pas l'exercice incomplet (lot FCI-31b1-bis)
     complet: !manquants.length && !nonLus.length && docs.filter(touche).every((x) => !x.a_prouver.length) && !trous.length && !incomplet.length,
@@ -309,7 +337,7 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   const ecrites = nouveaux.length || neuf ? (await faits.ajouter([...nouveaux, ...(neuf ? [jeu, fin] : [])])).ecrites : 0;
   let classement = null;
   if (!d.sansClassement) try { classement = await (d.classement || rangerClassementEntite)(an, entite, { faits, maintenant: d.maintenant }); } catch (x) { classement = { ok: false, erreur: String(/** @type {any} */ (x).message || x).slice(0, 200) }; }
-  return { ok: true, deja: !nouveaux.length && !neuf, documents: docs.length, lus: avecTexte.length, aLire: [], aProuver: docs.length - ok.length, trous: trous.length, manquants: manquants.length, doublons: doublons.length, nonLus: nonLus.length, horsMotif: horsMotif.length, autres: horsMotif.filter((x) => x.autre === true).length, raisons: raisonsDe(docs), ...interetsDe(docs), complet: contenu.complet, ecrites, ms: Date.now() - t0, classement };
+  return { ok: true, deja: !nouveaux.length && !neuf, documents: docs.length, lus: avecTexte.length, aLire: [], aProuver: docs.length - ok.length, trous: trous.length, manquants: manquants.length, doublons: doublons.length, nonLus: nonLus.length, horsMotif: horsMotif.length, autres: horsMotif.filter((x) => x.autre === true).length, raisons: raisonsDe(docs), ...interetsDe(docs), complet: contenu.complet, ...(cfg.dossiers ? { introuvables: contenu.introuvables.length, nomsAVoir: contenu.noms_a_voir } : {}), ecrites, ms: Date.now() - t0, classement };
 }
 
 /** factures et couverture des documents CONTRÔLÉS du jeu actif (pour le classement) @param {number} an @param {string} entite @param {any} faits */
