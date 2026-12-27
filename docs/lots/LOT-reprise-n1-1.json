@@ -2,7 +2,7 @@
  "lot": "reprise-n1-1",
  "objet": "Juger si un à-nouveau 2025 d'une société est repris des comptes N-1 approuvés",
  "auteur": "fil Mettre la référence compta dans le dépôt",
- "relecteur": "agents a613acc5aff896041 puis ad2422864c5baf721 (pro), indépendants, lecture seule",
+ "relecteur": "agents a613acc5aff896041 puis ad2422864c5baf721 et a351254e980275b94 (pro), indépendants, lecture seule",
  "verdict": "pro",
  "graves": 0,
  "refus": [
@@ -18,9 +18,9 @@
   }
  ],
  "base": "f3ee98995834fcd27b92965d332f8f3e94d4fd5f",
- "relu": "6515ea733d5eebb4e03c4bdf9558bc06b55f6646",
+ "relu": "6f2d34a2f78be534598d00a5f43a4afcb7f64fec",
  "rapport": "docs/lots/LOT-reprise-n1-1-relecture.md",
- "rapport_sha256": "4dcc2de1721c96ce4582c0af3f98d8307fdb6a46804f3172060fad5293d78e5e",
+ "rapport_sha256": "ee35791f66817d2b378cc0fc12316d84d471a2f8836c74e5617efbfbf47e8cda",
  "fin": {
   "points": [
    {
@@ -206,7 +206,7 @@
    "service_sature": "sans objet : module pur, aucune lecture ni écriture ; l'appelant du lot suivant dira une lecture ratée",
    "donnee_absente": "tests/reprise-n1.test.js : FEC, PV, plaquette ou texte absent : toutes les lignes restent « a-prouver » avec la raison de ce qui manque"
   },
-  "tests": "le 27/12/2026 : suite complète sur 5981711b, dix mille trois cent quarante-deux réussis, un échec corrigé en une ligne ; sur 6515ea733d5eebb4e03c4bdf9558bc06b55f6646, cet essai et ceux du module relancés, 0 échec",
+  "tests": "le 27/12/2026 : suite complète sur 5981711b, dix mille trois cent quarante-deux réussis, un échec corrigé en une ligne ; sur 6f2d34a2f78be534598d00a5f43a4afcb7f64fec, cet essai et ceux du module relancés, 0 échec",
   "retour_arriere": "git revert ; module non branché, rien écrit en base",
   "controle_en_ligne": "aucun : module non branché ; à contrôler au branchement, sur le journal de chaque société"
  }
