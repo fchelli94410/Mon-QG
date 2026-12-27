@@ -1,6 +1,6 @@
 {
  "lot": "reprise-n1-2",
- "code": "4b039a6ad5f18ab10789df159c513cf7e422290d",
+ "code": "b87bb7f491e2dcc7b3cafa74f5b95e09cccb669a",
  "cas": [
   {
    "cas": "FCI 2025 : PV, FEC, plaquette et texte de la plaquette 2024 en base",
@@ -55,17 +55,17 @@
   {
    "cas": "À-nouveau repris d'un compte que les réglages ou un arrêté de relevé faux déclarent douteux",
    "conforme": true,
-   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : réglage, pièce, arrêté faux : à prouver avec cette raison"
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : réglage de ligne ou de compte, pièce contraire, virement interne non soldé : à prouver avec cette raison, hors du nombre de reprises. Un arrêté de relevé ne vise que les banques, jamais reprises : pas d'essai pour lui"
   },
   {
    "cas": "Ligne de la clôture 2024 absente des à-nouveaux, ou case 2033-A 2024 différente",
    "conforme": true,
-   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : un point du journal sans compte cité, la validation est bloquée"
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : case différente : un point du journal sans compte cité, la validation est bloquée. Ligne absente : essayée dans le module (tests/reprise-n1.test.js) ; elle ne peut pas arriver au journal, dont l'ouverture vient du même FEC"
   },
   {
    "cas": "Contrôle de forme avant validation",
    "conforme": true,
-   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : accepté aux quatre endroits ; à prouver et valeur inconnue bloquent ; nombre rangé"
+   "resultat": "tests/reprise-n1-branche.test.js, réussi le 27/12 : accepté aux quatre endroits, et sur un virement interne en route au 31 décembre ; à prouver et valeur inconnue bloquent ; nombre rangé"
   },
   {
    "cas": "Écran « preuve par case »",
