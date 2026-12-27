@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { LISTE, attenduDe, jugerForme } from './forme-journaux.js';
 import { ARRETS, RAISONS } from './journal-message.js';
 import { JEUX_PLATEFORMES } from './journal-plateformes.js';
+import { REPRIS } from './reprise-n1.js';
 
 const req = createRequire(import.meta.url);
 /** journaux : comptes et familles par entité ; prets : prêts déclarés ; courus : comptes des intérêts courus de fin d'année */
@@ -87,7 +88,7 @@ function lignesEtDates(j, racine, cfg, an, non, enFace = new Set()) {
   const bonnes = siennes.filter((l) => entier(l.debit) && entier(l.credit) && (l.debit > 0) !== (l.credit > 0)), restes = /** @type {Map<string, number>} */ (new Map());
   for (const l of bonnes) { const k = cle(l.compte, l.debit || l.credit); restes.set(k, (restes.get(k) || 0) + (l.debit ? 1 : -1)); }
   non(C, 'virement interne d\'un montant lisible', 'virement interne illisible', siennes.length - bonnes.length);
-  non(C, 'virement interne prouvé', 'virement interne à prouver', siennes.filter((l) => l.statut !== 'prouve' && l.statut !== 'reliee').length);
+  non(C, 'virement interne prouvé', 'virement interne à prouver', siennes.filter((l) => l.statut !== 'prouve' && l.statut !== 'reliee' && l.statut !== REPRIS).length);
   non(C, 'chaque virement interne avec son autre côté, du même montant', 'virement interne sans son autre côté', [...restes.values()].reduce((t, n) => t + Math.abs(n), 0));
   non(B, 'aucun virement interne sans ligne', 'virement interne sans ligne vue', cles.filter((c) => virement(c) && !vus.has(c)).length);
   return new Set([...vus, ...cles]);

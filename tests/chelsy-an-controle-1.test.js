@@ -130,7 +130,8 @@ test('serveur : CHELSY sans ouverture rangée : controle_ouverture rangé avec l
   await rangerJournalEntite(2030, 'CHELSY', { premiereAnnee: 2040, faits: f2, base: async () => [], maintenant: m, calcul });
   const j2 = (await f2.jeuActif('journal-chelsy', 2030)).valeur;
   assert.equal(j2.controle_ouverture.lue, false); assert.equal(j2.controle_ouverture.raison, 'plaquette de l\'exercice précédent non rangée');
-  const sans = (v) => { const { controle_ouverture: _, ...rest } = v; return rest; };
+  const sans = (v) => { const { controle_ouverture: _, sources: { liasse_n1: _l, ...sources }, ...rest } = v; return { ...rest, sources }; }; // liasse_n1 : source rangée depuis le lot reprise-n1-2
+  assert.equal(jeu.valeur.sources.liasse_n1, cleL); assert.equal(j2.sources.liasse_n1, null);
   assert.deepEqual(sans(j2), sans(jeu.valeur));
 });
 

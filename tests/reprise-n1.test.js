@@ -1,34 +1,9 @@
 // Lot reprise-n1-1 : ligne d'à-nouveau reprise des comptes N-1 approuvés. Tout est inventé (noms, comptes, montants).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { aNouveauxDuFec } from '../compta/faits/journal.js';
+import { SHA, dossier, f, juge, lignesDe, page, totalDe } from './aide-reprise-n1.js';
 import { jugerRepriseN1, chercherAuDetail, sectionsDuDetail } from '../compta/preuves/reprise-n1.js';
 
-const REGLES = createRequire(import.meta.url)('../config/liasse_is.json');
-const RES = { benefice: '120000', perte: '129000' }, SHA = 'a'.repeat(64);
-const f = (/** @type {string} */ compte, /** @type {number} */ solde, /** @type {string | null} */ aux = null) => ({ compte_fec: compte, champs: { debit: solde > 0 ? solde * 100 : 0, credit: solde < 0 ? -solde * 100 : 0, aux_num: aux, aux_lib: aux } }); // inventé
-const page = (/** @type {string} */ nom, /** @type {string[]} */ lignes, date = '31/12/2024') => [`${nom}`, 'SOCIETE INVENTEE', `Etat exprimé en euros ${date}`, '12 mois 31/12/2023', ...lignes, `TOTAL DU BILAN ${/Actif/.test(nom) ? 'ACTIF' : 'PASSIF'} 9 999 9 999 100,00 100,00`].join('\n'); // inventé
-
-/** dossier juste : 1 capital, 2 participations, 1 immobilisation et son amortissement, 2 comptes courants de sens contraires, TVA, banque et courus */
-function dossier() {
-  const fec = [f('101300', -6000), f('106100', -600), f('261001', 70), f('261002', 70), f('218100', 1360), f('281810', -412), // inventé
-    f('455001', 5218), f('455002', -344), f('445510', -652), f('445712', -583), f('401', -530, 'FUN'), f('408100', -391), f('512001', 3140), f('518000', 186), f('706000', -532)]; // inventé
-  const libelles = { 101300: 'CAPITAL VERSE', 106100: 'RESERVE LEGALE', 261001: 'ALPHA', 261002: 'BETA', 218100: 'INSTAL. GENER. DIV.', 281810: 'AMORT INSTAL. GENER. DIV.', // inventé
-    455001: 'C/C ALPHA', 455002: 'C/C GAMMA', 445510: 'TVA A DECAISSER', 445712: 'TVA COLLECTEE 20%', 401: 'Collectif fournisseur', 408100: 'FACT.NON PAR', 512001: 'BANQUE', 518000: 'Intérêts courus' }; // inventé
-  const actif = ['Autres participations 140 140', 'ALPHA 70 700,02 0,02', 'BET A 70 700,02 0,02', 'INST AL. GENER. DIV. 1 360 1 3600,33 0,31', 'AMORT INST AL. GENER. DIV. (412) (209) -97,13(203)-0,11 -0,06', // inventé
-    'C/C ALPHA 5 218 4 907 6,343111,27', 'BANQUE 3 140 4 260 -26,29(1 120)7,41 9,03', 'Intérêts courus 186 1860,05']; // inventé
-  const passif = ['CAPIT AL VERSE 6 000 6 00051,70 48,30', 'RESERVE LEGALE 600 6005,17 4,83', 'C/C GAMMA 344 3440,09', 'COLLECT IF FOURNISSEURS CREDIT EURS 530 417 27,101130,47 0,11', 'FACT .NON PAR 391 254 53,941370,29 0,33', // inventé
-    'T VA A DECAISSER 652 498 30,921540,71 0,64', 'T VA COLLECT EE 20% 583 521 11,90620,84 2,91']; // inventé
-  const cases = { '040': 140, '028': 1360, '030': 412, '072': 5218, '084': 3326, 120: 6000, 126: 600, 136: 532, 166: 921, 172: 1235, 173: 344 }; // inventé
-  return { fec, libelles, actif, passif, cases, reprise: /** @type {Record<string, string>} */ ({}), pv: /** @type {any} */ ({ statut: 'prouve', raison: 'PV lu' }), plus: /** @type {any} */ ({}), total: /** @type {number | null} */ (null) };
-}
-/** total du passif imprimé : somme des cases du passif du dossier juste (174 : ajoutée par un essai, sans compte) */
-const totalDe = (/** @type {any} */ d) => d.total ?? Object.entries(d.cases).reduce((t, [k, v]) => t + (Number(k) >= 120 && k !== '174' ? Number(v) : 0), 0); // inventé
-const lignesDe = (/** @type {any} */ d) => aNouveauxDuFec(d.fec).map((o) => ({ ...o, compte: d.reprise[o.compte] || o.compte }));
-const juge = (/** @type {any} */ d) => jugerRepriseN1({ an: 2025, lignes: lignesDe(d), fec: d.fec, libelles: d.libelles, reprise: d.reprise, banques: ['512001'], affectation: d.pv, regles: REGLES, resultat: RES, // inventé
-  liasse: { a_prouver: [], docs: [`doc:${SHA}:juge`], cases: Object.fromEntries(Object.entries({ ...d.cases, 180: totalDe(d) }).map(([k, v]) => [`2033-A|${k}`, { type: 'montant', etat: 'imprime', centimes: /** @type {number} */ (v) * 100 }])) }, // inventé
-  plaquette: { sha: SHA, texte: `${page("Détail de l'Actif", d.actif)}\nPage : 14\n${page('Détail du Passif', d.passif)}\nfin`, complet: true, tronque: false }, contredits: {}, ...d.plus });
 const de = (/** @type {any} */ r, /** @type {string} */ compte, /** @type {string | null} */ aux = null) => r.lignes.find((/** @type {any} */ x) => x.compte === compte && (aux === null || x.aux === aux));
 const remplacer = (/** @type {string[]} */ l, /** @type {RegExp} */ re, /** @type {string[]} */ ...n) => { const i = l.findIndex((x) => re.test(x)); assert.ok(i >= 0); l.splice(i, 1, ...n); };
 

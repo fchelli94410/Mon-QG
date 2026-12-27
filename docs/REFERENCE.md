@@ -13,6 +13,7 @@ Ce document REMPLACE, pour l'appli compta, tous les autres : cahier des charges 
 5. Juges : relevés de banque (toujours) ; pièces ; pour 2025 seulement, papiers du cabinet (FEC, liasses, CA3) et déclarations déposées. Si le chiffre de l'expert-comptable est différent du document, le document gagne ; Franck est averti à chaque fois (Franck 22/12). Le cabinet n'est pas la vérité : une erreur prouvée par une pièce et une règle officielle (PCG, BOFiP, CGI) est dite « erreur du cabinet », jamais recopiée.
 6. Sans preuve : « à prouver », avec la raison, compté dans aucun total. Jamais « probable », jamais deviné, jamais un chiffre tapé à la main.
 7. Tout résultat dit contre quoi il est vérifié (banque, pièce, ou papiers du cabinet).
+7 bis. (Franck, 24/12/2026, 11 h 40, exception aux règles 4 et 6) Soldes de départ de 2025 : repris des comptes 2024 signés, statut « repris de 2024 », affichés et comptés à part, jamais dits « prouvés ». Ils ne bloquent plus la validation de 2025. Un solde différent des comptes 2024 signés bloque toujours.
 
 ## C. Règles de compta (expert-comptable)
 8. Une opération de banque = une ligne, une seule fois ; elle a une entité, ou des parts dont la somme = la ligne au centime. Ligne perso sur un compte qui porte du LMNP : compte de l'exploitant 108.
