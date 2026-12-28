@@ -49,7 +49,7 @@ const sans = (/** @type {any} */ r, /** @type {string} */ id) => { assert.equal(
 const jamais = (/** @type {any} */ r, /** @type {string} */ id) => { assert.notEqual(r.cases[id].cause, 'ecarts-des-comptes', id); assert.notEqual(r.cases[id].statut, 'juste', id); };
 
 test('cc2-0 : version de la liasse montée ; le grand livre explique chaque compte du notaire', () => {
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-30');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-31');
   const l = journal().comparaison.lignes;
   for (const g of ['635400', '635800', '622700', '678000', '467000']) assert.equal(l.find((/** @type {any} */ x) => x.gl === g).cause, 'explique', g);
 });
