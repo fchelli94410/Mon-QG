@@ -11,6 +11,8 @@ import { JEUX_PLATEFORMES, restesIntermediaires } from '../compta/preuves/journa
 import { RAISONS } from '../compta/preuves/journal-message.js';
 import { VERSION_JOURNAL_LMNP } from '../compta/preuves/journal-lmnp.js';
 import { copie, juste } from './monde-journaux-justes.js';
+/** lot achats-decembre-carte-1 : la partie B (factures de décembre non payées) est jugée dans tests/achats-decembre-carte-1.test.js ; retirée ici */
+const sansLimiteB = (/** @type {any} */ r) => { const raisons = r.raisons.filter((/** @type {any} */ x) => !['factures-de-decembre-non-payees-non-lues', 'factures de décembre non payées non dites'].includes(x.vu)); return { ...r, raisons, validable: !raisons.length && !r.en_attente.nombre, pret: !raisons.length && r.en_attente.nombre > 0 }; };
 
 const req = createRequire(import.meta.url), FORME = req('../config/forme-journaux.json');
 const AN = 2031, CALCUL = 'c'.repeat(64), APRES = `${AN + 1}-01-01`, FIN = `${AN}-12-31`; // inventé
@@ -24,7 +26,7 @@ const ecriture = (source, lignes, date = `${AN}-05-04`) => ({ source, date, orig
 const vide = () => ({ debit: 0, credit: 0, solde: 0, statut: 'prouve', a_prouver: 0 });
 const soldes = (cfg) => Object.entries(cfg.comptes).map(([compte, num]) => ({ compte, num, date: FIN, attendu: 5, journal: 5, egal: true })); // inventé
 /** journal LMNP juste, avec les raisons données */
-function meuble(raisons = [{ code: NOUVEAU }]) {
+function meuble(raisons = [{ code: NOUVEAU }, { code: 'achats-de-decembre-carte-lus' }]) { // lot achats-decembre-carte-1 : achats de carte lus
   const v = juste('lmnp', { ...attenduDe('LMNP', AN, PF.journaux), calcul: CALCUL }), cfg = PF.journaux.lmnp;
   v.calcul = CALCUL;
   v.journal.ecritures = [ecriture('A|r|0', [ligne('512010', 700), ligne('706000', 0, 700)])]; // inventé
@@ -42,7 +44,7 @@ function meuble(raisons = [{ code: NOUVEAU }]) {
 const comparaison = () => { const f = juste('fec-lmnp', { an: AN, calcul: CALCUL }); f.calcul = CALCUL; return f; };
 /** ajoute une ligne au compte d'attente (et le compte à la balance) */
 const au471 = (v, source, causes) => { v.journal.balance['471000'] = vide(); v.journal.ecritures.push(ecriture(source, [ligne('512010', 0, 9), ligne('471000', 9, 0, 'a-prouver', causes)])); }; // inventé
-const M = (journal) => jugerJournal({ entite: 'LMNP', an: AN, jour: APRES, a_jour: true, journal, comparaison: comparaison() }, PF);
+const M = (journal) => sansLimiteB(jugerJournal({ entite: 'LMNP', an: AN, jour: APRES, a_jour: true, journal, comparaison: comparaison() }, PF));
 
 test('cas 1 : seule la limite hors comptes suivis : en attente, sans montant mesuré, validable faux, prêt', () => {
   const r = M(meuble());
@@ -52,7 +54,7 @@ test('cas 1 : seule la limite hors comptes suivis : en attente, sans montant mes
 });
 
 test('cas 2 : une autre raison bloquante (achats de décembre) bloque toujours ; prêt faux', () => {
-  const r = M(meuble([{ code: NOUVEAU }, { code: 'achats-de-decembre-non-lus' }]));
+  const r = M(meuble([{ code: NOUVEAU }, { code: 'achats-de-decembre-non-lus' }])); // ancien code des achats : bloquant
   assert.ok(r.raisons.some((x) => x.vu === 'achats-de-decembre-non-lus'));
   assert.equal(r.validable, false); assert.equal(r.pret, false);
 });
@@ -83,7 +85,7 @@ test('cas 5 : la limite ne s\'additionne jamais comme un montant ; le total rest
   const v = meuble();
   au471(v, `A|${H('a')}|4`, ['nature-non-lue']); // inventé
   const rech = { v: 1, requetes: 'q1', dossiers: true, pages_blanches: false, lignes: [{ id: `A|${H('a')}|4#0`, ligne: H('e'), etat: 'aucune-piece', complet: true, close: true, avec: 0 }] }; // inventé
-  const r = jugerJournal({ entite: 'LMNP', an: AN, jour: APRES, a_jour: true, journal: v, comparaison: comparaison(), recherche: rech }, PF);
+  const r = sansLimiteB(jugerJournal({ entite: 'LMNP', an: AN, jour: APRES, a_jour: true, journal: v, comparaison: comparaison(), recherche: rech }, PF));
   assert.equal(r.en_attente.nombre, 2); assert.equal(r.en_attente.montant, 9); // inventé
   assert.equal(r.en_attente.par_raison.find((x) => x.vu === TEXTE).mesure, false);
   assert.equal(r.pret, true); assert.equal(r.validable, false);
@@ -101,6 +103,6 @@ test('codes et versions : nouveau code non bloquant pour la forme, ancien bloqua
   assert.equal(c.valeurs[NOUVEAU], 'N'); assert.equal(c.valeurs[ANCIEN], 'B');
   assert.ok(c.permanent.includes(ANCIEN) && !c.permanent.includes(NOUVEAU));
   assert.ok(RAISONS.includes(NOUVEAU) && RAISONS.includes(ANCIEN));
-  assert.equal(VERSION_JOURNAL_LMNP, 'journal-lmnp-23');
+  assert.equal(VERSION_JOURNAL_LMNP, 'journal-lmnp-24'); // lot achats-decembre-carte-1 : 23 → 24
   assert.ok(LISTE.journaux.lmnp);
 });

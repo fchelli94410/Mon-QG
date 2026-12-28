@@ -88,6 +88,7 @@ const EXCEPTIONS = {
   'compta/preuves/journal-conciergerie.js': [["'montant_verifie'", 1, 'nom de champ : empreinte des pièces lues']],
   'compta/faits/classement-verdicts.js': [["typeof v.montant_ocr !== 'boolean'", 1, 'verdict sans contrôle : raison à part']],
   'api/_compta_journal_lmnp.js': [["'montant_verifie', 'montant_ocr'", 1, 'noms de champs recopiés vers le journal']],
+  'api/_compta_veille.js': [["'montant_verifie', 'montant_ocr'", 1, 'noms de champs recopiés vers la veille de clôture (lot achats-decembre-carte-1)']],
   'api/_compta_scans.js': [['montant_ocr: true, ocr_par: `lecteur-', 1, 'écriture : montant retrouvé par un lecteur']],
   'api/_compta_fin_table.js': [["montant_verifie: x.statut === 'prouvee'", 1, 'écriture sur une case de liasse']],
   'api/_compta_faits_releves.js': [['montant_verifie: prouve', 1, 'écriture sur un solde de relevé']],
