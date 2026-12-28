@@ -156,6 +156,7 @@ function journalCalcule(e) {
   // Lot FCI-B3-78a-1a : objet ou tableau d'objets (une règle dans un seul objet) ; verifier_gl = le libellé du compte choisi au grand
   // livre du cabinet doit contenir le nom trouvé, sinon « à prouver »
   const Ts = cfg.compte_libelle ? (Array.isArray(cfg.compte_libelle) ? cfg.compte_libelle : [cfg.compte_libelle]) : [];
+  /** @type {Map<string, string | null>} */ const raisonsAvantAttente = new Map(); // lot FCI-34-attente-cg-2 (a1)
   /** @type {Set<string>} */ const naturesPrises = new Set(); // lot FCI-34-471-2 (M3) : natures dont le compte a été pris par une ligne
   for (const T of Ts) for (const l of libres) if ((T.regles || []).includes(l.regle)) {
     // nom entier : bord du libellé ou caractère ni lettre ni chiffre avant et après (« LES 3 MOULINS » ne vaut pas « LES 3 M »)
@@ -180,7 +181,11 @@ function journalCalcule(e) {
         const lib = e.gl && e.gl.totaux && e.gl.totaux[(cfg.correspondance || {})[cs[0]] || cs[0]] ? majuscules(/** @type {any} */ (e.gl.totaux[(cfg.correspondance || {})[cs[0]] || cs[0]]).lib) : '';
         if (!ks.some((x) => T.noms[x] === cs[0] && motEntier(x).test(lib))) aProuverLigne(l, 'nom du tiers absent du libellé du compte au grand livre du cabinet');
       }
-    } else { l.contre = cfg.attente; l.statut = 'a-prouver'; l.raison = cs.length ? `plusieurs tiers dans le libellé (${ks.join(', ')})` : docs.length === 1 ? 'nature du contrat non lue (type de contrat imprimé absent ou hors liste) : compte d\'attente' : RAISON_SANS_TIERS; }
+    } else {
+      // lot FCI-34-attente-cg-2 (a1) : raison de la LIGNE lue juste avant l'écrasement (causes du classement, de la garde des achats et
+      // d'aux_libelle), gardée à part pour poserPiecesAttente ; la première seule (jamais la raison d'un écrasement précédent)
+      if (!raisonsAvantAttente.has(String(l.id))) raisonsAvantAttente.set(String(l.id), l.raison ?? null);
+      l.contre = cfg.attente; l.statut = 'a-prouver'; l.raison = cs.length ? `plusieurs tiers dans le libellé (${ks.join(', ')})` : docs.length === 1 ? 'nature du contrat non lue (type de contrat imprimé absent ou hors liste) : compte d\'attente' : RAISON_SANS_TIERS; }
   }
   // lot FCI-34-471-2 (M3, choix comptable de config/decisions-compta.json sur la prévoyance du gérant) : cotisation au compte d'une nature réglée (prévoyance du gérant) : conditions des
   // art. 62 et 39-1-1° du CGI non prouvées tant que la décision de rémunération ET la 2042 ne sont pas deux FAITS lus (clés « fait:… »
@@ -516,7 +521,7 @@ function journalCalcule(e) {
   // mode « a-comparer » : virement interne non soldé au 31/12 = toutes ses jambes « à prouver », aucune cause déduite
   if (cfg.comparaison === 'a-comparer' && j.controles.virement_interne_solde !== 0) marquerAProuver(j, (x, y) => String(y.compte) === String(cfg.virement_interne), 'virement interne non soldé au 31/12');
   // lot FCI-34-attente-cg-1 : pièce nommée de chaque ligne restée au compte d'attente, après tous les marquages (G3 : raison relue en dernier)
-  poserPiecesAttente(j, lignes, cfg, an);
+  poserPiecesAttente(j, lignes, cfg, an, { origines: raisonsAvantAttente, faits: e.faitsAttente || null });
   // comptes « à prouver » par décision de config (ex. classement d'un compte selon une convention non rangée)
   for (const [c, raison] of Object.entries(cfg.comptes_a_prouver || {})) if (j.balance[c]) { j.balance[c].statut = 'a-prouver'; j.balance[c].raison = raison; }
   // un statut « à prouver » rend ses comptes « à prouver » (même à solde nul ou absents du journal : comparaison)
@@ -627,7 +632,7 @@ export function controlerBanqueCabinet(j, bc, cfg, statuts, fecRange, ouv = [], 
     { texte: `compte de banque ${soldeOk ? 'soldé au 31/12' : 'non soldé au 31/12'}`, ok: soldeOk },
     soldeCapture(j, String(B.compte), capture)
   ];
-  statuts.push({ quoi: 'banque reprise du cabinet', statut: 'a-prouver', raison: `${B.mention} Contrôles : ${ctl.map((c) => c.texte).join(' ; ')}`, leve: texteLeve(B), controles: ctl, recherche_notee: rechercheNotee(B.recherche) });
+  statuts.push({ quoi: 'banque reprise du cabinet', statut: 'a-prouver', raison: `${B.mention} Contrôles : ${ctl.map((c) => c.texte).join(' ; ')}`, leve: texteLeve(B), controles: ctl, recherche_notee: rechercheNotee(B.recherche), recherche: texteRecherche(B.recherche) });
 }
 
 /** lot FCI-34-attente-cg-1 : date AAAA-MM-JJ du calendrier ; un mois ou un jour hors calendrier rend faux, jamais une erreur @param {unknown} d */
@@ -656,7 +661,21 @@ export function rechercheNotee(r) {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
   const x = /** @type {any} */ (r);
   if (!dateReelle(x.date) || x.resultat !== 'non trouvé' || x.candidats_non_lus !== 0 || typeof x.ref !== 'string' || /[;{}]/.test(x.ref)) return false;
+  // lot FCI-34-attente-cg-2 (d) : couverture écrite : « complète » sans limite, ou « partielle » avec ses limites (sources non vues)
+  const lim = (/** @type {any} */ t) => typeof t === 'string' && !!t.trim() && !/[;{}]/.test(t);
+  if (!(x.couverture === 'complète' ? x.limites === undefined || (Array.isArray(x.limites) && !x.limites.length)
+    : x.couverture === 'partielle' ? Array.isArray(x.limites) && x.limites.length > 0 && x.limites.every(lim) : false)) return false;
   return x.ou === 'fichier' ? /^\/mnt\/project-files\/\S+$/.test(x.ref) : x.ou === 'base' ? /^jeu:\S+$/.test(x.ref) : false;
+}
+
+/**
+ * Lot FCI-34-attente-cg-2 (d) : texte de la recherche notée, jamais « non trouvé » seul quand la couverture est partielle (ses limites sont
+ * nommées comme premier endroit où chercher, avis Q4) ; recherche non notée : null. @param {unknown} r @returns {string | null}
+ */
+export function texteRecherche(r) {
+  if (!rechercheNotee(r)) return null;
+  const x = /** @type {any} */ (r);
+  return `recherche du ${x.date} (${x.ou} ${x.ref}) : ${x.resultat}, ${x.couverture === 'partielle' ? `recherche partielle, à voir d'abord : ${x.limites.map((/** @type {string} */ t) => t.trim()).join(', ')}` : 'recherche complète'}`;
 }
 
 /** lot FCI-34-attente-cg-1 : seule raison d'une jambe au compte d'attente qui n'est pas une autre cause : aucun nom de tiers lu (G3) */
@@ -664,7 +683,31 @@ export const RAISON_SANS_TIERS = 'aucun nom de tiers connu dans le libellé (con
 /** entrée lisible de leve_attente : { exercice, regle, cas, papier[, mots][, recherche] } @param {any} x */
 const entreeAttente = (x) => !!x && typeof x === 'object' && !Array.isArray(x) && Number.isInteger(x.exercice) && typeof x.regle === 'string' && !!x.regle.trim()
   && typeof x.cas === 'string' && /^[a-z0-9-]+$/.test(x.cas) && typeof x.papier === 'string' && !!x.papier.trim() && !/[;{}]/.test(x.papier)
-  && (x.mots === undefined || (Array.isArray(x.mots) && x.mots.every((/** @type {any} */ m) => typeof m === 'string' && m.trim())));
+  && (x.mots === undefined || (Array.isArray(x.mots) && x.mots.every((/** @type {any} */ m) => typeof m === 'string' && m.trim())))
+  // lot FCI-34-attente-cg-2 : raisons admises (a2, textes exacts) et pièce trouvée hors base (c, { quoi, ou }) : lisibles ou entrée refusée
+  && (x.raisons_admises === undefined || (Array.isArray(x.raisons_admises) && x.raisons_admises.every((/** @type {any} */ m) => typeof m === 'string' && m.trim())))
+  && (x.trouve === undefined || (!!x.trouve && typeof x.trouve === 'object' && [x.trouve.quoi, x.trouve.ou].every((t) => typeof t === 'string' && t.trim() && !/[;{}]/.test(t))));
+/**
+ * Lot FCI-34-attente-cg-2 (c) : papier et recherche d'une entrée ; pièce trouvée hors base (entrée.trouve) dite « lu » seulement si elle est un
+ * FAIT rangé en base (clé « fait:… » donnée par l'appelant pour le cas de l'entrée, jamais un réglage), sinon « trouvé (<où>), à ranger en
+ * base » et toujours demandée avec le papier. @param {any} e @param {any} faits @returns {{ papier: string, recherche: string }}
+ */
+function pieceTrouvee(e, faits) {
+  const r = /** @type {string} */ (texteRecherche(e.recherche));
+  if (!e.trouve) return { papier: e.papier, recherche: r };
+  const k = faits && typeof faits === 'object' ? faits[e.cas] : null, lu = typeof k === 'string' && /^fait:\S+$/.test(k);
+  const q = e.trouve.quoi.trim();
+  return lu ? { papier: `${e.papier} (${q} lu : ${k})`, recherche: `${r}, ${q} lu : ${k}` }
+    : { papier: `${e.papier}, et ${q} trouvé (${e.trouve.ou.trim()}), à ranger en base`, recherche: `${r}, ${q} trouvé (${e.trouve.ou.trim()}), à ranger en base` };
+}
+/** lot FCI-34-attente-cg-2 (a2) : texte comparé après trim et espaces réduits @param {unknown} t */
+const texteNet = (t) => String(t ?? '').trim().replace(/\s+/g, ' ');
+/**
+ * Lot FCI-34-attente-cg-2 (a2) : raison d'origine « sans autre cause » : vide, texte exact « à prouver », ou texte EXACT d'une raison admise de
+ * l'entrée qui attrape la ligne (jamais un motif ni un début de texte) ; une raison admise qui contient un chiffre (n°, montant, date) est
+ * ignorée (dépôt public : elle ne s'écrit pas en config, la ligne reste bloquante). @param {string | null} r @param {any} e
+ */
+const raisonAdmise = (r, e) => { const t = texteNet(r); return t === '' || t === 'à prouver' || (!!e && (e.raisons_admises || []).some((/** @type {string} */ a) => !/\d/.test(a) && texteNet(a) === t)); };
 /**
  * Lot FCI-34-attente-cg-1 (fiche (b), avis G2, G3, M2) : pièce nommée de chaque ligne de banque restée au compte d'attente, lue dans la liste
  * fermée cfg.leve_attente[<compte d'attente>] (entrées de l'exercice ; règle de classement de la ligne, mots entiers du libellé s'il y en a).
@@ -675,7 +718,7 @@ const entreeAttente = (x) => !!x && typeof x === 'object' && !Array.isArray(x) &
  * : <papier> (recherche non notée) » ajoutée, aucune pièce. Réglage absent ou texte unique : rien. Modifie j.
  * @param {any} j @param {any[]} lignes @param {any} cfg @param {number} an
  */
-export function poserPiecesAttente(j, lignes, cfg, an) {
+export function poserPiecesAttente(j, lignes, cfg, an, { origines = /** @type {Map<string, string | null> | null} */ (null), faits = /** @type {any} */ (null) } = {}) {
   const att = String(cfg.attente), E = cfg.leve_attente ? cfg.leve_attente[att] : null;
   if (!Array.isArray(E)) return;
   const entrees = E.filter(entreeAttente).filter((x) => x.exercice === an);
@@ -686,12 +729,20 @@ export function poserPiecesAttente(j, lignes, cfg, an) {
   for (const { x, l } of cands) {
     const ys = x.lignes.filter((/** @type {any} */ y) => String(y.compte) === att);
     const es = entrees.filter((e) => attrape(e, l));
+    // lot FCI-34-attente-cg-2 (a1 à a3) : ligne attrapée par une entrée dont la raison d'origine (écrasée par « aucun tiers », « plusieurs
+    // tiers » ou « nature du contrat non lue ») n'est pas admise : cette raison redevient le premier segment de sa jambe (autre cause, jugée,
+    // aucune pièce) ; toute autre ligne garde sa raison octet pour octet
+    const id = l ? String(l.id) : null;
+    if (es.length && id !== null && origines && origines.has(id)) {
+      const o = origines.get(id) ?? null;
+      if (!raisonAdmise(o, es.length === 1 ? es[0] : null)) { for (const y of ys) y.raison = y.raison ? `${texteNet(o)} ; ${y.raison}` : texteNet(o); recompter(j); }
+    }
     if (ys.length !== 1 || es.length !== 1 || cands.filter((c) => attrape(es[0], c.l)).length !== 1) continue;
     const y = ys[0], e = es[0];
     if (y.statut !== 'a-prouver' || y.raison !== RAISON_SANS_TIERS || x.pieceManque) continue;
     // relecture 1 (G1) : pièce posée seulement si toutes les autres jambes de l'écriture sont prouvées ou reliées (aucune autre cause avalée)
     const soeursProuvees = x.lignes.every((/** @type {any} */ z) => z === y || z.statut === 'prouve' || z.statut === 'reliee');
-    if (rechercheNotee(e.recherche)) { if (soeursProuvees) x.pieceManque = { cas: e.cas, papier: e.papier, compte: att }; }
+    if (rechercheNotee(e.recherche)) { if (soeursProuvees) x.pieceManque = { cas: e.cas, ...pieceTrouvee(e, faits), compte: att }; }
     else marquerAProuver(j, (xx, yy) => xx === x && yy === y, `pièce qui la lève : ${e.papier} (recherche non notée)`);
   }
 }
