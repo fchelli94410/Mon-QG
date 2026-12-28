@@ -89,8 +89,8 @@
    "piege": true
   },
   {
-   "cas": "Partiel positif, nul ou négatif ; 312 sans montant ; 360 sans montant ; 360 au-dessus du bénéfice",
-   "attendu": "Deux montants ; impôt sans montant « non établi » ; pas de partiel ; 360 dans la liste ; imputation limitée au bénéfice et à la limite légale",
+   "cas": "Partiel positif, nul ou négatif ; 310, 312 et 314 sans montant (le cas des deux sociétés) ; journal absent, déséquilibré ou compte sans case ; 360 sans montant ; 360 au-dessus du bénéfice",
+   "attendu": "Deux montants ; impôt sans montant « non établi » ; départ du résultat comptable brut du journal, dit à prouver ; pas de partiel ; 360 dans la liste ; imputation limitée au bénéfice et à la limite légale",
    "piege": true
   },
   {
@@ -117,7 +117,7 @@
  "avis_avant_code": {
   "relecteur": "agent ad52f5968cade8e4c",
   "verdict": "pro",
-  "avis": "Pro avec les corrections 1 à 8 recopiées avant le code, ce qui est fait : plafond au prorata de la durée, aucun impôt à 0 tiré d'un résultat partiel, 579 et 342 citées, statut des 0 tirés de la borne, groupe intégré non géré, montant unique quand les conditions sont tranchées, taux lus avec refus s'ils manquent. Cas ajoutés à la liste. Un second expert neuf (agent a26c11d3c00a10360) a jugé le texte final « pro » : durée et groupe non lus, exercice de plus de douze mois, repris aussi."
+  "avis": "Pro avec les corrections 1 à 8 recopiées avant le code, ce qui est fait : plafond au prorata de la durée, aucun impôt à 0 tiré d'un résultat partiel, 579 et 342 citées, statut des 0 tirés de la borne, groupe intégré non géré, montant unique quand les conditions sont tranchées, taux lus avec refus s'ils manquent. Cas ajoutés à la liste. Un second expert neuf (agent a26c11d3c00a10360) a jugé le texte final « pro » : durée et groupe non lus, exercice de plus de douze mois, repris aussi. Un troisième (agent a2522109c2abd860d) a jugé « pro » le départ du partiel au résultat brut du journal, 312 et 314 n'ayant pas de montant dans les deux sociétés."
  },
  "controles": {
   "etapes_avant": {
