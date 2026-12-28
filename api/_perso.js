@@ -293,8 +293,8 @@ export function casesPreparees({ an, annee, lmnp = null, gerance = null, aujourd
   // lot imprimes-81-11 : case vue jusqu'à une année seulement (config/efi.json) : un chiffre fourni est transmis à la feuille, qui le refuse ; jamais perdu
   for (const { case: k } of /** @type {any} */ (EFI).perso.lignes.filter((/** @type {any} */ x) => x.jusqu_aux_revenus)) {
     const f = fournis[k];
-    if (!f || !f.montant) continue;
-    if (f.le) deFranck(k, f); else manque(k, `chiffre fourni sans date pour la case ${k} : date à écrire`);
+    if (!f || (typeof f === 'object' && ('montant' in f ? !f.montant : !Object.keys(f).length))) continue; // rien, ou zéro
+    if (f.montant && f.le) deFranck(k, f); else manque(k, `chiffre fourni pour la case ${k} sans date ou mal écrit : montant et date à écrire`);
   }
   // année pas finie : tout est « provisoire », connu au jour du calcul ; recalculé à chaque ouverture, donc juste une fois l'année close
   return { cases, sources, manquants, provisoire: aujourdhui <= `${an}-12-31` ? aujourdhui : null };

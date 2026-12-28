@@ -36,6 +36,15 @@ test('IMP81-11 : après 2024, toute valeur sur DSCA ou DSEA est refusée avec sa
   }
 });
 
+test('IMP81-11 : le verrou seul : feuille 2025 signable, avec le vrai état des imprimés, puis refusée dès que DSCA ou DSEA porte une valeur', () => {
+  const g = (/** @type {any} */ cases) => construireFeuille(EFI, { cases, controles: [] }, { an: 2025, sources });
+  assert.equal(g({ DSAA: 10 }).signable, true, 'jumeau sain');
+  for (const c of ['DSCA', 'DSEA']) for (const v of [20, -20, '1200']) {
+    const x = g({ DSAA: 10, [c]: v });
+    assert.equal(x.signable, false, `${c} ${v}`); assert.equal(x.raisons.length, 1); assert.equal(raison(x, c).length, 1);
+  }
+});
+
 test('IMP81-11 : valeur de l’an dernier (n1) : ligne non proposée après 2024, sans raison ; les autres cases restent comparées', () => {
   const x = f(2025, { DSAA: 10 }, { cases: { DSCA: 20, DSEC: 40 } });
   assert.deepEqual(x.lignes.map((/** @type {any} */ y) => y.case), ['DSAA', 'DSEC']);
@@ -52,6 +61,10 @@ test('IMP81-11 : déclaration préparée de bout en bout : chiffre fourni jamais
   assert.equal(raison(t, 'DSEA').length, 1);
   const s = casesPreparees({ an: 2026, annee: { fournis: { DSCA: { montant: 1200 } } } });
   assert.ok(s.manquants.some((m) => m.case === 'DSCA' && /date/.test(m.texte))); assert.equal(s.cases.DSCA, undefined);
+  for (const v of [1200, '1200', { valeur: 1200, le: '2026-12-08' }]) {
+    const p = casesPreparees({ an: 2026, annee: { fournis: { DSCA: /** @type {any} */ (v) } } });
+    assert.ok(p.manquants.some((m) => m.case === 'DSCA') && !('DSCA' in p.cases), `mal écrit : ${JSON.stringify(v)}`);
+  }
   for (const v of [undefined, {}, { montant: 0, le: '2026-12-08' }, { montant: 0 }, { montant: false }]) {
     const p = casesPreparees({ an: 2026, annee: { fournis: { DSCA: v } } });
     assert.ok(!p.manquants.some((m) => m.case === 'DSCA') && !('DSCA' in p.cases), JSON.stringify(v));
