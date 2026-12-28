@@ -356,7 +356,7 @@
       return `<div class="card pad cp">${tete(c.an_liasse || '')}<div class="cp-x"><b>Calcul à refaire</b></div><div class="s">Raison : ${R.map((x) => ui.esc(x)).join(' ; ')}.</div><div class="s">Les chiffres reviennent après le prochain passage réussi du robot « Journal de banque ».</div></div>`;
     }
     const n = c.compte || {}, total = Number(c.total) || 0, k = (x) => (Number.isInteger(x) ? x : 0);
-    const parts = [['juste', k(n.juste), 'justes'], ['calcul', k(n.calcul), 'sans banque par nature'], ['zero', k(n.zero), 'à 0 sans écriture'], ['aprouver', k(n.a_prouver), 'à prouver']];
+    const parts = [['juste', k(n.juste), 'justes'], ['calcul', k(n.calcul), 'sans banque par nature'], ['zero', k(n.zero), 'à 0 sans écriture'], ['aprouver', k(n.a_prouver), 'à prouver'], ...(k(n.non_due) ? [['nondue', k(n.non_due), 'non à fournir']] : [])]; // non_due : lot liasse-chelsy-ameliorations-1
     const barre = total ? `<div class="cp-bar" role="img" aria-label="${parts.map((p) => `${p[1]} ${p[2]}`).join(', ')}">${parts.filter((p) => p[1]).map((p) => `<i class="cp-${p[0]}" style="flex:${p[1]}"></i>`).join('')}</div>` : '';
     const leg = `<div class="cp-leg">${parts.map((p) => `<span><i class="cp-${p[0]}"></i>${p[1]} ${p[2]}</span>`).join('')}</div>`;
     const eurC = (x) => ui.eur(x / 100);
@@ -383,7 +383,7 @@
     // valeur de l'appli telle que lue : euros arrondis pour un montant, sinon la valeur seule (nombre, coche, date)
     const valeur = (x) => (x.type_valeur && x.type_valeur !== 'montant' ? (x.appli === null || x.appli === undefined ? 'valeur non calculée' : ui.esc(String(x.appli)))
       : (typeof x.appli === 'number' ? ui.esc(ui.eur(x.appli)) : 'montant non calculé'));
-    const TAG = { juste: ['tagg', 'juste'], calcul: ['tagv', 'sans banque par nature'], 'a-prouver': ['tago', 'à prouver'] };
+    const TAG = { juste: ['tagg', 'juste'], calcul: ['tagv', 'sans banque par nature'], 'non-due': ['tagv', 'non à fournir'], 'a-prouver': ['tago', 'à prouver'] }; // non-due : lot liasse-chelsy-ameliorations-1
     const caseH = (x) => {
       const t = TAG[x.etat] || TAG['a-prouver'], ne = Number.isInteger(x.n_ecritures) ? x.n_ecritures : 0;
       const sous = `${valeur(x)} · ${x.etat === 'juste' ? `${ne} écriture${ne > 1 ? 's' : ''}` : ui.esc(x.raison || '')}`;
@@ -393,7 +393,7 @@
       return `<details class="cf-li cp-r" data-cp="${ui.esc(k2)}" data-cp-case="${ui.esc(x.case)}"${ouvertes && ouvertes.has(k2) ? ' open' : ''}><summary>${tete2}</summary><div class="cp-es">${corps(x)}</div></details>`;
     };
     const L = Array.isArray(c.cases) ? c.cases : [];
-    const vus = L.filter((x) => x.etat === 'juste' || x.etat === 'calcul'), ap = L.filter((x) => x.etat === 'a-prouver');
+    const vus = L.filter((x) => x.etat === 'juste' || x.etat === 'calcul' || x.etat === 'non-due'), ap = L.filter((x) => x.etat === 'a-prouver');
     const reste = ap.length ? `<details class="pap-plus cp-plus" data-cp="${ui.esc(`${c.entite}|${c.an_liasse}|a-prouver`)}"${ouvertes && ouvertes.has(`${c.entite}|${c.an_liasse}|a-prouver`) ? ' open' : ''}><summary>Voir les ${ap.length} cases à prouver, avec leur raison</summary>${ap.map(caseH).join('')}</details>` : '';
     return `<div class="card cp"><div class="pad">${tete(c.an_liasse)}<div class="cp-x"><b>${k(n.juste)}</b> justes sur ${total}</div><div class="s">« juste » = une pièce ET une ligne de banque pour chaque écriture de la case</div>${barre}${leg}</div>${vus.map(caseH).join('')}${reste}</div>`;
   }

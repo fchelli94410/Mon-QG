@@ -379,7 +379,8 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   // lot liasse-chelsy-ameliorations-1 : tableau 2033-E non à fournir (compta/faits/non-a-fournir.js : borne de pme, seuil de exige2033E).
   // Appliquée : chaque case du tableau a appli null (jamais 0), statut « juste », non_a_fournir true et sa raison ; elle compte parmi les
   // justes de l'étape 38 ; les totaux 137 et 152 suivent (non dus). La case « comparees » (125) garde son calcul, sa comparaison et son
-  // statut, marquée non due. Refusée ou inactive : aucune case changée, raison dans non_a_fournir.
+  // statut, marquée non due (jamais bloquante à l'étape 38). Aucune case non due n'a de montant repris du cabinet (repris_depose).
+  // Refusée ou inactive : aucune case changée, raison dans non_a_fournir.
   /** @type {Record<string, string>} */ const classes7 = {};
   for (const [k, l] of Object.entries(c.details.resultat || {})) for (const x of /** @type {any[]} */ (l)) if (/^7/.test(String(x.num))) classes7[x.num] = k;
   const naf = nonAFournir({ cfg, journal, liasse, global, pme, regle: reglesEntite && reglesEntite.non_a_fournir, connus, classes7 });
@@ -407,7 +408,9 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
       if (!x) continue;
       const p = liasse && liasse.cases ? liasse.cases[id] : null;
       /** @type {any} */ let rd;
-      if ((/** @type {any} */ (lc).type || 'montant') !== 'montant') rd = { euros: null, repris_raison: 'case non monétaire : pas de reprise' };
+      // relecture du lot liasse-chelsy-ameliorations-1 (MOYEN 1) : case non due (tableau 2033-E non à fournir) : aucun montant du cabinet repris, hors du compteur
+      if (x.non_a_fournir === true) rd = { euros: null, repris_raison: 'case non due (tableau 2033-E non à fournir) : pas de reprise' };
+      else if ((/** @type {any} */ (lc).type || 'montant') !== 'montant') rd = { euros: null, repris_raison: 'case non monétaire : pas de reprise' };
       else if (pas) rd = { euros: null, repris_raison: pas };
       else if (!p) rd = { euros: null, repris_raison: 'case absente de la plaquette lue' };
       else if (!(p.etat === 'imprime' || p.etat === 'vide-ancre') || !Number.isInteger(p.centimes) || /** @type {number} */ (p.centimes) % 100 !== 0) rd = { euros: null, repris_raison: `case de la plaquette ${p.etat} : non reprise` };
@@ -429,7 +432,9 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   const compte = Object.fromEntries(STATUTS_R1.map((s) => [s, Object.values(cases).filter((x) => x.statut === s).length]));
   const compteur = { ...compterCases(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, { statut: x.statut, raison: x.raison || undefined }]))), par_statut: compte, sans_cause: Object.values(cases).filter((x) => x.statut === 'ecart' && !x.cause).length,
     // lot chelsy-c2-compteur : étape 38, justes / en attente d'un papier nommé (liste commune) / bloquantes, sur le journal et le réglage du calcul
-    etape38: compterEtape38(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, { statut: x.statut, raison: x.raison }])), LIASSE_CASES, { journal, comptes_a_prouver: cfg.comptes_a_prouver || {} }) };
+    // relecture du lot liasse-chelsy-ameliorations-1 (MOYEN 3) : une case non due (125 comparée en écart ou à prouver comprise) ne bloque jamais l'étape 38 :
+    // rangée parmi les justes, comme les autres cases du tableau non dû (statut de la case inchangé)
+    etape38: compterEtape38(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, x.non_a_fournir === true ? { statut: 'juste', raison: x.raison } : { statut: x.statut, raison: x.raison }])), LIASSE_CASES, { journal, comptes_a_prouver: cfg.comptes_a_prouver || {} }) };
   if (repris !== null) Object.assign(compteur, { repris_depose: repris });
   const resultat_avant_is = resultatAvantIsPlaquette(cases, journal);
   const impot = statutImpot(cases, cfg, journal, pme, borne, cadre);

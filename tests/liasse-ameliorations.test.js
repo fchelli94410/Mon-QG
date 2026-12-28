@@ -34,7 +34,7 @@ const piece = (/** @type {any} */ o = {}) => ({ capital: 100000, parts: 100, ass
 const JUR = { version_code: VERSIONS.jur, attestation: piece(), statuts: piece({ droits_egaux: 'oui', periode_civile: 'oui' }), a_prouver: [] };
 /** plaquette : toutes les cases imprimées 0, sauf celles données (euros) */
 const plaquette = (/** @type {Record<string, any>} */ o = {}) => ({ cases: Object.fromEntries(LIASSE_CASES.cases.map((c) => { const id = `${c.formulaire}|${c.case}`; return [id, id in o ? (o[id] === null ? { etat: 'absente' } : { etat: 'imprime', centimes: o[id] * 100 }) : { etat: 'imprime', centimes: 0 }]; })), a_prouver: [] });
-const LOYER = { comptes: ['613200'], entree: 'loyer', piece_sha: SHA, bien_corporel: true, plus_de_six_mois: true, sous_location: false, debut: '2013-03-12', fin: null }; // inventé
+const LOYER = { comptes: ['613200'], entree: 'loyer', piece_sha: SHA, bien_corporel: true, plus_de_six_mois: true, sous_location: false, debut: '2011-02-07', fin: null }; // inventé
 const regles = (/** @type {any} */ loyer = LOYER, naf = REGLES_ENTITE.non_a_fournir) => ({ ...REGLES_ENTITE, loyers: { entites: loyer ? { [ENT]: [loyer] } : {} }, non_a_fournir: naf });
 const PIECE = { sha: SHA, effet: `${AN - 4}-01-01` }; // inventé
 const run = (/** @type {any} */ j, /** @type {any} */ o = {}) => casesEntite({ an: AN, cfg: { ...CFG, ...o.cfg }, journal: j, liasse: o.liasse === undefined ? plaquette(o.p) : o.liasse, regles: LIASSE_IS, jur: o.jur === undefined ? JUR : o.jur, entite: ENT, pieces: o.pieces === undefined ? [PIECE] : o.pieces, reglesEntite: o.regles || regles() });
@@ -210,6 +210,35 @@ test('am-naf-10 : compte 7 à prouver en réglage, statut non prouvé d\'un comp
   }
   const j = JN(); j.statuts = [{ quoi: 'frais', statut: AP, raison: 'pièce', comptes: ['627000'] }];
   refuse(run(j, { p: PN, pieces: [] }), /627000|statut/);
+});
+
+test('am-naf-11 : entité à liasse_repris sous le seuil : cases du 2033-E non dues sans montant repris du cabinet, hors du compteur repris_depose', () => {
+  const avec = run(JN(), { p: PN, pieces: [], regles: regles(null), cfg: { liasse_repris: true } });
+  assert.equal(avec.non_a_fournir.applique, true, avec.non_a_fournir.raison);
+  for (const id of IDS_E) {
+    const x = avec.cases[id];
+    assert.equal(x.repris_depose.euros, null, id); assert.match(x.repris_depose.repris_raison, /non due/, id);
+    if (id !== E('125')) assert.deepEqual([x.statut, x.appli], ['juste', null], id);
+  }
+  const repris = Object.values(avec.cases).filter((/** @type {any} */ x) => x.repris_depose && x.repris_depose.euros !== null).length;
+  assert.equal(avec.compteur.repris_depose, repris);
+  // règle inactive (au-dessus du seuil) : reprise du cabinet inchangée sur le 2033-E
+  const v = SEUIL + 100, haut = run(JN(recu('706000', v)), { p: { ...PN, [B('218')]: v / 100 }, pieces: [], regles: regles(null), cfg: { liasse_repris: true } }); // inventé
+  assert.equal(haut.non_a_fournir.inactive, true);
+  assert.equal(haut.cases[E('108')].repris_depose.euros, 0);
+});
+test('am-naf-12 : case 125 non due en écart ou à prouver : jamais bloquante à l\'étape 38', () => {
+  for (const j of [JN(), JN(paye('612000', 1000)), JN(paye('613500', 1000))]) { // inventé
+    const r = run(j, { p: PN, pieces: [], regles: regles(null) });
+    assert.equal(r.non_a_fournir.applique, true, r.non_a_fournir.raison);
+    assert.notEqual(r.cases[E('125')].statut, 'juste');
+    const e = r.compteur.etape38;
+    for (const id of IDS_E) assert.ok(!e.bloquantes_ids.includes(id), id);
+    assert.equal(e.justes + e.en_attente + e.bloquantes, e.total);
+    // règle refusée : 125 reste bloquante comme la recette
+    const k = run(j, { p: { [B('280')]: 6 }, pieces: [], regles: regles(null) });
+    assert.equal(k.non_a_fournir.applique, false); assert.ok(k.compteur.etape38.bloquantes_ids.includes(E('125')));
+  }
 });
 
 // ---------- une seule source ----------

@@ -19,7 +19,8 @@ import { createRequire } from 'node:module';
 const req = createRequire(import.meta.url);
 const DEP = req('../config/liasse-dependances.json');
 const CADRE_C = Object.keys(req('../config/liasse-cadre-c.json').cases).map((k) => `2065|${k}`); // lot is-cadre-c-1 : reprises de cases sans compte, ou options
-export const REGLE_CASES = '« juste » = une pièce ET une ligne de banque pour chaque écriture de la case ; « sans banque par nature » = écriture sans ligne de banque par nature (intérêts courus, extourne, inventaire : calcul ; à-nouveau repris de la clôture de l\'an dernier, lue dans le FEC de l\'exercice précédent ; affectation du résultat prouvée par le procès-verbal), comptée à part, jamais juste ; « à 0 sans écriture » comptée à part ; le reste à prouver, avec sa raison';
+export const REGLE_CASES = '« juste » = une pièce ET une ligne de banque pour chaque écriture de la case ; « sans banque par nature » = écriture sans ligne de banque par nature (intérêts courus, extourne, inventaire : calcul ; à-nouveau repris de la clôture de l\'an dernier, lue dans le FEC de l\'exercice précédent ; affectation du résultat prouvée par le procès-verbal), comptée à part, jamais juste ; « à 0 sans écriture » comptée à part ; case non due (tableau 2033-E non à fournir) comptée à part, jamais juste ; le reste à prouver, avec sa raison';
+const NON_DUE = 'non-due'; // lot liasse-chelsy-ameliorations-1
 
 /** sorte d'erreur → [statut HTTP, phrase montrée à l'utilisateur] */
 export const ERREURS_CASES = {
@@ -136,9 +137,15 @@ async function lireCasesProuvees(s, an, d) {
       const id = idCase(c.formulaire, c.case), x = /** @type {any} */ (cases.get(id)), jeu = casesJeu[id], l = lignesParId.get(id) || {};
       let etat = x.etat, raison = x.raison;
       if (!jeu) { etat = 'a-prouver'; raison = 'case absente du jeu (liste commune changée depuis le calcul) : relancer le robot'; }
+      // lot liasse-chelsy-ameliorations-1 (relecture, MOYEN 2) : case non due (tableau 2033-E non à fournir) : état à part, jamais comptée juste
+      else if (jeu.non_a_fournir === true) {
+        etat = NON_DUE;
+        raison = typeof jeu.raison === 'string' && jeu.raison.startsWith('non à fournir : ') ? jeu.raison
+          : `non à fournir : case non due (tableau 2033-E non à fournir), statut « ${jeu.statut || 'aucun'} » au calcul, comparée à la plaquette comme contrôle seulement${jeu.raison ? ` : ${jeu.raison}` : ''}`;
+      }
       else if (jeu.statut !== 'juste' && jeu.statut !== REPRIS) raison = `statut « ${jeu.statut || 'aucun'} » au calcul de la liasse${jeu.raison ? ` : ${jeu.raison}` : ''}`;
       else if ((etat === 'juste' || etat === 'calcul') && sansCompte.has(id)) { etat = 'a-prouver'; raison = 'une part de la case ne vient d\'aucun compte (corrections fiscales ou résultat fiscal) : pas de pièce ni de banque montrées'; }
-      return { case: id, formulaire: c.formulaire, code: c.case, libelle: c.libelle, etat, raison: sansEmpreinte(raison, noms), appli: l.appli ?? null, type_valeur: l.type_valeur || c.type || 'montant',
+      return { case: id, formulaire: c.formulaire, code: c.case, libelle: c.libelle, etat, raison: sansEmpreinte(raison, noms), appli: l.appli ?? null, type_valeur: l.type_valeur || c.type || 'montant', ...(etat === NON_DUE ? { non_a_fournir: true } : {}),
         n_ecritures: x.ecritures.length, _idx: /** @type {number[]} */ (x.ecritures), _comptes: new Set((jeu && jeu.comptes) || []) };
     });
     const base = { entite: s, an, an_liasse: lu, jeu: actif.cle, journal: jo.cle, a_jour: true, regle: REGLE_CASES };
@@ -155,8 +162,8 @@ async function lireCasesProuvees(s, an, d) {
       });
       return { ...base, ...sortie(c), ecritures, montants: 'centimes (lignes du journal de l\'appli)' };
     }
-    const compte = { juste: 0, calcul: 0, zero: 0, a_prouver: 0 };
-    for (const c of liste) compte[c.etat === 'a-prouver' ? 'a_prouver' : /** @type {'juste' | 'calcul' | 'zero'} */ (c.etat)]++;
+    const compte = { juste: 0, calcul: 0, zero: 0, a_prouver: 0, non_due: 0 };
+    for (const c of liste) compte[c.etat === 'a-prouver' ? 'a_prouver' : c.etat === NON_DUE ? 'non_due' : /** @type {'juste' | 'calcul' | 'zero'} */ (c.etat)]++;
     const reprises = Object.values(casesJeu).filter((/** @type {any} */ c) => c && c.statut === REPRIS).length; // lot reprise-n1-2 : égales, appuyées sur un solde repris ; rangées dans « calcul » ou « à prouver », jamais « juste »
     return { ...base, total: liste.length, compte, reprises, cases: liste.map(sortie), montants: 'appli = euros arrondis de la liasse de l\'appli (valeur telle que lue si la case n\'est pas un montant) ; écritures d\'une case : case=<case>&jeu=<jeu>' };
   } catch (x) {

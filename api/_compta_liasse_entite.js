@@ -15,6 +15,7 @@ import { lignesCadreB } from '../compta/faits/lignes-cadre-b.js';
 import { borneIs } from '../compta/faits/is-bornes.js';
 import { arrondiEuro } from '../compta/preuves/liasse.js';
 import { controleFormat, texteFormat } from '../compta/faits/liasse-format.js';
+import { nomJeuDocuments } from './_compta_faits_documents.js';
 
 /**
  * Lot liasse-chelsy-ameliorations-1 : pièces du loyer de l'entité (config/liasse-entite-regles.json › loyers) : clés des jeux
@@ -24,7 +25,7 @@ import { controleFormat, texteFormat } from '../compta/faits/liasse-format.js';
 async function piecesLoyer(an, E, faits) {
   const entrees = [...new Set(((REGLES_ENTITE.loyers.entites || {})[E] || []).map((/** @type {any} */ x) => String(x.entree)))].sort();
   if (!entrees.length) return { cles: [], pieces: null };
-  const jeux = await Promise.all(entrees.map((id) => faits.jeuActif(`documents-${E.toLowerCase()}-${id}`, an)));
+  const jeux = await Promise.all(entrees.map((id) => faits.jeuActif(nomJeuDocuments(E, id), an)));
   const pieces = jeux.flatMap((j) => (j && j.valeur && j.valeur.complet === true && Array.isArray(j.valeur.docs) ? j.valeur.docs : [])
     .filter((/** @type {any} */ x) => Array.isArray(x.a_prouver) && !x.a_prouver.length && x.annee === String(an))
     .map((/** @type {any} */ x) => ({ sha: String(x.doc).split(':')[1] || '', effet: typeof x.effet === 'string' ? x.effet : null })));
