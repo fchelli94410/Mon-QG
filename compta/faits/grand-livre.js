@@ -21,7 +21,7 @@ const ORIGINES = /** @type {Record<string, string>} */ ({ ouverture: 'à-nouveau
 export const LIMITES = ['La référence est celle du journal : elle ne prouve pas qu’une pièce existe.', 'Changés après la date du calcul, ceux-ci ne sont pas vus : à-nouveaux, journal de banque, tableaux de prêt, plateformes, gérants, conciergerie, autre profil, pièces, réglages de TVA et de taxe de séjour.'];
 /** lot grand-livre-entite-1 : ce que le grand livre d'une société ne contrôle pas (aucune limite propre à la location meublée) */
 export const LIMITES_ENTITE = ['La référence est celle du journal : elle ne prouve pas qu’une pièce existe.', 'Le journal peut dater d’avant un changement de ses sources (classement, relevés, pièces, réglages, code) : aucun contrôle « à recalculer » ici ; la date du calcul est donnée.'];
-const DIT_REPRIS = 'repris de N-1, jamais une preuve';
+export const DIT_REPRIS = 'repris de N-1, jamais une preuve';
 
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 const rang = (/** @type {any} */ e) => (e.origine === 'ouverture' ? 0 : 1);
