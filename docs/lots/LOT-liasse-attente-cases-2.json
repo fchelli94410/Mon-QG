@@ -21,7 +21,7 @@
   "MOYEN 3 de la relecture : compte générique de banque à la ligne 42 de tests/liasse-attente-cases-2.test.js sans la mention « inventé » (cosmétique, lot suivant)."
  ],
  "base": "a1a4d2b4f1a5f38f6620bcc7c225858fb31e7005",
- "relu": "d5171a76cea650926fec2ea16bd837dc0010133f",
+ "relu": "2d9b78c7224bb29764dc5e009fe38e8649710a28",
  "rapport": "docs/lots/LOT-liasse-attente-cases-2-relecture.md",
  "rapport_sha256": "33cccf93c462c168f4b7130095cd0847b47f88e2087f4e950913b84b25df6517",
  "relectures": [
@@ -41,7 +41,7 @@
    "suite": "aucune logique perdue des deux côtés, aucun second calcul ni contrôle retiré, seuls écarts avec la fusion automatique : version 36 et tests de version ; rapport en annexe du rapport du lot (refaire-zero/chelsy/relecture-fusion-envoi-suivant.md)."
   },
   {
-   "relu": "d5171a76cea650926fec2ea16bd837dc0010133f",
+   "relu": "2d9b78c7224bb29764dc5e009fe38e8649710a28",
    "verdict": "pro",
    "graves": 0,
    "moyens": 0,
