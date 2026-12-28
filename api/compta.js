@@ -145,7 +145,7 @@ async function repondre(req, res) {
     if (op === 'facturesbase' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_factures.js')).relireFacturesBase(Number(u.get('an'))));
     if (op === 'taxefaits' && req.method === 'POST' && u.get('base') === '1') return send(res, 200, await (await import('./_compta_faits_taxe.js')).rangerTaxeTva(Number(u.get('an')), { base: true }));
     // lot A77d : journal en partie double LMNP et comparaison au FEC du cabinet (robot « Classement », api/_compta_acces.js) ; codes et nombres seulement
-    if (op === 'journallmnp' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_lmnp.js')).rangerJournalLmnp(Number(u.get('an'))));
+    if (op === 'journallmnp' && req.method === 'POST') return send(res, 200, await (await import('./_factures_etat.js')).avecFactures(await (await import('./_compta_journal_lmnp.js')).rangerJournalLmnp(Number(u.get('an'))), Number(u.get('an')))); // lot factures-etat-1 : puis l'état des factures
     // lot societes-base : calculs d'une société qui lisent seulement la base, donc avant la demande de jeton ; un passage depuis la base envoie
     // l'empreinte de son code, refusée si le serveur n'a pas le même (le passage complet n'en envoie pas)
     if (op === 'societebase' && req.method === 'POST') return send(res, 200, await (await import('./_compta_societe_base.js')).preparerSociete({ an: Number(u.get('an')), entite: u.get('entite'), code: (await corps(req)).code }));

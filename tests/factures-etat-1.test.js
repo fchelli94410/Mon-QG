@@ -1,0 +1,223 @@
+// Lot factures-etat-1 (étape 77, 28/12/2026) : un essai au moins par cas de docs/lancements/LOT-factures-etat-1.json.
+// Vendeurs, dates, montants et numéros inventés.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { facturesEtat, finDuDelai } from '../compta/preuves/factures-etat.js';
+import { joindre } from '../compta/preuves/joindre.js';
+import { avecCodes } from '../compta/preuves/raisons.js';
+import { BIENS_GERES, CLE_FACTURES, INTERMEDIAIRES, PLATEFORMES, avecFactures, rangerFacturesEtat } from '../api/_factures_etat.js';
+import { depotMemoire } from '../api/_pieces.js';
+import { messageJournalLmnp } from '../compta/preuves/journal-message.js';
+
+const AN = 2031;
+let n = 0;
+/** ligne de banque ; jour « 2031-05-07 » */
+const L = (/** @type {string} */ date, /** @type {number} */ montant, libelle = 'CB AUTRE CHOSE', o = {}) => ({ id: `B1|r|${++n}#0`, compte: 'B1', date, libelle, montant, ...o });
+const P = (/** @type {string|null} */ date, montant = 1200, o = {}) => ({ cle: `P${++n}#1`, rang: 1, domaine: 'lmnp', type: 'facture', vendeur: 'Zorbek', date, montant, devise: 'EUR', montant_verifie: true, numero: `N${n}`, empreinte_fichier: `e${n}`, ...o });
+/** relevés sans trou : une ligne tous les vingt jours, de janvier de l'année à juin de la suivante */
+const FOND = (compte = 'B1') => { const r = []; for (let d = Date.UTC(AN - 1, 0, 5); d < Date.UTC(AN + 1, 5, 30); d += 20 * 864e5) r.push(L(new Date(d).toISOString().slice(0, 10), -77, 'CB FOND', { compte, id: `${compte}|f|${++n}#0` })); return r; };
+const lie = (/** @type {any} */ p, /** @type {any[]} */ ls, regle = 'unique') => ({ piece: p.cle, ligne: ls[0].id, ...(ls.length > 1 ? { lignes: ls.map((l) => l.id) } : {}), regle, raison: null, raison_code: null });
+const non = (/** @type {any} */ p, raison_code = 'aucune-ligne-au-montant') => ({ piece: p.cle, ligne: null, regle: null, raison: 'raison du lien', raison_code });
+const banques = (/** @type {any[]} */ lignes, sans = /** @type {number[]} */ ([])) => Object.fromEntries([AN - 1, AN, AN + 1].map((a) => [a, sans.includes(a) ? null : lignes.filter((l) => l.date.startsWith(String(a)))]));
+/** liste entière */
+const liste = (/** @type {any[]} */ pieces, /** @type {any[]} */ liens, /** @type {any[]} */ lignes = [], o = /** @type {any} */ ({})) => facturesEtat({ an: AN, pieces, bases: [{ liens }, { liens: o.suite || [], reportees: o.reportees }], banques: banques([...(o.fond || FOND()), ...lignes], o.sans), plateformes: ['plateo'], geres: ['bien-gere'], intermediaires: [/concierg/i], ...o.e });
+/** état et code d'une seule facture */
+const dit = (/** @type {any} */ p, /** @type {any} */ lien, /** @type {any[]} */ lignes = [], o = {}) => { const x = liste([p], lien ? [lien] : [], lignes, o).lignes[0]; return [x.etat, x.code]; };
+
+test('facture reliée à un débit de l’année : payée, avec sa date et sa ligne', () => {
+  const p = P('2031-05-02'), l = L('2031-05-04', -1200, 'CB ZORBEK'), r = liste([p], [lie(p, [l])], [l]);
+  assert.deepEqual(r.lignes[0], { cle: p.cle, vendeur: 'Zorbek', type: 'facture', date: '2031-05-02', montant: 1200, etat: 'payee', code: 'banque', raison: 'payée le 04/05/2031', paiement: { date: '2031-05-04', montant: 1200, lignes: [l.id], regle: 'unique' } });
+  assert.deepEqual(r.etats, { payee: 1, 'payee-ensuite': 0, 'non-payee': 0, 'a-voir': 0 });
+});
+
+test('facture de décembre payée en janvier : vue, qu’elle soit rangée dans la base de l’année ou dans celle de la suivante', () => {
+  const p = P('2031-12-28'), l = L('2032-01-09', -1200, 'CB ZORBEK');
+  assert.deepEqual(dit(p, non(p, 'fenetre-au-dela-des-lignes'), [l], { reportees: [{ piece: p.cle, lignes: [l.id], regle: 'unique', exercice: AN }] }), ['payee-ensuite', 'banque']);
+  assert.deepEqual(dit(p, null, [l], { suite: [lie(p, [l])] }), ['payee-ensuite', 'banque']);
+  // la vraie façon de relier rend la même chose
+  const suite = avecCodes(joindre([p], [l]));
+  assert.deepEqual(dit(p, null, [l], { suite }), ['payee-ensuite', 'banque']);
+});
+
+test('la même facture dans les deux bases : une seule ligne ; numéros différents : deux ; numéro non lu : à voir', () => {
+  const a = P('2031-12-28', 1200, { numero: 'F-7' }), l = L('2032-01-09', -1200, 'CB ZORBEK');
+  const seule = (/** @type {any} */ b) => { const r = liste([a, b], [non(a)], [l], { suite: [lie(b, [l])] }); return [r.doublons, r.lignes.map((x) => x.etat)]; };
+  assert.deepEqual(seule(P('2031-12-28', 1200, { numero: 'f 7' })), [1, ['payee-ensuite']], 'même numéro');
+  assert.deepEqual(seule(P('2031-12-28', 1200, { numero: null, empreinte_fichier: a.empreinte_fichier })), [1, ['payee-ensuite']], 'même fichier, même rang');
+  assert.deepEqual(seule(P('2031-12-28', 1200, { numero: null, empreinte_fichier: a.empreinte_fichier, rang: 2 }))[0], 0, 'autre pièce du même fichier');
+  assert.deepEqual(seule(P('2031-12-28', 1200, { numero: 'F-8' })), [0, ['a-voir', 'payee-ensuite']], 'deux factures');
+  const b = P('2031-12-28', 1200, { numero: null }), r = liste([a, b], [non(a)], [l], { suite: [lie(b, [l])] });
+  assert.deepEqual(r.lignes.map((x) => x.code), ['doublon-possible', 'doublon-possible']);
+});
+
+test('un débit pour deux factures : comparé à leur somme ; plus petit ou plus grand : à voir', () => {
+  const a = P('2031-05-02', 1000), b = P('2031-05-03', 500), rend = (/** @type {number} */ m, regle = 'ref_paiement') => { const l = L('2031-05-04', m); return liste([a, b], [lie(a, [l], regle), lie(b, [l], regle)], [l]).lignes.map((x) => x.code); };
+  assert.deepEqual(rend(-1500), ['banque', 'banque']);
+  assert.deepEqual(rend(-1400), ['payee-en-partie', 'payee-en-partie']);
+  assert.deepEqual(rend(-1600), ['paiement-plus-grand', 'paiement-plus-grand']);
+  // une facture rangée deux fois ne compte qu'une fois dans la somme
+  const c = { ...a, cle: 'copie#1' }, l = L('2031-05-04', -1500);
+  assert.deepEqual(liste([a, b, c], [lie(a, [l]), lie(b, [l])], [l], { suite: [lie(c, [l])] }).lignes.map((x) => x.etat), ['payee', 'payee']);
+});
+
+test('contrat payé par échéances : toutes ses lignes additionnées ; prélèvement imprimé différent du total : payée', () => {
+  const p = P('2031-04-30', 3000), ls = ['2031-05-05', '2031-06-05', '2031-07-05'].map((d) => L(d, -1000));
+  assert.deepEqual(dit(p, lie(p, ls, 'contrat'), ls), ['payee', 'banque']);
+  assert.deepEqual(dit(p, lie(p, ls.slice(0, 2), 'contrat'), ls), ['a-voir', 'echeancier']);
+  const q = P('2031-05-02', 1200, { preleve_le: '2031-05-20', montant_preleve: 1150 }), l = L('2031-05-20', -1150);
+  assert.deepEqual(dit(q, lie(q, [l], 'prelevement'), [l]), ['payee', 'banque']);
+});
+
+test('gérant : payée, l’année suivante, pour sa part seulement, ou date non lue', () => {
+  const p = P('2031-12-02'), g = (/** @type {any} */ d, o = {}) => dit(p, { piece: p.cle, ligne: null, gerant: { source: 'g', faits: ['f1'], ...o }, regle: 'gerant-1:ligne', raison: null }, [], { e: { datesGerant: new Map([['f1', d]]) } });
+  assert.deepEqual(g('2031-12-05'), ['payee', 'gerant']);
+  assert.deepEqual(g('2031-12'), ['payee', 'gerant'], 'mois du compte rendu');
+  assert.deepEqual(g('2032-01-05'), ['payee-ensuite', 'gerant']);
+  assert.deepEqual(g(null), ['a-voir', 'gerant-sans-date']);
+  assert.deepEqual(g('2031-12-05', { part: 400, reste: 800 }), ['a-voir', 'gerant-part']);
+  const deux = { piece: p.cle, ligne: null, gerant: { source: 'g', faits: ['f1', 'f2'] }, regle: 'gerant-1:acompte-solde', raison: null };
+  assert.deepEqual(dit(p, deux, [], { e: { datesGerant: new Map([['f1', '2031-12-05'], ['f2', '2032-01-05']]) } }), ['a-voir', 'a-cheval']);
+});
+
+test('jamais non payée : plateforme, appel du syndic, bien en gérance, conciergerie', () => {
+  const v = (/** @type {any} */ o) => { const p = P('2031-05-02', 1200, o); return dit(p, non(p)); };
+  assert.deepEqual(v({ vendeur: 'Plateo B.V.' }), ['a-voir', 'plateforme'], 'reconnue par le vendeur, la raison du lien dit autre chose');
+  assert.deepEqual(v({ type: 'appel-fonds' }), ['a-voir', 'appel-fonds']);
+  assert.deepEqual(v({ bien: 'bien-gere' }), ['a-voir', 'bien-en-gerance']);
+  assert.deepEqual(v({ bien_du_dossier: 'bien-gere' }), ['a-voir', 'bien-en-gerance']);
+  assert.deepEqual(v({ vendeur: 'SARL Conciergerie Zorbek' }), ['a-voir', 'intermediaire']);
+  // les réglages du dépôt donnent bien ces trois listes
+  assert.ok(PLATEFORMES.length > 1 && BIENS_GERES.length > 0 && INTERMEDIAIRES.length > 1 && PLATEFORMES.every((x) => /^[a-z]+$/.test(x)));
+});
+
+test('facture qui dit un règlement ou un autre montant à payer : à voir', () => {
+  for (const remarque of ['commande, payé', 'facture acquittée', 'déjà prélevé 10,00', 'net à payer le 03/11', 'échéancier joint', 'dont mensualité de facilités', 'réglée en ligne']) {
+    const p = P('2031-05-02', 1200, { remarque }); assert.deepEqual(dit(p, non(p)), ['a-voir', 'dite-reglee'], remarque);
+  }
+  const p = P('2031-05-02', 1200, { remarque: 'à payer avant le 24/05/2031, non soldable' }); assert.deepEqual(dit(p, non(p)), ['non-payee', 'aucun-paiement'], 'une échéance n’est pas un règlement');
+});
+
+test('un débit possible, avant ou après, même déjà pris, au montant ou au nom du vendeur, de son alias ou de son intermédiaire', () => {
+  const p = P('2031-05-02'), c = (/** @type {any} */ l, o = {}) => dit(p, non(p), [l], o);
+  assert.deepEqual(c(L('2031-03-10', -1200)), ['a-voir', 'debit-au-montant'], 'avant la facture');
+  assert.deepEqual(c(L('2032-02-10', -1200)), ['a-voir', 'debit-au-montant'], 'bien après le délai');
+  assert.deepEqual(c(L('2031-02-10', -1200)), ['non-payee', 'aucun-paiement'], 'trop tôt');
+  assert.deepEqual(c(L('2031-05-10', -900, 'PRLV ZORBEK')), ['a-voir', 'debit-au-vendeur']);
+  assert.deepEqual(c(L('2031-05-10', -900, 'PRLV GRAND KIOSQUE'), { e: { alias: [{ vendeur: 'zorbek', libelle: ['grand kiosque'], source: 'essai inventé, vendeur au nom de banque différent' }] } }), ['a-voir', 'debit-au-vendeur']);
+  const q = P('2031-05-02', 1200, { vendeur: 'Zorbek (via Paylib)' }); assert.deepEqual(dit(q, non(q), [L('2031-05-10', -900, 'PAYLIB EUROPE')]), ['a-voir', 'debit-au-vendeur']);
+  // opération répartie entre deux biens : son total compte aussi
+  const id = 'B1|r|z'; assert.deepEqual(dit(p, non(p), [L('2031-05-10', -700, 'X', { id: `${id}#0` }), L('2031-05-10', -500, 'X', { id: `${id}#1` })]), ['a-voir', 'debit-au-montant']);
+  // débit pris par le ticket du même achat : cité
+  const t = P('2031-05-02', 1200, { type: 'ticket', vendeur: 'Ticket Zorbek' }), l = L('2031-05-03', -1200), x = liste([p, t], [non(p), lie(t, [l])], [l]).lignes[0];
+  assert.deepEqual([x.code, x.piece_citee], ['debit-au-montant', t.cle]); assert.match(x.raison, /03\/05\/2031, déjà relié à Ticket Zorbek du 02\/05\/2031/);
+});
+
+test('facture de janvier : la banque de l’année d’avant est cherchée aussi ; absente = à voir', () => {
+  const p = P('2031-01-10');
+  assert.deepEqual(dit(p, non(p), [L('2030-12-12', -1200)]), ['a-voir', 'debit-au-montant']);
+  assert.deepEqual(dit(p, non(p), [], { sans: [AN - 1] }), ['a-voir', 'banque-avant-absente']);
+  assert.deepEqual(dit(p, non(p)), ['non-payee', 'aucun-paiement']);
+});
+
+test('lien refusé par un doute : à voir avec sa raison ; pièce sans lien calculé : à voir', () => {
+  for (const c of ['ambigu-ref-paiement', 'vendeur-absent-libelle', 'prelevement-aucune-ligne']) { const p = P('2031-05-02'); assert.deepEqual(dit(p, non(p, c)), ['a-voir', `lien-${c}`]); }
+  assert.deepEqual(dit(P('2031-05-02'), null), ['a-voir', 'sans-lien']);
+});
+
+test('montant ou date non lus, autre devise, montant lu par reconnaissance de caractères', () => {
+  const c = (/** @type {any} */ p) => dit(p, non(p));
+  assert.deepEqual(c(P(null)), ['a-voir', 'date-non-lue']); assert.deepEqual(c(P('2031-02-30')), ['a-voir', 'date-non-lue']);
+  assert.deepEqual(c(P('2031-05-02', /** @type {any} */ (null))), ['a-voir', 'montant-non-lu']); assert.deepEqual(c(P('2031-05-02', -1200)), ['a-voir', 'montant-non-lu']);
+  assert.deepEqual(c(P('2031-05-02', 1200, { devise: 'USD' })), ['a-voir', 'autre-devise']);
+  const p = P('2031-05-02', 1200, { montant_verifie: false, montant_ocr: true }), l = L('2031-05-04', -1200);
+  assert.deepEqual(c(p), ['a-voir', 'montant-a-verifier']);
+  const x = liste([p], [lie(p, [l], 'unique+ocr')], [l]).lignes[0]; assert.equal(x.etat, 'payee'); assert.match(x.raison, /reconnaissance de caractères/);
+});
+
+test('facture vérifiée sans aucun débit possible et relevés lus assez loin : non payée, jamais « dette prouvée »', () => {
+  const p = P('2031-12-20'), x = liste([p], [non(p, 'fenetre-au-dela-des-lignes')]).lignes[0];
+  assert.deepEqual([x.etat, x.code], ['non-payee', 'aucun-paiement']); assert.match(x.raison, /n’est pas exclu/);
+});
+
+test('relevés de l’année suivante absents, trop courts, troués ou compte disparu : à voir, compte nommé', () => {
+  const p = P('2031-12-20'), c = (/** @type {any} */ o) => { const x = liste([p], [non(p)], [], o).lignes[0]; return [x.code, x.raison]; };
+  assert.equal(c({ sans: [AN + 1] })[0], 'banque-suivante-absente');
+  const court = c({ fond: FOND().filter((l) => l.date < '2032-02-01') }); assert.equal(court[0], 'releves-trop-courts'); assert.match(court[1], /B1/);
+  const disparu = c({ fond: [...FOND(), ...FOND('B2').filter((l) => l.date < '2032-01-01')] }); assert.equal(disparu[0], 'releves-trop-courts'); assert.match(disparu[1], /B2/);
+  const trou = c({ fond: FOND().filter((l) => l.date < '2032-01-01' || l.date > '2032-02-10') }); assert.equal(trou[0], 'releves-troues'); assert.match(trou[1], /B1/);
+  // un trou bien avant la facture ne gêne pas
+  assert.equal(c({ fond: FOND().filter((l) => l.date < '2031-03-01' || l.date > '2031-06-01') })[0], 'aucun-paiement');
+});
+
+test('délai : le plus tardif de la date plus soixante jours et de l’échéance imprimée', () => {
+  assert.equal(finDuDelai(P('2031-05-02')), '2031-07-01');
+  assert.equal(finDuDelai(P('2031-05-02', 1, { remarque: 'pose, échéance 12/09/2031' })), '2031-09-12');
+  assert.equal(finDuDelai(P('2031-05-02', 1, { remarque: 'à payer avant le 24.05.2031' })), '2031-07-01');
+  const p = P('2031-12-20', 1200, { remarque: 'échéance 20/06/2032' }); assert.deepEqual(dit(p, non(p), [], { fond: FOND().filter((l) => l.date < '2032-04-01') }), ['a-voir', 'releves-trop-courts']);
+});
+
+test('écartées comptées par motif, rien n’est caché, et pièces lues = listées + écartées + doublons', () => {
+  const autres = [...['ticket', 'avoir', 'devis', 'attestation', 'tableau-pret', 'assurance', 'avis-impot', 'autre'].map((type) => P('2031-05-02', 1200, { type })), P('2031-05-02', 1200, { type: null }), P('2031-05-02', 1200, { domaine: null }),
+    P('2031-05-02', 1200, { domaine: 'perso' }), P('2031-05-02', 1200, { domaine: 'soc' }), P('2030-05-02'), P('2032-01-02')], p = P('2031-05-02', 1200, { vendeur: 'Autre Zorbine' });
+  const r = liste([p, ...autres], [non(p)]);
+  assert.deepEqual(r.hors, { 'type-ticket': 1, 'type-avoir': 1, 'type-devis': 1, 'type-attestation': 1, 'type-tableau-pret': 1, 'type-assurance': 1, 'type-avis-impot': 1, 'type-autre': 1, 'sans-type': 1, 'sans-domaine': 1, 'privee-ou-societe': 2, 'autre-annee': 2 });
+  assert.deepEqual([r.lues, r.lignes.length, r.doublons], [15, 1, 0]);
+});
+
+test('deux paiements, ligne introuvable, paiements des deux côtés du 31 décembre, remboursement : à voir', () => {
+  const p = P('2031-12-02'), a = L('2031-12-20', -600), b = L('2032-01-20', -600), c = L('2031-12-05', -1200);
+  assert.deepEqual(dit(p, lie(p, [c]), [c, b], { suite: [lie(p, [b])] }), ['a-voir', 'plusieurs-paiements']);
+  assert.deepEqual(dit(p, lie(p, [c])), ['a-voir', 'ligne-introuvable']);
+  assert.deepEqual(dit(p, lie(p, [a, b], 'contrat'), [a, b]), ['a-voir', 'a-cheval']);
+  assert.deepEqual(dit(p, lie(p, [c]), [c, L('2032-01-10', 1200, 'REMBOURSEMENT')]), ['a-voir', 'remboursement-possible']);
+  assert.deepEqual(dit(p, lie(p, [c]), [c, L('2032-01-10', 1200, 'VIR', { compte: 'B2' })]), ['payee', 'banque'], 'crédit d’un autre compte');
+  assert.deepEqual(dit(p, lie(p, [c]), [c, L('2031-12-01', 1200)]), ['payee', 'banque'], 'crédit d’avant');
+});
+
+test('avoir du même vendeur : à voir, l’avoir est cité', () => {
+  const p = P('2031-05-02'), a = P('2032-01-05', -1200, { type: 'avoir', vendeur: 'ZORBEK SAS' }), x = liste([p, a], [non(p)]).lignes[0];
+  assert.deepEqual([x.code, x.piece_citee], ['avoir-possible', a.cle]);
+});
+
+test('ordre des pièces sans effet ; forme inattendue : erreur, aucune liste', () => {
+  const a = P('2031-05-02'), b = P('2031-06-02', 900), l = L('2031-05-04', -1200), f = FOND(), e = (/** @type {any[]} */ ps) => liste(ps, [lie(a, [l]), non(b)], [l], { fond: f });
+  assert.deepEqual(e([a, b]), e([b, a]));
+  const bon = { an: AN, pieces: [a], bases: [{ liens: [non(a)] }], banques: banques(f) };
+  for (const o of [{ pieces: null }, { pieces: [{}] }, { bases: [] }, { bases: [{}] }, { bases: [{ liens: [], reportees: [{ piece: 'x' }] }] }, { banques: { [AN]: null } }, { banques: { [AN]: [{ id: 'x', compte: 'B1', date: '2031-01-01', montant: 1.5 }] } }]) assert.throws(() => facturesEtat(/** @type {any} */ ({ ...bon, ...o })), /forme inattendue/, JSON.stringify(Object.keys(o)));
+});
+
+/** base d'essai : une facture de décembre rangée en janvier et payée en janvier, une facture sans paiement */
+async function base() {
+  const depot = depotMemoire(), a = P('2031-05-02', 1300), b = P('2031-12-28'), l = L('2032-01-09', -1200, 'CB ZORBEK'), bs = banques([...FOND(), l]);
+  const fichier = (/** @type {number} */ an, /** @type {any} */ p) => depot.etatEcrire(`base-pieces:lmnp:${an}:${p.cle.split('#')[0]}`, { fichier: p.cle.split('#')[0], nom: 'x.pdf', pieces: [p] });
+  await fichier(AN, a); await fichier(AN + 1, b);
+  for (const x of [AN - 1, AN, AN + 1]) await depot.etatEcrire(`base-banque:${x}`, { maj: `m${x}`, lignes: bs[x] });
+  await depot.etatEcrire(`base-liens:${AN}`, { maj: 'l1', liens: [non(a)] }); await depot.etatEcrire(`base-liens:${AN + 1}`, { maj: 'l2', liens: [lie(b, [l])] });
+  return { depot, a, b };
+}
+
+test('rangement : la facture de décembre rangée en janvier est dans la liste de l’année ; nombres seulement au robot', async () => {
+  const { depot, b } = await base(), r = await rangerFacturesEtat(AN, { depot, le: 't1' });
+  assert.deepEqual(r, { ok: true, etats: { payee: 0, 'payee-ensuite': 1, 'non-payee': 1, 'a-voir': 0 }, doublons: 0 });
+  const x = await depot.etatLire(CLE_FACTURES(AN)); assert.equal(x.le, 't1'); assert.equal(x.lignes.find((/** @type {any} */ y) => y.cle === b.cle).etat, 'payee-ensuite');
+  assert.deepEqual(x.sources, { liens: 'l1', liens_suivants: 'l2', banques: [`m${AN - 1}`, `m${AN}`, `m${AN + 1}`] });
+});
+
+test('pannes : ancienne liste gardée, raison rendue, le journal garde son résultat', async () => {
+  const essai = async (/** @type {(d: any) => any} */ casse) => { const { depot } = await base(); await depot.etatEcrire(CLE_FACTURES(AN), { le: 'ancienne' }); await casse(depot); const r = await avecFactures({ ok: true, ecritures: 3 }, AN, { depot }); assert.equal((await depotLu(depot)).le, 'ancienne'); assert.equal(r.ok, true); assert.equal(r.ecritures, 3); return r.factures; };
+  const depotLu = async (/** @type {any} */ d) => d.etat.get(CLE_FACTURES(AN));
+  assert.deepEqual(await essai((d) => { d.etat.delete(`base-liens:${AN}`); }), { ok: false, code: 'liens-absents' });
+  assert.deepEqual(await essai((d) => { d.etat.delete(`base-banque:${AN}`); }), { ok: false, code: 'banque-absente' });
+  assert.deepEqual(await essai((d) => d.etatEcrire(`base-liens:${AN}`, { liens: 'x' })), { ok: false, code: 'forme' });
+  assert.deepEqual(await essai((d) => { d.etatLire = async () => { throw new Error('503'); }; }), { ok: false, code: 'lecture-ratee' });
+  // année suivante absente : liste faite, facture à voir
+  const { depot } = await base(); for (const c of [`base-liens:${AN + 1}`, `base-banque:${AN + 1}`]) depot.etat.delete(c);
+  const r = await rangerFacturesEtat(AN, { depot }); assert.equal(r.ok, true); assert.deepEqual((await depotLu(depot)).lignes.map((/** @type {any} */ x) => x.code), ['banque-suivante-absente', 'sans-lien']);
+});
+
+test('robot : une ligne de nombres ; une liste non faite est dite sans arrêter le passage', () => {
+  const m = (/** @type {any} */ factures) => messageJournalLmnp({ ok: true, factures });
+  assert.deepEqual(m({ ok: true, etats: { payee: 4, 'payee-ensuite': 3, 'non-payee': 2, 'a-voir': 1 } }), { ecart: false, textes: ['factures LMNP : 4 payées, 3 payées l\'année suivante, 2 non payées, 1 à voir'] });
+  assert.deepEqual(m({ ok: false, code: 'forme' }), { ecart: false, textes: ['factures LMNP : liste non faite (forme)'] });
+  assert.deepEqual(messageJournalLmnp({ ok: true }).textes, []);
+});
