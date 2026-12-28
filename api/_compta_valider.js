@@ -13,7 +13,7 @@ import { etatGel } from '../compta/preuves/journal-fige.js';
 import { etatGelLmnp, memesEcritures } from '../compta/preuves/journal-fige-lmnp.js';
 import { jugerJournal } from '../compta/preuves/journal-validable.js';
 import { rechercheRangee } from '../compta/preuves/sans-justificatif-liste.js';
-import { lectureValider } from '../compta/preuves/valider-annee.js';
+import { choixLus, controlesLus, lectureValider } from '../compta/preuves/valider-annee.js';
 import { CLE_CONTROLE, controleLe } from '../compta/preuves/controle-complet.js';
 
 const req = createRequire(import.meta.url), LMNP = 'LMNP';
@@ -45,7 +45,7 @@ function conclureMeuble(an, lus, gel, maintenant) {
   const controle_le = controleLe(lus.controle, { an, calcul: v.calcul, maintenant, jourDe: jourParis });
   const recherche = rechercheRangee(lus.recherche, JUGE)?.resultat ?? null; // rangée avec sa date, que le contrôle du résultat refuse
   const jugement = jugerJournal({ entite: LMNP, an, jour: jourParis(maintenant), a_jour: /** @type {any} */ (controle_le ? true : undefined), journal: v, comparaison: comparaison ?? undefined, recherche });
-  return lectureValider({ entite: LMNP, an, gl, jugement, rechercheLue: recherche !== null, controle_le });
+  return lectureValider({ entite: LMNP, an, gl, jugement, rechercheLue: recherche !== null, controle_le, controles: controlesLus(v, comparaison, an), choix: choixLus(v) });
 }
 
 /** société : même découpe @param {string} E @param {number} an @param {any} o @param {Date} maintenant */

@@ -1,4 +1,4 @@
-// Page « Valider l'année » (lot valider-ecran-1 ; écran 2 de la maquette validée le 28/12/2026) : /valider-annee?e=<entité>&an=<année>.
+// Page « Valider l'année » (lots valider-ecran-1 et 3 ; écrans 2 et 3 de la maquette validée le 28/12/2026) : /valider-annee?e=<entité>&an=<année>.
 // Lecture seule : dit ce qui empêche encore de valider, ou que l'année est validée. Le bouton « Valider » n'a aucune action (lot à part).
 // Tout ce qui se montre vient d'une réponse (règles pures : public/valider-annee-regles.js ; route : api/_compta_valider.js). Refus, panne
 // ou réponse illisible : une phrase, aucun nombre.
@@ -33,15 +33,15 @@
 
   // ——— réponse lue
   function resumeH(v) {
-    const valide = v.etat === 'valide', l = v.lignes, p = l ? R.parts(l) : [];
+    const valide = v.etat === 'valide', pret = v.etat === 'pret', l = v.lignes, p = l ? R.parts(l) : [];
     const barre = l ? `<div class="barre" aria-hidden="true">${p.map((x) => `<i class="${x.couleur}" style="flex:${x.nombre}"></i>`).join('')}</div><ul class="leg">${p.map((x) => `<li><i class="${x.couleur}" aria-hidden="true"></i>${esc(x.dit)}</li>`).join('')}</ul>` : '<p class="gris">Nombre de lignes non mesuré</p>';
-    return `<section class="carte resume"><span class="tag ${valide ? 'v' : 'o'}">${valide ? 'Validée' : 'Brouillon'}</span>${valide ? `<p class="gris">le ${esc(R.jour(v.valide_le))}</p>` : l ? `<p class="n">${l.a_prouver} <small>ligne${l.a_prouver > 1 ? 's' : ''} sans preuve</small></p>` : ''}${barre}${valide ? dateH(v) : ''}</section>`;
+    return `<section class="carte resume"><span class="tag ${valide || pret ? 'v' : 'o'}">${valide ? 'Validée' : pret ? 'Prêt à valider' : 'Brouillon'}</span>${valide ? `<p class="gris">le ${esc(R.jour(v.valide_le))}</p>` : l ? `<p class="n">${pret ? `${R.nombre(l.prouvees)} <small>ligne${l.prouvees > 1 ? 's' : ''} prouvée${l.prouvees > 1 ? 's' : ''} sur ${R.nombre(l.total)}</small>` : `${R.nombre(l.a_prouver)} <small>ligne${l.a_prouver > 1 ? 's' : ''} sans preuve</small>`}</p>` : ''}${barre}${valide ? dateH(v) : ''}</section>`;
   }
   const dateH = (v) => `<p class="gris">Journal calculé le ${esc(R.quand(v.maj))}${v.controle_le ? `<br>Contrôlé en entier le ${esc(R.quand(v.controle_le))}` : ''}</p>`;
   const titreH = (titre, dit, sous = '') => `<div class="groupe"><h2>${esc(titre)}</h2>${dit ? `<span>${esc(dit)}</span>` : ''}${sous ? `<p>${esc(sous)}</p>` : ''}</div>`;
   function raisonH(x, cle) {
     const ouverte = S.ouverte === cle, det = ouverte ? `<dl class="det">${[['Ce qui est contrôlé', x.exige], ['Ce qui est vu', x.vu], ['Où', `${x.ou}, ${x.champ}`]].map(([n, t]) => `<div><dt>${n}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>` : '';
-    return `<button class="l" data-r="${cle}" aria-expanded="${ouverte}"><span><b>${esc(x.texte)}</b></span>${x.nombre === null ? '' : `<span class="nb">${x.nombre}</span>`}<span class="c" aria-hidden="true">›</span></button>${det}`;
+    return `<button class="l" data-r="${cle}" aria-expanded="${ouverte}"><span><b>${esc(x.texte)}</b></span>${x.nombre === null ? '' : `<span class="nb">${R.nombre(x.nombre)}</span>`}<span class="c" aria-hidden="true">›</span></button>${det}`;
   }
   const groupeH = (g) => titreH(g.titre, g.points ? R.points(g) : 'rien', g.points ? g.sous : '') + (g.points ? `<section class="carte">${g.raisons.map((x, i) => raisonH(x, `${g.id}|${i}`)).join('')}</section>` : '');
   function papiersH(v) {
@@ -50,13 +50,21 @@
     const motifs = p.motifs.length ? `<section class="carte">${p.motifs.map((m) => `<div class="l"><span><b>${esc(m.texte)}</b></span><span class="m">${m.nombre ? `${esc(m.nombre)}<small>${esc(m.montant)}</small>` : `<small>${esc(m.montant)}</small>`}</span></div>`).join('')}</section>` : '';
     return `${titreH('Papier attendu', p.tete)}${motifs}${p.dits.map((x) => `<p class="dit">${esc(x)}</p>`).join('')}`;
   }
-  const lienH = (v) => (R.lienGrandLivre(v, ici) ? `<section class="carte"><a class="l" href="/grand-livre?${esc(suite)}"><span><b>Voir le grand livre</b><span class="gris">Tous les comptes, toutes les lignes</span></span><span class="c" aria-hidden="true">›</span></a></section>` : '');
+  /** écran « prêt » : papiers, contrôles lus, effet du bouton */
+  function pretH(v) {
+    const p = R.papiers(v), c = R.choix(v), attendus = p.motifs.length > 0;
+    const motifs = p.motifs.map((m) => `<div class="l"><span><b>${esc(m.texte)}</b><span class="gris">${m.nombre ? `${esc(m.nombre)}, pas prouvée${m.nombre.startsWith('1 ') ? '' : 's'}` : 'Pas prouvé'}</span></span><span class="m">${esc(m.montant)}</span></div>`).join('');
+    const carte = attendus ? `<section class="carte attendu">${motifs}<p>Pas dans une déclaration tant que le papier manque.</p></section>` : '';
+    const controles = v.controles.map((x) => `<li class="${x.juste ? 'ok' : 'so'}">${x.juste ? '<i aria-hidden="true">✓</i>' : ''}<span>${esc(x.texte)}</span></li>`).join('');
+    return `${titreH('Papier attendu', p.tete)}${carte}${[...p.dits, c].filter(Boolean).map((x) => `<p class="dit">${esc(x)}</p>`).join('')}${titreH('Contrôlé par l’appli', '')}<ul class="carte controles">${controles}</ul>${titreH('Ce que fait « Valider »', '')}<section class="carte effet">${R.effet(ici.an).map((x) => `<p>${esc(x)}</p>`).join('')}</section>`;
+  }
+  const lienH = (v) => (R.lienGrandLivre(v, ici) ? `<section class="carte"><a class="l" href="/grand-livre?${esc(suite)}"><span><b>Voir le grand livre</b><span class="gris">${v.etat === 'pret' ? 'À relire avant de valider' : 'Tous les comptes, toutes les lignes'}</span></span><span class="c" aria-hidden="true">›</span></a></section>` : '');
   /** bouton sans action : la validation est un lot à part */
-  const basH = () => `<div class="bas"><button disabled>Valider ${ici.an}</button><p>Possible quand les deux premiers groupes sont vides. Un papier attendu ne bloque pas.</p></div>`;
+  const basH = (v) => `<div class="bas"><button disabled>Valider ${ici.an}</button><p>${v.etat === 'pret' ? 'Le bouton arrive.' : 'Possible quand les deux premiers groupes sont vides. Un papier attendu ne bloque pas.'}</p></div>`;
   const groupesH = (v) => (R.perime(v) ? v.groupes.filter((g) => g.id === 'appli') : v.groupes).map(groupeH).join('');
   function dessiner() {
     const v = S.v, valide = v.etat === 'valide';
-    app.innerHTML = `<main class="page${valide ? ' valide' : ''}"><div id="haut">${haut()}</div>${resumeH(v)}<div id="groupes">${groupesH(v)}</div>${papiersH(v)}<div class="fin">${lienH(v)}${valide ? '' : dateH(v)}</div></main>${valide ? '' : basH()}`;
+    app.innerHTML = `<main class="page${valide ? ' valide' : ''}"><div id="haut">${haut()}</div>${resumeH(v)}${v.etat === 'pret' ? pretH(v) : `<div id="groupes">${groupesH(v)}</div>${papiersH(v)}`}<div class="fin">${lienH(v)}${valide ? '' : dateH(v)}</div></main>${valide ? '' : basH(v)}`;
   }
   /** aucun nombre : la phrase, et de quoi réessayer si cela peut servir */
   function dire(phrase, reessayer = true) {
@@ -72,7 +80,6 @@
       const r = await demander(R.route(ici));
       if (r.statut !== 200) return dire(refus(r), r.statut !== 400);
       S.v = R.lire(r.corps, ici);
-      if (S.v && S.v.etat === 'pret') return dire(R.pret(S.v), false);
       return S.v ? dessiner() : dire('La réponse est illisible.');
     } catch (e) { return dire(/** @type {any} */ (e).message); }
   }
