@@ -25,7 +25,7 @@
    {
     "demande": "Étape 34 (liasse FCI 2025 case par case), donnée par le fil Planifier le 28/12 : le calcul doit exister pour les cases de la 2033-B cadre B (corrections fiscales) par la voie commune aux sociétés à l'IS, sans second calcul.",
     "fait": true,
-    "preuve": "compta/faits/lignes-cadre-b.js (lignesCadreB) appelé par compta/faits/liasse-entite.js, même voie que Chelsy et FCI, aucun second calcul ; réglage config/liasse_is.json › cadre_b ; tests/lignes-cadre-b.test.js 40/40 ; suite ciblée (liasse, chelsy, corrections, fci, cadre, e48, reprise, journal-entite) 1 369/1 369 (TZ=Europe/Paris node --test, 28/12/2026)"
+    "preuve": "compta/faits/lignes-cadre-b.js (lignesCadreB) appelé par compta/faits/liasse-entite.js, même voie que Chelsy et FCI, aucun second calcul ; réglage config/liasse_is.json › cadre_b ; tests/lignes-cadre-b.test.js 40/40 ; suite ciblée (liasse, chelsy, corrections, fci, cadre, e48, reprise, journal-entite) 1369/1369 (TZ=Europe/Paris node --test, 28/12/2026)"
    },
    {
     "demande": "Chaque case a une valeur calculée, ou une ligne « en attente » qui nomme le papier ou le fait manquant ; jamais une raison qui renvoie à un lot (« lot 2b3 », « lot suivant »).",
@@ -271,9 +271,9 @@
    }
   ],
   "pannes": {
-   "reponse_illisible": "tests/lignes-cadre-b.test.js cadre-b-4, cadre-b-24, cadre-b-28, cadre-b-35 : grand livre absent, marqué absent, sans mouvement, déséquilibré ou ligne illisible → aucune ligne à 0, ligne sans montant qui nomme la source partielle ; tests/lignes-cadre-b.test.js 40/40 ; suite ciblée (liasse, chelsy, corrections, fci, cadre, e48, reprise, journal-entite) 1 369/1 369 (TZ=Europe/Paris node --test, 28/12/2026)",
+   "reponse_illisible": "tests/lignes-cadre-b.test.js cadre-b-4, cadre-b-24, cadre-b-28, cadre-b-35 : grand livre absent, marqué absent, sans mouvement, déséquilibré ou ligne illisible → aucune ligne à 0, ligne sans montant qui nomme la source partielle ; tests/lignes-cadre-b.test.js 40/40 ; suite ciblée (liasse, chelsy, corrections, fci, cadre, e48, reprise, journal-entite) 1369/1369 (TZ=Europe/Paris node --test, 28/12/2026)",
    "service_sature": "sans objet : fonction pure sans réseau ni IA, comme le dit la fiche ; la base est lue avant par rangerLiasseEntite, inchangée",
-   "donnee_absente": "tests cadre-b-1 (journal absent → ligne sans montant par case, aucun 0), cadre-b-26 à cadre-b-29 (réglage illisible → erreur au chargement, tests rouges), lignes ou montants illisibles → source partielle sans plantage ; tests/lignes-cadre-b.test.js 40/40 ; suite ciblée (liasse, chelsy, corrections, fci, cadre, e48, reprise, journal-entite) 1 369/1 369 (TZ=Europe/Paris node --test, 28/12/2026)"
+   "donnee_absente": "tests cadre-b-1 (journal absent → ligne sans montant par case, aucun 0), cadre-b-26 à cadre-b-29 (réglage illisible → erreur au chargement, tests rouges), lignes ou montants illisibles → source partielle sans plantage ; tests/lignes-cadre-b.test.js 40/40 ; suite ciblée (liasse, chelsy, corrections, fci, cadre, e48, reprise, journal-entite) 1369/1369 (TZ=Europe/Paris node --test, 28/12/2026)"
   },
   "preuve_de_fin": [
    {
@@ -282,7 +282,7 @@
     "raison": "à voir en base après le passage qui suit la mise en ligne (controle_en_ligne) ; essai hors dépôt sur la forme réelle des données (28/12) : Chelsy 318, 322, 251, 249 à 0, FCI 249 sans montant, somptuaires en 330, 6995 une seule ligne en 350 ; le compte des raisons de lot n'est pas encore fait sur les jeux en base"
    }
   ],
-  "tests": "tests/lignes-cadre-b.test.js 40/40 ; suite ciblée (liasse, chelsy, corrections, fci, cadre, e48, reprise, journal-entite) 1 369/1 369 (TZ=Europe/Paris node --test, 28/12/2026) ; tests/compta-lot51e.test.js 10/10 ; config-sans-montant, regles-reglages-valeurs, compta-lotA51e, A59, A77m, chelsy-don-fait 116/116 ; eslint et tsc sans erreur ; npm test complet non relancé (plus de 10 min) : la recette le relance et bloque sinon",
+  "tests": "tests/lignes-cadre-b.test.js 40/40 ; suite ciblée (liasse, chelsy, corrections, fci, cadre, e48, reprise, journal-entite) 1369/1369 (TZ=Europe/Paris node --test, 28/12/2026) ; tests/compta-lot51e.test.js 10/10 ; config-sans-montant, regles-reglages-valeurs, compta-lotA51e, A59, A77m, chelsy-don-fait 116/116 ; eslint et tsc sans erreur ; npm test complet non relancé (plus de 10 min) : la recette le relance et bloque sinon",
   "retour_arriere": "git revert des commits de code 29e4af09, d2cde143, 2398078 et 327b0ee7 (avec leur propre fiche) : la liasse revient à liasse-entite-23, les cases du cadre B reprennent la raison « lot 2b3 » ; aucune donnée en base réécrite, le jeu suivant est recalculé au passage",
   "controle_en_ligne": "après le prochain passage FCI 2025 et Chelsy 2025, lire en base les jeux de liasse d'entité en lecture seule, sans rien modifier ni envoyer : version liasse-entite-24 ; aucune case du cadre B avec « lot 2b3 » ou « lot C2-3 » hors 346, 356, 360 ; Chelsy 318, 322, 251, 249 à 0 seulement avec les deux sources lues ; somptuaires présent en 330 ; 6995 une seule ligne, en 350 ; FCI 249 sans montant"
  }
