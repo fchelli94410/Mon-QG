@@ -16,7 +16,7 @@ const vide = async () => ({}); // état du serveur vide (etatLire rend {} pour u
 const MAINTENANT = Date.parse('2026-12-06T10:00:00Z');
 const base = (o = {}) => tableauSuivi({ lire: vide, aujourdhui: '2026-12-06', maintenant: MAINTENANT, ...o });
 
-// Comptage indépendant de la matrice (même règle que tests/matrice.test.js)
+// Comptage indépendant de la matrice
 const lignesMatrice = (texte) => texte.split('\n').filter((l) => /^\| [A-Z]+\d+ \|/.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
 
 test('SUI1 : exigences lues dans la vraie matrice, état Code compté ligne par ligne', async () => {

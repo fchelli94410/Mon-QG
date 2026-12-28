@@ -1,5 +1,6 @@
 // DC09 — Résumé et 8 jours de l'ordinateur (cahier § 7 : ECR21 à ECR27, ECR35, ECR38 à ECR40, TAC11 à TAC14 ; C97).
 // Données inventées (base en mémoire), aucun réseau, aucune vraie donnée.
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -174,6 +175,26 @@ test('É9 : la version 8 jours seulement sur un ordinateur d’au moins 1 000 px
   assert.deepEqual(ordre, [...ordre].sort((a, b) => a - b), 'C103 : ordre de la barre');
   assert.match(m.slice(m.indexOf('data-plus')), /Un jour[\s\S]*À savoir[\s\S]*Fait seul[\s\S]*Réglages/, 'C103 : « Plus » pour Un jour, À savoir, Fait seul, Réglages');
   assert.match(m, /data-ajouter-pc>\+ Ajouter/, 'C103 : « + Ajouter » en haut à droite');
+});
+
+test('ECR23, ECR28, ECR29, ECR30, ECR31, ECR32, ECR34, ECR36, ECR41, ECR42, TAC15, TAC16 : gestes et aspect de la version ordinateur (lus dans le code de l’écran)', () => {
+  const lire = (f) => fs.readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
+  const g = lire('huit-glisser.js'), css = lire('huit.css'), h = lire('huit.js'), fi = lire('huit-fiche.js');
+  assert.match(g, /SEUIL = 6, APPUI = 450/, 'ECR23, ECR28 : souris après 6 px, doigt après 450 ms, comme la maquette');
+  assert.match(g, /rotate\(2\.5deg\)/, 'ECR28 : fantôme penché');
+  assert.match(css, /--h8-creme: #F6F5F1/, 'ECR29 : couleurs douces de la maquette');
+  assert.doesNotMatch(css, /#000\b|#000000/, 'ECR29 : jamais de noir');
+  assert.match(h, /data-aller="\$\{v\}"/, 'ECR30 : accès aux onglets sous les nombres');
+  assert.match(css, /\.h8-cartes \{[^}]*overflow-y: auto/, 'ECR31 : les cartes défilent dans la colonne, tête et pied fixes');
+  assert.match(css, /\.h8-planche \{[^}]*overflow-x: auto[^}]*scroll-snap-type/, 'ECR32 : passer d’un jour à l’autre');
+  assert.doesNotMatch(h, /location\.href/, 'ECR34 remplacé par C106 : un rendez-vous ouvre sa fiche (plus Outlook directement)');
+  assert.match(fi, /Ouvrir dans l’agenda/, 'C106 : la fiche d’un rendez-vous porte « Ouvrir dans l’agenda »');
+  assert.match(h, /action: 'glisser'/, 'ECR36 : glisser ne fait que déplacer (date ou place), rien d’autre');
+  assert.match(fi, /Dossier|data-rub/, 'ECR41 : le dossier est nommé dans la fiche');
+  assert.match(css, /\.h8-f-tete \{[^}]*position: sticky/, 'ECR42, C105 : le bouton principal est dans l’en-tête de la fiche, qui reste visible');
+  const rg = fs.readFileSync(new URL('../api/_coeur/regles.js', import.meta.url), 'utf8');
+  assert.match(rg, /protegee/, 'TAC15 : échéance due jamais sortie des 3 premières');
+  assert.equal((rg.match(/export function trierListe/g) || []).length, 1, 'TAC16 : une seule règle de tri, Programme et Mois compris');
 });
 
 test('Relecture DC09 (GRAVE 1, E3) : une échéance de demain, affichée aujourd’hui, posée aujourd’hui ou demain ne change jamais de date', async () => {
@@ -379,6 +400,15 @@ test('C166 : une carte cochée s’archive : elle reste faite, sort des 8 jours 
   await api.agir({ action: 'annuler', id: 't-faite' }, c); await api.agir({ action: 'faite', id: 't-faite' }, c);
   assert.equal((await carte('t-faite')).faite, true, 'recochée : elle se voit de nouveau');
   assert.equal(apres.faites, avant.faites - 1); assert.equal(apres.cochables, avant.cochables - 1);
+});
+
+test('ECR3, ECR12, ECR13 : les études d’écran (ordinateur et téléphone) citent leurs sources et couvrent chaque écran', () => {
+  for (const f of ['AUDIT-ECRANS-AGENDA-2026-12-14.md', 'AUDIT-ECRANS-TELEPHONE-2026-12-14.md']) {
+    const t = readFileSync(new URL('../docs/' + f, import.meta.url), 'utf8');
+    assert.ok((t.match(/https?:\/\//g) || []).length >= 8, f + ' : sources citées');
+    for (const m of ['J\'attends', 'Dossiers', 'Idées', 'WCAG', 'HIG']) assert.ok(t.replaceAll('’', '\'').includes(m), f + ' : ' + m);
+  }
+  assert.match(readFileSync(new URL('../docs/DECISIONS-AGENDA.md', import.meta.url), 'utf8'), /\| C123 \|[^\n]*cette délégation remplace « maquette validée par Franck avant le code » d'ECR12/);
 });
 
 test('C183 (ECR37) : les rendez-vous en tête par défaut ; une tâche posée au-dessus ou un rendez-vous descendu garde sa place ; jamais de changement de jour', async () => {

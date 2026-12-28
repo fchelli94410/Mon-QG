@@ -1,10 +1,10 @@
 {
  "mode_emploi": "Essais retirés par le lot tests-inutiles-1 (28/12/2026), récupérables par git revert. « remplacants » : les essais gardés qui attrapent le plus des mêmes erreurs ; ensemble, les essais gardés les attrapent toutes (sur les erreurs essayées).",
  "nombre": {
-  "texte d’écran": 31,
+  "texte d’écran": 30,
   "doublon": 216,
   "version": 20,
-  "document abandonné": 8
+  "document abandonné": 7
  },
  "retires": [
   {
@@ -2080,16 +2080,6 @@
    "raison": "texte d’écran : cherche des mots ou un style dans le fichier, sans ouvrir l’écran ni lancer de code"
   },
   {
-   "fichier": "tests/huit-jours.test.js",
-   "essai": "ECR23, ECR28, ECR29, ECR30, ECR31, ECR32, ECR34, ECR36, ECR41, ECR42, TAC15, TAC16 : gestes et aspect de la version ordinateur (lus dans le code de l’écran)",
-   "raison": "texte d’écran : cherche des mots ou un style dans le fichier, sans ouvrir l’écran ni lancer de code"
-  },
-  {
-   "fichier": "tests/huit-jours.test.js",
-   "essai": "ECR3, ECR12, ECR13 : les études d’écran (ordinateur et téléphone) citent leurs sources et couvrent chaque écran",
-   "raison": "document abandonné : relit un document, aucun code de l’appli"
-  },
-  {
    "fichier": "tests/inventaire-docs.test.js",
    "essai": "DON2 : brouillon demandé par le bouton quand même préparé, avec la mention (49 h, date absente) ; rien si frais",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
@@ -2673,5 +2663,8 @@
    ],
    "part_essayee": 1.0
   }
+ ],
+ "fichiers_supprimes": [
+  "tests/matrice.test.js"
  ]
 }
