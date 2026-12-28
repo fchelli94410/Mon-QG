@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { libelleParution as libelle2027 } from '../api/_feuille.js';
 
 const racine = new URL('..', import.meta.url).pathname;
@@ -90,6 +91,15 @@ test('IMP81-10 : lignes et codes précis (erreurs qui se compenseraient)', () =>
   const codes = st.DRI.cases.map((/** @type {any} */ c) => c.code);
   for (const c of ['DSAA', 'DSEC', 'DSFC', 'DSFD']) assert.ok(codes.includes(c), c);
   assert.deepEqual(Object.keys(st.DRI.ecarts).sort(), ['DSAE', 'DSCA', 'DSEA', 'DSGA', 'DSGB', 'DSHA', 'DSHB']);
+  // DSTA… : doutes de la seconde lecture dits et levés par la brochure ; chaque code au libellé de groupe le dit
+  for (const c of ['5-3-2', '5-3-3', 'DSTA', 'DSFC', 'brochure']) assert.ok(st.DRI.doutes_leves.includes(c), `doute levé : ${c}`);
+  for (const c of st.DRI.cases) if (['5-3-2', '5-3-3'].includes(c.partie)) assert.match(c.libelle, /libellé du groupe/, c.code);
+  // empreinte des listes lues (chiffres écrits en lettres) : un libellé, un type ou un code changé sans relire le document se voit
+  const lettres = (/** @type {any} */ x) => createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 24).replace(/\d/g, (/** @type {string} */ k) => 'ghijklmnop'[Number(k)]);
+  const vraies = Object.fromEntries(['2086', '3916', 'DRI'].map((x) => [x, lettres([st[x].cases, st[x].a_relire])]));
+  assert.deepEqual(vraies, { 2086: 'lloedcpbnpiefjlhgjcfbjba', 3916: 'mehadacmgbdobbagompgojjn', DRI: 'ieioppfkoifnlfmgaeaepcml' });
+  const change = JSON.parse(JSON.stringify([st.DRI.cases, st.DRI.a_relire])); change[0][60].code = 'DSIZ';
+  assert.notEqual(lettres(change), vraies.DRI, 'panne vue : code changé');
   for (const c of ['DSAE', 'DSCA', 'DSEA']) assert.match(st.DRI.ecarts[c], /non vu dans la notice/);
 });
 
@@ -99,7 +109,9 @@ test('IMP81-10 : « pas encore paru » : adresse officielle dans la raison, date
   for (const n of par('en attente : pas encore paru')) assert.ok(!faute(b[n]), n);
   assert.deepEqual(par('en attente : pas encore paru'), ['2031', '2031-BIS', '2031-BIS-SUITE', '2042', '2042 C', '2042 C PRO', '2042 RICI', '2044', '2065', '2065-bis', '2086', '2572-SD', '2777-SD', '3310-CA3-SD', '3916', '3916-bis'].sort());
   assert.deepEqual(par('en attente : parution inconnue'), ['2033-A', '2033-B', '2033-C', '2033-D', '2033-E', '2033-F', '2033-G', 'DRI']);
-  assert.deepEqual(Object.fromEntries(['2042', '2572-SD', '2031', '2777-SD', '3310-CA3-SD'].map((n) => [n, b[n].date])), { 2042: '26/10/2026', '2572-SD': '24/11/2026', 2031: '04/12/2026', '2777-SD': '17/12/2026', '3310-CA3-SD': '21/12/2026' });
+/** @type {Record<string, string[]>} */ const copies = {}; // les 16 dates de copie, figées : une date avancée sans relire la page se voit
+  for (const n of par('en attente : pas encore paru')) (copies[b[n].date] ||= []).push(n);
+  assert.deepEqual(copies, { '04/12/2026': ['2031', '2031-BIS', '2031-BIS-SUITE', '2065', '2065-bis'], '15/11/2026': ['2086'], '17/12/2026': ['2777-SD'], '21/12/2026': ['2044', '3310-CA3-SD'], '24/11/2026': ['2572-SD'], '24/12/2026': ['3916', '3916-bis'], '26/10/2026': ['2042', '2042 C', '2042 C PRO', '2042 RICI'] });
   assert.match(b['2777-SD'].raison, /édition 01-2026 rangée sert aux paiements de 2026/);
   for (const n of ['2031-BIS', '2031-BIS-SUITE', '2065-bis']) assert.match(b[n].raison, /même PDF que le/, n);
   assert.ok(faute({ ...b['2042'], date: '28/12/2026' }), 'panne vue : date du jour au lieu de la copie');

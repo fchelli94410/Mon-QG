@@ -1500,6 +1500,7 @@
       "seconde_source": "https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/11-bis_decla_fusion_fisc_183a196.pdf",
       "copie_du": "27/12/2026",
       "controle_le": "28/12/2026",
+      "doutes_leves": "parties 5-3-2 et 5-3-3 : la seconde lecture doutait du libellé, pas du code ; ces codes sont imprimés dans la notice et dans la brochure pratique 2026, seul le libellé du groupe est retenu et chaque libellé le dit ; DSTA à DSTD, DSUA, DSUB, DSVA et DSVB : non vus dans le tableau de la partie 4 de la notice, vus dans la partie 5-3-2 et dans la brochure ; DSFC et DSFD : titre de la partie 5-4 contradictoire, code confirmé par le tableau, le corps du texte et la brochure",
       "exclus": "numéros de partie écrits ici avec un tiret à la place du point imprimé ; partie 5-4 : le titre imprime une paire mélangée pour les prestations micro-BIC professionnelles ; le tableau, le corps du texte et la brochure impriment DSFC et DSFD, retenus",
       "cases": [
         {"code": "DSYA", "declarant": 1, "partie": "5-1", "libelle": "Case : revenus soumis aux cotisations des indépendants (LMNP)"},
