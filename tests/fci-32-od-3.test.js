@@ -9,7 +9,7 @@ import { creerFaits, stockageMemoire, cleDoc, cleFait } from '../api/_faits.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
 
 const TEXTES = { nonLu: 'en attente : grand livre du cabinet non lu', regul: 'OD de TVA du cabinet du {date}, pièce {piece}, facture non rapprochée (lot suivant)',
-  sansRegul: 'grand livre lu : aucune OD de TVA hors liquidation ce trimestre ; raison gardée jusqu\'à décision de Franck (lot suivant)' };
+  sansRegul: 'grand livre lu : aucune OD de TVA hors liquidation ce trimestre ; raison gardée jusqu\'à décision du propriétaire (lot suivant)' };
 const TVA = { collectee: [12], deductible: [2], bloquentCollectee: [10, 11, 'sans-regle'], bloquentDeductible: [6, 7, 10, 11, 15, 'sans-regle'], source: 'inventé',
   motifPaiement: 'TVA1-(\\d\\d)(\\d{4})-3310CA3', odCabinetTextes: TEXTES, pieceLiquidation: 'RTVA', comptesCabinet: ['44551', '44562', '44566', '44567', '44571', '44586', '44587'] };
 const SOC = { ventes: { exigibilite: 'encaissements', exigibiliteSource: 'inventé' }, tva: { periodiciteLue: {} }, fec: { premierExercice: 2026 } };

@@ -285,7 +285,7 @@ export function calculerCa3(e) {
 // tva.pieceLiquidation ; AN et DK exclus AVANT la recherche ; sommes directes, jamais par différence ; montants « lu-cabinet », jamais
 // repris dans une case ni un total (CGI art. 287, 271, 269-2-c ; BOI-TVA-DECLA-20-20 ; PCG art. 944-44).
 export const TEXTES_OD_DEFAUT = { nonLu: 'en attente : grand livre du cabinet non lu', regul: 'OD de TVA du cabinet du {date}, pièce {piece}, facture non rapprochée (lot suivant)',
-  sansRegul: 'grand livre lu : aucune OD de TVA hors liquidation ce trimestre ; raison gardée jusqu\'à décision de Franck (lot suivant)' };
+  sansRegul: 'grand livre lu : aucune OD de TVA hors liquidation ce trimestre ; raison gardée jusqu\'à décision du propriétaire (lot suivant)' };
 const JOURNAUX_TVA = new Set(['AC', 'AN', 'CA', 'DK', 'OD', 'VE']);
 const RAISON_DOUTE = 'en attente : plusieurs grands livres, aucun ne fait foi';
 const RAISON_LIQ = 'à prouver : liquidation du cabinet non trouvée ou en double';
