@@ -2,13 +2,13 @@
  "lot": "liasse-cases-d-2",
  "objet": "Étape 34 (liasse FCI 2025) : cases 374, 378, 397, 398, 399, 690 à 693, 780 du 2033-D (pièce nommée, 397 à 0 sans crédit du capital), texte « lot suivant » remplacé (raisons-hors-1)",
  "auteur": "session_01Veurioioo6HnbMKp4TJQF2",
- "relecteur": "a341541e80ffc2b86",
+ "relecteur": "a341541e80ffc2b86 (code) ; a419cd1ef6f71dec2 (fusion avec cases-sans-regle-1)",
  "verdict": "pro",
  "graves": 0,
  "base": "64ba3713d952f723f8ff26ee6211c732cbee0dd5",
- "relu": "15eb6f918eb619056eaa28d5d1765006e6a6e6f3",
+ "relu": "1337bd07198d7ea1f1c218224d0bab161bd6e038",
  "rapport": "docs/lots/LOT-liasse-cases-d-2-relecture.md",
- "rapport_sha256": "136d837884a783f954f53a4565906b46e5ea599517371752736cdd67bb673a0c",
+ "rapport_sha256": "4e5753293c5d8c6530294b1bd2b4716709a065312be99085ff1ff25835fca257",
  "refus": [
   {
    "raison": "avant code, tableau d'origine : avis « non » (182 et 398) puis « non » (TVA chiffrée par 4457 et 44566) ; graves fermés : 182 au fil Recettes, 398 sans 0, aucun montant de TVA ; règle et fiche « pro » (abb8f303be60a8dc1) ; avis avant code donné par l'expert de la règle ; lot liasse-cases-d-1 (relu « pro ») abandonné sans refus : fiche figée avec des numéros longs pris pour des montants privés"
@@ -103,7 +103,7 @@
    }
   ],
   "tests": "tests/liasse-cases-d.test.js 8/8 (échoue sans le code) ; panne de tests/regles-choix.json : cd-2 à cd-5 échouent ; 79 fichiers voisins (liasse d'entité, cases sans règle, déficits, étape 38, cadre C, PME, reprise N-1) : mêmes échecs avant et après (venus d'avant, sans lien : PDF, recette locale) ; tsc sans erreur sur les fichiers du lot ; relecteur : 21/21 ; npm test complet non relancé (plus de 10 min) : la recette le relance et bloque sinon",
-  "fusion": "branche partie de claude/cases-sans-regle-1 (64ba3713) ; fusion de sa version finale avant l'envoi commun, voir ci-dessous",
+  "fusion": "fusion réglée à la main de la branche finie du fil Recettes (b8b8649b, relue « pro ») : a96c0989, relue à part « pro » (a419cd1ef6f71dec2), essais refaits (1337bd07198d7ea1f1c218224d0bab161bd6e038)",
   "retour_arriere": "git revert du lot puis un Classement 2025 : les cases reviennent à « lot suivant » ; aucune donnée d'entrée changée.",
   "controle_en_ligne": "après le prochain Classement 2025 de FCI et de Chelsy : jeu liasse-appli version liasse-entite-31 ; 2033-D 374, 378, 398, 399, 690 à 693, 780 à prouver avec « à lire : » ; 397 juste à 0 ou à prouver avec les comptes nommés ; aucune case 2033-C/D avec « immobilisations, amortissements, provisions : lot suivant » ; lecture seule, rien envoyé"
  }
