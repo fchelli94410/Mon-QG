@@ -1,6 +1,6 @@
 {
   "lot": "grand-livre-page-2",
-  "code": "dbd4aff08bb11a69df4bfa9510cdccf67091183f",
+  "code": "894ef381f65c69b1d33617242c018d2ef209ba03",
   "cas": [
     {
       "cas": "Location meublée, environ 1 800 écritures et 3 800 lignes par an (compté en base le 28/12, 2025 et 2026)",
@@ -50,7 +50,7 @@
     {
       "cas": "« Télécharger »",
       "conforme": true,
-      "resultat": "Fichier de la même route et de la même année ; phrase sur « prouvé » mesurée juste sous les boutons, au-dessus du premier compte, sans défiler, à 390 et 1440 (GLP-E6) ; 400, 503, session finie, page de code, fichier sans date et coupure : phrase, la page lue reste ; 409, ou date du fichier différente : phrase et « Réessayer », plus aucun montant (GLP-E5) ; 403 suit la même voie, pas joué"
+      "resultat": "Fichier de la même route et de la même année ; phrase sur « prouvé » mesurée juste sous les boutons, au-dessus du premier compte, sans défiler, à 390 et 1440 (GLP-E6) ; 400, 503, session finie, page de code, fichier sans date et coupure : phrase, la page lue reste ; 409, ou date du fichier différente : phrase et « Réessayer », plus aucun montant ; relu ensuite en entier, recherche et filtre remis à neuf (GLP-E5) ; 403 joué par le relecteur, pas dans les tests"
     },
     {
       "cas": "Réponse sans montant : jamais calculé, en erreur, à recalculer, illisible, différent de la balance, société sans grand livre, année refusée",
@@ -90,7 +90,7 @@
     {
       "cas": "Adresse sans entité ou sans année, année illisible, entité inconnue ou « perso »",
       "conforme": true,
-      "resultat": "Entité absente : location meublée ; inconnue ou « perso » : refus sans chiffre ; année absente : année en cours ; année illisible : phrase de refus (GLP-8, GLP-E4)"
+      "resultat": "Entité absente : location meublée ; inconnue ou « perso » : refus sans chiffre ; année absente : année en cours ; année illisible : phrase de refus, aucune année en tête (GLP-8, GLP-E4)"
     },
     {
       "cas": "Entrée et sortie de la page",
@@ -105,12 +105,12 @@
     {
       "cas": "Clavier et lecteur d'écran",
       "conforme": true,
-      "resultat": "Au clavier, la première ligne ajoutée a la main (GLP-E1) ; nombre de comptes trouvés annoncé (GLP-E2) ; tous les boutons et liens mesurés à 44 px au moins (GLP-E5, GLP-E6)"
+      "resultat": "Au clavier, la première ligne ajoutée a la main (GLP-E1) ; nombre de comptes trouvés annoncé (GLP-E2) ; tous les boutons et liens mesurés à 44 px au moins, écrans de refus et de session finie compris (GLP-E4, GLP-E5, GLP-E6)"
     },
     {
       "cas": "La réponse commence puis s'arrête en route",
       "conforme": true,
-      "resultat": "En-têtes reçus, corps arrêté, horloge avancée de 22 s : « trop de temps » (GLP-E4)"
+      "resultat": "En-têtes reçus, corps arrêté, horloge avancée de 22 s : « trop de temps » ; connexion fermée au milieu : « ne répond pas » (GLP-E4)"
     },
     {
       "cas": "Montant cherché avec un point de milliers : « 1.200 », seul ou suivi d'une virgule et de deux chiffres",
