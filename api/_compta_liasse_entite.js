@@ -10,6 +10,7 @@ import { casesEntite, VERSION_LIASSE_ENTITE, STATUTS_R1, PHRASE_REPRIS_DEPOSE } 
 import { LIASSE_CASES, FORMULAIRES_LIASSE_IS, idCase } from '../compta/faits/liasse-cases.js';
 import { LIASSE_IS } from './_config.js';
 import { correctionsFiscales } from '../compta/faits/corrections-fiscales.js';
+import { lignesCadreB } from '../compta/faits/lignes-cadre-b.js';
 import { borneIs } from '../compta/faits/is-bornes.js';
 import { arrondiEuro } from '../compta/preuves/liasse.js';
 import { controleFormat, texteFormat } from '../compta/faits/liasse-format.js';
@@ -31,7 +32,9 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
   const journal = jo && jo.valeur ? jo.valeur : null;
   // lots C2-2b3a / 2b3b-1 : lignes des corrections fiscales (entité avec SCI ou don en config, ou produit d'impôt au journal)
   const corr = correctionsFiscales({ an, cfg, journal, sci: sc && sc.valeur ? sc.valeur : null, sciCle: sc ? sc.cle : null });
-  const corrections = (cfg.od && (cfg.od.sci || cfg.od.don)) || corr.lignes.length ? corr : undefined;
+  // lot rf-lignes-1 : lignes du cadre B tirées des comptes (journal de l'appli et grand livre du cabinet), après les lignes existantes ;
+  // toujours présentes : chaque case d'entrée du cadre B a une ligne (montant, 0 prouvé, ou sans montant avec sa raison)
+  const corrections = { lignes: [...corr.lignes, ...lignesCadreB({ journal, existantes: corr.lignes })] };
   // plaquette lue = une seule plaquette rangée et ses cases présentes ; sinon (aucune, deux) : non lue, ses raisons gardées
   const lv = li && li.valeur ? li.valeur : null;
   const lue = !!lv && Array.isArray(lv.docs) && lv.docs.length === 1 && !!lv.cases && Object.keys(lv.cases).length > 0;
@@ -107,6 +110,6 @@ export async function chercherLiasseEntite(an, entite, a, q, faits, cfgE = undef
     ...(repris ? { reprise: { phrase: PHRASE_REPRIS_DEPOSE, cases_reprises: aJour && v.compteur && Number.isInteger(v.compteur.repris_depose) ? v.compteur.repris_depose : null, justes: v.compteur ? v.compteur.justes : null } } : {}),
     impot: v.impot ? { ...v.impot, euros: Number.isInteger(v.impot.centimes) ? arrondiEuro(v.impot.centimes) : null, compte_444: { ...v.impot.compte_444, euros: v.impot.compte_444.centimes === null ? null : arrondiEuro(v.impot.compte_444.centimes) }, ...(aJour ? {} : { perime: true, centimes: null, euros: null, statut: 'a-prouver', texte: null, raison: 'impôt calculé sur un journal ou une plaquette antérieurs : relancer le robot « Journal de banque »' }) }
       : { centimes: null, euros: null, statut: null, raison: `statut de l'IS absent du jeu (calcul d'une autre version : ${v.version_code}) : relancer le robot`, compte_444: null },
-    ...(Array.isArray(v.corrections) ? { corrections: v.corrections.map((/** @type {any} */ l) => ({ ...(l.sci ? { sci: l.sci } : {}), motif: l.motif, case: l.case, appli: l.centimes === null ? null : arrondiEuro(l.centimes), unite: 'euros arrondis', raison: l.raison, ...(aJour ? {} : { perime: true }) })) } : {}), ...(lignes.length > max ? { coupe: `liste coupée à ${max} lignes (nombre sur toutes ; max ≥ ${LIASSE_CASES.cases.length} pour tout voir)` } : {}) });
+    ...(Array.isArray(v.corrections) ? { corrections: v.corrections.map((/** @type {any} */ l) => ({ ...(l.sci ? { sci: l.sci } : {}), motif: l.motif, case: l.case, ...(l.dont ? { dont: l.dont } : {}), appli: l.centimes === null ? null : arrondiEuro(l.centimes), unite: 'euros arrondis', raison: l.raison, ...(aJour ? {} : { perime: true }) })) } : {}), ...(lignes.length > max ? { coupe: `liste coupée à ${max} lignes (nombre sur toutes ; max ≥ ${LIASSE_CASES.cases.length} pour tout voir)` } : {}) });
   return { lignes, enPlus };
 }
