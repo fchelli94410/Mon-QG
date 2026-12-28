@@ -29,5 +29,8 @@ export function exige2033E(chiffreAffaires, moisExercice = 12) {
   // 04/12 (audit 6) : pas d'arrondi avant le prorata (76 250,40 € sur 6 mois = 152 500,80 € sur 12 mois, au-dessus du seuil)
   const ca = caLu(chiffreAffaires), mois = typeof moisExercice === 'number' || (typeof moisExercice === 'string' && moisExercice.trim()) ? Number(moisExercice) : NaN;
   if (!Number.isFinite(mois) || mois < 1 || mois > 24) throw new Error('Durée d’exercice invalide');
-  return (ca * 12) / mois > FISCALITE.formulairesRSI.seuil2033E;
+  // lot liasse-chelsy-ameliorations-1 : seuil absent ou illisible = erreur, jamais « non exigé » (une comparaison à undefined vaut faux)
+  const seuil = FISCALITE.formulairesRSI && FISCALITE.formulairesRSI.seuil2033E;
+  if (typeof seuil !== 'number' || !Number.isFinite(seuil) || seuil <= 0) throw new Error('Seuil du tableau 2033-E absent ou illisible (config/fiscalite.json › formulairesRSI.seuil2033E)');
+  return (ca * 12) / mois > seuil;
 }

@@ -27,29 +27,36 @@ const SOURCE_REPRIS = `${SOURCE_LIB} ; capital du bilan repris des comptes de l'
 const SOURCE_CA = 'chiffre d\'affaires de la société seule (sans les sociétés liées ou partenaires, jugées par la condition groupe ; activité financière ou hors de France non lue) ; CGI art. 219 I-b ; BOI-IS-LIQ-20-10 § 30, 40, 70';
 const SOURCE_GROUPE = 'CGI art. 219 I-b, 223 A ; CE 13/03/2025 n° 481538 ; BOI-IS-LIQ-20-10 § 50 (groupe intégré) ; sociétés partenaires : choix prudent, au-delà de ces textes';
 export const RAISON_GROUPE = 'chiffre d\'affaires à apprécier avec celui des sociétés liées ou partenaires, intégrées fiscalement ou non ; pièce manquante : liste des sociétés qui détiennent un quart ou plus du capital ou des votes de la société ou dont elle en détient un quart ou plus, de celles qui la contrôlent ou qu\'elle contrôle et de celles liées par une même personne physique ou un groupe de personnes agissant de concert, avec leur chiffre d\'affaires de l\'exercice, et absence d\'option d\'intégration fiscale';
-const VENTES = ['210', '214', '218'], AUTRES = '230';
+const VENTES = ['210', '214', '218'], AUTRES = '230', FINANCIERS = '280';
+
+/** défaut d'une case 2033-B pour un calcul en centimes (juste, centimes entiers, jamais négative) ; null si elle est lisible */
+const defautCase = (/** @type {Record<string, { statut: string }>} */ cases, /** @type {Record<string, number>} */ c, /** @type {string} */ k) => {
+  const x = cases[`2033-B|${k}`];
+  return !x || x.statut !== 'juste' ? `case 2033-B ${k} non juste` : !Number.isInteger(c[k]) ? `case 2033-B ${k} sans montant en centimes` : c[k] < 0 ? `case 2033-B ${k} négative` : null;
+};
 
 /**
  * Chiffre d'affaires de la société seule : ventes et services (210, 214, 218) ; les autres produits (230) ne servent que de majorant.
+ * Lot liasse-chelsy-ameliorations-1 (choix liasse-2033e-non-a-fournir) : champ distinct borne2033E, présent sur chaque sortie = ventes
+ * + 230 + 280 (produits financiers 76, 786, 796 : BOI-CVAE-BASE-40 § 70), en centimes, seulement si les cinq cases sont justes, en
+ * centimes entiers et jamais négatives ; sinon centimes null et la raison. Statut et raison du taux réduit inchangés (280 n'y entre pas).
  * @param {{ an?: number, cases: Record<string, { statut: string }>, centimes: Record<string, number> | null, sansDuree: string[] }} o
  */
 function chiffreAffaires({ an, cases, centimes, sansDuree }) {
-  const ap = (/** @type {string} */ raison) => ({ statut: 'a-prouver', raison, source: SOURCE_CA });
+  const c = centimes || {};
+  const nonB = [...VENTES, AUTRES, FINANCIERS].map((k) => defautCase(cases, c, k)).filter(Boolean);
+  // une seule somme : ventes, puis ventes + 230 (majorant du taux réduit), puis + 280 (borne du 2033-E) ; lues seulement quand leurs cases le sont
+  const ventes = VENTES.reduce((t, k) => t + (Number.isInteger(c[k]) ? c[k] : 0), 0), majorant = ventes + (Number.isInteger(c[AUTRES]) ? c[AUTRES] : 0);
+  const borne2033E = nonB.length ? { centimes: null, raison: nonB.join(' ; ') } : { centimes: majorant + c[FINANCIERS], raison: null };
+  const ap = (/** @type {string} */ raison) => ({ statut: 'a-prouver', raison, source: SOURCE_CA, borne2033E });
   const seuil = centimesFiscaux('impotSocietes', 'chiffreAffairesMax'); // absent = erreur qui nomme la règle
   /** @type {string[]} */ const non = [...sansDuree];
   if (!(FISCALITE.impotSocietes.annees || []).includes(Number(an))) non.push(`seuil de chiffre d'affaires non vérifié pour l'exercice ${an} (config/fiscalite.json › impotSocietes.annees)`);
-  const c = centimes || {};
-  for (const k of [...VENTES, AUTRES]) {
-    const x = cases[`2033-B|${k}`];
-    if (!x || x.statut !== 'juste') non.push(`case 2033-B ${k} non juste`);
-    else if (!Number.isInteger(c[k])) non.push(`case 2033-B ${k} sans montant en centimes`);
-    else if (c[k] < 0) non.push(`case 2033-B ${k} négative`);
-  }
+  for (const k of [...VENTES, AUTRES]) { const d = defautCase(cases, c, k); if (d) non.push(d); }
   if (non.length) return ap(non.join(' ; '));
-  const ventes = VENTES.reduce((t, k) => t + c[k], 0);
-  if (ventes > seuil) return { statut: 'non-remplie', raison: 'chiffre d\'affaires de la société seule au-dessus du seuil', source: SOURCE_CA };
-  if (ventes + c[AUTRES] > seuil) return ap('chiffre d\'affaires sous le seuil, mais au-dessus avec les autres produits (case 2033-B 230) : leur nature est à lire');
-  return { statut: 'lue', raison: null, source: SOURCE_CA };
+  if (ventes > seuil) return { statut: 'non-remplie', raison: 'chiffre d\'affaires de la société seule au-dessus du seuil', source: SOURCE_CA, borne2033E };
+  if (majorant > seuil) return ap('chiffre d\'affaires sous le seuil, mais au-dessus avec les autres produits (case 2033-B 230) : leur nature est à lire');
+  return { statut: 'lue', raison: null, source: SOURCE_CA, borne2033E };
 }
 
 /**
