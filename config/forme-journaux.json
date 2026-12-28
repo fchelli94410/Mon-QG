@@ -334,7 +334,7 @@
     ".plateformes.restes[].imprime": {
      "facultatif": true,
      "a_trancher": true,
-     "pourquoi": "le solde imprimé par le gérant n'est comparé nulle part (exigence d6 rouverte) ; null : rien d'imprimé, ne bloque pas"
+     "pourquoi": "le solde imprimé par le gérant n'est comparé nulle part (exigence d6 rouverte) ; null : rien d'imprimé, ne bloque pas ; location meublée : jugé à la place par journal-validable.js (lot intermediaires-papier-1, règle lmnp-gerant-solde-papier)"
     },
     ".ouverture": {
      "plein": true
@@ -738,6 +738,7 @@
     ".gerants.familles[].net_deja",
     ".gerants.familles[].net_ecarte",
     ".gerants.familles[].net_attente",
+    ".gerants.familles[].ouverture_reprise",
     ".gerants.familles[].net_ecrit",
     ".gerants.familles[].partagees",
     ".gerants.familles[].raisons",
