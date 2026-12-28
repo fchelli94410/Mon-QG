@@ -1,0 +1,38 @@
+{
+ "lot": "hors-suivis-a-prouver-1",
+ "objet": "Opérations hors des comptes suivis (réponse de l'exploitant : « on ne peut pas le savoir ») : la raison posée d'office devient une limite listée « à prouver », sans montant, en attente ; jamais prouvée, validable reste faux.",
+ "auteur": "Claude (fil « Refaire l'appli compta de zéro »)",
+ "relecteur": "agent a282a7047e2ea3638 (relecture 1, base..8e1ecbab) ; agent a31fce0de72387d44 (relecture 2, correctif d'essai)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "d1f8faca7239e908181478febd8db053d005d2c9",
+ "relu": "55279dcf552be0c1686c18b50a9dd09e732a5988",
+ "rapport": "docs/lots/LOT-hors-suivis-a-prouver-1-relecture.md",
+ "rapport_sha256": "e3d6ce2e610d266bedc4a6daac06a050facf38432000d47e41cd24a535bfb0eb",
+ "refus": [],
+ "regles_comptables": [],
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun ; recalés sur le nouveau code : tests/compta-lotA77a.test.js (codes du brouillon), tests/compta-lotA77n.test.js et tests/compta-lotA77g1.test.js (version 22 → 23), tests/sans-justificatif-3.test.js (liste des codes, ancien gardé), tests/forme-journaux.test.js (valeurs permises et empreinte), tests/journal-validable.test.js (raisons posées à la main portent la limite) ; tests/journal-validable, attente-raisons-1, intermediaires-papier-1, lmnp-attente-en-face-1 : jugement LMNP passé par sansLimite (tests/monde-journaux-justes.js), qui exige la limite bien rendue et juge le reste comme avant.",
+ "fin": {
+  "points": [
+   {
+    "demande": "Ordre de Planifier 28/12 11 h 50 UTC : « commence par les opérations hors comptes suivis… à prouver, sans lui redemander. La raison posée d'office devient une ligne listée, qui dit ce qui n'a pas pu être vu, sans montant. Une vraie dépense hors comptes déjà connue par un papier garde sa propre raison. »",
+    "fait": true,
+    "preuve": "tests/hors-suivis-a-prouver-1.test.js cas 1 à 6 et panne, 8/8 ; compta/preuves/journal-lmnp.js pose le nouveau code (tests/compta-lotA77a.test.js)."
+   },
+   {
+    "demande": "Limites du 11 h 45 UTC : lignes à part jamais dites prouvées, nombre montré, validation = clic de l'exploitant, une ligne à part empêche l'envoi, un seul mécanisme, un test bloquant par limite.",
+    "fait": true,
+    "preuve": "validable faux, prêt vrai, en_attente nombre 1 montant 0 mesure false (cas 1, cas 5) ; même mécanisme en_attente que le papier attendu ; validable lu seul par journal-fige et journal-corrections (relecture 1)."
+   },
+   {
+    "demande": "Mise en ligne",
+    "fait": false,
+    "raison": "attend le oui de l'exploitant demandé par le coordinateur ; puis recalcul LMNP 2025 et controle_en_ligne."
+   }
+  ],
+  "cas": "docs/essais/LOT-hors-suivis-a-prouver-1.json : 6 cas réels et 3 pannes conformes.",
+  "controle_en_ligne": "Après mise en ligne et recalcul LMNP 2025 : lire base-journal-lmnp:2025 en lecture seule ; attendu version journal-lmnp-23, raison operations-hors-comptes-suivis-a-prouver présente, ancien code absent ; rien modifié ni envoyé."
+ }
+}
