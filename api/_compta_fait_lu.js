@@ -23,7 +23,9 @@ export async function noterFaitLu(q, { base = stockageQgEtat(), porte = porteEcr
   const a = q && q.a, b = q && q.b;
   const f = fusionnerLectures(a, b, maintenant);
   if (!f.ok) return { erreur: `rien rangé : ${f.raison}` };
-  if (!entites.includes(a.entite)) return { erreur: `rien rangé : entité inconnue (${entites.join(', ')})` };
+  // lot constat-pages-1 : la location meublée (lmnp) seulement pour les pages vues à l'œil
+  const permises = a.sorte === 'pages-vues' ? [...entites, 'lmnp'] : entites;
+  if (!permises.includes(a.entite)) return { erreur: `rien rangé : entité inconnue (${permises.join(', ')})` };
   const emp = a.fichier.empreinte, id = String(a.fichier.id || '');
   if (!id || id !== String(b.fichier.id || '')) return { erreur: 'rien rangé : identifiant du fichier absent ou différent entre les deux lectures' };
   const lus = await base.lire([clePiece(emp), CLE_TEXTE + emp]);
@@ -37,7 +39,7 @@ export async function noterFaitLu(q, { base = stockageQgEtat(), porte = porteEcr
   const refus = [['A', a], ['B', b]].flatMap(([n, l]) => controlerLectureCitee(l, texte).map((x) => `lecture ${n} : ${x}`));
   if (refus.length) return { erreur: `rien rangé : ${refus.join(' ; ')}`.slice(0, 1500) };
   const ensemble = (/** @type {string} */ k) => [...new Set([a[k], b[k]].filter(Boolean))].join(' | ');
-  const fait = { ...f.fait, citations: marquerColonnes(f.fait.citations), texte_verifie: texte !== null && colonnesSures(a, texte) && colonnesSures(b, texte),
+  const fait = { ...f.fait, citations: marquerColonnes(f.fait.citations), texte_verifie: a.sorte !== 'pages-vues' && texte !== null && colonnesSures(a, texte) && colonnesSures(b, texte),
     ...(ensemble('reste_a_prouver') ? { reste_a_prouver: ensemble('reste_a_prouver') } : {}), ...(ensemble('limite') ? { limite: ensemble('limite') } : {}) };
   const cle = /** @type {string} */ (cleFaitEnregistre({ entite: a.entite, exercice: a.exercice, sorte: a.sorte, empreinte: emp }));
   await porte();

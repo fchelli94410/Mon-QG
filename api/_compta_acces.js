@@ -25,6 +25,7 @@ export const ACCES_COMPTA = Object.freeze({
   documentsfaits: JOURNAL, documents: JOURNAL, // lot FCI-31b-1 : relevés de factures d'une entité en faits (liste + rangement), robot « Journal de banque »
   avisfaits: JOURNAL, // action 39 (21/12/2026) : avis d'impôt de l'exercice en faits, robot « Journal de banque » (compta/preuves/avis.mjs)
   mailspieces: CLASSEMENT, mailpj: CLASSEMENT, basebanque: CLASSEMENT, piecesrobot: CLASSEMENT, liassejuge: CLASSEMENT,
+  pagesvues: CLASSEMENT, // lot constat-pages-1 : pages vues à l'œil (api/_compta_pages_vues.js), lecture seule
   scansrobot: CLASSEMENT, // action 14 : scans lus par deux lecteurs (api/_compta_scans.js)
   cacherobot: CLASSEMENT, // lot « robot incrémental » : mémoire du robot « Classement » (api/_compta_cache_robot.js)
   recherchepapier: CLASSEMENT, // lot SJ-2b : résultat final de la recherche des papiers (api/_compta_recherche.js)
