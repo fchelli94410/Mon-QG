@@ -18,7 +18,7 @@ import { impotsPayes } from './impots-payes.js';
 import { creditsPaypal } from './paypal-lien.js';
 import { comptePiece, contextePieces, erreursComptesPieces } from './compte-piece.js';
 import { attenteParCause, chargesParStatut, erreursSansJustificatif, jugeDecisions } from './sans-justificatif.js';
-import { jugeVirements } from './virements-internes.js';
+import { jugeVirements, PLUSIEURS } from './virements-internes.js';
 import { PREFIXE_EXTOURNE, REGLEMENT, est408 } from './extournes-ouverture.js';
 import { codePieceAttendue } from './causes-pieces.js';
 import { achatAEcrire, codesAchatsDecembre, motifAchat } from './veille-cloture.js';
@@ -26,7 +26,7 @@ import { achatAEcrire, codesAchatsDecembre, motifAchat } from './veille-cloture.
 const req = createRequire(import.meta.url);
 /** @type {any} */ const ENTITES = req('../../config/journal-entites.json'), CONFIG = ENTITES.lmnp;
 /** @type {string} */ const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-24'; // lot achats-decembre-carte-1 : achats de carte de décembre (24) ; lot hors-suivis-a-prouver-1 : opérations hors comptes suivis à prouver (23) ; lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant hors de « deja » ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente ; lot g4-verdicts-1 : causes des lignes « pièce attendue »
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-25'; // lot virements-2026-1 : référence, banque nommée, virements rendus (25, fusion) ; lot achats-decembre-carte-1 : achats de carte de décembre (24) ; lot hors-suivis-a-prouver-1 : opérations hors comptes suivis à prouver (23) ; lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant hors de « deja » ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente ; lot g4-verdicts-1 : causes des lignes « pièce attendue »
 /** lot A77g1 : ligne de charge sur un compte crédité par une extourne d'ouverture encore à prouver */
 const CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 const CODE = /^[A-Z0-9]{2,6}$/;
@@ -153,12 +153,29 @@ function reserveRegle(/** @type {any} */ liste, /** @type {string} */ regle) {
   return l.length === 1 && texte(l[0].reserve) ? l[0].reserve : illisible;
 }
 
+/** virements internes jugés avec les débits « pièce attendue » qu'une annulation peut rendre ; paire gardée seulement si le verdict du débit la dit aussi, sinon aucune des deux lignes */
+function virementsDuJournal(/** @type {any} */ { internes, attendus, verdicts, cfg, regles }) {
+  const v = jugeVirements({ lignes: [...internes, ...attendus.map((/** @type {any} */ y) => ({ ...y, statut: undefined }))], delai: cfg.delai_virement_jours, reglages: cfg.virements_internes, regles }), rendus = new Set(), refuses = new Set();
+  for (const d of attendus) {
+    const c = v.couples.get(d.id); if (c === undefined) continue;
+    const vs = verdicts && verdicts.ok ? verdicts.parLigne.get(`${d.id}#0`) || [] : [];
+    if (d.statut === 'annulee' && vs.length === 1 && vs[0].virement_rendu === true && String(vs[0].contrepartie) === `${c}#0`) { rendus.add(d.id); rendus.add(c); } else { refuses.add(d.id); refuses.add(c); }
+  }
+  return { ...v, sort: new Map([...v.sort].filter(([id]) => !refuses.has(id))), rendus };
+}
+
 /** contrepartie d'une unité classée (ligne entière ou achat de carte) : { contre, prouve, raison, lib } */
 function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   const { cfg, regles, prets, quotes, verdicts, unites, virements, blocage, extournees } = x, debit = u.montant < 0;
   const aJustifier = (/** @type {string} */ raison) => ({ contre: cfg.attente, prouve: false, raison, lib: A_JUSTIFIER });
   const vs = verdicts && verdicts.ok ? verdicts.parLigne.get(String(u.id)) || [] : [], v = vs.length === 1 ? vs[0] : null;
   if (u.statut === 'a-prouver') return aJustifier(u.raison || 'à prouver selon le classement');
+  // lot virements-2026-1 : pièce venue de l'année d'avant, de la location ou privée ; reprise depuis en N-1, elle ne prouve plus cette ligne
+  const avantDe = (/** @type {any} */ c) => (x.pieces.parCle && x.pieces.parCle.get(String(c))) || [];
+  if (v && Array.isArray(v.reportees) && v.reportees.some((/** @type {any} */ c) => avantDe(c).length !== 1)) return aJustifier('facture de l\'année d\'avant introuvable ou en double : pièce à relier');
+  // lot virements-2026-1 : virement rendu par la banque ; les deux lignes au compte d'attente, ou aucune (paire refaite ici, égale au verdict)
+  const face = virements.couples.get(String(u.id).replace(/#0$/, '')), rendu = virements.rendus.has(String(u.id).replace(/#0$/, ''));
+  if (rendu && u.statut === 'annulee') return { contre: cfg.attente, prouve: true, raison: null, lib: 'Opération annulée', annule: `${face}#0` };
   if (u.statut === 'annulee') {
     const o = v && v.verdict === 'annule' ? unites.get(String(v.contrepartie)) : null;
     const os = o ? verdicts.parLigne.get(String(o.id)) || [] : [];
@@ -189,8 +206,8 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
     const sort = virements.sort.get(String(u.id).replace(/#0$/, ''));
     if (sort === 'paire') return { contre: cfg.virement_interne, prouve: true, raison: null, lib: 'Virement entre comptes suivis' };
     if (sort === 'livret') return { contre: cfg.exploitant, prouve: true, raison: null, lib: 'Virement avec un livret de l\'exploitant' };
-    if (sort === 'annule') return { contre: cfg.attente, prouve: true, raison: null, lib: 'Opération annulée' };
-    return { contre: cfg.exploitant, prouve: false, raison: virements.raison || 'virement interne : compte en face absent', lib: 'Virement interne' };
+    if (sort === 'annule') return { contre: cfg.attente, prouve: true, raison: null, lib: 'Opération annulée', ...(rendu ? { annule: `${face}#0` } : {}) };
+    return { contre: cfg.exploitant, prouve: false, raison: virements.raison || (virements.doutes.has(String(u.id).replace(/#0$/, '')) ? PLUSIEURS : 'virement interne : compte en face absent'), lib: 'Virement interne' };
   }
   if (k.type === 'pret') {
     const p = prets.get(k.pret);
@@ -202,6 +219,10 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   }
   if (k.type === 'intermediaire') return Object.hasOwn(cfg.intermediaires, k.source) ? { contre: cfg.intermediaires[k.source], prouve: false, raison: 'relevé de l\'intermédiaire à lettrer', lib: null, aLettrer: true } : aJustifier('intermédiaire sans compte');
   if (k.type !== 'lmnp' || !k.compte) return aJustifier('règle sans compte');
+  // lot virements-2026-1 : facture venue de l'année d'avant ; datée hors de l'exercice : jamais une charge de l'année
+  for (const c of v && Array.isArray(v.reportees) ? v.reportees : []) {
+    if (!String(avantDe(c)[0].date ?? '').startsWith(`${x.an}-`)) return aJustifier('facture datée d\'un autre exercice : charge ou dette à trancher');
+  }
   /** @type {string[]} */ const raisons = [];
   if (blocage && /^[267]/.test(k.compte)) raisons.push(blocage);
   if (extournees.has(String(k.compte))) raisons.push(CHARGE_EXTOURNEE);
@@ -375,6 +396,7 @@ function construire(/** @type {any} */ e) {
   const regles = new Map(cfgClassement.regles.map((/** @type {any} */ r) => [r.id, r]));
   const unites = new Map([...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : u.parts || [])).map((x) => [String(x.id), x]));
   const internes = jugees.filter(({ u }) => u.entiere && u.entiere.type === 'interne' && coherent(u.entiere, regles.get(u.entiere.regle))).map(({ l, u }) => ({ id: cleDe(l), compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, regle: u.entiere.regle }));
+  const virements = virementsDuJournal({ internes, attendus: jugees.filter(({ l, u }) => l.montant < 0 && u.entiere && u.entiere.type === 'piece').map(({ l, u }) => ({ id: cleDe(l), compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, regle: u.entiere.regle, statut: u.entiere.statut, piece: true })), verdicts, cfg, regles });
   const quotes = Array.isArray(biensQuotePart) ? new Set([...biensQuotePart, ...Object.keys(cfgClassement.quotesParts || {})].map(net)) : null;
   // crédit qui peut rembourser un achat : tout sauf un loyer (classe 7), un prêt ou un virement classé par sa règle, ou une annulation déjà appariée
   const remboursable = (/** @type {any} */ y) => y.statut !== 'annulee' && !(coherent(y, regles.get(y.regle)) && (['interne', 'intermediaire', 'pret'].includes(y.type) || /^7/.test(String(y.pcg))));
@@ -387,7 +409,7 @@ function construire(/** @type {any} */ e) {
   const contexte = contextePieces({ an, cfg: cfg.comptes_pieces, pieces, biensConnus, quotes, credits });
   const abonnements = ouvertures ? abonnementsPayes({ an, cfg, regles, unites: [...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : [])), verdicts, pieces: contexte, ouvertures: ouv, deja }) : new Map();
   const impots = impotsPayes({ an, declares: cfg.taxes_foncieres, taxes: ouvertures ? e.taxes : null, pieces: contexte, ouvertures: ouv, deja, unites: [...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : [])), biensConnus });
-  const x = { an, cfg, abonnements, impots, regles, prets: new Map(declares.map((/** @type {any} */ p) => [p.id, p])), verdicts, unites, blocage, extournees: ext.charges, virements: jugeVirements({ lignes: internes, delai: cfg.delai_virement_jours, reglages: cfg.virements_internes, regles }),
+  const x = { an, cfg, abonnements, impots, regles, prets: new Map(declares.map((/** @type {any} */ p) => [p.id, p])), verdicts, unites, blocage, extournees: ext.charges, virements,
     retraitsPaypal: creditsPaypal({ an, jeu: e.paypalBanque, classement }), quotes, comptage, pieces: contexte, decisions: jugeDecisions({ an, cfg, decisions, libelles, verdicts, biens: contexte.biens, quotes, credits, deja, verifiable: !!ouvertures && Array.isArray(od), blocage, doubles: new Set(tri.doubles), regles }) };
   /** @type {any[]} */ const lignes = [], propres = [], echeances = [], creditsAProuver = [];
   const pretsDe = (/** @type {any} */ l) => new Set((parLigne.get(cleDe(l)) || []).map((y) => { const k = (regles.get(y.regle) || {}).categorie; return k && k.type === 'pret' ? k.pret : null; }).filter(Boolean));

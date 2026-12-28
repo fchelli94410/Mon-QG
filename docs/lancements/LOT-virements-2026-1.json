@@ -1,0 +1,175 @@
+{
+  "lot": "virements-2026-1",
+  "demande": [
+    "Un virement interne n'est plus apparié à un crédit d'un autre compte que celui nommé au libellé : référence et banque nommée lues avant le montant",
+    "Une annulation ou un rejet de virement retrouve son débit sur le même compte, même si ce débit attend une pièce : les deux lignes sont dites annulées",
+    "Une facture lue sous l'année d'avant et payée après la dernière ligne de cette année est proposée aux lignes de l'année suivante, sans changer l'année d'avant",
+    "Passer les trois corrections sur toutes les lignes de 2026 déjà en base, hors ligne, et donner la liste avant et après de chaque ligne qui change ; 2025 inchangé"
+  ],
+  "existant": "compta/preuves/virements-internes.js (paires et annulations), journal-lmnp.js (contrepartie), joindre.js (liens et raisons « fenêtre de paiement au-delà »), verdicts.js (verdict annule), classement-verdicts.js (statut annulee), api/_compta_base.js (recalculerLiens). Réutilisés tels quels : aucun second calcul de lien ni de paire. Verdict du relecteur du 28/12 et requêtes gardés hors dépôt.",
+  "preuve_de_fin": "Sur les lignes réelles de 2026 lues en base (copie hors dépôt) : le virement du 7 juillet est relié au bon compte, le crédit de l'autre compte est à prouver ; les trois crédits de juillet et leurs trois débits sont annulés ; les huit débits citent leur facture ; aucune autre ligne ne change sans être listée. Même essai sur 2025 : zéro ligne changée. Tests du dépôt à zéro échec.",
+  "cas_reels": [
+    {
+      "cas": "Virement instantané émis le même jour que deux crédits de même montant sur deux autres comptes, un seul porte la même référence européenne",
+      "attendu": "relié au crédit de même référence ; l'autre crédit reste à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Virement émis sans référence imprimée, banque destinataire nommée (nom, code banque ou code BIC), reçu le lendemain sur ce compte",
+      "attendu": "relié comme avant",
+      "piege": false
+    },
+    {
+      "cas": "Virement émis dont le libellé nomme une banque, seul crédit de même montant sur un autre compte suivi",
+      "attendu": "aucune paire, les deux lignes à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Virement reçu qui nomme la banque émettrice par son BIC, débit de même montant sur un troisième compte",
+      "attendu": "aucune paire",
+      "piege": true
+    },
+    {
+      "cas": "Deux lignes portant chacune une référence européenne, références différentes, même montant, même jour",
+      "attendu": "aucune paire",
+      "piege": true
+    },
+    {
+      "cas": "Un débit sans banque nommée et deux crédits de même montant à même distance de jours sur deux comptes",
+      "attendu": "rien n'est prouvé, raison dite : plusieurs lignes possibles en face",
+      "piege": true
+    },
+    {
+      "cas": "Deux débits et deux crédits de même montant qui se correspondent un à un (deux virements identiques le même jour)",
+      "attendu": "les quatre lignes reliées, comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Motif du virement qui cite le nom d'une autre banque que la banque destinataire",
+      "attendu": "le motif n'est pas lu comme banque nommée",
+      "piege": true
+    },
+    {
+      "cas": "Virement vers un second compte de la même banque, non suivi",
+      "attendu": "jamais relié à un crédit d'une autre banque",
+      "piege": true
+    },
+    {
+      "cas": "Virement instantané vers un proche, annulé le même jour : le débit attend une pièce, le crédit est classé interne",
+      "attendu": "les deux lignes annulées, solde nul, raison dite sur le débit",
+      "piege": false
+    },
+    {
+      "cas": "Virement ordinaire rejeté trois jours après, nom du bénéficiaire coupé par la banque à la largeur de sa colonne",
+      "attendu": "les deux lignes annulées ; un nom plus court que la colonne et différent n'est jamais accepté",
+      "piege": true
+    },
+    {
+      "cas": "Le même jour, un virement instantané et un virement ordinaire de même montant vers la même personne, l'un annulé, l'autre rejeté",
+      "attendu": "chaque crédit avec son débit, selon la forme du libellé",
+      "piege": true
+    },
+    {
+      "cas": "Annulation dont le débit de même montant est déjà relié à une pièce ou déjà remboursé",
+      "attendu": "ce débit n'est jamais pris ; le crédit reste à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Facture de fin d'année payée en janvier par carte, par prélèvement et en plusieurs pièces pour un seul paiement",
+      "attendu": "la ligne de janvier est reliée à sa facture ; la facture datée de l'année d'avant n'est pas une charge de l'année : compte d'attente, raison dite",
+      "piege": false
+    },
+    {
+      "cas": "Facture datée de l'année et rangée dans le dossier de l'année d'avant",
+      "attendu": "reliée et jugée comme toute facture de l'année",
+      "piege": false
+    },
+    {
+      "cas": "Facture de l'année d'avant déjà payée l'année d'avant ou par un gérant, ou écartée pour une autre raison (devis, sans montant)",
+      "attendu": "jamais proposée à l'année suivante",
+      "piege": true
+    },
+    {
+      "cas": "La même facture rangée dans les deux années",
+      "attendu": "celle de l'année gagne, l'autre n'est pas proposée",
+      "piege": true
+    },
+    {
+      "cas": "Ligne qui a déjà une pièce de l'année au même montant, reliée ou non",
+      "attendu": "son verdict et sa raison ne changent pas",
+      "piege": true
+    },
+    {
+      "cas": "Facture proposée, non reliée, au montant d'une ligne de l'année",
+      "attendu": "la ligne reste à prouver et sa raison nomme la facture",
+      "piege": true
+    },
+    {
+      "cas": "Année 2025 recalculée : aucune base de l'année 2024",
+      "attendu": "aucune ligne ni aucun montant ne change",
+      "piege": true
+    },
+    {
+      "cas": "Référence passe-partout (NOTPROVIDED, vide) ou identique sur plusieurs virements (permanent, rejet)",
+      "attendu": "ne prouve rien seule ; montant opposé, délai et unicité restent exigés",
+      "piege": true
+    },
+    {
+      "cas": "Banque ou BIC nommé, absent du réglage",
+      "attendu": "banque non suivie : aucune paire, jamais lu comme « non nommée »",
+      "piege": true
+    },
+    {
+      "cas": "Même référence des deux côtés mais banque nommée contraire",
+      "attendu": "aucune paire",
+      "piege": true
+    },
+    {
+      "cas": "Débit « pièce attendue » sans annulation, crédit interne de même montant sur un autre compte",
+      "attendu": "candidat à l'annulation seulement, jamais à une paire ; ne prend pas la place du vrai débit",
+      "piege": true
+    },
+    {
+      "cas": "Débit de fin décembre rejeté en janvier : une seule des deux lignes dans l'année",
+      "attendu": "rien, à prouver, comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Abonnement mensuel : facture de décembre sans ligne, débit de janvier de même montant, facture de janvier pas encore rangée",
+      "attendu": "non reliée ; lignes du vendeur au même montant comptées sur les deux années, lignes déjà prises comprises ; seule une date de prélèvement ou une référence imprimée lève le doute",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Réglage des banques nommées mal formé : rien n'est prouvé entre comptes et la raison « réglage des virements illisible » est dite, comme aujourd'hui. Liens de l'année d'avant sans liste : aucune facture proposée. Liens de N-1 recalculés après ceux de N (relevé ou gérant tardif) : une facture reliée depuis en N-1 n'est plus lue par le journal de N, sa ligne redevient à prouver ; une facture ne prouve jamais deux paiements.",
+    "service_sature": "Lecture de l'année d'avant en échec : l'erreur remonte, rien n'est écrit, le passage est rouge (même conduite que les autres lectures de recalculerLiens).",
+    "donnee_absente": "Pas de liens rangés pour l'année d'avant : calcul d'aujourd'hui, une seule petite lecture. Pièce proposée introuvable à la lecture du journal : « pièce introuvable », compte d'attente. Verdicts absents, périmés ou refusés : ni débit ni crédit au compte d'attente comme annulés ; les deux ou aucun."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a5281f7244232e198",
+    "verdict": "pro",
+    "avis": "Premier avis « non » : méthode bonne, six manques (référence passe-partout, banque non suivie, débit en attente de pièce jamais en paire, abonnement à cheval sur deux années, verdicts périmés, liens de l'année d'avant recalculés ensuite). « Avec ces six points ajoutés, mon avis devient pro. » Les six points sont ajoutés aux cas et aux pannes, ainsi que la référence commune à banque contraire et le rejet de janvier."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Les lots de l'envoi unique du 28/12 (commit 16a252a5) sont dans la branche ; classement 2026 et jugement des étapes 43 et 76 faits le 28/12."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fichiers liasse-entite.js, journal-autre-profil.js, regularisation.js et forme-journaux.json non touchés ; le fil qui assemble l'envoi du soir a demandé seulement de rester hors de liasse-entite.js."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Lignes, pièces, liens et verdicts de 2025 et 2026 lus en base en lecture seule, copie gardée hors du dépôt."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Changer un lien existant : évité, les factures proposées passent après les pièces de l'année et seulement vers des lignes sans pièce au montant. Changer 2025 : essai sur toutes ses lignes. Preuve fausse : égalité non départagée = rien."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; liens, verdicts et journal sont recalculés au passage suivant, aucune donnée supprimée."
+    }
+  }
+}

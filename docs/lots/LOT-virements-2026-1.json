@@ -1,0 +1,187 @@
+{
+ "lot": "virements-2026-1",
+ "objet": "LMNP 2026 : virement relié par sa référence ou sa banque, virement rendu par la banque, facture de l'année d'avant payée dans l'année",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent a9a2ee1b053b988cf (relecture 2) ; agent a7bfe7d4799a52af8 (relecture 3)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "16a252a5a2da9c2da329507c24db2768cd7a79c0",
+ "relu": "21e3b9b186611331fc0a2a6999b0e102ddb390ef",
+ "rapport": "docs/lots/LOT-virements-2026-1-relecture.md",
+ "rapport_sha256": "d30a269ab3507a2b9659daebd14df755fc0f7f71394580b96b73dd02ca836aea",
+ "refus": [
+  {
+   "relecteur": "agent afe04fa52cc4958a2",
+   "raison": "facture d'un autre exercice prouvée par une règle à compte fixe ; motif libre lu comme banque nommée",
+   "corrige": "b9b7d2c8220d56cee96a47c25ee031bb0b9f2951"
+  }
+ ],
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json n'est créée ni changée ; le lot relie mieux des lignes à des preuves déjà admises, tout doute reste « à prouver »",
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun ; recalés : version du journal 23 → 24 (tests/compta-lotA77n, compta-lotA77g1, hors-suivis-a-prouver-1), panne d'une ligne de tests/regles-choix.json posée au nouvel endroit du même calcul",
+ "fin": {
+  "points": [
+   {
+    "demande": "Un virement interne n'est plus apparié à un crédit d'un autre compte que celui nommé au libellé : référence et banque nommée lues avant le montant",
+    "fait": true,
+    "preuve": "compta/preuves/virements-internes.js (référence, banque nommée, égalités) ; tests/virements-2026-1.test.js, vert ; vraies lignes de 2026 : le bon crédit relié"
+   },
+   {
+    "demande": "Une annulation ou un rejet de virement retrouve son débit sur le même compte, même si ce débit attend une pièce : les deux lignes sont dites annulées",
+    "fait": true,
+    "preuve": "virementsRendus, verdict « annule » et journal ; tests/virements-2026-1.test.js, vert ; vraies lignes de 2026 : trois virements rendus, six lignes"
+   },
+   {
+    "demande": "Une facture lue sous l'année d'avant et payée après la dernière ligne de cette année est proposée aux lignes de l'année suivante, sans changer l'année d'avant",
+    "fait": true,
+    "preuve": "compta/preuves/pieces-reportees.js ; tests/virements-2026-1.test.js, vert ; vraies lignes de 2026 : six débits reliés, trois non reliés avec leur raison"
+   },
+   {
+    "demande": "Passer les trois corrections sur toutes les lignes de 2026 déjà en base, hors ligne, et donner la liste avant et après de chaque ligne qui change ; 2025 inchangé",
+    "fait": true,
+    "preuve": "rejeu hors ligne : 2025, 1391 lignes, 0 changée ; 2026, 1662 lignes, 17 changées ; liste avant et après gardée hors du dépôt, dans le dossier du projet"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Virement instantané émis le même jour que deux crédits de même montant sur deux autres comptes, un seul porte la même référence européenne",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « la référence commune choisit », vert ; vraies lignes 2026 : le bon crédit relié, l'autre à prouver"
+   },
+   {
+    "cas": "Virement émis sans référence imprimée, banque destinataire nommée (nom, code banque ou code BIC), reçu le lendemain sur ce compte",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « banque destinataire nommée sans référence », vert ; vraies lignes 2025 et 2026 : aucune paire d'avant perdue"
+   },
+   {
+    "cas": "Virement émis dont le libellé nomme une banque, seul crédit de même montant sur un autre compte suivi",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « seul crédit sur un autre compte : jamais une paire », vert"
+   },
+   {
+    "cas": "Virement reçu qui nomme la banque émettrice par son BIC, débit de même montant sur un troisième compte",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « banque émettrice nommée au crédit », vert"
+   },
+   {
+    "cas": "Deux lignes portant chacune une référence européenne, références différentes, même montant, même jour",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « références différentes », vert"
+   },
+   {
+    "cas": "Un débit sans banque nommée et deux crédits de même montant à même distance de jours sur deux comptes",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « égalité que rien ne départage : rien de prouvé, raison dite », vert, et raison lue au journal"
+   },
+   {
+    "cas": "Deux débits et deux crédits de même montant qui se correspondent un à un (deux virements identiques le même jour)",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « groupe complet : toutes les lignes reliées », vert"
+   },
+   {
+    "cas": "Motif du virement qui cite le nom d'une autre banque que la banque destinataire",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « le motif du virement ne nomme jamais la banque », vert, avec et sans le mot « motif » (forme de trois banques)"
+   },
+   {
+    "cas": "Virement vers un second compte de la même banque, non suivi",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « le motif du virement … » (second compte de la même banque), vert"
+   },
+   {
+    "cas": "Virement instantané vers un proche, annulé le même jour : le débit attend une pièce, le crédit est classé interne",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « au journal : les deux lignes d'un virement rendu », vert ; vraies lignes de juillet 2026 : annulées"
+   },
+   {
+    "cas": "Virement ordinaire rejeté trois jours après, nom du bénéficiaire coupé par la banque à la largeur de sa colonne",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « largeur de colonne », vert ; vraies lignes de juillet 2026 : annulées"
+   },
+   {
+    "cas": "Le même jour, un virement instantané et un virement ordinaire de même montant vers la même personne, l'un annulé, l'autre rejeté",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « même jour, instantané annulé et ordinaire rejeté », vert"
+   },
+   {
+    "cas": "Annulation dont le débit de même montant est déjà relié à une pièce ou déjà remboursé",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « débit déjà relié à sa pièce » et « débit déjà remboursé », verts"
+   },
+   {
+    "cas": "Facture de fin d'année payée en janvier par carte, par prélèvement et en plusieurs pièces pour un seul paiement",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « facture de décembre payée en janvier … par prélèvement, par carte, deux pièces pour un paiement », « au journal : facture de l'année d'avant » et « au journal, règle à compte fixe », verts ; vraies lignes de janvier 2026 : six débits reliés, trois non reliés avec leur raison, compte d'attente"
+   },
+   {
+    "cas": "Facture datée de l'année et rangée dans le dossier de l'année d'avant",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « facture de l'année rangée en N-1 » et « facture de l'année : jugée comme les autres », verts"
+   },
+   {
+    "cas": "Facture de l'année d'avant déjà payée l'année d'avant ou par un gérant, ou écartée pour une autre raison (devis, sans montant)",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « déjà payée, payée par un gérant, écartée pour une autre raison », vert"
+   },
+   {
+    "cas": "La même facture rangée dans les deux années",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « même facture dans les deux années », vert"
+   },
+   {
+    "cas": "Ligne qui a déjà une pièce de l'année au même montant, reliée ou non",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « ligne qui a déjà une pièce de l'année au montant », vert"
+   },
+   {
+    "cas": "Facture proposée, non reliée, au montant d'une ligne de l'année",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « facture proposée mais non reliée », vert ; vraies lignes 2026 : une raison nomme sa facture"
+   },
+   {
+    "cas": "Année 2025 recalculée : aucune base de l'année 2024",
+    "fait": true,
+    "preuve": "toutes les lignes 2025 rejouées hors ligne avant et après : aucune ligne, aucun solde changé ; « sans liens rangés », vert"
+   },
+   {
+    "cas": "Référence passe-partout (NOTPROVIDED, vide) ou identique sur plusieurs virements (permanent, rejet)",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « références … passe-partout … répétées », vert"
+   },
+   {
+    "cas": "Banque ou BIC nommé, absent du réglage",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « banque absente du réglage = non suivie », vert"
+   },
+   {
+    "cas": "Même référence des deux côtés mais banque nommée contraire",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « communes à banque contraire », vert"
+   },
+   {
+    "cas": "Débit « pièce attendue » sans annulation, crédit interne de même montant sur un autre compte",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « jamais dans une paire », vert"
+   },
+   {
+    "cas": "Débit de fin décembre rejeté en janvier : une seule des deux lignes dans l'année",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « rejet de janvier » (même essai que l'annulation du même jour), vert"
+   },
+   {
+    "cas": "Abonnement mensuel : facture de décembre sans ligne, débit de janvier de même montant, facture de janvier pas encore rangée",
+    "fait": true,
+    "preuve": "tests/virements-2026-1.test.js : « abonnement au même prix à cheval sur deux années », vert : tout débit égal des deux années compte, quels que soient son compte et sa règle ; banque de l'année d'avant absente : non reliée"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/virements-2026-1.test.js : « réglage des banques mal formé », « déjà payée … sans liens rangés » et « journal rangé : … reprise depuis en N-1 », verts",
+   "service_sature": "tests/virements-2026-1.test.js : « lecture de l'année d'avant ratée : rien d'écrit », vert",
+   "donnee_absente": "tests/virements-2026-1.test.js : « sans liens rangés », « verdicts absents, périmés ou sans la marque » et « introuvable », verts"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot, puis Classement LMNP ; les liens reportés sont recalculés à chaque passage, l'année d'avant n'est jamais écrite",
+  "controle_en_ligne": "Après la mise en ligne et le Classement LMNP 2026 puis 2025, sans rien modifier : 17 lignes de 2026 changées comme la liste, soldes 108000 et 471000 seulement, 2025 aux mêmes montants, journal version 24."
+ }
+}

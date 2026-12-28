@@ -80,9 +80,10 @@ function achatsRembourses(libres, versLigne, contrats, reglage) {
  * @param {{ cle: string, domaine?: string, vendeur?: any, date?: any, montant?: any, type?: any }[]} pieces
  * @param {Record<string, any>} [contrats] lot A26d : règle → contrat de loyer (api/_compta_contrats.js)
  * @param {{ delai: number, mots: string[], comptesSansMode: string[] } | null} [reglage] lot achat-rembourse-1 : délai de remboursement et libellés refusés (configuration) ; absent : règle à 10 jours seule
+ * @param {Map<string, any>} [rendus] lot virements-2026-1 : débit → crédit de la banque qui l'annule ou le rejette (virements-internes.js › virementsRendus)
  * @returns {{ version: string, compte: Record<string, number>, verdicts: { ligne: string, verdict: string, raison: string, pieces: string[] }[] }}
  */
-export function jugerLignes(lignes, liens, pieces, contrats = {}, reglage = null) {
+export function jugerLignes(lignes, liens, pieces, contrats = {}, reglage = null, rendus = new Map()) {
   const lisible = (/** @type {any} */ l) => l && Number.isInteger(l.montant) && !Number.isNaN(jour(l.date));
   const ls = (lignes || []).filter(lisible);
   const pc = new Map((pieces || []).map((p) => [p.cle, p]));
@@ -118,6 +119,9 @@ export function jugerLignes(lignes, liens, pieces, contrats = {}, reglage = null
       if (autres.length === ps.length) return { ligne: l.id, verdict: 'perso', raison: `pièce ${[...new Set(autres.map((p) => p.domaine))].join('/')} : ${ps.map(decrit).join(' ; ')}`, pieces: cles, domaines };
       return { ligne: l.id, verdict: 'a-prouver', raison: `${DOMAINES} (${[...new Set(ps.map((p) => p.domaine))].join(', ')})`, pieces: cles };
     }
+    const rendu = rendus.get(l.id);
+    // virement_rendu : la contrepartie est une ligne « interne », sans verdict ; anciens verdicts sans ce champ : même sens, version gardée
+    if (rendu) return { ligne: l.id, verdict: 'annule', raison: `virement du ${l.date} annulé ou rejeté par la banque le ${rendu.date} (${euros(l.montant)}, même bénéficiaire, même compte) : solde nul`, pieces: [], contrepartie: rendu.id, virement_rendu: true };
     // lot A26d : règle liée à un contrat (aucune pièce reliée) : le contrat seul juge, jamais le chemin des pièces
     if (l.regle && contrats && Object.prototype.hasOwnProperty.call(contrats, l.regle)) return jugerParContrat(l, contrats[l.regle], ls);
     // pièces au montant (signe opposé) dont la fenêtre −10/+60 (+90 avis d'impôt) contient la ligne, non reliées
