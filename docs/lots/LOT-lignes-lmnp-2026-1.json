@@ -1,0 +1,133 @@
+{
+ "lot": "lignes-lmnp-2026-1",
+ "objet": "Lignes de banque LMNP 2026 : une règle pour chaque ligne qui n'en avait pas, papiers scannés rejugés avant les liens, compteur N sur N par sens",
+ "auteur": "fil Prouver les recettes et la TVA LMNP",
+ "relecteur": "agents aa8d3df3c3a527f3b, a7d450e6c704c5632 et a283ab539440377f8",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "18ee95cafdd416ee93de614344ae869c2d438ee4",
+ "relu": "4500ef9ce5b7b2ad7717bbc74c7409267bde3572",
+ "rapport": "docs/lots/LOT-lignes-lmnp-2026-1-relecture.md",
+ "rapport_sha256": "76ba5a10bdc7ddec71a0c6e9f0e373e41e1e29c1c4b97b63ead2a0720e967574",
+ "refus": [],
+ "regles_comptables": "aucune : aucun compte, aucune écriture ni aucun calcul nouveau ; une ligne reçoit « pièce attendue » ou « hors location »",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étapes 43 et 76 : chaque débit et chaque crédit des comptes de la location meublée 2026 a un statut : relié, hors location, interne, prêt, annulé, ou « à prouver » avec une vraie raison ; « sans règle » n'en est pas une",
+    "fait": true,
+    "preuve": "compta/preuves/compteur-lignes.js ; tests/compta-lot-lignes-lmnp-2026-1.test.js, « compteur : chaque ligne une fois, par sens » ; tests/compta-lot-lignes-lmnp-2026-1.test.js, « compteur BLOQUANT… ». En lecture sur la base : les 303 lignes sans règle de 2026 ont maintenant une règle"
+   },
+   {
+    "demande": "Classer les lignes sans règle par groupes de même vendeur, avec une règle et sa source, sans rien déduire",
+    "fait": true,
+    "preuve": "config/classement.json, 12 règles nouvelles, chacune avec sa source ; aucune ne crée de charge ni ne choisit un bien"
+   },
+   {
+    "demande": "Factures scannées au montant non vérifié : corriger si c'est un petit manque de code",
+    "fait": true,
+    "preuve": "compta/preuves/scans.mjs › rejugerAvant ; tests/compta-lot-lignes-lmnp-2026-1.test.js, « ticket scanné déjà lu : jugé avant les liens… »"
+   },
+   {
+    "demande": "Compteur N sur N écrit par programme, avec son test bloquant",
+    "fait": true,
+    "preuve": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « passage depuis la base : une ligne sans statut… » ; tests/compta-lot-lignes-lmnp-2026-1.test.js, « passage complet : relecture avant les liens hors année du cabinet… »"
+   },
+   {
+    "demande": "2025 inchangé au centime",
+    "fait": true,
+    "preuve": "2025 : 0 ligne sans règle sur 1391 (lu en base), 69 anciennes règles identiques et avant les nouvelles, aucune relecture ajoutée. Le passage 2025 en ligne reste à voir"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Débit d'un fournisseur d'électricité qui sert plusieurs biens, sans adresse au libellé",
+    "fait": true,
+    "preuve": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « règles : fournisseur de plusieurs biens… » : règle « energie-a-lire », pièce attendue, aucun bien"
+   },
+   {
+    "cas": "Abonnement à la fibre alors que la règle « orange » donne un bien à l'abonnement internet",
+    "fait": true,
+    "preuve": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « règles : fournisseur de plusieurs biens… » : règle « orange-fibre » pour la fibre ; tests/compta-lot-lignes-lmnp-2026-1.test.js, « règles nouvelles à la fin… » : l'abonnement internet garde son ancienne règle"
+   },
+   {
+    "cas": "Supermarché, péage, pharmacie dont le libellé dit l'activité",
+    "fait": true,
+    "preuve": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « règles : le libellé dit l’activité = vie privée… » : supermarché et transport = vie privée. Précision après relecture : un péage dont le libellé répond à une ancienne règle reste privé comme en 2025, les autres péages attendent leur pièce (cas du péage plus bas)"
+   },
+   {
+    "cas": "Commerçant au libellé muet",
+    "fait": true,
+    "preuve": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « règles : fournisseur de plusieurs biens… » : règle « commercants-muets », pièce attendue avec sa raison"
+   },
+   {
+    "cas": "Commerçant nouveau, dans aucune liste",
+    "fait": true,
+    "preuve": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « règles : un commerçant nouveau reste sans règle… » ; tests/compta-lot-lignes-lmnp-2026-1.test.js, « compteur BLOQUANT… » : compté sans statut ; tests/compta-lot-lignes-lmnp-2026-1.test.js, « passage depuis la base : une ligne sans statut… » : écart de plus"
+   },
+   {
+    "cas": "Virement permanent vers un compte qui n'est pas suivi, sans ligne en face",
+    "fait": true,
+    "preuve": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « règles : fournisseur de plusieurs biens… » : règle « virements-autre-compte », pièce attendue, jamais « interne »"
+   },
+   {
+    "cas": "Crédit d'un remboursement en ligne, même marchand que l'achat",
+    "fait": true,
+    "preuve": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « règles : le libellé dit l’activité = vie privée… » : règle « remboursements-2 », pièce attendue"
+   },
+   {
+    "cas": "Ligne de 2025 déjà prise par une règle existante et qui répond aussi à une règle nouvelle",
+    "fait": true,
+    "preuve": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « règles nouvelles à la fin… » ; contrôle par programme : les 69 anciennes règles identiques et dans le même ordre, les 12 nouvelles après"
+   },
+   {
+    "cas": "Ticket scanné, montant et date retrouvés par un des deux lecteurs, passage arrêté avant la dernière étape",
+    "fait": true,
+    "preuve": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « ticket scanné déjà lu : jugé avant les liens… »"
+   },
+   {
+    "cas": "Ticket scanné dont la date ne se lit chez aucun lecteur",
+    "fait": true,
+    "preuve": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « ticket scanné déjà lu : jugé avant les liens… » : sans date lisible, reste à prouver"
+   },
+   {
+    "cas": "Passage 2025, année comparée au cabinet, avec un scan encore en doute",
+    "fait": true,
+    "preuve": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « relecture avant les liens : appelée une fois… » : 2025, aucun appel ajouté ; tests/compta-lot-lignes-lmnp-2026-1.test.js, « passage complet : relecture avant les liens hors année du cabinet… »"
+   },
+   {
+    "cas": "Péage ou carburant près d'un bien, double de clés, frais d'attestation d'intérêts",
+    "fait": true,
+    "preuve": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « règles : fournisseur de plusieurs biens… » : péage, cordonnerie, garage, station, attestation d'intérêts = pièce attendue"
+   },
+   {
+    "cas": "Achat d'une carte à débit différé ventilé en parts, montant nul, deux verdicts pour une ligne, verdict d'une ligne absente",
+    "fait": true,
+    "preuve": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « compteur : chaque ligne une fois, par sens » ; tests/compta-lot-lignes-lmnp-2026-1.test.js, « compteur BLOQUANT… » : deux verdicts = sans statut ; parts d'une carte à débit différé : même essai, une ligne en deux parts comptée part par part"
+   },
+   {
+    "cas": "Virement interne, prêt, versement de plateforme",
+    "fait": true,
+    "preuve": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « compteur : chaque ligne une fois, par sens » : colonne « ailleurs », dite jugée sur son propre relevé"
+   },
+   {
+    "cas": "Ligne « pièce attendue » sans verdict, ou verdict « à prouver » sans raison",
+    "fait": true,
+    "preuve": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « compteur BLOQUANT… » ; tests/compta-lot-lignes-lmnp-2026-1.test.js, « le juge des pièces donne un verdict et une raison à chaque ligne… »"
+   },
+   {
+    "cas": "Factures d'un même vendeur au même montant, plusieurs lignes possibles",
+    "fait": true,
+    "preuve": "Aucun changement du code d'appariement (compta/preuves/relier.js absent du lot) : la raison « ambigu » reste écrite"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « passage depuis la base : une ligne sans statut ou un compteur absent… » : compteur absent = écart",
+   "service_sature": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « relecture avant les liens : appelée une fois, panne dite… » ; ce qui est déjà retrouvé est gardé, le reste attend",
+   "donnee_absente": "tests/compta-lot-lignes-lmnp-2026-1.test.js, « compteur BLOQUANT… » : lignes sans verdict = sans statut ; tests des scans existants : texte absent = pièce inchangée"
+  },
+  "tests": "Suite complète en quatre parties sur d88d7787 : 10989 réussis, 1 échec, le contrôle qui liste les lectures d'un réglage (tests/reglages-prives.test.js) ; exception ajoutée en e304ce5f, ce fichier relancé : 0 échec. Scripts .mjs, eslint et tsc : 0 erreur ; deux scripts sautés ici faute de vrais montants, lancés en recette.",
+  "retour_arriere": "git revert du lot puis un passage depuis la base ; aucune donnée rangée ne change de forme",
+  "controle_en_ligne": "Après la mise en ligne, sans rien modifier : passage 2026 « depuis la base », compteur des débits et des crédits sans ligne sans statut ; passage 2025, mêmes totaux."
+ }
+}

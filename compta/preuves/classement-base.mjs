@@ -11,6 +11,9 @@ import { ecartsBase, messageJeu } from '../faits/classement.js';
 import { messageTaxeTva } from '../faits/taxe-tva.js';
 import { messageJournalLmnp } from './journal-message.js';
 import { empreinteDuCode } from './empreinte-code.js';
+import { messageCompteurLignes } from './compteur-lignes.js';
+import { sansCabinet } from './annee-en-cours.js';
+import { rejugerAvant } from './scans.mjs';
 
 export const PART_EXCEPTIONS_MAX = 0.05; // règle 3, même seuil que classement.mjs
 const ATTENTES = [30e3, 60e3];
@@ -37,14 +40,20 @@ export async function passageDepuisLaBase(an, d = {}) {
   const ecart = (/** @type {string} */ t) => { bloquants++; dire(`ÉCART ${t}`); };
   dire(`${an} : passage DEPUIS LA BASE, incomplet. ${NON_FAIT}`);
   for (const t of controlerConfig(cfg)) ecart(`règles : ${t}`);
+  const rejuges = sansCabinet(an, JSON.parse(readFileSync(new URL('../../config/lmnp.json', import.meta.url), 'utf8')).cabinet);
+  if (rejuges) dire(await rejugerAvant(an, appel, sansChiffre));
   const bb = await appel('op=recalculbase', { an, code: d.code || empreinteDuCode() }).catch((/** @type {any} */ e) => ({ ok: false, erreur: e.message }));
   if (!bb.ok) {
     ecart(`recalcul depuis la base pas abouti (${sansChiffre(bb.erreur)})${bb.code === 'journal-change' ? ` : ${bb.differentes} ligne(s) différente(s), ${bb.nouvelles} nouvelle(s), passage complet nécessaire` : ''}`);
     dire('taxe de séjour et journal LMNP : pas lancés');
+    if (rejuges) dire('scans retrouvés plus haut : gardés, liens refaits avec le classement déjà en base');
     return bloquants;
   }
   dire(`base : ${bb.lignes} lignes reclassées, ${bb.pieces} pièces notées, ${bb.reliees} reliées, ${bb.sans_lien} sans lien ; relevés lus le ${String(bb.releves_lus_le).slice(0, 10)}`);
   for (const t of bb.tableaux || []) if (t.code !== 'deja') { if (t.code === 'range') dire(`tableau de prêt (${t.pret}) : rangé depuis la base`); else ecart(`tableau de prêt (${t.pret}) : pas rangé (${t.code}), prêt à prouver`); }
+  const cl = messageCompteurLignes(bb.compteur_lignes);
+  if (cl.ecart) bloquants++;
+  for (const t of cl.textes) dire(t);
   if (bb.sans_regle) ecart(`${bb.sans_regle} ligne(s) sans règle (« à classer », règle 2)`);
   if (bb.exceptions > PART_EXCEPTIONS_MAX * bb.lignes) ecart('plus de 5 % d’exceptions (règle 3)');
   for (const k of ['erreur_liasse', 'erreur_fin', 'erreur_ecarts']) if (bb[k]) ecart(`${k.slice(7)} : ${sansChiffre(bb[k])}`);

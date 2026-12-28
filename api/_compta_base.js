@@ -41,7 +41,7 @@ import { liasse2033B, ORDRE_STATUTS } from '../compta/preuves/liasse.js'; import
 import { chercherFin, liasseFraiche, STATUTS_FIN } from './_compta_fin_table.js'; // lot A-5a-3 : table « fin » et fraîcheur de la liasse
 import { liasseEntiere, lectureDuJuge, fusionnerLiasse, etatDesSources } from '../compta/preuves/liasse-entiere.js'; import { completerLiasse } from '../compta/preuves/liasse-natures.js';
 import { pretsPourLiasse } from './_compta_liasse_juge.js';
-import { relierGerants, partDuLot, periodeImprimee } from '../compta/preuves/gerants.js'; import { avecCodes, compterLiens } from '../compta/preuves/raisons.js'; // lot A-13
+import { relierGerants, partDuLot, periodeImprimee } from '../compta/preuves/gerants.js'; import { avecCodes, compterLiens } from '../compta/preuves/raisons.js'; import { compterLignes } from '../compta/preuves/compteur-lignes.js'; // lot A-13
 import { lignesGerant } from './_compta_faits_gerants.js';
 import { creerFaits, stockageQgEtat } from './_faits.js'; import { brancher2031 } from '../compta/faits/f2031.js';
 import { memeBien } from './_meme_bien.js'; // lot 31 : déplacé dans un module commun (aussi utilisé par le jeu « nuits »)
@@ -528,7 +528,7 @@ export async function rangerBanque(b, { depot = depotSupabase(), porte = porteEc
   // lot base 4b, A-16 : jeu « classement » rangé APRÈS les verdicts de CE passage (liens en échec : sans verdict, repli prudent) ; ne lève jamais
   const jc = await import('./_compta_faits_classement.js').then((m) => m.rangerClassement(an, lignes, { faits: faitsDe(depot), ...(depot.journalBanque ? { journal: depot.journalBanque } : {}), verdicts: r ? r.base_verdicts : null, banqueMaj: le, liensMaj: le })).catch((e) => ({ erreur_jeu: String((e && e.message) || e).slice(0, 120) }));
   if (!r) return { ok: false, erreur: er || 'banque rangée, liens non calculés', ...jc };
-  return { ok: true, an, ...jc, lignes: lignes.length, pieces: r.pieces, reliees: r.reliees, sans_lien: r.liens.length - r.reliees, compteur: r.compteur, verdicts: r.verdicts, ecarts: r.ecarts, ...(r.fin ? { fin: r.fin } : {}), ...(r.erreur_fin ? { erreur_fin: r.erreur_fin } : {}), ...(r.erreur_ecarts ? { erreur_ecarts: r.erreur_ecarts } : {}),
+  return { ok: true, an, ...jc, lignes: lignes.length, pieces: r.pieces, reliees: r.reliees, sans_lien: r.liens.length - r.reliees, compteur: r.compteur, compteur_lignes: compterLignes(lignes, r.base_verdicts.verdicts), verdicts: r.verdicts, ecarts: r.ecarts, ...(r.fin ? { fin: r.fin } : {}), ...(r.erreur_fin ? { erreur_fin: r.erreur_fin } : {}), ...(r.erreur_ecarts ? { erreur_ecarts: r.erreur_ecarts } : {}),
     ...(r.erreur_liasse ? { erreur_liasse: r.erreur_liasse } : {}), ...(r.erreur_acquisitions ? { erreur_acquisitions: r.erreur_acquisitions } : {}) };
 }
 
