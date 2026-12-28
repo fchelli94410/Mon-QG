@@ -15,12 +15,12 @@ const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? 
 export const direRaison = (t) => String(t).replace(/^dotation \S+( \(montant non lu\))? : /, 'amortissement d’un bien$1 : ').replace(/^prêt [^:]+, échéance du (\d{4})-(\d\d)-(\d\d) : /, 'prêt, échéance du $3/$2/$1 : ').replace(/^prêt [^:]+ : /, (m) => (/^prêt, /.test(m) || /échéance du \d\d\//.test(m) ? m : 'un prêt : '))
   .replace(/ : \d{6,} contre \d{6,}/g, '').replace(/ \(action \d+\)/g, '').replace(/ : raisons reprises dans [a-z_]+/g, '');
 
-/** papiers d'une écriture : { ids } (fichiers reliés) ou { dit } @param {any} e écriture du journal @param {any} l sa ligne du grand livre @param {Map<string, any[]>} parLigne @param {string} carte code du journal des achats par carte */
+/** papiers d'une écriture (seulement banque, carte, virement interne ou capital de prêt, comptes 5 et 16 : dit, aucune facture n'y manque) : { ids } (fichiers reliés) ou { dit } @param {any} e écriture du journal @param {any} l sa ligne du grand livre @param {Map<string, any[]>} parLigne @param {string} carte code du journal des achats par carte */
 function papierDe(e, l, parLigne, carte) {
   const cle = String(e.source ?? ''), vs = parLigne.get(cle.includes('#') ? cle : `${cle}#0`) || [], v = vs[0];
   if (vs.length > 1 || (v && !VERDICTS.includes(v.verdict))) return { dit: PAPIER.revoir };
   if (v && v.verdict === 'reliee') return Array.isArray(v.pieces) && v.pieces.length && v.pieces.every((/** @type {any} */ p) => typeof p === 'string' && p) ? { ids: [...new Set(v.pieces.map((/** @type {string} */ p) => p.split('#')[0]))] } : { dit: PAPIER.revoir };
-  if (l.origine === RELEVE || l.journal === carte) return { dit: e.lignes.some((/** @type {any} */ x) => /^(6|7|47)/.test(String(x.compte))) ? PAPIER.aucun : PAPIER.horsCharge };
+  if (l.origine === RELEVE || l.journal === carte) return { dit: e.lignes.every((/** @type {any} */ x) => /^(5|16)/.test(String(x.compte))) ? PAPIER.horsCharge : PAPIER.aucun };
   const r = l.reference || '', lisible = REFERENCES.some((d) => r.startsWith(d)) && !/[0-9a-f]{16,}|[|]|\b(?:doc|fait|jeu):/i.test(r);
   return { dit: lisible ? `Référence du journal, papier non contrôlé ici : ${r}` : PAPIER.nonControle };
 }

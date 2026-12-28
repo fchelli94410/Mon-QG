@@ -39,15 +39,18 @@ test('GPA-1 : papier relié : nom et identifiant ; tous montrés, une fois ; can
   const b = await base([x]), r = await route(b), p = (/** @type {RegExp} */ n) => r.corps.papiers[num(x, n)]; assert.equal(r.statut, 200, JSON.stringify(r.corps)); assert.equal(r.corps.papiers_non_lus, false);
   assert.deepEqual(p(/onerror/), [{ id: ID('A'), nom: 'Facture <b>eau</b>.pdf' }, { id: ID('B'), nom: 'Facture deux.pdf' }]);
   assert.deepEqual([3, 4, 5, 6, 7, 8, 11, 12].map((n) => p(new RegExp(`^RELEVE ${n}$`))), [AUCUN, 'papier relié, pas ouvrable ici', 'papier protégé', 'papier à revoir', 'papier à revoir', 'papier relié, pas ouvrable ici', AUCUN, AUCUN].map((dit) => [{ dit }]), 'deux papiers protégés : dit une fois');
+  assert.deepEqual([p(/^RELEVE 10$/), r.corps.comptes.flatMap((/** @type {any} */ c) => c.lignes).filter((/** @type {any} */ l) => l.num === num(x, /^RELEVE 10$/) && l.statut === 'à prouver').map((/** @type {any} */ l) => l.raison)], [[{ id: ID('B'), nom: 'Facture deux.pdf' }], ['période non lue']], 'papier relié et ligne sans preuve : les deux');
   assert.doesNotMatch(JSON.stringify(r.corps.papiers), new RegExp(`${ID('Q')}|${ID('R')}|${ID('Z')}|${ID('C')}|secret|candidate|doc:|${EMPREINTE}|\\|`));
   assert.equal(b.lues.fiches.length, 1); const nums = new Set(x.v.journal.ecritures.map((/** @type {any} */ e) => e.num)); assert.deepEqual(new Set(Object.keys(r.corps.papiers)), nums, 'chaque écriture a sa réponse');
 });
 
 test('GPA-2 : sans verdict : relevé ou carte d\'une charge = aucun ; ni charge ni produit, dit ; compte d\'attente = aucun ; référence de la liste fermée ; sinon non contrôlé', async () => {
-  const x = monde(undefined, { plus: [20, 21].map((n) => releve(n, -400, /** @type {any} */ (undefined), { statut: undefined, raison: 'à classer' })) }); // inventé
-  const vir = x.v.journal.ecritures.find((/** @type {any} */ e) => e.lib === 'RELEVE 20'); vir.lignes.forEach((/** @type {any} */ l) => { if (l.compte !== CB) { const c = x.v.journal.balance, [de, vers] = [l.compte, '580000']; assert.notEqual(de, vers); l.compte = vers; c[vers] = { ...c[de], debit: l.debit, credit: l.credit, solde: l.debit - l.credit, a_prouver: l.statut === 'prouve' ? 0 : 1 }; c[de].debit -= l.debit; c[de].credit -= l.credit; c[de].solde -= l.debit - l.credit; if (l.statut !== 'prouve') c[de].a_prouver--; } });
+  const x = monde(undefined, { plus: [20, 21, 22, 23].map((n) => releve(n, -400, /** @type {any} */ (undefined), { statut: undefined, raison: 'à classer' })) }); // inventé
+  /** la ligne en face de la banque passe au compte donné, balance comprise */
+  const versCompte = (/** @type {string} */ lib, /** @type {string} */ vers) => { const B2 = x.v.journal.balance; for (const l of x.v.journal.ecritures.find((/** @type {any} */ e) => e.lib === lib).lignes) if (l.compte !== CB) { const de = B2[l.compte], n = l.statut === 'prouve' ? 0 : 1; B2[vers] = { ...de, debit: l.debit, credit: l.credit, solde: l.debit - l.credit, a_prouver: n }; de.debit -= l.debit; de.credit -= l.credit; de.solde -= l.debit - l.credit; de.a_prouver -= n; l.compte = vers; } };
+  versCompte('RELEVE 20', '580000'); versCompte('RELEVE 22', '218400'); versCompte('RELEVE 23', '164900');
   const r = await route(await base([x])), d = (/** @type {RegExp} */ n) => r.corps.papiers[num(x, n)].map((/** @type {any} */ p) => p.dit); assert.equal(r.statut, 200, JSON.stringify(r.corps));
-  assert.deepEqual([d(/^RELEVE 20$/), d(/^RELEVE 21$/), d(/^ACHAT CARTE$/)], [[HORS], [AUCUN], [AUCUN]]);
+  assert.deepEqual([20, 23, 21, 22].map((n) => d(new RegExp(`^RELEVE ${n}$`))), [[HORS], [HORS], [AUCUN], [AUCUN]], 'virement, prêt ; attente, meuble payé : le papier peut manquer'); assert.deepEqual(d(/^ACHAT CARTE$/), [AUCUN]);
   assert.match(String(x.v.journal.ecritures.find((/** @type {any} */ e) => e.lib === 'RELEVE 21').lignes.map((/** @type {any} */ l) => l.compte)), /47/, 'compte d’attente : jamais « ni charge ni produit »');
   assert.deepEqual(d(/^gerant/), ['Référence du journal, papier non contrôlé ici : Compte rendu du gérant 02/2031, bien un']); for (const n of [/^plateforme/, /^sans$/, /^interets/]) assert.deepEqual(d(n), [NON_CONTROLE]);
   const an = x.v.journal.ecritures.find((/** @type {any} */ e) => e.origine === 'ouverture'); assert.deepEqual(r.corps.papiers[an.num], [{ dit: NON_CONTROLE }]);
