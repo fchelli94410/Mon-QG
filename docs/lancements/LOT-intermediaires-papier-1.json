@@ -1,0 +1,142 @@
+{
+  "lot": "intermediaires-papier-1",
+  "demande": [
+    "Étape 77, point 2 (ordre du fil « Planifier la livraison », 28/12 6 h 17 UTC) : les soldes des intermédiaires jamais comparés au papier de l'intermédiaire ; code pur, sans papier ni décision de Franck : un compte de gérant dont le solde est vraiment rapproché de ses comptes rendus ne porte plus la raison permanente « solde pas comparé au papier de l'intermédiaire »"
+  ],
+  "existant": "compta/preuves/journal-validable.js › locationMeublee donne toujours, pour tout intermédiaire qui n'est pas une plateforme, la raison permanente « solde pas comparé au papier de l'intermédiaire » (fiche journal-validable-2 : « egal compare au solde calculé par l'appli, pas au papier »). compta/preuves/journal-gerants.js range déjà, par famille de gérant : soldes (debut, fin, mois, controle), attendu, virements (absents_de_la_banque, non_imprimes) ou autres_lots, causes ; compta/preuves/journal-plateformes.js › restesIntermediaires range egal, attendu, imprime par compte. Il manque seulement le fait « ouverture reprise au 467 » (calculé dans journal-gerants.js, jamais rangé). Règle écrite et jugée par un expert-comptable : refaire-zero/preparation/regle-gerant-solde-papier-v2.md (v1 jugée « non », trois GRAVE corrigés). Mesure de la base (journal LMNP 2025 de 00 h 07 UTC) : trois comptes portent la raison, deux gérants et une conciergerie. Le fait rangé « ouverture_reprise » est vrai seulement si les à-nouveaux sont lus avec une ligne de ce 467 à débit différent du crédit, ou si l'écriture d'ouverture du gérant est passée ; jamais vrai quand les à-nouveaux ne sont pas lus ; jamais la variable « repris » de la branche des autres lots. Le solde attendu garde son test actuel (une ligne d'à-nouveaux suffit) : le rendre strict ferait tenter l'écriture d'ouverture du gérant, donc une écriture nouvelle, hors de ce lot ; limite écrite, sans effet sur le juge, qui exige le fait strict. Le juge ne refait aucun test sur les à-nouveaux.",
+  "preuve_de_fin": "Tests du juge sur des journaux inventés pour chaque cas ci-dessous (dont chaque condition manquante prise seule) ; tests voisins (journal-validable, lmnp-attente-en-face-1, reprise-n1-branche, journal des gérants) à 0 échec ; règle lmnp-gerant-solde-papier au journal des choix avec sa panne qui fait échouer un test nommé ; contrôle en ligne après le premier calcul LMNP 2025 qui suit la mise en ligne : nombre de comptes portant la raison permanente, attendu 2 (la conciergerie et le gérant à autres lots dont le début imprimé n'est pas 0) si le gérant sans récapitulatif est lu comme dans la base de 00 h 07 UTC (12 mois, contrôle « egal », 0 virement absent de la banque, 0 non imprimé, egal vrai, ouverture passée par l'écriture du gérant), sinon 3 avec la condition manquante nommée, lu en base sans rien modifier.",
+  "cas_reels": [
+    {
+      "cas": "Gérant sans récapitulatif : 12 comptes rendus lus qui se suivent, solde de fin lu, ouverture reprise par l'écriture d'ouverture du gérant, virements rapprochés un pour un, 467 égal au solde attendu",
+      "attendu": "plus de raison « solde pas comparé » pour ce compte ; les autres raisons de la famille (réserve d'ouverture, lignes au compte d'attente) restent",
+      "piege": false
+    },
+    {
+      "cas": "Même gérant, 467 différent d'un centime du solde attendu",
+      "attendu": "raison « écart entre le solde du compte et le papier du gérant », bloquante, non permanente",
+      "piege": true
+    },
+    {
+      "cas": "Ouverture non reprise (ni à-nouveaux ni écriture d'ouverture) et solde imprimé de début différent de 0, 467 égal à l'attendu",
+      "attendu": "raison permanente actuelle (le 467 n'est comparé qu'au mouvement de l'année)",
+      "piege": true
+    },
+    {
+      "cas": "Solde imprimé de début à 0, sans à-nouveaux",
+      "attendu": "condition d'ouverture remplie ; comparé si le reste l'est",
+      "piege": false
+    },
+    {
+      "cas": "À-nouveaux du 467 présents mais à débit égal au crédit, début imprimé différent de 0",
+      "attendu": "ouverture non reprise : raison permanente",
+      "piege": true
+    },
+    {
+      "cas": "Un virement imprimé absent de la banque, ou un virement de banque non imprimé",
+      "attendu": "raison permanente (virement non rapproché)",
+      "piege": true
+    },
+    {
+      "cas": "Gérant à autres lots, début imprimé différent de 0 (cas réel)",
+      "attendu": "raison permanente (ouverture non reprise : attendu non calculé ou comparé au seul mouvement)",
+      "piege": true
+    },
+    {
+      "cas": "Gérant à autres lots, début imprimé à 0, 12 mois rapprochés de ses récapitulatifs, 467 égal à l'attendu",
+      "attendu": "comparé",
+      "piege": false
+    },
+    {
+      "cas": "11 comptes rendus lus, soldes imprimés qui ne se suivent pas, ou solde imprimé de fin non lu (null)",
+      "attendu": "raison permanente",
+      "piege": true
+    },
+    {
+      "cas": "Compte du gérant absent de la balance (solde pris à 0 par restesIntermediaires) avec un attendu de 0",
+      "attendu": "raison permanente (jamais égal par défaut)",
+      "piege": true
+    },
+    {
+      "cas": "Même compte 467 réglé pour deux intermédiaires",
+      "attendu": "raison permanente pour ce compte",
+      "piege": true
+    },
+    {
+      "cas": "Conciergerie, egal vrai (cas réel)",
+      "attendu": "raison permanente inchangée",
+      "piege": true
+    },
+    {
+      "cas": "Famille absente du journal des gérants, famille sans gerant vrai, famille inconnue, ou journal d'avant ce lot sans le champ d'ouverture",
+      "attendu": "raison permanente",
+      "piege": true
+    },
+    {
+      "cas": "Plateforme (somme due lue, écart 0)",
+      "attendu": "inchangé : jugée par la somme due, jamais par cette règle",
+      "piege": false
+    },
+    {
+      "cas": "Champs illisibles (mois non entier, fin en texte, egal absent, virements absents)",
+      "attendu": "raison permanente, jamais une exception",
+      "piege": true
+    },
+    {
+      "cas": "Virement imprimé en décembre et reçu en banque en janvier de l'année suivante, ou virement de décembre de l'année d'avant reçu en janvier",
+      "attendu": "virement absent de la banque ou non imprimé : raison permanente",
+      "piege": true
+    },
+    {
+      "cas": "À-nouveaux non lus et solde imprimé de début différent de 0, dans chacune des deux branches (avec ou sans récapitulatif)",
+      "attendu": "fait « ouverture_reprise » faux, raison permanente",
+      "piege": true
+    },
+    {
+      "cas": "Écriture d'ouverture du gérant non passée (avec sa raison) et début imprimé différent de 0",
+      "attendu": "raison permanente",
+      "piege": true
+    },
+    {
+      "cas": "À-nouveaux du 467 à débit différent du crédit, d'un montant différent du début imprimé",
+      "attendu": "condition d'ouverture remplie ; le 467 diffère de l'attendu : raison « écart », non permanente",
+      "piege": true
+    },
+    {
+      "cas": "Lignes de compte de libellé inconnu : contrôle des soldes « egal » mais soldes non suivis, solde attendu absent",
+      "attendu": "raison permanente (la condition 1 seule ne suffit pas, l'attendu est exigé)",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Champ illisible ou absent dans la famille ou le reste : condition fausse, raison permanente ; jugerJournal ne lève jamais pour une valeur rangée.",
+    "service_sature": "sans objet : fonction pure, aucun appel réseau ; le champ nouveau est calculé pendant le calcul existant du journal des gérants.",
+    "donnee_absente": "Famille du gérant absente, journal ancien sans le champ d'ouverture, ouvertures non lues : condition fausse, raison permanente (comportement d'avant)."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a3c2d9a9521107d49",
+    "verdict": "pro",
+    "avis": "Règle v2 juste et prudente : les trois GRAVE de la v1 (agent a3279c4fc514e6dee) sont levés (virement en route, ouverture non reprise et autres lots avec début différent de 0 laissent la raison permanente). Le plan évite un second calcul si le fait « ouverture reprise » est strict (débit différent du crédit, jamais vrai quand les à-nouveaux ne sont pas lus, jamais la variable « repris » des autres lots) et si le juge ne refait aucun test. Cas ajoutés avant le code : virements de fin et de début d'année en route, à-nouveaux non lus, ouverture non passée, à-nouveaux d'un autre montant (écart), libellés inconnus. Valeurs lues en base écrites pour le contrôle en ligne."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots d6-ouverture-havre-1 et 2 (ouverture du gérant) sur main ; journal LMNP 2025 calculé à 00 h 07 UTC."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Aucune branche distante ne change journal-validable.js ni journal-gerants.js (comparé aux 40 branches les plus récentes) ; fil Planifier a confié l'étape 77 à ce fil."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Lecture SQL seule de la base pour la mesure ; aucun accès nouveau ; aucune valeur réelle dans le dépôt."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Une raison levée à tort : cinq conditions exigées, chacune testée seule ; champ absent = condition fausse ; aucun statut ni montant changé, le juge ne valide rien."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : la raison redevient permanente pour tout gérant ; le champ nouveau disparaît au calcul suivant."
+    }
+  }
+}
