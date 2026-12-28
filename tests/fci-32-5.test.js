@@ -417,7 +417,8 @@ test('32-5 R2 (GRAVE 2, MOYEN 4) : ventesEtapeC applique la règle « sans date 
   const siren = String(chiffresSociete('fci').siren).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
   const t = (/** @type {string} */ n, /** @type {string} */ date, /** @type {string} */ ttc, tva = '200.00') => [' EMETTEUR - 1 rue Exemple', '      CLIENT ALPHA', '      2 rue du Client', '      FACTURE', ' Date    Numéro de facture    Votre référence', ` ${date}     ${n}     REF${n}`,
     ' Base HT   Taux TVA   Montant TVA   Total HT  1,000.00 €', ` 1,000.00 €   20.00   ${tva} €   Total TVA  ${tva} €`, ` Total TTC  ${ttc}`, ` Siren ${siren} 000 17`].join('\n'); // inventé
-  /** @type {Record<string, string>} */ const textes = { a: t('905', '10/03/2025', '1,200.00 €'), b: t('905', '2/3/2025', '1,250.00 €', '250.00'), c: t('904', '20/03/2025', '1,300.00 €', '300.00') }; // inventé : 2e version sans date certaine ; 904 hors ordre
+  /** @type {Record<string, string>} */ const textes = { a: t('905', '10/03/2025', '1,200.00 €'), b: t('905', '2/3/2025', '1,250.00 €', '250.00'), c: t('904', '20/03/2025', '1,300.00 €', '300.00') }; // inventé
+  // 2e version sans date certaine ; 904 hors ordre
   const fichiers = [{ id: 'a', nom: '2025-03-10 - Facture 905 - FCI.pdf' }, { id: 'b', nom: '2025 - Facture 905 - copie 2 - FCI.pdf' }, { id: 'c', nom: '2025-03-20 - Facture 904 - FCI.pdf' }];
   const sha = (/** @type {string} */ s) => createHash('sha256').update(s).digest('hex');
   const faits = creerFaits(stockageMemoire());
