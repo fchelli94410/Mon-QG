@@ -1,6 +1,6 @@
 {
  "lot": "FCI-34-471-2",
- "code": "d693bee1b5ba6d6c4c186285d40d559a2cc21a33",
+ "code": "e65e9b46709c7e7a6b98454a87c8f46d956d76bf",
  "cas": [
   {
    "cas": "Sept prélèvements mensuels du contrat de prévoyance dont l'adhérent imprimé est la société (assuré : le gérant), chacun portant dans son libellé le n° du contrat suivi de l'année et du mois de l'échéance, égaux au centime aux sept échéances datées de l'attestation fiscale lue en base.",
@@ -118,5 +118,6 @@
    "resultat": "test 471-2-13 : drapeau de config ou valeur sans clé « fait:… » ignorés, les 9 cases à prouver ; jumeau deux clés de fait → plus cette cause."
   }
  ],
- "essai_reel": "Avant (code de la base) : 13 lignes au 471000. Après : 2 (virement à l'assureur sans n°, virement « solde dette ») ; 8 reliées au 646220 ; 3 au 646220 à prouver (août du premier contrat, novembre et décembre du second) avec statut des autres créances ; lignes de retraite et de l'attestation de paiement aux mêmes comptes. Liasse complète non recalculée dans l'essai (journal partiel) : cause globale 471000 conservée par construction (2 lignes restantes)."
+ "essai_reel": "Avant (code de la base) : 13 lignes au 471000. Après : 2 (virement à l'assureur sans n°, virement « solde dette ») ; 8 reliées au 646220 ; 3 au 646220 à prouver (août du premier contrat, novembre et décembre du second) avec statut des autres créances ; lignes de retraite et de l'attestation de paiement aux mêmes comptes. Liasse complète non recalculée dans l'essai (journal partiel) : cause globale 471000 conservée par construction (2 lignes restantes).",
+ "essais_refaits": "Essais refaits le 28/12/2026 sur le code e65e9b46. Changements après d693bee1 : 7296cb7e (verdict, relecteur et rapport de la règle fci-prevoyance-gerant dans config/decisions-compta.json, rapport de la règle en docs) et e65e9b46 (deux montants de tests/fci-34-471-2.test.js marqués « // inventé », une ligne coupée en deux) ; aucun fichier de calcul touché. npm test complet sur e65e9b46 : 11 313 tests, 11 061 réussis, 0 échec, 252 sautés (vraies données absentes sur ce poste), sortie 0 ; tests/fci-34-471-2.test.js : 17 réussis, 0 échec. Les résultats cas par cas restent ceux de d693bee1, le calcul n'ayant pas changé ; l'essai réel hors dépôt n'a pas été rejoué."
 }
