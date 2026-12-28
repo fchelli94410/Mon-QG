@@ -93,6 +93,7 @@
 | `compta/preuves/immeubles-cedes.js` | Lot A58d (action 58) : immeubles non cédés, prouvés par les avis de taxe foncière et les appels de copropriété de deux années, la banque et le FEC ; tout doute = à prouver |
 | `compta/faits/grand-livre.js` | Lot A77gm (étape 77) : grand livre par compte avec le solde après chaque ligne, tiré du journal et comparé à sa balance au centime ; export tableur (fonctions pures) |
 | `compta/preuves/sorties-remplacement.js` | Lot A58c (action 58) : équipements remplacés sans prix, prouvés par la facture qui écrit leur dépose ; ancienne valeur toujours à prouver |
+| `tests/grand-livre-champs-1.test.js` | Lot grand-livre-champs-1 (28/12) : nombre de lignes par compte et ligne de relevé de chaque écriture de banque dans la réponse du grand livre, location meublée et société (données inventées) |
 | `compta/preuves/durees-usuelles.js` | Lot A23e (action 23) : durée d'amortissement usuelle d'un achat par nature, avec son texte officiel et son paragraphe ; indicative, ne change aucune dotation |
 | `compta/preuves/acquisitions-paiement.js` | Lot A23b (action 23) : paiement de chaque achat jugé à part de l'immobilisation (prouvé en banque, prouvé chez un gérant, à prouver), remboursements liés, réserves écrites |
 | `compta/preuves/dotations-jours.js` | Lot A28a (action 28) : dotation de chaque immobilisation en jours réels, écart avec le cabinet nommé, trois sommes (prouvé, égal au cabinet, à prouver) |
