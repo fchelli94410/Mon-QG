@@ -21,9 +21,9 @@
   "MOYEN 3 de la relecture : compte générique de banque à la ligne 42 de tests/liasse-attente-cases-2.test.js sans la mention « inventé » (cosmétique, lot suivant)."
  ],
  "base": "a1a4d2b4f1a5f38f6620bcc7c225858fb31e7005",
- "relu": "ab76b622dd0a7df8e415fb4adc3415264fb2d07f",
+ "relu": "d5171a76cea650926fec2ea16bd837dc0010133f",
  "rapport": "docs/lots/LOT-liasse-attente-cases-2-relecture.md",
- "rapport_sha256": "d2d78a1852649c01db2dfd5258898999a607ac99be43273eddf3b37f4ca2338c",
+ "rapport_sha256": "33cccf93c462c168f4b7130095cd0847b47f88e2087f4e950913b84b25df6517",
  "relectures": [
   {
    "relu": "b7827ff2435e1c60d85587c543d3558a448589e7",
@@ -39,6 +39,14 @@
    "moyens": 0,
    "objet": "relecture des fusions faites après la relecture « pro » : 4719c68c6a23a9bccf46ffe73b6a3a26f024e8a8 (recette 16a252a5), 3bceb42d32e932b737bd11a5609a65312822b059 (lot FCI-34-ecart-2 cf227fa3, version liasse-entite-36, causes-11 en liasse-entite-36 / liasse-attente-4) et essais ab76b622dd0a7df8e415fb4adc3415264fb2d07f",
    "suite": "aucune logique perdue des deux côtés, aucun second calcul ni contrôle retiré, seuls écarts avec la fusion automatique : version 36 et tests de version ; rapport en annexe du rapport du lot (refaire-zero/chelsy/relecture-fusion-envoi-suivant.md)."
+  },
+  {
+   "relu": "d5171a76cea650926fec2ea16bd837dc0010133f",
+   "verdict": "pro",
+   "graves": 0,
+   "moyens": 0,
+   "objet": "relecture de la fusion à conflit e9a5a80a91a09a46863d6887edc7a6f2919096ec (parents 966f3ad1f157550aa56f64635867f63089df0e1f et 044cbbe93cb4f709937144da0aeddae613f9ac10, lot virements-2026-1) et des fusions 81b2852fe9c231c92500bc6fda675fa59783ceeb (imprimes-81-10, AVANCEMENT seulement) et 3bf64670c67b92ce036dc3d702a4f0b4df4b6f17 (raisons-veille-1, automatique) ; essais d5171a76cea650926fec2ea16bd837dc0010133f",
+   "suite": "seuls écarts avec la fusion automatique : version journal-lmnp-25 et ses trois tests ; aucun code perdu, aucun contrôle retiré ; rapport en annexe du rapport du lot (refaire-zero/chelsy/relecture-fusion-virements.md)."
   }
  ],
  "fin": {

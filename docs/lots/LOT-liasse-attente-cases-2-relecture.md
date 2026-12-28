@@ -41,3 +41,26 @@ Relecteur neuf, qui n'a pas fait les fusions (lecture seule, worktree /tmp/rel-e
 4. Docs ajoutés : montants inventés des tests seulement ; seul nombre à 6 chiffres : compte générique 471000.
 
 Preuves : bash tests/syntaxe.sh → OK ; node --test tests liasse/chelsy/fci/attente/regles (178 fichiers) → 1494 tests, 1474 réussis, 0 échec, 20 sautés.
+
+
+## Annexe : relecture de la fusion à conflit du lot virements-2026-1 (essais d5171a76cea650926fec2ea16bd837dc0010133f)
+
+Verdict : pro
+
+Relecture indépendante de la fusion à conflit du lot virements-2026-1 (lecture seule, 28/12/2026).
+
+- Fusion : e9a5a80a91a09a46863d6887edc7a6f2919096ec
+- Parent 1 (base du soir, avec achats-decembre-carte-1) : 966f3ad1f157550aa56f64635867f63089df0e1f
+- Parent 2 (lot virements-2026-1) : 044cbbe93cb4f709937144da0aeddae613f9ac10
+
+Points vérifiés
+- Écart avec la fusion automatique (git merge-tree) : seulement les quatre fichiers en conflit (compta/preuves/journal-lmnp.js, tests/compta-lotA77g1.test.js, tests/compta-lotA77n.test.js, tests/hors-suivis-a-prouver-1.test.js), une ligne chacun ; aucun marqueur de conflit restant dans l'arbre.
+- Aucun code perdu : imports jugeVirements/PLUSIEURS (virements-internes.js) et achatAEcrire/codesAchatsDecembre/motifAchat (veille-cloture.js) tous deux présents ; reste du lot virements (pieces-reportees.js, _compta_base.js, config) venu par la fusion automatique.
+- Versions : VERSION_JOURNAL_LMNP = journal-lmnp-25, VERSION_BRANCHEMENT = journal-lmnp-base-45 ; aucun test ni code (tests, api, compta, scripts) ne lit encore journal-lmnp-24 ni base-44 ; les seules mentions restantes sont l'historique des fiches du lot achats-decembre-carte-1.
+- Aucune assertion retirée ni affaiblie : les trois tests gardent les mêmes assert.equal / deepEqual, valeur seule changée, commentaires des deux côtés gardés.
+- Le lot virements (test, fiche, essais, fiche de fin, code) ne cite aucune valeur précise de version ; il ne dépend pas du numéro.
+- Fusions suivantes : 81b2852fe9c231c92500bc6fda675fa59783ceeb (imprimes-81-10) : seul écart avec l'automatique = marqueurs retirés dans docs/PLAN-RECONSTRUCTION-AVANCEMENT.md, les deux lignes gardées. 3bf64670c67b92ce036dc3d702a4f0b4df4b6f17 (raisons-veille-1) : identique à la fusion automatique.
+
+Remarques (aucune GRAVE)
+- FAIBLE : la ligne du lot virements dans PLAN-RECONSTRUCTION-AVANCEMENT.md dit « Journal LMNP version 24 » ; après fusion c'est 25.
+- FAIBLE : dans un worktree temporaire, 12 tests « branchés » de compta-lotA77g1 échouent (lecture-ratee), à l'identique sur les deux parents : cause d'environnement, pas la fusion. Le npm test complet du dépôt fait foi.
