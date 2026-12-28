@@ -1,0 +1,86 @@
+{
+  "lot": "FCI-34-portefeuille-1",
+  "code": "665673c98268bc3dae2f0cc215eb17437a02ee24",
+  "cas": [
+    {
+      "cas": "Exercice réel de l'entité : dix achats et ventes d'une seule valeur, chaque vente soldant toute la position, relevé de portefeuille arrêté après la clôture sans ligne de position, aucun mouvement du compte espèces titres entre la clôture et la date d'arrêté, relevé espèces chargé qui couvre cette période.",
+      "conforme": true,
+      "resultat": "Essai réel en lecture seule sur les vrais papiers de l'entité (relevé de portefeuille lu depuis OneDrive en mémoire, journal, inventaire et historique rangés lus par SELECT, rien écrit en base) : relevé rangé (documents 1, lus 1, à prouver 0, complet), position vide, clôture des titres prouvée avec 7 contrôles vrais (relevés espèces sans trou de la clôture à l'arrêté, aucune ligne espèces dans la période, 5 ventes chacune appariée à un seul achat, aucun à-nouveau, solde nul, dépréciation sans objet) ; les 25 jambes du compte titres sortent des lignes à prouver (140 avant, 115 après, calculé), sœurs déjà prouvées, solde nul. Limite écrite : historique des titres de l'exercice suivant non rangé. Montants dans le compte rendu hors dépôt seulement."
+    },
+    {
+      "cas": "Piège, relevé daté après le 31/12 : le relevé de portefeuille porte une date d'arrêté de l'exercice suivant, et son nom et son dossier d'une autre année que l'exercice jugé.",
+      "conforme": true,
+      "resultat": "PF-4 et PF-10 (données inventées) : exercice tiré de la date d'arrêté (31/12/N inclus = N, sinon année moins un), jamais du nom ni du dossier ; arrêté au 31/12 : fenêtre vide, prouvé ; au 31/01 de N+1 : admis ; au 01/02 : « relevé arrêté trop loin de la clôture » ; PF-24 : même borne avec le délai réel du réglage (31 jours)."
+    },
+    {
+      "cas": "Données inventées : relevé de portefeuille arrêté avant le dernier jour de l'exercice.",
+      "conforme": true,
+      "resultat": "PF-4 et PF-11 (données inventées) : relevé arrêté avant le 31/12 rattaché à l'exercice précédent, donc aucun relevé pour N : jambes du compte titres à prouver avec « relevé de portefeuille arrêté après la clôture absent »."
+    },
+    {
+      "cas": "Piège, aucun mouvement espèces entre la clôture et l'arrêté : l'absence de ligne doit être prouvée par le relevé espèces chargé qui contient la date d'arrêté (données inventées : ce relevé n'est pas chargé, trou dans la chaîne des relevés).",
+      "conforme": true,
+      "resultat": "PF-12 (données inventées) : relevé espèces absent, chaîne trouée ou aucun relevé : « trou entre la clôture et la date d'arrêté non couvert par un relevé chargé du compte espèces titres », jambes à prouver ; chaîne continue : prouvé."
+    },
+    {
+      "cas": "Données inventées : une ligne du compte espèces titres dont la date d'opération OU la date de valeur est entre le premier jour de l'exercice suivant et la date d'arrêté (dont une vente exécutée fin décembre et réglée début janvier).",
+      "conforme": false,
+      "resultat": "PF-13 (données inventées) : une ligne du compte espèces titres datée du 1er janvier ou du jour de l'arrêté : « mouvement du compte espèces titres entre la clôture et la date d'arrêté », à prouver ; ligne après l'arrêté sans effet. Non conforme sur un point : la date de valeur n'est pas rangée en base, seule la date d'opération est contrôlée (limite dite au relecteur)."
+    },
+    {
+      "cas": "Piège, transfert de titres sans espèces entre la clôture et la date d'arrêté (entrée ou sortie de titres d'un autre compte, invisible au relevé espèces). Données inventées : historique des titres de N+1 rangé avec une opération titres dans cette période.",
+      "conforme": true,
+      "resultat": "PF-14 (données inventées) : historique de N+1 rangé avec un achat dans la période : à prouver « opération titres entre la clôture et la date d'arrêté » ; opération après l'arrêté : prouvé sans limite ; historique de N+1 absent ou lu avant l'arrêté : limite écrite dans le statut (essai réel : limite écrite)."
+    },
+    {
+      "cas": "Piège, solde non nul : relevé de portefeuille vide mais solde du compte titres du journal non nul à la clôture (frais oublié, vente non reliée). Données inventées.",
+      "conforme": true,
+      "resultat": "PF-15 (données inventées) : relevé vide et solde du compte titres non nul : contrôle faux nommé avec le sens (débiteur ou créditeur), jambes à prouver, aucune écriture ajoutée ni écart compensé (montants identiques)."
+    },
+    {
+      "cas": "Données inventées : relevé de portefeuille avec au moins une ligne de position.",
+      "conforme": true,
+      "resultat": "PF-3 et PF-16 (données inventées) : ligne de position = « ligne de position non lue (format jamais vu) », document à prouver, jambes à prouver avec la raison du document, aucune position déduite."
+    },
+    {
+      "cas": "Piège, avis (1) et (2) identiques : deux fichiers d'avis d'opéré d'empreintes différentes et de même contenu, et de même deux copies du relevé de portefeuille ou deux relevés pour le même exercice.",
+      "conforme": true,
+      "resultat": "PF-5 et PF-7 (données inventées) : le motif de l'entrée ne prend aucun avis d'opéré ; même contenu en deux fichiers : un seul compté par la règle des doublons du module, l'autre listé ; deux relevés différents : le plus proche du 31/12 décide, l'autre listé « écarté » ; même jour et contenus différents : les deux à prouver, jamais un repli."
+    },
+    {
+      "cas": "Piège, historique coupé en deux fichiers : l'historique imprimé de l'exercice est en deux fichiers (le premier sans la dernière ligne, nombre de mouvements imprimé en tête).",
+      "conforme": true,
+      "resultat": "PF-5 (données inventées) : le motif de l'entrée « portefeuille » ne prend ni l'historique imprimé (en un ou deux fichiers) ni un avis ; la source des quantités reste l'historique CSV rangé, via l'appariement déjà rangé."
+    },
+    {
+      "cas": "Piège, achat et vente le même jour : l'historique CSV range la vente avant l'achat dans la même journée (ordre de la journée non imprimé). Données inventées.",
+      "conforme": true,
+      "resultat": "PF-17 (données inventées) : achat et vente le même jour : l'appariement unique déjà rangé est repris tel quel, aucun ordre de la journée deviné, prouvé ; deux paires le même jour : à prouver « méthode de sortie »."
+    },
+    {
+      "cas": "Piège, coupon imprimé avec une quantité : un paiement de coupon de l'historique porte la quantité détenue à la date de détachement, alors que la position est déjà vendue. Données inventées.",
+      "conforme": true,
+      "resultat": "PF-17 (données inventées) : coupon de l'historique portant une quantité : jamais compté comme mouvement ni position, clôture prouvée ; seuls les achats et ventes de l'appariement comptent."
+    },
+    {
+      "cas": "Données inventées : deux achats successifs avant une vente (position non nulle au second achat).",
+      "conforme": true,
+      "resultat": "PF-18 (données inventées) : deux achats avant une vente : à prouver « méthode de sortie des titres fongibles non appliquée (coût moyen pondéré, PCG art. 221-2) », montants identiques à avant."
+    },
+    {
+      "cas": "Données inventées : position d'ouverture non nulle l'exercice suivant (titres achetés puis gardés).",
+      "conforme": true,
+      "resultat": "PF-20 (données inventées) : à-nouveau du compte titres non nul : à prouver « quantité d'ouverture non lue » ; à-nouveau absent : ouverture nulle et contrôle vrai ; jamais un zéro fixe. Le lecteur ne lit qu'une position vide, donc un relevé de N-1 non vide reste à prouver lui aussi."
+    },
+    {
+      "cas": "Données inventées : relevé de portefeuille qui imprime le n° du compte-titres et le nom du titulaire.",
+      "conforme": true,
+      "resultat": "PF-1 (données inventées) et essai réel : faits rangés « arrete », « contrat » (type seul), « position » ; ni le n° du compte titres ni le nom du titulaire dans les faits ni dans le journal."
+    },
+    {
+      "cas": "Chelsy et toute entité sans réglage de clôture des titres : passées dans le code du lot.",
+      "conforme": true,
+      "resultat": "PF-21 (données inventées) : entité sans réglage de clôture : journal identique avec ou sans données de clôture, seule la version passe à journal-5 ; essais Chelsy et liasse existants verts avec la seule version changée."
+    }
+  ]
+}
