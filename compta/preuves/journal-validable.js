@@ -41,7 +41,8 @@ function limitesFactures(/** @type {any} */ j, /** @type {(vu: string, n: number
   if (k.length === 1 && k[0] === NON_LUES) return;
   const f = champDe(champDe(j, 'listes'), 'factures'), sorts = champDe(f, 'sorts'), nb = (/** @type {string} */ c) => { const x = vus.find((y) => champDe(y, 'code') === c); return x ? champDe(x, 'nombre') : 0; };
   const egal = (/** @type {string} */ c, /** @type {string} */ s) => Number.isSafeInteger(nb(c)) && (!k.includes(c) || nb(c) > 0) && nb(c) === (champDe(sorts, s) ?? 0) && nb(c) === liste(champDe(f, 'lignes')).filter((x) => champDe(x, 'sort') === s).length;
-  if (new Set(k).size !== k.length || k.includes(NON_LUES) || (k.includes(LUES) && k.length > 1) || champDe(f, 'etat') !== 'lu' || !objet(sorts) || champDe(sorts, 'calcul') || !egal(A_ECRIRE, 'a-ecrire') || !egal(A_PROUVER, 'a-prouver')) {
+  if (new Set(k).size !== k.length || k.includes(NON_LUES) || (k.includes(LUES) && k.length > 1) || champDe(f, 'etat') !== 'lu' || !objet(sorts) || !Object.keys(sorts).length || champDe(sorts, 'calcul') || liste(champDe(f, 'lignes')).some((x) => champDe(x, 'sort') === 'calcul')
+    || (champDe(sorts, 'achat-de-decembre') && !rs.some((x) => champDe(x, 'code') === 'achats-de-decembre-a-ecrire')) || !egal(A_ECRIRE, 'a-ecrire') || !egal(A_PROUVER, 'a-prouver')) {
     non(C, 'un seul état des factures de l\'exercice, nombres égaux à la liste', 'factures de l\'exercice contradictoires', 1); return;
   }
   if (nb(A_PROUVER)) ajouterN(FACTURES, nb(A_PROUVER));

@@ -91,10 +91,12 @@ function trier(an, pieces) {
   /** @type {Record<string, number>} */ const natures = {};
   for (const g of tous) {
     const copies = g.map((x) => x.p).sort((a, b) => (a.cle < b.cle ? -1 : 1)), p = copies.find((x) => !motifHors(an, x));
-    if (p) { listees.push({ p, cles: copies.map((x) => x.cle), copies }); doublons += copies.length - 1; continue; }
+    if (p) { listees.push({ p, cles: [...new Set(copies.map((x) => x.cle))], copies }); doublons += copies.length - 1; continue; }
     // lot factures-dites-1 : papiers de l'année ou sans date, à nature ou domaine non lu ; autres natures de l'année, comptées
     const q = copies.find((x) => x.domaine && x.type), de = (/** @type {any} */ x) => !dateOk(x.date) || annee(x.date) === an;
-    if (!q && copies.some((x) => de(x) && ['sans-domaine', 'sans-type'].includes(String(motifHors(an, x))))) sansNature.push({ cle: copies[0].cle, date: dateOk(copies[0].date) ? copies[0].date : null });
+    // une copie lue ne répond pour l'autre que si sa date ne la contredit pas
+    const couverte = (/** @type {any} */ x) => copies.some((y) => y.domaine && y.type && (!dateOk(x.date) || de(y)));
+    if (copies.some((x) => de(x) && ['sans-domaine', 'sans-type'].includes(String(motifHors(an, x))) && !couverte(x))) sansNature.push({ cle: copies[0].cle, date: dateOk(copies[0].date) ? copies[0].date : null });
     if (q && q.domaine === 'lmnp' && !TYPES_LISTES.includes(q.type) && de(q)) natures[q.type] = (natures[q.type] || 0) + 1;
     for (const x of copies) { const m = String(motifHors(an, x)); hors[m] = (hors[m] || 0) + 1; }
   }
@@ -233,6 +235,8 @@ export function facturesEtat({ an, pieces, bases, banques, plateformes = [], ali
   /** aucun paiement relié : « non payée » seulement si rien n'est possible @param {any} p @param {any} r refus du lien */
   const sansPaiement = (p, r) => {
     const v = net(p.vendeur), code = r.raison_code;
+    // dû au calcul, aux réglages ou inconnu : dit avant tout le reste, jamais caché par un papier réclamé
+    if (!CODES_PAPIER.has(`lien-${code || 'sans-code'}`)) return ['a-prouver', `lien-${code || 'sans-code'}`, `paiement non tranché : ${r.raison || 'raison absente'}`];
     if (plats.some((x) => ` ${v} `.includes(` ${x} `)) || code === 'commission-retenue-sur-versements') return ['a-prouver', 'plateforme', 'commission retenue par la plateforme sur ses versements : aucun débit attendu'];
     if (p.type === 'appel-fonds') return ['a-prouver', 'appel-fonds', 'appel du syndic : un virement peut payer plusieurs appels'];
     const debut = plus(p.date, -AVANT_FACTURE_J), debits = mvts.filter((o) => o.montant < 0 && o.date >= debut), egal = debits.find((o) => o.montant === -p.montant);

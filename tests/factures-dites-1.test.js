@@ -2,6 +2,7 @@
 // branchement est dans tests/compta-lotA77n-branchement.test.js. Vendeurs, dates, montants et clés inventés.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { CODES_PAPIER, VERSION_FACTURES_ETAT, facturesEtat } from '../compta/preuves/factures-etat.js';
 import { facturesDites } from '../compta/preuves/factures-dites.js';
@@ -77,6 +78,25 @@ test('sans lien calculé : dit avant le type, la plateforme et le montant ; une 
   for (const ps of [[a, b], [b, a]]) { assert.equal(etat(ps, [non(b)]).lignes[0].code, 'sans-lien'); assert.equal(etat(ps, [non(a, 'ref-paiement-vendeur-non-configure'), non(b)]).lignes[0].code, 'lien-ref-paiement-vendeur-non-configure'); }
 });
 
+test('code du calcul dit avant un chèque au montant, un appel de fonds, une plateforme ; même entre copies, dans tout ordre de codes', () => {
+  const chq = L('2031-12-20', -1200, 'CHEQUE 0001');
+  for (const [o, code] of [[{}, 'ref-paiement-vendeur-non-configure'], [{ type: 'appel-fonds' }, 'ref-paiement-vendeur-non-configure'], [{ vendeur: 'Plateo' }, 'zorglub'], [{}, null]]) { const p = P('2031-12-05', 1200, o); assert.equal(etat([p], [non(p, code)], [chq]).lignes[0].code, `lien-${code || 'sans-code'}`); }
+  const p = P('2031-12-05'); assert.equal(etat([p], [non(p)], [chq]).lignes[0].code, 'cheque-au-montant');
+  // « cheque-… » est avant « lien-… » dans l'alphabet : la priorité vient bien du calcul
+  const a = P('2031-12-05', 1200, { numero: 'F8' }), b = P('2031-12-05', 1200, { numero: 'F8' });
+  assert.equal(etat([a, b], [non(a), non(b, 'zorglub')], [chq]).lignes[0].code, 'lien-zorglub');
+});
+
+test('même identifiant de fichier rangé dans les deux années : une seule clé, liste lisible', () => {
+  const p = P('2031-05-05'), l = L('2031-05-06', -1200, 'CB ZORBEK'), x = etat([p, { ...p }], [lie(p, l)], [l]);
+  assert.deepEqual(x.lignes.map((y) => y.cles), [[p.cle]]); assert.deepEqual(facturesDites({ an: AN, factures: { liste: x, passe: true, raison: null }, veille: null, ecritures: [] }).codes, [{ code: LU }]);
+});
+
+test('l\'op du journal donne la liste du passage', () => {
+  assert.match(readFileSync(new URL('../api/compta.js', import.meta.url), 'utf8'), /rangerJournalLmnp\(Number\(u\.get\('an'\)\), undefined, \(await import\('\.\/_compta_factures_etat\.js'\)\)\.facturesDuPassage\)/);
+  assert.match(readFileSync(new URL('../api/_compta_journal_lmnp.js', import.meta.url), 'utf8'), /calculer\(an, \{ factures \}\)/);
+});
+
 test('gérant : fait disparu ou aucun fait = fait introuvable, même pour une part ; fait sans date = à prouver', () => {
   const p = P('2031-12-02'), g = (faits, dates, o = {}) => etat([p], [{ piece: p.cle, ligne: null, gerant: { source: 'g', faits, ...o }, regle: 'gerant-1:ligne', raison: null }], [], { datesGerant: new Map(dates) }).lignes[0].code;
   assert.equal(g(['f1'], []), 'fait-introuvable'); assert.equal(g([], []), 'fait-introuvable'); assert.equal(g(['f1'], [], { reste: 60 }), 'fait-introuvable'); assert.equal(g(['f1'], [['f1', null]]), 'gerant-sans-date');
@@ -91,7 +111,9 @@ test('montant sûr : une copie vérifiée et le même montant partout ; clés de
 test('papiers sans nature ou sans domaine, de l\'année ou sans date : listés ; autres natures de l\'année : comptées', () => {
   const a = P('2031-05-05', 1, { type: null }), b = P(null, 1, { domaine: null }), c = P('2032-05-05', 1, { type: null }), d = P('2031-05-05', 1, { type: 'assurance' }), e = P('2032-05-05', 1, { type: 'assurance' }), q = P('2031-05-05', 1, { type: null, domaine: 'perso' });
   const r = etat([a, b, c, d, e, q], []); assert.deepEqual(r.sans_nature.map((x) => x.cle), [a.cle, b.cle].sort()); assert.deepEqual(r.autres_natures, { assurance: 1 }); assert.equal(r.lignes.length, 0);
-  // une copie dont la nature est lue suffit
+  // une copie dont la nature est lue suffit, sauf si sa date la contredit ; la copie sans date est couverte
+  const f32 = { ...a, cle: 'copie#1', type: 'facture', date: '2032-12-05' };
+  assert.deepEqual(etat([a, f32], []).sans_nature.map((x) => x.cle).length, 1); assert.equal(etat([{ ...a, date: null }, f32], []).sans_nature.length, 0);
   assert.equal(etat([a, { ...a, cle: 'copie#1', type: 'ticket' }], []).sans_nature.length, 0);
 });
 
@@ -137,6 +159,8 @@ test('validation : aucun état dit, états contraires, nombre absent, nul ou dif
   for (const rs of [[{ code: LU }], [{ code: AP }], [{ code: AP, nombre: 0 }], [{ code: AP, nombre: 2 }], [{ code: AP, nombre: 1 }, { code: LU }], [{ code: AP, nombre: 1 }, { code: AP, nombre: 1 }], [{ code: AP, nombre: 1 }, { code: NL }], [{ code: AP, nombre: 1 }, { code: AE, nombre: 1 }]]) {
     const r = M(jeu(rs, t.liste)); assert.ok(vues(r).includes(faux), JSON.stringify(rs)); assert.ok(!r.en_attente.par_raison.some((x) => x.vu === TXT));
   }
+  const l = dire([F('payee')]), mal = (/** @type {any} */ o) => vues(M(jeu(l.codes, { ...l.liste, ...o }))).includes(faux);
+  assert.ok(!mal({})); for (const o of [{ sorts: {} }, { etat: 'inconnu' }, { sorts: { calcul: 1 } }, { lignes: [{ cle: 'x', sort: 'calcul', code: 'x', papier: null }] }, { sorts: { payee: 1, 'achat-de-decembre': 1 } }]) assert.ok(mal(o), JSON.stringify(o));
   assert.ok(vues(M(jeu(t.codes, { ...t.liste, lignes: [] }))).includes(faux)); assert.ok(vues(M(jeu(t.codes))).includes(faux));
 });
 test('codes connus du message du robot, de la forme et de l\'écran', () => {
