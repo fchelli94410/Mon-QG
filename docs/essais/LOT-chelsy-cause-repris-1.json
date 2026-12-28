@@ -1,0 +1,51 @@
+{
+ "lot": "chelsy-cause-repris-1",
+ "code": "d602038dd07305588f3bf27f17e64cec9d3f06cd",
+ "cas": [
+  {
+   "cas": "Ligne de comparaison au statut repris-n-1 (extourne de début d'exercice égale des deux côtés), écart non nul, cause « explique » avec od courus-n1-, OD courus-n1-epargne « prouve » dont la somme (centimes inventés) égale tout l'écart",
+   "conforme": true,
+   "resultat": "tests/chelsy-cause-repris.test.js l.46 « cr-1 » : ligne 768000 repris-n-1, OD courus-n1- prouvée égale à tout l'écart (centimes inventés) : case 2033-B|280 « ecart », cause « ecarts-des-comptes », montants appli et imprimé inchangés ; raison avec « compte <n> : écriture reprise des comptes N-1 approuvés (à-nouveau ou son extourne), jamais prouvée » (compta/faits/liasse-entite.js l.566 ; texte demandé par l'avis avant code MOYEN 2 à la place de « solde de départ repris des comptes approuvés, jamais prouvé », pour ne jamais dire « prouvé » d'une part reprise). Lancé le 28/12 dans un worktree détaché au commit d602038d (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-cause-repris et les 8 tests de version (chelsy-c2-2c6, chelsy-c2-compteur, chelsy-c2-rf28, chelsy-cause-case-2, chelsy-cause-case, e48-calc, fci-repris-depose, reprise-n1-branche) : 118 tests, 118 réussis, 0 échec."
+  },
+  {
+   "cas": "Ligne repris-n-1 avec écart dont la cause n'a pas d'od (bornée seulement par garde ou solde imprimé)",
+   "conforme": true,
+   "resultat": "tests/chelsy-cause-repris.test.js l.56 « cr-2 » : cause sans od : aucune cause, même avec une lecture du notaire prouvée dont la garde vaut l'écart (renforcé en d602038d : la mutation qui retire le garde l.535 fait échouer cr-2, vu par le relecteur). Lancé le 28/12 dans un worktree détaché au commit d602038d (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-cause-repris et les 8 tests de version (chelsy-c2-2c6, chelsy-c2-compteur, chelsy-c2-rf28, chelsy-cause-case-2, chelsy-cause-case, e48-calc, fci-repris-depose, reprise-n1-branche) : 118 tests, 118 réussis, 0 échec."
+  },
+  {
+   "cas": "Ligne repris-n-1 dont les OD prouvées ne couvrent qu'une partie de l'écart (od ≠ appli_solde − gl_solde)",
+   "conforme": true,
+   "resultat": "tests/chelsy-cause-repris.test.js l.63 « cr-3 » : OD prouvée qui ne couvre qu'une partie de l'écart : aucune cause. Lancé le 28/12 dans un worktree détaché au commit d602038d (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-cause-repris et les 8 tests de version (chelsy-c2-2c6, chelsy-c2-compteur, chelsy-c2-rf28, chelsy-cause-case-2, chelsy-cause-case, e48-calc, fci-repris-depose, reprise-n1-branche) : 118 tests, 118 réussis, 0 échec."
+  },
+  {
+   "cas": "Ligne repris-n-1 dont une ligne d'OD de la cause est « a-prouver »",
+   "conforme": true,
+   "resultat": "tests/chelsy-cause-repris.test.js l.68 « cr-4 » : une ligne de l'OD de la cause « a-prouver » : aucune cause. Lancé le 28/12 dans un worktree détaché au commit d602038d (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-cause-repris et les 8 tests de version (chelsy-c2-2c6, chelsy-c2-compteur, chelsy-c2-rf28, chelsy-cause-case-2, chelsy-cause-case, e48-calc, fci-repris-depose, reprise-n1-branche) : 118 tests, 118 réussis, 0 échec."
+  },
+  {
+   "cas": "Ligne de comparaison au statut « a-prouver » avec la même OD prouvée qui couvre l'écart",
+   "conforme": true,
+   "resultat": "tests/chelsy-cause-repris.test.js l.73 « cr-5 » : ligne « a-prouver » avec la même OD prouvée qui couvre l'écart : toujours aucune cause. Lancé le 28/12 dans un worktree détaché au commit d602038d (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-cause-repris et les 8 tests de version (chelsy-c2-2c6, chelsy-c2-compteur, chelsy-c2-rf28, chelsy-cause-case-2, chelsy-cause-case, e48-calc, fci-repris-depose, reprise-n1-branche) : 118 tests, 118 réussis, 0 échec."
+  },
+  {
+   "cas": "Ligne repris-n-1 sans écart (appli_solde = gl_solde) dans une case dont l'écart vient d'une autre ligne prouvée et expliquée",
+   "conforme": true,
+   "resultat": "tests/chelsy-cause-repris.test.js l.86 « cr-7 » : ligne repris-n-1 sans écart dans une case dont l'écart vient d'une autre ligne prouvée et expliquée : cause donnée, ce compte cité avec « compte <n> : écriture reprise des comptes N-1 approuvés (à-nouveau ou son extourne), jamais prouvée » (compta/faits/liasse-entite.js l.566 ; texte demandé par l'avis avant code MOYEN 2 à la place de « solde de départ repris des comptes approuvés, jamais prouvé », pour ne jamais dire « prouvé » d'une part reprise). Lancé le 28/12 dans un worktree détaché au commit d602038d (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-cause-repris et les 8 tests de version (chelsy-c2-2c6, chelsy-c2-compteur, chelsy-c2-rf28, chelsy-cause-case-2, chelsy-cause-case, e48-calc, fci-repris-depose, reprise-n1-branche) : 118 tests, 118 réussis, 0 échec."
+  },
+  {
+   "cas": "Même jeu inventé passé avec la config de l'autre société (FCI)",
+   "conforme": true,
+   "resultat": "tests/chelsy-cause-repris.test.js l.97 « cr-8 » : même jeu passé avec la config d'une autre entité : même résultat. Lancé le 28/12 dans un worktree détaché au commit d602038d (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-cause-repris et les 8 tests de version (chelsy-c2-2c6, chelsy-c2-compteur, chelsy-c2-rf28, chelsy-cause-case-2, chelsy-cause-case, e48-calc, fci-repris-depose, reprise-n1-branche) : 118 tests, 118 réussis, 0 échec."
+  },
+  {
+   "cas": "Statut de ligne inconnu ou absent (ni prouve, ni repris-n-1)",
+   "conforme": true,
+   "resultat": "tests/chelsy-cause-repris.test.js l.104 « cr-9 » : statut inconnu, null ou absent : aucune cause, jamais d'exception. Lancé le 28/12 dans un worktree détaché au commit d602038d (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-cause-repris et les 8 tests de version (chelsy-c2-2c6, chelsy-c2-compteur, chelsy-c2-rf28, chelsy-cause-case-2, chelsy-cause-case, e48-calc, fci-repris-depose, reprise-n1-branche) : 118 tests, 118 réussis, 0 échec."
+  },
+  {
+   "cas": "Calcul relancé deux fois sur le même journal",
+   "conforme": true,
+   "resultat": "tests/chelsy-cause-repris.test.js l.111 « cr-10 » : calcul relancé deux fois : même cause, même raison, même empreinte. Lancé le 28/12 dans un worktree détaché au commit d602038d (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-cause-repris et les 8 tests de version (chelsy-c2-2c6, chelsy-c2-compteur, chelsy-c2-rf28, chelsy-cause-case-2, chelsy-cause-case, e48-calc, fci-repris-depose, reprise-n1-branche) : 118 tests, 118 réussis, 0 échec."
+  }
+ ]
+}
