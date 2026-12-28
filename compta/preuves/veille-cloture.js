@@ -86,7 +86,7 @@ export function veilleCloture(an, e) {
   if (!jeuLisible(e.suivant)) return reponse(['relevés de l\'année suivante non rangés ou illisibles']);
   if (e.clos != null && !jeuLisible(e.clos)) return reponse(['relevés de l\'exercice clos illisibles']);
   if (!jeuAJour(e.suivant) || (e.clos && !jeuAJour(e.clos))) return reponse(['jeu « releves » d\'une autre version']);
-  if (!Array.isArray(e.comptes) || !e.comptes.every((c) => objet(c) && typeof c.id === 'string') || typeof e.entite !== 'string') return reponse(['comptes suivis illisibles']);
+  if (!Array.isArray(e.comptes) || !e.comptes.every((c) => objet(c) && typeof c.id === 'string' && Array.isArray(c.entites)) || typeof e.entite !== 'string') return reponse(['comptes suivis illisibles']);
   if (!Array.isArray(e.lignes) || !e.lignes.every(objet)) return reponse(['lignes du journal de banque non fournies']);
 
   /** @type {string[]} */ const raisons = [];
@@ -98,7 +98,7 @@ export function veilleCloture(an, e) {
     if (typeof l.releve !== 'string' || !l.releve || !empreintes.has(l.releve)) raisons.push(`ligne d'un relevé absent des deux jeux (relevé ${court(l.releve)})`);
     if (!connus.has(String(l.compte))) raisons.push(`compte ${String(l.compte)} vu dans les lignes et absent des comptes suivis`);
   }
-  const suivis = e.comptes.filter((c) => Array.isArray(c.entites) && c.entites.includes(e.entite)).sort((a, b) => a.id.localeCompare(b.id));
+  const suivis = e.comptes.filter((c) => c.entites.includes(e.entite)).sort((a, b) => a.id.localeCompare(b.id));
   if (!suivis.length) raisons.push(`aucun compte suivi pour ${e.entite}`);
 
   const comptes = [], operations = [];
@@ -108,7 +108,7 @@ export function veilleCloture(an, e) {
     const rc = /** @type {string[]} */ ([]);
     const dit = (/** @type {string} */ x) => rc.push(x);
     if ((estDate(c.debut) && c.debut > `${an}-12-31`) || (estDate(c.fin) && c.fin < du)) { comptes.push({ compte: c.id, etat: 'hors-controle', releves: 0, raisons: ['compte ouvert après l\'exercice clos ou fermé avant janvier : hors du contrôle'] }); continue; }
-    const regle = e.regles.banques[c.banque];
+    const regle = Object.hasOwn(e.regles.banques, String(c.banque)) ? e.regles.banques[c.banque] : null;
     if (!regle) dit(`banque ${String(c.banque)} absente des réglages`);
     // relevés de janvier, pris une fois, des deux jeux
     /** @type {Map<string, { r: any, jeu: string }>} */ const parDoc = new Map();
@@ -178,16 +178,21 @@ export function veilleCloture(an, e) {
   // achats datés de l'exercice clos : pièces vues
   const fenetreDu = `${an}-12-21`, fenetreAu = `${an + 1}-01-10`;
   const exactes = (/** @type {any} */ l, /** @type {any[]} */ vues) => vues.filter((p) => TYPES_CANDIDATS.includes(p.type) && p.montant_verifie === true && p.devise === 'EUR' && Number.isSafeInteger(p.montant) && p.montant === -l.montant);
-  const vuesDe = (/** @type {any} */ l) => pieces.filter((p) => estDate(p.date) && p.date >= fenetreDu && p.date <= fenetreAu && vendeurDans(motsDuVendeur(p.vendeur), l.libelle));
+  // pièce à date ou vendeur illisible : peut-être dans la fenêtre ou du même vendeur, donc vue et citée (jamais « aucune facture »)
+  const dateLue = (/** @type {any} */ p) => estDate(p.date), vendeurLu = (/** @type {any} */ p) => typeof p.vendeur === 'string' && motsDuVendeur(p.vendeur).length > 0;
+  const illisible = (/** @type {any} */ p) => !dateLue(p) || !vendeurLu(p);
+  const vuesDe = (/** @type {any} */ l) => pieces.filter((p) => (!dateLue(p) || (p.date >= fenetreDu && p.date <= fenetreAu)) && (!vendeurLu(p) || vendeurDans(motsDuVendeur(p.vendeur), l.libelle)));
+  const liensLus = Array.isArray(e.liens) && e.liens.every((x) => objet(x) && typeof x.piece === 'string' && 'ligne' in x);
   for (const { op, ligne } of datees) {
     const vues = vuesDe(ligne).sort((a, b) => a.cle.localeCompare(b.cle));
     op.pieces = vues.map((p) => p.cle);
     if (!vues.length) { op.statut = 'aucune-facture-trouvee'; continue; }
+    if (vues.some(illisible)) { op.raison = 'pièce à date ou vendeur illisible'; continue; }
     const ex = exactes(ligne, vues);
     if (ex.length !== 1 || vues.length !== 1) { op.raison = 'pièces du même vendeur sans égalité unique au centime'; continue; }
     const p = ex[0];
-    if (!Array.isArray(e.liens)) { op.raison = 'liens non lus'; continue; }
-    if (e.liens.some((x) => objet(x) && x.piece === p.cle && x.ligne != null && String(x.ligne) !== String(ligne.id))) { op.raison = 'pièce reliée à un autre paiement'; continue; }
+    if (!liensLus) { op.raison = Array.isArray(e.liens) ? 'liens illisibles' : 'liens non lus'; continue; }
+    if (/** @type {any[]} */ (e.liens).some((x) => x.piece === p.cle && x.ligne != null && String(x.ligne) !== String(ligne.id))) { op.raison = 'pièce reliée à un autre paiement'; continue; }
     if (datees.some((x) => x.ligne !== ligne && exactes(x.ligne, vuesDe(x.ligne)).includes(p))) { op.raison = 'une facture pour plusieurs débits'; continue; }
     op.statut = p.date <= `${an}-12-31` ? 'facture-de-l-exercice' : 'facture-annee-suivante';
   }

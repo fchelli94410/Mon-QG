@@ -346,3 +346,31 @@ test('réglages réels : config/veille-cloture.json lisible, banques des comptes
   assert.ok(erreursReglesVeille({ version: 'v', interets: 'x', banques: { A: { carte: 'jour-imprime', forme_carte: '^C (\\d\\d)/(\\d\\d) ', dates: 'x', pas_carte: [], frais_change: [] } } }).length > 0, 'groupes j et m nommés exigés');
   assert.ok(erreursReglesVeille(null).length > 0);
 });
+
+test('relecture (MOYEN 1) : lien illisible ou sans champ « ligne » = a-prouver « liens illisibles », jamais une pièce non reliée', () => {
+  const s = situation([ligne('CARTE 31/12 LOCATOUT', -4200)]);
+  for (const liens of [[42], ['texte'], [{ piece: 'f5#2' }], [{ ligne: null }]]) {
+    const r = veilleCloture(AN, { ...s, pieces: { clos: [facture('f5#2', 'Locatout', 4200, '2030-12-31')], suivant: [] }, liens });
+    assert.equal(op(r).statut, 'a-prouver', JSON.stringify(liens));
+    assert.match(op(r).raison, /liens illisibles/);
+  }
+});
+
+test('relecture (MOYEN 2) : pièce à date ou vendeur illisible = citée, a-prouver, jamais « aucune-facture-trouvee »', () => {
+  for (const p of [facture('f9#1', 'Locatout', 4200, null), facture('f9#2', 'Locatout', 4200, '31/12/2030'), facture('f9#3', null, 4200, '2030-12-31'), facture('f9#4', 'SA', 4200, '2030-12-31')]) {
+    const r = veilleCloture(AN, { ...situation([ligne('CARTE 31/12 LOCATOUT', -4200)]), pieces: { clos: [p], suivant: [] } });
+    assert.equal(op(r).statut, 'a-prouver', p.cle);
+    assert.deepEqual(op(r).pieces, [p.cle]);
+  }
+});
+
+test('relecture (MOYEN 3 et FAIBLE 4) : entités d\'un compte suivi illisibles = inconnu ; banque au nom réservé sans exception', () => {
+  const s = situation([ligne('CARTE 04/01 X', -100)]);
+  s.comptes.push({ id: 'cpt-y', banque: 'BQA', entites: 'LMNP', debut: '2030-01-01', fin: null });
+  assert.equal(veilleCloture(AN, s).etat, 'inconnu');
+  const t = situation([]);
+  t.comptes = [{ id: 'cpt-a', banque: 'constructor', entites: ['LMNP'], debut: '2030-01-01', fin: null }];
+  const r = veilleCloture(AN, t);
+  assert.equal(r.etat, 'inconnu');
+  assert.match(r.comptes[0].raisons.join(' '), /réglages/);
+});
