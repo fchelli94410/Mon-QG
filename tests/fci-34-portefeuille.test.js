@@ -105,7 +105,7 @@ test('PF-5 (piège historique coupé, avis en double) : entrée « portefeuille 
 // ---------- rangement (module « lire puis ranger », mémoire) ----------
 const COMPTE_TITRES = '503128'; // compte du réglage de l'entité (config/journal-entites.json)
 const ranger = async (textes, fichiers, faits = creerFaits(stockageMemoire()), an = 2030) => {
-  const d = { faits, lister: async () => ({ ok: true, fichiers }), telecharger: async (/** @type {any} */ _, /** @type {string} */ id) => ({ empreinte: sha(textes[id]) }), classement: async () => ({ ok: true }), maintenant: new Date('2031-02-01T00:00:00Z') };
+  const d = { faits, lister: async () => ({ ok: true, fichiers }), telecharger: async (/** @type {any} */ _, /** @type {string} */ id) => ({ empreinte: sha(textes[id]) }), classement: async () => ({ ok: true }), maintenant: new Date('2026-12-28T00:00:00Z') };
   const r = await rangerDocuments('at', an, { documents: fichiers.map((f) => ({ id: f.id, empreinte: sha(textes[f.id]), texte: textes[f.id] })) }, d, 'FCI', 'portefeuille');
   return { r, faits };
 };
@@ -119,7 +119,9 @@ test('PF-6 : relevé rangé une fois, contrôlé pour l\'exercice ; portefeuille
   assert.equal(p.lu, true); assert.equal(p.releve.arrete, '2031-01-09'); assert.equal(p.releve.position, 'vide'); assert.deepEqual(p.releve.aProuver, []);
   assert.deepEqual(p.autres, []);
   // le relevé n'est jamais un relevé de clôture de N+1 ni de N-1
-  assert.equal((await portefeuilleControle(2031, 'FCI', 'portefeuille', faits)).releve, null);
+  await ranger(t, [fichier('a', '2031-01-09 - Releve de portefeuille titres au 09-01-2031 - CA - FCI.pdf')], faits, 2031);
+  const p31 = await portefeuilleControle(2031, 'FCI', 'portefeuille', faits);
+  assert.equal(p31.lu, true); assert.equal(p31.releve, null);
   // l'entrée « arrete » n'est pas rendue par annuelsControles (aucun autre lecteur ne la relit)
   assert.ok(!(await annuelsControles(2030, 'FCI', faits)).some((x) => x.id === 'portefeuille'));
   // jeu absent (panne « service saturé » : rien rangé) : non lu, avec la raison
@@ -173,7 +175,8 @@ const HIST = { lu: true, operations: [op('o1', '2030-03-02', 'ACHAT COMPTANT'), 
 const PF = (r = {}) => ({ lu: true, jeu: 'jeu:x', releve: { doc: 'doc:p', arrete: '2031-01-09', position: 'vide', aProuver: [], ...r }, autres: [] }); // inventé
 const BANQUE = { lignes: [], releves: [{ du: '2030-07-31', au: '2031-01-31' }] }; // inventé
 const CT = (o = {}) => ({ portefeuille: PF(), historique: HIST, suivant: null, banque: BANQUE, ...o });
-const jr = ({ lignes = BQ, inventaire = inv(), cfg = CFG, ct = CT() } = {}) => journalEntite({ an: 2030, cfg, classement: { colonnes: COL, compteurs: { lignes: lignes.length }, lignes }, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, inventaire, ...(ct === undefined ? {} : { clotureTitres: ct }) });
+const SANS = 'sans données de clôture';
+const jr = ({ lignes = BQ, inventaire = inv(), cfg = CFG, ct = CT() } = {}) => journalEntite({ an: 2030, cfg, classement: { colonnes: COL, compteurs: { lignes: lignes.length }, lignes }, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, inventaire, ...(ct === SANS ? {} : { clotureTitres: ct }) });
 const jambesT = (/** @type {any} */ r) => r.journal.ecritures.flatMap((/** @type {any} */ x) => x.lignes.filter((/** @type {any} */ y) => y.compte === T));
 const statutCloture = (/** @type {any} */ r) => r.statuts.find((/** @type {any} */ s) => s.quoi === 'clôture des titres');
 const montants = (/** @type {any} */ r) => r.journal.ecritures.map((/** @type {any} */ x) => [x.date, x.lignes.map((/** @type {any} */ y) => [y.compte, y.debit, y.credit])]);
@@ -195,7 +198,7 @@ test('PF-9 (cas réel) : position de clôture prouvée : jambes gardent prouvé 
   // historique de N+1 non rangé : limite écrite dans le statut, jamais passée sous silence
   assert.match(s.limite, /transfert de titres sans espèces non visible au relevé espèces/);
   // mêmes montants qu'avec l'ancien réglage : seuls les statuts changent
-  const avant = jr({ cfg: CFG_ANCIEN, ct: undefined });
+  const avant = jr({ cfg: CFG_ANCIEN, ct: SANS });
   assert.deepEqual(montants(r), montants(avant));
   assert.ok(jambesT(avant).every((y) => y.statut === 'a-prouver' && y.raison === ANCIENNE));
 });
@@ -213,7 +216,7 @@ test('PF-10 (piège 31/12 et délai) : arrêté au 31/12 = fenêtre vide ; 31/01
 test('PF-11 (relevé arrêté avant la clôture, panne « donnée absente ») : aucun relevé de l\'exercice : à prouver', () => {
   aProuverAvec(jr({ ct: CT({ portefeuille: { lu: true, jeu: 'jeu:x', releve: null, autres: [] } }) }), /relevé de portefeuille arrêté après la clôture absent/);
   aProuverAvec(jr({ ct: CT({ portefeuille: { lu: false, raison: 'relevé de portefeuille non rangé' } }) }), /relevé de portefeuille non rangé/);
-  aProuverAvec(jr({ ct: undefined }), /relevé de portefeuille non rangé/);
+  aProuverAvec(jr({ ct: SANS }), /relevé de portefeuille non rangé/);
 });
 
 test('PF-12 (piège trou non couvert) : relevé espèces de la période absent ou chaîne trouée : à prouver, jamais « aucun mouvement » supposé', () => {
@@ -242,7 +245,7 @@ test('PF-15 (piège solde non nul) : relevé vide mais solde du compte titres no
   const ta = { ...TA, operations: [TA.operations[0]] }; // frais de vente oubliés (inventé)
   const r = jr({ inventaire: inv(undefined, ta) });
   aProuverAvec(r, /solde du compte titres non nul à la clôture \(débiteur\)/);
-  assert.deepEqual(montants(r), montants(jr({ inventaire: inv(undefined, ta), cfg: CFG_ANCIEN, ct: undefined })));
+  assert.deepEqual(montants(r), montants(jr({ inventaire: inv(undefined, ta), cfg: CFG_ANCIEN, ct: SANS })));
 });
 
 test('PF-16 (relevé non vide) : document à prouver : jambes à prouver avec la raison du document ; position non vide jamais déduite', () => {
@@ -282,7 +285,7 @@ test('PF-20 (position d\'ouverture) : à-nouveau du compte titres non nul : quan
 });
 
 test('PF-21 (Chelsy et entités sans réglage de clôture) : journal identique avec ou sans données de clôture ; version journal-5', () => {
-  const a = jr({ cfg: CFG_ANCIEN, ct: undefined }), b = jr({ cfg: CFG_ANCIEN, ct: CT() });
+  const a = jr({ cfg: CFG_ANCIEN, ct: SANS }), b = jr({ cfg: CFG_ANCIEN, ct: CT() });
   assert.deepEqual(JSON.parse(JSON.stringify(b)), JSON.parse(JSON.stringify(a)));
   assert.ok(!a.statuts.some((/** @type {any} */ s) => s.quoi === 'clôture des titres'));
   assert.equal(VERSION_JOURNAL, 'journal-5');
