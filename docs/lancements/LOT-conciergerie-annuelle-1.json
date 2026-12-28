@@ -1,0 +1,150 @@
+{
+  "lot": "conciergerie-annuelle-1",
+  "demande": [
+    "Étape 77, point 3 (ordre du fil « Planifier la livraison », 28/12 6 h 17 UTC) : « familles fin-d'année et plateformes « non calculées » qui ont tout pour être calculées » ; 9 h 39 UTC : « Mets ce lot sur sa propre branche, la branche groupée ne bouge plus » ; 9 h 50 UTC : « Continue conciergerie-annuelle-1 ».",
+    "Rien n'est deviné ; chiffre seulement s'il est prouvé (pièce + banque au centime), sinon « à prouver » ; un papier manquant ne bloque la fin d'aucune étape, il est mis en attente.",
+    "Ce lot calcule l'entrée « honoraires d'une conciergerie à facture annuelle » de la liste fixe des plateformes : la facture annuelle devient une famille d'intermédiaire avec son état, et sort de la liste. Le reste de la liste (partage par nuits Booking) est hors lot."
+  ],
+  "existant": "Jeu de faits « conciergerie-arles » (compta/faits/factures.js:63-69, lecteur conciergerie-v2) : une ligne par facture, période = année imprimée « LOCATIONS année AAAA », date = émission imprimée « VILLE LE jj/mm/aaaa », montants ttc et percu (revenu = percu). Source config/intermediaires.json › conciergerie-arles (frequence annuelle, banque débit « concierg » jusqu'à 120 jours). journal-conciergerie.js ne lit que les sources « cleerz » mensuelles (l.17) : période AAAA-MM exigée (finDeMois), compte de la famille = lmnp.intermediaires (config/journal-entites.json:28), où la conciergerie d'Arles n'est pas ; détail imprimé lu par lignes-conciergerie.js pour les seuls lecteurs de config/lignes-conciergerie.json (emissionDe:110 lève une erreur pour un autre lecteur). Règles réutilisées : lmnp-facture-conciergerie-mensuelle (622 TTC provisoire contre le 467 de la conciergerie, « encaissé » jamais un loyer), lmnp-dette-facture-cloture (facture datée de l'exercice), lmnp-loyers-bruts-commissions (loyers bruts d'Arles écrits par journal-autre-profil.js, lot arles-brut-1, contrôlés par loyerPercu contre le « perçu » de cette facture). Juge : journal-validable.js:170-173 exige une famille par intermédiaire réglé et un reste par compte ; le reste d'un intermédiaire qui n'est ni plateforme ni gérant comparé est « pas comparé au papier » (B permanent, déjà vrai pour la conciergerie mensuelle).",
+  "mesure": "Base, 28/12 (SQL lecture seule) : jeu conciergerie-arles:2025 = 1 ligne, période 2025, émission au 31/12 de l'exercice, ttc et percu lus, a_prouver vide ; facture reçue par mail fin janvier de l'année suivante, rangée dans le dossier OneDrive du bien. Banque LMNP 2025 et début 2026 : aucun débit au nom de la conciergerie, aucun crédit venant d'elle. FEC du cabinet (faits fec-v1) : une écriture au 31/12, journal des achats, libellé de la conciergerie : débit honoraires (622) et ménage (615) (ensemble = TTC), débit 108 (compte de l'exploitant) = perçu moins TTC, crédit loyers (706) = perçu. Lecture : les loyers sont encaissés hors de la banque LMNP, les honoraires sont retenus par la conciergerie ; aucun papier ni banque ne le prouve. Note complète hors dépôt : refaire-zero/preparation/conciergerie-annuelle-mesure.md.",
+  "plan": [
+    "1. Règle d'expert nouvelle lmnp-facture-conciergerie-annuelle (config/decisions-compta.json, avec sa ligne dans tests/regles-choix.json et sa panne) : facture annuelle d'une conciergerie qui encaisse les loyers comme mandataire et retient ses honoraires : charge en rémunérations d'intermédiaires et honoraires (622) pour son total TTC, TVA non récupérée (lmnp-tva-franchise-en-base), contre le compte 467 de la conciergerie (compte de tiers du mandataire, comme les plateformes ; le 401 conviendrait seulement si l'exploitant payait lui-même la facture, ce que le libellé « 401 » du réglage compteIntermediaire, repris du cabinet, ne prouve pas), au 31/12 de l'année imprimée ; tout au 622 est provisoire (ménage, fournitures, travaux, achats à immobiliser à sortir après lecture du détail) ; le « montant perçu » n'est jamais écrit (non-compensation, Code de commerce L123-19 et PCG art. 112-3 : loyers bruts écrits par les relevés des plateformes, honoraires en charge) ; deux flux restent à prouver et sont dits, jamais écrits : le passage des loyers des comptes des plateformes vers la conciergerie (perçu) et le net reversé à l'exploitant hors de la banque LMNP (perçu moins TTC, mis au 108 par le cabinet sans pièce) ; facture émise après la clôture = facture non parvenue (408), hors lot, listée ; année autre que l'exercice ou deux factures pour l'année : listées, non écrites. Textes à vérifier en ligne par le relecteur de la règle (Légifrance, BOFiP). Chaque phrase de la règle a son test et sa panne (ou un sans_code), avec son empreinte, dans tests/regles-choix.json.",
+    "2. config/journal-entites.json › lmnp.intermediaires : la conciergerie d'Arles reçoit le premier sous-compte 467 libre après celui d'Abritel (nommé dans le réglage, testé par le juge journal-validable.js:170-173 : une famille et un reste pour lui) ; aucun autre réglage ne change.",
+    "3. journal-conciergerie.js : SOURCES = factures de conciergerie mensuelles (cleerz) ET annuelles (lecteur conciergerie) ; branche annuelle explicite : période attendue = l'année de l'exercice (jamais finDeMois), date d'enregistrement 31/12, émission entre le 1er janvier et le 31/12 sinon listée (408 si après) ; détail imprimé non lu, emissionDe et preuveFacture jamais appelés pour un lecteur sans configuration de lignes (sinon l'erreur viderait aussi Cleerz) ; réserves propres « honoraires retenus sur les loyers : compensation non prouvée » et « loyers encaissés par la conciergerie et net reversé à l'exploitant : à prouver », à la place de « dette fournisseur (401) à établir » ; motif des lignes de banque et des pièces de la famille annuelle = nom de l'intermédiaire (config/intermediaires.json › intermediaire), lu sans accents ni ponctuation (net()) et accepté tronqué à son premier mot distinctif, jamais le seul mot « concierg » qui attrape Cleerz ; ce motif sert partout où la famille cherche ses pièces et lignes : banqueDe, pièces « autres », piecesConciergerie (journal-conciergerie.js:195-196), chargement des pièces (api/_compta_journal_lmnp.js:278) ; lettrage-lmnp.js:62 (groupesConciergerie) reçoit la famille d'Arles sans lettre (aucun paiement relié) ; reste attendu (attendu) null pour la famille annuelle avec la cause « loyers encaissés et net reversé non prouvés : reste attendu non calculé », jamais −TTC ni egal: true, et compté comme aujourd'hui par api/_compta_journal_lmnp.js:349 ; réserve « commissions des plateformes peut-être comprises dans la facture : double compte possible avec les commissions déjà au 622 » tant que le détail n'est pas lu ; réserve « année imprimée » au lieu de « mois lu dans le nom du fichier » ; borne basse de l'émission = 1er janvier de l'exercice ; aucune règle de classement n'existe pour cette source : aucun paiement relié, un débit à son nom est dans « ailleurs » (refus s'il est classé en charge) ; un crédit à son nom (reversement du net possible) ajoute une réserve ; mêmes gardes de double compte (401, pièce reliée). VERSION_CONCIERGERIE +1.",
+    "4. journal-plateformes.js : NON_CALCULEES perd « honoraires d'une conciergerie à facture annuelle » ; VERSION_PLATEFORMES +1 ; tests/regles-choix.json : la panne qui cherche « NON_CALCULEES = ['honoraires » vise désormais « ['partage par nuits » (grep avant changement, test compta-lot51e).",
+    "5. Tests d'abord (tests/conciergerie-annuelle-1.test.js, valeurs inventées) : cas réels ci-dessous. Tests existants : A77h et listes-fixes-1 voient leur assertion sur la liste des plateformes remplacée par une assertion plus stricte (liste = la seule entrée Booking) ; A77n et autres versions ; conciergerie A77L inchangés hors version ; juge : famille et reste exigés pour le nouveau compte. Tout test retiré nommé dans tests_retires.",
+    "6. Rien d'autre : la famille reste « incomplete » ; le journal LMNP 2025 reste non validable ; aucun loyer, aucun 108 écrit ; les comptes des plateformes d'Arles restent débiteurs de loyers non encaissés en banque, à prouver comme avant."
+  ],
+  "preuve_de_fin": "Tests verts (tests/conciergerie-annuelle-1.test.js et voisins sans échec nouveau, 51e compris) ; après mise en ligne et passage LMNP 2025 : base-journal-lmnp:2025 › conciergerie.familles contient la famille conciergerie-arles, état incomplete, une écriture au 31/12 au 622 contre son 467, statut à prouver, réserves de compensation et de flux non prouvés ; plateformes.non_calculees = 1 entrée (Booking) ; reste du 467 de la conciergerie listé, créditeur du TTC ; restes des 467 des plateformes inchangés par ce lot ; aucun 706 ni 108 ajouté (totaux avant/après) ; familles Cleerz inchangées hors version.",
+  "cas_reels": [
+    {
+      "cas": "Facture annuelle 2025 de la conciergerie d'Arles (émise au 31/12, reçue fin janvier, ni débit ni crédit de la conciergerie en banque)",
+      "attendu": "une écriture au 31/12 : 622 au débit pour le TTC, 467 de la conciergerie au crédit, à prouver (compensation et flux non prouvés, contenu non lu), sans réserve « 401 à établir » ; famille incomplete ; aucun loyer écrit",
+      "piege": false
+    },
+    {
+      "cas": "Montant perçu imprimé sur la facture (loyers encaissés par la conciergerie)",
+      "attendu": "jamais écrit : ni 706, ni 108 ; les loyers d'Arles restent ceux du journal de l'autre profil",
+      "piege": true
+    },
+    {
+      "cas": "Facture annuelle émise après la clôture (« VILLE LE » de janvier suivant) pour l'année close",
+      "attendu": "non écrite, listée « facture non parvenue à la clôture (408) : hors de ce lot », famille incomplete",
+      "piege": true
+    },
+    {
+      "cas": "Année imprimée différente de l'exercice (facture de l'année précédente rangée dans l'exercice)",
+      "attendu": "non écrite, listée « année facturée hors de l'exercice »",
+      "piege": true
+    },
+    {
+      "cas": "Deux factures annuelles pour la même année (doublon ou rectificative)",
+      "attendu": "aucune écrite, listées « plusieurs factures pour l'année : à trancher »",
+      "piege": true
+    },
+    {
+      "cas": "Total TTC illisible ou nul",
+      "attendu": "non écrite, listée « total absent, illisible, nul ou négatif »",
+      "piege": true
+    },
+    {
+      "cas": "Débit en banque au nom de la conciergerie d'Arles (aucune règle de classement pour elle)",
+      "attendu": "aucun paiement relié ; débit listé « ailleurs » ; s'il est classé en charge, famille refusee (double compte) ; écriture jamais prouvée par ce lot",
+      "piege": true
+    },
+    {
+      "cas": "Facture déjà écrite au 401 en fin d'année ou pièce déjà reliée à une ligne de banque",
+      "attendu": "non écrite (double compte), listée avec la raison existante",
+      "piege": true
+    },
+    {
+      "cas": "Jeu de faits de la conciergerie d'Arles absent",
+      "attendu": "famille absente (bloque), aucune écriture ; l'entrée n'est plus dans la liste des plateformes",
+      "piege": true
+    },
+    {
+      "cas": "Facture mensuelle Cleerz de Courbevoie (existant)",
+      "attendu": "écritures inchangées (même sortie qu'avant le lot, hors version)",
+      "piege": false
+    },
+    {
+      "cas": "Autre personne sans conciergerie annuelle réglée",
+      "attendu": "aucune famille annuelle, rien écrit ; liste des plateformes sans l'entrée",
+      "piege": true
+    },
+    {
+      "cas": "Ligne de banque et pièce Cleerz dont le libellé contient « conciergerie »",
+      "attendu": "ni l'une ni l'autre n'entre dans la famille d'Arles ; la famille d'Arles n'est pas refusée par une ligne Cleerz classée en charge",
+      "piege": true
+    },
+    {
+      "cas": "Facture annuelle présente avec les factures Cleerz du même exercice",
+      "attendu": "aucune erreur ; écritures Cleerz identiques à celles sans facture annuelle",
+      "piege": true
+    },
+    {
+      "cas": "À-nouveau ouvert sur le 467 de la conciergerie d'Arles",
+      "attendu": "famille incomplete (charge déjà comptée l'an dernier possible) ; reste attendu non calculé",
+      "piege": true
+    },
+    {
+      "cas": "Crédit en banque au nom de la conciergerie d'Arles (reversement du net)",
+      "attendu": "réserve « somme reçue de la conciergerie : reversement du net possible » ; rien écrit pour ce crédit par ce lot",
+      "piege": true
+    },
+    {
+      "cas": "Débit de banque au nom de la conciergerie d'Arles écrit sans accent et tronqué (libellé de virement court)",
+      "attendu": "reconnu comme ligne de la famille (ailleurs ; refus s'il est classé en charge) : la garde de double compte joue",
+      "piege": true
+    },
+    {
+      "cas": "Facture annuelle qui refacture les commissions des plateformes",
+      "attendu": "réserve « commissions des plateformes peut-être comprises » ; rien de déduit ; écriture à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Reste du 467 de la conciergerie d'Arles au 31/12 (créditeur du TTC)",
+      "attendu": "attendu null avec la cause des flux non prouvés ; jamais egal: true",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Jeu de faits illisible ou d'une autre version que le lecteur : famille refusee, aucune écriture, comme la mensuelle ; détail imprimé non lu : réserve « contenu non lu », jamais une erreur.",
+    "service_sature": "sans objet : fonctions pures sur des données déjà rangées, aucun appel réseau ajouté.",
+    "donnee_absente": "Jeu absent : famille absente (bloque) ; banque, classement, pièces ou à-nouveaux absents : refus ou réserves existants de journal-conciergerie.js, jamais une famille complete ; compte de la conciergerie absent des réglages : famille refusee."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent afe100817f63d4ae8 (relecteur indépendant, développeur senior et expert-comptable, ni auteur ni 1er relecteur)",
+    "verdict": "pro",
+    "avis": "« pro », 0 GRAVE : 622 TTC contre le 467 du mandataire juste, perçu jamais écrit, deux flux dits à prouver. MOYEN intégrés avant commit : article PCG 112-3 (non 112-2), à vérifier sur Légifrance (non lu, accès bloqué) ; reste attendu null (jamais −TTC égal) ; motif restreint partout où il sert (piecesConciergerie, chargement des pièces, lettrage, inattendus) ; motif lu sans accents et tronqué ; réserve des commissions des plateformes refacturées. FAIBLE intégrés : réserve « année imprimée », borne du 1er janvier, assertions plus strictes au lieu de « jamais relâcher », test et panne par phrase de la règle."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "listes-fixes-1 (liste des plateformes à 2 entrées) et arles-brut-1 (loyers bruts de l'autre profil) sont dans la base de ce lot (branche groupée 77fe4f2e)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Regardé le 28/12 (git diff origin/main...origin/claude/*) : journal-conciergerie.js et lignes-conciergerie.js touchés seulement par la vieille branche a77n2 (déjà sur main) ; journal-plateformes.js, decisions-compta.json et regles-choix.json touchés par la branche groupée, base de ce lot ; journal-entites.json touché par des lots FCI et Chelsy (autres entités) : fusion à surveiller à l'envoi."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Base en lecture (SQL légers) pour la mesure et le contrôle en ligne ; aucun accès nouveau."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Double compte des loyers : évité, le perçu n'est jamais écrit (test). Double compte de la charge : gardes existantes (401, pièce reliée, débit classé en charge). Motif « concierg » trop large : remplacé pour la famille annuelle par le nom de l'intermédiaire (test Cleerz). Erreur d'un lecteur sans configuration de lignes qui viderait Cleerz : jamais appelé (test). Nouveau compte intermédiaire : test du juge (famille et reste exigés)."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : liste et versions d'avant, journal recalculé au passage suivant ; aucune donnée écrite autrement."
+    }
+  },
+  "refus_avant_code": [
+    {
+      "relecteur": "agent aec853b696f234245",
+      "verdict": "non",
+      "raisons": "GRAVE : flux des loyers et du net non dits, réserve 401 fausse ; MOYEN : motif « concierg » attrape Cleerz, paiement impossible faute de règle de classement, emissionDe lève une erreur qui vide Cleerz, dates d'une période annuelle ; FAIBLE : compte non nommé, libellé 401 du réglage, panne regles-choix, cas à-nouveau et crédit. Tous intégrés."
+    }
+  ]
+}
