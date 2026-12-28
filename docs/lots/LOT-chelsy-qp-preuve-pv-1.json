@@ -1,0 +1,114 @@
+{
+ "lot": "chelsy-qp-preuve-pv-1",
+ "objet": "Preuve du PV des quotes-parts de SCI reconnue comme contexte lié C-QP-PREUVE-PV de P-QP-CONTREPARTIE (reconnaisseur nommé, forme fermée reconstruite par od-fin.js, aucune regex) ; liasse-attente-6, liasse-entite-39",
+ "auteur": "agent codeur du lot chelsy-qp-preuve-pv-1",
+ "relecteur": "relecteur indépendant code preuve-pv 28/12/2026",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "regles_comptables": "aucune : classement du compteur de l'étape 38 (liste d'attente) seulement ; statuts, montants et raisons des écritures inchangés, règle chelsy-qp-sci-decision-ag inchangée ; config/decisions-compta.json absent de git diff base..relu : aucune règle ajoutée, changée ni retirée",
+ "regles_en_attente": [],
+ "tests_changes": [
+  {
+   "fichier": "tests/chelsy-c2-compteur.test.js",
+   "test": "c2c-qp",
+   "raison": "Attendu passé de « bloquante » à « en attente » (P-QP-CONTREPARTIE, segments_hors_liste vide) pour la raison réelle des QP suivie de la preuve du PV : effet demandé par la fiche (demande et preuve de fin), pas un affaiblissement ; le contrôle « contexte sans papier = bloquant » du même test est gardé et les pièges sont repris dans tests/chelsy-qp-preuve-pv.test.js (relecture : point c2c-qp). Les 11 autres fichiers de test touchés ne changent que la chaîne de version."
+  }
+ ],
+ "tests_retires": [],
+ "limites": [
+  "MOYEN M1 de la relecture : npm test complet non vu par le relecteur (coupé à 10 minutes) ; fait par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec, avant git push origin HEAD:recette.",
+  "FAIBLE F1 de la relecture : dateOk de od-fin.js accepte encore une date irréelle pour preuvePvSci ; sans effet sur le compteur (lirePreuvePv la refuse, case bloquante, sens prudent) ; deux contrôles de date coexistent, à unifier dans un lot suivant.",
+  "FAIBLE F2 de la relecture : une source libre peut contenir, entre parenthèses, un texte du type « réserve » qui serait alors classé avec la preuve ; la source vient du fait enregistré lu deux fois, risque faible.",
+  "FAIBLE F3 de la relecture : le cas « journal figé » reste à constater au contrôle en ligne."
+ ],
+ "base": "b6960278b16bf073705d566dd7a93bce92300698",
+ "relu": "4e21d907c0734ecd2dcd078075ae71f6a4f5852e",
+ "rapport": "docs/lots/LOT-chelsy-qp-preuve-pv-1-relecture.md",
+ "rapport_sha256": "32edc39498bb5f36e56606f6e8986274d3b28f7187d25bb8584411a48d3d2c3a",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil Planifier, 28/12/2026 : l'étape 38 compte la case des quotes-parts de SCI « bloquante » alors que son papier est nommé (P-QP-CONTREPARTIE, liasse-attente-5) : la raison des écritures QP (compta/faits/od-fin.js, RAISON_QP_CONTREPARTIE puis la preuve du PV ajoutée) finit par un segment variable « preuve du PV » (date, sources) qui n'est dans aucune liste de config/liasse-attente.json ; compta/faits/liasse-etape38.js n'accepte que des textes exacts pour les contextes (limite M1 de la relecture du lot chelsy-notaire-ordre-2).",
+    "fait": true,
+    "preuve": "compta/faits/liasse-etape38.js : contexte lié C-QP-PREUVE-PV reconnu par RECONNAISSEURS « preuve-pv-sci » (lirePreuvePv de od-fin.js) au lieu du seul texte exact ; tests/chelsy-qp-preuve-pv.test.js « pv-1 » vu rouge puis vert (raison rendue par la vraie construction : en attente de P-QP-CONTREPARTIE, segments_hors_liste vide) ; tests/chelsy-c2-compteur.test.js « c2c-qp » passé de bloquante à en attente (effet voulu) ; npm test complet par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec ; relecteur sur 4e21d907 : 15 fichiers ciblés, 235 tests, 0 échec. Effet chiffré sur les vraies données : contrôle en ligne."
+   },
+   {
+    "demande": "But : ce segment est reconnu comme contexte lié à P-QP-CONTREPARTIE, SANS motif large : forme fermée et ancrée, construite depuis une constante ou une fonction exportée de od-fin.js (préfixe fixe, date ISO stricte, textes fixes, deux sources de forme stricte), pour que la case passe « en attente d'un papier nommé ».",
+    "fait": true,
+    "preuve": "compta/faits/od-fin.js : segmentPreuvePv (seule construction du segment, utilisée par preuvePvSci) et lirePreuvePv (préfixe et fin exacts, date AAAA-MM-JJ réelle par aller-retour, deux sources non vides, sans blanc autour, 300 caractères au plus, parenthèses et guillemets équilibrés, une seule décomposition, texte reconstruit égal ; aucune regex, aucun « contient ») ; config sans motif : reconnaisseur nommé ; tests/chelsy-qp-preuve-pv.test.js « pv-3 », « pv-5 », « pv-7 », « pv-10 », « pv-11 » ; npm test complet par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec ; relecteur sur 4e21d907 : 15 fichiers ciblés, 235 tests, 0 échec."
+   },
+   {
+    "demande": "Statuts, montants et raisons des écritures inchangés ; jamais « juste » ni « prouvé » ; version de la liste liasse-attente-6 ; version de liasse-entite montée seulement si le résultat rangé change (vérifié : oui, voir existant).",
+    "fait": true,
+    "preuve": "Statuts, montants et raisons des écritures inchangés : tests/chelsy-qp-ag.test.js et tests/grand-livre-entite-1.test.js verts sans changer leurs attendus ; rien de « juste » ni « prouvé » en plus : tests/chelsy-qp-preuve-pv.test.js « pv-9 » ; config/liasse-attente.json version liasse-attente-6 et VERSION_LIASSE_ENTITE liasse-entite-39 (compteur rangé changé, aucun autre calcul) : « pv-10 », « c2c-15 » ; VERSION_JOURNAL inchangé ; npm test complet par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec ; relecteur sur 4e21d907 : 15 fichiers ciblés, 235 tests, 0 échec."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Cas réel (7e OD de Chelsy 2025, QP-sci-2) : jambe du compte courant « a-prouver », raison = trois segments fixes de RAISON_QP_CONTREPARTIE + papier P-QP-CONTREPARTIE + segment preuve du PV (date ISO, deux sources avec parenthèses, guillemets et un « ; » intérieur), sans réserve ni limite.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-qp-preuve-pv-1.json (code ca84789f494baf3feeab8569902c67ff8b982429) : Test « pv-1 » et « pv-1b » réussis : raison RAISON_QP_CONTREPARTIE + segmentPreuvePv (sources inventées avec parenthèses, guillemets et « ; » intérieur) : case seule « en attente », papier P-QP-CONTREPARTIE, segments_hors_liste vide ; même résultat par la jambe « compte <n> à prouver » ; statut, montant et raison inchangés (chelsy-qp-ag, grand-livre-entite-1 verts sans changement). Vraies données : contrôle en ligne. (commande : TZ=Europe/Paris node --test tests/chelsy-qp-preuve-pv.test.js tests/chelsy-c2-compteur.test.js tests/chelsy-qp-ag.test.js tests/grand-livre-entite-1.test.js, 0 échec ; npm test complet par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec ; relecteur sur 4e21d907 : 15 fichiers ciblés, 235 tests, 0 échec)"
+   },
+   {
+    "cas": "Cas réel (6e OD, QP-sci-1) : même raison, suivie de « réserve : <texte> » et « limite de la lecture : <texte> ».",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-qp-preuve-pv-1.json (code ca84789f494baf3feeab8569902c67ff8b982429) : Test « pv-2 » réussi : même raison suivie de « réserve : … » et « limite de la lecture : … » (inventés) : case bloquante, réserve et limite gardées dans segments_hors_liste, preuve du PV non comptée hors liste. Hors lot : les classer demande un papier ou une décision. (commande : TZ=Europe/Paris node --test tests/chelsy-qp-preuve-pv.test.js tests/chelsy-c2-compteur.test.js tests/chelsy-qp-ag.test.js tests/grand-livre-entite-1.test.js, 0 échec ; npm test complet par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec ; relecteur sur 4e21d907 : 15 fichiers ciblés, 235 tests, 0 échec)"
+   },
+   {
+    "cas": "Segment qui ressemble mais n'est pas une preuve de PV : « PV de l'AG de la SCI : <échec> » (raison d'échec de preuvePvSci), préfixe juste mais fin différente, texte ajouté après « (rattachement à la décision d'AG) », ou « signature vue » / « statuts lus » manquant ou dans un autre ordre.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-qp-preuve-pv-1.json (code ca84789f494baf3feeab8569902c67ff8b982429) : Test « pv-3 » réussi : échec « PV de l'AG de la SCI : … », texte ajouté après la fin, fin coupée, signature vue ou statuts lus retirés, ordre inversé, préfixe précédé de texte, « deux lectures » changé, « ) » en trop : bloquants, segment gardé hors liste, lirePreuvePv rend null. (commande : TZ=Europe/Paris node --test tests/chelsy-qp-preuve-pv.test.js tests/chelsy-c2-compteur.test.js tests/chelsy-qp-ag.test.js tests/grand-livre-entite-1.test.js, 0 échec ; npm test complet par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec ; relecteur sur 4e21d907 : 15 fichiers ciblés, 235 tests, 0 échec)"
+   },
+   {
+    "cas": "PV absent ou non prouvé : aucune écriture QP, statut « a-prouver » de la SCI avec « aucune écriture (sans PV d'attribution lu et prouvé) : … ».",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-qp-preuve-pv-1.json (code ca84789f494baf3feeab8569902c67ff8b982429) : Test « pv-4 » réussi : raison aFournirSci « aucune écriture (sans PV d'attribution lu et prouvé) : … » (inventée) : même résultat avant le lot (liste 5) et après (liste 6), en attente de P-PV-SCI ; raison d'échec hors motifs : bloquante. (commande : TZ=Europe/Paris node --test tests/chelsy-qp-preuve-pv.test.js tests/chelsy-c2-compteur.test.js tests/chelsy-qp-ag.test.js tests/grand-livre-entite-1.test.js, 0 échec ; npm test complet par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec ; relecteur sur 4e21d907 : 15 fichiers ciblés, 235 tests, 0 échec)"
+   },
+   {
+    "cas": "Date mal formée : « 2025-1-5 », « 2025-13-40 », « 25-06-30 », date vide ou suivie d'un texte.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-qp-preuve-pv-1.json (code ca84789f494baf3feeab8569902c67ff8b982429) : Test « pv-5 » réussi : 2025-1-5, 2025-13-40, 25-06-30, vide, date suivie d'un texte, 2025-02-30, 2025-04-31, 2025-00-10, 2025-02-29, blanc devant : bloquantes (dateIsoStricte, aller-retour AAAA-MM-JJ) ; 2024-02-29 et 2025-12-31 acceptées. Limite F1 : dateOk de od-fin.js reste plus large, sens prudent. (commande : TZ=Europe/Paris node --test tests/chelsy-qp-preuve-pv.test.js tests/chelsy-c2-compteur.test.js tests/chelsy-qp-ag.test.js tests/grand-livre-entite-1.test.js, 0 échec ; npm test complet par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec ; relecteur sur 4e21d907 : 15 fichiers ciblés, 235 tests, 0 échec)"
+   },
+   {
+    "cas": "Deux segments preuve du PV dans la même raison (deux PV collés, ou raison dupliquée).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-qp-preuve-pv-1.json (code ca84789f494baf3feeab8569902c67ff8b982429) : Test « pv-6 » réussi : deux segments preuve du PV dans la même raison (différents, puis identiques) : bloquante, le second gardé dans segments_hors_liste. (commande : TZ=Europe/Paris node --test tests/chelsy-qp-preuve-pv.test.js tests/chelsy-c2-compteur.test.js tests/chelsy-qp-ag.test.js tests/grand-livre-entite-1.test.js, 0 échec ; npm test complet par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec ; relecteur sur 4e21d907 : 15 fichiers ciblés, 235 tests, 0 échec)"
+   },
+   {
+    "cas": "Source vide « signature vue () », source réduite à des blancs, source aux parenthèses ou guillemets non équilibrés, ou source de plus de 300 caractères.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-qp-preuve-pv-1.json (code ca84789f494baf3feeab8569902c67ff8b982429) : Test « pv-7 » réussi : sources vide, blanche, blanc autour, « p. 2) », « (p. 2 », « ) ( », guillemet seul ou inversé, 301 caractères, source contenant « ), statuts lus ( » ou « ), signature vue ( » (deux décompositions) : bloquantes ; 300 caractères accepté ; reconstruction par segmentPreuvePv égale au texte. (commande : TZ=Europe/Paris node --test tests/chelsy-qp-preuve-pv.test.js tests/chelsy-c2-compteur.test.js tests/chelsy-qp-ag.test.js tests/grand-livre-entite-1.test.js, 0 échec ; npm test complet par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec ; relecteur sur 4e21d907 : 15 fichiers ciblés, 235 tests, 0 échec)"
+   },
+   {
+    "cas": "Segment preuve du PV seul, sans P-QP-CONTREPARTIE sur la même raison (compte courant non décidé : raisonCompte ou « nature du compte courant à prouver » devant).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-qp-preuve-pv-1.json (code ca84789f494baf3feeab8569902c67ff8b982429) : Test « pv-8 » réussi : « nature du compte courant à prouver ; <preuve du PV> », contrepartie seule sans papier, preuve du PV seule : bloquantes, aucun papier compté (règle du contexte lié sans papier permis sur la même raison, inchangée). (commande : TZ=Europe/Paris node --test tests/chelsy-qp-preuve-pv.test.js tests/chelsy-c2-compteur.test.js tests/chelsy-qp-ag.test.js tests/grand-livre-entite-1.test.js, 0 échec ; npm test complet par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec ; relecteur sur 4e21d907 : 15 fichiers ciblés, 235 tests, 0 échec)"
+   },
+   {
+    "cas": "Case de la liasse « juste » ou de statut autre que « a-prouver » portant le segment.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-qp-preuve-pv-1.json (code ca84789f494baf3feeab8569902c67ff8b982429) : Test « pv-9 » réussi : case « juste » portant le segment comptée juste comme avant ; « ecart » et « illisible » bloquantes ; « a-prouver » en attente ; aucun statut changé par le lot. (commande : TZ=Europe/Paris node --test tests/chelsy-qp-preuve-pv.test.js tests/chelsy-c2-compteur.test.js tests/chelsy-qp-ag.test.js tests/grand-livre-entite-1.test.js, 0 échec ; npm test complet par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec ; relecteur sur 4e21d907 : 15 fichiers ciblés, 235 tests, 0 échec)"
+   },
+   {
+    "cas": "Compte courant de la SCI avec d'autres lignes à prouver que la quote-part (cas réel du compte de QP-sci-2).",
+    "fait": false,
+    "raison": "Règle du pire prouvée sur jeu inventé : « pv-1b » réussi (une autre ligne bloquante du compte garde la case bloquante ; sans elle : en attente). Mais l'effet chiffré sur le vrai compte de QP-sci-2 (−1 ou 0 case bloquante) dépend de ses autres lignes à prouver, non lues ici (aucun essai sur les vraies données, règle 7) : constaté au contrôle en ligne, nombre et identifiants de case notés."
+   },
+   {
+    "cas": "Journal Chelsy 2025 figé (clé journal-valide:chelsy:2025) au moment du passage.",
+    "fait": false,
+    "raison": "Non vérifiable avant le passage : aucun essai sur les vraies données (règle 7) ; fonction pure sur le journal fourni, code de lecture du journal et du gel (liasse-entite.js, robot) non modifié par le lot (limite F3 de la relecture). Le contrôle en ligne lira le gel journal-valide:chelsy:2025 par clé exacte et notera « impossible : journal figé » s'il est figé."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "docs/essais/LOT-chelsy-qp-preuve-pv-1.json (code ca84789f494baf3feeab8569902c67ff8b982429) : tests/chelsy-qp-preuve-pv.test.js « pv-7 », « pv-3 », « pv-11 » et tests/chelsy-c2-compteur.test.js réussis : raison « a ; ; b » bloquante (decouperRaison null) ; segment preuve du PV tronqué : bloquant, hors liste ; contexte reconnu sans papier permis, papier inconnu ou reconnaisseur inconnu : verifierAttente lève une erreur au chargement (« pv-11 ») ; npm test complet par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec ; relecteur sur 4e21d907 : 15 fichiers ciblés, 235 tests, 0 échec.",
+   "service_sature": "Sans objet : lirePreuvePv et compterEtape38 sont des fonctions pures sur le journal rangé, aucune lecture réseau ajoutée ; lecture des jeux par le robot inchangée (npm test complet par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec ; relecteur sur 4e21d907 : 15 fichiers ciblés, 235 tests, 0 échec).",
+   "donnee_absente": "docs/essais/LOT-chelsy-qp-preuve-pv-1.json (code ca84789f494baf3feeab8569902c67ff8b982429) : journal absent (null) et case « compte <n> à prouver » : bloquante, aucun papier ; sans écriture QP : rien à classer ; PV absent : « pv-4 » réussi, raison aFournirSci inchangée ; jeu liasse-entite-38 absent pour la comparaison en ligne : écart chiffré noté « fait »: false avec la raison ; npm test complet par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec ; relecteur sur 4e21d907 : 15 fichiers ciblés, 235 tests, 0 échec."
+  },
+  "tests": "bash tests/syntaxe.sh : OK ; npm test complet par l'auteur sur 4e21d907 (code ca84789f) : 11685 tests, 0 échec ; relecteur sur 4e21d907 : 15 fichiers ciblés, 235 tests, 0 échec.",
+  "retour_arriere": "git revert du commit de code ca84789f (fiche gardée) : C-QP-PREUVE-PV, RECONNAISSEURS et segmentPreuvePv / lirePreuvePv retirés, liste liasse-attente-5 revient, la case redevient bloquante ; VERSION_LIASSE_ENTITE montée au numéro suivant pour que le robot réécrive le jeu. Aucune donnée en base modifiée à la main.",
+  "controle_en_ligne": "Le 29/12/2026 après le passage Chelsy 2025 de 1 h 05 (s'il porte ce lot, sinon après 13 h) : fin:liasse-appli-chelsy:2025 la plus récente puis son jeu, lus par clé exacte : version_code liasse-entite-39, compteur.etape38.liste liasse-attente-6 ; aucun gabarit de preuve du PV dans segments_hors_liste ; justes et total égaux au jeu liasse-entite-38 précédent ; bloquantes = ce jeu moins le nombre exact de cases libérées (identifiants notés), cases du compte de QP-sci-1 toujours bloquantes ; papier P-QP-CONTREPARTIE avec ses cases_en_attente. Gel journal-valide:chelsy:2025 lu par clé exacte. Journal journal-chelsy:2025 : écritures QP, statuts, raisons et montants identiques au jeu d'avant. Journaux de la recette lus, rien modifié."
+ },
+ "controle_en_ligne": "Le 29/12/2026 après le passage Chelsy 2025 de 1 h 05 (s'il porte ce lot, sinon après 13 h) : fin:liasse-appli-chelsy:2025 la plus récente puis son jeu, lus par clé exacte : version_code liasse-entite-39, compteur.etape38.liste liasse-attente-6 ; aucun gabarit de preuve du PV dans segments_hors_liste ; justes et total égaux au jeu liasse-entite-38 précédent ; bloquantes = ce jeu moins le nombre exact de cases libérées (identifiants notés), cases du compte de QP-sci-1 toujours bloquantes ; papier P-QP-CONTREPARTIE avec ses cases_en_attente. Gel journal-valide:chelsy:2025 lu par clé exacte. Journal journal-chelsy:2025 : écritures QP, statuts, raisons et montants identiques au jeu d'avant. Journaux de la recette lus, rien modifié."
+}
