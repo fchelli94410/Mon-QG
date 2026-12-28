@@ -882,8 +882,8 @@
       "passage": "« Il convient de porter ici le montant total de la colonne 4 du cadre III du tableau n° 2033-C-SD (rubrique 584). »",
       "premiere_annee": "2025",
       "verdict": "pro",
-      "relecteur": "agent ac97d21be6780e3dc",
-      "rapport": "docs/lots/LOT-cases-sans-regle-1-regle.md",
+      "relecteur": "expert-comptable indépendant expert ameliorations-2 28/12",
+      "rapport": "docs/lots/LOT-liasse-chelsy-ameliorations-1-regle2.md",
       "auteur": "fil Claude « Prouver dépenses et recettes LMNP 2026 »"
     },
     {
@@ -928,14 +928,14 @@
     {
       "id": "liasse-2033e-non-a-fournir",
       "date": "2026-12-28",
-      "choix": "le 2033-E est « non à fournir » si la borne haute du chiffre d'affaires de l'exercice de 12 mois est au plus 152 500 € HT. Borne = 70 nets + 751, 757, 7587, 775 et 76 entiers.",
+      "choix": "Le tableau 2033-E est « non à fournir » (aucune valeur, jamais 0) quand la borne haute du chiffre d'affaires d'un exercice de 12 mois lu sur pièce n'est pas supérieure à 152 500 € HT (seuil lu en réglage ; au-dessus : tableau à fournir, règle inactive). Borne = somme des cases 2033-B 210, 214 et 218 (comptes 70, rabais 709 déduits), 230 (75, 781, 791) et 280 (76, 786, 796), chacune juste, en centimes entiers et jamais négative ; aucun prorata. Refusée, cases inchangées, raison écrite : cause générale de l'entité ; journal, écritures, balance ou plaquette absents ; durée non lue ; borne sans montant ; compte connu commençant par 77 ; compte 7 de solde non nul classé hors de ces cinq cases ; compte 7 à prouver ou en alternative en réglage ; statut non prouvé sur un compte 6 ou 7 ; commission 6222 débitée ; crédit d'un compte 401, 411, 419, 467, 487 ou 4687 contre autre chose que la banque (51, 53) ou une charge ou un actif (2, 6, 445), ou encaissé en banque sans être rendu ni porté en produit dans l'exercice ; chiffre d'affaires imprimé (210 + 214 + 218) au-dessus de la borne ; montant non nul imprimé en 020, 022, 023, 024, 026, 160, 186 ou 117. La case 125 garde son calcul et sa comparaison à la plaquette, comme contrôle, jamais présentée comme due.",
       "source": "notice 2033-NOT-SD 2026, 2033-E (l. 1038-1039 et 1040-1042) ; BOI-CVAE-BASE-20-10 § 1 ; BOI-CVAE-BASE-40 § 1 et § 70.",
       "date_texte": "2026-04-22",
       "passage": "Les informations du formulaire n° 2033-E-SD doivent être fournies lorsque le chiffre d'affaires réalisé par l'entreprise au cours de l'exercice clos, quelle que soit sa durée et, le cas échéant, ramené à 12 mois, est supérieur à 152 500 € HT.",
       "premiere_annee": "2025",
       "verdict": "pro",
-      "relecteur": "expert-comptable indépendant expert ameliorations 28/12",
-      "rapport": "docs/lots/LOT-liasse-chelsy-ameliorations-1-regle.md",
+      "relecteur": "expert-comptable indépendant expert ameliorations-2 28/12",
+      "rapport": "docs/lots/LOT-liasse-chelsy-ameliorations-1-regle2.md",
       "auteur": "agent codeur du lot liasse-chelsy-ameliorations-1"
     }
   ]
