@@ -1,0 +1,145 @@
+{
+ "lot": "nuits-booking-mois-1",
+ "demande": [
+  "Étape 76, nuits 2026 de Saint-Maurice : les séjours Booking comptés par le programme à partir des relevés déposés mois par mois, un fichier pour tous les biens",
+  "Un mois est complet pour Booking seulement quand les relevés facturés qui peuvent contenir ses nuits sont tous là, chacun avec au moins une ligne du bien",
+  "Un papier absent est en attente, dit par son nom ; la clé de l'année reste calculée par le programme en place, qui attend le relevé fiscal annuel de chaque plateforme, publié en janvier suivant",
+  "2025 inchangé : nuits, taxe de séjour et TVA, clé"
+ ],
+ "existant": "compta/faits/releves-nuits.js › faitsBookingSejours lit les mêmes colonnes dans un CSV annuel par bien ; compta/faits/texte-office.js › texteTableur ouvre un classeur zippé et garde la référence des cellules ; api/_compta_pieces_nuits.js liste et lit une fois, avec un lecteur au choix ; api/_lmnp_nuits.js › moisCouvert ; compta/faits/preuve-nuits.js. Nouveau et à part : clé « nuits » de config/papiers-annee.json (pas sous « sources »), type de fait « booking-mois » avec sa version, liste « releves_mois » du jeu des nuits, ajoutée dans rangerNuits seulement à partir de 2026 ; la taxe de séjour et les cases ne la voient pas ; nuits-v2 et booking-sejour-v1 ne changent pas.",
+ "preuve_de_fin": "Essais sur des classeurs inventés aux colonnes réelles. Comparaison ancien et nouveau code sur 2025 : jeu des nuits identique ; jeu de la taxe aux mêmes résultats, hors la clé du jeu des nuits 2026 qu'il recopie. En ligne : un passage « Comptes intermédiaires » 2026, onze relevés lus, 0 illisible, séjours Booking comptés par mois, relevés attendus dits ; passage 2025 « déjà rangé ».",
+ "cas_reels": [
+  {
+   "cas": "Relevé d'un mois, une à treize lignes, deux établissements dans le même fichier",
+   "attendu": "chaque ligne va au bien de son n° d'établissement",
+   "piege": false
+  },
+  {
+   "cas": "Fichier nommé .xls qui est un classeur zippé",
+   "attendu": "ouvert d'après son contenu, pas son extension",
+   "piege": true
+  },
+  {
+   "cas": "Fichier .xls de l'ancien format binaire, page web déguisée, zip qui n'est pas un classeur, deux feuilles remplies",
+   "attendu": "illisible, dit ; aucune ligne prise, le mois reste incomplet",
+   "piege": true
+  },
+  {
+   "cas": "Mois sans aucune ligne du bien (février 2026 : une seule réservation, d'un autre bien)",
+   "attendu": "le relevé ne prouve rien pour ce bien : mois incomplet, « aucune ligne de ce bien » dit, jamais 0 nuit pour sûr",
+   "piege": true
+  },
+  {
+   "cas": "Réservation annulée, avec ou sans frais, ou voyageur absent (NO_SHOW)",
+   "attendu": "0 nuit comptée, aucun doute",
+   "piege": true
+  },
+  {
+   "cas": "Statut inconnu, ou nuits écrites différentes des dates",
+   "attendu": "à vérifier, jamais compté en sûr",
+   "piege": true
+  },
+  {
+   "cas": "Séjour arrivé un mois et parti le suivant (30 août au 2 septembre), ou arrivé en décembre d'avant",
+   "attendu": "écrit dans le relevé du mois de départ ; chaque nuit comptée dans son mois et son année",
+   "piege": true
+  },
+  {
+   "cas": "Couverture d'un mois",
+   "attendu": "relevés du mois jusqu'à celui de la fin du mois + trente jours, ou + le plus long séjour non annulé lu s'il est plus long ; limite dite : un séjour plus long encore, pas encore parti, ne se voit pas",
+   "piege": true
+  },
+  {
+   "cas": "Relevé dont un départ n'est pas dans le mois du nom, ou fichier renommé d'un mois à l'autre sans changer de contenu",
+   "attendu": "relevé refusé à chaque calcul, dit : contrôle refait à chaque passage, pas seulement à la lecture",
+   "piege": true
+  },
+  {
+   "cas": "Relevé pris avant la fin du mois : une ligne sans n° de facture",
+   "attendu": "séjours lus, mois pas prouvé. Vu sur les vrais relevés : toutes les lignes, annulées comprises, portent un n° de facture",
+   "piege": true
+  },
+  {
+   "cas": "Relevé de décembre pas encore fait, relevé de janvier suivant rangé dans le dossier de l'année ou de l'année suivante",
+   "attendu": "novembre et décembre incomplets avec le nom du relevé attendu ; janvier suivant pris dans l'un ou l'autre dossier",
+   "piege": true
+  },
+  {
+   "cas": "Même contenu déposé deux fois, ou deux versions différentes du même mois",
+   "attendu": "copie : une seule fois ; versions différentes : mois pas prouvé et raison à vérifier dite",
+   "piege": true
+  },
+  {
+   "cas": "Établissement inconnu de la configuration ; nom proche sans mois lisible",
+   "attendu": "à prouver, dit ; jamais ignoré",
+   "piege": true
+  },
+  {
+   "cas": "Relevé fiscal annuel de Booking présent, mais illisible, différent ou douteux",
+   "attendu": "il gagne : l'année Booking reste incomplète avec sa raison, les relevés mensuels ne la prouvent plus",
+   "piege": true
+  },
+  {
+   "cas": "Année 2025 : CSV annuel par bien et relevé fiscal, relevés 2026 présents ou illisibles",
+   "attendu": "aucun relevé mensuel lu ni gardé avant 2026 : jeu des nuits identique, taxe aux mêmes résultats",
+   "piege": true
+  },
+  {
+   "cas": "N° écrit en nombre par le tableur, date avec une heure ou en jours de tableur",
+   "attendu": "remis en texte seulement si exact, sinon illisible ; classeur au calendrier 1904 avec dates en nombre : illisible",
+   "piege": true
+  },
+  {
+   "cas": "Relevé fiscal annuel de l'année présent et égal aux relevés mensuels, tous là et valides",
+   "attendu": "année prouvée, comme avec le CSV annuel",
+   "piege": true
+  },
+  {
+   "cas": "Même séjour dans le CSV annuel et dans un relevé mensuel",
+   "attendu": "compté une seule fois ; différences = à vérifier",
+   "piege": true
+  },
+  {
+   "cas": "Dossier de l'année suivante : relevés de juin suivant, lisibles ou non",
+   "attendu": "seuls les mois utiles à l'année jugée sont pris ; les autres ne changent rien",
+   "piege": true
+  },
+  {
+   "cas": "Deux passages de suite sans fichier nouveau",
+   "attendu": "le 2e répond « déjà rangé », rien relu",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "fichier abîmé, colonne absente ou en double, ligne incomplète : relevé entier illisible, dit, réessayé au passage suivant ; mois incomplet",
+  "service_sature": "OneDrive en panne : erreur, rien d'écrit, l'ancien jeu des nuits reste (chemin déjà en place)",
+  "donnee_absente": "dossier ou relevé absent : mois incomplet avec le relevé attendu, jamais 0 nuit donné pour sûr"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent aceff521e6456d278",
+  "verdict": "pro",
+  "avis": "2e avis (le 1er, agent a283ab539440377f8, disait non pour 7 raisons) : les 7 raisons sont réglées, aucun GRAVE. Six points MOYEN mis dans la fiche avant le code : sortie rapide comparant aussi les relevés mensuels, relevé fiscal 2026 comparé aux relevés mensuels complets, séjour présent dans le CSV annuel et dans un relevé mensuel compté une fois, mois sans ligne du bien dit dans « à fournir » et jamais dans « à vérifier », dossier de l'année suivante lu pour les mois utiles seulement, jeu de la taxe 2025 aux mêmes résultats hors les clés du jeu 2026."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot lignes-lmnp-2026-1 fini ; jeux Airbnb et Abritel 2026 rangés le 27/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/_compta_pieces_nuits.js, compta/faits/releves-nuits.js, compta/faits/nuits.js, api/_lmnp_nuits.js, config/papiers-annee.json, config/lecteurs.json : pareils sur main et recette, réunion avant l'envoi"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Onze relevés de janvier à novembre 2026 dans OneDrive, texte lu ; aucun nom de voyageur ni n° de réservation réel au dépôt"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Un doute laisse le mois incomplet. Séjours directs de 2026 pas déclarés : tous les mois restent incomplets pour cette raison, dite, comme avant. Les octets des fichiers n'ont pas pu être ouverts avant le code : si le format n'est pas celui attendu, ils sont dits illisibles et rien ne change"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot puis un passage « Comptes intermédiaires » 2026 ; aucune donnée rangée ne change de forme"
+  }
+ }
+}
