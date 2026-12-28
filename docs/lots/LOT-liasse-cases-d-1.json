@@ -1,0 +1,110 @@
+{
+ "lot": "liasse-cases-d-1",
+ "objet": "Étape 34 (liasse FCI 2025) : cases 374, 378, 397, 398, 399, 690 à 693, 780 du 2033-D (pièce nommée, 397 à 0 sans crédit du capital), texte « lot suivant » remplacé (raisons-hors-1)",
+ "auteur": "session_01Veurioioo6HnbMKp4TJQF2",
+ "relecteur": "adba0a85257bfa323 (code) ; avis avant code et règle abb8f303be60a8dc1 (pro)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "64ba3713d952f723f8ff26ee6211c732cbee0dd5",
+ "relu": "5c1f0dbbf97a43b5675b90281c419461c5af4e24",
+ "rapport": "docs/lots/LOT-liasse-cases-d-1-relecture.md",
+ "rapport_sha256": "75b31f01255cd04a1a1a8bf71ca663ff1432c5bdf1eafff4eea02d57b1d094f7",
+ "refus": [
+  {
+   "raison": "avant code, tableau d'origine : avis « non » (182 et 398) puis « non » (TVA chiffrée par 4457 et 44566) ; graves fermés : 182 au fil Recettes, 398 sans 0, aucun montant de TVA ; règle et fiche « pro » (abb8f303be60a8dc1)"
+  }
+ ],
+ "regles_comptables": [
+  "cases-d-divers"
+ ],
+ "regles_en_attente": [],
+ "sans_test": [],
+ "tests_retires": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Cases 374, 378, 398, 399, 690 à 693 et 780 du 2033-D : une raison qui nomme la pièce à lire, au lieu de « lot suivant », jamais de montant",
+    "fait": true,
+    "preuve": "config/liasse-cases-sans-regle.json › raisons (2033-D 374, 378, 398, 399, 690 à 693, 780) lu par raisonHors ; tests cd-0 et cd-1 : à prouver, sans montant, raison = réglage avec « à lire : »"
+   },
+   {
+    "demande": "Case 397 du 2033-D : 0 seulement sans aucun crédit de l'exercice sur le capital, les primes ou les versements reçus sur augmentation de capital ; sinon à prouver, comptes et pièce nommés",
+    "fait": true,
+    "preuve": "compta/faits/cases-sans-regle.js › raisonsCredits, réglage « credits » (101, 104, 4561, 4562, 4563) ; tests cd-1 à cd-7 ; essai hors dépôt : grand livre du cabinet de chaque société, 101300 en à-nouveaux seulement"
+   },
+   {
+    "demande": "Autres cases du 2033-C et du 2033-D hors du calcul : remplacer « immobilisations, amortissements, provisions : lot suivant » par un texte vrai (raisons-hors-1)",
+    "fait": true,
+    "preuve": "compta/faits/liasse-entite.js › raisonHors : « case du 2033-C ou du 2033-D sans règle de compte : valeur non calculée » ; cd-1 : plus aucune case 2033-C/D avec « immobilisations, amortissements, provisions : lot suivant » ; relecteur : seul le texte change, statut et montant identiques"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Société A (EURL à l'IS) : capital au 101 seulement aux à-nouveaux, comptes 4455x, 4456x, 4457x, 44587 mouvementés, dépréciation de titres (296, 6866)",
+    "fait": true,
+    "preuve": "tests/liasse-cases-d.test.js cd-1 : 397 juste à 0 ; 374, 378, 690 à 693, 780 à prouver sans montant, raison = réglage (déclarations de TVA, option pour l'IS, nature et pourcentage des titres nommés). Essai hors dépôt en base (lecture seule, 28/12) : grand livre du cabinet de chaque société, compte 101300 seulement en à-nouveaux (journal AN), aucun compte 104 ni 456 : le 0 de 397 concorde avec la seconde source"
+   },
+   {
+    "cas": "Société B (société civile à l'IS) : aucun compte 445, aucune augmentation de capital",
+    "fait": true,
+    "preuve": "cd-1 : 374 et 378 à prouver sans montant quel que soit le compte 445 (aucun 0 tiré de leur absence), la raison nomme la preuve du régime de TVA sans déclaration ; 397 à 0 sans crédit du capital"
+   },
+   {
+    "cas": "Augmentation de capital par incorporation de réserves ou par compensation d'un compte courant (crédit 101 contre 106 ou 455)",
+    "fait": true,
+    "preuve": "cd-3 : crédit 101300 contre 106800 ou contre 455000 : 397 à prouver, sans montant, compte nommé"
+   },
+   {
+    "cas": "Capital appelé puis versé (101100 vers 101200 puis 101300) dans l'exercice, sans nouvel associé",
+    "fait": true,
+    "preuve": "cd-2 : crédit 101200 ou 101300 dans l'exercice : 397 à prouver (le passage d'un sous-compte à l'autre crédite le 101)"
+   },
+   {
+    "cas": "Cause générale du journal (banque reprise du cabinet)",
+    "fait": true,
+    "preuve": "cd-7 : statut général « banque reprise » : 397 à prouver ; journal absent : toutes les cases à prouver sans montant"
+   },
+   {
+    "cas": "Capital souscrit et appelé l'an d'avant, versé dans l'exercice (crédit du 4562 seul)",
+    "fait": true,
+    "preuve": "cd-2 : crédit 456200 seul dans l'exercice : 397 à prouver, compte nommé"
+   },
+   {
+    "cas": "Exercice de création (capital de constitution crédité au 101 dans l'exercice)",
+    "fait": true,
+    "preuve": "cd-2 : crédit 101300 dans l'exercice (constitution) : 397 à prouver"
+   },
+   {
+    "cas": "Écriture puis extourne sur le 101 dans l'exercice",
+    "fait": true,
+    "preuve": "cd-3 : crédit puis débit du 101300 dans l'exercice : 397 à prouver"
+   },
+   {
+    "cas": "Journal qui ne contient que les à-nouveaux (exercice pas encore construit)",
+    "fait": true,
+    "preuve": "cd-5 : journal avec les seuls à-nouveaux : 397 à prouver, raison « aucune écriture de l'exercice hors à-nouveaux »"
+   },
+   {
+    "cas": "À-nouveaux importés sans la marque « ouverture »",
+    "fait": true,
+    "preuve": "cd-5 : à-nouveaux de même contenu non marqués « ouverture » : 397 à prouver"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "cd-5 : ligne d'écriture non entière ou lignes illisibles : 397 à prouver ; plaquette illisible : non comparée, comportement d'origine",
+   "service_sature": "sans objet : fonctions pures et réglage, aucun réseau",
+   "donnee_absente": "cd-7 : journal absent : toutes les cases à prouver sans montant ; cd-5 : journal sans écriture de l'exercice : 397 à prouver ; réglage sans « credits » : erreur au chargement (compta/faits/cases-sans-regle.js:11)"
+  },
+  "preuve_de_fin": [
+   {
+    "point": "Tests sur données inventées pour chaque cas ; tests voisins (liasse, déficits, cases sans règle, étape 38) à 0 échec ; en ligne, après le prochain Classement 2025 de chaque société : plus aucune raison « lot suivant » sur les cases 374, 378, 397, 398, 399, 690 à 693 et 780 ; 397 à 0 juste ou à prouver avec les comptes nommés ; aucune autre case changée de montant.",
+    "fait": false,
+    "raison": "à voir en base après le Classement 2025 qui suit la mise en ligne (controle_en_ligne) ; tests à 0 échec nouveau"
+   }
+  ],
+  "tests": "tests/liasse-cases-d.test.js 8/8 (échoue sans le code) ; panne de tests/regles-choix.json : cd-2 à cd-5 échouent ; 79 fichiers voisins (liasse d'entité, cases sans règle, déficits, étape 38, cadre C, PME, reprise N-1) : mêmes échecs avant et après (venus d'avant, sans lien : PDF, recette locale) ; tsc sans erreur sur les fichiers du lot ; relecteur : 21/21 ; npm test complet non relancé (plus de 10 min) : la recette le relance et bloque sinon",
+  "fusion": "aucune : branche partie de claude/cases-sans-regle-1 (64ba3713), envoi commun avec ce lot",
+  "retour_arriere": "git revert du lot puis un Classement 2025 : les cases reviennent à « lot suivant » ; aucune donnée d'entrée changée.",
+  "controle_en_ligne": "après le prochain Classement 2025 de FCI et de Chelsy : jeu liasse-appli version liasse-entite-31 ; 2033-D 374, 378, 398, 399, 690 à 693, 780 à prouver avec « à lire : » ; 397 juste à 0 ou à prouver avec les comptes nommés ; aucune case 2033-C/D avec « immobilisations, amortissements, provisions : lot suivant » ; lecture seule, rien envoyé"
+ }
+}
