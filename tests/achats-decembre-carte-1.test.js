@@ -203,10 +203,12 @@ test('journal de société : aucun code d\'achats exigé', () => {
   assert.ok(!r.raisons.some((x) => /achats de décembre|factures de décembre/.test(x.vu)));
 });
 
-test('codes connus des messages ; limite « pas d\'écran » : aucune page public/*.html ajoutée ou changée par le lot', () => {
+test('codes connus des messages ; limite « pas d\'écran » : aucune page public/*.html ajoutée ou changée par le lot', (t) => {
   for (const c of ['achats-de-decembre-a-prouver', 'achats-de-decembre-a-ecrire', 'achats-de-decembre-carte-lus', 'factures-de-decembre-non-payees-non-lues', 'achats-de-decembre-non-lus']) assert.ok(RAISONS.includes(c), c);
   // relecture 1, MOYEN 2 : bornes figées du lot (base et dernier code), jamais le dossier de travail ; git absent = échec, jamais sauté
-  assert.deepEqual(execSync("git diff --name-only d5b98a89a977c8ea06d7ed89c6d0b8c40b30edcf 2128cbac381c89d73055bc839d16021882d4cd0f -- 'public/*.html'", { encoding: 'utf8' }).trim(), '');
+  // relecture 2, MOYEN : copie courte (robot de nuit, fetch-depth 50) = bornes absentes, essai sauté et dit ; copie complète (recette) = jugé
+  if (execSync('git rev-parse --is-shallow-repository', { encoding: 'utf8' }).trim() === 'true') { t.skip('copie git courte : bornes du lot absentes, limite jugée par la recette (copie complète)'); return; }
+  assert.deepEqual(execSync("git diff --name-only d5b98a89a977c8ea06d7ed89c6d0b8c40b30edcf afd501dfe3ee7e036d21994f16cfb72ccac02c14 -- 'public/*.html'", { encoding: 'utf8' }).trim(), '');
 });
 
 // ---- appelant (api/_compta_veille.js) : données déjà rangées, rien relu
