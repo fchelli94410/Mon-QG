@@ -66,7 +66,7 @@ export function ocrImage(/** @type {Buffer} */ octets, /** @type {string} */ ext
 export function lirePdf(/** @type {Buffer} */ octets) {
   let sansOrientation = 0; // lot A-3b-2 : pages relues par OCR dont la détection d'orientation a échoué
   const r = relireParOcr(texteDuPdf(octets), pagesDuPdf(octets), (i) => { const o = ocrPage(octets, i); if (o.orientation === false) sansOrientation++; return o; }, OCR_PAGES_MAX);
-  return { texte: r.texte, relues: r.relues, nonLues: r.nonLues, vierges: r.vierges, sansOrientation };
+  return { texte: r.texte, relues: r.relues, nonLues: r.nonLues, vierges: r.vierges, sansOrientation, pagesVierges: r.pagesVierges, pagesNonLues: r.pagesNonLues };
 }
 
 /** texte d'un PDF joint à un mail (compta/preuves/pj.js › lirePieceJointe) ; complet = toutes les pages lues */
