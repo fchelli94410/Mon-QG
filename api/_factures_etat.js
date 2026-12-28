@@ -26,7 +26,7 @@ async function datesDesGerants(annees, faits) {
 }
 
 /**
- * @param {number} an @param {{ depot?: any, le?: string }} [d]
+ * @param {number} an @param {{ depot?: any, le?: string, attente?: number }} [d]
  * @returns {Promise<{ ok: boolean, code?: string, etats?: Record<string, number>, doublons?: number }>} codes et nombres seulement
  */
 export async function rangerFacturesEtat(an, d = {}) {
@@ -49,5 +49,11 @@ export async function rangerFacturesEtat(an, d = {}) {
   }
 }
 
-/** réponse du journal, complétée par l'état des factures ; le journal garde son résultat @param {any} journal @param {number} an @param {any} [d] */
-export const avecFactures = async (journal, an, d) => ({ ...journal, factures: await rangerFacturesEtat(an, d) });
+/** au-delà, la réponse du journal part sans attendre la liste */
+const ATTENTE_MS = 20e3;
+/** réponse du journal, complétée par l'état des factures ; le journal garde son résultat, une lecture bloquée ne le retient pas @param {any} journal @param {number} an @param {any} [d] */
+export async function avecFactures(journal, an, d = {}) {
+  /** @type {any} */ let minuteur;
+  const trop = new Promise((ok) => { minuteur = setTimeout(() => ok({ ok: false, code: 'trop-long' }), d.attente || ATTENTE_MS); });
+  try { return { ...journal, factures: await Promise.race([rangerFacturesEtat(an, d), trop]) }; } finally { clearTimeout(minuteur); }
+}

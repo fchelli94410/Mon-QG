@@ -91,10 +91,10 @@ test('jamais non payée : plateforme, appel du syndic, bien en gérance, concier
 });
 
 test('facture qui dit un règlement ou un autre montant à payer : à voir', () => {
-  for (const remarque of ['commande, payé', 'facture acquittée', 'déjà prélevé 10,00', 'net à payer le 03/11', 'échéancier joint', 'dont mensualité de facilités', 'réglée en ligne']) {
+  for (const remarque of ['commande, payé', 'facture acquittée', 'déjà prélevé 10,00', 'net à payer le 03/11', 'échéancier joint', 'dont mensualité de facilités', 'réglée en ligne', 'paiement reçu', 'règlement perçu']) {
     const p = P('2031-05-02', 1200, { remarque }); assert.deepEqual(dit(p, non(p)), ['a-voir', 'dite-reglee'], remarque);
   }
-  const p = P('2031-05-02', 1200, { remarque: 'à payer avant le 24/05/2031, non soldable' }); assert.deepEqual(dit(p, non(p)), ['non-payee', 'aucun-paiement'], 'une échéance n’est pas un règlement');
+  const p = P('2031-05-02', 1200, { remarque: 'à payer avant le 09/05/2031, non soldable' }); assert.deepEqual(dit(p, non(p)), ['non-payee', 'aucun-paiement'], 'une échéance n’est pas un règlement');
 });
 
 test('un débit possible, avant ou après, même déjà pris, au montant ou au nom du vendeur, de son alias ou de son intermédiaire', () => {
@@ -110,6 +110,18 @@ test('un débit possible, avant ou après, même déjà pris, au montant ou au n
   // débit pris par le ticket du même achat : cité
   const t = P('2031-05-02', 1200, { type: 'ticket', vendeur: 'Ticket Zorbek' }), l = L('2031-05-03', -1200), x = liste([p, t], [non(p), lie(t, [l])], [l]).lignes[0];
   assert.deepEqual([x.code, x.piece_citee], ['debit-au-montant', t.cle]); assert.match(x.raison, /03\/05\/2031, déjà relié à Ticket Zorbek du 02\/05\/2031/);
+});
+
+test('relevé de carte à débit différé : achats d’une même opération jugés un par un, jamais additionnés', () => {
+  const o = (/** @type {number} */ i, /** @type {number} */ m, /** @type {string} */ t) => L('2031-05-10', m, t, { id: `B1|carte|4#${i}` }), p = P('2031-05-02');
+  assert.deepEqual(dit(p, non(p), [o(0, -300, 'CB BOULANGERIE'), o(1, -900, 'CB ZORBEK')]), ['a-voir', 'debit-au-vendeur'], 'vendeur en deuxième position');
+  assert.deepEqual(dit(p, non(p), [o(0, 5000, 'CB AVOIR'), o(1, -1200, 'CB DIVERS')]), ['a-voir', 'debit-au-montant'], 'opération positive au total');
+  assert.deepEqual(dit(p, non(p), [o(0, -700, 'CB BOULANGERIE'), o(1, -500, 'CB LIBRAIRIE')]), ['non-payee', 'aucun-paiement'], 'deux achats ne font pas un débit');
+  // la pièce citée est celle de l'achat trouvé, pas d'un autre achat du relevé
+  const t = P('2031-05-02', 300, { type: 'ticket' }), a = o(0, -300, 'CB BOULANGERIE'), b = o(1, -1200, 'CB DIVERS'), x = liste([p, t], [non(p), lie(t, [a])], [a, b]).lignes[0];
+  assert.deepEqual([x.code, x.piece_citee], ['debit-au-montant', undefined]);
+  // remboursement rendu dans un relevé de carte, au milieu d'autres achats
+  const d = L('2031-05-04', -1200); assert.deepEqual(dit(p, lie(p, [d]), [d, o(0, -300, 'CB BOULANGERIE'), o(1, 1200, 'CB ZORBEK')]), ['a-voir', 'remboursement-possible']);
 });
 
 test('facture de janvier : la banque de l’année d’avant est cherchée aussi ; absente = à voir', () => {
@@ -145,14 +157,17 @@ test('relevés de l’année suivante absents, trop courts, troués ou compte di
   const court = c({ fond: FOND().filter((l) => l.date < '2032-02-01') }); assert.equal(court[0], 'releves-trop-courts'); assert.match(court[1], /B1/);
   const disparu = c({ fond: [...FOND(), ...FOND('B2').filter((l) => l.date < '2032-01-01')] }); assert.equal(disparu[0], 'releves-trop-courts'); assert.match(disparu[1], /B2/);
   const trou = c({ fond: FOND().filter((l) => l.date < '2032-01-01' || l.date > '2032-02-10') }); assert.equal(trou[0], 'releves-troues'); assert.match(trou[1], /B1/);
+  const tard = c({ fond: [...FOND(), ...FOND('B2').filter((l) => l.date > '2032-01-20')] }); assert.equal(tard[0], 'aucun-paiement', 'compte sans aucune ligne dans l’année : pas un compte de l’année');
+  const q = P('2031-05-02'), debut = liste([q], [non(q)], [], { fond: [...FOND(), ...FOND('B2').filter((l) => l.date > '2031-08-01')] }).lignes[0]; assert.equal(debut.code, 'releves-trop-courts'); assert.match(debut.raison, /B2 lus depuis/);
   // un trou bien avant la facture ne gêne pas
   assert.equal(c({ fond: FOND().filter((l) => l.date < '2031-03-01' || l.date > '2031-06-01') })[0], 'aucun-paiement');
 });
 
 test('délai : le plus tardif de la date plus soixante jours et de l’échéance imprimée', () => {
   assert.equal(finDuDelai(P('2031-05-02')), '2031-07-01');
-  assert.equal(finDuDelai(P('2031-05-02', 1, { remarque: 'pose, échéance 12/09/2031' })), '2031-09-12');
-  assert.equal(finDuDelai(P('2031-05-02', 1, { remarque: 'à payer avant le 24.05.2031' })), '2031-07-01');
+  assert.equal(finDuDelai(P('2031-05-02', 1, { remarque: 'pose, échéance 07/09/2031' })), '2031-09-07');
+  assert.equal(finDuDelai(P('2031-05-02', 1, { remarque: 'à payer avant le 09.05.2031' })), '2031-07-01');
+  const z = P('2031-05-02', 1200, { remarque: 'échéance le 1er septembre' }); assert.deepEqual(dit(z, non(z)), ['a-voir', 'echeance-non-lue']);
   const p = P('2031-12-20', 1200, { remarque: 'échéance 20/06/2032' }); assert.deepEqual(dit(p, non(p), [], { fond: FOND().filter((l) => l.date < '2032-04-01') }), ['a-voir', 'releves-trop-courts']);
 });
 
@@ -170,6 +185,7 @@ test('deux paiements, ligne introuvable, paiements des deux côtés du 31 décem
   assert.deepEqual(dit(p, lie(p, [c])), ['a-voir', 'ligne-introuvable']);
   assert.deepEqual(dit(p, lie(p, [a, b], 'contrat'), [a, b]), ['a-voir', 'a-cheval']);
   assert.deepEqual(dit(p, lie(p, [c]), [c, L('2032-01-10', 1200, 'REMBOURSEMENT')]), ['a-voir', 'remboursement-possible']);
+  const e = ['2031-09-05', '2031-10-05', '2031-11-05'].map((x) => L(x, -400)), k = P('2031-09-01'); assert.deepEqual(dit(k, lie(k, e, 'contrat'), [...e, L('2031-10-08', 400, 'REJET')]), ['a-voir', 'remboursement-possible'], 'une échéance rejetée');
   assert.deepEqual(dit(p, lie(p, [c]), [c, L('2032-01-10', 1200, 'VIR', { compte: 'B2' })]), ['payee', 'banque'], 'crédit d’un autre compte');
   assert.deepEqual(dit(p, lie(p, [c]), [c, L('2031-12-01', 1200)]), ['payee', 'banque'], 'crédit d’avant');
 });
@@ -210,6 +226,7 @@ test('pannes : ancienne liste gardée, raison rendue, le journal garde son résu
   assert.deepEqual(await essai((d) => { d.etat.delete(`base-banque:${AN}`); }), { ok: false, code: 'banque-absente' });
   assert.deepEqual(await essai((d) => d.etatEcrire(`base-liens:${AN}`, { liens: 'x' })), { ok: false, code: 'forme' });
   assert.deepEqual(await essai((d) => { d.etatLire = async () => { throw new Error('503'); }; }), { ok: false, code: 'lecture-ratee' });
+  const lent = await avecFactures({ ok: true }, AN, { attente: 5, depot: { ...depotMemoire(), etatLire: () => new Promise(() => {}) } }); assert.deepEqual(lent, { ok: true, factures: { ok: false, code: 'trop-long' } });
   // année suivante absente : liste faite, facture à voir
   const { depot } = await base(); for (const c of [`base-liens:${AN + 1}`, `base-banque:${AN + 1}`]) depot.etat.delete(c);
   const r = await rangerFacturesEtat(AN, { depot }); assert.equal(r.ok, true); assert.deepEqual((await depotLu(depot)).lignes.map((/** @type {any} */ x) => x.code), ['banque-suivante-absente', 'sans-lien']);
