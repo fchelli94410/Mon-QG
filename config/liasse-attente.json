@@ -1,0 +1,68 @@
+{
+  "_source": "Lot chelsy-c2-compteur (28/12/2026, fiche docs/lancements/LOT-chelsy-c2-compteur.json et son avis avant code M1 à M6). Règle 2 des 8 règles validées par Franck le 28/12/2026 : un papier manquant ne bloque la fin d'aucune étape, il est mis en attente et cherché plus tard. Liste FERMÉE et COMMUNE à toutes les sociétés (aucune clé par société) : une case « à prouver » est « en attente d'un papier » seulement si au moins un segment de sa raison est un papier ci-dessous et que tous les autres sont papier, contexte ou référence résolue en attente (règle du pire : bloquant > en attente > juste). Tout autre texte est bloquant. Chaque motif est ancré sur le segment entier produit par le code (source) ; le test tests/chelsy-c2-compteur.test.js rend chaque texte par la vraie constante ou la vraie fonction.",
+  "_exclues": "Bloquants (ni papier ni contexte) : RAISONS_TIERS.NON_LUE (M1 : réglage ou paramètre absent, aucune requête faite), ABSENT (contradiction entre deux pièces lues, ou nom non extrait : manque de lecture), AMBIGU, PARTIELLE, PLUSIEURS, CROISEES, AUTRE_COMPTA, QUALITE, ILLISIBLE, JOINT, aucune(n) (banque du tiers lue, aucune ligne : fait lu) ; tout autre détail R-HISTO (ouverture rangée, subdivision mouvementée, compte absent du FEC, FEC illisible, chaîne rompue, solde différent) ; « lot suivant », « lot C2-… », « aucune règle de compte », « à lire sur pièce », « classement possible en … (config alternatives) », « non jugé » hors motif complet ci-dessous, « imposition en N-1 non contrôlée (2033-B N-1 non lue) » ; FAIBLE gardé bloquant : quote-part de perte sans PV (« aucune écriture tant qu'aucun PV ne prouve la perte »), familles de banque 10, 12, 13 et 15 (« pièce à fournir : … ») ; statuts ecart, illisible, erreur-cabinet, repris-n-1 (case ou jambe) ; « PV non lu » sans parenthèse (jeu jur absent ou motif pv non réglé : rien n'a été cherché) et toute autre ligne PV de juridique.js (modèle inconnu, aucun fait lu, refus de lecture, exercice clos non lu, SIREN, date, assemblée hors exercice, signature non vue, deux PV ou plus) ; case citée par « dépend de » hors de la liste commune.",
+  "version": "liasse-attente-2",
+  "papiers": [
+    {
+      "id": "P-FEC-HISTO",
+      "papier": "FEC du cabinet des exercices antérieurs non rangés (historique du compte courant de la SCI)",
+      "source": "compta/faits/compte-sci.js › RAISONS_SCI.HISTO (l.44), regleA (l.128 nonRanges, l.141, l.152) et classerComptesSci (l.269) ; préfixe QUOI_SCI (l.36)",
+      "motifs": [
+        "^(?:compte SCI [^:;]+? : )?à prouver : historique du compte depuis son ouverture \\((?:(?:FEC \\d{4} non rangé(?: ; FEC de \\d{4}(?:-\\d{4})? non lus \\(lecture arrêtée au premier exercice manquant\\))?|FEC de \\d{4}(?:-\\d{4})? non rangés)(?: ; premier exercice lu \\(\\d{4}\\) ouvert débiteur sans solde ≤ 0 ensuite)?|FEC \\d{4} non rangé : solde de départ de \\d{4} non lu)\\) : classement 467 / 267 non jugé \\(compte du cabinet gardé\\)$"
+      ]
+    },
+    {
+      "id": "P-CONV-DAT",
+      "papier": "convention du dépôt à terme",
+      "source": "config/journal-entites.json › entites.<société>.comptes_a_prouver (partie « convention du DAT non rangée »)",
+      "motifs": ["^convention du DAT non rangée$"]
+    },
+    {
+      "id": "P-CONV-CC",
+      "papier": "convention d'avance en compte courant",
+      "source": "config/journal-entites.json › entites.<société>.comptes_a_prouver (partie « convention non rangée »)",
+      "motifs": ["^convention non rangée$"]
+    },
+    {
+      "id": "P-PV-SCI",
+      "papier": "PV de l'AG de la SCI sur les comptes N-1 (attribution du résultat), et statuts de la SCI s'ils ne sont pas lus",
+      "source": "compta/faits/od-fin.js › quotesPartsLues (l.206), preuvePvSci (l.233), aFournirSci (l.215-217) ; quoi « quote-part SCI » (compta/faits/journal-entite.js l.389) ; compta/faits/corrections-fiscales.js › raisonPv (l.35)",
+      "motifs": [
+        "^quote-part SCI [^:;]+? : aucune écriture \\(sans PV d'attribution lu et prouvé\\) : PV de l'AG de la SCI : aucun PV sur les comptes \\d{4} listé en config$",
+        "^à fournir : PV d'attribution de l'AG \\d{4} sur les comptes \\d{4}(?:, statuts de la SCI)?$",
+        "^PV de l'AG \\d{4} sur les comptes \\d{4} de la SCI non lu \\(exercice de rattachement\\)$"
+      ]
+    },
+    {
+      "id": "P-PV-APPROB",
+      "papier": "PV d'approbation des comptes N-1 de la société (affectation du résultat)",
+      "source": "compta/faits/affectation.js › affectationN1 (l.16 quoi, l.21 « PV non lu (…) ») ; seule ligne papier : compta/faits/juridique.js › jeuJur l.453 « PV : PV approuvant les comptes de N-1 non rangé » (aucune autre ligne PV) ; correction GRAVE G1 de la relecture du 28/12/2026",
+      "motifs": ["^affectation du résultat de N-1 : PV non lu \\(PV : PV approuvant les comptes de N-1 non rangé\\)$"]
+    },
+    {
+      "id": "P-NOTAIRE",
+      "papier": "acte, décompte ou reçu du notaire (ou du dépôt au Trésor)",
+      "source": "compta/faits/banque-entite.js › RAISONS[16] (l.46)",
+      "motifs": ["^notaire ou dépôt au Trésor : acte, décompte ou reçu non relié$"]
+    },
+    {
+      "id": "P-BANQUE-TIERS",
+      "papier": "relevés du compte du tiers sur toute la fenêtre du versement au notaire",
+      "source": "compta/faits/notaire-tiers.js › RAISONS_TIERS.COUVERTURE (l.32)",
+      "motifs": ["^versement au notaire par un tiers : relevés du compte du tiers non lus sur toute la fenêtre$"]
+    },
+    {
+      "id": "P-ATTESTATION",
+      "papier": "attestation de détention (liste des associés)",
+      "source": "compta/faits/notaire-tiers.js › RAISONS_TIERS.LISTE (l.28)",
+      "motifs": ["^versement au notaire par un tiers : liste des associés non lue \\(attestation de détention\\)$"]
+    }
+  ],
+  "contextes": [
+    {
+      "id": "C-ALTERNATIVE",
+      "forme": "compte <n> : <partie du réglage>",
+      "source": "réglage comptes_a_prouver de la société calculée (config/journal-entites.json, lu par casesEntite, jamais recopié ici) : partie de la raison qui décrit l'alternative de classement, avant le papier ; jamais suffisante seule"
+    }
+  ]
+}

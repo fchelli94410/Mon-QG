@@ -431,10 +431,16 @@ export function jeuJur(lus, an, cfg, version, maintenant) {
     for (const x of par.pv) {
       const d = (/^(\d{4}-\d\d-\d\d) /.exec(x.nom) || [])[1] || '';
       const f = x.faits.find(([, v]) => v.champs && v.champs.piece === 'pv' && v.champs.modele === modele), c = f ? f[1].champs : null;
-      // un PV daté (nom) dans l'exercice, refusé ou sans exercice clos lu, bloque toujours (rectificatif possible)
-      if (!(d >= `${an}-01-01` && d <= `${an}-12-31`) && !(c && c.clos === an - 1)) continue;
+      // lot chelsy-c2-compteur (M-b) : PV lu avec un autre modèle que la config = dit, jamais écarté en silence
+      const autres = x.faits.filter(([, v]) => v.champs && v.champs.piece === 'pv' && v.champs.modele !== modele).map(([, v]) => v.champs);
+      // un PV daté (nom) dans l'exercice, refusé ou sans exercice clos lu, bloque toujours (rectificatif possible) ;
+      // un PV daté d'un autre exercice est écarté ; un nom sans date est dit (M-b : jamais « non rangé » pour un PV rangé)
+      if (!(d >= `${an}-01-01` && d <= `${an}-12-31`) && !(c && c.clos === an - 1) && !autres.some((y) => y.clos === an - 1)) {
+        if (!d) ap.push(`PV : ${x.nom} : nom sans date de l'exercice${!c && autres.length ? ` ; fait lu avec un autre modèle de PV que la config (« ${autres[0].modele} »)` : ''}`);
+        continue;
+      }
       /** @type {string[]} */ const r = [];
-      if (!c) r.push('aucun fait lu');
+      if (!c) r.push(autres.length ? `fait lu avec un autre modèle de PV que la config (« ${autres[0].modele} »)` : 'aucun fait lu');
       else {
         if (c.refus) r.push(c.refus);
         if (!Number.isInteger(c.clos)) r.push('exercice clos non lu');

@@ -1,0 +1,93 @@
+{
+  "lot": "chelsy-cause-repris-1",
+  "version_fiche": "v1 (28/12/2026), rédigée sans code, lecture seule sur la branche claude/project-thread-azga5x, HEAD 7f25cd6c0af9be102cda38cad940a4df782badcd (lot chelsy-c2-compteur, VERSION_LIASSE_ENTITE déjà à liasse-entite-24). Base du lot = ce SHA. Diagnostic : refaire-zero/chelsy/ecart-liasse-2812.md (lecture seule du passage Chelsy 2025 du 28/12).",
+  "demande": [
+    "Coordinateur 28/12/2026 : la case 2033-B|280 (produits financiers) de Chelsy 2025 est « écart sans cause écrite » alors que l'écart vient en entier d'une écriture prouvée dont la cause « explique » est déjà en config ; corriger ce défaut de code (règle 7 : chaque erreur devient un test).",
+    "Dans compta/faits/liasse-entite.js › causeEcartCase, accepter une ligne de comparaison au statut « repris-n-1 » (solde de départ repris des comptes N-1 approuvés, compta/preuves/reprise-n1.js) en plus de « prouve », SEULEMENT si la ligne a un écart non nul, une cause rangée « explique » avec od, et des écritures od toutes « prouve » dont la somme sur les comptes de la ligne est égale à tout l'écart (od === appli_solde − gl_solde) ; une ligne repris-n-1 sans écart (appli_solde === gl_solde) est acceptée comme avant pour une ligne sans écart.",
+    "La case reste au statut « ecart » avec cause « ecarts-des-comptes » ; sa raison ajoute, pour chaque compte concerné, « compte <n> : solde de départ repris des comptes approuvés, jamais prouvé » ; aucun montant ni statut de case ne change.",
+    "VERSION_LIASSE_ENTITE passe à liasse-entite-25 (commentaire du lot), tests de version mis à jour et nommés dans la fin.",
+    "Tests bloquants sur données inventées (aucun montant réel) : cas réel (ligne repris-n-1, OD courus prouvée couvrant l'écart, centimes inventés) ; pièges : repris-n-1 sans od, od qui ne couvre qu'une partie de l'écart, ligne « a-prouver » toujours refusée, même règle pour l'autre entité (FCI) que pour Chelsy."
+  ],
+  "existant": "Lu le 28/12/2026 sur la branche (HEAD 7f25cd6c), lecture seule. (1) compta/faits/liasse-entite.js l.485-560 causeEcartCase (lots chelsy-cause-case et chelsy-cause-case-2) : boucle sur les lignes de la case, refus « if (l.statut !== 'prouve') return null; » avant tout autre contrôle ; contrôle od déjà écrit (avecOd : écritures dont la source commence par kk.od, lignes « prouve » sauf prouve_comptes, od !== 0 et od === appli_solde − gl_solde) ; somme des écarts de lignes = écart de la case ; raison construite par dit.join. Appelée l.364-369 pour toute case « ecart » sans cause, hors totaux, corrections et résultat fiscal. (2) l.21 VERSION_LIASSE_ENTITE = 'liasse-entite-24' (lot chelsy-c2-compteur, même branche, pas encore en ligne). (3) compta/preuves/reprise-n1.js l.10 REPRIS = 'repris-n-1', EXERCICES_REPRIS = [2025] : statut des lignes d'à-nouveau et de leur extourne. (4) config/journal-entites.json › entites = CHELSY et FCI : causeEcartCase est commune aux deux (aucune branche par entité). (5) Tests existants : tests/chelsy-cause-case.test.js, tests/chelsy-cause-case-2.test.js ; tests à version liasse-entite-24 : chelsy-c2-rf28, chelsy-cause-case-2, chelsy-c2-compteur, e48-calc, chelsy-cause-case, reprise-n1-branche, chelsy-c2-2c6, fci-repris-depose. (6) Constat du diagnostic (jeu liasse-appli-chelsy:2025 actif, liasse-entite-23) : ligne de comparaison du compte de produits d'intérêts au statut repris-n-1 à cause d'une extourne de début d'exercice (égale des deux côtés), cause « explique » (« même cause que » le compte des intérêts courus, od courus-n1-) ; OD courus-n1-epargne du 31/12 « prouve » égale à tout l'écart ; le résultat avant IS du même jeu dit déjà ce compte « explique » : les deux contrôles se contredisent. Aucune règle comptable nouvelle : la cause et son article sont déjà en config.",
+  "preuve_de_fin": "(1) Tests nouveaux pris par npm test (fichier tests/chelsy-cause-repris.test.js ou ajout à tests/chelsy-cause-case-2.test.js), écrits avant le code et vus rouges : cas réel → { cause: 'ecarts-des-comptes' } et raison contenant « solde de départ repris des comptes approuvés, jamais prouvé » ; repris-n-1 sans od → null ; od couvrant une partie de l'écart → null ; ligne a-prouver → null ; repris-n-1 sans écart → ligne acceptée comme une ligne prouvée sans écart ; même jeu avec la config de l'entité FCI → même résultat. (2) Tests existants de chelsy-cause-case et chelsy-cause-case-2 verts sans changement autre que la version. (3) npm test 0 échec ; node scripts/tests-ecran.mjs sans test sauté. (4) docs/lots/LOT-chelsy-cause-repris-1.json › fin : chaque point de la demande, chaque cas et chaque panne avec sa preuve (fichier de test et ligne) ; regles_comptables « aucune : » (cause et article déjà en config, seule la lecture du statut change). (5) En ligne : controle_en_ligne ci-dessous.",
+  "cas_reels": [
+    {
+      "cas": "Ligne de comparaison au statut repris-n-1 (extourne de début d'exercice égale des deux côtés), écart non nul, cause « explique » avec od courus-n1-, OD courus-n1-epargne « prouve » dont la somme (centimes inventés) égale tout l'écart",
+      "attendu": "case « ecart », cause « ecarts-des-comptes », raison avec « solde de départ repris des comptes approuvés, jamais prouvé » pour ce compte",
+      "piege": false
+    },
+    {
+      "cas": "Ligne repris-n-1 avec écart dont la cause n'a pas d'od (bornée seulement par garde ou solde imprimé)",
+      "attendu": "null : la case reste « écart sans cause écrite »",
+      "piege": true
+    },
+    {
+      "cas": "Ligne repris-n-1 dont les OD prouvées ne couvrent qu'une partie de l'écart (od ≠ appli_solde − gl_solde)",
+      "attendu": "null : aucune cause, jamais une couverture partielle acceptée",
+      "piege": true
+    },
+    {
+      "cas": "Ligne repris-n-1 dont une ligne d'OD de la cause est « a-prouver »",
+      "attendu": "null, comme pour une ligne prouvée",
+      "piege": true
+    },
+    {
+      "cas": "Ligne de comparaison au statut « a-prouver » avec la même OD prouvée qui couvre l'écart",
+      "attendu": "null : seul repris-n-1 est ajouté, a-prouver toujours refusé",
+      "piege": true
+    },
+    {
+      "cas": "Ligne repris-n-1 sans écart (appli_solde = gl_solde) dans une case dont l'écart vient d'une autre ligne prouvée et expliquée",
+      "attendu": "cause donnée ; la raison cite ce compte comme solde de départ repris, jamais prouvé",
+      "piege": false
+    },
+    {
+      "cas": "Même jeu inventé passé avec la config de l'autre société (FCI)",
+      "attendu": "même résultat que pour Chelsy (aucune règle propre à une entité)",
+      "piege": true
+    },
+    {
+      "cas": "Statut de ligne inconnu ou absent (ni prouve, ni repris-n-1)",
+      "attendu": "null, jamais d'exception",
+      "piege": true
+    },
+    {
+      "cas": "Calcul relancé deux fois sur le même journal",
+      "attendu": "même cause, même raison, même empreinte",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Jeu journal ou comparaison illisible, tronqué, montants non entiers : causeEcartCase rend null (try/catch et contrôles d'entiers existants), la case reste « écart sans cause écrite », jamais une cause présentée comme complète.",
+    "service_sature": "Supabase muet ou saturé : le robot de la liasse ne range rien et garde le jeu d'avant avec sa version (le lot ne touche pas l'accès à la base) ; réessai au passage suivant de la cadence.",
+    "donnee_absente": "Écritures od absentes, cause absente de la config ou ligne de comparaison absente : null, la case reste « écart sans cause écrite » et compte dans sans_cause ; aucun montant déduit."
+  },
+  "avis_avant_code": {
+    "relecteur": "relecteur indépendant, avis avant code 28/12/2026 (chef de projet, lead développeur, expert-comptable)",
+    "verdict": "pro",
+    "avis": "Pro, à condition d'intégrer les MOYEN ci-dessous. Lu : fiche, diagnostic ecart-liasse-2812.md, causeEcartCase (liasse-entite.js, HEAD 8176990c), recompter/pire et comparer (journal-entite.js), compterEtape38. Expert-comptable : donner une cause à une ligne repris-n-1 est sûr parce que la case reste « ecart » (bloquante à l'étape 38, aucun montant ni statut changé), que tout l'écart est porté par des OD prouvées (od === appli_solde − gl_solde, contrôle existant gardé) et que le reste de la ligne égale le grand livre du cabinet (le document gagne) ; la part reprise n'est jamais dite prouvée. Le statut de ligne vient de pire() : repris-n-1 = jambes prouvées ou reprises seulement, jamais à prouver. Aucune valeur déduite (GRAVE : aucun). MOYEN 1 (condition du diagnostic absente de la demande : « part reprise égale des deux côtés ») : l'égalité des soldes après OD n'exclut pas deux écarts qui se compensent (jambe reprise fausse + écriture du cabinet fausse du même montant) et masquerait un écart réel ; pour une ligne repris-n-1 à écart, exiger aussi les mouvements hors OD égaux des deux côtés : appli_debit − débit des OD sur les comptes de la ligne === gl_debit ET appli_credit − crédit des OD === gl_credit, sinon null ; piège ajouté : même solde après OD mais débit et crédit différents du grand livre → null. Avant le code, l'auteur vérifie sur le jeu réel (lecture seule) que la ligne 768000 remplit cette condition ; sinon il s'arrête et le dit, sans relâcher la règle. MOYEN 2 (texte) : pour 768000 la part reprise est l'extourne d'un courus N-1, pas un solde de départ ; raison : « compte <n> : écriture reprise des comptes N-1 approuvés (à-nouveau ou son extourne), jamais prouvée », même texte dans les tests et dans controle_en_ligne. MOYEN 3 (branche) : HEAD est passé à 8176990c (chelsy-c1, ne touche ni liasse-entite.js ni les tests de version) ; la base du docs/lots est le SHA complet au premier commit de code de ce lot, pas 7f25cd6c, sinon le code de chelsy-c1 tombe dans base..relu ; version 25 au-dessus de la 24 de chelsy-c2-compteur (pas encore en ligne, main en 23) : le lot part avec lui ou après ; aucune des 30 branches récentes ne porte liasse-entite-25 ; 8 tests de version à 24 à passer à 25 et nommer (chelsy-c2-2c6, chelsy-c2-compteur, chelsy-c2-rf28, chelsy-cause-case-2, chelsy-cause-case, e48-calc, fci-repris-depose, reprise-n1-branche). FAIBLE : sans_cause passe de 1 à 0 mais l'étape 38 compte toujours la case bloquante (raison non lue pour un écart) : rien n'est caché du compteur ; garder le test « ligne a-prouver toujours refusée » et « statut inconnu → null »."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots reprise-n1 (statut repris-n-1, liasse-entite-23) et chelsy-cause-case-2 en ligne ; lot chelsy-c2-compteur commité sur la même branche (HEAD 7f25cd6c, liasse-entite-24) : base de ce lot = ce SHA, il part avec lui ou après lui."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "28/12 : git diff origin/main...<branche> sur les 30 branches distantes les plus récentes (références locales) : aucune ne touche compta/faits/liasse-entite.js ni tests/chelsy-cause-case*. Le seul autre lot sur ce fichier (chelsy-c2-compteur) est déjà commité dans la base ; l'auteur revérifie au premier commit."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucune lecture nouvelle : le jeu du journal porte comparaison.lignes (avec statut), ecritures et balance ; diagnostic lu par clé exacte le 28/12. Tests sur données inventées ; contrôle en ligne par clé exacte, lecture seule."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Cause donnée à tort : repris-n-1 accepté seulement avec od prouvées couvrant tout l'écart (contrôle existant gardé), a-prouver toujours refusé, raison qui dit le solde repris jamais prouvé. Aucun montant ni statut de case ne change, seuls cause et raison d'une case déjà en écart. Version 25 et tests de version nommés. Aucun nom, montant ni compte réel dans le code ni les tests."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code (avec sa fiche) ; la liasse est recalculée au passage suivant (version changée), aucune donnée effacée."
+    }
+  },
+  "controle_en_ligne": "Après la mise en ligne et le prochain passage complet du robot Chelsy 2025 (lecture seule, rien modifié ni envoyé) : jeu liasse-appli-chelsy:2025 actif lu par clé exacte : version liasse-entite-25 ; case 2033-B|280 statut « ecart » avec cause « ecarts-des-comptes » et raison qui cite l'OD courus-n1-epargne et « solde de départ repris des comptes approuvés, jamais prouvé » ; compteur.sans_cause = 0 ; mêmes montants appli et imprimé qu'au jeu d'avant ; aucune autre case changée de statut."
+}
