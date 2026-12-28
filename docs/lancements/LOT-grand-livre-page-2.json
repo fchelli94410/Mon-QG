@@ -122,8 +122,8 @@
       "piege": true
     },
     {
-      "cas": "Montant cherché avec un point de milliers : « 1.200,00 »",
-      "attendu": "point suivi de trois chiffres = milliers : « 1.200,00 » et « 1.200 » valent 1 200,00, « 12.345.678,90 » vaut 12 345 678,90 ; point suivi d'un ou deux chiffres = centimes : « 60.50 » reste 60,50 ; virgule suivie de trois chiffres : cherché comme texte, pas comme montant",
+      "cas": "Montant cherché avec un point de milliers : « 1.200 », seul ou suivi d'une virgule et de deux chiffres",
+      "attendu": "point suivi de trois chiffres = milliers : reconnu comme mille deux cents, avec ou sans centimes, et de même avec plusieurs points ; point suivi d'un ou deux chiffres = centimes, comme avant ; virgule suivie de trois chiffres : cherché comme texte, pas comme montant",
       "piege": true
     },
     {
