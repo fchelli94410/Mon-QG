@@ -1,0 +1,123 @@
+{
+  "lot": "nuit-legere-1",
+  "auteur": "Claude, auteur du lot nuit-legere-1 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+  "relecteur": "agent relecteur indépendant neuf (relecture finale du 28/12/2026)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "1d2221c58d2bb0cba525fe4c52297a0426f45ac8",
+  "relu": "281b9a835706ade3bccb93d063c0454c276107a3",
+  "rapport": "docs/lots/LOT-nuit-legere-1-relecture.md",
+  "rapport_sha256": "33fad43d35f4821708f804d415107edb3964395963e16dd419a492c520e7c838",
+  "refus": [],
+  "regles_comptables": "aucune : horaire et voie de calcul des robots ; aucun chiffre ni règle comptable changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 50 : à l'horaire (event schedule), les robots « Classement » et « Journal de banque » recalculent depuis la base par l'appli de secours, au lieu du passage complet. Une tâche « nuit » à part dans chaque fichier ; la tâche d'aujourd'hui ne part plus à l'horaire et ne change pas pour un lancement à la main.",
+        "fait": true,
+        "preuve": "tâche « nuit » dans compta-classement.yml et compta-journal.yml ; conditions jouées par tests/nuit-legere-1.test.js"
+      },
+      {
+        "demande": "Classement, la nuit : compta/preuves/classement-base.mjs pour l'année de config/annees-jugees.json. Journal, la nuit : chaque société de config/journal-entites.json qui a un journal, l'une après l'autre, par la même fonction passageSociete de compta/preuves/societe-base.mjs ; une société en échec n'empêche pas la suivante, mais rend le passage rouge ; si la place gratuite manque en route, le programme s'arrête et nomme les sociétés non faites. Nouveau choix --toutes de societe-base.mjs, pas de nouveau programme. Aucun nom de société dans le code. Le Journal de nuit ne juge plus la location meublée (elle passe par Classement), ni les relevés, ni les avis d'impôt : c'est écrit au journal du robot.",
+        "fait": true,
+        "preuve": "compta/preuves/societe-base.mjs › toutesLesSocietes et --toutes ; vrai programme joué, réseau remplacé ; phrase « location meublée, relevés, papiers et avis d'impôt non jugés ici »"
+      },
+      {
+        "demande": "La nuit garde : le garde-fou de place avant tout appel, le compte des octets à la fin, le contrôle « exercice clos pas jugé après son jour limite » du Journal, une seule conversation à la fois avec le secours (groupe compta-secours).",
+        "fait": true,
+        "preuve": "étapes debut-compta, compte-compta, annees.mjs --limite et groupe compta-secours présents dans la tâche de nuit, vérifiés par l'essai"
+      },
+      {
+        "demande": "Nom du passage de nuit : « · nuit · depuis la base ». Il ne ferme donc pas l'alerte d'un passage complet, et une nuit réussie ferme l'alerte de la nuit.",
+        "fait": true,
+        "preuve": "run-name joué ; cible d'alerte différente de celle des passages de jour"
+      },
+      {
+        "demande": "Durée des robots (scripts/durees-robots.mjs) : la tâche de nuit est mesurée aussi (champ tache_nuit de config/tableau-pro.json), y compris une nuit coupée par sa limite de temps.",
+        "fait": true,
+        "preuve": "scripts/durees-robots.mjs › vraieTache, tache_nuit dans config/tableau-pro.json ; nuit coupée mesurée"
+      },
+      {
+        "demande": "Les robots restent éteints chez GitHub : ce lot ne rallume rien. « Comptes intermédiaires » n'est pas changé (pas de voie depuis la base).",
+        "fait": true,
+        "preuve": "les trois robots lus « disabled_manually » chez GitHub le 28/12/2026 ; compta-intermediaires.yml non changé"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Horaire de 6 h 40 UTC, Classement, année jugée 2025.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-nuit-legere-1.json : conditions du fichier jouées avec schedule : seule la tâche nuit part, classement-base --an de l'année des réglages, adresse du secours une fois (tests/nuit-legere-1.test.js)"
+      },
+      {
+        "cas": "Horaire de 5 h 40 UTC, Journal, deux sociétés réglées.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-nuit-legere-1.json : deux sociétés appelées l'une après l'autre, code 0 ; les vrais réglages en donnent deux"
+      },
+      {
+        "cas": "Première société en écart, puis en panne (exception).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-nuit-legere-1.json : écart puis exception sur la première : seconde appelée, code 1, message sans chiffre"
+      },
+      {
+        "cas": "Place gratuite épuisée pendant la première société.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-nuit-legere-1.json : vrai programme, réseau remplacé : place épuisée après la première société : code 1, « pas fini » nomme la seconde, une seule demande ; sans place accordée : aucune demande"
+      },
+      {
+        "cas": "Secours en retard sur main, ou « Re-run » d'une ancienne nuit : l'appli répond code-different.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-nuit-legere-1.json : vrai programme, refus lisible de l'appli : une demande par société, jamais redemandée, code 1 ; la relance d'une ancienne nuit garde l'ancien code et finit rouge"
+      },
+      {
+        "cas": "Nuit en attente annulée par GitHub parce qu'un autre passage attend le secours, ou coupée par un passage complet lancé à la main.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-nuit-legere-1.json : groupe compta-secours sans annulation du passage en cours ; règle de GitHub sur l'attente non essayée ici, limite écrite dans le fichier du robot et dans l'avancement"
+      },
+      {
+        "cas": "Lancement à la main, avec ou sans « depuis la base » ou « par le secours ».",
+        "fait": true,
+        "preuve": "docs/essais/LOT-nuit-legere-1.json : conditions jouées avec workflow_dispatch : seule la tâche ordinaire part ; tests secours, recalcul-base, societes-base, fec-seul-1 verts sur cette tâche"
+      },
+      {
+        "cas": "Passage complet raté le jour, nuit depuis la base réussie.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-nuit-legere-1.json : nom « · nuit · depuis la base » : cible d'alerte différente du passage complet et du passage à la main"
+      },
+      {
+        "cas": "Nuit ratée, puis nuit suivante réussie.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-nuit-legere-1.json : même nom chaque nuit : même cible d'alerte, donc fermée par la nuit suivante réussie"
+      },
+      {
+        "cas": "Société avec « journal: false » dans les réglages, ou liste vide.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-nuit-legere-1.json : société « journal: false » sautée ; liste vide ou réglages vides : code 1 et message, aucun calcul"
+      },
+      {
+        "cas": "Exercice clos absent de la liste, jour limite dépassé.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-nuit-legere-1.json : étape annees.mjs --limite gardée dans la nuit du Journal, sous always()"
+      },
+      {
+        "cas": "Nuit : la tâche ordinaire est sautée.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-nuit-legere-1.json : tâche ordinaire sautée et nuit de 4 minutes : 4 ; ancien passage sans tâche de nuit : mesuré ; nuit coupée à 30 minutes : dite coupée"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "trois demandes puis société rouge : règle existante de societe-base.mjs, essais de tests/societes-base.test.js",
+      "service_sature": "vrai programme sans place, puis place épuisée en route : code 1, sociétés non faites nommées",
+      "donnee_absente": "aucune société réglée ou année illisible : code 1, aucun calcul ; nuit coupée mesurée"
+    },
+    "tests": "npm test du 28/12/2026 sur 281b9a83 : 11 471 tests, 11 218 réussis, 0 échec, 253 sautés, code de sortie 0",
+    "retour_arriere": "git revert des deux commits de code du lot : les horaires reprennent la voie complète ; robots éteints entre-temps",
+    "controle_en_ligne": "Après rallumage accordé par le coordinateur : première nuit, une seule tâche exécutée par robot, nom « · nuit · depuis la base », octets sous 15 Mo pour les deux, bilan de nuit avec les deux durées",
+    "reste": [
+      "MOYEN du rapport : figer la liste exacte des étapes de nuit et leurs env",
+      "Rallumage des horaires : accord du coordinateur",
+      "Comptes intermédiaires : pas de voie depuis la base, reste éteint la nuit",
+      "Une nuit annulée par un autre passage en attente n'est pas comptée"
+    ]
+  }
+}
