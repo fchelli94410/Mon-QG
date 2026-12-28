@@ -19,7 +19,7 @@ async function avecOneDrive(/** @type {(urls: string[]) => Promise<void>} */ f, 
   globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ u) => { urls.push(String(u)); return rep; });
   try { await f(urls); } finally { globalThis.fetch = avant; }
 }
-const doc = (/** @type {any} */ o = {}) => ({ fichier: /** @type {any} */ (LIASSES_DEPOSEES)['2026'].prets[0].item, sha256: sha, texte: 'tableau inventé', le: '2026-01-01T00:00:00.000Z', ...o });
+const doc = (/** @type {any} */ o = {}) => ({ fichier: /** @type {any} */ (LIASSES_DEPOSEES)['2026'].prets[0].item, sha256: sha, texte: 'tableau inventé', le: '2026-01-01T00:00:00Z', ...o });
 const depotAvec = (/** @type {any} */ docs25, /** @type {any} */ docs26) => { const d = depotMemoire([]); if (docs25) d.etat.set('base-juge-prets:2025', { docs: docs25, sig: 's25' }); if (docs26) d.etat.set('base-juge-prets:2026', { docs: docs26, sig: signaturePrets(docs26) }); return d; };
 const demander = (/** @type {any} */ d, an = 2026, id = PRETS_2026[0]) => rangerJugeLiasse('j', an, {}, d, 'pret', id);
 
