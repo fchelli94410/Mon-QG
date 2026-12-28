@@ -6,10 +6,11 @@ import { createRequire } from 'node:module';
 import { cadreC, plafondReduit, PHRASE_PARTIEL } from '../compta/faits/cadre-c.js';
 import { casesEntite, statutImpot } from '../compta/faits/liasse-entite.js';
 import { LIASSE_CASES } from '../compta/faits/liasse-cases.js';
+import { casesSansCompte } from '../api/_compta_cases_prouvees.js';
 import { impotSocietes } from '../api/_societe_commun.js';
 import { FISCALITE, LIASSE_IS } from '../api/_config.js';
 
-const req = createRequire(import.meta.url), CC = LIASSE_IS.cadre_c, RF = req('../config/liasse-dependances.json').resultat_fiscal['2033-B|352'];
+const req = createRequire(import.meta.url), CC = req('../config/liasse-cadre-c.json'), RF = req('../config/liasse-dependances.json').resultat_fiscal['2033-B|352'];
 const AN = 2025, P = FISCALITE.impotSocietes.plafondTauxReduit, DOUZE = { mois: 12 };
 const CODES = LIASSE_CASES.cases.filter((c) => c.formulaire === '2065').map((c) => c.case);
 const ORIGINES = [...new Set([...RF.plus, ...RF.moins, '2033-B|352', '2033-B|354', '2033-B|360', '2033-B|370', '2033-B|372', '2033-B|344',
@@ -91,7 +92,7 @@ test('cadre-c-8 : borne établie : 370 sans montant → 0 et 0 à prouver, solde
   assert.deepEqual([val(r, 'C1-15'), val(r, 'C1-normal'), val(r, 'C1-deficit')], [[0, 'a-prouver'], [0, 'a-prouver'], [null, 'a-prouver']]);
   assert.match(raison(r, 'C1-15'), /borne haute.*soldes repris/); assert.equal(r.partiel, null);
   const x = run({ '2033-B|370': 10 }, { borne });
-  assert.deepEqual([val(x, 'C1-15')[0], val(x, 'C1-normal')[0], x.montants], [null, null, null]); assert.match(String(x.contradiction), /contradiction/);
+  assert.deepEqual([val(x, 'C1-15')[0], val(x, 'C1-normal')[0], x.montants], [null, null, null]); assert.match(String(x.refus), /contradiction/);
   const i = statutImpot(jeu(), {}, null, pme(), borne, x);
   assert.deepEqual([i.centimes, i.statut], [null, 'a-prouver']); assert.match(i.raison, /contradiction/);
   assert.deepEqual([statutImpot(jeu(), {}, null, pme(), borne, r).centimes, statutImpot(jeu(), {}, null, pme(), borne, r).statut], [0, 'etabli']);
@@ -169,11 +170,26 @@ test('cadre-c-16 : année hors réglage : C1 sans montant, raison qui nomme la r
 test('cadre-c-17 : taux absent du réglage : erreur qui nomme la règle, jamais un impôt faux', () => {
   const t = /** @type {any} */ (FISCALITE.impotSocietes), v = t.tauxNormal;
   try { delete t.tauxNormal; assert.throws(() => run(), /impotSocietes\.tauxNormal/); } finally { t.tauxNormal = v; }
+  const d = /** @type {any} */ (FISCALITE.reportDeficitsIS);
+  for (const k of ['franchise', 'tauxAuDela']) { const w = d[k]; try { delete d[k]; assert.throws(() => run(), new RegExp(`reportDeficitsIS\\.${k}`)); } finally { d[k] = w; } }
+  assert.throws(() => plafondReduit({ mois: 0 }), /durée de l'exercice illisible/); assert.throws(() => plafondReduit({ mois: NaN }), /illisible/);
 });
 
 test('cadre-c-18 : impotSocietes : appels actuels inchangés ; plafond 0 = tout au taux normal', () => {
   assert.equal(impotSocietes(P + 100), Math.round(P * FISCALITE.impotSocietes.tauxReduit + 100 * FISCALITE.impotSocietes.tauxNormal));
   assert.equal(impotSocietes(P + 100, { plafond: 0 }), Math.round((P + 100) * FISCALITE.impotSocietes.tauxNormal)); assert.equal(impotSocietes(-5), 0);
+});
+
+test('cadre-c-20 : refus (année hors réglage, intégration fiscale, contradiction) : jamais d\'impôt « établi » à 0, même borne établie', () => {
+  const borne = { borne: -50, etabli: true, raison: null, detail: null };
+  for (const [o, e, quoi] of /** @type {[any, any, RegExp][]} */ ([[{ '2033-B|370': null }, { an: 1999 }, /annees/], [{ '2033-B|370': 10 }, { an: 1999 }, /contradiction/], [{ '2033-B|370': null }, { pme: pme({ groupe: K('non-remplie') }) }, /groupe non géré/]])) {
+    const r = run(o, { borne, ...e }), i = statutImpot(jeu(), {}, null, pme(), borne, r);
+    assert.deepEqual([i.centimes, i.statut, i.montants, i.partiel], [null, 'a-prouver', null, null]); assert.match(i.raison, quoi); assert.equal(val(r, 'C1-15')[0], null);
+  }
+});
+
+test('cadre-c-21 : la carte des cases sait que le cadre C ne vient d\'aucun compte', () => {
+  for (const k of CODES) assert.ok(casesSansCompte().has(`2065|${k}`), k);
 });
 
 test('cadre-c-19 : dans la liasse d\'une entité : chaque case du cadre C a sa raison propre, l\'impôt porte montants et partiel, à prouver', () => {
@@ -183,6 +199,9 @@ test('cadre-c-19 : dans la liasse d\'une entité : chaque case du cadre C a sa r
   for (const k of CODES) { assert.ok(raison(r, k), k); assert.doesNotMatch(raison(r, k), /lot C2-3$/, k); assert.equal(val(r, k)[1], 'a-prouver', k); }
   assert.deepEqual([r.impot.centimes, r.impot.statut, r.impot.montants], [null, 'a-prouver', null]);
   assert.equal(r.impot.partiel.resultat, 3000); assert.ok(r.impot.partiel.manquent.reintegrations.includes('2033-B|316'));
+  const borne = { borne: -5, etabli: true, raison: null, detail: null }; // borne transmise au cadre C par la liasse
+  const e = casesEntite({ an: AN, cfg: { comptes: { x: '512000' }, od: {} }, journal, liasse: null, regles: LIASSE_IS, borne });
+  assert.deepEqual([e.impot.statut, e.impot.centimes, val(e, 'C1-15'), val(e, 'C1-normal'), val(e, 'C1-deficit')[0]], ['etabli', 0, [0, 'a-prouver'], [0, 'a-prouver'], null]); assert.match(raison(e, 'C1-15'), /borne haute/);
   const bal = { ...journal.balance, '695000': b(1000, 0), '444000': b(0, 1000) }; // impôt comptabilisé : retiré du résultat comptable, rendu par 324
   assert.equal(casesEntite({ an: AN, cfg: { comptes: { x: '512000' }, od: {} }, journal: { ...journal, balance: bal }, liasse: null, regles: LIASSE_IS }).impot.partiel.resultat_comptable, 2990);
   assert.equal(casesEntite({ an: AN, cfg: { comptes: { x: '512000' }, od: {} }, journal: { ...journal, balance: { '706000': b(0, 300000) } }, liasse: null, regles: LIASSE_IS }).impot.partiel, null, 'journal déséquilibré');

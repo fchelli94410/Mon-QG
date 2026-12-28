@@ -447,7 +447,7 @@ export function resultatAvantIsPlaquette(cases, journal) {
  * Lot C2-FG1b-1 : conditions PME (compta/faits/pme.js) reprises dans la raison ; absentes = à prouver.
  * Lot chelsyC2-isb : borne haute du résultat fiscal (compta/faits/is-bornes.js) ≤ 0 → impôt nul ÉTABLI (statut « etabli », centimes 0)
  * avec un texte qui dit toujours que le résultat fiscal exact reste à prouver ; jamais un 0 sans ce texte.
- * @param {Record<string, { statut: string, imprime?: number | null }>} cases @param {any} cfg @param {any} journal @param {any} [pme] @param {any} [borne] @param {{ contradiction: string | null, montants: any, partiel: any, raison: string | null } | null} [cadre]
+ * @param {Record<string, { statut: string, imprime?: number | null }>} cases @param {any} cfg @param {any} journal @param {any} [pme] @param {any} [borne] @param {{ refus: string | null, montants: any, partiel: any, raison: string | null } | null} [cadre]
  */
 export function statutImpot(cases, cfg, journal, pme = null, borne = null, cadre = null) {
   const juste = (/** @type {string} */ id) => !!cases[id] && (cases[id].statut === 'juste' || cases[id].statut === REPRIS);
@@ -455,7 +455,7 @@ export function statutImpot(cases, cfg, journal, pme = null, borne = null, cadre
   const compte444 = !n444 ? { compte: null, centimes: null, statut: null, raison: 'compte d\'IS non réglé en config' } : !journal ? { compte: n444, centimes: null, statut: null, raison: 'journal absent' }
     : !b4 ? { compte: n444, centimes: null, statut: null, raison: 'compte absent du journal' }
     : { compte: n444, centimes: b4.debit - b4.credit, statut: b4.statut, raison: b4.statut === 'prouve' ? null : b4.statut === REPRIS ? 'solde de départ repris des comptes de l\'exercice précédent approuvés' : `${b4.a_prouver || 0} ligne(s) à prouver au compte` };
-  if (borne && borne.etabli === true && !(cadre && cadre.contradiction) && Number.isInteger(borne.borne)) {
+  if (borne && borne.etabli === true && !(cadre && cadre.refus) && Number.isInteger(borne.borne)) {
     const imp = (/** @type {string} */ id) => (cases[id] && Number.isInteger(cases[id].imprime) ? /** @type {number} */ (cases[id].imprime) : null);
     const cab = imp('2033-B|354') !== null && imp('2033-B|352') !== null ? /** @type {number} */ (imp('2033-B|352')) - /** @type {number} */ (imp('2033-B|354')) : null;
     const texte = `impôt 0 € établi, résultat fiscal exact à prouver (${cab === null ? 'cabinet non lu' : `${cab} cabinet`}, ${borne.borne} appli)`;

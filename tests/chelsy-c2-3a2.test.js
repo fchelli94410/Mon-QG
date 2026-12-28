@@ -68,7 +68,8 @@ test('C2-3a2-4 : serveur : enPlus.impot rendu (euros du compte d\'IS), périmé 
   assert.deepEqual([c.enPlus.impot.statut, c.enPlus.impot.euros, c.enPlus.impot.compte_444.euros, 'perime' in c.enPlus.impot], ['a-prouver', null, 0, false]);
   const j2 = { ...JOURNAL, statuts: [{ quoi: 'x', statut: 'prouve' }] }, k2 = cleJeu('journal-chelsy', AN, j2);
   await faits.ajouter([[k2, j2], [cleFin('journal-chelsy', AN, new Date('2026-01-04T00:00:00Z')), { jeu: k2 }]]);
-  assert.equal((await chercherLiasseEntite(AN, 'CHELSY', {}, '', faits)).enPlus.impot.perime, true);
+  const per = (await chercherLiasseEntite(AN, 'CHELSY', {}, '', faits)).enPlus.impot;
+  assert.deepEqual([per.perime, per.montants, per.partiel], [true, null, null]); // lot is-cadre-c-1 : montants d'un jeu périmé jamais rendus
   const f2 = creerFaits(stockageMemoire()), vieux = { version_code: 'liasse-entite-5', sources: { journal: null, liasse: null }, cases: {}, compteur: {} }, kv = cleJeu('liasse-appli-chelsy', AN, vieux);
   await f2.ajouter([[kv, vieux], [cleFin('liasse-appli-chelsy', AN, t), { jeu: kv }]]);
   const o = await chercherLiasseEntite(AN, 'CHELSY', {}, '', f2);

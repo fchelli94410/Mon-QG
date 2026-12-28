@@ -1,6 +1,6 @@
 // Lot is-cadre-c-1 (28/12/2026), choix is-cadre-c : cadre C de la 2065-SD (23 cases) et impôt brut calculé sur ce qui est lu, commun
 // à toutes les sociétés à l'IS. Aucun second calcul : bénéfice et déficit = 2033-B 370 et 372 ; plus-values et exonérations = leur case
-// d'origine (config/liasse_is.json › cadre_c) ; impôt = api/_societe_commun.js › impotSocietes. Fonction pure.
+// d'origine (config/liasse-cadre-c.json) ; impôt = api/_societe_commun.js › impotSocietes. Fonction pure.
 // Sources : notice 2065-SD 2026, cadre C (« Le résultat fiscal doit être ventilé en fonction des différents taux applicables à
 // l'entreprise (BOI-IS-LIQ). ») ; CGI art. 219 I et I-b, 209 I, 1657 ; BOI-IS-LIQ-20-10 § 40, 50, 120-150 ; BOI-IS-LIQ-20-20 § 20
 // (après déficits), § 50 (plafond au prorata des mois, jours restants sur trente), § 60 (plus de douze mois : non géré).
@@ -12,7 +12,8 @@ import { valeurFiscale } from '../../api/_fiscalite.js';
 import { REPRIS } from '../preuves/reprise-n1.js';
 
 const req = createRequire(import.meta.url);
-const CC = /** @type {{ total_exonerations: string, cases: Record<string, { ventile?: 'normal' | 'reduit', de?: string, zero_de?: string[], montant_de?: string, raison?: string }> }} */ (req('../../config/liasse_is.json').cadre_c);
+const CC = /** @type {{ total_exonerations: string, cases: Record<string, { ventile?: 'normal' | 'reduit', de?: string, zero_de?: string[], montant_de?: string, raison?: string }> }} */ (req('../../config/liasse-cadre-c.json'));
+if (!CC || !CC.cases || !CC.total_exonerations) throw new Error('config/liasse-cadre-c.json › cases ou total_exonerations absent : cadre C de la 2065 non calculé');
 const RF352 = /** @type {{ plus: string[], moins: string[] }} */ (req('../../config/liasse-dependances.json').resultat_fiscal['2033-B|352']);
 const B370 = '2033-B|370', B360 = '2033-B|360';
 export const PHRASE_PARTIEL = 'partiel : calculé seulement avec ce qui est lu, à prouver ; ne vaut pas impôt';
@@ -27,7 +28,8 @@ const DOUZE = 'sous réserve d\'un exercice de 12 mois (durée non lue)', SANS_G
  */
 export function plafondReduit(d) {
   const mois = d.mois + (d.jours || 0) / 30;
-  if (!(mois > 0) || mois > 12) return null;
+  if (!(mois > 0)) throw new Error('durée de l\'exercice illisible : plafond du taux réduit non calculé');
+  if (mois > 12) return null;
   return Math.round(valeurFiscale('impotSocietes', 'plafondTauxReduit') * mois / 12);
 }
 
@@ -58,10 +60,11 @@ function montantsImpot(benefice, r, duree) {
  * @param {{ an: number, cases: Record<string, any>, global: string[], pme: any, borne?: any, duree?: Duree | null, resultatComptable?: number | null }} e
  *   global : causes globales (journal faux : rien de juste) ; resultatComptable : 2033-B 310 brut du journal en euros, comptes à prouver
  *   compris (null si le journal est absent, déséquilibré ou a un compte sans case : aucun partiel)
- * @returns {{ cases: Record<string, any>, contradiction: string | null, montants: any, partiel: any, raison: string | null }}
+ * @returns {{ cases: Record<string, any>, refus: string | null, montants: any, partiel: any, raison: string | null }}
  */
 export function cadreC({ an, cases, global, pme, borne = null, duree = null, resultatComptable = null }) {
   for (const k of ['tauxReduit', 'tauxNormal', 'plafondTauxReduit']) valeurFiscale('impotSocietes', k); // absent = erreur qui nomme la règle
+  for (const k of ['franchise', 'tauxAuDela']) valeurFiscale('reportDeficitsIS', k);
   const out = { ...cases }, f = (/** @type {string} */ k) => `2065|${k}`;
   const entier = (/** @type {any} */ v) => Number.isInteger(v);
   const sur = (/** @type {any} */ y) => !!y && (y.statut === 'juste' || y.statut === REPRIS);
@@ -95,12 +98,12 @@ export function cadreC({ an, cases, global, pme, borne = null, duree = null, res
     else vide(k, `${d.zero_de ? `0 seulement si ${d.zero_de.join(' et ')} est juste à 0 ; ` : ''}${d.raison}`);
   }
 
-  // C1 : ventilation du bénéfice
+  // C1 : ventilation du bénéfice ; refus (contradiction, année hors réglage, groupe) : ni case, ni montant, ni impôt établi à 0
   const r = regimeDe(pme), y = cases[B370], benefice = y && entier(y.appli) ? /** @type {number} */ (y.appli) : null;
   const etabli = !!borne && borne.etabli === true;
-  const rien = (/** @type {string} */ raison, contradiction = /** @type {string | null} */ (null)) => { vide('C1-15', raison); vide('C1-normal', raison); return { cases: out, contradiction, montants: null, partiel: null, raison }; };
+  const rien = (/** @type {string} */ raison) => { vide('C1-15', raison); vide('C1-normal', raison); return { cases: out, refus: raison, montants: null, partiel: null, raison }; };
+  if (etabli && benefice !== null && benefice > 0) return rien(CONTRADICTION);
   if (!(FISCALITE.impotSocietes.annees || []).includes(an)) return rien(`taux et plafond de l'impôt sur les sociétés non vérifiés pour ${an} (config/fiscalite.json › impotSocietes.annees)`);
-  if (etabli && benefice !== null && benefice > 0) return rien(CONTRADICTION, CONTRADICTION);
   if (r.groupe) return rien(GROUPE);
   const deux = (/** @type {number} */ reduit, /** @type {number} */ normal, /** @type {string[]} */ doutes = []) => { poser('C1-15', reduit, [B370], doutes); poser('C1-normal', normal, [B370], doutes); };
   if (benefice === 0) deux(0, 0);
@@ -112,8 +115,8 @@ export function cadreC({ an, cases, global, pme, borne = null, duree = null, res
     const t = r.regime === null ? `conditions du taux réduit à prouver (CGI art. 219 I-b) : ${r.manquent.join(' ; ')}` : !duree ? 'durée de l\'exercice non lue : plafond du taux réduit non calculé' : p === null ? 'exercice de plus de 12 mois : non géré (BOI-IS-LIQ-20-20 § 60)' : null;
     if (t !== null || p === null) { vide('C1-15', String(t)); vide('C1-normal', String(t)); } else deux(Math.min(benefice, p), Math.max(0, benefice - p));
   }
-  if (benefice !== null) { const m = montantsImpot(benefice, r, duree); return { cases: out, contradiction: null, montants: m.montants, partiel: null, raison: m.raison }; }
-  return { cases: out, contradiction: null, montants: null, partiel: etabli || resultatComptable === null ? null : partielDe(cases, resultatComptable, global, r, duree), raison: null };
+  if (benefice !== null) { const m = montantsImpot(benefice, r, duree); return { cases: out, refus: null, montants: m.montants, partiel: null, raison: m.raison }; }
+  return { cases: out, refus: null, montants: null, partiel: etabli || resultatComptable === null ? null : partielDe(cases, resultatComptable, global, r, duree), raison: null };
 }
 
 /**
