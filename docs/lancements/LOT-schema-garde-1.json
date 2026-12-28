@@ -1,0 +1,67 @@
+{
+ "lot": "schema-garde-1",
+ "demande": [
+  "Le contrôle « schéma de la base » ne passe plus en rouge pour la seule table qg_serrer_avant, gardée exprès ; tout autre écart reste rouge"
+ ],
+ "existant": "api/_schema.js › ecartsSchema compare la base au dépôt ; PLUS_TARD excuse déjà des colonnes pas encore créées. Cause prouvée par le fil Sécurité : comparaison rejouée sur le schéma lu par l'appli la nuit du 28/12, un seul écart, cette table.",
+ "preuve_de_fin": "Tests d'abord, données inventées ; suite complète à 0 échec ; en ligne : « schéma de la base : ok » au contrôle qui suit la mise en ligne.",
+ "cas_reels": [
+  {
+   "cas": "Base identique au dépôt, plus la table qg_serrer_avant",
+   "attendu": "Aucun écart",
+   "piege": false
+  },
+  {
+   "cas": "Une autre table inconnue, ou un nom voisin (qg_serrer_avant2)",
+   "attendu": "Écart, contrôle rouge",
+   "piege": true
+  },
+  {
+   "cas": "Table gardée un jour effacée",
+   "attendu": "Aucun écart",
+   "piege": true
+  },
+  {
+   "cas": "Une colonne en trop ou en moins dans une table de l'appli, ou une fonction inconnue, avec la table gardée présente",
+   "attendu": "Écart, contrôle rouge",
+   "piege": true
+  },
+  {
+   "cas": "Une table de l'appli elle-même dans la liste des tables gardées",
+   "attendu": "Refusé par un test : la liste à part ne contient jamais une table de l'appli",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Description de la base illisible : contrôle raté comme avant, rien ne change.",
+  "service_sature": "Base muette ou en refus : contrôle raté comme avant, rien ne change.",
+  "donnee_absente": "Table gardée absente de la base : aucun écart. Table de l'appli absente : écart, comme avant."
+ },
+ "avis_avant_code": {
+  "relecteur": "second relecteur neuf (expert-comptable et développeur senior), 28/12/2026",
+  "verdict": "pro",
+  "avis": "La partie « schéma » est pro : un seul nom exact, dans une liste à part ; toute autre table, colonne ou fonction inattendue reste rouge. Troisième relecteur : compatible avec ecartsSchema, vérifié et bon."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Cause prouvée avant de coder ; base du lot : la recette du 28/12, 6 h 57."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Le fil Sécurité a écrit qu'il laisse ce lot à ce fil ; aucun autre fil n'a dit toucher api/_schema.js."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "La table n'est ni lue, ni sauvegardée, ni ouverte, ni effacée : le propriétaire a demandé de la garder."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Cacher une table inconnue : un seul nom exact, dans une liste à part de celle des tables de l'appli."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucune donnée ni table touchée."
+  }
+ }
+}
