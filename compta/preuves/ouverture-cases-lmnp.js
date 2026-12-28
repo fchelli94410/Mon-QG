@@ -11,7 +11,8 @@ const SANS_RELEVE = 'aucune ligne de relevé dans cette écriture', A_REVOIR = '
 /** débuts exacts des références du journal écrites en phrase (journal-gerants.js, journal-gerants-lots.js, journal-conciergerie.js, journal-fin-annee.js) */
 const REFERENCES = ['Compte rendu du gérant ', 'Récapitulatif du gérant ', 'Facture de la conciergerie ', 'Facture annuelle de la conciergerie, ', 'Tableau des amortissements, ligne '];
 /** compte où aucune facture n'est attendue : comptes de banque, de la carte et de virement interne lus dans les réglages, capital d'emprunt (PCG, compte 164) */
-const JOURNAL = createRequire(import.meta.url)('../../config/journal-entites.json').lmnp, NEUTRES = new Set([...Object.values(JOURNAL.comptes), JOURNAL.carte, JOURNAL.virement_interne].map(String));
+const req = createRequire(import.meta.url);
+const JOURNAL = req('../../config/journal-entites.json').lmnp, NEUTRES = new Set([...Object.values(JOURNAL.comptes), JOURNAL.carte, JOURNAL.virement_interne].map(String));
 const sansFacture = (/** @type {string} */ c) => NEUTRES.has(c) || c.startsWith('164');
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 
