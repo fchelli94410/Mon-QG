@@ -98,6 +98,11 @@
         "cas": "Piège : sous-ligne d'une case à prouver dont la comparaison est partielle et l'imprimé absent, ou dont le montant de l'appli n'est pas calculé.",
         "fait": true,
         "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : T16 / T24 (tests/e48-carte.test.js) : une phrase par situation (1 à 9, plus « repris » pour 982) ; jamais « montant non calculé » et « calculé » sur la même ligne ; raison non redite après la phrase 3 ; même nombre d'éléments cp-r."
+      },
+      {
+        "cas": "Piège (fusion avec le lot liasse-chelsy-ameliorations-1) : case non due du 2033-E (tableau « non à fournir » sous le seuil), réécrite après la boucle des cases : appli null, statut « juste », non_a_fournir true ; la case « comparees » (125) reste calculée et comparée.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code bc5bfbb8, fusion, conforme) : T25, case non due du 2033-E sans comparaison (raison « case non due, non comparée », refus null), 125 comparée, aucun total refusé à tort, statuts inchangés."
       }
     ],
     "pannes": {
