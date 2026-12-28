@@ -1,0 +1,81 @@
+{
+ "lot": "dette-reglee-1",
+ "code": "8110f198f3f2b9bd062182572ff22cd63adbf8c5",
+ "cas": [
+  {
+   "cas": "Facture de décembre écrite en dette au 401 dans le journal de N, payée en janvier par une ligne entière, seule à cette date, à ce montant et sur ce compte, reliée à aucune autre pièce",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-1.test.js : « cas 1 » et « cas 1 et 14 branchés », verts ; vraies lignes de 2026 : une seule ligne change, le paiement de janvier de la facture de conciergerie de décembre, du compte de l'intermédiaire au 401"
+  },
+  {
+   "cas": "Les deux années à la suite, avec l'ouverture de N+1 tirée du journal de N",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-1.test.js : « cas 2 », vert"
+  },
+  {
+   "cas": "Ouverture reprise du cabinet dont le 401 est nul ou plus petit que les dettes écrites en N",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-1.test.js : « cas 3 », vert ; vraies lignes de 2026 : raison « charge absente de l'ouverture reprise » posée"
+  },
+  {
+   "cas": "Dette écartée, refusée ou seulement mise à part dans le journal de N",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-1.test.js : « cas 4 et 15 », vert"
+  },
+  {
+   "cas": "Dette écrite, mais deux débits du même montant le même jour sur le même compte, ou deux dettes pour une même ligne",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-1.test.js : « cas 5 », vert"
+  },
+  {
+   "cas": "Paiement rejeté : crédit du même montant sur le même compte dans les 35 jours qui suivent ; ligne déjà dite annulée",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-1.test.js : « cas 6 », vert"
+  },
+  {
+   "cas": "La ligne est reliée à une autre pièce que celle de la dette (abonnement au même prix : facture de janvier)",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-1.test.js : « cas 7 », vert"
+  },
+  {
+   "cas": "L'ouverture porte des 408 (tous comptes et auxiliaires additionnés) au moins aussi grands que la dette : la charge peut y être, seule ou regroupée avec d'autres, quel que soit le 401 d'ouverture",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-1.test.js : « cas 8 », vert"
+  },
+  {
+   "cas": "Mêmes 408, mais chaque écriture extournée est prouvée être une autre facture : montant différent de la dette, et un seul débit de N+1 à son montant exact, autre que le paiement, classé dans un compte de charge, qui ne sert qu'à cette écriture",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-1.test.js : « cas 9 », vert ; vraies lignes de 2026 : la charge à payer du cabinet est prouvée être une autre facture, son paiement d'avril est seul à son montant"
+  },
+  {
+   "cas": "La ligne du paiement manque dans la banque de N+1, ou son compte bancaire est écrit d'une autre façon (nom de la banque en N, identifiant du compte en N+1)",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-1.test.js : « cas 10 », vert ; vraies lignes de 2026 : identifiant du compte en N, nom de la banque en N+1 : reconnu"
+  },
+  {
+   "cas": "Facture de conciergerie : le paiement de janvier règle la dette de décembre, et la facture de janvier est du même montant",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-1.test.js : « cas 11 », vert"
+  },
+  {
+   "cas": "Choix de l'exploitant « dépense sans justificatif » sur la ligne qui règle la dette",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-1.test.js : « cas 12 », vert"
+  },
+  {
+   "cas": "Année fermée : journal, balance et cases de N, et première année tenue (aucun calcul de N-1 en base)",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-1.test.js : « cas 13 et panne » et « cas 13 branché », verts ; vraies lignes de 2025 : aucune ligne ni aucun solde ne change"
+  },
+  {
+   "cas": "Liste de N changée depuis le calcul de N+1, ou pendant ce calcul",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-1.test.js : « cas 1 et 14 branchés », vert"
+  },
+  {
+   "cas": "Facture payée l'année suivante mais pas écrite en dette (part privée, montant lu par reconnaissance de caractères, achat par carte)",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-1.test.js : « cas 4 et 15 », vert ; vraies lignes de 2026 : les paiements hors dette gardent leur sort"
+  }
+ ]
+}
