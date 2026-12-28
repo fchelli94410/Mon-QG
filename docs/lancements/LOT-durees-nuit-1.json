@@ -1,0 +1,97 @@
+{
+ "lot": "durees-nuit-1",
+ "demande": [
+  "Chaque nuit, le journal du bilan de nuit dit la durée de chaque robot qui a un maximum en config (huit), à côté de ce maximum"
+ ],
+ "existant": "scripts/tableau-pro.mjs › dureesRobots mesure déjà ces durées contre config/tableau-pro.json › plafondsRobots, mais seulement lancé à la main, et il ne se charge pas dans le bilan (import de compta/). La fonction passe dans un fichier de scripts/, puis est complétée ; tableau-pro la réexporte.",
+ "preuve_de_fin": "Tests d'abord, données inventées ; suite complète à 0 échec ; en ligne, au bilan de nuit suivant : une ligne par robot. Plusieurs seront « non mesurée » tant que des robots sont arrêtés exprès (jusqu'au 05/01/2027).",
+ "cas_reels": [
+  {
+   "cas": "Robot passé il y a moins de 26 heures, sous son maximum",
+   "attendu": "« nom : N min, maximum M, passage du JJ/MM à HH h MM » ; le bilan passe avant les robots de calcul, donc lit leur passage de la veille, et l'heure le dit",
+   "piege": false
+  },
+  {
+   "cas": "Un passage au-dessus du maximum dans les 24 heures avant le dernier",
+   "attendu": "La ligne dit « TROP LONG », en avertissement au journal ; aucune alerte à l'écran, aucun effet sur le compteur ni sur le résultat du bilan : ce lot écrit, il ne juge pas",
+   "piege": true
+  },
+  {
+   "cas": "Passage annulé alors qu'il avait déjà tourné au moins son maximum, dernier ou suivi d'un passage court",
+   "attendu": "Compté avec sa durée, « TROP LONG » ; la limite de temps de chaque robot est au moins égale à son maximum, vérifié par un test",
+   "piege": true
+  },
+  {
+   "cas": "Passage annulé avant son maximum, ou jamais démarré (attente en file)",
+   "attendu": "Écarté comme avant, même si ses dates sont vides ou inversées ou sa liste de tâches vide. Jamais démarré = sa vraie tâche n'a ni machine ni étape. Pour un passage annulé, seule la durée de sa vraie tâche compte, sans l'attente",
+   "piege": true
+  },
+  {
+   "cas": "Passage encore en cours à l'heure du bilan",
+   "attendu": "Pas compté ; la ligne porte la date du dernier passage terminé",
+   "piege": true
+  },
+  {
+   "cas": "Bilan de nuit lui-même en échec",
+   "attendu": "Les durées sont écrites quand même, le bilan reste en échec",
+   "piege": true
+  },
+  {
+   "cas": "Fichier lancé dans une copie qui ne contient que scripts, config et .github/actions",
+   "attendu": "Il se charge et écrit ses lignes",
+   "piege": true
+  },
+  {
+   "cas": "Robot pas passé depuis plus de 26 heures",
+   "attendu": "« non mesurée : aucun passage terminé depuis N heures », jamais une vieille durée",
+   "piege": true
+  },
+  {
+   "cas": "Dernier passage en échec",
+   "attendu": "« non mesurée » avec la raison ; ce robot a déjà sa propre alerte",
+   "piege": true
+  },
+  {
+   "cas": "Métrique 17 du tableau « travail pro »",
+   "attendu": "Mêmes résultats qu'avant sur les mêmes passages, sauf un passage annulé après son maximum, maintenant compté ; la règle des 26 heures n'y entre pas",
+   "piege": true
+  },
+  {
+   "cas": "Lancement à la main volontairement long de la sauvegarde (allègement)",
+   "attendu": "Dit « TROP LONG » : accepté, l'heure du passage permet de le reconnaître",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Réponse de GitHub illisible ou incomplète : « non mesurée », dite.",
+  "service_sature": "GitHub muet : 15 secondes par appel, 40 secondes en tout ; les robots déjà mesurés gardent leur durée, les autres sont « non mesurée », toujours une ligne par robot ; le compteur des nuits est rangé avant, l'étape ne fait jamais échouer le bilan et vient après la fermeture de son alerte.",
+  "donnee_absente": "Script, jeton ou maximum absent : « non mesurée » ou étape ratée sans effet sur le bilan ; jamais une durée supposée."
+ },
+ "avis_avant_code": {
+  "relecteur": "relecteur neuf du 28/12/2026 (développeur senior)",
+  "verdict": "pro",
+  "avis": "Pro. Le lot est bien réduit à une écriture au journal : l'étape vient après le rangement du compteur et la fermeture de l'alerte, elle est limitée en temps et ne change ni le compteur des nuits ni le résultat du bilan. Les cas et les pannes couvrent les vrais pièges, et aucune durée n'est supposée. À préciser avant le code : un passage annulé en file d'attente n'est jamais compté, un passage en cours n'est pas dit « pas passé », et les durées sont écrites même si le bilan échoue ; un test doit aussi lancer le nouveau fichier dans la copie partielle du bilan. (Ces précisions ont été écrites dans les cas après son avis.)"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Maximums déjà écrits en config et mesurés (lot 50c)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Aucun autre fil n'a dit toucher tableau-pro ni bilan-nuit.yml."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Le bilan reçoit le droit de lire les passages GitHub du dépôt (actions: read), rien d'autre."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Bilan cassé ou trop long : étape sans effet sur le résultat, coupée à une minute, limite de temps du bilan relevée d'autant. Journal public : noms de robots, minutes, dates, numéro de passage, code d'erreur GitHub et phrases fixes seulement. Le bilan se mesure aussi lui-même : son maximum n'est pas relevé, sa durée sera comparée après la première nuit."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucune donnée rangée."
+  }
+ }
+}
