@@ -34,6 +34,11 @@ test('relecture 5 : total d’un mois différent de ses versements = non lu', ()
 test('relecture 5 : mois avec versements mais sans total quand les autres mois en ont un = non lu', () => {
   nonLu(H + 'Versement 15/03/2026 450,00 €\nTotal mars 2026 : 450,00 €\nVersement 20/04/2026 300,00 €', /versements de 2026-04 sans total du mois/);
 });
+test('relecture 5 : « Total brut » et « Total frais » ignorés, seul « Total versé » contrôle', () => {
+  const r = L(H + 'Versement 15/03/2026 450,00 €\nTotal brut 500,00 €\nTotal frais 50,00 €\nTotal versé 450,00 €');
+  assert.deepEqual(V(r), [['2026-03-15', 45000]]);
+  assert.equal(r.totalAnnonce, 45000);
+});
 test('relecture 5 : « Total frais » seul n’est pas un total de contrôle = non lu (aucun total annoncé)', () => {
   nonLu(H + 'Versement 15/03/2026 450,00 €\nTotal frais 50,00 €', /aucun total annoncé/);
 });
@@ -62,6 +67,11 @@ test('relecture 5 : liste de réservations « Montant net » sans colonne Type n
 test('relecture 5 : type inconnu très long recopié tronqué à 100 caractères dans le message', () => {
   const r = L(`Date;Type;Versé\n2026-03-15;Versement;450,00\n2026-03-16;${'X'.repeat(300)};5,00\n`);
   assert.match(r.erreur, /type « X+… » inconnu|type « X+ » inconnu/);
+  assert.ok(r.erreur.length < 250, r.erreur);
+});
+test('relecture 5 : devise très longue recopiée tronquée à 100 caractères', () => {
+  const r = L(`Date;Type;Devise;Versé\n2026-03-15;Versement;${'Y'.repeat(300)};450\n`);
+  assert.match(r.erreur, /devise/);
   assert.ok(r.erreur.length < 250, r.erreur);
 });
 test('relecture 5 : cellule numérique xlsx « nombre:450.5 » et date Excel en n° de série 46096 = 15/03/2026', () => {

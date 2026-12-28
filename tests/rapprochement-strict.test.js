@@ -267,6 +267,16 @@ test('pointage LMNP : un papier sans date lisible n’est pas écarté mais n’
   assert.equal(pointer([op('2026-04-01', 45.3, 'PAYPAL BOULANGER')], ['LMNP26/Arles/Boulanger Arles - Chargeur - 45,30 € - Arles.pdf'], {})[0].statut, 'à justifier');
 });
 
+test('exception « papier couvrant » : contrat, échéancier ou mensualisation seulement, jamais une simple facture', () => {
+  assert.equal(RP.papierCouvrant('LMNP26/Nice/2026-03-02 EDF echeancier.pdf'), true);
+  assert.equal(RP.papierCouvrant('LMNP26/Nice/2026-03-02 AXA contrat PNO.pdf'), true);
+  assert.equal(RP.papierCouvrant('LMNP26/Nice/2026-03-02 EDF facture de mensualisation.pdf'), true);
+  assert.equal(RP.papierCouvrant('LMNP26/Nice/2026-03-02 EDF facture.pdf'), false);
+  const op = (date, montant, libelle) => ({ compte: 'Crédit Agricole', date, montant, sens: 'debit', libelle });
+  const r = pointer([op('2026-03-05', 60, 'PRLV SEPA EDF'), op('2026-04-05', 60, 'PRLV SEPA EDF')], ['LMNP26/Arles/2026-03-02 EDF facture - Arles.pdf'], {});
+  assert.deepEqual(r.map((x) => x.statut), ['à justifier', 'à justifier'], 'V5 fin : facture sans montant = question, jamais justifiée (ni un, ni deux prélèvements)');
+});
+
 test('papier nommé par sa nature : question (V5 fin) ; papier d’un autre fournisseur connu : refusé', () => {
   const op = (date, montant, libelle) => ({ compte: 'Crédit Agricole', date, montant, sens: 'debit', libelle });
   const r = pointer([op('2026-03-12', 45.3, 'PRLV SEPA EDF')], ['LMNP26/Arles/2026-03-12 Electricité 45,30 € - Arles.pdf'], {})[0];

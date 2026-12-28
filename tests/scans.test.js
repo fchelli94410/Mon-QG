@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { conditionMots, elementsDuLot, ligneScan, importerScans, TEXTE_MAX } from '../api/_scans.js';
+import { fichierTechnique } from '../api/_souvenirs.js';
 import { readFileSync } from 'node:fs';
 
 test('lot : chemin coupé en dossier + nom, texte nettoyé, éléments vides ou hors OneDrive ignorés', () => {
@@ -27,6 +28,11 @@ test('ligne écrite : chemin en tête, texte coupé, meta gardée + date de lect
   assert.ok(l.texte.startsWith('d/n.pdf\nxxx'));
   assert.equal(l.texte.length, TEXTE_MAX);
   assert.deepEqual(l.meta, { dossier: 'd', taille_ko: 3, ocr: '2026-12-04', ocr_texte: 'x'.repeat(TEXTE_MAX - 1) + '…' }); // audit 2 (M1) : texte gardé pour la resynchro
+});
+
+test('les lots eux-mêmes ne sont pas mis en mémoire comme documents', () => {
+  assert.equal(fichierTechnique({ name: 'lot-1.json', parentReference: { path: '/drive/root:/00 - Claude/Index documents/vers-qg' } }), true);
+  assert.equal(fichierTechnique({ name: 'bail.pdf', parentReference: { path: '/drive/root:/01 - Immobilier' } }), false);
 });
 
 test('import : texte recopié dans la ligne du fichier trouvé, lot renommé « fait - », fichier inconnu compté', async () => {

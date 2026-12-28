@@ -145,6 +145,12 @@ test('lettrage : facture d’une année d’avant lettrée seulement pour son TT
   assert.equal(ecrituresVentes({ factures: [], anterieures: [f267], encaissements: enc, an: 2026, comptes: COMPTES, cfg: VCFG, ouverture: 0 }).lettrage.length, 0);
 });
 
+test('immobilisations 20-23 seulement : titres et prêts (26-27) jamais ventilés', () => {
+  const ops = [{ date: '2026-04-02', libelle: 'Titres', montant: 1000, debit: '271000', credit: '512001', journal: 'BQ' }];
+  const r = ventilerTVA(ops, { pieces: {}, comptes: COMPTES });
+  assert.equal(r.aProuver.length, 0);
+});
+
 test('facture émise : date du nom ≠ date de la facture lue = illisible', () => {
   const f = lireFactureEmise({ nom: '2026-01-25 - Facture 268', texte: 'Date de facture : 20/01/2026\nTotal HT 10,00\nTVA 2,00\nTotal TTC 12,00' });
   assert.match(f.erreur, /≠/);

@@ -162,6 +162,12 @@ test('R2 : « facturation », « upcoming invoice », impayés reformulés ne so
   assert.equal((fraisConnu(mailR('billing@hostinger.com', 'Hostinger', 'Payment successful')) || {}).libelle, 'Hostinger');
   assert.equal((fraisConnu(mailR('service@paypal.fr', 'PayPal', 'Vous avez envoyé un paiement à Hostinger', 'paiement de 13,19 € à Hostinger')) || {}).libelle, 'Hostinger');
 });
+test('R3 : un mail IDFM / RATP qui n’est pas un justificatif n’est pas rangé chez FCI', () => {
+  assert.equal(fraisConnu(mailR('newsletter@iledefrance-mobilites.fr', 'Île-de-France Mobilités', 'Travaux : RER B interrompu ce week-end')), null);
+  assert.equal(fraisConnu(mailR('info@ratp.fr', 'RATP', 'Perturbations ligne A ce week-end')), null);
+  assert.equal((fraisConnu(mailR('noreply@iledefrance-mobilites.fr', 'IDFM', 'Votre justificatif de paiement Navigo')) || {}).libelle, 'Navigo');
+  assert.equal((fraisConnu(mailR('noreply@iledefrance-mobilites.fr', 'IDFM', 'Votre attestation')) || {}).libelle, 'Navigo');
+});
 test('montant payé : le TTC passe avant le HT', () => {
   assert.equal(montantMail('Total HT 3,99 € TTC 4,79 €'), '4,79 EUR');
   assert.equal(montantMail('Votre facture de 12,00 €'), '12,00 EUR');
@@ -209,6 +215,24 @@ test('R4-3 : 211/221 Juridique — « comptes clos », « AGOA », « dépôt co
   assert.ok(!ok('fci', J, "2026-06-20 - Décisions de l'associé unique - nomination commissaire aux comptes - FCI.pdf", 'appro'));
 });
 
+// Relecture 5 (20/11) : promos et avis écartés, annulations / attentes écartées, montants avec plusieurs « € TTC ».
+test('R5-1 : avis de prix, promos, annulations et attentes ne sont pas des factures', () => {
+  for (const [de, sujet] of [
+    ['no-reply@ovh.com', 'Nouveaux tarifs : ce qui change sur votre facture'],
+    ['newsletter@ovhcloud.com', 'Découvrez nos offres : votre facture allégée'],
+    ['no-reply@ovh.com', 'Payez moins sur vos factures avec le prélèvement'],
+    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Nouveau tarif Navigo au 1er janvier'],
+    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Navigo : grève le 5 décembre, prévoyez vos trajets'],
+    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Achetez votre Navigo sur votre téléphone'],
+    ['service@paypal.fr', 'Paiement à OVH SAS annulé'],
+    ['service@paypal.fr', 'Votre paiement à OpenAI, LLC est en attente'],
+    ['service@paypal.fr', 'Vous avez autorisé un paiement à OpenAI'],
+    ['billing@hostinger.com', 'Invoice #H123 cancelled'],
+    ['billing@hostinger.com', 'Your invoice is due in 7 days'],
+    ['billing@hostinger.com', 'Get 80% off — invoice later'],
+    ['no-reply@ovh.com', 'Votre facture pro forma']
+  ]) assert.equal(fraisConnu(mail4(de, sujet, '12,00 €')), null, sujet);
+});
 test('R5-2 : les vrais reçus restent acceptés', () => {
   for (const [de, sujet] of [
     ['billing@hostinger.com', 'Your payment was successful'],
@@ -233,6 +257,19 @@ test('R6-1 : le montant payé malgré un « = » plus tôt', () => {
   assert.equal(montantMail('Taux TVA = 20 % Montant HT 3,99 € Montant TTC 4,79 €'), '4,79 EUR');
   assert.equal(montantMail('12 mois x 1,99 € = 23,88 € HT TVA 4,78 € Total TTC 28,66 €'), '28,66 EUR');
   assert.equal(montantMail('Abonnement 4,79 € TTC x 3 mois = 14,37 € TTC'), '14,37 EUR');
+});
+test('R6-2 : confirmations Navigo et factures aux mots proches acceptées', () => {
+  for (const [de, sujet] of [
+    ['ne-pas-repondre@iledefrance-mobilites.fr', "Confirmation d'achat Navigo Mois"],
+    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Votre achat a bien été effectué'],
+    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Confirmation de votre paiement'],
+    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Votre prélèvement Navigo Annuel'],
+    ['noreply@tm.openai.com', 'Your receipt from OpenAI - usage-based spending'],
+    ['no-reply@ovh.com', 'Facture FR123456 en devise USD'],
+    ['no-reply@ovh.com', 'Votre facture simplifiée OVHcloud'],
+    ['billing@hostinger.com', "Hostinger : votre facture pour l'offre Premium H_123"]
+  ]) assert.ok(fraisConnu(mail4(de, sujet, '12,00 €')), sujet);
+  assert.equal(fraisConnu(mail4('newsletter@ovhcloud.com', 'Découvrez nos offres : votre facture allégée')), null);
 });
 
 // Relecture 7 (20/11) : pubs Navigo et avis « Offre : votre facture » écartés ; montants avec « = » et « Montant total HT ».

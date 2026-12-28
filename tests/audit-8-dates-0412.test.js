@@ -19,6 +19,13 @@ const tri = { freq: 'trimestre' }, mois = { freq: 'mois' };
 const lcl = { freq: 'mois', moisSuivant: true, couvrePrecedent: true }, frais = { freq: 'mois', moisSuivant: true }, poulet = { freq: 'mois', moisSuivant: true };
 const SEPS = [' ', '-', '_', '.', '/'];
 
+test('M1 — une date complète devant le trimestre ne lui prête pas son année', () => {
+  for (const nom of ['Appel de fonds du 15-12-2025 Q1 2026.pdf', 'Citya - Appel de fonds 15.12.2025 Q1 2026.pdf',
+    'Appel de fonds émis le 15/12/2025 Q1 2026.pdf', '2025-12-15 - Appel de fonds du 15-12-2025 Q1 2026.pdf',
+    'Appel de fonds du 15 12 2025 Q1 2026.pdf', 'Appel de fonds du 15_12_2025 - Q1 2026.pdf', 'Appel de fonds le 2025.12.15 T1 2026.pdf'])
+    assert.deepEqual(per(nom, tri), { annee: 2026, trimestre: 1 }, nom);
+});
+
 test('M2 — date complète « du jj mm aaaa » : la règle du document (couvrePrecedent / moisSuivant) s’applique', () => {
   for (const s of SEPS) {
     const f = (x) => x.replace(/#/g, s);

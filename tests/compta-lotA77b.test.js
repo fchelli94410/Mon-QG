@@ -217,6 +217,13 @@ test('M1 : plus de pièces que de biens lus = à prouver', () => {
   const c = banque(D('charge', { pieces: ['x', 'y'], biens: ['b1'] }), 1); assert.equal(c.statut, 'a-prouver'); assert.match(c.raison, /bien non lu sur une pièce/);
 });
 
+test('M2 : tout compte 512, 58 ou 471 refusé dans les à-nouveaux et les écritures reçues', () => {
+  for (const compte of ['512000', '581000', '471500']) {
+    const j = D('charge', {}, { ouvertures: [{ compte, debit: 9, credit: 0 }, { compte: '108000', debit: 0, credit: 9 }], od: [{ journal: 'OD', date: '2031-12-31', source: 'o', lib: 'x', lignes: [{ compte, debit: 1, credit: 0 }, { compte: '108000', debit: 0, credit: 1 }] }] });
+    assert.equal(j.listes.refusees.length, 2, compte); assert.equal(j.balance[compte], undefined);
+  }
+});
+
 test('M3 : bien à usage mixte, même avec sa part écrite : dépense à prouver', () => {
   const c = banque(D('charge-mixte', { pieces: ['x'], biens: ['mixte'] }), 1); assert.equal(c.statut, 'a-prouver'); assert.match(c.raison, /part privée/);
 });

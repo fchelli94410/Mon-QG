@@ -1,8 +1,8 @@
 {
  "mode_emploi": "Essais retirés par le lot tests-inutiles-1 (28/12/2026), récupérables par git revert. « remplacants » : les essais gardés qui attrapent le plus des mêmes erreurs ; ensemble, les essais gardés les attrapent toutes (sur les erreurs essayées).",
  "nombre": {
-  "texte d’écran": 30,
-  "doublon": 216,
+  "texte d’écran": 28,
+  "doublon": 192,
   "version": 20,
   "document abandonné": 7
  },
@@ -15,11 +15,6 @@
   {
    "fichier": "tests/accueil-v4.test.js",
    "essai": "ECR4, ECR20 : bloc « moins d’animations » (iPhone et appli), sombre doux, contraste renforcé",
-   "raison": "texte d’écran : cherche des mots ou un style dans le fichier, sans ouvrir l’écran ni lancer de code"
-  },
-  {
-   "fichier": "tests/accueil-v4.test.js",
-   "essai": "G1, M1, M3, M7, M8 : minuteurs gardés sur la ligne, un seul envoi, Annuler qui recharge si besoin",
    "raison": "texte d’écran : cherche des mots ou un style dans le fichier, sans ouvrir l’écran ni lancer de code"
   },
   {
@@ -78,17 +73,6 @@
   },
   {
    "fichier": "tests/audit-13-dates-0512.test.js",
-   "essai": "M1 — appel de fonds : la date d'exigibilité fixe le trimestre",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 154,
-   "remplacants": [
-    "audit-11-dates-0512.test.js › G1 — date nue = date propre : exercice, reçu en N+1, revenus « apres » → 2025, jamais 2026 lu comme année citée",
-    "audit-10-dates-0512.test.js › M1 — tête « AAAA-MM-JJ - » (date de réception), même du 24 au 31 : mois précédent"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/audit-13-dates-0512.test.js",
    "essai": "M1 — autres papiers : l'exigibilité reste la date d'une autre chose",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 102,
@@ -110,31 +94,9 @@
    "part_essayee": 1.0
   },
   {
-   "fichier": "tests/audit-8-dates-0412.test.js",
-   "essai": "M1 — une date complète devant le trimestre ne lui prête pas son année",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 89,
-   "remplacants": [
-    "audit-6-dates-0412.test.js › propriété — trimestre écrit (préfixes × écritures × parasites)",
-    "audit-5-0412.test.js › G1 : appel de fonds « 2025-Q4 » reçu en janvier = 2025-T4 (toutes les écritures du trimestre)"
-   ],
-   "part_essayee": 1.0
-  },
-  {
    "fichier": "tests/audit-calculs-0412.test.js",
    "essai": "B4 : l’écran parle d’« Impôt dû », pas de « Total à payer » (prélèvement à la source non déduit)",
    "raison": "texte d’écran : cherche des mots ou un style dans le fichier, sans ouvrir l’écran ni lancer de code"
-  },
-  {
-   "fichier": "tests/audit-chaine-0412.test.js",
-   "essai": "H2 : ligne refusée par la base → ecrire le dit (compte réel + REFUS) et le lot reste à relire",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 166,
-   "remplacants": [
-    "scans.test.js › scans-garder-1 : un « reste » coupé par le temps après un échec garde tous ses textes et reprend au passage suivant",
-    "audit-chaine-3-0412.test.js › G-1 : scans, ligne refusée et mise de côté → lot marqué « fait », mis_de_cote compté ; sans file de refus : lot gardé"
-   ],
-   "part_essayee": 1.0
   },
   {
    "fichier": "tests/audit-docs.test.js",
@@ -461,17 +423,6 @@
   },
   {
    "fichier": "tests/col12-relecture5.test.js",
-   "essai": "relecture 5 : devise très longue recopiée tronquée à 100 caractères",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 121,
-   "remplacants": [
-    "col12-relecture6.test.js › relecture 6 : CSV avec ligne de total égale aux versements = lu, total annoncé gardé",
-    "col12-relecture6.test.js › relecture 6 : CSV sans Type, description « Versement échoué » = ignorée avec mention"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/col12-relecture5.test.js",
    "essai": "relecture 5 : ligne de plus de 5000 caractères avec des chiffres = non lu, vite",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 87,
@@ -505,17 +456,6 @@
   },
   {
    "fichier": "tests/col12-relecture5.test.js",
-   "essai": "relecture 5 : « Total brut » et « Total frais » ignorés, seul « Total versé » contrôle",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 300,
-   "remplacants": [
-    "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/col12-relecture5.test.js",
    "essai": "relecture 5 : « Versement du 15/03/2026 : 450,00 € » sans total = non lu",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 213,
@@ -530,17 +470,6 @@
    "essai": "relecture 6 : CSV avec ligne de total différente des versements = non lu",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 246,
-   "remplacants": [
-    "col12-relecture6.test.js › relecture 6 : CSV avec ligne de total égale aux versements = lu, total annoncé gardé",
-    "col12-relecture6.test.js › relecture 6 : CSV sans Type, description « Versement échoué » = ignorée avec mention"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/col12-relecture6.test.js",
-   "essai": "relecture 6 : CSV statut « Échoué » seul = aucun versement, non lu avec la mention",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 154,
    "remplacants": [
     "col12-relecture6.test.js › relecture 6 : CSV avec ligne de total égale aux versements = lu, total annoncé gardé",
     "col12-relecture6.test.js › relecture 6 : CSV sans Type, description « Versement échoué » = ignorée avec mention"
@@ -585,39 +514,6 @@
    "essai": "relecture 6 : date seule puis total = non lu",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 170,
-   "remplacants": [
-    "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/col12-relecture6.test.js",
-   "essai": "relecture 6 : milliers par espace fine insécable « 2 450,00 € » = non lu",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 140,
-   "remplacants": [
-    "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/col12-relecture6.test.js",
-   "essai": "relecture 6 : milliers par espace insécable « 2 450,00 € » = non lu",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 140,
-   "remplacants": [
-    "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/col12-relecture6.test.js",
-   "essai": "relecture 6 : milliers par point collés « 2.450,00 € » lus (total contrôlé)",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 308,
    "remplacants": [
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
     "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
@@ -676,28 +572,6 @@
    "remplacants": [
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
     "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/col12-relecture7.test.js",
-   "essai": "relecture 7 : Type « Versement » mais description « Virement refusé par la banque » = ignorée avec mention",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 259,
-   "remplacants": [
-    "col12-relecture6.test.js › relecture 6 : CSV sans Type, description « Versement échoué » = ignorée avec mention",
-    "col12-relecture6.test.js › relecture 6 : CSV avec ligne de total égale aux versements = lu, total annoncé gardé"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/col12-relecture7.test.js",
-   "essai": "relecture 7 : Type « Échec de versement » (echec*) = échec, ignoré avec mention",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 261,
-   "remplacants": [
-    "col12-relecture6.test.js › relecture 6 : CSV sans Type, description « Versement échoué » = ignorée avec mention",
-    "col12-relecture6.test.js › relecture 6 : CSV avec ligne de total égale aux versements = lu, total annoncé gardé"
    ],
    "part_essayee": 1.0
   },
@@ -1212,17 +1086,6 @@
    "part_essayee": 1.0
   },
   {
-   "fichier": "tests/compta-lotA77b.test.js",
-   "essai": "M2 : tout compte 512, 58 ou 471 refusé dans les à-nouveaux et les écritures reçues",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 493,
-   "remplacants": [
-    "compta-lotA77b1.test.js › cas 8 : écritures hors banque et carte (à-nouveaux, OD…) : aucun champ biens ; ligne de banque 512 : aucun champ",
-    "compta-lotA77b.test.js › M3 : bien à usage mixte, même avec sa part écrite : dépense à prouver"
-   ],
-   "part_essayee": 1.0
-  },
-  {
    "fichier": "tests/compta-lotA77b1.test.js",
    "essai": "cas 6 : ligne non classée ou classée en double : compte d'attente, biens []",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
@@ -1563,39 +1426,6 @@
   },
   {
    "fichier": "tests/contre-audit.test.js",
-   "essai": "R3 : un mail IDFM / RATP qui n’est pas un justificatif n’est pas rangé chez FCI",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 24,
-   "remplacants": [
-    "contre-audit.test.js › R7-1 : pubs et avis écartés, vrais reçus gardés",
-    "contre-audit.test.js › R5-2 : les vrais reçus restent acceptés"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/contre-audit.test.js",
-   "essai": "R5-1 : avis de prix, promos, annulations et attentes ne sont pas des factures",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 19,
-   "remplacants": [
-    "contre-audit.test.js › R7-1 : pubs et avis écartés, vrais reçus gardés",
-    "contre-audit.test.js › R2 : « facturation », « upcoming invoice », impayés reformulés ne sont pas des factures FCI"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/contre-audit.test.js",
-   "essai": "R6-2 : confirmations Navigo et factures aux mots proches acceptées",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 36,
-   "remplacants": [
-    "contre-audit.test.js › R7-1 : pubs et avis écartés, vrais reçus gardés",
-    "contre-audit.test.js › R2 : « facturation », « upcoming invoice », impayés reformulés ne sont pas des factures FCI"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/contre-audit.test.js",
    "essai": "m1 : PV d’AG de Chelsy Invest rangé dans 221 Juridique → appro ok",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 168,
@@ -1700,17 +1530,6 @@
    "remplacants": [
     "depenses.test.js › carte perso : un mois déjà fait dans le tableur ne pose plus de question",
     "v5-fin.test.js › plus aucun « approx » dans les résultats du pointage, des sociétés et des notes de frais"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/depenses.test.js",
-   "essai": "compte FCI : virement de la note de frais, Urssaf et frais bancaires n’ont pas besoin de facture",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 30,
-   "remplacants": [
-    "depenses.test.js › compte FCI (relevés 2026) : prêt PGE, frais CA, La Mondiale/AXA du gérant, loyer à Franck, avances aux sociétés → sans facture",
-    "depenses.test.js › décision de Franck « fci: Repas Dupont - projet X » → ligne de la note avec cet objet ; « perso » → rien"
    ],
    "part_essayee": 1.0
   },
@@ -2301,11 +2120,6 @@
    "part_essayee": 1.0
   },
   {
-   "fichier": "tests/ouverture-question.test.js",
-   "essai": "Ouverture rapide : jour.js montre la journée gardée avant la lecture, relit en arrière-plan sans faire sauter l’écran",
-   "raison": "texte d’écran : cherche des mots ou un style dans le fichier, sans ouvrir l’écran ni lancer de code"
-  },
-  {
    "fichier": "tests/ouverture-societes.test.js",
    "essai": "408 : détail du FEC différent d'un centime, en partie reconnu ou sur un autre numéro : rien n'est soldé",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
@@ -2313,17 +2127,6 @@
    "remplacants": [
     "reprise-n1-branche.test.js › extourne des charges constatées d’avance tirée du FEC : reste à prouver",
     "fci-b3-78a2c.test.js › 78a-2c-3 : opération datée le jour d'arrêté du relevé 1 mais portée par le relevé 2 → égaux (rattachement par relevé)"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/papiers-d310-d312.test.js",
-   "essai": "D311 : marchand d’un remboursement lu après les codes de la banque",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 17,
-   "remplacants": [
-    "papiers-d310-d312.test.js › D311 : mois et mots génériques ne sont jamais pris pour le marchand",
-    "banque-lmnp-entrees.test.js › virement entre tes comptes = classé ; compte mixte : petite entrée sans piste LMNP = question avec réponse par émetteur (point 6, plus de « perso probable »), plus de 300 € = question ; sociétés jugées ailleurs"
    ],
    "part_essayee": 1.0
   },
@@ -2361,31 +2164,9 @@
    "part_essayee": 1.0
   },
   {
-   "fichier": "tests/pieces-taux.test.js",
-   "essai": "08/12 : illisible qui attend le robot GitHub = sans fiche (pas de faux 100 %)",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 26,
-   "remplacants": [
-    "pieces-taux.test.js › COL2 : taux = fichiers lisibles avec fiche / fichiers lisibles hors illisibles ; illisible compté à part avec sa raison",
-    "pieces-taux.test.js › COL2 : scan illisible compté à part (100 % possible) ; une quarantaine compte comme sans fiche (jamais retirée du compte)"
-   ],
-   "part_essayee": 1.0
-  },
-  {
    "fichier": "tests/plan-tests.test.js",
    "essai": "DOC2 : la carte de la compta donne le chemin de chaque déclaration, de la collecte à la feuille de contrôle",
    "raison": "document abandonné : relit un document, aucun code de l’appli"
-  },
-  {
-   "fichier": "tests/pointage-d101.test.js",
-   "essai": "D101 R7 : une attestation d’assurance n’est pas l’avis de cotisation",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 124,
-   "remplacants": [
-    "pointage-d101.test.js › relecture D101 M5 : deux avis annuels possibles = pas de choix",
-    "v5-fin.test.js › plus aucun « approx » dans les résultats du pointage, des sociétés et des notes de frais"
-   ],
-   "part_essayee": 1.0
   },
   {
    "fichier": "tests/pointage-d101.test.js",
@@ -2427,27 +2208,6 @@
    "erreurs_attrapees": 11,
    "remplacants": [
     "ranger.test.js › date : période « du … au … » (LCL, e-relevé CA)"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/rapprochement-strict.test.js",
-   "essai": "exception « papier couvrant » : contrat, échéancier ou mensualisation seulement, jamais une simple facture",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 109,
-   "remplacants": [
-    "v5-fin.test.js › plus aucun « approx » dans les résultats du pointage, des sociétés et des notes de frais",
-    "pointage-d101.test.js › relecture D101 M5 : deux avis annuels possibles = pas de choix"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/recalcul-base.test.js",
-   "essai": "empreinte du code : contient tout ce que les trois opérations importent",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 11,
-   "remplacants": [
-    "recalcul-base.test.js › empreinte du code : change avec tout module ou réglage de l’appli, pas avec un programme de robot ni les réglages privés générés"
    ],
    "part_essayee": 1.0
   },
@@ -2540,16 +2300,6 @@
    "part_essayee": 1.0
   },
   {
-   "fichier": "tests/scans.test.js",
-   "essai": "les lots eux-mêmes ne sont pas mis en mémoire comme documents",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 17,
-   "remplacants": [
-    "memoire.test.js › fichiers techniques (code, caches, pages web enregistrées) jamais mis en mémoire"
-   ],
-   "part_essayee": 1.0
-  },
-  {
    "fichier": "tests/seance-code.test.js",
    "essai": "écran LMNP : plus aucune « séance du 10 » à date fixe",
    "raison": "texte d’écran : cherche des mots ou un style dans le fichier, sans ouvrir l’écran ni lancer de code"
@@ -2573,16 +2323,6 @@
    "remplacants": [
     "sejour-compte-bien.test.js › bien absent, inconnu, sans compte de loyer, à deux comptes, ou biens non fournis : écriture gardée au compte général, à prouver",
     "compta-lotA77c.test.js › tableau absent ou d'un autre exercice : famille absente avec sa raison, jamais complète ni zéro"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/site-abritel.test.js",
-   "essai": "D217 : ni impression ni CSV cliqués par la collecte ; « Télécharger le fichier » oui",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 9,
-   "remplacants": [
-    "sites-factures.test.js › mineur 1 : liens interdits élargis, liens anglais de facture permis"
    ],
    "part_essayee": 1.0
   },
@@ -2627,17 +2367,6 @@
    "remplacants": [
     "total-classe.test.js › total du compte absent avant le total de classe : refusé, jamais pris dans la classe ni perdu",
     "total-classe.test.js › « Total Classe » dans un libellé de compte ou d’écriture : sans effet"
-   ],
-   "part_essayee": 1.0
-  },
-  {
-   "fichier": "tests/tva-ventes.test.js",
-   "essai": "immobilisations 20-23 seulement : titres et prêts (26-27) jamais ventilés",
-   "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
-   "erreurs_attrapees": 12,
-   "remplacants": [
-    "tva-ventes.test.js › ventilation : hors champ ou exonéré (règle écrite) et lignes sans charge : inchangées, rien à prouver",
-    "tva-ventes.test.js › ventilation : immobilisation → TVA sur immobilisations (44562)"
    ],
    "part_essayee": 1.0
   },

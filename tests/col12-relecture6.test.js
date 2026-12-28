@@ -20,8 +20,17 @@ const nonLu = (t, re, o) => { const r = L(t, o); assert.match(r.erreur || `lu : 
 
 // ---------- GRAVE : milliers par espace toujours ambigus en PDF ----------
 const NUITS = 'Date Type Nuits Montant versé\n01/03/2026 Versement 2 100,00\n15/03/2026 Versement 3 200,00\n';
+test('relecture 6 : milliers par espace insécable « 2\u00a0450,00 € » = non lu', () => {
+  nonLu(H + 'Versement du 15/03/2026 2\u00a0450,00 €\nTotal : 2.450,00 €', MIL);
+});
+test('relecture 6 : milliers par espace fine insécable « 2\u202f450,00 € » = non lu', () => {
+  nonLu(H + 'Versement du 15/03/2026 2\u202f450,00 €\nTotal : 2.450,00 €', MIL);
+});
 test('relecture 6 : total à milliers par espace « Total 1 450,00 » = non lu, même si les versements se lisent', () => {
   nonLu(H + 'Versement du 15/03/2026 700,00 €\nVersement du 20/03/2026 750,00 €\nTotal 1 450,00 €', MIL);
+});
+test('relecture 6 : milliers par point collés « 2.450,00 € » lus (total contrôlé)', () => {
+  assert.deepEqual(V(L(H + 'Versement du 15/03/2026 2.450,00 €\nTotal : 2.450,00 €')), [['2026-03-15', 245000]]);
 });
 test('relecture 6 : montant sans milliers ≤ 999,99 lu (total contrôlé)', () => {
   assert.deepEqual(V(L(H + 'Versement du 15/03/2026 999,99 €\nTotal : 999,99 €')), [['2026-03-15', 99999]]);
@@ -52,6 +61,9 @@ test('relecture 6 : CSV type hors liste blanche « Versement manuel » = pas ver
   const r = L('Date;Type;Versé\n15/03/2026;Versement;300,00\n18/03/2026;Versement manuel;50,00');
   assert.deepEqual(V(r), [['2026-03-15', 30000]]);
   assert.match(r.mentions[0], /type « Versement manuel » hors de la liste des versements/);
+});
+test('relecture 6 : CSV statut « Échoué » seul = aucun versement, non lu avec la mention', () => {
+  assert.match(L('Date;Type;Statut;Versé\n15/03/2026;Versement;Échoué;300,00').erreur, /aucun versement lu.*statut « Échoué » : pas versé/);
 });
 test('relecture 6 : CSV statut « In transit » à côté d’un versement payé : ignoré avec mention', () => {
   const r = L('Date;Type;Status;Paid out\n2026-03-15;Payout;Paid;300.00\n2026-03-18;Payout;In transit;200.00');

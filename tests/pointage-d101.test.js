@@ -161,6 +161,10 @@ test('D101 R3 : libellé d’un fournisseur connu (EDF) et papier nommé par sa 
   const r = pointer([d('Crédit Agricole', '2026-03-12', 45.3, 'PRLV SEPA EDF')], ['LMNP26/Arles/2026-03-12 Electricité 45,30 € - Arles.pdf'], {})[0];
   assert.notEqual(r.statut, 'justifié');
 });
+test('D101 R7 : une attestation d’assurance n’est pas l’avis de cotisation', () => {
+  const p = 'LMNP26/Le Havre/2026-06-08 - Pacifica LCL - Attestation PNO 2026-2027 - 202,49 € - Le Havre.pdf';
+  assert.notEqual(pointer([L('2026-07-08', 16.87)], [p], {})[0].statut, 'justifié');
+});
 test('relecture D101 G3 : échéancier « par mois » : deux prélèvements fin août = un seul justifié', () => {
   const r = pointer([BO('2026-08-30'), BO('2026-08-31')], [ECH], {});
   assert.equal(r.filter((x) => x.statut === 'justifié').length, 1);

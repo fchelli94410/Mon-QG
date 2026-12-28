@@ -28,10 +28,20 @@ test('relecture 7 : Type « Versement » mais description « Échec du virement,
   assert.deepEqual(V(r), [['2026-03-14', 10000]]);
   assert.match(r.mentions[0], /description « Échec du virement, renvoyé »/);
 });
+test('relecture 7 : Type « Versement » mais description « Virement refusé par la banque » = ignorée avec mention', () => {
+  const r = L('Date;Type;Description;Versé\n14/03/2026;Versement;;100,00\n15/03/2026;Versement;Virement refusé par la banque;300,00\n');
+  assert.deepEqual(V(r), [['2026-03-14', 10000]]);
+  assert.match(r.mentions[0], /refusé/);
+});
 test('relecture 7 : Type « Virement refusé » (refus*) = échec, ignoré avec mention', () => {
   const r = L('Date;Type;Versé\n15/03/2026;Versement;100,00\n16/03/2026;Virement refusé;300,00');
   assert.deepEqual(V(r), [['2026-03-15', 10000]]);
   assert.match(r.mentions[0], /« Virement refusé » \(versement non effectué\)/);
+});
+test('relecture 7 : Type « Échec de versement » (echec*) = échec, ignoré avec mention', () => {
+  const r = L('Date;Type;Versé\n15/03/2026;Versement;100,00\n16/03/2026;Échec de versement;300,00');
+  assert.deepEqual(V(r), [['2026-03-15', 10000]]);
+  assert.match(r.mentions[0], /« Échec de versement » \(versement non effectué\)/);
 });
 test('relecture 7 : description « Virement vers votre compte » (mots neutres) = payée', () => {
   assert.deepEqual(V(L('Date;Description;Versé\n15/03/2026;Virement vers votre compte;300,00\n')), [['2026-03-15', 30000]]);

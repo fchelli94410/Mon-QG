@@ -205,6 +205,21 @@ test('G2 : chaque ligne porte sa vraie date d’avant (tâche, relance, échéan
   assert.equal(etiquetteCase('Poster le colis', true), 'Faite : Poster le colis. Remettre à faire', 'M2 : étiquette dans « Faites »');
 });
 
+test('G1, M1, M3, M7, M8 : minuteurs gardés sur la ligne, un seul envoi, Annuler qui recharge si besoin', () => {
+  const a = lire('public/accueil.js'), j = lire('public/jour.js');
+  assert.match(a, /li\._t1 = setTimeout\(\(\) => \{\s*if \(!li\.classList\.contains\('faite'\)\) return;/);
+  assert.match(a, /li\._t2 = setTimeout\(\(\) => \{\s*if \(!li\.classList\.contains\('faite'\)\) return;/);
+  assert.match(a, /export function decocher[\s\S]*clearTimeout\(li\._t1\); clearTimeout\(li\._t2\);/);
+  assert.match(j, /async function faite\(li\) \{[\s\S]*?if \(li\.classList\.contains\('faite'\) \|\| li\.dataset\.envoi\) return;/);
+  assert.match(j, /if \(!v4 \|\| !li\.isConnected \|\| !r2 \|\| r2\.ok === false\) charger\(\)/);
+  assert.match(j, /date: demain \}, null\)/, 'M4 : Plus tard part avec une date absolue');
+  assert.doesNotMatch(j, /date: 'demain' \}, null\)/);
+  assert.match(j, /li\.inert = true/);
+  assert.doesNotMatch(j, /action\(\{ action: 'relance_reponse', id: li\.dataset\.id \}, 'Réglé'\)/, 'M7 : plus de fermeture en un appui');
+  // G3 : la file part au démarrage ; lot 2 : l'accueil se lit sans l'attendre, puis se relit si des gestes sont partis
+  assert.match(j, /envoyerFile\(\)\.finally\(\(\) => puisTrier\(charger\('jour'\)\)\)/, 'G3 : la file part au démarrage, puis une seule lecture (jamais une vue périmée)');
+});
+
 test('F10, F-4, F-5 : un geste refusé (4xx) quitte la file ; au 1er 401, panne ou 5xx, arrêt et ordre gardé', async () => {
   const m = new Map();
   const st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) };
