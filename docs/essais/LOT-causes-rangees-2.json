@@ -1,81 +1,81 @@
 {
  "lot": "causes-rangees-2",
- "code": "8788cf4f543e3e2a5970427c3ec304ac6b30fdd3",
+ "code": "8fdf38e7f227227c25c777d47f461bedf57760a2",
  "cas": [
   {
    "cas": "Ligne de banque reliée à une pièce de nature hors liste (usage à trancher)",
    "conforme": true,
-   "resultat": "tests/causes-rangees-2.test.js « Ligne de banque reliée… » : jambe au 471, cause compte-a-confirmer (choix, bloquante) ; prestation ou appareil : compte-a-confirmer, jamais nature-non-lue. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins 1267/1267."
+   "resultat": "tests/causes-rangees-2.test.js « Ligne de banque reliée… » : jambe au 471, cause compte-a-confirmer (choix, bloquante) ; prestation ou appareil : compte-a-confirmer, jamais nature-non-lue. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins (et npm test : compta-lot51e 10/10 après correction) 1267/1267. ; refait après correction des pannes de tests/regles-choix.json (compta-lot51e 10/10) et ajout du test des causes des chemins de virements-2026-1 (27/27)"
   },
   {
    "cas": "Pièce reliée sans compte : montant non vérifié, ou autre devise",
    "conforme": true,
-   "resultat": "tests/causes-rangees-2.test.js « Pièce reliée sans compte… » : montant non vérifié et autre devise : controle-non-fait, au 471. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins 1267/1267."
+   "resultat": "tests/causes-rangees-2.test.js « Pièce reliée sans compte… » : montant non vérifié et autre devise : controle-non-fait, au 471. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins (et npm test : compta-lot51e 10/10 après correction) 1267/1267. ; refait après correction des pannes de tests/regles-choix.json (compta-lot51e 10/10) et ajout du test des causes des chemins de virements-2026-1 (27/27)"
   },
   {
    "cas": "Pièce reliée avec réserves : remboursement après clôture non vérifié, taxe foncière refusée, fourniture consommable à confirmer",
    "conforme": true,
-   "resultat": "tests/causes-rangees-2.test.js « Pièce reliée avec réserves… » : après clôture : compte-a-confirmer puis remboursement-possible ; avis refusé (texte composé « taxe foncière : … ») : cause-inconnue fixe en fin ; consommable : compte-a-confirmer ; devise non lue : controle-non-fait ; assurance : bien-non-lu ; à-nouveaux non fournis : controle-non-fait. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins 1267/1267."
+   "resultat": "tests/causes-rangees-2.test.js « Pièce reliée avec réserves… » : après clôture : compte-a-confirmer puis remboursement-possible ; avis refusé (texte composé « taxe foncière : … ») : cause-inconnue fixe en fin ; consommable : compte-a-confirmer ; devise non lue : controle-non-fait ; assurance : bien-non-lu ; à-nouveaux non fournis : controle-non-fait. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins (et npm test : compta-lot51e 10/10 après correction) 1267/1267. ; refait après correction des pannes de tests/regles-choix.json (compta-lot51e 10/10) et ajout du test des causes des chemins de virements-2026-1 (27/27)"
   },
   {
    "cas": "Ligne a-prouver du classement dont la raison est un texte de TEXTES (ex. « recette de nature non lue »)",
    "conforme": true,
-   "resultat": "tests/causes-rangees-2.test.js « Ligne a-prouver du classement… » : « recette de nature non lue », « montant illisible ou nul », raison absente : controle-non-fait fixe. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins 1267/1267."
+   "resultat": "tests/causes-rangees-2.test.js « Ligne a-prouver du classement… » : « recette de nature non lue », « montant illisible ou nul », raison absente : controle-non-fait fixe. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins (et npm test : compta-lot51e 10/10 après correction) 1267/1267. ; refait après correction des pannes de tests/regles-choix.json (compta-lot51e 10/10) et ajout du test des causes des chemins de virements-2026-1 (27/27)"
   },
   {
    "cas": "Recette au compte de l'exploitant « recette à justifier » (crédit)",
    "conforme": true,
-   "resultat": "tests/causes-rangees-2.test.js « Recette au compte de l'exploitant… » : 108, « recette à justifier », cause-inconnue, bloque() vrai ; dépense privée prouvée sans cause. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins 1267/1267."
+   "resultat": "tests/causes-rangees-2.test.js « Recette au compte de l'exploitant… » : 108, « recette à justifier », cause-inconnue, bloque() vrai ; dépense privée prouvée sans cause. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins (et npm test : compta-lot51e 10/10 après correction) 1267/1267. ; refait après correction des pannes de tests/regles-choix.json (compta-lot51e 10/10) et ajout du test des causes des chemins de virements-2026-1 (27/27)"
   },
   {
    "cas": "Charge à règle fixe sans pièce reliée selon le juge",
    "conforme": true,
-   "resultat": "tests/causes-rangees-2.test.js « Charge à règle fixe sans pièce reliée selon le juge » : cause-inconnue ; verdicts non fournis, périmés (texte variable), en double : controle-non-fait. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins 1267/1267."
+   "resultat": "tests/causes-rangees-2.test.js « Charge à règle fixe sans pièce reliée selon le juge » : cause-inconnue ; verdicts non fournis, périmés (texte variable), en double : controle-non-fait. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins (et npm test : compta-lot51e 10/10 après correction) 1267/1267. ; refait après correction des pannes de tests/regles-choix.json (compta-lot51e 10/10) et ajout du test des causes des chemins de virements-2026-1 (27/27)"
   },
   {
    "cas": "Charge à règle fixe, pièce au montant lu par OCR seulement, bien non lu, à-nouveaux non soldés",
    "conforme": true,
-   "resultat": "tests/causes-rangees-2.test.js « Charge à règle fixe, pièce… OCR… » : [ouverture-non-soldee, bien-non-lu, controle-non-fait] dans l'ordre des raisons ; quote-part non fournie : controle-non-fait ; bien à quote-part : part-privee. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins 1267/1267."
+   "resultat": "tests/causes-rangees-2.test.js « Charge à règle fixe, pièce… OCR… » : [ouverture-non-soldee, bien-non-lu, controle-non-fait] dans l'ordre des raisons ; quote-part non fournie : controle-non-fait ; bien à quote-part : part-privee. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins (et npm test : compta-lot51e 10/10 après correction) 1267/1267. ; refait après correction des pannes de tests/regles-choix.json (compta-lot51e 10/10) et ajout du test des causes des chemins de virements-2026-1 (27/27)"
   },
   {
    "cas": "Virement interne sans compte en face ; intermédiaire à lettrer",
    "conforme": true,
-   "resultat": "tests/causes-rangees-2.test.js « Virement interne… ; intermédiaire à lettrer » : controle-non-fait (aussi intermédiaire sans compte, règle sans compte, classement différent). — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins 1267/1267."
+   "resultat": "tests/causes-rangees-2.test.js « Virement interne… ; intermédiaire à lettrer » : controle-non-fait (aussi intermédiaire sans compte, règle sans compte, classement différent). — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins (et npm test : compta-lot51e 10/10 après correction) 1267/1267. ; refait après correction des pannes de tests/regles-choix.json (compta-lot51e 10/10) et ajout du test des causes des chemins de virements-2026-1 (27/27)"
   },
   {
    "cas": "Prêt hors bilan ; échéance entière d'un prêt au bilan",
    "conforme": true,
-   "resultat": "tests/causes-rangees-2.test.js « Prêt hors bilan ; échéance entière… » : autre-regime ; 164100 à prouver : detail-a-sortir ; prêt inconnu : controle-non-fait. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins 1267/1267."
+   "resultat": "tests/causes-rangees-2.test.js « Prêt hors bilan ; échéance entière… » : autre-regime ; 164100 à prouver : detail-a-sortir ; prêt inconnu : controle-non-fait. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins (et npm test : compta-lot51e 10/10 après correction) 1267/1267. ; refait après correction des pannes de tests/regles-choix.json (compta-lot51e 10/10) et ajout du test des causes des chemins de virements-2026-1 (27/27)"
   },
   {
    "cas": "Achat de carte de l'exercice précédent ; date d'achat absente avec ou sans codes de la contrepartie, ou contrepartie d'une décision sans codes",
    "conforme": true,
-   "resultat": "tests/causes-rangees-2.test.js « Achat de carte de l'exercice précédent… » : periode-a-prouver ; date absente, contrepartie prouvée : periode-a-prouver seul ; contrepartie « pièce attendue » : nature-non-lue gardée (chemin existant, inchangé) puis periode-a-prouver. Décision « ne-pas-compter » sur une part sans date : refusée par le juge des décisions (sans-justificatif.js:75-76), la part garde sa contrepartie ; le repli cause-inconnue est défensif, inatteignable aujourd'hui. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins 1267/1267."
+   "resultat": "tests/causes-rangees-2.test.js « Achat de carte de l'exercice précédent… » : periode-a-prouver ; date absente, contrepartie prouvée : periode-a-prouver seul ; contrepartie « pièce attendue » : nature-non-lue gardée (chemin existant, inchangé) puis periode-a-prouver. Décision « ne-pas-compter » sur une part sans date : refusée par le juge des décisions (sans-justificatif.js:75-76), la part garde sa contrepartie ; le repli cause-inconnue est défensif, inatteignable aujourd'hui. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins (et npm test : compta-lot51e 10/10 après correction) 1267/1267. ; refait après correction des pannes de tests/regles-choix.json (compta-lot51e 10/10) et ajout du test des causes des chemins de virements-2026-1 (27/27)"
   },
   {
    "cas": "Unité absente du classement, identifiant en double, classement différent",
    "conforme": true,
-   "resultat": "tests/causes-rangees-2.test.js « Unité absente du classement… » : absente, en double, différente : controle-non-fait. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins 1267/1267."
+   "resultat": "tests/causes-rangees-2.test.js « Unité absente du classement… » : absente, en double, différente : controle-non-fait. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins (et npm test : compta-lot51e 10/10 après correction) 1267/1267. ; refait après correction des pannes de tests/regles-choix.json (compta-lot51e 10/10) et ajout du test des causes des chemins de virements-2026-1 (27/27)"
   },
   {
    "cas": "Dotation egal-cabinet sans autre raison ; avec part privée à répartir ; bien non lu ; mise en service à prouver",
    "conforme": true,
-   "resultat": "tests/causes-rangees-2.test.js « Dotation egal-cabinet… » : [reprise-cabinet] sur les deux jambes, ref = source de l'OD, bloquante ; avec quote-part : [reprise-cabinet, part-privee] ; bien null ou différent : bien-non-lu ; mise en service et durée : date-ou-duree-sans-source ; autre code : cause-inconnue ; à prouver sans raison : cause-inconnue ; raisons illisibles : controle-non-fait. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins 1267/1267."
+   "resultat": "tests/causes-rangees-2.test.js « Dotation egal-cabinet… » : [reprise-cabinet] sur les deux jambes, ref = source de l'OD, bloquante ; avec quote-part : [reprise-cabinet, part-privee] ; bien null ou différent : bien-non-lu ; mise en service et durée : date-ou-duree-sans-source ; autre code : cause-inconnue ; à prouver sans raison : cause-inconnue ; raisons illisibles : controle-non-fait. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins (et npm test : compta-lot51e 10/10 après correction) 1267/1267. ; refait après correction des pannes de tests/regles-choix.json (compta-lot51e 10/10) et ajout du test des causes des chemins de virements-2026-1 (27/27)"
   },
   {
    "cas": "Texte resté sans code (prêt ou assurance, réserve propre, refus d'abonnement)",
    "conforme": true,
-   "resultat": "tests/causes-rangees-2.test.js « Texte resté sans code… » : assurance de prêt (règle en attente) : cause-inconnue ; réserve propre et réserve illisible : cause-inconnue. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins 1267/1267."
+   "resultat": "tests/causes-rangees-2.test.js « Texte resté sans code… » : assurance de prêt (règle en attente) : cause-inconnue ; réserve propre et réserve illisible : cause-inconnue. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins (et npm test : compta-lot51e 10/10 après correction) 1267/1267. ; refait après correction des pannes de tests/regles-choix.json (compta-lot51e 10/10) et ajout du test des causes des chemins de virements-2026-1 (27/27)"
   },
   {
    "cas": "Ligne prouvée ou reliée",
    "conforme": true,
-   "resultat": "tests/causes-rangees-2.test.js « Ligne prouvée ou reliée » : aucun champ causes (charge reliée, dépense privée, dotation prouvée). — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins 1267/1267."
+   "resultat": "tests/causes-rangees-2.test.js « Ligne prouvée ou reliée » : aucun champ causes (charge reliée, dépense privée, dotation prouvée). — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins (et npm test : compta-lot51e 10/10 après correction) 1267/1267. ; refait après correction des pannes de tests/regles-choix.json (compta-lot51e 10/10) et ajout du test des causes des chemins de virements-2026-1 (27/27)"
   },
   {
    "cas": "Journal complet avant et après le lot, jugé avec une recherche finie",
    "conforme": true,
-   "resultat": "tests/causes-rangees-2.test.js « Journal complet avant et après le lot… » : 11 chemins dans un journal, chaque jambe à prouver a ses causes, aucune papier ; journal sans le champ causes identique ; jugerJournal avec recherche finie (aucune pièce) avant (sans causes) et après : en_attente, validable, pret égaux, autres raisons égales, une ligne du 471 passe de « référence non rangée » à « choix comptable à faire », aucune en papier. Tests voisins (140 fichiers) sans échec, tsc et eslint propres. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins 1267/1267."
+   "resultat": "tests/causes-rangees-2.test.js « Journal complet avant et après le lot… » : 11 chemins dans un journal, chaque jambe à prouver a ses causes, aucune papier ; journal sans le champ causes identique ; jugerJournal avec recherche finie (aucune pièce) avant (sans causes) et après : en_attente, validable, pret égaux, autres raisons égales, une ligne du 471 passe de « référence non rangée » à « choix comptable à faire », aucune en papier. Tests voisins (140 fichiers) sans échec, tsc et eslint propres. — refait après la fusion de main (b6960278) sur 8788cf4f : tests/causes-rangees-2.test.js 16/16, 68 fichiers voisins (et npm test : compta-lot51e 10/10 après correction) 1267/1267. ; refait après correction des pannes de tests/regles-choix.json (compta-lot51e 10/10) et ajout du test des causes des chemins de virements-2026-1 (27/27)"
   }
  ]
 }
