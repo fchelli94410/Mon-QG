@@ -1,0 +1,255 @@
+{
+  "lot": "FCI-32-5",
+  "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-32-5)",
+  "relecteur": "agent relecteur indépendant neuf (3e relecture du code, base 16a252a5..relu ffe68870, 28/12/2026) ; relectures 1 et 2 par deux autres agents neufs : docs/lots/LOT-FCI-32-5-relecture-1.md (non), -relecture-2.md (non)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "16a252a5a2da9c2da329507c24db2768cd7a79c0",
+  "relu": "ffe68870a29e1df59da0fa5f52f10b6119d5d3ac",
+  "rapport": "docs/lots/LOT-FCI-32-5-relecture.md",
+  "rapport_sha256": "3af489141cc589555bcc52d122a6761c0ce8dfbf4bf4fd8a4b2c66d3b2908256",
+  "refus": [
+    {
+      "raison": "Relecture 1 du code (relu ab080b2d, docs/lots/LOT-FCI-32-5-relecture-1.md) : « non », 2 GRAVE : étape C qui relie alors que le reste dû d'autres factures du client égale aussi l'encaissement (lien deviné) ; étape C qui désigne une version que le lot FCI-72b interdit (règle « sans date » non appliquée). Corrigés dans abe271bb (tests R1, R2), avec les 4 MOYEN."
+    },
+    {
+      "raison": "Relecture 2 du code (relu 5d0d3acc, docs/lots/LOT-FCI-32-5-relecture-2.md) : « non », 1 GRAVE de forme : montants inventés de tests/fci-32-5.test.js:420 sans marque « // inventé » en fin de ligne, refusés par la recette. Corrigé dans ffe68870 (commentaire déplacé), relu « pro » à la 3e relecture."
+    }
+  ],
+  "refus_avant_code": "Avis avant code n° 1 sur la fiche de lancement (non commitée) : « non », 1 GRAVE : cas réel des achats faux (les 2 noms à voir citent un tiers absent de la config) et preuve de fin impossible sans le dire ; plus 4 MOYEN (créances d'ouverture jugées client par client, base différente de la liasse, changement de méthode à déclarer, n° court). Fiche corrigée avant le code ; 2e avis « pro » recopié dans avis_avant_code.",
+  "regles_comptables": "aucune : aucun texte de TVA ne change (CGI art. 271, 287) ; seules des raisons sans cause sont retirées, et la comparaison à la liasse ne change aucun statut ni montant",
+  "changements_methode": [
+    {
+      "id": "tva-od-cabinet-sans-regul",
+      "raison": "Le texte sansRegul (« gardée jusqu'à décision de Franck », « lot suivant ») ajouté à la déductible de chaque trimestre sans OD de TVA hors liquidation, venu du lot FCI-32-od-3, n'était pas une cause : retiré de config/classement-entites.json (tva.odCabinetTextes), de TEXTES_OD_DEFAUT (compta/faits/ca3-entite.js) et de la règle du jeu TVA (api/_compta_faits_tva.js). Une OD hors liquidation lue garde sa raison vraie (date, pièce).",
+      "effet": "Déductible des trimestres du jeu jeu:tva-<entité>:<année>, version ca3-entite-7 : un trimestre dont le grand livre du cabinet est lu sans OD hors liquidation n'a plus de raison « OD du cabinet » et monte au plus à « a-comparer » (CA3 introuvable), jamais « prouvée » ; FCI 2025 : T1 à T3 ; T4 garde ses OD hors liquidation ; aucun montant changé (statut et raison seulement)."
+    }
+  ],
+  "pieces_attendues": [
+    {
+      "piece": "déclarations CA3 2025 de FCI (quatre trimestres)",
+      "statut": "en attente",
+      "de": "Franck",
+      "effet": "lève le plafond « a-comparer : CA3 introuvable » des totaux et de la déductible"
+    },
+    {
+      "piece": "pièce du cabinet qui explique les OD de TVA hors liquidation du T4 2025",
+      "statut": "en attente",
+      "de": "cabinet comptable, par Franck",
+      "effet": "lève la raison « correction du cabinet hors liquidation, sans pièce lue par l'appli qui l'explique » du T4"
+    },
+    {
+      "piece": "lettrage du FEC de l'exercice précédent rangé en base (colonne EcritureLet), ou pièces ouvertes du client lues",
+      "statut": "à ranger (lot suivant), aucune pièce nouvelle",
+      "de": "appli (FEC déjà en base)",
+      "effet": "permet de juger les deux encaissements des 28/05 et 02/06 au lieu de « lien à confirmer »"
+    }
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Demande du fil de répartition (étape 32, TVA FCI 2025, critère accepté par Franck : écart annuel chiffré avec ses causes, chaque cause vraie), recopiée mot pour mot ; seuls les deux n° de facture réels sont remplacés par [n° de facture A] et [n° de facture B] (dépôt public ; texte intégral hors du dépôt : refaire-zero/fci/lot-32-5-demande.md).",
+        "fait": true,
+        "preuve": "Demande recopiée telle quelle dans la fiche de lancement (n° de facture masqués, texte intégral hors du dépôt) ; chacun de ses points est repris ci-dessous avec sa preuve. Relu « pro » à la 3e relecture (docs/lots/LOT-FCI-32-5-relecture.md, ffe68870 ; seul changement après abe271bb : un commentaire de test)."
+      },
+      {
+        "demande": "1. Totaux 374 et 378 : « liasse non lue, jeu absent » est faux. Le jeu liasse-fci:2025 porte 374 et 378. api/_compta_faits_tva.js:33-34 ne passe pas la liasse à calculerCa3 (ca3-entite.js:297).",
+        "fait": true,
+        "preuve": "Une seule fonction liasseLue (api/_compta_liasse_entite.js) remplace lue et lue1 (test L1, liasse IS inchangée) ; api/_compta_faits_tva.js passe à calculerCa3 la liasse de l'exercice (liasseTva) : cases 2033-D 374 et 378 comparées, écart = appli − liasse, causes possibles sans montant et seulement si vraies, statut jamais relevé par la liasse (tests L2 à L6, R4, R5). Essai réel en lecture seule (FCI 2025, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-5-essai-reel.md) : 374 et 378 lues « imprime », écarts chiffrés au centime, plus aucune raison « jeu absent ». Relu « pro » à la 3e relecture (docs/lots/LOT-FCI-32-5-relecture.md, ffe68870 ; seul changement après abe271bb : un commentaire de test)."
+      },
+      {
+        "demande": "2. Encaissements dits non reliés : 28/05 = facture [n° de facture A] ; 02/06 = facture [n° de facture B]. Même client, même TTC, pièces en base. Déjà refusé 2 fois : coupe plus petit, lien seulement si client, TTC et candidat sont uniques des deux côtés. Sinon la raison dit « facture [n° de facture A] vue en base, lien à confirmer ».",
+        "fait": true,
+        "preuve": "Étape C ajoutée après A et B (compta/faits/ventes-entite.js) : lien seulement si client, TTC et candidat sont uniques des deux côtés, factures concurrentes comptées même bloquées ou sans n°, restes dus des factures touchées comptés, solde N-1 du client lu au FEC de l'exercice précédent (jamais de lettrage refait) ; sinon « facture <n°> vue en base, lien à confirmer : <condition> » (tests V1 à V13, R1 à R3, R6). Résultat réel (essai en lecture seule, code abe271bb) : les deux encaissements des 28/05 et 02/06 restent « a-prouver » avec « vente : facture <n°> vue en base, lien à confirmer : lettrage de l'exercice précédent non rangé (solde du client non nul) » : lien à confirmer, car le lettrage N-1 n'est pas rangé en base ; écrit tel quel, sans le forcer. Relu « pro » à la 3e relecture (docs/lots/LOT-FCI-32-5-relecture.md, ffe68870 ; seul changement après abe271bb : un commentaire de test)."
+      },
+      {
+        "demande": "3. Achats : 10 factures lues, mais _compta_faits_documents.js:484 bloque tout pour 2 noms à voir. Débits des 03/06, 18/06, 21/07 et 16/09 à relier. Bloque ligne par ligne. Corrige aussi les raisons « gardée jusqu'à décision de Franck » et « lot suivant » : ce ne sont pas des causes.",
+        "fait": false,
+        "raison": "Code fait et relu « pro » : achatsControles ne bloque plus la famille pour les noms à voir, jugerNomsAVoir bloque fournisseur par fournisseur (grain le plus fin qui se prouve : un fichier à voir désigne au mieux un tiers, jamais un débit), tiers hors fournisseurs listé en config avec motif et source (tests A1 à A10) ; raisons « gardée jusqu'à décision de Franck » et « lot suivant » retirées de la config, de TEXTES_OD_DEFAUT et de la règle du jeu TVA (OD1, OD2, OD3-*). Pas encore vrai en base : le jeu documents-fci-achats 2025 actif a été rangé avant ce lot (nombre de noms à voir sans leurs noms), donc les 4 débits des 03/06, 18/06, 21/07 et 16/09 restent « à prouver » (« fichier à voir sans tiers unique reconnu ») jusqu'au prochain rangement du jeu des achats, qui écrira les noms ; l'essai réel avec les noms gardés les donne « reliee » par jugerAchats. À contrôler en ligne (controle_en_ligne) avant de dire ce point fait."
+      },
+      {
+        "demande": "Consignes du lot : aucun 0 créé, aucune valeur déduite (toute valeur lue dans une pièce ou un jeu en base) ; le lien encaissement-facture n'existe que si le client, le TTC et le candidat sont uniques des deux côtés ; les achats sont bloqués ligne par ligne, pas en entier ; tests avant le code, relecture du code par un autre agent, essais sur les vraies données hors du dépôt, aucun montant réel dans le dépôt.",
+        "fait": true,
+        "preuve": "Aucun 0 créé (case illisible, montant FEC illisible, ligne 411 sans compte auxiliaire : raison ou « non lu », jamais 0) ; aucune valeur déduite (liasse jamais reprise dans une case, aucun lettrage refait, n° court ne désigne rien) ; lien seulement si client, TTC et candidat uniques des deux côtés (V5, V6, R1) ; achats bloqués fournisseur par fournisseur (A3, A4) ; tests écrits avant le code puis vus en échec ; trois relectures du code par des agents neufs (deux « non » corrigés, la 3e « pro ») ; essais réels hors du dépôt en lecture seule ; aucun montant réel dans le dépôt (controle-lot : aucune erreur « montant décimal »)."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Liasse de l'exercice lue (jeu liasse-<entité> avec un seul document et ses cases), 2033-D 374 et 378 à l'état « imprime » avec leurs centimes (données inventées : collectée appli 1 000 €, liasse 1 000 € ; déductible appli 300 €, liasse 320 €).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js L2, L6 : comparaison { source, case, liasse, écart = appli − liasse }, statut des totaux inchangé, plus jamais « jeu absent » ; essai réel en lecture seule (jeux FCI 2025 copiés de la base par SELECT dans /tmp, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-5-essai-reel.md) : cases 374 et 378 lues (« imprime »), écarts collectée et déductible chiffrés au centime, statuts des totaux « a-prouver » inchangés par la liasse"
+      },
+      {
+        "cas": "Jeu liasse présent mais case 374 ou 378 à l'état « illisible » ou « vide-ancre » (ou sans centimes), l'autre case lue.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js L3, L6 : case « illisible », « vide-ancre », sans centimes ou absente = « à comparer : case <n> de la liasse lue non lisible (…) », aucune valeur ni écart ; l'autre case reste lue"
+      },
+      {
+        "cas": "Jeu liasse avec plusieurs documents rangés (deux liasses), ou sans cases.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js L1 (même réponse que les deux copies lue et lue1 d'avant sur 9 formes de jeu), L4 : « liasse non lue (plusieurs liasses rangées) » ou « (aucune case lue) » ; tests/chelsy-c2-2b1b-liasse-entite.test.js vert (liasse IS)"
+      },
+      {
+        "cas": "Aucun jeu liasse-<entité> pour l'exercice (seul le jeu de l'exercice précédent existe).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js L2, OD4, R5 : « à comparer : jeu liasse-fci de l'exercice absent » (nom du jeu avec l'entité, relecture du 28/12/2026 FAIBLE 1), aucune valeur ; rangerTvaEntite ne demande jamais le jeu de l'exercice précédent"
+      },
+      {
+        "cas": "Liasse lue dont d'autres pages ont des contrôles faux (nb_erreurs > 0, « a_prouver » sur une autre page), les cases 374 et 378 étant « imprime ».",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js L5 : info « contrôles faux sur d'autres pages de la liasse » sans bloquer ; essai réel en lecture seule (jeux FCI 2025 copiés de la base par SELECT dans /tmp, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-5-essai-reel.md) : la liasse réelle (2 contrôles faux, un « a_prouver » sur une autre page) est comparée case par case avec cette info"
+      },
+      {
+        "cas": "Écart entre la collectée ou la déductible de l'appli et la case 374 ou 378 de la liasse.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js L6, R4, R5 : écart = appli − liasse, causes possibles sans montant, chacune seulement si vraie : base différente 374 / 378, lignes « manque » s'il y en a, « OD de TVA du cabinet hors liquidation » seulement si une OD hors liquidation est lue ou si le grand livre n'est pas lu (relecture MOYEN 3), « arrondi à l'euro des cases de la liasse » seulement si le total de l'appli a des centimes (FAIBLE 2) ; essai réel rejoué en lecture seule sur le code abe271bb (jeux FCI 2025 copiés de la base par SELECT dans /tmp, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-5-essai-reel.md, section 5) : écarts des deux totaux chiffrés ; collectée : 3 causes (total sans centimes : pas d'arrondi) ; déductible : 4 causes dont l'arrondi ; cause OD dite car 4 OD hors liquidation lues au T4 ; aucune valeur de la liasse reprise dans une case"
+      },
+      {
+        "cas": "Encaissement sans n° imprimé, un seul client imprimé ; une seule facture de ce client non reliée à ce TTC dans l'exercice ; un seul encaissement non relié de ce client à ce montant ; facture datée avant, sans raison bloquante (données inventées : client « Client Alpha », facture n° 901, TTC 900 €, encaissement 900 € trois jours après) ; FEC de l'exercice précédent lu : un seul compte auxiliaire client dont aux_lib est le client de la facture, et la somme débit − crédit de ses lignes est 0 (aucune pièce ouverte).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js V1 : relié (preuve = clé de la facture) ; sans étape C (appelant d'avant) la raison d'avant reste ; R6 : rangerClassementEntite (stockage mémoire, jeu des ventes rangé, jeu fec-fci N-1 inventé) relie l'encaissement par l'étape C et range la clé fec_n1 ; sans jeu FEC N-1 : « pièces de l'exercice précédent du client non lues » (retirer ventesC du classement fait échouer R6)"
+      },
+      {
+        "cas": "Même cas, mais la seule raison de la facture est « n° en double » : le même n° est porté par une autre facture, d'un autre client, qui n'est pas candidate pour cet encaissement (autre client, ou autre TTC, ou datée après) ; l'encaissement n'imprime pas ce n°.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js V2 : seule raison « n° en double », autre porteur d'un autre client : relié ; la facture garde sa raison dans son jeu"
+      },
+      {
+        "cas": "« n° en double » dont l'autre porteur du n° est du même client, ou est lui-même candidat (même client et même TTC).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js V2 : autre porteur du même client : « facture <n°> vue en base, lien à confirmer : n° en double avec une facture candidate ou du même client »"
+      },
+      {
+        "cas": "Client dont le compte auxiliaire au FEC de l'exercice précédent (reconnu par aux_lib, jamais par le compte collectif 411) a un solde non nul (somme débit − crédit de ses lignes lues) : une pièce peut y être encore ouverte, et le lettrage de ce FEC n'est pas rangé en base.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js V3, V4 : solde de l'auxiliaire (somme débit − crédit) non nul = « lettrage de l'exercice précédent non rangé (solde du client non nul) » ; jugé par aux_lib, jamais par le total du 411 ; aucun lettrage refait ; R3 : une ligne 411 sans compte auxiliaire rend tout le FEC N-1 non lu (relecture MOYEN 2)"
+      },
+      {
+        "cas": "Client introuvable au FEC de l'exercice précédent (aucun compte auxiliaire client dont aux_lib lu est égal au client lu sur la facture, ou plusieurs), ou FEC de l'exercice précédent absent ; le Détail approuvé ne donne que le total des clients.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js V3 : FEC absent, client introuvable ou en double = « pièces de l'exercice précédent du client non lues » ; V4 : montant illisible = non lu, jamais 0 ; R3 : ligne 411 sans compte auxiliaire = non lu, aucun lien"
+      },
+      {
+        "cas": "Vraies données FCI 2025 : encaissements du 28/05 et du 02/06, même client, même TTC ; Détail approuvé de l'exercice précédent : total des clients seulement, non nul ; jeu fec-fci de l'exercice précédent en base.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : essai réel rejoué en lecture seule sur le code abe271bb (jeux FCI 2025 copiés de la base par SELECT dans /tmp, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-5-essai-reel.md, section 5) : FEC de l'exercice précédent lu (3 comptes auxiliaires clients, 1 à solde 0, aucune ligne 411 sans compte auxiliaire) ; le client des deux encaissements a un solde non nul : les deux restent « a-prouver » avec « vente : facture <n°> vue en base, lien à confirmer : lettrage de l'exercice précédent non rangé (solde du client non nul) » (n° réels hors du dépôt), écrit tel quel ; inchangé par les corrections Lien à confirmer : le lettrage de l'exercice précédent n'est pas rangé en base."
+      },
+      {
+        "cas": "Deux factures du même client au même TTC non reliées (dont une sans n° lu, bloquée ou copie au contenu différent).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js V5 : deuxième facture sans n° lu ou bloquée au même TTC = « plusieurs factures du client à ce TTC », aucun lien ; R1 (relecture GRAVE 1) : autre facture du client déjà touchée dont le reste dû égale le montant = « autre facture du client avec un reste dû égal au montant », aucun lien ; ligne refusée par l'étape B (« candidats ») = jamais reliée par C"
+      },
+      {
+        "cas": "Deux encaissements non reliés du même client au même montant (dont l'un imprime un n° refusé par l'étape A), une seule facture à ce TTC.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js V6 : encaissement à n° refusé par A compté ; « plusieurs encaissements du client à ce montant », aucun lien pour les deux"
+      },
+      {
+        "cas": "Une seule facture du client au TTC, mais elle porte une autre raison bloquante (doublon possible, HT + TVA ≠ TTC, date non lue ou ambiguë, client non lu) ou elle est datée après l'encaissement.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js V7 : « lien à confirmer : <raison de la facture> » ou « facture datée après l'encaissement »"
+      },
+      {
+        "cas": "Jeu des factures émises avec non_lus, manquants, hors_motif ou numeros_manquants non vide, ou une facture quelconque dont le TTC ou le client n'est pas lu.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js V8, V12 : manque du jeu (n° manquant, non lus…) ou facture sans TTC ou client lu = raison actuelle complétée de « lien par client et TTC impossible : … », aucune étape C ; R2 (relecture GRAVE 2, MOYEN 4) : ventesEtapeC pose la raison « sans date » du lot FCI-72b (marquerSansDate) et rend les mêmes raisons que ventesControlees (règle commune raisonsLien) : version datée d'un n° dont une autre version n'a pas de date = « lien à confirmer : <raison sans date> », jamais reliée ; essai réel rejoué en lecture seule sur le code abe271bb (jeux FCI 2025 copiés de la base par SELECT dans /tmp, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-5-essai-reel.md, section 5) : jeu des ventes 2025 sans manque"
+      },
+      {
+        "cas": "Encaissement qui imprime un n° (refusé par l'étape A ou porté par plusieurs factures), ou deux clients imprimés, ou montant différent d'un centime du TTC.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js V9 : n° imprimé (raison « n° sans facture lue »), deux clients (« client non lu »), montant différent d'un centime (raison actuelle) : pas d'étape C"
+      },
+      {
+        "cas": "Facture déjà reliée en partie par A ou B (acompte), encaissement égal au TTC entier ; et ordre des lignes du relevé inversé.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js V10 : facture touchée par A (acompte) non candidate (raison « reste ») ; même résultat dans les deux ordres des lignes ; R1 : facture touchée dont le reste dû égale l'encaissement, même datée après lui, empêche le lien C vers une autre facture du client"
+      },
+      {
+        "cas": "Crédit de la famille des comptes courants (remboursement d'associé) au même montant qu'une facture.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js V11 : ligne d'une autre famille non jugée par jugerVentes"
+      },
+      {
+        "cas": "Vrai cas du dossier des achats (données inventées pour le test : tiers « Boutique Beta ») : 10 factures lues sans raison, jeu complet ; 2 fichiers « nom à voir » dans le dossier des frais, le nom de chacun cite un seul tiers, absent des fournisseurs de l'entrée achats et listé en config (nouvelle liste de l'entrée achats : tiers hors fournisseurs, chacun avec son motif et sa source = nom du fichier lu dans le jeu documents-<e>-frais et règle « les autres papiers de ce dossier restent à l'entrée frais », config/classement-entites.json l. 639 et l. 637).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js A1, A10 : noms d'un seul tiers listé (n° court ignoré) dits (« 2 fichier(s) à voir d'un tiers hors fournisseurs ») sans bloquer ; liens identiques à ceux sans nom ; config FCI : un tiers listé avec motif et source"
+      },
+      {
+        "cas": "Vraies données FCI 2025 : les quatre débits des 03/06, 18/06, 21/07 (portage) et 16/09 (cabinet).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : essai réel en lecture seule (jeux FCI 2025 copiés de la base par SELECT dans /tmp, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-5-essai-reel.md) : avec les noms gardés par le prochain rangement (2 noms du dossier des frais, un seul tiers listé), les 4 débits (03/06, 18/06, 21/07, 16/09) sont « reliee » par jugerAchats ; avec le jeu des achats actuel (nombre sans noms, rangé avant ce lot) ils restent « à prouver » avec « fichier à voir sans tiers unique reconnu » jusqu'au prochain rangement ; deux autres débits de la famille gardent leur raison propre (n° cité différent, aucune facture candidate) État en base au 28/12/2026 : bloqués jusqu'au prochain rangement du jeu des achats, comme le prévoit l'attendu ; point 3 de la demande dit « fait: false » pour cette raison ; à contrôler en ligne."
+      },
+      {
+        "cas": "Nom à voir qui contient le motif d'un fournisseur de l'entrée achats (motif du libellé de config) et aucun autre tiers.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js A3 : seuls les débits du fournisseur cité sont « à prouver » (« fichier à voir de ce fournisseur dans le dossier des frais »), l'autre fournisseur est relié"
+      },
+      {
+        "cas": "Nom à voir qui ne cite aucun tiers reconnu (ni fournisseur ni tiers listé), ou qui en cite plusieurs (deux fournisseurs, ou un fournisseur et un tiers listé), ou qui ne porte qu'un n° (« facture 2 ») ; un nom qui cite un seul tiers (fournisseur ou listé) et un n° court (le cas réel) relève de « un seul tiers » : le n° est ignoré et ne désigne rien.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js A4 : nom sans tiers, deux fournisseurs, fournisseur + tiers listé, « facture 2 » ou n° seul : toute la famille « fichier à voir sans tiers unique reconnu » ; A1 : tiers + n° court = un seul tiers"
+      },
+      {
+        "cas": "Jeu documents-<e>-achats rangé avant ce lot : noms à voir comptés sans leurs noms ; ou liste des tiers absente ou illisible en config.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js A5, A8 : ancien jeu (nombre sans noms : nomsAVoir null), liste absente, illisible, sans source ou pas un tableau = toute la famille à prouver ; A7 : la liste des fichiers garde les noms et le rangement les écrit (noms_a_voir_noms)"
+      },
+      {
+        "cas": "Débit de la famille 15 dont le libellé correspond au motif d'un tiers listé hors fournisseurs (données inventées : débit carte « Boutique Beta »), alors qu'un fichier à voir de ce tiers est dans le dossier des frais.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js A2 : « achat : tiers hors fournisseurs <id> : papier rangé à l'entrée frais (fichier à voir du dossier des frais), pas une facture de fournisseur des achats », jamais relié ; sans fichier à voir de ce tiers : « fournisseur non reconnu »"
+      },
+      {
+        "cas": "Effet sur la famille 7 (notes de frais) et le jeu documents-<e>-frais quand les 2 fichiers à voir d'un tiers listé sont « dits » dans le jeu des achats (données inventées : deux virements de notes de frais du 31/12).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js A9 : lignes de la famille 7 identiques mot pour mot (statut, raison, preuve) avec et sans les noms dits ; aucun code du lot n'écrit le jeu des frais ; essai réel en lecture seule (jeux FCI 2025 copiés de la base par SELECT dans /tmp, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-5-essai-reel.md) : hors_motif du jeu documents-fci-frais 2025 lu, inchangé"
+      },
+      {
+        "cas": "Autres manques du jeu des achats : fichier non envoyé, non lu, dossier introuvable, hors motif dans le dossier des achats, papier sans modèle ou sans fournisseur lu.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js A6 : jeu incomplet (fichier non lu) = raison actuelle « factures d'achat incomplètes ou illisibles (…) » pour toute la famille, noms dits ou non"
+      },
+      {
+        "cas": "Débit d'achat d'un fournisseur reconnu, une seule facture lue de même TTC, mais un débit à prouver du même fournisseur aurait pu payer cette facture.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-achats-2.test.js (règle « aurait pu payer » inchangée) vert dans npm test"
+      },
+      {
+        "cas": "Déductible d'un trimestre où le grand livre du cabinet est lu et n'a aucune OD de TVA hors liquidation.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js OD1 ; tests/fci-32-od-3.test.js OD3-1, OD3-11 : grand livre lu sans OD hors liquidation = aucune raison « OD du cabinet », déductible « a-comparer » quand rien d'autre ne manque, jamais « prouvée » ; essai réel en lecture seule (jeux FCI 2025 copiés de la base par SELECT dans /tmp, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-5-essai-reel.md) : T1 à T3 sans raison OD, plus aucun « lot suivant » ni « décision » dans le jeu tva-fci ; R4 : sans OD hors liquidation lue, la cause « OD de TVA du cabinet hors liquidation » n'est plus dite dans la comparaison à la liasse"
+      },
+      {
+        "cas": "Trimestre avec une OD de TVA du cabinet hors liquidation (données inventées : OD du 31/10, pièce OD-1).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : tests/fci-32-5.test.js OD2 : « OD de TVA du cabinet du <date>, pièce <pièce> : correction du cabinet hors liquidation, sans pièce lue par l'appli qui l'explique », à prouver ; essai réel en lecture seule (jeux FCI 2025 copiés de la base par SELECT dans /tmp, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-5-essai-reel.md) : T4 porte ses OD hors liquidation avec date et pièce"
+      },
+      {
+        "cas": "Contrôle annuel après ces changements.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : essai réel rejoué en lecture seule sur le code abe271bb (jeux FCI 2025 copiés de la base par SELECT dans /tmp, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-5-essai-reel.md, section 5) : contrôle annuel recalculé (version ca3-entite-7) : écart chiffré au centime, non nul, statut « a-prouver », identique au premier essai ; causes : lignes « manque » (date, montant, raison propre) et causes possibles sans montant ; aucune raison générique, aucun « lot suivant »"
+      },
+      {
+        "cas": "Montants et autres jeux.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-32-5.json (code abe271bb, conforme) : npm test complet sur le code abe271bb : 11491 tests, 0 échec (252 sautés, existants ; 6 tests R1 à R6 ajoutés après la relecture « non » du 28/12/2026, chacun vu en échec avant sa correction et pris par sa panne dans une copie détachée) ; versions ca3-entite-7 et banque-entite-14, tests de version mis à jour ; clés de tests/classement-provisoire.test.js recalculées (version et config changées, dont la source du tiers hors fournisseurs réécrite, FAIBLE 5) ; montants en centimes entiers"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "Case 374 ou 378 illisible ou sans centimes : « case <n> de la liasse lue non lisible », jamais 0 (L3) ; facture émise sans TTC ou client lu : étape C sautée pour l'exercice (V8, V12) ; montant illisible au FEC N-1 ou ligne 411 sans compte auxiliaire : « pièces de l'exercice précédent du client non lues » (V4, R3) ; nom à voir sans tiers unique, nom absent (ancien jeu) ou liste des tiers illisible : toute la famille 15 à prouver (A4, A5, A8).",
+      "service_sature": "Base injoignable en lisant la liasse, les factures, le FEC N-1 ou les achats : erreur rendue au robot, aucun jeu partiel (try/catch existant d'api/_compta_faits_releves.js, non changé) ; FEC N-1 de plus de 200 000 faits : la tranche lève une erreur (_faits.js), rien n'est coupé en silence (relecture 3, FAIBLE 4 : blocage trop large, dans « reste ») ; non rejoué en panne réelle dans ce lot.",
+      "donnee_absente": "Jeu liasse de l'exercice absent : « jeu liasse-fci de l'exercice absent », jamais la liasse N-1 (L2, OD4, R5) ; jeu des factures absent ou incomplet : aucune étape C (V8) ; FEC N-1 absent ou client introuvable : « lien à confirmer : pièces de l'exercice précédent du client non lues » (V3, R6) ; liste des tiers absente : toute la famille 15 à prouver (A5) ; grand livre du cabinet non lu : raison actuelle gardée."
+    },
+    "tests": "npm test complet sur ffe68870 (3e relecture, 28/12/2026) : 11 491 tests, 11 239 verts, 0 échec, 252 sautés (vraies données absentes de ce poste), sortie 0 ; tests/fci-32-5.test.js 39/39 ; pannes M1 à M8 et P1 à P5 essayées par les relectures dans des copies détachées, chacune prise par son test.",
+    "retour_arriere": "git revert des commits de code du lot, avec sa propre fiche (CLAUDE.md, lot 15a) : versions ca3-entite et banque-entite redescendues, le prochain passage du robot réécrit les jeux classement, documents-<e>-achats et tva ; config/classement-entites.json revient (tiers hors fournisseurs, textes OD) ; aucune donnée de base modifiée par le lot.",
+    "controle_en_ligne": "Après la mise en ligne et le passage FCI 2025 du robot, lire en SELECT seulement, sans rien modifier ni envoyer, le jeu jeu:tva-fci:2025 de version ca3-entite-7. Attendus : cases 374 et 378 de la liasse lues et comparées (écart appli − liasse chiffré) ; plus aucune raison « lot suivant » ni « décision de Franck » ; statut de la déductible au plus « a-comparer », jamais « prouvée » ; les 4 débits d'achats des 03/06, 18/06, 21/07 et 16/09 selon le rangement du jeu documents-fci-achats 2025 : reliés si ce jeu porte les noms à voir (noms_a_voir_noms), sinon « à prouver » avec « fichier à voir sans tiers unique reconnu » ; les deux encaissements des 28/05 et 02/06 en « lien à confirmer »."
+  },
+  "reste": [
+    "MOYEN 1 (relectures 2 et 3, hérité de la base, lot FCI-31d-2) : étape B (compta/faits/ventes-entite.js:147-162) relie au reste dû d'une facture touchée par A sans voir une facture non touchée du même client au même TTC ; hors lot ; à corriger : refuser le lien B quand etapeC.factures a ce TTC pour ce client.",
+    "MOYEN 2 (relectures 2 et 3, créé par ce lot) : client reconnu par égalité exacte des mots (ventes-entite.js:190-192) ; « Client Alpha » et « Client Alpha SAS » au même TTC : lien C vers le premier ; à durcir : compter comme concurrente toute facture dont les mots du client contiennent ceux du libellé ou y sont contenus.",
+    "FAIBLE (relectures 2 et 3) : le solde N-1 du client ne lit que les comptes 411 (ventes-entite.js:89) ; une pièce ouverte au 416 ou au 4191 sur le même auxiliaire n'est pas vue.",
+    "FAIBLE (relecture 3) : un FEC N-1 de plus de 200 000 faits fait échouer tout le rangement du classement (api/_compta_faits_releves.js:174) au lieu de « pièces de l'exercice précédent non lues » ; aucun chiffre faux.",
+    "FAIBLE (relectures 2 et 3) : le texte regle du jeu classement (compta/faits/banque-entite.js:293) ne décrit ni l'étape C ni le jugement tiers par tiers des noms à voir.",
+    "FAIBLE (relectures 1, 2 et 3) : l'identifiant du projet de base de données est cité dans l'avis recopié de la fiche de lancement, figée ; à éviter dans les prochaines fiches."
+  ]
+}
