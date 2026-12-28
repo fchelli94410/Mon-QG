@@ -82,7 +82,7 @@ test('cg-1 (cas réel 1) : seules causes = banque reprise (contrôles vrais sauf
   for (const id of ids) assert.ok(e38(V).bloquantes_ids.includes(id), `panne : l'ancien texte reste bloquant (${id})`);
 });
 
-test('cg-2 (cas réel 2) : config réelle de l\'entité : banque cherchée et notée ; deux entrées 471 de l\'exercice 2025 ; l\'appel de l\'assureur a des candidats non lus (G1) : aucune ref, ligne bloquante avec sa raison', () => {
+test('cg-2 (cas réel 2) : config réelle de l\'entité : banque cherchée et notée ; deux entrées 471 de l\'exercice 2025, chacune cherchée et notée (recherche de l\'assureur finie : appel trouvé, contrat au nom du gérant, décision de rémunération de l\'exercice non trouvée, G2) : les deux lignes ont leur pièce, aucune « recherche non notée »', () => {
   const F = journalDe('FCI');
   assert.equal(rechercheNotee(F.banque_cabinet.recherche), true);
   assert.ok(texteLeve(F.banque_cabinet));
@@ -91,18 +91,25 @@ test('cg-2 (cas réel 2) : config réelle de l\'entité : banque cherchée et no
   assert.ok(E.every((/** @type {any} */ x) => x.exercice === 2025 && typeof x.regle === 'string' && typeof x.cas === 'string' && !/;/.test(x.papier)));
   const ids = E.map((/** @type {any} */ x) => LIASSE_ATTENTE.papiers.find((p) => (p.cas_piece_manque || []).includes(x.cas))?.id).sort();
   assert.deepEqual(ids, ['P-APPEL-ASSUREUR', 'P-DECOMPTE-DETTE']);
-  const nonNotees = E.filter((/** @type {any} */ x) => !rechercheNotee(x.recherche));
-  assert.equal(nonNotees.length, 1); assert.equal(nonNotees[0].cas, 'attente-appel-assureur');
-  assert.ok(!(nonNotees[0].recherche && nonNotees[0].recherche.ref), 'G1 : aucune ref tant qu\'un candidat n\'est pas lu');
-  // même réglage sur un journal inventé de 2025 : la ligne de l'assureur reste bloquante, la dette a sa pièce
+  // M5 : chaque entrée a sa recherche notée, ref = note sous /mnt/project-files/ ; aucun montant ni numéro dans le dépôt
+  for (const x of E) {
+    assert.equal(rechercheNotee(x.recherche), true, x.cas);
+    assert.match(x.recherche.ref, /^\/mnt\/project-files\/\S+\.md$/, x.cas);
+    assert.doesNotMatch(x.papier, /\d/, `aucun montant ni n° dans le papier (${x.cas})`);
+  }
+  // G2 : la ligne de l'assureur attend la décision de rémunération de l'exercice, avec l'appel, dans un seul papier nommé
+  const A = E.find((/** @type {any} */ x) => x.cas === 'attente-appel-assureur');
+  assert.match(A.papier, /décision de rémunération de l'exercice/);
+  assert.match(A.papier, /appel de cotisation/);
+  // même réglage sur un journal inventé de 2025 : les deux lignes reçoivent leur pièce
   const cfg = { ...CFG, contreparties: { [E[0].regle]: ATT, [E[1].regle]: ATT }, compte_libelle: [{ regles: E.map((/** @type {any} */ x) => x.regle), noms: { 'NOM CONNU': '646001' } }], leve_attente: F.leve_attente };
   const r = journal(E.map((/** @type {any} */ x, /** @type {number} */ i) => lg(`l${i}`, x.regle, -1000 - i, 'Virement inventé', '2025-07-02')), cfg, 2025);
   const k = E.findIndex((/** @type {any} */ x) => x.cas === 'attente-appel-assureur');
-  assert.equal(ecr(r, `l${k}`).pieceManque, undefined);
-  assert.match(jambe(r, `l${k}`).raison, /\(recherche non notée\)$/);
+  assert.equal(ecr(r, `l${k}`).pieceManque.cas, 'attente-appel-assureur');
+  assert.doesNotMatch(jambe(r, `l${k}`).raison, /recherche non notée/);
   assert.equal(ecr(r, `l${1 - k}`).pieceManque.cas, 'attente-decompte-dette');
   const L = liasse({ ...jeu(r), an: 2025 }, { ...CFGL, leve_attente: F.leve_attente });
-  assert.ok(e38(L).segments_hors_liste.some((x) => /recherche non notée/.test(x)));
+  assert.ok(!e38(L).segments_hors_liste.some((x) => /recherche non notée/.test(x)));
 });
 
 test('cg-3 (piège) : pièce nommée sans recherche notée (absente, vide, date mal formée) : « (recherche non notée) » hors liste, bloquante ; banque et compte d\'attente', () => {
