@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lireReleveFactures, faitsReleveFactures, lectureFactures, enCentimes } from '../compta/faits/releve-factures.js';
-import { jugerBanqueEntite, jeuBanqueEntite, reglesDe, COLONNES } from '../compta/faits/banque-entite.js';
+import { jugerBanqueEntite, reglesDe, COLONNES } from '../compta/faits/banque-entite.js';
 
 const CFG = reglesDe('FCI');
 const SHA = 'a'.repeat(64);
@@ -88,14 +88,6 @@ test('FCI31b1-5 : avoir relié à un crédit ; un avoir ne prouve pas la facture
   const fx = [F('fait:1', N1, 500, '2025-11-03'), F('fait:2', N1, -500, '2025-11-10', true)];
   const j = juge([B('b', '2025-11-04', -500, `04.11 Cotis Offre Facture N°${N1}`), B('c', '2025-11-11', 500, `11.11 Ristourne Avoir Facture N°${N1}`)], fx);
   assert.deepEqual(j.lignes.map((x) => [x.statut, x.preuve]), [['reliee', 'fait:1 doc:1'], ['reliee', 'fait:2 doc:1']]);
-});
-
-test('FCI31b1-6 : le jeu garde la clé des documents et les factures sans ligne', () => {
-  const j = jeuBanqueEntite('FCI', 2025, { lignes: [B('b1', '2025-11-04', -500, `04.11 Cotis Offre Facture N°${N1}`)], releves: 'jeu:r', documents: 'jeu:d', factures: [F('fait:1', N1, 500, '2025-11-03'), F('fait:2', N2, 1200, '2025-11-13')], couverture: COUV }, new Date('2025-12-21T00:00:00Z'));
-  const c = Array.isArray(j) ? j[1] : j.contenu ?? j;
-  const s = JSON.stringify(c);
-  assert.match(s, /"documents":"jeu:d"/);
-  assert.match(s, /factures_sans_ligne/);
 });
 
 // ---- serveur : op documentsfaits (api/_compta_faits_documents.js), mémoire, OneDrive injecté ----

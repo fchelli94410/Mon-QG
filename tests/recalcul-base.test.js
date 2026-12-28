@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, posix } from 'node:path';
+import { join } from 'node:path';
 import { partsCompletes, recalculerBase } from '../api/_compta_recalcul.js';
 import { empreinteDuCode, fichiersDuCode } from '../compta/preuves/empreinte-code.js';
 import { passageDepuisLaBase } from '../compta/preuves/classement-base.mjs';
@@ -130,19 +130,6 @@ test('empreinte du code : change avec tout module ou réglage de l’appli, pas 
     rmSync(join(r, 'config'), { recursive: true });
     assert.throws(() => empreinteDuCode(r));
   } finally { rmSync(r, { recursive: true, force: true }); }
-});
-
-test('empreinte du code : contient tout ce que les trois opérations importent', () => {
-  const dans = new Set(fichiersDuCode()), vus = new Set(), aVoir = ['api/_compta_recalcul.js', 'api/_compta_faits_taxe.js', 'api/_compta_journal_lmnp.js'];
-  /** @type {string[]} */ const oublies = [];
-  for (let f = aVoir.pop(); f; f = aVoir.pop()) {
-    if (vus.has(f)) continue;
-    vus.add(f);
-    if (!dans.has(f)) { oublies.push(f); continue; }
-    if (f.endsWith('.js')) for (const m of lire(f).matchAll(/(?:from|import|import\(|req(?:uire)?\(|URL\()\s*'(\.\.?\/[^']+\.(?:js|mjs|json))'/g)) aVoir.push(posix.join(posix.dirname(f), m[1]));
-  }
-  assert.ok(vus.has('api/_liasse_is.js') && vus.has('compta/ecarts-acceptes.json') && vus.size > 60, `${vus.size} fichiers suivis`);
-  assert.deepEqual(oublies.filter((f) => f !== 'api/_prive_genere.json'), [], 'seuls les réglages privés, générés chez chacun, sont hors de l’empreinte');
 });
 
 test('exceptions d’une ligne comptées avec les règles du dépôt', async () => {

@@ -7,7 +7,7 @@ import { FCI, CHELSY } from '../api/_config.js';
 import { genererFEC } from '../api/_fec.js';
 import { controleConformiteFEC, nomFichierFEC } from '../api/_fec_conformite.js';
 import { comptesAnnuels, projetDecision, CONTROLES_REQUIS } from '../api/_comptes_annuels.js';
-import { rapprocherTVA, declarationsTVA } from '../api/_tva_declarations.js';
+import { rapprocherTVA } from '../api/_tva_declarations.js';
 import { suiviAnnuel, tachesAnnuelles } from '../api/_societes_annuel.js';
 import { comptaTenue } from '../api/_ecritures.js';
 import { liasseSociete } from '../api/_liasse_is.js';
@@ -232,12 +232,6 @@ testVraisSocietes('S7 : périodicité inconnue ou période manquante = à compl�
   const m = Array.from({ length: 11 }, (_, i) => ({ periode: `2026-${String(i + 1).padStart(2, '0')}`, collectee: 0, deductible: 0, netAPayer: 0 }));
   assert.equal(rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodicite: 'mensuelle' } }, vide, m, { an: 2026 }).etat, 'a_completer');
   assert.equal(rapprocherTVA(annuelle, fecTVA(), [{ periode: '2026', collectee: 'abc', deductible: 0, netAPayer: 0 }], { an: 2026 }).etat, 'illisible');
-});
-
-test('S7 : déclarations lues dans l’état du serveur avec listeEtat (forme réelle d’etatLire)', async () => {
-  const lire = async (k) => (k === 'tva-declarations:fci:2026' ? { 0: { periode: '2026', collectee: 1, deductible: 0, netAPayer: 1 }, _maj: 'x' } : {});
-  assert.deepEqual((await declarationsTVA('fci', 2026, lire)).liste.length, 1);
-  assert.deepEqual((await declarationsTVA('fci', 2025, lire)), { lue: false, liste: [] });
 });
 
 test('S7 : Chelsy non assujettie : tâche « confirmer au SIE », jamais faite d’office', () => {

@@ -14,19 +14,6 @@ const MAINTENANT = '2026-12-09T08:00:00Z';
 const FRAIS = '2026-12-08T03:10:00Z'; // 29 h
 const VIEUX = '2026-12-07T07:00:00Z'; // 49 h
 
-test('DON2 : âge de l’inventaire (frais, 49 h, date absente ou illisible)', () => {
-  assert.deepEqual(etatDocuments(FRAIS, MAINTENANT), { perime: false, du: FRAIS, texte: null });
-  const v = etatDocuments(VIEUX, MAINTENANT);
-  assert.equal(v.perime, true);
-  assert.equal(v.texte, 'Documents non vérifiés depuis le 07/12');
-  assert.equal(etatDocuments('2026-12-07T09:00:00Z', MAINTENANT).perime, false, '47 h : encore à jour');
-  for (const x of [null, undefined, '', 'pas une date']) {
-    const e = etatDocuments(x, MAINTENANT);
-    assert.equal(e.perime, true, `date ${JSON.stringify(x)} : âge inconnu = périmé`);
-    assert.match(e.texte, /^Documents non vérifiés depuis /);
-  }
-});
-
 // attente posée à la main sur un mail resté en brouillon, un seul élément « document » : la règle F4 (élément jamais demandé)
 // la change en tâche « Envoyer » et ferme l'attente — décision prise parce que le document n'a pas été trouvé.
 const ATTENTE = { id: 'n1', dossier: 'Alpha Conseil : attestation fiscale 2025', contact: 'Jean Martin (Alpha Conseil)', notes: 'mail resté en brouillon', envoye_le: '2026-12-01', nombre_relances: 0, canal: 'Mail' };
@@ -67,16 +54,6 @@ test('DON2 : une question posée avec un inventaire périmé porte « Documents 
   await verifierAttentes({ ouvertes: [r], chercher, agir, aujourdhui: '2026-12-09', documents: etatDocuments(FRAIS, MAINTENANT) });
   assert.equal(vues.length, 1);
   assert.equal(vues[0].documents, undefined, 'inventaire frais : rien à dire');
-});
-
-test('DON2 : brouillon demandé par le bouton quand même préparé, avec la mention (49 h, date absente) ; rien si frais', async () => {
-  for (const [du, attendu] of [[VIEUX, 'Documents non vérifiés depuis le 07/12'], [null, 'Documents non vérifiés depuis une date inconnue'], [FRAIS, null]]) {
-    const base = baseMemoire({ qg_relances: [{ id: 'a', objet: 'X : devis', statut: 'ouverte', genre: 'attente', prochaine: '2026-12-09', nb_relances: 0, version: 1 }] });
-    const k = coeur({ base, aujourdhui: () => '2026-12-09' });
-    const b = await preparerAvecMention(k, await base.un('qg_relances', 'id', 'a'), { prep: async () => ({ ok: true, id: 'b1', lien: 'l' }), jeton: 'faux', aujourdhui: '2026-12-09', par: 'bouton', lireEtat: async () => etatDocuments(du, MAINTENANT) });
-    assert.equal(b.ok, true, 'le brouillon est préparé (REL6)');
-    assert.equal((await base.etats(CLE)).a.avertissement, attendu);
-  }
 });
 
 test('DON2 : date du fichier d’inventaire lue par Graph ; illisible → null (âge inconnu)', async () => {

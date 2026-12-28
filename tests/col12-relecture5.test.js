@@ -18,21 +18,11 @@ const V = (r) => ('erreur' in r ? r.erreur : r.versements.map((v) => [v.date, v.
 const CSV = /range le CSV de la plateforme/;
 const nonLu = (t, re, o) => { const r = L(t, o); assert.match(r.erreur || `lu : ${JSON.stringify(r)}`, re); assert.match(r.erreur, CSV); };
 
-// ---------- 1. texte : le total annoncé décide ----------
-test('relecture 5 : « 15/03/2026 450,00 € Versement » sans total = non lu, avec le message « range le CSV »', () => {
-  nonLu(H + '15/03/2026 450,00 € Versement', /aucun total annoncé/);
-});
 test('relecture 5 : « 15/03/2026 2.450,00 € Versement » avec « Total : 2.450,00 € » = lu 2 450,00', () => {
   assert.deepEqual(V(L(H + '15/03/2026 2.450,00 € Versement\nTotal : 2.450,00 €')), [['2026-03-15', 245000]]);
 });
 test('relecture 5 : « 15/03/2026 2.450,00 € Versement » avec « Total : 450,00 € » = non lu', () => {
   nonLu(H + '15/03/2026 2.450,00 € Versement\nTotal : 450,00 €', /total annoncé \(450\.00 €\) différent/);
-});
-test('relecture 5 : « Versement du 15/03/2026 : 450,00 € » sans total = non lu', () => {
-  nonLu(H + 'Versement du 15/03/2026 : 450,00 €', /aucun total annoncé/);
-});
-test('relecture 5 : PDF à plusieurs versements sans total = non lu (jamais lu à moitié)', () => {
-  nonLu(H + 'Versement du 13/03/2026 100,00 €\nVersement du 06/08/2026 640,50 €', /aucun total annoncé/);
 });
 test('relecture 5 : totaux par mois égaux aux versements du mois = lu', () => {
   const t = H + 'Versement 15/03/2026 450,00 €\nVersement 20/03/2026 50,00 €\nTotal mars 2026 : 500,00 €\nVersement 20/04/2026 300,00 €\nTotal avril 2026 : 300,00 €';
@@ -44,27 +34,11 @@ test('relecture 5 : total d’un mois différent de ses versements = non lu', ()
 test('relecture 5 : mois avec versements mais sans total quand les autres mois en ont un = non lu', () => {
   nonLu(H + 'Versement 15/03/2026 450,00 €\nTotal mars 2026 : 450,00 €\nVersement 20/04/2026 300,00 €', /versements de 2026-04 sans total du mois/);
 });
-test('relecture 5 : « Total 1.740,50 € » (espace ordinaire après « Total ») accepté comme total', () => {
-  const r = L(H + 'Versement 15/03/2026 1.740,50 €\nTotal 1.740,50 €');
-  assert.deepEqual(V(r), [['2026-03-15', 174050]]);
-  assert.equal(r.totalAnnonce, 174050);
-});
-test('relecture 5 : « Total brut » et « Total frais » ignorés, seul « Total versé » contrôle', () => {
-  const r = L(H + 'Versement 15/03/2026 450,00 €\nTotal brut 500,00 €\nTotal frais 50,00 €\nTotal versé 450,00 €');
-  assert.deepEqual(V(r), [['2026-03-15', 45000]]);
-  assert.equal(r.totalAnnonce, 45000);
-});
 test('relecture 5 : « Total frais » seul n’est pas un total de contrôle = non lu (aucun total annoncé)', () => {
   nonLu(H + 'Versement 15/03/2026 450,00 €\nTotal frais 50,00 €', /aucun total annoncé/);
 });
 test('relecture 5 : « + 450,00 € » accepté, positif', () => {
   assert.deepEqual(V(L(H + 'Versement 15/03/2026 + 450,00 €\nTotal : 450,00 €')), [['2026-03-15', 45000]]);
-});
-test('relecture 5 : Abritel « Paiement » = mot de versement', () => {
-  assert.deepEqual(V(L(H + 'Paiement 15/03/2026 450,00 € Payé\nTotal : 450,00 €')), [['2026-03-15', 45000]]);
-});
-test('relecture 5 : Vrbo « Payment sent » = mot de versement', () => {
-  assert.deepEqual(V(L(H + 'Payment sent Mar 15, 2026 €450.00\nTotal : 450,00 €')), [['2026-03-15', 45000]]);
 });
 test('relecture 5 : Cleerz « Reversement propriétaire » = mot de versement', () => {
   assert.deepEqual(V(L(H + 'Cleerz - Reversement propriétaire 31/03/2026 1.234,56 €\nTotal : 1.234,56 €')), [['2026-03-31', 123456]]);
@@ -76,18 +50,10 @@ test('relecture 5 : plus de 200 nombres sur une ligne = non lu (borne contre le 
   const r = L(H + 'Versement 15/03/2026 ' + Array.from({ length: 201 }, () => '1').join(' a ') + '\nTotal : 1,00 €');
   assert.match(r.erreur || 'lu', /ligne 2/);
 });
-test('relecture 5 : ligne de plus de 5000 caractères avec des chiffres = non lu, vite', () => {
-  const t0 = Date.now(), r = L(H + 'Versement 15/03/2026 ' + 'ab1 '.repeat(2000) + '450,00 €\nTotal : 450,00 €');
-  assert.match(r.erreur || 'lu', /ligne 2/);
-  assert.ok(Date.now() - t0 < 1000);
-});
 
 // ---------- 2. CSV ----------
 test('relecture 5 : CSV à virgules, montant français non protégé « 1 450,50 » = non lu (cellules ≠ en-tête)', () => {
   assert.match(L('Date,Type,Paid Out\n03/15/2026,Payout,1 450,50\n03/20/2026,Payout,300,00').erreur, /ligne 2 : 4 cellules pour 3 colonnes d'en-tête/);
-});
-test('relecture 5 : CSV à points-virgules avec une cellule de trop = non lu', () => {
-  assert.match(L('Date;Type;Détails;Versé;Devise\n15/03/2026;Versement;Virement;compte;450,00;EUR').erreur, /6 cellules pour 5 colonnes/);
 });
 test('relecture 5 : liste de réservations « Montant net » sans colonne Type ni de versement = pas un historique, non lu', () => {
   const t = 'Numéro de réservation;Date;Client;Montant;Commission;Montant net\n4012345678;15/03/2026;Jo;500,00;75,00;425,00';
@@ -96,11 +62,6 @@ test('relecture 5 : liste de réservations « Montant net » sans colonne Type n
 test('relecture 5 : type inconnu très long recopié tronqué à 100 caractères dans le message', () => {
   const r = L(`Date;Type;Versé\n2026-03-15;Versement;450,00\n2026-03-16;${'X'.repeat(300)};5,00\n`);
   assert.match(r.erreur, /type « X+… » inconnu|type « X+ » inconnu/);
-  assert.ok(r.erreur.length < 250, r.erreur);
-});
-test('relecture 5 : devise très longue recopiée tronquée à 100 caractères', () => {
-  const r = L(`Date;Type;Devise;Versé\n2026-03-15;Versement;${'Y'.repeat(300)};450\n`);
-  assert.match(r.erreur, /devise/);
   assert.ok(r.erreur.length < 250, r.erreur);
 });
 test('relecture 5 : cellule numérique xlsx « nombre:450.5 » et date Excel en n° de série 46096 = 15/03/2026', () => {

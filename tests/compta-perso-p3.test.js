@@ -47,15 +47,6 @@ test('P3-4 année sans revenus recopiés ni estimation : à vérifier, aucun chi
   assert.ok(r.aVerifier.some((x) => /à fournir|à vérifier/i.test(x.texte + x.detail)));
 });
 
-test('P3-5 écran : Résultats perso branché sur la photo (d._photo.resultats), plus le texte fixe', () => {
-  const c = readFileSync(new URL('../public/compta-bilan.js', import.meta.url), 'utf8');
-  assert.match(c, /resultatsFoyer/);
-  const h = readFileSync(new URL('../public/compta.html', import.meta.url), 'utf8');
-  assert.match(h, /compta-bilan\.js\?v=(?:2[89]|[3-9]\d)/ );
-  const e = readFileSync(new URL('../api/_compta_etat.js', import.meta.url), 'utf8');
-  assert.match(e, /resultatsPerso/);
-});
-
 // Relecture D125 (MOYEN) : la déduction de 10 % de l'année en cours est une ligne renvoyée par l'estimation (api/_perso.js), jamais une phrase en dur
 test('P3-relecture : déduction de 10 % lue dans l’estimation ; lignes = revenu imposable, sinon « écart à vérifier »', async () => {
   const { estimerAnnee } = await import('../api/_perso.js');

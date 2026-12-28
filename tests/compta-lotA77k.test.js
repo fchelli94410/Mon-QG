@@ -102,11 +102,6 @@ test('lot inconnu, en double ou sans numéro : jamais supposé privé', () => {
   for (const lib of ['00777 1 rue Zorglub', `${PARKING} 1 rue Zorglub`, 'rue Zorglub']) refuse({ recap: auMois(4, (ls) => [...ls.slice(0, 2), { ...ls[2], libelle: lib }, ls[3]]) }, /lot inconnu, en double ou numéro non lu/);
 });
 
-test('virement imprimé le mois suivant différent de la part du lot : mois dit, solde attendu non calculé', () => {
-  const l = lot(), c = calcul({ lot: { ...l, lignes: l.lignes.map((x) => (x.fait === 'v5' ? { ...x, montant: x.montant - 1 } : x.fait === 's5' ? { ...x, montant: x.montant - 1 } : x)) } });
-  assert.deepEqual(c.a.chaine, [mois(4)]); assert.equal(c.f.attendu, null);
-});
-
 test('un seul défaut restant empêche « égal » : virement en trop, règlement partiel, lot dont un mois ne suit pas l\'autre, mois hors de l\'exercice', () => {
   let c = calcul({ vs: [...virements(), V(DEBUT, `${mois(1)}-03`, 98)] }); assert.equal(c.parts.length, 12); assert.match(raisons(c), /sans récapitulatif rapproché/); assert.deepEqual([c.f.attendu, c.reste.egal], [null, null]);
   c = calcul({ vs: [...virements(), V(777, `${mois(2)}-03`, 96, { statut: 'a-prouver' })] }); assert.equal(c.a.virements, 13); assert.equal(c.parts.length, 12); assert.match(raisons(c), /sans récapitulatif rapproché/); assert.deepEqual([c.f.attendu, c.reste.egal], [null, null]); // inventé

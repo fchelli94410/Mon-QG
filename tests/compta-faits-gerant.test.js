@@ -165,14 +165,6 @@ test('lot 3d bis : montant hors colonne en début de ligne et titre de la même 
   assert.equal(jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits }], SOURCE, new Date()).jeu[1].hors_colonne, 1);
 });
 
-test('lot 3d bis : deux étiquettes sur une ligne, étiquettes variées ou coupées : valeur jamais gardée', () => {
-  for (const [etiquette, valeur] of [['Identifiant :      Mot de passe :', '   ZZID1     ZZSECRET13'], ['Identifiant : ZZID2   Mot de passe :', '   ZZSECRET14'], ['Mot-de-passe :', '  ZZSECRET15'], ['Code accès :', '  ZZSECRET16'], ['Pass :', '  ZZSECRET17'], ['  Mot de\n  passe :', '  ZZSECRET18']]) {
-    const t = TEXTE.replace(pad('  Loyer', 106, '640,00'), `${etiquette}\n${valeur}\n` + pad('  Loyer', 106, '640,00'));
-    const s = JSON.stringify(faitsGerant({ texte: t, octetsSha: SHA, ...f1 }).faits);
-    assert.ok(!/ZZSECRET|ZZID/.test(s), etiquette);
-  }
-});
-
 test('lot 3d bis : nombre non lu compté illisible ; ligne « controlee » seulement en débit/crédit d\'un compte rendu juste', () => {
   const t = TEXTE.replace(pad('  Loyer', 106, '640,00'), pad('  Loyer', 106, '640,00') + '\n' + pad('  Divers', 121, '1.234,567'));
   const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: t, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];

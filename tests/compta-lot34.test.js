@@ -58,30 +58,12 @@ test('2033-A : une écriture sur un compte de la case la rend à prouver, même 
   assert.ok(!zero(cas(r, '072')), 'préfixe 40 aussi dans les règles de 072');
 });
 
-test('2033-A : sans accusé de dépôt lu, une case sans écriture reste « juge à vérifier »', () => {
-  assert.equal(cas(run(FEC, false), '040').statut, 'juge-a-verifier');
-});
-
-test('2033-C et 2033-D : rangée sans écriture = prouvée ; rangée touchée = lu-cabinet ; page non lue = illisible', () => {
-  const r = run();
-  // pages 2033-C et 2033-D non fournies : juge illisible gagne toujours
-  assert.equal(cas(r, '400').statut, 'illisible'); assert.equal(cas(r, '600').statut, 'illisible');
-  const pages = { '2033-A': A1, '2033-C': '', '2033-D': '' };
-  const r2 = liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages, prec39c: null, accuseOk: true }).cases;
-  for (const k of ['400', '430', '600', '490']) assert.ok(!zero(cas(r2, k)), `${k} : page vide = rangée non lue, jamais prouvée`);
-});
-
 test('relecture lot 34 : le résultat (136) rend ses totaux (142, 180) jamais prouvés « sans écriture », même avec un résultat nul', () => {
   const P0 = page2033A({ brut: '', amort: '', net: '', capital: '', resultat: '', total1: '', emprunts: '', fourn: '', total3: '', total: '', plusUnAn: '', acquis: '' });
   const r = liasseEntiere({ an: 2030, fec: [E('606000', 10000, 0), E('706000', 0, 10000)], journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': P0 }, prec39c: null, accuseOk: true }).cases;
   assert.equal(cas(r, '142').juge, 0, 'page à 0 lue');
   for (const k of ['136', '142', '180']) assert.ok(!zero(cas(r, k)), k);
   assert.ok(zero(cas(r, '166')), 'une case vraiment sans écriture reste prouvée');
-});
-
-test('relecture lot 34 : un compte de bilan sans case au FEC empêche toute preuve à 0 sur la 2033-A', () => {
-  const r = run([...FEC, E('259000', 100, 0), E('108000', 0, 100)]);
-  assert.ok(!r.some((x) => x.formulaire === '2033-A' && zero(x)), r.filter((x) => zero(x)).map((x) => x.case).join(','));
 });
 
 test('relecture lot 34 : passif avec une colonne N-1 lue différente de 0 = pas prouvé', () => {

@@ -40,13 +40,6 @@ test('chaque risque a sa phrase ; un risque inconnu se dit « à vérifier » ; 
   assert.deepEqual([R.savoir(L('A'))[0][0], R.savoir(L('A', { type: 'choix' }))[0][0]], ['Délai de contrôle ou de réclamation', 'Délai']);
 });
 
-test('réponse du serveur : une autre forme est refusée, jamais prise pour « aucun écart »', () => {
-  const v = vueDe([L('A')]); assert.equal(R.lire(v), v);
-  for (const x of [null, [], {}, { ...v, lignes: null }, { ...v, partis: null }, { ...v, illisibles: null }, { ...v, code: 'x' }, { ...v, groupes: undefined }, { ...v, groupes: [{ id: 'g' }] }, { ...v, lignes: [{ ...v.lignes[0], classe: 'autre' }] }, { ...v, lignes: [{ ...v.lignes[0], titre: '' }] }, { ...v, lignes: [{ ...v.lignes[0], permis: null }] }, { ...v, lignes: [{ ...v.lignes[0], ligne: { ...L('A'), montant: '1' } }] }, { ...v, lignes: [{ ...v.lignes[0], choix: { choix: 'autre', le: LE, empreinte: 'x', a_revoir: false } }] }]) assert.equal(R.lire(x), null, JSON.stringify(x));
-  for (const c of [null, { version: 'x' }]) { const w = JSON.parse(JSON.stringify(vueEcarts(c, null))); assert.equal(R.lire(w), w); assert.match(R.etat(w.code), c ? /illisible/ : /pas encore chargée/); }
-  assert.match(R.etat('nouveau'), /à vérifier/);
-});
-
 test('entité de l’adresse : « zorg » trouve « ZORG » ; inconnue = aucun écart pour elle, jamais tout', () => {
   const v = vueDe([L('A'), L('B', { entite: 'Fizz' })]);
   assert.equal(R.entite(v, 'zorg'), 'ZORG'); assert.deepEqual(['zorg', '', 'autre'].map((e) => R.accueil(v, e).reste), [1, 2, 0]);

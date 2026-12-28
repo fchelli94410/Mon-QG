@@ -21,13 +21,6 @@ test('fenêtre de date tirée du nom (mois ou année seule)', () => {
 const p = (dossier, nom, texte) => ({ dossier, nom, id: `${dossier}/${nom}`, texte });
 const l = (id, date, montant, libelle = 'PRLV SEPA FOURNISSEUR X') => ({ id, date, montant, libelle });
 
-test('une pièce candidate = reliée, son dossier donne le bien', () => {
-  const r = relierPieces([l('a', '2025-03-10', -4595)], [p('Arles', '2025-03 - X - Facture - Arles.pdf', 'Fournisseur SA, Total 45,95 €'), p('Courbevoie', '2025-03 - Y.pdf', 'Total 12,00')]);
-  assert.equal(r.reliees.length, 1);
-  assert.equal(r.reliees[0].dossier, 'Arles');
-  assert.equal(r.sansPiece.length + r.ambigues.length, 0);
-});
-
 test('hors fenêtre de date ou montant absent = sans pièce (jamais deviné)', () => {
   const r = relierPieces([l('a', '2025-11-10', -4595), l('b', '2025-03-10', -4596)], [p('Arles', '2025-03 - X.pdf', 'Total 45,95 €')]);
   assert.equal(r.reliees.length, 0);

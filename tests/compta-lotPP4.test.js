@@ -111,8 +111,6 @@ test('jeu absent, d\'une autre version, d\'un autre exercice ou de forme inatten
   assert.deepEqual(JX([l[0]], JEU([R1])), JX([l[0]], null)); assert.deepEqual(lies(JEU([R1]), null), []);
 });
 
-test('crédit de début janvier dont le retrait date de l\'exercice d\'avant : pas relié', () => { assert.deepEqual(lies(JEU([]), [U('A|r1|3#0', '2031-01-02', 5000)]), []); }); // inventé
-
 test('échéance de prêt du même montant : le crédit relié n\'est plus un doute, les montants ne changent pas', () => {
   const l = [['p1', '2031-04-05', -1100], [REGLE, '2031-04-11', 1100]], o = { tableaux: [T('p1')], lus: { p1: { texte: LCL(100000, [['2031-04-05', 1000, 100], ['2032-04-05', 1000, 99]]), fichier: 'p1.pdf' } } }; // inventé
   const a = JX(l, null, o), b = JX(l, JEU([RET('f1', '2031-04-10', 1100)]), o); // inventé

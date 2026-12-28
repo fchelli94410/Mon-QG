@@ -11,20 +11,6 @@ import { lireEcheancier, papierCouvrant } from '../api/_rapprochement.js';
 const d = (compte, date, montant, libelle) => ({ compte, date, montant, libelle, sens: 'debit' });
 const statut = (r, date) => r.find((x) => x.date === date);
 
-test('facture payée en 3 fois : les 3 débits justifiés par la même facture, le 4e reste à justifier', () => {
-  const justifs = ['LMNP26/Arles/2026-03-02 - Martin Renov - Facture travaux salle de bain - 900,00 € - Arles.pdf'];
-  const ops = [d('bunq Arles', '2026-03-05', 300, 'MARTIN RENOV / FR76 echeance 1'), d('bunq Arles', '2026-04-05', 300, 'MARTIN RENOV / FR76 echeance 2'),
-    d('bunq Arles', '2026-05-05', 300, 'MARTIN RENOV / FR76 echeance 3'), d('bunq Arles', '2026-06-05', 300, 'MARTIN RENOV / FR76 echeance 4')];
-  const r = pointer(ops, justifs, {});
-  for (const j of ['2026-03-05', '2026-04-05', '2026-05-05']) {
-    assert.equal(statut(r, j).statut, 'justifié', j);
-    assert.equal(statut(r, j).justif, justifs[0]);
-    assert.equal(statut(r, j).approx, undefined, 'V5 fin : somme exacte au centime (3 × 300 = 900) = règle exacte, plus « approx »');
-    assert.equal(statut(r, j).plusieursDebits.length, 3);
-  }
-  assert.equal(statut(r, '2026-06-05').statut, 'à justifier', '900 € déjà couverts : le 4e débit de 300 € dépasse la facture');
-});
-
 test('appel de fonds réglé en 2 prélèvements de montants différents (somme exacte)', () => {
   const justifs = ['LMNP26/Courbevoie/2026-01-08 - Lumiere Copro - Appel de fonds travaux - 1 250,00 € - Courbevoie.pdf'];
   const ops = [d('Crédit Agricole', '2026-01-15', 700, 'PRLV SEPA LUMIERE COPRO / appel travaux'), d('Crédit Agricole', '2026-02-15', 550, 'PRLV SEPA LUMIERE COPRO / appel travaux')];

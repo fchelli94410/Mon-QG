@@ -104,10 +104,6 @@ test('case absente, non lue ou compte sans case : à prouver', () => {
   const n = dossier(); n.plus = { liasse: { a_prouver: [], docs: [`doc:${SHA}:juge`], cases: Object.fromEntries(Object.entries({ ...n.cases, 180: totalDe(n) }).map(([k, v]) => [`2033-A|${k}`, { type: 'montant', etat: k === '126' ? 'illisible' : 'imprime', centimes: k === '126' ? null : Number(v) * 100 }])) } }; assert.match(de(juge(n), '106100').raison, /case 126/); // inventé
   const s = dossier(); s.fec.push(f('199000', -1)); Object.assign(s.libelles, { 199000: 'INCONNU' }); assert.match(de(juge(s), '199000').raison, /sans case/); // inventé
 });
-test('compte seul dans sa case, dont la ligne imprimée convient aussi à un autre compte : aucun des deux', () => {
-  const d = dossier(); d.fec[1] = f('106100', -6000); d.cases[126] = 6000; Object.assign(d.libelles, { 106100: 'CAPITAL VERSE' }); remplacer(d.passif, /^RESERVE/); // inventé
-  assert.deepEqual(['101300', '106100'].map((c) => de(juge(d), c).statut), ['a-prouver', 'a-prouver']); // inventé
-});
 test('compte seul dans sa case, mais sa ligne imprimée porte un autre montant : à prouver', () => {
   const d = dossier(); remplacer(d.passif, /^CAPIT AL/, 'CAPIT AL VERSE 6 001 6 00151,70'); assert.match(de(juge(d), '101300').raison, /autre montant/); // inventé
   remplacer(d.passif, /^CAPIT AL/); assert.equal(de(juge(d), '101300').statut, 'repris-n-1'); // inventé

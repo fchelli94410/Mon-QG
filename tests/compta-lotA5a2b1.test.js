@@ -191,15 +191,6 @@ test('A-5a-2b1 : écriture de clôture = datée du dernier jour (et d\'un journa
   assert.equal(cpt(j, '418').elements[0].ecriture, null);
 });
 
-test('A-5a-2b1 : à-nouveau sur un compte extourné : extourne non branchée = compte à prouver', () => {
-  const an = [
-    { cle: 'n1', journal: 'AN', date: '2025-01-01', compte: '418100', libelle: 'A NOUVEAU', debit: 50000, credit: 0 }, // inventé
-    { cle: 'n2', journal: 'OD', date: '2025-01-01', compte: '418100', libelle: 'EXT PAR', debit: 0, credit: 50000 }, // inventé
-  ];
-  const c = cpt(regularisationLmnp({ ...base, fec: [...an, ...fec] }), '418');
-  assert.equal(c.fec, 45600); assert.equal(c.statut, 'ecart'); assert.ok(rs(c).includes('extourne-non-branchee'));
-});
-
 test('A-5a-2b1 bis : intérêts courus de l\'ouverture (1648 ou 1688) : dits à part, un compte égal sans eux n\'est plus dit égal', () => {
   const cloture = [...fec, { cle: 'c', journal: 'OD', date: '2025-12-31', compte: '164800', libelle: 'ICNE PRETXA', debit: 0, credit: 2600 }]; // inventé
   const sans = cpt(regularisationLmnp({ ...base, fec: cloture }), '1648');

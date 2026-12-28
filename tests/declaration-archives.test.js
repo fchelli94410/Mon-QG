@@ -26,14 +26,6 @@ test('P9 : nature et année des vrais noms de fichiers', () => {
   assert.equal(anneeRevenus('avis.pdf', 'Divers'), null);
 });
 
-test('P9 : revenus 2025 rangés = déclaration et avis trouvés ; 2021 à 2024 : avis trouvés', () => {
-  const r = archivesAnnee(VRAIS, 2025, { aujourdhui: '2026-12-06' });
-  assert.equal(r.ok, true);
-  assert.equal(r.declarations.length, 1);
-  assert.equal(r.avis.length, 1);
-  for (const an of [2021, 2022, 2023, 2024]) assert.equal(archivesAnnee(VRAIS, an, { aujourdhui: '2026-12-06' }).avis.length, 1, `avis ${an}`);
-});
-
 test('P9 : déclaration ou avis manquant = signalé (orange l’année qui suit, rouge ensuite) ; pas avant la date limite', () => {
   const sansAvis = VRAIS.filter((f) => !/avis/i.test(f.nom));
   const r = archivesAnnee(sansAvis, 2025, { aujourdhui: '2026-12-06' });

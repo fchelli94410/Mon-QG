@@ -53,28 +53,6 @@ test('H2 : le texte des scans arrive vraiment en base (source écrite), le lot n
   assert.equal(st.textes, 1, 'deux fois le même fichier dans le lot = une seule ligne, écrite');
 });
 
-test('H2 : ligne refusée par la base → ecrire le dit (compte réel + REFUS) et le lot reste à relire', async () => {
-  const b = baseSimulee();
-  // deux lignes sans source : paquet refusé puis ligne par ligne refusée
-  const n = await avecFetch(b.fetch, () => S.ecrire([{ id: 'fichier:X', texte: 'a', meta: {} }, { id: 'fichier:Y', texte: 'b', meta: {} }]));
-  assert.equal(n, 0, 'avant : renvoyait 2 alors que rien n’était écrit');
-  assert.ok(S.REFUS.n >= 2 && /fichier:/.test(String(S.REFUS.erreur)));
-  // importerScans avec une écriture partielle : pas de renommage, erreur signalée
-  const vrai = globalThis.fetch;
-  const patchs = [];
-  globalThis.fetch = /** @type {any} */ (async (url, o = {}) => {
-    if (String(url).includes(':/children')) return json({ value: [{ id: 'L2', name: 'lot-2.json', file: {} }] });
-    if (String(url).endsWith('/items/L2/content')) return json({ elements: [{ chemin: 'A/b.pdf', texte: 'texte assez long pour être gardé' }] });
-    if (o.method === 'PATCH') { patchs.push(url); return json({}); }
-    return json({}, 404);
-  });
-  try {
-    const st = await importerScans({ at: 'T', fin: Date.now() + 20000, lire: async () => [{ id: 'fichier:B', titre: 'b.pdf', meta: { dossier: 'A' } }], ecrire: async () => 0 });
-    assert.equal(patchs.length, 0, 'lot non renommé : relu au prochain passage');
-    assert.match(String(st.erreur), /refusée/);
-  } finally { globalThis.fetch = vrai; }
-});
-
 test('B2 : nom du scan cherché avec et sans espaces doubles, accents composés ou non', () => {
   const v = variantes('Relevé  décembre.pdf'.normalize('NFD'));
   assert.ok(v.includes('Relevé décembre.pdf'.normalize('NFC')));

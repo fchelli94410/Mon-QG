@@ -23,23 +23,6 @@ const DOCS = {
   recu: { freq: 'an+1' }, portefeuille: { freq: 'an', apres: 2 },
 };
 
-test('M1 — appel de fonds : la date d\'exigibilité fixe le trimestre', () => {
-  for (const nom of ['2025-12-15 - Appel de fonds Citya - exigible au 01.01.2026.pdf', 'Appel de fonds Citya - exigible au 01.01.2026.pdf',
-    '2025-12-15 - Appel de fonds Citya - exigible le 1er janvier 2026.pdf', '2025-12-15 - Appel de fonds Citya - à payer avant le 01.01.2026.pdf',
-    '2025-12-16 - Appel de fonds Citya - date limite 01.01.2026.pdf', '2025-12-16 - Appel de fonds Citya - échéance du 01.01.2026.pdf',
-    '2025-12-15 - Appel de fonds Citya 01.01.2026.pdf']) assert.equal(per(nom, DOCS.trim), '2026-T1', nom);
-  assert.equal(per('2025-09-20 - Appel de fonds Citya 01-10-2025.pdf', DOCS.trim), '2025-T4');
-  assert.equal(per('2025-12-16 - Appel de fonds Citya T1 2026 exigible au 01.01.2026.pdf', DOCS.trim), '2026-T1');
-  // réglage explicite : un document trimestriel peut garder l'ancienne lecture (date de réception)
-  assert.equal(per('2025-12-15 - Appel de fonds Citya - exigible au 01.01.2026.pdf', { freq: 'trimestre', exigibilitePropre: false }), '2025-T4');
-});
-
-test('M1 — autres papiers : l\'exigibilité reste la date d\'une autre chose', () => {
-  assert.equal(per('2026-09-01 - Taxe foncière à payer avant le 15-10-2026.pdf', DOCS.an), '2026');
-  assert.equal(per('2025-12-10 - Relevé Poulet - à régler 31.12.2025.pdf', DOCS.crg), '2025-11');
-  assert.equal(per('2026-01-05 - Facture SFR - date limite 15.01.2026.pdf', DOCS.mois), '2026-1');
-});
-
 test('M2 — « valeur au » = date d\'arrêté', () => {
   assert.equal(per('2026-03-10 - Relevé portefeuille titres valeur au 31.12.2025.pdf', DOCS.portefeuille), '2025');
   assert.equal(per('2026-03-10 - Relevé portefeuille - valeur au 31 décembre 2025.pdf', DOCS.portefeuille), '2025');

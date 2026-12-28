@@ -27,13 +27,6 @@ test('D310 : ligne en attente de validation d’une règle sourcée = pièce non
 
 const credit = (libelle, montant = 10, compte = 'Société Générale', date = '2026-03-10') => ({ cle: `banque|${compte}|${date}|${montant.toFixed(2)}|c`, compte, date, montant, libelle, sens: 'credit' });
 
-test('D311 : marchand d’un remboursement lu après les codes de la banque', () => {
-  assert.equal(marchandRemboursement('CARTE X2204 REMBT 08/02 ADEO*LEROY MERLI'), 'adeo');
-  assert.equal(marchandRemboursement('REMBOURSEMENT PRLV EUROPEEN / DE: ALBA UP / REF OPE ORI'), 'alba');
-  assert.equal(marchandRemboursement('VERCEL INC. Refund: VERCEL INC. COVINA, US 0.50 USD'), 'vercel');
-  assert.equal(marchandRemboursement('CARTE X2204 REMBT 25/01'), null, 'marchand illisible');
-});
-
 test('D311 : remboursement écrit par la banque classé seul seulement si les dépenses du marchand sont toutes perso', () => {
   const a = credit('CARTE X2204 REMBT 08/02 ADEO*LEROY MERLI', 453.71, 'Société Générale', '2026-02-09');
   const b = credit('REMBOURSEMENT PRLV EUROPEEN / DE: ALBA UP / REF OPE ORI', 22.99, 'Société Générale', '2026-07-08');

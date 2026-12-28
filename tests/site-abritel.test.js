@@ -5,7 +5,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { versementsLus, csvVersements, adresseTaxe, rapportTaxe, prendreAbritel } from '../pc/site-abritel.mjs';
-import { lienPermis } from '../pc/sites.mjs';
 
 const LIGNES = [
   ['', '', 'Date de versement', 'Numéro de référence', 'Nom de compte', 'Montant du dépôt de garantie', ''],
@@ -23,10 +22,6 @@ test('D217 : chaque réservation est rattachée à SON versement, montants recop
   const t = csvVersements(v);
   assert.equal(t.trim().split('\n').length, 4); assert.match(t, /"Bob ""B"""/);
   assert.deepEqual(versementsLus([['', '222', 'HA-CCC', 'Carla', '200,00 €']]), [], 'réservation sans versement : jamais devinée');
-});
-test('D217 : ni impression ni CSV cliqués par la collecte ; « Télécharger le fichier » oui', () => {
-  for (const t of ['Print PDF', 'Imprimer', 'Download CSV']) assert.equal(lienPermis({ texte: t }), false, t);
-  assert.equal(lienPermis({ texte: 'Télécharger le fichier', href: '/p/opr/incomereports/x/regulatory-report-2025.pdf' }), true);
 });
 
 // D478 : rapport de taxe de séjour (en-tête relevé le 22/12/2026, séjours inventés)

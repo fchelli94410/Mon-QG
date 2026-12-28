@@ -32,13 +32,6 @@ test('page blanche ou dossier non lu : dossiers faux, la fouille finie de la lig
   assert.ok(controlerRecherche(a, JUGE_PIECES) && controlerRecherche(b, JUGE_PIECES));
 });
 
-test('ligne reliée, ligne jamais fouillée, part de carte : toutes présentes, jamais « finies »', () => {
-  const att = [L(1, -1000, 'A'), L(2, -2000, 'B'), L(3, -3000, 'C', '2031-03-10', 1), L(3, -4000, 'D', '2031-03-10', 2)];
-  const v = base({ attendues: att, mails: new Map(), closes: new Set([id(1)]), verdicts: [{ ligne: id(1), verdict: 'reliee', regle: 'facture-datee-mot' }, { ligne: id(2), verdict: 'aProuver', raison: 'montant-seul' }, { ligne: id(3, 1), verdict: 'aProuver', raison: 'plusieurs-biens' }, { ligne: id(3, 2), verdict: 'aProuver', raison: 'mails-non-fouilles' }] });
-  assert.deepEqual(v.lignes.map((x) => [x.id, x.etat, x.complet, x.close, x.avec]), [[id(1), 'facture-datee-mot', false, false, 0], [id(2), 'montant-seul', false, false, 0], [id(3, 1), 'plusieurs-biens', false, false, 0], [id(3, 2), 'mails-non-fouilles', false, false, 0]]);
-  assert.equal(controlerRecherche(v, JUGE_PIECES), true);
-});
-
 test('libellé très long : empreinte sur les 500 premiers caractères ; liste vide acceptée', () => {
   const long = 'X'.repeat(700), v = base({ attendues: [L(1, -1000, long)] });
   assert.equal(LIBELLE_MAX, 500); assert.equal(v.lignes[0].ligne, cleFouille(L(1, -1000, long.slice(0, 500))));

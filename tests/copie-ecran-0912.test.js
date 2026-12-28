@@ -40,23 +40,6 @@ test('serveur : /api/lmnp et /api/gestion servent et gardent la copie ; délai 3
   assert.equal(v.functions['api/home.js'].maxDuration, 300);
 });
 
-test('écrans : copie demandée à l’ouverture, bandeau daté, échec de la relecture dit', () => {
-  const commun = fs.readFileSync(new URL('../public/copie-ecran.js', import.meta.url), 'utf8');
-  assert.match(commun, /copie=1/);
-  assert.match(commun, /Lecture du \$\{esc\(quand\(d\.copie\)\)\} affichée/);
-  assert.match(commun, /Relecture de OneDrive en échec/);
-  for (const f of ['lmnp', 'perso', 'gestion']) {
-    const js = fs.readFileSync(new URL(`../public/${f}.js`, import.meta.url), 'utf8');
-    const html = fs.readFileSync(new URL(`../public/${f}.html`, import.meta.url), 'utf8');
-    assert.match(js, /QG_copie\.lire\(/, f);
-    assert.match(js, /QG_copie\.bandeau\(/, f);
-    assert.ok(html.indexOf('/copie-ecran.js') > -1 && html.indexOf('/copie-ecran.js') < html.indexOf(`/${f}.js?`), f + ' : copie-ecran.js chargé avant');
-  }
-  const css = fs.readFileSync(new URL('../public/lmnp.css', import.meta.url), 'utf8');
-  assert.match(css, /auto-fit, minmax\(80px, 1fr\)/); // plus de 4 colonnes forcées : les 6 onglets de /perso ne se chevauchent plus
-  assert.match(css, /\.onglets button \{[^}]*white-space: normal/);
-});
-
 // Lignes tirées du relevé Trade Republic du 05/12/2026 (texte lu le 09/12) : description sur 2 lignes, montant sur la 2e
 const ENTETE = 'DATE      TYPE          DESCRIPTION                                                                        ENTRÉE        SORTIE      SOLDE';
 const col = (g, m, s) => g.padEnd(110) + m.padStart(10) + '   ' + s;

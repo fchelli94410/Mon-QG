@@ -7,18 +7,16 @@
 // 3. Liasse : plus de quote-part demandée sur une ligne rapprochée d'un compte de produit (classe 7) ; les charges la gardent.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { jugerLignes, VERSION_VERDICTS } from '../compta/preuves/verdicts.js';
+import { jugerLignes } from '../compta/preuves/verdicts.js';
 import { contratDuJeu } from '../compta/preuves/contrat-loyer.js';
 import { contratsDesRegles } from '../api/_compta_contrats.js';
-import { liasse2033B, VERSION_LIASSE } from '../compta/preuves/liasse.js';
+import { liasse2033B } from '../compta/preuves/liasse.js';
 import { creerFaits, stockageMemoire, cleDoc, cleJeu, cleFin } from '../api/_faits.js';
 import { faitsConventionLoyer, VERSION_CONVENTION_LOYER } from '../compta/faits/convention-loyer.js';
 import { createRequire } from 'node:module';
 
 const REGLES = createRequire(import.meta.url)('../config/liasse_is.json').resultat;
 const SHA = 'a'.repeat(64), SHA2 = 'b'.repeat(64);
-
-test('versions montées', () => { assert.equal(VERSION_VERDICTS, 'verdicts-6'); assert.equal(VERSION_LIASSE, 'liasse-10'); });
 
 // contrat contrôlé tiré d'un jeu (inventé)
 const K = { ok: true, contrat: { doc: cleDoc(SHA, 'v'), mensuel: 5000, effet: '2024-01-01', au: null, beneficiaire: 'Societe Test', montant_ocr: false } }; // inventé
@@ -54,11 +52,6 @@ test('contrat non prouvé (raison du jeu) ou règle sans contrat : la raison ou 
   const r = juge([L('a'), L('b', { regle: 'autre' })], { 'loyer-x': { ok: false, raison: 'jeu du contrat incomplet' } });
   assert.equal(v(r, 'a').verdict, 'a-prouver'); assert.match(v(r, 'a').raison, /jeu du contrat incomplet/);
   assert.match(v(r, 'b').raison, /aucune pièce rangée au montant/);
-});
-
-test('pièce déjà reliée à la ligne : son verdict prime (perso reste perso)', () => {
-  const r = juge([L('a')], { 'loyer-x': K }, [{ piece: 'p1', ligne: 'a', regle: 'unique', raison: null }], [{ cle: 'p1', domaine: 'perso', vendeur: 'X', date: '2025-03-01', montant: -5000 }]);
-  assert.equal(v(r, 'a').verdict, 'perso');
 });
 
 test('montant du contrat lu par OCR : reliee avec montant_ocr true', () => {

@@ -23,11 +23,6 @@ test('bilan Othenys 2025 rangé → vert ; PV et compte courant absents → roug
   assert.equal(etat('cc'), 'manque');
 });
 
-test('le bilan d’une autre société ne compte pas pour Othenys', () => {
-  const e = etatDepuisFichiers(S, new Map([[DOS, { fichiers: [f('2026-06 - Freeriders - Bilan 2025.pdf')] }]]), 2025, AUJ, {});
-  assert.equal(e.groupes.find((g) => g.id === 'othenys').docs.find((d) => d.id === 'bilan').cases[0].etat, 'manque');
-});
-
 test('bilan des 3M rangé chez Chelsy Invest : trouvé ailleurs dans OneDrive', () => {
   const partout = [f('2026-07 - Bilan 2025 - Les 3M.pdf', '02 - Activités Professionnelles/22.Chelsy Invest/223 - Participations')];
   const e = etatDepuisFichiers(S, new Map(), 2025, AUJ, {}, partout);

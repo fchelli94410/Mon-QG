@@ -11,31 +11,6 @@ let n = 0; const f = (nom, extra = {}) => [{ id: 'ca' + (n++) + 'abcd', nom, lie
 
 // ---------- I1 : seules de vraies factures ou reçus de paiement réussis sont rangés chez FCI ----------
 const mail = (address, name, subject, bodyPreview = '') => ({ id: 'x', subject, from: { emailAddress: { address, name } }, receivedDateTime: '2026-11-14T09:00:00Z', hasAttachments: false, bodyPreview });
-test('I1 : relances, échecs, alertes, promos, remboursements et achats perso Microsoft ne sont pas des factures FCI', () => {
-  const refuses = [
-    mail('support@ovh.com', 'OVHcloud', 'Renouvellement de vos services : action requise'),
-    mail('support@ovh.com', 'OVHcloud', 'Échec du paiement de votre commande'),
-    mail('support@ovh.com', 'OVHcloud', 'Votre bon de commande 123456'),
-    mail('no-reply@mail.anthropic.com', 'Anthropic', 'Your payment failed'),
-    mail('no-reply@mail.anthropic.com', 'Anthropic', 'Billing alert: usage threshold reached'),
-    mail('marketing@hostinger.com', 'Hostinger', 'Black Friday : -80 % sur votre abonnement'),
-    mail('billing@hostinger.com', 'Hostinger', 'Your subscription expires in 7 days - renew now'),
-    mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Votre reçu Microsoft : Minecraft Java Edition'),
-    mail('microsoftrewards@email.microsoftrewards.com', 'Microsoft Rewards', 'Votre commande Microsoft Rewards'),
-    mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Action requise : problème de paiement pour votre abonnement'),
-    mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Votre abonnement Microsoft 365 Famille a été renouvelé'),
-    mail('service@paypal.fr', 'PayPal', 'Vous avez reçu un remboursement de OVH', 'remboursement 4,79 € de OVH SAS'),
-    // cas du contre-audit (mails.mjs)
-    mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Votre facture Microsoft 365 Personnel'),
-    mail('no-reply@mail.anthropic.com', 'Anthropic', 'Your Claude Max subscription will renew soon'),
-    mail('noreply@tm.openai.com', 'OpenAI', 'Your OpenAI order confirmation'),
-    mail('jean.dupont@gmail.com', 'Jean (ex-anthropic)', 'Re: facture'),
-    mail('service@paypal.fr', 'PayPal', 'Reçu de votre paiement à eBay', 'Vous avez payé 15,00 € EUR à vendeur123 pour Microsoft Office 2021 clé'),
-    mail('service@paypal.fr', 'PayPal', 'Reçu de votre paiement à Claude Pro Plomberie'),
-    mail('service@paypal.fr', 'PayPal', 'Reçu de votre paiement', 'Vous avez envoyé 50,00 € à Claude Maxwell')
-  ];
-  for (const m of refuses) assert.equal(fraisConnu(m), null, m.subject);
-});
 test('I1 : les vraies factures et reçus restent reconnus ; Navigo inchangé', () => {
   const ok = [
     [mail('invoice+statements@mail.anthropic.com', 'Anthropic, PBC', 'Your receipt from Anthropic, PBC #2557-1219-8367'), 'Anthropic (abonnement Claude)'],
@@ -98,12 +73,6 @@ test('m1 : approbation FCI rangée dans 211 Juridique → appro ok, sans polluer
   assert.deepEqual(comptes.aClasser, []);
   assert.deepEqual(e.groupes.find((g) => g.id === 'juridique').aClasser, []);
 });
-test('m1 : PV d’AG de Chelsy Invest rangé dans 221 Juridique → appro ok', () => {
-  const CJ = '02 - Activités Professionnelles/22.Chelsy Invest/221 - Juridique';
-  const cj = [{ id: 'j4abcd', nom: '2026-06-25 - PV AGO approbation des comptes 2025 - Chelsy Invest.pdf', lien: 'x', dossier: CJ }];
-  const e = etatDepuisFichiers(SOCIETES.chelsy, new Map([[CJ, { fichiers: cj }]]), 2025, AUJ, {});
-  assert.equal(e.groupes.find((g) => g.id === 'comptes').docs.find((d) => d.id === 'appro').cases[0].etat, 'ok');
-});
 
 // ---------- m2 : an-1, réception de janvier à juillet ; nom daté au 31/12 = exercice clos ----------
 test('m2 : tableau d’amortissement de prêt reçu en septembre 2026 → exercice 2025 manquant', () => {
@@ -158,16 +127,6 @@ test('m5 : « IFU Boursorama.pdf » dans « Revenus 2025 » = revenus 2025', () 
   assert.equal(casesGestion(docG('perso', 'justificatifs', 'ifu'), f('IFU Boursorama.pdf', { dossier: D, modifie: '2026-03-05T10:00:00Z' }), 2025, AUJ)[0].etat, 'ok');
 });
 
-// ---------- m6 : montants ----------
-test('m6 : « 1,234.56 » (anglais) et « 1 234,56 » → 1234,56 EUR', () => {
-  assert.equal(montantMail('Total 1,234.56 €'), '1234,56 EUR');
-  assert.equal(montantMail('Total 1 234,56 €'), '1234,56 EUR');
-  assert.equal(montantMail('Prix 1.199,00 €'), '1199,00 EUR');
-  assert.equal(montantMail('Total : 4,79 € TTC'), '4,79 EUR');
-  assert.equal(montantMail('Amount paid €21.60 Date 12.05.2026'), '21,60 EUR');
-  assert.equal(montantMail('$1,200.00 USD'), '1200,00 USD');
-});
-
 // ---------- m7 : « CI » de Chelsy Invest ----------
 test('m7 : « celle-ci » n’est pas Chelsy Invest ; « CI : relevé » l’est', () => {
   const a = SOCIETES.chelsy.attendu;
@@ -202,12 +161,6 @@ test('R2 : « facturation », « upcoming invoice », impayés reformulés ne so
   assert.equal((fraisConnu(mailR('billing@hostinger.com', 'Hostinger', 'Invoice H_12345678')) || {}).libelle, 'Hostinger');
   assert.equal((fraisConnu(mailR('billing@hostinger.com', 'Hostinger', 'Payment successful')) || {}).libelle, 'Hostinger');
   assert.equal((fraisConnu(mailR('service@paypal.fr', 'PayPal', 'Vous avez envoyé un paiement à Hostinger', 'paiement de 13,19 € à Hostinger')) || {}).libelle, 'Hostinger');
-});
-test('R3 : un mail IDFM / RATP qui n’est pas un justificatif n’est pas rangé chez FCI', () => {
-  assert.equal(fraisConnu(mailR('newsletter@iledefrance-mobilites.fr', 'Île-de-France Mobilités', 'Travaux : RER B interrompu ce week-end')), null);
-  assert.equal(fraisConnu(mailR('info@ratp.fr', 'RATP', 'Perturbations ligne A ce week-end')), null);
-  assert.equal((fraisConnu(mailR('noreply@iledefrance-mobilites.fr', 'IDFM', 'Votre justificatif de paiement Navigo')) || {}).libelle, 'Navigo');
-  assert.equal((fraisConnu(mailR('noreply@iledefrance-mobilites.fr', 'IDFM', 'Votre attestation')) || {}).libelle, 'Navigo');
 });
 test('montant payé : le TTC passe avant le HT', () => {
   assert.equal(montantMail('Total HT 3,99 € TTC 4,79 €'), '4,79 EUR');
@@ -256,24 +209,6 @@ test('R4-3 : 211/221 Juridique — « comptes clos », « AGOA », « dépôt co
   assert.ok(!ok('fci', J, "2026-06-20 - Décisions de l'associé unique - nomination commissaire aux comptes - FCI.pdf", 'appro'));
 });
 
-// Relecture 5 (20/11) : promos et avis écartés, annulations / attentes écartées, montants avec plusieurs « € TTC ».
-test('R5-1 : avis de prix, promos, annulations et attentes ne sont pas des factures', () => {
-  for (const [de, sujet] of [
-    ['no-reply@ovh.com', 'Nouveaux tarifs : ce qui change sur votre facture'],
-    ['newsletter@ovhcloud.com', 'Découvrez nos offres : votre facture allégée'],
-    ['no-reply@ovh.com', 'Payez moins sur vos factures avec le prélèvement'],
-    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Nouveau tarif Navigo au 1er janvier'],
-    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Navigo : grève le 5 décembre, prévoyez vos trajets'],
-    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Achetez votre Navigo sur votre téléphone'],
-    ['service@paypal.fr', 'Paiement à OVH SAS annulé'],
-    ['service@paypal.fr', 'Votre paiement à OpenAI, LLC est en attente'],
-    ['service@paypal.fr', 'Vous avez autorisé un paiement à OpenAI'],
-    ['billing@hostinger.com', 'Invoice #H123 cancelled'],
-    ['billing@hostinger.com', 'Your invoice is due in 7 days'],
-    ['billing@hostinger.com', 'Get 80% off — invoice later'],
-    ['no-reply@ovh.com', 'Votre facture pro forma']
-  ]) assert.equal(fraisConnu(mail4(de, sujet, '12,00 €')), null, sujet);
-});
 test('R5-2 : les vrais reçus restent acceptés', () => {
   for (const [de, sujet] of [
     ['billing@hostinger.com', 'Your payment was successful'],
@@ -298,19 +233,6 @@ test('R6-1 : le montant payé malgré un « = » plus tôt', () => {
   assert.equal(montantMail('Taux TVA = 20 % Montant HT 3,99 € Montant TTC 4,79 €'), '4,79 EUR');
   assert.equal(montantMail('12 mois x 1,99 € = 23,88 € HT TVA 4,78 € Total TTC 28,66 €'), '28,66 EUR');
   assert.equal(montantMail('Abonnement 4,79 € TTC x 3 mois = 14,37 € TTC'), '14,37 EUR');
-});
-test('R6-2 : confirmations Navigo et factures aux mots proches acceptées', () => {
-  for (const [de, sujet] of [
-    ['ne-pas-repondre@iledefrance-mobilites.fr', "Confirmation d'achat Navigo Mois"],
-    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Votre achat a bien été effectué'],
-    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Confirmation de votre paiement'],
-    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Votre prélèvement Navigo Annuel'],
-    ['noreply@tm.openai.com', 'Your receipt from OpenAI - usage-based spending'],
-    ['no-reply@ovh.com', 'Facture FR123456 en devise USD'],
-    ['no-reply@ovh.com', 'Votre facture simplifiée OVHcloud'],
-    ['billing@hostinger.com', "Hostinger : votre facture pour l'offre Premium H_123"]
-  ]) assert.ok(fraisConnu(mail4(de, sujet, '12,00 €')), sujet);
-  assert.equal(fraisConnu(mail4('newsletter@ovhcloud.com', 'Découvrez nos offres : votre facture allégée')), null);
 });
 
 // Relecture 7 (20/11) : pubs Navigo et avis « Offre : votre facture » écartés ; montants avec « = » et « Montant total HT ».

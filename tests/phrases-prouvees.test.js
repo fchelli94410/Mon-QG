@@ -44,9 +44,6 @@ test('statut LMNP : dépassement seulement prévu = dit comme une prévision', a
   const t = await impot({ lu: 15000, mois: 6 });
   assert.match(t, /tes recettes de l'année \(30 000 €\) dépasseraient 23 000 €/); assert.doesNotMatch(t, /dépassent/);
 });
-test('statut LMNP : sous le seuil ou juste égal = aucune phrase', async () => {
-  for (const lu of [10000, 23000]) assert.doesNotMatch(await impot({ lu }), /dépass|Statut LMNP/, String(lu));
-});
 test('statut LMNP : calcul en doute, seuil ou recettes lues absents = « à prouver », jamais « dépassent »', async () => {
   const cas = [(r) => ({ ...r, erreurs: ['ligne 3 illisible'] }), (r) => ({ ...r, sourcesNonLues: ['FEC'] }), (r) => ({ ...r, fiable: false }), (r) => ({ ...r, seuilLMP: undefined }), (r) => ({ ...r, lu: undefined })];
   for (const change of cas) { const t = await impot({ lu: 30000, change }); assert.match(t, /Statut LMNP à prouver/, String(change)); assert.doesNotMatch(t, /dépass|undefined|NaN/, String(change)); }

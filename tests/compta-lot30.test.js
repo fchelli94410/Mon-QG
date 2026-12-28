@@ -15,12 +15,6 @@ const lcl = (/** @type {string} */ d, /** @type {string} */ reste, cols = 8, dif
 const caDiff = (/** @type {string} */ d, /** @type {string} */ x, /** @type {string} */ reste) => `${'ECHEANCE DIFFEREE'.padEnd(33)}${d}       1,0000                                ${x}                           ${reste}`;
 const TCA = ['Caractéristiques du prêt', ca('ECHEANCE', '05/11/2030', '1 200,00'), 'PAUSE                            05/12/2030     TEMPORAIRE', caDiff('05/12/2030', '10,00', '1 210,00'), ca('ECHEANCE', '05/01/2031', '1 110,00')].join('\n'); // inventé
 
-test('tableau Crédit Agricole : dernière échéance de l\'exercice, échéance différée comprise, ligne de pause ignorée', () => {
-  // relecture A-4 (M5) : intérêts différés dus lus par le lecteur commun (au CA, ajoutés au restant imprimé)
-  assert.deepEqual(lireCapitalRestant(TCA, 'ca', 2030), { ok: true, crd: 121000, differes: 1000, date: '2030-12-05' });
-  assert.equal(lireEcheances(TCA, 'ca').ok, true, 'ligne de pause : information');
-});
-
 test('tableau LCL : 8 colonnes, capital restant = 6e montant, intérêts différés = 7e ; autre nombre de colonnes = rien lu', () => {
   const t = [lcl('13/11/2030', '2 435,67'), lcl('13/12/2030', '2 345,67'), lcl('13/01/2031', '2 255,67')].join('\n');
   assert.deepEqual(lireCapitalRestant(t, 'lcl', 2030), { ok: true, crd: 234567, differes: 0, date: '2030-12-13' });

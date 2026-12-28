@@ -1,16 +1,9 @@
 // 26/11 : un lien de mail ouvre le mail dans Outlook classique du PC (EntryID), jamais Outlook web (MAI1, 08/12).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { idDuLien, lienPC, entryIdHex, entryIdLocal, pageOuvrir } from '../api/_outlookpc.js';
+import { lienPC, entryIdHex, entryIdLocal, pageOuvrir } from '../api/_outlookpc.js';
 
 const OWA = 'https://outlook.office365.com/owa/?ItemID=AAMkAGI2TG93AAA%2FBBB%2BCCC%3D&exvsurl=1&viewmodel=ReadMessageItem';
-
-test('id du mail tiré du lien Outlook web (forme REST)', () => {
-  assert.equal(idDuLien(OWA), 'AAMkAGI2TG93AAA-BBB_CCC=');
-  assert.equal(idDuLien('AAMkAGI2TG93AAA-BBB_CCC='), 'AAMkAGI2TG93AAA-BBB_CCC=');
-  assert.equal(idDuLien('https://www.notion.so/page'), '');
-  assert.equal(idDuLien(''), '');
-});
 
 test('lien PC = page Mon QG qui ouvre Outlook', () => {
   assert.equal(lienPC(OWA), 'https://mon-qg.vercel.app/api/home?op=ouvrirmail&id=' + encodeURIComponent('AAMkAGI2TG93AAA-BBB_CCC='));

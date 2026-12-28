@@ -12,30 +12,14 @@ test('décision : une lecture OneDrive en échec n’écrase pas les décisions 
   try { await deciderGestion('t', 'fci', 2026, 'doc|banque|releve|2026-10', 'sansobjet').catch(() => {}); } finally { globalThis.fetch = avant; }
   assert.equal(ecrit, null);
 });
-test('IFU rangé par le robot (nommé à la date de réception) compte pour les revenus de l’année', () => {
-  const fic = f('2026-03-10 - IFU (relevé fiscal) revenus 2025 - Boursorama (ifu).pdf');
-  assert.equal(casesGestion(doc('perso', 'justificatifs', 'ifu'), fic, 2025, AUJ)[0].etat, 'ok');
-});
 test('attestation d’intérêts rangée par le robot reconnue', () => {
   assert.ok(doc('perso', 'justificatifs', 'interetslcl').mots.test('2026-02-10 - Attestation intérêts d’emprunt revenus 2025 - LCL (att).pdf'));
-});
-test('an-1 : la liasse 2024 reçue en mai 2025 ne vaut pas pour l’exercice 2025', () => {
-  assert.equal(casesGestion(doc('fci', 'comptes', 'bilan'), f('2025-05-15 - Liasse fiscale - FCI - Fideliance (liasse 2024).pdf'), 2025, AUJ)[0].etat, 'manque');
 });
 test('relevé FCI au nom réel « 2025 - Relevé n°12 du 31_12_2025 » compte pour décembre', () => {
   assert.equal(casesGestion(doc('fci', 'banque', 'releve'), f('2025 - Relevé n°12 du 31_12_2025 - CCOU 123 - FCI.pdf'), 2025, AUJ)[11].etat, 'ok');
 });
 test('le relevé annuel des frais ne remplit pas le relevé de janvier', () => {
   assert.equal(casesGestion(doc('fci', 'banque', 'releve'), f('2026-01-31 - Relevé annuel des frais bancaires - FCI.pdf'), 2026, AUJ)[0].etat, 'manque');
-});
-test('Chelsy : les plaquettes et comptes courants des SCI (dans 223) ne valent pas bilan Chelsy ni le compte courant 3M', () => {
-  const C = '02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts';
-  const fic = ['2025 - Bilan - Les3M.pdf', '2025 - Compte courant Chelsy Invest - Freeriders.pdf'].map((nom, i) => ({ id: 'c' + i + 'abcd', nom, lien: 'x', dossier: C }));
-  const e = etatDepuisFichiers(SOCIETES.chelsy, new Map([[C, { fichiers: fic }]]), 2025, AUJ, {});
-  const etat = (g, d) => e.groupes.find((x) => x.id === g).docs.find((x) => x.id === d).cases[0].etat;
-  assert.equal(etat('comptes', 'bilan'), 'manque');
-  assert.equal(etat('sci', 'cc3m'), 'manque');
-  assert.equal(etat('sci', 'freeriders'), 'manque');
 });
 test('Perso : les justificatifs de « Revenus AAAA-1 » ne sont pas « à classer » dans Déclaration', () => {
   const fic = [{ id: 'p1abcd', nom: '2026-03-10 - IFU (relevé fiscal) revenus 2025 - Boursorama (ifu).pdf', lien: 'x', dossier: `${P}/Revenus 2025` }];

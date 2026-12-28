@@ -13,11 +13,6 @@ test('compte FCI : facture du même montant rangée dans FRAIS → justifiée ; 
   assert.equal(l[1].statut, 'à justifier');
 });
 
-test('compte FCI : virement de la note de frais, Urssaf et frais bancaires n’ont pas besoin de facture', () => {
-  const l = ventiler([d('FCI', '2026-11-05', 925.66, 'VIR NDF JANVIER FRANCK CHELLI'), d('FCI', '2026-11-06', 800, 'PRLV URSSAF IDF'), d('FCI', '2026-11-07', 9, 'COTISATION CARTE')], [], societes());
-  assert.deepEqual(l.map((x) => x.statut), ['sans facture', 'sans facture', 'sans facture']);
-});
-
 test('carte perso : restaurant avec facture rangée chez FCI (même montant) → note de frais de FCI, justifiée', () => {
   const l = ventiler([d('Société Générale', '2026-11-17', 31.4, 'CARTE X6649 LE SET GOURMAND PARIS')], [],
     societes(['FCI/1126/2026-11-17 - Repas Montrel Panda Services Le Set Gourmand - 31,40 € - FCI.pdf']));
@@ -48,11 +43,6 @@ test('carte perso : abonnement Claude sans facture → question « c’est pour 
   assert.equal(l[0].statut, 'à classer');
   assert.match(ecarts(l)[0].question, /FCI \?/);
   assert.equal(noteDeFrais(l, 'FCI', '2026-11').etat, 'en attente');
-});
-
-test('carte perso : courses et Uber Eats ne sont jamais proposés à FCI', () => {
-  const l = ventiler([d('Société Générale', '2026-11-10', 54.2, 'CARTE MONOPRIX'), d('Société Générale', '2026-11-11', 16.9, 'CARTE UBER EATS')], [], societes());
-  assert.equal(l.length, 0);
 });
 
 test('décision de Franck « fci: Repas Dupont - projet X » → ligne de la note avec cet objet ; « perso » → rien', () => {

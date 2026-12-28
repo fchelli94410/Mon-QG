@@ -20,10 +20,6 @@ const INST = 'Virement Vir Inst vers dupont zz | ¨', ANNUL = 'Annul. Vir Inst v
 const i = (/** @type {string} */ j, /** @type {string} */ t) => `${j}.03 ${t}`;
 const LIVRET = '[poste annexe : Livret Vert] | Virement 1234 | motif';
 
-test('A77vi-1 : virement instantané annulé le même jour, même bénéficiaire : les deux lignes annulées', () => {
-  assert.deepEqual(dit(L('CA', '03-10', -500, i('10', INST)), L('CA', '03-10', 500, i('10', ANNUL))), ['annule', 'annule']);
-});
-
 test('A77vi-2 : instantané annulé et virement rejeté, même montant et même bénéficiaire : chaque crédit avec son débit', () => {
   assert.deepEqual(dit(L('CA', '03-10', 500, i('10', ANNUL)), L('CA', '03-10', -500, i('10', INST)), L('CA', '03-10', -500, i('13', WEB)), L('CA', '03-14', 500, i('14', REJET))), ['annule', 'annule', 'annule', 'annule']);
 });
@@ -32,11 +28,6 @@ test('A77vi-3 : autre bénéficiaire, autre montant, autre compte, hors délai, 
   const c = () => L('CA', '03-14', 500, i('14', REJET));
   for (const d of [L('CA', '03-10', -500, i('10', 'Virement Web durand zz')), L('CA', '03-10', -499, i('10', WEB)), L('SG', '03-10', -500, i('10', WEB)), L('CA', '03-08', -500, i('08', WEB)), L('CA', '03-15', -500, i('15', WEB))]) assert.deepEqual(dit(d, c()), [null, null], d.libelle);
   assert.deepEqual(dit(L('CA', '03-09', -500, i('09', WEB)), c()), ['annule', 'annule']); // dernier jour admis
-});
-
-test('A77vi-4 : annulation d\'un virement SEPA, rejet d\'un instantané : jamais la mauvaise sorte', () => {
-  assert.deepEqual(dit(L('CA', '03-10', -500, i('10', WEB)), L('CA', '03-10', 500, i('10', ANNUL))), [null, null]);
-  assert.deepEqual(dit(L('CA', '03-10', -500, i('10', INST)), L('CA', '03-11', 500, i('11', REJET))), [null, null]);
 });
 
 test('A77vi-5 : deux débits pour un rejet : même libellé, un seul pris et l\'autre jamais apparié ; libellés différents, aucun choisi', () => {

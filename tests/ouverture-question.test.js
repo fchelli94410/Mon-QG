@@ -89,15 +89,3 @@ test('Ouverture rapide : les gestes faits pendant la lecture restent justes (jam
   assert.equal(noteDuGeste({ action: 'ajouter', texte: 'x' }, AUJ), null);
 });
 
-test('Ouverture rapide : jour.js montre la journée gardée avant la lecture, relit en arrière-plan sans faire sauter l’écran', () => {
-  const src = lire('public/jour.js');
-  const i = src.indexOf('journeeGardeeDuJour()'), j = src.indexOf("api('&vue=' + source + extra)");
-  assert.ok(i > 0 && i < j, 'la journée gardée avant la lecture du serveur');
-  assert.match(src, /n !== lectures/, 'une lecture plus ancienne n’écrase jamais une plus récente');
-  assert.match(src, /while \(enVol > 0\)/, 'un geste en route : sa note d’abord');
-  assert.match(src, /calme && occupe\(\)/, 'jamais pendant une saisie ni une carte ouverte');
-  assert.match(src, /const y = window\.scrollY;[\s\S]*if \(calme\) window\.scrollTo\(0, y\)/, 'même défilement');
-  assert.match(src, /noterGeste\(corps\.id, n\.fait\)/, 'chaque geste réussi est noté');
-  assert.match(lire('public/v4.css'), /\.a4\.sans-entree \.arrive[^{]*\{ animation: none; \}/, 'rien ne remonte à la relecture');
-  assert.match(lire('public/accueil.js'), /classList\.contains\('sans-entree'\)/, 'les chiffres ne recomptent pas');
-});

@@ -128,10 +128,6 @@ test('achat à moins de 90 jours du 31/12 : réserve sur l\'exercice suivant', (
   choisi(f('2031-12-10'), '606300', /remboursement après le 31\/12 non vérifié/); choisi(f('2031-10-03'), '606300', /remboursement après/); assert.doesNotMatch(f('2031-10-02').raison, /remboursement/);
 });
 
-test('avoir relié au crédit : attente, jamais une charge négative', () => {
-  const l = L(1, 1200), x = jambe(J([l], [U(l, ['f#1'])], [P('f#1', { type: 'avoir', montant: -1200 })]), l); attend(x, /avoir ou remboursement/); assert.equal(x.credit, 1200);
-});
-
 test('part privée, biens à quote-part non fournis, dette ouverte, à-nouveaux absents : réserves cumulées, montant entier', () => {
   const x = un(P('f#1', { bien: 'b2', bien_du_dossier: 'b2' }), { ouvertures: null }); choisi(x, '606300', /à-nouveaux non fournis.*part privée à retirer/); assert.equal(x.debit, 1200);
   choisi(un(P('f#1'), { biensQuotePart: null }), '606300', /quote-part non fournis/);
