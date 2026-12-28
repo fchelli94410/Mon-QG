@@ -1,6 +1,6 @@
 {
   "lot": "imprimes-81-10",
-  "code": "d80d3a94aea8e93546de49d651336995d3f2808d",
+  "code": "7346def1c16f90c72ee495a28f57df2c84d110e6",
   "cas": [
     {
       "cas": "2086, lignes 211 à 218 : lues deux fois, cinq colonnes « Cession 1 » à « Cession 5 ».",
@@ -35,7 +35,7 @@
     {
       "cas": "DRI : le titre de la partie 5.4 imprime une paire mélangée (DSDC/DSFD) ; le tableau, le corps du texte et la brochure impriment DSFC/DSFD.",
       "conforme": true,
-      "resultat": "DSFC et DSFD dans cases ; la différence du titre est dite dans exclus, sans recopier la paire mélangée"
+      "resultat": "DSFC et DSFD dans cases ; la différence du titre est dite dans exclus et doutes_leves, sans recopier la paire mélangée"
     },
     {
       "cas": "2042, 2042 C, 2042 C PRO, 2042 RICI : une seule page, copie du 26/10/2026, millésimes 2024 à 2026.",
@@ -115,7 +115,7 @@
     {
       "cas": "Totaux : 2086 et DRI.",
       "conforme": true,
-      "resultat": "2086 : 27 et 39 ; DRI : 74 et 7"
+      "resultat": "2086 : 27 et 39 ; DRI : 74 et 7 ; 26 codes sûrs en doute à la seconde lecture (libellé ou titre, pas le code) : raison écrite dans doutes_leves"
     },
     {
       "cas": "2086, 2101 à 2103 : une lecture sans doute, l'autre ne confirme pas le libellé.",
