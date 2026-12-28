@@ -316,6 +316,7 @@ const SUIVIS = /** @type {Record<string, RegExp | null>} */ ({
   'pointage.json': null, 'rythmes-releves.json': null,
   'liasse-cases.json': /^millesime$/, // année de l'imprimé
   'commun.json': null, 'fci.json': null,
+  'classement-entites.json': /^(?!entites\.FCI\.documents\.8\.max_(?:factures|noeuds)_combinaisons$)/, // numéros de famille (étiquettes de tri) écartés ; bornes de calcul du lot FCI-32-achats-2 suivies
   'lmnp.json': /^biens\.\d+\.docs\.\d+\.(?:(?:parAn\.\d{4}\.)?(?:mois\.\d+|limite)|jour|marge)$/ // papiers attendus de chaque bien : mois, jour et mois limite (case attendue ou manquante, année d'un papier annuel), jamais un montant ; tout autre nombre est suivi
 });
 /** numéros de page d'un document : seuls nombres admis sans essai */
@@ -331,7 +332,7 @@ const PAS = /** @type {Record<string, number>} */ ({ [`fin-lmnp.json${OU}acquisi
 /** nombres d'autres fichiers, pas des règles de calcul comptable : raison */
 const HORS = /** @type {Record<string, string>} */ ({
   'fiscalite.json': 'son propre tableau, tests/regles-fiscales-valeurs.json', 'papiers-annee.json': 'première année du tri par l\'en-tête, changée dans un sens ou l\'autre : vue par tests/compta-lot-papiers-gerants-2026-1.test.js (réglages réels)', 'taux-bce.json': 'taux publiés par la BCE', 'annees-jugees.json': 'années', 'ouverture-lue.json': 'première année de la lecture par clé, changée dans un sens ou l\'autre : vue par tests/ouverture-lue.test.js (réglages réels)', 'ca3-cases.json': 'année de l\'imprimé', 'decisions-compta.json': 'années', 'chelsy.json': 'première année d\'un export',
-  'cases-2042.json': 'nombre de cases d\'un imprimé', 'imprimes-2026.json': 'nombre de cases d\'un imprimé', 'mesures-2026.json': 'nombre de cases et de comptes attendus d\'une mesure', 'classement-entites.json': 'numéros de famille (étiquettes de tri, dont celles de la CA3), ni délai ni seuil',
+  'cases-2042.json': 'nombre de cases d\'un imprimé', 'imprimes-2026.json': 'nombre de cases d\'un imprimé', 'mesures-2026.json': 'nombre de cases et de comptes attendus d\'une mesure',
   'boites.json': 'messagerie', 'calendrier.json': 'dates d\'échéance', 'demandes.json': 'relances', 'fermeture.json': 'lecture des mails', 'forme-journaux.json': 'nombre d\'anomalies permis (zéro) dans un journal rangé : figé, avec toute la liste, dans tests/forme-journaux.test.js', 'fraicheur.json': 'âge permis d\'un relevé, d\'un pointage ou d\'un robot (alerte)', 'gestion.json': 'dates et délais de rangement des papiers',
   'memoire-mails.json': 'place gardée', 'transfert.json': 'limites gratuites et plafonds des robots, en Mo', 'organisation.json': 'place de la base', 'organisation.exemple.json': 'place de la base', 'perso.json': 'année de départ d\'une feuille', 'sites-depart.json': 'numéros d\'ordre', 'suivi.json': 'âge permis d\'un chiffre', 'tableau-pro.json': 'suivi du projet'
 });

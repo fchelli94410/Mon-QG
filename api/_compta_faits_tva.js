@@ -3,7 +3,7 @@
 // les factures émises et les relevés de factures déjà lus en faits (aucun document relu). Exercice antérieur à fec.premierExercice.
 import { cleJeu, cleFin } from './_faits.js';
 import { calculerCa3, VERSION_CA3, CASES } from '../compta/faits/ca3-entite.js';
-import { reglesDe, COLONNES, nomJeuClassement, nomJeuClassementProvisoire } from '../compta/faits/banque-entite.js';
+import { reglesDe, COLONNES, nomJeuClassement, nomJeuClassementProvisoire, entreeAchats } from '../compta/faits/banque-entite.js';
 import { empreinteConfig } from '../compta/faits/classement.js';
 import { chiffresSociete } from './_config.js';
 
@@ -11,7 +11,8 @@ export const nomJeuTva = (/** @type {string} */ entite) => `tva-${String(entite)
 
 /**
  * @param {number} an @param {string} entite
- * @param {{ faits: any, classement: [string, any], ventes: any[], factures: any[], maintenant?: Date }} d
+ * @param {{ faits: any, classement: [string, any], ventes: any[], factures: any[], achats?: any[], maintenant?: Date }} d
+ *   achats : factures d'achat lues (lot FCI-32-achats-2, api/_compta_faits_documents.js achatsControles)
  * @returns {Promise<{ ok: boolean, erreur?: string, sansObjet?: string, jeu?: string, parTrimestre?: Record<string, Record<string, number>>, debitsNonAttribues?: number, controle?: { statut: string, ecart: number | null }, ecrites?: number }>}
  */
 export async function rangerTvaEntite(an, entite, d) {
@@ -25,13 +26,15 @@ export async function rangerTvaEntite(an, entite, d) {
   // lot FCI-32-4 : banque de l'exercice suivant (paiement du dernier trimestre) : classement définitif, sinon provisoire ;
   // couverture = jour du dernier relevé lu du compte le moins avancé (provisoire), 31/12 (définitif) ; jamais le drapeau « complet »
   const suivant = await lireSuivant(d.faits, entite, an + 1);
-  const r = calculerCa3({ an, lignes, ventes: d.ventes, factures: d.factures, societe, tvaCfg: cfg.tva, horsSuivi: cfg.comptesHorsSuivi || [], relevesComplet: true, // le classement n'est calculé que sur un jeu de relevés complet (api/_compta_faits_releves.js)
+  const ea = entreeAchats(cfg); // lot FCI-32-achats-2 : familles, factures et fournisseurs de l'entrée « achats »
+  const achats = ea ? { familles: ea.familles, factures: d.achats || [], fournisseurs: ea.fournisseurs || [] } : null;
+  const r = calculerCa3({ an, lignes, ventes: d.ventes, factures: d.factures, achats, societe, tvaCfg: cfg.tva, horsSuivi: cfg.comptesHorsSuivi || [], relevesComplet: true, // le classement n'est calculé que sur un jeu de relevés complet (api/_compta_faits_releves.js)
     deposee: (cfg.tva.deposees || {})[String(an)] || null, suivant });
   if ('erreur' in r) return { ok: false, erreur: r.erreur };
   const nom = nomJeuTva(entite);
   const contenu = {
-    regle: 'cases de TVA par trimestre (base HT, collectée, déductible, crédit reporté, nette due, crédit à reporter, paiement) : collectée à l\'encaissement (facture comptée si toutes ses lignes reliées sont dans le trimestre et Σ = TTC imprimé), déductible = TVA imprimée des frais bancaires reliés à la date du débit, avoir en négatif ; à prouver si relevés incomplets, compte hors suivi actif ou ligne bloquante (config › tva) ; statut maximum « a-comparer » sans périodicité lue, nette due et crédit « a-comparer » au plus sans règle d\'arrondi sourcée ; déductible à prouver tant que les OD du cabinet ne sont pas lues (config › tva.odCabinet) ; paiement : débit de famille 5 imprimant la référence du mois de dépôt (config › tva.motifPaiement), rattaché seulement si la périodicité est lue (ses clés gardées dans les preuves de la case, même « à prouver »), montant payé = nette due au centime, « a-comparer » au plus tant que la CA3 déposée n\'est pas lue ; sans périodicité, débits listés « non attribués » ; chaque case garde la valeur de sa part lue, lignes manquantes dans « manque » ; périodicité reconstituée d\'après les prélèvements « 3310CA3 » (« a-comparer ») ; paiement = prélèvements lus du mois qui suit le trimestre, dernier trimestre dans le classement de l\'exercice suivant (définitif, sinon provisoire, couverture par les relevés) ; contrôle annuel au centime : collectée − déductible − crédit d\'ouverture + crédit final = prélèvements rattachés',
-    version_code: VERSION_CA3, entite, classement: cle, config_sha: empreinteConfig({ tva: cfg.tva, horsSuivi: cfg.comptesHorsSuivi || [], suivant: suivant ? suivant.cle : null }), ...r
+    regle: 'cases de TVA par trimestre (base HT, collectée, déductible, crédit reporté, nette due, crédit à reporter, paiement) : collectée à l\'encaissement (facture comptée si toutes ses lignes reliées sont dans le trimestre et Σ = TTC imprimé), déductible = TVA imprimée des frais bancaires reliés à la date du débit, avoir en négatif ; débits fournisseurs reliés aux factures d\'achat lues : TVA imprimée de chaque facture, une fois, à la date du débit si mention « encaissements » lue et nature « services » prouvée, sinon dans « manque » ; à prouver si relevés incomplets, compte hors suivi actif ou ligne bloquante (config › tva) ; statut maximum « a-comparer » sans périodicité lue, nette due et crédit « a-comparer » au plus sans règle d\'arrondi sourcée ; déductible à prouver tant que les OD du cabinet ne sont pas lues (config › tva.odCabinet) ; paiement : débit de famille 5 imprimant la référence du mois de dépôt (config › tva.motifPaiement), rattaché seulement si la périodicité est lue (ses clés gardées dans les preuves de la case, même « à prouver »), montant payé = nette due au centime, « a-comparer » au plus tant que la CA3 déposée n\'est pas lue ; sans périodicité, débits listés « non attribués » ; chaque case garde la valeur de sa part lue, lignes manquantes dans « manque » ; périodicité reconstituée d\'après les prélèvements « 3310CA3 » (« a-comparer ») ; paiement = prélèvements lus du mois qui suit le trimestre, dernier trimestre dans le classement de l\'exercice suivant (définitif, sinon provisoire, couverture par les relevés) ; contrôle annuel au centime : collectée − déductible − crédit d\'ouverture + crédit final = prélèvements rattachés',
+    version_code: VERSION_CA3, entite, classement: cle, config_sha: empreinteConfig({ tva: cfg.tva, horsSuivi: cfg.comptesHorsSuivi || [], suivant: suivant ? suivant.cle : null, ...(ea ? { achats: { familles: ea.familles, fournisseurs: ea.fournisseurs || [] } } : {}) }), ...r
   };
   const actif = await d.faits.jeuActif(nom, an);
   const jeu = /** @type {[string, any]} */ ([cleJeu(nom, an, contenu), contenu]);

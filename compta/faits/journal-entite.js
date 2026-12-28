@@ -29,6 +29,11 @@ import { donParFait, entreeSansFait, RAISONS_DON } from './don-fait.js'; // lot 
 import { classerComptesSci, passagesSci } from './compte-sci.js'; // lot chelsy-sci-compte-2
 const req = createRequire(import.meta.url);
 const REGLES_LIASSE = req('../../config/liasse_is.json');
+// lot FCI-32-achats-2 : familles de l'entrée « achats » (lecteur facture-recue) de toutes les entités : débit « reliee » à une facture
+// d'achat pour la TVA seulement ; aucune écriture AC n'existe encore, le 401 reste « à prouver » (garde à la source)
+export const FAMILLES_ACHATS = new Set(Object.values(/** @type {Record<string, any>} */ (req('../../config/classement-entites.json').entites))
+  .flatMap((x) => (x.documents || []).filter((/** @type {any} */ d) => d.lecteur === 'facture-recue').flatMap((/** @type {any} */ d) => d.familles || [])));
+export const RAISON_ACHAT_SANS_AC = 'écriture AC non écrite : facture d\'achat reliée pour la TVA seulement';
 export const RAISON_REPRIS = 'repris des comptes de l\'exercice précédent approuvés, égaux ; jamais une preuve';
 const DOC_ASSUREUR = new RegExp(`^doc:[0-9a-f]{64}:${VERSION_ASSUREUR}$`); // lot FCI-B3-33-1c
 
@@ -126,6 +131,8 @@ function journalCalcule(e) {
   const lignes = e.classement ? e.classement.lignes.map((l) => Object.fromEntries(e.classement ? e.classement.colonnes.map((c, i) => [c, l[i]]) : [])) : [];
   // lot chelsy-regl : raison du classement de chaque ligne, avant toute raison posée par le journal (seules ces lignes sont candidates)
   const raisonsClassement = new Map(lignes.map((l) => [String(l.id), l.raison || null]));
+  // lot FCI-32-achats-2 : garde à la source (avant toute autre option) : débit d'une famille d'achats « reliee » → « a-prouver »
+  for (const l of lignes) if (l.statut === 'reliee' && FAMILLES_ACHATS.has(Number(l.famille))) { l.statut = 'a-prouver'; l.raison = RAISON_ACHAT_SANS_AC; }
   if (!e.classement) statuts.push({ quoi: 'lignes de banque', statut: 'a-prouver', raison: 'jeu de classement de l\'exercice absent' });
   // lot FCI-B3-78a-1a (option annulation) : virement rejeté et son annulation (statut « annulee ») → compte de config, prouvé ;
   // aucune autre option (compte par nom, auxiliaire, plan de comptes) ne s'applique à ces lignes

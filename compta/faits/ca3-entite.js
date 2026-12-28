@@ -15,7 +15,14 @@
 // de sa part lue (lignes manquantes écrites dans « manque »), périodicité reconstituée d'après les prélèvements « 3310CA3 »
 // (« a-comparer », jamais prouvée), paiements rattachés par le mois du motif, dernier trimestre lu dans le classement de l'exercice
 // suivant, contrôle annuel au centime (collectée − déductible − crédit d'ouverture + crédit final = prélèvements rattachés).
-export const VERSION_CA3 = 'ca3-entite-3'; // lot FCI-32-4 (ca3-entite-2 : lot FCI-32-2)
+export const VERSION_CA3 = 'ca3-entite-4'; // lot FCI-32-achats-2 (ca3-entite-3 : lot FCI-32-4 ; ca3-entite-2 : lot FCI-32-2)
+// Lot FCI-32-achats-2 (fiche docs/lancements/LOT-FCI-32-achats-2.json, avis « pro ») : familles de l'entrée « achats » (e.achats.familles)
+// reliées à une ou plusieurs factures d'achat (preuve « clé1 clé2 … », clés de faits sans doublon) : TVA imprimée de CHAQUE facture
+// additionnée, chacune une fois, à la date du débit seulement si la mention « encaissements » est lue ET la nature « services » prouvée
+// (nature lue sur la facture si le lecteur la donne, sinon fournisseurs[].nature = « services » avec une source doc:… en config) ;
+// sinon toute la ligne dans « manque » avec la raison (CGI art. 269-2-a et c, 271-I-2). Famille 2 (preuve « clé doc ») inchangée.
+import { createHash } from 'node:crypto';
+const empreinte = (/** @type {string | null | undefined} */ n) => (n ? createHash('sha256').update(String(n).replace(/\s/g, '').toUpperCase()).digest('hex') : null);
 export const STATUTS_CA3 = ['prouvee', 'a-comparer', 'a-prouver'];
 export const CASES = ['base_ht', 'collectee', 'deductible', 'credit_reporte', 'nette_due', 'credit_a_reporter', 'paiement'];
 export const RAISONS_CA3 = {
@@ -53,7 +60,12 @@ export const RAISONS_CA3 = {
   causeOd: 'OD « TVA sur frais » et « régul » du cabinet non lues',
   causeLigne29: 'taxes assimilées de la déclaration (ligne 29) non lues',
   causeNonDeclaree: 'facture comptée par l\'appli mais non déclarée ou déclarée un autre trimestre (CA3 introuvable)',
-  causePenalite: 'pénalité ou majoration possible sous le même motif'
+  causePenalite: 'pénalité ou majoration possible sous le même motif',
+  achatInconnu: 'débit relié à une facture d\'achat sans TVA lue',
+  achatMention: 'facture d\'achat sans mention « encaissements » lue (TVA des débits, ou mention absente) : date de déduction non prouvée',
+  achatBiens: 'nature biens lue sur la facture : TVA déduite à la livraison, pas au paiement',
+  achatNature: 'nature « services » du fournisseur non prouvée en config (source doc:…) : date de déduction non prouvée',
+  achatDouble: 'facture d\'achat déjà comptée sur une autre ligne'
 };
 
 const rang = (/** @type {string} */ s) => STATUTS_CA3.indexOf(s);
@@ -78,7 +90,8 @@ const MOIS_TRIM = new Set(['01', '04', '07', '10']);
  *   factures: { cle: string, tva: number | null, avoir: boolean }[], societe: any, tvaCfg: any,
  *   horsSuivi?: { id: string, debut: string | null, fin: string | null, raison: string, source: string }[], relevesComplet: boolean,
  *   creditInitial?: Case | null, deposee?: string | null, liasse?: { collectee: number, deductible: number } | null,
- *   suivant?: { cle: string, lignes: any[], couvertJusqu: string | null } | null }} e
+ *   suivant?: { cle: string, lignes: any[], couvertJusqu: string | null } | null,
+ *   achats?: { familles: number[], factures: { cle: string, tva: number | null, mention: string | null, fournisseurTva: string | null, nature?: string | null }[], fournisseurs: { tva_sha256: string, nature?: string, nature_source?: string }[] } | null }} e
  */
 export function calculerCa3(e) {
   const { an, lignes, ventes, factures, societe, tvaCfg } = e;
@@ -142,6 +155,19 @@ export function calculerCa3(e) {
     if (r.length) return ap(r);
     return { valeur, statut: pire([plafond, 'a-comparer']), raisons: [...new Set([...rPlafond, cands.length ? RAISONS_CA3.ca3NonLue : RAISONS_CA3.aucunPrelevement])], preuves, manque: [] };
   };
+  // lot FCI-32-achats-2 : factures d'achat reliées (famille de l'entrée « achats ») ; une facture comptée une fois sur l'exercice
+  const achats = e.achats || { familles: [], factures: [], fournisseurs: [] };
+  const achatsFam = new Set(achats.familles || []);
+  /** @type {Set<string>} */ const comptees = new Set();
+  const achatRefus = (/** @type {any[]} */ fs, /** @type {string[]} */ cles) => {
+    if (fs.some((f) => !f || f.tva === null || f.tva === undefined)) return RAISONS_CA3.achatInconnu;
+    if (cles.some((k) => comptees.has(k))) return RAISONS_CA3.achatDouble;
+    if (fs.some((f) => f.mention !== 'encaissements')) return RAISONS_CA3.achatMention;
+    if (fs.some((f) => f.nature && f.nature !== 'services')) return RAISONS_CA3.achatBiens;
+    const prouvee = (/** @type {any} */ f) => f.nature === 'services' || (achats.fournisseurs || []).some((x) => x.tva_sha256 === empreinte(f.fournisseurTva) && x.nature === 'services' && /^doc:[0-9a-f]{64}:/.test(String(x.nature_source || '')));
+    if (!fs.every(prouvee)) return RAISONS_CA3.achatNature;
+    return null;
+  };
   const out = [];
   /** @type {Case} */ let precedent = e.creditInitial || aProuver([RAISONS_CA3.creditT1, RAISONS_CA3.partLue], 0);
   for (const q of trimestres(an)) {
@@ -174,7 +200,15 @@ export function calculerCa3(e) {
     const manqueD = (/** @type {any} */ l, /** @type {string} */ r) => { rd.push(`${r} le ${l.date}`); md.push({ id: l.id, date: l.date, montant: l.montant, raison: r }); };
     let td = 0; /** @type {string[]} */ const pd = [];
     for (const l of ici) {
-      if (dedFam.has(l.famille)) {
+      if (dedFam.has(l.famille) && achatsFam.has(l.famille)) {
+        if (l.statut !== 'reliee' || !l.preuve) { manqueD(l, RAISONS_CA3.debit); continue; }
+        const cles = [...new Set(String(l.preuve).split(' ').filter(Boolean))];
+        const fs = cles.map((k) => achats.factures.find((x) => x.cle === k));
+        const r = achatRefus(fs, cles);
+        if (r) { manqueD(l, r); continue; }
+        for (const k of cles) comptees.add(k);
+        td += Math.sign(-l.montant) * fs.reduce((t, f) => t + Math.abs(Number(/** @type {any} */ (f).tva)), 0); pd.push(...cles, l.id);
+      } else if (dedFam.has(l.famille)) {
         if (l.statut !== 'reliee' || !l.preuve) { manqueD(l, RAISONS_CA3.debit); continue; }
         const f = factures.find((x) => x.cle === String(l.preuve).split(' ')[0]);
         if (!f || f.tva === null || f.tva === undefined) { manqueD(l, RAISONS_CA3.fraisInconnus); continue; }

@@ -133,7 +133,7 @@ test('FCI32-1-10 : totaux annuels, « déposée » écrite, comparaison liasse a
 test('FCI32-1-11 : config FCI : familles TVA, compte BRED hors suivi daté, sans numéro ni montant', () => {
   const c = reglesDe('FCI');
   assert.deepEqual(c.tva.collectee, [12]);
-  assert.deepEqual(c.tva.deductible, [2]);
+  assert.deepEqual(c.tva.deductible, [2, 15]); // lot FCI-32-achats-2 : famille 15 reliée aux factures d'achat
   assert.ok(typeof c.tva.source === 'string' && /CGI/.test(c.tva.source));
   const b = c.comptesHorsSuivi.find((x) => x.id === 'fci-bred');
   assert.ok(b && /^\d{4}-\d\d-\d\d$/.test(b.fin) && /clôture non prouvée/.test(b.raison));
@@ -190,7 +190,7 @@ const CI = { valeur: 0, statut: 'prouvee', raisons: [], preuves: [] };
 
 test('FCI32-2-1 (lot FCI-32-4) : 7 cases ; sans périodicité lue, périodicité reconstituée ; janvier = exercice précédent ; remboursement soustrait', () => {
   const r = calculerCa3(base({ tvaCfg: TVA2, lignes: [P('p1', '2025-01-13', -51100, 'TVA1-012025-3310CA3'), P('p2', '2025-04-14', -33300, 'TVA1-042025-3310CA3'), P('p3', '2025-04-15', 33300, 'TVA1-042025-3310CA3'), { ...P('p4', '2025-05-02', -100, 'TVA1-042025-3310CA3'), statut: 'annulee' }] })); // inventé
-  assert.equal(VERSION_CA3, 'ca3-entite-3');
+  assert.equal(VERSION_CA3, 'ca3-entite-4');
   assert.equal(r.periodicite.statut, 'a-comparer');
   for (const q of r.trimestres) assert.ok('paiement' in q.cases);
   assert.equal(T(r, 1).paiement.valeur, 0);
