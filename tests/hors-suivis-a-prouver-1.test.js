@@ -103,6 +103,6 @@ test('codes et versions : nouveau code non bloquant pour la forme, ancien bloqua
   assert.equal(c.valeurs[NOUVEAU], 'N'); assert.equal(c.valeurs[ANCIEN], 'B');
   assert.ok(c.permanent.includes(ANCIEN) && !c.permanent.includes(NOUVEAU));
   assert.ok(RAISONS.includes(NOUVEAU) && RAISONS.includes(ANCIEN));
-  assert.equal(VERSION_JOURNAL_LMNP, 'journal-lmnp-24'); // lot achats-decembre-carte-1 : 23 → 24
+  assert.equal(VERSION_JOURNAL_LMNP, 'journal-lmnp-25'); // lot achats-decembre-carte-1 : 23 → 24 ; lot causes-rangees-2 : 24 → 25
   assert.ok(LISTE.journaux.lmnp);
 });

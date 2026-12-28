@@ -16,7 +16,7 @@ import { CAUSES_418 } from './sejours-a-recevoir.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */ const FIN = req('../../config/fin-lmnp.json'), REG = FIN.regularisation;
 /** @type {any} */ const PLAN = req('../../config/plan-comptable-lmnp.json');
-export const VERSION_FIN_ANNEE = 'journal-fin-annee-8'; // lot listes-fixes-1 : liste fixe vide, deux raisons toujours posées (8) ; lot b9-transit-avance-1 : produits constatés d'avance et versements en transit contrôlés, sans écriture (7) ; lot lmnp-date-piece-1 : date de pièce de la dette 401 (3) ; lot A77-b11 : jamais une dotation sans son immobilisation (4) ; lot A77-b12 : sorties de biens listées (5) ; lot sejour-compte-bien-1 : séjour au compte de son logement (6)
+export const VERSION_FIN_ANNEE = 'journal-fin-annee-9'; // lot causes-rangees-2 : causes des dotations à prouver (9) ; lot listes-fixes-1 : liste fixe vide, deux raisons toujours posées (8) ; lot b9-transit-avance-1 : produits constatés d'avance et versements en transit contrôlés, sans écriture (7) ; lot lmnp-date-piece-1 : date de pièce de la dette 401 (3) ; lot A77-b11 : jamais une dotation sans son immobilisation (4) ; lot A77-b12 : sorties de biens listées (5) ; lot sejour-compte-bien-1 : séjour au compte de son logement (6)
 
 // lot listes-fixes-1 : plus aucun sujet non dit. Ceux de l'ancienne liste sont dits par leur famille ou une raison qui bloque (part-privee,
 // gérants 411/487, dettes-ou-creances-ouvertes, echeances-de-pret-incompletes, produits-constates-avance) ou sont de l'exercice suivant ;
@@ -28,6 +28,8 @@ const TOUJOURS = Object.freeze({ 'produits-constates-avance': 'avances-locations
 const COMMISSION = PLAN.charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions');
 const SANS_COMPTE = 'compte de loyer du logement non trouvé : compte général gardé';
 const TOTAL = 'total différent', DOUBLE = 'source en double';
+// lot causes-rangees-2 : causes d'une dotation à prouver, posées depuis les codes du tableau (dotations-jours.js, avant enClair) et les textes fixes de ce fichier
+const CODES_DOTATION = Object.freeze(/** @type {Record<string, string>} */ ({ 'mise-en-service-a-prouver': 'date-ou-duree-sans-source', 'duree-non-sourcee': 'date-ou-duree-sans-source' }));
 /** compte d'immobilisation → compte de ses amortissements et bien du plan ; un terrain n'en a pas */
 const AMORT = new Map(Object.values(PLAN.immobilisations).filter((c) => c && typeof c === 'object').flatMap((c) => Object.entries(c)).filter(([, /** @type {any} */ x]) => x && x.compte && x.amort).map(([bien, /** @type {any} */ x]) => [x.compte, { amort: x.amort, bien }]));
 
@@ -107,16 +109,18 @@ function dotations({ an, dotations: r, biensQuotePart, acquisitionsLues, immobil
     // lot A77-b11 : jamais de 28 sans son 21 au journal, ligne par ligne (achat de l'exercice écrit, sinon à-nouveau débiteur du même compte)
     const absente = sansImmobilisation(l, an, immobilisations);
     if (absente) { ecarter(f, src, l.dotation, absente); continue; }
-    if (!Array.isArray(l.raisons)) rs.push('raisons de la dotation non lues');
-    if (l.statut === 'egal-cabinet') rs.push('base reprise du cabinet, non prouvée par ses pièces');
-    else if (l.statut !== 'prouvee' && !rs.length) rs.push('dotation à prouver selon son calcul');
-    if (!quotes) rs.push('biens à quote-part non fournis');
-    else if (!texte(l.bien)) rs.push('bien non lu : part privée possible');
+    /** @type {string[]} */ const codes = Array.isArray(l.raisons) ? l.raisons.map((/** @type {any} */ c) => (typeof c === 'string' && Object.hasOwn(CODES_DOTATION, c) ? CODES_DOTATION[c] : 'cause-inconnue')) : [];
+    const ajoute = (/** @type {string} */ t, /** @type {string} */ c) => { rs.push(t); codes.push(c); };
+    if (!Array.isArray(l.raisons)) ajoute('raisons de la dotation non lues', 'controle-non-fait');
+    if (l.statut === 'egal-cabinet') ajoute('base reprise du cabinet, non prouvée par ses pièces', 'reprise-cabinet');
+    else if (l.statut !== 'prouvee' && !rs.length) ajoute('dotation à prouver selon son calcul', 'cause-inconnue');
+    if (!quotes) ajoute('biens à quote-part non fournis', 'controle-non-fait');
+    else if (!texte(l.bien)) ajoute('bien non lu : part privée possible', 'bien-non-lu');
     else {
-      if (quotes.has(net(l.bien)) || quotes.has(net(plan.bien))) rs.push('part privée à répartir');
-      if (!memeBien(l.bien, plan.bien)) rs.push('bien de la ligne différent de celui de son compte');
+      if (quotes.has(net(l.bien)) || quotes.has(net(plan.bien))) ajoute('part privée à répartir', 'part-privee');
+      if (!memeBien(l.bien, plan.bien)) ajoute('bien de la ligne différent de celui de son compte', 'bien-non-lu');
     }
-    const v = { statut: rs.length ? 'a-prouver' : 'prouve', raison: rs.join(' ; ') || null };
+    const v = { statut: rs.length ? 'a-prouver' : 'prouve', raison: rs.join(' ; ') || null, ...(rs.length ? { causes: [...new Set(codes)].map((code) => ({ code, ref: src })) } : {}) };
     f.proposees.push({ montant: l.dotation, od: { journal: REG.journal_od, date: `${an}-12-31`, piece: `Tableau des amortissements, ligne ${l.numero}`, source: src, lib: `Dotation aux amortissements, ligne ${l.numero}`, statut: v.statut,
       lignes: [{ compte: PLAN.dotations.compte, debit: l.dotation, credit: 0, ...v }, { compte: plan.amort, debit: 0, credit: l.dotation, ...v }] } });
   }
