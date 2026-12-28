@@ -1,0 +1,145 @@
+{
+ "lot": "is-cadre-c-1",
+ "objet": "Impôt sur les sociétés et cadre C de la 2065 (23 cases), un seul calcul pour les sociétés à l'IS",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent ab3f4751f066166c4",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "ace4515695c69b07e7f5557e61339033cc0a0e03",
+ "relu": "d98ab12ffda128427b95054442e3251fc3a94fba",
+ "rapport": "docs/lots/LOT-is-cadre-c-1-relecture.md",
+ "rapport_sha256": "891842987fe4f02f2c8e4bd72b17c679662b6ec499fb2afdd6ddecc04d20ccce",
+ "refus": [],
+ "regles_comptables": [
+  "is-cadre-c"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 34 : l'impôt sur les sociétés et les 23 cases du cadre C de la 2065, pour les deux sociétés à l'IS, par un seul calcul commun",
+    "fait": true,
+    "preuve": "compta/faits/cadre-c.js, appelé par compta/faits/liasse-entite.js pour les deux sociétés ; tests/is-cadre-c.test.js, cadre-c-1, 2, 11, 12, 13, 19 ; la table est dans config/liasse-cadre-c.json (la fiche de lancement disait liasse_is.json › cadre_c : déplacée pour ne pas périmer les jeux LMNP)"
+   },
+   {
+    "demande": "Taux réduit seulement si ses conditions sont prouvées par une pièce ; sinon la case est « à prouver » et nomme la pièce",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js, cadre-c-4, 5, 6 et 7 : condition inconnue = sans montant, pièce nommée, deux montants d'impôt"
+   },
+   {
+    "demande": "L'impôt est calculé quand même avec ce qui est lu, marqué « à prouver »",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js, cadre-c-14, 15 et 19 : montants et partiel, toujours à prouver ; essai à blanc sur l'état réel des deux sociétés ; à confirmer en ligne"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Société A : 352 et 354 sans montant (316 et 330 à prouver), borne non établie",
+    "fait": true,
+    "preuve": "essai à blanc de cadreC avec les états réels de 2025 lus en base (aucune des cases 2033-B du résultat fiscal n'a de montant), hors dépôt : 23 cases sur 23 sans montant, à prouver, avec raison ; partiel donné avec sa liste ; tests/is-cadre-c.test.js : cadre-c-14, cadre-c-19, verts"
+   },
+   {
+    "cas": "Société B : compte d'attente non soldé, attestation de détention et statuts non rangés",
+    "fait": true,
+    "preuve": "essai à blanc de cadreC avec les états réels de 2025 lus en base (aucune des cases 2033-B du résultat fiscal n'a de montant), hors dépôt : rien de juste, conditions manquantes nommées ; tests/is-cadre-c.test.js : cadre-c-4, cadre-c-9, verts"
+   },
+   {
+    "cas": "Borne haute établie et 370 sans montant",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-8, cadre-c-19, cadre-c-20, verts"
+   },
+   {
+    "cas": "Borne établie mais 370 supérieure à 0",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-8, cadre-c-20, verts"
+   },
+   {
+    "cas": "370 sous le plafond, au plafond, un euro au-dessus, conditions et durée de 12 mois lues",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-2, verts"
+   },
+   {
+    "cas": "370 juste à 0 : bénéfice entièrement absorbé par les déficits antérieurs",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-3, verts"
+   },
+   {
+    "cas": "Une condition lue non remplie, une autre inconnue",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-5, verts"
+   },
+   {
+    "cas": "Une condition seulement inconnue, 370 positive",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-4, verts"
+   },
+   {
+    "cas": "Conditions toutes lues, durée non lue",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-6, verts"
+   },
+   {
+    "cas": "Exercice de huit mois et demi ; exercice de plus de douze mois",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-6, verts"
+   },
+   {
+    "cas": "Intégration fiscale lue ; groupe non lu",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-7, cadre-c-20, verts"
+   },
+   {
+    "cas": "370 à prouver, conditions tranchées",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-9, verts"
+   },
+   {
+    "cas": "Causes globales du journal",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-9, verts"
+   },
+   {
+    "cas": "597, 585, 599 justes à 0, puis non nulles ; 578 et 584 justes à 0, puis une seule",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-11, verts"
+   },
+   {
+    "cas": "579 non nulle, nulle, sans montant",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-11, verts"
+   },
+   {
+    "cas": "Dix exonérations de la 2033-B : montant, 0, sans montant ; 342 inférieure à leur somme ; 344 non nulle",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-12, verts"
+   },
+   {
+    "cas": "Partiel positif, nul ou négatif ; 310, 312 et 314 sans montant (le cas des deux sociétés) ; journal absent, déséquilibré ou compte sans case ; 360 sans montant ; 360 au-dessus du bénéfice",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-14, cadre-c-15, cadre-c-19, verts"
+   },
+   {
+    "cas": "Plaquette du cabinet illisible ou différente sur une case calculée",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-10, verts"
+   },
+   {
+    "cas": "Case du cadre C absente de la liste des cases ; jeu juridique d'une autre version",
+    "fait": true,
+    "preuve": "tests/is-cadre-c.test.js : cadre-c-16, cadre-c-20, verts ; jeu juridique d'une autre version : tests/chelsy-c2-fg1b1.test.js, inchangé et vert"
+   },
+   {
+    "cas": "Liasse LMNP et appels actuels d'impotSocietes",
+    "fait": true,
+    "preuve": "appels d'impotSocietes : cadre-c-18, tests/config.test.js et tests/audit-calculs-0412.test.js verts ; aucun fichier LMNP changé"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/is-cadre-c.test.js, cadre-c-10 (plaquette illisible) et cadre-c-4 (conditions non jugées)",
+   "service_sature": "Aucun appel réseau ajouté ; rangement de la liasse inchangé, tests/chelsy-c2-3a2.test.js",
+   "donnee_absente": "tests/is-cadre-c.test.js, cadre-c-16 (année hors réglage) et cadre-c-17 (taux ou limite absents : erreur qui nomme la règle)"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot, puis un Classement des deux sociétés",
+  "controle_en_ligne": "Après la mise en ligne et le prochain Classement 2025 de chaque société, sans rien modifier : jeu liasse-appli en version 27 ; les 23 cases du cadre C de la 2065 avec leur raison et leur pièce ; impot.partiel ou impot.montants présent, marqué à prouver ; aucune écriture 695 ni 444 nouvelle."
+ }
+}
