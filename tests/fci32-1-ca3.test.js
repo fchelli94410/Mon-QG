@@ -39,7 +39,8 @@ test('FCI32-1-3 : périodicité trimestrielle sourcée = « prouvée » possible
   assert.ok(T(r, 3).collectee.raisons.includes(RAISONS_CA3.option));
   assert.equal(T(r, 3).base_ht.statut, 'a-comparer');
   assert.equal(T(r, 3).nette_due.statut, 'a-comparer', 'arrondi non sourcé : jamais prouvée');
-  assert.equal(T(calculerCa3(base({ societe: soc, lignes: [L('d', '2025-02-03', -300, 2, 'reliee', 'k1 doc1')] })), 1).deductible.statut, 'prouvee', 'déductible : non concernée par l\'option'); // inventé
+  // lot FCI-32-6, relecture 2 du 28/12/2026 (GRAVE 2) : déductible au plus « a-comparer » (CA3 introuvable), même périodicité sourcée
+  assert.equal(T(calculerCa3(base({ societe: soc, lignes: [L('d', '2025-02-03', -300, 2, 'reliee', 'k1 doc1')] })), 1).deductible.statut, 'a-comparer', 'déductible : jamais « prouvée » sans CA3'); // inventé
 });
 
 test('FCI32-1-4 : encaissement partiel ou sur deux trimestres = à prouver', () => {

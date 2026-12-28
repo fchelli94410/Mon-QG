@@ -60,13 +60,15 @@ export function numerosImprimes(net) {
 
 // Lot FCI-32-6, reprise de FCI-32-5 (fiche docs/lancements/LOT-FCI-32-6.json, avis « pro ») : étape C, après A et B (jugée sur leur état seulement) : encaissement
 //   SANS n°, un seul client imprimé, relié à une facture seulement si, pour ce client, une seule facture (toutes comptées : sans n°, bloquées)
-//   non touchée par A ou B a ce TTC au centime, un seul encaissement non relié du client a ce montant (n° refusé par A compris), la facture
+//   non touchée par A ou B a ce TTC au centime, aucune autre ligne de crédit non reliée à ce montant (nom du client ou non, n° refusé par A compris), la facture
 //   est datée au plus tard le jour de l'encaissement, sa seule raison bloquante possible est « n° en double » avec un autre client, et le
 //   compte auxiliaire du client au FEC de l'exercice précédent (aux_lib, jamais le 411 collectif) est lu avec un solde 0 (lettrage non rangé :
 //   jamais refait). Jeu des factures incomplet, ou facture sans TTC ou client lu : aucune étape C. Sinon « facture … vue en base, lien à confirmer ».
 const CONDITIONS_C = {
   plusieursFactures: 'plusieurs factures du client à ce TTC',
   plusieursEncaissements: 'plusieurs encaissements du client à ce montant',
+  // relecture 2 du 28/12/2026 (GRAVE 1) : autre ligne de crédit au même montant sans le nom du client (n° imprimé, refusée par A, autre famille…)
+  plusieursSansNom: 'plusieurs encaissements à ce montant (une autre ligne de crédit non reliée, sans le nom du client)',
   // relecture du 28/12/2026 (GRAVE 1) : unicité côté factures aussi sur les restes dus (facture déjà touchée par A ou B)
   restes: 'autre facture du client avec un reste dû égal au montant',
   candidatsB: 'plusieurs factures ou plusieurs encaissements candidats à l\'étape B',
@@ -187,8 +189,9 @@ function etapeCVentes({ it, pris, net, sansNumero, raisons, preuves, reliees, en
   const toutes = (etapeC.factures || []).map((f) => ({ ...f, mots: mots(f.client || '') }));
   const manque = [...(etapeC.manque || []), ...(toutes.some((f) => f.ttc === null || f.ttc === undefined || !f.mots) ? ['facture émise sans TTC ou client lu'] : [])];
   const avantC = new Set(reliees);
-  // relecture du 28/12/2026 (FAIBLE 4) : toutes les lignes de la famille 12, de l'exercice ou non
-  const libre = (/** @type {number} */ k) => it[k].famille === 12 && it[k].montant > 0 && !avantC.has(k) && !pris.has(k);
+  // relecture 2 du 28/12/2026 (GRAVE 1) : concurrente = TOUTE ligne de crédit (toutes familles, de l'exercice ou non) non reliée sans ambiguïté
+  //   (ni par A ou B, ni « pris » avant : virement interne apparié…), qu'elle imprime ou non le nom du client, le n° d'une facture, ou rien
+  const libre = (/** @type {number} */ k) => it[k].montant > 0 && !avantC.has(k) && !pris.has(k);
   /** @type {[number, any][]} */ const liens = [];
   for (const i of sansNumero) {
     if (avantC.has(i)) continue;
@@ -206,7 +209,8 @@ function etapeCVentes({ it, pris, net, sansNumero, raisons, preuves, reliees, en
     if (avant === RAISONS_VENTES.candidats) { vue(CONDITIONS_C.candidatsB); continue; }
     if (cands.length > 1) { vue(CONDITIONS_C.plusieursFactures); continue; }
     if (restes.length) { vue(CONDITIONS_C.restes); continue; }
-    if (it.some((y, k) => k !== i && libre(k) && y.montant === x.montant && contient(mots(net(y.libelle)), cl))) { vue(CONDITIONS_C.plusieursEncaissements); continue; }
+    const autres = it.filter((y, k) => k !== i && libre(k) && y.montant === x.montant);
+    if (autres.length) { vue(autres.some((y) => contient(mots(net(y.libelle)), cl)) ? CONDITIONS_C.plusieursEncaissements : CONDITIONS_C.plusieursSansNom); continue; }
     const f = cands[0], bloq = (f.raisons || []).filter((r) => r !== RAISONS_FACTURES.ordre), autre = bloq.find((r) => r !== RAISONS_FACTURES.double);
     if (autre) { vue(autre); continue; } // dont « sans date » du lot FCI-72b (posée par marquerSansDate dans ventesEtapeC)
     if (bloq.length && toutes.some((g) => g.cle !== f.cle && g.numero === f.numero && g.mots === cl)) { vue(CONDITIONS_C.double); continue; }

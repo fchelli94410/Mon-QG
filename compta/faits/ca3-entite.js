@@ -109,6 +109,8 @@ export const RAISONS_CA3 = {
   baseDeductible: 'base différente : la case 378 porte la TVA déductible comptabilisée sur biens et services, immobilisations exclues (2033-D, cadre III ; notice 2033-NOT-SD) ; l\'appli la compte à la date du débit relié',
   causeManque: 'lignes « manque » des trimestres (encaissements ou débits non reliés, TVA non lue)',
   causeOdLiasse: 'OD de TVA du cabinet hors liquidation (comparaison_cabinet)',
+  causeGlNonLu: 'grand livre du cabinet non lu : OD de TVA hors liquidation possibles, non vues', // relecture 2 du 28/12/2026 (FAIBLE 1)
+  deductibleNonComparee: 'déductible jamais comparée à la CA3 déposée (CA3 introuvable) : au plus « à comparer »', // relecture 2 du 28/12/2026 (GRAVE 2)
   causeArrondi: 'arrondi à l\'euro des cases de la liasse (0,50 € au plus)' // relecture du 28/12/2026 (FAIBLE 2)
 };
 
@@ -277,7 +279,9 @@ export function calculerCa3(e) {
       }
     }
     rd.push(...texteOd(q.t));
-    const deductible = rd.length ? { ...aProuver(rd, td, md), preuves: pd } : ok(td, pd);
+    // relecture 2 du 28/12/2026 (GRAVE 2) : comme la collectée, la déductible est au plus « a-comparer » (CA3 introuvable), quelle que soit la périodicité lue
+    const okD = (/** @type {number} */ v) => { const c = ok(v, pd); return c.statut !== 'prouvee' ? c : { ...c, statut: 'a-comparer', raisons: [...c.raisons, RAISONS_CA3.deductibleNonComparee] }; };
+    const deductible = rd.length ? { ...aProuver(rd, td, md), preuves: pd } : okD(td);
     // crédit reporté, nette due, crédit à reporter : même calcul sur les parts lues, « a-prouver » si une composante l'est
     const credit_reporte = precedent;
     const comp = [collectee, deductible, credit_reporte];
@@ -301,7 +305,9 @@ export function calculerCa3(e) {
       comparaison_ca3: TEXTES_HC.ca3, ...(horsChamp.size ? { hors_champ: hc } : {}) });
   }
   // relecture du 28/12/2026 (MOYEN 3) : cause dite seulement si vraie : au moins une OD hors liquidation lue, ou grand livre non lu
-  const odLiasse = odActif && (cab.etat !== 'lu' || [1, 2, 3, 4].some((t) => ((cab.regs || {})[t] || []).length > 0));
+  // relecture 2 du 28/12/2026 (FAIBLE 1) : grand livre non lu = sa propre cause, jamais « OD hors liquidation »
+  const glNonLu = odActif && cab.etat !== 'lu';
+  const odLiasse = odActif && !glNonLu && [1, 2, 3, 4].some((t) => ((cab.regs || {})[t] || []).length > 0);
   const total = (/** @type {'collectee' | 'deductible'} */ c) => {
     const cs = out.map((q) => q.cases[c]);
     const valeur = cs.reduce((s, x) => s + Number(x.valeur || 0), 0);
@@ -309,7 +315,7 @@ export function calculerCa3(e) {
     const x = e.liasse ? e.liasse[c] : null, info = x && x.info ? { info: x.info } : {};
     const comparaison = !x ? RAISONS_CA3.liasse : !Number.isInteger(x.valeur) ? { source: x.source ?? null, case: x.case, raison: x.raison || RAISONS_CA3.liasse, ...info }
       : { source: x.source ?? null, case: x.case, liasse: x.valeur, ecart: valeur - /** @type {number} */ (x.valeur), ...info,
-        causes_possibles: [c === 'collectee' ? RAISONS_CA3.baseCollectee : RAISONS_CA3.baseDeductible, ...(cs.some((y) => (y.manque || []).length) ? [RAISONS_CA3.causeManque] : []), ...(odLiasse ? [RAISONS_CA3.causeOdLiasse] : []), ...(valeur % 100 !== 0 ? [RAISONS_CA3.causeArrondi] : [])] };
+        causes_possibles: [c === 'collectee' ? RAISONS_CA3.baseCollectee : RAISONS_CA3.baseDeductible, ...(cs.some((y) => (y.manque || []).length) ? [RAISONS_CA3.causeManque] : []), ...(odLiasse ? [RAISONS_CA3.causeOdLiasse] : []), ...(glNonLu ? [RAISONS_CA3.causeGlNonLu] : []), ...(valeur % 100 !== 0 ? [RAISONS_CA3.causeArrondi] : [])] };
     if (cs.some((x) => x.statut === 'a-prouver')) return { ...aProuver([RAISONS_CA3.composante, ...(c === 'deductible' ? [1, 2, 3, 4].flatMap((t) => texteOd(t).map((x) => `T${t} : ${x}`)) : [])], valeur), comparaison };
     return { valeur, statut: pire(cs.map((x) => x.statut)), raisons: [...new Set(cs.flatMap((x) => x.raisons))], preuves: [], comparaison };
   };
