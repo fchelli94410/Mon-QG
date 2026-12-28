@@ -14,14 +14,14 @@ import { REPRIS } from '../preuves/reprise-n1.js';
 const req = createRequire(import.meta.url);
 const PCG = /** @type {Record<string, string>} */ (req('../../config/grand-livre.json').intitules_pcg);
 const PLAN = req('../../config/plan-comptable-lmnp.json'), JOURNAL = req('../../config/journal-entites.json').lmnp;
-export const VERSION_GRAND_LIVRE = 'grand-livre-1';
+export const VERSION_GRAND_LIVRE = 'grand-livre-2';
 /** d'où vient l'écriture. Le journal ne dit pas s'il existe une facture ou une autre pièce : jamais affirmé ici */
 const ORIGINES = /** @type {Record<string, string>} */ ({ ouverture: 'à-nouveau', banque: 'ligne de relevé', od: 'écriture de l’appli', piece: 'écriture de l’appli' });
 /** ce que ce grand livre ne contrôle pas : dit avec la date du calcul */
 export const LIMITES = ['La référence est celle du journal : elle ne prouve pas qu’une pièce existe.', 'Changés après la date du calcul, ceux-ci ne sont pas vus : à-nouveaux, journal de banque, tableaux de prêt, plateformes, gérants, conciergerie, autre profil, pièces, réglages de TVA et de taxe de séjour.'];
 /** lot grand-livre-entite-1 : ce que le grand livre d'une société ne contrôle pas (aucune limite propre à la location meublée) */
 export const LIMITES_ENTITE = ['La référence est celle du journal : elle ne prouve pas qu’une pièce existe.', 'Le journal peut dater d’avant un changement de ses sources (classement, relevés, pièces, réglages, code) : aucun contrôle « à recalculer » ici ; la date du calcul est donnée.'];
-const DIT_REPRIS = 'repris de N-1, jamais une preuve';
+export const DIT_REPRIS = 'repris de N-1, jamais une preuve';
 
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 const rang = (/** @type {any} */ e) => (e.origine === 'ouverture' ? 0 : 1);
@@ -77,9 +77,29 @@ function livre(lues, balance, o) {
   const vus = [...m.values()].sort((a, b) => parTexte(a.compte, b.compte)), jambes = ecritures.reduce((s, e) => s + e.lignes.length, 0);
   const lu = (/** @type {string} */ k) => vus.reduce((s, c) => s + c.cumul[k], 0); // Σ des lignes, contrôle seulement
   if (Object.keys(balance).length !== vus.length || !vus.every(egal) || vus.reduce((s, c) => s + c.lignes.length, 0) !== jambes || lu('debit') !== lu('credit')) return null;
-  const comptes = vus.map((c) => { const b = balance[c.compte]; return { compte: c.compte, intitule: o.intitule(c.compte), debit: b.debit, credit: b.credit, solde: b.solde, ...(o.statutCompte ? { statut: b.statut } : {}), a_prouver: b.a_prouver, lignes: c.lignes }; });
+  const comptes = vus.map((c) => { const b = balance[c.compte]; return { compte: c.compte, intitule: o.intitule(c.compte), debit: b.debit, credit: b.credit, solde: b.solde, ...(o.statutCompte ? { statut: b.statut } : {}), a_prouver: b.a_prouver, nb_lignes: c.lignes.length, lignes: c.lignes }; });
   const somme = (/** @type {string} */ k) => comptes.reduce((s, c) => s + /** @type {any} */ (c)[k], 0), total = { debit: somme('debit'), credit: somme('credit') };
   return { comptes, total, lignes: jambes, a_prouver: somme('a_prouver') };
+}
+
+/**
+ * Lot grand-livre-champs-1 : ligne de relevé de chaque écriture d'origine « banque », recopiée de sa première ligne (le moteur du journal y range
+ * le compte bancaire). Rendue seulement si ce compte est celui du journal de l'écriture dans les réglages et le seul compte bancaire de
+ * l'écriture ; sinon l'écriture est comptée illisible. Les autres origines n'en ont pas, même si elles touchent un compte bancaire.
+ * @param {any[]} ecritures écritures lisibles @param {any} cfg réglages du journal : comptes et journaux par compte bancaire
+ * @returns {{ releves: Record<string, { date: string, compte: string, debit: number, credit: number }>, releves_illisibles: number }}
+ */
+function relevesDe(ecritures, cfg) {
+  const banques = Object.entries((cfg && cfg.comptes) || {}).map(([id, c]) => ({ compte: String(c), code: cfg.journaux && cfg.journaux[id] ? cfg.journaux[id].code : null }));
+  const estBanque = (/** @type {any} */ l) => banques.some((b) => b.compte === String(l.compte));
+  /** @type {Record<string, any>} */ const releves = {}; let illisibles = 0;
+  for (const e of ecritures) {
+    if (e.origine !== 'banque') continue;
+    const [l, ...suite] = e.lignes, compte = String(l.compte);
+    if (banques.some((b) => b.compte === compte && b.code && b.code === e.journal) && !suite.some(estBanque)) releves[e.num] = { date: e.date, compte, debit: l.debit, credit: l.credit };
+    else illisibles++;
+  }
+  return { releves, releves_illisibles: illisibles };
 }
 
 /** statut d'une ligne de la location meublée @param {any} l */
@@ -87,10 +107,10 @@ const etatLmnp = (l) => { const prouve = prouvee(l); return { statut: prouve ? '
 
 /**
  * Grand livre d'un journal rangé, ou { code } sans aucun montant.
- * @param {any} v valeur de base-journal-lmnp:<an> @param {number} an
- * @returns {any} { code: null, version, an, maj, statut, complet, reserves, comptes, total, lignes, a_prouver, limites, sans_intitule, ecritures, ecritures_refusees }
+ * @param {any} v valeur de base-journal-lmnp:<an> @param {number} an @param {{ cfg?: any }} [o] réglages du journal, ceux de config/ par défaut
+ * @returns {any} { code: null, version, an, maj, statut, complet, reserves, comptes, total, lignes, a_prouver, limites, sans_intitule, ecritures, ecritures_refusees, releves, releves_illisibles }
  */
-export function grandLivre(v, an) {
+export function grandLivre(v, an, { cfg = JOURNAL } = {}) {
   if (!v) return { code: 'pas-calcule' };
   if (v.erreur) return { code: 'journal-en-erreur' };
   const j = v.journal, refusees = j && j.listes ? j.listes.refusees : null;
@@ -101,7 +121,7 @@ export function grandLivre(v, an) {
   if (!r) return { code: 'grand-livre-different' };
   const reserves = [...j.raisons, ...v.raisons], { comptes } = r;
   return { code: null, version: VERSION_GRAND_LIVRE, an, maj: v.maj, statut: j.statut, complet: !reserves.length, reserves, comptes, total: r.total, lignes: r.lignes, a_prouver: r.a_prouver,
-    limites: LIMITES, sans_intitule: comptes.filter((c) => !c.intitule).map((c) => c.compte), ecritures: j.ecritures.length, ecritures_refusees: refusees.length };
+    limites: LIMITES, sans_intitule: comptes.filter((c) => !c.intitule).map((c) => c.compte), ecritures: j.ecritures.length, ecritures_refusees: refusees.length, ...relevesDe(j.ecritures, cfg) };
 }
 
 /** intitulés propres d'une société : journal de chaque compte bancaire, nom imprimé de chaque compte de tiers (compte_libelle) ; deux intitulés différents = aucun @param {any} cfg */
@@ -122,6 +142,7 @@ const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.i
  * Lot grand-livre-entite-1 : grand livre d'une société, tiré du jeu « journal-<e> » actif (jamais le provisoire), ou { code } sans montant.
  * @param {{ cle: string, valeur: any, le?: string } | null} actif faits.jeuActifDate(`journal-<e>`, an) @param {number} an @param {string} E entité en majuscules
  * @param {{ cfg: any, gel: any }} o réglages du journal de l'entité ; gel = compta/preuves/journal-fige.js › etatGel
+ * @returns {any} mêmes champs que grandLivre(), avec entite et jeu
  */
 export function grandLivreEntite(actif, an, E, { cfg, gel }) {
   if (!actif) return { code: 'pas-calcule' };
@@ -137,7 +158,7 @@ export function grandLivreEntite(actif, an, E, { cfg, gel }) {
   const reserves = [...v.statuts.filter((/** @type {any} */ s) => s && s.statut !== 'prouve').map((/** @type {any} */ s) => ({ code: String(s.quoi), statut: s.statut })), ...(v.controles.ok === true ? [] : [{ code: 'controles-du-journal' }])];
   const valide = !!gel && gel.etat === 'ok' && !!gel.fiche && gel.fiche.cle === actif.cle, { comptes } = r;
   return { code: null, version: VERSION_GRAND_LIVRE, entite: E, an, jeu: actif.cle, maj: actif.le, statut: valide ? 'validé' : 'brouillon', complet: !reserves.length, reserves, comptes, total: r.total, lignes: r.lignes, a_prouver: r.a_prouver,
-    limites: LIMITES_ENTITE, sans_intitule: comptes.filter((c) => !c.intitule).map((c) => c.compte), ecritures: v.ecritures.length, ecritures_refusees: v.controles.refusees.length };
+    limites: LIMITES_ENTITE, sans_intitule: comptes.filter((c) => !c.intitule).map((c) => c.compte), ecritures: v.ecritures.length, ecritures_refusees: v.controles.refusees.length, ...relevesDe(v.ecritures, cfg) };
 }
 
 const cel = (/** @type {any} */ v) => { const s = String(v ?? '').replace(/\s+/g, ' '), t = /^ ?[=+\-@]/.test(s) ? `'${s}` : s; return /[;"]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };

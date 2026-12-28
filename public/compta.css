@@ -328,5 +328,7 @@ details.cp-r{display:block}details.cp-r>summary{display:flex;align-items:center;
 .cp-es{background:#F5F6F8;border-radius:12px;padding:10px 12px;margin-top:10px}.cp-e{padding:6px 0;font-size:14px}.cp-e+.cp-e{border-top:1px solid #E6E8EC}
 /* dépliants de la carte dans le style commun (D108) : case = ligne de liste qui s'ouvre (.cf-li), « Voir les cases à prouver » = dépliant bleu (.pap-plus) */
 .cp .cf-li>summary{display:flex;grid-template-columns:none;padding:0}.cp .cf-li[open]{margin:0;padding:12px 16px}
+.cp-va{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px;color:inherit;text-decoration:none}.cp-va:focus-visible{outline:3px solid #2463CF;outline-offset:2px} /* lot cases-locations-1 */
+.cp-nw{flex:none;white-space:nowrap}.cp-av{flex:none;color:#5B616B;background:#EEF0F3;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600}
 .cp-p{color:#2463CF;text-decoration:underline;overflow-wrap:anywhere}
 .cp-plus{border-top:1px solid #EEF0F3;padding:12px 16px}.cp-plus>.cp-r{padding-left:0;padding-right:0}

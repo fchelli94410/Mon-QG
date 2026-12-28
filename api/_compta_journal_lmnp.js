@@ -18,6 +18,9 @@ import { porteEcriture } from './_porte.js';
 import { CLE_TEXTE, lireGroupe, ecrireGroupe, lignesFec, piecesDeLAnnee } from './_compta_base.js';
 import { liasseFraiche } from './_compta_fin_table.js';
 import { veilleDuJournal } from './_compta_veille.js';
+import { facturesDuJournal } from './_compta_factures_etat.js';
+import { VERSION_FACTURES_ETAT } from '../compta/preuves/factures-etat.js';
+import { VERSION_FACTURES_DITES } from '../compta/preuves/factures-dites.js';
 import { detteCarteDe } from './_compta_dette_carte.js';
 import { pretsPourLiasse } from './_compta_liasse_juge.js';
 import { empreinteConfig, VERSION_JEU_CLASSEMENT } from '../compta/faits/classement.js';
@@ -37,6 +40,8 @@ import { dotationsManquantes } from '../compta/preuves/fec-causes.js';
 import { comparerFec, VERSION_FEC_COMPTES } from '../compta/preuves/fec-comptes.js';
 import { CONFIG_PLATEFORMES, JEUX_PLATEFORMES, VERSION_PLATEFORMES, ecrituresPlateformes, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
 import { CONFIG_PAYPAL_LIEN } from '../compta/preuves/paypal-lien.js';
+import { aucunSejourACheval } from '../compta/preuves/booking-cloture.js';
+import { TYPE_BOOKING_MOIS } from '../compta/faits/booking-mois.js';
 import { avecSommesDues, soldesDifferents } from '../compta/preuves/somme-due-plateformes.js';
 import { lettrageLmnp, VERSION_LETTRAGE } from '../compta/preuves/lettrage-lmnp.js';
 import { VERSION_LETTRAGE_STATUT, virementsLettres } from '../compta/preuves/lettrage-statut.js';
@@ -58,6 +63,7 @@ import { amortissementsSuperieurs, immobilisationsDuJournal, immobilisationsOuve
 import { CONFIG_EXTOURNES, VERSION_EXTOURNES_OUVERTURE, extournesOuverture } from '../compta/preuves/extournes-ouverture.js';
 import { CONFIG_PART_PRIVEE, controlePartPrivee, VERSION_PART_PRIVEE_CONTROLE } from '../compta/preuves/part-privee-controle.js';
 import { clesDeLAnnee, VERSION_CLE_EN_ATTENTE } from '../compta/preuves/cle-en-attente.js';
+import { CONFIG_DETTES_REGLEES, VERSION_DETTES_REGLEES, dettesEcrites as dettesDuJournal, dettesReglees, listeDAvant } from '../compta/preuves/dettes-reglees.js';
 import { piecesDAvant } from '../compta/preuves/pieces-reportees.js';
 
 const req = createRequire(import.meta.url);
@@ -65,12 +71,12 @@ const CLASSEMENT = req('../config/classement.json');
 const JOURNAL = req('../config/journal-entites.json').lmnp;
 const REGLES_CASES = req('../config/liasse_is.json').resultat;
 /** case de la 2033-B des dotations : celle du compte de dotation du plan (lot A77-b11) */
-const CASE_DOTATIONS = (REGLES_CASES.find((/** @type {any} */ r) => r.p.some((/** @type {string} */ x) => String(req('../config/plan-comptable-lmnp.json').dotations.compte).startsWith(x))) || {}).case || null;
+export const CASE_DOTATIONS = (REGLES_CASES.find((/** @type {any} */ r) => r.p.some((/** @type {string} */ x) => String(req('../config/plan-comptable-lmnp.json').dotations.compte).startsWith(x))) || {}).case || null;
 /** journaux d'ouverture du FEC (lot A77g1 : jamais extournés) */
 const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || [];
 /** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */
 const JEUX_LUS_PLATEFORMES = [...JEUX_PLATEFORMES, 'nuits', 'paypal', 'taxe-tva', 'paypal-banque'];
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-45'; // lot achats-decembre-carte-1 : veille de clôture branchée (45) ; lot intermediaires-papier-1 : fait « ouverture_reprise » des gérants (44) ; lot d6-ouverture-havre-2 : pièce de l'ouverture au niveau du document (43) ; lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant (42) ; lot a7-part-privee-1 : contrôle de la part privée du bien à usage mixte (41) ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente (40) ; lot lmnp-attente-en-face-1 : paires annulées du compte d'attente lettrées (39) ; lot ouverture-source-2 : source de chaque ouverture de banque (38) ; lot A77vg : virements d'un gérant et parts des autres lots reliés, mois payés (37) ; lot A77lc : factures réglées de la conciergerie passées au lettrage (36) ; lot A77ls : virements lettrés des plateformes dits reliés (35) ; lot A77b1 : biens sur les lignes de banque et de carte (34) ; lot A26j-11 : liens, factures et achats du gérant (33) ; lot ouverture-lmnp-2 : marque du résultat de la clé (31) ; lot A77n3 : journal PG des intermédiaires (30) ; lot ouverture-lmnp-1 : à-nouveaux de la clé d'ouverture à partir de la première année réglée (29) ; lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28) ; lot tva-plateformes-1 : TVA des frais des plateformes jugée d'après leurs factures (32)
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-48'; // lot restes-plateformes-1 : relevés Booking de l'année suivante, récapitulatifs et familles donnés à la somme due (48) ; lot factures-dites-1 : état des factures de l'exercice demandé dans le passage (47) ; lot dette-reglee-2 : dettes écrites au 401 rangées avec les cases, réglées l'année suivante (46) ; lot achats-decembre-carte-1 : veille de clôture branchée (45) ; lot intermediaires-papier-1 : fait « ouverture_reprise » des gérants (44) ; lot d6-ouverture-havre-2 : pièce de l'ouverture au niveau du document (43) ; lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant (42) ; lot a7-part-privee-1 : contrôle de la part privée du bien à usage mixte (41) ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente (40) ; lot lmnp-attente-en-face-1 : paires annulées du compte d'attente lettrées (39) ; lot ouverture-source-2 : source de chaque ouverture de banque (38) ; lot A77vg : virements d'un gérant et parts des autres lots reliés, mois payés (37) ; lot A77lc : factures réglées de la conciergerie passées au lettrage (36) ; lot A77ls : virements lettrés des plateformes dits reliés (35) ; lot A77b1 : biens sur les lignes de banque et de carte (34) ; lot A26j-11 : liens, factures et achats du gérant (33) ; lot ouverture-lmnp-2 : marque du résultat de la clé (31) ; lot A77n3 : journal PG des intermédiaires (30) ; lot ouverture-lmnp-1 : à-nouveaux de la clé d'ouverture à partir de la première année réglée (29) ; lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28) ; lot tva-plateformes-1 : TVA des frais des plateformes jugée d'après leurs factures (32)
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
@@ -79,7 +85,7 @@ const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeo
 const sha = (/** @type {any} */ v) => createHash('sha256').update(canon(v) ?? 'null').digest('hex');
 export { sha as empreinte };
 /** versions du code qui a calculé le journal */
-export const VERSIONS = [VERSION_JEU_CLASSEMENT, VERSION_PLATEFORMES, VERSION_AUTRE_PROFIL, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_TVA_COMMISSIONS, VERSION_LETTRAGE, VERSION_LETTRAGE_STATUT, VERSION_VIREMENTS_GERANTS, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_JOURNAL_PRETS, VERSION_FIN_ANNEE, VERSION_AFFECTATION, VERSION_FEC_COMPTES, VERSION_CASES_LMNP, VERSION_EXTOURNES_OUVERTURE, VERSION_IMMOBILISATIONS, VERSION_OUVERTURE_SOURCE, VERSION_PART_PRIVEE_CONTROLE];
+export const VERSIONS = [VERSION_FACTURES_ETAT, VERSION_FACTURES_DITES, VERSION_DETTES_REGLEES, VERSION_JEU_CLASSEMENT, VERSION_PLATEFORMES, VERSION_AUTRE_PROFIL, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_TVA_COMMISSIONS, VERSION_LETTRAGE, VERSION_LETTRAGE_STATUT, VERSION_VIREMENTS_GERANTS, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_JOURNAL_PRETS, VERSION_FIN_ANNEE, VERSION_AFFECTATION, VERSION_FEC_COMPTES, VERSION_CASES_LMNP, VERSION_EXTOURNES_OUVERTURE, VERSION_IMMOBILISATIONS, VERSION_OUVERTURE_SOURCE, VERSION_PART_PRIVEE_CONTROLE];
 /** id de ligne → libellé de base-banque @param {any[]} lignes @returns {Record<string, any>} */
 export const libellesDe = (lignes) => Object.fromEntries(lignes.filter((x) => x && x.id).map((x) => [String(x.id), x.libelle]));
 /** empreinte des réglages qui décident d'une dépense sans justificatif, sans les tableaux de prêt (lus sur des documents) @param {any} cfgClassement @param {any} cfg @param {any[]} biensConnus */
@@ -178,6 +184,17 @@ async function lirePlateformes(faits, an) {
   return { jeux, faits: new Map([...cles.filter((k) => deja.has(k)).map((k) => /** @type {[string, any]} */ ([k, deja.get(k)])), ...autres]), principal: principal.length ? principal : null, cles: lus.map((j) => (j ? j.cle : null)) };
 }
 
+/** lot restes-plateformes-1 : relevés mensuels Booking de l'année suivante et leurs faits ; lecture ratée ou absente = rien de prouvé, jamais une panne du journal
+ * @param {any} faits @param {number} an @param {any} nuits jeu de l'exercice */
+async function lireBookingSuivant(faits, an, nuits) {
+  try {
+    const j = await faits.jeuActif('nuits', an + 1), v = j && j.valeur;
+    if (!v) return { cle: j ? j.cle : null, sans: false };
+    const releves = await Promise.all(((v.entrees && v.entrees.releves_mois) || []).map(async (/** @type {any} */ p) => ({ ...p, faits: p.doc ? await faits.faitsDuDoc(TYPE_BOOKING_MOIS, p.doc, { max: 5000 }) : [] })));
+    return { cle: j.cle, sans: aucunSejourACheval({ an, nuits: nuits && nuits.valeur, suivant: v, releves: releves.map((p) => ({ ...p, illisible: p.illisible || (p.doc ? null : 'document absent') })) }) };
+  } catch { return { cle: null, sans: false }; }
+}
+
 /** jeu « taxe-tva », jeux qu'il a lus, faits des pièces des biens d'un autre profil (lot arles-brut-1) et des récapitulatifs Booking de tous les biens ; une lecture ratée lève
  * @param {any} faits @param {number} an @param {any} config configTaxeTva() */
 async function lireAutreProfil(faits, an, config) {
@@ -215,20 +232,25 @@ function comptesControles(j, cfg) {
  * @param {number} an
  * @param {{ depot?: any, faits?: any, banque?: (an: number) => Promise<any>, porte?: () => Promise<any>, maintenant?: () => string, cfgClassement?: any, cfg?: any, cfgTaxe?: any, biensConnus?: any[],
  *   modules?: { ecrituresFinAnnee?: any, journalLmnp?: any, comparerFec?: any, ecrituresPlateformes?: any, ecrituresAutreProfil?: any, ecrituresGerants?: any, ecrituresConciergerie?: any, ecrituresTvaCommissions?: any } }} [d] modules : remplacés par les tests seulement
+ * @param {any} [factures] état des factures demandé dans ce passage (api/_compta_factures_etat.js › facturesDuPassage), donné par l'op
  * @returns {Promise<any>}
  */
-export async function rangerJournalLmnp(an, d) {
+export async function rangerJournalLmnp(an, d = undefined, factures = undefined) {
   if (d) return calculer(an, d);
   // lot calcul-a-part : robot qui redemande après une réponse perdue = le calcul déjà en route, jamais deux à la fois. Le serveur répond 504 à 300 s et le robot
   // redemande jusqu'à 90 s après : il doit encore rejoindre le premier. Au-delà de 600 s, suspendu = plus attendu
   const deja = enCours.get(an); if (deja && Date.now() - deja.le < 600e3) return deja.p;
-  const c = { le: Date.now(), p: calculer(an, {}) }; enCours.set(an, c);
+  const c = { le: Date.now(), p: calculer(an, { factures }) }; enCours.set(an, c);
   try { return await c.p; } finally { if (enCours.get(an) === c) enCours.delete(an); }
 }
 /** @type {Map<number, { le: number, p: Promise<any> }>} */ const enCours = new Map();
 /** @param {number} an @param {any} d */
 async function calculer(an, d) {
-  try { return await ranger(an, d); } catch { return { ok: false, code: 'lecture-ratee' }; }
+  // lot factures-dites-1 : liste des factures demandée en même temps ; sa réponse (codes et nombres) accompagne toujours celle du journal
+  const factures = d.factures ? Promise.resolve().then(() => d.factures(an)).catch(() => ({ reponse: { ok: false, code: 'lecture-ratee' }, valeur: null })) : null;
+  /** @type {any} */ let r;
+  try { r = await ranger(an, { ...d, facturesLues: factures }); } catch { r = { ok: false, code: 'lecture-ratee' }; }
+  return factures ? { ...r, factures: (await factures).reponse } : r;
 }
 
 /** @param {number} an @param {any} d */
@@ -291,13 +313,26 @@ async function ranger(an, d) {
   const recevoir = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp.sejours_a_recevoir : null;
   // séjours d'un bien à facture annuelle de conciergerie (lot arles-brut-1), avant les plateformes : ses séjours ne leur manquent plus
   const aut = M.ecrituresAutreProfil({ an, comptes: cfg.intermediaires || {}, biensConnus, config: cfgTaxe, taxeTva: ap.jeux['taxe-tva'] || null, jeux: ap.jeux, pieces: ap.pieces, airbnbPrincipal: pf.principal, liasseFraiche: liasse.fr.ok, sejoursARecevoir: recevoir, od: fin.od, classement: jeu && jeu.lignes, piecesDebits: relues.debits });
-  const plat = M.ecrituresPlateformes({ an, comptes: cfg.intermediaires || {}, exploitant: cfg.exploitant, biensConnus, jeux: pf.jeux, nuits: pf.jeux.nuits, faits: pf.faits, liasseFraiche: liasse.fr.ok, sejoursARecevoir: recevoir,
+  const bkSuivant = await lireBookingSuivant(faits, an, pf.jeux.nuits);
+  const plat = M.ecrituresPlateformes({ an, sansBookingACheval: bkSuivant.sans, comptes: cfg.intermediaires || {}, exploitant: cfg.exploitant, biensConnus, jeux: pf.jeux, nuits: pf.jeux.nuits, faits: pf.faits, liasseFraiche: liasse.fr.ok, sejoursARecevoir: recevoir,
     od: fin.od, classement: jeu && jeu.lignes, banque: lignes, piecesDebits: relues.debits, ouvertures: ouv.ouvertures, ecritsAilleurs: aut.ecrits,
     airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, taxeTva: pf.jeux['taxe-tva'], versementsBooking: ap.pieces });
   // comptes rendus des gérants (lot A77j)
-  const cles_gerants = jg.map((j) => (j ? j.cle : null)), ger = M.ecrituresGerants({ an, comptes: cfg.intermediaires || {}, exploitant: cfg.exploitant, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_LUS_GERANTS.map((id, i) => [id, jg[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, lignesAvecPiece: lignesAvecPiece(jeu, verdicts), ouvertures: ouv.ouvertures, textes: relues.textes_gerants, liens: tete0.liens, pieces: relues.pieces_gerants, acquisitions: fl0 && fl0.acquisitions, attente: cfg.attente });
+  // lot A77g1 : extournes au 1/1 des charges à payer de N-1, tirées des faits du FEC de N-1 déjà lus (une seule lecture)
+  /** @type {any} */ let ext;
+  const jo = d.journauxOuverture || JOURNAUX_OUVERTURE; // essais : autre liste de journaux d'ouverture
+  try { ext = M.extournesOuverture({ an, faits: ouv.ouvertures ? ouv.faits : null, ouvertures: ouv.ouvertures, journauxOuverture: jo }); } catch { ext = null; }
+  // réponse illisible ou module en panne : aucune extourne, dettes gardées ouvertes, panne dite dans les causes
+  if (!ext || !Array.isArray(ext.od) || !Array.isArray(ext.comptes)) ext = { od: [], comptes: [{ compte: null, aux: null, ouverture: null, extourne: 0, cause: 'extourne-illisible', reglement: null }] };
+  // lot dette-reglee-2 : dettes écrites au 401 par le journal de N-1, rangées avec ses cases ; leur paiement en N
+  const lireDettes = async () => listeDAvant(await depot.etatLire(CLES(an - 1)[2]), an >= reglagesOuverture.premiereAnnee), dettesN1 = await lireDettes();
+  const dettesAvant = dettesN1.etat === 'aucune' ? null : dettesReglees({ an, avant: dettesN1, banque: lignes, classement: jeu && jeu.lignes, verdicts, ouvertures: ouv.ouvertures, extournes: ext, regles: cfgClassement.regles });
+  /** la ligne qui règle une dette n'est plus au 467 d'un gérant ; elle reste une charge déjà connue : la même dépense imprimée par le gérant est un double compte possible */
+  const reglees = dettesAvant ? dettesAvant.dettes.filter((x) => dettesAvant.lignes.has(x.ligne)) : [], chargeDe = new Map(reglees.map((x) => [x.ligne, (dettesN1.dettes.find((y) => y.source === x.source) || {}).charge]));
+  const classementGerants = jeu && reglees.length ? jeu.lignes.map((/** @type {any} */ u) => (u && chargeDe.has(String(u.id)) ? { ...u, type: 'dette', statut: 'classee', regle: null, pcg: chargeDe.get(String(u.id)), dette: true } : u)) : jeu && jeu.lignes;
+  const cles_gerants = jg.map((j) => (j ? j.cle : null)), ger = M.ecrituresGerants({ an, comptes: cfg.intermediaires || {}, exploitant: cfg.exploitant, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_LUS_GERANTS.map((id, i) => [id, jg[i]])), od: fin.od, classement: classementGerants, banque: lignes, lignesAvecPiece: lignesAvecPiece(jeu, verdicts), ouvertures: ouv.ouvertures, textes: relues.textes_gerants, liens: tete0.liens, pieces: relues.pieces_gerants, acquisitions: fl0 && fl0.acquisitions, attente: cfg.attente });
   // factures mensuelles de la conciergerie (lot A77L)
-  const cles_conciergerie = jc.map((j) => (j ? j.cle : null)), con = M.ecrituresConciergerie({ an, comptes: cfg.intermediaires || {}, comptesPieces: cfg.comptes_pieces, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_CONCIERGERIE.map((id, i) => [id, jc[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, pieces: relues.conciergerie, piecesReliees: reliees, ouvertures: ouv.ouvertures, textes: relues.textes });
+  const cles_conciergerie = jc.map((j) => (j ? j.cle : null)), con = M.ecrituresConciergerie({ an, comptes: cfg.intermediaires || {}, comptesPieces: cfg.comptes_pieces, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_CONCIERGERIE.map((id, i) => [id, jc[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, pieces: relues.conciergerie, piecesReliees: reliees, ouvertures: ouv.ouvertures, textes: relues.textes, dettesAvant });
   // TVA due sur les commissions des plateformes étrangères (lot tva-commissions-1)
   // factures des biens sans jeu (lot tva-factures-texte-2) : noms filtrés par la base, puis le texte des seules factures de la plateforme
   const shasTva = new Set(); if (typeof depot.etatNoms === 'function') for (const mot of nomsFactures(cfgTaxe.tva)) for (const x of await depot.etatNoms(CLE_TEXTE, mot)) if (nomDeFacture(x.nom, mot)) shasTva.add(String(x.cle).slice(CLE_TEXTE.length));
@@ -307,14 +342,8 @@ async function ranger(an, d) {
   const codesDe = (/** @type {string} */ quoi, /** @type {any} */ r) => { const nb = (/** @type {string[]} */ etats) => r.familles.filter((/** @type {any} */ x) => etats.includes(x.etat)).length, refusees = nb(['refusee']), incompletes = nb(['incomplete', 'absente']);
     return [...(r.erreur ? [{ code: `${quoi}-en-erreur` }] : []), ...(refusees ? [{ code: `${quoi}-refusees`, nombre: refusees }] : []), ...(incompletes ? [{ code: `${quoi}-incompletes`, nombre: incompletes }] : [])]; };
   const codesPlat = [...codesDe('plateformes', plat), ...codesDe('autre-profil', aut), ...codesDe('gerants', ger), ...codesDe('conciergerie', con), ...codesDe('tva-commissions', tvaC)];
-  // lot A77g1 : extournes au 1/1 des charges à payer de N-1, tirées des faits du FEC de N-1 déjà lus (une seule lecture)
-  /** @type {any} */ let ext;
-  const jo = d.journauxOuverture || JOURNAUX_OUVERTURE; // essais : autre liste de journaux d'ouverture
-  try { ext = M.extournesOuverture({ an, faits: ouv.ouvertures ? ouv.faits : null, ouvertures: ouv.ouvertures, journauxOuverture: jo }); } catch { ext = null; }
-  // réponse illisible ou module en panne : aucune extourne, dettes gardées ouvertes, panne dite dans les causes
-  if (!ext || !Array.isArray(ext.od) || !Array.isArray(ext.comptes)) ext = { od: [], comptes: [{ compte: null, aux: null, ouverture: null, extourne: 0, cause: 'extourne-illisible', reglement: null }] };
   const sources = { ...sourcesComparees({ cl, verdicts, choix: tete0.choix, libelles, cfgClassement, cfg, biensConnus }), releves: rl ? rl.cle : null, fec: fec ? fec.jeu : null, fec_precedent: ouv.jeu, ...(ouv.cle ? { ouverture: ouv.cle, ouverture_calcul: ouv.calcul, fec_precedent_ouverture: ouv.fecOuverture } : {}), banque_sha: sha(lignes), pieces_sha, fin_sha: sha([fin.od, fin.codes, fin.resultat && fin.resultat.extournes]),
-    prets_sig: liasse.jr ? liasse.jr.sig ?? null : null, plateformes: pf.cles, plateformes_sha: sha(plat), autre_profil: ap.cles, autre_profil_sha: sha(aut), gerants: cles_gerants, gerants_sha: sha(ger), conciergerie: cles_conciergerie, conciergerie_sha: sha(con), tva_commissions: cles_tva, tva_commissions_sha: sha(tvaC), extournes_sha: sha(ext), config_sha: sha([cfgClassement, cfg, prets.tableaux, biens, biensConnus, CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS, CONFIG_CONCIERGERIE, CONFIG_TVA_COMMISSIONS, CONFIG_EXTOURNES, CONFIG_PAYPAL_LIEN, jo]) };
+    prets_sig: liasse.jr ? liasse.jr.sig ?? null : null, ...(bkSuivant.cle ? { nuits_suivant: bkSuivant.cle } : {}), plateformes: pf.cles, plateformes_sha: sha(plat), autre_profil: ap.cles, autre_profil_sha: sha(aut), gerants: cles_gerants, gerants_sha: sha(ger), conciergerie: cles_conciergerie, conciergerie_sha: sha(con), tva_commissions: cles_tva, tva_commissions_sha: sha(tvaC), extournes_sha: sha(ext), config_sha: sha([cfgClassement, cfg, prets.tableaux, biens, biensConnus, CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS, CONFIG_CONCIERGERIE, CONFIG_TVA_COMMISSIONS, CONFIG_EXTOURNES, CONFIG_PAYPAL_LIEN, jo, CONFIG_DETTES_REGLEES]), ...(dettesAvant ? { dettes_avant_sha: dettesN1.sha } : {}) };
   if (arret || !rel) return finir({ erreur: arret }, { erreur: arret }, { ok: false, code: arret });
   // lot ouverture-source-2 : source de chaque ouverture de banque, jugée sur le jeu des relevés du journal lui-même ; une lecture ratée ou une réponse illisible lève
   const relevesDAvant = await faits.jeuActif('releves', an - 1), memesJeux = Object.assign(Object.create(faits), { jeuActif: async (/** @type {string} */ n, /** @type {number} */ a) => (n !== 'releves' ? faits.jeuActif(n, a) : a === an ? rl : relevesDAvant) });
@@ -330,9 +359,13 @@ async function ranger(an, d) {
   const vc = await lireVeille(), veille = vc.veille;
   veilleSig = vc.sig; Object.assign(sources, vc.sig);
 
+  // lot factures-dites-1 : état des factures, de ce passage seulement ; son contenu (sans sa date) et le délai entrent dans les sources
+  const factures = d.facturesLues ? facturesDuJournal(await d.facturesLues, { an, liensMaj, banqueMaj, maintenant: d.maintenant ? new Date(d.maintenant()) : new Date() }) : null;
+  if (factures) Object.assign(sources, { factures_sha: sha(factures) });
+
   // lot A77t (étape 77, a11) : affectation du résultat de N-1 en OD du 1er janvier ; à-nouveaux écartés par le journal = calcul refait sans elle
   const journal = (/** @type {any[]} */ od, /** @type {string[]} */ lettres = [], /** @type {any[]} */ duGerant = ger.od) => journalAvecAffectation({ an, affectation: M.odAffectation({ an, ouvertures: ouv.ouvertures, exploitant: cfg.exploitant }),
-    calculer: (/** @type {any[]} */ aff) => M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od, odPlateformes: [...plat.od, ...aut.od, ...duGerant, ...con.od, ...tvaC.od, ...aff], odExtournes: ext.od, causesExtournes: ext.comptes.filter((/** @type {any} */ c) => c.cause), biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus, pieces, biensConnus, decisions: lues.ok ? lues.decisions : null, libelles, paypalBanque: pf.jeux['paypal-banque'], lettres, taxes: finL ? { impots: finL.impots ?? null, immeubles: finL.immeubles ?? null, avis: relues.avis, textes: relues.textes_avis } : null, veille }) });
+    calculer: (/** @type {any[]} */ aff) => M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od, odPlateformes: [...plat.od, ...aut.od, ...duGerant, ...con.od, ...tvaC.od, ...aff], odExtournes: ext.od, dettesAvant, causesExtournes: ext.comptes.filter((/** @type {any} */ c) => c.cause), biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus, pieces, biensConnus, decisions: lues.ok ? lues.decisions : null, libelles, paypalBanque: pf.jeux['paypal-banque'], lettres, taxes: finL ? { impots: finL.impots ?? null, immeubles: finL.immeubles ?? null, avis: relues.avis, textes: relues.textes_avis } : null, veille, factures }) });
   // lot A77-b11 : immobilisations lues sur un premier journal (à-nouveaux et banque tels qu'écrits), puis dotations sans immobilisation écartées
   const j0 = journal(fin.od).j;
   if (!j0.erreur) { fin = finAnnee(liasse, an, biens, M.ecrituresFinAnnee, { ...deFin, immobilisations: immobilisationsDuJournal({ journal: j0, acquisitions: fl0 && fl0.acquisitions, an }) }); sources.fin_sha = sha([fin.od, fin.codes, fin.resultat && fin.resultat.extournes]); }
@@ -358,7 +391,7 @@ async function ranger(an, d) {
   const manquantes = fl && fin.resultat ? dotationsManquantes({ an, tableau: fl.dotations, achatsLus: acquisitionsLues(fl.acquisitions, an), ecartees: fin.resultat.ecartees, refusees: j.listes && j.listes.refusees }) : null;
   const c = fec ? M.comparerFec({ an, cfg, journal: j, fec: fec.lignes, causes: null, calculees: true, dotationsEcartees: manquantes, biensQuotePart: biens }) : { erreur: fecFaux ? 'FEC du cabinet : jeu sans document ou nombre de lignes différent' : 'fec-absent' };
   const lettrage = lettrer(rendu.j);
-  const restes = avecSommesDues(restesIntermediaires(cfg.intermediaires, j.balance, [...plat.familles, ...ger.familles, ...con.familles]), { an, journal: j, jeux: pf.jeux, airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, classement: jeu.lignes, banque: lignes }), inattendus = (/** @type {boolean} */ oui) => restes.filter((/** @type {any} */ x) => x.egal === false && JEUX_CONCIERGERIE.includes(x.famille) === oui).length;
+  const restes = avecSommesDues(restesIntermediaires(cfg.intermediaires, j.balance, [...plat.familles, ...ger.familles, ...con.familles]), { an, journal: j, jeux: pf.jeux, airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, classement: jeu.lignes, banque: lignes, taxeTva: ap.jeux['taxe-tva'], versementsBooking: ap.pieces, familles: [...plat.familles, ...aut.familles] }), inattendus = (/** @type {boolean} */ oui) => restes.filter((/** @type {any} */ x) => x.egal === false && JEUX_CONCIERGERIE.includes(x.famille) === oui).length;
   const superieurs = amortissementsSuperieurs(j.balance);
   const plus = [...fin.codes, ...codesAff, ...codesPlat, ...[['amortissements-superieurs', superieurs.length], ['tva-inattendue', tvaInattendue(j.ecritures, cfgTaxe.tva)], ['gerants-solde-inattendu', inattendus(false)], ['conciergerie-solde-inattendu', inattendus(true)], ['plateformes-solde-different', soldesDifferents(restes)]].filter(([, n]) => n).map(([code, nombre]) => ({ code, nombre })), ...(ouv.code ? [{ code: ouv.code }] : []), ...(fec || fecFaux ? [] : [{ code: 'fec-absent' }])];
   const code = j.raisons.some((/** @type {any} */ r) => r.code === 'moteur-faux') ? 'moteur-faux' : c.erreur && (fec || fecFaux) ? enErreur(c.erreur) : null;
@@ -388,6 +421,8 @@ async function ranger(an, d) {
   }
   async function plateformesInchangees() {
     const [l, ...js] = await Promise.all([depot.etatLire(`base-liasse:${an}`), ...[...JEUX_LUS_PLATEFORMES, ...JEUX_LUS_GERANTS, ...JEUX_CONCIERGERIE, ...ap.ids, ...idsTva].map((id) => faits.jeuActif(id, an))]);
+    // jeu des nuits de l'année suivante : changé seulement s'il avait été lu
+    if (bkSuivant.cle) { const s = await faits.jeuActif('nuits', an + 1); if (!s || s.cle !== bkSuivant.cle) return false; }
     return canon([l ? l.maj ?? null : null, js.map((j) => (j ? j.cle : null))]) === canon([liasse.l ? liasse.l.maj ?? null : null, [...pf.cles, ...cles_gerants, ...cles_conciergerie, ...ap.cles, ...cles_tva]]);
   }
 
@@ -403,9 +438,11 @@ async function ranger(an, d) {
       const code = g.etat === 'ok' ? await remettre(g) : null;
       return code ? { ok: false, code, fige: true } : { ...reponse, ...(g.etat === 'ok' ? { fige: true } : {}), deja };
     };
-    const c = a.erreur ? { erreur: a.erreur } : casesDuJournal({ journal: a.journal, regles: REGLES_CASES, cases: cfg.cases_journal || [], attente: cfg.attente,
+    // lot dette-reglee-2 : dettes au 401 du journal rendu, pour l'exercice suivant ; rangées avec les cases, sous le même « calcul »
+    const dettes_fin = a.erreur ? {} : { dettes_fin: dettesDuJournal({ an, ecritures: a.journal.ecritures, dettes: dc && Array.isArray(dc.dettes) ? dc.dettes : null }) };
+    const c = a.erreur ? { erreur: a.erreur } : { ...dettes_fin, ...casesDuJournal({ journal: a.journal, regles: REGLES_CASES, cases: cfg.cases_journal || [], attente: cfg.attente,
       dotations: { case: CASE_DOTATIONS, ecartees: a.fin_annee && Array.isArray(a.fin_annee.ecartees) ? a.fin_annee.ecartees.filter((/** @type {any} */ x) => x && x.famille === 'dotations') : null, controles: a.controles_immobilisations,
-        famille: a.fin_annee && Array.isArray(a.fin_annee.familles) ? a.fin_annee.familles.find((/** @type {any} */ x) => x && x.famille === 'dotations') ?? null : null } }), liasse_maj = liasse.fr.ok && liasse.l ? liasse.l.maj ?? null : null;
+        famille: a.fin_annee && Array.isArray(a.fin_annee.familles) ? a.fin_annee.familles.find((/** @type {any} */ x) => x && x.famille === 'dotations') ?? null : null } }) }, liasse_maj = liasse.fr.ok && liasse.l ? liasse.l.maj ?? null : null;
     const cles = CLES(an), calcul = sha([sources, a, b, c]), pareils = (/** @type {Map<string, any>} */ m) => cles.every((k) => { const v = m.get(k); return !!v && v.calcul === calcul; });
     const maj = (d.maintenant || (() => new Date().toISOString()))(), tete = { an, maj, calcul, sources }, cases = { ...tete, liasse_maj, ...c };
     const avant = await lireGroupe(depot, cles), deja = pareils(avant);
@@ -413,7 +450,7 @@ async function ranger(an, d) {
     try { await (d.porte || porteEcriture)(); } catch { return { ok: false, code: 'ecriture-refusee' }; }
     if (deja) { try { await depot.etatEcrire(cles[2], cases); } catch { return { ok: false, code: 'ecriture-ratee' }; } return ecrit(true); }
     const tete1 = await lireTete();
-    if (canon([tete1.banqueMaj, tete1.liensMaj, tete1.choix]) !== canon([banqueMaj, liensMaj, tete0.choix]) || sha(await lirePieces()) !== pieces_sha || !(await plateformesInchangees()) || !(await ouvertureInchangee()) || !(await relevesInchanges()) || !(await veilleInchangee())) return { ok: false, code: 'entrees-changees' };
+    if (canon([tete1.banqueMaj, tete1.liensMaj, tete1.choix]) !== canon([banqueMaj, liensMaj, tete0.choix]) || sha(await lirePieces()) !== pieces_sha || !(await plateformesInchangees()) || !(await ouvertureInchangee()) || !(await relevesInchanges()) || (await lireDettes()).sha !== dettesN1.sha || !(await veilleInchangee())) return { ok: false, code: 'entrees-changees' };
     // écriture en plusieurs requêtes possible : la clé des cases dit d'abord « à recalculer » ; coupée ensuite, aucun ancien montant n'est rendu
     try { await depot.etatEcrire(cles[2], { an, maj, calcul: null }); await ecrireGroupe(depot, [[cles[0], { ...tete, ...a }], [cles[1], { ...tete, ...b }], [cles[2], cases]]); if (!pareils(await lireGroupe(depot, cles))) return { ok: false, code: 'ecriture-ratee' }; } catch { return { ok: false, code: 'ecriture-ratee' }; }
     return ecrit(false);

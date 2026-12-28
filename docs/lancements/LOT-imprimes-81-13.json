@@ -1,0 +1,81 @@
+{
+  "lot": "imprimes-81-13",
+  "demande": [
+    "Écran perso, api/_feuille.js › texte81 : « N sûres, K à relire » devient « N lues pareil deux fois, K à relire » tant que le PDF n'est pas recompté (2086, 3916, 3916-bis). Deux lectures égales de la même copie ne prouvent pas une case. Mêmes nombres, même point rouge, même raison.",
+    "config/imprimes-2026.json › statuts_81.2065, raison : dire que c'est le contrôle automatique des cases dessinées de la page 1 qui est impossible, pas la page ; et que la liste officielle des zones EDI-TDFC n'est pas consultée. Statut « impossible » et reste de la raison inchangés.",
+    "config/mesures-2026.json, les deux entrées 2561 (FCI et Chelsy) : « modèle 2026, à revoir au millésime 2027 » devient « modèle des revenus 2026, déposés en 2027 : paru, relu (config/imprimes-2026.json, millesime2027) ». Un essai lie les deux fichiers : une entrée de mesures qui dit « paru, relu » a tous ses formulaires « paru, relu » dans millesime2027, et une entrée dont tous les formulaires le sont ne dit jamais « à revoir ». Les autres entrées ne changent pas (dont celles qui disent « sera vérifiée » ou « à revérifier »).",
+    "config/imprimes-2026.json › DRI.hors_notice : origine du tableau de correspondance des revenus 2024 réécrite (impots.gouv.fr, copie du 15/12/2026), perdue au lot imprimes-81-12.",
+    "Essais changés, contrôles remplacés et jamais retirés : tests/imprimes-81-8.test.js (« sûres » → « lues pareil deux fois », trois lignes), tests/mesures-2026.test.js (la 2561 sort du « à revoir » exigé, comme la DAS2). Commentaire de texte81 mis à jour. Hors lot : la ligne « à revoir » du haut de config/imprimes-2026.json, qui parle de tout le fichier. Pas de nouvel écran, rien d'autre."
+  ],
+  "existant": "api/_feuille.js › texte81, config/imprimes-2026.json › statuts_81 et millesime2027, config/mesures-2026.json › declarations[].cases.statut ; essais imprimes-81-8, imprimes-81-12 et mesures-2026.",
+  "preuve_de_fin": "Essais IMP81-13 verts avec leurs pannes ; plus aucun « sûres » dans les points de l'écran perso ; npm test à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "2086 à l'écran perso : 27 et 39.",
+      "attendu": "« 2086 : liste 2026 lue : 27 lues pareil deux fois, 39 à relire : » puis la raison inchangée",
+      "piege": false
+    },
+    {
+      "cas": "3916-bis, qui renvoie à la 3916 : 51 et 21.",
+      "attendu": "mêmes mots, nombres de la 3916",
+      "piege": true
+    },
+    {
+      "cas": "DRI recomptée sur son PDF.",
+      "attendu": "toujours aucun point « liste »",
+      "piege": true
+    },
+    {
+      "cas": "2065, page 1 hors cadre C : raison du statut « impossible ».",
+      "attendu": "« contrôle automatique impossible » et « non consultée » lus dans la raison ; statut toujours « impossible » ; le blocage de la feuille vient de la parution 2027, inchangée",
+      "piege": false
+    },
+    {
+      "cas": "DSEA, seul code hors notice qui cite le tableau de correspondance des revenus 2024.",
+      "attendu": "origine et date de la copie écrites à côté du tableau",
+      "piege": false
+    },
+    {
+      "cas": "2561, 2561 bis et 2561 ter, « paru, relu ».",
+      "attendu": "plus de « à revoir » dans les deux entrées de mesures-2026.json",
+      "piege": false
+    },
+    {
+      "cas": "2777, 2042 et autres imprimés pas encore parus.",
+      "attendu": "« à revoir » gardé, mot pour mot",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "liste mal formée : points « non écrite » inchangés (essais 81-8 et 81-12)",
+    "service_sature": "sans objet : aucun appel réseau, réglages embarqués",
+    "donnee_absente": "entrée de mesures sans formulaires ou sans statut 2027 : jamais prise pour relue par l'essai de lien"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent neuf (second avis avant code du 28/12/2026, lot 81-13, après un premier « non » d'un autre agent, corrigé)",
+    "verdict": "pro",
+    "avis": "Règle de lien vérifiée par script sur toutes les entrées, vraie dans les deux sens après le changement (DAS2 et 2561 relues, les autres non). Essais à changer tous nommés. Demandé et fait : cas 2065 précisé, cas DSEA ajouté ; à figer par essai : les entrées « sera vérifiée » et « à revérifier » inchangées."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot imprimes-81-12 fini et relu « pro » (8b086694), base de cette branche"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "aucun autre fil ne change ces textes (regardé le 28/12/2026)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "tout est déjà dans la config : statut 2027 de la 2561, nombres des listes"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "texte d'écran seul : nombres et couleur figés par les essais ; un « à revoir » retiré à tort est vu par l'essai de lien"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code du lot"
+    }
+  }
+}

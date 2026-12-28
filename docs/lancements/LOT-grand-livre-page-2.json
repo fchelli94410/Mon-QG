@@ -1,0 +1,167 @@
+{
+  "lot": "grand-livre-page-2",
+  "demande": [
+    "Reprise du lot grand-livre-page-1, arrêté le 28/12 après deux refus : (1) exception du bandeau absente, montants gardés à l'écran après un refus au téléchargement, étiquette non essayée ; (2) mention du fichier trop loin de « Télécharger ». Le code relu est repris, corrigé, et relu de nouveau en entier.",
+    "Planifier la livraison, 28/12 : « Code les quatre écrans de la maquette, exactement ceux-là. Ordre : 1) accueil des cases ; 2) grand livre ; 3) valider l'année. Petits lots. » Ce lot, repris après la fiche grand-livre-ecran-1 mise de côté : l'écran 4, « Le grand livre », sans les liens vers les papiers (lot suivant). L'écran 1 est repris après, deux avis avant code l'ayant refusé.",
+    "« Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+    "« Le nombre et le total sont lus en base, jamais recalculés dans l'écran. »",
+    "« Tests d'écran 390 et 1440, clic en moins de 5 secondes, relecture indépendante. »"
+  ],
+  "existant": "Routes en ligne op=grand-livre-lmnp et op=grand-livre-entite (api/_compta_grand_livre.js, compta/faits/grand-livre.js) : comptes, soldes et lignes à prouver lus dans la balance du journal, lignes avec solde courant, refus sans montant, export csv ; depuis le lot grand-livre-champs-1 : « nb_lignes » par compte, « releves » (ligne de relevé par numéro d'écriture), « releves_illisibles ». Aucun écran ne les montre. Pages voisines à suivre : public/sans-justificatif (règles pures à part, attente bornée, erreur dite). Liste des entités : /api/compta-etat?s=liste.",
+  "maquette": "Écran 4 de la maquette « Location meublée : cases prouvées, puis valider l'année », validée par Franck le 28/12/2026 à 18 h (carte « Valider l'image des écrans des locations ? », réponse « Oui, comme sur l'image »).",
+  "preuve_de_fin": "tests/grand-livre-ecran.test.js vert : règles pures, puis vraie page dans un navigateur à 390 et 1440 avec les vraies routes et un journal inventé de 1 800 écritures ; essayés DANS LA PAGE, pas seulement en règle pure : étiquettes « sans preuve » et « repris de l'an dernier », « soldé » (compte et ligne), « intitulé non lu », débit et crédit remplis, nom très long, place de la phrase sous « Télécharger » ; tests/plan-reconstruction.test.js vert avec l'exception du bandeau et sa raison ; captures comparées à la maquette ; recette à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "Location meublée, environ 1 800 écritures et 3 800 lignes par an (compté en base le 28/12, 2025 et 2026)",
+      "attendu": "une seule lecture du grand livre par visite, hors « Réessayer » et « Télécharger », la liste des entités étant un second appel ; page prête en moins de 5 s et compte ouvert en moins de 5 s, base simulée à 200 ms par appel ; au plus 100 lignes dessinées par compte, puis « Voir les suivantes »",
+      "piege": false
+    },
+    {
+      "cas": "Société tenue par l'appli, journal actif, année en cours ou passée",
+      "attendu": "même écran, mêmes champs ; « validé » ou « brouillon » tel que rendu (la location meublée est toujours « brouillon » aujourd'hui) ; nom d'une société lu dans la liste, jamais écrit dans le code ; seule exception : « Location meublée », nom commun de l'activité, montré tant que la liste n'est pas lue",
+      "piege": false
+    },
+    {
+      "cas": "Compte replié dans la liste",
+      "attendu": "numéro et intitulé ; nombre de lignes = champ « nb_lignes » de la réponse ; dont N « sans preuve » si « a_prouver » n'est pas nul ; solde lu dans la balance avec « débit » ou « crédit » ; solde nul : « soldé »",
+      "piege": false
+    },
+    {
+      "cas": "Compte ouvert, ligne touchée",
+      "attendu": "date, libellé, montant avec son sens ; total après la ligne, lu, avec « débit », « crédit » ou « soldé » (écrit aussi quand il est nul) ; détail : « Banque », « En face », tiers s'il est lu, origine, référence du journal, raison dès qu'elle est rendue",
+      "piege": false
+    },
+    {
+      "cas": "« Banque » d'une ligne",
+      "attendu": "numéro d'écriture présent dans « releves » : date, montant et sens lus, suivis du compte (« crédit au compte 512… »), jamais « crédit » seul, sans lien dans ce lot (la maquette montre « Relevé de janvier, ligne 14 » en lien : remplacé par la date et le montant, qui suffisent selon Planifier) ; origine « ligne de relevé » mais absente de « releves » : « ligne de relevé à revoir » ; « à-nouveau » : « repris au 1er janvier » ; « écriture de l'appli » : « pas encore montrée ici », avec journal et référence lus",
+      "piege": false
+    },
+    {
+      "cas": "Origine « écriture de l'appli » : achats de carte (CB, leur référence est une part de ligne de relevé), ventes lettrées avec leur encaissement, mouvements repris du cabinet (BR), comptes suivis (PS), fin d'année",
+      "attendu": "« Banque : pas encore montrée ici », avec journal et référence lus ; jamais « aucune », « pas payé » ni « pas de banque » : la réponse ne permet pas de l'affirmer",
+      "piege": true
+    },
+    {
+      "cas": "« En face » : écriture à deux lignes, ou jusqu'à 41 lignes (maximum vu en base)",
+      "attendu": "les autres comptes de la même écriture, numéro et intitulé, chacun une fois ; plus de trois : les trois premiers puis « et N autres » ; aucun autre compte : « même compte », jamais vide",
+      "piege": false
+    },
+    {
+      "cas": "Filtre « Sans preuve · N »",
+      "attendu": "N = « a_prouver » rendu par la route ; seulement les comptes et lignes « à prouver » ; soldes et totaux des comptes inchangés, avec « 3 lignes montrées sur 12 »",
+      "piege": true
+    },
+    {
+      "cas": "Recherche par compte, nom ou montant : « elec », « Élec », « 60 », « 60,00 », « 1 200 », espaces et signes",
+      "attendu": "sans accents ni majuscules ; mots cherchés dans le numéro et l'intitulé du compte, le libellé et le tiers ; montant = débit ou crédit d'une ligne, ou solde du compte, exact au centime et sans le signe, jamais le total après la ligne ; un nombre est cherché aussi dans les libellés et au début du compte ; rien trouvé : phrase, jamais une page vide ; recherche et filtre se cumulent",
+      "piege": true
+    },
+    {
+      "cas": "« Télécharger »",
+      "attendu": "fichier csv de la même route, même entité, même année ; caché tant que rien n'est lu ; juste sous la rangée de boutons, au-dessus du premier compte et visible sans défiler à 390 et 1440 : « Dans le fichier, « prouvé » est le statut du journal, pas la preuve du papier. », dite à cette seule place ; refus 409 de la route : la phrase et « Réessayer », plus aucun montant à l'écran ; 400, 403, 503, coupure, réponse illisible ou session finie : phrase, la page déjà lue reste ; jamais une page de code ; date « Journal calculé le » du fichier différente de celle de la page : fichier pas donné, « Le journal a été recalculé. » et « Réessayer », plus aucun montant ; jamais de numéro d'erreur",
+      "piege": false
+    },
+    {
+      "cas": "Réponse sans montant : jamais calculé, en erreur, à recalculer, illisible, différent de la balance, société sans grand livre, année refusée",
+      "attendu": "à l'ouverture : la phrase de la route, aucun montant ni nombre autre que l'année demandée, aucun ancien chiffre gardé, jamais l'année d'avant ; bouton « Réessayer », sauf entité ou année refusée (400) ; route sans phrase : « Le serveur ne répond pas comme prévu. », sans numéro d'erreur",
+      "piege": true
+    },
+    {
+      "cas": "Société seulement : ligne « repris de N-1, jamais une preuve »",
+      "attendu": "dite « repris de l'an dernier », ni « prouvé » ni « sans preuve »",
+      "piege": true
+    },
+    {
+      "cas": "Ligne « prouvé » au journal",
+      "attendu": "jamais « pièce et banque prouvées » : la mention « Papier » de la maquette est « pas encore montré ici » dans ce lot ; la maquette écrit « 9 lignes prouvées », l'écran écrit « 9 lignes » tant que ce contrôle n'est pas fait ; le fichier téléchargé garde le statut du journal, averti comme dit au cas « Télécharger »",
+      "piege": true
+    },
+    {
+      "cas": "Réserves du journal ou écritures refusées",
+      "attendu": "dites en bas avec leur nombre : « N écritures refusées, absentes d'ici », « N lignes de relevé à revoir » ; code de réserve connu : phrase simple, inconnu : « un autre point est à vérifier », la phrase une seule fois, jamais le code brut ; nombre montré seulement s'il est rendu ; même réserve avec puis sans nombre : une fois, avec le nombre ; deux nombres différents : les deux dits, jamais additionnés ; statut et date du calcul toujours montrés, heure de Paris ; la règle des deux nombres vaut pour les codes connus, un code inconnu est dit une fois et sans nombre",
+      "piege": true
+    },
+    {
+      "cas": "Ligne dont le débit et le crédit sont tous deux remplis, négatifs ou à zéro",
+      "attendu": "les deux remplis : les deux champs montrés tels que lus, jamais compensés ; un seul rempli : ce champ, avec son signe s'il est négatif ; aucun : « 0,00 € » sans sens",
+      "piege": true
+    },
+    {
+      "cas": "Compte sans intitulé, libellé vide, libellé contenant du code de page, nom très long",
+      "attendu": "« intitulé non lu », « sans libellé », texte échappé, retour à la ligne sans déborder",
+      "piege": true
+    },
+    {
+      "cas": "Changement d'entité par le nom en haut",
+      "attendu": "entités de la liste : location meublée et type « societeIS » ; pas « Perso » ; société sans grand livre : phrase de la route ; l'année reste ; chaque entité est une page neuve, donc aucune réponse tardive de l'ancienne ne peut s'afficher",
+      "piege": true
+    },
+    {
+      "cas": "Adresse sans entité ou sans année, année illisible, entité inconnue ou « perso »",
+      "attendu": "entité absente : location meublée ; année absente : année en cours à Paris ; année donnée mais illisible, entité inconnue ou « perso » : phrase de refus, aucun montant, jamais les chiffres de la location meublée ni d'une autre année",
+      "piege": true
+    },
+    {
+      "cas": "Entrée et sortie de la page",
+      "attendu": "ouverte par /grand-livre?e=<entité>&an=<année> ; le lien « Voir le grand livre » de la maquette arrive avec l'écran « Valider l'année » ; bouton « ‹ » : accueil Compta de la même entité et de la même année",
+      "piege": false
+    },
+    {
+      "cas": "Écarts avec la maquette validée, tous dits ici",
+      "attendu": "ajoutés sous une ligne ouverte : tiers, origine, référence, raison ; ajoutés : « débit » ou « crédit » à côté du montant et du total, réserves et limites en bas ; remplacés : lien du relevé par date et montant, lien du papier par « pas encore montré ici » jusqu'au lot des papiers ; « 9 lignes prouvées » par « 9 lignes », « aucun à ce montant » par la raison du journal ; ajoutés aussi : « Voir les suivantes », « 3 lignes montrées sur 12 », « repris de l'an dernier » ; la phrase sous « Télécharger » ; la section « À savoir » ; les comptes fermés qui se suivent dans une même carte ; une recherche referme les comptes ouverts et déplie seule quand elle en laisse trois au plus ; le reste comme l'image",
+      "piege": false
+    },
+    {
+      "cas": "Clavier et lecteur d'écran",
+      "attendu": "« Voir les suivantes » donne la main à la première ligne ajoutée ; le nombre de comptes trouvés par la recherche ou le filtre est annoncé ; tout bouton et lien de la page (lignes, entité, retour, filtres, menu, « Réessayer ») fait au moins 44 px de haut",
+      "piege": false
+    },
+    {
+      "cas": "La réponse commence puis s'arrête en route",
+      "attendu": "au bout de 21 s : « Le serveur met trop de temps à répondre », jamais « illisible »",
+      "piege": true
+    },
+    {
+      "cas": "Montant cherché avec un point de milliers : « 1.200 », seul ou suivi d'une virgule et de deux chiffres",
+      "attendu": "point suivi de trois chiffres = milliers : reconnu comme mille deux cents, avec ou sans centimes, et de même avec plusieurs points ; point suivi d'un ou deux chiffres = centimes, comme avant ; virgule suivie de trois chiffres : cherché comme texte, pas comme montant",
+      "piege": true
+    },
+    {
+      "cas": "Limites rendues par la route, deux par grand livre",
+      "attendu": "dites en mots simples : « La référence d'une ligne ne prouve pas qu'une pièce existe. » et « Un changement fait après la date du calcul n'est pas vu ici. » ; une limite inconnue de la page est recopiée telle que rendue, jamais cachée",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Réponse qui n'a pas la forme attendue (champ absent, montant non entier, autre année, autre société, comparée sans casse ; la réponse de la location meublée ne porte pas d'entité : année seule contrôlée) : « la réponse est illisible », aucun montant montré.",
+    "service_sature": "Base muette ou trop lente : attente bornée à 21 s, phrase et bouton « Réessayer » ; session finie : invitation à se reconnecter ; jamais de relance automatique.",
+    "donnee_absente": "Journal absent : phrase de la route ; liste des entités non lue : la location meublée garde son nom commun, une société montre son identifiant, le grand livre s'affiche quand même, sans choix d'entité."
+  },
+  "avis_avant_code": {
+    "relecteur": "deux agents indépendants, l'un après l'autre (a84bf667c35ca35f1 puis a9c92f92ab2edcc49)",
+    "verdict": "pro",
+    "avis": "Premier avis « non » : place de la phrase sous « Télécharger » dite de deux façons. Corrigé, avec les attendus que le code gardé ne tenait pas mot pour mot. Deuxième avis « pro », 0 grave ; repris : date du fichier comparée à la page, année illisible refusée, réserves de code inconnu."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Routes du grand livre en ligne (lots A77gm et grand-livre-entite-1) ; champs « releves » et « nb_lignes » du lot grand-livre-champs-1, sur la même branche, mis en ligne ensemble."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fichiers nouveaux public/grand-livre.* et un test ; une ligne dans vercel.json, l'inventaire, l'index, robots/ecrans-gardes.mjs et les tests ecrans-gardes, robot-ecran, plan-reconstruction (exception du bandeau) et grand-livre-champs-1 ; aucun fichier de calcul ni de route changé."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Tailles et origines des écritures comptées en base le 28/12, en lecture seule ; essais sur des données inventées."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Lecture seule ; aucun calcul nouveau : un montant montré est un champ de la réponse ; poids : une réponse d'environ 1 Mo avant compression par visite, estimation à mesurer."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : la page disparaît, les routes gardent leurs champs d'avant."
+    }
+  }
+}

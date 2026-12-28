@@ -1,0 +1,28 @@
+{
+ "_source": "Lot recherche-immo-2 (28/12/2026, fil Refaire, étape 77, D2 ; fiche docs/lancements/LOT-recherche-immo-2.json, avis « pro » avant code). Papiers d'achat d'un bien LMNP : la base d'une immobilisation se prouve par l'acte d'acquisition et le décompte du notaire (PCG art. 213-1 et 213-8, avis d'expert de l'étude du 28/12, texte non relu à ce lot). Ce fichier ne prouve rien : il dit où chercher et comment reconnaître un papier par le chemin et le nom de son fichier, sans l'ouvrir. « trouve » = un papier à rattacher ; « absent-des-dossiers » = cherché dans les dossiers listés du bien (complets) sans correspondance, mails non fouillés ; « non-cherche » sinon. Biens : clés de config/plan-comptable-lmnp.json › immobilisations.Constructions ; sous-dossiers d'achat : chacun obligatoirement dans config/intermediaires.json › piecesBiens.autres[].sous du même bien.",
+ "version": "mots-1",
+ "achat": {
+  "Arles": ["1 - Achat, prêt et gros travaux"],
+  "Le Havre": ["1 - Achat, prêt et gros travaux"],
+  "Courbevoie": ["1 - Achat, prêt et gros travaux"],
+  "Montévrain": ["1 - Achat, prêt et gros travaux", "5 - Commun studio + F2"],
+  "Saint-Maurice": ["1 - Achat, prêt et gros travaux"]
+ },
+ "archives": ["zip", "7z", "rar", "tar", "gz"],
+ "types": [
+  {
+   "id": "acte",
+   "portee": "bien",
+   "champ": "chemin-et-nom",
+   "variantes": [[["acte", "actes"], ["vente", "acquisition", "vefa"]], [["titre"], ["propriete"]], [["acte", "actes"], ["authentique", "notarie"]]],
+   "exclus": ["promesse", "compromis", "projet", "attestation", "attestations", "certificat", "pret", "mainlevee", "procuration", "annexe", "annexes", "diagnostic", "diagnostics", "plan", "plans", "reglement", "decompte", "decomptes", "facture", "factures", "quittance", "frais", "taxe", "etat", "releve", "compte"]
+  },
+  {
+   "id": "decompte-notaire",
+   "portee": "achat",
+   "champ": "nom",
+   "variantes": [[["decompte", "decomptes"], ["notaire", "notaires", "notarial", "acquisition", "vente", "acquereur", "achat"]], [["compte"], ["acquereur"]], [["etat"], ["frais"], ["notaire", "notaires", "notarial", "acquisition", "achat"]], [["releve"], ["notaire", "notaires", "notarial"]]],
+   "exclus": ["projet", "charges", "copropriete", "syndic", "pret", "remboursement", "regularisation", "travaux"]
+  }
+ ]
+}

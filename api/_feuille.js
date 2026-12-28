@@ -44,7 +44,7 @@ function recompteeJuste(x) {
     && Object.entries(x.hors_notice).every(([c, r]) => !codes.has(c) && typeof r === 'string' && r.trim().length > 20);
 }
 /** « <nom> : liste <millésime> non écrite, <statut> : <raison> (contrôlé le <date>) » pour une entrée de statuts_81 ; « liste <millésime>
- * lue : N sûres, K à relire : … » si l'entrée (ou celle de meme_imprime) porte ce statut ET des cases : point rouge. Liste recomptée sur
+ * lue : N lues pareil deux fois, K à relire : … » si l'entrée (ou celle de meme_imprime) porte ce statut ET des cases : point rouge. Liste recomptée sur
  * son PDF et bien formée : null, plus rien à relire (comme la 2044) ; mal formée : point rouge « non écrite ». */
 function texte81(/** @type {string} */ nom, /** @type {any} */ st, /** @type {number} */ m) {
   const x = Object.hasOwn(st, nom) ? st[nom] : null;
@@ -54,7 +54,7 @@ function texte81(/** @type {string} */ nom, /** @type {any} */ st, /** @type {nu
   if (s !== LUE_SANS_PDF) return `${nom} : liste ${m} non écrite, ${s} : ${fin}`;
   const l = !x.meme_imprime ? x : Object.hasOwn(st, x.meme_imprime) ? st[x.meme_imprime] : null;
   if (!l || l.statut !== LUE_SANS_PDF || !Array.isArray(l.cases) || !l.cases.length || !Array.isArray(l.a_relire)) return `${nom} : liste ${m} non écrite, cases absentes de la config : ${fin}`;
-  return `${nom} : liste ${m} lue : ${l.cases.length} sûres, ${l.a_relire.length + Object.keys(l.ecarts || {}).length} à relire : ${fin}`;
+  return `${nom} : liste ${m} lue : ${l.cases.length} lues pareil deux fois, ${l.a_relire.length + Object.keys(l.ecarts || {}).length} à relire : ${fin}`;
 }
 /** État d'un autre millésime passé par erreur : traité comme absent (bloque). @param {any} I @param {number} an */
 export const etatDeLAnnee = (I, an) => {

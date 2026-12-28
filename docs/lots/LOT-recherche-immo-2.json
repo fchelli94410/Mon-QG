@@ -1,0 +1,217 @@
+{
+ "lot": "recherche-immo-2",
+ "objet": "Recherche par bien des papiers d'achat (acte, décompte de notaire) dans la liste OneDrive déjà faite par le robot Classement, rangée sous recherche-immo:<an> ; « trouvé » jamais « manquant », « absent » seulement si tous les dossiers d'achat du bien sont complets.",
+ "auteur": "fil « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+ "relecteur": "agent affd62fa192ca4f53 (indépendant) puis agent a366ccd554d5a24b6 (neuf) pour le correctif",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "16a252a5a2da9c2da329507c24db2768cd7a79c0",
+ "relu": "bbd34808573f4fd9fa93d2bc2155506139823f80",
+ "rapport": "docs/lots/LOT-recherche-immo-2-relecture.md",
+ "rapport_sha256": "dda71817ef63fa5c49f4200e5633a02a8d8e0934be5b5a4b47d0b0e8fedd4e2b",
+ "refus": [],
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; aucun statut, montant ni compte du journal ne change (le juge des dotations D3 lira ce résultat au lot suivant).",
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun retiré ni sauté. tests/compta-garde.test.js : op rechercheimmo ajoutée à la liste des ops réservées au robot.",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil « Planifier la livraison », 28/12 15 h 06 UTC : « 2. Sinon D2 : la recherche des papiers par bien. Un acte déjà en base ou dans OneDrive est « trouvé, à rattacher », jamais « manquant ». Fais ranger ceux de Courbevoie et Montévrain par le circuit existant. Seuls les papiers cherchés et absents sont nommés comme manquants. »",
+    "fait": true,
+    "preuve": "Recherche par bien faite et testée (acte « trouve » par le chemin, « absent » seulement dossiers complets, liste fermée). Actes de Courbevoie et Montévrain rangés le 28/12 vers 16 h 30 UTC par le circuit existant (lire_piece_jointe, l'appli répond de nouveau) : clés texte-piece:<empreinte> présentes en base (Courbevoie : OCR « complet », 24411 caractères, nombre de pages couvertes non vérifié ; Montévrain : texte du PDF, tronqué à la limite de rangement)."
+   },
+   {
+    "demande": "Même message : « 3. Puis D3, le juge des dotations, avec les pièges de ton étude en tests. Les 36 avec part privée restent bloquantes. » (D3 = lot suivant, hors de ce lot.)",
+    "fait": false,
+    "raison": "D3 est le lot suivant, hors de ce lot (écrit dans la fiche)."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Acte rangé dans un sous-dossier « acte vente » dont le nom de fichier ne contient pas le mot « acte » (Courbevoie)",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : acte « trouve » grâce au chemin relatif"
+   },
+   {
+    "cas": "Acte rangé deux niveaux sous un dossier commun à deux logements (Montévrain, « 5 - Commun studio + F2/1 - Achat et prêt »)",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : acte « trouve » ; le sous-dossier commun est dans la liste d'achat de ce bien"
+   },
+   {
+    "cas": "Acte de vente nommé « Acte de vente » dans le dossier d'achat (Le Havre, Saint-Maurice, Arles)",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : acte « trouve »"
+   },
+   {
+    "cas": "Acte dont le texte est déjà rangé en base (lu une fois par son identifiant OneDrive)",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : « trouve » par la même liste (même identifiant) ; jamais « absent-des-dossiers »"
+   },
+   {
+    "cas": "Acte reçu seulement en pièce jointe d'un mail, absent des dossiers OneDrive du bien",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : « absent-des-dossiers » avec « mails non fouillés » écrit ; jamais le mot « manquant »"
+   },
+   {
+    "cas": "Promesse, compromis ou projet d'acte dans le même dossier que l'acte",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : jamais compté comme acte (mot exclu du nom)"
+   },
+   {
+    "cas": "Attestation de vente (avec ou sans prix) ou certificat d'achat rangés dans le dossier « acte vente »",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : jamais comptés comme acte (mots exclus du nom), même si le chemin contient « acte » et « vente »"
+   },
+   {
+    "cas": "Annexe, diagnostic, plan, règlement de copropriété ou procuration rangés dans le dossier « acte vente »",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : jamais comptés comme acte (mots exclus du nom)"
+   },
+   {
+    "cas": "Acte de prêt ou mainlevée dans le dossier « Achat, prêt et gros travaux »",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : pas un acte (pas de mot de vente, « pret » ou « mainlevee » exclus du nom)"
+   },
+   {
+    "cas": "Le nom du dossier d'achat contient « prêt » (« 1 - Achat, prêt et gros travaux »)",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : les mots exclus ne sont cherchés que dans le nom du fichier : l'acte de ce dossier reste « trouve »"
+   },
+   {
+    "cas": "Pluriel « Actes de vente » ou séparateur « _ » (« Acte_de_vente.pdf »)",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : acte « trouve » (pluriel listé, découpage sur tout caractère hors lettre ou chiffre)"
+   },
+   {
+    "cas": "Mots collés sans séparateur (« ActeVente.pdf »)",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : pas reconnu : « absent-des-dossiers » si rien d'autre, jamais « trouve » à tort"
+   },
+   {
+    "cas": "Mot « acte » collé à un autre mot (« contacte », « exacte ») dans un nom de fichier",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : pas un acte (mot entier seulement)"
+   },
+   {
+    "cas": "Deux fichiers candidats pour l'acte d'un même bien (acte et copie, ou acte d'achat et acte d'une revente future)",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : tous rendus dans « trouve », aucun choisi ; la cession est jugée ailleurs (D3)"
+   },
+   {
+    "cas": "Acte mal rangé dans « 4 - Impôts » ou dans LMNP<aa>/<bien>",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : « trouve » : la recherche porte sur tous les fichiers déjà listés du bien"
+   },
+   {
+    "cas": "Aucun décompte de notaire dans les dossiers d'un bien dont les sous-dossiers d'achat sont complets",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : decompte-notaire « absent-des-dossiers », avec les sous-dossiers d'achat lus"
+   },
+   {
+    "cas": "Décompte nommé « Compte acquéreur », « État de frais » ou « Relevé de compte notaire »",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : decompte-notaire « trouve » (variantes)"
+   },
+   {
+    "cas": "Un sous-dossier d'achat d'un bien en erreur à la liste (OneDrive 429) ou avec un élément non parcouru (trop profond, raccourci)",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : ce bien « non-cherche » pour les types non trouvés ; les autres biens inchangés"
+   },
+   {
+    "cas": "Sous-dossier trop profond dans « 3 - Factures » (hors achat)",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : n'empêche pas « absent-des-dossiers » : seule la complétude des sous-dossiers d'achat compte"
+   },
+   {
+    "cas": "Sous-dossier d'achat de config/papiers-achat.json absent de piecesBiens.autres[].sous (jamais parcouru)",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : ce bien « non-cherche » ; essai de configuration en échec"
+   },
+   {
+    "cas": "Fichier au nom sans date en tête (hors motif) dans un dossier d'achat, par exemple une archive du dossier d'achat",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : regardé aussi par son chemin et son nom (horsNom), jamais ouvert"
+   },
+   {
+    "cas": "Bien du plan comptable sans sous-dossier d'achat dans la configuration",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : « non-cherche » pour tous les types de ce bien"
+   },
+   {
+    "cas": "Liste des pièces des biens indisponible pour tout le passage",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : rien n'est envoyé ; la recherche déjà rangée reste, avec sa date"
+   },
+   {
+    "cas": "Fichier d'achat sans rapport (tableau d'amortissement du prêt, offre de prêt) dans le dossier « Achat et prêt »",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : aucun type"
+   },
+   {
+    "cas": "Noms de fichiers d'achat portant des noms de vendeurs",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : jamais au journal du robot ni dans la réponse du serveur : comptes et codes seulement"
+   },
+   {
+    "cas": "« Décompte de charges » ou « Décompte individuel » du syndic dans « 5 - Copropriété », « Décompte de remboursement anticipé » du prêt dans le dossier d'achat, « décompte de régularisation » dans LMNP<aa>",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : jamais decompte-notaire : portée « achat » seulement, mot de notaire ou d'achat exigé dans le nom, charges, syndic, remboursement, regularisation exclus"
+   },
+   {
+    "cas": "« État des frais » de syndic ou de relance",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : jamais decompte-notaire (mot de notaire ou d'achat exigé dans le nom, portée « achat »)"
+   },
+   {
+    "cas": "Archive .zip du dossier d'achat, non ouverte, dans un sous-dossier d'achat (Montévrain)",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : ce sous-dossier incomplet (archive-non-ouverte) : type non trouvé « non-cherche », jamais « absent-des-dossiers »"
+   },
+   {
+    "cas": "Facture, quittance, taxe, état daté ou relevé rangés dans le dossier « acte vente »",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : jamais comptés comme acte (mots exclus du nom)"
+   },
+   {
+    "cas": "Acte nommé « Titre de propriété » ou « Acte authentique »",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : acte « trouve » (variantes) ; « acte notarié de prêt » écarté (pret exclu)"
+   },
+   {
+    "cas": "Copie « archive-<empreinte> » d'un acte, écartée par la liste",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : jamais une pièce ; l'original listé suffit"
+   },
+   {
+    "cas": "Nom de bien écrit avec un accent composé autrement (« Montévrain » en NFD)",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : même bien après mise en forme NFC ; essai de configuration"
+   },
+   {
+    "cas": "Dossier « 4 - Impôts » ou LMNP<aa>/<bien> du bien en erreur ou non parcouru, aucun acte trouvé ailleurs",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : acte « non-cherche » (portée « bien » incomplète), jamais « absent-des-dossiers »"
+   },
+   {
+    "cas": "Vrai acte nommé « Acte de vente en l'état futur d'achèvement » ou « Acte de vente et annexes »",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : limite écrite : écarté par un mot exclu ; essai qui montre la limite"
+   },
+   {
+    "cas": "Courrier ou mandat sans mot exclu rangé dans le dossier « acte vente »",
+    "fait": true,
+    "preuve": "essai du même nom dans tests/recherche-immo-2.test.js, vert (42 sur 42 sur 1c13185b) ; attendu : compté dans « trouve » avec les autres candidats, aucun choisi ; limite écrite"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/recherche-immo-2.test.js « envoi : 3 essais au plus… réponse illisible = muet » : vert.",
+   "service_sature": "« Un sous-dossier d'achat d'un bien en erreur à la liste (OneDrive 429)… » et « Sous-dossier trop profond dans « 3 - Factures » (hors achat) » : verts ; envoi en échec compté au journal (essai envoi).",
+   "donnee_absente": "« Liste des pièces des biens indisponible pour tout le passage », « Bien du plan comptable sans sous-dossier d'achat… », « Sous-dossier d'achat… absent de piecesBiens.autres[].sous » et « schéma fermé… » : verts."
+  },
+  "reste": "Écart à la fiche : la fiche disait « pieces-classement.mjs envoie le résultat après la liste » ; l'appel est dans classement.mjs juste après etapePieces (même moment, même liste), pour ne pas ralentir les tests qui simulent pieces-classement. FAIBLE de la 2e relecture : garde enNfc(b.bien) non testée seule ; argument lp non vérifié par le test du robot ; délais par défaut (au plus environ 3 min si le serveur ne répond pas) ; liste de biens partielle acceptée sans faux « absent » ; message du catch unique. Limites : LMNP an+1 compté, archives tgz/zipx/bz2 et archives hors dossier d'achat non reconnues.",
+  "tests": "TZ=Europe/Paris node --test tests/recherche-immo-2.test.js (42 sur 42), compta-garde 13/13, memoire-classement, compta-cache-robot*, constat-pages-1 rapides et verts ; voisins sans échec nouveau (config.test.js et garde-fous.test.js échouent en local faute de réglages privés, sans rapport) ; tsc et eslint propres.",
+  "retour_arriere": "git revert des commits du lot ; la clé recherche-immo:<an> n'est lue par aucun autre code tant que D3 n'est pas en ligne.",
+  "controle_en_ligne": "Au premier passage du robot Classement après mise en ligne, en lecture seule sur qg_etat recherche-immo:2025 : présente, 5 biens, acte « trouve » pour chacun, decompte-notaire « absent-des-dossiers » ou « non-cherche » selon la liste ; journal du robot sans nom ni chemin."
+ }
+}

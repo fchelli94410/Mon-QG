@@ -106,7 +106,7 @@ export function versementsBooking(lus, cfg, devise, hors = []) {
 }
 
 /** pourquoi un séjour imprimé ne prouve rien, ou null @param {any} l séjour de versementsBooking @param {Set<any>} autres réservations des autres biens */
-const douteSejour = (l, autres) => [l.non, ...l.doutes, l.code ? null : 'séjour sans numéro de réservation', autres.has(l.code) ? 'même réservation sous deux biens' : null, [l.brut, l.frais, l.net].every(entier) && l.brut - l.frais === l.net ? null : 'net imprimé différent de brut moins commission', l.brut > 0 ? null : 'montant du séjour nul ou négatif'].find(Boolean) || null;
+export const douteSejour = (l, autres) => [l.non, ...l.doutes, l.code ? null : 'séjour sans numéro de réservation', autres.has(l.code) ? 'même réservation sous deux biens' : null, [l.brut, l.frais, l.net].every(entier) && l.brut - l.frais === l.net ? null : 'net imprimé différent de brut moins commission', l.brut > 0 ? null : 'montant du séjour nul ou négatif'].find(Boolean) || null;
 const lisible = (/** @type {any} */ p) => !p.illisible && Array.isArray(p.faits) && p.faits.length > 0;
 const ATTENTE = 'facture en attente de décision pour ce mois (doublon, rectificatif ou lecture incomplète)';
 const DATES = 'dates d\'un séjour illisibles dans un récapitulatif', SANS_RECAP = 'aucun récapitulatif de versements lu pour ce bien', RECAP_FAUX = 'récapitulatif de versements illisible ou vide', MOIS_VIDE = 'aucun séjour parti dans le mois sur les récapitulatifs', VENTES = 'ventes de la facture différentes de la somme des séjours partis dans le mois', COMMISSIONS = 'commission de la facture différente de celle retenue sur les versements du mois';

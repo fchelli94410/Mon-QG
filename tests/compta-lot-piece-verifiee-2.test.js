@@ -23,7 +23,7 @@ const ENDROITS = [
   [`${P}a-valider.js`, '!pieceVerifiee(p) && !pieceLueOcr(p) && !!p.empreinte_fichier', 'p.montant_verifie !== true && p.montant_ocr !== true && !!p.empreinte_fichier', 'p', 'empreinte'],
   [`${P}verdicts.js`, 'ps.some((p) => !pieceVerifiee(p))', 'ps.some((p) => p.montant_verifie !== true)', 'p', 'ps'],
   [`${P}abonnements.js`, 'p.montant !== ttc || !pieceVerifiee(p)', 'p.montant !== ttc || p.montant_verifie !== true', 'p', 'montant'],
-  [`${P}compte-piece.js`, 'p.montant <= 0 || !pieceVerifiee(p)', 'p.montant <= 0 || p.montant_verifie !== true', 'p', 'montant'],
+  [`${P}compte-piece.js`, 'p.montant <= 0 || !(pieceVerifiee(p) || (ocrConfirme && pieceLueOcr(p)))', 'p.montant <= 0 || !(p.montant_verifie === true || (ocrConfirme && p.montant_ocr === true))', 'p', 'confirme'],
   [`${P}compte-piece.js`, "!v || v.verdict !== 'reliee' || !verdictVerifie(v)", "!v || v.verdict !== 'reliee' || v.montant_ocr !== false", 'v', 'verdict'],
   [`${P}impots-payes.js`, 'p.montant !== x.avis || !pieceVerifiee(p)', 'p.montant !== x.avis || p.montant_verifie !== true', 'p', 'montant'],
   [`${P}impots-taxes.js`, 'if (!pieceVerifiee(p) && !pieceLueOcr(p)) {', 'if (p.montant_verifie !== true && p.montant_ocr !== true) {', 'p'],
@@ -38,6 +38,7 @@ const VOISINS = {
   rien: () => [[{}, {}]], r: () => [[{ r: 'unique' }, {}]], regle: () => [[{ regle: 'gerant' }, {}]],
   voisin: () => [true, false].map((x) => [{ el: { ici: [x] }, ici: 'ici' }, {}]),
   montant: () => [100, 0, 1.5, undefined].map((m) => [{ ttc: 100, x: { avis: 100 } }, { montant: m }]),
+  confirme: () => [false, true].flatMap((c) => [100, 0].map((m) => [{ ocrConfirme: c }, { montant: m }])), // lot attente-ocr-1 : false = comme avant
   empreinte: () => ['e', '', undefined].map((e) => [{}, { empreinte_fichier: e }]),
   ps: () => [true, false].map((x) => [{ autre: x }, {}]), verdict: () => ['reliee', 'attendue'].map((v) => [{}, { verdict: v }]),
   groupe: () => [1, 2].map((n) => [{ groupe: { size: n } }, {}]),
@@ -71,7 +72,9 @@ test('deux raisons distinctes d\'un verdict : sans contrôle du montant, puis lu
 test('les trois règles : seul le vrai strict compte ; vérifiée et OCR ne vont jamais ensemble ; objet absent = erreur, comme avant', () => {
   for (const o of OBJETS) {
     assert.equal(pieceVerifiee(o), o.montant_verifie === true); assert.equal(pieceLueOcr(o), o.montant_verifie !== true && o.montant_ocr === true);
-    assert.equal(verdictVerifie(o), o.montant_ocr === false); assert.ok(!(pieceVerifiee(o) && pieceLueOcr(o)));
+    assert.equal(verdictVerifie(o), o.montant_ocr === false); // lot attente-ocr-1 : la banque confirme, vrai strict seulement
+    for (const x of VALEURS) if (x !== ABSENT) assert.equal(verdictVerifie({ ...o, ocr_confirme_banque: x }), o.montant_ocr === false || x === true);
+    assert.ok(!(pieceVerifiee(o) && pieceLueOcr(o)));
   }
   for (const f of Object.values(FONCTIONS)) for (const x of [null, undefined]) assert.throws(() => f(x), TypeError);
   assert.equal(joindre.pieceVerifiee, pieceVerifiee); assert.equal(joindre.pieceLueOcr, pieceLueOcr);
@@ -86,7 +89,7 @@ const EXCEPTIONS = {
   'compta/preuves/journal-lmnp.js': [["else if (v.montant_ocr !== false) ajoute('pièce au montant lu par OCR seulement', 'controle-non-fait')", 1, 'À BRANCHER : fichier tenu par d\'autres lots le 24/12, sur verdictVerifie(v)']],
   'compta/preuves/liasse.js': [['else if (!vo || vo.montant_ocr !== false) ajout(', 1, 'À BRANCHER au prochain changement de la liasse, sur verdictVerifie(vo) : toucher ce fichier change la version du juge et fait relire les liasses pour rien']],
   'compta/preuves/journal-conciergerie.js': [["'montant_verifie'", 1, 'nom de champ : empreinte des pièces lues']],
-  'compta/faits/classement-verdicts.js': [["typeof v.montant_ocr !== 'boolean'", 1, 'verdict sans contrôle : raison à part']],
+  'compta/faits/classement-verdicts.js': [["typeof v.montant_ocr !== 'boolean'", 1, 'verdict sans contrôle : raison à part'], ["v.montant_ocr ? ', montant lu par OCR et confirmé par la banque' : ''", 1, 'texte de la raison (lot attente-ocr-1)']],
   'api/_compta_journal_lmnp.js': [["'montant_verifie', 'montant_ocr'", 1, 'noms de champs recopiés vers le journal']],
   'api/_compta_veille.js': [["'montant_verifie', 'montant_ocr'", 1, 'noms de champs recopiés vers la veille de clôture (lot achats-decembre-carte-1)']],
   'api/_compta_scans.js': [['montant_ocr: true, ocr_par: `lecteur-', 1, 'écriture : montant retrouvé par un lecteur']],

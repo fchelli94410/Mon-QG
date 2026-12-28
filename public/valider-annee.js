@@ -1,0 +1,98 @@
+// Page « Valider l'année » (lot valider-ecran-1 ; écran 2 de la maquette validée le 28/12/2026) : /valider-annee?e=<entité>&an=<année>.
+// Lecture seule : dit ce qui empêche encore de valider, ou que l'année est validée. Le bouton « Valider » n'a aucune action (lot à part).
+// Tout ce qui se montre vient d'une réponse (règles pures : public/valider-annee-regles.js ; route : api/_compta_valider.js). Refus, panne
+// ou réponse illisible : une phrase, aucun nombre.
+(function () {
+  const R = window.ValiderAnnee, app = document.getElementById('app'), ATTENTE_MAX = 21000;
+  const ici = R.adresse(location.search, new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })), suite = `e=${encodeURIComponent(ici.entite)}&an=${ici.an}`;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  /** v : réponse lue ; ouverte : « groupe|rang » de la raison dépliée */
+  const S = { v: /** @type {any} */ (null), liste: /** @type {{ id: string, nom: string }[]} */ ([]), ouverte: '', menu: false };
+
+  /** JSON lu en entier, ou null s'il est mal formé ; lève si la réponse s'arrête en route @param {Response} r */
+  const lireJson = async (r) => { const t = await r.text(); try { return JSON.parse(t); } catch { return null; } };
+  /** GET borné : { statut, corps } ; lève une phrase si la réponse n'arrive pas */
+  async function demander(url) {
+    const arret = new AbortController(), minuteur = setTimeout(() => arret.abort(), ATTENTE_MAX);
+    try {
+      const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: arret.signal });
+      return { statut: r.status, corps: await lireJson(r) };
+    } catch { throw new Error(arret.signal.aborted ? 'Le serveur met trop de temps à répondre.' : 'Le serveur ne répond pas.'); } finally { clearTimeout(minuteur); }
+  }
+  const SESSION = 'Reconnectez-vous à Mon QG, puis revenez ici.';
+  const refus = (r) => (r.statut === 401 ? SESSION : (r.corps && typeof r.corps.message === 'string' && r.corps.message) || 'Le serveur ne répond pas comme prévu.');
+
+  const nomIci = () => { const x = S.liste.find((y) => y.id.toLowerCase() === ici.entite); return x ? x.nom : ici.entite === R.LMNP ? 'Location meublée' : ici.entite; };
+  function haut() {
+    const nom = nomIci(), choix = S.liste.length > 1;
+    const menu = S.menu ? `<nav class="menu" aria-label="Choisir l’entité">${S.liste.map((x) => `<a href="/valider-annee?e=${encodeURIComponent(x.id)}&an=${ici.an}"${x.id.toLowerCase() === ici.entite ? ' aria-current="page"' : ''}>${esc(x.nom)}</a>`).join('')}</nav>` : '';
+    const dedans = `<span class="av" aria-hidden="true">${esc(R.initiales(nom))}</span><span><b>${esc(nom)}${choix ? ' ▾' : ''}</b><small>${ici.refus ? 'Valider l’année' : `Année ${ici.an}`}</small></span>`;
+    const maison = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1C21" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>';
+    return `<div class="top"><h1>${choix ? `<button class="sel" data-a="menu" aria-expanded="${S.menu}">${dedans}</button>` : `<span class="sel">${dedans}</span>`}</h1><a class="rond" href="${esc(`/compta?e=${encodeURIComponent(ici.entite)}&o=0&an=${ici.an}`)}" aria-label="Accueil de la compta">${maison}</a>${menu}</div>`;
+  }
+
+  // ——— réponse lue
+  function resumeH(v) {
+    const valide = v.etat === 'valide', l = v.lignes, p = l ? R.parts(l) : [];
+    const barre = l ? `<div class="barre" aria-hidden="true">${p.map((x) => `<i class="${x.couleur}" style="flex:${x.nombre}"></i>`).join('')}</div><ul class="leg">${p.map((x) => `<li><i class="${x.couleur}" aria-hidden="true"></i>${esc(x.dit)}</li>`).join('')}</ul>` : '<p class="gris">Nombre de lignes non mesuré</p>';
+    return `<section class="carte resume"><span class="tag ${valide ? 'v' : 'o'}">${valide ? 'Validée' : 'Brouillon'}</span>${valide ? `<p class="gris">le ${esc(R.jour(v.valide_le))}</p>` : l ? `<p class="n">${l.a_prouver} <small>ligne${l.a_prouver > 1 ? 's' : ''} sans preuve</small></p>` : ''}${barre}${valide ? dateH(v) : ''}</section>`;
+  }
+  const dateH = (v) => `<p class="gris">Journal calculé le ${esc(R.quand(v.maj))}</p>`;
+  const titreH = (titre, dit, sous = '') => `<div class="groupe"><h2>${esc(titre)}</h2>${dit ? `<span>${esc(dit)}</span>` : ''}${sous ? `<p>${esc(sous)}</p>` : ''}</div>`;
+  function raisonH(x, cle) {
+    const ouverte = S.ouverte === cle, det = ouverte ? `<dl class="det">${[['Ce qui est contrôlé', x.exige], ['Ce qui est vu', x.vu], ['Où', `${x.ou}, ${x.champ}`]].map(([n, t]) => `<div><dt>${n}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>` : '';
+    return `<button class="l" data-r="${cle}" aria-expanded="${ouverte}"><span><b>${esc(x.texte)}</b></span>${x.nombre === null ? '' : `<span class="nb">${x.nombre}</span>`}<span class="c" aria-hidden="true">›</span></button>${det}`;
+  }
+  const groupeH = (g) => titreH(g.titre, g.points ? R.points(g) : 'rien', g.points ? g.sous : '') + (g.points ? `<section class="carte">${g.raisons.map((x, i) => raisonH(x, `${g.id}|${i}`)).join('')}</section>` : '');
+  function papiersH(v) {
+    const p = R.papiers(v);
+    if (!p) return '';
+    const motifs = p.motifs.length ? `<section class="carte">${p.motifs.map((m) => `<div class="l"><span><b>${esc(m.texte)}</b></span><span class="m">${m.nombre ? `${esc(m.nombre)}<small>${esc(m.montant)}</small>` : `<small>${esc(m.montant)}</small>`}</span></div>`).join('')}</section>` : '';
+    return `${titreH('Papier attendu', p.tete)}${motifs}${p.dits.map((x) => `<p class="dit">${esc(x)}</p>`).join('')}`;
+  }
+  const lienH = (v) => (R.lienGrandLivre(v, ici) ? `<section class="carte"><a class="l" href="/grand-livre?${esc(suite)}"><span><b>Voir le grand livre</b><span class="gris">Tous les comptes, toutes les lignes</span></span><span class="c" aria-hidden="true">›</span></a></section>` : '');
+  /** bouton sans action : la validation est un lot à part */
+  const basH = () => `<div class="bas"><button disabled>Valider ${ici.an}</button><p>Possible quand les deux premiers groupes sont vides. Un papier attendu ne bloque pas.</p></div>`;
+  const groupesH = (v) => (R.perime(v) ? v.groupes.filter((g) => g.id === 'appli') : v.groupes).map(groupeH).join('');
+  function dessiner() {
+    const v = S.v, valide = v.etat === 'valide';
+    app.innerHTML = `<main class="page${valide ? ' valide' : ''}"><div id="haut">${haut()}</div>${resumeH(v)}<div id="groupes">${groupesH(v)}</div>${papiersH(v)}<div class="fin">${lienH(v)}${valide ? '' : dateH(v)}</div></main>${valide ? '' : basH()}`;
+  }
+  /** aucun nombre : la phrase, et de quoi réessayer si cela peut servir */
+  function dire(phrase, reessayer = true) {
+    S.v = null;
+    app.innerHTML = `<main class="page"><div id="haut">${haut()}</div><div class="attente" role="alert"><p>${esc(phrase)}</p>${phrase === SESSION ? '<p><a href="/">Ouvrir Mon QG</a></p>' : reessayer ? '<button class="noir" data-a="encore">Réessayer</button>' : ''}</div></main>`;
+  }
+
+  async function charger() {
+    S.ouverte = '';
+    app.innerHTML = `<main class="page"><div id="haut">${haut()}</div><p class="attente" role="status">Chargement…</p></main>`;
+    if (ici.refus) return dire(ici.refus, false);
+    try {
+      const r = await demander(R.route(ici));
+      if (r.statut !== 200) return dire(refus(r), r.statut !== 400);
+      S.v = R.lire(r.corps, ici);
+      return S.v ? dessiner() : dire('La réponse est illisible.');
+    } catch (e) { return dire(/** @type {any} */ (e).message); }
+  }
+  const redessinerHaut = () => { const e = document.getElementById('haut'); if (e) e.innerHTML = haut(); };
+  /** noms des entités : à part ; non lus = l'écran s'affiche quand même, sans choix d'entité */
+  async function lireListe() {
+    try { const r = await demander('/api/compta-etat?s=liste'); if (r.statut === 200) { S.liste = R.entites(r.corps); redessinerHaut(); } } catch { /* nom par défaut gardé */ }
+  }
+
+  app.addEventListener('click', (ev) => {
+    const b = /** @type {any} */ (ev.target).closest('button');
+    if (!b) return;
+    const d = b.dataset;
+    if (d.a === 'menu') { S.menu = !S.menu; redessinerHaut(); /** @type {any} */ (document.querySelector('.sel')).focus(); }
+    else if (d.a === 'encore') charger();
+    else if (d.r) {
+      S.ouverte = S.ouverte === d.r ? '' : d.r;
+      /** @type {any} */ (document.getElementById('groupes')).innerHTML = groupesH(S.v);
+      /** @type {any} */ (document.querySelector(`[data-r="${d.r}"]`)).focus({ preventScroll: true });
+    }
+  });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && S.menu) { S.menu = false; redessinerHaut(); } });
+  charger(); lireListe();
+})();

@@ -1,0 +1,91 @@
+{
+  "lot": "valider-lecture-2",
+  "code": "f4fbba90918a4544d16cc9ab38bff8095024554c",
+  "cas": [
+    {
+      "cas": "GET /api/home?op=valider-annee&e=<entité>&an=<année>, location meublée, journal avec des raisons (l'état d'aujourd'hui)",
+      "conforme": true,
+      "resultat": "Route appelée sur un journal inventé à jour de ses sources : 200, « bloque », les raisons rendues sont exactement celles de jugerJournal, lignes et à prouver égales au grand livre ; papiers à part (essai « adresse : journal réglé par ses raisons »)"
+    },
+    {
+      "cas": "Groupe « Réponse attendue »",
+      "conforme": true,
+      "resultat": "Six raisons inventées : les deux de la liste fermée en « Réponse attendue », les quatre autres dans « L'appli s'en occupe » ; limite dans le sous-titre du groupe (essai « groupes »)"
+    },
+    {
+      "cas": "Raison sans phrase connue (code neuf, champ inconnu)",
+      "conforme": true,
+      "resultat": "Code inventé : où, champ, exigé, vu et nombre rendus tels quels (essai « raison sans phrase connue »)"
+    },
+    {
+      "cas": "Nombres des deux premiers groupes : une raison peut compter des lignes, des relevés ou un contrôle, et une même ligne peut être dans deux raisons",
+      "conforme": true,
+      "resultat": "Points = 1 et 2 pour 1 et 2 raisons, malgré 12 et 40 en nombres propres ; mot « lignes » absent des titres et phrases ; code rendu sans nombre, autre nombre valant un gardé (essais « points d'un groupe », « groupes », « nombre propre »)"
+    },
+    {
+      "cas": "Papier attendu, location meublée : motifs mesurés et motifs « mesure: false » de jugerJournal (en_attente)",
+      "conforme": true,
+      "resultat": "Deux motifs mesurés additionnés, motif non mesuré à part et dit « montant non mesuré » ; en_attente.nombre jamais repris, empreintes absentes ; par la route, recherche rangée par la vraie fonction : un papier, montant de sa ligne (essais « papiers attendus : mesurés », « recherche des papiers rangée »)"
+    },
+    {
+      "cas": "Papier attendu, location meublée, compte incomplet : recherche des papiers absente ou refusée par controlerRecherche ; ou raison « lignes-a-prouver » encore présente (les papiers hors compte d'attente ne sont alors pas comptés)",
+      "conforme": true,
+      "resultat": "Recherche non lue : nombre et montant vides, « Pas mesuré » ; raison lignes-a-prouver : « Au moins » ; les deux aussi par la route (essais « papiers attendus incomplets », « recherche des papiers rangée », « lignes-a-prouver encore au journal »)"
+    },
+    {
+      "cas": "Papier attendu, société : jugerJournal ne les mesure pas",
+      "conforme": true,
+      "resultat": "Société inventée par la vraie route : « non-mesure », nombre vide (essais « société » et « adresse, société »)"
+    },
+    {
+      "cas": "Location meublée : journal changé de source depuis son calcul (« à recalculer » du grand livre : classement, verdicts, libellés, relevés, liasse, choix, réglages, code), les clés étant du même calcul",
+      "conforme": true,
+      "resultat": "Liasse, relevés et version du code changés : 200, une raison « Le journal est à recalculer », ni lignes ni papiers (essai « source changée »)"
+    },
+    {
+      "cas": "Aucune de ces sources n'a changé, mais les autres (FEC, ouverture, prêts, pièces, veille, plateformes, gérants, conciergerie, TVA) ne sont pas comparées ; société : rien n'est comparé",
+      "conforme": true,
+      "resultat": "Raison « Fraîcheur du journal pas entièrement contrôlée » présente, location meublée et société (essais « journal réglé » et « adresse, société »)"
+    },
+    {
+      "cas": "Jugement sans aucune raison, donné au module par un essai (impossible par la route : la fraîcheur bloque toujours)",
+      "conforme": true,
+      "resultat": "Jugements inventés « validable » et « prêt » sans raison : état « bloque », raison de fraîcheur ajoutée (essai « jugement sans aucune raison »)"
+    },
+    {
+      "cas": "Barre de l'écran : la maquette dit « N lignes sur M ont leur papier et leur paiement ». Le statut « prouvé » du journal couvre un relevé, une pièce reliée, une reprise de N-1 ou un calcul de l'appli",
+      "conforme": true,
+      "resultat": "Trois nombres, somme = lignes du grand livre ; reprises des deux sortes ; statut inconnu ou somme fausse : aucun nombre ; phrase sans papier, paiement, pièce ni relevé (essais « barre » et « société »)"
+    },
+    {
+      "cas": "Location meublée : calcul du journal absent, cases absentes ou d'un autre calcul, comparaison présente mais d'un autre calcul, ou réécriture en cours. Ordre des contrôles : fiche de gel ; journal absent ou en erreur ; calculs différents ; journal illisible ou différent de la balance ; source changée",
+      "conforme": true,
+      "resultat": "Six mondes inventés (cases ou comparaison d'un autre calcul, sans calcul, absentes, en cours) : 409 a-recalculer sans montant ; comparaison absente : 200 et raison (essai « calculs différents »)"
+    },
+    {
+      "cas": "Journal jamais calculé, en erreur, illisible, ou grand livre différent de la balance",
+      "conforme": true,
+      "resultat": "Quatre mondes inventés : 409, code et phrase seuls (essai « journal absent, en erreur, illisible »)"
+    },
+    {
+      "cas": "Année déjà validée : fiche de gel lue et vérifiée avant tout le reste",
+      "conforme": true,
+      "resultat": "Gel fait par validerJournalLmnp sur données inventées, à 23 h 30 UTC : date du lendemain à Paris, aucune raison, même avec une source changée ; écritures différentes, fiche illisible, copie modifiée ou absente, autre jeu de société : 409 (essais « année validée », « année validée abîmée », « adresse, société »)"
+    },
+    {
+      "cas": "Exercice en cours, avant le 1er janvier suivant, heure de Paris",
+      "conforme": true,
+      "resultat": "31 décembre 23 h 59 à Paris : raison présente ; deux minutes plus tard : absente (essai « exercice en cours »)"
+    },
+    {
+      "cas": "Année ou entité absente, double ou inconnue ; autre méthode que GET ; appel sans connexion ; robot de lecture",
+      "conforme": true,
+      "resultat": "400 et 405 sans une seule lecture en base, 401 sans connexion, 403 avec le témoin du robot (essais « demandes fausses » et « garde »)"
+    },
+    {
+      "cas": "Réponse et journal du serveur",
+      "conforme": true,
+      "resultat": "Libellés, tiers et comptes inventés cherchés dans la réponse : absents ; une seule ligne au journal, entité, année, état et nombres (essai « journal réglé »)"
+    }
+  ]
+}

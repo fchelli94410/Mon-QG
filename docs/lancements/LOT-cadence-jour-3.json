@@ -1,0 +1,187 @@
+{
+ "lot": "cadence-jour-3",
+ "demande": [
+  "« pour les mise en ligne fais une part jour » : une mise en ligne construite par Vercel par jour au plus, à une heure creuse, au lieu d'une par heure"
+ ],
+ "existant": "Reprise des lots cadence-jour-1 et cadence-jour-2, refusés deux fois chacun (28/12/2026, jamais envoyés). Besoin revu : la recette lancée par un robot avec le jeton de GitHub peut ne pas réveiller surveillance.yml (workflow_run), donc une nuit rouge resterait sans alerte. L'horaire est mis dans recette.yml même : le passage garde son nom, sa surveillance et ses alertes. Un travail « version » lit une fois la tête de recette et la donne aux trois travaux. scripts/cadence.mjs (lots vercel-cadence, vercel-nuit, cadence-coupure) : l'attente dans le passage (120 min) est remplacée par une décision immédiate. Réutilisés : effet(), urgence, refus de Vercel, liste des envois (gh api activity), --vercel inchangé.",
+ "preuve_de_fin": "Tests écrits avant le code dans tests/cadence.test.js, sur chaque cas ci-dessous. En ligne : liste des déploiements Vercel de mon-qg, une construction « Ready » par jour (heure de Paris) au plus, hors ligne « Urgence » et hors reprise d'une construction refusée.",
+ "cas_reels": [
+  {
+   "cas": "Lot de code poussé sur recette à 15 h, dernière construction la nuit d'avant",
+   "attendu": "Contrôles et tests faits, rien publié ; le journal dit « départ cette nuit » et rappelle la ligne « Urgence: raison »",
+   "piege": false
+  },
+  {
+   "cas": "Passage programmé vers 0 h 17 (Paris, hiver) ou 1 h 17 (été), recette en avance sur main",
+   "attendu": "recette.yml, programmé, prend la tête de recette (et non celle de main), refait contrôles, tests et écrans dessus, puis publie",
+   "piege": false
+  },
+  {
+   "cas": "Passage programmé, recette n'a rien de plus que main",
+   "attendu": "Tests, écrans et mise en ligne sautés, passage vert",
+   "piege": false
+  },
+  {
+   "cas": "Passage programmé en retard (6 h 30), ou second passage de secours vers 2 h 47, rien publié ce jour",
+   "attendu": "Publie quand même",
+   "piege": true
+  },
+  {
+   "cas": "Second passage de la nuit alors que le premier a publié, avec un nouveau lot arrivé entre les deux",
+   "attendu": "Ne publie pas : déjà une construction ce jour (date de Paris)",
+   "piege": true
+  },
+  {
+   "cas": "Passage programmé mis en attente derrière un autre, puis remplacé dans la file par un envoi fait la nuit à 0 h 30",
+   "attendu": "Entre 0 h et 5 h (Paris), un envoi ordinaire publie aussi si rien n'est parti ce jour : la nuit n'est pas perdue",
+   "piege": true
+  },
+  {
+   "cas": "Dernière construction à 23 h 50 (Urgence), passage programmé à 0 h 17",
+   "attendu": "Publie : un autre jour a commencé, à l'heure de Paris et non UTC, hiver comme été",
+   "piege": true
+  },
+  {
+   "cas": "Ligne « Urgence: raison » dans un commit du lot, à toute heure",
+   "attendu": "Publie tout de suite, même si une construction est déjà partie ce jour ; « Urgence: » sans raison = lot ordinaire",
+   "piege": false
+  },
+  {
+   "cas": "Documents, tests ou scripts seulement, sans code en attente dans recette, à toute heure",
+   "attendu": "Envoyés tout de suite, Vercel ne construit rien ; cet envoi ne compte pas comme la mise en ligne du jour",
+   "piege": true
+  },
+  {
+   "cas": "Dernière construction refusée par Vercel, puis un correctif poussé en journée",
+   "attendu": "Publie sans attendre, une seule fois de suite, jamais pour une limite atteinte (comme avant)",
+   "piege": true
+  },
+  {
+   "cas": "recette reçoit un nouveau lot pendant les tests du passage de la nuit",
+   "attendu": "Tests, écrans et mise en ligne portent sur le même commit, lu une fois au début ; le nouveau lot part la nuit suivante, sauf si ses propres tests finissent avant 5 h sans autre départ ce jour",
+   "piege": true
+  },
+  {
+   "cas": "Lancement à la main de recette.yml par une personne (bouton de GitHub)",
+   "attendu": "Traitée comme un envoi ordinaire : publie seulement entre 0 h et 5 h si rien n'est parti ce jour",
+   "piege": true
+  },
+  {
+   "cas": "Appli coupée par Vercel (402 ou 503)",
+   "attendu": "Même règle : une par jour ; l'ancien rythme d'une par demi-heure pendant la coupure est retiré",
+   "piege": true
+  },
+  {
+   "cas": "Lot déjà en ligne avec un lot précédent",
+   "attendu": "Fini aussitôt, rien à publier",
+   "piege": false
+  },
+  {
+   "cas": "Documents poussés en journée sur un lot de code qui attend dans recette",
+   "attendu": "Rien ne part : documents et code partent ensemble la nuit",
+   "piege": true
+  },
+  {
+   "cas": "Programme cadence.mjs planté ou sans réponse",
+   "attendu": "Rien n'est publié : la mise en ligne exige la réponse écrite « publier »",
+   "piege": true
+  },
+  {
+   "cas": "Passages programmés sautés par GitHub : du code attend dans recette depuis plus de 24 h (heure de son envoi sur recette), un lot est poussé en journée ; même si un nouveau lot arrive chaque jour : l'âge est celui du plus ancien envoi de code absent de main",
+   "attendu": "Publie tout de suite si rien n'est parti ce jour, avec un avertissement qui dit seulement le fait lu (« attend dans recette depuis plus de 24 h ») ; liste des envois sur recette illisible : attend la nuit",
+   "piege": true
+  },
+  {
+   "cas": "Recette rouge la nuit avec plusieurs lots empilés",
+   "attendu": "Rien ne part, même les lots sains ; alerte existante de surveillance.yml ; un correctif poussé avec « Urgence » débloque tout",
+   "piege": true
+  },
+  {
+   "cas": "Envoi à 4 h 50, tests finis à 5 h 10",
+   "attendu": "L'heure jugée est celle de la décision : attend la nuit suivante",
+   "piege": true
+  },
+  {
+   "cas": "Maintenance de nuit alors que recette a déjà un lot en attente",
+   "attendu": "Son envoi échoue, le lot en attente reste intact, et le Journal dit « correction NON envoyée (envoi à la recette échoué) », sans raison supposée",
+   "piege": true
+  },
+  {
+   "cas": "Trois jours sans aucun lot, puis un envoi à 15 h",
+   "attendu": "Attend la nuit : rien n'attendait, aucun passage n'a été manqué",
+   "piege": true
+  },
+  {
+   "cas": "Maintenance de nuit dont l'envoi est accepté après la mise en ligne du jour",
+   "attendu": "Le Journal dit « correction envoyée à la recette », jamais « publiée » ; recette pas lancée = même texte, la correction y est, et avertissement au journal du robot",
+   "piege": true
+  },
+  {
+   "cas": "Envoi ordinaire en journée, valeur du passage réellement calculée par GitHub (push, lancement à la main, les deux horaires)",
+   "attendu": "Vide pour push et lancement à la main, donc attend ; « premier » ou « second » seulement pour un horaire",
+   "piege": true
+  },
+  {
+   "cas": "Liste des envois sur main illisible ET dernière construction refusée par Vercel",
+   "attendu": "Le refus ne suffit pas : on ne sait pas si c'est le deuxième de suite ; seul le premier passage de la nuit publie",
+   "piege": true
+  },
+  {
+   "cas": "Recette verte sans mise en ligne (lot qui attend la nuit, ou nuit sans rien de neuf)",
+   "attendu": "Le contrôle après mise en ligne de surveillance.yml ne tourne pas : étape « Mettre en ligne » lue comme sautée, ou travail entier sauté (aucune étape) ; réponse de GitHub illisible = contrôle fait comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Horaire de la recette qui ne part plus, ou recette rouge la nuit",
+   "attendu": "Suivi comme les autres robots programmés (config/organisation.json › departs, alerte après 30 h) ; rouge = même alerte « Recette » qu'avant, le passage étant lancé par l'horaire et non par le jeton d'un robot ; « depuis » = date de mise en service, pas de fausse alerte les 48 premières heures",
+   "piege": true
+  },
+  {
+   "cas": "Garde-fous existants : tests qui lisent recette.yml (needs tests et écrans, npm test, main contenue), limite de mots de CLAUDE.md, tableau de nuit sans horaire pour la recette",
+   "attendu": "npm test, écrans, main contenue, contrôle du lot : gardés, aucun retiré. Tests adaptés, chacun avec sa raison : cadence, tests-ecran (recette avec un premier travail, lot pris pendant l'attente retiré), tableau-nuit (recette programmée), copie-orga (travail sans appel à l'appli), departs-robots (robot neuf), journaux-publics-robots (texte du Journal)",
+   "piege": true
+  },
+  {
+   "cas": "Première mise en service : l'horaire n'existe pas encore sur main",
+   "attendu": "Une seule fois, le lot est publié à la main entre 0 h et 5 h par le bouton de GitHub, sans contourner un contrôle",
+   "piege": true
+  },
+  {
+   "cas": "Maintenance de nuit (vers 2 h 23 l'hiver) qui lance la recette avec le jeton du robot, rien parti ce jour",
+   "attendu": "Ne publie pas de code, à aucune heure : ce passage pourrait finir sans contrôle ni alerte ; l'horaire suivant s'en charge, sous surveillance",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Liste des envois sur main illisible après 3 essais (ou date future) : seul le premier passage programmé (23 h 17 UTC) publie, donc une fois par nuit ; second passage et envoi ordinaire attendent ; avertissement au journal",
+  "service_sature": "GitHub muet au moment de lire la tête de recette ou de la comparer à main : 3 essais, puis passage rouge (alerte « Recette » de surveillance.yml) ; le second passage de la nuit reprend",
+  "donnee_absente": "Aucun envoi avec effet dans la liste : rien n'est parti ce jour, la règle ordinaire s'applique"
+ },
+ "avis_avant_code": {
+  "relecteur": "agents indépendants a28e9b74a7758b8e6 puis a7fec71336decf210 (sonnet)",
+  "verdict": "pro",
+  "avis": "1er avis « non » : quatre précisions demandées (robot neuf, lancement par la maintenance, plus ancien envoi, travail entier sauté) et tests à nommer. 2e avis « pro » : les cinq points y sont, demande couverte, exceptions écrites."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots vercel-cadence, vercel-nuit et cadence-coupure en ligne sur main (8cb91730)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "recette et main au même commit 8cb91730 le 28/12 au soir ; aucun lot en attente"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Heure des envois sur main et tête de recette déjà lues par gh api avec le jeton du passage ; heure de Paris fournie par Node (Intl)"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Recette rouge la nuit = rien ne part ce jour, alerte existante ; panne en ligne = ligne « Urgence ». Les programmes GitHub partent souvent en retard : second passage et fenêtre 0 h à 5 h."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : retour à une construction par heure ; une seule construction Vercel, pour config/organisation.json"
+  }
+ }
+}

@@ -30,6 +30,7 @@
   "compta-journal.yml": { "nom": "Journal de banque (compta)" },
   "controles-nuit.yml": { "nom": "Contrôles de nuit" },
   "maintenance.yml": { "nom": "Maintenance Mon QG" },
+  "recette.yml": { "nom": "Recette de la nuit", "depuis": "2026-12-29" },
   "pieces.yml": { "nom": "Fiches des pièces" },
   "robot-ohm.yml": { "nom": "Robot OHM Énergie" },
   "robots-sites.yml": { "nom": "Robots des sites LMNP" }

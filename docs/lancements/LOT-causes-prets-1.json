@@ -1,0 +1,129 @@
+{
+ "lot": "causes-prets-1",
+ "demande": [
+  "Fil « Planifier la livraison », 28/12 15 h 06 UTC : « 4. Pendant une attente : le MOYEN de causes-rangees-2, puis les causes des prêts. »",
+  "Relecture du lot causes-rangees-2 (agent aaad2424b36640689), FAIBLE : « journal-lmnp.js:433, prets.raisons ajoute du texte sans code (ajouter controle-non-fait au prochain lot) »."
+ ],
+ "existant": "Base : tête de claude/causes-rangees-2 (d68f3ed6, contient main b6960278, journal-lmnp-26). compta/preuves/journal-lmnp.js:455 : quand le partage d'une échéance de prêt n'est pas fait (compta/preuves/journal-prets.js › partagePrets, champ raisons : Map ligne → texte), le texte est ajouté à la raison de la ligne de banque, mais aucune cause n'est ajoutée : la ligne garde seulement detail-a-sortir (chemin prêt de contrepartie). Les causes des lignes de banque sont posées après le moteur par codesParSource (journal-lmnp.js:487), seulement sur une ligne « a-prouver ». Les lignes d'OD du partage (661, 164, 1648) ont déjà leurs causes (doutes D_FRAIS, D_PREMIERE, D_RENDU, D_ASSURANCE, ouverture-non-soldee). Textes ajoutés aux lignes de banque : refus du prêt entier (refuser : déclaration illisible, prêt déclaré deux fois, comptes illisibles, plusieurs comptes, échéanciers non fournis, prêt mis en doute, refus du tableau, de l'appariement ou de la vigueur, différés d'ouverture) ; échéance imprimée nulle ; RENDU ; fenêtre de retard refusée (prets-echeances.js › fenetre : crédit dans la fenêtre, débit pas écrit à son compte, deux échéances, libellé qui cite une autre échéance, débit tardif, échéance non débitée en entier dans l'exercice faute de banque suivante, somme ≠ échéance) ; deux débits le même jour ; débit pas écrit à son compte ; débit différent ; aucune échéance ce jour-là. Liste fermée des causes : config/causes.json. Règles du lot (avis avant code) : la cause du prêt est posée là où le texte est créé (journal-prets.js rend une Map codes à côté de raisons ; refuser et l'erreur de lecture du prêt → controle-non-fait) ; un texte de fenêtre inconnu → cause-inconnue, jamais de recherche par mot ; elle ne s'ajoute qu'à une ligne qui a déjà des codes d'origine (codesParSource), après eux, sans doublon ; une ligne sans code d'origine (chemin « décision ») ne reçoit rien et reste « code ». paiement-non-trouve pour un débit qui ne répond pas à l'échéancier lu : aucun code « choix » ne colle mieux, les codes papier sont exclus (le papier est lu). Défauts existants gardés tels quels, pour un autre lot : texte de prêt ajouté à une ligne reliée par un autre chemin (raison « null ; … ») ; une ligne à deux prêts ne garde que le texte du dernier.",
+ "preuve_de_fin": "tests/causes-prets-1.test.js écrit avant le code : un essai par cas réel (prêts et échéanciers inventés, même forme que tests/aide-journal-prets.js) qui lit les causes de la ligne de banque dans le journal ; essai que statuts, montants, comptes et raisons ne changent pas (journal comparé sans le champ causes et sans la version, avant et après, sur un jeu figé écrit dans le test) ; aucune cause papier (nature-non-lue, montant-incertain) posée. Voisins (journal-prets, prêts, g4-prets-1, causes-rangees-2, compta-lot51e) sans échec nouveau ; tsc et eslint propres. Contrôle en ligne : après le passage LMNP 2025 suivant la mise en ligne, en lecture seule sur base-journal-lmnp:2025 : chaque ligne de banque à prouver dont la raison porte un texte de prêt a la cause correspondante en plus de detail-a-sortir.",
+ "cas_reels": [
+  {
+   "cas": "Deux débits du prêt le même jour pour une échéance",
+   "attendu": "chaque ligne : detail-a-sortir et paiement-non-trouve",
+   "piege": false
+  },
+  {
+   "cas": "Débit différent de l'échéance imprimée",
+   "attendu": "detail-a-sortir et paiement-non-trouve",
+   "piege": false
+  },
+  {
+   "cas": "Débit un jour sans échéance imprimée",
+   "attendu": "detail-a-sortir et paiement-non-trouve",
+   "piege": false
+  },
+  {
+   "cas": "Débit un jour où l'échéance imprimée est nulle (différé)",
+   "attendu": "detail-a-sortir et paiement-non-trouve",
+   "piege": true
+  },
+  {
+   "cas": "Débit du prêt pas écrit à son compte (ligne classée ailleurs, règle du prêt)",
+   "attendu": "compte-a-confirmer ajouté aux causes d'origine ; ligne prouvée par un autre chemin : aucune cause ajoutée",
+   "piege": true
+  },
+  {
+   "cas": "Crédit à prouver du même montant : échéance peut-être rendue",
+   "attendu": "remboursement-possible ajouté",
+   "piege": false
+  },
+  {
+   "cas": "Échéance payée en plusieurs débits, fenêtre de retard refusée (somme différente, débit tardif, libellé qui cite une autre échéance, deux échéances, crédit dans la fenêtre)",
+   "attendu": "paiement-non-trouve ; crédit dans la fenêtre : remboursement-possible ; « débit de la fenêtre pas écrit à son compte » : compte-a-confirmer seulement sur une ligne elle-même non écrite au compte du prêt, sinon paiement-non-trouve",
+   "piege": true
+  },
+  {
+   "cas": "Échéance non débitée en entier dans l'exercice, banque de l'exercice suivant non lue",
+   "attendu": "controle-non-fait (donnée absente)",
+   "piege": true
+  },
+  {
+   "cas": "Prêt refusé en entier : échéanciers non fournis, déclaration illisible, prêt déclaré deux fois, plusieurs comptes, prêt mis en doute par une ligne illisible ou en double, différés d'ouverture sans à-nouveau",
+   "attendu": "chaque ligne du prêt : controle-non-fait",
+   "piege": false
+  },
+  {
+   "cas": "Texte de prêt inconnu de la liste",
+   "attendu": "cause-inconnue (bloquante), jamais une cause choisie au hasard",
+   "piege": true
+  },
+  {
+   "cas": "Échéance partagée (prouvée)",
+   "attendu": "aucune cause : ligne reliée",
+   "piege": false
+  },
+  {
+   "cas": "Cause du prêt déjà présente parmi les causes d'origine (compte-a-confirmer posé par l'autre chemin)",
+   "attendu": "une seule fois ; ordre fixe : causes d'origine puis cause du prêt",
+   "piege": true
+  },
+  {
+   "cas": "Ligne à prouver sans aucune cause d'origine (chemin « décision ») qui reçoit un texte de prêt",
+   "attendu": "aucune cause ajoutée : elle reste rangée « code », jamais « choix »",
+   "piege": true
+  },
+  {
+   "cas": "Ligne qui porte la règle de deux prêts",
+   "attendu": "la cause suit le seul texte gardé (dernier prêt) ; partagée par un prêt : reliée, aucune cause",
+   "piege": true
+  },
+  {
+   "cas": "Lignes d'OD du partage (intérêts, assurance, différés)",
+   "attendu": "causes inchangées",
+   "piege": false
+  },
+  {
+   "cas": "Journal complet avant et après le lot",
+   "attendu": "identique sans le champ causes et la version : aucun statut, montant, compte ni raison ne change ; aucune cause papier",
+   "piege": false
+  },
+  {
+   "cas": "Classement d'attente avant et après le lot (journal-validable)",
+   "attendu": "seul passage : choix → code pour les lignes d'un prêt refusé ou au texte inconnu ; aucune ligne vers papier ni « en attente », aucune de code vers choix",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Texte de prêt absent ou non texte : cause-inconnue, aucune exception (essai).",
+  "service_sature": "Sans objet : calcul pur, aucune lecture ni écriture ajoutée (diff).",
+  "donnee_absente": "Échéanciers non fournis ou banque suivante non lue : controle-non-fait (essais 8 et 9)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "causes-rangees-2 relu « pro » (PR 270, tête d68f3ed6), base de ce lot ; D3 en pause, dit au fil Planifier."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/journal-prets.js et journal-lmnp.js : aucun autre fil annoncé dessus le 28/12 au soir ; version journal-lmnp-27 (main + 1)."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucun accès : calcul pur ; essais inventés."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Seul le champ causes change, sur des lignes déjà à prouver ; toutes les causes ajoutées sont bloquantes ; aucune cause papier ; essai avant/après sur un jeu figé."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; le journal est recalculé au passage suivant."
+  }
+ },
+ "refus_precedents": "Aucun pour ce lot. causes-rangees-2 : MOYEN de sa relecture (essai avant/après tautologique) repris ici par un jeu figé écrit dans le test.",
+ "avis_avant_code": {
+  "relecteur": "agent ab1f1258f836b3ef4 (indépendant, ni auteur ni relecteur du code)",
+  "verdict": "pro",
+  "avis": "Avis pro sous réserve d'écrire trois règles avant le code (écrites dans « existant » et les cas). (1) La cause du prêt ne s'ajoute qu'à une ligne qui a déjà des codes d'origine ; une ligne sans code (chemin « décision ») ne reçoit rien et reste « code » : jamais de passage de code à choix. (2) compte-a-confirmer seulement si la ligne elle-même n'est pas écrite au compte du prêt ; une ligne de fenêtre bien écrite reçoit paiement-non-trouve. (3) Le code est posé là où la raison est créée (refuser et erreur → controle-non-fait), le texte exact ne servant que de filet (cause-inconnue). Essais en plus : passages de classement attendus, ligne à deux prêts, doublon avec un code d'origine, ordre fixe. FAIBLE : crédit dans la fenêtre → remboursement-possible ; RENDU = code de D_RENDU ; défaut « null ; … » existant à signaler."
+ }
+}

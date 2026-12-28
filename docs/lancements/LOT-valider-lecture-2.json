@@ -1,0 +1,131 @@
+{
+  "lot": "valider-lecture-2",
+  "demande": [
+    "Planifier la livraison, 28/12 : « 3) valider l'année, états « des points bloquent » et « prêt, avec papiers attendus ». Petits lots. » Ce lot : la lecture qui nourrit l'état « des points bloquent », et l'année déjà validée. L'état « prêt », avec le contrôle complet de fraîcheur du journal, puis l'écran, puis le clic « Valider », sont des lots à part. Reprise réduite de la fiche valider-lecture-1, refusée deux fois avant code, jamais codée.",
+    "« « Valider » lit jugerJournal et le lot V : un papier attendu ne bloque pas, une raison de code ou de choix bloque. »",
+    "« Le nombre et le total sont lus en base, jamais recalculés dans l'écran. »",
+    "« Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+    "« Le clic « Valider » est réservé à Franck : essais sur données inventées seulement, aucune vraie année validée. » Ce lot n'écrit rien en base et ne rend aucun moyen de valider."
+  ],
+  "existant": "compta/preuves/journal-validable.js (jugerJournal, aucune route ne l'appelle), compta/faits/grand-livre.js (lignes et lignes sans preuve), api/_compta_grand_livre.js (lecture du journal et « à recalculer »), journal-fige.js et journal-fige-lmnp.js (fiche de validation), recherche-papier (recherche rangée). Cherché dans api/, compta/, docs/ et les notes de la maquette. Aucun calcul nouveau d'un montant : le module neuf range des raisons déjà rendues.",
+  "preuve_de_fin": "tests/valider-lecture-2.test.js, écrit avant le code, données inventées, un essai au moins par cas ; recette à 0 échec. Puis en ligne, en lecture seule : la réponse de la location meublée 2025 et 2026 comparée au grand livre du même calcul, dans une session connectée (l'op est fermée aux robots) ; sans session, contrôlée avec le lot de l'écran. Journal périmé ce jour-là : la seule raison « à recalculer » est la réponse juste.",
+  "cas_reels": [
+    {
+      "cas": "GET /api/home?op=valider-annee&e=<entité>&an=<année>, location meublée, journal avec des raisons (l'état d'aujourd'hui)",
+      "attendu": "état « bloque » ; trois groupes « Réponse attendue », « L'appli s'en occupe », « Papier attendu » ; chaque raison rendue par jugerJournal est dans un groupe et un seul, avec son nombre ; lignes et lignes sans preuve = celles du grand livre du même journal",
+      "piege": false
+    },
+    {
+      "cas": "Groupe « Réponse attendue »",
+      "attendu": "liste fermée, écrite dans le module : « compte d'attente, choix comptable à faire », dit « À trancher », et « decisions-refusees ». Toute autre raison, connue ou non, va dans « L'appli s'en occupe ». Limite dite : une partie des lignes à trancher peut encore être réglée par l'appli",
+      "piege": true
+    },
+    {
+      "cas": "Raison sans phrase connue (code neuf, champ inconnu)",
+      "attendu": "affichée telle quelle : où, champ, ce qui est exigé, ce qui est vu ; jamais cachée ni perdue",
+      "piege": true
+    },
+    {
+      "cas": "Nombres des deux premiers groupes : une raison peut compter des lignes, des relevés ou un contrôle, et une même ligne peut être dans deux raisons",
+      "attendu": "le total d'un groupe est son nombre de raisons, dit « points », jamais une somme de lignes ; chaque raison garde son propre nombre, sans le mot « lignes » ; le nombre d'un code (« decisions-refusees ») vaut un et n'est pas présenté comme un nombre de choix. Écart avec la maquette, qui écrit « lignes »",
+      "piege": true
+    },
+    {
+      "cas": "Papier attendu, location meublée : motifs mesurés et motifs « mesure: false » de jugerJournal (en_attente)",
+      "attendu": "motifs mesurés : nombre et montant recopiés (« somme des montants, sans signe », jamais « dépenses »), total et nombre = sommes de ces seuls motifs (jamais en_attente.nombre, qui compte aussi les autres), dit « hors motifs non mesurés » s'il y en a ; motifs non mesurés : à part, « montant non mesuré », jamais 0 € ni « lignes ». Rien ne bloque. La liste des lignes nommées par empreinte n'est pas rendue",
+      "piege": true
+    },
+    {
+      "cas": "Papier attendu, location meublée, compte incomplet : recherche des papiers absente ou refusée par controlerRecherche ; ou raison « lignes-a-prouver » encore présente (les papiers hors compte d'attente ne sont alors pas comptés)",
+      "attendu": "recherche absente ou refusée : « non mesuré », jamais 0 ; raison présente : nombre et montant dits « au moins, d'autres lignes restent à prouver », jamais un total",
+      "piege": true
+    },
+    {
+      "cas": "Papier attendu, société : jugerJournal ne les mesure pas",
+      "attendu": "« non mesuré », jamais 0",
+      "piege": true
+    },
+    {
+      "cas": "Location meublée : journal changé de source depuis son calcul (« à recalculer » du grand livre : classement, verdicts, libellés, relevés, liasse, choix, réglages, code), les clés étant du même calcul",
+      "attendu": "200, état « bloque », une seule raison rendue, « le journal est à recalculer », dans « L'appli s'en occupe » ; ni autre raison, ni nombre de lignes, ni papier attendu, ni montant",
+      "piege": true
+    },
+    {
+      "cas": "Aucune de ces sources n'a changé, mais les autres (FEC, ouverture, prêts, pièces, veille, plateformes, gérants, conciergerie, TVA) ne sont pas comparées ; société : rien n'est comparé",
+      "attendu": "« à jour » est dit non fourni à jugerJournal : raison « fraîcheur du journal pas entièrement contrôlée » dans « L'appli s'en occupe ». Donc ce lot ne rend jamais « prêt » par la route : le contrôle complet, champ par champ de « sources », est un lot à part, avant le clic",
+      "piege": true
+    },
+    {
+      "cas": "Jugement sans aucune raison, donné au module par un essai (impossible par la route : la fraîcheur bloque toujours)",
+      "attendu": "le module refuse de conclure : raison « fraîcheur du journal pas entièrement contrôlée » ajoutée, état « bloque » ; aucun état « prêt » n'existe dans ce lot",
+      "piege": true
+    },
+    {
+      "cas": "Barre de l'écran : la maquette dit « N lignes sur M ont leur papier et leur paiement ». Le statut « prouvé » du journal couvre un relevé, une pièce reliée, une reprise de N-1 ou un calcul de l'appli",
+      "attendu": "trois nombres comptés sur les lignes du grand livre : à prouver ; reprises de N-1 (société : statut repris ; location meublée : origine à-nouveau, si la ligne n'est pas à prouver) ; prouvées selon le journal, les autres. Leur somme = les lignes du grand livre, sinon aucun n'est rendu. Phrase : « lignes que le journal compte prouvées », jamais « papier et paiement » ni « par un relevé ou une pièce » : écart avec la maquette, à dire au lot de l'écran",
+      "piege": true
+    },
+    {
+      "cas": "Location meublée : calcul du journal absent, cases absentes ou d'un autre calcul, comparaison présente mais d'un autre calcul, ou réécriture en cours. Ordre des contrôles : fiche de gel ; journal absent ou en erreur ; calculs différents ; journal illisible ou différent de la balance ; source changée",
+      "attendu": "chacun 409 avec sa phrase (celles du gel sont écrites dans ce lot) et aucun montant, sauf « source changée » : 200 ; calcul absent dans une comparaison présente = calcul différent ; société, dans l'ordre : fiche de gel, jeu actif, grand livre ; clé de la comparaison absente : pas un refus, une raison rendue par jugerJournal",
+      "piege": true
+    },
+    {
+      "cas": "Journal jamais calculé, en erreur, illisible, ou grand livre différent de la balance",
+      "attendu": "409 et la phrase du grand livre, aucun montant",
+      "piege": true
+    },
+    {
+      "cas": "Année déjà validée : fiche de gel lue et vérifiée avant tout le reste",
+      "attendu": "état « valide » avec la date de la fiche (instant « le », en heure de Paris, jamais « jour » qui est en temps universel), les nombres de lignes du journal validé, aucune raison ni papier attendu, jamais « périmé » ; jeu actif de la société autre que le validé, écritures vivantes de la location meublée différentes, fiche illisible ou copie modifiée : 409 et phrase",
+      "piege": true
+    },
+    {
+      "cas": "Exercice en cours, avant le 1er janvier suivant, heure de Paris",
+      "attendu": "raison « exercice pas fini », dans « L'appli s'en occupe » avec la phrase « L'année n'est pas finie » ; date par la fonction jourParis de api/_compta_veille.js",
+      "piege": true
+    },
+    {
+      "cas": "Année ou entité absente, double ou inconnue ; autre méthode que GET ; appel sans connexion ; robot de lecture",
+      "attendu": "400, 405, 401, et 403 pour le robot (op ajoutée aux opérations fermées aux robots) : aucune lecture en base",
+      "piege": true
+    },
+    {
+      "cas": "Réponse et journal du serveur",
+      "attendu": "la réponse ne porte ni libellé, ni nom de tiers, ni compte bancaire ; le journal du serveur : entité, année, état et nombres seulement",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Journal, comparaison ou recherche mal formés : jugerJournal les compte en raisons ou le grand livre refuse (409) ; rien n'est dit prêt.",
+    "service_sature": "Lecture ratée ou trop lente : 503 et phrase, aucun montant, rien gardé d'avant.",
+    "donnee_absente": "Journal jamais calculé : 409 « pas calculé » ; recherche des papiers absente : papiers attendus « non mesuré », jamais 0 ; jugerJournal bloque les lignes d'attente qui en dépendent ; clé de la comparaison absente : raison rendue ; FEC du cabinet absent : ce que dit jugerJournal, recopié, rien d'ajouté."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant (n'a rien écrit du lot)",
+    "verdict": "pro",
+    "avis": "0 grave au dernier avis, après trois « non » sur les versions d'avant : fraîcheur trop large, papiers attendus dits à zéro ou en total partiel, barre qui affirmait une pièce, réponses 200 et 409 mêlées ; tous corrigés dans le texte. Repris aussi : le statut repris est lu par la constante du grand livre, avec un essai de société qui a des reprises ; journal, comparaison, cases et recherche lus dans le même groupe ; phrases du grand livre réutilisées, pas recopiées. Au lot de l'écran : dire que « reprises » n'a pas tout à fait le même sens en société et en location meublée."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "jugerJournal, gel et grand livre en ligne ; maquette validée par Franck le 28/12/2026 à 18 h, heure de Paris (« Oui, comme sur l'image »)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Neufs : compta/preuves/valider-annee.js, api/_compta_valider.js, un test. Touchés : api/home.js (une ligne), api/_lib.js (op fermée aux robots), api/_compta_grand_livre.js (fonctions et phrases rendues visibles), compta/faits/grand-livre.js (une constante rendue visible), config/inventaire.json, docs/INDEX-FICHIERS.md."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Clés du journal, de la comparaison, des cases, de la recherche des papiers et fiche de validation : déjà rangées en base, lues par clé ou préfixe exacts."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Dire « prêt » à tort : tout doute est une raison, et ce lot ne valide rien. Poids : environ une lecture du journal par ouverture, comme le grand livre."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : la route disparaît, aucun écran ne la lit encore, rien n'est écrit en base."
+    }
+  }
+}

@@ -1,0 +1,127 @@
+{
+ "lot": "causes-prets-1",
+ "objet": "Cause rangée (liste fermée) des textes de prêt ajoutée aux lignes de banque à prouver qui ont déjà des causes d'origine ; aucun statut, montant, compte ni raison ne change.",
+ "auteur": "fil « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+ "relecteur": "agent a10e19dafbaf8f7c2 (indépendant)",
+ "verdict": "pro",
+ "graves": 0,
+ "rapport": "docs/lots/LOT-causes-prets-1-relecture.md",
+ "rapport_sha256": "195e33e43a15419f5d332f30a9f27d0cdd367854b8bcb9757637a4cf8ff76a4b",
+ "refus": [],
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; seul le champ causes s'ajoute.",
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun retiré ni sauté. Recalés (effets voulus par la fiche) : versions journal-lmnp-27 dans compta-lotA77g1, compta-lotA77n, hors-suivis-a-prouver-1 ; prêt refusé = detail-a-sortir puis controle-non-fait dans g4-prets-1 et causes-rangees-2.",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil « Planifier la livraison », 28/12 15 h 06 UTC : « 4. Pendant une attente : le MOYEN de causes-rangees-2, puis les causes des prêts. »",
+    "fait": true,
+    "preuve": "MOYEN de causes-rangees-2 (essai avant/après figé) traité ici : empreintes FIGE de 12 jeux calculées sur la base, égales après le lot ; puis les causes des prêts (ce lot)."
+   },
+   {
+    "demande": "Relecture du lot causes-rangees-2 (agent aaad2424b36640689), FAIBLE : « journal-lmnp.js:433, prets.raisons ajoute du texte sans code (ajouter controle-non-fait au prochain lot) ».",
+    "fait": true,
+    "preuve": "Chaque texte de prets.raisons a sa cause (prets.codes), ajoutée en journal-lmnp.js après les causes d'origine ; refus et panne = controle-non-fait ; essais 1 à 17."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Deux débits du prêt le même jour pour une échéance",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Deux débits du prêt le même jour pour une échéance… » vert (chaque ligne : detail-a-sortir et paiement-non-trouve). Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   },
+   {
+    "cas": "Débit différent de l'échéance imprimée",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Débit différent de l'échéance imprimée… » vert (detail-a-sortir et paiement-non-trouve). Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   },
+   {
+    "cas": "Débit un jour sans échéance imprimée",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Débit un jour sans échéance imprimée… » vert (detail-a-sortir et paiement-non-trouve). Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   },
+   {
+    "cas": "Débit un jour où l'échéance imprimée est nulle (différé)",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Débit un jour où l'échéance imprimée est nulle (différé)… » vert (detail-a-sortir et paiement-non-trouve). Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   },
+   {
+    "cas": "Débit du prêt pas écrit à son compte (ligne classée ailleurs, règle du prêt)",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Débit du prêt pas écrit à son compte (ligne classée ailleurs… » vert (compte-a-confirmer ajouté aux causes d'origine ; ligne prouvée par un autre chemin : aucune cause ajoutée). Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   },
+   {
+    "cas": "Crédit à prouver du même montant : échéance peut-être rendue",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Crédit à prouver du même montant : échéance peut-être rendue… » vert (remboursement-possible ajouté). Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   },
+   {
+    "cas": "Échéance payée en plusieurs débits, fenêtre de retard refusée (somme différente, débit tardif, libellé qui cite une autre échéance, deux échéances, crédit dans la fenêtre)",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Échéance payée en plusieurs débits, fenêtre de retard refusé… » vert (paiement-non-trouve ; crédit dans la fenêtre : remboursement-possible ; « débit de la fenêtre pas écrit à son compte » : compte-a-confirmer ). Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   },
+   {
+    "cas": "Échéance non débitée en entier dans l'exercice, banque de l'exercice suivant non lue",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Échéance non débitée en entier dans l'exercice, banque de l'… » vert (controle-non-fait (donnée absente)). Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   },
+   {
+    "cas": "Prêt refusé en entier : échéanciers non fournis, déclaration illisible, prêt déclaré deux fois, plusieurs comptes, prêt mis en doute par une ligne illisible ou en double, différés d'ouverture sans à-nouveau",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Prêt refusé en entier : échéanciers non fournis, déclaration… » vert (chaque ligne du prêt : controle-non-fait). Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   },
+   {
+    "cas": "Texte de prêt inconnu de la liste",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Texte de prêt inconnu de la liste… » vert (cause-inconnue (bloquante), jamais une cause choisie au hasard). Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   },
+   {
+    "cas": "Échéance partagée (prouvée)",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Échéance partagée (prouvée)… » vert (aucune cause : ligne reliée). Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   },
+   {
+    "cas": "Cause du prêt déjà présente parmi les causes d'origine (compte-a-confirmer posé par l'autre chemin)",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Cause du prêt déjà présente parmi les causes d'origine (comp… » vert (une seule fois ; ordre fixe : causes d'origine puis cause du prêt). Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   },
+   {
+    "cas": "Ligne à prouver sans aucune cause d'origine (chemin « décision ») qui reçoit un texte de prêt",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Ligne à prouver sans aucune cause d'origine (chemin « décisi… » vert (aucune cause ajoutée : elle reste rangée « code », jamais « choix »). Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   },
+   {
+    "cas": "Ligne qui porte la règle de deux prêts",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Ligne qui porte la règle de deux prêts… » vert (la cause suit le seul texte gardé (dernier prêt) ; partagée par un prêt : reliée, aucune cause). Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   },
+   {
+    "cas": "Lignes d'OD du partage (intérêts, assurance, différés)",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Lignes d'OD du partage (intérêts, assurance, différés)… » vert (causes inchangées). Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   },
+   {
+    "cas": "Journal complet avant et après le lot",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Journal complet avant et après le lot… » vert (identique sans le champ causes et la version : aucun statut, montant, compte ni raison ne change ; aucune cause papier) : empreintes sha256 (sans causes, version ni empreinte des écritures, qui porte les causes) figées sur la base d68f3ed6, égales après le lot pour les 12 jeux. Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   },
+   {
+    "cas": "Classement d'attente avant et après le lot (journal-validable)",
+    "fait": true,
+    "preuve": "tests/causes-prets-1.test.js « Classement d'attente avant et après le lot (journal-validabl… » vert (seul passage : choix → code pour les lignes d'un prêt refusé ou au texte inconnu ; aucune ligne vers papier ni « en attente », aucune de cod) : passages comptés sur les 12 jeux, seuls choix>choix, choix>code et code>code. Suite : 17/17 ; voisins (167 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf 5 tests mis à jour (versions journal-lmnp-27, refus de prêt = detail-a-sortir puis controle-non-fait) ; compta-lot51e : mêmes 2 échecs avant et après (environnement local, aucun lié aux prêts) ; tsc et eslint sans erreur."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Texte de prêt absent ou non texte : cause-inconnue, aucune exception (essai « Texte de prêt inconnu de la liste »).",
+   "service_sature": "Sans objet : calcul pur, aucune lecture ni écriture ajoutée (diff).",
+   "donnee_absente": "Échéanciers non fournis ou banque suivante non lue : controle-non-fait (essais « Prêt refusé en entier… » et « Échéance non débitée en entier… »)."
+  },
+  "reste": "FAIBLE du relecteur (essais complets : ligne à deux prêts, autres refus de la fenêtre, ligne reliée qui reçoit un texte de prêt) ; défauts antérieurs gardés (texte « null ; … », dernier prêt seul).",
+  "tests": "tests/causes-prets-1.test.js 17/17 ; 167 fichiers voisins : mêmes échecs qu'avant le lot (environnement local) ; compta-lot51e : mêmes 2 échecs avant et après (environnement) ; tsc, eslint propres.",
+  "retour_arriere": "git revert des commits du lot : journal-lmnp-26 revient, lignes sans la cause du prêt.",
+  "controle_en_ligne": "Après le prochain passage LMNP 2025 : base-journal-lmnp:2025 en journal-lmnp-27 ; lignes de banque à prouver d'un prêt avec une cause de prêt après leurs causes d'origine ; mêmes statuts, montants et raisons qu'avant."
+ },
+ "base": "9176882970c5915b46002a721845329b0c98382d",
+ "relu": "bcc8cf2f18b9f0f877be3b819e48629ac25b0ca1"
+}

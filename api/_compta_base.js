@@ -32,7 +32,7 @@ import { porteEcriture, enFile } from './_porte.js';
 import { masquerTexte } from './_secret.js';
 import { joindre, signeIncoherent, net } from '../compta/preuves/joindre.js';
 import { CLE_REPONSES, avecReponse } from '../compta/preuves/a-valider.js';
-import { REGLAGE_REMBOURSES, jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js'; import { relierReportees } from '../compta/preuves/pieces-reportees.js'; import { virementsRendus } from '../compta/preuves/virements-internes.js'; import { contratsDesRegles } from './_compta_contrats.js';
+import { VERDICTS } from '../compta/preuves/verdicts.js'; import { OPTIONS_LIENS, verdictsEtReportees } from './_compta_reportees.js';
 import { ecartsFec, STATUTS_ECARTS } from '../compta/preuves/ecarts.js';
 import { finAnnee } from '../compta/preuves/fin-annee.js';
 import { IMMOS_LMNP, EMPREINTE_IMMOS, DECISIONS_ECARTS } from './_brut.js'; // lot 25 : tableau des amortissements du cabinet, lu ligne à ligne
@@ -52,7 +52,7 @@ const req = createRequire(import.meta.url);
 export const PAIEMENTS_GROUPES = req('../config/classement.json').paiementsGroupes || []; // vendeurs dont plusieurs factures sont payées en une ligne (règle c de joindre)
 export const LIBELLES_VENDEURS = req('../config/classement.json').libellesVendeurs || []; // lot 19 : libellé de banque d'un vendeur écrit autrement que son nom
 /** lot 22 : config du juge du classement (fenêtre, journaux hors juge, comptes exclus) et sources de l'étape 3 */
-const CFG_CLASSEMENT = req('../config/classement.json'), OPTIONS_LIENS = { groupes: PAIEMENTS_GROUPES, alias: LIBELLES_VENDEURS, retenues: CFG_CLASSEMENT.retenuesVersements }, CFG_LMNP = req('../config/journal-entites.json').lmnp, VIREMENTS = { delai: CFG_LMNP.delai_virement_jours, reglages: CFG_LMNP.virements_internes, regles: new Map(CFG_CLASSEMENT.regles.map((/** @type {any} */ r) => [r.id, r])) };
+const CFG_CLASSEMENT = req('../config/classement.json'), CFG_LMNP = req('../config/journal-entites.json').lmnp;
 const SOURCES_INTER = req('../config/intermediaires.json').sources || [];
 const BIENS_LMNP = BIENS_CFG; // lot 23 (relecture 1) : noms des biens, jamais pris pour le nom d'un vendeur
 // lot 25 : journaux d'à-nouveaux, biens à quote-part non prouvée
@@ -396,7 +396,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   const periodes = new Map(), parts = await partsDesLots(depot, pieces, SOURCES_INTER, periodes); // lot 35 : périodes imprimées des appels
   const avant = avecCodes(joindre(pieces, lignes, OPTIONS_LIENS)), liens = avecCodes(relierGerants({ pieces, liens: avant, gerants: g, biens: BIENS_LMNP, alias: LIBELLES_VENDEURS, parts, periodes })), compteur = compterLiens(avant, liens); // lot A-13 : raison_code (liste fermée), compteur avant/après gérants
   // lot 20 : verdict de chaque ligne « pièce attendue », calculé avec les liens (jamais l'un sans l'autre) ; lot A26d : loyers prouvés par leur contrat ; lot virements-2026-1 : virements rendus, factures de N-1 payées en N
-  const contrats = await contratsDesRegles(an, faitsDe(depot)), rendus = virementsRendus(lignes, VIREMENTS); const { verdicts: v, reportees } = await relierReportees({ an, pieces, lignes, liens, options: OPTIONS_LIENS, juger: (l, p) => jugerLignes(/** @type {any[]} */ (lignes), l, p, contrats, REGLAGE_REMBOURSES, rendus), lire: (c) => depot.etatLire(c), lirePieces: (a) => piecesDeLAnnee(depot, a) });
+  const { verdicts: v, reportees } = await verdictsEtReportees(an, { pieces, lignes, liens, faits: faitsDe(depot), lire: (c) => depot.etatLire(c), lirePieces: (a) => piecesDeLAnnee(depot, a) });
   await depot.etatEcrire(`base-liens:${an}`, { maj: le, liens, compteur, gerants: Object.fromEntries(g.map((x) => [x.source, x.jeu])), ...(reportees.length ? { reportees } : {}) });
   const relu = await depot.etatLire(`base-liens:${an}`);
   if (!relu || !Array.isArray(relu.liens) || relu.liens.length !== liens.length) throw new Error('liens non relus après écriture');

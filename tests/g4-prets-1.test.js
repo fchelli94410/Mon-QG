@@ -99,9 +99,9 @@ test('état non prévu : cause-inconnue (bloque) ; aucune raison : pas de causes
   assert.equal(bloque(causesJambe([{ texte: 'nouveau doute' }], 'r')), true);
 });
 
-test('prêt refusé : aucune OD, donc aucune cause d\'OD ; lignes de banque du prêt : échéance entière = detail-a-sortir (lot causes-rangees-2)', () => {
+test('prêt refusé : aucune OD, donc aucune cause d\'OD ; lignes de banque du prêt : échéance entière = detail-a-sortir (lot causes-rangees-2), puis controle-non-fait du refus (lot causes-prets-1)', () => {
   const j = J(DEBITS, [], {}); assert.equal(pret(j).complet, false); assert.equal(ep(j).length, 0);
-  const b = j.ecritures.filter((/** @type {any} */ e) => e.origine === 'banque').flatMap((/** @type {any} */ e) => e.lignes); assert.ok(b.every((/** @type {any} */ l) => !('causes' in l) || l.compte !== '164900' || JSON.stringify(l.causes.map((/** @type {any} */ c) => c.code)) === '["detail-a-sortir"]'));
+  const b = j.ecritures.filter((/** @type {any} */ e) => e.origine === 'banque').flatMap((/** @type {any} */ e) => e.lignes); assert.ok(b.every((/** @type {any} */ l) => !('causes' in l) || l.compte !== '164900' || JSON.stringify(l.causes.map((/** @type {any} */ c) => c.code)) === '["detail-a-sortir","controle-non-fait"]'));
 });
 
 test('différés hors du restant dû (1648 et 164) et seconde passe : invariants tenus', () => {

@@ -1,0 +1,77 @@
+{
+  "lot": "e48-ouverture-1",
+  "demande": [
+    "Étape 48, critère : « chaque case de chaque liasse s'ouvre sur sa preuve en moins de 5 s (test d'écran) ». Planifier la livraison, 28/12 : « Test des 5 secondes : oui, continue. » Ce lot ajoute le test d'écran pour la carte des sociétés déjà en ligne ; aucun code de l'appli ne change. La carte de la location meublée aura le sien avec son écran."
+  ],
+  "existant": "tests/e48-carte.test.js contrôle la carte et ses routes sans navigateur ni durée ; tests/ecrans-compta-tel.test.js et tests/navigateur.test.js montrent comment ouvrir le vrai écran avec un serveur local ; scripts/tests-ecran.mjs trouve seul les tests qui ouvrent un navigateur et refuse un test sauté.",
+  "preuve_de_fin": "tests/e48-ouverture-ecran.test.js vert, et rouge quand la base répond en 1 s par appel (seuil dépassé) ou quand le lien de la pièce est retiré de la carte ; recette à 0 échec ; durée du test dite.",
+  "cas_reels": [
+    {
+      "cas": "Société avec une liasse et un journal de la taille des plus gros jeux en ligne, base à 200 ms par appel (hypothèse, non vérifiée en ligne) : une case prouvée, une case d'inventaire, une case dont la pièce n'est pas en base",
+      "attendu": "du clic aux écritures : moins de 5 s pour chacune",
+      "piege": false
+    },
+    {
+      "cas": "Clic sur la pièce d'une écriture ; session, jeton et OneDrive simulés, réponse d'OneDrive retardée de 500 ms (hypothèse, non vérifiée)",
+      "attendu": "nouvel onglet ouvert sur le document en moins de 5 s, par la vraie recherche du lien (document cité au journal, fiche lue, dossier contrôlé)",
+      "piege": false
+    },
+    {
+      "cas": "Toutes les cases de la liste commune qui ont des écritures, une par une, base sans attente (seules les trois du premier cas ont les 200 ms)",
+      "attendu": "chacune ouverte en moins de 5 s, chronométrée, et montre sa ligne de banque et sa pièce, ou « sans banque par nature » et sa pièce, ou « à prouver » et sa raison ; reprises de l'an dernier, procès-verbal et « non à fournir » : non couverts ici, déjà dans tests/e48-carte.test.js, sans navigateur ni durée",
+      "piege": false
+    },
+    {
+      "cas": "Case sans aucune écriture : montant non nul, ou montant à 0",
+      "attendu": "montant non nul : une ligne avec sa raison, sans dépliant ; à 0 et juste au calcul : aucune ligne, comptée dans « à 0 sans écriture » ; leur somme avec les autres fait le total ; à 0 non juste, ou montant absent : ligne à prouver, non couverte ici",
+      "piege": true
+    },
+    {
+      "cas": "Un seul dépliant ouvert à la fois dans un bloc (comportement voulu de l'écran)",
+      "attendu": "le test ouvre la pièce juste après sa case, sans compter une case refermée comme une panne",
+      "piege": true
+    },
+    {
+      "cas": "Base, OneDrive ou réseau du téléphone plus lents que les hypothèses",
+      "attendu": "le test ne le mesure pas et le dit en tête ; le temps en ligne reste un contrôle après la mise en ligne",
+      "piege": true
+    },
+    {
+      "cas": "Navigateur absent",
+      "attendu": "test sauté sur un poste, refusé par la recette (scripts/tests-ecran.mjs)",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Une case qui affiche une erreur au lieu de ses écritures fait échouer le test, avec son nom et le début du texte.",
+    "service_sature": "Base en 503 : la case montre la phrase d'erreur de l'écran, vérifiée par le test, jamais des écritures ni une case juste. Base à 1 s par appel : essai fait à la main, le test devient rouge ; attente bornée à 20 s par case et 5 min au total.",
+    "donnee_absente": "Pièce absente de la base : la case doit dire « à prouver » avec sa raison ; aucune société dans les réglages d'essai : échec dit, jamais un test vide."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant (n'a rien écrit du lot), deuxième version de la fiche",
+    "verdict": "pro",
+    "avis": "Premier avis « non » (28/12) : une case à 0 sans écriture n'a pas de ligne, seulement un compteur ; toutes les cases à chronométrer ; délais simulés à dire non vérifiés ; base en 503. Corrigé. Deuxième avis « pro », 0 grave : sept appels à la base se suivent par case, donc rouge à 1 s par appel ; précisions reprises : une case à 0 non juste garde une ligne à prouver, session simulée."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Carte des sociétés et ouverture de la pièce en ligne depuis le 24/12 (lots e48-carte 1 à 5)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Un seul fichier nouveau dans tests/ ; aucun fichier existant changé."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Données inventées ; seules deux tailles arrondies de jeux viennent de la base."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Durée des tests d'écran : moins d'une minute de plus ici, limite de 9 minutes surveillée par scripts/tests-ecran.mjs ; attente et fetch remis en place à la fin."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : le fichier de test disparaît, l'appli ne change pas."
+    }
+  }
+}

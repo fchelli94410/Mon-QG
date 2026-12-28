@@ -85,7 +85,8 @@ function banqueDe(id, e) {
   const regles = reglesDe(id), liees = new Set(e.lignesAvecPiece), us = e.classement.filter((/** @type {any} */ u) => u && entier(u.montant) && dateOk(u.date) && u.date.startsWith(`${e.an}-`));
   // compte et bien d'un débit : ceux du classement, sinon ceux de sa règle (le compte d'une ligne reliée à une pièce est choisi plus tard)
   const parRegle = new Map(REGLES.map((/** @type {any} */ r) => [r.id, { ...r.categorie, ...((r.categorie || {}).lmnp || {}) }]));
-  const debits = us.filter((/** @type {any} */ u) => u.montant < 0).map((/** @type {any} */ u) => ({ compte: String(u.pcg || (parRegle.get(u.regle) || {}).compte || ''), bien: u.bien || (parRegle.get(u.regle) || {}).bien || null }));
+  // dette d'avant réglée dans l'année (lot dette-reglee-2) : ni un appel ni une taxe de l'exercice, mais une charge déjà comptée
+  const debits = us.filter((/** @type {any} */ u) => u.montant < 0 && !u.dette).map((/** @type {any} */ u) => ({ compte: String(u.pcg || (parRegle.get(u.regle) || {}).compte || ''), bien: u.bien || (parRegle.get(u.regle) || {}).bien || null }));
   const lus = us.map((/** @type {any} */ u) => ({ montant: u.montant, date: u.date, compte: String(u.pcg || (parRegle.get(u.regle) || {}).compte || ''), bien: u.bien || (parRegle.get(u.regle) || {}).bien || null }));
   return { debits, lus, gerant: us.filter((/** @type {any} */ u) => u.type === 'intermediaire' && u.statut === 'classee' && regles.has(u.regle)), douteux: us.filter((/** @type {any} */ u) => u.statut !== 'classee' && regles.has(u.regle)), charges: us.filter((/** @type {any} */ u) => u.montant < 0 && (/^6/.test(String(u.pcg)) || liees.has(String(u.id)))) };
 }

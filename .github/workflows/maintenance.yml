@@ -101,7 +101,13 @@ jobs:
             # C147 : l'action Claude laisse dans l'adresse du dépôt son accès temporaire, déjà fermé ici : on remet celui du robot
             git config --local --unset-all http.https://github.com/.extraheader || true
             git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git" && gh auth setup-git
-            git push origin HEAD:recette && gh workflow run recette.yml --ref recette && echo "etat=publie" >> "$GITHUB_OUTPUT"
+            # lot cadence-jour-2 : un lot qui attend dans recette fait échouer l'envoi ; rien n'est écrasé
+            if git push origin HEAD:recette; then
+              echo "etat=envoye" >> "$GITHUB_OUTPUT"
+              gh workflow run recette.yml --ref recette || echo "::warning::Recette pas lancée : le passage de la nuit prendra la correction."
+            else
+              echo "etat=echec" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "etat=refuse" >> "$GITHUB_OUTPUT"
           fi
@@ -112,7 +118,8 @@ jobs:
           TESTS_OK: ${{ steps.tests.outputs.ok }}
         run: |
           case "$ETAT" in
-            publie) T="correction publiée" ;;
+            envoye) T="correction envoyée à la recette" ;;
+            echec) T="correction NON envoyée (envoi à la recette échoué)" ;;
             refuse) T="correction NON publiée (tests encore en échec)" ;;
             *) if [ "$TESTS_OK" != true ]; then T="bug trouvé par les tests, NON corrigé"; else T=$([ "$MODE" = complet ] && echo "contrôle de la semaine fait" || echo "contrôle de nuit fait"); fi ;;
           esac

@@ -1,0 +1,176 @@
+{
+ "lot": "cases-locations-1",
+ "demande": [
+  "Franck, 28/12/2026 à 18 h, sur la carte « Valider l'image des écrans des locations ? » : « Oui, comme sur l'image ». Ce lot : la liste de l'écran 1 « Accueil : cases prouvées » de la location meublée, avec sa ligne « Valider l'année ». L'ouverture d'une case sur ses écritures est le lot suivant : aucune case n'est cliquable ici, rien ne laisse croire qu'elle l'est.",
+  "Planifier la livraison, 28/12 : « Ordre : 1) accueil des cases ; 2) grand livre ; 3) valider l'année ». « Petits lots. »",
+  "« Le nombre et le total sont lus en base, jamais recalculés dans l'écran. »",
+  "« Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »"
+ ],
+ "existant": "Carte des sociétés en ligne : api/_compta_cases_prouvees.js, api/_compta_etat.js (vue=cases-prouvees), public/compta-accueil.js › carteCases, public/compta.js › lireCases : même carte et même adresse réutilisées. Location meublée : base-cases-lmnp:<an>, écrite par le calcul du journal (compta/preuves/cases-lmnp.js : total, prouvé, à prouver par raison, lignes, manques, écart au tableau, erreur) ; fraîcheur, lectures et refus de /valider-annee réutilisés tels quels : api/_compta_grand_livre.js › lireLmnp, recalculer, MESSAGES ; compta/faits/grand-livre.js › grandLivre (nombre de lignes à prouver) ; compta/preuves/journal-fige-lmnp.js › etatGelLmnp. Page /valider-annee (lot valider-ecran-1, même branche). Notes du lot e48-locations-1, mis de côté : ses points sont repris ; l'ouverture d'une case, source de la plupart d'entre eux, est sortie de ce lot.",
+ "maquette": "Écran 1 de maquette-locations-valider.png. Écarts dits : cases fermées et sans flèche (lot suivant) ; seuls comptes montrés : « 0 justes sur N » et « N à prouver », toujours avec « Contrôle pièce et banque pas encore fait » ; « sans banque par nature » et « à 0 » jamais affichés pour la location, tant que le contrôle « pièce ET banque » et l'état de la fin d'année ne sont pas rangés par case (lot suivant) ; le mot « lignes » à la place d'« écritures », car c'est ce que le calcul compte.",
+ "preuve_de_fin": "Tests écrits avant le code, un par cas et par panne, données inventées, par la vraie route et le vrai calcul des cases ; captures 390 et 1440 regardées ; npm test à 0 échec ; relecture « pro » par un autre agent ; en ligne, lecture seule : les compteurs et montants 2025 et 2026 sont ceux de la base.",
+ "cas_reels": [
+  {
+   "cas": "Location meublée, année avec journal, cases et liasse du même calcul, compte d'attente non soldé (lu en base le 28/12 pour 2025)",
+   "attendu": "« 0 justes sur 6 », 6 à prouver ; chaque case avec son montant au centime lu en base, son nombre de lignes et sa raison ; phrase « Total pas définitif : le compte d'attente n'est pas à zéro » ; date du calcul",
+   "piege": false
+  },
+  {
+   "cas": "Année dont la liasse n'est pas rangée (lu en base le 28/12 pour 2026) : aucune ligne base-liasse, cases rangées avec une date de liasse vide",
+   "attendu": "cases montrées, phrase « Déclaration pas encore calculée » seulement si la ligne est absente ; vide d'un seul côté = « Calcul à refaire » (comparaison existante de recalculer : champ maj de la valeur, jamais la colonne)",
+   "piege": true
+  },
+  {
+   "cas": "Case dont toutes les lignes sont prouvées au journal : liste « a_prouver » vide et lignes > 0 (jamais « prouvé = total » : des lignes à prouver peuvent se compenser)",
+   "attendu": "à prouver : « prouvé au journal, pièce et banque pas encore contrôlées ensemble » ; jamais « juste » dans ce lot",
+   "piege": true
+  },
+  {
+   "cas": "Case des dotations entièrement prouvée, sans manque ni écart ; la famille « dotations » peut être « incomplete » sans que la case rangée le dise",
+   "attendu": "à prouver : « prouvé au journal, fin d'année pas encore contrôlée case par case » ; jamais l'étiquette « calcul » dans ce lot",
+   "piege": true
+  },
+  {
+   "cas": "Grand livre refusé : journal illisible ou sans écriture, ou différent de la balance",
+   "attendu": "phrase existante de MESSAGES, statut 409, aucun compteur ni montant",
+   "piege": true
+  },
+  {
+   "cas": "Ordre des contrôles, pour chaque année lue",
+   "attendu": "fiche de gel, journal absent, journal en erreur, cases absentes ou d'un autre calcul, recalculer, grand livre ; l'année d'avant suit le même ordre ; une fiche de gel interdit le repli ; recalculer jamais appelé sans journal (il lèverait)",
+   "piege": true
+  },
+  {
+   "cas": "Refus et erreurs lus par l'écran",
+   "attendu": "tout refus porte sa phrase dans « erreur », champ que public/compta.js lit, et l'année lue dans « an_liasse », gardée par lireCases pour la location meublée seulement (sociétés : titre d'aujourd'hui) : le titre dit l'année lue, repli compris ; jamais le détail technique ; journal en erreur : 409",
+   "piege": false
+  },
+  {
+   "cas": "Case avec des manques, un écart au tableau ou un total inconnu : dotations écartées, prêt dont les intérêts ne sont pas partagés",
+   "attendu": "à prouver, manque dit en premier, « montant incomplet » seulement avec un écart au tableau, un prêt non partagé ou des dotations écartées non lues, sinon « montant à contrôler » ; « montant non calculé » si le total est inconnu, ou si lignes = 0 avec un manque ou un écart, jamais 0,00 €",
+   "piege": true
+  },
+  {
+   "cas": "Montants d'un journal dont la fin d'année n'est pas finie",
+   "attendu": "toujours dit une fois sur la carte : « Montants du journal, pas encore ceux de la déclaration »",
+   "piege": true
+  },
+  {
+   "cas": "Cases qui ont des écritures mais ne sont pas parmi les cases rendues (non_rendues)",
+   "attendu": "« N autres cases ont des écritures, pas montrées ici », N = longueur de la liste rangée",
+   "piege": true
+  },
+  {
+   "cas": "Année validée : fiche de gel présente",
+   "attendu": "« Validée le <jour> » et la ligne « Voir l'année validée » ; aucune case, aucun compteur ni montant dans ce lot (les cases vivantes ont pu être réécrites depuis ; celles de la copie validée viendront avec l'ouverture d'une case) ; journal gardé différent du journal validé, ou fiche illisible, ou grand livre de la copie validée refusé : phrase existante de /valider-annee, aucun montant",
+   "piege": true
+  },
+  {
+   "cas": "Case sans aucune ligne au journal",
+   "attendu": "seulement si lignes = 0, total = 0, sans manque ni écart ; un total inconnu ou un manque passe avant ; à prouver : « aucune écriture au journal, à contrôler » ; une famille absente peut vider une case ; jamais comptée « à 0 » ; montant 0,00 € non montré, « aucune écriture » à la place",
+   "piege": true
+  },
+  {
+   "cas": "Compte d'attente non soldé, écritures refusées, ou compte sans case : des totaux ne sont pas définitifs",
+   "attendu": "la raison globale est dite une fois sur la carte ; comptes sans case au solde non nul : leur nombre dit, sans numéro ni montant",
+   "piege": true
+  },
+  {
+   "cas": "Plusieurs raisons sur une case",
+   "attendu": "la raison qui porte le plus gros montant, telle que rangée la première par le calcul, puis « et N autres raisons » ; texte sans empreinte ni clé (fonction existante sansEmpreinte)",
+   "piege": false
+  },
+  {
+   "cas": "Nombre de lignes à prouver d'une case",
+   "attendu": "somme des nombres rangés par raison, faite par la route et non par l'écran ; égale au total des lignes ou moins, sinon 500 pour toute la carte ; de même si prouvé + restes est différent d'un total connu",
+   "piege": false
+  },
+  {
+   "cas": "Case en erreur au calcul (somme différente, ligne illisible)",
+   "attendu": "à prouver, « montant non calculé », phrase simple ; les autres cases restent montrées",
+   "piege": true
+  },
+  {
+   "cas": "Classement, verdicts, libellés, relevés, liasse, choix, réglages ou version du code changés depuis le calcul, ou réécriture en cours",
+   "attendu": "même fonction que /valider-annee (recalculer), pas une seconde règle : « Calcul à refaire » et la phrase « La liasse, puis le journal, doivent d'abord être recalculés. », aucun compteur ni montant ; aucun retour promis, aucun nom de robot ; comparaison avec le cabinet présente mais d'un autre calcul = à refaire, comme /valider-annee",
+   "piege": true
+  },
+  {
+   "cas": "Source que recalculer ne compare pas (pièces, plateformes, prêts, à-nouveaux, règles compte vers case) changée depuis",
+   "attendu": "dit sur la carte : « Calculé le <jour de Paris>. Certains changements depuis ne sont pas vus : papiers, prêts, soldes repris, plateformes, gérants, conciergerie, réglages. »",
+   "piege": true
+  },
+  {
+   "cas": "Journal rangé en erreur",
+   "attendu": "« Le journal de cette année est en erreur », aucun repli sur l'année d'avant",
+   "piege": true
+  },
+  {
+   "cas": "Année en cours sans cases rangées",
+   "attendu": "année d'avant montrée et dite dans le titre ; « pas de cases » = ni journal ni cases ; journal sans cases, ou cases sans journal (premier rangement coupé) = « Calcul à refaire », statut 200, sans repli ; repli seulement si l'année demandée est l'année en cours ; la ligne « Valider l'année » ouvre l'année montrée ; aucune des deux : phrase, statut 200",
+   "piege": true
+  },
+  {
+   "cas": "Libellé d'une case",
+   "attendu": "lu dans LIASSE_CASES (2033-B) ; absent = numéro seul",
+   "piege": false
+  },
+  {
+   "cas": "Ligne « Bilan » de la maquette",
+   "attendu": "« Bilan, pas encore calculé par l'appli », étiquette « à venir », hors du compte des cases ; seulement pour la location meublée",
+   "piege": false
+  },
+  {
+   "cas": "Ligne « Valider l'année »",
+   "attendu": "sous-titre « N lignes sans preuve » (N = a_prouver du grand livre du même journal, même fonction que /valider-annee) ; calcul à refaire : « Ce qui bloque », jamais N ; carte cliquable vers /valider-annee?e=LMNP&an=<année montrée>, seulement si le journal de cette année existe ; absente pour une année sans cases ; au clavier aussi",
+   "piege": false
+  },
+  {
+   "cas": "Perso et sociétés",
+   "attendu": "perso : aucune carte, aucun appel ; sociétés : réponses et carte inchangées, à l'octet près dans les essais existants ; champs propres à la location (total en centimes, lignes), jamais « appli » en euros",
+   "piege": true
+  },
+  {
+   "cas": "Nom, libellé ou raison lus avec du code HTML",
+   "attendu": "affichés échappés",
+   "piege": false
+  },
+  {
+   "cas": "Changement d'entité pendant la lecture",
+   "attendu": "la réponse tardive n'est jamais montrée sous une autre entité ou une autre année (mécanisme existant de lireCases)",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Cases de forme inconnue (pas un objet, total ou nombre non entier, liste a_prouver d'une case sans erreur, ou manques, non_rendues ou sans_case de l'année, absentes ou qui ne sont pas des listes, jamais prises pour vides ; aucune case, ou case réglée dans config/journal-entites.json › cases_journal manquante) : 500 « Le calcul rangé est illisible », aucun compteur ni montant.",
+  "service_sature": "Base lente ou muette : coupée à 15 s comme pour les sociétés, 503 et « La base répond trop lentement » ; le reste de l'accueil reste affiché.",
+  "donnee_absente": "Aucune case rangée, ni cette année ni celle d'avant : phrase et statut 200. Toute lecture ratée est un 503, jamais prise pour une donnée absente."
+ },
+ "avis_avant_code": {
+  "relecteur": "cinq agents indépendants neufs, l’un après l’autre (28/12/2026)",
+  "verdict": "pro",
+  "avis": "Quatre avis « non » d’abord : fraîcheur trop étroite, cases d’une année validée, grand livre refusé, année d’un refus après repli ; chaque point est repris dans les cas, et l’ouverture d’une case est sortie du lot. Cinquième avis « pro », 0 grave ; ses trois points moyens et trois faibles sont écrits dans les cas."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Étape 26 cochée : cases lues au journal et rangées ; carte des sociétés en ligne ; page /valider-annee relue « pro », même branche, mise en ligne avant ou avec ce lot."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "casesRangees (api/_compta_cases_lmnp.js) non réutilisée : sa règle de fraîcheur est plus étroite et refuse une liasse absente ; elle n'est pas changée. Neuf : api/_compta_cases_locations.js et un test. Touchés : api/_compta_etat.js, api/_compta_valider.js (MESSAGES exporté), public/compta-accueil.js, public/compta.js. À comparer aux branches ouvertes juste avant le code."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Formes et nombres de base-cases-lmnp 2025 et 2026 lus en base le 28/12 ; aucun nouvel accès."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Montrer juste ou à zéro une case qui ne l'est pas : aucune case n'est comptée ainsi dans ce lot. Poids : même lecture que /valider-annee, environ 2 Mo de la base par ouverture de l'accueil de la location (une fois par visite et par année) ; réponse à l'écran de quelques ko."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : la carte redevient réservée aux sociétés ; rien n'est écrit en base."
+  }
+ }
+}

@@ -11,6 +11,7 @@ import { VERSION_VERDICTS } from '../compta/preuves/verdicts.js';
 import { empreinteVerdicts } from '../compta/faits/classement-verdicts.js';
 import { VERSION_LIASSE } from '../compta/preuves/liasse.js';
 import { signatureFinLmnp } from '../compta/preuves/fin-lmnp.js';
+import { VERSION_FACTURES_ETAT } from '../compta/preuves/factures-etat.js';
 
 const req = createRequire(import.meta.url), JOURNAL = req('../config/journal-entites.json').lmnp;
 const AN = 2031, MAJ = '2031-12-31T01:00:00.000Z', S1 = 'a'.repeat(64), S2 = 'b'.repeat(64), S3 = 'c'.repeat(64); // inventé
@@ -110,4 +111,32 @@ test('achats-decembre-carte-1 : veille non lue (janvier pas fini) = « non lus �
   assert.ok(j.journal.raisons.some((x) => x.code === 'achats-de-decembre-non-lus'));
   assert.equal(j.journal.listes.achats_decembre.etat, 'inconnu'); assert.deepEqual(j.journal.listes.achats_decembre.operations, []);
   assert.deepEqual([j.sources.releves_suivant, j.sources.liens_suivant, j.sources.pieces_suivant_sha, j.sources.veille_sha], [null, null, null, null]);
+});
+
+// lot factures-dites-1 : état des factures demandé dans le passage, jamais lu en base
+const VF = (o = {}) => ({ le: 'x', sources: { liens: MAJ, liens_suivants: 'y', banques: [null, MAJ, 'z'] }, suite: true, version: VERSION_FACTURES_ETAT, an: AN, etats: { payee: 1, 'payee-ensuite': 0, 'non-payee': 0, 'a-prouver': 0 }, sans_nature: [], autres_natures: { ticket: 2 },
+  lignes: [{ cle: 'p1#1', cles: ['p1#1'], etat: 'payee', code: 'banque', montant: 700, montant_sur: true }], ...o }); // inventé
+const TARD = { maintenant: () => '2032-06-01T08:00:00.000Z', veilleDuJournal: async () => ({ veille: VEILLE([]), sig: { veille_sha: 'v' } }) };
+const demande = (v) => async () => ({ reponse: { ok: true, etats: v.etats, doublons: 0 }, valeur: v });
+const dites = (j) => j.journal.raisons.filter((x) => x.code.startsWith('factures-de'));
+test('factures-dites-1 : liste du passage reçue, raison d\'office levée ; même contenu, autre date = rien refait ; contenu changé = refait ; aucune écriture ni balance changée', async () => {
+  const b = await base(); await lancer(b, TARD); const [j0] = await lu(b);
+  assert.deepEqual(dites(j0), [{ code: 'factures-de-decembre-non-payees-non-lues' }]);
+  const r = await lancer(b, { ...TARD, factures: demande(VF()) }); assert.equal(r.ok, true); assert.deepEqual(r.factures, { ok: true, etats: VF().etats, doublons: 0 });
+  const [j] = await lu(b); assert.deepEqual(dites(j), [{ code: 'factures-de-l-exercice-lues' }]); assert.deepEqual(j.journal.listes.factures.sorts, { payee: 1 }); assert.deepEqual(j.journal.listes.factures.autres_natures, { ticket: 2 });
+  assert.deepEqual([j.journal.ecritures, j.journal.balance], [j0.journal.ecritures, j0.journal.balance]);
+  assert.equal((await lancer(b, { ...TARD, factures: demande(VF({ le: 'plus tard' })) })).deja, true);
+  assert.equal((await lancer(b, { ...TARD, factures: demande(VF({ autres_natures: { ticket: 3 } })) })).deja, false);
+});
+
+test('factures-dites-1 : trop tôt, autres liens, autre banque, liens suivants absents, liste ratée ou qui lève : non lues, le journal s\'écrit ; l\'ancienne liste rangée ne sert jamais ; délai passé = refait', async () => {
+  const b = await base(); await b.depot.etatEcrire(`base-factures:${AN}`, VF());
+  const essai = async (o) => { const r = await lancer(b, { ...TARD, ...o }); assert.equal(r.ok, true); const [j] = await lu(b); return [dites(j).map((x) => x.code), j.journal.listes.factures.raisons, r]; };
+  const NL = ['factures-de-decembre-non-payees-non-lues'];
+  for (const [o, dit] of [[{ maintenant: () => '2032-04-04T08:00:00.000Z', factures: demande(VF()) }, /délai/], [{ factures: demande(VF({ sources: { liens: 'autre', banques: [null, MAJ, 'z'] } })) }, /autres liens/], [{ factures: demande(VF({ sources: { liens: MAJ, banques: [null, 'autre', 'z'] } })) }, /autre banque/],
+    [{ factures: demande(VF({ suite: false })) }, /suivante/], [{ factures: async () => ({ reponse: { ok: false, code: 'trop-long' }, valeur: null }) }, /trop-long/], [{ factures: async () => { throw new Error('503'); } }, /lecture-ratee/], [{}, /non fournie/]]) {
+    const [c, rs] = await essai(o); assert.deepEqual(c, NL); assert.match(rs[0], dit);
+  }
+  const o = { factures: demande(VF()) }; await essai({ ...o, maintenant: () => '2032-04-04T21:00:00.000Z' });
+  assert.deepEqual((await essai({ ...o, maintenant: () => '2032-04-04T22:30:00.000Z' }))[0], ['factures-de-l-exercice-lues'], '5 avril à Paris : 95 jours passés');
 });

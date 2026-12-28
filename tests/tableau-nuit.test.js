@@ -286,7 +286,7 @@ test('GitHub saturé : trois essais puis « non lu » avec le code, jamais une e
 });
 test('horaires lus dans les fichiers des robots du dépôt', () => {
   const h = horairesDe(join(RACINE, '.github/workflows')); assert.deepEqual(h.find((x) => x.fichier === 'sauvegarde.yml')?.crons, ['41 1 * * *']);
-  assert.ok(!h.some((x) => x.fichier === 'recette.yml')); assert.ok(h.length >= 10);
+  assert.ok(!h.some((x) => x.fichier === 'surveillance.yml')); assert.ok(h.length >= 10);
   assert.ok(h.every((x) => x.crons.every((c) => dernierPrevu([c], T) !== null)), 'chaque horaire du dépôt est compris');
 });
 

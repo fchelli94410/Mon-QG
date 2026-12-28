@@ -14,22 +14,22 @@ import { BIENS_LMNP } from '../compta/preuves/config-lmnp.js';
 
 const req = createRequire(import.meta.url);
 const CLASSEMENT = req('../config/classement.json'), JOURNAL = req('../config/journal-entites.json').lmnp, ENTITES = /** @type {Record<string, any>} */ (req('../config/journal-entites.json').entites);
-const MESSAGES = /** @type {Record<string, string>} */ ({ 'pas-calcule': 'Le journal de cette année n’a jamais été calculé.', 'journal-en-erreur': 'Le journal de cette année est en erreur.', 'a-recalculer': 'La liasse, puis le journal, doivent d’abord être recalculés.',
+export const MESSAGES = /** @type {Record<string, string>} */ ({ 'pas-calcule': 'Le journal de cette année n’a jamais été calculé.', 'journal-en-erreur': 'Le journal de cette année est en erreur.', 'a-recalculer': 'La liasse, puis le journal, doivent d’abord être recalculés.',
   'journal-illisible': 'Le journal gardé est illisible.', 'grand-livre-different': 'Le grand livre ne retombe pas sur la balance, il n’est pas montré.' });
 
 /** journal calculé avec les sources d'aujourd'hui et rangé en entier : mêmes comparaisons que l'écran des dépenses sans justificatif
  * (sourcesComparees), plus les relevés et la liasse, dont la date est rangée avec les cases sous le même calcul @param {any} l lus */
-function recalculer({ journal: v, cases, choix, liasse, banque, liens, bruts, cl, releves }) {
+export function recalculer({ journal: v, cases, choix, liasse, banque, liens, bruts, cl, releves }) {
   const verdicts = verdictsDuJeu(bruts, banque ? banque.maj ?? null : null, liens ? liens.maj ?? null : null), s = v.sources;
   if (!v.calcul || !cases || cases.calcul !== v.calcul || !s || !verdicts.ok || !cl || !releves) return true;
   const tete = { ...sourcesComparees({ cl, verdicts, choix, libelles: libellesDe(banque && Array.isArray(banque.lignes) ? banque.lignes : []), cfgClassement: CLASSEMENT, cfg: JOURNAL, biensConnus: BIENS_LMNP }), releves: releves.cle };
   return !Object.entries(tete).every(([k, x]) => empreinte(s[k] ?? null) === empreinte(x ?? null)) || (cases.liasse_maj ?? null) !== (liasse ? liasse.maj ?? null : null);
 }
 
-/** tout ce qui se lit, en une fois ; une lecture ratée lève @param {number} an @param {any} o */
-async function lire(an, o) {
+/** tout ce qui se lit, en une fois ; une lecture ratée lève @param {number} an @param {any} o @param {Record<string, string>} [plus] autres clés lues dans le même groupe (op=valider-annee) */
+export async function lireLmnp(an, o, plus = {}) {
   const depot = o.depot || depotSupabase(), faits = o.faits || depot.faits || creerFaits(stockageQgEtat());
-  const cles = { journal: CLES(an)[0], cases: CLES(an)[2], choix: CLE_DECISIONS(an), liasse: `base-liasse:${an}`, banque: `base-banque:${an}`, liens: `base-liens:${an}`, bruts: `base-verdicts:${an}` };
+  const cles = { journal: CLES(an)[0], cases: CLES(an)[2], choix: CLE_DECISIONS(an), liasse: `base-liasse:${an}`, banque: `base-banque:${an}`, liens: `base-liens:${an}`, bruts: `base-verdicts:${an}`, ...plus };
   const [m, cl, releves] = await Promise.all([lireGroupe(depot, Object.values(cles)), faits.jeuActif('classement', an), faits.jeuActif('releves', an)]);
   return { .../** @type {any} */ (Object.fromEntries(Object.entries(cles).map(([k, c]) => [k, m.get(c) ?? null]))), cl, releves };
 }
@@ -44,7 +44,7 @@ export async function opGrandLivre(requete, res, { send, guard, ...o }) {
   if (!an) return send(res, 400, { error: 'annee', message: 'Année illisible' });
   if (formats.length > 1 || (formats.length && !['csv', 'json'].includes(formats[0]))) return send(res, 400, { error: 'format', message: 'Format : csv ou json' });
   /** @type {any} */ let lus;
-  try { lus = await lire(an, o); } catch { console.warn('grand-livre-lmnp', an, 'lecture-ratee'); return send(res, 503, { error: 'base', message: 'La base ne répond pas, réessayez.' }); }
+  try { lus = await lireLmnp(an, o); } catch { console.warn('grand-livre-lmnp', an, 'lecture-ratee'); return send(res, 503, { error: 'base', message: 'La base ne répond pas, réessayez.' }); }
   const v = lus.journal, g = v && !v.erreur && recalculer(lus) ? { code: 'a-recalculer' } : grandLivre(v, an);
   console.log('grand-livre-lmnp', an, g.code || 'rendu', g.lignes ?? '-');
   if (g.code) return send(res, 409, { code: g.code, message: MESSAGES[g.code] });

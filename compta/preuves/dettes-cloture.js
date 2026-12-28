@@ -163,3 +163,5 @@ export function dettesClotureSur(e, avance) {
     return dettesCloture({ ...e, soldes: Object.fromEntries(nc.map((/** @type {any} */ x) => [x.compte, x.fec])) });
   } catch (x) { return { version: VERSION_DETTES_CLOTURE, erreur: `dettes de clôture en panne : ${String((x && /** @type {any} */ (x).message) || 'sans message').slice(0, 120)}` }; }
 }
+
+export { idCompte }; // lot dette-reglee-2 : même identifiant de compte pour le paiement de l'année suivante
