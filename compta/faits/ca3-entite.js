@@ -108,7 +108,8 @@ export const RAISONS_CA3 = {
   baseCollectee: 'base différente : la case 374 porte la TVA collectée comptabilisée sur l\'exercice (d\'après les factures) ; l\'appli compte la TVA exigible à l\'encaissement (CGI art. 269-2-c)',
   baseDeductible: 'base différente : la case 378 porte la TVA déductible comptabilisée sur biens et services, immobilisations exclues (2033-D, cadre III ; notice 2033-NOT-SD) ; l\'appli la compte à la date du débit relié',
   causeManque: 'lignes « manque » des trimestres (encaissements ou débits non reliés, TVA non lue)',
-  causeOdLiasse: 'OD de TVA du cabinet hors liquidation (comparaison_cabinet)'
+  causeOdLiasse: 'OD de TVA du cabinet hors liquidation (comparaison_cabinet)',
+  causeArrondi: 'arrondi à l\'euro des cases de la liasse (0,50 € au plus)' // relecture du 28/12/2026 (FAIBLE 2)
 };
 
 const rang = (/** @type {string} */ s) => STATUTS_CA3.indexOf(s);
@@ -299,6 +300,8 @@ export function calculerCa3(e) {
       ecart_paiement: paiement.valeur === null ? null : paiement.valeur - /** @type {number} */ (nette_due.valeur), cases,
       comparaison_ca3: TEXTES_HC.ca3, ...(horsChamp.size ? { hors_champ: hc } : {}) });
   }
+  // relecture du 28/12/2026 (MOYEN 3) : cause dite seulement si vraie : au moins une OD hors liquidation lue, ou grand livre non lu
+  const odLiasse = odActif && (cab.etat !== 'lu' || [1, 2, 3, 4].some((t) => ((cab.regs || {})[t] || []).length > 0));
   const total = (/** @type {'collectee' | 'deductible'} */ c) => {
     const cs = out.map((q) => q.cases[c]);
     const valeur = cs.reduce((s, x) => s + Number(x.valeur || 0), 0);
@@ -306,7 +309,7 @@ export function calculerCa3(e) {
     const x = e.liasse ? e.liasse[c] : null, info = x && x.info ? { info: x.info } : {};
     const comparaison = !x ? RAISONS_CA3.liasse : !Number.isInteger(x.valeur) ? { source: x.source ?? null, case: x.case, raison: x.raison || RAISONS_CA3.liasse, ...info }
       : { source: x.source ?? null, case: x.case, liasse: x.valeur, ecart: valeur - /** @type {number} */ (x.valeur), ...info,
-        causes_possibles: [c === 'collectee' ? RAISONS_CA3.baseCollectee : RAISONS_CA3.baseDeductible, ...(cs.some((y) => (y.manque || []).length) ? [RAISONS_CA3.causeManque] : []), ...(odActif ? [RAISONS_CA3.causeOdLiasse] : [])] };
+        causes_possibles: [c === 'collectee' ? RAISONS_CA3.baseCollectee : RAISONS_CA3.baseDeductible, ...(cs.some((y) => (y.manque || []).length) ? [RAISONS_CA3.causeManque] : []), ...(odLiasse ? [RAISONS_CA3.causeOdLiasse] : []), ...(valeur % 100 !== 0 ? [RAISONS_CA3.causeArrondi] : [])] };
     if (cs.some((x) => x.statut === 'a-prouver')) return { ...aProuver([RAISONS_CA3.composante, ...(c === 'deductible' ? [1, 2, 3, 4].flatMap((t) => texteOd(t).map((x) => `T${t} : ${x}`)) : [])], valeur), comparaison };
     return { valeur, statut: pire(cs.map((x) => x.statut)), raisons: [...new Set(cs.flatMap((x) => x.raisons))], preuves: [], comparaison };
   };

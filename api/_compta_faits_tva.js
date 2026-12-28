@@ -33,7 +33,7 @@ export async function rangerTvaEntite(an, entite, d) {
   const achats = ea ? { familles: ea.familles, factures: d.achats || [], fournisseurs: ea.fournisseurs || [] } : null;
   const cabinet = await lireCabinet(d.faits, cfg, entite, an); // lot FCI-32-od-3 : OD de TVA du grand livre du cabinet
   const jeuLiasse = await d.faits.jeuActif(`liasse-${String(entite).toLowerCase()}`, an); // lot FCI-32-5 : liasse de l'exercice seulement
-  const liasse = liasseTva(jeuLiasse);
+  const liasse = liasseTva(jeuLiasse, `liasse-${String(entite).toLowerCase()}`);
   const r = calculerCa3({ an, lignes, ventes: d.ventes, factures: d.factures, achats, societe, tvaCfg: cfg.tva, horsSuivi: cfg.comptesHorsSuivi || [], relevesComplet: true, // le classement n'est calculé que sur un jeu de relevés complet (api/_compta_faits_releves.js)
     deposee: (cfg.tva.deposees || {})[String(an)] || null, suivant, cabinet, liasse });
   if ('erreur' in r) return { ok: false, erreur: r.erreur };
@@ -57,11 +57,13 @@ export async function rangerTvaEntite(an, entite, d) {
  * Lot FCI-32-5 : cases 2033-D 374 (TVA collectée) et 378 (TVA déductible sur biens et services) du jeu « liasse-<e> » de l'exercice, lu par
  * la règle partagée liasseLue. Case lue = « imprime » avec ses centimes ; sinon sa raison (jamais 0, jamais déduite de l'autre case).
  * Contrôles faux sur d'autres pages : dits (info) sans bloquer. Comparaison seulement (compta/faits/ca3-entite.js).
- * @param {{ cle: string, valeur: any } | null} actif
+ * @param {{ cle: string, valeur: any } | null} actif @param {string | null} [nom] nom du jeu (liasse-<e>)
  * @returns {Record<'collectee' | 'deductible', { valeur?: number, raison?: string, source: string | null, case: string, info?: string }>}
  */
-export function liasseTva(actif) {
-  const v = actif && actif.valeur ? actif.valeur : null, l = liasseLue(v), source = v && actif ? actif.cle : null;
+export function liasseTva(actif, nom = null) {
+  const v = actif && actif.valeur ? actif.valeur : null, l0 = liasseLue(v), source = v && actif ? actif.cle : null;
+  // relecture du 28/12/2026 (FAIBLE 1) : jeu absent nommé avec l'entité quand l'appelant la donne
+  const l = !v && nom ? { ...l0, raison: String(l0.raison).replace('liasse-<entité>', nom) } : l0;
   const faux = l.lue && (Number(v.nb_erreurs) > 0 || (Array.isArray(v.a_prouver) && v.a_prouver.length > 0)) ? 'contrôles faux sur d\'autres pages de la liasse (pour information, sans bloquer la comparaison)' : null;
   const une = (/** @type {string} */ code) => {
     const id = `2033-D|${code}`;

@@ -67,6 +67,9 @@ export function numerosImprimes(net) {
 const CONDITIONS_C = {
   plusieursFactures: 'plusieurs factures du client à ce TTC',
   plusieursEncaissements: 'plusieurs encaissements du client à ce montant',
+  // relecture du 28/12/2026 (GRAVE 1) : unicité côté factures aussi sur les restes dus (facture déjà touchée par A ou B)
+  restes: 'autre facture du client avec un reste dû égal au montant',
+  candidatsB: 'plusieurs factures ou plusieurs encaissements candidats à l\'étape B',
   apres: 'facture datée après l\'encaissement',
   double: 'n° en double avec une facture candidate ou du même client',
   nonLues: 'pièces de l\'exercice précédent du client non lues',
@@ -83,7 +86,8 @@ export function soldesClientsN1(faits) {
   if (!Array.isArray(faits)) return { lu: false, comptes: [] };
   /** @type {Map<string, { aux: string, auxLib: string | null, solde: number }>} */ const m = new Map();
   for (const f of faits) {
-    if (!String(f.compte_fec || '').startsWith('411') || !f.champs || !f.champs.aux_num) continue;
+    if (!String(f.compte_fec || '').startsWith('411')) continue;
+    if (!f.champs || !f.champs.aux_num) return { lu: false, comptes: [] }; // relecture du 28/12/2026 (MOYEN 2) : ligne 411 rattachable à aucun client
     const d = f.champs.debit, k = f.champs.credit;
     if (!Number.isInteger(d) || !Number.isInteger(k)) return { lu: false, comptes: [] };
     const a = String(f.champs.aux_num), x = m.get(a) || { aux: a, auxLib: null, solde: 0 };
@@ -177,7 +181,8 @@ function etapeCVentes({ it, pris, net, sansNumero, raisons, preuves, reliees, en
   const toutes = (etapeC.factures || []).map((f) => ({ ...f, mots: mots(f.client || '') }));
   const manque = [...(etapeC.manque || []), ...(toutes.some((f) => f.ttc === null || f.ttc === undefined || !f.mots) ? ['facture émise sans TTC ou client lu'] : [])];
   const avantC = new Set(reliees);
-  const libre = (/** @type {number} */ k) => it[k].famille === 12 && it[k].annee && it[k].montant > 0 && !avantC.has(k) && !pris.has(k);
+  // relecture du 28/12/2026 (FAIBLE 4) : toutes les lignes de la famille 12, de l'exercice ou non
+  const libre = (/** @type {number} */ k) => it[k].famille === 12 && it[k].montant > 0 && !avantC.has(k) && !pris.has(k);
   /** @type {[number, any][]} */ const liens = [];
   for (const i of sansNumero) {
     if (avantC.has(i)) continue;
@@ -188,11 +193,16 @@ function etapeCVentes({ it, pris, net, sansNumero, raisons, preuves, reliees, en
     if (!cands.length) continue; // aucune facture « vue » : raison actuelle
     const avant = raisons.get(i) || RAISONS_VENTES.sansNumero;
     if (manque.length) { raisons.set(i, `${avant} ; ${RAISONS_VENTES.impossible} : ${manque.join(', ')}`); continue; }
-    const vue = (/** @type {string} */ condition) => raisons.set(i, RAISONS_VENTES.vue.replace('{n}', cands.map((f) => f.numero || 'sans n° lu').join(', ')).replace('{condition}', condition));
+    // relecture du 28/12/2026 (GRAVE 1) : facture du client déjà touchée par A ou B dont le reste dû (TTC − encaissé) égale le montant,
+    // quelle que soit sa date (acompte possible) : autre destination possible, donc aucun lien
+    const restes = toutes.filter((f) => f.mots === cl && touchees.has(f.cle) && typeof f.ttc === 'number' && f.ttc - (encaisse.get(f.cle) || 0) === x.montant);
+    const vue = (/** @type {string} */ condition) => raisons.set(i, RAISONS_VENTES.vue.replace('{n}', [...cands, ...restes].map((f) => f.numero || 'sans n° lu').join(', ')).replace('{condition}', condition));
+    if (avant === RAISONS_VENTES.candidats) { vue(CONDITIONS_C.candidatsB); continue; }
     if (cands.length > 1) { vue(CONDITIONS_C.plusieursFactures); continue; }
+    if (restes.length) { vue(CONDITIONS_C.restes); continue; }
     if (it.some((y, k) => k !== i && libre(k) && y.montant === x.montant && contient(mots(net(y.libelle)), cl))) { vue(CONDITIONS_C.plusieursEncaissements); continue; }
-    const f = cands[0], bloq = (f.raisons || []).filter((r) => r !== RAISONS_FACTURES.ordre);
-    if (bloq.length && !(bloq.length === 1 && bloq[0] === RAISONS_FACTURES.double)) { vue(bloq[0]); continue; }
+    const f = cands[0], bloq = (f.raisons || []).filter((r) => r !== RAISONS_FACTURES.ordre), autre = bloq.find((r) => r !== RAISONS_FACTURES.double);
+    if (autre) { vue(autre); continue; } // dont « sans date » du lot FCI-72b (posée par marquerSansDate dans ventesEtapeC)
     if (bloq.length && toutes.some((g) => g.cle !== f.cle && g.numero === f.numero && g.mots === cl)) { vue(CONDITIONS_C.double); continue; }
     if (!f.date || f.date > x.date) { vue(f.date ? CONDITIONS_C.apres : RAISONS_FACTURES.date); continue; }
     const n1 = etapeC.fecN1 || { lu: false, comptes: [] }, comptes = n1.lu ? n1.comptes.filter((c) => mots(c.auxLib || '') === cl) : [];

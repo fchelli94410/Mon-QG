@@ -506,7 +506,7 @@ export async function achatsControles(an, entite, faits) {
  * @returns {Promise<{ manque: string[], factures: { cle: string, numero: string | null, date: string | null, client: string | null, ttc: number | null, raisons: string[] }[] }>}
  */
 export async function ventesEtapeC(an, entite, faits) {
-  /** @type {any[]} */ const factures = []; /** @type {string[]} */ const manque = [];
+  /** @type {any[]} */ const factures = []; /** @type {string[]} */ const manque = []; /** @type {Set<string>} */ const sansDate = new Set();
   const es = entreesDe(entite).filter((x) => x.lecteur === 'facture-emise');
   if (!es.length) return { manque: ['aucune entrée de factures émises'], factures };
   for (const e of es) {
@@ -520,12 +520,21 @@ export async function ventesEtapeC(an, entite, faits) {
     for (const x of /** @type {any[]} */ (v.docs || [])) {
       if (x.copie) continue;
       const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter((/** @type {any} */ [, y]) => y.texte_sha === x.texte_sha));
-      factures.push({ cle: x.doc, numero: lu.numero || null, date: lu.date || null, client: lu.client || null, ttc: Number.isInteger(lu.ttc) ? lu.ttc : null,
-        raisons: /** @type {string[]} */ (x.a_prouver || []).filter((r) => r !== RAISONS_FACTURES.ordre) });
+      noterSansDate(lu, sansDate);
+      factures.push({ cle: x.doc, numero: lu.numero || null, date: lu.date || null, client: lu.client || null, ttc: Number.isInteger(lu.ttc) ? lu.ttc : null, aProuver: null, raisons: raisonsLien(x) });
     }
   }
-  return { manque, factures };
+  // relecture du 28/12/2026 (GRAVE 2, MOYEN 4) : même règle « sans date » (lot FCI-72b) et mêmes raisons que ventesControlees
+  marquerSansDate(factures.filter((f) => f.numero), sansDate);
+  return { manque, factures: factures.map(({ aProuver, ...f }) => f) };
 }
+
+/** Lot FCI-32-5 (relecture du 28/12/2026, MOYEN 4) : règle unique des raisons d'une facture émise pour le lien (ventesControlees,
+ * ventesEtapeC) : raisons du lecteur sans « ordre » (séquence non chronologique, non bloquante) ; « sans date » posée ensuite par marquerSansDate.
+ * @param {any} x document du jeu @returns {string[]} */
+const raisonsLien = (x) => /** @type {string[]} */ (x.a_prouver || []).filter((r) => r !== RAISONS_FACTURES.ordre);
+/** n° lu sans date lue : ses autres versions datées reçoivent la raison « sans date » (lot FCI-72b) @param {any} lu @param {Set<string>} sansDate */
+const noterSansDate = (lu, sansDate) => { if (lu.numero && !lu.date) sansDate.add(String(lu.numero)); };
 
 /**
  * Lot FCI-31d-2 : factures émises du jeu actif de chaque entrée « facture-emise » de l'entité (même version de lecteur), lues dans
@@ -542,8 +551,8 @@ export async function ventesControlees(an, entite, faits) {
       if (x.copie) continue;
       const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
       if (!lu.numero) continue; // n° non lu : aucune ligne ne peut le citer (le document reste à prouver dans son jeu)
-      if (!lu.date) sansDate.add(String(lu.numero)); // lot FCI-72b
-      const bloquantes = /** @type {string[]} */ (x.a_prouver).filter((r) => r !== RAISONS_FACTURES.ordre);
+      noterSansDate(lu, sansDate); // lot FCI-72b
+      const bloquantes = raisonsLien(x);
       out.push({ cle: x.doc, numero: lu.numero, date: lu.date, client: lu.client, ttc: lu.ttc, ht: lu.ht, tva: lu.tva, aProuver: bloquantes[0] || null, raisons: bloquantes }); // lot FCI-72a
     }
   }
