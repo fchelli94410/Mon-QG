@@ -4,8 +4,8 @@
 // Un lien absent est complété ici pour cette liste seule quand un seul débit, dans toutes les lignes lues, porte le montant et le nom entier.
 // « non payée » = aucun débit possible sur les comptes lus, relevés lus au-delà du délai ; tout doute donne « à prouver » avec sa raison.
 // Aucune écriture comptable : la dette au 401 a son propre calcul (dettes-cloture.js). Fonctions pures, sans réseau.
-import { APRES_J, PRELEVE_APRES_J, motsDeBanque, net, vendeurDans } from './joindre.js';
-import { CFG_RECUL, prouveurDeNom, tousDans } from './dettes-cloture.js';
+import { APRES_J, PRELEVE_APRES_J, libellesVendeurs, motsDeBanque, net, vendeurDans } from './joindre.js';
+import { CFG_RECUL, destinataire, prouveurDeNom, tousDans } from './dettes-cloture.js';
 import { pieceLueOcr, pieceVerifiee } from './piece-verifiee.js';
 
 export const VERSION_FACTURES_ETAT = 'factures-etat-2';
@@ -27,7 +27,12 @@ const PAPIERS = /** @type {Record<string, string>} */ ({
   'gerant-part': GERANT, 'gerant-sans-date': GERANT, 'bien-en-gerance': GERANT, intermediaire: 'compte rendu ou relevé de la conciergerie qui montre la retenue', echeancier: 'échéancier du contrat', 'remboursement-possible': 'avis de rejet ou avoir', 'avoir-possible': 'avoir, avec la facture qu’il corrige',
   'banque-avant-absente': 'relevés de banque de l’année d’avant', 'banque-suivante-absente': SUITE, 'releves-trop-courts': SUITE, 'releves-troues': SUITE, 'lien-ambigu-ref-paiement': COMMANDE, 'lien-ref-paiement-aucune-ligne': COMMANDE,
 });
-const DIT_REMBOURSE = /\b(?:remb|rembt|rembourse(?:ment|e)?|refund|avoir)\b/, DIT_REJET = /\b(?:rejet\w*|rejete\w*|retour\w*|impaye\w*|annul\w*)\b/, PRELEVEMENT = /\b(?:prlv|prelevement|prelevt)\b/;
+/** formes juridiques : seuls mots du nom qui peuvent manquer au libellé */
+const FORMES = new Set(['sa', 'sas', 'sasu', 'sarl', 'eurl', 'sci', 'snc', 'ste', 'societe', 'ets', 'etablissements', 'cie', 'compagnie']);
+const motsEntiers = (/** @type {any} */ v) => net(v).split(' ').filter((m) => m && !FORMES.has(m));
+/** la remarque dit que ce débit n'est pas le paiement de la pièce, ou pas le sien seul */
+const CONTREDIT = /\b(?:annul\w*|especes?|cheques?|rembours\w*|avoir)\b/;
+const DIT_REMBOURSE = /\b(?:remb|rembt|rembourse(?:ment|e)?|refund|avoir)\b/, DIT_REJET = /\b(?:rejet\w*|rejete\w*|retour\w*|impaye\w*|annul\w*)\b/, PAR_CARTE = /\b(?:carte|cb)\b/;
 /** commerçant d'un libellé : sans date, numéro, carte ni mot de remboursement */
 const marchand = (/** @type {any} */ l) => net(l).split(' ').filter((m) => !/\d/.test(m) && !DIT_REMBOURSE.test(m) && !['carte', 'cb'].includes(m)).join(' ');
 
@@ -150,7 +155,7 @@ export function facturesEtat({ an, pieces, bases, banques, plateformes = [], ali
   for (const [piece, ps] of paiements) for (const v of ps) {
     if (!v.lignes) continue;
     const g = groupes.get(v.cle) || new Set(); g.add(unique.get(piece) || piece); groupes.set(v.cle, g);
-    for (const l of v.lignes) if (!prises.has(l)) prises.set(l, piece);
+    for (const l of v.lignes) if (piece < (prises.get(l) || '\uffff')) prises.set(l, piece);
   }
   /** @type {Map<string, number>} */ const jumelles = new Map();
   for (const { p } of listees) { const j = jumelle(p); if (j) jumelles.set(j, (jumelles.get(j) || 0) + 1); }
@@ -162,7 +167,7 @@ export function facturesEtat({ an, pieces, bases, banques, plateformes = [], ali
   /** crédit qui rembourse en entier cette seule facture, chez le même commerçant ; null au moindre doute @param {any} p @param {any} v @param {any[]} xs lignes du paiement */
   const rembourse = (p, v, xs) => {
     const x = xs[0], qui = marchand(x.libelle);
-    if (xs.length !== 1 || (groupes.get(v.cle) || new Set()).size !== 1 || -x.montant !== p.montant || annee(x.date) > an || PRELEVEMENT.test(net(x.libelle)) || !motsCles(qui).length) return null;
+    if (xs.length !== 1 || (groupes.get(v.cle) || new Set()).size !== 1 || -x.montant !== p.montant || annee(x.date) > an || p.preleve_le || !PAR_CARTE.test(net(x.libelle)) || !vendeurDans(avec(motsCles(p.vendeur)), qui)) return null;
     const cs = mvts.filter((o) => o.montant === p.montant && o.compte === x.compte && o.date >= x.date && o.date <= plus(x.date, APRES_J)), c = cs[0], dit = c ? net(c.libelle) : '';
     if (cs.length !== 1 || c.ids.length !== 1 || prises.has(c.ids[0]) || marchand(c.libelle) !== qui || !DIT_REMBOURSE.test(dit) || DIT_REJET.test(dit)) return null;
     return mvts.filter((o) => o.montant === x.montant && marchand(o.libelle) === qui).length === 1 ? c : null;
@@ -219,14 +224,14 @@ export function facturesEtat({ an, pieces, bases, banques, plateformes = [], ali
     if (p.type === 'appel-fonds') return ['a-prouver', 'appel-fonds', 'appel du syndic : un virement peut payer plusieurs appels'];
     if (!r) return ['a-prouver', 'sans-lien', 'pièce absente des liens calculés'];
     const debut = plus(p.date, -AVANT_FACTURE_J), debits = mvts.filter((o) => o.montant < 0 && o.date >= debut), egal = debits.find((o) => o.montant === -p.montant);
-    if (egal && /\bcheque\b/.test(net(egal.libelle)) && egal.date >= p.date) return ['a-prouver', 'cheque-au-montant', `un chèque au même montant le ${fr(egal.date)}`, { debit: { date: egal.date, ligne: egal.ids[0] } }];
+    const cite = (/** @type {any} */ o) => { const q = o.ids.map((/** @type {string} */ i) => prises.get(i)).find(Boolean); return { texte: `${q ? `, déjà relié à ${nommer(q)}` : ''}`, plus: { debit: { date: o.date, ligne: o.ids[0] }, ...(q ? { piece_citee: q } : {}) } }; };
+    if (egal && /\bcheque\b/.test(net(egal.libelle)) && egal.date >= p.date) return ['a-prouver', 'cheque-au-montant', `un chèque au même montant le ${fr(egal.date)}${cite(egal).texte}`, cite(egal).plus];
     if (!pieceVerifiee(p)) return ['a-prouver', 'montant-a-verifier', pieceLueOcr(p) ? 'montant lu par reconnaissance de caractères seulement' : 'montant non vérifié sur le texte'];
     if (!SANS_PAIEMENT.includes(code)) return ['a-prouver', `lien-${code || 'sans-code'}`, `paiement non tranché : ${r.raison || 'raison absente'}`];
     if (p.preleve_le || DIT_REGLE.test(net(p.remarque))) return ['a-prouver', 'dite-reglee', 'la pièce dit un règlement ou un autre montant à payer'];
     if (DIT_ECHEANCE.test(String(p.remarque || '')) && ![...String(p.remarque).matchAll(ECHEANCE)].length) return ['a-prouver', 'echeance-non-lue', 'la pièce dit une échéance dont la date n’est pas lue'];
     const fin = /** @type {string} */ (finDuDelai(p)), mots = avec(motsCles(p.vendeur));
     if (!mots.length) return ['a-prouver', 'vendeur-illisible', 'nom du vendeur inutilisable pour chercher en banque'];
-    const cite = (/** @type {any} */ o) => { const q = o.ids.map((/** @type {string} */ i) => prises.get(i)).find(Boolean); return { texte: `${q ? `, déjà relié à ${nommer(q)}` : ''}`, plus: { debit: { date: o.date, ligne: o.ids[0] }, ...(q ? { piece_citee: q } : {}) } }; };
     if (egal && egal.date < p.date && vendeurDans(mots, egal.libelle)) { const c = cite(egal); return ['a-prouver', 'debit-avant-facture', `un débit au nom du vendeur et au même montant avant la facture, le ${fr(egal.date)}${c.texte}`, c.plus]; }
     if (egal) { const c = cite(egal); return ['a-prouver', 'debit-au-montant', `un débit au même montant le ${fr(egal.date)}${c.texte}`, c.plus]; }
     const nom = debits.find((o) => o.date <= fin && vendeurDans(mots, o.libelle));
@@ -243,9 +248,15 @@ export function facturesEtat({ an, pieces, bases, banques, plateformes = [], ali
   };
   /** noms du vendeur et de son alias, pour comparer deux vendeurs @param {any} v */
   const noms = (v) => avec(motsCles(v));
+  const exacts = libellesVendeurs(alias);
   const prouve = prouveurDeNom([...parId.values()].filter((l) => l.montant < 0));
-  /** nom entier du vendeur, ou alias de la configuration, ou nom prouvé par un autre virement au même compte @param {any} p @param {any} l */
-  const auNom = (p, l) => { const m = motsCles(p.vendeur); return tousDans(m, l.libelle) || noms(p.vendeur).filter((x) => !m.includes(x)).some((x) => tousDans([x], l.libelle)) || !!prouve(p, l); };
+  /** nom entier du vendeur chez le bénéficiaire du débit, ou son alias exact, ou nom prouvé par un autre virement au même compte @param {any} p @param {any} l */
+  const auNom = (p, l) => {
+    const m = motsEntiers(p.vendeur), k = motsCles(p.vendeur), a = destinataire(l.libelle);
+    if (!k.length) return false;
+    const nom = m.join(' '), al = exacts.find((x) => x.vendeur === nom || x.libelle.includes(nom));
+    return tousDans(m, a) || (!!al && [al.vendeur, ...al.libelle].some((x) => tousDans([x], a))) || (m.every((x) => k.includes(x)) && !!prouve(p, l));
+  };
   /**
    * seul débit, dans toutes les lignes lues, au montant et au nom du vendeur ; libre, après la facture et dans le délai ; null au moindre doute
    * @param {any} p @param {string[]} cles @param {any[]} copies
@@ -255,15 +266,17 @@ export function facturesEtat({ an, pieces, bases, banques, plateformes = [], ali
     const v = net(p.vendeur), mots = noms(p.vendeur), refuses = copies.flatMap((c) => refus.get(c.cle) || [null]);
     if (!mots.length || plats.some((x) => ` ${v} `.includes(` ${x} `)) || cles.some((c) => paiements.has(c)) || !refuses.every((r) => r && [...SANS_PAIEMENT, 'vendeur-absent-libelle'].includes(r.raison_code))) return null;
     const egaux = mvts.filter((o) => o.montant === -p.montant && (vendeurDans(mots, o.libelle) || auNom(p, parId.get(o.ids[0])))), o = egaux[0];
-    if (egaux.length !== 1 || o.ids.length !== 1 || prises.has(o.ids[0]) || !auNom(p, parId.get(o.ids[0])) || o.date < p.date || o.date > /** @type {string} */ (finDuDelai(p))) return null;
+    if (egaux.length !== 1 || o.ids.length !== 1 || prises.has(o.ids[0]) || !copies.every((c) => auNom(c, parId.get(o.ids[0]))) || o.date < p.date || o.date > /** @type {string} */ (finDuDelai(p))) return null;
     if (copies.some((c) => c.preleve_le && !(dateOk(c.preleve_le) && Math.abs(num(c.preleve_le) - num(o.date)) <= PRELEVE_APRES_J))) return null;
-    if (pieces.some((q) => !cles.includes(q.cle) && q.montant === p.montant && noms(q.vendeur).some((m) => mots.includes(m)))) return null;
+    if (copies.some((c) => CONTREDIT.test(net(c.remarque)) || (Number.isInteger(c.montant_preleve) && c.montant_preleve !== p.montant))) return null;
+    // une autre pièce de toute nature, au même montant, au nom proche, au nom du même débit ou sans vendeur lu
+    if (pieces.some((q) => !cles.includes(q.cle) && q.montant === p.montant && (!net(q.vendeur) || noms(q.vendeur).some((m) => mots.includes(m)) || auNom(q, parId.get(o.ids[0]))))) return null;
+    if (mvts.some((c) => c.montant > 0 && c.montant < p.montant && c.date >= o.date && c.date <= plus(o.date, APRES_J) && DIT_REMBOURSE.test(net(c.libelle)) && vendeurDans(mots, c.libelle))) return null;
     if (avoirs.some((a) => noms(a.vendeur).some((m) => mots.includes(m)))) return null;
     return o;
   };
   /** @type {Map<string, any>} */ const seuls = new Map();
-  /** @type {Map<string, number>} */ const vises = new Map();
-  for (const { p, cles, copies } of listees) { const o = debitSeul(p, cles, copies); if (o) { seuls.set(p.cle, o); vises.set(o.ids[0], (vises.get(o.ids[0]) || 0) + 1); } }
+  for (const { p, cles, copies } of listees) { const o = debitSeul(p, cles, copies); if (o) seuls.set(p.cle, o); }
   /** état d'une facture payée par ce seul débit @param {any} p @param {any} o @param {any[]} copies */
   const parDebitSeul = (p, o, copies) => {
     const debut = plus(p.date, -AVANT_FACTURE_J), manque = trous(limite(p) ? `${an}-01-01` : debut, /** @type {string} */ (finDuDelai(p)));
@@ -289,7 +302,7 @@ export function facturesEtat({ an, pieces, bases, banques, plateformes = [], ali
     if ((jumelles.get(String(jumelle(p))) || 0) > 1 && doublonPossible(p)) return ['a-prouver', 'doublon-possible', 'même vendeur, même date et même montant qu’une autre pièce, numéro non lu'];
     if (vs.length) return vs[0].lignes ? parBanque(p, vs[0], copies) : parGerant(vs[0]);
     const o = seuls.get(p.cle);
-    if (o && vises.get(o.ids[0]) === 1) return parDebitSeul(p, o, copies);
+    if (o) return parDebitSeul(p, o, copies);
     // chaque copie et chaque refus de lien : le doute l'emporte, dans tout ordre
     const dits = copies.flatMap((c) => (refus.get(c.cle) || [null]).map((x) => sansPaiement(c, x)));
     return dits.filter((d) => d[0] === 'a-prouver').sort((a, b) => (a[1] < b[1] ? -1 : 1))[0] || dits[0];

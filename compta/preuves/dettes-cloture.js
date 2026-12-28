@@ -31,6 +31,8 @@ const [COMPTE_B, BANQUE_B, NOM_B] = [CFG.beneficiaire.compte, CFG.beneficiaire.b
 const seule = (re, libelle) => { const v = [...String(libelle || '').matchAll(re)].map((m) => m[1]); return v.length === 1 ? v[0] : null; };
 /** compte et banque du bénéficiaire d'un virement émis, sinon null @param {any} l */
 const beneficiaire = (l) => { const c = seule(COMPTE_B, l.libelle), b = seule(BANQUE_B, l.libelle); return c && b && c.replace(/\D/g, '').length >= 8 ? `${c}|${b}` : null; };
+/** à qui l'argent va : le bénéficiaire imprimé seul, sinon le libellé sans son motif ni ses références @param {any} libelle */
+export const destinataire = (libelle) => { const t = String(libelle || ''); return /POUR:/i.test(t) ? seule(NOM_B, t) || '' : t.replace(/(?:^|\|)\s*(?:MOTIF|REF)\s*:[^|]*/gi, ' '); };
 /** tous les mots, en mots entiers, dans un texte */
 export const tousDans = (/** @type {string[]} */ mots, /** @type {any} */ texte) => { const t = ` ${net(texte)} `; return mots.length > 0 && mots.every((m) => t.includes(` ${m} `)); };
 /**

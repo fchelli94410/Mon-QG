@@ -134,3 +134,33 @@ test('somme des états = factures listées ; le robot dit « à prouver »', () 
   assert.deepEqual(r.etats, { payee: 1, 'payee-ensuite': 0, 'non-payee': 0, 'a-prouver': 1 });
   assert.deepEqual(messageJournalLmnp({ ok: true, factures: { ok: true, etats: r.etats } }).textes, ['factures LMNP : 1 payées, 0 payées l\'année suivante, 0 non payées, 1 à prouver']);
 });
+
+test('relecture : nom court retiré, autre bénéficiaire, copies aux vendeurs différents, deux pièces pour un débit, pièce qui contredit le débit', () => {
+  const e = (/** @type {any} */ o, /** @type {string} */ lib, /** @type {any[]} */ plus = []) => { const p = P('2031-05-02', 1200, o); return dit(p, non(p), [L('2031-05-20', -1200, lib), ...plus])[0]; };
+  assert.equal(e({ vendeur: 'Plomberie A.B.' }, 'VIR PLOMBERIE KIOSQUE'), 'a-prouver', 'mot de moins de trois lettres');
+  assert.equal(e({ vendeur: 'SARL Zorbek' }, 'VIR ZORBEK'), 'payee', 'forme juridique absente du libellé');
+  assert.equal(e({}, 'VIR EMIS | POUR: KIOSQUE | MOTIF: TRAVAUX ZORBEK'), 'a-prouver', 'nom dans le motif'); assert.equal(e({}, 'VIR EMIS | MOTIF: TRAVAUX ZORBEK'), 'a-prouver');
+  assert.equal(e({}, 'VIR EMIS | POUR: ZORBEK | MOTIF: TRAVAUX'), 'payee');
+  for (const o of [{ remarque: 'facture annulée' }, { remarque: 'payé en espèces' }, { montant_preleve: 900 }]) assert.equal(e(o, 'PRLV ZORBEK'), 'a-prouver', JSON.stringify(o));
+  assert.equal(e({}, 'PRLV ZORBEK', [L('2031-05-28', 500, 'REMBT ZORBEK')]), 'a-prouver', 'remboursé en partie');
+  const l = L('2031-05-20', -1200, 'PRLV ZORBEK KIOSQUE'), z = P('2031-05-02');
+  for (const o of [{}, { type: 'ticket' }]) { const k = P('2031-05-02', 1200, { vendeur: 'Kiosque', ...o }); assert.equal(liste([z, k], [non(z), non(k, 'ambigu-ref-paiement')], [l]).lignes.find((x) => x.cle === z.cle)?.etat, 'a-prouver'); }
+  const muette = P('2029-05-02', 1200, { vendeur: null }), d = L('2031-05-20', -1200, 'PRLV ZORBEK'); assert.equal(liste([z, muette], [non(z)], [d]).lignes[0].etat, 'a-prouver', 'vendeur non lu');
+  const f = { empreinte_fichier: 'meme' }, a = { ...z, ...f, cle: 'A#1' }, b = { ...z, ...f, cle: 'B#1', vendeur: 'Kiosque' };
+  for (const [x, y] of [[a, b], [{ ...a, cle: 'B#1' }, { ...b, cle: 'A#1' }]]) assert.equal(liste([x, y], [non(x), non(y)], [d]).lignes[0].etat, 'a-prouver', 'copies aux vendeurs différents');
+  // alias : seulement le vendeur exact
+  const alias = { e: { alias: [{ vendeur: 'zorbek', libelle: ['grand kiosque'], source: 'essai inventé, vendeur au nom de banque différent' }] } }, q = P('2031-05-02', 1200, { vendeur: 'Zorbek Assurances' });
+  assert.equal(dit(q, non(q), [L('2031-05-20', -1200, 'PRLV GRAND KIOSQUE')], alias)[0], 'a-prouver');
+});
+
+test('relecture : remboursée seulement pour un achat par carte au nom du vendeur ; TIP, SEPA, chèque ou intermédiaire inconnu : à prouver', () => {
+  for (const [a, b] of [['TIP SEPA ZORBEK', 'REMB TIP SEPA ZORBEK'], ['SEPA ZORBEK', 'REMB SEPA ZORBEK'], ['CHEQUE 77', 'REMB CHEQUE 99'], ['CARTE PAYPAL EUROPE', 'CARTE REMBT PAYPAL EUROPE']]) {
+    const p = P('2031-05-02'), l = L('2031-05-04', -1200, a); assert.deepEqual(dit(p, lie(p, [l]), [l, L('2031-05-12', 1200, b)]), ['a-prouver', 'remboursement-possible'], a);
+  }
+  const p = P('2031-05-02', 1200, { preleve_le: '2031-05-04' }), l = L('2031-05-04', -1200, 'CARTE ZORBEK'); assert.equal(dit(p, lie(p, [l], 'prelevement'), [l, L('2031-05-12', 1200, 'CARTE REMBT ZORBEK')])[0], 'a-prouver');
+});
+
+test('relecture : la pièce citée ne dépend pas de l’ordre des liens', () => {
+  const p = P('2031-05-02', 1200), a = P('2031-05-01', 700, { vendeur: 'Kiosque', cle: 'A#1' }), b = P('2031-05-01', 500, { vendeur: 'Kiosque', cle: 'B#1' }), l = L('2031-05-20', -1200, 'CB KIOSQUE'), la = lie(a, [l], 'groupe'), lb = lie(b, [l], 'groupe');
+  for (const x of [[la, lb], [lb, la]]) assert.equal(liste([p, a, b], [non(p), ...x], [l]).lignes.find((y) => y.cle === p.cle)?.piece_citee, 'A#1');
+});
