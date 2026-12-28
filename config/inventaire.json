@@ -550,6 +550,7 @@
   "compta/faits/juridique.js": "moteur",
   "compta/faits/liasse-cases.js": "moteur",
   "compta/faits/liasse-entite.js": "moteur",
+  "compta/faits/non-a-fournir.js": "moteur",
   "compta/faits/liasse-etape38.js": "moteur",
   "compta/faits/liasse-format.js": "moteur",
   "compta/faits/note-frais.js": "moteur",

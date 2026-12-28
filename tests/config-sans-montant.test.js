@@ -40,6 +40,7 @@ const PERMIS = {
   },
   'decisions-compta.json': {
     'choix.id=lmnp-tva-franchise-en-base.choix': [LOI, 37500, 41250, 85000, 93500], 'choix.id=lmnp-part-fonciere-lot.choix': [ARRONDI, 1], 'choix.id=chelsy-qp-sci-decision-ag.choix': [ARRONDI, 1], 'choix.id=lmnp-compte-sur-piece.choix': [LOI, 500], 'choix.id=lmnp-compte-sur-piece.passage': [LOI, 500], 'choix.id=lmnp-sans-justificatif.choix': [LOI, 500],
+    'choix.id=chelsy-c2z-non-a-fournir.choix': [LOI, 152500], 'choix.id=chelsy-c2z-non-a-fournir.source': [LOI, 152500], 'choix.id=chelsy-c2z-non-a-fournir.passage': [LOI, 152500], // seuil du tableau 2033-E (notice 2033-NOT-SD 2026)
   },
   'factures.json': {
     'devises.taux.GBP.2024': [CHANGE, 1.181], 'devises.taux.GBP.2025': [CHANGE, 1.17], 'devises.taux.GBP.2026': [CHANGE, 1.15], 'devises.taux.GBP.defaut': [CHANGE, 1.17],

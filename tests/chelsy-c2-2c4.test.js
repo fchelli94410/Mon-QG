@@ -24,10 +24,10 @@ function plaquette() {
 const run = (/** @type {any} */ j) => casesEntite({ an: AN, cfg: CFG, journal: j, liasse: plaquette(), regles: LIASSE_IS }).cases;
 const COTIS = ['2033-B|380', '2033-D|325', '2033-D|327', '2033-D|381'];
 
-test('C2-2c4-1 : aucun compte : les 4 cases justes à 0 ; 399 toujours à prouver', () => {
+test('C2-2c4-1 : aucun compte : les 4 cases justes à 0 ; 399 juste à 0 sans stock, achat, vente ni compte de l\'exploitant (lot chelsy-c2-zero)', () => {
   const c = run(journal([OUV]));
   for (const id of COTIS) { assert.equal(c[id].statut, 'juste', id); assert.equal(c[id].appli, 0, id); }
-  assert.equal(c['2033-D|399'].statut, 'a-prouver');
+  assert.equal(c['2033-D|399'].statut, 'juste');
 });
 
 test('C2-2c4-2 : assurance, CSG, rémunération, charges sociales ou compte de l\'exploitant (et leur parent) : à prouver sans valeur', () => {

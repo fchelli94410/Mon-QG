@@ -833,6 +833,58 @@
       "relecteur": "agent a5b6d7337e46bd691",
       "rapport": "docs/lots/LOT-rf-lignes-2-regle.md",
       "auteur": "fil Claude « Refaire l'appli compta de zéro »"
+    },
+    {
+      "id": "chelsy-c2z-zero-prefixes",
+      "date": "2026-12-28",
+      "choix": "Une case de la liasse 2033 est « zéro prouvé » seulement si aucun compte des préfixes écrits pour cette case (liste fermée par case dans le classement CODE, avec la ligne de la notice citée) n'a de ligne au journal complet de l'exercice ; un préfixe couvre tous ses comptes divisionnaires ; un seul compte présent = case « à prouver », jamais un zéro supposé ; une case vide de la plaquette n'est jamais « 0 lu »",
+      "source": "PCG (règlement ANC 2014-03, version au 1er janvier 2025, texte lu dans /tmp/pcg2025.txt) art. 1131-1 (subdivisions des comptes) ; notice 2033-NOT-SD 2026 rubriques 131 et 399 ; avis d'expert /mnt/project-files/refaire-zero/chelsy/expert-chelsy-c2-zero.md (28/12/2026)",
+      "passage": "Chaque compte à deux chiffres et plus peut être subdivisé en tant que de besoin. Le numéro de chaque compte divisionnaire commence toujours par le numéro du compte ou sous-compte dont il constitue une subdivision. (art. 1131-1)",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant expert c2z 28/12",
+      "rapport": "docs/lots/LOT-chelsy-c2-zero-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 » (lot chelsy-c2-zero)",
+      "date_texte": "2025-01-01",
+      "premiere_annee": "2025"
+    },
+    {
+      "id": "chelsy-c2z-remboursement",
+      "date": "2026-12-28",
+      "choix": "2033-C cadre III (578 à 599) et 2033-A 184 : zéro prouvé si aucun compte des préfixes du cadre III (657, 757, 6671, 7671, 667, 767, 672, 772, 778, 758, 462, 29, 105, 145, 146, 687, 787, 612, et par prudence 675 et 775) n'a de ligne au journal complet, ET si chaque crédit d'un compte de créance ou de prêt immobilisé (267, 268, 274, 275, 276 et les comptes à alternative 2x de ces seuls préfixes en config) n'a que des banques de l'entité en contrepartie dans son écriture : c'est un remboursement, pas une cession. Un crédit d'un compte 20 à 23, 25, 261, 266, 271, 272 ou 273 (titres, immobilisations), ou une contrepartie 462, 757, 7671 ou tout autre compte non bancaire = à prouver ; 184 « dépend de » 584",
+      "source": "PCG (règlement ANC 2014-03, version au 1er janvier 2025, texte lu dans /tmp/pcg2025.txt) art. 1214-46 (cession d'immobilisations : comptes 462, 757, 657, 7671, 6671) et art. 1221-66 (compte 6671) ; notice 2033-NOT-SD 2026 cadre III (prix de cession, col. 4) et rubrique 184 ; avis d'expert /mnt/project-files/refaire-zero/chelsy/expert-chelsy-c2-zero.md (28/12/2026)",
+      "passage": "Lors de la cession d'immobilisations financières autres que les titres immobilisés de l'activité de portefeuille, le compte 462 « Créances sur cessions d'immobilisations » est débité du prix de cession des éléments cédés, par le crédit du compte 7671 « Produits des cessions d'immobilisations financières » ; simultanément, le compte d'immobilisations concerné est crédité par le débit du compte 6671 « Valeurs comptables des immobilisations financières cédées ». (art. 1214-46)",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant expert c2z 28/12",
+      "rapport": "docs/lots/LOT-chelsy-c2-zero-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 » (lot chelsy-c2-zero)",
+      "date_texte": "2025-01-01",
+      "premiere_annee": "2025"
+    },
+    {
+      "id": "chelsy-c2z-non-a-fournir",
+      "date": "2026-12-28",
+      "choix": "2033-E « non à fournir » (appli : null, jamais 0, ni date ni coche) quand la borne haute du chiffre d'affaires de l'exercice clos, ramené à 12 mois, est au plus 152 500 € HT ; borne haute = soldes créditeurs nets des comptes 701 à 709 (709 en diminution), 751, 757 entier sans déduire 657, 7587 et 775 entier par prudence, avec les six corrections du lot chelsy-zero-1 ; au-dessus du seuil ou borne non calculable = cases 2033-E à prouver ; plaquette : 0 imprimé = concordance, montant imprimé = « plaquette contredit la borne », case vide = non comparée",
+      "source": "BOI-CVAE-BASE-20-10 (version du 22/04/2026) § 20, 30 et 40 ; notice 2033-NOT-SD 2026, tableau 2033-E (seuil de 152 500 € HT) ; avis d'expert /mnt/project-files/refaire-zero/chelsy/expert-chelsy-c2-zero.md (28/12/2026)",
+      "passage": "Les informations du formulaire n° 2033-E-SD doivent être fournies lorsque le chiffre d'affaires réalisé par l'entreprise au cours de l'exercice clos, quelle que soit sa durée et, le cas échéant, ramené à 12 mois, est supérieur à 152 500 € HT. (notice 2033-NOT-SD 2026) ; Les ventes de produits fabriqués, prestations de services et marchandises s'entendent de l'ensemble des produits à comptabiliser aux comptes 701 à 709 du plan comptable général (PCG) (BOI-CVAE-BASE-20-10 § 20)",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant expert c2z 28/12",
+      "rapport": "docs/lots/LOT-chelsy-c2-zero-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 » (lot chelsy-c2-zero)",
+      "date_texte": "2026-04-22",
+      "premiere_annee": "2025"
+    },
+    {
+      "id": "chelsy-c2z-loyer",
+      "date": "2026-12-28",
+      "choix": "2033-E 125 et 146 : le loyer du compte 613200 est un loyer non déductible de la valeur ajoutée (ligne 146, hors 125) si la convention lue porte au moins en partie sur la mise à disposition d'un bien corporel et a une durée de plus de six mois, quelle que soit sa qualification juridique ; sous-location de plus de six mois = déduction à hauteur du produit ; montant = celui du journal prouvé par la banque ; 125 imprimée par le cabinet reste comparée ; 146 « non à fournir » si la règle chelsy-c2z-non-a-fournir s'applique",
+      "source": "BOI-CVAE-BASE-20-20 (version du 22/04/2026) § 160 ; notice 2033-NOT-SD 2026, tableau 2033-E, rubriques 125 et 146 ; avis d'expert /mnt/project-files/refaire-zero/chelsy/expert-chelsy-c2-zero.md (28/12/2026)",
+      "passage": "L'exclusion du droit à déduction des loyers et redevances de la valeur ajoutée de l'assujetti à la cotisation sur la valeur ajoutée des entreprises (CVAE) s'applique lorsque les conditions cumulatives suivantes sont remplies : - la convention conclue par l'assujetti doit porter au moins en partie sur la mise à disposition de biens corporels ; - elle doit avoir une durée de plus de six mois. La qualification juridique de la convention est sans incidence sur cette analyse. (BOI-CVAE-BASE-20-20 § 160)",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant expert c2z 28/12",
+      "rapport": "docs/lots/LOT-chelsy-c2-zero-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 » (lot chelsy-c2-zero)",
+      "date_texte": "2026-04-22",
+      "premiere_annee": "2025"
     }
   ]
 }

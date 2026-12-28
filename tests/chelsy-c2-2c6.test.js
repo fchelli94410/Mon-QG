@@ -37,8 +37,8 @@ test('C2-2c6-2 : rémunération, charge sociale, dette envers le personnel ou or
   }
 });
 
-test('C2-2c6-3 : personnel extérieur, loyer, compte courant, honoraires : effectif juste à 0', () => {
-  for (const n of ['621000', '613200', '455000', '622600', '644000']) {
+test('C2-2c6-3 : loyer, compte courant, honoraires : effectif juste à 0', () => {
+  for (const n of ['613200', '455000', '622600']) { // 621 et 64 : à prouver depuis le lot chelsy-c2-zero
     const c = run(journal([OUV, OD([L(n, 1000, 0), L('512000', 0, 1000)])]));
     for (const id of EFF) assert.equal(c[id].statut, 'juste', `${n} ${id}`);
   }

@@ -29,7 +29,7 @@ const run = (/** @type {any} */ j, /** @type {any} */ p = plaquette(), cfg = CFG
 const IDS = ZPC.flatMap((z) => z.cases.map((k) => `${z.formulaire}|${k}`));
 
 test('C2-2c3-1 : config : 17 cases connues de la liste commune, sans doublon, hors cadres déjà prouvés, hors attente d\'IS', () => {
-  assert.equal(IDS.length, 21); // 13 (lot C2-2c3) + 4 (lot C2-2c4) + 4 effectifs (lot C2-2c6)
+  assert.equal(IDS.length, 31); // 13 (lot C2-2c3) + 4 (lot C2-2c4) + 4 effectifs (lot C2-2c6) + 10 (lot chelsy-c2-zero : 131, 259, 260, 374, 378, 397, 398, 399, 780, 2033-E 128)
   assert.equal(new Set(IDS).size, IDS.length);
   for (const id of IDS) assert.ok(LIASSE_CASES.cases.some((c) => `${c.formulaire}|${c.case}` === id), id);
   for (const z of ZPC) { assert.ok(z.p.length && z.p.every((x) => /^[1-7][0-9]*$/.test(x)), z.raison); assert.ok(z.raison.includes('{n}'), z.raison); }
@@ -69,7 +69,7 @@ test('C2-2c3-3 : chaque préfixe vu par la balance, un statut du journal ou une 
 test('C2-2c3-4 : compte parent d\'un préfixe (600000, 680000, 490000), cases retirées, compte ouvert à l\'ouverture seulement, à-nouveaux absents : à prouver', () => {
   for (const [n, id] of [['680000', '2033-B|255'], ['600000', '2033-D|601'], ['490000', '2033-A|066'], ['700000', '2033-B|209'], ['400000', '2033-A|094']]) assert.equal(run(journal([OUV, OD([L(n, 1000, 0), L('512000', 0, 1000)])]))[id].statut, 'a-prouver', n);
   assert.equal(run(journal([OUV, OD([L('627000', 1000, 0), L('512000', 0, 1000)])]))['2033-B|209'].statut, 'juste');
-  for (const id of ['2033-B|260', '2033-B|247', '2033-B|318', '2033-D|374', '2033-D|399', '2033-D|690', '2033-B|997']) assert.equal(run(journal([OUV]))[id].statut, 'a-prouver', id); // retirées après relecture
+  for (const id of ['2033-B|247', '2033-B|318', '2033-D|690', '2033-B|997']) assert.equal(run(journal([OUV]))[id].statut, 'a-prouver', id); // retirées après relecture (260, 374, 399 : remises par le lot chelsy-c2-zero, tests/chelsy-c2-zero.test.js)
   const o = run(journal([{ ...OUV, lignes: [...OUV.lignes, L('490000', 0, 1000), L('512000', 1000, 0)] }]));
   assert.equal(o['2033-A|066'].statut, 'a-prouver');
   const sansOuv = run(journal([{ source: 'x', origine: 'banque', lignes: [L('512000', 1000, 0), L('101300', 0, 1000)] }]));

@@ -1,6 +1,11 @@
 {
   "_source": "Lot C2-2b1b (22/12/2026) : graphe des dépendances des cases de la liasse IS (plan-c2.md R2) = formules de api/_liasse_is.js › centimesIS (test de cohérence tests/chelsy-c2-2b1b-liasse-entite.test.js). « plus » − « moins » ; « comptes » = comptes qui entrent sans être une case (136 : comptes 12). Lot C2-2c1 : totaux 2033-C 490-496, 570-576 et 2033-D 680-686 (= centimesAnnexes). « attend_is » : cases qui lisent l'écriture d'IS (lot C2-3), toujours « a-prouver » avant. Lot C2-2d1 : totaux 2033-E 106, 144, 152 (avec 128, jamais calculée) et 137.",
   "totaux": {
+    "2033-A|184": {
+      "plus": [
+        "2033-C|584"
+      ]
+    },
     "2033-A|044": {
       "plus": [
         "2033-A|010",

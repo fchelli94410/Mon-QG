@@ -33,8 +33,9 @@ const e = (/** @type {string} */ k) => `2033-E|${k}`;
 test('C2-2d1-1 : aucun compte du cadre, plaquette à 0 : cases simples justes à 0 ; 117, 128, 152, 137 à prouver ; effectifs et CVAE hors lot ; plaquette absente : aucune juste', () => {
   const c = run(journal([OUV]));
   for (const k of SIMPLES) { assert.equal(c[e(k)].appli, 0, k); assert.equal(c[e(k)].statut, 'juste', k); }
-  for (const k of ['117', '128', '152', '137']) assert.equal(c[e(k)].statut, 'a-prouver', k);
-  assert.match(c[e('117')].raison, /exonérations de CFE/); assert.match(c[e('152')].raison, /128/);
+  assert.equal(c[e('117')].statut, 'a-prouver');
+  assert.match(c[e('117')].raison, /exonérations de CFE/);
+  for (const k of ['128', '152', '137']) { assert.equal(c[e(k)].statut, 'juste', k); assert.equal(c[e(k)].appli, 0, k); } // 128 : zéro prouvé (aucun compte 72) depuis le lot chelsy-c2-zero
   for (const k of ['023', '020', '022', '026']) assert.equal(c[e(k)].statut, 'a-prouver', k); // 376 : à zéro prouvé depuis le lot C2-2c6
   assert.equal(VA.length, 22);
   const sans = run(journal([OUV]), null);
@@ -45,7 +46,7 @@ test('C2-2d1-2 : honoraires, frais bancaires, dons courants prouvés : 125 = som
   const j = journal([OUV, E('622600', 167340), E('627800', 35443), E('623800', 100000)]); // inventé
   const c = run(j, plaquette({ [e('125')]: 3028 }));
   assert.equal(c[e('125')].appli, 3028); assert.equal(c[e('125')].statut, 'juste');
-  assert.equal(c[e('152')].statut, 'a-prouver'); assert.equal(c[e('152')].appli, null);
+  assert.equal(c[e('152')].statut, 'ecart'); assert.equal(c[e('152')].appli, 3028); // 128 à zéro prouvé (lot chelsy-c2-zero) : 152 calculée
   assert.equal(run(j)[e('125')].statut, 'ecart');
 });
 

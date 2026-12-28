@@ -15,11 +15,12 @@ import { conditionsPme } from './pme.js';
 import { centimesFiscaux, pourcentFiscal } from '../../api/_fiscalite.js';
 import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } from './valeur-ajoutee.js';
 import { motifsCadreB } from './lignes-cadre-b.js';
+import { nonAFournir } from './non-a-fournir.js'; // lot chelsy-c2-zero
 
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-26'; // 26 : cause écrite d'une case dont une ligne est une écriture reprise des comptes N-1 approuvés, jamais dite prouvée (chelsy-cause-repris-1) ; 25 : compteur de l'étape 38, justes / en attente d'un papier nommé / bloquantes (chelsy-c2-compteur, statuts inchangés) ; 24 : lignes des corrections fiscales du cadre B tirées des comptes (rf-lignes-1) ; 23 : case appuyée sur un solde de départ repris, jamais juste (reprise-n1-2) ; 22 : cause d'une case relue avec les conditions du notaire (chelsy-cause-case-2) ; 21 : cause écrite d'une case de solde en écart (chelsy-cause-case) ; 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-27'; // 27 : cases à zéro prouvé par le journal complet (case vide de la plaquette jamais lue 0), remboursement d'un prêt par la banque distingué d'une cession (cadre III, 184), 2033-E non à fournir sous le seuil, loyer classé par la convention lue (chelsy-c2-zero) ; 26 : cause écrite d'une case dont une ligne est une écriture reprise des comptes N-1 approuvés, jamais dite prouvée (chelsy-cause-repris-1) ; 25 : compteur de l'étape 38, justes / en attente d'un papier nommé / bloquantes (chelsy-c2-compteur, statuts inchangés) ; 24 : lignes des corrections fiscales du cadre B tirées des comptes (rf-lignes-1) ; 23 : case appuyée sur un solde de départ repris, jamais juste (reprise-n1-2) ; 22 : cause d'une case relue avec les conditions du notaire (chelsy-cause-case-2) ; 21 : cause écrite d'une case de solde en écart (chelsy-cause-case) ; 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
 export const STATUTS_R1 = ['juste', REPRIS, 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** lot FCI-repris-depose-1 : source du montant repris de la plaquette (jamais une preuve ; l'accusé de dépôt n'est pas lu) */
 export const SOURCE_REPRIS_DEPOSE = 'repris de la plaquette du cabinet, dépôt non prouvé ; jamais une preuve';
@@ -100,9 +101,42 @@ const horsE = (/** @type {string} */ num, /** @type {any} */ regles) => [...case
 const ANNEXE = (/** @type {{ formulaire: string, cadre: string }} */ lc) => (lc.formulaire === '2033-C' && /^(I|II) - /.test(lc.cadre)) || (lc.formulaire === '2033-D' && lc.cadre.startsWith('I-A '));
 const CADRE_VA = 'Valeur ajoutée';
 // lot C2-2c2 : cadres prouvés à 0 par l'absence d'opération (config/liasse_is.json › zero_prouve)
-const ZP = /** @type {{ formulaire: string, cadre: string, cessions?: boolean, p: string[], raison: string }[]} */ ((req('../../config/liasse_is.json').zero_prouve || {}).cadres || []);
+const ZP = /** @type {{ formulaire: string, cadre: string, cessions?: boolean, p: string[], raison: string, remboursement?: string[] }[]} */ ((req('../../config/liasse_is.json').zero_prouve || {}).cadres || []);
 // lot C2-2c3 : cases une à une prouvées à 0 par l'absence de tout compte de leurs préfixes (config/liasse_is.json › zero_prouve › cases)
-const ZPC = /** @type {{ formulaire: string, cases: string[], p: string[], raison: string }[]} */ ((req('../../config/liasse_is.json').zero_prouve || {}).cases || []);
+const ZPC = /** @type {{ formulaire: string, cases: string[], p: string[], raison: string, vide_non_comparee?: boolean, mouvements?: boolean, libelles?: { p: string[], mots: string[] }, source?: string }[]} */ ((req('../../config/liasse_is.json').zero_prouve || {}).cases || []);
+/**
+ * Lot chelsy-c2-zero : réglages du lot lisibles, sinon erreur au chargement (le robot échoue sans écrire de jeu, l'ancien reste actif) :
+ * préfixe vide, case inconnue de config/liasse-cases.json, source manquante (entrées du lot), entité inconnue de config/journal-entites.json.
+ * @param {any} r règles (config/liasse_is.json)
+ */
+export function verifierReglesLot(r) {
+  const connue = (/** @type {string} */ f, /** @type {string} */ k) => LIASSE_CASES.cases.some((x) => x.formulaire === f && x.case === String(k));
+  const ENT = Object.keys(req('../../config/journal-entites.json').entites || {});
+  const err = (/** @type {string} */ m) => { throw new Error(`config/liasse_is.json illisible : ${m}`); };
+  const pref = (/** @type {any} */ p, /** @type {string} */ o) => { if (!Array.isArray(p) || !p.length || p.some((x) => typeof x !== 'string' || !/^\d+$/.test(x))) err(`préfixe vide ou illisible (${o})`); };
+  for (const z of (r.zero_prouve && r.zero_prouve.cases) || []) {
+    pref(z.p, `zero_prouve ${z.formulaire} ${z.cases}`);
+    if (!Array.isArray(z.cases) || !z.cases.length || z.cases.some((/** @type {string} */ k) => !connue(z.formulaire, k))) err(`case inconnue (zero_prouve ${z.formulaire} ${z.cases})`);
+    if (typeof z.raison !== 'string' || !z.raison.trim()) err(`raison manquante (zero_prouve ${z.formulaire} ${z.cases})`);
+    if ((z.vide_non_comparee || z.mouvements || z.libelles) && (typeof z.source !== 'string' || !z.source.trim())) err(`source manquante (zero_prouve ${z.formulaire} ${z.cases})`);
+    if (z.libelles) { pref(z.libelles.p, 'libelles'); if (!Array.isArray(z.libelles.mots) || !z.libelles.mots.length || z.libelles.mots.some((/** @type {any} */ w) => typeof w !== 'string' || !w.trim())) err('mots des libellés vides'); }
+  }
+  for (const z of (r.zero_prouve && r.zero_prouve.cadres) || []) if (z.remboursement) { pref(z.remboursement, 'remboursement'); if (typeof z.source_remboursement !== 'string' || !z.source_remboursement.trim()) err('source du remboursement manquante'); }
+  const va = r.valeur_ajoutee || {}, naf = va.non_a_fournir;
+  if (naf) {
+    if (!naf.entites || typeof naf.entites !== 'object' || Array.isArray(naf.entites) || Object.entries(naf.entites).some(([e, v]) => !ENT.includes(e) || v !== true)) err('entité inconnue dans valeur_ajoutee.non_a_fournir.entites');
+    if (!Array.isArray(naf.cases) || !naf.cases.length || naf.cases.some((/** @type {string} */ k) => !connue('2033-E', k))) err('case inconnue dans valeur_ajoutee.non_a_fournir.cases');
+    for (const c of ['commission', 'surveilles', 'charge_ou_actif', 'banques', 'couverture']) pref(naf[c], `non_a_fournir.${c}`);
+    if (!naf.borne) err('borne absente'); else { pref(naf.borne.nets, 'borne.nets'); pref(naf.borne.entiers, 'borne.entiers'); }
+    if (!Array.isArray(naf.ca_plaquette) || naf.ca_plaquette.some((/** @type {string} */ id) => !connue(...(/** @type {[string, string]} */ (String(id).split('|')))))) err('case inconnue dans non_a_fournir.ca_plaquette');
+  }
+  for (const [e, l] of Object.entries((va.loyers && va.loyers.entites) || {})) {
+    if (!ENT.includes(e)) err(`entité inconnue dans valeur_ajoutee.loyers (${e})`);
+    for (const x of /** @type {any[]} */ (l)) { pref(x.comptes, `loyers ${e}`); if (typeof x.piece !== 'string' || !x.piece.trim()) err(`pièce du loyer manquante (${e})`); }
+  }
+  return true;
+}
+verifierReglesLot(req('../../config/liasse_is.json'));
 const zpDe = (/** @type {{ formulaire: string, cadre: string, case?: string }} */ lc) => ZP.find((z) => z.formulaire === lc.formulaire && z.cadre === lc.cadre) || ZPC.find((z) => z.formulaire === lc.formulaire && z.cases.includes(String(lc.case))) || null;
 // cases du cadre jamais calculées (117, 128) et leur raison : config/liasse_is.json › valeur_ajoutee › non_calculees
 const NON_CALC_VA = /** @type {Record<string, string>} */ ((req('../../config/liasse_is.json').valeur_ajoutee || {}).non_calculees || {});
@@ -124,9 +158,9 @@ function raisonHors(/** @type {{ formulaire: string, cadre: string, case?: strin
  *     controles: { ok: boolean, a_prouver?: { compte: string }[], soldes_banque?: { compte: string, date: string, egal: boolean }[] } } | null,
  *   liasse: { cases: Record<string, { etat: string, centimes?: number }>, a_prouver?: string[] } | null, regles: any,
  *   corrections?: { lignes: { sci?: string, motif: string, case: string | null, centimes: number | null, raison: string }[] }, jur?: any,
- *   borne?: { borne: number | null, etabli: boolean, raison: string | null, detail: Record<string, number> | null } | null, raisonPlaquette?: string[] | null }} e
+ *   borne?: { borne: number | null, etabli: boolean, raison: string | null, detail: Record<string, number> | null } | null, raisonPlaquette?: string[] | null, entite?: string | null }} e
  */
-export function casesEntite({ an, cfg: brut, journal, liasse, regles, corrections, jur = null, borne = null, raisonPlaquette = null }) {
+export function casesEntite({ an, cfg: brut, journal, liasse, regles, corrections, jur = null, borne = null, raisonPlaquette = null, entite = null }) {
   // lot chelsy-sci-compte-2 : comptes courants des SCI décidés lus dans le jeu journal (jamais recalculés) ; journal sans décision : réglage brut
   const cfg = cfgSelonJournal(brut, journal);
   const balance = (journal && journal.balance) || {};
@@ -233,8 +267,16 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   // lot C2-2d1 : nature à prouver (colonne 3 du plan) et comptes 60-65 / 70-75 sans règle : jamais un 0 lu
   /** @type {Set<string>} */ const sansValeurVA = new Set();
   const IDS_VA = LIASSE_CASES.cases.filter((x) => VA(x)).map((x) => idCase(x.formulaire, x.case));
+  // lot chelsy-c2-zero : loyer classé par la convention lue (config/liasse_is.json › valeur_ajoutee.loyers, BOI-CVAE-BASE-20-20 § 160) :
+  // bien corporel, sans sous-location, en cours depuis plus de six mois à la clôture (début au plus tard le 30 juin), non résiliée, chaque compte cité au journal et prouvé
+  const lignesDoute = (journal && journal.controles && journal.controles.a_prouver) || [];
+  /** @type {Set<string>} */ const loyersLus = new Set();
+  for (const x of (VAR && VAR.loyers && VAR.loyers.entites && entite ? VAR.loyers.entites[entite] : null) || []) {
+    if (!x || x.bien_corporel !== true || x.sous_location !== false || x.fin != null || typeof x.debut !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(x.debut) || x.debut > `${an}-06-30` || !Array.isArray(x.comptes) || !x.comptes.length) continue;
+    if (x.comptes.every((/** @type {string} */ n) => balance[n] && balance[n].statut === 'prouve' && !lignesDoute.some((/** @type {any} */ y) => y.compte === n))) for (const n of x.comptes) loyersLus.add(n);
+  }
   if (VAR) for (const n of connus) {
-    for (const nr of VAR.nature) if (nr.p.some((/** @type {string} */ x) => n.startsWith(x))) {
+    for (const nr of VAR.nature) if (nr.p.some((/** @type {string} */ x) => n.startsWith(x)) && !(nr.loyer && loyersLus.has(n))) {
       for (const k of nr.cases) marquer(idCase('2033-E', k), `compte ${n} : ${nr.raison}`);
       for (const k of nr.sans_valeur ? nr.cases : (nr.sans_valeur_cases || [])) sansValeurVA.add(idCase('2033-E', k));
     }
@@ -246,19 +288,57 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
     const m = (/** @type {string} */ r) => { for (const id of ids) marquer(id, r); };
     for (const n of connus) if (z.p.some((x) => n.startsWith(x))) m(z.raison.replace('{n}', n));
     if (!z.cessions) continue;
-    const mouv = ecr.filter((/** @type {any} */ e) => e.origine !== 'ouverture').flatMap((/** @type {any} */ e) => e.lignes || []);
-    for (const l of mouv) {
-      if (l.credit > 0 && /^2/.test(l.compte) && !/^2[89]/.test(l.compte)) m(`crédit sur l'immobilisation ${l.compte} dans l'année : sortie d'actif possible, plus et moins-values non calculées`);
-      if (l.debit > 0 && /^28/.test(l.compte)) m(`débit sur l'amortissement ${l.compte} dans l'année : sortie d'actif possible`);
-      const alt = (cfg.alternatives || {})[l.compte] || [];
-      if (l.credit > 0 && alt.some((x) => /^2/.test(x) && !/^2[89]/.test(x))) m(`compte ${l.compte} crédité dans l'année, classement possible en ${alt.join(' / ')} (config alternatives) : remboursement = sortie d'actif possible`);
+    // lot chelsy-c2-zero : crédit d'un prêt ou d'une créance immobilisée (préfixes « remboursement », ou compte dont toutes les alternatives
+    // de classe 2 y sont) dont chaque contrepartie est une banque de l'entité = remboursement, pas une cession (PCG art. 1214-46) ; une
+    // contrepartie non bancaire, un titre ou une immobilisation crédités, ou un solde créditeur à la clôture = à prouver
+    const REMB = /** @type {string[]} */ (z.remboursement || []);
+    const pret = (/** @type {string} */ n) => REMB.some((x) => n.startsWith(x));
+    const banqueE = (/** @type {string} */ n) => /^5[13]/.test(n) || Object.values(cfg.comptes || {}).includes(n);
+    const immo = (/** @type {string} */ n) => /^2/.test(n) && !/^2[89]/.test(n);
+    /** @type {Set<string>} */ const rembourses = new Set();
+    for (const e of ecr) {
+      if (e.origine === 'ouverture') continue;
+      const ls = /** @type {any[]} */ (e.lignes || []);
+      for (const l of ls) {
+        if (l.debit > 0 && /^28/.test(l.compte)) m(`débit sur l'amortissement ${l.compte} dans l'année : sortie d'actif possible`);
+        if (!(l.credit > 0)) continue;
+        const alt = ((cfg.alternatives || {})[l.compte] || []).filter(immo);
+        if (!immo(l.compte) && !alt.length) continue;
+        if (!(immo(l.compte) ? pret(l.compte) : true) || !alt.every(pret)) {
+          if (immo(l.compte)) m(`crédit sur l'immobilisation ${l.compte} dans l'année : sortie d'actif possible, plus et moins-values non calculées`);
+          if (alt.length) m(`compte ${l.compte} crédité dans l'année, classement possible en ${alt.join(' / ')} (config alternatives) : remboursement = sortie d'actif possible`);
+          continue;
+        }
+        const autres = ls.filter((y) => y !== l && !banqueE(y.compte));
+        if (autres.length) m(`crédit du prêt ou de la créance ${l.compte} contre ${[...new Set(autres.map((y) => y.compte))].join(', ')} (contrepartie non bancaire) : cession ou dation possible, plus et moins-values non calculées`);
+        else rembourses.add(l.compte);
+      }
     }
+    for (const n of rembourses) if (!balance[n] || balance[n].debit - balance[n].credit < 0) m(`compte ${n} remboursé au-delà de son solde (solde créditeur ou absent à la clôture) : sortie d'actif possible`);
     if (journal && !ecr.length && [...connus].some((n) => /^2/.test(n) || ((cfg.alternatives || {})[n] || []).some((x) => /^2/.test(x)))) m('écritures du journal absentes : mouvements des immobilisations non vus');
     if ([...connus].some((n) => /^27/.test(n)) && [...connus].some((n) => /^76/.test(n))) m('titres immobilisés (27) et produits financiers (76) : distribution ou répartition de fonds (régularisations) possible');
   }
   // un compte parent d'un préfixe (zéros de fin ôtés, ex. 660000 pour 661) peut le nourrir : il le voit aussi
   const vu = (/** @type {string} */ n, /** @type {string} */ x) => { const r = n.replace(/0+$/, ''); return n.startsWith(x) || (r.length > 0 && x.startsWith(r)); };
-  for (const z of ZPC) for (const n of connus) if (z.p.some((x) => vu(n, x))) for (const k of z.cases) marquer(idCase(z.formulaire, k), z.raison.replace('{n}', n));
+  // lot chelsy-c2-zero : « mouvements » : seuls les mouvements de l'année comptent (lignes hors ouverture, statuts, réglages, et tout écart
+  // entre la balance et les à-nouveaux) ; « libelles » : ligne des préfixes donnés dont le libellé porte un des mots (liste fermée)
+  /** @type {Record<string, { debit: number, credit: number }>} */ const ouv = {};
+  for (const e of ouvertures) for (const l of e.lignes || []) { const o = ouv[l.compte] || (ouv[l.compte] = { debit: 0, credit: 0 }); o.debit += l.debit; o.credit += l.credit; }
+  const bougent = new Set([...ecr.filter((/** @type {any} */ e) => e.origine !== 'ouverture').flatMap((/** @type {any} */ e) => (e.lignes || []).map((/** @type {any} */ l) => l.compte)),
+    ...((journal && journal.statuts) || []).flatMap((x) => x.comptes || []), ...Object.keys(cfg.comptes_a_prouver || {}), ...Object.values(cfg.alternatives || {}).flat(),
+    ...Object.entries(balance).filter(([n, x]) => !ouv[n] || ouv[n].debit !== x.debit || ouv[n].credit !== x.credit).map(([n]) => n)]);
+  for (const z of ZPC) {
+    for (const n of z.mouvements ? bougent : connus) if (z.p.some((x) => vu(n, x))) for (const k of z.cases) marquer(idCase(z.formulaire, k), z.raison.replace('{n}', n));
+    if (z.mouvements && journal && !Array.isArray(journal.ecritures)) for (const k of z.cases) marquer(idCase(z.formulaire, k), 'écritures du journal absentes : mouvements de l\'année non vus');
+    if (z.libelles) for (const e of ecr) {
+      if (e.origine === 'ouverture') continue;
+      for (const l of e.lignes || []) {
+        if (!z.libelles.p.some((x) => String(l.compte).startsWith(x))) continue;
+        const t = `${/** @type {any} */ (e).lib || ''} ${/** @type {any} */ (l).libelle || ''}`.toLowerCase();
+        if (z.libelles.mots.some((w) => t.includes(w.toLowerCase()))) for (const k of z.cases) marquer(idCase(z.formulaire, k), `ligne ${l.compte} au libellé d'appel de cotisation : case non calculée`);
+      }
+    }
+  }
   // relecture 1 : sans à-nouveaux, un solde ancien de bilan (classes 1 à 5) n'est pas vu : l'absence de compte ne prouve rien
   if (journal && !ouvertures.length) for (const z of ZPC) if (z.p.some((x) => /^[1-5]/.test(x))) for (const k of z.cases) marquer(idCase(z.formulaire, k), 'à-nouveaux absents du journal : soldes anciens non vus');
   for (const id of ATTEND_IS) marquer(id, RAISON_IS);
@@ -314,10 +394,21 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
     const r = [...global, ...(raisons.get(id) || [])];
     const appli = appliDe(id);
     if (r.length) { cases[id] = { ...base, appli, statut: 'a-prouver', raison: r.join(' ; ') }; continue; }
+    // lot chelsy-c2-zero : case vide de la plaquette : jamais « 0 lu » ; zéro prouvé par le journal seul
+    const zp = zpDe(lc);
+    if (zp && /** @type {any} */ (zp).vide_non_comparee && p && p.etat === 'vide-ancre' && appli === 0) { cases[id] = { ...base, imprime: null, appli, statut: 'juste', raison: 'plaquette : case vide, non comparée' }; continue; }
     if (!lisible) { cases[id] = { ...base, appli, statut: 'illisible', raison: liasse ? `case de la plaquette ${p ? p.etat : 'absente'} : non comparée` : 'plaquette de l\'exercice absente' }; continue; }
     const rep = reprises.get(id);
     if (appli === imprime) cases[id] = rep ? { ...base, appli, statut: REPRIS, raison: `égal à la plaquette, jamais prouvé : ${[...rep].join(' ; ')}` } : { ...base, appli, statut: 'juste', raison: null };
     else cases[id] = { ...base, appli, statut: 'ecart', raison: `appli ${appli} €, plaquette ${imprime} € : écart sans cause écrite` };
+  }
+  // lot chelsy-c2-zero : 2033-E non à fournir sous le seuil (compta/faits/non-a-fournir.js) ; refusée : cases inchangées, raison ajoutée
+  const naf = nonAFournir({ an, entite, cfg, journal, liasse, regle: VAR && VAR.non_a_fournir, global });
+  if (naf) for (const k of (VAR && VAR.non_a_fournir && VAR.non_a_fournir.cases) || []) {
+    const id = idCase('2033-E', k), x = cases[id];
+    if (!x) continue;
+    if (naf.applique) { const p = liasse && liasse.cases ? liasse.cases[id] : null; cases[id] = { ...x, ...(p && p.etat === 'vide-ancre' ? { imprime: null } : {}), appli: null, statut: 'juste', raison: `${naf.raison} ; ${p && p.etat === 'imprime' && p.centimes === 0 ? 'plaquette : 0 imprimé, concordance' : p && p.etat === 'vide-ancre' ? 'plaquette : case vide, non comparée' : 'plaquette : case non lue, non comparée'}` }; }
+    else if (x.statut !== 'juste') cases[id] = { ...x, raison: `${x.raison ? `${x.raison} ; ` : ''}non à fournir refusé : ${naf.raison}` };
   }
   // lots C2-2b3a / 2b3b-2 : cases nourries par les corrections fiscales (config liasse-dependances › corrections) : toujours « a-prouver » ;
   // montant = somme des lignes de la case arrondie une fois, seulement si toutes sont chiffrées (entiers ≥ 0), aucune ligne de case
@@ -383,7 +474,7 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   if (repris !== null) Object.assign(compteur, { repris_depose: repris });
   const resultat_avant_is = resultatAvantIsPlaquette(cases, journal);
   const impot = statutImpot(cases, cfg, journal, conditionsPme({ cases, jur, journal }), borne);
-  return { version: VERSION_LIASSE_ENTITE, resultat_avant_is, controles, causes_globales: [...new Set(global)], cases, compteur, impot, ...(corrections ? { corrections: corrections.lignes } : {}), a_prouver_plaquette: liasse ? [...(liasse.a_prouver || [])] : ['plaquette de l\'exercice absente'] };
+  return { version: VERSION_LIASSE_ENTITE, resultat_avant_is, controles, causes_globales: [...new Set(global)], cases, compteur, impot, ...(naf ? { non_a_fournir: naf } : {}), ...(corrections ? { corrections: corrections.lignes } : {}), a_prouver_plaquette: liasse ? [...(liasse.a_prouver || [])] : ['plaquette de l\'exercice absente'] };
 }
 
 const RF = /** @type {[string, { signe?: 'positif' | 'negatif', plus?: string[], moins?: string[] }][]} */ (Object.entries(DEP.resultat_fiscal || {}).filter(([k]) => !k.startsWith('_')));

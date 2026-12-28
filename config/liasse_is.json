@@ -1077,6 +1077,7 @@
     "sans_valeur_cases": [
      "146"
     ],
+    "loyer": true,
     "raison": "loyers 612 / 613 : durée de location > 6 mois ou sous-location non lue (notice 2033-E, ligne 146) ; 125 calculée sans eux"
    },
    {
@@ -1088,6 +1089,12 @@
     ],
     "sans_valeur": true,
     "raison": "impôts et taxes : part déductible (taxes sur le chiffre d'affaires, contributions indirectes) non lue (notice 2033-E, ligne 133)"
+   },
+   {
+    "p": ["6358"],
+    "cases": ["133"],
+    "sans_valeur": true,
+    "raison": "635800 : contribution indirecte ou non à lire sur la pièce de chaque ligne (relevé du notaire pour les frais d'acte ; 635400 du cabinet réparti par nature au journal, lot chelsy-notaire-v5) : part déductible jamais déduite (notice 2033-E, ligne 133, l.1255-1264)"
    },
    {
     "p": [
@@ -1114,6 +1121,22 @@
    "75",
    "79"
   ],
+  "non_a_fournir": {
+   "_source": "Lot chelsy-c2-zero (28/12/2026) : tableau 2033-E « non à fournir » (appli null, jamais 0, ni date ni coche) quand la borne haute du chiffre d'affaires de l'exercice de 12 mois est au plus le seuil de config/fiscalite.json › formulairesRSI.seuil2033E (notice 2033-NOT-SD 2026 l.1038-1039 ; BOI-CVAE-BASE-20-10 version du 22/04/2026 § 20, 30, 40). Borne haute = soldes créditeurs nets des préfixes « nets » (701 à 709, 709 en diminution) + soldes créditeurs des préfixes « entiers » (751, 757 sans déduire 657, 7587, 775 par prudence) + borne haute lue sur pièce des statuts non prouvés d'un compte 6 ou 7. Refusée (cases inchangées, raison écrite) : entité hors liste, cause globale, journal ou plaquette absents, exercice autre que 12 mois ou premier exercice (aucun à-nouveau au 1er janvier), débit d'un compte « commission » (6222), crédit sans contrepartie sur un compte « surveillés », statut non prouvé d'un compte 6 ou 7 sans borne lue, compte 7 à prouver en config, plaquette qui imprime un montant dans une case de la liste ou un chiffre d'affaires au-dessus de la borne.",
+   "entites": {"CHELSY": true},
+   "cases": ["020", "022", "023", "024", "026", "160", "186", "117", "128", "133", "146"],
+   "borne": {"nets": ["70"], "entiers": ["751", "757", "7587", "775"]},
+   "commission": ["6222"],
+   "surveilles": ["401", "411", "419", "467", "487", "4687"],
+   "charge_ou_actif": ["2", "6", "445"],
+   "banques": ["51", "53"],
+   "couverture": ["7"],
+   "ca_plaquette": ["2033-B|210", "2033-B|214", "2033-B|218"]
+  },
+  "loyers": {
+   "_source": "Lot chelsy-c2-zero (28/12/2026) : loyer non déductible de la valeur ajoutée (ligne 146, hors 125) si la convention lue porte au moins en partie sur un bien corporel, sans sous-location, en cours depuis plus de six mois à la clôture (début lu au plus tard le 30 juin de l'exercice) et non résiliée (fin null), et si chaque compte cité est au journal, prouvé (BOI-CVAE-BASE-20-20 version du 22/04/2026 § 160 ; notice 2033-NOT-SD 2026, ligne 146). Convention lue : refaire-zero/chelsy/preuve-loyer-249.md (convention et avenants).",
+   "entites": {"CHELSY": [{"comptes": ["613200"], "piece": "convention de mise à disposition du bureau et ses avenants (rangés)", "debut": "2013-03-12", "bien_corporel": true, "sous_location": false, "fin": null}]}
+  },
   "non_calculees": {
    "117": "valeur ajoutée assujettie : exonérations de CFE non lues (notice 2033-E, ligne 117)",
    "128": "charges afférentes à la production immobilisée : aucune règle de compte lue (R6)"
@@ -1144,8 +1167,12 @@
      "146",
      "687",
      "787",
-     "612"
+     "612",
+     "6671",
+     "7671"
     ],
+    "remboursement": ["267", "268", "274", "275", "276"],
+    "source_remboursement": "PCG (règlement ANC 2014-03, version au 1er janvier 2025) art. 1214-46 et 1221-66 : la cession d'une immobilisation financière passe par 462 / 7671 et 6671 ; un crédit d'un prêt ou d'une créance immobilisée (267, 268, 274, 275, 276, ou compte à alternative dans ces seuls préfixes) dont toutes les contreparties sont des banques de l'entité, sans solde créditeur à la clôture, est un remboursement, pas une cession ; 675 / 775 gardés par prudence (remplacés par 657 / 757 et 6671 / 7671, règlement ANC 2022-06)",
     "raison": "opération de cession ou de régularisation possible (compte {n}) : plus et moins-values non calculées"
    },
    {
@@ -1161,7 +1188,16 @@
   ],
   "_source_cases": "Lot C2-2c6 (22/12/2026) : 2033-E 376 (dont 657, 651) et 861 à 0 quand aucun compte de rémunération, de charge sociale ou de dette envers le personnel (641, 645, 647, 648, 42, 43) : la notice 2033-NOT-SD millésime 2026 définit l'effectif comme les personnes titulaires d'un contrat de travail rémunérées directement par l'entreprise ; 023 (effectif au sens de la CVAE) non remise. Lot C2-2c4 (22/12/2026) : 2033-B 380 et 2033-D 325, 327, 381 remises avec les préfixes 108, 616 assurances, 637 (CSG), 641 / 648 rémunérations et avantages, 644 / 646 exploitant, 645 / 647 charges sociales ; 399 non remise (prélèvements financiers d'un dirigeant par compte courant 455 / 467). Lot C2-2c3 (22/12/2026, plan refaire-zero/chelsy/plan-c2-2c3.md) : cases une à une prouvées à 0 seulement par l'absence de tout compte des préfixes p (balance, statuts du journal, réglages à prouver, alternatives) ; aucun montant calculé. Libellés et renvois : notice 2033-NOT-SD millésime 2026 ; comptes : PCG 2025 (108 compte de l'exploitant, 644 / 646 rémunération et cotisations de l'exploitant ; 2033-B 260, 997-999 et 2033-D 325, 327, 381, 690-693 retirés après 2 relectures « non » (comptes 658, 616, 645 ou forme juridique non lue) ; 247, 249, 251, 259, 318, 374, 378, 380, 399 retirés après la relecture du lot découpé (comptes parents, lignes « dont », loyers de véhicules, dirigeant de société) ; un compte parent d'un préfixe (zéros de fin ôtés) le voit aussi., 445 TVA, 612 crédit-bail, 661 charges d'intérêts (dont 6615 comptes courants), 628 divers, 14 provisions réglementées, 28 / 68 amortissements et dotations, 29 / 39 / 49 / 59 dépréciations).",
   "cases": [
-    {"formulaire": "2033-E", "cases": ["376", "657", "651", "861"], "p": ["641", "645", "647", "648", "42", "43"], "raison": "rémunération, charge sociale ou dette envers le personnel (compte {n}) : effectif salarié non calculé"},
+    {"formulaire": "2033-E", "cases": ["376", "657", "651", "861"], "p": ["64", "621", "631", "633", "641", "645", "647", "648", "42", "43"], "raison": "rémunération, personnel extérieur, charge sociale ou dette envers le personnel (compte {n}) : effectif salarié non calculé", "vide_non_comparee": true, "source": "notice 2033-NOT-SD 2026, tableau 2033-E (effectifs : personnes titulaires d'un contrat de travail rémunérées directement par l'entreprise) ; PCG art. 1131-1 (subdivisions)"},
+    {"formulaire": "2033-A", "cases": ["131"], "p": ["14", "1060", "1062", "1064", "1065", "1066", "1067", "1069"], "raison": "réserve hors de la liste fermée 1061, 1063, 1068 ou provision réglementée (compte {n}) : réserve des œuvres d'artistes vivants non exclue", "vide_non_comparee": true, "source": "notice 2033-NOT-SD 2026 l.435-436 (131 : réserve de l'article 238 bis AB du CGI) ; PCG 2025 l.6485-6490 (1061, 1063, 1068)"},
+    {"formulaire": "2033-B", "cases": ["259"], "p": ["14", "687", "787"], "raison": "provision réglementée ou dotation exceptionnelle (compte {n}) : provision pour implantation à l'étranger non exclue", "vide_non_comparee": true, "source": "notice 2033-NOT-SD 2026, rubrique 259 ; PCG art. 1131-1 (subdivisions des comptes 14, 687, 787)"},
+    {"formulaire": "2033-B", "cases": ["260"], "p": ["6281", "658", "618", "628"], "libelles": {"p": ["61", "62"], "mots": ["cotisation", "adhésion", "adhesion", "syndicat", "syndicale", "ordre professionnel"]}, "raison": "cotisation professionnelle possible (compte {n}) : 260 non calculée", "vide_non_comparee": true, "source": "notice 2033-NOT-SD 2026, rubrique 260 ; PCG art. 1131-1 (6281 cotisations, 658, 618, 628)"},
+    {"formulaire": "2033-D", "cases": ["374", "378"], "p": ["445"], "raison": "compte de TVA (compte {n}) : TVA collectée ou déductible non calculée", "vide_non_comparee": true, "source": "notice 2033-NOT-SD 2026, rubriques 374 et 378 ; PCG art. 1131-1 (tout le préfixe 445)"},
+    {"formulaire": "2033-D", "cases": ["397"], "p": ["101", "104", "4561"], "mouvements": true, "raison": "mouvement de l'année sur le capital ou les apports (compte {n}) : investissement reçu (CGI art. 217 octies) non exclu", "vide_non_comparee": true, "source": "notice 2033-NOT-SD 2026, rubrique 397 (CGI art. 217 octies) ; PCG art. 1131-1"},
+    {"formulaire": "2033-D", "cases": ["398"], "p": ["70", "71", "72", "73", "74", "75", "77", "78", "79"], "raison": "produit hors produits financiers 76 (compte {n}) : aide ouvrant droit à la réduction (CGI art. 238 bis, 4) non exclue", "vide_non_comparee": true, "source": "notice 2033-NOT-SD 2026, rubrique 398 (CGI art. 238 bis, 4) ; PCG art. 1131-1 (liste fermée des produits financiers prouvés : 76 ; 7713 absent du PCG 2025, couvert par 77)"},
+    {"formulaire": "2033-D", "cases": ["399"], "p": ["31", "32", "33", "34", "35", "36", "37", "601", "602", "607", "70", "108"], "raison": "stock, achat ou vente de biens, compte de l'exploitant (compte {n}) : prélèvement en nature du dirigeant non jugé", "vide_non_comparee": true, "source": "notice 2033-NOT-SD 2026 l.946-949 (399 : prélèvements en nature de l'exploitant ou du dirigeant) ; PCG art. 1131-1"},
+    {"formulaire": "2033-D", "cases": ["780"], "p": ["15", "29", "39", "49", "59", "68", "78", "408", "428", "438", "448", "4686"], "raison": "provision, dépréciation ou charge à payer (compte {n}) : déductibilité non jugée", "vide_non_comparee": true, "source": "notice 2033-NOT-SD 2026, 2033-D cadre I-C (provisions et charges à payer non déductibles) ; PCG art. 1131-1"},
+    {"formulaire": "2033-E", "cases": ["128"], "p": ["72"], "raison": "production immobilisée (compte {n}) : charges afférentes non calculées", "vide_non_comparee": true, "source": "notice 2033-NOT-SD 2026, tableau 2033-E, ligne 128 ; PCG art. 1131-1 (72 production immobilisée)"},
    {
     "formulaire": "2033-A",
     "cases": [
