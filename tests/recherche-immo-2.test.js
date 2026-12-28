@@ -284,7 +284,7 @@ test('liste : chemin relatif des fichiers « autres », dossiers incomplets par 
     const rep = (/** @type {any[]} */ value) => ({ ok: true, status: 200, json: async () => ({ value }) });
     if (u.includes('/LMNP32/')) return { ok: false, status: 404, json: async () => ({}) };
     if (u.includes(`${arles}/${ACHAT}/acte vente:`)) return rep([{ name: '2020-07-02 - VENTE - X.pdf', id: 'A2', file: {} }]);
-    if (u.includes(`${arles}/${ACHAT}:`)) return rep([{ name: '2019 - Acte de vente.pdf', id: 'A1', file: {} }, { name: 'acte vente', id: 'F1', folder: {} }, { name: 'Dossier.zip', id: 'Z1', file: {} }]);
+    if (u.includes(`${arles}/${ACHAT}:`)) return rep([{ name: `archive-${'a'.repeat(64)}.pdf`, id: 'C1', file: {} }, { name: '2019 - Acte de vente.pdf', id: 'A1', file: {} }, { name: 'acte vente', id: 'F1', folder: {} }, { name: 'Dossier.zip', id: 'Z1', file: {} }]);
     if (u.includes(`${arles}/3 - Factures:`)) return rep([{ name: 'a', id: 'F2', folder: {} }]);
     if (u.includes(`${arles}/3 - Factures/a:`)) return rep([{ name: 'b', id: 'F3', folder: {} }]);
     if (u.includes(`${arles}/3 - Factures/a/b:`)) return rep([{ name: 'trop profond', id: 'F4', folder: {} }]);
@@ -295,6 +295,7 @@ test('liste : chemin relatif des fichiers « autres », dossiers incomplets par 
   try {
     const r = await listerPiecesBiens('j', AN);
     const p = (/** @type {string} */ i) => [...r.pieces, ...r.horsNom].find((x) => x.id === i);
+    assert.equal(p('C1'), undefined, 'copie d\'archive jamais listée');
     assert.deepEqual([p('A1')?.chemin, p('A2')?.chemin, p('Z1')?.chemin, p('L1')?.chemin], [ACHAT, `${ACHAT}/acte vente`, ACHAT, '']);
     assert.deepEqual(r.sousIncomplets, [{ bien: 'Arles', sous: '3 - Factures', cause: 'non-parcouru' }, { bien: 'Arles', sous: '4 - Impôts', cause: 'erreur' }]);
     // anciens champs : mêmes valeurs qu'avant le lot, le champ chemin mis à part
@@ -309,4 +310,11 @@ test('liste : chemin relatif des fichiers « autres », dossiers incomplets par 
     assert.equal(etat(x, 'Arles', 'decompte-notaire').etat, 'non-cherche', 'archive non ouverte dans le dossier d\'achat');
     assert.equal(etat(x, 'Le Havre', 'decompte-notaire').etat, 'absent-des-dossiers');
   } finally { globalThis.fetch = avant; }
+});
+
+test('Copie « archive-<empreinte> » d\'un acte, écartée par la liste', async () => {
+  const { estCopieArchive } = await import('../api/_archive_nom.js');
+  assert.equal(estCopieArchive(`archive-${'a'.repeat(64)}.pdf`), true);
+  // dans le faux OneDrive de l'essai de la liste, la copie C1 est rangée à côté de l'acte A1 : elle n'est jamais rendue
+  assert.match(readFileSync(new URL(import.meta.url), 'utf8'), /id: 'C1'/);
 });
