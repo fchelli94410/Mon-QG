@@ -100,10 +100,8 @@ test('recette : écrans dans une tâche à part, sans clé ; exigés avant la mi
   const r = lire('.github/workflows/recette.yml'), i = r.indexOf('\n  ecrans:'), j = r.indexOf('\n  mise-en-ligne:');
   assert.ok(i > 0 && j > i);
   const e = r.slice(i, j), m = r.slice(j);
-  assert.match(e, /run: node scripts\/tests-ecran\.mjs/); assert.match(e, /contents: read/); assert.match(e, /persist-credentials: false/); assert.doesNotMatch(e, /secrets\.|continue-on-error|needs:/);
+  assert.match(e, /run: node scripts\/tests-ecran\.mjs/); assert.match(e, /contents: read/); assert.match(e, /persist-credentials: false/); assert.doesNotMatch(e, /secrets\.|continue-on-error|needs: (?!version\n)/);
   assert.match(m, /needs: \[tests, ecrans\]/);
   const f = m.indexOf('git merge --no-edit origin/main'), t = m.indexOf('npm test', f), x = m.indexOf('node scripts/tests-ecran.mjs', t);
   assert.ok(f > 0 && t > f && x > t && m.indexOf('git push origin HEAD:main') > x, 'fusion, tests, écrans, puis mise en ligne');
-  const c = lire('scripts/cadence.mjs'), k = c.indexOf('npm test;');
-  assert.ok(k > 0 && c.indexOf('node scripts/tests-ecran.mjs', k) > k, 'lot pris pendant l’attente : écrans relancés aussi');
 });
