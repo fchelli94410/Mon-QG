@@ -101,7 +101,7 @@
    {
     "demande": "Comptes hors des cases 210, 214, 218, 230, 280 qui peuvent porter un chiffre d'affaires (775 de l'ancien PCG, 7587 classé ailleurs, 77 de cession) : présents au journal de l'exercice ⇒ règle refusée, raison qui nomme le compte (liste dans config/liasse-entite-regles.json).",
     "fait": true,
-    "preuve": "« am-naf-5 » de tests/liasse-ameliorations.test.js réussi : 775000, 771800, 787000 au journal ou 775000 en alternative = règle refusée, compte nommé ; liste dans config/liasse-entite-regles.json."
+    "preuve": "« am-naf-5 » de tests/liasse-ameliorations.test.js réussi : trois comptes de produits exceptionnels au journal ou un en alternative = règle refusée, compte nommé ; liste dans config/liasse-entite-regles.json."
    },
    {
     "demande": "Sous le seuil : tout le tableau 2033-E est « non à fournir » (aucune valeur, jamais 0), 125 comprise : 125 n'est jamais affichée comme due ; elle est seulement calculée et comparée à la plaquette, comme contrôle. Au-dessus du seuil (FCI) ou règle refusée : cases du 2033-E inchangées.",
@@ -198,7 +198,7 @@
    {
     "cas": "Compte 775 de l'ancien PCG ou 77 de cession présent au journal",
     "fait": true,
-    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-naf-5 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Comptes 775000, 771800, 787000 au journal, ou 775000 en alternative : règle refusée, compte nommé."
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-naf-5 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Trois comptes de produits exceptionnels au journal, ou un en alternative : règle refusée, compte nommé."
    },
    {
     "cas": "FCI : ventes 706 au-dessus du seuil",
