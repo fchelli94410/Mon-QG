@@ -1,6 +1,6 @@
 {
  "lot": "liasse-chelsy-ameliorations-1",
- "code": "a00630f2724ab309e92b56bd1f85279ef632bd07",
+ "code": "3eae32626cd0df1130f31a5af371276b5614f122",
  "donnees": "Inventées seulement (tests/liasse-ameliorations.test.js, lignes marquées « inventé ») ; aucune vraie donnée lue ni modifiée.",
  "cas": [
   {
@@ -129,5 +129,5 @@
   "service_sature": "Sans objet : fonctions pures sur le journal et la config déjà lus, aucun appel réseau ajouté (git diff du lot : aucun fetch ajouté).",
   "donnee_absente": "Test bloquant tests/liasse-ameliorations.test.js « am-naf-9 », « am-naf-6 », « am-125-3 », « am-borne-2 », « am-borne-3 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Journal, plaquette, pièce du loyer, case de la borne, durée lue par conditionsPme ou seuil absents : règle refusée ou case à prouver, jamais 0 ni « non à fournir »."
  },
- "npm_test": "npm test sur a00630f27 (VERSION_LIASSE_ENTITE = liasse-entite-33, 32 pris par le lot FCI causes BRED / 471000 / DK) : sortie 0 ; node --test : 11313 tests, 11060 réussis, 0 échec, 253 sautés hors cloud (vrais papiers absents) ; syntaxe, zip, pointage et autres contrôles : OK"
+ "npm_test": "npm test sur la fusion 3eae32626 avec origin/claude/envoi-unique-2812 (VERSION_LIASSE_ENTITE = liasse-entite-34 ; 33 et 32 : lots FCI-34-471-2 et FCI-34-causes-1 ; compteur liasse-attente-3) : sortie 0 ; node --test : 11433 tests, 11180 réussis, 0 échec, 253 sautés hors cloud (vrais papiers absents) ; syntaxe, eslint, tsc, zip, pointage et autres contrôles : OK ; tests/liasse-ameliorations.test.js : 28 réussis, 0 échec"
 }

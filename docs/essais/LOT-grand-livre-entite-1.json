@@ -1,6 +1,6 @@
 {
  "lot": "grand-livre-entite-1",
- "code": "ef9ae38e2c03fe09b79f12968de8d6726ec3f91d",
+ "code": "3eae32626cd0df1130f31a5af371276b5614f122",
  "donnees": "Inventées seulement (tests/aide-calcul/grand-livre-journaux.mjs, tests/donnees-inventees/grand-livre-avant.json, tests/grand-livre-entite-1.test.js) ; aucune vraie donnée lue ni modifiée.",
  "cas": [
   {
@@ -69,5 +69,5 @@
   "service_sature": "Test bloquant tests/grand-livre-entite-1.test.js « gle-op-pannes » : réussi (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)). Base muette à la lecture du jeu ou de la fiche de gel : 503 « La base ne répond pas, réessayez. », journal du serveur « grand-livre-entite CHELSY <an> lecture-ratee » sans montant, jamais un grand livre vide ni partiel ; une lecture du jeu actif et une de la fiche par appel, rien n'est écrit (GET seul, 405 sinon).",
   "donnee_absente": "Test bloquant tests/grand-livre-entite-1.test.js « gle-op-pannes », « gle-gel », « gle-centimes », « gle-illisible » : réussis (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)). Aucun jeu journal-<e> pour l'année : 409 « pas-calcule » ; fiche de gel absente, illisible ou d'un autre jeu : « brouillon », jamais « validé » ; libellé de tiers absent : code du tiers ; date du calcul absente : « journal-illisible »."
  },
- "npm_test": "npm test sur ef9ae38e2 : sortie 0 ; node --test : 11313 tests, 11060 réussis, 0 échec, 253 sautés hors cloud (vrais papiers absents) ; syntaxe, eslint, tsc, zip, pointage et autres contrôles : OK ; tests/compta-lot51e.test.js (pannes des règles lmnp-grand-livre et entite-grand-livre vues) : 10 réussis, 0 échec"
+ "npm_test": "npm test sur la fusion 3eae32626 avec origin/claude/envoi-unique-2812 (VERSION_LIASSE_ENTITE = liasse-entite-34 ; 33 et 32 : lots FCI-34-471-2 et FCI-34-causes-1 ; compteur liasse-attente-3) : sortie 0 ; node --test : 11433 tests, 11180 réussis, 0 échec, 253 sautés hors cloud (vrais papiers absents) ; syntaxe, eslint, tsc, zip, pointage et autres contrôles : OK ; tests/grand-livre-entite-1.test.js : 15 réussis, 0 échec (gle-solde : instantané grand-livre-avant.json en version journal-2 du lot FCI-34-471-2, seule différence)"
 }
