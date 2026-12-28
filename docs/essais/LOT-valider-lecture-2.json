@@ -1,6 +1,6 @@
 {
   "lot": "valider-lecture-2",
-  "code": "0289939f7513af6102e7e91b42d726a35a1aa346",
+  "code": "f4fbba90918a4544d16cc9ab38bff8095024554c",
   "cas": [
     {
       "cas": "GET /api/home?op=valider-annee&e=<entité>&an=<année>, location meublée, journal avec des raisons (l'état d'aujourd'hui)",
@@ -20,17 +20,17 @@
     {
       "cas": "Nombres des deux premiers groupes : une raison peut compter des lignes, des relevés ou un contrôle, et une même ligne peut être dans deux raisons",
       "conforme": true,
-      "resultat": "Points = 1 et 2 pour 1 et 2 raisons, malgré 12 et 40 en nombres propres ; mot « lignes » absent des titres et phrases ; code refusé rendu sans nombre (essais « points d'un groupe », « groupes »)"
+      "resultat": "Points = 1 et 2 pour 1 et 2 raisons, malgré 12 et 40 en nombres propres ; mot « lignes » absent des titres et phrases ; code rendu sans nombre, autre nombre valant un gardé (essais « points d'un groupe », « groupes », « nombre propre »)"
     },
     {
       "cas": "Papier attendu, location meublée : motifs mesurés et motifs « mesure: false » de jugerJournal (en_attente)",
       "conforme": true,
-      "resultat": "Deux motifs mesurés additionnés, motif non mesuré à part et dit « montant non mesuré » ; en_attente.nombre jamais repris, empreintes absentes (essai « papiers attendus : mesurés »)"
+      "resultat": "Deux motifs mesurés additionnés, motif non mesuré à part et dit « montant non mesuré » ; en_attente.nombre jamais repris, empreintes absentes ; par la route, recherche rangée par la vraie fonction : un papier, montant de sa ligne (essais « papiers attendus : mesurés », « recherche des papiers rangée »)"
     },
     {
       "cas": "Papier attendu, location meublée, compte incomplet : recherche des papiers absente ou refusée par controlerRecherche ; ou raison « lignes-a-prouver » encore présente (les papiers hors compte d'attente ne sont alors pas comptés)",
       "conforme": true,
-      "resultat": "Recherche non lue : nombre et montant vides, « Pas mesuré » ; raison lignes-a-prouver : « Au moins » (essai « papiers attendus incomplets »)"
+      "resultat": "Recherche non lue : nombre et montant vides, « Pas mesuré » ; raison lignes-a-prouver : « Au moins » ; les deux aussi par la route (essais « papiers attendus incomplets », « recherche des papiers rangée », « lignes-a-prouver encore au journal »)"
     },
     {
       "cas": "Papier attendu, société : jugerJournal ne les mesure pas",
@@ -70,7 +70,7 @@
     {
       "cas": "Année déjà validée : fiche de gel lue et vérifiée avant tout le reste",
       "conforme": true,
-      "resultat": "Gel fait par validerJournalLmnp sur données inventées, à 23 h 30 UTC : date du lendemain à Paris, aucune raison, même avec une source changée ; écritures différentes, fiche illisible, copie absente, autre jeu de société : 409 (essais « année validée », « année validée abîmée », « adresse, société »)"
+      "resultat": "Gel fait par validerJournalLmnp sur données inventées, à 23 h 30 UTC : date du lendemain à Paris, aucune raison, même avec une source changée ; écritures différentes, fiche illisible, copie modifiée ou absente, autre jeu de société : 409 (essais « année validée », « année validée abîmée », « adresse, société »)"
     },
     {
       "cas": "Exercice en cours, avant le 1er janvier suivant, heure de Paris",
