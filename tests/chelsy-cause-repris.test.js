@@ -55,7 +55,9 @@ test('cr-1 : cas réel : ligne repris-n-1, OD courus prouvée égale à tout l\'
 
 test('cr-2 : piège : ligne repris-n-1 à écart dont la cause n\'a pas d\'od → aucune cause', () => {
   const c = { ...CAUSES, '768000': { cause: 'explique', article: 'x inventé, assez long', garde_exacte: true } };
-  sans(run(journal(), CFG({ causes: c })));
+  // lecture du notaire prouvée dont la garde vaut l'écart de la ligne (gl − appli = 1 €) : seul le refus « reprise sans od » rejette le jeu
+  const j = journal(); j.statuts = [{ quoi: 'frais du notaire', statut: 'prouve', raison: null, garde: 100, solde_imprime: -200 }]; // inventé
+  sans(run(j, CFG({ causes: c })));
 });
 
 test('cr-3 : piège : OD prouvée qui ne couvre qu\'une partie de l\'écart → aucune cause', () => {
