@@ -1,0 +1,96 @@
+{
+ "lot": "valider-fraicheur-1",
+ "code": "94f4460a0fe2cffd2f8af60aa7de4bc9a3c7ca29",
+ "cas": [
+  {
+   "cas": "Nuit, journal refait identique (« deja »)",
+   "conforme": true,
+   "resultat": "VFR-1 : trace du calcul rangé, heure du début ; deuxième passage : seule la trace est écrite, annulée puis bonne ; VFR-5 : clé des cases réécrite seule, trace bonne"
+  },
+  {
+   "cas": "Passage qui range un nouveau journal",
+   "conforme": true,
+   "resultat": "VFR-1 : premier passage : trace égale au « calcul » du journal relu en base"
+  },
+  {
+   "cas": "Passage en erreur : source absente, entrées changées pendant le calcul, écriture ratée, journal en erreur",
+   "conforme": true,
+   "resultat": "VFR-2 : lecture ratée, moteur faux, entrées changées : trace annulée ; annulée avant la lecture de la banque : un passage tué en route ne laisse pas l'ancienne"
+  },
+  {
+   "cas": "Base fermée à l'écriture au début du passage : la trace d'hier ne peut pas être annulée",
+   "conforme": true,
+   "resultat": "VFR-4 : base fermée : journal rendu comme avant, « verifie » faux, dit au journal du robot, ancienne trace gardée avec sa date"
+  },
+  {
+   "cas": "Passage dont la réponse porte une erreur (« ok » faux : moteur faux, comparaison ou cabinet en erreur), même identique au précédent",
+   "conforme": true,
+   "resultat": "VFR-2 : cabinet en erreur, premier passage et passage identique : aucune bonne trace"
+  },
+  {
+   "cas": "Source demandée mais pas lue : état des factures absent, en échec, trop lent, ou refusé par le journal (fait sur d'autres liens ou une autre banque, liens de l'année suivante pas rangés) ; nuits de l'année suivante en échec de lecture (erreur avalée aujourd'hui)",
+   "conforme": true,
+   "resultat": "VFR-3 : factures en échec, trop lentes, sur d'autres liens, sans l'année suivante ; nuits de l'année suivante non lues : aucune bonne trace, journal rangé"
+  },
+  {
+   "cas": "Année validée, dont le journal est figé",
+   "conforme": true,
+   "resultat": "essai ajouté à journal-fige-lmnp : ni trace écrite ni annulée, réponse sans « verifie » ; VFR-8 : écran « validée » inchangé"
+  },
+  {
+   "cas": "Trace du même calcul, faite aujourd'hui ou hier (jour de Paris)",
+   "conforme": true,
+   "resultat": "VFR-6 : une seule raison en moins, la fraîcheur ; mêmes nombres ; heure rendue ; VFR-E1 : « Contrôlé en entier le » à 390 et 1440, capture regardée"
+  },
+  {
+   "cas": "Trace absente, d'un autre calcul, d'avant-hier ou plus, datée du futur, ou de forme inconnue",
+   "conforme": true,
+   "resultat": "VFR-7 : douze traces mauvaises : fraîcheur dite non contrôlée, aucune heure"
+  },
+  {
+   "cas": "Trace bonne mais source comparée changée depuis (classement, relevés, liasse, choix, versions du code écrites dans le journal)",
+   "conforme": true,
+   "resultat": "VFR-8 : liasse, relevés, classement et versions du code changés : « à recalculer », aucun nombre"
+  },
+  {
+   "cas": "Une source non comparée à l'ouverture change après le contrôle de la nuit",
+   "conforme": true,
+   "resultat": "VFR-6 et VFR-E1 : l'heure du contrôle est toujours rendue et montrée avec le jugement"
+  },
+  {
+   "cas": "Trace fraîche et plus aucune raison, papiers attendus ou non",
+   "conforme": true,
+   "resultat": "VFR-9, VFR-10 et VFR-E1 : « pret » avec son heure ; phrase datée, aucun bouton ; réponse sans heure refusée"
+  },
+  {
+   "cas": "Plus aucune raison mais lignes du grand livre non comptables (nombre non rendu)",
+   "conforme": true,
+   "resultat": "VFR-9 : lignes non comptées : « bloque », raison à part, sans nombre"
+  },
+  {
+   "cas": "a_jour pas exactement vrai et aucune autre raison",
+   "conforme": true,
+   "resultat": "VFR-9 et essai d'avant gardé : la fraîcheur est ajoutée par le module"
+  },
+  {
+   "cas": "Trace fraîche et raisons restantes, cas réel de 2025 ; 2026 n'est pas calculée la nuit (config/annees-jugees.json) et garde la raison « fraîcheur » sans passage à la main",
+   "conforme": true,
+   "resultat": "VFR-6 : raisons restantes gardées ; 2026 sans trace : cas de VFR-7"
+  },
+  {
+   "cas": "Nuit où le journal n'est pas demandé (étape d'avant en échec, robot arrêté)",
+   "conforme": true,
+   "resultat": "VFR-7 : trace d'avant-hier refusée ; VFR-6 : trace d'hier gardée avec son heure"
+  },
+  {
+   "cas": "Société, dont le calcul ne laisse pas de trace",
+   "conforme": true,
+   "resultat": "Essai d'avant gardé sur une société : fraîcheur dite, aucune lecture ajoutée"
+  },
+  {
+   "cas": "Deux passages en même temps, sur deux serveurs",
+   "conforme": true,
+   "resultat": "VFR-7 : trace d'un autre « calcul » refusée"
+  }
+ ]
+}

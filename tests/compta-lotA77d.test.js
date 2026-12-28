@@ -696,3 +696,52 @@ test('ouverture-lmnp-2 : 129 marqué dans la clé = affectation du 1er janvier (
     assert.ok(!j2.journal.ecritures.some((e) => String(e.source).startsWith('affectation|')), nom); assert.ok(codes(j2).includes('affectation-a-prouver'), nom);
   }
 });
+
+// ── lot valider-fraicheur-1 : trace du contrôle complet (docs/lancements/LOT-valider-fraicheur-1.json) ───────────────────────────
+const DEBUT = '2032-02-05T05:40:00.000Z', FIN = '2032-02-05T05:41:00.000Z', CLE_T = `base-journal-controle:${AN}`;
+const FACTURES = { reponse: { ok: true, etats: {}, doublons: 0 }, valeur: { le: MAJ, sources: { liens: MAJ, banques: [null, MAJ, null] }, suite: true, version: 'x', an: AN, lignes: [], etats: {}, sans_nature: [], autres_natures: {} } };
+/** passage complet : la première heure demandée est celle du début */
+const complet = (b, o = {}) => { let n = 0; return lancer(b, { factures: async () => FACTURES, maintenant: () => (n++ ? FIN : DEBUT), ...o }); };
+const trace = (b) => b.depot.etatLire(CLE_T);
+
+test('VFR-1 : passage complet : trace du calcul rangé, à l\'heure du début ; refait identique : trace nouvelle, les trois clés intactes ; annulée avant tout calcul', async () => {
+  const b = await base(), r = await complet(b), [j] = await lu(b);
+  assert.deepEqual([r.ok, r.deja, r.verifie], [true, false, true]); assert.deepEqual(await trace(b), { an: AN, calcul: j.calcul, le: DEBUT });
+  const ecrits = [], ecrire = b.depot.etatEcrire.bind(b.depot); b.depot.etatEcrire = async (k, v) => { ecrits.push([k, v.calcul]); return ecrire(k, v); };
+  const s = await complet(b); assert.deepEqual([s.deja, s.verifie], [true, true]); assert.deepEqual(ecrits, [[CLE_T, null], [CLE_T, j.calcul]]);
+  assert.doesNotMatch(JSON.stringify(s), new RegExp(j.calcul), 'réponse du robot : jamais l\'empreinte');
+});
+
+test('VFR-2 : trace d\'hier puis passage raté, coupé ou en erreur : plus de bonne trace', async () => {
+  for (const [nom, o] of Object.entries({ 'lecture ratée': { banque: async () => { throw new Error('x'); } }, 'moteur faux': { modules: { journalLmnp: () => ({ erreur: 'x' }) } } })) {
+    const b = await base(); assert.equal((await complet(b)).verifie, true); const r = await complet(b, o);
+    assert.deepEqual([r.ok, r.verifie, (await trace(b)).calcul], [false, false, null], nom);
+  }
+  const b = await base(); await complet(b); let vu; await complet(b, { banque: async () => { vu = (await trace(b)).calcul; throw new Error('coupé'); } }); assert.equal(vu, null, 'annulée avant de lire la banque : un passage tué en route ne laisse pas l\'ancienne');
+  const c = await base(); await complet(c); let n = 0; const r = await complet(c, { banque: async () => { if (!n++) await c.depot.etatEcrire(`base-banque:${AN}`, { maj: FIN, lignes: [] }); return { ok: true, lignes: [...BANQUE, L('BB', S1, 2, '2031-07-01', -10)] }; } });
+  assert.deepEqual([r.code, r.verifie, (await trace(c)).calcul], ['entrees-changees', false, null]);
+  const d = await base({ nFec: 9 }), f = await complet(d); assert.deepEqual([f.code, f.verifie, (await trace(d)).calcul], ['fec-en-erreur', false, null]); const g = await complet(d); assert.deepEqual([g.deja, g.verifie], [true, false], 'même erreur refaite');
+});
+
+test('VFR-3 : factures non demandées : rien d\'écrit de plus ; en échec, trop lentes, refusées par le journal, ou nuits de l\'année suivante non lues : aucune bonne trace', async () => {
+  const b = await base(), r = await lancer(b); assert.equal('verifie' in r, false); assert.equal(await trace(b), null);
+  const V = FACTURES.valeur, cas = { echec: async () => { throw new Error('x'); }, lentes: async () => ({ reponse: { ok: false, code: 'trop-long' }, valeur: null }), 'autres liens': async () => ({ ...FACTURES, valeur: { ...V, sources: { ...V.sources, liens: FIN } } }), 'sans la suite': async () => ({ ...FACTURES, valeur: { ...V, suite: false } }) };
+  for (const [nom, factures] of Object.entries(cas)) { const c = await base(), s = await complet(c, { factures }); assert.deepEqual([s.ok, s.verifie, (await trace(c)).calcul], [true, false, null], nom); }
+  const d = await base(), jeuActif = d.faits.jeuActif.bind(d.faits); const s = await complet(d, { faits: { ...d.faits, jeuActif: async (m, a) => { if (m === 'nuits' && a === AN + 1) throw new Error('x'); return jeuActif(m, a); } } });
+  assert.deepEqual([s.ok, s.verifie], [true, false]);
+});
+
+test('VFR-4 : base fermée à l\'écriture ou trace non écrite : le journal garde son résultat, « verifie » faux et dit au journal du robot ; l\'ancienne trace ne vaut que pour l\'ancien calcul', async () => {
+  const b = await base(); await complet(b); const avant = await trace(b);
+  const r = await complet(b, { porte: async () => { throw new Error('fermée'); } }); assert.deepEqual([r.ok, r.deja, r.verifie], [true, true, false]); assert.deepEqual(await trace(b), avant);
+  const c = await base(), ecrire = c.depot.etatEcrire.bind(c.depot); c.depot.etatEcrire = async (k, v) => { if (k === CLE_T) throw new Error('x'); return ecrire(k, v); };
+  const s = await complet(c); assert.deepEqual([s.ok, s.deja, s.verifie], [true, false, false]); assert.equal(await trace(c), null);
+  assert.ok(messageJournalLmnp({ ...s, factures: undefined }).textes.includes('journal LMNP : contrôle complet non gardé')); assert.equal(messageJournalLmnp({ ...s, factures: undefined }).ecart, false); assert.doesNotMatch(messageJournalLmnp({ ...s, verifie: true, factures: undefined }).textes.join(), /contrôle complet/);
+});
+
+test('VFR-5 : liasse refaite sans que le calcul change : clé des cases réécrite, puis trace', async () => {
+  const b = await base({ liasse: true }), M2 = '2032-01-03T00:00:00.000Z', maintenant = () => MAJ; await complet(b, { maintenant }); // veille de clôture pas encore lue : ses liens changeraient le calcul
+  for (const k of ['base-liasse', 'base-liens', 'base-verdicts']) await b.depot.etatEcrire(`${k}:${AN}`, { ...(await b.depot.etatLire(`${k}:${AN}`)), maj: M2 });
+  const r = await complet(b, { maintenant, factures: async () => ({ ...FACTURES, valeur: { ...FACTURES.valeur, sources: { ...FACTURES.valeur.sources, liens: M2 } } }) }), [j, , c] = await lu(b);
+  assert.deepEqual([r.deja, r.verifie, c.liasse_maj, (await trace(b)).calcul], [true, true, M2, j.calcul]);
+});
