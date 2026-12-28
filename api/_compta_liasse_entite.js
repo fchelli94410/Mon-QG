@@ -18,6 +18,18 @@ import { controleFormat, texteFormat } from '../compta/faits/liasse-format.js';
 import { nomJeuDocuments } from './_compta_faits_documents.js';
 
 /**
+ * Lot FCI-32-5 : « liasse lue » = un seul document rangé et au moins une case ; seule règle, pour la liasse IS (exercice et exercice
+ * précédent) et pour la comparaison de la TVA. Sinon la vraie cause, sans jamais choisir une case.
+ * @param {any} v valeur du jeu « liasse-<e> » (ou null) @returns {{ lue: boolean, raison: string | null }}
+ */
+export function liasseLue(v) {
+  if (!v) return { lue: false, raison: 'jeu liasse-<entité> de l\'exercice absent' };
+  if (!Array.isArray(v.docs) || v.docs.length !== 1) return { lue: false, raison: Array.isArray(v.docs) && v.docs.length > 1 ? 'plusieurs liasses rangées' : 'aucune liasse rangée' };
+  if (!v.cases || !Object.keys(v.cases).length) return { lue: false, raison: 'aucune case lue' };
+  return { lue: true, raison: null };
+}
+
+/**
  * Lot liasse-chelsy-ameliorations-1 : pièces du loyer de l'entité (config/liasse-entite-regles.json › loyers) : clés des jeux
  * « documents-<e>-<entrée> » de l'exercice (fraîcheur) et documents contrôlés { sha, effet } d'un jeu complet. Aucune entrée : rien lu.
  * @param {number} an @param {string} E @param {any} faits @returns {Promise<{ cles: (string | null)[], pieces: { sha: string, effet: string | null }[] | null }>}
@@ -54,12 +66,12 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
   const corrections = { lignes: [...corr.lignes, ...lignesCadreB({ journal, existantes: corr.lignes })] };
   // plaquette lue = une seule plaquette rangée et ses cases présentes ; sinon (aucune, deux) : non lue, ses raisons gardées
   const lv = li && li.valeur ? li.valeur : null;
-  const lue = !!lv && Array.isArray(lv.docs) && lv.docs.length === 1 && !!lv.cases && Object.keys(lv.cases).length > 0;
+  const lue = liasseLue(lv).lue; // lot FCI-32-5 : règle partagée (aussi pour la TVA, api/_compta_faits_tva.js)
   // lot chelsyC2-isb : borne haute du résultat fiscal (impôt nul établi) ; seulement si un réglage od.is_bornes existe
   const borne = cfg.od && cfg.od.is_bornes ? borneIs({ an, cfg, journal, sci: sc && sc.valeur ? sc.valeur : null, sciCle: sc ? sc.cle : null }) : null;
   // lot deficits-is-1 : plaquette de l'exercice précédent (982 = 870 précédente ; 356 : lignes 352 et 370 précédentes) ; même règle « lue »
   const v1 = l1 && l1.valeur ? l1.valeur : null;
-  const lue1 = !!v1 && Array.isArray(v1.docs) && v1.docs.length === 1 && !!v1.cases && Object.keys(v1.cases).length > 0;
+  const lue1 = liasseLue(v1).lue;
   // plaquette lue : jugée case par case (son « a_prouver » ne bloque pas, comme pour la plaquette de l'exercice) ; non lue : ses raisons bloquent
   const n1 = !v1 ? null : lue1 ? { cases: v1.cases, a_prouver: [] } : { cases: {}, a_prouver: Array.isArray(v1.a_prouver) && v1.a_prouver.length ? v1.a_prouver : ['aucune ou plusieurs plaquettes rangées'] };
   // lot liasse-chelsy-ameliorations-1 : pièces du loyer lues et contrôlées (jeux « documents-<e>-<entrée> » complets de l'exercice,
