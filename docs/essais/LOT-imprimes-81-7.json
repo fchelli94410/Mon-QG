@@ -1,0 +1,134 @@
+{
+ "lot": "imprimes-81-7",
+ "code": "25a28e213c43a3c2d1c468e75ecaf2ca74b0af98",
+ "cas": [
+  {
+   "cas": "DAS2-T-SD : 7 cases en config, PDF 01-2027 rangé (2 pages) : totaux des zones 4, 5, 6, 7 et 9 (zone 8 sans total) et les deux cases de feuillet (n° de feuillet, nombre total de feuillets) ; 3 blocs bénéficiaire au verso",
+   "conforme": true,
+   "resultat": "mesuré : hors bloc 7 lus / 7 liste ÉGAL ; 3 blocs 29/29 ÉGAL contre le modèle DAS2-I ; millesime2027 « paru, relu », nombre 7, empreinte de config, différences vides (IMP81-7 vert)"
+  },
+  {
+   "cas": "DAS2-I : 29 cases, 6 blocs bénéficiaire répétés (même modèle listé une fois)",
+   "conforme": true,
+   "resultat": "mesuré bloc par bloc : 6 × 29/29 ÉGAL, k = 6 dans la ligne ; « paru, relu », nombre 29, différences vides"
+  },
+  {
+   "cas": "Verso du DAS2-T-SD : 3 blocs bénéficiaire listés dans DAS2-I (« listés là-bas »)",
+   "conforme": true,
+   "resultat": "verso du DAS2-T : 3 blocs comparés au modèle DAS2-I, ni comptés deux fois ni oubliés (ligne « DAS2-T-SD p.2 bloc 1 à 3 »)"
+  },
+  {
+   "cas": "Codes imprimés lus sur le PDF (NP, DN, RS, AR…) absents de la liste",
+   "conforme": true,
+   "resultat": "aucun code hors liste : la comparaison est par cadres dessinés, sortie « TOUT ÉGAL » ; aucune exception ajoutée (script inchangé, empreinte f43e6d9e…f5b6)"
+  },
+  {
+   "cas": "PDF DAS2 rangé sous un nom « 2026 - … »",
+   "conforme": true,
+   "resultat": "édition prise en config « 01-2027 » (aussi imprimée sur le PDF) ; le nom du fichier n'est pas lu"
+  },
+  {
+   "cas": "Autres imprimés de la liste lue (2031, 2033-A à G, 2042 et annexes, 2044, 2065, 2065-bis, 2572-SD, 2777-SD, 3310-CA3-SD, 2086, 3916, 3916-bis, DRI)",
+   "conforme": true,
+   "resultat": "22 imprimés « en attente : parution non vérifiable », raison d'accès (proxy 403) + maintenance citée de 81-reste.md, date 28/12/2026 ; 2777-SD avec sa raison précisée"
+  },
+  {
+   "cas": "Clé de millesime2027 hors de la liste lue",
+   "conforme": true,
+   "resultat": "essai sur copie « clé inventée » : IMP81-7 rouge"
+  },
+  {
+   "cas": "DAS2 mis « en attente » alors que son édition lue est 01-2027",
+   "conforme": true,
+   "resultat": "essai sur copie « édition 2027 mise en attente » : IMP81-7 rouge"
+  },
+  {
+   "cas": "DAS2 « paru, relu » avec nombre ou empreinte différents de imprimes[n]",
+   "conforme": true,
+   "resultat": "essais sur copies « nombre différent » et « empreinte différente » : IMP81-7 rouge"
+  },
+  {
+   "cas": "Liste lue vide ou mesures-2026 absent",
+   "conforme": true,
+   "resultat": "essai « liste lue vide » : erreur « liste lue vide » ; bloc absent : rouge"
+  },
+  {
+   "cas": "Lettre imprimée sur le trait d'une case (« M » de la zone 7, dernier bloc du verso du DAS2-T)",
+   "conforme": true,
+   "resultat": "règle générale (1) du script : la cellule est un libellé ; bloc 3 du verso DAS2-T 29/29 ÉGAL ; aucune exception"
+  },
+  {
+   "cas": "Peignes (date de naissance, code postal, SIRET) découpés en cellules de 12 à 20 points",
+   "conforme": true,
+   "resultat": "règle générale (2) : un peigne = une case ; blocs 29/29 ÉGAL"
+  },
+  {
+   "cas": "DAS2 « paru, relu » avec une ligne_controle en écarts et differences vide",
+   "conforme": true,
+   "resultat": "essai sur copie « ligne en écarts, différences vides » : IMP81-7 rouge"
+  },
+  {
+   "cas": "DAS2 « paru, relu » avec une ligne « ÉGAL » et differences non vide",
+   "conforme": true,
+   "resultat": "essai sur copie « ligne ÉGAL avec différences » : IMP81-7 rouge"
+  },
+  {
+   "cas": "2561 rangé imprimé « 2026 », SIRET demandé au 31-12-2025 et au 31-12-2026",
+   "conforme": true,
+   "resultat": "2561, 2561 bis, 2561 ter « paru, relu » avec les lignes 85/85 + 31/31, 94/94 + 21/21, 34/34 « TOUT ÉGAL » et différences vides ; raison citant « N° SIRET au 31-12-2026 » et la notice"
+  }
+ ],
+ "controle_cases": {
+  "commande": "python3 -I controle-cases.py <dossier imprimes-2026> config/imprimes-2026.json config/cases-2042.json",
+  "empreinte_script": "f43e6d9eb6120fa7f3b1ce28cad0e11da9309c54dd02bda3ed93f4c71f26f5b6",
+  "sortie": [
+   "2065 : statut impossible",
+   "2086 : statut en attente : PDF non téléchargé",
+   "3916 : statut en attente : PDF non téléchargé",
+   "3916-bis : statut en attente : PDF non téléchargé",
+   "DRI : statut en attente : PDF non téléchargé",
+   "2572 codes : lus 64 liste 64 manquent {} en trop {}",
+   "2572 lignes : lus 79 liste 79 manquent {} en trop {}",
+   "2561 codes : lus 85 liste 85 manquent {} en trop {}",
+   "2561 renvois : lus 31 liste 31 manquent {} en trop {}",
+   "2561 bis codes : lus 94 liste 94 manquent {} en trop {}",
+   "2561 bis renvois : lus 21 liste 21 manquent {} en trop {}",
+   "2561 ter champs : lus 34 liste 34 manquent {} en trop {}",
+   "2777 champs p. 2 à 4 : lus 204 liste 204 manquent {} en trop {}",
+   "2777 codes : lus 80 liste 80 manquent {} en trop {}",
+   "2042 : lus 205 liste 205 manquent {} en trop {}",
+   "2042 C : lus 202 liste 202 manquent {} en trop {}",
+   "2042 C PRO : lus 387 liste 387 manquent {} en trop {}",
+   "2042 RICI : lus 485 liste 485 manquent {} en trop {}",
+   "2044 dessin : cases mesurées 373",
+   "2044 cases dessinées : lus 373 liste 373 manquent {} en trop {}",
+   "2033-F dessin : cases mesurées 87",
+   "2033-F cases dessinées : lus 87 liste 87 manquent {} en trop {}",
+   "2033-G dessin : cases mesurées 83",
+   "2033-G cases dessinées : lus 83 liste 83 manquent {} en trop {}",
+   "2065-bis dessin : cases mesurées 87",
+   "2065-bis cases dessinées : lus 87 liste 87 manquent {} en trop {}",
+   "2044 codes : lus 64 liste 64 manquent {} en trop {}",
+   "2033-F codes : lus 6 liste 6 manquent {} en trop {}",
+   "2033-G codes : lus 1 liste 1 manquent {} en trop {}",
+   "DAS2-I blocs bénéficiaire lus (titres imprimés) k = 6",
+   "DAS2-I p.1 bloc 1 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {}",
+   "DAS2-I p.1 bloc 2 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {}",
+   "DAS2-I p.1 bloc 3 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {}",
+   "DAS2-I p.2 bloc 1 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {}",
+   "DAS2-I p.2 bloc 2 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {}",
+   "DAS2-I p.2 bloc 3 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {}",
+   "DAS2-I cadres exclus par leur titre imprimé : {}",
+   "DAS2-I hors bloc : {'feuillets': 2} (n° de feuillet : exclu, mêmes cases que le DAS2-T-SD, voir sa liste)",
+   "DAS2-T-SD blocs bénéficiaire lus (titres imprimés) k = 3",
+   "DAS2-T-SD p.2 bloc 1 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {}",
+   "DAS2-T-SD p.2 bloc 2 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {}",
+   "DAS2-T-SD p.2 bloc 3 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {}",
+   "DAS2-T-SD cadres exclus par leur titre imprimé : {\"identification de l'établissement déclarant\": 13, 'établissement déposant': 8, 'personne à contacter': 5}",
+   "DAS2-T-SD hors bloc (totaux, feuillets) : lus 7 liste 7 manquent {} en trop {}",
+   "TOUT ÉGAL"
+  ],
+  "identique_a": "reperes-81-7-das2.txt (diff vide)"
+ },
+ "npm": "11 239 tests, 0 échec, 252 sautés"
+}

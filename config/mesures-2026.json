@@ -164,7 +164,11 @@
         ],
         "nombre": 337,
         "version": "liasse-cases-2026-v4",
-        "statut": "même imprimé 2033 que la liasse IS (annexes 2033 A à G des services BIC/RSI et IS/RSI, même numéro CERFA que config/liasse-cases.json) ; liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; lignes propres à l'IS imprimées mais sans objet pour le LMNP ; 2033-F et G hors liste : à écrire à l'étape 81"
+        "statut": "même imprimé 2033 que la liasse IS (annexes 2033 A à G des services BIC/RSI et IS/RSI, même numéro CERFA que config/liasse-cases.json) ; liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; lignes propres à l'IS imprimées mais sans objet pour le LMNP ; 2033-F et G : listes de l'étape 81 dans config/imprimes-2026.json",
+        "listes_etape_81": [
+          "2033-F",
+          "2033-G"
+        ]
       }
     },
     {
@@ -235,7 +239,11 @@
           "2065"
         ],
         "nombre": 23,
-        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; 2065 = cadre C seulement ; le reste et la 2065-bis : listes à écrire à l'étape 81"
+        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; 2065 = cadre C seulement ; 2065-bis : liste de l'étape 81 dans config/imprimes-2026.json ; reste de la page 1 : « impossible », statuts_81",
+        "listes_etape_81": [
+          "2065",
+          "2065-bis"
+        ]
       }
     },
     {
@@ -259,7 +267,11 @@
           "2033-E"
         ],
         "nombre": 337,
-        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; 2033-F et G hors liste : à écrire à l'étape 81"
+        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; 2033-F et G : listes de l'étape 81 dans config/imprimes-2026.json",
+        "listes_etape_81": [
+          "2033-F",
+          "2033-G"
+        ]
       }
     },
     {
@@ -393,7 +405,11 @@
           "2065"
         ],
         "nombre": 23,
-        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; 2065 = cadre C seulement ; le reste et la 2065-bis : listes à écrire à l'étape 81"
+        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; 2065 = cadre C seulement ; 2065-bis : liste de l'étape 81 dans config/imprimes-2026.json ; reste de la page 1 : « impossible », statuts_81",
+        "listes_etape_81": [
+          "2065",
+          "2065-bis"
+        ]
       }
     },
     {
@@ -417,7 +433,11 @@
           "2033-E"
         ],
         "nombre": 337,
-        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; 2033-F et G hors liste : à écrire à l'étape 81"
+        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; 2033-F et G : listes de l'étape 81 dans config/imprimes-2026.json",
+        "listes_etape_81": [
+          "2033-F",
+          "2033-G"
+        ]
       }
     },
     {
@@ -582,7 +602,14 @@
         "nombre": 1279,
         "version": "cases-2042-2026-v1",
         "empreinte": "nnedmfidimccincekkcjfnfbanegjdjcnchjejepdbejbgdimnflkclibkdakfai",
-        "statut": "modèle 2026 (revenus 2025), à revoir au millésime 2027 ; cases à code seulement ; 2044, 2086, 3916, 3916-bis et DRI : listes pas écrites, étape 81"
+        "statut": "modèle 2026 (revenus 2025), à revoir au millésime 2027 ; cases à code seulement ; 2044 : liste de l'étape 81 dans config/imprimes-2026.json ; 2086, 3916, 3916-bis et DRI : statut de l'étape 81 (statuts_81)",
+        "listes_etape_81": [
+          "2044",
+          "2086",
+          "3916",
+          "3916-bis",
+          "DRI"
+        ]
       }
     }
   ],
@@ -617,15 +644,15 @@
     },
     {
       "formulaire": "2044",
-      "raison": "annexe de la 2042 (revenus fonciers), déposée avec elle ; liste des cases pas écrite : étape 81, avant la 47"
+      "raison": "annexe de la 2042 (revenus fonciers), déposée avec elle ; liste ou statut de l'étape 81 : config/imprimes-2026.json"
     },
     {
       "formulaire": "DRI",
-      "raison": "annexe de la 2042 (revenus de dirigeant), déposée avec elle ; échéances au calendrier : revenus-2026 et revenus-gerant-fci-2026 ; liste des cases pas écrite : étape 81, avant la 47"
+      "raison": "annexe de la 2042 (revenus de dirigeant), déposée avec elle ; échéances au calendrier : revenus-2026 et revenus-gerant-fci-2026 ; liste ou statut de l'étape 81 : config/imprimes-2026.json"
     },
     {
       "formulaire": "3916",
-      "raison": "annexe de la 2042 (comptes à l'étranger, 3916-bis comprise), déposée avec elle ; liste des cases pas écrite : étape 81, avant la 47"
+      "raison": "annexe de la 2042 (comptes à l'étranger, 3916-bis comprise), déposée avec elle ; liste ou statut de l'étape 81 : config/imprimes-2026.json"
     }
   ],
   "horsLot": {
