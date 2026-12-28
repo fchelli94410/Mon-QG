@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { idCompte } from './dettes-cloture.js';
 import { est408 } from './extournes-ouverture.js';
 import { dateOk } from './ligne-fec.js';
+import { cleDe, coherent, unitesDe } from './unites-classement.js';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const R = req('../../config/journal-entites.json').lmnp.dettes_reglees;
@@ -38,7 +39,7 @@ export function dettesEcrites({ an, ecritures, dettes }) {
 /** liste de l'année d'avant : 'aucune' (année que l'appli ne tient pas), 'non-lue' (absente d'une année tenue, illisible, à recalculer ou d'avant ce lot)
  * ou 'lue' @param {any} cases @param {boolean} [tenue] l'année d'avant est tenue par l'appli */
 export function listeDAvant(cases, tenue = false) {
-  if (!tenue && (cases === null || cases === undefined)) return { etat: 'aucune', dettes: [], sha: null };
+  if (!tenue && !(cases || {}).dettes_fin) return { etat: 'aucune', dettes: [], sha: null };
   const l = (cases || {}).dettes_fin, ok = !!l && !!cases.calcul && Array.isArray(l) && l.every((d) => d && typeof d.source === 'string' && typeof d.cle === 'string' && compte(d.compte) && compte(d.charge) && centimes(d.montant)
     && (d.paiement === null || (!!d.paiement && dateOk(d.paiement.date) && typeof d.paiement.compte === 'string'))) && new Set(l.map((d) => d.source)).size === l.length;
   return { etat: ok ? 'lue' : 'non-lue', dettes: ok ? l : [], sha: createHash('sha256').update(JSON.stringify(ok ? l : null)).digest('hex') };
@@ -48,28 +49,29 @@ export function listeDAvant(cases, tenue = false) {
 const total401 = (/** @type {any[]} */ ouv) => nette(ouv, (l) => /^401/.test(String(l.compte)));
 
 /**
- * @param {{ an: number, avant: { etat: string, dettes: any[] }, banque: any[] | null, classement: any[] | null, verdicts: any, ouvertures: any[] | null, extournes: { od: any[], comptes: any[] } }} e
- *   an : exercice du paiement ; verdicts : jeu lu (parLigne) ; extournes : résultat de extournes-ouverture.js
+ * @param {{ an: number, avant: { etat: string, dettes: any[] }, banque: any[] | null, classement: any[] | null, verdicts: any, ouvertures: any[] | null, extournes: { od: any[], comptes: any[] }, regles: any[] }} e
+ *   an : exercice du paiement ; verdicts : jeu lu (parLigne) ; extournes : résultat de extournes-ouverture.js ;
+ *   regles : règles du classement, pour ne croire une ligne « classée en charge » que si le journal l'y écrira
  * @returns {{ etat: string, lignes: Map<string, any>, attente: Map<string, string>, doutes: Map<string, string>, montants: number[], dettes: any[], jusquau: string }}
  *   lignes : id d'unité → { compte, raison, sort } ; attente : unités qui ne peuvent pas devenir une charge ; doutes : unités qui gardent leur sort, à prouver
  */
-export function dettesReglees({ an, avant, banque, classement, verdicts, ouvertures, extournes }) {
-  const debut = `${an}-01-01`, fin = `${an}-${R.fenetre}`, ouv = ouvertures || [], ls = (banque || []).filter(Boolean), us = (classement || []).filter((u) => u && u.id && Number.isInteger(u.montant) && dateOk(u.date));
+export function dettesReglees({ an, avant, banque, classement, verdicts, ouvertures, extournes, regles }) {
+  const debut = `${an}-01-01`, fin = `${an}-${R.fenetre}`, ouv = ouvertures || [], ls = [...new Map((banque || []).filter(Boolean).map((l) => [JSON.stringify([cleDe(l), l.date, l.montant, l.libelle]), l])).values()], us = (classement || []).filter((u) => u && u.id && Number.isInteger(u.montant) && dateOk(u.date));
   /** @type {Map<string, any>} */ const lignes = new Map(), attente = new Map(), doutes = new Map(), /** @type {any[]} */ dettes = [];
   const rendu = { etat: avant.etat, lignes, attente, doutes, montants: /** @type {number[]} */ ([]), dettes, jusquau: fin };
   if (avant.etat !== 'lue') return rendu;
   const du408 = nette(ouv, (l) => est408(String(l.compte))), extournees = !extournes.comptes.some((c) => c.cause);
   const ecritures408 = extournes.od.map((o) => ({ source: String(o.source), montant: -nette(o.lignes, (l) => est408(String(l.compte))), charges: o.lignes.filter((/** @type {any} */ l) => l.credit > 0).map((/** @type {any} */ l) => String(l.compte)) }));
-  const idDe = (/** @type {any} */ l) => `${l.compte}|${l.releve}|${l.rang}`;
+  const reglesParId = new Map(regles.map((r) => [r.id, r]));
+  /** unité entière que le journal écrira pour cette ligne, ou null : imprimée avec un seul contenu, classement égal à l'imprimé @param {any} l */
+  const uniteDe = (l) => (ls.filter((x) => cleDe(x) === cleDe(l)).length === 1 ? unitesDe(l, us.filter((u) => String(u.id).replace(/#\d+$/, '') === cleDe(l))).entiere || null : null);
   const trouvees = avant.dettes.map((d) => (d.paiement ? ls.filter((l) => l.date === d.paiement.date && l.montant === -d.montant && idCompte(l.compte) === idCompte(d.paiement.compte)) : []));
-  const paiements = new Set(trouvees.flat().map((l) => `${idDe(l)}#0`));
-  /** ligne imprimée une seule fois : deux contenus pour un identifiant, le journal ne l'écrit pas @param {string} id */
-  const lisible = (id) => ls.filter((l) => idDe(l) === id).length === 1;
+  const paiements = new Set(trouvees.flat().map((l) => `${cleDe(l)}#0`));
   /** crédit du même montant sur le même compte dans les jours qui suivent : paiement rejeté ou rendu @param {any} l ligne ou unité */
   const rendue = (l) => ls.find((x) => x.montant === -l.montant && x.compte === l.compte && x.date >= l.date && x.date <= plus(l.date, CFG_RECUL)) || null;
   /** ligne entière classée dans une charge, sans facture reportée (le journal l'enverrait au compte d'attente), jamais rendue. Reliée à une pièce : son compte
    * n'est pas encore jugé, elle ne prouve rien @param {any} u */
-  const paieUneCharge = (u) => u.statut === 'classee' && /#0$/.test(String(u.id)) && !u.date_achat && u.journal_ok !== false && enCharge(u.pcg) && lisible(String(u.id).replace(/#0$/, '')) && !rendue(u) && !!verdicts && !!verdicts.ok
+  const paieUneCharge = (u) => ls.some((l) => uniteDe(l) === u) && coherent(u, reglesParId.get(u.regle)) && !u.date_achat && enCharge(u.pcg) && !rendue(u) && !!verdicts && !!verdicts.ok
     && !(verdicts.parLigne.get(String(u.id)) || []).some((/** @type {any} */ v) => Array.isArray(v.reportees) && v.reportees.length);
   /** une écriture 408 est une autre facture : un seul débit de charge de l'exercice à son montant exact, qui n'est qu'à elle ; ce débit, ou null
    * @param {any} o @param {any} d @returns {string | null} */
@@ -79,11 +81,11 @@ export function dettesReglees({ an, avant, banque, classement, verdicts, ouvertu
   };
   /** paiement de chaque dette, ou pourquoi il n'est pas sûr */
   const juges = avant.dettes.map((d, i) => {
-    const t = trouvees[i], l = t.length === 1 ? t[0] : null, id = l ? `${idDe(l)}#0` : null, g = l ? us.filter((u) => String(u.id).replace(/#\d+$/, '') === idDe(l)) : [];
+    const t = trouvees[i], l = t.length === 1 ? t[0] : null, u = l ? uniteDe(l) : null, id = u ? String(u.id) : null;
     const rejet = t.map(rendue).find(Boolean) || null;
-    const vs = id && verdicts && verdicts.ok ? verdicts.parLigne.get(id) || [] : [], pieces = vs.flatMap((/** @type {any} */ v) => [...(Array.isArray(v.pieces) ? v.pieces : []), ...(Array.isArray(v.reportees) ? v.reportees : [])]).concat(g.length && Array.isArray(g[0].pieces) ? g[0].pieces : []).map(String);
-    const refus = !t.length ? R.introuvable : t.length > 1 ? R.plusieurs : avant.dettes.some((x, j) => j !== i && trouvees[j].includes(l)) ? R.partage : g.length !== 1 || String(g[0].id) !== id || g[0].journal_ok === false || !lisible(idDe(/** @type {any} */ (l))) ? R.detail
-      : !verdicts || !verdicts.ok ? R.pieces_non_lues : g[0].statut === 'annulee' || rejet ? R.rejet : pieces.some((c) => c !== d.cle) ? R.autre_piece : null;
+    const vs = id && verdicts && verdicts.ok ? verdicts.parLigne.get(id) || [] : [], pieces = vs.flatMap((/** @type {any} */ v) => [...(Array.isArray(v.pieces) ? v.pieces : []), ...(Array.isArray(v.reportees) ? v.reportees : [])]).concat(u && Array.isArray(u.pieces) ? u.pieces : []).map(String);
+    const refus = !t.length ? R.introuvable : t.length > 1 ? R.plusieurs : avant.dettes.some((x, j) => j !== i && trouvees[j].includes(l)) ? R.partage : !u ? R.detail
+      : !verdicts || !verdicts.ok ? R.pieces_non_lues : u.statut === 'annulee' || rejet ? R.rejet : pieces.some((c) => c !== d.cle) ? R.autre_piece : null;
     return { t, id, rejet, refus, sur: !!id && !refus };
   });
   /** un 408 ne répond qu'une fois : ce qu'une dette en a pris n'est plus là pour les autres. Servies d'abord : les dettes au paiement
@@ -106,13 +108,13 @@ export function dettesReglees({ an, avant, banque, classement, verdicts, ouvertu
     }
     if (id && !refus && (du408 < d.montant || extournees)) {
       const estime = inconnues.some((o) => o.charges.some((/** @type {string} */ c) => c.slice(0, 3) === d.charge.slice(0, 3)));
-      const raison = [R.reglee, contenus >= d.montant ? R.departager : estime ? R.estime : total401(ouv) < avant.dettes.reduce((s, x) => s + x.montant, 0) ? R.ouverture_sans : R.ouverture_a_lettrer, ecarte].filter(Boolean).join(' ; ');
+      const raison = [R.reglee, contenus >= d.montant ? R.departager : estime ? R.estime : !ouvertures ? R.ouverture_non_lue : total401(ouv) < avant.dettes.reduce((s, x) => s + x.montant, 0) ? R.ouverture_sans : R.ouverture_a_lettrer, ecarte].filter(Boolean).join(' ; ');
       lignes.set(id, { compte: d.compte, raison, sort: 'reglee' });
       return noter('reglee', raison);
     }
     const raison = `${R.non_reglee} : ${refus || R.ouvert_408}`, bout = rejet && plus(rejet.date, R.apres_rejet) > fin ? plus(rejet.date, R.apres_rejet) : fin;
     for (const u of candidates(bout)) attente.set(String(u.id), raison);
-    if (rejet) for (const u of us) if (u.montant === d.montant && String(u.id).replace(/#\d+$/, '') === idDe(rejet)) attente.set(String(u.id), raison);
+    if (rejet) for (const u of us) if (u.montant === d.montant && String(u.id).replace(/#\d+$/, '') === cleDe(rejet)) attente.set(String(u.id), raison);
     noter('non-reglee', raison);
   });
   // dettes au paiement non sûr et de même montant : on ne sait pas quelle ligne est à laquelle, aucune ne garde sa charge

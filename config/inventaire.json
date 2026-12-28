@@ -628,6 +628,7 @@
   "compta/preuves/charges-avance.js": "moteur",
   "compta/preuves/dettes-cloture.js": "moteur",
   "compta/preuves/dettes-reglees.js": "moteur",
+  "compta/preuves/unites-classement.js": "moteur",
   "compta/preuves/classement.js": "moteur",
   "compta/preuves/classement.mjs": "moteur",
   "compta/preuves/completude.js": "moteur",

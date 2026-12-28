@@ -14,6 +14,9 @@ import { signatureFinLmnp } from '../compta/preuves/fin-lmnp.js';
 import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 import { ecrituresConciergerie } from '../compta/preuves/journal-conciergerie.js';
 import { cleOuverture, empreinteOuverture } from '../compta/preuves/ouverture-lue.js';
+import { ecrituresGerants } from '../compta/preuves/journal-gerants.js';
+import { VERSION_GERANT } from '../compta/faits/gerant.js';
+import { BIENS, GERANT } from './aide-gerant-solde.js';
 import { extournesOuverture } from '../compta/preuves/extournes-ouverture.js';
 import { VERSION_DETTES_REGLEES, dettesEcrites, dettesReglees, listeDAvant } from '../compta/preuves/dettes-reglees.js';
 
@@ -38,7 +41,7 @@ function monde({ dettes = [dette()], avant = lue(dettes), lignes = [['SG', JAN, 
   const ouvertures = [...ouv, ...(a408.length ? [O('213000', -a408.reduce((s, x) => s + x[1], 0)), O('408100', a408.reduce((s, x) => s + x[1], 0))] : [])];
   const extournes = extournesOuverture({ an: AN, faits: extourne ? fnp(a408) : null, ouvertures, journauxOuverture: JO });
   if (verdicts === undefined) verdicts = { ok: true, parLigne: new Map(Object.entries(pieces).map(([i, p]) => [classement[i].id, [{ ligne: classement[i].id, verdict: 'reliee', pieces: p }]])) };
-  const r = dettesReglees({ an: AN, avant, banque, classement, verdicts, ouvertures, extournes });
+  const r = dettesReglees({ an: AN, avant, banque, classement, verdicts, ouvertures, extournes, regles: REGLES });
   const j = journalLmnp({ an: AN, banque, classement, cfgClassement: CFGC, cfg: CFG, verdicts, od: [], odExtournes: extournes.od, ouvertures, biensQuotePart: [], pieces: [], biensConnus: [], dettesAvant: avant.etat === 'aucune' ? null : r, ...e });
   assert.equal(j.erreur, undefined);
   const contre = (i) => { const x = j.ecritures.find((y) => y.source === `${banque[i].compte}|r|${i + 1}` || y.source === classement[i].id || String(y.piece) === classement[i].id); assert.ok(x, `écriture de la ligne ${i}`); return x.lignes.find((y) => !/^512/.test(y.compte)); };
@@ -150,7 +153,7 @@ test('troisième relecture : une dette au paiement non sûr ne prend jamais la p
 test('cas 10 : compte de banque nommé autrement reconnu ; ligne absente ou autre compte : paiement non retrouvé', () => {
   assert.equal(monde({ dettes: [dette({ paiement: { date: JAN, compte: 'SG' } })] }).contre(0).compte, FRS);
   for (const [lignes, dettes] of [[[['CA', JAN, -M, 'charge']], [dette()]], [[['SG', `${AN}-01-20`, -M, 'charge']], [dette()]], [[['SG', JAN, -M, 'charge']], [dette({ paiement: null })]]]) { const m = monde({ lignes, dettes }); attente(m, 0, T.introuvable); assert.equal(m.solde(FRS), -M); }
-  const detail = monde({ lignes: [['SG', JAN, -M, 'charge']], dettes: [dette()] }), vide = dettesReglees({ an: AN, avant: lue([dette()]), banque: [L('SG', 1, JAN, -M)], classement: [], verdicts: { ok: true, parLigne: new Map() }, ouvertures: OUV, extournes: { od: [], comptes: [] } });
+  const detail = monde({ lignes: [['SG', JAN, -M, 'charge']], dettes: [dette()] }), vide = dettesReglees({ an: AN, avant: lue([dette()]), banque: [L('SG', 1, JAN, -M)], classement: [], verdicts: { ok: true, parLigne: new Map() }, ouvertures: OUV, extournes: { od: [], comptes: [] }, regles: REGLES });
   assert.equal(detail.r.dettes[0].sort, 'reglee'); assert.ok(vide.dettes[0].raison.includes(T.detail));
 });
 
@@ -161,7 +164,7 @@ test('cas 11 : conciergerie : la ligne de la dette n\'est jamais le paiement de 
     const lignes = [{ doc, faits: [], bien: 'courbevoie', periode: `${AN}-01`, date, montants: { ttc: M }, montant: M }], piece = { cle: 'g1#1', empreinte_fichier: '1'.repeat(64), domaine: 'lmnp', type: 'facture', theme: 'conciergerie', bien: 'courbevoie', bien_du_dossier: 'courbevoie', vendeur: 'CLEERZ', nom: 'x.pdf', remarque: 'conciergerie', date, montant: M, montant_verifie: true, devise: null, periode_du: null, periode_au: null };
     return ecrituresConciergerie({ an: AN, comptes: { [ID]: C467 }, comptesPieces: LMNP.comptes_pieces, biensConnus: [{ id: 'courbevoie', nom: 'Courbevoie', type: 'bien' }], biensQuotePart: [], jeux: { [ID]: { cle: 'k', valeur: { version_code: 'cleerz-v1', lignes, docs: [{ id: 'g1', doc }], a_prouver: [] } } }, od: [], classement, banque, pieces: [piece], piecesReliees: [], ouvertures: OUV, dettesAvant }).familles[0];
   };
-  const classement = banque.map((l) => ({ id: `SG|r|${l.rang}#0`, compte: 'SG', date: l.date, montant: l.montant, pcg: null })), regle = (dettes, a408 = []) => dettesReglees({ an: AN, avant: lue(dettes), banque, classement, verdicts: { ok: true, parLigne: new Map() }, ouvertures: [...OUV, ...a408], extournes: { od: a408.length ? [{ source: 'x', lignes: [{ compte: '408100', debit: M, credit: 0 }, { compte: HON, debit: 0, credit: M }] }] : [], comptes: [] } });
+  const classement = banque.map((l) => ({ id: `SG|r|${l.rang}#0`, compte: 'SG', date: l.date, montant: l.montant, pcg: null, statut: 'classee', journal_ok: true })), regle = (dettes, a408 = []) => dettesReglees({ an: AN, avant: lue(dettes), banque, classement, verdicts: { ok: true, parLigne: new Map() }, ouvertures: [...OUV, ...a408], extournes: { od: a408.length ? [{ source: 'x', lignes: [{ compte: '408100', debit: M, credit: 0 }, { compte: HON, debit: 0, credit: M }] }] : [], comptes: [] }, regles: REGLES });
   assert.equal(joue(null).factures_sans_paiement.length, 1); // deux débits possibles : ambigu sans ce lot
   const f = joue(regle([dette()])); assert.deepEqual([f.factures_sans_paiement.length, f.paiements_sans_facture.length, f.attendu], [0, 0, 0]);
   // au compte de charge (408 à départager), classée en charge : la famille reste ouverte
@@ -169,6 +172,8 @@ test('cas 11 : conciergerie : la ligne de la dette n\'est jamais le paiement de 
   assert.equal(joue(null, { pcg: HON, type: 'lmnp' }).etat, 'refusee');
   // dette non réglée : candidates jamais rapprochées, listées
   const g = joue(regle([dette({ paiement: null })])); assert.equal(g.factures_sans_paiement.length, 1); assert.equal(g.paiements_sans_facture.length, 2);
+  // un seul débit possible, candidat d'une dette non réglée : rapproché sans ce lot, jamais avec lui
+  banque.pop(); classement.pop(); assert.equal(joue(null).factures_sans_paiement.length, 0); const seul = joue(regle([dette({ paiement: null })])); assert.equal(seul.factures_sans_paiement.length, 1); assert.equal(seul.paiements_sans_facture.length, 1);
 });
 
 test('cas 12 : choix « sans justificatif » refusé sur la ligne de la dette, et sur une candidate non réglée', () => {
@@ -199,22 +204,28 @@ test('cas 19 : le journal n\'écrit pas les extournes reçues : aucune ligne d\'
 });
 
 test('cas 20 : ligne de banque imprimée deux fois avec deux contenus, ou dite illisible : ne règle rien, ne prouve aucun 408', () => {
-  const l = L('SG', 1, JAN, -M), g = (banque, a408 = [], x = {}, plus = []) => dettesReglees({ an: AN, avant: lue([dette()]), banque, classement: [C(l, 'inter', x), ...plus], verdicts: { ok: true, parLigne: new Map() }, ouvertures: [...OUV, ...a408.map((a) => O('408100', a[1]))], extournes: extournesOuverture({ an: AN, faits: fnp(a408), ouvertures: a408.map((a) => O('408100', a[1])), journauxOuverture: JO }) });
+  const l = L('SG', 1, JAN, -M), g = (banque, a408 = [], x = {}, plus = []) => dettesReglees({ an: AN, avant: lue([dette()]), banque, classement: [C(l, 'inter', x), ...plus], verdicts: { ok: true, parLigne: new Map() }, ouvertures: [...OUV, ...a408.map((a) => O('408100', a[1]))], extournes: extournesOuverture({ an: AN, faits: fnp(a408), ouvertures: a408.map((a) => O('408100', a[1])), journauxOuverture: JO }), regles: REGLES });
   assert.equal(g([l]).dettes[0].sort, 'reglee');
-  for (const d of [g([l, { ...l, montant: -1 }]), g([l], [], { journal_ok: false })]) { assert.equal(d.dettes[0].sort, 'non-reglee'); assert.ok(d.dettes[0].raison.includes(T.detail)); assert.equal(d.lignes.size, 0); }
+  for (const d of [g([l, { ...l, montant: -1 }]), g([l], [], { journal_ok: false }), g([l], [], { montant: -M + 1 }), g([l], [], { date: `${AN}-01-20` }), g([l], [], { compte: 'CA' }), g([l], [], { journal_ok: undefined })]) { assert.equal(d.dettes[0].sort, 'non-reglee'); assert.ok(d.dettes[0].raison.includes(T.detail)); assert.equal(d.lignes.size, 0); }
   const h = L('CA', 2, `${AN}-04-20`, -9000), a = [['622600', 9000]], paie = [C(h, 'charge')]; assert.equal(g([l, h], a, {}, paie).dettes[0].sort, 'reglee'); assert.equal(g([l, h, { ...h, montant: -5 }], a, {}, paie).dettes[0].sort, 'a-departager');
+  for (const x of [{ date: `${AN}-04-21` }, { regle: 'perso' }, { pcg: '622600' }]) assert.equal(g([l, h], a, {}, [C(h, 'charge', x)]).dettes[0].sort, 'a-departager'); // le journal mettrait cette ligne au compte d'attente
+  assert.equal(g([l, { ...l }]).dettes[0].sort, 'reglee'); // imprimée deux fois à l'identique : une seule ligne
+  const nue = dettesReglees({ an: AN, avant: lue([dette()]), banque: [l], classement: [C(l, 'inter')], verdicts: { ok: true, parLigne: new Map() }, ouvertures: null, extournes: { od: [], comptes: [] }, regles: REGLES }).dettes[0]; assert.ok(nue.raison.includes(T.ouverture_non_lue)); assert.ok(!nue.raison.includes(T.ouverture_sans));
 });
 
 test('garde-fous : le 408 au montant exact va à sa dette ; le paiement d\'une dette ne prouve pas un 408 ; une ligne réglée n\'est jamais remise en attente', () => {
   const m = monde({ dettes: [dette({ montant: 8000 }), F2(3000)], a408: [[HON, 3000], ['614000', 5000]], lignes: [['SG', JAN, -8000, 'inter'], ['SG', `${AN}-01-25`, -3000, 'inter']] }); assert.deepEqual(SORTS(m), ['reglee', 'a-departager']); // la plus grande n'aurait laissé aucun 408
+  const g = monde({ dettes: [dette({ montant: 3000 }), F2(M)], a408: [[HON, M + 1000]], lignes: [['SG', JAN, -3000, 'inter'], ['SG', `${AN}-01-25`, -M, 'inter']] }); assert.deepEqual(SORTS(g), ['reglee', 'a-departager']); // sans montant égal : la plus grande d'abord
+  // part d'un prélèvement de carte, candidate d'une dette non réglée : compte d'attente, comme une ligne entière
+  const c = monde({ dettes: [dette({ paiement: null })], lignes: [['CA', `${AN}-02-10`, -M, 'charge', { id: 'CA|r|1#1', date_achat: `${AN}-02-01` }]] }), part = c.j.ecritures.find((x) => x.source === 'CA|r|1#1').lignes[1]; assert.equal(part.compte, ATT); assert.ok(part.raison.includes(T.non_reglee));
   const p = monde({ dettes: [dette(), F2(9000)], a408: [['622600', 9000]], lignes: [['SG', JAN, -M, 'inter'], ['SG', `${AN}-01-25`, -9000, 'charge']] }); assert.deepEqual(SORTS(p), ['reglee', 'a-departager']); assert.ok(!p.r.dettes[0].raison.includes(T.ecarte)); assert.ok(p.r.dettes[0].raison.includes(T.departager));
   const r = monde({ dettes: [dette(), F2(M, { paiement: null })], lignes: [['SG', JAN, -M, 'charge']] }); assert.deepEqual(SORTS(r), ['reglee', 'non-reglee']); assert.equal(r.contre(0).compte, FRS); assert.equal(r.r.attente.size, 0);
 });
 
 test('pannes : liste illisible, « à recalculer » ou d\'avant ce lot : rien au 401, charges payées avant le 31 mars à prouver, comptées', () => {
-  assert.equal(listeDAvant(null, true).etat, 'non-lue'); assert.equal(listeDAvant(undefined).etat, 'aucune'); // calcul absent : panne si l'année est tenue par l'appli
+  assert.equal(listeDAvant(null, true).etat, 'non-lue'); assert.equal(listeDAvant(undefined).etat, 'aucune'); assert.equal(listeDAvant({ calcul: 'x' }).etat, 'aucune'); // calcul absent : panne si l'année est tenue par l'appli
   for (const cases of [{ calcul: null }, { calcul: 'x' }, { calcul: 'x', dettes_fin: 'x' }, { calcul: 'x', dettes_fin: [{ ...dette(), montant: 1.5 }] }, { calcul: 'x', dettes_fin: [dette(), dette()] }, { calcul: null, dettes_fin: [dette()] }]) {
-    const avant = listeDAvant(cases); assert.equal(avant.etat, 'non-lue');
+    const avant = listeDAvant(cases, true); assert.equal(avant.etat, 'non-lue');
     const m = monde({ avant, lignes: [['SG', JAN, -M, 'charge'], ['SG', `${AN}-04-01`, -M, 'charge'], ['SG', `${AN}-02-01`, -M, 'inter']] });
     assert.equal(m.contre(0).compte, '614000'); assert.equal(m.contre(0).statut, 'a-prouver'); assert.ok(m.contre(0).raison.includes(T.non_lues)); assert.ok(!String(m.contre(1).raison).includes(T.non_lues)); assert.equal(m.contre(2).compte, C467); assert.equal(m.solde(FRS), -M);
     assert.deepEqual(m.j.listes.dettes_avant, { etat: 'non-lue', non_lues: 1, dettes: [] });
@@ -258,15 +269,21 @@ test('cas 13 branché : la dette écrite en N est rangée avec ses cases, sous l
 });
 
 test('cas 1 et 14 branchés : 401 débité en N+1 ; liste changée : journal refait ; changée pendant le calcul : rien n\'est écrit', async () => {
-  const b = await base(); await ranger(b, [dette()]); assert.equal((await lancer(b)).ok, true); const [j] = await lu(b); assert.equal(contreDe(j).compte, FRS); assert.equal(j.journal.listes.dettes_avant.dettes[0].sort, 'reglee'); assert.equal((await lancer(b)).deja, true);
+  const b = await base(); await ranger(b, [dette()]); assert.equal((await lancer(b)).ok, true); const [j] = await lu(b); assert.equal(contreDe(j).compte, FRS); assert.equal(j.journal.listes.dettes_avant.dettes[0].sort, 'reglee'); assert.equal(j.sources.dettes_avant_sha, lue([dette()]).sha); assert.equal((await lancer(b)).deja, true);
   await ranger(b, []); assert.equal((await lancer(b)).deja, false); assert.equal(contreDe((await lu(b))[0]).compte, C467);
   const c = await base(); await ranger(c, [dette()]); assert.deepEqual(await lancer(c, { porte: () => ranger(c, []) }), { ok: false, code: 'entrees-changees' }); assert.deepEqual(await lu(c), [null, null, null]);
 });
 
 test('relecture : le règlement de la dette est retiré du 467 d\'un gérant, pas de celui des autres modules', async () => {
-  const vus = [], modules = { ecrituresGerants: (e) => { vus.push(e.classement.map((u) => u.montant)); return { od: [], familles: [], ecartees: [], attente: [] }; } };
+  const vus = [], modules = { ecrituresGerants: (e) => { vus.push(e.classement); return { od: [], familles: [], ecartees: [], attente: [] }; } };
   for (const d of [[dette()], []]) { const b = await base(); await ranger(b, d); await lancer(b, { modules }); }
-  assert.deepEqual([vus[0], vus.at(-1)], [[-300], [-M, -300]]);
+  const [regle] = vus[0]; assert.deepEqual(vus[0].slice(1), vus.at(-1).slice(1)); assert.deepEqual([regle.type, regle.statut, regle.regle, regle.pcg, regle.dette], ['dette', 'classee', null, HON, true]); assert.equal(vus.at(-1)[0].type, 'intermediaire');
+});
+
+test('relecture : la dépense du compte rendu du gérant égale à la dette réglée reste au compte d\'attente : double compte possible', () => {
+  const quoi = 'Assurance loyers impayés', lignes = [['recette', 0, 'Total période', 'credit'], ['depense', M, quoi, 'debit']].map(([classe, montant, libelle, sens], i) => ({ fait: `f${i}`, bien: 'le-havre', classe, sens, montant, libelle, date: null, controlee: true, periode: `${AN}-01` }));
+  const u = { id: 'SG|r|1#0', compte: 'SG', date: JAN, montant: -M, bien: 'lehavre', statut: 'classee', journal_ok: true }, joue = (classement) => ecrituresGerants({ an: AN, comptes: LMNP.intermediaires, biensConnus: BIENS, biensQuotePart: [], jeux: { [GERANT]: { cle: 'j', valeur: { version_code: VERSION_GERANT, lignes, a_prouver: [], hors_section: 0, sans_sens: 0, hors_colonne: 0 } } }, od: [], classement, banque: [], lignesAvecPiece: [], ouvertures: [], attente: ATT }).od.flatMap((o) => o.lignes).filter((l) => l.debit === M);
+  const [seule] = joue([]), [avec] = joue([{ ...u, type: 'dette', regle: null, pcg: HON, dette: true }]); assert.match(seule.compte, /^6/); assert.equal(avec.compte, ATT); assert.match(avec.raison, /double compte/);
 });
 
 test('pannes branchées : lecture de la liste en échec = journal pas écrit ; aucun calcul de N = journal d\'avant', async () => {

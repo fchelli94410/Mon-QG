@@ -21,6 +21,7 @@ import { attenteParCause, chargesParStatut, erreursSansJustificatif, jugeDecisio
 import { jugeVirements, PLUSIEURS } from './virements-internes.js';
 import { PREFIXE_EXTOURNE, REGLEMENT, est408 } from './extournes-ouverture.js';
 import { apresDettes } from './dettes-reglees.js';
+import { cleDe, coherent, unitesDe } from './unites-classement.js';
 import { codePieceAttendue } from './causes-pieces.js';
 import { achatAEcrire, codesAchatsDecembre, motifAchat } from './veille-cloture.js';
 
@@ -83,7 +84,6 @@ const dateOk = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d{2}-
 const jours = (/** @type {string} */ a, /** @type {string} */ b) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
 const parTexte = (/** @type {any} */ a, /** @type {any} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 const parCanon = (/** @type {any[]} */ l) => l.map((x) => /** @type {[string, any]} */ ([canon(x), x])).sort((a, b) => parTexte(a[0], b[0])).map((x) => x[1]);
-const cleDe = (/** @type {any} */ l) => `${l.compte}|${l.releve}|${l.rang}`;
 /** dette ou créance (classe 4), intérêts courus : le règlement en N n'est jamais une charge ou un produit de N */
 const estDette = (/** @type {string} */ c) => /^(4|1648|1688)/.test(c);
 
@@ -128,20 +128,6 @@ function trierBanque(/** @type {any[]} */ banque, /** @type {number} */ an, /** 
   }
   return { imprimees, retenues, zeros, doubles: [...doubles].sort(parTexte), illisibles: parCanon(illisibles) };
 }
-
-/** classement d'une ligne : { entiere } (une seule unité #0), { parts } (carte détaillée) ou { raison } (à justifier) */
-function unitesDe(/** @type {any} */ l, /** @type {any[] | undefined} */ g) {
-  if (!g || !g.length) return { raison: 'ligne absente du classement' };
-  const ids = g.map((x) => String(x.id));
-  if (new Set(ids).size !== ids.length) return { raison: 'identifiant en double au classement' };
-  if (!g.every((x) => x.compte === l.compte && x.date === l.date && x.journal_ok === true && Number.isInteger(x.montant)) || g.reduce((s, x) => s + x.montant, 0) !== l.montant) return { raison: 'classement différent de la ligne imprimée (montant, date ou parts)' };
-  if (g.length === 1 && ids[0].endsWith('#0')) return { entiere: g[0] };
-  if (!ids.every((i) => /#[1-9]\d*$/.test(i))) return { raison: 'classement différent de la ligne imprimée (numéros de parts)' };
-  return { parts: g.filter((x) => x.montant !== 0) };
-}
-
-/** la règle et son compte sont bien ceux que porte l'unité classée */
-const coherent = (/** @type {any} */ u, /** @type {any} */ r) => !!r && !!r.categorie && u.statut === 'classee' && r.categorie.type === u.type && (r.categorie.compte || null) === (u.pcg || null);
 
 const CHOISI = 'compte choisi sur la pièce', APRES_CLOTURE = 'remboursement après le 31/12 non vérifié';
 /** réserve propre d'une règle (lot A26j-10), ou null ; liste ou texte illisible, règle en double = à prouver, jamais ignoré */

@@ -12,6 +12,7 @@
       "ouverture_a_lettrer": "à lettrer avec l'ouverture, facture par facture",
       "estime": "408 peut-être estimé pour cette facture",
       "departager": "408 et dette à départager : la charge extournée au 1er janvier peut être celle de cette facture",
+      "ouverture_non_lue": "ouverture non lue : 401 à contrôler",
       "aussi_au_401": "la facture peut aussi être au 401 d'ouverture, charge peut-être en trop de ce montant",
       "ecarte": "408 écarté par le montant seul",
       "non_reglee": "facture de l'exercice précédent en dette au 401, paiement à prouver",
