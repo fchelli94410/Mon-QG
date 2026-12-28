@@ -14,6 +14,7 @@ import { etatGelLmnp, memesEcritures } from '../compta/preuves/journal-fige-lmnp
 import { jugerJournal } from '../compta/preuves/journal-validable.js';
 import { rechercheRangee } from '../compta/preuves/sans-justificatif-liste.js';
 import { lectureValider } from '../compta/preuves/valider-annee.js';
+import { CLE_CONTROLE, controleLe } from '../compta/preuves/controle-complet.js';
 
 const req = createRequire(import.meta.url), LMNP = 'LMNP';
 const ENTITES = /** @type {Record<string, any>} */ (req('../config/journal-entites.json').entites), JUGE = req('../config/pieces-juge.json');
@@ -23,7 +24,7 @@ const refus = (/** @type {string} */ code) => ({ code });
 /** location meublée : lit tout (une lecture ratée lève), puis rend la fonction qui conclut @param {number} an @param {any} o @param {Date} maintenant */
 async function meuble(an, o, maintenant) {
   const depot = o.depot || depotSupabase(), faits = o.faits || depot.faits || creerFaits(stockageQgEtat());
-  const [lus, gel] = await Promise.all([lireLmnp(an, { ...o, depot, faits }, { comparaison: CLES(an)[1], recherche: CLE_RECHERCHE + an }), etatGelLmnp(faits, an)]);
+  const [lus, gel] = await Promise.all([lireLmnp(an, { ...o, depot, faits }, { comparaison: CLES(an)[1], recherche: CLE_RECHERCHE + an, controle: CLE_CONTROLE(an) }), etatGelLmnp(faits, an)]);
   return () => conclureMeuble(an, lus, gel, maintenant);
 }
 /** @param {number} an @param {any} lus @param {any} gel @param {Date} maintenant */
@@ -40,10 +41,11 @@ function conclureMeuble(an, lus, gel, maintenant) {
   const gl = grandLivre(v, an);
   if (gl.code) return refus(gl.code);
   if (recalculer(lus)) return lectureValider({ entite: LMNP, an, gl, perime: true });
-  // a_jour non fourni : seules les sources du grand livre sont comparées, pas toutes (fiche) ; jugerJournal en fait une raison
+  // à jour : trace du dernier calcul complet de ce même journal, d'aujourd'hui ou d'hier (lot valider-fraicheur-1) ; sinon non fourni, et jugerJournal en fait une raison
+  const controle_le = controleLe(lus.controle, { an, calcul: v.calcul, maintenant, jourDe: jourParis });
   const recherche = rechercheRangee(lus.recherche, JUGE)?.resultat ?? null; // rangée avec sa date, que le contrôle du résultat refuse
-  const jugement = jugerJournal({ entite: LMNP, an, jour: jourParis(maintenant), a_jour: /** @type {any} */ (undefined), journal: v, comparaison: comparaison ?? undefined, recherche });
-  return lectureValider({ entite: LMNP, an, gl, jugement, rechercheLue: recherche !== null });
+  const jugement = jugerJournal({ entite: LMNP, an, jour: jourParis(maintenant), a_jour: /** @type {any} */ (controle_le ? true : undefined), journal: v, comparaison: comparaison ?? undefined, recherche });
+  return lectureValider({ entite: LMNP, an, gl, jugement, rechercheLue: recherche !== null, controle_le });
 }
 
 /** société : même découpe @param {string} E @param {number} an @param {any} o @param {Date} maintenant */
