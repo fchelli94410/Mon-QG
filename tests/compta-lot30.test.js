@@ -140,7 +140,7 @@ test('robot : tableau d\'un prêt servi puis rangé (empreinte contrôlée) dans
 test('config : chaque tableau déclaré nomme un prêt du classement, un lecteur connu et, s\'il a une cause d\'écart, sa source', () => {
   const req = createRequire(import.meta.url);
   const prets = req('../config/classement.json').prets.map((/** @type {any} */ p) => p.id);
-  for (const t of req('../config/liasses-deposees.json').lmnp['2025'].prets) {
+  for (const t of Object.values(req('../config/liasses-deposees.json').lmnp).flatMap((/** @type {any} */ x) => x.prets || [])) { // lot prets-2026-3 : chaque exercice
     assert.ok(prets.includes(t.pretDe || t.pret), t.pret); // lot A-4 : document successif d'un prêt (pretDe)
     if (t.fichier || t.item) assert.ok(LECTEURS.includes(t.lecteur) || LECTEURS_ATTESTATION.includes(t.lecteur), t.pret); // lot A-4b : attestation d'intérêts
     assert.ok(!t.fichier || !/\d{5,}/.test(t.fichier), 'aucun numéro de contrat ni montant dans un chemin (dépôt public)');
