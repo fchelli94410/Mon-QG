@@ -1,6 +1,6 @@
 {
  "lot": "dette-reglee-2",
- "code": "2bbd4dd4ac24fd5dbc549d40194e6c0cb89e22f1",
+ "code": "df8dc9d3909d04f00b969e05ce923bc3323f3981",
  "cas": [
   {
    "cas": "Facture de décembre écrite en dette au 401 dans le journal de N, payée en janvier par une ligne entière, seule à cette date, à ce montant et sur ce compte, reliée à aucune autre pièce",
@@ -80,7 +80,7 @@
   {
    "cas": "Plusieurs dettes payées et un seul 408, trop petit pour toutes",
    "conforme": true,
-   "resultat": "tests/dette-reglee-2.test.js : « seconde relecture : un 408 ne répond qu'une fois » et « garde-fous », verts"
+   "resultat": "tests/dette-reglee-2.test.js : « seconde relecture : un 408 ne répond qu'une fois » et « garde-fous » et « causes rangées », verts"
   },
   {
    "cas": "Une dette payée par une ligne sûre et une dette au paiement non sûr (non retrouvé, double, rejeté, autre pièce) face au même 408",
