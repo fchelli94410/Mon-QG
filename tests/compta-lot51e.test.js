@@ -584,6 +584,8 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'facture d\'assurance : compte de sa nature, pas celui de la conciergerie',
       'écriture jamais « prouvée »',
       'dette au 401 jamais annulée au 1er janvier',
+      'le paiement débite le 401 de la dette, jamais son compte de charge',
+      'paiement non prouvé : jamais une charge, compte d\'attente',
       'intérêts courus annulés au 1er janvier',
       'produits à recevoir annulés au 1er janvier',
       'annulation en sens inverse',
@@ -597,7 +599,6 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     ],
     sans_code: [
       'Facture d\'une conciergerie ou d\'un gérant : rémunérations d\'intermédiaires et honoraires (622) pour le tout,',
-      'elle est soldée par son paiement, qui débite le 401 et jamais une charge.',
       'Les écritures de rattachement de fin d\'année (produits à recevoir 418, factures non parvenues 408, intérêts courus 1648, charges constatées d\'avance 486) sont reprises en sens inverse au 1er janvier suivant,'
     ],
     hors_regle: [

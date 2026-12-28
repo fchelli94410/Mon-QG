@@ -27,6 +27,7 @@ const PERMISES = {
     '.journal.ecritures[].lignes[].statut': 'prouve reliee a-prouver',
     '.journal.balance.*.statut': 'prouve a-prouver',
     '.journal.controles_banque.releves[].etat': 'juste à cheval hors exercice',
+    '.journal.listes.dettes_avant.etat': 'lue', // lot dette-reglee-2
     '.journal.prets[].etat': 'partage',
     '.fin_annee.familles[].etat': 'complete',
     '.ouverture.controle.statut': 'lu-cabinet',
@@ -88,7 +89,7 @@ test('liste figée : valeurs permises, et empreinte de toutes les exigences et d
   const nu = FORMES.map((n) => [n, LISTE.journaux[n].arret || null, LISTE.journaux[n].dictionnaires, LISTE.journaux[n].donnees, Object.entries(LISTE.journaux[n].exigences).map(([c, { pourquoi: _p, ...r }]) => [c, r])]);
   // lot FCI-34-causes-1 : données .statuts[].leve et .statuts[].lignes (compte, débit, crédit) ajoutées
   // lot FCI-34-471-2 : donnée .statuts[].cases (cases de la liasse nommées par un statut, M3) ajoutée
-  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '0fd1d780e84faf77', /* lots hors-suivis-a-prouver-1 et achats-decembre-carte-1 : codes et liste des achats de décembre, relus */ 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
+  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '76493c2630f52621', /* lot dette-reglee-2 : dettes de l'exercice précédent, relues ; lots hors-suivis-a-prouver-1 et achats-decembre-carte-1 : codes et liste des achats de décembre, relus */ 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
 });
 
 test('chaque exigence de la liste a sa panne : un journal juste passe, chaque champ abîmé ou retiré bloque', () => {
