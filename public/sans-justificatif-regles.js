@@ -46,7 +46,7 @@
   const RESERVES = {
     'attente-non-soldee': 'des dépenses et des recettes attendent encore leur justificatif', 'virements-non-soldes': 'des virements internes sont sans leur autre moitié', 'carte-non-soldee': 'des achats par carte ne sont pas encore détaillés',
     'lignes-a-prouver': 'des lignes de banque sont encore à prouver', 'decisions-refusees': 'des choix sont à revoir', 'echeances-de-pret-incompletes': 'des échéances de prêt sont incomplètes', 'capital-restant-du-different': 'le capital restant dû d’un prêt diffère de la banque',
-    'dettes-ou-creances-ouvertes': 'des dettes ou des créances sont encore ouvertes', 'achats-de-decembre-non-lus': 'les achats de décembre payés en janvier ne sont pas lus', 'operations-hors-comptes-suivis-non-lues': 'les opérations hors des comptes suivis ne sont pas lues',
+    'dettes-ou-creances-ouvertes': 'des dettes ou des créances sont encore ouvertes', 'achats-de-decembre-non-lus': 'les achats de décembre payés en janvier ne sont pas lus', 'operations-hors-comptes-suivis-non-lues': 'les opérations hors des comptes suivis ne sont pas lues', 'operations-hors-comptes-suivis-a-prouver': 'les opérations sur des comptes non suivis ne sont pas vues : à prouver',
     'validation-dans-un-autre-lot': 'les comptes ne sont pas encore validés', 'fec-precedent-absent': 'les comptes de l’année d’avant manquent', 'fec-precedent-illisible': 'les comptes de l’année d’avant sont illisibles', 'fin-annee-incomplete': 'les écritures de fin d’année sont incomplètes'
   };
   /** phrases des réserves, chacune une fois @param {any} l @returns {string[]} */

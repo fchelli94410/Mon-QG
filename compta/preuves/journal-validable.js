@@ -22,6 +22,8 @@ const CHOIX = ['compte-a-confirmer', 'charge-ou-immobilisation', 'detail-a-sorti
 const PAPIER = ['nature-non-lue', 'montant-incertain'];
 export const CODES_ATTENTE = Object.freeze({ code: Object.freeze(CAUSES.filter((c) => !CHOIX.includes(c) && !PAPIER.includes(c))), choix: Object.freeze(CHOIX.filter((c) => CAUSES.includes(c))), papier: Object.freeze(PAPIER.filter((c) => CAUSES.includes(c))) });
 const ATT = { code: 'compte d\'attente, référence de la ligne en face non rangée', choix: 'compte d\'attente, choix comptable à faire', recherche: 'compte d\'attente, recherche du papier à faire' };
+// lot hors-suivis-a-prouver-1 : limite « opérations hors comptes suivis » à prouver, en attente sans montant mesuré (mesure: false)
+const HORS = 'opérations sur des comptes non suivis : non vues, à prouver', HORS_CODES = { nouveau: 'operations-hors-comptes-suivis-a-prouver', ancien: 'operations-hors-comptes-suivis-non-lues' };
 const PAP = 'papier attendu', NON_VERIFIE = 'papier attendu, montant non vérifié sur la pièce (lu par OCR ou non lu), à confirmer';
 /** ligne de banque « compte|relevé|rang », part de carte « #k » comprise : seule forme que le robot cherche */
 const BANQUE = /^[^|#]{1,60}\|[0-9a-f]{64}\|\d{1,6}(#\d{1,4})?$/;
@@ -222,7 +224,7 @@ export function jugerJournal(e, R = REGLAGES, formes = LISTE) {
   /** @type {Map<string, { vu: string, nombre: number, montant: number }>} */ const enAttente = new Map();
   const ajouter = (/** @type {string} */ vu, /** @type {number} */ montant) => { const x = enAttente.get(vu) || { vu, nombre: 0, montant: 0 }; x.nombre++; x.montant += montant; enAttente.set(vu, x); };
   const sortie = (/** @type {any[]} */ raisons) => {
-    const par_raison = [PAP, NON_VERIFIE].map((k) => enAttente.get(k)).filter((x) => !!x).map((x) => ({ ...x })), nombre = par_raison.reduce((t, x) => t + x.nombre, 0);
+    const par_raison = [PAP, NON_VERIFIE, HORS].map((k) => enAttente.get(k)).filter((x) => !!x).map((x) => (x.vu === HORS ? { ...x, montant: 0, mesure: false } : { ...x })), nombre = par_raison.reduce((t, x) => t + x.nombre, 0);
     return { validable: !raisons.length && !nombre, raisons, en_attente: { nombre, montant: par_raison.reduce((t, x) => t + x.montant, 0), par_raison }, pret: !raisons.length && nombre > 0 };
   };
   const noter = (/** @type {string} */ ou, /** @type {string} */ champ, /** @type {string} */ exige, /** @type {string} */ vu, n = 1, permanent = false) => {
@@ -258,6 +260,8 @@ export function jugerJournal(e, R = REGLAGES, formes = LISTE) {
       if (!suivis.length) non('comptes suivis', 'dits dans les réglages', 'attendu non fourni', 1);
       for (const [vu, n] of Object.entries(comparer(soldes.map((s) => cle(champDe(s, 'compte'), champDe(s, 'num'))), suivis.map(([c, num]) => cle(c, num))))) non(`${S}[].compte`, 'chaque compte suivi, une fois, avec son numéro', vu, n);
       if (lmnp) locationMeublee(v, cfg, R, an, comptes, non);
+      // lot hors-suivis-a-prouver-1 : la limite est en attente (jamais prouvée) ; ni elle ni l'ancien code : signal absent = bloque
+      if (lmnp) { const rs = liste(champDe(j, 'raisons')).map((x) => champDe(x, 'code')); if (rs.includes(HORS_CODES.nouveau)) ajouter(HORS, 0); else if (!rs.includes(HORS_CODES.ancien)) non('.journal.raisons[].code', 'opérations hors comptes suivis dites (à prouver)', 'opérations hors comptes suivis non dites', 1); }
     }
   }
   const rang = (/** @type {any} */ x) => (x.ou === 'général' ? (x.champ === 'à jour' ? 0 : 1) : x.champ === '.erreur' ? 2 : 2 + RANGS.indexOf(x.ou));

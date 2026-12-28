@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { REGLAGES, jugerJournal, CODES_ATTENTE } from '../compta/preuves/journal-validable.js';
 import { attenduDe } from '../compta/preuves/forme-journaux.js';
 import { JEUX_PLATEFORMES, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
-import { copie, juste } from './monde-journaux-justes.js';
+import { copie, juste, sansLimite } from './monde-journaux-justes.js';
 
 const req = createRequire(import.meta.url), CAUSES = req('../config/causes.json');
 const AN = 2031, CALCUL = 'c'.repeat(64), APRES = `${AN + 1}-01-01`, FIN = `${AN}-12-31`; // inventé
@@ -43,7 +43,7 @@ function societe() {
   return v;
 }
 const comparaison = () => { const f = juste('fec-lmnp', { an: AN, calcul: CALCUL }); f.calcul = CALCUL; return f; };
-const M = (journal, recherche) => jugerJournal({ entite: 'LMNP', an: AN, jour: APRES, a_jour: true, journal, comparaison: comparaison(), ...(recherche === undefined ? {} : { recherche }) }, PF);
+const M = (journal, recherche) => sansLimite(jugerJournal({ entite: 'LMNP', an: AN, jour: APRES, a_jour: true, journal, comparaison: comparaison(), ...(recherche === undefined ? {} : { recherche }) }, PF)); // lot hors-suivis-a-prouver-1 : limite jugée à part
 /** une ligne au 471 à prouver (débit m), son autre côté à la banque */
 const att = (v, source, causes, m = 9, statut = 'a-prouver') => { v.journal.ecritures.push(ecriture(source, [ligne('512010', 0, m), ligne('471000', m, 0, statut, causes)])); }; // inventé
 /** recherche rangée : lignes {id, etat, complet, close, avec} */

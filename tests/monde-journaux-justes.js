@@ -16,3 +16,13 @@ export function juste(/** @type {string} */ nom, /** @type {any} */ attendu) {
   for (const [c, r] of es) if (etat(c) === undefined) poser(v, c, bon(r, attendu) === 'null' ? null : bon(r, attendu));
   return v;
 }
+/** lot hors-suivis-a-prouver-1 : retire du jugement d'un journal LMNP la limite « opérations hors comptes suivis » (toujours en attente,
+ *  sans montant mesuré ; essayée seule dans tests/hors-suivis-a-prouver-1.test.js) et refait validable / prêt sans elle, pour juger le reste */
+export function sansLimite(/** @type {any} */ r) {
+  const LIM = 'opérations sur des comptes non suivis : non vues, à prouver', a = r && r.en_attente;
+  if (!a || !a.par_raison.some((/** @type {any} */ x) => x.vu === LIM)) return r;
+  const lim = a.par_raison.filter((/** @type {any} */ x) => x.vu === LIM);
+  if (lim.length !== 1 || lim[0].nombre !== 1 || lim[0].montant !== 0 || lim[0].mesure !== false) throw new Error('limite hors comptes suivis mal rendue');
+  const par_raison = a.par_raison.filter((/** @type {any} */ x) => x.vu !== LIM), nombre = a.nombre - 1;
+  return { ...r, validable: !r.raisons.length && !nombre, en_attente: { nombre, montant: a.montant, par_raison }, pret: !r.raisons.length && nombre > 0 };
+}

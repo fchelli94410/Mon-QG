@@ -1,0 +1,54 @@
+{
+ "lot": "hors-suivis-a-prouver-1",
+ "code": "c4af64431432cf2d9c124a8d95cf8db335790363",
+ "cas": [
+  {
+   "cas": "Journal LMNP 2025 sans autre information sur les comptes non suivis (réponse de l'exploitant du 27/12 : « on ne peut pas le savoir »)",
+   "conforme": true,
+   "resultat": "tests/hors-suivis-a-prouver-1.test.js « cas 1 » : raisons vides, en_attente {nombre 1, montant 0, par_raison [opérations sur des comptes non suivis : non vues, à prouver, mesure false]}, validable faux, prêt vrai ; journal-lmnp.js pose le nouveau code (tests/compta-lotA77a.test.js, codes du brouillon). Vrai journal 2025 : à lire après mise en ligne et recalcul (controle_en_ligne)."
+  },
+  {
+   "cas": "Même journal avec une autre raison bloquante (achats de décembre non lus)",
+   "conforme": true,
+   "resultat": "tests/hors-suivis-a-prouver-1.test.js « cas 2 » : la raison achats-de-decembre-non-lus reste, validable faux, prêt faux."
+  },
+  {
+   "cas": "Journal rangé avant le lot (ancien code « operations-hors-comptes-suivis-non-lues »)",
+   "conforme": true,
+   "resultat": "tests/hors-suivis-a-prouver-1.test.js « cas 3 » : raison gardée, permanente, rien en attente, prêt faux ; version du journal 22 → 23, donc recalcul exigé (tests/compta-lotA77g1.test.js, compta-lotA77n.test.js)."
+  },
+  {
+   "cas": "Dépense payée hors des comptes suivis, connue par un papier, déjà écrite au journal avec sa raison « à prouver »",
+   "conforme": true,
+   "resultat": "tests/hors-suivis-a-prouver-1.test.js « cas 4 » : sa ligne au compte d'attente garde sa cause (choix comptable à faire, bloquante) ; la limite reste une entrée à part, jamais fondue ; prêt faux."
+  },
+  {
+   "cas": "Seule la nouvelle raison reste, plus rien d'autre en attente",
+   "conforme": true,
+   "resultat": "tests/hors-suivis-a-prouver-1.test.js « cas 1 » et « cas 5 » : validable faux, prêt vrai ; avec un papier attendu mesuré, nombre 2 et montant = celui du papier seul (la limite n'ajoute jamais de montant)."
+  },
+  {
+   "cas": "Journal de société (FCI ou Chelsy)",
+   "conforme": true,
+   "resultat": "tests/hors-suivis-a-prouver-1.test.js « cas 6 » : aucune limite en attente, aucune raison « non dites » ; tests/journal-validable.test.js (sociétés) inchangé, 32 sur 32."
+  }
+ ],
+ "pannes": [
+  {
+   "panne": "reponse_illisible",
+   "conforme": true,
+   "resultat": "tests/journal-validable.test.js « jamais un montant, un nom… » : code inconnu = « hors liste », bloquant, jamais en attente."
+  },
+  {
+   "panne": "service_sature",
+   "conforme": true,
+   "resultat": "sans objet : fonctions pures, aucune lecture ni écriture nouvelle."
+  },
+  {
+   "panne": "donnee_absente",
+   "conforme": true,
+   "resultat": "tests/hors-suivis-a-prouver-1.test.js « panne » : ni l'ancien ni le nouveau code dans un journal LMNP = raison bloquante « opérations hors comptes suivis non dites » ; rien mis en attente par défaut."
+  }
+ ],
+ "tests": "Sur ce code, TZ=Europe/Paris : tests/hors-suivis-a-prouver-1 8/8, journal-validable 32/32, attente-raisons-1 15/15, intermediaires-papier-1 12/12, lmnp-attente-en-face-1 18/18, forme-journaux 17/17, compta-lotA77a 30/30, compta-lotA77n 17/17, compta-lotA77g5 15/15, listes-fixes-1, reprise-n1-branche, journal-corrections, conciergerie-annuelle-1 : 0 échec. 68 fichiers d'essais voisins rejoués : échecs restants identiques avant et après le lot (compta-lot-arles-brut-1, compta-lotA77d, compta-lotA77g1, compta-lotA77vg-branchement, journal-fige-lmnp, justificatifs-ecran, ouverture-source-branche, regles-reglages-valeurs, sans-justificatif-3, sans-justificatif-ecran : mêmes nombres sur la base, poste sans vraies données ni navigateur). npm test complet : laissé à la recette. Refaits sur ce code après la relecture 1 (MOYEN : affectation de la comparaison remise sur sa ligne dans tests/journal-validable.test.js:206) : journal-validable 32/32, hors-suivis-a-prouver-1 8/8."
+}

@@ -1,0 +1,75 @@
+{
+  "lot": "hors-suivis-a-prouver-1",
+  "demande": [
+    "Fil « Planifier la livraison », 28/12 11 h 50 UTC : « D'accord, commence par les opérations hors comptes suivis. Sa réponse notée le 27/12 est « on ne peut pas le savoir », donc à prouver, sans lui redemander. »",
+    "Même message : « La raison posée d'office devient une ligne listée, qui dit ce qui n'a pas pu être vu, sans montant. »",
+    "Même message : « Une vraie dépense hors comptes déjà connue par un papier garde sa propre raison. »",
+    "Limites du lot V reprises (11 h 45 UTC) : « Les lignes à part ne sont jamais dites prouvées » ; « Code, choix, écart sans cause ou lecture ratée bloquent toujours » ; « Pas de nouvel écran. »"
+  ],
+  "existant": "Cherché : compta/preuves/journal-lmnp.js:492 (si(true, 'operations-hors-comptes-suivis-non-lues') : raison posée d'office, jamais levée), config/forme-journaux.json (code « B », liste « permanent »), compta/preuves/journal-validable.js (jugerJournal : en_attente compté à part, validable faux tant qu'il n'est pas vide, pret = aucune raison mais du en attente), compta/preuves/journal-message.js:28 (liste des codes), public/sans-justificatif-regles.js:49 (texte du code, écran existant), compta/preuves/attestation-hors-suivis.js et api/_compta_attestation.js (lot A77g5 : attestation de l'exploitant, jamais branchée ; branchement attestation-journal-1 mis de côté : NON repris ici, la demande dit « sans lui redemander »). Réutilisés : en_attente de jugerJournal (même sortie, montant 0), liste des codes, forme des raisons.",
+  "preuve_de_fin": "Tests tests/hors-suivis-a-prouver-1.test.js écrits avant le code, verts : (1) le journal LMNP ne porte plus la raison « operations-hors-comptes-suivis-non-lues » ; il porte la raison « operations-hors-comptes-suivis-a-prouver » (code non bloquant dans config/forme-journaux.json, retiré de la liste « permanent »), sans nombre ni montant, avec le texte « opérations sur des comptes non suivis : non vues, à prouver » ; (2) jugerJournal la compte dans en_attente (une entrée, nombre 1, montant 0, vu = ce texte) : validable faux, pret vrai si rien d'autre ne bloque ; (3) une autre raison bloquante (achats-de-decembre-non-lus, lignes-a-prouver…) bloque toujours ; (4) l'ancien code reçu dans un journal rangé avant le lot bloque toujours (permanent) ; (5) une ligne réelle déjà au journal avec sa propre raison (dépense hors comptes connue par un papier) garde sa raison et son statut. Tests voisins (compta-lotA77a, sans-justificatif-3, journal-validable, attente-raisons-1, forme des journaux) : assertions de code recalées, aucun échec nouveau. Points de l'avis avant code intégrés : (6) sortie de jugerJournal compte le nouveau texte comme PAP et NON_VERIFIE (sinon validable vrai) : test « seule cette raison reste → validable faux » ; (7) journal LMNP sans cette raison (ni l'ancienne) : bloquant (signal absent = bloque) ; (8) montant 0 = « non mesuré » : par_raison porte mesure: false, jamais affiché en euros ni additionné comme un montant (en_attente.montant inchangé par elle) ; (9) VERSION_JOURNAL_LMNP montée (journal-lmnp.js:28, reprise par VERSIONS de api/_compta_journal_lmnp.js:79) ; (10) nouveau code ajouté sans retirer l'ancien dans RAISONS (journal-message.js:28) et public/sans-justificatif-regles.js:49.",
+  "cas_reels": [
+    {
+      "cas": "Journal LMNP 2025 sans autre information sur les comptes non suivis (réponse de l'exploitant du 27/12 : « on ne peut pas le savoir »)",
+      "attendu": "raison « operations-hors-comptes-suivis-a-prouver », non bloquante, listée sans montant ; jugerJournal : en_attente +1 (montant 0), validable faux",
+      "piege": false
+    },
+    {
+      "cas": "Même journal avec une autre raison bloquante (achats de décembre non lus)",
+      "attendu": "toujours bloquant ; pret faux",
+      "piege": true
+    },
+    {
+      "cas": "Journal rangé avant le lot (ancien code « operations-hors-comptes-suivis-non-lues »)",
+      "attendu": "bloque toujours, permanent : seul un journal recalculé par le nouveau code passe à part",
+      "piege": true
+    },
+    {
+      "cas": "Dépense payée hors des comptes suivis, connue par un papier, déjà écrite au journal avec sa raison « à prouver »",
+      "attendu": "sa ligne et sa raison inchangées, jugées comme avant ; jamais fondue dans la raison générale",
+      "piege": true
+    },
+    {
+      "cas": "Seule la nouvelle raison reste, plus rien d'autre en attente",
+      "attendu": "validable faux, pret vrai, en_attente nombre 1, montant 0 : jamais « prouvé »",
+      "piege": true
+    },
+    {
+      "cas": "Journal de société (FCI ou Chelsy)",
+      "attendu": "inchangé : cette raison n'existe que pour la location meublée",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Raison au code inconnu ou mal formée : bloquante comme aujourd'hui (champ inconnu ou valeur hors liste) ; jamais en attente.",
+    "service_sature": "sans objet : fonctions pures, aucune lecture ni écriture nouvelle.",
+    "donnee_absente": "Journal sans raisons ou sans liste : bloquant comme aujourd'hui (forme du journal) ; rien n'est mis en attente par défaut."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent adb6561738e52d455 (relecteur indépendant, pas l'auteur)",
+    "verdict": "pro",
+    "avis": "0 GRAVE, aucune valeur déduite. MOYEN : sortie de jugerJournal à étendre au nouveau texte sinon validable vrai (test exigé) ; absence de la raison dans un journal LMNP doit bloquer ; « montant 0 » = non mesuré, jamais affiché ni additionné. FAIBLE : versions à nommer (VERSION_JOURNAL_LMNP, VERSIONS), nouveau code dans RAISONS et dans l'écran des règles ; sociétés sans risque (journal-fige.js:99 ne lit que validable). Tous intégrés à la preuve de fin avant le commit."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Réponse de l'exploitant du 27/12 notée en mémoire du projet (« on ne peut pas le savoir » → à prouver, ne pas redemander) ; base = envoi unique claude/envoi-unique-2812 (d1f8faca7239e908181478febd8db053d005d2c9)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "journal-lmnp.js, journal-validable.js, forme-journaux.json : aucun lot en cours dessus (envoi unique figé ; lots V et Lik-Net mis de côté sans code)."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucune donnée réelle dans le code ni les tests ; mesure en base après mise en ligne et passage LMNP 2025."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "La raison ne devient jamais « prouvée » : en_attente rend validable faux ; l'ancien code reste permanent ; versions du journal montées pour forcer le recalcul. Mise en ligne de la règle : attend le oui demandé par le coordinateur (fil Planifier, 11 h 45 UTC)."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot (fiche à part) ; le journal recalculé reprend l'ancien code."
+    }
+  }
+}

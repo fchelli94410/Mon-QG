@@ -120,6 +120,7 @@
       "lignes-illisibles": "B",
       "moteur-faux": "B",
       "operations-hors-comptes-suivis-non-lues": "B",
+      "operations-hors-comptes-suivis-a-prouver": "N",
       "releve-manquant-ou-en-double": "B",
       "solde-fourni-different-du-releve": "B",
       "virements-non-soldes": "B",
