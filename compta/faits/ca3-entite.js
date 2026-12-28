@@ -15,13 +15,51 @@
 // de sa part lue (lignes manquantes écrites dans « manque »), périodicité reconstituée d'après les prélèvements « 3310CA3 »
 // (« a-comparer », jamais prouvée), paiements rattachés par le mois du motif, dernier trimestre lu dans le classement de l'exercice
 // suivant, contrôle annuel au centime (collectée − déductible − crédit d'ouverture + crédit final = prélèvements rattachés).
-export const VERSION_CA3 = 'ca3-entite-5'; // lot FCI-32-od-3 (ca3-entite-4 : lot FCI-32-achats-2 ; ca3-entite-3 : lot FCI-32-4 ; ca3-entite-2 : lot FCI-32-2)
+export const VERSION_CA3 = 'ca3-entite-6'; // lot FCI-32-hc-3 (ca3-entite-5 : lot FCI-32-od-3 ; ca3-entite-4 : lot FCI-32-achats-2 ; ca3-entite-3 : lot FCI-32-4 ; ca3-entite-2 : lot FCI-32-2)
 // Lot FCI-32-achats-2 (fiche docs/lancements/LOT-FCI-32-achats-2.json, avis « pro ») : familles de l'entrée « achats » (e.achats.familles)
 // reliées à une ou plusieurs factures d'achat (preuve « clé1 clé2 … », clés de faits sans doublon) : TVA imprimée de CHAQUE facture
 // additionnée, chacune une fois, à la date du débit seulement si la mention « encaissements » est lue ET la nature « services » prouvée
 // (nature lue sur la facture si le lecteur la donne, sinon fournisseurs[].nature = « services » avec une source doc:… en config) ;
 // sinon toute la ligne dans « manque » avec la raison (CGI art. 269-2-a et c, 271-I-2). Famille 2 (preuve « clé doc ») inchangée.
 import { createHash } from 'node:crypto';
+import { moisDuVirement, RAISONS_FRAIS } from './frais-entite.js';
+import { nette, MOTIF_EN_FACE } from './banque-entite.js';
+// Lot FCI-32-hc-3 (fiche docs/lancements/LOT-FCI-32-hc-3.json, avis « pro ») : débit d'une famille de tva.horsChamp (texte officiel
+// obligatoire, jamais de famille écrite en dur) = « hors champ ou exonéré possible, non prouvé » : jamais prouvé dans ce lot (statut
+// « non-prouve », preuve null, quelle que soit la preuve doc: du classement), reste dans le manque et les causes. Famille des notes de
+// frais (tva.notesFrais) : forme LUE dans un ordre fixe (a) reliée : raison posée par le classement d'après le document ; (b') motif lu
+// en face : forme non lue ; (b) libellé lu par moisDuVirement(nette(libellé)), sans mot repère : forme non lue (CGI art. 271).
+// Aucune valeur ni aucun statut ne change ; comparaison_ca3 par trimestre (aucune CA3 lue en entrée).
+export const TEXTES_HC = {
+  prefixe: 'hors champ ou exonéré possible, non prouvé',
+  double: 'à prouver : famille à la fois déductible et hors champ',
+  km: 'indemnité kilométrique : aucune TVA déductible (pas de facture, CGI art. 271)',
+  noteReliee: 'justificatifs des dépenses non reliés : TVA des tickets en attente',
+  tickets: 'TVA des tickets en attente',
+  formeNonLue: 'forme (note ou km) non lue, TVA à prouver',
+  ca3: 'à comparer : CA3 introuvable'
+};
+/** entrées valides de tva.horsChamp (nature et texte non vides), par famille */
+export function horsChampDe(/** @type {any} */ tvaCfg) {
+  /** @type {Map<any, any>} */ const m = new Map();
+  for (const h of (tvaCfg && Array.isArray(tvaCfg.horsChamp) ? tvaCfg.horsChamp : [])) {
+    if (h && typeof h.texte === 'string' && h.texte.trim() && typeof h.nature === 'string' && h.nature.trim()) m.set(h.famille, h);
+  }
+  return m;
+}
+/** raison d'un débit de la famille des notes de frais, d'après la forme lue (ordre fixe a, b', b) */
+export function raisonNoteFrais(/** @type {any} */ l) {
+  const raison = String(l.raison || '');
+  const suite = (/** @type {string} */ t) => (raison ? `${raison} : ${t}` : t);
+  if (/^doc:/.test(String(l.preuve || ''))) {
+    if (raison.startsWith(RAISONS_FRAIS.km)) return TEXTES_HC.km;
+    if (raison.startsWith(RAISONS_FRAIS.note)) return TEXTES_HC.noteReliee;
+  }
+  if (raison.includes(MOTIF_EN_FACE)) return suite(TEXTES_HC.formeNonLue);
+  const v = moisDuVirement(nette(String(l.libelle || '')));
+  if (!v.repere) return suite(TEXTES_HC.formeNonLue);
+  return v.forme === 'releve-km' ? TEXTES_HC.km : suite(TEXTES_HC.tickets);
+}
 const empreinte = (/** @type {string | null | undefined} */ n) => (n ? createHash('sha256').update(String(n).replace(/\s/g, '').toUpperCase()).digest('hex') : null);
 export const STATUTS_CA3 = ['prouvee', 'a-comparer', 'a-prouver'];
 export const CASES = ['base_ht', 'collectee', 'deductible', 'credit_reporte', 'nette_due', 'credit_a_reporter', 'paiement'];
@@ -134,6 +172,7 @@ export function calculerCa3(e) {
   const dans = (/** @type {any} */ l, /** @type {any} */ q) => String(l.date) >= q.du && String(l.date) <= q.au;
   const collFam = new Set(tvaCfg.collectee), dedFam = new Set(tvaCfg.deductible);
   const bloqueC = new Set(tvaCfg.bloquentCollectee), bloqueD = new Set(tvaCfg.bloquentDeductible);
+  const horsChamp = horsChampDe(tvaCfg), notesFrais = tvaCfg.notesFrais ?? null; // lot FCI-32-hc-3
   /** @type {Map<string, any[]>} */ const parFacture = new Map();
   for (const l of vivantes) if (collFam.has(l.famille) && l.statut === 'reliee' && l.preuve) parFacture.set(String(l.preuve), [...(parFacture.get(String(l.preuve)) || []), l]);
   const horsSuiviSur = (/** @type {string} */ du, /** @type {string} */ au) => (e.horsSuivi || []).filter((h) => (!h.debut || h.debut <= au) && (!h.fin || h.fin >= du)).map((h) => `compte ${h.id} non couvert (${h.raison})`);
@@ -204,8 +243,10 @@ export function calculerCa3(e) {
     /** @type {string[]} */ const rd = [...communs]; /** @type {Manque[]} */ const md = [];
     const manqueD = (/** @type {any} */ l, /** @type {string} */ r) => { rd.push(`${r} le ${l.date}`); md.push({ id: l.id, date: l.date, montant: l.montant, raison: r }); };
     let td = 0; /** @type {string[]} */ const pd = [];
+    /** @type {any[]} */ const hc = [];
     for (const l of ici) {
-      if (dedFam.has(l.famille) && achatsFam.has(l.famille)) {
+      if (dedFam.has(l.famille) && horsChamp.has(l.famille)) manqueD(l, TEXTES_HC.double);
+      else if (dedFam.has(l.famille) && achatsFam.has(l.famille)) {
         if (l.statut !== 'reliee' || !l.preuve) { manqueD(l, RAISONS_CA3.debit); continue; }
         const cles = [...new Set(String(l.preuve).split(' ').filter(Boolean))];
         const fs = cles.map((k) => achats.factures.find((x) => x.cle === k));
@@ -218,7 +259,14 @@ export function calculerCa3(e) {
         const f = factures.find((x) => x.cle === String(l.preuve).split(' ')[0]);
         if (!f || f.tva === null || f.tva === undefined) { manqueD(l, RAISONS_CA3.fraisInconnus); continue; }
         td += Math.sign(-l.montant) * Math.abs(f.tva); pd.push(f.cle, l.id);
-      } else if (bloqueD.has(fam(l)) && (l.montant < 0 || fam(l) === 'sans-regle')) manqueD(l, RAISONS_CA3.debit);
+      } else if (bloqueD.has(fam(l)) && (l.montant < 0 || fam(l) === 'sans-regle')) {
+        const h = l.montant < 0 ? horsChamp.get(l.famille) : undefined;
+        if (h) {
+          manqueD(l, `${TEXTES_HC.prefixe} : ${h.nature} (${h.texte}), ${h.piece || 'pièce'} en attente`);
+          hc.push({ id: l.id, date: l.date, famille: l.famille, nature: h.nature, texte: h.texte, libelle: h.libelle, statut: 'non-prouve', preuve: null });
+        } else if (notesFrais !== null && l.famille === notesFrais && l.montant < 0) manqueD(l, raisonNoteFrais(l));
+        else manqueD(l, RAISONS_CA3.debit);
+      }
     }
     rd.push(...texteOd(q.t));
     const deductible = rd.length ? { ...aProuver(rd, td, md), preuves: pd } : ok(td, pd);
@@ -241,7 +289,8 @@ export function calculerCa3(e) {
     const cases = { base_ht, collectee, deductible, credit_reporte, nette_due, credit_a_reporter, paiement };
     const ap = CASES.filter((c) => /** @type {any} */ (cases)[c].statut === 'a-prouver');
     out.push({ t: q.t, du: q.du, au: q.au, deposee: e.deposee || null, statut: ap.length ? 'a-prouver' : 'a-comparer : CA3 introuvable', a_prouver: ap,
-      ecart_paiement: paiement.valeur === null ? null : paiement.valeur - /** @type {number} */ (nette_due.valeur), cases });
+      ecart_paiement: paiement.valeur === null ? null : paiement.valeur - /** @type {number} */ (nette_due.valeur), cases,
+      comparaison_ca3: TEXTES_HC.ca3, ...(horsChamp.size ? { hors_champ: hc } : {}) });
   }
   const total = (/** @type {'collectee' | 'deductible'} */ c) => {
     const cs = out.map((q) => q.cases[c]);

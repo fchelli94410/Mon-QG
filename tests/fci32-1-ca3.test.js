@@ -190,7 +190,7 @@ const CI = { valeur: 0, statut: 'prouvee', raisons: [], preuves: [] };
 
 test('FCI32-2-1 (lot FCI-32-4) : 7 cases ; sans périodicité lue, périodicité reconstituée ; janvier = exercice précédent ; remboursement soustrait', () => {
   const r = calculerCa3(base({ tvaCfg: TVA2, lignes: [P('p1', '2025-01-13', -51100, 'TVA1-012025-3310CA3'), P('p2', '2025-04-14', -33300, 'TVA1-042025-3310CA3'), P('p3', '2025-04-15', 33300, 'TVA1-042025-3310CA3'), { ...P('p4', '2025-05-02', -100, 'TVA1-042025-3310CA3'), statut: 'annulee' }] })); // inventé
-  assert.equal(VERSION_CA3, 'ca3-entite-5');
+  assert.equal(VERSION_CA3, 'ca3-entite-6');
   assert.equal(r.periodicite.statut, 'a-comparer');
   for (const q of r.trimestres) assert.ok('paiement' in q.cases);
   assert.equal(T(r, 1).paiement.valeur, 0);

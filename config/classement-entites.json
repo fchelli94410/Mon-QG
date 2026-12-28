@@ -731,8 +731,16 @@
         ],
         "arrondi": null,
         "deposees": {
-          "2025": "déposée introuvable : CA3 de l’exercice cherchées dans OneDrive et les mails le 21/12/2026, impots.gouv non lu (aucun robot de site pour cet exercice, ordre du 21/12/2026)"
+          "2025": "déposée introuvable : CA3 de l'exercice absentes de l'espace impôts (constat du 27/12/2026)"
         },
+        "horsChamp": [
+          { "famille": 10, "nature": "avance", "texte": "CGI art. 256-I", "libelle": "hors champ" },
+          { "famille": 11, "nature": "gérant", "texte": "CGI art. 256 A", "libelle": "hors champ" },
+          { "famille": 6, "nature": "loyer", "texte": "CGI art. 261 D-2°, sans option art. 260-2°", "libelle": "hors champ ou exonéré", "piece": "bail" }
+        ],
+        "horsChampSource": "Lot FCI-32-hc-3 (fiche docs/lancements/LOT-FCI-32-hc-3.json, avis « pro ») : débits possiblement sans TVA (avance en compte courant : aucune contrepartie, CGI art. 256-I ; rémunération du gérant : CGI art. 256 A ; location de locaux nus exonérée sans option, CGI art. 261 D-2° et 260-2°) ; jamais prouvés dans ce lot : « hors champ ou exonéré possible, non prouvé », pièce en attente.",
+        "notesFrais": 7,
+        "notesFraisSource": "Lot FCI-32-hc-3 : famille des virements de notes de frais (compta/faits/frais-entite.js) ; forme lue (note, relevé de km), jamais hors champ (les tickets d'une note peuvent porter une TVA déductible, CGI art. 271).",
         "motifPaiement": "TVA1-(\\d\\d)(\\d{4})-3310CA3",
         "motifPaiementSource": "référence imprimée par la DGFIP sur le prélèvement de TVA : « TVA1- », mois et année de dépôt (MMAAAA), formulaire « 3310CA3 » (forme lue sur la CA3 du 1er trimestre 2024 : config/fci.json › tva.periodiciteLue)",
         "odCabinetTextes": {

@@ -38,7 +38,7 @@ test('FCI31c2b1-1 : mois et forme lus sur le libellé (libellés modèles des re
     ['31.12 Virement Web Utilisateur Gs Km dec 25 | Km dec 25frais kilometrique decembre 2025', ['2025-12'], 'releve-km'],
     ['31.12 Virement Web Utilisateur Gs frais dec25 | frais dec25frais depenses Decembre 2025', ['2025-12'], 'note']
   ];
-  for (const [l, mois, forme] of cas) assert.deepEqual(moisDuVirement(net(l)), { mois, forme }, l);
+  for (const [l, mois, forme] of cas) assert.deepEqual(moisDuVirement(net(l)), { mois, forme, repere: true }, l); // lot FCI-32-hc-3 : repere ajouté, mois et forme inchangés
   assert.deepEqual(moisDuVirement(net('Virement Web Utilisateur frais')).mois, []);
   assert.deepEqual(moisDuVirement(net('Virement Web mars 2025 Utilisateur frais')).mois, [], 'mois AVANT « frais » : non lu');
   assert.deepEqual(moisDuVirement(net('Virement Web frais mars 2025 avril 2025')).mois, ['2025-03', '2025-04']);

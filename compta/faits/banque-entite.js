@@ -291,8 +291,8 @@ export function jeuBanqueEntite(entite, an, e, maintenant) {
   return { jeu, fin, juge: j };
 }
 
-/** libellé comparable : sans pied, sans date de valeur « jj.mm », minuscules sans accents */
-const nette = (/** @type {string} */ l) => sansPied(String(l)).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^\d\d\.\d\d\s+/, '').replace(/\s+/g, ' ').trim();
+/** libellé comparable : sans pied, sans date de valeur « jj.mm », minuscules sans accents (exportée telle quelle, lot FCI-32-hc-3 : même lecture de forme que le classement) */
+export const nette = (/** @type {string} */ l) => sansPied(String(l)).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^\d\d\.\d\d\s+/, '').replace(/\s+/g, ' ').trim();
 const motsEntiers = (/** @type {string} */ texte, /** @type {string} */ m) => new RegExp(`(^|[^a-z0-9])${m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(texte);
 /** sens imprimé d'une ligne du compte espèces titres → type d'opération de l'historique */
 const typeTitres = (/** @type {string} */ l) => { const n = nette(l); return /^achat\b/.test(n) ? 'ACHAT COMPTANT' : /^vente\b/.test(n) ? 'VENTE COMPTANT' : /^coupons?\b/.test(n) ? 'PAIEMENT DE COUPON' : null; };

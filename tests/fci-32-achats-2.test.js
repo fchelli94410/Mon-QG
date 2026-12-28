@@ -191,7 +191,7 @@ test('achats-2 cas 1, 4, 5, 26, 33 : TVA de chaque facture reliée additionnée,
   assert.equal(ded(r, 2).valeur, 50000); // TVA de a1 au T2 — inventé
   assert.equal(ded(r, 3).valeur, 5000 + 20000 + 150); // b1 + b2 + frais bancaires au T3 — inventé
   assert.deepEqual(ded(r, 2).manque, []);
-  assert.equal(VERSION_CA3, 'ca3-entite-5');
+  assert.equal(VERSION_CA3, 'ca3-entite-6');
 });
 
 test('achats-2 cas 16, 25, 36 : mention absente ou débits, nature non prouvée, nature biens lue : ligne reliée, TVA dans « manque »', () => {
