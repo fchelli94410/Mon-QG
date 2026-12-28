@@ -1,0 +1,144 @@
+{
+ "lot": "factures-etat-1",
+ "demande": [
+  "Fil « Planifier la livraison », 28/12 : lire les factures datées de l'année dans les deux bases, celle de l'année et celle de l'année suivante : une facture de décembre rangée en janvier est vue",
+  "Sortir une liste : fournisseur, date, montant, état payée / payée l'année suivante / non payée / à voir, avec la raison ; aucune écriture comptable dans ce lot",
+  "L'année en paramètre, essais sur données inventées, essai hors ligne sur les vraies lignes en lecture seule"
+ ],
+ "existant": "dettes-cloture.js (dettes du 401) ne lit que les pièces rangées dans la base de l'année et ne liste pas chaque facture ; il n'est pas touché. Les liens (base-liens) disent déjà la ligne payée ; le lot virements-2026-1, base de celui-ci, relie aux lignes de l'année suivante les factures rangées l'année d'avant (reportees). Ce lot les lit, ne refait aucun appariement. Nouveau : un module pur compta/preuves/factures-etat.js, un chargeur api/_factures_etat.js qui range base-factures:<an>, appelé à la suite du journal LMNP ; ni écran, ni écriture, ni case.",
+ "preuve_de_fin": "Essais d'abord, données inventées, un par cas ; passage hors ligne sur toutes les pièces réelles 2025 et 2026 avec la liste rendue ; suite complète à 0 échec ; en ligne : base-factures de l'année fermée égale à la liste hors ligne.",
+ "cas_reels": [
+  {
+   "cas": "Facture de l'année reliée à un débit de l'année",
+   "attendu": "payée, avec la date et la ligne du paiement",
+   "piege": false
+  },
+  {
+   "cas": "Facture de décembre payée en janvier, rangée dans la base de l'année (lien reporté) ou dans celle de l'année suivante (lien ordinaire)",
+   "attendu": "payée l'année suivante, avec la date",
+   "piege": true
+  },
+  {
+   "cas": "La même facture rangée dans les deux bases",
+   "attendu": "une seule ligne si même fichier et même rang, ou même vendeur, date, montant et numéro lu des deux côtés ; numéros différents : deux factures ; numéro non lu : deux lignes « à voir : doublon possible »",
+   "piege": true
+  },
+  {
+   "cas": "Deux factures d'une commande payées par un seul débit",
+   "attendu": "les deux payées ; le débit est comparé à leur somme",
+   "piege": true
+  },
+  {
+   "cas": "Paiement relié différent de la somme des factures qu'il paie, hors prélèvement imprimé",
+   "attendu": "à voir : payée en partie s'il est plus petit, paiement plus grand sinon ; lien par contrat : toutes ses lignes additionnées, somme inférieure = à voir : échéancier",
+   "piege": true
+  },
+  {
+   "cas": "Prélèvement imprimé différent du total de la facture (remise ou mensualité)",
+   "attendu": "payée : la date et le montant du prélèvement imprimés font foi",
+   "piege": true
+  },
+  {
+   "cas": "Facture payée par un gérant en entier, ou seulement pour sa part",
+   "attendu": "payée, ou payée l'année suivante selon la date lue sur le compte rendu ; date illisible ou part seulement : à voir avec le reste",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'une plateforme retenue sur ses versements",
+   "attendu": "à voir : commission retenue, aucun débit attendu ; jamais non payée, quelle que soit la raison du lien : la plateforme est reconnue par le vendeur",
+   "piege": true
+  },
+  {
+   "cas": "Appel de fonds du syndic non relié",
+   "attendu": "à voir : un virement peut payer plusieurs appels ; jamais non payée",
+   "piege": true
+  },
+  {
+   "cas": "Facture non reliée qui dit être réglée ou acquittée, déjà prélevée, ou dont le net à payer ou l'échéancier diffère du total",
+   "attendu": "à voir : la pièce dit un règlement ou un autre montant à payer",
+   "piege": true
+  },
+  {
+   "cas": "Facture non reliée, un débit au même montant (même pris par une autre pièce) ou au nom du vendeur, de son intermédiaire (« via … ») ou de son alias, avant ou après elle",
+   "attendu": "à voir, la raison dit lequel et cite la pièce qui le prend ; facture de janvier : banque de l'année d'avant cherchée aussi, absente = à voir",
+   "piege": true
+  },
+  {
+   "cas": "Lien refusé pour ambiguïté, vendeur absent du libellé, prélèvement imprimé introuvable",
+   "attendu": "à voir, avec la raison du lien, jamais non payée",
+   "piege": true
+  },
+  {
+   "cas": "Montant absent ou lu par OCR seulement sans lien, autre devise, date non lue",
+   "attendu": "à voir ; une date non lue est listée, jamais oubliée ; reliée à son paiement malgré l'OCR : payée, montant lu par OCR dit",
+   "piege": true
+  },
+  {
+   "cas": "Facture vérifiée, aucun débit au montant ni au nom du vendeur, relevés lus au-delà du délai de paiement",
+   "attendu": "non payée : aucun paiement trouvé sur les comptes lus, un autre moyen de paiement n'est pas exclu ; jamais « dette prouvée »",
+   "piege": false
+  },
+  {
+   "cas": "Relevés de l'année suivante absents, pas lus jusqu'au bout du délai, ou un compte de l'année sans aucune ligne l'année suivante ; ou un trou de plus d'un mois sans ligne sur un compte pendant ce délai",
+   "attendu": "à voir : relevés pas lus assez loin, compte nommé ; délai = le plus tardif de la date + 60 jours et de l'échéance imprimée ; un débit au montant plus tardif donne aussi « à voir »",
+   "piege": true
+  },
+  {
+   "cas": "Ticket, avoir, devis, attestation, tableau de prêt, assurance, avis d'impôt, autre, pièce sans type ou sans domaine, privée ou de société",
+   "attendu": "hors de la liste, comptés par motif, rien n'est caché ; pièces lues = listées + écartées + doublons, sinon rien n'est rangé",
+   "piege": true
+  },
+  {
+   "cas": "Deux liens de paiement pour une facture, ligne du paiement introuvable, paiements des deux côtés du 31 décembre",
+   "attendu": "à voir, raison dite ; reliée à deux lignes différentes selon la base : à voir",
+   "piege": true
+  },
+  {
+   "cas": "Débit relié puis rejeté ou remboursé : crédit du même montant sur le même compte dans le délai",
+   "attendu": "à voir : remboursement possible",
+   "piege": true
+  },
+  {
+   "cas": "Facture non reliée d'un bien en gérance, le gérant pouvant l'avoir payée ou retenue sur les loyers",
+   "attendu": "à voir : gérant, compte rendu à lire ; jamais non payée",
+   "piege": true
+  },
+  {
+   "cas": "Avoir du même vendeur dans les deux bases",
+   "attendu": "facture non reliée : à voir, avoir possible, l'avoir est cité",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Liens, banque ou pièces d'une forme inattendue : aucune liste rangée, raison rendue ; l'ancienne liste reste avec sa date.",
+  "service_sature": "Lecture en échec : rien n'est écrit, la raison est rendue à côté du résultat du journal, qui reste rangé et n'échoue pas.",
+  "donnee_absente": "Base de l'année suivante absente : liste faite, les factures non reliées sont « à voir : relevés de l'année suivante pas lus »."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a4ce62c64da81ccea (« non », dix-sept ajouts, « ces ajouts à la fiche suffisent, sans refonte »), puis agent a071f04ef78c6a23c (« pro » sur la fiche complétée)",
+  "verdict": "pro",
+  "avis": "Les 17 ajouts figurent dans la fiche, chacun avec un attendu clair. Les trois pannes sont traitées. Aucun grave ne manque à mon sens. Limite à surveiller, sans élargir : un mois manquant au milieu des relevés n'est pas nommé ; le traiter comme « pas lus jusqu'au bout du délai » (ajouté au cas des relevés)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot virements-2026-1 fini et relu « pro » : il fournit les liens reportés."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Le fil « Planifier la livraison » a donné ce morceau à ce fil seul, le 28/12."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Pièces, liens et lignes déjà rangés en base ; aucun document relu, aucun site ouvert."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dire « non payée » à tort : état réservé aux factures vérifiées sans aucun débit possible, tout doute va en « à voir » ; la liste n'entre dans aucun chiffre."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; la clé base-factures n'est lue par aucun calcul."
+  }
+ }
+}
