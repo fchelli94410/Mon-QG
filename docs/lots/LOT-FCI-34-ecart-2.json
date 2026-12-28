@@ -1,0 +1,122 @@
+{
+  "lot": "FCI-34-ecart-2",
+  "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-34-ecart-2)",
+  "relecteur": "agent relecteur indépendant neuf, expert-comptable et développeur (relecture du code b5ae46f5 et des essais b7f412d0, 28/12/2026)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "c95cb29a2849259b8c3e87b8b719699f70684b6d",
+  "relu": "b7f412d0f75e82fae0a2cea21a1309d5f7ef5f31",
+  "rapport": "docs/lots/LOT-FCI-34-ecart-2-relecture.md",
+  "rapport_sha256": "0498d74e1ee0f7c126818322d4fd32c7f4d7b15df0a3b0219b4f208d93dbca9d",
+  "refus": [],
+  "regles_comptables": "aucune : le lot montre, pour chaque case, le montant déjà calculé, le montant déjà lu sur la plaquette et leur écart ; aucune règle de compte, d'arrondi ou de déduction ne change, aucun écart n'est accepté (rien dans compta/ecarts-acceptes.json), aucun statut ni chiffre de la liasse ne bouge (T13)",
+  "fin": {
+    "points": [
+      {
+        "demande": "Montre aussi, pour chaque case « à prouver », le montant calculé à côté du montant imprimé et l'écart, si ce n'est pas déjà le cas : c'est ce que le juge de l'étape 34 regardera.",
+        "fait": true,
+        "preuve": "Chaque case du jeu (les 360, pas seulement les « à prouver ») porte le champ « comparaison » { calcule, calcule_exact, imprime, ecart, partiel, raison } en centimes, posé sur la case finale après toutes les passes (compta/faits/liasse-entite.js, liasse-entite-34) ; ecart = calcule − imprime signé, null avec sa raison quand un côté manque, aucun 0 créé ; recopié par api/_compta_liasse_entite.js et api/_compta_cases_prouvees.js (raison_ecart par sansEmpreinte) ; écrit dans la sous-ligne existante de la carte « cases prouvées » (public/compta-accueil.js › caseH, une phrase par situation : « calculé X € · imprimé Y € · écart ±Z € », etc.) ; aucun statut changé (T13). Tests T1 à T24 (tests/fci-34-ecart-2.test.js, tests/e48-carte.test.js). Essai réel FCI 2025 : 43 cases comparées, 17 écarts, 26 égales, statuts identiques. Relu « pro » (docs/lots/LOT-FCI-34-ecart-2-relecture.md)."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Case à prouver à cause de la cause globale « compte d'attente 471000 » (par exemple une case de charges de personnel), avec des comptes de l'appli et un montant imprimé sur la plaquette différent.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : T7 (tests/fci-34-ecart-2.test.js) : statut « a-prouver » inchangé, calculé 500 € (lignes connues), partiel, écart signé. Essai réel hors dépôt (28/12/2026, lecture SELECT des jeux actifs FCI 2025 en base, rangerLiasseEntite rejoué avec écriture captée, rien écrit) : FCI 2025 : les 360 cases sont « a-prouver » (causes globales, dont le compte d'attente) ; 46 cases à prouver avec montant de l'appli ont calcule = appli × 100 et partiel true ; 2033-B 242 par exemple : calculé, imprimé et écart présents, statut inchangé ; refus comptés à part (zero-a-prouver 54, sans-montant 5, sans-valeur-va 3, total 32), jamais un montant."
+      },
+      {
+        "cas": "Une des 17 cases où l'appli et la plaquette diffèrent aujourd'hui (statut « ecart » ou « a-prouver »).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : Essai réel hors dépôt (28/12/2026, lecture SELECT des jeux actifs FCI 2025 en base, rangerLiasseEntite rejoué avec écriture captée, rien écrit) : les 17 cases où appli et plaquette diffèrent ont toutes ecart = (appli − imprime) × 100, même signe que la raison « appli X €, plaquette Y € » ; statuts identiques avant / après (comparaison profonde des 360 cases hors du champ « comparaison »). Liste rangée dans /mnt/project-files/refaire-zero/fci/ecarts-cases-fci-2025.md."
+      },
+      {
+        "cas": "Case juste : montant de l'appli égal à la plaquette.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : T3 et T19 jumeau (case juste ou prouvée à 0 : écart 0, partiel false, statut inchangé). Essai réel hors dépôt (28/12/2026, lecture SELECT des jeux actifs FCI 2025 en base, rangerLiasseEntite rejoué avec écriture captée, rien écrit) : les 26 cases où appli = plaquette ont ecart 0 ; aucune n'est « juste » à FCI (toutes à prouver), aucun statut changé."
+      },
+      {
+        "cas": "Piège : la plaquette imprime 0 dans la case (état « vide-ancre » à 0) alors que l'appli calcule un montant.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : T4 : état « imprime » à 0 → imprime 0, écart = calculé ; jumeau case absente → « case absente de la plaquette » (T5) ; montant retiré par une passe → raison lue sur la case finale (coteImprime). FCI : 179 cases avec imprimé lu, dont des 0 comparés comme montants."
+      },
+      {
+        "cas": "Piège : case absente de la plaquette, ou plaquette de l'exercice absente, ou case de la plaquette illisible (état autre qu'« imprime »/« vide-ancre », ou centimes non multiples de 100).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : T5 / T6 : case absente, plaquette absente, état illisible, centimes non ronds → imprime null, écart null, raison qui dit laquelle ; statut inchangé (T13)."
+      },
+      {
+        "cas": "Piège : montant négatif, calculé ou imprimé (par exemple un résultat ou une variation de stock négatifs).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : T2 / T10 : 12,50 € → 13 €, −12,50 € → −13 €, écart signé, jamais Math.abs ni signe inversé ; T1 écart négatif."
+      },
+      {
+        "cas": "Piège : arrondi : montant de l'appli au centime à 50 centimes près d'un euro, ou total dont les composantes arrondies une à une ne tombent pas sur le total arrondi.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : T2 et T3 : calcule_exact au centime, total arrondi une fois (20,80 € → 21 €) face à une plaquette faite case par case (20 €) : écart +1 € montré, cause null, raison sans « arrondi »."
+      },
+      {
+        "cas": "Piège : case totale à prouver dont une composante est hors du périmètre de calcul de l'appli.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : T9 : total dont une composante est sans montant → calcule null, raison « total dont la case <id> n'a pas de montant de l'appli » ; M1 : total au montant de l'appli qui lit une case refusée (à-nouveaux) → refusé, même raison. FCI : 32 totaux refusés ainsi, aucun avec un montant de l'appli (M1 non rencontré sur FCI 2025)."
+      },
+      {
+        "cas": "Piège : case à prouver dans le périmètre de calcul sans aucun compte de l'appli (aucune ligne classée dedans), journal présent, montant imprimé non nul.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : T8 : aucune ligne → calcule null, aucune_ligne true, x.appli reste null, raison « aucune ligne de l'appli dans cette case » ; T16 phrases 4 et 5 à l'écran ; T11 journal absent. FCI : 126 cases aucune_ligne, aucun 0 créé (cases nouvellement comparées : 0)."
+      },
+      {
+        "cas": "Piège : case d'effectif, coche ou date (type de valeur autre que montant).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : T12 : effectifs, coches, dates : calculé, imprimé, écart null, raison « case qui n'est pas un montant (<type>) » ; raison existante de la case inchangée."
+      },
+      {
+        "cas": "Piège : case des corrections fiscales, du résultat fiscal ou du cadre C de la 2065, dont le montant est déjà en euros (pas de valeur des comptes).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : T14 / T21 : case 330 des corrections fiscales réécrite après la boucle : calculé = appli × 100 (montant final), calcule_exact null ; sans corrections la même case reste sans montant."
+      },
+      {
+        "cas": "Piège : jeu de liasse rangé par une ancienne version (sans champ « comparaison ») ou réponse dont un montant de comparaison n'est pas un entier.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : T15 (vue liasse) : jeu sans champ « comparaison » → aucun champ recopié ; T16 phrase 8 : champ absent ou non entier → « valeur · écart non lu », jamais « écart 0 € ». Fraîcheur existante (« calcul à refaire » pour une autre version) gardée par les tests de tests/e48-carte.test.js."
+      },
+      {
+        "cas": "Piège : case à prouver où le montant est refusé : case de sansMontant (l. 349-353, 379), case de sansValeurVA (nature à prouver de la valeur ajoutée, l. 319-324), case d'un cadre zpDe à prouver (valeur() forcée à 0, l. 380), à-nouveaux absents (raison posée par marquer l. 300-301 et 347 ; ensemble sansANouveaux créé par le lot, plus strict que le code).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : T17 (sansMontant), T18 (sansValeurVA), T19 (zpDe de statut final a-prouver ; jumeau M2 : zpDe prouvée à 0 comparée), T20 (à-nouveaux par l'ensemble ; jumeau : raison qui contient le texte sans être dans l'ensemble garde son montant) : calcule et calcule_exact null, raison « montant non calculé : … ». FCI : sans-montant 5, sans-valeur-va 3, zero-a-prouver 54, à-nouveaux 0 (le journal porte ses à-nouveaux) ; aucune case refusée n'avait de montant de l'appli."
+      },
+      {
+        "cas": "Piège : case non due ou vide des deux côtés (aucun montant de l'appli, aucun montant lu sur la plaquette).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : T22 : vide des deux côtés → « pas de comparaison : ni montant de l'appli ni montant imprimé ; <raison> », écart null ; T16 phrase 7 « pas de comparaison »."
+      },
+      {
+        "cas": "Piège : case réécrite après la boucle des cases (corrections fiscales, résultat fiscal, déficits, cadre C, cause d'un statut reposée) dont le montant final diffère de celui de la boucle.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : T14 / T21 : comparaison posée dans la passe finale, sur x.appli et x.imprime finaux (case des corrections fiscales : montant d'après les lignes, absent avant la réécriture)."
+      },
+      {
+        "cas": "Piège : sous-ligne d'une case à prouver dont la comparaison est partielle et l'imprimé absent, ou dont le montant de l'appli n'est pas calculé.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-ecart-2.json (code b5ae46f5, conforme) : T16 / T24 (tests/e48-carte.test.js) : une phrase par situation (1 à 9, plus « repris » pour 982) ; jamais « montant non calculé » et « calculé » sur la même ligne ; raison non redite après la phrase 3 ; même nombre d'éléments cp-r."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "Champ « comparaison » absent ou montant non entier : l'API recopie null (jamais 0), l'écran écrit « écart non lu » (T15, T16 phrase 8) ; plaquette illisible ou centimes non ronds : ecart null avec l'état lu (T6) ; jeu sans cases : erreur existante « Le calcul rangé est illisible », tests de tests/e48-carte.test.js gardés verts.",
+      "service_sature": "Base lente ou injoignable pendant la lecture de la carte : erreur existante d'api/_compta_cases_prouvees.js (coupure à 15 s, aucun ancien chiffre ni écart montré), tests existants de tests/e48-carte.test.js verts ; pendant le calcul du robot : aucun jeu partiel écrit (comportement existant), fraîcheur « calcul à refaire » pour une autre version ; non rejoué dans ce lot.",
+      "donnee_absente": "Plaquette ou case absente, journal absent, composante d'un total sans montant, refus (sansMontant, sansValeurVA, zpDe à prouver, à-nouveaux absents), aucune ligne, vide des deux côtés : calcule ou ecart null avec la raison, aucun 0 créé, calcule_exact null dès que calcule est null (T5, T8, T9, T11, T17 à T20, T22) ; balayage de 400 journaux inventés par la relecture : aucun montant créé ; essai réel : 126 cases aucune_ligne, 0 case nouvellement comparée."
+    },
+    "tests": "npm test complet sur le code b7f412d0 (28/12/2026) : 11 334 tests, 11 082 réussis, 0 échec, 252 sautés (vraies données absentes sur ce poste), sortie 0 ; tests/fci-34-ecart-2.test.js et tests/e48-carte.test.js (T1 à T24) compris ; relecture : 181 tests des 10 fichiers touchés, 0 échec, et 30 mutations dont 26 prises",
+    "retour_arriere": "git revert des commits de code du lot (avec sa propre fiche, CLAUDE.md lot 15a) : la version redescend, le prochain passage du robot réécrit les jeux de liasse sans le champ ; l'écran ignore un champ absent (« écart non lu » seulement si le jeu est à jour) ; aucune donnée de base modifiée par le lot.",
+    "controle_en_ligne": "Après la mise en ligne et le passage FCI 2025 du robot « Journal de banque » (la version change : la carte dit « calcul à refaire » jusque-là), lire en SELECT seulement le jeu liasse-appli-fci:2025 de version liasse-entite-34, sans rien modifier ni envoyer. Attendus : 43 cases comparées (calculé et imprimé présents), dont 17 écarts non nuls et 26 égales (écart 0) ; 360 cases « à prouver » sur 360, statuts inchangés ; aucun 0 créé (aucune case aucune_ligne ou refusée avec un montant calculé). Puis regarder la carte « cases prouvées » de FCI 2025 à l'écran, sans rien modifier : chaque case à prouver montre calculé, imprimé et écart, ou sa raison.",
+    "reste": [
+      "MOYEN 1 de la relecture (T14) : tests/fci-34-ecart-2.test.js:143, la panne annoncée (valeur(id) relue pour une case réécrite) n'est pas prise par le test : retirer « || re » à compta/faits/liasse-entite.js:546 le laisse passer ; le code est juste ; à faire au lot suivant : une case réécrite à 0 (correction fiscale à 0) qui attend calcule_exact null.",
+      "FAIBLE 1 : T17 passe encore si refusRaison('sm', …) est retiré (liasse-entite.js:361), la raison retombant sur celle de la case ; seul le texte change.",
+      "FAIBLE 2 : public/compta-accueil.js:401-402, branches dejaDit (raison contenue dans l'autre) sans cas de T16/T24 ; seul le texte change.",
+      "FAIBLE 3 : liasse-entite.js:510-511, ordre des refus (à-nouveaux avant zpDe) inverse de la fiche ; sans effet sur les montants.",
+      "FAIBLE 4 : liasse-entite.js:453-461, cases réécrites (résultat fiscal, déficits, cadre C) hors du refus des totaux ; inatteignable aujourd'hui, à revoir si les cases zpDe s'étendent au 2033-B.",
+      "FAIBLE 5 : api/_compta_liasse_entite.js:111, raison_ecart pas passée par sansEmpreinte dans la vue liasse brute, comme la raison existante ; pas de fuite nouvelle.",
+      "FAIBLE 6 : liasse-entite.js:511, avec des causes globales chaque case zpDe est refusée même prouvée à 0 ; plus strict que nécessaire, conforme à la fiche, jamais de chiffre créé.",
+      "Défaut ancien hors lot : pour une case zpDe à prouver qui a des comptes contributeurs, x.appli peut valoir le 0 forcé de valeur() (compta/faits/liasse-entite.js l. 380 et 392) ; la comparaison le refuse (calcule null) mais x.appli garde ce 0 ; à traiter dans un lot à part."
+    ]
+  }
+}
