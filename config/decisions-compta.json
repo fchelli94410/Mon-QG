@@ -833,6 +833,19 @@
       "relecteur": "agent a5b6d7337e46bd691",
       "rapport": "docs/lots/LOT-rf-lignes-2-regle.md",
       "auteur": "fil Claude « Refaire l'appli compta de zéro »"
+    },
+    {
+      "id": "is-deficits-report",
+      "date": "2026-12-28",
+      "choix": "Liasse des sociétés à l'IS, 2033-D cadre II et 2033-B lignes 346, 356 et 360 : la ligne 982 reprend la ligne 870 de la 2033-D déposée pour l'exercice précédent, lue sur la plaquette du cabinet de l'année d'avant (une seule plaquette rangée, montant imprimé ou ligne vide sur une page lue), seulement pour l'ouverture 2025 ; elle est « reprise », jamais prouvée, et sans montant si cette plaquette n'est pas lue. Les lignes 982 bis et 982 ter restent sans montant tant qu'aucun écrit des transferts de déficits n'est lu. La ligne 360, recopiée en 983, est le plus petit de 982 (plus 982 bis), du bénéfice 352 et du plafond (un million d'euros, plus 50 % du bénéfice au-delà, arrondi à l'euro inférieur) ; elle vaut 0 si 352 est nul, et reste sans montant si 982 est sous les deux autres et que 982 bis n'est pas lu. 984 = 982 + 982 bis − 983 ; 860 = 372 ; 870 = 984 + 860. La ligne 356 (et la créance 346) vaut 0 seulement si l'exercice n'a pas de déficit (354 nul) ou, pour 2025, si la ligne 352 ou la ligne 370 de la 2033-B déposée pour l'exercice précédent est nulle ; sinon elle reste sans montant tant que l'option n'est pas lue (ligne 356 déposée, 2039-SD), et tout crédit au compte 699 la laisse sans montant.",
+      "source": "CGI art. 209, I ; CGI art. 220 quinquies ; Notice 2033-NOT-SD 2026 (DGFiP, cerfa n° 50448#28), lignes 982 et 360",
+      "date_texte": "2026-02-17",
+      "passage": "« 982 • Montant porté sur la ligne 870 du tableau n° 2033-D-SD déposé au titre de l’exercice précédent. » ; « 360 Déficits antérieurs reportables Le montant porté à cette ligne correspond à la fraction des déficits imputés sur le bénéfice de l’exercice par les entreprises relevant de l'impôt sur les sociétés. »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a04ec65bbb74ef1c7",
+      "rapport": "docs/lots/LOT-deficits-is-1-regle.md",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     }
   ]
 }

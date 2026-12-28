@@ -13,7 +13,7 @@ const entier = (/** @type {any} */ v) => Number.isInteger(v);
 const LIMITES_360 = 'majoration de la franchise en procédure collective (CGI art. 209, I, al. 3) non vérifiée ; art. 97 de la loi de finances pour 2025 hors champ';
 const SUITE_982 = 'suite des exercices supposée (clôture au 31/12, dates non lues) ; conditions du CGI art. 221, 5 (changement d\'activité) non vérifiées ; déficits nés sous l\'impôt sur le revenu jamais pris';
 const PAPIER_982 = 'à lire : 2033-D déposée de l\'exercice précédent (ligne 870), ou statuts et K-bis s\'il s\'agit du premier exercice, ou 2058-B si l\'exercice précédent était au régime normal ; les autres lignes de la plaquette précédente (982, 984) ne sont jamais prises comme montant';
-const PAPIER_TRANSFERT = 'transferts de déficits sur agrément (CGI art. 209, II) : à lire, K-bis, BODACC ou procès-verbal d\'assemblée de l\'exercice (aucun écrit lu)';
+const PAPIER_TRANSFERT = 'déficits transférés de plein droit (CGI art. 209, II-2-a ; notice 2033-NOT-SD) : à lire, K-bis, BODACC ou procès-verbal d\'assemblée de l\'opération (aucun écrit lu)';
 const OPTION_356 = 'option pour le report en arrière : à lire, ligne 356 de la 2033-B déposée de l\'exercice et 2039-SD jointe au relevé de solde 2572-SD, ou décision de la société ; jamais 0 supposé';
 const PAPIER_N1_356 = 'à lire : 2033-B déposée de l\'exercice précédent (lignes 352 et 370)';
 
@@ -79,7 +79,8 @@ export function deficitsEntite({ an, cases, n1, journal, fisc, global, reprisAnn
   /** @type {string[]} */ const d360 = [...global], i360 = [LIMITES_360], r360 = [];
   let v360 = /** @type {number | null} */ (null);
   const r352 = dep(c352, '352', d360, r360);
-  if (r352 === 0) v360 = 0;
+  if (r352 !== null && r352 < 0) d360.push('352 négatif : incohérent');
+  else if (r352 === 0) v360 = 0;
   else if (r352 !== null) {
     const f = fisc && entier(fisc.franchise) && fisc.franchise > 0 && typeof fisc.tauxAuDela === 'number' && fisc.tauxAuDela > 0 && fisc.tauxAuDela <= 1 && Array.isArray(fisc.annees) && fisc.annees.includes(an) ? fisc : null;
     if (!f) d360.push(`config/fiscalite.json › reportDeficitsIS absent, illisible ou sans l'année ${an}`);
