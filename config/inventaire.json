@@ -618,6 +618,7 @@
   "compta/preuves/memoire-fichier.js": "moteur",
   "compta/preuves/memoire-journal.js": "moteur",
   "compta/preuves/recherche-papier.js": "moteur",
+  "compta/preuves/recherche-immo.js": "moteur",
   "compta/preuves/cessions.js": "moteur",
   "compta/preuves/charger.mjs": "moteur",
   "compta/preuves/affectation.js": "moteur",

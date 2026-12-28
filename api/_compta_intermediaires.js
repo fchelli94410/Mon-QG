@@ -80,32 +80,37 @@ export async function listerPiecesBiens(at, an) {
   const pb = /** @type {any} */ (INTERMEDIAIRES).piecesBiens;
   if (!pb) return { ok: false, erreur: 'piecesBiens absent de la configuration' };
   const re = new RegExp(pb.motif);
-  /** @type {{ dossier: string, nom: string, id: string, modifie?: string }[]} */ const pieces = [];
+  /** @type {{ dossier: string, nom: string, id: string, modifie?: string, chemin?: string }[]} */ const pieces = [];
   // règle 2 (le juge ne dit « sans pièce » que si tout est lu) : les fichiers hors du motif (nom sans date en tête, pas un PDF)
   // sont rendus à part (horsNom) pour que le robot les lise ou les compte ; sous-dossiers au-delà de la profondeur lue comptés
-  /** @type {{ dossier: string, nom: string, id: string, lmnp?: number, modifie?: string }[]} */ const horsNom = [];
+  /** @type {{ dossier: string, nom: string, id: string, lmnp?: number, modifie?: string, chemin?: string }[]} */ const horsNom = [];
   let dossiersEnErreur = 0, dossiersNonLus = 0;
   // lmnp : année du dossier LMNP<aa> où le fichier est rangé (absent pour les dossiers « autres »)
   // modifie : date de modification OneDrive (lot 14 : version lue par le robot, rangée par l'op piecesrobot)
-  const garder = (/** @type {string} */ bien, lmnp = 0) => (/** @type {{ nom: string, id: string, modifie?: string }} */ x) => { const m = x.modifie ? { modifie: x.modifie } : {}; if (re.test(x.nom)) pieces.push({ dossier: bien, nom: x.nom, id: x.id, ...m }); else horsNom.push({ dossier: bien, nom: x.nom, id: x.id, ...m, ...(lmnp ? { lmnp } : {}) }); };
+  // lot recherche-immo-2 : chemin = chemin relatif depuis le dossier du bien (« autres » : sous-dossier compris ; LMNP<aa>/<bien> : '')
+  const garder = (/** @type {string} */ bien, lmnp = 0, base = '') => (/** @type {{ nom: string, id: string, modifie?: string }} */ x, /** @type {string} */ dossier = '') => { const m = x.modifie ? { modifie: x.modifie } : {}; const chemin = base && dossier.startsWith(`${base}/`) ? dossier.slice(base.length + 1) : ''; if (re.test(x.nom)) pieces.push({ dossier: bien, nom: x.nom, id: x.id, ...m, chemin }); else horsNom.push({ dossier: bien, nom: x.nom, id: x.id, ...m, ...(lmnp ? { lmnp } : {}), chemin }); };
+  // lot recherche-immo-2 : dossier incomplet compté pour ce seul bien et ce seul dossier (sous-dossier « autres » ou « LMNP<aa> »)
+  /** @type {{ bien: string, sous: string, cause: string }[]} */ const sousIncomplets = [];
+  const incomplet = (/** @type {string} */ bien, /** @type {string} */ sous, /** @type {string} */ cause) => { if (!sousIncomplets.some((x) => x.bien === bien && x.sous === sous && x.cause === cause)) sousIncomplets.push({ bien, sous, cause }); };
   for (const d of pb.dossiers) {
     for (const a of [an, an + 1]) {
       // dossier absent : permis seulement pour l'année suivante (pas encore créée) ; pour l'année jugée, c'est une erreur comptée
-      try { await parcourir(at, dossierAnnee(d, a), 2, garder(d, a), () => { dossiersNonLus++; }, a !== an); } catch { dossiersEnErreur++; }
+      const sous = `LMNP${String(a).slice(-2)}`;
+      try { await parcourir(at, dossierAnnee(d, a), 2, garder(d, a), () => { dossiersNonLus++; incomplet(d, sous, 'non-parcouru'); }, a !== an); } catch { dossiersEnErreur++; incomplet(d, sous, 'erreur'); }
     }
   }
   for (const o of pb.autres || []) for (const sd of o.sous) {
     // un dossier en erreur (429…) est compté, il ne fait pas perdre les autres
-    try { await parcourir(at, `${o.chemin}/${sd}`, 3, garder(o.bien), () => { dossiersNonLus++; }, false); } catch { dossiersEnErreur++; }
+    try { await parcourir(at, `${o.chemin}/${sd}`, 3, garder(o.bien, 0, o.chemin), () => { dossiersNonLus++; incomplet(o.bien, sd, 'non-parcouru'); }, false); } catch { dossiersEnErreur++; incomplet(o.bien, sd, 'erreur'); }
   }
-  return { ok: true, an, pieces, horsNom, horsMotif: horsNom.length, dossiersEnErreur, dossiersNonLus };
+  return { ok: true, an, pieces, horsNom, horsMotif: horsNom.length, dossiersEnErreur, dossiersNonLus, sousIncomplets };
 }
 
 /**
  * fichiers d'un dossier et de ses sous-dossiers (profondeur limitée) ; saute() pour chaque élément non parcouru (sous-dossier trop
  * profond, raccourci vers un dossier partagé, bloc-notes) ; dossier absent (404) : vide si absentPermis, sinon erreur
  */
-async function parcourir(/** @type {string} */ at, /** @type {string} */ dossier, /** @type {number} */ prof, /** @type {(x: {nom:string,id:string,modifie?:string}) => void} */ f, /** @type {() => void} */ saute = () => {}, absentPermis = true) {
+async function parcourir(/** @type {string} */ at, /** @type {string} */ dossier, /** @type {number} */ prof, /** @type {(x: {nom:string,id:string,modifie?:string}, dossier: string) => void} */ f, /** @type {() => void} */ saute = () => {}, absentPermis = true) {
   let url = `${GRAPH}/root:/${dossier.split('/').map(encodeURIComponent).join('/')}:/children?$select=name,id,file,folder,lastModifiedDateTime&$top=200`;
   while (url) {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${at}` } });
@@ -114,7 +119,7 @@ async function parcourir(/** @type {string} */ at, /** @type {string} */ dossier
     const j = await r.json();
     for (const x of j.value || []) {
       if (x.file && estCopieArchive(x.name)) continue; // lot 74a-archive
-      if (x.file) f({ nom: x.name, id: x.id, ...(x.lastModifiedDateTime ? { modifie: String(x.lastModifiedDateTime) } : {}) });
+      if (x.file) f({ nom: x.name, id: x.id, ...(x.lastModifiedDateTime ? { modifie: String(x.lastModifiedDateTime) } : {}) }, dossier);
       else if (x.folder && prof > 1) await parcourir(at, `${dossier}/${x.name}`, prof - 1, f, saute, false);
       else saute();
     }
