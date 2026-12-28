@@ -1,6 +1,6 @@
 {
   "lot": "imprimes-81-11",
-  "code": "78d37dce2c8dd10b1a1376cda156d2ef202e89af",
+  "code": "66fb7d93c49f1062c1f4f1d23bad4ca156ec58ed",
   "cas": [
     {
       "cas": "DSAE : ligne imprimée « Vous êtes affilié pour la sécurité sociale, au régime général des travailleurs indépendants » sur les déclarations déposées des revenus 2024 et 2025.",
@@ -30,7 +30,7 @@
     {
       "cas": "DSEA fourni seul en 2026 ; fourni sans date.",
       "conforme": true,
-      "resultat": "DSEA seule nommée ; sans date : « chiffre fourni sans date », case manquante, montant non repris"
+      "resultat": "DSEA seule nommée ; sans date : « chiffre fourni sans date », case manquante, montant non repris ; écrit en nombre ou texte direct, ou sous une autre clé : case manquante aussi"
     },
     {
       "cas": "DSCA ajouté par une déclaration corrective des revenus 2025.",
@@ -40,7 +40,7 @@
     {
       "cas": "DSCA négatif en 2026 ; DSCA en texte « 1200 ».",
       "conforme": true,
-      "resultat": "-20, « 1200 », vrai, 0,4 et NaN : une raison chacun, ligne montrée, signable faux"
+      "resultat": "-20, « 1200 », vrai, 0,4 et NaN : une raison chacun, ligne montrée ; feuille 2025 signable avec le vrai état des imprimés, puis refusée par ce seul verrou (essai rouge si le verrou est retiré)"
     },
     {
       "cas": "DSCA à zéro, faux ou absent en 2026.",
