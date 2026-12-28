@@ -74,11 +74,6 @@ test('même source réattribuée à une autre opération : comptable', () => {
   assert.equal(cmp([E('a')], [E('a', { date: '2025-07-01', lignes: [L('512010', 999, 0), L('706000', 0, 999)] })]).comptable.length, 1);
 });
 
-test('à-nouveaux : une ligne changée = comptable', () => {
-  const an = (n) => E('ouverture-2025', { journal: 'AN', date: '2025-01-01', origine: 'ouverture', lignes: [L('101000', 0, n), L('211000', n, 0), L('164000', 0, 0), L('120000', 0, 0)] });
-  assert.equal(cmp([an(500)], [an(501)]).comptable[0].source, 'ouverture-2025');
-});
-
 test('absent contre null : identique ; clés de preuve dans un autre ordre : identique', () => {
   const a = E('a'); a.lignes = [L('512010', 0, 1234), L('606300', 1234, 0)];
   const b = E('a'); b.lignes = [L('512010', 0, 1234, { preuve: null, lettrage: null, aux: null, raison: null, statut: null }), L('606300', 1234, 0, { auxLib: null })];

@@ -9,6 +9,7 @@
 import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { jeuTaxeTva, VERSION_TAXE_TVA } from '../compta/faits/taxe-tva.js';
+import { directsDe } from '../compta/faits/preuve-nuits.js';
 import { faitsPaiementsAbritel, faitsTaxeAbritel, faitsVersementsBooking, VERSION_PAIEMENT_ABRITEL, VERSION_TAXE_ABRITEL, VERSION_VERSEMENT_BOOKING } from '../compta/faits/releves-taxe.js';
 import { faitsExportBooking, VERSION_EXPORT_BOOKING } from '../compta/faits/export-booking.js';
 import { faitsAirbnb, VERSION_AIRBNB } from '../compta/faits/airbnb.js';
@@ -41,7 +42,7 @@ export const LECTEUR_TAXE = {
 export function configTaxeTva(lmnp = LMNP, cfg = TAXE_TVA, lecteurs = LECTEURS, inter = INTER, an = 0) {
   const src = (/** @type {string} */ id) => (inter.sources || []).find((/** @type {any} */ s) => s.id === id) || {}, ab = src('abritel'), pn = inter.piecesNuits || {};
   return {
-    biens: (lmnp.biens || []).filter((/** @type {any} */ b) => b.type === 'bien').map((/** @type {any} */ b) => ({ id: b.id, nom: b.nomCourt || b.nom || b.id, ...(b.nuits ? { nuits: Object.fromEntries(['abritel', 'airbnb', 'booking', 'conciergerie', 'manque', 'directs'].filter((k) => b.nuits[k] !== undefined).map((k) => [k, b.nuits[k]])) } : {}) })),
+    biens: (lmnp.biens || []).filter((/** @type {any} */ b) => b.type === 'bien').map((/** @type {any} */ b) => ({ id: b.id, nom: b.nomCourt || b.nom || b.id, ...(b.nuits ? { nuits: Object.fromEntries(['abritel', 'airbnb', 'booking', 'conciergerie', 'manque', 'directs'].filter((k) => b.nuits[k] !== undefined).map((k) => [k, k === 'directs' && an ? directsDe(b.nuits[k], an) : b.nuits[k]])) } : {}) })),
     taxe: cfg.taxeSejour, tva: cfg.tva, versions: { airbnb: lecteurs.airbnb, abritel: lecteurs.abritel },
     // règles déjà écrites pour les nuits et les exports, réutilisées telles quelles
     lecture: { devise: ab.devise ?? null, proprietes: ab.proprietes ?? {}, statutsAbritel: (ab.nuits && ab.nuits.statuts) || {}, statutsBooking: pn.statuts || {}, codes_postaux: pn.codes_postaux || {}, typesAirbnb: src('airbnb').types || {} },

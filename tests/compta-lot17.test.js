@@ -2,12 +2,10 @@
 // Tests écrits AVANT le code (méthode fabrication-appli). Données fictives.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { joindre, VERSION_JOINDRE } from '../compta/preuves/joindre.js';
+import { joindre } from '../compta/preuves/joindre.js';
 
 const L = (id, date, montant, libelle) => ({ id, compte: 'banque1', date, montant, libelle, regle: 'r', type: 'piece' });
 const P = (cle, date, montant, vendeur, extra = {}) => ({ cle, type: 'facture', vendeur, date, montant, montant_verifie: true, ...extra });
-
-test('version des liens changée (joindre-7)', () => assert.equal(VERSION_JOINDRE, 'joindre-7'));
 
 test('ref_paiement d’UNE seule pièce, vendeur non configuré : règles ordinaires (unique), plus de refus « config »', () => {
   const r = joindre([P('tf', '2025-08-31', 168600, 'Direction Générale des Finances Publiques', { type: 'avis-impot', ref_paiement: 'AVIS-1' })],
@@ -30,13 +28,6 @@ test('mensuel : abonnement dont le nombre de pièces ≠ lignes : chaque pièce 
   assert.ok(Object.values(r).every((x) => x.regle === 'mensuel'));
 });
 
-test('mensuel : deux lignes dans la fenêtre d’une pièce, ou une ligne dans deux fenêtres = pas de lien, raison dite', () => {
-  const ps = [P('f', '2025-02-19', 4099, 'Orange SA'), P('m', '2025-02-25', 4099, 'Orange SA')];
-  const ls = [L('l1', '2025-02-28', -4099, 'PRLV ORANGE'), L('l2', '2025-03-03', -4099, 'PRLV ORANGE'), L('l3', '2025-03-31', -4099, 'PRLV ORANGE')];
-  const r = joindre(ps, ls);
-  assert.ok(r.every((x) => x.ligne === null && /ambigu/.test(x.raison)));
-});
-
 test('mensuel : jamais par le montant seul (vendeur absent du libellé) ; montant non vérifié toujours sans lien', () => {
   const ps = [P('f', '2025-02-19', 4099, 'Orange SA'), P('m', '2025-03-19', 4099, 'Orange SA')];
   const ls = [L('l1', '2025-02-28', -4099, 'PRLV AUTRE'), L('l2', '2025-03-31', -4099, 'PRLV AUTRE'), L('l3', '2025-04-29', -4099, 'PRLV AUTRE')];
@@ -56,12 +47,6 @@ test('relecture : c bis compte la référence sur TOUTES les pièces (une pièce
     [L('l1', '2025-04-05', -2000, 'CB BOUTIQUE TEST'), L('l2', '2025-04-05', -5000, 'CB BOUTIQUE TEST')]);
   assert.ok(r.every((x) => x.ligne === null));
   assert.match(r[0].raison, /référence de paiement/);
-});
-
-test('relecture : mensuel seulement s’il y a plus de lignes que de pièces ; un paiement manquant = ambigu', () => {
-  const ps = [P('j', '2025-01-19', 4099, 'Orange SA'), P('f', '2025-02-19', 4099, 'Orange SA'), P('m', '2025-03-19', 4099, 'Orange SA')];
-  const r = joindre(ps, [L('l1', '2025-02-28', -4099, 'PRLV ORANGE'), L('l2', '2025-03-31', -4099, 'PRLV ORANGE')]);
-  assert.ok(r.every((x) => x.ligne === null && /ambigu/.test(x.raison)));
 });
 
 test('relecture : une seule pièce, deux lignes du vendeur sur la période : reliée à la seule ligne de sa fenêtre −10/+35', () => {

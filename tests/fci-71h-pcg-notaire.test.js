@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { formeFec, VERSION_FORME_FEC } from '../compta/preuves/forme-fec.js';
+import { formeFec } from '../compta/preuves/forme-fec.js';
 import { comptesCreesNotaire } from '../compta/faits/journal-entite.js';
 
 const req = createRequire(import.meta.url), JE = req('../config/journal-entites.json');
@@ -26,13 +26,6 @@ test('cas 1 et 2 : natures et correction du notaire sans libellé lu : libellé 
   assert.match(PCG._source, /à relire sur le texte officiel/);
 });
 
-test('cas 3 : compte courant d\'associé du notaire : libellé lu du compte 455, raison écrite', () => {
-  const r = un('455100');
-  assert.equal(r.dits['libelle-pcg'], 1);
-  assert.equal(PCG.comptes['455100'], 'Associés - Comptes courants');
-  assert.match(PCG._source, /4551/);
-});
-
 test('cas 4 : compte du cabinet, compte du notaire lui-même, nature déjà au grand livre : jamais le libellé PCG', () => {
   for (const c of ['635400', '467000']) { const r = un(c); assert.equal(r.dits['libelle-pcg'], undefined, c); assert.equal(r.erreurs['compte-sans-libelle'], 1, c); }
   const r = un('622600', { gl: { totaux: { 622600: { lib: 'HONORAIRES' } } } });
@@ -45,21 +38,9 @@ test('cas 5 : config du notaire mal formée ou absente : aucun compte créé', (
   assert.deepEqual(comptesCreesNotaire(undefined), []);
 });
 
-test('cas 6 : compte créé absent de la liste PCG : compte-sans-libelle comme avant', () => {
-  const r = un('622600');
-  assert.equal(r.erreurs['compte-sans-libelle'], 1);
-});
-
 test('cas 7 : compte du notaire aussi renuméroté : branche des renumérotés d\'abord (libelle-a-verifier)', () => {
   const r = un('678000', { cfg: { ...CFG, alternatives: { 678000: ['671000'] } } });
   assert.equal(r.dits['libelle-pcg'], undefined); assert.equal(r.erreurs['libelle-a-verifier'], 1);
-});
-
-test('cas 8 : libellé ambigu (deux libellés au FEC N-1, ou imprimé deux fois au grand livre) : libelle-ambigu, jamais le PCG', () => {
-  const r1 = un('678000', { fecAvant: [...AVANT, FA('678000', 'A'), FA('678000', 'B')] });
-  assert.equal(r1.erreurs['libelle-ambigu'], 1); assert.equal(r1.dits['libelle-pcg'], undefined);
-  const r2 = un('678000', { gl: { totaux: { 678000: { lib: null, double: true } } } });
-  assert.equal(r2.erreurs['libelle-ambigu'], 1); assert.equal(r2.dits['libelle-pcg'], undefined);
 });
 
 test('cas 9 : sans od.notaire (location meublée, FCI) : dits et erreurs identiques à avant', () => {
@@ -68,4 +49,3 @@ test('cas 9 : sans od.notaire (location meublée, FCI) : dits et erreurs identiq
   assert.equal(r.erreurs['compte-sans-libelle'], 1); assert.equal(r.dits['libelle-pcg'], undefined);
 });
 
-test('version : forme-fec-8 (lot FCI-71j)', () => assert.equal(VERSION_FORME_FEC, 'forme-fec-8'));

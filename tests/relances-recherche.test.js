@@ -41,11 +41,6 @@ test('5. document rangé daté après l’envoi : coché à l’étape 3', () =>
   assert.deepEqual([r.etat, r.etape], ['coche', 3]);
 });
 
-test('6. document plus vieux que l’envoi : rien coché', () => {
-  const r = un(attente('Toitures Durand : devis toiture'), { fichiers: [{ nom: '2026-10-02 - Devis toiture - Toitures Durand.pdf', quand: '2026-10-02' }] });
-  assert.equal(r.etat, 'ouvert');
-});
-
 test('7. courrier postal rangé lié à l’envoi (raté R2) : coché à l’étape 4 ; sans nom du contact : doute, jamais coché', () => {
   const r0 = attente('Accusé réception', { contact: 'Service amendes (Préfecture Rennes)' });
   const r = un(r0, { fichiers: [{ nom: '2026-11-24 - Avis de réception La Poste - Rennes.pdf', quand: '2026-11-24' }] });
@@ -58,11 +53,6 @@ test('7. courrier postal rangé lié à l’envoi (raté R2) : coché à l’ét
 
 test('8. accusé de réception par mail (« bien reçu ») : rien coché, même dans le fil', () => {
   const r = un(attente('Toitures Durand : réponse sur le planning'), { mails: [mail({ de: 'paul@toitures-durand.fr', conv: 'FIL-1', texte: 'Bien reçu, je regarde le planning.' })] });
-  assert.notEqual(r.etat, 'coche');
-});
-
-test('9. promesse (« je vous l’envoie demain ») : rien coché', () => {
-  const r = un(attente('Toitures Durand : réponse sur le planning'), { mails: [mail({ de: 'paul@toitures-durand.fr', conv: 'FIL-1', texte: 'Pour le planning, je vous l’envoie demain.' })] });
   assert.notEqual(r.etat, 'coche');
 });
 
@@ -97,11 +87,6 @@ test('MOYEN 6 : un courrier ordinaire ne vaut pas accusé ; il faut « avis / ac
   assert.notEqual(un(urssaf, { fichiers: [{ nom: '2026-11-24 - Avis de réception La Poste.pdf', quand: '2026-11-24' }] }).etat, 'coche', 'sans nom du contact');
 });
 
-// Essai à blanc du 07/12 sur les vraies attentes : les trois défauts vus, refaits en données inventées
-test('essai réel 1 : fichier d’une autre société (aucun mot commun de nom) : ni coche, ni question', () => {
-  const r = un(attente('Résiliation contrat Énergie Alpha', { contact: 'Paul Martin <paul@energie-alpha.fr>' }), { fichiers: [{ nom: '2026-11-24 - Contrat bureau - Société Beta.docx', quand: '2026-11-24' }] });
-  assert.equal(r.etat, 'ouvert');
-});
 test('essai réel 2 : un fichier daté après aujourd’hui (début d’un contrat) ou le jour même de l’envoi ne prouve rien', () => {
   const futur = un(attente('Toitures Durand : devis toiture'), { fichiers: [{ nom: '2027-01-01 - Devis toiture - Toitures Durand.pdf', quand: '2027-01-01' }] });
   assert.equal(futur.etat, 'ouvert');

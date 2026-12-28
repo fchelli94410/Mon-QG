@@ -57,11 +57,6 @@ test('D174 : autre ville ou autre enseigne que le PDF = pas justifié', () => {
   assert.notEqual(pointer([d('N26', '2026-05-11', 6.15, 'BRICORAMA ARLES')], [P], {}, t)[0].statut, 'justifié');
   assert.notEqual(pointer([d('N26', '2026-05-11', 6.15, 'LEROY MERLIN COURBE')], [P], {}, t)[0].statut, 'justifié');
 });
-test('D174 : deux PDF possibles pour un même paiement = on ne choisit pas', () => {
-  const P2 = 'LMNP26/Courbevoie/2026-05-11 - Bricorama - 2 tickets - 9,00 € - Courbevoie.pdf';
-  const r = pointer([d('N26', '2026-05-11', 6.15, 'BRICORAMA COURBE')], [P, P2], {}, { ticketsLus: { [P]: [615], [P2]: [615] } })[0];
-  assert.notEqual(r.statut, 'justifié');
-});
 test('D174 : la somme des paiements rattachés ne dépasse jamais le total du PDF', () => {
   const Q = 'LMNP26/Courbevoie/2026-05-10 - Bricorama - 2 tickets - 10,00 € - Courbevoie.pdf';
   const ops = [d('N26', '2026-05-11', 6.15, 'BRICORAMA COURBE'), d('N26', '2026-05-12', 5.00, 'BRICORAMA COURBE')];

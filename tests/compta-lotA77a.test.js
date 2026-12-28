@@ -168,11 +168,6 @@ test('dette ou créance ouverte par les à-nouveaux : charge, produit et immobil
   const nul = J(l, cl, { verdicts, ouvertures: [...AN_VIDE, { compte: '401000', debit: 7, credit: 7 }] }); assert.equal(contre(nul, l[0]).statut, 'reliee');
 });
 
-test('dettes de deux tiers au même compte : jamais compensées', () => {
-  const a = L(1, -100), j = J([a], [C(a, 'charge')], { verdicts: V(reliee(a)), ouvertures: [{ compte: '467000', aux: 'X', debit: 7, credit: 0 }, { compte: '467000', aux: 'Y', debit: 0, credit: 7 }] });
-  assert.equal(contre(j, a).statut, 'a-prouver'); assert.deepEqual(j.listes.dettes_ouvertes, ['467000']);
-});
-
 test('prélèvement de carte à zéro : pas d\'écriture de banque, ses achats sont écrits ; détail faux : listé', () => {
   const a = L(1, 0), p = (m, n) => C(a, 'charge', { montant: m, date_achat: '2031-03-01' }, n);
   const j = J([a], [p(-50, 1), p(50, 2)]);

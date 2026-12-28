@@ -20,11 +20,6 @@ const PCG = { _source: 'inventé', comptes: { 471000: 'Comptes d\'attente', 5800
 const f = (lignes, o = {}) => formeFec({ an: AN, journal: { ecritures: [AN_E, E(1, lignes)] }, cfg: CFG, communs: COMMUNS, fecAvant: AVANT, siren: SIREN, libellesPcg: PCG, ...o });
 const GL = (totaux) => ({ totaux });
 
-test('cas 1 : compte absent du FEC N-1, libellé au grand livre de l\'exercice : pris, dit « libelle-gl-n »', () => {
-  const r = f([L('467000', 100), L('512100', -100)], { gl: GL({ 467000: { lib: 'DEBITEURS DIVERS' } }) });
-  assert.equal(r.erreurs['compte-sans-libelle'], undefined); assert.equal(r.dits['libelle-gl-n'], 1);
-});
-
 test('cas 2 : compte d\'attente créé par la config, absent du FEC N-1 et du grand livre : libellé PCG, dit « libelle-pcg »', () => {
   const r = f([L('471000', 100), L('512100', -100)], { gl: GL({}) });
   assert.equal(r.erreurs['compte-sans-libelle'], undefined); assert.equal(r.dits['libelle-pcg'], 1);

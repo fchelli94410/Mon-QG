@@ -143,37 +143,6 @@ test('ECR15 : seulement les tailles de texte permises (16 à 44 pt, et 17 pt pou
   assert.match(css, /env\(safe-area-inset-bottom\)/);
 });
 
-test('Code couleur : corail = retard, vert = fait, jaune = étoile, chacun à sa place', () => {
-  const css = lire('public/v4.css');
-  const regles = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), corps: m[2] }));
-  const place = { '--corail-texte': /retard/, '--corail-trait': /retard/, '--vert': /fait|faite|fini|verte|plus-un|eclat|eclair|glisse-d|vert|plein/, '--vert-fonce': /glisse-d/, '--vert-pale': /fini|eclair|glisse-d/, '--soleil': /etoile/ };
-  for (const r of regles) {
-    for (const [v, ok] of Object.entries(place)) {
-      if (new RegExp(`var\\(${v}\\)`).test(r.corps)) assert.match(r.sel, ok, `${v} hors de sa place : ${r.sel}`);
-    }
-  }
-  assert.match(css, /--accent: #2463CF/, 'bleu des textes');
-  assert.match(css, /linear-gradient\(160deg, #5B9BFF, #2A6FE0\)/, 'dégradé bleu du +');
-  assert.match(lire('public/accueil.js'), /stop-color="#5B9BFF"[\s\S]*stop-color="#2A6FE0"/, 'dégradé bleu de l’anneau');
-  assert.doesNotMatch(css, /#000\b|#000000|black/, 'jamais de noir');
-});
-
-test('ECR4, ECR20 : bloc « moins d’animations » (iPhone et appli), sombre doux, contraste renforcé', () => {
-  const css = lire('public/v4.css');
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.a4 \*, \.a4 \*::before, \.a4 \*::after[^{]*\{ animation: none !important; transition: none !important; \}/);
-  assert.match(css, /:root\.reduit \.a4 \*[^{]*\{ animation: none !important; transition: none !important; \}/);
-  assert.match(css, /@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\.clair\) body\.v4 \{ color-scheme: dark; --fond: #1E1F22/);
-  assert.match(css, /:root\.sombre body\.v4 \{/);
-  assert.match(css, /@media \(prefers-contrast: more\)/);
-  const durees = [...css.matchAll(/(?:animation|transition)[^;]*?(\d*\.?\d+)s\b/g)].map((m) => Number(m[1]));
-  assert.ok(durees.every((d) => d <= 4), 'rien de plus long que le bandeau de 4 s');
-  const js = lire('public/accueil.js');
-  assert.match(js, /export const doux = \(\) => [^\n]*prefers-reduced-motion: reduce[^\n]*reduit/);
-  assert.match(js, /if \(!doux\(\)\) return;/, 'pas de fête si moins d’animations');
-  assert.match(js, /Math\.max\(1, Math\.round/, 'le compte part de 1, jamais 0');
-  assert.match(js, /duration: 350/, 'l’étoile saute 350 ms');
-});
-
 test('ECR20 : gestes hors ligne gardés puis envoyés au retour du réseau ; erreur avec « Réessayer »', async () => {
   const m = new Map();
   const st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) };

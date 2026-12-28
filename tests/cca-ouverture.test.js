@@ -46,13 +46,6 @@ test('plusieurs pièces, même numéro dans deux journaux : une écriture chacun
   for (const x of [l, [...l].reverse()]) assert.deepEqual(cles(x), ['AC P1', 'DK P0', 'DK P1']);
 });
 
-test('somme différente du solde : reste plus ancien, doublon, autre jour ; jamais une reprise partielle', () => {
-  refuse(lancer(PIECE, ouvrir(O('486000', 900))), /différents du solde/, 'reste ancien', 900);
-  refuse(lancer([...PIECE, ...PIECE]), /différents du solde/, 'deux documents');
-  refuse(lancer(PIECE.map((x) => ({ ...x, date: `${AN - 1}-11-30` }))), /différents du solde/, 'autre jour');
-  refuse(lancer([]), /différents du solde/, 'grand livre vide');
-});
-
 test('pièce du 486 : autre chose que des charges au crédit, déséquilibre, montant nul ou négatif = rien', () => {
   const p = (...l) => lancer([G('486000', 700), ...l]);
   for (const [quoi, r] of Object.entries({ mal: p(G('6ABC', -700)), court: p(G('61', -700)), tva: p(G('646100', -600), G('445660', -100)), fournisseur: p(G('401000', -700)), chargeDebit: p(G('646100', -800), G('637180', 100)), nul: p(G('646100', -700), G('637180', 0)), negatif: p(G('646100', -800), G('637180', 0, { credit: -100 })), illisible: p(G('646100', -700), G('637180', 0, { debit: null, credit: null })), deuxSens: p(G('646100', 0, { debit: 100, credit: 800 })) })) refuse(r, /autre chose que des charges/, quoi);

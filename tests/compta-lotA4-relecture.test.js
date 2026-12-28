@@ -5,7 +5,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lireEcheances, lireCapitalRestant, controlePrets, entreeInvalide } from '../compta/preuves/prets-bilan.js';
 import { interetsTableau, controleInterets } from '../compta/preuves/prets-interets.js';
-import { VERSION_LIASSE } from '../compta/preuves/liasse.js';
 
 const ca = (/** @type {string} */ d, /** @type {string} */ m, /** @type {string} */ k, /** @type {string} */ i, /** @type {string} */ r, type = 'ECHEANCE') => `${type.padEnd(33)}${d}       1,0000        ${m}    ${k}       ${i}                                          ${r}`;
 const lcl = (/** @type {string} */ d, /** @type {string[]} */ c, debut = 'ECH') => `${debut} ${d}   ${c.map((x) => x.padStart(12)).join('    ')}`;
@@ -147,10 +146,6 @@ test('M4 : nouveau prêt : date de départ imprimée lue, période « du » = le
   assert.notEqual(ok.statut, 'illisible', ok.cause);
   const trou = controleInterets({ an: 2030, prets: PRETS, tableaux: [{ ...TT[0], periode: { au: '2030-11-01' } }, TT[1]], lus: lus2, quotesParts: {}, fec: FEC(2000) }).prets[0]; // inventé
   assert.equal(trou.statut, 'illisible'); assert.match(trou.cause, /contiguës|trou/);
-});
-
-test('M3 : version de la liasse changée (base-liasse refaite au prochain passage)', () => {
-  assert.equal(VERSION_LIASSE, 'liasse-10'); // lot AOUV (liasse-7 : lot A-19b ; liasse-6 : action 27 ; liasse-5 : lot A-4c ; liasse-4 : lot A-4b)
 });
 
 // ligne CA placée par colonnes : chaque montant finit à la position donnée (alignement à droite de pdftotext -layout)

@@ -4,7 +4,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { correctionsFiscales } from '../compta/faits/corrections-fiscales.js';
-import { VERSION_LIASSE_ENTITE } from '../compta/faits/liasse-entite.js';
 
 const AN = 2031;
 const CFG = { od: { sci: { produit: '761000', charge: '655000', liste: [{ id: 'a', compte_courant: '455010' }] } } };
@@ -38,4 +37,3 @@ test('rf28-4 : N-1 garde le montant de l\'OD (jamais la ligne 28) et porte le mo
   assert.match(l[0].raison, new RegExp(`PV de l'AG ${AN} sur les comptes ${AN - 1} de la SCI non lu`));
 });
 
-test('rf28-5 : version de la liasse montée', () => { assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-24'); });

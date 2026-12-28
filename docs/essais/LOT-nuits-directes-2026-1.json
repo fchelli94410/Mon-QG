@@ -1,0 +1,96 @@
+{
+ "lot": "nuits-directes-2026-1",
+ "code": "2042e5dddc8cea1adf63b4652bd3559222a7fb71",
+ "cas": [
+  {
+   "cas": "Contrat signé : du 25 janvier 16 h au 28 février 2026 11 h",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, ND2 : vrais réglages, 34 nuits comptées ; ND3 : hors des nuits louées"
+  },
+  {
+   "cas": "Prolongation : du 1er mars au 7 mars 11 h ; l'article 2 écrit « 1er février », erreur relevée par mail et restée dans la version renvoyée",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, ND2 : six nuits du 1er au 6 mars, raison écrite"
+  },
+  {
+   "cas": "Nuit du 28 février au 1er mars : entre les deux contrats",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, ND2 : 41 nuits en tout, celle du 28 février absente ; ND3 : limite rangée"
+  },
+  {
+   "cas": "Paiement reçu fin juillet pour la nuit du 26 au 27, logement non écrit ; un voyageur partait le 26 à Saint-Maurice et à Arles",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, ND2 : raison « logement à prouver » ; Arles sans liste reste « contrats à fournir »"
+  },
+  {
+   "cas": "Note du bien : réponse du 08/12/2026 « pas de location en direct en 2026 », contredite par les contrats",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, config/lmnp.json, note du bien corrigée ; à dire à l'utilisateur dans le compte rendu"
+  },
+  {
+   "cas": "Séjour direct sur une nuit déjà vendue par une plateforme",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, tests/compta-lotA25.test.js « séjours directs déclarés » ; vérifié aussi sur les vrais exports : aucune des nuits déclarées n'est vendue par Booking ou Airbnb"
+  },
+  {
+   "cas": "Séjour direct à cheval sur deux années, rangé sous une seule",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, ND1 : nuit du 1er janvier comptée dans la bonne année, année sans liste = null"
+  },
+  {
+   "cas": "Année sans liste (Arles, Courbevoie 2026) ; liste vide écrite",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, ND1 et ND2 : null sans liste, 0 avec liste vide"
+  },
+  {
+   "cas": "Il ne manque que des papiers : relevés fiscaux annuels, relevés Booking de décembre et janvier, export Airbnb de janvier",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, ND3 : « en-attente », six papiers, une fois chacun"
+  },
+  {
+   "cas": "Un texte « à fournir » qui n'est pas un papier manquant : lignes à vérifier, écart avec le relevé, deux lignes, fichier illisible, mois non arrêté, année des séjours directs pas déclarée",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, ND4, ND5, ND6 : « a-prouver » ; ND7 : année pas déclarée"
+  },
+  {
+   "cas": "Réservation douteuse (statut inconnu, nuits différentes des dates), dates impossibles, nuit louée deux fois, mois trop plein : vus dans les mois, pas dans aVerifier du bien",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, ND6 : statut inconnu, nuits différentes, nuit louée deux fois, dates impossibles, par la vraie jeuNuits"
+  },
+  {
+   "cas": "Jeu des nuits absent, bien absent, ou jeu d'avant la déclaration 2026 (robots passés dans le mauvais ordre)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, ND7 : jeu absent, bien absent, jeu d'avant la déclaration"
+  },
+  {
+   "cas": "Séjour Airbnb du 2 décembre 2026 à février 2027",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, ND8 : limite dite, puis « a-prouver » quand le relevé 2026 arrive"
+  },
+  {
+   "cas": "Abritel réglé pour ce bien mais aucun séjour lu en 2026 : son relevé annuel peut n'avoir aucune ligne du bien",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, ND3 : « avec la ligne du bien, ou sans ligne si rien n'y a été loué »"
+  },
+  {
+   "cas": "Relevé fiscal annuel déjà reçu (pièce « annuel » de cette plateforme dans entrees.pieces du jeu) mais sans ligne lue pour ce bien, toute plateforme",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, ND5 : trois plateformes, « reçu : aucune ligne lue »"
+  },
+  {
+   "cas": "Booking : mois lu sans ligne du bien, dont le texte finit par « relevé fiscal annuel Booking AAAA » ; textes composés de plusieurs morceaux",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, ND4 et ND5 : mois sans ligne ramené au relevé annuel, mois illisible, vide ou pas facturé = « a-prouver »"
+  },
+  {
+   "cas": "Tous les papiers arrivés et égaux",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, ND9 : clé basse et clé haute calculées"
+  },
+  {
+   "cas": "Taxe de séjour 2026",
+   "conforme": true,
+   "resultat": "tests/compta-lot-nuits-directes-2026-1.test.js, ND2 : 2026 trois séjours « a-prouver », 2025 un seul"
+  }
+ ]
+}

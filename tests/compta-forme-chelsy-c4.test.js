@@ -74,15 +74,6 @@ test('G-6 : « même s’il est de 0 € »', () => {
   assert.match(s, /même s'il est de 0 €/);
 });
 
-test('?v= montés pour les fichiers changés', () => {
-  const h = src('compta.html');
-  for (const [f, v] of [['compta-accueil.js', 27], ['compta-papiers.js', 28], ['compta-ui.js', 21], ['compta-bilan.js', 26], ['compta-agenda.js', 29], ['compta-fiches.js', 3]]) {
-    const m = new RegExp(`${f.replace('.', '\\.')}\\?v=(\\d+)`).exec(h);
-    assert.ok(m, f);
-    if (v) assert.ok(Number(m[1]) >= v, f);
-  }
-});
-
 test('P-3 bis (relecture) : titre court = nom du fichier gardé visible dessous, pour distinguer 2 papiers au même titre', async () => {
   const fs = await import('node:fs');
   const c = fs.readFileSync(new URL('../public/compta-papiers.js', import.meta.url), 'utf8');

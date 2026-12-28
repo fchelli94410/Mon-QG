@@ -1,0 +1,56 @@
+{
+ "lot": "tests-inutiles-1",
+ "code": "e449a6e062d267b10f5619290192d2042739e175",
+ "cas": [
+  {
+   "cas": "Essai dont chaque erreur attrapée l'est aussi par un autre essai gardé",
+   "conforme": true,
+   "resultat": "192 doublons retirés ; docs/essais/tests-inutiles-1.json donne pour chacun des essais gardés qui attrapent les mêmes erreurs ; recompté : 0 erreur perdue sur 81 683 attrapées avant"
+  },
+  {
+   "cas": "Essai qui recopie seulement un numéro de version",
+   "conforme": true,
+   "resultat": "20 essais retirés, leur seule vérification était un numéro de version"
+  },
+  {
+   "cas": "Essai qui relit un document compta abandonné ou un mot d'écran sans lancer de code",
+   "conforme": true,
+   "resultat": "7 essais de documents abandonnés et 28 textes d'écran retirés, chacun avec sa raison ; tests/matrice.test.js, vide, supprimé ; 2 textes d'écran remis (double envoi, lecture gardée)"
+  },
+  {
+   "cas": "Piège : deux essais jumeaux qui se couvrent l'un l'autre",
+   "conforme": true,
+   "resultat": "Choix un par un : un essai n'est retiré que si chaque erreur reste attrapée par un essai pas encore retiré ; recompte final à 0 erreur perdue"
+  },
+  {
+   "cas": "Piège : essai qui semble un doublon mais seul à attraper une erreur rare",
+   "conforme": true,
+   "resultat": "Sur 359 candidats, 167 gardés : essai seul à attraper une erreur, moins de 90 % essayé, fichier changé ou contaminé, ou seul à protéger une expression régulière (240 variantes essayées en plus, que Stryker ne fabrique pas : 24 essais remis)"
+  },
+  {
+   "cas": "Piège : essai cité par une règle, un réglage ou un document (regles-choix.json, matrice, liste des incidents)",
+   "conforme": true,
+   "resultat": "Le premier lancement complet a montré 2 essais retirés à tort, cités par la matrice de l'agenda : remis ; un numéro de version cité : gardé. Limite vue à la relecture : seuls les réglages, les tests de règles et les documents placés directement dans docs/ sont lus ; des essais nommés comme preuve d'anciens lots (docs/lots, docs/essais) sont retirés, l'historique les garde"
+  },
+  {
+   "cas": "Piège : essai sur les données privées, la sauvegarde, la sécurité ou une règle de méthode",
+   "conforme": true,
+   "resultat": "Aucun essai au nom protégé parmi les doublons (contrôlé par le premier et le deuxième agent d'avis)"
+  },
+  {
+   "cas": "Piège : essai retiré qui préparait l'état d'un essai suivant du même fichier",
+   "conforme": true,
+   "resultat": "Tous les essais du dépôt lancés après le retrait : 11 018 essais, 0 échec, 253 sautés faute de vraies données"
+  },
+  {
+   "cas": "Piège : fichier d'essai changé depuis la mesure (256089fb)",
+   "conforme": true,
+   "resultat": "3 candidats écartés : fichier changé depuis la mesure (plaquette-n1-texte-1) ou essai contaminé ; essais comparés à la version vraiment mesurée, 9c1ddfd06 (la fiche écrit 256089fb par erreur)"
+  },
+  {
+   "cas": "Piège : import enlevé qui préparait l'état du fichier",
+   "conforme": true,
+   "resultat": "37 imports et aides morts enlevés ; tous les essais relancés : 0 échec ; eslint et tsc sans erreur"
+  }
+ ]
+}

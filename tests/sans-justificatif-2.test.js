@@ -81,10 +81,6 @@ test('choix impossible : remboursement, papier possible, recherche absente ou en
   const l = L(1, -3490), u = U(l); assert.equal(juste(J([l], [u], null, { verdicts: parLigne([V(u), V(u)]) })).examinees[0].code, 'recherche-a-refaire');
 });
 
-test('ligne présente deux fois à l\'identique : une seule fois dans la liste, jamais tranchable', () => {
-  const l = L(1, -3490), u = U(l), s = juste(J([l, { ...l }], [u])); assert.deepEqual(s.examinees.map((x) => x.code), ['ligne-inconnue']);
-});
-
 test('compte d\'attente : autres causes comptées avec leur raison ; achat annulé à part', () => {
   const ls = [L(1, -100), L(2, -200), L(3, -300), L(4, -400), L(5, -500), L(6, 500, { date: '2031-03-12' })], us = [U(ls[0]), U(ls[1], { type: 'zorglub' }), U(ls[2], { regle: 'pret-x', type: 'pret' }), U(ls[3], { statut: 'piece-reliee', pieces: ['absente'] }), U(ls[4], { statut: 'annulee' }), U(ls[5], { statut: 'annulee' })];
   us[2].statut = 'classee'; us[1].statut = 'classee';
@@ -156,6 +152,3 @@ test('base : lecture ratée = rien d\'écrit ; décisions illisibles = arrêt di
   const c = await base(); await c.depot.etatEcrire(CLE_DECISIONS(AN), { version: `${VERSION_DECISIONS}x`, decisions: {} }); assert.equal((await c.lancer()).code, 'decisions-illisibles'); assert.equal((await c.lu()).journal, undefined);
 });
 
-test('exploitant : une dépense écartée quitte l\'attente sans entrer dans les charges', () => {
-  const l = L(1, -3490), u = U(l), j = J([l], [u], { [u.id]: D(u, { choix: 'ne-pas-compter' }) }), s = juste(j); assert.equal(j.balance[EXPLOITANT].debit, 3490); assert.deepEqual(s.charges, { prouve: 0, sans_justificatif: 0, a_prouver: 0, total: 0 });
-});

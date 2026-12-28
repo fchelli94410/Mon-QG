@@ -6,7 +6,7 @@ import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { jourParis, ajouterJours } from '../api/_coeur/dates.js';
 import { codeOrdre } from '../api/_coeur/regles.js';
-import { vueFiche, heureDe, idsRangeables, changerDossier } from '../api/_coeur/ficheVue.js';
+import { vueFiche, idsRangeables, changerDossier } from '../api/_coeur/ficheVue.js';
 
 const AUJ = jourParis();
 const DOSSIER = '0123456789abcdef0123456789abcdef';
@@ -62,14 +62,6 @@ test('F-U6 ECR7 : « N’oublie pas » présent si le réglage est allumé, abse
   await noterNoublie(c.base, 'a', 'Le dossier rouge');
   assert.equal((await fiche(c, 'a', { nOubliePas: true })).n_oublie_pas, 'Le dossier rouge');
   assert.equal((await fiche(c, 'a', { nOubliePas: false })).n_oublie_pas, null);
-});
-
-test('F-U7 AGE1 : « Rendez-vous prévu à 15 h 00 (…) » → heure 15:00 ; sans heure → null', async () => {
-  assert.equal(heureDe('Note · Rendez-vous prévu à 15 h 00 (pas encore dans l’agenda Outlook : Outlook ne répond pas)'), '15:00');
-  assert.equal(heureDe('Rendez-vous prévu à 9 h 30'), '09:30');
-  assert.equal(heureDe('rien'), null);
-  const c = neuf({ qg_taches: [t('a', 'Tâche A', AUJ, { detail: 'Rendez-vous prévu à 15 h 00 (pas encore dans l’agenda Outlook : x)' })] });
-  assert.equal((await fiche(c, 'a')).heure, '15:00');
 });
 
 test('F-U8 TAC8/P8 : sous une échéance due en tête, pas de Monter ; la dernière ne descend pas', async () => {

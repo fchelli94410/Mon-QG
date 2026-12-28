@@ -11,6 +11,7 @@ import { creerFaits, stockageQgEtat } from './_faits.js';
 import { memeBien } from './_meme_bien.js';
 import { LMNP_BRUT as LMNP } from './_brut.js';
 import { jeuNuits, VERSION_NUITS } from '../compta/faits/nuits.js';
+import { directsDe } from '../compta/faits/preuve-nuits.js';
 import { LECTEUR_MOIS, relevesUtiles } from '../compta/faits/booking-mois.js';
 import { listerPiecesNuits, lirePiecesNuits, memesPieces } from './_compta_pieces_nuits.js';
 
@@ -19,12 +20,12 @@ const INTER = req('../config/intermediaires.json'), PAPIERS = req('../config/pap
 const canon = (/** @type {any} */ x) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 const CLES_NUITS = ['abritel', 'airbnb', 'booking', 'conciergerie', 'manque', 'directs'];
 
-/** règles lues dans la config (gardées dans le jeu : il se refait depuis son seul contenu) */
-export function configNuits(lmnp = LMNP, inter = INTER) {
+/** règles lues dans la config (gardées dans le jeu : il se refait depuis son seul contenu) ; an : séjours directs de cette année seulement */
+export function configNuits(lmnp = LMNP, inter = INTER, an = /** @type {number | null} */ (null)) {
   const src = (/** @type {string} */ id) => inter.sources.find((/** @type {any} */ s) => s.id === id) || {};
   const ab = src('abritel'), ai = src('airbnb'), pn = inter.piecesNuits;
   return {
-    biens: (lmnp.biens || []).filter((/** @type {any} */ b) => b.nuits).map((/** @type {any} */ b) => ({ id: b.id, nom: b.nomCourt || b.nom || b.id, nuits: Object.fromEntries(CLES_NUITS.filter((k) => b.nuits[k] !== undefined).map((k) => [k, b.nuits[k]])) })),
+    biens: (lmnp.biens || []).filter((/** @type {any} */ b) => b.nuits).map((/** @type {any} */ b) => ({ id: b.id, nom: b.nomCourt || b.nom || b.id, nuits: Object.fromEntries(CLES_NUITS.filter((k) => b.nuits[k] !== undefined).map((k) => [k, k === 'directs' && an ? directsDe(b.nuits[k], an) : b.nuits[k]])) })),
     abritel: { proprietes: ab.proprietes ?? null, nuits: ab.nuits ?? null },
     airbnb: { annonces: ai.annonces ?? null, date_export: ai.date_export ?? null, types: ai.types ?? null, nuits: ai.nuits ?? null },
     autres: ((lmnp.nuits || {}).faits || {}).autres || [],
@@ -40,7 +41,7 @@ export async function rangerNuits(an, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
   const t0 = Date.now();
   const faits = d.faits || creerFaits(stockageQgEtat());
-  const config = d.config || configNuits();
+  const config = d.config || configNuits(undefined, undefined, an);
   const [ab, abSuivant, ai, actif] = await Promise.all([faits.jeuActif('abritel', an), faits.jeuActif('abritel', an + 1), faits.jeuActif('airbnb', an), faits.jeuActif('nuits', an)]);
   const jeuxAb = [ab, abSuivant].filter(Boolean).map((x) => /** @type {any} */ (x).cle);
   const v = actif && actif.valeur;

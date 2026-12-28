@@ -60,14 +60,6 @@ test('réglage lecture seule : oui, non, ou inconnu s’il n’est pas dans les 
   assert.equal(lectureSeule('pg_settings_default_transaction_read_only_autre 1'), null); assert.equal(lectureSeule(''), null);
 });
 
-test('mesures : le disque est rendu avec la taille, et même quand la taille manque', async () => {
-  const o = { pause: 0, reglages: { limite_mo: 500, alerte_pct: 80 }, alerter: async () => {}, retablir: async () => {} };
-  const bon = await tailleBase({ ...o, lire: async () => METRIQUES + 'pg_database_size_bytes 1048576\npg_settings_default_transaction_read_only 1\n' });
-  assert.deepEqual([bon.ok, bon.mo, bon.disque?.length, bon.lecture_seule], [true, 1, 2, true]);
-  const sans = await tailleBase({ ...o, lire: async () => METRIQUES });
-  assert.deepEqual([sans.ok, sans.mo, sans.disque?.[1].libre_mo], [false, null, 0]);
-});
-
 test('passage du soir, base fermée : la place est rendue quand même, la panne dite par son code, jamais le message brut', async () => {
   const ferme = async () => { throw new Error('base 405 {"code":"25006","message":"cannot execute INSERT in a read-only transaction, Jean Exemple"}'); };
   const place = { ok: true, mo: 631, disque: [{ point: '/data', libre_mo: 0, total_mo: 2048 }] };

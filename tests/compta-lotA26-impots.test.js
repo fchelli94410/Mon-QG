@@ -107,12 +107,6 @@ test('avis d\'une autre année débité dans l\'exercice : rien au total ; sans 
   refusee(calcul({ ...simple, pieces: [avis('p1', { date: `${AN - 1}-08-07` })] }), 'autre-exercice');
   assert.ok(!raisons(calcul({ ...simple, pieces: [...simple.pieces, avis('v', { date: `${AN - 1}-08-07` })] })).includes('autre-exercice'));
 });
-test('plusieurs débits : prouvé si la somme est égale ; majoration ou débit manquant : à prouver', () => {
-  const deux = { pieces: [avis('p1')], lignes: [debit('l1', { montant: -4000 }), debit('l2', { montant: -6000 })], liens: [lien('p1', 'l1', 'l2')] };
-  assert.equal(calcul(deux).prouve_centimes, 17000);
-  refusee(calcul({ ...deux, lignes: [deux.lignes[0]] }), 'montant-different');
-  refusee(calcul({ ...simple, lignes: [debit('l1', { montant: -11000 })] }), 'montant-different');
-});
 test('acompte de cotisation foncière sans avis : listé, le solde relié reste compté', () => {
   const r = calcul({ pieces: [...simple.pieces, avis('pc', { bien: null, montant: 300 })], lignes: [...simple.lignes, debit('lc', { regle: 'cfe', montant: -300 }), debit('la', { regle: 'cfe', montant: -200, date: `${AN}-06-15` })], liens: [...simple.liens, lien('pc', 'lc')] });
   assert.equal(r.prouve_centimes, 17300); assert.deepEqual(raisons(r), ['debit-sans-avis']); assert.equal(r.statut, 'a-prouver');

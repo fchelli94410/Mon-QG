@@ -380,12 +380,6 @@ test('C165 : défilement seul près d’un bord (ordinateur) : 0 au milieu, de p
   assert.ok(vitesseBord(900, 20) > vitesseBord(900, 50));
 });
 
-test('C165 : après un glisser, l’écran n’est ni vidé ni refait (ordinateur et téléphone)', () => {
-  const lire = (f) => fs.readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
-  assert.match(lire('huit.js'), /if \(r\.message\) chargerPlanche\('jour', \{ calme: true \}\)/);
-  for (const f of ['huit.js', 'jours-tel.js']) assert.match(lire(f), /accorderListe\(/, f);
-});
-
 test('C166 : une carte cochée s’archive : elle reste faite, sort des 8 jours et du compte ; « Annuler » la remet cochée', async () => {
   const { c, base } = monde();
   await api.agir({ action: 'relance_reponse', id: 'r-1' }, c);
@@ -406,19 +400,6 @@ test('C166 : une carte cochée s’archive : elle reste faite, sort des 8 jours 
   await api.agir({ action: 'annuler', id: 't-faite' }, c); await api.agir({ action: 'faite', id: 't-faite' }, c);
   assert.equal((await carte('t-faite')).faite, true, 'recochée : elle se voit de nouveau');
   assert.equal(apres.faites, avant.faites - 1); assert.equal(apres.cochables, avant.cochables - 1);
-});
-
-test('C173 (ECR15) : l’ordinateur reste en clair (Windows ou réglage en sombre), sans le choix d’apparence qui n’y sert pas', () => {
-  const lire = (x) => readFileSync(new URL('../public/' + x, import.meta.url), 'utf8'), js = lire('huit.js'), css = lire('huit.css');
-  assert.match(js, /dataset\.theme = 'light'/); assert.match(js, /classList\.remove\('sombre'\)/);
-  assert.match(js, /new MutationObserver\(enClair\)/, 'changer un réglage ne remet pas le sombre');
-  assert.match(css, /#rg-apparence\).*display: none/);
-});
-
-test('C176 (ECR2) : en grand texte, les tâches gardent leur place et le menu du bas passe à la ligne', () => {
-  const css = readFileSync(new URL('../public/huit.css', import.meta.url), 'utf8');
-  assert.match(css, /\.h8-huit \{ height: max\(calc\(100vh - var\(--h8-bas\)\), 37rem\)/);
-  assert.match(css, /:root\.grand \.h8-barre \{[^}]*flex-wrap: wrap/);
 });
 
 test('ECR3, ECR12, ECR13 : les études d’écran (ordinateur et téléphone) citent leurs sources et couvrent chaque écran', () => {

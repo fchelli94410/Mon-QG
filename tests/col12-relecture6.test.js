@@ -20,15 +20,6 @@ const nonLu = (t, re, o) => { const r = L(t, o); assert.match(r.erreur || `lu : 
 
 // ---------- GRAVE : milliers par espace toujours ambigus en PDF ----------
 const NUITS = 'Date Type Nuits Montant versé\n01/03/2026 Versement 2 100,00\n15/03/2026 Versement 3 200,00\n';
-test('relecture 6 : colonne Nuits « 2 100,00 » + « 3 200,00 », « Total 5 300,00 » qui additionne les nuits = non lu', () => {
-  nonLu(NUITS + 'Total 5 300,00', MIL);
-});
-test('relecture 6 : colonne Nuits avec total du mois « Total mars 2026 5 300,00 » = non lu', () => {
-  nonLu(NUITS + 'Total mars 2026 5 300,00', MIL);
-});
-test('relecture 6 : colonne Nuits avec € collé « 2 100,00€ » = non lu', () => {
-  nonLu('Date Type Nuits Versé\n02/03/2026 Versement 2 100,00€\n16/03/2026 Versement 3 200,00€\nTotal : 5 300,00€', MIL);
-});
 test('relecture 6 : milliers par espace insécable « 2\u00a0450,00 € » = non lu', () => {
   nonLu(H + 'Versement du 15/03/2026 2\u00a0450,00 €\nTotal : 2.450,00 €', MIL);
 });
@@ -43,9 +34,6 @@ test('relecture 6 : milliers par point collés « 2.450,00 € » lus (total con
 });
 test('relecture 6 : montant sans milliers ≤ 999,99 lu (total contrôlé)', () => {
   assert.deepEqual(V(L(H + 'Versement du 15/03/2026 999,99 €\nTotal : 999,99 €')), [['2026-03-15', 99999]]);
-});
-test('relecture 6 : « 2.450,00 » sans total = toujours non lu (le total reste exigé)', () => {
-  nonLu(H + 'Versement du 15/03/2026 2.450,00 €', /aucun total annoncé.*range le CSV/);
 });
 test('relecture 6 : de bout en bout, PDF à colonne Nuits : historique non lu, entrées en question, banque bloquante', () => {
   const bk = (date, montant) => ({ compte: 'BRED', date, montant, libelle: 'VIR BOOKING.COM BV', sens: 'credit' });
@@ -99,9 +87,6 @@ test('relecture 6 : mentions recopiées dans l’historique jugé (etat_lmnp)', 
 test('relecture 6 : dates seules décalées (dernière date seule avant le total) = non lu', () => {
   nonLu('Historique des versements\n01/01/2026\nVersement 100,00 €\n05/03/2026\nVersement 200,00 €\n20/03/2026\nTotal : 300,00 €', /ligne 6 : date seule sur sa ligne sans versement juste après.*range le CSV/);
 });
-test('relecture 6 : date seule puis total = non lu', () => {
-  nonLu('13/03/2026\nTotal : 100,00 €\n14/03/2026 Versement 100,00 €', /ligne 1 : date seule sur sa ligne sans versement/);
-});
 test('relecture 6 : date orpheline en fin de fichier = non lu', () => {
   nonLu(H + 'Versement du 01/03/2026 100,00 €\nTotal : 100,00 €\n05/03/2026', /date seule sur sa ligne sans versement juste après/);
 });
@@ -114,16 +99,10 @@ test('relecture 6 : même schéma partout (chaque date seule suivie de son verse
 test('relecture 6 : « Total Studio Arles 300,00 » qui nomme un autre bien connu = non lu', () => {
   nonLu(H + 'Versement du 01/03/2026 100,00 €\nVersement du 15/03/2026 200,00 €\nTotal Studio Arles 300,00', /total qui nomme un autre bien.*range le CSV/, { neutres: ['Saint-Maurice'], autres: ['Arles'] });
 });
-test('relecture 6 : « Total Saint-Maurice 300,00 » (le bien du fichier) = total accepté', () => {
-  assert.deepEqual(V(L(H + 'Versement du 01/03/2026 100,00 €\nVersement du 15/03/2026 200,00 €\nTotal Saint-Maurice 300,00', { neutres: ['Saint-Maurice'], autres: ['Arles'] })), [['2026-03-01', 10000], ['2026-03-15', 20000]]);
-});
 test('relecture 6 : de bout en bout, PDF de Saint-Maurice dont le total nomme Arles = non lu', () => {
   const P = 'LMNP26/Saint-Maurice/2026 - Booking - Historique des versements - Saint-Maurice.pdf';
   const r = jugerEntreesLMNP({ entrees: [], recettes: [], versements: [P], historiques: { [P]: H + 'Versement du 01/03/2026 100,00 €\nTotal Arles : 100,00 €' }, auj: '2026-12-01' });
   assert.match(r.historiques[0].raison, /total qui nomme un autre bien/);
-});
-test('relecture 6 : CSV avec ligne de total différente des versements = non lu', () => {
-  assert.match(L('Date;Type;Versé\n15/03/2026;Versement;300,00\nTotal;;400,00').erreur, /total annoncé \(400\.00 €\) différent/);
 });
 test('relecture 6 : CSV avec ligne de total égale aux versements = lu, total annoncé gardé', () => {
   const r = L('Date;Type;Versé\n15/03/2026;Versement;300,00\nTotal;;300,00');

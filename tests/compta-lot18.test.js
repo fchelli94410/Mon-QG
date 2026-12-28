@@ -5,7 +5,7 @@
 // 3. fin des relevés lus : une pièce dont la fenêtre dépasse la dernière ligne de banque ne compte pas dans un groupe.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { joindre, VERSION_JOINDRE } from '../compta/preuves/joindre.js';
+import { joindre } from '../compta/preuves/joindre.js';
 import { noterPieces, CLE_TEXTE } from '../api/_compta_base.js';
 import { depotMemoire } from '../api/_pieces.js';
 import { clePiece } from '../api/_verite.js';
@@ -13,8 +13,6 @@ import { clePiece } from '../api/_verite.js';
 const L = (id, date, montant, libelle) => ({ id, compte: 'banque1', date, montant, libelle, regle: 'r', type: 'piece' });
 const P = (cle, date, montant, vendeur, extra = {}) => ({ cle, type: 'facture', vendeur, date, montant, montant_verifie: true, ...extra });
 const O = (cle, date, montant, vendeur, extra = {}) => P(cle, date, montant, vendeur, { montant_verifie: false, montant_ocr: true, ...extra });
-
-test('version joindre-7', () => assert.equal(VERSION_JOINDRE, 'joindre-7'));
 
 test('OCR retrouvé dans le texte : relié par la banque, règle « unique+ocr » ; OCR non retrouvé : jamais relié', () => {
   const ls = [L('l1', '2025-03-10', -4210, 'PRLV FOURNISSEUR TEST')];
@@ -48,12 +46,6 @@ test('fin des relevés : la facture de janvier suivant (paiement hors relevés l
   assert.deepEqual(r.slice(0, 5).map((x) => x.ligne), ['l0', 'l1', 'l2', 'l3', 'l4']);
   assert.equal(r[5].ligne, null);
   assert.match(r[5].raison, /après la fin des lignes lues/);
-});
-
-test('fin des relevés : un paiement manquant en milieu d’année reste « ambigu » (relecture du lot 17)', () => {
-  const ps = [P('j', '2025-01-19', 4099, 'Opérateur Essai'), P('f', '2025-02-19', 4099, 'Opérateur Essai'), P('m', '2025-03-19', 4099, 'Opérateur Essai')];
-  const r = joindre(ps, [L('l1', '2025-02-28', -4099, 'PRLV OPERATEUR ESSAI'), L('l2', '2025-03-31', -4099, 'PRLV OPERATEUR ESSAI'), L('z', '2025-12-31', -1, 'AUTRE')]);
-  assert.ok(r.every((x) => x.ligne === null && /ambigu/.test(x.raison)));
 });
 
 test('noter_pieces : montant OCR retrouvé dans le texte OCR gardé = montant_ocr vrai, montant_verifie faux ; absent = montant_ocr faux', async () => {
@@ -102,14 +94,6 @@ test('relecture lot 18 : pièce OCR dans une référence de paiement d’un vend
   const ps = [P('a', '2025-04-02', 2000, 'Boutique Test', { ref_paiement: 'R' }), O('b', '2025-04-02', 3000, 'Boutique Test', { ref_paiement: 'R' })];
   const r = joindre(ps, [L('l1', '2025-04-03', -5000, 'CB BOUTIQUE TEST')], { groupes });
   assert.deepEqual(r.map((x) => [x.ligne, x.regle]), [['l1', 'ref_paiement'], ['l1', 'ref_paiement+ocr']]);
-});
-
-test('relecture 2 lot 18 : facture datée du 31, prélevée le 15 : ligne de janvier orpheline → tout reste « ambigu »', () => {
-  const fins = ['01-31', '02-28', '03-31', '04-30', '05-31', '06-30', '07-31', '08-31', '09-30', '10-31', '11-30', '12-31'];
-  const ps = fins.map((d, i) => P(`f${i}`, `2025-${d}`, 2999, 'Service Essai'));
-  const ls = fins.map((d, i) => L(`l${i}`, `2025-${d.slice(0, 2)}-15`, -2999, 'PRLV SERVICE ESSAI'));
-  const r = joindre(ps, ls);
-  assert.ok(r.every((x) => x.ligne === null && /ambigu/.test(x.raison)));
 });
 
 test('relecture 2 lot 18 : avis d’impôt et facture du même vendeur au même montant : chaque paire garde la fenêtre de SA pièce', () => {

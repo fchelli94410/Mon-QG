@@ -1,0 +1,134 @@
+{
+ "lot": "nuits-directes-2026-1",
+ "demande": [
+  "Étape 76 : séjours directs 2026 de Saint-Maurice déclarés d'après les papiers trouvés, « à prouver », jamais « zéro séjour »",
+  "Clé de la part privée 2026 calculée par le programme, ou « en attente » avec chaque papier manquant nommé, jamais une clé estimée",
+  "2025 inchangé : nuits, taxe de séjour, clé, journal, mêmes montants et statuts"
+ ],
+ "existant": "config/lmnp.json › biens[].nuits.directs (2025 seulement) ; compta/faits/preuve-nuits.js › nuitsDirectes (hors total, clé haute) ; compta/preuves/part-privee.js › partPriveeLmnp (inchangé) ; api/_compta_journal_lmnp.js lit déjà le jeu des nuits. À faire : 1) déclaration 2026 et note du bien corrigée ; 2) réglages des nuits et de la taxe, quand une année est passée : liste de l'année gardée telle quelle, même vide ; celles des autres années seulement pour leurs séjours qui touchent l'année ; sans année, rien n'est filtré (journal) ; 3) nuitsDirectes compte aussi les nuits de l'année d'un séjour rangé sous une autre, mais seule la liste de l'année vaut déclaration ; 4) nouveau module à part compta/preuves/cle-en-attente.js, appelé par le journal dès 2026 seulement (config/papiers-annee.json › depuis), que la fin d'année existe ou non : il range part_privee.cles [{ bien, etat, cle, cle_max, nuits, papiers, limites, raisons }] ; controlePartPrivee ne reçoit rien de plus, donc aucune part en euros ; part-privee-cle-absente peut rester à côté, dit ; 5) Abritel dès 2026 sans fichier du cabinet à égaler : le papier nommé est son relevé fiscal annuel. Interdits : versions nuits, taxe-tva, part privée, liasse ; config/fin-lmnp.json ; texte « regle » du jeu ; sources du journal avant 2026.",
+ "preuve_de_fin": "Essais sur biens inventés, dont la vraie sortie de jeuNuits. 2025 : réglages des nuits et de la taxe identiques octet pour octet avant et après, jeu des nuits « déjà rangé » ; le jeu de la taxe 2025 recopie seulement la clé du jeu des nuits 2026, ce qu'il fait déjà à chaque passage ; la liasse 2025 ne suit que les rapports Abritel de ce jeu et reste à jour. En ligne, « Comptes intermédiaires » puis « Classement » 2026 : part_privee.cles dit Saint-Maurice « en-attente » avec ses papiers ; aucun montant de part privée.",
+ "cas_reels": [
+  {
+   "cas": "Contrat signé : du 25 janvier 16 h au 28 février 2026 11 h",
+   "attendu": "départ le 28 au matin : 34 nuits, du 25 janvier au 27 février (plus de trente : moyenne durée, dit dans la raison), à prouver, hors du total, dans la clé haute seulement",
+   "piege": false
+  },
+  {
+   "cas": "Prolongation : du 1er mars au 7 mars 11 h ; l'article 2 écrit « 1er février », erreur relevée par mail et restée dans la version renvoyée",
+   "attendu": "1er au 7 mars déclaré, l'erreur dite dans la raison ; aucune nuit comptée deux fois",
+   "piege": true
+  },
+  {
+   "cas": "Nuit du 28 février au 1er mars : entre les deux contrats",
+   "attendu": "pas déclarée ; dite dans la raison du 2e séjour : rien n'est deviné ; limite rangée : la clé haute ne contient que les nuits déclarées",
+   "piege": true
+  },
+  {
+   "cas": "Paiement reçu fin juillet pour la nuit du 26 au 27, logement non écrit ; un voyageur partait le 26 à Saint-Maurice et à Arles",
+   "attendu": "déclarée à Saint-Maurice seul avec « logement à prouver », clé haute seulement ; Arles reste « contrats à fournir »",
+   "piege": true
+  },
+  {
+   "cas": "Note du bien : réponse du 08/12/2026 « pas de location en direct en 2026 », contredite par les contrats",
+   "attendu": "le document gagne : note corrigée ; l'utilisateur en est averti",
+   "piege": true
+  },
+  {
+   "cas": "Séjour direct sur une nuit déjà vendue par une plateforme",
+   "attendu": "nuit comptée une fois, par la plateforme (en place)",
+   "piege": true
+  },
+  {
+   "cas": "Séjour direct à cheval sur deux années, rangé sous une seule",
+   "attendu": "ses nuits de chaque année comptées dans la bonne ; l'année sans liste propre reste « contrats à fournir »",
+   "piege": true
+  },
+  {
+   "cas": "Année sans liste (Arles, Courbevoie 2026) ; liste vide écrite",
+   "attendu": "sans liste : contrats à fournir, mois incomplets, jamais zéro ; liste vide : déclarée, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Il ne manque que des papiers : relevés fiscaux annuels, relevés Booking de décembre et janvier, export Airbnb de janvier",
+   "attendu": "« en-attente », clé nulle, papiers nommés une seule fois chacun ; plusieurs dates d'export demandées = la plus tardive",
+   "piege": true
+  },
+  {
+   "cas": "Un texte « à fournir » qui n'est pas un papier manquant : lignes à vérifier, écart avec le relevé, deux lignes, fichier illisible, mois non arrêté, année des séjours directs pas déclarée",
+   "attendu": "jamais « en-attente » : « a-prouver » ; liste fermée des formes de papier, toute autre forme = doute",
+   "piege": true
+  },
+  {
+   "cas": "Réservation douteuse (statut inconnu, nuits différentes des dates), dates impossibles, nuit louée deux fois, mois trop plein : vus dans les mois, pas dans aVerifier du bien",
+   "attendu": "« a-prouver », jamais « en-attente », essayé sur la vraie sortie de jeuNuits",
+   "piege": true
+  },
+  {
+   "cas": "Jeu des nuits absent, bien absent, ou jeu d'avant la déclaration 2026 (robots passés dans le mauvais ordre)",
+   "attendu": "« a-prouver » : nuits non rangées, ou séjours directs pas déclarés dans ce jeu",
+   "piege": true
+  },
+  {
+   "cas": "Séjour Airbnb du 2 décembre 2026 à février 2027",
+   "attendu": "aujourd'hui en attente du relevé annuel 2026 ; limite rangée « séjour à cheval : le relevé de l'année seul ne suffira pas, règle à écrire ». Le relevé 2026 arrivé : « a-prouver » avec cette raison, jamais une attente sans fin. Règle = lot de janvier, sur le vrai relevé",
+   "piege": true
+  },
+  {
+   "cas": "Abritel réglé pour ce bien mais aucun séjour lu en 2026 : son relevé annuel peut n'avoir aucune ligne du bien",
+   "attendu": "papier dit « avec sa ligne, ou sans ligne si rien n'y a été loué » ; jamais zéro par défaut ; règle = même lot de janvier",
+   "piege": true
+  },
+  {
+   "cas": "Relevé fiscal annuel déjà reçu (pièce « annuel » de cette plateforme dans entrees.pieces du jeu) mais sans ligne lue pour ce bien, toute plateforme",
+   "attendu": "« a-prouver », raison « relevé reçu, aucune ligne lue pour ce bien » : jamais redemander un papier reçu",
+   "piege": true
+  },
+  {
+   "cas": "Booking : mois lu sans ligne du bien, dont le texte finit par « relevé fiscal annuel Booking AAAA » ; textes composés de plusieurs morceaux",
+   "attendu": "découpés, chaque morceau reconnu en entier ; mois sans ligne ramené au seul relevé annuel ; morceau inconnu ou « illisible » = « a-prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Tous les papiers arrivés et égaux",
+   "attendu": "« calculee » : clé basse et clé haute par partPriveeLmnp, mêmes nombres ; raisons gardées (nuits à prouver, pièces louées à l'année) ; statut du loueur dit non lu ici",
+   "piege": true
+  },
+  {
+   "cas": "Taxe de séjour 2026",
+   "attendu": "attendu : une ligne « à prouver » pour les séjours directs, le bien quitte la liste des non déclarés ; 2025 : mêmes montants et statuts",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "séjour direct mal écrit : refus avec le nom du réglage (en place) ; jeu des nuits sans mois lisibles : « a-prouver », jamais une clé",
+  "service_sature": "lecture en panne : le journal ne s'écrit pas, l'ancien reste (en place) ; aucune lecture ajoutée",
+  "donnee_absente": "papier absent : « en-attente » avec son nom, clé nulle"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a9e6a3303b7cb9006",
+  "verdict": "pro",
+  "avis": "3e avis, « pro ». Les deux premiers disaient non (agents a0a974d5ba5caf8be et aac386f36f8e2b286) : séjour à cheval et plateforme sans séjour en attente sans fin, réservation douteuse invisible, promesse trop forte sur 2025, relevé déjà reçu redemandé ; tout est réglé dans la fiche. Restent à essayer : un mois Booking reçu mais vide ou non facturé, cité par le texte composé sans dire qu'il est reçu (lire couverture.booking.mois : présent mais pas « ok » = à prouver) ; « ; » présent dans des textes fixes ; départ au 1er janvier exclu ; relevé d'une autre période dit comme tel."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot nuits-booking-mois-1 fini, en recette ; ce lot en repart"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Le fil qui répartit a confié 43 et 76 à ce fil ; le fil voisin est prévenu des fichiers touchés"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Contrats lus dans les mails, libellé bancaire lu ; ni nom, ni adresse, ni montant au dépôt"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "La seule écriture nouvelle est dans part_privee, sans effet sur les comptes. Les séjours directs restent hors de la clé basse"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert, puis un passage 2026 ; rien d'autre à défaire"
+  }
+ }
+}

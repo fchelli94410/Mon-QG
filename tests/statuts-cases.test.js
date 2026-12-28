@@ -27,13 +27,6 @@ test('décision de Franck (sans objet, introuvable) = non vérifiable, jamais ve
   assert.equal(statutDeCase({ etat: 'introuvable', close: true }, { lu_le: LE }), 'non vérifiable');
 });
 
-test('à venir ou selon l\'activité = non vérifié ; dossier non lu = contrôle impossible (ni vert ni rouge)', () => {
-  assert.equal(statutDeCase({ etat: 'a_venir' }, { lu_le: LE }), 'non vérifié');
-  assert.equal(statutDeCase({ etat: 'a_verifier' }, { lu_le: LE }), 'non vérifié');
-  assert.equal(statutDeCase({ etat: 'manque' }, { lu_le: LE, panne: true }), 'contrôle impossible');
-  assert.equal(statutDeCase({ etat: 'ok', fichiers: f }, { lu_le: LE, panne: true }), 'vérifié');
-});
-
 test('un statut saisi sur la case est écrasé par le contrôle', () => {
   const g = [{ docs: [{ cases: [{ etat: 'manque', statut: 'vérifié' }] }] }];
   poserStatuts(g, LE);

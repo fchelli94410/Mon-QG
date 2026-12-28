@@ -33,22 +33,6 @@ function journal(gl = GL, lignes = [LIGNE_RECUE], fec = true, glj = GLJ) {
   return { bc, j, statuts };
 }
 
-test('348-1 : jours du cabinet repris en écritures « repris-cabinet », jamais prouvées, mention sur chaque jambe', () => {
-  const { bc, j } = journal();
-  assert.equal(bc.od.length, 5);
-  assert.deepEqual(bc.refus, []);
-  const repris = j.ecritures.filter((x) => String(x.source).startsWith('banque-cabinet-'));
-  assert.equal(repris.length, 5);
-  for (const x of repris) for (const y of x.lignes) { assert.equal(y.statut, 'repris-cabinet'); assert.equal(y.raison, MENTION); }
-  assert.equal(j.balance['661000'].solde, 0); // intérêts nets nuls
-  assert.equal(j.balance['661000'].statut, 'a-prouver');
-  assert.equal(j.balance['512009'].solde, 0);
-  assert.equal(j.balance['512009'].statut, 'a-prouver');
-  assert.equal(j.balance['627000'].statut, 'a-prouver');
-  // client : compte de config + auxiliaire de la table d'alias
-  assert.equal(j.auxiliaires['411000'].CX.solde, -50000);
-});
-
 test('348-2 : virement interne soldé → contrôles du journal vrais, mais un statut sans compte reste (cause globale)', () => {
   const { j, statuts } = journal();
   assert.equal(j.controles.virement_interne_solde, 0);

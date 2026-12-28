@@ -132,11 +132,6 @@ test('cas DNI : réponse au même objet et à la même personne, autre conversat
   assert.equal(r.score, 0.95, JSON.stringify(r));
 });
 
-test('même objet mais envoyé à quelqu’un d’autre : rien de coché', () => {
-  const r = tacheRegleeParEnvoi(tacheDni, { ...envoiDni, toRecipients: [{ emailAddress: { name: 'Autre', address: 'autre@exemple.fr' } }] });
-  assert.ok(r.score < SEUIL_AUTO);
-});
-
 test('objet lu dans le détail si le mail n’est pas dans l’index : question du Coach seulement', () => {
   const { mail_objet, mail_de, ...sansIndex } = tacheDni;
   const r = tacheRegleeParEnvoi(sansIndex, envoiDni);

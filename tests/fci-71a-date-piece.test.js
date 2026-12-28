@@ -45,26 +45,6 @@ test('chaîne complète : journal → rangement → forme : ces trois sources en
   assert.equal(f.erreurs['date-piece-non-rangee'] || 0, autres);
 });
 
-test('cas 4 : facture sans date certaine ou à prouver : aucune écriture, aucune date de pièce inventée', () => {
-  const r = jr({ factures: [fac('102', { date: null, annee: AN }), fac('103', { aProuver: 'facture émise : avoir (inventé)' })] });
-  assert.equal(de(r, 'vente-').length, 0);
-});
-
-test('cas 5 : opération de titres ou cession hors de l\'exercice : écartée avant la forme, aucune date de pièce', () => {
-  const ta = { ...TA, operations: [{ cle: 'o1', date: `${AN - 1}-12-30`, frais: 200 }] }, paires = [{ ...PAIRE, date: `${AN + 1}-01-02` }]; // inventé
-  const r = jr({ ta, paires });
-  assert.ok(!r.journal.ecritures.some((x) => x.pieceDate && !String(x.pieceDate).startsWith(String(AN))));
-  assert.equal(de(r, 'titres-').length + de(r, 'plus-value-').length, 0);
-});
-
-test('cas 6 : écriture sans date de pièce rangée SANS le champ (jamais pieceDate: null) : contenu inchangé', () => {
-  const sans = { journal: 'OD', num: 'OD-000001', date: `${AN}-12-31`, piece: 'X', lib: 'L', source: 'extourne-x', origine: 'od', lignes: [{ compte: '627000', aux: null, debit: 5, credit: 0, statut: 'prouve' }] }; // inventé
-  const [x] = ecrituresRangees([sans]);
-  assert.equal(Object.hasOwn(x, 'pieceDate'), false);
-  assert.deepEqual(Object.keys(x), ['journal', 'num', 'date', 'piece', 'lib', 'source', 'origine', 'lignes']);
-  assert.equal(forme([x]).erreurs['date-piece-non-rangee'], 1);
-});
-
 test('cas 7 : date de pièce au format invalide : alerte « date-piece-illisible », jamais réparée', () => {
   const e = { journal: 'VE', num: 'VE-000001', date: `${AN}-02-28`, pieceDate: `${AN}-02-30`, piece: '1', lib: 'L', source: 'vente-1', origine: 'od', lignes: [{ compte: '411000', aux: null, debit: 5, credit: 0, statut: 'prouve' }, { compte: '706001', aux: null, debit: 0, credit: 5, statut: 'prouve' }] }; // inventé
   const [x] = ecrituresRangees([e]);

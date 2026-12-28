@@ -26,14 +26,6 @@ function dat({ avant = '31.12.2024', apres = '31.12.2025', capitalAvant = '1 000
   return `${p1}\n\f${p2}\n`;
 }
 
-test('DAT : relevé annuel lu comme un relevé sans opération (ancien = valorisation de l\'an passé, nouveau = de l\'année)', () => {
-  const r = lireReleve(dat(), 'CA');
-  assert.equal(r.ancien, 100000); assert.equal(r.nouveau, 100000);
-  assert.equal(r.du, '2024-12-31'); assert.equal(r.au, '2025-12-31');
-  assert.equal(r.totD, 0); assert.equal(r.totC, 0); assert.equal(r.ops.length, 0); assert.equal(r.position, true);
-  assert.equal(jugerReleve(r).ok, true);
-});
-
 test('DAT : ligne chiffrée entre les deux valorisations = mouvement non lu → totaux illisibles, juge refuse', () => {
   const r = lireReleve(dat({ mouvement: true, capital: '1 500,00' }), 'CA'); // inventé
   assert.ok(Number.isNaN(r.totD)); assert.equal(r.position, undefined);

@@ -128,10 +128,3 @@ test('P2-9 : rendu : le parcours perso affiche les 7 étapes et leurs états, so
   assert.match(h, /<summary>Sources<\/summary>/);
 });
 
-test('P2-relecture : année close sans bandeau « points à vérifier » ni bouton de contrôle ; « attendu » en gris avec son bouton', () => {
-  const c = readFileSync(new URL('../public/compta-comptable.js', import.meta.url), 'utf8');
-  const f = c.slice(c.indexOf('function parcoursPerso'), c.indexOf('function boutonSociete'));
-  assert.doesNotMatch(f, /point\$\{nAV/);
-  assert.match(f, /if \(definitif\) \{\n      if \(x\.etat !== 'fait'\) return '';/, 'D128 (P6, B6, B10) : année close, aucune action ; étape faite = voir son papier');
-  assert.match(c, /'attendu': 'tagv bc-tard'/);
-});

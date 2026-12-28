@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { correspond, filtrerConstats, peutPoserQuestion, ajouterEntree, entreesDepuisFiches, empreinte, NON_MASQUABLES } from '../api/_reglees.js';
+import { correspond, filtrerConstats, peutPoserQuestion, ajouterEntree, entreesDepuisFiches, empreinte } from '../api/_reglees.js';
 
 const c0 = { code: 'recu_sans_preuve', bien: 'Courbevoie', document: 'Cleerz', periode: '2025-02', montant: 1243.56 }; // inventé
 test('correspond : statut inconnu refusé, "regle" et "clos" acceptés, "ouvert" refusé', () => {
@@ -27,12 +27,6 @@ test('filtrerConstats : même sujet, même période, autre montant = rouvert « 
   const reg = [{ id: 'r1', empreinte: empreinte(c0), statut: 'regle' }];
   const r = filtrerConstats([{ ...c0, montant: 1000 }], reg);
   assert.equal(r.rouverts.length, 1); assert.match(r.rouverts[0].raison, /autre montant/);
-});
-test('filtrerConstats : constat identique = masqué ; constats non masquables toujours affichés', () => {
-  const reg = [{ id: 'r1', empreinte: empreinte(c0), statut: 'regle' }];
-  assert.equal(filtrerConstats([c0], reg).masques.length, 1);
-  const nm = { code: [...NON_MASQUABLES][0], bien: 'Courbevoie', document: 'Cleerz', periode: '2025-02', montant: 1243.56 }; // inventé
-  assert.equal(filtrerConstats([nm], [{ id: 'x', empreinte: empreinte(nm), statut: 'regle' }]).affiches.length, 1);
 });
 test('peutPoserQuestion : question déjà tranchée = ne pas poser', () => {
   const reg = [{ id: 'r', mots: ['cleerz', '124356'], date: '2026-11-26', preuve: 'p', statut: 'regle' }];

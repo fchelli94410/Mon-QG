@@ -102,11 +102,6 @@ test('cc2-7 : prouve_comptes : jambe à prouver sur un compte de la ligne refus�
   sans(run(journal(), CFG(c)), '2033-B|300');
 });
 
-test('cc2-8 : solde_imprime : appli ≠ −solde imprimé d\'un centime → la cause du 467 ne tient pas (comme le grand livre)', () => {
-  const j = journal({ statuts: [{ ...NOT(), solde_imprime: -201 }] });
-  assert.notEqual(j.comparaison.lignes.find((/** @type {any} */ x) => x.gl === '467000').cause, 'explique');
-});
-
 test('cc2-9 : même garde utilisée par deux lignes à écart de la case → aucune cause', () => {
   // un 2e compte du cabinet vidé dans la même case, cause par la même garde : la garde lue n'explique qu'une ligne
   const g2 = { ...GL, '635100': [2000, 0], '512000': [186000, 0] };

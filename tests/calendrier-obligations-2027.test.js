@@ -54,19 +54,6 @@ test('action 75 : tout formulaire cité par le plan B est dans la liste des déc
   assert.deepEqual([...cites].filter((x) => !f.has(x)), []);
 });
 
-test('action 75 : dates 2027 du calendrier fiscal publié (impots.gouv.fr/professionnel/calendrier-fiscal/2027-05)', () => {
-  const r = vue();
-  for (const id of ['liasse-lmnp-2026', 'liasse-fci-2026', 'liasse-chelsy-2026']) {
-    assert.equal(parId(r, id).date, '2027-05-19', id);
-    assert.equal(parId(r, id).confirmee, true, id);
-    assert.match(parId(r, id).source, /calendrier-fiscal\/2027-05/, id);
-  }
-  assert.equal(parId(r, 'solde-is-2026').date, '2027-05-18');
-  assert.equal(parId(r, 'solde-is-2026').confirmee, true);
-  // la date des revenus des particuliers n'est pas publiée : elle reste une estimation, et le dit
-  for (const id of ['revenus-2026', '2042cpro-lmnp-2026', 'revenus-gerant-fci-2026']) assert.equal(parId(r, id).estimee, true, id);
-});
-
 test('action 75 : TVA 2027 de la société au trimestre, avec la loi pour source, sans alerte bloquante au 01/01', () => {
   assert.equal(periodiciteTVA(FCI.tva, 2027, []).valeur, 'trimestrielle');
   assert.match(periodiciteTVA(FCI.tva, 2027, []).source, /impots\.gouv\.fr\/actualite\/le-regime-simplifie/);

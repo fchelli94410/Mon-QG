@@ -143,6 +143,45 @@
           "raison": "prêt souscrit pour l'habitation, sans compte d'emprunt au FEC (ouverture comprise) ni montant au bilan déposé"
         }
       ]
+    },
+    "2026": {
+      "prets": [
+        {
+          "pret": "arles-ca",
+          "lecteur": "ca",
+          "item": "01FRNT2NOYIMJ6NT6NOVEKYC2BVCDBXFQJ",
+          "document": "tableau d'amortissement CA d'Arles édité le 26/10/2026 (dossier d'Arles, 1 - Achat, prêt et gros travaux)"
+        },
+        {
+          "pret": "courbevoie-ca-1",
+          "lecteur": "ca",
+          "item": "01FRNT2NODK6SRJ7ZEJZD3JF7OTWOI5VPA",
+          "document": "tableau d'amortissement CA de Courbevoie (1er prêt) édité le 26/10/2026 (dossier « 112-Courbevoie/1 - Achat, prêt et gros travaux »)"
+        },
+        {
+          "pret": "courbevoie-ca-2",
+          "lecteur": "ca",
+          "item": "01FRNT2NKWVAJJR6Q5MJFLEBH6BCXW444G",
+          "document": "tableau d'amortissement CA de Courbevoie (2e prêt) édité le 26/10/2026 (même dossier)"
+        },
+        {
+          "pret": "le-havre-lcl",
+          "lecteur": "lcl",
+          "item": "01FRNT2NLMHYPDV6AC7FDIMJTX44HFH6PW",
+          "document": "tableau d'amortissement LCL du Havre édité le 03/11/2026 (dossier « 111-Le Havre - Raspail/1 - Achat, prêt et gros travaux »)"
+        },
+        {
+          "pret": "montevrain-lcl-nouveau",
+          "pretDe": "montevrain-lcl",
+          "lecteur": "lcl-num",
+          "item": "01FRNT2NMIJUOCRTK4BZCZYWDPP5DS7KLH",
+          "document": "tableau du nouveau prêt LCL édité le 18/12/2025 (date de départ imprimée, contrôlée : période à partir du lendemain ; franchise de 12 mois ; même dossier)",
+          "quotePart": "montevrain-pret",
+          "periode": {
+            "du": "2025-11-08"
+          }
+        }
+      ]
     }
   },
   "raisons_prets": {

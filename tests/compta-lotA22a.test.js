@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { lireCases2033B, liasse2033B, arrondiEuro, VERSION_LIASSE, ORDRE_STATUTS, HORS_LOT_LIASSE } from '../compta/preuves/liasse.js';
+import { lireCases2033B, liasse2033B, arrondiEuro, ORDRE_STATUTS, HORS_LOT_LIASSE } from '../compta/preuves/liasse.js';
 const REGLES = createRequire(import.meta.url)('../config/liasse_is.json').resultat;
 
 const pad = (/** @type {string} */ s, /** @type {number} */ n) => s.padEnd(n);
@@ -46,8 +46,6 @@ const JUGE = { texte: PAGE(BASE), fichier: 'x.pdf', sha256: 'f'.repeat(64), accu
 const base = (/** @type {any} */ o = {}) => liasse2033B({ an: 2025, fec: FEC, ecarts: ECARTS, verdicts: [{ ligne: 'b1', verdict: 'reliee', montant_ocr: false }, { ligne: 'b2', verdict: 'reliee', montant_ocr: false }],
   lignes: [{ id: 'b1', bien: 'b' }, { id: 'b2', bien: 'b' }], pieces: [{ cle: 'p1', bien: 'b' }], acceptes: [], juge: JUGE, journauxOuverture: ['AN'], regles: REGLES, sources: { src: { prouvee: true, raison: '' } }, ...o });
 const cas = (/** @type {any} */ r, /** @type {string} */ k) => r.cases.find((/** @type {any} */ x) => x.case === k);
-
-test('version de la liasse montée (liasse-10)', () => { assert.equal(VERSION_LIASSE, 'liasse-10'); });
 
 test('2033-B : case sans aucun compte au FEC (ex. 209) = « lu-cabinet » avec la cause du cabinet seul, plus « prouvee »', () => {
   const juge = { ...JUGE, texte: PAGE([L('      Ventes de marchandises 209', '', ''), ...BASE]) };

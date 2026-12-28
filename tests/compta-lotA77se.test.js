@@ -94,10 +94,6 @@ test('séjour fini avant le 31/12 et versé en janvier : pas dans la somme due, 
   const r = R({ air: [PAY('2030-12-20', 4000), MAI, PAY('2032-01-02', 6000)] }); assert.deepEqual([r.du, r.du_statut], [0, 'lue']); assert.match(r.du_dit, /compté au 418, pas ici.*exercice d'avant jamais arrivé/); // inventé
 });
 
-test('versement de fin décembre d\'avant, crédité en janvier : il explique ce crédit, qui ne prouve aucun versement de l\'exercice', () => {
-  const r = R({ air: [PAY('2030-12-30', 4000), MAI], banque: [CR('2031-01-02', 4000), CMAI()] }); assert.deepEqual([r.du, r.du_statut], [0, 'lue']); // inventé
-});
-
 test('export absent, autre version, illisible, incomplet ou versements à prouver : inconnue ; une ligne à prouver qui ne touche pas les versements ne gêne pas', () => {
   inconnue(R({ jA: { version_code: 'x' } }), /autre version/); inconnue(R({ jA: { lignes: null } }), /illisible/); inconnue(R({ x: { airbnbPrincipal: null } }), /non lus/);
   for (const y of [{ fait: null, raison: 'export antérieur à la fin de l\'exercice' }, { fait: 'z', raison: 'versement à date vide' }]) inconnue(R({ jA: { a_prouver: [y] } }), /à prouver dans l'export/);

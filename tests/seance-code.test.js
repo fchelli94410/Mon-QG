@@ -101,11 +101,6 @@ test('nuit (vrai cœur) : tâche faite ou supprimée par Franck jamais rouverte 
   }
 });
 
-test('écran LMNP : plus aucune « séance du 10 » à date fixe', () => {
-  const txt = readFileSync(new URL('../public/lmnp.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(txt, /séance codes du 10|séance du 10/i);
-});
-
 test('vraie config : la séance de janvier tombe avant toute limite et n’a que des sources à code', () => {
   const a = agendaCollecte({ auj: '2026-12-30' });
   const s = prochaineSeance(a, '2026-12-30');

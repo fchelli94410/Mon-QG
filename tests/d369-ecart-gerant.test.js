@@ -46,11 +46,6 @@ test('BLOQUANT D369 : payeur hors liste ecartGerant, ou aucun crédit qui le nom
   assert.equal(run([credit('2031-03-12', 469.76, 'VIR INST DE: SAS AUTRE'), MARS]).get('A|0'), undefined);
 });
 
-test('relecture D369 : crédit hors fenêtre + 5 jours, ou payeur seulement dans un autre mot → rien', () => {
-  assert.equal(run([credit('2031-03-16', 469.76, 'VIR DE: SAS CONCZ'), MARS]).get('A|0'), undefined);
-  assert.equal(run([credit('2031-03-12', 469.76, 'VIR DE: XCONCZY'), MARS]).get('A|0'), undefined);
-});
-
 test('relecture D369 : crédit au centime d\'un autre versement jamais pris pour l\'écart ; crédit candidat de deux versements → rien', () => {
   // le crédit de mars (exact) reste à mars
   const out = run([...FEV, MARS]);

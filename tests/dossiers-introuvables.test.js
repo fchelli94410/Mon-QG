@@ -22,16 +22,6 @@ async function avec(reponse, f) {
 const compte = (/** @type {any} */ l, /** @type {string} */ id) => l.comptes.find((/** @type {any} */ x) => x.id === id);
 const source = (/** @type {any} */ l, /** @type {string} */ id) => l.sources.find((/** @type {any} */ x) => x.id === id);
 
-test('lireDossier : introuvable, vide et plein sont trois réponses différentes ; enfants garde ses listes', async () => {
-  assert.deepEqual((await avec(() => rep({}, 404), () => lireDossier('j', 'a'))).r, { trouve: false, fichiers: [] });
-  assert.deepEqual((await avec(() => plein(), () => lireDossier('j', 'a'))).r, { trouve: true, fichiers: [] });
-  assert.deepEqual((await avec(() => plein('x.pdf'), () => lireDossier('j', 'a'))).r, { trouve: true, fichiers: [{ nom: 'x.pdf', id: 'x.pdf' }] });
-  const melange = () => rep({ value: [{ id: 's', name: 'sous-dossier', folder: {} }, { id: 'x', name: 'x.pdf', file: {} }] });
-  assert.deepEqual((await avec(melange, () => lireDossier('j', 'a'))).r.fichiers.map((/** @type {any} */ x) => x.nom), ['x.pdf'], 'un sous-dossier n\'est pas un fichier');
-  assert.deepEqual((await avec(() => rep({}, 404), () => enfants('j', 'a'))).r, []);
-  assert.deepEqual((await avec(() => plein('x.pdf'), () => enfants('j', 'a'))).r, [{ nom: 'x.pdf', id: 'x.pdf' }]);
-});
-
 test('réponse anormale ou refus : erreur, jamais « vide » ni « introuvable », sans nom de fichier', async () => {
   for (const s of [429, 500, 503]) await assert.rejects(avec(() => rep({}, s), () => lireDossier('j', 'a')), new RegExp(`OneDrive ${s}`));
   for (const c of [{}, { value: null }, 'null']) await assert.rejects(avec(() => rep(c), () => lireDossier('j', 'a')), /réponse illisible/);
