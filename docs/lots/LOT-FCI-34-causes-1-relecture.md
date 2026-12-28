@@ -61,3 +61,21 @@ Points :
    - un relevé rangé dans un dossier d'impôts personnel.
    La fiche de lancement du lot porte déjà ces éléments. Il reste à voir s'ils doivent rester publics.
 6. Remarque : l'arbre de /tmp/l34c porte une modification non commitée de docs/essais/LOT-FCI-34-causes-1.json. Elle n'est pas de ce relecteur, qui n'a rien modifié dans /tmp/l34c.
+
+## Relecture complémentaire 2
+
+Verdict : pro (0 grave).
+
+Plage relue : `git diff 06c1f1bcd1de17c5e93c3c0e2bcbfbc0d887dbaa..d85c7995af33e93d10d9c5b65de03fb274509ff4`.
+
+1. Périmètre : le diff ne touche que docs/essais/LOT-FCI-34-causes-1.json (3 lignes changées, 3 retirées). Aucun code.
+2. Champ `code` : il vaut 06c1f1bcd1de17c5e93c3c0e2bcbfbc0d887dbaa. C'est le commit qui ajoute les tests MOYEN 1 et 2 (tests seulement, aucun code de prod).
+3. Les résultats décrits correspondent aux tests de tests/fci-34-causes.test.js à 06c1f1bc :
+   - MOYEN 2, lignes 115-116 : les pièges [CLIA débit 10000 ; CLIB débit 5000 et crédit 10000] et [CLIA débit et crédit 10000 ; CLIB crédit 10000], en centimes, donc 100 et 50 comme dans la fiche. Le test attend « lignes illisibles », aucune case juste et un jumeau conforme limité.
+   - MOYEN 1, lignes 112-113 : le code 000017, au débit puis au crédit, est lu en auxiliaire du collectif à l'ouverture. Le test attend « ligne hors auxiliaire », la cause globale et aucune case juste.
+   - Lancement : `node --test tests/fci-34-causes.test.js` donne 27 réussis et 0 échec.
+4. Pannes rejouées sur une copie jetable de 06c1f1bc (worktree supprimé ensuite) :
+   - sans la condition « un seul sens par ligne » (liasse-entite.js:141), les deux pièges « lignes illisibles » nouveaux échouent (25 réussis, 2 échecs) ;
+   - sans la ligne « ligne hors auxiliaire » (liasse-entite.js:150), les deux pièges 000017 échouent (25 réussis, 2 échecs).
+   Les numéros de ligne cités sont exacts.
+5. Données réelles : le diff n'ajoute aucun montant, nom ni numéro réel. 000017, CLIA et CLIB sont inventés. 411000 est un compte générique du plan comptable. Les montants 100 et 50 sont ceux des tests. Les éléments réels déjà présents dans le fichier avant ce diff sont hors de cette plage : voir le point 5 de la relecture précédente.
