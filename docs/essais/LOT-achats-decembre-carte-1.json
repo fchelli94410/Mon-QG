@@ -1,6 +1,6 @@
 {
  "lot": "achats-decembre-carte-1",
- "code": "afd501dfe3ee7e036d21994f16cfb72ccac02c14",
+ "code": "8f0f02dbfc231f71a2aeb6b78be13141448a605d",
  "cas": [
   {
    "cas": "LMNP 2025 : janvier 2026 entièrement lu (relevés couverts, équilibrés, enchaînés, toutes leurs lignes), des débits de carte de janvier imprimant une date de décembre, sans facture vue ou avec plusieurs pièces du même vendeur",
@@ -115,5 +115,5 @@
    "resultat": "tests/achats-decembre-carte-1.test.js « cas 4 », « cas 6 », « cas 7 » : relevés, liens ou dette absents = inconnu, bloquant ; tests/compta-lotA77n.test.js et compta-lotA77g1.test.js : version journal-lmnp-24 et branchement journal-lmnp-base-45 (recalcul exigé)."
   }
  ],
- "essais": "TZ=Europe/Paris node --test sur 90 fichiers voisins (journal LMNP, veille, jugement, forme, règles, inventaire) : 2210 réussis, 0 échec ; npx eslint et npx tsc sans erreur ; réglages privés inventés (scripts/reglages-prives.mjs --essais). Après les 2 MOYEN de la relecture 1 : 10 fichiers voisins relancés, 248 réussis, 0 échec ; eslint et tsc sans erreur."
+ "essais": "TZ=Europe/Paris node --test sur 90 fichiers voisins (journal LMNP, veille, jugement, forme, règles, inventaire) : 2210 réussis, 0 échec ; npx eslint et npx tsc sans erreur ; réglages privés inventés (scripts/reglages-prives.mjs --essais). Après les 2 MOYEN de la relecture 1 : 10 fichiers voisins relancés, 248 réussis, 0 échec ; eslint et tsc sans erreur. Relecture 2 (MOYEN, copie git courte) : essai « pas d'écran » sauté et dit sur un clone de profondeur 3 (20 réussis, 1 sauté), jugé sur la copie complète (21 réussis)."
 }
