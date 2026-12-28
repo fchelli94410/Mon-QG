@@ -93,7 +93,7 @@ test('à-nouveau ouvert sur le 467 de la conciergerie : famille incomplète, res
 test('autre personne sans conciergerie annuelle : rien écrit ; liste des plateformes sans l\'entrée ; versions changées', () => {
   const r = ecrituresConciergerie({ ...base({ sansJeu: true }), comptes: { [CL]: CL467 } }); assert.equal(r.erreur, undefined); assert.deepEqual(r.od, []);
   assert.deepEqual(NON_CALCULEES, ['partage par nuits : ni pour une facture Booking du mois (séjour commencé avant la clôture et compris dans la facture du mois suivant)']);
-  assert.equal(VERSION_CONCIERGERIE, 'journal-conciergerie-7'); assert.equal(VERSION_PLATEFORMES, 'journal-plateformes-12');
+  assert.equal(VERSION_CONCIERGERIE, 'journal-conciergerie-8'); assert.equal(VERSION_PLATEFORMES, 'journal-plateformes-13');
 });
 
 test('motif au nom : un mot entier ou son début tronqué, jamais une ville suivie d\'un autre mot ; nom trop court : famille refusée ; libellé de la pièce', async () => {

@@ -135,6 +135,7 @@
 | `compta/preuves/virements-gerants.js` | Lot A77vg (étape 77) : virement d’un gérant et part des lots hors location meublée, dits « reliés » ensemble quand le mois est payé ; aucun montant ne change |
 | `compta/preuves/somme-due-plateformes.js` | Lot A77se (étape 77) : somme due au 31/12 par Airbnb et Abritel, lue sur leurs versements imprimés, à côté du solde de leur compte 467 ; inconnue au moindre doute ; aucune écriture |
 | `compta/preuves/versements-banque.js` | Lot A26j-3 (étape 26) : règle unique « ce versement de plateforme est-il payé ? » : crédits de banque au centime et dans les jours, rejets, PayPal, versements jumeaux |
+| `compta/preuves/booking-cloture.js` | Lot restes-plateformes-1 (étape 77) : Booking à la clôture : versements imprimés pour la somme due, et preuve qu'aucun séjour ne passe le 31 décembre |
 | `compta/preuves/versements-abritel-booking.js` | Lot A26j-3 (étape 26) : paiement prouvé des lignes Abritel (versement = lignes d'un bien payées le même jour) et des factures Booking du mois (récapitulatifs de versements) ; commission jugée à part |
 | `compta/preuves/cases-lmnp.js` | Lot A26j-1 (étape 26) : cases 218, 230, 242, 262 et 294 sommées sur le journal LMNP, prouvé et à prouver séparés, contrôlées contre le solde des comptes |
 | `compta/preuves/journal-plateformes.js` | Loyers bruts et commissions des plateformes (Airbnb, Abritel, Booking) écrits dans le journal LMNP contre leur compte 467, depuis les jeux de faits ; lignes écartées, séjours sans loyer et restes des comptes 467 dits (lot A77h) |

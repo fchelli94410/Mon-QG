@@ -171,7 +171,13 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'une banque incomplète rend la somme inconnue pour chaque plateforme',
       'un versement négatif ou nul rend la somme inconnue',
       'sans versement en attente, la phrase affichée parle des versements imprimés',
-      'Booking reste inconnue même quand son jeu est lu'
+      'une facture dont les ventes diffèrent de ses séjours rend la somme inconnue',
+      'un séjour parti en décembre et versé en janvier est compté pour son net',
+      'des causes qui ne refont pas l\'écart au centime ne l\'expliquent pas',
+      'une commission à plus d\'un centime par séjour n\'est pas une cause',
+      'le montant d\'un crédit sans versement imprimé est rangé avec la cause',
+      'un écart expliqué reste en attente, le journal n\'est jamais validé',
+      'un versement attendu dont la réception n\'est pas lue bloque'
     ],
     sans_code: [],
     hors_regle: []

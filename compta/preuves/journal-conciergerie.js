@@ -20,7 +20,7 @@ const SOURCES = req('../../config/intermediaires.json').sources.filter((/** @typ
 const REGLES = req('../../config/classement.json').regles;
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
-export const VERSION_CONCIERGERIE = 'journal-conciergerie-7'; // lot dette-reglee-2 : paiement d'une dette de l'exercice précédent jamais rapproché (7) ; lot conciergerie-annuelle-1 : facture annuelle (6) ; lot A77lc : factures réglées et leur ligne de banque
+export const VERSION_CONCIERGERIE = 'journal-conciergerie-8'; // lot restes-plateformes-1 : facture annuelle et autres mouvements dits (8) ; lot dette-reglee-2 : paiement d'une dette de l'exercice précédent jamais rapproché (7) ; lot conciergerie-annuelle-1 : facture annuelle (6) ; lot A77lc : factures réglées et leur ligne de banque
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures */
 export const JEUX_CONCIERGERIE = Object.freeze(SOURCES.map((/** @type {any} */ s) => String(s.id)));
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
@@ -178,7 +178,7 @@ function famille(source, e) {
     f.ecrites += 1; f.ttc_ecrit += ttc || 0;
   }
 
-  f.paiements = bq.paiements.length;
+  f.paiements = bq.paiements.length; f.autres_mouvements = bq.recus.length + bq.ailleurs.length;
   f.paiements_sans_facture = bq.paiements.filter((/** @type {any} */ u) => !regles.has(u)).map((/** @type {any} */ u) => ({ ligne: String(u.id), date: u.date, montant: -u.montant }));
   if (f.paiements_sans_facture.length) f.causes.push('facture de l\'exercice précédent payée dans l\'exercice, ou paiement sans facture écrite');
   if (ecartees.some((x) => x.raison !== DEJA)) f.causes.push('facture listée, non écrite');
@@ -190,7 +190,7 @@ function famille(source, e) {
     if (ouvert(/^(401|408|467)/)) incomplet('dette ou créance ouverte dans les à-nouveaux : une charge déjà comptée l\'an dernier est possible');
     if (ouvert(new RegExp(`^${e.comptes[id]}$`))) f.causes.push('ouverture à reprendre des à-nouveaux : reste attendu non calculé');
     // facture annuelle : le reste vient de flux non prouvés (loyers encaissés, net reversé), jamais un reste « juste »
-    else if (an1) f.causes.push('loyers encaissés et net reversé non prouvés : reste attendu non calculé');
+    else if (an1) { f.annuelle = true; f.causes.push('loyers encaissés et net reversé non prouvés : reste attendu non calculé'); }
     else f.attendu = somme(f.paiements_sans_facture, (x) => x.montant) - somme(f.factures_sans_paiement, (x) => x.montant);
   }
   if (bq.recus.length) incomplet(`somme reçue de la conciergerie : loyers reversés ou remboursement, à trancher : ${bq.recus.length}`);

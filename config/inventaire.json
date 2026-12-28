@@ -678,6 +678,7 @@
   "compta/preuves/lettrage-statut.js": "moteur",
   "compta/preuves/virements-gerants.js": "moteur",
   "compta/preuves/somme-due-plateformes.js": "moteur",
+  "compta/preuves/booking-cloture.js": "moteur",
   "compta/preuves/versements-abritel-booking.js": "moteur",
   "compta/preuves/journal-gerants-pieces.js": "moteur",
   "compta/preuves/journal-gerants-ouverture.js": "moteur",
