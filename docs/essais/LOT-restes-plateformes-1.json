@@ -1,6 +1,6 @@
 {
  "lot": "restes-plateformes-1",
- "code": "dd7c3cac46c024f0dec1cd32bd64cd49dd4599df",
+ "code": "4c5ed7aa4d15b58694c5bc59d218ce81183992f8",
  "cas": [
   {
    "cas": "Booking : toutes les factures égales à leurs séjours, tous les versements reçus en banque",
@@ -95,7 +95,7 @@
   {
    "cas": "Écart d'un centime de plus que la somme des causes",
    "conforme": true,
-   "resultat": "tests/restes-plateformes-1.test.js : « Booking : écart refait au centime », vert et juge"
+   "resultat": "tests/restes-plateformes-1.test.js : « Booking : écart refait au centime », vert et juge ; écart nul par compensation : essais neufs, verts"
   },
   {
    "cas": "PIÈGE : nuits-avant rangé différent des familles, même si une autre cause le compense ; cause inconnue, montant non entier, cause en double, ou écart rangé différent de solde moins somme due",
