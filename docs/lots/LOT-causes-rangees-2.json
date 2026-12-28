@@ -109,23 +109,14 @@
     "preuve": "tests/causes-rangees-2.test.js « Journal complet avant et après le lot… » : 11 chemins dans un journal, chaque jambe à prouver a ses causes, aucune papier ; journal sans le champ causes identique ; jugerJournal avec recherche finie (aucune pièce) avant (sans causes) et après : en_attente, validable, pret égaux, autres raisons égales, une ligne du 471 passe de « référence non rangée » à « choix comptable à faire », aucune en papier. Tests voisins (140 fichiers) sans échec, tsc et eslint propres."
    }
   ],
-  "pannes": [
-   {
-    "panne": "reponse_illisible",
-    "fait": true,
-    "preuve": "tests/causes-rangees-2.test.js « pannes » : raison non texte → controle-non-fait ; pièce sans thème ni remarque : pas d'exception ; pièce absente : aucune cause papier."
-   },
-   {
-    "panne": "service_sature",
-    "fait": true,
-    "preuve": "Sans objet : fonctions pures, aucune lecture ajoutée."
-   },
-   {
-    "panne": "donnee_absente",
-    "fait": true,
-    "preuve": "Verdicts absents ou périmés : controle-non-fait (essai 6) ; à-nouveaux absents : controle-non-fait (essai 3) ; quote-part absente : controle-non-fait (essais 7 et 12)."
-   }
-  ],
-  "reste": "MOYEN : essai avant/après tautologique, égalité prouvée par la comparaison base/tête du relecteur ; instantané figé au prochain lot. FAIBLE : codes des raisons de prêts (journal-lmnp.js:433) ; essai de la décision « comptée » sans date. Versions journal-lmnp-25 et journal-fin-annee-9 à reprendre sur la recette à l'envoi."
+  "pannes": {
+   "reponse_illisible": "tests/causes-rangees-2.test.js « pannes » : raison non texte → controle-non-fait ; pièce sans thème ni remarque : pas d'exception ; pièce absente : aucune cause papier.",
+   "service_sature": "Sans objet : fonctions pures, aucune lecture ajoutée (diff).",
+   "donnee_absente": "Verdicts absents ou périmés : controle-non-fait (essai 6) ; à-nouveaux absents : controle-non-fait (essai 3) ; quote-part absente : controle-non-fait (essais 7 et 12)."
+  },
+  "reste": "MOYEN : essai avant/après tautologique, égalité prouvée par la comparaison base/tête du relecteur ; instantané figé au prochain lot. FAIBLE : codes des raisons de prêts (journal-lmnp.js:433) ; essai de la décision « comptée » sans date. Versions journal-lmnp-25 et journal-fin-annee-9 à reprendre sur la recette à l'envoi.",
+  "tests": "TZ=Europe/Paris node --test tests/causes-rangees-2.test.js (16 réussis) et 140 fichiers voisins sans échec ; tsc et eslint propres.",
+  "retour_arriere": "git revert des commits du lot ; rien rangé : le journal est recalculé au passage LMNP suivant.",
+  "controle_en_ligne": "Après le passage LMNP 2025 suivant, en lecture seule sur qg_etat base-journal-lmnp:2025 : version journal-lmnp-25 ; jambes à prouver sans champ causes : seulement hors du lot (décisions, OD reçues) ; aucune cause nature-non-lue ni montant-incertain hors des lignes « pièce attendue » ; dotations egal-cabinet avec reprise-cabinet ; nombres d'écritures, total à prouver et balance identiques au passage d'avant."
  }
 }
