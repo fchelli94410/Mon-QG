@@ -1,6 +1,6 @@
 Verdict : pro
 
-Lot conciergerie-annuelle-1 (28/12/2026). Base 77fe4f2e67cf39ef3f97088f505535bf953a0fea, relu 0f59a8b6bce28a88dace22973e33ccdda209be94 (79ec0ba9faccab4ecb3083175e7757f4197fe6da avant le correctif d'essai).
+Lot conciergerie-annuelle-1 (28/12/2026). Base 77fe4f2e67cf39ef3f97088f505535bf953a0fea, relu 57ec95f2f5179679d749ea6badcb9a93ab889179 (essais recommités sur le correctif 0f59a8b6bce28a88dace22973e33ccdda209be94 ; 79ec0ba9faccab4ecb3083175e7757f4197fe6da avant le correctif d'essai).
 
 Fiche de lancement : 1er avis « non » (agent aec853b696f234245 : flux des loyers et du net non dits, réserve 401 fausse, motif « concierg » trop large, emissionDe qui plante, dates annuelles), corrigée ; 2e avis « pro » (agent afe100817f63d4ae8), MOYEN intégrés avant le commit de la fiche.
 

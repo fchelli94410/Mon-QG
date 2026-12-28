@@ -6,9 +6,9 @@
   "verdict": "pro",
   "graves": 0,
   "base": "77fe4f2e67cf39ef3f97088f505535bf953a0fea",
-  "relu": "0f59a8b6bce28a88dace22973e33ccdda209be94",
+  "relu": "57ec95f2f5179679d749ea6badcb9a93ab889179",
   "rapport": "docs/lots/LOT-conciergerie-annuelle-1-relecture.md",
-  "rapport_sha256": "3de1c1bb075038e21952721b68f7c7270d074d0d1d3ebf4638278dac5323b5e7",
+  "rapport_sha256": "8a3b3a203e08cddab781b6acd0554c21dcf167a2dc05f2626d469705cedb1552",
   "refus": [
     {
       "raison": "Avis avant code « non » (agent aec853b696f234245) : flux des loyers et du net non dits, réserve 401 fausse ; fiche corrigée, 2e avis « pro »."
