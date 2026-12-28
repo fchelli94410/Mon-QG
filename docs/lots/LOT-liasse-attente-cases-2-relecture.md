@@ -27,3 +27,17 @@ Commits relus : fiche bceae1518 (commitée seule avant le code), code 0cc6b7edd,
 - MOYEN 1 (repris de l'avis avant code, MOYEN 2) : pour les 8 cases 39 decies, le segment « aucun compte 21 vu, ce qui ne prouve pas l'absence de droit » est le résultat d'une lecture faite ; ce qui manque vraiment est la lecture des autres préfixes de la règle v5 sur le grand livre rangé (lot nommé liasse-lecture-39decies), plus qu'un papier. Admis parce que le lecteur est nommé et qu'aucune fouille de factures ne doit être lancée avant lui : à tenir.
 - MOYEN 2 : pour P-REGIME-ZONE, P-JEI et P-SIIC, le segment « à lire : Kbis ou statuts … » est couvert par le motif du papier alors que sa partie « Kbis ou statuts » est une lecture manquante (statuts rangés, siège, date de création et activité non lus ; lecteur jur-entite-v5 nommé). Admis par la fiche : la case n'attend que le papier qui décide (option ou déclaration du dirigeant).
 - MOYEN 3 : le compte générique de banque de la ligne 42 du test pourrait porter « // inventé » comme les lignes 35 à 37 (cosmétique, au lot suivant).
+
+## Annexe : relecture des fusions d'après la relecture (28/12/2026)
+
+- base : a1a4d2b4f1a5f38f6620bcc7c225858fb31e7005
+- relu : ab76b622dd0a7df8e415fb4adc3415264fb2d07f
+
+Relecteur neuf, qui n'a pas fait les fusions (lecture seule, worktree /tmp/rel-es) : « pro », 0 GRAVE, 0 MOYEN. Rapport complet : refaire-zero/chelsy/relecture-fusion-envoi-suivant.md.
+
+1. Fusion 4719c68c6a23a9bccf46ffe73b6a3a26f024e8a8 (154f6161032f67cd390b6a042bf7b3a905240fb5 + recette 16a252a5a2da9c2da329507c24db2768cd7a79c0) : arbre identique à la fusion automatique (git merge-tree, diff vide) ; toutes les lignes des deux côtés dans compta/, config/ et public/ gardées.
+2. Fusion 3bceb42d32e932b737bd11a5609a65312822b059 (4719c68c + lot FCI-34-ecart-2 cf227fa356957fcf983cb2e80cf69c66d94957fb) : seuls écarts avec la fusion automatique : VERSION_LIASSE_ENTITE 35 → 36 (commentaire sans le mot que c2c-15 interdit), conflit de causes-11 résolu en liasse-entite-36 / liasse-attente-4, 8 tests de version 35 → 36. api/_compta_cases_prouvees.js, api/_compta_liasse_entite.js, compta/faits/liasse-entite.js, compta/faits/liasse-etape38.js, config/liasse-attente.json, public/compta-accueil.js : rien perdu, aucun second calcul, aucun contrôle retiré.
+3. Essais ab76b622dd0a7df8e415fb4adc3415264fb2d07f : code = 3bceb42d, compteur rejoué identique (274 sur 360), npm test 0 échec.
+4. Docs ajoutés : montants inventés des tests seulement ; seul nombre à 6 chiffres : compte générique 471000.
+
+Preuves : bash tests/syntaxe.sh → OK ; node --test tests liasse/chelsy/fci/attente/regles (178 fichiers) → 1494 tests, 1474 réussis, 0 échec, 20 sautés.

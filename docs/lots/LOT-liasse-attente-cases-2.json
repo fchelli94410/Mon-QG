@@ -21,9 +21,26 @@
   "MOYEN 3 de la relecture : compte générique de banque à la ligne 42 de tests/liasse-attente-cases-2.test.js sans la mention « inventé » (cosmétique, lot suivant)."
  ],
  "base": "a1a4d2b4f1a5f38f6620bcc7c225858fb31e7005",
- "relu": "b7827ff2435e1c60d85587c543d3558a448589e7",
+ "relu": "ab76b622dd0a7df8e415fb4adc3415264fb2d07f",
  "rapport": "docs/lots/LOT-liasse-attente-cases-2-relecture.md",
- "rapport_sha256": "4f9f49a43abfc485ebc39d0732c86c5e34797371088c2bd771c6d28cf77df5aa",
+ "rapport_sha256": "d2d78a1852649c01db2dfd5258898999a607ac99be43273eddf3b37f4ca2338c",
+ "relectures": [
+  {
+   "relu": "b7827ff2435e1c60d85587c543d3558a448589e7",
+   "verdict": "pro",
+   "graves": 0,
+   "moyens": 3,
+   "suite": "MOYEN 1 à 3 gardés en limites ; rapport principal."
+  },
+  {
+   "relu": "ab76b622dd0a7df8e415fb4adc3415264fb2d07f",
+   "verdict": "pro",
+   "graves": 0,
+   "moyens": 0,
+   "objet": "relecture des fusions faites après la relecture « pro » : 4719c68c6a23a9bccf46ffe73b6a3a26f024e8a8 (recette 16a252a5), 3bceb42d32e932b737bd11a5609a65312822b059 (lot FCI-34-ecart-2 cf227fa3, version liasse-entite-36, causes-11 en liasse-entite-36 / liasse-attente-4) et essais ab76b622dd0a7df8e415fb4adc3415264fb2d07f",
+   "suite": "aucune logique perdue des deux côtés, aucun second calcul ni contrôle retiré, seuls écarts avec la fusion automatique : version 36 et tests de version ; rapport en annexe du rapport du lot (refaire-zero/chelsy/relecture-fusion-envoi-suivant.md)."
+  }
+ ],
  "fin": {
   "points": [
    {
@@ -169,10 +186,10 @@
    "service_sature": "sans objet : aucun appel réseau, réglage et calcul local seulement.",
    "donnee_absente": "docs/essais/LOT-liasse-attente-cases-2.json (code 0cc6b7edd777c9592fcc83336f1d6b6f9f3aa16e, conforme) : c2c-24 : contexte lié sans texte, texte vide, sans papier, papier permis inconnu, identifiant illisible, texte en double ou texte qui serait un papier : erreur au chargement (verifierAttente) ; c2c-2 inchangé pour la liste. Fiche : Liste absente, motif mal formé ou contexte lié illisible (textes vides, papier permis inconnu de la liste) : erreur levée au chargement (verifierAttente), le robot échoue sans écrire de jeu ; jamais une liste partielle en silence."
   },
-  "tests": "bash tests/syntaxe.sh : OK ; node --test tests/liasse-attente-cases.test.js tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js tests/fci-34-causes.test.js tests/liasse-ameliorations.test.js (92 tests, 92 réussis, 0 échec, relecteur sur b7827ff24) ; npm test sur 0cc6b7ed : 0 échec (essais de l'auteur) ; compteur rejoué hors dépôt : node /tmp/sim-l2-run.mjs <copie> : HEAD a1a4d2b4 (copie avec liasse-etape38.js et liasse-attente.json de a1a4d2b4) = 236 sur 360 (224 justes, 12 en attente d'un papier, 124 bloquantes) ; ce lot (dépôt à 0cc6b7ed) = 274 sur 360 (224 justes, 50 en attente d'un papier, 86 bloquantes), liste liasse-attente-4 ; exactement 38 cases passent de bloquante à en attente, aucune dans l'autre sens, justes inchangées ; bloquantes identiques à la copie /tmp/sim-l3 de l'avis.",
-  "fusion": "aucune : branche à a1a4d2b4 (base), aucun main reçu pendant le lot",
+  "tests": "bash tests/syntaxe.sh : OK ; node --test tests/liasse-attente-cases.test.js tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js tests/fci-34-causes.test.js tests/liasse-ameliorations.test.js (92 tests, 92 réussis, 0 échec, relecteur sur b7827ff24) ; npm test sur 0cc6b7ed : 0 échec (essais de l'auteur) ; compteur rejoué hors dépôt : node /tmp/sim-l2-run.mjs <copie> : HEAD a1a4d2b4 (copie avec liasse-etape38.js et liasse-attente.json de a1a4d2b4) = 236 sur 360 (224 justes, 12 en attente d'un papier, 124 bloquantes) ; ce lot (dépôt à 0cc6b7ed) = 274 sur 360 (224 justes, 50 en attente d'un papier, 86 bloquantes), liste liasse-attente-4 ; exactement 38 cases passent de bloquante à en attente, aucune dans l'autre sens, justes inchangées ; bloquantes identiques à la copie /tmp/sim-l3 de l'avis. Après les fusions : npm test sur 3bceb42d : 11484 tests, 11231 réussis, 0 échec, 253 sautés (essais) ; relecteur des fusions sur ab76b622 : bash tests/syntaxe.sh OK, node --test tests liasse/chelsy/fci/attente/regles : 1494 tests, 1474 réussis, 0 échec, 20 sautés ; versions liasse-entite-36 et liasse-attente-4.",
+  "fusion": "Recette 16a252a5 reçue par la fusion 4719c68c6a23a9bccf46ffe73b6a3a26f024e8a8 (automatique), puis lot FCI-34-ecart-2 (cf227fa3, liasse-entite-35) par la fusion 3bceb42d32e932b737bd11a5609a65312822b059 : version liasse-entite-36 (réunion de FCI-34-ecart-2 et de ce lot, aucun calcul nouveau), liste liasse-attente-4 gardée ; conflit de tests/fci-34-causes.test.js causes-11 résolu en liasse-entite-36 / liasse-attente-4 ; essais refaits (ab76b622) ; relecture des fusions « pro » (annexe du rapport).",
   "retour_arriere": "git revert du lot : liste rendue à liasse-attente-3 et contextes liés retirés ; ces 38 cases redeviennent bloquantes au compteur ; aucune donnée changée.",
-  "controle_en_ligne": "Après la mise en recette et le Classement 2025 : lire le jeu liasse-appli-chelsy:2025 sous sa clé exacte du moment (jeu:liasse-appli-chelsy:2025:<empreinte>, notée avec sa date de mise à jour, sans rien modifier) : compteur.etape38.liste = liasse-attente-4 ; justes inchangées par rapport au jeu d'avant ; les 38 cases visées en attente avec leur papier ; bloquantes = 86 si les statuts sont ceux du tri, sinon l'écart est expliqué case par case. Même lecture des jeux FCI et LMNP 2025 : seules changent les cases aux mêmes raisons exactes. 2033-A 195 et 197 restent bloquantes."
+  "controle_en_ligne": "Après la mise en recette et le Classement 2025 : lire le jeu liasse-appli-chelsy:2025 sous sa clé exacte du moment (jeu:liasse-appli-chelsy:2025:<empreinte>, notée avec sa date de mise à jour, sans rien modifier) : compteur.etape38.liste = liasse-attente-4 ; justes inchangées par rapport au jeu d'avant ; les 38 cases visées en attente avec leur papier ; bloquantes = 86 si les statuts sont ceux du tri, sinon l'écart est expliqué case par case. Même lecture des jeux FCI et LMNP 2025 : seules changent les cases aux mêmes raisons exactes. 2033-A 195 et 197 restent bloquantes. Version du calcul attendue dans le jeu : liasse-entite-36 ; liste du compteur : liasse-attente-4."
  },
- "controle_en_ligne": "Après la mise en recette et le Classement 2025 : lire le jeu liasse-appli-chelsy:2025 sous sa clé exacte du moment (jeu:liasse-appli-chelsy:2025:<empreinte>, notée avec sa date de mise à jour, sans rien modifier) : compteur.etape38.liste = liasse-attente-4 ; justes inchangées par rapport au jeu d'avant ; les 38 cases visées en attente avec leur papier ; bloquantes = 86 si les statuts sont ceux du tri, sinon l'écart est expliqué case par case. Même lecture des jeux FCI et LMNP 2025 : seules changent les cases aux mêmes raisons exactes. 2033-A 195 et 197 restent bloquantes."
+ "controle_en_ligne": "Après la mise en recette et le Classement 2025 : lire le jeu liasse-appli-chelsy:2025 sous sa clé exacte du moment (jeu:liasse-appli-chelsy:2025:<empreinte>, notée avec sa date de mise à jour, sans rien modifier) : compteur.etape38.liste = liasse-attente-4 ; justes inchangées par rapport au jeu d'avant ; les 38 cases visées en attente avec leur papier ; bloquantes = 86 si les statuts sont ceux du tri, sinon l'écart est expliqué case par case. Même lecture des jeux FCI et LMNP 2025 : seules changent les cases aux mêmes raisons exactes. 2033-A 195 et 197 restent bloquantes. Version du calcul attendue dans le jeu : liasse-entite-36 ; liste du compteur : liasse-attente-4."
 }
