@@ -15,7 +15,9 @@ export const DETAIL_NON_LU = 'paiement trouvé, détail de la facture non lu';
 /** @type {Record<string, string[]>} */
 const TEXTES = {
   'paiement-non-trouve': ['compte rendu du gérant, virement à rapprocher de la banque', 'acompte du propriétaire sans son débit de banque unique au compte du gérant', 'facture de la conciergerie, paiement à prouver',
-    'paiement non trouvé ou non unique en banque : dette fournisseur (401) à établir'],
+    'paiement non trouvé ou non unique en banque : dette fournisseur (401) à établir',
+    // lot conciergerie-annuelle-1 : la conciergerie se paie sur les loyers qu'elle encaisse
+    'honoraires retenus sur les loyers : compensation non prouvée', 'loyers encaissés par la conciergerie et net reversé à l\'exploitant : à prouver'],
   'montant-incertain': ['sens non lu', 'montant illisible ou nul', 'ligne non contrôlée par un solde imprimé', 'taxe payée par le propriétaire : débits et crédits du mois, ou années, différents', 'total absent, illisible, nul ou négatif',
     'montant de la pièce absent ou non vérifié', 'pièce dans une autre devise', 'devise non lue', 'montant de la dette différent de celui de la pièce', 'total imprimé absent ou en double', 'taux de TVA inconnu ou total de ligne qui n\'en suit pas',
     'somme des lignes différente du total de la facture', 'récapitulatif de la facture qui ne tombe pas juste', 'total imprimé différent du total rangé'],
@@ -34,8 +36,10 @@ const TEXTES = {
     'charge d\'une autre année, ou année non lue', 'mois facturé illisible ou hors de l\'exercice', 'date de la facture illisible ou avant le mois facturé', 'facture non parvenue à la clôture (408) : hors de ce lot',
     'période de la pièce hors du mois lu dans le nom du fichier', 'date de la pièce différente de celle de la facture', 'mois lu dans le nom du fichier', 'pièce d\'un autre exercice ou sans date : charge ou dette à trancher',
     'période de la pièce hors de l\'exercice', 'période de la pièce illisible', 'période à répartir', 'période non lue : charge d\'un autre exercice possible', 'plusieurs mois imprimés sur la facture', 'mois imprimé différent du mois du fichier',
-    'aucun mois imprimé, facture émise loin de la fin du mois nommé', 'autre mois ou autre année nommés sur la facture'],
-  'double-possible': ['fait absent ou en double dans le jeu', 'charge du même montant en banque ou en fin d\'année : double compte non exclu', 'appels peut-être payés aussi en banque', 'plusieurs factures ou document en double pour ce mois : à trancher',
+    'aucun mois imprimé, facture émise loin de la fin du mois nommé', 'autre mois ou autre année nommés sur la facture',
+    'année facturée illisible ou hors de l\'exercice', 'année imprimée sur la facture : prestations du détail non datées'],
+  'double-possible': ['fait absent ou en double dans le jeu', 'charge du même montant en banque ou en fin d\'année : double compte non exclu', 'appels peut-être payés aussi en banque', 'plusieurs factures ou document en double pour ce mois : à trancher', 'plusieurs factures pour l\'année : à trancher',
+    'commissions des plateformes peut-être comprises dans la facture : double compte possible avec les commissions déjà au 622',
     'pièce reliée à une ligne de banque : charge déjà écrite ailleurs', 'pièce ou paiement de la conciergerie du même montant ailleurs : double compte non exclu', 'plusieurs pièces notées pour le document : à trancher', 'même identifiant de pièce en double'],
   'remboursement-possible': ['loyer rendu ou annulé : mois d\'origine non lu', 'charge rendue ou remboursée : origine non lue', 'paiement peut-être rendu : crédit du même montant dans les jours qui suivent',
     'somme reçue de la conciergerie : avoir ou remboursement possible', 'avoir ou remboursement après la clôture non vérifié'],

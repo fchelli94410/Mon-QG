@@ -94,3 +94,10 @@ Contrôles :
 Essais : bash tests/syntaxe.sh → OK. node --test sur tests liasse*/chelsy*/fci*/grand-livre*/regles*/compta-lot51e/pme-ca/e48/reprise-n1 : 1551 tests, 1527 pass, 0 fail (24 sautés : vraies données chiffrées, clé absente hors recette). Puis cases-sans-regle, pme-ca-libere, intermediaires-papier-1, is-cadre-c, deficits-entite, lignes-cadre-b, e48-calc, reprise-n1-branche, compta-lot51e, tests journal : 341/341.
 
 GRAVE : 0. MOYEN : 0. FAIBLE : les fiches de fin des deux lots citent encore liasse-entite-32 (à corriger en 34, fait dans le commit de docs qui suit).
+
+## Annexe : retouche des fiches dans l'envoi unique (28/12/2026)
+
+- base : 217a96800f43ccd88eca2c0b0199b7b2195dd545
+- relu : 2291a86a2164e9face54c2dbc4ca25f8330ef01b
+
+Relecteur neuf (agent a3d97cc1987d61106), sur ce seul commit : « pro », 0 grave. Trois lignes de deux fiches de documents dites en mots ; aucun fichier de code, de config ni de test touché ; le sens reste celui du test « am-naf-5 ». Le relu contient aussi la fusion automatique du lot conciergerie-annuelle-1, qui a sa propre fiche.

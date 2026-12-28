@@ -16,10 +16,10 @@ const fam = (/** @type {any} */ r, /** @type {string} */ f) => r.familles.find((
 const dettes = (/** @type {any} */ x = {}) => ({ an: 2025, dettes: [], comptes: [{ compte: '401', calcul: 0 }], a_part: [], annee_suivante: [], anterieures: { nb: 0 }, ...x });
 const b9 = { an: 2025, statut: 'a-prouver', complet: true, causes: [], b9: { avances: [], transit: [], limites: [] }, sejours: [], od: [] };
 
-test('versions montées ; liste de fin d\'année vide ; liste des plateformes = les deux sujets non calculés', () => {
-  assert.equal(VERSION_FIN_ANNEE, 'journal-fin-annee-8'); assert.equal(VERSION_PLATEFORMES, 'journal-plateformes-11');
+test('versions montées ; liste de fin d\'année vide ; liste des plateformes = le sujet non calculé restant (lot conciergerie-annuelle-1)', () => {
+  assert.equal(VERSION_FIN_ANNEE, 'journal-fin-annee-8'); assert.equal(VERSION_PLATEFORMES, 'journal-plateformes-12');
   for (const r of [F(), F({ dettes: dettes(), sejours: b9 }), F({}, 2031)]) assert.deepEqual(r.non_calculees, []);
-  assert.equal(PF_NON.length, 2); assert.ok(PF_NON.some((x) => /conciergerie à facture annuelle/.test(x))); assert.ok(PF_NON.some((x) => /facture Booking du mois/.test(x)));
+  assert.equal(PF_NON.length, 1); assert.ok(!PF_NON.some((x) => /conciergerie à facture annuelle/.test(x)), 'lot conciergerie-annuelle-1 : dite par sa famille'); assert.ok(PF_NON.some((x) => /facture Booking du mois/.test(x)));
   assert.ok(!PF_NON.some((x) => /TVA des commissions|séjour versé avant la clôture/.test(x)), 'TVA et séjours à cheval dits par leurs familles');
   assert.deepEqual(ecrituresPlateformes(/** @type {any} */ (null)).non_calculees, PF_NON);
 });

@@ -1,0 +1,96 @@
+{
+  "lot": "conciergerie-annuelle-1",
+  "code": "0f59a8b6bce28a88dace22973e33ccdda209be94",
+  "cas": [
+    {
+      "cas": "Facture annuelle 2025 de la conciergerie d'Arles (émise au 31/12, reçue fin janvier, ni débit ni crédit de la conciergerie en banque)",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « facture annuelle de l'exercice… » : une écriture au 31/12, 622 au débit pour le TTC, 467 de la conciergerie au crédit, statut a-prouver, raisons compensation non prouvée, net reversé à prouver, commissions, année imprimée, contenu non lu ; jamais « 401 à établir » ; famille incomplete ; factures_sans_paiement vide. Vraie facture 2025 : à lire après mise en ligne (controle_en_ligne). Pièce de l'écriture : « Facture annuelle de la conciergerie, année AAAA, <bien> » (tests/conciergerie-annuelle-1.test.js « motif au nom… »)."
+    },
+    {
+      "cas": "Montant perçu imprimé sur la facture (loyers encaissés par la conciergerie)",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « facture annuelle de l'exercice… » : aucun montant perçu inventé dans les écritures, aucun compte 70 ni 108 ; panne 51e « charge = perçu » vue."
+    },
+    {
+      "cas": "Facture annuelle émise après la clôture (« VILLE LE » de janvier suivant) pour l'année close",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « dates… » : émission en janvier suivant → raison « facture non parvenue à la clôture (408) : hors de ce lot », rien écrit, famille incomplete."
+    },
+    {
+      "cas": "Année imprimée différente de l'exercice (facture de l'année précédente rangée dans l'exercice)",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « dates… » : année imprimée de l'an d'avant → « année facturée illisible ou hors de l'exercice », rien écrit."
+    },
+    {
+      "cas": "Deux factures annuelles pour la même année (doublon ou rectificative)",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « dates… » : deux factures → aucune écrite, chacune « plusieurs factures pour l'année : à trancher »."
+    },
+    {
+      "cas": "Total TTC illisible ou nul",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « dates… » : TTC 0 ou null → « total absent, illisible, nul ou négatif », rien écrit."
+    },
+    {
+      "cas": "Débit en banque au nom de la conciergerie d'Arles (aucune règle de classement pour elle)",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « banque… » : débit au nom d'Arles sans règle de classement → aucun paiement relié (reglees vide, paiements 0), raison « débits de la conciergerie hors de son compte : 1 » ; classé en 622 → famille refusee, rien écrit."
+    },
+    {
+      "cas": "Facture déjà écrite au 401 en fin d'année ou pièce déjà reliée à une ligne de banque",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « double compte de la charge… » : pièce au 401 → « déjà au 401 », pièce reliée → « pièce reliée à une ligne de banque », non écrites."
+    },
+    {
+      "cas": "Jeu de faits de la conciergerie d'Arles absent",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « jeu absent… » : famille absente, aucune écriture ; tests/compta-lotA77h.test.js et listes-fixes-1 : l'entrée n'est plus dans NON_CALCULEES."
+    },
+    {
+      "cas": "Facture mensuelle Cleerz de Courbevoie (existant)",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « Cleerz… » : écritures et famille Cleerz identiques (JSON) avec et sans la facture annuelle ; tests/compta-lotA77L.test.js et voisins sans échec nouveau (comparés à la base, mêmes échecs locaux connus)."
+    },
+    {
+      "cas": "Autre personne sans conciergerie annuelle réglée",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « autre personne… » : sans compte réglé ni jeu, aucune écriture, aucune erreur ; liste des plateformes = la seule entrée Booking."
+    },
+    {
+      "cas": "Ligne de banque et pièce Cleerz dont le libellé contient « conciergerie »",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « Cleerz… » : ligne « VIR CLEERZ CONCIERGERIE » classée en 622 : famille d'Arles ni refusée ni « hors de son compte » ; pièce Cleerz reliée : la facture d'Arles reste écrite ; piecesConciergerie garde Arles et Cleerz, écarte une autre conciergerie. tests/conciergerie-annuelle-1.test.js « motif au nom… » : « VIR M CHARLES ISNARD », « PRLV DGFIP ARLES IMPOTS » (classé en impôt : famille non refusée, écriture gardée), « ARLES - Internet.pdf » et « CONCIERGERIE ARLE » non reconnus ; nom sans mot distinctif de 6 lettres : famille refusée « nom de la conciergerie trop court pour reconnaître ses lignes »."
+    },
+    {
+      "cas": "Facture annuelle présente avec les factures Cleerz du même exercice",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « Cleerz… » : avec la facture annuelle, aucune erreur du module (emissionDe jamais appelé pour le lecteur annuel) ; sortie Cleerz identique."
+    },
+    {
+      "cas": "À-nouveau ouvert sur le 467 de la conciergerie d'Arles",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « à-nouveau ouvert… » : famille incomplete, raison des à-nouveaux, attendu null."
+    },
+    {
+      "cas": "Crédit en banque au nom de la conciergerie d'Arles (reversement du net)",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « banque… » : crédit « VIR CONCIERGERIE ARLESIENNE » → raison « somme reçue de la conciergerie : loyers reversés ou remboursement, à trancher », l'écriture reste."
+    },
+    {
+      "cas": "Débit de banque au nom de la conciergerie d'Arles écrit sans accent et tronqué (libellé de virement court)",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « motif au nom… » et « banque… » : « PRLV CONCIERGERIE ARLESIEN » (mot tronqué de 6 lettres au moins) et « VIR Conciergerie arlésienne » reconnus ; panne 51e « mot entier exigé » vue."
+    },
+    {
+      "cas": "Facture annuelle qui refacture les commissions des plateformes",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « dates… » et « double compte… » : réserve « commissions des plateformes peut-être comprises » toujours posée ; rien déduit ; écriture à prouver."
+    },
+    {
+      "cas": "Reste du 467 de la conciergerie d'Arles au 31/12 (créditeur du TTC)",
+      "conforme": true,
+      "resultat": "tests/conciergerie-annuelle-1.test.js « reste du 467… » : attendu null, cause « loyers encaissés et net reversé non prouvés : reste attendu non calculé », restesIntermediaires donne egal null."
+    }
+  ]
+}
