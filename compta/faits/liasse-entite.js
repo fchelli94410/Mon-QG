@@ -8,14 +8,16 @@ import { cfgSelonJournal } from './compte-sci.js'; // lot chelsy-sci-compte-2
 import { createRequire } from 'node:module';
 import { centimesIS, classer, centimesAnnexes, ligneImmobilisation, ligneProvision } from '../../api/_liasse_is.js';
 import { arrondiEuro } from '../preuves/liasse.js';
-import { REPRIS } from '../preuves/reprise-n1.js';
+import { REPRIS, EXERCICES_REPRIS } from '../preuves/reprise-n1.js';
 import { LIASSE_CASES, compterCases, idCase } from './liasse-cases.js';
 import { conditionsPme } from './pme.js';
 import { centimesFiscaux, pourcentFiscal } from '../../api/_fiscalite.js';
 import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } from './valeur-ajoutee.js';
 import { motifsCadreB } from './lignes-cadre-b.js';
+import { deficitsEntite, finCadreII, IDS_DEFICITS } from './deficits-entite.js'; // lot deficits-is-1
 
 const req = createRequire(import.meta.url);
+const FISCALITE = req('../../config/fiscalite.json'); // lot deficits-is-1 : reportDeficitsIS
 const DEP = req('../../config/liasse-dependances.json');
 
 export const VERSION_LIASSE_ENTITE = 'liasse-entite-24'; // 24 : lignes des corrections fiscales du cadre B tirées des comptes (rf-lignes-1) ; 23 : case appuyée sur un solde de départ repris, jamais juste (reprise-n1-2) ; 22 : cause d'une case relue avec les conditions du notaire (chelsy-cause-case-2) ; 21 : cause écrite d'une case de solde en écart (chelsy-cause-case) ; 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
@@ -111,7 +113,7 @@ const VA = (/** @type {{ formulaire: string, cadre: string, case?: string }} */ 
 function raisonHors(/** @type {{ formulaire: string, cadre: string, case?: string }} */ c) {
   if (c.formulaire === '2033-A' || (c.formulaire === '2033-B' && c.cadre.startsWith('A'))) return 'aucune règle de compte pour cette case (config/liasse_is.json) : valeur non calculée';
   if (c.formulaire === '2033-B') return 'résultat fiscal : corrections fiscales (lot 2b3) et IS (lot C2-3)';
-  if (c.formulaire === '2033-C' || c.formulaire === '2033-D') return 'immobilisations, amortissements, provisions, déficits : lot suivant';
+  if (c.formulaire === '2033-C' || c.formulaire === '2033-D') return 'immobilisations, amortissements, provisions : lot suivant';
   if (c.formulaire === '2033-E' && c.cadre === CADRE_VA && c.case && c.case in NON_CALC_VA) return NON_CALC_VA[c.case];
   if (c.formulaire === '2033-E') return 'case sans compte (R6) : effectifs, valeur ajoutée, CVAE à lire sur pièce';
   return 'IS et récapitulation de la 2065 : lot C2-3';
@@ -123,9 +125,10 @@ function raisonHors(/** @type {{ formulaire: string, cadre: string, case?: strin
  *     controles: { ok: boolean, a_prouver?: { compte: string }[], soldes_banque?: { compte: string, date: string, egal: boolean }[] } } | null,
  *   liasse: { cases: Record<string, { etat: string, centimes?: number }>, a_prouver?: string[] } | null, regles: any,
  *   corrections?: { lignes: { sci?: string, motif: string, case: string | null, centimes: number | null, raison: string }[] }, jur?: any,
- *   borne?: { borne: number | null, etabli: boolean, raison: string | null, detail: Record<string, number> | null } | null, raisonPlaquette?: string[] | null }} e
+ *   borne?: { borne: number | null, etabli: boolean, raison: string | null, detail: Record<string, number> | null } | null, raisonPlaquette?: string[] | null,
+ *   n1?: { cases: Record<string, { etat: string, centimes?: number }>, a_prouver?: string[] } | null, transferts?: { montant: number, nombre: number } | null }} e
  */
-export function casesEntite({ an, cfg: brut, journal, liasse, regles, corrections, jur = null, borne = null, raisonPlaquette = null }) {
+export function casesEntite({ an, cfg: brut, journal, liasse, regles, corrections, jur = null, borne = null, raisonPlaquette = null, n1 = null, transferts = null }) {
   // lot chelsy-sci-compte-2 : comptes courants des SCI décidés lus dans le jeu journal (jamais recalculés) ; journal sans décision : réglage brut
   const cfg = cfgSelonJournal(brut, journal);
   const balance = (journal && journal.balance) || {};
@@ -345,6 +348,9 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   // lot chelsy-rf-formules : résultat fiscal du cadre B (après les corrections fiscales, avant la reprise de la plaquette)
   const rf = resultatFiscal(cases, global);
   for (const id of Object.keys(rf)) cases[id] = rf[id];
+  // lot deficits-is-1 : 352 / 354 → déficits (356, 360, 2033-D cadre II) → 370 / 372 → 860 / 870 (plaquette précédente n1 : jeu liasse-<e> de l'année d'avant)
+  const df = finCadreII(resultatFiscal(deficitsEntite({ an, cases, n1, journal, fisc: FISCALITE.reportDeficitsIS, global, reprisAnnees: EXERCICES_REPRIS, transferts }), global), global);
+  for (const id of Object.keys(df)) cases[id] = df[id];
   // lot FCI-repris-depose-1 : avec le réglage liasse_repris seulement, chaque case porte à part le montant imprimé de la plaquette
   // (après les corrections fiscales) ; statut, raison et compteur des justes inchangés ; jamais 0 déduit, jamais une preuve
   let repris = /** @type {number | null} */ (null);
@@ -371,7 +377,7 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   // lot chelsy-cause-case : cause écrite d'une case en écart, seulement si chaque condition fermée est prouvée (causeEcartCase)
   const rfIds = new Set(RF.map(([k]) => k));
   for (const [id, x] of Object.entries(cases)) {
-    if (x.statut !== 'ecart' || x.cause || id in TOTAUX || id in CORR || rfIds.has(id)) continue;
+    if (x.statut !== 'ecart' || x.cause || id in TOTAUX || id in CORR || rfIds.has(id) || IDS_DEFICITS.includes(id)) continue;
     const k = causeEcartCase({ id, imprime: x.imprime, journal, cfg, regles, c });
     if (k) cases[id] = { ...x, cause: k.cause, raison: k.raison };
   }

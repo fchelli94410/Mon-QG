@@ -291,7 +291,7 @@
   {"formulaire": "2033-D", "cadre": "I-C - Provisions et charges à payer non déductibles", "case": "780", "libelle": "Total à reporter ligne 322 de la 2033-B"},
   {"formulaire": "2033-D", "cadre": "II - Déficits reportables", "case": "982", "libelle": "Déficits restant à reporter au titre de l'exercice précédent"},
   {"formulaire": "2033-D", "cadre": "II - Déficits reportables", "case": "982 bis", "libelle": "Déficits transférés de plein droit (art. 209-II-2)"},
-  {"formulaire": "2033-D", "cadre": "II - Déficits reportables", "case": "982 ter", "libelle": "Nombre d'opérations de transfert sur l'exercice"},
+  {"formulaire": "2033-D", "cadre": "II - Déficits reportables", "case": "982 ter", "libelle": "Nombre d'opérations de transfert sur l'exercice", "type": "nombre"},
   {"formulaire": "2033-D", "cadre": "II - Déficits reportables", "case": "983", "libelle": "Déficits imputés"},
   {"formulaire": "2033-D", "cadre": "II - Déficits reportables", "case": "984", "libelle": "Déficits reportables"},
   {"formulaire": "2033-D", "cadre": "II - Déficits reportables", "case": "860", "libelle": "Déficit de l'exercice"},

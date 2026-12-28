@@ -44,8 +44,9 @@ export function tvaSociete(cfg, comptes) {
 }
 
 // ---------- S3 : années d'origine des déficits ----------
-/** Plafond d'imputation d'un déficit antérieur (art. 209 I CGI) : franchise + part du bénéfice au-delà (config/fiscalite.json › reportDeficitsIS). @param {number} b bénéfice (euros) */
-export const plafondImputation = (b) => { const f = valeurFiscale('reportDeficitsIS', 'franchise'); return b <= f ? b : f + Math.floor((b - f) * valeurFiscale('reportDeficitsIS', 'tauxAuDela')); };
+/** Plafond d'imputation d'un déficit antérieur (art. 209 I CGI) : franchise + part du bénéfice au-delà (config/fiscalite.json › reportDeficitsIS ;
+ * lot deficits-is-1 : réglage passé en option, même calcul pour la 2033-D). @param {number} b bénéfice (euros) @param {any} [config] */
+export const plafondImputation = (b, config = undefined) => { const c = config && typeof config === 'object' ? config : undefined; /* .map passe l'indice : ignoré */ const f = valeurFiscale('reportDeficitsIS', 'franchise', c); return b <= f ? b : f + Math.floor((b - f) * valeurFiscale('reportDeficitsIS', 'tauxAuDela', c)); };
 
 /**
  * Relit la suite des tableaux de déficits (2033-D : 982 début, 983 imputé, 860 créé, 870 fin) année par année :
