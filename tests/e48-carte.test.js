@@ -399,3 +399,62 @@ test('E48K-16 : vue d\'une case : à-nouveau jugé sur les comptes de la case ; 
   assert.match(h, /Prouvé par le procès-verbal · Pièce : <a class="cp-p"[^>]*>PV AG\.pdf<\/a>/);
   assert.match(h, /tagv">sans banque par nature</);
 });
+
+// ---------- lot FCI-34-ecart-2 (fiche docs/lancements/LOT-FCI-34-ecart-2.json) : comparaison calculé / imprimé / écart ----------
+test('ecart-2 T15 (carte) : champs de comparaison recopiés de la ligne tels quels, null gardé null, raison_ecart sans empreinte ; champ absent laissé absent', async () => {
+  const lignes = IDS.map((id) => (id === CA ? { case: id, appli: 12, calcule: 1200, imprime_centimes: 1000, ecart: 200, raison_ecart: null, partiel: true, aucune_ligne: false, calcule_repris: false }
+    : id === CE ? { case: id, appli: null, calcule: null, imprime_centimes: 5000, ecart: null, raison_ecart: `montant non calculé : ${DOC} fait:x:${'d'.repeat(64)}`, partiel: false, aucune_ligne: false, calcule_repris: false }
+      : { case: id, appli: null })); // inventé
+  const d = { ...deps().d, liasseEntite: async () => ({ lignes, enPlus: { jeu: 'jeu:liasse-appli-soc:L', a_jour: true } }) };
+  const r = /** @type {any} */ (await etatCasesProuvees('soc', AN, d));
+  const c = (/** @type {string} */ id) => r.cases.find((/** @type {any} */ x) => x.case === id);
+  assert.deepEqual([c(CA).calcule, c(CA).imprime_centimes, c(CA).ecart, c(CA).partiel], [1200, 1000, 200, true]);
+  assert.deepEqual([c(CE).calcule, c(CE).ecart], [null, null]);
+  assert.doesNotMatch(c(CE).raison_ecart, /[0-9a-f]{16,}|doc:|fait:/i); assert.match(c(CE).raison_ecart, /^montant non calculé : « Releve mars\.pdf » fait lu$/);
+  assert.ok(!('calcule' in c(CJ)) && !('ecart' in c(CJ)), 'jeu sans comparaison : champs absents');
+});
+
+test('ecart-2 T16 / T24 (écran) : une phrase par situation dans la sous-ligne existante ; jamais « écart 0 € » pour null ni « calculé 0 € » sans ligne', () => {
+  const eu = (/** @type {number} */ c) => ui.esc(ui.eur(c / 100));
+  const x = (/** @type {string} */ k, /** @type {any} */ o) => ({ case: k, formulaire: 'F', code: k, libelle: `L${k}`, etat: 'a-prouver', raison: 'raison de la case', appli: null, type_valeur: 'montant', n_ecritures: 0,
+    calcule: null, imprime_centimes: null, ecart: null, raison_ecart: null, partiel: false, aucune_ligne: false, calcule_repris: false, ...o }); // inventé
+  const cas = [
+    x('1', { appli: 15, calcule: 1500, imprime_centimes: 1200, ecart: 300 }),
+    x('2', { appli: 15, calcule: 1500, imprime_centimes: 1800, ecart: -300, partiel: true }),
+    x('3', { appli: 15, calcule: 1500, partiel: true, raison_ecart: 'case absente de la plaquette' }),
+    x('4', { aucune_ligne: true, imprime_centimes: 2500, raison_ecart: 'aucune ligne de l\'appli dans cette case' }),
+    x('5', { aucune_ligne: true, raison_ecart: 'pas de comparaison : ni montant de l\'appli ni montant imprimé ; aucune ligne de l\'appli dans cette case' }),
+    x('6', { imprime_centimes: 2500, raison_ecart: 'montant non calculé : à-nouveaux absents du journal' }),
+    x('7', { raison_ecart: 'pas de comparaison : ni montant de l\'appli ni montant imprimé ; journal absent : rien de calculé' }),
+    { case: '8', formulaire: 'F', code: '8', libelle: 'L8', etat: 'a-prouver', raison: 'raison de la case', appli: 15, type_valeur: 'montant', n_ecritures: 0 },
+    x('8b', { appli: 15, calcule: 1500, imprime_centimes: 1200, ecart: 3.5 }),
+    { case: '9', formulaire: 'F', code: '9', libelle: 'L9', etat: 'a-prouver', raison: 'raison de la case', appli: 3, type_valeur: 'nombre', n_ecritures: 0, calcule: null, ecart: null },
+    x('10', { appli: 15, calcule: 1500, raison_ecart: 'plaquette non comparée par la case : raison de la case', raison: 'statut « a-prouver » au calcul de la liasse : raison de la case' }),
+    x('11', { appli: 7000, calcule: 700000, imprime_centimes: 600000, ecart: 100000, calcule_repris: true }),
+    x('12', { appli: 0, calcule: 0, imprime_centimes: 0, ecart: 0, etat: 'juste', n_ecritures: 1 }),
+    x('13', { appli: 15, calcule: 1500, imprime_centimes: 1200, ecart: null })]; // réponse abîmée : écart null malgré deux montants
+  const h = V.carteCases({ entite: 'soc', an: AN, an_liasse: AN, jeu: 'J', a_jour: true, total: cas.length, compte: { juste: 1, calcul: 0, zero: 0, a_prouver: cas.length - 1 }, cases: cas }, ui, new Set([`soc|${AN}|a-prouver`]));
+  const sous = (/** @type {string} */ k) => { const m = h.match(new RegExp(`L${k} ?</span><span class="s">([^<]*)</span>`)); assert.ok(m, `sous-ligne ${k}`); return /** @type {string} */ (m[1]); };
+  assert.equal(sous('1'), `calculé ${eu(1500)} · imprimé ${eu(1200)} · écart +${eu(300)} · raison de la case`);
+  assert.equal(sous('2'), `calculé ${eu(1500)} (lignes connues) · imprimé ${eu(1800)} · écart −${eu(300)} · raison de la case`);
+  assert.equal(sous('3'), `calculé ${eu(1500)} (lignes connues) · écart non calculé : case absente de la plaquette · raison de la case`);
+  assert.equal(sous('4'), `aucune ligne de l'appli · imprimé ${eu(2500)} · écart non calculé (case à prouver) · raison de la case`);
+  assert.equal(sous('5'), `aucune ligne de l'appli · écart non calculé (case à prouver) · raison de la case`);
+  assert.equal(sous('6'), `montant non calculé · imprimé ${eu(2500)} · écart non calculé · raison de la case`);
+  assert.equal(sous('7'), 'pas de comparaison · raison de la case');
+  assert.equal(sous('8'), `${ui.esc(ui.eur(15))} · écart non lu · raison de la case`);
+  assert.equal(sous('8b'), `${ui.esc(ui.eur(15))} · écart non lu · raison de la case`); // montant non entier : phrase 8
+  assert.equal(sous('9'), '3 · raison de la case');
+  // T24 : la raison de la case n'est pas redite dans la phrase 3
+  assert.equal(sous('10'), `calculé ${eu(1500)} · écart non calculé : plaquette non comparée par la case · statut « a-prouver » au calcul de la liasse : raison de la case`.replace(/«/g, ui.esc('«')).replace(/»/g, ui.esc('»')));
+  assert.equal(sous('11'), `repris ${eu(700000)} · imprimé ${eu(600000)} · écart +${eu(100000)} · raison de la case`);
+  for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '8b', '9', '10', '11']) {
+    const t = sous(k);
+    assert.ok(!(t.includes('montant non calculé') && /(^|· )calculé \d/.test(t)), k);
+    assert.ok(!/écart [+−]?0,00/.test(t) || k === '12', `jamais écart 0 € pour null (${k})`);
+    if (/aucune ligne/.test(t)) assert.ok(!/calculé \d|0,00/.test(t), k);
+  }
+  assert.match(sous('12'), /écart 0,00 €/); // vrai écart nul : montré
+  assert.equal(sous('13'), `calculé ${eu(1500)} · imprimé ${eu(1200)} · écart non lu · raison de la case`);
+  assert.equal((h.match(/class="cp-r"|cf-li cp-r/g) || []).length, cas.length, 'aucun nouvel élément');
+});

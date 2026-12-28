@@ -267,7 +267,7 @@ test('471-2-15 : liasse : statut à cases → chaque case nommée et ses totaux 
   const cr = liasse(jl({ statuts: [{ quoi: 'ligne de banque b', statut: 'a-prouver', raison: 'trop-perçu possible (inventé)', comptes: ['646002', '467000'] }] }));
   assert.match(raisons(cr, '2033-A|072'), /trop-perçu possible/);
   assert.ok(!/trop-perçu possible/.test(raisons(liasse(jl()), '2033-A|072')), 'panne : sans statut, 072 sans cette cause');
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-33');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-34');
 });
 
 test('471-2-16 : compte d\'attente : ligne restante au 471000 → cause globale qui reste, avec la pièce qui la lève (F1)', () => {
