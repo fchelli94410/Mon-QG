@@ -77,7 +77,7 @@ test('pme-ca-10 : compte de capital non appelé ou non versé repris des comptes
 });
 test('pme-ca-11 : aucun titre au journal ne prouve rien : groupe toujours à prouver, pièce nommée', () => {
   const g = run().conditions.groupe; assert.equal(g.raison, RAISON_GROUPE);
-  assert.match(g.raison, /liées ou partenaires, intégrées fiscalement ou non/); assert.match(g.raison, /option d'intégration/); assert.match(g.source, /481538/);
+  assert.match(g.raison, /liées ou partenaires, intégrées fiscalement ou non/); assert.match(g.raison, /option d'intégration/); assert.match(g.raison, /capital ou des votes/); assert.match(g.raison, /agissant de concert/); assert.match(g.source, /481538/);
 });
 test('pme-ca-12 : cadre C : durée lue = plus de réserve de douze mois ; cases sans montant et réserve de groupe gardées ; chiffre d\'affaires non rempli = taux normal', () => {
   const c = { '2033-B|370': { statut: 'juste', appli: 1000 }, '2065|C1-15': { statut: AP, imprime: 0 }, '2065|C1-normal': { statut: AP, imprime: 1000 } }; // inventé
@@ -88,6 +88,7 @@ test('pme-ca-12 : cadre C : durée lue = plus de réserve de douze mois ; cases 
   assert.equal(a.montants.reserves.length, 1); assert.match(a.montants.reserves[0], /groupe/); assert.equal(sans.montants.reserves.length, 2);
   const n = go(run({ c: { 218: SEUIL + 1 } }));
   assert.deepEqual([n.cases['2065|C1-15'].appli, n.cases['2065|C1-normal'].appli, n.cases['2065|C1-normal'].statut], [0, 1000, AP]);
+  assert.match(n.montants.reserves.join(), /intégration fiscale/);
 });
 test('pme-ca-13 : branchement : casesEntite passe l\'exercice, les centimes et la durée ; aucune case du cadre C ni impôt établi de plus', () => {
   const liasse = { cases: Object.fromEntries(['2033-A|120', ...['210', '214', '218', '230'].map((k) => `2033-B|${k}`)].map((k) => [k, { etat: 'imprime', centimes: k === '2033-A|120' ? 700000 : k === '2033-B|218' ? 1000 : 0 }])) }; // inventé
@@ -99,4 +100,11 @@ test('pme-ca-13 : branchement : casesEntite passe l\'exercice, les centimes et l
   assert.deepEqual([p.conditions.ca.statut, p.conditions.libere.statut, p.duree], ['lue', 'lue', { mois: 12 }], JSON.stringify(p.conditions));
   assert.equal(r.impot.statut, AP); assert.ok(!JSON.stringify(r.impot.partiel || r.impot.montants).includes('durée non lue'));
   const s = go(null); for (const k of Object.keys(r.cases)) assert.equal(r.cases[k].statut, s.cases[k].statut, k);
+});
+test('pme-ca-14 : branchement : les centimes du journal jugent le seuil (un centime au-dessus, case juste à l\'euro)', () => {
+  const liasse = { cases: Object.fromEntries(['2033-A|120', ...['210', '214', '218', '230'].map((k) => `2033-B|${k}`)].map((k) => [k, { etat: 'imprime', centimes: k === '2033-A|120' ? 700000 : k === '2033-B|218' ? SEUIL : 0 }])) }; // inventé
+  const balance = { 101300: cpt(-700000, REPRIS), 512000: cpt(700001 + SEUIL), 706000: cpt(-(SEUIL + 1)) }; // inventé
+  const j = { balance, statuts: [], ecritures: journal().ecritures, controles: { ok: true, a_prouver: [], soldes_banque: [{ compte: 'b', date: `${AN}-12-31`, egal: true }] } };
+  const r = casesEntite({ an: AN, cfg: { comptes: { b: '512000' } }, journal: /** @type {any} */ (j), liasse: /** @type {any} */ (liasse), regles, jur: jur() });
+  assert.equal(r.cases['2033-B|218'].statut, 'juste', r.cases['2033-B|218'].raison); assert.equal(r.impot.pme.conditions.ca.statut, 'non-remplie');
 });

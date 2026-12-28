@@ -25,8 +25,8 @@ const sourceDetention = () => `CGI art. 219 I-b ; BOI-IS-LIQ-20-10 § 120, 160, 
 const PREFIXES_NON_LIBERE = ['109', '1011', '1012', '4560', '4561', '4562', '4566']; // 4560 : relecture 1 (capital non versé logé au compte 456 sans subdivision)
 const SOURCE_REPRIS = `${SOURCE_LIB} ; capital du bilan repris des comptes de l'exercice précédent approuvés, confirmé par l'attestation et les statuts`;
 const SOURCE_CA = 'chiffre d\'affaires de la société seule (sans les sociétés liées ou partenaires, jugées par la condition groupe ; activité financière ou hors de France non lue) ; CGI art. 219 I-b ; BOI-IS-LIQ-20-10 § 30, 40, 70';
-const SOURCE_GROUPE = 'CGI art. 219 I-b, 223 A ; CE 13/03/2025 n° 481538 ; BOI-IS-LIQ-20-10 § 50 (sociétés partenaires : choix prudent, non jugé par ces textes)';
-export const RAISON_GROUPE = 'chiffre d\'affaires à apprécier avec celui des sociétés liées ou partenaires, intégrées fiscalement ou non ; pièce manquante : liste des sociétés qui détiennent un quart ou plus de la société ou dont elle détient un quart ou plus, de celles qui la contrôlent ou qu\'elle contrôle et de celles liées par les mêmes personnes, avec leur chiffre d\'affaires de l\'exercice, et absence d\'option d\'intégration fiscale';
+const SOURCE_GROUPE = 'CGI art. 219 I-b, 223 A ; CE 13/03/2025 n° 481538 ; BOI-IS-LIQ-20-10 § 50 (groupe intégré) ; sociétés partenaires : choix prudent, au-delà de ces textes';
+export const RAISON_GROUPE = 'chiffre d\'affaires à apprécier avec celui des sociétés liées ou partenaires, intégrées fiscalement ou non ; pièce manquante : liste des sociétés qui détiennent un quart ou plus du capital ou des votes de la société ou dont elle en détient un quart ou plus, de celles qui la contrôlent ou qu\'elle contrôle et de celles liées par une même personne physique ou un groupe de personnes agissant de concert, avec leur chiffre d\'affaires de l\'exercice, et absence d\'option d\'intégration fiscale';
 const VENTES = ['210', '214', '218'], AUTRES = '230';
 
 /**
