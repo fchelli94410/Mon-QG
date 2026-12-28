@@ -10,7 +10,7 @@ const D = (/** @type {string} */ k) => `2033-D|${k}`, B = (/** @type {string} */
 /** Cases calculées ici (aucune cause d'écart cherchée dans les comptes). */
 export const IDS_DEFICITS = Object.freeze([...['982', '982 bis', '982 ter', '983', '984', '860', '870'].map(D), ...['346', '356', '360'].map(B)]);
 const entier = (/** @type {any} */ v) => Number.isInteger(v);
-const LIMITES_360 = 'majoration de la franchise en procédure collective (CGI art. 209, I, al. 3) non vérifiée ; art. 97 de la loi de finances pour 2025 hors champ';
+const LIMITES_360 = 'majoration du plafond pour abandons de créances en procédure collective ou conciliation (CGI art. 209, I, al. 3) non vérifiée (pièce : jugement ou K-bis) ; limite de la loi de finances pour 2025, art. 97, hors champ';
 const SUITE_982 = 'suite des exercices supposée (clôture au 31/12, dates non lues) ; conditions du CGI art. 221, 5 (changement d\'activité) non vérifiées ; déficits nés sous l\'impôt sur le revenu jamais pris';
 const PAPIER_982 = 'à lire : 2033-D déposée de l\'exercice précédent (ligne 870), ou statuts et K-bis s\'il s\'agit du premier exercice, ou 2058-B si l\'exercice précédent était au régime normal ; les autres lignes de la plaquette précédente (982, 984) ne sont jamais prises comme montant';
 const PAPIER_TRANSFERT = 'déficits transférés de plein droit (CGI art. 209, II-2-a ; notice 2033-NOT-SD) : à lire, K-bis, BODACC ou procès-verbal d\'assemblée de l\'opération (aucun écrit lu)';
