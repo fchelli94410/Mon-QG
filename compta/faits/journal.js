@@ -194,3 +194,50 @@ export function aNouveauxDuFec(faits) {
   if (resultat) out.push({ compte: resultat > 0 ? '120000' : '129000', aux: null, auxLib: null, debit: resultat < 0 ? -resultat : 0, credit: resultat > 0 ? resultat : 0, statut: 'prouve', resultat_n1: true });
   return out.sort((a, b) => a.compte.localeCompare(b.compte) || String(a.aux || '').localeCompare(String(b.aux || '')));
 }
+
+/**
+ * Lot chelsy-c1 (étape 79 b′) : contrôle du résultat de N-1 sur les faits du FEC de N-1 : Σ classe 7 − Σ classe 6, calculé hors de l'écriture
+ * de détermination du résultat, égal au solde 12x de cette écriture. Écriture de détermination = écriture (journal + n° d'écriture) qui porte
+ * une ligne 12x ET une ligne de classe 6 ou 7 (un 12x seulement repris du bilan ou affecté n'en est pas une). Lecture seule : aucun montant
+ * des à-nouveaux n'en dépend, jamais bloquant. Statut : « prouve » (égal), « a-prouver » (écart, compte 6/7 à prouver, montant illisible,
+ * ligne 12x sans n° d'écriture, raison de l'appelant), « sans-objet » (aucune écriture de détermination : résultat Σ7 − Σ6 d'aNouveauxDuFec).
+ * @param {{ compte_fec: string, journal_fec?: string | null, champs: { debit: number, credit: number, ecriture_num?: string | null } }[]} faits
+ * @param {{ aProuver?: string[], reprise?: Record<string, string>, douteux?: string[] }} [o] aProuver : comptes « à prouver » (numéro du FEC ou
+ *   numéro repris de l'appli) ; reprise : FEC → appli ; douteux : raisons de l'appelant qui rendent le résultat de N-1 « à prouver »
+ */
+export function controleResultatN1(faits, o = {}) {
+  const ap = new Set((o.aProuver || []).map(String)), rep = o.reprise || {};
+  /** @type {string[]} */ const raisons = [...(o.douteux || [])];
+  const cle = (/** @type {any} */ f) => (f.champs && f.champs.ecriture_num ? `${f.journal_fec || ''}|${f.champs.ecriture_num}` : null);
+  const avec12 = new Set(), avec67 = new Set();
+  let sansNum = false;
+  for (const f of faits) {
+    const c = String(f.compte_fec || ''), k = cle(f);
+    if (!/^(12|[67])/.test(c)) continue;
+    if (k === null) { if (/^12/.test(c)) sansNum = true; continue; }
+    (/^12/.test(c) ? avec12 : avec67).add(k);
+  }
+  const det = new Set([...avec12].filter((k) => avec67.has(k)));
+  if (sansNum) raisons.push('ligne 12x sans n° d\'écriture : écriture de détermination du résultat non repérable');
+  let calcule = 0, lu = 0, illisible = false;
+  /** @type {Set<string>} */ const douteux = new Set();
+  for (const f of faits) {
+    const c = String(f.compte_fec || '');
+    if (!/^(12|[67])/.test(c)) continue;
+    const d = f.champs.debit ?? 0, k = f.champs.credit ?? 0, dans = det.has(String(cle(f)));
+    if (!Number.isSafeInteger(d) || !Number.isSafeInteger(k)) { illisible = true; continue; }
+    if (/^[67]/.test(c) && (ap.has(c) || ap.has(String(rep[c] || '')))) douteux.add(c);
+    if (/^[67]/.test(c) && !dans) calcule += k - d;
+    if (/^12/.test(c) && dans) lu += k - d;
+  }
+  if (illisible) raisons.push('montant illisible sur une ligne 12x, 6 ou 7 du FEC de l\'exercice précédent');
+  for (const c of [...douteux].sort()) raisons.push(`compte ${c} à prouver`);
+  const determination = det.size > 0;
+  const ecart = determination && !illisible ? calcule - lu : null;
+  if (ecart) raisons.push(`Σ7 − Σ6 hors écriture de détermination différent du 12x lu (écart ${ecart} centimes)`);
+  return {
+    determination, ecritures: [...det].sort(), resultat_calcule: illisible ? null : calcule, resultat_lu: determination && !illisible ? lu : null,
+    ecart, egal: ecart === null ? null : ecart === 0,
+    statut: raisons.length ? 'a-prouver' : determination ? 'prouve' : 'sans-objet', raison: raisons.length ? raisons.join(' ; ') : null
+  };
+}

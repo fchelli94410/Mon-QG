@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { journalEntite } from '../compta/faits/journal-entite.js';
-import { journalDe, aNouveauxDuFec } from '../compta/faits/journal.js';
+import { journalDe, aNouveauxDuFec, controleResultatN1 } from '../compta/faits/journal.js';
 import { casesEntite } from '../compta/faits/liasse-entite.js';
 import { LIASSE_IS } from '../api/_config.js';
 
@@ -123,4 +123,66 @@ test('C1-AN-12 (b′) : FEC de N-1 avec l\'écriture de détermination du résul
   // sans l'écriture de détermination : résultat Σ7 − Σ6 au 120, marqué resultat_n1
   const sansDet = aNouveauxDuFec(fec.slice(0, 4));
   assert.deepEqual(sansDet.filter((x) => x.resultat_n1).map((x) => [x.compte, x.credit]), [['120000', 60000]]); // inventé
+});
+
+// (b′) contrôle « Σ classe 7 − Σ classe 6 = solde 12x, calculé hors de l'écriture de détermination du résultat (repérée par son compte 12x) »
+// sur le FEC de N-1 : booléen + écart en centimes dans les contrôles, jamais bloquant, aucun chiffre du journal changé.
+const fd = (/** @type {string} */ jl, /** @type {string | null} */ num, /** @type {string} */ compte, /** @type {number} */ debit, /** @type {number} */ credit) => ({ compte_fec: compte, journal_fec: jl, date: `${AN - 1}-12-31`, libelle_imprime: 'x', champs: { debit, credit, aux_num: null, aux_lib: null, ecriture_num: num } });
+// exercice N-1 : produit 900, charge 300 (bénéfice 600) ; banque et capital pour équilibrer
+const EXO = [fd('AN', '1', '512000', 100000, 0), fd('AN', '1', '101300', 0, 100000), fd('VE', '2', '706000', 0, 90000), fd('VE', '2', '512000', 90000, 0), fd('AC', '3', '613200', 30000, 0), fd('AC', '3', '512000', 0, 30000)]; // inventé
+const DET = (/** @type {number} */ r12) => [fd('CL', '9', '706000', 90000, 0), fd('CL', '9', '613200', 0, 30000), fd('CL', '9', r12 >= 0 ? '120000' : '129000', r12 < 0 ? -r12 : 0, r12 > 0 ? r12 : 0), ...(r12 !== 60000 ? [fd('CL', '9', '108000', r12 - 60000 > 0 ? r12 - 60000 : 0, 60000 - r12 > 0 ? 60000 - r12 : 0)] : [])]; // inventé
+const vue = (/** @type {any} */ k) => [k.determination, k.resultat_calcule, k.resultat_lu, k.ecart, k.egal, k.statut];
+
+test('C1-AN-13 (b′) : bénéfice avec écriture de détermination : Σ7 − Σ6 hors de cette écriture = 12x lu, écart 0', () => {
+  const k = controleResultatN1([...EXO, ...DET(60000)]);
+  assert.deepEqual(vue(k), [true, 60000, 60000, 0, true, 'prouve']); // inventé
+  assert.deepEqual(k.ecritures, ['CL|9']);
+  // l'écriture de détermination est exclue : comptée, le calcul donnerait 0
+  assert.notEqual(k.resultat_calcule, 0);
+});
+
+test('C1-AN-14 (b′) : perte avec écriture de détermination au 129 : écart 0 ; 12x différent du calcul = écart en centimes, « à prouver »', () => {
+  const perte = [fd('VE', '2', '706000', 0, 10000), fd('VE', '2', '512000', 10000, 0), fd('AC', '3', '613200', 30000, 0), fd('AC', '3', '512000', 0, 30000), // inventé
+    fd('CL', '9', '706000', 10000, 0), fd('CL', '9', '613200', 0, 30000), fd('CL', '9', '129000', 20000, 0)]; // inventé
+  assert.deepEqual(vue(controleResultatN1(perte)), [true, -20000, -20000, 0, true, 'prouve']); // inventé
+  const k = controleResultatN1([...EXO, ...DET(59000)]); // inventé
+  assert.deepEqual(vue(k), [true, 60000, 59000, 1000, false, 'a-prouver']); // inventé
+  assert.match(k.raison, /Σ7 − Σ6/);
+});
+
+test('C1-AN-15 (b′) : sans écriture de détermination (12x seulement repris du bilan) ou sans aucun 12x : rien à comparer, « sans-objet »', () => {
+  // 120 ancien à l'ouverture de N-1 (écriture AN sans classe 6 ni 7) : pas une écriture de détermination
+  const ancien = [...EXO, fd('AN', '1', '120000', 0, 5000), fd('AN', '1', '512000', 5000, 0)]; // inventé
+  assert.deepEqual(vue(controleResultatN1(ancien)), [false, 60000, null, null, null, 'sans-objet']); // inventé
+  assert.deepEqual(vue(controleResultatN1(EXO)), [false, 60000, null, null, null, 'sans-objet']); // inventé
+  assert.deepEqual(vue(controleResultatN1([])), [false, 0, null, null, null, 'sans-objet']);
+});
+
+test('C1-AN-16 (b′) : compte 6 ou 7 « à prouver », montant illisible ou ligne 12x sans n° d\'écriture : contrôle « à prouver » avec sa raison', () => {
+  const k = controleResultatN1([...EXO, ...DET(60000)], { aProuver: ['613200'] });
+  assert.deepEqual(vue(k), [true, 60000, 60000, 0, true, 'a-prouver']); // inventé
+  assert.match(k.raison, /613200/);
+  // compte de l'appli (reprise) déclaré à prouver : retrouvé sous son numéro du FEC
+  assert.equal(controleResultatN1([...EXO, ...DET(60000)], { aProuver: ['613000'], reprise: { '613200': '613000' } }).statut, 'a-prouver');
+  const ill = controleResultatN1([...EXO, ...DET(60000), fd('AC', '4', '625100', 12.5, 0)]); // inventé
+  assert.deepEqual([ill.ecart, ill.egal, ill.statut], [null, null, 'a-prouver']);
+  const sansNum = controleResultatN1([...EXO, fd('CL', null, '120000', 0, 60000)]); // inventé
+  assert.equal(sansNum.statut, 'a-prouver');
+  assert.match(sansNum.raison, /n° d'écriture/);
+  assert.match(controleResultatN1(EXO, { douteux: ['résultat de N-1 non repris'] }).raison, /non repris/);
+});
+
+test('C1-AN-17 (b′) : journal de l\'entité : contrôle rangé dans controles.resultat_n1, jamais bloquant, aucun chiffre changé', () => {
+  const avec = (/** @type {any[]} */ fec) => journalEntite({ an: AN, cfg: CFG, classement: CL(LIGNES), fec, releves: null, suivants: [], fiches: [], dat: null, gl: null }).journal;
+  const base = run().journal;
+  assert.equal(base.controles.resultat_n1.statut, 'sans-objet');
+  const bon = avec([...EXO, ...DET(60000)]), faux = avec([...EXO, ...DET(59000)]); // inventé
+  assert.deepEqual(vue(bon.controles.resultat_n1), [true, 60000, 60000, 0, true, 'prouve']); // inventé
+  assert.deepEqual([faux.controles.resultat_n1.ecart, faux.controles.resultat_n1.egal], [1000, false]); // inventé
+  // non bloquant : contrôles d'ensemble identiques, à-nouveaux = aNouveauxDuFec (12x repris du FEC, aucun second résultat)
+  assert.equal(faux.controles.ok, bon.controles.ok);
+  const ouv = (/** @type {any} */ j) => j.ecritures.filter((/** @type {any} */ x) => x.origine === 'ouverture').flatMap((/** @type {any} */ x) => x.lignes).filter((/** @type {any} */ y) => /^1[02]/.test(y.compte)).map((/** @type {any} */ y) => [y.compte, y.debit, y.credit]).sort();
+  assert.deepEqual(ouv(bon), [['101300', 0, 100000], ['120000', 0, 60000]]); // inventé
+  // même balance des deux côtés hors du 108 d'équilibre : l'écart ne déplace aucun montant
+  assert.deepEqual(Object.keys(faux.balance).filter((c) => c !== '108000' && c !== '120000').map((c) => [c, faux.balance[c].solde]), Object.keys(bon.balance).filter((c) => c !== '120000').map((c) => [c, bon.balance[c].solde]));
 });
