@@ -41,4 +41,5 @@ html{scroll-padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .effet p+p{margin-top:8px}
 /* lot valider-clic-2 : bouton actif (écran 3 de la maquette) */
 .bas button:not([disabled]){background:#1A1C21;color:#fff;cursor:pointer}
-.resume:focus{outline:none}
+.resume:focus,.bas p:focus,.attente:focus{outline:none}
+.resume+.alerte{margin-top:14px}

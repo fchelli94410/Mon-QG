@@ -7,7 +7,7 @@
   const ici = R.adresse(location.search, new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })), suite = `e=${encodeURIComponent(ici.entite)}&an=${ici.an}`;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   /** v : réponse lue ; ouverte : « groupe|rang » de la raison dépliée */
-  const S = { v: /** @type {any} */ (null), liste: /** @type {{ id: string, nom: string }[]} */ ([]), ouverte: '', menu: false, envoi: false, dit: '' };
+  const S = { v: /** @type {any} */ (null), liste: /** @type {{ id: string, nom: string }[]} */ ([]), ouverte: '', menu: false, envoi: false, dit: '', doute: false };
 
   /** JSON lu en entier, ou null s'il est mal formé ; lève si la réponse s'arrête en route @param {Response} r */
   const lireJson = async (r) => { const t = await r.text(); try { return JSON.parse(t); } catch { return null; } };
@@ -61,28 +61,32 @@
   }
   const lienH = (v) => (R.lienGrandLivre(v, ici) ? `<section class="carte"><a class="l" href="/grand-livre?${esc(suite)}"><span><b>Voir le grand livre</b><span class="gris">${v.etat === 'pret' ? 'À relire avant de valider' : 'Tous les comptes, toutes les lignes'}</span></span><span class="c" aria-hidden="true">›</span></a></section>` : '');
   /** bouton actif seulement si la réponse porte le calcul à renvoyer ; dessous, la phrase de la maquette, l'attente ou le refus */
-  const basH = (v) => `<div class="bas"><button data-a="valider"${R.demande(v, ici) && !S.envoi ? '' : ' disabled'}>Valider ${ici.an}</button><p role="${S.dit ? 'alert' : 'status'}">${esc(S.envoi ? 'Validation en cours…' : S.dit || R.sousBouton(v, ici))}</p></div>`;
+  const basH = (v) => `<div class="bas"><button data-a="valider"${R.demande(v, ici) ? '' : ' disabled'}>Valider ${ici.an}</button><p role="${S.dit ? 'alert' : 'status'}" tabindex="-1">${esc(S.dit || R.sousBouton(v, ici))}</p></div>`;
   const groupesH = (v) => (R.perime(v) ? v.groupes.filter((g) => g.id === 'appli') : v.groupes).map(groupeH).join('');
   function dessiner() {
     const v = S.v, valide = v.etat === 'valide';
-    app.innerHTML = `<main class="page${valide ? ' valide' : ''}"><div id="haut">${haut()}</div>${resumeH(v)}${v.etat === 'pret' ? pretH(v) : `<div id="groupes">${groupesH(v)}</div>${papiersH(v)}`}<div class="fin">${lienH(v)}${valide ? '' : dateH(v)}</div></main>${valide ? '' : basH(v)}`;
+    app.innerHTML = `<main class="page${valide ? ' valide' : ''}"><div id="haut">${haut()}</div>${resumeH(v)}${valide && S.dit ? `<p class="alerte" role="alert">${esc(S.dit)}</p>` : ''}${v.etat === 'pret' ? pretH(v) : `<div id="groupes">${groupesH(v)}</div>${papiersH(v)}`}<div class="fin">${lienH(v)}${valide ? '' : dateH(v)}</div></main>${valide ? '' : basH(v)}`;
   }
-  /** aucun nombre : la phrase, et de quoi réessayer si cela peut servir */
-  function dire(phrase, reessayer = true) {
+  /** aucun nombre : la phrase, et de quoi réessayer si cela peut servir ; suivre : le focus y va (il était sur un bouton disparu) */
+  function dire(phrase, reessayer = true, suivre = false) {
     S.v = null;
-    app.innerHTML = `<main class="page"><div id="haut">${haut()}</div><div class="attente" role="alert"><p>${esc(phrase)}</p>${phrase === SESSION ? '<p><a href="/">Ouvrir Mon QG</a></p>' : reessayer ? '<button class="noir" data-a="encore">Réessayer</button>' : ''}</div></main>`;
+    app.innerHTML = `<main class="page"><div id="haut">${haut()}</div><div class="attente" role="alert" tabindex="-1"><p>${esc(phrase)}</p>${phrase === SESSION ? '<p><a href="/">Ouvrir Mon QG</a></p>' : reessayer ? '<button class="noir" data-a="encore">Réessayer</button>' : ''}</div></main>`;
+    if (suivre) /** @type {any} */ (document.querySelector('.attente')).focus();
   }
+  const suivreResume = () => /** @type {any} */ (document.querySelector('.bas button:not([disabled])') || document.querySelector('.resume')).focus({ preventScroll: true });
 
-  async function charger() {
-    S.ouverte = ''; S.dit = '';
+  async function charger(suivre = false) {
+    S.ouverte = ''; S.dit = S.doute ? R.DOUTE : ''; // une demande perdue peut encore s'enregistrer : le doute reste dit jusqu'au clic suivant
     app.innerHTML = `<main class="page"><div id="haut">${haut()}</div><p class="attente" role="status">Chargement…</p></main>`;
     if (ici.refus) return dire(ici.refus, false);
     try {
       const r = await demander(R.route(ici));
-      if (r.statut !== 200) return dire(refus(r), r.statut !== 400);
+      if (r.statut !== 200) return dire(refus(r), r.statut !== 400, suivre);
       S.v = R.lire(r.corps, ici);
-      return S.v ? dessiner() : dire('La réponse est illisible.');
-    } catch (e) { return dire(/** @type {any} */ (e).message); }
+      if (!S.v) return dire('La réponse est illisible.', true, suivre);
+      if (S.v.etat === 'valide') { S.dit = ''; S.doute = false; }
+      dessiner(); return suivre ? suivreResume() : undefined;
+    } catch (e) { return dire(/** @type {any} */ (e).message, true, suivre); }
   }
   /** clic sur « Valider » : confirmation, une seule demande, puis relecture ; elle seule fait dire « Validée ». Jamais renvoyée sans un nouveau clic */
   async function valider() {
@@ -90,14 +94,15 @@
     if (S.envoi || !demande) return;
     S.envoi = true;
     if (!confirm(`Valider ${ici.an} ? C’est définitif : les écritures de ${ici.an} ne changeront plus.`)) { S.envoi = false; return; }
-    S.dit = ''; const bas = /** @type {any} */ (document.querySelector('.bas')); bas.outerHTML = basH(S.v);
+    S.dit = ''; S.doute = false; /** @type {any} */ (document.querySelector('.bas button')).disabled = true;
+    const ligne = /** @type {any} */ (document.querySelector('.bas p')); ligne.setAttribute('role', 'status'); ligne.textContent = 'Validation en cours…'; ligne.focus();
     /** @type {any} */ let r = null; try { r = await demander('/api/home?op=valider-annee', demande); } catch { /* réponse perdue : la relecture décide */ }
     try {
-      if (r && r.statut === 401) return dire(SESSION);
+      if (r && r.statut === 401) return dire(SESSION, true, true);
       const phrase = R.apresClic(r), l = await demander(R.route(ici)).catch((e) => ({ statut: 0, corps: { message: e.message } })), v = l.statut === 200 ? R.lire(l.corps, ici) : null;
-      if (!v) return dire(l.statut === 401 ? SESSION : `${phrase === R.DOUTE || l.statut === 200 || !l.statut ? `${phrase} ` : ''}${l.statut === 200 ? 'La réponse est illisible.' : refus(l)}`);
-      S.envoi = false; S.v = v; S.ouverte = ''; S.dit = v.etat === 'valide' ? '' : phrase; dessiner();
-      /** @type {any} */ (document.querySelector('.bas button:not([disabled])') || document.querySelector('.resume')).focus({ preventScroll: v.etat !== 'valide' });
+      S.doute = phrase === R.DOUTE && !(v && v.etat === 'valide');
+      if (!v) return dire(l.statut === 401 ? SESSION : `${phrase === R.DOUTE || l.statut === 200 || !l.statut ? `${phrase} ` : ''}${l.statut === 200 ? 'La réponse est illisible.' : refus(l)}`, true, true);
+      S.envoi = false; S.v = v; S.ouverte = ''; S.dit = v.etat !== 'valide' || R.autreCalcul(r) ? phrase : ''; dessiner(); suivreResume(); if (v.etat === 'valide') window.scrollTo(0, 0);
     } finally { S.envoi = false; }
   }
   const redessinerHaut = () => { const e = document.getElementById('haut'); if (e) e.innerHTML = haut(); };
@@ -111,7 +116,7 @@
     if (!b) return;
     const d = b.dataset;
     if (d.a === 'menu') { S.menu = !S.menu; redessinerHaut(); /** @type {any} */ (document.querySelector('.sel')).focus(); }
-    else if (d.a === 'encore') charger();
+    else if (d.a === 'encore') charger(true);
     else if (d.a === 'valider') valider();
     else if (d.r) {
       S.ouverte = S.ouverte === d.r ? '' : d.r;
