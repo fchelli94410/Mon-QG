@@ -4,7 +4,7 @@
 // Chiffres lus dans les documents OneDrive (avis et déclarations), règles fiscales écrites ici. Aucun calcul par l'IA.
 
 import { BASE as BASE_COMMUNE, repartir, valeur, lireMontantFr } from './_commun.js';
-import { PERSO as CONFIG_PERSO, FISCALITE, CALENDRIER, SOCIETE_GERANT, PRENOM, imprimesLus } from './_config.js';
+import { PERSO as CONFIG_PERSO, FISCALITE, CALENDRIER, SOCIETE_GERANT, PRENOM, EFI, imprimesLus } from './_config.js';
 import { casesDeficitsLMNP } from './_declaration_controles.js';
 import { echeances } from './_calendrier.js';
 import { avantDepot } from './_avant_depot.js';
@@ -289,6 +289,12 @@ export function casesPreparees({ an, annee, lmnp = null, gerance = null, aujourd
     ['6DE', `CSG déductible ${an} : avis d'impôt ${an} ou IFU`],
     ['8HW', `acomptes de prélèvement à la source payés en ${an} : espace impots.gouv (janvier ${an + 1})`]]) {
     const f = fourni(k); if (f) deFranck(k, f); else manque(k, texte);
+  }
+  // lot imprimes-81-11 : case vue jusqu'à une année seulement (config/efi.json) : un chiffre fourni est transmis à la feuille, qui le refuse ; jamais perdu
+  for (const { case: k } of /** @type {any} */ (EFI).perso.lignes.filter((/** @type {any} */ x) => x.jusqu_aux_revenus)) {
+    const f = fournis[k];
+    if (!f || !f.montant) continue;
+    if (f.le) deFranck(k, f); else manque(k, `chiffre fourni sans date pour la case ${k} : date à écrire`);
   }
   // année pas finie : tout est « provisoire », connu au jour du calcul ; recalculé à chaque ouverture, donc juste une fois l'année close
   return { cases, sources, manquants, provisoire: aujourdhui <= `${an}-12-31` ? aujourdhui : null };
