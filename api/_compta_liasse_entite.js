@@ -43,7 +43,8 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
   // lot deficits-is-1 : plaquette de l'exercice précédent (982 = 870 précédente ; 356 : lignes 352 et 370 précédentes) ; même règle « lue »
   const v1 = l1 && l1.valeur ? l1.valeur : null;
   const lue1 = !!v1 && Array.isArray(v1.docs) && v1.docs.length === 1 && !!v1.cases && Object.keys(v1.cases).length > 0;
-  const n1 = !v1 ? null : lue1 ? { cases: v1.cases, a_prouver: Array.isArray(v1.a_prouver) ? v1.a_prouver : [] } : { cases: {}, a_prouver: Array.isArray(v1.a_prouver) && v1.a_prouver.length ? v1.a_prouver : ['aucune ou plusieurs plaquettes rangées'] };
+  // plaquette lue : jugée case par case (son « a_prouver » ne bloque pas, comme pour la plaquette de l'exercice) ; non lue : ses raisons bloquent
+  const n1 = !v1 ? null : lue1 ? { cases: v1.cases, a_prouver: [] } : { cases: {}, a_prouver: Array.isArray(v1.a_prouver) && v1.a_prouver.length ? v1.a_prouver : ['aucune ou plusieurs plaquettes rangées'] };
   const r = casesEntite({ an, cfg, journal, liasse: lue ? lv : null, regles: LIASSE_IS, corrections, jur: ju && ju.valeur ? ju.valeur : null, borne, raisonPlaquette: lv && !lue && Array.isArray(lv.a_prouver) ? lv.a_prouver : null, n1 });
   // lot e65-branche : chaque case de la liste du millésime an+1 présente avec un statut (format seulement, jamais une preuve)
   const format = controleFormat({ cases: r.cases }, an);
