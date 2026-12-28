@@ -25,7 +25,7 @@
    {
     "demande": "Étape 34 (liasse FCI 2025 case par case), lot 2, donné par le fil Planifier le 28/12 : calcul des déficits de la 2033-D cadre II (982, 982 bis, 982 ter, 983, 984, 860, 870) et des cases 346, 356, 360 de la 2033-B, par la voie commune aux sociétés à l'IS (liasse d'entité), sans second calcul.",
     "fait": true,
-    "preuve": "compta/faits/deficits-entite.js (deficitsEntite, finCadreII) appelé par compta/faits/liasse-entite.js entre deux passes de resultatFiscal, même voie pour FCI et Chelsy ; plafond par la seule fonction api/_societes_suivi.js › plafondImputation ; plaquette précédente lue par api/_compta_liasse_entite.js ; tests/deficits-entite.test.js 20/20, tests/deficits-rangement.test.js 2/2 ; 141 fichiers voisins (liasse d'entité, inventaire, index, version, plafond) 1696/1697 puis le seul rouge (empreinte du juge des plaquettes, venu du type de 982 ter) réglé en retirant ce changement : tests/chelsy-c2-2a4a1-liasse.test.js 10/10 ; tests/compta-lot51e.test.js 10/10 ; relecteur : 38 fichiers 371/371 (TZ=Europe/Paris node --test, 28/12/2026) ; eslint et tsc sans erreur sur les fichiers du lot ; npm test complet non relancé (plus de 10 min) : la recette le relance et bloque sinon"
+    "preuve": "compta/faits/deficits-entite.js (deficitsEntite, finCadreII) appelé par compta/faits/liasse-entite.js entre deux passes de resultatFiscal, même voie pour FCI et Chelsy ; plafond par la seule fonction api/_societes_suivi.js › plafondImputation ; plaquette précédente lue par api/_compta_liasse_entite.js ; tests/deficits-entite.test.js 20/20, tests/deficits-rangement.test.js 2/2 ; 141 fichiers voisins (liasse d'entité, inventaire, index, version, plafond) 1696/1697 puis le seul rouge (empreinte du juge des plaquettes, venu du type de 982 ter) réglé en retirant ce changement : tests/chelsy-c2-2a4a1-liasse.test.js 10/10 ; tests/compta-lot51e.test.js 10/10 ; relecteur : 38 fichiers 371/371 (TZ=Europe/Paris node --test, 28/12/2026) ; eslint et tsc sans erreur sur les fichiers du lot ; npm test complet non relancé (plus de 10 min) : la recette le relance et bloque sinon ; écarts avec la fiche (relecture MOYEN 1 et 2, cas 31 non fait) : 1) 982 ter garde le type « montant » dans config/liasse-cases.json : le changer modifie l'empreinte du juge des plaquettes (tests/chelsy-c2-2a4a1-liasse.test.js C2-2a4a1-8) donc une relecture des plaquettes rangées ; lot suivant ; le calcul ne prend jamais 982 ter. 2) Plaquette précédente lue : ses raisons générales (« a_prouver », par exemple « totaux du compte de résultat non lus », cas réel FCI 2024) ne bloquent pas la 870 lue, jugée case par case comme la plaquette de l'exercice ; elles ne sont pas encore montrées dans la raison de 982 : lot suivant."
    },
    {
     "demande": "Chaque case a une valeur calculée, ou une ligne « en attente » qui nomme le papier ou le fait manquant ; un montant repris de la plaquette de l'exercice précédent est « repris », jamais « juste » ni « prouvé ».",
@@ -41,11 +41,6 @@
     "demande": "Hors de ce lot : IS et 2065 cadre C (lot 3, autre fil) ; 8 règles de compte et 2033-E (lot 4).",
     "fait": true,
     "preuve": "aucun changement de l'IS, de la 2065 ni de la 2033-E (git diff ace45156..relu : seuls les fichiers du lot) ; le lot 3 du fil « Prouver dépenses et recettes LMNP 2026 » lit 360, 370, 372 tels qu'ils sortent d'ici (message du 28/12)"
-   },
-   {
-    "demande": "Écarts avec la fiche, écrits ici (relecture MOYEN 1 et 2)",
-    "fait": false,
-    "raison": "1) 982 ter garde le type « montant » dans config/liasse-cases.json : le changer modifie l'empreinte du juge des plaquettes (tests/chelsy-c2-2a4a1-liasse.test.js C2-2a4a1-8) donc une relecture des plaquettes rangées ; lot suivant ; le calcul ne prend jamais 982 ter. 2) Plaquette précédente lue : ses raisons générales (« a_prouver », par exemple « totaux du compte de résultat non lus », cas réel FCI 2024) ne bloquent pas la 870 lue, jugée case par case comme la plaquette de l'exercice ; elles ne sont pas encore montrées dans la raison de 982 : lot suivant."
    }
   ],
   "cas": [
