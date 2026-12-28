@@ -129,6 +129,7 @@ export function verifierReglesLot(r) {
   if (naf) {
     if (!naf.entites || typeof naf.entites !== 'object' || Array.isArray(naf.entites) || Object.entries(naf.entites).some(([e, v]) => !ENT.includes(e) || v !== true)) err('entité inconnue dans valeur_ajoutee.non_a_fournir.entites');
     if (!Array.isArray(naf.cases) || !naf.cases.length || naf.cases.some((/** @type {string} */ k) => !connue('2033-E', k))) err('case inconnue dans valeur_ajoutee.non_a_fournir.cases');
+    if (naf.comparees !== undefined && (!Array.isArray(naf.comparees) || naf.comparees.some((/** @type {string} */ k) => !connue('2033-E', k)))) err('case inconnue dans valeur_ajoutee.non_a_fournir.comparees');
     if (naf.tableau !== undefined && (naf.tableau !== '2033-E' || typeof naf._tableau !== 'string' || !naf._tableau.trim())) err('tableau non à fournir : seul 2033-E permis, avec sa source (_tableau)');
     for (const c of ['commission', 'surveilles', 'charge_ou_actif', 'banques', 'couverture']) pref(naf[c], `non_a_fournir.${c}`);
     if (!naf.borne) err('borne absente'); else { pref(naf.borne.nets, 'borne.nets'); pref(naf.borne.entiers, 'borne.entiers'); }
@@ -435,7 +436,9 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   // valeur ajoutée) ; « cases » = cases dont un montant imprimé contredit la borne (compta/faits/non-a-fournir.js) ; les autres cases
   // du tableau gardent le montant imprimé du cabinet, non comparé
   const NAFR = (VAR && VAR.non_a_fournir) || {}, NAFC = (NAFR.cases || []).map((/** @type {string} */ k) => idCase('2033-E', k));
-  const NAFT = [...new Set([...NAFC, ...LIASSE_CASES.cases.filter((x) => NAFR.tableau && x.formulaire === NAFR.tableau).map((x) => idCase(x.formulaire, x.case))])];
+  // essais du lot : choix chelsy-c2z-loyer (expert) : les cases « comparees » (125) gardent leur calcul et leur comparaison à la plaquette
+  const NAFK = new Set((NAFR.comparees || []).map((/** @type {string} */ k) => idCase('2033-E', k)));
+  const NAFT = [...new Set([...NAFC, ...LIASSE_CASES.cases.filter((x) => NAFR.tableau && x.formulaire === NAFR.tableau).map((x) => idCase(x.formulaire, x.case))])].filter((id) => !NAFK.has(id));
   if (naf) for (const id of NAFT) {
     const x = cases[id];
     if (!x) continue;

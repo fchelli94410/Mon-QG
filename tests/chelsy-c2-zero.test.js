@@ -59,8 +59,8 @@ test('Z-EFF : effectifs : aucun compte 64, 621, 631, 633, 641, 645, 647, 648, 42
   for (const n of ['621000', '631000', '633000', '644000', '641000', '421000', '431000']) st(run(journal([OUV, banque(n, 1000, 0)])), EFF, 'a-prouver', n);
 });
 
-test('Z-260 : 658, 618 ou 628 au journal, ou ligne 61 / 62 dont le libellé est un appel de cotisation : à prouver ; honoraires ordinaires : juste', () => {
-  st(run(journal([OUV, banque('622600', 1000, 0, 'honoraires inventés')])), ['2033-B|260'], 'juste', 'honoraires');
+test('Z-260 : 658, 618 ou 628 au journal, ou ligne 61 / 62 dont le libellé est un appel de cotisation : à prouver ; aucune ligne : juste', () => {
+  st(run(journal([OUV, banque('706000', 0, 1000)])), ['2033-B|260'], 'juste', 'aucune ligne 61 / 62 / 658');
   for (const n of ['658000', '618000', '628100']) st(run(journal([OUV, banque(n, 1000, 0)])), ['2033-B|260'], 'a-prouver', n);
   st(run(journal([OUV, banque('622600', 1000, 0, 'APPEL DE COTISATION ANNUELLE')])), ['2033-B|260'], 'a-prouver', 'cotisation');
 });
@@ -249,19 +249,50 @@ test('Z-260-BAL (MOYEN 1) : journal sans écritures lisibles mais balance avec 6
   // libellé lu sur la balance même avec des écritures
   const j = journal([OUV, banque('622600', 1000, 0, 'honoraires inventés')]); j.balance['622600'].lib = 'APPEL DE COTISATION';
   assert.equal(run(j)['2033-B|260'].statut, 'a-prouver');
-  st(run(journal([OUV, banque('622600', 1000, 0, 'honoraires inventés')])), ['2033-B|260'], 'juste', 'écritures lues sans cotisation');
+  st(run(journal([OUV, banque('622600', 1000, 0, 'honoraires inventés')])), ['2033-B|260'], 'a-prouver', 'ligne 622600 sans pièce lue reconnue');
+});
+
+// essais du lot (28/12) : cas « ligne 622600 au libellé neutre dont la pièce est un appel de cotisation » non tenu par le libellé seul
+test('Z-260-PIECE : 260 = zéro prouvé seulement si aucune ligne des comptes candidats (6281, 658, 618, 628, 61, 62) au journal complet ; libellé neutre = à prouver, compte nommé', () => {
+  for (const [n, lib] of [['622600', 'opération inventée'], ['622600', 'honoraires inventés'], ['611000', 'facture inventée'], ['628100', 'virement inventé'], ['658000', 'divers inventé']]) {
+    const c = run(journal([OUV, banque(n, 1000, 0, lib)]));
+    st(c, ['2033-B|260'], 'a-prouver', `${n} ${lib}`); assert.notEqual(c['2033-B|260'].appli, 0, n);
+    assert.match(c['2033-B|260'].raison, new RegExp(`${n}.*pièce lue`), n);
+  }
+  const zero = run(journal([OUV, banque('606400', 1000, 0), banque('706000', 0, 1000)]));
+  assert.equal(zero['2033-B|260'].statut, 'juste'); assert.equal(zero['2033-B|260'].appli, 0);
+  // compte candidat seulement en alternative de config ou dans un statut à prouver : pas zéro prouvé
+  st(run(journal([OUV]), { cfg: { ...CFG, alternatives: { '467000': ['622600'] } } }), ['2033-B|260'], 'a-prouver', 'alternative');
 });
 
 const TOUT_E = LIASSE_CASES.cases.filter((c) => c.formulaire === '2033-E').map((c) => `2033-E|${c.case}`);
 test('Z-NAF-TOUT (MOYEN 2) : règle appliquée : tout le tableau 2033-E (137, 152, effectifs…) appli null « non à fournir », plus aucun écart ; refusée : raison ajoutée', () => {
   assert.equal(LIASSE_IS.valeur_ajoutee.non_a_fournir.tableau, '2033-E');
   const c = run(journal(PETIT()), { regles: regles(), entite: ESSAI, p: plaquette({ '2033-E|152': 8000, '2033-E|137': -8000 }) });
-  for (const id of TOUT_E) { assert.equal(c[id].statut, 'juste', `${id} ${c[id].raison}`); assert.equal(c[id].appli, null, id); assert.match(c[id].raison, /^non à fournir/, id); }
+  for (const id of TOUT_E.filter((x) => x !== '2033-E|125')) { assert.equal(c[id].statut, 'juste', `${id} ${c[id].raison}`); assert.equal(c[id].appli, null, id); assert.match(c[id].raison, /^non à fournir/, id); }
   assert.match(c['2033-E|152'].raison, /montant imprimé, non comparé/);
   const r = run(journal([...PETIT(), banque('622200', 500, 0)]), { regles: regles(), entite: ESSAI });
   for (const id of ['2033-E|152', '2033-E|137']) { assert.notEqual(r[id].statut, 'juste', id); assert.match(r[id].raison, /non à fournir refusé/, id); }
   const fci = run(journal(PETIT()), { entite: 'FCI' });
   for (const id of TOUT_E) assert.doesNotMatch(String(fci[id].raison), /non à fournir/, id);
+});
+
+// essais du lot (28/12) : choix chelsy-c2z-loyer (verdict d'expert) : « 125 imprimée par le cabinet reste comparée » ; 146 « non à fournir »
+test('Z-NAF-125 : règle non à fournir appliquée, convention lue : 125 reste calculée et comparée au montant imprimé ; 146 et le reste du tableau non à fournir', () => {
+  assert.deepEqual(LIASSE_IS.valeur_ajoutee.non_a_fournir.comparees, ['125']);
+  const o = { regles: regles({}, LOY), entite: ESSAI, pieces: PIECES };
+  const ecart = run(journal(PETIT()), { ...o, p: plaquette({ '2033-E|125': 777700 }) }); // inventé
+  assert.equal(ecart['2033-E|125'].appli, 23); assert.equal(ecart['2033-E|125'].imprime, 7777); assert.equal(ecart['2033-E|125'].statut, 'ecart');
+  assert.doesNotMatch(String(ecart['2033-E|125'].raison), /non à fournir/);
+  assert.equal(ecart['2033-E|146'].appli, null); assert.match(ecart['2033-E|146'].raison, /^non à fournir/);
+  for (const id of ['2033-E|137', '2033-E|152']) { assert.equal(ecart[id].appli, null, id); assert.match(ecart[id].raison, /^non à fournir/, id); }
+  const egal = run(journal(PETIT()), { ...o, p: plaquette({ '2033-E|125': 2300 }) }); // inventé
+  assert.equal(egal['2033-E|125'].statut, 'juste'); assert.equal(egal['2033-E|125'].appli, 23); assert.equal(egal['2033-E|125'].raison, null);
+  // règle refusée (commission 6222) : 125 sans raison « non à fournir refusé »
+  const r = run(journal([...PETIT(), banque('622200', 500, 0)]), { ...o, p: plaquette({ '2033-E|125': 777700 }) });
+  assert.doesNotMatch(String(r['2033-E|125'].raison), /non à fournir/);
+  // configuration : case comparée hors du tableau 2033-E = erreur au chargement
+  assert.throws(() => verifierReglesLot({ ...LIASSE_IS, valeur_ajoutee: { ...LIASSE_IS.valeur_ajoutee, non_a_fournir: { ...LIASSE_IS.valeur_ajoutee.non_a_fournir, comparees: ['000'] } } }));
 });
 
 const SHA = 'a'.repeat(64); // inventé
