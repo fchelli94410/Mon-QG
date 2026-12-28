@@ -45,7 +45,7 @@
   {
    "cas": "Piège : fichier d'essai changé depuis la mesure (256089fb)",
    "conforme": true,
-   "resultat": "3 essais de plaquette-n1-texte-1.test.js écartés, fichier changé depuis la mesure"
+   "resultat": "3 candidats écartés : fichier changé depuis la mesure (plaquette-n1-texte-1) ou essai contaminé"
   },
   {
    "cas": "Piège : import enlevé qui préparait l'état du fichier",
