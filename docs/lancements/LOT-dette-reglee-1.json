@@ -1,0 +1,119 @@
+{
+ "lot": "dette-reglee-1",
+ "demande": [
+  "Fil « Planifier la livraison », 28/12, morceau B2 : la dette au 401 au 31 décembre, uniquement pour une facture de l'année lue, au bon montant, payée l'année suivante et reliée sans ambiguïté ; tout le reste reste « à prouver » avec sa raison",
+  "Le paiement de l'année suivante solde la dette : débit du 401, jamais une charge ni le compte de la conciergerie ; la même facture ne compte jamais deux fois",
+  "Texte officiel cité, avis d'expert, essai sur les deux années à la suite ; aucun chiffre de l'année fermée ne change"
+ ],
+ "existant": "L'année N est déjà faite : dettes-cloture.js prouve la dette par son paiement et journal-fin-annee.js l'écrit au 31 décembre (charge contre 401000, source dette-<an>-<clé>, « à prouver »). La règle lmnp-dette-facture-cloture (config/decisions-compta.json, « pro », BOI-BIC-DECLA-30-20-20 § 110) dit déjà : pas d'extourne, le paiement débite le 401 et jamais une charge. Il manque son programme en N+1 : journal-lmnp.js envoie ce paiement au compte de l'intermédiaire, à la charge de sa règle ou au compte d'attente. Aucune règle créée ni changée.",
+ "preuve_de_fin": "Essais d'abord, données inventées, un par cas, dont un sur deux années à la suite : charge comptée une fois, 401 soldé. Passage hors ligne sur les vraies lignes de l'année suivante : liste avant / après, une seule ligne change ; année fermée inchangée au centime ; suite complète à 0 échec.",
+ "cas_reels": [
+  {
+   "cas": "Facture de décembre écrite en dette au 401 dans le journal de N, payée en janvier par une ligne entière, seule à cette date, à ce montant et sur ce compte, reliée à aucune autre pièce",
+   "attendu": "en N+1 : débit du 401000, « à prouver » ; ni charge, ni compte 467, ni compte d'attente, quel que soit le classement de la ligne (intermédiaire, charge directe, facture reportée, à prouver)",
+   "piege": false
+  },
+  {
+   "cas": "Les deux années à la suite, avec l'ouverture de N+1 tirée du journal de N",
+   "attendu": "la charge n'est comptée qu'en N ; le 401 de cette facture est à zéro à la fin de N+1 ; aucune extourne du 401 au 1er janvier",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture reprise du cabinet dont le 401 est nul ou plus petit que les dettes écrites en N",
+   "attendu": "débit du 401 quand même, jamais une charge de N+1 ; raison propre sur la ligne et dans la liste : charge absente de l'ouverture reprise, année d'avant à corriger ; 401 d'ouverture suffisant en total : raison « à lettrer avec l'ouverture, facture par facture » ; ce total ne décide jamais du compte",
+   "piege": true
+  },
+  {
+   "cas": "Dette écartée, refusée ou seulement mise à part dans le journal de N",
+   "attendu": "pas dans la liste des dettes écrites : la ligne de N+1 garde son sort d'avant",
+   "piege": true
+  },
+  {
+   "cas": "Dette écrite, mais deux débits du même montant le même jour sur le même compte, ou deux dettes pour une même ligne",
+   "attendu": "aucune ligne au 401 ; conduite « dette non réglée » : tout débit du même montant, du 1er janvier au 31 mars, quels que soient son compte et son jour, qui irait dans un compte de charge (classe 6) va au compte d'attente, « à prouver » ; les autres gardent leur compte ; dette listée avec sa raison",
+   "piege": true
+  },
+  {
+   "cas": "Paiement rejeté : crédit du même montant sur le même compte dans les 35 jours qui suivent ; ligne déjà dite annulée",
+   "attendu": "même conduite « dette non réglée », paiement représenté un autre jour compris (tout débit du même montant jusqu'au 31 mars, ou dans les 90 jours qui suivent le rejet) ; le crédit du rejet va aussi au compte d'attente s'il irait en classe 6 ; une ligne annulée garde son compte d'attente",
+   "piege": true
+  },
+  {
+   "cas": "La ligne est reliée à une autre pièce que celle de la dette (abonnement au même prix : facture de janvier)",
+   "attendu": "même conduite « dette non réglée » : compte d'attente ; la charge de janvier n'est ni effacée ni comptée sur la mauvaise facture",
+   "piege": true
+  },
+  {
+   "cas": "L'ouverture porte des 408 (tous comptes et auxiliaires additionnés) au moins aussi grands que la dette : la charge peut y être, seule ou regroupée avec d'autres, quel que soit le 401 d'ouverture",
+   "attendu": "408 extournés par le journal : la ligne unique du paiement débite le compte de charge de la dette écrite en N, ce qui répond à l'extourne, hors du 467 et hors rapprochement, « à prouver », raison « 408 et dette à départager », dette listée ; paiement pas unique ou pas retrouvé : les lignes gardent leur sort, avec la même raison. 408 non extournés : conduite « dette non réglée ». Des 408 extournés à départager passent avant la conduite « dette non réglée »",
+   "piege": true
+  },
+  {
+   "cas": "Mêmes 408, mais chaque écriture extournée est prouvée être une autre facture : montant différent de la dette, et un seul débit de N+1 à son montant exact, autre que le paiement, classé dans un compte de charge, qui ne sert qu'à cette écriture",
+   "attendu": "les 408 ne sont pas la dette : paiement au débit du 401 ; un virement privé, un débit au compte d'attente ou à un compte 467 ne prouve rien : à départager. 408 plus petits que la dette : débit du 401 ; si une écriture extournée crédite la même famille de charge que la dette et n'est pas prouvée être une autre facture : raison « 408 peut-être estimé pour cette facture », dette listée",
+   "piege": true
+  },
+  {
+   "cas": "La ligne du paiement manque dans la banque de N+1, ou son compte bancaire est écrit d'une autre façon (nom de la banque en N, identifiant du compte en N+1)",
+   "attendu": "même compte reconnu si l'entité n'a qu'un compte à cette banque ; sinon, ou ligne absente : dette listée « paiement non retrouvé », conduite « dette non réglée » : aucun débit du même montant ne devient une charge jusqu'au 31 mars",
+   "piege": true
+  },
+  {
+   "cas": "Facture de conciergerie : le paiement de janvier règle la dette de décembre, et la facture de janvier est du même montant",
+   "attendu": "la ligne, réglée au 401 ou candidate d'une dette non réglée, n'est jamais rapprochée d'une facture de N+1, la ligne au 401 n'est comptée ni dans les paiements sans facture, ni dans le reste attendu du 467 ; une candidate restée au 467 y est listée ; la ligne au 401, ou au compte de charge de la dette, est retirée avant les contrôles « déjà classé en charge » et « même montant ailleurs », qui fermeraient la famille ou refuseraient la facture de janvier",
+   "piege": true
+  },
+  {
+   "cas": "Choix de l'exploitant « dépense sans justificatif » sur la ligne qui règle la dette",
+   "attendu": "choix refusé comme pour toute charge déjà écrite ; débit du 401",
+   "piege": true
+  },
+  {
+   "cas": "Année fermée : journal, balance et cases de N, et première année tenue (aucun calcul de N-1 en base)",
+   "attendu": "identiques au centime ; la liste des dettes écrites est rangée à côté des cases, avec la même empreinte de calcul",
+   "piege": true
+  },
+  {
+   "cas": "Liste de N changée depuis le calcul de N+1, ou pendant ce calcul",
+   "attendu": "son empreinte est dans les sources de N+1 : journal refait au passage suivant ; changée pendant le calcul : rien n'est écrit",
+   "piege": true
+  },
+  {
+   "cas": "Facture payée l'année suivante mais pas écrite en dette (part privée, montant lu par reconnaissance de caractères, achat par carte)",
+   "attendu": "sort inchangé dans les deux années ; elle reste « à prouver » avec sa raison dans la liste des factures",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Liste des dettes de N illisible, ou calcul de N dit « à recalculer » : aucune ligne au 401 ; toute charge payée par la banque du 1er janvier au 31 mars reste ou devient « à prouver », raison : dettes de l'exercice précédent non lues ; le nombre de ces charges est rangé.",
+  "service_sature": "Lecture de la liste en échec : le journal de N+1 n'est pas écrit (lecture ratée), l'ancien reste, comme pour ses autres sources.",
+  "donnee_absente": "Calcul de N rangé avant ce lot, sans liste : même conduite que la liste illisible, jusqu'au prochain passage de N. Aucun calcul de N en base (première année tenue) : les dettes ne peuvent venir que de l'ouverture, réserve déjà posée ; journal inchangé."
+ },
+ "avis_avant_code": {
+  "relecteur": "agents aff28571e4ca05c27, a0104f91c724292d6, a04af49af5265f7bf et aedc1b9c92f463473 (« non » : dette écrite mais ligne pas déplacée, ligne reliée à une autre facture, paiement pas retrouvé, 408 regroupé, 401 d'un autre fournisseur ; corrigés), puis agent a4eef12caae51153c (« pro »)",
+  "verdict": "pro",
+  "avis": "Aucun grave. Deux ajouts demandés et intégrés avant l'enregistrement de la fiche : 408 plus petit que la dette, peut-être estimé, dit dans la raison ; ligne au compte de charge de la dette retirée des contrôles de la conciergerie. Priorité du cas 408 écrite."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots factures-etat-1 et -2 finis et relus « pro », base de celui-ci."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Le fil Planifier a donné B2 à ce fil ; le fil Refaire a répondu le 28/12 qu'il ne touche pas aux dettes de clôture ; journal-lmnp.js : fusion avec ses lots avant l'envoi."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Tout est déjà rangé en base ; une petite clé de plus lue par passage."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Compter deux fois, ou effacer une charge à tort : la ligne n'est déplacée que si la dette est écrite en N, au centime, avec une seule ligne possible, et l'écriture reste « à prouver »."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; la liste rangée à côté des cases n'est lue par aucun autre calcul."
+  }
+ }
+}
