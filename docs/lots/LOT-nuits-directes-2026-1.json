@@ -1,0 +1,133 @@
+{
+ "lot": "nuits-directes-2026-1",
+ "objet": "Séjours directs 2026 de Saint-Maurice déclarés à prouver ; clé de la part privée calculée ou en attente avec ses papiers",
+ "auteur": "fil Prouver les recettes et la TVA LMNP",
+ "relecteur": "agent a0446c820d4379793",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "5b36597bbe1f36588745fea4c3cb98722ba0b6d0",
+ "relu": "c8c9d6ecadb517741cc609c0ee727487f02807d3",
+ "rapport": "docs/lots/LOT-nuits-directes-2026-1-relecture.md",
+ "rapport_sha256": "d75e41eee7dcfb813b1ca68ac9d77c3e89f2d8294b0105e062fcaec209d8a9e3",
+ "refus": [],
+ "regles_comptables": "aucune : la clé (choix lmnp-cle-part-privee, nuits louées sur jours de l'année) et son calcul ne changent pas ; aucun compte, aucune écriture",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 76 : séjours directs 2026 de Saint-Maurice déclarés d'après les papiers trouvés, « à prouver », jamais « zéro séjour »",
+    "fait": true,
+    "preuve": "config/lmnp.json › nuits.directs 2026 ; tests/compta-lot-nuits-directes-2026-1.test.js, ND1 et ND2"
+   },
+   {
+    "demande": "Clé de la part privée 2026 calculée par le programme, ou « en attente » avec chaque papier manquant nommé, jamais une clé estimée",
+    "fait": true,
+    "preuve": "compta/preuves/cle-en-attente.js, rangé par api/_compta_journal_lmnp.js ; tests/compta-lot-nuits-directes-2026-1.test.js, ND3 à ND9 ; tests/compta-lotA77n-branchement.test.js"
+   },
+   {
+    "demande": "2025 inchangé : nuits, taxe de séjour, clé, journal, mêmes montants et statuts",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND2 : réglages 2025 identiques octet pour octet ; comparaison de l'ancien et du nouveau code par le relecteur"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Contrat signé : du 25 janvier 16 h au 28 février 2026 11 h",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND2 : vrais réglages, 34 nuits comptées ; ND3 : hors des nuits louées"
+   },
+   {
+    "cas": "Prolongation : du 1er mars au 7 mars 11 h ; l'article 2 écrit « 1er février », erreur relevée par mail et restée dans la version renvoyée",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND2 : six nuits du 1er au 6 mars, raison écrite"
+   },
+   {
+    "cas": "Nuit du 28 février au 1er mars : entre les deux contrats",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND2 : 41 nuits en tout, celle du 28 février absente ; ND3 : limite rangée"
+   },
+   {
+    "cas": "Paiement reçu fin juillet pour la nuit du 26 au 27, logement non écrit ; un voyageur partait le 26 à Saint-Maurice et à Arles",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND2 : raison « logement à prouver » ; Arles sans liste reste « contrats à fournir »"
+   },
+   {
+    "cas": "Note du bien : réponse du 08/12/2026 « pas de location en direct en 2026 », contredite par les contrats",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, config/lmnp.json, note du bien corrigée ; à dire à l'utilisateur dans le compte rendu"
+   },
+   {
+    "cas": "Séjour direct sur une nuit déjà vendue par une plateforme",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, tests/compta-lotA25.test.js « séjours directs déclarés » ; vérifié aussi sur les vrais exports : aucune des nuits déclarées n'est vendue par Booking ou Airbnb"
+   },
+   {
+    "cas": "Séjour direct à cheval sur deux années, rangé sous une seule",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND1 : nuit du 1er janvier comptée dans la bonne année, année sans liste = null"
+   },
+   {
+    "cas": "Année sans liste (Arles, Courbevoie 2026) ; liste vide écrite",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND1 et ND2 : null sans liste, 0 avec liste vide"
+   },
+   {
+    "cas": "Il ne manque que des papiers : relevés fiscaux annuels, relevés Booking de décembre et janvier, export Airbnb de janvier",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND3 : « en-attente », six papiers, une fois chacun"
+   },
+   {
+    "cas": "Un texte « à fournir » qui n'est pas un papier manquant : lignes à vérifier, écart avec le relevé, deux lignes, fichier illisible, mois non arrêté, année des séjours directs pas déclarée",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND4, ND5, ND6 : « a-prouver » ; ND7 : année pas déclarée"
+   },
+   {
+    "cas": "Réservation douteuse (statut inconnu, nuits différentes des dates), dates impossibles, nuit louée deux fois, mois trop plein : vus dans les mois, pas dans aVerifier du bien",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND6 : statut inconnu, nuits différentes, nuit louée deux fois, dates impossibles, par la vraie jeuNuits"
+   },
+   {
+    "cas": "Jeu des nuits absent, bien absent, ou jeu d'avant la déclaration 2026 (robots passés dans le mauvais ordre)",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND7 : jeu absent, bien absent, jeu d'avant la déclaration"
+   },
+   {
+    "cas": "Séjour Airbnb du 2 décembre 2026 à février 2027",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND8 : limite dite, puis « a-prouver » quand le relevé 2026 arrive"
+   },
+   {
+    "cas": "Abritel réglé pour ce bien mais aucun séjour lu en 2026 : son relevé annuel peut n'avoir aucune ligne du bien",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND3 : « avec la ligne du bien, ou sans ligne si rien n'y a été loué »"
+   },
+   {
+    "cas": "Relevé fiscal annuel déjà reçu (pièce « annuel » de cette plateforme dans entrees.pieces du jeu) mais sans ligne lue pour ce bien, toute plateforme",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND5 : trois plateformes, « reçu : aucune ligne lue »"
+   },
+   {
+    "cas": "Booking : mois lu sans ligne du bien, dont le texte finit par « relevé fiscal annuel Booking AAAA » ; textes composés de plusieurs morceaux",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND4 et ND5 : mois sans ligne ramené au relevé annuel, mois illisible, vide ou pas facturé = « a-prouver »"
+   },
+   {
+    "cas": "Tous les papiers arrivés et égaux",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND9 : clé basse et clé haute calculées"
+   },
+   {
+    "cas": "Taxe de séjour 2026",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-directes-2026-1.test.js, ND2 : 2026 trois séjours « a-prouver », 2025 un seul"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lot-nuits-directes-2026-1.test.js, ND5 et ND7 : relevé ou jeu illisible = « a-prouver »",
+   "service_sature": "aucune lecture ajoutée ; chemin en place, déjà essayé (tests/compta-lotA77n.test.js)",
+   "donnee_absente": "tests/compta-lot-nuits-directes-2026-1.test.js, ND3 : papier absent nommé, clé nulle"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot, puis un passage 2026",
+  "controle_en_ligne": "Après la mise en ligne, sans rien modifier : « Comptes intermédiaires » 2026 puis « Classement » 2026 ; base-journal-lmnp:2026 › part_privee.cles dit Saint-Maurice « en-attente » avec ses papiers ; nuits directes 41 à prouver."
+ }
+}

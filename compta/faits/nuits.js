@@ -200,9 +200,11 @@ export function jeuNuits(an, entrees, config, maintenant) {
       const p = cv && cleBien && cv.premier[cleBien] ? Number(cv.premier[cleBien].slice(5, 7)) : 13;
       const moisDebut = debutProuve ? (cv && cv.precedente ? 1 : 2) : Math.max(2, p);
       const erreur = !ab ? 'export Abritel « Revenus » de l\'exercice rangé en faits (robot « Comptes intermédiaires »)' : !cleBien ? 'n° de propriété Abritel du bien absent de config/intermediaires.json' : cv && cv.ecart === null ? 'écart arrivée → paiement Abritel non mesurable (aucune ligne positive datée) : à prouver' : null;
-      sources.push(prouver({ type: 'abritel', nom: 'export Abritel « Revenus » (faits)', erreur: !!erreur, ecart: cv ? cv.ecart : null, paiementMax: cv ? cv.paiementMax : null, moisDebut,
+      const s = prouver({ type: 'abritel', nom: 'export Abritel « Revenus » (faits)', erreur: !!erreur, ecart: cv ? cv.ecart : null, paiementMax: cv ? cv.paiementMax : null, moisDebut,
         aFournir: (/** @type {number} */ mois) => erreur || (mois < moisDebut ? (debutProuve ? 'export Abritel « Revenus » de l\'année précédente (séjours arrivés en décembre)' : 'début de l\'export Abritel non prouvé (totaux différents du FEC ou non comparés) : export Abritel de l\'année précédente, ou totaux égaux au FEC')
-          : `export Abritel avec un paiement daté après le ${fr(plus(finDuMois(an, mois), Math.max(0, /** @type {number} */ (cv && cv.ecart))))}`) }, 'abritel', 'Abritel', abS, !!ab, (r) => memeBien(regles.codes_postaux[r], b.id)));
+          : `export Abritel avec un paiement daté après le ${fr(plus(finDuMois(an, mois), Math.max(0, /** @type {number} */ (cv && cv.ecart))))}`) }, 'abritel', 'Abritel', abS, !!ab, (r) => memeBien(regles.codes_postaux[r], b.id));
+      // lot nuits-directes-2026-1 : dès 2026 aucun fichier du cabinet à égaler ; début pas prouvé = le relevé fiscal annuel juge l'année
+      sources.push(entrees.releves_mois && !erreur && !debutProuve && s.aFournirAnnuel ? { ...s, aFournir: s.aFournirAnnuel } : s);
     }
     // ---- Airbnb ----
     const aiS = ai ? ai.sejours.filter((s) => memeBien(s.bien, b.id)) : [];

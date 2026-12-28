@@ -745,11 +745,28 @@
        "depart": "2025-08-21",
        "raison": "séjour payé en direct : reçu en banque le 20/08, aucune pièce ne prouve ses dates ni ses nuits"
       }
+     ],
+     "2026": [
+      {
+       "arrivee": "2026-01-25",
+       "depart": "2026-02-28",
+       "raison": "contrat de location signé (mail du 23/01/2026) : arrivée le 25/01 à 16 h, départ le 28/02 à 11 h, plus de trente nuits ; le paiement n'est pas encore relié en entier"
+      },
+      {
+       "arrivee": "2026-03-01",
+       "depart": "2026-03-07",
+       "raison": "contrat de prolongation (mail du 11/02/2026) : du 01/03 au 07/03 à 11 h ; son article 2 écrit 1er février, erreur relevée par mail ; la nuit du 28/02 au 01/03 n'est dans aucun contrat"
+      },
+      {
+       "arrivee": "2026-07-26",
+       "depart": "2026-07-27",
+       "raison": "nuit de plus payée en direct (reçu en banque le 27/07/2026) : logement à prouver, Saint-Maurice ou Arles, aucun papier ne le dit"
+      }
      ]
     },
-    "_directs": "Lot A25 (22/12/2026) : séjours loués sans plateforme, par année. Seul encaissement direct d'un voyageur trouvé pour ce bien dans le journal de banque 2025 (encaissements des douze mois lus le 22/12/2026) ; deux remises de chèques (2 janvier et 16 décembre) restent sans pièce. Nuits « à prouver » tant qu'aucune pièce ne donne les dates : jamais dans le total, seulement dans la clé haute (compta/preuves/part-privee.js). Année absente ici = séjours directs non déclarés, bien « à compléter ».",
+    "_directs": "Lot A25 (22/12/2026) : séjours loués sans plateforme, par année. Seul encaissement direct d'un voyageur trouvé pour ce bien dans le journal de banque 2025 (encaissements des douze mois lus le 22/12/2026) ; deux remises de chèques (2 janvier et 16 décembre) restent sans pièce. Nuits « à prouver » tant qu'aucune pièce ne donne les dates : jamais dans le total, seulement dans la clé haute (compta/preuves/part-privee.js). Année absente ici = séjours directs non déclarés, bien « à compléter ». Lot nuits-directes-2026-1 (28/12/2026) : 2026 d'après les contrats trouvés dans les mails et les encaissements de 2026.",
     "aVerifier": "export Airbnb recoupé seulement en janvier 2026 (rapport mensuel Airbnb) ; à recouper pour les autres mois (rapports mensuels Airbnb ou versements Airbnb sur le compte)",
-    "note": "6526564 = Saint-Maurice (colonne City des relevés Booking). Franck, 08/12/2026 : pas d'Abritel ni de location en direct en 2026 (« s'il n'y a rien d'écrit, ça doit être le cas ») ; logement loué en moyenne durée du 02/12/2026 à février 2027 (HMNTAH3WDR, Airbnb)."
+    "note": "6526564 = Saint-Maurice (colonne City des relevés Booking). Franck, 08/12/2026 : pas d'Abritel ni de location en direct en 2026 (« s'il n'y a rien d'écrit, ça doit être le cas ») ; pour la location en direct, deux contrats de 2026 trouvés le 28/12/2026 disent le contraire : le document gagne (nuits.directs) ; logement loué en moyenne durée du 02/12/2026 à février 2027 (HMNTAH3WDR, Airbnb)."
    },
    "prets": [
     {

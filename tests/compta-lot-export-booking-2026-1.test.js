@@ -92,7 +92,10 @@ test('TVA, devise, taux, type, date, montant, numéro, ligne coupée : fichier r
 const CFG = (/** @type {number} */ an) => configTaxeTva(undefined, undefined, undefined, undefined, an);
 test('vraie configuration : source de l\'export absente avant 2026 et sans année, reste identique ; nom du fichier reconnu, récapitulatif mensuel non', () => {
   const export26 = CFG(2026).pieces.sources.filter((/** @type {any} */ s) => s.sorte === 'export-booking'); assert.equal(export26.length, 1); assert.ok(LECTEUR_TAXE.sortes.includes('export-booking')); assert.equal(LECTEUR_TAXE.versionDe('export-booking'), 'export-booking-v1');
-  const sans = CFG(2026); sans.pieces = { sources: sans.pieces.sources.filter((/** @type {any} */ s) => s !== export26[0]) }; for (const c of [CFG(2025), CFG(2024), configTaxeTva()]) assert.deepEqual(c, sans);
+  const sans = CFG(2026); sans.pieces = { sources: sans.pieces.sources.filter((/** @type {any} */ s) => s !== export26[0]) }; 
+  // séjours directs : une liste par année, contrôlés à part (lot nuits-directes-2026-1)
+  const horsDirects = (/** @type {any} */ c) => ({ ...c, biens: c.biens.map((/** @type {any} */ b) => { const { directs: _d, ...n } = b.nuits || {}; return { ...b, nuits: n }; }) });
+  for (const c of [CFG(2025), CFG(2024), configTaxeTva()]) assert.deepEqual(horsDirects(c), horsDirects(sans));
   const re = new RegExp(avecAnnee(export26[0].motif, 2026)); for (const n of ['Booking - Relevé de versements 2026 (export 2026-12-08).csv', 'Booking - Relevé de versements 2026.csv', 'Booking - Relevé de versements 2026 (1).csv']) assert.ok(re.test(n), n);
   for (const n of ['Booking - Relevé de versements 2025 (export 2026-12-08).csv', '2026-05 - Booking - Récapitulatif des versements - x.csv', 'Booking - Relevé de versements 2026.pdf']) assert.ok(!re.test(n), n);
 });
