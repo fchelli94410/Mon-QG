@@ -2,13 +2,13 @@
  "lot": "dette-reglee-2",
  "objet": "LMNP : le paiement solde la dette fournisseur de l'exercice précédent, jamais une seconde charge",
  "auteur": "fil Prouver dépenses et recettes LMNP 2026",
- "relecteur": "agent a3565f0e7eab7c19e (relecture 2, tout le lot)",
+ "relecteur": "agent a3565f0e7eab7c19e (tout le lot) et a83862d0aa919bd98 (réunion)",
  "verdict": "pro",
  "graves": 0,
  "base": "b6960278b16bf073705d566dd7a93bce92300698",
- "relu": "6c5f9598126ec6afc9f831b3c907a4d158c99116",
+ "relu": "75368f252ec5a9904d393137a440b5bfe96613d3",
  "rapport": "docs/lots/LOT-dette-reglee-2-relecture.md",
- "rapport_sha256": "e86c4ea1c447ce4ac8a57b1b4a395fba53eb79cfc9efe6382c099bb6496a5ebe",
+ "rapport_sha256": "239ab3853137b200599abc5adf9d870bc79167a8d7e4779f2117cd45da07e173",
  "refus": [
   {
    "relecteur": "agent a86d7763189554e99",
@@ -117,7 +117,7 @@
    {
     "cas": "Plusieurs dettes payées et un seul 408, trop petit pour toutes",
     "fait": true,
-    "preuve": "tests/dette-reglee-2.test.js : « seconde relecture : un 408 ne répond qu'une fois » et « garde-fous », verts"
+    "preuve": "tests/dette-reglee-2.test.js : « seconde relecture : un 408 ne répond qu'une fois » et « garde-fous » et « causes rangées », verts"
    },
    {
     "cas": "Une dette payée par une ligne sûre et une dette au paiement non sûr (non retrouvé, double, rejeté, autre pièce) face au même 408",
