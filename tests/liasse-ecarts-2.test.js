@@ -4,9 +4,10 @@
 // Journal, grand livre, plaquette et pièce inventés ; comptes écrits par préfixe PCG (montants inventés, en centimes).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { casesEntite, causeEcartCase, justeParDocument, VERSION_LIASSE_ENTITE, REGLES_ENTITE, RAISON_A_PRESENTER } from '../compta/faits/liasse-entite.js';
+import { casesEntite, causeEcartCase, causeEcart125, causeEcart146, justeParDocument, VERSION_LIASSE_ENTITE, REGLES_ENTITE, RAISON_A_PRESENTER } from '../compta/faits/liasse-entite.js';
 import { comparer } from '../compta/faits/journal-entite.js';
 import { centimesIS } from '../api/_liasse_is.js';
+import { centimesValeurAjoutee } from '../compta/faits/valeur-ajoutee.js';
 import { LIASSE_IS } from '../api/_config.js';
 import { LIASSE_CASES } from '../compta/faits/liasse-cases.js';
 import { IDS_DEFICITS } from '../compta/faits/deficits-entite.js';
@@ -68,7 +69,7 @@ const docJuste = (/** @type {any} */ r, /** @type {string} */ id) => {
 
 test('ec2-0 : version de la liasse montée à 37', () => {
   assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-37');
-  assert.match(RAISON_A_PRESENTER(AN), /présumés erronés/); assert.match(RAISON_A_PRESENTER(AN), /PCG art\. 122-6/); assert.match(RAISON_A_PRESENTER(AN), /correction-erreur-fiscale/);
+  assert.match(RAISON_A_PRESENTER(AN), /présumés erronés/); assert.match(RAISON_A_PRESENTER(AN), /PCG art\. 122-6/); assert.match(RAISON_A_PRESENTER(AN), /CGI art\. 38-4 bis/);
   assert.match(RAISON_A_PRESENTER(AN), new RegExp(`écarts ${AN}`));
 });
 
@@ -212,4 +213,74 @@ test('ec2-14 (B6) : chercherLiasseEntite recopie le champ avertissement sur la l
   assert.equal(l(E('125')).avertissement, r.cases[E('125')].avertissement);
   assert.equal(l(E('146')).avertissement, undefined);
   assert.deepEqual(v.enPlus.compteur.avertissements, r.compteur.avertissements);
+});
+
+// ---------- causes du 2033-E, fonctions seules (chaque condition fermée isolée) ----------
+const VAR = LIASSE_IS.valeur_ajoutee;
+/** entrée inventée de causeEcart125 / causeEcart146 : 242 = loyer listé (sans écart) + frais 6227 expliqués ; o modifie la base */
+function entree(/** @type {any} */ o = {}) {
+  const balance = { '6132': b(60000, 0), '6227': b(300, 0), ...(o.balance || {}) }; // inventé
+  const comptes = Object.fromEntries(Object.entries(balance).map(([n, x]) => [n, { debit: x.debit, credit: x.credit }]));
+  const va = centimesValeurAjoutee(comptes, VAR);
+  if (o.va) o.va(va);
+  const lignes = [{ gl: '6132', appli: ['6132'], gl_solde: 60000, appli_solde: 60000, statut: 'prouve' }, { gl: '6227', appli: ['6227'], gl_solde: 0, appli_solde: 300, statut: 'prouve' }, ...(o.lignes || [])]; // inventé
+  if (o.ligne) for (const l of lignes) if (o.ligne[l.gl]) Object.assign(l, o.ligne[l.gl]);
+  const k242 = { cause: 'ecarts-des-comptes', raison: 'r242', statuts_lignes: lignes.filter((l) => l.gl !== 'hors').map((l) => ({ compte: l.gl, statut: l.statut })), gl_centimes: 60000, ecart_centimes: 300, ...(o.k242 || {}) }; // inventé
+  const cases = { [E('125')]: { statut: 'ecart', imprime: 0, appli: 3, cause: null }, [B('242')]: { statut: 'ecart', cause: 'ecarts-des-comptes', raison: 'r242' }, [E('146')]: { statut: 'ecart', imprime: 0, appli: 600, cause: null }, ...(o.cases || {}) }; // inventé
+  return { cases, causesGardees: new Map([[B('242'), k242]]), journal: { comparaison: { lignes } }, balance, comptes, va, VAR, loyers: { lus: new Set(o.lus || ['6132']) } };
+}
+test('ec2-15 (A2, MOYEN 3) : chaque condition de 125 isolée : contributeur hors 242, compte du grand livre ou de l\'appli hors 125, loyer en écart, ligne mêlée', () => {
+  const k = /** @type {any} */ (causeEcart125(entree()));
+  assert.deepEqual([k.cause, k.raison, k.gl_centimes, k.ecart_centimes], ['ecarts-des-comptes', 'même cause que 2033-B 242 hors loyers listés ; r242', 0, 300]);
+  assert.deepEqual(k.statuts_lignes, [{ compte: '6227', statut: 'prouve' }]);
+  // contributeur de 125 absent des lignes de 242 (écart rendu cohérent : seul le compte des contributeurs refuse)
+  assert.equal(causeEcart125(entree({ balance: { '6228': b(100, 0) }, k242: { ecart_centimes: 400 } })), null); // inventé
+  assert.ok(causeEcart125(entree({ balance: { '6228': b(100, 0) }, k242: { ecart_centimes: 400 }, lignes: [{ gl: '6228', appli: ['6228'], gl_solde: 0, appli_solde: 100, statut: 'prouve' }] }))); // inventé
+  // compte du grand livre de la ligne hors 125 (préfixe 6061)
+  assert.equal(causeEcart125(entree({ ligne: { '6227': { gl: '6061' } } })), null);
+  // compte de l'appli hors 125 dans une ligne de 242 (préfixe 6061, qui va en 121)
+  assert.equal(causeEcart125(entree({ balance: { '6061': b(100, 0) }, ligne: { '6227': { appli: ['6061', '6227'] } } })), null); // inventé
+  // ligne de loyer en écart (grand livre de 242 rendu cohérent)
+  assert.equal(causeEcart125(entree({ ligne: { '6132': { gl_solde: 59000 } }, k242: { gl_centimes: 59000 } })), null); // inventé
+  assert.ok(causeEcart125(entree({ k242: { gl_centimes: 60000 } })));
+  // ligne qui mêle loyer et frais
+  assert.equal(causeEcart125(entree({ ligne: { '6132': { appli: ['6132', '6227'] } } })), null);
+  // loyer lu absent des lignes de 242
+  assert.equal(causeEcart125(entree({ lus: ['6132', '6133'], balance: { '6133': b(100, 0) } })), null); // inventé
+  // écart de 242 nul, grand livre de 242 illisible, 242 sans cause gardée, 125 déjà causée ou imprimé illisible
+  assert.equal(causeEcart125(entree({ k242: { ecart_centimes: 0 } })), null);
+  assert.equal(causeEcart125(entree({ k242: { gl_centimes: null } })), null);
+  assert.equal(causeEcart125(entree({ cases: { [B('242')]: { statut: 'ecart', cause: null, raison: 'x' } } })), null);
+  assert.equal(causeEcart125(entree({ cases: { [E('125')]: { statut: 'ecart', imprime: null, appli: 3 } } })), null);
+  assert.equal(causeEcart125(/** @type {any} */ ({ cases: null })), null);
+});
+test('ec2-16 (A3, MOYEN 3) : chaque condition de 146 isolée : imprimé non nul, autre contributeur, somme différente, ligne non « prouve » ou absente', () => {
+  const k = /** @type {any} */ (causeEcart146(entree()));
+  assert.equal(k.cause, 'loyer-hors-plaquette'); assert.deepEqual(k.statuts_lignes, [{ compte: '6132', statut: 'prouve' }]);
+  assert.equal(justeParDocument(k), false);
+  // imprimé non nul (centimes de 146 rendus cohérents : seul l'imprimé refuse)
+  assert.equal(causeEcart146(entree({ cases: { [E('146')]: { statut: 'ecart', imprime: 1, appli: 601 } }, va: (/** @type {any} */ v) => { v.cases['146'] += 100; } })), null); // inventé
+  // un autre contributeur compté par centimesValeurAjoutee
+  assert.equal(causeEcart146(entree({ va: (/** @type {any} */ v) => { v.contributeurs['146'] = 2; } })), null);
+  // écart différent de la somme des soldes des loyers
+  assert.equal(causeEcart146(entree({ va: (/** @type {any} */ v) => { v.cases['146'] += 1; } })), null);
+  assert.equal(causeEcart146(entree({ ligne: { '6132': { statut: 'a-prouver' } } })), null);
+  assert.equal(causeEcart146(entree({ ligne: { '6132': { appli: [] } } })), null);
+  assert.equal(causeEcart146(entree({ lus: [] })), null);
+  assert.equal(causeEcart146(/** @type {any} */ ({ cases: null })), null);
+});
+test('ec2-17 : tableau 2033-E non à fournir appliqué : 125 (« comparees ») causée et juste avec avertissement, champ non_a_fournir gardé ; aucune autre case du tableau touchée', async () => {
+  const { VERSIONS } = await import('../compta/faits/pieces-entite.js');
+  const piece = (/** @type {any} */ o = {}) => ({ capital: 100000, parts: 100, associes: [{ forme: 'physique', nom: 'Jean DUPONT', parts: 100 }], ...o }); // inventé
+  const jur = { version_code: VERSIONS.jur, attestation: piece(), statuts: piece({ droits_egaux: 'oui', periode_civile: 'oui' }), a_prouver: [] };
+  const ouv = { source: `ouverture-${AN}`, origine: 'ouverture', date: `${AN}-01-01`, lignes: [L('512', 100000, 0), L('1013', 0, 100000)] }; // inventé
+  const re = { ...RE(), non_a_fournir: REGLES_ENTITE.non_a_fournir };
+  const o = (/** @type {boolean} */ sans) => casesEntite({ an: AN, cfg: CFG(), journal: journal({ ecritures: [ouv, ...ODS()] }), liasse: plaquette({ ...PL, [B('218')]: 1500 }), regles: LIASSE_IS, entite: ENT, pieces: PIECES, reglesEntite: re, jur, ...(sans ? { regleDocument: false } : {}) }); // inventé
+  const r = o(false), s = o(true);
+  assert.equal(r.non_a_fournir.applique, true, r.non_a_fournir.raison);
+  const x = r.cases[E('125')];
+  assert.equal(x.non_a_fournir, true); assert.equal(x.cause, 'ecarts-des-comptes'); docJuste(r, E('125'));
+  assert.equal(s.cases[E('125')].statut, 'ecart'); assert.equal(s.cases[E('125')].cause, 'ecarts-des-comptes');
+  for (const lc of LIASSE_CASES.cases.filter((y) => y.formulaire === '2033-E' && y.case !== '125')) assert.deepEqual(r.cases[E(lc.case)], s.cases[E(lc.case)], lc.case);
+  assert.equal(r.cases[E('146')].cause, null);
 });
