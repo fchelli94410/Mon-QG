@@ -41,7 +41,7 @@ test('C2-3a2-2 : impot : centimes null, a-prouver ; raison selon 352 / 354 ; com
   assert.deepEqual([r.impot.centimes, r.impot.statut], [null, 'a-prouver']); assert.match(r.impot.raison, /résultat fiscal à prouver/);
   assert.deepEqual(r.impot.compte_444, { compte: '444000', centimes: 0, statut: 'a-prouver', raison: '1 ligne(s) à prouver au compte' });
   const juste = { '2033-B|352': { statut: 'juste' }, '2033-B|354': { statut: 'juste' } };
-  assert.match(statutImpot(juste, CFG, JOURNAL).raison, /lot C2-3b/); assert.equal(statutImpot(juste, CFG, JOURNAL).centimes, null);
+  assert.match(statutImpot(juste, CFG, JOURNAL).raison, /impôt jamais juste tant que/); assert.equal(statutImpot(juste, CFG, JOURNAL).centimes, null);
   assert.match(statutImpot({ ...juste, '2033-B|354': { statut: 'a-prouver' } }, CFG, JOURNAL).raison, /résultat fiscal à prouver/);
   const ok = run([], null, { journal: { ...JOURNAL, balance: { ...JOURNAL.balance, '444000': b(0, 0) } } });
   assert.deepEqual([ok.impot.compte_444.statut, ok.impot.compte_444.raison], ['prouve', null]);
@@ -68,7 +68,8 @@ test('C2-3a2-4 : serveur : enPlus.impot rendu (euros du compte d\'IS), périmé 
   assert.deepEqual([c.enPlus.impot.statut, c.enPlus.impot.euros, c.enPlus.impot.compte_444.euros, 'perime' in c.enPlus.impot], ['a-prouver', null, 0, false]);
   const j2 = { ...JOURNAL, statuts: [{ quoi: 'x', statut: 'prouve' }] }, k2 = cleJeu('journal-chelsy', AN, j2);
   await faits.ajouter([[k2, j2], [cleFin('journal-chelsy', AN, new Date('2026-01-04T00:00:00Z')), { jeu: k2 }]]);
-  assert.equal((await chercherLiasseEntite(AN, 'CHELSY', {}, '', faits)).enPlus.impot.perime, true);
+  const per = (await chercherLiasseEntite(AN, 'CHELSY', {}, '', faits)).enPlus.impot;
+  assert.deepEqual([per.perime, per.montants, per.partiel], [true, null, null]); // lot is-cadre-c-1 : montants d'un jeu périmé jamais rendus
   const f2 = creerFaits(stockageMemoire()), vieux = { version_code: 'liasse-entite-5', sources: { journal: null, liasse: null }, cases: {}, compteur: {} }, kv = cleJeu('liasse-appli-chelsy', AN, vieux);
   await f2.ajouter([[kv, vieux], [cleFin('liasse-appli-chelsy', AN, t), { jeu: kv }]]);
   const o = await chercherLiasseEntite(AN, 'CHELSY', {}, '', f2);

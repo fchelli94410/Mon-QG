@@ -846,6 +846,19 @@
       "relecteur": "agent a04ec65bbb74ef1c7",
       "rapport": "docs/lots/LOT-deficits-is-1-regle.md",
       "auteur": "fil Claude « Refaire l'appli compta de zéro »"
+    },
+    {
+      "id": "is-cadre-c",
+      "date": "2026-12-28",
+      "choix": "Liasse des sociétés à l'IS, 2065 cadre C et impôt sur les sociétés : bénéfice = case 370 de la 2033-B, déficit = case 372, reprises telles quelles, jamais recalculées. Bénéfice à 15 % = le plus petit de la case 370 et du plafond de l'article 219 I-b ramené à la durée de l'exercice (mois sur 12, jours restants sur 30), le reste au taux normal, seulement quand chiffre d'affaires, durée de l'exercice, groupe, capital libéré et détention sont tous lus sur pièce ; une condition lue non remplie = tout au taux normal ; sinon les deux cases restent sans montant et l'impôt est donné en deux montants, avec et sans taux réduit, à prouver. Intégration fiscale lue : non géré, sans montant. Bénéfice nul établi par la borne haute du résultat fiscal : les deux cases à 0, à prouver tant que le résultat exact l'est. Plus-values et exonérations : reprises de leur case de la 2033-C ou de la 2033-B ; sinon à prouver, pièce nommée. Aucun 0 sans preuve : un résultat partiel négatif ou nul ne donne pas d'impôt.",
+      "source": "Notice 2065-SD 2026 (DGFiP), récapitulation des éléments d'imposition, cadre C ; CGI art. 219 I et I-b, 209 I ; BOI-IS-LIQ-20-10 § 40, 50, 120 à 150 ; BOI-IS-LIQ-20-20 § 20, 50, 60",
+      "date_texte": "2026-01-28",
+      "passage": "« Le résultat fiscal doit être ventilé en fonction des différents taux applicables à l'entreprise (BOI-IS-LIQ). »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a26c11d3c00a10360",
+      "rapport": "docs/lots/LOT-is-cadre-c-1-regle.md",
+      "auteur": "fil Claude « Prouver dépenses et recettes LMNP 2026 »"
     }
   ]
 }
