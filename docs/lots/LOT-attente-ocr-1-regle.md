@@ -1,6 +1,6 @@
 Verdict : pro
 
-Choix lmnp-montant-ocr-banque : pro (expert-comptable, agent a91aa522d028afd50)
+Choix lmnp-montant-ocr-banque : pro (expert-comptable, expert-comptable indépendant (agent a91aa522d028afd50))
 
 Relecture de la règle comptable, avant le code (28/12/2026), par un agent distinct de l'auteur et du relecteur du code. Texte seulement, aucune donnée réelle.
 
