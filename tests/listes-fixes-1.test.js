@@ -45,6 +45,7 @@ test('chaque sujet retiré reste dit par une raison précise et bloquante (liste
   assert.match(src('part-privee-controle.js'), /new Set\(\['amortissement-non-reparti'/, 'listes-fixes-1 : part privée des amortissements dite');
   assert.match(src('journal-gerants.js'), /\n {2}incomplet\('(?:[^'\\]|\\.)*impayés \(411\) et avances \(487\) au 31\/12 non constatés/, 'listes-fixes-1 : 411 et 487 des gérants dits sans condition');
   assert.match(src('journal-fin-annee.js'), /incomplet\(fs\[0\], c\)/, 'produits constatés d\'avance des plateformes dits');
+  assert.match(src('journal-lmnp.js'), /const estDette = \(\/\*\* @type \{string\} \*\/ c\) => \/\^\(4\|/, 'listes-fixes-1 : tout à-nouveau de classe 4 (487 compris) non soldé = dettes-ou-creances-ouvertes');
 });
 
 test('le juge refuse toujours le journal : liste de fin d\'année vide mais familles incomplètes', () => {
