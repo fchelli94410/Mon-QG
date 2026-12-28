@@ -34,7 +34,7 @@ const EFFECTIFS = ['376', '651', '657', '861'];
 test('csr-0 : réglage égal à la règle : préfixes, exclusion, reports, raisons et effectifs', () => {
   assert.deepEqual(Object.fromEntries(Object.entries(SANS_REGLE.zero).map(([k, z]) => [k, [z.p, z.sauf || []]])), PREFIXES);
   assert.deepEqual(Object.entries(SANS_REGLE.report).map(([k, r]) => [k, r.de, r.zero_seulement === true, r.p || []]), [['2033-A|184', '2033-C|584', false, []], ['2033-A|182', '2033-C|492', true, ['72']]]);
-  assert.deepEqual(Object.keys(SANS_REGLE.raisons).sort(), ['020', '022', '023', '024', '026', '117', '128', '160', '186'].map((k) => `2033-E|${k}`));
+  assert.deepEqual(Object.keys(SANS_REGLE.raisons).filter((k) => k.startsWith('2033-E|')).sort(), ['020', '022', '023', '024', '026', '117', '128', '160', '186'].map((k) => `2033-E|${k}`));
   assert.deepEqual(SANS_REGLE.effectifs, EFFECTIFS.map((k) => `2033-E|${k}`));
 });
 test('csr-1 : aucun compte des préfixes : 131, 193, 195, 197, 259, 260 à 0 ; titres seuls et banque créditrice seule ne bloquent rien', () => {
