@@ -1,0 +1,109 @@
+{
+ "lot": "pme-ca-libere-1",
+ "demande": [
+  "Reprendre le lot « chiffre d'affaires et groupe » du taux réduit de l'impôt, deux fois refusé, chaque raison des refus traitée",
+  "Capital libéré : trouver si la pièce manque ou si c'est le branchement, et corriger",
+  "Ce qui n'est pas prouvé reste « à prouver » avec le nom de la pièce qui manque"
+ ],
+ "existant": "Règle refaire-zero/pme-ca-libere/regle-v2.md, « pro » par un expert neuf. compta/faits/pme.js juge capital libéré et détention sur l'attestation signée et les statuts ; chiffre d'affaires et groupe y sont « à prouver » en dur. Constat en base : la pièce du capital est lue ; le contrôle refuse le solde de capital car il est « repris-n-1 ». Raisons des refus d'avant : (1) réserve des statuts sur les bénéfices : hors lot, lecteur inchangé, sans effet car le statut global ne peut pas devenir « lue » ; (2) l'absence de titres au journal ne prouve rien : groupe jamais déduit ; (3) Conseil d'État n° 481538, sociétés liées ou partenaires, intégrées ou non : dit dans la raison du groupe ; (4) 2065 vide : jamais lue ; (5) titres et option d'intégration : pièce positive nommée ; (6) durée exigée avant « lue » et avant « non remplie », centimes, seuil en réglage, version montée : fait ; (7) premier exercice sans à-nouveaux : à prouver ; (8) garde des jeux des SCI : sans objet, aucun titre lu.",
+ "preuve_de_fin": "Tests sur données inventées pour chaque cas ; suite complète à 0 échec ; en ligne, après le prochain Classement 2025 de la société dont les pièces sont rangées : conditions chiffre d'affaires, capital libéré et détention « lue », groupe « à prouver » avec la pièce nommée, statut global à prouver, aucune case ni écriture d'impôt nouvelle.",
+ "cas_reels": [
+  {
+   "cas": "Société A : attestation et statuts rangés, capital et case 120 repris des comptes N-1, ventes, services et autres produits justes à 0",
+   "attendu": "Chiffre d'affaires, capital et détention « lue », durée de 12 mois ; groupe et global à prouver ; case 120 toujours reprise, jamais juste",
+   "piege": true
+  },
+  {
+   "cas": "Société B : attestation et statuts non rangés, produits à prouver",
+   "attendu": "Tout à prouver, raisons qui nomment les pièces ; durée non lue",
+   "piege": true
+  },
+  {
+   "cas": "Chiffre d'affaires au seuil exact ; un centime au-dessus",
+   "attendu": "Lue ; non remplie",
+   "piege": true
+  },
+  {
+   "cas": "Ventes sous le seuil mais au-dessus avec les autres produits",
+   "attendu": "À prouver : les autres produits ne sont peut-être pas du chiffre d'affaires",
+   "piege": true
+  },
+  {
+   "cas": "Une des quatre cases à prouver, reprise, en écart ou illisible ; une case négative",
+   "attendu": "À prouver, case nommée",
+   "piege": true
+  },
+  {
+   "cas": "Durée non lue : statuts sans année civile, pas d'à-nouveaux, attestation absente",
+   "attendu": "Ni lue ni non remplie : à prouver ; durée nulle",
+   "piege": true
+  },
+  {
+   "cas": "Exercice hors des années vérifiées du réglage",
+   "attendu": "Chiffre d'affaires à prouver, règle nommée",
+   "piege": true
+  },
+  {
+   "cas": "Capital repris différent de l'attestation d'un euro ou d'un centime",
+   "attendu": "Capital à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Mouvement de l'exercice sur un compte de capital, même tout prouvé",
+   "attendu": "Capital à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Compte de capital non appelé ou non versé repris des comptes N-1, solde nul ou non",
+   "attendu": "Capital à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Tout est lu, aucun titre au journal",
+   "attendu": "Groupe et statut global restent à prouver ; la raison nomme sociétés liées, partenaires et option d'intégration",
+   "piege": true
+  },
+  {
+   "cas": "Durée lue transmise au cadre C, bénéfice positif, groupe à prouver",
+   "attendu": "Cases du bénéfice toujours sans montant ; réserve de durée retirée des deux montants d'impôt ; réserve de groupe gardée",
+   "piege": true
+  },
+  {
+   "cas": "Chiffre d'affaires non rempli, bénéfice positif",
+   "attendu": "Tout au taux normal, réserve d'intégration fiscale gardée",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Attestation, statuts ou case illisibles : la condition reste à prouver, raison nommée.",
+  "service_sature": "Aucun appel réseau ajouté : fonctions pures ; si la base ne répond pas, le rangement de la liasse refuse comme aujourd'hui.",
+  "donnee_absente": "Pièce, journal, montant ou seuil absent : à prouver ou erreur qui nomme la règle, jamais une condition supposée remplie."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ab73bd052ad2d5065",
+  "verdict": "pro",
+  "avis": "Pro, aucun grave. Trois points moyens repris avant le code : ajouter les partenaires (un quart du capital ou plus) et les personnes agissant de concert à la pièce demandée pour le groupe ; dire « société seule » dans la source du chiffre d'affaires ; passer les centimes et la durée par le programme de la liasse. Points faibles repris : aucun mouvement sur le capital dans tous les cas, version à monter nommée, limites écrites (activité hors de France, activité financière)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot is-cadre-c-1 envoyé en recette (54cc0e34d), base de ce lot."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "pme.js et l'appel dans liasse-entite.js ; resultatFiscal et liasse-dependances.json, tenus par un autre fil, pas touchés ; lecteur juridique pas touché."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucun accès nouveau ; aucun nom, numéro ni montant réel dans le code ni les tests."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Condition dite remplie à tort : groupe toujours à prouver, donc jamais de taux réduit appliqué par ce lot ; testé. Solde repris pris pour prouvé : statut gardé, attestation et statuts exigés au centime."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot puis un Classement 2025 : les conditions reviennent à prouver ; aucune donnée d'entrée changée."
+  }
+ }
+}

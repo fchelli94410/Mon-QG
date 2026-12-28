@@ -1,0 +1,71 @@
+{
+ "lot": "pme-ca-libere-1",
+ "code": "fc6334d71d39406a7507f4f1380853e1bdabe430",
+ "cas": [
+  {
+   "cas": "Société A : attestation et statuts rangés, capital et case 120 repris des comptes N-1, ventes, services et autres produits justes à 0",
+   "conforme": true,
+   "resultat": "états réels de 2025 lus en base par petites requêtes, sans rien écrire : pièces lues et concordantes, capital égal au centime, aucun mouvement ni compte de capital non versé, quatre cases justes à 0 ; tests/pme-ca-libere.test.js : pme-ca-1, pme-ca-13, verts"
+  },
+  {
+   "cas": "Société B : attestation et statuts non rangés, produits à prouver",
+   "conforme": true,
+   "resultat": "états réels de 2025 lus en base par petites requêtes, sans rien écrire : pièces non rangées, quatre cases à prouver ; tests/pme-ca-libere.test.js : pme-ca-2, verts"
+  },
+  {
+   "cas": "Chiffre d'affaires au seuil exact ; un centime au-dessus",
+   "conforme": true,
+   "resultat": "tests/pme-ca-libere.test.js : pme-ca-3, pme-ca-14, verts"
+  },
+  {
+   "cas": "Ventes sous le seuil mais au-dessus avec les autres produits",
+   "conforme": true,
+   "resultat": "tests/pme-ca-libere.test.js : pme-ca-4, verts"
+  },
+  {
+   "cas": "Une des quatre cases à prouver, reprise, en écart ou illisible ; une case négative",
+   "conforme": true,
+   "resultat": "tests/pme-ca-libere.test.js : pme-ca-5, verts"
+  },
+  {
+   "cas": "Durée non lue : statuts sans année civile, pas d'à-nouveaux, attestation absente",
+   "conforme": true,
+   "resultat": "tests/pme-ca-libere.test.js : pme-ca-2, pme-ca-6, verts"
+  },
+  {
+   "cas": "Exercice hors des années vérifiées du réglage",
+   "conforme": true,
+   "resultat": "tests/pme-ca-libere.test.js : pme-ca-7, verts"
+  },
+  {
+   "cas": "Capital repris différent de l'attestation d'un euro ou d'un centime",
+   "conforme": true,
+   "resultat": "tests/pme-ca-libere.test.js : pme-ca-8, verts"
+  },
+  {
+   "cas": "Mouvement de l'exercice sur un compte de capital, même tout prouvé",
+   "conforme": true,
+   "resultat": "tests/pme-ca-libere.test.js : pme-ca-9, verts"
+  },
+  {
+   "cas": "Compte de capital non appelé ou non versé repris des comptes N-1, solde nul ou non",
+   "conforme": true,
+   "resultat": "tests/pme-ca-libere.test.js : pme-ca-10, verts"
+  },
+  {
+   "cas": "Tout est lu, aucun titre au journal",
+   "conforme": true,
+   "resultat": "tests/pme-ca-libere.test.js : pme-ca-11, verts"
+  },
+  {
+   "cas": "Durée lue transmise au cadre C, bénéfice positif, groupe à prouver",
+   "conforme": true,
+   "resultat": "tests/pme-ca-libere.test.js : pme-ca-12, pme-ca-13, verts"
+  },
+  {
+   "cas": "Chiffre d'affaires non rempli, bénéfice positif",
+   "conforme": true,
+   "resultat": "tests/pme-ca-libere.test.js : pme-ca-12, verts"
+  }
+ ]
+}
