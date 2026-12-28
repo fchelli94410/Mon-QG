@@ -2,6 +2,7 @@
 // Lignes, ligne de relevé et raisons : celles du grand livre déjà contrôlé contre la balance (compta/faits/grand-livre.js) ; compte vers case et
 // signe : ceux du calcul des cases (cases-lmnp.js) ; papier : verdict du juge des pièces, seulement « reliee », avec la clé que lit le journal
 // (journal-lmnp.js), la même pour le grand livre (lot grand-livre-papiers-1). Aucun montant calculé : nombre et somme des lignes sont comparés à la case rangée, un écart lève. Fonctions pures.
+import { createRequire } from 'node:module';
 import { montantDeCase, regleDuCompte } from './cases-lmnp.js';
 import { VERDICTS } from './verdicts.js';
 
@@ -9,18 +10,21 @@ export const PAPIER = { aucun: 'aucun papier relié', horsCharge: 'aucun papier 
 const SANS_RELEVE = 'aucune ligne de relevé dans cette écriture', A_REVOIR = 'ligne de relevé à revoir', RELEVE = 'ligne de relevé';
 /** débuts exacts des références du journal écrites en phrase (journal-gerants.js, journal-gerants-lots.js, journal-conciergerie.js, journal-fin-annee.js) */
 const REFERENCES = ['Compte rendu du gérant ', 'Récapitulatif du gérant ', 'Facture de la conciergerie ', 'Facture annuelle de la conciergerie, ', 'Tableau des amortissements, ligne '];
+/** compte où aucune facture n'est attendue : comptes de banque, de la carte et de virement interne lus dans les réglages, capital d'emprunt (PCG, compte 164) */
+const JOURNAL = createRequire(import.meta.url)('../../config/journal-entites.json').lmnp, NEUTRES = new Set([...Object.values(JOURNAL.comptes), JOURNAL.carte, JOURNAL.virement_interne].map(String));
+const sansFacture = (/** @type {string} */ c) => NEUTRES.has(c) || c.startsWith('164');
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** raison du calcul en mots simples : ni identifiant, ni numéro de compte, ni champ du code @param {string} t */
 export const direRaison = (t) => String(t).replace(/^dotation \S+( \(montant non lu\))? : /, 'amortissement d’un bien$1 : ').replace(/^prêt [^:]+, échéance du (\d{4})-(\d\d)-(\d\d) : /, 'prêt, échéance du $3/$2/$1 : ').replace(/^prêt [^:]+ : /, (m) => (/^prêt, /.test(m) || /échéance du \d\d\//.test(m) ? m : 'un prêt : '))
   .replace(/ : \d{6,} contre \d{6,}/g, '').replace(/ \(action \d+\)/g, '').replace(/ : raisons reprises dans [a-z_]+/g, '');
 
-/** papiers d'une écriture (seulement banque, carte, virement interne ou capital de prêt, comptes 5 et 16 : dit, aucune facture n'y manque) : { ids } (fichiers reliés) ou { dit } @param {any} e écriture du journal @param {any} l sa ligne du grand livre @param {Map<string, any[]>} parLigne @param {string} carte code du journal des achats par carte */
+/** papiers d'une écriture : { ids } (fichiers reliés) ou { dit } @param {any} e écriture du journal @param {any} l sa ligne du grand livre @param {Map<string, any[]>} parLigne @param {string} carte code du journal des achats par carte */
 function papierDe(e, l, parLigne, carte) {
   const cle = String(e.source ?? ''), vs = parLigne.get(cle.includes('#') ? cle : `${cle}#0`) || [], v = vs[0];
   if (vs.length > 1 || (v && !VERDICTS.includes(v.verdict))) return { dit: PAPIER.revoir };
   if (v && v.verdict === 'reliee') return Array.isArray(v.pieces) && v.pieces.length && v.pieces.every((/** @type {any} */ p) => typeof p === 'string' && p) ? { ids: [...new Set(v.pieces.map((/** @type {string} */ p) => p.split('#')[0]))] } : { dit: PAPIER.revoir };
-  if (l.origine === RELEVE || l.journal === carte) return { dit: e.lignes.every((/** @type {any} */ x) => /^(5|16)/.test(String(x.compte))) ? PAPIER.horsCharge : PAPIER.aucun };
+  if (l.origine === RELEVE || l.journal === carte) return { dit: e.lignes.every((/** @type {any} */ x) => sansFacture(String(x.compte))) ? PAPIER.horsCharge : PAPIER.aucun };
   const r = l.reference || '', lisible = REFERENCES.some((d) => r.startsWith(d)) && !/[0-9a-f]{16,}|[|]|\b(?:doc|fait|jeu):/i.test(r);
   return { dit: lisible ? `Référence du journal, papier non contrôlé ici : ${r}` : PAPIER.nonControle };
 }
