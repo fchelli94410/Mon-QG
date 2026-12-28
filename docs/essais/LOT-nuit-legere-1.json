@@ -1,6 +1,6 @@
 {
   "lot": "nuit-legere-1",
-  "code": "9fc44afe0e00dab208dd84ef4e94be9fb4109740",
+  "code": "8578d793477d977a8eaa4fa96a90dd4bfb657d0a",
   "cas": [
     {
       "cas": "Horaire de 6 h 40 UTC, Classement, année jugée 2025.",
@@ -20,12 +20,12 @@
     {
       "cas": "Place gratuite épuisée pendant la première société.",
       "conforme": true,
-      "resultat": "vrai programme lancé sans place accordée : code 1, « pas fini » avec les deux codes, aucun appel à l'appli"
+      "resultat": "vrai programme, réseau remplacé : place épuisée après la première société : code 1, « pas fini » nomme la seconde, une seule demande ; sans place accordée : aucune demande"
     },
     {
       "cas": "Secours en retard sur main, ou « Re-run » d'une ancienne nuit : l'appli répond code-different.",
       "conforme": true,
-      "resultat": "règle existante : code-different est une réponse lisible, jamais redemandée (tests/societes-base.test.js) ; la société rend rouge ; la relance d'une ancienne nuit garde l'ancien code et finit rouge"
+      "resultat": "vrai programme, refus lisible de l'appli : une demande par société, jamais redemandée, code 1 ; la relance d'une ancienne nuit garde l'ancien code et finit rouge"
     },
     {
       "cas": "Nuit en attente annulée par GitHub parce qu'un autre passage attend le secours, ou coupée par un passage complet lancé à la main.",
