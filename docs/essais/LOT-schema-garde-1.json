@@ -1,0 +1,31 @@
+{
+ "lot": "schema-garde-1",
+ "code": "03358d1b138759d6096c676f8d658e8451054ace",
+ "cas": [
+  {
+   "cas": "Base identique au dépôt, plus la table qg_serrer_avant",
+   "conforme": true,
+   "resultat": "tests/schema.test.js, « table gardée hors de l'appli » : aucun écart, vert"
+  },
+  {
+   "cas": "Une autre table inconnue, ou un nom voisin (qg_serrer_avant2)",
+   "conforme": true,
+   "resultat": "tests/schema.test.js, « table gardée hors de l'appli » : trois autres noms (qg_serrer_avant2, qg_serrer, compta_inconnue) : un écart chacun, vert"
+  },
+  {
+   "cas": "Table gardée un jour effacée",
+   "conforme": true,
+   "resultat": "tests/schema.test.js, « table gardée hors de l'appli » : base identique au dépôt sans la table : aucun écart, vert"
+  },
+  {
+   "cas": "Une colonne en trop ou en moins dans une table de l'appli, ou une fonction inconnue, avec la table gardée présente",
+   "conforme": true,
+   "resultat": "tests/schema.test.js, « table gardée hors de l'appli » : colonne en trop, colonne en moins, fonction inconnue : trois écarts, vert"
+  },
+  {
+   "cas": "Une table de l'appli elle-même dans la liste des tables gardées",
+   "conforme": true,
+   "resultat": "tests/schema.test.js, « table gardée hors de l'appli » : chaque nom gardé cherché dans les tables de l'appli : absent, vert"
+  }
+ ]
+}
