@@ -1359,4 +1359,172 @@
     }
     }
   }
+,
+  "millesime2027": {
+    "2031": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2031-BIS": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2031-BIS-SUITE": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2033-A": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2033-B": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2033-C": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2033-D": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2033-E": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "3310-CA3-SD": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "DAS2-T-SD": {
+      "statut": "paru, relu",
+      "raison": "édition 01-2027 lue en config et imprimée sur le PDF rangé ; cases comparées bloc par bloc dans les deux sens par controle-cases.py (empreinte f43e6d9e…f5b6, repère DAS2 du lot imprimes-81-7)",
+      "date": "28/12/2026",
+      "nombre": 7,
+      "empreinte": "bmepjkhggoheofkjaejljfidafhjjbljkfmaajmngcgflmjngmpeeclepmmkjpjg",
+      "ligne_controle": "DAS2-T-SD blocs bénéficiaire lus (titres imprimés) k = 3 / DAS2-T-SD p.2 bloc 1 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {} / DAS2-T-SD p.2 bloc 2 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {} / DAS2-T-SD p.2 bloc 3 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {} / DAS2-T-SD cadres exclus par leur titre imprimé : {\"identification de l'établissement déclarant\": 13, 'établissement déposant': 8, 'personne à contacter': 5} / DAS2-T-SD hors bloc (totaux, feuillets) : lus 7 liste 7 manquent {} en trop {} / TOUT ÉGAL",
+      "differences": []
+    },
+    "DAS2-I": {
+      "statut": "paru, relu",
+      "raison": "édition 01-2027 lue en config et imprimée sur le PDF rangé ; cases comparées bloc par bloc dans les deux sens par controle-cases.py (empreinte f43e6d9e…f5b6, repère DAS2 du lot imprimes-81-7)",
+      "date": "28/12/2026",
+      "nombre": 29,
+      "empreinte": "dojhhkfeeonhpmfjaeigefcdfhgeljoghcnggkbdmifcppbonfofojanmjbhcakb",
+      "ligne_controle": "DAS2-I blocs bénéficiaire lus (titres imprimés) k = 6 / DAS2-I p.1 bloc 1 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {} / DAS2-I p.1 bloc 2 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {} / DAS2-I p.1 bloc 3 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {} / DAS2-I p.2 bloc 1 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {} / DAS2-I p.2 bloc 2 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {} / DAS2-I p.2 bloc 3 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {} / DAS2-I cadres exclus par leur titre imprimé : {} / DAS2-I hors bloc : {'feuillets': 2} (n° de feuillet : exclu, mêmes cases que le DAS2-T-SD, voir sa liste) / TOUT ÉGAL",
+      "differences": []
+    },
+    "2065": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2572-SD": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2561": {
+      "statut": "paru, relu",
+      "raison": "paru, relu : le PDF rangé demande le N° SIRET au 31-12-2026 et la notice fixe le dépôt au plus tard le 15 février de l'année suivant celle des revenus (revenus 2026 déposés en 2027) ; lignes existantes de controle-cases.py",
+      "date": "28/12/2026",
+      "nombre": 87,
+      "empreinte": "odbljbgeijcncihepiildenmgkpmmhobkehmncgomdokleimnbhccliboobgefcm",
+      "ligne_controle": "2561 codes : lus 85 liste 85 manquent {} en trop {} / 2561 renvois : lus 31 liste 31 manquent {} en trop {} / TOUT ÉGAL",
+      "differences": []
+    },
+    "2561 bis": {
+      "statut": "paru, relu",
+      "raison": "paru, relu : le PDF rangé demande le N° SIRET au 31-12-2026 et la notice fixe le dépôt au plus tard le 15 février de l'année suivant celle des revenus (revenus 2026 déposés en 2027) ; lignes existantes de controle-cases.py",
+      "date": "28/12/2026",
+      "nombre": 96,
+      "empreinte": "bnipbdkkfljdeglhiijecimchiiinmiglneafdciglnjkdlbjcfloipcpanjjeig",
+      "ligne_controle": "2561 bis codes : lus 94 liste 94 manquent {} en trop {} / 2561 bis renvois : lus 21 liste 21 manquent {} en trop {} / TOUT ÉGAL",
+      "differences": []
+    },
+    "2561 ter": {
+      "statut": "paru, relu",
+      "raison": "paru, relu : le PDF rangé demande le N° SIRET au 31-12-2026 et la notice fixe le dépôt au plus tard le 15 février de l'année suivant celle des revenus (revenus 2026 déposés en 2027) ; lignes existantes de controle-cases.py",
+      "date": "28/12/2026",
+      "nombre": 33,
+      "empreinte": "fhccganlfmfidingegehkkkfadogdibcegkdecaknbajmdbhmpfjjopokhgadigg",
+      "ligne_controle": "2561 ter champs : lus 34 liste 34 manquent {} en trop {} / TOUT ÉGAL",
+      "differences": []
+    },
+    "2777-SD": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "l'édition 01-2026 rangée sert aux paiements de 2026 ; l'édition qui couvre décembre 2026, déposée en janvier 2027, n'est pas vérifiée : accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2042": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2042 C": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2042 C PRO": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2042 RICI": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2044": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2033-F": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2033-G": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2065-bis": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "2086": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "3916": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "3916-bis": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    },
+    "DRI": {
+      "statut": "en attente : parution non vérifiable",
+      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "date": "28/12/2026"
+    }
+  }
 }

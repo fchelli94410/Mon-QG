@@ -75,3 +75,74 @@ test('IMP81-6 : les déclarations renvoient aux listes ou statuts de l\'étape 8
   for (const n of NEUF) assert.ok(renvois.includes(n), `${n} : renvoi depuis une déclaration`);
   for (const n of renvois) assert.ok(n in S.imprimes || n in S.statuts_81, `${n} : renvoi vers rien`);
 });
+
+// Lot imprimes-81-7 : bloc millesime2027 (statuts fermés), lié à la ligne de contrôle recopiée de controle-cases.py.
+const STATUTS_2027 = ['paru, relu', 'paru, comparaison à refaire', 'en attente : parution non vérifiable'];
+
+/** Liste réunie lue en config, jamais en dur. @param {any} s @param {any} m @returns {string[]} */
+const listeLue = (s, m) => [...new Set([
+  ...(m.declarations || []).flatMap((/** @type {any} */ d) => (d.cases && d.cases.formulaires) || []),
+  ...Object.keys(s.imprimes || {}),
+  ...Object.keys(s.statuts_81 || {}),
+])];
+
+/** Une ligne est « égale » si elle dit ÉGAL et si chaque « manquent {…} en trop {…} » est vide. @param {string} l */
+const ligneEgale = (l) => /ÉGAL/.test(l) && [...l.matchAll(/manquent (\{[^}]*\}) en trop (\{[^}]*\})/g)].every((x) => x[1] === '{}' && x[2] === '{}');
+
+/** Erreurs du bloc millesime2027. @param {any} s @param {any} m @returns {string[]} */
+function erreurs2027(s, m) {
+  const e = [];
+  const liste = listeLue(s, m);
+  const b = s.millesime2027;
+  if (!liste.length) e.push('liste lue vide');
+  if (!b || typeof b !== 'object') return [...e, 'bloc millesime2027 absent'];
+  for (const n of liste) if (!(n in b)) e.push(`${n} : pas d'entrée`);
+  for (const [n, x] of Object.entries(/** @type {Record<string, any>} */ (b))) {
+    if (!liste.includes(n)) { e.push(`${n} : clé hors liste lue`); continue; }
+    if (!STATUTS_2027.includes(x.statut)) e.push(`${n} : statut ${x.statut}`);
+    if (!(typeof x.raison === 'string' && x.raison.length > 20)) e.push(`${n} : raison`);
+    if (!/^\d\d\/\d\d\/\d{4}$/.test(x.date || '')) e.push(`${n} : date`);
+    const i = (s.imprimes || {})[n];
+    if (i && /2027/.test(String(i.edition || ''))) {
+      if (x.statut.startsWith('en attente')) e.push(`${n} : édition ${i.edition} lue, jamais en attente`);
+      if (x.nombre !== i.nombre) e.push(`${n} : nombre ${x.nombre} ≠ ${i.nombre}`);
+      if (x.empreinte !== i.empreintePdf) e.push(`${n} : empreinte différente de la config`);
+    }
+    if (x.statut.startsWith('paru')) {
+      if (!(typeof x.ligne_controle === 'string' && x.ligne_controle.length > 20)) { e.push(`${n} : ligne de contrôle`); continue; }
+      if (!Array.isArray(x.differences)) { e.push(`${n} : différences`); continue; }
+      const ok = ligneEgale(x.ligne_controle);
+      if (ok && x.differences.length) e.push(`${n} : ligne ÉGAL avec différences`);
+      if (!ok && !x.differences.length) e.push(`${n} : ligne en écarts sans différences`);
+      if (!ok && x.statut === 'paru, relu') e.push(`${n} : « paru, relu » avec une ligne en écarts`);
+      for (const d of x.differences) if (!x.ligne_controle.includes(String(d))) e.push(`${n} : différence ${d} absente de la ligne`);
+      if (x.statut === 'paru, relu' && i && (x.nombre !== i.nombre || x.empreinte !== i.empreintePdf)) e.push(`${n} : nombre ou empreinte de config`);
+    }
+  }
+  return e;
+}
+
+test('IMP81-7 : bloc millesime2027, une entrée par imprimé de la liste lue, statut fermé lié à la ligne de contrôle', () => {
+  assert.deepEqual(erreurs2027(S, M), []);
+});
+
+test('IMP81-7 essais sur copies : chaque faute connue est vue', () => {
+  const copie = () => JSON.parse(JSON.stringify(S));
+  const das2 = Object.keys(S.imprimes).find((n) => /2027/.test(String(S.imprimes[n].edition || '')));
+  assert.ok(das2, 'un imprimé d\'édition 2027 en config');
+  const autre = Object.keys(S.millesime2027).find((n) => S.millesime2027[n].statut.startsWith('en attente'));
+  /** @type {[string, (c: any) => void][]} */
+  const fautes = [
+    ['imprimé manquant', (c) => { delete c.millesime2027[autre]; }],
+    ['clé inventée', (c) => { c.millesime2027.ZZZZ = { ...c.millesime2027[autre] }; }],
+    ['statut hors liste', (c) => { c.millesime2027[autre].statut = 'paru'; }],
+    ['édition 2027 mise en attente', (c) => { c.millesime2027[das2].statut = 'en attente : parution non vérifiable'; }],
+    ['nombre différent', (c) => { c.millesime2027[das2].nombre += 1; }],
+    ['empreinte différente', (c) => { c.millesime2027[das2].empreinte = 'a'.repeat(64); }],
+    ['ligne en écarts, différences vides', (c) => { c.millesime2027[das2].ligne_controle = 'bloc 1 : lus 28 liste 29 manquent {\'x\'} en trop {}'; c.millesime2027[das2].differences = []; }],
+    ['ligne ÉGAL avec différences', (c) => { c.millesime2027[das2].differences = ['x']; }],
+    ['bloc absent', (c) => { delete c.millesime2027; }],
+  ];
+  for (const [nom, f] of fautes) { const c = copie(); f(c); assert.ok(erreurs2027(c, M).length > 0, `faute non vue : ${nom}`); }
+  assert.ok(erreurs2027({ imprimes: {}, statuts_81: {}, millesime2027: {} }, { declarations: [] }).includes('liste lue vide'));
+});
