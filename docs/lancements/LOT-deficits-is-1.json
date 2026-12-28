@@ -1,0 +1,225 @@
+{
+ "lot": "deficits-is-1",
+ "demande": [
+  "Étape 34 (liasse FCI 2025 case par case), lot 2, donné par le fil Planifier le 28/12 : calcul des déficits de la 2033-D cadre II (982, 982 bis, 982 ter, 983, 984, 860, 870) et des cases 346, 356, 360 de la 2033-B, par la voie commune aux sociétés à l'IS (liasse d'entité), sans second calcul.",
+  "Chaque case a une valeur calculée, ou une ligne « en attente » qui nomme le papier ou le fait manquant ; un montant repris de la plaquette de l'exercice précédent est « repris », jamais « juste » ni « prouvé ».",
+  "Règle 2 du projet (Franck, 28/12) : un papier manquant ne bloque la fin d'aucune étape, il reste visible « à prouver », jamais classé comme sans objet ou prouvé.",
+  "Hors de ce lot : IS et 2065 cadre C (lot 3, autre fil) ; 8 règles de compte et 2033-E (lot 4)."
+ ],
+ "existant": "Cherché le 28/12 : compta/faits/liasse-entite.js (casesEntite, raisonHors : les cases 2033-D et 346/356/360 sont « lot suivant » sans montant ; resultatFiscal calcule 352, 354, 370 = 352 − 360, 372 = 354 − 356 depuis config/liasse-dependances.json › resultat_fiscal) ; api/_compta_liasse_entite.js (rangerLiasseEntite lit les jeux journal-<e>, liasse-<e>, sci-<e>, jur-<e> de l'exercice ; ajout : liasse-<e> de l'exercice précédent, déjà rangée par le robot « Classement » : en base liasse-fci 2024 et liasse-chelsy 2024, cases 2033-D|870 et 2033-B|352 présentes, lues ou avec raison) ; compta/preuves/reprise-n1.js (statut REPRIS « repris-n-1 », jamais juste) ; config/fiscalite.json › reportDeficitsIS (franchise 1 000 000, 50 % au-delà, CGI art. 209, I, vérifié le 05/12, années 2025 et 2026) ; notice 2033-NOT-SD 2026 (refaire-zero/imprimes-2026/) : 982 = 870 de l'exercice précédent, 983 = 360, 984 = reste reportable, 860 = 372, 870 = 984 + 860 ; 356 : report en arrière sur option, sur le seul bénéfice de l'exercice précédent (CGI art. 220 quinquies) ; 360 : imputation plafonnée (art. 209, I). Nouveau module prévu : compta/faits/deficits-entite.js (fonction pure), appelé par casesEntite entre deux passes de resultatFiscal.",
+ "preuve_de_fin": "Sur les jeux réels FCI et Chelsy 2025 après le passage qui suit la mise en ligne : plus aucune raison « lot suivant » sur 982 à 870 ni sur 346, 356, 360 ; FCI 982 = 870 de la plaquette 2024 (repris-n-1 ou écart avec les deux montants) ; Chelsy 982 à prouver « ligne 870 de la 2033-D de l'exercice précédent non lue » ; 360 sans montant tant que 352 n'a pas de montant, « à prouver » avec un montant si 352 en a un ; 982 bis à prouver avec le papier nommé. Essais : tests/deficits-entite.test.js (cas ci-dessous, valeurs inventées) et les tests voisins de la liasse d'entité à 0 échec nouveau.",
+ "cas_reels": [
+  {
+   "cas": "Société dont la plaquette de l'exercice précédent est rangée et lisible, ligne 870 de sa 2033-D lue (montant entier, inventé : 7 000 €).",
+   "attendu": "2033-D 982 = 7 000, statut repris-n-1 si la 982 imprimée de l'exercice est égale (« repris de la ligne 870 de la 2033-D de l'exercice précédent, plaquette du cabinet, dépôt non prouvé »), écart avec les deux montants si elle diffère ; jamais « juste ».",
+   "piege": false
+  },
+  {
+   "cas": "Plaquette de l'exercice précédent rangée, mais sa ligne 870 non lue (case avec une raison, sans montant), comme Chelsy 2024.",
+   "attendu": "982 sans montant, à prouver : « ligne 870 de la 2033-D de l'exercice précédent non lue : à lire sur la liasse déposée de l'exercice précédent » ; 983, 984 et 870 sans montant (dépendent de 982) ; jamais 0.",
+   "piege": true
+  },
+  {
+   "cas": "Aucune plaquette de l'exercice précédent rangée (jeu absent), ou plaquette rangée avec une cause qui la bloque (deux plaquettes, faits incomplets).",
+   "attendu": "982 sans montant, à prouver, raison « plaquette de l'exercice précédent non rangée » ou la cause lue ; aucun 0 déduit de l'absence.",
+   "piege": true
+  },
+  {
+   "cas": "Résultat fiscal avant imputation (2033-B 352) sans montant parce qu'une correction du cadre B est à prouver (cas réel FCI 2025 : 316 et 330 sans montant).",
+   "attendu": "982 calculé quand même ; 360 et 983 sans montant, « dépend de 352 à prouver » ; 984, 370 et 870 sans montant ; jamais 0.",
+   "piege": true
+  },
+  {
+   "cas": "352 = 3 000 (inventé), 982 = 7 000 : bénéfice plus petit que les déficits (982 ≥ 352, donc 360 connu même avec 982 bis à prouver).",
+   "attendu": "360 = 983 = 3 000 ; 370 = 0 ; 860 = 0 si 354 = 0 et 356 prouvé ; 984 et 870 sans montant tant que 982 bis est à prouver (avec 982 bis lu à 0 : 984 = 4 000, 870 = 4 000).",
+   "piege": false
+  },
+  {
+   "cas": "352 = 1 500 000 (inventé), 982 = 1 400 000 : bénéfice au-delà de la franchise.",
+   "attendu": "plafond = 1 000 000 + 50 % × 500 000 = 1 250 000 ; 360 = 983 = 1 250 000 (984 = 150 000 si 982 bis est lu à 0) ; franchise et taux lus dans config/fiscalite.json › reportDeficitsIS (CGI art. 209, I), jamais écrits dans le code.",
+   "piege": false
+  },
+  {
+   "cas": "Partie à 50 % impaire : 352 = 1 000 001, 982 = 2 000 000 (inventés).",
+   "attendu": "plafond = 1 000 000 + 0 (50 % de 1 arrondi à l'euro inférieur, jamais au-dessus du plafond légal) ; 360 = 1 000 000.",
+   "piege": true
+  },
+  {
+   "cas": "982 lu (0 ou 2 000, inventés) plus petit que min(352, plafond), 352 = 5 000, 982 bis à prouver (cas réel le plus courant).",
+   "attendu": "360, 983 et 370 sans montant, à prouver : « dépend de 982 bis à prouver (déficits transférés de plein droit non lus) : 360 au moins égal à 982 » ; jamais 0, jamais 370 = 352. Règle : 360 chiffré seulement si 982 ≥ min(352, plafond) (982 bis, toujours ≥ 0, n'y change rien) ou si 982 bis est lu.",
+   "piege": false
+  },
+  {
+   "cas": "Déficit de l'exercice : 352 = 0 et 354 = 2 000 (inventés), plaquette précédente lue avec 352 de l'exercice précédent = 0 (aucun bénéfice antérieur).",
+   "attendu": "356 = 0 (report en arrière impossible sans bénéfice de l'exercice précédent, CGI art. 220 quinquies ; statut repris-n-1 car tiré de la plaquette précédente) ; 346 = 0 ; 372 = 2 000 ; 860 = 2 000 ; 360 = 0 ; 870 = 984 + 860, sans montant tant que 984 l'est.",
+   "piege": false
+  },
+  {
+   "cas": "Déficit de l'exercice et bénéfice de l'exercice précédent imposé (352 de l'exercice précédent > 0, inventé).",
+   "attendu": "356 sans montant, à prouver : « option pour le report en arrière : à lire, ligne 356 de la 2033-B déposée de l'exercice et 2039-SD jointe au relevé de solde 2572-SD, ou décision de la société ; jamais 0 supposé » ; 346 sans montant ; 372, 860, 870 sans montant.",
+   "piege": true
+  },
+  {
+   "cas": "Bénéfice de l'exercice : 354 = 0 et 352 = 4 000 (inventés).",
+   "attendu": "356 = 0 et 346 = 0 (aucun déficit de l'exercice à reporter en arrière) ; 860 = 0.",
+   "piege": false
+  },
+  {
+   "cas": "Résultat 354 sans montant (corrections à prouver).",
+   "attendu": "356, 346, 372, 860, 870 sans montant, « dépend de 354 à prouver » ; jamais 0.",
+   "piege": true
+  },
+  {
+   "cas": "Cas réel FCI et Chelsy 2025 : aucun écrit lu sur une fusion, scission, apport partiel d'actif ou transmission universelle de patrimoine de l'exercice (K-bis, annonces BODACC, PV d'AGE non lus), même sans mouvement sur le capital (101) ni les primes (104).",
+   "attendu": "982 bis et 982 ter sans montant, à prouver : « déficits transférés de plein droit (CGI art. 209, II-2-a) : à lire, extrait K-bis ou annonces BODACC de l'exercice, ou PV d'AGE (aucune fusion, scission, apport ou TUP) ; une absence de mouvement sur 101 et 104 ne le prouve pas (fusion simplifiée, TUP) » ; 984 et 870 sans montant, « dépend de 982 bis à prouver » ; jamais 0.",
+   "piege": true
+  },
+  {
+   "cas": "Transferts de plein droit fournis au calcul comme lus (montant 982 bis et nombre 982 ter entiers ; entrée prévue pour un lot qui lira le K-bis, absente aujourd'hui), avec 982 = 7 000, 982 bis = 1 000, 982 ter = 2, 983 = 3 000 (inventés).",
+   "attendu": "984 = 982 + 982 bis − 983 = 5 000 ; 982 ter (un nombre d'opérations) n'entre jamais dans 984 ni 870.",
+   "piege": false
+  },
+  {
+   "cas": "Ligne 870 de la plaquette précédente lue avec un montant non entier, négatif ou en double.",
+   "attendu": "982 sans montant, « ligne 870 de l'exercice précédent illisible » ; aucun plantage.",
+   "piege": true
+  },
+  {
+   "cas": "Franchise de config/fiscalite.json absente, illisible, ou année de l'exercice absente de sa liste « annees ».",
+   "attendu": "360, 983 et suite sans montant, « seuil d'imputation des déficits non vérifié pour l'exercice (config/fiscalite.json › reportDeficitsIS) » ; jamais un seuil supposé.",
+   "piege": true
+  },
+  {
+   "cas": "352 de l'exercice précédent > 0 mais 370 de l'exercice précédent = 0 (bénéfice entièrement effacé par des déficits antérieurs), lus sur la plaquette précédente, et déficit de l'exercice.",
+   "attendu": "356 = 0 et 346 = 0, repris-n-1, « bénéfice de l'exercice précédent entièrement effacé par des déficits : aucun bénéfice imposé à reporter en arrière (CGI art. 220 quinquies) ».",
+   "piege": true
+  },
+  {
+   "cas": "352 avec un montant au statut « à prouver » (entrées chiffrées mais pas justes), et 354 = 0 au statut « à prouver ».",
+   "attendu": "360 et 983 chiffrés avec le statut « à prouver », « dépend de 352 à prouver » ; 356 et 346 sans montant, « dépend de 354 à prouver » (un 0 de 356 exige 354 juste ou repris, ou un bénéfice précédent nul lu).",
+   "piege": true
+  },
+  {
+   "cas": "Mouvement créditeur du compte 699 (produit d'impôt) au journal ou au grand livre du cabinet, alors que 356 serait à 0.",
+   "attendu": "356 et 346 sans montant, à prouver : « crédit au 699 : créance de report en arrière possible, option à lire » ; 346 n'ajoute jamais un second montant à 350 (c'est un « dont » de 350, jamais dans les entrées de 352/354).",
+   "piege": true
+  },
+  {
+   "cas": "Plaquette précédente avec la page 2033-D lue et la ligne 870 vide (état vide-ancre, 0 lu).",
+   "attendu": "982 = 0, repris-n-1, « ligne 870 vide sur la 2033-D de l'exercice précédent » ; si la ligne 870 est illisible ou absente (page non lue), 982 sans montant à prouver, même si 982 et 984 de la plaquette précédente sont lus (montrés dans la raison, jamais pris comme montant).",
+   "piege": true
+  },
+  {
+   "cas": "Écart d'un euro entre la 360 de l'appli et celle de la plaquette quand le plafond est arrondi.",
+   "attendu": "statut écart, raison avec les deux montants et « plafond arrondi à l'euro inférieur par l'appli » ; jamais compté juste.",
+   "piege": true
+  },
+  {
+   "cas": "982 repris-n-1 = 7 000, 352 juste = 3 000, 360 imprimée sur la plaquette de l'exercice = 3 000.",
+   "attendu": "360 = 983 = 3 000, statut repris-n-1, « égal à la plaquette, jamais prouvé : dépend de 2033-D 982 repris » ; jamais juste ; compteur des justes inchangé (même règle que resultatFiscal pour toute case calculée depuis 982).",
+   "piege": true
+  },
+  {
+   "cas": "870 de l'exercice précédent lue (7 000, inventé), mais la 982 imprimée de l'exercice illisible, absente, ou plaquette de l'exercice non rangée.",
+   "attendu": "982 = 7 000, statut repris-n-1, raison « 982 de la plaquette de l'exercice non comparée » ; jamais juste ; la suite du calcul part de 7 000.",
+   "piege": true
+  },
+  {
+   "cas": "Exercice 2026 et suivants : l'exercice précédent est calculé par l'appli, la reprise des comptes du cabinet n'est décidée que pour l'ouverture 2025 (règle de Franck du 24/12, EXERCICES_REPRIS de compta/preuves/reprise-n1.js).",
+   "attendu": "982 sans montant, à prouver : « 870 de l'exercice précédent calculée par l'appli : à reprendre dans un lot suivant ; reprise de la plaquette du cabinet décidée seulement pour l'ouverture 2025 » ; la plaquette précédente est seulement montrée dans la raison.",
+   "piege": true
+  },
+  {
+   "cas": "La plaquette de l'exercice imprime 982 bis = 1 000 et 982 ter = 1 (inventés).",
+   "attendu": "982 bis et 982 ter restent à prouver, le montant imprimé est montré dans la raison comme signe d'une opération ; jamais pris dans 984 ni dans 360.",
+   "piege": true
+  },
+  {
+   "cas": "Aucune plaquette précédente parce que la société a été créée dans l'exercice (premier exercice), ou plaquette précédente au réel normal (2050-2059, sans 2033-D).",
+   "attendu": "982 sans montant, à prouver, raison « plaquette de l'exercice précédent non rangée ou sans ligne 870 : premier exercice (à lire : statuts ou K-bis, date d'immatriculation) ou liasse au réel normal (à lire : 2058-B) » ; jamais 0.",
+   "piege": true
+  },
+  {
+   "cas": "352 au-delà de la franchise, plafond atteint.",
+   "attendu": "la raison de 360 nomme les limites : « majoration du plafond pour abandons de créances en procédure collective ou conciliation (CGI art. 209, I, al. 3) non vérifiée (pièce : jugement ou K-bis) ; limite de la LF 2025 art. 97 hors champ » ; statut au mieux « à prouver » ou comparé si rien n'est en doute.",
+   "piege": true
+  },
+  {
+   "cas": "Exercice 2026 en déficit, plaquette 2025 du cabinet rangée avec 352 ou 370 = 0.",
+   "attendu": "356 et 346 sans montant, à prouver : « bénéfice de l'exercice précédent calculé par l'appli : à reprendre dans un lot suivant ; reprise de la plaquette du cabinet décidée seulement pour l'ouverture 2025 » ; la plaquette est seulement montrée dans la raison ; jamais 0.",
+   "piege": true
+  },
+  {
+   "cas": "Suite des exercices : la plaquette rangée pour l'année d'avant n'est pas forcément l'exercice qui précède (changement de date de clôture, exercice court ou long), et aucune date de clôture ni d'ouverture n'est lue aujourd'hui.",
+   "attendu": "la raison du statut repris-n-1 de 982 dit « suite des exercices supposée (clôture au 31/12 de l'année d'avant, dates non lues : statuts, K-bis ou plaquette) » ; si une date lue contredit la suite, 982 sans montant à prouver.",
+   "piege": true
+  },
+  {
+   "cas": "982 à prouver (870 précédente non lue) et 352 = 0 juste (déficit ou résultat nul).",
+   "attendu": "360 = 983 = 0 et 370 = 0 (min(352, plafond) = 0, aucun déficit ne peut s'imputer) ; 984 et 870 sans montant.",
+   "piege": true
+  },
+  {
+   "cas": "La plaquette de l'exercice imprime 356 = 500 (inventé) : option visible.",
+   "attendu": "356 et 346 sans montant, 500 montré dans la raison comme signe de l'option, jamais repris comme montant ; 372, 860 et 870 sans montant ; 356 n'est jamais chiffré au-dessus de 0 dans ce lot (d'où aucune limite de l'art. 220 quinquies en config).",
+   "piege": true
+  },
+  {
+   "cas": "982 ter imprimé 1 sur la plaquette (nombre d'opérations).",
+   "attendu": "jamais lu ni affiché comme des euros ; jamais repris comme montant (repris_depose : « case non monétaire ») ; le type « nombre » est donné à 982 ter dans config/liasse-cases.json.",
+   "piege": true
+  },
+  {
+   "cas": "Déficit de l'exercice, plaquette précédente absente ou ses lignes 352 et 370 illisibles.",
+   "attendu": "356 et 346 sans montant, à prouver, papier « 2033-B déposée de l'exercice précédent (lignes 352 et 370) » ; jamais 0.",
+   "piege": true
+  },
+  {
+   "cas": "La plaquette de l'exercice porte une 982 différente de la 870 de la plaquette précédente (cabinet incohérent d'une année sur l'autre).",
+   "attendu": "982 statut écart, raison « 870 de l'exercice précédent X €, 982 imprimée Y € : écart à expliquer (pièce du cabinet) » ; le calcul suivant part de la 870 précédente, jamais de la 982 imprimée.",
+   "piege": true
+  },
+  {
+   "cas": "984 calculé négatif (983 plus grand que 982 + 982 bis, impossible).",
+   "attendu": "984 sans montant, « incohérent : déficits imputés supérieurs aux déficits reportables » ; jamais un négatif.",
+   "piege": true
+  },
+  {
+   "cas": "Cases déjà justes ou en écart dans d'autres cadres (2033-A, 2033-B cadre A, cadre B) : rien ne change.",
+   "attendu": "seules les cases 982, 982 bis, 982 ter, 983, 984, 860, 870 de la 2033-D et 346, 356, 360, 370, 372 de la 2033-B changent ; les tests voisins de la liasse d'entité restent verts.",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Plaquette de l'exercice précédent avec une cause bloquante, ligne 870 ou 352 illisible (non entière, négative), journal ou grand livre du cabinet non lus pour le 699 : la case concernée est sans montant, raison qui nomme la source ; jamais 0, jamais de plantage.",
+  "service_sature": "sans objet : fonction pure appelée par le robot de liasse ; un seul jeu de plus lu en base (liasse-<e> de l'exercice précédent) par rangerLiasseEntite, déjà rangé, aucun appel réseau ni IA.",
+  "donnee_absente": "Plaquette de l'exercice précédent absente : 982 à prouver « plaquette de l'exercice précédent non rangée » ; seuil absent ou année non couverte dans config/fiscalite.json : 360 et suite sans montant ; option de report en arrière non lue : 356 à prouver avec le papier (ligne 356 de la 2033-B déposée et 2039-SD) ; le jeu de liasse garde la source de l'exercice précédent dans « sources » et se dit périmé si elle est rangée à nouveau."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a7de89eff7069a031 (expert-comptable et développeur, lecture seule, neuf), après deux avis « non » des agents a6432861aa2c82f15 et a379517a50c257454, dont les points sont portés dans les cas",
+  "verdict": "pro",
+  "avis": "La fiche couvre tous les points des deux avis précédents : 982 bis toujours « à prouver », 360 chiffré seulement si 982 ≥ min(352, plafond) ou si 982 bis est lu, statut repris-n-1 propagé, 2026, 356 avec son papier, 699, 370 de l'exercice précédent, vide-ancre et page absente, arrondi ; aucun cas ne donne un chiffre ou un 0 faux. MOYEN portés avant le commit : règle 2026 étendue à 356/346, suite des exercices supposée dite dans la raison. FAIBLE portés : 352 = 0 juste avec 982 à prouver, 356 imprimée, 982 ter nombre, plaquette précédente illisible pour 356. Limites laissées à prouver : exercice de durée différente de 12 mois, SCI passée à l'IS (2072), changement d'activité (art. 221, 5), nommées dans les raisons."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot 1 rf-lignes-2 en ligne (main ace45156) : 352/354 calculés par resultatFiscal (null tant que le cadre B a des lignes à prouver). Plaquettes 2024 de FCI et Chelsy rangées en base (jeux liasse-fci:2024, liasse-chelsy:2024, lus en lecture seule le 28/12)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Branches claude/* regardées le 28/12 vers 4 h 50 Paris : seule claude/rf-lignes-1 (abandonnée, remplacée par rf-lignes-2 en ligne) touche liasse-entite.js et api/_compta_liasse_entite.js. Lot 3 (IS, 2065) confié au fil « Prouver dépenses et recettes LMNP 2026 », prévenu de ne pas toucher resultatFiscal ni ce module ; il garde statutImpot."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée nouvelle à lire : jeux liasse-<e> de l'exercice précédent déjà en base ; config/fiscalite.json › reportDeficitsIS déjà écrit avec sa source ; notice 2033-NOT-SD 2026 lue (cadre II et lignes 356, 360)."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Risque 1 : un 0 faux pour 982 bis (fusion non vue) : jamais de 0 sans écrit lu, toujours à prouver aujourd'hui. Risque 2 : 356 = 0 supposé alors que l'option existe : 0 seulement si 354 = 0 juste ou repris, ou bénéfice imposé de l'exercice précédent nul lu, et aucun crédit au 699. Risque 3 : imputation au-delà du plafond : plafond en euros arrondi vers le bas, seuil lu dans la config. Risque 4 : montant repris présenté comme prouvé : statut repris-n-1, jamais juste. Risque 5 : 370/372 changés : recalculés par la même resultatFiscal, tests voisins."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du commit de code (nouveau lot avec sa fiche) ; les jeux liasse-appli-<e> sont recalculés au passage suivant ; aucune donnée de base modifiée par ce lot."
+  }
+ }
+}
