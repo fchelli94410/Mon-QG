@@ -8,8 +8,8 @@ import { ecrituresGlDe } from '../api/_compta_journal_entite.js';
 import { creerFaits, stockageMemoire, cleDoc, cleFait } from '../api/_faits.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
 
-const TEXTES = { nonLu: 'en attente : grand livre du cabinet non lu', regul: 'OD de TVA du cabinet du {date}, pièce {piece}, facture non rapprochée (lot suivant)',
-  sansRegul: 'grand livre lu : aucune OD de TVA hors liquidation ce trimestre ; raison gardée jusqu\'à décision du propriétaire (lot suivant)' };
+// lot FCI-32-5 : texte c (« aucune OD hors liquidation ») retiré, « lot suivant » retiré du texte b (changements_methode tva-od-cabinet-sans-regul)
+const TEXTES = { nonLu: 'en attente : grand livre du cabinet non lu', regul: 'OD de TVA du cabinet du {date}, pièce {piece} : correction du cabinet hors liquidation, sans pièce lue par l\'appli qui l\'explique' };
 const TVA = { collectee: [12], deductible: [2], bloquentCollectee: [10, 11, 'sans-regle'], bloquentDeductible: [6, 7, 10, 11, 15, 'sans-regle'], source: 'inventé',
   motifPaiement: 'TVA1-(\\d\\d)(\\d{4})-3310CA3', odCabinetTextes: TEXTES, pieceLiquidation: 'RTVA', comptesCabinet: ['44551', '44562', '44566', '44567', '44571', '44586', '44587'] };
 const SOC = { ventes: { exigibilite: 'encaissements', exigibiliteSource: 'inventé' }, tva: { periodiciteLue: {} }, fec: { premierExercice: 2026 } };
@@ -41,8 +41,14 @@ const STATUTS_V4 = { cases: Array(4).fill(['a-comparer', 'a-comparer', 'a-prouve
 const statuts = (r) => ({ cases: r.trimestres.map((q) => CASES.map((c) => q.cases[c].statut)), totaux: [r.totaux.collectee.statut, r.totaux.deductible.statut], ctl: r.controle_annuel.statut });
 
 test('OD3-1 : version 5 ; statuts de toutes les cases identiques à ca3-entite-4, grand livre lu, non lu ou en doute (test bloquant)', () => {
-  assert.equal(VERSION_CA3, 'ca3-entite-6');
-  for (const cabinet of [undefined, { etat: 'non-lu' }, { etat: 'doute', raison: 'inventé' }, LU()]) assert.deepEqual(statuts(calculerCa3(base({ cabinet }))), STATUTS_V4);
+  assert.equal(VERSION_CA3, 'ca3-entite-7');
+  for (const cabinet of [undefined, { etat: 'non-lu' }, { etat: 'doute', raison: 'inventé' }]) assert.deepEqual(statuts(calculerCa3(base({ cabinet }))), STATUTS_V4);
+  // lot FCI-32-5 (changements_methode tva-od-cabinet-sans-regul) : grand livre lu, trimestre sans OD hors liquidation ni autre manque :
+  // déductible « a-comparer » (plus la raison sans cause), jamais « prouvée » ; le T2 garde son débit à prouver, le T4 son OD hors liquidation
+  const lu = statuts(calculerCa3(base({ cabinet: LU() })));
+  const AC = ['a-comparer', 'a-comparer', 'a-comparer', 'a-prouver', 'a-prouver', 'a-prouver', 'a-comparer'];
+  assert.deepEqual(lu.cases, [AC, STATUTS_V4.cases[1], AC, STATUTS_V4.cases[3]]);
+  assert.ok(lu.cases.flat().every((s) => s !== 'prouvee'));
   const v4cfg = { ...TVA, odCabinet: 'OD inventée non lue' }; delete v4cfg.odCabinetTextes; // ancienne clé seule : mêmes statuts
   assert.deepEqual(statuts(calculerCa3(base({ tvaCfg: v4cfg }))), STATUTS_V4);
 });
@@ -153,14 +159,14 @@ test('OD3-10 : égalité au centime : écart 0 dit, statut de la case inchangé'
 
 test('OD3-11 : textes a, b, c par trimestre ; total et contrôle annuel portent les textes des 4 trimestres, jamais « non lu » une fois lu', () => {
   const r = calculerCa3(base({ cabinet: LU() }));
-  for (const t of [1, 2, 3]) assert.ok(r.trimestres[t - 1].cases.deductible.raisons.includes(TEXTES.sansRegul), `T${t} texte c`);
+  for (const t of [1, 2, 3]) assert.ok(!r.trimestres[t - 1].cases.deductible.raisons.some((x) => /OD de TVA|grand livre/.test(x)), `T${t} : plus de texte c (lot FCI-32-5)`);
   const d4 = r.trimestres[3].cases.deductible.raisons;
-  assert.ok(d4.includes('OD de TVA du cabinet du 2025-10-31, pièce OD-1031, facture non rapprochée (lot suivant)'));
+  assert.ok(d4.includes('OD de TVA du cabinet du 2025-10-31, pièce OD-1031 : correction du cabinet hors liquidation, sans pièce lue par l\'appli qui l\'explique'));
   assert.equal(d4.filter((x) => /^OD de TVA du cabinet du/.test(x)).length, 4);
   assert.ok(r.trimestres[3].cases.nette_due.raisons.some((x) => /pièce OD-1231-2/.test(x)));
   const tout = JSON.stringify([r.totaux, r.controle_annuel, r.trimestres]);
   assert.ok(!tout.includes('grand livre du cabinet non lu'));
-  assert.ok(r.totaux.deductible.raisons.some((x) => x.startsWith('T1 : grand livre lu')));
+  assert.ok(!r.totaux.deductible.raisons.some((x) => x.startsWith('T1 : ')), 'lot FCI-32-5 : T1 sans OD hors liquidation, aucune raison');
   assert.ok(r.totaux.deductible.raisons.some((x) => x.startsWith('T4 : OD de TVA du cabinet du')));
   assert.ok(r.controle_annuel.raisons.some((x) => /^T\d : /.test(x)));
   // non lu : texte a partout, jamais un texte qui dit qu'une OD a été lue
@@ -268,7 +274,7 @@ test('OD3-20 : rangerTvaEntite : grand livre absent, en double ou d\'une autre v
   const lu = await essai({ cle: 'g', valeur: { version_code: VERSIONS.gl, docs: [D], ecritures: { egaux: EGAUX } } });
   assert.equal(lu.comparaison_cabinet.etat, 'lu');
   assert.equal(lu.comparaison_cabinet.source, 'g');
-  assert.equal(lu.version_code, 'ca3-entite-6');
+  assert.equal(lu.version_code, 'ca3-entite-7');
 });
 
 test('OD3-21 : config FCI : code de liquidation, liste des comptes et trois textes ; plus de texte brut odCabinet', () => {
@@ -277,6 +283,6 @@ test('OD3-21 : config FCI : code de liquidation, liste des comptes et trois text
   assert.equal(t.pieceLiquidation, 'RTVA');
   assert.ok(String(t.pieceLiquidationSource || '').length > 20);
   assert.deepEqual(t.comptesCabinet, ['44551', '44562', '44566', '44567', '44571', '44586', '44587']);
-  assert.deepEqual(Object.keys(t.odCabinetTextes).sort(), ['nonLu', 'regul', 'sansRegul']);
-  assert.match(t.odCabinetTextes.regul, /\{date\}.*\{piece\}.*facture non rapprochée/);
+  assert.deepEqual(Object.keys(t.odCabinetTextes).sort(), ['nonLu', 'regul']); // lot FCI-32-5 : sansRegul retiré
+  assert.match(t.odCabinetTextes.regul, /\{date\}.*\{piece\}.*correction du cabinet hors liquidation/);
 });

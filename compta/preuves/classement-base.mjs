@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Robot « Classement », passage « depuis la base » (lot recalcul-base, 24/12/2026), lancé à la main seulement :
+// Robot « Classement », passage « depuis la base » (lot recalcul-base, 24/12/2026), lancé à la main, ou la nuit (lot nuit-legere-1) :
 //   node compta/preuves/classement-base.mjs --an=2025
 // Quand OneDrive n'est pas joignable (appli de secours) : reclasse les lignes déjà rangées, refait liens, liasse, factures, taxe et journal LMNP
 // depuis la base. N'est PAS un passage complet : ni relevé, ni papier, ni FEC, ni liasse déposée relus ; il le dit et ne ferme pas

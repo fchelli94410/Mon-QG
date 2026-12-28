@@ -78,7 +78,7 @@ test('IMP81-11 : corrective des revenus 2025 qui ajoute DSCA : refus', async () 
 });
 
 test('IMP81-11 : source de DSAE écrite (déclaration déposée, pas la notice) ; DSCA et DSEA datées, sans dire qu’elles n’existent plus', () => {
-  const e = S.DRI.ecarts;
+  const e = S.DRI.hors_notice; // lot 81-12 : raisons gardées, hors des cases de la notice
   assert.match(e.DSAE, /déclarations? déposées? en ligne des revenus 2024 et 2025/); assert.match(e.DSAE, /non vu dans la notice/);
   for (const c of ['DSCA', 'DSEA']) { assert.match(e[c], /déclaration déposée en ligne des revenus 2024/); assert.match(e[c], /non vu sur celle des revenus 2025/); assert.doesNotMatch(e[c], /n'existe plus/); }
   assert.match(EFI.lignes.find((/** @type {any} */ x) => x.case === 'DSAE').clair, /affilié/);

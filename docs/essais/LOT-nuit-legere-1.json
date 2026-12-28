@@ -1,0 +1,66 @@
+{
+  "lot": "nuit-legere-1",
+  "code": "8578d793477d977a8eaa4fa96a90dd4bfb657d0a",
+  "cas": [
+    {
+      "cas": "Horaire de 6 h 40 UTC, Classement, année jugée 2025.",
+      "conforme": true,
+      "resultat": "conditions du fichier jouées avec schedule : seule la tâche nuit part, classement-base --an de l'année des réglages, adresse du secours une fois (tests/nuit-legere-1.test.js)"
+    },
+    {
+      "cas": "Horaire de 5 h 40 UTC, Journal, deux sociétés réglées.",
+      "conforme": true,
+      "resultat": "deux sociétés appelées l'une après l'autre, code 0 ; les vrais réglages en donnent deux"
+    },
+    {
+      "cas": "Première société en écart, puis en panne (exception).",
+      "conforme": true,
+      "resultat": "écart puis exception sur la première : seconde appelée, code 1, message sans chiffre"
+    },
+    {
+      "cas": "Place gratuite épuisée pendant la première société.",
+      "conforme": true,
+      "resultat": "vrai programme, réseau remplacé : place épuisée après la première société : code 1, « pas fini » nomme la seconde, une seule demande ; sans place accordée : aucune demande"
+    },
+    {
+      "cas": "Secours en retard sur main, ou « Re-run » d'une ancienne nuit : l'appli répond code-different.",
+      "conforme": true,
+      "resultat": "vrai programme, refus lisible de l'appli : une demande par société, jamais redemandée, code 1 ; la relance d'une ancienne nuit garde l'ancien code et finit rouge"
+    },
+    {
+      "cas": "Nuit en attente annulée par GitHub parce qu'un autre passage attend le secours, ou coupée par un passage complet lancé à la main.",
+      "conforme": true,
+      "resultat": "groupe compta-secours sans annulation du passage en cours ; règle de GitHub sur l'attente non essayée ici, limite écrite dans le fichier du robot et dans l'avancement"
+    },
+    {
+      "cas": "Lancement à la main, avec ou sans « depuis la base » ou « par le secours ».",
+      "conforme": true,
+      "resultat": "conditions jouées avec workflow_dispatch : seule la tâche ordinaire part ; tests secours, recalcul-base, societes-base, fec-seul-1 verts sur cette tâche"
+    },
+    {
+      "cas": "Passage complet raté le jour, nuit depuis la base réussie.",
+      "conforme": true,
+      "resultat": "nom « · nuit · depuis la base » : cible d'alerte différente du passage complet et du passage à la main"
+    },
+    {
+      "cas": "Nuit ratée, puis nuit suivante réussie.",
+      "conforme": true,
+      "resultat": "même nom chaque nuit : même cible d'alerte, donc fermée par la nuit suivante réussie"
+    },
+    {
+      "cas": "Société avec « journal: false » dans les réglages, ou liste vide.",
+      "conforme": true,
+      "resultat": "société « journal: false » sautée ; liste vide ou réglages vides : code 1 et message, aucun calcul"
+    },
+    {
+      "cas": "Exercice clos absent de la liste, jour limite dépassé.",
+      "conforme": true,
+      "resultat": "étape annees.mjs --limite gardée dans la nuit du Journal, sous always()"
+    },
+    {
+      "cas": "Nuit : la tâche ordinaire est sautée.",
+      "conforme": true,
+      "resultat": "tâche ordinaire sautée et nuit de 4 minutes : 4 ; ancien passage sans tâche de nuit : mesuré ; nuit coupée à 30 minutes : dite coupée"
+    }
+  ]
+}

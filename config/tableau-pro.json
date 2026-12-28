@@ -105,12 +105,14 @@
     {
       "workflow": "compta-classement.yml",
       "tache": "classement",
+      "tache_nuit": "nuit",
       "nom": "Classement (compta)",
       "minutes": 10
     },
     {
       "workflow": "compta-journal.yml",
       "tache": "journal",
+      "tache_nuit": "nuit",
       "nom": "Journal de banque (compta)",
       "minutes": 10
     },
