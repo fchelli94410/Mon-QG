@@ -2,13 +2,13 @@
  "lot": "deficits-is-1",
  "objet": "Étape 34 (liasse FCI 2025), lot 2 : déficits reportables de la 2033-D cadre II et cases 346, 356, 360 de la 2033-B ; 982 reprise de la 870 de la plaquette précédente (2025 seulement), jamais juste ; rien de déduit",
  "auteur": "session_01Veurioioo6HnbMKp4TJQF2",
- "relecteur": "ae608d3896d3b4cef (code) ; avis avant code a7de89eff7069a031 (pro, 3e avis)",
+ "relecteur": "ae608d3896d3b4cef (code) ; a7d121754e9bc8088 (fusion de la recette) ; avis avant code a7de89eff7069a031 (pro, 3e avis)",
  "verdict": "pro",
  "graves": 0,
  "base": "ace4515695c69b07e7f5557e61339033cc0a0e03",
- "relu": "641f79b8d78d517a60b49c726ae120f3c0990fd3",
+ "relu": "f0632302f2f1934c4f732a08b8bbded6f39e1703",
  "rapport": "docs/lots/LOT-deficits-is-1-relecture.md",
- "rapport_sha256": "b6cf61a2cc8b391536e47833942bafc1c56a2ec5d7839ae763bfc0654e5e4ca5",
+ "rapport_sha256": "30909957dd755e8e74168330daf89c1204f727216fcbb8f9fa38c98b920b0b6e",
  "refus": [
   {
    "raison": "avant code, fiche : avis « non » de a6432861aa2c82f15 (982 bis à 0 déduit de 101/104) et de a379517a50c257454 (360/370 déduits avec 982 bis inconnu) ; cas corrigés, 3e avis neuf « pro » (a7de89eff7069a031)"
@@ -238,8 +238,8 @@
    }
   ],
   "tests": "tests/deficits-entite.test.js 20/20, tests/deficits-rangement.test.js 2/2 ; 141 fichiers voisins (liasse d'entité, inventaire, index, version, plafond) 1696/1697 puis le seul rouge (empreinte du juge des plaquettes, venu du type de 982 ter) réglé en retirant ce changement : tests/chelsy-c2-2a4a1-liasse.test.js 10/10 ; tests/compta-lot51e.test.js 10/10 ; relecteur : 38 fichiers 371/371 (TZ=Europe/Paris node --test, 28/12/2026) ; eslint et tsc sans erreur sur les fichiers du lot ; npm test complet non relancé (plus de 10 min) : la recette le relance et bloque sinon",
-  "fusion": "726ca44b5bc4ea87786a354dc91c562889ce7bb6 : fusion automatique de origin/recette (lots chelsy-c1, chelsy-c2-compteur, chelsy-cause-repris-1), sans conflit ; version prise ensuite = recette + 1 (liasse-entite-27)",
-  "retour_arriere": "git revert des commits de code du lot (avec leur propre fiche) : la liasse revient à liasse-entite-26, les cases du cadre II et 346, 356, 360 reprennent leurs anciennes raisons ; aucune donnée en base réécrite, le jeu suivant est recalculé au passage",
-  "controle_en_ligne": "Après la mise en ligne et le passage suivant du robot « Journal de banque » FCI et CHELSY 2025, lecture seule, rien modifié ni envoyé : jeu actif liasse-appli-fci:2025 et liasse-appli-chelsy:2025 lus par clé exacte ; version_code liasse-entite-27 ou plus (un lot suivant peut prendre 28) ; sources.liasse_n1 = clé du jeu liasse-<e>:2024 actif ; FCI 2033-D|982 = 870 de la plaquette 2024 au montant, statut à prouver (causes globales) ou repris-n-1 ; Chelsy 982 sans montant, raison « ligne 870 … non lue » ; 982 bis et 982 ter sans montant, papier nommé ; 360, 983 sans montant tant que 352 n'en a pas ; 356 et 346 sans montant ; aucune de ces cases ne porte « lot suivant » ni « lot 2b3 » ; dire le résultat tel quel."
+  "fusion": "726ca44b5bc4ea87786a354dc91c562889ce7bb6 : fusion automatique de origin/recette (lots chelsy-c1, chelsy-c2-compteur, chelsy-cause-repris-1) ; c914c6df64d85944b24ec1bb03139fdd79750b13 : fusion de origin/recette (lot is-cadre-c-1), conflits réglés à la main (version 28 pour les deux lots, bloc des déficits avant cadreC, deux règles et deux lignes de journal gardées, tests de version 27 → 28), relue à part « pro » (a7d121754e9bc8088) ; 1921 tests voisins verts après fusion, le seul rouge (écran 49-2, sensible à la charge) vert seul",
+  "retour_arriere": "git revert des commits de code du lot (avec leur propre fiche) : la liasse revient à liasse-entite-27 (cadre C seul), les cases du cadre II et 346, 356, 360 reprennent leurs anciennes raisons ; aucune donnée en base réécrite, le jeu suivant est recalculé au passage",
+  "controle_en_ligne": "Après la mise en ligne et le passage suivant du robot « Journal de banque » FCI et CHELSY 2025, lecture seule, rien modifié ni envoyé : jeu actif liasse-appli-fci:2025 et liasse-appli-chelsy:2025 lus par clé exacte ; version_code liasse-entite-28 ou plus ; sources.liasse_n1 = clé du jeu liasse-<e>:2024 actif ; FCI 2033-D|982 = 870 de la plaquette 2024 au montant, statut à prouver (causes globales) ou repris-n-1 ; Chelsy 982 sans montant, raison « ligne 870 … non lue » ; 982 bis et 982 ter sans montant, papier nommé ; 360, 983 sans montant tant que 352 n'en a pas ; 356 et 346 sans montant ; aucune de ces cases ne porte « lot suivant » ni « lot 2b3 » ; dire le résultat tel quel."
  }
 }

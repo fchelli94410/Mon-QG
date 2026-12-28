@@ -1,6 +1,7 @@
 Verdict : pro
 Base : ace4515695c69b07e7f5557e61339033cc0a0e03
-Relu : 641f79b8d78d517a60b49c726ae120f3c0990fd3
+Relu : f0632302f2f1934c4f732a08b8bbded6f39e1703
+(code relu par ae608d3896d3b4cef jusqu'à 641f79b8d78d517a60b49c726ae120f3c0990fd3 ; fusion relue à part, ci-dessous ; f0632302f2f1934c4f732a08b8bbded6f39e1703 = essais rattachés à la fusion, docs seulement)
 Relecteur : agent ae608d3896d3b4cef (relecture neuve du code, lecture seule). Auteur : fil « Refaire l'appli compta de zéro ».
 
 GRAVE : aucun. Aucune valeur déduite, aucun second calcul, aucun contrôle de la recette retiré (recette.yml inchangé), aucune valeur réelle dans le dépôt (tests, essais et règle : montants inventés).
@@ -20,3 +21,5 @@ MOYEN :
 FAIBLE : aucun test d'intégration ne chiffre 370/372 après la seconde passe (unitaires seulement) ; LIMITES_360 aussi dans la raison de 360 = 0 ; 356 = 0 exige 354 juste ou repris et le 699 bloque aussi quand 354 = 0 (plus strict que la fiche) ; garde 984 négatif non atteignable (déclarée).
 
 Lancé : deficits-entite, deficits-rangement, chelsy-rf-formules, regles-fiscales, compta-lot51e, societes-suivi : 64 tests, 62 passés, 0 échec, 2 sautés (S3, clé de test absente, tournent en recette) ; 38 fichiers qui appellent casesEntite, rangerLiasseEntite ou la version : 371/371. Tests : seule la version attendue change (26 → 27), 6 fichiers.
+
+Fusion de origin/recette réglée à la main (lot is-cadre-c-1) : c914c6df64d85944b24ec1bb03139fdd79750b13, relue à part par l'agent a7d121754e9bc8088 : Verdict : pro. GRAVE : aucun. MOYEN : aucun. Rien perdu d'aucun côté (git show --remerge-diff : seuls les conflits annoncés) ; version 28 ; ordre juste (compta/faits/liasse-entite.js:350-359 : résultat fiscal, déficits, résultat fiscal, finCadreII, puis cadreC, qui reprend 360 et 370 sans les recalculer) ; deux règles gardées (is-deficits-report, is-cadre-c). FAIBLE : ligne du journal d'avancement qui disait 27 (corrigée en 28). Lancé : deficits-entite, deficits-rangement, is-cadre-c, compta-lot51e, chelsy-rf-formules : 62/62. Suite voisine après fusion (156 fichiers) : 1921/1922, le seul rouge (tests/ecrans-gardes.test.js 49-2, essai d'écran sensible à la charge) vert seul (66/66).
