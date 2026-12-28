@@ -37,6 +37,9 @@ for (const [nom, journal, gl] of DEUX) {
       assert.equal(g.code, null); assert.equal(g.releves_illisibles, 1); assert.equal(Object.hasOwn(g.releves, num), false);
       assert.equal(g.complet, gl(journal()).complet); assert.equal(g.lignes, gl(journal()).lignes);
     }
+    // deux fois le même compte bancaire dans une écriture : le montant de la ligne de relevé n'est plus sûr (relecture du lot champs-1)
+    const double = change((e) => { const [l] = e.lignes, part = (/** @type {number} */ x) => ({ debit: l.debit ? x : 0, credit: l.credit ? x : 0 }); e.lignes.splice(0, 1, { ...l, ...part(1) }, { ...l, ...part((l.debit || l.credit) - 1) }); });
+    const d = gl(double.v); assert.deepEqual([d.code, d.releves_illisibles, Object.hasOwn(d.releves, double.num)], [null, 1, false]);
     // la contrepartie est un compte bancaire des réglages : le même code, avec ce compte ajouté aux réglages
     const v = journal(), e = ecrituresDe(v).find((/** @type {any} */ x) => x.origine === 'banque');
     const g = gl(v, { comptes: { ...CFG.comptes, TROIS: e.lignes[1].compte }, journaux: CFG.journaux });

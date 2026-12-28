@@ -94,6 +94,7 @@
 | `compta/faits/grand-livre.js` | Lot A77gm (étape 77) : grand livre par compte avec le solde après chaque ligne, tiré du journal et comparé à sa balance au centime ; export tableur (fonctions pures) |
 | `compta/preuves/sorties-remplacement.js` | Lot A58c (action 58) : équipements remplacés sans prix, prouvés par la facture qui écrit leur dépose ; ancienne valeur toujours à prouver |
 | `tests/grand-livre-champs-1.test.js` | Lot grand-livre-champs-1 (28/12) : nombre de lignes par compte et ligne de relevé de chaque écriture de banque dans la réponse du grand livre, location meublée et société (données inventées) |
+| `tests/grand-livre-ecran.test.js` | 28/12 (lot grand-livre-page-2) : règles de la page « Grand livre », puis vraie page dans un navigateur à 390 et 1440, vraies routes, journal inventé de la taille du plus gros en ligne |
 | `compta/preuves/durees-usuelles.js` | Lot A23e (action 23) : durée d'amortissement usuelle d'un achat par nature, avec son texte officiel et son paragraphe ; indicative, ne change aucune dotation |
 | `compta/preuves/acquisitions-paiement.js` | Lot A23b (action 23) : paiement de chaque achat jugé à part de l'immobilisation (prouvé en banque, prouvé chez un gérant, à prouver), remboursements liés, réserves écrites |
 | `compta/preuves/dotations-jours.js` | Lot A28a (action 28) : dotation de chaque immobilisation en jours réels, écart avec le cabinet nommé, trois sommes (prouvé, égal au cabinet, à prouver) |
@@ -566,6 +567,10 @@
 | `public/ecarts-constates.css` | 23/12 (lot EC-2) : s'ajoute à `sans-justificatif.css` : libellés entiers, filtre par entité |
 | `public/ecarts-constates.js` | 23/12 (lot EC-2) : écran « Écarts constatés » : un écart à la fois, valider malgré l'écart, pas un écart ou plus tard ; liste des choix, annulables ; liste relue après chaque envoi |
 | `public/ecarts-constates-regles.js` | 23/12 (lot EC-2) : règles pures de cet écran : file, titres, phrase de risque, corps envoyé, message après un envoi, groupes, fin |
+| `public/grand-livre.html` | 28/12 (lot grand-livre-page-2) : page `/grand-livre?e=&an=` : charge les règles et l'écran |
+| `public/grand-livre.css` | 28/12 (lot grand-livre-page-2) : style de la page « Grand livre » (écran 4 de la maquette validée le 28/12) |
+| `public/grand-livre.js` | 28/12 (lot grand-livre-page-2) : page « Grand livre » : comptes et lignes, recherche, « sans preuve », téléchargement ; lecture seule |
+| `public/grand-livre-regles.js` | 28/12 (lot grand-livre-page-2) : règles pures de cette page : réponse utilisable, montants et sens lus, ligne de relevé, « en face », recherche, réserves |
 | `public/justificatifs.html` | 27/12 (lot choix-groupe-2) : page `/justificatifs?an=` : charge les règles, l'écran et ses feuilles de style |
 | `public/justificatifs.css` | 27/12 (lot choix-groupe-2) : s'ajoute à `sans-justificatif.css` : lignes à cocher, deux nombres côte à côte (maquette acceptée le 27/12) |
 | `public/justificatifs.js` | 27/12 (lot choix-groupe-2) : écran « Justificatifs » : dépenses à trier par groupe, un choix pour les lignes cochées, « Plus tard », choix enregistrés annulables groupe par groupe ; liste relue après chaque envoi |

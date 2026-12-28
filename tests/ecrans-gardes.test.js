@@ -34,6 +34,13 @@ const COMPTA = (/** @type {URL} */ u) => {
 };
 const LISTE_PAPIERS = { papiers: [], banque: null };
 const SANS_JUSTIFICATIF = { an: 2031, a_jour: true, code: null, limites: [], reserves: [], depenses: [], decisions: [], charges: { prouve: 0, sans_justificatif: 0, a_prouver: 0, total: 0 }, attente: null, biens: [], natures: [], papiers_attendus: [] };
+/** /grand-livre (lot grand-livre-page-2) : une écriture à deux comptes, et la liste des entités */
+const GRAND_LIVRE = (/** @type {URL} */ u) => {
+  if (u.pathname !== '/api/home') return COMPTA(u);
+  const l = (/** @type {number} */ debit, /** @type {number} */ credit) => ({ date: '2031-03-02', journal: 'BQ1', num: 'BQ1-000001', origine: 'ligne de relevé', reference: null, libelle: 'LOYER', tiers: null, debit, credit, solde: debit - credit, statut: 'prouvé', raison: null });
+  const c = (/** @type {string} */ compte, /** @type {string} */ intitule, /** @type {any} */ x) => ({ compte, intitule, debit: x.debit, credit: x.credit, solde: x.solde, a_prouver: 0, nb_lignes: 1, lignes: [x] });
+  return { code: null, an: 2031, maj: '2032-01-05T10:00:00.000Z', statut: 'brouillon', reserves: [], limites: [], comptes: [c('512010', 'Banque inventée', l(100, 0)), c('706100', 'Loyers inventés', l(0, 100))], lignes: 2, a_prouver: 0, ecritures_refusees: 0, releves: { 'BQ1-000001': { date: '2031-03-02', compte: '512010', debit: 100, credit: 0 } }, releves_illisibles: 0 };
+};
 /** adresse ouverte (grand : sur ordinateur ; l'accueil ne montre ses vrais écrans à un navigateur piloté qu'avec tel=1 ou pc8=1), texte visible quand la réponse normale est là, réponses de l'API (null = le cœur en mémoire) */
 const CAS = {
   'public/index.html': { url: '/jour?tel=1', grand: '/jour?pc8=1', pret: 'Appeler le plombier' },
@@ -42,6 +49,7 @@ const CAS = {
   'public/justificatifs.html': { url: '/justificatifs?an=2031', pret: 'Rien à trier', rep: SANS_JUSTIFICATIF, propre: true },
   'public/sans-justificatif.html': { url: '/sans-justificatif?an=2031', pret: 'Aucun justificatif manquant', rep: SANS_JUSTIFICATIF, propre: true },
   'public/ecarts-constates.html': { url: '/ecarts-constates?e=lmnp', pret: 'Aucun écart dans la liste', rep: { code: null, maj: '2031-01-01T00:00:00.000Z', illisibles: 0, groupes: [], lignes: [], partis: [], comptes: { a_voir: 0, validees: 0, pas_un_ecart: 0 } }, propre: true },
+  'public/grand-livre.html': { url: '/grand-livre?e=lmnp&an=2031', pret: '706100 · Loyers inventés', rep: GRAND_LIVRE, propre: true },
   'public/compta.html': { url: '/compta?e=lmnp&an=2031', pret: 'Voir le détail par appartement', rep: COMPTA },
   'public/lmnp-pieces-recherche.html': { url: '/pieces?q=essai', pret: 'Les pièces', rep: { domaine: 'lmnp', an: 2025, outils: [], filtres: { q: 'essai' }, compte: {}, choix: { biens: [], mois: [], types: [] }, parFournisseur: [], parMois: [], parBien: [], lignes: [], sansFiche: [] } },
   'public/compta-reglages.html': { url: '/reglages-compta?r=comptes', pret: 'Comptes', rep: { entites: [], comptes: [], problemes: [], collecte: { sites: [], boites: [], robots: [] } } },

@@ -1,0 +1,52 @@
+/* Page « Grand livre » (lot grand-livre-page-2) : écran 4 de la maquette validée le 28/12/2026. Quatre tailles de texte : 14, 15, 16, 20. */
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px/1.4 Inter,"SF Pro Text",-apple-system,"Segoe UI",Roboto,sans-serif;background:#F4F5F7;color:#1A1C21;-webkit-font-smoothing:antialiased}
+button,a,input{font:inherit;color:inherit;text-decoration:none;border:0;background:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{cursor:pointer;text-align:left}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #1A1C21;outline-offset:2px}
+.page{max-width:860px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 18px calc(90px + env(safe-area-inset-bottom))}
+.attente{padding:60px 24px;color:#4B5160;text-align:center}
+.attente a{text-decoration:underline}
+.attente .noir,.alerte .noir{margin:18px auto 0;display:block}
+.noir{background:#1A1C21;color:#fff;border-radius:16px;font-weight:700;padding:13px 24px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;position:relative}
+.sel{display:flex;align-items:center;gap:10px;background:#fff;border-radius:26px;padding:5px 16px 5px 5px;box-shadow:0 1px 3px rgba(0,0,0,.08);font-weight:600;min-width:0;overflow-wrap:anywhere}
+.sel h1{font-size:16px;font-weight:600}
+.sel small{display:block;font-size:14px;font-weight:500;color:#4B5160}
+.av{flex:none;width:40px;height:40px;border-radius:50%;background:#1F6FB2;color:#fff;display:grid;place-items:center;font-size:14px}
+.rond{flex:none;width:48px;height:48px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.menu{position:absolute;top:56px;left:0;z-index:2;background:#fff;border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:6px;min-width:240px;max-width:100%}
+.menu a{display:block;padding:12px 14px;border-radius:12px;font-weight:600}
+.menu a[aria-current]{background:#F4F6F9}
+.rech{display:block;width:100%;background:#fff;border-radius:14px;padding:13px 16px;box-shadow:0 1px 3px rgba(0,0,0,.07);margin-bottom:12px;-webkit-appearance:none;appearance:none}
+.rech::placeholder{color:#5F6673;opacity:1}
+.rech:placeholder-shown::-webkit-search-cancel-button{display:none}
+.pus{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+#fichier{color:#4B5160;font-size:14px;margin-bottom:14px}
+.pu{min-height:44px;background:#fff;border-radius:22px;padding:11px 16px;font-size:15px;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.07)}
+.pu[aria-pressed="true"]{background:#1A1C21;color:#fff}
+.lien{min-height:44px;color:#1F5FC4;font-weight:600;font-size:15px;padding:11px 4px}
+.pus .lien{margin-left:auto}
+.carte{background:#fff;border-radius:18px;padding:4px 18px;box-shadow:0 1px 3px rgba(0,0,0,.07);margin-bottom:14px}
+.l{display:flex;align-items:flex-start;gap:12px;width:100%;padding:14px 0;border-top:1px solid #EDEFF2}
+.carte>.l:first-child{border-top:0}
+.l>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.l b{font-weight:600;display:block}
+.gris{color:#4B5160;font-size:15px;display:block}
+.m{font-weight:600;text-align:right;max-width:52%;font-variant-numeric:tabular-nums}
+.m small{display:block;font-weight:500;color:#4B5160;font-size:14px}
+.tag{display:inline-block;font-size:14px;font-weight:600;border-radius:20px;padding:1px 9px;white-space:nowrap}
+.o{color:#8A5200;background:#FFF1D6}
+.g{color:#4B5160;background:#ECEEF2}
+.det{background:#F4F6F9;border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:15px}
+.det div{display:flex;justify-content:space-between;gap:14px;padding:3px 0}
+.det dt{color:#4B5160;flex:none}
+.det dd{text-align:right;min-width:0;overflow-wrap:anywhere}
+.det dd span{display:block}
+.cache{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.vide{padding:22px 0;text-align:center;color:#4B5160}
+.alerte{background:#FFF1D6;border-radius:14px;padding:12px 16px;color:#5C3B00;margin-bottom:14px}
+.savoir{color:#4B5160;font-size:15px;padding:6px 2px}
+.savoir h2{font-size:16px;color:#1A1C21;margin-bottom:6px}
+.savoir li{margin:4px 0 4px 18px}
+.pied{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #E3E5EA;padding:14px 18px calc(16px + env(safe-area-inset-bottom));text-align:center;color:#4B5160;font-size:15px}
