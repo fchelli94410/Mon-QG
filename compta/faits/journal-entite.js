@@ -127,7 +127,7 @@ export function journalEntite(e) {
 /** journal d'une passe (voir journalEntite) @param {Parameters<typeof journalEntite>[0]} e */
 function journalCalcule(e) {
   const { an, cfg } = e;
-  /** @type {{ quoi: string, statut: string, raison: string | null, cas?: string, comptes?: string[], cases?: string[], lignes?: { compte: string, debit: number, credit: number }[], leve?: string | null }[]} */ const statuts = [];
+  /** @type {{ quoi: string, statut: string, raison: string | null, cas?: string, comptes?: string[], cases?: string[], lignes?: { compte: string, debit: number, credit: number }[], leve?: string | null, controles?: { ok: boolean, texte: string }[], limite?: string }[]} */ const statuts = [];
   // lignes de banque
   const lignes = e.classement ? e.classement.lignes.map((l) => Object.fromEntries(e.classement ? e.classement.colonnes.map((c, i) => [c, l[i]]) : [])) : [];
   // lot chelsy-regl : raison du classement de chaque ligne, avant toute raison posée par le journal (seules ces lignes sont candidates)
