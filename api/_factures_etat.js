@@ -50,7 +50,7 @@ export async function rangerFacturesEtat(an, d = {}) {
 }
 
 /** au-delà, la réponse du journal part sans attendre la liste */
-const ATTENTE_MS = 20e3;
+const ATTENTE_MS = 10e3;
 /** réponse du journal, complétée par l'état des factures ; le journal garde son résultat, une lecture bloquée ne le retient pas @param {any} journal @param {number} an @param {any} [d] */
 export async function avecFactures(journal, an, d = {}) {
   /** @type {any} */ let minuteur;

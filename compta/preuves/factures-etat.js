@@ -27,7 +27,7 @@ const fr = (/** @type {string} */ d) => d.split('-').reverse().join('/');
 const dateOuMois = (d) => dateOk(d) || dateOk(`${d}-01`);
 const operation = (/** @type {string} */ id) => id.replace(/#\d+$/, '');
 /** la remarque lue sur la pièce dit un règlement, ou un montant à payer autre que le total */
-const DIT_REGLE = /\b(?:payee?s?|payable|reglee?s?|debitee?s?|encaissee?s?|versements?|prelevements?|remboursements?|carte bancaire|reste du|virements?|cheques?|especes|remboursee?s?|annulee?s?|acquittee?s?|quittance|prelevee?s?|soldee?s?|acompte|paiements?|reglements?|net a (?:payer|prelever)|mensualites?|echeancier)\b/;
+const DIT_REGLE = /\b(?:payee?s?|payable|reglee?s?|debitee?s?|encaissee?s?|versements?|prelevements?|remboursements?|carte (?:bancaire|bleue)|cb|tip|paypal|paid|reste du|virements?|cheques?|especes|remboursee?s?|annulee?s?|acquittee?s?|quittance|prelevee?s?|soldee?s?|acompte|paiements?|reglements?|net a (?:payer|prelever)|mensualites?|echeancier)\b/;
 /** échéance imprimée, écrite dans la remarque : « échéance 07/03/2031 », « à payer avant le 09/05/2031 » */
 const ECHEANCE = /(?:[ée]ch[ée]ance|(?:à payer|payable)(?: avant)?(?: le)?|avant le)\D{0,12}(\d\d)[./](\d\d)[./](\d{4})/gi;
 const DIT_ECHEANCE = /[ée]ch[ée]ance|à payer|avant le/i;
@@ -40,29 +40,34 @@ export function finDuDelai(p) {
   return [plus(p.date, APRES_J), ...ds].sort().at(-1);
 }
 
+/** pourquoi une pièce n'est pas dans la liste ; null si elle y est @param {number} an @param {any} p */
+const motifHors = (an, p) => (!p.domaine ? 'sans-domaine' : p.domaine !== 'lmnp' ? 'privee-ou-societe' : !p.type ? 'sans-type'
+  : !TYPES_LISTES.includes(p.type) ? `type-${p.type}` : dateOk(p.date) && annee(p.date) !== an ? 'autre-annee' : null);
+
 /**
- * pièces listées, écartées (comptées par motif) et doublons ; chaque pièce lue a une seule place
+ * pièces listées, écartées (comptées par motif) et doublons ; chaque pièce lue a une seule place. Les copies sont réunies AVANT d'écarter :
+ * même fichier et même rang (toute pièce), ou même vendeur, date, montant et numéro lu (pièces listées) ; réunies de proche en proche, dans tout ordre
  * @param {number} an @param {any[]} pieces
  */
 function trier(an, pieces) {
+  /** @type {Map<string, any[]>} */ const groupe = new Map();
+  /** @type {Set<any[]>} */ const tous = new Set();
+  for (const p of [...pieces].sort((a, b) => (a.cle < b.cle ? -1 : 1))) {
+    const n = net(p.numero) && jumelle(p) && !motifHors(an, p) ? `n|${jumelle(p)}|${net(p.numero)}` : null;
+    /** @type {any[]} */ const g = [{ p, ids: [`c|${p.cle}`, ...(p.empreinte_fichier ? [`f|${p.empreinte_fichier}|${p.rang}`] : []), ...(n ? [n] : [])] }];
+    for (const v of new Set(g[0].ids.map((/** @type {string} */ x) => groupe.get(x)).filter(Boolean))) { g.push(.../** @type {any[]} */ (v)); tous.delete(/** @type {any[]} */ (v)); }
+    tous.add(g);
+    for (const x of g) for (const id of x.ids) groupe.set(id, g);
+  }
   /** @type {Record<string, number>} */ const hors = {};
-  /** @type {any[]} */ const garde = [];
-  for (const p of pieces) {
-    const motif = !p.domaine ? 'sans-domaine' : p.domaine !== 'lmnp' ? 'privee-ou-societe' : !p.type ? 'sans-type'
-      : !TYPES_LISTES.includes(p.type) ? `type-${p.type}` : dateOk(p.date) && annee(p.date) !== an ? 'autre-annee' : null;
-    if (motif) hors[motif] = (hors[motif] || 0) + 1; else garde.push(p);
-  }
-  // même fichier et même rang, ou même vendeur, date, montant et numéro lu des deux côtés : une seule facture
-  /** @type {Map<string, any>} */ const vus = new Map();
   /** @type {{ p: any, cles: string[], copies: any[] }[]} */ const listees = [];
-  for (const p of garde) {
-    const ids = [`c|${p.cle}`, ...(p.empreinte_fichier ? [`f|${p.empreinte_fichier}|${p.rang}`] : []), ...(net(p.numero) && jumelle(p) ? [`n|${jumelle(p)}|${net(p.numero)}`] : [])];
-    const deja = ids.map((i) => vus.get(i)).find(Boolean), x = deja || { p, cles: [], copies: [] };
-    x.cles.push(p.cle); x.copies.push(p);
-    for (const i of ids) vus.set(i, x);
-    if (!deja) listees.push(x);
+  let doublons = 0;
+  for (const g of tous) {
+    const copies = g.map((x) => x.p).sort((a, b) => (a.cle < b.cle ? -1 : 1)), p = copies.find((x) => !motifHors(an, x));
+    if (p) { listees.push({ p, cles: copies.map((x) => x.cle), copies }); doublons += copies.length - 1; continue; }
+    for (const x of copies) { const m = String(motifHors(an, x)); hors[m] = (hors[m] || 0) + 1; }
   }
-  return { hors, listees, doublons: garde.length - listees.length };
+  return { hors, listees, doublons };
 }
 /** même vendeur, même date, même montant ; null si l'un manque @param {any} p */
 const jumelle = (p) => (net(p.vendeur) && dateOk(p.date) && Number.isInteger(p.montant) ? `${net(p.vendeur)}|${p.date}|${p.montant}` : null);
@@ -204,7 +209,7 @@ export function facturesEtat({ an, pieces, bases, banques, plateformes = [], ali
   };
   const juger = (/** @type {any} */ p, /** @type {string[]} */ cles, /** @type {any[]} */ copies) => {
     /** @type {any[]} */ const vs = [...new Map(cles.flatMap((c) => paiements.get(c) || []).map((v) => [v.cle, v])).values()];
-    if (new Set(copies.map((c) => JSON.stringify([c.date || null, c.montant ?? null, c.devise || 'EUR', c.type]))).size > 1) return ['a-voir', 'copies-differentes', 'deux lectures du même papier donnent une date, un montant ou une devise différents'];
+    if (new Set(copies.map((c) => JSON.stringify([c.date || null, c.montant ?? null, c.devise || 'EUR', c.type || null, c.domaine || null]))).size > 1) return ['a-voir', 'copies-differentes', 'deux lectures du même papier ne disent pas la même chose (date, montant, devise ou nature)'];
     if (!dateOk(p.date)) return ['a-voir', 'date-non-lue', 'date non lue sur la pièce'];
     if (p.devise && p.devise !== 'EUR') return ['a-voir', 'autre-devise', 'montant dans une autre devise'];
     if (!Number.isInteger(p.montant) || p.montant <= 0) return ['a-voir', 'montant-non-lu', 'montant absent, nul ou négatif'];
