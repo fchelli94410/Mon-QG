@@ -1,0 +1,136 @@
+{
+  "lot": "constat-pages-1",
+  "objet": "Pages non lues par le robot vues à l'œil par deux agents, rangées en fait « pages-vues » (empreinte + numéros de pages) et acceptées par le robot « Classement » page par page.",
+  "auteur": "Claude (fil « Refaire l'appli compta de zéro »)",
+  "relecteur": "agent a7d569768541f5762 (relecteur neuf, après le refus 1 de l'agent a230baeceb19eb2ee)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "217a96800f43ccd88eca2c0b0199b7b2195dd545",
+  "relu": "22de2eab19628092fe5f631ea8d8ba5d7a7d706b",
+  "rapport": "docs/lots/LOT-constat-pages-1-relecture.md",
+  "rapport_sha256": "bda96df76f2884b2490ba3af43379fadd76b3ec18123896e00fedcb06b09c58f",
+  "refus": [
+    "Relecteur a230baeceb19eb2ee : GRAVE nombre de pages inconnu couvert à tort (pagesNonLues [1]) ; corrigé (aucun numéro si nPages n'est pas un entier), essais refaits, relecture neuve « pro »."
+  ],
+  "regles_comptables": "aucune : lecture des pièces seulement (dossiers finis ou non) ; aucune règle d'écriture, de montant ni de case ne change.",
+  "regles_en_attente": [],
+  "sans_test": "",
+  "tests_retires": "aucun ; tests mis à jour sans affaiblir (deux listes ajoutées au retour exact de relireParOcr / lirePdf, op pagesvues dans la table des gardes) : tests/compta-juger-pieces.test.js, tests/compta-ocr-a3b.test.js, tests/compta-cache-robot-3.test.js, tests/compta-garde.test.js",
+  "fin": {
+    "points": [
+      {
+        "demande": "Planifier (28/12, ordre recopié) : « au lieu d'un détecteur général de pages vides, regarde à l'œil les pages concernées […] Pour chacune : image vue en entier, constat « rien à lire » ou texte recopié (stylet, tampon, montant), empreinte du fichier et numéro de page, fait par toi et contrôlé par un relecteur neuf qui n'a pas ton constat. Le code n'a plus qu'à accepter un « constat de lecture » rangé, lié à l'empreinte : si le fichier change, le constat tombe. »",
+        "fait": true,
+        "preuve": "Constats faits hors dépôt (refaire-zero/preparation/constats-pages/ : 41 PDF, 282 pages vues, 48 « rien à lire », contrôle à l'aveugle 47/48, 1 douteux) ; code : fait « pages-vues » rangé par noter_fait_lu (empreinte + numéros), accepté par le robot page par page (pieceCouverte), fichier changé = autre empreinte = le fait tombe. Tests tests/constat-pages-1.test.js."
+      },
+      {
+        "demande": "Planifier : « Regarde s'il existe déjà un rangement pour un fait lu à l'œil (recu-don de Chelsy : « enregistre:chelsy:2025:recu-don », contrôlé par deux agents) et réutilise-le. Aucune image ni aucun montant dans le dépôt. »",
+        "fait": true,
+        "preuve": "Réutilisé : fait-enregistre.js (clé enregistre:lmnp:<an>:pages-vues:<empreinte>, deux agents, accord), fait-lu.js, noter_fait_lu (insertion seule). Aucune image ni montant dans le code ni les tests (valeurs inventées)."
+      },
+      {
+        "demande": "Planifier (6 h 51 UTC) : « une page vraiment blanche : constat rangé une fois (empreinte, page), dossier fini ; […] rien n'est déclaré « aucune pièce » tant que le dossier n'est pas fini. »",
+        "fait": true,
+        "preuve": "Page vraiment blanche : constat rangé une fois par empreinte et page, la pièce n'est plus comptée « page blanche » ni « lue en partie » ; « aucune-piece » reste impossible tant que le dossier n'est pas fini (relier.js inchangé sur ce point, relu)."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Facture EDF scannée de 4 pages : 3 pages lues par OCR, la 4e ne porte que « Page 4/4 » ; les deux agents disent page 4 « rien à lire »",
+        "fait": true,
+        "preuve": "tests/constat-pages-1.test.js « robot : pièces couvertes… » : B1 (3 pages OCR, page 4 non lue, fait [4]) n'est plus compté « lus en partie » ; « pieceCouverte » : LEC pages 2 et 4 couverte"
+      },
+      {
+        "cas": "Avis d'échéance de 2 pages dont la 2e est vraiment blanche (verso)",
+        "fait": true,
+        "preuve": "tests/constat-pages-1.test.js « robot : pièces couvertes… » : B2 (page 2 vierge, fait [2]) : « OCR : 0 pièce(s) à page blanche » au journal"
+      },
+      {
+        "cas": "Fichier à deux pages blanches (2 vierges)",
+        "fait": true,
+        "preuve": "tests/constat-pages-1.test.js « pièce couverte seulement si… » : vierges 2, pagesVierges [1,3], fait [1,3] : couverte (« deux pages blanches couvertes »)"
+      },
+      {
+        "cas": "Le robot rend pagesNonLues [3] mais le fait ne couvre que la page 4 (la page 3 porte du texte que l'OCR n'a pas lu)",
+        "fait": true,
+        "preuve": "tests/constat-pages-1.test.js « pieceCouverte » : pagesNonLues [3] contre fait [2,4] : faux ; « robot : page hors du fait… » : fait [3] pour une page 4 non lue : « 1 scan(s) lus en partie » reste"
+      },
+      {
+        "cas": "Page dite douteuse par le 2e agent (texte fantôme très pâle)",
+        "fait": true,
+        "preuve": "tests/constat-pages-1.test.js « refus » : listes différentes entre A et B (« lectures différentes : pages ») : aucun fait, la pièce reste non couverte"
+      },
+      {
+        "cas": "Page portant seulement un montant imprimé en couleur pâle (vu « à lire » par un agent)",
+        "fait": true,
+        "preuve": "tests/constat-pages-1.test.js « phrase… aucun montant » : phrases avec montant, centimes, « 120 EUR », « un chiffre 7 », « cent vingt » refusées (« montant ou chiffre ») : aucun fait « rien à lire »"
+      },
+      {
+        "cas": "Fichier remplacé dans OneDrive après le constat (autre empreinte)",
+        "fait": true,
+        "preuve": "tests/constat-pages-1.test.js « aller-retour » : faitEnregistre avec une autre empreinte rend « fichier changé » ; pieceCouverte(LEC, undefined) faux"
+      },
+      {
+        "cas": "Deux lectures du même agent, ou listes de pages différentes entre A et B",
+        "fait": true,
+        "preuve": "tests/constat-pages-1.test.js « refus » : même agent (« deux agents distincts ») et listes différentes (« lectures différentes : pages ») refusés par fusionnerLectures, donc par noter_fait_lu"
+      },
+      {
+        "cas": "Lecture rangée avant ce lot (sans numéros de pages)",
+        "fait": true,
+        "preuve": "tests/constat-pages-1.test.js « pieceCouverte » : lecture sans pagesVierges/pagesNonLues : faux ; schéma : lecture ancienne acceptée ; lecture.mjs modifié donc versionLecture change et la pièce est relue une fois"
+      },
+      {
+        "cas": "PDF coupé au plafond de 30 pages d'OCR (25 pages non lues)",
+        "fait": true,
+        "preuve": "tests/constat-pages-1.test.js « pieceCouverte » : nonLues 25 (pages 31 à 55) contre fait [2] : faux"
+      },
+      {
+        "cas": "Nombre de pages du PDF inconnu et rien lu",
+        "fait": true,
+        "preuve": "tests/constat-pages-1.test.js « plafond… nombre de pages inconnu » : relireParOcr('', null, OCR vide) rend nonLues 1 et pagesNonLues [] ; pieceCouverte(…, [1]) faux ; même avec du texte lu sur une autre page"
+      },
+      {
+        "cas": "Fait rangé à la main illisible ou avec un seul agent en base",
+        "fait": true,
+        "preuve": "tests/constat-pages-1.test.js « op pagesvues » : fait d'un seul agent et valeur illisible ignorés, refuses 2 ; seul le fait valide est rendu"
+      },
+      {
+        "cas": "Facture couverte de 4 pages dont 3 lues par OCR (relues 3) et 1 vue à l'œil",
+        "fait": false,
+        "raison": "Écart voulu à l'attendu de ce cas : le plan 3 de la même fiche (avis « pro ») garde y.complet machine pour piecesrobot ; seul le juge et les compteurs changent. Preuve : tests/constat-pages-1.test.js « robot : pièces couvertes… » : B1 couverte envoyée à piecesrobot avec ocr true (gardée dans « scans ») et complet false : la fiche attendait « seul y.complet devient vrai », le code suit le plan 3 de la même fiche (complet machine gardé, avis « pro ») ; écart écrit dans la fin"
+      },
+      {
+        "cas": "Nombre de pages inconnu, page OCR vierge, fait [1] rangé",
+        "fait": true,
+        "preuve": "tests/constat-pages-1.test.js « plafond… » : relireParOcr('', null, vierge) rend vierges 1, nonLues 1, pagesVierges [], pagesNonLues [] (aucun numéro si le nombre de pages est inconnu) ; non couverte"
+      },
+      {
+        "cas": "Phrase de constat « page 2 : total 38,17 € » donnée comme « rien à lire »",
+        "fait": true,
+        "preuve": "tests/constat-pages-1.test.js « phrase… aucun montant » : une phrase avec un montant et des centimes en euros est refusée par controlerLectureCitee (donc par noter_fait_lu, rien rangé) et, sur un fait relu en base, par faitEnregistre"
+      },
+      {
+        "cas": "Fait rangé par noter_fait_lu (lectures A et B, deux citations par page), relu par l'op pagesvues puis appliqué à la pièce",
+        "fait": true,
+        "preuve": "tests/constat-pages-1.test.js « aller-retour » : fusionnerLectures (deux citations par page) puis faitEnregistre rend pages [2,4] ; « op pagesvues » rend ce fait ; « robot » : pièce couverte"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/constat-pages-1.test.js « op pagesvues » : fait illisible ou d'un seul agent ignoré et compté ; « robot : … op pagesvues en panne » : aucune pièce couverte, « constats de pages non lus » au journal.",
+      "service_sature": "pieces-classement.mjs : appel pagesvues dans course(…, D.part, { ok: false }) comme scansrobot ; délai = panne = comme sans fait (test « robot : … en panne »). Relecture unique des pièces OCR : délais existants du robot.",
+      "donnee_absente": "tests/constat-pages-1.test.js « pieceCouverte » : aucun fait, lecture sans numéros (rangée avant le lot), nombre de pages inconnu : non couverte ; la pièce garde son état d'avant."
+    },
+    "preuve_de_fin": [
+      {
+        "point": "Tests verts (relireParOcr rend les numéros ; fait « pages-vues » refusé si listes différentes, un agent, montant dans la phrase, fichier changé ; pièce couverte en entier / en partie ; op pagesvues) ; VERSION_SCANS inchangée ; après mise en ligne, faits rangés pour les fichiers dont les deux agents sont d'accord, puis au journal du Classement LMNP 2025 suivant : nombre de « pièces à page blanche » + « scans lus en partie » + « sans vrai texte » plus bas qu'avant (22 + 16 + 8 au passage 51344334828), et « N pièce(s) vues à l'œil » > 0 ; aucune pièce comptée lue en entier si une de ses pages en cause n'est pas dans le fait.",
+        "fait": false,
+        "raison": "Partie tests faite (tests/constat-pages-1.test.js 12/12, voisins 121/0, mêmes 96 échecs d'environnement avant et après le lot sur 91 fichiers voisins, VERSION_SCANS inchangée) ; partie en ligne à faire après la mise en ligne : ranger les faits par noter_fait_lu puis lire le journal du Classement LMNP 2025 suivant (controle_en_ligne)."
+      }
+    ],
+    "reste": "MOYEN de la relecture 2 (reste_a_prouver, limite, imprime non filtrés pour « pages-vues ») : lot suivant ; FAIBLE : nPages < 1, chiffres hors ASCII, limite de 2000 faits non dite. Montant d'exemple dans la fiche figée (cas « phrase de constat »), sans nom ni lien. Hors lot : pages « à lire » (24 PDF restent lus en partie), 45 pages au-delà du plafond de 30 pages d'OCR, page douteuse, 37 fichiers au nom non daté, 106 lignes de mails ; un fait faux ne se retire que par un lot de code (insertion seule). Mise en ligne : versionLecture change, relecture unique de 166 PDF lus par OCR et de 821 pièces jointes non complètes (mesuré en base le 28/12).",
+    "tests": "TZ=Europe/Paris node --test tests/constat-pages-1.test.js tests/fait-lu.test.js tests/chelsy-don-fait.test.js tests/compta-cache-robot-3.test.js tests/compta-garde.test.js tests/compta-juger-pieces.test.js tests/compta-ocr-a3b.test.js : 121 réussis, 0 échec ; 91 fichiers voisins : 96 échecs identiques avant et après le lot (environnement : PDF.js, polices).",
+    "retour_arriere": "git revert des commits de code du lot : lecture.mjs revient, versionLecture change, les pièces OCR sont relues une fois et redeviennent non couvertes ; les faits rangés restent en base sans effet.",
+    "controle_en_ligne": "Après mise en ligne : 1) ranger par noter_fait_lu les faits « pages-vues » des fichiers dont les deux agents sont d'accord (refaire-zero/preparation/constats-pages/), phrases réécrites sans chiffre, sans imprime ni limite ; 2) au journal du Classement LMNP 2025 suivant : « N pièce(s) dont les pages non lues ont été vues à l'œil » > 0, « pièces à page blanche » + « scans lus en partie » + « sans vrai texte » plus bas qu'au passage 51344334828 (22 + 16 + 8), aucune pièce couverte dont une page en cause n'est pas dans un fait ; 3) nombre de lectures relues une fois (OCR, pièces jointes) au journal."
+  }
+}
