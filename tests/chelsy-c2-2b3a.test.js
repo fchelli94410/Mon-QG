@@ -70,8 +70,8 @@ test('C2-2b3a-4 : cases 330 / 350 : toujours à prouver, raisons des lignes, mon
   assert.deepEqual(r.corrections, corr.lignes);
   const s = casesEntite({ an: AN, cfg: CFG, journal: JOURNAL, liasse: null, regles: LIASSE_IS });
   assert.ok(!('corrections' in s)); assert.match(s.cases['2033-B|330'].raison, /corrections fiscales \(lot 2b3\)/);
-  // lot rf-lignes-1 : sans corrections, les cases du cadre B gardent leur raison hors calcul ; avec, seules les cases du cadre B changent
-  for (const id of Object.keys(s.cases)) if (!(id in DEP.corrections) && !(id in DEP.resultat_fiscal_classement)) assert.deepEqual(r.cases[id], s.cases[id], id);
+  // lot rf-lignes-1 : sans corrections, les cases du cadre B gardent leur raison hors calcul ; avec, seules les cases du cadre B changent (et le cadre C de la 2065, qui les reprend : is-cadre-c-1)
+  for (const id of Object.keys(s.cases)) if (!(id in DEP.corrections) && !(id in DEP.resultat_fiscal_classement) && !id.startsWith('2065|C')) assert.deepEqual(r.cases[id], s.cases[id], id);
 });
 
 test('C2-2b3a-5 : serveur : lignes rangées dans le jeu, rendues par la recherche, périmées si le jeu sci change ; réponse du robot sans montant', async () => {

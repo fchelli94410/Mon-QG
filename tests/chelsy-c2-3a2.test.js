@@ -41,7 +41,7 @@ test('C2-3a2-2 : impot : centimes null, a-prouver ; raison selon 352 / 354 ; com
   assert.deepEqual([r.impot.centimes, r.impot.statut], [null, 'a-prouver']); assert.match(r.impot.raison, /résultat fiscal à prouver/);
   assert.deepEqual(r.impot.compte_444, { compte: '444000', centimes: 0, statut: 'a-prouver', raison: '1 ligne(s) à prouver au compte' });
   const juste = { '2033-B|352': { statut: 'juste' }, '2033-B|354': { statut: 'juste' } };
-  assert.match(statutImpot(juste, CFG, JOURNAL).raison, /lot C2-3b/); assert.equal(statutImpot(juste, CFG, JOURNAL).centimes, null);
+  assert.match(statutImpot(juste, CFG, JOURNAL).raison, /impôt jamais juste tant que/); assert.equal(statutImpot(juste, CFG, JOURNAL).centimes, null);
   assert.match(statutImpot({ ...juste, '2033-B|354': { statut: 'a-prouver' } }, CFG, JOURNAL).raison, /résultat fiscal à prouver/);
   const ok = run([], null, { journal: { ...JOURNAL, balance: { ...JOURNAL.balance, '444000': b(0, 0) } } });
   assert.deepEqual([ok.impot.compte_444.statut, ok.impot.compte_444.raison], ['prouve', null]);

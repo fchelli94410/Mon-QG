@@ -1730,5 +1730,34 @@
     ]
    }
   ]
+ },
+ "cadre_c": {
+  "_source": "Lot is-cadre-c-1 (28/12/2026), choix is-cadre-c : cadre C de la 2065-SD (imprimé et notice 2026). « ventile » : part du bénéfice (2033-B 370) au taux normal ou à 15 % ; « de » : case reprise avec son montant et son statut ; « zero_de » : 0 seulement si toutes ces cases sont justes à 0, sinon sans montant ; « montant_de » : montant repris s'il n'est pas nul, toujours à prouver ; « raison » : ce qui est à lire. Notice : « Les éléments rappelés dans la rubrique C3 ne doivent pas être retranchés des résultats figurant dans les rubriques C1 et C2 ».",
+  "total_exonerations": "2033-B|342",
+  "cases": {
+   "C1-normal": {"ventile": "normal"},
+   "C1-15": {"ventile": "reduit"},
+   "C1-deficit": {"de": "2033-B|372"},
+   "C1-brevets": {"raison": "option pour le taux de 10 % des brevets et droits assimilés (CGI art. 238) ; à lire : annexe de l'option jointe à la déclaration de résultat ; aucun écrit de cette option pour l'entité"},
+   "C2-lt15": {"zero_de": ["2033-C|597"], "raison": "montant imposable après les éventuelles imputations des moins-values à long terme ou des déficits (notice 2065-SD, cadre C) ; à lire : tableau de suivi des moins-values à long terme"},
+   "C2-lt19": {"zero_de": ["2033-C|585"], "raison": "montant imposable après les éventuelles imputations des moins-values à long terme ou des déficits ; à lire : tableau de suivi des moins-values à long terme"},
+   "C2-exo": {"zero_de": ["2033-C|578", "2033-C|584"], "raison": "cession d'une branche complète d'activité (CGI art. 238 quindecies) ; à lire : acte de cession et option"},
+   "C2-autres19": {"montant_de": "2033-C|579", "raison": "cession de locaux à transformer en logements (CGI art. 210 F), transformation en société à prépondérance immobilière à capital variable (CGI art. 219 IV) ou option pour le régime des sociétés d'investissements immobiliers cotées (CGI art. 208 C) ; à lire : acte de cession, statuts, Kbis"},
+   "C2-lt0": {"zero_de": ["2033-C|599"], "raison": "plus-values à long terme sur titres de participation (CGI art. 219 I a quinquies) ; à lire : acte de cession des titres"},
+   "C3-44sexies": {"de": "2033-B|986"},
+   "C3-jei": {"de": "2033-B|989"},
+   "C3-zfu": {"de": "2033-B|987"},
+   "C3-zrr": {"de": "2033-B|138"},
+   "C3-zrd": {"de": "2033-B|127"},
+   "C3-frr": {"de": "2033-B|181"},
+   "C3-zfang": {"de": "2033-B|345"},
+   "C3-zdp": {"de": "2033-B|993"},
+   "C3-ber": {"de": "2033-B|991"},
+   "C3-bud": {"de": "2033-B|992"},
+   "C3-autres": {"zero_de": ["2033-B|342"], "raison": "autres exonérations et abattements, dont les investissements outre-mer (case 2033-B 344) ; à lire : option ou attestation d'éligibilité jointe à la déclaration"},
+   "C3-siic-resultat": {"raison": "régime des sociétés d'investissements immobiliers cotées (CGI art. 208 C), sur option ; à lire : option, statuts et Kbis ; aucun écrit de ce régime pour l'entité"},
+   "C3-siic-pv": {"raison": "plus-values exonérées du régime des sociétés d'investissements immobiliers cotées (CGI art. 208 C), sur option ; à lire : option, statuts et Kbis ; aucun écrit de ce régime pour l'entité"},
+   "C4-outremer": {"raison": "option pour le crédit d'impôt outre-mer (CGI art. 244 quater W), formalisée sur la déclaration ; à lire : déclaration de résultat déposée ; aucun écrit de cette option pour l'entité"}
+  }
  }
 }
