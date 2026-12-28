@@ -1,16 +1,16 @@
 {
   "lot": "FCI-34-attente-cg-2",
-  "code": "f527d989e57363f04100799164d219c0fad7b9ab",
+  "code": "4dd3d263fd791d8755fbedd74caef639fb77e41d",
   "cas": [
     {
       "cas": "Case calculée de l'entité dont les seules causes sont la banque reprise (contrôles tous vrais sauf le solde en cours d'exercice non vérifié, pièce nommée et recherche notée) et le compte 471000 (2 lignes, chacune avec sa pièce nommée et sa recherche notée).",
       "conforme": true,
-      "resultat": "tests/fci-34-attente-cg.test.js, cg-1 (données inventées) : vraie chaîne controlerBanqueCabinet, journalEntite, casesEntite, compterEtape38 : cases à seules causes globales en attente, papiers P-RELEVES-BANQUE, P-APPEL-ASSUREUR, P-DECOMPTE-DETTE, segments hors liste sans gabarit ; statut a-prouver et montants identiques au jeu lu à l'ancienne ; 0 juste."
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-1 (données inventées) : vraie chaîne controlerBanqueCabinet, journalEntite, casesEntite, compterEtape38 : cases à seules causes globales en attente, papiers P-RELEVES-BANQUE, P-APPEL-ASSUREUR, P-DECOMPTE-DETTE, segments hors liste sans gabarit ; statut a-prouver et montants identiques au jeu lu à l'ancienne ; 0 juste. Relecture 1 (G1) : la référence « dépend de compte 471000 à prouver » n'est écrite que si toutes les jambes du compte d'attente de l'exercice, à-nouveau compris, sont à prouver avec leur pièce nommée (cg-27 à cg-30 : à-nouveau prouvé seul, ligne reliée, à-nouveau repris, ligne sans pièce, jambe d'OD, pièce d'un autre compte : cause d'origine « nature inconnue », bloquante ; jumeau sans à-nouveau : en attente)."
     },
     {
       "cas": "Jeu réel de l'entité 2025, recalculé (journal puis liasse) avec le code du lot : valeur de chacun des six contrôles de la banque reprise et recherche des deux papiers 471 telles qu'elles sont en base et en config.",
       "conforme": true,
-      "resultat": "Essai réel en lecture seule (SELECT qg_etat, jeux journal et liasse de l'entité 2025 rangés le 28/12 à 12:42, les plus récents ; classement du même jour) : vrai code du lot en mémoire, sans réécriture en base (journal recalculé pour les deux lignes du compte d'attente par journalEntite avec la config réelle, statut de la banque par controlerBanqueCabinet, causes par casesEntite, compteur par compterEtape38 ; raison propre réelle de chaque case relue). Six contrôles : vrai, vrai, vrai, vrai, vrai, non vérifié (capture non rangée) ; recherche de la banque notée, couverture partielle écrite. Les deux lignes du compte d'attente gardent leur raison d'origine (autres causes), aucune pièce posée. Compteur : avant 0 juste, 14 en attente, 346 bloquantes ; après 0, 14, 346 ; 0 case changée. Écart avec « environ 180 » : la cause du compte d'attente reste bloquante sur toutes les cases calculées (raisons d'origine des deux lignes non admises, voulu par la correction (a)), effet nul lu tel quel, jamais forcé. Note /mnt/project-files/refaire-zero/fci/lot-34-attente-cg-2-essai-reel.md."
+      "resultat": "Essai réel refait après la relecture 1, en lecture seule (SELECT qg_etat : jeux les plus récents inchangés, journal de l'entité 2025 rangé le 28/12 à 12:42:10, liasse 12:42:15, classement 12:41:28 ; jambes 471000 du journal rangé : 2, origine banque, à prouver, sans pièce, aucune à l'ouverture, aucune prouvée, reliée ni reprise). Vrai code du lot (version 4dd3d263) en mémoire, sans réécriture en base : journal refait pour les deux lignes du compte d'attente par journalEntite avec la config réelle, statut de la banque par controlerBanqueCabinet, causes par casesEntite, compteur par compterEtape38 ; raison propre réelle de chaque case relue. Six contrôles : vrai, vrai, vrai, vrai, vrai, non vérifié (capture non rangée) ; recherche de la banque notée, couverture partielle écrite. Les deux lignes gardent leur raison d'origine (autres causes), aucune pièce posée, donc la cause du compte d'attente garde son texte d'origine « nature inconnue », bloquante (correction G1). Compteur : avant 0 juste, 14 en attente, 346 bloquantes ; après 0, 14, 346 ; 0 case changée. Effet nul lu tel quel, jamais forcé. Note /mnt/project-files/refaire-zero/fci/lot-34-attente-cg-2-essai-reel.md (section « Reprise après la relecture 1 »)."
     },
     {
       "cas": "Données inventées : cause globale de banque reprise dont la pièce est nommée mais sans recherche notée (champ recherche absent, vide ou date mal formée), ou entrée 471 dont le papier est nommé sans recherche.",
@@ -40,7 +40,7 @@
     {
       "cas": "Données inventées : compte 471000 avec une seule ligne nommée sur deux, une troisième ligne sans entrée, une ligne qui correspond à deux entrées, ou une jambe 471 en statut autre que a-prouver (écart, reprise).",
       "conforme": true,
-      "resultat": "tests/fci-34-attente-cg.test.js, cg-8 : une ligne nommée sur deux, troisième ligne sans entrée, ligne à deux entrées, jambe en écart ou reprise : bloquante."
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-8 : une ligne nommée sur deux, troisième ligne sans entrée, ligne à deux entrées, jambe en écart ou reprise : bloquante. Relecture 1 (M2) : cg-30, jambe reprise au compte d'attente construite par la vraie chaîne (journalEntite, à-nouveau repris) : reste dans les jambes à prouver, compte() la juge bloquante, la liasse garde la cause d'origine ; jambe prouvée par la vraie chaîne (sort des jambes à prouver) : la liasse n'écrit pas la référence ; cg-28 : ligne reliée par la vraie chaîne, cause d'origine, bloquante."
     },
     {
       "cas": "Données inventées : écriture de la ligne 471 qui porte déjà une autre pièce manquante (pieceManque posé par un autre traitement, clé = source de l'écriture), ou deux lignes 471 sur la même écriture.",
