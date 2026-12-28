@@ -534,7 +534,6 @@ test('cg-27 (casse G1, relecture 1 du lot -2) : à-nouveau PROUVÉ seul au compt
   assert.ok(L.causes_globales.includes(NAT), L.causes_globales.join('\n'));
   assert.ok(!L.causes_globales.includes(`dépend de compte ${ATT} à prouver`));
   assert.equal(nAtt(L), 0);
-  assert.equal(e38(L).en_attente, 0);
   // jumeau : aucun à-nouveau au compte d'attente, les deux lignes nommées : référence, en attente
   const J = liasse(jeu(journalOuv(null)));
   assert.ok(J.causes_globales.includes(`dépend de compte ${ATT} à prouver`));

@@ -72,7 +72,9 @@ test('causes-2 : compte d\'attente seul : global, aucune case juste ; pièce qui
   const cfg = { ...CFG, leve_attente: { '471000': [{ exercice: AN, regle: 'r', cas: 'attente-appel-assureur', papier: 'pièce de l\'organisme' }] } }; // inventé
   const r = run(journal({ balance: bal }), P, cfg);
   assert.deepEqual(justes(r), []);
-  assert.deepEqual(r.causes_globales, ['dépend de compte 471000 à prouver']);
+  // relecture 1 du lot FCI-34-attente-cg-2 (G1) : balance sans écriture, aucune jambe du compte d'attente avec sa pièce nommée : la référence
+  // « dépend de compte 471000 à prouver » n'est pas écrite, la cause d'origine reste (bloquante) ; le cas avec pièces est dans fci-34-attente-cg (cg-1, cg-27 à cg-30)
+  assert.deepEqual(r.causes_globales, ['compte d\'attente 471000 : nature inconnue ; pièce qui la lève : non nommée en config']);
   const t = run(journal({ balance: bal }), P, { ...CFG, leve_attente: { '471000': 'décision de prise en charge et pièce de l\'organisme' } }); // inventé
   assert.deepEqual(t.causes_globales, ['compte d\'attente 471000 : nature inconnue ; pièce qui la lève : non nommée en config']);
   for (const id of [...COLLECTIF, ...TOTAUX_COL, ...RESULTAT]) assert.equal(r.cases[id].statut, 'a-prouver', id);
@@ -81,7 +83,7 @@ test('causes-2 : compte d\'attente seul : global, aucune case juste ; pièce qui
   assert.deepEqual(justes(n), []);
   // un 467 repris du même montant ne change rien (aucune contrepartie déduite d'une égalité)
   const e = run(journal({ balance: { ...bal, '467000': b(0, 10000), '101300': b(0, 140000) } }), P, cfg);
-  assert.deepEqual(justes(e), []); assert.ok(e.causes_globales.includes('dépend de compte 471000 à prouver'));
+  assert.deepEqual(justes(e), []); assert.ok(e.causes_globales.includes('compte d\'attente 471000 : nature inconnue ; pièce qui la lève : non nommée en config'));
 });
 
 test('causes-3 (M1, M2) : pièce entre deux auxiliaires du même collectif lu : non globale ; 068, 175, leurs totaux et le résultat jamais justes ; une case hors du collectif juste', () => {
