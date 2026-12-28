@@ -24,7 +24,8 @@ const AN = 2025;
 // ---------- (a) lecteur ----------
 const MA = '1 000.00'; // inventé
 /** attestation inventée : période imprimée, échéances datées (jj/mm), total */
-const attestation = ({ du = '01/08/2025', au = '31/12/2025', mois = ['08', '09', '10'], total = '3 000.00', jour = '01', annee = '2025', type = 'prévoyance' } = {}) => `
+const attestation = ({ du = '01/08/2025', au = '31/12/2025', mois = ['08', '09', '10'], total = '3 000.00', // inventé
+  jour = '01', annee = '2025', type = 'prévoyance' } = {}) => `
              versées sur votre contrat de ${type} n°AN000000000022 souscrit par une association
              Voici les échéances réglées sur la période du ${du} au ${au}.
 ${mois.map((m) => `             ${jour}/${m}/${annee}                                       ${MA} euros`).join('\n')}
@@ -60,7 +61,7 @@ test('471-2-1 : attestation d\'un contrat commencé en cours d\'année lue ; pé
 
 test('471-2-2 : pièges du lecteur : versement avant la période, somme ≠ total, période qui ne finit pas au 31/12, deux années', () => {
   assert.match(lireReleveAssureur(attestation({ mois: ['07', '09', '10'] })).aProuver.join(), /versement daté hors de la période imprimée/);
-  assert.match(lireReleveAssureur(attestation({ total: '2 000.00' })).aProuver.join(), /somme des versements différente du total/);
+  assert.match(lireReleveAssureur(attestation({ total: '2 000.00' })).aProuver.join(), /somme des versements différente du total/); // inventé
   assert.match(lireReleveAssureur(attestation({ au: '30/11/2025' })).aProuver.join(), /période imprimée qui ne finit pas au 31\/12/);
   assert.match(lireReleveAssureur(attestation({ au: '31/12/2026' })).aProuver.join(), /période imprimée sur deux années/);
   assert.match(lireReleveAssureur(attestation({ du: '01/08/2025', au: '31/12/2025', mois: ['08', '09', '10'], annee: '2026' })).aProuver.join(), /versement daté hors de la période imprimée/);
