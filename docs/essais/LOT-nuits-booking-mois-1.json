@@ -1,6 +1,6 @@
 {
  "lot": "nuits-booking-mois-1",
- "code": "4adfb43e0b34e4f5363f03717a404d954d14e69e",
+ "code": "9c1a222caa9a87e0a4638d883f37a7e1688401c0",
  "cas": [
   {
    "cas": "Relevé d'un mois, une à treize lignes, deux établissements dans le même fichier",
@@ -85,7 +85,7 @@
   {
    "cas": "Relevé fiscal annuel de l'année présent et égal aux relevés mensuels, tous là et valides",
    "conforme": true,
-   "resultat": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : relevé fiscal annuel présent… » : année prouvée, même avec un mois sans ligne du bien"
+   "resultat": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : relevé fiscal annuel présent… » : année prouvée, même avec un mois sans ligne du bien ; janvier suivant absent ou pas facturé = pas prouvée"
   },
   {
    "cas": "Même séjour dans le CSV annuel et dans un relevé mensuel",
