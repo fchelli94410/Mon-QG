@@ -1,6 +1,6 @@
 {
  "lot": "liasse-attente-cases-2",
- "code": "3bceb42d32e932b737bd11a5609a65312822b059",
+ "code": "38a7eacced52633a35c359405330ce383684de4f",
  "donnees": "Inventées dans les tests (lignes marquées « inventé ») ; rejeu du compteur hors dépôt sur les statuts et le journal du tri (/tmp/tri, /tmp/sim-l2-run.mjs), aucun fichier réel dans le dépôt, rien modifié en base.",
  "cas": [
   {
