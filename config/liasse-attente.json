@@ -1,7 +1,7 @@
 {
   "_source": "Lot chelsy-c2-compteur (28/12/2026, fiche docs/lancements/LOT-chelsy-c2-compteur.json et son avis avant code M1 à M6). Règle 2 des 8 règles validées par Franck le 28/12/2026 : un papier manquant ne bloque la fin d'aucune étape, il est mis en attente et cherché plus tard. Liste FERMÉE et COMMUNE à toutes les sociétés (aucune clé par société) : une case « à prouver » est « en attente d'un papier » seulement si au moins un segment de sa raison est un papier ci-dessous et que tous les autres sont papier, contexte ou référence résolue en attente (règle du pire : bloquant > en attente > juste). Tout autre texte est bloquant. Chaque motif est ancré sur le segment entier produit par le code (source) ; le test tests/chelsy-c2-compteur.test.js rend chaque texte par la vraie constante ou la vraie fonction.",
   "_exclues": "Bloquants (ni papier ni contexte) : RAISONS_TIERS.NON_LUE (M1 : réglage ou paramètre absent, aucune requête faite), ABSENT (contradiction entre deux pièces lues, ou nom non extrait : manque de lecture), AMBIGU, PARTIELLE, PLUSIEURS, CROISEES, AUTRE_COMPTA, QUALITE, ILLISIBLE, JOINT, aucune(n) (banque du tiers lue, aucune ligne : fait lu) ; tout autre détail R-HISTO (ouverture rangée, subdivision mouvementée, compte absent du FEC, FEC illisible, chaîne rompue, solde différent) ; « lot suivant », « lot C2-… », « aucune règle de compte », « à lire sur pièce », « classement possible en … (config alternatives) », « non jugé » hors motif complet ci-dessous, « imposition en N-1 non contrôlée (2033-B N-1 non lue) » ; FAIBLE gardé bloquant : quote-part de perte sans PV (« aucune écriture tant qu'aucun PV ne prouve la perte »), familles de banque 10, 12, 13 et 15 (« pièce à fournir : … ») ; statuts ecart, illisible, erreur-cabinet, repris-n-1 (case ou jambe) ; « PV non lu » sans parenthèse (jeu jur absent ou motif pv non réglé : rien n'a été cherché) et toute autre ligne PV de juridique.js (modèle inconnu, aucun fait lu, refus de lecture, exercice clos non lu, SIREN, date, assemblée hors exercice, signature non vue, deux PV ou plus) ; case citée par « dépend de » hors de la liste commune.",
-  "version": "liasse-attente-2",
+  "version": "liasse-attente-3",
   "papiers": [
     {
       "id": "P-FEC-HISTO",
@@ -50,6 +50,12 @@
       "papier": "relevés du compte du tiers sur toute la fenêtre du versement au notaire",
       "source": "compta/faits/notaire-tiers.js › RAISONS_TIERS.COUVERTURE (l.32)",
       "motifs": ["^versement au notaire par un tiers : relevés du compte du tiers non lus sur toute la fenêtre$"]
+    },
+    {
+      "id": "P-RELEVES-BANQUE",
+      "papier": "relevés manquants du compte de banque repris du cabinet, jusqu'au relevé de clôture, et lettre de clôture du compte",
+      "source": "compta/faits/journal-entite.js › texteLeve (texte config/journal-entites.json › entites.<société>.banque_cabinet.leve, nom de banque dans banque_cabinet.banque) ; segment « pièce qui la lève : … » écrit par compta/faits/liasse-entite.js (cause globale sans compte cité) ; lot FCI-34-causes-1 (M4 : motif générique, aucun nom de banque ici ; les autres morceaux de la cause, dont la capture non lue, restent bloquants)",
+      "motifs": ["^pièce qui la lève : relevés [^;()«»]+ de [^;()«»]+ à [^;()«»]+ \\(jusqu'au relevé de clôture\\) et lettre de clôture du compte$"]
     },
     {
       "id": "P-ATTESTATION",
