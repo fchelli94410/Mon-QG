@@ -7,6 +7,11 @@ name: Recette (tests avant mise en ligne)
 on:
   push:
     branches: [recette]
+  # Lot cadence-jour-3 (28/12/2026, Franck : « pour les mise en ligne fais une part jour ») : le code part une fois par jour, la nuit.
+  # Second passage : GitHub saute parfois le premier. Rien de neuf ou déjà parti ce jour = rien n'est publié (scripts/cadence.mjs).
+  schedule:
+    - cron: '17 23 * * *' # vers 0 h 17 / 1 h 17 (heure de Paris), avant la sauvegarde et la maintenance
+    - cron: '47 1 * * *' # secours : vers 2 h 47 / 3 h 47 (heure de Paris)
   workflow_dispatch:
 permissions:
   contents: write
@@ -15,12 +20,46 @@ concurrency:
   group: recette
   cancel-in-progress: false
 jobs:
+  # Le commit testé et mis en ligne, lu une seule fois : tête de recette la nuit, commit de l'envoi sinon
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.v.outputs.sha }}
+      rien: ${{ steps.v.outputs.rien }}
+    steps:
+      - name: Choisir la version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPOT: ${{ github.repository }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != schedule ]; then echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"; exit 0; fi
+          for essai in 1 2 3; do
+            SHA=$(gh api "repos/$DEPOT/git/ref/heads/recette" --jq .object.sha) || SHA=''
+            ETAT=$(gh api "repos/$DEPOT/compare/main...$SHA" --jq .status) || ETAT=''
+            if [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] && [[ "$ETAT" =~ ^(ahead|behind|diverged|identical)$ ]]; then
+              echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+              case "$ETAT" in identical|behind) echo "rien=1" >> "$GITHUB_OUTPUT"; echo "Rien de neuf dans recette.";; esac
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::tête de recette illisible : rien n'est mis en ligne par ce passage."
+          exit 1
   tests:
+    needs: version
+    if: needs.version.outputs.rien != '1'
+    outputs:
+      sha: ${{ needs.version.outputs.sha }} # rendu à la mise en ligne
     runs-on: ubuntu-latest
     timeout-minutes: 25 # 24/12/2026 : la suite dure 14 à 15 min, coupée à 15 le 24/12 (passage 51497458522)
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.version.outputs.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -45,6 +84,8 @@ jobs:
   # Lot ecrans-recette (22/12/2026, audit É-E2) : les tests qui ouvrent un navigateur, en même temps que les autres (rien de plus à
   # attendre). Sautés = rouge. Aucune clé ici : données inventées, serveur local, lecture seule du dépôt.
   ecrans:
+    needs: version
+    if: needs.version.outputs.rien != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 35 # 3 installations coupées à 6 min, puis 9 min de tests : le programme dit la raison avant la coupure
     permissions:
@@ -52,6 +93,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.version.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -62,28 +104,30 @@ jobs:
   mise-en-ligne:
     needs: [tests, ecrans]
     runs-on: ubuntu-latest
-    timeout-minutes: 210 # attente (60, 120 la nuit) + tests et écrans du lot pris pendant l'attente (40) + mise en ligne, tests et écrans relancés (45)
+    timeout-minutes: 90 # tests et écrans relancés jusqu'à trois fois si main bouge
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.tests.outputs.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      # 22/12/2026 : Vercel est payé à l'usage. Une construction par heure au plus, une toutes les deux heures de 23 h à 7 h : ce passage attend l'heure (écrite au journal), prend
-      # les lots arrivés entre-temps s'ils passent les mêmes contrôles, puis publie. « Urgence: raison » dans un commit = sans attendre.
-      - name: Attendre l'heure de départ (une construction Vercel par heure au plus, deux heures la nuit)
-        id: attente
+      # Une construction Vercel par jour au plus, la nuit ; documents et tests seuls, ou « Urgence: raison » dans un commit = tout de suite.
+      - name: Partir maintenant ou attendre la nuit (une mise en ligne par jour au plus)
+        id: decision
         env:
           GH_TOKEN: ${{ github.token }}
-          QG_CLE_DONNEES_TEST: ${{ secrets.QG_CLE_DONNEES_TEST }}
+          # « robot » : lancé par la maintenance avec le jeton de GitHub, donc peut-être sans surveillance ensuite : jamais de code publié par ce passage
+          PASSAGE: ${{ github.event_name == 'schedule' && (github.event.schedule == '17 23 * * *' && 'premier' || 'second') || github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' && 'robot' || '' }}
         run: node scripts/cadence.mjs --recette
       # C125 (14/12) : deux discussions (agenda, compta) publient en même temps. Quand main a bougé pendant les tests,
       # au lieu d'échouer (fausse alerte « Recette en panne »), on fusionne main dans la recette, on RELANCE tous les tests
       # sur le mélange, puis on met en ligne. Conflit de fusion ou test rouge = échec, comme avant. 3 essais au plus.
       - name: Mettre en ligne seulement si la recette contient tout ce qui est déjà en ligne (sinon fusion + tests relancés)
-        if: steps.attente.outputs.deja != '1'
+        # programme planté ou muet = rien publié
+        if: steps.decision.outputs.publier == '1'
         env:
           QG_CLE_DONNEES_TEST: ${{ secrets.QG_CLE_DONNEES_TEST }}
         run: |

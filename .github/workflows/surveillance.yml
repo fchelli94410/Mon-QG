@@ -157,10 +157,37 @@ jobs:
         continue-on-error: true
         timeout-minutes: 2
         uses: ./.github/actions/causes
+  publiee:
+    # 28/12 (lot cadence-jour-3) : une recette verte peut attendre la nuit, ou n'avoir rien de neuf : rien à contrôler en ligne.
+    # Lu dans le passage : l'étape « Mettre en ligne » a tourné ou non. Illisible après 3 essais = contrôle fait quand même.
+    if: github.event.workflow.name == 'Recette (tests avant mise en ligne)' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      attend: ${{ steps.p.outputs.attend }}
+    steps:
+      - name: La recette a-t-elle mis en ligne ?
+        id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PASSAGE: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}/attempts/${{ github.event.workflow_run.run_attempt }}
+        run: |
+          for essai in 1 2 3; do
+            # travail entier sauté = aucune étape = « aucune »
+            ETAT=$(timeout 20 gh api "$PASSAGE/jobs?per_page=100" --jq '[.jobs[] | select(.name == "mise-en-ligne")][0] | if . == null then "absent" else ([.steps[]? | select(.name | startswith("Mettre en ligne")) | .conclusion][0] // "aucune") end') || ETAT=''
+            case "$ETAT" in
+              success) echo "mise en ligne faite : contrôle"; exit 0;;
+              skipped|aucune) echo "rien mis en ligne par ce passage : pas de contrôle"; echo "attend=1" >> "$GITHUB_OUTPUT"; exit 0;;
+            esac
+            [ "$essai" = 3 ] || sleep 10
+          done
+          echo "::warning::GitHub illisible : contrôle fait quand même."
   mise-en-ligne:
+    needs: publiee
     # 22/12 (C1) : ne tournait plus depuis le 07/12 (« Tests à la mise en ligne » n'est plus lancé tout seul). C'est la recette
     # réussie qui met en ligne : elle lance ce contrôle, qui attend d'abord que Vercel ait fini.
-    if: github.event.workflow.name == 'Recette (tests avant mise en ligne)' && github.event.workflow_run.conclusion == 'success'
+    # !cancelled() : « publiee » en échec ne supprime jamais le contrôle
+    if: ${{ !cancelled() && needs.publiee.outputs.attend != '1' && github.event.workflow.name == 'Recette (tests avant mise en ligne)' && github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     # 07/12 (3e relecture) : jamais deux contrôles après mise en ligne en même temps (deux mises en ligne rapprochées)
     concurrency:

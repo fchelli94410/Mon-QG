@@ -2,9 +2,9 @@
 // 22/12/2026 (lot vercel-cadence) : Vercel est payé à l'usage ; 100 constructions en 21 h 30 le 22/12, une par lot.
 // --vercel  : réglage « Ignored Build Step » du projet (jamais dans vercel.json : il rallumerait le projet doublon).
 //             Code 0 = rien à construire, code 1 = construire. Le moindre doute construit.
-// --recette : étape de recette.yml, avant la mise en ligne : une construction par heure au plus, une toutes les deux heures de 23 h à 7 h.
-//             24/12/2026 (lot cadence-coupure) : tant que Vercel coupe l'appli (402), une par demi-heure, jour et nuit ; retour automatique ensuite.
-import { execFileSync, spawnSync } from 'node:child_process';
+// --recette : étape de recette.yml, avant la mise en ligne : une construction par jour au plus (jour de Paris), la nuit (lot cadence-jour-3,
+//             28/12/2026, Franck : « pour les mise en ligne fais une part jour »). Ne patiente jamais : le lot part, ou attend le passage de la nuit.
+import { execFileSync } from 'node:child_process';
 import { appendFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -16,8 +16,7 @@ const A_LA_CONSTRUCTION = ['scripts/reglages-prives.mjs'];
 /** @param {string} f */
 export const sansEffet = (f) => SANS_EFFET.test(f) && !LUS_EN_LIGNE.includes(f) && !A_LA_CONSTRUCTION.includes(f);
 
-// COUPURE : 100 déploiements gratuits par jour, un envoi en compte deux (mon-qg et le doublon annulé), donc 96 pour 48 envois
-const MINUTE = 60e3, INTERVALLE = 60 * MINUTE, COUPURE = 30 * MINUTE, AVANCE = 13 * MINUTE, PAUSE = MINUTE;
+const JOUR = 24 * 3600e3, MATIN = 5; // de 0 h à 5 h (Paris), un envoi ordinaire part aussi : le passage de la nuit a pu être remplacé dans la file
 const URGENCE = /^Urgence[ \t]*:[ \t]*(\S.{9,})$/m; // une raison sur la même ligne, pas un mot
 const LIMITE = /limit|quota|exceed/i;
 
@@ -40,116 +39,81 @@ export function aConstruire(env, lancer = git) {
   return !l.length || !l.every(sansEffet);
 }
 
+/** @typedef {{ before: string, after: string, timestamp: string }} Envoi */
 /**
- * Attend l'heure de départ. « publier » : HEAD part ; « deja » : HEAD est déjà en ligne.
- * @param {{ tete: () => string, main: () => string, recette: () => string, contient: (a: string, b: string) => boolean,
- *   effet: (a: string, b: string) => boolean, messages: (a: string, b: string) => string,
- *   envois: () => { before: string, after: string, timestamp: string }[], dateMain: () => number,
- *   statut: (sha: string) => { state: string, description: string } | null, essayer: (sha: string) => boolean,
- *   reponse: () => Promise<number>, maintenant: () => number, dormir: (ms: number) => Promise<void>, dire: (t: string) => void }} o
- * @returns {Promise<'publier' | 'deja'>}
+ * « publier » : HEAD part ; « deja » : HEAD est déjà en ligne ; « attendre » : la nuit prochaine.
+ * @param {{ tete: () => string, main: () => string, contient: (a: string, b: string) => boolean, effet: (a: string, b: string) => boolean,
+ *   messages: (a: string, b: string) => string, envois: (branche: string) => Envoi[], statut: (sha: string) => { state: string, description: string } | null,
+ *   prevu: string, maintenant: () => number, dire: (t: string) => void }} o
+ *   prevu : « premier » ou « second » passage programmé de la nuit, « robot » : lancé par la maintenance, '' = envoi ordinaire
+ * @returns {'publier' | 'deja' | 'attendre'}
  */
-export async function attendre(o) {
-  const main = o.main();
-  let tete = o.tete();
+export function decider(o) {
+  const main = o.main(), tete = o.tete(), t = o.maintenant(), heure = Number(heureParis.format(t));
   if (o.contient(tete, main)) { o.dire('Déjà en ligne avec un lot précédent : rien à publier.'); return 'deja'; }
   // dernière construction refusée : Vercel compare à la dernière réussie et construirait, donc un lot comme les autres
   if (!o.effet(main, tete) && !rate(o, main)) { o.dire('Documents et tests seulement : envoyé tout de suite, Vercel ne construit rien.'); return 'publier'; }
-  const urgence = (/** @type {string} */ a, /** @type {string} */ b) => URGENCE.exec(o.messages(a, b))?.[1];
-  const raison = urgence(main, tete);
+  const raison = URGENCE.exec(o.messages(main, tete))?.[1];
   if (raison) { o.dire(`Urgence : mise en ligne sans attendre (${raison}).`); return 'publier'; }
 
-  const coupe = await estCoupe(o), { fin: prevue, avant } = depart(o, coupe);
-  if (prevue <= o.maintenant()) return 'publier';
-  const heure = new Date(prevue).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
-  o.dire(`${coupe ? 'Vercel est coupé : une mise en ligne par demi-heure au plus' : 'Une mise en ligne par heure au plus, une toutes les deux heures de 23 h à 7 h'} : ce lot part vers ${heure} (heure de Paris), avec les lots prêts d'ici là. Panne en ligne : écrire « Urgence: raison » dans un commit du correctif.`);
-
-  /** @type {Set<string>} */ const vus = new Set([tete]);
-  let groupe = false;
-  while (o.maintenant() < prevue) {
-    if (!coupe && refuse(o, main, avant) && !(await estCoupe(o))) { o.dire('Vercel a refusé la dernière mise en ligne : ce lot part sans attendre.'); return 'publier'; }
-    let r = ''; try { r = o.recette(); } catch { /* GitHub muet : on garde son lot, déjà testé */ }
-    if (r && !vus.has(r) && o.contient(tete, r)) {
-      const presse = urgence(tete, r);
-      if (presse || (!groupe && prevue - o.maintenant() <= AVANCE)) {
-        vus.add(r);
-        o.dire(`${presse ? `Urgence reçue (${presse})` : 'Lots arrivés pendant l’attente'} : ${r.slice(0, 8)} pris, contrôles et tests relancés.`);
-        if (o.essayer(r)) { tete = r; groupe = true; o.dire(`${r.slice(0, 8)} : tests réussis, il part.`); if (presse) return 'publier'; }
-        else o.dire(`::warning::${r.slice(0, 8)} : contrôles ou tests en échec, ce passage garde son propre lot (déjà testé).`);
-        continue;
-      }
-    }
-    await o.dormir(Math.max(1, Math.min(PAUSE, prevue - o.maintenant())));
+  const l = lireEnvois(o, 'main'), dernier = l?.find((e) => avecEffet(o, e));
+  const attendre = (/** @type {string} */ pourquoi) => { o.dire(`${pourquoi} : départ ${heure < MATIN ? 'la nuit prochaine' : 'cette nuit'}, avec les lots prêts d'ici là (une mise en ligne par jour). Panne en ligne : écrire « Urgence: raison » dans un commit du correctif.`); return /** @type {const} */ ('attendre'); };
+  if (o.prevu === 'robot') return attendre('Passage lancé par un robot, sans surveillance ensuite');
+  // liste illisible : on ne sait pas si c'est le deuxième refus de suite
+  if (l && refuse(o, main, dernier?.before || '')) { o.dire('Vercel a refusé la dernière mise en ligne : ce lot part sans attendre.'); return 'publier'; }
+  if (!l) {
+    o.dire('::warning::Heure de la dernière mise en ligne illisible : seul le premier passage de la nuit publie.');
+    return o.prevu === 'premier' ? 'publier' : attendre('Dernière mise en ligne inconnue');
   }
-  return 'publier';
+  if (dernier && jourParis(Date.parse(dernier.timestamp)) === jourParis(t)) return attendre('Il y a déjà une mise en ligne aujourd’hui');
+  if (o.prevu || heure < MATIN) return 'publier';
+  // passages de la nuit sautés par GitHub, ou lot resté rouge : le plus ancien envoi de code qui attend encore
+  const vieux = lireEnvois(o, 'recette')?.filter((e) => o.contient(e.after, tete) && !o.contient(e.after, main) && avecEffet(o, e)).at(-1);
+  if (vieux && t - Date.parse(vieux.timestamp) > JOUR) { o.dire('::warning::Du code attend dans recette depuis plus de 24 h : ce lot part maintenant.'); return 'publier'; }
+  return attendre('Lot prêt');
 }
 
-/** Vercel coupe l'appli (limite gratuite) : réponse 402. Muet ou autre réponse = pas coupé, rythme ordinaire. @param {Parameters<typeof attendre>[0]} o */
-async function estCoupe(o) { try { return await o.reponse() === 402; } catch { return false; } }
-/** Heure du prochain départ, d'après le dernier envoi sur main qui a fait construire Vercel. @param {Parameters<typeof attendre>[0]} o @param {boolean} coupe */
-function depart(o, coupe) {
+const heureParis = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' });
+const jourParis = (/** @type {number} */ t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
+/** Envoi qui fait construire Vercel ; doute = oui. @param {Parameters<typeof decider>[0]} o @param {Envoi} e */
+function avecEffet(o, e) { try { return o.effet(e.before, e.after); } catch { return true; } }
+/** Envois sur une branche, du plus récent au plus ancien ; null = illisible. @param {Parameters<typeof decider>[0]} o @param {string} branche */
+function lireEnvois(o, branche) {
   for (let essai = 1; essai <= 3; essai++) {
     try {
-      const l = o.envois();
-      if (!Array.isArray(l) || !l.length || l.some((e) => !(Date.parse(e?.timestamp) > 0) || !e.after)) throw new Error('liste illisible');
-      const e = l.find((x) => { try { return o.effet(x.before, x.after); } catch { return true; } });
-      return { fin: e ? borner(o, Date.parse(e.timestamp), coupe) : 0, avant: e?.before || '' };
+      const l = o.envois(branche);
+      // une heure dans le futur (plus de 5 min d'écart d'horloge) ne prouve rien
+      if (Array.isArray(l) && l.length && l.every((e) => Date.parse(e?.timestamp) > 0 && Date.parse(e.timestamp) < o.maintenant() + 5 * 60e3 && e.after)) return l;
     } catch { /* essai suivant */ }
   }
-  o.dire('::warning::Heure du dernier envoi illisible : date du dernier commit en ligne utilisée.');
-  return { fin: borner(o, o.dateMain(), coupe), avant: '' };
-}
-const heureParis = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' });
-const nuit = (/** @type {number} */ t) => { const h = Number(heureParis.format(t)); return h >= 23 || h < 7; };
-/** Une heure après t ; tant qu'il fait nuit (heure de Paris), jusqu'à deux ; une demi-heure, jour et nuit, si Vercel est coupé. Une date fausse n'allonge jamais l'attente. @param {Parameters<typeof attendre>[0]} o @param {number} t @param {boolean} coupe */
-function borner(o, t, coupe) {
-  const base = Math.min(t, o.maintenant());
-  if (coupe) return base + COUPURE;
-  let fin = base + INTERVALLE;
-  while (nuit(fin) && fin < base + 2 * INTERVALLE) fin += MINUTE;
-  return fin;
+  return null;
 }
 
-/** Dernière mise en ligne refusée par Vercel. Une seule fois de suite, et jamais pour une limite atteinte. @param {Parameters<typeof attendre>[0]} o @param {string} main @param {string} avant */
+/** Dernière mise en ligne refusée par Vercel. Une seule fois de suite, et jamais pour une limite atteinte. @param {Parameters<typeof decider>[0]} o @param {string} main @param {string} avant */
 function refuse(o, main, avant) {
   const s = rate(o, main);
   return Boolean(s && !LIMITE.test(s.description || '') && !(avant && rate(o, avant)));
 }
-/** Refus de Vercel sur ce commit ; illisible = pas de refus connu. @param {Parameters<typeof attendre>[0]} o @param {string} sha */
+/** Refus de Vercel sur ce commit ; illisible = pas de refus connu. @param {Parameters<typeof decider>[0]} o @param {string} sha */
 function rate(o, sha) {
   try { const s = o.statut(sha); return s && /^(?:failure|error)$/.test(s.state) ? s : null; } catch { return null; }
 }
 
-/** @returns {Parameters<typeof attendre>[0]} */
+/** @returns {Parameters<typeof decider>[0]} */
 function outils() {
   const depot = process.env.GITHUB_REPOSITORY || '', projet = (depot.split('/')[1] || '').toLowerCase();
   const gh = (/** @type {string} */ u) => JSON.parse(execFileSync('gh', ['api', `repos/${depot}/${u}`], { encoding: 'utf8', timeout: 20e3, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }));
-  const tete = () => git(['rev-parse', 'HEAD']);
   const lire = (/** @type {string} */ b) => {
     for (let essai = 1; ; essai++) { try { git(['fetch', '-q', 'origin', b]); return git(['rev-parse', 'FETCH_HEAD']); } catch (e) { if (essai === 3) throw e; } }
   };
-  // sans le jeton GitHub : le travail « tests » ne le donne pas non plus au code testé
-  const env = { ...process.env }; delete env.GH_TOKEN;
-  const bash = (/** @type {string} */ c) => spawnSync('bash', ['-e', '-o', 'pipefail', '-c', c], { stdio: 'inherit', env }).status === 0;
   return {
-    tete, main: () => lire('main'), recette: () => lire('recette'),
+    tete: () => git(['rev-parse', 'HEAD']), main: () => lire('main'), prevu: /^(?:premier|second|robot)$/.test(process.env.PASSAGE || '') ? String(process.env.PASSAGE) : '',
     contient: (a, b) => { try { git(['merge-base', '--is-ancestor', a, b]); return true; } catch { return false; } },
     effet: (a, b) => { const l = fichiers(`${a}...${b}`); return !l.length || !l.every(sansEffet); },
     messages: (a, b) => git(['log', '--format=%B', `${a}..${b}`]),
-    envois: () => gh('activity?ref=refs/heads/main&per_page=100'),
-    dateMain: () => Date.parse(git(['log', '-1', '--format=%cI', 'origin/main'])),
+    envois: (branche) => gh(`activity?ref=refs/heads/${branche}&per_page=100`),
     statut: (sha) => gh(`commits/${sha}/statuses?per_page=100`).find((/** @type {{ context: string }} */ s) => s.context.endsWith(` ${projet}`)) || null,
-    reponse: async () => { const r = await fetch(`https://${projet}.vercel.app/`, { redirect: 'manual', signal: AbortSignal.timeout(10e3) }); await r.body?.cancel(); return r.status; },
-    // mêmes contrôles que le travail « tests » : fiches (contrôleur déjà en ligne), bibliothèques, outil Excel, npm test
-    essayer: (sha) => {
-      const mien = tete();
-      const bon = bash(`git checkout -qf --detach ${sha}; git show origin/main:scripts/controle-lot.mjs > /tmp/controle-lot-attente.mjs; node /tmp/controle-lot-attente.mjs
-npm ci --no-audit --no-fund; python3 -m pip install --quiet --break-system-packages openpyxl || python3 -m pip install --quiet openpyxl
-timeout -k 30 20m npm test; timeout -k 30 20m node scripts/tests-ecran.mjs; git checkout -qf ${sha}`);
-      if (!bon && !bash(`git checkout -qf --detach ${mien}; npm ci --no-audit --no-fund || echo "::warning::bibliothèques pas réinstallées"`)) throw new Error('retour au lot testé impossible');
-      return bon;
-    },
-    maintenant: () => Date.now(), dormir: (ms) => new Promise((ok) => setTimeout(ok, ms)),
+    maintenant: () => Date.now(),
     dire: (t) => { console.log(t); const s = process.env.GITHUB_STEP_SUMMARY; if (s) appendFileSync(s, `- ${t.replace(/^::\w+::/, '')}\n`); }
   };
 }
@@ -160,7 +124,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     console.log(oui ? 'À construire.' : 'Documents, tests ou fiches seulement : rien à construire.');
     process.exit(oui ? 1 : 0);
   } else if (process.argv[2] === '--recette') {
-    const r = await attendre(outils());
-    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `deja=${r === 'deja' ? 1 : 0}\n`);
+    const r = decider(outils());
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `publier=${r === 'publier' ? 1 : 0}\n`);
   } else { console.error('Usage : cadence.mjs --vercel | --recette'); process.exit(2); }
 }

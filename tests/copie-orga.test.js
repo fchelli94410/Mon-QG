@@ -51,6 +51,7 @@ test('copie qui ne se réveille pas (muette ou 502) : le tri est rouge, les autr
 test('dans chaque tâche : la même étape, après la copie du dépôt et avant le premier appel ; aucun appel ne garde l’adresse en dur', () => {
   let n = 0;
   for (const r of ROBOTS) for (const t of taches(r)) {
+    if (!/lire-qg|t6\.mjs|QG_|mon-qg/.test(t)) continue; // tâche qui n'appelle jamais l'appli (surveillance › publiee)
     n++;
     const a = t.indexOf('- name: ' + ADRESSE), appels = [t.indexOf('scripts/lire-qg.sh', t.indexOf('run: |', a + 400)), t.indexOf('node t6.mjs')].filter((x) => x > 0);
     assert.ok(a > t.indexOf('uses: actions/checkout@v4') && appels.every((x) => x > a), `${r} : ${t.trim().slice(0, 25)}`);
