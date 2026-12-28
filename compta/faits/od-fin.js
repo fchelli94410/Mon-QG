@@ -5,8 +5,12 @@
 
 import { faitEnregistre } from './fait-enregistre.js';
 
-/** lot grand-livre-entite-1 : raison de la ligne de compte courant (et de l'écriture) d'une quote-part au compte courant décidé : ce qui manque d'abord */
-export const RAISON_QP_CONTREPARTIE = 'à prouver : contrepartie du produit au compte courant, sans paiement en banque ; l\'écriture reste « à prouver » tant que sa contrepartie l\'est (règle chelsy-qp-sci-decision-ag) ; produit seul prouvé';
+/** lot chelsy-notaire-ordre-2 : papier attendu pour la contrepartie d'une quote-part au compte courant décidé (segment propre de la raison,
+ * papier P-QP-CONTREPARTIE de config/liasse-attente.json, règle 2 des 8 règles) ; statut inchangé */
+export const PAPIER_QP_CONTREPARTIE = 'à fournir : relevé du compte courant de la société chez la SCI (ou extrait de son grand livre) montrant l\'inscription de la quote-part, ou paiement en banque de la quote-part';
+/** lot grand-livre-entite-1 : raison de la ligne de compte courant (et de l'écriture) d'une quote-part au compte courant décidé : ce qui manque d'abord ;
+ * lot chelsy-notaire-ordre-2 : puis le papier attendu (segments : contrepartie ; papier ; règle ; produit seul prouvé) */
+export const RAISON_QP_CONTREPARTIE = `à prouver : contrepartie du produit au compte courant, sans paiement en banque ; ${PAPIER_QP_CONTREPARTIE} ; l'écriture reste « à prouver » tant que sa contrepartie l'est (règle chelsy-qp-sci-decision-ag) ; produit seul prouvé`;
 
 const jour = (/** @type {string} */ d) => Date.parse(`${d}T12:00:00Z`) / 864e5;
 const dateOk = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(jour(d));

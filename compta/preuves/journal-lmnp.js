@@ -21,11 +21,12 @@ import { attenteParCause, chargesParStatut, erreursSansJustificatif, jugeDecisio
 import { jugeVirements, PLUSIEURS } from './virements-internes.js';
 import { PREFIXE_EXTOURNE, REGLEMENT, est408 } from './extournes-ouverture.js';
 import { codePieceAttendue } from './causes-pieces.js';
+import { achatAEcrire, codesAchatsDecembre, motifAchat } from './veille-cloture.js';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const ENTITES = req('../../config/journal-entites.json'), CONFIG = ENTITES.lmnp;
 /** @type {string} */ const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-24'; // lot virements-2026-1 : référence, banque nommée, virements rendus (24) ; lot hors-suivis-a-prouver-1 : opérations hors comptes suivis à prouver (23) ; lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant hors de « deja » ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente ; lot g4-verdicts-1 : causes des lignes « pièce attendue »
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-25'; // lot virements-2026-1 : référence, banque nommée, virements rendus (25, fusion) ; lot achats-decembre-carte-1 : achats de carte de décembre (24) ; lot hors-suivis-a-prouver-1 : opérations hors comptes suivis à prouver (23) ; lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant hors de « deja » ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente ; lot g4-verdicts-1 : causes des lignes « pièce attendue »
 /** lot A77g1 : ligne de charge sur un compte crédité par une extourne d'ouverture encore à prouver */
 const CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 const CODE = /^[A-Z0-9]{2,6}$/;
@@ -510,13 +511,17 @@ function construire(/** @type {any} */ e) {
   si(!ouvertures, 'a-nouveaux-non-fournis');
   si(dettes.length, 'dettes-ou-creances-ouvertes', dettes.length);
   si(!od, 'ecritures-de-fin-d-annee-non-fournies');
-  si(true, 'achats-de-decembre-non-lus');
+  // lot achats-decembre-carte-1 : achats de carte de décembre débités en janvier (veille-cloture.js, fourni par l'appelant ; absent = non lus) ;
+  // la partie « factures de l'exercice non payées dans l'année » (lot B) reste posée d'office, bloquante
+  const veille = e.veille ?? null, codesAchats = codesAchatsDecembre(veille);
+  for (const x of codesAchats) raisons.push(x);
+  si(true, 'factures-de-decembre-non-payees-non-lues');
   si(true, 'operations-hors-comptes-suivis-a-prouver'); // lot hors-suivis-a-prouver-1 : réponse de l'exploitant (27/12) « on ne peut pas le savoir » : limite à prouver, listée, jamais prouvée
   si(true, 'validation-dans-un-autre-lot');
   return {
     version: VERSION_JOURNAL_LMNP, moteur: fin.version, an, statut: 'brouillon', raisons, annulations, ecritures: fin.ecritures, balance: fin.balance, controles: fin.controles,
     controles_banque: { ...chaine, soldes: sb }, prets: restes, sans_justificatif: { ...sans, attente, charges }, empreinte: createHash('sha256').update(canon(fin.ecritures)).digest('hex'),
-    listes: { zeros: tri.zeros.map(cleDe), details_illisibles: zerosFaux, doubles: tri.doubles, illisibles: tri.illisibles, classement_en_trop: enTrop, dettes_ouvertes: dettes, refusees, extournes_ouverture: { ecrites: ext.gardees.map((o) => ({ source: o.source, comptes: [...new Set(o.lignes.filter((/** @type {any} */ y) => est408(y.compte)).map((/** @type {any} */ y) => String(y.compte)))], reglement: REGLEMENT })), causes: Array.isArray(e.causesExtournes) ? e.causesExtournes : [] } },
+    listes: { achats_decembre: listeAchats(veille, codesAchats), zeros: tri.zeros.map(cleDe), details_illisibles: zerosFaux, doubles: tri.doubles, illisibles: tri.illisibles, classement_en_trop: enTrop, dettes_ouvertes: dettes, refusees, extournes_ouverture: { ecrites: ext.gardees.map((o) => ({ source: o.source, comptes: [...new Set(o.lignes.filter((/** @type {any} */ y) => est408(y.compte)).map((/** @type {any} */ y) => String(y.compte)))], reglement: REGLEMENT })), causes: Array.isArray(e.causesExtournes) ? e.causesExtournes : [] } },
     compteurs: { imprimees: tri.imprimees, ecritures_banque: lb.ecritures, achats_carte: achats, pieces_reliees: compterPieces(comptage), a_prouver: aProuver, sans_justificatif: choisies, cloture: banqueJuste }
   };
 }
@@ -537,6 +542,15 @@ function construire(/** @type {any} */ e) {
  *   paypalBanque : jeu actif « paypal-banque » (paypal-lien.js) ; absent = aucun crédit relié à un retrait PayPal
  * @returns {any}
  */
+/** liste rangée des achats de décembre : état, nombres par motif, opérations (id, compte, motif, statut, pièces) ; ni montant, ni libellé, ni vendeur */
+function listeAchats(/** @type {any} */ v, /** @type {{ code: string }[]} */ codes) {
+  if (codes.some((x) => x.code === 'achats-de-decembre-non-lus')) return { etat: 'inconnu', pas_carte: 0, motifs: {}, operations: [], raisons: v && Array.isArray(v.raisons) ? v.raisons.map(String) : ['veille non fournie'] };
+  const ops = v.operations.map((/** @type {any} */ o) => ({ id: String(o.id), compte: String(o.compte), motif: String(o.motif), statut: String(o.statut), pieces: Array.isArray(o.pieces) ? o.pieces.map(String) : [] }));
+  /** @type {Record<string, number>} */ const motifs = {};
+  for (const o of v.operations) if (o.statut !== 'dette-deja-ecrite' && !achatAEcrire(o)) { const k = motifAchat(o); motifs[k] = (motifs[k] || 0) + 1; }
+  return { etat: 'lu', pas_carte: Number.isSafeInteger(v.pas_carte) ? v.pas_carte : 0, motifs, operations: ops, raisons: [] };
+}
+
 export function journalLmnp(e) {
   try { return construire({ ...e, cfg: e.cfg || CONFIG }); } catch (x) { return { version: VERSION_JOURNAL_LMNP, erreur: String((x && /** @type {any} */ (x).message) || x) }; }
 }

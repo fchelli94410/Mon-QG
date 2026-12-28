@@ -17,6 +17,8 @@ import { depotSupabase } from './_pieces.js';
 import { porteEcriture } from './_porte.js';
 import { CLE_TEXTE, lireGroupe, ecrireGroupe, lignesFec, piecesDeLAnnee } from './_compta_base.js';
 import { liasseFraiche } from './_compta_fin_table.js';
+import { veilleDuJournal } from './_compta_veille.js';
+import { detteCarteDe } from './_compta_dette_carte.js';
 import { pretsPourLiasse } from './_compta_liasse_juge.js';
 import { empreinteConfig, VERSION_JEU_CLASSEMENT } from '../compta/faits/classement.js';
 import { verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
@@ -68,7 +70,7 @@ const CASE_DOTATIONS = (REGLES_CASES.find((/** @type {any} */ r) => r.p.some((/*
 const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || [];
 /** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */
 const JEUX_LUS_PLATEFORMES = [...JEUX_PLATEFORMES, 'nuits', 'paypal', 'taxe-tva', 'paypal-banque'];
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-44'; // lot intermediaires-papier-1 : fait « ouverture_reprise » des gérants (44) ; lot d6-ouverture-havre-2 : pièce de l'ouverture au niveau du document (43) ; lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant (42) ; lot a7-part-privee-1 : contrôle de la part privée du bien à usage mixte (41) ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente (40) ; lot lmnp-attente-en-face-1 : paires annulées du compte d'attente lettrées (39) ; lot ouverture-source-2 : source de chaque ouverture de banque (38) ; lot A77vg : virements d'un gérant et parts des autres lots reliés, mois payés (37) ; lot A77lc : factures réglées de la conciergerie passées au lettrage (36) ; lot A77ls : virements lettrés des plateformes dits reliés (35) ; lot A77b1 : biens sur les lignes de banque et de carte (34) ; lot A26j-11 : liens, factures et achats du gérant (33) ; lot ouverture-lmnp-2 : marque du résultat de la clé (31) ; lot A77n3 : journal PG des intermédiaires (30) ; lot ouverture-lmnp-1 : à-nouveaux de la clé d'ouverture à partir de la première année réglée (29) ; lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28) ; lot tva-plateformes-1 : TVA des frais des plateformes jugée d'après leurs factures (32)
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-45'; // lot achats-decembre-carte-1 : veille de clôture branchée (45) ; lot intermediaires-papier-1 : fait « ouverture_reprise » des gérants (44) ; lot d6-ouverture-havre-2 : pièce de l'ouverture au niveau du document (43) ; lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant (42) ; lot a7-part-privee-1 : contrôle de la part privée du bien à usage mixte (41) ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente (40) ; lot lmnp-attente-en-face-1 : paires annulées du compte d'attente lettrées (39) ; lot ouverture-source-2 : source de chaque ouverture de banque (38) ; lot A77vg : virements d'un gérant et parts des autres lots reliés, mois payés (37) ; lot A77lc : factures réglées de la conciergerie passées au lettrage (36) ; lot A77ls : virements lettrés des plateformes dits reliés (35) ; lot A77b1 : biens sur les lignes de banque et de carte (34) ; lot A26j-11 : liens, factures et achats du gérant (33) ; lot ouverture-lmnp-2 : marque du résultat de la clé (31) ; lot A77n3 : journal PG des intermédiaires (30) ; lot ouverture-lmnp-1 : à-nouveaux de la clé d'ouverture à partir de la première année réglée (29) ; lots A77t (affectation du résultat de N-1), A77g1 (extournes d'ouverture) et tva-factures-texte-2 (27) ; lot A77-b11 : jamais une dotation sans son immobilisation (28) ; lot tva-plateformes-1 : TVA des frais des plateformes jugée d'après leurs factures (32)
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
@@ -249,6 +251,7 @@ async function ranger(an, d) {
   /** @type {any} */ let fec = null;
   /** @type {(string | null)[] | null} */ let clesReleves = null; // jeux des relevés de N et N-1 qui ont jugé les ouvertures
   let fecFaux = false;
+  /** @type {any} */ let veilleSig = null; // empreinte de la veille de clôture (lot achats-decembre-carte-1), null tant qu'elle n'est pas lue
   // lot ouverture-lmnp-1 : dès la première année réglée, l'ouverture rangée en base est la seule source des à-nouveaux ; base muette = lecture ratée (rien d'écrit)
   const reglagesOuverture = d.premiereAnnee === undefined ? REGLAGES_OUVERTURE : { ...REGLAGES_OUVERTURE, premiereAnnee: d.premiereAnnee };
   const lireOuv = () => lireOuverture({ an, entite: ENTITE_LMNP, lire: (/** @type {string} */ c) => depot.etatLire(c), reglages: reglagesOuverture });
@@ -319,10 +322,17 @@ async function ranger(an, d) {
   if (!ouverture_banque || typeof ouverture_banque.ok !== 'boolean' || !Array.isArray(ouverture_banque.comptes) || !Array.isArray(ouverture_banque.raisons)) throw new Error('source des ouvertures illisible');
   clesReleves = [rl ? rl.cle : null, relevesDAvant ? relevesDAvant.cle : null];
   Object.assign(sources, { releves_precedent: clesReleves[1], ouverture_banque_sha: sha(ouverture_banque) });
+  // lot achats-decembre-carte-1 : veille de clôture (achats de carte de décembre débités en janvier), données déjà rangées, rien relu ;
+  // janvier de an + 1 pas fini à Paris : rien lu (non lus) ; lecture ratée : lève (rien d'écrit) ; empreinte relue avant l'écriture
+  const dettesEcrites = (dc && Array.isArray(dc.dettes) ? dc.dettes : []).filter((/** @type {any} */ x) => x && x.cle != null).map((/** @type {any} */ x) => String(x.cle));
+  const lireVeille = () => (d.veilleDuJournal || veilleDuJournal)({ an, faits, lignes, clos: rl, dettesEcrites, maintenant: d.maintenant ? new Date(d.maintenant()) : new Date(),
+    lirePieces: (/** @type {number} */ a) => piecesDeLAnnee(avecFaits, a, 'lmnp'), lireLiens: (/** @type {number} */ a) => depot.etatLire(`base-liens:${a}`), detteCarte: () => (d.detteCarte || detteCarteDe)(faits, an) });
+  const vc = await lireVeille(), veille = vc.veille;
+  veilleSig = vc.sig; Object.assign(sources, vc.sig);
 
   // lot A77t (étape 77, a11) : affectation du résultat de N-1 en OD du 1er janvier ; à-nouveaux écartés par le journal = calcul refait sans elle
   const journal = (/** @type {any[]} */ od, /** @type {string[]} */ lettres = [], /** @type {any[]} */ duGerant = ger.od) => journalAvecAffectation({ an, affectation: M.odAffectation({ an, ouvertures: ouv.ouvertures, exploitant: cfg.exploitant }),
-    calculer: (/** @type {any[]} */ aff) => M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od, odPlateformes: [...plat.od, ...aut.od, ...duGerant, ...con.od, ...tvaC.od, ...aff], odExtournes: ext.od, causesExtournes: ext.comptes.filter((/** @type {any} */ c) => c.cause), biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus, pieces, biensConnus, decisions: lues.ok ? lues.decisions : null, libelles, paypalBanque: pf.jeux['paypal-banque'], lettres, taxes: finL ? { impots: finL.impots ?? null, immeubles: finL.immeubles ?? null, avis: relues.avis, textes: relues.textes_avis } : null }) });
+    calculer: (/** @type {any[]} */ aff) => M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od, odPlateformes: [...plat.od, ...aut.od, ...duGerant, ...con.od, ...tvaC.od, ...aff], odExtournes: ext.od, causesExtournes: ext.comptes.filter((/** @type {any} */ c) => c.cause), biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus, pieces, biensConnus, decisions: lues.ok ? lues.decisions : null, libelles, paypalBanque: pf.jeux['paypal-banque'], lettres, taxes: finL ? { impots: finL.impots ?? null, immeubles: finL.immeubles ?? null, avis: relues.avis, textes: relues.textes_avis } : null, veille }) });
   // lot A77-b11 : immobilisations lues sur un premier journal (à-nouveaux et banque tels qu'écrits), puis dotations sans immobilisation écartées
   const j0 = journal(fin.od).j;
   if (!j0.erreur) { fin = finAnnee(liasse, an, biens, M.ecrituresFinAnnee, { ...deFin, immobilisations: immobilisationsDuJournal({ journal: j0, acquisitions: fl0 && fl0.acquisitions, an }) }); sources.fin_sha = sha([fin.od, fin.codes, fin.resultat && fin.resultat.extournes]); }
@@ -371,6 +381,11 @@ async function ranger(an, d) {
     if (!clesReleves) return true;
     return canon((await Promise.all([an, an - 1].map((a) => faits.jeuActif('releves', a)))).map((j) => (j ? j.cle : null))) === canon(clesReleves);
   }
+  /** lot achats-decembre-carte-1 : veille relue (relevés, pièces et liens de an + 1, dette de carte) seulement si elle a servi */
+  async function veilleInchangee() {
+    if (!veilleSig) return true;
+    return canon((await lireVeille()).sig) === canon(veilleSig);
+  }
   async function plateformesInchangees() {
     const [l, ...js] = await Promise.all([depot.etatLire(`base-liasse:${an}`), ...[...JEUX_LUS_PLATEFORMES, ...JEUX_LUS_GERANTS, ...JEUX_CONCIERGERIE, ...ap.ids, ...idsTva].map((id) => faits.jeuActif(id, an))]);
     return canon([l ? l.maj ?? null : null, js.map((j) => (j ? j.cle : null))]) === canon([liasse.l ? liasse.l.maj ?? null : null, [...pf.cles, ...cles_gerants, ...cles_conciergerie, ...ap.cles, ...cles_tva]]);
@@ -398,7 +413,7 @@ async function ranger(an, d) {
     try { await (d.porte || porteEcriture)(); } catch { return { ok: false, code: 'ecriture-refusee' }; }
     if (deja) { try { await depot.etatEcrire(cles[2], cases); } catch { return { ok: false, code: 'ecriture-ratee' }; } return ecrit(true); }
     const tete1 = await lireTete();
-    if (canon([tete1.banqueMaj, tete1.liensMaj, tete1.choix]) !== canon([banqueMaj, liensMaj, tete0.choix]) || sha(await lirePieces()) !== pieces_sha || !(await plateformesInchangees()) || !(await ouvertureInchangee()) || !(await relevesInchanges())) return { ok: false, code: 'entrees-changees' };
+    if (canon([tete1.banqueMaj, tete1.liensMaj, tete1.choix]) !== canon([banqueMaj, liensMaj, tete0.choix]) || sha(await lirePieces()) !== pieces_sha || !(await plateformesInchangees()) || !(await ouvertureInchangee()) || !(await relevesInchanges()) || !(await veilleInchangee())) return { ok: false, code: 'entrees-changees' };
     // écriture en plusieurs requêtes possible : la clé des cases dit d'abord « à recalculer » ; coupée ensuite, aucun ancien montant n'est rendu
     try { await depot.etatEcrire(cles[2], { an, maj, calcul: null }); await ecrireGroupe(depot, [[cles[0], { ...tete, ...a }], [cles[1], { ...tete, ...b }], [cles[2], cases]]); if (!pareils(await lireGroupe(depot, cles))) return { ok: false, code: 'ecriture-ratee' }; } catch { return { ok: false, code: 'ecriture-ratee' }; }
     return ecrit(false);

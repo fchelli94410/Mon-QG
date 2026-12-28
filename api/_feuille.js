@@ -30,11 +30,17 @@ function texteParution(nom, x, m) {
   const l = libelleParution(x);
   return l === 'paru, relu' ? null : `${nom} : parution ${m + 1} : ${l || 'statut non écrit'} : ${raisonLue(x)} ${quand(x.date)}`;
 }
-/** « <nom> : liste <millésime> non écrite, <statut> : <raison> (contrôlé le <date>) » pour une entrée de statuts_81. */
-function texte81(/** @type {string} */ nom, /** @type {any} */ x, /** @type {number} */ m) {
+const LUE_SANS_PDF = 'liste lue deux fois, non recomptée sur le PDF'; // lot imprimes-81-10 : statut fermé de statuts_81
+/** « <nom> : liste <millésime> non écrite, <statut> : <raison> (contrôlé le <date>) » pour une entrée de statuts_81 ; « liste <millésime>
+ * lue : N sûres, K à relire : … » si l'entrée (ou celle de meme_imprime) porte ce statut ET des cases. Toujours un point rouge. */
+function texte81(/** @type {string} */ nom, /** @type {any} */ st, /** @type {number} */ m) {
+  const x = Object.hasOwn(st, nom) ? st[nom] : null;
   if (!x) return null;
-  const s = typeof x.statut === 'string' && x.statut.trim() ? x.statut.trim() : 'statut non écrit';
-  return `${nom} : liste ${m} non écrite, ${s} : ${raisonLue(x)} ${quand(x.controle_le)}`;
+  const s = typeof x.statut === 'string' && x.statut.trim() ? x.statut.trim() : 'statut non écrit', fin = `${raisonLue(x)} ${quand(x.controle_le)}`;
+  if (s !== LUE_SANS_PDF) return `${nom} : liste ${m} non écrite, ${s} : ${fin}`;
+  const l = !x.meme_imprime ? x : Object.hasOwn(st, x.meme_imprime) ? st[x.meme_imprime] : null;
+  if (!l || l.statut !== LUE_SANS_PDF || !Array.isArray(l.cases) || !l.cases.length || !Array.isArray(l.a_relire)) return `${nom} : liste ${m} non écrite, cases absentes de la config : ${fin}`;
+  return `${nom} : liste ${m} lue : ${l.cases.length} sûres, ${l.a_relire.length + Object.keys(l.ecarts || {}).length} à relire : ${fin}`;
 }
 /** État d'un autre millésime passé par erreur : traité comme absent (bloque). @param {any} I @param {number} an */
 export const etatDeLAnnee = (I, an) => {
@@ -47,7 +53,7 @@ const panneImprimes = (/** @type {any} */ I) => (I && (I.erreur || I.hors) && I.
 export function imprimesDuFoyer(I) {
   if (I === undefined || (I && I.avant)) return null;
   if (!I || I.erreur || I.hors) return [panneImprimes(I)];
-  return I.foyer.flatMap((/** @type {string} */ n) => [texte81(n, I.statuts_81[n], I.millesime), texteParution(n, I.parution[n], I.millesime)]).filter(Boolean);
+  return I.foyer.flatMap((/** @type {string} */ n) => [texte81(n, I.statuts_81, I.millesime), texteParution(n, I.parution[n], I.millesime)]).filter(Boolean);
 }
 /** Raisons qui bloquent une feuille dont les formulaires sont donnés. @param {any} I état de l'année (imprimesLus) @param {string[]} formulaires */
 export function raisonsImprimes(I, formulaires) {
@@ -68,6 +74,11 @@ const valeurDe = (obj, chemin) => {
   for (const k of String(chemin).split('.')) { if (v == null) return null; v = v[k]; }
   return typeof v === 'number' ? v : null;
 };
+/** Valeur telle qu'écrite dans le calcul (texte compris) : une valeur illisible ne doit pas passer pour absente. */
+const valeurBrute = (/** @type {any} */ obj, /** @type {string} */ chemin) => String(chemin).split('.').reduce((/** @type {any} */ v, k) => (v == null ? null : v[k]), obj);
+const vide = (/** @type {any} */ v) => v == null || v === 0 || v === false || v === '';
+/** Lot imprimes-81-11 : case vue sur la déclaration en ligne jusqu'à une année seulement (config/efi.json › jusqu_aux_revenus). */
+const passee = (/** @type {any} */ x, /** @type {number} */ an) => Number.isInteger(x.jusqu_aux_revenus) && an > x.jusqu_aux_revenus;
 const eurosDeCentimes = (c) => (c == null ? null : Math.round(c / 100));
 const echappe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -104,7 +115,9 @@ export function construireFeuille(efi, calc, { an, sources = {}, n1 = null, main
   // 06/12 (DC4) : un contrôle qui porte sa case (écart N/N-1) ne marque que la ligne de cette case
   const touche = (c, x) => (c.case ? c.case === x.case && (!c.formulaire || c.formulaire === x.formulaire)
     : c.nom.includes(x.formulaire) || (/^\w+$/.test(x.case) && new RegExp(`(^|[^\\w])${echappe(x.case)}([^\\w]|$)`).test(c.nom)));
-  const lignes = efi.lignes.filter((x) => !efi.masquerZeros || valeurDe(calc, x.valeur) || (n1 && valeurDe(n1, x.valeur))).map((x, i) => {
+  // lot imprimes-81-11 : après sa dernière année, une case n'est plus proposée ; une valeur (même illisible) reste montrée et bloque
+  const horsAnnee = efi.lignes.filter((/** @type {any} */ x) => passee(x, an) && !vide(valeurBrute(calc, x.valeur)));
+  const lignes = efi.lignes.filter((x) => (passee(x, an) ? horsAnnee.includes(x) : !efi.masquerZeros || valeurDe(calc, x.valeur) || (n1 && valeurDe(n1, x.valeur)))).map((x, i) => {
     const c = valeurDe(calc, x.valeur), avant = n1 ? valeurDe(n1, x.valeur) : null;
     const ecart = c != null && avant != null && ecartNotable((c * cent) / 100, (avant * cent) / 100);
     return { n: i + 1, formulaire: x.formulaire, case: x.case, clair: x.clair, montant: euros(c), sources: sources[x.source] || [], controles: controles.filter((k) => touche(k, x)), n1: euros(avant), ecartN1: !!ecart };
@@ -117,8 +130,9 @@ export function construireFeuille(efi, calc, { an, sources = {}, n1 = null, main
   return {
     declaration: efi.id, titre: efi.declaration, an, version: maintenant, empreinte, lignes, totaux,
     existe: sansSource.length === 0, sansSource, // FCR1 : sans pièce pour chaque case, pas de feuille
-    signable: sansSource.length === 0 && rouges.length === 0 && imp.length === 0, // FCR2 ; lot imprimes-81-8
-    raisons: [...(sansSource.length ? [`${sansSource.length} case(s) sans pièce source`] : []), ...rouges.map((c) => `contrôle rouge : ${c.nom}`), ...imp]
+    signable: sansSource.length === 0 && rouges.length === 0 && imp.length === 0 && horsAnnee.length === 0, // FCR2 ; lots imprimes-81-8 et 81-11
+    raisons: [...(sansSource.length ? [`${sansSource.length} case(s) sans pièce source`] : []), ...rouges.map((c) => `contrôle rouge : ${c.nom}`),
+      ...horsAnnee.map((/** @type {any} */ x) => `case ${x.case} remplie, mais vue seulement jusqu'à la déclaration des revenus ${x.jusqu_aux_revenus} : à revoir`), ...imp]
   };
 }
 

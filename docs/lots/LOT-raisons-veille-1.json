@@ -1,0 +1,78 @@
+{
+ "lot": "raisons-veille-1",
+ "objet": "Raisons exactes d'un achat de carte de décembre à prouver quand des pièces du même vendeur sont vues (remplace une raison trop large).",
+ "auteur": "Claude (fil « Refaire l'appli compta de zéro »)",
+ "relecteur": "agent a6c5cae5610bf5065 (relecture 1) ; agent a8ab14d297289e333 (relecture 2, essais)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "f1a810af1caaf442da2523bac84c63dadf3b7591",
+ "relu": "536e34511922359364eaf92bc5a3f2842db509d6",
+ "rapport": "docs/lots/LOT-raisons-veille-1-relecture.md",
+ "rapport_sha256": "3b2d1ec784cc9d559ab64cd0cd03180c14f1f346165436ece937fc88168da36f",
+ "refus": [],
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; seul le texte d'une raison change, aucun statut, motif, nombre ni écriture.",
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun retiré ni sauté. Recalé : tests/achats-decembre-carte-1.test.js « version du module montée » (veille-cloture-3).",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil « Planifier la livraison », 28/12 13 h 06 UTC : « « Raison trop large quand un vendeur a plusieurs pièces » : une raison fausse fait refuser l'étape par le relecteur, c'est arrivé aujourd'hui pour la 32 et la 79. Corrige-la avec le lot B, pas plus tard. »",
+    "fait": true,
+    "preuve": "veille-cloture.js:226 remplacée par raisonVues() : quatre raisons exactes et causes de chaque pièce écartée (essais cas 1 à 4) ; fait avant B, qui est mis de côté."
+   },
+   {
+    "demande": "Même fil, 28/12 13 h 21 UTC : « 1. La raison trop large de la veille, seule, en petit lot, maintenant : elle est petite et doit partir avec l'envoi du soir (au fil Chelsy avant 19 h). »",
+    "fait": true,
+    "preuve": "Lot seul, petit (1 fichier de code, 271 lignes), relu « pro » ; remis au fil « Vérifier Chelsy 2025 » pour l'envoi du soir."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Débit de carte de décembre, plusieurs pièces du même vendeur dans la fenêtre, une seule retenue égale au centime (forme vue 4 fois sur le vrai LMNP 2025)",
+    "fait": true,
+    "preuve": "tests/raisons-veille-1.test.js « cas 1 » : « plusieurs pièces du même vendeur : une seule retenue égale au centime » ; avec deux écartées au même chiffre : « ; dont 2 au même chiffre écartées : type hors facture et ticket, montant non vérifié » ; statut a-prouver, motif achat-date, pièces citées."
+   },
+   {
+    "cas": "Plusieurs pièces retenues égales au centime",
+    "fait": true,
+    "preuve": "tests/raisons-veille-1.test.js « cas 2 » : facture + ticket retenus ; avec une pièce en USD au même chiffre : suffixe « dont 1 au même chiffre écartée : devise autre que EUR »."
+   },
+   {
+    "cas": "Plusieurs pièces du même vendeur, aucune retenue égale au centime, dont une ou plusieurs au même chiffre écartées pour des causes différentes (facture non vérifiée, ticket en autre devise)",
+    "fait": true,
+    "preuve": "tests/raisons-veille-1.test.js « cas 3 » : sans pièce au même chiffre : pas de suffixe ; deux écartées aux causes différentes : les deux causes, sans doublon, ordre fixe ; pièce au montant en texte jamais comptée au même chiffre."
+   },
+   {
+    "cas": "Une seule pièce vue, non retenue, une ou plusieurs causes",
+    "fait": true,
+    "preuve": "tests/raisons-veille-1.test.js « cas 4 » : un essai par cause (type null et vide = illisible, avoir = hors facture et ticket, non vérifié, devise null et vide = absente, USD = autre que EUR, montant null, 1.5 et texte = illisible, 990 = différent) ; une pièce aux quatre causes : les quatre, ordre fixe."
+   },
+   {
+    "cas": "Une seule pièce vue et retenue",
+    "fait": true,
+    "preuve": "tests/raisons-veille-1.test.js « cas 5 » : statut facture-de-l-exercice, aucune raison ; tests/achats-decembre-carte-1.test.js « cas 2 », « cas 6 » (liens, gérant) inchangés et verts."
+   },
+   {
+    "cas": "Pièce à date ou vendeur illisible parmi les vues",
+    "fait": true,
+    "preuve": "tests/raisons-veille-1.test.js « cas 6 » : « pièce à date ou vendeur illisible », jugé avant."
+   },
+   {
+    "cas": "Journal de société",
+    "fait": true,
+    "preuve": "Aucun fichier de société touché (diff : veille-cloture.js et deux fichiers de tests) ; npm test complet sans échec lié."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/raisons-veille-1.test.js « cas 4 » et « grille » : type, devise ou montant illisibles donnent leur cause « illisible »/« absente », jamais retenus ; grille de 7×5×6×9 pièces : causesPiece vide exactement quand l'ancien filtre recopié retient la pièce.",
+   "service_sature": "Sans objet : fonction pure, aucune lecture ajoutée (diff).",
+   "donnee_absente": "tests/achats-decembre-carte-1.test.js « cas 1 » : aucune pièce vue = aucune-facture-trouvee, inchangé."
+  },
+  "preuve_de_fin": "tests/raisons-veille-1.test.js écrit avant le code (échec à l'import, puis 9/9) ; voisins 129 réussis, 0 échec ; npm test complet 11260 réussis, 4 échecs étrangers au lot (essais PDF, pdfjs-dist absent du poste) ; eslint et tsc propres ; relecture « pro » avec essai ancien/nouveau module sur 20000 situations, 0 différence hors texte.",
+  "reste": "FAIBLE de la relecture pour un lot suivant : mots « Facture »/« eur » trompeurs ; « illisible » contre « absente » ; liste ordre à partager avec causesPiece ; essai ancien/nouveau module à mettre dans le dépôt.",
+  "tests": "TZ=Europe/Paris, réglages privés inventés (scripts/reglages-prives.mjs --essais). node --test sur raisons-veille-1, achats-decembre-carte-1, compta-lotA77n-branchement, journal-validable, forme-journaux, compta-lot-piece-verifiee-2, veille-cloture*, hors-suivis-a-prouver-1 : 129 réussis, 0 échec. npm test complet : 11260 réussis, 4 échecs, 252 sautés ; les 4 échecs sont les essais d'image et de polices PDF (pdfjs-dist absent de ce poste, déjà vus avant ce lot, aucun fichier PDF touché). eslint et tsc sans erreur. « statut, motif et pièces inchangés » : vert. Aucun essai sur les vraies données (texte seulement ; l'essai réel du lot A a montré 4 opérations de la forme du cas 1).",
+  "retour_arriere": "git revert du commit de code 469f8b33 : l'ancien texte revient ; veille_sha change, le journal est recalculé ; rien en base.",
+  "controle_en_ligne": "Après mise en ligne et recalcul LMNP 2025, en lecture seule : la veille du journal (sources : veille_sha changée) et un essai hors ligne de veilleCloture sur les vraies données : plus aucune raison « sans égalité unique » ; les 4 opérations vues le 28/12 disent « plusieurs pièces du même vendeur : une seule retenue égale au centime » (ou une autre raison exacte) ; statuts et nombres égaux à ceux du lot A."
+ }
+}

@@ -78,3 +78,36 @@ test('nuits-directes-2026-1 : le journal range la clé du bien à usage mixte, a
     assert.deepEqual(x.journal.ecritures, x0.journal.ecritures, 'aucune écriture ne change');
   }
 });
+
+// lot achats-decembre-carte-1 : veille de clôture branchée (api/_compta_veille.js), fournie au journal et relue avant l'écriture
+const VEILLE = (ops) => ({ an: AN, version: 'x', etat: 'lu', periode: {}, comptes: [], operations: ops, interets: 0, pas_carte: 2, nombre_a_prouver: ops.length, raisons: [] }); // inventé
+const OP = (id, statut, motif) => ({ id, compte: 'ba-courant', source: 'banque', date: null, sens: 'debit', statut, a_prouver: true, motif, pieces: [] }); // inventé
+test('achats-decembre-carte-1 : la veille lue par l\'appelant arrive au journal, ses opérations comptées par motif, son empreinte dans les sources', async () => {
+  const b = await base(), vu = [];
+  const veilleDuJournal = async (e) => { vu.push(e); return { veille: VEILLE([OP('o1', 'a-prouver', 'frais-de-change'), OP('o2', 'aucune-facture-trouvee', 'achat-date')]), sig: { releves_suivant: 'k', liens_suivant: ['m1', 'm2'], pieces_suivant_sha: 'p', veille_sha: 's1' } }; };
+  const r = await lancer(b, { veilleDuJournal }); assert.equal(r.ok, true);
+  const [j] = await lu(b);
+  assert.deepEqual(j.journal.raisons.filter((x) => x.code.startsWith('achats-de-decembre')), [{ code: 'achats-de-decembre-a-prouver', nombre: 2 }]);
+  assert.deepEqual(j.journal.listes.achats_decembre.motifs, { 'frais-de-change': 1, 'aucune-facture-trouvee': 1 });
+  assert.equal(j.journal.listes.achats_decembre.pas_carte, 2);
+  assert.deepEqual([j.sources.releves_suivant, j.sources.liens_suivant, j.sources.pieces_suivant_sha, j.sources.veille_sha], ['k', ['m1', 'm2'], 'p', 's1']);
+  // entrées données au lecteur : lignes déjà lues, jeu des relevés de an, rien d'autre lu par l'appelant
+  assert.equal(vu[0].an, AN); assert.equal(vu[0].lignes.length, BANQUE.length); assert.ok(vu[0].clos && vu[0].clos.valeur); assert.deepEqual(vu[0].dettesEcrites, []);
+  assert.equal(typeof vu[0].lirePieces, 'function'); assert.equal(typeof vu[0].lireLiens, 'function'); assert.equal(typeof vu[0].detteCarte, 'function');
+});
+
+test('achats-decembre-carte-1 : veille changée entre le calcul et l\'écriture = entrées changées, rien écrit ; lecture ratée = rien écrit', async () => {
+  let n = 0; const b = await base();
+  const change = async () => { n += 1; return { veille: VEILLE([]), sig: { veille_sha: `s${n}` } }; };
+  const r = await lancer(b, { veilleDuJournal: change }); assert.deepEqual([r.ok, r.code], [false, 'entrees-changees']); assert.equal((await lu(b))[0], null);
+  const b2 = await base(), r2 = await lancer(b2, { veilleDuJournal: async () => { throw new Error('base saturée'); } });
+  assert.deepEqual([r2.ok, r2.code], [false, 'lecture-ratee']); assert.equal((await lu(b2))[0], null);
+});
+
+test('achats-decembre-carte-1 : veille non lue (janvier pas fini) = « non lus » bloquant, liste « inconnu » sans opération', async () => {
+  const b = await base(), r = await lancer(b); assert.equal(r.ok, true);
+  const [j] = await lu(b);
+  assert.ok(j.journal.raisons.some((x) => x.code === 'achats-de-decembre-non-lus'));
+  assert.equal(j.journal.listes.achats_decembre.etat, 'inconnu'); assert.deepEqual(j.journal.listes.achats_decembre.operations, []);
+  assert.deepEqual([j.sources.releves_suivant, j.sources.liens_suivant, j.sources.pieces_suivant_sha, j.sources.veille_sha], [null, null, null, null]);
+});

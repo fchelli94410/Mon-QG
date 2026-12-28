@@ -1,0 +1,100 @@
+{
+ "lot": "liasse-ecarts-2",
+ "code": "00369b249535db3943aa496aebb52170804b2948",
+ "donnees": "Inventées dans les tests (tests/liasse-ecarts-2.test.js, comptes écrits par préfixe PCG, lignes marquées « inventé ») ; aucun jeu réel lu ni rejoué (consigne du lot : essais sur jeux inventés seulement), rien modifié en base. A4 (jeu réel Chelsy où 280 est en écart) : forme du cas réel reproduite par des données inventées ; le jeu réel est à voir au contrôle en ligne.",
+ "cas": [
+  {
+   "cas": "Chelsy 2025 : case 2033-E 125 en écart sans cause ; 2033-B 242 en écart, cause « ecarts-des-comptes » (frais du notaire, préfixes 6226 et 6227) ; le compte de loyer listé (préfixe 613, pièce lue) est dans 242 et pas dans 125, sa ligne de comparaison sans écart ; écart de 125 = écart de 242",
+   "conforme": true,
+   "resultat": "Tests « ec2-2 », « ec2-11 » et « ec2-15 » : réussis (commande : node --test tests/liasse-ecarts-2.test.js tests/chelsy-cause-case.test.js tests/chelsy-cause-case-2.test.js tests/chelsy-cause-repris.test.js tests/liasse-ameliorations.test.js tests/fci-34-ecart-2.test.js (0 échec)). Jeu inventé de la forme du cas réel (242 = loyer listé préfixe 613 sans écart + frais préfixe 6227 expliqués par les OD du notaire ; 125 et 146 imprimées à zéro) : 125 reçoit « ecarts-des-comptes », raison « même cause que 2033-B 242 hors loyers listés ; » + raison de 242, statuts_lignes = lignes de 242 sans le loyer, toutes « prouve », grand livre de 125 = grand livre de 242 rendu par causeEcartCase (gl_centimes, MOYEN 1) moins le gl_solde lu de la ligne du loyer ; puis « juste » avec avertissement, id dans compteur.avertissements. Comparaison en centimes (écart 300) inchangée. Jeu réel non rejoué (consigne : aucun essai sur les vraies données) : vu au contrôle en ligne."
+  },
+  {
+   "cas": "Chelsy 2025 : case 2033-E 146 en écart sans cause, appli = solde du compte de loyer listé et lu, plaquette imprimée à zéro, seul contributeur de 146",
+   "conforme": true,
+   "resultat": "Tests « ec2-3 », « ec2-16 » : réussis (même commande). 146 : cause « loyer-hors-plaquette », raison « loyer lu sur la pièce, absent de la plaquette : appli … €, plaquette 0 € ; écart égal, au centime, au solde des comptes de loyer listés et lus (…) … (choix liasse-125-loyer-piece) » ; statut « ecart » gardé, aucun avertissement, absente de compteur.avertissements ; sans_cause ne la compte plus. Contributeurs comparés comme dit au MOYEN 3 (nombre de centimesValeurAjoutee = nombre de loyers lus qui y contribuent, par la même fonction sur ce seul compte). Données inventées."
+  },
+  {
+   "cas": "Chelsy 2025 : 2033-B 242, 244 et 300 en écart, cause « ecarts-des-comptes », lignes de préfixes 6226, 6227, 6354, 6358, 678 toutes « prouve » (ligne 6354 sans compte côté appli expliquée par la somme gardée lue sur le relevé du notaire, notaireLu prouvé)",
+   "conforme": true,
+   "resultat": "Test « ec2-4 » : réussi (même commande) ; tests du lot chelsy-cause-case et chelsy-cause-case-2 (280 de cause-case-1, 242, 244 et 300 de cc2-1) : attendus « juste » avec avertissement « écart avec la liasse du cabinet : appli … €, plaquette … € ; <raison> ; liasse et comptes approuvés présumés erronés : à présenter à l'utilisateur quand les écarts <année> seront tous connus (correction comptable PCG art. 122-6 ; correction fiscale par réclamation ou déclaration rectificative : CGI art. 38-4 bis ; LPF art. L169, L190, R*196-1) ». Statut « frais du notaire » à prouver : 244 et 125 jamais justes, aucun avertissement. Écart à la fiche : la phrase dit « à l'utilisateur » et cite les textes de la règle correction-erreur-fiscale sans son identifiant (dépôt public sans nom ; un identifiant de choix cité dans le code exige un test, tests/compta-lot51e.test.js). Données inventées."
+  },
+  {
+   "cas": "Chelsy 2025 : 2033-B 280 en écart, cause écrite, une ligne de préfixe 768 « repris-n-1 » (cas réel que les essais du lot améliorations avaient inventé juste)",
+   "conforme": true,
+   "resultat": "Test « ec2-5 » (ligne de frais mise « repris-n-1 », cause gardée) et tests/chelsy-cause-repris.test.js (280 avec la ligne d'un compte de préfixe 76 reprise : cause écrite, « ecart ») : réussis. La case reste « ecart », bloquante, sans avertissement ; 125 aussi. Borne du tableau 2033-E inchangée (am-borne-2 de tests/liasse-ameliorations.test.js : une case 2033-B en écart rend la borne sans montant, non à fournir refusé). Le jeu réel Chelsy (280 en écart) n'a pas été rejoué en local : consigne de ce lot, essais sur jeux inventés seulement ; à voir au contrôle en ligne."
+  },
+  {
+   "cas": "Case 2033-E 125 dont 242 n'a pas de cause (null), ou dont 242 n'est pas en écart, ou dont la ligne de loyer a un écart, ou dont un compte de 242 hors 125 n'est pas un loyer listé, ou dont l'écart en centimes diffère de celui de 242",
+   "conforme": true,
+   "resultat": "Tests « ec2-6 » et « ec2-15 » : réussis. 242 sans cause (plaquette ≠ grand livre), 242 juste, plaquette de 125 ≠ grand livre de 242 moins le loyer, compte de 242 qui va en 121 (préfixe 606), contributeur de 125 absent des lignes de 242, compte du grand livre ou de l'appli hors 125, ligne de loyer en écart, ligne qui mêle loyer et frais, loyer lu absent de 242, écart de 242 nul, grand livre illisible : null, 125 « écart sans cause écrite », comptée dans sans_cause. Chaque condition isolée vue rouge en la retirant (11 pannes posées une à une, toutes vues). Données inventées."
+  },
+  {
+   "cas": "Case 2033-E 146 dont la plaquette n'est pas zéro, ou dont l'écart ne vaut pas au centime le solde des loyers listés, ou avec un autre contributeur (préfixe 612 ou 613 non listé), ou dont la pièce du loyer n'est plus lue (loyer refusé, 146 à prouver)",
+   "conforme": true,
+   "resultat": "Tests « ec2-7 » et « ec2-16 » : réussis. Plaquette de 146 non nulle, autre contributeur (compté par centimesValeurAjoutee), écart ≠ somme des soldes des loyers, second loyer non listé (préfixe 6135 : 146 à prouver par la nature), pièce du loyer non lue (146 « a-prouver » inchangée, cause null), ligne du loyer « a-prouver » ou absente : aucune cause. Données inventées."
+  },
+  {
+   "cas": "Case 2033-A en écart, cause « ecarts-des-comptes », toutes ses lignes « prouve » (jeu inventé)",
+   "conforme": true,
+   "resultat": "Test « ec2-8 » : réussi. Case 2033-A 064 (préfixe 4091) en écart, cause « ecarts-des-comptes » par une OD prouvée, toutes lignes « prouve » : « juste » avec avertissement. Données inventées."
+  },
+  {
+   "cas": "Case en écart dont une ligne est « a-prouver », de statut inconnu ou absent, ou statuts_lignes absent ou vide",
+   "conforme": true,
+   "resultat": "Tests « ec2-9 » (fonction justeParDocument seule : statut a-prouver, inconnu, absent, repris-n-1, liste vide, absente, non liste, élément null, cause d'une autre nature : false, sans exception), « ec2-5 » et « ec2-7 » : réussis. La décision ne lit que cause et statuts_lignes, jamais la raison."
+  },
+  {
+   "cas": "Case total, correction fiscale, résultat fiscal ou déficit en écart ; composante d'un total (264, 310, 152) passée juste par le document",
+   "conforme": true,
+   "resultat": "Test « ec2-10 » : réussi. Jumeau sans la règle (regleDocument: false) : chaque case de totaux (config/liasse-dependances.json › totaux), corrections, résultat fiscal et déficits deepEqual ; seules les cases averties changent, et seulement statut (« ecart » → « juste ») et avertissement ; compteur : justes +4, écarts −4, étape 38 justes +4 et bloquantes −4, sans_cause égal. Les raisons des totaux et du résultat fiscal sont calculées avant le passage à juste : un total (264 du jeu inventé) reste « écart sans cause écrite » et une raison peut encore citer 242, 244 ou 300 comme dépendance (MOYEN 6, voulu : hors champ de l'expert)."
+  },
+  {
+   "cas": "Impôt et résultat avant IS sur un jeu où une case passe juste par le document",
+   "conforme": true,
+   "resultat": "Test « ec2-10 » : réussi. impot et resultat_avant_is deepEqual avec et sans la règle (ils lisent 352 / 354, calculés avant la boucle, et l'imprimé de 310 / 306)."
+  },
+  {
+   "cas": "FCI 2025 : 360 cases à prouver par causes globales, aucune case en écart",
+   "conforme": true,
+   "resultat": "Tests du lot FCI (fci-34-causes, fci-34-471-2, fci-34-ecart-2) : réussis, seule la version changée ; « ec2-12 » : journal absent, aucune cause, compteur.avertissements = [] et aucun champ avertissement. Une case à prouver n'est jamais touchée (la règle ne lit que les cases « ecart » causées). Jeu réel FCI non rejoué : contrôle en ligne."
+  },
+  {
+   "cas": "Tableau 2033-E non à fournir appliqué (jeu inventé sous le seuil, 280 juste) : 125 marquée non due et comparée, en écart",
+   "conforme": true,
+   "resultat": "Test « ec2-17 » : réussi. Tableau 2033-E non à fournir appliqué (jeu inventé, borne sous le seuil) : 125 (« comparees ») causée par A2 puis « juste » avec avertissement, non_a_fournir gardé ; toutes les autres cases du 2033-E deepEqual avec le jumeau sans la règle ; 146 non due, sans cause. Limite : la raison de 125 est remplacée par celle de la cause (comme pour toute cause écrite) ; le texte « case non due … » n'y est plus, le champ non_a_fournir reste."
+  },
+  {
+   "cas": "Calcul relancé deux fois sur le même journal",
+   "conforme": true,
+   "resultat": "Test « ec2-13 » : réussi (deepEqual de deux calculs sur le même journal : causes, statuts, avertissements, compteur)."
+  }
+ ],
+ "pannes": [
+  {
+   "panne": "reponse_illisible",
+   "conforme": true,
+   "resultat": "ec2-15 et ec2-16 : grand livre de 242 non entier, imprimé illisible, entrée illisible (cases null) : null sans exception (try/catch) ; causeEcartCase garde ses contrôles d'entiers (ec2-1 : plaquette différente → null). La case reste « ecart », jamais « juste »."
+  },
+  {
+   "panne": "service_sature",
+   "conforme": true,
+   "resultat": "Sans objet dans le code du lot : aucun appel réseau ajouté ; chercherLiasseEntite garde sa fraîcheur (jeu d'une autre version dit périmé, version liasse-entite-37)."
+  },
+  {
+   "panne": "donnee_absente",
+   "conforme": true,
+   "resultat": "ec2-7 (ligne du loyer absente de la comparaison), ec2-9 (statuts_lignes absent ou vide), ec2-12 (journal absent), ec2-15 (242 sans cause gardée, loyer lu absent de 242), ec2-7 (pièce du loyer non lue : 146 à prouver inchangée) : aucune cause, aucun passage à juste, aucun avertissement, aucun montant déduit."
+  }
+ ],
+ "moyens": {
+  "1": "causeEcartCase rend statuts_lignes, gl_centimes (grand livre de la case) et ecart_centimes (somme des écarts expliqués) ; jamais affichés (gardés dans une table locale, pas posés sur la case) ; A2 lit gl_centimes de 242, aucun second appel (ec2-1, ec2-15).",
+  "2": "Ordre : boucle des causes (table des causes gardées) → causes de 125 et 146 → passage à juste ; testé par ec2-11 (cause et raison de 125 et 146 identiques avec et sans la règle, raison de 125 = celle de 242 encore « ecart ») et ec2-10.",
+  "3": "Contributeurs : 125, chaque compte de l'appli d'une ligne de 242 hors loyer est classé en 125 par casesValeurAjoutee et le nombre de ceux qui contribuent (centimesValeurAjoutee sur ce seul compte, même fonction) égale va.contributeurs['125'] ; 146, même comparaison avec les loyers lus (ec2-15, ec2-16).",
+  "4": "Risque écrit : la carte publique « cases prouvées » (api/_compta_cases_prouvees.js, public/compta-accueil.js) lit le statut de la liasse : 242, 244, 300 et 125 peuvent y passer « juste » si leurs écritures ont pièce et banque ; l'écart en centimes reste affiché (comparaison recopiée), le texte de l'avertissement n'y paraît pas (raison cachée pour une case juste). Le tableau de nuit compte 4 justes de plus. Changer la carte = lot d'affichage, hors lot. L'avertissement est vu par chiffres_compta (ligne de la case et compteur).",
+  "5": "Hors du code de ce lot (fiche et base poussées par le coordinateur).",
+  "6": "Dit au cas « totaux » : les raisons des totaux et du résultat fiscal, calculées avant, peuvent encore citer 242, 244, 300 (ou dire « écart sans cause écrite » pour un total) ; voulu, hors champ de l'expert."
+ },
+ "risques": "Carte « cases prouvées » : voir moyens.4. Avertissement visible seulement par l'outil chiffres_compta (table liasse, domaine de l'entité) et compteur.avertissements ; aucun écran changé.",
+ "npm_test": "npm test complet sur 00369b249535db3943aa496aebb52170804b2948 (worktree, TZ du script) : 11557 tests, 11303 réussis, 0 échec, 254 sautés (comme avant le lot) ; sortie EXIT 0 (scripts relances, nuit, lmnp, gestion, perso, zip, pointage compris). Avant : bash tests/syntaxe.sh OK ; npx tsc sans erreur ; node --test tests/liasse-ecarts-2.test.js : 18 tests, 0 échec (vus rouges avant le code : import absent).",
+ "versions": "VERSION_LIASSE_ENTITE liasse-entite-36 → liasse-entite-37 ; tests de version mis à jour : chelsy-c2-compteur, chelsy-cause-case, chelsy-cause-case-2, chelsy-cause-repris, e48-calc, fci-34-471-2, fci-34-causes, fci-34-ecart-2, reprise-n1-branche (aucun autre test ne lit la version). Changés au-delà de la version : chelsy-cause-case (cause-case-1 : 280 causée, ligne « prouve », attendue « juste » avec avertissement) et chelsy-cause-case-2 (aide « avec » : « juste » avec avertissement au lieu de « ecart ») : effet voulu de B5, aucun contrôle retiré."
+}

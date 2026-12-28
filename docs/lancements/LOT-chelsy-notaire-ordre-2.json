@@ -1,0 +1,127 @@
+{
+  "lot": "chelsy-notaire-ordre-2",
+  "demande": [
+    "Fil Planifier, 28/12/2026 : « 2e OD, compte courant d'associé 4551. La raison dit « payeur absent de la liste des associés ». Faux : le notaire imprime nom puis prénom, l'attestation prénom puis nom. notaire-tiers.js:97-104 compare sans gérer l'ordre des mots. […] Rejoué avec les mots dans le même ordre, le code rend « prouve ». »",
+    "Fil Planifier, 28/12/2026 : « Correctif : même ensemble de mots complet, sans ordre, jamais un nom partiel ; deux associés possibles = à prouver. Test avec des noms inventés, relu « pro ». »",
+    "Fil Planifier, 28/12/2026 : « Fais nommer aussi le papier attendu par 6e et 7e OD » (quotes-parts de SCI, compta/faits/od-fin.js, raison RAISON_QP_CONTREPARTIE du lot grand-livre-entite-1, règle chelsy-qp-sci-decision-ag : la contrepartie au compte courant de la SCI reste à prouver ; nommer le papier attendu, en cohérence avec config/liasse-attente.json et la règle 2 de Franck ; statut inchangé).",
+    "Ajouts après avis 1 : civilité retirée des deux côtés (nom imprimé par le notaire, noms de l'attestation et des statuts) ; le second contrôle des statuts (l.182-183 au commit 966f3ad1, memesAssocies) compare la clé de mots triés du payeur, pas sa chaîne normalisée ; fichiers_libres : liasse-ecarts-2 change causeEcartCase dans compta/faits/liasse-entite.js, ce lot vient après."
+  ],
+  "existant": "Lu sur 836c17ecf35b444330d7d79c364830a7880d3ed7 (fusion du lot achats-decembre-carte-1). compta/faits/notaire-tiers.js (lot chelsy-notaire-tiers-2) : avant() l.93-109 extrait le payeur par le motif od.notaire.payeur, le passe à normaliserNom (compta/faits/fait-enregistre.js l.46 : accents, casse, apostrophes, ponctuation et traits d'union en espaces, initiales collées) puis memeNom() l.82 compare la CHAÎNE normalisée à x.nom normalisé des associés personnes physiques de l'attestation : l'ordre des mots compte, d'où ABSENT. memeNom est aussi appelé l.182-183 du bloc final (statuts.associes, qualité d'associé à la date du débit) et memesAssocies l.84-87 compare attestation et statuts par chaîne normalisée : le même défaut y donnerait QUALITE ou désaccord après le correctif, à traiter dans le même lot. Tests en place : tests/chelsy-notaire-tiers.test.js (cas du lot tiers-2), tests/chelsy-notaire-v5.test.js, tests/chelsy37e-notaire.test.js, tests/fci-71h-pcg-notaire.test.js. Quotes-parts : compta/faits/od-fin.js l.9 RAISON_QP_CONTREPARTIE et l.201 (raison des écritures QP-<sci> quand le compte courant est décidé), testée par tests/chelsy-qp-ag.test.js l.103 et tests/grand-livre-entite-1.test.js. config/liasse-attente.json (version liasse-attente-4, liste FERMÉE commune, lue par compta/faits/liasse-etape38.js l.60) : aucun motif ne couvre RAISON_QP_CONTREPARTIE, ses segments sont donc « bloquants » au compteur ; papiers voisins existants P-CONV-CC, P-PV-SCI, P-FEC-HISTO. Versions lues : VERSION_JOURNAL = journal-2 (compta/faits/journal.js l.28, porte le jeu journal-<entité>:<an>) ; VERSION_LIASSE_ENTITE = liasse-entite-36 (compta/faits/liasse-entite.js l.30). Base (SELECT par clé, une requête à la fois, 28/12/2026) : dernier jeu journal-chelsy:2025 (fin du 28/12 12:37 UTC, journal-2) : la 2e OD est la pièce NOTAIRE-CORR, jambe 4551 « à prouver », raison RAISONS_TIERS.ABSENT ; les 6e et 7e OD sont QP-sci-1 et QP-sci-2, jambe du compte courant « à prouver » avec RAISON_QP_CONTREPARTIE, produit 761 « prouve ». Jeu not-chelsy:2025 (not-entite-v1) : un seul crédit « CPTE DE », payeur de 2 mots ; jeu jur-chelsy:2025 (jur-entite-v4) : deux associés, l'associé personne physique a 2 mots : ordre différent, MÊME ensemble de mots ; l'associé personne morale (5 mots) n'a pas le même ensemble. Aucun nom recopié ici.",
+  "preuve_de_fin": "1) tests/chelsy-notaire-tiers.test.js élargi (noms inventés) : chaque cas ci-dessous vert, écrit avant le code et vu rouge d'abord pour l'ordre inversé ; anciens cas du lot tiers-2 verts sans changement d'attendu. 2) tests/chelsy-qp-ag.test.js et tests/grand-livre-entite-1.test.js : raison des QP avec le papier nommé, statut « a-prouver » inchangé ; tests/chelsy-c2-compteur.test.js : le nouveau papier rendu par la vraie constante, segment classé « en attente d'un papier ». 3) VERSION_JOURNAL monté (journal-2 → journal-3) ; liasse-attente-4 → liasse-attente-5 ; VERSION_LIASSE_ENTITE monté au numéro libre suivant lu sur origin/main et origin/recette au moment du code (38 : liasse-ecarts-2, fiche 966f3ad1, prend 37 ; ce lot est codé APRÈS le code de liasse-ecarts-2, jamais deux agents en même temps sur compta/faits/liasse-entite.js), avec la phrase du lot dans le commentaire. 4) npm test à 0 échec ; node scripts/controle-lot.mjs sans erreur. 5) En ligne, après le passage Chelsy 2025 : jeu journal-chelsy:2025 le plus récent (journal-3) lu par clé exacte : NOTAIRE-CORR, jambe 4551 « prouve » (ou, si une condition suivante du lot tiers-2 échoue, sa vraie raison, qui n'est plus ABSENT) ; QP-sci-1 et QP-sci-2 : statut inchangé « a-prouver », raison qui nomme le papier ; même nombre d'écritures et mêmes montants qu'avant.",
+  "cas_reels": [
+    {
+      "cas": "Cas réel (2e OD de Chelsy 2025, pièce NOTAIRE-CORR) : le notaire imprime « Reçu de <NOM> <Prénom> (CPTE DE <entité>) », l'attestation porte « <Prénom> <NOM> » pour l'associé personne physique.",
+      "attendu": "Payeur reconnu (même ensemble de mots complet après normaliserNom, ordre libre) : la raison ABSENT disparaît ; la jambe 4551 passe « prouve » si les autres conditions du lot tiers-2 tiennent (banque du tiers, fenêtre, couverture, qualité à la date du débit), sinon leur vraie raison. Test : noms inventés « Durand Alice » / « Alice Durand ».",
+      "piege": false
+    },
+    {
+      "cas": "Accents, majuscules, traits d'union, apostrophes : « LÉVÊQUE Jean-Marc » contre « Jean Marc Leveque ».",
+      "attendu": "Reconnu : normaliserNom ramène les deux au même ensemble de mots (jean, marc, leveque).",
+      "piege": true
+    },
+    {
+      "cas": "Civilité imprimée : « M. DURAND Alice » ou « Mme Alice Durand » contre « Alice Durand ».",
+      "attendu": "Civilité en tête retirée par une liste fermée (m, mr, mme, mlle, monsieur, madame, mademoiselle) avant la comparaison, seulement en premier mot ; un nom réduit à une civilité = vide = ABSENT. Sans ce retrait le mot en trop ferait ABSENT (ensemble différent), jamais un « prouve » faux.",
+      "piege": true
+    },
+    {
+      "cas": "Nom composé : associé « Alice Durand Martin », notaire « DURAND MARTIN Alice ».",
+      "attendu": "Reconnu (mêmes trois mots). Notaire « DURAND Alice » seul (mot « martin » manquant) : ABSENT.",
+      "piege": true
+    },
+    {
+      "cas": "Nom partiel : le notaire imprime un seul mot commun (« DURAND ») ou un sous-ensemble des mots de l'associé, ou l'associé a moins de mots que le payeur.",
+      "attendu": "Jamais reconnu : il faut l'égalité des ensembles complets, ni inclusion ni recouvrement ; raison ABSENT.",
+      "piege": true
+    },
+    {
+      "cas": "Deux associés personnes physiques au même ensemble de mots (« Alice Durand » et « Durand Alice », homonymes ou prénom et nom interchangeables).",
+      "attendu": "« à prouver », raison AMBIGU (payeur ambigu dans la liste des associés) ; aucune requête de lignes de banque.",
+      "piege": true
+    },
+    {
+      "cas": "Homonyme non associé : le payeur a le même nom de famille qu'un associé mais un autre prénom (« DURAND Paul » contre « Alice Durand »).",
+      "attendu": "ABSENT.",
+      "piege": true
+    },
+    {
+      "cas": "Mots en double : « DURAND DURAND Alice » contre « Alice Durand », ou l'inverse.",
+      "attendu": "Comparaison en multiensemble (mots triés, doublons gardés) : nombre de mots différent = ABSENT ; jamais réduit à un ensemble sans doublons qui ferait passer un nom différent.",
+      "piege": true
+    },
+    {
+      "cas": "Associé personne morale dont la dénomination contient les mots du payeur (« SCI Durand Alice »).",
+      "attendu": "Ignoré comme aujourd'hui (seules les personnes physiques comptent) : ensemble différent de toute façon ; ABSENT s'il n'y a pas d'associé personne physique au même ensemble.",
+      "piege": true
+    },
+    {
+      "cas": "Qualité d'associé à la date du débit : les statuts rangés portent « DURAND Alice », l'attestation « Alice Durand » (même personne, ordre différent).",
+      "attendu": "memeNom des statuts (l.182-183) et memesAssocies (l.84-87) comparent aussi par ensemble de mots trié : mêmes associés, pas de raison QUALITE pour ce seul ordre ; parts ou forme différentes = QUALITE comme avant.",
+      "piege": true
+    },
+    {
+      "cas": "Payeur non extrait : libellé du notaire sans « Reçu de … (CPTE DE … ) », groupe de capture vide ou blanc.",
+      "attendu": "ABSENT comme aujourd'hui ; jamais un ensemble vide égal à un autre ensemble vide.",
+      "piege": true
+    },
+    {
+      "cas": "Cas réel (6e et 7e OD de Chelsy 2025, pièces QP-sci-1 et QP-sci-2) : quote-part de résultat de SCI, PV lu, compte courant de la SCI décidé, contrepartie sans paiement en banque.",
+      "attendu": "Statut de l'écriture et de la jambe du compte courant inchangé « a-prouver », produit 761 « prouve » inchangé, montants inchangés ; la raison nomme le papier attendu dans un segment propre, du type « à fournir : relevé du compte courant de la société chez la SCI (ou extrait de son grand livre) montrant l'inscription de la quote-part, ou paiement en banque de la quote-part » ; le texte exact est une constante exportée de od-fin.js, rendu tel quel par le test.",
+      "piege": false
+    },
+    {
+      "cas": "Compteur des cases en attente (config/liasse-attente.json, liste fermée, règle du pire par segment) : la raison des QP a plusieurs segments séparés par « ; » (contrepartie, règle, produit seul prouvé, preuve du PV).",
+      "attendu": "Nouveau papier P-QP-CONTREPARTIE (papier, source = od-fin.js › constante, motif ancré sur le segment exact) ; les autres segments de cette raison classés contexte seulement s'ils l'ont déjà été ou s'ils sont ajoutés à « contextes » avec un motif ancré, sinon la case reste « bloquante » et la fin le dit (fait: false et raison), jamais un motif large ; version liasse-attente-5 ; test du compteur avec la vraie constante.",
+      "piege": true
+    },
+    {
+      "cas": "Quote-part sans compte courant décidé (s.decide faux) ou sans PV lu.",
+      "attendu": "Raison inchangée (raisonCompte, aFournirSci) : ce lot ne touche que la branche RAISON_QP_CONTREPARTIE.",
+      "piege": true
+    },
+    {
+      "cas": "Effet en aval de la jambe 4551 prouvée : balance du compte courant d'associé, comparaison au grand livre (cause 4551 de config), borne d'impôt.",
+      "attendu": "Déjà couverts par les tests du lot tiers-2 (jambe prouvée ⇒ cause « explique », borne chiffrée possible) : verts sans changement ; aucun calcul nouveau.",
+      "piege": false
+    },
+    {
+      "cas": "Journal Chelsy 2025 figé (clé journal-valide:chelsy:2025) au moment du passage.",
+      "attendu": "Le robot refuse de réécrire (journal-fige-1) ; contrôle en ligne noté « impossible : journal figé » dans la fin. Gel lu par clé exacte avant l'envoi.",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Nom d'associé non chaîne, vide ou réduit à une civilité, libellé du notaire sans payeur extrait : ensemble vide = jamais égal, raison ABSENT (ou LISTE si l'attestation est illisible, comme aujourd'hui) ; jamais « prouve » sur un nom partiel ou vide. Raison QP : texte fixe du code, aucune lecture nouvelle.",
+    "service_sature": "Sans objet pour la comparaison (fonction pure sur des jeux déjà lus) ; lecture des jeux jur, not et des lignes de banque : traitement du lot tiers-2 inchangé (l'erreur remonte, le robot Journal de banque échoue et sera relancé ; vide ou à la limite = « à prouver »).",
+    "donnee_absente": "Attestation ou jeu jur absent : LISTE comme aujourd'hui ; relevé du notaire absent : ancienne raison ; quote-part sans PV : raison aFournirSci inchangée."
+  },
+  "avis_avant_code": {
+    "relecteur": "relecteur indépendant, avis avant code notaire-ordre-2 28/12/2026 (chef de projet, lead développeur)",
+    "verdict": "pro",
+    "avis": "Relu sur 966f3ad1 (notaire-tiers.js identique à 836c17ec : memeNom l.82 appelé l.103 et l.183, memesAssocies l.84-87 appelé l.182 ; od-fin.js l.9 et l.201 ; liasse-attente-4 ; VERSION_JOURNAL journal-2 ; branche lot-liasse-ecarts-2 en liasse-entite-37, aucune branche distante en 38, journal-3 ni liasse-attente-5). Corrections de notaire-ordre-1 faites : version 38 après liasse-ecarts-2, fichiers_libres le nomme, numéros de ligne justes, grep des nombres à 6 chiffres ou plus = fragments de SHA seulement. Multiensemble complet trié avec doublons, jamais nom partiel ni inclusion, civilité par liste fermée en premier mot des deux côtés, deux associés au même multiensemble = AMBIGU sans requête de banque, payeur stocké en clé triée pour le contrôle des statuts, autres conditions du lot tiers-2 gardées, QP statut et montants inchangés, P-QP-CONTREPARTIE ancré sur la constante, sinon fait false ; pièges, pannes, preuve de fin, retour arrière et controle_en_ligne présents ; noms inventés, aucun montant. MOYEN 1 : tests/chelsy-qp-ag.test.js l.102 ancre l'ordre des segments (« produit seul prouvé ; PV … ») : écrire le nouvel attendu dans la fiche d'essais, statut inchangé. MOYEN 2 : la clé triée de memesAssocies touche aussi les personnes morales : la limiter aux physiques ou tester une dénomination aux mots permutés. MOYEN 3 : normaliserNom colle les initiales (« M. J. Durand » donne « mj durand ») : la civilité n'est alors pas retirée, ABSENT (sûr) ; l'écrire en test."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots chelsy-notaire-tiers-2, chelsy-qp-ag2, grand-livre-entite-1, chelsy-c2-compteur et liasse-attente-cases-2 dans la branche de travail (836c17ecf35b444330d7d79c364830a7880d3ed7) ; jeux journal-chelsy:2025, jur-chelsy:2025 et not-chelsy:2025 en base (lus le 28/12/2026)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "git diff HEAD...<branche> sur les 40 branches distantes (28/12/2026) : aucune ne touche compta/faits/notaire-tiers.js, compta/faits/od-fin.js, compta/faits/journal.js ni config/liasse-attente.json. compta/faits/liasse-entite.js est changé par le lot liasse-ecarts-2 (fiche 966f3ad1 : causeEcartCase rend statuts_lignes et le grand livre en centimes, cases expliquées « juste » avec avertissement, version 36 → 37) ; ce lot est codé APRÈS la fusion du code de liasse-ecarts-2 dans la branche, prend la version liasse-entite-38, jamais deux agents en même temps sur ce fichier. Le fil Vérifier FCI monte aussi cette constante : numéro revu sur origin/main et origin/recette au moment du code. À refaire après git fetch avant le premier commit de code."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "SELECT par clé exacte sur qg_etat le 28/12/2026 : fin et jeu journal-chelsy:2025 (journal-2), jur-chelsy:2025 (jur-entite-v4), not-chelsy:2025 (not-entite-v1) ; comparaison faite en SQL sans afficher aucun nom (nombre de mots, même ordre faux, même ensemble vrai). Tests sur noms inventés seulement."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Risque principal : reconnaître un mauvais payeur. Évité par l'égalité des multiensembles complets (aucune inclusion, aucun nom partiel, doublons comptés), personnes physiques seules, deux associés au même ensemble = AMBIGU, civilité retirée par liste fermée en premier mot seulement ; toutes les autres conditions du lot tiers-2 inchangées (banque, fenêtre, couverture, qualité à la date). QP : texte seul, statut et montants inchangés ; un motif de liasse-attente trop large classerait à tort une case en attente : motif ancré sur la constante exacte, testé. Dépôt public : aucun nom, montant ni compte réel."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code (fiche gardée) : la comparaison redevient par chaîne (ABSENT réapparaît), la raison QP et liasse-attente-4 reviennent ; les versions remontent au numéro suivant pour que le robot réécrive les jeux. Aucune donnée en base modifiée à la main : le prochain passage réécrit journal-chelsy:2025."
+    }
+  },
+  "hors_lot": "Preuve de la contrepartie des quotes-parts (lecture d'un relevé de compte courant de la SCI) ; nature prêt ou apport du versement au notaire ; tout autre usage de normaliserNom (fait-enregistre, memeValeur) qui reste inchangé. Reprise sous un nouveau nom : chelsy-notaire-ordre-1 a eu deux avis « non » avant code (version 37 en double et numéros à 6 chiffres, puis preuve fichiers_libres sans liasse-ecarts-2) ; corrigés ici.",
+  "controle_en_ligne": "Le 29/12/2026 après 13 h, après le passage Chelsy 2025 (robot Journal de banque) : fin:journal-chelsy:2025 la plus récente (journal-3) puis son jeu, lus par clé exacte : NOTAIRE-CORR jambe 4551 « prouve » et raison PROUVE du lot tiers-2 (sinon la vraie raison suivante, notée) ; QP-sci-1 et QP-sci-2 statut « a-prouver » inchangé, raison avec le papier nommé ; même nombre d'écritures et mêmes montants que le jeu du 28/12 12:37 UTC ; puis jeu liasse Chelsy 2025 : compteur de l'étape 38, cases du compte courant de la SCI « en attente d'un papier » au lieu de « bloquantes » si tous leurs segments sont classés. Journaux de la recette lus, rien modifié."
+}

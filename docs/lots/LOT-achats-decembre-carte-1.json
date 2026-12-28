@@ -1,0 +1,153 @@
+{
+ "lot": "achats-decembre-carte-1",
+ "objet": "Achats de carte datés de décembre et débités en janvier : veille de clôture branchée dans le journal LMNP (données déjà en base, rien relu) ; chaque achat « à prouver » par motif ou « à écrire » avec sa facture ; raison des factures non payées laissée bloquante jusqu'au lot B.",
+ "auteur": "Claude (fil « Refaire l'appli compta de zéro »)",
+ "relecteur": "agent a09ecc3dd3a7b3471 (relecture 1) ; agent acae066b1ec62ddf5 (relecture 2) ; agent a1d40deb3cf98baf1 (relecture 3)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "d5b98a89a977c8ea06d7ed89c6d0b8c40b30edcf",
+ "relu": "8ea272dd52bf03e5eef57894b50f421a3b28c7f6",
+ "rapport": "docs/lots/LOT-achats-decembre-carte-1-relecture.md",
+ "rapport_sha256": "d96a9cb6a0c390b7d0f6ffd4561904cdec5fab5b0107dfc86fb970c693c5ce3b",
+ "refus": [],
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json n'est créée ni changée ; le lot liste et compte des opérations « à prouver » ou « à écrire », sans écrire aucune charge (l'écriture des charges à payer viendra dans un lot à part, avec sa règle).",
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun retiré ; 1 test sauté sous condition : tests/achats-decembre-carte-1.test.js, essai « limite pas d'écran », sauté et dit seulement sur une copie git courte (robot de nuit fetch-depth 50, tests.yml), où les bornes du lot n'existent pas ; jugé par la recette (copie complète) ; relecture 2, MOYEN. Recalés sur le nouveau code : tests/compta-lotA77a.test.js (codes du brouillon), compta-lotA77n.test.js et compta-lotA77g1.test.js (versions journal-lmnp-24 et journal-lmnp-base-45), ouverture-source-branche.test.js (version), sans-justificatif-3.test.js (codes), forme-journaux.test.js (valeurs permises et empreinte), journal-validable.test.js (signal carte-lus), hors-suivis-a-prouver-1.test.js (signal et partie B retirés par sansLimiteB), veille-cloture.test.js cas 10 (intérêts gardés comme opération), monde-journaux-justes.js (LIMITES_LMNP, sansLimite), compta-lot-piece-verifiee-2.test.js (exception des noms de champs de api/_compta_veille.js), regles-choix.json (panne sur la nouvelle ligne).",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil « Planifier la livraison », 28/12 11 h 50 UTC : « Pour les achats de décembre, regarde d'abord le lot de cette nuit (0 h 41 à 1 h 05, dans git) et veille-cloture-3, fini et relu mais non branché… le brancher, avec ses 2 points MOYEN corrigés, pas de le réécrire. Reprends pourquoi branchement-77-1 a été refusé, et ne branche que les factures de décembre. »",
+    "fait": true,
+    "preuve": "veille-cloture-3 branché sans réécriture (changements listés dans la fiche), MOYEN 1 et 2 corrigés (essais « cas 4 » et « cas 7 »), refus de branchement-77-1 repris : lignes LMNP avec id du compte, pièces LMNP an et an+1, liens en forme, relevés à cheval, champ déclaré dans config/forme-journaux.json, empreintes an+1 dans les sources ; seulement les achats de carte de décembre (partie B pas codée)."
+   },
+   {
+    "demande": "Même fil, 12 h 17 UTC : « Les deux, en deux lots, A puis B. Une dépense de décembre appartient à l'année, qu'elle soit débitée en janvier (A) ou pas encore payée (B). Fais citer par l'expert le texte sur les charges à payer. »",
+    "fait": true,
+    "preuve": "Deux lots, A puis B : ce lot est A. Expert-comptable avant le code (avis « pro » : PCG 112-3, BOI-BIC-BASE-20-10 § 60, Code de commerce L123-13 et R123-174 ; textes 408/4686 et BOI-BIC-CHG-10-30-10 non vérifiés, dits). B est le lot suivant."
+   },
+   {
+    "demande": "Même message : « A d'abord, le module existe : les achats de carte datés de décembre et débités en janvier, chacun listé « à prouver » ou relié à sa facture. Les cas écartés (change, forme inconnue) ne disparaissent pas : ils restent comptés dans une raison qui les nomme. »",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « cas 1 », « cas 2 », « cas 3 » : chaque achat listé « à prouver » (motif nommé) ou relié à sa facture (« à écrire ») ; change, forme inconnue, jour non imprimé, date illisible, intérêts comptés par motif dans achats-de-decembre-a-prouver."
+   },
+   {
+    "demande": "Même message : « La raison posée d'office ne tombe entièrement qu'après B. Après A, son texte dit seulement ce qui reste, les factures non payées. »",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « limite bloque » : factures-de-decembre-non-payees-non-lues posée d'office (B, permanente), texte « les factures de l'exercice non payées dans l'année ne sont pas encore cherchées » ; tombera avec B."
+   },
+   {
+    "demande": "Limites du 11 h 45 UTC (reprises) : « Les lignes à part ne sont jamais dites prouvées » ; leur nombre est montré ; « Code, choix, écart sans cause ou lecture ratée bloquent toujours » ; un seul mécanisme ; « Pas de nouvel écran » ; un test bloquant par limite.",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js essais « limite jamais prouvée et nombre montré », « limite bloque », « signal absent », « codes contradictoires », « pas d'écran » : jamais prouvé, nombre par motif, bloque, un seul mécanisme (jugerJournal), aucun écran."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "LMNP 2025 : janvier 2026 entièrement lu (relevés couverts, équilibrés, enchaînés, toutes leurs lignes), des débits de carte de janvier imprimant une date de décembre, sans facture vue ou avec plusieurs pièces du même vendeur",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « cas 1 » et « limite jamais prouvée » : raison achats-de-decembre-a-prouver avec son nombre, en attente par motif (mesure false, montant 0), validable faux ; liste rangée sans montant ni libellé ni vendeur ; tests/compta-lotA77n-branchement.test.js « la veille lue par l'appelant arrive au journal » : nombre 2, motifs comptés."
+   },
+   {
+    "cas": "Débit de janvier daté du 31/12 avec une seule facture de l'exercice au centime, non reliée à un autre paiement (statut facture-de-l-exercice), ou facture de l'année suivante, ou carte à débit différé (dette-carte.js « a-ecrire »)",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « cas 2 » : facture unique de l'exercice au centime = statut facture-de-l-exercice, code achats-de-decembre-a-ecrire (B), facture citée ; carte à débit différé = à écrire ; « limite bloque » : prêt faux."
+   },
+   {
+    "cas": "Lignes écartées par le module : frais de change, forme de libellé non reconnue, jour non imprimé, date illisible",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « cas 3 » : frais de change, forme inconnue, date illisible, intérêts comptés par motif dans achats-de-decembre-a-prouver (somme des motifs = nombre), aucun perdu."
+   },
+   {
+    "cas": "Janvier pas lu : relevé de janvier 2026 manquant, non équilibré, lignes incomplètes, ligne de janvier rangée sous un relevé de décembre non retenu, relevé aux dates illisibles",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « cas 4 » : relevé manquant, non équilibré, dates illisibles, ligne de janvier hors des relevés retenus = veille inconnue, code achats-de-decembre-non-lus (B, permanent)."
+   },
+   {
+    "cas": "Après A, avant B : factures datées de l'exercice et payées par aucun paiement de l'année (lot B)",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « limite bloque » et « signal absent » : factures-de-decembre-non-payees-non-lues posée d'office, B et permanente dans config/forme-journaux.json, texte « les factures de l'exercice non payées dans l'année ne sont pas encore cherchées » ; ancien code achats-de-decembre-non-lus connu et bloquant ; tests/forme-journaux.test.js vert."
+   },
+   {
+    "cas": "Liens illisibles (hors forme « banque|empreinte|rang(#n) »), lien groupé (champ lignes), pièce reliée à un autre paiement, pièces de an ou an+1 non lues",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « cas 6 » et « appelant : liens au format du module » : liens absents ou hors forme = inconnu (non-lus) ; lien groupé relie chacune de ses lignes ; pièce reliée à un autre paiement = à prouver avec son motif ; jamais « aucune facture ». Facture déjà payée par un gérant (lien à ligne null, champ gerant) = « pièce reliée à un autre paiement », à prouver (relecture 1, MOYEN 1, même essai « cas 6 »)."
+   },
+   {
+    "cas": "Entrée illisible de la dette de carte (compte non objet ou absent) — MOYEN 1 de veille-cloture-3",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « cas 7 » : entrée de dette sans compte = « dette de carte illisible (entrée sans compte) », veille inconnue, bloquant."
+   },
+   {
+    "cas": "Journal de société (FCI, Chelsy) ou année en cours (janvier pas fini)",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « journal de société » et « cas 8 » : aucun code d'achats exigé pour FCI et Chelsy ; janvier pas fini = non-lus, rien lu ; « appelant : janvier pas fini à l'heure de Paris = rien lu » (aucune lecture)."
+   },
+   {
+    "cas": "Intérêts débiteurs prélevés en janvier",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « cas 3 » : intérêts débiteurs gardés comme opération, motif interets, comptés dans à prouver ; tests/veille-cloture.test.js cas 10 recalibré."
+   },
+   {
+    "cas": "Janvier lu, aucune opération candidate",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « signal absent » : veille lue sans candidate = achats-de-decembre-carte-lus (N, rien en attente) ; journal LMNP sans aucun code d'achats = bloque « achats de décembre non dits »."
+   },
+   {
+    "cas": "Pièce de décembre déjà écrite en dette de clôture (fin_lmnp.dettes_cloture, 408)",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « cas dette déjà écrite » : statut dette-deja-ecrite, hors des deux comptes, jamais compté deux fois ; l'appelant passe les clés de fin_lmnp.dettes_cloture (tests/compta-lotA77n-branchement.test.js : dettesEcrites lues)."
+   },
+   {
+    "cas": "Relevés, pièces, liens ou dette de carte de an+1 changés après le calcul",
+    "fait": true,
+    "preuve": "tests/compta-lotA77n-branchement.test.js « veille changée entre le calcul et l'écriture » : entrées changées, rien écrit ; empreintes releves_suivant, liens_suivant, pieces_suivant_sha, veille_sha rangées dans les sources (« la veille lue… arrive au journal »)."
+   },
+   {
+    "cas": "Remboursement de carte daté de décembre crédité en janvier",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « cas remboursement » : avoir crédité en janvier = sens crédit, à prouver, jamais charge."
+   },
+   {
+    "cas": "Lignes écartées comme « pas carte » (prélèvements, virements)",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « cas lignes pas carte » : hors de A, nombre rangé dans la liste (pas_carte) sans montant."
+   },
+   {
+    "cas": "Pièce de an+1 rangée pendant le calcul, ou jour du passage au 31/01 à l'heure de Paris",
+    "fait": true,
+    "preuve": "tests/compta-lotA77n-branchement.test.js « veille changée » (empreinte des pièces de an+1 relue avant l'écriture, calcul refait) ; tests/achats-decembre-carte-1.test.js « appelant : janvier pas fini à l'heure de Paris » : 31/01 23 h 30 Paris = rien lu, 01/02 0 h 30 Paris = tout lu une fois."
+   },
+   {
+    "cas": "Journal LMNP sans « factures-de-decembre-non-payees-non-lues » ni l'ancien « achats-de-decembre-non-lus »",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « signal absent = bloque » : sans factures-de-decembre-non-payees-non-lues ni ancien code = « factures de décembre non payées non dites »."
+   },
+   {
+    "cas": "Codes contradictoires ou nombre illisible : a-prouver ou a-ecrire au nombre absent, nul ou non entier ; carte-lus avec a-prouver, a-ecrire ou non-lus",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « codes contradictoires ou nombre illisible » : bloque « achats de décembre contradictoires », rien en attente."
+   },
+   {
+    "cas": "Lien vers une part de la même ligne (« id#n »), facture de l'exercice unique au centime",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « cas 6 » : lien vers « id#n » de la même ligne = même paiement, reste à écrire, jamais « reliée à un autre paiement »."
+   },
+   {
+    "cas": "Opération qui cite plusieurs pièces dont une est déjà en dette de clôture",
+    "fait": true,
+    "preuve": "tests/achats-decembre-carte-1.test.js « cas dette déjà écrite » : dette-deja-ecrite seulement si l'unique pièce égale au centime est en dette de clôture ; sinon à prouver, toujours comptée."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/achats-decembre-carte-1.test.js « codes contradictoires » et « cas 4 » : veille illisible ou d'une autre version = achats-de-decembre-non-lus, bloquant, journal calculé ; jamais en attente par défaut.",
+   "service_sature": "tests/achats-decembre-carte-1.test.js « appelant : une lecture ratée lève » et tests/compta-lotA77n-branchement.test.js « lecture ratée = rien écrit » : code lecture-ratee, aucune clé écrite.",
+   "donnee_absente": "tests/achats-decembre-carte-1.test.js « cas 4 », « cas 6 », « cas 7 » : relevés, liens ou dette absents = inconnu, bloquant ; tests/compta-lotA77n.test.js et compta-lotA77g1.test.js : version journal-lmnp-24 et branchement journal-lmnp-base-45 (recalcul exigé)."
+  },
+  "preuve_de_fin": "Essais docs/essais/LOT-achats-decembre-carte-1.json sur le code 8f0f02db (2210 essais voisins à 0 échec avant les MOYEN, 248 après) ; relectures 1, 2 et 3 « pro ». Essai en lecture seule hors dépôt du vrai LMNP 2025 (agent a7e700852dbc53e67, 28/12, SELECT seulement, fichiers dans /tmp) : veille « lu » sans raison, 5 comptes « lu », dette de carte « nulle », liens et lignes de même forme, code achats-de-decembre-a-prouver (nombres par motif hors dépôt) ; aucune valeur fausse, rien d'écrit.",
+  "reste": "Mise en ligne (recette), recalcul LMNP 2025, controle_en_ligne. Lot B (factures de l'exercice payées en janvier ou jamais). FAIBLE laissés : contrôle des relevés de février-mars trop large (veille « inconnu » possible) ; dette déjà écrite non reliée à sa ligne ; sens « non-lu » de la dette de carte (écart prudent à la fiche) ; lectures en double avant l'écriture à mesurer ; borne de fin de l'essai « pas d'écran ». Vus sur l'essai réel, prudents (à prouver, aucun chiffre faux), pour un lot suivant : raison « sans égalité unique au centime » aussi quand une seule pièce est exacte parmi plusieurs du même vendeur (veille-cloture.js:226) ; forme des intérêts d'une seule banque dans config/veille-cloture.json ; crédits listés sur les comptes sans jour imprimé ; relevé de janvier commencé avant le 1er décembre (latent) ; trous entre relevés chevauchants (latent).",
+  "tests": "TZ=Europe/Paris : tests/achats-decembre-carte-1 21/21 ; 90 fichiers voisins (journal LMNP, veille, jugement, forme, règles, inventaire, branchements) 2210 réussis, 0 échec ; après corrections, 10 fichiers 248 réussis, 0 échec ; eslint et tsc sans erreur ; réglages privés inventés.",
+  "retour_arriere": "git revert du lot : la raison posée d'office achats-de-decembre-non-lus revient (bloquante, permanente), versions journal-lmnp-23 et journal-lmnp-base-44 ; journal recalculé au passage LMNP suivant. Aucune donnée en base écrite par le lot.",
+  "controle_en_ligne": "Après mise en ligne et recalcul LMNP 2025 : lire base-journal-lmnp:2025 en lecture seule ; attendu version journal-lmnp-24, un code d'achats de décembre (non-lus avec ses raisons, ou a-prouver/a-ecrire/carte-lus), factures-de-decembre-non-payees-non-lues présente, sources releves_suivant, liens_suivant, pieces_suivant_sha, veille_sha remplies ; listes.achats_decembre sans montant ni libellé ; rien modifié ni envoyé."
+ }
+}

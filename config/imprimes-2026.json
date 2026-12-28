@@ -1320,91 +1320,355 @@
       "controle_le": "28/12/2026"
     },
     "2086": {
-      "statut": "en attente : PDF non téléchargé",
-      "raison": "accès à www.impots.gouv.fr refusé depuis le poste de travail du lot (proxy : 403) ; outils web refusés par le contrôle automatique des actions",
-      "essaye": [
-        "https://www.impots.gouv.fr/sites/default/files/formulaires/2086/2026/2086_5515.pdf (téléchargement direct : 403 ; outil web : refusé)"
+      "statut": "liste lue deux fois, non recomptée sur le PDF",
+      "raison": "lue deux fois par l'outil de lecture du web (deux lecteurs séparés, même copie du document officiel), PDF non rangé : ni empreinte ni recomptage des cases dessinées, la liste peut être incomplète ; un numéro, un libellé ou un nombre de colonnes qui n'est pas vu pareil deux fois est « à relire »",
+      "millesime_imprime": "plus ou moins-values réalisées en 2025, notice (revenus 2025)",
+      "source": "https://www.impots.gouv.fr/sites/default/files/formulaires/2086/2026/2086_5515.pdf",
+      "copie_du": "21/12/2026",
+      "controle_le": "28/12/2026",
+      "exclus": "intitulés 210, 250 et 310 (aucune saisie) ; renvois 3AN, 3BN et 3CN vers la 2042 C",
+      "cases": [
+        {"bloc": "déclarant 1", "ligne": "211", "colonnes": 5, "libelle": "Date de la cession"},
+        {"bloc": "déclarant 1", "ligne": "212", "colonnes": 5, "libelle": "Valeur globale du portefeuille au moment de la cession"},
+        {"bloc": "déclarant 1", "ligne": "213", "colonnes": 5, "libelle": "Prix de cession"},
+        {"bloc": "déclarant 1", "ligne": "214", "colonnes": 5, "libelle": "Frais de cession"},
+        {"bloc": "déclarant 1", "ligne": "215", "colonnes": 5, "libelle": "Prix de cession net des frais"},
+        {"bloc": "déclarant 1", "ligne": "216", "colonnes": 5, "libelle": "Soulte reçue ou versée lors de la cession"},
+        {"bloc": "déclarant 1", "ligne": "217", "colonnes": 5, "libelle": "Prix de cession net des soultes"},
+        {"bloc": "déclarant 1", "ligne": "218", "colonnes": 5, "libelle": "Prix de cession net des frais et soultes"},
+        {"bloc": "déclarant 2", "ligne": "251", "colonnes": 5, "libelle": "Date de la cession"},
+        {"bloc": "déclarant 2", "ligne": "252", "colonnes": 5, "libelle": "Valeur globale du portefeuille au moment de la cession"},
+        {"bloc": "déclarant 2", "ligne": "253", "colonnes": 5, "libelle": "Prix de cession"},
+        {"bloc": "déclarant 2", "ligne": "254", "colonnes": 5, "libelle": "Frais de cession"},
+        {"bloc": "déclarant 2", "ligne": "255", "colonnes": 5, "libelle": "Prix de cession net des frais"},
+        {"bloc": "déclarant 2", "ligne": "256", "colonnes": 5, "libelle": "Soulte reçue ou versée lors de la cession"},
+        {"bloc": "déclarant 2", "ligne": "257", "colonnes": 5, "libelle": "Prix de cession net des soultes"},
+        {"bloc": "déclarant 2", "ligne": "258", "colonnes": 5, "libelle": "Prix de cession net des frais et soultes"},
+        {"bloc": "personne à charge", "ligne": "311", "colonnes": 5, "libelle": "Date de la cession"},
+        {"bloc": "personne à charge", "ligne": "312", "colonnes": 5, "libelle": "Valeur globale du portefeuille au moment de la cession"},
+        {"bloc": "personne à charge", "ligne": "313", "colonnes": 5, "libelle": "Prix de cession"},
+        {"bloc": "personne à charge", "ligne": "314", "colonnes": 5, "libelle": "Frais de cession"},
+        {"bloc": "personne à charge", "ligne": "315", "colonnes": 5, "libelle": "Prix de cession net des frais"},
+        {"bloc": "personne à charge", "ligne": "316", "colonnes": 5, "libelle": "Soulte reçue ou versée lors de la cession"},
+        {"bloc": "personne à charge", "ligne": "317", "colonnes": 5, "libelle": "Prix de cession net des soultes"},
+        {"bloc": "personne à charge", "ligne": "318", "colonnes": 5, "libelle": "Prix de cession net des frais et soultes"},
+        {"bloc": "personnes interposées - déclarant 1", "ligne": "411", "colonnes": 3, "libelle": "Désignation des personnes interposées, nom et adresse du dépositaire ou gestionnaire (zone de texte)"},
+        {"bloc": "personnes interposées - déclarant 2", "ligne": "421", "colonnes": 3, "libelle": "Désignation des personnes interposées, nom et adresse du dépositaire ou gestionnaire (zone de texte)"},
+        {"bloc": "personnes interposées - personne à charge", "ligne": "431", "colonnes": 3, "libelle": "Désignation des personnes interposées, nom et adresse du dépositaire ou gestionnaire (zone de texte)"}
       ],
-      "controle_le": "28/12/2026"
+      "a_relire": [
+        {"bloc": "en-tête", "ligne": null, "libelle": "nom, prénoms, adresse", "raison": "une lecture rattache ces zones aux lignes 2101 à 2103, une autre à un bloc d'en-tête"},
+        {"bloc": "déclarant 1", "ligne": "2101", "colonnes": null, "libelle": "Nom (zone de texte)", "raison": "numéro vu, libellé non confirmé par la seconde lecture"},
+        {"bloc": "déclarant 1", "ligne": "2102", "colonnes": null, "libelle": "Prénoms (zone de texte)", "raison": "numéro vu, libellé non confirmé par la seconde lecture"},
+        {"bloc": "déclarant 1", "ligne": "2103", "colonnes": null, "libelle": "Adresse (zone de texte)", "raison": "numéro vu, libellé non confirmé par la seconde lecture"},
+        {"bloc": "déclarant 1", "ligne": "220", "colonnes": null, "libelle": "Prix total d'acquisition", "raison": "nombre de colonnes non lisible dans le texte (en-tête Cession 1 à 5 non répété)"},
+        {"bloc": "déclarant 1", "ligne": "221", "colonnes": null, "libelle": "Fractions de capital initial", "raison": "nombre de colonnes non lisible dans le texte (en-tête Cession 1 à 5 non répété)"},
+        {"bloc": "déclarant 1", "ligne": "222", "colonnes": null, "libelle": "Soultes reçues en cas d'échanges antérieurs", "raison": "nombre de colonnes non lisible dans le texte (en-tête Cession 1 à 5 non répété)"},
+        {"bloc": "déclarant 1", "ligne": "223", "colonnes": null, "libelle": "Prix total d'acquisition net", "raison": "nombre de colonnes non lisible dans le texte (en-tête Cession 1 à 5 non répété)"},
+        {"bloc": "déclarant 1", "ligne": "224", "colonnes": null, "libelle": "Plus-value ou moins-value globale", "raison": "nombre de colonnes non lisible dans le texte (en-tête Cession 1 à 5 non répété)"},
+        {"bloc": "déclarant 2", "ligne": "2501", "colonnes": null, "libelle": "Nom (zone de texte)", "raison": "numéro vu, libellé non confirmé par la seconde lecture"},
+        {"bloc": "déclarant 2", "ligne": "2502", "colonnes": null, "libelle": "Prénoms (zone de texte)", "raison": "numéro vu, libellé non confirmé par la seconde lecture"},
+        {"bloc": "déclarant 2", "ligne": "2503", "colonnes": null, "libelle": "Adresse (zone de texte)", "raison": "numéro vu, libellé non confirmé par la seconde lecture"},
+        {"bloc": "déclarant 2", "ligne": "260", "colonnes": null, "libelle": "Prix total d'acquisition", "raison": "nombre de colonnes non lisible dans le texte (en-tête Cession 1 à 5 non répété)"},
+        {"bloc": "déclarant 2", "ligne": "261", "colonnes": null, "libelle": "Fractions de capital initial", "raison": "nombre de colonnes non lisible dans le texte (en-tête Cession 1 à 5 non répété)"},
+        {"bloc": "déclarant 2", "ligne": "262", "colonnes": null, "libelle": "Soultes reçues en cas d'échanges antérieurs", "raison": "nombre de colonnes non lisible dans le texte (en-tête Cession 1 à 5 non répété)"},
+        {"bloc": "déclarant 2", "ligne": "263", "colonnes": null, "libelle": "Prix total d'acquisition net", "raison": "nombre de colonnes non lisible dans le texte (en-tête Cession 1 à 5 non répété)"},
+        {"bloc": "déclarant 2", "ligne": "264", "colonnes": null, "libelle": "Plus-value ou moins-value globale", "raison": "nombre de colonnes non lisible dans le texte (en-tête Cession 1 à 5 non répété)"},
+        {"bloc": "personne à charge", "ligne": "3101", "colonnes": null, "libelle": "Nom (zone de texte)", "raison": "numéro vu, libellé non confirmé par la seconde lecture"},
+        {"bloc": "personne à charge", "ligne": "3102", "colonnes": null, "libelle": "Prénoms (zone de texte)", "raison": "numéro vu, libellé non confirmé par la seconde lecture"},
+        {"bloc": "personne à charge", "ligne": "3103", "colonnes": null, "libelle": "Adresse (zone de texte)", "raison": "numéro vu, libellé non confirmé par la seconde lecture"},
+        {"bloc": "personne à charge", "ligne": "320", "colonnes": null, "libelle": "Prix total d'acquisition", "raison": "nombre de colonnes non lisible dans le texte (en-tête Cession 1 à 5 non répété)"},
+        {"bloc": "personne à charge", "ligne": "321", "colonnes": null, "libelle": "Fractions de capital initial", "raison": "nombre de colonnes non lisible dans le texte (en-tête Cession 1 à 5 non répété)"},
+        {"bloc": "personne à charge", "ligne": "322", "colonnes": null, "libelle": "Soultes reçues en cas d'échanges antérieurs", "raison": "nombre de colonnes non lisible dans le texte (en-tête Cession 1 à 5 non répété)"},
+        {"bloc": "personne à charge", "ligne": "323", "colonnes": null, "libelle": "Prix total d'acquisition net", "raison": "nombre de colonnes non lisible dans le texte (en-tête Cession 1 à 5 non répété)"},
+        {"bloc": "personne à charge", "ligne": "324", "colonnes": null, "libelle": "Plus-value ou moins-value globale", "raison": "nombre de colonnes non lisible dans le texte (en-tête Cession 1 à 5 non répété)"},
+        {"bloc": "personnes interposées - déclarant 1", "ligne": "412", "colonnes": null, "libelle": "Quotes-parts de prix de cession", "raison": "nombre de colonnes non lisible ; « Personne interposée 1 2 3 » est imprimé une seconde fois dans le bloc, sans rattachement sûr à une ligne"},
+        {"bloc": "personnes interposées - déclarant 1", "ligne": "413", "colonnes": null, "libelle": "Total des prix de cession", "raison": "nombre de colonnes non lisible ; « Personne interposée 1 2 3 » est imprimé une seconde fois dans le bloc, sans rattachement sûr à une ligne"},
+        {"bloc": "personnes interposées - déclarant 1", "ligne": "414", "colonnes": null, "libelle": "Quotes-parts des plus-values et moins-values", "raison": "nombre de colonnes non lisible ; « Personne interposée 1 2 3 » est imprimé une seconde fois dans le bloc, sans rattachement sûr à une ligne"},
+        {"bloc": "personnes interposées - déclarant 1", "ligne": "415", "colonnes": null, "libelle": "Total des plus-values et moins-values", "raison": "nombre de colonnes non lisible ; « Personne interposée 1 2 3 » est imprimé une seconde fois dans le bloc, sans rattachement sûr à une ligne"},
+        {"bloc": "personnes interposées - déclarant 2", "ligne": "422", "colonnes": null, "libelle": "Quotes-parts de prix de cession", "raison": "nombre de colonnes non lisible ; « Personne interposée 1 2 3 » est imprimé une seconde fois dans le bloc, sans rattachement sûr à une ligne"},
+        {"bloc": "personnes interposées - déclarant 2", "ligne": "423", "colonnes": null, "libelle": "Total des prix de cession", "raison": "nombre de colonnes non lisible ; « Personne interposée 1 2 3 » est imprimé une seconde fois dans le bloc, sans rattachement sûr à une ligne"},
+        {"bloc": "personnes interposées - déclarant 2", "ligne": "424", "colonnes": null, "libelle": "Quotes-parts des plus-values et moins-values", "raison": "nombre de colonnes non lisible ; « Personne interposée 1 2 3 » est imprimé une seconde fois dans le bloc, sans rattachement sûr à une ligne"},
+        {"bloc": "personnes interposées - déclarant 2", "ligne": "425", "colonnes": null, "libelle": "Total des plus-values et moins-values", "raison": "nombre de colonnes non lisible ; « Personne interposée 1 2 3 » est imprimé une seconde fois dans le bloc, sans rattachement sûr à une ligne"},
+        {"bloc": "personnes interposées - personne à charge", "ligne": "432", "colonnes": null, "libelle": "Quotes-parts de prix de cession", "raison": "nombre de colonnes non lisible ; « Personne interposée 1 2 3 » est imprimé une seconde fois dans le bloc, sans rattachement sûr à une ligne"},
+        {"bloc": "personnes interposées - personne à charge", "ligne": "433", "colonnes": null, "libelle": "Total des prix de cession", "raison": "nombre de colonnes non lisible ; « Personne interposée 1 2 3 » est imprimé une seconde fois dans le bloc, sans rattachement sûr à une ligne"},
+        {"bloc": "personnes interposées - personne à charge", "ligne": "434", "colonnes": null, "libelle": "Quotes-parts des plus-values et moins-values", "raison": "nombre de colonnes non lisible ; « Personne interposée 1 2 3 » est imprimé une seconde fois dans le bloc, sans rattachement sûr à une ligne"},
+        {"bloc": "personnes interposées - personne à charge", "ligne": "435", "colonnes": null, "libelle": "Total des plus-values et moins-values", "raison": "nombre de colonnes non lisible ; « Personne interposée 1 2 3 » est imprimé une seconde fois dans le bloc, sans rattachement sûr à une ligne"},
+        {"bloc": "récapitulatif", "ligne": "51", "colonnes": null, "libelle": "Total des prix de cession du foyer fiscal (218+258+318+413+423+433)", "raison": "aucune colonne imprimée, une seule valeur supposée d'après la mise en page du texte"},
+        {"bloc": "récapitulatif", "ligne": "52", "colonnes": null, "libelle": "Total des plus-values et moins-values (224+264+324+415+425+435)", "raison": "aucune colonne imprimée, une seule valeur supposée d'après la mise en page du texte"}
+      ]
     },
     "3916": {
-      "statut": "en attente : PDF non téléchargé",
-      "raison": "accès à www.impots.gouv.fr refusé depuis le poste de travail du lot (proxy : 403) ; outils web refusés par le contrôle automatique des actions",
-      "essaye": [
-        "https://www.impots.gouv.fr/sites/default/files/formulaires/3916/2026/3916_5454.pdf (téléchargement direct : 403)"
+      "statut": "liste lue deux fois, non recomptée sur le PDF",
+      "raison": "lue deux fois par l'outil de lecture du web (deux lecteurs séparés, même copie du document officiel), PDF non rangé : ni empreinte ni recomptage des cases dessinées, la liste peut être incomplète ; un numéro, un libellé ou un nombre de colonnes qui n'est pas vu pareil deux fois est « à relire »",
+      "millesime_imprime": "N° 3916 – 2026TIR008 – Mars 2026",
+      "source": "https://www.impots.gouv.fr/sites/default/files/formulaires/3916/2026/3916_5454.pdf",
+      "copie_du": "24/12/2026",
+      "controle_le": "28/12/2026",
+      "exclus": "numéros de rubrique écrits ici avec un tiret à la place du point imprimé ; 3-1, 3-2 et 4-1 à 4-3 : vus de façon contradictoire, non écrits",
+      "cases": [
+        {"cadre": "1", "type": "texte", "libelle": "Adresse au 1er janvier de l'année"},
+        {"cadre": "1", "type": "case", "libelle": "Une personne morale"},
+        {"cadre": "1", "type": "texte", "libelle": "Forme juridique de votre entreprise"},
+        {"cadre": "1", "type": "texte", "libelle": "Désignation ou raison sociale"},
+        {"cadre": "1", "type": "texte", "libelle": "Numéro SIRET"},
+        {"cadre": "1", "type": "texte", "libelle": "Adresse du lieu d'activité, du siège social ou du principal établissement"},
+        {"cadre": "2", "type": "case", "libelle": "Compte bancaire"},
+        {"cadre": "2", "type": "case", "libelle": "Compte d'actifs numériques"},
+        {"cadre": "2", "type": "case", "libelle": "Contrat de capitalisation ou placement de même nature, notamment assurance-vie"},
+        {"cadre": "3", "type": "case", "libelle": "Compte courant"},
+        {"cadre": "3", "type": "case", "libelle": "Compte d'épargne"},
+        {"cadre": "3", "type": "case", "libelle": "Autres"},
+        {"cadre": "3", "type": "date", "libelle": "Date d'ouverture"},
+        {"cadre": "3", "type": "date", "libelle": "Date de clôture"},
+        {"cadre": "3", "type": "texte", "libelle": "Désignation de l'organisme gestionnaire du compte"},
+        {"cadre": "3", "type": "texte", "libelle": "Adresse de l'organisme gestionnaire du compte"},
+        {"cadre": "3", "type": "case", "libelle": "Titulaire en propre du compte bancaire à l'étranger"},
+        {"cadre": "4", "type": "date", "libelle": "Date d'ouverture"},
+        {"cadre": "4", "type": "date", "libelle": "Date de clôture"},
+        {"cadre": "4", "type": "texte", "libelle": "Nom du PSAN"},
+        {"cadre": "4", "type": "texte", "libelle": "Adresse postale du PSAN"},
+        {"cadre": "4", "type": "texte", "libelle": "URL du PSAN, le cas échéant"},
+        {"cadre": "4", "type": "case", "libelle": "Titulaire en propre du compte d'actifs numériques à l'étranger"},
+        {"cadre": "5", "type": "case", "libelle": "Usage mixte personnel et professionnel"},
+        {"cadre": "5", "type": "texte", "libelle": "Désignation ou raison sociale de l'entreprise"},
+        {"cadre": "5", "type": "texte", "libelle": "Forme juridique de l'entreprise"},
+        {"cadre": "5", "type": "texte", "libelle": "Numéro SIRET"},
+        {"cadre": "5", "type": "texte", "libelle": "Adresse du lieu d'exercice de l'activité"},
+        {"cadre": "6", "type": "texte", "libelle": "6-1 Nom de naissance"},
+        {"cadre": "6", "type": "texte", "libelle": "6-1 Nom d'usage"},
+        {"cadre": "6", "type": "texte", "libelle": "6-1 Prénom"},
+        {"cadre": "6", "type": "date", "libelle": "6-1 Date de naissance"},
+        {"cadre": "6", "type": "texte", "libelle": "6-1 Lieu de naissance"},
+        {"cadre": "6", "type": "texte", "libelle": "6-1 Adresse du domicile"},
+        {"cadre": "6", "type": "texte", "libelle": "6-2 Désignation ou raison sociale de l'entreprise"},
+        {"cadre": "6", "type": "texte", "libelle": "6-2 Forme juridique de l'entreprise"},
+        {"cadre": "6", "type": "texte", "libelle": "6-2 Numéro SIRET (si activité en France)"},
+        {"cadre": "6", "type": "texte", "libelle": "6-2 Adresse du siège social"},
+        {"cadre": "7", "type": "texte", "libelle": "Désignation du contrat ou placement"},
+        {"cadre": "7", "type": "texte", "libelle": "Référence du contrat ou placement"},
+        {"cadre": "7", "type": "case", "libelle": "Contrat de capitalisation"},
+        {"cadre": "7", "type": "case", "libelle": "Autre placement de même nature (ex. assurance-vie)"},
+        {"cadre": "7", "type": "case", "libelle": "Autre placement de même nature (autre)"},
+        {"cadre": "7", "type": "texte", "libelle": "Précision de la case « autre »"},
+        {"cadre": "7", "type": "texte", "libelle": "Désignation de l'organisme d'assurance et de la succursale"},
+        {"cadre": "7", "type": "texte", "libelle": "Adresse de cet organisme"},
+        {"cadre": "7", "type": "texte", "libelle": "Nature des risques garantis"},
+        {"cadre": "7", "type": "nombre", "libelle": "Durée de la garantie (en mois)"},
+        {"cadre": "7", "type": "montant", "libelle": "Valeur de rachat ou capital garanti au 1er janvier"},
+        {"cadre": "signatures", "type": "texte", "libelle": "Fait à"},
+        {"cadre": "signatures", "type": "date", "libelle": "le"}
       ],
-      "controle_le": "28/12/2026"
+      "a_relire": [
+        {"cadre": "1", "libelle": "Nom patronymique (et nom d'usage), prénom(s), date et lieu de naissance (1re occurrence, personne n'agissant pas en qualité d'exploitant)", "raison": "intitulé d'introduction brouillé ; une lecture y voit une case, les autres une phrase ; numéros 1-1 et 1-2 vus de façon contradictoire"},
+        {"cadre": "1", "libelle": "Une personne physique agissant en qualité d'exploitant", "raison": "libellé brouillé (texte décalé), décodé"},
+        {"cadre": "1", "libelle": "Nom patronymique (et nom d'usage), prénom(s), date et lieu de naissance (2e occurrence)", "raison": "double occurrence relevée dans une seule lecture"},
+        {"cadre": "1", "libelle": "Sauf si cette procuration est utilisée au profit exclusif d'un non-résident", "raison": "libellé brouillé (texte décalé), décodé ; deux lectures y voient une case, une autre une simple ligne de texte : zone non certaine"},
+        {"cadre": "3", "libelle": "Numéro de compte", "raison": "rubriques 3-1 et 3-2 (numéros de rubrique vus de façon contradictoire)"},
+        {"cadre": "3", "libelle": "Bénéficiaire d'une procuration sur le compte bancaire à l'étranger", "raison": "libellé brouillé (texte décalé), décodé"},
+        {"cadre": "4", "libelle": "Numéro de compte ou adresse e-mail ayant servi à l'ouverture du compte", "raison": "rubriques 4-1 à 4-3 (numéros de rubrique vus de façon contradictoire)"},
+        {"cadre": "4", "libelle": "Désignation du PSAN parmi ceux de la liste (code 001 à 030 donné par la notice)", "raison": "saisie d'un code ou d'un nom non précisée par le formulaire"},
+        {"cadre": "4", "libelle": "Bénéficiaire d'une procuration sur le compte d'actifs numériques à l'étranger", "raison": "libellé brouillé (texte décalé), décodé"},
+        {"cadre": "5", "libelle": "Usage personnel exclusivement", "raison": "suite du libellé brouillée"},
+        {"cadre": "5", "libelle": "Usage professionnel exclusivement", "raison": "suite du libellé brouillée"},
+        {"cadre": "7", "libelle": "Moment à partir duquel le risque est garanti", "raison": "suite du libellé brouillée ; type texte ou date selon les lectures"},
+        {"cadre": "7", "libelle": "Date d'effet et avenants intervenus en cours d'année", "raison": "libellé brouillé (texte décalé), décodé"},
+        {"cadre": "7", "libelle": "Date d'effet et montant de chaque dénouement partiel", "raison": "libellé brouillé (texte décalé), décodé"},
+        {"cadre": "7", "libelle": "Date d'effet et montant du dénouement total", "raison": "libellé brouillé (texte décalé), décodé"},
+        {"cadre": "7", "libelle": "Montant total des versements de primes en cours d'année", "raison": "libellé brouillé (texte décalé), décodé"},
+        {"cadre": "7", "libelle": "Noms du ou des titulaires, bénéficiaires d'une procuration ou souscripteurs", "raison": "libellé marqué brouillé par une des deux lectures"},
+        {"cadre": "signatures", "libelle": "Signatures", "raison": "libellé brouillé (texte décalé), décodé ; intitulé seul, zone de signature non visible dans le texte"},
+        {"cadre": "1", "libelle": "Une personne physique n'agissant pas en qualité d'exploitant (case)", "raison": "vue par une seule des deux lectures, libellé brouillé"},
+        {"cadre": "1", "libelle": "Membre du foyer fiscal (case)", "raison": "vue par une seule des deux lectures, libellé brouillé"},
+        {"cadre": "4", "libelle": "ligne de pointillés sans libellé", "raison": "vue par une seule des deux lectures, libellé brouillé"}
+      ]
     },
     "3916-bis": {
-      "statut": "en attente : PDF non téléchargé",
-      "raison": "PDF 2026 du 3916 non téléchargé (voir 3916) : présence du 3916-bis dans le PDF 2026, ou page 2026 séparée, non vérifiée ; le PDF 2025 non téléchargé non plus",
-      "essaye": [
-        "page impots.gouv.fr du 3916-bis 2026 : non consultée (site refusé)"
-      ],
+      "statut": "liste lue deux fois, non recomptée sur le PDF",
+      "raison": "le document officiel 2026 porte les deux numéros 3916 et 3916-BIS, avec un seul jeu de cadres 1 à 7 : cases dans la liste du 3916, non recopiées ici ; emplacement exact du numéro 3916-BIS à relire sur le PDF",
+      "meme_imprime": "3916",
+      "millesime_imprime": "N° 3916 – 2026TIR008 – Mars 2026",
+      "source": "https://www.impots.gouv.fr/sites/default/files/formulaires/3916/2026/3916_5454.pdf",
+      "copie_du": "24/12/2026",
       "controle_le": "28/12/2026"
     },
     "DRI": {
-      "statut": "en attente : PDF non téléchargé",
-      "raison": "notice officielle de la déclaration des revenus des indépendants (static.impots.gouv.fr) non téléchargée : sites des impôts refusés depuis le poste de travail du lot ; aucun code DRI ajouté sans source",
-      "essaye": [
-        "notice 2042-DRI-TI sur static.impots.gouv.fr : adresse non obtenue (recherche sur le site refusée)"
-      ],
+      "statut": "liste lue deux fois, non recomptée sur le PDF",
+      "raison": "codes de la notice officielle 2041 DRI, lue deux fois par l'outil de lecture du web (deux lecteurs séparés, même copie du document officiel), PDF non rangé : ni empreinte ni recomptage des cases dessinées, la liste peut être incomplète ; un numéro, un libellé ou un nombre de colonnes qui n'est pas vu pareil deux fois est « à relire » ; mêmes codes dans la brochure pratique 2026 de l'administration (copie du 23/12/2026) ; sept codes à relire (ecarts), dont trois utilisés par l'appli et non vus",
+      "millesime_imprime": "campagne de déclaration des revenus 2025",
+      "source": "https://static.impots.gouv.fr/tdir/static/2026-03-30T16:36:08Z/aide/notices/notices2025/2042DRI_TI/notice2042DRI_TI.pdf",
+      "seconde_source": "https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/11-bis_decla_fusion_fisc_183a196.pdf",
+      "copie_du": "27/12/2026",
       "controle_le": "28/12/2026",
-    "ecarts": {
-      "DSAA": "notice officielle de la DRI non téléchargée : code utilisé par l'appli, pas encore vérifié sur la source ; à relire avec la notice",
-      "DSAE": "notice officielle de la DRI non téléchargée : code utilisé par l'appli, pas encore vérifié sur la source ; à relire avec la notice",
-      "DSCA": "notice officielle de la DRI non téléchargée : code utilisé par l'appli, pas encore vérifié sur la source ; à relire avec la notice",
-      "DSEA": "notice officielle de la DRI non téléchargée : code utilisé par l'appli, pas encore vérifié sur la source ; à relire avec la notice",
-      "DSEC": "notice officielle de la DRI non téléchargée : code utilisé par l'appli, pas encore vérifié sur la source ; à relire avec la notice"
+      "doutes_leves": "parties 5-3-2 et 5-3-3 : la seconde lecture doutait du libellé, pas du code ; ces codes sont imprimés dans la notice et dans la brochure pratique 2026, seul le libellé du groupe est retenu et chaque libellé le dit ; DSTA à DSTD, DSUA, DSUB, DSVA et DSVB : non vus dans le tableau de la partie 4 de la notice, vus dans la partie 5-3-2 et dans la brochure ; DSFC et DSFD : titre de la partie 5-4 contradictoire, code confirmé par le tableau, le corps du texte et la brochure",
+      "exclus": "numéros de partie écrits ici avec un tiret à la place du point imprimé ; partie 5-4 : le titre imprime une paire mélangée pour les prestations micro-BIC professionnelles ; le tableau, le corps du texte et la brochure impriment DSFC et DSFD, retenus",
+      "cases": [
+        {"code": "DSYA", "declarant": 1, "partie": "5-1", "libelle": "Case : revenus soumis aux cotisations des indépendants (LMNP)"},
+        {"code": "DSYB", "declarant": 2, "partie": "5-1", "libelle": "Case : revenus soumis aux cotisations des indépendants (LMNP)"},
+        {"code": "DSXA", "declarant": 1, "partie": "5-2", "libelle": "Même case, BIC non professionnels"},
+        {"code": "DSXB", "declarant": 2, "partie": "5-2", "libelle": "Même case, BIC non professionnels"},
+        {"code": "DSZA", "declarant": 1, "partie": "5-2", "libelle": "Même case, BNC non professionnels"},
+        {"code": "DSZB", "declarant": 2, "partie": "5-2", "libelle": "Même case, BNC non professionnels"},
+        {"code": "DSFA", "declarant": 1, "partie": "5-3-1", "libelle": "Revenus exonérés en zone déficitaire en offre de soins (micro-BNC)"},
+        {"code": "DSFB", "declarant": 2, "partie": "5-3-1", "libelle": "Revenus exonérés en zone déficitaire en offre de soins (micro-BNC)"},
+        {"code": "DSAC", "declarant": 1, "partie": "5-3-2", "libelle": "Plus-values à court terme exonérées et suramortissement (micro-fiscal) (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSAD", "declarant": 2, "partie": "5-3-2", "libelle": "Plus-values à court terme exonérées et suramortissement (micro-fiscal) (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSBC", "declarant": 1, "partie": "5-3-2", "libelle": "Plus-values à court terme exonérées et suramortissement (micro-fiscal) (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSBD", "declarant": 2, "partie": "5-3-2", "libelle": "Plus-values à court terme exonérées et suramortissement (micro-fiscal) (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSDC", "declarant": 1, "partie": "5-3-2", "libelle": "Plus-values à court terme exonérées et suramortissement (micro-fiscal) (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSDD", "declarant": 2, "partie": "5-3-2", "libelle": "Plus-values à court terme exonérées et suramortissement (micro-fiscal) (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSTC", "declarant": 1, "partie": "5-3-2", "libelle": "Plus-values à court terme exonérées et suramortissement (micro-fiscal) (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSTD", "declarant": 2, "partie": "5-3-2", "libelle": "Plus-values à court terme exonérées et suramortissement (micro-fiscal) (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSTA", "declarant": 1, "partie": "5-3-2", "libelle": "Plus-values à court terme exonérées et suramortissement (micro-fiscal) (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSTB", "declarant": 2, "partie": "5-3-2", "libelle": "Plus-values à court terme exonérées et suramortissement (micro-fiscal) (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSVA", "declarant": 1, "partie": "5-3-2", "libelle": "Plus-values à court terme exonérées et suramortissement (micro-fiscal) (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSVB", "declarant": 2, "partie": "5-3-2", "libelle": "Plus-values à court terme exonérées et suramortissement (micro-fiscal) (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSUA", "declarant": 1, "partie": "5-3-2", "libelle": "Plus-values à court terme exonérées et suramortissement (micro-fiscal) (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSUB", "declarant": 2, "partie": "5-3-2", "libelle": "Plus-values à court terme exonérées et suramortissement (micro-fiscal) (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSPC", "declarant": 1, "partie": "5-3-3", "libelle": "Intéressement, participation et abondement exonérés (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSPD", "declarant": 2, "partie": "5-3-3", "libelle": "Intéressement, participation et abondement exonérés (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSPA", "declarant": 1, "partie": "5-3-3", "libelle": "Intéressement, participation et abondement exonérés (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSPB", "declarant": 2, "partie": "5-3-3", "libelle": "Intéressement, participation et abondement exonérés (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSRA", "declarant": 1, "partie": "5-3-3", "libelle": "Intéressement, participation et abondement exonérés (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSRB", "declarant": 2, "partie": "5-3-3", "libelle": "Intéressement, participation et abondement exonérés (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSQA", "declarant": 1, "partie": "5-3-3", "libelle": "Intéressement, participation et abondement exonérés (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSQB", "declarant": 2, "partie": "5-3-3", "libelle": "Intéressement, participation et abondement exonérés (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSSA", "declarant": 1, "partie": "5-3-3", "libelle": "Intéressement, participation et abondement exonérés (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSSB", "declarant": 2, "partie": "5-3-3", "libelle": "Intéressement, participation et abondement exonérés (libellé du groupe, aucun libellé propre au code)"},
+        {"code": "DSCC", "declarant": 1, "partie": "5-4", "libelle": "Chiffre d'affaires à ne pas soumettre aux cotisations : micro-BA"},
+        {"code": "DSCD", "declarant": 2, "partie": "5-4", "libelle": "Chiffre d'affaires à ne pas soumettre aux cotisations : micro-BA"},
+        {"code": "DSCE", "declarant": 1, "partie": "5-4", "libelle": "Chiffre d'affaires à ne pas soumettre aux cotisations : micro-BIC pro, ventes"},
+        {"code": "DSCF", "declarant": 2, "partie": "5-4", "libelle": "Chiffre d'affaires à ne pas soumettre aux cotisations : micro-BIC pro, ventes"},
+        {"code": "DSFC", "declarant": 1, "partie": "5-4", "libelle": "Chiffre d'affaires à ne pas soumettre aux cotisations : micro-BIC pro, prestations"},
+        {"code": "DSFD", "declarant": 2, "partie": "5-4", "libelle": "Chiffre d'affaires à ne pas soumettre aux cotisations : micro-BIC pro, prestations"},
+        {"code": "DSCG", "declarant": 1, "partie": "5-4", "libelle": "Chiffre d'affaires à ne pas soumettre aux cotisations : micro-BIC non pro, ventes"},
+        {"code": "DSCH", "declarant": 2, "partie": "5-4", "libelle": "Chiffre d'affaires à ne pas soumettre aux cotisations : micro-BIC non pro, ventes"},
+        {"code": "DSHC", "declarant": 1, "partie": "5-4", "libelle": "Chiffre d'affaires à ne pas soumettre aux cotisations : micro-BIC non pro, prestations"},
+        {"code": "DSHD", "declarant": 2, "partie": "5-4", "libelle": "Chiffre d'affaires à ne pas soumettre aux cotisations : micro-BIC non pro, prestations"},
+        {"code": "DSCI", "declarant": 1, "partie": "5-4", "libelle": "Chiffre d'affaires à ne pas soumettre aux cotisations : micro-BNC pro"},
+        {"code": "DSCJ", "declarant": 2, "partie": "5-4", "libelle": "Chiffre d'affaires à ne pas soumettre aux cotisations : micro-BNC pro"},
+        {"code": "DSCK", "declarant": 1, "partie": "5-4", "libelle": "Chiffre d'affaires à ne pas soumettre aux cotisations : micro-BNC non pro"},
+        {"code": "DSCL", "declarant": 2, "partie": "5-4", "libelle": "Chiffre d'affaires à ne pas soumettre aux cotisations : micro-BNC non pro"},
+        {"code": "DSDE", "declarant": 1, "partie": "6-1", "libelle": "Revenu brut social positif, entreprise individuelle à l'IR"},
+        {"code": "DSDF", "declarant": 2, "partie": "6-1", "libelle": "Revenu brut social positif, entreprise individuelle à l'IR"},
+        {"code": "DSDG", "declarant": 1, "partie": "6-1", "libelle": "Revenu brut social négatif, entreprise individuelle à l'IR"},
+        {"code": "DSDH", "declarant": 2, "partie": "6-1", "libelle": "Revenu brut social négatif, entreprise individuelle à l'IR"},
+        {"code": "DSDI", "declarant": 1, "partie": "6-2", "libelle": "Revenu brut social positif, gérant ou associé de société à l'IR"},
+        {"code": "DSDJ", "declarant": 2, "partie": "6-2", "libelle": "Revenu brut social positif, gérant ou associé de société à l'IR"},
+        {"code": "DSDK", "declarant": 1, "partie": "6-2", "libelle": "Revenu brut social négatif, gérant ou associé de société à l'IR"},
+        {"code": "DSDL", "declarant": 2, "partie": "6-2", "libelle": "Revenu brut social négatif, gérant ou associé de société à l'IR"},
+        {"code": "DSEC", "declarant": 1, "partie": "6-3", "libelle": "Rémunérations brutes (société à l'IS)"},
+        {"code": "DSED", "declarant": 2, "partie": "6-3", "libelle": "Rémunérations brutes (société à l'IS)"},
+        {"code": "DSSC", "declarant": 1, "partie": "6-3", "libelle": "Frais réels"},
+        {"code": "DSSD", "declarant": 2, "partie": "6-3", "libelle": "Frais réels"},
+        {"code": "DSEM", "declarant": 1, "partie": "6-3", "libelle": "Intéressement, participation et abondement"},
+        {"code": "DSEN", "declarant": 2, "partie": "6-3", "libelle": "Intéressement, participation et abondement"},
+        {"code": "DSAA", "declarant": 1, "partie": "6-4", "libelle": "Dividendes et intérêts de comptes courants d'associés"},
+        {"code": "DSAB", "declarant": 2, "partie": "6-4", "libelle": "Dividendes et intérêts de comptes courants d'associés"},
+        {"code": "DSCZ", "declarant": 1, "partie": "6-5", "libelle": "Revenus de remplacement"},
+        {"code": "DSDZ", "declarant": 2, "partie": "6-5", "libelle": "Revenus de remplacement"},
+        {"code": "DSGC", "declarant": 1, "partie": "6-6", "libelle": "Activité hors de France, bénéfice"},
+        {"code": "DSGD", "declarant": 2, "partie": "6-6", "libelle": "Activité hors de France, bénéfice"},
+        {"code": "DSGE", "declarant": 1, "partie": "6-6", "libelle": "Activité hors de France, déficit"},
+        {"code": "DSGF", "declarant": 2, "partie": "6-6", "libelle": "Activité hors de France, déficit"},
+        {"code": "DSBA", "declarant": 1, "partie": "6-7", "libelle": "Avocats : revenus à exclure de la contribution CNBF"},
+        {"code": "DSBB", "declarant": 2, "partie": "6-7", "libelle": "Avocats : revenus à exclure de la contribution CNBF"},
+        {"code": "DSIA", "declarant": 1, "partie": "6-9", "libelle": "Remises nettes pour débit de tabac"},
+        {"code": "DSIB", "declarant": 2, "partie": "6-9", "libelle": "Remises nettes pour débit de tabac"},
+        {"code": "DSCN", "declarant": 1, "partie": "6-10", "libelle": "Chèques-vacances"},
+        {"code": "DSDN", "declarant": 2, "partie": "6-10", "libelle": "Chèques-vacances"}
+      ],
+      "a_relire": [],
+      "ecarts": {
+        "DSGA": "praticiens et auxiliaires médicaux, partie 6-8 : code vu deux fois, libellé contradictoire (activité « conventionnée » dans des lectures, « non conventionnés » dans une autre) ; à relire",
+        "DSGB": "praticiens et auxiliaires médicaux, partie 6-8 : code vu deux fois, libellé contradictoire (activité « conventionnée » dans des lectures, « non conventionnés » dans une autre) ; à relire",
+        "DSHA": "praticiens et auxiliaires médicaux, partie 6-8 : code vu deux fois, libellé contradictoire (activité « conventionnée » dans des lectures, « non conventionnés » dans une autre) ; à relire",
+        "DSHB": "praticiens et auxiliaires médicaux, partie 6-8 : code vu deux fois, libellé contradictoire (activité « conventionnée » dans des lectures, « non conventionnés » dans une autre) ; à relire",
+        "DSAE": "code imprimé sur les déclarations déposées en ligne des revenus 2024 et 2025 (relues le 28/12/2026) : « Vous êtes affilié pour la sécurité sociale, au régime général des travailleurs indépendants » : c'est la source de la case ; non vu dans la notice des revenus 2025 ni dans la brochure pratique 2026 (deux lectures) ; à relire sur le PDF",
+        "DSCA": "code imprimé sur la déclaration déposée en ligne des revenus 2024 (« Cotisations sociales obligatoires à réintégrer »), non vu sur celle des revenus 2025 ; refusé après les revenus 2024 (config/efi.json) ; non vu dans la notice des revenus 2025 ni dans la brochure pratique 2026 (deux lectures) ; cité seulement par le tableau de correspondance des revenus 2024 (impots.gouv.fr, copie du 15/12/2026) : « cotisations sociales obligatoires déduites du résultat imposable » ; à relire",
+        "DSEA": "code imprimé sur la déclaration déposée en ligne des revenus 2024 (« Cotisations facultatives »), non vu sur celle des revenus 2025 ; refusé après les revenus 2024 (config/efi.json) ; non vu dans la notice des revenus 2025 ni dans la brochure pratique 2026 (deux lectures) ; cité seulement par le tableau de correspondance des revenus 2024 (impots.gouv.fr, copie du 15/12/2026) : « cotisations facultatives Madelin, versements sur les plans d'épargne retraite » ; à relire"
+      }
     }
-    }
-  }
-,
+  },
   "millesime2027": {
     "2031": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
-      "date": "28/12/2026"
+      "statut": "en attente : pas encore paru",
+      "raison": "pas encore paru au 04/12/2026, date de la copie lue : la page officielle (mise à jour le 02/02/2026) propose les millésimes 2026, 2025 et 2024, pas 2027 ; https://www.impots.gouv.fr/formulaire/2031-sd/impot-sur-le-revenu",
+      "date": "04/12/2026"
+    },
+    "2042": {
+      "statut": "en attente : pas encore paru",
+      "raison": "pas encore paru au 26/10/2026, date de la copie lue : la page officielle (mise à jour le 29/04/2026) propose les millésimes 2026, 2025 et 2024, pas 2027 ; https://www.impots.gouv.fr/formulaire/2042/declaration-des-revenus?l=en",
+      "date": "26/10/2026"
+    },
+    "2044": {
+      "statut": "en attente : pas encore paru",
+      "raison": "pas encore paru au 21/12/2026, date de la copie lue : la page officielle (mise à jour le 19/04/2026) propose les millésimes 2026, 2025 et 2024, pas 2027 ; https://www.impots.gouv.fr/formulaire/2044/declaration-des-revenus-fonciers",
+      "date": "21/12/2026"
+    },
+    "2065": {
+      "statut": "en attente : pas encore paru",
+      "raison": "pas encore paru au 04/12/2026, date de la copie lue : la page officielle (mise à jour le 29/01/2026) propose les millésimes 2026, 2025 et 2024, pas 2027 ; https://www.impots.gouv.fr/formulaire/2065-sd/impot-sur-les-societes",
+      "date": "04/12/2026"
+    },
+    "2086": {
+      "statut": "en attente : pas encore paru",
+      "raison": "pas encore paru au 15/11/2026, date de la copie lue : la page officielle (mise à jour le 19/04/2026) propose les millésimes 2026, 2025 et 2024, pas 2027 ; https://www.impots.gouv.fr/formulaire/2086/declaration-des-plus-ou-moins-values-de-cessions-dactifs-numeriques",
+      "date": "15/11/2026"
+    },
+    "2561": {
+      "statut": "paru, relu",
+      "raison": "paru, relu : le PDF rangé demande le N° SIRET au 31-12-2026 et la notice fixe le dépôt au plus tard le 15 février de l'année suivant celle des revenus (revenus 2026 déposés en 2027) ; lignes existantes de controle-cases.py",
+      "date": "28/12/2026",
+      "nombre": 87,
+      "empreinte": "odbljbgeijcncihepiildenmgkpmmhobkehmncgomdokleimnbhccliboobgefcm",
+      "ligne_controle": "2561 codes : lus 85 liste 85 manquent {} en trop {} / 2561 renvois : lus 31 liste 31 manquent {} en trop {} / TOUT ÉGAL",
+      "differences": []
+    },
+    "3916": {
+      "statut": "en attente : pas encore paru",
+      "raison": "pas encore paru au 24/12/2026, date de la copie lue : la page officielle (mise à jour le 23/03/2026) propose les millésimes 2026, 2025 et 2024, pas 2027 ; https://www.impots.gouv.fr/formulaire/3916/declaration-par-un-resident-dun-compte-letranger-ou-dun-contrat-de-capitalisation-o",
+      "date": "24/12/2026"
     },
     "2031-BIS": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
-      "date": "28/12/2026"
+      "statut": "en attente : pas encore paru",
+      "raison": "pas encore paru au 04/12/2026, date de la copie lue : la page officielle (mise à jour le 02/02/2026) propose les millésimes 2026, 2025 et 2024, pas 2027 ; annexe imprimée dans le même PDF que le 2031 (PDF 2026 rangé) ; https://www.impots.gouv.fr/formulaire/2031-sd/impot-sur-le-revenu",
+      "date": "04/12/2026"
     },
     "2031-BIS-SUITE": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
-      "date": "28/12/2026"
+      "statut": "en attente : pas encore paru",
+      "raison": "pas encore paru au 04/12/2026, date de la copie lue : la page officielle (mise à jour le 02/02/2026) propose les millésimes 2026, 2025 et 2024, pas 2027 ; annexe imprimée dans le même PDF que le 2031 (PDF 2026 rangé) ; https://www.impots.gouv.fr/formulaire/2031-sd/impot-sur-le-revenu",
+      "date": "04/12/2026"
     },
     "2033-A": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "statut": "en attente : parution inconnue",
+      "raison": "page officielle du 2033-SD non trouvée le 28/12/2026 : trois adresses essayées sans réponse, recherche du site interdite aux robots ; seuls les PDF du millésime 2026 sont vus",
       "date": "28/12/2026"
     },
     "2033-B": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "statut": "en attente : parution inconnue",
+      "raison": "page officielle du 2033-SD non trouvée le 28/12/2026 : trois adresses essayées sans réponse, recherche du site interdite aux robots ; seuls les PDF du millésime 2026 sont vus",
       "date": "28/12/2026"
     },
     "2033-C": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "statut": "en attente : parution inconnue",
+      "raison": "page officielle du 2033-SD non trouvée le 28/12/2026 : trois adresses essayées sans réponse, recherche du site interdite aux robots ; seuls les PDF du millésime 2026 sont vus",
       "date": "28/12/2026"
     },
     "2033-D": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "statut": "en attente : parution inconnue",
+      "raison": "page officielle du 2033-SD non trouvée le 28/12/2026 : trois adresses essayées sans réponse, recherche du site interdite aux robots ; seuls les PDF du millésime 2026 sont vus",
       "date": "28/12/2026"
     },
     "2033-E": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "statut": "en attente : parution inconnue",
+      "raison": "page officielle du 2033-SD non trouvée le 28/12/2026 : trois adresses essayées sans réponse, recherche du site interdite aux robots ; seuls les PDF du millésime 2026 sont vus",
       "date": "28/12/2026"
     },
     "3310-CA3-SD": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
-      "date": "28/12/2026"
+      "statut": "en attente : pas encore paru",
+      "raison": "pas encore paru au 21/12/2026, date de la copie lue : la page officielle (mise à jour le 20/02/2026) propose les millésimes 2026, 2025 et 2024, pas 2027 ; https://www.impots.gouv.fr/formulaire/3310-ca3-sd/tva-et-taxes-assimilees-regime-du-reel-normal-mini-reel",
+      "date": "21/12/2026"
     },
     "DAS2-T-SD": {
       "statut": "paru, relu",
@@ -1424,24 +1688,10 @@
       "ligne_controle": "DAS2-I blocs bénéficiaire lus (titres imprimés) k = 6 / DAS2-I p.1 bloc 1 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {} / DAS2-I p.1 bloc 2 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {} / DAS2-I p.1 bloc 3 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {} / DAS2-I p.2 bloc 1 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {} / DAS2-I p.2 bloc 2 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {} / DAS2-I p.2 bloc 3 contre le modèle DAS2-I : lus 29 liste 29 manquent {} en trop {} / DAS2-I cadres exclus par leur titre imprimé : {} / DAS2-I hors bloc : {'feuillets': 2} (n° de feuillet : exclu, mêmes cases que le DAS2-T-SD, voir sa liste) / TOUT ÉGAL",
       "differences": []
     },
-    "2065": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
-      "date": "28/12/2026"
-    },
     "2572-SD": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
-      "date": "28/12/2026"
-    },
-    "2561": {
-      "statut": "paru, relu",
-      "raison": "paru, relu : le PDF rangé demande le N° SIRET au 31-12-2026 et la notice fixe le dépôt au plus tard le 15 février de l'année suivant celle des revenus (revenus 2026 déposés en 2027) ; lignes existantes de controle-cases.py",
-      "date": "28/12/2026",
-      "nombre": 87,
-      "empreinte": "odbljbgeijcncihepiildenmgkpmmhobkehmncgomdokleimnbhccliboobgefcm",
-      "ligne_controle": "2561 codes : lus 85 liste 85 manquent {} en trop {} / 2561 renvois : lus 31 liste 31 manquent {} en trop {} / TOUT ÉGAL",
-      "differences": []
+      "statut": "en attente : pas encore paru",
+      "raison": "pas encore paru au 24/11/2026, date de la copie lue : la page officielle (mise à jour le 09/01/2026) propose les millésimes 2026, 2025 et 2024, pas 2027 ; https://www.impots.gouv.fr/formulaire/2572-sd/releve-de-solde",
+      "date": "24/11/2026"
     },
     "2561 bis": {
       "statut": "paru, relu",
@@ -1462,68 +1712,48 @@
       "differences": []
     },
     "2777-SD": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "l'édition 01-2026 rangée sert aux paiements de 2026 ; l'édition qui couvre décembre 2026, déposée en janvier 2027, n'est pas vérifiée : accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
-      "date": "28/12/2026"
-    },
-    "2042": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
-      "date": "28/12/2026"
+      "statut": "en attente : pas encore paru",
+      "raison": "pas encore paru au 17/12/2026, date de la copie lue : la page officielle (mise à jour le 16/01/2026) propose les millésimes 2026, 2025 et 2024, pas 2027 ; l'édition 01-2026 rangée sert aux paiements de 2026, celle qui couvre décembre 2026, déposée en janvier 2027, n'est pas vue ; https://www.impots.gouv.fr/formulaire/2777-sd/revenus-de-capitaux-mobiliers-prelevement-et-retenue-la-source",
+      "date": "17/12/2026"
     },
     "2042 C": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
-      "date": "28/12/2026"
+      "statut": "en attente : pas encore paru",
+      "raison": "pas encore paru au 26/10/2026, date de la copie lue : la page officielle (mise à jour le 29/04/2026) propose les millésimes 2026, 2025 et 2024, pas 2027 ; https://www.impots.gouv.fr/formulaire/2042/declaration-des-revenus?l=en",
+      "date": "26/10/2026"
     },
     "2042 C PRO": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
-      "date": "28/12/2026"
+      "statut": "en attente : pas encore paru",
+      "raison": "pas encore paru au 26/10/2026, date de la copie lue : la page officielle (mise à jour le 29/04/2026) propose les millésimes 2026, 2025 et 2024, pas 2027 ; https://www.impots.gouv.fr/formulaire/2042/declaration-des-revenus?l=en",
+      "date": "26/10/2026"
     },
     "2042 RICI": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
-      "date": "28/12/2026"
-    },
-    "2044": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
-      "date": "28/12/2026"
+      "statut": "en attente : pas encore paru",
+      "raison": "pas encore paru au 26/10/2026, date de la copie lue : la page officielle (mise à jour le 29/04/2026) propose les millésimes 2026, 2025 et 2024, pas 2027 ; https://www.impots.gouv.fr/formulaire/2042/declaration-des-revenus?l=en",
+      "date": "26/10/2026"
     },
     "2033-F": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "statut": "en attente : parution inconnue",
+      "raison": "page officielle du 2033-SD non trouvée le 28/12/2026 : trois adresses essayées sans réponse, recherche du site interdite aux robots ; seuls les PDF du millésime 2026 sont vus",
       "date": "28/12/2026"
     },
     "2033-G": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "statut": "en attente : parution inconnue",
+      "raison": "page officielle du 2033-SD non trouvée le 28/12/2026 : trois adresses essayées sans réponse, recherche du site interdite aux robots ; seuls les PDF du millésime 2026 sont vus",
       "date": "28/12/2026"
     },
     "2065-bis": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
-      "date": "28/12/2026"
-    },
-    "2086": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
-      "date": "28/12/2026"
-    },
-    "3916": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
-      "date": "28/12/2026"
+      "statut": "en attente : pas encore paru",
+      "raison": "pas encore paru au 04/12/2026, date de la copie lue : la page officielle (mise à jour le 29/01/2026) propose les millésimes 2026, 2025 et 2024, pas 2027 ; annexe imprimée dans le même PDF que le 2065 (PDF 2026 rangé) ; https://www.impots.gouv.fr/formulaire/2065-sd/impot-sur-les-societes",
+      "date": "04/12/2026"
     },
     "3916-bis": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
-      "date": "28/12/2026"
+      "statut": "en attente : pas encore paru",
+      "raison": "pas encore paru au 24/12/2026, date de la copie lue : la page officielle (mise à jour le 23/03/2026) propose les millésimes 2026, 2025 et 2024, pas 2027 ; https://www.impots.gouv.fr/formulaire/3916/declaration-par-un-resident-dun-compte-letranger-ou-dun-contrat-de-capitalisation-o",
+      "date": "24/12/2026"
     },
     "DRI": {
-      "statut": "en attente : parution inconnue (accès refusé)",
-      "raison": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans refaire-zero/imprimes-2026/81-reste.md",
+      "statut": "en attente : parution inconnue",
+      "raison": "notice des revenus 2026 non trouvée le 28/12/2026 : la recherche ne donne que les notices des revenus 2025, 2024 et 2020 ; aucune page de téléchargement du site ne donne sa date de sortie",
       "date": "28/12/2026"
     }
   },

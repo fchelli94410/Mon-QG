@@ -68,7 +68,7 @@ test('cas 1 : nature-non-lue, recherche faite : « papier attendu » en attente,
   assert.deepEqual(du471(r), []);
   assert.deepEqual(r.raisons, []);
   assert.equal(r.validable, false); assert.equal(r.pret, true);
-  assert.deepEqual(r.en_attente, { nombre: 1, montant: 9, par_raison: [{ vu: PAP, nombre: 1, montant: 9 }] }); // inventé
+  assert.deepEqual(r.en_attente, { nombre: 1, montant: 9, par_raison: [{ vu: PAP, nombre: 1, montant: 9 }], lignes: [{ empreintes: [H('e')], endroits: ['dossiers lus', 'mails fouillés en entier', 'fenêtre close'] }] }); // inventé ; lot a-prouver-raisons-2 : lignes
 });
 
 test('cas 2 : dossiers non finis (pages blanches) : « recherche à faire », bloquante, non permanente', () => {
@@ -155,7 +155,7 @@ test('montants en attente additionnés par raison, crédit compris ; raison bloq
   v.journal.ecritures.push(ecriture(SRC(2), [ligne('512010', 4), ligne('471000', 0, 4, 'a-prouver', ['nature-non-lue'])])); // inventé
   att(v, SRC(3), ['montant-incertain'], 5); att(v, SRC(4), ['bien-non-lu'], 6); // inventé
   const r = M(v, R([RL(`${SRC(1)}#0`), RL(`${SRC(2)}#0`), RL(`${SRC(3)}#0`, { etat: 'piece-nom-mot', complet: false, close: false }), RL(`${SRC(4)}#0`)]));
-  assert.deepEqual(r.en_attente, { nombre: 3, montant: 18, par_raison: [{ vu: PAP, nombre: 2, montant: 13 }, { vu: OCR, nombre: 1, montant: 5 }] }); // inventé
+  assert.deepEqual(r.en_attente, { nombre: 3, montant: 18, par_raison: [{ vu: PAP, nombre: 2, montant: 13 }, { vu: OCR, nombre: 1, montant: 5 }], lignes: [1, 2].map(() => ({ empreintes: [H('e')], endroits: ['dossiers lus', 'mails fouillés en entier', 'fenêtre close'] })) }); // inventé ; lot a-prouver-raisons-2 : lignes
   assert.deepEqual(vus(r), [`${CHOIX}(1)`]); assert.equal(r.pret, false); assert.equal(r.validable, false);
 });
 
