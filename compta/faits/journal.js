@@ -25,7 +25,7 @@ const req = createRequire(import.meta.url);
 /** @type {{ entites: Record<string, any> }} */
 const CONFIG = req('../../config/journal-entites.json');
 
-export const VERSION_JOURNAL = 'journal-3'; // 3 : payeur du notaire comparé par multiensemble complet de mots, ordre libre (notaire-tiers.js cleNom), papier nommé dans la raison des quotes-parts au compte courant décidé (chelsy-notaire-ordre-2) ; 2 : lot FCI-34-471-2 (compte de la nature lue pour une ligne à prouver d'un contrat lu, statuts « creances » et « cases »)
+export const VERSION_JOURNAL = 'journal-4'; // 4 : statut « banque reprise du cabinet » avec ses contrôles en champ structuré et la preuve de la recherche, pièce nommée (pieceManque) sur l'écriture d'une ligne restée au compte d'attente (FCI-34-attente-cg-1) ; 3 : payeur du notaire comparé par multiensemble complet de mots, ordre libre (notaire-tiers.js cleNom), papier nommé dans la raison des quotes-parts au compte courant décidé (chelsy-notaire-ordre-2) ; 2 : lot FCI-34-471-2 (compte de la nature lue pour une ligne à prouver d'un contrat lu, statuts « creances » et « cases »)
 const PROUVES = new Set(['prouve', 'reliee']);
 /** jambe prouvée au sens du moteur commun (relevé ou pièce reliée) ; lot grand-livre-entite-1 : seule règle, lue aussi par le grand livre @param {any} y */
 export const prouvee = (y) => PROUVES.has(y.statut);

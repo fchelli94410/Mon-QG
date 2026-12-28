@@ -180,7 +180,7 @@ function journalCalcule(e) {
         const lib = e.gl && e.gl.totaux && e.gl.totaux[(cfg.correspondance || {})[cs[0]] || cs[0]] ? majuscules(/** @type {any} */ (e.gl.totaux[(cfg.correspondance || {})[cs[0]] || cs[0]]).lib) : '';
         if (!ks.some((x) => T.noms[x] === cs[0] && motEntier(x).test(lib))) aProuverLigne(l, 'nom du tiers absent du libellé du compte au grand livre du cabinet');
       }
-    } else { l.contre = cfg.attente; l.statut = 'a-prouver'; l.raison = cs.length ? `plusieurs tiers dans le libellé (${ks.join(', ')})` : docs.length === 1 ? 'nature du contrat non lue (type de contrat imprimé absent ou hors liste) : compte d\'attente' : 'aucun nom de tiers connu dans le libellé (config compte_libelle)'; }
+    } else { l.contre = cfg.attente; l.statut = 'a-prouver'; l.raison = cs.length ? `plusieurs tiers dans le libellé (${ks.join(', ')})` : docs.length === 1 ? 'nature du contrat non lue (type de contrat imprimé absent ou hors liste) : compte d\'attente' : RAISON_SANS_TIERS; }
   }
   // lot FCI-34-471-2 (M3, choix comptable de config/decisions-compta.json sur la prévoyance du gérant) : cotisation au compte d'une nature réglée (prévoyance du gérant) : conditions des
   // art. 62 et 39-1-1° du CGI non prouvées tant que la décision de rémunération ET la 2042 ne sont pas deux FAITS lus (clés « fait:… »
@@ -491,7 +491,7 @@ function journalCalcule(e) {
   // lot chelsy-c1 (79 b′) : Σ7 − Σ6 du FEC de N-1 hors écriture de détermination = 12x lu ; lecture seule, jamais bloquant (controles.ok inchangé)
   const resN1 = ouv.find((o) => o.resultat_n1 && o.statut === 'a-prouver');
   j.controles.resultat_n1 = controleResultatN1(e.fec || [], { aProuver: [...Object.keys(cfg.comptes_a_prouver || {}), ...Object.keys(cfg.lignes_a_prouver || {})], reprise, douteux: resN1 ? [`résultat de N-1 : ${resN1.raison}`] : [] });
-  if (bc) controlerBanqueCabinet(j, bc, cfg, statuts, e.fec.length > 0, ouv);
+  if (bc) controlerBanqueCabinet(j, bc, cfg, statuts, e.fec.length > 0, ouv, e.captureBanque || null);
   // lot FCI-B3-78a-2c : solde du journal à CHAQUE arrêté de relevé (option « arretes » ; journal.js inchangé)
   if (cfg.arretes === true) arretesDuJournal(j, e.releves, cfg, an, statuts);
   // lot FCI-B3-78a-3c : compte rendu des ventes (nombres seulement), écritures VE comptées dans le journal construit
@@ -515,6 +515,8 @@ function journalCalcule(e) {
   if (cfg.ventes) lettrerVentes(j, String(cfg.ventes.client), lettrables, lettrables.enc || []);
   // mode « a-comparer » : virement interne non soldé au 31/12 = toutes ses jambes « à prouver », aucune cause déduite
   if (cfg.comparaison === 'a-comparer' && j.controles.virement_interne_solde !== 0) marquerAProuver(j, (x, y) => String(y.compte) === String(cfg.virement_interne), 'virement interne non soldé au 31/12');
+  // lot FCI-34-attente-cg-1 : pièce nommée de chaque ligne restée au compte d'attente, après tous les marquages (G3 : raison relue en dernier)
+  poserPiecesAttente(j, lignes, cfg, an);
   // comptes « à prouver » par décision de config (ex. classement d'un compte selon une convention non rangée)
   for (const [c, raison] of Object.entries(cfg.comptes_a_prouver || {})) if (j.balance[c]) { j.balance[c].statut = 'a-prouver'; j.balance[c].raison = raison; }
   // un statut « à prouver » rend ses comptes « à prouver » (même à solde nul ou absents du journal : comparaison)
@@ -595,12 +597,17 @@ export function banqueCabinet({ an, cfg, ecrituresGl, gl = null }) {
  * Lot FCI-B3-34-8 : contrôles de la reprise (conditions du relecteur), écrits dans UN statut sans compte : il reste une cause globale de
  * la liasse (toutes les cases calculées « à prouver », bilan jamais juste). Contrôles : virement interne soldé au centime ; chaque jambe
  * reprise au virement interne égale à une ligne de banque lue (sens inverse) au plus banque_cabinet.delai_jours après ; ouverture lue
- * (FEC de l'exercice précédent rangé) ; compte de banque soldé au 31/12 ; solde lu en cours d'exercice : « non vérifié » (capture non
- * rangée en base, lot suivant).
+ * (FEC de l'exercice précédent rangé) ; compte de banque soldé au 31/12 ; solde lu en cours d'exercice.
+ * Lot FCI-34-attente-cg-1 : raison inchangée ; les mêmes contrôles, calculés une seule fois ici, sont aussi rangés en champ structuré
+ * « controles » ({ texte, ok } : ok vrai, faux, ou null = non vérifié) lu par la liasse ; « recherche_notee » = preuve de la recherche de la
+ * pièce qui lève la cause (banque_cabinet.recherche, forme contrôlée par rechercheNotee). Solde en cours d'exercice (avis M1) : vrai
+ * seulement par un FAIT rangé en base (capture : { date, solde en centimes débit − crédit du compte de banque, cle « fait:… » }, donné par
+ * l'appelant, jamais un réglage) égal au solde du journal à cette date ; capture différente ou illisible = faux ; aucune capture = null.
  * Aucun jour repris : raison sans la mention (rien n'est « calculé avec des mouvements repris »), contrôles non écrits.
  * @param {any} j @param {{ od: any[], refus: string[] }} bc @param {any} cfg @param {any[]} statuts @param {boolean} fecRange @param {any[]} [ouv]
+ * @param {{ date?: unknown, solde?: unknown, cle?: unknown } | null} [capture]
  */
-export function controlerBanqueCabinet(j, bc, cfg, statuts, fecRange, ouv = []) {
+export function controlerBanqueCabinet(j, bc, cfg, statuts, fecRange, ouv = [], capture = null) {
   const B = cfg.banque_cabinet, vi = String(cfg.virement_interne), delai = Number.isInteger(B.delai_jours) ? B.delai_jours : 5;
   const repris = j.ecritures.filter((/** @type {any} */ x) => String(x.source).startsWith('banque-cabinet-'));
   const banque = j.ecritures.filter((/** @type {any} */ x) => x.origine === 'banque');
@@ -611,15 +618,79 @@ export function controlerBanqueCabinet(j, bc, cfg, statuts, fecRange, ouv = []) 
     && x.lignes.some((/** @type {any} */ y) => String(y.compte) === vi && y.debit - y.credit === -v.m)); if (x) prises.add(x); return !!x; });
   const anBanque = ouv.filter((/** @type {any} */ o) => String(o.compte) === String(B.compte));
   const soldeBanque = j.balance[String(B.compte)] ? j.balance[String(B.compte)].solde : 0;
-  const ctl = [
-    `jours repris ${repris.length}${bc.refus.length ? `, non repris : ${bc.refus.join(', ')}` : ''}`,
-    `virement interne ${j.controles.virement_interne_solde === 0 ? 'soldé' : 'non soldé'}`,
-    `réception sur le compte suivi ${jambesVi.length && recue ? 'égale' : 'non vérifiée'}`,
-    `ouverture ${!fecRange ? 'non lue' : anBanque.length ? 'lue (à-nouveau du compte de banque au FEC de l\'exercice précédent)' : 'lue (aucun à-nouveau du compte de banque au FEC de l\'exercice précédent)'}`,
-    `compte de banque ${soldeBanque === 0 ? 'soldé au 31/12' : 'non soldé au 31/12'}`,
-    'solde lu en cours d\'exercice non vérifié (capture non rangée en base)'
+  const recueOk = !!(jambesVi.length && recue), soldeOk = soldeBanque === 0;
+  /** @type {{ texte: string, ok: boolean | null }[]} */ const ctl = [
+    { texte: `jours repris ${repris.length}${bc.refus.length ? `, non repris : ${bc.refus.join(', ')}` : ''}`, ok: !bc.refus.length },
+    { texte: `virement interne ${j.controles.virement_interne_solde === 0 ? 'soldé' : 'non soldé'}`, ok: j.controles.virement_interne_solde === 0 },
+    { texte: `réception sur le compte suivi ${recueOk ? 'égale' : 'non vérifiée'}`, ok: recueOk },
+    { texte: `ouverture ${!fecRange ? 'non lue' : anBanque.length ? 'lue (à-nouveau du compte de banque au FEC de l\'exercice précédent)' : 'lue (aucun à-nouveau du compte de banque au FEC de l\'exercice précédent)'}`, ok: !!fecRange },
+    { texte: `compte de banque ${soldeOk ? 'soldé au 31/12' : 'non soldé au 31/12'}`, ok: soldeOk },
+    soldeCapture(j, String(B.compte), capture)
   ];
-  statuts.push({ quoi: 'banque reprise du cabinet', statut: 'a-prouver', raison: `${B.mention} Contrôles : ${ctl.join(' ; ')}`, leve: texteLeve(B) });
+  statuts.push({ quoi: 'banque reprise du cabinet', statut: 'a-prouver', raison: `${B.mention} Contrôles : ${ctl.map((c) => c.texte).join(' ; ')}`, leve: texteLeve(B), controles: ctl, recherche_notee: rechercheNotee(B.recherche) });
+}
+
+/** lot FCI-34-attente-cg-1 : date AAAA-MM-JJ du calendrier ; un mois ou un jour hors calendrier rend faux, jamais une erreur @param {unknown} d */
+const dateReelle = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T12:00:00Z`)) && vraieDate(d);
+/** lot FCI-34-attente-cg-1 : texte du contrôle du solde lu en cours d'exercice quand aucune capture n'est rangée en base (contexte lié C-BANQUE-REPRISE) */
+export const SOLDE_NON_VERIFIE = 'solde lu en cours d\'exercice non vérifié (capture non rangée en base)';
+/**
+ * Lot FCI-34-attente-cg-1 (avis M1) : contrôle du solde lu en cours d'exercice : fait rangé (clé « fait:… »), date réelle, solde entier, comparé
+ * au solde du journal du compte de banque à cette date (écritures datées jusqu'à elle comprise). @param {any} j @param {string} compte @param {any} capture
+ * @returns {{ texte: string, ok: boolean | null }}
+ */
+function soldeCapture(j, compte, capture) {
+  if (capture === null || capture === undefined) return { texte: SOLDE_NON_VERIFIE, ok: null };
+  if (typeof capture !== 'object' || !dateReelle(capture.date) || !Number.isInteger(capture.solde) || !(typeof capture.cle === 'string' && /^fait:\S+$/.test(capture.cle))) return { texte: 'solde lu en cours d\'exercice : capture rangée illisible (date, solde ou clé de fait)', ok: false };
+  const sj = j.ecritures.filter((/** @type {any} */ x) => String(x.date) <= capture.date).reduce((t, /** @type {any} */ x) => t + x.lignes.filter((/** @type {any} */ y) => String(y.compte) === compte).reduce((u, /** @type {any} */ y) => u + y.debit - y.credit, 0), 0);
+  return sj === capture.solde ? { texte: `solde lu en cours d'exercice égal au journal au ${capture.date}`, ok: true } : { texte: `solde lu en cours d'exercice différent du journal au ${capture.date}`, ok: false };
+}
+
+/**
+ * Lot FCI-34-attente-cg-1 (avis M5, G1) : preuve de la recherche d'une pièce nommée, contrôlée par sa FORME seulement (la vérité du lieu est
+ * vue par le relecteur et par le contrôle en ligne, jamais par le code) : { date AAAA-MM-JJ réelle, ou « fichier » (ref sous
+ * /mnt/project-files/) ou « base » (ref « jeu:… »), resultat « non trouvé », candidats_non_lus 0 }. Autre forme, candidats non lus : false.
+ * @param {unknown} r @returns {boolean}
+ */
+export function rechercheNotee(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
+  const x = /** @type {any} */ (r);
+  if (!dateReelle(x.date) || x.resultat !== 'non trouvé' || x.candidats_non_lus !== 0 || typeof x.ref !== 'string' || /[;{}]/.test(x.ref)) return false;
+  return x.ou === 'fichier' ? /^\/mnt\/project-files\/\S+$/.test(x.ref) : x.ou === 'base' ? /^jeu:\S+$/.test(x.ref) : false;
+}
+
+/** lot FCI-34-attente-cg-1 : seule raison d'une jambe au compte d'attente qui n'est pas une autre cause : aucun nom de tiers lu (G3) */
+export const RAISON_SANS_TIERS = 'aucun nom de tiers connu dans le libellé (config compte_libelle)';
+/** entrée lisible de leve_attente : { exercice, regle, cas, papier[, mots][, recherche] } @param {any} x */
+const entreeAttente = (x) => !!x && typeof x === 'object' && !Array.isArray(x) && Number.isInteger(x.exercice) && typeof x.regle === 'string' && !!x.regle.trim()
+  && typeof x.cas === 'string' && /^[a-z0-9-]+$/.test(x.cas) && typeof x.papier === 'string' && !!x.papier.trim() && !/[;{}]/.test(x.papier)
+  && (x.mots === undefined || (Array.isArray(x.mots) && x.mots.every((/** @type {any} */ m) => typeof m === 'string' && m.trim())));
+/**
+ * Lot FCI-34-attente-cg-1 (fiche (b), avis G2, G3, M2) : pièce nommée de chaque ligne de banque restée au compte d'attente, lue dans la liste
+ * fermée cfg.leve_attente[<compte d'attente>] (entrées de l'exercice ; règle de classement de la ligne, mots entiers du libellé s'il y en a).
+ * Pose pieceManque { cas, papier } sur l'ÉCRITURE de la ligne seulement si : une seule jambe au compte d'attente, statut « a-prouver », raison
+ * égale à RAISON_SANS_TIERS (aucune autre cause, G3), aucune pièce manquante déjà posée (jamais d'écrasement), une seule entrée attrape la
+ * ligne et cette entrée n'attrape qu'une ligne de l'exercice (M2), recherche notée (G1, M5). Recherche non notée : raison « pièce qui la lève
+ * : <papier> (recherche non notée) » ajoutée, aucune pièce. Réglage absent ou texte unique : rien. Modifie j.
+ * @param {any} j @param {any[]} lignes @param {any} cfg @param {number} an
+ */
+export function poserPiecesAttente(j, lignes, cfg, an) {
+  const att = String(cfg.attente), E = cfg.leve_attente ? cfg.leve_attente[att] : null;
+  if (!Array.isArray(E)) return;
+  const entrees = E.filter(entreeAttente).filter((x) => x.exercice === an);
+  const parId = new Map(lignes.map((l) => [String(l.id), l]));
+  const majuscules = (/** @type {any} */ t) => String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+  const attrape = (/** @type {any} */ x, /** @type {any} */ l) => !!l && l.regle === x.regle && (x.mots || []).every((/** @type {string} */ m) => new RegExp(`(^|[^\\p{L}\\p{N}])${majuscules(m).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'u').test(majuscules(l.libelle)));
+  const cands = j.ecritures.filter((/** @type {any} */ x) => x.origine === 'banque' && x.lignes.some((/** @type {any} */ y) => String(y.compte) === att)).map((/** @type {any} */ x) => ({ x, l: parId.get(String(x.source)) }));
+  for (const { x, l } of cands) {
+    const ys = x.lignes.filter((/** @type {any} */ y) => String(y.compte) === att);
+    const es = entrees.filter((e) => attrape(e, l));
+    if (ys.length !== 1 || es.length !== 1 || cands.filter((c) => attrape(es[0], c.l)).length !== 1) continue;
+    const y = ys[0], e = es[0];
+    if (y.statut !== 'a-prouver' || y.raison !== RAISON_SANS_TIERS || x.pieceManque) continue;
+    if (rechercheNotee(e.recherche)) x.pieceManque = { cas: e.cas, papier: e.papier };
+    else marquerAProuver(j, (xx, yy) => xx === x && yy === y, `pièce qui la lève : ${e.papier} (recherche non notée)`);
+  }
 }
 
 /**
