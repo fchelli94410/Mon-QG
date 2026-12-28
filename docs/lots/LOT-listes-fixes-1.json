@@ -2,18 +2,22 @@
   "lot": "listes-fixes-1",
   "objet": "Listes fixes « non calculées » du journal LMNP : sujets déjà dits et bloquants ailleurs retirés, deux raisons toujours posées (avances des locations directes, factures non parvenues 408).",
   "auteur": "Claude (fil « Refaire l'appli compta de zéro »)",
-  "relecteur": "agent abb97624a4004f3bf",
+  "relecteur": "agent abb97624a4004f3bf (lot) ; agent ac4c78cc86b3f3131 (fusion de l'envoi groupé)",
   "verdict": "pro",
   "graves": 0,
   "base": "217a96800f43ccd88eca2c0b0199b7b2195dd545",
-  "relu": "1fdb0c350578de77ec66f9f561698ad7da2341fa",
+  "relu": "adad2e2940b8259904ae1e40c54173d65fdd4b12",
   "rapport": "docs/lots/LOT-listes-fixes-1-relecture.md",
-  "rapport_sha256": "828295f2b9bc500ae84596050c71d860a29a99950b18345ad1098e027d14c996",
-  "refus": [],
+  "rapport_sha256": "6ba8d8aefb9d5ccbbfd96aa622cf732454245904117c3c38581d9fc1b185d2db",
+  "refus": [
+    {
+      "raison": "Relecteur de fusion a9d6cfd50998f61e9 : partie TVA de la règle lmnp-loyers-bruts-commissions (tests/regles-choix.json) visait un texte retiré par le lot ; corrigé (77b4e23f), relecture neuve « pro »."
+    }
+  ],
   "regles_comptables": "aucune : aucune écriture ni aucun montant ne change ; seules les listes de sujets non calculés et deux raisons de familles (déjà incomplètes) changent.",
   "regles_en_attente": [],
   "sans_test": "",
-  "tests_retires": "aucun ; tests mis à jour par ajout de la nouvelle raison ou de la nouvelle liste exacte : tests/b9-transit-avance-1.test.js, compta-lotA77c, compta-lotA77g, compta-lotA77h, compta-lotA77n (versions), sejour-compte-bien (version) ; preuve de chaque sujet déplacée dans tests/listes-fixes-1.test.js",
+  "tests_retires": "aucun ; tests mis à jour par ajout de la nouvelle raison ou de la nouvelle liste exacte : tests/b9-transit-avance-1.test.js, compta-lotA77c, compta-lotA77g, compta-lotA77h, compta-lotA77n (versions), sejour-compte-bien (version) ; preuve de chaque sujet déplacée dans tests/listes-fixes-1.test.js ; tests/regles-choix.json, règle lmnp-loyers-bruts-commissions : partie « la TVA des commissions est dite non calculée » remplacée (pas retirée) par « la TVA des commissions n'est pas un sujet non calculé des plateformes… » avec une nouvelle panne ; titre du test A77h renommé",
   "fin": {
     "points": [
       {
@@ -106,8 +110,8 @@
         "raison": "Partie tests faite (4/4, 67 fichiers voisins : mêmes échecs d'environnement avant et après) ; partie en ligne après mise en ligne et passage LMNP 2025 (controle_en_ligne)."
       }
     ],
-    "reste": "MOYEN : gardes sur le texte du code plutôt que journaux inventés pour part privée, gérants, 487 d'ouverture. FAIBLE : commentaire de tête de journal-fin-annee.js et « pourquoi » de forme-journaux.json à remettre à jour au prochain lot qui touche ces fichiers ; sujets dits seulement si la configuration est remplie (gérants, part_privee.biens). Lots suivants : conciergerie-annuelle-1, booking-ouverture-1, extourne-487-1 ; question groupée à Franck pour le 408 (date d'arrêté), baux ou impayés des gérants, séjours directs, part privée.",
-    "tests": "TZ=Europe/Paris node --test tests/listes-fixes-1.test.js (4/4) et 6 fichiers mis à jour (0 échec) ; 67 fichiers de tests qui touchent ces modules : ensembles d'échecs identiques avant et après le lot (échecs d'environnement d'A77d, A77g1).",
+    "reste": "MOYEN : gardes sur le texte du code plutôt que journaux inventés pour part privée, gérants, 487 d'ouverture. FAIBLE : commentaire de tête de journal-fin-annee.js et « pourquoi » de forme-journaux.json à remettre à jour au prochain lot qui touche ces fichiers ; sujets dits seulement si la configuration est remplie (gérants, part_privee.biens). Lots suivants : conciergerie-annuelle-1, booking-ouverture-1, extourne-487-1 ; question groupée à Franck pour le 408 (date d'arrêté), baux ou impayés des gérants, séjours directs, part privée. MOYEN de la fusion : le « prouve » de la partie TVA dit « jugée par sa famille (tva_commissions) », le test nommé ne vérifie que l'absence de la TVA dans la liste ; FAIBLE : titre du test A77tx cite encore la phrase TVA.",
+    "tests": "TZ=Europe/Paris node --test tests/listes-fixes-1.test.js (4/4) et 6 fichiers mis à jour (0 échec) ; 67 fichiers de tests qui touchent ces modules : ensembles d'échecs identiques avant et après le lot (échecs d'environnement d'A77d, A77g1). Après la fusion de l'envoi groupé : 170 fichiers voisins mêmes ensembles d'échecs avant et après ; compta-lot51e : mêmes 15 échecs que sans le lot (règles A28a, a-nouveaux, sans-justificatif, hors lot).",
     "retour_arriere": "git revert du lot : listes et versions d'avant, journal recalculé au passage LMNP suivant.",
     "controle_en_ligne": "Après mise en ligne et passage LMNP 2025 (lecture seule, SQL) : base-journal-lmnp:2025 › fin_annee.non_calculees = [], plateformes.non_calculees = 2 entrées, familles produits-constates-avance et dettes-fournisseurs avec leurs nouvelles raisons, toutes les autres familles et raisons d'avant présentes (comparer les codes), raison « .fin_annee.non_calculees » absente du juge."
   }
