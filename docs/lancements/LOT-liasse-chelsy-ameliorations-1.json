@@ -1,0 +1,180 @@
+{
+ "lot": "liasse-chelsy-ameliorations-1",
+ "version_fiche": "v2 (28/12/2026), sans code, lecture seule sur le dépôt (HEAD = origin/recette 217a96800f43ccd88eca2c0b0199b7b2195dd545, VERSION_LIASSE_ENTITE = liasse-entite-31). v1 gardée à côté (fiche-liasse-chelsy-ameliorations-1-v1.json). Changements v2 : avis de l'expert-comptable neuf (refaire-zero/chelsy/expert-liasse-ameliorations-1.md : 259, 125, 2033-E « pro » ; cadre III « remboursement » « non », mis en regles_en_attente) ; refus du relecteur avant code (GRAVE, second calcul : la borne 2033-E réutilise compta/faits/pme.js › chiffreAffaires et api/_regime.js › exige2033E) ; MOYEN (nouvelles règles dans un fichier de config à part, config/liasse_is.json non touché). Source : comparaison refaire-zero/chelsy/comparaison-c2-zero-recette.md entre le lot abandonné chelsy-c2-zero (code gardé sur claude/chelsy-c2-zero-garde, d3cd94ba31451e823f292deda90978983f85f325) et le code commun FCI / Chelsy de la recette (lots cases-sans-regle-1, liasse-cases-d-1, liasse-cases-d-2). Fiche à commiter seule sous docs/lancements/LOT-liasse-chelsy-ameliorations-1.json, branche partie de recette, avant le premier code.",
+ "demande": [
+  "Trois règles, communes à FCI et Chelsy, chacune avec l'avis « pro » de l'expert-comptable neuf (refaire-zero/chelsy/expert-liasse-ameliorations-1.md) : liasse-259-prefixes, liasse-125-loyer-piece, liasse-2033e-non-a-fournir. Jamais une seconde règle pour la même case : l'ancienne version est retirée dans le même lot (config/liasse-cases-sans-regle.json pour 259 ; config/decisions-compta.json avec changements_methode).",
+  "Les nouvelles règles et leurs paramètres (loyer : empreinte de la pièce, date d'effet, sous-location, fin ; 2033-E : comptes refusants, comptes hors borne) vont dans un fichier de config à part, config/liasse-entite-regles.json, lu avec createRequire depuis compta/faits (et depuis api/ si besoin). config/liasse_is.json n'est pas modifié : il est lu par d'autres calculs (compta/preuves/fin-lmnp.js, compta/preuves/fec-complet.js, compta/preuves/liasse.js, api/_compta_base.js, api/_compta_journal_lmnp.js, api/_compta_ouverture_lmnp.js, api/_lmnp_liasse.js ; empreinte des jeux LMNP).",
+  "2033-C cadre III (cases 578 à 599) et 2033-A 184 : aucun changement. La règle « remboursement d'une créance ou d'un prêt = 0 prouvé » (liasse-cadre3-remboursement) a reçu « non » de l'expert (notice 2033-NOT-SD 2026, cadre III : toute sortie d'actif est une cession, liste donnée à titre d'exemples ; aucun texte lu n'exclut le remboursement) : elle va dans regles_en_attente, 578-599 et 184 restent comme la recette (garde « cessions » de compta/faits/liasse-entite.js, report 184 de 584 inchangé). L'ajout des contreparties 757, 657, 7672, 6672 (PCG 2025 art. 1214-46 ; 775 n'existe plus) est hors lot : sans effet de zéro, la recette met déjà tout le cadre III à prouver dès un crédit de classe 2.",
+  "2033-B 259 (liasse-259-prefixes) : préfixes exacts 14, 687 et 787 à la place de 14, 15 et 68 dans config/liasse-cases-sans-regle.json (même entrée, modifiée, pas une seconde) ; un compte 6811 (amortissement) ou 1518 seul (provision pour risques) ne bloque plus le zéro. Textes : imprimé 2033-SD 2026 ligne 259 ; notice 2033-NOT-SD 2026 rubrique 690 ; PCG art. 313-1 et 1211-14.",
+  "2033-E 125 (liasse-125-loyer-piece) : le loyer va hors 125 (ligne 146) seulement si la pièce lue montre une convention de plus de six mois qui porte au moins en partie sur un bien corporel (notice 2033-NOT-SD 2026 rubrique 146 ; BOI-CVAE-BASE-20-20 § 160) : empreinte de la pièce dans config/liasse-entite-regles.json, pièce exigée parmi les documents lus de l'entité pour l'exercice, bien corporel et durée lus. La borne « date d'effet lue au plus tard le 30/06 de l'exercice, sans sous-location, sans fin lue avant la clôture » est plus stricte que le texte et gardée : hors borne, 125 et 146 à prouver, jamais un zéro. 125 est ensuite comparée à la plaquette ; écart affiché, jamais juste.",
+  "2033-E « non à fournir » (liasse-2033e-non-a-fournir) : une seule source pour le chiffre d'affaires et le seuil. Durée : celle de compta/faits/pme.js › conditionsPme (duree.mois = 12 lu sur pièce ; duree null ou duree_raison ⇒ règle refusée, jamais de prorata). Borne : champ distinct borne2033E ajouté au retour de pme.js › chiffreAffaires (fonction exportée ou appelée par conditionsPme, jamais recopiée), égal à la somme des cases 2033-B 210, 214, 218, 230 et 280 en centimes, chacune « juste » ; le statut et la raison actuels de chiffreAffaires (taux réduit PME, CGI art. 219 I-b) ne changent pas, 280 n'entre que dans borne2033E. Le solde 76 est lu par une seule fonction : la case 2033-B 280 (comptes 76, 786, 796, config/liasse_is.json › resultat, classée par api/_liasse_is.js › classer, déjà calculée par liasse-entite.js), jamais un second total des comptes 76. Seuil : api/_regime.js › exige2033E(borne2033E / 100, 12), qui lit config/fiscalite.json › formulairesRSI.seuil2033E ; jamais un second test du seuil.",
+  "Pourquoi 76 entre dans la borne 2033-E et pas dans le chiffre d'affaires du taux réduit : pour le 2033-E, une société qui gère des titres peut relever du régime des entreprises de gestion d'instruments financiers (BOI-CVAE-BASE-20-10 § 1 ; BOI-CVAE-BASE-40 § 70 : chiffre d'affaires = produits financiers 761 à 768 compris) ; la borne doit donc majorer ce chiffre d'affaires. Pour le taux réduit (CGI art. 219 I-b ; BOI-IS-LIQ-20-10 § 30, 40, 70), le chiffre d'affaires reste 210 + 214 + 218 avec 230 en majorant, inchangé. 230 et 280 sont des majorants (781, 791, 786, 796 compris) : la borne est au moins le chiffre d'affaires, jamais en dessous.",
+  "Comptes hors des cases 210, 214, 218, 230, 280 qui peuvent porter un chiffre d'affaires (775 de l'ancien PCG, 7587 classé ailleurs, 77 de cession) : présents au journal de l'exercice ⇒ règle refusée, raison qui nomme le compte (liste dans config/liasse-entite-regles.json).",
+  "Sous le seuil : tout le tableau 2033-E est « non à fournir » (aucune valeur, jamais 0), 125 comprise : 125 n'est jamais affichée comme due ; elle est seulement calculée et comparée à la plaquette, comme contrôle. Au-dessus du seuil (FCI) ou règle refusée : cases du 2033-E inchangées.",
+  "VERSION_LIASSE_ENTITE passe de liasse-entite-31 à liasse-entite-32, ou à 33 si le lot FCI « causes BRED / 471000 / DK » arrive en recette avant : fusionner alors origin/recette, jamais rebaser.",
+  "Dépôt public : aucun montant, nom, numéro d'immatriculation, référence de pièce ni compte bancaire réel dans le code, la config, les tests, les essais ou la fiche."
+ ],
+ "existant": "Cherché le 28/12/2026 dans origin/recette (217a96800) et claude/chelsy-c2-zero-garde (d3cd94ba3). Recette : compta/faits/liasse-entite.js l.107 (cadres de config/liasse_is.json › zero_prouve), l.255-263 (garde « cessions » : tout crédit d'un compte à alternative 2x hors 28 / 29 bloque le cadre III), l.274-275 (crédits des cases 2033-D) ; compta/faits/cases-sans-regle.js et config/liasse-cases-sans-regle.json (zero 2033-B|259 p 14, 15, 68 ; report 2033-A|184 de 2033-C|584) ; compta/faits/valeur-ajoutee.js (125 et 146, seul calcul) ; compta/faits/convention-loyer.js (lecture de l'avenant, empreinte du PDF) ; config/classement-entites.json › documents, entrée « loyer » ; config/fiscalite.json › formulairesRSI.seuil2033E ; api/_regime.js l.32. Recette, une seule source du chiffre d'affaires et du seuil : compta/faits/pme.js › chiffreAffaires (l.36, cases 2033-B 210, 214, 218, 230 majorant, non exportée) et conditionsPme (duree.mois = 12 lue sur pièce, l.84 et 120), appelée par liasse-entite.js l.367 avec les centimes des cases ; api/_regime.js › exige2033E (l.28, seuil config/fiscalite.json › formulairesRSI.seuil2033E, ramené à 12 mois) ; case 2033-B 280 = 76, 786, 796 (config/liasse_is.json › resultat). Branche gardée, à reporter sans second calcul : compta/faits/non-a-fournir.js (commission 6222, crédit sans contrepartie, comparaison du chiffre d'affaires de la plaquette ; sa borne et sa durée propres sont remplacées par chiffreAffaires › borne2033E, conditionsPme › duree et exige2033E) ; ses paramètres valeur_ajoutee.non_a_fournir et loyers (piece_sha, date d'effet, sous-location, fin) vont dans config/liasse-entite-regles.json, pas dans config/liasse_is.json. Non repris de la branche gardée : cadre III « remboursement » et préfixes 6671 / 7671 (avis « non » de l'expert, regles_en_attente), l'entrée 2033-A|184 de config/liasse-dependances.json (second chemin du même chiffre), les zéros 374, 378, 398, 399, 780 et 131 (la recette a raison), 128 et 260 (hors demande, lot suivant).",
+ "preuve_de_fin": "Tests sur données inventées pour chaque cas réel ci-dessous, écrits avant le code ; npm test à 0 échec ; une seule règle par case dans config/decisions-compta.json (ancienne retirée, changements_methode rempli) pour liasse-259-prefixes, liasse-125-loyer-piece, liasse-2033e-non-a-fournir, chacune avec le rapport de l'expert-comptable neuf ; liasse-cadre3-remboursement dans regles_en_attente avec sa raison ; test : chiffreAffaires rend le même statut et la même raison qu'avant pour chaque cas des tests pme existants ; test : aucun autre total des comptes 70 / 76 ni autre comparaison au seuil 2033-E dans le code du lot (grep dans le test) ; config/liasse_is.json inchangé (git diff vide) ; aucune entrée 2033-A|184 dans liasse-dependances.json ; essais commités dans docs/essais/LOT-liasse-chelsy-ameliorations-1.json avant la relecture ; relecture « pro » sans GRAVE ; en ligne après le Classement 2025 de Chelsy et de FCI : statuts attendus des cases 259, 125, 146 et du tableau 2033-E, cases 578-599 et 184 inchangées, aucune autre case changée de montant ni de statut, aucun jeu LMNP recalculé.",
+ "cas_reels": [
+  {
+   "cas": "Chelsy 2025 : compte courant de SCI avec alternative 267, remboursé en partie par la banque, solde débiteur à la clôture",
+   "attendu": "Cadre III 578-599 et 184 inchangés (à prouver comme la recette) : règle remboursement en attente",
+   "piege": true
+  },
+  {
+   "cas": "FCI 2025 : aucun crédit de classe 2 ni compte de cession",
+   "attendu": "Cadre III à 0 prouvé comme aujourd'hui, 184 à 0",
+   "piege": false
+  },
+  {
+   "cas": "FCI : compte 6811 de dotation aux amortissements, aucun 14, 687 ni 787",
+   "attendu": "2033-B 259 à 0 prouvé",
+   "piege": false
+  },
+  {
+   "cas": "Compte 687250 ou compte parent 140000 présent, même soldé ou cité seulement en alternative",
+   "attendu": "2033-B 259 à prouver, compte nommé",
+   "piege": true
+  },
+  {
+   "cas": "Compte 1518 (provision pour risques) seul",
+   "attendu": "2033-B 259 à 0 prouvé",
+   "piege": true
+  },
+  {
+   "cas": "Chelsy : loyer 613 au journal, pièce lue dont l'empreinte est celle de la config, bien corporel et durée de plus de six mois lus, date d'effet avant le 30/06, sans sous-location",
+   "attendu": "Loyer classé hors 125 (ligne 146) ; 125 calculée et comparée à la plaquette",
+   "piege": false
+  },
+  {
+   "cas": "Pièce absente des documents lus de l'exercice, ou empreinte différente de la config",
+   "attendu": "125 et 146 à prouver, pièce nommée",
+   "piege": true
+  },
+  {
+   "cas": "Pièce lue sans bien corporel désigné, ou durée de six mois au plus",
+   "attendu": "125 et 146 à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Pièce lue avec une date d'effet après le 30/06 de l'exercice, une fin lue avant la clôture, ou une sous-location",
+   "attendu": "125 et 146 à prouver (hors borne, jamais un zéro)",
+   "piege": true
+  },
+  {
+   "cas": "Compte de loyer au journal absent de la liste de la config (second bail)",
+   "attendu": "125 et 146 à prouver",
+   "piege": true
+  },
+  {
+   "cas": "125 calculée et montant de la plaquette différent",
+   "attendu": "Écart affiché, jamais juste",
+   "piege": true
+  },
+  {
+   "cas": "Chelsy : société sans vente, exercice de 12 mois lu par conditionsPme, à-nouveaux au 1er janvier, petits intérêts en 768, cases 210, 214, 218, 230, 280 justes",
+   "attendu": "Tableau 2033-E « non à fournir » (aucune valeur, jamais 0) ; 125 calculée et comparée, jamais affichée comme due",
+   "piege": false
+  },
+  {
+   "cas": "Borne 2033-E différente de la case 2033-B 210 (ou de 210 + 214 + 218) : 230 et 280 non nuls",
+   "attendu": "Borne = 210 + 214 + 218 + 230 + 280, jamais une case 2033-B seule ; chiffreAffaires (taux réduit) garde son statut et sa raison",
+   "piege": true
+  },
+  {
+   "cas": "Case 2033-B 210 ou 230 (ou 214, 218, 280) pas « juste », ou sans centimes",
+   "attendu": "Règle refusée, 2033-E à prouver comme la recette, case nommée",
+   "piege": true
+  },
+  {
+   "cas": "Holding sans vente avec un gros produit financier en 76 (case 280), au-dessus du seuil",
+   "attendu": "exige2033E vrai : règle inactive, raison écrite ; cases du 2033-E inchangées",
+   "piege": true
+  },
+  {
+   "cas": "Compte 775 de l'ancien PCG ou 77 de cession présent au journal",
+   "attendu": "Règle refusée, compte nommé",
+   "piege": true
+  },
+  {
+   "cas": "FCI : ventes 706 au-dessus du seuil",
+   "attendu": "Règle inactive, 2033-E inchangé, aucune case changée ; taux réduit PME inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Premier exercice ou exercice d'une autre durée que 12 mois (conditionsPme › duree null ou duree_raison)",
+   "attendu": "Règle refusée : prorata non utilisé, cases inchangées",
+   "piege": true
+  },
+  {
+   "cas": "Commission sur vente 6222 débitée, ou crédit d'un 411 sans contrepartie de banque ni de charge",
+   "attendu": "Règle refusée, raison écrite",
+   "piege": true
+  },
+  {
+   "cas": "Plaquette qui imprime un chiffre d'affaires au-dessus de la borne, ou un montant dans une case de la liste",
+   "attendu": "Règle refusée, cases inchangées",
+   "piege": true
+  },
+  {
+   "cas": "Borne exactement égale au seuil ; borne au seuil plus un centime",
+   "attendu": "Non à fournir ; règle inactive (exige2033E vrai)",
+   "piege": true
+  },
+  {
+   "cas": "Seuil 2033-E absent de config/fiscalite.json",
+   "attendu": "exige2033E lève une erreur : règle refusée, jamais « non à fournir »",
+   "piege": true
+  },
+  {
+   "cas": "Cause générale de l'entité (banque reprise du cabinet)",
+   "attendu": "Aucune des trois règles ne donne un zéro ni « non à fournir » : tout reste à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Jeu LMNP (fin-lmnp, fec-complet, liasse LMNP) avant / après le lot",
+   "attendu": "Même empreinte, mêmes cases : config/liasse_is.json non touché",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Plaquette, avenant ou case illisible : case non comparée ou à prouver, jamais présentée comme juste ; avenant non lu en entier : 125 et 146 à prouver.",
+  "service_sature": "sans objet : fonctions pures sur le journal et la config déjà lus, aucun appel réseau ajouté ; le Classement 2025 garde sa reprise actuelle.",
+  "donnee_absente": "Journal, écritures, balance, à-nouveaux, plaquette, pièce du loyer, case 2033-B de la borne, durée lue par conditionsPme ou seuil de config absents : règle refusée ou case à prouver, jamais un 0 ni « non à fournir »."
+ },
+ "avis_avant_code": {
+  "relecteur": "relecteur indépendant, avis avant code v2 28/12/2026 (chef de projet, lead développeur)",
+  "verdict": "pro",
+  "avis": "Pro, aucun GRAVE. Refus v1 corrigés : borne 2033-E = champ borne2033E de pme.js › chiffreAffaires (centimes des cases déjà calculées par liasse-entite.js › valeur, source unique) ; seuil = api/_regime.js › exige2033E ; durée = conditionsPme › duree ; 76 passe seulement par la case 2033-B 280 (config/liasse_is.json › resultat : 76, 786, 796) ; borne2033E est un chiffre distinct (majorant du chiffre d'affaires CVAE, BOI-CVAE-BASE-40 § 70), ni déduit ni second calcul s'il réutilise la somme ventes + 230 de chiffreAffaires ; taux réduit PME inchangé et testé ; config/liasse_is.json non touché, règles dans config/liasse-entite-regles.json ; cadre III et 184 inchangés (règle remboursement en attente) ; 259 modifie la même entrée de config/liasse-cases-sans-regle.json ; version 32 ou 33 par fusion. MOYEN 1 : borne2033E a ses propres conditions (cinq cases juste, centimes entiers, aucune négative, 280 comprise) sans toucher au statut ni à la raison du taux réduit, présentes sur chaque sortie de chiffreAffaires (une raison propre au taux réduit, année non vérifiée ou ventes au-dessus du seuil IS, ne doit pas changer borne2033E sans raison écrite) ; exige2033E reçoit pme.duree.mois, pas un 12 écrit. MOYEN 2 : 125 / 146 : l'entrée nature 612 / 613 de config/liasse_is.json › valeur_ajoutee reste la règle par défaut (non retirée : fichier partagé LMNP) ; le nouveau fichier ne porte que l'exception d'un compte 613 listé avec la pièce prouvée, lue au seul endroit où la nature est appliquée (compta/faits/liasse-entite.js, boucle VAR.nature) ; 612 (crédit-bail) reste à prouver ; test : sans exception applicable, 125 et 146 comme la recette. MOYEN 3 : écrire comment une case « non à fournir » est rendue (statut, appli null, raison) et son effet sur le compteur de l'étape 38 et sur 137 / 152. MOYEN 4 : garder les refus de la branche gardée pour un compte 7 cité en config (comptes_a_prouver, alternatives) ou un statut non prouvé sur un compte 6 / 7, ou prouver par un test que la case de la borne n'est alors jamais juste. MOYEN 5 : mettre à jour dans le même lot le texte de config/decisions-compta.json (choix des cases sans règle : « 2033-B 259 : 14, 15, 68 ») avec changements_methode."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots cases-sans-regle-1, liasse-cases-d-1 et liasse-cases-d-2 en recette (217a96800, liasse-entite-31) ; comparaison A / B écrite le 28/12/2026."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Branches claude/* regardées le 28/12 : seul le lot FCI « causes BRED / 471000 / DK » peut toucher liasse-entite.js et la version ; ordre prévu, fusion de recette si il part avant (version 33)."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Code gardé lisible (claude/chelsy-c2-zero-garde), notice et textes dans refaire-zero ; entrée « loyer » déjà dans config/classement-entites.json ; aucun accès nouveau."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Second calcul du chiffre d'affaires ou du seuil : borne = chiffreAffaires › borne2033E (cases déjà calculées), seuil = exige2033E, durée = conditionsPme, testé. Taux réduit PME inchangé : test avant / après sur les cas pme existants. Faux « non à fournir » d'une holding : case 280 dans la borne, testé. Comptes hors cases (775, 77) : règle refusée, testé. Config LMNP : config/liasse_is.json non touché, nouvelles règles dans config/liasse-entite-regles.json. Autres cases : essai avant / après sur tout un journal inventé."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot puis un Classement 2025 de Chelsy et de FCI : les cases reviennent en liasse-entite-31 ; aucune donnée d'entrée changée ; config/liasse_is.json et jeux LMNP non touchés."
+  }
+ },
+ "controle_en_ligne": "Après la mise en ligne et le Classement 2025 de Chelsy puis de FCI, lire dans qg_etat la clé exacte du jeu actif (jeu:liasse-appli-chelsy:2025:<empreinte> et jeu:liasse-appli-fci:2025:<empreinte>, notées en entier dans la fin), calculé en liasse-entite-32 (ou 33), sans rien modifier : Chelsy 259 à 0, 578-599 et 184 comme avant le lot (à prouver), 125 comparée et jamais affichée comme due, reste du 2033-E « non à fournir » ; FCI 259 à 0, 2033-E inchangé (règle inactive), taux réduit PME inchangé ; aucune autre case changée ; aucun jeu LMNP recalculé (clés jeu LMNP de qg_etat : même empreinte et même date qu'avant la mise en ligne) ; journaux Vercel lus.",
+ "regles_en_attente": [
+  {
+   "id": "liasse-cadre3-remboursement",
+   "raison": "Avis « non » de l'expert-comptable neuf (refaire-zero/chelsy/expert-liasse-ameliorations-1.md, 28/12/2026) : notice 2033-NOT-SD 2026, cadre III, la cession est toute sortie d'actif, liste donnée à titre d'exemples ; aucun texte lu n'exclut le remboursement d'une créance ou d'un prêt. Manque : C. civ. art. 1342 lu sur Légifrance et un texte fiscal (BOFiP ou notice 2054) qui exclut le remboursement au nominal du prix de cession. Cases 578-599 et 184 inchangées (recette)."
+  }
+ ]
+}
