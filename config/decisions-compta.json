@@ -746,13 +746,13 @@
     {
       "id": "is-cadre-b-montants",
       "date": "2026-12-28",
-      "choix": "Liasse des sociétés à l'IS, 2033-B cadre B : seules deux réintégrations sont chiffrées, en 324 : l'impôt sur les sociétés comptabilisé (comptes 695) et les taxes annuelles sur l'affectation des véhicules à des fins économiques (compte 63514), pour le débit du compte, et seulement quand le journal de l'appli et le grand livre du cabinet donnent le même débit sans aucun crédit ; toute autre réintégration ou déduction du cadre B est une ligne sans montant, à prouver. Un 0 n'est écrit que si les deux sources sont lues et qu'aucun compte des préfixes de la case n'y figure : 318 (2182, 28182, 28, 6811, 6812, 6871), 322 (14, 145, 15, 29, 39, 49, 59, 68, 6872, 78, 7872), 324 (63, 69), 247 (661 hors 6616, 668), 248 (27, 50), 249 (6125), 251 (21, 6125).",
+      "choix": "Liasse des sociétés à l'IS, 2033-B cadre B : seules deux réintégrations sont chiffrées, en 324 : l'impôt sur les sociétés comptabilisé (comptes 695) et les taxes annuelles sur l'affectation des véhicules à des fins économiques (compte 63514), pour le débit du compte, et seulement quand le journal de l'appli et le grand livre du cabinet donnent le même débit sans aucun crédit ; toute autre réintégration ou déduction du cadre B est une ligne sans montant, à prouver. Un 0 n'est écrit que si les deux sources sont lues et qu'aucun compte des préfixes de la case n'y figure : 318 (2182, 28, 6811, 6812, 6871) ; 322 (14, 15, 29, 39, 49, 59, 78, 145, 6872, 7872, et 68 hors 6811, 6812 et 6871, dotations aux amortissements) ; 324 (69, 695, 63514, et 63 hors 631, 633, 63511, 63512 et 63513, impôts et taxes déductibles : taxes sur les rémunérations, contribution économique territoriale, taxes foncières, autres impôts locaux) ; 247 (668, et 661 hors 6616) ; 248 (27, 50) ; 249 (6125) ; 251 (6125, et 21 débité dans l'exercice hors à-nouveaux : une entrée d'immeuble).",
       "source": "Notice 2033-NOT-SD 2026 (DGFiP, cerfa n° 50448#28), ligne 324 ; CGI art. 213",
       "date_texte": "2026-02-17",
-      "passage": "324 Impôts et taxes non déductibles. Notamment: taxe sur les véhicules de tourisme soumise à l’impôt sur les sociétés, impôt sur les sociétés, une fraction de la contribution sociale généralisée, contributions additionnelles dues par les personnes morales passibles de l'impôt sur les sociétés.",
+      "passage": "« 324 Impôts et taxes non déductibles Notamment: taxe sur les véhicules de tourisme soumise à l’impôt sur les sociétés, impôt sur les sociétés, une fraction de la contribution sociale généralisée, contributions additionnelles dues par les personnes morales passibles de l'impôt sur les sociétés. »",
       "premiere_annee": "2025",
       "verdict": "pro",
-      "relecteur": "agent a7eda7c977d13db49",
+      "relecteur": "agent a5b6d7337e46bd691",
       "rapport": "docs/lots/LOT-rf-lignes-2-regle.md",
       "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     }
