@@ -50,6 +50,15 @@ test('la même facture dans les deux bases : une seule ligne ; numéros différe
   assert.deepEqual(r.lignes.map((x) => x.code), ['doublon-possible', 'doublon-possible']);
 });
 
+test('copies d’une facture : le doute de l’une l’emporte, dans tout ordre', () => {
+  const a = P('2031-05-02', 1200, { numero: 'F-7' }), b = P('2031-05-02', 1200, { numero: 'F-7', remarque: 'facture acquittée' }), c = P('2031-05-02', 1200, { numero: 'F-7' }), o = P('2031-05-02', 1200, { numero: 'F-7', montant_verifie: false, montant_ocr: true });
+  const j = (/** @type {any[]} */ ps, /** @type {any[]} */ ls) => { const r = liste(ps, ls); return [r.doublons, r.lignes[0].code]; };
+  for (const ps of [[a, b], [b, a]]) assert.deepEqual(j(ps, [non(a), non(b)]), [1, 'dite-reglee']);
+  for (const ps of [[a, c], [c, a]]) assert.deepEqual(j(ps, [non(a), non(c, 'vendeur-absent-libelle')]), [1, 'lien-vendeur-absent-libelle']);
+  for (const ps of [[a, o], [o, a]]) assert.deepEqual(j(ps, [non(a), non(o)]), [1, 'montant-a-verifier']);
+  assert.deepEqual(j([a, c], [non(a), non(c)]), [1, 'aucun-paiement']);
+});
+
 test('un débit pour deux factures : comparé à leur somme ; plus petit ou plus grand : à voir', () => {
   const a = P('2031-05-02', 1000), b = P('2031-05-03', 500), rend = (/** @type {number} */ m, regle = 'ref_paiement') => { const l = L('2031-05-04', m); return liste([a, b], [lie(a, [l], regle), lie(b, [l], regle)], [l]).lignes.map((x) => x.code); };
   assert.deepEqual(rend(-1500), ['banque', 'banque']);
@@ -58,6 +67,8 @@ test('un débit pour deux factures : comparé à leur somme ; plus petit ou plus
   // paiement groupé remboursé en partie : la facture remboursée est à voir, l'autre reste payée
   const g = L('2031-05-04', -1500), t = liste([a, b], [lie(a, [g], 'ref_paiement'), lie(b, [g], 'ref_paiement')], [g, L('2031-05-20', 500, 'REMB ZORBEK')]).lignes;
   assert.deepEqual(t.map((x) => x.code), ['banque', 'remboursement-possible']);
+  const h = P('2031-05-03', 700), g3 = L('2031-05-04', -2200), lg = [a, b, h].map((x) => lie(x, [g3], 'ref_paiement'));
+  assert.deepEqual(liste([a, b, h], lg, [g3, L('2031-05-20', 1700, 'REMB')]).lignes.map((x) => x.etat).sort(), ['a-voir', 'a-voir', 'payee'], 'crédit de deux factures sur trois');
   // une facture rangée deux fois ne compte qu'une fois dans la somme
   const c = { ...a, cle: 'copie#1' }, l = L('2031-05-04', -1500);
   assert.deepEqual(liste([a, b, c], [lie(a, [l]), lie(b, [l])], [l], { suite: [lie(c, [l])] }).lignes.map((x) => x.etat), ['payee', 'payee']);
@@ -94,7 +105,7 @@ test('jamais non payée : plateforme, appel du syndic, bien en gérance, concier
 });
 
 test('facture qui dit un règlement ou un autre montant à payer : à voir', () => {
-  for (const remarque of ['commande, payé', 'facture acquittée', 'déjà prélevé 10,00', 'net à payer le 03/11', 'échéancier joint', 'dont mensualité de facilités', 'réglée en ligne', 'débité le 03/05', 'versement effectué', 'encaissé', 'paiement reçu', 'règlement perçu']) {
+  for (const remarque of ['commande, payé', 'facture acquittée', 'déjà prélevé 10,00', 'net à payer le 03/11', 'échéancier joint', 'dont mensualité de facilités', 'réglée en ligne', 'débité le 03/05', 'versement effectué', 'encaissé', 'soldée', 'virement reçu', 'annulée', 'paiement reçu', 'règlement perçu']) {
     const p = P('2031-05-02', 1200, { remarque }); assert.deepEqual(dit(p, non(p)), ['a-voir', 'dite-reglee'], remarque);
   }
   const p = P('2031-05-02', 1200, { remarque: 'à payer avant le 09/05/2031, non soldable' }); assert.deepEqual(dit(p, non(p)), ['non-payee', 'aucun-paiement'], 'une échéance n’est pas un règlement');
