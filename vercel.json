@@ -80,6 +80,10 @@
       "destination": "/grand-livre.html"
     },
     {
+      "source": "/valider-annee",
+      "destination": "/valider-annee.html"
+    },
+    {
       "source": "/api/lmnp",
       "destination": "/api/home?op=lmnp"
     },

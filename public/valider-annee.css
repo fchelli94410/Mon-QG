@@ -1,0 +1,29 @@
+/* Page « Valider l'année » (lot valider-ecran-1) : écran 2 de la maquette validée le 28/12/2026 ; en plus de grand-livre.css. */
+.page{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
+.page.valide{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+.resume{padding:18px}
+.resume .tag{padding:4px 12px}
+.v{color:#14663D;background:#E2F4EA}
+.n{font-size:44px;font-weight:700;letter-spacing:-1.2px;line-height:1.1;margin-top:10px}
+.n small{font-size:20px;font-weight:600;color:#4B5160;letter-spacing:0}
+.barre{display:flex;gap:3px;height:10px;margin:14px 0 10px}
+.barre i{display:block;border-radius:5px;min-width:6px}
+.barre .v,.leg .v{background:#1E8A52}
+.barre .b,.leg .b{background:#3D6FB8}
+.barre .o,.leg .o{background:#E5A23C}
+.leg{list-style:none;color:#4B5160;font-size:15px}
+.leg li{padding:1px 0}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}
+.resume .gris{margin-top:8px}
+.groupe{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px;margin:20px 2px 10px}
+.groupe h2{font-size:20px}
+.groupe span{font-size:15px;font-weight:600;color:#4B5160}
+.groupe p{width:100%;color:#4B5160;font-size:15px}
+.l{min-height:44px;align-items:center}
+.nb{font-weight:700;text-align:right}
+.c{flex:none;color:#767D8A;font-size:20px;line-height:1}
+.l[aria-expanded="true"] .c{transform:rotate(90deg)}
+.dit{color:#4B5160;font-size:15px;padding:0 2px;margin:-4px 0 6px}
+.bas{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #E3E5EA;padding:14px 18px calc(18px + env(safe-area-inset-bottom))}
+.bas button{display:block;width:100%;max-width:824px;margin:0 auto;min-height:52px;border-radius:16px;font-weight:700;text-align:center;background:#E3E5EA;color:#5F6673;cursor:default}
+.bas p{text-align:center;margin:9px auto 0;max-width:824px;color:#4B5160;font-size:15px}

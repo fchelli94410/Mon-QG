@@ -580,6 +580,10 @@
 | `public/grand-livre.css` | 28/12 (lot grand-livre-page-2) : style de la page « Grand livre » (écran 4 de la maquette validée le 28/12) |
 | `public/grand-livre.js` | 28/12 (lot grand-livre-page-2) : page « Grand livre » : comptes et lignes, recherche, « sans preuve », téléchargement ; lecture seule |
 | `public/grand-livre-regles.js` | 28/12 (lot grand-livre-page-2) : règles pures de cette page : réponse utilisable, montants et sens lus, ligne de relevé, « en face », recherche, réserves |
+| `public/valider-annee.html` | Lot valider-ecran-1 : page « Valider l'année » (`/valider-annee?e=<entité>&an=<année>`), lecture seule |
+| `public/valider-annee.js` | La même : affichage et lectures bornées ; bouton « Valider » grisé, sans action |
+| `public/valider-annee-regles.js` | La même : règles pures (contrôle de la réponse, parts, papiers, lien) |
+| `public/valider-annee.css` | La même : styles, en plus de `public/grand-livre.css` |
 | `public/justificatifs.html` | 27/12 (lot choix-groupe-2) : page `/justificatifs?an=` : charge les règles, l'écran et ses feuilles de style |
 | `public/justificatifs.css` | 27/12 (lot choix-groupe-2) : s'ajoute à `sans-justificatif.css` : lignes à cocher, deux nombres côte à côte (maquette acceptée le 27/12) |
 | `public/justificatifs.js` | 27/12 (lot choix-groupe-2) : écran « Justificatifs » : dépenses à trier par groupe, un choix pour les lignes cochées, « Plus tard », choix enregistrés annulables groupe par groupe ; liste relue après chaque envoi |

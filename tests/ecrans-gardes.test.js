@@ -34,6 +34,13 @@ const COMPTA = (/** @type {URL} */ u) => {
 };
 const LISTE_PAPIERS = { papiers: [], banque: null };
 const SANS_JUSTIFICATIF = { an: 2031, a_jour: true, code: null, limites: [], reserves: [], depenses: [], decisions: [], charges: { prouve: 0, sans_justificatif: 0, a_prouver: 0, total: 0 }, attente: null, biens: [], natures: [], papiers_attendus: [] };
+/** /valider-annee (lot valider-ecran-1) : une raison, papiers pas mesurés, et la liste des entités */
+const VALIDER = (/** @type {URL} */ u) => {
+  if (u.pathname !== '/api/home') return COMPTA(u);
+  const groupe = (/** @type {string} */ id, /** @type {string} */ titre, /** @type {any[]} */ raisons) => ({ id, titre, sous: '', points: raisons.length, raisons });
+  return { version: 'valider-annee-1', entite: 'LMNP', an: 2031, maj: '2032-01-05T10:00:00.000Z', etat: 'bloque', valide_le: null, lignes: { total: 2, a_prouver: 1, reprises: 0, prouvees: 1, phrase: 'Lignes que le journal compte prouvées' },
+    groupes: [groupe('reponse', 'Réponse attendue', []), groupe('appli', 'L’appli s’en occupe', [{ texte: 'Raison inventée', nombre: null, ou: 'journal', champ: 'x', exige: 'y', vu: 'z' }])], papiers: { mesure: 'non-mesure', nombre: null, montant: null, motifs: [], non_mesures: [], phrase: 'Pas mesuré.' } };
+};
 /** /grand-livre (lot grand-livre-page-2) : une écriture à deux comptes, et la liste des entités */
 const GRAND_LIVRE = (/** @type {URL} */ u) => {
   if (u.pathname !== '/api/home') return COMPTA(u);
@@ -50,6 +57,7 @@ const CAS = {
   'public/sans-justificatif.html': { url: '/sans-justificatif?an=2031', pret: 'Aucun justificatif manquant', rep: SANS_JUSTIFICATIF, propre: true },
   'public/ecarts-constates.html': { url: '/ecarts-constates?e=lmnp', pret: 'Aucun écart dans la liste', rep: { code: null, maj: '2031-01-01T00:00:00.000Z', illisibles: 0, groupes: [], lignes: [], partis: [], comptes: { a_voir: 0, validees: 0, pas_un_ecart: 0 } }, propre: true },
   'public/grand-livre.html': { url: '/grand-livre?e=lmnp&an=2031', pret: '706100 · Loyers inventés', rep: GRAND_LIVRE, propre: true },
+  'public/valider-annee.html': { url: '/valider-annee?e=lmnp&an=2031', pret: 'Raison inventée', rep: VALIDER, propre: true },
   'public/compta.html': { url: '/compta?e=lmnp&an=2031', pret: 'Voir le détail par appartement', rep: COMPTA },
   'public/lmnp-pieces-recherche.html': { url: '/pieces?q=essai', pret: 'Les pièces', rep: { domaine: 'lmnp', an: 2025, outils: [], filtres: { q: 'essai' }, compte: {}, choix: { biens: [], mois: [], types: [] }, parFournisseur: [], parMois: [], parBien: [], lignes: [], sansFiche: [] } },
   'public/compta-reglages.html': { url: '/reglages-compta?r=comptes', pret: 'Comptes', rep: { entites: [], comptes: [], problemes: [], collecte: { sites: [], boites: [], robots: [] } } },
