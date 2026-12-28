@@ -98,11 +98,11 @@ export function nuitsAvant(id, familles) {
   if (nuits.length && siennes.some((f) => (f.raisons || []).some((/** @type {any} */ r) => r === PART_PAYEE_AVANT || /versement hors de l'exercice/.test(String(r))))) return null;
   return nuits.every((x) => entier(x.net)) ? { montant: -nuits.reduce((t, x) => t + x.net, 0), nombre: nuits.length } : null;
 }
-/** causes de l'écart, chacune lue ailleurs que dans l'écart ; null si elles ne le refont pas au centime
+/** causes de l'écart, chacune lue ailleurs que dans l'écart ; null si elles ne le refont pas au centime, même nul (deux erreurs contraires s'annulent)
  * @param {string} id @param {any} e @param {number} ecart @param {{ montant: number, sejours: number } | null | undefined} commission @param {any[]} orphelins */
 function causesDe(id, e, ecart, commission, orphelins) {
   const nuits = nuitsAvant(id, e.familles || []);
-  if (!ecart || !nuits || commission === null) return ecart ? null : [];
+  if (!nuits || commission === null) return null;
   const causes = [{ cause: 'nuits-avant', ...nuits }, { cause: 'commission-facture', montant: commission ? commission.montant : 0, nombre: commission ? commission.sejours : 0 }, { cause: 'credits-sans-versement', montant: -orphelins.reduce((t, c) => t + c.montant, 0), nombre: orphelins.length }].filter((x) => x.montant);
   return causes.reduce((t, x) => t + x.montant, 0) === ecart ? causes : null;
 }
@@ -151,7 +151,7 @@ function sommeDue(id, e, solde) {
  *   journal : résultat de journalLmnp ; les autres champs : mêmes entrées que journal-plateformes.js › ecrituresPlateformes ;
  *   familles : celles des journaux des plateformes et des autres profils (nuits d'avant)
  * @returns {any[]} champs ajoutés : du (centimes, null = inconnue), ecart (solde − du, null = inconnu), du_statut (lue, a-prouver, inconnue), du_raisons, du_attente, du_dit,
- *   du_codes (réserves, liste fermée), ecart_causes (causes qui refont l'écart au centime, [] sans écart, null = non expliqué)
+ *   du_codes (réserves, liste fermée), ecart_causes (causes qui refont l'écart au centime, [] sans écart ni cause, null = non expliqué, même si l'écart est nul)
  */
 export function avecSommesDues(restes, e) {
   return restes.map((r) => {
@@ -159,5 +159,5 @@ export function avecSommesDues(restes, e) {
     try { return { ...r, ...sommeDue(r.famille, e, r.solde) }; } catch { return { ...r, ...inconnue(['calcul impossible']) }; }
   });
 }
-/** plateformes dont le solde du compte diffère de la somme due lue, sans causes qui refont l'écart @param {any[]} restes */
-export const soldesDifferents = (restes) => restes.filter((r) => JEUX_PLATEFORMES.includes(r.famille) && entier(r.ecart) && r.ecart !== 0 && !(r.ecart_causes || []).length).length;
+/** plateformes dont le solde du compte diffère de la somme due lue, ou l'égale par compensation, sans causes qui refont l'écart @param {any[]} restes */
+export const soldesDifferents = (restes) => restes.filter((r) => JEUX_PLATEFORMES.includes(r.famille) && entier(r.ecart) && (r.ecart !== 0 ? !(r.ecart_causes || []).length : r.ecart_causes === null)).length;

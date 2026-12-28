@@ -245,15 +245,15 @@ function reservesPapier(r) {
   const c = champDe(r, 'du_codes');
   return Array.isArray(c) && c.length && new Set(c).size === c.length && c.every((x) => CODES_PAPIER.includes(x)) ? c : null;
 }
-/** écart entre le solde et la somme due refait au centime par ses causes : leurs noms, ou null @param {any} r reste @param {any} v journal rangé @returns {string[] | null} */
+/** écart entre le solde et la somme due, même nul, refait au centime par ses causes : leurs noms (aucune : liste vide), ou null @param {any} r reste @param {any} v journal rangé @returns {string[] | null} */
 function ecartExplique(r, v) {
   const ent = Number.isSafeInteger, cs = champDe(r, 'ecart_causes'), nb = (/** @type {any} */ x, /** @type {string} */ k) => champDe(x, k);
-  if (!Array.isArray(cs) || !cs.length || !ent(r.solde) || !ent(r.du) || r.solde - r.du !== r.ecart) return null;
+  if (!Array.isArray(cs) || !ent(r.solde) || !ent(r.du) || r.solde - r.du !== r.ecart) return null;
   if (!cs.every((x) => CAUSES_ECART.includes(nb(x, 'cause')) && ent(nb(x, 'montant')) && x.montant !== 0 && ent(nb(x, 'nombre')) && x.nombre > 0) || new Set(cs.map((x) => x.cause)).size !== cs.length) return null;
   const de = (/** @type {string} */ c) => cs.find((x) => x.cause === c), avant = nuitsAvant(r.famille, [v.plateformes, v.autre_profil].flatMap((p) => liste(champDe(p, 'familles')).filter(objet))), com = de('commission-facture'), cr = de('credits-sans-versement');
   if (!avant || (de('nuits-avant') || { montant: 0 }).montant !== avant.montant) return null;
   if (com && (!String(r.famille).startsWith('booking') || Math.abs(com.montant) > com.nombre)) return null;
-  if (cr && (cr.montant > 0 || !liste(r.du_codes).includes('credits-sans-versement'))) return null;
+  if (cr ? cr.montant > 0 || !liste(r.du_codes).includes('credits-sans-versement') : liste(r.du_codes).includes('credits-sans-versement')) return null;
   return cs.reduce((t, x) => t + x.montant, 0) === r.ecart ? cs.map((x) => x.cause) : null;
 }
 /** compte d'une conciergerie refait depuis ses factures : { vu } en attente, { ecart } différent, null = pas comparable (règle lmnp-gerant-solde-papier)
@@ -287,7 +287,10 @@ function locationMeublee(v, cfg, R, an, comptes, non, ajouter) {
   for (const r of pf) {
     const s = champDe(r, 'du_statut'), e = champDe(r, 'ecart'), papiers = s === 'a-prouver' ? reservesPapier(r) : null, causes = s === 'lue' || papiers ? ecartExplique(r, v) : null;
     if (papiers) papiers.forEach((c) => ajouter(DU(c), 0)); else if (s !== 'lue') non('.plateformes.restes[].du_statut', 'somme due lue sur les papiers de la plateforme', s === undefined ? 'absent' : s === 'a-prouver' || s === 'inconnue' ? s : 'hors liste', 1);
-    if (e !== 0 && causes) causes.forEach((c) => ajouter(ECART(c), 0)); else if (e !== 0) non('.plateformes.restes[].ecart', 'vaut 0', e === undefined ? 'absent' : 'différent', 1);
+    if (causes && Number.isSafeInteger(e)) causes.forEach((c) => ajouter(ECART(c), 0));
+    else if (e !== 0) non('.plateformes.restes[].ecart', 'vaut 0', e === undefined ? 'absent' : 'différent', 1);
+    // écart nul : deux erreurs contraires peuvent s'annuler ; journal d'avant ce lot, sans causes : jugé comme avant
+    else if (papiers || champDe(r, 'ecart_causes') !== undefined) non('.plateformes.restes[].ecart', 'causes connues qui refont l\'écart', 'écart nul par compensation, causes non expliquées', 1);
   }
   non('.plateformes.restes[].egal', 'jamais faux', 'false', pf.filter((r) => r.egal === false).length);
   // autre intermédiaire : seul un gérant rapproché de ses comptes rendus est comparé au papier (lot intermediaires-papier-1, règle

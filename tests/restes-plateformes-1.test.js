@@ -95,6 +95,12 @@ test('Airbnb : crédits d\'un centime sans versement imprimé : cause de l\'éca
   const j = R(o('2031-01-02'), -1, 'airbnb'); assert.equal(j.ecart, -1); assert.equal(j.ecart_causes, null);
 });
 
+test('écart nul par compensation : crédit sans versement, commission contradictoire ou nuits d\'avant qui devraient rester au compte : non expliqué, compté', () => {
+  for (const [r, nom] of [[R({ factures: [FACT('b1', '2031-03', 10000, 1200)] }, 0), 'commission'], [R({ familles: NUITS(700) }, 0), 'nuits d\'avant'], [R({ banque: [CR('2031-03-14', 8500), CR('2031-08-02', 50000)] }, 0), 'crédit sans versement']]) { assert.deepEqual([r.ecart, r.ecart_causes], [0, null], nom); assert.equal(soldesDifferents([r]), 1, nom); } // inventé
+  // deux causes connues qui s'annulent : rangées, écart nul refait
+  const r = R({ factures: [FACT('b1', '2031-03', 10000, 1499)], familles: NUITS(1) }, 0); assert.deepEqual(r.ecart_causes, [{ cause: 'nuits-avant', montant: -1, nombre: 1 }, { cause: 'commission-facture', montant: 1, nombre: 1 }]); assert.equal(soldesDifferents([r]), 0); // inventé
+});
+
 test('nuits d\'avant : séjour partagé dont le versement est daté d\'avant l\'exercice : pas calculée ; net illisible aussi', () => {
   assert.deepEqual(nuitsAvant(BK, NUITS(700)), { montant: -700, nombre: 1 }); assert.equal(nuitsAvant(BK, NUITS(700, { raisons: [PART_PAYEE_AVANT] })), null); assert.equal(nuitsAvant(BK, NUITS('700')), null); // inventé
   assert.equal(R({ familles: NUITS(700, { raisons: [PART_PAYEE_AVANT] }) }, -700).ecart_causes, null); // inventé
@@ -178,7 +184,7 @@ test('juge : conciergerie à facture annuelle : solde = moins son total : en att
 
 const DU = { completude: 'liste des mois facturés', 'tirage-non-imprime': 'date de tirage de l\'export', 'credits-sans-bien': 'bien du crédit', 'credits-sans-versement': 'versement imprimé d\'un crédit reçu' };
 test('juge : somme due à prouver pour des papiers manquants : chacun en attente une fois, jamais validable ; versement en attente ou code absent : bloque', () => {
-  for (const [c, lib] of Object.entries(DU)) { const r = M(meuble({ du_statut: 'a-prouver', du_codes: [c] })); assert.deepEqual(dit(r), [], c); assert.deepEqual(attente(r).filter(([x]) => x !== AN_ATT[0]), [[`somme due par la plateforme, papier manquant : ${lib}`, 1, false]]); assert.equal(r.validable, false); }
+  for (const [c, lib] of Object.entries(DU)) { const cr = c === 'credits-sans-versement', r = M(meuble({ du_statut: 'a-prouver', du_codes: [c], ...(cr ? { solde: -1, ecart: -1, ecart_causes: [CV(-1)] } : {}) })); assert.deepEqual(dit(r), [], c); assert.deepEqual(attente(r).filter(([x]) => x !== AN_ATT[0] && !/^écart/.test(x)), [[`somme due par la plateforme, papier manquant : ${lib}`, 1, false]]); assert.equal(r.validable, false); }
   for (const du_codes of [['versement-en-attente'], ['completude', 'versement-en-attente'], ['completude', 'completude'], ['zorglub'], [], undefined, 'completude']) assert.ok(dit(M(meuble({ du_statut: 'a-prouver', du_codes }))).includes(STATUT), JSON.stringify(du_codes));
   assert.ok(dit(M(meuble({ du_statut: 'inconnue', du: null, ecart: null, du_codes: ['completude'], ecart_causes: null }))).includes('.plateformes.restes[].du_statut=inconnue(1)'), 'somme inconnue : bloque');
 });
@@ -191,6 +197,13 @@ test('juge : écart refait par ses causes : en attente, chacune une fois ; le ju
   const c = M(meuble(o([CV(-1)], -1, { du_codes: ['credits-sans-versement'] }))); assert.deepEqual(dit(c), []); assert.ok(attente(c).some(([x]) => x === 'écart du compte de la plateforme, expliqué, à prouver : crédits sans versement imprimé')); assert.equal(c.validable, false);
   const non = { 'un centime de plus': o([NA(-700)], -701), 'nuits rangées différentes, compensées': o([NA(-699), CO(-1)], -700), 'nuits non dites': o([CO(-1)], -1), 'cause inconnue': o([NA(-700), { cause: 'zorglub', montant: -1, nombre: 1 }], -701), 'montant non entier': o([NA(-700), CO('-1')], -701), 'cause en double': o([NA(-350), NA(-350)], -700), 'écart rangé faux': o([NA(-700)], -700, { solde: -701 }), 'commission à deux centimes pour un séjour': o([NA(-700), CO(-2)], -702), 'crédit sans son code': o([NA(-700), CV(-1)], -701), 'causes absentes': o(undefined, -700), 'causes nulles': o(null, -700) }; // inventé
   for (const [nom, x] of Object.entries(non)) assert.ok(dit(M(meuble(x, ANNUELLE(), -4400, f))).includes(ECART), nom); // inventé
+});
+
+test('juge : écart nul par compensation : bloque ; causes connues qui s\'annulent : en attente', () => {
+  const o = (ecart_causes) => ({ solde: 0, ecart: 0, ecart_causes, du_statut: 'a-prouver', du_codes: ['completude'] }), f = (net) => ({ nuits_avant: [{ net }], raisons: [] }), NUL = '.plateformes.restes[].ecart=écart nul par compensation, causes non expliquées(1)';
+  assert.ok(dit(M(meuble(o(null)))).includes(NUL), 'causes non trouvées'); assert.ok(dit(M(meuble(o([]), ANNUELLE(), -4400, f(700)))).includes(NUL), 'nuits d\'avant non dites'); assert.ok(dit(M(meuble({ ecart_causes: null }))).includes(NUL), 'somme due lue'); // inventé
+  assert.ok(dit(M(meuble(o([CO(1)])))).includes(NUL), 'somme des causes différente de l\'écart');
+  const r = M(meuble(o([NA(-1), CO(1)]), ANNUELLE(), -4400, f(1))); assert.deepEqual(dit(r), []); assert.equal(attente(r).filter(([x]) => /^écart/.test(x)).length, 2); // inventé
 });
 
 test('juge : journal rangé avant ce lot, sans code ni cause : bloque comme avant', () => {
