@@ -255,7 +255,7 @@ test('c2c-15 : FCI et Chelsy, même liste : même objet et même étape 38 pour 
   assert.deepEqual(sorties[0], sorties[1]);
   const st = { [A]: ap(SCI('FEC 2026 non rangé')), [B]: ap('convention non rangée'), [C]: ap('lot suivant'), [D]: ok }; // inventé
   assert.deepEqual(compterEtape38(st, L, { comptes_a_prouver: {} }), compterEtape38(st, L, { comptes_a_prouver: {} }));
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-38');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-39');
   assert.ok(!src('compta/faits/liasse-entite.js').includes('liasse-attente'), 'aucune liste propre au calcul d\'une société');
 });
 
@@ -448,7 +448,7 @@ test('c2c-24 (liasse-attente-cases-2) : contexte lié illisible refusé au charg
   assert.throws(() => verifierAttente({ version: 'v', papiers: p, contextes: [{ id: 'C-X', textes: ['a'], papiers: ['P-A'] }] }), /papier/); // texte qui serait aussi un papier
 });
 
-test('c2c-qp (lot chelsy-notaire-ordre-2) : papier P-QP-CONTREPARTIE rendu par la vraie constante, segments fixes de la raison en contexte lié ; preuve du PV hors liste : bloquante', () => {
+test('c2c-qp (lot chelsy-notaire-ordre-2) : papier P-QP-CONTREPARTIE rendu par la vraie constante, segments fixes de la raison en contexte lié ; preuve du PV en contexte lié (lot chelsy-qp-preuve-pv-1) : en attente', () => {
   const P = LIASSE_ATTENTE.papiers.find((p) => p.id === 'P-QP-CONTREPARTIE');
   assert.ok(P && P.re.some((r) => r.test(PAPIER_QP_CONTREPARTIE)), 'motif ancré sur le segment exact');
   assert.ok(!P.re.some((r) => r.test(`${PAPIER_QP_CONTREPARTIE} x`)) && !P.re.some((r) => r.test(PAPIER_QP_CONTREPARTIE.slice(0, -1))), 'motif ancré, jamais large');
@@ -461,9 +461,10 @@ test('c2c-qp (lot chelsy-notaire-ordre-2) : papier P-QP-CONTREPARTIE rendu par l
   // raison fixe seule : en attente du papier nommé
   let r = e38({ [A]: ap(RAISON_QP_CONTREPARTIE), [B]: ok, [C]: ok, [D]: ok });
   assert.equal(etat(r, A), 'attente'); assert.deepEqual(papiersDe(r, A), ['P-QP-CONTREPARTIE']); somme(r);
-  // raison réelle des QP (od-fin.js) : suivie de la preuve du PV, segment hors liste : la case reste bloquante (fin : fait false)
+  // raison réelle des QP (od-fin.js) : suivie de la preuve du PV ; lot chelsy-qp-preuve-pv-1 : ce segment est le contexte lié C-QP-PREUVE-PV,
+  // la case passe en attente du papier nommé (pièges : tests/chelsy-qp-preuve-pv.test.js)
   r = e38({ [A]: ap(`${RAISON_QP_CONTREPARTIE} ; PV de l'AG du 2030-05-15 lu (fait enregistré, deux lectures, texte du PDF vérifié), signature vue (p. 2), statuts lus (p. 1) : exercice et montant prouvés (rattachement à la décision d'AG)`), [B]: ok, [C]: ok, [D]: ok }); // inventé
-  assert.equal(etat(r, A), 'bloquante'); assert.deepEqual(papiersDe(r, A), ['P-QP-CONTREPARTIE']);
+  assert.equal(etat(r, A), 'attente'); assert.deepEqual(papiersDe(r, A), ['P-QP-CONTREPARTIE']); assert.deepEqual(r.segments_hors_liste, []);
   // contexte sans le papier sur la même case : bloquant
   r = e38({ [A]: ap(segs.filter((x) => x !== PAPIER_QP_CONTREPARTIE).join(' ; ')), [B]: ok, [C]: ok, [D]: ok });
   assert.equal(etat(r, A), 'bloquante');

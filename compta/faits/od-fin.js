@@ -12,6 +12,52 @@ export const PAPIER_QP_CONTREPARTIE = 'à fournir : relevé du compte courant de
  * lot chelsy-notaire-ordre-2 : puis le papier attendu (segments : contrepartie ; papier ; règle ; produit seul prouvé) */
 export const RAISON_QP_CONTREPARTIE = `à prouver : contrepartie du produit au compte courant, sans paiement en banque ; ${PAPIER_QP_CONTREPARTIE} ; l'écriture reste « à prouver » tant que sa contrepartie l'est (règle chelsy-qp-sci-decision-ag) ; produit seul prouvé`;
 
+/** lot chelsy-qp-preuve-pv-1 : segment « preuve du PV » de la raison d'une quote-part prouvée par le PV de l'AG de la SCI ; SEULE
+ * construction de ce texte (preuvePvSci l'utilise, lirePreuvePv le reconnaît en le reconstruisant). @param {string} date @param {string} signature
+ * @param {string} statuts */
+export function segmentPreuvePv(date, signature, statuts) {
+  return `PV de l'AG du ${date} lu (fait enregistré, deux lectures, texte du PDF vérifié), signature vue (${signature}), statuts lus (${statuts}) : exercice et montant prouvés (rattachement à la décision d'AG)`;
+}
+/** lot chelsy-qp-preuve-pv-1 (avis M2) : date AAAA-MM-JJ réelle, par aller-retour (refuse 2025-02-30 et 2025-04-31, que Date.parse accepte)
+ * @param {unknown} d */
+export function dateIsoStricte(d) {
+  if (typeof d !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(d)) return false;
+  const t = Date.parse(`${d}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+}
+const SOURCE_PV_MAX = 300;
+/** source citée dans la preuve du PV : non vide, sans blanc autour, bornée, parenthèses et guillemets équilibrés (profondeur jamais
+ * négative, finie à 0) @param {string} s */
+function sourcePvOk(s) {
+  if (!s || s !== s.trim() || s.length > SOURCE_PV_MAX) return false;
+  let p = 0, g = 0;
+  for (const ch of s) {
+    if (ch === '(') p++; else if (ch === ')') p--; else if (ch === '«') g++; else if (ch === '»') g--;
+    if (p < 0 || g < 0) return false;
+  }
+  return p === 0 && g === 0;
+}
+/**
+ * lot chelsy-qp-preuve-pv-1 (avis M3) : reconnaît un segment rendu par segmentPreuvePv : préfixe et fin exacts, une SEULE décomposition en
+ * date + deux sources (sinon null), date stricte, sources bornées et équilibrées, et texte reconstruit par segmentPreuvePv égal au segment.
+ * @param {unknown} seg @returns {{ date: string, signature: string, statuts: string } | null}
+ */
+export function lirePreuvePv(seg) {
+  if (typeof seg !== 'string') return null;
+  const M = '\u0000';
+  const [a, b, c, d] = segmentPreuvePv(M, M, M).split(M);
+  if (seg.length < a.length + d.length || !seg.startsWith(a) || !seg.endsWith(d)) return null;
+  const milieu = seg.slice(a.length, seg.length - d.length);
+  /** @type {{ date: string, signature: string, statuts: string }[]} */ const decs = [];
+  for (let i = milieu.indexOf(b); i >= 0; i = milieu.indexOf(b, i + 1)) {
+    for (let j = milieu.indexOf(c, i + b.length); j >= 0; j = milieu.indexOf(c, j + 1)) decs.push({ date: milieu.slice(0, i), signature: milieu.slice(i + b.length, j), statuts: milieu.slice(j + c.length) });
+  }
+  if (decs.length !== 1) return null;
+  const x = decs[0];
+  if (!dateIsoStricte(x.date) || !sourcePvOk(x.signature) || !sourcePvOk(x.statuts)) return null;
+  return segmentPreuvePv(x.date, x.signature, x.statuts) === seg ? x : null;
+}
+
 const jour = (/** @type {string} */ d) => Date.parse(`${d}T12:00:00Z`) / 864e5;
 const dateOk = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(jour(d));
 
@@ -268,5 +314,5 @@ export function preuvePvSci({ an, s, x, qp, pvSci, entite, fecN1, alternatives, 
   if (doublon) return non('montant égal (± 1 €) déjà passé au FEC N-1 : doublon possible');
   const reserve = typeof c.reserve === 'string' && c.reserve.trim() ? ` ; réserve : ${c.reserve.trim()}` : '';
   const limite = f.limite ? ` ; limite de la lecture : ${f.limite}` : '';
-  return { ok: true, date: v.date_decision, raison: `PV de l'AG du ${v.date_decision} lu (fait enregistré, deux lectures, texte du PDF vérifié), signature vue (${c.source.trim()}), statuts lus (${st.source.trim()}) : exercice et montant prouvés (rattachement à la décision d'AG)${reserve}${limite}` };
+  return { ok: true, date: v.date_decision, raison: `${segmentPreuvePv(v.date_decision, c.source.trim(), st.source.trim())}${reserve}${limite}` };
 }
