@@ -26,6 +26,18 @@ const CONFIG = req('../../config/journal-entites.json');
 
 export const VERSION_JOURNAL = 'journal-1';
 const PROUVES = new Set(['prouve', 'reliee']);
+/** jambe prouvée au sens du moteur commun (relevé ou pièce reliée) ; lot grand-livre-entite-1 : seule règle, lue aussi par le grand livre @param {any} y */
+export const prouvee = (y) => PROUVES.has(y.statut);
+/**
+ * Lot grand-livre-entite-1 : SEULE fonction de solde. Cumul d'une jambe sur un compte (ou un tiers) : débit, crédit, solde = débit − crédit,
+ * en centimes. Appelée par la balance et les auxiliaires ci-dessous, et par compta/faits/grand-livre.js pour le solde après chaque ligne.
+ * @template {{ debit: number, credit: number, solde: number }} T
+ * @param {T} b @param {{ debit: number, credit: number }} y @returns {T}
+ */
+export function cumuler(b, y) {
+  b.debit += y.debit; b.credit += y.credit; b.solde = b.debit - b.credit;
+  return b;
+}
 
 /** configuration d'une entité (null si absente) @param {string} entite */
 export const journalDe = (entite) => CONFIG.entites[entite] || null;
@@ -137,13 +149,11 @@ export function construireJournal({ an, cfg, lignes = [], ouvertures = [], od = 
   /** @type {Record<string, any>} */ const balance = {};
   /** @type {Record<string, Record<string, any>>} */ const auxiliaires = {};
   for (const e of ecritures) for (const y of e.lignes) {
-    const b = balance[y.compte] || (balance[y.compte] = { debit: 0, credit: 0, solde: 0, statut: 'prouve', a_prouver: 0 });
-    b.debit += y.debit; b.credit += y.credit; b.solde = b.debit - b.credit;
-    if (!PROUVES.has(y.statut)) { b.statut = 'a-prouver'; b.a_prouver++; }
+    const b = cumuler(balance[y.compte] || (balance[y.compte] = { debit: 0, credit: 0, solde: 0, statut: 'prouve', a_prouver: 0 }), y);
+    if (!prouvee(y)) { b.statut = 'a-prouver'; b.a_prouver++; }
     if (y.aux) {
       const t = (auxiliaires[y.compte] || (auxiliaires[y.compte] = {}));
-      const a = t[y.aux] || (t[y.aux] = { lib: y.auxLib || null, debit: 0, credit: 0, solde: 0 });
-      a.debit += y.debit; a.credit += y.credit; a.solde = a.debit - a.credit;
+      cumuler(t[y.aux] || (t[y.aux] = { lib: y.auxLib || null, debit: 0, credit: 0, solde: 0 }), y);
     }
   }
   // contrôles
@@ -154,7 +164,7 @@ export function construireJournal({ an, cfg, lignes = [], ouvertures = [], od = 
     return { compte: id, num: numero, date: s.date, attendu: s.solde, journal, egal: journal === s.solde };
   });
   const vi = balance[cfg.virement_interne] ? balance[cfg.virement_interne].solde : 0;
-  const aProuver = ecritures.flatMap((e) => e.lignes.filter((/** @type {any} */ y) => !PROUVES.has(y.statut)).map((/** @type {any} */ y) => ({ num: e.num, source: e.source, compte: y.compte, montant: y.debit - y.credit, raison: y.raison })));
+  const aProuver = ecritures.flatMap((e) => e.lignes.filter((/** @type {any} */ y) => !prouvee(y)).map((/** @type {any} */ y) => ({ num: e.num, source: e.source, compte: y.compte, montant: y.debit - y.credit, raison: y.raison })));
   const nb = ecritures.filter((e) => e.origine === 'banque').length;
   const lignesBanque = { attendu: attendu ?? n, recues: n, ecritures: nb };
   const controles = {

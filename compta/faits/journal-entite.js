@@ -1005,8 +1005,8 @@ export function marquerAProuver(j, filtre, raison) {
 
 /** le plus faible de deux statuts de compte : « à prouver » (et tout statut inconnu), puis repris, puis prouvé (lot reprise-n1-2) @param {string} a @param {string} b */
 const pire = (a, b) => ([a, b].some((x) => x !== 'prouve' && x !== REPRIS) ? 'a-prouver' : a === REPRIS || b === REPRIS ? REPRIS : 'prouve');
-/** jambe ni prouvée ni reprise des comptes approuvés @param {any} y */
-const douteuse = (y) => !(y.statut === 'prouve' || y.statut === 'reliee' || y.statut === REPRIS);
+/** jambe ni prouvée ni reprise des comptes approuvés ; lot grand-livre-entite-1 : seul prédicat, lu aussi par le grand livre d'une société (compta/faits/grand-livre.js) @param {any} y */
+export const douteuse = (y) => !(y.statut === 'prouve' || y.statut === 'reliee' || y.statut === REPRIS);
 
 /** Statut des comptes de la balance et liste des jambes « à prouver », recomptés après un changement de statut. @param {any} j */
 function recompter(j) {
