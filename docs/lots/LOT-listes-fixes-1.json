@@ -1,0 +1,114 @@
+{
+  "lot": "listes-fixes-1",
+  "objet": "Listes fixes « non calculées » du journal LMNP : sujets déjà dits et bloquants ailleurs retirés, deux raisons toujours posées (avances des locations directes, factures non parvenues 408).",
+  "auteur": "Claude (fil « Refaire l'appli compta de zéro »)",
+  "relecteur": "agent abb97624a4004f3bf",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "217a96800f43ccd88eca2c0b0199b7b2195dd545",
+  "relu": "1fdb0c350578de77ec66f9f561698ad7da2341fa",
+  "rapport": "docs/lots/LOT-listes-fixes-1-relecture.md",
+  "rapport_sha256": "828295f2b9bc500ae84596050c71d860a29a99950b18345ad1098e027d14c996",
+  "refus": [],
+  "regles_comptables": "aucune : aucune écriture ni aucun montant ne change ; seules les listes de sujets non calculés et deux raisons de familles (déjà incomplètes) changent.",
+  "regles_en_attente": [],
+  "sans_test": "",
+  "tests_retires": "aucun ; tests mis à jour par ajout de la nouvelle raison ou de la nouvelle liste exacte : tests/b9-transit-avance-1.test.js, compta-lotA77c, compta-lotA77g, compta-lotA77h, compta-lotA77n (versions), sejour-compte-bien (version) ; preuve de chaque sujet déplacée dans tests/listes-fixes-1.test.js",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 77, point 3 (ordre du fil « Planifier la livraison », 28/12 6 h 17 UTC) : « familles fin-d'année et plateformes « non calculées » qui ont tout pour être calculées ».",
+        "fait": false,
+        "raison": "Fait pour la part « sujets déjà dits » : fin_annee.non_calculees vide, plateformes réduite à 2 entrées (tests/listes-fixes-1.test.js). Reste non calculé, donc raison permanente des plateformes gardée : honoraires de la conciergerie à facture annuelle et facture Booking du mois (lots suivants conciergerie-annuelle-1, booking-ouverture-1) ; écriture d'extourne du 487 d'ouverture (lot extourne-487-1)."
+      },
+      {
+        "demande": "Rien n'est deviné ; un papier manquant reste « à prouver », jamais « néant » ; aucune limite cachée : ce qui n'est pas calculé reste dit et bloque le journal.",
+        "fait": true,
+        "preuve": "tests/listes-fixes-1.test.js : chaque sujet retiré a sa raison bloquante (gardes) ; deux raisons nouvelles toujours posées ; aucune famille améliorée ; juge refuse toujours (test 4)."
+      },
+      {
+        "demande": "Un lot par point, fiche jugée avant le code ; ce lot-ci retire seulement des deux listes fixes les entrées déjà dites par une famille ou une raison qui bloque déjà, ou hors exercice par nature ; les entrées calculables (conciergerie à facture annuelle, partage par nuits Booking, écriture d'extourne du 487) iront chacune dans un lot suivant.",
+        "fait": true,
+        "preuve": "Fiche jugée « pro » avant le code (agent a01f156b6d43dbf7f), commitée seule 8e9b2eed ; ce lot ne calcule rien de nouveau ; trois lots suivants nommés."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Journal LMNP 2025 rangé (passage de la nuit du 28/12) : 8 entrées en fin d'année, 3 en plateformes, deux raisons permanentes au juge",
+        "fait": true,
+        "preuve": "tests/listes-fixes-1.test.js « versions montées… » : fin_annee.non_calculees [] pour toute entrée, NON_CALCULEES des plateformes = 2 entrées (conciergerie annuelle, facture Booking du mois) ; « le juge refuse toujours… » : jugerJournal donne .fin_annee.familles[].etat=incomplete et plus aucune raison .fin_annee.non_calculees. Raison permanente des plateformes gardée (liste non vide). Vrai journal LMNP 2025 : à lire après mise en ligne (controle_en_ligne)."
+      },
+      {
+        "cas": "Bien à usage mixte (partie privée) dont la dotation est passée « à prouver »",
+        "fait": true,
+        "preuve": "tests/a7-part-privee-1.test.js:15-18 (réussi) : famille part-privee incomplete, amortissement-non-reparti toujours posé ; garde de tests/listes-fixes-1.test.js sur part-privee-controle.js (Set initial) ; liste de fin d'année vide ; journal refusé (famille incomplete = B)."
+      },
+      {
+        "cas": "Gérant avec compte rendu annuel : impayés et avances au 31/12 non constatés",
+        "fait": true,
+        "preuve": "tests/listes-fixes-1.test.js « chaque sujet retiré… » : texte « impayés (411) et avances (487) au 31/12 non constatés » posé sans condition dans journal-gerants.js, gerants-incompletes = B dans forme-journaux.json ; liste vide."
+      },
+      {
+        "cas": "À-nouveau inventé au 487 (produit constaté d'avance d'ouverture) non extourné",
+        "fait": false,
+        "raison": "Prouvé par une garde sur le texte (estDette /^(4|…)/, journal-lmnp.js:86) et non par un journal inventé ; tests/compta-lotA77g1.test.js:175-182 (408, 401) en échec d'environnement en local avant comme après le lot : à voir vert en recette (MOYEN de la relecture)."
+      },
+      {
+        "cas": "Exercice sans bien mixte, sans gérant, sans à-nouveau de classe 4 (autre personne)",
+        "fait": true,
+        "preuve": "tests/listes-fixes-1.test.js « les deux raisons nouvelles… » cas « absente » (aucune donnée) : familles sans sujet absentes, liste vide, produits-constates-avance et dettes-fournisseurs jamais complete grâce aux deux raisons toujours posées ; le juge refuse (test 4)."
+      },
+      {
+        "cas": "Échéance de prêt dont l'assurance n'est pas séparée sur le tableau",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js (réussi) : échéance non partagée refusée ; echeances-de-pret-incompletes = B (garde de tests/listes-fixes-1.test.js) ; entrée retirée."
+      },
+      {
+        "cas": "Contrôle des avances absent (calcul d'avant le lot b9, famille produits-constates-avance « absente »)",
+        "fait": true,
+        "preuve": "tests/listes-fixes-1.test.js cas « absente » : produits-constates-avance état absente gardé, raison avances-locations-directes-non-controlees présente ; liste fin d'année vide."
+      },
+      {
+        "cas": "Facture de commissions Airbnb sans TVA",
+        "fait": true,
+        "preuve": "tests/compta-lot-tva-commissions-1.test.js (réussi) : tva-commissions-incompletes publié ; = B (garde de tests/listes-fixes-1.test.js) ; tests/compta-lotA77h.test.js : liste des plateformes sans TVA."
+      },
+      {
+        "cas": "Séjour Booking commencé le 30/12 et compris dans la facture de janvier",
+        "fait": true,
+        "preuve": "tests/listes-fixes-1.test.js et tests/compta-lotA77h.test.js : l'entrée « partage par nuits : ni pour une facture Booking du mois… » reste dans NON_CALCULEES ; .plateformes.non_calculees reste non vide donc raison permanente."
+      },
+      {
+        "cas": "Module fin d'année en erreur (exception)",
+        "fait": true,
+        "preuve": "tests/listes-fixes-1.test.js : ecrituresFinAnnee({ an: 'x' }) rend { erreur } sans liste ; chemin d'erreur inchangé (journal-fin-annee.js, try/catch)."
+      },
+      {
+        "cas": "Dettes illisibles (famille dettes-fournisseurs « refusee »)",
+        "fait": true,
+        "preuve": "tests/listes-fixes-1.test.js cas « refusee (illisible) » : dettes a_part illisible → état refusee gardé, raison factures-non-parvenues-408-non-calculees présente ; juge B."
+      },
+      {
+        "cas": "Dettes du 401 toutes prouvées (aucune pièce à part, aucune facture de l'année suivante)",
+        "fait": true,
+        "preuve": "tests/listes-fixes-1.test.js cas « calculée » : dettes sans pièce à part ni facture suivante → dettes-fournisseurs incomplete, raison 408 présente (plus « total provisoire »), jamais complete."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/listes-fixes-1.test.js cas « refusee (illisible) » : famille refusee gardée, raisons posées, jamais complete.",
+      "service_sature": "sans objet : fonctions pures sur des données rangées, aucun appel réseau ajouté.",
+      "donnee_absente": "tests/listes-fixes-1.test.js cas « absente » : familles absentes gardées avec les deux raisons, liste vide, juge refuse."
+    },
+    "preuve_de_fin": [
+      {
+        "point": "Tests verts (tests/listes-fixes-1.test.js et tests voisins sans échec nouveau) ; après mise en ligne et passage LMNP 2025 : base-journal-lmnp:2025 › fin_annee.non_calculees vide, plateformes.non_calculees = 2 entrées, famille produits-constates-avance avec la raison avances-locations-directes-non-controlees, aucune famille ou raison qui bloquait avant n'a disparu (comparaison des codes avant/après), raison PERM « .fin_annee.non_calculees » absente du juge.",
+        "fait": false,
+        "raison": "Partie tests faite (4/4, 67 fichiers voisins : mêmes échecs d'environnement avant et après) ; partie en ligne après mise en ligne et passage LMNP 2025 (controle_en_ligne)."
+      }
+    ],
+    "reste": "MOYEN : gardes sur le texte du code plutôt que journaux inventés pour part privée, gérants, 487 d'ouverture. FAIBLE : commentaire de tête de journal-fin-annee.js et « pourquoi » de forme-journaux.json à remettre à jour au prochain lot qui touche ces fichiers ; sujets dits seulement si la configuration est remplie (gérants, part_privee.biens). Lots suivants : conciergerie-annuelle-1, booking-ouverture-1, extourne-487-1 ; question groupée à Franck pour le 408 (date d'arrêté), baux ou impayés des gérants, séjours directs, part privée.",
+    "tests": "TZ=Europe/Paris node --test tests/listes-fixes-1.test.js (4/4) et 6 fichiers mis à jour (0 échec) ; 67 fichiers de tests qui touchent ces modules : ensembles d'échecs identiques avant et après le lot (échecs d'environnement d'A77d, A77g1).",
+    "retour_arriere": "git revert du lot : listes et versions d'avant, journal recalculé au passage LMNP suivant.",
+    "controle_en_ligne": "Après mise en ligne et passage LMNP 2025 (lecture seule, SQL) : base-journal-lmnp:2025 › fin_annee.non_calculees = [], plateformes.non_calculees = 2 entrées, familles produits-constates-avance et dettes-fournisseurs avec leurs nouvelles raisons, toutes les autres familles et raisons d'avant présentes (comparer les codes), raison « .fin_annee.non_calculees » absente du juge."
+  }
+}

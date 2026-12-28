@@ -1,0 +1,7 @@
+Verdict : pro
+
+Lot listes-fixes-1 (28/12/2026, étape 77 point 3). Base 217a96800f43ccd88eca2c0b0199b7b2195dd545, relu 1fdb0c350578de77ec66f9f561698ad7da2341fa.
+
+Relecteur (agent abb97624a4004f3bf, indépendant, ni auteur ni relecteur de la fiche) : « pro », 0 GRAVE. Vérifié : chaque sujet retiré des listes fixes reste dit et bloquant (part privée amortissement-non-reparti ; gérants 411/487 sans condition ; 487 d'ouverture par la règle classe 4, l'extourne ne soldant que le 408 ; échéances de prêt ; TVA des commissions ; séjours à cheval par produits-constates-avance ; liasse absente ou fin d'année en erreur) ; les deux raisons ajoutées sont posées dans les quatre états de famille sans jamais en améliorer un, aucune écriture ne change ; aucun écran ni robot ne lit non_calculees ; versions dans VERSIONS ; tests existants gardent leurs comparaisons exactes avec la raison ajoutée ; ordre fiche, tests, code respecté ; aucun montant réel.
+MOYEN : 1) gardes sur le texte du code au lieu d'un journal inventé pour part privée, gérants, 487 d'ouverture (écart écrit dans la fin) ; 2) essais cas 4 cite tests/compta-lotA77g1.test.js:175-182, en échec d'environnement en local avant comme après le lot (à voir vert en recette, écrit dans la fin).
+FAIBLE : commentaire de tête de journal-fin-annee.js et « pourquoi » de forme-journaux.json décrivent une liste désormais vide ; sujets dits seulement si la configuration est remplie (gérants, part_privee.biens) ; fusion avec attente-raisons-1 à vérifier.
