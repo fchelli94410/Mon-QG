@@ -18,6 +18,7 @@ import { createRequire } from 'node:module';
 
 const req = createRequire(import.meta.url);
 const DEP = req('../config/liasse-dependances.json');
+const CADRE_C = Object.keys(req('../config/liasse-cadre-c.json').cases).map((k) => `2065|${k}`); // lot is-cadre-c-1 : reprises de cases sans compte, ou options
 export const REGLE_CASES = '« juste » = une pièce ET une ligne de banque pour chaque écriture de la case ; « sans banque par nature » = écriture sans ligne de banque par nature (intérêts courus, extourne, inventaire : calcul ; à-nouveau repris de la clôture de l\'an dernier, lue dans le FEC de l\'exercice précédent ; affectation du résultat prouvée par le procès-verbal), comptée à part, jamais juste ; « à 0 sans écriture » comptée à part ; le reste à prouver, avec sa raison';
 
 /** sorte d'erreur → [statut HTTP, phrase montrée à l'utilisateur] */
@@ -73,7 +74,7 @@ export function raisonsSimples(raisons) {
 
 /** cases dont une part ne vient d'aucun compte (corrections fiscales, résultat fiscal), et les totaux qui en dépendent */
 export function casesSansCompte() {
-  const sans = new Set([...Object.keys(DEP.corrections || {}), ...Object.keys(DEP.resultat_fiscal || {})].filter((k) => !k.startsWith('_')));
+  const sans = new Set([...Object.keys(DEP.corrections || {}), ...Object.keys(DEP.resultat_fiscal || {}), ...CADRE_C].filter((k) => !k.startsWith('_')));
   const formules = [...Object.entries(DEP.totaux || {}), ...Object.entries(DEP.resultat_fiscal || {})].filter(([k]) => !k.startsWith('_'));
   for (let change = true; change;) {
     change = false;

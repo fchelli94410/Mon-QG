@@ -3,10 +3,12 @@
 import { FISCALITE } from './_config.js';
 
 // Impôt sur les sociétés : 15 % jusqu'à 42 500 € de bénéfice (PME), 25 % au-delà
-export function impotSocietes(resultatFiscal) {
+// lot is-cadre-c-1 : plafond facultatif (ramené à la durée de l'exercice ; 0 = conditions du taux réduit non remplies, tout au taux normal)
+/** @param {number} resultatFiscal @param {{ plafond?: number }} [o] */
+export function impotSocietes(resultatFiscal, { plafond } = {}) {
   const t = FISCALITE.impotSocietes; // config/fiscalite.json
-  const r = Math.max(0, Math.round(resultatFiscal));
-  return Math.round(Math.min(r, t.plafondTauxReduit) * t.tauxReduit + Math.max(0, r - t.plafondTauxReduit) * t.tauxNormal);
+  const r = Math.max(0, Math.round(resultatFiscal)), p = plafond === undefined ? t.plafondTauxReduit : plafond;
+  return Math.round(Math.min(r, p) * t.tauxReduit + Math.max(0, r - p) * t.tauxNormal);
 }
 
 // 04/12 (audit B1/B2) : report des pertes (déficits) d'impôt sur les sociétés, commun à FCI et Chelsy.

@@ -1,0 +1,110 @@
+{
+ "lot": "pme-ca-libere-1",
+ "objet": "Taux réduit de l'impôt sur les sociétés : chiffre d'affaires, durée et capital libéré",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent a323da395f4d4425c",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "54cc0e34d5209a0cf4335751867454fc07cb495b",
+ "relu": "4f76be1c085074c90a3da66f186389f06560cc41",
+ "rapport": "docs/lots/LOT-pme-ca-libere-1-relecture.md",
+ "rapport_sha256": "a0eb298cd649474615ece2331bdc51afb30113794809ac08e9844aa62e2cff40",
+ "refus": [],
+ "regles_comptables": [
+  "pme-ca-libere"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Reprendre le lot « chiffre d'affaires et groupe » du taux réduit de l'impôt, deux fois refusé, chaque raison des refus traitée",
+    "fait": true,
+    "preuve": "compta/faits/pme.js ; huit raisons traitées une par une dans la fiche de lancement ; tests/pme-ca-libere.test.js, 14 tests verts"
+   },
+   {
+    "demande": "Capital libéré : trouver si la pièce manque ou si c'est le branchement, et corriger",
+    "fait": true,
+    "preuve": "Constat en base : pièce lue, branchement en cause (solde repris) ; corrigé, tests/pme-ca-libere.test.js, pme-ca-1, 8, 9 et 10"
+   },
+   {
+    "demande": "Ce qui n'est pas prouvé reste « à prouver » avec le nom de la pièce qui manque",
+    "fait": true,
+    "preuve": "tests/pme-ca-libere.test.js, pme-ca-2, 5, 6, 11 : à prouver avec la pièce nommée"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Société A : attestation et statuts rangés, capital et case 120 repris des comptes N-1, ventes, services et autres produits justes à 0",
+    "fait": true,
+    "preuve": "états réels de 2025 lus en base par petites requêtes, sans rien écrire : pièces lues et concordantes, capital égal au centime, aucun mouvement ni compte de capital non versé, quatre cases justes à 0 ; tests/pme-ca-libere.test.js : pme-ca-1, pme-ca-13, verts"
+   },
+   {
+    "cas": "Société B : attestation et statuts non rangés, produits à prouver",
+    "fait": true,
+    "preuve": "états réels de 2025 lus en base par petites requêtes, sans rien écrire : pièces non rangées, quatre cases à prouver ; tests/pme-ca-libere.test.js : pme-ca-2, verts"
+   },
+   {
+    "cas": "Chiffre d'affaires au seuil exact ; un centime au-dessus",
+    "fait": true,
+    "preuve": "tests/pme-ca-libere.test.js : pme-ca-3, pme-ca-14, verts"
+   },
+   {
+    "cas": "Ventes sous le seuil mais au-dessus avec les autres produits",
+    "fait": true,
+    "preuve": "tests/pme-ca-libere.test.js : pme-ca-4, verts"
+   },
+   {
+    "cas": "Une des quatre cases à prouver, reprise, en écart ou illisible ; une case négative",
+    "fait": true,
+    "preuve": "tests/pme-ca-libere.test.js : pme-ca-5, verts"
+   },
+   {
+    "cas": "Durée non lue : statuts sans année civile, pas d'à-nouveaux, attestation absente",
+    "fait": true,
+    "preuve": "tests/pme-ca-libere.test.js : pme-ca-2, pme-ca-6, verts"
+   },
+   {
+    "cas": "Exercice hors des années vérifiées du réglage",
+    "fait": true,
+    "preuve": "tests/pme-ca-libere.test.js : pme-ca-7, verts"
+   },
+   {
+    "cas": "Capital repris différent de l'attestation d'un euro ou d'un centime",
+    "fait": true,
+    "preuve": "tests/pme-ca-libere.test.js : pme-ca-8, verts"
+   },
+   {
+    "cas": "Mouvement de l'exercice sur un compte de capital, même tout prouvé",
+    "fait": true,
+    "preuve": "tests/pme-ca-libere.test.js : pme-ca-9, verts"
+   },
+   {
+    "cas": "Compte de capital non appelé ou non versé repris des comptes N-1, solde nul ou non",
+    "fait": true,
+    "preuve": "tests/pme-ca-libere.test.js : pme-ca-10, verts"
+   },
+   {
+    "cas": "Tout est lu, aucun titre au journal",
+    "fait": true,
+    "preuve": "tests/pme-ca-libere.test.js : pme-ca-11, verts"
+   },
+   {
+    "cas": "Durée lue transmise au cadre C, bénéfice positif, groupe à prouver",
+    "fait": true,
+    "preuve": "tests/pme-ca-libere.test.js : pme-ca-12, pme-ca-13, verts"
+   },
+   {
+    "cas": "Chiffre d'affaires non rempli, bénéfice positif",
+    "fait": true,
+    "preuve": "tests/pme-ca-libere.test.js : pme-ca-12, verts"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/pme-ca-libere.test.js, pme-ca-2 et pme-ca-5 (pièces ou cases illisibles : à prouver)",
+   "service_sature": "Aucun appel réseau ajouté ; rangement de la liasse inchangé, tests/chelsy-c2-fg1b1.test.js, FG1b1-8",
+   "donnee_absente": "tests/pme-ca-libere.test.js, pme-ca-2, 5 et 7 ; seuil absent = erreur qui nomme la règle (api/_fiscalite.js)"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot, puis un Classement 2025 des deux sociétés",
+  "controle_en_ligne": "Après la mise en ligne et le prochain Classement 2025, sans rien modifier : jeu liasse-appli en version 28 ; société dont les pièces sont rangées : chiffre d'affaires, capital libéré et détention « lue », durée de 12 mois, groupe à prouver avec la pièce nommée ; l'autre société : à prouver, pièces nommées ; aucune case ni écriture d'impôt nouvelle."
+ }
+}

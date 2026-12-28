@@ -35,7 +35,7 @@ const NAF = ['020', '022', '023', '024', '026', '160', '186', '117', '128', '133
 // règle refusée : 128 reste juste par le journal (aucun compte 72, zéro prouvé), les autres cases gardent leur statut
 const NAFR = NAF.filter((id) => id !== '2033-E|128');
 
-test('Z-VERSION : liasse-entite-27', () => assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-27'));
+test('Z-VERSION : liasse-entite-30', () => assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-30'));
 
 test('Z-259 : aucun compte 14, 687 ni 787 au journal complet : 2033-B 259 juste à 0 ; plaquette 0 = concordance ; un seul compte = à prouver', () => {
   const c = run(journal([OUV, banque('622600', 1000, 0)]));
