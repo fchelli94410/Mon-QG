@@ -226,6 +226,14 @@ test('schéma fermé : champ en trop, état inconnu, « absent » sur un dossier
   const cause = c(); arles(cause).incomplets = [{ sous: '4 - Impôts', cause: 'autre' }]; assert.equal(controlerRechercheImmo(cause, CFG), false);
   const mots = c(); mots.mots = 'mots-0'; assert.equal(controlerRechercheImmo(mots, CFG), false);
   const double = c(); double.biens.push(double.biens[0]); assert.equal(controlerRechercheImmo(double, CFG), false);
+  // relecture du lot (MOYEN 2) : faux « absent-des-dossiers » forgés
+  const forge = c(); arles(forge).achat = ['bidon']; arles(forge).incomplets = [{ sous: ACHAT, cause: 'erreur' }]; arles(forge).types[0] = { type: 'acte', etat: 'non-cherche', ids: [] }; arles(forge).types[1] = { type: 'decompte-notaire', etat: 'absent-des-dossiers', ids: [] }; assert.equal(controlerRechercheImmo(forge, CFG), false, 'achat forgé');
+  const inconnu2 = c(); inconnu2.biens.push({ bien: 'Inconnu', achat: [ACHAT], incomplets: [], types: [{ type: 'acte', etat: 'absent-des-dossiers', ids: [] }, { type: 'decompte-notaire', etat: 'absent-des-dossiers', ids: [] }] }); assert.equal(controlerRechercheImmo(inconnu2, CFG), false, 'bien hors configuration');
+  const nfd = c(); arles(nfd).incomplets = [{ sous: ACHAT.normalize('NFD'), cause: 'erreur' }]; assert.equal(controlerRechercheImmo(nfd, CFG), false, 'sous-dossier en NFD');
+  const deux = c(); deux.biens.push({ ...JSON.parse(JSON.stringify(arles(deux))), bien: 'Montévrain'.normalize('NFD') }); assert.equal(controlerRechercheImmo(deux, CFG), false, 'même bien en NFD');
+  const vide = c(); vide.biens = []; assert.equal(controlerRechercheImmo(vide, CFG), false, 'liste vide');
+  // cause inconnue venue de la liste : comptée incomplète, jamais ignorée
+  assert.equal(etat(R(LP([], [{ bien: 'Arles', sous: ACHAT, cause: 'autre' }])), 'Arles', 'decompte-notaire').etat, 'non-cherche');
 });
 
 // ---------- serveur ----------
@@ -317,4 +325,13 @@ test('Copie « archive-<empreinte> » d\'un acte, écartée par la liste', async
   assert.equal(estCopieArchive(`archive-${'a'.repeat(64)}.pdf`), true);
   // dans le faux OneDrive de l'essai de la liste, la copie C1 est rangée à côté de l'acte A1 : elle n'est jamais rendue
   assert.match(readFileSync(new URL(import.meta.url), 'utf8'), /id: 'C1'/);
+});
+
+test('robot : la recherche part de classement.mjs après l\'étape des pièces, sous garde ; noms des dossiers LMNP = biens du plan', () => {
+  const s = readFileSync(new URL('../compta/preuves/classement.mjs', import.meta.url), 'utf8');
+  const i = s.indexOf('etapeRechercheImmo({'), e = s.indexOf('await etapePieces(');
+  assert.ok(e > 0 && i > e, 'après la liste des pièces');
+  assert.match(s.slice(i - 20, i), /try \{ await $/, 'une erreur ne change aucun jugement');
+  const d = new Set(INTER.piecesBiens.dossiers.map((/** @type {string} */ x) => x.normalize('NFC')));
+  for (const b of BIENS) assert.ok(d.has(b.normalize('NFC')), `dossier LMNP<aa> du bien ${b}`);
 });

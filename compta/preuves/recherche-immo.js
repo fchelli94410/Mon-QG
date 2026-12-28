@@ -47,7 +47,7 @@ export function construireRechercheImmo({ an, lp, config, autres, biens }) {
       const achat = siens.filter((x) => sous.includes(premier(x.chemin)));
       /** @type {{ sous: string, cause: string }[]} */ const incomplets = [];
       const noter = (/** @type {string} */ s, /** @type {string} */ cause) => { if (!incomplets.some((x) => x.sous === s && x.cause === cause)) incomplets.push({ sous: s, cause }); };
-      for (const x of lp.sousIncomplets || []) if (nfc(x.bien) === bien && CAUSES.includes(x.cause)) noter(nfc(x.sous), x.cause);
+      for (const x of lp.sousIncomplets || []) if (nfc(x.bien) === bien) noter(nfc(x.sous), CAUSES.includes(x.cause) ? x.cause : 'erreur'); // cause inconnue : comptée incomplète, jamais ignorée
       for (const x of achat) if ((config.archives || []).includes(ext(x.nom))) noter(premier(x.chemin), 'archive-non-ouverte');
       const types = config.types.map((/** @type {any} */ t) => {
         if (!configOk) return { type: t.id, etat: 'non-cherche', ids: [] };
@@ -66,11 +66,15 @@ const texte = (/** @type {any} */ s, max = 200) => typeof s === 'string' && s.le
 /** schéma fermé ; dernière barrière contre un faux « absent-des-dossiers » @param {any} v @param {any} config @returns {boolean} */
 export function controlerRechercheImmo(v, config) {
   if (!exact(v, ['v', 'an', 'mots', 'mails', 'biens']) || v.v !== VERSION_RECHERCHE_IMMO || !Number.isInteger(v.an) || v.an < 2000 || v.an > 2100) return false;
-  if (v.mots !== config?.version || v.mails !== 'non-fouilles' || !Array.isArray(v.biens) || v.biens.length > BIENS_MAX) return false;
+  if (v.mots !== config?.version || v.mails !== 'non-fouilles' || !Array.isArray(v.biens) || v.biens.length === 0 || v.biens.length > BIENS_MAX) return false;
+  // relecture du lot (MOYEN 2) : noms déjà en NFC ; sous-dossiers d'achat = ceux de la configuration du bien, ou aucun (tout « non-cherche »)
+  const enNfc = (/** @type {any} */ s) => typeof s === 'string' && s === s.normalize('NFC');
+  const achats = new Map(Object.entries(config.achat || {}).map(([b, l]) => [nfc(b), JSON.stringify(/** @type {string[]} */ (l).map(nfc))]));
   const ids = config.types.map((/** @type {any} */ t) => t.id);
   const bienOk = (/** @type {any} */ b) => {
     if (!exact(b, ['bien', 'achat', 'incomplets', 'types']) || !texte(b.bien, 100) || !Array.isArray(b.achat) || b.achat.length > 10 || !b.achat.every((/** @type {any} */ s) => texte(s))) return false;
-    if (!Array.isArray(b.incomplets) || b.incomplets.length > INCOMPLETS_MAX || !b.incomplets.every((/** @type {any} */ x) => exact(x, ['sous', 'cause']) && texte(x.sous) && CAUSES.includes(x.cause))) return false;
+    if (!enNfc(b.bien) || !b.achat.every(enNfc) || (b.achat.length > 0 && JSON.stringify(b.achat) !== achats.get(b.bien))) return false;
+    if (!Array.isArray(b.incomplets) || b.incomplets.length > INCOMPLETS_MAX || !b.incomplets.every((/** @type {any} */ x) => exact(x, ['sous', 'cause']) && texte(x.sous) && enNfc(x.sous) && CAUSES.includes(x.cause))) return false;
     if (!Array.isArray(b.types) || b.types.length !== ids.length) return false;
     return b.types.every((/** @type {any} */ t, /** @type {number} */ i) => {
       if (!exact(t, ['type', 'etat', 'ids']) || t.type !== ids[i] || !ETATS.includes(t.etat) || !Array.isArray(t.ids) || t.ids.length > IDS_MAX) return false;

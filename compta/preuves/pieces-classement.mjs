@@ -10,7 +10,6 @@ import { extDe, jugerPiecesJointes, lirePieceJointe, porteMontant } from './pj.j
 import { montantsDuMail, requetesMails } from '../../api/_compta_mails.js';
 import { causesNonRangement, cleFouille, cleLecture, clePJ, ID_ONEDRIVE, sha256 } from './cache-robot.js';
 import { construireRecherche, envoyerRecherche } from './recherche-papier.js';
-import { etapeRechercheImmo } from './recherche-immo.js';
 import { pieceCouverte } from './pages-vues.js';
 import { readFileSync } from 'node:fs';
 
@@ -53,8 +52,6 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
     for (const m of ecartsJugePieces({ lp, jp }, attendues.length)) log(`::error::juge des pièces : ${m}`);
     return { lp, jp, r: null };
   }
-  // lot recherche-immo-2 : papiers d'achat par bien (chemin et nom des fichiers listés, jamais ouverts) ; un échec ne change aucun jugement
-  const immo = await etapeRechercheImmo({ an, lp, appel, log, delais: delais.recherche });
   /** pièce d'un bien en parts de 3 Mo, vérifiée par l'empreinte de la pièce entière ; null si injoignable */
   const telecharger = async (/** @type {any} */ x) => {
     try {
@@ -317,7 +314,7 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
   log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${ocr} lues par OCR, ${vierges} page(s) blanche(s), ${vuesOeil} pièce(s) dont les pages non lues ont été vues à l'œil (constat rangé), ${vues ? (Number.isInteger(pv.refuses) ? pv.refuses : 0) : '?'} fait(s) refusé(s), ${r.sansTexte} encore sans texte, ${r.sansDate} sans date dans le nom, ${r.aPaiements} à factures datées dans le texte, ${injoignables} injoignables ou trop lourdes) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien, ${r.reliees.filter((/** @type {any} */ x) => x.par === 'facture' || x.par === 'somme').length} par les factures datées dans le texte, dont ${r.reliees.filter((/** @type {any} */ x) => x.hors > 0).length} avec une part hors bien lue sur l'en-tête des factures et ${r.reliees.filter((/** @type {any} */ x) => (x.par === 'facture' || x.par === 'somme') && x.hors === null).length} à en-tête non lu), ambiguës ${r.ambigues.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
   // action 14 : PDF à pages scannées, comparés ensuite par un second lecteur (compta/preuves/scans.mjs)
   const scans = [...lues, ...horsNomLus, ...autreAnneeLus].filter((y) => y.pdf && y.ocr);
-  return { lp, jp, r, scans, telecharger, recherche, immo, compte: { pieces: cp, pj: cj, fouilles: { enBase: fouillesEnBase, faites: aFaire.length, rangees: fouillesRangees } } };
+  return { lp, jp, r, scans, telecharger, recherche, compte: { pieces: cp, pj: cj, fouilles: { enBase: fouillesEnBase, faites: aFaire.length, rangees: fouillesRangees } } };
 }
 
 /**
