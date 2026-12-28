@@ -27,10 +27,10 @@ const fr = (/** @type {string} */ d) => d.split('-').reverse().join('/');
 const dateOuMois = (d) => dateOk(d) || dateOk(`${d}-01`);
 const operation = (/** @type {string} */ id) => id.replace(/#\d+$/, '');
 /** la remarque lue sur la pièce dit un règlement, ou un montant à payer autre que le total */
-const DIT_REGLE = /\b(?:payee?s?|reglee?s?|acquittee?s?|quittance|prelevee?s?|solde|acompte|paiements?|reglements?|net a (?:payer|prelever)|mensualites?|echeancier)\b/;
+const DIT_REGLE = /\b(?:payee?s?|payable|reglee?s?|debitee?s?|encaissee?s?|versements?|acquittee?s?|quittance|prelevee?s?|solde|acompte|paiements?|reglements?|net a (?:payer|prelever)|mensualites?|echeancier)\b/;
 /** échéance imprimée, écrite dans la remarque : « échéance 07/03/2031 », « à payer avant le 09/05/2031 » */
-const ECHEANCE = /(?:échéance|à payer(?: avant)?(?: le)?|avant le)\D{0,12}(\d\d)[./](\d\d)[./](\d{4})/gi;
-const DIT_ECHEANCE = /échéance|à payer|avant le/i;
+const ECHEANCE = /(?:[ée]ch[ée]ance|(?:à payer|payable)(?: avant)?(?: le)?|avant le)\D{0,12}(\d\d)[./](\d\d)[./](\d{4})/gi;
+const DIT_ECHEANCE = /[ée]ch[ée]ance|à payer|avant le/i;
 /** refus de joindre.js qui laissent la recherche ouverte ; tout autre refus est un doute, donc « à voir » */
 const SANS_PAIEMENT = ['aucune-ligne-au-montant', 'fenetre-au-dela-des-lignes', 'paiement-apres-fin-lignes'];
 
@@ -69,7 +69,8 @@ const jumelle = (p) => (net(p.vendeur) && dateOk(p.date) && Number.isInteger(p.m
 
 /**
  * Débits et crédits possibles : chaque ligne seule ; puis le total d'une opération répartie entre plusieurs biens (même opération, même date,
- * même libellé). Les achats d'un relevé de carte à débit différé partagent leur opération, pas leur libellé : jamais additionnés.
+ * même libellé). Les achats d'un relevé de carte à débit différé partagent leur opération : ceux de libellés différents ne sont jamais
+ * additionnés ; deux achats de même libellé le sont en plus de chaque ligne, ce qui ne peut donner qu'un « à voir ».
  * @param {any[]} lignes
  */
 function mouvements(lignes) {
@@ -146,8 +147,8 @@ export function facturesEtat({ an, pieces, bases, banques, plateformes = [], ali
     const ds = xs.map((/** @type {any} */ x) => x.date).sort(), fin = ds.at(-1), paye = -xs.reduce((/** @type {number} */ s, /** @type {any} */ x) => s + x.montant, 0);
     const paiement = { date: fin, montant: paye, lignes: v.lignes, regle: v.regle };
     if (annee(ds[0]) <= an && annee(fin) > an) return ['a-voir', 'a-cheval', 'paiements des deux côtés du 31 décembre', { paiement }];
-// crédit égal au total, ou à une seule de ses lignes (une échéance rejetée)
-    const retour = mvts.find((o) => o.montant > 0 && o.date <= plus(fin, APRES_J) && xs.some((/** @type {any} */ x) => x.compte === o.compte && x.date <= o.date && (o.montant === -x.montant || o.montant === paye)));
+// crédit égal au total, à une seule de ses lignes (échéance rejetée) ou à cette facture seule (paiement groupé remboursé en partie)
+    const retour = mvts.find((o) => o.montant > 0 && o.date <= plus(fin, APRES_J) && xs.some((/** @type {any} */ x) => x.compte === o.compte && x.date <= o.date && (o.montant === -x.montant || o.montant === paye || o.montant === p.montant)));
     if (retour) return ['a-voir', 'remboursement-possible', `crédit du même montant le ${fr(retour.date)} : paiement rejeté ou remboursé ?`, { paiement }];
     // le prélèvement imprimé fait foi (remise, mensualité) ; sinon le débit est comparé à la somme des factures qu'il paie
     if (!v.regle.startsWith('prelevement')) {
