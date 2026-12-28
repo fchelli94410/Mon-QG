@@ -64,3 +64,5 @@ Points vérifiés
 Remarques (aucune GRAVE)
 - FAIBLE : la ligne du lot virements dans PLAN-RECONSTRUCTION-AVANCEMENT.md dit « Journal LMNP version 24 » ; après fusion c'est 25.
 - FAIBLE : dans un worktree temporaire, 12 tests « branchés » de compta-lotA77g1 échouent (lecture-ratee), à l'identique sur les deux parents : cause d'environnement, pas la fusion. Le npm test complet du dépôt fait foi.
+
+Version relue en dernier (essais des fusions du soir) : 2d9b78c7224bb29764dc5e009fe38e8649710a28
