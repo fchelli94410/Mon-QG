@@ -1,21 +1,26 @@
 {
   "lot": "FCI-34-ecart-2",
   "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-34-ecart-2)",
-  "relecteur": "agent relecteur indépendant neuf, expert-comptable et développeur (relecture du code b5ae46f5 et des essais b7f412d0, 28/12/2026)",
+  "relecteur": "agent relecteur indépendant neuf (relecture de la chaîne c95cb29a..ed27316b, 28/12/2026) ; relectures du code : LOT-FCI-34-ecart-2-relecture-1.md (lot), -fusion-1.md (non, fiche de lancement retouchée), -fusion-2.md (fusion bc5bfbb8, pro)",
   "verdict": "pro",
   "graves": 0,
   "base": "c95cb29a2849259b8c3e87b8b719699f70684b6d",
-  "relu": "b7f412d0f75e82fae0a2cea21a1309d5f7ef5f31",
+  "relu": "ed27316b6bd3f0458a609b0141b19a3a0ff4b5ae",
   "rapport": "docs/lots/LOT-FCI-34-ecart-2-relecture.md",
-  "rapport_sha256": "0498d74e1ee0f7c126818322d4fd32c7f4d7b15df0a3b0219b4f208d93dbca9d",
+  "rapport_sha256": "de125c58bd1ace923e91aae8ebdf58b8a5c0b0f893dbe9af231c621b79507d60",
   "refus": [],
-  "regles_comptables": "aucune : le lot montre, pour chaque case, le montant déjà calculé, le montant déjà lu sur la plaquette et leur écart ; aucune règle de compte, d'arrondi ou de déduction ne change, aucun écart n'est accepté (rien dans compta/ecarts-acceptes.json), aucun statut ni chiffre de la liasse ne bouge (T13)",
+  "regles_comptables": [
+    "liasse-259-prefixes",
+    "liasse-125-loyer-piece",
+    "liasse-2033e-non-a-fournir",
+    "cases-sans-regle"
+  ],
   "fin": {
     "points": [
       {
         "demande": "Montre aussi, pour chaque case « à prouver », le montant calculé à côté du montant imprimé et l'écart, si ce n'est pas déjà le cas : c'est ce que le juge de l'étape 34 regardera.",
         "fait": true,
-        "preuve": "Chaque case du jeu (les 360, pas seulement les « à prouver ») porte le champ « comparaison » { calcule, calcule_exact, imprime, ecart, partiel, raison } en centimes, posé sur la case finale après toutes les passes (compta/faits/liasse-entite.js, liasse-entite-34) ; ecart = calcule − imprime signé, null avec sa raison quand un côté manque, aucun 0 créé ; recopié par api/_compta_liasse_entite.js et api/_compta_cases_prouvees.js (raison_ecart par sansEmpreinte) ; écrit dans la sous-ligne existante de la carte « cases prouvées » (public/compta-accueil.js › caseH, une phrase par situation : « calculé X € · imprimé Y € · écart ±Z € », etc.) ; aucun statut changé (T13). Tests T1 à T24 (tests/fci-34-ecart-2.test.js, tests/e48-carte.test.js). Essai réel FCI 2025 : 43 cases comparées, 17 écarts, 26 égales, statuts identiques. Relu « pro » (docs/lots/LOT-FCI-34-ecart-2-relecture.md)."
+        "preuve": "Chaque case du jeu (les 360, pas seulement les « à prouver ») porte le champ « comparaison » { calcule, calcule_exact, imprime, ecart, partiel, raison } en centimes, posé sur la case finale après toutes les passes (compta/faits/liasse-entite.js, liasse-entite-35) ; ecart = calcule − imprime signé, null avec sa raison quand un côté manque, aucun 0 créé ; recopié par api/_compta_liasse_entite.js et api/_compta_cases_prouvees.js (raison_ecart par sansEmpreinte) ; écrit dans la sous-ligne existante de la carte « cases prouvées » (public/compta-accueil.js › caseH, une phrase par situation : « calculé X € · imprimé Y € · écart ±Z € », etc.) ; aucun statut changé (T13). Tests T1 à T24 (tests/fci-34-ecart-2.test.js, tests/e48-carte.test.js). Essai réel FCI 2025 : 43 cases comparées, 17 écarts, 26 égales, statuts identiques. Relu « pro » (docs/lots/LOT-FCI-34-ecart-2-relecture.md)."
       }
     ],
     "cas": [
@@ -107,7 +112,7 @@
     },
     "tests": "npm test complet sur le code b7f412d0 (28/12/2026) : 11 334 tests, 11 082 réussis, 0 échec, 252 sautés (vraies données absentes sur ce poste), sortie 0 ; tests/fci-34-ecart-2.test.js et tests/e48-carte.test.js (T1 à T24) compris ; relecture : 181 tests des 10 fichiers touchés, 0 échec, et 30 mutations dont 26 prises | Fusion bc5bfbb8 (envoi unique d1f8faca7, lot liasse-chelsy-ameliorations-1) : docs/essais/LOT-FCI-34-ecart-2.json (code bc5bfbb8, fusion, conforme) : T25, case non due du 2033-E sans comparaison (raison « case non due, non comparée », refus null), 125 comparée, aucun total refusé à tort, statuts inchangés.",
     "retour_arriere": "git revert des commits de code du lot (avec sa propre fiche, CLAUDE.md lot 15a) : la version redescend, le prochain passage du robot réécrit les jeux de liasse sans le champ ; l'écran ignore un champ absent (« écart non lu » seulement si le jeu est à jour) ; aucune donnée de base modifiée par le lot.",
-    "controle_en_ligne": "Après la mise en ligne et le passage FCI 2025 du robot « Journal de banque » (la version change : la carte dit « calcul à refaire » jusque-là), lire en SELECT seulement le jeu liasse-appli-fci:2025 de version liasse-entite-34, sans rien modifier ni envoyer. Attendus : 43 cases comparées (calculé et imprimé présents), dont 17 écarts non nuls et 26 égales (écart 0) ; 360 cases « à prouver » sur 360, statuts inchangés ; aucun 0 créé (aucune case aucune_ligne ou refusée avec un montant calculé). Puis regarder la carte « cases prouvées » de FCI 2025 à l'écran, sans rien modifier : chaque case à prouver montre calculé, imprimé et écart, ou sa raison.",
+    "controle_en_ligne": "Après la mise en ligne et le passage FCI 2025 du robot « Journal de banque » (la version change : la carte dit « calcul à refaire » jusque-là), lire en SELECT seulement le jeu liasse-appli-fci:2025 de version liasse-entite-35, sans rien modifier ni envoyer. Attendus : 43 cases comparées (calculé et imprimé présents), dont 17 écarts non nuls et 26 égales (écart 0) ; 360 cases « à prouver » sur 360, statuts inchangés ; aucun 0 créé (aucune case aucune_ligne ou refusée avec un montant calculé). Puis regarder la carte « cases prouvées » de FCI 2025 à l'écran, sans rien modifier : chaque case à prouver montre calculé, imprimé et écart, ou sa raison.",
     "reste": [
       "MOYEN 1 de la relecture (T14) : tests/fci-34-ecart-2.test.js:143, la panne annoncée (valeur(id) relue pour une case réécrite) n'est pas prise par le test : retirer « || re » à compta/faits/liasse-entite.js:546 le laisse passer ; le code est juste ; à faire au lot suivant : une case réécrite à 0 (correction fiscale à 0) qui attend calcule_exact null.",
       "FAIBLE 1 : T17 passe encore si refusRaison('sm', …) est retiré (liasse-entite.js:361), la raison retombant sur celle de la case ; seul le texte change.",
@@ -116,7 +121,22 @@
       "FAIBLE 4 : liasse-entite.js:453-461, cases réécrites (résultat fiscal, déficits, cadre C) hors du refus des totaux ; inatteignable aujourd'hui, à revoir si les cases zpDe s'étendent au 2033-B.",
       "FAIBLE 5 : api/_compta_liasse_entite.js:111, raison_ecart pas passée par sansEmpreinte dans la vue liasse brute, comme la raison existante ; pas de fuite nouvelle.",
       "FAIBLE 6 : liasse-entite.js:511, avec des causes globales chaque case zpDe est refusée même prouvée à 0 ; plus strict que nécessaire, conforme à la fiche, jamais de chiffre créé.",
-      "Défaut ancien hors lot : pour une case zpDe à prouver qui a des comptes contributeurs, x.appli peut valoir le 0 forcé de valeur() (compta/faits/liasse-entite.js l. 380 et 392) ; la comparaison le refuse (calcule null) mais x.appli garde ce 0 ; à traiter dans un lot à part."
+      "Défaut ancien hors lot : pour une case zpDe à prouver qui a des comptes contributeurs, x.appli peut valoir le 0 forcé de valeur() (compta/faits/liasse-entite.js l. 380 et 392) ; la comparaison le refuse (calcule null) mais x.appli garde ce 0 ; à traiter dans un lot à part.",
+      "MOYEN (relecture de la fusion) : essai réel FCI 2025 non rejoué sur bc5bfbb8 ; à lire au contrôle en ligne : non_a_fournir.applique et sa raison pour FCI 2025."
     ]
-  }
+  },
+  "regles_en_attente": [
+    {
+      "id": "liasse-cadre3-remboursement",
+      "raison": "Avis « non » de l'expert-comptable neuf (refaire-zero/chelsy/expert-liasse-ameliorations-1.md, 28/12/2026) : notice 2033-NOT-SD 2026, cadre III, la cession est toute sortie d'actif, liste donnée à titre d'exemples ; aucun texte lu n'exclut le remboursement d'une créance ou d'un prêt. Manque : C. civ. art. 1342 lu sur Légifrance et un texte fiscal (BOFiP ou notice 2054) qui exclut le remboursement au nominal du prix de cession. Cases 578-599 et 184 inchangées (recette)."
+    }
+  ],
+  "changements_methode": [
+    {
+      "id": "cases-sans-regle",
+      "raison": "Case 2033-B 259 (provisions pour implantations à l'étranger) : préfixes 14, 15, 68 remplacés par 14, 687, 787 (règle liasse-259-prefixes, avis « pro » de l'expert neuf ; imprimé 2033-SD 2026 ligne 259, notice rubrique 690, PCG art. 313-1 et 1211-14) : une dotation 6811 ou une provision pour risques 1518 seule ne bloque plus le zéro. Même entrée de config/liasse-cases-sans-regle.json, texte du choix mis à jour.",
+      "effet": "Case 2033-B 259 seulement, dans le jeu jeu:liasse-appli-<entité>:<année> calculé en liasse-entite-34 (FCI et Chelsy 2025) : à prouver devient 0 prouvé quand seuls 68 hors 687 ou 15 sont présents ; aucune autre case ; aucun jeu LMNP."
+    }
+  ],
+  "regles_origine": "Règles et changement de méthode venus de la fusion du lot liasse-chelsy-ameliorations-1 (envoi unique d1f8faca7), jugés « pro » dans ce lot ; ce lot n'en ajoute aucune."
 }

@@ -1,40 +1,28 @@
 Verdict : pro
 
-Lot FCI-34-ecart-2, relecture indépendante (calcul rangé dans la liasse : relecture complète).
-base : c95cb29a2849259b8c3e87b8b719699f70684b6d
-relu : b7f412d0f75e82fae0a2cea21a1309d5f7ef5f31
-Commits lus : 8cd451d4 (fiche seule), 9658a5d5 (tests), b5ae46f5 (code), b7f412d0 (essais seuls). Lus aussi : CLAUDE.md et docs/PLAN-RECONSTRUCTION.md (règles 4, 11 et 14).
+Lot FCI-34-ecart-2, relecture indépendante de la branche recommitée claude/lot-fci-34-ecart-2-b (relecteur neuf : je n'ai écrit ni le lot ni la fusion ; lecture seule, rien commité).
+Base : c95cb29a2849259b8c3e87b8b719699f70684b6d
+Relu : ed27316b6bd3f0458a609b0141b19a3a0ff4b5ae
 
-## Ce qui a été essayé
-- `node --test` sur les 10 fichiers de tests touchés : 181 tests, 181 réussis, 0 échec. Sur 172 fichiers compta (liasse, chelsy, fci, e48, cadre, déficits, reprise, cases, pme, rf, repris) : 1 569 tests, 1 547 réussis, 0 échec, 22 sautés. `npm test` complet n'a pas fini en 500 s dans ma copie : pas lancé jusqu'au bout.
-- 30 mutations faites dans une copie (/tmp/lec2-copie, jamais dans /tmp/lec2) : 26 sont prises par les tests, 4 passent (voir MOYEN 1 et FAIBLES 1 et 2).
-- Balayage de 400 journaux inventés au hasard (144 000 cases) : aucune case avec calcule_exact sans calcule, aucun écart sans calcule, aucun refus avec un montant, aucun total comparé dont une composante est refusée ou sans montant.
-- `node scripts/controle-lot.mjs --fiche` : fiche complète. La fiche et les essais sont commités seuls (docs).
+Résumé : la branche b remplace c4f877e4 par ed27316b, posé directement sur la fusion bc5bfbb8, avec un arbre identique. La fiche de lancement n'est plus touchée après le code. Aucun code nouveau par rapport aux deux relectures « pro » déjà faites. 0 GRAVE, 3 MOYEN (dont 2 repris), 2 FAIBLE.
 
-## Points demandés
-- R3, aucun 0 créé : les cinq refus, le total refusé et « aucune ligne » donnent calcule, calcule_exact et ecart à null (liasse-entite.js:504-554) ; z() ne change que -0 en 0. Mutation « null → 0 » : 11 tests échouent. Conforme.
-- Statuts : la passe finale ajoute seulement `comparaison` ; T13 compare avec et sans comparaison sur 15 jeux (cases, compteur, causes globales, impôt). Mutation « écart 0 → juste » prise. Les ajouts sansAN, reecrire et refusRaison ne changent rien au calcul : marquer est appelé comme avant, et la suite compta passe. Conforme.
-- calcule_exact null dès que calcule est null : liasse-entite.js:546 (`calc === null || re ? null`). Conforme.
-- Totaux qui lisent une case refusée (M1) : composante() descend dans les totaux de totaux, rapports compris (liasse-entite.js:515-523, 536). Pris par T9. Conforme.
-- raison_ecart passe par sansEmpreinte : _compta_cases_prouvees.js:142. Pris par T15 (carte). Conforme.
-- Écran : seulement du texte dans le `<span class="s">` existant, tout échappé, même nombre de cp-r (compta-accueil.js:386-414). Conforme.
-- Données : toutes inventées dans les tests. Les essais ne donnent que des nombres de cases (360, 46, 17, 26, 126…), aucun montant réel. Règle 11 respectée.
-
-## Écarts à la fiche, jugés
-- Champ `refus` ajouté (journal, sans-montant, sans-valeur-va, a-nouveaux, zero-a-prouver, total) : il n'est pas dans la liste de la fiche. Il reste interne, n'est recopié ni par l'API ni à l'écran, et sert aux comptes des essais. Accepté.
-- Option `comparer:false` (liasse-entite.js:184) : elle sert au jumeau de T13. Par défaut elle vaut true, et le seul appelant de production (_compta_liasse_entite.js:48) ne la passe pas. Accepté. Limite : T13 compare le code du lot avec et sans comparaison, pas avec la base. Ce sont les autres tests de la suite qui couvrent les changements internes.
-- Ordre des refus : le code teste les à-nouveaux avant zpDe (liasse-entite.js:510-511), la fiche les met dans l'ordre inverse. Pour une case qui tombe dans les deux, seuls l'étiquette et la raison changent, le montant reste null. FAIBLE (voir plus bas).
+## Vérifications faites
+1. `git diff c4f877e4 ed27316b` : vide (arbres identiques).
+2. `git diff bc5bfbb8 ed27316b -- docs/lancements` : vide. ed27316b ne change que docs/essais/LOT-FCI-34-ecart-2.json et docs/lots/LOT-FCI-34-ecart-2.json (docs seulement).
+3. Parents de ed27316b : bc5bfbb88265d65aeb69e4509547eac38445a93f seul (premier et unique parent).
+4. `git log --first-parent c95cb29a..ed27316b` : 8cd451d4 (fiche de lancement), 9658a5d5 (tests), b5ae46f5 (code), b7f412d0 (essais), acf8c2eb (relecture, docs), bc5bfbb8 (fusion), ed27316b (essais, docs). Le code du lot (9658a5d5, b5ae46f5) est couvert par la relecture 1 (c95cb29a..b7f412d0) ; la fusion bc5bfbb8 et sa résolution de conflits par la relecture de fusion (acf8c2eb..c4f877e4). Les commits du second parent (d1f8faca7, envoi unique : conciergerie-annuelle-1, liasse-chelsy-ameliorations-1, grand-livre-entite-1, etc.) relèvent de leurs propres fiches. ed27316b n'ajoute aucun code. Aucun commit sans couverture.
+5. docs/essais/LOT-FCI-34-ecart-2.json : code = bc5bfbb88265d65aeb69e4509547eac38445a93f ; 16 cas, chacun identique mot pour mot, au même rang, au champ « cas » des 16 cas_reels de docs/lancements/LOT-FCI-34-ecart-2.json (comparaison faite par programme), tous conformes ; preuve_fusion (T25) présente.
+6. `node --test tests/fci-34-ecart-2.test.js tests/e48-carte.test.js` : 40 tests, 40 réussis, 0 échec.
+7. `node scripts/controle-lot.mjs` (contre origin/main) : 77 commits de code, 14 fiches, 2 erreurs seulement : « bc5bfbb8 … code changé après la relecture ou jamais relu » et « ed27316b … idem ». Plus d'erreur de fiche de lancement modifiée après le code (les refus de :403 et :527 ont disparu). Ces 2 erreurs tombent quand la fiche docs/lots sera élargie à relu = ed27316b avec ce rapport.
 
 ## GRAVE
 Aucun.
 
 ## MOYEN
-1. tests/fci-34-ecart-2.test.js:143 (T14 / T21) : la panne annoncée par la fiche (« valeur(id) relue à la place » pour une case réécrite) n'est pas prise. J'ai retiré `|| re` à liasse-entite.js:546 et T14 passe encore, car le garde `arrondiEuro(valeur(id)) === x.appli` rend null sur ce cas. Une case réécrite dont le montant vaut 0 aurait alors calcule_exact = 0 au lieu de null. Le code est juste, mais le test n'a pas sa panne propre. À ajouter au lot suivant : une case réécrite à 0 (par exemple une correction fiscale à 0) qui attend calcule_exact null.
+1. (repris, toujours ouvert) docs/essais/LOT-FCI-34-ecart-2.json, essai_reel : l'essai réel FCI 2025 n'a pas été rejoué sur le code de la fusion bc5bfbb8 ; le texte dit encore « code du lot b5ae46f5 rejoués ». La fusion ajoute la règle « non à fournir » du 2033-E (T25 ne la prouve que sur un journal inventé). Pour FCI, elle est très probablement refusée (cause globale), donc 43 / 17 / 26 restent probables, mais ce n'est pas lu. À faire avant « fini » : rejouer sur bc5bfbb8, ou au moins lire non_a_fournir.applique et sa raison pour FCI 2025. Je n'ai pas accès à la base ici.
+2. (repris) tests/fci-34-ecart-2.test.js, T14 / T21 : la panne annoncée (« valeur(id) relue à la place » pour une case réécrite) n'est pas prise par le test ; retirer `|| re` dans compta/faits/liasse-entite.js laisse T14 vert. Le code est juste ; test à ajouter au lot suivant (case réécrite à 0, calcule_exact attendu null).
+3. (repris de la relecture de fusion, toujours ouvert) docs/lots/LOT-FCI-34-ecart-2.json, fin.controle_en_ligne et fin.points : la fiche dit « version liasse-entite-34 » (2 occurrences) alors que le code écrit liasse-entite-35 (compta/faits/liasse-entite.js:30). Suivre la fiche après la mise en ligne ferait lire le mauvais jeu. À corriger en élargissant la fiche de fin (docs seulement).
 
 ## FAIBLE
-1. tests/fci-34-ecart-2.test.js:154 (T17) : si on retire refusRaison('sm', …) de liasse-entite.js:361, T17 passe encore, parce que la raison retombe sur x.raison, qui la contient. Seul le texte change, jamais un montant.
-2. public/compta-accueil.js:401-402 : les branches « raison de la case qui contient raison_ecart » et « raison_ecart qui contient la raison de la case » (dejaDit) ne sont essayées par aucun cas de T16/T24 : leur mutation passe. Seul le texte change.
-3. compta/faits/liasse-entite.js:510-511 : ordre des refus inverse de la fiche (point e, 4 puis 5), sans effet sur les montants.
-4. compta/faits/liasse-entite.js:453-461 : les cases réécrites (résultat fiscal, déficits, cadre C) ne passent pas par le refus des totaux. Ce n'est pas atteignable aujourd'hui : aucune composante de 2033-B 310 n'est zpDe ni à-nouveaux, et le cadre C ne reprend un 0 que d'une case juste ou reprise (cadre-c.js:96). C'est à garder en tête si la liste des cases zpDe s'étend au 2033-B.
-5. api/_compta_liasse_entite.js:111 : dans la vue liasse brute, raison_ecart n'est pas passée par sansEmpreinte, pas plus que la raison existante sur cette même ligne. Ce n'est pas une fuite nouvelle.
-6. compta/faits/liasse-entite.js:511 : quand des causes globales mettent tout à prouver (le cas de FCI), chaque case zpDe est refusée, même prouvée à 0 par absence de compte. C'est plus strict que nécessaire, conforme à la fiche, et ne crée jamais de chiffre.
+1. docs/lots/LOT-FCI-34-ecart-2.json pointe encore relu = b7f412d0 et rapport = docs/lots/LOT-FCI-34-ecart-2-relecture.md (contenu de la relecture 1). À élargir (même nom, même base c95cb29a, relu ed27316b, ce rapport, rapport_sha256) avant la recette ; sinon controle-lot refuse (2 erreurs ci-dessus).
+2. Les deux fichiers JSON de ed27316b n'ont plus de saut de ligne final (« \ No newline at end of file »). Sans effet sur le contrôle ni les tests.
