@@ -1,13 +1,13 @@
 {
   "lot": "FCI-34-attente-cg-2",
   "auteur": "fil Claude du lot FCI-34-attente-cg-2 (session_01Veurips1wdiu8NYBVvVepQ)",
-  "relecteur": "agent relecteur indépendant neuf (relecture n° 2 du lot, lecture seule, 28/12/2026), autre que l'auteur et autre que l'expert de l'avis avant code ; relecture n° 1 « non » (GRAVE G1) corrigée dans 4dd3d263",
+  "relecteur": "agent relecteur indépendant neuf (relecture de la fusion avec la recette, lecture seule, 28/12/2026), autre que l'auteur, que l'auteur de la fusion et que les relecteurs précédents ; relecture n° 2 « pro » sur base..e7feb4be (rapport dans 9d0e1fa9), relecture n° 1 « non » (GRAVE G1) corrigée dans 4dd3d263",
   "verdict": "pro",
   "graves": 0,
   "base": "8cb91730d2e9f55f05b50557eea36d2f8baf7a6d",
-  "relu": "e7feb4be6b9464835ded343fe3c55e5ae18e258b",
+  "relu": "bc62ebd0a420407f9357634729e6afbd2b88a2bb",
   "rapport": "docs/lots/LOT-FCI-34-attente-cg-2-relecture.md",
-  "rapport_sha256": "0ac025e191e90e8fb99a0d19ffe657803e6641966fbb4055873a9c434c038200",
+  "rapport_sha256": "fc73d08f831182b1fd1e981c1e9d6304f9715d454b9a11d5ae748bc30de1015b",
   "refus": [
     {
       "raison": "Relecture n° 1 du lot (Verdict : non, relu 8422598b) : GRAVE G1, la part prouvée ou reliée du solde du compte d'attente n'était plus une cause ; corrigé dans 4dd3d263 (tests cg-27 à cg-30 vus rouges avant le code)."
@@ -174,7 +174,7 @@
       "service_sature": "Sans objet : le lot ne change que des fonctions pures (journal-entite.js, liasse-entite.js, liasse-etape38.js) et des réglages, aucun appel réseau nouveau ; robot saturé : comportement existant, l'ancien jeu reste rangé et tenu pour périmé par sa version (cg-6).",
       "donnee_absente": "Statut de banque sans leve, compte 471 sans entrée, écriture 471 sans pièce, recherche non notée : segment hors liste, case bloquante, raison lisible (cg-3, cg-6, cg-8) ; captureBanque et faitsAttente ne sont donnés par aucun appelant en production (F3 de la relecture 2) : contrôle du solde « non vérifié » et appel « trouvé, à ranger en base », jamais supposés vrais ni lus."
     },
-    "tests": "npm test complet sur le code 4dd3d263 (= code de relu e7feb4be, qui n'ajoute que docs/essais), 28/12/2026 : 11 812 tests, 11 559 réussis, 0 échec, 253 sautés (vraies données absentes sur ce poste), sortie 0. Relecture 2 : tests/fci-34-attente-cg.test.js et fichiers touchés 751 tests 0 échec ; tous les tests qui importent journal-entite, liasse-entite, liasse-etape38, journal-entites.json ou liasse-attente.json : 2 475 tests, 0 échec ; script de casse rejoué (GRAVE G1 de la relecture 1 ne revient pas).",
+    "tests": "npm test sur la tête bc62ebd0 (code 6f5be715, fusion de la recette comprise), 28/12/2026 : 12 037 tests, 11 784 réussis, 0 échec, 253 sautés (vraies données absentes sur ce poste). Avant la fusion, sur le code 4dd3d263 : 11 812 tests, 11 559 réussis, 0 échec, 253 sautés. Relecture 2 : tests/fci-34-attente-cg.test.js et fichiers touchés 751 tests 0 échec ; tous les tests qui importent journal-entite, liasse-entite, liasse-etape38, journal-entites.json ou liasse-attente.json : 2 475 tests, 0 échec ; script de casse rejoué (GRAVE G1 de la relecture 1 ne revient pas).",
     "retour_arriere": "git revert des commits de code du lot (avec sa propre fiche, CLAUDE.md lot 15a) : les versions redescendent (liasse-entite-39, liasse-attente-6), le prochain passage du robot réécrit le journal et la liasse avec l'ancien texte ; aucune donnée de base modifiée par le lot, aucune case ni montant changé.",
     "controle_en_ligne": "Après la mise en ligne et le passage FCI 2025 de nuit (journal puis liasse recalculés ; la version change, jusque-là le jeu est « calcul à refaire »), lire en SELECT seulement, sans rien modifier ni envoyer : le jeu liasse-appli de l'entité FCI 2025, version liasse-entite-40 et liste liasse-attente-7, et le compteur de l'étape 38 : attendu 0 juste, 14 en attente, 346 bloquantes ; la raison de la cause du compte 471000 doit être « compte d'attente 471000 : nature inconnue » (bloquante, les deux lignes ont d'autres causes), et le segment de la banque reprise rangé en papier P-RELEVES-BANQUE ; valeur de chacun des six contrôles de la banque dans le jeu du journal. Fait: false jusqu'au recalcul de nuit (lot non encore en ligne).",
     "reste": [
@@ -184,6 +184,7 @@
       "MOYEN M3 de la relecture 2, hors lot (défaut antérieur), au lot suivant : liasse-etape38.js:96 et compte(), une référence directe « compte 471000 à prouver » ne voit pas la part prouvée du compte ; inactif aujourd'hui (cause globale bloquante sur toute case calculée).",
       "Contrôle « ouverture » (a4) : changement de jugement par rapport à la base : vrai dès que le FEC de l'exercice précédent est rangé (fait lu), au lieu de « non lu » ; dit ici comme exigé par la fiche.",
       "FAIBLE F1 à F3 de la relecture 2 : cg-10 compare à des constantes (vérifiées égales sur la base par le relecteur) ; journal-entite.js:187 garde la première raison d'origine (cas absent de la config) ; captureBanque et faitsAttente non donnés par un appelant en production (prudent)."
-    ]
+    ],
+    "fusion": "Fusion ebee8fc1 de origin/recette 5be309dc : égale à la fusion automatique (git merge-tree) sauf tests/forme-journaux.test.js (empreinte de la liste fusionnée, qui garde les données des deux lots) ; correctif 6f5be715 : 12 empreintes de causes-prets-1 recalculées, seul le champ moteur journal-3 → journal-4 change dans chaque jeu (vérifié jeu par jeu sur la recette et la tête) ; aucune version prise deux fois ; relu « pro », 0 GRAVE (docs/lots/LOT-FCI-34-attente-cg-2-relecture.md)."
   }
 }
