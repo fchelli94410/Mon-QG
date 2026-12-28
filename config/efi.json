@@ -2112,7 +2112,7 @@
     "formulaire": "DRI",
     "case": "DSAE",
     "coche": true,
-    "clair": "DRI : case DSAE (activité déclarée)",
+    "clair": "DRI : case DSAE (affilié à la sécurité sociale des travailleurs indépendants)",
     "valeur": "cases.DSAE",
     "source": "declaration"
    },
@@ -2127,6 +2127,7 @@
     "formulaire": "DRI",
     "case": "DSCA",
     "clair": "DRI : case DSCA",
+    "jusqu_aux_revenus": 2024,
     "valeur": "cases.DSCA",
     "source": "declaration"
    },
@@ -2134,6 +2135,7 @@
     "formulaire": "DRI",
     "case": "DSEA",
     "clair": "DRI : case DSEA",
+    "jusqu_aux_revenus": 2024,
     "valeur": "cases.DSEA",
     "source": "declaration"
    },

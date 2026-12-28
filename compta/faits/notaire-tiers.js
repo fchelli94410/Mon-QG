@@ -2,8 +2,8 @@
 // chelsy-notaire-tiers-preuve de config/decisions-compta.json) : preuve du versement au notaire fait par un tiers pour le compte de
 // l'entité (crédit « Reçu de <payeur> (CPTE DE <entité>) » du relevé du notaire, motif od.notaire.pour_compte).
 // La jambe du compte courant d'associé (od.notaire.compte_associe) passe « prouve » seulement si, pour CHAQUE crédit du tiers :
-//   - le payeur imprimé (motif od.notaire.payeur, un seul groupe de capture) est, après normaliserNom, le nom d'UN seul associé
-//     personne physique de l'attestation de détention de l'exercice (jeu jur, signée, a_prouver vide, lecteur en vigueur) ;
+//   - le payeur imprimé (motif od.notaire.payeur, un seul groupe de capture) a la même clé de nom (cleNom : mots triés, voir plus bas)
+//     qu'UN seul associé personne physique de l'attestation de détention de l'exercice (jeu jur, signée, a_prouver vide, lecteur en vigueur) ;
 //   - la banque du tiers (od.notaire.banque_tiers : comptes suivis de l'utilisateur, titulaire unique) porte, dans la fenêtre
 //     [crédit − delai_jours, crédit] couverte par ses relevés jugés, UNE seule ligne lisible de montant = − crédit au centime, au motif
 //     de libellé de config, distincte de celle des autres crédits, datée avant le début de suivi de son compte ;
@@ -78,16 +78,29 @@ function associesLus(jur) {
   return a;
 }
 
-/** associés personnes physiques d'une liste dont le nom normalisé est celui donné @param {any[]} l @param {string} nom */
-const memeNom = (l, nom) => l.filter((x) => x && x.forme === 'physique' && normaliserNom(x.nom) === nom);
-/** même liste d'associés (nom normalisé, forme, parts), à l'ordre près @param {any[]} a @param {any[]} b */
+// Lot chelsy-notaire-ordre-2 (28/12/2026, fiche docs/lancements/LOT-chelsy-notaire-ordre-2.json, avis avant code « pro ») : le notaire
+// imprime « NOM Prénom », l'attestation « Prénom Nom » : le nom d'une personne physique est comparé par le multiensemble COMPLET de ses
+// mots (normaliserNom, civilité de tête retirée par liste fermée, mots triés, doublons gardés), ordre libre ; jamais d'inclusion ni de
+// nom partiel ; clé vide (nom non texte, blanc, réduit à une civilité) = jamais égale. Deux associés à la même clé = ambigu.
+const CIVILITES = new Set(['m', 'mr', 'mme', 'mlle', 'monsieur', 'madame', 'mademoiselle']);
+/** clé de nom d'une personne physique : mots normalisés triés, civilité du premier mot retirée ; '' si illisible @param {any} s */
+export function cleNom(s) {
+  if (typeof s !== 'string') return '';
+  const mots = normaliserNom(s).split(' ').filter(Boolean);
+  if (mots.length && CIVILITES.has(mots[0])) mots.shift();
+  return mots.sort().join(' ');
+}
+/** associés personnes physiques d'une liste dont la clé de nom est celle donnée (jamais vide) @param {any[]} l @param {string} cle */
+const memeNom = (l, cle) => (cle ? l.filter((x) => x && x.forme === 'physique' && cleNom(x.nom) === cle) : []);
+/** même liste d'associés (clé de nom des personnes physiques, nom normalisé des personnes morales, forme, parts), à l'ordre près
+ * (MOYEN 2 de l'avis : la clé triée ne vaut que pour les personnes physiques) @param {any[]} a @param {any[]} b */
 const memesAssocies = (a, b) => {
-  const k = (/** @type {any[]} */ l) => l.map((x) => JSON.stringify([normaliserNom(x && x.nom), x && x.forme, x && x.parts])).sort().join('|');
+  const k = (/** @type {any[]} */ l) => l.map((x) => JSON.stringify([x && x.forme === 'physique' ? cleNom(x.nom) : normaliserNom(x && x.nom), x && x.forme, x && x.parts])).sort().join('|');
   return Array.isArray(a) && Array.isArray(b) && a.length === b.length && k(a) === k(b);
 };
 
 /**
- * Contrôles qui ne demandent aucune ligne de banque. Rend { raison } (à prouver) ou { R, attestation, payeurs } (payeur normalisé de chaque crédit).
+ * Contrôles qui ne demandent aucune ligne de banque. Rend { raison } (à prouver) ou { R, attestation, payeurs } (clé de nom du payeur de chaque crédit).
  * @param {any} N @param {any[]} credits lignes « tiers » du relevé du notaire @param {any} jur @param {any[]} suivis
  */
 function avant(N, credits, jur, suivis) {
@@ -99,7 +112,7 @@ function avant(N, credits, jur, suivis) {
   /** @type {string[]} */ const payeurs = [];
   for (const c of credits) {
     const m = R.payeur.exec(String(c.libelle || ''));
-    const nom = m && m[1] ? normaliserNom(m[1]) : '';
+    const nom = m && m[1] ? cleNom(m[1]) : '';
     const n = nom ? memeNom(attestation.associes, nom).length : 0;
     if (n === 0) return { raison: RAISONS_TIERS.ABSENT };
     if (n > 1) return { raison: RAISONS_TIERS.AMBIGU };

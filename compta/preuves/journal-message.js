@@ -51,6 +51,10 @@ export function messageJournalLmnp(r) {
   if (f) textes.push(`FEC du cabinet : ${entier(f.egaux)} comptes égaux sur ${entier(f.comptes)}, ${entier(f.prouves)} prouvés, ${entier(f.sans_cause)} avec un écart sans cause ; raisons : ${dire(f.raisons)}`);
   else if (b) textes.push('FEC du cabinet : non comparé');
   if (!r || r.ok !== true) textes.push(`ÉCART journal LMNP : ${code}`);
+  // lot factures-etat-1 : état des factures de l'année, nombres seulement ; une liste non faite n'arrête rien
+  const x = r && r.factures;
+  if (x) textes.push(x.ok === true ? `factures LMNP : ${entier(x.etats.payee)} payées, ${entier(x.etats['payee-ensuite'])} payées l'année suivante, ${entier(x.etats['non-payee'])} non payées, ${entier(x.etats['a-voir'])} à voir`
+    : `factures LMNP : liste non faite (${/^[a-z-]{1,30}$/.test(String(x.code)) ? x.code : 'autre'})`);
   return { ecart: !r || r.ok !== true, textes };
 }
 

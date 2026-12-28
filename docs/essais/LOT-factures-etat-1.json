@@ -1,0 +1,106 @@
+{
+ "lot": "factures-etat-1",
+ "code": "b7d799cc36cf245d1a907997de0ddce87cb481a3",
+ "cas": [
+  {
+   "cas": "Facture de l'année reliée à un débit de l'année",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « facture reliée à un débit », vert ; vraies lignes : 109 payées par la banque"
+  },
+  {
+   "cas": "Facture de décembre payée en janvier, rangée dans la base de l'année (lien reporté) ou dans celle de l'année suivante (lien ordinaire)",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « facture de décembre payée en janvier », vert ; vraies lignes : une facture du 31 décembre payée en janvier vue"
+  },
+  {
+   "cas": "La même facture rangée dans les deux bases",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « la même facture dans les deux bases », vert"
+  },
+  {
+   "cas": "Deux factures d'une commande payées par un seul débit",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « un débit pour deux factures », vert ; vraies lignes : groupes d'une commande égaux à leur débit"
+  },
+  {
+   "cas": "Paiement relié différent de la somme des factures qu'il paie, hors prélèvement imprimé",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « un débit pour deux factures ; contrat payé par échéances », vert"
+  },
+  {
+   "cas": "Prélèvement imprimé différent du total de la facture (remise ou mensualité)",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « contrat payé par échéances ; prélèvement imprimé », vert"
+  },
+  {
+   "cas": "Facture payée par un gérant en entier, ou seulement pour sa part",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « gérant », vert ; vraies lignes : 11 payées par un gérant, 4 pour la part du lot"
+  },
+  {
+   "cas": "Facture d'une plateforme retenue sur ses versements",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « jamais non payée », vert ; vraies lignes : 8 à voir"
+  },
+  {
+   "cas": "Appel de fonds du syndic non relié",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « jamais non payée », vert ; vraies lignes : 15 à voir"
+  },
+  {
+   "cas": "Facture non reliée qui dit être réglée ou acquittée, déjà prélevée, ou dont le net à payer ou l'échéancier diffère du total",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « facture qui dit un règlement », vert"
+  },
+  {
+   "cas": "Facture non reliée, un débit au même montant (même pris par une autre pièce) ou au nom du vendeur, de son intermédiaire (« via … ») ou de son alias, avant ou après elle",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « un débit possible ; facture de janvier », vert"
+  },
+  {
+   "cas": "Lien refusé pour ambiguïté, vendeur absent du libellé, prélèvement imprimé introuvable",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « lien refusé par un doute », vert"
+  },
+  {
+   "cas": "Montant absent ou lu par OCR seulement sans lien, autre devise, date non lue",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « montant ou date non lus », vert ; vraies lignes : 17 montants et 1 date à voir"
+  },
+  {
+   "cas": "Facture vérifiée, aucun débit au montant ni au nom du vendeur, relevés lus au-delà du délai de paiement",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « facture vérifiée sans aucun débit possible », vert ; vraies lignes : aucune facture dans ce cas"
+  },
+  {
+   "cas": "Relevés de l'année suivante absents, pas lus jusqu'au bout du délai, ou un compte de l'année sans aucune ligne l'année suivante ; ou un trou de plus d'un mois sans ligne sur un compte pendant ce délai",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « relevés de l'année suivante absents ; délai », vert"
+  },
+  {
+   "cas": "Ticket, avoir, devis, attestation, tableau de prêt, assurance, avis d'impôt, autre, pièce sans type ou sans domaine, privée ou de société",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « écartées comptées par motif », vert ; vraies lignes : 519 pièces lues, 192 listées, 327 écartées, 0 doublon"
+  },
+  {
+   "cas": "Deux liens de paiement pour une facture, ligne du paiement introuvable, paiements des deux côtés du 31 décembre",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « deux paiements, ligne introuvable ; paiement des deux côtés », vert"
+  },
+  {
+   "cas": "Débit relié puis rejeté ou remboursé : crédit du même montant sur le même compte dans le délai",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « remboursement », vert ; vraies lignes : 6 à voir, dont une dans un relevé de carte"
+  },
+  {
+   "cas": "Facture non reliée d'un bien en gérance, le gérant pouvant l'avoir payée ou retenue sur les loyers",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « jamais non payée », vert"
+  },
+  {
+   "cas": "Avoir du même vendeur dans les deux bases",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « avoir du même vendeur », vert"
+  }
+ ]
+}

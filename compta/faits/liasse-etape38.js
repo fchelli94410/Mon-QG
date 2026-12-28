@@ -33,7 +33,28 @@ export function verifierAttente(d) {
     if (p.cas_piece_manque !== undefined && !(Array.isArray(p.cas_piece_manque) && p.cas_piece_manque.every((/** @type {any} */ c) => typeof c === 'string' && c.trim()))) throw new Error(`liasse-attente : cas_piece_manque illisible (${p.id})`);
     return { ...p, re };
   });
-  return { version: d.version, papiers, contextes: d.contextes };
+  // lot liasse-attente-cases-2 : contexte lié = textes exacts + papiers permis ; il ne compte jamais comme papier et ne vaut que si un de
+  // ses papiers est sur la même case ; textes vides, papier permis inconnu, texte en double ou texte qui serait un papier = erreur
+  const vusTextes = new Set(), idsCtx = new Set();
+  const contextes = d.contextes.map((/** @type {any} */ c) => {
+    if (!c || typeof c.id !== 'string' || !/^C-[A-Z0-9-]+$/.test(c.id)) throw new Error(`liasse-attente : contexte illisible (${c && c.id})`);
+    if (idsCtx.has(c.id)) throw new Error(`liasse-attente : contexte en double (${c.id})`);
+    idsCtx.add(c.id);
+    if (c.textes === undefined && c.papiers === undefined) {
+      if (typeof c.forme !== 'string' || !c.forme.trim()) throw new Error(`liasse-attente : contexte sans forme ni textes (${c.id})`);
+      return c;
+    }
+    if (!Array.isArray(c.textes) || !c.textes.length || !c.textes.every((/** @type {any} */ t) => typeof t === 'string' && t.trim())) throw new Error(`liasse-attente : contexte lié sans texte lisible (${c.id})`);
+    if (!Array.isArray(c.papiers) || !c.papiers.length) throw new Error(`liasse-attente : contexte lié sans papier permis (${c.id})`);
+    for (const x of c.papiers) if (!vus.has(x)) throw new Error(`liasse-attente : papier permis inconnu (${c.id} : ${x})`);
+    for (const t of c.textes) {
+      if (vusTextes.has(t)) throw new Error(`liasse-attente : texte de contexte en double (${c.id})`);
+      vusTextes.add(t);
+      if (papiers.some((p) => p.re.some((r) => r.test(t)))) throw new Error(`liasse-attente : texte de contexte qui est aussi un papier (${c.id})`);
+    }
+    return c;
+  });
+  return { version: d.version, papiers, contextes };
 }
 
 export const LIASSE_ATTENTE = verifierAttente(req('../../config/liasse-attente.json'));
@@ -70,6 +91,7 @@ export function compterEtape38(statuts, liste = LIASSE_CASES, { journal = null, 
   statuts = statuts || {};
   const ids = liste.cases.map((c) => idCase(c.formulaire, c.case)), idsListe = new Set(ids);
   const papierDe = (/** @type {string} */ s) => attente.papiers.find((p) => p.re.some((r) => r.test(s))) || null;
+  const liesDe = (/** @type {string} */ s) => attente.contextes.find((c) => Array.isArray(c.textes) && c.textes.includes(s)) || null;
   // contexte C-ALTERNATIVE : parties du réglage comptes_a_prouver qui ne sont pas un papier, sous la forme « compte <n> : <partie> »
   const ctx = new Set();
   for (const [n, r] of Object.entries(comptes_a_prouver || {})) {
@@ -84,15 +106,19 @@ export function compterEtape38(statuts, liste = LIASSE_CASES, { journal = null, 
   const juger = (/** @type {unknown} */ raison, /** @type {((s: string) => { bloque: boolean, papiers: Set<string> } | null) | null} */ refs, /** @type {string | null} */ n = null) => {
     const segs = decouperRaison(raison);
     if (!segs) return { bloque: true, papiers: new Set(), lu: false };
-    let bloque = false; const papiers = new Set();
+    let bloque = false; const papiers = new Set(), directs = new Set(); /** @type {any[]} */ const lies = [];
     for (const s of segs) {
       const p = papierDe(s);
-      if (p) { papiers.add(p.id); continue; }
+      if (p) { papiers.add(p.id); directs.add(p.id); continue; }
+      const lie = liesDe(s);
+      if (lie) { lies.push(lie); continue; }
       if (ctx.has(s) || (n !== null && ctx.has(`compte ${n} : ${s}`))) continue;
       const r = refs ? refs(s) : null;
       if (r) { if (r.bloque) bloque = true; for (const x of r.papiers) papiers.add(x); continue; }
       bloque = true; horsListe.add(gabarit(s));
     }
+    // lot liasse-attente-cases-2 : contexte lié sans un de ses papiers permis porté par un autre segment de la même raison = bloquant
+    if (lies.some((c) => !c.papiers.some((/** @type {string} */ x) => directs.has(x)))) bloque = true;
     return { bloque: bloque || !papiers.size, papiers, lu: true };
   };
   // M2 / M3 : compte cité « à prouver » : causes = lignes à prouver du compte et statuts du journal qui le citent ; aucune cause = bloquant

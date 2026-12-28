@@ -15,10 +15,10 @@ const FRAIS = od(L('613200', 900, 0), L('512000', 0, 900)); // inventé
 const compter = (/** @type {string} */ k, /** @type {string} */ raison) => compterEtape38({ [D(k)]: { statut: 'a-prouver', raison } }, { cases: [{ formulaire: '2033-D', case: k }] });
 const raison397 = (/** @type {any} */ e) => { const r = raisonsCredits(e).filter((x) => x.id === D('397')); assert.equal(r.length, 1); return r[0].raison; };
 
-test('la-0 : la vraie liste se charge (motifs compatibles avec le drapeau u), version 3, papiers ajoutés sans changer les anciens', () => {
+test('la-0 : la vraie liste se charge (motifs compatibles avec le drapeau u), version 4 (lot liasse-attente-cases-2), papiers ajoutés sans changer les anciens', () => {
   const brut = req('../config/liasse-attente.json');
   assert.doesNotThrow(() => verifierAttente(brut));
-  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-3');
+  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-5');
   for (const id of [...new Set(Object.values(PAPIER)), 'P-SOUSCRIPTION']) assert.ok(LIASSE_ATTENTE.papiers.some((p) => p.id === id), id);
 });
 test('la-1 : chaque raison du réglage : deux segments, le second « à lire : » ; seule à prouver = en attente de son papier', () => {

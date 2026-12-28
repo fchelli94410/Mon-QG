@@ -1,0 +1,144 @@
+{
+ "lot": "chelsy-notaire-ordre-2",
+ "objet": "Payeur du notaire comparé par multiensemble complet de mots (ordre libre, civilité de tête retirée, deux associés possibles = à prouver) ; papier attendu nommé dans la raison des quotes-parts de SCI (P-QP-CONTREPARTIE, liasse-attente-5) ; journal-3, liasse-entite-38",
+ "auteur": "agent codeur du lot chelsy-notaire-ordre-2",
+ "relecteur": "relecteur indépendant code notaire-ordre-2 28/12/2026",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "refus_fiche": [
+  {
+   "raison": "Lot chelsy-notaire-ordre-1 : premier avis « non » avant code (version liasse-entite-37 en double avec liasse-ecarts-2, numéros à 6 chiffres dans la fiche)."
+  },
+  {
+   "raison": "Lot chelsy-notaire-ordre-1 : second avis « non » avant code (preuve fichiers_libres sans le lot liasse-ecarts-2 qui change compta/faits/liasse-entite.js) ; lot arrêté, repris sous le nom chelsy-notaire-ordre-2 avec une nouvelle fiche, avis « pro »."
+  }
+ ],
+ "regles_comptables": "aucune : comparaison des noms du payeur (fonction pure) et texte de raison seulement ; statuts, montants et règle chelsy-qp-sci-decision-ag inchangés ; aucune règle de config/decisions-compta.json ajoutée, changée ni retirée (git diff base..relu)",
+ "regles_en_attente": [],
+ "tests_retires": [],
+ "limites": [
+  "MOYEN M1 de la relecture : le segment « preuve du PV », à la fin de la raison des quotes-parts, n'est dans aucune liste de config/liasse-attente.json : la case du compte courant de la SCI reste bloquante au compteur malgré P-QP-CONTREPARTIE ; un lot suivant doit classer ce segment par un motif ancré ou le sortir de la raison de la jambe.",
+  "FAIBLE F1 de la relecture : la civilité « m » peut aussi être une initiale ; deux noms réduits à un seul mot (« M. Durand » et « DURAND ») donnent la même clé ; la comparaison des noms d'un seul mot existait avant le lot.",
+  "FAIBLE F2 de la relecture : certains tests écrivent la version du journal en dur au lieu d'importer VERSION_JOURNAL ; à remonter à chaque nouvelle version."
+ ],
+ "base": "38a7eacced52633a35c359405330ce383684de4f",
+ "relu": "299da78fe92433cf61c823881a22db4bf4fcb086",
+ "rapport": "docs/lots/LOT-chelsy-notaire-ordre-2-relecture.md",
+ "rapport_sha256": "e440f4fd69fc5cd1d964465710352b137ed8a6df3bcbca54dac2240fe4d1bd6d",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil Planifier, 28/12/2026 : « 2e OD, compte courant d'associé 4551. La raison dit « payeur absent de la liste des associés ». Faux : le notaire imprime nom puis prénom, l'attestation prénom puis nom. notaire-tiers.js:97-104 compare sans gérer l'ordre des mots. […] Rejoué avec les mots dans le même ordre, le code rend « prouve ». »",
+    "fait": true,
+    "preuve": "compta/faits/notaire-tiers.js : cleNom (normaliserNom, mots triés, doublons gardés) utilisée par memeNom ; tests/chelsy-notaire-tiers.test.js « ordre-1 » (noms inventés « DURAND Alice » / « Alice Durand ») vu rouge (ABSENT) puis vert : jambe 4551 « prouve », raison PROUVE du lot tiers-2 ; npm test sur 7e678fdf : 11640 tests, 11386 réussis, 0 échec, 254 sautés ; relecteur sur 299da78f : 14 fichiers ciblés, 233 tests, 0 échec. Vraies données : contrôle en ligne."
+   },
+   {
+    "demande": "Fil Planifier, 28/12/2026 : « Correctif : même ensemble de mots complet, sans ordre, jamais un nom partiel ; deux associés possibles = à prouver. Test avec des noms inventés, relu « pro ». »",
+    "fait": true,
+    "preuve": "Égalité stricte des clés triées, aucune inclusion : tests « ordre-4 », « ordre-5 », « ordre-7 », « ordre-8 » (nom partiel, homonyme, doublons = ABSENT) ; deux associés à la même clé = AMBIGU sans requête de banque : « ordre-6 » ; noms inventés ; relecture « pro » 0 GRAVE ; npm test sur 7e678fdf : 11640 tests, 11386 réussis, 0 échec, 254 sautés ; relecteur sur 299da78f : 14 fichiers ciblés, 233 tests, 0 échec."
+   },
+   {
+    "demande": "Fil Planifier, 28/12/2026 : « Fais nommer aussi le papier attendu par 6e et 7e OD » (quotes-parts de SCI, compta/faits/od-fin.js, raison RAISON_QP_CONTREPARTIE du lot grand-livre-entite-1, règle chelsy-qp-sci-decision-ag : la contrepartie au compte courant de la SCI reste à prouver ; nommer le papier attendu, en cohérence avec config/liasse-attente.json et la règle 2 de Franck ; statut inchangé).",
+    "fait": true,
+    "preuve": "compta/faits/od-fin.js : constante exportée PAPIER_QP_CONTREPARTIE, segment propre de RAISON_QP_CONTREPARTIE, statut « a-prouver » et montants inchangés : tests/chelsy-qp-ag.test.js « qp-ag-sci-compte-2 » ; config/liasse-attente.json : papier P-QP-CONTREPARTIE (motif ancré sur la constante exacte) et contexte lié C-QP-CONTREPARTIE, version liasse-attente-5 : tests/chelsy-c2-compteur.test.js « c2c-qp » ; npm test sur 7e678fdf : 11640 tests, 11386 réussis, 0 échec, 254 sautés ; relecteur sur 299da78f : 14 fichiers ciblés, 233 tests, 0 échec. Limite : la case reste bloquante au compteur (MOYEN M1, voir cas du compteur)."
+   },
+   {
+    "demande": "Ajouts après avis 1 : civilité retirée des deux côtés (nom imprimé par le notaire, noms de l'attestation et des statuts) ; le second contrôle des statuts (l.182-183 au commit 966f3ad1, memesAssocies) compare la clé de mots triés du payeur, pas sa chaîne normalisée ; fichiers_libres : liasse-ecarts-2 change causeEcartCase dans compta/faits/liasse-entite.js, ce lot vient après.",
+    "fait": true,
+    "preuve": "Civilité de tête retirée des deux côtés par liste fermée : tests « ordre-3 » et « ordre-3b » ; statuts comparés par clé triée (payeurs stockés en clé), clé triée limitée aux personnes physiques (MOYEN 2 de l'avis) : « ordre-10 » ; version liasse-entite-38 après liasse-ecarts-2 (37), journal-3 : tests de version montés ; npm test sur 7e678fdf : 11640 tests, 11386 réussis, 0 échec, 254 sautés ; relecteur sur 299da78f : 14 fichiers ciblés, 233 tests, 0 échec."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Cas réel (2e OD de Chelsy 2025, pièce NOTAIRE-CORR) : le notaire imprime « Reçu de <NOM> <Prénom> (CPTE DE <entité>) », l'attestation porte « <Prénom> <NOM> » pour l'associé personne physique.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Test tests/chelsy-notaire-tiers.test.js « ordre-1 » réussi (commande : TZ=Europe/Paris node --test tests/chelsy-notaire-tiers.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés). Noms inventés : notaire « DURAND Alice », attestation « Alice Durand » : payeur reconnu par cleNom (mots triés), jambe 4551 « prouve » avec la raison PROUVE du lot tiers-2, requête des lignes du tiers faite ; vu rouge avant le code (raison ABSENT). Vraies données Chelsy 2025 : non essayées (aucun essai sur les vraies données), contrôle en ligne après le passage."
+   },
+   {
+    "cas": "Accents, majuscules, traits d'union, apostrophes : « LÉVÊQUE Jean-Marc » contre « Jean Marc Leveque ».",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Test « ordre-2 » réussi (commande : TZ=Europe/Paris node --test tests/chelsy-notaire-tiers.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés) : « LÉVÊQUE Jean-Marc » et « Jean Marc Leveque » donnent la clé « jean leveque marc » ; apostrophes droites et typographiques égales ; jambe prouvée."
+   },
+   {
+    "cas": "Civilité imprimée : « M. DURAND Alice » ou « Mme Alice Durand » contre « Alice Durand ».",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Tests « ordre-3 » et « ordre-3b » réussis (commande : TZ=Europe/Paris node --test tests/chelsy-notaire-tiers.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés) : civilités m, mr, mme, mlle, monsieur, madame, mademoiselle retirées en premier mot seulement, des deux côtés (payeur, attestation, statuts) ; « DURAND Mme Alice » = ABSENT ; nom réduit à une civilité = clé vide = ABSENT. MOYEN 3 : normaliserNom rend « M. J. Durand » en « m j durand » (initiales non collées avec points) donc « j durand » après retrait, reconnu contre « J. Durand », ABSENT contre « Jean Durand » ; « M J Durand » sans points est collé en « mj durand » : civilité non retirée, ABSENT (sûr)."
+   },
+   {
+    "cas": "Nom composé : associé « Alice Durand Martin », notaire « DURAND MARTIN Alice ».",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Test « ordre-4 » réussi (commande : TZ=Europe/Paris node --test tests/chelsy-notaire-tiers.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés) : « DURAND MARTIN Alice » reconnu contre « Alice Durand Martin » ; « DURAND Alice » seul : ABSENT, aucune requête de banque."
+   },
+   {
+    "cas": "Nom partiel : le notaire imprime un seul mot commun (« DURAND ») ou un sous-ensemble des mots de l'associé, ou l'associé a moins de mots que le payeur.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Test « ordre-5 » réussi (commande : TZ=Europe/Paris node --test tests/chelsy-notaire-tiers.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés) : « DURAND », « ALICE », payeur avec un mot de plus, associé avec un mot de plus : ABSENT, aucune requête ; égalité stricte des clés, aucune inclusion."
+   },
+   {
+    "cas": "Deux associés personnes physiques au même ensemble de mots (« Alice Durand » et « Durand Alice », homonymes ou prénom et nom interchangeables).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Test « ordre-6 » réussi (commande : TZ=Europe/Paris node --test tests/chelsy-notaire-tiers.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés) : « Alice Durand » et « Durand Alice » associés personnes physiques : AMBIGU, demandeTiers rend null (aucune requête de lignes de banque)."
+   },
+   {
+    "cas": "Homonyme non associé : le payeur a le même nom de famille qu'un associé mais un autre prénom (« DURAND Paul » contre « Alice Durand »).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Test « ordre-7 » réussi (commande : TZ=Europe/Paris node --test tests/chelsy-notaire-tiers.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés) : « DURAND Paul » contre « Alice Durand » : ABSENT."
+   },
+   {
+    "cas": "Mots en double : « DURAND DURAND Alice » contre « Alice Durand », ou l'inverse.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Test « ordre-8 » réussi (commande : TZ=Europe/Paris node --test tests/chelsy-notaire-tiers.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés) : « DURAND DURAND Alice » contre « Alice Durand » et l'inverse : ABSENT ; mêmes doublons des deux côtés : reconnu ; cleNom garde les doublons (« alice durand durand »)."
+   },
+   {
+    "cas": "Associé personne morale dont la dénomination contient les mots du payeur (« SCI Durand Alice »).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Test « ordre-9 » réussi (commande : TZ=Europe/Paris node --test tests/chelsy-notaire-tiers.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés) : personne morale « SCI Durand Alice » ignorée (seules les personnes physiques comptent) : payeur « DURAND Alice » ou « SCI DURAND Alice » = ABSENT."
+   },
+   {
+    "cas": "Qualité d'associé à la date du débit : les statuts rangés portent « DURAND Alice », l'attestation « Alice Durand » (même personne, ordre différent).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Test « ordre-10 » réussi (commande : TZ=Europe/Paris node --test tests/chelsy-notaire-tiers.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés) : statuts « DURAND Alice » (ou avec civilité), attestation « Alice Durand » : mêmes associés, jambe prouvée ; parts, forme ou nom différents, mot en plus : QUALITE. MOYEN 2 : clé triée limitée aux personnes physiques ; dénomination de personne morale aux mots permutés = QUALITE, même chaîne normalisée = mêmes associés."
+   },
+   {
+    "cas": "Payeur non extrait : libellé du notaire sans « Reçu de … (CPTE DE … ) », groupe de capture vide ou blanc.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Test « ordre-11 » réussi (commande : TZ=Europe/Paris node --test tests/chelsy-notaire-tiers.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés) : capture blanche, nom d'associé vide, null, nombre ou réduit à une civilité : clé vide, jamais égale, ABSENT ; relevé sans « Reçu de … (CPTE DE …) » : aucun crédit du tiers, demandeTiers null."
+   },
+   {
+    "cas": "Cas réel (6e et 7e OD de Chelsy 2025, pièces QP-sci-1 et QP-sci-2) : quote-part de résultat de SCI, PV lu, compte courant de la SCI décidé, contrepartie sans paiement en banque.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Tests tests/chelsy-qp-ag.test.js « qp-ag-sci-compte-2 » et tests/chelsy-c2-compteur.test.js « c2c-qp » réussis (commande : TZ=Europe/Paris node --test tests/chelsy-qp-ag.test.js tests/chelsy-c2-compteur.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés). Données inventées : écriture QP au compte courant décidé, statut « a-prouver » inchangé, produit 761 « prouve » inchangé, montants égaux ; MOYEN 1, nouvel attendu des segments : « à prouver : contrepartie du produit au compte courant, sans paiement en banque » ; PAPIER_QP_CONTREPARTIE (constante exportée de od-fin.js, rendue telle quelle) ; « l'écriture reste « à prouver » … (règle chelsy-qp-sci-decision-ag) » ; « produit seul prouvé » ; puis la preuve du PV. Vraies données : contrôle en ligne après le passage."
+   },
+   {
+    "cas": "Compteur des cases en attente (config/liasse-attente.json, liste fermée, règle du pire par segment) : la raison des QP a plusieurs segments séparés par « ; » (contrepartie, règle, produit seul prouvé, preuve du PV).",
+    "fait": false,
+    "raison": "Compteur : la case du compte courant de la SCI reste « bloquante ». Le papier P-QP-CONTREPARTIE et le contexte lié C-QP-CONTREPARTIE sont en place (test « c2c-qp » réussi, liasse-attente-5), mais le dernier segment de la raison réelle, la preuve du PV (texte variable), n'est dans aucune liste et aucun motif large n'est ajouté ; la fiche prévoit ce cas (« sinon la case reste bloquante et la fin le dit »). MOYEN M1 de la relecture, lot suivant. docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Test tests/chelsy-c2-compteur.test.js « c2c-qp » réussi (commande : TZ=Europe/Paris node --test tests/chelsy-c2-compteur.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés) : papier P-QP-CONTREPARTIE (source od-fin.js › PAPIER_QP_CONTREPARTIE, motif ancré sur le segment exact, ni préfixe ni suffixe), contexte lié C-QP-CONTREPARTIE (les trois autres segments fixes, textes égaux à ceux de la vraie constante, valables seulement avec ce papier), version liasse-attente-5. Raison fixe seule : « en attente » de P-QP-CONTREPARTIE. Non conforme en entier : la raison réelle des écritures QP finit par la preuve du PV (texte variable : date, sources), segment hors liste, gardé bloquant (aucun motif large ajouté) : la case reste « bloquante », papier nommé à côté."
+   },
+   {
+    "cas": "Quote-part sans compte courant décidé (s.decide faux) ou sans PV lu.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Test tests/chelsy-qp-ag.test.js réussi (commande : TZ=Europe/Paris node --test tests/chelsy-qp-ag.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés) : compte courant non décidé : raison de nature inchangée, sans le papier ; branche aFournirSci (sans PV) non touchée (tests c2c-11 et qp-ag verts sans changement)."
+   },
+   {
+    "cas": "Effet en aval de la jambe 4551 prouvée : balance du compte courant d'associé, comparaison au grand livre (cause 4551 de config), borne d'impôt.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Tests tests/chelsy-notaire-tiers.test.js « cas 21 (1) », « cas 21 (2) », « cas 21 (3) » réussis sans changement d'attendu (commande : TZ=Europe/Paris node --test tests/chelsy-notaire-tiers.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés) (seul changement : version du journal lue par la vraie constante VERSION_JOURNAL au lieu du texte journal-2) ; aucun calcul nouveau."
+   },
+   {
+    "cas": "Journal Chelsy 2025 figé (clé journal-valide:chelsy:2025) au moment du passage.",
+    "fait": false,
+    "raison": "Non vérifiable avant le passage : aucun essai sur les vraies données (règle 7). Comportement du robot inchangé (journal-fige-1, tests du gel verts dans npm test) ; le contrôle en ligne lira le gel journal-valide:chelsy:2025 par clé exacte et notera « impossible : journal figé » s'il est figé."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Test tests/chelsy-notaire-tiers.test.js « ordre-11 » réussi (commande : TZ=Europe/Paris node --test tests/chelsy-notaire-tiers.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés) : nom non texte, vide, réduit à une civilité, payeur non extrait : clé vide, ABSENT ; attestation illisible : LISTE (« ordre-12 », cas 18 inchangé). Raison QP : texte fixe du code.",
+   "service_sature": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Sans objet pour cleNom (fonction pure) ; lecture des jeux et des lignes de banque inchangée : test « panne service saturé » du lot tiers-2 réussi sans changement (commande : TZ=Europe/Paris node --test tests/chelsy-notaire-tiers.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés).",
+   "donnee_absente": "docs/essais/LOT-chelsy-notaire-ordre-2.json (code 7e678fdfe9e401d031775a05c9b45970a345a554) : Tests « cas 18 », « serveur : attestation non lue », « cas 8 » du lot tiers-2 réussis sans changement (commande : TZ=Europe/Paris node --test tests/chelsy-notaire-tiers.test.js, 0 échec ; npm test complet : 11640 tests, 11386 réussis, 0 échec, 254 sautés) ; quote-part sans PV : c2c-11 et tests qp-ag inchangés, raison aFournirSci."
+  },
+  "tests": "bash tests/syntaxe.sh : OK ; npm test sur 7e678fdf : 11640 tests, 11386 réussis, 0 échec, 254 sautés ; relecteur sur 299da78f : 14 fichiers ciblés, 233 tests, 0 échec.",
+  "retour_arriere": "git revert du commit de code (fiche gardée) : la comparaison redevient par chaîne (ABSENT réapparaît), la raison QP et liasse-attente-4 reviennent ; les versions remontent au numéro suivant pour que le robot réécrive les jeux. Aucune donnée en base modifiée à la main : le prochain passage réécrit journal-chelsy:2025.",
+  "controle_en_ligne": "Le 29/12/2026 après 13 h, après le passage Chelsy 2025 (robot Journal de banque) : fin:journal-chelsy:2025 la plus récente (journal-3) puis son jeu, lus par clé exacte : NOTAIRE-CORR jambe 4551 « prouve » et raison PROUVE du lot tiers-2 (sinon la vraie raison suivante, notée) ; QP-sci-1 et QP-sci-2 statut « a-prouver » inchangé, raison avec le papier nommé ; même nombre d'écritures et mêmes montants que le jeu du 28/12 12:37 UTC ; puis jeu liasse Chelsy 2025 : compteur de l'étape 38, cases du compte courant de la SCI « en attente d'un papier » au lieu de « bloquantes » si tous leurs segments sont classés. Journaux de la recette lus, rien modifié."
+ },
+ "controle_en_ligne": "Le 29/12/2026 après 13 h, après le passage Chelsy 2025 (robot Journal de banque) : fin:journal-chelsy:2025 la plus récente (journal-3) puis son jeu, lus par clé exacte : NOTAIRE-CORR jambe 4551 « prouve » et raison PROUVE du lot tiers-2 (sinon la vraie raison suivante, notée) ; QP-sci-1 et QP-sci-2 statut « a-prouver » inchangé, raison avec le papier nommé ; même nombre d'écritures et mêmes montants que le jeu du 28/12 12:37 UTC ; puis jeu liasse Chelsy 2025 : compteur de l'étape 38, cases du compte courant de la SCI « en attente d'un papier » au lieu de « bloquantes » si tous leurs segments sont classés. Journaux de la recette lus, rien modifié."
+}

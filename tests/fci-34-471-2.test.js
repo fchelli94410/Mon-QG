@@ -238,7 +238,7 @@ test('471-2-14 : config : creances et remuneration_gerant validées ; config ré
   assert.ok(pr.creances.length && pr.creances.every((/** @type {string} */ n) => /^4/.test(n)));
   assert.ok(f.remuneration_gerant.cases.includes('2033-B|316') && f.remuneration_gerant.cases.includes('2065|C1-normal'));
   assert.ok(!/à valider/.test(f.leve_attente['471000']) && !/;/.test(f.leve_attente['471000']));
-  assert.equal(VERSION_JOURNAL, 'journal-2');
+  assert.equal(VERSION_JOURNAL, 'journal-3');
 });
 
 // ---------- liasse ----------
@@ -267,7 +267,7 @@ test('471-2-15 : liasse : statut à cases → chaque case nommée et ses totaux 
   const cr = liasse(jl({ statuts: [{ quoi: 'ligne de banque b', statut: 'a-prouver', raison: 'trop-perçu possible (inventé)', comptes: ['646002', '467000'] }] }));
   assert.match(raisons(cr, '2033-A|072'), /trop-perçu possible/);
   assert.ok(!/trop-perçu possible/.test(raisons(liasse(jl()), '2033-A|072')), 'panne : sans statut, 072 sans cette cause');
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-34');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-38');
 });
 
 test('471-2-16 : compte d\'attente : ligne restante au 471000 → cause globale qui reste, avec la pièce qui la lève (F1)', () => {

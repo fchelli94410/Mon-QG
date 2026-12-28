@@ -1,0 +1,95 @@
+{
+  "lot": "imprimes-81-11",
+  "demande": [
+    "DSAE : source écrite dans config/imprimes-2026.json › DRI.ecarts (imprimée sur les déclarations déposées en ligne des revenus 2024 et 2025 ; pas dans la notice). Elle reste comptée « à relire » jusqu'au recomptage sur le PDF : 74 sûres et 7 à relire ne changent pas. Son texte clair dans config/efi.json reprend le libellé imprimé. La clé « source » de efi.json n'est pas touchée.",
+    "DSCA et DSEA : imprimées sur la déclaration des revenus 2024, non vues sur celle des revenus 2025 ni dans sa notice. Champ jusqu_aux_revenus: 2024 (dernière année où la case a été vue) dans config/efi.json. On n'écrit pas qu'elles « n'existent plus » : aucun texte officiel lu ne le dit.",
+    "Une valeur (nombre non nul, négatif compris, ou texte illisible) sur une de ces cases pour une année plus récente : feuille non signable, avec la raison. Jamais effacée en silence, ni dans api/_feuille.js › construireFeuille, ni avant, dans api/_perso.js › casesPreparees (chiffre fourni non lu aujourd'hui).",
+    "Pas de nouvel écran, rien d'autre."
+  ],
+  "existant": "config/efi.json › perso.lignes (cinq lignes DRI), api/_feuille.js › construireFeuille, api/_perso.js › casesPreparees, api/_signature.js › feuillePreparee et feuillePerso, config/imprimes-2026.json › statuts_81.DRI, tests/feuille.test.js, tests/imprimes-81.test.js ; faits de la déclaration déposée des revenus 2025 déjà en base (compta/faits/declaration.js). Cherché dans api/, config/, compta/, tests/, l'historique git et OneDrive.",
+  "preuve_de_fin": "Tests IMP81-11 verts avec leur panne ; feuille perso 2024 inchangée (DSCA et DSEA présents), feuille 2025 inchangée (même empreinte), feuille 2026 préparée de bout en bout (feuillePreparee) avec DSCA ou DSEA fourni = refus de signer avec la raison ; npm test à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "DSAE : ligne imprimée « Vous êtes affilié pour la sécurité sociale, au régime général des travailleurs indépendants » sur les déclarations déposées des revenus 2024 et 2025.",
+      "attendu": "source écrite, qui dit que ce n'est pas la notice ; aucune raison de refus ajoutée",
+      "piege": false
+    },
+    {
+      "cas": "DSCA « Cotisations sociales obligatoires à réintégrer » et DSEA « Cotisations facultatives » : imprimées sur la déclaration des revenus 2024 seulement.",
+      "attendu": "jusqu_aux_revenus 2024 ; restent en écart, avec les libellés imprimés",
+      "piege": false
+    },
+    {
+      "cas": "Feuille perso des revenus 2024, avec DSCA et DSEA.",
+      "attendu": "inchangée : mêmes lignes, même ordre, même empreinte",
+      "piege": true
+    },
+    {
+      "cas": "Feuille perso des revenus 2025 déposée, sans DSCA ni DSEA.",
+      "attendu": "même empreinte et mêmes raisons qu'avant le lot",
+      "piege": true
+    },
+    {
+      "cas": "Déclaration 2026 préparée (feuillePreparee), chiffre DSCA fourni et daté.",
+      "attendu": "ligne montrée, raison qui nomme DSCA et 2024, non signable",
+      "piege": true
+    },
+    {
+      "cas": "DSEA fourni seul en 2026 ; fourni sans date.",
+      "attendu": "DSEA seul nommé ; sans date : case manquante nommée, non signable",
+      "piege": true
+    },
+    {
+      "cas": "DSCA ajouté par une déclaration corrective des revenus 2025.",
+      "attendu": "refus avec la raison",
+      "piege": true
+    },
+    {
+      "cas": "DSCA négatif en 2026 ; DSCA en texte « 1200 ».",
+      "attendu": "refus avec la raison dans les deux cas",
+      "piege": true
+    },
+    {
+      "cas": "DSCA à zéro, faux ou absent en 2026.",
+      "attendu": "pas de ligne, pas de raison",
+      "piege": true
+    },
+    {
+      "cas": "Comparaison avec l'an dernier (n1) où DSCA avait un montant ; essai de la fonction seule, la feuille perso ne reçoit jamais n1.",
+      "attendu": "DSCA non proposée à la saisie, pas de raison",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "valeur en texte sur DSCA ou DSEA pour une année après 2024 : refus de signer, jamais une ligne qui disparaît ; jusqu_aux_revenus qui n'est pas une année entière : test de forme rouge",
+    "service_sature": "sans objet : aucun appel réseau, réglages embarqués",
+    "donnee_absente": "montant absent : pas de ligne, jamais écrit 0"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent neuf (avis avant code du 28/12/2026, après un premier avis « non » d'un autre agent, corrigé)",
+    "verdict": "pro",
+    "avis": "La fiche répond aux six motifs du premier refus. Pièges à tenir : tester la valeur brute avant le filtre de api/_feuille.js, sur le calcul de l'année seule, jamais n1 ; un chiffre fourni sans date devient une case manquante, sauf zéro, faux ou absent ; lire l'année dans efi.json, pas en dur ; exiger la raison qui nomme la case et 2024, car 2026 est déjà non signable ; garder « non vu dans la notice » pour DSAE. Demandé et fait : api/_perso.js ajouté aux fichiers libres et au retour arrière ; règle limitée aux années après 2024."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot imprimes-81-10 fini et relu « pro » (afa145f8), base de cette branche"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "config/efi.json, api/_feuille.js et api/_perso.js non changés par les branches distantes récentes (regardé le 28/12/2026)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "déclaration déposée des revenus 2025 lue en base (faits), celle des revenus 2024 lue dans OneDrive le 28/12/2026 ; codes et libellés seulement"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "feuille 2025 déjà signée invalidée : essai d'empreinte égale avant et après ; montant caché : essai qui exige le refus de signer"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code du lot : config, une règle de api/_feuille.js, une de api/_perso.js et des tests"
+    }
+  }
+}

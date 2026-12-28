@@ -1,0 +1,183 @@
+{
+  "lot": "imprimes-81-10",
+  "auteur": "Claude, auteur du lot imprimes-81-10 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+  "relecteur": "agent relecteur indépendant neuf (relecture finale du 28/12/2026)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "16a252a5a2da9c2da329507c24db2768cd7a79c0",
+  "relu": "31e6e649c221c8f019b40d90ccaf88b05787bdde",
+  "rapport": "docs/lots/LOT-imprimes-81-10-relecture.md",
+  "rapport_sha256": "48a38b53bb6c7be303ae33c76fc2d470c5781692b313f5f82e91e340b2e07939",
+  "refus": [],
+  "regles_comptables": "aucune : listes de cases et dates de parution des imprimés ; aucun montant ni aucune case calculée ne change",
+  "fin": {
+    "points": [
+      {
+        "demande": "config/imprimes-2026.json › statuts_81 (pas « imprimes », qui exige l'empreinte du PDF) : listes du 2086, du 3916 et de la notice DRI, statut nouveau et fermé « liste lue deux fois, non recomptée sur le PDF » ; « cases » = vu pareil aux deux lectures ; « a_relire » = numéro, libellé ou nombre de colonnes brouillé, contradictoire ou vu une seule fois, avec sa raison ; jamais complété de mémoire. Les deux lectures passent par le même outil et la même copie : la raison dit que la liste peut être incomplète.",
+        "fait": true,
+        "preuve": "config/imprimes-2026.json › statuts_81 : 2086 27 sûres et 39 à relire, 3916 51 et 21, DRI 74 et 7 ; IMP81-10 et ses dix pannes (tests/imprimes-81.test.js) ; lectures déposées dans refaire-zero/imprimes-2026/lectures-web-81-10 ; relues à la source par deux agents"
+      },
+      {
+        "demande": "Parution 2027 : chaque imprimé dont la page officielle a été lue et ne propose pas 2027 est écrit « pas encore paru au <date de la copie> », avec l'adresse, et la date de contrôle affichée est celle de la copie, jamais celle du jour ; un imprimé dont la page n'a pas pu être lue reste « parution inconnue », avec la raison.",
+        "fait": true,
+        "preuve": "16 imprimés « pas encore paru au <date de la copie> » avec l'adresse, 8 « parution inconnue » avec la raison (2033-A à G, DRI) ; liste exacte et 16 dates figées par IMP81-10"
+      },
+      {
+        "demande": "Les cinq codes DRI utilisés par l'appli (DSAA, DSEC, DSAE, DSCA, DSEA) sont comparés à la notice et à la brochure pratique 2026 : lus, ou nommés en écart « non vu » avec la raison.",
+        "fait": true,
+        "preuve": "DSAA et DSEC lus (parties 6-4 et 6-3) ; DSAE, DSCA et DSEA en écart « non vu » dans deux documents officiels"
+      },
+      {
+        "demande": "Les deux essais manquants du lot 81-8 : nom de feuille sans entrée dans la table mais identique au nom de la liste (2065) ; imprimé du foyer absent de la liste de parution.",
+        "fait": true,
+        "preuve": "tests/imprimes-81-8.test.js : entrée « 2065 » retirée, et imprimé du foyer absent de la liste de parution ; chacun avec son jumeau"
+      },
+      {
+        "demande": "Pas de nouvel écran, rien d'autre : l'écran perso « Avant dépôt » dit « liste 2026 lue : N sûres, K à relire » au lieu de « liste non écrite » pour ces imprimés ; le point reste rouge et la signature bloquée. Essais existants adaptés aux nouveaux statuts, aucun retiré ni assoupli : IMP81-2, IMP81-8, cas 1, cas 2 et la boucle « aucune raison d'aujourd'hui ne le dit », remplacée par la liste exacte des imprimés attendus par statut.",
+        "fait": true,
+        "preuve": "api/_feuille.js › texte81 : « liste 2026 lue : N sûres, K à relire » ; points rouges et feuilles 2026 non signables ; aucun écran ajouté, aucun essai retiré"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "2086, lignes 211 à 218 : lues deux fois, cinq colonnes « Cession 1 » à « Cession 5 ».",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : 24 lignes à 5 colonnes dans cases (211 à 218, 251 à 258, 311 à 318), comptées : 24 ; liste exacte figée par tests/imprimes-81.test.js"
+      },
+      {
+        "cas": "2086, lignes 220 à 224, 412 à 415, 51 et 52 : numéro lu deux fois, nombre de colonnes non montré ou contradictoire.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : dans a_relire, colonnes null, avec raison : 29 lignes ; aucune dans cases ; panne « colonnes supposées » vue"
+      },
+      {
+        "cas": "3916 : « Bénéficiaire d'une procuration » et les dates d'effet du cadre 7 sortent brouillées du PDF.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : « Bénéficiaire d'une procuration » (cadres 3 et 4) et dates d'effet du cadre 7 dans a_relire avec « brouillé » ; panne « case brouillée dite sûre » vue"
+      },
+      {
+        "cas": "3916-bis : même document que le 3916, un seul jeu de cadres 1 à 7.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : meme_imprime : 3916, sans cases ; écran : « 3916-bis : liste 2026 lue : 51 sûres, 21 à relire »"
+      },
+      {
+        "cas": "DRI : DSAA et DSEC imprimés dans la notice des revenus 2025, lus deux fois.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : DSAA partie 6-4, DSEC partie 6-3, dans cases, absents des écarts"
+      },
+      {
+        "cas": "DRI : DSAE, DSCA et DSEA utilisés par la feuille perso, non vus dans la notice des revenus 2025 ni dans la brochure pratique 2026 ; DSCA et DSEA cités par le tableau de correspondance des revenus 2024.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : trois écarts « non vu dans la notice des revenus 2025 ni dans la brochure pratique 2026 », tableau 2024 cité pour DSCA et DSEA ; config/efi.json inchangé"
+      },
+      {
+        "cas": "DRI : le titre de la partie 5.4 imprime une paire mélangée (DSDC/DSFD) ; le tableau, le corps du texte et la brochure impriment DSFC/DSFD.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : DSFC et DSFD dans cases ; la différence du titre est dite dans exclus et doutes_leves, sans recopier la paire mélangée"
+      },
+      {
+        "cas": "2042, 2042 C, 2042 C PRO, 2042 RICI : une seule page, copie du 26/10/2026, millésimes 2024 à 2026.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : en attente : pas encore paru ; « pas encore paru au 26/10/2026 », adresse dans la raison, « contrôlé le 26/10/2026 » à l'écran, pour les quatre"
+      },
+      {
+        "cas": "2031 bis et sa suite, 2065-bis : pas de page propre, mais imprimés dans le même PDF que le 2031 et le 2065 (PDF rangés).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : « pas encore paru au 04/12/2026 », « annexe imprimée dans le même PDF que le 2031 » ou « que le 2065 », avec l'adresse"
+      },
+      {
+        "cas": "2033-A à G : page officielle introuvable par l'outil (trois adresses refusées) ; page de recherche du site interdite aux robots.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : en attente : parution inconnue pour les sept, raison : page non trouvée ; ni « accès refusé » ni « pas encore paru »"
+      },
+      {
+        "cas": "DRI : déclaration en ligne sans page de téléchargement trouvée.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : en attente : parution inconnue, raison : notice des revenus 2026 non trouvée"
+      },
+      {
+        "cas": "Copie ancienne : la page du 2572 est lue dans une copie du 24/11/2026.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : « pas encore paru au 24/11/2026 » et « contrôlé le 24/11/2026 » ; feuille IS non signable (raison « imprimé 2027 non relu : 2572-SD »)"
+      },
+      {
+        "cas": "Nom de feuille « 2065 » dont on retire l'entrée dans la table des noms.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : entrée « 2065 » retirée d'une copie où tout est relu : « imprimé 2027 non trouvé dans la liste : 2065 » ; jumeau avec l'entrée : aucune raison (tests/imprimes-81-8.test.js)"
+      },
+      {
+        "cas": "Imprimé du foyer retiré de la liste de parution (essai sur copie).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : « 2042 RICI » puis « 3916 » retirés : un point rouge « absent de la liste de parution », feu rouge ; jumeau : aucun (tests/imprimes-81-8.test.js)"
+      },
+      {
+        "cas": "Les deux lectures du 3916 ne comptent pas pareil (72 et 69 zones).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : trois zones vues par une seule lecture dans a_relire ; totaux 51 et 21 figés"
+      },
+      {
+        "cas": "Millésime imprimé sur chaque document lu : revenus 2025 (2086, DRI) ou mars 2026 (3916).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : millesime_imprime écrit pour les quatre ; panne « réalisées en 2024 » refusée"
+      },
+      {
+        "cas": "Écran perso : 2086, 3916, 3916-bis, DRI.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : vraie config : quatre textes « liste 2026 lue : … sûres, … à relire », points rouges ; 2065 « non écrite »"
+      },
+      {
+        "cas": "3916-bis renvoie vers une liste vide ou absente (essai sur copie).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : liste du 3916 vide, retirée ou sans statut : écran « non écrite » ; essai de forme en échec sur ces copies"
+      },
+      {
+        "cas": "2777-SD : l'édition 01-2026 rangée ne couvre pas décembre 2026.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : raison : « pas encore paru au 17/12/2026 … l'édition 01-2026 rangée sert aux paiements de 2026, celle qui couvre décembre 2026 … n'est pas vue »"
+      },
+      {
+        "cas": "3310-CA3-SD, 2044, 2086, 3916, 3916-bis, 2065 : pages lues.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : dates en config : CA3 21/12/2026, 2044 21/12/2026, 2086 15/11/2026, 3916 24/12/2026, 3916-bis 24/12/2026, 2065 04/12/2026"
+      },
+      {
+        "cas": "2031, 2031 bis et sa suite : page du 2031, copie du 04/12/2026.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : 2031, 2031-BIS et 2031-BIS-SUITE : 04/12/2026 ; annexes : « même PDF que le 2031 »"
+      },
+      {
+        "cas": "Statut vide ou inconnu alors que des cases sont présentes (essai sur copie).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : statut vide : « non écrite, statut non écrit » ; ancien statut : « non écrite, en attente … » ; à relire absent : « non écrite » (tests/imprimes-81-8.test.js)"
+      },
+      {
+        "cas": "Totaux : 2086 et DRI.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : 2086 : 27 et 39 ; DRI : 74 et 7 ; 26 codes sûrs en doute à la seconde lecture (libellé ou titre, pas le code) : raison écrite dans doutes_leves"
+      },
+      {
+        "cas": "2086, 2101 à 2103 : une lecture sans doute, l'autre ne confirme pas le libellé.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : les neuf lignes 2101 à 2103, 2501 à 2503, 3101 à 3103 dans a_relire"
+      },
+      {
+        "cas": "DRI, DSGA et DSHA (et DSGB, DSHB) : « conventionnée » ou « non conventionnés » selon la lecture.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-10.json : les quatre codes dans ecarts (libellé contradictoire), absents de cases"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "libellés brouillés dans a_relire avec leur raison ; panne « case brouillée dite sûre » vue par IMP81-10",
+      "service_sature": "2033-A à G : page sans réponse, « parution inconnue » avec la raison ; aucun appel réseau par l'appli",
+      "donnee_absente": "colonnes null et PDF non recompté dits ; cases absentes, renvoi vide ou statut vide : écran « non écrite » ; essais de config absente ou illisible du lot 81-8 toujours verts"
+    },
+    "tests": "npm test sur le code relu 31e6e649 : 11 457 tests, 11 204 réussis, 0 échec, 253 sautés (clé des vraies données absente sur ce poste) ; types et règles d'écriture sans erreur",
+    "retour_arriere": "git revert des commits de code d80d3a94 et 7346def1 : config, texte81 et tests reviennent ; aucune donnée en base n'est écrite",
+    "controle_en_ligne": "Lecture seule : écran « Avant dépôt » perso 2026, feu rouge, « 2086 : liste 2026 lue : 27 sûres, 39 à relire », « 3916 : … 51 sûres, 21 à relire », « DRI : … 74 sûres, 7 à relire », « 2042 : parution 2027 : pas encore paru … (contrôlé le 26/10/2026) » ; une feuille 2026 toujours non signable",
+    "reste": [
+      "Les trois documents (2086, 3916, notice DRI) ne sont pas rangés en PDF : cases dessinées non recomptées, empreinte absente (fait : false)",
+      "DSAE, DSCA et DSEA de config/efi.json : non vus dans les documents des revenus 2025, à revoir dans un autre lot",
+      "2033-A à G et DRI : page de parution non trouvée",
+      "FAIBLE 1 à 5 du rapport"
+    ]
+  }
+}

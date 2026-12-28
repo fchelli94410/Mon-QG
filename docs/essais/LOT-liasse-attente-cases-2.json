@@ -1,0 +1,118 @@
+{
+ "lot": "liasse-attente-cases-2",
+ "code": "38a7eacced52633a35c359405330ce383684de4f",
+ "donnees": "Inventées dans les tests (lignes marquées « inventé ») ; rejeu du compteur hors dépôt sur les statuts et le journal du tri (/tmp/tri, /tmp/sim-l2-run.mjs), aucun fichier réel dans le dépôt, rien modifié en base.",
+ "cas": [
+  {
+   "cas": "Case de régime 2033-B (ZRD, ZRR, FRR, entreprises nouvelles, ZFU-TE, ZFANG, BER, BUD, ZDP : 127, 138, 181, 986, 987, 345, 991, 992, 993) avec sa seule raison_vide : explication du régime ; « à lire : Kbis ou statuts … et option ou attestation d'éligibilité jointe à la déclaration » ; « aucun écrit de ce régime pour l'entité » ; « montant de la case : ligne sans montant ou montant négatif »",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-2 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). 9 cases de régime 2033-B rendues par casesEntite + lignesCadreB (journal inventé) : en attente de P-REGIME-ZONE ; « aucun écrit » et « montant de la case » acceptés comme contextes liés car P-REGIME-ZONE est sur la même case ; partie « Kbis ou statuts » laissée au lecteur jur-entite-v5 (lot liasse-lecture-regimes). Données inventées."
+  },
+  {
+   "cas": "Case 2033-B 342 (total des exonérations) : raison faite des segments de onze régimes (zones, JEI, outre-mer) et du segment « montant de la case »",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-2 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). 2033-B 342 : en attente de P-JEI, P-OUTREMER et P-REGIME-ZONE (les trois seuls papiers). Données inventées."
+  },
+  {
+   "cas": "Cases 2065 cadre C3 reprises (44 sexies, ZRD, ZRR, FRR, ZFANG, ZFU, BER, BUD, ZDP, JEI) : « reprise de la case 2033-B|n, sans montant : regime-n : … » puis les segments de la case reprise",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-2 et la2-4 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). 9 reprises 2065 C3 et C3-jei en attente du même papier que la case reprise ; reprise avec un segment ajouté (« regime-127 : autre texte ») : bloquante. Données inventées."
+  },
+  {
+   "cas": "Taxation au tonnage 2033-B 997, 998, 999 ; option brevets 2065 C1 ; régime SIIC 2065 C3-siic-resultat et C3-siic-pv : explication, « à lire : … », « aucun écrit de ce régime / cette option pour l'entité »",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-2 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). 997, 998, 999 en attente de P-TONNAGE ; C1-brevets de P-BREVETS ; C3-siic-resultat et C3-siic-pv de P-SIIC. Données inventées."
+  },
+  {
+   "cas": "Déductions 39 decies à 39 decies G (2033-B 641, 643, 645, 647, 648, 649, 655, 990) : « cadre-b : aucun compte 21 vu, ce qui ne prouve pas l'absence de droit (… crédit-bail …) », article possible, « à lire : facture, nature et date d'acquisition du bien », « montant de la case : … »",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-2 et la2-1 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). 8 cases 39 decies en attente de P-39DECIES, jamais 0 ; texte du papier contrôlé : grand livre « sans aucun compte 20, 21, 22, 23, 28, 612, 6135 ni 68 », logiciels du 39 decies B, déclaration du dirigeant (MOYEN 1 et 3). MOYEN 2 : lecture du grand livre rangé laissée au lot liasse-lecture-39decies, aucune fouille de factures. Données inventées."
+  },
+  {
+   "cas": "Déficits transférés 2033-D 982 bis et 982 ter : texte PAPIER_TRANSFERT et « plaquette : 0 (montré, jamais pris) »",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-2 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). 982 bis (plaquette imprimée 0) et 982 ter (vide ancré 0) : en attente de P-TRANSFERT-DEFICITS ; « plaquette : 0 » contexte lié permis à ce seul papier. Données inventées."
+  },
+  {
+   "cas": "Dettes et créances à plus d'un an 2033-A 195 et 197 : « comptes <liste> : part des dettes (créances) à plus d'un an non lue » et « à lire : tableau de prêt, convention de compte courant, facture … : date d'exigibilité »",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-3 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). Raisons de 195 et 197 rendues par raisonsSansRegle (comptes inventés) : bloquantes ; aucun papier P-ECHEANCIER dans la liste. Données inventées."
+  },
+  {
+   "cas": "Segment générique « montant de la case : ligne sans montant ou montant négatif » ou « aucun écrit de ce régime pour l'entité » sur une case sans aucun papier de la liste, ou avec seulement un papier non permis (ex. P-TVA-DECL)",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-7 et c2c-23 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). Chaque texte des trois contextes liés seul, en double, ou avec les segments de P-TVA-DECL : bloquant ; jamais reconnu comme papier ; « plaquette : 0 » avec un texte de régime : bloquant ; papier permis seulement par une case citée (« dépend de ») : bloquant. Données inventées."
+  },
+  {
+   "cas": "« montant négatif » : ligne de case chiffrée négative à côté d'une ligne de régime (le texte générique couvre aussi ce cas)",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-5 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). Ligne cadre-b inventée à -100 centimes ajoutée sur 997 : son segment « cadre-b : ligne inventée » est hors liste, 997 bloquante. Données inventées."
+  },
+  {
+   "cas": "2033-B 249, 251, 318, 322 (« aucun compte … au journal ni au grand livre » ; « somme des lignes connues, arrondie à l'euro une fois … » ; « égal à la plaquette (à comparer, ne prouve rien) »)",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-6 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). 249, 251, 318, 322 rendues par le vrai calcul (statut a-prouver) : bloquantes. Données inventées."
+  },
+  {
+   "cas": "2033-B 247 (« fraction excédentaire non calculée », compte du grand livre absent du journal), 248 (« écart de valeur liquidative … non calculé »), 316 (« aucune règle de compte ne les isole »), 324 (« écritures hors motif à lire »)",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-6 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). 247, 248, 316, 324 : bloquantes. Données inventées."
+  },
+  {
+   "cas": "2033-D 982 : « ligne 870 de la 2033-D de l'exercice précédent non lue, illisible ou absente » (plaquette précédente rangée, ligne non lue)",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-6 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). 2033-D 982 : bloquante (lecture manquante, aucun papier ajouté). Données inventées."
+  },
+  {
+   "cas": "2065 C2-autres19 (montant repris de 2033-C 579), C3-autres (« 0 seulement si 2033-B|342 est juste à 0 »), C4-outremer (« à lire : déclaration de résultat déposée »)",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-6 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). C2-autres19, C3-autres, C4-outremer : bloquantes. Données inventées."
+  },
+  {
+   "cas": "Raison d'une case visée changée d'un mot dans le réglage, ou « plaquette : 5 (montré, jamais pris) » au lieu de 0 sur 982 bis",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-4 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). « ZRD » changé en « ZRX » sur 127, « crédit-bail » changé sur 641, « plaquette : 5 » sur 982 bis : bloquantes. Données inventées."
+  },
+  {
+   "cas": "Case visée avec en plus une cause générale du journal (banque reprise) ou un statut écart, illisible ou repris-n-1",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-4 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). Cause « banque reprise du cabinet » ajoutée à 997 : bloquante ; statuts ecart, illisible, repris-n-1 avec la même raison : bloquants. Données inventées."
+  },
+  {
+   "cas": "Textes avec apostrophe, « | », degré, pourcentage, parenthèses et barre oblique (2033-B|986, 09/05/2019, 10 %, 209-0 B)",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-0 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). La vraie liste se charge par verifierAttente (drapeau u) avec « | », apostrophes, %, parenthèses, « / » et « 209-0 B » ; les 38 raisons réelles reconnues (la2-2). Données inventées."
+  },
+  {
+   "cas": "Papier introuvable après fouille écrite (pc/fouille.mjs) pour une case en attente (ex. 2065 C1-brevets)",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-1 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). Aucun code de levée dans ce lot : chaque texte de papier nomme « déclaration du dirigeant » ; la levée (papier trouvé ⇒ lot nommé ; introuvable ⇒ déclaration signée par Franck, case lue dessus) est écrite dans la source de chaque papier de config/liasse-attente.json ; tant qu'elle n'est pas lue la case reste en attente, jamais 0. Données inventées."
+  },
+  {
+   "cas": "Texte « papier » d'un nouveau papier sans alternative négative ou sans article du CGI",
+   "conforme": true,
+   "resultat": "Test bloquant « la2-1 » : réussi (commande : node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js (8 et 24 tests, 0 échec)). Test bloquant : chaque texte des huit papiers doit contenir « , ou déclaration du dirigeant » et « (CGI art. <n>…) » ; P-39DECIES ses préfixes v5, P-TRANSFERT-DEFICITS « Kbis à jour » ; sinon échec. Données inventées."
+  }
+ ],
+ "pannes": [
+  {
+   "panne": "reponse_illisible",
+   "conforme": true,
+   "resultat": "c2c-3 : raison vide, non texte ou à segment vide = bloquante (inchangé)."
+  },
+  {
+   "panne": "service_sature",
+   "conforme": true,
+   "resultat": "Sans objet : aucun appel réseau."
+  },
+  {
+   "panne": "donnee_absente",
+   "conforme": true,
+   "resultat": "c2c-24 : contexte lié sans texte, texte vide, sans papier, papier permis inconnu, identifiant illisible, texte en double ou texte qui serait un papier : erreur au chargement (verifierAttente) ; c2c-2 inchangé pour la liste."
+  }
+ ],
+ "compteur_hors_depot": "node /tmp/sim-l2-run.mjs <copie> : HEAD a1a4d2b4 (copie avec liasse-etape38.js et liasse-attente.json de a1a4d2b4) = 236 sur 360 (224 justes, 12 en attente d'un papier, 124 bloquantes) ; ce lot (dépôt à 0cc6b7ed) = 274 sur 360 (224 justes, 50 en attente d'un papier, 86 bloquantes), liste liasse-attente-4 ; exactement 38 cases passent de bloquante à en attente, aucune dans l'autre sens, justes inchangées ; bloquantes identiques à la copie /tmp/sim-l3 de l'avis. Rejoué sur le dépôt fusionné à 3bceb42d (même statuts et journal du tri) : 274 sur 360 (224 justes, 50 en attente d'un papier, 86 bloquantes), liste liasse-attente-4, identique.",
+ "npm_test": "npm test sur 3bceb42d (fusions comprises) : 11484 tests, 11231 réussis, 0 échec, 253 sautés (comme avant le lot). Avant : npm test sur 0cc6b7ed : 11443 tests, 11190 réussis, 0 échec (les autres sautés ou à faire, comme avant le lot). Premier passage avant le commit : 1 échec d'écran « 49-2 » (tests/ecrans-gardes.test.js, délai du navigateur sous charge, sans lien avec ce lot), réussi relancé seul (66 sur 66).",
+ "versions": "Refait après les fusions de la recette 16a252a5 et du lot FCI-34-ecart-2 (cf227fa3) : version liasse-entite-36 (réunion de FCI-34-ecart-2, 35, et de ce lot, aucun calcul nouveau), liste liasse-attente-4 ; node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js : 32 tests, 0 échec.",
+ "fusions_du_soir": "Fusion à conflit e9a5a80a91a09a46863d6887edc7a6f2919096ec (lot virements-2026-1 044cbbe9 réuni au lot achats-decembre-carte-1 : version du journal LMNP 24 des deux côtés → journal-lmnp-25, base-45 gardée ; 4 fichiers, une ligne chacun). Essais : node --test tests/compta-lotA77g1.test.js tests/compta-lotA77n.test.js tests/hors-suivis-a-prouver-1.test.js et tests des lots virements/achats : 95 réussis, 0 échec ; npm test sur 3bf64670 (virements, imprimés 81, raisons veille) : 11579 tests, 0 échec ; npm test sur 38a7eacc (plus liasse-ecarts-2 et a-prouver-raisons-2) : 11626 tests, 0 échec."
+}

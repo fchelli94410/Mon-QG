@@ -1,0 +1,152 @@
+{
+ "lot": "factures-etat-1",
+ "objet": "LMNP : état de chaque facture de l'année, lue dans la base de l'année et dans celle de la suivante",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent afff6593edacbd237 (relecture 6, tout le lot) ; agent a2c8f181d6aec72dd (relecture 7, dernier commit)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "044cbbe93cb4f709937144da0aeddae613f9ac10",
+ "relu": "53a21f0f988ac4449f0aa2a8ce22d9cfe428caa0",
+ "rapport": "docs/lots/LOT-factures-etat-1-relecture.md",
+ "rapport_sha256": "2b933b5fbdd88decced0d63a2eb14ffc2431e60a225cf2be214cc9dbcc6b3a21",
+ "refus": [
+  {
+   "relecteur": "agent a1f5f72e10d2eb1ba",
+   "raison": "achats d'un relevé de carte à débit différé additionnés, remboursement non vu",
+   "corrige": "040b28c61b10c54d6a9baf9c49f6c570a553049e"
+  }
+ ],
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json n'est créée ni changée ; la liste n'entre dans aucun chiffre",
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil « Planifier la livraison », 28/12 : lire les factures datées de l'année dans les deux bases, celle de l'année et celle de l'année suivante : une facture de décembre rangée en janvier est vue",
+    "fait": true,
+    "preuve": "api/_compta_factures_etat.js lit les pièces des deux années ; tests/factures-etat-1.test.js : « facture de décembre payée en janvier » et « rangement », verts ; vraies lignes : une facture du 31 décembre payée en janvier vue"
+   },
+   {
+    "demande": "Sortir une liste : fournisseur, date, montant, état payée / payée l'année suivante / non payée / à voir, avec la raison ; aucune écriture comptable dans ce lot",
+    "fait": true,
+    "preuve": "compta/preuves/factures-etat.js ; tests/factures-etat-1.test.js, 25 essais verts ; vraies lignes : 120 payées, 1 l'année suivante, 0 non payée, 71 à voir ; aucune écriture"
+   },
+   {
+    "demande": "L'année en paramètre, essais sur données inventées, essai hors ligne sur les vraies lignes en lecture seule",
+    "fait": true,
+    "preuve": "année en paramètre, données inventées de 2031 ; vraies lignes de 2025 et de 2026 rejouées hors ligne, lecture seule"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Facture de l'année reliée à un débit de l'année",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « facture reliée à un débit », vert ; vraies lignes : 109 payées par la banque"
+   },
+   {
+    "cas": "Facture de décembre payée en janvier, rangée dans la base de l'année (lien reporté) ou dans celle de l'année suivante (lien ordinaire)",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « facture de décembre payée en janvier », vert ; vraies lignes : une facture du 31 décembre payée en janvier vue"
+   },
+   {
+    "cas": "La même facture rangée dans les deux bases",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « la même facture dans les deux bases », vert"
+   },
+   {
+    "cas": "Deux factures d'une commande payées par un seul débit",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « un débit pour deux factures », vert ; vraies lignes : groupes d'une commande égaux à leur débit"
+   },
+   {
+    "cas": "Paiement relié différent de la somme des factures qu'il paie, hors prélèvement imprimé",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « un débit pour deux factures ; contrat payé par échéances », vert"
+   },
+   {
+    "cas": "Prélèvement imprimé différent du total de la facture (remise ou mensualité)",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « contrat payé par échéances ; prélèvement imprimé », vert"
+   },
+   {
+    "cas": "Facture payée par un gérant en entier, ou seulement pour sa part",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « gérant », vert ; vraies lignes : 11 payées par un gérant, 4 pour la part du lot"
+   },
+   {
+    "cas": "Facture d'une plateforme retenue sur ses versements",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « jamais non payée », vert ; vraies lignes : 8 à voir"
+   },
+   {
+    "cas": "Appel de fonds du syndic non relié",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « jamais non payée », vert ; vraies lignes : 15 à voir"
+   },
+   {
+    "cas": "Facture non reliée qui dit être réglée ou acquittée, déjà prélevée, ou dont le net à payer ou l'échéancier diffère du total",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « facture qui dit un règlement », vert"
+   },
+   {
+    "cas": "Facture non reliée, un débit au même montant (même pris par une autre pièce) ou au nom du vendeur, de son intermédiaire (« via … ») ou de son alias, avant ou après elle",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « un débit possible ; facture de janvier », vert"
+   },
+   {
+    "cas": "Lien refusé pour ambiguïté, vendeur absent du libellé, prélèvement imprimé introuvable",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « lien refusé par un doute », vert"
+   },
+   {
+    "cas": "Montant absent ou lu par OCR seulement sans lien, autre devise, date non lue",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « montant ou date non lus », vert ; vraies lignes : 17 montants et 1 date à voir"
+   },
+   {
+    "cas": "Facture vérifiée, aucun débit au montant ni au nom du vendeur, relevés lus au-delà du délai de paiement",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « facture vérifiée sans aucun débit possible », vert ; vraies lignes : aucune facture dans ce cas"
+   },
+   {
+    "cas": "Relevés de l'année suivante absents, pas lus jusqu'au bout du délai, ou un compte de l'année sans aucune ligne l'année suivante ; ou un trou de plus d'un mois sans ligne sur un compte pendant ce délai",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « relevés de l'année suivante absents ; délai », vert"
+   },
+   {
+    "cas": "Ticket, avoir, devis, attestation, tableau de prêt, assurance, avis d'impôt, autre, pièce sans type ou sans domaine, privée ou de société",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « écartées comptées par motif », vert ; vraies lignes : 519 pièces lues, 192 listées, 327 écartées, 0 doublon"
+   },
+   {
+    "cas": "Deux liens de paiement pour une facture, ligne du paiement introuvable, paiements des deux côtés du 31 décembre",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « deux paiements, ligne introuvable ; paiement des deux côtés », vert"
+   },
+   {
+    "cas": "Débit relié puis rejeté ou remboursé : crédit du même montant sur le même compte dans le délai",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « remboursement », vert ; vraies lignes : 6 à voir, dont une dans un relevé de carte"
+   },
+   {
+    "cas": "Facture non reliée d'un bien en gérance, le gérant pouvant l'avoir payée ou retenue sur les loyers",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « jamais non payée », vert"
+   },
+   {
+    "cas": "Avoir du même vendeur dans les deux bases",
+    "fait": true,
+    "preuve": "tests/factures-etat-1.test.js : « avoir du même vendeur », vert"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/factures-etat-1.test.js : « forme inattendue : erreur, aucune liste » et « pannes : ancienne liste gardée », verts",
+   "service_sature": "tests/factures-etat-1.test.js : « pannes : ancienne liste gardée, raison rendue, le journal garde son résultat », vert, attente bornée comprise",
+   "donnee_absente": "tests/factures-etat-1.test.js : « pannes », année suivante absente, et « relevés de l'année suivante absents », verts"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot ; la clé base-factures n'est lue par aucun calcul",
+  "controle_en_ligne": "Après la mise en ligne et le Classement LMNP 2026 puis 2025, sans rien modifier : ligne « factures LMNP » au journal du robot et base-factures de l'année fermée égale à la liste hors ligne."
+ }
+}

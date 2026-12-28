@@ -43,7 +43,7 @@ function erreursEcran(/** @type {any} */ etatI, /** @type {string[]} */ foyer) {
   for (const n of foyer) {
     const x = S.millesime2027[n];
     if (!x || x.statut !== 'paru, relu') if (!textes.some((t) => t.startsWith(`${n} : parution ${S.millesime + 1} : `))) e.push(`${n} : parution manquante`);
-    if (n in S.statuts_81 && !textes.some((t) => t.startsWith(`${n} : liste ${S.millesime} non écrite, `))) e.push(`${n} : liste manquante`);
+    if (n in S.statuts_81 && !textes.some((t) => t.startsWith(`${n} : liste ${S.millesime} lue : `))) e.push(`${n} : liste manquante`);
   }
   for (const n of [...Object.keys(S.millesime2027), ...Object.keys(S.statuts_81)]) if (!foyer.includes(n) && textes.some((t) => t.startsWith(`${n} : `))) e.push(`${n} : hors foyer à l'écran`);
   return e;
@@ -65,17 +65,32 @@ test('cas 1 : 2086, 3916, 3916-bis, DRI : deux points chacun (liste 2026 et paru
   const p = pointsBloc(avantDepot(etat(I.millesime, { imprimes: I }), I.millesime)).map((/** @type {any} */ x) => x.texte);
   for (const n of ['2086', '3916', '3916-bis', 'DRI']) {
     const a = S.statuts_81[n], b = S.millesime2027[n];
-    assert.ok(p.includes(`${n} : liste ${S.millesime} non écrite, ${a.statut} : ${a.raison} (contrôlé le ${a.controle_le})`), `${n} : liste`);
-    assert.ok(p.includes(`${n} : parution ${S.millesime + 1} : parution inconnue (accès refusé) : ${b.raison} (contrôlé le ${b.date})`), `${n} : parution`);
+    const l = S.statuts_81[a.meme_imprime || n], k = l.a_relire.length + Object.keys(l.ecarts || {}).length;
+    assert.ok(p.includes(`${n} : liste ${S.millesime} lue : ${l.cases.length} sûres, ${k} à relire : ${a.raison} (contrôlé le ${a.controle_le})`), `${n} : liste`);
+    assert.ok(p.includes(`${n} : parution ${S.millesime + 1} : ${n === 'DRI' ? 'parution inconnue' : 'pas encore paru'} : ${b.raison} (contrôlé le ${b.date})`), `${n} : parution`);
   }
-  assert.ok(p.includes(`2086 : liste 2026 non écrite, en attente : PDF non téléchargé : ${S.statuts_81['2086'].raison} (contrôlé le 28/12/2026)`), 'texte de la fiche, mot pour mot');
+  assert.ok(p.includes(`2086 : liste 2026 lue : 27 sûres, 39 à relire : ${S.statuts_81['2086'].raison} (contrôlé le 28/12/2026)`), 'texte de la fiche, mot pour mot');
   // panne : un seul des deux textes gardé par imprimé
-  const un = p.filter((/** @type {string} */ t) => !/ : liste \d{4} non écrite, /.test(t));
+  const un = p.filter((/** @type {string} */ t) => !/ : liste \d{4} lue : /.test(t));
   assert.ok(!un.some((/** @type {string} */ t) => t.startsWith('2086 : liste')), 'panne vue : point liste effacé');
 });
 
+test('lot 81-10, écran : « liste lue » seulement avec le statut lu et des cases ; sinon « non écrite » (pannes)', () => {
+  const textes = (/** @type {any} */ st, /** @type {string} */ n) => imprimesDuFoyer({ ...I, foyer: [n], statuts_81: st })[0];
+  const essai = (/** @type {string} */ n, /** @type {(c: any) => void} */ f) => { const c = copie(S.statuts_81); f(c); return textes(c, n); };
+  assert.match(textes(S.statuts_81, '3916-bis'), /^3916-bis : liste 2026 lue : 51 sûres, 21 à relire : /);
+  assert.match(textes(S.statuts_81, '2065'), /^2065 : liste 2026 non écrite, impossible : /, 'jumeau : 2065');
+  assert.match(essai('2086', (c) => { c['2086'].statut = ''; }), /^2086 : liste 2026 non écrite, statut non écrit : /);
+  assert.match(essai('2086', (c) => { c['2086'].statut = 'en attente : PDF non téléchargé'; }), /^2086 : liste 2026 non écrite, en attente : /);
+  assert.match(essai('2086', (c) => { c['2086'].cases = []; }), /^2086 : liste 2026 non écrite, cases absentes de la config : /);
+  assert.match(essai('3916-bis', (c) => { c['3916'].cases = []; }), /^3916-bis : liste 2026 non écrite, /);
+  assert.match(essai('3916-bis', (c) => { delete c['3916']; }), /^3916-bis : liste 2026 non écrite, /);
+  assert.match(essai('3916-bis', (c) => { c['3916'].statut = ''; }), /^3916-bis : liste 2026 non écrite, /);
+  assert.match(essai('2086', (c) => { delete c['2086'].a_relire; }), /^2086 : liste 2026 non écrite, /, 'à relire absent : jamais « 0 à relire »');
+});
+
 test('cas 2 : 2042, 2042 C, 2042 C PRO, 2042 RICI, 2044 : statut réécrit en config, un point rouge chacun, feuille perso non signable', () => {
-  for (const n of ['2042', '2042 C', '2042 C PRO', '2042 RICI', '2044']) assert.equal(S.millesime2027[n].statut, 'en attente : parution inconnue (accès refusé)', n);
+  for (const n of ['2042', '2042 C', '2042 C PRO', '2042 RICI', '2044']) assert.equal(S.millesime2027[n].statut, 'en attente : pas encore paru', n);
   const p = pointsBloc(avantDepot(etat(I.millesime, { imprimes: I }), I.millesime));
   for (const n of ['2042', '2042 C', '2042 C PRO', '2042 RICI', '2044']) assert.equal(p.filter((/** @type {any} */ x) => x.niveau === 'rouge' && x.texte.startsWith(`${n} : parution `)).length, 1, n);
   const f = construireFeuille(efi.perso, { controles: [] }, { an: I.millesime, sources: toutesSources(efi.perso), imprimes: I });
@@ -156,6 +171,16 @@ test('cas 5 : imprimés « paru, relu » : aucun point, aucun blocage', () => {
   assert.equal(raisonsImprimes(c, ['X']).length, 1);
 });
 
+test('lot 81-10 : imprimé du foyer absent de la liste de parution : point rouge « absent de la liste de parution », même si tout le reste est relu', () => {
+  for (const n of ['2042 RICI', '3916']) {
+    const c = tousRelus(); delete c.parution[n];
+    const r = avantDepot(etat(I.millesime, { imprimes: c }), I.millesime);
+    const p = pointsBloc(r).filter((/** @type {any} */ x) => x.texte === `${n} : parution ${I.millesime + 1} : absent de la liste de parution`);
+    assert.equal(p.length, 1, n); assert.equal(p[0].niveau, 'rouge'); assert.equal(r.feu, 'rouge');
+  }
+  assert.ok(!pointsBloc(avantDepot(etat(I.millesime, { imprimes: tousRelus() }), I.millesime)).some((/** @type {any} */ x) => /absent de la liste/.test(x.texte)), 'jumeau : liste entière');
+});
+
 test('piège : nom de la feuille différent de la liste (« 2572 » / « 2572-SD ») : table de config, sinon blocage « non trouvé », jamais par ressemblance', () => {
   const N = I.millesime + 1;
   assert.equal(S.correspondance_feuilles.noms['2572'], '2572-SD', 'table nommée : config/imprimes-2026.json › correspondance_feuilles.noms');
@@ -166,6 +191,11 @@ test('piège : nom de la feuille différent de la liste (« 2572 » / « 2572-SD
   assert.equal(raisonsImprimes(relus, ['2572']).length, 1, 'même tout relu, un nom sans correspondance bloque');
   const avec = raisonsImprimes(I, ['2572']);
   assert.equal(avec.length, 1); assert.ok(avec[0].startsWith(`imprimé ${N} non relu : 2572-SD : `), 'jumeau : bon nom');
+  // lot 81-10 : entrée retirée alors que le nom de la feuille est identique à celui de la liste : bloque aussi, jamais de rapprochement
+  assert.ok('2065' in S.millesime2027 && I.correspondance['2065'] === '2065');
+  const sans65 = tousRelus(); delete sans65.correspondance['2065'];
+  assert.deepEqual(raisonsImprimes(sans65, ['2065']), [`imprimé ${N} non trouvé dans la liste : 2065`]);
+  assert.deepEqual(raisonsImprimes(tousRelus(), ['2065']), [], 'jumeau : entrée présente');
   // correspondance vers un nom absent de la liste : bloque aussi
   const faux = copie(I); faux.correspondance['2572'] = '2572-XX';
   assert.deepEqual(raisonsImprimes(faux, ['2572']), [`imprimé ${N} non trouvé dans la liste : 2572`]);
@@ -219,7 +249,9 @@ test('piège : « pas encore paru » ou « paru, accès refusé » seulement si 
   assert.equal(libelle2027({ statut: 'en attente : x', raison: 'le formulaire est paru (annonce lue) ; accès refusé au PDF (403)' }), 'paru, accès refusé');
   assert.equal(libelle2027({ statut: 'en attente : x', raison: 'le formulaire est paru (annonce lue)' }), 'parution inconnue', 'paru sans refus : rien de deviné');
   assert.equal(libelle2027({ statut: 'en attente : x', raison: 'parution attendue ; accès refusé' }), 'parution inconnue (accès refusé)', '« parution » n\'est pas « paru »');
-  for (const [n, x] of Object.entries(/** @type {Record<string, any>} */ (S.millesime2027))) if (x.statut.startsWith('en attente')) assert.ok(!/^(pas encore paru|paru, accès refusé)$/.test(libelle2027(x)), `${n} : aucune raison d'aujourd'hui ne le dit`);
+  // vraie config : les imprimés dits « pas encore paru » sont ceux de la liste exacte de IMP81-10 (tests/imprimes-81.test.js) ; aucun « paru, accès refusé »
+  const dits = Object.entries(/** @type {Record<string, any>} */ (S.millesime2027)).filter(([, x]) => x.statut.startsWith('en attente')).map(([n, x]) => [n, libelle2027(x)]);
+  assert.deepEqual(dits.filter(([, l]) => l !== 'pas encore paru').map(([n, l]) => `${n} ${l}`).sort(), ['2033-A', '2033-B', '2033-C', '2033-D', '2033-E', '2033-F', '2033-G', 'DRI'].map((n) => `${n} parution inconnue`));
 });
 
 test('piège : année : points et blocage seulement pour l\'année déposée sur le millésime suivant ; au-delà : bloque ; avant : inchangé', () => {

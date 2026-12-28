@@ -43,13 +43,14 @@ function plaquette(/** @type {Record<string, number>} */ v) {
 }
 const PL = { '2033-B|244': 20 }; // inventé
 const run = (/** @type {any} */ j = journal(), cfg = CFG()) => casesEntite({ an: AN, cfg, journal: j, liasse: plaquette(PL), regles: LIASSE_IS });
-const avec = (/** @type {any} */ r, /** @type {string} */ id) => { assert.equal(r.cases[id].statut, 'ecart', id); assert.equal(r.cases[id].cause, 'ecarts-des-comptes', id); };
+// lot liasse-ecarts-2 : cause écrite, lignes toutes « prouve » : « juste » par le document avec avertissement (choix liasse-ecart-document-gagne)
+const avec = (/** @type {any} */ r, /** @type {string} */ id) => { assert.equal(r.cases[id].statut, 'juste', id); assert.equal(r.cases[id].cause, 'ecarts-des-comptes', id); assert.match(r.cases[id].avertissement, /^écart avec la liasse du cabinet/, id); assert.ok(r.compteur.avertissements.includes(id), id); };
 const sans = (/** @type {any} */ r, /** @type {string} */ id) => { assert.equal(r.cases[id].statut, 'ecart', id); assert.equal(r.cases[id].cause, null, id); assert.match(r.cases[id].raison, /écart sans cause écrite/); };
 // statut du notaire à prouver : la case passe « à prouver » (raison du journal), jamais une cause écrite
 const jamais = (/** @type {any} */ r, /** @type {string} */ id) => { assert.notEqual(r.cases[id].cause, 'ecarts-des-comptes', id); assert.notEqual(r.cases[id].statut, 'juste', id); };
 
 test('cc2-0 : version de la liasse montée ; le grand livre explique chaque compte du notaire', () => {
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-34');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-38');
   const l = journal().comparaison.lignes;
   for (const g of ['635400', '635800', '622700', '678000', '467000']) assert.equal(l.find((/** @type {any} */ x) => x.gl === g).cause, 'explique', g);
 });
