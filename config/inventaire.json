@@ -960,6 +960,7 @@
   "scripts/secours.mjs": "outil-recette",
   "scripts/serveur-secours.mjs": "outil-main",
   "scripts/tableau-nuit.mjs": "outil-recette",
+  "scripts/durees-robots.mjs": "outil-recette",
   "scripts/tableau-pro.mjs": "outil-recette",
   "scripts/tableau-sites-excel.py": "outil-main",
   "scripts/taux-bce.mjs": "outil-recette",
