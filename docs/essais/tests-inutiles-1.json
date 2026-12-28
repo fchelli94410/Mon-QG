@@ -2395,5 +2395,21 @@
  ],
  "fichiers_supprimes": [
   "tests/matrice.test.js"
- ]
+ ],
+ "mesure_avant_apres": {
+  "avant": {
+   "version": "256089fb",
+   "essais": 11194,
+   "duree_s": 591,
+   "fichiers": 972
+  },
+  "apres": {
+   "version": "e449a6e062d267b10f5619290192d2042739e175",
+   "essais": 11018,
+   "duree_s": 609,
+   "echecs": 0,
+   "sautes": 253
+  },
+  "lecture": "Même poste, 4 travailleurs. La branche contient aussi les essais ajoutés par les autres chantiers depuis la mesure d’avant : sans ce lot, 11 265 essais. Aucun gain de durée mesurable : les essais retirés sont très courts, le temps est pris par une vingtaine de fichiers longs, gardés."
+ }
 }
