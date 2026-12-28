@@ -1,6 +1,6 @@
 {
   "lot": "FCI-34-ecart-2",
-  "code": "b5ae46f54b187e21c5d626a3d610ddb249683d86",
+  "code": "bc5bfbb88265d65aeb69e4509547eac38445a93f",
   "cas": [
     {
       "cas": "Case à prouver à cause de la cause globale « compte d'attente 471000 » (par exemple une case de charges de personnel), avec des comptes de l'appli et un montant imprimé sur la plaquette différent.",
@@ -83,5 +83,6 @@
       "resultat": "T16 / T24 (tests/e48-carte.test.js) : une phrase par situation (1 à 9, plus « repris » pour 982) ; jamais « montant non calculé » et « calculé » sur la même ligne ; raison non redite après la phrase 3 ; même nombre d'éléments cp-r."
     }
   ],
-  "essai_reel": "FCI 2025, jeux actifs lus en base le 28/12/2026 (journal e828d447…, plaquettes 2025 d97df7fe… et 2024 21153eeb…, jur ad2e78c1…), code de la base c95cb29a et code du lot b5ae46f5 rejoués : 360 cases identiques hors du champ « comparaison », compteur, causes globales, impôt et résultat avant IS identiques ; statuts 360 a-prouver avant et après ; appli 47, imprimé 179, les deux 43 dont 17 différents (écart = (appli − imprime) × 100) et 26 égaux (écart 0) : contrôle de la section C retrouvé, aucune exclusion (aucune de ces 43 n'est refusée ni hors montant) ; écart null 317 ; refus : zero-a-prouver 54, total 32, sans-montant 5, sans-valeur-va 3, journal 0, à-nouveaux 0 ; aucune_ligne 126, partiel 46, repris (982) 1 ; cases nouvellement comparées 0. Liste rangée hors dépôt : /mnt/project-files/refaire-zero/fci/ecarts-cases-fci-2025.md (montants)."
+  "essai_reel": "FCI 2025, jeux actifs lus en base le 28/12/2026 (journal e828d447…, plaquettes 2025 d97df7fe… et 2024 21153eeb…, jur ad2e78c1…), code de la base c95cb29a et code du lot b5ae46f5 rejoués : 360 cases identiques hors du champ « comparaison », compteur, causes globales, impôt et résultat avant IS identiques ; statuts 360 a-prouver avant et après ; appli 47, imprimé 179, les deux 43 dont 17 différents (écart = (appli − imprime) × 100) et 26 égaux (écart 0) : contrôle de la section C retrouvé, aucune exclusion (aucune de ces 43 n'est refusée ni hors montant) ; écart null 317 ; refus : zero-a-prouver 54, total 32, sans-montant 5, sans-valeur-va 3, journal 0, à-nouveaux 0 ; aucune_ligne 126, partiel 46, repris (982) 1 ; cases nouvellement comparées 0. Liste rangée hors dépôt : /mnt/project-files/refaire-zero/fci/ecarts-cases-fci-2025.md (montants).",
+  "preuve_fusion": "T25 (tests/fci-34-ecart-2.test.js, code bc5bfbb8, fusion) : règle « non à fournir » appliquée sur un journal inventé ; chaque case du 2033-E hors 125 a comparaison { tout null, refus null, raison « case non due, non comparée » }, effectifs compris ; 125 : calculé 30 €, imprimé 20 €, écart +10 € ; jumeau sans la règle : 106 et 152 lisent leur imprimé (40 €, 70 €) ; aucune raison de comparaison hors 2033-E ne nomme une case du 2033-E ; jumeau comparer: false : toutes les cases et le compteur identiques hors « comparaison ». Pannes vérifiées : ensemble des non dues ignoré → échec ; réécriture sans appli null ni ensemble (comparaison sur la valeur d'avant) → échec. npm test : 11466 tests, 0 échec."
 }
