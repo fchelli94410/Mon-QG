@@ -1,0 +1,151 @@
+{
+ "lot": "cadence-jour-3",
+ "code": "054246e22fca882a697e0f3d7778d6fb5b96ff77",
+ "cas": [
+  {
+   "cas": "Lot de code poussé sur recette à 15 h, dernière construction la nuit d'avant",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « le jour : un lot de code attend la nuit » et « recette jouée en vrai » : publier=0, texte « départ cette nuit » et « Urgence: raison »"
+  },
+  {
+   "cas": "Passage programmé vers 0 h 17 (Paris, hiver) ou 1 h 17 (été), recette en avance sur main",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « recette : le premier travail lit la tête de recette la nuit » puis « recette jouée en vrai » : publier=1"
+  },
+  {
+   "cas": "Passage programmé, recette n'a rien de plus que main",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « recette : le premier travail… » : rien=1 pour identical et behind ; « les trois travaux » : sautés"
+  },
+  {
+   "cas": "Passage programmé en retard (6 h 30), ou second passage de secours vers 2 h 47, rien publié ce jour",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « la nuit » : 6 h 30 et 2 h 47, publie"
+  },
+  {
+   "cas": "Second passage de la nuit alors que le premier a publié, avec un nouveau lot arrivé entre les deux",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « la nuit » : construction à 0 h 40, second passage à 2 h 47 attend"
+  },
+  {
+   "cas": "Passage programmé mis en attente derrière un autre, puis remplacé dans la file par un envoi fait la nuit à 0 h 30",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « envoi ordinaire entre 0 h et 5 h » : publie à 0 h, 0 h 30, 4 h 59"
+  },
+  {
+   "cas": "Dernière construction à 23 h 50 (Urgence), passage programmé à 0 h 17",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « jour de Paris, pas UTC » : publie, hiver et été"
+  },
+  {
+   "cas": "Ligne « Urgence: raison » dans un commit du lot, à toute heure",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « urgence » : publie avec une raison, attend sans raison"
+  },
+  {
+   "cas": "Documents, tests ou scripts seulement, sans code en attente dans recette, à toute heure",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « documents seulement » : publie, ne compte pas pour le jour"
+  },
+  {
+   "cas": "Dernière construction refusée par Vercel, puis un correctif poussé en journée",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « refus de Vercel » : publie une fois ; deux refus, limite ou GitHub muet : attend"
+  },
+  {
+   "cas": "recette reçoit un nouveau lot pendant les tests du passage de la nuit",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « recette : les trois travaux portent sur le même commit, lu une fois »"
+  },
+  {
+   "cas": "Lancement à la main de recette.yml par une personne (bouton de GitHub)",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « recette jouée en vrai » : passage vide, attend à 15 h, publie à 2 h 30"
+  },
+  {
+   "cas": "Appli coupée par Vercel (402 ou 503)",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « lot déjà en ligne ; appli coupée » : aucun rythme à part dans le programme"
+  },
+  {
+   "cas": "Lot déjà en ligne avec un lot précédent",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « lot déjà en ligne » : « deja »"
+  },
+  {
+   "cas": "Documents poussés en journée sur un lot de code qui attend dans recette",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « documents seulement » : la tête contient encore du code, attend"
+  },
+  {
+   "cas": "Programme cadence.mjs planté ou sans réponse",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « réglages » : publication liée à publier=1"
+  },
+  {
+   "cas": "Passages programmés sautés par GitHub : du code attend dans recette depuis plus de 24 h (heure de son envoi sur recette), un lot est poussé en journée ; même si un nouveau lot arrive chaque jour : l'âge est celui du plus ancien envoi de code absent de main",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « nuits manquées » : le plus ancien envoi (25 h) compte même avec un envoi plus récent ; attend à 23 h ; liste illisible : attend"
+  },
+  {
+   "cas": "Recette rouge la nuit avec plusieurs lots empilés",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : tests/garde.test.js inchangé (needs [tests, ecrans]) et tests/surveillance.test.js, verts ; « urgence » débloque"
+  },
+  {
+   "cas": "Envoi à 4 h 50, tests finis à 5 h 10",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « envoi ordinaire entre 0 h et 5 h » : 5 h 00 et 5 h 10, attend"
+  },
+  {
+   "cas": "Maintenance de nuit alors que recette a déjà un lot en attente",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « maintenance de nuit : jamais publiée » jouée avec un faux git : etat=echec, texte exact"
+  },
+  {
+   "cas": "Trois jours sans aucun lot, puis un envoi à 15 h",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « le jour » : attend"
+  },
+  {
+   "cas": "Maintenance de nuit dont l'envoi est accepté après la mise en ligne du jour",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « maintenance de nuit : jamais publiée » : envoyée, même si la recette n’est pas lancée ; Journal vérifié dans tests/journaux-publics-robots.test.js"
+  },
+  {
+   "cas": "Envoi ordinaire en journée, valeur du passage réellement calculée par GitHub (push, lancement à la main, les deux horaires)",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « recette jouée en vrai » : expression de GitHub jouée pour push, lancement, robot et deux horaires, puis vrai programme"
+  },
+  {
+   "cas": "Liste des envois sur main illisible ET dernière construction refusée par Vercel",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « pannes » : dernière construction refusée et liste illisible : seul le premier passage publie"
+  },
+  {
+   "cas": "Recette verte sans mise en ligne (lot qui attend la nuit, ou nuit sans rien de neuf)",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « surveillance : contrôle en ligne seulement si le passage a mis en ligne » : vrai filtre joué, étape sautée, travail sauté, réponse illisible"
+  },
+  {
+   "cas": "Horaire de la recette qui ne part plus, ou recette rouge la nuit",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : tests/departs-robots.test.js vert avec recette.yml suivi et « depuis » ; nom de la recette déjà dans surveillance.yml"
+  },
+  {
+   "cas": "Garde-fous existants : tests qui lisent recette.yml (needs tests et écrans, npm test, main contenue), limite de mots de CLAUDE.md, tableau de nuit sans horaire pour la recette",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : tests/garde, plan-tests, huit-regles et inventaire non modifiés, verts ; les six tests nommés adaptés"
+  },
+  {
+   "cas": "Première mise en service : l'horaire n'existe pas encore sur main",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « recette jouée en vrai » : lancement par une personne à 2 h 30 = publier=1 ; le lancement réel se fait une fois, après minuit"
+  },
+  {
+   "cas": "Maintenance de nuit (vers 2 h 23 l'hiver) qui lance la recette avec le jeton du robot, rien parti ce jour",
+   "conforme": true,
+   "resultat": "tests/cadence.test.js, vert : « robot de maintenance : jamais de code publié » : nuit, refus de Vercel, 24 h, liste illisible"
+  }
+ ]
+}
