@@ -178,7 +178,7 @@ const G = (sources, lettre = 'AA') => ({ lettre, date_versement: `${AN}-05-04`, 
 
 test('cas 1 : location meublée, paire lettrée du même compte, deux lignes, somme nulle : validable', () => {
   const v = meuble(); paire(v.journal); v.lettrage = lettrage('471000', [G(['P|r|1', 'P|r|2'])]);
-  assert.deepEqual(M(v), { validable: true, raisons: [] });
+  assert.deepEqual(M(v), { validable: true, raisons: [], en_attente: { nombre: 0, montant: 0, par_raison: [] }, pret: false });
 });
 
 test('toute autre ligne d\'attente bloque comme avant : sans lettre, somme non nulle, groupe de trois, autre compte, lettrage en erreur', () => {
