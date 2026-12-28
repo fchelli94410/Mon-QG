@@ -1,0 +1,101 @@
+{
+  "lot": "attente-raisons-1",
+  "code": "4e57fa39a7cf377c2837a7d1240d63d882b8b4f9",
+  "cas": [
+    {
+      "cas": "Ligne 471 à prouver, cause nature-non-lue, recherche faite (dossiers finis, mails fouillés en entier, fenêtre close, aucun montant trouvé, juge « aucune-piece »)",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « cas 1 » : rien dans les raisons, en_attente 1 ligne « papier attendu » avec son montant, validable faux, pret vrai"
+    },
+    {
+      "cas": "Même ligne, mais dossiers non finis (pages blanches) : cas réel de 2025 au 23/12",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « cas 2 » : « recherche à faire » non permanente, pret faux ; et « chaque condition de recherche faite manquante seule » (absente, illisible, dossiers faux, ligne absente, complet faux, close faux, avec > 0, état autre)"
+    },
+    {
+      "cas": "Ligne à montant non vérifié (montant-incertain), pièce trouvée par une règle du juge (etat piece-nom-mot), dossiers finis, aucun montant dans un mail",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « cas 3 » : pour piece-nom-mot, facture-datee-mot et somme-factures-mot, en attente avec la mention « montant non vérifié sur la pièce (lu par OCR ou non lu), à confirmer »"
+    },
+    {
+      "cas": "Piège : montant-incertain mais la recherche dit « aucune-piece »",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « pièges : juges contradictoires » : montant-incertain avec « aucune-piece » donne « code » permanente"
+    },
+    {
+      "cas": "montant-incertain avec etat « plusieurs-pieces »",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « montant non vérifié : état hors règles… » : plusieurs-pieces, dossiers faux, montant dans un mail donnent « recherche à faire »"
+    },
+    {
+      "cas": "Ligne avec charge-ou-immobilisation et controle-non-fait",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « cas 4 » : charge-ou-immobilisation + controle-non-fait donne « code »"
+    },
+    {
+      "cas": "Ligne avec bien-non-lu seul, ou paiement-non-trouve seul",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « cas 5 » : chaque code de la liste choix (dont paiement-non-trouve et ouverture-non-soldee) donne « choix à faire » non permanente"
+    },
+    {
+      "cas": "Ligne « Opération annulée » au statut reliee non lettrée (piège : aucune cause)",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « code : … statut autre » : ligne reliée non lettrée donne « code » permanente (texte d'avant)"
+    },
+    {
+      "cas": "Ligne de gérant (source sans ligne de recherche) à nature-non-lue",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « code : … source hors banque » : ligne de gérant (nature-non-lue ou montant-incertain) donne « code »"
+    },
+    {
+      "cas": "Piège : recherche où un montant a été trouvé dans un mail (avec > 0)",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « chaque condition… » cas « avec > 0 » : montant dans un mail donne « recherche à faire »"
+    },
+    {
+      "cas": "Piège : deux lignes de recherche pour la même source, l'une non close",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « chaque condition… » cas « deux lignes, une non close » : « recherche à faire »"
+    },
+    {
+      "cas": "Paire lettrée du même compte (lot lmnp-attente-en-face-1)",
+      "conforme": true,
+      "resultat": "tests/lmnp-attente-en-face-1.test.js « cas 1 » : paire lettrée validable, en_attente vide, pret faux (inchangé hors des deux champs nouveaux)"
+    },
+    {
+      "cas": "Société (FCI, Chelsy) avec une ligne 471",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « société » : raison permanente d'avant, recherche ignorée, en_attente vide, pret faux"
+    },
+    {
+      "cas": "Part de carte dont la source porte déjà « #k », ligne de recherche à id égal",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « part de carte » : source « #k », ligne de recherche à id égal, en attente"
+    },
+    {
+      "cas": "Piège : nature-non-lue alors que la recherche dit une pièce reliée par une règle (piece-nom-mot)",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « pièges : juges contradictoires » : nature-non-lue avec pièce reliée par une règle donne « code »"
+    },
+    {
+      "cas": "Piège : nature-non-lue et montant-incertain sur la même ligne",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « pièges : … deux causes papier » : nature-non-lue + montant-incertain donne « code »"
+    },
+    {
+      "cas": "Listes fermées",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « listes fermées » : code, choix et papier égalent exactement les clés de config/causes.json, sans doublon"
+    },
+    {
+      "cas": "Écran des corrections",
+      "conforme": true,
+      "resultat": "tests/journal-corrections.test.js « lot attente-raisons-1 » : le blocage « recalcul-non-validable » porte en_attente et pret ; jugement sans ces champs : rien en attente, pas prêt"
+    },
+    {
+      "cas": "Voisins après fusion avec intermediaires-papier-1",
+      "conforme": true,
+      "resultat": "node --test attente-raisons-1, intermediaires-papier-1, journal-corrections, journal-validable, lmnp-attente-en-face-1, reprise-n1-branche, chelsy-c2-compteur, fci-32-achats-2, forme-journaux : 201 réussis, 0 échec ; tsc et eslint sans erreur sur les fichiers changés"
+    }
+  ]
+}
