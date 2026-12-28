@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { controlerLectureCitee } from '../compta/faits/fait-lu.js';
 import { fusionnerLectures, faitEnregistre, lireCle } from '../compta/faits/fait-enregistre.js';
-import { quotesPartsLues } from '../compta/faits/od-fin.js';
+import { quotesPartsLues, RAISON_QP_CONTREPARTIE } from '../compta/faits/od-fin.js';
 import { correctionsFiscales } from '../compta/faits/corrections-fiscales.js';
 import { noterFaitLu } from '../api/_compta_fait_lu.js';
 import { clePiece } from '../api/_verite.js';
@@ -95,11 +95,14 @@ test('qp-ag-3 : tout lu → OD datée du jour de l\'AG, produit « prouve », co
   assert.deepEqual(r.statuts, [{ sci: 's1', statut: 'prouve', raison: o.lignes[1].raison, comptes: ['761000'] }]);
 });
 
-test('qp-ag-sci-compte-2 (lot chelsy-sci-compte-2, cas 19 et 12) : compte courant décidé → raison de rattachement seule, sur le compte choisi ; non décidé → nature + rattachement ; anti-doublon vu sur le compte du cabinet du FEC N-1', () => {
+test('qp-ag-sci-compte-2 (lot chelsy-sci-compte-2, cas 19 et 12 ; lot grand-livre-entite-1) : compte courant décidé → « à prouver », raison qui dit d\'abord ce qui manque (règle chelsy-qp-sci-decision-ag) puis le rattachement, sur le compte choisi ; produit « prouve » avec la raison du PV ; non décidé → nature + rattachement ; anti-doublon vu sur le compte du cabinet du FEC N-1', () => {
   const d = q({ sci: sciCfg({ compte_courant: '467010', compte_cabinet: '455010', decide: true }) }); // inventé
   assert.equal(d.od.length, 1);
-  assert.match(d.od[0].raison, /^PV de l'AG du 2030-05-15 lu/); assert.doesNotMatch(d.od[0].raison, /nature du compte courant/);
-  assert.deepEqual(d.od[0].lignes.map((/** @type {any} */ l) => [l.compte, l.raison]), [['467010', d.od[0].raison], ['761000', d.od[0].raison]]);
+  assert.equal(d.od[0].statut, 'a-prouver');
+  assert.match(d.od[0].raison, /^à prouver : contrepartie .*\(règle chelsy-qp-sci-decision-ag\) ; produit seul prouvé ; PV de l'AG du 2030-05-15 lu/); assert.doesNotMatch(d.od[0].raison, /nature du compte courant/);
+  assert.equal(d.od[0].raison, `${RAISON_QP_CONTREPARTIE} ; ${d.od[0].lignes[1].raison}`);
+  assert.deepEqual(d.od[0].lignes.map((/** @type {any} */ l) => [l.compte, l.statut, l.raison]), [['467010', 'a-prouver', d.od[0].raison], ['761000', 'prouve', d.od[0].lignes[1].raison]]);
+  assert.match(d.od[0].lignes[1].raison, /^PV de l'AG du 2030-05-15 lu.*prouvés/);
   // non décidé : la raison de nature reste en tête
   assert.match(q().od[0].raison, /^nature du compte courant à prouver \(inventé\) ; PV de l'AG/);
   // même montant passé en N-1 sur le compte du cabinet : vu même quand le compte courant est renvoyé au compte choisi
