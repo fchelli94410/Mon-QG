@@ -1,0 +1,137 @@
+{
+ "lot": "dette-reglee-1",
+ "objet": "LMNP : le paiement solde la dette fournisseur de l'exercice précédent, jamais une seconde charge",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent ab4253ececfdbaaa5 (relecture 4, tout le lot)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "7b3e166ce3ef4932c18a5d580c5ed31a995d8442",
+ "relu": "d097d80f5c3f6a93aa6fb52ad5cd31d1293dc7f1",
+ "rapport": "docs/lots/LOT-dette-reglee-1-relecture.md",
+ "rapport_sha256": "c9836c640153e658179d69afde6154db2f961831cabc3125ffb4fb4b471d9c73",
+ "refus": [
+  {
+   "relecteur": "agent a94984e5625fe3f5e",
+   "raison": "un débit au compte d'attente ou rendu par la banque prouvait à tort qu'un 408 est une autre facture",
+   "corrige": "13d550037d3492a1815903b5e57c7337955a5e2d"
+  },
+  {
+   "relecteur": "agent a7df85d6be4db7946",
+   "raison": "un même 408 répondait à plusieurs dettes ; un débit que le journal n'écrit pas en charge prouvait un 408",
+   "corrige": "81109b38887cbe5fab33a7db15e537defcfb8a3b"
+  },
+  {
+   "relecteur": "agent ad3d2543f4adb94f8",
+   "raison": "une dette au paiement non sûr prenait la place d'une dette payée face aux 408",
+   "corrige": "d097d80f5c3f6a93aa6fb52ad5cd31d1293dc7f1"
+  }
+ ],
+ "regles_comptables": "aucune : la règle lmnp-dette-facture-cloture n'est pas changée ; sa phrase sur le paiement a maintenant ses essais",
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil « Planifier la livraison », 28/12, morceau B2 : la dette au 401 au 31 décembre, uniquement pour une facture de l'année lue, au bon montant, payée l'année suivante et reliée sans ambiguïté ; tout le reste reste « à prouver » avec sa raison",
+    "fait": true,
+    "preuve": "compta/preuves/dettes-reglees.js ; tests/dette-reglee-1.test.js : cas 1, 4, 5, 6, 7 et 10, verts ; vraies lignes : une seule facture dans ce cas, reliée au centime ; le reste garde son sort « à prouver »"
+   },
+   {
+    "demande": "Le paiement de l'année suivante solde la dette : débit du 401, jamais une charge ni le compte de la conciergerie ; la même facture ne compte jamais deux fois",
+    "fait": true,
+    "preuve": "tests/dette-reglee-1.test.js : cas 1, 8, 9, 11 et les trois essais de relecture, verts"
+   },
+   {
+    "demande": "Texte officiel cité, avis d'expert, essai sur les deux années à la suite ; aucun chiffre de l'année fermée ne change",
+    "fait": true,
+    "preuve": "règle lmnp-dette-facture-cloture (texte officiel cité, inchangée) ; avis d'expert et avis « pro » dans la fiche ; tests/dette-reglee-1.test.js : « cas 2 », deux années à la suite, vert ; vraies lignes de l'année fermée : aucun solde ne change"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Facture de décembre écrite en dette au 401 dans le journal de N, payée en janvier par une ligne entière, seule à cette date, à ce montant et sur ce compte, reliée à aucune autre pièce",
+    "fait": true,
+    "preuve": "tests/dette-reglee-1.test.js : « cas 1 » et « cas 1 et 14 branchés », verts ; vraies lignes de 2026 : une seule ligne change, le paiement de janvier de la facture de conciergerie de décembre, du compte de l'intermédiaire au 401"
+   },
+   {
+    "cas": "Les deux années à la suite, avec l'ouverture de N+1 tirée du journal de N",
+    "fait": true,
+    "preuve": "tests/dette-reglee-1.test.js : « cas 2 », vert"
+   },
+   {
+    "cas": "Ouverture reprise du cabinet dont le 401 est nul ou plus petit que les dettes écrites en N",
+    "fait": true,
+    "preuve": "tests/dette-reglee-1.test.js : « cas 3 », vert ; vraies lignes de 2026 : raison « charge absente de l'ouverture reprise » posée"
+   },
+   {
+    "cas": "Dette écartée, refusée ou seulement mise à part dans le journal de N",
+    "fait": true,
+    "preuve": "tests/dette-reglee-1.test.js : « cas 4 et 15 », vert"
+   },
+   {
+    "cas": "Dette écrite, mais deux débits du même montant le même jour sur le même compte, ou deux dettes pour une même ligne",
+    "fait": true,
+    "preuve": "tests/dette-reglee-1.test.js : « cas 5 », vert"
+   },
+   {
+    "cas": "Paiement rejeté : crédit du même montant sur le même compte dans les 35 jours qui suivent ; ligne déjà dite annulée",
+    "fait": true,
+    "preuve": "tests/dette-reglee-1.test.js : « cas 6 », vert"
+   },
+   {
+    "cas": "La ligne est reliée à une autre pièce que celle de la dette (abonnement au même prix : facture de janvier)",
+    "fait": true,
+    "preuve": "tests/dette-reglee-1.test.js : « cas 7 », vert"
+   },
+   {
+    "cas": "L'ouverture porte des 408 (tous comptes et auxiliaires additionnés) au moins aussi grands que la dette : la charge peut y être, seule ou regroupée avec d'autres, quel que soit le 401 d'ouverture",
+    "fait": true,
+    "preuve": "tests/dette-reglee-1.test.js : « cas 8 » et « seconde relecture : un 408 ne répond qu'une fois » et « troisième relecture », verts"
+   },
+   {
+    "cas": "Mêmes 408, mais chaque écriture extournée est prouvée être une autre facture : montant différent de la dette, et un seul débit de N+1 à son montant exact, autre que le paiement, classé dans un compte de charge, qui ne sert qu'à cette écriture",
+    "fait": true,
+    "preuve": "tests/dette-reglee-1.test.js : « cas 9 », vert ; vraies lignes de 2026 : la charge à payer du cabinet est prouvée être une autre facture, son paiement d'avril est seul à son montant"
+   },
+   {
+    "cas": "La ligne du paiement manque dans la banque de N+1, ou son compte bancaire est écrit d'une autre façon (nom de la banque en N, identifiant du compte en N+1)",
+    "fait": true,
+    "preuve": "tests/dette-reglee-1.test.js : « cas 10 », vert ; vraies lignes de 2026 : identifiant du compte en N, nom de la banque en N+1 : reconnu"
+   },
+   {
+    "cas": "Facture de conciergerie : le paiement de janvier règle la dette de décembre, et la facture de janvier est du même montant",
+    "fait": true,
+    "preuve": "tests/dette-reglee-1.test.js : « cas 11 », vert"
+   },
+   {
+    "cas": "Choix de l'exploitant « dépense sans justificatif » sur la ligne qui règle la dette",
+    "fait": true,
+    "preuve": "tests/dette-reglee-1.test.js : « cas 12 », vert"
+   },
+   {
+    "cas": "Année fermée : journal, balance et cases de N, et première année tenue (aucun calcul de N-1 en base)",
+    "fait": true,
+    "preuve": "tests/dette-reglee-1.test.js : « cas 13 et panne » et « cas 13 branché », verts ; vraies lignes de 2025 : aucune ligne ni aucun solde ne change"
+   },
+   {
+    "cas": "Liste de N changée depuis le calcul de N+1, ou pendant ce calcul",
+    "fait": true,
+    "preuve": "tests/dette-reglee-1.test.js : « cas 1 et 14 branchés », vert"
+   },
+   {
+    "cas": "Facture payée l'année suivante mais pas écrite en dette (part privée, montant lu par reconnaissance de caractères, achat par carte)",
+    "fait": true,
+    "preuve": "tests/dette-reglee-1.test.js : « cas 4 et 15 », vert ; vraies lignes de 2026 : les paiements hors dette gardent leur sort"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/dette-reglee-1.test.js : « pannes : liste illisible, à recalculer ou d'avant ce lot », vert",
+   "service_sature": "tests/dette-reglee-1.test.js : « pannes branchées : lecture de la liste en échec = journal pas écrit », vert",
+   "donnee_absente": "tests/dette-reglee-1.test.js : « pannes » (calcul rangé sans liste) et « cas 13 et panne : aucun calcul de N », verts"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot ; la liste rangée avec les cases n'est lue par aucun autre calcul",
+  "controle_en_ligne": "Après la mise en ligne et le Classement LMNP de l'année fermée puis de la suivante, sans rien modifier : soldes de l'année fermée inchangés, liste des dettes rangée avec ses cases, et l'année suivante une seule ligne au 401."
+ }
+}
