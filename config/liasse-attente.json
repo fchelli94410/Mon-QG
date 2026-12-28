@@ -59,8 +59,8 @@
     },
     {
       "id": "P-APPEL-ASSUREUR",
-      "papier": "décision de rémunération de l'exercice par l'associé unique qui couvre la prévoyance du gérant payée par la société, pour une ligne restée au compte d'attente dont l'appel de cotisation de l'assureur déjà lu nomme un contrat au nom du gérant",
-      "source": "compta/faits/journal-entite.js › poserPiecesAttente (pieceManque de cas attente-appel-assureur posé sur l'écriture de la ligne, entrée de config/journal-entites.json › entites.<société>.leve_attente) ; lu par compta/faits/liasse-etape38.js › compte() (règle existante) ; lot FCI-34-attente-cg-1 (avis G2 ; relecture 1, M1 : le papier qui manque en premier, l'appel est déjà lu, aucun papier unique exigé). Motif jamais rendu par le code : le papier n'est reconnu que par son cas",
+      "papier": "décision de rémunération applicable à l'exercice (de l'exercice, ou antérieure toujours en vigueur qui couvre la prise en charge des cotisations) qui couvre la prévoyance du gérant payée par la société, et appel de cotisation de l'assureur qui nomme le contrat (tant qu'il n'est pas un fait rangé en base : trouvé (mail), à ranger en base), pour une ligne restée au compte d'attente",
+      "source": "compta/faits/journal-entite.js › poserPiecesAttente (pieceManque de cas attente-appel-assureur posé sur l'écriture de la ligne, entrée de config/journal-entites.json › entites.<société>.leve_attente) ; lu par compta/faits/liasse-etape38.js › compte() (règle existante) ; lot FCI-34-attente-cg-1 (avis G2 ; relecture 1, M1 : le papier qui manque en premier, aucun papier unique exigé) ; lot FCI-34-attente-cg-2 (c ; avis M3, Q3 : décision applicable à l'exercice, appel nommé tant qu'il n'est pas rangé en base, deux documents dans un seul papier attendu car compte() lit un cas par ligne). Motif jamais rendu par le code : le papier n'est reconnu que par son cas",
       "motifs": ["^pièce de la ligne au compte d'attente : décision de rémunération de l'exercice \\(cas attente-appel-assureur\\)$"],
       "cas_piece_manque": ["attente-appel-assureur"]
     },
