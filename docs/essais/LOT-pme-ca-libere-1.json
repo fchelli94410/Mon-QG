@@ -1,6 +1,6 @@
 {
  "lot": "pme-ca-libere-1",
- "code": "a42ed155b0c705124cfd409f5df66d7776ce6172",
+ "code": "fc6334d71d39406a7507f4f1380853e1bdabe430",
  "cas": [
   {
    "cas": "Société A : attestation et statuts rangés, capital et case 120 repris des comptes N-1, ventes, services et autres produits justes à 0",
@@ -15,7 +15,7 @@
   {
    "cas": "Chiffre d'affaires au seuil exact ; un centime au-dessus",
    "conforme": true,
-   "resultat": "tests/pme-ca-libere.test.js : pme-ca-3, verts"
+   "resultat": "tests/pme-ca-libere.test.js : pme-ca-3, pme-ca-14, verts"
   },
   {
    "cas": "Ventes sous le seuil mais au-dessus avec les autres produits",
