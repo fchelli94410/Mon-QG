@@ -130,12 +130,12 @@ test('crédit de plateforme déjà classé en recette 706 : famille refusée', (
 
 test('A77tx : TVA des commissions : la phrase suit ce que le module de TVA écrit (Booking) et ne juge pas (Airbnb, Abritel) ; honoraires de la conciergerie annuelle et partage par nuits restent dits ; mêmes phrases en erreur', () => {
   const a = req('../config/taxe-tva.json').tva.autoliquidation, dites = F().non_calculees; assert.deepEqual(a.non_juges, ['airbnb', 'abritel']); assert.ok(a.factures.every((x) => /booking/i.test(x.jeu)));
-  assert.deepEqual(dites, ['honoraires d\'une conciergerie à facture annuelle', 'TVA des commissions : écrite pour Booking seulement avec sa facture ; frais d\'Airbnb et d\'Abritel jugés à part d\'après leurs factures, sans écriture', 'partage par nuits : fait à l\'ouverture pour Airbnb et Abritel ; ni pour une facture Booking du mois, ni pour un séjour versé avant la clôture et fini après']);
-  const x = ecrituresPlateformes(/** @type {any} */ (null)); assert.ok(x.erreur); assert.deepEqual(x.non_calculees, dites); assert.equal(VERSION_PLATEFORMES, 'journal-plateformes-10');
+  assert.deepEqual(dites, ['honoraires d\'une conciergerie à facture annuelle', 'partage par nuits : ni pour une facture Booking du mois (séjour commencé avant la clôture et compris dans la facture du mois suivant)']); // lot listes-fixes-1 : TVA dite par tva_commissions, séjour à cheval par produits-constates-avance
+  const x = ecrituresPlateformes(/** @type {any} */ (null)); assert.ok(x.erreur); assert.deepEqual(x.non_calculees, dites); assert.equal(VERSION_PLATEFORMES, 'journal-plateformes-11');
 });
 
 test('ce que le lot ne fait pas est dit : conciergerie et « encaissé », gérants, TVA des commissions, partage par nuits', () => {
-  const r = F(); for (const re of [/conciergerie/, /TVA/, /nuits/]) assert.ok(r.non_calculees.some((x) => re.test(x)), String(re)); assert.deepEqual(r.familles.map((f) => f.famille), ['airbnb', 'abritel', BK]);
+  const r = F(); for (const re of [/conciergerie/, /nuits/, /Booking/]) assert.ok(r.non_calculees.some((x) => re.test(x)), String(re)); assert.ok(!r.non_calculees.some((x) => /TVA/.test(x)), 'lot listes-fixes-1 : TVA dite par tva_commissions'); assert.deepEqual(r.familles.map((f) => f.famille), ['airbnb', 'abritel', BK]);
 });
 
 test('journal et FEC : écriture ajoutée à part des écritures de fin d\'année, équilibre, reste du 467, écarts à 0, aucun compte prouvé en plus', () => {
