@@ -255,7 +255,7 @@ test('c2c-15 : FCI et Chelsy, même liste : même objet et même étape 38 pour 
   assert.deepEqual(sorties[0], sorties[1]);
   const st = { [A]: ap(SCI('FEC 2026 non rangé')), [B]: ap('convention non rangée'), [C]: ap('lot suivant'), [D]: ok }; // inventé
   assert.deepEqual(compterEtape38(st, L, { comptes_a_prouver: {} }), compterEtape38(st, L, { comptes_a_prouver: {} }));
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-27');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-28');
   assert.ok(!src('compta/faits/liasse-entite.js').includes('liasse-attente'), 'aucune liste propre au calcul d\'une société');
 });
 

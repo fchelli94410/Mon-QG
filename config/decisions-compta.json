@@ -846,6 +846,19 @@
       "relecteur": "agent a26c11d3c00a10360",
       "rapport": "docs/lots/LOT-is-cadre-c-1-regle.md",
       "auteur": "fil Claude « Prouver dépenses et recettes LMNP 2026 »"
+    },
+    {
+      "id": "pme-ca-libere",
+      "date": "2026-12-28",
+      "choix": "Taux réduit de l'impôt sur les sociétés (CGI art. 219 I-b), conditions jugées sur pièce. Durée : douze mois lus seulement si l'attestation signée du gérant couvre l'année civile, si les statuts fixent l'exercice du 1er janvier au 31 décembre et si le journal porte des à-nouveaux ; sinon non lue. Chiffre d'affaires de la société seule : ventes et services (2033-B 210, 214, 218), au plus égal au seuil ; les autres produits (230) ne servent que de majorant ; durée lue et quatre cases justes exigées avant de dire « lue » comme avant de dire « non remplie » ; sinon à prouver. Capital libéré : prouvé par l'attestation signée et les statuts concordants ; un solde de capital repris des comptes de l'exercice précédent approuvés est admis comme contrôle s'il est égal au capital des deux pièces, sans mouvement de l'exercice ni compte de capital non appelé ou non versé ; il reste « repris », jamais juste. Groupe : toujours à prouver sans pièce positive (sociétés liées ou partenaires, intégrées fiscalement ou non, avec leur chiffre d'affaires, et absence d'option d'intégration) ; jamais déduit du journal, d'une déclaration vide ni de l'absence de titres. Tant que le groupe est à prouver, le taux réduit n'est jamais appliqué.",
+      "source": "CGI art. 219 I-b, 223 A ; BOI-IS-LIQ-20-10 (21/06/2023) § 30, 40, 70, 120, 140, 150 ; Conseil d'État 13/03/2025 n° 481538",
+      "date_texte": "2023-06-21",
+      "passage": "« Le chiffre d’affaires s’entend du montant hors taxes des recettes réalisées par le redevable »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a11d5f6aab9fc57e2",
+      "rapport": "docs/lots/LOT-pme-ca-libere-1-regle.md",
+      "auteur": "fil Claude « Prouver dépenses et recettes LMNP 2026 »"
     }
   ]
 }
