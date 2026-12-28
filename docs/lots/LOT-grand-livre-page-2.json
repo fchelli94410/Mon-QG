@@ -1,0 +1,183 @@
+{
+ "lot": "grand-livre-page-2",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "agent relecteur indépendant neuf (deuxième relecture du 28/12/2026, lot grand-livre-page-2)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "89f5ab691e6af16724d91b09c4a5a5428155a459",
+ "relu": "b86b99adc174bba9fc40b983b43a850db1f6cded",
+ "rapport": "docs/lots/LOT-grand-livre-page-2-relecture.md",
+ "rapport_sha256": "55198e4cbebd7790f21ff605bec467e6fa4049f512b3246f0e7f446890c373c3",
+ "refus": [
+  {
+   "raison": "Première relecture (271f071c) : grand livre filtré montré après « Réessayer » sans le dire, et lien de session finie de 20 px"
+  }
+ ],
+ "regles_comptables": "aucune : page de lecture, aucun montant ni compte ne change",
+ "maquettes": "public/grand-livre.html : écran 4 de maquette-locations-valider.png, validée par Franck le 28/12/2026 à 18 h (« Oui, comme sur l'image »)",
+ "fin": {
+  "points": [
+   {
+    "demande": "Reprise du lot grand-livre-page-1, arrêté le 28/12 après deux refus : (1) exception du bandeau absente, montants gardés à l'écran après un refus au téléchargement, étiquette non essayée ; (2) mention du fichier trop loin de « Télécharger ». Le code relu est repris, corrigé, et relu de nouveau en entier.",
+    "fait": true,
+    "preuve": "reprise du lot arrêté : les quatre causes de refus ont chacune leur essai (GLP-E2, GLP-E5, GLP-E6, plan-reconstruction)"
+   },
+   {
+    "demande": "Planifier la livraison, 28/12 : « Code les quatre écrans de la maquette, exactement ceux-là. Ordre : 1) accueil des cases ; 2) grand livre ; 3) valider l'année. Petits lots. » Ce lot, repris après la fiche grand-livre-ecran-1 mise de côté : l'écran 4, « Le grand livre », sans les liens vers les papiers (lot suivant). L'écran 1 est repris après, deux avis avant code l'ayant refusé.",
+    "fait": true,
+    "preuve": "écran 4 codé, comparé à la maquette ; les écrans 1, 2 et 3 sont d'autres lots"
+   },
+   {
+    "demande": "« Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+    "fait": true,
+    "preuve": "location meublée et société par la même page, année dans l'adresse, noms lus dans la liste (GLP-8, GLP-E3)"
+   },
+   {
+    "demande": "« Le nombre et le total sont lus en base, jamais recalculés dans l'écran. »",
+    "fait": true,
+    "preuve": "nombres et soldes de la réponse, aucune somme dans la page ; relu"
+   },
+   {
+    "demande": "« Tests d'écran 390 et 1440, clic en moins de 5 secondes, relecture indépendante. »",
+    "fait": true,
+    "preuve": "essais à 390 et 1440, page et compte ouverts en moins de 5 s avec une base à 200 ms (GLP-E1) ; relecture indépendante"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Location meublée, environ 1 800 écritures et 3 800 lignes par an (compté en base le 28/12, 2025 et 2026)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Journal inventé de plus de 3 500 lignes, base à 200 ms par lecture : page puis compte ouverts en moins de 5 s à 390 et 1440, une seule lecture du grand livre, 100 lignes puis 200 après « Voir les suivantes » (GLP-E1)"
+   },
+   {
+    "cas": "Société tenue par l'appli, journal actif, année en cours ou passée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Société inventée, journal rangé par le vrai module des faits, vraie route : même page, année gardée, nom lu dans la liste (GLP-E3) ; « Validé » et « Brouillon » tels que lus (GLP-7)"
+   },
+   {
+    "cas": "Compte replié dans la liste",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Nombre de lignes, sans preuve, solde et sens lus (GLP-E1, GLP-5) ; solde nul « soldé » (GLP-2)"
+   },
+   {
+    "cas": "Compte ouvert, ligne touchée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Libellé, montant avec sens, total lu avec sens, détail complet dans la page (GLP-E1)"
+   },
+   {
+    "cas": "« Banque » d'une ligne",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Date, montant, sens et compte du relevé ; absent : « ligne de relevé à revoir » ; à-nouveau : « repris au 1er janvier » (GLP-3, GLP-E1, GLP-E2)"
+   },
+   {
+    "cas": "Origine « écriture de l'appli » : achats de carte (CB, leur référence est une part de ligne de relevé), ventes lettrées avec leur encaissement, mouvements repris du cabinet (BR), comptes suivis (PS), fin d'année",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : « pas encore montrée ici », jamais « aucune » ; essai rouge quand on écrit « aucune » (GLP-3, GLP-E2)"
+   },
+   {
+    "cas": "« En face » : écriture à deux lignes, ou jusqu'à 41 lignes (maximum vu en base)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Un autre compte, « et 37 autres » sur l'à-nouveau, « même compte » (GLP-4, GLP-E2)"
+   },
+   {
+    "cas": "Filtre « Sans preuve · N »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Nombre lu, comptes et lignes à prouver seulement, étiquette « sans preuve » de chaque ligne comparée au statut lu (essai rouge quand elle dit « prouvé »), solde du compte inchangé, « N lignes montrées sur M » (GLP-5, GLP-E2)"
+   },
+   {
+    "cas": "Recherche par compte, nom ou montant : « elec », « Élec », « 60 », « 60,00 », « 1 200 », espaces et signes",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Accents, majuscules, espaces, signe, montant au centime, nombre dans les libellés, jamais le total après la ligne, cumul avec le filtre (GLP-6, GLP-E2) ; essai rouge quand le signe compte"
+   },
+   {
+    "cas": "« Télécharger »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Fichier de la même route et de la même année ; phrase sur « prouvé » mesurée juste sous les boutons, au-dessus du premier compte, sans défiler, à 390 et 1440 (GLP-E6) ; 400, 503, session finie, page de code, fichier sans date et coupure : phrase, la page lue reste ; 409, ou date du fichier différente : phrase et « Réessayer », plus aucun montant ; relu ensuite en entier, recherche et filtre remis à neuf (GLP-E5) ; 403 joué par le relecteur, pas dans les tests"
+   },
+   {
+    "cas": "Réponse sans montant : jamais calculé, en erreur, à recalculer, illisible, différent de la balance, société sans grand livre, année refusée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Phrase, aucun montant ni nombre (essai qui cherche tout chiffre dans la phrase), erreur sans phrase dite sans numéro, pas de « Réessayer » sur 400, sinon il relit (GLP-E4)"
+   },
+   {
+    "cas": "Société seulement : ligne « repris de N-1, jamais une preuve »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : « repris de l'an dernier », ni prouvé ni sans preuve (GLP-5), vu dans la page (GLP-E6)"
+   },
+   {
+    "cas": "Ligne « prouvé » au journal",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : « prouvé » absent de la liste, « Papier : pas encore montré ici » (GLP-E1, GLP-E2) ; fichier averti sous « Télécharger » (GLP-E6)"
+   },
+   {
+    "cas": "Réserves du journal ou écritures refusées",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Refusées, relevés à revoir, réserves en mots simples, code inconnu dit une fois sans nombre, avec puis sans nombre dit une fois, deux nombres dits tous les deux, date de Paris (GLP-7, GLP-E1)"
+   },
+   {
+    "cas": "Ligne dont le débit et le crédit sont tous deux remplis, négatifs ou à zéro",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Les deux champs montrés, négatif gardé, zéro sans sens (GLP-2), vus dans la page (GLP-E6)"
+   },
+   {
+    "cas": "Compte sans intitulé, libellé vide, libellé contenant du code de page, nom très long",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Libellé avec du code de page montré en texte, « sans libellé », « intitulé non lu », nom très long sans débordement à 390 et 1440 (GLP-E1, GLP-E2, GLP-E6) ; essai rouge sans échappement"
+   },
+   {
+    "cas": "Changement d'entité par le nom en haut",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Liens vers la page de l'autre entité, même année, « Perso » absent ; chaque entité est une page neuve, donc aucune réponse tardive de l'ancienne (GLP-8, GLP-E3)"
+   },
+   {
+    "cas": "Adresse sans entité ou sans année, année illisible, entité inconnue ou « perso »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Entité absente : location meublée ; inconnue ou « perso » : refus sans chiffre ; année absente : année en cours ; année illisible : phrase de refus, aucune année en tête (GLP-8, GLP-E4)"
+   },
+   {
+    "cas": "Entrée et sortie de la page",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Retour vers la compta de la même entité et de la même année (GLP-E3) ; aucun écran n'y mène encore, comme prévu"
+   },
+   {
+    "cas": "Écarts avec la maquette validée, tous dits ici",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Captures à 390 et 1440 comparées à l'écran 4 : comptes fermés groupés dans une carte, compte ouvert dans la sienne ; seuls les écarts de la fiche"
+   },
+   {
+    "cas": "Clavier et lecteur d'écran",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Au clavier, la première ligne ajoutée a la main (GLP-E1) ; nombre de comptes trouvés annoncé (GLP-E2) ; tous les boutons et liens mesurés à 44 px au moins, écrans de refus et de session finie compris (GLP-E4, GLP-E5, GLP-E6)"
+   },
+   {
+    "cas": "La réponse commence puis s'arrête en route",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : En-têtes reçus, corps arrêté, horloge avancée de 22 s : « trop de temps » ; connexion fermée au milieu : « ne répond pas » (GLP-E4)"
+   },
+   {
+    "cas": "Montant cherché avec un point de milliers : « 1.200 », seul ou suivi d'une virgule et de deux chiffres",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Point de milliers reconnu, avec et sans centimes, un ou plusieurs ; point et deux chiffres = centimes ; virgule et trois chiffres : pas un montant (GLP-6)"
+   },
+   {
+    "cas": "Limites rendues par la route, deux par grand livre",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-page-2.json : Les quatre limites des deux routes, lues dans leur module, dites en deux phrases simples ; une limite inconnue recopiée (GLP-7)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "GLP-1 et GLP-E4 : phrase, aucun montant",
+   "service_sature": "GLP-E4 : muette ou arrêtée en route, phrase à 21 s et « Réessayer » ; session finie : lien de connexion",
+   "donnee_absente": "GLP-E4 et GLP-E5 : journal absent, liste des entités non lue"
+  },
+  "tests": "npm test du 28/12/2026 sur a9af3a83 (page identique, avec un autre lot retiré depuis) : 11813 tests, 11558 réussis, 254 sautés (vraies données absentes de ce poste, rejouées en recette), 1 échec dû au seul lot retiré (CLAUDE.md trop long). Sur la tête b86b99ad : 184 essais voisins réussis, 0 échec ; la recette relance tout",
+  "retour_arriere": "git revert : la page disparaît, les routes ne changent pas",
+  "controle_en_ligne": "Lecture seule, page ouverte sur les vraies données : poids et durée réels, location meublée et sociétés 2025 et 2026, mêmes soldes que la route",
+  "reste": [
+   "Temps réel en ligne non mesuré : les 200 ms par lecture sont une hypothèse",
+   "Papiers dans le grand livre : lot suivant",
+   "Aucun écran n'y mène encore : le lien arrive avec « Valider l'année »",
+   "Les cinq points FAIBLE de la relecture"
+  ]
+ }
+}
