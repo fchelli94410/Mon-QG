@@ -1,0 +1,231 @@
+{
+ "lot": "rf-lignes-2",
+ "code": "d2cde143132c6d3dac54295f23d678679eb6e7e1",
+ "cas": [
+  {
+   "cas": "FCI 2025 : une dotation aux provisions financières (compte 6866 au grand livre du cabinet) et un compte de dépréciation des titres (2961), absents du journal de l'appli.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-4 : ligne sans montant « grand livre du cabinet seulement », jamais 0 ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : FCI 322 = quatre lignes sans montant (6866, 6817, 2961, 4910), aucun 0"
+  },
+  {
+   "cas": "FCI 2025 : intérêts des comptes courants d'associés (661160) au journal.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-9 : 330 « dont 247 » sans montant, taux maximal et art. 212 dans la raison ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : FCI 247 = deux lignes sans montant (6611, 6610) ; cadre-b-22 et cadre-b-34 : 668 en 330 empêche le 0 de 247"
+  },
+  {
+   "cas": "FCI 2025 : dividendes reçus (761000 au grand livre du cabinet ; 762 possible).",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-10 : 350 et 330 sans montant ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : FCI 761 au cabinet seul → 350 « dividendes-meres » et 330 « quote-part-dividendes », sans montant ; cadre-b-34 : 762 → 350 « dividende ou intérêt à lire », sans parler des sociétés mères"
+  },
+  {
+   "cas": "FCI 2025 : charges et produits exceptionnels divers (678800, 778800) et charge 658200 au grand livre du cabinet.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-4 et cadre-b-10 : sans montant ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : FCI 6788 et 6582 → 330, 7788 et 7580 → 350, sans montant, jamais 0"
+  },
+  {
+   "cas": "FCI 2025 : impôt 637180 (autres impôts) et CFE 635110.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-8 et cadre-b-22 : CFE n'ouvre rien et, seule, donne 0 avec la raison « seuls des comptes admis par la règle » ; 637 → nature à lire ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : FCI 324 = une ligne sans montant (6371), CFE sans ligne, aucune ligne d'IS"
+  },
+  {
+   "cas": "Chelsy 2025 : aucun compte d'immobilisation amortie ni d'amortissement (2182, 28, 6811) et aucune provision ni dépréciation (14, 15, 29, 39, 49, 59, 68, 78) au journal de l'appli ni au grand livre du cabinet.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-3, cadre-b-5, cadre-b-22, cadre-b-24, cadre-b-28, cadre-b-35 : 0 seulement si les deux sources sont lues, lisibles, avec mouvements et un grand livre équilibré, sans aucun compte ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : Chelsy 318 = 0 et 322 = 0"
+  },
+  {
+   "cas": "Cases de régime optionnel : grille 342 (entreprises nouvelles, JEI, zones), tonnage 997 à 999, déductions exceptionnelles 655 à 990, sans aucun écrit sur le régime de l'entité.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-3 et cadre-b-14 : une ligne sans montant par régime, article et pièce ; les « dont » de 39 decies ne sont jamais à 0 (crédit-bail et location avec option d'achat possibles sans compte 21) ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : 342, 997 à 999 et 39 decies sans montant pour FCI et Chelsy"
+  },
+  {
+   "cas": "Crédit-bail immobilier (251, 249) : aucun loyer de crédit-bail immobilier (6125) et aucune entrée d'immeuble (débit d'un compte 21 dans l'exercice) au journal ni au grand livre du cabinet.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-3, cadre-b-11 et cadre-b-23 : 0 sans 6125 ni compte 21 ; un débit de compte 21 rend 251 et 249 sans montant ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : Chelsy 251 = 0 et 249 = 0 ; FCI 251 et 249 sans montant (2181, 2183)"
+  },
+  {
+   "cas": "Dépenses personnelles des dirigeants (316) : aucune règle de compte ne peut les isoler.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-3 : 316 sans montant, jamais 0 ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : 316 sans montant pour FCI et Chelsy"
+  },
+  {
+   "cas": "Une ligne SCI sans case (« journal absent », case null, montant null) existe déjà dans les corrections : avec de nouvelles cases dans la liste des corrections, elle ne doit pas rendre les nouvelles cases « ligne de case inconnue » si elle ne les concerne pas.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-16 : la ligne sans case ne touche que 330 et 350"
+  },
+  {
+   "cas": "Compte présent au grand livre du cabinet mais solde nul au journal de l'appli, ou compte présent au journal seulement.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-2, cadre-b-4, cadre-b-20, cadre-b-30 : une seule source suffit pour la ligne sans montant ; montant seulement à sources lues, égales et non reprises ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : comptes vus au seul cabinet (Chelsy 6354, 6610) → lignes sans montant"
+  },
+  {
+   "cas": "Ligne « dont » (247, 248, 249, une case de la grille 342, un « dont » de 350) : le détail ne doit pas être compté deux fois dans 352 / 354.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-15 : la case « dont » montre ses lignes, la mère ne les compte pas deux fois ; 249 hors de la mère (hors_mere) ; tests/chelsy-c2-2b3a.test.js inchangé sur 352 et 354"
+  },
+  {
+   "cas": "Location ou crédit-bail d'un véhicule (6122, 6135) au journal ou au grand livre du cabinet.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-6 : 6135 → 330 sans montant, jamais 318"
+  },
+  {
+   "cas": "Taxes annuelles sur les véhicules (63514) au journal ou au grand livre du cabinet.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-7, cadre-b-20 et cadre-b-30 : 63514 chiffré seulement à débit égal dans les deux sources, sans crédit ; absent du cabinet lu ou repris → sans montant"
+  },
+  {
+   "cas": "Amendes et pénalités (6712) au journal ou au grand livre du cabinet.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-7 : 6712 jamais chiffré, raison « intérêts de retard et pénalités contractuelles déductibles : nature à lire »"
+  },
+  {
+   "cas": "Reprise de provision (78) au journal ou au grand livre du cabinet.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-19 : 781 → 350 « reprise-provision » sans montant ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : aucun compte 78 ni chez FCI ni chez Chelsy"
+  },
+  {
+   "cas": "Valeurs mobilières de placement (50) au journal ou au grand livre du cabinet (FCI : 503128, 503200).",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-9 et cadre-b-22 (« dont 248 », comptes 50 et 27) ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : FCI 248 = deux lignes sans montant (5031, 5032) ; Chelsy 248 sans montant (compte 5030 du cabinet)"
+  },
+  {
+   "cas": "Compte 695 ou 699 : solde débiteur (impôt comptabilisé) ou solde créditeur.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-8, cadre-b-17, cadre-b-21 : 695 débiteur chiffré seulement à sources égales ; créditeur → seule ligne en 350 ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : Chelsy 6995 crédité au cabinet seul → une ligne en 350, aucune en 324"
+  },
+  {
+   "cas": "Effet sur 342, 350, 352 et 354 : chaque régime optionnel donne une ligne sans montant rattachée à 342 ou à 350.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-3, cadre-b-14, cadre-b-15, cadre-b-33 : 342, 350 et 330 (somptuaires) sans montant, donc 352, 354, 370, 372 null"
+  },
+  {
+   "cas": "Chelsy 2025 : compte 678000 déjà réintégré en 330 par le motif « notaire » ; de même les écritures déjà prises par les motifs « don », « sci-n1 », « produit-impot ».",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-12, cadre-b-25, cadre-b-31, cadre-b-40 ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : Chelsy 6780 sans mouvement au cabinet → aucune ligne ; 7610 pris par « quote-part » → rien ; 330 garde « notaire » et reçoit « somptuaires » sans montant ; 6238 n'ouvre rien quand la ligne « don » existe"
+  },
+  {
+   "cas": "Case d'entrée sans aucun compte de ses règles, mais avec des comptes voisins non listés (324 avec seulement la CFE 635110, ou un compte 6358).",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-8, cadre-b-18, cadre-b-22, cadre-b-27 : 6358, 637, 696, 699 débiteur → nature à lire ; CFE admise, raison du 0 qui le dit avec la limite « impôt hors 63 et 69 non vu »"
+  },
+  {
+   "cas": "Entrée d'immeuble pour 251/249 vue seulement au grand livre du cabinet (comparaison.lignes n'a que gl_debit, à-nouveaux compris).",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-11 et cadre-b-18 : un débit de compte 21 au cabinet (à-nouveaux compris) empêche le 0 ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : FCI 2181 et 2183 débités au cabinet → 251 sans montant"
+  },
+  {
+   "cas": "Compte chiffrable (63514, 695) à solde nul avec des mouvements, avec un crédit, ou avec un montant différent au grand livre du cabinet.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-7, cadre-b-20, cadre-b-21, cadre-b-30 : crédit, absence au cabinet lu, ligne reprise ou écart → sans montant, cause dans la raison"
+  },
+  {
+   "cas": "FCI (société qui détient des titres de participation, comptes 26) : cession de titres (675, 775) au journal ou au grand livre du cabinet.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-10 et cadre-b-19 : 775 → 330 et 350, 675 → 330, sans montant ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : aucun compte 675 ni 775 chez FCI"
+  },
+  {
+   "cas": "Compte 695 ou 699 à solde débiteur avec aussi un crédit (au journal, ou crédité au seul grand livre du cabinet).",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-21 : 695 débiteur avec crédit → seule ligne en 324 sans montant ; crédité au cabinet seul mais débiteur au journal → 324 sans montant (écart) ; 698 idem"
+  },
+  {
+   "cas": "Compte 699 (ou 696, 698) à solde débiteur sans crédit.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-27 : 699 débiteur sans crédit → ligne sans montant en 324, jamais compté comme admis"
+  },
+  {
+   "cas": "Entrée d'immeuble (débit d'un compte 21 dans l'exercice, au journal hors à-nouveaux ou au grand livre du cabinet) sans aucun 6125.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-23 : débit 2131 hors à-nouveaux → 251 et 249 sans montant ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : FCI 249 sans montant (2181, 2183 vus)"
+  },
+  {
+   "cas": "Grand livre du cabinet marqué absent, comparaison dont aucune ligne ne porte de mouvement, ou une ligne illisible (null, montant non entier) dans la comparaison ou la balance.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-24, cadre-b-26, cadre-b-29, cadre-b-35 : cabinet absent, sans mouvement, ligne illisible, débits ≠ crédits → aucun 0 ; ligne chiffrable du journal → sans montant avec la cause"
+  },
+  {
+   "cas": "Journal de l'exercice présent mais sans aucun mouvement.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-28 : journal sans mouvement → aucun 0, raison « journal sans mouvement »"
+  },
+  {
+   "cas": "Écritures d'un compte toutes prises par un motif existant (notaire, don, quote-part), mais montant différent au grand livre du cabinet.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-25 et cadre-b-31 : écritures prises et montant différent au cabinet → ligne sans montant ; écritures en partie prises → « écritures hors motif à lire »"
+  },
+  {
+   "cas": "Compte du cabinet rangé sous un autre compte de l'appli (champ « appli » de la comparaison, table de correspondance).",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-20 et cadre-b-36 : correspondance suivie pour les lignes et pour le 0"
+  },
+  {
+   "cas": "Déductions exceptionnelles de l'art. 39 decies et suivants (655 à 990) sans aucun compte 21.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-3 : 655 à 649 toujours sans montant, raison « crédit-bail ou location avec option d'achat »"
+  },
+  {
+   "cas": "Case 324 où ne sont vus que des comptes déductibles admis (CFE).",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-22 : CFE seule → 0 avec « seuls des comptes admis » ; 78 seul → 322 sans montant ; 27 → 248 ; 668 → 330 et bloque 247"
+  },
+  {
+   "cas": "Règle « une ligne par compte », précisée.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-39 : 761 → une ligne en 330 et une en 350 ; 695 → une seule ligne en tout"
+  },
+  {
+   "cas": "Compte de classe 67 ou 77 (ou 6238, 6713 dons, 6718, 672, 772, 7718) qu'aucune règle de 330 ou 350 ne nomme.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-32 et cadre-b-40 : 6718 → 330, 7718 → 350 sans montant ; dons 6238/6713 seulement sans ligne « don » ; 6713 pris par « don » → rien"
+  },
+  {
+   "cas": "Dépenses somptuaires (CGI art. 39-4 : chasse, pêche, résidences de plaisance, yachts), que la notice range en 330 : aucun compte ne les isole.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-33 : 330 porte toujours « somptuaires » sans montant ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : FCI et Chelsy"
+  },
+  {
+   "cas": "Ligne « journal » (motif journal, case null, montant null : journal des SCI absent) avec les nouvelles cases.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-16 : la ligne « journal » sans case ne touche que 330 et 350"
+  },
+  {
+   "cas": "Compte 695 dont une écriture viendrait du calcul d'IS de l'appli (lot 3, pas encore codé).",
+   "conforme": true,
+   "resultat": "Limite écrite dans la fiche : aucune écriture d'IS produite par l'appli aujourd'hui ; non essayé (lot 3)"
+  },
+  {
+   "cas": "Grand livre du cabinet d'un autre exercice.",
+   "conforme": true,
+   "resultat": "Limite écrite : la comparaison vient de compta/faits/journal-entite.js avec le grand livre de la même année ; ce lot ne la refait pas"
+  },
+  {
+   "cas": "FCI 2025 : comptes 2818x, 28183 et dotation 6811 (amortissements) au journal et au grand livre du cabinet.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-5 et cadre-b-38 ; essai hors dépôt sur le journal et le grand livre du cabinet en base (lecture seule, 28/12, grands livres équilibrés, aucun marqué absent) : FCI 318 = trois lignes sans montant (2818x, 6811), aucun 0"
+  },
+  {
+   "cas": "Créance de report en arrière (699 créditeur) et case 346 (lot 2).",
+   "conforme": true,
+   "resultat": "Limite écrite : lu par le lot 2 ; ce lot ne touche pas 346"
+  },
+  {
+   "cas": "Amortissements dérogatoires (145, 6872, 7872).",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-38 : 145, 6872 → 322 sans montant, raison « dérogatoire : déductible » ; 6871 → 318 sans montant"
+  },
+  {
+   "cas": "Comptes non numériques dans la comparaison (auxiliaires, « 411/x », lettres).",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-37 : comptes non numériques ignorés, 318 reste 0"
+  },
+  {
+   "cas": "Case mère et « dont » hors somme : 249 (part dispensée de réintégration).",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-15 : 249 hors de la somme de 251 (hors_mere), jamais chiffrée"
+  },
+  {
+   "cas": "Retenues à la source étrangères sur dividendes (6378, ou dividende net en 761) quand un crédit d'impôt est imputé.",
+   "conforme": true,
+   "resultat": "tests/lignes-cadre-b.test.js, cadre-b-8 : 6371 (même préfixe 637 que 6378) → ligne « nature à lire » sans montant en 324 ; le dividende net en 761 a sa ligne sans montant en 350 (cadre-b-10)"
+  }
+ ]
+}
