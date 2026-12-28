@@ -1,0 +1,186 @@
+{
+ "lot": "deficits-is-1",
+ "code": "a4fc954df51c8ec2c3fa510213d9df63c8495583",
+ "cas": [
+  {
+   "cas": "Société dont la plaquette de l'exercice précédent est rangée et lisible, ligne 870 de sa 2033-D lue (montant entier, inventé : 7 000 €).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-1 : 982 = 870 précédente, repris-n-1 si égal, écart avec les deux montants sinon ; jamais juste"
+  },
+  {
+   "cas": "Plaquette de l'exercice précédent rangée, mais sa ligne 870 non lue (case avec une raison, sans montant), comme Chelsy 2024.",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-3 : 870 illisible → 982 sans montant, à prouver, papier nommé ; essai hors dépôt sur les vraies plaquettes Chelsy (lecture seule, 28/12) : 870 de 2024 illisible → 982, 983, 984, 870 sans montant"
+  },
+  {
+   "cas": "Aucune plaquette de l'exercice précédent rangée (jeu absent), ou plaquette rangée avec une cause qui la bloque (deux plaquettes, faits incomplets).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-3 (n1 null, deux plaquettes) et tests/deficits-rangement.test.js deficits-rangement-2 : 982 sans montant, raison « non rangée » ou la cause lue"
+  },
+  {
+   "cas": "Résultat fiscal avant imputation (2033-B 352) sans montant parce qu'une correction du cadre B est à prouver (cas réel FCI 2025 : 316 et 330 sans montant).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-10 : 352 sans montant → 360 et 983 sans montant, 982 calculé ; essai hors dépôt FCI 2025 (lecture seule, 28/12) : 982 = 870 de la plaquette 2024, à prouver (causes globales de banque), 360, 983, 984, 860, 870 sans montant"
+  },
+  {
+   "cas": "352 = 3 000 (inventé), 982 = 7 000 : bénéfice plus petit que les déficits (982 ≥ 352, donc 360 connu même avec 982 bis à prouver).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-6 : 360 = 983 = 352 ; 984 sans montant (982 bis à prouver)"
+  },
+  {
+   "cas": "352 = 1 500 000 (inventé), 982 = 1 400 000 : bénéfice au-delà de la franchise.",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-7 : 360 = franchise + 50 % de l'excédent"
+  },
+  {
+   "cas": "Partie à 50 % impaire : 352 = 1 000 001, 982 = 2 000 000 (inventés).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-7 : moitié impaire arrondie en dessous (plafondImputation, seule fonction du plafond)"
+  },
+  {
+   "cas": "982 lu (0 ou 2 000, inventés) plus petit que min(352, plafond), 352 = 5 000, 982 bis à prouver (cas réel le plus courant).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-8 : 360 sans montant « au moins égal à 982 », jamais 0 ; panne de la règle is-deficits-report"
+  },
+  {
+   "cas": "Déficit de l'exercice : 352 = 0 et 354 = 2 000 (inventés), plaquette précédente lue avec 352 de l'exercice précédent = 0 (aucun bénéfice antérieur).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-14 : 356 = 0 repris-n-1, 346 = 0"
+  },
+  {
+   "cas": "Déficit de l'exercice et bénéfice de l'exercice précédent imposé (352 de l'exercice précédent > 0, inventé).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-14 : 356 sans montant, papier ligne 356 et 2039-SD"
+  },
+  {
+   "cas": "Bénéfice de l'exercice : 354 = 0 et 352 = 4 000 (inventés).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-13 : 356 = 0 et 346 = 0"
+  },
+  {
+   "cas": "Résultat 354 sans montant (corrections à prouver).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-15 : 356 et 346 sans montant, « dépend de 354 » ; essai hors dépôt FCI et Chelsy 2025 : 354 sans montant → 356 et 346 sans montant"
+  },
+  {
+   "cas": "Cas réel FCI et Chelsy 2025 : aucun écrit lu sur une fusion, scission, apport partiel d'actif ou transmission universelle de patrimoine de l'exercice (K-bis, annonces BODACC, PV d'AGE non lus), même sans mouvement sur le capital (101) ni les primes (104).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-5 : 982 bis et 982 ter à prouver, K-bis ou BODACC, art. 209, II ; essai hors dépôt FCI et Chelsy 2025 : idem"
+  },
+  {
+   "cas": "Transferts de plein droit fournis au calcul comme lus (montant 982 bis et nombre 982 ter entiers ; entrée prévue pour un lot qui lira le K-bis, absente aujourd'hui), avec 982 = 7 000, 982 bis = 1 000, 982 ter = 2, 983 = 3 000 (inventés).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-18 : 984 = 982 + 982 bis − 983 ; 982 ter hors des sommes"
+  },
+  {
+   "cas": "Ligne 870 de la plaquette précédente lue avec un montant non entier, négatif ou en double.",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-3 : centimes non multiples de 100, négatif ou état illisible → sans montant"
+  },
+  {
+   "cas": "Franchise de config/fiscalite.json absente, illisible, ou année de l'exercice absente de sa liste « annees ».",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-12 : réglage absent, illisible ou année hors liste → 360 sans montant, raison reportDeficitsIS"
+  },
+  {
+   "cas": "352 de l'exercice précédent > 0 mais 370 de l'exercice précédent = 0 (bénéfice entièrement effacé par des déficits antérieurs), lus sur la plaquette précédente, et déficit de l'exercice.",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-14 : 370 précédente = 0 → 356 = 0, « entièrement effacé »"
+  },
+  {
+   "cas": "352 avec un montant au statut « à prouver » (entrées chiffrées mais pas justes), et 354 = 0 au statut « à prouver ».",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-10 : 360 chiffré, à prouver ; deficits-15 : 354 = 0 à prouver → 356 sans montant"
+  },
+  {
+   "cas": "Mouvement créditeur du compte 699 (produit d'impôt) au journal ou au grand livre du cabinet, alors que 356 serait à 0.",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-16 : crédit au 699 au journal ou au grand livre → 356 et 346 sans montant"
+  },
+  {
+   "cas": "Plaquette précédente avec la page 2033-D lue et la ligne 870 vide (état vide-ancre, 0 lu).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-4 : 870 vide lue → 982 = 0, jamais juste ; deficits-3 : 982 et 984 précédents montrés jamais pris"
+  },
+  {
+   "cas": "Écart d'un euro entre la 360 de l'appli et celle de la plaquette quand le plafond est arrondi.",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-7 : 360 imprimée à un euro près → écart, raison « arrondi à l'euro inférieur »"
+  },
+  {
+   "cas": "982 repris-n-1 = 7 000, 352 juste = 3 000, 360 imprimée sur la plaquette de l'exercice = 3 000.",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-11 : 360 et 983 repris-n-1, jamais juste"
+  },
+  {
+   "cas": "870 de l'exercice précédent lue (7 000, inventé), mais la 982 imprimée de l'exercice illisible, absente, ou plaquette de l'exercice non rangée.",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-2 : 982 repris, « non comparée », la suite part de la 870 précédente"
+  },
+  {
+   "cas": "Exercice 2026 et suivants : l'exercice précédent est calculé par l'appli, la reprise des comptes du cabinet n'est décidée que pour l'ouverture 2025 (règle de Franck du 24/12, EXERCICES_REPRIS de compta/preuves/reprise-n1.js).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-17 : 2026 → 982 sans montant « ouverture 2025 » ; année en paramètre (2031)"
+  },
+  {
+   "cas": "La plaquette de l'exercice imprime 982 bis = 1 000 et 982 ter = 1 (inventés).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-5 : montant imprimé montré dans la raison, jamais pris ; 984 sans montant"
+  },
+  {
+   "cas": "Aucune plaquette précédente parce que la société a été créée dans l'exercice (premier exercice), ou plaquette précédente au réel normal (2050-2059, sans 2033-D).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-3 : plaquette précédente absente → « premier exercice », « 2058-B »"
+  },
+  {
+   "cas": "352 au-delà de la franchise, plafond atteint.",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-7 : raison de 360 nomme la procédure collective et la LF 2025 art. 97"
+  },
+  {
+   "cas": "Exercice 2026 en déficit, plaquette 2025 du cabinet rangée avec 352 ou 370 = 0.",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-17 : 356 sans montant, « ouverture 2025 »"
+  },
+  {
+   "cas": "Suite des exercices : la plaquette rangée pour l'année d'avant n'est pas forcément l'exercice qui précède (changement de date de clôture, exercice court ou long), et aucune date de clôture ni d'ouverture n'est lue aujourd'hui.",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-1 : raison « suite des exercices supposée » ; aucune date n'est lue dans ce lot, donc aucune contradiction ne peut être vue"
+  },
+  {
+   "cas": "982 à prouver (870 précédente non lue) et 352 = 0 juste (déficit ou résultat nul).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-9 : 360 = 983 = 0 même avec 982 à prouver"
+  },
+  {
+   "cas": "La plaquette de l'exercice imprime 356 = 500 (inventé) : option visible.",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-16 : 356 imprimée > 0 → 356 sans montant, montant montré"
+  },
+  {
+   "cas": "982 ter imprimé 1 sur la plaquette (nombre d'opérations).",
+   "conforme": false,
+   "resultat": "non fait : donner le type « nombre » à 982 ter dans config/liasse-cases.json change la version du juge des plaquettes (tests/chelsy-c2-2a4a1-liasse.test.js, C2-2a4a1-8) et donc la relecture des plaquettes rangées ; reporté au lot suivant. 982 ter reste sans montant (deficits-5), jamais additionné (deficits-18)."
+  },
+  {
+   "cas": "Déficit de l'exercice, plaquette précédente absente ou ses lignes 352 et 370 illisibles.",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-14 : lignes 352 et 370 précédentes absentes → 356 sans montant, papier « lignes 352 et 370 »"
+  },
+  {
+   "cas": "La plaquette de l'exercice porte une 982 différente de la 870 de la plaquette précédente (cabinet incohérent d'une année sur l'autre).",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-1 : 982 en écart avec les deux montants ; deficits-2 : la suite part de la 870 précédente"
+  },
+  {
+   "cas": "984 calculé négatif (983 plus grand que 982 + 982 bis, impossible).",
+   "conforme": true,
+   "resultat": "garde écrite (compta/faits/deficits-entite.js, 984 négatif → sans montant « incohérent ») ; non atteignable par les entrées : 983 = 360 ≤ 982 + 982 bis par construction ; aucun test ne peut la déclencher"
+  },
+  {
+   "cas": "Cases déjà justes ou en écart dans d'autres cadres (2033-A, 2033-B cadre A, cadre B) : rien ne change.",
+   "conforme": true,
+   "resultat": "tests/deficits-entite.test.js, deficits-20 : autres cases inchangées ; 1697 tests voisins de la liasse d'entité passés (une version et une empreinte de juge mises à jour)"
+  }
+ ]
+}
