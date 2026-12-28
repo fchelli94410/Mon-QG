@@ -8,7 +8,7 @@
  "base": "502ade8c3e599ff0565563cc0a84ff4a0124582f",
  "relu": "a8c40d7fd17e8f4fe7f5bc3d9d52ed66516d902f",
  "rapport": "docs/lots/LOT-nuits-booking-mois-1-relecture.md",
- "rapport_sha256": "b8c447d5deb333ea9e7557eb82ddad040d61b8bd43c70a421f1e1bc57ae6c6fe",
+ "rapport_sha256": "c0f1744d351ef43a316193f78c3348ddfd25d8f40b789de51d299c35e7dfc0ea",
  "refus": [],
  "regles_comptables": "aucune : aucun compte, aucune écriture ; des nuits comptées depuis les relevés, la clé et son calcul ne changent pas",
  "fin": {
