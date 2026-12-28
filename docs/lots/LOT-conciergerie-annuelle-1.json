@@ -2,13 +2,13 @@
   "lot": "conciergerie-annuelle-1",
   "objet": "Facture annuelle d'une conciergerie qui encaisse les loyers : charge 622 au TTC contre son 467, à prouver, perçu jamais écrit ; sortie de la liste « non calculées » des plateformes.",
   "auteur": "Claude (fil « Refaire l'appli compta de zéro »)",
-  "relecteur": "agent a4ac3258cfee54c69 (relecture 1) ; agent aa227a0c90d2cb4e2 (relecture 2, base..relu)",
+  "relecteur": "agent a4ac3258cfee54c69 (relecture 1) ; agent aa227a0c90d2cb4e2 (relecture 2, base..relu) ; agent a19f54c7131163e2d (relecture 3, correctif d'essai 0f59a8b6)",
   "verdict": "pro",
   "graves": 0,
   "base": "77fe4f2e67cf39ef3f97088f505535bf953a0fea",
-  "relu": "79ec0ba9faccab4ecb3083175e7757f4197fe6da",
+  "relu": "57ec95f2f5179679d749ea6badcb9a93ab889179",
   "rapport": "docs/lots/LOT-conciergerie-annuelle-1-relecture.md",
-  "rapport_sha256": "f37fe56f9370f3f74a6a9c3a4b2dea79242769001436e626d9537a8299d8eb60",
+  "rapport_sha256": "8a3b3a203e08cddab781b6acd0554c21dcf167a2dc05f2626d469705cedb1552",
   "refus": [
     {
       "raison": "Avis avant code « non » (agent aec853b696f234245) : flux des loyers et du net non dits, réserve 401 fausse ; fiche corrigée, 2e avis « pro »."
@@ -21,7 +21,7 @@
   ],
   "regles_en_attente": [],
   "sans_test": "",
-  "tests_retires": "aucun ; assertions remplacées par plus strictes : tests/compta-lotA77h.test.js et tests/listes-fixes-1.test.js (liste des plateformes = la seule entrée Booking ; titre A77h renommé, sa panne au tableau suivie), tests/compta-lotA77L.test.js (JEUX_CONCIERGERIE = Cleerz et la conciergerie annuelle), tests/compta-lotA77lg.test.js (raison « factures de la conciergerie non lues » pour la conciergerie annuelle aussi), tests/compta-lotA77n.test.js (versions) ; deux pannes de lmnp-facture-conciergerie-mensuelle recalées sur le texte du code (même effet).",
+  "tests_retires": "aucun ; assertions remplacées par plus strictes : tests/compta-lotA77h.test.js et tests/listes-fixes-1.test.js (liste des plateformes = la seule entrée Booking ; titre A77h renommé, sa panne au tableau suivie), tests/compta-lotA77L.test.js (JEUX_CONCIERGERIE = Cleerz et la conciergerie annuelle), tests/compta-lotA77lg.test.js (raison « factures de la conciergerie non lues » pour la conciergerie annuelle aussi), tests/compta-lotA77n.test.js (versions) ; deux pannes de lmnp-facture-conciergerie-mensuelle recalées sur le texte du code (même effet). ; tests/compta-lotA77d.test.js:491 : sources.conciergerie attendu = un jeu par conciergerie, null si absent (plus strict que [k]).",
   "fin": {
     "points": [
       {
