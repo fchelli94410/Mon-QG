@@ -1,0 +1,87 @@
+{
+ "lot": "huit-regles-1",
+ "objet": "8 règles de Franck dans un CLAUDE.md allégé ; journal des travaux sorti du plan compta",
+ "auteur": "fil Alléger les règles du projet",
+ "relecteur": "agent indépendant a0b88033e5c6f4ca0 (premier avis : ac626689ba7ba1b4d)",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "Un nombre décimal inventé dans le journal bloquait la recette ; le test ne voyait pas une phrase ajoutée sous les règles ; définitions de base et relu perdues ; corrigé et essayé"
+  }
+ ],
+ "base": "aa8f236817e46f20b0e16146eb577ca75a65958a",
+ "relu": "8b0878acea68ed6c73599677e7dcb890ec0e36ef",
+ "rapport": "docs/lots/LOT-huit-regles-1-relecture.md",
+ "rapport_sha256": "ba259394258ac803d0462a209af3957f3c9048310d1fdb317eef359591c7b8b4",
+ "regles_comptables": "aucune : textes et tests seulement, aucun calcul ni règle comptable de l'appli ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 28/12/2026, oui à la carte « Remplacer les 25 règles du projet par les 8 du document ? » : CLAUDE.md porte les 8 règles mot pour mot et dit qu'elles gagnent sur tous les autres textes, fabrication-appli et Superpowers compris.",
+    "fait": true,
+    "preuve": "tests/huit-regles.test.js, premier test : phrase de priorité et 8 règles comparées au texte exact validé"
+   },
+   {
+    "demande": "CLAUDE.md allégé : doublons, règles remplacées et historique retirés ; les règles techniques encore valables (lots, mise en ligne, dépôt public, fouille avant un site, carte du code) restent.",
+    "fait": true,
+    "preuve": "docs/lots/LOT-huit-regles-1-consignes.md : 52 consignes sur 52, chacune gardée, fusionnée, remplacée ou retirée avec sa raison ; CLAUDE.md passe de 52 à une trentaine de points, plus les 8 règles"
+   },
+   {
+    "demande": "Le journal des travaux passés sort de docs/PLAN-RECONSTRUCTION.md vers docs/PLAN-RECONSTRUCTION-AVANCEMENT.md, sans perdre une ligne ; un chantier compta ne lit plus que les règles et les étapes. Seuls textes changés : un exemple de nombre à point que le contrôle des montants prend pour un montant (dit en toutes lettres) ; dans le plan, la tête, la règle 15 (où écrire le journal) et la condition de passage d'une étape à la suivante, mise d'accord avec la règle 2 (un papier manquant ne bloque aucune étape).",
+    "fait": true,
+    "preuve": "docs/PLAN-RECONSTRUCTION-AVANCEMENT.md : 304 lignes de journal, même ordre ; une seule ligne modifiée, avec deux exemples inventés de nombres reformulés (un de plus que prévu dans la demande) ; plan ramené à 2 498 mots"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Un nouveau chantier compta lit CLAUDE.md puis le plan",
+    "fait": true,
+    "preuve": "docs/essais/LOT-huit-regles-1.json : CLAUDE.md s'ouvre sur les 8 règles (test vert) ; section Compta : plan, REFERENCE, FEUILLE-DE-ROUTE et journal nommés ; le plan passe de 50 549 à 2 498 mots"
+   },
+   {
+    "cas": "Superpowers demande à Franck d'approuver une conception, un plan ou de choisir dans un menu de fin",
+    "fait": true,
+    "preuve": "docs/essais/LOT-huit-regles-1.json : CLAUDE.md, « Méthode et skills », point 3 : « Ne pas poser ses questions d'accord (conception, plan, choix de méthode, menu de fin) : la règle 5 dit seule quoi demander »"
+   },
+   {
+    "cas": "Lignes de journal ajoutées par erreur après le tableau de l'annexe du plan",
+    "fait": true,
+    "preuve": "docs/essais/LOT-huit-regles-1.json : 37 lignes trouvées après le tableau, déplacées à la fin du journal ; 304 lignes avant, 304 après, même ordre, une seule différente (deux exemples inventés de nombres, écrits sans chiffres décimaux) ; le tableau est resté dans le plan"
+   },
+   {
+    "cas": "Une règle contrôlée par la recette (fiche de lancement, essais, relecture, tests retirés, montants en clair, Urgence) est cherchée dans CLAUDE.md allégé",
+    "fait": true,
+    "preuve": "docs/essais/LOT-huit-regles-1.json : chaque mot cherché dans le nouveau CLAUDE.md : fiche de lancement, essais, relecture, tests_retires, aucun montant réel, Urgence, tous présents ; relecture « affichage compris (alors rapide) » écrit"
+   },
+   {
+    "cas": "Un autre chantier, commencé avant, ajoute sa ligne de journal à la fin de l'ancien plan",
+    "fait": true,
+    "preuve": "docs/essais/LOT-huit-regles-1.json : fusion d'essai avec claude/project-thread-npbmlx dans une copie : conflit visible sur le plan ; ligne « - Lot essai » ajoutée au plan : test rouge « lignes de journal à déplacer à la fin de docs/PLAN-RECONSTRUCTION-AVANCEMENT.md »"
+   },
+   {
+    "cas": "Un programme renvoie au plan pour une convention écrite en fait dans le journal (date de lettrage du FEC, lecture des relevés)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-huit-regles-1.json : tête du plan et section D nomment le journal ; recherche de la date de lettrage : 2 lignes trouvées, réglage 300 dpi : 1 ligne trouvée"
+   },
+   {
+    "cas": "Un montant en euros et centimes de moins de 4 chiffres est écrit un jour dans le journal sorti du plan",
+    "fait": true,
+    "preuve": "docs/essais/LOT-huit-regles-1.json : montant court ajouté au journal dans une copie : test « aucun montant au centime dans le plan ni dans son journal » rouge"
+   },
+   {
+    "cas": "Les phrases exigées par les tests déjà en place (« fabrication-appli gagne sur quoi construire », « ordre écrit le plus récent de Franck gagne ») restent dans CLAUDE.md",
+    "fait": true,
+    "preuve": "docs/essais/LOT-huit-regles-1.json : les deux phrases sont dans CLAUDE.md, la première commence par « Sous les 8 règles » ; tests skills-methode et reference-70 verts"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "sans objet : textes et un test qui lit deux fichiers du dépôt, aucun service appelé",
+   "service_sature": "sans objet : aucun service extérieur n'est appelé par ce lot",
+   "donnee_absente": "journal retiré dans une copie : test rouge « docs/PLAN-RECONSTRUCTION-AVANCEMENT.md manque »"
+  },
+  "tests": "npm test en local sur 8b0878ac, par morceaux : syntaxe, eslint, tsc et 7 fichiers .mjs sans erreur ; 11 234 tests, 10 977 réussis, 253 sautés, 4 en échec à cause d'un dossier brouillon du relecteur nommé /tmp/r ; dossier déplacé, les deux fichiers concernés rejoués : 42 réussis, 0 échec. La recette relance tout",
+  "retour_arriere": "git revert du lot : les anciens textes reviennent, l'appli n'est pas touchée",
+  "controle_en_ligne": "textes et tests seulement, aucun écran changé : vérifier que main porte le lot, que CLAUDE.md et le journal se lisent sur main, et que la recette est verte"
+ }
+}
