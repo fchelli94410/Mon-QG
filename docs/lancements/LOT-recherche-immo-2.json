@@ -1,0 +1,219 @@
+{
+ "lot": "recherche-immo-2",
+ "demande": [
+  "Fil « Planifier la livraison », 28/12 15 h 06 UTC : « 2. Sinon D2 : la recherche des papiers par bien. Un acte déjà en base ou dans OneDrive est « trouvé, à rattacher », jamais « manquant ». Fais ranger ceux de Courbevoie et Montévrain par le circuit existant. Seuls les papiers cherchés et absents sont nommés comme manquants. »",
+  "Même message : « 3. Puis D3, le juge des dotations, avec les pièges de ton étude en tests. Les 36 avec part privée restent bloquantes. » (D3 = lot suivant, hors de ce lot.)"
+ ],
+ "existant": "Base : main 16a252a5a2da9c2da329507c24db2768cd7a79c0. Étude du 28/12 (refaire-zero/preparation/dotations-reprises-etude-2812.md, expert) : la base d'un bien se prouve par l'acte et le décompte du notaire (PCG 213-1, 213-8) ; mesure (d3-mesure-35-ecritures-2812.md) : 28 des 35 écritures de dotation « base reprise » sont sur des comptes sans fait de 2025. Relevé D2 (d2-papiers-des-biens-2812.md) : un acte existe dans OneDrive pour chacun des 5 biens ; aucun décompte de notaire trouvé par une recherche plein texte. Aujourd'hui : api/_compta_intermediaires.js › listerPiecesBiens (op piecesbiens, robot « Classement ») parcourt déjà, pour chaque bien, ses dossiers LMNP<aa>/<bien> et les sous-dossiers de config/intermediaires.json › piecesBiens.autres (dont « 1 - Achat, prêt et gros travaux », 3 niveaux), mais rend chaque fichier sans son chemin (dossier = nom du bien) et compte les dossiers en erreur ou non lus pour tous les biens ensemble ; aucun code ne dit, par bien, si un acte ou un décompte a été trouvé. Les textes déjà rangés en base (texte-piece:<empreinte>) viennent de fichiers OneDrive (même identifiant, donc retrouvés par la même liste) ou de pièces jointes de mails ; ces dernières ne sont pas fouillées par ce lot. Modèle suivi : recherche-papier:<an> (compta/preuves/recherche-papier.js, api/_compta_recherche.js, op recherchepapier, schéma fermé, envoi borné). CE LOT : (1) listerPiecesBiens ajoute à chaque fichier des dossiers « autres » son chemin relatif depuis le dossier du bien (sous-dossier compris ; '' pour LMNP<aa>/<bien>) et rend sousIncomplets [{ bien, sous, cause }] : sous-dossier « autres » ou dossier LMNP<aa>/<bien> de l'année jugée (sous = « LMNP<aa> ») dont un dossier est en erreur (cause erreur) ou dont un élément n'a pas été parcouru (cause non-parcouru), compté pour ce seul dossier et ce seul bien (le saute() d'un dossier ne marque jamais un autre) ; les fichiers de pieces et horsNom gagnent le seul champ chemin : les anciens champs sont comparés sans lui ; anciens champs (pieces, horsNom, horsMotif, dossiersEnErreur, dossiersNonLus) inchangés. (2) config/papiers-achat.json : biens = clés de config/plan-comptable-lmnp.json › immobilisations.Constructions (mêmes noms que piecesBiens.autres[].bien, contrôlé par essai) ; sous-dossiers d'achat par bien, chacun obligatoirement dans piecesBiens.autres[].sous du même bien (sinon ce bien « non-cherche ») ; types fermés acte et decompte-notaire. RÈGLE DE CORRESPONDANCE, figée ici : chaque nom de bien, de dossier ou de fichier est mis en forme Unicode NFC avant toute comparaison ; texte = minuscules sans accents, découpé en mots sur tout caractère hors [a-z0-9] (« _ », espace, tiret, point compris) ; un type a une portée (« bien » : tous les fichiers déjà listés du bien ; « achat » : les seuls sous-dossiers d'achat du bien), un champ cherché pour ses groupes (« chemin-et-nom » : chemin relatif + « / » + nom ; « nom » : nom seul) et une ou plusieurs variantes ; une variante est une liste de groupes ; elle correspond si chaque groupe a au moins un de ses mots ; un mot exclu du type, cherché dans le NOM seul (jamais dans le chemin : « prêt » est dans le nom du dossier d'achat), écarte le fichier. acte : portée « bien », groupes dans « chemin-et-nom », variantes [[acte, actes], [vente, acquisition, vefa]], [[titre], [propriete]], [[acte, actes], [authentique, notarie]] ; exclus du nom : promesse, compromis, projet, attestation, attestations, certificat, pret, mainlevee, procuration, annexe, annexes, diagnostic, diagnostics, plan, plans, reglement, decompte, decomptes, facture, factures, quittance, frais, taxe, etat, releve, compte. decompte-notaire : portée « achat », groupes dans le « nom » seul, variantes [[decompte, decomptes], [notaire, notaires, notarial, acquisition, vente, acquereur, achat]], [[compte], [acquereur]], [[etat], [frais], [notaire, notaires, notarial, acquisition, achat]], [[releve], [notaire, notaires, notarial]] ; exclus du nom : projet, charges, copropriete, syndic, pret, remboursement, regularisation, travaux. Mots collés sans séparateur (« ActeVente ») non reconnus : ce bien sort « absent-des-dossiers », jamais « trouve » à tort ; ce sont des limites écrites, comme un acte nommé autrement que par ces variantes, ou un vrai acte écarté par un mot exclu de son nom (« Acte de vente en l'état futur d'achèvement », « vente sur plan », « Acte de vente et annexes ») ; un fichier sans mot exclu rangé dans un dossier « acte vente » (courrier, mandat) compte comme acte, sans être choisi. (3) compta/preuves/recherche-immo.js, pur : construireRechercheImmo cherche dans TOUS les fichiers déjà listés du bien (pieces et horsNom, aucun appel de plus) ; par bien et par type : « trouve » avec tous les identifiants OneDrive qui correspondent (aucun choisi), « absent-des-dossiers » si rien ne correspond et que les dossiers de sa portée sont tous complets (portée « achat » : les sous-dossiers d'achat ; portée « bien » : tous les dossiers listés du bien, sous-dossiers « autres » et LMNP<aa>/<bien> de l'année) ; un sous-dossier d'achat contenant une archive non ouverte (.zip, .7z, .rar, .tar, .gz) est incomplet (cause archive-non-ouverte, comptée) ; « non-cherche » sinon ; le résultat garde ce qui a été cherché (sous-dossiers d'achat lus, incomplets, version des mots, « mails non fouillés »). Le mot « manquant » n'est jamais écrit par ce lot : « absent-des-dossiers » nomme l'endroit cherché. controlerRechercheImmo (schéma fermé), envoyerRechercheImmo (3 essais bornés, code en liste fermée). (4) Robot : pieces-classement.mjs envoie le résultat après la liste ; journal : comptes et codes seulement, jamais un chemin, un nom de fichier ni un identifiant ; un échec ne change aucun jugement. (5) Serveur : op POST rechercheimmo ajoutée à ACCES_COMPTA (robot « Classement » seul) et gardée dans api/compta.js comme recherchepapier → recherche-immo:<an>, datée, relue après écriture ; réponse : un compte ou un code. Les copies « archive-<empreinte> » déjà écartées par la liste (estCopieArchive) ne sont jamais des pièces : voulu, l'original est listé. Montévrain : le sous-dossier commun au studio et au F2 peut rendre dans « trouve » l'acte du F2 ; aucun n'est choisi, D3 le dira. Rien n'est lu dans les fichiers, aucun chiffre, aucun statut de ligne changé : « trouve » ne prouve rien, il nomme un papier à rattacher. Les actes de Courbevoie et Montévrain se rangent par lire_piece_jointe (lu une fois = rangé) dès que l'appli répond (HTTP 402 le 28/12 à 15 h 20 UTC) ; ce geste est hors code. Reprise de recherche-immo-1, mis de côté le 28/12 après 2 « non » avant code, aucun code (refaire-zero/preparation/lot-recherche-immo-1-mis-de-cote.md) ; fiche réécrite et relue point par point contre les deux avis ; reprise sans accord permise par le fil Planifier (28/12 14 h 19 UTC).",
+ "preuve_de_fin": "tests/recherche-immo-2.test.js écrit avant le code : un essai par cas réel (noms de fichiers inventés, même forme que les vrais) ; listerPiecesBiens essayé avec un faux OneDrive (chemin relatif, sousIncomplets par sous-dossier : un saute() dans « 3 - Factures » ne marque pas le sous-dossier d'achat ; pieces et horsNom égaux sans le champ chemin, horsMotif, dossiersEnErreur, dossiersNonLus égaux avant et après) ; config : biens = plan comptable après NFC, sous-dossiers d'achat inclus dans la liste lue ; schéma fermé refusant tout champ en trop, un état inconnu, « absent-des-dossiers » sur un bien dont un sous-dossier d'achat est incomplet, « trouve » sans identifiant ; journal et réponse sans nom ni chemin ; op rechercheimmo : refus sans le robot, écriture relue. Voisins (intermédiaires, classement, recherche-papier) sans échec nouveau. Contrôle en ligne au premier passage du robot après mise en ligne : recherche-immo:2025 présente, 5 biens, acte « trouve » pour chacun, decompte-notaire « absent-des-dossiers » ou « non-cherche » selon la liste.",
+ "cas_reels": [
+  {
+   "cas": "Acte rangé dans un sous-dossier « acte vente » dont le nom de fichier ne contient pas le mot « acte » (Courbevoie)",
+   "attendu": "acte « trouve » grâce au chemin relatif",
+   "piege": true
+  },
+  {
+   "cas": "Acte rangé deux niveaux sous un dossier commun à deux logements (Montévrain, « 5 - Commun studio + F2/1 - Achat et prêt »)",
+   "attendu": "acte « trouve » ; le sous-dossier commun est dans la liste d'achat de ce bien",
+   "piege": true
+  },
+  {
+   "cas": "Acte de vente nommé « Acte de vente » dans le dossier d'achat (Le Havre, Saint-Maurice, Arles)",
+   "attendu": "acte « trouve »",
+   "piege": false
+  },
+  {
+   "cas": "Acte dont le texte est déjà rangé en base (lu une fois par son identifiant OneDrive)",
+   "attendu": "« trouve » par la même liste (même identifiant) ; jamais « absent-des-dossiers »",
+   "piege": true
+  },
+  {
+   "cas": "Acte reçu seulement en pièce jointe d'un mail, absent des dossiers OneDrive du bien",
+   "attendu": "« absent-des-dossiers » avec « mails non fouillés » écrit ; jamais le mot « manquant »",
+   "piege": true
+  },
+  {
+   "cas": "Promesse, compromis ou projet d'acte dans le même dossier que l'acte",
+   "attendu": "jamais compté comme acte (mot exclu du nom)",
+   "piege": true
+  },
+  {
+   "cas": "Attestation de vente (avec ou sans prix) ou certificat d'achat rangés dans le dossier « acte vente »",
+   "attendu": "jamais comptés comme acte (mots exclus du nom), même si le chemin contient « acte » et « vente »",
+   "piege": true
+  },
+  {
+   "cas": "Annexe, diagnostic, plan, règlement de copropriété ou procuration rangés dans le dossier « acte vente »",
+   "attendu": "jamais comptés comme acte (mots exclus du nom)",
+   "piege": true
+  },
+  {
+   "cas": "Acte de prêt ou mainlevée dans le dossier « Achat, prêt et gros travaux »",
+   "attendu": "pas un acte (pas de mot de vente, « pret » ou « mainlevee » exclus du nom)",
+   "piege": true
+  },
+  {
+   "cas": "Le nom du dossier d'achat contient « prêt » (« 1 - Achat, prêt et gros travaux »)",
+   "attendu": "les mots exclus ne sont cherchés que dans le nom du fichier : l'acte de ce dossier reste « trouve »",
+   "piege": true
+  },
+  {
+   "cas": "Pluriel « Actes de vente » ou séparateur « _ » (« Acte_de_vente.pdf »)",
+   "attendu": "acte « trouve » (pluriel listé, découpage sur tout caractère hors lettre ou chiffre)",
+   "piege": true
+  },
+  {
+   "cas": "Mots collés sans séparateur (« ActeVente.pdf »)",
+   "attendu": "pas reconnu : « absent-des-dossiers » si rien d'autre, jamais « trouve » à tort",
+   "piege": true
+  },
+  {
+   "cas": "Mot « acte » collé à un autre mot (« contacte », « exacte ») dans un nom de fichier",
+   "attendu": "pas un acte (mot entier seulement)",
+   "piege": true
+  },
+  {
+   "cas": "Deux fichiers candidats pour l'acte d'un même bien (acte et copie, ou acte d'achat et acte d'une revente future)",
+   "attendu": "tous rendus dans « trouve », aucun choisi ; la cession est jugée ailleurs (D3)",
+   "piege": true
+  },
+  {
+   "cas": "Acte mal rangé dans « 4 - Impôts » ou dans LMNP<aa>/<bien>",
+   "attendu": "« trouve » : la recherche porte sur tous les fichiers déjà listés du bien",
+   "piege": true
+  },
+  {
+   "cas": "Aucun décompte de notaire dans les dossiers d'un bien dont les sous-dossiers d'achat sont complets",
+   "attendu": "decompte-notaire « absent-des-dossiers », avec les sous-dossiers d'achat lus",
+   "piege": false
+  },
+  {
+   "cas": "Décompte nommé « Compte acquéreur », « État de frais » ou « Relevé de compte notaire »",
+   "attendu": "decompte-notaire « trouve » (variantes)",
+   "piege": true
+  },
+  {
+   "cas": "Un sous-dossier d'achat d'un bien en erreur à la liste (OneDrive 429) ou avec un élément non parcouru (trop profond, raccourci)",
+   "attendu": "ce bien « non-cherche » pour les types non trouvés ; les autres biens inchangés",
+   "piege": true
+  },
+  {
+   "cas": "Sous-dossier trop profond dans « 3 - Factures » (hors achat)",
+   "attendu": "n'empêche pas « absent-des-dossiers » : seule la complétude des sous-dossiers d'achat compte",
+   "piege": true
+  },
+  {
+   "cas": "Sous-dossier d'achat de config/papiers-achat.json absent de piecesBiens.autres[].sous (jamais parcouru)",
+   "attendu": "ce bien « non-cherche » ; essai de configuration en échec",
+   "piege": true
+  },
+  {
+   "cas": "Fichier au nom sans date en tête (hors motif) dans un dossier d'achat, par exemple une archive du dossier d'achat",
+   "attendu": "regardé aussi par son chemin et son nom (horsNom), jamais ouvert",
+   "piege": true
+  },
+  {
+   "cas": "Bien du plan comptable sans sous-dossier d'achat dans la configuration",
+   "attendu": "« non-cherche » pour tous les types de ce bien",
+   "piege": true
+  },
+  {
+   "cas": "Liste des pièces des biens indisponible pour tout le passage",
+   "attendu": "rien n'est envoyé ; la recherche déjà rangée reste, avec sa date",
+   "piege": true
+  },
+  {
+   "cas": "Fichier d'achat sans rapport (tableau d'amortissement du prêt, offre de prêt) dans le dossier « Achat et prêt »",
+   "attendu": "aucun type",
+   "piege": false
+  },
+  {
+   "cas": "Noms de fichiers d'achat portant des noms de vendeurs",
+   "attendu": "jamais au journal du robot ni dans la réponse du serveur : comptes et codes seulement",
+   "piege": true
+  },
+  {
+   "cas": "« Décompte de charges » ou « Décompte individuel » du syndic dans « 5 - Copropriété », « Décompte de remboursement anticipé » du prêt dans le dossier d'achat, « décompte de régularisation » dans LMNP<aa>",
+   "attendu": "jamais decompte-notaire : portée « achat » seulement, mot de notaire ou d'achat exigé dans le nom, charges, syndic, remboursement, regularisation exclus",
+   "piege": true
+  },
+  {
+   "cas": "« État des frais » de syndic ou de relance",
+   "attendu": "jamais decompte-notaire (mot de notaire ou d'achat exigé dans le nom, portée « achat »)",
+   "piege": true
+  },
+  {
+   "cas": "Archive .zip du dossier d'achat, non ouverte, dans un sous-dossier d'achat (Montévrain)",
+   "attendu": "ce sous-dossier incomplet (archive-non-ouverte) : type non trouvé « non-cherche », jamais « absent-des-dossiers »",
+   "piege": true
+  },
+  {
+   "cas": "Facture, quittance, taxe, état daté ou relevé rangés dans le dossier « acte vente »",
+   "attendu": "jamais comptés comme acte (mots exclus du nom)",
+   "piege": true
+  },
+  {
+   "cas": "Acte nommé « Titre de propriété » ou « Acte authentique »",
+   "attendu": "acte « trouve » (variantes) ; « acte notarié de prêt » écarté (pret exclu)",
+   "piege": true
+  },
+  {
+   "cas": "Copie « archive-<empreinte> » d'un acte, écartée par la liste",
+   "attendu": "jamais une pièce ; l'original listé suffit",
+   "piege": false
+  },
+  {
+   "cas": "Nom de bien écrit avec un accent composé autrement (« Montévrain » en NFD)",
+   "attendu": "même bien après mise en forme NFC ; essai de configuration",
+   "piege": true
+  },
+  {
+   "cas": "Dossier « 4 - Impôts » ou LMNP<aa>/<bien> du bien en erreur ou non parcouru, aucun acte trouvé ailleurs",
+   "attendu": "acte « non-cherche » (portée « bien » incomplète), jamais « absent-des-dossiers »",
+   "piege": true
+  },
+  {
+   "cas": "Vrai acte nommé « Acte de vente en l'état futur d'achèvement » ou « Acte de vente et annexes »",
+   "attendu": "limite écrite : écarté par un mot exclu ; essai qui montre la limite",
+   "piege": true
+  },
+  {
+   "cas": "Courrier ou mandat sans mot exclu rangé dans le dossier « acte vente »",
+   "attendu": "compté dans « trouve » avec les autres candidats, aucun choisi ; limite écrite",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Réponse du serveur illisible ou sans compte attendu : code « muet », nouvel essai (3 au plus), écrit au journal ; aucun jugement changé ; la recherche déjà rangée reste.",
+  "service_sature": "OneDrive 429 sur un sous-dossier d'achat : ce sous-dossier seul incomplet (sousIncomplets, cause erreur), le bien « non-cherche » pour les types non trouvés ; sur un autre sous-dossier : rien ne change. Serveur saturé ou appli en pause (402, 503) : envoi en échec compté au journal, rien d'autre ne change.",
+  "donnee_absente": "Configuration sans sous-dossier d'achat, sous-dossier hors de la liste lue, ou sans type : « non-cherche » ; résultat refusé par le schéma fermé (code « schema ») plutôt qu'un faux « absent-des-dossiers »."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent aee40e691a1b85234 (neuf, ni auteur ni relecteur des avis 1 et 2)",
+  "verdict": "pro",
+  "avis": "0 GRAVE : points des avis 1 et 2 réglés ; règle des mots essayée sur la forme des cinq vrais actes (tous « trouve », attestations, certificats et promesses écartés). MOYEN repris dans la fiche avant commit : « absent » de portée « bien » exige tous les dossiers du bien complets, LMNP<aa>/<bien> compté par bien ; anciens champs comparés sans chemin ; mots exclus qui écartent un vrai acte (état futur, plan, annexes) écrits comme limite avec essai. FAIBLE : courrier dans « acte vente » (essai), commun studio + F2 (dit pour D3), chemin '' des LMNP (prudent), rangement des actes hors code (à porter dans fin), nom du test harmonisé."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Mesure faite avant (28 des 35 écritures sur des comptes sans fait de 2025, d3-mesure-35-ecritures-2812.md) : D2 continue sur ordre du fil Planifier."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/_compta_intermediaires.js, pieces-classement.mjs, _compta_recherche.js, _compta_acces.js, compta.js : aucun autre fil annoncé dessus le 28/12 ; main fusionnée avant l'envoi."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Liste OneDrive déjà faite par l'op piecesbiens (aucun accès nouveau) ; essais inventés ; mesure SQL en lecture seule."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Champs ajoutés seulement à la liste (anciens champs égaux, essai, horsMotif compris) ; « trouve » ne change aucun statut ni aucun chiffre ; « absent-des-dossiers » seulement si les sous-dossiers d'achat du bien sont complets, jamais « manquant » ; mails non fouillés écrits ; schéma fermé côté robot et serveur ; journal sans nom."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; la clé recherche-immo:<an> n'est lue par aucun code de ce lot (elle sera lue par D3)."
+  }
+ },
+ "refus_precedents": "Lot recherche-immo-1 mis de côté (2 « non » avant code). Avis 1 (a654a5fc26471501f) : acte en base → même identifiant OneDrive, mails dits non fouillés, état « absent-des-dossiers » ; règle des mots figée ; pièges ; incomplet par sous-dossier d'achat ; config contrôlée ; tous les fichiers du bien ; endroits cherchés ; source des biens ; journal sans nom. Avis 2 (af5e337035044a2d0) : GRAVE 1 décompte → portée « achat », nom seul, mot de notaire ou d'achat exigé, exclus charges, syndic, remboursement, régularisation… ; GRAVE 2 archive non ouverte → sous-dossier incomplet ; MOYEN 3 exclus de l'acte complétés ; 4 titre de propriété, acte authentique ; 5 copies d'archive dites ; FAIBLE 6 commun studio + F2 dit, 7 NFC, 8 saute() par sous-dossier."
+}
