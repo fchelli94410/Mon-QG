@@ -31,7 +31,7 @@ const PAPIERS = /** @type {Record<string, string>} */ ({
 const FORMES = new Set(['sa', 'sas', 'sasu', 'sarl', 'eurl', 'sci', 'snc', 'ste', 'societe', 'ets', 'etablissements', 'cie', 'compagnie']);
 const motsEntiers = (/** @type {any} */ v) => net(v).split(' ').filter((m) => m && !FORMES.has(m));
 /** la remarque dit que ce débit n'est pas le paiement de la pièce, ou pas le sien seul */
-const CONTREDIT = /\b(?:annul\w*|especes?|cheques?|rembours\w*|avoir)\b/;
+const CONTREDIT = /\b(?:annul\w*|especes?|cheques?|rembours\w*|avoir|acomptes?|reste|solde)\b/;
 const DIT_REMBOURSE = /\b(?:remb|rembt|rembourse(?:ment|e)?|refund|avoir)\b/, DIT_REJET = /\b(?:rejet\w*|rejete\w*|retour\w*|impaye\w*|annul\w*)\b/, PAR_CARTE = /\b(?:carte|cb)\b/;
 /** commerçant d'un libellé : sans date, numéro, carte ni mot de remboursement */
 const marchand = (/** @type {any} */ l) => net(l).split(' ').filter((m) => !/\d/.test(m) && !DIT_REMBOURSE.test(m) && !['carte', 'cb'].includes(m)).join(' ');

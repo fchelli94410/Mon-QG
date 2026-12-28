@@ -139,9 +139,9 @@ test('relecture : nom court retiré, autre bénéficiaire, copies aux vendeurs d
   const e = (/** @type {any} */ o, /** @type {string} */ lib, /** @type {any[]} */ plus = []) => { const p = P('2031-05-02', 1200, o); return dit(p, non(p), [L('2031-05-20', -1200, lib), ...plus])[0]; };
   assert.equal(e({ vendeur: 'Plomberie A.B.' }, 'VIR PLOMBERIE KIOSQUE'), 'a-prouver', 'mot de moins de trois lettres');
   assert.equal(e({ vendeur: 'SARL Zorbek' }, 'VIR ZORBEK'), 'payee', 'forme juridique absente du libellé');
-  assert.equal(e({}, 'VIR EMIS | POUR: KIOSQUE | MOTIF: TRAVAUX ZORBEK'), 'a-prouver', 'nom dans le motif'); assert.equal(e({}, 'VIR EMIS | MOTIF: TRAVAUX ZORBEK'), 'a-prouver');
+  assert.equal(e({}, 'VIR EMIS | POUR: KIOSQUE | MOTIF: TRAVAUX ZORBEK'), 'a-prouver', 'nom dans le motif'); for (const x of ['VIR EMIS | MOTIF: TRAVAUX ZORBEK', 'VIR SEPA KIOSQUE | LIBELLE:TRAVAUX ZORBEK', 'VIR KIOSQUE / MOTIF: ZORBEK', 'VIR KIOSQUE | REF.CLIENT:ZORBEK']) assert.equal(e({}, x), 'a-prouver', x);
   assert.equal(e({}, 'VIR EMIS | POUR: ZORBEK | MOTIF: TRAVAUX'), 'payee');
-  for (const o of [{ remarque: 'facture annulée' }, { remarque: 'payé en espèces' }, { montant_preleve: 900 }]) assert.equal(e(o, 'PRLV ZORBEK'), 'a-prouver', JSON.stringify(o));
+  for (const o of [{ remarque: 'facture annulée' }, { remarque: 'acompte déduit, reste à payer' }, { remarque: 'payé en espèces' }, { montant_preleve: 900 }]) assert.equal(e(o, 'PRLV ZORBEK'), 'a-prouver', JSON.stringify(o));
   assert.equal(e({}, 'PRLV ZORBEK', [L('2031-05-28', 500, 'REMBT ZORBEK')]), 'a-prouver', 'remboursé en partie');
   const l = L('2031-05-20', -1200, 'PRLV ZORBEK KIOSQUE'), z = P('2031-05-02');
   for (const o of [{}, { type: 'ticket' }]) { const k = P('2031-05-02', 1200, { vendeur: 'Kiosque', ...o }); assert.equal(liste([z, k], [non(z), non(k, 'ambigu-ref-paiement')], [l]).lignes.find((x) => x.cle === z.cle)?.etat, 'a-prouver'); }
@@ -163,4 +163,10 @@ test('relecture : remboursée seulement pour un achat par carte au nom du vendeu
 test('relecture : la pièce citée ne dépend pas de l’ordre des liens', () => {
   const p = P('2031-05-02', 1200), a = P('2031-05-01', 700, { vendeur: 'Kiosque', cle: 'A#1' }), b = P('2031-05-01', 500, { vendeur: 'Kiosque', cle: 'B#1' }), l = L('2031-05-20', -1200, 'CB KIOSQUE'), la = lie(a, [l], 'groupe'), lb = lie(b, [l], 'groupe');
   for (const x of [[la, lb], [lb, la]]) assert.equal(liste([p, a, b], [non(p), ...x], [l]).lignes.find((y) => y.cle === p.cle)?.piece_citee, 'A#1');
+});
+
+test('relecture 2 : papier du débit avant la facture et des relevés manquants', () => {
+  const p = P('2031-05-02'), a = ligne(p, non(p), [L('2031-04-20', -1200, 'PRLV ZORBEK')]); assert.deepEqual([a.code, a.papier], ['debit-avant-facture', 'preuve de commande ou d’acompte']);
+  const b = ligne(p, non(p), [], { sans: [AN + 1] }), c = ligne(p, non(p), [], { fond: FOND().filter((x) => x.date < '2031-06-01') });
+  assert.deepEqual([b.code, c.code], ['banque-suivante-absente', 'releves-trop-courts']); for (const x of [b, c]) assert.match(x.papier, /^relevés de banque manquants/);
 });
