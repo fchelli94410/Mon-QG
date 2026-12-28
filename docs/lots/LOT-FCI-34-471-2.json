@@ -7,7 +7,7 @@
   "base": "95619ac3f33353ce9ca3d4874967d98fefc9e140",
   "relu": "102ec9e10e2d3318a774a42d5913dd5259a6b1ef",
   "rapport": "docs/lots/LOT-FCI-34-471-2-relecture.md",
-  "rapport_sha256": "e9ef49a1f023d57d0c963bc6832758c26848e00e294c3d8dd1ef1c2980dc53fd",
+  "rapport_sha256": "cf71528d15343f96b97b6bc286661be49d75fcdc52c8349b508832f4400d2252",
   "refus": [],
   "regles_comptables": [
     "fci-prevoyance-gerant"

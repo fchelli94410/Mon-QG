@@ -101,3 +101,14 @@ Vérifié :
 5) Rien de réel : aucun montant, aucun n° de contrat, aucun nom d'assureur ou de créancier. Figurent seulement des comptes du plan comptable (471000, 646220, 467000) et des nombres de lignes.
 
 Remarque (FAIBLE) : l'essai réel a été fait hors dépôt et sur un journal partiel, et la liasse n'a pas été recalculée en entier. C'est dit dans « essai_reel ». La chaîne complète reste à vérifier au contrôle en ligne.
+
+## Relecture complémentaire 2
+
+Verdict : pro (relecteur indépendant, ni auteur du lot ni de l'avis de l'expert, lecture seule, 28/12/2026). Écart relu : 56a72ab0a257d16b37a5caa906eccfc0c01846be..102ec9e10e2d3318a774a42d5913dd5259a6b1ef.
+
+1) config/decisions-compta.json : seuls les champs verdict (« pro »), relecteur et rapport de la règle fci-prevoyance-gerant changent (diff de 3 lignes) ; choix, source, passage, date_texte, premiere_annee et auteur inchangés.
+2) docs/lots/LOT-FCI-34-471-2-regle.md : les lignes Choix, Source, Passage et Première année sont identiques à la règle de config ; la ligne « Choix fci-prevoyance-gerant : pro (expert-comptable, <relecteur>) » est le format exigé par scripts/controle-lot.mjs. L'ajout est annoncé comme recopie par l'auteur. L'avis de l'expert, comparé ligne à ligne avec l'original : seule différence, « de 1 119 € » remplacé par « [montant retiré à la copie : dépôt public] », signalé. Même verdict (pro), aucune conclusion ajoutée ni changée. Le montant ne figure dans aucun commit (git log -S).
+3) tests/fci-34-471-2.test.js : deux commentaires « // inventé » et une ligne coupée en deux ; valeurs et assertions inchangées. `node --test tests/fci-34-471-2.test.js` : 17 réussis, 0 échec.
+4) docs/essais/LOT-FCI-34-471-2.json : code = e65e9b46709c7e7a6b98454a87c8f46d956d76bf en entier ; les 23 cas sont identiques mot pour mot (et dans l'ordre) aux cas_reels de la fiche de lancement, tous conformes. Entre e65e9b46 et 102ec9e1, seul le fichier d'essais change (docs).
+5) Rien de réel ajouté : aucun montant réel, nom, n° de contrat ou assureur ; les montants des tests sont inventés.
+Remarque (FAIBLE) : le npm test complet cité dans « essais_refaits » (11 313 tests) n'a pas été rejoué ici ; seul le test du lot l'a été.
