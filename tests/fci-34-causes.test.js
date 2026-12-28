@@ -190,7 +190,7 @@ test('causes-9 : config FCI réelle : pièce qui lève chaque cause nommée ; no
   const t = texteLeve(B);
   assert.ok(t && t.includes(B.banque) && !/[{}]/.test(t), 'pièce de la banque non nommée en config');
   assert.match(t, /lettre de clôture/);
-  assert.ok(typeof F.leve_attente[F.attente] === 'string' && /règle à valider/.test(F.leve_attente[F.attente]), 'pièce du compte d\'attente non nommée en config');
+  assert.ok(typeof F.leve_attente[F.attente] === 'string' && /administrateur/.test(F.leve_attente[F.attente]) && !/;/.test(F.leve_attente[F.attente]), 'pièce du compte d\'attente non nommée en config'); // lot FCI-34-471-2 (F1) : texte réécrit, choix 646 fait
   const P1 = LIASSE_ATTENTE.papiers.find((p) => p.id === 'P-RELEVES-BANQUE');
   assert.ok(P1 && P1.motifs.every((m) => !m.includes(B.banque)));
   assert.equal(texteLeve({ ...B, leve: undefined }), null); assert.equal(texteLeve({ ...B, banque: '' }), null);
@@ -209,6 +209,6 @@ test('causes-10 : journal : statut de pièce d\'inventaire non écrite porte ses
 });
 
 test('causes-11 : versions montées de 1', () => {
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-32');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-33');
   assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-3');
 });

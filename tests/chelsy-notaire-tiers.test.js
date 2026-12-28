@@ -235,7 +235,7 @@ test('cas 21 (2) : comparaison au grand livre : cabinet sans cette jambe ⇒ cau
 
 test('cas 21 (3) : borne de l\'impôt : jambe 455 prouvée ⇒ borne chiffrée = résultat avant IS + réintégration du notaire, raison sans 455100', () => {
   const cfg = { od: { is_bornes: CONF.od.is_bornes } };
-  const J = (/** @type {any} */ r) => ({ version_code: 'journal-1', controles: { ok: true, a_prouver: r.journal.controles.a_prouver }, comparaison: { resultat_avant_is: { appli: -50000 } }, sources: {}, balance: r.journal.balance, statuts: r.statuts.filter((/** @type {any} */ x) => /notaire/.test(x.quoi)), ecritures: r.journal.ecritures }); // inventé
+  const J = (/** @type {any} */ r) => ({ version_code: 'journal-2', controles: { ok: true, a_prouver: r.journal.controles.a_prouver }, comparaison: { resultat_avant_is: { appli: -50000 } }, sources: {}, balance: r.journal.balance, statuts: r.statuts.filter((/** @type {any} */ x) => /notaire/.test(x.quoi)), ecritures: r.journal.ecritures }); // inventé
   const b = borneIs({ an: AN, cfg, journal: J(run()), sci: null, sciCle: null });
   assert.equal(b.raison, null);
   assert.equal(b.borne, (-50000 + 41500 + 7000) / 100); // inventé : résultat avant IS + 678 + frais transférés

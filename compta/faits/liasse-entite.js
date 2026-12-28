@@ -23,7 +23,7 @@ const req = createRequire(import.meta.url);
 const FISCALITE = req('../../config/fiscalite.json'); // lot deficits-is-1 : reportDeficitsIS
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-32'; // 32 : causes globales avec la pièce qui les lève (banque reprise, compte d'attente), pièce entre deux auxiliaires du même collectif lu à l'ouverture posée sur les cases du collectif (FCI-34-causes-1) ; 31 : 2033-D 374, 378, 398, 399, 690 à 693, 780 avec la pièce nommée, 397 à 0 sans crédit de l'exercice sur le capital, « lot suivant » remplacé (liasse-cases-d-1) ; 30 : cases sans règle de compte (0 par absence de compte, reports du 2033-C, pièce nommée), effectifs lus en nombre (cases-sans-regle-1) ; 29 : déficits 2033-D cadre II et cases 346, 356, 360 calculés, 982 reprise de la 870 de la plaquette précédente (deficits-is-1) ; cadre C lu après les déficits ; 28 : taux réduit, chiffre d'affaires, durée et capital repris lus (pme-ca-libere-1) ; 27 : cadre C de la 2065 et impôt sur ce qui est lu (is-cadre-c-1) ; 26 : cause écrite d'une case dont une ligne est une écriture reprise des comptes N-1 approuvés, jamais dite prouvée (chelsy-cause-repris-1) ; 25 : compteur de l'étape 38, justes / en attente d'un papier nommé / bloquantes (chelsy-c2-compteur, statuts inchangés) ; 24 : lignes des corrections fiscales du cadre B tirées des comptes (rf-lignes-1) ; 23 : case appuyée sur un solde de départ repris, jamais juste (reprise-n1-2) ; 22 : cause d'une case relue avec les conditions du notaire (chelsy-cause-case-2) ; 21 : cause écrite d'une case de solde en écart (chelsy-cause-case) ; 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-33'; // 33 : statut du journal à cases nommées (conditions de déduction de la prévoyance du gérant, CGI art. 62 et 39-1-1°) posé sur ces cases et leurs totaux, case inconnue = cause globale (FCI-34-471-2) ; 32 : causes globales avec la pièce qui les lève (banque reprise, compte d'attente), pièce entre deux auxiliaires du même collectif lu à l'ouverture posée sur les cases du collectif (FCI-34-causes-1) ; 31 : 2033-D 374, 378, 398, 399, 690 à 693, 780 avec la pièce nommée, 397 à 0 sans crédit de l'exercice sur le capital, « lot suivant » remplacé (liasse-cases-d-1) ; 30 : cases sans règle de compte (0 par absence de compte, reports du 2033-C, pièce nommée), effectifs lus en nombre (cases-sans-regle-1) ; 29 : déficits 2033-D cadre II et cases 346, 356, 360 calculés, 982 reprise de la 870 de la plaquette précédente (deficits-is-1) ; cadre C lu après les déficits ; 28 : taux réduit, chiffre d'affaires, durée et capital repris lus (pme-ca-libere-1) ; 27 : cadre C de la 2065 et impôt sur ce qui est lu (is-cadre-c-1) ; 26 : cause écrite d'une case dont une ligne est une écriture reprise des comptes N-1 approuvés, jamais dite prouvée (chelsy-cause-repris-1) ; 25 : compteur de l'étape 38, justes / en attente d'un papier nommé / bloquantes (chelsy-c2-compteur, statuts inchangés) ; 24 : lignes des corrections fiscales du cadre B tirées des comptes (rf-lignes-1) ; 23 : case appuyée sur un solde de départ repris, jamais juste (reprise-n1-2) ; 22 : cause d'une case relue avec les conditions du notaire (chelsy-cause-case-2) ; 21 : cause écrite d'une case de solde en écart (chelsy-cause-case) ; 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
 export const STATUTS_R1 = ['juste', REPRIS, 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** lot FCI-repris-depose-1 : source du montant repris de la plaquette (jamais une preuve ; l'accusé de dépôt n'est pas lu) */
 export const SOURCE_REPRIS_DEPOSE = 'repris de la plaquette du cabinet, dépôt non prouvé ; jamais une preuve';
@@ -170,7 +170,7 @@ function raisonHors(/** @type {{ formulaire: string, cadre: string, case?: strin
 
 /**
  * @param {{ an: number, cfg: { comptes?: Record<string, string>, comptes_a_prouver?: Record<string, string>, alternatives?: Record<string, string[]>, od?: { is?: { compte?: string } } },
- *   journal: { balance: Record<string, { debit: number, credit: number, solde: number, statut: string, a_prouver?: number }>, statuts: { quoi: string, statut: string, raison?: string | null, comptes?: string[], leve?: string | null, lignes?: { compte: string, debit: number, credit: number }[] }[], ecritures?: { origine?: string, source?: string, lignes?: { compte: string, debit: number, credit: number }[] }[],
+ *   journal: { balance: Record<string, { debit: number, credit: number, solde: number, statut: string, a_prouver?: number }>, statuts: { quoi: string, statut: string, raison?: string | null, comptes?: string[], cases?: string[], leve?: string | null, lignes?: { compte: string, debit: number, credit: number }[] }[], ecritures?: { origine?: string, source?: string, lignes?: { compte: string, debit: number, credit: number }[] }[],
  *     controles: { ok: boolean, a_prouver?: { compte: string }[], soldes_banque?: { compte: string, date: string, egal: boolean }[] } } | null,
  *   liasse: { cases: Record<string, { etat: string, centimes?: number }>, a_prouver?: string[] } | null, regles: any,
  *   corrections?: { lignes: { sci?: string, motif: string, case: string | null, centimes: number | null, raison: string }[] }, jur?: any,
@@ -215,7 +215,7 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   if (!journal) global.push('journal de l\'exercice absent');
   else {
     // lot FCI-34-causes-1 : statut qui porte le champ « leve » (pièce qui lève la cause, lue en config par le journal) : nommée, ou « non nommée en config »
-    for (const s of journal.statuts || []) if (s.statut !== 'prouve' && !(Array.isArray(s.comptes) && s.comptes.length)) global.push(`${s.quoi} : ${s.raison || 'à prouver'} (aucun compte cité)${s.leve === undefined ? '' : ` ; ${LEVE} : ${typeof s.leve === 'string' && s.leve.trim() ? s.leve : NON_NOMMEE}`}`);
+    for (const s of journal.statuts || []) if (s.statut !== 'prouve' && !(Array.isArray(s.comptes) && s.comptes.length) && !(Array.isArray(s.cases) && s.cases.length)) global.push(`${s.quoi} : ${s.raison || 'à prouver'} (aucun compte cité)${s.leve === undefined ? '' : ` ; ${LEVE} : ${typeof s.leve === 'string' && s.leve.trim() ? s.leve : NON_NOMMEE}`}`);
     if (!journal.controles || !journal.controles.ok) global.push('contrôles du journal faux (équilibre, lignes de banque, soldes, refus)');
     const soldes = (journal.controles && journal.controles.soldes_banque) || [];
     if (!Object.keys(cfg.comptes || {}).length) global.push('aucun compte de banque en réglage : soldes au 31/12 non contrôlés');
@@ -245,6 +245,12 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
       contaminer(n, `compte ${n} à prouver`);
     }
     /** @type {{ aux: Set<string>, cause: string }[]} */ const entreAux = [];
+    // lot FCI-34-471-2 (M3) : statut à cases nommées (champ « cases ») : posé sur chaque case connue, ses totaux suivent ; case inconnue = globale
+    const IDS = new Set(LIASSE_CASES.cases.map((x) => idCase(x.formulaire, x.case)));
+    for (const s of journal.statuts || []) {
+      if (s.statut === 'prouve' || !Array.isArray(s.cases) || !s.cases.length) continue;
+      for (const id of s.cases.map(String)) { if (IDS.has(id)) marquer(id, `${s.quoi} : ${s.raison || 'à prouver'}`); else global.push(`${s.quoi} : ${s.raison || 'à prouver'} (case ${id} inconnue de la liasse)`); }
+    }
     for (const s of journal.statuts || []) {
       if (s.statut === 'prouve') continue;
       const quoi = `${s.quoi} : ${s.raison || 'à prouver'}`;
@@ -439,6 +445,16 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   const pme = conditionsPme({ an, cases, centimes: Object.fromEntries(['210', '214', '218', '230'].map((k) => [k, valeur(`2033-B|${k}`)])), jur, journal }); // lot pme-ca-libere-1 : mêmes centimes que les cases
   const cadre = cadreC({ an, cases, global: [...new Set(global)], pme, borne, duree: pme.duree, resultatComptable: journal && controles.equilibre && controles.tous_classes ? arrondiEuro(c.B['310']) : null });
   for (const id of Object.keys(cadre.cases)) cases[id] = cadre.cases[id];
+  // lot FCI-34-471-2 (M3) : cases calculées après la boucle (résultat fiscal, déficits, cadre C) : la cause d'un statut à cases nommées est
+  // reposée sur chacune (jamais « juste », raison écrite), après ces calculs qui ne lisent pas les raisons par case
+  if (journal) for (const s of journal.statuts || []) {
+    if (s.statut === 'prouve' || !Array.isArray(s.cases)) continue;
+    const r = `${s.quoi} : ${s.raison || 'à prouver'}`;
+    for (const id of s.cases.map(String)) if (cases[id]) {
+      const x = cases[id], deja = String(x.raison || '').split(' ; ').includes(r);
+      cases[id] = { ...x, statut: 'a-prouver', raison: deja ? x.raison : [x.raison, r].filter(Boolean).join(' ; ') };
+    }
+  }
   // lot FCI-repris-depose-1 : avec le réglage liasse_repris seulement, chaque case porte à part le montant imprimé de la plaquette
   // (après les corrections fiscales) ; statut, raison et compteur des justes inchangés ; jamais 0 déduit, jamais une preuve
   let repris = /** @type {number | null} */ (null);

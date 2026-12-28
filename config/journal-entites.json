@@ -372,7 +372,9 @@
       },
       "attente": "471000",
       "_leve_attente": "Lot FCI-34-causes-1 : pièce qui lève la cause globale « compte d'attente <n> : nature inconnue » de la liasse (compta/faits/liasse-entite.js), par compte ; absente : « non nommée en config ». Une égalité de montant avec un solde d'ouverture n'est jamais une preuve de contrepartie ; une nature lue (attestation) ne suffit pas tant que le compte de destination n'est pas décidé.",
-      "leve_attente": { "471000": "décision de prise en charge de la prévoyance du gérant (charges sociales 646 ou compte courant 455 : règle à valider), attestations et avis d'échéance des contrats, contrat du virement à l'assureur, courrier du mandataire ou reconnaissance de dette pour le virement de solde de dette" },
+      "leve_attente": { "471000": "appel de cotisation ou relevé détaillé de l'assureur qui nomme le contrat du virement à l'assureur sans numéro de contrat, décompte ou lettre de l'administrateur (ou reconnaissance de dette) pour le virement de solde de dette, et pour toute autre ligne restée au compte d'attente la pièce nommée dans sa raison" },
+      "_remuneration_gerant": "Lot FCI-34-471-2 (fiche (d), M3 ; règle fci-prevoyance-gerant de config/decisions-compta.json) : cotisation de prévoyance du gérant payée par la société au compte de prévoyance (646) : déductible seulement si le montant est déclaré dans la rémunération du gérant (CGI art. 62) et si la rémunération n'est pas excessive (CGI art. 39-1-1°). Tant que la décision de rémunération de l'associé unique ET la déclaration 2042 du gérant ne sont pas lues (deux faits rangés par un lecteur contrôlé, jamais un réglage), le journal pose un statut sur ces cases (résultat fiscal et impôt), leurs totaux suivent.",
+      "remuneration_gerant": { "natures": ["prevoyance"], "raison": "conditions de déduction de la prévoyance du gérant non prouvées : montant déclaré dans sa rémunération (CGI art. 62) et rémunération non excessive (CGI art. 39-1-1°) ; pièces à lire : décision de rémunération de l'exercice de l'associé unique et déclaration 2042 de l'exercice du gérant", "cases": ["2033-B|316", "2033-B|352", "2033-B|354", "2033-B|370", "2033-B|372", "2033-B|306", "2065|C1-normal", "2065|C1-15", "2065|C1-deficit"] },
       "virement_interne": "580000",
       "annulation": "580000",
       "_annulation": "Virement rejeté et son annulation (statut « annulee » du classement, même compte, montants opposés au centime) : passés par le compte de transit 580000 (Plan de comptes du PCG : 58 virements internes), soldé à 0 ; le cabinet ne passe pas ces deux lignes.",
@@ -397,7 +399,7 @@
       "compte_libelle": [
         { "regles": ["fci-avances"], "verifier_gl": true, "noms": { "OTHENYS": "455006", "FREERIDERS": "455003", "LE TRIDENT": "455004", "SLEEPING PARIS": "455005", "DORMEZ BIEN": "455005", "BOOST INVEST": "455009", "LES 5 FANTASTIQUES": "455007" } },
         { "regles": ["fci-pret"], "noms": { "CAPITAL": "164100", "INTERETS": "661160", "COM GAR ETA": "627503" } },
-        { "regles": ["fci-prevoyance"], "noms": { "AXA FRANCE": "646200", "RETRAITE SUPPLEMENTA": "646210" }, "natures": { "retraite": "646210", "prevoyance": "646220" } },
+        { "regles": ["fci-prevoyance"], "noms": { "AXA FRANCE": "646200", "RETRAITE SUPPLEMENTA": "646210" }, "natures": { "retraite": "646210", "prevoyance": "646220" }, "_creances": "Lot FCI-34-471-2 (M2) : ligne d'un contrat lu restée à prouver (preuve « contrat-lu ») : compte de sa nature, statut du journal par ligne qui cite aussi ces comptes d'autres créances (trop-perçu possible chez l'assureur) ; la liasse pose la cause sur leurs cases.", "creances": ["467000"] },
         { "regles": ["fci-impots"], "noms": { "3310CA3": "445510", "CFE": "635110" } },
         { "regles": ["fci-titres"], "noms": { "VENTE": "503128", "ACHAT": "503128", "COUPON": "764000", "COUPONS": "764000" } }
       ]

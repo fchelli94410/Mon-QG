@@ -18,13 +18,14 @@
 // Une écriture déséquilibrée ou hors exercice n'est jamais écrite : elle est listée dans controles.refusees.
 import { createRequire } from 'node:module';
 import { genererFEC } from '../../api/_fec.js';
+import { LIASSE_CASES, idCase } from './liasse-cases.js'; // lot FCI-34-471-2 : cases nommées en config contrôlées
 export { datesLettrage } from '../../api/_fec_lettrage.js'; // lot FCI-71g : date de lettrage, moteur commun
 
 const req = createRequire(import.meta.url);
 /** @type {{ entites: Record<string, any> }} */
 const CONFIG = req('../../config/journal-entites.json');
 
-export const VERSION_JOURNAL = 'journal-1';
+export const VERSION_JOURNAL = 'journal-2'; // 2 : lot FCI-34-471-2 (compte de la nature lue pour une ligne à prouver d'un contrat lu, statuts « creances » et « cases »)
 const PROUVES = new Set(['prouve', 'reliee']);
 
 /** configuration d'une entité (null si absente) @param {string} entite */
@@ -59,9 +60,18 @@ export function controlerConfigJournal(c, societe = false) {
       if (t && t.verifier_gl !== undefined && typeof t.verifier_gl !== 'boolean') err.push('compte_libelle.verifier_gl : vrai ou faux attendu');
       // lot FCI-B3-33-1c : compte selon le type de contrat imprimé sur la pièce d'assureur (clés fermées)
       if (t && t.natures !== undefined && !(t.natures && typeof t.natures === 'object' && Object.keys(t.natures).length && Object.entries(t.natures).every(([k, n]) => ['retraite', 'prevoyance'].includes(k) && num(n)))) err.push('compte_libelle.natures : « retraite » / « prevoyance » → numéro de compte attendu');
+      // lot FCI-34-471-2 (M2) : comptes d'autres créances cités par le statut d'une ligne à prouver d'un contrat lu
+      if (t && t.creances !== undefined && !(t.natures && Array.isArray(t.creances) && t.creances.length && t.creances.every((/** @type {any} */ n) => num(n)))) err.push('compte_libelle.creances : liste de numéros de compte attendue (avec natures)');
     }
     const rs = ts.flatMap((t) => (t && Array.isArray(t.regles) ? t.regles : []));
     if (new Set(rs).size !== rs.length) err.push('compte_libelle : une règle dans plusieurs objets');
+  }
+  // lot FCI-34-471-2 (M3) : conditions de déduction de la prévoyance du gérant : natures fermées, raison, cases de la liasse connues
+  if (c.remuneration_gerant !== undefined) {
+    const R = c.remuneration_gerant, ids = new Set(LIASSE_CASES.cases.map((/** @type {any} */ x) => idCase(x.formulaire, x.case)));
+    if (!R || !Array.isArray(R.natures) || !R.natures.length || !R.natures.every((/** @type {any} */ n) => ['retraite', 'prevoyance'].includes(n))) err.push('remuneration_gerant.natures : « retraite » / « prevoyance » attendus');
+    if (!R || typeof R.raison !== 'string' || R.raison.length < 15) err.push('remuneration_gerant.raison : raison attendue');
+    if (!R || !Array.isArray(R.cases) || !R.cases.length || !R.cases.every((/** @type {any} */ x) => ids.has(String(x)))) err.push('remuneration_gerant.cases : cases connues de la liasse attendues (« formulaire|case »)');
   }
   // lot FCI-B3-78a-1a : options facultatives du journal d'une entité (absentes = comportement d'avant)
   if (c.annulation !== undefined && !num(c.annulation)) err.push('annulation : numéro de compte attendu');
