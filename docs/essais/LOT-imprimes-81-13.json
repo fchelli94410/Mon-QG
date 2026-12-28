@@ -1,0 +1,41 @@
+{
+  "lot": "imprimes-81-13",
+  "code": "9bd51082dd7601681d12c260d9cc0c571ac7987e",
+  "cas": [
+    {
+      "cas": "2086 à l'écran perso : 27 et 39.",
+      "conforme": true,
+      "resultat": "texte affiché avec la vraie config : « 2086 : liste 2026 lue : 27 lues pareil deux fois, 39 à relire : », suite de la raison inchangée (IMP81-8 cas 1, IMP81-13)"
+    },
+    {
+      "cas": "3916-bis, qui renvoie à la 3916 : 51 et 21.",
+      "conforme": true,
+      "resultat": "3916-bis renvoie à la 3916 : « 51 lues pareil deux fois, 21 à relire » (IMP81-8 cas 1)"
+    },
+    {
+      "cas": "DRI recomptée sur son PDF.",
+      "conforme": true,
+      "resultat": "DRI recomptée : aucun point « liste », seulement la parution 2027 (IMP81-12 écran, IMP81-8 cas 1)"
+    },
+    {
+      "cas": "2065, page 1 hors cadre C : raison du statut « impossible ».",
+      "conforme": true,
+      "resultat": "raison relue : « contrôle automatique impossible (la page, elle, est lisible) » et « non consultée » ; statut « impossible » ; feuille toujours bloquée par la parution (IMP81-13, IMP81-8 cas 3 et 4)"
+    },
+    {
+      "cas": "DSEA, seul code hors notice qui cite le tableau de correspondance des revenus 2024.",
+      "conforme": true,
+      "resultat": "hors_notice.DSEA : « tableau de correspondance des revenus 2024 (impots.gouv.fr, copie du 15/12/2026) » (IMP81-13)"
+    },
+    {
+      "cas": "2561, 2561 bis et 2561 ter, « paru, relu ».",
+      "conforme": true,
+      "resultat": "les deux entrées 2561 disent « paru, relu » et renvoient à millesime2027 ; plus de « à revoir » (IMP81-13, mesures-2026)"
+    },
+    {
+      "cas": "2777, 2042 et autres imprimés pas encore parus.",
+      "conforme": true,
+      "resultat": "les autres entrées gardent leurs mots exacts ; essai de lien vert dans les deux sens (IMP81-13, mesures-2026)"
+    }
+  ]
+}
