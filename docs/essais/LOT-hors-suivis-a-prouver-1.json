@@ -1,6 +1,6 @@
 {
  "lot": "hors-suivis-a-prouver-1",
- "code": "e5ea105b787dbab43940bd41ed24d484cad6e09b",
+ "code": "c4af64431432cf2d9c124a8d95cf8db335790363",
  "cas": [
   {
    "cas": "Journal LMNP 2025 sans autre information sur les comptes non suivis (réponse de l'exploitant du 27/12 : « on ne peut pas le savoir »)",
@@ -50,5 +50,5 @@
    "resultat": "tests/hors-suivis-a-prouver-1.test.js « panne » : ni l'ancien ni le nouveau code dans un journal LMNP = raison bloquante « opérations hors comptes suivis non dites » ; rien mis en attente par défaut."
   }
  ],
- "tests": "Sur ce code, TZ=Europe/Paris : tests/hors-suivis-a-prouver-1 8/8, journal-validable 32/32, attente-raisons-1 15/15, intermediaires-papier-1 12/12, lmnp-attente-en-face-1 18/18, forme-journaux 17/17, compta-lotA77a 30/30, compta-lotA77n 17/17, compta-lotA77g5 15/15, listes-fixes-1, reprise-n1-branche, journal-corrections, conciergerie-annuelle-1 : 0 échec. 68 fichiers d'essais voisins rejoués : échecs restants identiques avant et après le lot (compta-lot-arles-brut-1, compta-lotA77d, compta-lotA77g1, compta-lotA77vg-branchement, journal-fige-lmnp, justificatifs-ecran, ouverture-source-branche, regles-reglages-valeurs, sans-justificatif-3, sans-justificatif-ecran : mêmes nombres sur la base, poste sans vraies données ni navigateur). npm test complet : laissé à la recette."
+ "tests": "Sur ce code, TZ=Europe/Paris : tests/hors-suivis-a-prouver-1 8/8, journal-validable 32/32, attente-raisons-1 15/15, intermediaires-papier-1 12/12, lmnp-attente-en-face-1 18/18, forme-journaux 17/17, compta-lotA77a 30/30, compta-lotA77n 17/17, compta-lotA77g5 15/15, listes-fixes-1, reprise-n1-branche, journal-corrections, conciergerie-annuelle-1 : 0 échec. 68 fichiers d'essais voisins rejoués : échecs restants identiques avant et après le lot (compta-lot-arles-brut-1, compta-lotA77d, compta-lotA77g1, compta-lotA77vg-branchement, journal-fige-lmnp, justificatifs-ecran, ouverture-source-branche, regles-reglages-valeurs, sans-justificatif-3, sans-justificatif-ecran : mêmes nombres sur la base, poste sans vraies données ni navigateur). npm test complet : laissé à la recette. Refaits sur ce code après la relecture 1 (MOYEN : affectation de la comparaison remise sur sa ligne dans tests/journal-validable.test.js:206) : journal-validable 32/32, hors-suivis-a-prouver-1 8/8."
 }
