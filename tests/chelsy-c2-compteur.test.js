@@ -13,7 +13,7 @@ import { RAISONS_TIERS } from '../compta/faits/notaire-tiers.js';
 import { RAISONS as RAISONS_BANQUE } from '../compta/faits/banque-entite.js';
 import { affectationN1 } from '../compta/faits/affectation.js';
 import { jeuJur } from '../compta/faits/juridique.js';
-import { preuvePvSci } from '../compta/faits/od-fin.js';
+import { preuvePvSci, RAISON_QP_CONTREPARTIE, PAPIER_QP_CONTREPARTIE } from '../compta/faits/od-fin.js';
 import { casesEntite, VERSION_LIASSE_ENTITE } from '../compta/faits/liasse-entite.js';
 import { journalDe } from '../compta/faits/journal.js';
 import { LIASSE_IS } from '../api/_config.js';
@@ -42,7 +42,7 @@ test('c2c-1 : liste fermée commune, aucune clé par société, chargée et cont
   for (const n of noms) assert.ok(!new RegExp(`"${n}"`).test(texte), `clé ou valeur propre à une société : ${n}`);
   assert.ok(LIASSE_ATTENTE.papiers.length >= 8);
   for (const p of LIASSE_ATTENTE.papiers) { assert.match(p.id, /^P-[A-Z0-9-]+$/); assert.ok(p.papier.trim() && p.source.trim()); }
-  assert.deepEqual(LIASSE_ATTENTE.papiers.map((p) => p.id).sort(), ['P-AIDES-238BIS', 'P-ATTESTATION', 'P-BANQUE-TIERS', 'P-CONV-CC', 'P-CONV-DAT', 'P-FEC-HISTO', 'P-NOTAIRE', 'P-OPTION-IS', 'P-PRELEVEMENTS', 'P-PROVISIONS-ND', 'P-PV-APPROB', 'P-PV-SCI', 'P-RELEVES-BANQUE', 'P-SOUSCRIPTION', 'P-TVA-DECL', 'P-REGIME-ZONE', 'P-JEI', 'P-OUTREMER', 'P-TONNAGE', 'P-BREVETS', 'P-SIIC', 'P-39DECIES', 'P-TRANSFERT-DEFICITS'].sort());
+  assert.deepEqual(LIASSE_ATTENTE.papiers.map((p) => p.id).sort(), ['P-AIDES-238BIS', 'P-ATTESTATION', 'P-BANQUE-TIERS', 'P-CONV-CC', 'P-CONV-DAT', 'P-FEC-HISTO', 'P-NOTAIRE', 'P-OPTION-IS', 'P-PRELEVEMENTS', 'P-PROVISIONS-ND', 'P-PV-APPROB', 'P-PV-SCI', 'P-RELEVES-BANQUE', 'P-SOUSCRIPTION', 'P-TVA-DECL', 'P-REGIME-ZONE', 'P-JEI', 'P-OUTREMER', 'P-TONNAGE', 'P-BREVETS', 'P-SIIC', 'P-39DECIES', 'P-TRANSFERT-DEFICITS', 'P-QP-CONTREPARTIE'].sort());
 });
 
 test('c2c-2 : liste illisible refusée au chargement (erreur claire)', () => {
@@ -255,7 +255,7 @@ test('c2c-15 : FCI et Chelsy, même liste : même objet et même étape 38 pour 
   assert.deepEqual(sorties[0], sorties[1]);
   const st = { [A]: ap(SCI('FEC 2026 non rangé')), [B]: ap('convention non rangée'), [C]: ap('lot suivant'), [D]: ok }; // inventé
   assert.deepEqual(compterEtape38(st, L, { comptes_a_prouver: {} }), compterEtape38(st, L, { comptes_a_prouver: {} }));
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-37');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-38');
   assert.ok(!src('compta/faits/liasse-entite.js').includes('liasse-attente'), 'aucune liste propre au calcul d\'une société');
 });
 
@@ -446,4 +446,25 @@ test('c2c-24 (liasse-attente-cases-2) : contexte lié illisible refusé au charg
   assert.throws(() => v({ id: 'x', textes: ['t'], papiers: ['P-A'] }), /contexte/);
   assert.throws(() => verifierAttente({ version: 'v', papiers: p, contextes: [{ id: 'C-X', textes: ['t'], papiers: ['P-A'] }, { id: 'C-Y', textes: ['t'], papiers: ['P-A'] }] }), /double/);
   assert.throws(() => verifierAttente({ version: 'v', papiers: p, contextes: [{ id: 'C-X', textes: ['a'], papiers: ['P-A'] }] }), /papier/); // texte qui serait aussi un papier
+});
+
+test('c2c-qp (lot chelsy-notaire-ordre-2) : papier P-QP-CONTREPARTIE rendu par la vraie constante, segments fixes de la raison en contexte lié ; preuve du PV hors liste : bloquante', () => {
+  const P = LIASSE_ATTENTE.papiers.find((p) => p.id === 'P-QP-CONTREPARTIE');
+  assert.ok(P && P.re.some((r) => r.test(PAPIER_QP_CONTREPARTIE)), 'motif ancré sur le segment exact');
+  assert.ok(!P.re.some((r) => r.test(`${PAPIER_QP_CONTREPARTIE} x`)) && !P.re.some((r) => r.test(PAPIER_QP_CONTREPARTIE.slice(0, -1))), 'motif ancré, jamais large');
+  assert.match(P.source, /od-fin\.js › PAPIER_QP_CONTREPARTIE/);
+  const segs = /** @type {string[]} */ (decouperRaison(RAISON_QP_CONTREPARTIE));
+  assert.ok(segs.includes(PAPIER_QP_CONTREPARTIE));
+  const ctx = LIASSE_ATTENTE.contextes.find((c) => c.id === 'C-QP-CONTREPARTIE');
+  assert.deepEqual([...ctx.textes].sort(), segs.filter((x) => x !== PAPIER_QP_CONTREPARTIE).sort(), 'textes = segments de la vraie constante');
+  assert.deepEqual(ctx.papiers, ['P-QP-CONTREPARTIE']);
+  // raison fixe seule : en attente du papier nommé
+  let r = e38({ [A]: ap(RAISON_QP_CONTREPARTIE), [B]: ok, [C]: ok, [D]: ok });
+  assert.equal(etat(r, A), 'attente'); assert.deepEqual(papiersDe(r, A), ['P-QP-CONTREPARTIE']); somme(r);
+  // raison réelle des QP (od-fin.js) : suivie de la preuve du PV, segment hors liste : la case reste bloquante (fin : fait false)
+  r = e38({ [A]: ap(`${RAISON_QP_CONTREPARTIE} ; PV de l'AG du 2030-05-15 lu (fait enregistré, deux lectures, texte du PDF vérifié), signature vue (p. 2), statuts lus (p. 1) : exercice et montant prouvés (rattachement à la décision d'AG)`), [B]: ok, [C]: ok, [D]: ok }); // inventé
+  assert.equal(etat(r, A), 'bloquante'); assert.deepEqual(papiersDe(r, A), ['P-QP-CONTREPARTIE']);
+  // contexte sans le papier sur la même case : bloquant
+  r = e38({ [A]: ap(segs.filter((x) => x !== PAPIER_QP_CONTREPARTIE).join(' ; ')), [B]: ok, [C]: ok, [D]: ok });
+  assert.equal(etat(r, A), 'bloquante');
 });
