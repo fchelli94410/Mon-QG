@@ -12,7 +12,8 @@ const S = JSON.parse(readFileSync(join(racine, 'config/imprimes-2026.json'), 'ut
 const M = JSON.parse(readFileSync(join(racine, 'config/mesures-2026.json'), 'utf8'));
 const NEUF = ['2044', '2086', '3916', '3916-bis', 'DRI', '2065', '2065-bis', '2033-F', '2033-G'];
 const LISTES = ['2044', '2033-F', '2033-G', '2065-bis'];
-const STATUTS = ['impossible', 'en attente : PDF non téléchargé'];
+const LU = 'liste lue deux fois, non recomptée sur le PDF'; // lot imprimes-81-10 : lue par un outil web, PDF non rangé
+const STATUTS = ['impossible', 'en attente : PDF non téléchargé', LU];
 
 test('IMP81-1 : chacun des neuf imprimés est une liste ou un statut, jamais les deux', () => {
   const st = S.statuts_81 || {};
@@ -31,6 +32,77 @@ test('IMP81-2 : statuts de liste fermée, raison, adresses essayées et date', (
     assert.match(s.controle_le, /^\d\d\/\d\d\/\d{4}$/, `${n} : date du contrôle`);
     if (s.statut === 'en attente : PDF non téléchargé') assert.ok(Array.isArray(s.essaye) && s.essaye.length && s.essaye.every((/** @type {string} */ e) => e.length > 10), `${n} : adresses essayées`);
   }
+});
+
+/** Erreurs de forme d'une liste lue sans PDF (lot imprimes-81-10) ; meme_imprime : renvoi vers une liste lue, sans cases recopiées.
+ * @param {Record<string, any>} st @param {string} n @returns {string[]} */
+function erreursLue(st, n) {
+  const x = st[n], e = [];
+  if (!/^https:\/\/(www|static)\.impots\.gouv\.fr\//.test(x.source || '')) e.push('source');
+  if (!/^\d\d\/\d\d\/\d{4}$/.test(x.copie_du || '')) e.push('date de la copie');
+  if (!/(en|revenus) 2025|Mars 2026/.test(x.millesime_imprime || '')) e.push('millésime imprimé');
+  if (x.empreintePdf || x.nombre) e.push('empreinte ou nombre recompté sans PDF');
+  if (x.meme_imprime) {
+    const l = st[x.meme_imprime];
+    if (!l || l.meme_imprime || l.statut !== LU || !(l.cases || []).length) e.push('renvoi vers une liste absente');
+    if (x.cases || x.a_relire) e.push('cases recopiées');
+    return e;
+  }
+  if (!/peut être incomplète/.test(x.raison)) e.push('limite de la lecture non dite');
+  if (!(x.cases || []).length || !Array.isArray(x.a_relire)) return [...e, 'cases ou a_relire'];
+  const cle = (/** @type {any} */ c) => [c.code, c.bloc, c.ligne, c.cadre, c.libelle].join('|');
+  const cles = [...x.cases, ...x.a_relire].map(cle);
+  if (new Set(cles).size !== cles.length) e.push('case en double, ou à la fois sûre et à relire');
+  for (const c of x.cases) if (!c.libelle || c.raison || c.colonnes === null || /brouillé|à relire/.test(JSON.stringify(c))) e.push(`${cle(c)} : case sûre douteuse`);
+  for (const c of x.a_relire) if (!(typeof c.raison === 'string' && c.raison.length > 20) || c.colonnes) e.push(`${cle(c)} : à relire sans raison, ou colonnes supposées`);
+  for (const c of x.cases) if (c.code && x.ecarts && c.code in x.ecarts) e.push(`${c.code} : sûr et en écart`);
+  return e;
+}
+
+test('IMP81-10 : listes lues sans PDF : source, copie, millésime, cases sûres et à relire séparées, chaque faute vue', () => {
+  const st = S.statuts_81;
+  assert.deepEqual(Object.keys(st).filter((n) => st[n].statut === LU).sort(), ['2086', '3916', '3916-bis', 'DRI']);
+  for (const n of ['2086', '3916', '3916-bis', 'DRI']) assert.deepEqual(erreursLue(st, n), [], n);
+  const total = (/** @type {string} */ n) => [st[n].cases.length, st[n].a_relire.length + Object.keys(st[n].ecarts || {}).length];
+  assert.deepEqual([total('2086'), total('3916'), total('DRI')], [[27, 39], [51, 21], [74, 7]]);
+  /** @type {[string, string, (c: any) => void][]} */
+  const fautes = [
+    ['copie d\'une autre année', '2086', (c) => { c['2086'].millesime_imprime = 'réalisées en 2024'; }],
+    ['date de copie absente', '3916', (c) => { delete c['3916'].copie_du; }],
+    ['case brouillée dite sûre', '3916', (c) => { c['3916'].cases.push(c['3916'].a_relire.pop()); }],
+    ['colonnes supposées', '2086', (c) => { c['2086'].a_relire.at(-1).colonnes = 1; }],
+    ['à relire sans raison', '2086', (c) => { delete c['2086'].a_relire[0].raison; }],
+    ['case en double', 'DRI', (c) => { c.DRI.cases.push({ ...c.DRI.cases[0] }); }],
+    ['code sûr et en écart', 'DRI', (c) => { c.DRI.ecarts.DSAA = 'écart ajouté pour l\'essai seulement'; }],
+    ['empreinte inventée', 'DRI', (c) => { c.DRI.empreintePdf = 'a'.repeat(64); }],
+    ['renvoi vers une liste vide', '3916-bis', (c) => { c['3916'].cases = []; }],
+    ['renvoi vers une liste absente', '3916-bis', (c) => { delete c['3916']; }],
+  ];
+  for (const [nom, n, f] of fautes) { const c = JSON.parse(JSON.stringify(st)); f(c); assert.ok(erreursLue(c, n).length > 0, `faute non vue : ${nom}`); }
+});
+
+test('IMP81-10 : lignes et codes précis (erreurs qui se compenseraient)', () => {
+  const st = S.statuts_81, l = st['2086'];
+  const n = (/** @type {number} */ a, /** @type {number} */ b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
+  assert.deepEqual(l.cases.filter((/** @type {any} */ c) => c.colonnes === 5).map((/** @type {any} */ c) => c.ligne), [...n(211, 218), ...n(251, 258), ...n(311, 318)]);
+  assert.deepEqual(l.cases.filter((/** @type {any} */ c) => c.colonnes === 3).map((/** @type {any} */ c) => c.ligne), ['411', '421', '431']);
+  assert.deepEqual(l.a_relire.map((/** @type {any} */ c) => c.ligne).sort(), [null, ...n(2101, 2103), ...n(2501, 2503), ...n(3101, 3103), ...n(220, 224), ...n(260, 264), ...n(320, 324), ...n(412, 415), ...n(422, 425), ...n(432, 435), '51', '52'].sort());
+  const codes = st.DRI.cases.map((/** @type {any} */ c) => c.code);
+  for (const c of ['DSAA', 'DSEC', 'DSFC', 'DSFD']) assert.ok(codes.includes(c), c);
+  assert.deepEqual(Object.keys(st.DRI.ecarts).sort(), ['DSAE', 'DSCA', 'DSEA', 'DSGA', 'DSGB', 'DSHA', 'DSHB']);
+  for (const c of ['DSAE', 'DSCA', 'DSEA']) assert.match(st.DRI.ecarts[c], /non vu dans la notice/);
+});
+
+test('IMP81-10 : « pas encore paru » : adresse officielle dans la raison, date affichée = date de la copie lue ; liste exacte par statut', () => {
+  const b = S.millesime2027, par = (/** @type {string} */ s) => Object.keys(b).filter((n) => b[n].statut === s).sort();
+  const faute = (/** @type {any} */ x) => !(x.raison.startsWith(`pas encore paru au ${x.date}, date de la copie lue`) && x.raison.includes('https://www.impots.gouv.fr/formulaire/'));
+  for (const n of par('en attente : pas encore paru')) assert.ok(!faute(b[n]), n);
+  assert.deepEqual(par('en attente : pas encore paru'), ['2031', '2031-BIS', '2031-BIS-SUITE', '2042', '2042 C', '2042 C PRO', '2042 RICI', '2044', '2065', '2065-bis', '2086', '2572-SD', '2777-SD', '3310-CA3-SD', '3916', '3916-bis'].sort());
+  assert.deepEqual(par('en attente : parution inconnue'), ['2033-A', '2033-B', '2033-C', '2033-D', '2033-E', '2033-F', '2033-G', 'DRI']);
+  assert.deepEqual(Object.fromEntries(['2042', '2572-SD', '2031', '2777-SD', '3310-CA3-SD'].map((n) => [n, b[n].date])), { 2042: '26/10/2026', '2572-SD': '24/11/2026', 2031: '04/12/2026', '2777-SD': '17/12/2026', '3310-CA3-SD': '21/12/2026' });
+  assert.match(b['2777-SD'].raison, /édition 01-2026 rangée sert aux paiements de 2026/);
+  for (const n of ['2031-BIS', '2031-BIS-SUITE', '2065-bis']) assert.match(b[n].raison, /même PDF que le/, n);
+  assert.ok(faute({ ...b['2042'], date: '28/12/2026' }), 'panne vue : date du jour au lieu de la copie');
 });
 
 test('IMP81-3 : nouvelles listes : nombre, empreinte, source, date de lecture, règle de colonne', () => {
@@ -67,6 +139,7 @@ test('IMP81-5 : chaque code DRI utilisé par l\'appli est sur la liste lue, dans
   for (const d of ['api', 'compta', 'config', 'public']) for (const f of fichiers(join(racine, d))) for (const m of readFileSync(f, 'utf8').matchAll(/\bDS[A-Z]{2}\b/g)) codes.add(m[0]);
   assert.ok(codes.size >= 5, 'recherche des codes DRI');
   const dri = S.imprimes.DRI || S.statuts_81.DRI;
+  assert.ok(!dri.ecarts || Object.values(dri.ecarts).every((r) => !/non téléchargée/.test(String(r))), 'raison périmée');
   const lus = new Set([...(dri.cases || []), ...(dri.cases_sures || [])].map((/** @type {any} */ c) => c.code));
   for (const c of codes) assert.ok(lus.has(c) || (dri.ecarts && typeof dri.ecarts[c] === 'string' && dri.ecarts[c].length > 20), `${c} : ni lu ni en écart`);
 });
@@ -139,7 +212,7 @@ test('IMP81-7 essais sur copies : chaque faute connue est vue', () => {
     ['imprimé manquant', (c) => { delete c.millesime2027[autre]; }],
     ['clé inventée', (c) => { c.millesime2027.ZZZZ = { ...c.millesime2027[autre] }; }],
     ['statut hors liste', (c) => { c.millesime2027[autre].statut = 'paru'; }],
-    ['édition 2027 mise en attente', (c) => { c.millesime2027[das2].statut = 'en attente : parution inconnue (accès refusé)'; }],
+    ['édition 2027 mise en attente', (c) => { c.millesime2027[das2].statut = 'en attente : pas encore paru'; }],
     ['nombre différent', (c) => { c.millesime2027[das2].nombre += 1; }],
     ['empreinte différente', (c) => { c.millesime2027[das2].empreinte = 'a'.repeat(64); }],
     ['ligne en écarts, différences vides', (c) => { c.millesime2027[das2].ligne_controle = 'bloc 1 : lus 28 liste 29 manquent {\'x\'} en trop {}'; c.millesime2027[das2].differences = []; }],
