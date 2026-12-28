@@ -138,9 +138,9 @@ test('cas 9 : avoir de carte imprimé en décembre, reçu en janvier : listé, s
   assert.equal(op(r).a_prouver, true);
 });
 
-test('cas 10 : intérêts débiteurs préfixés par releves.js : hors des achats, comptés à part', () => {
+test('cas 10 : intérêts débiteurs préfixés par releves.js : comptés à part, et gardés en opération à prouver (lot achats-decembre-carte-1)', () => {
   const r = veilleCloture(AN, situation([ligne('[date imprimée : 31/12/2030] | INTERETS DEBITEURS AU 31 12 30', -300, '2031-01-01')]));
-  assert.equal(r.operations.length, 0);
+  assert.deepEqual(r.operations.map((o) => [o.motif, o.statut]), [['interets', 'a-prouver']]);
   assert.equal(r.interets, 1);
 });
 

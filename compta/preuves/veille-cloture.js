@@ -11,8 +11,12 @@ import { NORMAL_EN_COURS } from './dette-carte.js';
 import { VERSION_LECTEUR, avecAnnee } from './releves.js';
 import { VERSION_RELEVES, REGLES_JEU_RELEVES } from '../faits/releves.js';
 import { motsDuVendeur, vendeurDans } from './joindre.js';
+import { pieceVerifiee } from './piece-verifiee.js'; // lot achats-decembre-carte-1 : règle unique (essai compta-lot-piece-verifiee-2)
 
-export const VERSION_VEILLE = 'veille-cloture-1';
+export const VERSION_VEILLE = 'veille-cloture-2'; // lot achats-decembre-carte-1 : liens groupés et illisibles, intérêts gardés, MOYEN 1 et 2
+/** motifs des opérations « à prouver » (liste fermée, nommée dans le journal) */
+export const MOTIFS_ACHATS = ['aucune-facture-trouvee', 'achat-date', 'frais-de-change', 'forme-non-reconnue', 'jour-non-imprime', 'date-illisible', 'interets'];
+const A_ECRIRE = new Set(['facture-de-l-exercice', 'facture-annee-suivante']);
 const MODES = ['jour-imprime', 'jour-non-imprime', 'sans-carte'];
 const TYPES_CANDIDATS = ['facture', 'ticket'];
 const estDate = (/** @type {unknown} */ d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
@@ -48,6 +52,25 @@ export function signalAchatsDecembre(etat, nombre) {
   return nombre > 0 ? { code: 'achats-de-decembre-a-prouver', nombre } : null;
 }
 
+/**
+ * Lot achats-decembre-carte-1 : codes du journal pour les achats de carte de décembre débités en janvier. Veille illisible ou pas « lu » :
+ * non-lus (bloquant) ; facture de l'exercice ou de l'année suivante, carte à débit différé : à écrire (bloquant) ; dette déjà écrite : hors
+ * des comptes ; tout le reste : à prouver (en attente), compté ; rien : carte-lus.
+ * @param {any} r résultat de veilleCloture @returns {{ code: string, nombre?: number }[]}
+ */
+export function codesAchatsDecembre(r) {
+  if (!objet(r) || r.etat !== 'lu' || !Array.isArray(r.operations) || !r.operations.every(objet)) return [{ code: 'achats-de-decembre-non-lus' }];
+  const ops = r.operations.filter((o) => o.statut !== 'dette-deja-ecrite');
+  const ecrire = ops.filter(achatAEcrire).length, prouver = ops.length - ecrire;
+  const out = [...(ecrire ? [{ code: 'achats-de-decembre-a-ecrire', nombre: ecrire }] : []), ...(prouver ? [{ code: 'achats-de-decembre-a-prouver', nombre: prouver }] : [])];
+  return out.length ? out : [{ code: 'achats-de-decembre-carte-lus' }];
+}
+
+/** opération à écrire (facture unique de l'exercice ou de l'année suivante, carte à débit différé) : bloquante, jamais comptée « à prouver » */
+export const achatAEcrire = (/** @type {any} */ o) => A_ECRIRE.has(o.statut) || o.source === 'dette-carte';
+/** motif de comptage d'une opération à prouver (liste fermée) */
+export const motifAchat = (/** @type {any} */ o) => (o.statut === 'aucune-facture-trouvee' ? 'aucune-facture-trouvee' : String(o.motif));
+
 const jeuLisible = (/** @type {any} */ j) => objet(j) && Array.isArray(j.comptes) && Array.isArray(j.a_prouver)
   && j.comptes.every((/** @type {any} */ c) => objet(c) && typeof c.compte === 'string' && Array.isArray(c.releves) && c.releves.every(objet))
   && j.a_prouver.every(objet);
@@ -66,14 +89,14 @@ function dateImprimee(/** @type {any} */ m, /** @type {string} */ dateOp) {
 /**
  * @param {number} an exercice clos
  * @param {{ aujourdhui: string, regles: any, entite: string, comptes: any[], clos: any, suivant: any, lignes: any[],
- *   pieces: { clos: any[], suivant: any[] }, liens: { piece: string, ligne: string }[] | null, detteCarte: any }} e
+ *   pieces: { clos: any[], suivant: any[] }, liens: any[] | null, detteCarte: any, dettesEcrites?: string[] }} e
  *   comptes : config/comptes-suivis.json › comptes (tous) ; clos, suivant : jeux « releves » de an et an + 1 ; lignes : compta_lignes des
  *   relevés qui touchent janvier (toutes dates, montant en centimes) ; pieces : pièces de l'entité ({ cle, type, vendeur, montant,
  *   montant_verifie, devise, date }) ; liens : liens pièce-ligne (null = non lus) ; detteCarte : résultat de detteCarte(an, …)
  */
 export function veilleCloture(an, e) {
   const du = `${Number(an) + 1}-01-01`, au = `${Number(an) + 1}-01-31`;
-  const reponse = (/** @type {string[]} */ raisons, plus = {}) => ({ an, version: VERSION_VEILLE, etat: 'inconnu', periode: { du, au }, comptes: [], operations: [], interets: 0, nombre_a_prouver: 0, raisons, ...plus });
+  const reponse = (/** @type {string[]} */ raisons, plus = {}) => ({ an, version: VERSION_VEILLE, etat: 'inconnu', periode: { du, au }, comptes: [], operations: [], interets: 0, pas_carte: 0, nombre_a_prouver: 0, raisons, ...plus });
   if (!Number.isSafeInteger(an) || !objet(e)) return reponse(['exercice ou entrées illisibles']);
   if (!estDate(e.aujourdhui)) return reponse(['date du jour illisible']);
   if (e.aujourdhui <= `${an}-12-31`) return reponse(['exercice pas fini']);
@@ -102,7 +125,7 @@ export function veilleCloture(an, e) {
   if (!suivis.length) raisons.push(`aucun compte suivi pour ${e.entite}`);
 
   const comptes = [], operations = [];
-  let nInterets = 0;
+  let nInterets = 0, nPasCarte = 0;
   /** @type {{ op: any, ligne: any }[]} */ const datees = [];
   for (const c of suivis) {
     const rc = /** @type {string[]} */ ([]);
@@ -116,6 +139,7 @@ export function veilleCloture(an, e) {
     for (const [nom, j] of jeux) {
       const jc = j.comptes.find((/** @type {any} */ x) => x.compte === c.id);
       if (!jc) { if (nom === 'suivant') dit('compte absent des relevés de l\'année suivante'); continue; }
+      if (jc.releves.some((/** @type {any} */ r) => !estDate(r.du) || !estDate(r.au))) dit(`relevé aux dates illisibles (${nom === 'clos' ? 'exercice clos' : 'année suivante'})`); // MOYEN 2 de veille-cloture-3
       const touche = jc.releves.filter((/** @type {any} */ r) => estDate(r.du) && estDate(r.au) && r.du <= au && r.au >= du);
       if (touche.length && jc.chaine !== true) chaineOk = false;
       for (const r of touche) if (!parDoc.has(String(r.doc)) || nom === 'clos') parDoc.set(String(r.doc), { r, jeu: parDoc.has(String(r.doc)) ? 'clos' : nom });
@@ -131,6 +155,8 @@ export function veilleCloture(an, e) {
       if (!chaineOk) dit('soldes des relevés non enchaînés');
     }
     const docsJanv = new Set(janv.map((x) => String(x.r.doc)));
+    const empJanv = new Set(janv.map((x) => String(x.r.doc).split(':')[1]));
+    if (e.lignes.some((l) => String(l.compte) === c.id && estDate(l.date_op) && l.date_op >= du && l.date_op <= au && !empJanv.has(String(l.releve)))) dit('ligne de janvier hors des relevés retenus'); // MOYEN 2 de veille-cloture-3
     const depuisClos = janv.some((x) => x.jeu === 'clos');
     for (const [nom, j] of jeux) for (const a of j.a_prouver.filter((/** @type {any} */ x) => x.compte === c.id)) {
       if (a.doc != null && docsJanv.has(String(a.doc))) dit(`relevé ${court(String(a.doc).split(':')[1])} à prouver : ${String(a.raison)}`);
@@ -152,10 +178,10 @@ export function veilleCloture(an, e) {
       const pasCarte = regle.pas_carte.map((/** @type {string} */ s) => regex(s)), frais = regle.frais_change.map((/** @type {string} */ s) => regex(s));
       for (const l of lues) {
         const lib = l.libelle;
-        if (interets.test(lib)) { nInterets++; continue; }
-        const o = { id: `${l.releve}#${l.rang}`, compte: c.id, source: 'banque', date: /** @type {string | null} */ (null), sens: l.montant < 0 ? 'debit' : 'credit', statut: 'a-prouver', a_prouver: true, motif: '', pieces: /** @type {string[]} */ ([]) };
+        const o = { id: typeof l.id === 'string' && l.id ? l.id : `${l.releve}#${l.rang}`, compte: c.id, source: 'banque', date: /** @type {string | null} */ (null), sens: l.montant < 0 ? 'debit' : 'credit', statut: 'a-prouver', a_prouver: true, motif: '', pieces: /** @type {string[]} */ ([]) };
+        if (interets.test(lib)) { nInterets++; operations.push({ ...o, motif: 'interets' }); continue; } // lot achats-decembre-carte-1 : jamais perdus
         if (frais.some((/** @type {RegExp} */ f) => f.test(lib))) { operations.push({ ...o, motif: 'frais-de-change' }); continue; }
-        if (pasCarte.some((/** @type {RegExp} */ p) => p.test(lib))) continue;
+        if (pasCarte.some((/** @type {RegExp} */ p) => p.test(lib))) { nPasCarte++; continue; }
         if (regle.carte === 'sans-carte') {
           if (carte && carte.test(lib)) { dit('forme de carte sur un compte réglé « sans carte »'); continue; }
           operations.push({ ...o, motif: 'forme-non-reconnue' }); continue;
@@ -177,12 +203,20 @@ export function veilleCloture(an, e) {
   }
   // achats datés de l'exercice clos : pièces vues
   const fenetreDu = `${an}-12-21`, fenetreAu = `${an + 1}-01-10`;
-  const exactes = (/** @type {any} */ l, /** @type {any[]} */ vues) => vues.filter((p) => TYPES_CANDIDATS.includes(p.type) && p.montant_verifie === true && p.devise === 'EUR' && Number.isSafeInteger(p.montant) && p.montant === -l.montant);
+  const exactes = (/** @type {any} */ l, /** @type {any[]} */ vues) => vues.filter((p) => TYPES_CANDIDATS.includes(p.type) && pieceVerifiee(p) && p.devise === 'EUR' && Number.isSafeInteger(p.montant) && p.montant === -l.montant);
   // pièce à date ou vendeur illisible : peut-être dans la fenêtre ou du même vendeur, donc vue et citée (jamais « aucune facture »)
   const dateLue = (/** @type {any} */ p) => estDate(p.date), vendeurLu = (/** @type {any} */ p) => typeof p.vendeur === 'string' && motsDuVendeur(p.vendeur).length > 0;
   const illisible = (/** @type {any} */ p) => !dateLue(p) || !vendeurLu(p);
   const vuesDe = (/** @type {any} */ l) => pieces.filter((p) => (!dateLue(p) || (p.date >= fenetreDu && p.date <= fenetreAu)) && (!vendeurLu(p) || vendeurDans(motsDuVendeur(p.vendeur), l.libelle)));
-  const liensLus = Array.isArray(e.liens) && e.liens.every((x) => objet(x) && typeof x.piece === 'string' && 'ligne' in x);
+  // lot achats-decembre-carte-1 : liens non lus ou illisibles = janvier inconnu ; lien groupé (champ lignes) = chacune de ses lignes
+  const lienLisible = (/** @type {any} */ x) => objet(x) && typeof x.piece === 'string' && x.piece && 'ligne' in x && (x.ligne === null || typeof x.ligne === 'string' || typeof x.ligne === 'number')
+    && (x.lignes === undefined || (Array.isArray(x.lignes) && x.lignes.every((/** @type {any} */ y) => typeof y === 'string' || typeof y === 'number')));
+  if (!Array.isArray(e.liens)) raisons.push('liens non lus');
+  else if (!e.liens.every(lienLisible)) raisons.push('liens illisibles');
+  const sansPart = (/** @type {any} */ x) => String(x).replace(/#\d+$/, '');
+  /** lignes reliées à une pièce, sans la part « #n » */
+  const lignesDe = (/** @type {any} */ x) => [x.ligne, ...(Array.isArray(x.lignes) ? x.lignes : [])].filter((y) => y != null).map(sansPart);
+  const dettes = new Set(Array.isArray(e.dettesEcrites) ? e.dettesEcrites.map(String) : []);
   for (const { op, ligne } of datees) {
     const vues = vuesDe(ligne).sort((a, b) => a.cle.localeCompare(b.cle));
     op.pieces = vues.map((p) => p.cle);
@@ -191,10 +225,11 @@ export function veilleCloture(an, e) {
     const ex = exactes(ligne, vues);
     if (ex.length !== 1 || vues.length !== 1) { op.raison = 'pièces du même vendeur sans égalité unique au centime'; continue; }
     const p = ex[0];
-    if (!liensLus) { op.raison = Array.isArray(e.liens) ? 'liens illisibles' : 'liens non lus'; continue; }
-    if (/** @type {any[]} */ (e.liens).some((x) => x.piece === p.cle && x.ligne != null && String(x.ligne) !== String(ligne.id))) { op.raison = 'pièce reliée à un autre paiement'; continue; }
+    if (!Array.isArray(e.liens) || !e.liens.every(lienLisible)) { op.raison = Array.isArray(e.liens) ? 'liens illisibles' : 'liens non lus'; continue; }
+    const ici = sansPart(ligne.id ?? `${ligne.releve}#${ligne.rang}`);
+    if (/** @type {any[]} */ (e.liens).some((x) => x.piece === p.cle && lignesDe(x).length && !lignesDe(x).includes(ici))) { op.raison = 'pièce reliée à un autre paiement'; continue; }
     if (datees.some((x) => x.ligne !== ligne && exactes(x.ligne, vuesDe(x.ligne)).includes(p))) { op.raison = 'une facture pour plusieurs débits'; continue; }
-    op.statut = p.date <= `${an}-12-31` ? 'facture-de-l-exercice' : 'facture-annee-suivante';
+    op.statut = dettes.has(p.cle) ? 'dette-deja-ecrite' : p.date <= `${an}-12-31` ? 'facture-de-l-exercice' : 'facture-annee-suivante';
   }
   // carte à débit différé : repris de dette-carte.js, jamais rejugé
   const dc = e.detteCarte;
@@ -202,12 +237,13 @@ export function veilleCloture(an, e) {
   else if (dc.etat === 'a-ecrire') {
     const ids = new Set(suivis.map((c) => c.id));
     for (const c of dc.comptes) {
-      if (!objet(c) || !ids.has(String(c.compte))) continue;
+      if (!objet(c) || typeof c.compte !== 'string' || !c.compte) { raisons.push('dette de carte illisible (entrée sans compte)'); continue; } // MOYEN 1 de veille-cloture-3
+      if (!ids.has(c.compte)) continue;
       if (!Array.isArray(c.achats)) { raisons.push(`dette de carte illisible (${String(c.compte)})`); continue; }
-      for (const a of c.achats) operations.push({ id: String(a && a.fait), compte: String(c.compte), source: 'dette-carte', date: estDate(a && a.date) ? a.date : null, sens: 'debit', statut: 'a-prouver', a_prouver: true, motif: 'carte-a-debit-differe', pieces: [] });
+      for (const a of c.achats) operations.push({ id: String(a && a.fait), compte: String(c.compte), source: 'dette-carte', date: estDate(a && a.date) ? a.date : null, sens: 'non-lu', statut: 'a-prouver', a_prouver: true, motif: 'carte-a-debit-differe', pieces: [] });
     }
   }
   const inconnu = raisons.length > 0 || comptes.some((c) => c.etat === 'inconnu');
   const toutes = [...new Set(raisons), ...comptes.filter((c) => c.etat === 'inconnu').flatMap((c) => c.raisons.map((/** @type {string} */ r) => `${c.compte} : ${r}`))];
-  return reponse(toutes, { etat: inconnu ? 'inconnu' : 'lu', comptes, operations, interets: nInterets, nombre_a_prouver: operations.length });
+  return reponse(toutes, { etat: inconnu ? 'inconnu' : 'lu', comptes, operations, interets: nInterets, pas_carte: nPasCarte, nombre_a_prouver: operations.length });
 }

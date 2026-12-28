@@ -203,7 +203,7 @@ test('comparaison au FEC : absente, d\'un autre calcul ou en erreur bloque ; FEC
 });
 
 test('la comparaison répète les raisons du journal : pas dites deux fois', () => {
-  const v = meuble(), f = comparaison(); v.journal.raisons = [{ code: 'attente-non-soldee', nombre: 1 }, { code: 'validation-dans-un-autre-lot' }, { code: 'operations-hors-comptes-suivis-a-prouver' }]; f.comparaison.raisons = ['journal-brouillon', 'raisons-du-journal', 'lignes-a-prouver'].map((code) => ({ code, nombre: 1 })); // lot hors-suivis-a-prouver-1 : limite toujours dite
+  const v = meuble(), f = comparaison(); v.journal.raisons = [{ code: 'attente-non-soldee', nombre: 1 }, { code: 'validation-dans-un-autre-lot' }, { code: 'operations-hors-comptes-suivis-a-prouver' }, { code: 'achats-de-decembre-carte-lus' }]; f.comparaison.raisons = ['journal-brouillon', 'raisons-du-journal', 'lignes-a-prouver'].map((code) => ({ code, nombre: 1 })); // lot hors-suivis-a-prouver-1 : limite toujours dite
   assert.deepEqual(dit(M(v, { comparaison: f })), ['.journal.raisons[].code=attente-non-soldee(1)']);
 });
 
@@ -238,8 +238,8 @@ test('ordre fixe, même réponse, entrée jamais modifiée', () => {
 test('jamais un montant, un nom, un compte ni un texte libre dans la réponse', () => {
   const v = societe(); v.ecritures.push(ecriture([{ ...ligne('471000', 987654), raison: 'Zorglub' }, ligne('Zorglub', 0, 987654)])); v.balance.Zorglub = vide(); v.controles.soldes_banque[0].compte = 'Zorglub'; v.controles.ok = 'Zorglub'; v.statuts = [{ statut: 'Zorglub' }]; v.entite = 'Zorglub'; // inventé
   const w = meuble(); w.plateformes.restes[0].famille = 'Zorglub'; w.plateformes.restes[1].du_statut = 'Zorglub'; w.fin_annee.familles[0].famille = 'Zorglub'; w.journal.prets[0].pret = 'Zorglub'; w.journal.balance['164999'] = vide(); // inventé
-  const x = societe(), y = meuble(); x.statuts = [{ statut: 'jean-zorglub' }, { statut: 'luc-zorglub' }]; y.journal.raisons = [{ code: 'jean-zorglub' }, { code: 'operations-hors-comptes-suivis-a-prouver' }]; assert.deepEqual(dit(S(x)), ['.statuts[].statut=hors liste(2)']); assert.deepEqual(dit(M(y)), ['.journal.raisons[].code=hors liste(1)'], 'un nom qui a la forme d\'un code n\'est pas dit');
-  y.journal.raisons = [{ code: 'banque-absente' }, { code: 'operations-hors-comptes-suivis-a-prouver' }]; assert.deepEqual(dit(M(y)), ['.journal.raisons[].code=hors liste (banque-absente)(1)'], 'code du programme : dit');
+  const x = societe(), y = meuble(); x.statuts = [{ statut: 'jean-zorglub' }, { statut: 'luc-zorglub' }]; y.journal.raisons = [{ code: 'jean-zorglub' }, { code: 'operations-hors-comptes-suivis-a-prouver' }, { code: 'achats-de-decembre-carte-lus' }]; assert.deepEqual(dit(S(x)), ['.statuts[].statut=hors liste(2)']); assert.deepEqual(dit(M(y)), ['.journal.raisons[].code=hors liste(1)'], 'un nom qui a la forme d\'un code n\'est pas dit');
+  y.journal.raisons = [{ code: 'banque-absente' }, { code: 'operations-hors-comptes-suivis-a-prouver' }, { code: 'achats-de-decembre-carte-lus' }]; assert.deepEqual(dit(M(y)), ['.journal.raisons[].code=hors liste (banque-absente)(1)'], 'code du programme : dit');
   for (const r of [S(v), M(w)]) { assert.equal(r.validable, false); assert.doesNotMatch(JSON.stringify(r), /orglub|987654|\d{5}/); assert.ok(r.raisons.every((x) => Number.isSafeInteger(x.nombre) && x.nombre > 0 && x.exige && x.vu && x.champ && x.ou)); } // inventé
 });
 
