@@ -68,7 +68,7 @@ const gabarit = (/** @type {string} */ s) => s.replace(/\b(SCI|sci-n1?) [^:;]+? 
  */
 export function compterEtape38(statuts, liste = LIASSE_CASES, { journal = null, comptes_a_prouver = {}, attente = LIASSE_ATTENTE } = {}) {
   statuts = statuts || {};
-  const ids = liste.cases.map((c) => idCase(c.formulaire, c.case));
+  const ids = liste.cases.map((c) => idCase(c.formulaire, c.case)), idsListe = new Set(ids);
   const papierDe = (/** @type {string} */ s) => attente.papiers.find((p) => p.re.some((r) => r.test(s))) || null;
   // contexte C-ALTERNATIVE : parties du réglage comptes_a_prouver qui ne sont pas un papier, sous la forme « compte <n> : <partie> »
   const ctx = new Set();
@@ -77,15 +77,18 @@ export function compterEtape38(statuts, liste = LIASSE_CASES, { journal = null, 
     if (parts && /^\d+$/.test(n)) for (const p of parts) if (!papierDe(p)) ctx.add(`compte ${n} : ${p}`);
   }
   /** @type {Set<string>} */ const horsListe = new Set();
-  /** un texte (segments de raison) : { bloque, papiers } ; refs = résolution des références (null : aucune référence permise) */
-  const juger = (/** @type {unknown} */ raison, /** @type {((s: string) => { bloque: boolean, papiers: Set<string> } | null) | null} */ refs) => {
+  /**
+   * un texte (segments de raison) : { bloque, papiers } ; refs = résolution des références (null : aucune référence permise) ;
+   * n = compte dont le texte est la raison (balance ou jambe) : une partie de SON réglage sans « compte <n> : » vaut contexte (M-a)
+   */
+  const juger = (/** @type {unknown} */ raison, /** @type {((s: string) => { bloque: boolean, papiers: Set<string> } | null) | null} */ refs, /** @type {string | null} */ n = null) => {
     const segs = decouperRaison(raison);
     if (!segs) return { bloque: true, papiers: new Set(), lu: false };
     let bloque = false; const papiers = new Set();
     for (const s of segs) {
       const p = papierDe(s);
       if (p) { papiers.add(p.id); continue; }
-      if (ctx.has(s)) continue;
+      if (ctx.has(s) || (n !== null && ctx.has(`compte ${n} : ${s}`))) continue;
       const r = refs ? refs(s) : null;
       if (r) { if (r.bloque) bloque = true; for (const x of r.papiers) papiers.add(x); continue; }
       bloque = true; horsListe.add(gabarit(s));
@@ -94,6 +97,11 @@ export function compterEtape38(statuts, liste = LIASSE_CASES, { journal = null, 
   };
   // M2 / M3 : compte cité « à prouver » : causes = lignes à prouver du compte et statuts du journal qui le citent ; aucune cause = bloquant
   const parSource = new Map(((journal && journal.ecritures) || []).filter((/** @type {any} */ e) => e && e.pieceManque).map((/** @type {any} */ e) => [String(e.source), e.pieceManque]));
+  // FAIBLE (relecture du 28/12) : statut de chaque jambe à prouver, lu dans les écritures (numéro + compte) ; seule « a-prouver » peut attendre
+  /** @type {Map<string, string[]>} */ const statutsJambe = new Map();
+  for (const e of (journal && journal.ecritures) || []) for (const y of (e && e.lignes) || []) if (y && !['prouve', 'reliee'].includes(y.statut)) {
+    const k = `${e.num}|${y.compte}`; statutsJambe.set(k, [...(statutsJambe.get(k) || []), String(y.statut)]);
+  }
   const parCas = (/** @type {any} */ m) => (m && typeof m.cas === 'string' ? attente.papiers.find((p) => (p.cas_piece_manque || []).includes(m.cas)) || null : null);
   /** @type {Map<string, { bloque: boolean, papiers: Set<string> }>} */ const memoCompte = new Map();
   const compte = (/** @type {string} */ n) => {
@@ -103,8 +111,14 @@ export function compterEtape38(statuts, liste = LIASSE_CASES, { journal = null, 
     if (!b || !['a-prouver', 'prouve'].includes(b.statut)) { memoCompte.set(n, non); return non; }
     const lignes = ((journal.controles && journal.controles.a_prouver) || []).filter((/** @type {any} */ y) => y && String(y.compte) === n);
     const sts = (journal.statuts || []).filter((/** @type {any} */ s) => s && s.statut !== 'prouve' && Array.isArray(s.comptes) && s.comptes.map(String).includes(n));
-    const causes = [...lignes.map((/** @type {any} */ y) => { const p = parCas(parSource.get(String(y.source))); return p ? { bloque: false, papiers: new Set([p.id]) } : juger(y.raison, null); }),
-      ...sts.map((/** @type {any} */ s) => juger(`${s.quoi} : ${s.raison || 'à prouver'}`, null))];
+    const causes = [...lignes.map((/** @type {any} */ y) => {
+      const sj = statutsJambe.get(`${y.num}|${y.compte}`) || [];
+      if (!sj.length || sj.some((x) => x !== 'a-prouver')) return non; // jambe introuvable, ou en écart, illisible, reprise… : bloquante
+      const p = parCas(parSource.get(String(y.source))); return p ? { bloque: false, papiers: new Set([p.id]) } : juger(y.raison, null, n);
+    }),
+    ...sts.map((/** @type {any} */ s) => juger(`${s.quoi} : ${s.raison || 'à prouver'}`, null)),
+    // M-a (relecture du 28/12) : raison posée sur la balance par le réglage comptes_a_prouver (journal-entite.js) = une cause du compte
+    ...(typeof b.raison === 'string' && b.raison.trim() ? [juger(b.raison, null, n)] : [])];
     const r = causes.length ? { bloque: causes.some((c) => c.bloque), papiers: new Set(causes.flatMap((c) => [...c.papiers])) } : non;
     memoCompte.set(n, r); return r;
   };
@@ -117,7 +131,7 @@ export function compterEtape38(statuts, liste = LIASSE_CASES, { journal = null, 
     const st = statuts[id];
     let r;
     if (!st || st.statut !== 'a-prouver') r = { bloque: true, papiers: new Set() };
-    else r = juger(st.raison, (s) => { const c = REF_COMPTE.exec(s); if (c) return compte(c[1]); const k = REF_CASE.exec(s); return k ? kase(k[1]) : null; });
+    else r = juger(st.raison, (s) => { const c = REF_COMPTE.exec(s); if (c) return compte(c[1]); const k = REF_CASE.exec(s); if (!k) return null; return idsListe.has(k[1]) ? kase(k[1]) : { bloque: true, papiers: new Set() }; }); // FAIBLE : case citée hors liste = bloquante
     memo.set(id, r); return r;
   };
   let nJ = 0, nA = 0; /** @type {string[]} */ const bloquantes = [];

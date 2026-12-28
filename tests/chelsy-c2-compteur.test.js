@@ -12,6 +12,7 @@ import { RAISONS_SCI, QUOI_SCI } from '../compta/faits/compte-sci.js';
 import { RAISONS_TIERS } from '../compta/faits/notaire-tiers.js';
 import { RAISONS as RAISONS_BANQUE } from '../compta/faits/banque-entite.js';
 import { affectationN1 } from '../compta/faits/affectation.js';
+import { jeuJur } from '../compta/faits/juridique.js';
 import { preuvePvSci } from '../compta/faits/od-fin.js';
 import { casesEntite, VERSION_LIASSE_ENTITE } from '../compta/faits/liasse-entite.js';
 import { journalDe } from '../compta/faits/journal.js';
@@ -146,7 +147,7 @@ test('c2c-8 : « dépend de <case> à prouver » : même état que la case cité
 });
 
 /** journal inventé : lignes à prouver et statuts du journal (M2) */
-const J = (/** @type {any[]} */ lignes, /** @type {any[]} */ statuts = [], balance = /** @type {any} */ ({ '4550001': { statut: 'a-prouver' } }), ecritures = /** @type {any[]} */ ([])) => ({ balance, statuts, ecritures, controles: { ok: true, a_prouver: lignes } }); // inventé
+const J = (/** @type {any[]} */ lignes, /** @type {any[]} */ statuts = [], balance = /** @type {any} */ ({ '4550001': { statut: 'a-prouver' } }), ecritures = /** @type {any[]} */ ([])) => ({ balance, statuts, ecritures: [...ecritures, ...lignes.map((/** @type {any} */ y) => ({ num: y.num, source: y.source, lignes: [{ compte: y.compte, statut: 'a-prouver' }] }))], controles: { ok: true, a_prouver: lignes } }); // inventé ; chaque ligne à prouver a sa jambe dans les écritures, comme journal.js
 
 test('c2c-9 : « compte <n> à prouver » (et « dépend de compte <n> à prouver ») : en attente si au moins une cause et toutes en attente', () => {
   const n = '4550001'; // inventé
@@ -156,7 +157,7 @@ test('c2c-9 : « compte <n> à prouver » (et « dépend de compte <n> à prouve
     assert.equal(etat(r, A), 'attente', seg); assert.deepEqual(papiersDe(r, A), ['P-BANQUE-TIERS']);
     r = e38({ [A]: ap(seg), [B]: ok, [C]: ok, [D]: ok }, { journal: J([L1, { ...L1, source: 's2', raison: RAISONS_TIERS.ABSENT }]) });
     assert.equal(etat(r, A), 'bloquante', 'une ligne hors liste suffit');
-    r = e38({ [A]: ap(seg), [B]: ok, [C]: ok, [D]: ok }, { journal: J([L1], [{ quoi: 'affectation du résultat de N-1', statut: 'a-prouver', raison: 'PV non lu', comptes: [n] }]) });
+    r = e38({ [A]: ap(seg), [B]: ok, [C]: ok, [D]: ok }, { journal: J([L1], [{ quoi: 'affectation du résultat de N-1', statut: 'a-prouver', raison: 'PV non lu (PV : PV approuvant les comptes de N-1 non rangé)', comptes: [n] }]) });
     assert.equal(etat(r, A), 'attente'); assert.deepEqual(papiersDe(r, A), ['P-BANQUE-TIERS', 'P-PV-APPROB']);
     r = e38({ [A]: ap(seg), [B]: ok, [C]: ok, [D]: ok }, { journal: J([L1], [{ quoi: 'frais sur titres', statut: 'a-prouver', raison: 'x', comptes: [n] }]) });
     assert.equal(etat(r, A), 'bloquante');
@@ -181,9 +182,11 @@ test('c2c-10 : raisons du tiers et de la banque : M1 (NON_LUE bloquante), ABSENT
 
 test('c2c-11 : PV (affectation, SCI) : textes rendus par les vraies fonctions', () => {
   const aff = affectationN1({ an: AN, cfg: /** @type {any} */ ({ benefice: '1', perte: '2', report: { crediteur: '3', debiteur: '4' }, comptes: [] }), jur: null, ouverture: {} }).statut;
-  assert.equal(etat(e38({ [A]: ap(`${aff.quoi} : ${aff.raison}`), [B]: ok, [C]: ok, [D]: ok }), A), 'attente');
-  const aff2 = affectationN1({ an: AN, cfg: /** @type {any} */ ({ benefice: '1', perte: '2', report: { crediteur: '3', debiteur: '4' }, comptes: [] }), jur: { a_prouver: ['PV de l\'AG non rangé ; second motif'] }, ouverture: {} }).statut;
+  assert.equal(etat(e38({ [A]: ap(`${aff.quoi} : ${aff.raison}`), [B]: ok, [C]: ok, [D]: ok }), A), 'bloquante', 'jeu jur absent : rien n\'a été cherché');
+  const aff2 = affectationN1({ an: AN, cfg: /** @type {any} */ ({ benefice: '1', perte: '2', report: { crediteur: '3', debiteur: '4' }, comptes: [] }), jur: { a_prouver: ['PV : PV approuvant les comptes de N-1 non rangé'] }, ouverture: {} }).statut;
   assert.deepEqual(papiersDe(e38({ [A]: ap(`${aff2.quoi} : ${aff2.raison}`), [B]: ok, [C]: ok, [D]: ok }), A), ['P-PV-APPROB']);
+  const aff3 = affectationN1({ an: AN, cfg: /** @type {any} */ ({ benefice: '1', perte: '2', report: { crediteur: '3', debiteur: '4' }, comptes: [] }), jur: { a_prouver: ['PV de l\'AG non rangé ; second motif'] }, ouverture: {} }).statut;
+  assert.equal(etat(e38({ [A]: ap(`${aff3.quoi} : ${aff3.raison}`), [B]: ok, [C]: ok, [D]: ok }), A), 'bloquante', 'parenthèse autre que « non rangé »');
   const pv = preuvePvSci({ an: AN, s: { pv: {} }, x: {}, qp: 1, pvSci: [], entite: 'e', fecN1: null, alternatives: {}, comptes: { produit: '1', charge: '2' }, maintenant: new Date('2030-01-01') });
   assert.equal(pv.ok, false);
   const seg = `quote-part SCI sci-x : aucune écriture (sans PV d'attribution lu et prouvé) : ${/** @type {any} */ (pv).raison} ; à fournir : PV d'attribution de l'AG ${AN} sur les comptes ${AN - 1}`;
@@ -285,4 +288,111 @@ test('c2c-18 : validation du journal hors lot', () => {
   assert.ok(!src('compta/faits/liasse-etape38.js').includes('journal-validable'));
   // le compteur « N sur N » et l'empreinte du juge de la plaquette (liasse-cases.js) ne changent pas
   assert.ok(!src('compta/faits/liasse-cases.js').includes('etape38'));
+});
+
+// Correction de la relecture du 28/12/2026 (GRAVE G1, MOYEN M-a, FAIBLE)
+const CFG_AFF = /** @type {any} */ ({ benefice: '1', perte: '2', report: { crediteur: '3', debiteur: '4' }, comptes: [] }); // inventé
+const SHA = 'a'.repeat(64), SHA2 = 'b'.repeat(64), SIREN = '000000001'; // inventé
+const NOM = `${AN}-05-01 PV AG`; // inventé
+const BONS = { siren: SIREN, date_ag: `${AN}-05-01`, clos: AN - 1, sens: 'benefice', resultat: 100, arrondi: 'centime', nb: 0 }; // inventé
+const pvLu = (/** @type {string} */ nom, /** @type {any} */ champs, sha = SHA) => ({ doc: /** @type {[string, any]} */ ([`doc:${sha}`, {}]), nom, faits: /** @type {[string, any][]} */ (champs ? [['f1', { champs: { piece: 'pv', modele: 'resolutions', ...champs } }]] : []) });
+const signe = (/** @type {string} */ sha, /** @type {string} */ date) => ({ sha256: sha, date_vue: date, source: 'vu à l\'image' }); // inventé
+const cfgJur = (/** @type {any} */ x = {}) => ({ siren_entite: SIREN, motifs: { pv: /PV/u }, signes_pv: [signe(SHA, `${AN}-05-02`), signe(SHA2, `${AN}-05-02`)], ...x });
+const raisonAff = (/** @type {any} */ lus, /** @type {any} */ cfg) => {
+  const jur = jeuJur(lus, AN, cfg, 'v', new Date(`${AN + 2}-01-01`));
+  const s = affectationN1({ an: AN, cfg: CFG_AFF, jur, ouverture: {} }).statut;
+  return { jur, texte: `${s.quoi} : ${s.raison}` };
+};
+
+test('c2c-19 (G1) : P-PV-APPROB = seule forme « PV approuvant les comptes de N-1 non rangé » ; toute autre ligne PV de juridique.js reste bloquante', () => {
+  // témoin : le PV inventé est bon (aucune ligne à prouver), donc chaque cas ci-dessous ne change qu'un point
+  assert.ok(raisonAff([pvLu(NOM, BONS)], cfgJur()).jur.pv_affectation, 'PV témoin lu');
+  const seul = raisonAff([], cfgJur());
+  assert.equal(seul.texte, 'affectation du résultat de N-1 : PV non lu (PV : PV approuvant les comptes de N-1 non rangé)');
+  let r = e38({ [A]: ap(seul.texte), [B]: ok, [C]: ok, [D]: ok });
+  assert.equal(etat(r, A), 'attente'); assert.deepEqual(papiersDe(r, A), ['P-PV-APPROB']);
+  /** @type {[string, any[], any, RegExp][]} */ const cas = [
+    ['modèle inconnu', [pvLu(NOM, BONS)], cfgJur({ modele_pv: 'autre' }), /modèle de PV inconnu en config/],
+    ['aucun fait lu', [pvLu(NOM, null)], cfgJur(), /: aucun fait lu/],
+    ['refus de lecture', [pvLu(NOM, { ...BONS, refus: 'affectation : résultat nul' })], cfgJur(), /affectation : résultat nul/],
+    ['exercice clos non lu', [pvLu(NOM, { ...BONS, clos: null })], cfgJur(), /exercice clos non lu/],
+    ['SIREN non réglé', [pvLu(NOM, BONS)], cfgJur({ siren_entite: undefined }), /SIREN de l'entité non réglé en config/],
+    ['SIREN différent', [pvLu(NOM, { ...BONS, siren: '000000002' })], cfgJur(), /SIREN imprimé différent/], // inventé
+    ['date différente', [pvLu(NOM, { ...BONS, date_ag: `${AN}-05-03` })], cfgJur({ signes_pv: [signe(SHA, `${AN}-05-04`)] }), /date du nom différente/],
+    ['assemblée hors exercice', [pvLu(`${AN + 1}-01-10 PV AG`, { ...BONS, date_ag: `${AN + 1}-01-10` })], cfgJur({ signes_pv: [signe(SHA, `${AN + 1}-01-11`)] }), /assemblée tenue hors de l'exercice/],
+    ['signature non vue', [pvLu(NOM, BONS)], cfgJur({ signes_pv: [] }), /signature non vue/],
+    ['deux PV', [pvLu(NOM, BONS), pvLu(`${AN}-06-01 PV AG`, { ...BONS, date_ag: `${AN}-06-01` }, SHA2)], cfgJur({ signes_pv: [signe(SHA, `${AN}-05-02`), signe(SHA2, `${AN}-06-02`)] }), /deux PV ou plus/],
+    ['jeu jur sans motif pv', [pvLu(NOM, BONS)], cfgJur({ motifs: {} }), /^affectation du résultat de N-1 : PV non lu$/]
+  ];
+  for (const [nom, lus, cfg, attendu] of cas) {
+    const { jur, texte } = raisonAff(lus, cfg);
+    assert.equal(jur.pv_affectation, null, nom); assert.match(texte, attendu, nom);
+    r = e38({ [A]: ap(texte), [B]: ok, [C]: ok, [D]: ok });
+    assert.equal(etat(r, A), 'bloquante', nom); assert.deepEqual(papiersDe(r, A), [], nom);
+  }
+  // jeu jur absent ; « non rangé » collé à une autre ligne dans la parenthèse
+  assert.equal(etat(e38({ [A]: ap(affectationN1({ an: AN, cfg: CFG_AFF, jur: null, ouverture: {} }).statut.raison), [B]: ok, [C]: ok, [D]: ok }), A), 'bloquante');
+  for (const t of ['affectation du résultat de N-1 : PV non lu (PV : PV approuvant les comptes de N-1 non rangé ; PV : x : aucun fait lu)', 'affectation du résultat de N-1 : PV non lu ()', 'affectation du résultat de N-1 : PV non lu (PV : PV approuvant les comptes de N-1 non rangé) x'])
+    assert.equal(etat(e38({ [A]: ap(t), [B]: ok, [C]: ok, [D]: ok }), A), 'bloquante', t);
+  // aucun motif ouvert : ni « .+ » ni « .* » (tout texte libre est borné par des classes sans « : » ni « ; »)
+  for (const p of LIASSE_ATTENTE.papiers) for (const m of p.motifs) assert.ok(!/(^|[^\\])\.[+*]/.test(m), `${p.id} : motif ouvert ${m}`);
+});
+
+/** réglage inventé du même type que celui d'une société réelle : un dépôt à terme et une avance en compte courant, chacun avec son alternative */
+const DAT = '5120099', CC = '4550099'; // inventé
+const CAP = { [DAT]: `dépôt à terme : sous-compte ${DAT} si retrait anticipé possible, 5080099 sinon ; convention du DAT non rangée`, [CC]: `avance en compte courant : ${CC} si la société en face est associée, 2670099 si participation ; convention non rangée` }; // inventé
+const CFG_REEL = { comptes: { b: '5120001' }, comptes_a_prouver: CAP, alternatives: { [DAT]: ['5080099'], [CC]: ['2670099'] } }; // inventé
+const journalReel = (/** @type {any[]} */ lignes = [], /** @type {any} */ balance = {}) => ({
+  balance: { '1013000': { debit: 0, credit: 300, solde: -300, statut: 'prouve' }, '5120001': { debit: 100, credit: 0, solde: 100, statut: 'prouve' }, // inventé
+    [DAT]: { debit: 100, credit: 0, solde: 100, statut: 'a-prouver', raison: CAP[DAT] }, [CC]: { debit: 100, credit: 0, solde: 100, statut: 'a-prouver', raison: CAP[CC] }, ...balance }, // raison posée comme journal-entite.js (comptes_a_prouver)
+  statuts: [], ecritures: lignes.map((y) => ({ num: y.num, source: y.source, lignes: [{ compte: y.compte, statut: 'a-prouver' }] })),
+  controles: { ok: true, a_prouver: lignes, soldes_banque: [{ compte: 'b', date: `${AN}-12-31`, egal: true }] }
+});
+/** cases du compte lui-même (« compte <n> à prouver » + contexte + papier) et de l'alternative (contexte + papier) */
+const casesDe = (/** @type {any} */ r, /** @type {string} */ n) => {
+  const propre = [], alt = [];
+  for (const [id, x] of Object.entries(/** @type {Record<string, any>} */ (r.cases))) {
+    if (x.statut !== 'a-prouver') continue;
+    const s = decouperRaison(x.raison) || [];
+    const reste = s.filter((y) => y !== `compte ${n} à prouver` && !y.startsWith(`compte ${n} : `) && !/^convention (du DAT )?non rangée$/.test(y));
+    if (reste.length || !s.some((y) => y.startsWith(`compte ${n} : `))) continue;
+    (s.includes(`compte ${n} à prouver`) ? propre : alt).push(id);
+  }
+  return { propre, alt };
+};
+
+test('c2c-20 (M-a) : réglage réaliste (DAT + compte courant) : la case du compte en attente comme celle de l\'alternative', () => {
+  const variantes = /** @type {[string, any][]} */ ([
+    ['raison de config seule (balance)', journalReel()],
+    ['jambes de reprise-n1-2 (raison de config sans « compte <n> : »)', journalReel([{ num: 'AN-1', source: 'ouv-1', compte: DAT, montant: 100, raison: CAP[DAT] }, { num: 'AN-2', source: 'ouv-2', compte: CC, montant: 100, raison: CAP[CC] }])] // inventé
+  ]);
+  for (const [nom, journal] of variantes) {
+    const r = casesEntite({ an: AN, cfg: CFG_REEL, journal, liasse: null, regles: LIASSE_IS });
+    for (const [n, pid] of [[DAT, 'P-CONV-DAT'], [CC, 'P-CONV-CC']]) {
+      const { propre, alt } = casesDe(r, n);
+      assert.ok(propre.length && alt.length, `${nom} ${n} : cases trouvées`);
+      for (const id of [...propre, ...alt]) { assert.equal(etat(r.compteur.etape38, id), 'attente', `${nom} ${n} ${id}`); assert.deepEqual(papiersDe(r.compteur.etape38, id), [pid]); }
+    }
+  }
+  // une jambe du compte hors liste suffit à bloquer ; la raison de config d'un compte ne vaut pas pour un autre compte
+  const bloque = casesEntite({ an: AN, cfg: CFG_REEL, journal: journalReel([{ num: 'OD-1', source: 's1', compte: DAT, montant: 1, raison: RAISONS_TIERS.ABSENT }]), liasse: null, regles: LIASSE_IS });
+  for (const id of casesDe(bloque, DAT).propre) assert.equal(etat(bloque.compteur.etape38, id), 'bloquante', id);
+  const autre = '4550098'; // inventé
+  const j = J([{ num: 'AN-3', source: 'ouv-3', compte: autre, montant: 1, raison: CAP[CC] }], [], { [autre]: { statut: 'a-prouver' } });
+  assert.equal(etat(e38({ [A]: ap(`compte ${autre} à prouver`), [B]: ok, [C]: ok, [D]: ok }, { journal: j, comptes_a_prouver: CAP }), A), 'bloquante', 'contexte d\'un autre compte');
+  // raison de config sans papier (contexte seul) : jamais en attente
+  const n = '4550097', cap = { [n]: 'avance en compte courant : classement selon la nature' }; // inventé
+  assert.equal(etat(e38({ [A]: ap(`compte ${n} à prouver`), [B]: ok, [C]: ok, [D]: ok }, { journal: J([], [], { [n]: { statut: 'a-prouver', raison: cap[n] } }), comptes_a_prouver: cap }), A), 'bloquante');
+  // raison de balance absente du réglage : jugée comme texte (hors liste = bloquante)
+  assert.equal(etat(e38({ [A]: ap(`compte ${n} à prouver`), [B]: ok, [C]: ok, [D]: ok }, { journal: J([], [], { [n]: { statut: 'a-prouver', raison: 'autre chose ; convention non rangée' } }), comptes_a_prouver: {} }), A), 'bloquante');
+});
+
+test('c2c-21 (FAIBLE) : case citée hors liste commune = bloquante ; statut de la jambe regardé', () => {
+  const hors = '2033-A|999'; // absente de L
+  assert.equal(etat(e38({ [A]: ap(`dépend de ${hors} à prouver`), [B]: ok, [C]: ok, [D]: ok, [hors]: ap('convention non rangée') }), A), 'bloquante');
+  const n = '4550001', L1 = { num: 'OD-1', source: 's1', compte: n, montant: 1, raison: RAISONS_TIERS.COUVERTURE }; // inventé
+  const avec = (/** @type {any[]} */ ecritures) => etat(e38({ [A]: ap(`compte ${n} à prouver`), [B]: ok, [C]: ok, [D]: ok }, { journal: { balance: { [n]: { statut: 'a-prouver' } }, statuts: [], ecritures, controles: { ok: true, a_prouver: [L1] } } }), A);
+  assert.equal(avec([{ num: 'OD-1', source: 's1', lignes: [{ compte: n, statut: 'a-prouver' }] }]), 'attente');
+  for (const st of ['ecart', 'illisible', 'erreur-cabinet', 'repris-n-1', undefined]) assert.equal(avec([{ num: 'OD-1', source: 's1', lignes: [{ compte: n, statut: st }] }]), 'bloquante', String(st));
+  assert.equal(avec([]), 'bloquante', 'jambe introuvable dans les écritures');
 });
