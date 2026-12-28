@@ -153,9 +153,28 @@ test('C1-AN-14 (b′) : perte avec écriture de détermination au 129 : écart 0
 test('C1-AN-15 (b′) : sans écriture de détermination (12x seulement repris du bilan) ou sans aucun 12x : rien à comparer, « sans-objet »', () => {
   // 120 ancien à l'ouverture de N-1 (écriture AN sans classe 6 ni 7) : pas une écriture de détermination
   const ancien = [...EXO, fd('AN', '1', '120000', 0, 5000), fd('AN', '1', '512000', 5000, 0)]; // inventé
-  assert.deepEqual(vue(controleResultatN1(ancien)), [false, 60000, null, null, null, 'sans-objet']); // inventé
-  assert.deepEqual(vue(controleResultatN1(EXO)), [false, 60000, null, null, null, 'sans-objet']); // inventé
-  assert.deepEqual(vue(controleResultatN1([])), [false, 0, null, null, null, 'sans-objet']);
+  // relecture FAIBLE : rien à comparer = aucun résultat calculé rendu (null, jamais un 0 ou un Σ7 − Σ6 qui pourrait être affiché)
+  assert.deepEqual(vue(controleResultatN1(ancien)), [false, null, null, null, null, 'sans-objet']);
+  assert.deepEqual(vue(controleResultatN1(EXO)), [false, null, null, null, null, 'sans-objet']);
+  assert.deepEqual(vue(controleResultatN1([])), [false, null, null, null, null, 'sans-objet']);
+  // affectation du résultat (12x contre 10x/11x/457, sans 6 ni 7) : pas une clôture, toujours « sans-objet »
+  const affecte = [...EXO, fd('OD', '5', '120000', 5000, 0), fd('OD', '5', '106800', 0, 5000)]; // inventé
+  assert.deepEqual(vue(controleResultatN1(affecte)), [false, null, null, null, null, 'sans-objet']);
+});
+
+test('C1-AN-15b (b′, relecture MOYEN 2) : clôture en deux temps (6 et 7 soldés contre un 89x, puis 89x contre 12x) : détermination non repérée, « à prouver », aucun résultat calculé', () => {
+  const deuxTemps = (/** @type {number} */ r12) => [...EXO, fd('CL', '9', '706000', 90000, 0), fd('CL', '9', '613200', 0, 30000), fd('CL', '9', '891000', 0, 60000), // inventé
+    fd('CL', '10', '891000', 60000, 0), fd('CL', '10', '120000', 0, r12), ...(r12 !== 60000 ? [fd('CL', '10', '108000', 0, 60000 - r12)] : [])]; // inventé
+  for (const r12 of [60000, 55000]) { // inventé : 120 juste, puis 120 faux
+    const k = controleResultatN1(deuxTemps(r12));
+    assert.deepEqual(vue(k), [false, null, null, null, null, 'a-prouver'], String(r12));
+    assert.match(k.raison, /écriture de détermination non repérée \(clôture en deux temps\)/);
+  }
+  // 6 et 7 soldés sans 89x (autre compte de passage) : Σ7 − Σ6 = 0 avec un 12x mouvementé hors à-nouveau : « à prouver », jamais « sans-objet »
+  const autre = [...EXO, fd('CL', '9', '706000', 90000, 0), fd('CL', '9', '613200', 0, 30000), fd('CL', '9', '471000', 0, 60000), fd('CL', '10', '471000', 60000, 0), fd('CL', '10', '120000', 0, 55000), fd('CL', '10', '108000', 0, 5000)]; // inventé
+  const a = controleResultatN1(autre);
+  assert.deepEqual(vue(a), [false, null, null, null, null, 'a-prouver']);
+  assert.match(a.raison, /clôture en deux temps/);
 });
 
 test('C1-AN-16 (b′) : compte 6 ou 7 « à prouver », montant illisible ou ligne 12x sans n° d\'écriture : contrôle « à prouver » avec sa raison', () => {

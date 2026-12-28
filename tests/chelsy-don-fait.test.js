@@ -518,11 +518,19 @@ test('chelsy-c1 date de pièce 2 (pièges) : don « à prouver », date illisibl
   assert.ok(f.erreurs['date-piece-lecture-ia'] >= 2, JSON.stringify(f.erreurs));
 });
 
-test('chelsy-c1 date de pièce 3 : don prouvé puis repassé « à prouver » par la banque (débit de N non relié) : la pièce (reçu) reste lue, date de pièce gardée, aucune pièce manquante inventée', () => {
+test('chelsy-c1 date de pièce 3 : don prouvé puis repassé « à prouver » par la banque (débit de N non relié) : comme tout don « à prouver » (fiche, cas réel 2), aucune pieceDate et la pièce bancaire qui manque est portée par l\'écriture et listée', () => {
   const r = run({ cfg: { ...CFG(), reglements: undefined }, classement: CL([lc('c1', `${AN}-12-28`, -M, '28.12 Chèque 0000001')]), suivants: [] }); // inventé
   const o = odDon(r);
   assert.equal(st(r).cas, 'banque-autre-piece');
   assert.ok(o.length === 1 && o[0].lignes.every((/** @type {any} */ y) => y.statut === 'a-prouver'));
-  assert.equal(o[0].pieceDate, VAL().date_versement);
-  assert.equal(formeDon(r).erreurs['date-piece-non-rangee'], undefined);
+  assert.equal(o[0].pieceDate ?? null, null);
+  assert.deepEqual(o[0].pieceManque, st(r).piece_manque);
+  assert.equal(o[0].pieceManque.cas, 'banque-autre-piece');
+  const f = formeDon(r);
+  assert.equal(f.dits['date-piece-lue'] || 0, 0, JSON.stringify(f.dits));
+  // forme : comme les autres dons « à prouver », date de pièce non rangée (le cas n'est pas dans la liste fermée de forme-fec) ; jamais une date gardée
+  assert.ok(f.erreurs['date-piece-non-rangee'] >= 2, JSON.stringify(f.erreurs));
+  assert.equal(f.alertes['piece-manque-et-date'], undefined);
+  // le papier qui manque est listé : sur l'écriture et dans l'entrée des statuts
+  assert.equal(st(r).piece_manque.papier, 'copie ou talon du chèque (bénéficiaire) reliant le débit au don');
 });

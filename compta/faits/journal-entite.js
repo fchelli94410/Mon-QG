@@ -25,7 +25,7 @@ import { QUOI_CCA, reprisesCca, RAISON_CCA, RAISON_CCA_FEC } from './cca-ouvertu
 import { jugerRepriseN1, REPRIS } from '../preuves/reprise-n1.js'; // lot reprise-n1-2
 import { RESULTAT_ENTITE } from '../preuves/ouverture-entite.js';
 import { preuveTiers, SUIVIS_CONFIG } from './notaire-tiers.js'; // lot chelsy-notaire-tiers-2
-import { donParFait, entreeSansFait, RAISONS_DON } from './don-fait.js'; // lot chelsy-don-fait
+import { donParFait, entreeSansFait, RAISONS_DON, PAPIERS_DON } from './don-fait.js'; // lot chelsy-don-fait
 import { classerComptesSci, passagesSci } from './compte-sci.js'; // lot chelsy-sci-compte-2
 const req = createRequire(import.meta.url);
 const REGLES_LIASSE = req('../../config/liasse_is.json');
@@ -1031,7 +1031,11 @@ function finirDon(j, st, d) {
     y.aux = null; y.auxLib = null;
   }
   for (const y of x.lignes) Object.assign(y, { statut: 'a-prouver', raison: RAISONS_DON.AUTRE, preuve: null });
-  Object.assign(st, { statut: 'a-prouver', raison: RAISONS_DON.AUTRE, cas: 'banque-autre-piece', piece_manque: { cas: 'banque-autre-piece', papier: 'copie ou talon du chèque (bénéficiaire) reliant le débit au don' } });
+  // lot chelsy-c1 (fiche, cas réel 2) : don « à prouver » = aucune date de pièce, la pièce bancaire qui manque est portée par l'écriture
+  const manque = { cas: 'banque-autre-piece', papier: PAPIERS_DON['banque-autre-piece'] };
+  delete x.pieceDate;
+  Object.assign(x, { statut: 'a-prouver', raison: RAISONS_DON.AUTRE, pieceManque: { ...manque } });
+  Object.assign(st, { statut: 'a-prouver', raison: RAISONS_DON.AUTRE, cas: 'banque-autre-piece', piece_manque: { ...manque } });
   recompter(j);
 }
 

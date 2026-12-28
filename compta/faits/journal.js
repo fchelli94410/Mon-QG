@@ -200,7 +200,9 @@ export function aNouveauxDuFec(faits) {
  * de détermination du résultat, égal au solde 12x de cette écriture. Écriture de détermination = écriture (journal + n° d'écriture) qui porte
  * une ligne 12x ET une ligne de classe 6 ou 7 (un 12x seulement repris du bilan ou affecté n'en est pas une). Lecture seule : aucun montant
  * des à-nouveaux n'en dépend, jamais bloquant. Statut : « prouve » (égal), « a-prouver » (écart, compte 6/7 à prouver, montant illisible,
- * ligne 12x sans n° d'écriture, raison de l'appelant), « sans-objet » (aucune écriture de détermination : résultat Σ7 − Σ6 d'aNouveauxDuFec).
+ * ligne 12x sans n° d'écriture, raison de l'appelant ; clôture en deux temps : 12x dans une écriture qui touche un 89x, ou 6 et 7 soldés avec
+ * un 12x, sans écriture 12x + 6/7, resultat_calcule null), « sans-objet » (aucune écriture de détermination ni 12x de clôture : résultat
+ * Σ7 − Σ6 d'aNouveauxDuFec ; resultat_calcule null).
  * @param {{ compte_fec: string, journal_fec?: string | null, champs: { debit: number, credit: number, ecriture_num?: string | null } }[]} faits
  * @param {{ aProuver?: string[], reprise?: Record<string, string>, douteux?: string[] }} [o] aProuver : comptes « à prouver » (numéro du FEC ou
  *   numéro repris de l'appli) ; reprise : FEC → appli ; douteux : raisons de l'appelant qui rendent le résultat de N-1 « à prouver »
@@ -209,10 +211,13 @@ export function controleResultatN1(faits, o = {}) {
   const ap = new Set((o.aProuver || []).map(String)), rep = o.reprise || {};
   /** @type {string[]} */ const raisons = [...(o.douteux || [])];
   const cle = (/** @type {any} */ f) => (f.champs && f.champs.ecriture_num ? `${f.journal_fec || ''}|${f.champs.ecriture_num}` : null);
-  const avec12 = new Set(), avec67 = new Set();
-  let sansNum = false;
+  const avec12 = new Set(), avec67 = new Set(), horsBilan = new Set();
+  let sansNum = false, lignes67 = false;
   for (const f of faits) {
     const c = String(f.compte_fec || ''), k = cle(f);
+    if (/^[67]/.test(c)) lignes67 = true;
+    // relecture MOYEN 2 : écriture qui touche un compte hors des classes 1 à 5 autre que 6 ou 7 (ex. 89x de clôture)
+    if (k !== null && !/^[1-7]/.test(c)) horsBilan.add(k);
     if (!/^(12|[67])/.test(c)) continue;
     if (k === null) { if (/^12/.test(c)) sansNum = true; continue; }
     (/^12/.test(c) ? avec12 : avec67).add(k);
@@ -233,11 +238,17 @@ export function controleResultatN1(faits, o = {}) {
   if (illisible) raisons.push('montant illisible sur une ligne 12x, 6 ou 7 du FEC de l\'exercice précédent');
   for (const c of [...douteux].sort()) raisons.push(`compte ${c} à prouver`);
   const determination = det.size > 0;
+  // relecture MOYEN 2 : clôture en deux temps (6 et 7 soldés contre un compte de passage, 89x ou autre, puis ce compte contre 12x) :
+  // aucune écriture 12x + 6/7, mais un 12x dans une écriture qui touche un 89x, ou 6 et 7 soldés (Σ7 − Σ6 = 0) avec un 12x mouvementé
+  const deuxTemps = !determination && avec12.size > 0 && ([...avec12].some((k) => horsBilan.has(k)) || (lignes67 && !illisible && calcule === 0));
+  if (deuxTemps) raisons.push('écriture de détermination non repérée (clôture en deux temps)');
   const ecart = determination && !illisible ? calcule - lu : null;
   if (ecart) raisons.push(`Σ7 − Σ6 hors écriture de détermination différent du 12x lu (écart ${ecart} centimes)`);
+  const statut = raisons.length ? 'a-prouver' : determination ? 'prouve' : 'sans-objet';
   return {
-    determination, ecritures: [...det].sort(), resultat_calcule: illisible ? null : calcule, resultat_lu: determination && !illisible ? lu : null,
+    // relecture FAIBLE : « sans-objet » ou clôture en deux temps : aucun résultat calculé rendu (null, jamais un 0 trompeur)
+    determination, ecritures: [...det].sort(), resultat_calcule: illisible || deuxTemps || statut === 'sans-objet' ? null : calcule, resultat_lu: determination && !illisible ? lu : null,
     ecart, egal: ecart === null ? null : ecart === 0,
-    statut: raisons.length ? 'a-prouver' : determination ? 'prouve' : 'sans-objet', raison: raisons.length ? raisons.join(' ; ') : null
+    statut, raison: raisons.length ? raisons.join(' ; ') : null
   };
 }
