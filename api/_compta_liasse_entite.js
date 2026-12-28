@@ -107,6 +107,8 @@ export async function chercherLiasseEntite(an, entite, a, q, faits, cfgE = undef
     const l = x ? { case: id, formulaire: lc.formulaire, code: lc.case, libelle: lc.libelle, type_valeur: type, appli: x.appli, cabinet: x.imprime, unite: type === 'montant' ? 'euros arrondis' : type, statut: x.statut, raison: x.raison, cause: x.cause ?? null, juge: x.juge }
       : { case: id, formulaire: lc.formulaire, code: lc.case, libelle: lc.libelle, type_valeur: type, appli: null, cabinet: null, unite: type === 'montant' ? 'euros arrondis' : type, statut: null, raison: 'case absente du jeu (liste commune changée depuis le calcul) : relancer le robot', cause: null, juge: null };
     if (x && rjs.length > 1) Object.assign(l, { raison_juge: x.raison_juge });
+    // lot FCI-34-ecart-2 : comparaison calculé / imprimé / écart (centimes) recopiée du jeu, jamais recalculée ; absente d'un jeu d'une ancienne version
+    if (x && x.comparaison && typeof x.comparaison === 'object') { const k = x.comparaison; Object.assign(l, { calcule: k.calcule ?? null, imprime_centimes: k.imprime ?? null, ecart: k.ecart ?? null, raison_ecart: k.raison ?? null, partiel: k.partiel === true, aucune_ligne: k.aucune_ligne === true, calcule_repris: k.repris === true }); }
     // lot FCI-repris-depose-1 : montant de la plaquette repris à part, seulement avec le réglage liasse_repris
     if (repris) Object.assign(l, { repris_depose: !x ? { euros: null, repris_raison: 'case absente du jeu' } : !aJour ? { euros: null, repris_raison: 'jeu périmé : relancer le robot « Journal de banque »' } : x.repris_depose || { euros: null, repris_raison: 'champ absent : relancer le robot « Journal de banque »' } });
     return aJour ? l : { ...l, perime: true };

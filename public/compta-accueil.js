@@ -383,10 +383,35 @@
     // valeur de l'appli telle que lue : euros arrondis pour un montant, sinon la valeur seule (nombre, coche, date)
     const valeur = (x) => (x.type_valeur && x.type_valeur !== 'montant' ? (x.appli === null || x.appli === undefined ? 'valeur non calculée' : ui.esc(String(x.appli)))
       : (typeof x.appli === 'number' ? ui.esc(ui.eur(x.appli)) : 'montant non calculé'));
+    // lot FCI-34-ecart-2 : une seule phrase par situation (calculé, imprimé, écart en centimes lus de la réponse) à la place de la valeur ;
+    // jamais « écart 0 € » pour un écart absent, jamais « calculé 0 € » sans ligne ; raison de la case non redite si l'écart la dit déjà
+    const ent = (v) => typeof v === 'number' && Number.isInteger(v);
+    const eurE = (c) => ui.esc(eurC(c));
+    const ecartTxt = (c) => `écart ${c > 0 ? '+' : c < 0 ? '−' : ''}${ui.esc(ui.eur(Math.abs(c) / 100))}`;
+    const comparaison = (x) => {
+      if (x.type_valeur && x.type_valeur !== 'montant') return { texte: valeur(x) };
+      const champs = ['calcule', 'imprime_centimes', 'ecart'];
+      if (!champs.every((k) => k in x && (x[k] === null || ent(x[k])))) return { texte: `${valeur(x)} · écart non lu` };
+      const imp = ent(x.imprime_centimes) ? `imprimé ${eurE(x.imprime_centimes)}` : null;
+      if (x.aucune_ligne === true) return { texte: ['aucune ligne de l\'appli', imp, 'écart non calculé (case à prouver)'].filter(Boolean).join(' · ') };
+      if (!ent(x.calcule)) return { texte: imp ? `montant non calculé · ${imp} · écart non calculé` : 'pas de comparaison' };
+      const calc = `${x.calcule_repris === true ? 'repris' : 'calculé'} ${eurE(x.calcule)}${x.partiel === true ? ' (lignes connues)' : ''}`;
+      if (!imp) {
+        const r = String(x.raison_ecart || ''), q = x.etat === 'juste' ? '' : String(x.raison || '');
+        if (!r || (q && q.includes(r))) return { texte: `${calc} · écart non calculé` }; // raison déjà dite par la raison de la case
+        if (q && r.includes(q)) return { texte: `${calc} · écart non calculé : ${ui.esc(r)}`, dejaDit: true };
+        const i = r.indexOf(' : '), tete = i > 0 ? r.slice(0, i) : r, queue = i > 0 ? r.slice(i + 3) : '';
+        return { texte: `${calc} · écart non calculé : ${ui.esc(queue && q.includes(queue) ? tete : r)}` }; // fin de la raison déjà dans la raison de la case : dite une fois
+
+      }
+      return { texte: ent(x.ecart) ? `${calc} · ${imp} · ${ecartTxt(x.ecart)}` : `${calc} · ${imp} · écart non lu` };
+    };
     const TAG = { juste: ['tagg', 'juste'], calcul: ['tagv', 'sans banque par nature'], 'a-prouver': ['tago', 'à prouver'] };
     const caseH = (x) => {
       const t = TAG[x.etat] || TAG['a-prouver'], ne = Number.isInteger(x.n_ecritures) ? x.n_ecritures : 0;
-      const sous = `${valeur(x)} · ${x.etat === 'juste' ? `${ne} écriture${ne > 1 ? 's' : ''}` : ui.esc(x.raison || '')}`;
+      const fin = x.etat === 'juste' ? `${ne} écriture${ne > 1 ? 's' : ''}` : ui.esc(x.raison || '');
+      const cmp = comparaison(x);
+      const sous = cmp.dejaDit ? cmp.texte : `${cmp.texte} · ${fin}`;
       const tete2 = `<span class="cp-c"><span class="cp-n">${ui.esc(x.formulaire)} ${ui.esc(x.code)} · ${ui.esc(x.libelle || '')}</span><span class="s">${sous}</span></span><span class="${t[0]}">${t[1]}</span>`;
       if (!ne) return `<div class="cp-r">${tete2}</div>`;
       const k2 = `${c.entite}|${c.an_liasse}|${x.case}`; // case ouverte gardée par société et année seulement
