@@ -1,0 +1,1235 @@
+{
+ "lmnp_json": {
+  "code": null,
+  "version": "grand-livre-1",
+  "an": 2031,
+  "maj": "2032-01-05T10:00:00Z",
+  "statut": "brouillon",
+  "complet": false,
+  "reserves": [
+   {
+    "code": "validation-dans-un-autre-lot"
+   },
+   {
+    "code": "plateformes-incompletes",
+    "nombre": 2
+   }
+  ],
+  "comptes": [
+   {
+    "compte": "108000",
+    "intitule": "COMPTE DE L'EXPLOITANT",
+    "debit": 70000,
+    "credit": 9000,
+    "solde": 61000,
+    "a_prouver": 0,
+    "lignes": [
+     {
+      "date": "2031-01-01",
+      "journal": "AN",
+      "num": "AN-000001",
+      "origine": "à-nouveau",
+      "reference": "AN2031",
+      "libelle": "À-nouveaux",
+      "tiers": null,
+      "debit": 70000,
+      "credit": 0,
+      "solde": 70000,
+      "statut": "prouvé",
+      "raison": null
+     },
+     {
+      "date": "2031-01-01",
+      "journal": "AA",
+      "num": "AA-000001",
+      "origine": "écriture de l’appli",
+      "reference": "passage",
+      "libelle": "passage",
+      "tiers": null,
+      "debit": 0,
+      "credit": 9000,
+      "solde": 61000,
+      "statut": "prouvé",
+      "raison": null
+     }
+    ]
+   },
+   {
+    "compte": "164120",
+    "intitule": "Emprunts auprès des établissements de crédit",
+    "debit": 10000,
+    "credit": 70000,
+    "solde": -60000,
+    "a_prouver": 0,
+    "lignes": [
+     {
+      "date": "2031-01-01",
+      "journal": "AN",
+      "num": "AN-000001",
+      "origine": "à-nouveau",
+      "reference": "AN2031",
+      "libelle": "À-nouveaux",
+      "tiers": null,
+      "debit": 0,
+      "credit": 70000,
+      "solde": -70000,
+      "statut": "prouvé",
+      "raison": null
+     },
+     {
+      "date": "2031-03-02",
+      "journal": "OD",
+      "num": "OD-000001",
+      "origine": "écriture de l’appli",
+      "reference": "partage",
+      "libelle": "partage",
+      "tiers": "Prêt un",
+      "debit": 6000,
+      "credit": 0,
+      "solde": -64000,
+      "statut": "prouvé",
+      "raison": null
+     },
+     {
+      "date": "2031-03-02",
+      "journal": "OD",
+      "num": "OD-000001",
+      "origine": "écriture de l’appli",
+      "reference": "partage",
+      "libelle": "partage",
+      "tiers": "Prêt deux",
+      "debit": 4000,
+      "credit": 0,
+      "solde": -60000,
+      "statut": "prouvé",
+      "raison": null
+     }
+    ]
+   },
+   {
+    "compte": "471000",
+    "intitule": "Comptes d'attente",
+    "debit": 15000,
+    "credit": 15000,
+    "solde": 0,
+    "a_prouver": 1,
+    "lignes": [
+     {
+      "date": "2031-03-02",
+      "journal": "BQ1",
+      "num": "BQ1-000002",
+      "origine": "ligne de relevé",
+      "reference": "r|2",
+      "libelle": "=SOMME(A1) ; \"carte\"\nsuite",
+      "tiers": null,
+      "debit": 15000,
+      "credit": 0,
+      "solde": 15000,
+      "statut": "à prouver",
+      "raison": "aucune pièce reliée"
+     },
+     {
+      "date": "2031-03-02",
+      "journal": "OD",
+      "num": "OD-000001",
+      "origine": "écriture de l’appli",
+      "reference": "partage",
+      "libelle": "partage",
+      "tiers": null,
+      "debit": 0,
+      "credit": 10000,
+      "solde": 5000,
+      "statut": "prouvé",
+      "raison": null
+     },
+     {
+      "date": "2031-12-31",
+      "journal": "OD",
+      "num": "OD-000002",
+      "origine": "écriture de l’appli",
+      "reference": "solde",
+      "libelle": "solde",
+      "tiers": null,
+      "debit": 0,
+      "credit": 5000,
+      "solde": 0,
+      "statut": "prouvé",
+      "raison": null
+     }
+    ]
+   },
+   {
+    "compte": "512010",
+    "intitule": "Banque BRED",
+    "debit": 49000,
+    "credit": 15000,
+    "solde": 34000,
+    "a_prouver": 0,
+    "lignes": [
+     {
+      "date": "2031-01-01",
+      "journal": "AA",
+      "num": "AA-000001",
+      "origine": "écriture de l’appli",
+      "reference": "passage",
+      "libelle": "passage",
+      "tiers": null,
+      "debit": 9000,
+      "credit": 0,
+      "solde": 9000,
+      "statut": "prouvé",
+      "raison": null
+     },
+     {
+      "date": "2031-03-02",
+      "journal": "BQ1",
+      "num": "BQ1-000001",
+      "origine": "ligne de relevé",
+      "reference": "r|1",
+      "libelle": "LOYER",
+      "tiers": null,
+      "debit": 40000,
+      "credit": 0,
+      "solde": 49000,
+      "statut": "prouvé",
+      "raison": null
+     },
+     {
+      "date": "2031-03-02",
+      "journal": "BQ1",
+      "num": "BQ1-000002",
+      "origine": "ligne de relevé",
+      "reference": "r|2",
+      "libelle": "=SOMME(A1) ; \"carte\"\nsuite",
+      "tiers": null,
+      "debit": 0,
+      "credit": 15000,
+      "solde": 34000,
+      "statut": "prouvé",
+      "raison": null
+     }
+    ]
+   },
+   {
+    "compte": "706100",
+    "intitule": "LOYERS ARLES",
+    "debit": 0,
+    "credit": 40000,
+    "solde": -40000,
+    "a_prouver": 0,
+    "lignes": [
+     {
+      "date": "2031-03-02",
+      "journal": "BQ1",
+      "num": "BQ1-000001",
+      "origine": "ligne de relevé",
+      "reference": "r|1",
+      "libelle": "LOYER",
+      "tiers": null,
+      "debit": 0,
+      "credit": 40000,
+      "solde": -40000,
+      "statut": "prouvé",
+      "raison": null
+     }
+    ]
+   },
+   {
+    "compte": "999000",
+    "intitule": null,
+    "debit": 5000,
+    "credit": 0,
+    "solde": 5000,
+    "a_prouver": 0,
+    "lignes": [
+     {
+      "date": "2031-12-31",
+      "journal": "OD",
+      "num": "OD-000002",
+      "origine": "écriture de l’appli",
+      "reference": "solde",
+      "libelle": "solde",
+      "tiers": null,
+      "debit": 5000,
+      "credit": 0,
+      "solde": 5000,
+      "statut": "prouvé",
+      "raison": null
+     }
+    ]
+   }
+  ],
+  "total": {
+   "debit": 149000,
+   "credit": 149000
+  },
+  "lignes": 13,
+  "a_prouver": 1,
+  "limites": [
+   "La référence est celle du journal : elle ne prouve pas qu’une pièce existe.",
+   "Changés après la date du calcul, ceux-ci ne sont pas vus : à-nouveaux, journal de banque, tableaux de prêt, plateformes, gérants, conciergerie, autre profil, pièces, réglages de TVA et de taxe de séjour."
+  ],
+  "sans_intitule": [
+   "999000"
+  ],
+  "ecritures": 6,
+  "ecritures_refusees": 0
+ },
+ "lmnp_csv": "﻿Grand livre de contrôle 2031, brouillon\r\nJournal calculé le;2032-01-05T10:00:00Z\r\nLimite;La référence est celle du journal : elle ne prouve pas qu’une pièce existe.\r\nLimite;Changés après la date du calcul, ceux-ci ne sont pas vus : à-nouveaux, journal de banque, tableaux de prêt, plateformes, gérants, conciergerie, autre profil, pièces, réglages de TVA et de taxe de séjour.\r\nRéserves ouvertes;validation-dans-un-autre-lot, plateformes-incompletes (2)\r\nLignes à prouver;1\r\nÉcritures refusées, absentes d’ici;0\r\n\r\nCompte;Intitulé;Date;Journal;Écriture;Origine;Référence;Libellé;Tiers;Débit;Crédit;Solde;Statut;Raison\r\n108000;COMPTE DE L'EXPLOITANT;01/01/2031;AN;AN-000001;à-nouveau;AN2031;À-nouveaux;;700,00;0,00;700,00;prouvé;\r\n108000;COMPTE DE L'EXPLOITANT;01/01/2031;AA;AA-000001;écriture de l’appli;passage;passage;;0,00;90,00;610,00;prouvé;\r\n108000;Total COMPTE DE L'EXPLOITANT;;;;;;;;700,00;90,00;610,00;prouvé;\r\n164120;Emprunts auprès des établissements de crédit;01/01/2031;AN;AN-000001;à-nouveau;AN2031;À-nouveaux;;0,00;700,00;-700,00;prouvé;\r\n164120;Emprunts auprès des établissements de crédit;02/03/2031;OD;OD-000001;écriture de l’appli;partage;partage;Prêt un;60,00;0,00;-640,00;prouvé;\r\n164120;Emprunts auprès des établissements de crédit;02/03/2031;OD;OD-000001;écriture de l’appli;partage;partage;Prêt deux;40,00;0,00;-600,00;prouvé;\r\n164120;Total Emprunts auprès des établissements de crédit;;;;;;;;100,00;700,00;-600,00;prouvé;\r\n471000;Comptes d'attente;02/03/2031;BQ1;BQ1-000002;ligne de relevé;r|2;\"'=SOMME(A1) ; \"\"carte\"\" suite\";;150,00;0,00;150,00;à prouver;aucune pièce reliée\r\n471000;Comptes d'attente;02/03/2031;OD;OD-000001;écriture de l’appli;partage;partage;;0,00;100,00;50,00;prouvé;\r\n471000;Comptes d'attente;31/12/2031;OD;OD-000002;écriture de l’appli;solde;solde;;0,00;50,00;0,00;prouvé;\r\n471000;Total Comptes d'attente;;;;;;;;150,00;150,00;0,00;1 à prouver;\r\n512010;Banque BRED;01/01/2031;AA;AA-000001;écriture de l’appli;passage;passage;;90,00;0,00;90,00;prouvé;\r\n512010;Banque BRED;02/03/2031;BQ1;BQ1-000001;ligne de relevé;r|1;LOYER;;400,00;0,00;490,00;prouvé;\r\n512010;Banque BRED;02/03/2031;BQ1;BQ1-000002;ligne de relevé;r|2;\"'=SOMME(A1) ; \"\"carte\"\" suite\";;0,00;150,00;340,00;prouvé;\r\n512010;Total Banque BRED;;;;;;;;490,00;150,00;340,00;prouvé;\r\n706100;LOYERS ARLES;02/03/2031;BQ1;BQ1-000001;ligne de relevé;r|1;LOYER;;0,00;400,00;-400,00;prouvé;\r\n706100;Total LOYERS ARLES;;;;;;;;0,00;400,00;-400,00;prouvé;\r\n999000;;31/12/2031;OD;OD-000002;écriture de l’appli;solde;solde;;50,00;0,00;50,00;prouvé;\r\n999000;Total 999000;;;;;;;;50,00;0,00;50,00;prouvé;\r\n",
+ "journal_lmnp": {
+  "version": "journal-1",
+  "an": 2031,
+  "ecritures": [
+   {
+    "journal": "AN",
+    "journalLib": "À-nouveaux",
+    "date": "2031-01-01",
+    "piece": "AN2031",
+    "lib": "À-nouveaux",
+    "source": "ouverture-2031",
+    "origine": "ouverture",
+    "lignes": [
+     {
+      "compte": "164120",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 70000,
+      "statut": "prouve",
+      "raison": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 70000,
+      "credit": 0,
+      "statut": "prouve",
+      "raison": null
+     }
+    ],
+    "num": "AN-000001"
+   },
+   {
+    "journal": "AA",
+    "journalLib": "AA",
+    "date": "2031-01-01",
+    "piece": "passage",
+    "pieceDate": null,
+    "lib": "passage",
+    "source": "passage",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "512010",
+      "aux": null,
+      "auxLib": null,
+      "debit": 9000,
+      "credit": 0,
+      "statut": "prouve",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 9000,
+      "statut": "prouve",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "AA-000001"
+   },
+   {
+    "journal": "BQ1",
+    "journalLib": "Banque",
+    "date": "2031-03-02",
+    "piece": "r|1",
+    "lib": "LOYER",
+    "source": "r|1",
+    "origine": "banque",
+    "lignes": [
+     {
+      "compte": "512010",
+      "aux": null,
+      "auxLib": null,
+      "debit": 40000,
+      "credit": 0,
+      "statut": "prouve",
+      "raison": null
+     },
+     {
+      "compte": "706100",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 40000,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "BQ1-000001"
+   },
+   {
+    "journal": "BQ1",
+    "journalLib": "Banque",
+    "date": "2031-03-02",
+    "piece": "r|2",
+    "lib": "=SOMME(A1) ; \"carte\"\nsuite",
+    "source": "r|2",
+    "origine": "banque",
+    "lignes": [
+     {
+      "compte": "512010",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 15000,
+      "statut": "prouve",
+      "raison": null
+     },
+     {
+      "compte": "471000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 15000,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "aucune pièce reliée",
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "BQ1-000002"
+   },
+   {
+    "journal": "OD",
+    "journalLib": "OD",
+    "date": "2031-03-02",
+    "piece": "partage",
+    "pieceDate": null,
+    "lib": "partage",
+    "source": "partage",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "164120",
+      "aux": "P1",
+      "auxLib": "Prêt un",
+      "debit": 6000,
+      "credit": 0,
+      "statut": "prouve",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164120",
+      "aux": "P2",
+      "auxLib": "Prêt deux",
+      "debit": 4000,
+      "credit": 0,
+      "statut": "prouve",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "471000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 10000,
+      "statut": "prouve",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "OD-000001"
+   },
+   {
+    "journal": "OD",
+    "journalLib": "OD",
+    "date": "2031-12-31",
+    "piece": "solde",
+    "pieceDate": null,
+    "lib": "solde",
+    "source": "solde",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "471000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 5000,
+      "statut": "prouve",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "999000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 5000,
+      "credit": 0,
+      "statut": "prouve",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "OD-000002"
+   }
+  ],
+  "balance": {
+   "108000": {
+    "debit": 70000,
+    "credit": 9000,
+    "solde": 61000,
+    "statut": "prouve",
+    "a_prouver": 0
+   },
+   "164120": {
+    "debit": 10000,
+    "credit": 70000,
+    "solde": -60000,
+    "statut": "prouve",
+    "a_prouver": 0
+   },
+   "471000": {
+    "debit": 15000,
+    "credit": 15000,
+    "solde": 0,
+    "statut": "a-prouver",
+    "a_prouver": 1
+   },
+   "512010": {
+    "debit": 49000,
+    "credit": 15000,
+    "solde": 34000,
+    "statut": "prouve",
+    "a_prouver": 0
+   },
+   "706100": {
+    "debit": 0,
+    "credit": 40000,
+    "solde": -40000,
+    "statut": "prouve",
+    "a_prouver": 0
+   },
+   "999000": {
+    "debit": 5000,
+    "credit": 0,
+    "solde": 5000,
+    "statut": "prouve",
+    "a_prouver": 0
+   }
+  },
+  "auxiliaires": {
+   "164120": {
+    "P1": {
+     "lib": "Prêt un",
+     "debit": 6000,
+     "credit": 0,
+     "solde": 6000
+    },
+    "P2": {
+     "lib": "Prêt deux",
+     "debit": 4000,
+     "credit": 0,
+     "solde": 4000
+    }
+   }
+  },
+  "controles": {
+   "equilibre": true,
+   "total_debit": 149000,
+   "total_credit": 149000,
+   "lignes_banque": {
+    "attendu": 2,
+    "recues": 2,
+    "ecritures": 2
+   },
+   "soldes_banque": [],
+   "virement_interne_solde": 0,
+   "a_prouver": [
+    {
+     "num": "BQ1-000002",
+     "source": "r|2",
+     "compte": "471000",
+     "montant": 15000,
+     "raison": "aucune pièce reliée"
+    }
+   ],
+   "refusees": [],
+   "ok": true
+  }
+ },
+ "journal_societe": {
+  "version": "journal-1",
+  "an": 2031,
+  "ecritures": [
+   {
+    "journal": "AN",
+    "journalLib": "À-nouveaux",
+    "date": "2031-01-01",
+    "piece": "AN2031",
+    "lib": "À-nouveaux",
+    "source": "ouverture-2031",
+    "origine": "ouverture",
+    "lignes": [
+     {
+      "compte": "101300",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 50001,
+      "statut": "repris-n-1",
+      "raison": "repris inventé"
+     },
+     {
+      "compte": "512010",
+      "aux": null,
+      "auxLib": null,
+      "debit": 30000,
+      "credit": 0,
+      "statut": "repris-n-1",
+      "raison": "repris inventé"
+     },
+     {
+      "compte": "261000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 20001,
+      "credit": 0,
+      "statut": "repris-n-1",
+      "raison": "repris inventé"
+     }
+    ],
+    "num": "AN-000001"
+   },
+   {
+    "journal": "BQ1",
+    "journalLib": "Banque",
+    "date": "2031-02-10",
+    "piece": "r|1",
+    "lib": "UN CENTIME",
+    "source": "r|1",
+    "origine": "banque",
+    "lignes": [
+     {
+      "compte": "512010",
+      "aux": null,
+      "auxLib": null,
+      "debit": 1,
+      "credit": 0,
+      "statut": "prouve",
+      "raison": null
+     },
+     {
+      "compte": "706100",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 1,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "BQ1-000001"
+   },
+   {
+    "journal": "BQ1",
+    "journalLib": "Banque",
+    "date": "2031-03-02",
+    "piece": "r|2",
+    "lib": "SORTIE",
+    "source": "r|2",
+    "origine": "banque",
+    "lignes": [
+     {
+      "compte": "512010",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 40000,
+      "statut": "prouve",
+      "raison": null
+     },
+     {
+      "compte": "471000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 40000,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "aucune pièce reliée",
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "BQ1-000002"
+   },
+   {
+    "journal": "OD",
+    "journalLib": "OD",
+    "date": "2031-06-30",
+    "piece": "deux",
+    "pieceDate": null,
+    "lib": "deux",
+    "source": "deux",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "455002",
+      "aux": "T2",
+      "auxLib": "Tiers deux",
+      "debit": 300,
+      "credit": 0,
+      "statut": "prouve",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "455002",
+      "aux": "T3",
+      "auxLib": null,
+      "debit": 0,
+      "credit": 300,
+      "statut": "prouve",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "627000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 1,
+      "credit": 0,
+      "statut": "prouve",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "471000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 1,
+      "statut": "prouve",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "OD-000001"
+   },
+   {
+    "journal": "OD",
+    "journalLib": "OD",
+    "date": "2031-12-31",
+    "piece": "qp",
+    "pieceDate": null,
+    "lib": "qp",
+    "source": "qp",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "455001",
+      "aux": "T1",
+      "auxLib": "Tiers un",
+      "debit": 2500,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "à prouver : contrepartie à prouver (règle inventée) ; produit prouvé par le PV inventé",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "761000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 2500,
+      "statut": "prouve",
+      "raison": "prouve : PV inventé",
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "OD-000002"
+   }
+  ],
+  "balance": {
+   "101300": {
+    "debit": 0,
+    "credit": 50001,
+    "solde": -50001,
+    "statut": "a-prouver",
+    "a_prouver": 1
+   },
+   "261000": {
+    "debit": 20001,
+    "credit": 0,
+    "solde": 20001,
+    "statut": "a-prouver",
+    "a_prouver": 1
+   },
+   "455001": {
+    "debit": 2500,
+    "credit": 0,
+    "solde": 2500,
+    "statut": "a-prouver",
+    "a_prouver": 1
+   },
+   "455002": {
+    "debit": 300,
+    "credit": 300,
+    "solde": 0,
+    "statut": "prouve",
+    "a_prouver": 0
+   },
+   "471000": {
+    "debit": 40000,
+    "credit": 1,
+    "solde": 39999,
+    "statut": "a-prouver",
+    "a_prouver": 1
+   },
+   "512010": {
+    "debit": 30001,
+    "credit": 40000,
+    "solde": -9999,
+    "statut": "a-prouver",
+    "a_prouver": 1
+   },
+   "627000": {
+    "debit": 1,
+    "credit": 0,
+    "solde": 1,
+    "statut": "prouve",
+    "a_prouver": 0
+   },
+   "706100": {
+    "debit": 0,
+    "credit": 1,
+    "solde": -1,
+    "statut": "prouve",
+    "a_prouver": 0
+   },
+   "761000": {
+    "debit": 0,
+    "credit": 2500,
+    "solde": -2500,
+    "statut": "prouve",
+    "a_prouver": 0
+   }
+  },
+  "auxiliaires": {
+   "455001": {
+    "T1": {
+     "lib": "Tiers un",
+     "debit": 2500,
+     "credit": 0,
+     "solde": 2500
+    }
+   },
+   "455002": {
+    "T2": {
+     "lib": "Tiers deux",
+     "debit": 300,
+     "credit": 0,
+     "solde": 300
+    },
+    "T3": {
+     "lib": null,
+     "debit": 0,
+     "credit": 300,
+     "solde": -300
+    }
+   }
+  },
+  "controles": {
+   "equilibre": true,
+   "total_debit": 92803,
+   "total_credit": 92803,
+   "lignes_banque": {
+    "attendu": 2,
+    "recues": 2,
+    "ecritures": 2
+   },
+   "soldes_banque": [],
+   "virement_interne_solde": 0,
+   "a_prouver": [
+    {
+     "num": "AN-000001",
+     "source": "ouverture-2031",
+     "compte": "101300",
+     "montant": -50001,
+     "raison": "repris inventé"
+    },
+    {
+     "num": "AN-000001",
+     "source": "ouverture-2031",
+     "compte": "512010",
+     "montant": 30000,
+     "raison": "repris inventé"
+    },
+    {
+     "num": "AN-000001",
+     "source": "ouverture-2031",
+     "compte": "261000",
+     "montant": 20001,
+     "raison": "repris inventé"
+    },
+    {
+     "num": "BQ1-000002",
+     "source": "r|2",
+     "compte": "471000",
+     "montant": 40000,
+     "raison": "aucune pièce reliée"
+    },
+    {
+     "num": "OD-000002",
+     "source": "qp",
+     "compte": "455001",
+     "montant": 2500,
+     "raison": "à prouver : contrepartie à prouver (règle inventée) ; produit prouvé par le PV inventé"
+    }
+   ],
+   "refusees": [],
+   "ok": true
+  }
+ },
+ "jeu_societe": {
+  "regle": "journal inventé",
+  "version_code": "journal-1",
+  "entite": "ZETA",
+  "sources": {},
+  "ecritures": [
+   {
+    "journal": "AN",
+    "num": "AN-000001",
+    "date": "2031-01-01",
+    "piece": "AN2031",
+    "lib": "À-nouveaux",
+    "source": "ouverture-2031",
+    "origine": "ouverture",
+    "lignes": [
+     {
+      "compte": "101300",
+      "aux": null,
+      "debit": 0,
+      "credit": 50001,
+      "statut": "repris-n-1",
+      "raison": "repris inventé",
+      "lettrage": null,
+      "preuve": null
+     },
+     {
+      "compte": "512010",
+      "aux": null,
+      "debit": 30000,
+      "credit": 0,
+      "statut": "repris-n-1",
+      "raison": "repris inventé",
+      "lettrage": null,
+      "preuve": null
+     },
+     {
+      "compte": "261000",
+      "aux": null,
+      "debit": 20001,
+      "credit": 0,
+      "statut": "repris-n-1",
+      "raison": "repris inventé",
+      "lettrage": null,
+      "preuve": null
+     }
+    ]
+   },
+   {
+    "journal": "BQ1",
+    "num": "BQ1-000001",
+    "date": "2031-02-10",
+    "piece": "r|1",
+    "lib": "UN CENTIME",
+    "source": "r|1",
+    "origine": "banque",
+    "lignes": [
+     {
+      "compte": "512010",
+      "aux": null,
+      "debit": 1,
+      "credit": 0,
+      "statut": "prouve",
+      "raison": null,
+      "lettrage": null,
+      "preuve": null
+     },
+     {
+      "compte": "706100",
+      "aux": null,
+      "debit": 0,
+      "credit": 1,
+      "statut": "reliee",
+      "raison": null,
+      "lettrage": null,
+      "preuve": null
+     }
+    ]
+   },
+   {
+    "journal": "BQ1",
+    "num": "BQ1-000002",
+    "date": "2031-03-02",
+    "piece": "r|2",
+    "lib": "SORTIE",
+    "source": "r|2",
+    "origine": "banque",
+    "lignes": [
+     {
+      "compte": "512010",
+      "aux": null,
+      "debit": 0,
+      "credit": 40000,
+      "statut": "prouve",
+      "raison": null,
+      "lettrage": null,
+      "preuve": null
+     },
+     {
+      "compte": "471000",
+      "aux": null,
+      "debit": 40000,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "aucune pièce reliée",
+      "lettrage": null,
+      "preuve": null
+     }
+    ]
+   },
+   {
+    "journal": "OD",
+    "num": "OD-000001",
+    "date": "2031-06-30",
+    "piece": "deux",
+    "lib": "deux",
+    "source": "deux",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "455002",
+      "aux": "T2",
+      "debit": 300,
+      "credit": 0,
+      "statut": "prouve",
+      "raison": null,
+      "lettrage": null,
+      "preuve": null
+     },
+     {
+      "compte": "455002",
+      "aux": "T3",
+      "debit": 0,
+      "credit": 300,
+      "statut": "prouve",
+      "raison": null,
+      "lettrage": null,
+      "preuve": null
+     },
+     {
+      "compte": "627000",
+      "aux": null,
+      "debit": 1,
+      "credit": 0,
+      "statut": "prouve",
+      "raison": null,
+      "lettrage": null,
+      "preuve": null
+     },
+     {
+      "compte": "471000",
+      "aux": null,
+      "debit": 0,
+      "credit": 1,
+      "statut": "prouve",
+      "raison": null,
+      "lettrage": null,
+      "preuve": null
+     }
+    ]
+   },
+   {
+    "journal": "OD",
+    "num": "OD-000002",
+    "date": "2031-12-31",
+    "piece": "qp",
+    "lib": "qp",
+    "source": "qp",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "455001",
+      "aux": "T1",
+      "debit": 2500,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "à prouver : contrepartie à prouver (règle inventée) ; produit prouvé par le PV inventé",
+      "lettrage": null,
+      "preuve": null
+     },
+     {
+      "compte": "761000",
+      "aux": null,
+      "debit": 0,
+      "credit": 2500,
+      "statut": "prouve",
+      "raison": "prouve : PV inventé",
+      "lettrage": null,
+      "preuve": null
+     }
+    ]
+   }
+  ],
+  "preuves_lignes": true,
+  "balance": {
+   "101300": {
+    "debit": 0,
+    "credit": 50001,
+    "solde": -50001,
+    "statut": "repris-n-1",
+    "a_prouver": 0
+   },
+   "261000": {
+    "debit": 20001,
+    "credit": 0,
+    "solde": 20001,
+    "statut": "repris-n-1",
+    "a_prouver": 0
+   },
+   "455001": {
+    "debit": 2500,
+    "credit": 0,
+    "solde": 2500,
+    "statut": "a-prouver",
+    "a_prouver": 1
+   },
+   "455002": {
+    "debit": 300,
+    "credit": 300,
+    "solde": 0,
+    "statut": "prouve",
+    "a_prouver": 0
+   },
+   "471000": {
+    "debit": 40000,
+    "credit": 1,
+    "solde": 39999,
+    "statut": "a-prouver",
+    "a_prouver": 1
+   },
+   "512010": {
+    "debit": 30001,
+    "credit": 40000,
+    "solde": -9999,
+    "statut": "repris-n-1",
+    "a_prouver": 0
+   },
+   "627000": {
+    "debit": 1,
+    "credit": 0,
+    "solde": 1,
+    "statut": "prouve",
+    "a_prouver": 0
+   },
+   "706100": {
+    "debit": 0,
+    "credit": 1,
+    "solde": -1,
+    "statut": "prouve",
+    "a_prouver": 0
+   },
+   "761000": {
+    "debit": 0,
+    "credit": 2500,
+    "solde": -2500,
+    "statut": "prouve",
+    "a_prouver": 0
+   }
+  },
+  "auxiliaires": {
+   "455001": {
+    "T1": {
+     "lib": "Tiers un",
+     "debit": 2500,
+     "credit": 0,
+     "solde": 2500
+    }
+   },
+   "455002": {
+    "T2": {
+     "lib": "Tiers deux",
+     "debit": 300,
+     "credit": 0,
+     "solde": 300
+    },
+    "T3": {
+     "lib": null,
+     "debit": 0,
+     "credit": 300,
+     "solde": -300
+    }
+   }
+  },
+  "controles": {
+   "equilibre": true,
+   "total_debit": 92803,
+   "total_credit": 92803,
+   "lignes_banque": {
+    "attendu": 2,
+    "recues": 2,
+    "ecritures": 2
+   },
+   "soldes_banque": [],
+   "virement_interne_solde": 0,
+   "a_prouver": [
+    {
+     "num": "BQ1-000002",
+     "source": "r|2",
+     "compte": "471000",
+     "montant": 40000,
+     "raison": "aucune pièce reliée"
+    },
+    {
+     "num": "OD-000002",
+     "source": "qp",
+     "compte": "455001",
+     "montant": 2500,
+     "raison": "à prouver : contrepartie à prouver (règle inventée) ; produit prouvé par le PV inventé"
+    }
+   ],
+   "refusees": [],
+   "ok": true,
+   "repris": 3
+  },
+  "statuts": [],
+  "comparaison": null
+ }
+}
