@@ -18,11 +18,10 @@ import { etatGelLmnp, memesEcritures } from '../compta/preuves/journal-fige-lmnp
 import { VERSION_CASES_LMNP } from '../compta/preuves/cases-lmnp.js';
 import { verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
 import { PAPIER, direRaison, ecrituresDesCases } from '../compta/preuves/ouverture-cases-lmnp.js';
-import { idPieceOk, pieceProtegee } from './_compta_pieces.js';
+import { lirePapiers } from './_compta_papiers_lus.js';
 
 const req = createRequire(import.meta.url), FORMULAIRE = '2033-B';
 const JOURNAL = req('../config/journal-entites.json').lmnp, REGLES = req('../config/liasse_is.json').resultat, CASES = /** @type {string[]} */ (JOURNAL.cases_journal);
-const DELAI_FICHES_MS = 5000; // plus court que le délai total : fiches muettes = écritures montrées, papiers non lus
 const CHANGE = { erreur: 'Le calcul vient de changer : recharge la page.', code_erreur: 'calcul-change', statut_http: 409 }, DEMANDE = { erreur: 'Case inconnue : recharge la page.', code_erreur: 'case-inconnue', statut_http: 400 };
 const A_REFAIRE = 'La liasse, puis le journal, doivent d’abord être recalculés.';
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -85,16 +84,11 @@ function conclure(an, lus, gel, demande) {
   return { a_jour: true, journal: true, jeu: v.calcul, calcule_le: jourParis(new Date(v.maj)), total: liste.length, compte: { juste: 0, a_prouver: liste.length }, sans_preuve: g.a_prouver, phrases: phrasesDe(cases, !lus.liasse), cases: liste };
 }
 
-/** papiers des écritures : fiches lues en une fois ; fiches en échec ou muettes = dit, jamais « aucun papier » @param {Record<string, any[]>} ecritures @param {any} depot @param {number} delaiMs */
+/** papiers des écritures de toutes les cases (api/_compta_papiers_lus.js) @param {Record<string, any[]>} ecritures @param {any} depot @param {number | undefined} delaiMs */
 async function avecPapiers(ecritures, depot, delaiMs) {
-  const toutes = Object.values(ecritures).flat(), ids = [...new Set(toutes.flatMap((e) => e.papier.ids || []).filter(idPieceOk))];
-  /** @type {any} */ let t;
-  const muettes = new Promise((ok) => { t = setTimeout(() => ok(null), delaiMs); });
-  const fiches = ids.length ? await Promise.race([Promise.resolve().then(() => depot.lire(ids)).catch(() => null), muettes]) : new Map();
-  clearTimeout(t);
-  const un = (/** @type {string} */ id) => { const f = fiches.get(id); return !f ? { dit: PAPIER.fiche } : pieceProtegee(f) ? { dit: PAPIER.protege } : { id, nom: f.nom || null }; };
-  for (const e of toutes) { const { papier: p } = e; delete e.papier; e.papiers = !p.ids ? [{ dit: p.dit }] : fiches ? p.ids.map(un) : [{ dit: PAPIER.nonLus }]; }
-  return { ecritures, papiers_non_lus: !fiches };
+  const toutes = Object.values(ecritures).flat(), { lus, non_lus } = await lirePapiers(toutes.map((e) => e.papier), depot, { delaiMs, nonLus: PAPIER.nonLus });
+  toutes.forEach((e, i) => { delete e.papier; e.papiers = lus[i]; });
+  return { ecritures, papiers_non_lus: non_lus };
 }
 
 /** @param {number} an @param {any} o @param {any} demande */
@@ -122,7 +116,7 @@ export async function etatCasesLocation(an, d) {
       try { depot = d.depot || depotSupabase(); fin = await lireAnnee(a, { depot, faits: d.faits || depot.faits || creerFaits(stockageQgEtat()) }, demande); } catch { return panne('lente'); }
       try { r = fin(); } catch { return panne('illisible'); }
       if (r && demande && r.valide_le) return { ...tete(), ...CHANGE };
-      if (r) return { ...tete(), ...r, ...(r.ecritures ? await avecPapiers(r.ecritures, depot, d.delaiFichesMs ?? DELAI_FICHES_MS) : {}) };
+      if (r) return { ...tete(), ...r, ...(r.ecritures ? await avecPapiers(r.ecritures, depot, d.delaiFichesMs) : {}) };
     }
     lu.an = an;
     if (demande) return { ...tete(), ...CHANGE };

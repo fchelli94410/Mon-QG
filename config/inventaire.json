@@ -301,6 +301,7 @@
   "api/_compta_lecture_en_ligne.js": "partage",
   "api/_compta_cases_prouvees.js": "ecran-compta",
   "api/_compta_cases_locations.js": "ecran-compta",
+  "api/_compta_papiers_lus.js": "ecran-compta",
   "api/_compta_piece_doc.js": "ecran-compta",
   "api/_compta_liasse_entite.js": "moteur",
   "api/_compta_liasse_juge.js": "moteur",

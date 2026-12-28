@@ -338,7 +338,7 @@
   racine.ComptaVues.blocagesReleves = blocagesReleves;
 
   // Lot cases-locations-1 (écran 1 de la maquette validée le 28/12/2026) : la même carte pour la location meublée. Tout est lu dans la réponse
-  // (api/_compta_cases_locations.js) ; une case ne s'ouvre pas encore ; « 0 justes » est toujours dit avec le contrôle qui manque.
+  // (api/_compta_cases_locations.js) ; une case qui a des lignes s'ouvre sur ses écritures ; « 0 justes » est toujours dit avec le contrôle qui manque.
   function carteLocation(c, ui, ouvertes) {
     const an = ui.esc(c.an_liasse), carte = (corps) => `<div class="card cp"><div class="pad"><div class="cp-t">Liasse ${an} · cases prouvées</div>${corps}</div>`;
     const jma = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; }, s = (t) => `<div class="s">${ui.esc(t)}</div>`;

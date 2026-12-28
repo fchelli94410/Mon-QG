@@ -1,11 +1,11 @@
 // Lot ouverture-locations-1 (étape 48, cas : docs/lancements/LOT-ouverture-locations-1.json) : écritures d'une case de la location meublée, au clic.
 // Lignes, ligne de relevé et raisons : celles du grand livre déjà contrôlé contre la balance (compta/faits/grand-livre.js) ; compte vers case et
 // signe : ceux du calcul des cases (cases-lmnp.js) ; papier : verdict du juge des pièces, seulement « reliee », avec la clé que lit le journal
-// (journal-lmnp.js). Aucun montant calculé : nombre et somme des lignes sont comparés à la case rangée, un écart lève. Fonctions pures.
+// (journal-lmnp.js), la même pour le grand livre (lot grand-livre-papiers-1). Aucun montant calculé : nombre et somme des lignes sont comparés à la case rangée, un écart lève. Fonctions pures.
 import { montantDeCase, regleDuCompte } from './cases-lmnp.js';
 import { VERDICTS } from './verdicts.js';
 
-export const PAPIER = { aucun: 'aucun papier relié', fiche: 'papier relié, pas ouvrable ici', protege: 'papier protégé', revoir: 'papier à revoir', nonControle: 'papier non contrôlé ici', nonLus: 'papiers non lus : ferme puis rouvre la case' };
+export const PAPIER = { aucun: 'aucun papier relié', horsCharge: 'aucun papier relié ; cette écriture ne touche ni charge ni produit', fiche: 'papier relié, pas ouvrable ici', protege: 'papier protégé', revoir: 'papier à revoir', nonControle: 'papier non contrôlé ici', nonLus: 'papiers non lus : ferme puis rouvre la case', nonLusPage: 'papiers non lus : recharge la page' };
 const SANS_RELEVE = 'aucune ligne de relevé dans cette écriture', A_REVOIR = 'ligne de relevé à revoir', RELEVE = 'ligne de relevé';
 /** débuts exacts des références du journal écrites en phrase (journal-gerants.js, journal-gerants-lots.js, journal-conciergerie.js, journal-fin-annee.js) */
 const REFERENCES = ['Compte rendu du gérant ', 'Récapitulatif du gérant ', 'Facture de la conciergerie ', 'Facture annuelle de la conciergerie, ', 'Tableau des amortissements, ligne '];
@@ -20,9 +20,16 @@ function papierDe(e, l, parLigne, carte) {
   const cle = String(e.source ?? ''), vs = parLigne.get(cle.includes('#') ? cle : `${cle}#0`) || [], v = vs[0];
   if (vs.length > 1 || (v && !VERDICTS.includes(v.verdict))) return { dit: PAPIER.revoir };
   if (v && v.verdict === 'reliee') return Array.isArray(v.pieces) && v.pieces.length && v.pieces.every((/** @type {any} */ p) => typeof p === 'string' && p) ? { ids: [...new Set(v.pieces.map((/** @type {string} */ p) => p.split('#')[0]))] } : { dit: PAPIER.revoir };
-  if (l.origine === RELEVE || l.journal === carte) return { dit: PAPIER.aucun };
+  if (l.origine === RELEVE || l.journal === carte) return { dit: e.lignes.some((/** @type {any} */ x) => /^(6|7|47)/.test(String(x.compte))) ? PAPIER.aucun : PAPIER.horsCharge };
   const r = l.reference || '', lisible = REFERENCES.some((d) => r.startsWith(d)) && !/[0-9a-f]{16,}|[|]|\b(?:doc|fait|jeu):/i.test(r);
   return { dit: lisible ? `Référence du journal, papier non contrôlé ici : ${r}` : PAPIER.nonControle };
+}
+
+/** papier de chaque écriture du grand livre, par numéro @param {{ g: any, journal: any, parLigne: Map<string, any[]>, carte: string }} e @returns {Record<string, any>} */
+export function papiersDuLivre({ g, journal, parLigne, carte }) {
+  const parNum = new Map(journal.ecritures.map((/** @type {any} */ e) => [e.num, e])), out = /** @type {Record<string, any>} */ ({});
+  for (const c of g.comptes) for (const l of c.lignes) if (!Object.hasOwn(out, l.num)) out[l.num] = papierDe(parNum.get(l.num), l, parLigne, carte);
+  return out;
 }
 
 /**

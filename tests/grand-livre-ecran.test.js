@@ -28,7 +28,9 @@ try { chromium = require('playwright').chromium; } catch { /* pas de navigateur 
 const saut = { skip: chromium ? false : 'Chromium absent', timeout: 120000 };
 const AN = 2031, MAJ = '2032-02-05T07:30:00.000Z', LIMITE_MS = 5000, DELAI_BASE_MS = 200, NBSP = '\u00a0', FINE = '\u202f';
 const copie = (/** @type {any} */ x) => JSON.parse(JSON.stringify(x)), lireJson = (/** @type {string} */ f) => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
-const petit = () => copie(grandLivre(journalLmnp(), AN)), ICI = { entite: 'lmnp', an: AN };
+/** papiers comme la route les rend : un par écriture (lot grand-livre-papiers-1) */
+const avecPapiers = (/** @type {any} */ g) => ({ ...g, papiers: Object.fromEntries(g.comptes.flatMap((/** @type {any} */ c) => c.lignes.map((/** @type {any} */ l) => [l.num, [{ dit: 'aucun papier relié' }]]))) });
+const petit = () => copie(avecPapiers(grandLivre(journalLmnp(), AN))), ICI = { entite: 'lmnp', an: AN };
 const compte = (/** @type {any} */ g, /** @type {string} */ c) => g.comptes.find((/** @type {any} */ x) => x.compte === c);
 
 // ——— règles pures
@@ -174,7 +176,7 @@ for (const largeur of [390, 1440]) {
     assert.equal(await p.evaluate(() => /** @type {any} */ (document.activeElement).dataset.l), '606100|100', 'au clavier, la première ligne ajoutée a la main');
     const l = c.lignes[1]; await p.click('[data-l="606100|1"]'); const t = await p.textContent('[data-l="606100|1"]'), det = await p.textContent('.det');
     assert.ok(t.includes(l.libelle) && t.includes(R.mouvement(l).montant) && t.includes(`total ${R.solde(l.solde).montant} débit`), t);
-    assert.ok(det.includes('Papierpas encore montré ici') && det.includes(`crédit au compte ${CB}`) && det.includes(`En face${CB} · `) && det.includes('Origineligne de relevé, journal '), det);
+    assert.ok(det.includes('Papieraucun papier relié') && det.includes(`crédit au compte ${CB}`) && det.includes(`En face${CB} · `) && det.includes('Origineligne de relevé, journal '), det);
     assert.equal(await p.textContent('.pied'), 'Brouillon, calculé le 5 février 2032 à 8 h 30'); assert.match(await p.textContent('.savoir'), /Des lignes de banque sont encore à prouver \(5\)/);
     assert.equal(etat.lectures, 1); assert.ok(await deborde(p) <= 0, 'déborde'); await s.image('grand-livre-ouvert'); await p.click('[data-c="606100"]'); await p.evaluate(() => window.scrollTo(0, 0)); await s.image('grand-livre'); await s.fermer();
   });
@@ -228,7 +230,7 @@ test('GLP-E5 : liste des entités non lue : grand livre montré, sans choix ; t�
 for (const largeur of [390, 1440]) test(`GLP-E6 ${largeur} : dans la page : repris, soldé, intitulé non lu, débit et crédit remplis, nom très long ; phrase du fichier sous les boutons, sans défiler ; 44 px partout`, saut, async () => {
   reglage.ms = 0; const g = petit(), l = (/** @type {any} */ o) => ({ num: 'X1', date: `${AN}-03-02`, libelle: 'Ligne', debit: 0, credit: 0, solde: 0, statut: 'prouvé', raison: null, reference: null, tiers: null, origine: 'à-nouveau', journal: 'AN', ...o }), long = 'Syndicat'.repeat(30);
   const lignes = [l({ libelle: 'Reprise', debit: 500, solde: 500, statut: 'repris de N-1, jamais une preuve', raison: 'reprise' }), l({ libelle: 'Double', debit: 700, credit: 300, solde: 900 }), l({ libelle: long, debit: -900, solde: 0, tiers: long }), l({ libelle: 'Vide' })];
-  g.comptes = [{ compte: '101000', intitule: null, solde: 0, a_prouver: 0, nb_lignes: lignes.length, lignes }];
+  g.comptes = [{ compte: '101000', intitule: null, solde: 0, a_prouver: 0, nb_lignes: lignes.length, lignes }]; g.papiers = { X1: [{ dit: 'aucun papier relié' }] };
   const { p, image, fermer } = await ouvrir(undefined, { largeur, forcer: [200, g] }); await p.waitForSelector('[data-c="101000"]');
   const place = await p.evaluate(() => { const r = (/** @type {string} */ s) => /** @type {any} */ (document.querySelector(s)).getBoundingClientRect(); return { boutons: r('#pus').bottom, haut: r('#fichier').top, bas: r('#fichier').bottom, compte: r('[data-c]').top, ecran: innerHeight }; });
   assert.equal(await p.textContent('#fichier'), 'Dans le fichier, « prouvé » est le statut du journal, pas la preuve du papier.'); assert.ok(place.haut >= place.boutons && place.haut - place.boutons < 30 && place.bas <= place.compte && place.bas < place.ecran, JSON.stringify(place)); assert.doesNotMatch(await p.textContent('.savoir'), /Dans le fichier/);

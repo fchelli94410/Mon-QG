@@ -46,7 +46,7 @@ const GRAND_LIVRE = (/** @type {URL} */ u) => {
   if (u.pathname !== '/api/home') return COMPTA(u);
   const l = (/** @type {number} */ debit, /** @type {number} */ credit) => ({ date: '2031-03-02', journal: 'BQ1', num: 'BQ1-000001', origine: 'ligne de relevé', reference: null, libelle: 'LOYER', tiers: null, debit, credit, solde: debit - credit, statut: 'prouvé', raison: null });
   const c = (/** @type {string} */ compte, /** @type {string} */ intitule, /** @type {any} */ x) => ({ compte, intitule, debit: x.debit, credit: x.credit, solde: x.solde, a_prouver: 0, nb_lignes: 1, lignes: [x] });
-  return { code: null, an: 2031, maj: '2032-01-05T10:00:00.000Z', statut: 'brouillon', reserves: [], limites: [], comptes: [c('512010', 'Banque inventée', l(100, 0)), c('706100', 'Loyers inventés', l(0, 100))], lignes: 2, a_prouver: 0, ecritures_refusees: 0, releves: { 'BQ1-000001': { date: '2031-03-02', compte: '512010', debit: 100, credit: 0 } }, releves_illisibles: 0 };
+  return { code: null, an: 2031, maj: '2032-01-05T10:00:00.000Z', statut: 'brouillon', reserves: [], limites: [], comptes: [c('512010', 'Banque inventée', l(100, 0)), c('706100', 'Loyers inventés', l(0, 100))], lignes: 2, a_prouver: 0, ecritures_refusees: 0, releves: { 'BQ1-000001': { date: '2031-03-02', compte: '512010', debit: 100, credit: 0 } }, releves_illisibles: 0, papiers: { 'BQ1-000001': [{ id: 'ESSAI1', nom: 'Facture inventée.pdf' }] } };
 };
 /** adresse ouverte (grand : sur ordinateur ; l'accueil ne montre ses vrais écrans à un navigateur piloté qu'avec tel=1 ou pc8=1), texte visible quand la réponse normale est là, réponses de l'API (null = le cœur en mémoire) */
 const CAS = {

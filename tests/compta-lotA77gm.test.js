@@ -157,7 +157,8 @@ test('adresse : journal à jour rendu en JSON et en CSV, rien d\'écrit ; journa
   const m = await monde(), ecrits = /** @type {string[]} */ ([]);
   for (const k of ['etatEcrire', 'etatEcrireSi', 'etatEcrirePlusieurs']) if (/** @type {any} */ (m.depot)[k]) /** @type {any} */ (m.depot)[k] = async () => { ecrits.push(k); };
   const r = await m.appel(`&an=${AN}`), c = await m.appel(`&an=${AN}&format=csv`);
-  assert.deepEqual([r.s, r.c], [200, copie(grandLivre(range(), AN))]);
+  const { papiers, papiers_non_lus, ...livre } = r.c; // papiers de chaque écriture : lot grand-livre-papiers-1, contrôlés dans son essai
+  assert.deepEqual([r.s, livre, papiers_non_lus, Object.keys(papiers).length], [200, copie(grandLivre(range(), AN)), false, livre.ecritures]);
   assert.deepEqual([c.s, c.texte, c.entetes['Cache-Control']], [200, csvGrandLivre(r.c), 'no-store']);
   assert.match(c.entetes['Content-Disposition'], /brouillon\.csv"$/);
   assert.deepEqual([ecrits, r.dit], [[], [`grand-livre-lmnp ${AN} rendu 13`]]);
