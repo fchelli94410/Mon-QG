@@ -181,18 +181,22 @@ function leverPapiers(j, cfg, rech, enFace, retirer, ajouter) {
   /** @type {{ l: any, s: string }[]} */ const toutes = [];
   for (const e of ecritures) { const ls = liste(champDe(e, 'lignes')); if (!ls.every(objet)) return; for (const l of ls) toutes.push({ l, s: String(champDe(e, 'source')) }); }
   const rs = liste(champDe(j, 'raisons')), une = (/** @type {string} */ c) => rs.filter((x) => champDe(x, 'code') === c);
-  const papier = (/** @type {{ l: any, s: string }} */ { l, s }) => compteOk(l.compte) && !enFace.has(cle(l.compte, s)) && classerAttente(l, s, rech).vu === PAP && l.debit > 0 && l.credit === 0;
+  // relecture du lot : une ligne de banque, de carte ou de virement interne non prouvée est une faute du moteur, jamais un papier
+  const banque = new Set([...Object.values(objet(cfg.comptes) ? cfg.comptes : {}), cfg.carte, cfg.virement_interne]);
+  const papier = (/** @type {{ l: any, s: string }} */ { l, s }) => compteOk(l.compte) && !banque.has(l.compte) && !VIREMENT.test(l.compte) && !enFace.has(cle(l.compte, s)) && classerAttente(l, s, rech).vu === PAP && l.debit > 0 && l.credit === 0;
+  // relecture du lot : deux lignes levées de la même source (même ligne de banque) ne sont jamais comptées deux fois : rien n'est levé
+  const distinctes = (/** @type {{ s: string }[]} */ xs) => new Set(xs.map(({ s }) => s.replace(/#0$/, ''))).size === xs.length;
   const lap = une('lignes-a-prouver'), sj = champDe(j, 'sans_justificatif'), u = (/** @type {string} */ x) => x.replace(/#0$/, '');
   const choix = [...liste(champDe(sj, 'comptees')), ...liste(champDe(sj, 'non_comptees'))].map((x) => champDe(x, 'source'));
   if (lap.length === 1 && Number.isSafeInteger(lap[0].nombre) && lap[0].nombre > 0 && choix.every((x) => typeof x === 'string') && new Set(choix.map(u)).size === choix.length) {
     const nonProuvees = toutes.filter(({ l }) => !prouvee(l)), choisies = new Set(choix.map(u)), restes = nonProuvees.filter(({ s }) => !choisies.has(u(s)));
-    if ([...choisies].every((c) => nonProuvees.filter(({ s }) => u(s) === c).length === 1) && restes.length === lap[0].nombre && restes.every(papier)) {
+    if ([...choisies].every((c) => nonProuvees.filter(({ s }) => u(s) === c).length === 1) && restes.length === lap[0].nombre && restes.every(papier) && distinctes(restes)) {
       retirer('lignes-a-prouver');
       for (const x of restes) if (!(ATTENTE.test(x.l.compte) || x.l.compte === cfg.attente)) ajouter(PAP, x.l.debit, 1, x.s);
     }
   }
   const solde = champDe(champDe(champDe(j, 'balance'), cfg.attente), 'solde'), sur = toutes.filter(({ l, s }) => l.compte === cfg.attente && !enFace.has(cle(l.compte, s)));
-  if (une('attente-non-soldee').length === 1 && compteOk(cfg.attente) && Number.isSafeInteger(solde) && sur.length && sur.every(papier) && sur.reduce((t, { l }) => t + l.debit - l.credit, 0) === solde) retirer('attente-non-soldee');
+  if (une('attente-non-soldee').length === 1 && compteOk(cfg.attente) && Number.isSafeInteger(solde) && sur.length && sur.every(papier) && distinctes(sur) && sur.reduce((t, { l }) => t + l.debit - l.credit, 0) === solde) retirer('attente-non-soldee');
 }
 
 /**

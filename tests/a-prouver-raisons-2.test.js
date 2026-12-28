@@ -258,3 +258,16 @@ test('limite 5 : un seul mécanisme (en_attente), aucun fichier public ne lit ce
   const lus = readdirSync(new URL('../public/', import.meta.url), { recursive: true }).filter((f) => /\.(js|html)$/.test(String(f))).filter((f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8').includes('jugerJournal'));
   assert.deepEqual(lus, []);
 });
+
+test('relecture : ligne de banque (512) à prouver de cause papier : jamais papier, la raison reste', () => {
+  const { v, rech } = cas1(); v.journal.ecritures.push(ecriture(SRC(5), [ligne('512010', 3, 0, 'a-prouver', ['nature-non-lue']), ligne('706000', 0, 3)])); v.journal.raisons.find((x) => x.code === LAP).nombre = 5; rech.lignes.push(RL(`${SRC(5)}#0`)); // inventé
+  const r = M(v, rech); assert.ok(codesB(r).includes(LAP)); assert.equal(r.en_attente.nombre, 2);
+});
+
+test('relecture : sources en double (deux écritures de même source, ou deux lignes papier d\'une écriture) : rien levé', () => {
+  const a = cas1(); charge(a.v, SRC(1), ['nature-non-lue'], 7); a.v.journal.raisons.find((x) => x.code === LAP).nombre = 5; // inventé
+  let r = M(a.v, a.rech); assert.ok(codesB(r).includes(LAP)); assert.equal(r.en_attente.nombre, 2);
+  const b = cas1(); b.v.journal.ecritures.push(ecriture(SRC(5), [ligne('606000', 3, 0, 'a-prouver', ['nature-non-lue']), ligne('471000', 3, 0, 'a-prouver', ['nature-non-lue']), ligne('512010', 0, 6)])); // inventé
+  b.v.journal.balance['471000'].solde = 22; b.v.journal.raisons.find((x) => x.code === LAP).nombre = 6; b.rech.lignes.push(RL(`${SRC(5)}#0`)); // inventé
+  r = M(b.v, b.rech); assert.ok(codesB(r).includes(LAP)); assert.equal(r.en_attente.lignes.length, 3, 'ligne du 471 une fois, la charge de même source jamais ajoutée');
+});
