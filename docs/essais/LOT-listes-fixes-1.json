@@ -1,6 +1,6 @@
 {
   "lot": "listes-fixes-1",
-  "code": "aa1a66e4b4c349dfdb49f4b5b97a6ec6e880d1ce",
+  "code": "77b4e23f36342a30d6b83b74a25eb57546157134",
   "cas": [
     {
       "cas": "Journal LMNP 2025 rangé (passage de la nuit du 28/12) : 8 entrées en fin d'année, 3 en plateformes, deux raisons permanentes au juge",
@@ -40,7 +40,7 @@
     {
       "cas": "Facture de commissions Airbnb sans TVA",
       "conforme": true,
-      "resultat": "tests/compta-lot-tva-commissions-1.test.js (réussi) : tva-commissions-incompletes publié ; = B (garde de tests/listes-fixes-1.test.js) ; tests/compta-lotA77h.test.js : liste des plateformes sans TVA."
+      "resultat": "tests/compta-lot-tva-commissions-1.test.js (réussi) : tva-commissions-incompletes publié ; = B (garde de tests/listes-fixes-1.test.js) ; tests/compta-lotA77h.test.js : liste des plateformes sans TVA. ; tests/regles-choix.json (lmnp-loyers-bruts-commissions) : partie TVA réécrite, panne « TVA remise dans NON_CALCULEES » vue par compta-lotA77h (51e)."
     },
     {
       "cas": "Séjour Booking commencé le 30/12 et compris dans la facture de janvier",
