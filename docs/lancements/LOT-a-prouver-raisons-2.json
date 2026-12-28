@@ -1,0 +1,171 @@
+{
+ "lot": "a-prouver-raisons-2",
+ "demande": [
+  "Fil « Planifier la livraison », 28/12 11 h 44 UTC : « prends le code dans cet ordre : ce qui enlève le plus de raisons bloquantes, puis ce qui sert aussi à FCI et Chelsy (la validation d'une année avec des lignes à prouver listées à part). Pour les lots déjà refusés, repars du besoin et coupe plus petit. »",
+  "Même fil, 11 h 45 UTC : « Code le lot V, oui. […] la mise en ligne de cette règle attend son oui, que je fais demander par le coordinateur. Le code n'attend pas. »",
+  "Limite 1 : « Seul un papier manquant nommé, avec les endroits fouillés, passe à part. Code, choix, écart sans cause ou lecture ratée bloquent toujours. »",
+  "Limite 2 : « Les lignes à part ne sont jamais dites prouvées. Leur nombre et leur total se lisent à côté du résultat, partout où il s'affiche. »",
+  "Limite 3 : « La validation reste un clic de Franck, et une ligne à part empêche tout envoi aux impôts. »",
+  "Limite 4 : « Quand le papier arrive, la ligne redevient à juger et la validation est à refaire si un chiffre bouge. »",
+  "Limite 5 : « Pas de nouvel écran. Un seul mécanisme pour LMNP, FCI et Chelsy. Un test bloquant pour chaque limite. La relecture porte d'abord sur les fausses raisons « papier ». »",
+  "Fil « Planifier la livraison », 28/12 12 h 17 UTC : « Entre les deux, lance le lot V corrigé si B attend un relecteur. »",
+  "Même fil, 28/12 13 h 21 UTC : « 2. Le lot V ensuite. S'il n'est pas prêt et relu à 19 h, il attend l'envoi suivant. […] La raison « factures non payées non lues » reste bloquante pour la validation tant que B1 n'est pas passé : c'est du code manquant, le lot V ne doit pas la laisser passer comme un papier. »"
+ ],
+ "existant": "Reprise du lot a-prouver-raisons-1 (mis de côté le 28/12 après 2 « non » avant code, aucun code ; fiche et remarques : refaire-zero/preparation/lot-a-prouver-raisons-1-mis-de-cote.*), sous un nouveau nom, branche repartie de la tête du jour : base 656b459682d61b280bb905081285c568abf02526 (raisons-veille-1, qui contient le lot A achats-decembre-carte-1, hors-suivis-a-prouver-1, attente-raisons-1 et main 16a252a5). Cherché : compta/preuves/journal-validable.js (292 lignes) › jugerJournal : la forme (forme-journaux.js › jugerForme) rend bloquants les codes B de .journal.raisons[].code, dont « lignes-a-prouver » (posé par journal-lmnp.js:479 avec nombre = lignes non prouvées − lignes choisies) et « attente-non-soldee » (l. 476, solde du compte d'attente non nul) ; classerAttente (attente-raisons-1, relu) classe chaque ligne au compte d'attente non lettrée en paire : code (permanent), choix, recherche à faire, « papier attendu » (cause nature-non-lue, source ligne de banque, recherche rangée finie : dossiers lus, aucune ligne de mail, juge aucune-piece, mails fouillés en entier, fenêtre close) ou « montant non vérifié » ; les deux dernières vont dans en_attente. Les lignes à prouver hors compte d'attente ne sont jamais classées. Lignes à prouver = toute jambe non prouvée au sens du moteur (compta/faits/journal.js:31 prouvee() et l. 176, statut ni prouve ni reliee), jamais le seul statut « a-prouver ». Choix de Franck : .journal.sans_justificatif.comptees[].source et non_comptees[].source. controlerRecherche (recherche-papier.js:34) : recherche de l'année sans entité (sociétés hors lot). Aucun appelant de jugerJournal en ligne (grep api/ public/) : pas d'écran, pas de validation enregistrée, pas d'envoi aux impôts dans ce lot. CE LOT, location meublée seulement, dans jugerJournal (un seul mécanisme, celui de en_attente) : (1) « lignes-a-prouver » est retirée des raisons seulement si : recherche contrôlée ; chaque jambe non prouvée du journal dont la source n'est pas une ligne choisie est classée par la MÊME fonction classerAttente (élargie à toute jambe, pas seulement le compte d'attente) en « papier attendu » exactement (« montant non vérifié », choix, recherche à faire, code = la raison reste) ; le nombre rangé dans la raison est égal au nombre de ces jambes ; sources des choisies normalisées (« X » et « X#0 » = une ligne ; un choix = une ligne, un choix qui ne trouve aucune jambe ou en trouve deux = la raison reste). (2) « attente-non-soldee » est retirée seulement si chaque ligne restante au compte d'attente est « papier attendu » et que le solde rangé du compte (balance) est égal à la somme SIGNÉE (débit − crédit) de ces lignes. (3) Chaque jambe levée entre une seule fois dans en_attente (raison « papier attendu », nombre, total sans signe comme aujourd'hui) ; une ligne du compte d'attente déjà comptée par lignesEtDates n'est jamais ajoutée deux fois. (4) en_attente.lignes : pour chaque ligne levée, l'empreinte de sa ligne de recherche (champ « ligne » de recherche-papier, jamais la source « banque|relevé|rang » qui porte le nom de la banque) et les endroits fouillés lus dans la recherche (dossiers lus, mails fouillés en entier, fenêtre close). Toute autre raison reste : en particulier « factures-de-decembre-non-payees-non-lues » (code manquant, bloquant permanent), les codes des achats de décembre, « operations-hors-comptes-suivis-non-lues ». Sociétés : hors lot, leur « lignes-a-prouver » reste bloquante. Fichier : compta/preuves/journal-validable.js (+ ~60 lignes, sous 700) ; test nouveau tests/a-prouver-raisons-2.test.js ; aucun changement de journal-lmnp.js ni des versions des journaux (fonction de jugement pure, non rangée). EFFET RÉEL (avis avant code, MOYEN 1) : sur un vrai journal LMNP, les causes ne sont posées que sur la jambe au compte d'attente et les parts de carte (journal-lmnp.js:159, 174, 270, 456) ; toute OD non prouvée (fin d'année, gérants) garde « lignes-a-prouver », et la raison factures (journal-lmnp.js:496) bloque toujours : ce lot ne lève rien en ligne avant B1 et la fin d'année ; c'est le mécanisme, pas un gain immédiat. Précisions (avis avant code) : un crédit (encaissement) « papier » n'est jamais levé : la raison reste (recette possible hors résultat) ; une raison présente deux fois dans .journal.raisons reste bloquante ; point (2) : seules les lignes au compte cfg.attente (balance[cfg.attente]) comptent, une ligne sur 472-475 ne lève rien ; en_attente.lignes est donné à TOUTE ligne « papier attendu », compte d'attente compris (une seule forme), avec la LISTE des empreintes de ses lignes de recherche (« #0 », « #k ») ; tests/attente-raisons-1.test.js (deepEqual de en_attente) est recalé, nommé dans la fiche de fin ; jambes lettrées en paire restées à prouver sans cause : code, la raison reste (prudent) ; « papier nommé » = empreinte de la ligne de recherche + cause fixe « papier attendu », aucun nom ne sort ; part de carte d'un achat de l'exercice précédent (contre exploitant, sans cause, journal-lmnp.js:265) : code.",
+ "preuve_de_fin": "tests/a-prouver-raisons-2.test.js écrit avant le code, données inventées, un essai par cas et par panne, un essai bloquant par limite : (L1) seule « papier attendu » lève, code, choix, recherche à faire, montant non vérifié, lecture ratée gardent la raison ; (L2) jamais prouvée, nombre et total dans en_attente, validable faux ; (L3) validable faux tant qu'une ligne est en attente (aucune validation ni envoi possible : aucun appelant, dit en limite) ; (L4) papier arrivé (ligne reliée) = sort de en_attente au calcul suivant (fonction pure, rien gardé) ; (L5) un seul mécanisme (en_attente), aucun fichier public/ changé, sociétés hors lot et bloquantes ; « factures-de-decembre-non-payees-non-lues » toujours bloquante. Voisins (journal-validable, attente-raisons-1, achats-decembre-carte-1, hors-suivis-a-prouver-1, forme-journaux) sans échec ; tsc, eslint ; relecture « pro » qui porte d'abord sur les fausses raisons « papier ».",
+ "cas_reels": [
+  {
+   "cas": "Journal LMNP : des lignes de charge « à prouver » de cause nature-non-lue et des lignes au compte d'attente de même cause, toutes de source ligne de banque, recherche finie pour chacune (aucune pièce, mails fouillés en entier, fenêtre close), aucune ligne choisie, rien d'autre",
+   "attendu": "raisons sans « lignes-a-prouver » ni « attente-non-soldee » ; en_attente : chaque ligne une seule fois, nombre et total au centime, par raison « papier attendu », avec sa source et les endroits fouillés ; validable faux, pret vrai",
+   "piege": false
+  },
+  {
+   "cas": "Une ligne « à prouver » de cause « charge-ou-immobilisation » parmi des lignes papier",
+   "attendu": "« lignes-a-prouver » reste bloquante (choix à faire) ; pret faux",
+   "piege": true
+  },
+  {
+   "cas": "Une ligne « à prouver » dont la recherche n'est pas finie (mails non fouillés en entier, ou fenêtre encore ouverte)",
+   "attendu": "bloquante : « recherche du papier à faire » ; jamais « papier attendu »",
+   "piege": true
+  },
+  {
+   "cas": "Ligne « à prouver » sans cause, cause hors de config/causes.json, débit et crédit tous deux nuls ou tous deux positifs, ou source qui n'est pas une ligne de banque (écriture d'OD)",
+   "attendu": "bloquante en code, permanente ; jamais en attente",
+   "piege": true
+  },
+  {
+   "cas": "Recherche rangée absente, d'une autre version ou au schéma faux",
+   "attendu": "aucune ligne en attente ; « lignes-a-prouver » bloquante",
+   "piege": true
+  },
+  {
+   "cas": "Raison « lignes-a-prouver » présente alors qu'aucune ligne du journal n'est « à prouver » (journal incohérent)",
+   "attendu": "reste bloquante : jamais effacée sans les lignes qui la justifient",
+   "piege": true
+  },
+  {
+   "cas": "Raison « attente-non-soldee » avec une ligne au compte d'attente lettrée en paire et les autres « papier attendu »",
+   "attendu": "levée seulement si chaque ligne restante au compte d'attente est en attente « papier » ; sinon bloquante",
+   "piege": true
+  },
+  {
+   "cas": "Autre raison bloquante présente (achats-de-decembre-non-lus, écart de prêt, famille incomplète)",
+   "attendu": "inchangée : bloque toujours ; pret faux même si toutes les lignes à prouver sont « papier »",
+   "piege": true
+  },
+  {
+   "cas": "Ligne papier attendue, puis le papier arrive (ligne reliée, statut « reliee »)",
+   "attendu": "la ligne sort de en_attente au calcul suivant, sans rien garder de l'ancien jugement (fonction pure) ; si plus rien n'est en attente ni bloquant, validable vrai",
+   "piege": true
+  },
+  {
+   "cas": "Ligne « à prouver » de cause montant-incertain (pièce reliée, montant lu par OCR seul ou différent)",
+   "attendu": "« lignes-a-prouver » reste bloquante dans ce lot (lecture ratée ou écart, pas un papier manquant)",
+   "piege": true
+  },
+  {
+   "cas": "Lignes « à prouver » choisies par Franck (sans justificatif, comptées ou non) parmi des lignes papier",
+   "attendu": "exclues par leur source, jamais par soustraction ; raison « sans-justificatif » inchangée ; la levée exige nombre rangé = lignes non choisies trouvées",
+   "piege": true
+  },
+  {
+   "cas": "Nombre rangé dans la raison « lignes-a-prouver » différent du nombre de lignes à prouver non choisies trouvées dans les écritures",
+   "attendu": "bloquante (journal incohérent) ; rien levé",
+   "piege": true
+  },
+  {
+   "cas": "Ligne « à prouver » d'OD, d'à-nouveaux, de prêt ou de part de carte (sans cause rangée, source hors banque)",
+   "attendu": "code, bloquante ; un test par sorte de source",
+   "piege": true
+  },
+  {
+   "cas": "Ligne au compte d'attente « papier » comptée aussi dans a_prouver",
+   "attendu": "une seule fois dans en_attente (nombre et total justes)",
+   "piege": true
+  },
+  {
+   "cas": "Solde rangé du compte d'attente différent de la somme signée de ses lignes « papier »",
+   "attendu": "« attente-non-soldee » reste bloquante",
+   "piege": true
+  },
+  {
+   "cas": "Journal de société (FCI ou Chelsy) avec des lignes « à prouver » et une recherche passée",
+   "attendu": "hors de ce lot : « lignes-a-prouver » reste bloquante, rien de plus en attente ; la recherche LMNP n'est jamais appliquée à une société",
+   "piege": true
+  },
+  {
+   "cas": "Toutes les lignes papier, mais « factures-de-decembre-non-payees-non-lues » posée (code manquant)",
+   "attendu": "reste bloquante et permanente ; pret faux ; jamais traitée comme un papier",
+   "piege": true
+  },
+  {
+   "cas": "Ligne « montant non vérifié » (au compte d'attente ou ailleurs) parmi des lignes papier",
+   "attendu": "« lignes-a-prouver » reste bloquante ; la ligne du compte d'attente reste en en_attente comme aujourd'hui, jamais comptée deux fois",
+   "piege": true
+  },
+  {
+   "cas": "Choix rangé avec la source « X#0 » pour une jambe de source « X », ou deux choix pour une même ligne, ou un choix sans jambe",
+   "attendu": "« X » et « X#0 » = la même ligne ; deux choix ou choix sans jambe : la raison reste (incohérent)",
+   "piege": true
+  },
+  {
+   "cas": "Part de carte (source « banque|relevé|rang#k ») papier attendu",
+   "attendu": "traitée comme sa ligne de banque (même recherche par préfixe) ; si la recherche ne la porte pas : recherche à faire, la raison reste",
+   "piege": true
+  },
+  {
+   "cas": "Ligne au crédit (encaissement) « papier attendu » au compte d'attente",
+   "attendu": "jamais levée : « lignes-a-prouver » et « attente-non-soldee » restent (recette possible) ; la ligne reste comptée en en_attente comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "« lignes-a-prouver » ou « attente-non-soldee » présente deux fois dans .journal.raisons",
+   "attendu": "reste bloquante",
+   "piege": true
+  },
+  {
+   "cas": "Ligne « papier » sur un compte 472 à 475 (pas cfg.attente)",
+   "attendu": "ne compte pas pour lever « attente-non-soldee »",
+   "piege": true
+  },
+  {
+   "cas": "Vrai journal LMNP d'aujourd'hui (OD de fin d'année et de gérants à prouver sans cause, raison factures posée)",
+   "attendu": "rien de levé ; aucun gain annoncé avant B1",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Journal, jambe, cause, montant, choix ou recherche illisible : la raison reste bloquante, rien en attente de plus ; jamais une exception pour une valeur rangée.",
+  "service_sature": "Sans objet : fonction pure, ne lit ni n'écrit rien ; l'appelant qui n'a pas pu lire la recherche la passe absente et tout reste bloquant.",
+  "donnee_absente": "Recherche absente, d'une autre version ou au schéma faux ; causes absentes ; balance du compte d'attente absente ; liste des choix absente : rien levé, raisons inchangées."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a2a85d406245fe021 (neuf, ni auteur ni relecteur des refus précédents)",
+  "verdict": "pro",
+  "avis": "0 GRAVE : aucune voie ne donne « papier attendu » à tort (seule porte : classerAttente, statut a-prouver, cause nature-non-lue posée par codePieceAttendue, source de banque, recherche finie) ; raison factures B permanente non levée ; sociétés hors lot ; existant exact ; refus précédents réglés. MOYEN repris dans cette fiche avant son commit : effet réel nul avant B1 (dit) ; crédit jamais levé ; raison en double reste ; seul cfg.attente ; L3/L4 fait false dans la fin (aucun appelant) ; en_attente.lignes pour toute ligne papier, test attente-raisons-1 recalé et nommé. FAIBLE repris : liste d'empreintes, paires lettrées, papier nommé, part de carte d'un achat de l'année précédente."
+ },
+ "refus_precedents": "a-prouver-raisons-1, avis 1 (acbe7adfd46c45450) et avis 2 (a8e9541b1e26e62ea) intégrés : sociétés hors lot et bloquantes partout (preuve de fin comprise) ; seule « papier attendu » lève (NON_VERIFIE exclu) ; lignes à prouver = !prouvee ; sources des choix normalisées, un choix = une ligne ; solde du compte d'attente comparé avec son signe ; sortie sans nom de banque (empreinte de la ligne de recherche) ; parts de carte : cas réel ; limites 3 et 4 : essai et limite écrite (aucun appelant).",
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "attente-raisons-1 (classerAttente, en_attente) et hors-suivis-a-prouver-1 dans la base 656b4596 ; lot A et raisons-veille-1 relus « pro »."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "journal-validable.js : seul ce fil y touche aujourd'hui (lot A fini) ; fil Recettes fait B1 dans d'autres fichiers (liste des factures, sans jugement)."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée lue : fonction pure, valeurs inventées dans les essais."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Fausse raison « papier » : même fonction classerAttente que le lot relu, recherche finie exigée, nombre rangé = jambes trouvées, toute autre classe garde la raison ; validable reste faux tant qu'une ligne est en attente ; aucune écriture, aucun écran."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; rien rangé (fonction pure)."
+  }
+ }
+}
