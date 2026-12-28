@@ -1,0 +1,189 @@
+{
+ "lot": "attente-ocr-1",
+ "objet": "LMNP : une facture scannée, payée au centime en banque sans autre facture possible, va au compte de sa nature au lieu du compte d'attente, toujours à prouver",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent a442d5b8921da1728 (tout le lot)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "9510255fe5870e6b0b18e07bc104e36f5d5ebea9",
+ "relu": "b1aad778de16a97d9480cdc4d585702889715274",
+ "rapport": "docs/lots/LOT-attente-ocr-1-relecture.md",
+ "rapport_sha256": "efebbe1b8cc985842bbeda96126d2145c544e71d3ddb03060b321c99069daf8e",
+ "refus": [],
+ "regles_comptables": [
+  "lmnp-montant-ocr-banque"
+ ],
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun ; tests/compta-lot-piece-verifiee-2.test.js : toutes les combinaisons gardées, le champ neuf ajouté",
+ "changements_methode": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil « Planifier la livraison », 28/12 : relier en premier les papiers trouvés à leurs lignes, pour vider le compte d'attente 2025",
+    "fait": true,
+    "preuve": "compta/preuves/verdicts.js et compte-piece.js ; tests/attente-ocr-1.test.js, 18 essais verts ; vraies lignes de l'année fermée rejouées hors ligne avant et après : onze factures d'énergie quittent le compte d'attente"
+   },
+   {
+    "demande": "Règle 2 du projet : un chiffre est prouvé par un document et par le paiement en banque, au centime",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « rivale : autre pièce sans ligne », « règles où un débit ne répond pas à une seule pièce » et « règle à compte fixe : rien ne change », verts ; aucune ligne prouvée en plus"
+   },
+   {
+    "demande": "Rien n'est deviné : seul le doute sur le montant lu sur image tombe quand la banque le confirme ; toute autre réserve reste",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « les autres contrôles restent » et « seul le vrai strict compte », verts ; aucun montant pris dans la banque, toutes les autres réserves gardées"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Facture d'électricité scannée, prélevée au centime, montant et date dans le texte OCR",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « facture scannée payée au centime », vert ; vraies lignes de 2025 rejouées hors ligne : onze factures passent au 606100, à prouver"
+   },
+   {
+    "cas": "Avis d'assurance habitation scanné, payé par mois, référence du contrat dans le libellé de banque, mensualités imprimées",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « assurance scannée payée par mois », vert ; sur les vraies lignes de 2025, le seul avis payé par mois porte une réserve écrite à la lecture : ses sept débits restent en attente avec cette raison"
+   },
+   {
+    "cas": "PIÈGE : facture ou avis scanné sur une règle à compte fixe",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « règle à compte fixe : rien ne change », vert ; 2025 et 2026 rejoués hors ligne : aucune écriture à compte fixe changée"
+   },
+   {
+    "cas": "PIÈGE : deux factures du même vendeur au même montant, l'une lue par OCR et reliée, l'autre illisible ou sans ligne, un seul débit",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « rivale : autre pièce sans ligne », vert"
+   },
+   {
+    "cas": "PIÈGE : abonnement, deux factures et deux débits au même montant (abonnement+ocr), ou une facture et trois débits (mensuel+ocr)",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « règles où un débit ne répond pas à une seule pièce », vert"
+   },
+   {
+    "cas": "PIÈGE : prélèvement imprimé différent du montant de la facture (montant_preleve)",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « montant de la pièce différent », vert"
+   },
+   {
+    "cas": "PIÈGE : facture de décembre de l'année d'avant rangée dans l'année, payée en janvier",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « les autres contrôles restent », vert"
+   },
+   {
+    "cas": "PIÈGE : autre facture sans ligne au montant de la mensualité du contrat, ou sans date lisible",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « rivale contrat », vert et « rivale : autre pièce sans ligne »"
+   },
+   {
+    "cas": "PIÈGE : contrat annuel de janvier sans ligne, une mensualité au montant d'une facture d'octobre lue par OCR",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « rivale contrat », vert"
+   },
+   {
+    "cas": "PIÈGE : echeance à « true » (texte) ou 1, ou deux pièces dont une en échéance",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « seul le vrai strict compte », vert"
+   },
+   {
+    "cas": "PIÈGE : pièce dans une autre devise, au même chiffre que le débit",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « les autres contrôles restent », vert"
+   },
+   {
+    "cas": "PIÈGE : échéancier d'énergie ou d'eau, appel de copropriété ou taxe foncière mensualisée, relié par contrat, texte ou OCR",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « contrat lu sur son texte », vert"
+   },
+   {
+    "cas": "PIÈGE : avis de taxe foncière lu par OCR et payé au centime",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « taxe foncière lue par OCR », vert"
+   },
+   {
+    "cas": "PIÈGE : facture de l'année d'avant reportée, lue par OCR, payée en janvier",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « les autres contrôles restent », vert ; la facture reportée passe par le même juge : 2026 rejoué hors ligne"
+   },
+   {
+    "cas": "PIÈGE : déclaration (liasse) d'un compte dont la seule réserve est la lecture par OCR",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « règle à compte fixe : rien ne change », vert ; compta/preuves/liasse.js inchangé, lit toujours montant_ocr"
+   },
+   {
+    "cas": "PIÈGE : montant ou date absents du texte OCR (ni vérifiée ni OCR)",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « montant ni vérifié ni retrouvé par OCR », vert"
+   },
+   {
+    "cas": "PIÈGE : deux pièces OCR dont la somme fait le débit",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « deux pièces, ou une vérifiée et une OCR », vert"
+   },
+   {
+    "cas": "PIÈGE : une pièce vérifiée et une pièce OCR sur la même ligne",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « deux pièces, ou une vérifiée et une OCR », vert"
+   },
+   {
+    "cas": "PIÈGE : pièce OCR à un centime du débit (verdict fabriqué)",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « montant de la pièce différent », vert et « verdict rangé avant ce lot »"
+   },
+   {
+    "cas": "PIÈGE : crédit relié à un avoir lu par OCR",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « crédit relié à un avoir lu par OCR », vert"
+   },
+   {
+    "cas": "PIÈGE : facture OCR encore due au 31/12, sans ligne de banque",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « règle à compte fixe : rien ne change », vert"
+   },
+   {
+    "cas": "PIÈGE : contrat OCR, débit absent des mensualités, ou lien venu d'une autre règle que « contrat »",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « contrat : débit absent des mensualités », vert"
+   },
+   {
+    "cas": "PIÈGE : contrat au montant vérifié sur texte (cas d'avant)",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « contrat lu sur son texte », vert"
+   },
+   {
+    "cas": "PIÈGE : meuble loué ou nature hors liste, lu par OCR et confirmé",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « les autres contrôles restent », vert"
+   },
+   {
+    "cas": "PIÈGE : ocr_confirme_banque à « true » (texte) ou 1",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « seul le vrai strict compte », vert"
+   },
+   {
+    "cas": "Verdict rangé avant ce lot, sans le champ",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « verdict rangé avant ce lot », vert"
+   },
+   {
+    "cas": "PIÈGE : pièce d'une autre entité lue par OCR",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « crédit relié à un avoir lu par OCR », vert"
+   },
+   {
+    "cas": "Pièce au montant vérifié sur son texte",
+    "fait": true,
+    "preuve": "tests/attente-ocr-1.test.js : « montant ni vérifié ni retrouvé par OCR », vert"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/attente-ocr-1.test.js : « montant de la pièce différent du débit, ou illisible » et « contrat : débit absent des mensualités », verts",
+   "service_sature": "tests/attente-ocr-1.test.js : « verdict rangé avant ce lot, sans le champ », vert : verdicts pas recalculés, comme avant",
+   "donnee_absente": "tests/attente-ocr-1.test.js : « montant ni vérifié ni retrouvé par OCR », vert : jamais confirmée"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot ; les lignes reviennent au compte d'attente au passage suivant",
+  "controle_en_ligne": "Après la mise en ligne et le Classement LMNP de l'année fermée, sans rien modifier : onze factures d'énergie au 606100, à prouver ; compte d'attente en baisse du même montant ; soldes des banques et part prouvée inchangés."
+ }
+}

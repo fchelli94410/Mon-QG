@@ -1,0 +1,184 @@
+{
+ "lot": "attente-ocr-1",
+ "demande": [
+  "Fil « Planifier la livraison », 28/12 : relier en premier les papiers trouvés à leurs lignes, pour vider le compte d'attente 2025",
+  "Règle 2 du projet : un chiffre est prouvé par un document et par le paiement en banque, au centime",
+  "Rien n'est deviné : seul le doute sur le montant lu sur image tombe quand la banque le confirme ; toute autre réserve reste"
+ ],
+ "existant": "Une pièce scannée dont le montant ET la date sont retrouvés dans son texte OCR (montant_ocr, api/_compta_base.js) se relie déjà à une ligne de banque par vendeur, fenêtre de dates et montant exact (joindre.js). Mais le verdict dit montant_ocr = vrai, et piece-verifiee.js › verdictVerifie refuse : la ligne reste au compte d'attente (classement-verdicts.js, compte-piece.js, cause « montant-incertain ») ou garde la réserve « pièce au montant lu par OCR seulement » (journal-lmnp.js, liasse.js). Précédent : acquisitions.js accepte déjà une pièce lue par OCR quand son paiement est en banque. CE LOT : (1) RÈGLE lmnp-montant-ocr-banque, un seul endroit. Montant confirmé par la banque (champ ocr_confirme_banque: true du verdict, posé par verdicts.js › jugerLignes) quand TOUT est vrai : débit ; une seule pièce sur la ligne ; pièce pieceLueOcr (montant et date retrouvés dans le texte OCR gardé, ou lus pareil par la double lecture des scans, ou recopiés du papier par l'utilisateur sur l'écran des papiers à valider) ; lien posé par joindre.js avec la règle exacte « unique+ocr », « prelevement+ocr » ou « contrat+ocr », jamais abonnement, mensuel ou référence de paiement ; montant de la pièce entier, positif, égal au centime à l'opposé du débit (contrat : le débit est une des mensualités imprimées) ; AUCUNE RIVALE : aucune autre pièce sans ligne reliée, de n'importe quel vendeur ou domaine, lisible ou non sur image, dont le montant, le montant prélevé ou une mensualité est celui du DÉBIT, et qui pourrait être payée par cette ligne : ligne entre 10 jours avant et 60 jours après sa date (90 pour un avis d'impôt), ou entre 2 jours avant et 4 jours après sa date de prélèvement imprimée ; pour une mensualité, ligne dans la période imprimée ; date ou période absente ou illisible = rivale. Un devis ou une pièce payée par un gérant compte aussi comme rivale (prudent). (2) VERDICT. echeance: true quand le lien vient de « contrat » ou « contrat+ocr » (à ne pas confondre avec contrat: true, contrat de loyer) et que le débit est une mensualité imprimée. Le lien est gardé avec la pièce, factures reportées de l'année d'avant comprises. montant_ocr garde son sens. verdictVerifie dit vrai si montant_ocr est faux, ou si ocr_confirme_banque est strictement vrai. VERSION_VERDICTS gardée : un verdict ancien sans ces champs se lit comme avant (précédent : virement_rendu). (3) COMPTE. comptePiece dit à jugerPiece, par un paramètre explicite refusé par défaut, que le montant lu par OCR est confirmé, seulement si ocr_confirme_banque === true et une seule pièce ; compteDette (facture due, conciergerie comprise) ne le dit jamais. echeance === true et une seule pièce : la mensualité est acceptée à la place du montant entier seulement pour la nature assurance ; toute autre nature garde « somme des pièces différente ». Période imprimée à cheval : réserve « période à répartir » gardée. Tous les autres contrôles restent. (4) SEUL CHEMIN CHANGÉ : la dépense dont la règle attend une pièce, aujourd'hui au compte d'attente. comptePiece y contrôle nature, type, bien, exercice, période, devise, doutes, et pose toujours une réserve : la ligne reste « à prouver », jamais prouvée par ce lot. Les règles à compte fixe (journal-lmnp.js) et la déclaration (liasse.js) lisent toujours montant_ocr : leur réserve « lu par OCR seulement » reste, rien n'y change. Version du journal montée. EFFET SUR LE RÉSULTAT, dit : des dépenses passent du compte d'attente à leur compte de charge, à prouver, en 2025 et 2026 ; les mensualités d'une assurance au montant vérifié sur texte aussi ; copropriété (614000), conciergerie (622620) et fournitures (606300) lues par OCR et confirmées aussi ; un avis de taxe foncière lu par OCR passe au 635120 sans être prouvé (impots-payes.js exige toujours le texte). LIMITES dites : rivale au montant non lu, ou rivales payées ensemble, pas vues ; comptePiece croit le champ echeance du verdict sans relire les mensualités ; une facture de l'année d'avant encore ouverte au même montant n'est pas vue comme rivale quand la ligne est déjà reliée à une pièce de l'année ou à une autre facture reportée (pieces-reportees.js) ; la ligne reste à prouver. Hors de ce lot : échéances d'un calendrier d'eau ou d'énergie, plusieurs pièces pour un débit, crédits et avoirs, abonnements au même montant chaque mois, pièces dont le texte ne porte pas le montant.",
+ "preuve_de_fin": "Essais d'abord, données inventées, un par cas et par panne ; tests/compta-lot-piece-verifiee-2.test.js, qui fige ces conditions mot pour mot, suit : toutes ses combinaisons gardées sans le champ, le champ ajouté ; suite complète à 0 échec ; journaux 2025 et 2026 rejoués hors ligne avant et après : liste des lignes changées, total de chaque compte et résultat avant et après, soldes des banques inchangés, liasse.js inchangé ; cases tirées du journal : part prouvée inchangée au centime, total et part à prouver listés avant et après ; aucune ligne prouvée en plus.",
+ "cas_reels": [
+  {
+   "cas": "Facture d'électricité scannée, prélevée au centime, montant et date dans le texte OCR",
+   "attendu": "compte de charge 606100 au lieu du compte d'attente, à prouver, avec les réserves de sa règle",
+   "piege": false
+  },
+  {
+   "cas": "Avis d'assurance habitation scanné, payé par mois, référence du contrat dans le libellé de banque, mensualités imprimées",
+   "attendu": "chaque débit au compte 616120 pour sa mensualité, réserve « période à répartir »",
+   "piege": false
+  },
+  {
+   "cas": "PIÈGE : facture ou avis scanné sur une règle à compte fixe",
+   "attendu": "rien ne change : la réserve « lu par OCR seulement » reste",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : deux factures du même vendeur au même montant, l'une lue par OCR et reliée, l'autre illisible ou sans ligne, un seul débit",
+   "attendu": "pas confirmée : le débit peut payer l'autre",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : abonnement, deux factures et deux débits au même montant (abonnement+ocr), ou une facture et trois débits (mensuel+ocr)",
+   "attendu": "pas confirmées : comme avant",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : prélèvement imprimé différent du montant de la facture (montant_preleve)",
+   "attendu": "pas confirmée : attente",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : facture de décembre de l'année d'avant rangée dans l'année, payée en janvier",
+   "attendu": "attente, « autre exercice »",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : autre facture sans ligne au montant de la mensualité du contrat, ou sans date lisible",
+   "attendu": "pas confirmée : attente",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : contrat annuel de janvier sans ligne, une mensualité au montant d'une facture d'octobre lue par OCR",
+   "attendu": "pas confirmée : rivale sur toute sa période imprimée",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : echeance à « true » (texte) ou 1, ou deux pièces dont une en échéance",
+   "attendu": "refusé : somme différente, attente",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : pièce dans une autre devise, au même chiffre que le débit",
+   "attendu": "attente, « autre devise »",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : échéancier d'énergie ou d'eau, appel de copropriété ou taxe foncière mensualisée, relié par contrat, texte ou OCR",
+   "attendu": "somme différente : attente, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : avis de taxe foncière lu par OCR et payé au centime",
+   "attendu": "635120 au lieu de l'attente, jamais prouvé",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : facture de l'année d'avant reportée, lue par OCR, payée en janvier",
+   "attendu": "mêmes contrôles, puis « autre exercice » : jamais une charge de l'année",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : déclaration (liasse) d'un compte dont la seule réserve est la lecture par OCR",
+   "attendu": "réserve gardée, case à prouver comme avant",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : montant ou date absents du texte OCR (ni vérifiée ni OCR)",
+   "attendu": "rien ne change : attente",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : deux pièces OCR dont la somme fait le débit",
+   "attendu": "rien ne change : attente",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : une pièce vérifiée et une pièce OCR sur la même ligne",
+   "attendu": "rien ne change : attente",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : pièce OCR à un centime du débit (verdict fabriqué)",
+   "attendu": "pas confirmée : attente",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : crédit relié à un avoir lu par OCR",
+   "attendu": "rien ne change",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : facture OCR encore due au 31/12, sans ligne de banque",
+   "attendu": "compteDette la refuse comme avant",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : contrat OCR, débit absent des mensualités, ou lien venu d'une autre règle que « contrat »",
+   "attendu": "pas confirmée : attente",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : contrat au montant vérifié sur texte (cas d'avant)",
+   "attendu": "règle à compte fixe : rien ne change ; par la pièce : la mensualité est acceptée pour une assurance seulement",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : meuble loué ou nature hors liste, lu par OCR et confirmé",
+   "attendu": "reste en attente, avec sa vraie raison (charge ou immobilisation, compte à confirmer)",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : ocr_confirme_banque à « true » (texte) ou 1",
+   "attendu": "refusé : seul le vrai strict compte",
+   "piege": true
+  },
+  {
+   "cas": "Verdict rangé avant ce lot, sans le champ",
+   "attendu": "comme avant, jusqu'au prochain calcul",
+   "piege": false
+  },
+  {
+   "cas": "PIÈGE : pièce d'une autre entité lue par OCR",
+   "attendu": "verdict « perso » comme avant, sans ocr_confirme_banque",
+   "piege": true
+  },
+  {
+   "cas": "Pièce au montant vérifié sur son texte",
+   "attendu": "rien ne change",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Montant de pièce ou de ligne illisible, mensualités illisibles : pas confirmée, attente, comme avant.",
+  "service_sature": "Fonctions pures, aucun appel. Verdicts pas recalculés : anciens verdicts, comme avant.",
+  "donnee_absente": "Texte OCR absent : montant_ocr n'est pas posé, donc jamais confirmée. Libellé sans la référence du contrat : pas de lien, donc rien."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lien pièce-banque (lots 13 à 21), piece-verifiee-2, lecture OCR en ligne ; base = restes-plateformes-1, relu « pro », envoyé cette nuit."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Partage du fil Planifier du 28/12 : le compte d'attente est à ce fil ; piece-verifiee.js, verdicts.js et compte-piece.js ne sont pris par aucun autre lot connu."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Mesuré hors ligne sur la base 2025 : 18 débits en attente visés (11 factures d'électricité, 7 mensualités d'assurance) ; le nombre vraiment levé sera dit à la fin ; aucune lecture en plus."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Croire un montant mal lu : il faudrait que l'OCR et le lecteur se trompent pareil et que la banque ait un débit du même vendeur, dans la fenêtre, à ce faux montant. Limites dites : pour une pièce notée par un lecteur, l'OCR retrouve le montant n'importe où dans le texte, pas sur la ligne du total ; la banque ne prouve que le montant, ni la nature, ni la période, ni le bien ; la date et la période restent lues par OCR ; plusieurs pièces restent dehors."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot, puis nouveau calcul ; aucun format de base changé, un champ en plus dans les verdicts."
+  }
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a91aa522d028afd50",
+  "verdict": "pro",
+  "avis": "Règle : pro. Fiche : pro, aucun GRAVE ; quatre MOYEN à corriger avant de figer : fenêtre de la rivale écrite (contrat : toute la période imprimée), preuve de fin sur les cases tirées du journal, essai piece-verifiee-2 qui fige les conditions, champs lus au vrai strict et pour une seule pièce ; limites à dire. Tous repris dans cette fiche avant l'enregistrement. Un lot plus large, montant-banque-1, a eu deux avis « non » avant code et a été abandonné : il touchait aussi les règles à compte fixe."
+ }
+}

@@ -4,7 +4,8 @@
 // « à prouver » par le classement le reste, quel que soit son verdict (décision 3 de l'avis avant code).
 //   reliee, débit, toutes pièces au montant vérifié sur leur texte → « piece-reliee », repli « depense-a-categoriser » : ni déduite
 //     ni rejetée ici, la part déductible se lit sur la pièce (étape 5) ; pièce d'un bien à quote-part non prouvée : dit dans la raison ;
-//   reliee, débit, au moins une pièce au montant lu par OCR seulement (lot 18) → reste « pièce attendue », dépense non déduite ;
+//   reliee, débit, au moins une pièce au montant lu par OCR seulement (lot 18) → reste « pièce attendue », dépense non déduite ; montant
+//     confirmé par la banque (lot attente-ocr-1, compta/preuves/verdicts.js) → comme une pièce vérifiée, dit dans la raison ;
 //   reliee, crédit (avoir) → « piece-reliee », recette comptée par prudence (jamais une dépense) ;
 //   perso (pièce d'une autre entité) → « hors-lmnp » avec l'entité, hors du repli LMNP (jamais « dépense non déduite ») ;
 //   annule, contrepartie aussi « annule » vers cette ligne → « annulee » les deux, hors repli (net nul) ; contrepartie classée
@@ -90,7 +91,7 @@ export function trancherPieces(lignes, ctx, biensQuotePart = []) {
       if (!debit) { out.set(l.id, { statut: 'piece-reliee', repli: 'recette-comptee', raison: `avoir ou remboursement relié : recette comptée par prudence, jamais une dépense (${v.raison})`, verdict: v.verdict, pieces, entite: null }); continue; }
       if (!verdictVerifie(v)) { reste(`pièce reliée, montant vérifié sur OCR seulement (${v.raison})`, v); continue; }
       const biens = (Array.isArray(v.biens) ? v.biens : []).filter((b) => b != null && qp.has(net(b)));
-      out.set(l.id, { statut: 'piece-reliee', repli: 'depense-a-categoriser', raison: `pièce reliée : part déductible à lire sur la pièce (étape 5)${biens.length ? ` ; quote-part de ${[...new Set(biens)].join(', ')} non prouvée` : ''} (${v.raison})`, verdict: v.verdict, pieces, entite: null, ...(biens.length ? { quotePart: true } : {}) });
+      out.set(l.id, { statut: 'piece-reliee', repli: 'depense-a-categoriser', raison: `pièce reliée${v.montant_ocr ? ', montant lu par OCR et confirmé par la banque' : ''} : part déductible à lire sur la pièce (étape 5)${biens.length ? ` ; quote-part de ${[...new Set(biens)].join(', ')} non prouvée` : ''} (${v.raison})`, verdict: v.verdict, pieces, entite: null, ...(biens.length ? { quotePart: true } : {}) });
       continue;
     }
     // annule : l'autre ligne doit être connue
