@@ -1,0 +1,137 @@
+{
+ "lot": "valider-ecran-1",
+ "demande": [
+  "Planifier la livraison, 28/12 : « 3) valider l'année, états « des points bloquent » et « prêt, avec papiers attendus ». Petits lots. » Ce lot : l'écran 2 de la maquette, « Valider : des points bloquent », et l'année déjà validée. L'écran 3 (« prêt ») et le clic « Valider » sont des lots à part.",
+  "« Le nombre et le total sont lus en base, jamais recalculés dans l'écran. »",
+  "« Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+  "« Le clic « Valider » est réservé à Franck : essais sur données inventées seulement, aucune vraie année validée. »",
+  "« Tests d'écran 390 et 1440, clic en moins de 5 secondes, relecture indépendante. »"
+ ],
+ "existant": "Route op=valider-annee (lot valider-lecture-2, api/_compta_valider.js et compta/preuves/valider-annee.js, relue « pro ») : état « bloque » ou « valide », lignes par statut, raisons en deux groupes, papiers attendus, 409 et phrase sinon. Page voisine : public/grand-livre.* (lot grand-livre-page-2) : adresse, choix d'entité, attente bornée, styles ; repris tels quels, sans être changés. Aucun écran ne montre la route.",
+ "maquette": "Écran 2 de la maquette « Location meublée : cases prouvées, puis valider l'année », validée par Franck le 28/12/2026 à 18 h (carte « Valider l'image des écrans des locations ? », réponse « Oui, comme sur l'image »).",
+ "preuve_de_fin": "tests/valider-ecran.test.js, écrit avant le code : règles pures, puis la vraie page dans un navigateur à 390 et 1440, sur la vraie route et un journal inventé de la taille du plus gros en ligne ; captures comparées à la maquette ; tests plan-reconstruction, ecrans-gardes et robot-ecran verts ; recette à 0 échec.",
+ "cas_reels": [
+  {
+   "cas": "Ouverture, location meublée, journal d'environ 3 800 lignes, base simulée à 200 ms par lecture",
+   "attendu": "page prête en moins de 5 s, une seule lecture de la route ; pastille « Brouillon », nombre de lignes à prouver en grand suivi de « lignes sans preuve », barre, groupes, « Voir le grand livre », bouton « Valider <année> » grisé en bas avec « Possible quand les deux premiers groupes sont vides. Un papier attendu ne bloque pas. »",
+   "piege": false
+  },
+  {
+   "cas": "Barre et sa légende",
+   "attendu": "trois nombres lus dans la réponse, jamais soustraits ni additionnés dans la page : « N prouvées selon le journal », « N reprises de l'an dernier », « N sans preuve » ; une part à zéro n'est ni dessinée ni écrite. Écart avec la maquette (« ont leur papier et leur paiement ») : la route ne prouve pas la pièce. Nombres non rendus (lignes vide) : « Nombre de lignes non mesuré », ni barre ni 0",
+   "piege": true
+  },
+  {
+   "cas": "Groupes « Réponse attendue » et « L'appli s'en occupe »",
+   "attendu": "titre, sous-titre s'il est rendu, « N points » lu, puis une ligne par raison : phrase rendue et son nombre s'il est rendu (jamais « lignes » à côté) ; groupe vide : « rien » et aucune carte. Écart avec la maquette, qui écrit « lignes »",
+   "piege": true
+  },
+  {
+   "cas": "Raison touchée dans un groupe",
+   "attendu": "s'ouvre en dessous en moins de 5 s, sans nouvelle lecture : « Ce qui est contrôlé » (exigé), « Ce qui est vu » et « Où » (ou et champ rendus) ; repérée par le groupe et le rang, jamais par le texte, car deux raisons peuvent avoir le même ; une seule ouverte à la fois ; la maquette montre une flèche, son écran d'arrivée n'est pas dessiné : aucun lien inventé",
+   "piege": false
+  },
+  {
+   "cas": "Raison sans phrase connue, ou texte très long, ou contenant du code de page",
+   "attendu": "texte rendu, échappé, à la ligne sans déborder ; jamais cachée",
+   "piege": true
+  },
+  {
+   "cas": "Papier attendu, mesuré ou « au moins »",
+   "attendu": "un motif par ligne avec son nombre, suivi de « ligne(s) », jamais « papiers » ni « factures », et son montant, rendu en centimes et écrit en euros ; en tête du groupe le nombre et le montant rendus ; « au moins » écrit devant quand la route le dit, et jamais « 0 » ni « 0,00 € » seul dans ce cas : « Pas encore compté en entier » ; la phrase rendue par la route est montrée (« Ne bloque pas »)",
+   "piege": true
+  },
+  {
+   "cas": "Papier attendu non mesuré, ou motif non mesuré",
+   "attendu": "« Pas mesuré », jamais 0 ; motif non mesuré : sa phrase et « montant non mesuré » ; ni montant ni nombre montrés, car le nombre rendu peut être celui d'un code (1)",
+   "piege": true
+  },
+  {
+   "cas": "Papiers mesurés, nombre 0",
+   "attendu": "« Aucune ligne comptée en papier attendu », jamais « Aucun papier attendu » (plateformes, gérants, conciergerie ou relevés peuvent encore demander un papier), et seulement si aucun motif non mesuré n'est rendu ET si aucune raison rendue n'a pour vu « compte d'attente, recherche du papier à faire ». Motifs non mesurés : leurs phrases, sans « aucun » ni 0. Recherche à faire : « Recherche des papiers pas finie », sans « aucun » ni 0 ; si le nombre n'est pas nul, il est précédé de « déjà comptés »",
+   "piege": true
+  },
+  {
+   "cas": "Journal à recalculer (200, lignes et papiers vides)",
+   "attendu": "seul le groupe « L'appli s'en occupe » est montré, avec sa seule raison ; « Réponse attendue » est caché, jamais « rien » : rien n'a été jugé ; ni nombre de lignes, ni barre, ni groupe des papiers, ni 0 ; « Nombre de lignes non mesuré » ; pas de lien « Voir le grand livre » pour la location meublée (il serait refusé) ; le bouton « Valider » reste, grisé, avec sa phrase",
+   "piege": true
+  },
+  {
+   "cas": "Année déjà validée",
+   "attendu": "pastille « Validée » et « le 2 février 2032 » : jour AAAA-MM-JJ rendu, écrit en toutes lettres sans conversion d'heure ; autre forme ou absent : réponse illisible. Pas de grand nombre : barre et légende suffisent ; lignes vide : « Nombre de lignes non mesuré » ; date du calcul sous la barre ; ni groupes, ni papiers, ni bouton « Valider ». Lien du grand livre : société seulement ; location meublée validée : pas de lien, la page du grand livre ne lit pas encore la validation (« Brouillon » ou refus), à corriger dans un lot du grand livre",
+   "piege": true
+  },
+  {
+   "cas": "Bouton « Valider »",
+   "attendu": "toujours grisé dans ce lot et sans aucune action : ni clic, ni clavier, ni envoi ; aucune requête autre que GET ne part de la page",
+   "piege": true
+  },
+  {
+   "cas": "Refus 409, 400, 401, 403, 500, 503, réponse illisible, coupure, réponse qui s'arrête en route, attente de plus de 21 s",
+   "attendu": "la phrase de la route, sinon une phrase simple sans numéro d'erreur ; aucun nombre autre que l'année demandée ; « Réessayer », sauf 400 et adresse refusée ; 401 : lien pour se reconnecter ; aucun bouton « Valider »",
+   "piege": true
+  },
+  {
+   "cas": "Réponse mal formée : champ absent, nombre non entier, état inconnu, autre entité ou autre année, état « prêt » pas encore connu",
+   "attendu": "« La réponse est illisible. », rien montré en partie. Vides permis : valide_le, si et seulement si l'état est « bloque » (rempli avec « bloque » : illisible) ; lignes, dans tout état ; papiers, si l'état est valide ou si lignes est vide aussi ; nombre d'une raison ; nombre et montant des papiers non mesurés ; sous-titre d'un groupe (texte vide) ; listes sans élément (groupes d'une année validée, raisons, motifs, motifs non mesurés). Tout autre vide : illisible. Autre entité : comparée sans tenir compte des majuscules",
+   "piege": true
+  },
+  {
+   "cas": "Changement d'entité par le nom en haut ; adresse sans entité ou sans année ; année illisible ; « perso »",
+   "attendu": "mêmes règles que la page du grand livre : location meublée et sociétés, l'année reste, page neuve ; rien = location meublée, année en cours à Paris ; refusé : phrase, aucun nombre, jamais une autre année ; « perso » ou entité illisible : « Pas d'année à valider pour cette entité. »",
+   "piege": true
+  },
+  {
+   "cas": "Entrée et sorties",
+   "attendu": "ouverte par /valider-annee?e=<entité>&an=<année> ; « Voir le grand livre » mène à /grand-livre de la même entité et année ; bouton maison : accueil Compta de la même entité et année ; le lien depuis l'accueil arrive avec l'écran 1",
+   "piege": false
+  },
+  {
+   "cas": "Clavier, lecteur d'écran, petits écrans",
+   "attendu": "boutons et liens d'au moins 44 px, ouverture annoncée (aria-expanded), barre décrite par sa légende, rien ne déborde à 390 ni 1440, la barre du bas ne cache pas la dernière carte",
+   "piege": false
+  },
+  {
+   "cas": "Autres écarts avec la maquette",
+   "attendu": "un motif de papier attendu ne s'ouvre pas et n'a pas de flèche (aucune liste rendue) ; pas de sous-titre sous une raison (la route n'en rend pas) ; ajoutés : le détail sous une raison ouverte et la date du calcul",
+   "piege": false
+  },
+  {
+   "cas": "Date du calcul du journal",
+   "attendu": "« Journal calculé le … » en heure de Paris, sous les groupes ; absente de la réponse : illisible",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "« La réponse est illisible. » et « Réessayer » ; aucun nombre montré.",
+  "service_sature": "Attente bornée à 21 s, phrase et « Réessayer », jamais de relance automatique.",
+  "donnee_absente": "Journal absent : phrase de la route ; nombres ou papiers vides : « non mesuré », jamais 0 ; liste des entités non lue : l'écran s'affiche, sans choix d'entité."
+ },
+ "avis_avant_code": {
+  "relecteur": "trois agents indépendants neufs, l’un après l’autre (28/12/2026)",
+  "verdict": "pro",
+  "avis": "Deux premiers avis « non » : faux « aucun papier attendu », date de validation vide refusée, puis écarts à la maquette et vides permis ; tout est repris dans les cas. Troisième avis « pro », 0 grave. Précisé après lui : si la route dit « au moins » avec 0, « Pas encore compté en entier » gagne sur « Recherche des papiers pas finie » ; groupe des papiers caché quand la route ne le rend pas."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Route op=valider-annee relue « pro » sur la même branche, mise en ligne avant ou avec ce lot ; page du grand livre remise à l'envoi (72c54b9f)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Neufs : public/valider-annee.html, .css, .js, public/valider-annee-regles.js, un test. Une ligne dans vercel.json, config/inventaire.json, docs/INDEX-FICHIERS.md, robots/ecrans-gardes.mjs et les tests ecrans-gardes, robot-ecran, plan-reconstruction (exception du bandeau, avec sa raison)."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Tout vient de la route et de /api/compta-etat?s=liste, déjà lue par la page du grand livre ; aucun accès nouveau."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Faire croire qu'une année est validable : bouton sans action, état « prêt » refusé comme illisible. Poids : une lecture du journal par ouverture."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : la page disparaît, aucune route ne change, rien n'est écrit en base."
+  }
+ }
+}
