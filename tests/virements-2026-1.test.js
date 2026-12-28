@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { jugeVirements, virementsRendus, PLUSIEURS, REGLAGE_ILLISIBLE } from '../compta/preuves/virements-internes.js';
 import { jugerLignes, REGLAGE_REMBOURSES } from '../compta/preuves/verdicts.js';
-import { aReporter, piecesDAvant, relierReportees, REPETE } from '../compta/preuves/pieces-reportees.js';
+import { aReporter, BANQUE_ABSENTE, piecesDAvant, relierReportees, REPETE } from '../compta/preuves/pieces-reportees.js';
 import { AU_DELA, APRES_LA_FIN, joindre } from '../compta/preuves/joindre.js';
 import { jeuClassement } from '../compta/faits/classement.js';
 import { verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
@@ -66,6 +66,10 @@ test('égalité que rien ne départage : rien de prouvé, raison dite ; groupe c
 
 test('le motif du virement ne nomme jamais la banque ; banque absente du réglage = non suivie, jamais « non nommée »', () => {
   assert.deepEqual(dit(L('SG', '07-07', -500, EMIS('POUR: M DUPONT | MOTIF: pret LCL n26 bred')), L('BRED', '07-07', 500, 'Virement reçu')), ['paire', 'paire']);
+  // motif libre sans mot « motif » devant : le nom d'une banque n'y est pas lu, la vraie paire reste et la fausse n'existe pas
+  assert.deepEqual(dit(L('CA', '07-07', -500, '07.07 Virement Web m dupont | lcl loyer'), L('N26', '07-07', 500, 'M DUPONT'), L('LCL', '07-10', 500, 'VIREMENT')), ['paire', 'paire', null]);
+  assert.deepEqual(dit(L('CA', '07-07', -500, '07.07 Virement Web dupont sg | bred avance'), L('SG', '07-07', 500, 'VIR INST RE 12')), ['paire', 'paire']);
+  assert.deepEqual(dit(L('BRED', '07-07', -500, 'Virement SEPA émis | lcl avance | sogefrppxxx'), L('SG', '07-07', 500, 'VIR INST RE 12')), ['paire', 'paire']);
   assert.deepEqual(dit(L('SG', '07-07', -500, EMIS('POUR: M DUPONT | CHEZ: ZZZZFRPP')), L('BRED', '07-07', 500, 'Virement reçu')), [null, null]);
   assert.deepEqual(dit(L('SG', '07-07', -500, 'VIR'), L('BRED', '07-07', 500, 'Virement reçu | zzzzfrppxxx')), [null, null]);
   // second compte de la même banque, non suivi
@@ -74,7 +78,7 @@ test('le motif du virement ne nomme jamais la banque ; banque absente du réglag
 
 test('réglage des banques mal formé : rien de prouvé, raison dite', () => {
   const B = REGLAGES.banques, l = [L('SG', '07-07', -500, 'VIR'), L('BRED', '07-07', 500, 'y')];
-  for (const banques of [undefined, null, {}, { ...B, codes: {} }, { ...B, code: '(' }, { ...B, reference: '' }, { ...B, noms: { SG: '' } }, { ...B, codes: { soge: 5 } }]) { const r = J(l, { ...REGLAGES, banques }); assert.equal(r.raison, REGLAGE_ILLISIBLE); assert.equal(r.sort.size, 0); }
+  for (const banques of [undefined, null, {}, { ...B, codes: {} }, { ...B, noms: {} }, { ...B, beneficiaire: '' }, { ...B, code: '(' }, { ...B, reference: '' }, { ...B, noms: { SG: '' } }, { ...B, codes: { soge: 5 } }]) { const r = J(l, { ...REGLAGES, banques }); assert.equal(r.raison, REGLAGE_ILLISIBLE); assert.equal(r.sort.size, 0); }
   assert.equal(J(l, { ...REGLAGES, annulations: [{ ...REGLAGES.annulations[0], largeur: '44' }] }).raison, REGLAGE_ILLISIBLE);
 });
 
@@ -140,17 +144,19 @@ test('au journal : débit déjà relié à sa pièce : jamais rendu, le crédit 
 // ---------- factures de l'année d'avant payées dans l'année ----------
 const P = (/** @type {string} */ cle, /** @type {string} */ date, /** @type {number} */ montant, vendeur = 'Zorblax', o = {}) => ({ cle, domaine: 'lmnp', type: 'facture', vendeur, date, montant, montant_verifie: true, empreinte_fichier: `e-${cle}`, ...o });
 const D = (/** @type {string} */ jour, /** @type {number} */ montant, libelle = 'PRLV ZORBLAX', o = {}) => L('SG', jour, montant, libelle, { type: 'piece', regle: 'r', ...o });
-const reporter = async (/** @type {any} */ { avant, liensAvant, pieces = [], lignes, banqueAvant = [] }) => {
+const reporter = async (/** @type {any} */ { avant, liensAvant, pieces = [], lignes, banqueAvant = [D('10-10', -12345)] }) => {
   const lues = /** @type {string[]} */ ([]), liens = joindre(pieces, lignes);
-  const r = await relierReportees({ an: AN, pieces, lignes, liens, options: {}, juger: (l, p) => jugerLignes(lignes, l, p), lire: async (c) => { lues.push(c); return c === `base-liens:${AN - 1}` ? (liensAvant === undefined ? { liens: avant.map((/** @type {any} */ p) => ({ piece: p.cle, ligne: null, raison: AU_DELA })) } : liensAvant) : { lignes: banqueAvant }; }, lirePieces: async (a) => { lues.push(`pieces:${a}`); return avant; } });
+  const r = await relierReportees({ an: AN, pieces, lignes, liens, options: { groupes: CFGV.paiementsGroupes }, juger: (l, p) => jugerLignes(lignes, l, p), lire: async (c) => { lues.push(c); return c === `base-liens:${AN - 1}` ? (liensAvant === undefined ? { liens: avant.map((/** @type {any} */ p) => ({ piece: p.cle, ligne: null, raison: AU_DELA })) } : liensAvant) : { lignes: banqueAvant }; }, lirePieces: async (a) => { lues.push(`pieces:${a}`); return avant; } });
   return { ...r, lues, de: (/** @type {any} */ l) => r.verdicts.verdicts.find((/** @type {any} */ v) => v.ligne === l.id) };
 };
 
-test('facture de décembre payée en janvier, facture de l\'année rangée en N-1, deux pièces pour un paiement : reliées, liens de l\'année intacts', async () => {
+test('facture de décembre payée en janvier, facture de l\'année rangée en N-1, par prélèvement, par carte, deux pièces pour un paiement : reliées, liens de l\'année intacts', async () => {
   const l1 = D('01-04', -700), l2 = D('02-03', -300, 'PRLV KRONOX'), l3 = D('02-05', -80, 'PRLV KRONOX'), propre = P('n#1', `${AN}-02-01`, 80, 'Kronox');
   const r = await reporter({ avant: [P('a#1', `${AN - 1}-12-20`, 700), P('a#2', `${AN}-01-28`, 300, 'Kronox')], pieces: [propre], lignes: [l1, l2, l3] });
   assert.deepEqual([l1, l2, l3].map((l) => [r.de(l).verdict, r.de(l).pieces]), [['reliee', ['a#1']], ['reliee', ['a#2']], ['reliee', ['n#1']]]);
   assert.deepEqual(r.reportees.map((x) => [x.piece, x.lignes, x.exercice]), [['a#1', [l1.id], AN - 1], ['a#2', [l2.id], AN - 1]]);
+  const carte = D('01-05', -900, 'CARTE X1 03/01 AMAZON PAYMENTS'), duo = await reporter({ avant: [P('d#1', `${AN - 1}-12-30`, 500, 'Zorblax (via Amazon)', { ref_paiement: 'REF-DUO' }), P('d#2', `${AN - 1}-12-30`, 400, 'Kronox (via Amazon)', { ref_paiement: 'REF-DUO' })], lignes: [carte] });
+  assert.deepEqual([duo.de(carte).verdict, duo.de(carte).pieces], ['reliee', ['d#1', 'd#2']]);
   assert.equal(r.verdicts.compte.reliee, 3); assert.equal(Object.values(r.verdicts.compte).reduce((s, x) => /** @type {any} */ (s) + x, 0), r.verdicts.verdicts.length);
 });
 
@@ -182,6 +188,9 @@ test('abonnement au même prix à cheval sur deux années : non relié, sauf dat
   const l = D('01-28', -700), banqueAvant = [{ ...D('01-28', -700), id: 'SG|q|1#0', date: `${AN - 1}-10-28` }];
   const r = await reporter({ avant: [P('a#1', `${AN - 1}-12-20`, 700)], lignes: [l], banqueAvant });
   assert.equal(r.de(l).verdict, 'a-prouver'); assert.ok(r.de(l).raison.includes(REPETE));
+  // même prix payé par un autre compte ou rangé par une autre règle ; banque de l'année d'avant absente ou vide
+  for (const m of [{ compte: 'CA' }, { regle: 'autre' }]) assert.ok((await reporter({ avant: [P('a#1', `${AN - 1}-12-20`, 700)], lignes: [l], banqueAvant: [{ ...banqueAvant[0], ...m }] })).de(l).raison.includes(REPETE));
+  for (const b of [[], null]) { const q = await reporter({ avant: [P('a#1', `${AN - 1}-12-20`, 700)], lignes: [l], banqueAvant: b }); assert.equal(q.de(l).verdict, 'a-prouver'); assert.ok(q.de(l).raison.includes(BANQUE_ABSENTE)); }
   const s = await reporter({ avant: [P('a#1', `${AN}-01-20`, 700, 'Zorblax', { preleve_le: `${AN}-01-28` })], lignes: [l], banqueAvant });
   assert.equal(s.de(l).verdict, 'reliee');
 });
@@ -196,6 +205,7 @@ test('pièces d\'avant pour le journal : seulement celles encore sans ligne en N
 
 test('en base : année d\'avant jamais écrite, lien reporté rangé à part ; lecture de l\'année d\'avant ratée : rien d\'écrit', async () => {
   const d = depotMemoire(), l = D('01-04', -700), o = { depot: d, porte: async () => {}, maintenant: () => 'le' };
+  d.etat.set(`base-banque:${AN - 1}`, { lignes: [D('10-10', -12345)] });
   d.etat.set(`base-pieces-index:lmnp:${AN - 1}`, { ids: ['F1'], nb: { F1: 1 } });
   d.etat.set(`base-pieces:lmnp:${AN - 1}:F1`, { fichier: 'F1', nom: 'f.pdf', pieces: [{ rang: 1, type: 'facture', vendeur: 'Zorblax', date: `${AN - 1}-12-20`, montant: 700, montant_verifie: true }] });
   const avant = { maj: 'a', liens: [{ piece: 'F1#1', ligne: null, regle: null, raison: AU_DELA }] }; d.etat.set(`base-liens:${AN - 1}`, structuredClone(avant));
@@ -219,4 +229,21 @@ test('débit déjà remboursé par le même marchand : l\'annulation de la banqu
   const d = D('02-01', -500, 'CARTE ZORBLAX'), c = D('02-05', 500, 'REMBT CARTE ZORBLAX'), autre = L('SG', '02-03', 500, 'annulation');
   const v = jugerLignes([d, c, autre], [], [], {}, REGLAGE_REMBOURSES, new Map([[d.id, autre]])).verdicts.find((x) => x.ligne === d.id);
   assert.equal(v.verdict, 'annule'); assert.equal(v.contrepartie, c.id); assert.equal(v.virement_rendu, undefined);
+});
+
+test('au journal, règle à compte fixe : facture de l\'année d\'avant absente, en double ou d\'un autre exercice : attente, jamais une charge prouvée', async () => {
+  const regle = { ...CFGV.regles.find((/** @type {any} */ r) => r.categorie.compte === '218420'), libelle: 'zorblax' }, bien = regle.categorie.bien || 'b1', cfg = { ...CFGV, regles: [regle] };
+  const l = L('CA', '01-08', -700, 'PRLV ZORBLAX', { regle: regle.id, type: 'lmnp', pcg: regle.categorie.compte, categorie: regle.categorie });
+  const f = async (/** @type {string} */ date, /** @type {(p: any) => any[]} */ rendues) => {
+    const p = P('a#1', date, 700, 'Zorblax', { bien }), r = await reporter({ avant: [p], lignes: [l] }), bv = { maj: 'l', banque_maj: 'b', ...r.verdicts };
+    assert.deepEqual([r.de(l).verdict, r.de(l).reportees], ['reliee', ['a#1']]);
+    const banque = [{ compte: 'CA', releve: l.id.split('|')[1], rang: Number(l.id.split('|')[2].replace('#0', '')), date: l.date, montant: l.montant, libelle: l.libelle }];
+    const jeu = jeuClassement(AN, { journal: banque, cfg, sources: SOURCES, lignes: [l], verdicts: bv, banqueMaj: 'b', liensMaj: 'l' }, new Date(`${AN}-12-20T10:00:00.000Z`)).jeu[1];
+    const j = journalLmnp(/** @type {any} */ ({ an: AN, banque, classement: jeu.lignes, cfgClassement: cfg, cfg: LMNP, verdicts: verdictsDuJeu(bv, 'b', 'l'), od: [], ouvertures: [{ compte: LMNP.exploitant, debit: 0, credit: 0, montant: 0, lib: 'x' }], biensQuotePart: [], biensConnus: [{ id: bien, nom: 'Bien Un', type: 'bien' }], pieces: rendues(p) }));
+    const e = j.ecritures.flatMap((/** @type {any} */ x) => x.lignes).filter((/** @type {any} */ x) => !String(x.compte).startsWith('512') && x.debit === 700); assert.equal(e.length, 1); return [e[0].compte, e[0].statut, String(e[0].raison ?? '')];
+  };
+  for (const [date, rendues, raison] of /** @type {[string, (p: any) => any[], RegExp][]} */ ([[`${AN - 1}-12-20`, (p) => [p], /autre exercice/], [`${AN}-01-02`, () => [], /introuvable/], [`${AN}-01-02`, (p) => [p, p], /en double/]])) {
+    const x = await f(date, rendues); assert.deepEqual(x.slice(0, 2), [LMNP.attente, 'a-prouver']); assert.match(x[2], raison);
+  }
+  assert.deepEqual(await f(`${AN}-01-02`, (p) => [p]), ['218420', 'reliee', '']);
 });

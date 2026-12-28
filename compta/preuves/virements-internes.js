@@ -33,18 +33,19 @@ function lireReglages(/** @type {any} */ c, /** @type {Map<string, any>} */ regl
 const morceaux = (/** @type {any} */ s) => String(s ?? '').split('|').map(plat).filter(Boolean);
 /** @param {any} b @param {(t: any, f?: string) => RegExp} motif */
 function lireBanques(b, motif) {
-  if (!b || typeof b !== 'object' || !b.codes || typeof b.codes !== 'object' || !Object.keys(b.codes).length || !b.noms || typeof b.noms !== 'object') throw new Error('banques');
+  if (!b || typeof b !== 'object' || !b.codes || typeof b.codes !== 'object' || !Object.keys(b.codes).length || !b.noms || typeof b.noms !== 'object' || !Object.keys(b.noms).length) throw new Error('banques');
   if (![...Object.entries(b.codes).flat(), ...Object.keys(b.noms)].every((x) => typeof x === 'string' && x !== '')) throw new Error('banques');
-  return { reference: motif(b.reference), code: motif(b.code), codes: new Map(Object.entries(b.codes)), noms: Object.entries(b.noms).map(([compte, t]) => ({ compte, motif: motif(t) })) };
+  return { reference: motif(b.reference), beneficiaire: motif(b.beneficiaire), code: motif(b.code), codes: new Map(Object.entries(b.codes)), noms: Object.entries(b.noms).map(([compte, t]) => ({ compte, motif: motif(t) })) };
 }
 /** référence européenne et banques en face, lues morceau par morceau (jamais dans le motif du virement) ; code absent du réglage = « ? », banque non suivie */
 function lireLibelle(/** @type {Ligne} */ l, /** @type {any} */ B) {
   const m = morceaux(l.libelle), refs = new Set(), banques = new Set();
-  for (const t of m) {
+  for (const [i, t] of m.entries()) {
     const r = (B.reference.exec(t) || [])[1], c = (B.code.exec(t) || []).slice(1).find(Boolean);
     if (r) refs.add(r);
     if (c) banques.add(B.codes.get(c.slice(0, 4)) ?? '?');
-    if (l.montant < 0) for (const n of B.noms) if (n.motif.test(t)) banques.add(n.compte);
+    // nom d'une banque : au bénéficiaire seulement (premier morceau ou « POUR: »), un motif libre peut citer n'importe quelle banque
+    if (l.montant < 0 && (i === 0 || B.beneficiaire.test(t))) for (const n of B.noms) if (n.motif.test(t)) banques.add(n.compte);
   }
   return { refs, banques };
 }

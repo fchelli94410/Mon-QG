@@ -263,6 +263,7 @@ async function ranger(an, d) {
     : jeu.version_code !== VERSION_JEU_CLASSEMENT || jeu.config_sha !== empreinteConfig(cfgClassement) || (jeu.verdicts_sha ?? null) !== (verdicts.sha ?? null) ? 'classement-perime' : !rl ? 'releves-absents' : !rel ? 'releves-illisibles' : !lues.ok ? 'decisions-illisibles' : lue.erreur ? arretOuverture(lue.erreur) : null;
   // pièces des lignes reliées (lot A77f) et des dettes de clôture (lot A77g), tous domaines : une clé présente deux fois doit se voir ; relues juste avant l'écriture
   const utiles = new Set((jeu && Array.isArray(jeu.lignes) ? jeu.lignes : []).filter((/** @type {any} */ x) => x && x.statut === 'piece-reliee' && Array.isArray(x.pieces)).flatMap((/** @type {any} */ x) => x.pieces.map(String)));
+  if (verdicts.ok) for (const vs of verdicts.parLigne.values()) for (const v of vs) for (const c of Array.isArray(v.reportees) ? v.reportees : []) utiles.add(String(c)); // factures de l'année d'avant (lot virements-2026-1)
   // factures des abonnements mensuels (lot A26j-6)
   const abos = new Set(reglesAbonnements(cfg.abonnements)); if (jeu && Array.isArray(jeu.lignes) && verdicts.ok) for (const x of jeu.lignes) if (x && abos.has(String(x.regle))) for (const v of verdicts.parLigne.get(String(x.id)) || []) for (const c of Array.isArray(v.pieces) ? v.pieces : []) utiles.add(String(c));
   const dc = liasse.fr.ok && liasse.l && liasse.l.fin_lmnp ? liasse.l.fin_lmnp.dettes_cloture : null;

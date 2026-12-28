@@ -154,13 +154,13 @@ function reserveRegle(/** @type {any} */ liste, /** @type {string} */ regle) {
 
 /** virements internes jugés avec les débits « pièce attendue » qu'une annulation peut rendre ; paire gardée seulement si le verdict du débit la dit aussi, sinon aucune des deux lignes */
 function virementsDuJournal(/** @type {any} */ { internes, attendus, verdicts, cfg, regles }) {
-  const v = jugeVirements({ lignes: [...internes, ...attendus.map((/** @type {any} */ y) => ({ ...y, statut: undefined }))], delai: cfg.delai_virement_jours, reglages: cfg.virements_internes, regles }), rendus = new Set();
+  const v = jugeVirements({ lignes: [...internes, ...attendus.map((/** @type {any} */ y) => ({ ...y, statut: undefined }))], delai: cfg.delai_virement_jours, reglages: cfg.virements_internes, regles }), rendus = new Set(), refuses = new Set();
   for (const d of attendus) {
     const c = v.couples.get(d.id); if (c === undefined) continue;
     const vs = verdicts && verdicts.ok ? verdicts.parLigne.get(`${d.id}#0`) || [] : [];
-    if (d.statut === 'annulee' && vs.length === 1 && vs[0].virement_rendu === true && String(vs[0].contrepartie) === `${c}#0`) { rendus.add(d.id); rendus.add(c); } else { v.sort.delete(d.id); v.sort.delete(c); }
+    if (d.statut === 'annulee' && vs.length === 1 && vs[0].virement_rendu === true && String(vs[0].contrepartie) === `${c}#0`) { rendus.add(d.id); rendus.add(c); } else { refuses.add(d.id); refuses.add(c); }
   }
-  return { ...v, rendus };
+  return { ...v, sort: new Map([...v.sort].filter(([id]) => !refuses.has(id))), rendus };
 }
 
 /** contrepartie d'une unité classée (ligne entière ou achat de carte) : { contre, prouve, raison, lib } */
@@ -215,6 +215,12 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   }
   if (k.type === 'intermediaire') return Object.hasOwn(cfg.intermediaires, k.source) ? { contre: cfg.intermediaires[k.source], prouve: false, raison: 'relevé de l\'intermédiaire à lettrer', lib: null, aLettrer: true } : aJustifier('intermédiaire sans compte');
   if (k.type !== 'lmnp' || !k.compte) return aJustifier('règle sans compte');
+  // lot virements-2026-1 : facture venue de l'année d'avant ; absente (reprise depuis en N-1) ou datée hors de l'exercice : jamais une charge de l'année
+  for (const c of v && Array.isArray(v.reportees) ? v.reportees : []) {
+    const ps = (x.pieces.parCle && x.pieces.parCle.get(String(c))) || [];
+    if (ps.length !== 1) return aJustifier('facture de l\'année d\'avant introuvable ou en double : pièce à relier');
+    if (!String(ps[0].date ?? '').startsWith(`${x.an}-`)) return aJustifier('facture datée d\'un autre exercice : charge ou dette à trancher');
+  }
   /** @type {string[]} */ const raisons = [];
   if (blocage && /^[267]/.test(k.compte)) raisons.push(blocage);
   if (extournees.has(String(k.compte))) raisons.push(CHARGE_EXTOURNEE);

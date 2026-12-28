@@ -28,7 +28,7 @@
     "intermediaires": { "cleerz-courbevoie": "467010", "baltard-montevrain": "467020", "poulet-le-havre": "467030", "booking-saint-maurice": "467040", "airbnb": "467050", "abritel": "467060", "conciergerie-arles": "467070" },
     "delai_virement_jours": 5, "delai_rapprochement_jours": 45,
     "virements_internes": {
-      "_source": "Lot A77vi (étape 77, 24/12/2026) : où est l'autre moitié d'un virement interne quand elle est imprimée sur les relevés lus (compta/preuves/virements-internes.js). marque_livret : texte ajouté par le lecteur en tête du libellé (lot A26e) ; hors_suivis : règles de config/classement.json dont le motif dit épargne ou placement ; retour : mots d'un crédit qui rend un virement ; annulations : liste fermée des formes (débit, crédit), lues sans accents ni majuscules, avant la première barre, avec le bénéficiaire entre parenthèses. Une forme nouvelle s'ajoute ici. Lot virements-2026-1 (28/12/2026) : largeur = longueur du libellé quand la banque remplit sa colonne et coupe le nom ; banques = banque en face lue dans chaque morceau du libellé : reference (référence européenne), code (BIC ou code de 4 lettres), codes (4 premières lettres → compte suivi ; un code absent = banque non suivie, jamais une paire), noms (débits seulement : bénéficiaire → compte suivi).",
+      "_source": "Lot A77vi (étape 77, 24/12/2026) : où est l'autre moitié d'un virement interne quand elle est imprimée sur les relevés lus (compta/preuves/virements-internes.js). marque_livret : texte ajouté par le lecteur en tête du libellé (lot A26e) ; hors_suivis : règles de config/classement.json dont le motif dit épargne ou placement ; retour : mots d'un crédit qui rend un virement ; annulations : liste fermée des formes (débit, crédit), lues sans accents ni majuscules, avant la première barre, avec le bénéficiaire entre parenthèses. Une forme nouvelle s'ajoute ici. Lot virements-2026-1 (28/12/2026) : largeur = longueur du libellé quand la banque remplit sa colonne et coupe le nom ; banques = banque en face lue au libellé, morceau par morceau : reference (référence européenne), code (BIC ou code de 4 lettres), codes (4 premières lettres → compte suivi ; un code absent = banque non suivie, jamais une paire), beneficiaire (seuls morceaux où le nom d'une banque est lu, avec le premier ; jamais un motif libre), noms (débits seulement : bénéficiaire → compte suivi).",
       "marque_livret": "^\\[poste annexe : [^\\]]+\\] \\|",
       "hors_suivis": ["epargne-virement"],
       "retour": "annul|rejet|retour|extourne|rappel",
@@ -37,14 +37,15 @@
         { "debit": "^\\d\\d\\.\\d\\d virement web (\\S.*)$", "credit": "^\\d\\d\\.\\d\\d rejet (?:rejet )?recu virt sepa (\\S.*)$", "largeur": 44 }
       ],
       "banques": {
-        "reference": "^(?:ref: |ref\\.client:)?(\\d{20,35})$",
+        "beneficiaire": "^pour: ",
+        "reference": "^(?:ref: |ref\\.client:)?(\\d{20}\\d*)$",
         "code": "^chez: ([a-z]{6}[a-z0-9]{2})(?:[a-z0-9]{3})?$|^([a-z]{4}(?:fr|be|de|lu|es|it|nl|ie|gb)[a-z0-9]{2})(?:[a-z0-9]{3})?$|\\bbq ([a-z]{4}) cpt\\b",
         "codes": { "bred": "BRED", "agri": "CA", "crly": "LCL", "ntsb": "N26", "soge": "SG" },
         "noms": {
           "BRED": "^pour: bred\\b|^bred\\b|^vir inst bred\\b|^\\d\\d\\.\\d\\d virement (?:web|vir inst vers) .*\\bbred$",
           "CA": "^pour: (?:ca|credit agricole)\\b|^credit agricole\\b",
           "LCL": "^pour: lcl\\b|^lcl\\b|^\\d\\d\\.\\d\\d virement (?:web|vir inst vers) .*\\blcl$",
-          "N26": "^pour: n26\\b|^\\d\\d\\.\\d\\d virement (?:web|vir inst vers) .*\\bn26$",
+          "N26": "^pour: n26\\b|^\\d\\d\\.\\d\\d virement (?:web|vir inst vers) .*(?:\\bn26)$",
           "SG": "^pour: (?:sg|societe generale)\\b|^societe generale\\b|^\\d\\d\\.\\d\\d virement (?:web|vir inst vers) .*\\bsg$"
         }
       }

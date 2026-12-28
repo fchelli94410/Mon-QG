@@ -5,7 +5,8 @@
 import { AU_DELA, APRES_LA_FIN, joindre, net } from './joindre.js';
 import { AUCUNE_PIECE, VERDICTS } from './verdicts.js';
 
-export const REPETE = 'paiement répété au même montant : sans date de prélèvement ni référence, la facture de l\'année d\'avant ne peut pas être reliée';
+export const REPETE = 'paiement répété au même montant : sans date de prélèvement ni référence, la facture de l\'année d\'avant ne peut pas être reliée',
+  BANQUE_ABSENTE = 'lignes de banque de l\'année d\'avant absentes : paiement répété non vérifié, sans date de prélèvement ni référence la facture ne peut pas être reliée';
 /** règles qui tiennent sur une date de prélèvement, une référence de paiement ou de contrat imprimée */
 const IMPRIMEES = /^(prelevement|ref_paiement|contrat)\b/;
 const lignesDe = (/** @type {any} */ x) => (Array.isArray(x.lignes) && x.lignes.length ? x.lignes : [x.ligne]);
@@ -36,14 +37,17 @@ export async function relierReportees({ an, pieces, lignes, liens, options, juge
   const parId = new Map(lignes.map((l) => [l.id, l]));
   if (trouves.some((x) => x.ligne && !IMPRIMEES.test(String(x.regle)))) {
     // abonnement au même prix : la ligne de janvier peut être celle d'une facture de l'année pas encore rangée
-    const b = await lire(`base-banque:${an - 1}`), toutes = [...(b && Array.isArray(b.lignes) ? b.lignes : []), ...lignes];
-    const repetee = (/** @type {string} */ id) => { const l = parId.get(id); return toutes.some((m) => m && m.id !== id && m.compte === l.compte && m.montant === l.montant && (m.regle ?? null) === (l.regle ?? null)); };
-    trouves = trouves.map((x) => (x.ligne && !IMPRIMEES.test(String(x.regle)) && lignesDe(x).some(repetee) ? { piece: x.piece, ligne: null, regle: null, raison: REPETE } : x));
+    // tout débit égal des deux années compte, quels que soient son compte et sa règle ; banque de N-1 absente : rien n'est relié ainsi
+    const b = await lire(`base-banque:${an - 1}`), lue = !!b && Array.isArray(b.lignes) && b.lignes.length > 0, toutes = [...(lue ? b.lignes : []), ...lignes];
+    const repetee = (/** @type {string} */ id) => { const l = parId.get(id); return toutes.some((m) => m && m.montant === l.montant && !(m.id === id && m.date === l.date)); };
+    trouves = trouves.map((x) => (x.ligne && !IMPRIMEES.test(String(x.regle)) && (!lue || lignesDe(x).some(repetee)) ? { piece: x.piece, ligne: null, regle: null, raison: lue ? REPETE : BANQUE_ABSENTE } : x));
   }
   const autre = (/** @type {any} */ x) => x.ligne && !lignesDe(x).every((/** @type {string} */ id) => seules.has(id)); // ligne d'une autre nature (prêt, privé…) : pas jugée sur pièce
   trouves = trouves.filter((x) => !autre(x));
   const gardees = new Set(trouves.map((x) => x.piece)), w = juger([...liens, ...trouves], [...pieces, ...proposees.filter((p) => gardees.has(p.cle))]);
-  const neufs = new Map(w.verdicts.map((/** @type {any} */ x) => [x.ligne, x])), verdicts = v.verdicts.map((/** @type {any} */ x) => (seules.has(x.ligne) ? neufs.get(x.ligne) : x));
+  // le verdict dit quelles pièces viennent de N-1 : le journal vérifie leur date et leur présence avant d'en faire une charge
+  const parLigne = (/** @type {any} */ x) => trouves.filter((t) => t.ligne && lignesDe(t).includes(x.ligne)).map((t) => t.piece);
+  const neufs = new Map(w.verdicts.map((/** @type {any} */ x) => [x.ligne, x.verdict === 'reliee' && parLigne(x).length ? { ...x, reportees: parLigne(x) } : x])), verdicts = v.verdicts.map((/** @type {any} */ x) => (seules.has(x.ligne) ? neufs.get(x.ligne) : x));
   const compte = Object.fromEntries(VERDICTS.map((k) => [k, verdicts.filter((/** @type {any} */ x) => x.verdict === k).length]));
   return { verdicts: { ...v, compte, verdicts }, reportees: trouves.filter((x) => x.ligne).map((x) => ({ piece: x.piece, lignes: lignesDe(x), regle: String(x.regle), exercice: an - 1 })) };
 }
