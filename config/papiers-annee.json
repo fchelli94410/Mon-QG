@@ -1,6 +1,14 @@
 {
   "_source": "Lots papiers-gerants-2026-1 et papiers-factures-2026-1 (27/12/2026, étape 76) : à partir de « depuis », les comptes rendus des gérants et les factures de Cleerz et de Booking sont triés par ce qui est imprimé dessus (en-tête, période), plus par le nom du fichier. Clé = id d'une source de config/intermediaires.json (qui garde les motifs de nom des années d'avant, inchangés). candidats : noms à ouvrir ; uniques : motifs imprimés une seule fois sur un papier seul (plus = plusieurs papiers réunis dans un PDF, à prouver) ; entete : motifs qui doivent tous être imprimés ; periode : motif de la période, et façon de la lire (mois-lettres = « OCTOBRE 2026 » ; du-au = du premier au dernier jour d'un mois ; jour = date d'édition, prise seulement si le nom dit le même mois). sensibles : noms qui annoncent un papier de la source ; en-tête non reconnu sous un tel nom = à prouver, jamais « autre papier ». avoirs : mots d'un avoir ou d'un rectificatif, dans le nom ou imprimés = à prouver, jamais lu comme une facture. etablissement : motif du numéro imprimé ; il doit donner ce bien dans « proprietes » de la source (autre bien connu = autre papier ; numéro inconnu = à prouver). Motifs comparés à un nom ou un texte en minuscules, sans accents, espaces réduits.",
   "depuis": 2026,
+  "_nuits": "Lot nuits-booking-mois-1 (28/12/2026) : relevés mensuels des réservations Booking, tous biens, un fichier par mois de départ ; dossier de l'année et de l'année suivante ({an}, {aa} : année et ses deux chiffres). motif : noms à ouvrir ; mois : mois écrit dans le nom (illisible = dit). mois_suivants : derniers mois de l'année d'après encore utiles à l'année jugée.",
+  "nuits": {
+    "mois_suivants": 3,
+    "sources": [
+      { "id": "booking-mois", "sorte": "mois", "plateforme": "booking", "dossier": "LMNP{aa}/Saint-Maurice/Booking relevés {an}", "motif": "\\.xlsx?$|[Rr][ée]servation", "mois": "reservationstatements_(\\d{4}-\\d{2})(?!\\d)" },
+      { "id": "booking-mois-suivants", "sorte": "mois", "plateforme": "booking", "dossier": "LMNP{aa+1}/Saint-Maurice/Booking relevés {an+1}", "motif": "\\.xlsx?$|[Rr][ée]servation", "mois": "reservationstatements_(\\d{4}-\\d{2})(?!\\d)" }
+    ]
+  },
   "sources": {
     "baltard-montevrain": {
       "candidats": "(baltard|(^|[^a-z])crgr?[^a-z]|gerance|compte.?rendu.*gerant).*\\.pdf$|crgr?\\.pdf$",
