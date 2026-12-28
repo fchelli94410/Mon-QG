@@ -227,7 +227,8 @@ export function veilleCloture(an, e) {
     const p = ex[0];
     if (!Array.isArray(e.liens) || !e.liens.every(lienLisible)) { op.raison = Array.isArray(e.liens) ? 'liens illisibles' : 'liens non lus'; continue; }
     const ici = sansPart(ligne.id ?? `${ligne.releve}#${ligne.rang}`);
-    if (/** @type {any[]} */ (e.liens).some((x) => x.piece === p.cle && lignesDe(x).length && !lignesDe(x).includes(ici))) { op.raison = 'pièce reliée à un autre paiement'; continue; }
+    if (/** @type {any[]} */ (e.liens).some((x) => x.piece === p.cle && ((lignesDe(x).length && !lignesDe(x).includes(ici)) || !!x.gerant))) { // gérant : payée par lui (relecture 1, MOYEN 1)
+      op.raison = 'pièce reliée à un autre paiement'; continue; }
     if (datees.some((x) => x.ligne !== ligne && exactes(x.ligne, vuesDe(x.ligne)).includes(p))) { op.raison = 'une facture pour plusieurs débits'; continue; }
     op.statut = dettes.has(p.cle) ? 'dette-deja-ecrite' : p.date <= `${an}-12-31` ? 'facture-de-l-exercice' : 'facture-annee-suivante';
   }

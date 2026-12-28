@@ -21,7 +21,7 @@ export function liensVeille(/** @type {any[]} */ ...ranges) {
   if (!ranges.every((g) => g && Array.isArray(g.liens))) return null;
   return ranges.flatMap((g) => g.liens.map((/** @type {any} */ x) => {
     if (!x || typeof x !== 'object' || typeof x.piece !== 'string' || !ligneLisible(x.ligne ?? null) || (x.lignes !== undefined && !(Array.isArray(x.lignes) && x.lignes.every(ligneLisible)))) return { illisible: true };
-    return { piece: x.piece, ligne: x.ligne ?? null, ...(Array.isArray(x.lignes) ? { lignes: x.lignes.filter((/** @type {any} */ y) => y !== null) } : {}) };
+    return { piece: x.piece, ligne: x.ligne ?? null, ...(Array.isArray(x.lignes) ? { lignes: x.lignes.filter((/** @type {any} */ y) => y !== null) } : {}), ...(x.gerant ? { gerant: true } : {}) };
   }));
 }
 

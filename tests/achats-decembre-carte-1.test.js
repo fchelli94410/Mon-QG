@@ -95,6 +95,10 @@ test('cas 6 : liens non lus ou illisibles = inconnu ; lien groupé relie chacune
   assert.equal(groupe.operations[0].statut, 'facture-de-l-exercice', 'le groupe contient cette ligne');
   const autre = V([ligne('CARTE 31/12 LOCATOUT', -4200)], { pieces: p, liens: [{ piece: 'f1#1', ligne: 'BQA|autre|9' }] }); // inventé
   assert.equal(autre.operations[0].statut, 'a-prouver'); assert.match(autre.operations[0].raison, /autre paiement/);
+  // relecture 1, MOYEN 1 : facture déjà payée par un gérant (ligne null, champ gerant) = reliée à un autre paiement, jamais « à écrire »
+  const gerant = V([ligne('CARTE 31/12 LOCATOUT', -4200)], { pieces: p, liens: [{ piece: 'f1#1', ligne: null, gerant: { source: 'g1', faits: ['x'] } }] }); // inventé
+  assert.equal(gerant.operations[0].statut, 'a-prouver'); assert.match(gerant.operations[0].raison, /autre paiement/);
+  assert.deepEqual(liensVeille({ liens: [{ piece: 'f1#1', ligne: null, gerant: { source: 'g1' } }] }, { liens: [] }), [{ piece: 'f1#1', ligne: null, gerant: true }]);
 });
 
 test('cas 7 : entrée illisible de la dette de carte : « dette de carte illisible », inconnu ; avoir de dette sans sens en dur', () => {
@@ -201,8 +205,8 @@ test('journal de société : aucun code d\'achats exigé', () => {
 
 test('codes connus des messages ; limite « pas d\'écran » : aucune page public/*.html ajoutée ou changée par le lot', () => {
   for (const c of ['achats-de-decembre-a-prouver', 'achats-de-decembre-a-ecrire', 'achats-de-decembre-carte-lus', 'factures-de-decembre-non-payees-non-lues', 'achats-de-decembre-non-lus']) assert.ok(RAISONS.includes(c), c);
-  let base = null; try { base = execSync('git merge-base HEAD d5b98a89a977c8ea06d7ed89c6d0b8c40b30edcf', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* copie sans git : rien à comparer */ }
-  if (base) assert.deepEqual(execSync(`git diff --name-only ${base} -- 'public/*.html'`, { encoding: 'utf8' }).trim(), '');
+  // relecture 1, MOYEN 2 : bornes figées du lot (base et dernier code), jamais le dossier de travail ; git absent = échec, jamais sauté
+  assert.deepEqual(execSync("git diff --name-only d5b98a89a977c8ea06d7ed89c6d0b8c40b30edcf 2128cbac381c89d73055bc839d16021882d4cd0f -- 'public/*.html'", { encoding: 'utf8' }).trim(), '');
 });
 
 // ---- appelant (api/_compta_veille.js) : données déjà rangées, rien relu
@@ -212,7 +216,7 @@ test('appelant : liens au format du module ; liste absente = non lus ; forme « 
   assert.equal(liensVeille({ liens: [] }, null), null);
   assert.equal(liensVeille({ maj: 'x' }, { liens: [] }), null);
   const l = liensVeille({ liens: [{ piece: 'p1', ligne: `ZB|${EA}|3#0`, regle: 'r' }, { piece: 'p2', ligne: null, gerant: {} }] }, { liens: [{ piece: 'p3', ligne: `ZB|${EA}|4`, lignes: [`ZB|${EA}|4`, `ZB|${EB}|1#2`] }] });
-  assert.deepEqual(l, [{ piece: 'p1', ligne: `ZB|${EA}|3#0` }, { piece: 'p2', ligne: null }, { piece: 'p3', ligne: `ZB|${EA}|4`, lignes: [`ZB|${EA}|4`, `ZB|${EB}|1#2`] }]);
+  assert.deepEqual(l, [{ piece: 'p1', ligne: `ZB|${EA}|3#0` }, { piece: 'p2', ligne: null, gerant: true }, { piece: 'p3', ligne: `ZB|${EA}|4`, lignes: [`ZB|${EA}|4`, `ZB|${EB}|1#2`] }]);
   for (const x of [{ piece: 'p', ligne: 'ZB|court|3' }, { piece: 'p', ligne: 12 }, { ligne: null }, { piece: 'p', ligne: null, lignes: ['n importe'] }, null])
     assert.deepEqual(liensVeille({ liens: [x] }, { liens: [] }), [{ illisible: true }]);
 });
