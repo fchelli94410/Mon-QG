@@ -516,3 +516,82 @@ test('cg-26 (cas réel) : ligne « solde dette » (raison de classement réelle 
   const A = E.find((/** @type {any} */ x) => x.cas === 'attente-appel-assureur');
   assert.equal(A.trouve.ou, 'mail');
 });
+
+// ---------- relecture 1 du lot FCI-34-attente-cg-2 (G1, M2) : script de casse transformé en test ----------
+// « dépend de compte <attente> à prouver » n'est écrit que si TOUTES les jambes du compte d'attente de l'exercice (à-nouveau compris) sont
+// « a-prouver » avec leur pièce nommée sur l'écriture ; sinon la cause bloquante d'origine, texte inchangé. Données INVENTÉES.
+const NAT = `compte d'attente ${ATT} : nature inconnue ; pièce qui la lève : non nommée en config`;
+/** journal inventé avec un à-nouveau du compte d'attente au statut donné (null = aucun à-nouveau au compte d'attente) */
+const journalOuv = (/** @type {string | null} */ st, lignes = LIGNES) => journalEntite({ an: AN, cfg: CFG, classement: { colonnes: COL, compteurs: { lignes: lignes.length }, lignes }, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null,
+  ouverture: { lignes: [{ compte: '101300', debit: 0, credit: 100000, statut: 'prouve' }, { compte: '512001', debit: 90000, credit: 0, statut: 'prouve' }, st ? { compte: ATT, debit: 10000, credit: 0, statut: st } : { compte: '512001', debit: 10000, credit: 0, statut: 'prouve' }] } }); // inventé
+const jambesAtt = (/** @type {any} */ r) => r.journal.ecritures.flatMap((/** @type {any} */ x) => x.lignes.filter((/** @type {any} */ y) => y.compte === ATT).map((/** @type {any} */ y) => `${x.origine}:${y.statut}`));
+
+test('cg-27 (casse G1, relecture 1 du lot -2) : à-nouveau PROUVÉ seul au compte d\'attente + deux lignes nommées : cause d\'origine « nature inconnue », bloquante ; jumeau sans à-nouveau : en attente', () => {
+  const r = journalOuv('prouve');
+  assert.deepEqual(jambesAtt(r), ['ouverture:prouve', 'banque:a-prouver', 'banque:a-prouver'], 'vraie chaîne : jambe prouvée à l\'ouverture');
+  assert.equal(r.journal.balance[ATT].solde, 15000); // inventé
+  const L = liasse(jeu(r));
+  assert.ok(L.causes_globales.includes(NAT), L.causes_globales.join('\n'));
+  assert.ok(!L.causes_globales.includes(`dépend de compte ${ATT} à prouver`));
+  assert.equal(nAtt(L), 0);
+  assert.equal(e38(L).en_attente, 0);
+  // jumeau : aucun à-nouveau au compte d'attente, les deux lignes nommées : référence, en attente
+  const J = liasse(jeu(journalOuv(null)));
+  assert.ok(J.causes_globales.includes(`dépend de compte ${ATT} à prouver`));
+  assert.ok(nAtt(J) > 0);
+  // montants et statuts des cases inchangés par la cause (seul le compteur change)
+  for (const id of Object.keys(L.cases)) assert.equal(L.cases[id].statut === 'juste', false, id);
+});
+
+test('cg-28 (casse G1) : ligne de banque RELIÉE au compte d\'attente (vraie chaîne) + deux lignes nommées : cause d\'origine, bloquante', () => {
+  const rel = ['rl', 'b', `${AN}-08-02`, -700, 'Virement relie', 'rl', 'piece', null, 'reliee', '', null, 'preuve inventée']; // inventé
+  const cfg = { ...CFG, contreparties: { ...CFG.contreparties, rl: ATT } };
+  const r = journalEntite({ an: AN, cfg, classement: { colonnes: COL, compteurs: { lignes: 3 }, lignes: [...LIGNES, rel] }, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, ouverture: OUV });
+  assert.deepEqual(jambesAtt(r).sort(), ['banque:a-prouver', 'banque:a-prouver', 'banque:reliee']);
+  assert.ok(!r.journal.controles.a_prouver.some((/** @type {any} */ y) => y.source === 'rl'), 'la jambe reliée sort de a_prouver');
+  const L = liasse(jeu(r));
+  assert.ok(L.causes_globales.includes(NAT), L.causes_globales.join('\n'));
+  assert.equal(nAtt(L), 0);
+});
+
+test('cg-29 (casse G1) : à-nouveau REPRIS, ligne a-prouver sans pièce (entrée manquante), jambe d\'une OD : cause d\'origine, bloquante', () => {
+  const R = liasse(jeu(journalOuv('repris-n-1')));
+  assert.ok(R.causes_globales.includes(NAT)); assert.equal(nAtt(R), 0);
+  // une seule entrée : la ligne « d » reste a-prouver sans pièce
+  const r1 = journal(LIGNES, { ...CFG, leve_attente: { [ATT]: [EA] } });
+  assert.equal(ecr(r1, 'd').pieceManque, undefined);
+  const L1 = liasse(jeu(r1));
+  assert.ok(L1.causes_globales.includes(NAT)); assert.equal(nAtt(L1), 0);
+  // jambe a-prouver d'une écriture d'OD (aucune pièce posée hors banque) ajoutée au jeu des deux lignes nommées
+  const j = jeu(journal());
+  j.ecritures.push({ num: 'OD-000009', source: 'od-inventee', origine: 'od', journal: 'OD', date: `${AN}-09-01`, lignes: [{ compte: ATT, debit: 100, credit: 0, statut: 'a-prouver', raison: 'à prouver' }, { compte: '512001', debit: 0, credit: 100, statut: 'prouve' }] }); // inventé
+  assert.ok(liasse(j).causes_globales.includes(NAT));
+  // pièce d'une autre jambe (compte visé différent) : ne vaut pas pour la jambe du compte d'attente
+  const k = jeu(journal()); k.ecritures.find((/** @type {any} */ x) => x.source === 'v').pieceManque.compte = '512001';
+  assert.ok(liasse(k).causes_globales.includes(NAT));
+});
+
+test('cg-30 (M2, relecture 1 du lot -2) : jambe REPRISE au compte d\'attente construite par la vraie chaîne (journalEntite, à-nouveau repris) : reste dans a_prouver, compte() la juge bloquante ; liasse : cause d\'origine', () => {
+  const r = journalOuv('repris-n-1');
+  const o = r.journal.controles.a_prouver.filter((/** @type {any} */ y) => y.compte === ATT);
+  assert.equal(o.length, 3, 'deux lignes nommées et l\'à-nouveau repris');
+  const ouv = r.journal.ecritures.find((/** @type {any} */ x) => x.origine === 'ouverture');
+  assert.equal(ouv.lignes.find((/** @type {any} */ y) => y.compte === ATT).statut, 'repris-n-1');
+  assert.equal(une(DEP471, jeu(r)).bloquantes, 1, 'compte() : jambe reprise bloquante');
+  // jambe PROUVÉE par la vraie chaîne : sort de a_prouver, compte() ne la voit pas : c'est la liasse qui ne doit pas écrire la référence
+  const p = journalOuv('prouve');
+  assert.equal(p.journal.controles.a_prouver.filter((/** @type {any} */ y) => y.compte === ATT).length, 2);
+  assert.ok(!liasse(jeu(p)).causes_globales.includes(DEP471));
+});
+
+test('cg-31 (cas voisin, banque reprise) : un contrôle juste et un faux : segment faux hors liste, bloquante ; tous justes : en attente', () => {
+  const s = statutBanque({ fecRange: false });
+  assert.deepEqual(s.controles.map((/** @type {any} */ c) => c.ok), [true, true, true, false, true, null]);
+  const L = liasse(jeu(journal(), [s]));
+  assert.ok(L.causes_globales[0].includes('contrôle de la banque reprise faux : ouverture non lue'));
+  assert.equal(nAtt(L), 0);
+  // contrôle « non vérifié » autre que la capture (texte inconnu de la liste) : bloquant
+  const t = structuredClone(statutBanque()); t.controles[2] = { texte: 'réception non vérifiée (inventé)', ok: null };
+  assert.equal(nAtt(liasse(jeu(journal(), [t]))), 0);
+  assert.ok(nAtt(liasse(jeu(journal(), [statutBanque()]))) > 0, 'jumeau : tous justes');
+});
