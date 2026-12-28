@@ -1,0 +1,134 @@
+{
+  "lot": "FCI-34-causes-1",
+  "demande": [
+    "Périmètre du lot : 1) ranger les deux relevés ; 2) cause BRED posée par case ; 3) même examen pour les deux autres causes globales : compte d'attente 471000 et pièce DK hors rubrique.",
+    "Attention : une somme en attente peut appartenir à n'importe quel compte. Ne limite que si tu peux prouver quelles cases elle peut toucher (nature, sens, contrepartie, totaux compris) ; sinon la cause reste globale et tu nommes la pièce qui la lève.",
+    "Pour ces deux-là, cherche d'abord la pièce elle-même : lever la cause vaut mieux que la limiter.",
+    "Une case qui dépend d'un doute, total ou résultat compris, ne doit jamais sortir « juste » : un test par cause, avec une panne qui le fait échouer.",
+    "Fiche jugée par un expert neuf avant le code.",
+    "Les relevés BRED de février à avril 2025 et la lettre de clôture : « en attente », nommés.",
+    "Envoi après les calculs de l'après-midi, pas avant.",
+    "Donne-moi vers 17 h : nombre de cases qui restent « à prouver » et pourquoi."
+  ],
+  "existant": "Examen fait le 28/12 avant cette fiche (note hors dépôt /mnt/project-files/refaire-zero/fci/bred-ouverture-2025.md, sections « Suite 28/12 » et « Compléments ») : 1) relevés : le n°7 de 2024 est copié (original intact) dans le dossier banque 2024 de la société ; le n°1 de 2025 était déjà rangé dans le dossier banque 2025 (aucun doublon) : point 1 fait hors code. 2) BRED : la cause reste globale (aucun relevé après le 10/01/2025 ; un mouvement non vu peut avoir n'importe quelle contrepartie, donc toucher le résultat et tous les totaux ; la liste des comptes des mouvements connus ne borne que le connu). 3) Pièce DK hors rubrique : écriture du 01/01/2025, débit d'un auxiliaire client, crédit d'un autre auxiliaire client, même montant, libellé de transmission universelle de patrimoine ; les deux auxiliaires sont rattachés au collectif 411 dans les à-nouveaux reçus (journal AN de l'exercice) : effet net nul sur les cases, le résultat, la TVA et les totaux → limitable aux cases du collectif qu'elle touche ; l'acte de TUP reste à fournir. 4) 471000 : nature de la prévoyance lue (deux attestations Madelin du gérant), mais le compte dépend d'une décision (charges sociales du dirigeant 646 ou compte courant 455, règle à valider par Franck) et le virement « solde dette » n'a aucune pièce (seule une égalité de montant avec un solde d'ouverture, qui n'est pas une preuve) → cause globale maintenue. Code réutilisé, cherché par grep « BRED », « 471 », « hors rubrique », « causes_globales » dans compta/ et api/ : compta/faits/liasse-entite.js (VERSION_LIASSE_ENTITE = liasse-entite-31 sur origin/recette reçue par fusion le 28/12, lots liasse-cases-d-2 et cases-sans-regle-1 compris ; ce lot : liasse-entite-32 ; causes globales l. 167-190 : statut du journal sans compte → « (aucun compte cité) », compte 47 → « compte d'attente <n> : nature inconnue », statut dont aucun compte n'a de case → « (comptes cités sans case) » ; contaminer() et casesPossibles() pour les causes par case) ; compta/faits/journal-entite.js (controlerBanqueCabinet : statut « banque reprise du cabinet » sans compte ; pièces d'inventaire non écrites : statut « pièce d'inventaire <journal> <pièce> » avec les comptes de ses lignes, l. 420 ; lignes d'ouverture avec compte et auxiliaire) ; compta/faits/inventaire-entite.js (raison « pièce hors rubrique : à classer ») ; compta/faits/liasse-etape38.js et config/liasse-attente.json (version liasse-attente-2 : compteur justes / en attente d'un papier nommé / bloquantes) ; config/journal-entites.json › FCI (banque_cabinet, ventes, clients_repris). Jeu en base liasse-appli-fci:2025 (version liasse-entite-23) : 360 cases, 360 « a-prouver », 3 causes globales.",
+  "preuve_de_fin": "Tests écrits avant le code sur données inventées : un par cause (BRED, 471000, DK) qui prouve qu'aucune case ne sort « juste » quand cette cause est le seul doute, avec sa panne (le même jeu sans la cause donne au moins une case « juste », sinon le test ne prouverait rien) ; un test par cas piège de la DK (montants inégaux, collectifs différents, collectif non lu à l'ouverture, ligne hors auxiliaire) qui la garde globale ; un test des totaux et du résultat qui dépendent d'une case limitée ; VERSION_LIASSE_ENTITE montée de 1 et version de config/liasse-attente.json montée de 1 ; npm test complet 0 échec ; essais hors dépôt sur les vrais jeux FCI 2025 (journal, inventaire, liasse) : causes_globales = 2 (banque reprise, compte d'attente 471000), chacune avec sa pièce nommée, la DK sortie des causes globales et posée sur les seules cases du collectif 411 et leurs totaux, compteur 360 « à prouver » sur 360 ; relecture du code « pro » par un autre agent ; envoi après les calculs de l'après-midi ; compte rendu vers 17 h (nombre de cases « à prouver » et pourquoi).",
+  "cas_reels": [
+    {
+      "cas": "Relevé BRED n°7 de 2024 et relevé n°1 de 2025 trouvés dans un dossier d'impôts personnel (nom de fichier « Perso » faux : titulaire imprimé = la société).",
+      "attendu": "Point 1 fait hors code : n°7 copié dans le dossier banque 2024 de la société, original intact ; n°1 déjà rangé dans le dossier banque 2025, aucun doublon créé ; aucun montant dans le dépôt ; leur lecture en base reste au robot des relevés, pas à ce lot.",
+      "piege": false
+    },
+    {
+      "cas": "Statut « banque reprise du cabinet » du journal, sans compte cité, compte BRED sans relevé après le 10/01/2025.",
+      "attendu": "Cause globale maintenue (toutes les cases calculées « à prouver », bilan et résultat compris) ; son texte nomme la pièce qui la lève : relevés BRED de février à avril 2025 (jusqu'au relevé de clôture) et lettre de clôture, lue en config, jamais en dur ; au compteur de l'étape 38 cette cause relève du papier nommé « en attente » correspondant.",
+      "piege": false
+    },
+    {
+      "cas": "Tous les mouvements BRED connus (repris du grand livre du cabinet) touchent seulement la banque, le virement interne, les frais, les agios et un client.",
+      "attendu": "Jamais limitée à ces comptes : un mouvement non vu peut toucher n'importe quel compte ; la cause reste globale tant que les relevés manquants ne sont pas lus.",
+      "piege": true
+    },
+    {
+      "cas": "Capture du solde BRED du 14/04/2025 trouvée dans le dossier banque (image non rangée en base).",
+      "attendu": "Ne lève pas la cause (un solde ne prouve pas l'absence d'autres mouvements) ; ni lue ni citée comme preuve par le code de ce lot.",
+      "piege": true
+    },
+    {
+      "cas": "Pièce DK hors rubrique : deux lignes, débit d'un auxiliaire client et crédit d'un autre auxiliaire client, même montant, les deux auxiliaires rattachés au même collectif 411 dans les lignes d'ouverture du journal.",
+      "attendu": "Sortie des causes globales ; posée sur les seules cases où le collectif 411 peut aller (contaminer du collectif) et sur les totaux et le résultat qui somment ces cases, raison « pièce d'inventaire … : écriture entre deux auxiliaires du même collectif, effet net nul ; acte de TUP ou annonce légale à fournir » ; aucune autre case touchée par elle.",
+      "piege": false
+    },
+    {
+      "cas": "Pièce DK dont le débit et le crédit diffèrent, ou qui n'est pas équilibrée.",
+      "attendu": "Reste une cause globale (comptes cités sans case), avec la raison « montants inégaux » ; jamais limitée.",
+      "piege": true
+    },
+    {
+      "cas": "Pièce DK dont les deux auxiliaires sont rattachés à des collectifs différents (un client 411, un fournisseur 401 ou un associé 467).",
+      "attendu": "Reste globale : l'effet n'est pas nul sur les cases ; raison « collectifs différents ».",
+      "piege": true
+    },
+    {
+      "cas": "Pièce DK dont un auxiliaire n'apparaît dans aucune ligne d'ouverture du journal (collectif non lu), même s'il est dans la table d'alias ou la liste des produits de la config.",
+      "attendu": "Reste globale : le collectif doit être lu dans les à-nouveaux (source lue), jamais pris dans un réglage ni déduit du nom ; raison « collectif de l'auxiliaire non lu ».",
+      "piege": true
+    },
+    {
+      "cas": "Pièce DK avec plus de deux lignes, ou avec une ligne sur un compte général (classe 6, 7, 44…) en plus des auxiliaires.",
+      "attendu": "Pas de limite par la règle « deux auxiliaires » : les comptes généraux suivent le chemin actuel (contaminer), un auxiliaire sans collectif lu garde la cause globale ; jamais un effet net nul supposé.",
+      "piege": true
+    },
+    {
+      "cas": "Compte d'attente 471000 : treize débits depuis le compte courant (prévoyance Madelin du gérant sur deux contrats, un virement à l'assureur sans contrat, un virement « solde dette » vers une ancienne société en redressement).",
+      "attendu": "Cause globale maintenue (« compte d'attente 471000 : nature inconnue ») ; son texte nomme ce qui la lève : décision de prise en charge de la prévoyance (646 ou 455, règle à faire valider par Franck), attestations et avis d'échéance manquants, courrier du mandataire ou reconnaissance de dette ; lu en config, jamais en dur ; au compteur, bloquante tant qu'une règle à valider en fait partie.",
+      "piege": false
+    },
+    {
+      "cas": "Virement « solde dette » de 471000 égal au centime au solde créditeur d'ouverture d'un compte 467 repris.",
+      "attendu": "Jamais pris comme preuve de contrepartie (égalité de montant = déduction) ; la cause reste globale.",
+      "piege": true
+    },
+    {
+      "cas": "Nature d'une partie de 471000 prouvée par une attestation lue (prévoyance Madelin), mais compte de destination non décidé (646 change le résultat, 455 non).",
+      "attendu": "Reste globale : nature lue ne suffit pas, le sens sur le résultat dépend d'une décision non validée ; jamais une case limitée au bilan.",
+      "piege": true
+    },
+    {
+      "cas": "Une seule cause globale restante (n'importe laquelle des trois), toutes les autres entrées prouvées.",
+      "attendu": "Aucune case « juste », totaux et résultat compris ; compteur : 0 juste.",
+      "piege": false
+    },
+    {
+      "cas": "Doute limité à une case de bilan (collectif 411) : le total de l'actif et le contrôle actif = passif qui la somment.",
+      "attendu": "Totaux qui contiennent la case jamais « juste » ; cases sans lien avec le doute non touchées par lui.",
+      "piege": true
+    },
+    {
+      "cas": "Autre société (Chelsy, LMNP) sans pièce DK hors rubrique ni banque reprise ni compte 47.",
+      "attendu": "Statuts, montants et causes inchangés (tests existants verts) ; seule la version change.",
+      "piege": false
+    },
+    {
+      "cas": "Jeu de liasse d'une version précédente en base (liasse-entite-23 pour FCI 2025) ou jeu d'attente d'une autre version.",
+      "attendu": "Relu comme « calcul d'une autre version » jusqu'au prochain passage du robot ; jamais mélangé ; VERSION_LIASSE_ENTITE montée de 1 sur la version reçue au moment du code et version de config/liasse-attente.json montée de 1.",
+      "piege": true
+    },
+    {
+      "cas": "FCI 2025 après le lot, sur les vrais jeux.",
+      "attendu": "360 cases sur 360 restent « à prouver » (causes globales BRED et 471000) ; la cause DK n'est plus globale ; chaque cause globale nomme sa pièce ; compte rendu vers 17 h avec ce nombre et ces deux raisons.",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Lignes de la pièce DK illisibles (compte vide, montant non entier, lignes absentes du statut) ou ouverture du journal sans auxiliaire lisible : la pièce reste une cause globale avec la raison écrite ; jamais limitée sur une lecture partielle ; aucun jeu présenté comme complet.",
+    "service_sature": "Base injoignable en lisant le journal, l'inventaire ou en rangeant la liasse : comportement actuel, erreur rendue au robot qui la dit en rouge, aucun jeu partiel écrit ; le calcul de la liasse est une fonction pure sur les jeux reçus.",
+    "donnee_absente": "Journal ou inventaire absent : causes globales actuelles (« journal de l'exercice absent », « jeu d'inventaire absent ») ; pièce qui lève une cause absente de la config : la cause reste globale avec « pièce qui la lève : non nommée en config » et un test échoue sur la config FCI réelle ; à-nouveaux absents : la DK reste globale (collectif non lu)."
+  },
+  "avis_avant_code": {
+    "relecteur": "expert-comptable et relecteur indépendant (agent neuf, 28/12/2026, lecture seule du dépôt et SELECT en base)",
+    "verdict": "pro",
+    "avis": "Pro sous conditions, 0 GRAVE. Vérifié en base : la pièce DK n'a que 2 lignes d'auxiliaires, même montant, débit et crédit ; à l'ouverture, chaque auxiliaire est sur une seule ligne, collectif 411 ; la balance est par compte ; casesPossibles essaie les deux sens (068 et 175) ; 471000 : 13 débits. BRED et 471000 restent globaux, à juste titre ; les pannes sont traitées. Conditions : M1 pour la DK, le test « aucune case juste » vise les cases du collectif (068, 175) et leurs totaux ; au moins une case hors du collectif sort juste (c'est la panne) ; cas l.77 : « BRED ou 471000 ». M2 « effet net nul » vaut pour le collectif, pas pour chaque client (passage possible entre actif et passif, compensation interdite par C. com. L123-19) : test exigeant 068, 175 et leurs totaux. M3 pièges ajoutés : un auxiliaire sur deux collectifs à l'ouverture reste global ; la pièce de créance douteuse du même auxiliaire reçoit aussi la cause DK, ou reste à prouver tant que la DK est ouverte. M4 motif d'attente générique (nom de banque en config) ; chaque morceau du texte de la cause banque est rangé par test ; capture non lue = bloquante. Chaque test de piège DK a un jumeau conforme qui est limité. FAIBLE : point 2 marqué fait: false à la fin ; collectifs comparés en texte exact. Hors lot, à signaler : la balance additionne les clients dans 411 (un client a un solde créditeur sur FCI 2025)."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Jeux FCI 2025 en base lus le 28/12 (journal-fci, inventaire-fci, liasse-appli-fci version 23, gl-fci) ; examen des trois causes fait et écrit dans la note hors dépôt ; relevés rangés (point 1 fait hors code) ; aucune règle comptable nouvelle n'est appliquée (la règle 646 ou 455 reste à valider, donc non codée)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Branches distantes regardées le 28/12 (60 plus récentes) : liasse-cases-d-1 (version 31) et cases-sans-regle-1 (version 30) changent compta/faits/liasse-entite.js, toutes deux finies (fiche de fin) et en route vers la recette ; le code de ce lot ne commence qu'après les avoir reçues par fusion d'origin/recette, version = la leur + 1. Aucune autre branche ne change journal-entite.js, inventaire-entite.js, liasse-etape38.js, config/liasse-attente.json ni config/journal-entites.json."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Jeux FCI 2025 lisibles en base (lecture seule) pour les essais hors dépôt ; note d'examen et pièces lues dans le dossier du projet ; tests sur données inventées, aucun montant, nom de client ni numéro de compte réel dans le dépôt."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Risque principal : une cause limitée à tort ferait sortir « juste » une case qui dépend d'un doute. Évité par : limite seulement pour la DK et seulement si les quatre conditions sont lues (deux auxiliaires, même collectif lu à l'ouverture, montants égaux, aucune autre ligne) ; garde « aucune case juste tant qu'une cause globale existe » testée avec sa panne ; totaux et résultat testés ; BRED et 471000 jamais limités ; fusion des deux lots en cours avant le code."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code sur une fiche à part (code) : la version précédente de liasse-entite revient, le robot recalcule le jeu au prochain passage ; aucune donnée en base effacée (nouveau jeu sous une nouvelle version)."
+    }
+  }
+}
