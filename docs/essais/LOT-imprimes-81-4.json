@@ -1,0 +1,273 @@
+{
+ "lot": "imprimes-81-4",
+ "code": "c7ddfa07199e44565e893dee7214294a7934ad2b",
+ "cas": [
+  {
+   "cas": "2033-F (composition du capital) et 2033-G (filiales et participations) du PDF 2033-SD rangé, pages 6 et 7",
+   "conforme": true,
+   "resultat": "2033-F : 87 cases, 2033-G : 83 cases, groupes égaux au repère dans les deux sens, codes 901-906 et 905 égaux ; empreinte du PDF 2033-SD écrite ; controle-cases.py : TOUT ÉGAL"
+  },
+  {
+   "cas": "2065-SD page 1 hors cadre C : quadrillage de mise en page, cellules vides de découpage (rangée SIRET en 7 morceaux, rangée CES en 5), case d'adresse du siège non vue par le repère",
+   "conforme": true,
+   "resultat": "statuts_81.2065 = « impossible » avec la mesure (morceaux SIRET 7, CES 5, adresse du siège perdue, aucun champ de formulaire) ; aucune liste ; liasse-cases.json inchangé"
+  },
+  {
+   "cas": "2044 revenus fonciers (PDF rangé, millésime 2026 revenus 2025) : 373 cases mesurées (page 1 : 70, page 2 : 98, page 3 : 132, page 4 : 73)",
+   "conforme": true,
+   "resultat": "liste de 373 cases (70, 98, 132, 73), égale au repère groupe par groupe dans les deux sens ; codes imprimés 64 égaux ; controle-cases.py : TOUT ÉGAL"
+  },
+  {
+   "cas": "2086 cessions d'actifs numériques, dernier millésime 2026 téléchargé sur impots.gouv.fr",
+   "conforme": false,
+   "resultat": "2086 : PDF non téléchargé. Accès à www.impots.gouv.fr refusé depuis ce poste (proxy 403) ; WebFetch et Firecrawl refusés par le contrôle automatique des actions ; statuts_81.2086 « en attente : PDF non téléchargé » avec l'adresse essayée et la date. Reste à faire : PDF par le robot du PC (règle 4)"
+  },
+  {
+   "cas": "3916 et 3916-bis : un seul PDF en 2024 et 2025 (« 3916-3916 BIS »), seul « Formulaire 3916 » listé pour 2026",
+   "conforme": false,
+   "resultat": "3916 et 3916-bis : PDF non téléchargés (Accès à www.impots.gouv.fr refusé depuis ce poste (proxy 403) ; WebFetch et Firecrawl refusés par le contrôle automatique des actions) ; statuts « en attente : PDF non téléchargé »"
+  },
+  {
+   "cas": "DRI (déclaration des revenus des indépendants) : pas d'imprimé papier, volet en ligne décrit par une notice ; codes de l'appli DSAE, DSAA, DSCA, DSEA, DSEC (config/efi.json, api/_dri3916.js), dont certains peut-être changés par la réforme de la DRI",
+   "conforme": false,
+   "resultat": "Notice DRI non téléchargée (Accès à www.impots.gouv.fr refusé depuis ce poste (proxy 403) ; WebFetch et Firecrawl refusés par le contrôle automatique des actions) ; statuts_81.DRI « en attente » ; les 5 codes de l'appli (DSAA, DSAE, DSCA, DSEA, DSEC) sont dans un écart nommé « pas encore vérifié sur la source »"
+  },
+  {
+   "cas": "Case renumérotée entre deux millésimes (même libellé, autre code)",
+   "conforme": false,
+   "resultat": "Non essayé : aucun millésime 2027 lu dans ce lot, aucune renumérotation constatée"
+  },
+  {
+   "cas": "Case présente dans la notice mais pas sur l'imprimé (ou l'inverse)",
+   "conforme": false,
+   "resultat": "Non essayé : notices (2044-NOT) non comparées aux imprimés dans ce lot ; l'imprimé fait foi pour les listes écrites"
+  },
+  {
+   "cas": "Imprimé 2027 paru entre l'écriture de la fiche et la fin du lot",
+   "conforme": false,
+   "resultat": "Millésime 2027 non contrôlé : Accès à www.impots.gouv.fr refusé depuis ce poste (proxy 403) ; WebFetch et Firecrawl refusés par le contrôle automatique des actions ; aucun statut 2027 écrit (aucun « pas paru » sans page consultée)"
+  },
+  {
+   "cas": "Deux versions d'un même imprimé pour un millésime (PDF remplacé, numéros _5454 et autre)",
+   "conforme": true,
+   "resultat": "Empreintes des PDF 2044, 2033-SD, 2065-SD écrites ; le contrôle d'empreinte du script les trouve égales"
+  },
+  {
+   "cas": "PDF scanné ou sans texte extractible",
+   "conforme": true,
+   "resultat": "Sans objet : les PDF rangés ont du texte extractible"
+  },
+  {
+   "cas": "Case réservée à une autre catégorie que nos entités (associations, non-résidents, groupe fiscal)",
+   "conforme": true,
+   "resultat": "Aucune case retirée parce qu'elle ne nous concerne pas (ex. cadre K dons de la 2065-bis, tableaux 400 à 460 du 2044 gardés)"
+  },
+  {
+   "cas": "Imprimé 2027 de chaque formulaire de mesures-2026.declarations[].cases.formulaires (lu dans la config, nouvelles listes comprises) au jour du contrôle",
+   "conforme": false,
+   "resultat": "Bloc millésime 2027 non écrit : Accès à www.impots.gouv.fr refusé depuis ce poste (proxy 403) ; WebFetch et Firecrawl refusés par le contrôle automatique des actions ; l'étape 81 reste « pas finie » pour cette partie"
+  },
+  {
+   "cas": "DAS2-T-SD et DAS2-I portant déjà l'édition 01-2027",
+   "conforme": false,
+   "resultat": "Statut 2027 « paru » des DAS2 non écrit (bloc millésime 2027 absent de ce lot)"
+  },
+  {
+   "cas": "PDF lisible seulement en copie de page web (téléchargement du PDF refusé)",
+   "conforme": true,
+   "resultat": "Aucune liste lue sur une copie de page : les imprimés non téléchargés sont « en attente : PDF non téléchargé »"
+  },
+  {
+   "cas": "3916-bis absent du PDF 3916 de 2026",
+   "conforme": false,
+   "resultat": "3916-bis non lu (PDF 2025 et 2026 non téléchargés)"
+  },
+  {
+   "cas": "Ajout de nouvelles entrées dans config/imprimes-2026.json face aux tests IMP-1 et IMP-2",
+   "conforme": true,
+   "resultat": "IMP-2 étendu (4 clés ajoutées, 7 nombres inchangés), IMP-1 exige le millésime 2026 par entrée hors DAS2 ; tests verts"
+  },
+  {
+   "cas": "Textes « étape 81 » du test e65-oublis devenus faux après le lot",
+   "conforme": true,
+   "resultat": "e65-oublis : textes remplacés par le renvoi listes_etape_81 de chaque déclaration, exigé par le test (existence dans imprimes ou statuts_81)"
+  },
+  {
+   "cas": "2033-G : 8 blocs filiale, NON identiques (blocs 7 et 8 : « Forme juridique Voie » au lieu de « Dénomination ») ; 2033-F : blocs associés répétés, le 2e bloc personnes physiques imprime « Tire » au lieu de « Titre »",
+   "conforme": true,
+   "resultat": "Une série par bloc, libellés recopiés tels qu'imprimés (« Tire », « Voie » des filiales 7 et 8, « Adresse : ») ; repère compté en occurrences par bloc ; controle-cases.py : TOUT ÉGAL"
+  },
+  {
+   "cas": "Imprimé dont le PDF n'a pas pu être téléchargé",
+   "conforme": true,
+   "resultat": "statuts_81 porte « essaye » et « controle_le » ; IMP81-2 refuse ce statut sans eux"
+  },
+  {
+   "cas": "Nouveau code DRI ajouté ailleurs que dans efi.json (ex. compta/ ou public/)",
+   "conforme": true,
+   "resultat": "IMP81-5 refait la recherche \\bDS[A-Z]{2}\\b dans api/, compta/, config/, public/ : 5 codes, tous dans l'écart DRI"
+  },
+  {
+   "cas": "DAS2 édition 01-2027 déjà rangée sous un nom « 2026 - … »",
+   "conforme": false,
+   "resultat": "Statut 2027 des DAS2 non écrit (bloc millésime 2027 absent)"
+  },
+  {
+   "cas": "Liste difficile passée en « impossible » pour échapper aux contrôles des listes",
+   "conforme": true,
+   "resultat": "statuts_81.2065 « impossible » nomme le repère absent ; IMP81-1 refuse un imprimé à la fois liste et statut"
+  },
+  {
+   "cas": "Forme de code permissive (/./) ajoutée à IMP-3 pour faire passer une liste",
+   "conforme": true,
+   "resultat": "IMP-3 : chaque forme neuve refuse « x », « 99999 », « ZZZZ », « 0 »"
+  },
+  {
+   "cas": "Nouvel imprimé oublié dans NOMS de controle-cases.py",
+   "conforme": true,
+   "resultat": "Essai : 2044 retiré de NOMS dans une copie du script : ligne « clés : listes … NOMS … » et sortie ÉCARTS"
+  },
+  {
+   "cas": "URL d'un PDF officiel contenant 5 chiffres de suite",
+   "conforme": true,
+   "resultat": "IMP-1 inchangé (aucune suite de 5 chiffres dans le fichier) ; aucune URL à 5 chiffres écrite"
+  },
+  {
+   "cas": "Imprimé 2027 (ex. 3310-CA3) paru pendant le lot, hors DAS2",
+   "conforme": false,
+   "resultat": "Aucun imprimé 2027 contrôlé : Accès à www.impots.gouv.fr refusé depuis ce poste (proxy 403) ; WebFetch et Firecrawl refusés par le contrôle automatique des actions"
+  },
+  {
+   "cas": "Texte « BOI-BIC-PDSTK » dans config/classement.json",
+   "conforme": true,
+   "resultat": "Motif \\bDS[A-Z]{2}\\b : « PDSTK » non pris (5 codes trouvés seulement)"
+  },
+  {
+   "cas": "Forme de code trop large (ex. /^[A-Z0-9]{1,4}$/) pour un nouvel imprimé",
+   "conforme": true,
+   "resultat": "Essai de forme trop large dans IMP-3"
+  },
+  {
+   "cas": "Cadre C de la 2065",
+   "conforme": true,
+   "resultat": "Cadre C non touché : liasse-cases.json inchangé, page 1 « impossible »"
+  },
+  {
+   "cas": "2044 : lignes 112bis et 224bis et cases de total A à K (A, B, C, D, J page 1 ; E à K colonne « Total des lignes » page 3) ; colonnes Immeuble 1 à 6 page 1, 1 à 8 plus Total pages 2 et 3 ; tableau des déficits colonnes A, B, C avec cases barrées XXXX",
+   "conforme": true,
+   "resultat": "112bis, 224bis, A, B, J, C, D, E, K, F, G, H, I listés ; repère des codes : 64 lus, 64 listés, aucun écart"
+  },
+  {
+   "cas": "Imprimé marqué « en attente : PDF non téléchargé » alors que son PDF est rangé (ex. 2044)",
+   "conforme": true,
+   "resultat": "Essai : faux PDF « Imprime 2086 » ajouté dans une copie du dossier : « PDF non téléchargé alors que le PDF est rangé » et sortie ÉCARTS"
+  },
+  {
+   "cas": "Liste lue sur un PDF d'un autre millésime que 2026 sans être nommée avec sa raison",
+   "conforme": true,
+   "resultat": "IMP-1 exige 2026 par entrée hors DAS2 ; aucune liste d'un autre millésime (3916-bis non lu)"
+  },
+  {
+   "cas": "2044 : cases sans numéro de ligne (rubriques 110 et 200, nombre de locaux, date d'acquisition et adresse, tableaux 400, 410, 460, tableau 450)",
+   "conforme": true,
+   "resultat": "Comptés par le repère : 110 : 30, 200 : 35, page 3 haut : 21, 400 : 16, 410 : 9, 450 : 30, 460 : 6 ; listes égales"
+  },
+  {
+   "cas": "Rubriques 110 et 200 : plusieurs cases par immeuble sous la même colonne « Immeuble n »",
+   "conforme": true,
+   "resultat": "Sous-case dans « ligne » (110-Cosse, 110-Nom et adresse des sociétés-1…) ; unicité ligne|colonne d'IMP-3 tenue, IMP-3 non changé sur ce point"
+  },
+  {
+   "cas": "Cadre « I » de la page 2 de la 2065 (divers) et cadres F et I de la page 1",
+   "conforme": true,
+   "resultat": "2065-bis : cadres G, H, I, J, K par la lettre du bandeau, page 2 seule ; page 1 non listée"
+  },
+  {
+   "cas": "Zones 100 (état civil) et 120 (signature) de la 2044, en-tête et « N° de dépôt » des 2033-F et G",
+   "conforme": true,
+   "resultat": "100 (4), 120 (1), en-tête et « N° de dépôt » des 2033-F et G listés comme cases"
+  },
+  {
+   "cas": "2065-bis : « Total (a à h) », champs texte e à h, cadre H (colonne 1 sur 12 lignes, 2 à 8 sur 6)",
+   "conforme": true,
+   "resultat": "G = 15, H = 54 (colonne 1 sur 12 rangées, 2 à 8 sur 6), égaux au repère"
+  },
+  {
+   "cas": "Imprimé 2027 paru dont le script n'a pas encore de repère (ex. 2031 ou 2033-A à E)",
+   "conforme": false,
+   "resultat": "Aucun imprimé 2027 contrôlé : Accès à www.impots.gouv.fr refusé depuis ce poste (proxy 403) ; WebFetch et Firecrawl refusés par le contrôle automatique des actions"
+  },
+  {
+   "cas": "Notice DRI contenant des sigles de 4 capitales qui ne sont pas des cases (CRDS, SARL, EURL)",
+   "conforme": false,
+   "resultat": "Notice DRI non lue : liste d'exclus des sigles non écrite"
+  },
+  {
+   "cas": "Ligne 115 de la 2044 (« Total de chaque ligne ») entre deux traits pleine largeur",
+   "conforme": true,
+   "resultat": "Aucune case 115 ; essai : case ajoutée en 115 → « en trop (1, '115') », ÉCARTS ; IMP81-4 l'exige"
+  },
+  {
+   "cas": "Colonne « Total des lignes » page 3 de la 2044",
+   "conforme": true,
+   "resultat": "Colonne « Total des lignes » = E, K, F, G, H, I seulement (IMP81-4)"
+  },
+  {
+   "cas": "Bloc 8 de la 2033-G sans case « Commune » tracée dans le PDF officiel",
+   "conforme": true,
+   "resultat": "Filiale 8 (bloc 10) : 8 cases, sans « Commune » (IMP81-4)"
+  },
+  {
+   "cas": "Case « N° Département » du 1er bloc personnes physiques de la 2033-F tracée sans côté droit",
+   "conforme": true,
+   "resultat": "Bloc 8 de la 2033-F : 15 cases, égal au repère"
+  },
+  {
+   "cas": "Case du montant b du cadre G de la 2065-bis sans côté droit, et rangée vide sous les en-têtes du cadre J",
+   "conforme": true,
+   "resultat": "Exceptions G +1 et J −2 inchangées dans le script"
+  },
+  {
+   "cas": "Lignes 436 et 441 de la 2044 : « (10700 € » dans le libellé",
+   "conforme": false,
+   "resultat": "Libellés 436 et 441 : les plafonds imprimés ne sont pas recopiés (et « 20 € par local » de la 222 non plus) : tests/config-sans-montant.test.js refuse tout montant dans config/ ; note écrite dans libelle_note. Écart avec la fiche (qui prévoyait « 10 700 » avec espace)"
+  },
+  {
+   "cas": "Contrôle lancé avant le code (listes pas encore écrites)",
+   "conforme": true,
+   "resultat": "Avant le code : « liste absente » et ÉCARTS (reperes-81-mesures.txt) ; après : TOUT ÉGAL"
+  }
+ ],
+ "controle_cases": [
+  "2065 : statut impossible",
+  "2086 : statut en attente : PDF non téléchargé",
+  "3916 : statut en attente : PDF non téléchargé",
+  "3916-bis : statut en attente : PDF non téléchargé",
+  "DRI : statut en attente : PDF non téléchargé",
+  "2572 codes : lus 64 liste 64 manquent {} en trop {}",
+  "2572 lignes : lus 79 liste 79 manquent {} en trop {}",
+  "2561 codes : lus 85 liste 85 manquent {} en trop {}",
+  "2561 renvois : lus 31 liste 31 manquent {} en trop {}",
+  "2561 bis codes : lus 94 liste 94 manquent {} en trop {}",
+  "2561 bis renvois : lus 21 liste 21 manquent {} en trop {}",
+  "2561 ter champs : lus 34 liste 34 manquent {} en trop {}",
+  "2777 champs p. 2 à 4 : lus 204 liste 204 manquent {} en trop {}",
+  "2777 codes : lus 80 liste 80 manquent {} en trop {}",
+  "2042 : lus 205 liste 205 manquent {} en trop {}",
+  "2042 C : lus 202 liste 202 manquent {} en trop {}",
+  "2042 C PRO : lus 387 liste 387 manquent {} en trop {}",
+  "2042 RICI : lus 485 liste 485 manquent {} en trop {}",
+  "2044 dessin : cases mesurées 373",
+  "2044 cases dessinées : lus 373 liste 373 manquent {} en trop {}",
+  "2033-F dessin : cases mesurées 87",
+  "2033-F cases dessinées : lus 87 liste 87 manquent {} en trop {}",
+  "2033-G dessin : cases mesurées 83",
+  "2033-G cases dessinées : lus 83 liste 83 manquent {} en trop {}",
+  "2065-bis dessin : cases mesurées 87",
+  "2065-bis cases dessinées : lus 87 liste 87 manquent {} en trop {}",
+  "2044 codes : lus 64 liste 64 manquent {} en trop {}",
+  "2033-F codes : lus 6 liste 6 manquent {} en trop {}",
+  "2033-G codes : lus 1 liste 1 manquent {} en trop {}",
+  "TOUT ÉGAL"
+ ]
+}

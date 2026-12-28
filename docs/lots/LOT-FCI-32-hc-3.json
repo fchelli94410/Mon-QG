@@ -1,0 +1,219 @@
+{
+  "lot": "FCI-32-hc-3",
+  "auteur": "fil « Vérifier FCI 2025 »",
+  "relecteur": "agent indépendant ae64e89658bc7ae23 ; fusion : agent indépendant a7f00d380395511ef",
+  "verdict": "pro",
+  "graves": 0,
+  "refus": [],
+  "base": "e58b0f1435c4a15afaa8a7f366fbff587bd875e0",
+  "relu": "725edb9c41efa64ffad572cd7822628a4fc970df",
+  "rapport": "docs/lots/LOT-FCI-32-hc-3-relecture.md",
+  "rapport_sha256": "10faff64b88bcf7754ad8d9b7b9cf0a2342ecf4eff948e4b07c8f0f43239e59e",
+  "regles_comptables": "aucune : aucune règle de config/decisions-compta.json ne change ; le lot ne change que des raisons (hors champ ou exonéré possible, non prouvé : CGI art. 256-I, 256 A, 261 D-2°, 260-2° ; indemnités kilométriques : CGI art. 271) et ajoute comparaison_ca3, sans changer une valeur ni un statut, comme le dit la fiche de lancement relue « pro ».",
+  "fin": {
+    "points": [
+      {
+        "demande": "Reprise de FCI-32-hc-2 après quatre « non » avant code (hc-1 : ad17eab0de6bd01d1, a70916aeaaf4d3317 ; hc-2 : ae6c0028157b938d7, a1588fa9d75df9b86 ; règle 6 du 28/12, notes refaire-zero/lots-de-cote/LOT-FCI-32-hc-1.notes.md et LOT-FCI-32-hc-2.notes.md) : même objet, forme des notes de frais lue dans un ordre fixé, jamais devinée.",
+        "fait": true,
+        "preuve": "Reprise après quatre « non » ; fiche FCI-32-hc-3 avec avis « pro » de a574996b6801cc9c4 (commit e58b0f14), branche repartie de 1e3832ba."
+      },
+      {
+        "demande": "Étape 32 (TVA FCI 2025), manque de code nommé par le relecteur neuf du 28/12 (ab5db3f2ca7418fd2) : les débits hors champ de la TVA (familles sans TVA : avances en compte courant, virements au gérant, loyer si exonéré…) ne sont plus comptés « débit sans facture reliée » dans l'écart de la déductible.",
+        "fait": true,
+        "preuve": "Code 5a02fd61 (ca3-entite-6) ; tests HC3 ; essais docs/essais/LOT-FCI-32-hc-3.json (31 cas conformes) ; relecture « pro » de ae64e89658bc7ae23 (sortie régénérée : seules des raisons changent)."
+      },
+      {
+        "demande": "Chaque famille hors champ cite son texte officiel (CGI art. 256-I, 256 A, 261, 271) ; dans ce lot aucune ligne n'est prouvée hors champ : elle porte « hors champ ou exonéré possible, non prouvé : <article> » (pièce en attente), jamais « débit sans facture reliée » ; la preuve ligne par ligne viendra dans un lot suivant avec sa propre fiche.",
+        "fait": true,
+        "preuve": "Code 5a02fd61 ; tests HC3 ; relecture « pro » de ae64e89658bc7ae23."
+      },
+      {
+        "demande": "Texte et statut des trimestres : retirer « impots.gouv non lu » (périmé : CA3 2025 absentes de l'espace impôts FCI, constat du fil Sites le 27/12, feuille de route étape 32, critère changé le 27/12 7 h 50) et écrire pour chaque trimestre « à comparer : CA3 introuvable », comme le critère adopté par Franck le 27/12 (« par trimestre : « à comparer : CA3 introuvable » »).",
+        "fait": true,
+        "preuve": "Code 5a02fd61 ; tests HC3 ; relecture « pro » de ae64e89658bc7ae23."
+      },
+      {
+        "demande": "Remarque du 1er « non » sur hc-2 (ae6c0028157b938d7) : la forme de chaque ligne de notes de frais (note ou relevé de km) est lue ; une indemnité kilométrique dit « indemnité kilométrique : aucune TVA déductible (pas de facture, CGI art. 271) » et non « TVA des tickets en attente ».",
+        "fait": true,
+        "preuve": "Code 5a02fd61 ; tests HC3 ; relecture « pro » de ae64e89658bc7ae23."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Débit de la famille avances (apport en compte courant à une autre société), sans facture",
+        "fait": true,
+        "preuve": "Test HC3-2 : raison mot pour mot « hors champ ou exonéré possible, non prouvé : avance (CGI art. 256-I), pièce en attente » ; HC3-3 : statut non-prouve, preuve null ; reste dans le manque et les causes. Essai réel : 8 débits avance, plus aucun « débit sans facture reliée »."
+      },
+      {
+        "cas": "Virement de la famille gérant vers le compte personnel du gérant",
+        "fait": true,
+        "preuve": "Test HC3-2 : raison « … : gérant (CGI art. 256 A), pièce en attente », statut non-prouve, preuve null, dans le manque et les causes. Essai réel : 1 ligne."
+      },
+      {
+        "cas": "Loyer mensuel du bureau versé au bailleur (famille loyer)",
+        "fait": true,
+        "preuve": "Test HC3-2 et HC3-3 : raison unique mot pour mot « … : loyer (CGI art. 261 D-2°, sans option art. 260-2°), bail en attente », preuve null même avec une preuve doc: sur la ligne. Essai réel : 12 lignes, aucune « débit sans facture reliée »."
+      },
+      {
+        "cas": "Note de frais remboursée au gérant (famille notes de frais)",
+        "fait": true,
+        "preuve": "Test HC3-6 : note reliée (doc: + RAISONS_FRAIS.note) → « justificatifs des dépenses non reliés : TVA des tickets en attente » ; note non reliée → raison du classement + « : TVA des tickets en attente » ; jamais dans hors_champ ; HC3-1 : statuts et valeurs identiques à ca3-entite-5."
+      },
+      {
+        "cas": "Débit fournisseur sans facture reliée (famille fournisseurs)",
+        "fait": true,
+        "preuve": "Famille 15 non touchée (branche dedFam/achats inchangée) ; tests du lot FCI-32-achats-2 verts sans changement autre que la version."
+      },
+      {
+        "cas": "Crédit de la famille avances (remboursement reçu)",
+        "fait": true,
+        "preuve": "Test HC3-4 : crédit d'avance reste « crédit de nature non prouvée » côté collectée, absent de la déductible et de hors_champ."
+      },
+      {
+        "cas": "Ligne de famille hors champ reliée à une clé de preuve doc: introuvable en base",
+        "fait": true,
+        "preuve": "Test HC3-3 : ligne d'avance avec preuve doc: d'une convention inventée → non-prouve, preuve null, raison « hors champ ou exonéré possible, non prouvé »."
+      },
+      {
+        "cas": "Famille listée hors champ sans texte officiel en config",
+        "fait": true,
+        "preuve": "Test HC3-10 refuse une entrée sans texte dans la config réelle ; test HC3-7 : à l'exécution la famille sans texte garde « débit sans facture reliée (TVA non lue) » et n'entre pas dans hors_champ."
+      },
+      {
+        "cas": "Même famille listée à la fois dans tva.deductible et tva.horsChamp",
+        "fait": true,
+        "preuve": "Test HC3-10 refuse la config ; test HC3-7 : raison « à prouver : famille à la fois déductible et hors champ »."
+      },
+      {
+        "cas": "Ligne sans règle (sans-regle) d'un débit",
+        "fait": true,
+        "preuve": "Test HC3-5 : débit sans règle garde « débit sans facture reliée (TVA non lue) »."
+      },
+      {
+        "cas": "Trimestre dont une case est « à prouver »",
+        "fait": true,
+        "preuve": "Tests HC3-1 et HC3-8 : statut du trimestre « a-prouver » inchangé, a_prouver identique, comparaison_ca3 « à comparer : CA3 introuvable ». Essai réel : 4 trimestres « a-prouver » avant et après."
+      },
+      {
+        "cas": "Trimestre sans case « à prouver »",
+        "fait": true,
+        "preuve": "Test HC3-8 (entrée sans ligne bloquante) : comparaison_ca3 « à comparer : CA3 introuvable » sur les 4 trimestres ; statut inchangé (HC3-1)."
+      },
+      {
+        "cas": "Texte « deposee » de la config de FCI",
+        "fait": true,
+        "preuve": "Test HC3-10 : aucune mention « impots.gouv non lu » dans le bloc tva de chaque entité ; texte FCI 2025 « déposée introuvable : CA3 de l'exercice absentes de l'espace impôts (constat du 27/12/2026) ». recherches.2025.5 inchangé."
+      },
+      {
+        "cas": "Contrôle annuel : lignes de cause de l'écart",
+        "fait": true,
+        "preuve": "Test HC3-1 : contrôle (statut, gauche, droite, écart) et liste des lignes des causes identiques à ca3-entite-5 ; HC3-2 : les lignes avance, gérant, loyer y sont avec la nouvelle raison. Essai réel : 44 lignes de cause avant et après."
+      },
+      {
+        "cas": "Exercice d'une autre entité sans tva.horsChamp",
+        "fait": true,
+        "preuve": "Test HC3-9 : entité sans horsChamp ni notesFrais : sortie complète identique à la sortie figée de ca3-entite-5, hors version et comparaison_ca3 ; aucun bloc hors_champ."
+      },
+      {
+        "cas": "Famille avances avec une convention lue en base, mais la ligne (virement instantané sans objet vers une autre société) n'est pas reliée à cette convention (ni montant ni date lus, ni mouvement de compte courant)",
+        "fait": true,
+        "preuve": "Test HC3-3 : preuve doc: de convention sur la ligne d'avance, jamais retenue : non-prouve, preuve null, reste dans le manque et les causes."
+      },
+      {
+        "cas": "Virement au gérant dont le motif n'est pas lu (peut être une note de frais avec TVA)",
+        "fait": true,
+        "preuve": "Test HC3-2 : virement au gérant sans motif → « hors champ ou exonéré possible, non prouvé : gérant … » ; aucun texte « hors champ prouvé » dans le code."
+      },
+      {
+        "cas": "Loyer : une attestation signée par le bailleur lui-même est rangée en base",
+        "fait": true,
+        "preuve": "Test HC3-3 : ligne de loyer portant la preuve d'une attestation inventée du bailleur → preuve null, raison « … loyer (CGI art. 261 D-2°, sans option art. 260-2°), bail en attente »."
+      },
+      {
+        "cas": "Trimestre dont toutes les cases sont « à prouver » sauf une",
+        "fait": true,
+        "preuve": "Test HC3-1 : statuts des 4 trimestres et des 28 cases identiques à ca3-entite-5 ; essai réel : statuts et valeurs identiques avant/après, 4 trimestres « a-prouver »."
+      },
+      {
+        "cas": "Ligne hors champ non prouvée dans le bloc hors_champ",
+        "fait": true,
+        "preuve": "Test HC3-3 : chaque ligne du bloc hors_champ porte statut « non-prouve », preuve null, nature, texte et libellé de config. Essai réel : 21 lignes, toutes non-prouve et preuve null."
+      },
+      {
+        "cas": "Note de frais lue mais de total différent du virement (raison du classement « document du mois de total différent »)",
+        "fait": true,
+        "preuve": "Test HC3-6 : « total différent » sans motif en face → raison + « : TVA des tickets en attente » ; avec motif en face → (b') « : forme (note ou km) non lue, TVA à prouver ». Essai réel : la seule vraie ligne de ce type est comptée en forme non lue."
+      },
+      {
+        "cas": "Note de frais avec preuve doc: d'une note du jeu des notes de frais et statut « a-prouver » (reliée au centime, justificatifs non lus)",
+        "fait": true,
+        "preuve": "Test HC3-6 : preuve doc: + RAISONS_FRAIS.note, statut « a-prouver » → « justificatifs des dépenses non reliés : TVA des tickets en attente » ; le code ne lit jamais l.statut pour cette règle."
+      },
+      {
+        "cas": "Ligne d'avance reliée au classement par une règle de période (preuve doc: d'une convention, sans montant ni date lus)",
+        "fait": true,
+        "preuve": "Test HC3-3 : ligne d'avance avec preuve doc: d'une convention → non-prouve, preuve null, raison « hors champ ou exonéré possible, non prouvé »."
+      },
+      {
+        "cas": "Virement de remboursement d'indemnités kilométriques, libellé « km » + mois, non relié (raison du classement « aucun document du mois rangé » ou « document du mois à prouver (lecture) ») — 5 vraies lignes en 2025",
+        "fait": true,
+        "preuve": "Test HC3-6 : libellés « km » et « kilometrique » non reliés (raison aucun ou lecture) → « indemnité kilométrique : aucune TVA déductible (pas de facture, CGI art. 271) », jamais « tickets ». Essai réel : 5 lignes km, 0 avec « TVA des tickets »."
+      },
+      {
+        "cas": "Virement relié à un relevé de km du jeu des frais (raison du classement RAISONS_FRAIS.km, statut « a-prouver »)",
+        "fait": true,
+        "preuve": "Test HC3-6 : ligne reliée (doc: + RAISONS_FRAIS.km) dont le libellé ne dit que « frais » → raison km (forme du document), jamais « justificatifs… tickets »."
+      },
+      {
+        "cas": "Virement de note de frais non relié dont la raison du classement CONTIENT « ; motif lu sur la ligne d'en face » suivi de « (<compte>) » (vraie forme : ne finit jamais par MOTIF_EN_FACE) — 9 vraies lignes en 2025",
+        "fait": true,
+        "preuve": "Test HC3-6 : raison contenant MOTIF_EN_FACE suivi de « (c9) » → raison + « : forme (note ou km) non lue, TVA à prouver ». Essai réel : 9 lignes."
+      },
+      {
+        "cas": "Libellé où « km » fait partie d'un autre mot (ex. nom imprimé avant le mot repère)",
+        "fait": true,
+        "preuve": "Test HC3-6 : libellé inventé avec « km » dans un autre mot (« AKMO ») avant « frais » → forme « note » comme moisDuVirement(nette(…)) du classement."
+      },
+      {
+        "cas": "Note de frais reliée (preuve doc:, raison RAISONS_FRAIS.note) dont la raison contient aussi MOTIF_EN_FACE — 2 vraies lignes en 2025",
+        "fait": true,
+        "preuve": "Test HC3-6 : note reliée dont la raison contient aussi MOTIF_EN_FACE → « justificatifs des dépenses non reliés : TVA des tickets en attente ». Essai réel : 2 lignes sur 4 reliées."
+      },
+      {
+        "cas": "Virement non relié de la famille 7 dont le libellé n'a aucun mot repère (ni frais ni km), sans MOTIF_EN_FACE",
+        "fait": true,
+        "preuve": "Test HC3-6 : libellé sans mot repère, sans motif en face → raison du classement + « : forme (note ou km) non lue, TVA à prouver » ; HC3-11 : repere false."
+      },
+      {
+        "cas": "Comptes sur le vrai jeu des 23 débits famille 7 (essai hors dépôt, lecture seule)",
+        "fait": true,
+        "preuve": "Essai hors dépôt en lecture seule (execute_sql, jeu classement-fci:2025 actif du 27/12, noms remplacés hors dépôt, montants non lus) : note reliée 4 (dont 2 à motif en face), km 5, note non reliée 5, forme non lue 9 ; 0 ligne km avec « TVA des tickets » ; loyer 12, avance 8, gérant 1."
+      },
+      {
+        "cas": "Appelants actuels de moisDuVirement (jugerFrais, classement)",
+        "fait": true,
+        "preuve": "Test HC3-11 et fci31c2b1-frais l. 41 étendu à { mois, forme, repere: true } : mois et forme identiques pour les mêmes libellés ; jugerFrais et classement inchangés (npm vert)."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "pièce citée illisible ou sans texte : sans effet dans ce lot (aucune preuve lue) ; la ligne reste « hors champ ou exonéré possible, non prouvé » Preuve : tests HC3 et essai réel en lecture seule.",
+      "service_sature": "lecture des faits en base en échec : exception levée, le jeu tva n'est pas rangé (le précédent reste actif) Preuve : tests HC3 et essai réel en lecture seule.",
+      "donnee_absente": "convention, décision ou bail absents : « hors champ ou exonéré possible, non prouvé : <nature> (<article>), pièce en attente » (règle 2 du 28/12 : papier en attente, non bloquant) ; CA3 absente : comparaison_ca3 « à comparer : CA3 introuvable » Preuve : tests HC3 et essai réel en lecture seule."
+    },
+    "non_faits": [
+      {
+        "quoi": "Essai réel sur le classement complet",
+        "fait": false,
+        "raison": "essai réel limité aux familles 6, 7, 10 et 11 (ventes et factures non reconstruites hors base) ; statuts et valeurs identiques prouvés par la sortie figée de ca3-entite-5 et la sortie régénérée du relecteur ; à voir au contrôle en ligne."
+      },
+      {
+        "quoi": "FAIBLE 1 à 5 de la relecture",
+        "fait": false,
+        "raison": "sans effet sur une valeur ou un statut ; repris dans un lot suivant (raison km ajoutée à celle du classement, famille 7 du classement lue en config)."
+      }
+    ],
+    "tests": "npm test complet : 11 283 tests, 0 échec (code 5a02fd61) ; tests ciblés du relecteur : 100/100.",
+    "retour_arriere": "git revert des commits 5a02fd61 et 130dae0a ; le lot n'écrit rien en base hors passage, le passage suivant recalcule classement et CA3 à la version d'avant.",
+    "controle_en_ligne": "Après mise en ligne et passage complet du classement et de la TVA FCI 2025, en lecture seule : jeu tva-fci:2025 en ca3-entite-6 ; comparaison_ca3 « à comparer : CA3 introuvable » sur les 4 trimestres ; hors_champ 21 lignes (loyer 12, avances 8, gérant 1), toutes non prouvées ; famille 7 : 4 notes reliées, 5 indemnités km, 5 notes non reliées, 9 formes non lues ; statuts et valeurs des 28 cases inchangés."
+  }
+}

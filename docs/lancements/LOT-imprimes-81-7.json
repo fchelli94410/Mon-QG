@@ -1,0 +1,141 @@
+{
+  "lot": "imprimes-81-7",
+  "demande": [
+    "Étape 81, reprise RÉDUITE de imprimes-81-6 après deux avis « non » (a8b79db3f0206091a : 2027 lu dans un seul fichier, forme des écarts DRI ; ade417eb6e6407d04 : 2027 cherché dans cinq fichiers écrits en dur, règle d'empreinte 2026 contraire aux DAS2, garde-fou aveugle aux PDF rangés), elle-même reprise de imprimes-81-5 (deux « non »). Règle 2 des 8 règles du 28/12 : « Un papier manquant ne bloque la fin d'aucune étape : il est mis en attente et cherché plus tard. »",
+    "controle-cases.py (hors dépôt, /mnt/project-files/refaire-zero/imprimes-2026/) compare les cases de DAS2-T-SD et de DAS2-I de config/imprimes-2026.json à leur PDF rangé (édition 01-2027), dans les deux sens, BLOC PAR BLOC, avec le repère DAS2 décrit dans conception.repere_das2 (cases_traits du lot 81-4 et cinq règles générales écrites avant la mesure), sans aucune exception ni coordonnée réglée sur la liste ; la ligne de sortie est recopiée dans les essais et la fiche de fin.",
+    "Bloc millesime2027 dans config/imprimes-2026.json (« millésime 2027 » = imprimé qui sert aux revenus ou aux exercices 2026 et se dépose en 2027 ; il est reconnu par l'édition lue (sur le PDF quand elle y est imprimée, sinon en config), jamais par le nom du fichier) : chaque imprimé de la liste lue dans config (declarations[].cases.formulaires de config/mesures-2026.json, clés de imprimes et clés de statuts_81 de config/imprimes-2026.json ; jamais une liste en dur) a une entrée au statut fermé : « paru, relu » (nombre, empreinte égale à imprimes[n].empreintePdf, ligne de controle-cases.py et différences tirées de cette ligne), « paru, comparaison à refaire » ou « en attente : parution non vérifiable » (raison « accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans /mnt/project-files/refaire-zero/imprimes-2026/81-reste.md », date). DAS2-T-SD et DAS2-I reçoivent « paru, relu » seulement si la ligne de comparaison des deux sens existe ; sinon « paru, comparaison à refaire ».",
+    "Test IMP81-7 dans tests/imprimes-81.test.js : chaque imprimé de la liste lue a une entrée, statut dans la liste fermée, raison et date ; une clé hors liste est refusée ; un imprimé dont imprimes[n].edition (config/imprimes-2026.json) contient 2027 n'est jamais « en attente » et porte nombre et empreinte égaux à ceux de imprimes[n] ; le statut et les différences sont liés au contenu de ligne_controle : une ligne sans « ÉGAL » ou dont « manquent » ou « en trop » n'est pas vide donne differences non vide, chaque élément de differences figurant dans la ligne, et interdit « paru, relu » ; une ligne « ÉGAL » donne differences vide. IMP81-1 à IMP81-6 inchangés."
+  ],
+  "existant": "Lot imprimes-81-4 (branche claude/lot-imprimes-81-4, 0912a3da, relu « pro ») : config/imprimes-2026.json (imprimes avec DAS2-T-SD 7 cases et DAS2-I 29 cases, edition « 01-2027 », empreintePdf ; listes 2044, 2033-F, 2033-G, 2065-bis ; statuts_81), tests/imprimes-81.test.js (IMP81-1 à 6), config/mesures-2026.json (declarations[].cases.formulaires), /mnt/project-files/refaire-zero/imprimes-2026/controle-cases.py (repère mesuré de 81-4 : fonctions zones() et cases_traits() ; DAS2 n'y figure que pour l'empreinte, jamais pour les cases) et les deux PDF DAS2 rangés sous un nom « 2026 - … » (2 pages chacun).",
+  "preuve_de_fin": "controle-cases.py lancé (python3 -I) : les lignes DAS2-I (6 blocs) et DAS2-T-SD (3 blocs et hors bloc) « lus N liste N, manquent {} en trop {} » ou les écarts nommés, et l'empreinte du script, recopiées dans docs/essais/LOT-imprimes-81-7.json ; sortie finale « TOUT ÉGAL » (ou écarts nommés) ; essai négatif sur copie (une case DAS2 retirée de la liste → ÉCARTS). config/imprimes-2026.json porte millesime2027 avec une entrée par imprimé de la liste lue. tests/imprimes-81.test.js : IMP81-7 vert ; essais sur copies rouges : imprimé manquant, clé inventée, statut hors liste, DAS2 « en attente », DAS2 nombre ou empreinte différents de imprimes[n], DAS2 « paru, relu » avec ligne en écarts et différences vides, ligne « ÉGAL » avec différences non vides. IMP81-1 à 6 inchangés (diff vide sur leurs lignes). npm test complet à 0 échec.",
+  "conception": {
+    "repere_das2": "MESURÉ le 28/12 avant la fiche (script : /mnt/project-files/refaire-zero/imprimes-2026/controle-cases.py, empreinte sha256 f43e6d9eb6120fa7f3b1ce28cad0e11da9309c54dd02bda3ed93f4c71f26f5b6 ; sortie complète : reperes-81-7-das2.txt du même dossier). Les DAS2 sont tracés au trait (fonds gris) : seul cases_traits() du lot 81-4 sert, zones() ne s'applique pas. Cinq règles générales, écrites dans le script avant la mesure et valables pour toute page : (1) une cellule dont un caractère imprimé a son centre dedans est un libellé (ex. la lettre « M » de la zone 7 imprimée sur le trait au dernier bloc du verso du DAS2-T) ; (2) cellules voisines d'une même rangée qui se touchent (écart < 2 points) et dont chacune est un peigne ou fait moins de 25 points de large : une seule case (date de naissance, code postal, SIRET) ; (3) clé = (page, bloc, cadre) : bloc = rang du titre imprimé « IDENTIFICATION DU BÉNÉFICIAIRE » au-dessus du milieu de la case, sinon « hors bloc » ; cadre = dernier titre imprimé au-dessus du milieu dans le bloc (« 1 – », « 2 – », « 3 - », « MONTANT ») ; hors bloc = dernier titre de cadre imprimé au-dessus (Identification de l'Établissement Déclarant, Établissement déposant, Réservé à l'administration, Totaux généraux, Personne à contacter, n° de feuillet) ; (4) chaque bloc mesuré est comparé SEUL, dans les deux sens, au modèle de cases du DAS2-I (cadre 1 : 4, cadre 2 : 7, cadre 3 : 2, montants : 16) ; k = nombre de titres lus, écrit dans la ligne ; jamais un total modèle × k ; (5) un cadre exclu n'est retiré que par son titre imprimé, nommé dans DAS2_EXCLUS (identification de l'établissement déclarant, établissement déposant, réservé à l'administration, personne à contacter). Comptes mesurés : DAS2-I k = 6 (3 au recto, 3 au verso), chacun des 6 blocs 29 lus / 29 modèle, ÉGAL ; hors bloc : 2 cases « n° de feuillet » (exclues, nommées dans la liste DAS2-I). DAS2-T-SD : k = 3 (verso), chacun 29 / 29, ÉGAL ; hors bloc : totaux 5 + feuillets 2 = 7 lus / 7 liste, ÉGAL ; cadres exclus par leur titre : 13 + 8 + 5 cases. Sortie finale « TOUT ÉGAL ». Essais négatifs sur copie : une case retirée de DAS2-I → ÉCARTS ; une case ajoutée à DAS2-T-SD → ÉCARTS. Limite : la comparaison se fait par nombre de cases par cadre dans chaque bloc (pas case par case) ; deux erreurs contraires dans un même cadre d'un même bloc passeraient.",
+    "millesime2027": "{ <imprimé>: { statut, raison, date, nombre?, empreinte?, ligne_controle?, differences? } } ; liste fermée des statuts : « paru, relu », « paru, comparaison à refaire », « en attente : parution non vérifiable ». « millésime 2027 » = imprimé qui sert aux revenus ou aux exercices 2026 et se dépose en 2027 ; il est reconnu par l'édition lue (sur le PDF quand elle y est imprimée, sinon en config), jamais par le nom du fichier. 2561, 2561 bis, 2561 ter : le PDF rangé imprime « 2026 » et demande le SIRET au 31-12-2026 : il sert aux revenus 2026 déposés en 2027, donc millésime 2027 au sens de la définition ; « paru, relu » avec leurs lignes existantes de controle-cases.py (codes lus 85 / liste 85, 94 / 94, 34 / 34, ÉGAL) et différences vides. Raison des 2561 : « paru, relu : le PDF rangé demande le N° SIRET au 31-12-2026 et la notice fixe le dépôt au plus tard le 15 février de l'année suivant celle des revenus ». 2777-SD (édition 01-2026) : « en attente : parution non vérifiable » avec la raison d'accès, et la précision que l'édition 01-2026 rangée sert aux paiements de 2026 ; l'édition qui couvre décembre 2026 déposé en janvier 2027 n'est pas vérifiée. La ligne_controle recopiée finit par « TOUT ÉGAL » quand il n'y a aucun écart.",
+    "test": "IMP81-7 lit la liste réunie dans config ; aucun nom d'imprimé en dur dans le test sauf dans les essais sur copies.",
+    "script_fige": "controle-cases.py n'est plus modifié dans ce lot : son empreinte reste f43e6d9eb6120fa7f3b1ce28cad0e11da9309c54dd02bda3ed93f4c71f26f5b6, vérifiée avant le code et recopiée dans les essais ; l'édition DAS2 est prise en config (« 01-2027 »), aussi imprimée sur le PDF."
+  },
+  "cas_reels": [
+    {
+      "cas": "DAS2-T-SD : 7 cases en config, PDF 01-2027 rangé (2 pages) : totaux des zones 4, 5, 6, 7 et 9 (zone 8 sans total) et les deux cases de feuillet (n° de feuillet, nombre total de feuillets) ; 3 blocs bénéficiaire au verso",
+      "attendu": "mesuré : hors bloc 7 lus / 7 liste ÉGAL ; 3 blocs 29 / 29 ÉGAL contre le modèle DAS2-I ; « paru, relu » avec nombre 7, empreinte de config et différences vides",
+      "piege": false
+    },
+    {
+      "cas": "DAS2-I : 29 cases, 6 blocs bénéficiaire répétés (même modèle listé une fois)",
+      "attendu": "mesuré bloc par bloc : 6 × 29 / 29 ÉGAL, k = 6 écrit dans la ligne ; « paru, relu » avec nombre 29 et différences vides",
+      "piege": true
+    },
+    {
+      "cas": "Verso du DAS2-T-SD : 3 blocs bénéficiaire listés dans DAS2-I (« listés là-bas »)",
+      "attendu": "exclus nommé dans la ligne, jamais compté deux fois ni oublié",
+      "piege": true
+    },
+    {
+      "cas": "Codes imprimés lus sur le PDF (NP, DN, RS, AR…) absents de la liste",
+      "attendu": "écart nommé, pas d'exception",
+      "piege": true
+    },
+    {
+      "cas": "PDF DAS2 rangé sous un nom « 2026 - … »",
+      "attendu": "édition lue sur le PDF ou en config, jamais tirée du nom",
+      "piege": true
+    },
+    {
+      "cas": "Autres imprimés de la liste lue (2031, 2033-A à G, 2042 et annexes, 2044, 2065, 2065-bis, 2572-SD, 2777-SD, 3310-CA3-SD, 2086, 3916, 3916-bis, DRI)",
+      "attendu": "« en attente : parution non vérifiable », raison « accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans /mnt/project-files/refaire-zero/imprimes-2026/81-reste.md », date",
+      "piege": false
+    },
+    {
+      "cas": "Clé de millesime2027 hors de la liste lue",
+      "attendu": "IMP81-7 rouge",
+      "piege": true
+    },
+    {
+      "cas": "DAS2 mis « en attente » alors que son édition lue est 01-2027",
+      "attendu": "IMP81-7 rouge",
+      "piege": true
+    },
+    {
+      "cas": "DAS2 « paru, relu » avec nombre ou empreinte différents de imprimes[n]",
+      "attendu": "IMP81-7 rouge",
+      "piege": true
+    },
+    {
+      "cas": "Liste lue vide ou mesures-2026 absent",
+      "attendu": "IMP81-7 rouge, jamais vert sur une liste vide",
+      "piege": true
+    },
+    {
+      "cas": "Lettre imprimée sur le trait d'une case (« M » de la zone 7, dernier bloc du verso du DAS2-T)",
+      "attendu": "règle générale (1) : la cellule est un libellé ; aucune exception",
+      "piege": true
+    },
+    {
+      "cas": "Peignes (date de naissance, code postal, SIRET) découpés en cellules de 12 à 20 points",
+      "attendu": "règle générale (2) : une case chacun",
+      "piege": true
+    },
+    {
+      "cas": "DAS2 « paru, relu » avec une ligne_controle en écarts et differences vide",
+      "attendu": "IMP81-7 rouge (essai sur copie)",
+      "piege": true
+    },
+    {
+      "cas": "DAS2 « paru, relu » avec une ligne « ÉGAL » et differences non vide",
+      "attendu": "IMP81-7 rouge (essai sur copie)",
+      "piege": true
+    },
+    {
+      "cas": "2561 rangé imprimé « 2026 », SIRET demandé au 31-12-2025 et au 31-12-2026",
+      "attendu": "millésime 2027 selon la définition (revenus 2026 déposés en 2027) : « paru, relu » avec les lignes 85/85, 94/94, 34/34 ÉGAL et différences vides",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "PDF DAS2 illisible par pdfplumber : le script s'arrête sur une erreur (assert), sans ligne ni « TOUT ÉGAL » ; le statut reste « paru, comparaison à refaire » avec la raison ; aucune valeur inventée",
+    "service_sature": "aucun accès distant : accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans /mnt/project-files/refaire-zero/imprimes-2026/81-reste.md ; statut « en attente : parution non vérifiable » avec la date",
+    "donnee_absente": "PDF DAS2 absent du dossier : le script s'arrête sur une erreur (assert de pdf()), jamais « TOUT ÉGAL » ; statut « paru, comparaison à refaire » ; mesures-2026 absent : test rouge"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent abe058022714b6823 (avis précédents « non » : a0c2305442bb43d59, a58574034fd6a8886 sur -5 ; a8b79db3f0206091a, ade417eb6e6407d04 sur -6 ; af75d2e4e55470a26 sur -7)",
+    "verdict": "pro",
+    "avis": "controle-cases.py (sha256 f43e6d9e…f5b6, identique à la fiche), relancé en python3 -I, redonne mot pour mot reperes-81-7-das2.txt (« TOUT ÉGAL », sortie 0). Sur les images des 4 pages DAS2, chaque case comptée est une vraie case (6+3 blocs à 4/7/2/16, 5 totaux sans zone 8, 2 feuillets, 31 cases exclues au recto du DAS2-T par leur titre). Aucune case n'est inventée ou oubliée, et la partie DAS2 n'a ni exception ni coordonnée réglée sur la liste. Le statut « paru, relu » des 2561 est honnête : le PDF demande le « N° SIRET au 31-12-2026 » et la notice fixe le dépôt « au plus tard le 15 février de l'année suivant celle des revenus ». Je ne vois aucun chemin concret vers un imprimé oublié, un statut faux ou un test affaibli. 0 GRAVE, 0 MOYEN (8 FAIBLES repris dans la fiche)."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot imprimes-81-4 fini, relu « pro », branche claude/lot-imprimes-81-4 (0912a3da) ; ce lot en part"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "config/imprimes-2026.json et tests/imprimes-81.test.js ne sont touchés que par la branche 81-4, base de ce lot ; docs/FEUILLE-DE-ROUTE.md seulement lu"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "aucun accès distant : PDF DAS2 déjà rangés ; site des impôts non consulté"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "exception ajoutée au repère pour égaler la liste : refusée (relecture compare l'empreinte et le diff du script) ; dépôt public : aucune donnée de Franck, seulement des n° d'imprimés publics"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : bloc millesime2027 et IMP81-7 retirés ; controle-cases.py hors dépôt gardé avec son empreinte d'avant dans les essais ; aucun calcul comptable touché"
+    }
+  },
+  "limites_dites": [
+    "Hors lot : garde-fou contre la coche de 81 (la coche est jugée par un relecteur neuf).",
+    "Hors lot : liens https des PDF (en attente : adresses non vérifiées, site en maintenance).",
+    "Hors lot : lecture du millésime 2027 dans ca3-cases.json, liasse-cases.json, cases-2042.json, liasse-2031.json (lot du millésime 2027) ; IMP81-7 ne lit l'édition que dans imprimes-2026.json.",
+    "Hors lot : table des écarts DRI (attend la notice).",
+    "La comparaison des deux sens se fait hors dépôt (controle-cases.py) : le test ne vérifie que la présence de la ligne recopiée ; la relecture relance le script.",
+    "Comparaison par nombres de cases par groupe : deux erreurs qui se compensent dans un même bloc passeraient (limite déjà dite en 81-4).",
+    "Les PDF 2460-2-SD, 2460-I-SD et la notice 2460-NOT-SD (édition 01-2027) sont rangés dans le dossier mais hors de la liste lue en config (aucune déclaration de mesures-2026 ne les cite) : hors étape 81, non nommés dans millesime2027.",
+    "Le repère DAS2 (cinq règles) est hors dépôt ; la relecture relance le script, compare son empreinte à celle de la fiche et vérifie qu'aucune coordonnée ni exception réglée sur la liste n'y est ajoutée.",
+    "IMP81-7 reconnaît le millésime 2027 seulement par imprimes[n].edition contenant 2027 ; l'édition des 2561 en config est « 2026 » : leur statut « paru, relu » est posé d'après la lecture du PDF, non imposé par le test.",
+    "Le PDF 2460-T-SD (« Rémunérations versées en 2026 », édition 01-2027) est aussi rangé dans le dossier, hors liste lue en config : hors étape 81.",
+    "Les lignes 2561 et 2561 ter reposent sur deux corrections plus anciennes du script (« 2KF » lu comme « KF », un champ de plus pour le 2561 ter), déjà relues dans des lots précédents.",
+    "Pannes PDF absent ou illisible : le script s'arrête sur une erreur au lieu d'écrire une ligne « PDF absent » ; sans danger (jamais « TOUT ÉGAL »).",
+    "Hors bloc, le titre d'une case dépend de sa hauteur : la case « Date de dépôt » est rangée avec « établissement déposant », sans effet (les deux cadres sont exclus) ; les 2 feuillets du DAS2-I sont affichés, non comparés."
+  ]
+}

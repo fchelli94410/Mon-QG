@@ -266,7 +266,8 @@ test('achats-17 : SIREN absent de la fiche de la société : rien lu, rien écri
   assert.match(String(chiffresSociete('fci').siren).replace(/\s/g, ''), /^\d{9}$/);
   const ids = entreesDe('FCI').map((x) => x.id);
   assert.ok(ids.indexOf('achats') === ids.indexOf('ventes') + 1 && ids.at(-1) !== 'achats'); // la dernière entrée range le classement
-  assert.deepEqual([E.familles, E.couverture, E.dossiers.map((x) => x.dossier.split('/').at(-1)), E.siren], [[], 'aucune', ['ACHATS {an}', 'FRAIS {an}'], 'societe']);
+  assert.deepEqual([E.familles, E.couverture, E.dossiers.map((x) => x.dossier.split('/').at(-1)), E.siren], [[15], 'aucune', // lot FCI-32-achats-2 : débits fournisseurs reliés (famille 15)
+    ['ACHATS {an}', 'FRAIS {an}'], 'societe']);
   const re = new RegExp(E.motif);
   for (const n of ['2025-06-30 - Facture AB250001 - FCI.pdf', '2025-09-05 - Facture 00100001 - copie 2 - FCI.pdf', 'X Facture N° 00100001 05_09_2025.pdf', '2026-09-05 - Facture Exemple 00100001.pdf', 'Avoir 00100009.pdf']) assert.ok(re.test(n), n);
   for (const n of ['Facture.pdf', 'Relance 00100001.pdf', 'Facture 00100001.docx', 'Facture 12.pdf']) assert.ok(!re.test(n), n);

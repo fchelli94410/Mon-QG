@@ -29,11 +29,14 @@ const statutDe = (jeu) => Object.fromEntries(jeu[1].lignes.map((r) => { const o 
 
 test('PROV-1 : année complète inchangée à l\'octet (clés calculées sur main d699a4b7 avant le lot), version inchangée', () => {
   const a = jeuBanqueEntite('FCI', 2026, { lignes: LIGNES.slice(0, 4), releves: 'jeu:releves-fci:2026:x' }, T0);
-  assert.equal(a.jeu[0], 'jeu:classement-fci:2026:7be0e587153c520aac475400525fd9e873f19bc451019a601cbe6c589484957d');
+  // lot FCI-32-achats-2 : clés recalculées (version banque-entite-12 et réglages de l'entrée « achats » changés)
+  // lot FCI-32-od-3 : clés recalculées (réglages « tva » de FCI changés : odCabinetTextes, pieceLiquidation, comptesCabinet)
+  // lot FCI-32-hc-3 : clés recalculées (réglages « tva » de FCI changés : horsChamp, notesFrais, deposees)
+  assert.equal(a.jeu[0], 'jeu:classement-fci:2026:742b9d50accb278d46da51ccbf10c4e91d4489e93a95ac6f56192b46435bff3c');
   const b = jeuBanqueEntite('FCI', 2025, { lignes: LIGNES.slice(0, 4).map((l) => ({ ...l, date: l.date.replace('2026', '2025') })), releves: 'jeu:releves-fci:2025:x' }, T0);
-  assert.equal(b.jeu[0], 'jeu:classement-fci:2025:d1154a81228fb9a5e7da7ded8dae985a853a6da50136c7135401ba638481aaf4');
+  assert.equal(b.jeu[0], 'jeu:classement-fci:2025:8c8be7cb6fb0124f99ecb95da97ce3df119dc5c9f627bd00aee288f00123fa2a');
   assert.equal(a.jeu[1].provisoire, undefined);
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-11');
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-12');
 });
 
 test('PROV-2 : jeu provisoire à part, jamais complet, comptes lus dans le jeu des relevés, date commune, rien de jugé « sans ligne »', () => {

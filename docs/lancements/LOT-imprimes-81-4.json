@@ -1,0 +1,322 @@
+{
+  "lot": "imprimes-81-4",
+  "demande": [
+    "Reprise de imprimes-81-3 (mis de côté après deux avis « non » avant code : ad7b65d222a8d8566, a459f2de5c03b54fa), elle-même reprise de imprimes-81-2 (a6b63285fcd3e4ee5, a3391d609497960a3) et de imprimes-81-1 (a5862541a27ec503c, afbff71e09d6d9563) : reprise après six « non » ; un 1er « non » sur cette fiche (a0dad6ed6e87a51be : cases inventées par une règle écrite en mots) a fait changer de méthode : le repère des cases est d'abord MESURÉ sur les PDF par un script, puis la fiche est écrite d'après ses comptes ; règle 6 des 8 règles du 28/12 : même besoin, nouveau nom, cas revus avec toutes les remarques, branche repartie de main.",
+    "Étape 81 de la feuille de route : listes de cases des imprimés, relues contre l'imprimé officiel ; un imprimé pas encore paru reste nommé.",
+    "Règle 2 des 8 règles de Franck (28/12), citée mot pour mot : « Un papier manquant ne bloque la fin d'aucune étape : il est mis en attente et cherché plus tard. » Elle ne vise que le papier manquant : seul un imprimé du millésime 2027 PAS ENCORE PARU est « en attente : pas paru », nommé, sans bloquer ; un imprimé 2027 déjà paru est relu avant la coche.",
+    "Avant 47 : écrire les listes jamais écrites de 2044, 2086, 3916 et 3916-bis, déclaration des revenus des indépendants (DRI, volet en ligne de la déclaration de revenus) ; avant 45b et 46 : 2065 hors cadre C, 2065-bis, 2033-F et 2033-G ; chacune lue sur l'imprimé officiel du dernier millésime publié, source datée.",
+    "Une liste impossible à écrire est nommée avec sa raison.",
+    "Test bloquant : forme de chaque liste, nombre de cases, source https impots.gouv.fr, millésime et empreinte du PDF lu ; imprimés 2027 « en attente : pas paru ».",
+    "Imprimé du millésime 2027 déjà paru (ex. DAS2-T-SD et DAS2-I s'ils portent l'édition 01-2027, vérifiée sur le PDF) : lien du PDF 2027, empreinte, nombre de cases et différences avec la liste 2026 écrites (liste vide permise) ; pas paru : adresse de la page impots.gouv.fr consultée et date du contrôle."
+  ],
+  "existant": "config/mesures-2026.json (lot e65-mesures : déclarations, nombre de cases par fichier) et son test tests/mesures-2026.test.js ; config/imprimes-2026.json (2572, DAS2, 2561, 2777 : cases avec cadre, ligne, code, libellé, empreintePdf, exclus) et le contrôle dans les deux sens /mnt/project-files/refaire-zero/imprimes-2026/controle-cases.py (pdfplumber, pypdf, hors dépôt) ; config/liasse-cases.json (2033-A à E, 2065 : 23 cases) ; config/cases-2042.json (famille 2042) ; config/efi.json et api/_dri3916.js (quelques cases DRI : DSAE, DSAA, DSCA ; 8UU du 3916) ; PDF déjà rangés hors dépôt : refaire-zero/imprimes-2026 (2044 revenus 2025, 2065-SD avec pages 2065 bis, 2033-SD tableaux A à G, notice 2044). Cherché : grep des noms d'imprimés dans config/, api/, tests/ ; branches distantes : aucune ne touche ces fichiers.",
+  "preuve_de_fin": "Pour chacun des neuf imprimés (2044, 2086, 3916, 3916-bis, DRI, 2065 hors cadre C, 2065-bis, 2033-F, 2033-G) : soit une liste dans config/imprimes-2026.json (millésime, lien https impots.gouv.fr du PDF ou de la notice lue, date de lecture, empreintePdf, nombre = longueur de cases, cases avec code ou ligne et libellé, exclus) lue sur le PDF lui-même téléchargé et rangé dans /mnt/project-files/refaire-zero/imprimes-2026, recomptée dans les deux sens par controle-cases.py étendu (sortie « TOUT ÉGAL » montrée), soit une entrée « impossible » avec sa raison non vide, soit « en attente : PDF non téléchargé » si le PDF n'a pas pu être rangé. Pour chaque imprimé de mesures-2026.declarations[].cases.formulaires (liste lue dans la config, nouvelles listes comprises, jamais écrite en dur) : statut millésime 2027 « paru » avec lien du PDF 2027, empreinte, nombre de cases et différences avec 2026 tirées d'une ligne de controle-cases.py qui compare le PDF 2027 à la liste 2026 dans les deux sens, recopiée dans la fiche de fin (seule exception : DAS2, même fichier et même empreinte, différences vides pour cette raison) (un imprimé 2027 paru sans repère reçoit son repère dans ce lot, sinon 81 n'est pas cochée et le reste à faire est nommé), ou « en attente : pas paru » avec l'adresse de la page consultée et la date du contrôle. DRI : chaque code DRI utilisé par l'appli (config/efi.json : DSAE, DSAA, DSCA, DSEA, DSEC ; api/_dri3916.js : DSAE, DSEC, DSAA) est sur la liste lue ou dans un écart écrit avec sa raison (code disparu ou changé par la réforme de la DRI, ex.), jamais ajouté sans source. npm test 0 échec avec un test bloquant dans le dépôt qui casse si : une liste manque ; nombre ≠ longueur de cases ; empreinte absente ; source non https impots.gouv.fr ; « impossible » sans raison ; un imprimé de mesures-2026 sans statut 2027 ; un « paru » sans lien, empreinte, nombre ou différences ; un « pas paru » sans page ni date ; un code DRI de l'appli ni listé ni en écart. ; le test casse aussi si un « paru » (hors DAS2) n'a pas sa ligne de comparaison controle-cases.py recopiée ; le test casse aussi si un statut 2027 autre que « paru » ou « en attente : pas paru » apparaît. controle-cases.py imprime, pour chaque groupe de la 2044, de la 2033-F, de la 2033-G et de la 2065-bis, le nombre de cases du repère et de la liste ; sortie complète recopiée.",
+  "conception": {
+    "ou": "config/imprimes-2026.json : une entrée par imprimé (même forme que 2572-SD) ; config/mesures-2026.json : ajout d'un bloc « millesime2027 » { imprime: { statut: « en attente : pas paru » | « paru », controle_le, source } } et des renvois aux nouvelles listes ; tests/mesures-2026.test.js (ou un fichier neuf tests/imprimes-81.test.js) ; controle-cases.py étendu hors dépôt.",
+    "lecture": "PDF officiel du dernier millésime publié : 2086 (2026, formulaires/2086/2026/2086_5515.pdf), 3916 (2026, formulaires/3916/2026/3916_5454.pdf ; le 3916-bis figurait dans le même PDF en 2024 et 2025 : à vérifier dans le PDF 2026, sinon le 2025 est le dernier paru du 3916-bis), 2044 (PDF rangé), 2065 et 2065-bis (PDF 2065-SD rangé, page 2 seule « N° 2065 bis-SD » (pages 3 à 5 = notice du 2065-SD, jamais comptées)), 2033-F et G (PDF 2033-SD rangé, pages 6 et 7) ; DRI : pas d'imprimé papier, volet en ligne de la déclaration de revenus : liste lue dans la notice officielle de la DRI publiée sur static.impots.gouv.fr (titre exact imprimé sur la notice recopié dans la liste ; revenus 2025, publiée le 30/03/2026 d'après sa page) ; si la notice ne donne pas toutes les cases, liste « impossible : volet en ligne sans imprimé » avec les cases sûres seulement. 3916-bis : chercher d'abord une page impots.gouv.fr « 3916-bis » 2026 séparée ; adresse consultée écrite dans l'entrée.",
+    "comptage": "Une case = une zone mesurée par le repère (repere_mesure) ; la liste est écrite en lisant les libellés imprimés, puis comparée au repère. Identifiant d'une case : « ligne » = groupe imprimé (code de marge, ou « haut ») suivi, s'il le faut, de « - » et de la sous-case ou du rang lus sur l'imprimé ; « colonne » = libellé imprimé de la colonne ; le couple (ligne, colonne) est unique. Chaque case porte « page ». 2044 (373 cases mesurées) — page 1 (70) : 100 = 4 cellules tracées (2 en face de « Nom et prénoms », 2 en face de « Adresse complète du domicile ») ; 110 = 30 : pour chacun des immeubles 1 à 6, « Borloo ancien » (case à cocher), « Cosse » (case à cocher), « Taux de déduction applicable », « Nom et adresse des sociétés » sur DEUX cellules tracées (lignes « 110-Nom et adresse des sociétés-1 » et « -2 ») ; 111, 112, 112bis, 113, 114 = 7 chacune : colonnes « Immeuble 1* » à « Immeuble 6* » plus la case de total à lettre (A, B, J, C, D), colonne « total » ; 115 = titre de la colonne des totaux, AUCUNE case ; 120 = 1 cellule (zone « Datez et signez »). Page 2 (98) : groupe 200 = 35 : pour chacun des immeubles 1 à 8, « Borloo ancien », « Cosse », « Taux de déduction applicable », « Nom et prénom du locataire » (une cellule), plus « Nombre de locaux » des immeubles 1 à 3 (imprimés au-dessus du code 210, donc rattachés à 200 par la règle du repère : « 200-Nombre de locaux ») ; lignes 211 à 215, 221 à 230 (224bis compris), 240, 250, 261, 262, 263 = 3 cases chacune (« Immeuble 1 » à « Immeuble 3 ») ; 210, 220, 260 = titres sans case. Page 3 (132) : groupe « haut » = 21 : « Date d'acquisition » et « Adresse » des immeubles 1 à 8 (16) et « Nombre de locaux » des immeubles 4 à 8 (5) ; mêmes lignes qu'en page 2 = 5 cases chacune (« Immeuble 4 » à « Immeuble 8 »), plus la case de total de la colonne « Total des lignes » SEULEMENT pour 215 (E), 224bis (K), 240 (F), 250 (G), 262 (H), 263 (I) ; aucune autre ligne n'a de case de total. Page 4 (73) : 400 = 16 (4 lignes tracées × « N° de l'immeuble et nature des travaux », « Nom et adresse des entrepreneurs », « Date de paiement », « Montant » ; lignes « 400-1 » à « 400-4 ») ; 410 = 9 (3 lignes × 3 colonnes) ; 420, 431 à 434, 436 à 439, 441, 442, 451 = 1 case chacune (peigne) ; 430, 435, 440 = titres sans case ; 450 = 30 (années 2015 à 2025 × colonnes A, B, C = 33, moins les 3 cases barrées : 2015 colonne C, 2025 colonnes A et B ; ligne « 450-<année> ») ; 460 = 6 (3 lignes × « Adresse de l'immeuble… », « Date de l'événement »). 2033-F (page 6, 87 cases) par bande : 0 = 5 (deux cases sous le titre, « N° de dépôt », case du renvoi (1) pour le nombre de tableaux, case à cocher « Néant ») ; 1 = 6 (en-tête de l'entreprise : exercice clos le, SIREN, dénomination, adresse, code postal, ville — ce sont des cases, tranché) ; 2 = 4 (901 à 904) ; 3 = 2 (905, 906) ; 4 à 7 = 10 chacune (personnes morales 1 à 4 : forme juridique, dénomination, SIREN, % de détention, nombre de parts, n°, voie, code postal, commune, pays) ; 8 et 9 = 15 chacune (personnes physiques 1 et 2 ; le 2e imprime « Tire », recopié tel quel). 2033-G (page 7, 83 cases) : 0 = 5 ; 1 = 6 ; 2 = 1 (905) ; 3 à 9 = 9 chacune (filiales 1 à 7) ; 10 = 8 (filiale 8 : pas de case « Commune » tracée) ; blocs 7 et 8 impriment « Forme juridique Voie », blocs 5 et 6 « Adresse : », recopiés tels quels. 2065-bis (page 2, 87 cases) : G = 15 (a, b, c, d, i, j, « Total (a à h) », et pour e à h une case texte et une case montant) ; H = 54 (colonne 1 sur 12 lignes, colonnes 2 à 8 sur 6 lignes) ; I = 2 (nom et adresse du propriétaire du fonds, adresses des autres établissements) ; J = 14 (deux montants : salaires, rétrocessions ; MVLT 4 lignes × « 0 % », « 15 % », « 19 % ») ; K = 2. 2065 page 1 hors cadre C : statuts_81 « impossible » (voir cadre_c_2065), jamais une liste.",
+    "en_attente": "un imprimé 2027 non paru ne bloque aucun test ; « paru » seulement avec le lien du PDF 2027 et sa liste relue par controle-cases.py. La relecture rouvre chaque page « consultée » d'un imprimé « en attente : pas paru » (le test ne peut pas le vérifier).",
+    "telechargement": "chaque PDF est téléchargé lui-même (WebFetch ou Firecrawl en mode file) et rangé dans refaire-zero/imprimes-2026 sous « <millésime> - Impots.gouv - Imprime <n°>.pdf » ; une copie de page en texte ne suffit jamais ; sinon « en attente : PDF non téléchargé » ; controle-cases.py ÉCHOUE si un imprimé est « en attente : PDF non téléchargé » alors qu'un PDF de son nom (motif « Imprime <n°> ») est rangé dans le dossier.",
+    "controle_cases": "controle-cases.py étendu : pdf(m, millesime) trouve aussi les noms d'autres millésimes (ex. 3916-bis lu sur le PDF 2025, PDF 2027 paru) ; controle-cases.py ÉCHOUE (code de sortie non nul, jamais « TOUT ÉGAL ») si l'ensemble des clés de imprimes de config/imprimes-2026.json plus la DRI diffère des clés de NOMS ; il imprime une ligne de comparaison par imprimé (nombre lu dans le PDF, nombre de la liste, différences dans les deux sens) ; la sortie complète est recopiée dans la preuve de fin.",
+    "dri": "DRI = déclaration des revenus des indépendants (la feuille de route dit « revenus de dirigeant » : même chose dans l'appli). Codes DRI de l'appli cherchés par le motif \\bDS[A-Z]{2}\\b dans api/, compta/, config/ et public/ (aujourd'hui DSAE, DSAA, DSCA, DSEA, DSEC) ; chacun sur la liste lue, ou dans « ecarts » avec la raison ; le test refait la recherche. Liste venue d'une notice : marquée « source : notice, complétude non vérifiable sur un imprimé », même quand le statut est « liste » ; codes recomptés dans les deux sens avec controle-cases.py, dont le repère est tout code de 4 capitales de la notice moins une liste nommée d'exclus avec raison (CRDS, SARL, EURL…) ; un code d'une autre forme que DSxx sort en écart ; titre exact de la notice cité.",
+    "millesime2027": "liste des imprimés tirée de mesures-2026.declarations[].cases.formulaires et des nouvelles listes ; « paru » : lien, empreinte, nombre, différences ; « pas paru » : page consultée et date",
+    "tests_existants": "Tests existants modifiés, listés : tests/imprimes-2026.test.js IMP-2 (clés attendues étendues aux nouvelles entrées, jamais retirées) ; IMP-1 (millésime lu par entrée : 2026 exigé, sauf une entrée nommée dans une liste fermée du test avec sa raison écrite dans l'entrée — seul cas prévu : 3916-bis lu sur le PDF 2025 s'il est absent du PDF 2026 ; toute autre entrée d'un autre millésime fait échouer le test ; « exclus » peut être vide seulement si l'entrée écrit « exclus_raison » (ex. « aucune exclusion : le volet en ligne n'a ni identité ni signature »), jamais une exclusion inventée pour passer le test) ; tests/mesures-2026.test.js « e65-oublis » (les textes « étape 81 » écartés pour 2044, DRI, 3916, 2065-bis, 2033-F et G, 2086 et 3916-bis remplacés par le renvoi à la liste rangée ou à son statut, et le test exige ce renvoi) ; verifierImprimes et les attendus figés (attendus = ['2065'], IMPRIMES[...]) : les nouvelles listes ne sont jamais ajoutées dans formulaires d'une déclaration existante ; le renvoi va dans un champ « listes_etape_81 » de la déclaration concernée, lu par le test. Les nombres des sept imprimés déjà écrits restent inchangés ; la relecture vérifie qu'aucune assertion existante n'est affaiblie (diff des tests : seules extensions et remplacements listés ici).",
+    "statuts": "Deux listes fermées distinctes, contrôlées chacune par le test. statuts_81 (imprimés de l'étape 81 qui ne sont pas une liste) : « impossible » (raison non vide), « en attente : PDF non téléchargé » (adresse essayée et date). millesime2027 (chaque imprimé de mesures-2026) : « paru » (lien, empreinte, nombre, différences tirées de controle-cases.py) ou « en attente : pas paru » (page consultée et date) ; tout autre statut fait échouer le test. Un statut d'une liste est refusé dans l'autre (test). Une entrée de imprimes est une liste, sans statut. Une DRI « impossible » porte « cases_sures » : la liste des codes lus avec leur libellé ; le contrôle des codes DRI de l'appli (motif \\bDS[A-Z]{2}\\b) lit ce champ comme il lirait une liste.",
+    "depot_public": "Empreintes de PDF écrites en lettres (0-9 → g-p), comme empreintePdf ; aucun n° CERFA hors d'un lien ; aucun bloc de 5 chiffres hors URL (tests e65 et IMP-1).",
+    "das2": "DAS2-T-SD et DAS2-I : la liste actuelle est déjà lue sur l'édition 01-2027, rangée sous un nom « 2026 - … » : statut 2027 « paru », PDF 2027 = même fichier (même empreinte), différences vides pour cette raison et non faute de lecture ; controle-cases.py le trouve sans renommer.",
+    "tests_existants_imp3": "IMP-3 (tests/imprimes-2026.test.js) est modifié : la table « forme » reçoit une forme par nouvel imprimé, lue sur son PDF, jamais une forme qui accepte tout (/./ interdit, test qui l'échoue) : 2044 /^(\\d{3}(bis)?|[A-K])$/ (numéros de ligne imprimés 100 à 460 avec « bis » éventuel, lettres A à K des cases de total) ; 2033-F et 2033-G /^9\\d\\d$/ (cases 901 à 906 imprimées) ; DRI /^DS[A-Z]{2}$/ (forme ; le repère, plus large, est tout code de 4 capitales de la notice) ; 2065-bis, 3916, 3916-bis, 2086 : forme lue sur le PDF au moment du code et écrite dans la fiche de fin, sinon null. code null seulement pour une case où l'imprimé n'imprime aucun code (champs des blocs associés, filiales, comptes, cessions) ; un code imprimé est toujours recopié. 2044 : « colonne » = libellé imprimé de la colonne (« Immeuble 1* » à « Immeuble 6* » page 1, « Immeuble 1 » à « Immeuble 3 » page 2, « Immeuble 4 » à « Immeuble 8 » page 3, « total » pour les cases à lettre, « Total des lignes » pour E, K, F, G, H, I, « A », « B », « C » du tableau 450, libellé de colonne des tableaux 400, 410, 460, « montant » pour une case seule) ; jamais vide (IMP-3 exige colonne). La sous-case et le rang de tableau vont dans « ligne » (ex. « 110-Cosse », « 110-Nom et adresse des sociétés-2 », « 400-3 », « 450-2016 ») ; l'unicité testée est (ligne, colonne), la même qu'IMP-3 aujourd'hui (identifiant ligne|colonne), qui n'est donc pas changé.",
+    "entrees_non_liste": "les entrées « impossible », « en attente : pas paru » et « en attente : PDF non téléchargé » ne vont JAMAIS dans imprimes (les listes) : elles vont dans un bloc à part « statuts_81 » de config/imprimes-2026.json { imprime: { statut, raison, page_consultee?, essaye?, controle_le } } que seul le nouveau test des statuts lit ; IMP-1, IMP-2 et IMP-3 s'appliquent donc sans exception à toute entrée de imprimes, aucun contrôle ne saute ; une entrée ne peut être à la fois dans imprimes et dans statuts_81 (test).",
+    "cinq_chiffres": "IMP-1 garde l'interdiction de 5 chiffres de suite dans TOUT le fichier, URL comprises (aucun affaiblissement) ; une URL qui en contiendrait (ex. nom de PDF à 4 chiffres + millésime, ou notice DRI) est écrite par la page HTML de l'imprimé sans 5 chiffres, ou l'empreinte du PDF seule ; si aucune adresse sans 5 chiffres n'existe : source « page impots.gouv.fr du formulaire <n°> » et l'empreinte en lettres ; le nom du fichier de la notice DRI est vérifié : s'il contient 5 chiffres, même règle.",
+    "reperes": "repere_mesure (cases dessinées, 2044, 2033-F, 2033-G, 2065-bis) PLUS, pour les codes imprimés : 2044 = tout mot \\d{3}\\w* de la marge et toute lettre seule de la colonne des codes, comparés aux codes de la liste dans les deux sens ; 2033-F et G = codes 9xx imprimés. DRI = tout code de 4 capitales de la notice, moins une liste NOMMÉE d'exclus écrite dans le script avec raison (CRDS, SARL, EURL… complétée au moment du code, recopiée dans la fiche de fin). 3916, 3916-bis, 2086 = champs de formulaire du PDF s'il en a, sinon la même méthode que repere_mesure (zones dessinées), ses comptes recopiés dans la fiche de fin. Un imprimé sans repère mesurable = « impossible » dans statuts_81 avec la mesure qui le montre, jamais une liste ; la relecture relance le script.",
+    "test_cles": "controle-cases.py échoue si (clés de imprimes de config/imprimes-2026.json) ∪ (clés de config/cases-2042.json) ≠ clés de NOMS ; la DRI n'y entre que si elle est une liste dans imprimes, pas si elle est dans statuts_81 ; une ligne de comparaison imprimée par imprimé.",
+    "millesime2027_compare": "« paru » (hors DAS2, même fichier et même empreinte) = controle-cases.py lit le PDF 2027 rangé et le compare à la liste 2026 dans les deux sens ; la ligne imprimée par le script est recopiée dans la fiche de fin et les différences sont tirées de cette ligne, jamais écrites à la main. Un imprimé 2027 PARU est relu avant la coche : si le script n'a pas encore de repère pour lui (ex. 2031, 2033-A à E, 3310-CA3, famille 2042), le repère est ajouté au script dans ce lot (ils impriment des codes). S'il ne peut pas l'être, l'étape 81 reste « pas finie » pour cet imprimé, avec le reste à faire nommé ; il n'existe AUCUN statut « paru, liste non relue ». Seul un imprimé 2027 pas encore paru est « en attente : pas paru » (règle 2 : un papier manquant).",
+    "dri_motif": "Codes DRI de l'appli cherchés par \\bDS[A-Z]{2}\\b (bornes de mot : « BOI-BIC-PDSTK » de config/classement.json n'est pas pris) dans les quatre dossiers api/, compta/, config/ et public/, jamais réduits ; on trouve aujourd'hui exactement DSAA, DSAE, DSCA, DSEA, DSEC.",
+    "forme_trop_large": "essai de forme trop large : chaque forme lue au moment du code (2065-bis, 3916, 3916-bis, 2086, et les autres nouvelles) doit refuser « x », « 99999 », « ZZZZ » et « 0 » sauf si l'imprimé porte réellement un tel code (écrit avec sa page).",
+    "cadre_c_2065": "2065 page 1 hors cadre C = « impossible : aucun repère indépendant mesurable » dans statuts_81, raison écrite : la page est un quadrillage de mise en page (273 traits) ; l'essai du repère au trait du 28/12 y donne des cellules vides qui ne sont que des morceaux de découpage (rangée SIRET des groupes coupée en 7 morceaux, rangée CES en 5) et manque des cases (adresse du siège) ; une liste sans contrôle dans les deux sens est refusée par cette fiche. Ces cases (identité, régime, options) ne sont calculées par aucune étape de l'appli. Le cadre C reste dans config/liasse-cases.json (23 cases), rien n'est recopié ni retiré. Reprise possible plus tard avec un repère qui lit les champs d'un PDF remplissable, s'il paraît. Précision : la page 1 porte aussi des montants (cadre D imputations, cadre E contribution sur les revenus locatifs, cadre F (CES), cadre I (CTM), ligne 4 crédit outre-mer) ; aucun code de l'appli ne les calcule aujourd'hui ; l'étape 45b ne teste la 2065 que sur le cadre C. Piste de reprise : le cahier des charges EDI-TDFC (liste officielle des zones de la 2065), non consulté dans ce lot.",
+    "colonnes": "« colonne » de chaque case (exigée par IMP-3) : 2044 comme écrit dans tests_existants_imp3 ; DRI : nom de la rubrique de la notice ; 2065-bis : « cadre » (G, H, I, J, K) dans chaque case ; « colonne » = lettre de la ligne (a à j) ou « total (a à h) » ou « texte » (lignes e à h) au cadre G ; H : « colonne 1 » à « colonne 8 », « ligne » = « H-<rang> » ; I : « texte » ; J : « (a) », « (b) », « 0 % », « 15 % », « 19 % » ; K : « montant » ; 2033-F et 2033-G : « bloc » (rang de bande mesuré) dans chaque case, « colonne » = libellé imprimé à gauche de la case ; 3916 et 3916-bis : « compte » ou « contrat » selon le cadre, une série par bloc imprimé ; 2086 : « cession » (une série par colonne de cession imprimée) ; règle écrite dans la liste elle-même.",
+    "repere_mesure": "Méthode changée le 28/12 : le repère des cases sans numéro est d'abord ÉCRIT et LANCÉ (controle-cases.py, section « Étape 81 : cases DESSINÉES », hors dépôt ; comptes par groupe dans /mnt/project-files/refaire-zero/imprimes-2026/reperes-81-mesures.txt), puis la fiche reprend ses comptes. Le repère ne lit aucun libellé pour compter. Imprimés à fond bleu (2044) : zone de saisie = rectangle à fond BLANC (le fond des libellés est bleu pâle) ; une zone est coupée en cellules par les traits fins (< 0,7 pt, non blancs) qui la traversent sur au moins 80 % de sa largeur ou hauteur, et par le bord d'un rectangle teinté posé dedans ; cellule < 6 pt = reste de tracé ; cellule sous un rectangle teinté posé dans la zone = case barrée (« XXXX »), non comptée ; petites cases (< 16 × 20 pt) voisines sur une ligne, écart < 5 pt = un peigne = UNE case ; zone blanche qui contient des glyphes de case à cocher (police Pi, cid:2) = un glyphe une case ; chaque case est rattachée au code de marge \\d{3}(bis)? dont le haut tombe dans sa hauteur, sinon au dernier code imprimé au-dessus, sinon « haut ». Imprimés au trait (2033-SD pages 6 et 7, 2065-SD page 2) : (a) cellule fermée du quadrillage de traits, > 6 × 6 pt, sans caractère imprimé dedans, hors aplat gris ; (b) peigne sans trait du haut (trait horizontal avec un trait vertical d'au moins 8 pt à chaque bout) ; (f) paire de traits horizontaux de même étendue, écartés de 8 à 20 pt (case dont un côté manque) ; (c) trait seul d'au moins 40 pt sans trait vertical aux bouts (champ souligné) ; (d) petites cases voisines = un peigne = une case ; (e) glyphe de case à cocher (Wingdings U+F0A8). Groupe : 2033-F et 2033-G = rang de la bande entre traits horizontaux de plus de 500 pt (0 = au-dessus du cadre) ; 2065-bis = lettre du cadre imprimée dans le bandeau gris (G, H, I, J, K). Exceptions mesurées écrites dans le script (EXCEPTIONS_DESSIN), chacune avec sa raison vue à l'image, jamais pour faire passer une liste : 2065-bis cadre G +1 (case du montant b dont le côté droit n'est pas tracé), cadre J −2 (rangée vide sous les en-têtes 0 %, 15 %, 19 %). La relecture rouvre l'image de ces deux endroits. Comparaison : pour chaque imprimé, le multiensemble des groupes mesurés (page, groupe) est comparé dans les deux sens à celui de la liste (page + préfixe de « ligne » avant le premier « - » pour la 2044 ; page + « bloc » pour 2033-F et G ; page + « cadre » pour la 2065-bis) ; liste absente ou différente = « ÉCARTS », jamais « TOUT ÉGAL ». Comptes mesurés le 28/12 (lancement montré : « 2044 dessin : cases mesurées 373 », « 2033-F … 87 », « 2033-G … 83 », « 2065-bis … 87 », puis « liste absente » pour les quatre, sortie « ÉCARTS » attendue avant le code). Vérifiés à l'image : ligne 115 page 1 = aucune case (les colonnes Immeuble s'arrêtent avant le texte 115) ; colonne « Total des lignes » page 3 = seulement 6 cases (E, K, F, G, H, I) ; cadre H de la 2065-bis = colonne 1 sur 12 lignes, colonnes 2 à 8 sur 6 lignes (12 + 42 = 54) ; bloc 8 de la 2033-G = la case « Commune » n'est pas tracée dans le PDF officiel (8 cases au lieu de 9) ; case « N° Département » du 1er bloc personnes physiques de la 2033-F tracée sans côté droit (comptée par la règle f).",
+    "libelles_cinq_chiffres": "Lignes 436 et 441 de la 2044 : le libellé imprimé contient « (10700 € » (5 chiffres de suite, refusés par IMP-1) : il est recopié avec une espace « (10 700 € », et l'entrée le dit (« libelle_note » : « espace ajoutée dans 10 700 pour IMP-1 »).",
+    "preuve_fin_note": "(retiré de preuve_de_fin le 28/12 : la sortie « 2065 page 1 » et « nombre retiré du cadre C », reste d'une ancienne version ; la 2065 page 1 est « impossible », voir cadre_c_2065)",
+    "compensation": "Limite du contrôle par nombre de cases par groupe : deux erreurs contraires dans un même groupe se compensent. Parade : le test du dépôt vérifie la liste EXACTE (lignes et colonnes) du tableau 450 de la 2044 (30 cases, sans 450-2015|C, 450-2025|A, 450-2025|B) et des blocs 9 et 10 de la 2033-G (filiales 7 et 8 ; le bloc 10 sans « Commune ») ; ailleurs la limite est dite (limites_dites).",
+    "reperes_sans_exception": "Repères de 2086, 3916, 3916-bis et DRI : champs bruts du PDF (s'il en a) ou fonctions de repère déjà écrites (zones dessinées, cases au trait) SANS aucune exception nouvelle ; tout écart = liste « impossible » ou écart écrit. Chaque exclus du repère DRI cite la phrase de la notice où le mot apparaît ; la relecture les contrôle un par un.",
+    "avant_non_telecharge": "Avant « en attente : PDF non téléchargé » : essayer WebFetch, puis Firecrawl (mode file) ; si tout échoue, le statut porte les adresses essayées et la date, et le compte rendu de l'étape 81 le dit (reste à faire : robot du PC, règle 4, après la fouille D286).",
+    "ecriture": "Case (1) des 2033-F et 2033-G : libellé « Numéro du tableau / nombre total de tableaux (renvoi 1) » (deux données dans la même case, dite telle). « Blocs 7 et 8 » de la 2033-G = filiales 7 et 8 = bandes mesurées 9 et 10. Valeur de « cadre » exigée par IMP-3 : 2044 = numéro de page (« page 1 » à « page 4 ») ; 2033-F = « 2033-F » ; 2033-G = « 2033-G » ; 2065-bis = lettre du cadre ; 2086, 3916, 3916-bis, DRI = titre de la partie imprimée."
+  },
+  "cas_reels": [
+    {
+      "cas": "2033-F (composition du capital) et 2033-G (filiales et participations) du PDF 2033-SD rangé, pages 6 et 7",
+      "attendu": "deux listes recomptées dans les deux sens, nombre et empreinte du PDF écrits",
+      "piege": false
+    },
+    {
+      "cas": "2065-SD page 1 hors cadre C : quadrillage de mise en page, cellules vides de découpage (rangée SIRET en 7 morceaux, rangée CES en 5), case d'adresse du siège non vue par le repère",
+      "attendu": "statuts_81 « impossible : aucun repère indépendant mesurable » avec cette mesure ; aucune liste ; cadre C laissé dans liasse-cases.json",
+      "piege": true
+    },
+    {
+      "cas": "2044 revenus fonciers (PDF rangé, millésime 2026 revenus 2025) : 373 cases mesurées (page 1 : 70, page 2 : 98, page 3 : 132, page 4 : 73)",
+      "attendu": "liste de 373 cases, comparée groupe par groupe au repère dans les deux sens, « TOUT ÉGAL »",
+      "piege": false
+    },
+    {
+      "cas": "2086 cessions d'actifs numériques, dernier millésime 2026 téléchargé sur impots.gouv.fr",
+      "attendu": "liste écrite avec lien, date de lecture et empreinte du PDF",
+      "piege": false
+    },
+    {
+      "cas": "3916 et 3916-bis : un seul PDF en 2024 et 2025 (« 3916-3916 BIS »), seul « Formulaire 3916 » listé pour 2026",
+      "attendu": "3916 lu sur le PDF 2026 ; 3916-bis lu sur le PDF 2026 s'il y figure, sinon sur le dernier PDF qui le contient avec ce millésime écrit ; jamais deux listes pour la même page",
+      "piege": true
+    },
+    {
+      "cas": "DRI (déclaration des revenus des indépendants) : pas d'imprimé papier, volet en ligne décrit par une notice ; codes de l'appli DSAE, DSAA, DSCA, DSEA, DSEC (config/efi.json, api/_dri3916.js), dont certains peut-être changés par la réforme de la DRI",
+      "attendu": "liste lue dans la notice officielle (titre exact, source, date) ou « impossible : volet en ligne sans imprimé » avec la raison ; chaque code de l'appli sur la liste ou dans un écart écrit avec sa raison, jamais inventé",
+      "piege": true
+    },
+    {
+      "cas": "Case renumérotée entre deux millésimes (même libellé, autre code)",
+      "attendu": "la liste porte le code du millésime lu ; l'écart avec une case utilisée par l'appli (config/efi.json) est écrit, jamais corrigé en silence",
+      "piege": true
+    },
+    {
+      "cas": "Case présente dans la notice mais pas sur l'imprimé (ou l'inverse)",
+      "attendu": "l'imprimé fait foi pour la liste ; la case de la notice seule est nommée dans « exclus » ou « notice_seule » avec sa raison",
+      "piege": true
+    },
+    {
+      "cas": "Imprimé 2027 paru entre l'écriture de la fiche et la fin du lot",
+      "attendu": "statut « paru » avec lien du PDF 2027, empreinte, nombre de cases et différences avec 2026 (vide permis) ; sinon « en attente : pas paru » avec la page consultée et la date",
+      "piege": true
+    },
+    {
+      "cas": "Deux versions d'un même imprimé pour un millésime (PDF remplacé, numéros _5454 et autre)",
+      "attendu": "l'empreinte du PDF lu est écrite ; un PDF différent fait échouer controle-cases.py (« PDF différent de celui de la liste »)",
+      "piege": true
+    },
+    {
+      "cas": "PDF scanné ou sans texte extractible",
+      "attendu": "liste « impossible : PDF sans texte » avec la raison, jamais une liste devinée",
+      "piege": true
+    },
+    {
+      "cas": "Case réservée à une autre catégorie que nos entités (associations, non-résidents, groupe fiscal)",
+      "attendu": "case gardée dans la liste (l'imprimé fait foi) ; aucune case retirée parce qu'elle ne nous concerne pas",
+      "piege": true
+    },
+    {
+      "cas": "Imprimé 2027 de chaque formulaire de mesures-2026.declarations[].cases.formulaires (lu dans la config, nouvelles listes comprises) au jour du contrôle",
+      "attendu": "chacun « paru » (lien, empreinte, nombre, différences) ou « en attente : pas paru » (page, date) ; aucun ne bloque l'étape ; un formulaire sans statut fait échouer le test",
+      "piege": false
+    },
+    {
+      "cas": "DAS2-T-SD et DAS2-I portant déjà l'édition 01-2027",
+      "attendu": "édition lue sur le PDF : « paru » avec lien, empreinte, nombre et différences avec la liste 2026 ; si l'édition n'est pas lisible : « en attente : pas paru » avec la page et la date",
+      "piege": true
+    },
+    {
+      "cas": "PDF lisible seulement en copie de page web (téléchargement du PDF refusé)",
+      "attendu": "« en attente : PDF non téléchargé », jamais une liste lue sur la copie de page",
+      "piege": true
+    },
+    {
+      "cas": "3916-bis absent du PDF 3916 de 2026",
+      "attendu": "lu sur le dernier PDF qui le contient (2025), rangé, millésime écrit ; controle-cases.py le trouve sous son millésime",
+      "piege": true
+    },
+    {
+      "cas": "Ajout de nouvelles entrées dans config/imprimes-2026.json face aux tests IMP-1 et IMP-2",
+      "attendu": "IMP-2 étendu (clés ajoutées, aucune retirée), IMP-1 lit millésime et statut par entrée ; les sept nombres existants inchangés ; aucune assertion affaiblie",
+      "piege": true
+    },
+    {
+      "cas": "Textes « étape 81 » du test e65-oublis devenus faux après le lot",
+      "attendu": "remplacés par le renvoi à la liste rangée ou à son statut, exigé par le test",
+      "piege": true
+    },
+    {
+      "cas": "2033-G : 8 blocs filiale, NON identiques (blocs 7 et 8 : « Forme juridique Voie » au lieu de « Dénomination ») ; 2033-F : blocs associés répétés, le 2e bloc personnes physiques imprime « Tire » au lieu de « Titre »",
+      "attendu": "une série par bloc, libellés recopiés tels qu'imprimés, nombre de blocs noté ; repère compté en occurrences, un bloc différent sort en écart ; dénomination, numéro et pourcentage des associés et filiales comptés comme cases ; case « Néant » comptée",
+      "piege": true
+    },
+    {
+      "cas": "Imprimé dont le PDF n'a pas pu être téléchargé",
+      "attendu": "« en attente : PDF non téléchargé » avec l'adresse essayée et la date ; le test refuse ce statut sans elles",
+      "piege": false
+    },
+    {
+      "cas": "Nouveau code DRI ajouté ailleurs que dans efi.json (ex. compta/ ou public/)",
+      "attendu": "trouvé par la recherche \\bDS[A-Z]{2}\\b du test, et sur la liste ou dans les écarts ; sinon test rouge",
+      "piege": true
+    },
+    {
+      "cas": "DAS2 édition 01-2027 déjà rangée sous un nom « 2026 - … »",
+      "attendu": "statut « paru », même empreinte, différences vides avec la raison « même fichier »",
+      "piege": false
+    },
+    {
+      "cas": "Liste difficile passée en « impossible » pour échapper aux contrôles des listes",
+      "attendu": "une entrée de statuts_81 « impossible » exige une raison qui nomme le repère absent ; elle n'est jamais dans imprimes ; la relecture compare au PDF",
+      "piege": true
+    },
+    {
+      "cas": "Forme de code permissive (/./) ajoutée à IMP-3 pour faire passer une liste",
+      "attendu": "test qui échoue si une forme accepte une chaîne quelconque (essai sur « x » et « 99999 »)",
+      "piege": true
+    },
+    {
+      "cas": "Nouvel imprimé oublié dans NOMS de controle-cases.py",
+      "attendu": "controle-cases.py échoue (ensembles différents), jamais « TOUT ÉGAL »",
+      "piege": true
+    },
+    {
+      "cas": "URL d'un PDF officiel contenant 5 chiffres de suite",
+      "attendu": "IMP-1 inchangé ; source écrite par la page du formulaire ou l'empreinte seule",
+      "piege": false
+    },
+    {
+      "cas": "Imprimé 2027 (ex. 3310-CA3) paru pendant le lot, hors DAS2",
+      "attendu": "« paru » seulement avec la ligne de comparaison controle-cases.py dans la fiche de fin ; sans repère, repère ajouté au script dans le lot, sinon 81 pas cochée et reste à faire nommé ; jamais « en attente » pour un imprimé paru",
+      "piege": true
+    },
+    {
+      "cas": "Texte « BOI-BIC-PDSTK » dans config/classement.json",
+      "attendu": "non pris pour un code DRI (motif \\bDS[A-Z]{2}\\b) ; les quatre dossiers restent cherchés",
+      "piege": true
+    },
+    {
+      "cas": "Forme de code trop large (ex. /^[A-Z0-9]{1,4}$/) pour un nouvel imprimé",
+      "attendu": "refusée par l'essai « x », « 99999 », « ZZZZ », « 0 »",
+      "piege": true
+    },
+    {
+      "cas": "Cadre C de la 2065",
+      "attendu": "hors lot : page 1 en « impossible » ; les 23 cases restent dans liasse-cases.json ; rien recopié, rien compté deux fois",
+      "piege": false
+    },
+    {
+      "cas": "2044 : lignes 112bis et 224bis et cases de total A à K (A, B, C, D, J page 1 ; E à K colonne « Total des lignes » page 3) ; colonnes Immeuble 1 à 6 page 1, 1 à 8 plus Total pages 2 et 3 ; tableau des déficits colonnes A, B, C avec cases barrées XXXX",
+      "attendu": "toutes listées avec leur colonne ; forme IMP-3 les accepte ; une liste qui les oublie fait sortir un écart par controle-cases.py (repère \\d{3}\\w* et lettres seules, comptés par code et colonne) ; cases XXXX dans exclus"
+    },
+    {
+      "cas": "Imprimé marqué « en attente : PDF non téléchargé » alors que son PDF est rangé (ex. 2044)",
+      "attendu": "controle-cases.py échoue, jamais « TOUT ÉGAL »"
+    },
+    {
+      "cas": "Liste lue sur un PDF d'un autre millésime que 2026 sans être nommée avec sa raison",
+      "attendu": "IMP-1 échoue ; seule exception nommée : 3916-bis 2025 si absent du PDF 2026"
+    },
+    {
+      "cas": "2044 : cases sans numéro de ligne (rubriques 110 et 200, nombre de locaux, date d'acquisition et adresse, tableaux 400, 410, 460, tableau 450)",
+      "attendu": "comptées par le repère mesuré (110 : 30 ; 200 : 35 ; page 3 haut : 21 ; 400 : 16 ; 410 : 9 ; 450 : 30 ; 460 : 6) ; une liste qui en oublie ou en ajoute sort en écart",
+      "piege": true
+    },
+    {
+      "cas": "Rubriques 110 et 200 : plusieurs cases par immeuble sous la même colonne « Immeuble n »",
+      "attendu": "sous-case dans « ligne » (« 110-Cosse », « 110-Nom et adresse des sociétés-1 ») ; unicité (ligne, colonne) tenue ; IMP-3 inchangé",
+      "piege": true
+    },
+    {
+      "cas": "Cadre « I » de la page 2 de la 2065 (divers) et cadres F et I de la page 1",
+      "attendu": "2065-bis : cadre nommé « I » par la lettre de son bandeau, page 2 seule ; la page 1 n'est pas listée (impossible), aucune confusion",
+      "piege": true
+    },
+    {
+      "cas": "Zones 100 (état civil) et 120 (signature) de la 2044, en-tête et « N° de dépôt » des 2033-F et G",
+      "attendu": "dessinées, donc cases de la liste (le repère les compte) ; aucune exclusion « identité » pour elles",
+      "piege": true
+    },
+    {
+      "cas": "2065-bis : « Total (a à h) », champs texte e à h, cadre H (colonne 1 sur 12 lignes, 2 à 8 sur 6)",
+      "attendu": "G = 15, H = 54 mesurés ; une liste qui en oublie sort en écart",
+      "piege": true
+    },
+    {
+      "cas": "Imprimé 2027 paru dont le script n'a pas encore de repère (ex. 2031 ou 2033-A à E)",
+      "attendu": "repère ajouté au script et liste relue avant la coche ; sinon étape 81 « pas finie » pour cet imprimé, reste à faire nommé",
+      "piege": true
+    },
+    {
+      "cas": "Notice DRI contenant des sigles de 4 capitales qui ne sont pas des cases (CRDS, SARL, EURL)",
+      "attendu": "liste nommée d'exclus avec raison dans le script, recopiée dans la fiche de fin ; un sigle non nommé sort en écart",
+      "piege": true
+    },
+    {
+      "cas": "Ligne 115 de la 2044 (« Total de chaque ligne ») entre deux traits pleine largeur",
+      "attendu": "aucune case : le repère ne voit aucune zone blanche sur cette ligne ; une liste qui y met des cases sort en écart",
+      "piege": true
+    },
+    {
+      "cas": "Colonne « Total des lignes » page 3 de la 2044",
+      "attendu": "6 cases seulement (E, K, F, G, H, I) ; aucune case de total pour 211 à 214, 221 à 230, 261",
+      "piege": true
+    },
+    {
+      "cas": "Bloc 8 de la 2033-G sans case « Commune » tracée dans le PDF officiel",
+      "attendu": "8 cases pour ce bloc, recopiées de l'imprimé ; jamais une 9e case ajoutée par analogie",
+      "piege": true
+    },
+    {
+      "cas": "Case « N° Département » du 1er bloc personnes physiques de la 2033-F tracée sans côté droit",
+      "attendu": "comptée par la règle « paire de traits » du repère ; 15 cases dans les deux blocs",
+      "piege": true
+    },
+    {
+      "cas": "Case du montant b du cadre G de la 2065-bis sans côté droit, et rangée vide sous les en-têtes du cadre J",
+      "attendu": "exceptions écrites dans le script avec leur raison (+1, −2), revues à l'image par la relecture",
+      "piege": true
+    },
+    {
+      "cas": "Lignes 436 et 441 de la 2044 : « (10700 € » dans le libellé",
+      "attendu": "recopié « (10 700 € » avec la note ; IMP-1 inchangé",
+      "piege": false
+    },
+    {
+      "cas": "Contrôle lancé avant le code (listes pas encore écrites)",
+      "attendu": "« liste absente » pour 2044, 2033-F, 2033-G, 2065-bis et sortie « ÉCARTS » ; après le code « TOUT ÉGAL »",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "PDF tronqué, illisible ou sans texte : liste « impossible » avec la raison ; controle-cases.py échoue au lieu de dire « TOUT ÉGAL » ; jamais une liste partielle présentée comme complète",
+    "service_sature": "impots.gouv.fr injoignable (le proxy refuse www.impots.gouv.fr en direct) : PDF téléchargé par l'outil web (WebFetch, Firecrawl en mode file) et rangé ; sinon imprimé « en attente : PDF non téléchargé » avec la date, jamais une liste lue sur une copie de page",
+    "donnee_absente": "imprimé absent du site ou non publié : « en attente : pas paru » ou « impossible » avec la raison ; le test exige un statut pour chaque imprimé, jamais un trou silencieux"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a546806b96cb2640e (avis précédents « non » : a5862541a27ec503c, afbff71e09d6d9563 sur -1 ; a6b63285fcd3e4ee5, a3391d609497960a3 sur -2 ; ad7b65d222a8d8566, a459f2de5c03b54fa sur -3 ; a0dad6ed6e87a51be sur -4)",
+    "verdict": "pro",
+    "avis": "J'ai relancé controle-cases.py et vérifié les zones mesurées sur les images des PDF, page par page. Le repère ne compte aucune case inventée et n'en oublie aucune pour la 2044 (373), la 2033-F (87), la 2033-G (83) et la 2065-bis (87). Les deux exceptions G +1 et J −2 sont réelles, et le « impossible » de la 2065 page 1 est justifié par la mesure. Il reste 7 points FAIBLES (repris dans la fiche) et aucun point GRAVE ou MOYEN."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "étape 65 (mesures 2026) finie et sur main : config/mesures-2026.json et tests/mesures-2026.test.js ; 81 ne dépend d'aucune autre étape ouverte"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "aucune branche distante récente ne modifie config/mesures-2026.json, config/imprimes-2026.json ni tests/mesures-2026.test.js (git diff origin/main...branche, 40 dernières branches, 28/12 vers 1 h Paris)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "PDF 2044, 2065-SD, 2033-SD rangés hors dépôt ; 2086 et 3916 2026 trouvés sur impots.gouv.fr par l'outil web (liens dans conception.lecture) ; accès direct au site refusé par le proxy : téléchargement à faire par l'outil web ou WebFetch du PDF"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "tests existants touchés listés dans conception.tests_existants (IMP-1, IMP-2, e65-oublis, verifierImprimes) : extensions seulement, nombres existants inchangés, relecture du diff des tests ; dépôt public : empreintes en lettres, aucun n° CERFA hors lien"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : listes retirées, aucun calcul ni écriture comptable touché"
+    }
+  },
+  "limites_dites": [
+    "Les listes servent aux étapes 44 à 47 ; ce lot ne remplit aucune case avec un montant.",
+    "Le millésime 2027 n'est pas paru à la date du lot : les listes sont celles du dernier millésime publié et seront relues à la parution.",
+    "DRI (déclaration des revenus des indépendants) : volet en ligne sans imprimé papier ; sa liste vient de la notice officielle, titre exact cité.",
+    "Les imprimés « en attente » n'ont pas de date de nouvelle vérification fixée par ce lot : ils seront relus au prochain lot qui touche ces listes ou à la parution signalée.",
+    "Dans le dépôt, le test vérifie la forme (nombre, empreinte, source, raisons, statuts) ; le recomptage contre les PDF se fait hors dépôt par controle-cases.py (PDF hors dépôt), comme pour l'étape 65.",
+    "Les imprimés 2027 « en attente : pas paru » sont nommés un par un dans le compte rendu de l'étape 81 de la feuille de route, pour être cherchés plus tard (règle 2 : « Un papier manquant ne bloque la fin d'aucune étape ») ; un imprimé 2027 déjà paru n'est jamais en attente : relu dans ce lot, sinon 81 reste « pas finie ».",
+    "Le test du dépôt ne voit pas le script (hors dépôt) : la relecture vérifie qu'un « impossible : aucun repère » est vrai et que chaque forme large d'IMP-3 correspond bien à l'imprimé.",
+    "Le repère mesuré dépend du dessin du PDF officiel : un PDF remplacé change l'empreinte et fait échouer le script ; les règles du repère et ses deux exceptions sont relues avant le code, jamais ajustées pendant le code pour faire passer une liste (tout changement du repère = remarque au lot suivant).",
+    "Comparaison par nombre de cases par groupe : deux erreurs contraires dans un même grand groupe (2044 groupes 110, 200, « haut » ; 2065-bis H ; blocs des 2033) passeraient ; seuls le tableau 450 et les blocs 9-10 de la 2033-G sont testés à la liste exacte ; la relecture lit les autres."
+  ]
+}

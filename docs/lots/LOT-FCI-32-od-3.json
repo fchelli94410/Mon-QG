@@ -1,0 +1,249 @@
+{
+  "lot": "FCI-32-od-3",
+  "auteur": "fil « Vérifier FCI 2025 »",
+  "relecteur": "agents indépendants af0f68d66eae9aba2 (e08a1e56..7e361abe) et aee287de3f2ea3769 (7e361abe..1e3832ba)",
+  "verdict": "pro",
+  "graves": 0,
+  "refus": [],
+  "base": "e08a1e56b41446a7365efd3247c89961103b7c57",
+  "relu": "1e3832ba70e23a77fac278d2637da75f2937f652",
+  "rapport": "docs/lots/LOT-FCI-32-od-3-relecture.md",
+  "rapport_sha256": "57ed8b18088382b3922961b3c52ae764d6e2e75e062030d534e852e3828ea9b2",
+  "regles_comptables": "aucune : aucune règle de config/decisions-compta.json ne change ; le lot compare seulement les OD de TVA du cabinet (CGI art. 287 et 271, BOI-TVA-DECLA-20-20) à la part lue de l'appli, sans changer une valeur ni un statut, comme le dit la fiche de lancement relue « pro ».",
+  "fin": {
+    "points": [
+      {
+        "demande": "Reprise après quatre « non » : FCI-32-od-1 (a3dba29fa6cf3549d, a14cc1391153e971a ; note lots-de-cote/LOT-FCI-32-od-1.notes.md) et FCI-32-od-2 (a8320063c27e6dc50, af52bbd7082d640ab ; note lots-de-cote/LOT-FCI-32-od-2.notes.md). Étape 32 (TVA FCI 2025), manque de code B trouvé le 28/12 : le critère adopté par Franck (oui du 27/12 7 h 50) compare la TVA déductible et collectée de chaque trimestre aux OD de TVA du grand livre du cabinet, jamais lues aujourd'hui (tva.odCabinet de config/classement-entites.json reste une raison « non lu » dans compta/faits/ca3-entite.js).",
+        "fait": true,
+        "preuve": "Reprise après quatre « non » ; fiche FCI-32-od-3 avec avis « pro » de a6d389de50a54c943 (commit e08a1e56), branche repartie de 806f1479."
+      },
+      {
+        "demande": "Lire, dans le grand livre du cabinet déjà rangé (jeu gl-<entité>:<an>, faits « ecriture » du lecteur gl-entite), les écritures des comptes de TVA (liste unique en config tva.comptesCabinet : préfixes 44551, 44562, 44566, 44567, 44571, 44586, 44587) par journal et par trimestre : OD de liquidation de fin de trimestre, OD « TVA sur frais » et « régul », écritures d'achats, de ventes, d'inventaire et d'à-nouveaux.",
+        "fait": true,
+        "preuve": "compta/faits/ca3-entite.js (ca3-entite-5) et api/_compta_faits_tva.js : écritures de TVA du grand livre lues par journal et trimestre, liste unique tva.comptesCabinet en config ; tests OD3-2 à OD3-21. Essai réel (lecture seule, docs/essais/LOT-FCI-32-od-3.json) : T1-T3 liquidation trouvée, texte c ; T4 liquidation trouvée, 4 régularisations ; 3 paiements appariés sur 3."
+      },
+      {
+        "demande": "Comparer, trimestre par trimestre, la collectée et la déductible de l'appli aux montants lus sur la pièce de liquidation du cabinet ; l'écart se fait contre la PART LUE de l'appli (cases « à prouver ») et liste aussi le « manque » de l'appli, pour qu'aucun écart ne soit lu comme une erreur du cabinet ; il est dit avec ses lignes (écritures du cabinet et lignes de banque de l'appli), jamais comblé : les montants du cabinet sont « lu-cabinet », jamais repris dans un total ni dans une case (règle 2 des 8 règles : le document gagne, Franck averti).",
+        "fait": true,
+        "preuve": "Bloc comparaison_cabinet par trimestre contre la part lue de l'appli, manque listé, montants « lu-cabinet » jamais dans une case ni un total ; statuts identiques (OD3-1, essai différentiel du relecteur sur 12 000 cas). Essai réel (lecture seule, docs/essais/LOT-FCI-32-od-3.json) : T1-T3 liquidation trouvée, texte c ; T4 liquidation trouvée, 4 régularisations ; 3 paiements appariés sur 3."
+      },
+      {
+        "demande": "Rien d'inventé : grand livre absent, illisible ou d'une autre version du lecteur = comparaison « en attente : grand livre du cabinet non lu », qui ne bloque pas la fin de l'étape (règle 2 du 28/12).",
+        "fait": true,
+        "preuve": "Grand livre absent, illisible ou d'une autre version : « en attente : grand livre du cabinet non lu », sans montant (tests OD3, essai réel sans grand livre)."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Trimestre dont le grand livre porte, au journal OD, le dernier jour du trimestre, la pièce de liquidation du cabinet (n° portant le segment du code de liquidation) sur les comptes de TVA collectée, déductible et à décaisser",
+        "fait": true,
+        "preuve": "OD3-2 : collectée et déductible lues sur la seule pièce de liquidation, sommes directes, comparées à la part lue de l'appli ; aucun montant du cabinet dans une case"
+      },
+      {
+        "cas": "Trimestre où la liquidation du cabinet aboutit à un crédit de TVA à reporter (compte de crédit mouvementé, aucun montant à décaisser)",
+        "fait": true,
+        "preuve": "OD3-2 et OD3-3 : crédit à reporter = Σ des débits 44567 de la pièce, comparé au crédit à reporter de l'appli, écart dit"
+      },
+      {
+        "cas": "OD de TVA du cabinet hors pièce de liquidation (OD « régul » ou « TVA sur frais » d'octobre)",
+        "fait": true,
+        "preuve": "OD3-4 et OD3-11 : OD hors liquidation dite à part (texte b par régularisation), jamais additionnée à la liquidation"
+      },
+      {
+        "cas": "Le dernier jour de l'exercice, la pièce de liquidation du T4 et trois autres pièces OD de clôture (TVA déductible, TVA à régulariser) sur les comptes de TVA, même journal, même date",
+        "fait": true,
+        "preuve": "OD3-4 : les trois OD de clôture du dernier jour dites à part ; la liquidation du T4 lue seule"
+      },
+      {
+        "cas": "Écritures d'à-nouveaux (journal AN) sur les comptes de TVA au 1er jour",
+        "fait": true,
+        "preuve": "OD3-5 : journal AN exclu avant la recherche ; ouverture dite à part ; le T1 a une seule liquidation"
+      },
+      {
+        "cas": "Écritures d'inventaire (journal DK) du 1er jour (extourne) et du dernier jour (TVA sur factures non parvenues, à régulariser, à établir)",
+        "fait": true,
+        "preuve": "OD3-5 : journal DK exclu avant la recherche ; inventaire dit à part, jamais dans une liquidation"
+      },
+      {
+        "cas": "Écritures de TVA du journal des achats (AC) et des ventes (VE) du cabinet",
+        "fait": true,
+        "preuve": "OD3-6 : VE et AC libellés « non comparable à la liquidation », jamais dans les écarts ni additionnés"
+      },
+      {
+        "cas": "Paiements de TVA du cabinet au journal de banque (CA) sur le compte à décaisser",
+        "fait": true,
+        "preuve": "OD3-7 : paiements CA (débit du compte à décaisser) rattachés à la liquidation payée, appariés un pour un"
+      },
+      {
+        "cas": "Le grand livre du cabinet porte le même trimestre en trois versions de texte (relectures successives du lecteur)",
+        "fait": true,
+        "preuve": "OD3-19 : faitsDuDoc ne garde que la version en vigueur ; chaque écriture comptée une fois"
+      },
+      {
+        "cas": "Grand livre rangé par une autre version du lecteur que celle attendue",
+        "fait": true,
+        "preuve": "OD3-13 et OD3-20 : grand livre d'une autre version du lecteur = non lu, texte a"
+      },
+      {
+        "cas": "Compte 445 présent au grand livre hors de la liste fermée de config",
+        "fait": true,
+        "preuve": "OD3-16 : compte 445 hors liste dit « non classé » dans le trimestre"
+      },
+      {
+        "cas": "Trimestre où l'appli et le cabinet sont égaux au centime",
+        "fait": true,
+        "preuve": "OD3-10 : égalité au centime, écart 0 dit, statut de la case inchangé"
+      },
+      {
+        "cas": "Exercice sans grand livre du cabinet (année tenue par l'appli, ou cabinet absent)",
+        "fait": true,
+        "preuve": "OD3-11 et OD3-20 : sans grand livre, texte a « grand livre du cabinet non lu », statut inchangé"
+      },
+      {
+        "cas": "FEC du cabinet de l'exercice absent alors que le grand livre est lu",
+        "fait": true,
+        "preuve": "OD3-20 : le grand livre suffit, le FEC n'est jamais lu ni exigé ; source dite (clé du grand livre)"
+      },
+      {
+        "cas": "Total des écritures lues d'un compte de TVA différent du total imprimé du grand livre",
+        "fait": true,
+        "preuve": "OD3-17 : compte absent de ecritures.egaux = « à prouver : écritures incomplètes (compte) »"
+      },
+      {
+        "cas": "Pièce de liquidation qui, dans la même pièce, impute le crédit du trimestre précédent (crédit sur le compte de crédit) et constate un nouveau crédit (débit sur le compte de crédit)",
+        "fait": true,
+        "preuve": "OD3-3 : crédit imputé = Σ crédits 44567, à reporter = Σ débits 44567, jamais un solde net"
+      },
+      {
+        "cas": "Trimestre sans aucune pièce de liquidation, ou avec deux pièces de liquidation distinctes",
+        "fait": true,
+        "preuve": "OD3-14 : liquidation absente ou en double = trimestre à prouver, sans montant du cabinet"
+      },
+      {
+        "cas": "Grand livre rangé sous trois versions du lecteur (v2, v3, v4) avec le même texte_sha pour le même document",
+        "fait": true,
+        "preuve": "OD3-19 : trois versions du lecteur, même texte_sha : chaque écriture lue une fois"
+      },
+      {
+        "cas": "Compte de TVA 4458x présent au grand livre mais absent de la liste tva.comptesCabinet",
+        "fait": true,
+        "preuve": "OD3-16 : compte 4458x hors tva.comptesCabinet dit non classé"
+      },
+      {
+        "cas": "Comparaison au cabinet faite sur un trimestre dont la déductible de l'appli a toutes ses lignes reliées",
+        "fait": true,
+        "preuve": "OD3-1 (bloquant) : statuts de toutes les cases identiques à la copie figée de ca3-entite-4, grand livre lu, non lu ou en doute ; seule la raison odCabinet change"
+      },
+      {
+        "cas": "Appelants actuels de ecrituresGlDe (journal de l'entité, OD d'inventaire) après l'ajout du champ piece",
+        "fait": true,
+        "preuve": "OD3-18 : sans option, sortie de ecrituresGlDe identique ; tests existants des appelants passés sans changement (npm 0 échec)"
+      },
+      {
+        "cas": "Jeu gl de l'exercice qui contient deux grands livres portant la même pièce de liquidation",
+        "fait": true,
+        "preuve": "OD3-13 et OD3-20 : deux grands livres = « en attente : plusieurs grands livres, aucun ne fait foi », sans montant"
+      },
+      {
+        "cas": "Trimestres T1 à T3 réels : grand livre lu, aucune OD de TVA hors liquidation",
+        "fait": true,
+        "preuve": "OD3-11 : texte c par trimestre sans régularisation, statut inchangé ; essai réel : T1 à T3 en texte c"
+      },
+      {
+        "cas": "Grand livre absent",
+        "fait": true,
+        "preuve": "OD3-20 : grand livre absent = en attente, texte a, aucune erreur"
+      },
+      {
+        "cas": "Pièce d'ouverture au journal AN, même code de liquidation, datée du 1er janvier",
+        "fait": true,
+        "preuve": "OD3-5 : pièce AN au même code exclue avant la recherche ; une seule liquidation au T1"
+      },
+      {
+        "cas": "Pièce de liquidation inventée avec une ligne d'arrondi sur un compte hors 445",
+        "fait": true,
+        "preuve": "OD3-16 : ligne d'arrondi hors 445 = « ligne de liquidation non classée », trimestre à prouver"
+      },
+      {
+        "cas": "Pièce de liquidation sans ligne de déductible (cas réel T1 et T4)",
+        "fait": true,
+        "preuve": "OD3-4 et OD3-9 : déductible du cabinet null, écart null « aucune ligne au cabinet », jamais contre 0"
+      },
+      {
+        "cas": "Écriture inventée sur un compte de TVA au journal d'une ancienne banque",
+        "fait": true,
+        "preuve": "OD3-16 : journal d'ancienne banque dit « journal non classé » dans le trimestre"
+      },
+      {
+        "cas": "Compte de TVA absent de ecritures.egaux du jeu gl",
+        "fait": true,
+        "preuve": "OD3-17 : « à prouver : écritures incomplètes (compte X) »"
+      },
+      {
+        "cas": "Paiements de TVA du journal CA datés du mois qui suit chaque liquidation (janvier pour la liquidation de l'an d'avant reprise en à-nouveaux, avril pour le T1, juillet pour le T2)",
+        "fait": true,
+        "preuve": "OD3-7 : appariés au prélèvement de même date et montant, rattachés à la liquidation payée ; janvier face à paiements_exercice_precedent ; aucun faux écart ; essai réel : 3 appariés sur 3"
+      },
+      {
+        "cas": "Total déductible annuel et raisons du contrôle annuel quand le grand livre est lu",
+        "fait": true,
+        "preuve": "OD3-11 : total déductible et contrôle annuel portent les textes des 4 trimestres, jamais « non lu » une fois lu"
+      },
+      {
+        "cas": "Pièce de liquidation du T1 et du T4 sans ligne de déductible",
+        "fait": true,
+        "preuve": "OD3-4 et OD3-9 : déductible null au T1 et T4, écart null « aucune ligne au cabinet »"
+      },
+      {
+        "cas": "Sommes des journaux VE et AC sur les comptes de TVA",
+        "fait": true,
+        "preuve": "OD3-6 : sommes VE et AC dites à part, non comparées"
+      },
+      {
+        "cas": "N° de pièce inventé contenant les lettres du code de liquidation hors d'un segment délimité",
+        "fait": true,
+        "preuve": "OD3-15 : code en segment exact seulement ; lettres hors segment = pas une liquidation"
+      },
+      {
+        "cas": "Paiement de TVA inventé daté de deux trimestres après sa liquidation, de montant différent du « à décaisser » de la liquidation du trimestre précédent sa date",
+        "fait": true,
+        "preuve": "OD3-8 : paiement tardif de montant différent = non apparié, dit"
+      },
+      {
+        "cas": "Écart d'un trimestre où la case de l'appli est « à prouver » (part lue + manque)",
+        "fait": true,
+        "preuve": "OD3-9 : écart « contre la part lue de l'appli » avec la liste du manque, jamais présenté comme une erreur du cabinet"
+      },
+      {
+        "cas": "Prélèvement de TVA inventé rejeté puis représenté (débit, crédit, débit du même montant au journal CA)",
+        "fait": true,
+        "preuve": "OD3-8 : un seul paiement compté ; crédit CA dit à part « remboursement ou rejet »"
+      },
+      {
+        "cas": "Paiement de janvier de la liquidation de l'an d'avant reprise aux à-nouveaux",
+        "fait": true,
+        "preuve": "OD3-7 : à décaisser « lu-cabinet, repris aux à-nouveaux », seulement pour le rattachement, jamais dans un trimestre"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "jeu gl illisible, sans écritures, d'une autre version, ou document du jeu introuvable : comparaison « en attente : grand livre du cabinet non lu », aucun montant, aucune case changée ; écritures d'un compte dont la somme diffère du total imprimé : ce compte « à prouver : écritures incomplètes » Preuve : tests/fci-32-od-3.test.js (OD3) et essai réel en lecture seule.",
+      "service_sature": "lecture des faits en base en échec : exception levée, le jeu tva n'est pas rangé (le précédent reste actif), jamais une comparaison vide présentée comme faite Preuve : tests/fci-32-od-3.test.js (OD3) et essai réel en lecture seule.",
+      "donnee_absente": "grand livre absent pour l'exercice : « en attente : grand livre du cabinet non lu », non bloquant (règle 2 du 28/12) ; FEC absent : sans effet si le grand livre est lu Preuve : tests/fci-32-od-3.test.js (OD3) et essai réel en lecture seule."
+    },
+    "non_faits": [
+      {
+        "quoi": "Statuts avant/après rejoués sur l'entrée réelle complète",
+        "fait": false,
+        "raison": "classement, ventes, factures et achats non reconstruits hors base ; prouvé par OD3-1 (copie fidèle de la version 4) et l'essai différentiel du relecteur (12 000 cas) ; à voir au contrôle en ligne."
+      },
+      {
+        "quoi": "FAIBLE 2 à 5 de la relecture (paiement apparié à une liquidation « à prouver » sans le dire ; OD3-1 sur une seule entrée ; forme des n° de pièce inventés ; liquidation passée après la fin du trimestre)",
+        "fait": false,
+        "raison": "sans chemin vers un chiffre faux ; repris au lot suivant."
+      }
+    ],
+    "tests": "npm test complet : 11 271 tests, 0 échec (code e42e8d33) ; après la correction du texte (30f23fa2) : tests du lot 84/84, valeurs-en-dur, autre-personne, config 15/0 (relecteur aee287de3f2ea3769).",
+    "retour_arriere": "git revert des commits e42e8d33, 7e361abe, 30f23fa2 et 1e3832ba ; le lot n'écrit rien en base hors passage, le passage suivant recalcule classement et CA3 à la version d'avant.",
+    "controle_en_ligne": "Après mise en ligne et passage complet du classement FCI (tous les exercices, la clé change), en lecture seule : jeu tva-fci:2025 en ca3-entite-5 ; comparaison_cabinet : 4 liquidations trouvées (T1-T3 texte c, T4 4 régularisations, texte b), 3 paiements appariés ; statuts des 28 cases, des totaux et du contrôle annuel identiques au jeu ca3-entite-4 d'avant."
+  }
+}

@@ -108,7 +108,7 @@ test('motif en face : réglage contrôlé, erreur nommée ; vrai réglage juste 
   for (const [x, re] of [[{ comptes: [] }, /comptes/], [{ emetteur: '' }, /émetteur/], [{ motif: '(' }, /motif/], [{ motif: '' }, /motif/], [{ regle: 'inconnue' }, /règle visée/], [{ regle: 'fci-gerant-perso' }, /règle visée/]]) {
     assert.match(controlerMotifsEnFace(avec(x)).join(), re); assert.throws(() => juge([S('a', -1000)], [], [], avec(x)), re); // inventé
   }
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-11');
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-12');
   const { jeu } = jeuBanqueEntite('FCI', 2025, { lignes: [S('a', -1000)], autres: [F('f', 1000, 'MOTIF: frais km juin 25')], releves: 'jeu:r' }, new Date('2026-12-24T12:00:00Z')); // inventé
   assert.match(jeu[1].regle, /motif lu sur la ligne d'en face/); assert.equal(jeu[1].compteurs['a-prouver'], 1);
 });

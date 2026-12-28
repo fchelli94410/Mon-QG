@@ -626,7 +626,9 @@
           ],
           "listerTout": true,
           "motif": "(Facture|Avoir) (N° |[A-Z][a-z]+ )?[A-Z]{0,4}\\d{6,8}\\b.*\\.pdf$",
-          "familles": [],
+          "familles": [
+            15
+          ],
           "couverture": "aucune",
           "attendu": true,
           "nomsDouteux": ["facture", "avoir"],
@@ -634,7 +636,27 @@
           "taux": ["20", "10", "5.5", "2.1"],
           "regle": "factures d’achat reçues par l’entité (dossier des achats de l’exercice, et factures au motif du dossier des frais) lues une fois en faits ; une facture sert de preuve seulement si tous ses contrôles passent (n° de TVA du fournisseur et de l’entité derrière leur étiquette, n° et date lus une fois, lignes = HT, HT + TVA = TTC, TVA = HT × taux légal, net à payer = TTC) et si elle n’est ni un avoir, ni en double, ni doublon possible ; copie identique comptée une fois ; complet = au moins un document, tous lus et contrôlés, aucune facture au nom hors motif dans le dossier des achats (dans celui des frais, leur nombre est dit : noms_a_voir)",
           "raisonHorsMotif": "non lu : nom hors motif (autre papier, ou facture sans n° dans son nom)",
-          "_source": "Lot achats-fci-lecture-1 (fiche docs/lancements/LOT-achats-fci-lecture-1.json) : factures d’achat rangées dans ACHATS <an>, lues en faits (compta/faits/facture-recue.js) ; SIREN = config/fci.json ; taux légaux de TVA (CGI art. 278 à 281 nonies). familles vide : aucun lien à la banque dans ce lot. Lot achats-fci-dossiers-1 : factures rangées dans FRAIS <an> et ses sous-dossiers prises dans CETTE entrée (un même PDF est dans les deux dossiers : deux entrées réécriraient sa fiche) ; les autres papiers de ce dossier restent à l’entrée « frais ». Aucune écriture ne s’en sert encore."
+          "_source": "Lot achats-fci-lecture-1 (fiche docs/lancements/LOT-achats-fci-lecture-1.json) : factures d’achat rangées dans ACHATS <an>, lues en faits (compta/faits/facture-recue.js) ; SIREN = config/fci.json ; taux légaux de TVA (CGI art. 278 à 281 nonies). familles vide : aucun lien à la banque dans ce lot. Lot achats-fci-dossiers-1 : factures rangées dans FRAIS <an> et ses sous-dossiers prises dans CETTE entrée (un même PDF est dans les deux dossiers : deux entrées réécriraient sa fiche) ; les autres papiers de ce dossier restent à l’entrée « frais ». Aucune écriture ne s’en sert encore. Lot FCI-32-achats-2 (fiche docs/lancements/LOT-FCI-32-achats-2.json, avis « pro ») : familles [15] = débits reliés aux factures de ce jeu (compta/faits/achats-entite.js), pour la TVA déductible seulement (aucune écriture AC, 401 « à prouver »).",
+          "fournisseurs": [
+            {
+              "id": "fournisseur-portage",
+              "motif": "\\bportify\\b",
+              "tva_sha256": "f65830307ef19bc5e4fa619c6b3c82c901d2760d4d8f9d304304f66139fe6b2b",
+              "nature": "services",
+              "nature_source": "doc:50caa62813995babf2762394a06c7171230a46837db48f1fbe3e1bd9d389c459:facture-recue-v1 page 1 (ligne imprimée « Prestation portage salarial jour »)"
+            },
+            {
+              "id": "cabinet-comptable",
+              "motif": "\\bcapex\\b",
+              "tva_sha256": "a3e58f51ec369146f50ff554380e3e24f0731469178278fab1df56d7408fbc99",
+              "nature": "services",
+              "nature_source": "doc:b094961b8319bf63b4e52371d85b817550849714051306f9c2a47da9be020c30:facture-recue-v1 page 1 (ligne imprimée « Honoraires mission comptable trimestriels »)"
+            }
+          ],
+          "fournisseurs_source": "motif = mot du libellé de banque déjà dans la règle fci-fournisseurs ; tva_sha256 = sha256 du n° de TVA du fournisseur imprimé sur ses factures lues (jeu documents-fci-achats 2025, simple identifiant de comparaison, aucun n° en clair) ; nature « services » = ligne imprimée de la facture citée (CGI art. 269-2-a et c, 271-I-2 : services déduits au paiement si la mention « encaissements » est lue).",
+          "max_factures_combinaisons": 20,
+          "max_noeuds_combinaisons": 9000,
+          "bornes_source": "bornes de calcul du lot FCI-32-achats-2 (aucune règle fiscale) : au-delà, tous les débits du fournisseur à prouver ; ces bornes dépassent de loin les factures lues de 2025 (jeu documents-fci-achats 2025) ; essais : tests/fci-32-achats-2.test.js."
         },
         {
           "id": "assureur",
@@ -687,12 +709,13 @@
       },
       "tva": {
         "_source": "Lot FCI-32-1 (21/12/2026, plan plan-32-1.md relu « pro ») : familles de lignes qui portent la TVA de la CA3 (compta/faits/ca3-entite.js). Exercices antérieurs à fec.premierExercice seulement.",
-        "source": "CGI art. 269-2-c (prestations de services : TVA collectée exigible à l’encaissement), art. 271 et 269-2 (déduction : services à la date du paiement, sur facture) ; intérêts, opérations sur titres et assurance exonérés (CGI art. 261 C), prêt, impôts, cotisations sociales et virements internes hors TVA. Famille 12 (encaissements de factures émises) = collectée ; famille 2 (frais bancaires facturés, TVA imprimée) = déductible ; familles 6 (loyer), 7 (notes de frais), 15 (fournisseurs), 10 et 11 (nature non prouvée) et lignes sans règle : TVA possible non lue, donc bloquantes.",
+        "source": "CGI art. 269-2-c (prestations de services : TVA collectée exigible à l’encaissement), art. 271 et 269-2 (déduction : services à la date du paiement, sur facture) ; intérêts, opérations sur titres et assurance exonérés (CGI art. 261 C), prêt, impôts, cotisations sociales et virements internes hors TVA. Famille 12 (encaissements de factures émises) = collectée ; famille 2 (frais bancaires facturés, TVA imprimée) = déductible ; familles 6 (loyer), 7 (notes de frais), 10 et 11 (nature non prouvée) et lignes sans règle : TVA possible non lue, donc bloquantes. Lot FCI-32-achats-2 : famille 15 (fournisseurs) = déductible : débit relié aux factures d'achat lues (entrée « achats »), TVA imprimée de chaque facture comptée à la date du débit seulement si la mention « encaissements » est lue et la nature « services » prouvée (lue sur la facture, sinon en config fournisseurs[].nature avec sa source doc:…), sinon dans « manque » ; débit non relié : dans « manque ».",
         "collectee": [
           12
         ],
         "deductible": [
-          2
+          2,
+          15
         ],
         "bloquentCollectee": [
           10,
@@ -704,16 +727,30 @@
           7,
           10,
           11,
-          15,
           "sans-regle"
         ],
         "arrondi": null,
         "deposees": {
-          "2025": "déposée introuvable : CA3 de l’exercice cherchées dans OneDrive et les mails le 21/12/2026, impots.gouv non lu (aucun robot de site pour cet exercice, ordre du 21/12/2026)"
+          "2025": "déposée introuvable : CA3 de l'exercice absentes de l'espace impôts (constat du 27/12/2026)"
         },
+        "horsChamp": [
+          { "famille": 10, "nature": "avance", "texte": "CGI art. 256-I", "libelle": "hors champ" },
+          { "famille": 11, "nature": "gérant", "texte": "CGI art. 256 A", "libelle": "hors champ" },
+          { "famille": 6, "nature": "loyer", "texte": "CGI art. 261 D-2°, sans option art. 260-2°", "libelle": "hors champ ou exonéré", "piece": "bail" }
+        ],
+        "horsChampSource": "Lot FCI-32-hc-3 (fiche docs/lancements/LOT-FCI-32-hc-3.json, avis « pro ») : débits possiblement sans TVA (avance en compte courant : aucune contrepartie, CGI art. 256-I ; rémunération du gérant : CGI art. 256 A ; location de locaux nus exonérée sans option, CGI art. 261 D-2° et 260-2°) ; jamais prouvés dans ce lot : « hors champ ou exonéré possible, non prouvé », pièce en attente.",
+        "notesFrais": 7,
+        "notesFraisSource": "Lot FCI-32-hc-3 : famille des virements de notes de frais (compta/faits/frais-entite.js) ; forme lue (note, relevé de km), jamais hors champ (les tickets d'une note peuvent porter une TVA déductible, CGI art. 271).",
         "motifPaiement": "TVA1-(\\d\\d)(\\d{4})-3310CA3",
         "motifPaiementSource": "référence imprimée par la DGFIP sur le prélèvement de TVA : « TVA1- », mois et année de dépôt (MMAAAA), formulaire « 3310CA3 » (forme lue sur la CA3 du 1er trimestre 2024 : config/fci.json › tva.periodiciteLue)",
-        "odCabinet": "OD « TVA sur frais » et « régul » du cabinet : grand livre non lu (action 78a)"
+        "odCabinetTextes": {
+          "nonLu": "en attente : grand livre du cabinet non lu",
+          "regul": "OD de TVA du cabinet du {date}, pièce {piece}, facture non rapprochée (lot suivant)",
+          "sansRegul": "grand livre lu : aucune OD de TVA hors liquidation ce trimestre ; raison gardée jusqu’à décision de Franck (lot suivant)"
+        },
+        "pieceLiquidation": "RTVA",
+        "pieceLiquidationSource": "lu au grand livre FCI 2025 du cabinet, pièces OD du dernier jour de chaque trimestre (31/03, 30/06, 30/09, 31/12), segment du n° de pièce, lecture seule du 28/12/2026 (lot FCI-32-od-3)",
+        "comptesCabinet": ["44551", "44562", "44566", "44567", "44571", "44586", "44587"]
       },
       "comptesHorsSuivi": [
         {
