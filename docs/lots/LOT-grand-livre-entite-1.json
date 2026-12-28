@@ -18,9 +18,9 @@
   "Aucun contrôle « a-recalculer » pour une entité : le jeu journal-<e> peut dater d'avant un changement de ses sources (limite rendue par l'op)."
  ],
  "base": "860bda34600ba3d2a3866ea5177deae7aeabbd00",
- "relu": "410638ad82a2f0b5cd3bff6feb401c2563d050c9",
+ "relu": "e6638dc2ac3d9337a97a0dc77674cd18932a7067",
  "rapport": "docs/lots/LOT-grand-livre-entite-1-relecture.md",
- "rapport_sha256": "e3301d59cd55ce903b7d9104ed1b5e5f3f500d919835c2aae94630299c67030c",
+ "rapport_sha256": "324ec25468d75c94573391e3fc81988167617b6522a2cd9856e43ee3a5a386ec",
  "fin": {
   "points": [
    {
@@ -119,5 +119,15 @@
   "tests": "npm test sur ef9ae38e2 : sortie 0 ; node --test : 11313 tests, 11060 réussis, 0 échec, 253 sautés hors cloud (vrais papiers absents) ; syntaxe, eslint, tsc, zip, pointage et autres contrôles : OK ; tests/compta-lot51e.test.js (pannes des règles lmnp-grand-livre et entite-grand-livre vues) : 10 réussis, 0 échec. Tests ajoutés : tests/grand-livre-entite-1.test.js (15), tests/aide-calcul/grand-livre-journaux.mjs, tests/donnees-inventees/grand-livre-avant.json ; mis à jour : tests/chelsy-qp-ag.test.js (raison de la quote-part), tests/lot2-plafonds.test.js et tests/lot4-agenda.test.js (départ de api/home.js), tests/regles-choix.json ; tests/compta-lotA77gm.test.js inchangé. Relecture : 86 fichiers de test liés, 1211 tests, 0 échec. Aucun test retiré.",
   "retour_arriere": "git revert du lot (commit de revert = code, poussé à la recette) : le grand livre n'écrit rien en base ; la raison de l'OD revient à l'ancienne au prochain recalcul du journal ; aucun écran ni calcul n'en dépend.",
   "controle_en_ligne": "Contrôle en ligne, lecture seule, après recalcul du journal Chelsy 2025 par son robot : GET /api/home?op=grand-livre-entite&s=chelsy&an=2025 rend « jeu » = la clé exacte du jeu actif jeu:journal-chelsy:2025:<empreinte> (le 28/12 : jeu:journal-chelsy:2025:be9202cc4a2bacc2352f05cc342caa3fb4a4e7626863c5621262dc3c00a06837, à relire au moment du contrôle car un recalcul la change) ; chaque compte comparé à la balance de ce même jeu lue en base (débit, crédit, solde au centime, a_prouver) ; lignes = 143 jambes si le jeu n'a pas changé ; OD-000006 et OD-000007 avec la raison corrigée ; même appel pour FCI 2025 ; op=grand-livre-lmnp&an=2025 inchangé ; journaux Vercel lus (année, entité, code, nombres seulement). Ajout (MOYEN 2 de la relecture) : l'op grand-livre-entite est interdite à la session lecture seule (OPS_INTERDITES_LECTURE) ; le contrôle se fait par une session connectée, ou en rejouant grandLivreEntite sur le jeu lu en base (lecture seule, rien n'est modifié)."
- }
+ },
+ "relectures": [
+  {
+   "relu": "e6638dc2ac3d9337a97a0dc77674cd18932a7067",
+   "verdict": "pro",
+   "graves": 0,
+   "moyens": 0,
+   "objet": "relecture de la fusion de claude/envoi-unique-2812 et des commits faits après la relecture « pro » : a00630f2724ab309e92b56bd1f85279ef632bd07 (version 33), fusion 3eae32626cd0df1130f31a5af371276b5614f122 (version 34, journal-2), essais 1649e1f27021f08f45243d41335091d198fe4914, fusion docs e6638dc2ac3d9337a97a0dc77674cd18932a7067",
+   "suite": "aucune logique perdue des deux côtés, aucun second calcul ni contrôle retiré, empreintes de tests/regles-choix.json justes, grand-livre-avant.json : seule la version du journal change ; rapport en annexe du rapport du lot (refaire-zero/chelsy/relecture-fusion-envoi-unique.md)."
+  }
+ ]
 }

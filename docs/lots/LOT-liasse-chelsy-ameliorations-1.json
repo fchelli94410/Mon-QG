@@ -1,6 +1,6 @@
 {
  "lot": "liasse-chelsy-ameliorations-1",
- "objet": "Liasse des sociétés à l'IS (FCI, Chelsy) : 2033-B 259 en 14, 687, 787 ; loyer 613 hors 125 avec la pièce lue ; tableau 2033-E « non à fournir » sous le seuil (borne2033E de pme.js, exige2033E, durée de conditionsPme) ; cadre III et 184 inchangés ; liasse-entite-32",
+ "objet": "Liasse des sociétés à l'IS (FCI, Chelsy) : 2033-B 259 en 14, 687, 787 ; loyer 613 hors 125 avec la pièce lue ; tableau 2033-E « non à fournir » sous le seuil (borne2033E de pme.js, exige2033E, durée de conditionsPme) ; cadre III et 184 inchangés ; liasse-entite-34 (32 et 33 : lots FCI, fusion de l'envoi unique)",
  "auteur": "agent codeur du lot liasse-chelsy-ameliorations-1 (fil Claude « Refaire l'appli compta de zéro », Chelsy)",
  "relecteur": "relecteur indépendant, relecture v2 28/12/2026",
  "verdict": "pro",
@@ -18,6 +18,14 @@
    "graves": 0,
    "moyens": 3,
    "suite": "MOYEN 1 à 3 et FAIBLE corrigés par 7bfee5e8be38ff3133d24032ec347389c8ff74f6, essais refaits (d06efcd4c), relecture v2 « pro » sans GRAVE ni MOYEN ; rapport 1 en annexe du rapport."
+  },
+  {
+   "relu": "e6638dc2ac3d9337a97a0dc77674cd18932a7067",
+   "verdict": "pro",
+   "graves": 0,
+   "moyens": 0,
+   "objet": "relecture de la fusion de claude/envoi-unique-2812 et des commits faits après la relecture « pro » : a00630f2724ab309e92b56bd1f85279ef632bd07 (version 33), fusion 3eae32626cd0df1130f31a5af371276b5614f122 (version 34, journal-2), essais 1649e1f27021f08f45243d41335091d198fe4914, fusion docs e6638dc2ac3d9337a97a0dc77674cd18932a7067",
+   "suite": "aucune logique perdue des deux côtés, aucun second calcul ni contrôle retiré, empreintes de tests/regles-choix.json justes, grand-livre-avant.json : seule la version du journal change ; rapport en annexe du rapport du lot (refaire-zero/chelsy/relecture-fusion-envoi-unique.md)."
   }
  ],
  "regles_comptables": [
@@ -42,7 +50,7 @@
   {
    "id": "cases-sans-regle",
    "raison": "Case 2033-B 259 (provisions pour implantations à l'étranger) : préfixes 14, 15, 68 remplacés par 14, 687, 787 (règle liasse-259-prefixes, avis « pro » de l'expert neuf ; imprimé 2033-SD 2026 ligne 259, notice rubrique 690, PCG art. 313-1 et 1211-14) : une dotation 6811 ou une provision pour risques 1518 seule ne bloque plus le zéro. Même entrée de config/liasse-cases-sans-regle.json, texte du choix mis à jour.",
-   "effet": "Case 2033-B 259 seulement, dans le jeu jeu:liasse-appli-<entité>:<année> calculé en liasse-entite-32 (FCI et Chelsy 2025) : à prouver devient 0 prouvé quand seuls 68 hors 687 ou 15 sont présents ; aucune autre case ; aucun jeu LMNP."
+   "effet": "Case 2033-B 259 seulement, dans le jeu jeu:liasse-appli-<entité>:<année> calculé en liasse-entite-34 (FCI et Chelsy 2025) : à prouver devient 0 prouvé quand seuls 68 hors 687 ou 15 sont présents ; aucune autre case ; aucun jeu LMNP."
   }
  ],
  "limites": [
@@ -50,9 +58,9 @@
   "FAIBLE 2 de la relecture v2 : am-naf-11 recompte repris_depose par la même formule que le code (la preuve vient du contrôle euros null sur chaque case du 2033-E)."
  ],
  "base": "217a96800f43ccd88eca2c0b0199b7b2195dd545",
- "relu": "d06efcd4c0a55021ccb40278d5ffa5bf2b271273",
+ "relu": "e6638dc2ac3d9337a97a0dc77674cd18932a7067",
  "rapport": "docs/lots/LOT-liasse-chelsy-ameliorations-1-relecture.md",
- "rapport_sha256": "46364d5f298d2e366ef2fb56ca3ee418e3ec479ad50e1fca1e83c0cb8e471e35",
+ "rapport_sha256": "eb36e0078c88493e2fded3ce51d7d3850dd04a721fcff9b8a06fc4b667a345ab",
  "fin": {
   "points": [
    {
@@ -103,7 +111,7 @@
    {
     "demande": "VERSION_LIASSE_ENTITE passe de liasse-entite-31 à liasse-entite-32, ou à 33 si le lot FCI « causes BRED / 471000 / DK » arrive en recette avant : fusionner alors origin/recette, jamais rebaser.",
     "fait": true,
-    "preuve": "VERSION_LIASSE_ENTITE = liasse-entite-32 (compta/faits/liasse-entite.js:30, relecture 1 et 2) ; le lot FCI « causes BRED / 471000 / DK » n'est pas arrivé en recette avant ; tests de version adaptés (cases-sans-regle, chelsy-c2-compteur, chelsy-cause-*, e48-calc, reprise-n1-branche)."
+    "preuve": "VERSION_LIASSE_ENTITE = liasse-entite-34 (compta/faits/liasse-entite.js:30) : 33 en a00630f2724ab309e92b56bd1f85279ef632bd07 (32 pris par le lot FCI-34-causes-1), puis 34 à la fusion 3eae32626cd0df1130f31a5af371276b5614f122 de claude/envoi-unique-2812 (33 pris par FCI-34-471-2), fusion sans rebaser, relue « pro » ; tests de version adaptés (cases-sans-regle, chelsy-c2-compteur, chelsy-cause-*, e48-calc, reprise-n1-branche)."
    },
    {
     "demande": "Dépôt public : aucun montant, nom, numéro d'immatriculation, référence de pièce ni compte bancaire réel dans le code, la config, les tests, les essais ou la fiche.",
@@ -239,7 +247,7 @@
    "donnee_absente": "Test bloquant tests/liasse-ameliorations.test.js « am-naf-9 », « am-naf-6 », « am-125-3 », « am-borne-2 », « am-borne-3 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Journal, plaquette, pièce du loyer, case de la borne, durée lue par conditionsPme ou seuil absents : règle refusée ou case à prouver, jamais 0 ni « non à fournir »."
   },
   "tests": "npm test sur 7bfee5e8b : sortie 0 ; node --test 11298 tests, 11045 réussis, 0 échec, 253 sautés hors cloud (docs/essais, npm_test). Relecture v2 au SHA d06efcd4c : tests/syntaxe.sh OK ; 189 tests du lot et voisins réussis, 0 échec ; tests/compta-lot51e.test.js 10 réussis ; node scripts/tests-ecran.mjs 238 réussis, 0 sauté. Tests ajoutés : tests/liasse-ameliorations.test.js (28), tests/e48-carte.test.js E48K-17 ; aucun test retiré ni sauté.",
-  "retour_arriere": "git revert des commits de code du lot (base 217a96800f43ccd88eca2c0b0199b7b2195dd545), avec sa fiche, puis un Classement 2025 de Chelsy et de FCI : les cases reviennent en liasse-entite-31 ; aucune donnée d'entrée changée ; config/liasse_is.json et jeux LMNP non touchés.",
-  "controle_en_ligne": "Après la mise en ligne et le Classement 2025 de Chelsy puis de FCI, lire dans qg_etat la clé exacte du jeu actif (jeu:liasse-appli-chelsy:2025:<empreinte> et jeu:liasse-appli-fci:2025:<empreinte>, notées en entier dans la fin), calculé en liasse-entite-32 (ou 33), sans rien modifier : Chelsy 259 à 0, 578-599 et 184 comme avant le lot (à prouver), 125 comparée et jamais affichée comme due, reste du 2033-E « non à fournir » ; FCI 259 à 0, 2033-E inchangé (règle inactive), taux réduit PME inchangé ; aucune autre case changée ; aucun jeu LMNP recalculé (clés jeu LMNP de qg_etat : même empreinte et même date qu'avant la mise en ligne) ; journaux Vercel lus."
+  "retour_arriere": "git revert des commits de code du lot (base 217a96800f43ccd88eca2c0b0199b7b2195dd545), avec sa fiche, puis un Classement 2025 de Chelsy et de FCI : les cases reviennent au calcul d'avant le lot (version des seuls lots FCI) ; aucune donnée d'entrée changée ; config/liasse_is.json et jeux LMNP non touchés.",
+  "controle_en_ligne": "Après la mise en ligne et le Classement 2025 de Chelsy puis de FCI, lire dans qg_etat la clé exacte du jeu actif (jeu:liasse-appli-chelsy:2025:<empreinte> et jeu:liasse-appli-fci:2025:<empreinte>, notées en entier dans la fin), calculé en liasse-entite-34, sans rien modifier : Chelsy 259 à 0, 578-599 et 184 comme avant le lot (à prouver), 125 comparée et jamais affichée comme due, reste du 2033-E « non à fournir » ; FCI 259 à 0, 2033-E inchangé (règle inactive), taux réduit PME inchangé ; aucune autre case changée ; aucun jeu LMNP recalculé (clés jeu LMNP de qg_etat : même empreinte et même date qu'avant la mise en ligne) ; journaux Vercel lus."
  }
 }
