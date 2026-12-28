@@ -2,18 +2,22 @@
  "lot": "causes-rangees-2",
  "objet": "Causes posées par chemin sur les lignes à prouver du journal LMNP et des dotations, sans aucune cause papier.",
  "auteur": "fil « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
- "relecteur": "agent aaad2424b36640689 (indépendant)",
+ "relecteur": "agent aaad2424b36640689 (indépendant) ; fusion de main : agents a2deca42f00a4c648 puis af01134f6a19f593a (neufs)",
  "verdict": "pro",
  "graves": 0,
  "base": "cf18ee12d817297b6c6c87936d91c5bef9119e2e",
- "relu": "97251edce00edda00136da5588541ca1f3817654",
+ "relu": "c253816fd7529d0251e03820e00dd452d436a4c4",
  "rapport": "docs/lots/LOT-causes-rangees-2-relecture.md",
- "rapport_sha256": "94656a32c0d499901317bf91a884ef7b8af07e1321bfe1c6ca30df4b7600d26f",
- "refus": [],
+ "rapport_sha256": "d6bbaeb76a1f650cd20f461ff1025349ba93443fe7a83b3f32ef94099f358718",
+ "refus": [
+  {
+   "raison": "relecture de la fusion de main (a2deca42f00a4c648) : compta-lot51e rouge, deux pannes de tests/regles-choix.json sur du code changé ; corrigé en 8fdf38e7, relu « pro »"
+  }
+ ],
  "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; seul le champ causes s'ajoute, aucun statut, montant, compte ni raison ne change.",
  "regles_en_attente": [],
  "sans_test": "",
- "tests_retires": "aucun retiré ni sauté. Recalés (effets voulus par la fiche) : versions dans b9-transit-avance-1, compta-lotA77g1, compta-lotA77n, hors-suivis-a-prouver-1, listes-fixes-1, sejour-compte-bien ; g4-prets-1 (detail-a-sortir), g4-verdicts-1 (periode-a-prouver, cause-inconnue), compta-lotA77ls (comparaison sans causes), compta-lot-piece-verifiee-2 (chaîne d'exception ajoute(…)).",
+ "tests_retires": "aucun retiré ni sauté. Recalés (effets voulus par la fiche) : versions dans b9-transit-avance-1, compta-lotA77g1, compta-lotA77n, hors-suivis-a-prouver-1, listes-fixes-1, sejour-compte-bien ; g4-prets-1 (detail-a-sortir), g4-verdicts-1 (periode-a-prouver, cause-inconnue), compta-lotA77ls (comparaison sans causes), compta-lot-piece-verifiee-2 (chaîne d'exception ajoute(…)). Fusion de main : versions journal-lmnp-26 dans compta-lotA77g1, hors-suivis-a-prouver-1, compta-lotA77n ; pannes de tests/regles-choix.json (lignes 229 et 549) remises sur le nouveau code ; tests/virements-2026-1.test.js : causes ajoutées aux assertions, aucune affaiblie.",
  "fin": {
   "points": [
    {
@@ -30,6 +34,11 @@
     "demande": "Même fil, 28/12 14 h 19 UTC : « Accord, reprends-le maintenant sous un nouveau nom : fiche réécrite en entier, relue par toi point par point contre les deux refus, puis relecteur neuf. Si un troisième « non » porte sur le fond, coupe : d'abord seulement les dotations reprises. »",
     "fait": true,
     "preuve": "Nouveau nom, fiche réécrite, relue contre les deux refus, avis « pro » d'un relecteur neuf (a0043aba78aaea84f) avant code ; relecture du code « pro » (aaad2424b36640689)."
+   },
+   {
+    "demande": "Fil voisin, 28/12 15 h 53 UTC : « Fusionne origin/main dans ta branche, prends journal-lmnp-26, fais relire la fusion et refaire les essais, puis donne-moi la nouvelle tête avant 19 h pour le 2e envoi du soir. »",
+    "fait": true,
+    "preuve": "Fusion 8788cf4f (journal-lmnp-26), relue (1 non puis pro), correctif 8fdf38e7, essais refaits c253816f ; compta-lot51e 10/10, virements-2026-1 27/27, causes-rangees-2 16/16."
    }
   ],
   "cas": [
@@ -115,7 +124,7 @@
    "donnee_absente": "Verdicts absents ou périmés : controle-non-fait (essai 6) ; à-nouveaux absents : controle-non-fait (essai 3) ; quote-part absente : controle-non-fait (essais 7 et 12)."
   },
   "reste": "MOYEN : essai avant/après tautologique, égalité prouvée par la comparaison base/tête du relecteur ; instantané figé au prochain lot. FAIBLE : codes des raisons de prêts (journal-lmnp.js:433) ; essai de la décision « comptée » sans date. Versions journal-lmnp-25 et journal-fin-annee-9 à reprendre sur la recette à l'envoi.",
-  "tests": "TZ=Europe/Paris node --test tests/causes-rangees-2.test.js (16 réussis) et 140 fichiers voisins sans échec ; tsc et eslint propres.",
+  "tests": "TZ=Europe/Paris node --test tests/causes-rangees-2.test.js (16 réussis) et 140 fichiers voisins sans échec ; tsc et eslint propres. Après fusion de main : compta-lot51e 10/10, virements-2026-1 27/27, causes-rangees-2 16/16, 157 fichiers voisins verts sauf compta-lot51e (corrigé) ; tsc et eslint propres.",
   "retour_arriere": "git revert des commits du lot ; rien rangé : le journal est recalculé au passage LMNP suivant.",
   "controle_en_ligne": "Après le passage LMNP 2025 suivant, en lecture seule sur qg_etat base-journal-lmnp:2025 : version journal-lmnp-25 ; jambes à prouver sans champ causes : seulement hors du lot (décisions, OD reçues) ; aucune cause nature-non-lue ni montant-incertain hors des lignes « pièce attendue » ; dotations egal-cabinet avec reprise-cabinet ; nombres d'écritures, total à prouver et balance identiques au passage d'avant."
  }
