@@ -258,7 +258,10 @@ export function relireParOcr(texte, nPages, ocr, max = 3) {
     const t = String(r.texte || '');
     if (lettresDe(t) >= 40 || (r.complete === true && lettresDe(t) > 0)) { pages[i] = t; relues++; } else if (r.vierge === true) { pages[i] = ''; vierges++; pagesVierges.push(i + 1); } else { nonLues++; pagesNonLues.push(i + 1); }
   }
-  if (nPages === null && !lettresDe(pages.join(''))) nonLues = Math.max(nonLues, 1); // nombre de pages inconnu et rien lu (sans numéro)
+  if (nPages === null && !lettresDe(pages.join(''))) nonLues = Math.max(nonLues, 1); // nombre de pages inconnu et rien lu
+  // lot constat-pages-1 (refus 1) : nombre de pages inconnu = pages d'après le texte seulement, d'autres peuvent manquer : aucun numéro
+  // rendu, donc jamais une pièce couverte par un constat (longueurs ≠ compteurs)
+  if (!Number.isInteger(nPages) && vierges + nonLues > 0) return { texte: pages.join('\f'), relues, nonLues, vierges, pagesVierges: [], pagesNonLues: [] };
   return { texte: pages.join('\f'), relues, nonLues, vierges, pagesVierges, pagesNonLues };
 }
 

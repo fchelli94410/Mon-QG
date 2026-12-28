@@ -102,6 +102,19 @@ function erreursLecture(l, maintenant) {
   return e;
 }
 
+/**
+ * Lot constat-pages-1 : phrase d'une page « rien à lire » sans montant ni chiffre, hors numéro de page (« page N », « N/M », « N de M »,
+ * « N sur M », avec N ≤ M ≤ 999). Contrôlée à la lecture (fait-lu.js) ET sur le fait relu en base (erreursPagesVues). @param {string} phrase
+ */
+export function phraseSansMontant(phrase) {
+  const t = String(phrase).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\u00a0\u202f\u2009]/g, ' ');
+  if (/€|\$|\d,\d{2}\b|\b(eur|euros?|montant|total|ttc|ht|prix|somme|solde|cent|cents|mille)\b/.test(t)) return false;
+  let faux = false;
+  const reste = t.replace(/\b(\d{1,3}) ?(\/|de|sur) ?(\d{1,3})\b/g, (_, a, __, b) => { if (Number(a) > Number(b) || Number(a) < 1) faux = true; return ' '; })
+    .replace(/\bpages? ?\d{1,3}\b/g, ' ');
+  return !faux && !/\d/.test(reste);
+}
+
 /** Lot constat-pages-1 : lecture « pages-vues » (une lecture seule, ou le fait fusionné qui porte les citations des deux). @param {any} l */
 function erreursPagesVues(l) {
   const e = [], p = l.valeurs.pages;
@@ -113,6 +126,7 @@ function erreursPagesVues(l) {
   const cs = (Array.isArray(l.citations) ? l.citations : []).filter((/** @type {any} */ c) => estObjet(c));
   if (cs.some((/** @type {any} */ c) => c.champ !== 'pages' || typeof c.phrase !== 'string' || !c.phrase.trim())) e.push('citation illisible (champ « pages » et phrase attendus)');
   if (cs.some((/** @type {any} */ c) => !p.includes(c.page))) e.push('citation d\'une page hors de la liste');
+  if (cs.some((/** @type {any} */ c) => typeof c.phrase === 'string' && !phraseSansMontant(c.phrase))) e.push('montant ou chiffre dans la phrase d\'une page dite « rien à lire »');
   for (const n of p) if (!cs.some((/** @type {any} */ c) => c.page === n)) e.push(`page ${n} sans phrase citée`);
   return e;
 }

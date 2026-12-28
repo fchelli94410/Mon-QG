@@ -28,7 +28,13 @@ test('plafond d\'essais : pages non essayées dans pagesNonLues ; nombre de page
   const r = relireParOcr('\f\f\f', 3, () => ({ texte: '', vierge: true }), 1);
   assert.deepEqual([r.vierges, r.nonLues, r.pagesVierges, r.pagesNonLues], [1, 2, [1], [2, 3]]);
   const p = relireParOcr('', null, () => ({ texte: '', vierge: true }), 30);
-  assert.deepEqual([p.vierges, p.nonLues, p.pagesVierges, p.pagesNonLues], [1, 1, [1], []]);
+  assert.deepEqual([p.vierges, p.nonLues, p.pagesVierges, p.pagesNonLues], [1, 1, [], []]);
+  // refus 1 : nombre de pages inconnu, OCR vide sans « vierge » : aucun numéro, jamais couverte
+  const q = relireParOcr('', null, () => ({ texte: '' }), 30);
+  assert.deepEqual([q.nonLues, q.pagesNonLues], [1, []]);
+  assert.equal(pieceCouverte(q, [1]), false);
+  const r2 = relireParOcr(`${L}\f`, null, () => ({ texte: '', vierge: true }), 30);
+  assert.equal(pieceCouverte(r2, [2]), false, 'nombre de pages inconnu même avec du texte lu ailleurs');
 });
 
 // ---------- 2. schéma de la lecture rangée ----------
@@ -84,14 +90,18 @@ test('refus : même agent, listes différentes, constat autre, page non citée, 
   refus(lec('un', (l) => { l.citations.push(cite(5)); }), lec('deux'), /hors de la liste/);
   refus(lec('un', (l) => { l.valeurs.pages = [4, 2]; }), lec('deux', (l) => { l.valeurs.pages = [4, 2]; }), /pages illisibles/);
   refus(lec('un', (l) => { l.page = 4; }), lec('deux', (l) => { l.page = 4; }), /page ≠ première page/);
+  // refus 1 (MOYEN 2) : fait relu en base avec un montant dans une phrase (inséré hors noter_fait_lu) : refusé à la relecture
+  const f = /** @type {any} */ (fusionnerLectures(lec('un'), lec('deux'), MAINTENANT));
+  f.fait.citations[0].phrase = 'page 2 : total 12,34 €';
+  assert.match(String(faitEnregistre([{ cle: f.cle, valeur: f.fait }], 'lmnp', 2025, 'pages-vues', SHA, MAINTENANT).raison), /montant ou chiffre/);
 });
 test('phrase d\'une page « rien à lire » : aucun montant ; numéro de page permis ; une citation par page et par lecture ; pas d\'année imprimée', () => {
   assert.deepEqual(controlerLectureCitee(lec('un'), null), []);
   assert.deepEqual(controlerLectureCitee(lec('un', (l) => { l.citations[1] = cite(4, 'page 4 : seulement « 4 / 4 » et « Page 4 de 4 »'); }), null), []);
-  for (const p of ['page 4 : total 38,17 €', 'page 4 : montant 12', 'page 4 : TTC', 'page 4 : 120 EUR', 'page 4 : un chiffre 7 au crayon', 'page 4 : HT']) {
+  for (const p of ['page 4 : total 12,34 €', 'page 4 : « 3 de 1250 »', 'page 4 : « 12/5 »', 'page 4 : cent vingt', 'page 4 : montant 12', 'page 4 : TTC', 'page 4 : 120 EUR', 'page 4 : un chiffre 7 au crayon', 'page 4 : HT']) {
     assert.match(controlerLectureCitee(lec('un', (l) => { l.citations[1] = cite(4, p); }), null).join(' ; '), /montant ou chiffre/, p);
   }
-  assert.deepEqual(controlerLectureCitee(lec('un', (l) => { l.citations[1] = cite(4, 'page 4 : rien, à part le logo Chantal'); }), null), [], '« ht » seulement en mot entier');
+  assert.deepEqual(controlerLectureCitee(lec('un', (l) => { l.citations[1] = cite(4, 'page 4 : rien, à part le logo Alpha et « Page 4 de 4 »'); }), null), [], '« ht » seulement en mot entier');
   assert.match(controlerLectureCitee(lec('un', (l) => { l.citations.push(cite(2, 'page 2 : blanche encore')); }), null).join(' ; '), /citée deux fois/);
   assert.deepEqual(controlerLectureCitee(lec('un'), 'texte du fichier sans ces phrases'), [], 'phrase non cherchée dans le texte');
 });

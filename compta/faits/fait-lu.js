@@ -9,7 +9,9 @@
 //    (verifierIdentiteBilanN1) dit si la bonne année a été prise ;
 //  - un mot qui change le sens (« projet ») laissé hors de la phrase recopiée n'est pas vu ;
 //  - texte du fichier absent en base (scan) : texte_verifie = false ; un tel fait ne sert à aucun calcul sans recoupement.
-import { normaliserNom } from './fait-enregistre.js';
+import { normaliserNom, phraseSansMontant } from './fait-enregistre.js';
+
+export { phraseSansMontant };
 
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
 const TIRETS = '\\-\\u2010-\\u2015\\u2212';
@@ -100,14 +102,6 @@ function bornes(phrase, imprime, montant) {
     if (new RegExp(`^[${ESPACE}]*(%|k\\b|k€|m€|milliers|millions)`, 'i').test(ap)) return 'montant en milliers, en millions ou en pourcentage';
   }
   return null;
-}
-
-/** Lot constat-pages-1 : phrase d'une page « rien à lire » sans montant ni chiffre (hors « page N », « N/M », « N de M », « N sur M »). @param {string} phrase */
-export function phraseSansMontant(phrase) {
-  const t = phrase.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\u00a0\u202f\u2009]/g, ' ');
-  if (/€|\$|\d,\d{2}\b|\b(eur|euros?|montant|total|ttc|ht|prix|somme|solde)\b/.test(t)) return false;
-  const reste = t.replace(/\bpages? ?\d{1,4}( ?(\/|de|sur) ?\d{1,4})?\b/g, ' ').replace(/\b\d{1,4} ?(\/|de|sur) ?\d{1,4}\b/g, ' ');
-  return !/\d/.test(reste);
 }
 
 /** Une citation contre la valeur déclarée. @param {Regle} r @param {any} v @param {any} c @param {string} entite @returns {string | null} raison du refus */
