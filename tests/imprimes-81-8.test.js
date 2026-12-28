@@ -69,10 +69,10 @@ test('cas 1 : 2086, 3916, 3916-bis : deux points chacun (liste 2026 et parution 
   for (const n of ['2086', '3916', '3916-bis']) {
     const a = S.statuts_81[n], b = S.millesime2027[n];
     const l = S.statuts_81[a.meme_imprime || n], k = l.a_relire.length + Object.keys(l.ecarts || {}).length;
-    assert.ok(p.includes(`${n} : liste ${S.millesime} lue : ${l.cases.length} sûres, ${k} à relire : ${a.raison} (contrôlé le ${a.controle_le})`), `${n} : liste`);
+    assert.ok(p.includes(`${n} : liste ${S.millesime} lue : ${l.cases.length} lues pareil deux fois, ${k} à relire : ${a.raison} (contrôlé le ${a.controle_le})`), `${n} : liste`);
     assert.ok(p.includes(`${n} : parution ${S.millesime + 1} : pas encore paru : ${b.raison} (contrôlé le ${b.date})`), `${n} : parution`);
   }
-  assert.ok(p.includes(`2086 : liste 2026 lue : 27 sûres, 39 à relire : ${S.statuts_81['2086'].raison} (contrôlé le 28/12/2026)`), 'texte de la fiche, mot pour mot');
+  assert.ok(p.includes(`2086 : liste 2026 lue : 27 lues pareil deux fois, 39 à relire : ${S.statuts_81['2086'].raison} (contrôlé le 28/12/2026)`), 'texte de la fiche, mot pour mot');
   // panne : un seul des deux textes gardé par imprimé
   const un = p.filter((/** @type {string} */ t) => !/ : liste \d{4} lue : /.test(t));
   assert.ok(!un.some((/** @type {string} */ t) => t.startsWith('2086 : liste')), 'panne vue : point liste effacé');
@@ -81,7 +81,7 @@ test('cas 1 : 2086, 3916, 3916-bis : deux points chacun (liste 2026 et parution 
 test('lot 81-10, écran : « liste lue » seulement avec le statut lu et des cases ; sinon « non écrite » (pannes)', () => {
   const textes = (/** @type {any} */ st, /** @type {string} */ n) => imprimesDuFoyer({ ...I, foyer: [n], statuts_81: st })[0];
   const essai = (/** @type {string} */ n, /** @type {(c: any) => void} */ f) => { const c = copie(S.statuts_81); f(c); return textes(c, n); };
-  assert.match(textes(S.statuts_81, '3916-bis'), /^3916-bis : liste 2026 lue : 51 sûres, 21 à relire : /);
+  assert.match(textes(S.statuts_81, '3916-bis'), /^3916-bis : liste 2026 lue : 51 lues pareil deux fois, 21 à relire : /);
   assert.match(textes(S.statuts_81, '2065'), /^2065 : liste 2026 non écrite, impossible : /, 'jumeau : 2065');
   assert.match(essai('2086', (c) => { c['2086'].statut = ''; }), /^2086 : liste 2026 non écrite, statut non écrit : /);
   assert.match(essai('2086', (c) => { c['2086'].statut = 'en attente : PDF non téléchargé'; }), /^2086 : liste 2026 non écrite, en attente : /);
