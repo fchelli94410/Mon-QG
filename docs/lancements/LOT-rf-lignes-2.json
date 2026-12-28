@@ -1,0 +1,270 @@
+{
+ "lot": "rf-lignes-2",
+ "demande": [
+  "Étape 34 (liasse FCI 2025 case par case), donnée par le fil Planifier le 28/12 : le calcul doit exister pour les cases de la 2033-B cadre B (corrections fiscales) par la voie commune aux sociétés à l'IS, sans second calcul.",
+  "Chaque case a une valeur calculée, ou une ligne « en attente » qui nomme le papier ou le fait manquant ; jamais une raison qui renvoie à un lot (« lot 2b3 », « lot suivant »).",
+  "Règle 2 du projet (Franck, 28/12) : un papier manquant ne bloque la fin d'aucune étape, il reste visible « à prouver », jamais classé comme sans objet ou prouvé.",
+  "Hors de ce lot (lots suivants de l'étape 34, écrits ici pour qu'aucune case ne soit oubliée) : déficits 356, 360 et la créance 346 (lot 2, 2033-D cadre II) ; IS et 2065 cadre C (lot 3) ; 8 règles de compte 2033-A / 2033-B cadre A et cases 2033-E (lot 4)."
+ ],
+ "existant": "Reprise du lot rf-lignes-1 (branche claude/rf-lignes-1, mis de côté le 28/12 après 2 refus du relecteur du code ; correctifs : refaire-zero/preparation/lot-rf-lignes-1-mis-de-cote.md), repartie de main avec ses cas revus. Cherché dans compta/faits/liasse-entite.js (casesEntite, raisonHors, boucle CORR, resultatFiscal), compta/faits/corrections-fiscales.js (lignes sci-n, sci-n1, don, reduction-mecenat, produit-impot, notaire : forme { motif, case, centimes, raison }), config/liasse-dependances.json (corrections : motifs permis par case, seulement 330 et 350 ; resultat_fiscal : 312, 314, 352, 354, 370, 372 déjà calculés ; resultat_fiscal_classement : chaque case du cadre B classée sortie / reintegration / deduction / dont <case> / imputation), config/liasse-cases.json (liste commune, 43 cases au cadre B), api/_compta_liasse_entite.js (rangerLiasseEntite, chercherLiasseEntite), jeux en base liasse-appli-fci:2025 et liasse-appli-chelsy:2025 (27/12) : les cases 316, 318, 322, 324, 247, 248, 249, 251, 997, 998, 999, la grille 342 (986, 987, 989, 127, 138, 991, 181, 345, 344, 992, 993) et les « dont » de 350 (655, 643, 645, 647, 648, 641, 990, 649) sortent avec la raison fixe « corrections fiscales (lot 2b3) et IS (lot C2-3) » pour les DEUX sociétés. Réutilisé tel quel : la forme des lignes, la boucle CORR (somme des lignes de la case arrondie une fois, toujours « à prouver », null si une ligne n'est pas chiffrée), resultatFiscal (qui lira ces cases sans changement), arrondiEuro. Nouveau : un module pur compta/faits/lignes-cadre-b.js qui fabrique les lignes depuis des règles de config (config/liasse_is.json › cadre_b), et la boucle CORR qui sait remplir une case « dont » avec les lignes qui la nomment.",
+ "preuve_de_fin": "Sur les jeux de base réels de FCI et de Chelsy 2025 (après le passage qui suit la mise en ligne) : aucune case du cadre B de la 2033-B ne porte plus la raison « lot 2b3 » ni « lot C2-3 », sauf 346, 356 et 360 (lot 2, raison inchangée) ; chaque case d'entrée a une valeur ou une raison qui nomme le compte et la pièce ou le fait à lire ; aucune case n'est « juste » à cause d'une ligne à zéro tant qu'une cause globale existe. Essais : tests/lignes-cadre-b.test.js (cas ci-dessous, valeurs inventées) et les essais voisins de la liasse d'entité (liasse-entite*, corrections-fiscales*, chelsy-rf*) à 0 échec nouveau. Compteur relu en base : nombre de cases du cadre B sans raison de lot, par société.",
+ "cas_reels": [
+  {
+   "cas": "FCI 2025 : une dotation aux provisions financières (compte 6866 au grand livre du cabinet) et un compte de dépréciation des titres (2961), absents du journal de l'appli.",
+   "attendu": "Case 322 : ligne sans montant, raison « compte 686650 au grand livre du cabinet, absent du journal de l'appli ; dépréciation de titres de participation non déductible si les titres relèvent du long terme (CGI art. 39-1-5°, 18e alinéa, et art. 219 I a quinquies) ; détail au 2033-D cadre I C ; à lire : nature des titres et tableau des provisions ». Jamais 0.",
+   "piege": true
+  },
+  {
+   "cas": "FCI 2025 : intérêts des comptes courants d'associés (661160) au journal.",
+   "attendu": "Ligne case 330, « dont 247 », sans montant : « fraction excédentaire non calculée : taux maximal de l'exercice (CGI art. 39-1-3°, taux publié par l'administration ; art. 212 pour les sommes mises à disposition par des sociétés liées) et capital entièrement libéré (statuts) à lire ». Les cases 247 et 330 restent sans montant. Préfixes de 247 : 661 sauf 6616 (intérêts bancaires) : 6615, 6618 et 6611 compris ; 0 seulement si aucun de ces comptes dans les deux sources. Un compte 668 empêche aussi le 0 de 247 (ligne en 330, cas 45).",
+   "piege": false
+  },
+  {
+   "cas": "FCI 2025 : dividendes reçus (761000 au grand livre du cabinet ; 762 possible).",
+   "attendu": "Ligne case 350 sans montant (régime des sociétés mères, CGI art. 145 et 216 : détention d'au moins 5 % depuis 2 ans à prouver par le registre des titres ou les statuts de la filiale) et ligne case 330 sans montant (quote-part de frais et charges de 5 %, liée à la même condition). Compte 762 (produits des autres immobilisations financières) : ligne sans montant en 350 « produit financier : dividende ou intérêt à lire », sans parler du régime des sociétés mères. Raison : dividendes passés en 764 ou 768 possibles aussi (art. 145, seuil de 5 %), à lire.",
+   "piege": false
+  },
+  {
+   "cas": "FCI 2025 : charges et produits exceptionnels divers (678800, 778800) et charge 658200 au grand livre du cabinet.",
+   "attendu": "Lignes sans montant en 330 (abandon de créance possible, CGI art. 39-13 ; nature à lire sur la pièce) et en 350 (abandon reçu ou autre produit, nature à lire). Jamais un 0 lu.",
+   "piege": true
+  },
+  {
+   "cas": "FCI 2025 : impôt 637180 (autres impôts) et CFE 635110.",
+   "attendu": "324 : ligne sans montant pour 637180 (nature de l'impôt à lire : déductible ou non) ; la CFE n'ouvre aucune ligne (déductible, CGI art. 39-1-4°) ; aucun compte 695 ni 699 : pas de ligne d'IS. Case 324 sans montant.",
+   "piege": false
+  },
+  {
+   "cas": "Chelsy 2025 : aucun compte d'immobilisation amortie ni d'amortissement (2182, 28, 6811) et aucune provision ni dépréciation (14, 15, 29, 39, 49, 59, 68, 78) au journal de l'appli ni au grand livre du cabinet.",
+   "attendu": "318 : ligne à 0 seulement si aucun compte 2182, 28 ni 6811 dans les deux sources (la case couvre aussi « autres amortissements non déductibles », pas seulement les véhicules) ; 322 : ligne à 0 seulement si aucun compte 14, 15, 29, 39, 49, 59, 68 ni 78 dans les deux sources. Statut de la case toujours « à prouver » tant qu'une cause globale existe ; jamais « juste » par la seule ligne à 0.",
+   "piege": true
+  },
+  {
+   "cas": "Cases de régime optionnel : grille 342 (entreprises nouvelles, JEI, zones), tonnage 997 à 999, déductions exceptionnelles 655 à 990, sans aucun écrit sur le régime de l'entité.",
+   "attendu": "Une ligne sans montant par case, raison = le régime, son article et la pièce qui le prouverait (option ou attestation d'éligibilité, date de création et adresse du siège lues sur le Kbis ou les statuts, facture et date d'acquisition du bien pour 39 decies). Jamais 0 déduit de l'absence d'un compte.",
+   "piege": true
+  },
+  {
+   "cas": "Crédit-bail immobilier (251, 249) : aucun loyer de crédit-bail immobilier (6125) et aucune entrée d'immeuble (débit d'un compte 21 dans l'exercice) au journal ni au grand livre du cabinet.",
+   "attendu": "251 à 0 et 249 à 0 (0 prouvé d'absence, 249 jamais chiffrée autrement) « aucun loyer de crédit-bail immobilier ni entrée d'immeuble dans l'exercice : pas de levée d'option (CGI art. 239 sexies) » ; avec un 6125 ou un débit de compte 21 dans l'exercice : ligne sans montant, contrat de crédit-bail ou acte d'acquisition à lire (une levée en début d'exercice peut se faire sans loyer dans l'année). Raison des loyers 6125 : part du loyer liée au terrain non déductible chaque année (CGI art. 39-10), à lire au contrat.",
+   "piege": false
+  },
+  {
+   "cas": "Dépenses personnelles des dirigeants (316) : aucune règle de compte ne peut les isoler.",
+   "attendu": "Ligne sans montant « dépenses personnelles des associés-dirigeants : chaque charge à relier à une pièce au nom de la société (lignes de charge à prouver du journal) ». Jamais 0.",
+   "piege": true
+  },
+  {
+   "cas": "Une ligne SCI sans case (« journal absent », case null, montant null) existe déjà dans les corrections : avec de nouvelles cases dans la liste des corrections, elle ne doit pas rendre les nouvelles cases « ligne de case inconnue » si elle ne les concerne pas.",
+   "attendu": "Une ligne sans case ne touche que les cases où son motif est permis (330, 350) ; les nouvelles cases gardent leurs propres lignes et raisons.",
+   "piege": true
+  },
+  {
+   "cas": "Compte présent au grand livre du cabinet mais solde nul au journal de l'appli, ou compte présent au journal seulement.",
+   "attendu": "Un compte vu dans une seule des deux sources suffit pour ouvrir la ligne sans montant (jamais un 0 parce que l'autre source l'ignore) ; un montant n'est chiffré que si les deux sources sont lues et donnent le même débit sans crédit ; compte au journal mais absent du grand livre du cabinet lu, ou débit/crédit différents : ligne sans montant, écart écrit dans la raison. Le montant exige aussi des sources indépendantes : ligne de comparaison du compte non « reprise » du grand livre du cabinet (champ de comparer()), sinon sans montant.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne « dont » (247, 248, 249, une case de la grille 342, un « dont » de 350) : le détail ne doit pas être compté deux fois dans 352 / 354.",
+   "attendu": "La ligne porte la case mère (330, 251, 342, 350) et son « dont » ; la case mère somme ses lignes ; la case « dont » montre la somme des lignes qui la nomment ; resultatFiscal ne lit que les cases mères (classement inchangé).",
+   "piege": true
+  },
+  {
+   "cas": "Location ou crédit-bail d'un véhicule (6122, 6135) au journal ou au grand livre du cabinet.",
+   "attendu": "Ligne sans montant en 330 (pas en 318, notice 2033-NOT-SD § 330) : part du loyer qui correspond à l'amortissement au-delà du plafond de l'art. 39-4 ; à lire : contrat (durée de plus de 3 mois, prix d'acquisition du bailleur) et carte grise (CO2).",
+   "piege": true
+  },
+  {
+   "cas": "Taxes annuelles sur les véhicules (63514) au journal ou au grand livre du cabinet.",
+   "attendu": "Ligne en 324 (CGI art. 213 : taxes sur l'affectation des véhicules non déductibles), montant = débit du compte seulement si le journal et le grand livre du cabinet donnent le même débit sans crédit ; sinon sans montant, écart dans la raison.",
+   "piege": false
+  },
+  {
+   "cas": "Amendes et pénalités (6712) au journal ou au grand livre du cabinet.",
+   "attendu": "Ligne en 330 toujours sans montant : seules les sanctions (CGI art. 39-2) sont non déductibles, le compte 6712 peut porter des intérêts de retard ou pénalités contractuelles déductibles ; raison : nature de chaque pénalité à lire sur sa pièce. Jamais 0 si le compte est vu.",
+   "piege": false
+  },
+  {
+   "cas": "Reprise de provision (78) au journal ou au grand livre du cabinet.",
+   "attendu": "Ligne sans montant en 350 : reprise d'une provision réintégrée à sa dotation, déductible ; pièce à lire : 2033-D cadre I C de l'exercice précédent.",
+   "piege": false
+  },
+  {
+   "cas": "Valeurs mobilières de placement (50) au journal ou au grand livre du cabinet (FCI : 503128, 503200).",
+   "attendu": "Case 248 (dont 330) : ligne sans montant « parts ou actions d'OPC à identifier et valeurs liquidatives d'ouverture et de clôture à lire (relevé de portefeuille), CGI art. 209-0 A » ; jamais un montant négatif écrit (l'écart négatif se met entre parenthèses : non calculé dans ce lot). Préfixes de 248 : 50 et 27 (506, 508 compris) ; raison : OPC investis pour 90 % au moins en actions exclus (art. 209-0 A).",
+   "piege": true
+  },
+  {
+   "cas": "Compte 695 ou 699 : solde débiteur (impôt comptabilisé) ou solde créditeur.",
+   "attendu": "Solde débiteur de 695 : ligne en 324 (CGI art. 213, IS non déductible), montant seulement si le journal et le grand livre du cabinet donnent le même débit sans crédit (cas 23), sinon sans montant ; solde créditeur : seulement la ligne « produit-impot » déjà en place en 350 (corrections-fiscales.js) ; un même compte n'ouvre jamais deux lignes (test).",
+   "piege": true
+  },
+  {
+   "cas": "Effet sur 342, 350, 352 et 354 : chaque régime optionnel donne une ligne sans montant rattachée à 342 ou à 350.",
+   "attendu": "342 et 350 restent sans montant tant qu'un régime n'est pas écrit, donc 352, 354, 370 et 372 aussi (resultatFiscal rend null) ; écrit comme une perte de valeur assumée : toute valeur déjà calculée pour Chelsy dans ces cases disparaît, avec une raison qui nomme la pièce qui lèverait chaque régime (Kbis ou statuts : objet social, date de création, adresse ; option ou attestation d'éligibilité ; facture et date d'acquisition pour 39 decies). 346 (hors lot) garde aussi 350 sans montant.",
+   "piege": true
+  },
+  {
+   "cas": "Chelsy 2025 : compte 678000 déjà réintégré en 330 par le motif « notaire » ; de même les écritures déjà prises par les motifs « don », « sci-n1 », « produit-impot ».",
+   "attendu": "Les écritures (sources d'OD) déjà prises par un motif existant n'ouvrent aucune nouvelle ligne ; si le grand livre du cabinet porte un mouvement sur ce compte et que son montant diffère, une ligne sans montant le dit ; Chelsy 2025 : 678000 sans mouvement au grand livre du cabinet (l'OD du notaire n'existe que dans l'appli) → aucune ligne pour ce compte ; 330 de Chelsy garde sa ligne « notaire » et reçoit la ligne « dépenses somptuaires » sans montant (cas 36). Compte dont une partie seulement des écritures est prise par un motif : ligne sans montant pour le reste (« écritures hors motif à lire »), jamais un montant pris sur le débit total.",
+   "piege": true
+  },
+  {
+   "cas": "Case d'entrée sans aucun compte de ses règles, mais avec des comptes voisins non listés (324 avec seulement la CFE 635110, ou un compte 6358).",
+   "attendu": "Chaque case a en config la liste de ses préfixes non déductibles ET des comptes déductibles admis (ex. 635110 CFE) ; un compte 63 ou 69 qui n'est dans aucune des deux listes ouvre une ligne sans montant « nature de l'impôt à lire » ; une case sans aucune ligne n'existe plus : à défaut, ligne à 0 (preuve des deux sources) ou ligne sans montant nommant ce qui manque. Raison du 0 de 324 : un IS passé hors des comptes 63 et 69 (658 par exemple) n'est pas vu.",
+   "piege": true
+  },
+  {
+   "cas": "Entrée d'immeuble pour 251/249 vue seulement au grand livre du cabinet (comparaison.lignes n'a que gl_debit, à-nouveaux compris).",
+   "attendu": "Tout compte 21 avec un débit au grand livre du cabinet empêche la ligne à 0 (l'entrée de l'exercice n'y est pas lisible) : ligne sans montant, acte ou contrat à lire.",
+   "piege": true
+  },
+  {
+   "cas": "Compte chiffrable (63514, 695) à solde nul avec des mouvements, avec un crédit, ou avec un montant différent au grand livre du cabinet.",
+   "attendu": "Ligne sans montant dès qu'il y a un crédit sur le compte (journal ou cabinet), qu'il manque au grand livre du cabinet lu, ou que les deux sources diffèrent ; montant = débit seulement quand les deux sources donnent le même débit sans crédit ; écart écrit dans la raison.",
+   "piege": true
+  },
+  {
+   "cas": "FCI (société qui détient des titres de participation, comptes 26) : cession de titres (675, 775) au journal ou au grand livre du cabinet.",
+   "attendu": "Ligne sans montant en 330 (quote-part de 12 % des plus-values à 0 %, moins-value nette à long terme, CGI art. 219 I a quinquies) et ligne sans montant en 350 (plus-value nette à long terme à 0 %) ; pièces : acte de cession, prix de revient et date d'acquisition des titres (2 ans). Raison : titres de sociétés à prépondérance immobilière exclus du taux de 0 % ; moins-value nette à long terme réintégrée en 330.",
+   "piege": false
+  },
+  {
+   "cas": "Compte 695 ou 699 à solde débiteur avec aussi un crédit (au journal, ou crédité au seul grand livre du cabinet).",
+   "attendu": "Sa seule ligne est en 324, sans montant (crédit ou écart avec le cabinet écrit dans la raison) ; seul un solde créditeur envoie le compte en 350 ; un compte n'ouvre jamais deux lignes ; même filtre 695/699 que corrections-fiscales.js.",
+   "piege": true
+  },
+  {
+   "cas": "Compte 699 (ou 696, 698) à solde débiteur sans crédit.",
+   "attendu": "Ligne sans montant en 324 (nature à lire) ; jamais compté comme compte admis pour écrire un 0.",
+   "piege": true
+  },
+  {
+   "cas": "Entrée d'immeuble (débit d'un compte 21 dans l'exercice, au journal hors à-nouveaux ou au grand livre du cabinet) sans aucun 6125.",
+   "attendu": "251 ET 249 sans montant (levée d'option possible sans loyer dans l'année, CGI art. 239 sexies) ; jamais 0 pour 249.",
+   "piege": true
+  },
+  {
+   "cas": "Grand livre du cabinet marqué absent, comparaison dont aucune ligne ne porte de mouvement, ou une ligne illisible (null, montant non entier) dans la comparaison ou la balance.",
+   "attendu": "Tenu pour non lu (ou partiel) : aucun 0 ; chaque case reçoit une ligne sans montant qui nomme la cause (« grand livre du cabinet non lu », « ligne illisible »), même une case qui a une ligne chiffrée depuis le journal ; jamais de plantage. Grand livre lu mais incomplet (total des débits différent du total des crédits sur ses comptes numériques) : tenu pour partiel, aucun 0.",
+   "piege": true
+  },
+  {
+   "cas": "Journal de l'exercice présent mais sans aucun mouvement.",
+   "attendu": "Tenu pour non lu : aucun 0, ligne sans montant « journal sans mouvement ».",
+   "piege": true
+  },
+  {
+   "cas": "Écritures d'un compte toutes prises par un motif existant (notaire, don, quote-part), mais montant différent au grand livre du cabinet.",
+   "attendu": "Ligne sans montant qui dit l'écart et la pièce à lire ; montant égal : aucune ligne.",
+   "piege": true
+  },
+  {
+   "cas": "Compte du cabinet rangé sous un autre compte de l'appli (champ « appli » de la comparaison, table de correspondance).",
+   "attendu": "Le compte du cabinet compte pour le compte de l'appli ; s'il tombe sous une règle que son compte de l'appli ne voit pas, ligne sans montant qui dit la correspondance ; une écriture déjà prise n'est jamais rouverte. Pour un 0, la règle regarde le compte du cabinet ET chaque compte de l'appli qui y est rattaché ; test.",
+   "piege": true
+  },
+  {
+   "cas": "Déductions exceptionnelles de l'art. 39 decies et suivants (655 à 990) sans aucun compte 21.",
+   "attendu": "Jamais 0 : la déduction vaut aussi pour un bien pris en crédit-bail ou en location avec option d'achat ; ligne sans montant avec la pièce à lire.",
+   "piege": true
+  },
+  {
+   "cas": "Case 324 où ne sont vus que des comptes déductibles admis (CFE).",
+   "attendu": "0 avec la raison « seuls des comptes admis par la règle : … » ; compte 78 seul : 322 sans montant ; OPC en titres immobilisés (27) en 248 ; autres charges financières (668) en 330 (jamais en 247, réservé aux intérêts excédentaires des comptes courants d'associés), sans montant.",
+   "piege": false
+  },
+  {
+   "cas": "Règle « une ligne par compte », précisée.",
+   "attendu": "Un compte n'ouvre jamais deux lignes dans la même case (mère et ses « dont » compris) ; il peut en ouvrir une par case dans une liste fermée : 761 (330 quote-part et 350 sociétés mères), 775 (330 quote-part et 350) ; 695 et 699 n'en ouvrent jamais qu'une en tout. Test qui le vérifie.",
+   "piege": true
+  },
+  {
+   "cas": "Compte de classe 67 ou 77 (ou 6238, 6713 dons, 6718, 672, 772, 7718) qu'aucune règle de 330 ou 350 ne nomme.",
+   "attendu": "Repli : tout compte 67 non nommé ouvre une ligne sans montant en 330, tout compte 77 non nommé une ligne sans montant en 350 (nature à lire sur la pièce) ; les dons (6238, 6713) déjà pris par le motif « don » n'ouvrent rien.",
+   "piege": true
+  },
+  {
+   "cas": "Dépenses somptuaires (CGI art. 39-4 : chasse, pêche, résidences de plaisance, yachts), que la notice range en 330 : aucun compte ne les isole.",
+   "attendu": "330 porte toujours une ligne sans montant « dépenses somptuaires : chaque charge à relier à sa pièce (lignes de charge à prouver du journal) », comme 316 ; 330 reste donc sans montant (352 l'est déjà par 316).",
+   "piege": true
+  },
+  {
+   "cas": "Ligne « journal » (motif journal, case null, montant null : journal des SCI absent) avec les nouvelles cases.",
+   "attendu": "Elle ne touche que 330 et 350, comme aujourd'hui (liste fermée des cases des corrections d'origine), jamais les nouvelles cases ; test.",
+   "piege": false
+  },
+  {
+   "cas": "Compte 695 dont une écriture viendrait du calcul d'IS de l'appli (lot 3, pas encore codé).",
+   "attendu": "Limite écrite : aucune écriture d'IS n'est produite par l'appli aujourd'hui ; quand le lot 3 en produira, sa source sera ajoutée à « sources_prises » pour qu'elle ne revienne pas en 324 (pas de boucle 324 → 352 → IS).",
+   "piege": false
+  },
+  {
+   "cas": "Grand livre du cabinet d'un autre exercice.",
+   "attendu": "La comparaison est faite par compta/faits/journal-entite.js avec le jeu du grand livre du cabinet de la même année (gl-<entité>:<année>) ; ce lot ne la refait pas (limite écrite).",
+   "piege": false
+  },
+  {
+   "cas": "FCI 2025 : comptes 2818x, 28183 et dotation 6811 (amortissements) au journal et au grand livre du cabinet.",
+   "attendu": "318 : une ligne sans montant par compte vu, raison « amortissement non déductible possible : véhicule de tourisme au-delà du plafond (art. 39-4), bien non amortissable ; à lire : carte grise, prix, plan d'amortissement » ; jamais 0. Une seule liste en config pour le 0 de 318 : 2182, 28, 6811, 6812, 6871.",
+   "piege": false
+  },
+  {
+   "cas": "Créance de report en arrière (699 créditeur) et case 346 (lot 2).",
+   "attendu": "Limite écrite : la ligne « produit-impot » (350) et la future case 346 (lot 2, 2033-D) ne compteront pas deux fois la même créance : le lot 2 lira cette ligne.",
+   "piege": false
+  },
+  {
+   "cas": "Amortissements dérogatoires (145, 6872, 7872).",
+   "attendu": "Empêchent le 0 de 322 ; ligne sans montant dont la raison dit « amortissement dérogatoire : fiscalement déductible, aucune réintégration attendue ; à lire : tableau des amortissements ».",
+   "piege": false
+  },
+  {
+   "cas": "Comptes non numériques dans la comparaison (auxiliaires, « 411/x », lettres).",
+   "attendu": "Ignorés par les préfixes, sans plantage ; test.",
+   "piege": false
+  },
+  {
+   "cas": "Case mère et « dont » hors somme : 249 (part dispensée de réintégration).",
+   "attendu": "Limite écrite : 249 n'est jamais ajoutée à 251 (hors_mere) ; ce lot ne la chiffre jamais ; un lot qui la chiffrera relira la notice avant.",
+   "piege": false
+  },
+  {
+   "cas": "Retenues à la source étrangères sur dividendes (6378, ou dividende net en 761) quand un crédit d'impôt est imputé.",
+   "attendu": "Limite écrite : 6378 ouvre la ligne « nature à lire » en 324 (repli des comptes 63) ; le dividende net en 761 a déjà sa ligne sans montant en 350.",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Journal ou grand livre du cabinet partiel (comparaison absente, marquée absente, ou sans aucune ligne qui porte un mouvement) : aucune ligne à 0 n'est écrite (un zéro exige les deux sources lues) ; chaque case reçoit une ligne sans montant « grand livre du cabinet non lu : absence du compte non prouvée », même si elle a déjà une ligne chiffrée depuis le journal.",
+  "service_sature": "sans objet : fonction pure appelée par le robot de liasse ; aucun appel réseau ni IA dans ce lot (la base est lue avant, par rangerLiasseEntite, inchangée).",
+  "donnee_absente": "Journal de l'exercice absent ou sans aucun mouvement : aucune ligne à 0 ; chaque case d'entrée du cadre B garde une ligne sans montant qui le dit ; règle de config illisible (préfixe vide, case hors du cadre B, motif en double, bloque_zero illisible) : erreur au chargement du module : les tests et la recette échouent, rien ne part en ligne ; en ligne, aucun nouveau jeu de liasse n'est écrit (l'ancien reste, avec ses raisons), jamais une liste partielle ; « jamais de plantage » vaut pour les données, pas pour le réglage ; ligne ou compte illisible (null, montant non entier) dans la comparaison ou la balance : la source est tenue pour partielle, aucun 0, ligne sans montant qui la nomme, sans plantage."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent aa81e83cdad2b9741 (expert-comptable et développeur, lecture seule, neuf), après deux avis « non » des agents a36a068b510cb7181 et a327b37baec7597fa, dont les points sont portés dans les cas",
+  "verdict": "pro",
+  "avis": "Troisième avis « pro », 0 GRAVE : chaque 0 exige les deux sources lues sans compte des préfixes ; 316, 330, 342, 350 et 997-999 toujours sans montant (perte assumée, cas 19 et 36) ; les « dont » ne sont jamais lus par resultatFiscal. MOYEN portés avant le commit : montant de 695 seulement à sources égales (cas 18 accordé au cas 23), sources indépendantes (ligne non reprise), 668 bloque le 0 de 247, grand livre incomplet (débits ≠ crédits) tenu pour partiel, correspondance regardée pour le 0. FAIBLE portés : 249 (0 prouvé seulement), 764/768, part terrain du 6125 (art. 39-10), IS hors 63/69, une seule liste pour 318."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Dépend du journal de l'entité (jeux journal-fci:2025 et journal-chelsy:2025 en base, 27/12) et de la comparaison au grand livre du cabinet (champ comparaison.lignes du même jeu, 103 lignes pour FCI) : présents. Les cases de sortie (312 à 372) sont déjà calculées par resultatFiscal."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Branches claude/* de origin regardées le 28/12 vers 3 h Paris : seule claude/rf-lignes-1 (ce même travail, mis de côté, remplacé par ce lot) modifie lignes-cadre-b.js, liasse-entite.js, liasse_is.json et api/_compta_liasse_entite.js. Fil Chelsy : laisse 2033-B, 2033-D, IS et 2065 à ce fil (Planifier). Fil FCI : ne code rien sur 34."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée nouvelle : le robot de liasse lit déjà le jeu journal (balance, statuts, écritures, comparaison). Imprimé 2033-SD 2026 et notice 2033-NOT-SD lus dans refaire-zero/imprimes-2026/ (pages du cadre B, lignes 316 à 360)."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Risque 1 : un zéro faux (compte présent au cabinet, absent du journal) : un zéro exige que ni le journal ni le grand livre du cabinet n'aient un compte des préfixes, et que la comparaison soit lue. Risque 2 : double compte d'un « dont » dans 352 : la ligne porte la case mère, la case « dont » n'est jamais lue par resultatFiscal (classement inchangé, test). Risque 3 : une case passée « juste » : toutes les cases d'entrée du cadre B restent « à prouver » (boucle CORR inchangée sur ce point). Risque 4 : version du calcul : VERSION_LIASSE_ENTITE monte, les jeux anciens sont vus périmés par chercherLiasseEntite."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du commit de code (nouveau lot avec sa fiche) ; les jeux liasse-appli-<e> sont recalculés au passage suivant, aucune donnée de base modifiée par ce lot."
+  }
+ }
+}
