@@ -711,6 +711,7 @@
 | `scripts/retrait-mails.mjs` | Lot mails-texte-1 : essai, compte à blanc dans la vraie base, retrait du texte des vieux mails par Mon QG, nouveau compte à blanc |
 | `scripts/tableau-nuit.mjs` | Action 69 : métriques 10 à 14 du tableau « travail pro », mesurées chaque nuit par le robot de sauvegarde sur la base restaurée (lecture seule), l'API GitHub et l'adresse de l'appli ; résumé du passage et annotation « tableau-nuit » |
 | `compta/preuves/tableau-nuit.js` | Action 69 : calcul des métriques 10 à 14 (mois rapprochés, journaux, pièces, régression, robots) et contrôle de la sortie publique |
+| `compta/preuves/ouverture-cases-lmnp.js` | Lot ouverture-locations-1 (28/12) : écritures d'une case de la location meublée au clic : lignes et ligne de relevé du grand livre, papier du verdict « reliee » seul, raison en mots simples ; nombre et somme comparés à la case rangée ; fonctions pures ; lu par api/_compta_cases_locations.js |
 | `compta/preuves/preuve-case.js` | Lot e48-calc (23/12) : preuve pièce + banque de chaque case d'une liasse de société, écriture par écriture (banque + pièce, calcul, à prouver) et case par case (juste, par calcul, à 0 sans écriture, à prouver) ; fonctions pures, aucun écran |
 | `tests/tableau-nuit.test.js` | Action 69 : base juste verte, chaque panne rouge et nommée, rien de privé en sortie |
 | `compta/preuves/juge-restaure.js` | Étape 73 : choix des relevés de l'année et juge (fonctions du robot « Journal de banque ») sur les lignes relues ; journal sans montant ni libellé |

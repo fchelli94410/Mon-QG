@@ -149,7 +149,7 @@ test('écran : libellé lu dans la liste commune, numéro seul sinon ; Bilan à 
   const r = await appel([annee((x) => { x.cases.cases[SIX[0]] = uneCase({ prouve: 0, a_prouver: [reste('<img src=x onerror=alert(1)>', 2, 5000)] }); })]), h = carte(r);
   assert.equal(une(r, SIX[0]).libelle, /** @type {any} */ (LIASSE_CASES.cases.find((c) => c.formulaire === '2033-B' && c.case === SIX[0])).libelle);
   assert.doesNotMatch(h, /<img/); assert.match(h, /&lt;img/); assert.match(h, /50,00\s€/); // inventé
-  assert.match(texte(h), /Bilan Pas encore calculé par l’appli à venir/); assert.doesNotMatch(h, /<details|<summary/);
+  assert.match(texte(h), /Bilan Pas encore calculé par l’appli à venir/); assert.equal((h.match(/<details/g) || []).length, r.cases.filter((/** @type {any} */ c) => c.lignes).length); // lot ouverture-locations-1 : une case qui a des lignes s'ouvre
   assert.match(h, new RegExp(`<a class="card cp cp-va" href="/valider-annee\\?e=LMNP&an=${AN}">`)); assert.match(h, new RegExp(`${r.sans_preuve} lignes? sans preuve`));
   assert.match(carte({ ...r, cases: [{ ...r.cases[0], libelle: null }] }), new RegExp(`cp-n">${SIX[0]}</span>`));
 });
