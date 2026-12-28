@@ -1,0 +1,94 @@
+{
+  "lot": "liasse-cases-d-1",
+  "demande": [
+    "Cases 374, 378, 398, 399, 690 à 693 et 780 du 2033-D : une raison qui nomme la pièce à lire, au lieu de « lot suivant », jamais de montant",
+    "Case 397 du 2033-D : 0 seulement sans aucun crédit de l'exercice sur le capital, les primes ou les versements reçus sur augmentation de capital ; sinon à prouver, comptes et pièce nommés",
+    "Autres cases du 2033-C et du 2033-D hors du calcul : remplacer « immobilisations, amortissements, provisions : lot suivant » par un texte vrai (raisons-hors-1)"
+  ],
+  "existant": "Ordre du fil « Planifier la livraison » (28/12, 5 h 15 UTC) : tableau refaire-zero/preparation/cases-sans-calcul-34.md, jugé par deux experts (« non » puis « non » : graves fermés, montants de TVA retirés). Lot bâti sur la branche du fil Recettes claude/cases-sans-regle-1 (64ba3713, version 30) : réglages dans config/liasse-cases-sans-regle.json (raisons lues par raisonHors), module compta/faits/cases-sans-regle.js. Règle : refaire-zero/preparation/regle-cases-d-v2.md. Les cases du fil Recettes (2033-A, 2033-B 259 et 260, 2033-E) ne sont pas touchées.",
+  "preuve_de_fin": "Tests sur données inventées pour chaque cas ; tests voisins (liasse, déficits, cases sans règle, étape 38) à 0 échec ; en ligne, après le prochain Classement 2025 de chaque société : plus aucune raison « lot suivant » sur les cases 374, 378, 397, 398, 399, 690 à 693 et 780 ; 397 à 0 juste ou à prouver avec les comptes nommés ; aucune autre case changée de montant.",
+  "cas_reels": [
+    {
+      "cas": "Société A (EURL à l'IS) : capital au 101 seulement aux à-nouveaux, comptes 4455x, 4456x, 4457x, 44587 mouvementés, dépréciation de titres (296, 6866)",
+      "attendu": "397 à 0 ; 374 et 378 à prouver sans montant, déclarations de TVA nommées ; 780 à prouver, nature et pourcentage des titres nommés ; 690 à 693 à prouver, option pour l'IS nommée",
+      "piege": false
+    },
+    {
+      "cas": "Société B (société civile à l'IS) : aucun compte 445, aucune augmentation de capital",
+      "attendu": "374 et 378 restent à prouver (aucun 0 tiré de l'absence de 445 : régime de TVA non lu), la pièce nomme la preuve du régime de TVA sans déclaration ; 397 à 0",
+      "piege": true
+    },
+    {
+      "cas": "Augmentation de capital par incorporation de réserves ou par compensation d'un compte courant (crédit 101 contre 106 ou 455)",
+      "attendu": "397 à prouver, sans montant (jamais 0, jamais un montant déduit)",
+      "piege": true
+    },
+    {
+      "cas": "Capital appelé puis versé (101100 vers 101200 puis 101300) dans l'exercice, sans nouvel associé",
+      "attendu": "397 à prouver (plus strict, jamais un faux 0)",
+      "piege": true
+    },
+    {
+      "cas": "Cause générale du journal (banque reprise du cabinet)",
+      "attendu": "toutes ces cases à prouver, 397 jamais à 0 juste",
+      "piege": true
+    },
+    {
+      "cas": "Capital souscrit et appelé l'an d'avant, versé dans l'exercice (crédit du 4562 seul)",
+      "attendu": "397 à prouver, compte nommé",
+      "piege": true
+    },
+    {
+      "cas": "Exercice de création (capital de constitution crédité au 101 dans l'exercice)",
+      "attendu": "397 à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Écriture puis extourne sur le 101 dans l'exercice",
+      "attendu": "397 à prouver (un crédit a eu lieu)",
+      "piege": true
+    },
+    {
+      "cas": "Journal qui ne contient que les à-nouveaux (exercice pas encore construit)",
+      "attendu": "397 à prouver, jamais 0",
+      "piege": true
+    },
+    {
+      "cas": "À-nouveaux importés sans la marque « ouverture »",
+      "attendu": "397 à prouver (plus strict)",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Plaquette ou case illisible : non comparée, comme aujourd'hui ; aucun montant n'est lu par ce lot.",
+    "service_sature": "Aucun appel réseau ajouté : fonctions pures et réglage.",
+    "donnee_absente": "Journal absent : toutes les cases à prouver sans valeur ; écritures sans lignes lisibles : 397 à prouver ; réglage absent : erreur au chargement (aucun jeu écrit)."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent abb8f303be60a8dc1",
+    "verdict": "pro",
+    "avis": "Pro, aucun grave. Moyens repris avant le code : 4561 et 4562 ajoutés à 397 ; journal sans écriture de l'exercice hors à-nouveaux : 397 à prouver ; 378 cite 44586 (et non 44587), hors 44562 ; 374 et 378 nomment aussi la preuve du régime de TVA sans déclaration ; le 0 de 397 lu au seul journal de l'appli est écrit dans les limites (comparaison à la plaquette). Faibles repris : 399 au coût réel ou au prix normal, 690 à 693 présentés comme une lecture de la notice et option non révoquée, 398 attestation de l'organisme, 397 souscription en numéraire et déclaration « pas une PME innovante ». Cas ajoutés : versement au 4562, création, extourne, journal sans écriture de l'année, à-nouveaux non marqués."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot deficits-is-1 en recette (2bd54543) ; lot cases-sans-regle-1 du fil Recettes relu « pro » (64ba3713), base de ce lot ; un seul envoi pour les deux (accord du fil Recettes, 28/12 5 h 19 UTC)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Seules des entrées nouvelles dans config/liasse-cases-sans-regle.json et compta/faits/cases-sans-regle.js ; aucune entrée du fil Recettes changée ; liasse_is.json, liasse-dependances.json, liasse-attente.json, fichiers LMNP et FCI non touchés."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucun accès nouveau ; aucun nom, numéro ni montant réel dans le code ni les tests."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Un faux 0 en 397 : crédit de l'exercice sur 101, 104, 4563 et comptes parents, statuts et réglages compris ; testé. Une case de TVA chiffrée à tort : aucun montant, testé. Une autre case changée : essai avant et après sur toutes les cases d'un journal inventé."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis un Classement 2025 : les cases reviennent à « lot suivant » ; aucune donnée d'entrée changée."
+    }
+  }
+}
